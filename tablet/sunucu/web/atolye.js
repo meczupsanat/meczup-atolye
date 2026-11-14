@@ -116,6 +116,10 @@ function notify(message, error = false) {
   visibleNotice = setTimeout(() => { node.hidden = true; }, 7000);
 }
 
+function newRequestId() {
+  return [...crypto.getRandomValues(new Uint8Array(16))].map(value => value.toString(16).padStart(2, '0')).join('');
+}
+
 async function api(path, body) {
   const options = {headers: {Authorization: 'Bearer ' + token}};
   if (isPhone) options.headers['X-Meczup-Device'] = 'phone';
@@ -524,6 +528,7 @@ byId('example').addEventListener('click', () => {
   byId('brief').value = 'Eşik’in klip girişini Müzisyen ve Kurgu ile gözden geçirin. Vokal girişinin görüntüye nasıl bağlanacağını önerin.';
   byId('brief').focus();
 });
+let pendingTaskRequest;
 byId('task-form').addEventListener('submit', async event => {
   event.preventDefault();
   const form = event.currentTarget;
@@ -535,7 +540,12 @@ byId('task-form').addEventListener('submit', async event => {
   }
   submit.disabled = true;
   try {
-    await api('/api/gorev', {title: byId('title').value, brief: byId('brief').value, mode, consent: byId('consent').checked, assigned_role: taskTarget, work: mode === 'gemini' ? byId('task-work').value : ''});
+    const payload = {title:byId('title').value, brief:byId('brief').value, mode, consent:byId('consent').checked,
+      assigned_role:taskTarget, work:mode === 'gemini' ? byId('task-work').value : ''};
+    const fingerprint = JSON.stringify(payload);
+    if (pendingTaskRequest?.fingerprint !== fingerprint) pendingTaskRequest = {fingerprint, id:newRequestId()};
+    await api('/api/gorev', {...payload, request_id:pendingTaskRequest.id});
+    pendingTaskRequest = null;
     form.reset();
     setTaskTarget('');
     byId('consent-area').hidden = true;

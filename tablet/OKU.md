@@ -2,7 +2,7 @@
 
 Tablet projesi Chaquopy ile Python çalışma ortamını ve Atölye sunucusunu uygulama içine alır. **Atölye’yi başlat** düğmesi, Android bildirimli hizmetini başlatır ve yönetim ekranını uygulamanın içinde açar. Termux kurulumu gerekmez. Sunucu, ekran kapansa veya uygulama arka plana alınsa da Android hizmeti çalıştığı sürece işleyebilir. **Sunucuyu durdur** düğmesi ve bildirimdeki **Durdur** eylemi yeni iş alımını durdurur ve yürüyen işlemlerin bitmesi için en fazla 15 saniye bekler. Sonraki açılışta kesilen görev Görevler geçmişinde görünür. Teslimi belirsiz kalan gönderinin durumunu Yayın takviminden kontrol edin.
 
-Yönetim ekranı tabletin kendi adresinde, telefon paneli yerel ağda ayrı portta çalışır. Telefonu sağdaki Ayarlar → Telefon bağlantısı üzerinden eşleştirin. Bu proje v13 tablet APK’sının `sanat.meczup.atolye` kimliğini ve uygulama özel alanındaki `Meczup` veri dizinini kullanır. Sürüm kodu 55’tir. Üstüne güncelleme için v13 ile aynı imzalama sertifikası gerekir.
+Yönetim ekranı tabletin kendi adresinde, telefon paneli yerel ağda ayrı portta çalışır. Telefonu sağdaki Ayarlar → Telefon bağlantısı üzerinden eşleştirin. Bu proje v13 tablet APK’sının `sanat.meczup.atolye` kimliğini ve uygulama özel alanındaki `Meczup` veri dizinini kullanır. Bu inceleme dalının test sürüm kodu 56, sürüm adı 0.56-test.1’dir; mevcut v55 APK ayrı kalır. Üstüne güncelleme için v13 ile aynı imzalama sertifikası gerekir.
 
 ## Son aşamada derleme ve cihaz doğrulaması
 
@@ -61,3 +61,5 @@ python -c "import sys; sys.path.insert(0, 'sunucu'); from backup_archive import 
 Linux ve macOS'ta komut `python3` olabilir. `veri` klasöründe mevcut Atölye kaydı varsa boş bir hedef seç. Masaüstü kaydını Android'e taşımak için Atölye kapalıyken `python sunucu/backup_archive.py veri Meczup_Yedek.zip` ile ZIP oluştur. Android'de **Atölye yedeğini içe aktar** seçeneğini kullan. Gerekli Google ve sosyal hesap bağlantılarını yeni cihazda yeniden kur.
 
 **Google raporları** ekranı her sorguda ilgili API'ye ait OAuth erişim belirtecini kullanır. Search Console için `webmasters.readonly`, AdSense için `adsense.readonly`, Gmail sorgusu için `gmail.readonly` kapsamı kullanılır. Google Ads, `adwords` kapsamına ek olarak geliştirici belirteci ve gerekiyorsa yönetici müşteri kimliği ister. Erişim belirteçleri rapor ekranında saklanmaz. Bir rapor satırını veya e-posta önizlemesini ajan sohbetine aktardıktan sonra Gemini'ye gönderilecek içeriği ayrıca gözden geçirirsin.
+
+İmzasız release test paketi ve ayrı imzalama için [MatePad test listesi](MATEPAD_TEST.md).

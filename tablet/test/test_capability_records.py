@@ -79,10 +79,10 @@ class CapabilityRecordsTest(unittest.TestCase):
         with patch.object(atolye, 'ask_gemini', return_value='[{"agent":"Müzisyen","text":"Yerel test yanıtı."}]') as model:
             self.fixture.rejected('/api/sohbet', payload)
             self.api('/api/hafiza', {**scope,'kind':'Karar','note':'İkinci deneme tercihi.'})
-            self.fixture.rejected('/api/sohbet', {**payload,'approval':preview['approval']})
+            self.fixture.rejected('/api/sohbet', {**payload,'approval':preview['approval'],'request_id':preview['request_id']})
             model.assert_not_called()
             current = self.api('/api/sohbet-onizle', payload)
-            turn = self.api('/api/sohbet', {**payload,'approval':current['approval']})['id']
+            turn = self.api('/api/sohbet', {**payload,'approval':current['approval'],'request_id':current['request_id']})['id']
             model.assert_called_once()
         with atolye.database() as db:
             row = db.execute('SELECT replies,references_used FROM conversation WHERE id=?', (turn,)).fetchone()

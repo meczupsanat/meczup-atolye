@@ -52,6 +52,17 @@ Ana cihaz API'si:
 
 Yeni API'ler mevcut ana cihaz kimlik doğrulamasını kullanır. Telefon paneline yeni üretim veya ekip onayı yetkisi eklenmedi. Aynı kimlikle değiştirilmiş içerik, eski işlem denemesi ve farklı eserin hedefi reddedilir. Dosyası kaydedilmiş ama bağlantısı bekleyen cevaplarda `state/error` alanlarını kontrol et; başarılı HTTP cevabı her zaman teslimin onaylandığı anlamına gelmez.
 
+Son PR incelemesinde ücretli sohbet, üretim önerisi ve Gemini ajan görevi oluşturma
+istekleri de kalıcı `request_id` ile tekilleştirildi. Sohbette önizlemenin verdiği
+kimlik ve onay birlikte kullanılır. Öneri ve görevde istemci aynı gönderim tekrarında
+aynı kimliği korur. Bitmiş isteğin sonucu döner; süren veya belirsiz isteğin tekrarı
+yeni çağrı yapmaz. Aynı kimlikle farklı içerik reddedilir. Bu alanı göndermeyen
+eski ücretli istemciler güvenli biçimde reddedilir. Yerel/demo işlemleri etkilenmez.
+
+Görev işçileri SQLite'ta atomik olarak görev alır. Tamamlanan dosya yeniden adlandırması
+POSIX/Android'de dizin eşitlemesiyle kalıcılaştırılır; eşitleme hatasında mevcut dosya
+silinmeden yerel kayıt kurtarması beklenir. [MatePad kısa testi](MATEPAD_TEST.md).
+
 ## Yerel ve cihaz doğrulaması
 
 `tablet` klasöründe `python -m unittest discover -s test -v` ve Playwright/Chromium kuruluysa `node test/workflow_operations_browser.cjs` çalıştır. Yeni hata senaryoları ve maliyetler tamamen deneme verisidir.

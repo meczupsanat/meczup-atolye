@@ -2,6 +2,7 @@ import json
 import sys
 import tempfile
 import unittest
+import uuid
 from pathlib import Path
 from threading import Thread
 from unittest.mock import patch
@@ -52,7 +53,7 @@ class ProductionTest(unittest.TestCase):
                         with self.assertRaises(HTTPError):
                             api('/api/uretim-oneri', {**scope, 'kind': 'Video', 'brief': 'Deneme'})
                         ask.assert_not_called()
-                        suggestion = api('/api/uretim-oneri', {**scope, 'kind': 'Video', 'brief': 'Deneme', 'consent': True})
+                        suggestion = api('/api/uretim-oneri', {**scope, 'kind': 'Video', 'brief': 'Deneme', 'consent': True, 'request_id':uuid.uuid4().hex})
                     self.assertEqual([item['certainty'] for item in suggestion['options']], ['Flow tarifesi'])
                     identity = api('/api/uretim', {**scope, 'title': 'Eşik klibi', 'brief': 'Deneme',
                                                   'kind': 'Video', 'options': [*suggestion['options'], unknown]})['id']
@@ -63,7 +64,7 @@ class ProductionTest(unittest.TestCase):
                     image = {**common, 'provider': 'Google Flow', 'model': 'Nano Banana 2 Lite',
                              'certainty': 'Flow görsel kotası'}
                     with patch.object(atolye, 'ask_gemini', return_value=json.dumps([image])):
-                        suggestion = api('/api/uretim-oneri', {**scope, 'kind': 'Görsel', 'brief': 'Kapak', 'consent': True})
+                        suggestion = api('/api/uretim-oneri', {**scope, 'kind': 'Görsel', 'brief': 'Kapak', 'consent': True, 'request_id':uuid.uuid4().hex})
                     image_payload = {**scope, 'title': 'Eşik kapağı', 'brief': 'Kapak', 'kind': 'Görsel', **suggestion}
                     image_id = api('/api/uretim', image_payload)['id']
                     image_quote = next(item for item in api('/api/uretim?' + urlencode({'work': work}))['quotes'] if item['id'] == image_id)

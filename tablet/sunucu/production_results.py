@@ -5,6 +5,7 @@ import re
 import sqlite3
 
 import company_ops
+import durable_files
 import production
 import room_files
 import workflow_operations
@@ -122,6 +123,7 @@ def receive(database, root, query, stream, size):
                 raise ValueError('Tekrar gönderilen dosya kayıtlı sonuçtan farklı.')
         else:
             temporary.replace(path)
+            durable_files.sync_parent(path)
             with database() as db:
                 db.execute("UPDATE production_results SET digest=?,state='Kayıt bekliyor' WHERE quote=?",
                            (checksum.hexdigest(), identity))

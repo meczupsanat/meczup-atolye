@@ -463,7 +463,7 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     const actions = element('div', '', 'studio-row');
     const confirm = studioButton('Gemini’ye gönder', async () => {
       cancel.disabled = true;
-      try { await post(payload, {approval:review.approval}); }
+      try { await post(payload, {approval:review.approval, request_id:review.request_id}); }
       finally { cancel.disabled = false; }
     });
     confirm.classList.replace('quiet', 'primary');
@@ -471,6 +471,7 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     actions.append(confirm, cancel);
     preview.replaceChildren(element('strong', 'Gemini’ye gidecek içerik'),
       element('p', parts.join(' · ') + ' / ' + review.model),
+      element('p', 'Bu çağrının maliyeti önizlemede bilinmiyor; mevcut API bütçesi sınırları uygulanır.'),
       ...(!payload.include_memory ? [element('p', 'Bu gönderime hafıza kayıtları ve ajan yöntemi eklenmedi.')] : []),
       element('p', 'Eser adı ve ajan rolü de gönderilir.'), details, actions);
     if (review.memory_count) preview.insertBefore(records, details);
@@ -2560,14 +2561,18 @@ async function showProduction(project, seed = {}, selectedId = '') {
     const model = element('select');
     fillGeminiPicker(model, data.models, data.priced_models, seed.model);
     const consent = studioControl('input', {type:'checkbox'});
+    let pendingSuggestion;
     const suggest = studioButton('Ajandan araç önerisi al', async () => {
       if (!consent.checked || !brief.value.trim()) throw new Error('Briefi yazıp Gemini’ye gönderim iznini işaretle.');
       if (!model.value) throw new Error('Kullanılabilir bir Gemini modeli seç.');
       const draft = {title:title.value, brief:brief.value, room:room.value, agent:agent.value, kind:kind.value, model:model.value};
-      const result = await api('/api/uretim-oneri', {work:work.id, ...draft, consent:true});
+      const fingerprint = JSON.stringify(draft);
+      if (pendingSuggestion?.fingerprint !== fingerprint) pendingSuggestion = {fingerprint, id:newRequestId()};
+      const result = await api('/api/uretim-oneri', {work:work.id, ...draft, consent:true, request_id:pendingSuggestion.id});
       if (panel.isConnected && byId('desk-dialog').open) await showProduction(project, {...draft, options:result.options, preparedBy:result.prepared_by});
     });
-    draft.append(studioField('Gemini modeli', model), studioField('Yukarıdaki briefi araç önerisi için Gemini’ye gönder.', consent), suggest);
+    draft.append(studioField('Gemini modeli', model), element('p', 'Araç önerisi çağrısının API maliyeti bu ekranda bilinmiyor.'),
+      studioField('Yukarıdaki briefi araç önerisi için Gemini’ye gönder; maliyet durumunu onaylıyorum.', consent), suggest);
   }
   panel.append(draft);
   const {jobs} = data.quotes.some(quote => quote.state === 'Elle üretim onaylandı' || quote.result?.state !== 'Tamamlandı')

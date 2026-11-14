@@ -31,6 +31,7 @@ import delivery_review
 import editorial_records
 import music_generation
 import model_usage
+import paid_requests
 import production
 import production_results
 import room_files
@@ -168,6 +169,7 @@ def initialize():
         editorial_records.initialize(db)
         agent_evaluation.initialize(db)
         model_usage.initialize(db)
+        paid_requests.initialize(db)
         production.initialize(db)
         production_results.initialize(db)
         music_generation.initialize(db)
@@ -411,6 +413,7 @@ def worker(stop=None):
         WAKE.clear()
         while not stop.is_set():
             with database() as db:
+                db.execute('BEGIN IMMEDIATE')
                 task = db.execute(
                     "SELECT * FROM tasks WHERE state='Kuyrukta' AND (mode!='gemini' OR ?) "
                     "ORDER BY created LIMIT 1", (bool(API_KEY),)).fetchone()
@@ -722,6 +725,31 @@ class Handler(BaseHTTPRequestHandler):
                       if editorial else agent_evaluation.finish(db, request_id, identity, version, model, answer, elapsed))
             return {'id': result}
 
+    def conversation(self, data, preview=False):
+        with database() as db:
+            context = studio.chat_context(db, data, asset_root(), company_ops.methods)
+        mode = data.get('mode')
+        model = gemini_model(data, 'hafif') if mode == 'gemini' else ''
+        if preview:
+            identity = studio.identifier()
+            return {**context[6], 'prompt': context[-1], 'model': model, 'request_id': identity,
+                    'memory_items': [{'id': item['id'], 'kind': item['kind'], 'note': item['note'][:100]}
+                                     for item in context[5]],
+                    'approval': studio.preview_signature(TOKEN, context, model + ':' + identity)}
+        if mode == 'gemini':
+            approval = studio.field(data, 'approval', 64)
+            identity = studio.field(data, 'request_id', 32)
+            if not hmac.compare_digest(approval, studio.preview_signature(TOKEN, context, model + ':' + identity)):
+                raise ValueError('Gönderilecek bağlam değişti. Yeniden önizle ve onayla.')
+            answers = studio.parse_replies(ask_gemini(model, context[-1], context[0], purpose='Sohbet'), context[4])
+        elif mode == 'local':
+            answers = studio.local_replies(context[4], context[5])
+        else:
+            raise ValueError('Sohbet çalışma biçimini seç.')
+        with database() as db:
+            turn = studio.save_turn(db, context, answers)
+        return {'id': turn}
+
     def post_workspace(self, path, data):
         if path == '/api/muzik-onizle':
             with database() as db:
@@ -861,27 +889,9 @@ class Handler(BaseHTTPRequestHandler):
                     '/api/ekip-denetim-onizle', '/api/ekip-denetim-calistir'):
             return self.run_model_review(path, data)
         if path in ('/api/sohbet-onizle', '/api/sohbet'):
-            with database() as db:
-                context = studio.chat_context(db, data, asset_root(), company_ops.methods)
-            mode = data.get('mode')
-            model = gemini_model(data, 'hafif') if mode == 'gemini' else ''
-            if path == '/api/sohbet-onizle':
-                return {**context[6], 'prompt': context[-1], 'model': model,
-                        'memory_items': [{'id': item['id'], 'kind': item['kind'], 'note': item['note'][:100]}
-                                         for item in context[5]],
-                        'approval': studio.preview_signature(TOKEN, context, model)}
-            if mode == 'gemini':
-                approval = studio.field(data, 'approval', 64)
-                if not hmac.compare_digest(approval, studio.preview_signature(TOKEN, context, model)):
-                    raise ValueError('Gönderilecek bağlam değişti. Yeniden önizle ve onayla.')
-                answers = studio.parse_replies(ask_gemini(model, context[-1], context[0], purpose='Sohbet'), context[4])
-            elif mode == 'local':
-                answers = studio.local_replies(context[4], context[5])
-            else:
-                raise ValueError('Sohbet çalışma biçimini seç.')
-            with database() as db:
-                turn = studio.save_turn(db, context, answers)
-            return {'id': turn}
+            if path == '/api/sohbet' and data.get('mode') == 'gemini':
+                return paid_requests.run(database, data, 'Sohbet', lambda: self.conversation(data))
+            return self.conversation(data, preview=path == '/api/sohbet-onizle')
         if path == '/api/acik-kaynak':
             return {'items': public_research(studio.field(data, 'query', 200))}
         if path == '/api/kaynak-tara':
@@ -895,7 +905,10 @@ class Handler(BaseHTTPRequestHandler):
         if path == '/api/muzik-uret':
             return music_generation.generate(database, asset_root(), data, API_KEY, TOKEN)
         if path == '/api/uretim-oneri':
-            return production.suggest(database, ask_gemini, gemini_model(data, 'hafif'), data)
+            if data.get('consent') is not True:
+                raise ValueError('Üretim briefini Gemini’ye göndermeyi onayla.')
+            return paid_requests.run(database, data, 'Üretim önerisi',
+                lambda: production.suggest(database, ask_gemini, gemini_model(data, 'hafif'), data))
         if path == '/api/oda-dosyalari':
             with database() as db:
                 db.execute('BEGIN IMMEDIATE')
@@ -1147,6 +1160,11 @@ class Handler(BaseHTTPRequestHandler):
                         raise ValueError('Görev çalışma biçimini seç.')
                     if mode == 'gemini' and data.get('consent') is not True:
                         raise ValueError('Bu görevin metnini Gemini’ye göndermek için onay gerekli.')
+                    if mode == 'gemini':
+                        saved = paid_requests.begin(db, data, 'Ajan görevi')
+                        if saved is not None:
+                            self.reply(200, saved)
+                            return
                     assigned_role = clean(data, 'assigned_role', 64, required=False) or None
                     if assigned_role and assigned_role not in ROLES:
                         raise ValueError('Bu ajan görev alamıyor.')
@@ -1160,6 +1178,8 @@ class Handler(BaseHTTPRequestHandler):
                                 raise ValueError('Eserin ilgili odaya erişimini aç.')
                     task_id = new_task(db, clean(data, 'title', 90), clean(data, 'brief', 4000),
                                        mode, assigned_role=assigned_role, work=work)
+                    if mode == 'gemini':
+                        paid_requests.finish(db, data['request_id'], {'id': task_id})
                 else:
                     task_id = clean(data, 'id', 32)
                     task = db.execute('SELECT * FROM tasks WHERE id=?', (task_id,)).fetchone()

@@ -12,8 +12,8 @@ android {
         applicationId 'sanat.meczup.atolye'
         minSdk 24
         targetSdk 34
-        versionCode 55
-        versionName '0.55'
+        versionCode 56
+        versionName '0.56-test.1'
         ndk { abiFilters 'arm64-v8a', 'x86_64' }
     }
     compileOptions {
@@ -28,7 +28,10 @@ chaquopy {
         buildPython 'python3'
     }
     sourceSets {
-        getByName('main') { srcDir '../sunucu' }
+        getByName('main') {
+            srcDir '../sunucu'
+            exclude 'Meczup/**', '**/__pycache__/**', '**/*.pyc', '**/*.sqlite3', '**/*.sqlite3-*'
+        }
     }
 }
 

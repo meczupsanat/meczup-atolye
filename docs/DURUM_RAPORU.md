@@ -13,7 +13,7 @@ Bu teslim, mevcut İş Akışı yamasını kayda alır; ücretli çıktının ka
 - **Doğrulama gerekiyor:** kod var; cihaz, gerçek hesap, sağlayıcı erişimi veya çıktı kalitesi bu ortamda doğrulanmadı.
 - **İleriye bırakıldı:** proje kararı gereği bu teslimde uygulanmıyor.
 
-**38 Python testi** ve Chromium kontrolleri geçti. Testler yerel eser/ses/video temsilleri ve taklit sağlayıcılarla çalıştı. Gerçek emir, ücretli model çağrısı, yayın veya özel eser aktarımı yapılmadı. MP4 uzantılı test dosyaları gerçek video üretimi ya da oynatma kalitesi kanıtı değildir.
+**46 Python testi** ve Chromium kontrolleri geçti. Testler yerel eser/ses/video temsilleri ve taklit sağlayıcılarla çalıştı. Gerçek emir, ücretli model çağrısı, yayın veya özel eser aktarımı yapılmadı. MP4 uzantılı test dosyaları gerçek video üretimi ya da oynatma kalitesi kanıtı değildir.
 
 Kullanıcının v44 cihaz deneyimleri ile v55 APK derleme/imza eşleşmesi bildirimi önceki doğrulama bilgisi olarak kabul edildi; burada APK sertifikası veya MatePad davranışı yeniden ölçülmedi. Eski v53 tasarım önizlemesi güncel uygulamanın kanıtı sayılmadı.
 
@@ -48,7 +48,7 @@ Uygulama ayrıntıları: [üretim sonucu yaşam döngüsü](../tablet/sunucu/pro
 | Google Flow görsel/video üretimi | Kısmen var | `production`: alternatif seçenek, desteklenen tarife, kredi veya görsel kotası, seçim onayı ve sonuç kaydı var. Çalıştırma dışarıda elle; sağlayıcı iş kimliği ve API'den sonuç/kredi mutabakatı yok. |
 | Lyria ses taslağı | Doğrulama gerekiyor | İstek, maliyet önizlemesi, açık gönderim onayı, MP3 kaydı ve yerel kurtarma taklit sağlayıcıyla doğrulandı. Gerçek model erişimi, yanıt sözleşmesi ve üretim kalitesi canlı hesapta sınanmadı. |
 | Suno | Kısmen var | `musicDraftControls` yalnız brief indirir. Suno'da üretim, dinleme ve revizyonun otomatik API zinciri yok. |
-| Üretim maliyetleri | Kısmen var | Gemini USD bütçesi, Flow kredisi ve görsel kotası ayrı tutulur; bu teslim Lyria tek istek önizlemesini ekler. Hesaba özgü gerçek tarife/indirim/kota sorgusu yok; metin işlerinde ortak tek kullanım onayı/istek kimliği henüz yok. |
+| Üretim maliyetleri | Kısmen var | Gemini USD bütçesi, Flow kredisi ve görsel kotası ayrı tutulur; bu teslim Lyria tek istek önizlemesini ekler. Hesaba özgü gerçek tarife/indirim/kota sorgusu yok; son incelemede ücretli sohbet/öneri ve ajan görevi için ortak istek kaydı eklendi. Metin çağrısının maliyeti önizlemede bilinmiyor olarak gösterilir. |
 | Yayın takvimi ve yayın onayı | Çalışıyor | `workspace_tools.publication_action/advance_publications`, geçmiş ve belirsiz durum kaydı; `test_model_usage` geçmiş yayın saatinde yeni onay ister, `test_tablet_lifecycle` belirsiz gönderiyi yeniden yollamaz. Üretim onayı yayın onayı değildir. |
 | Gerçek platform teslimi | Doğrulama gerekiyor | `social_posts`, `youtube_test`, `x_media`: YouTube özel yükleme, Instagram Reels, TikTok gelen kutusu taslağı ve X kod yolları var. Bu teslim gerçek hesap bağlantısı, yetki ve yayın doğrulaması yapmadı. |
 | Yayından öğrenme | Kısmen var | `work_reporting`: bağlı YouTube kanalından ölçüm ve isteğe bağlı günlük takip; ölçüm kaydı aynı dönem için güncellenir. Sonucun otomatik kampanya/içerik önerisine dönüşmesi eksik. `test_work_reporting`. |
@@ -110,7 +110,7 @@ Bir webhook gelmediğinde Atölye yalnız kendi logundan o alarmın hiç oluşma
 
 | Öncelik | Eksik ve kullanıcıya etkisi | Dayanak ve sonraki bağımlılık |
 | --- | --- | --- |
-| P1 | Lyria dışındaki ücretli sohbet/araç önerisi çağrılarında ortak tek istek kaydı ve tek çağrı maliyet önizlemesi yok. Ağ tekrarları veya eşzamanlı istekler mükerrer model kullanımı yaratabilir. | `atolye.post_workspace` sohbet yolu, `production.suggest`; onaylı çağrı kimliği/sonuç saklama ortaklaştırılmalı. Bu teslimde Lyria düzeltildi. |
+| Giderildi | Son incelemede ücretli sohbet/öneri/görev tekrarları ve iki işçinin aynı görevi alması engellendi. Maliyet hesaplanamayan metin çağrıları bunu açıkça gösterir. | `paid_requests`, `atolye.worker`, `test_final_review`; aynı kimlikte aynı sonuç, farklı içerikte ret, belirsizde otomatik tekrar yok. |
 | P1 | Gerçek sağlayıcı sonucu ve harcama mutabakatı yok; kullanıcı tahmin ile gerçekleşeni elle karşılaştırıyor. | `production`, `model_usage`; hesap erişimi ve sağlayıcı iş/harcama API'si doğrulaması. |
 | P2 | Ekip görevi ajanın yürüttüğü işe otomatik bağlanmıyor; kullanıcı sonraki adımı tekrar tarif ediyor. | `company_ops.make_job` ile `atolye.worker` ayrı; kapsamlı bağlam/gönderim ve maliyet onayları korunarak köprü kurulmalı. |
 | P2 | Genel görev listesi tamamlanan ajan adımlarını göstermiyor; telefonda ekip teslimi onayı yok. | `Handler.do_GET('/api/atolye')`, `task_details`, `workspace_access`, `PhoneHandler`; salt okunur özet ve sürüme bağlı ayrı ekip onay yüzeyi. |
@@ -127,7 +127,7 @@ Bu sıra önce çıktı kaybını ve mükerrer üretimi giderir. Ardından Eşik
 
 | Hedef | Gerçek mevcut yol | Durum ve kontrol |
 | --- | --- | --- |
-| Android tablet | Chaquopy ile Python sunucusu ve WebView; APK kılavuzu kişisel ChatGPT Kitaplığı bağlantısı veriyor. | Doğrulama gerekiyor. Bu dal için yeni APK üretilmedi; v55 APK bu yeni değişiklikleri içermez. |
+| Android tablet | Chaquopy ile Python sunucusu ve WebView; APK kılavuzu kişisel ChatGPT Kitaplığı bağlantısı veriyor. | Doğrulama gerekiyor. Bu dal için kod 56 / `0.56-test.1` imzasız release APK derlendi. v55 üzerine kurulumdan önce mevcut anahtarla ayrıca imzalanmalı; cihaz testi bekliyor. |
 | MatePad yerleşimi | Oda haritası, kayar Bugün/Ayarlar, alttaki konuş/İş Akışı/Notlar kodda var. | Doğrulama gerekiyor. Yatay ekran, taşınan düğmeler, klavye, dosya seçici ve arka plan davranışı cihazda sınanmalı. |
 | Windows, macOS, Linux | Kaynak ZIP'i ve Python 3.10+ ile `tablet/baslat.cmd` veya `sh tablet/baslat.sh`. | Kısmen var. Hazır EXE/DMG veya Python içeren paket yok; bu ortamda üç işletim sistemi testi yapılmadı. |
 | Android/iPhone/HarmonyOS telefon | Aynı ağda eşleştirilmiş tarayıcı paneli; ayrı telefon APK'sı yok. | Doğrulama gerekiyor. Gerçek tarayıcı, yeni eşleştirme ve oturum iptali kontrolü bekliyor. |
@@ -140,7 +140,7 @@ Bu sıra önce çıktı kaybını ve mükerrer üretimi giderir. Ardından Eşik
 
 **Paylaşılabilir kaynak:** yalnız GitHub commit ağacından ZIP alınmalı. Kişisel yedek, çalışma klasörü veya `veri`/`sunucu/Meczup` dizini kaynak paketine eklenmemeli. `.gitignore` bilinen veri dizinlerini, veritabanlarını, hesap ortam dosyalarını ve imza dosyalarını dışlar. Bu teslim GitHub'a yalnız açıkça seçilen kaynak/test/kılavuz dosyalarını gönderdi. Geliştirici için Python, başlatıcılar ve Android derleme bağımlılıkları kılavuzlarda bulunur.
 
-**Kurulum paketi:** kaynak ZIP'i APK değildir. Mevcut APK bağlantısının farklı hesaplardan erişimi ayrıca kontrol edilmeli. Bu ortamda Java var, Gradle ve `sdkmanager` bulunmadı; Android derlemesi ve sertifika doğrulaması yapılmadı. [Cihaz sırası](../tablet/DOGRULAMA.md) ve [kurulum kılavuzları](atolye/README.md) izlenmeli.
+**Kurulum paketi:** kaynak ZIP'i APK değildir. Mevcut APK bağlantısının farklı hesaplardan erişimi ayrıca kontrol edilmeli. Son incelemede tam JDK 17, Gradle 8.9 ve Android SDK 35 kurularak imzasız release derlendi. Paket kimliği ve sürümü `aapt`, imzasızlığı `apksigner` ile kontrol edildi. Kullanıcının kararıyla imzalama ayrı yapılacak; sertifika eşleşmesi burada doğrulanmadı. [Cihaz sırası](../tablet/DOGRULAMA.md) ve [kurulum kılavuzları](atolye/README.md) izlenmeli.
 
 ## Yeniden üretilebilir test komutları
 
@@ -148,11 +148,12 @@ Bu dalda değişen dosyalar:
 
 | Grup | Dosyalar |
 | --- | --- |
-| Sunucu | `tablet/sunucu/atolye.py`, `company_ops.py`, `workflow_operations.py`, `music_generation.py`, `production.py`, `production_results.py`, `yedekle.py` |
-| Arayüz | `tablet/sunucu/web/calisma.js` |
-| Test | `tablet/test/test_workflow_operations.py`, `test_generation_safety.py`, `test_capability_records.py`, `test_production.py`, `workflow_operations_browser.cjs` |
-| Kılavuz ve rapor | `README.md`, `KARARLAR.md`, `docs/DURUM_RAPORU.md`, `tablet/OKU.md`, `tablet/DOGRULAMA.md`, `tablet/IS_AKISI.md`, `tablet/URETIM_DOGRULAMA.md` |
+| Sunucu | `tablet/sunucu/atolye.py`, `company_ops.py`, `workflow_operations.py`, `music_generation.py`, `production.py`, `production_results.py`, `yedekle.py`, `paid_requests.py`, `durable_files.py` |
+| Arayüz | `tablet/sunucu/web/calisma.js`, `atolye.js`, `index.html` |
+| Test | `tablet/test/test_workflow_operations.py`, `test_generation_safety.py`, `test_capability_records.py`, `test_production.py`, `test_final_review.py`, `workflow_operations_browser.cjs` |
+| Kılavuz ve rapor | `README.md`, `KARARLAR.md`, `docs/DURUM_RAPORU.md`, `tablet/OKU.md`, `tablet/DOGRULAMA.md`, `tablet/IS_AKISI.md`, `tablet/URETIM_DOGRULAMA.md`, `tablet/MATEPAD_TEST.md` |
 | Kaynak paketinden kişisel veri dışlama | `.gitignore` |
+| Android test paketi | `tablet/app/build.gradle`, `tablet/imzala_test_apk.sh` |
 
 `tablet` klasöründe:
 
@@ -163,6 +164,12 @@ node test/workflow_operations_browser.cjs
 
 İkinci komut Playwright ve Chromium ister; `CHROMIUM_PATH` değişkeniyle Chromium yolu seçilebilir. Tarayıcı testi gerçek kart/form kodunu sahte API ile çalıştırır. Donanım ve hesap doğrulaması yerine geçmez.
 
-Yeni testler: `test_generation_safety.py` (13), `test_capability_records.py` (4). Önceki İş Akışı testleri (6) ve tabanın 15 testiyle toplam **38**. Üretim testi aynı sonucu tekrar yüklemenin mevcut dosyayı döndürmesini, farklı içeriğin reddedilmesini de doğrular.
+Yeni testler: `test_generation_safety.py` (13), `test_capability_records.py` (4). Önceki İş Akışı testleri (6) ve tabanın 15 testiyle ilk teslimde toplam **38**. Son incelemede `test_final_review.py` içindeki sekiz risk testiyle toplam **46**. Üretim testi aynı sonucu tekrar yüklemenin mevcut dosyayı döndürmesini, farklı içeriğin reddedilmesini de doğrular.
 
 Resmî erişim araştırması: [Lyria ve fiyatlandırma](https://aistudio.google.com/docs/pricing#lyria-3), [Fed kaynakları](https://www.federalreserve.gov/feeds/feeds.htm), [ECB kaynakları](https://www.ecb.europa.eu/home/html/rss.en.html), [TCMB EVDS](https://evds3.tcmb.gov.tr/hakkinda), [Coinbase fiyat uç noktası](https://docs.cdp.coinbase.com/api-reference/exchange-api/rest-api/products/get-product-ticker). Bu belgelerin varlığı hesap veya canlı bağlantı testinin geçtiği anlamına gelmez.
+
+## PR #1 son inceleme
+
+Ücretli sohbet/öneri/görev tekrarları için `paid_requests` eklendi; görev alımı atomik hale getirildi. Android/POSIX dosya yeniden adlandırması dizin eşitlemesiyle kalıcılaştırılır. Eski sürüm onayı ve bekleyen sonucun yeni teslimi değiştirmesi yeni regresyon testinde reddedilir. Tarayıcı testi, taşıma hatası sonrası görev formunun aynı istek kimliğini koruduğunu da doğrular.
+
+İmzasız APK kodu 56, adı `0.56-test.1`, paket kimliği `sanat.meczup.atolye`. [Kısa MatePad listesi](../tablet/MATEPAD_TEST.md). APK imzalama ayrı yapılacak; PR açık kalır.

@@ -34,3 +34,6 @@ Kaynak paketi ve çalışma verisi ayrı taşınır. Başka bir bilgisayarda ayn
 v55 üzerine inceleme dalı: [kanıtlı kapsam ve öncelik raporu](docs/DURUM_RAPORU.md) ·
 [üretim sonucu ve yerel kurtarma](tablet/URETIM_DOGRULAMA.md). Bu kaynak değişiklikleri
 mevcut v55 APK'ya otomatik eklenmez; yeni paket derlenip cihazda doğrulanmalıdır.
+
+PR #1 son incelemesinin test paketi: sürüm kodu 56, `0.56-test.1`, imzasız release.
+Ayrı imzalama ve cihaz kontrolü için [MatePad kısa listesini](tablet/MATEPAD_TEST.md) kullan.

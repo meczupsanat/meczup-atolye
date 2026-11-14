@@ -16,4 +16,4 @@ Bu bölüm yeni kaynaklardan derlenmiş paket içindir; eski v55 APK bu düzeltm
 9. Müzik taslağı önizlemesinde araç/model, metin ve tahmini maliyet görünsün. Briefi değiştirince eski onay kalksın. Cihaz kontrolünde gerçek üretimi başlatma.
 10. Yerel otomatik testlerde oluşturulan kurtarma/ZIP senaryolarını boş test kurulumunda kontrol et. Telefonun sade sekmeleri, yeni eşleştirmeyle eski oturumun iptali ve ana cihaz bağlantısının kesilmesi de kontrol edilsin.
 
-Bu teslimde yeni APK derlemesi, MatePad testi, gerçek sağlayıcı çağrısı veya yayın yapılmadı.
+Son incelemede sürüm kodu 56 olan imzasız release APK derlendi. İmzalama ayrı yapılacak. MatePad testi, gerçek sağlayıcı çağrısı veya yayın yapılmadı. [Kısa cihaz listesi](MATEPAD_TEST.md).

@@ -16,6 +16,7 @@ import company_ops
 import model_usage
 import workspace_tools as studio
 import room_files
+import durable_files
 
 
 MODEL = 'lyria-3-clip-preview'
@@ -230,6 +231,7 @@ def generate(database, root, data, key, secret):
                     handle.flush()
                     os.fsync(handle.fileno())
                 temporary.replace(target)
+                durable_files.sync_parent(target)
             with database() as db:
                 db.execute("UPDATE music_requests SET state='Kayıt bekliyor' WHERE id=?", (identity,))
             return recover(database, root, identity)
