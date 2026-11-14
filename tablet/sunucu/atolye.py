@@ -25,6 +25,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit
 import workspace_tools as studio
 import marketing
 import company_ops
+import workflow_operations
 import agent_evaluation
 import delivery_review
 import editorial_records
@@ -68,6 +69,7 @@ YOUTUBE_UPLOAD = threading.Lock()
 SOCIAL = social_posts.Sessions()
 STUDIO_GET = {'/api/masa-notlari', '/api/eserler', '/api/eser', '/api/sohbet', '/api/yayin', '/api/kaynak-tara', '/api/kampanya', '/api/ekip', '/api/yonetim', '/api/uretim', '/api/oda-dosyalari', '/api/eser-muhasebe', '/api/eser-olcumleri', '/api/sanal-portfoy', '/api/firsatlar', '/api/bugun', '/api/ajan-gorevi'}
 STUDIO_POST = {'/api/masa-notlari', '/api/eser', '/api/eser-baglanti', '/api/eser-dosya', '/api/sohbet-onizle', '/api/sohbet',
+               '/api/ekip-islem', '/api/ekip-islem-onizle', '/api/ekip-islem-calistir', '/api/ekip-islem-sonuc',
                '/api/telefon-eslestir',
                '/api/hafiza', '/api/yayin', '/api/yayin-karar', '/api/gemini-oturum', '/api/gemini-modeller', '/api/x-oturum', '/api/youtube-oturum', '/api/youtube-ozel-test', '/api/sosyal-oturum', '/api/kaynak-tara', '/api/kaynak-izle', '/api/strateji-dene', '/api/acik-kaynak', '/api/kampanya', '/api/kampanya-karar', '/api/ekip', '/api/ekip-teslim', '/api/ekip-kaynak', '/api/ekip-denetim', '/api/ekip-denetim-onizle', '/api/ekip-denetim-calistir', '/api/ajan-ornek', '/api/ajan-degerlendir', '/api/ajan-onizle', '/api/ajan-calistir', '/api/ajan-puanla', '/api/ekip-olcum', '/api/ekip-hafiza-bakim', '/api/ekip-yontem', '/api/ekip-butce', '/api/model-butce', '/api/model-kullanim-teyit', '/api/muzik-uret', '/api/youtube-analiz', '/api/uretim', '/api/uretim-karar', '/api/uretim-oneri', '/api/oda-dosyalari', '/api/oda-yanit-kaydet', '/api/youtube-takip', '/api/eser-odeme', '/api/ekip-akisi', '/api/google-rapor', '/api/piyasa-fiyati', '/api/sanal-islem', '/api/firsatlar'}
 API_KEY = os.getenv('MECZUP_GEMINI_KEY', '').strip()
@@ -158,6 +160,7 @@ def initialize():
         studio.init(db)
         marketing.initialize(db)
         company_ops.initialize(db)
+        workflow_operations.initialize(db)
         delivery_review.initialize(db)
         editorial_records.initialize(db)
         agent_evaluation.initialize(db)
@@ -422,9 +425,13 @@ def today_queue(db, work='', gemini=False):
     instant = now()
     queue = studio.rows(db.execute("""
         WITH items AS (
-            SELECT 'team' AS kind, id, work, title, state AS status, room AS detail,
-                   due, created, CASE WHEN state='Onay bekliyor' THEN 'approval' ELSE 'next' END AS lane
-            FROM company_jobs WHERE state IN ('Açık','Düzeltme istendi','Onay bekliyor')
+            SELECT 'team' AS kind, id, work, title, state AS status,
+                   COALESCE((SELECT name || ' · ' || error FROM workflow_operations o
+                             WHERE o.job=j.id AND o.state='Hata' ORDER BY position LIMIT 1), room) AS detail,
+                   due, created, CASE WHEN state='Onay bekliyor' THEN 'approval'
+                        WHEN EXISTS (SELECT 1 FROM workflow_operations o WHERE o.job=j.id AND o.state='Hata')
+                        THEN 'blocked' ELSE 'next' END AS lane
+            FROM company_jobs j WHERE state IN ('Açık','Düzeltme istendi','Onay bekliyor')
             UNION ALL
             SELECT 'agent', id, work, title, state,
                    CASE WHEN state='Kuyrukta' AND mode='gemini' AND NOT :gemini
@@ -730,6 +737,8 @@ class Handler(BaseHTTPRequestHandler):
             return {'id': result}
 
     def post_workspace(self, path, data):
+        if path == '/api/ekip-islem-calistir':
+            return workflow_operations.run(database, data, TOKEN, asset_root())
         if path == '/api/piyasa-fiyati':
             return paper_portfolio.quote(paper_portfolio.symbol_from(data))
         if path == '/api/sanal-islem':
@@ -946,6 +955,12 @@ class Handler(BaseHTTPRequestHandler):
                 return opportunities.change(db, data)
             if path == '/api/ekip-akisi':
                 return company_ops.create_workflow(db, data)
+            if path == '/api/ekip-islem':
+                return workflow_operations.create(db, data)
+            if path == '/api/ekip-islem-onizle':
+                return workflow_operations.preview(db, data, TOKEN)
+            if path == '/api/ekip-islem-sonuc':
+                return workflow_operations.record(db, data, asset_root())
             if path == '/api/ekip-teslim':
                 return company_ops.delivery_action(db, data, asset_root())
             if path == '/api/ekip-yontem':

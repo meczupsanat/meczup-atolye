@@ -7,6 +7,7 @@ import agent_evaluation
 import delivery_review
 import editorial_records
 import workspace_tools as studio
+import workflow_operations
 
 
 def initialize(db):
@@ -162,6 +163,7 @@ def delivery_action(db, data, root):
         raise ValueError('Teslim sürümü değişti. Kartı yeniden aç.')
     action = data.get('action')
     if action == 'deliver' and job['state'] in ('Açık', 'Düzeltme istendi'):
+        workflow_operations.require_complete(db, identity)
         note = studio.field(data, 'note', 3000)
         asset = studio.field(data, 'asset', 32, False)
         digest = None
@@ -272,6 +274,7 @@ def overview(db, query):
                              (job['parent'], job['parent_version'], work)).fetchone() if job['parent'] else None)
         job['source'] = dict(source) if source else None
         job['workflow'] = next_workflow_stage(db, job['id'])
+        job['operations'] = workflow_operations.listing(db, job)
     cap = db.execute('SELECT limit_cents FROM company_budgets WHERE work=?', (work,)).fetchone()
     return {**editorial_records.list_records(db, work), 'evaluations': agent_evaluation.list_cases(db, work),
             'jobs': jobs, 'workflows': [] if selected else workflow_overview(db, work), 'events': studio.rows(db.execute(

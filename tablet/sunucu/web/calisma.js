@@ -1505,8 +1505,126 @@ function workflowForm(work, refresh) {
   return section;
 }
 
+function operationCost(operation) {
+  if (!operation.paid) return 'Ücretsiz';
+  if (operation.estimate === null) return 'Maliyet bilinmiyor · ücret veya kredi gerekebilir';
+  return 'Tahmini maliyet · ' + (operation.estimate / 1000).toLocaleString('tr-TR') + ' ' + operation.currency;
+}
+
+function operationForm(job, refresh) {
+  const section = companyDetails('İşlem ekle');
+  const name = studioControl('input', {required:true, maxLength:120});
+  const mode = studioSelect([['manual', 'Dış araç · elle çalıştır ve sonucu kaydet'], ['demo', 'Yerel deneme · sağlayıcıya bağlanmaz']]);
+  const tool = studioControl('input', {required:true, maxLength:120});
+  const fee = studioSelect([['paid', 'Ücretli veya maliyet bilinmiyor'], ['free', 'Ücretsiz olduğunu doğruladım']]);
+  const estimate = studioControl('input', {type:'number', min:0, step:0.001});
+  const currency = studioControl('input', {required:true, maxLength:40, value:'kredi'});
+  const demoName = studioControl('input', {maxLength:100, value:'deneme.txt'});
+  const content = studioControl('textarea', {maxLength:6000, rows:3, value:'Yerel deneme verisi. Gerçek üretim çıktısı değildir.'});
+  const manual = element('div');
+  const price = element('div');
+  price.append(studioField('Tahmini maliyet (bilinmiyorsa boş bırak)', estimate), studioField('Para veya kredi birimi', currency));
+  manual.append(studioField('Araç ve model', tool), studioField('Ücret durumu', fee), price);
+  const demo = element('div');
+  demo.append(studioField('Deneme çıktı dosyası adı', demoName), studioField('Deneme dosyasının içeriği', content));
+  const update = () => {
+    manual.hidden = mode.value !== 'manual';
+    demo.hidden = mode.value !== 'demo';
+    price.hidden = fee.value !== 'paid';
+    tool.required = mode.value === 'manual';
+    currency.required = mode.value === 'manual' && fee.value === 'paid';
+    demoName.required = content.required = mode.value === 'demo';
+  };
+  mode.addEventListener('change', update);
+  fee.addEventListener('change', update);
+  update();
+  const editor = studioForm('İşlemi kaydet', async () => {
+    await api('/api/ekip-islem', {job:job.id, name:name.value, mode:mode.value,
+      tool:tool.value, paid:mode.value === 'manual' && fee.value === 'paid', estimate:estimate.value,
+      currency:currency.value, demo_name:demoName.value, demo_content:content.value});
+    await refresh();
+  });
+  editor.form.append(element('p', 'İşlemler sırayla ilerler. Hata sonrası yalnız başarısız işlem yeniden denenir.'),
+    studioField('İşlem adı (ör. Kurgu veya Altyazı)', name), studioField('Çalışma biçimi', mode), manual, demo, editor.action);
+  section.append(editor.form);
+  return section;
+}
+
+function operationCard(operation, assets, refresh) {
+  const card = element('article', '', 'studio-record');
+  card.append(element('strong', operation.name + ' · ' + operation.state),
+    element('p', operation.tool + ' · ' + operationCost(operation)));
+  if (operation.error) {
+    card.append(element('p', 'Hata nedeni · ' + operation.error));
+    const last = operation.last_success;
+    card.append(element('p', last ? 'Son başarılı çıktı · ' + last.name + ' · ' + last.output : 'Henüz başarılı çıktı yok.'));
+    if (last?.asset) card.append(studioButton(last.asset_name || 'Son başarılı dosyayı indir',
+      () => downloadWorkAsset(last.asset, last.asset_name || 'cikti')));
+  }
+  if (operation.output) card.append(element('p', operation.output));
+  if (operation.asset) card.append(studioButton(operation.asset_name || 'İşlem çıktısını indir',
+    () => downloadWorkAsset(operation.asset, operation.asset_name || 'cikti')));
+  if (operation.can_run) {
+    const controls = element('div');
+    const run = studioButton(operation.state === 'Hata' ? 'Yeniden dene' : 'İşlemi başlat', async () => {
+      const request = {id:operation.id, attempt:operation.attempt};
+      if (!operation.paid) {
+        await api('/api/ekip-islem-calistir', request);
+        await refresh();
+        return;
+      }
+      const preview = await api('/api/ekip-islem-onizle', request);
+      const approval = element('div');
+      approval.append(element('p', preview.name + ' · ' + preview.tool), element('p', operationCost(preview)));
+      if (preview.mode === 'manual') approval.append(element('p', 'Onaydan sonra dış aracı elle çalıştırıp sonucu kaydet. Atölye sağlayıcıya otomatik istek göndermez.'));
+      const consent = studioControl('input', {type:'checkbox'});
+      approval.append(studioField(preview.estimate === null
+        ? 'Maliyetin bilinmediğini gördüm; yalnız bu denemeyi onaylıyorum.'
+        : 'Aracı ve tahmini maliyeti gördüm; yalnız bu denemeyi onaylıyorum.', consent));
+      approval.append(studioButton('Bu denemeyi onayla ve başlat', async () => {
+        if (!consent.checked) throw new Error('Bu deneme için onay kutusunu işaretle.');
+        await api('/api/ekip-islem-calistir', {...request, approval:preview.approval, confirmed:true});
+        await refresh();
+      }), studioButton('Vazgeç', () => { controls.replaceChildren(run); }));
+      controls.replaceChildren(approval);
+    });
+    controls.append(run);
+    card.append(controls);
+  }
+  if (operation.state === 'Sonuç bekleniyor') {
+    card.append(element('p', 'Dış aracı elle çalıştır. Tamamlandığında dosyayı esere ekleyip aşağıdan seç; hata aldıysan nedenini kaydet.'));
+    const output = studioControl('textarea', {required:true, maxLength:3000, rows:2});
+    const asset = studioSelect([['', 'Yalnız metin çıktısı'], ...assets.filter(item => !item.url).map(item => [item.id, item.name])]);
+    const done = studioForm('İşlem çıktısını kaydet', async () => {
+      await api('/api/ekip-islem-sonuc', {id:operation.id, attempt:operation.attempt,
+        action:'complete', output:output.value, asset:asset.value});
+      await refresh();
+    });
+    done.form.append(studioField('Çıktı notu', output), studioField('Çıktı dosyası', asset), done.action);
+    const error = studioControl('textarea', {required:true, maxLength:2000, rows:2});
+    const failed = studioForm('İşlemi hatalı olarak kaydet', async () => {
+      await api('/api/ekip-islem-sonuc', {id:operation.id, attempt:operation.attempt, action:'fail', error:error.value});
+      await refresh();
+    });
+    failed.form.append(studioField('Hata nedeni', error), failed.action);
+    card.append(done.form, failed.form);
+  }
+  if (operation.attempts.length) {
+    const history = companyDetails('İşlem denemeleri · ' + operation.attempts.length);
+    for (const attempt of operation.attempts) history.append(element('p',
+      attempt.attempt + '. deneme · ' + attempt.state + ' · ' + attempt.tool +
+      (attempt.approved ? ' · Kullanıcı onayı ' + studioDate(attempt.approved) : '') +
+      (attempt.error ? ' · ' + attempt.error : '')));
+    card.append(history);
+  }
+  return card;
+}
+
 function companyJobCard(job, work, assets, refresh) {
-  const card = companyDetails(job.title + ' · ' + job.state);
+  const operations = job.operations || [];
+  const failed = operations.find(operation => operation.state === 'Hata');
+  const card = companyDetails(job.title + ' · ' + (failed ? failed.name + ' · Hata' : job.state));
+  card.open = Boolean(failed);
   card.classList.add('studio-record');
   card.append(element('p', (roomNames[job.room] || job.room) + (job.agent ? ' · ' + job.agent : '') +
     (job.due ? ' · ' + job.due : '')), element('p', job.brief));
@@ -1520,6 +1638,13 @@ function companyJobCard(job, work, assets, refresh) {
   if (job.review_criteria) card.append(element('p', 'Denetim ölçütleri · ' + job.review_criteria));
   if (job.source) card.append(element('p', 'Devralınan teslim · ' + job.source.title + ' · v' + job.parent_version),
     element('p', job.source.note + (job.source.asset_name ? ' · ' + job.source.asset_name : '')));
+  if (operations.length) {
+    const section = companyDetails('İşlemler');
+    section.open = operations.some(operation => operation.state === 'Hata' || operation.state === 'Sonuç bekleniyor');
+    for (const operation of operations) section.append(operationCard(operation, assets, refresh));
+    card.append(section);
+  }
+  if (job.state === 'Açık' || job.state === 'Düzeltme istendi') card.append(operationForm(job, refresh));
   for (const item of job.versions) {
     const revision = element('article', '', 'studio-record');
     revision.append(element('strong', 'Sürüm ' + item.version + ' · ' + studioDate(item.created)), element('p', item.note));
@@ -1565,7 +1690,9 @@ function companyJobCard(job, work, assets, refresh) {
       brief:[job.brief, job.source?.note].filter(Boolean).join('\n\n').slice(0, 3000)
     })));
     card.append(studioButton('Sohbette çalış', () => showConversation(job.room, job.agent, work.id, job,
-      [job.brief, job.source?.note].filter(Boolean).join('\n\n').slice(0, 4000))), delivery.form);
+      [job.brief, job.source?.note].filter(Boolean).join('\n\n').slice(0, 4000))));
+    if (operations.every(operation => operation.state === 'Tamamlandı')) card.append(delivery.form);
+    else card.append(element('p', 'Teslimden önce bekleyen veya hatalı işlemi tamamla. Önceki çıktılar korunuyor.'));
   }
   if (job.state === 'Onay bekliyor') {
     const revision = companyDetails('Düzeltme iste');
@@ -1607,7 +1734,10 @@ async function showCompany(project, assets, selectedJob = '') {
     api('/api/eserler'), api(queryPath('/api/ekip', {work:project.id, job:selectedJob}))
   ]);
   const work = {...project, companyRooms, reviewModels:status.evaluation_models};
-  const refresh = () => showCompany(project, assets, selectedJob);
+  const refresh = async () => {
+    const current = await api(queryPath('/api/eser', {work:project.id}));
+    return showCompany(project, current.assets, selectedJob);
+  };
   const panel = studioSection('Ekip akışı · ' + work.title);
   panel.append(studioButton('Esere dön', () => showWork(work.id)),
     element('p', status.jobs.filter(job => job.state === 'Onay bekliyor').length + ' teslim onay bekliyor'));

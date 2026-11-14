@@ -41,6 +41,9 @@ Tablet uygulaması çalışırken **Ayarlar → Sunucu ve yedekleme → ZIP yede
 
 Masaüstü doğrulaması için `python -m unittest discover -s test -v` çalıştırılabilir.
 
+İşlemleri ayrı kaydetme, yalnız başarısız işlemi yeniden deneme ve denemeye özel
+maliyet onayı için [İş Akışı kılavuzuna](IS_AKISI.md) bak.
+
 ## Masaüstü başlangıcı ve veri taşıma
 
 Windows'ta Python 3.10 veya üstüyle `baslat.cmd` çalıştır. Linux ve macOS'ta `./baslat.sh` kullan. Terminalde gösterilen yerel adresi açıp bağlantı kodunu gir. Veriler başlatıcıların yanındaki `veri` klasöründe tutulur. Telefon panelini aynı ağda açmak için başlatıcıya `--lan` ekle.
