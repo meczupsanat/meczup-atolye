@@ -1,4 +1,4 @@
-# Meczup Atölye v54
+# Meczup Atölye v55
 
 **Atölye** eserlerin, görevlerin ve yayınların yönetildiği ana uygulamadır. **Atölye Telefon** ana uygulamaya bağlanan talimat, durum ve onay panelidir.
 
@@ -9,7 +9,7 @@
 | Windows | [Kaynak ZIP’i ve başlatma adımları](docs/atolye/windows.md) |
 | macOS | [Kaynak ZIP’i ve başlatma adımları](docs/atolye/macos.md) |
 | Linux | [Kaynak ZIP’i ve başlatma adımları](docs/atolye/linux.md) |
-| Android tablet | [v54 APK ve kurulum](docs/atolye/android.md) |
+| Android tablet | [v55 APK ve kurulum](docs/atolye/android.md) |
 | iPadOS | [Paket durumu ve erişim](docs/atolye/ipados.md) |
 | HarmonyOS | [APK uyumluluğu ve kurulum](docs/atolye/harmonyos.md) |
 
