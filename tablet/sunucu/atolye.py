@@ -32,6 +32,7 @@ import editorial_records
 import music_generation
 import model_usage
 import production
+import production_results
 import room_files
 import work_reporting
 import google_reports
@@ -73,6 +74,8 @@ STUDIO_POST = {'/api/masa-notlari', '/api/eser', '/api/eser-baglanti', '/api/ese
                '/api/telefon-eslestir',
                '/api/hafiza', '/api/yayin', '/api/yayin-karar', '/api/gemini-oturum', '/api/gemini-modeller', '/api/x-oturum', '/api/youtube-oturum', '/api/youtube-ozel-test', '/api/sosyal-oturum', '/api/kaynak-tara', '/api/kaynak-izle', '/api/strateji-dene', '/api/acik-kaynak', '/api/kampanya', '/api/kampanya-karar', '/api/ekip', '/api/ekip-teslim', '/api/ekip-kaynak', '/api/ekip-denetim', '/api/ekip-denetim-onizle', '/api/ekip-denetim-calistir', '/api/ajan-ornek', '/api/ajan-degerlendir', '/api/ajan-onizle', '/api/ajan-calistir', '/api/ajan-puanla', '/api/ekip-olcum', '/api/ekip-hafiza-bakim', '/api/ekip-yontem', '/api/ekip-butce', '/api/model-butce', '/api/model-kullanim-teyit', '/api/muzik-uret', '/api/youtube-analiz', '/api/uretim', '/api/uretim-karar', '/api/uretim-oneri', '/api/oda-dosyalari', '/api/oda-yanit-kaydet', '/api/youtube-takip', '/api/eser-odeme', '/api/ekip-akisi', '/api/google-rapor', '/api/piyasa-fiyati', '/api/sanal-islem', '/api/firsatlar'}
 API_KEY = os.getenv('MECZUP_GEMINI_KEY', '').strip()
+STUDIO_GET.add('/api/muzik-istek')
+STUDIO_POST.update(('/api/muzik-onizle', '/api/muzik-kurtar', '/api/uretim-sonuc-bagla'))
 MODELS = {
     'hafif': os.getenv('MECZUP_GEMINI_HAFIF', 'gemini-3.5-flash-lite'),
     'kapsamli': os.getenv('MECZUP_GEMINI_KAPSAMLI', 'gemini-3.8-flash'),
@@ -166,6 +169,8 @@ def initialize():
         agent_evaluation.initialize(db)
         model_usage.initialize(db)
         production.initialize(db)
+        production_results.initialize(db)
+        music_generation.initialize(db)
         room_files.initialize(db)
         work_reporting.initialize(db)
         paper_portfolio.initialize(db)
@@ -184,6 +189,8 @@ def initialize():
         """, (INTERRUPTED_TASK,))
         for task in interrupted:
             add_event(db, task['id'], 'Meczup', 'Sen', 'Görev sunucu kapanırken kesildi.')
+    music_generation.recover_all(database, asset_root())
+    production_results.recover_all(database, asset_root())
     warning = YOUTUBE.restore(DB.parent)
     if warning:
         print(warning, file=sys.stderr, flush=True)
@@ -530,6 +537,13 @@ class Handler(BaseHTTPRequestHandler):
 
     def get_workspace(self, path, query):
         with database() as db:
+            if path == '/api/muzik-istek':
+                identity = studio.field(query, 'id', 32, False)
+                if identity:
+                    return music_generation.status(db, asset_root(), identity)
+                work = studio.field(query, 'work', 32)
+                studio.work_row(db, work)
+                return {'items': music_generation.listing(db, asset_root(), work)}
             if path == '/api/masa-notlari':
                 return {'notes': company_ops.desk_notes(db)}
             if path == '/api/bugun':
@@ -538,6 +552,7 @@ class Handler(BaseHTTPRequestHandler):
                 return task_details(db, studio.field(query, 'id', 32))
             if path == '/api/yonetim':
                 return {**company_ops.management(db), 'youtube': YOUTUBE.account(),
+                        'music_requests': music_generation.listing(db, asset_root()),
                         'publication_worker': publication_worker_status(), **model_usage.management(db),
                         'gemini_waiting': db.execute(
                             "SELECT COUNT(*) FROM tasks WHERE state='Kuyrukta' AND mode='gemini'"
@@ -635,22 +650,13 @@ class Handler(BaseHTTPRequestHandler):
         root.mkdir(exist_ok=True, mode=0o700)
         if shutil.disk_usage(root).free < size + 8 * 1024 * 1024:
             raise ValueError('Dosyayı saklamak için yeterli alan yok.')
+        if query.get('quote'):
+            self.connection.settimeout(35)
+            return production_results.receive(database, root, query, self.rfile, size)
+        if query.get('job') or query.get('operation'):
+            raise ValueError('Görev sonucu için onaylı üretim teklifini seç.')
         asset = studio.identifier()
         target = root / asset
-        organized = None
-        quote_id = studio.field(query, 'quote', 32, False)
-        actual = production.credits(query.get('actual'), maximum=20_000_000) if quote_id else None
-        job_id = studio.field(query, 'job', 32, False)
-        job_version = studio.field(query, 'job_version', 8, False)
-        if job_id and (not quote_id or not re.fullmatch(r'[0-9]{1,8}', job_version)):
-            raise ValueError('Üretim sonucu için açık bir görev ve teslim sürümü seç.')
-        if quote_id:
-            with database() as db:
-                if not db.execute(
-                    "SELECT 1 FROM production_quotes WHERE id=? AND work=? AND state='Elle üretim onaylandı'",
-                    (quote_id, work),
-                ).fetchone():
-                    raise ValueError('Sonuç eklemek için bu esere ait onaylı bir üretim teklifi seç.')
         try:
             with target.open('xb') as handle:
                 remaining = size
@@ -662,28 +668,8 @@ class Handler(BaseHTTPRequestHandler):
                     handle.write(chunk)
                     remaining -= len(chunk)
             with database() as db:
-                db.execute('BEGIN IMMEDIATE')
                 db.execute('INSERT INTO assets VALUES (?,?,?,?,?,?)', (asset, work, name, size, None, studio.stamp()))
-                if quote_id:
-                    quote = db.execute('SELECT * FROM production_quotes WHERE id=? AND work=?', (quote_id, work)).fetchone()
-                    if not quote:
-                        raise ValueError('Bu esere ait üretim teklifini seç.')
-                    if job_id:
-                        job = db.execute('SELECT work, room, agent FROM company_jobs WHERE id=?', (job_id,)).fetchone()
-                        if not job or (job['work'], job['room']) != (work, quote['room']) or (
-                                quote['agent'] and job['agent'] != quote['agent']):
-                            raise ValueError('Üretim teklifiyle aynı eser, oda ve ajana ait bir görev seç.')
-                        company_ops.delivery_action(db, {'job':job_id, 'version':int(job_version), 'action':'deliver',
-                            'note': 'Üretim sonucu · ' + quote['title'] + '\n' + quote['brief'][:2700],
-                            'asset':asset}, root)
-                    production.complete(db, quote_id, asset, actual)
-                    _, organized = room_files.organize(db, root, {
-                        'work': work, 'asset': asset, 'room': quote['room'], 'agent': quote['agent'],
-                        'category': 'Teslimler',
-                    })
         except (OSError, sqlite3.Error, ValueError):
-            if organized:
-                organized.unlink(missing_ok=True)
             target.unlink(missing_ok=True)
             raise
         return {'id': asset}
@@ -737,6 +723,14 @@ class Handler(BaseHTTPRequestHandler):
             return {'id': result}
 
     def post_workspace(self, path, data):
+        if path == '/api/muzik-onizle':
+            with database() as db:
+                return music_generation.preview(db, data, TOKEN)
+        if path == '/api/muzik-kurtar':
+            return music_generation.recover(database, asset_root(), studio.field(data, 'id', 32))
+        if path == '/api/uretim-sonuc-bagla':
+            target = production_results.target_from(data) if 'job' in data else None
+            return production_results.recover(database, asset_root(), studio.field(data, 'id', 32), target)
         if path == '/api/ekip-islem-calistir':
             return workflow_operations.run(database, data, TOKEN, asset_root())
         if path == '/api/piyasa-fiyati':
@@ -899,7 +893,7 @@ class Handler(BaseHTTPRequestHandler):
                 db.execute("UPDATE feed_watch SET enabled=? WHERE name='fed'", (int(data['enabled']),))
                 return read_feed_watch(db)
         if path == '/api/muzik-uret':
-            return music_generation.generate(database, asset_root(), data, API_KEY)
+            return music_generation.generate(database, asset_root(), data, API_KEY, TOKEN)
         if path == '/api/uretim-oneri':
             return production.suggest(database, ask_gemini, gemini_model(data, 'hafif'), data)
         if path == '/api/oda-dosyalari':

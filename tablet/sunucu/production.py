@@ -183,6 +183,8 @@ def listing(db, work):
         'WHERE p.work=? ORDER BY p.created DESC LIMIT 60', (work,)))
     for item in items:
         item['options'] = json.loads(item['options'])
+        result = db.execute('SELECT * FROM production_results WHERE quote=?', (item['id'],)).fetchone()
+        item['result'] = dict(result) if result else None
     return items
 
 

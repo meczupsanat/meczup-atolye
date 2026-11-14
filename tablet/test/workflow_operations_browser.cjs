@@ -27,9 +27,12 @@ const {chromium} = require('playwright');
         node.addEventListener('click', handler); return node;
       }
       function notify(message) { byId('notice').textContent = message; }
-      let requests = [], refreshed = 0;
+      let requests = [], refreshed = 0, token = 'local-test';
       async function api(url, body) {
         requests.push({url, body});
+        if (url === '/api/muzik-onizle') return {request_id:'music-request', approval:'music-approval',
+          tool:'Google Lyria', model:'lyria-3-clip-preview', seconds:30, estimate:40000,
+          prompt:body.prompt, source:'https://aistudio.google.com/docs/pricing#lyria-3', checked:'2026-11-14'};
         if (url.endsWith('-onizle')) return {
           id:body.id, attempt:body.attempt, name:'Altyazı', mode:'manual',
           tool:'Deneme altyazı aracı', paid:true, estimate:null, currency:'kredi', approval:'demo-token'
@@ -79,8 +82,65 @@ const {chromium} = require('playwright');
     assert.deepEqual(await page.evaluate(() => requests), [{url:'/api/ekip-islem-calistir', body:{id:'subtitle', attempt:1}}]);
     await mount(false, 'Tamamlandı');
     assert.equal(await page.getByRole('button', {name:'Yeniden dene', exact:true}).count(), 0);
+
+    // Lyria preview never dispatches generation; edits invalidate the approval.
+    await page.evaluate(() => {
+      requests = []; refreshed = 0;
+      showWork = async () => { refreshed++; };
+      document.querySelector('main').replaceChildren(musicDraftControls({id:'work', title:'Eşik'}));
+      document.querySelector('main details').open = true;
+    });
+    await page.getByLabel('Üretim briefi', {exact:true}).fill('Yalnız yerel deneme metni.');
+    await page.getByRole('button', {name:'Lyria üretimini önizle', exact:true}).click();
+    await page.getByText('Google Lyria · lyria-3-clip-preview · 30 saniye', {exact:true}).waitFor();
+    assert.match(await page.locator('main').innerText(), /0,04 USD/);
+    assert.deepEqual(await page.evaluate(() => requests.map(row => row.url)), ['/api/muzik-onizle']);
+    await page.getByRole('button', {name:'Bu müzik üretimini onayla ve başlat', exact:true}).click();
+    assert.equal(await page.evaluate(() => requests.length), 1);
+    await page.getByLabel('Üretim briefi', {exact:true}).fill('Değişen yerel metin.');
+    assert.equal(await page.getByRole('button', {name:'Bu müzik üretimini onayla ve başlat', exact:true}).count(), 0);
+    await page.getByRole('button', {name:'Lyria üretimini önizle', exact:true}).click();
+    await page.getByRole('checkbox').check();
+    await page.getByRole('button', {name:'Bu müzik üretimini onayla ve başlat', exact:true}).click();
+    await page.waitForFunction(() => refreshed === 1);
+    assert.equal(await page.evaluate(() => requests.at(-1).url), '/api/muzik-uret');
+    assert.deepEqual(await page.evaluate(() => requests.at(-1).body), {work:'work', name:'Eşik',
+      prompt:'Değişen yerel metin.', request_id:'music-request', approval:'music-approval', consent:true});
+
+    // The real production result form submits the selected operation and attempt,
+    // rather than immediately submitting the entire team job for approval.
+    await page.evaluate(() => {
+      requests = []; refreshed = 0;
+      showProduction = async () => { refreshed++; };
+      window.fetch = async (url, options) => {
+        requests.push({url, name:options.body.name});
+        return {ok:true, json:async () => ({id:'video', state:'Tamamlandı'})};
+      };
+      const quote = {id:'quote', title:'Eşik kurgusu', state:'Elle üretim onaylandı', kind:'Video',
+        room:'Kurgu', agent:'Video Kurgucusu', brief:'Deneme', chosen:0,
+        options:[{provider:'Google Flow', model:'Veo 3.1 Lite', resolution:'720p', count:1,
+          seconds:8,total:10000,currency:'Flow kredisi',certainty:'Tahmini',settings:'9:16',rationale:'Deneme'}]};
+      const jobs = [{id:'job', title:'Kurgu ve altyazı', room:'Kurgu', agent:'Video Kurgucusu', state:'Açık',versions:[],
+        operations:[{id:'edit', name:'Kurgu', mode:'manual', state:'Sonuç bekleniyor', attempt:2},
+          {id:'subtitle', name:'Altyazı', mode:'manual', state:'Bekliyor', attempt:0}]}];
+      document.querySelector('main').replaceChildren(productionCard(quote, {id:'work'}, jobs));
+    });
+    await page.getByLabel('Sonucun bağlanacağı ekip görevi', {exact:true}).selectOption('job');
+    const operation = page.getByLabel('Sonucun bağlanacağı işlem', {exact:true});
+    assert.deepEqual(await operation.locator('option').allTextContents(), ['İşlem seç', 'Kurgu · deneme 2']);
+    await operation.selectOption('edit');
+    await page.getByLabel('Harcanan toplam kredi', {exact:true}).fill('10');
+    await page.getByLabel('Sonuç dosyası (birden fazla çıktı için ZIP)', {exact:true}).setInputFiles({
+      name:'esik.mp4', mimeType:'video/mp4', buffer:Buffer.from('local-video-fixture')});
+    await page.getByRole('button', {name:'Üretim sonucunu kaydet', exact:true}).click();
+    await page.waitForFunction(() => refreshed === 1);
+    const sent = await page.evaluate(() => requests[0]);
+    const query = new URL(sent.url, 'http://local.test').searchParams;
+    assert.equal(query.get('operation'), 'edit');
+    assert.equal(query.get('operation_attempt'), '2');
+    assert.equal(query.get('job'), 'job');
     assert.deepEqual(errors, []);
-    console.log('PASS: failure details, saved output, unknown cost, explicit consent, cancel, free retry, completed operation');
+    console.log('PASS: operation retry/consent; Lyria cost/preview/consent/edit invalidation; production upload operation/attempt selection');
   } finally {
     await browser.close();
   }

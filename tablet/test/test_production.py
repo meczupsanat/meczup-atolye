@@ -78,8 +78,11 @@ class ProductionTest(unittest.TestCase):
                         api('/api/uretim-karar', {**decision, 'option': 1})
                     api('/api/uretim-karar', {**decision, 'option': 0})
                     asset = api(result_url, binary=b'deneme')['id']
+                    repeated = api(result_url, binary=b'deneme')
+                    self.assertEqual(repeated['id'], asset)
+                    self.assertTrue(repeated['reused'])
                     with self.assertRaises(HTTPError):
-                        api(result_url, binary=b'deneme')
+                        api(result_url, binary=b'DENEME')
                     quote = next(item for item in api('/api/uretim?' + urlencode({'work': work}))['quotes'] if item['id'] == identity)
                     self.assertEqual((quote['state'], quote['actual'], quote['options'][0]['total']),
                                      ('Tamamlandı', 48000, 48000))

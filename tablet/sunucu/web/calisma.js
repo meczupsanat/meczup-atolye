@@ -139,7 +139,11 @@ async function showWork(id) {
   const work = data.works.find(item => item.id === id);
   if (!work) throw new Error('Eser bulunamadı.');
   const {assets} = await api(queryPath('/api/eser', {work:id}));
+  const music = await api(queryPath('/api/muzik-istek', {work:id}));
   const panel = studioSection(work.title);
+  for (const request of music.items.filter(item => item.state !== 'Önizlendi')) {
+    panel.append(musicRequestCard(request, () => showWork(id)));
+  }
   panel.append(studioButton('Tüm eserler', () => showWorks()), studioButton('Oda erişimini düzenle', () => showWorks(work)),
     studioButton('Ekip akışı', () => showCompany(work, assets)),
     studioButton('Üretim teklifleri', () => showProduction(work)),
@@ -1370,15 +1374,51 @@ function musicDraftControls(work) {
     }
     downloadBlob(new Blob([prompt.value], {type:'text/plain;charset=utf-8'}), 'suno-briefi.txt');
   });
-  const consent = studioControl('input', {type:'checkbox', required:true});
-  const run = studioForm('Lyria’da 30 saniyelik taslak üret', async () => {
-    await api('/api/muzik-uret', {work:work.id, name:name.value, prompt:prompt.value, consent:consent.checked});
-    await showWork(work.id);
+  const output = element('div');
+  const invalidate = () => output.replaceChildren();
+  name.addEventListener('input', invalidate);
+  prompt.addEventListener('input', invalidate);
+  const run = studioForm('Lyria üretimini önizle', async () => {
+    const payload = {work:work.id, name:name.value, prompt:prompt.value};
+    const preview = await api('/api/muzik-onizle', payload);
+    const consent = studioControl('input', {type:'checkbox', required:true});
+    const confirm = studioForm('Bu müzik üretimini onayla ve başlat', async () => {
+      const result = await api('/api/muzik-uret', {...payload, request_id:preview.request_id,
+        approval:preview.approval, consent:consent.checked});
+      if (result.error) notify(result.error, true);
+      await showWork(work.id);
+    });
+    confirm.form.append(element('p', preview.tool + ' · ' + preview.model + ' · ' + preview.seconds + ' saniye'),
+      element('p', preview.estimate === null ? 'Maliyet bilinmiyor' :
+        'Tahmini API ücreti · ' + (preview.estimate / 1000000).toLocaleString('tr-TR') + ' USD'),
+      element('p', 'Sağlayıcı harcamasıyla otomatik mutabakat yapılmaz.'),
+      element('pre', preview.prompt), studioLink('Fiyat kaynağı · ' + preview.checked, preview.source),
+      studioField('Bu metnin Google’a gönderilmesini, aracı, modeli ve gösterilen maliyet durumunu onaylıyorum.', consent),
+      confirm.action, studioButton('Vazgeç', invalidate));
+    output.replaceChildren(confirm.form);
   });
   run.form.append(studioField('Dosya adı', name), studioField('Üretim briefi', prompt), exportPrompt,
-    studioField('Yukarıdaki briefi Google’a göndermeyi ve olası API ücretini onaylıyorum.', consent), run.action);
-  section.append(run.form);
+    run.action);
+  section.append(run.form, output);
   return section;
+}
+
+function musicRequestCard(request, refresh) {
+  const card = element('article', '', 'studio-record');
+  card.append(element('strong', request.name + ' · ' + request.state), element('p', request.model));
+  if (request.error) card.append(element('p', request.error));
+  if (request.state === 'Belirsiz') card.append(element('p',
+    'Yeni üretimden önce sağlayıcıdaki kullanımı kontrol et. Durum sorgulama ve yerel kurtarma yeni üretim başlatmaz.'));
+  if (request.asset) card.append(studioButton('Müzik çıktısını indir', () => downloadWorkAsset(request.asset, request.name)));
+  card.append(studioButton('Üretim durumunu kontrol et', async () => {
+    await api(queryPath('/api/muzik-istek', {id:request.id}));
+    await refresh();
+  }));
+  if (request.recoverable && (request.error || !request.asset)) card.append(studioButton('Yerel müzik kaydını kurtar', async () => {
+    await api('/api/muzik-kurtar', {id:request.id});
+    await refresh();
+  }));
+  return card;
 }
 
 function companyDetails(label) {
@@ -2085,6 +2125,7 @@ async function showWorkLedger(id, period = {}) {
 async function showManagement() {
   const data = await api('/api/yonetim');
   const panel = studioSection('Yönetim');
+  for (const request of data.music_requests || []) panel.append(musicRequestCard(request, showManagement));
   const money = new Intl.NumberFormat('tr-TR', {style:'currency', currency:'TRY'});
   if (!data.works.length) panel.append(element('p', 'Henüz eser eklenmedi.'));
   for (const work of data.works) {
@@ -2529,7 +2570,7 @@ async function showProduction(project, seed = {}, selectedId = '') {
     draft.append(studioField('Gemini modeli', model), studioField('Yukarıdaki briefi araç önerisi için Gemini’ye gönder.', consent), suggest);
   }
   panel.append(draft);
-  const {jobs} = data.quotes.some(quote => quote.state === 'Elle üretim onaylandı')
+  const {jobs} = data.quotes.some(quote => quote.state === 'Elle üretim onaylandı' || quote.result?.state !== 'Tamamlandı')
     ? await api(queryPath('/api/ekip', {work:project.id})) : {jobs:[]};
   const selected = selectedId && data.quotes.find(quote => quote.id === selectedId);
   if (selected) {
@@ -2542,6 +2583,37 @@ async function showProduction(project, seed = {}, selectedId = '') {
 function productionCredits(value, currency) {
   return value === null ? 'Maliyet doğrulanamadı' :
     new Intl.NumberFormat('tr-TR', {maximumFractionDigits:3}).format(value / 1000) + ' ' + currency;
+}
+
+function productionTargetControls(jobs, quote, initial = {}) {
+  const section = element('div');
+  const matching = jobs.filter(job => ['Açık','Düzeltme istendi'].includes(job.state) &&
+    job.room === quote.room && (!quote.agent || job.agent === quote.agent));
+  const job = studioSelect([['','Yalnız dosyayı sakla'], ...matching.map(item => [item.id,item.title])]);
+  const operation = studioSelect([]);
+  const field = studioField('Sonucun bağlanacağı işlem', operation);
+  const update = () => {
+    const selected = matching.find(item => item.id === job.value);
+    const operations = selected?.operations || [];
+    operation.replaceChildren(new Option('İşlem seç', ''), ...operations
+      .filter(item => item.mode === 'manual' && item.state === 'Sonuç bekleniyor')
+      .map(item => new Option(item.name + ' · deneme ' + item.attempt, item.id)));
+    field.hidden = !operations.length;
+    operation.required = Boolean(operations.length);
+  };
+  if (matching.some(item => item.id === initial.job)) job.value = initial.job;
+  job.addEventListener('change', update);
+  update();
+  if ([...operation.options].some(item => item.value === initial.operation)) operation.value = initial.operation;
+  section.append(studioField('Sonucun bağlanacağı ekip görevi', job), field,
+    element('p', 'İşlemli görevde yalnız seçilen işlem tamamlanır. Teslimi tüm işlemler bitince ayrıca onaya sun.'));
+  return {section, read: () => {
+    const selected = matching.find(item => item.id === job.value);
+    const step = selected?.operations?.find(item => item.id === operation.value);
+    if (selected?.operations?.length && !step) throw new Error('Sonuç bekleyen dış araç işlemini seç.');
+    return {job:job.value, job_version:selected?.versions[0]?.version || 0,
+      operation:step?.id || '', operation_attempt:step?.attempt ?? ''};
+  }};
 }
 
 function productionCard(quote, project, jobs) {
@@ -2587,15 +2659,12 @@ function productionCard(quote, project, jobs) {
     const file = studioControl('input', {type:'file', required:true,
       accept:(quote.kind === 'Video' ? 'video/*' : 'image/*') + ',.zip'});
     const actual = studioControl('input', {type:'number', min:0, max:20000000, step:'0.001', required:true, value:option.quota ? '0' : ''});
-    const matching = jobs.filter(job => ['Açık','Düzeltme istendi'].includes(job.state) &&
-      job.room === quote.room && (!quote.agent || job.agent === quote.agent));
-    const job = studioSelect([['','Görev seçilmedi'], ...matching.map(item => [item.id,item.title])]);
+    const target = productionTargetControls(jobs, quote);
     const save = studioForm('Üretim sonucunu kaydet', async () => {
       const picked = file.files[0];
       if (!picked || picked.size > 256 * 1024 * 1024) throw new Error('En fazla 256 MB boyutunda bir sonuç dosyası seç.');
-      const selected = matching.find(item => item.id === job.value);
       const response = await fetch(queryPath('/api/eser-dosya', {work:project.id, name:picked.name, quote:quote.id, actual:actual.value,
-        job:selected?.id || '', job_version:selected ? selected.versions[0]?.version || 0 : ''}), {
+        ...target.read()}), {
         method:'POST', headers:{Authorization:'Bearer ' + token, 'Content-Type':'application/octet-stream'}, body:picked
       });
       const result = await response.json();
@@ -2604,7 +2673,7 @@ function productionCard(quote, project, jobs) {
     });
     save.form.append(studioField('Sonuç dosyası (birden fazla çıktı için ZIP)', file),
       studioField(option.quota ? 'Harcanan Flow kredisi' : 'Harcanan toplam kredi', actual));
-    if (matching.length) save.form.append(studioField('Teslimi onaya sunulacak görev', job));
+    save.form.append(target.section);
     save.form.append(save.action);
     card.append(save.form);
   }
@@ -2614,6 +2683,21 @@ function productionCard(quote, project, jobs) {
   if (quote.asset) {
     card.append(element('p', 'Harcanan · ' + productionCredits(quote.actual, quote.options[quote.chosen].currency)),
       studioButton(quote.asset_name + ' · İndir', () => downloadWorkAsset(quote.asset, quote.asset_name)));
+  }
+  if (quote.result && quote.result.state !== 'Tamamlandı') {
+    card.append(element('p', quote.result.state + ' · ' + quote.result.error));
+    if (quote.result.state !== 'Alınıyor' && quote.result.state !== 'Yükleme kesildi') {
+      const target = productionTargetControls(jobs, quote, quote.result);
+      const recover = studioForm('Yerel kaydı ve işlem bağlantısını tamamla', async () => {
+        const payload = {id:quote.id, ...(quote.result.linked ? {} : target.read())};
+        const result = await api('/api/uretim-sonuc-bagla', payload);
+        if (result.error) notify(result.error, true);
+        await showProduction(project);
+      });
+      if (!quote.result.linked) recover.form.append(target.section);
+      recover.form.append(recover.action);
+      card.append(recover.form);
+    }
   }
   return card;
 }
