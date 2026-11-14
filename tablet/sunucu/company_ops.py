@@ -1,0 +1,324 @@
+"""Versioned internal handoffs and owner decisions."""
+import hashlib
+import json
+from datetime import date
+
+import agent_evaluation
+import delivery_review
+import editorial_records
+import workspace_tools as studio
+
+
+def initialize(db):
+    db.executescript("""
+        CREATE TABLE IF NOT EXISTS company_jobs (
+            id TEXT PRIMARY KEY, work TEXT NOT NULL, room TEXT NOT NULL, agent TEXT NOT NULL,
+            title TEXT NOT NULL, brief TEXT NOT NULL, due TEXT, state TEXT NOT NULL,
+            parent TEXT, parent_version INTEGER, created TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS company_job_steps (
+            job TEXT PRIMARY KEY, plan TEXT NOT NULL, step INTEGER NOT NULL,
+            UNIQUE(plan, step)
+        );
+        CREATE TABLE IF NOT EXISTS company_workflows (
+            id TEXT PRIMARY KEY, work TEXT NOT NULL, title TEXT NOT NULL, stages TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS company_deliveries (
+            job TEXT NOT NULL, version INTEGER NOT NULL, note TEXT NOT NULL,
+            asset TEXT, digest TEXT, created TEXT NOT NULL, PRIMARY KEY(job, version)
+        );
+        CREATE TABLE IF NOT EXISTS company_events (
+            id INTEGER PRIMARY KEY, work TEXT NOT NULL, subject TEXT NOT NULL,
+            action TEXT NOT NULL, note TEXT NOT NULL, created TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS company_publications (
+            publication TEXT PRIMARY KEY, company_job TEXT NOT NULL, company_version INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS company_methods (
+            work TEXT NOT NULL, room TEXT NOT NULL, agent TEXT NOT NULL,
+            version INTEGER NOT NULL, note TEXT NOT NULL, checks TEXT NOT NULL,
+            created TEXT NOT NULL, PRIMARY KEY(work, room, agent, version)
+        );
+        CREATE TABLE IF NOT EXISTS company_budgets (
+            work TEXT PRIMARY KEY, limit_cents INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS company_costs (
+            id TEXT PRIMARY KEY, work TEXT NOT NULL, cents INTEGER NOT NULL,
+            note TEXT NOT NULL, created TEXT NOT NULL
+        );
+    """)
+
+
+def event(db, work, subject, action, note=''):
+    db.execute('INSERT INTO company_events(work,subject,action,note,created) VALUES (?,?,?,?,?)',
+               (work, subject, action, note, studio.stamp()))
+
+
+def make_job(db, data, parent=None, parent_version=None):
+    work, room, agent = studio.scope(db, data)
+    title = studio.field(data, 'title', 120)
+    brief = studio.field(data, 'brief', 3000)
+    due = studio.field(data, 'due', 10, False)
+    if due:
+        due = date.fromisoformat(due).isoformat()
+    identity = studio.identifier()
+    db.execute('INSERT INTO company_jobs VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+               (identity, work, room, agent, title, brief, due or None, 'Açık', parent,
+                parent_version, studio.stamp()))
+    delivery_review.configure(db, identity, data)
+    event(db, work, identity, 'Ekip görevi açıldı', title)
+    return identity
+
+
+def create_workflow(db, data):
+    work = studio.field(data, 'work', 32)
+    title = studio.field(data, 'title', 120)
+    stages = data.get('stages')
+    if not isinstance(stages, list) or not 2 <= len(stages) <= 8:
+        raise ValueError('İki ile sekiz görev adımı ekle.')
+    normalized = []
+    for stage in stages:
+        if not isinstance(stage, dict):
+            raise ValueError('Görev adımını kontrol et.')
+        _, room, agent = studio.scope(db, {**stage, 'work': work})
+        due = studio.field(stage, 'due', 10, False)
+        if due:
+            due = date.fromisoformat(due).isoformat()
+        normalized.append({'room':room, 'agent':agent, 'title':studio.field(stage, 'title', 120),
+                           'brief':studio.field(stage, 'brief', 3000), 'due':due,
+                           'review_criteria':studio.field(stage, 'review_criteria', 1200, False)})
+    plan = studio.identifier()
+    db.execute('INSERT INTO company_workflows VALUES (?,?,?,?)',
+               (plan, work, title, json.dumps(normalized, ensure_ascii=False)))
+    job = make_job(db, {**normalized[0], 'work':work})
+    db.execute('INSERT INTO company_job_steps VALUES (?,?,?)', (job, plan, 0))
+    return {'id': job, 'plan': plan}
+
+
+def next_workflow_stage(db, identity):
+    row = db.execute("""
+        SELECT p.id, p.title, p.stages, s.step FROM company_job_steps s
+        JOIN company_workflows p ON p.id=s.plan WHERE s.job=?
+    """, (identity,)).fetchone()
+    if not row:
+        return None
+    stages = json.loads(row['stages'])
+    return {'plan':row['id'], 'title':row['title'], 'step':row['step'], 'total':len(stages),
+            'next':stages[row['step'] + 1] if row['step'] + 1 < len(stages) else None}
+
+
+def latest_delivery(db, job):
+    return db.execute('SELECT * FROM company_deliveries WHERE job=? ORDER BY version DESC LIMIT 1',
+                      (job,)).fetchone()
+
+
+def delivery_action(db, data, root):
+    identity = studio.field(data, 'job', 32)
+    job = db.execute('SELECT * FROM company_jobs WHERE id=?', (identity,)).fetchone()
+    if not job:
+        raise ValueError('Ekip görevi bulunamadı.')
+    work = job['work']
+    studio.scope(db, dict(job))
+    current = latest_delivery(db, identity)
+    version = current['version'] if current else 0
+    if type(data.get('version')) is not int or data['version'] != version:
+        raise ValueError('Teslim sürümü değişti. Kartı yeniden aç.')
+    action = data.get('action')
+    if action == 'deliver' and job['state'] in ('Açık', 'Düzeltme istendi'):
+        note = studio.field(data, 'note', 3000)
+        asset = studio.field(data, 'asset', 32, False)
+        digest = None
+        if asset:
+            row = db.execute('SELECT id, url FROM assets WHERE id=? AND work=?', (asset, work)).fetchone()
+            if not row or row['url']:
+                raise ValueError('Eserin yerel dosyalarından birini seç.')
+            digest = file_digest(root / row['id'])
+        version += 1
+        db.execute('INSERT INTO company_deliveries VALUES (?,?,?,?,?,?)',
+                   (identity, version, note, asset or None, digest, studio.stamp()))
+        state = 'Onay bekliyor'
+        event_note = f'Sürüm {version}'
+    elif action in ('approve', 'revise') and job['state'] == 'Onay bekliyor':
+        if action == 'approve':
+            delivery_review.require_pass(db, identity, version)
+            if current['asset'] and file_digest(root / current['asset']) != current['digest']:
+                raise ValueError('Onaya sunulan dosyanın içeriği değişmiş.')
+        state = 'Onaylandı' if action == 'approve' else 'Düzeltme istendi'
+        step = next_workflow_stage(db, identity) if action == 'approve' else None
+        if step and step['next']:
+            try:
+                studio.scope(db, {**step['next'], 'work':work})
+            except ValueError:
+                raise ValueError('Sonraki oda erişimini yeniden açıp bu teslimi onayla.') from None
+            child = make_job(db, {**step['next'], 'work':work}, identity, version)
+            db.execute('INSERT INTO company_job_steps VALUES (?,?,?)', (child, step['plan'], step['step'] + 1))
+            event(db, work, identity, 'Otomatik ekip devri', f'Sürüm {version} · {child}')
+            state = 'Devredildi'
+        event_note = f'Sürüm {version}'
+        if action == 'revise':
+            event_note += ' · ' + studio.field(data, 'note', 3000)
+    elif action == 'handoff' and job['state'] == 'Onaylandı':
+        child = make_job(db, {**data, 'work': work}, identity, version)
+        event(db, work, identity, 'Ekipler arası devir', f'Sürüm {version} · {child}')
+        db.execute("UPDATE company_jobs SET state='Devredildi' WHERE id=?", (identity,))
+        return {'id': child}
+    else:
+        raise ValueError('Bu teslim için işlem artık geçerli değil.')
+    db.execute('UPDATE company_jobs SET state=? WHERE id=?', (state, identity))
+    event(db, work, identity, state, event_note)
+    return {'id': identity, 'version': version}
+
+
+def save_method(db, data):
+    work, room, agent = studio.scope(db, data)
+    if not agent:
+        raise ValueError('Yöntem için ajan seç.')
+    note = studio.field(data, 'note', 2400)
+    checks = studio.field(data, 'checks', 1200)
+    row = db.execute('SELECT MAX(version) FROM company_methods WHERE work=? AND room=? AND agent=?',
+                     (work, room, agent)).fetchone()
+    version = (row[0] or 0) + 1
+    db.execute('INSERT INTO company_methods VALUES (?,?,?,?,?,?,?)',
+               (work, room, agent, version, note, checks, studio.stamp()))
+    event(db, work, agent, 'Ajan yöntemi kaydedildi', f'Sürüm {version}')
+    return {'version': version}
+
+
+def cents(data):
+    amount = data.get('cents')
+    if type(amount) is not int or not 0 < amount <= 100_000_000_000:
+        raise ValueError('Tutarı pozitif kuruş olarak gir.')
+    return amount
+
+
+def budget(db, data):
+    work = studio.field(data, 'work', 32)
+    studio.work_row(db, work)
+    amount = cents(data)
+    spent = db.execute('SELECT COALESCE(SUM(cents),0) FROM company_costs WHERE work=?', (work,)).fetchone()[0]
+    if data.get('action') == 'limit':
+        if amount < spent:
+            raise ValueError('Bütçe, kayıtlı giderlerin altında olamaz.')
+        db.execute('INSERT OR REPLACE INTO company_budgets VALUES (?,?)', (work, amount))
+        event(db, work, work, 'Bütçe güncellendi', f'{amount} kuruş')
+    elif data.get('action') == 'cost':
+        limit = db.execute('SELECT limit_cents FROM company_budgets WHERE work=?', (work,)).fetchone()
+        if not limit or spent + amount > limit[0]:
+            raise ValueError('Bu gider için yeterli kayıtlı bütçe yok.')
+        note = studio.field(data, 'note', 300)
+        identity = studio.identifier()
+        db.execute('INSERT INTO company_costs VALUES (?,?,?,?,?)', (identity, work, amount, note, studio.stamp()))
+        event(db, work, identity, 'Gider kaydedildi', f'{amount} kuruş · {note}')
+    else:
+        raise ValueError('Bütçe işlemini seç.')
+    return {'ok': True}
+
+
+def overview(db, query):
+    work = studio.field(query, 'work', 32)
+    studio.work_row(db, work)
+    selected = studio.field(query, 'job', 32, False)
+    if selected:
+        jobs = studio.rows(db.execute('SELECT * FROM company_jobs WHERE work=? AND id=?', (work, selected)))
+        if not jobs:
+            raise ValueError('Ekip görevi bulunamadı.')
+    else:
+        jobs = studio.rows(db.execute('SELECT * FROM company_jobs WHERE work=? ORDER BY created DESC LIMIT 100', (work,)))
+    for job in jobs:
+        job['versions'] = studio.rows(db.execute(
+            'SELECT d.*, a.name AS asset_name FROM company_deliveries d LEFT JOIN assets a ON d.asset=a.id '
+            'WHERE d.job=? ORDER BY d.version DESC', (job['id'],)))
+        job['review_criteria'] = delivery_review.details(db, job, job['versions'])
+        source = (db.execute('SELECT j.title, d.note, d.asset, a.name AS asset_name FROM company_deliveries d '
+                             'JOIN company_jobs j ON j.id=d.job LEFT JOIN assets a ON a.id=d.asset '
+                             'WHERE d.job=? AND d.version=? AND j.work=?',
+                             (job['parent'], job['parent_version'], work)).fetchone() if job['parent'] else None)
+        job['source'] = dict(source) if source else None
+        job['workflow'] = next_workflow_stage(db, job['id'])
+    cap = db.execute('SELECT limit_cents FROM company_budgets WHERE work=?', (work,)).fetchone()
+    return {**editorial_records.list_records(db, work), 'evaluations': agent_evaluation.list_cases(db, work),
+            'jobs': jobs, 'events': studio.rows(db.execute(
+                'SELECT * FROM company_events WHERE work=? ORDER BY id DESC LIMIT 40', (work,))),
+            'budget': cap[0] if cap else None,
+            'spent': db.execute('SELECT COALESCE(SUM(cents),0) FROM company_costs WHERE work=?', (work,)).fetchone()[0],
+            'methods': studio.rows(db.execute(
+                'SELECT m.* FROM company_methods m JOIN (SELECT room, agent, MAX(version) AS version '
+                'FROM company_methods WHERE work=? GROUP BY room, agent) latest USING(room,agent,version) '
+                'WHERE m.work=? ORDER BY room,agent', (work, work)))}
+
+
+def methods(db, work, room, roles):
+    result = {}
+    for agent in roles:
+        row = db.execute(
+            'SELECT version, note, checks FROM company_methods WHERE work=? AND room=? AND agent=? '
+            'ORDER BY version DESC LIMIT 1', (work, room, agent)).fetchone()
+        if row:
+            result[agent] = dict(row)
+    return result
+
+
+def file_digest(path):
+    checksum = hashlib.sha256()
+    with path.open('rb') as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b''):
+            checksum.update(chunk)
+    return checksum.hexdigest()
+
+
+def publication_source(db, data, root):
+    previous = studio.field(data, 'id', 32, False)
+    source = previous or studio.field(data, 'copy_source', 32, False)
+    existing = db.execute('SELECT company_job, company_version FROM company_publications WHERE publication=?',
+                          (source,)).fetchone() if source else None
+    job = studio.field(data, 'company_job', 32, False)
+    version = data.get('company_version')
+    if existing:
+        if job and (job, version) != tuple(existing):
+            raise ValueError('Yayın taslağının kaynak teslimi değiştirilemez.')
+        job, version = existing
+    if not job:
+        return None
+    row = db.execute('SELECT j.work, j.state, d.* FROM company_jobs j JOIN company_deliveries d ON j.id=d.job '
+                     'WHERE j.id=? AND d.version=? AND d.version=(SELECT MAX(version) FROM company_deliveries WHERE job=j.id)',
+                     (job, version)).fetchone() if type(version) is int else None
+    if not row or row['state'] not in ('Onaylandı', 'Devredildi') or row['work'] != data.get('work'):
+        raise ValueError('Yayın için bu eserin onaylı teslimini seç.')
+    if (row['asset'] or '') != (data.get('asset') or '') or data.get('cadence', 0):
+        raise ValueError('Onaylı teslimde aynı dosyayı kullan ve tek seferlik taslak oluştur.')
+    if row['asset'] and file_digest(root / row['asset']) != row['digest']:
+        raise ValueError('Onaylanan dosyanın içeriği değişmiş.')
+    delivery_review.require_pass(db, job, version)
+    return job, version
+
+
+def management(db):
+    return {
+        'works': studio.rows(db.execute("""
+            SELECT w.id,w.title,
+              (SELECT COUNT(*) FROM company_jobs j WHERE j.work=w.id AND j.state IN ('Açık','Düzeltme istendi')) AS active,
+              (SELECT COUNT(*) FROM company_jobs j WHERE j.work=w.id AND j.state='Onay bekliyor') AS reviews,
+              (SELECT COALESCE(SUM(cents),0) FROM company_costs c WHERE c.work=w.id) AS spent,
+              (SELECT limit_cents FROM company_budgets b WHERE b.work=w.id) AS budget
+            FROM works w ORDER BY w.created DESC
+        """)),
+        'deadlines': studio.rows(db.execute("""
+            SELECT j.title,j.due,j.state,w.title AS work_title
+            FROM company_jobs j JOIN works w ON w.id=j.work
+            WHERE j.due IS NOT NULL AND j.state IN ('Açık','Düzeltme istendi','Onay bekliyor')
+            ORDER BY j.due,j.created LIMIT 20
+        """)),
+        'publication_attention': db.execute("""
+            SELECT COUNT(*) FROM publication
+            WHERE status IN ('Teslim durumu belirsiz','YouTube yüklemesi doğrulanmadı')
+        """).fetchone()[0],
+        'publications': studio.rows(db.execute("""
+            SELECT p.id,p.title,p.platform,p.due,p.status,p.result,s.next_check,s.check_failures
+            FROM publication p LEFT JOIN publication_social s ON s.publication=p.id
+            WHERE p.status IN ('Onay bekliyor','Planlandı','Bağlantı bekliyor',
+                'Teslim durumu belirsiz','Platform işliyor','Durum sorgulanıyor','Gönderiliyor',
+                'YouTube yüklemesi doğrulanmadı','Yayın hatası','Hata','Yayın saati geçti')
+            ORDER BY CASE WHEN p.status IN ('Teslim durumu belirsiz','YouTube yüklemesi doğrulanmadı')
+                THEN 0 WHEN p.status='Yayın saati geçti' THEN 1 ELSE 2 END, p.due LIMIT 20
+        """)),
+    }

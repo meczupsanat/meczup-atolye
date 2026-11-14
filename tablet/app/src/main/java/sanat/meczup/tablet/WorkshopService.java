@@ -1,0 +1,309 @@
+package sanat.meczup.tablet;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import android.os.Message;
+import android.os.Messenger;
+import android.os.Process;
+import android.os.RemoteException;
+import android.provider.DocumentsContract;
+
+import com.chaquo.python.PyObject;
+import com.chaquo.python.Python;
+import com.chaquo.python.android.AndroidPlatform;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+
+public final class WorkshopService extends Service {
+    static final String START = "sanat.meczup.tablet.START";
+    static final String STOP = "sanat.meczup.tablet.STOP";
+    static final int OBSERVE = 1;
+    static final int UNOBSERVE = 2;
+    static final int STATE = 3;
+    static final String IMPORT = "sanat.meczup.tablet.IMPORT";
+    static final String EXPORT = "sanat.meczup.tablet.EXPORT";
+    private static final int NOTIFICATION = 1;
+    private static final String CHANNEL = "workshop";
+    private static final String RESTART = "restartAfterInterruption";
+
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final List<Messenger> observers = new ArrayList<>();
+    private final Messenger inbox = new Messenger(new Handler(Looper.getMainLooper(), this::handle));
+    private String state = "idle";
+    private String exportState = "";
+    private String startupError = "";
+    private String adminUrl;
+    private String adminCode;
+
+    private boolean handle(Message message) {
+        if (message.replyTo == null) return false;
+        if (message.what == OBSERVE) {
+            if (!observers.contains(message.replyTo)) observers.add(message.replyTo);
+            if (!sendState(message.replyTo)) observers.remove(message.replyTo);
+        } else if (message.what == UNOBSERVE) {
+            observers.remove(message.replyTo);
+        } else {
+            return false;
+        }
+        return true;
+    }
+
+    private boolean sendState(Messenger observer) {
+        Bundle values = new Bundle();
+        values.putString("state", state);
+        values.putString("url", adminUrl);
+        values.putString("code", adminCode);
+        values.putString("export", exportState);
+        values.putString("startupError", startupError);
+        Message message = Message.obtain(null, STATE);
+        message.setData(values);
+        try {
+            observer.send(message);
+            return true;
+        } catch (RemoteException ignored) {
+            return false;
+        }
+    }
+
+    private void notifyState() {
+        observers.removeIf(observer -> !sendState(observer));
+    }
+
+    @Override
+    public IBinder onBind(Intent intent) {
+        return inbox.getBinder();
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int id) {
+        var settings = getSharedPreferences(CHANNEL, MODE_PRIVATE);
+        if (intent == null && !settings.getBoolean(RESTART, false)) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        String action = intent == null ? START : intent.getAction();
+        if (STOP.equals(action)) {
+            if (!"running".equals(state) || "exporting".equals(exportState)) {
+                notifyState();
+                return START_STICKY;
+            }
+            settings.edit().putBoolean(RESTART, false).commit();
+            state = "stopping";
+            getSystemService(NotificationManager.class)
+                    .notify(NOTIFICATION, notification("Atölye durduruluyor…"));
+            notifyState();
+            main.postDelayed(this::finishStop, 17000);
+            new Thread(() -> {
+                try {
+                    Python.getInstance().getModule("android_atolye").callAttr("stop_tablet");
+                } catch (Exception | LinkageError ignored) {
+                    // Startup recovery handles work that could not finish.
+                } finally {
+                    main.post(this::finishStop);
+                }
+            }, "atolye-shutdown").start();
+            return START_NOT_STICKY;
+        }
+        if (EXPORT.equals(action)) {
+            if (!"running".equals(state) || "exporting".equals(exportState)) return START_STICKY;
+            Uri uri = intent.getData();
+            if (uri == null || !"content".equals(uri.getScheme())) {
+                exportState = "export_error";
+                notifyState();
+                return START_STICKY;
+            }
+            exportState = "exporting";
+            notifyState();
+            new Thread(() -> exportBackup(uri), "atolye-export").start();
+            return START_STICKY;
+        }
+        if (IMPORT.equals(action)) {
+            Uri uri = intent.getData();
+            if ("running".equals(state) || "starting".equals(state)
+                    || "importing".equals(state) || "stopping".equals(state)) {
+                return START_NOT_STICKY;
+            }
+            startForeground(NOTIFICATION, notification("Atölye yedeği aktarılıyor"));
+            if (uri == null || !"content".equals(uri.getScheme())) {
+                stopForeground(STOP_FOREGROUND_REMOVE);
+                stopSelf();
+                return START_NOT_STICKY;
+            }
+            state = "importing";
+            notifyState();
+            new Thread(() -> importBackup(uri), "atolye-import").start();
+            return START_NOT_STICKY;
+        }
+        if (!START.equals(action)) return START_NOT_STICKY;
+        if ("stopping".equals(state)) return START_NOT_STICKY;
+
+        startForeground(NOTIFICATION, notification("Atölye başlatılıyor"));
+        if ("running".equals(state)) {
+            updateNotification();
+            return START_STICKY;
+        }
+        if ("starting".equals(state)) return START_STICKY;
+        if ("importing".equals(state)) return START_NOT_STICKY;
+        settings.edit().putBoolean(RESTART, true).commit();
+        state = "starting";
+        startupError = "";
+        notifyState();
+        new Thread(this::startPython, "atolye-bootstrap").start();
+        return START_STICKY;
+    }
+
+    private void finishStop() {
+        stopForeground(STOP_FOREGROUND_REMOVE);
+        stopSelf();
+        // Give the next launch a fresh Python runtime, including its session key.
+        Process.killProcess(Process.myPid());
+    }
+
+    private void startPython() {
+        String step = "Python";
+        try {
+            if (!Python.isStarted()) Python.start(new AndroidPlatform(this));
+            step = "Sunucu";
+            PyObject bridge = Python.getInstance().getModule("android_atolye");
+            PyObject result = bridge.callAttr("start_tablet", getFilesDir().getAbsolutePath());
+            step = "Bağlantı";
+            String url = result.callAttr("__getitem__", "admin_url").toString();
+            String code = result.callAttr("__getitem__", "admin_code").toString();
+            main.post(() -> {
+                adminUrl = url;
+                adminCode = code;
+                state = "running";
+                updateNotification();
+                notifyState();
+            });
+        } catch (Exception | LinkageError failure) {
+            String reason = step + " / " + failure.getClass().getSimpleName();
+            if (failure instanceof com.chaquo.python.PyException) {
+                String detail = failure.getMessage();
+                if (detail != null) {
+                    java.util.regex.Matcher type = java.util.regex.Pattern
+                            .compile("^([A-Za-z][A-Za-z0-9_.]{0,70}):").matcher(detail);
+                    if (type.find()) reason = step + " / " + type.group(1);
+                }
+            }
+            String diagnostic = reason;
+            main.post(() -> {
+                startupError = diagnostic;
+                state = "error";
+                notifyState();
+                stopForeground(STOP_FOREGROUND_REMOVE);
+                stopSelf();
+            });
+        }
+    }
+
+    private void importBackup(Uri uri) {
+        File archive = null;
+        boolean imported = false;
+        try {
+            archive = File.createTempFile("atolye-aktarim-", ".zip", getCacheDir());
+            try (InputStream input = getContentResolver().openInputStream(uri);
+                 FileOutputStream output = new FileOutputStream(archive)) {
+                if (input == null) throw new IOException("Yedek açılamadı.");
+                byte[] buffer = new byte[65536];
+                long total = 0;
+                for (int count; (count = input.read(buffer)) != -1;) {
+                    total += count;
+                    if (total > 8L * 1024 * 1024 * 1024) throw new IOException("Yedek çok büyük.");
+                    output.write(buffer, 0, count);
+                }
+            }
+            if (!Python.isStarted()) Python.start(new AndroidPlatform(this));
+            Python.getInstance().getModule("backup_archive").callAttr("import_archive",
+                    archive.getAbsolutePath(), new File(getFilesDir(), "Meczup").getAbsolutePath());
+            imported = true;
+        } catch (Exception | LinkageError ignored) {
+            // Keep the original data and report a generic error without exposing file details.
+        } finally {
+            if (archive != null) archive.delete();
+        }
+        String result = imported ? "imported" : "import_error";
+        main.post(() -> {
+            state = result;
+            notifyState();
+            stopForeground(STOP_FOREGROUND_REMOVE);
+            stopSelf();
+        });
+    }
+
+    private void exportBackup(Uri uri) {
+        File stage = null;
+        boolean saved = false;
+        try {
+            stage = File.createTempFile("atolye-yedek-", ".zip", getCacheDir());
+            Python.getInstance().getModule("backup_archive").callAttr("stage_archive",
+                    new File(getFilesDir(), "Meczup").getAbsolutePath(), stage.getAbsolutePath());
+            try (InputStream input = new FileInputStream(stage);
+                 OutputStream output = getContentResolver().openOutputStream(uri, "wt")) {
+                if (output == null) throw new IOException("Yedek yazılamadı.");
+                byte[] buffer = new byte[65536];
+                for (int count; (count = input.read(buffer)) != -1;) output.write(buffer, 0, count);
+            }
+            saved = true;
+        } catch (Exception | LinkageError ignored) {
+            try {
+                DocumentsContract.deleteDocument(getContentResolver(), uri);
+            } catch (Exception ignoredDelete) {
+                // Some document providers do not support deletion.
+            }
+        } finally {
+            if (stage != null) stage.delete();
+        }
+        String result = saved ? "exported" : "export_error";
+        main.post(() -> {
+            exportState = result;
+            notifyState();
+        });
+    }
+
+    private void updateNotification() {
+        getSystemService(NotificationManager.class)
+                .notify(NOTIFICATION, notification("Atölye çalışıyor"));
+    }
+
+    private Notification notification(String text) {
+        NotificationManager manager = getSystemService(NotificationManager.class);
+        Notification.Builder builder;
+        if (Build.VERSION.SDK_INT >= 26) {
+            manager.createNotificationChannel(new NotificationChannel(
+                    CHANNEL, "Atölye sunucusu", NotificationManager.IMPORTANCE_LOW));
+            builder = new Notification.Builder(this, CHANNEL);
+        } else {
+            builder = new Notification.Builder(this);
+        }
+        int immutable = PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT;
+        PendingIntent open = PendingIntent.getActivity(this, 0,
+                new Intent(this, TabletActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), immutable);
+        PendingIntent stop = PendingIntent.getService(this, 1,
+                new Intent(this, WorkshopService.class).setAction(STOP), immutable);
+        builder.setSmallIcon(android.R.drawable.stat_notify_sync_noanim)
+                .setContentTitle("Meczup Atölye").setContentText(text)
+                .setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true);
+        if ("running".equals(state)) {
+            builder.addAction(new Notification.Action.Builder(null, "Durdur", stop).build());
+        }
+        return builder.build();
+    }
+}

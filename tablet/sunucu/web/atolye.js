@@ -1,0 +1,1045 @@
+'use strict';
+const byId = id => document.getElementById(id);
+const rooms = {
+  "Meczup": {
+    "name": "Meczup",
+    "description": "Atölyenin ortak çalışma masası. Bu oturumun görevlerini gör veya örnek bir projeden doğrudan ilgili role geç.",
+    "working": true
+  },
+  "Redaktör": {
+    "name": "Yazı Atölyesi",
+    "description": "Şiir ve kitap taslağından baskı provasına kadar metinle çalışır. Pilot ajanı: Redaktör. Roller: Şair, Yazar, Editör, Redaktör, Mizanpajcı, Kitap Yayıncısı.",
+    "working": true
+  },
+  "Müzisyen": {
+    "name": "Müzik Atölyesi",
+    "description": "Güftenin besteye, düzenlemeye ve tamamlanmış kayda dönüşmesini sağlar. Pilot ajanı: Müzisyen. Roller: Müzisyen, Aranjör, Ses Prodüktörü, Müzik Yayıncısı.",
+    "working": true
+  },
+  "Kurgu": {
+    "name": "Görsel ve Kurgu",
+    "description": "Kapak, illüstrasyon, animasyon ve kurgu çalışmalarını toplar. Pilot ajanı: Kurgu. Roller: Ressam, Görsel Yönetmen, Video Kurgucusu.",
+    "working": true
+  },
+  "Tasarı": {
+    "name": "Tasarı Odası",
+    "description": "Fikirleri, öncelikleri ve bütün odaların haftalık iş planını toplar. Pilot ajanı: Tasarı. Roller: Proje Yürütücüsü, Araştırmacı.",
+    "working": true
+  },
+  "social": {
+    "name": "Sosyal Medya Odası",
+    "description": "Sosyal medya duyurularını ve mecra bazında paylaşım hazırlığını yürütür. Roller: Sosyal Medya Yayıncısı, Sosyal Medya Koordinatörü, YouTube, Instagram, TikTok, X.",
+    "working": true
+  },
+  "marketing": {
+    "name": "Reklam ve Pazarlama Odası",
+    "description": "Projelerin kampanya planı, bütçesi, görünürlüğü ve tanıtım iş birlikleri. Roller: Kampanya Stratejisti, SEO ve GEO Uzmanı, ASO ve Mobil Reklam Uzmanı, Reklam ve Bütçe Uzmanı, AdSense ve Gelir Uzmanı, Tanıtım İş Birlikleri Uzmanı.",
+    "working": true
+  },
+  "mail": {
+    "name": "İş Birlikleri ve Yazışma",
+    "description": "Teklifleri ve e-postaları takibe alır, cevapları ve görüşmeleri hazırlar. Roller: Gelen Kutusu Sorumlusu, İş Birliği Sorumlusu, Sponsorluk Sorumlusu.",
+    "working": true
+  },
+  "ledger": {
+    "name": "Muhasebe",
+    "description": "Meczup Sanat’ın gelirlerini, giderlerini ve bekleyen ödemelerini takip eder. Roller: Bütçe Takipçisi.",
+    "working": true
+  },
+  "finance": {
+    "name": "Finans",
+    "description": "Borsa takibi ve ileride geliştirilecek al-sat botu için ayrılan oda. Roller: Makro Analist, Strateji Araştırmacısı.",
+    "working": true
+  },
+  "analysis": {
+    "name": "Analiz Masası",
+    "description": "Kendi içeriklerimizin performansını izler ve dışarıdaki gelişmeleri içerik fırsatı açısından inceler. Roller: Performans Analisti, Gündem Editörü, Fırsat Takipçisi.",
+    "working": true
+  }
+};
+function roomAgents(room) {
+  const list = rooms[room].description.split(' Roller: ')[1];
+  return list ? list.replace(/\.$/, '').split(', ') : [];
+}
+const legacyTaskRoles = {'Video Kurgucusu':'Kurgu', 'Proje Yürütücüsü':'Tasarı'};
+const activeAgents = new Set(Object.keys(rooms).flatMap(roomAgents));
+const agentTaskRole = agent => legacyTaskRoles[agent] || agent;
+const taskBelongsToRoom = (task, room) => task.roles.includes(room) ||
+  roomAgents(room).some(agent => activeAgents.has(agent) && task.roles.includes(agentTaskRole(agent)));
+const roomSymbols = {Redaktör:'¶', Müzisyen:'♫', Kurgu:'▷', Tasarı:'◇', social:'⇗', marketing:'✷', mail:'✉︎', ledger:'≡', finance:'⌁', analysis:'◎'};
+
+let token = '';
+try { token = sessionStorage.getItem('meczup-code') || ''; } catch {}
+const isPhone = location.pathname === '/telefon';
+const rememberPhone = isPhone && location.protocol === 'https:';
+if (!token && rememberPhone) {
+  try { token = localStorage.getItem('meczup-phone-code') || ''; } catch {}
+}
+const pairing = /^#baglan=([A-Za-z0-9_-]{16}|[A-Za-z0-9_-]{43})$/.exec(location.hash);
+if (pairing) {
+  token = pairing[1];
+  history.replaceState(null, '', location.pathname);
+}
+let taskWorksSignature = '';
+let tasks = [], filter = 'all', signature = '', connected = false, refreshing = false;
+let selectedRoom = 'Meczup';
+let taskTarget = '';
+let phoneTab = 'instruction';
+let refreshAgain = false;
+let visibleNotice;
+if (isPhone) {
+  document.body.classList.add('phone');
+  byId('heading').textContent = 'Telefon paneli';
+  document.querySelector('.phone-tabs').hidden = false;
+  document.querySelector('.brand').removeAttribute('href');
+  byId('queue').hidden = true;
+  byId('task-form').hidden = false;
+} else {
+  byId('pair-phone').hidden = false;
+  byId('desk-dock').hidden = false;
+  for (const panel of document.querySelectorAll('.compose, #room-resource, #queue')) {
+    panel.hidden = true;
+    byId('desk-content').append(panel);
+  }
+}
+
+function notify(message, error = false) {
+  clearTimeout(visibleNotice);
+  const node = byId('notice');
+  const dialog = byId('desk-dialog');
+  if (dialog.open) dialog.prepend(node);
+  else document.querySelector('main').prepend(node);
+  node.textContent = message;
+  node.classList.toggle('error', error);
+  node.hidden = false;
+  visibleNotice = setTimeout(() => { node.hidden = true; }, 7000);
+}
+
+async function api(path, body) {
+  const options = {headers: {Authorization: 'Bearer ' + token}};
+  if (isPhone) options.headers['X-Meczup-Device'] = 'phone';
+  if (body) {
+    options.method = 'POST';
+    options.headers['Content-Type'] = 'application/json';
+    options.body = JSON.stringify(body);
+  }
+  const response = await fetch(path, options);
+  const data = await response.json();
+  if (response.status === 401) {
+    token = '';
+    try { sessionStorage.removeItem('meczup-code'); } catch {}
+    if (rememberPhone) {
+      try { localStorage.removeItem('meczup-phone-code'); } catch {}
+    }
+    byId('login').hidden = false;
+    byId('workspace').hidden = true;
+    connected = false;
+  }
+  if (!response.ok) throw new Error(data.error || 'İstek tamamlanamadı.');
+  return data;
+}
+
+function element(tag, value, className) {
+  const node = document.createElement(tag);
+  if (value) node.textContent = value;
+  if (className) node.className = className;
+  return node;
+}
+
+function button(label, action) {
+  const node = element('button', label);
+  node.type = 'button';
+  node.addEventListener('click', action);
+  return node;
+}
+
+async function decision(task, action, node, feedback = '', consent = false, after = null) {
+  node.disabled = true;
+  try {
+    await api('/api/karar', {id: task.id, action, feedback, consent});
+    notify(action === 'approve' ? 'Öneri onaylandı.' : 'Yeni çalışma kuyruğa alındı.');
+    await refresh();
+    if (after) await after();
+  } catch (error) {
+    notify(error.message, true);
+  } finally {
+    node.disabled = false;
+  }
+}
+
+function revision(task, action, target, after = null) {
+  if (target.querySelector('.revision')) return;
+  const box = element('div', '', 'revision');
+  const textarea = element('textarea');
+  if (action === 'revise') {
+    textarea.rows = 2;
+    textarea.maxLength = 1200;
+    textarea.setAttribute('aria-label', 'Düzeltme talimatı');
+    textarea.placeholder = 'Ne değişsin?';
+    box.append(textarea);
+  }
+  const check = element('input');
+  if (task.mode === 'gemini') {
+    check.type = 'checkbox';
+    const label = element('label');
+    label.append(check, document.createTextNode(' Önceki talimatın ve varsa bu düzeltme metninin Gemini’ye gönderilmesine izin veriyorum.'));
+    box.append(label);
+  }
+  box.append(button('Yeni çalışmayı başlat', event => {
+    if (action === 'revise' && !textarea.value.trim()) {
+      notify('Düzeltme talimatı yaz.', true);
+      return;
+    }
+    if (task.mode === 'gemini' && !check.checked) {
+      notify('Gönderim iznini işaretle.', true);
+      return;
+    }
+    decision(task, action, event.currentTarget, textarea.value.trim(), check.checked, after);
+  }));
+  target.append(box);
+  if (action === 'revise') textarea.focus();
+}
+
+function taskCard(task, old, index, after = null) {
+  const card = element('details', '', 'task');
+  card.dataset.id = task.id;
+  card.open = old ? old.open : index === 0 && task.state === 'Onay bekliyor';
+  const summary = element('summary');
+  summary.append(element('span', task.state, 'status'), element('strong', task.title));
+  card.append(summary, element('p', task.brief));
+  if (task.feedback) card.append(element('p', 'Düzeltme isteği: ' + task.feedback, 'sub'));
+  const modelInfo = Object.entries(task.models).map(([role, model]) => role + ' · ' + model).join(' / ');
+  card.append(element('p', task.mode === 'demo' ? 'Yerel demo · ' + task.roles.join(', ') : modelInfo, 'sub'));
+  if (task.result && (!isPhone || filter === 'pending' || task.state === 'Hata')) card.append(element('p', task.result, 'result'));
+  if (!isPhone) {
+    const history = element('details');
+    history.open = old?.querySelector('details')?.open || false;
+    const log = element('ol', '', 'log');
+    for (const note of task.events) {
+      log.append(element('li', note.sender + ' → ' + note.recipient + ' · ' + note.message));
+    }
+    history.append(element('summary', 'Görev geçmişi'), log);
+    card.append(history);
+  }
+  if ((!isPhone || filter === 'pending') && (task.state === 'Onay bekliyor' || task.state === 'Hata')) {
+    const actions = element('div', '', 'actions');
+    if (task.state === 'Onay bekliyor') {
+      actions.append(button('Öneriyi onayla', event => decision(task, 'approve', event.currentTarget, '', false, after)));
+      actions.append(button('Düzeltme iste', () => revision(task, 'revise', actions, after)));
+    } else {
+      actions.append(button('Yeniden dene', () => revision(task, 'retry', actions, after)));
+    }
+    card.append(actions);
+  }
+  return card;
+}
+
+function render() {
+  const list = byId('task-list');
+  const previous = new Map(Array.from(list.children, node => [node.dataset.id, node]));
+  const roomTasks = selectedRoom === 'Meczup' ? tasks : tasks.filter(task => taskBelongsToRoom(task, selectedRoom));
+  const shown = filter === 'pending' ? roomTasks.filter(task => task.state === 'Onay bekliyor') : roomTasks;
+  const next = shown.map((task, index) => {
+    const old = previous.get(task.id);
+    const key = filter + JSON.stringify(task);
+    if (old?.dataset.version === key) return old;
+    const card = taskCard(task, old, index);
+    card.dataset.version = key;
+    return card;
+  });
+  if (!next.length) next.push(element('p', filter === 'pending' ? 'Bekleyen onay yok.' : rooms[selectedRoom].working ? 'Henüz görev yok.' : 'Bu odanın görev akışı henüz bağlı değil.', 'empty'));
+  for (const child of [...list.children]) {
+    if (!next.includes(child)) child.remove();
+  }
+  next.forEach((child, index) => {
+    if (list.children[index] !== child) list.insertBefore(child, list.children[index] || null);
+  });
+  const active = tasks.filter(task => ['Kuyrukta', 'Çalışıyor'].includes(task.state));
+  const pending = tasks.filter(task => task.state === 'Onay bekliyor').length;
+  byId('active').textContent = active.length + ' çalışan veya sıradaki ajan görevi';
+  const roomPending = roomTasks.filter(task => task.state === 'Onay bekliyor').length;
+  byId('pending').textContent = roomPending + ' onay bekliyor';
+  byId('phone-count').textContent = pending;
+  byId('open-tasks').textContent = pending ? 'Görevler · ' + pending + ' onay' : 'Görevler';
+  if (chosenAgent) renderAgentWork(chosenAgent);
+
+  const hot = key => active.some(task => key === 'Meczup' || taskBelongsToRoom(task, key));
+  for (const node of document.querySelectorAll('[data-graph-room]')) {
+    const key = node.dataset.graphRoom;
+    node.classList.toggle('is-active', hot(key));
+    node.classList.toggle('has-approval', key === 'Meczup' && pending > 0);
+  }
+}
+
+async function refresh() {
+  if (refreshing) { refreshAgain = true; return; }
+  if (!token) return;
+  refreshing = true;
+  try {
+    const data = await api('/api/atolye');
+    const firstConnection = !connected;
+    connected = true;
+    try { sessionStorage.setItem('meczup-code', token); } catch {}
+    if (rememberPhone && /^[A-Za-z0-9_-]{43}$/.test(token)) {
+      try { localStorage.setItem('meczup-phone-code', token); } catch {}
+    }
+    byId('connection').textContent = 'Bağlı';
+    byId('connection').classList.add('online');
+    if (!isPhone) {
+      const pairing = byId('pair-phone');
+      pairing.textContent = data.phoneConnected ? 'Telefon bağlı' : 'Telefonu eşleştir';
+      pairing.classList.toggle('online', Boolean(data.phoneConnected));
+    }
+    byId('login').hidden = true;
+    byId('workspace').hidden = false;
+    if (!isPhone && firstConnection) refreshToday(true);
+    if (isPhone) byId('phone-publication-count').textContent = data.pendingPublications ?? 0;
+    byId('mode-row').hidden = isPhone && !data.gemini;
+    byId('demo-label').hidden = !isPhone || data.gemini;
+    byId('gemini-option').disabled = !data.gemini;
+    byId('gemini-option').textContent = data.gemini ? 'Gemini · canlı görev' : 'Gemini · anahtar bekleniyor';
+    byId('model-info').textContent = 'İzinli modeller: ' + Object.values(data.models).join(' / ');
+    const works = data.taskWorks || [];
+    const workSignature = JSON.stringify(works);
+    if (workSignature !== taskWorksSignature) {
+      taskWorksSignature = workSignature;
+      const select = byId('task-work');
+      const selected = select.value;
+      select.replaceChildren(new Option('Genel görev', ''), ...works.map(work => new Option(work.title, work.id)));
+      select.value = works.some(work => work.id === selected) ? selected : '';
+      select.hidden = byId('task-work-label').hidden = isPhone;
+    }
+    const next = JSON.stringify(data.tasks);
+    if (next !== signature) { tasks = data.tasks; signature = next; render(); }
+  } catch (error) {
+    byId('connection').textContent = 'Bağlantı yok';
+    byId('connection').classList.remove('online');
+    if (!connected) notify(error.message, true);
+  } finally {
+    refreshing = false;
+    if (refreshAgain) { refreshAgain = false; refresh(); }
+  }
+}
+
+byId('login').addEventListener('submit', async event => {
+  event.preventDefault();
+  token = byId('code').value.trim();
+  await refresh();
+  if (connected && token) {
+    byId('code').value = '';
+  }
+});
+
+byId('mode').addEventListener('change', () => {
+  byId('consent').checked = false;
+  byId('consent-area').hidden = byId('mode').value !== 'gemini';
+});
+let deskReturnFocus = null;
+function openDesk(panel, label) {
+  const dialog = byId('desk-dialog');
+  const wasOpen = dialog.open;
+  if (!wasOpen) deskReturnFocus = document.activeElement;
+  for (const section of byId('desk-content').children) section.hidden = section !== panel;
+  dialog.classList.toggle('studio-wide', panel.dataset.dialogStyle === 'wide');
+  dialog.classList.toggle('studio-chat', panel.dataset.dialogStyle === 'chat');
+  dialog.setAttribute('aria-label', label);
+  if (deskWindow) {
+    deskWindow.use(dialog.classList.contains('studio-chat') ? 'sohbet' : label, !wasOpen);
+  }
+  if (!wasOpen) dialog.showModal();
+}
+function showComposer(show) {
+  byId('task-form').hidden = !show;
+  if (show) openDesk(document.querySelector('.compose'), 'Yeni talimat');
+  else byId('desk-dialog').close();
+}
+byId('toggle-composer').addEventListener('click', () => {
+  showComposer(true);
+  byId('title').focus();
+});
+const deskDialog = byId('desk-dialog');
+
+function fitWindow(box, area, minimum, margin, edge = '', dx = 0, dy = 0) {
+  const leftLimit = Math.min(margin, area.width / 2);
+  const topLimit = Math.min(margin, area.height / 2);
+  const rightLimit = area.width - leftLimit;
+  const bottomLimit = area.height - topLimit;
+  const minWidth = Math.min(minimum.width, rightLimit - leftLimit);
+  const minHeight = Math.min(minimum.height, bottomLimit - topLimit);
+  const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
+  const width = clamp(box.width, minWidth, rightLimit - leftLimit);
+  const height = clamp(box.height, minHeight, bottomLimit - topLimit);
+  const moving = !edge || edge === 'move';
+  let left = clamp(box.left + (moving ? dx : 0), leftLimit, rightLimit - width);
+  let top = clamp(box.top + (moving ? dy : 0), topLimit, bottomLimit - height);
+  let right = left + width;
+  let bottom = top + height;
+  if (!moving) {
+    if (edge.includes('w')) left = clamp(left + dx, leftLimit, right - minWidth);
+    if (edge.includes('e')) right = clamp(right + dx, left + minWidth, rightLimit);
+    if (edge.includes('n')) top = clamp(top + dy, topLimit, bottom - minHeight);
+    if (edge.includes('s')) bottom = clamp(bottom + dy, top + minHeight, bottomLimit);
+  }
+  return {left, top, width:right - left, height:bottom - top};
+}
+
+function adjustableWindow(panel, {titlebar, boundary, namespace, minimum, onReset}) {
+  const margin = 8;
+  const reset = element('button', '↺', 'window-reset');
+  reset.type = 'button';
+  reset.title = 'Pencereyi varsayılana döndür';
+  reset.setAttribute('aria-label', reset.title);
+  const grip = element('span', '⠿', 'window-grip');
+  grip.setAttribute('aria-hidden', 'true');
+  titlebar.prepend(grip);
+  titlebar.append(reset);
+  const edges = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'];
+  for (const edge of edges) {
+    const handle = element('span', '', 'window-edge');
+    handle.dataset.windowEdge = edge;
+    handle.setAttribute('aria-hidden', 'true');
+    panel.append(handle);
+  }
+  let profile;
+  let geometry;
+  let gesture;
+  const storageKey = () => 'meczup-window:' + namespace + ':' + profile;
+  const area = () => boundary ? {width:boundary.clientWidth, height:boundary.clientHeight} :
+    {width:document.documentElement.clientWidth, height:document.documentElement.clientHeight};
+  const current = () => {
+    const rect = panel.getBoundingClientRect();
+    return {left:boundary ? panel.offsetLeft : rect.left, top:boundary ? panel.offsetTop : rect.top,
+      width:rect.width, height:rect.height};
+  };
+  const paint = box => {
+    for (const [key, value] of Object.entries(box)) panel.style.setProperty('--window-' + key, value + 'px');
+    panel.classList.add('window-positioned');
+  };
+  const apply = () => {
+    if (geometry) paint(fitWindow(geometry, area(), minimum, margin));
+    else panel.classList.remove('window-positioned');
+  };
+  const use = (name, reload = false) => {
+    if (profile === name && !reload) return;
+    profile = name;
+    gesture = null;
+    panel.classList.remove('window-moving');
+    geometry = null;
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey()));
+      if (saved && ['left', 'top', 'width', 'height'].every(key => Number.isFinite(saved[key]))) geometry = saved;
+    } catch {}
+    apply();
+  };
+  reset.addEventListener('click', () => {
+    try { localStorage.removeItem(storageKey()); } catch {}
+    geometry = null;
+    apply();
+    onReset?.();
+  });
+  panel.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || gesture || !event.isPrimary) return;
+    const edge = event.target.closest('[data-window-edge]')?.dataset.windowEdge;
+    const dragArea = event.target.closest('.window-titlebar, .chat-header');
+    if (!edge && (!dragArea || event.target.closest('button, summary, details, input, select, textarea, a'))) return;
+    event.preventDefault();
+    gesture = {id:event.pointerId, x:event.clientX, y:event.clientY, box:current(), edge:edge || 'move', changed:false};
+    panel.setPointerCapture(event.pointerId);
+    panel.classList.add('window-moving');
+  });
+  panel.addEventListener('pointermove', event => {
+    if (gesture?.id !== event.pointerId) return;
+    const dx = event.clientX - gesture.x;
+    const dy = event.clientY - gesture.y;
+    if (!gesture.changed && Math.abs(dx) + Math.abs(dy) < 3) return;
+    gesture.changed = true;
+    paint(fitWindow(gesture.box, area(), minimum, margin, gesture.edge, dx, dy));
+  });
+  const finish = event => {
+    if (gesture?.id !== event.pointerId) return;
+    if (event.type === 'pointerup' && gesture.changed) {
+      geometry = current();
+      try { localStorage.setItem(storageKey(), JSON.stringify(geometry)); } catch {}
+    } else if (gesture.changed) {
+      apply();
+      if (!geometry) onReset?.();
+    }
+    gesture = null;
+    panel.classList.remove('window-moving');
+  };
+  for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) panel.addEventListener(name, finish);
+  window.addEventListener('resize', () => { if (!gesture && geometry) apply(); });
+  if (boundary && typeof ResizeObserver !== 'undefined') {
+    const observer = new ResizeObserver(() => { if (!gesture && geometry) apply(); });
+    observer.observe(boundary);
+  }
+  return {use, get positioned() { return panel.classList.contains('window-positioned'); }};
+}
+
+const deskTitlebar = byId('desk-titlebar');
+deskTitlebar.hidden = false;
+byId('desk-close').addEventListener('click', () => deskDialog.close());
+const deskWindow = isPhone ? null : adjustableWindow(deskDialog, {
+  titlebar:deskTitlebar, namespace:'atolye', minimum:{width:320, height:300}
+});
+const agentBubble = byId('agent-detail');
+const agentWindow = isPhone ? null : adjustableWindow(agentBubble, {
+  titlebar:agentBubble.querySelector('.window-titlebar'), boundary:byId('room-graph'),
+  namespace:'ajan', minimum:{width:200, height:140}, onReset:positionAgentBubble
+});
+function isDeskBackdrop(event) {
+  if (event.target !== deskDialog) return false;
+  const {left, right, top, bottom} = deskDialog.getBoundingClientRect();
+  return event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom;
+}
+let pressedBackdrop = false;
+deskDialog.addEventListener('pointerdown', event => { pressedBackdrop = isDeskBackdrop(event); });
+deskDialog.addEventListener('click', event => {
+  if (pressedBackdrop && isDeskBackdrop(event)) deskDialog.close();
+  pressedBackdrop = false;
+});
+byId('desk-dialog').addEventListener('close', () => deskReturnFocus?.focus({preventScroll:true}));
+
+byId('example').addEventListener('click', () => {
+  setTaskTarget('');
+  byId('title').value = 'Eşik · Klip girişi';
+  byId('brief').value = 'Eşik’in klip girişini Müzisyen ve Kurgu ile gözden geçirin. Vokal girişinin görüntüye nasıl bağlanacağını önerin.';
+  byId('brief').focus();
+});
+byId('task-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('[type=submit]');
+  const mode = byId('mode').value;
+  if (mode === 'gemini' && !byId('consent').checked) {
+    notify('Gemini’ye metin gönderimi için onay ver.', true);
+    return;
+  }
+  submit.disabled = true;
+  try {
+    await api('/api/gorev', {title: byId('title').value, brief: byId('brief').value, mode, consent: byId('consent').checked, assigned_role: taskTarget, work: mode === 'gemini' ? byId('task-work').value : ''});
+    form.reset();
+    setTaskTarget('');
+    byId('consent-area').hidden = true;
+    notify('Meczup görevi aldı.');
+    if (isPhone) setPhoneTab('status');
+    else showComposer(false);
+    await refresh();
+  } catch (error) {
+    notify(error.message, true);
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+const graphWidth = 720;
+let graphHeight = 460;
+const graphCenter = {x: 360, y: 225};
+const roomButtons = new Map();
+let roomQueue;
+let chosenAgent = null;
+let agentAnchor = null;
+const compactGraph = matchMedia("(max-width: 780px)");
+const outerRooms = ['Tasarı', 'Müzisyen', 'Kurgu', 'social', 'marketing', 'analysis', 'finance', 'ledger', 'mail', 'Redaktör'];
+roomQueue = [...outerRooms];
+const graphLabels = {social:'Sosyal Medya', marketing:'Pazarlama', mail:'İş Birlikleri'};
+const agentIcons = {
+  'Şair':'❧', 'Yazar':'Aa', 'Editör':'✎', 'Redaktör':'✓', 'Mizanpajcı':'▤', 'Kitap Yayıncısı':'↥',
+  'Müzisyen':'♫', 'Aranjör':'♯', 'Ses Prodüktörü':'≋', 'Müzik Yayıncısı':'♬',
+  'Ressam':'◈', 'Görsel Yönetmen':'◐', 'Video Kurgucusu':'▸',
+  'Proje Yürütücüsü':'▦', 'Araştırmacı':'⌕', 'Sosyal Medya Yayıncısı':'⇗',
+  'Sosyal Medya Koordinatörü':'⌘', 'YouTube':'▸', 'Instagram':'◉', 'TikTok':'♪', 'X':'𝕏',
+  'Gelen Kutusu Sorumlusu':'✉︎', 'İş Birliği Sorumlusu':'↔', 'Sponsorluk Sorumlusu':'◇',
+  'Bütçe Takipçisi':'₺', 'Borsa Takibi · İleride':'⌁', 'Al-Sat Botu · İleride':'↕',
+  'Kampanya Stratejisti':'✷', 'SEO ve GEO Uzmanı':'⌕', 'ASO ve Mobil Reklam Uzmanı':'▣',
+  'Reklam ve Bütçe Uzmanı':'₺', 'AdSense ve Gelir Uzmanı':'↗', 'Tanıtım İş Birlikleri Uzmanı':'↔',
+  'Makro Analist':'⌁', 'Strateji Araştırmacısı':'↕', 'Performans Analisti':'▥', 'Gündem Editörü':'▤', 'Fırsat Takipçisi':'✦'
+};
+const branchText = {
+  Redaktör:'A · a · e · z · A · a · e', Müzisyen:'♪ · ♫ · ♩ · ♪ · ♫',
+  Kurgu:'▸ · ▪ · ▸ · ▪ · ▸', Tasarı:'◇ · ◇ · ◇', social:'⇗ · ⇗ · ⇗',
+  marketing:'✷ · ↗ · ✷', mail:'· — · — ·', ledger:'₺ · ₺ · ₺', finance:'⌁ · ⌁ · ⌁', analysis:'· ◌ · ◌ ·'
+};
+
+function placeGraphNode(node, point) {
+  node.style.left = (point.x / graphWidth * 100) + '%';
+  node.style.top = (point.y / graphHeight * 100) + '%';
+}
+
+function graphBranch(key, start, end, sequence, index, focused, agent) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const path = document.createElementNS(ns, 'path');
+  const id = 'branch-' + index;
+  const midX = start.x + (end.x - start.x) * .42;
+  const midY = start.y + (end.y - start.y) * (focused ? .48 : .68);
+  path.id = id;
+  if (!focused || activeAgents.has(agent)) path.dataset.graphRoom = key;
+  if (agent === 'Müzisyen') path.classList.add('dot-branch');
+  if (agent === 'Yazar') path.classList.add('word-branch');
+  const curve = (from, to) => 'M ' + from.x + ' ' + from.y + ' Q ' + midX + ' ' + midY + ' ' + to.x + ' ' + to.y;
+  path.setAttribute('d', curve(start, end));
+  byId('graph-links').append(path);
+  if (!sequence) return;
+  const text = document.createElementNS(ns, 'text');
+  const glyphs = document.createElementNS(ns, 'textPath');
+  if (end.x < start.x) {
+    const guide = document.createElementNS(ns, 'path');
+    guide.id = id + '-guide';
+    guide.classList.add('branch-guide');
+    guide.setAttribute('d', curve(end, start));
+    byId('graph-links').append(guide);
+    glyphs.setAttribute('href', '#' + guide.id);
+  } else {
+    glyphs.setAttribute('href', '#' + id);
+  }
+  if (agent === 'Yazar') text.classList.add('branch-words');
+  glyphs.setAttribute('startOffset', '48%');
+  glyphs.textContent = sequence;
+  text.append(glyphs);
+  byId('graph-links').append(text);
+}
+
+function paintGraph(key, agents) {
+  const focused = key !== 'Meczup';
+  const narrow = focused && compactGraph.matches;
+  const graph = byId('room-graph');
+  graphHeight = narrow ? 760 : 460;
+  graph.classList.toggle('is-focused', focused);
+  graph.classList.toggle('is-narrow', narrow);
+  const root = focused ? (narrow ? {x:360, y:177} : {x:184, y:228}) : graphCenter;
+  const roomCenter = narrow ? {x:360, y:482} : {x:493, y:194};
+  const hub = byId('graph-hub');
+  hub.dataset.graphRoom = 'Meczup';
+  hub.disabled = !focused;
+  hub.setAttribute('aria-label', focused ? 'Meczup ve tüm odalara dön' : 'Meczup');
+  byId('back-to-rooms').hidden = !focused;
+  placeGraphNode(hub, root);
+  const links = byId('graph-links');
+  links.setAttribute('viewBox', '0 0 720 ' + graphHeight);
+  links.replaceChildren();
+  const neighboringRooms = roomQueue;
+  for (const [index, room] of outerRooms.entries()) {
+    const slot = neighboringRooms.indexOf(room);
+    const angle = focused
+      ? ((narrow ? 145 : 55) + slot * 250 / (neighboringRooms.length - 1)) * Math.PI / 180
+      : slot * 2 * Math.PI / outerRooms.length - Math.PI / 2;
+    const radiusX = focused ? (narrow ? 220 : 132) : 248;
+    const radiusY = focused ? 133 : 157;
+    const end = room === key ? roomCenter : {
+      x:root.x + radiusX * Math.cos(angle), y:root.y + radiusY * Math.sin(angle)
+    };
+    const node = roomButtons.get(room);
+    node.setAttribute('aria-expanded', String(room === key));
+    node.dataset.slot = room === key ? 'open' : String(slot);
+    node.classList.toggle('open-room', room === key);
+    placeGraphNode(node, end);
+    graphBranch(room, root, end, focused && room !== key ? '' : branchText[room], index, false);
+  }
+  const layer = byId('graph-agents');
+  layer.replaceChildren();
+  const agentOrder = key === 'Redaktör'
+    ? agents.map(name => name === 'Yazar' ? 'Editör' : name === 'Editör' ? 'Yazar' : name)
+    : agents;
+  agentOrder.forEach((name, index) => {
+    const angle = agents.length === 1 ? (narrow ? Math.PI / 2 : 0)
+      : ((narrow ? -38 : -132) + index * (narrow ? 256 : 264) / (agents.length - 1)) * Math.PI / 180;
+    const end = {
+      x:roomCenter.x + (narrow ? 220 : 135) * Math.cos(angle),
+      y:roomCenter.y + (narrow ? 114 : 125) * Math.sin(angle)
+    };
+    const icon = agentIcons[name] || '◇';
+    const node = button('', () => selectAgent(name, node));
+    node.className = 'graph-node agent-object';
+    node.setAttribute('aria-label', name);
+    node.setAttribute('aria-pressed', 'false');
+    if (activeAgents.has(name)) node.dataset.graphRoom = key;
+    node.append(element('span', icon, 'graph-icon'), element('span', name, 'graph-label'));
+    placeGraphNode(node, end);
+    const marks = name === 'Müzisyen' ? '' : name === 'Yazar' ? 'söz · cümle · hikâye' : icon + ' · ' + icon;
+    graphBranch(key, roomCenter, end, marks, index + outerRooms.length, true, name);
+    layer.append(node);
+  });
+}
+
+function initializeGraph() {
+  for (const key of outerRooms) {
+    const node = button('', () => selectRoom(key === selectedRoom ? 'Meczup' : key));
+    node.className = 'graph-node graph-room';
+    node.dataset.graphRoom = key;
+    node.setAttribute('aria-label', rooms[key].name);
+    node.setAttribute('aria-controls', 'graph-agents');
+    node.append(element('span', roomSymbols[key], 'graph-icon'),
+      element('span', graphLabels[key] || rooms[key].name, 'graph-label'));
+    roomButtons.set(key, node);
+    byId('graph-nodes').append(node);
+  }
+}
+
+function selectRoom(key, moveFocus = false) {
+  const previous = selectedRoom;
+  if (key !== previous) {
+    if (key !== 'Meczup') roomQueue = roomQueue.filter(room => room !== key);
+    if (previous !== 'Meczup') roomQueue.push(previous);
+  }
+  selectedRoom = key;
+  byId('room-chat').hidden = key === 'Meczup';
+  byId('room-marketing').hidden = key !== 'marketing';
+  byId('room-analysis').hidden = key !== 'analysis';
+  byId('room-ledger').hidden = key !== 'ledger';
+  const room = rooms[key];
+  byId('queue-title').textContent = key === 'Meczup' ? 'Görevler' : room.name + ' görevleri';
+  closeAgent();
+  paintGraph(key, roomAgents(key));
+  if (moveFocus) (roomButtons.get(previous) || byId('graph-nodes').querySelector('button'))?.focus({preventScroll:true});
+  render();
+}
+
+function closeAgent(restoreFocus = false) {
+  const anchor = agentAnchor;
+  chosenAgent = null;
+  agentAnchor = null;
+  byId('agent-detail').hidden = true;
+  for (const node of document.querySelectorAll('.agent-object[aria-pressed="true"]')) node.setAttribute('aria-pressed', 'false');
+  if (restoreFocus) anchor?.focus({preventScroll:true});
+}
+
+function showTasks() {
+  for (const control of document.querySelectorAll('[data-filter]')) {
+    control.setAttribute('aria-pressed', String(control.dataset.filter === 'all'));
+  }
+  filter = 'all';
+  render();
+  openDesk(byId('queue'), 'Görevler');
+}
+
+const activeJobStates = new Set(['Kuyrukta', 'Çalışıyor', 'Onay bekliyor']);
+const jobDay = new Intl.DateTimeFormat('en-CA', {year:'numeric', month:'2-digit', day:'2-digit'});
+const jobTime = new Intl.DateTimeFormat('tr-TR', {dateStyle:'medium', timeStyle:'short'});
+
+function jobDateKey(value) {
+  const parts = Object.fromEntries(jobDay.formatToParts(new Date(value)).map(part => [part.type, part.value]));
+  return parts.year + '-' + parts.month + '-' + parts.day;
+}
+
+function agentJob(task, showDate = false) {
+  const item = button('', () => {
+    showTasks();
+    const card = Array.from(byId('task-list').children).find(entry => entry.dataset.id === task.id);
+    if (card) {
+      card.open = true;
+      card.scrollIntoView({block:'nearest'});
+    }
+  });
+  item.className = 'agent-job';
+  const status = showDate ? task.state + ' · ' + jobTime.format(new Date(task.created)) : task.state;
+  item.append(element('span', task.title), element('small', status));
+  return item;
+}
+
+function renderAgentWork(name) {
+  const canAssign = activeAgents.has(name);
+  const entries = canAssign ? tasks.filter(task => task.roles.includes(agentTaskRole(name))) : [];
+  const work = byId('agent-work');
+  const current = entries.filter(task => activeJobStates.has(task.state));
+  work.replaceChildren(...(current.length ? current.map(task => agentJob(task)) : [
+    element('p', canAssign ? 'Şu anda açık iş yok.' : 'Görev akışı henüz bağlı değil.')
+  ]));
+
+  const history = byId('agent-history');
+  history.hidden = !canAssign;
+  const date = byId('agent-date').value;
+  byId('agent-clear-date').hidden = !date;
+  const earlier = entries.filter(task => !activeJobStates.has(task.state) &&
+    (!date || jobDateKey(task.created) === date));
+  const list = byId('agent-history-list');
+  const scroll = list.scrollTop;
+  list.replaceChildren(...(earlier.length ? earlier.map(task => agentJob(task, true)) : [
+    element('p', date ? 'Bu tarihte kayıtlı iş yok.' : 'Henüz geçmiş iş yok.')
+  ]));
+  list.scrollTop = scroll;
+  positionAgentBubble();
+}
+
+function positionAgentBubble() {
+  if (!agentAnchor || agentWindow?.positioned) return;
+  const bubble = byId('agent-detail');
+  const graph = byId('room-graph').getBoundingClientRect();
+  const anchor = agentAnchor.getBoundingClientRect();
+  const width = bubble.offsetWidth;
+  const height = bubble.offsetHeight;
+  const above = anchor.top - graph.top - height - 8;
+  const below = anchor.bottom - graph.top + 8;
+  const preferAbove = anchor.top - graph.top < graph.height / 2;
+  const aboveFits = above >= 8;
+  const belowFits = below + height <= graph.height - 8;
+  const y = aboveFits && (preferAbove || !belowFits) ? above : below;
+  const x = anchor.left + (anchor.width - width) / 2 - graph.left;
+  bubble.style.setProperty('--agent-left', Math.max(8, Math.min(x, graph.width - width - 8)) + 'px');
+  bubble.style.setProperty('--agent-top', Math.max(8, Math.min(y, graph.height - height - 8)) + 'px');
+}
+
+function selectAgent(name, selected) {
+  if (chosenAgent === name) { closeAgent(true); return; }
+  chosenAgent = name;
+  agentAnchor = selected;
+  for (const control of document.querySelectorAll('.agent-object')) {
+    control.setAttribute('aria-pressed', String(control === selected));
+  }
+  byId('agent-name').textContent = name;
+  byId('agent-history').open = false;
+  byId('agent-date').value = '';
+  const canAssign = activeAgents.has(name);
+  const assign = byId('assign-agent');
+  assign.hidden = !canAssign;
+  assign.onclick = () => {
+    setTaskTarget(agentTaskRole(name), name);
+    showComposer(true);
+    byId('title').focus();
+  };
+  const bubble = byId('agent-detail');
+  agentWindow?.use(JSON.stringify([selectedRoom, name]), true);
+  bubble.hidden = false;
+  renderAgentWork(name);
+}
+window.addEventListener('resize', positionAgentBubble);
+
+function setTaskTarget(role, label = '') {
+  taskTarget = role;
+  byId('target-agent').hidden = !role;
+  byId('target-agent-name').textContent = label;
+}
+byId('clear-agent').addEventListener('click', () => setTaskTarget(''));
+
+const weeklyTemplate = [
+  [
+    "Pazartesi",
+    "Kitap",
+    "Meczup için redaksiyon notlarını çıkar."
+  ],
+  [
+    "Salı",
+    "Müzik",
+    "Eşik’in ana kayıt ve künye teslimini kontrol et."
+  ],
+  [
+    "Çarşamba",
+    "YouTube",
+    "Uzun video ile Shorts’un başlık ve kapaklarını hazırla."
+  ],
+  [
+    "Çarşamba",
+    "Instagram",
+    "Reels ve hikâye taslağını gözden geçir."
+  ],
+  [
+    "Perşembe",
+    "TikTok",
+    "Dikey kesitin açılışını ve altyazısını kontrol et."
+  ],
+  [
+    "Perşembe",
+    "X",
+    "Onaylı dizeyle duyuru taslağını hazırla."
+  ],
+  [
+    "Cuma",
+    "İş birlikleri",
+    "Yanıt bekleyen sponsorluk tekliflerini sırala."
+  ],
+  [
+    "Cuma",
+    "Muhasebe",
+    "Haftalık gelir, gider ve bekleyen ödemeleri özetle."
+  ],
+  [
+    "Cuma",
+    "Performans",
+    "İzlenme ve izlenme süresini mecra bazında karşılaştır."
+  ]
+];
+const bulletinArchive = {
+  "date": "2026-11-11",
+  "entries": [
+    {
+      "title": "Salt’ta 15 Yıl: Sergi Afişleri",
+      "note": "16 Eylül–27 Aralık 2026 · Salt Beyoğlu",
+      "first": "Salt’ın seçkisinden tek afiş belirle, tasarımcı künyesini ve görsel kullanım koşullarını incele.",
+      "source": "Salt",
+      "url": "https://saltonline.org/tr/salt-ta-15-yil-sergi-afisleri-3091"
+    },
+    {
+      "title": "Sesli Karşılaşmalar: Yaşsız Zaman",
+      "note": "13 Kasım 2026 · 19.00 · Müze Gazhane",
+      "first": "Eşik’ten onaylı bir dizeyi önce yalın sesle, sonra akustik gitarla söyleyen kısa bir kesit tasarla. Kendi görüntülerini ve ses kaydını kullan.",
+      "source": "Kültür İstanbul",
+      "url": "https://kultur.istanbul/etkinlik/sesli-karsilasmalar/"
+    },
+    {
+      "title": "TBD–Halıcı Bilgisayarla Beste Yarışması",
+      "note": "14 Kasım 2026 · 17.00",
+      "first": "Altyapı ses dosyası ve kesintisiz performans videosu isteniyor. Kullanım ve yayın maddelerini, sahneye katılımı şartnamede incele.",
+      "source": "Düzenleyicinin katılım koşulları",
+      "url": "https://beste.halici.com.tr/2026/kosullar/"
+    },
+    {
+      "title": "2027 Yelkensiz Şiir Ödülü",
+      "note": "31 Ocak 2027 · Saat duyuruda belirtilmemiş",
+      "first": "Meczup kitabının tam metnini paylaşmadan, seçilecek 1–3 şiir için telif ve kitapta yeniden basım koşulunu düzenleyiciyle doğrula.",
+      "source": "Edebiyat Haber · İkincil kaynak · Düzenleyici teyidi gerekli",
+      "url": "https://www.edebiyathaber.net/2027-yelkensiz-siir-odulu-basvurulari-acildi/"
+    },
+    {
+      "title": "2027 Ceyhun Atuf Kansu Şiir Ödülü",
+      "note": "1 Ocak 2027 · Basılı 5 nüsha teslim",
+      "first": "Yayımlanmamış Meczup dosyasını buluta yüklemeden, Mizanpajcı ile 5 basılı prova kopyası hazırlık takvimini ve teslim adresini kontrol et.",
+      "source": "Edebiyat Haber · İkincil kaynak · Düzenleyici teyidi gerekli",
+      "url": "https://www.edebiyathaber.net/2027-ceyhun-atuf-kansu-siir-odulu-basvurulari-acildi/"
+    },
+    {
+      "title": "Ekolojik Öykü ve Şiir Ödülü",
+      "note": "15 Mart 2027 · E-posta ile başvuru",
+      "first": "AI katkısı olmayan, tamamen insan yazımı ve yayımlanmamış uygun temalı şiir olup olmadığını yerel arşivde kontrol et.",
+      "source": "Edebiyat Haber · İkincil kaynak · Düzenleyici teyidi gerekli",
+      "url": "https://www.edebiyathaber.net/ekolojik-oyku-ve-siir-odulu-basvurulari-acildi/"
+    },
+    {
+      "title": "MESAM 40. Yıl Beste Yarışması",
+      "note": "30 Kasım 2026 · 18.00",
+      "first": "Güfte uzunluğu, süre, rumuz, belgeler ve kullanım şartları kaynakta kontrol edilmeli.",
+      "source": "MESAM şartnamesi",
+      "url": "https://yarisma.mesam.org.tr/sartname.pdf"
+    },
+    {
+      "title": "Kemal Özer Şiir Ödülü",
+      "note": "31 Ocak 2027 · Saat duyuruda belirtilmemiş",
+      "first": "İkincil kaynak. Takvim, ücret, teslim biçimi ve yayın koşulları Artshop ile teyit edilmeli.",
+      "source": "Edebiyat Haber · Düzenleyici bülteninin aktarımı",
+      "url": "https://www.edebiyathaber.net/kemal-ozer-siir-odulu-basvurulari-devam-ediyor/"
+    }
+  ]
+};
+
+function showRoomResource(key) {
+  if (key !== 'Tasarı' && key !== 'analysis') return;
+  const list = byId('resource-items');
+  const weekly = key === 'Tasarı';
+  byId('resource-title').textContent = weekly ? 'Haftalık iş planı' : 'Gündem ve Fırsatlar';
+  byId('resource-status').textContent = weekly
+    ? 'Örnek haftalık plan'
+    : 'Arşiv · ' + new Intl.DateTimeFormat('tr-TR', {dateStyle:'long', timeZone:'UTC'}).format(new Date(bulletinArchive.date));
+  const entries = weekly ? weeklyTemplate.map(([day, area, note]) => ({title:day + ' · ' + area, note})) : bulletinArchive.entries;
+  list.replaceChildren(...entries.map(entry => {
+    const card = element('article', '', 'resource-entry');
+    card.append(element('h3', entry.title), element('p', entry.note));
+    if (entry.first) card.append(element('p', entry.first));
+    if (entry.url?.startsWith('https://')) {
+      const source = element('a', entry.source || 'Kaynak');
+      source.href = entry.url;
+      card.append(source);
+    }
+    return card;
+  }));
+  if (!weekly) {
+    list.prepend(studioButton('Fırsat takibini aç', showOpportunities));
+  }
+}
+
+byId('graph-hub').addEventListener('click', () => selectRoom('Meczup', true));
+byId('back-to-rooms').addEventListener('click', () => selectRoom('Meczup', true));
+if (!isPhone) {
+  const pairingDialog = byId('phone-pairing');
+  const pairingStatus = byId('phone-pairing-status');
+  const pairingResult = byId('phone-pairing-result');
+  const createPairing = byId('create-phone-pairing');
+  const revokePairing = byId('revoke-phone-pairing');
+  byId('pair-phone').addEventListener('click', () => {
+    pairingStatus.textContent = '';
+    pairingDialog.showModal();
+  });
+  pairingDialog.addEventListener('close', () => pairingResult.replaceChildren());
+  async function changePhonePairing(action) {
+    createPairing.disabled = revokePairing.disabled = true;
+    pairingStatus.textContent = '';
+    try {
+      const result = await api('/api/telefon-eslestir', {action});
+      pairingResult.replaceChildren();
+      if (action === 'revoke') {
+        pairingStatus.textContent = 'Telefon erişimi kaldırıldı.';
+        return;
+      }
+      pairingResult.append(element('p', 'Elle bağlantı kodu: ' + result.code));
+      for (const [label, address] of [['Özel ağ (HTTPS)', result.remote], ['Yerel ağ', result.lan]]) {
+        if (!address) continue;
+        const block = element('section');
+        const canvas = element('canvas');
+        canvas.setAttribute('aria-label', label + ' eşleştirme QR kodu');
+        const link = element('a', address);
+        link.href = address + '#baglan=' + result.code;
+        block.append(element('h3', label), canvas, element('p'));
+        block.lastElementChild.append(link);
+        pairingResult.append(block);
+        window.drawMeczupPairingCode(canvas, link.href);
+      }
+    } catch (error) {
+      pairingStatus.textContent = error.message;
+    } finally {
+      createPairing.disabled = revokePairing.disabled = false;
+    }
+  }
+  createPairing.addEventListener('click', () => changePhonePairing('pair'));
+  revokePairing.addEventListener('click', () => changePhonePairing('revoke'));
+  initializeGraph();
+  selectRoom('Meczup');
+  compactGraph.addEventListener('change', () => selectRoom(selectedRoom));
+  for (const [id, key] of [['open-weekly','Tasarı'], ['open-bulletin','analysis']]) {
+    byId(id).addEventListener('click', () => {
+      showRoomResource(key);
+      openDesk(byId('room-resource'), byId('resource-title').textContent);
+    });
+  }
+  byId('open-tasks').addEventListener('click', showTasks);
+  byId('agent-history').addEventListener('toggle', positionAgentBubble);
+  byId('agent-date').addEventListener('change', () => renderAgentWork(chosenAgent));
+  byId('agent-clear-date').addEventListener('click', () => {
+    byId('agent-date').value = '';
+    renderAgentWork(chosenAgent);
+    byId('agent-date').focus();
+  });
+  document.addEventListener('click', event => {
+    if (deskDialog.open || event.target.closest('#agent-detail, .agent-object')) return;
+    if (chosenAgent) closeAgent();
+    else if (selectedRoom !== 'Meczup' && event.target.closest('#room-graph') && !event.target.closest('button')) {
+      selectRoom('Meczup');
+    }
+  }, true);
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || byId('desk-dialog').open) return;
+    if (chosenAgent) closeAgent(true);
+    else if (selectedRoom !== 'Meczup') selectRoom('Meczup', true);
+  });
+}
+for (const tab of document.querySelectorAll('[data-filter]')) {
+  tab.addEventListener('click', () => {
+    document.querySelector('[data-filter][aria-pressed=true]').setAttribute('aria-pressed', 'false');
+    tab.setAttribute('aria-pressed', 'true');
+    filter = tab.dataset.filter;
+    render();
+  });
+}
+function setPhoneTab(tab) {
+  phoneTab = tab;
+  filter = tab === 'approvals' ? 'pending' : 'all';
+  byId('overview').hidden = phoneTab !== 'instruction';
+  byId('queue').hidden = phoneTab === 'instruction';
+  byId('queue-title').textContent = phoneTab === 'approvals' ? 'Bekleyen onaylar' : 'Görev durumu';
+  for (const control of document.querySelectorAll('[data-phone-tab]')) {
+    control.setAttribute('aria-pressed', String(control.dataset.phoneTab === tab));
+  }
+  render();
+}
+
+for (const control of document.querySelectorAll('[data-phone-tab]')) {
+  control.addEventListener('click', () => setPhoneTab(control.dataset.phoneTab));
+}
+refresh();
+setInterval(refresh, 2000);

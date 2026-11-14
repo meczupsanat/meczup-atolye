@@ -1,0 +1,141 @@
+"""Local model usage ledger, in millionths of a US dollar."""
+
+from contextlib import contextmanager
+from datetime import datetime, timezone
+
+import workspace_tools as studio
+
+
+# Standard paid text rates. Integer units are tenths of a USD per million tokens.
+RATES = {
+    'gemini-3.5-flash-lite': (3, 25),
+    'gemini-3.8-flash': (15, 75),
+    'gemini-3.1-pro-preview': (20, 120),
+    'gemini-3.1-pro-preview-customtools': (20, 120),
+    'gemini-4-argon': (40, 200),
+}
+LYRIA_CLIP = 40_000
+OUTPUT_LIMIT = 1600
+
+
+def initialize(db):
+    db.executescript("""
+        CREATE TABLE IF NOT EXISTS model_budgets (
+            work TEXT PRIMARY KEY, limit_micros INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS model_usage (
+            id TEXT PRIMARY KEY, work TEXT NOT NULL, subject TEXT NOT NULL,
+            purpose TEXT NOT NULL, model TEXT NOT NULL, state TEXT NOT NULL,
+            micros INTEGER, input_tokens INTEGER, output_tokens INTEGER,
+            note TEXT NOT NULL, created TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS model_usage_scope ON model_usage(work, created);
+    """)
+    db.execute("UPDATE model_usage SET state='Belirsiz', note=? WHERE state='Çalışıyor'",
+               ('Atölye çağrı sırasında kapandı. Sağlayıcıdaki kullanımı kontrol et.',))
+
+
+def estimate(model, input_tokens, output_tokens):
+    rates = RATES.get(model)
+    if not rates or any(type(n) is not int or not 0 <= n <= 10_000_000 for n in (input_tokens, output_tokens)):
+        return None
+    if model.startswith('gemini-3.1-pro-preview') and input_tokens > 200_000:
+        rates = (40, 180)
+    if model == 'gemini-4-argon' and datetime.now(timezone.utc) < datetime(2026, 12, 1, tzinfo=timezone.utc):
+        rates = (20, 100)
+    return (input_tokens * rates[0] + output_tokens * rates[1] + 9) // 10
+
+
+def budget(db, work):
+    row = db.execute('SELECT limit_micros FROM model_budgets WHERE work=?', (work,)).fetchone()
+    return row[0] if row else None
+
+
+def save_budget(db, data):
+    work = studio.field(data, 'work', 32, False)
+    if work:
+        studio.work_row(db, work)
+    amount = data.get('micros')
+    if data.get('remove') is not True and (type(amount) is not int or not 0 <= amount <= 1_000_000_000_000):
+        raise ValueError('Geçerli bir USD bütçesi gir.')
+    if data.get('remove') is True:
+        db.execute('DELETE FROM model_budgets WHERE work=?', (work,))
+    else:
+        db.execute('INSERT OR REPLACE INTO model_budgets VALUES (?,?)', (work, amount))
+    return {'ok': True}
+
+
+def record(db, identity, work, subject, purpose, model, state, micros, note=''):
+    db.execute('INSERT INTO model_usage VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+               (identity, work, subject, purpose, model, state, micros, None, None, note, studio.stamp()))
+
+
+@contextmanager
+def reserve(database, work, subject, purpose, model, maximum):
+    identity = studio.identifier()
+    reason = ''
+    with database() as db:
+        db.execute('BEGIN IMMEDIATE')
+        cap = budget(db, work)
+        if cap is not None:
+            spent, unknown = db.execute("""
+                SELECT COALESCE(SUM(micros),0), COUNT(*)-COUNT(micros)
+                FROM model_usage WHERE work=? AND state!='Bütçe bekliyor'
+            """, (work,)).fetchone()
+            if cap == 0:
+                reason = 'Model bütçesi sıfır. Yönetim’den sınırı kontrol et.'
+            elif maximum is None:
+                reason = 'Bu model isteğinin üst maliyeti hesaplanamadı.'
+            elif unknown:
+                reason = 'Tutarı belirsiz model kullanımı var. Yönetim’den sağlayıcı kaydını kontrol et.'
+            elif maximum > cap - spent:
+                reason = 'Model bütçesi bu istek için yetersiz. Yönetim’den sınırı kontrol et.'
+        record(db, identity, work, subject, purpose, model,
+               'Bütçe bekliyor' if reason else 'Çalışıyor', maximum, reason)
+    if reason:
+        raise RuntimeError(reason)
+    try:
+        yield identity
+    finally:
+        with database() as db:
+            db.execute("UPDATE model_usage SET state='Belirsiz', note=? WHERE id=? AND state='Çalışıyor'",
+                       ('Sağlayıcı kullanım bilgisi alınamadı. Tekrar denemeden önce kontrol et.', identity))
+
+
+def finish(database, identity, micros, input_tokens=None, output_tokens=None):
+    with database() as db:
+        db.execute("""UPDATE model_usage SET state='Tamamlandı', micros=?, input_tokens=?,
+                      output_tokens=?, note='' WHERE id=? AND state='Çalışıyor'""",
+                   (micros, input_tokens, output_tokens, identity))
+
+
+def reconcile(db, data):
+    identity = studio.field(data, 'id', 32)
+    amount = data.get('micros')
+    if type(amount) is not int or not 0 <= amount <= 1_000_000_000_000:
+        raise ValueError('Sağlayıcıda görülen tutarı USD olarak gir.')
+    note = studio.field(data, 'note', 300)
+    if not db.execute("""UPDATE model_usage SET state='Elle teyit edildi', micros=?, note=?
+                         WHERE id=? AND state='Belirsiz'""", (amount, note, identity)).rowcount:
+        raise ValueError('Bu model çağrısı teyit beklemiyor.')
+    return {'ok': True}
+
+
+def management(db):
+    return {
+        'model_budgets': studio.rows(db.execute("""
+            SELECT scopes.work, w.title, b.limit_micros,
+                   COALESCE(SUM(CASE WHEN u.state IN ('Tamamlandı','Elle teyit edildi') THEN u.micros END),0) AS used,
+                   COALESCE(SUM(CASE WHEN u.state IN ('Çalışıyor','Belirsiz') THEN u.micros END),0) AS held
+            FROM (SELECT '' AS work UNION SELECT id FROM works) scopes
+            LEFT JOIN works w ON w.id=scopes.work
+            LEFT JOIN model_budgets b ON b.work=scopes.work
+            LEFT JOIN model_usage u ON u.work=scopes.work
+            GROUP BY scopes.work ORDER BY w.title
+        """)),
+        'model_usage': studio.rows(db.execute("""
+            SELECT u.*, w.title AS work_title, t.title AS task_title
+            FROM model_usage u LEFT JOIN works w ON w.id=u.work LEFT JOIN tasks t ON t.id=u.subject
+            ORDER BY CASE WHEN u.state='Belirsiz' THEN 0 ELSE 1 END, u.created DESC, u.rowid DESC LIMIT 40
+        """)),
+    }

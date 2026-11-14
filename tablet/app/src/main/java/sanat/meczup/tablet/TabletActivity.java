@@ -1,0 +1,419 @@
+package sanat.meczup.tablet;
+
+import android.Manifest;
+import android.content.ActivityNotFoundException;
+import android.content.ComponentName;
+import android.content.Intent;
+import android.content.ServiceConnection;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.widget.Toast;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import android.os.Message;
+import android.os.Messenger;
+import android.os.RemoteException;
+import android.view.View;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import androidx.activity.ComponentActivity;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
+import java.util.Collections;
+import java.util.Date;
+import java.util.Locale;
+
+public final class TabletActivity extends ComponentActivity {
+    private TextView status;
+    private Button start;
+    private Button stop;
+    private Button importButton;
+    private Button exportButton;
+    private TextView exportStatus;
+    private WebView panel;
+    private Uri localPage;
+    private String adminCode;
+    private SaveRequest pendingSave;
+    private ValueCallback<Uri[]> pendingFiles;
+    private Messenger server;
+    private boolean bound;
+
+    private final Messenger inbox = new Messenger(new Handler(Looper.getMainLooper(), this::receive));
+    private final ActivityResultLauncher<String> permission = registerForActivityResult(
+            new ActivityResultContracts.RequestPermission(), ignored -> startWorkshop());
+    private final ActivityResultLauncher<String[]> backupPicker = registerForActivityResult(
+            new ActivityResultContracts.OpenDocument(), this::importBackup);
+    private final ActivityResultLauncher<String> backupSavePicker = registerForActivityResult(
+            new ActivityResultContracts.CreateDocument("application/zip"), this::exportBackup);
+    private final ActivityResultLauncher<Intent> savePicker = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(), result -> {
+                SaveRequest request = pendingSave;
+                pendingSave = null;
+                if (request != null && result.getResultCode() == RESULT_OK && result.getData() != null
+                        && result.getData().getData() != null) {
+                    Uri destination = result.getData().getData();
+                    new Thread(() -> saveDocument(request, destination), "atolye-save").start();
+                }
+            });
+    private final ActivityResultLauncher<Intent> filePicker = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(), result -> {
+                ValueCallback<Uri[]> callback = pendingFiles;
+                pendingFiles = null;
+                if (callback != null) callback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(
+                        result.getResultCode(), result.getData()));
+            });
+
+    private final ServiceConnection connection = new ServiceConnection() {
+        @Override public void onServiceConnected(ComponentName name, IBinder binder) {
+            server = new Messenger(binder);
+            observe(WorkshopService.OBSERVE);
+        }
+
+        @Override public void onServiceDisconnected(ComponentName name) {
+            server = null;
+            showWaiting("Atölye durdu.");
+        }
+    };
+
+    @Override
+    protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        status = new TextView(this);
+        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        start = new Button(this);
+        start.setText("Atölye’yi başlat");
+        start.setOnClickListener(view -> {
+            if (Build.VERSION.SDK_INT >= 33
+                    && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                permission.launch(Manifest.permission.POST_NOTIFICATIONS);
+            } else {
+                startWorkshop();
+            }
+        });
+        stop = new Button(this);
+        importButton = new Button(this);
+        importButton.setText("Atölye yedeğini içe aktar");
+        importButton.setOnClickListener(view -> backupPicker.launch(new String[]{"application/zip", "application/octet-stream"}));
+        exportStatus = new TextView(this);
+        exportStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        exportButton = new Button(this);
+        exportButton.setText("ZIP yedeği al");
+        exportButton.setOnClickListener(view -> {
+            try {
+                String date = new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(new Date());
+                backupSavePicker.launch("Meczup_Atolye_" + date + ".zip");
+            } catch (ActivityNotFoundException ignored) {
+                exportStatus.setText("Dosya kaydetme ekranı açılamadı.");
+                exportStatus.setVisibility(View.VISIBLE);
+            }
+        });
+        stop.setText("Sunucuyu durdur");
+        stop.setOnClickListener(view -> {
+            stop.setEnabled(false);
+            try {
+                startService(new Intent(this, WorkshopService.class).setAction(WorkshopService.STOP));
+            } catch (IllegalStateException | SecurityException ignored) {
+                stop.setEnabled(true);
+                Toast.makeText(this, "Durdurma isteği gönderilemedi.", Toast.LENGTH_SHORT).show();
+            }
+        });
+        panel = new WebView(this);
+        WebSettings settings = panel.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        panel.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                if (!request.isForMainFrame()) return true;
+                Uri destination = request.getUrl();
+                if (isLocal(destination)) return false;
+                if (request.hasGesture() && "https".equals(destination.getScheme())) {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, destination));
+                    } catch (ActivityNotFoundException ignored) {
+                        status.setText("Bağlantıyı açacak tarayıcı bulunamadı.");
+                    }
+                }
+                return true;
+            }
+        });
+        panel.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (pendingFiles != null) pendingFiles.onReceiveValue(null);
+                pendingFiles = callback;
+                try {
+                    filePicker.launch(params.createIntent());
+                } catch (ActivityNotFoundException ignored) {
+                    pendingFiles = null;
+                    callback.onReceiveValue(null);
+                }
+                return true;
+            }
+        });
+        root.addView(status);
+        root.addView(start);
+        root.addView(stop);
+        root.addView(exportButton);
+        root.addView(exportStatus);
+        root.addView(importButton);
+        root.addView(panel, new LinearLayout.LayoutParams(-1, 0, 1));
+        setContentView(root);
+        showWaiting("Atölye sunucusu hazır olduğunda çalışma ekranı açılır.");
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        bound = bindService(new Intent(this, WorkshopService.class), connection, BIND_AUTO_CREATE);
+    }
+
+    @Override
+    protected void onStop() {
+        observe(WorkshopService.UNOBSERVE);
+        if (bound) unbindService(connection);
+        bound = false;
+        server = null;
+        super.onStop();
+    }
+
+    private void observe(int action) {
+        if (server == null) return;
+        Message message = Message.obtain(null, action);
+        message.replyTo = inbox;
+        try {
+            server.send(message);
+        } catch (RemoteException ignored) {
+            showWaiting("Atölye hizmetine ulaşılamadı.");
+        }
+    }
+
+    private void startWorkshop() {
+        Intent intent = new Intent(this, WorkshopService.class).setAction(WorkshopService.START);
+        try {
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent);
+            else startService(intent);
+            showWaiting("Atölye başlatılıyor…");
+            start.setEnabled(false);
+        } catch (IllegalStateException | SecurityException failure) {
+            showWaiting("Atölye başlatılamadı. Uygulama açıkken tekrar dene.");
+        }
+    }
+
+    private void importBackup(Uri uri) {
+        if (uri == null) return;
+        Intent intent = new Intent(this, WorkshopService.class).setAction(WorkshopService.IMPORT)
+                .setData(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent);
+            else startService(intent);
+            showWaiting("Yedek aktarılıyor…");
+            start.setEnabled(false);
+            importButton.setEnabled(false);
+        } catch (IllegalStateException | SecurityException failure) {
+            showWaiting("Yedek açılamadı. Dosyayı yeniden seç.");
+        }
+    }
+
+    private void exportBackup(Uri uri) {
+        if (uri == null) return;
+        Intent intent = new Intent(this, WorkshopService.class).setAction(WorkshopService.EXPORT)
+                .setData(uri).addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        try {
+            startService(intent);
+            showExportState("exporting");
+        } catch (IllegalStateException | SecurityException failure) {
+            showExportState("export_error");
+        }
+    }
+
+    private void showExportState(String exportState) {
+        boolean busy = "exporting".equals(exportState);
+        exportButton.setEnabled(!busy);
+        stop.setEnabled(!busy);
+        String text;
+        switch (exportState) {
+            case "exporting": text = "Atölye yedeği hazırlanıyor…"; break;
+            case "exported": text = "Atölye yedeği kaydedildi."; break;
+            case "export_error": text = "Yedek kaydedilemedi. Boş alanı ve seçtiğin konumu kontrol edip tekrar dene."; break;
+            default: text = "";
+        }
+        exportStatus.setText(text);
+        exportStatus.setVisibility(text.isEmpty() ? View.GONE : View.VISIBLE);
+    }
+
+    private boolean receive(Message message) {
+        if (message.what != WorkshopService.STATE) return false;
+        Bundle values = message.getData();
+        String state = values.getString("state", "");
+        if ("running".equals(state)) {
+            Uri url = Uri.parse(values.getString("url", ""));
+            String code = values.getString("code", "");
+            if (!"http".equals(url.getScheme()) || !"127.0.0.1".equals(url.getHost())
+                    || url.getPort() < 1 || !code.matches("[A-Za-z0-9_-]{16}")) {
+                showWaiting("Atölye bağlantısı doğrulanamadı.");
+                return true;
+            }
+            if (!url.equals(localPage) || !code.equals(adminCode)) {
+                localPage = url;
+                adminCode = code;
+                installSaveListener();
+                panel.loadUrl(url + "#baglan=" + code);
+            }
+            status.setVisibility(View.GONE);
+            start.setVisibility(View.GONE);
+            stop.setVisibility(View.VISIBLE);
+            exportButton.setVisibility(View.VISIBLE);
+            showExportState(values.getString("export", ""));
+            importButton.setVisibility(View.GONE);
+            panel.setVisibility(View.VISIBLE);
+        } else {
+            switch (state) {
+                case "error":
+                    showWaiting("Atölye başlatılamadı. " + values.getString("startupError", ""));
+                    break;
+                case "starting": showWaiting("Atölye başlatılıyor…"); break;
+                case "stopping": showWaiting("Atölye durduruluyor…"); break;
+                case "importing": showWaiting("Yedek aktarılıyor…"); break;
+                case "imported": showWaiting("Yedek aktarıldı. Atölye’yi başlatabilirsin."); break;
+                case "import_error": showWaiting("Yedek aktarılamadı. Geçerli bir Atölye ZIP’i ve boş uygulama verisi gerekir."); break;
+                default: showWaiting("Atölye sunucusu duruyor.");
+            }
+            boolean busy = "starting".equals(state) || "importing".equals(state) || "stopping".equals(state);
+            start.setEnabled(!busy);
+            importButton.setEnabled(!busy);
+        }
+        return true;
+    }
+
+    private boolean isLocal(Uri destination) {
+        return localPage != null && "http".equals(destination.getScheme())
+                && "127.0.0.1".equals(destination.getHost())
+                && localPage.getPort() == destination.getPort()
+                && destination.getUserInfo() == null;
+    }
+
+    private void showWaiting(String text) {
+        if (localPage != null) panel.loadUrl("about:blank");
+        localPage = null;
+        adminCode = null;
+        panel.setVisibility(View.GONE);
+        status.setText(text);
+        status.setVisibility(View.VISIBLE);
+        start.setVisibility(View.VISIBLE);
+        stop.setVisibility(View.GONE);
+        exportButton.setVisibility(View.GONE);
+        exportStatus.setVisibility(View.GONE);
+        importButton.setVisibility(View.VISIBLE);
+        importButton.setEnabled(true);
+        start.setEnabled(true);
+    }
+
+    private void installSaveListener() {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return;
+        String origin = "http://127.0.0.1:" + localPage.getPort();
+        WebViewCompat.removeWebMessageListener(panel, "AtolyeFiles");
+        WebViewCompat.addWebMessageListener(panel, "AtolyeFiles", Collections.singleton(origin),
+                (view, message, source, isMainFrame, reply) -> {
+                    if (isMainFrame && isLocal(source)) requestSave(message.getData());
+                });
+    }
+
+    private void requestSave(String data) {
+        if (pendingSave != null || data == null || data.length() > 1000000 || localPage == null) return;
+        try {
+            JSONObject payload = new JSONObject(data);
+            String id = payload.optString("asset");
+            String text = payload.optString("text");
+            if (!id.isEmpty() && !id.matches("[a-f0-9]{32}")) return;
+            String name = payload.optString("name", "atolye-dosyasi").replaceAll("[/\\\\\\p{Cntrl}]", "_").trim();
+            if (name.isEmpty() || ".".equals(name) || "..".equals(name)) name = "atolye-dosyasi";
+            boolean csv = id.isEmpty() && "meczup-eser-muhasebesi.csv".equals(name);
+            if (id.isEmpty() && !csv && text.length() > 3500) return;
+            pendingSave = new SaveRequest(localPage, adminCode, id, text);
+            Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType(csv ? "text/csv" : id.isEmpty() ? "text/plain" : "application/octet-stream")
+                    .putExtra(Intent.EXTRA_TITLE, name);
+            savePicker.launch(intent);
+        } catch (JSONException | ActivityNotFoundException ignored) {
+            pendingSave = null;
+        }
+    }
+
+    private void saveDocument(SaveRequest request, Uri destination) {
+        HttpURLConnection connection = null;
+        try {
+            if (!request.asset.isEmpty()) {
+                URL url = new URL(request.base + "api/eser-indir?id=" + request.asset);
+                connection = (HttpURLConnection) url.openConnection();
+                connection.setInstanceFollowRedirects(false);
+                connection.setConnectTimeout(5000);
+                connection.setReadTimeout(30000);
+                connection.setRequestProperty("Authorization", "Bearer " + request.code);
+                if (connection.getResponseCode() != 200) throw new IOException("Dosya açılamadı.");
+            }
+            try (InputStream input = connection == null ? null : connection.getInputStream();
+                 OutputStream output = getContentResolver().openOutputStream(destination, "wt")) {
+                if (output == null) throw new IOException("Dosya yazılamadı.");
+                if (input == null) output.write(request.text.getBytes(StandardCharsets.UTF_8));
+                else {
+                    byte[] buffer = new byte[65536];
+                    for (int count; (count = input.read(buffer)) != -1;) output.write(buffer, 0, count);
+                }
+            }
+            runOnUiThread(() -> Toast.makeText(this, "Dosya kaydedildi.", Toast.LENGTH_SHORT).show());
+        } catch (IOException | SecurityException failure) {
+            runOnUiThread(() -> Toast.makeText(this, "Dosya kaydedilemedi.", Toast.LENGTH_LONG).show());
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+    }
+
+    private static final class SaveRequest {
+        final Uri base;
+        final String code, asset, text;
+
+        SaveRequest(Uri base, String code, String asset, String text) {
+            this.base = base;
+            this.code = code;
+            this.asset = asset;
+            this.text = text;
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (pendingFiles != null) pendingFiles.onReceiveValue(null);
+        panel.destroy();
+        super.onDestroy();
+    }
+}
