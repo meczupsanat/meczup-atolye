@@ -37,7 +37,7 @@ Arşivde bulunan v13 APK’sının v2 imza bloğundan okunan sertifika özeti:
 
 ZIP, SQLite anlık görüntüsünü ve kayıtlı eser dosyalarını içerir. Platform belirteç dosyaları ve telefon eşleştirmesi aktarılmaz. Uygulamanın veri dizini varsa üzerine yazılmaz. Aktarım mevcut yayın takvimini de taşır. Zamanı gelen denemeleri kontrollü yapmak için hesabı bağlamadan önce takvimi inceleyin.
 
-Tablet uygulaması çalışırken **Ayarlar → Bu cihaz → ZIP yedeği al** düğmesi aynı biçimde yeni bir yedek hazırlar. Android dosya seçicisinden kaydetme konumunu seçin. Yedek şifrelenmemiş eser ve sohbet kayıtları içerir. Özel çalışmalar için cihazdaki yerel bir konumu seçin. Yedekleme için uygulama ek bir çevrimiçi servis kullanmaz.
+Tablet uygulaması çalışırken **Ayarlar → Sunucu ve yedekleme → ZIP yedeği al** düğmesi aynı biçimde yeni bir yedek hazırlar. Android dosya seçicisinden kaydetme konumunu seçin. Yedek şifrelenmemiş eser ve sohbet kayıtları içerir. Özel çalışmalar için cihazdaki yerel bir konumu seçin. Yedekleme için uygulama ek bir çevrimiçi servis kullanmaz.
 
 Masaüstü doğrulaması için `python -m unittest discover -s test -v` çalıştırılabilir.
 
