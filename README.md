@@ -2,11 +2,23 @@
 
 Meczup Sanat’ın eser, görev, ekip teslimi, üretim bütçesi ve yayın onayı çalışma alanı. Tablet ve bilgisayar ana çalışma alanıdır. Telefon, eşleştirilmiş talimat, durum ve onay panelidir.
 
-## Açma
+## Cihazına göre indir veya aç
 
-- Windows’ta Python 3.10 veya üstü kuruluysa `tablet/baslat.cmd` çalıştır. Linux ve macOS’ta `sh tablet/baslat.sh` kullan. Tarayıcıda terminalin gösterdiği adresi aç. Başlatıcının yanındaki `veri` dizini uygulama verisini tutar.
-- Android tablette v54 APK’yı kurulu Atölye üzerine güncelle. Kurulumdan önce uygulama içinden ZIP yedeği al. Atölye’yi açıp sunucuyu başlat.
-- Telefon aynı Wi-Fi ağındayken tablette **Telefonu eşleştir → Yeni telefon kodu oluştur** seç. QR’ı telefonla aç. Tarayıcı destekliyorsa sayfayı ana ekrana ekle. Yeni kod önceki eşleştirmeyi iptal eder. Farklı ağlardan erişim için güvenli bağlantı ayrıca yapılandırılır.
+### Bilgisayar (Windows, macOS, Linux)
+
+[Bilgisayar için Atölye ZIP’ini indir](https://github.com/meczupsanat/meczup-atolye/archive/refs/heads/main.zip). İndirmek için GitHub’da bu özel depoya erişimi olan hesapla oturum aç.
+
+1. ZIP’i çıkar. Bilgisayarda Python 3.10 veya üstü kurulu olmalı.
+2. Windows’ta `tablet/baslat.cmd` dosyasını aç. macOS veya Linux’ta ZIP’ten çıkan proje klasöründe `sh tablet/baslat.sh` çalıştır.
+3. Terminalde gösterilen adresi tarayıcıda aç. Başlatıcının yanındaki `veri` klasörü uygulama verisini tutar.
+
+### Android tablet
+
+[v54 Android APK’sını indir](https://chatgpt.com/library?file_id=libfile_6fe34ae3789c8191b6353a84ddedebb6&account_id=personal). Kurulum dosyası ChatGPT Kitaplığı’nda. Atölye cihazda zaten kuruluysa önce uygulama içinden ZIP yedeği al. APK’yı açıp kur veya güncelle, ardından Atölye’yi başlat.
+
+### Telefon
+
+**Telefonda indirilecek dosya yok.** Tablette Atölye çalışırken telefonu aynı Wi-Fi ağına bağla. Tablette **Telefonu eşleştir → Yeni telefon kodu oluştur** seç ve çıkan QR’ı telefonla okut. Telefon paneli tarayıcıda açılır. İstersen tarayıcı menüsünden ana ekrana ekle. Yeni kod önceki eşleştirmeyi iptal eder. Farklı ağlardan erişim için güvenli bağlantı ayrıca yapılandırılır.
 
 ## Geliştirme
 
