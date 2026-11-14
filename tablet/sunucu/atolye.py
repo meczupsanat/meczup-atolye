@@ -66,8 +66,8 @@ X_REMEMBERED = False
 YOUTUBE = PrivateTest()
 YOUTUBE_UPLOAD = threading.Lock()
 SOCIAL = social_posts.Sessions()
-STUDIO_GET = {'/api/eserler', '/api/eser', '/api/sohbet', '/api/yayin', '/api/kaynak-tara', '/api/kampanya', '/api/ekip', '/api/yonetim', '/api/uretim', '/api/oda-dosyalari', '/api/eser-muhasebe', '/api/eser-olcumleri', '/api/sanal-portfoy', '/api/firsatlar', '/api/bugun', '/api/ajan-gorevi'}
-STUDIO_POST = {'/api/eser', '/api/eser-baglanti', '/api/eser-dosya', '/api/sohbet-onizle', '/api/sohbet',
+STUDIO_GET = {'/api/masa-notlari', '/api/eserler', '/api/eser', '/api/sohbet', '/api/yayin', '/api/kaynak-tara', '/api/kampanya', '/api/ekip', '/api/yonetim', '/api/uretim', '/api/oda-dosyalari', '/api/eser-muhasebe', '/api/eser-olcumleri', '/api/sanal-portfoy', '/api/firsatlar', '/api/bugun', '/api/ajan-gorevi'}
+STUDIO_POST = {'/api/masa-notlari', '/api/eser', '/api/eser-baglanti', '/api/eser-dosya', '/api/sohbet-onizle', '/api/sohbet',
                '/api/telefon-eslestir',
                '/api/hafiza', '/api/yayin', '/api/yayin-karar', '/api/gemini-oturum', '/api/gemini-modeller', '/api/x-oturum', '/api/youtube-oturum', '/api/youtube-ozel-test', '/api/sosyal-oturum', '/api/kaynak-tara', '/api/kaynak-izle', '/api/strateji-dene', '/api/acik-kaynak', '/api/kampanya', '/api/kampanya-karar', '/api/ekip', '/api/ekip-teslim', '/api/ekip-kaynak', '/api/ekip-denetim', '/api/ekip-denetim-onizle', '/api/ekip-denetim-calistir', '/api/ajan-ornek', '/api/ajan-degerlendir', '/api/ajan-onizle', '/api/ajan-calistir', '/api/ajan-puanla', '/api/ekip-olcum', '/api/ekip-hafiza-bakim', '/api/ekip-yontem', '/api/ekip-butce', '/api/model-butce', '/api/model-kullanim-teyit', '/api/muzik-uret', '/api/youtube-analiz', '/api/uretim', '/api/uretim-karar', '/api/uretim-oneri', '/api/oda-dosyalari', '/api/oda-yanit-kaydet', '/api/youtube-takip', '/api/eser-odeme', '/api/ekip-akisi', '/api/google-rapor', '/api/piyasa-fiyati', '/api/sanal-islem', '/api/firsatlar'}
 API_KEY = os.getenv('MECZUP_GEMINI_KEY', '').strip()
@@ -89,6 +89,7 @@ ASSETS = {
     '/stil.css': ('stil.css', 'text/css; charset=utf-8'),
     '/pazarlama.js': ('pazarlama.js', 'text/javascript; charset=utf-8'),
     '/telefon-qr.js': ('telefon-qr.js', 'text/javascript; charset=utf-8'),
+    '/masa.js': ('masa.js', 'text/javascript; charset=utf-8'),
     '/calisma.js': ('calisma.js', 'text/javascript; charset=utf-8'),
     '/atolye.js': ('atolye.js', 'text/javascript; charset=utf-8'),
     '/telefon.webmanifest': ('telefon.webmanifest', 'application/manifest+json'),
@@ -141,6 +142,10 @@ def initialize():
                 id TEXT PRIMARY KEY, created TEXT, title TEXT, brief TEXT,
                 mode TEXT, models TEXT, roles TEXT, state TEXT, result TEXT,
                 feedback TEXT, parent TEXT, assigned_role TEXT
+            );
+            CREATE TABLE IF NOT EXISTS task_steps (
+                task TEXT NOT NULL, position INTEGER NOT NULL, role TEXT NOT NULL,
+                output TEXT NOT NULL, PRIMARY KEY(task, position)
             );
             CREATE TABLE IF NOT EXISTS events (
                 id INTEGER PRIMARY KEY, task TEXT, at TEXT,
@@ -348,10 +353,16 @@ def process(task):
     notes = []
     brief = f"Başlık: {task['title']}\nTalimat: {task['brief']}\nDüzeltme isteği: {task['feedback']}"
     with database() as db:
-        for role in roles:
+        completed = {row['position']: row for row in db.execute(
+            'SELECT * FROM task_steps WHERE task=?', (task_id,))}
+    for index, role in enumerate(roles):
+        saved = completed.get(index)
+        if saved and saved['role'] == role:
+            notes.append(f"{role}: {saved['output']}")
+            continue
+        with database() as db:
             model = f' · {models[role]}' if live else ' · Yerel demo'
             add_event(db, task_id, 'Meczup', role, f'Görev atandı{model}.')
-    for index, role in enumerate(roles):
         previous = '\n\n'.join(notes) or 'Önceki ajan notu yok.'
         if live:
             note = ask_gemini(models[role],
@@ -363,6 +374,7 @@ def process(task):
             note = demo_note(role)
         notes.append(f'{role}: {note}')
         with database() as db:
+            db.execute('INSERT INTO task_steps VALUES (?,?,?,?)', (task_id, index, role, note))
             if index + 1 < len(roles):
                 add_event(db, task_id, role, roles[index + 1], note)
             add_event(db, task_id, role, 'Meczup', note)
@@ -425,6 +437,10 @@ def today_queue(db, work='', gemini=False):
             FROM tasks WHERE state IN ('Onay bekliyor','Kuyrukta','Çalışıyor','Hata')
               AND (state!='Hata' OR NOT EXISTS (SELECT 1 FROM tasks child WHERE child.parent=tasks.id))
             UNION ALL
+            SELECT 'production', id, work, title, state, kind, NULL, created,
+                   CASE WHEN state='Onay bekliyor' THEN 'approval' ELSE 'next' END
+            FROM production_quotes WHERE state IN ('Onay bekliyor','Elle üretim onaylandı')
+            UNION ALL
             SELECT 'publication', id, COALESCE(work,''), title, status, platform, due, created,
                    CASE WHEN status='Onay bekliyor' AND due>:instant THEN 'approval'
                         WHEN status IN ('Planlandı','Gönderiliyor','Yeniden sırada','Platform işliyor','Durum sorgulanıyor')
@@ -455,6 +471,8 @@ def task_details(db, identity):
     task = dict(row)
     for field in ('roles', 'models'):
         task[field] = json.loads(task[field])
+    task['steps'] = studio.rows(db.execute(
+        'SELECT position, role, output FROM task_steps WHERE task=? ORDER BY position', (identity,)))
     task['events'] = studio.rows(db.execute(
         'SELECT sender, recipient, message, at FROM events WHERE task=? ORDER BY id', (identity,)))
     return task
@@ -505,6 +523,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def get_workspace(self, path, query):
         with database() as db:
+            if path == '/api/masa-notlari':
+                return {'notes': company_ops.desk_notes(db)}
             if path == '/api/bugun':
                 return today_queue(db, studio.field(query, 'work', 32, False), bool(API_KEY))
             if path == '/api/ajan-gorevi':
@@ -894,6 +914,8 @@ class Handler(BaseHTTPRequestHandler):
                 return studio.backtest(db, data, asset_root())
         with database() as db:
             db.execute('BEGIN IMMEDIATE')
+            if path == '/api/masa-notlari':
+                return company_ops.change_desk_note(db, data)
             if path == '/api/oda-yanit-kaydet':
                 return room_files.save_reply(db, asset_root(), data)
             if path == '/api/uretim':
@@ -1149,6 +1171,15 @@ class Handler(BaseHTTPRequestHandler):
                         add_event(db, task_id, 'Sen', 'Meczup', state)
                         task_id = new_task(db, task['title'], task['brief'], task['mode'], feedback, task_id,
                                            json.loads(task['models']) if action == 'retry' else None, task['assigned_role'], task['work'])
+                        if action == 'retry':
+                            previous_id = task['id']
+                            db.execute('UPDATE tasks SET roles=? WHERE id=?', (task['roles'], task_id))
+                            db.execute(
+                                'INSERT INTO task_steps SELECT ?, position, role, output FROM task_steps WHERE task=?',
+                                (task_id, previous_id))
+                            count = db.execute('SELECT COUNT(*) FROM task_steps WHERE task=?', (task_id,)).fetchone()[0]
+                            if count:
+                                add_event(db, task_id, 'Meczup', 'Sen', f'{count} tamamlanmış adım devralındı.')
             WAKE.set()
             self.reply(200, {'id': task_id})
         except (ValueError, UnicodeError):

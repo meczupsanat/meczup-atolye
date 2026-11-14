@@ -2,7 +2,7 @@
 
 Tablet projesi Chaquopy ile Python çalışma ortamını ve Atölye sunucusunu uygulama içine alır. **Atölye’yi başlat** düğmesi, Android bildirimli hizmetini başlatır ve yönetim ekranını uygulamanın içinde açar. Termux kurulumu gerekmez. Sunucu, ekran kapansa veya uygulama arka plana alınsa da Android hizmeti çalıştığı sürece işleyebilir. **Sunucuyu durdur** düğmesi ve bildirimdeki **Durdur** eylemi yeni iş alımını durdurur ve yürüyen işlemlerin bitmesi için en fazla 15 saniye bekler. Sonraki açılışta kesilen görev Görevler geçmişinde görünür. Teslimi belirsiz kalan gönderinin durumunu Yayın takviminden kontrol edin.
 
-Yönetim ekranı tabletin kendi adresinde, telefon paneli yerel ağda ayrı portta çalışır. Telefonu Atölye ekranından eşleştirin. Bu proje v13 tablet APK’sının `sanat.meczup.atolye` kimliğini ve uygulama özel alanındaki `Meczup` veri dizinini kullanır. Sürüm kodu 53’tür. Üstüne güncelleme için v13 ile aynı imzalama sertifikası gerekir.
+Yönetim ekranı tabletin kendi adresinde, telefon paneli yerel ağda ayrı portta çalışır. Telefonu Atölye ekranından eşleştirin. Bu proje v13 tablet APK’sının `sanat.meczup.atolye` kimliğini ve uygulama özel alanındaki `Meczup` veri dizinini kullanır. Sürüm kodu 54’tür. Üstüne güncelleme için v13 ile aynı imzalama sertifikası gerekir.
 
 ## Son aşamada derleme ve cihaz doğrulaması
 

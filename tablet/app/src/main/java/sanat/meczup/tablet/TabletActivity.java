@@ -6,6 +6,9 @@ import android.content.ComponentName;
 import android.content.Intent;
 import android.content.ServiceConnection;
 import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
+import android.view.Gravity;
 import android.net.Uri;
 import android.widget.Toast;
 import android.os.Build;
@@ -51,6 +54,7 @@ public final class TabletActivity extends ComponentActivity {
     private TextView status;
     private Button start;
     private Button stop;
+    private LinearLayout serverBar;
     private Button importButton;
     private Button exportButton;
     private TextView exportStatus;
@@ -104,6 +108,12 @@ public final class TabletActivity extends ComponentActivity {
         super.onCreate(saved);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Color.rgb(17, 25, 34));
+        getWindow().setStatusBarColor(Color.rgb(17, 25, 34));
+        getWindow().setNavigationBarColor(Color.rgb(17, 25, 34));
+        serverBar = new LinearLayout(this);
+        serverBar.setGravity(Gravity.END);
+        serverBar.setOrientation(LinearLayout.HORIZONTAL);
         status = new TextView(this);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         start = new Button(this);
@@ -180,10 +190,18 @@ public final class TabletActivity extends ComponentActivity {
                 return true;
             }
         });
+        for (Button control : new Button[]{start, stop, importButton, exportButton}) {
+            control.setAllCaps(false);
+            control.setTextColor(Color.rgb(244, 239, 229));
+            control.setBackgroundTintList(ColorStateList.valueOf(Color.rgb(38, 52, 65)));
+        }
+        status.setTextColor(Color.rgb(244, 239, 229));
+        exportStatus.setTextColor(Color.rgb(244, 239, 229));
         root.addView(status);
         root.addView(start);
-        root.addView(stop);
-        root.addView(exportButton);
+        serverBar.addView(exportButton);
+        serverBar.addView(stop);
+        root.addView(serverBar);
         root.addView(exportStatus);
         root.addView(importButton);
         root.addView(panel, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -291,6 +309,7 @@ public final class TabletActivity extends ComponentActivity {
             }
             status.setVisibility(View.GONE);
             start.setVisibility(View.GONE);
+            serverBar.setVisibility(View.VISIBLE);
             stop.setVisibility(View.VISIBLE);
             exportButton.setVisibility(View.VISIBLE);
             showExportState(values.getString("export", ""));
@@ -330,6 +349,7 @@ public final class TabletActivity extends ComponentActivity {
         status.setText(text);
         status.setVisibility(View.VISIBLE);
         start.setVisibility(View.VISIBLE);
+        serverBar.setVisibility(View.GONE);
         stop.setVisibility(View.GONE);
         exportButton.setVisibility(View.GONE);
         exportStatus.setVisibility(View.GONE);

@@ -13,11 +13,12 @@
 <script src="/atolye.js" defer></script>
 <script src="/calisma.js" defer></script>
 <script src="/pazarlama.js" defer></script>
+<script src="/masa.js" defer></script>
 <title>Meczup Atölye</title>
 </head>
 <body>
 <header class="top">
- <a class="brand" href="/"><img src="/simge-192.png" alt="" width="44" height="44"><span>Meczup <em>Atölye</em></span></a>
+ <a class="brand" href="/"><img src="/simge-192.png" alt="" width="44" height="44"><span>Atölye</span></a>
 
  <button class="connection" id="pair-phone" type="button" hidden>Telefonu eşleştir</button>
 </header>
@@ -45,19 +46,14 @@
    <button type="button" data-phone-tab="approvals" aria-pressed="false">Onay <span id="phone-count">0</span></button>
    <button type="button" id="phone-publication">Yayın onayı <span id="phone-publication-count">0</span></button>
   </nav>
-   <nav id="desk-dock" class="desk-dock" aria-label="Atölye araçları" hidden>
-    <button class="quiet" id="open-today" type="button" aria-pressed="true">Bugün</button>
-    <button class="quiet" id="open-rooms" type="button" aria-pressed="false">Çalışma odaları</button>
-    <button class="quiet" id="open-google-reports" type="button">Google raporları</button>
-    <button class="quiet" id="open-management" type="button">Yönetim</button>
-    <button class="quiet" id="open-works" type="button">Eserler</button>
-    <button class="quiet" id="open-publication" type="button">Yayın takvimi</button>
-    <button class="quiet" id="toggle-composer" type="button" aria-haspopup="dialog">Yeni talimat</button>
-    <button class="quiet" id="open-tasks" type="button" aria-haspopup="dialog">Görevler</button>
-    <button class="quiet" id="open-weekly" type="button" aria-haspopup="dialog">Haftalık plan</button>
-    <button class="quiet" id="open-bulletin" type="button" aria-haspopup="dialog">Gündem ve Fırsatlar</button>
-   </nav>
-  <section class="today" id="today" aria-labelledby="today-title" hidden>
+  <section id="phone-today" class="panel" aria-labelledby="phone-today-title" hidden>
+   <h2 id="phone-today-title">Bugün</h2>
+   <p id="phone-today-summary"></p>
+  </section>
+  <div class="desk-frame">
+   <aside class="desk-rail" id="left-rail">
+    <button class="rail-toggle" id="open-today" type="button" aria-controls="today" aria-expanded="false" aria-label="Bugün" data-tip="Bugün"><span aria-hidden="true">▤</span></button>
+  <section class="today" id="today" aria-labelledby="today-title" inert>
    <div class="today-header">
     <div><h1 id="today-title">Bugün</h1><p id="today-date"></p></div>
     <div class="today-actions">
@@ -69,7 +65,14 @@
    <p id="today-status" role="status"></p>
    <div class="today-grid" id="today-grid"></div>
   </section>
-  <div class="overview" id="overview">
+   </aside>
+   <div class="desk-stage">
+    <nav id="desk-dock" class="desk-dock" aria-label="Atölye araçları" hidden>
+     <button class="quiet" id="open-tasks" type="button" aria-haspopup="dialog">Görevler</button>
+     <button class="quiet" id="open-works" type="button">Eserler</button>
+     <button class="quiet" id="open-publication" type="button">Yayın takvimi</button>
+    </nav>
+    <div class="overview" id="overview">
    <section class="panel map" aria-labelledby="map-title">
     <div class="section-head"><h2 id="map-title">Çalışma odaları</h2><button id="back-to-rooms" class="quiet graph-back" type="button" hidden>← Tüm odalar</button><button id="room-chat" class="quiet" type="button" hidden>Odayla konuş</button><button id="room-marketing" class="quiet" type="button" hidden>Kampanyalar</button><button id="room-analysis" class="quiet" type="button" hidden>Performans</button><button id="room-ledger" class="quiet" type="button" hidden>Eser muhasebesi</button><span class="live-total" id="active">0 etkin görev</span></div>
     <div id="room-graph" class="room-graph" aria-label="Atölye bağlantıları">
@@ -121,6 +124,43 @@
    </section>
    </div>
   </div>
+   </div>
+   <aside class="desk-rail desk-rail-right" id="right-rail">
+    <button class="rail-toggle" id="open-settings" type="button" aria-controls="desk-settings" aria-expanded="false" aria-label="Ayarlar" data-tip="Ayarlar"><span aria-hidden="true">⚙</span></button>
+    <section id="desk-settings" class="rail-content" inert>
+     <h2>Ayarlar</h2>
+     <button class="quiet" id="open-connections" type="button">Model ve platform bağlantıları</button>
+     <button class="quiet" id="open-google-reports" type="button">Google raporları</button>
+     <button class="quiet" id="open-management" type="button">Yönetim ve bütçe</button>
+     <button class="quiet" id="open-weekly" type="button">Haftalık plan</button>
+     <button class="quiet" id="open-bulletin" type="button">Gündem ve Fırsatlar</button>
+    </section>
+   </aside>
+  </div>
+  <section id="desk-bottom" aria-label="Meczup çalışma alanı" hidden>
+   <nav aria-label="Alt çalışma alanı">
+    <button class="quiet" type="button" data-desk-tab="brief" aria-pressed="true">Meczup’la konuş</button>
+    <button class="quiet" type="button" data-desk-tab="flow" aria-pressed="false">İş Akışı</button>
+    <button class="quiet" type="button" data-desk-tab="notes" aria-pressed="false">Notlar</button>
+   </nav>
+   <form id="bottom-brief" class="bottom-row">
+    <button type="button" class="quiet" id="bottom-file">Dosya ekle</button>
+    <input id="quick-brief" aria-label="Meczup’a talimat" placeholder="Meczup’a ne yapmak istediğini yaz" maxlength="4000" required>
+    <button class="primary" type="submit">Devam</button>
+    <button class="quiet" id="toggle-composer" type="button">Yeni talimat</button>
+   </form>
+   <section id="bottom-flow" class="bottom-row" hidden>
+    <div id="bottom-flow-items" aria-live="polite"></div>
+    <button class="quiet" id="open-workflows" type="button">Ekip akışları</button>
+   </section>
+   <section id="bottom-notes" hidden>
+    <form id="note-form" class="bottom-row">
+     <input id="note-text" aria-label="Yeni çalışma notu" placeholder="Yeni çalışma notu" maxlength="1000" required>
+     <button class="primary" type="submit">Kaydet</button>
+    </form>
+    <ul id="note-list"></ul>
+   </section>
+  </section>
   <section class="panel queue" id="queue">
    <div class="section-head"><h2 id="queue-title">Görevler</h2><span id="pending">0 onay bekliyor</span></div>
    <div class="tabs desktop-filters" aria-label="Görev filtresi"><button type="button" data-filter="all" aria-pressed="true">Tümü</button><button type="button" data-filter="pending" aria-pressed="false">Onaylar</button></div>

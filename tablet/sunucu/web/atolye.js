@@ -93,10 +93,12 @@ if (isPhone) {
   document.querySelector('.phone-tabs').hidden = false;
   document.querySelector('.brand').removeAttribute('href');
   byId('queue').hidden = true;
+  byId('phone-today').hidden = false;
   byId('task-form').hidden = false;
 } else {
   byId('pair-phone').hidden = false;
   byId('desk-dock').hidden = false;
+  byId('desk-bottom').hidden = false;
   for (const panel of document.querySelectorAll('.compose, #room-resource, #queue')) {
     panel.hidden = true;
     byId('desk-content').append(panel);
@@ -211,6 +213,14 @@ function taskCard(task, old, index, after = null) {
   const modelInfo = Object.entries(task.models).map(([role, model]) => role + ' · ' + model).join(' / ');
   card.append(element('p', task.mode === 'demo' ? 'Yerel demo · ' + task.roles.join(', ') : modelInfo, 'sub'));
   if (task.result && (!isPhone || filter === 'pending' || task.state === 'Hata')) card.append(element('p', task.result, 'result'));
+  if (!isPhone && task.steps?.length) {
+    const completed = element('details');
+    completed.append(element('summary', 'Tamamlanan ajan adımları · ' + task.steps.length));
+    for (const step of task.steps) {
+      completed.append(element('h3', (step.position + 1) + '. ' + step.role), element('p', step.output, 'result'));
+    }
+    card.append(completed);
+  }
   if (!isPhone) {
     const history = element('details');
     history.open = old?.querySelector('details')?.open || false;
@@ -221,13 +231,13 @@ function taskCard(task, old, index, after = null) {
     history.append(element('summary', 'Görev geçmişi'), log);
     card.append(history);
   }
-  if ((!isPhone || filter === 'pending') && (task.state === 'Onay bekliyor' || task.state === 'Hata')) {
+  if ((!isPhone || filter === 'pending' || task.state === 'Hata') && (task.state === 'Onay bekliyor' || task.state === 'Hata')) {
     const actions = element('div', '', 'actions');
     if (task.state === 'Onay bekliyor') {
       actions.append(button('Öneriyi onayla', event => decision(task, 'approve', event.currentTarget, '', false, after)));
       actions.append(button('Düzeltme iste', () => revision(task, 'revise', actions, after)));
     } else {
-      actions.append(button('Yeniden dene', () => revision(task, 'retry', actions, after)));
+      actions.append(button('Kaldığı yerden dene', () => revision(task, 'retry', actions, after)));
     }
     card.append(actions);
   }
@@ -293,7 +303,13 @@ async function refresh() {
     byId('login').hidden = true;
     byId('workspace').hidden = false;
     if (!isPhone && firstConnection) refreshToday(true);
-    if (isPhone) byId('phone-publication-count').textContent = data.pendingPublications ?? 0;
+    if (isPhone) {
+      byId('phone-publication-count').textContent = data.pendingPublications ?? 0;
+      const running = data.tasks.filter(task => ['Kuyrukta', 'Çalışıyor'].includes(task.state)).length;
+      const approvals = data.tasks.filter(task => task.state === 'Onay bekliyor').length;
+      byId('phone-today-summary').textContent =
+        [running + ' yürüyen görev', approvals + ' görev onayı', (data.pendingPublications ?? 0) + ' yayın onayı'].join(' · ');
+    }
     byId('mode-row').hidden = isPhone && !data.gemini;
     byId('demo-label').hidden = !isPhone || data.gemini;
     byId('gemini-option').disabled = !data.gemini;

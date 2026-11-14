@@ -11,6 +11,9 @@ import workspace_tools as studio
 
 def initialize(db):
     db.executescript("""
+        CREATE TABLE IF NOT EXISTS desk_notes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS company_jobs (
             id TEXT PRIMARY KEY, work TEXT NOT NULL, room TEXT NOT NULL, agent TEXT NOT NULL,
             title TEXT NOT NULL, brief TEXT NOT NULL, due TEXT, state TEXT NOT NULL,
@@ -47,6 +50,24 @@ def initialize(db):
             note TEXT NOT NULL, created TEXT NOT NULL
         );
     """)
+
+
+def desk_notes(db):
+    return studio.rows(db.execute('SELECT * FROM desk_notes ORDER BY id DESC LIMIT 100'))
+
+
+def change_desk_note(db, data):
+    action = data.get('action')
+    if action == 'save':
+        if db.execute('SELECT COUNT(*) FROM desk_notes').fetchone()[0] >= 100:
+            raise ValueError('Yeni bir not eklemek için önce bir notu sil.')
+        text = studio.field(data, 'text', 1000)
+        db.execute('INSERT INTO desk_notes(text) VALUES (?)', (text,))
+    elif action == 'delete' and type(data.get('id')) is int and 0 < data['id'] <= 2**53 - 1:
+        db.execute('DELETE FROM desk_notes WHERE id=?', (data['id'],))
+    else:
+        raise ValueError('Geçerli bir not işlemi seç.')
+    return {'ok': True}
 
 
 def event(db, work, subject, action, note=''):
@@ -105,6 +126,22 @@ def next_workflow_stage(db, identity):
     stages = json.loads(row['stages'])
     return {'plan':row['id'], 'title':row['title'], 'step':row['step'], 'total':len(stages),
             'next':stages[row['step'] + 1] if row['step'] + 1 < len(stages) else None}
+
+
+def workflow_overview(db, work):
+    plans = studio.rows(db.execute(
+        'SELECT * FROM company_workflows WHERE work=? ORDER BY rowid DESC LIMIT 40', (work,)))
+    for plan in plans:
+        jobs = {row['step']: dict(row) for row in db.execute("""
+            SELECT s.step, j.id, j.state,
+                (SELECT MAX(version) FROM company_deliveries WHERE job=j.id) AS version
+            FROM company_job_steps s JOIN company_jobs j ON j.id=s.job WHERE s.plan=?
+        """, (plan['id'],))}
+        plan['stages'] = [
+            {**stage, **jobs.get(index, {'state': 'Önceki teslimi bekliyor'})}
+            for index, stage in enumerate(json.loads(plan['stages']))
+        ]
+    return plans
 
 
 def latest_delivery(db, job):
@@ -237,7 +274,7 @@ def overview(db, query):
         job['workflow'] = next_workflow_stage(db, job['id'])
     cap = db.execute('SELECT limit_cents FROM company_budgets WHERE work=?', (work,)).fetchone()
     return {**editorial_records.list_records(db, work), 'evaluations': agent_evaluation.list_cases(db, work),
-            'jobs': jobs, 'events': studio.rows(db.execute(
+            'jobs': jobs, 'workflows': [] if selected else workflow_overview(db, work), 'events': studio.rows(db.execute(
                 'SELECT * FROM company_events WHERE work=? ORDER BY id DESC LIMIT 40', (work,))),
             'budget': cap[0] if cap else None,
             'spent': db.execute('SELECT COALESCE(SUM(cents),0) FROM company_costs WHERE work=?', (work,)).fetchone()[0],
