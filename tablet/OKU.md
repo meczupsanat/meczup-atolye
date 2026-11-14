@@ -2,7 +2,7 @@
 
 Tablet projesi Chaquopy ile Python çalışma ortamını ve Atölye sunucusunu uygulama içine alır. **Atölye’yi başlat** düğmesi, Android bildirimli hizmetini başlatır ve yönetim ekranını uygulamanın içinde açar. Termux kurulumu gerekmez. Sunucu, ekran kapansa veya uygulama arka plana alınsa da Android hizmeti çalıştığı sürece işleyebilir. **Sunucuyu durdur** düğmesi ve bildirimdeki **Durdur** eylemi yeni iş alımını durdurur ve yürüyen işlemlerin bitmesi için en fazla 15 saniye bekler. Sonraki açılışta kesilen görev Görevler geçmişinde görünür. Teslimi belirsiz kalan gönderinin durumunu Yayın takviminden kontrol edin.
 
-Yönetim ekranı tabletin kendi adresinde, telefon paneli yerel ağda ayrı portta çalışır. Telefonu Atölye ekranından eşleştirin. Bu proje v13 tablet APK’sının `sanat.meczup.atolye` kimliğini ve uygulama özel alanındaki `Meczup` veri dizinini kullanır. Sürüm kodu 54’tür. Üstüne güncelleme için v13 ile aynı imzalama sertifikası gerekir.
+Yönetim ekranı tabletin kendi adresinde, telefon paneli yerel ağda ayrı portta çalışır. Telefonu sağdaki Ayarlar → Telefon bağlantısı üzerinden eşleştirin. Bu proje v13 tablet APK’sının `sanat.meczup.atolye` kimliğini ve uygulama özel alanındaki `Meczup` veri dizinini kullanır. Sürüm kodu 55’tir. Üstüne güncelleme için v13 ile aynı imzalama sertifikası gerekir.
 
 ## Son aşamada derleme ve cihaz doğrulaması
 
@@ -37,7 +37,7 @@ Arşivde bulunan v13 APK’sının v2 imza bloğundan okunan sertifika özeti:
 
 ZIP, SQLite anlık görüntüsünü ve kayıtlı eser dosyalarını içerir. Platform belirteç dosyaları ve telefon eşleştirmesi aktarılmaz. Uygulamanın veri dizini varsa üzerine yazılmaz. Aktarım mevcut yayın takvimini de taşır. Zamanı gelen denemeleri kontrollü yapmak için hesabı bağlamadan önce takvimi inceleyin.
 
-Tablet uygulaması çalışırken **ZIP yedeği al** düğmesi aynı biçimde yeni bir yedek hazırlar. Android dosya seçicisinden kaydetme konumunu seçin. Yedek şifrelenmemiş eser ve sohbet kayıtları içerir. Özel çalışmalar için cihazdaki yerel bir konumu seçin. Yedekleme için uygulama ek bir çevrimiçi servis kullanmaz.
+Tablet uygulaması çalışırken **Ayarlar → Bu cihaz → ZIP yedeği al** düğmesi aynı biçimde yeni bir yedek hazırlar. Android dosya seçicisinden kaydetme konumunu seçin. Yedek şifrelenmemiş eser ve sohbet kayıtları içerir. Özel çalışmalar için cihazdaki yerel bir konumu seçin. Yedekleme için uygulama ek bir çevrimiçi servis kullanmaz.
 
 Masaüstü doğrulaması için `python -m unittest discover -s test -v` çalıştırılabilir.
 

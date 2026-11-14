@@ -1,6 +1,7 @@
 package sanat.meczup.tablet;
 
 import android.Manifest;
+import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Intent;
@@ -8,7 +9,6 @@ import android.content.ServiceConnection;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
-import android.view.Gravity;
 import android.net.Uri;
 import android.widget.Toast;
 import android.os.Build;
@@ -53,11 +53,7 @@ import java.util.Locale;
 public final class TabletActivity extends ComponentActivity {
     private TextView status;
     private Button start;
-    private Button stop;
-    private LinearLayout serverBar;
     private Button importButton;
-    private Button exportButton;
-    private TextView exportStatus;
     private WebView panel;
     private Uri localPage;
     private String adminCode;
@@ -65,6 +61,10 @@ public final class TabletActivity extends ComponentActivity {
     private ValueCallback<Uri[]> pendingFiles;
     private Messenger server;
     private boolean bound;
+    private boolean exporting;
+    private boolean backupPickerOpen;
+    private boolean stopRequested;
+    private String exportMessage = "";
 
     private final Messenger inbox = new Messenger(new Handler(Looper.getMainLooper(), this::receive));
     private final ActivityResultLauncher<String> permission = registerForActivityResult(
@@ -111,9 +111,6 @@ public final class TabletActivity extends ComponentActivity {
         root.setBackgroundColor(Color.rgb(17, 25, 34));
         getWindow().setStatusBarColor(Color.rgb(17, 25, 34));
         getWindow().setNavigationBarColor(Color.rgb(17, 25, 34));
-        serverBar = new LinearLayout(this);
-        serverBar.setGravity(Gravity.END);
-        serverBar.setOrientation(LinearLayout.HORIZONTAL);
         status = new TextView(this);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         start = new Button(this);
@@ -126,33 +123,9 @@ public final class TabletActivity extends ComponentActivity {
                 startWorkshop();
             }
         });
-        stop = new Button(this);
         importButton = new Button(this);
         importButton.setText("Atölye yedeğini içe aktar");
         importButton.setOnClickListener(view -> backupPicker.launch(new String[]{"application/zip", "application/octet-stream"}));
-        exportStatus = new TextView(this);
-        exportStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        exportButton = new Button(this);
-        exportButton.setText("ZIP yedeği al");
-        exportButton.setOnClickListener(view -> {
-            try {
-                String date = new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(new Date());
-                backupSavePicker.launch("Meczup_Atolye_" + date + ".zip");
-            } catch (ActivityNotFoundException ignored) {
-                exportStatus.setText("Dosya kaydetme ekranı açılamadı.");
-                exportStatus.setVisibility(View.VISIBLE);
-            }
-        });
-        stop.setText("Sunucuyu durdur");
-        stop.setOnClickListener(view -> {
-            stop.setEnabled(false);
-            try {
-                startService(new Intent(this, WorkshopService.class).setAction(WorkshopService.STOP));
-            } catch (IllegalStateException | SecurityException ignored) {
-                stop.setEnabled(true);
-                Toast.makeText(this, "Durdurma isteği gönderilemedi.", Toast.LENGTH_SHORT).show();
-            }
-        });
         panel = new WebView(this);
         WebSettings settings = panel.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -161,6 +134,11 @@ public final class TabletActivity extends ComponentActivity {
         settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         panel.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                if (isLocal(Uri.parse(url))) renderDeviceControls();
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 if (!request.isForMainFrame()) return true;
@@ -190,19 +168,14 @@ public final class TabletActivity extends ComponentActivity {
                 return true;
             }
         });
-        for (Button control : new Button[]{start, stop, importButton, exportButton}) {
+        for (Button control : new Button[]{start, importButton}) {
             control.setAllCaps(false);
             control.setTextColor(Color.rgb(244, 239, 229));
             control.setBackgroundTintList(ColorStateList.valueOf(Color.rgb(38, 52, 65)));
         }
         status.setTextColor(Color.rgb(244, 239, 229));
-        exportStatus.setTextColor(Color.rgb(244, 239, 229));
         root.addView(status);
         root.addView(start);
-        serverBar.addView(exportButton);
-        serverBar.addView(stop);
-        root.addView(serverBar);
-        root.addView(exportStatus);
         root.addView(importButton);
         root.addView(panel, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
@@ -263,7 +236,11 @@ public final class TabletActivity extends ComponentActivity {
     }
 
     private void exportBackup(Uri uri) {
-        if (uri == null) return;
+        backupPickerOpen = false;
+        if (uri == null) {
+            if (localPage != null) renderDeviceControls();
+            return;
+        }
         Intent intent = new Intent(this, WorkshopService.class).setAction(WorkshopService.EXPORT)
                 .setData(uri).addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
         try {
@@ -275,18 +252,14 @@ public final class TabletActivity extends ComponentActivity {
     }
 
     private void showExportState(String exportState) {
-        boolean busy = "exporting".equals(exportState);
-        exportButton.setEnabled(!busy);
-        stop.setEnabled(!busy);
-        String text;
+        exporting = "exporting".equals(exportState);
         switch (exportState) {
-            case "exporting": text = "Atölye yedeği hazırlanıyor…"; break;
-            case "exported": text = "Atölye yedeği kaydedildi."; break;
-            case "export_error": text = "Yedek kaydedilemedi. Boş alanı ve seçtiğin konumu kontrol edip tekrar dene."; break;
-            default: text = "";
+            case "exporting": exportMessage = "Atölye yedeği hazırlanıyor…"; break;
+            case "exported": exportMessage = "Atölye yedeği kaydedildi."; break;
+            case "export_error": exportMessage = "Yedek kaydedilemedi. Boş alanı ve seçtiğin konumu kontrol edip tekrar dene."; break;
+            default: exportMessage = "";
         }
-        exportStatus.setText(text);
-        exportStatus.setVisibility(text.isEmpty() ? View.GONE : View.VISIBLE);
+        renderDeviceControls();
     }
 
     private boolean receive(Message message) {
@@ -304,14 +277,11 @@ public final class TabletActivity extends ComponentActivity {
             if (!url.equals(localPage) || !code.equals(adminCode)) {
                 localPage = url;
                 adminCode = code;
-                installSaveListener();
+                installDeviceListeners();
                 panel.loadUrl(url + "#baglan=" + code);
             }
             status.setVisibility(View.GONE);
             start.setVisibility(View.GONE);
-            serverBar.setVisibility(View.VISIBLE);
-            stop.setVisibility(View.VISIBLE);
-            exportButton.setVisibility(View.VISIBLE);
             showExportState(values.getString("export", ""));
             importButton.setVisibility(View.GONE);
             panel.setVisibility(View.VISIBLE);
@@ -349,22 +319,66 @@ public final class TabletActivity extends ComponentActivity {
         status.setText(text);
         status.setVisibility(View.VISIBLE);
         start.setVisibility(View.VISIBLE);
-        serverBar.setVisibility(View.GONE);
-        stop.setVisibility(View.GONE);
-        exportButton.setVisibility(View.GONE);
-        exportStatus.setVisibility(View.GONE);
+        exporting = false;
+        stopRequested = false;
+        exportMessage = "";
         importButton.setVisibility(View.VISIBLE);
         importButton.setEnabled(true);
         start.setEnabled(true);
     }
 
-    private void installSaveListener() {
+    private void renderDeviceControls() {
+        if (localPage == null) return;
+        String arguments = (exporting || backupPickerOpen || stopRequested) + "," + JSONObject.quote(exportMessage);
+        panel.evaluateJavascript("window.atolyeDeviceState && window.atolyeDeviceState(" + arguments + ")", null);
+    }
+
+    private void requestDeviceAction(String action) {
+        if (localPage == null || exporting || backupPickerOpen || stopRequested || action == null) return;
+        if ("backup".equals(action)) {
+            try {
+                backupPickerOpen = true;
+                exportMessage = "";
+                renderDeviceControls();
+                String date = new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(new Date());
+                backupSavePicker.launch("Meczup_Atolye_" + date + ".zip");
+            } catch (ActivityNotFoundException | IllegalStateException failure) {
+                backupPickerOpen = false;
+                exportMessage = "Dosya kaydetme ekranı açılamadı.";
+                renderDeviceControls();
+            }
+        } else if ("stop".equals(action)) {
+            new AlertDialog.Builder(this)
+                    .setTitle("Sunucu durdurulsun mu?")
+                    .setMessage("Bağlı telefonların bağlantısı kesilir.")
+                    .setNegativeButton("Vazgeç", null)
+                    .setPositiveButton("Sunucuyu durdur", (dialog, choice) -> {
+                        if (localPage == null || exporting || backupPickerOpen || stopRequested) return;
+                        stopRequested = true;
+                        renderDeviceControls();
+                        try {
+                            startService(new Intent(this, WorkshopService.class).setAction(WorkshopService.STOP));
+                        } catch (IllegalStateException | SecurityException failure) {
+                            stopRequested = false;
+                            exportMessage = "Durdurma isteği gönderilemedi.";
+                            renderDeviceControls();
+                        }
+                    }).show();
+        }
+    }
+
+    private void installDeviceListeners() {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return;
         String origin = "http://127.0.0.1:" + localPage.getPort();
         WebViewCompat.removeWebMessageListener(panel, "AtolyeFiles");
         WebViewCompat.addWebMessageListener(panel, "AtolyeFiles", Collections.singleton(origin),
                 (view, message, source, isMainFrame, reply) -> {
                     if (isMainFrame && isLocal(source)) requestSave(message.getData());
+                });
+        WebViewCompat.removeWebMessageListener(panel, "AtolyeDevice");
+        WebViewCompat.addWebMessageListener(panel, "AtolyeDevice", Collections.singleton(origin),
+                (view, message, source, isMainFrame, reply) -> {
+                    if (isMainFrame && isLocal(source)) requestDeviceAction(message.getData());
                 });
     }
 

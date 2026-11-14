@@ -96,7 +96,6 @@ if (isPhone) {
   byId('phone-today').hidden = false;
   byId('task-form').hidden = false;
 } else {
-  byId('pair-phone').hidden = false;
   byId('desk-dock').hidden = false;
   byId('desk-bottom').hidden = false;
   for (const panel of document.querySelectorAll('.compose, #room-resource, #queue')) {
@@ -135,6 +134,7 @@ async function api(path, body) {
     }
     byId('login').hidden = false;
     byId('workspace').hidden = true;
+    document.body.classList.remove('desk-ready');
     connected = false;
   }
   if (!response.ok) throw new Error(data.error || 'İstek tamamlanamadı.');
@@ -296,12 +296,14 @@ async function refresh() {
     byId('connection').textContent = 'Bağlı';
     byId('connection').classList.add('online');
     if (!isPhone) {
-      const pairing = byId('pair-phone');
-      pairing.textContent = data.phoneConnected ? 'Telefon bağlı' : 'Telefonu eşleştir';
-      pairing.classList.toggle('online', Boolean(data.phoneConnected));
+      const state = byId('phone-connection-state');
+      const label = data.phoneConnected ? 'Telefon bağlı' : 'Telefon bağlı değil';
+      if (state.textContent !== label) state.textContent = label;
+      state.classList.toggle('online', Boolean(data.phoneConnected));
     }
     byId('login').hidden = true;
     byId('workspace').hidden = false;
+    if (!isPhone) document.body.classList.add('desk-ready');
     if (!isPhone && firstConnection) refreshToday(true);
     if (isPhone) {
       byId('phone-publication-count').textContent = data.pendingPublications ?? 0;

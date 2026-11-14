@@ -1,12 +1,27 @@
 'use strict';
 
 if (!isPhone) {
+  const device = window.AtolyeDevice;
+  if (typeof device?.postMessage === 'function') {
+    const backup = byId('device-backup');
+    const stop = byId('device-stop');
+    byId('device-controls').hidden = false;
+    backup.addEventListener('click', () => device.postMessage('backup'));
+    stop.addEventListener('click', () => device.postMessage('stop'));
+    window.atolyeDeviceState = (busy, message) => {
+      backup.disabled = stop.disabled = busy;
+      const status = byId('device-status');
+      if (status.textContent !== message) status.textContent = message;
+    };
+  }
   const rails = ['open-today', 'open-settings'].map(byId);
   const compactDesk = matchMedia('(max-width: 1120px)');
   function setRail(control, open) {
     control.setAttribute('aria-expanded', String(open));
     control.parentElement.classList.toggle('is-open', open);
-    byId(control.getAttribute('aria-controls')).inert = !open;
+    const panel = byId(control.getAttribute('aria-controls'));
+    if (!open && panel.contains(document.activeElement)) control.focus();
+    panel.inert = !open;
     if (open && control.id === 'open-today') refreshToday(true);
   }
   for (const control of rails) {
