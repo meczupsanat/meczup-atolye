@@ -12,8 +12,23 @@ Atölye, Meczup Sanat’ın eser üretimini, uzman ekip devirlerini, yayınını
 
 ## Açık işler
 
-- MatePad ve telefonla v54 doğrulaması ve canlı hesaplar açılmadan uçtan uca deneme.
+- MatePad ve telefonla v55 yerleşimi ve bu inceleme dalından derlenecek paket doğrulaması; canlı hesaplar açılmadan uçtan uca deneme.
 - Onaylı ekip görevinin uygun ajana otomatik yürütülmesi ve otomatik dosyalama. Yeni şablonlar ve devirler mevcut görevleri açar.
 - Flow üretimi bugün elle yürütülür. API üzerinden yürütme, sağlayıcı iş kimliğiyle sonuç takibi ve gerçek kredi mutabakatı açık.
 - Gerçek hesaplarda yayın doğrulaması, ölçümün kampanyaya otomatik dönüşü ve deneme finans hesabıyla mutabakat.
 - Hazır Python gerektirmeyen taşınabilir masaüstü dağıtımı, farklı ağlardan telefon bağlantısı ve market yayını.
+
+## v55 üzerine üretim güvencesi
+
+İşlem bazında devam etme ayrı dalda kayda alındı. Üretim sonucu dosyasını saklama,
+işleme bağlama ve son teslimi onaya sunma ayrı adımlar oldu. Lyria'da tek istek
+kimliği, maliyet/gönderim önizlemesi ve yerel çıktı kurtarma eklendi. Dosya ve onaylı
+teslim sürümleri yeniden denemede korunur. Dış araçlar hâlâ elle çalıştırılır.
+
+İlk takip sürümü Atölye açıkken yerel sunucuda çalışacak, kalıcı uygulama içi kartlar
+kullanacak. Finans için Fed gelişmesi → kaynaklı değerlendirme → kayıt/bildirim;
+içerik için takvim olayı → ilgili öneri → görev/taslak → kullanıcı onayı sıradadır.
+Bu iki yeni zincir bu teslimde uygulanmadı. Canlı al-sat, kesintisiz servis, Claude,
+GPT ve ihtiyaca göre MCP sonraki aşamalardır.
+
+[Durum, kanıt ve öncelikler](docs/DURUM_RAPORU.md) · [Kurtarma kılavuzu](tablet/URETIM_DOGRULAMA.md)

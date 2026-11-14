@@ -7,3 +7,13 @@
 5. Bir deneme eserinde İş Akışı → Ekip akışları üzerinden kısa video şablonunu aç. İlk teslimin denetim ve onayından sonra ikinci adımın doğru sürümü devraldığını doğrula. Kurgu kartından üretim teklifine geç.
 6. Bir ajan görevi hata verdiğinde tamamlanan adımları karttan incele. Kaldığı yerden denemede kaydedilmiş adımların devralındığını kontrol et.
 7. Ayarlar → Sunucu ve yedekleme üzerinden ZIP yedeği al ve Android dosya seçicisinden kaydet. Sunucuyu durdurma onayından önce vazgeçip Atölye’nin çalıştığını doğrula, sonra durdurmayı onaylayıp sunucuyu yeniden başlat.
+
+## Üretim güvencesi inceleme dalı
+
+Bu bölüm yeni kaynaklardan derlenmiş paket içindir; eski v55 APK bu düzeltmeleri içermez.
+
+8. [Üretim doğrulama kılavuzundaki](URETIM_DOGRULAMA.md) Eşik adımlarını deneme dosyalarıyla izle. Üretim sonucu kaydında görev ve Kurgu işlemini seç. Kurgu tamamlansın, altyazı beklesin; teslim ancak işlemler bitince ayrıca onaya sunulsun.
+9. Müzik taslağı önizlemesinde araç/model, metin ve tahmini maliyet görünsün. Briefi değiştirince eski onay kalksın. Cihaz kontrolünde gerçek üretimi başlatma.
+10. Yerel otomatik testlerde oluşturulan kurtarma/ZIP senaryolarını boş test kurulumunda kontrol et. Telefonun sade sekmeleri, yeni eşleştirmeyle eski oturumun iptali ve ana cihaz bağlantısının kesilmesi de kontrol edilsin.
+
+Bu teslimde yeni APK derlemesi, MatePad testi, gerçek sağlayıcı çağrısı veya yayın yapılmadı.

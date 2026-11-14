@@ -30,3 +30,7 @@ Web arayüzü `tablet/sunucu/web` altında. Python sunucu, depolama ve iş akı�
 Kaynak paketi ve çalışma verisi ayrı taşınır. Başka bir bilgisayarda aynı çalışma için `veri` dizinini sunucu kapalıyken taşı veya ZIP yedeğini içe aktar. Platform bağlantılarını hedef cihazda yeniden kur. Kişisel çalışma verisini, imza anahtarını ve hesap kimlik bilgilerini yerel sakla.
 
 [Kararlar ve açık işler](KARARLAR.md) · [Cihaz doğrulama sırası](tablet/DOGRULAMA.md)
+
+v55 üzerine inceleme dalı: [kanıtlı kapsam ve öncelik raporu](docs/DURUM_RAPORU.md) ·
+[üretim sonucu ve yerel kurtarma](tablet/URETIM_DOGRULAMA.md). Bu kaynak değişiklikleri
+mevcut v55 APK'ya otomatik eklenmez; yeni paket derlenip cihazda doğrulanmalıdır.
