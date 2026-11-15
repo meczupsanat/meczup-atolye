@@ -1,14 +1,17 @@
-# MatePad — PR #1 test paketi
+# MatePad — PR #2 test paketi
 
-Paket kimliği `sanat.meczup.atolye`, `versionCode=56`, sürüm adı `0.56-test.1`.
+Paket kimliği `sanat.meczup.atolye`, `versionCode=57`, sürüm adı `0.57-test.1`.
+Taban PR #2'nin `1c8aa0f149b94458ae6543809e465e414874f9ba` commit'idir.
+57 hazırlığında uygulama davranışı değiştirilmez; sürüm ve ayrı imzalama kontrolü güncellenir.
+Kullanıcı önceki `0.56-test.1` sürümünün açılışını ve telefon eşleşmesini doğruladı.
 Bu dalın release APK'sı **imzasız** hazırlanır. Kurulu v55'in üzerine yüklemeden
 önce mevcut v55 anahtarıyla ayrıca imzalanmalıdır. Uygulamayı kaldırmak gerekmez;
 imza eşleşmesi sağlanmadan güncelleme denenmemelidir.
 
 ## Kısa cihaz testi
 
-1. **Güncelleme ve kayıtlar:** v55'ten ZIP yedeği al, sunucuyu durdur. Aynı anahtarla
-   imzalanmış kod 56 paketini güncelleme olarak kur. Eski eserleri, dosyaları ve
+1. **Güncelleme ve kayıtlar:** kurulu v55/0.56-test.1'den ZIP yedeği al, sunucuyu durdur. Aynı anahtarla
+   imzalanmış kod 57 paketini güncelleme olarak kur. Eski eserleri, dosyaları ve
    notları aç; telefon panelini yeniden bağla. Bu test için gerçek hesap/üretim
    kullanma; deneme eseriyle ilerle.
 2. **Yerleşim:** yatay ekranda Bugün/Ayarlar panellerini, oda haritasını ve alttaki
@@ -30,6 +33,11 @@ imza eşleşmesi sağlanmadan güncelleme denenmemelidir.
 6. **Teslim, yeniden açılış ve yedek:** işlemler bitince videoyu ayrıca teslim et,
    denetleyip onayla. Yayın hazırlığı aynı video sürümünü almalı. Yayın onayı verme.
    Sunucuyu durdur/aç, kayıtları ve dosya indirmeyi kontrol et, yeni ZIP yedeği al.
+7. **Fırsattan kampanyaya:** [Eşik kampanya kontrolünü](FIRSATTAN_KAMPANYAYA.md) uygula.
+   Aynı karttan iki kez görev açınca aynı görev gelmeli. Ses v2 ve zaman aralığı,
+   bağımsız kitle/görsel hazırlıkları, Pazarlama brifi/denetimi/plan onayı ve Kurgu
+   devri korunmalı. Yayını onaylama. “Veri alınamıyor” sonucunu kaydedip yeni
+   fırsatta önceki çıkarımı kaynak seç; yeniden açılışta kayıtların kaldığını kontrol et.
 
 Ücretli sohbet/öneri isteğinin tekrarı, iki işçinin aynı görevi alması, disk kayıt
 hatası, yerel kurtarma ve eski teslim sürümünün reddedilmesi otomatik deneme
@@ -47,7 +55,7 @@ Gereken diğer değişkenler: `ANDROID_SDK_ROOT` (veya `ANDROID_HOME`),
 Sonuncusu kurulu v55 APK'nın `apksigner verify --print-certs` çıktısından alınır.
 
 ```sh
-bash tablet/imzala_test_apk.sh Meczup_0.56-test.1_release-unsigned.apk Meczup_0.56-test.1_signed.apk
+bash tablet/imzala_test_apk.sh Meczup_0.57-test.1_PR2_release-unsigned.apk Meczup_0.57-test.1_signed.apk
 ```
 
 Kaynakta imza anahtarı yoktur. İmzasız APK'nın SHA-256 özeti ve kaynak commit'i
