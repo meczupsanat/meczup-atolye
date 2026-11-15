@@ -1,8 +1,8 @@
-# MatePad — PR #2 test paketi
+# MatePad — PR #3 test paketi
 
-Paket kimliği `sanat.meczup.atolye`, `versionCode=57`, sürüm adı `0.57-test.1`.
-Taban PR #2'nin `1c8aa0f149b94458ae6543809e465e414874f9ba` commit'idir.
-57 hazırlığında uygulama davranışı değiştirilmez; sürüm ve ayrı imzalama kontrolü güncellenir.
+Paket kimliği `sanat.meczup.atolye`, `versionCode=58`, sürüm adı `0.58-test.1`.
+Taban PR #3'ün `9d48524cba15efc60e3625fe71bc202cd5826ce4` commit'idir.
+58 hazırlığında uygulama davranışı değiştirilmez; sürüm ve ayrı imzalama kontrolü güncellenir.
 Kullanıcı önceki `0.56-test.1` sürümünün açılışını ve telefon eşleşmesini doğruladı.
 Bu dalın release APK'sı **imzasız** hazırlanır. Kurulu v55'in üzerine yüklemeden
 önce mevcut v55 anahtarıyla ayrıca imzalanmalıdır. Uygulamayı kaldırmak gerekmez;
@@ -10,8 +10,22 @@ imza eşleşmesi sağlanmadan güncelleme denenmemelidir.
 
 ## Kısa cihaz testi
 
+PR #3 için dört pilot kontrolü (deneme eseri / yerel demo, harcama ve yayın yok):
+
+1. Video Kurgucusu'nun iş tanımını öner; onaylanmadan kullanılmadığını kontrol et.
+2. Genel altyazı kuralını ve Eşik açılış tercihini onayla. Eşik ikisini,
+   İz ve Gölge yalnız genel kuralı almalı.
+3. Eşik görevine özel açılış değiştir; sonraki Eşik görevinde eser tercihi geri gelmeli.
+4. Bir teslimi v1 bağlamıyla kaydet. İş tanımı v2 olduğunda eski teslim v1'i göstermeli.
+
+Bu APK yalnız PR #3 pilotunu içerir. Daha sonra ayrı dalda geliştirilecek telefon
+ekip teslimi onayı bu pakette yoktur. Tercih testleri uygulamalı kurgu yetkinliği
+sınavı değildir. Ayrıntı: [Ajan uzmanlaşması](AJAN_UZMANLASMA.md).
+
+## Önceki üretim akışlarının cihaz kontrolü
+
 1. **Güncelleme ve kayıtlar:** kurulu v55/0.56-test.1'den ZIP yedeği al, sunucuyu durdur. Aynı anahtarla
-   imzalanmış kod 57 paketini güncelleme olarak kur. Eski eserleri, dosyaları ve
+   imzalanmış kod 58 paketini güncelleme olarak kur. Eski eserleri, dosyaları ve
    notları aç; telefon panelini yeniden bağla. Bu test için gerçek hesap/üretim
    kullanma; deneme eseriyle ilerle.
 2. **Yerleşim:** yatay ekranda Bugün/Ayarlar panellerini, oda haritasını ve alttaki
@@ -55,7 +69,7 @@ Gereken diğer değişkenler: `ANDROID_SDK_ROOT` (veya `ANDROID_HOME`),
 Sonuncusu kurulu v55 APK'nın `apksigner verify --print-certs` çıktısından alınır.
 
 ```sh
-bash tablet/imzala_test_apk.sh Meczup_0.57-test.1_PR2_release-unsigned.apk Meczup_0.57-test.1_signed.apk
+bash tablet/imzala_test_apk.sh Meczup_0.58-test.1_PR3_release-unsigned.apk Meczup_0.58-test.1_signed.apk
 ```
 
 Kaynakta imza anahtarı yoktur. İmzasız APK'nın SHA-256 özeti ve kaynak commit'i
