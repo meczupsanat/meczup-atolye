@@ -4,6 +4,73 @@ function campaignMoney(amount, currency) {
   return new Intl.NumberFormat('tr-TR', {style:'currency', currency}).format(amount / 100);
 }
 
+const campaignBriefFields = [
+  ['hypothesis','Kampanya hipotezi',500], ['audience','Hedef kitle',250], ['goal','Amaç',700],
+  ['opening','Seçilen açılış fikri',500], ['organic','Organik içerik önerisi',800],
+  ['metric','Ölçülecek sonuç',120], ['target','Hedef değer ve dönem',130], ['channel','Mecra',180],
+  ['production_cost','Üretim aracı / modeli ve tahmini maliyet (bilinmiyorsa belirt)',250],
+  ['ad_reason','Reklam denemesi gerekçesi (isteğe bağlı)',500], ['ad_stop','Reklamı durdurma eşiği (isteğe bağlı)',500]
+];
+
+function campaignBriefSummary(brief) {
+  const section = element('div');
+  for (const [key,label] of campaignBriefFields) if (brief[key]) section.append(element('p', label + ' · ' + brief[key]));
+  section.append(element('p', 'Reklam bütçe önerisi · ' + campaignMoney(brief.budget, brief.currency)),
+    element('p', 'Plan onayı üretim, reklam başlatma veya yayın yetkisi vermez.'));
+  return section;
+}
+
+function campaignBriefForm(campaign, previous, refresh) {
+  const section = companyDetails('Pazarlama brifini hazırla');
+  section.open = !previous;
+  const controls = Object.fromEntries(campaignBriefFields.map(([key,,maxLength]) => [key,
+    studioControl('textarea', {rows:2, maxLength, required:!key.startsWith('ad_'), value:previous?.[key] || ''})]));
+  const budget = studioControl('input', {required:true, inputMode:'decimal', maxLength:18,
+    value:String((previous?.budget || 0) / 100)});
+  const currency = studioSelect(['TRY','USD','EUR'].map(value => [value,value]));
+  currency.value = previous?.currency || 'TRY';
+  const save = studioForm('Kampanya brifini kaydet', async () => {
+    await api('/api/kampanya-brief', {campaign, budget:budget.value, currency:currency.value,
+      ...Object.fromEntries(Object.entries(controls).map(([key,input]) => [key,input.value]))});
+    await refresh();
+  });
+  save.form.append(...campaignBriefFields.map(([key,label]) => studioField(label,controls[key])),
+    studioField('Reklam önerisi bütçe üst sınırı',budget), studioField('Bütçe para birimi',currency), save.action);
+  section.append(save.form);
+  return section;
+}
+
+function campaignResultForm(entry, refresh) {
+  const section = companyDetails('Sonucu ve çıkarımı esere kaydet');
+  const available = studioSelect([['no','Veri alınamıyor'],['yes','Kaynaklı ölçüm var']]);
+  const value = studioControl('input', {maxLength:180});
+  const url = studioControl('input', {type:'url', maxLength:2000});
+  const observed = studioControl('input', {type:'date', required:true,
+    value:new Intl.DateTimeFormat('sv-SE', {timeZone:'Europe/Istanbul'}).format(new Date())});
+  const limitation = studioControl('textarea', {maxLength:700, required:true, rows:2});
+  const lesson = studioControl('textarea', {maxLength:1000, required:true, rows:3});
+  const update = () => { value.disabled = available.value !== 'yes'; value.required = url.required = available.value === 'yes';
+    if (value.disabled) value.value = ''; limitation.required = available.value !== 'yes'; };
+  available.addEventListener('change', update); update();
+  let pending;
+  const save = studioForm('Sonucu esere bağla', async () => {
+    const body = {campaign:entry.id, available:available.value === 'yes', value:value.value, url:url.value,
+      observed:observed.value, limitation:limitation.value, lesson:lesson.value};
+    const fingerprint = JSON.stringify(body);
+    if (pending?.fingerprint !== fingerprint) pending = {fingerprint, id:newRequestId()};
+    await api('/api/kampanya-sonuc', {...body, request_id:pending.id});
+    await refresh();
+  });
+  save.form.append(element('p', 'Hipotez · ' + (entry.opportunity.brief?.hypothesis || 'Brif bekleniyor')),
+    element('p', 'Hedef · ' + entry.metric),
+    element('p', 'İzleyicinin geçişe kadar kalma verisi mevcut YouTube raporundan alınmıyor. Kaynaklı ek ölçüm yoksa “Veri alınamıyor” seç.'),
+    studioField('Ölçüm erişimi', available), studioField('Gerçekleşen değer',value), studioField('Ölçüm kaynağı',url),
+    studioField('Ölçüm tarihi',observed), studioField('Veri sınırı veya alınamama nedeni',limitation),
+    studioField('Sonraki denemeye taşınacak çıkarım',lesson), save.action);
+  section.append(save.form);
+  return section;
+}
+
 async function showCampaigns(draft = {}) {
   const [campaigns, library] = await Promise.all([api('/api/kampanya'), api('/api/eserler')]);
   const panel = studioSection('Kampanyalar');
@@ -48,6 +115,7 @@ async function showCampaigns(draft = {}) {
 
   const list = element('div', '', 'studio-list');
   for (const entry of campaigns.entries) {
+    if (draft.work && entry.work !== draft.work) continue;
     const card = element('article', '', 'studio-record');
     card.append(element('strong', entry.title),
       element('p', entry.work_title + ' · ' + entry.area + ' · ' + entry.status),
@@ -58,6 +126,14 @@ async function showCampaigns(draft = {}) {
     if (entry.partner) card.append(element('p', 'İş birliği · ' + entry.partner));
     if (entry.url) card.append(studioLink('Kaynağı aç', entry.url));
     if (entry.plan) card.append(element('p', entry.plan));
+    if (entry.opportunity) {
+      card.append(studioButton('Kampanya ekip akışını aç', () => openOpportunityJob({work:entry.work,job:entry.opportunity.job}, library)));
+      if (entry.opportunity.brief) card.append(campaignBriefSummary(entry.opportunity.brief));
+      card.append(campaignResultForm(entry, () => showCampaigns({work:entry.work})));
+      for (const item of entry.learnings) card.append(element('p', 'Esere bağlı çıkarım · ' + item.content.lesson),
+        element('p', item.content.available ? 'Gerçekleşen · ' + item.content.value : 'Veri alınamadı · ' + item.content.limitation),
+        element('p', item.content.observed + ' · ' + item.content.metric + ' · hedef ' + item.content.target));
+    }
     const remaining = entry.budget - entry.spent;
     card.append(element('p', 'Bütçe ' + campaignMoney(entry.budget, entry.currency) + ' · Kayıtlı harcama ' +
       campaignMoney(entry.spent, entry.currency) + ' · ' + (remaining < 0 ? 'Aşım ' : 'Kalan ') +

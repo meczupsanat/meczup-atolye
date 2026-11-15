@@ -50,6 +50,12 @@ def initialize(db):
             id TEXT PRIMARY KEY, work TEXT NOT NULL, cents INTEGER NOT NULL,
             note TEXT NOT NULL, created TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS company_assignments (
+            job TEXT PRIMARY KEY, route TEXT NOT NULL, origin TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS company_task_links (
+            task TEXT NOT NULL, job TEXT NOT NULL, PRIMARY KEY(task, job)
+        );
     """)
 
 
@@ -76,10 +82,38 @@ def event(db, work, subject, action, note=''):
                (work, subject, action, note, studio.stamp()))
 
 
+def assignment(db, data):
+    """Resolve the three entry paths before writing the common team record."""
+    route = data.get('route') or ('agent' if data.get('agent') else 'room')
+    if route not in ('meczup', 'room', 'agent'):
+        raise ValueError('Görevi Meczup’a, odaya veya ajana ver.')
+    selected = dict(data)
+    if route == 'meczup':
+        allowed = json.loads(studio.work_row(db, studio.field(data, 'work', 32))['rooms'])
+        text = (studio.field(data, 'title', 120) + ' ' + studio.field(data, 'brief', 4000)).casefold()
+        signals = [('Kurgu', ('video', 'kurgu', 'görsel')), ('Müzisyen', ('ses', 'müzik', 'vokal')),
+                   ('marketing', ('kampanya', 'pazarlama', 'reklam')), ('analysis', ('analiz', 'fırsat')),
+                   ('Redaktör', ('metin', 'şiir', 'kitap')), ('finance', ('finans', 'piyasa'))]
+        selected['room'] = next((room for room, words in signals
+                                 if room in allowed and any(word in text for word in words)),
+                                'Tasarı' if 'Tasarı' in allowed else next(iter(allowed), ''))
+        selected['agent'] = ''
+    elif route == 'room':
+        selected['agent'] = ''
+    elif not selected.get('agent'):
+        raise ValueError('Doğrudan görev vereceğin ajanı seç.')
+    work, room, agent = studio.scope(db, selected)
+    if not agent:
+        preferred = {'Kurgu': 'Video Kurgucusu', 'Tasarı': 'Proje Yürütücüsü',
+                     'marketing': 'Kampanya Stratejisti', 'analysis': 'Fırsat Takipçisi'}
+        agent = preferred.get(room, studio.ROOMS[room][0])
+    return work, room, agent, route
+
+
 def make_job(db, data, parent=None, parent_version=None):
-    work, room, agent = studio.scope(db, data)
+    work, room, agent, route = assignment(db, data)
     title = studio.field(data, 'title', 120)
-    brief = studio.field(data, 'brief', 3000)
+    brief = studio.field(data, 'brief', 4000)
     due = studio.field(data, 'due', 10, False)
     if due:
         due = date.fromisoformat(due).isoformat()
@@ -88,6 +122,8 @@ def make_job(db, data, parent=None, parent_version=None):
                (identity, work, room, agent, title, brief, due or None, 'Açık', parent,
                 parent_version, studio.stamp()))
     delivery_review.configure(db, identity, data)
+    db.execute('INSERT INTO company_assignments VALUES (?,?,?)',
+               (identity, route, studio.field(data, 'origin', 180, False) or ('Ekip devri' if parent else 'Kullanıcı talimatı')))
     event(db, work, identity, 'Ekip görevi açıldı', title)
     return identity
 
@@ -157,11 +193,20 @@ def delivery_action(db, data, root):
         raise ValueError('Ekip görevi bulunamadı.')
     work = job['work']
     studio.scope(db, dict(job))
+    # Campaigns pin their own approved audio as well as the immediate parent.
+    import opportunity_campaigns
+    opportunity_campaigns.guard_delivery(db, job, data, root)
     current = latest_delivery(db, identity)
     version = current['version'] if current else 0
     if type(data.get('version')) is not int or data['version'] != version:
         raise ValueError('Teslim sürümü değişti. Kartı yeniden aç.')
     action = data.get('action')
+    if action in ('deliver', 'approve') and job['parent']:
+        source = db.execute('SELECT d.* FROM company_deliveries d JOIN company_jobs j ON j.id=d.job '
+                            'WHERE d.job=? AND d.version=? AND j.work=?',
+                            (job['parent'], job['parent_version'], work)).fetchone()
+        if not source or (source['asset'] and file_digest(root / source['asset']) != source['digest']):
+            raise ValueError('Devralınan teslimin dosyası değişmiş veya sürümü bulunamadı.')
     if action == 'deliver' and job['state'] in ('Açık', 'Düzeltme istendi'):
         workflow_operations.require_complete(db, identity)
         note = studio.field(data, 'note', 3000)
@@ -197,6 +242,8 @@ def delivery_action(db, data, root):
         if action == 'revise':
             event_note += ' · ' + studio.field(data, 'note', 3000)
     elif action == 'handoff' and job['state'] == 'Onaylandı':
+        if current['asset'] and file_digest(root / current['asset']) != current['digest']:
+            raise ValueError('Onaylanan dosyanın içeriği değişmiş. Devir durduruldu.')
         child = make_job(db, {**data, 'work': work}, identity, version)
         event(db, work, identity, 'Ekipler arası devir', f'Sürüm {version} · {child}')
         db.execute("UPDATE company_jobs SET state='Devredildi' WHERE id=?", (identity,))
@@ -275,6 +322,13 @@ def overview(db, query):
         job['source'] = dict(source) if source else None
         job['workflow'] = next_workflow_stage(db, job['id'])
         job['operations'] = workflow_operations.listing(db, job)
+        assigned = db.execute('SELECT route,origin FROM company_assignments WHERE job=?', (job['id'],)).fetchone()
+        job['assignment'] = dict(assigned) if assigned else None
+        job['agent_tasks'] = studio.rows(db.execute(
+            'SELECT t.id,t.state,t.result FROM tasks t JOIN company_task_links l ON l.task=t.id '
+            'WHERE l.job=? ORDER BY t.created', (job['id'],)))
+        import opportunity_campaigns
+        job['campaign'] = opportunity_campaigns.job_context(db, job['id'])
     cap = db.execute('SELECT limit_cents FROM company_budgets WHERE work=?', (work,)).fetchone()
     return {**editorial_records.list_records(db, work), 'evaluations': agent_evaluation.list_cases(db, work),
             'jobs': jobs, 'workflows': [] if selected else workflow_overview(db, work), 'events': studio.rows(db.execute(
@@ -319,6 +373,8 @@ def publication_source(db, data, root):
         job, version = existing
     if not job:
         return None
+    import opportunity_campaigns
+    opportunity_campaigns.require_publication_stage(db, job)
     row = db.execute('SELECT j.work, j.state, d.* FROM company_jobs j JOIN company_deliveries d ON j.id=d.job '
                      'WHERE j.id=? AND d.version=? AND d.version=(SELECT MAX(version) FROM company_deliveries WHERE job=j.id)',
                      (job, version)).fetchone() if type(version) is int else None

@@ -160,6 +160,8 @@ const {chromium} = require('playwright');
         return {id:'task'};
       };
       window.taskTarget = 'Müzisyen';
+      window.taskRoom = '';
+      window.taskCompanyJob = '';
       window.setTaskTarget = () => {};
       window.setPhoneTab = () => {};
       window.refresh = async () => { refreshed++; };

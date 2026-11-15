@@ -84,6 +84,8 @@ let taskWorksSignature = '';
 let tasks = [], filter = 'all', signature = '', connected = false, refreshing = false;
 let selectedRoom = 'Meczup';
 let taskTarget = '';
+let taskRoom = '';
+let taskCompanyJob = '';
 let phoneTab = 'instruction';
 let refreshAgain = false;
 let visibleNotice;
@@ -225,6 +227,10 @@ function taskCard(task, old, index, after = null) {
     }
     card.append(completed);
   }
+  if (!isPhone) for (const job of task.team_jobs || []) card.append(button('Ekip teslimi · ' + job.agent, async () => {
+    try { await openOpportunityJob({work:job.work,job:job.id}, await api('/api/eserler')); }
+    catch (error) { notify(error.message, true); }
+  }));
   if (!isPhone) {
     const history = element('details');
     history.open = old?.querySelector('details')?.open || false;
@@ -541,7 +547,8 @@ byId('task-form').addEventListener('submit', async event => {
   submit.disabled = true;
   try {
     const payload = {title:byId('title').value, brief:byId('brief').value, mode, consent:byId('consent').checked,
-      assigned_role:taskTarget, work:mode === 'gemini' ? byId('task-work').value : ''};
+      assigned_role:taskTarget, work:byId('task-work').value,
+      route:taskTarget ? 'agent' : taskRoom ? 'room' : 'meczup', room:taskRoom, company_job:taskCompanyJob};
     const fingerprint = JSON.stringify(payload);
     if (pendingTaskRequest?.fingerprint !== fingerprint) pendingTaskRequest = {fingerprint, id:newRequestId()};
     await api('/api/gorev', {...payload, request_id:pendingTaskRequest.id});
@@ -549,9 +556,9 @@ byId('task-form').addEventListener('submit', async event => {
     form.reset();
     setTaskTarget('');
     byId('consent-area').hidden = true;
-    notify('Meczup görevi aldı.');
     if (isPhone) setPhoneTab('status');
     else showComposer(false);
+    notify('Meczup görevi aldı.');
     await refresh();
   } catch (error) {
     notify(error.message, true);
@@ -711,6 +718,7 @@ function selectRoom(key, moveFocus = false) {
   }
   selectedRoom = key;
   byId('room-chat').hidden = key === 'Meczup';
+  byId('assign-room').hidden = key === 'Meczup';
   byId('room-marketing').hidden = key !== 'marketing';
   byId('room-analysis').hidden = key !== 'analysis';
   byId('room-ledger').hidden = key !== 'ledger';
@@ -833,10 +841,19 @@ window.addEventListener('resize', positionAgentBubble);
 
 function setTaskTarget(role, label = '') {
   taskTarget = role;
+  taskRoom = '';
+  taskCompanyJob = '';
   byId('target-agent').hidden = !role;
   byId('target-agent-name').textContent = label;
 }
 byId('clear-agent').addEventListener('click', () => setTaskTarget(''));
+byId('assign-room').addEventListener('click', () => {
+  setTaskTarget('');
+  taskRoom = selectedRoom;
+  byId('target-agent').hidden = false;
+  byId('target-agent-name').textContent = rooms[selectedRoom].name + ' · oda ajanı seçecek';
+  showComposer(true);
+});
 
 const weeklyTemplate = [
   [

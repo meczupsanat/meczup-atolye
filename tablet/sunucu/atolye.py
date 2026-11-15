@@ -39,6 +39,7 @@ import work_reporting
 import google_reports
 import paper_portfolio
 import opportunities
+import opportunity_campaigns
 from youtube_test import PrivateTest, UploadOutcomeUnknown, video_id
 import social_posts
 import x_media
@@ -76,7 +77,9 @@ STUDIO_POST = {'/api/masa-notlari', '/api/eser', '/api/eser-baglanti', '/api/ese
                '/api/hafiza', '/api/yayin', '/api/yayin-karar', '/api/gemini-oturum', '/api/gemini-modeller', '/api/x-oturum', '/api/youtube-oturum', '/api/youtube-ozel-test', '/api/sosyal-oturum', '/api/kaynak-tara', '/api/kaynak-izle', '/api/strateji-dene', '/api/acik-kaynak', '/api/kampanya', '/api/kampanya-karar', '/api/ekip', '/api/ekip-teslim', '/api/ekip-kaynak', '/api/ekip-denetim', '/api/ekip-denetim-onizle', '/api/ekip-denetim-calistir', '/api/ajan-ornek', '/api/ajan-degerlendir', '/api/ajan-onizle', '/api/ajan-calistir', '/api/ajan-puanla', '/api/ekip-olcum', '/api/ekip-hafiza-bakim', '/api/ekip-yontem', '/api/ekip-butce', '/api/model-butce', '/api/model-kullanim-teyit', '/api/muzik-uret', '/api/youtube-analiz', '/api/uretim', '/api/uretim-karar', '/api/uretim-oneri', '/api/oda-dosyalari', '/api/oda-yanit-kaydet', '/api/youtube-takip', '/api/eser-odeme', '/api/ekip-akisi', '/api/google-rapor', '/api/piyasa-fiyati', '/api/sanal-islem', '/api/firsatlar'}
 API_KEY = os.getenv('MECZUP_GEMINI_KEY', '').strip()
 STUDIO_GET.add('/api/muzik-istek')
+STUDIO_GET.add('/api/firsat-kampanya')
 STUDIO_POST.update(('/api/muzik-onizle', '/api/muzik-kurtar', '/api/uretim-sonuc-bagla'))
+STUDIO_POST.update(('/api/firsat-gorev', '/api/kampanya-brief', '/api/kampanya-sonuc'))
 MODELS = {
     'hafif': os.getenv('MECZUP_GEMINI_HAFIF', 'gemini-3.5-flash-lite'),
     'kapsamli': os.getenv('MECZUP_GEMINI_KAPSAMLI', 'gemini-3.8-flash'),
@@ -177,6 +180,7 @@ def initialize():
         work_reporting.initialize(db)
         paper_portfolio.initialize(db)
         opportunities.initialize(db)
+        opportunity_campaigns.initialize(db)
         room_files.rebuild(db, asset_root())
         studio.recover_publications(db)
         columns = {row['name'] for row in db.execute('PRAGMA table_info(tasks)')}
@@ -215,7 +219,7 @@ def add_event(db, task_id, sender, recipient, message):
                (task_id, now(), sender, recipient, message))
 
 
-def new_task(db, title, brief, mode, feedback='', parent=None, fixed_models=None, assigned_role=None, work=''):
+def new_task(db, title, brief, mode, feedback='', parent=None, fixed_models=None, assigned_role=None, work='', route=None, company_job=None):
     task_id = uuid.uuid4().hex
     searchable = f' {title} {brief} {feedback}'.lower().replace('i\u0307', 'i')
     roles = [role for role, terms in ROLE_SIGNALS.items() if any(term in searchable for term in terms)]
@@ -233,6 +237,20 @@ def new_task(db, title, brief, mode, feedback='', parent=None, fixed_models=None
                (task_id, now(), title, brief, mode, json.dumps(models), json.dumps(roles),
                 'Kuyrukta', None, feedback, parent, assigned_role, work))
     add_event(db, task_id, 'Sen', 'Meczup', 'Talimat alındı.' if not parent else 'Yeni çalışma isteği alındı.')
+    if parent:
+        db.execute('INSERT INTO company_task_links SELECT ?,job FROM company_task_links WHERE task=?', (task_id, parent))
+    elif company_job:
+        db.execute('INSERT INTO company_task_links VALUES (?,?)', (task_id, company_job))
+    elif work:
+        for role in roles:
+            agent = {'Kurgu': 'Video Kurgucusu', 'Tasarı': 'Proje Yürütücüsü'}.get(role, role)
+            room = next((room for room, agents in studio.ROOMS.items() if agent in agents), None)
+            job = company_ops.make_job(db, {'work': work, 'room': room, 'agent': agent,
+                                           'title': title, 'brief': brief,
+                                           'origin': 'Talimat · ajan görevi ' + task_id})
+            db.execute('UPDATE company_assignments SET route=? WHERE job=?',
+                       (route or ('agent' if assigned_role else 'meczup'), job))
+            db.execute('INSERT INTO company_task_links VALUES (?,?)', (task_id, job))
     return task_id
 
 
@@ -492,6 +510,9 @@ def task_details(db, identity):
         'SELECT position, role, output FROM task_steps WHERE task=? ORDER BY position', (identity,)))
     task['events'] = studio.rows(db.execute(
         'SELECT sender, recipient, message, at FROM events WHERE task=? ORDER BY id', (identity,)))
+    task['team_jobs'] = studio.rows(db.execute(
+        'SELECT j.id,j.work,j.room,j.agent,j.state,a.route,a.origin FROM company_task_links l '
+        'JOIN company_jobs j ON j.id=l.job LEFT JOIN company_assignments a ON a.job=j.id WHERE l.task=?', (identity,)))
     return task
 
 
@@ -570,6 +591,8 @@ class Handler(BaseHTTPRequestHandler):
                 return {'works': studio.list_works(db), 'rooms': studio.ROOMS, 'gemini': bool(API_KEY)}
             if path == '/api/firsatlar':
                 return {'items':opportunities.list_items(db)}
+            if path == '/api/firsat-kampanya':
+                return opportunity_campaigns.work_context(db, studio.field(query, 'work', 32))
             if path == '/api/kaynak-tara':
                 return read_feed_watch(db)
             if path == '/api/kampanya':
@@ -939,7 +962,14 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/api/uretim-karar':
                 return production.decide(db, data)
             if path == '/api/ekip':
-                return {'id': company_ops.make_job(db, data)}
+                if data.get('request_id'):
+                    saved = paid_requests.begin(db, data, 'Ekip görevi kaydı')
+                    if saved is not None:
+                        return saved
+                result = {'id': company_ops.make_job(db, data)}
+                if data.get('request_id'):
+                    paid_requests.finish(db, data['request_id'], result)
+                return result
             if path == '/api/ajan-ornek':
                 return agent_evaluation.create_case(db, data)
             if path == '/api/ajan-puanla':
@@ -960,6 +990,12 @@ class Handler(BaseHTTPRequestHandler):
                 return {'ok': True}
             if path == '/api/firsatlar':
                 return opportunities.change(db, data)
+            if path == '/api/firsat-gorev':
+                return opportunity_campaigns.create(db, data, asset_root())
+            if path == '/api/kampanya-brief':
+                return opportunity_campaigns.save_brief(db, data)
+            if path == '/api/kampanya-sonuc':
+                return opportunity_campaigns.save_result(db, data)
             if path == '/api/ekip-akisi':
                 return company_ops.create_workflow(db, data)
             if path == '/api/ekip-islem':
@@ -1096,6 +1132,11 @@ class Handler(BaseHTTPRequestHandler):
                     task.pop('work', None)
                 task['roles'] = json.loads(task['roles'])
                 task['models'] = json.loads(task['models'])
+                if not phone:
+                    task['steps'] = studio.rows(db.execute(
+                        'SELECT position,role,output FROM task_steps WHERE task=? ORDER BY position', (task['id'],)))
+                    task['team_jobs'] = studio.rows(db.execute(
+                        'SELECT j.id,j.work,j.agent FROM company_task_links l JOIN company_jobs j ON j.id=l.job WHERE l.task=?', (task['id'],)))
                 task['events'] = [dict(row) for row in db.execute(
                     'SELECT sender, recipient, message, at FROM events WHERE task=? ORDER BY id', (task['id'],))]
         global last_phone_seen
@@ -1160,7 +1201,7 @@ class Handler(BaseHTTPRequestHandler):
                         raise ValueError('Görev çalışma biçimini seç.')
                     if mode == 'gemini' and data.get('consent') is not True:
                         raise ValueError('Bu görevin metnini Gemini’ye göndermek için onay gerekli.')
-                    if mode == 'gemini':
+                    if mode == 'gemini' or data.get('request_id'):
                         saved = paid_requests.begin(db, data, 'Ajan görevi')
                         if saved is not None:
                             self.reply(200, saved)
@@ -1169,6 +1210,35 @@ class Handler(BaseHTTPRequestHandler):
                     if assigned_role and assigned_role not in ROLES:
                         raise ValueError('Bu ajan görev alamıyor.')
                     work = '' if self.phone_only or getattr(self, 'phone_session', False) else clean(data, 'work', 32, False)
+                    route = data.get('route') or ('agent' if assigned_role else 'meczup')
+                    if route not in ('meczup', 'room', 'agent'):
+                        raise ValueError('Görev verme yolunu seç.')
+                    if route == 'room':
+                        room = clean(data, 'room', 30)
+                        if room not in studio.ROOMS:
+                            raise ValueError('Odayı seç.')
+                        if work:
+                            _, _, agent, _ = company_ops.assignment(db, {**data, 'route': 'room'})
+                        else:
+                            agent = studio.ROOMS[room][0]
+                        assigned_role = {'Video Kurgucusu': 'Kurgu', 'Proje Yürütücüsü': 'Tasarı'}.get(agent, agent)
+                    elif route == 'meczup':
+                        assigned_role = None
+                    elif not assigned_role:
+                        raise ValueError('Ajanı seç.')
+                    company_job = clean(data, 'company_job', 32, False)
+                    if company_job:
+                        team = db.execute('SELECT * FROM company_jobs WHERE id=? AND work=?', (company_job, work)).fetchone()
+                        if not team or team['state'] not in ('Açık', 'Düzeltme istendi'):
+                            raise ValueError('Ajan çalışması için eserin açık ekip görevini seç.')
+                        studio.scope(db, dict(team))
+                        expected = {'Video Kurgucusu':'Kurgu', 'Proje Yürütücüsü':'Tasarı'}.get(team['agent'], team['agent'])
+                        if assigned_role != expected:
+                            raise ValueError('Ekip görevinin atanmış ajanını kullan.')
+                        opportunity_campaigns.guard_delivery(db, team, {'action':'start'}, asset_root())
+                        if db.execute("SELECT 1 FROM company_task_links l JOIN tasks t ON t.id=l.task WHERE l.job=? "
+                                      "AND t.state IN ('Kuyrukta','Çalışıyor','Onay bekliyor')", (company_job,)).fetchone():
+                            raise ValueError('Bu ekip görevinin mevcut ajan çalışmasını tamamla veya gözden geçir.')
                     if work:
                         project = studio.work_row(db, work)
                         if assigned_role:
@@ -1177,8 +1247,8 @@ class Handler(BaseHTTPRequestHandler):
                             if room not in json.loads(project['rooms']):
                                 raise ValueError('Eserin ilgili odaya erişimini aç.')
                     task_id = new_task(db, clean(data, 'title', 90), clean(data, 'brief', 4000),
-                                       mode, assigned_role=assigned_role, work=work)
-                    if mode == 'gemini':
+                                       mode, assigned_role=assigned_role, work=work, route=route, company_job=company_job)
+                    if mode == 'gemini' or data.get('request_id'):
                         paid_requests.finish(db, data['request_id'], {'id': task_id})
                 else:
                     task_id = clean(data, 'id', 32)
@@ -1211,7 +1281,7 @@ class Handler(BaseHTTPRequestHandler):
                                 add_event(db, task_id, 'Meczup', 'Sen', f'{count} tamamlanmış adım devralındı.')
             WAKE.set()
             self.reply(200, {'id': task_id})
-        except (ValueError, UnicodeError):
+        except (ValueError, UnicodeError, RuntimeError):
             self.reply(400, {'error': 'Alanları ve varsa Gemini gönderim onayını kontrol et.'})
 
 

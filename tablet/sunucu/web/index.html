@@ -73,7 +73,7 @@
     </nav>
     <div class="overview" id="overview">
    <section class="panel map" aria-labelledby="map-title">
-    <div class="section-head"><h2 id="map-title">Çalışma odaları</h2><button id="back-to-rooms" class="quiet graph-back" type="button" hidden>← Tüm odalar</button><button id="room-chat" class="quiet" type="button" hidden>Odayla konuş</button><button id="room-marketing" class="quiet" type="button" hidden>Kampanyalar</button><button id="room-analysis" class="quiet" type="button" hidden>Performans</button><button id="room-ledger" class="quiet" type="button" hidden>Eser muhasebesi</button><span class="live-total" id="active">0 etkin görev</span></div>
+    <div class="section-head"><h2 id="map-title">Çalışma odaları</h2><button id="back-to-rooms" class="quiet graph-back" type="button" hidden>← Tüm odalar</button><button id="assign-room" class="quiet" type="button" hidden>Odaya görev ver</button><button id="room-chat" class="quiet" type="button" hidden>Odayla konuş</button><button id="room-marketing" class="quiet" type="button" hidden>Kampanyalar</button><button id="room-analysis" class="quiet" type="button" hidden>Performans</button><button id="room-ledger" class="quiet" type="button" hidden>Eser muhasebesi</button><span class="live-total" id="active">0 etkin görev</span></div>
     <div id="room-graph" class="room-graph" aria-label="Atölye bağlantıları">
      <svg id="graph-links" viewBox="0 0 720 460" preserveAspectRatio="none" aria-hidden="true"></svg>
      <button id="graph-hub" class="graph-node graph-hub" type="button" aria-label="Meczup"><span class="graph-signature" aria-hidden="true">Meczup</span></button>
@@ -113,9 +113,9 @@
      <label for="brief">Talimat</label><textarea id="brief" rows="5" maxlength="4000" required placeholder="Ne yapılmasını istiyorsun?"></textarea>
      <div id="mode-row"><label for="mode">Çalışma biçimi</label><select id="mode"><option value="demo">Yerel demo · örnek ajan yanıtları</option><option id="gemini-option" value="gemini" disabled>Gemini · anahtar bekleniyor</option></select></div>
      <p id="demo-label" class="sub" hidden>Yerel demo</p>
+     <label id="task-work-label" for="task-work">Eser</label><select id="task-work"><option value="">Genel görev</option></select>
      <div id="consent-area" class="consent" hidden>
       <p id="model-info"></p>
-      <label id="task-work-label" for="task-work">Eser</label><select id="task-work"><option value="">Genel görev</option></select>
       <p>Bu görevin API maliyeti önceden bilinmiyor; kayıtlı bütçe sınırları uygulanır.</p>
       <label><input id="consent" type="checkbox"> Bu başlığın, talimatın ve bu görevde üretilen ajan notlarının Gemini’ye gönderilmesini ve gösterilen maliyet durumunu onaylıyorum.</label>
      </div>

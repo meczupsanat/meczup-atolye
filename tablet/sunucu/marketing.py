@@ -91,6 +91,9 @@ def change(db, data):
         previous, following = transitions[action]
         if row['status'] != previous:
             raise ValueError('Kampanya durumu değişti. Kartı yeniden aç.')
+        if action == 'approve':
+            import opportunity_campaigns
+            opportunity_campaigns.require_plan_review(db, entry)
         db.execute('UPDATE campaigns SET status=? WHERE id=?', (following, entry))
         event(db, entry, following)
         return
@@ -125,4 +128,9 @@ def listing(db):
         record['events'] = history.get(record['id'], [])
         record['revenue'] = sum(item['amount'] for item in record['events'] if item['kind'] == 'Gelir kaydı')
         record['spent'] = sum(item['amount'] for item in record['events']) - record['revenue']
+        import opportunity_campaigns
+        link = db.execute('SELECT job FROM opportunity_campaigns WHERE campaign=?', (record['id'],)).fetchone()
+        record['opportunity'] = opportunity_campaigns.job_context(db, link[0]) if link else None
+        record['learnings'] = [item for item in opportunity_campaigns.work_context(db, record['work'])['learnings']
+                               if item['campaign'] == record['id']] if link else []
     return {'entries': records, 'areas': AREAS}

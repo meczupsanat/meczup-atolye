@@ -32,3 +32,24 @@ Bu iki yeni zincir bu teslimde uygulanmadı. Canlı al-sat, kesintisiz servis, C
 GPT ve ihtiyaca göre MCP sonraki aşamalardır.
 
 [Durum, kanıt ve öncelikler](docs/DURUM_RAPORU.md) · [Kurtarma kılavuzu](tablet/URETIM_DOGRULAMA.md)
+
+
+## 15 Kasım 2026 — fırsattan kampanyaya
+
+0.56-test.1 MatePad'de açıldı ve telefon paneli bağlandı (kullanıcı doğrulaması).
+Eşik ve Lyria cihaz sınamaları bekliyor. Yeni dalın tabanı PR #1 `59dbaeb`;
+PR #1 değiştirilmeden açık tutulur. Bu turda yeni APK/sürüm artışı yok.
+
+Öncelik, açık devir dosyası bütünlüğü kontrolü ve Eşik fırsat kartı → kampanya
+zinciridir. Kullanıcı tarafından girilen kaynak/sinyal kapsamı, eser ve onaylı
+ses sürümü sabitlenir. Analiz, Pazarlama, Kurgu ve Sosyal Medya mevcut ekip
+kayıtlarında ilerler; kitle/görsel hazırlığı bağımsızdır. Kaynak metinleri veya
+plan onayı üretim, reklam harcaması ya da yayın yetkisi vermez. Üç talimat yolu
+eser seçildiğinde ortak ekip kaydına bağlanır; ajan metin onayı ekip teslimini
+onaylamaz. Sonuç ve çıkarım esere bağlı saklanıp sonraki brifte seçilebilir.
+
+Düzenli kaynak takibi, telefondan ekip onayı ve finansın resmî olay → kaynaklı
+analiz → kalıcı bildirim akışı sonraki sıradadır. Atölye açıkken yerel takip
+kararı korunur. Gerçek reklam/emir/yayın ve kesintisiz servis bu turun dışındadır.
+
+[Uygulanan akış ve deneme sırası](tablet/FIRSATTAN_KAMPANYAYA.md).

@@ -1,9 +1,9 @@
 # Meczup Atölye — v55 üzerine kapsam ve doğrulama raporu
 
-İnceleme tarihi: **14 Kasım 2026**. Taban: `main`, `2725c96293a5f14033eadcdcb2a39a419f7fe629`.
-İnceleme dalı: [`codex/v55-uretim-guvencesi`](https://github.com/meczupsanat/meczup-atolye/tree/codex/v55-uretim-guvencesi).
+İnceleme tarihi: **15 Kasım 2026**. Taban: `main`, `2725c96293a5f14033eadcdcb2a39a419f7fe629`.
+İlk inceleme: [PR #1](https://github.com/meczupsanat/meczup-atolye/pull/1), `59dbaeb`. Güncel geliştirme: [`codex/esik-firsat-kampanya`](https://github.com/meczupsanat/meczup-atolye/tree/codex/esik-firsat-kampanya), bu commit üzerine ayrı dal; PR #1 açık kalır.
 
-Bu teslim, mevcut İş Akışı yamasını kayda alır; ücretli çıktının kaybolması, Eşik'in sonuç yükleme bağlantısı ve Lyria'da aynı isteğin iki üretime dönüşmesi sorunlarını düzeltir. Finans ve proaktif içerik için yeni otomatik akış geliştirilmedi. İlk takip sürümü, karar gereği Atölye açıkken yerel sunucuda çalışacak; kalıcı uygulama içi kartlar kullanacak.
+Bu teslim, mevcut İş Akışı yamasını kayda alır; ücretli çıktının kaybolması, Eşik'in sonuç yükleme bağlantısı ve Lyria'da aynı isteğin iki üretime dönüşmesi sorunlarını düzeltir. 15 Kasım ekinde fırsat kartından Eşik kampanyası, ekip devri ve esere bağlı sonuç/çıkarım zinciri eklendi. Finans ve düzenli trend taraması sonraki aşamada. İlk takip sürümü, karar gereği Atölye açıkken yerel sunucuda çalışacak; kalıcı uygulama içi kartlar kullanacak.
 
 ## Kanıtın sınırı
 
@@ -36,7 +36,7 @@ Uygulama ayrıntıları: [üretim sonucu yaşam döngüsü](../tablet/sunucu/pro
 | Eser, oda ve ajan erişimi | Çalışıyor | `workspace_tools.project/scope`, eser kimliği ve oda seçimini doğrular; görev ve dosya işlemleri esere bağlanır. Yeni HTTP testleri farklı eser/işlem hedefini reddeder. |
 | Görev → teslim → denetim → onay → devir | Çalışıyor | `company_ops`, `delivery_review`: teslim sürümü, kaynak ebeveyn sürümü ve dosya özeti saklanır. Ölçütlü teslim denetimden geçmeden onaylanamaz. İki Eşik testi doğru dosyayı sonraki odaya aktarır. |
 | İşlem bazında hata ve yeniden deneme | Çalışıyor | `workflow_operations`, `test_workflow_operations`: hata adı/nedeni/son çıktı, denemeye özel onay, sıra, eşzamanlılık ve ZIP korunması. Dış araçların çalıştırılması elle, yerel deneme otomatik. |
-| Tek talimattan uzmanların işi kendiliğinden yürütmesi | Kısmen var | `atolye.new_task/process/worker` ajan metin görevlerini yürütür. `company_ops.make_job` ise ayrı ekip kaydı açar; bu kaydı ajana otomatik çalıştıran köprü yok. Sohbetten teslim kaydı/dosyalama kullanıcıyla ilerler. |
+| Tek talimattan uzmanların işi kendiliğinden yürütmesi | Kısmen var | `atolye.new_task/process/worker` ajan metin görevlerini yürütür. Eserli talimatlar `company_task_links` ile ekip kayıtlarına bağlanır; ekip kartından açık onayla mevcut göreve ajan metin çalışması başlatılabilir. Üç giriş yolu/atama/kaynak aynı kartta görünür. Ajan sonucunun otomatik medya üretimi veya denetlenmiş teslim sayılması yok. |
 | Tüm ajanların görev alması | Çalışıyor | `test_work_reporting.test_registered_roles_all_run_through_demo_worker` kayıtlı rolleri yerel işçiden geçirir. Bu, gerçek uzmanlık kalitesini veya dosya analizi yapıldığını kanıtlamaz. |
 | Onaylı yöntemler ve uzman kalitesi | Kısmen var | `agent_evaluation` örnek, sürüm, değerlendirme ve puan kaydeder. Sabit gerçek eser örnekleriyle uzman bazında kalite kabul seti ve otomatik yöntem terfisi tamamlanmış değil. |
 | Dosyalar ve oda klasörleri | Kısmen var | `room_files`: veri kökünde `Odalar/Oda/Ajan veya Oda ortak/Kaynaklar-Taslaklar-Teslimler-Yöntemler`; kalıcı asıl dosya `eser-dosyalari/kimlik`. Üretim sonuçları klasörlenir. Tüm ajan görev çıktılarının otomatik eser/teslim dosyasına dönüşmesi yok. |
@@ -53,11 +53,11 @@ Uygulama ayrıntıları: [üretim sonucu yaşam döngüsü](../tablet/sunucu/pro
 | Gerçek platform teslimi | Doğrulama gerekiyor | `social_posts`, `youtube_test`, `x_media`: YouTube özel yükleme, Instagram Reels, TikTok gelen kutusu taslağı ve X kod yolları var. Bu teslim gerçek hesap bağlantısı, yetki ve yayın doğrulaması yapmadı. |
 | Yayından öğrenme | Kısmen var | `work_reporting`: bağlı YouTube kanalından ölçüm ve isteğe bağlı günlük takip; ölçüm kaydı aynı dönem için güncellenir. Sonucun otomatik kampanya/içerik önerisine dönüşmesi eksik. `test_work_reporting`. |
 | Google raporları ve Gmail | Kısmen var | `google_reports`: Search Console, Ads, AdSense ve en çok beş Gmail ileti önizlemesi sorgulanır. Uygun OAuth kapsamı kullanıcıdan gelir; sonuç metni sohbet taslağına taşınabilir. Ortak sürekli rapor kaydı, otomatik yorum ve e-posta gönderimi yok. |
-| Proaktif fırsat önerileri | Kısmen var | `opportunities`: kaynak, tarih, son tarih, not, arşiv ve `(başlık,url)` güncellemesi var. `test_capability_records` kaydı doğrular. Proje/sorumlu oda/öneri taslağı/göreve çevir bağlantısı ve düzenli fırsat tarayıcıları eksik. |
-| Takvim, özel gün ve yıldönümü içerikleri | Eksik | Yayın tekrarları var; özel olay takvimi → önceden içerik önerisi → görev/taslak zinciri yok. |
+| Proaktif fırsat önerileri | Kısmen var | `opportunities`: kaynak, tarih, son tarih, not, arşiv ve `(başlık,url)` güncellemesi var. `test_capability_records` kaydı doğrular. 15 Kasım: eser, oda, uygunluk, öneri, sinyal kapsamı ve tekil kampanya görevi bağlantısı eklendi. `test_opportunity_campaigns` (11 test), `opportunity_campaign_browser.cjs`. Düzenli kaynak tarayıcıları eksik. |
+| Takvim, özel gün ve yıldönümü içerikleri | Kısmen var | Kısmen var: kullanıcı tarafından girilen tarihli olay kartı → kampanya/görev/taslak zinciri var. Özel gün takvimi, önceden tarama ve hatırlatma yok. |
 | Kaynak tarama ve bildirim | Kısmen var | `research_worker` açıkça etkinleştirilen Fed kaynağını yaklaşık 30 dakikada tarar; `feed_watch` son on kaydı ve hatayı saklar. Kalıcı tekil olay/bildirim arşivi yok. `test_fed_snapshot_survives_source_error` hata durumunda son verinin korunduğunu gösterir. |
-| Genel görev listesinde tamamlanan ajan adımları | Eksik | `/api/atolye` görev listesi `steps` döndürmüyor; `task_details` ve odaklanmış görev kartı döndürüyor. Kullanıcı liste kartında tamamlanan adım ayrıntılarını göremiyor. |
-| Telefonda ajan görevi ve yayın onayı | Doğrulama gerekiyor | `PhoneHandler` ve telefon sekmeleri var. Kullanıcının önceki cihaz denemesi olumlu; yeni değişikliklerle MatePad/telefon kontrolü bekliyor. |
+| Genel görev listesinde tamamlanan ajan adımları | Çalışıyor | Ana cihaz `/api/atolye` listesinde `steps` ve bağlı ekip kayıtları döner; `taskCard` bunları gösterir. Telefonun sade listesi korunur. `test_three_task_entry_paths_share_team_and_agent_records_and_preserve_assignment`. |
+| Telefonda ajan görevi ve yayın onayı | Doğrulama gerekiyor | `PhoneHandler` ve telefon sekmeleri var. Kullanıcı 0.56-test.1 açılışını ve telefon eşleştirmesini doğruladı. Eşik, Lyria ve yeni kampanya dalının cihaz kontrolleri bekliyor. |
 | Telefonda ekip teslimi onayı | Eksik | `PhoneHandler` ve `workspace_access` ekip uçlarını açmıyor. Ekip denetim/teslim onayı ana cihazdan yapılıyor. Ajan görevi onayı bu onayın yerine geçmiyor. |
 | Claude, GPT, MCP ve mağaza dağıtımı | İleriye bırakıldı | Google ile ilerleme kararı korunuyor. MCP bağlayıcısı, başka model sağlayıcısı veya mağaza paketi eklenmedi. |
 
@@ -100,11 +100,11 @@ Bir webhook gelmediğinde Atölye yalnız kendi logundan o alarmın hiç oluşma
 
 ## Proaktif içerik ve veri sınırları
 
-- **Eksik:** trend/takvim olayı → Meczup'a uygun öneri → görev → başlık/metin/görsel brief → onay zinciri. Mevcut fırsat arşivinden tek işlemle görev açma yok.
+- **Çalışıyor (yerel):** örnek trend/takvim kartı → uygunluk/kapsam → tekil kampanya görevi → Analiz/Pazarlama/Kurgu/Sosyal Medya → ayrı yayın taslağı onayı. `opportunity_campaigns`, `test_opportunity_campaigns`, yeni Chromium testi. Gerçek trend keşfi ve gerçek medya üretimi otomatik değildir.
 - **Eksik:** odaların takip kaynakları, tetikleme koşulları, bildirim eşiği, sorumlu oda ve son tarih hatırlatmaları. Aynı gelişmenin farklı başlıklarla tekrar bildirilmesini önleyen ortak kaynak kimliği yok.
 - **Kısmen var:** YouTube'un bağlı kanala ait performans ölçümleri. **Eksik:** YouTube trend bağlayıcısı. `mostPopular` müzik, film ve oyun listeleriyle sınırlı; genel Türkiye, edebiyat veya Reels trendi gibi sunulmayacak. [YouTube resmî kapsamı](https://developers.google.com/youtube/data/guides/implementation/videos)
 - **Doğrulama gerekiyor:** Instagram keşif/etiket erişiminin hesap, API çeşidi ve uygulama izinlerine bağlı kapsamı. Bu incelemede Meta'nın [resmî etiket belgesine](https://developers.facebook.com/docs/instagram-platform/instagram-api-with-facebook-login/hashtag-search) erişim 429 verdi; kesin güncel kota doğrulanmış sayılmadı. Kodda genel trend/etiket tarayıcısı yok.
-- İlk proaktif içerik dilimi için kullanıcı tarafından girilmiş özel gün/takvim verisi seçilecek; kaynak, tarih, Meczup'a uygunluk gerekçesi, proje ve sorumlu oda kalıcı kartta tutulacak. Bu teslim yalnız bağımlılığı ve önceliği kaydeder.
+- İlk proaktif içerik dilimi için kullanıcı tarafından girilmiş özel gün/takvim verisi seçilecek; kaynak, tarih, Meczup'a uygunluk gerekçesi, proje ve sorumlu oda kalıcı kartta tutulacak. Karttan kampanya görevi ve onay zinciri bu dalda uygulandı; düzenli takip henüz uygulanmadı.
 
 ## Kullanıcı etkisine göre kalan sıra
 
@@ -112,22 +112,22 @@ Bir webhook gelmediğinde Atölye yalnız kendi logundan o alarmın hiç oluşma
 | --- | --- | --- |
 | Giderildi | Son incelemede ücretli sohbet/öneri/görev tekrarları ve iki işçinin aynı görevi alması engellendi. Maliyet hesaplanamayan metin çağrıları bunu açıkça gösterir. | `paid_requests`, `atolye.worker`, `test_final_review`; aynı kimlikte aynı sonuç, farklı içerikte ret, belirsizde otomatik tekrar yok. |
 | P1 | Gerçek sağlayıcı sonucu ve harcama mutabakatı yok; kullanıcı tahmin ile gerçekleşeni elle karşılaştırıyor. | `production`, `model_usage`; hesap erişimi ve sağlayıcı iş/harcama API'si doğrulaması. |
-| P2 | Ekip görevi ajanın yürüttüğü işe otomatik bağlanmıyor; kullanıcı sonraki adımı tekrar tarif ediyor. | `company_ops.make_job` ile `atolye.worker` ayrı; kapsamlı bağlam/gönderim ve maliyet onayları korunarak köprü kurulmalı. |
-| P2 | Genel görev listesi tamamlanan ajan adımlarını göstermiyor; telefonda ekip teslimi onayı yok. | `Handler.do_GET('/api/atolye')`, `task_details`, `workspace_access`, `PhoneHandler`; salt okunur özet ve sürüme bağlı ayrı ekip onay yüzeyi. |
+| Kısmen giderildi | Üç görev yolu ve mevcut ekip kaydına açık onayla ajan metin çalışması bağlandı. Otomatik medya yürütmesi/dosyalama hâlâ yok. | `company_task_links`, `new_task`, ekip kartı; metin sonucu ekip teslimi/onayı yerine geçmez. |
+| P2 | Liste adımları düzeltildi; telefonda ekip teslimi onayı hâlâ yok. | `Handler.do_GET('/api/atolye')`, `task_details`, `workspace_access`, `PhoneHandler`; salt okunur özet ve sürüme bağlı ayrı ekip onay yüzeyi. |
 | P2 | Fed son durum listesi kalıcı gelişme arşivi ve analiz kartı üretmiyor; kullanıcı gelişmenin önemini elle ayıklıyor. | `feed_watch`, `research_worker`; tekil olay kimliği, yayın tarihi/son başarılı çekim ayrımı, kalıcı bildirim ve onaylı analiz işi. |
-| P2 | Fırsat kaydı göreve/taslağa dönüşmüyor; düzenli içerik fırsatları kaçabiliyor. | `opportunities.change`, `showOpportunities`; ortak olay kartı, oda/proje ilişkilendirme ve görev açma. |
+| Kısmen giderildi | Fırsat → Eşik kampanyası/görev/taslak/çıkarım tamamlandı. Düzenli kaynak taraması olmadığı için yeni fırsatları kullanıcı giriyor. | `opportunities`, `opportunity_campaigns`, kaynaklı kartların tekilleştirilmesi; sonraki dilimde yerel zamanlayıcı ve kaynak adaptörleri. |
 | P2 | Daha ucuz Flow alternatifi süre/adet/sağlayıcıyla filtreleniyor; çözünürlük ve kalite eşdeğerliği otomatik denetlenmiyor. | `productionCard`; seçeneklerin hangi kalite koşuluyla daha uygun olduğu ayrıca gösterilmeli. |
 | P3 | Finans araştırması veri sağlayıcıları, temel analiz, strateji sürümleri, fiyat kayması ve deneme hesabı entegrasyonu eksik. | `paper_portfolio`, `workspace_tools.backtest`; makro olay kaydı → veri katmanı → senaryo → sürümlü test → sağlayıcı deneme hesabı sırası. |
 | P3 | Kaynak/çıktı dosyalarının tüm görev/teslim bağları ve otomatik ajan dosyalaması tek yerde görünmüyor. | `assets`, `company_deliveries`, `room_files`, işlem/üretim tabloları; ortak ilişki görünümü. |
 | P3 | Tek klasörle her işletim sisteminde çalışacak masaüstü paketi yok; bağımlılık kurulumu kullanıcıya kalıyor. | Başlatıcılar Python ister; taşınabilir çalışma verisiyle uygulama dağıtımı ayrı paketlenmeli. |
 
-Bu sıra önce çıktı kaybını ve mükerrer üretimi giderir. Ardından Eşik bağlantıları, finans olay kartı ve içerik fırsat kartı gelir. Canlı al-sat veya yeni model sağlayıcısı bu sırayı öne geçirmez.
+Çıktı koruması, mükerrer istek ve Eşik fırsat/kampanya bağlantıları uygulandı. Sırada telefon ekip onayı, yerel kaynak takibi ve finans olay kartı var. Canlı al-sat veya yeni model sağlayıcısı bu sırayı öne geçirmez.
 
 ## Cihazlar, taşıma ve paylaşım
 
 | Hedef | Gerçek mevcut yol | Durum ve kontrol |
 | --- | --- | --- |
-| Android tablet | Chaquopy ile Python sunucusu ve WebView; APK kılavuzu kişisel ChatGPT Kitaplığı bağlantısı veriyor. | Doğrulama gerekiyor. Bu dal için kod 56 / `0.56-test.1` imzasız release APK derlendi. v55 üzerine kurulumdan önce mevcut anahtarla ayrıca imzalanmalı; cihaz testi bekliyor. |
+| Android tablet | Chaquopy ile Python sunucusu ve WebView; APK kılavuzu kişisel ChatGPT Kitaplığı bağlantısı veriyor. | Doğrulama gerekiyor. PR #1 için kod 56 / `0.56-test.1` imzasız release APK derlendi. Yeni kampanya dalı henüz paketlenmedi. v55 üzerine kurulumdan önce mevcut anahtarla ayrıca imzalanmalı; kullanıcı açılışı doğruladı. Eşik/Lyria ve yeni kampanya dalının cihaz testi bekliyor. |
 | MatePad yerleşimi | Oda haritası, kayar Bugün/Ayarlar, alttaki konuş/İş Akışı/Notlar kodda var. | Doğrulama gerekiyor. Yatay ekran, taşınan düğmeler, klavye, dosya seçici ve arka plan davranışı cihazda sınanmalı. |
 | Windows, macOS, Linux | Kaynak ZIP'i ve Python 3.10+ ile `tablet/baslat.cmd` veya `sh tablet/baslat.sh`. | Kısmen var. Hazır EXE/DMG veya Python içeren paket yok; bu ortamda üç işletim sistemi testi yapılmadı. |
 | Android/iPhone/HarmonyOS telefon | Aynı ağda eşleştirilmiş tarayıcı paneli; ayrı telefon APK'sı yok. | Doğrulama gerekiyor. Gerçek tarayıcı, yeni eşleştirme ve oturum iptali kontrolü bekliyor. |
@@ -160,11 +160,12 @@ Bu dalda değişen dosyalar:
 ```sh
 python -m unittest discover -s test -v
 node test/workflow_operations_browser.cjs
+node test/opportunity_campaign_browser.cjs
 ```
 
 İkinci komut Playwright ve Chromium ister; `CHROMIUM_PATH` değişkeniyle Chromium yolu seçilebilir. Tarayıcı testi gerçek kart/form kodunu sahte API ile çalıştırır. Donanım ve hesap doğrulaması yerine geçmez.
 
-Yeni testler: `test_generation_safety.py` (13), `test_capability_records.py` (4). Önceki İş Akışı testleri (6) ve tabanın 15 testiyle ilk teslimde toplam **38**. Son incelemede `test_final_review.py` içindeki sekiz risk testiyle toplam **46**. Üretim testi aynı sonucu tekrar yüklemenin mevcut dosyayı döndürmesini, farklı içeriğin reddedilmesini de doğrular.
+Yeni testler: `test_generation_safety.py` (13), `test_capability_records.py` (4). Önceki İş Akışı testleri (6) ve tabanın 15 testiyle ilk teslimde toplam **38**. Son incelemede `test_final_review.py` içindeki sekiz risk testiyle toplam **46**. 15 Kasım kampanya testlerinin 11 ek testiyle güncel toplam **57/57 geçti**. İki Chromium betiği geçti. Üretim testi aynı sonucu tekrar yüklemenin mevcut dosyayı döndürmesini, farklı içeriğin reddedilmesini de doğrular.
 
 Resmî erişim araştırması: [Lyria ve fiyatlandırma](https://aistudio.google.com/docs/pricing#lyria-3), [Fed kaynakları](https://www.federalreserve.gov/feeds/feeds.htm), [ECB kaynakları](https://www.ecb.europa.eu/home/html/rss.en.html), [TCMB EVDS](https://evds3.tcmb.gov.tr/hakkinda), [Coinbase fiyat uç noktası](https://docs.cdp.coinbase.com/api-reference/exchange-api/rest-api/products/get-product-ticker). Bu belgelerin varlığı hesap veya canlı bağlantı testinin geçtiği anlamına gelmez.
 
@@ -172,4 +173,50 @@ Resmî erişim araştırması: [Lyria ve fiyatlandırma](https://aistudio.google
 
 Ücretli sohbet/öneri/görev tekrarları için `paid_requests` eklendi; görev alımı atomik hale getirildi. Android/POSIX dosya yeniden adlandırması dizin eşitlemesiyle kalıcılaştırılır. Eski sürüm onayı ve bekleyen sonucun yeni teslimi değiştirmesi yeni regresyon testinde reddedilir. Tarayıcı testi, taşıma hatası sonrası görev formunun aynı istek kimliğini koruduğunu da doğrular.
 
-İmzasız APK kodu 56, adı `0.56-test.1`, paket kimliği `sanat.meczup.atolye`. [Kısa MatePad listesi](../tablet/MATEPAD_TEST.md). APK imzalama ayrı yapılacak; PR açık kalır.
+PR #1 teslimindeki imzasız APK kodu 56, adı `0.56-test.1`, paket kimliği `sanat.meczup.atolye`. İmzalama ayrı teslim kararıydı. Kullanıcı bu sürümün MatePad’de açıldığını ve telefonun bağlandığını doğruladı; Eşik/Lyria cihaz testleri bekliyor. Yeni dalın cihaz listesi: [Fırsattan kampanyaya](../tablet/FIRSATTAN_KAMPANYAYA.md).
+
+
+## 15 Kasım: Eşik kampanya geliştirmesi
+
+**Çalışıyor (deneme verisiyle):** fırsat kaynağı/tarihi/kapsamı, eser ve onaylı ses
+v2/aralığı tekil kampanya kaydına taşınır. Kitle araştırması ve görsel fikir
+bağımsız ekip görevleridir. Analiz → Pazarlama → Kurgu → Sosyal Medya teslimleri
+bağımsız denetim ve gerekli kullanıcı onaylarıyla ilerler. Pazarlama brifi
+hipotez/kitle/açılış/organik öneri/ölçüt/hedef/üretim maliyeti ve isteğe bağlı
+reklam bütçesi/durdurma koşulunu tutar. Değişen brif eski plan onayını sıfırlar.
+Sonuç/çıkarım aynı esere bağlı kalır ve sonraki brifte seçilebilir; veri yokluğu
+sayıya veya başarı iddiasına dönüşmez. Bu, yeni bir medya/reklam çalıştırıcısı
+değildir; kullanıcı ve ajan metin çalışmaları mevcut teslim mekanizmasını kullanır.
+
+**Kritik düzeltme:** onay sonrası dosya değişmişse elle ekip devri artık
+reddedilir (`company_ops.delivery_action`). Regresyon, kontrol kaldırıldığında
+başarısız oldu ve geri konunca geçti. Kaynak içindeki “hemen yayınla” metni,
+fazladan gönderilen `confirmed/consent/action` alanları veya paralel görevin elle
+devri kampanya onaylarını atlatamaz. İstek tekrarı ikinci kampanya veya aynı açık
+ekip için ikinci ajan çalışması açamaz. Eski ücretli üretim/kurtarma testleri de
+geçmeye devam eder; gerçek kredi/emir/yayın veya özel eser aktarımı yapılmadı.
+
+Değişen dosyalar: sunucuda `opportunity_campaigns.py` (yeni), `opportunities.py`,
+`marketing.py`, `company_ops.py`, `delivery_review.py`, `atolye.py`; arayüzde
+`calisma.js`, `pazarlama.js`, `atolye.js`, `index.html`; testlerde
+`test_opportunity_campaigns.py` ve `opportunity_campaign_browser.cjs` (yeni),
+`workflow_operations_browser.cjs` (form kapsamı güncellemesi); belgelerde bu
+rapor, `KARARLAR.md` ve `tablet/FIRSATTAN_KAMPANYAYA.md`.
+
+**Açık bulgular ve kullanıcı etkisi:**
+
+| Konum | Durum / etki | Sonraki adım |
+| --- | --- | --- |
+| `atolye.PhoneHandler/workspace_access` | Eksik: telefon eşleşir fakat ekip denetimi/teslim onayı ana cihaz ister. | Görev/yayın onayından ayrı, sürüme bağlı telefon ekip onayı. |
+| `opportunities`, `research_worker`, `feed_watch` | Kısmen var: kartlar kalıcı ve göreve dönüşüyor; düzenli trend/özel gün keşfi ve kalıcı Fed analiz bildirimi yok. Kullanıcı fırsatı/gelişmeyi kendisi ekler. | Atölye açıkken kaynak adaptörü → tekil olay → kalıcı kart; finans için resmî olay/kanıtlı değerlendirme. |
+| `work_reporting.youtube_video`, `opportunity_campaigns.save_result` | Doğrulama gerekiyor: mevcut rapor geçiş anında izleyici tutunmasını sağlamaz. Hipotez için veri yokluğu açık kaydedilir; kaynaklı manuel ölçüm girilebilir. | Gerçek hesap izinleri ve uygun Analytics sorgusu doğrulansın. |
+| `company_ops` / `atolye.process` | Kısmen var: bağlı ajan metin sonucu kalıcı, ama video/altyazı üretimi ve sonuçtan otomatik teslim yok. Kullanıcı gerçek medya çıktısını ekler. | Onaylı üretim çalıştırıcısı; mevcut sonuç/istek kimliği güvenceleri korunarak. |
+| `delivery_review.review` | Kısmen var: farklı denetçi adı ve ölçüt başına bulgu zorunlu; ayrı kimlik ve uzman bağımsızlığı doğrulanmıyor. | Kullanıcı denetçisi yaklaşımı; çok kullanıcı kimliği ürün kararı sonrasında. |
+| `opportunity_campaigns.seconds` | Doğrulama gerekiyor: sayı/aralık sırası kontrol edilir; dosyanın gerçek süresi otomatik çözümlenmez. Yanlış aralığı denetçi/dinleme kontrolü bulmalı. | Yerel medya üstverisi okuma; ek Android bağımlılığı değerlendirmesi. |
+| `paper_portfolio`, `workspace_tools.backtest` | Yol haritası: finans verileri, karşı tez, strateji sürümü, ayrı kayma ve broker deneme hesabı henüz yok. | Resmî olay → kayıt/bildirim, sonra veri/strateji/test; canlı robot daha sonra. |
+| `production`, `music_generation` | Doğrulama gerekiyor: sağlayıcı sözleşmesi, gerçek maliyet mutabakatı ve Eşik/Lyria cihaz senaryoları bekliyor. | Gerçek hesap ve cihaz için ayrı doğrulama; bu turda harcama yok. |
+
+[Akış, API kullanımı ve MatePad deneme sırası](../tablet/FIRSATTAN_KAMPANYAYA.md).
+Kullanıcının **0.56-test.1 MatePad açılışı ve telefon paneli bağlantısı** doğrulandı;
+Eşik/Lyria akışı ve bu yeni dal henüz cihazda doğrulanmadı. Android sürümü bu turda
+değiştirilmedi, yeni APK derlenmedi.

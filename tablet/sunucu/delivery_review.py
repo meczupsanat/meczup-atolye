@@ -55,6 +55,9 @@ def details(db, job_row, versions):
             'SELECT * FROM delivery_claims WHERE job=? AND version=? ORDER BY created', scope))
         review = db.execute('SELECT * FROM delivery_reviews WHERE job=? AND version=?', scope).fetchone()
         version['review'] = dict(review) if review else None
+        if review:
+            checks = db.execute('SELECT content FROM campaign_review_checks WHERE job=? AND version=?', scope).fetchone()
+            version['review']['criteria_checks'] = json.loads(checks[0]) if checks else {}
         version['checks'] = source_checks(version['claims'])
         version['suggestions'] = studio.rows(db.execute(
             'SELECT fingerprint,model,state,answer,elapsed_ms,created FROM delivery_review_suggestions '
@@ -141,6 +144,8 @@ def review(db, data):
     findings = source_checks(claims)['findings']
     if verdict == 'Geçti' and findings:
         raise ValueError(findings[0]['problem'])
+    import opportunity_campaigns
+    opportunity_campaigns.record_review_checks(db, job['id'], version, data)
     db.execute('INSERT INTO delivery_reviews VALUES (?,?,?,?,?,?)',
                (*scope, reviewer, verdict, note, studio.stamp()))
     return job, version, verdict
