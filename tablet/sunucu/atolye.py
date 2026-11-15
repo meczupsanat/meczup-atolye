@@ -84,6 +84,7 @@ STUDIO_GET.add('/api/ajan-uzmanlasma')
 STUDIO_POST.update(('/api/muzik-onizle', '/api/muzik-kurtar', '/api/uretim-sonuc-bagla'))
 STUDIO_POST.update(('/api/firsat-gorev', '/api/kampanya-brief', '/api/kampanya-sonuc'))
 STUDIO_POST.update(('/api/ajan-uzmanlasma-oner', '/api/ajan-uzmanlasma-onay', '/api/gorev-onizle'))
+STUDIO_POST.add('/api/ajan-kurgu01')
 PHONE_TEAM_READ = {'/api/telefon-teslimler','/api/telefon-teslim','/api/telefon-teslim-dosya'}
 PHONE_TEAM_POST = {'/api/telefon-teslim-karar'}
 STUDIO_GET.update(PHONE_TEAM_READ - {'/api/telefon-teslim-dosya'})
@@ -1055,6 +1056,8 @@ class Handler(BaseHTTPRequestHandler):
                 return result
             if path == '/api/ajan-ornek':
                 return agent_evaluation.create_case(db, data)
+            if path == '/api/ajan-kurgu01':
+                return agent_evaluation.kurgu_audio.run(db, data, asset_root())
             if path == '/api/ajan-puanla':
                 return agent_evaluation.grade(db, data)
             if path == '/api/ajan-degerlendir':

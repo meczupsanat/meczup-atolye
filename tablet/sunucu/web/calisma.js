@@ -2065,7 +2065,7 @@ async function showCompany(project, assets, selectedJob = '') {
   money.append(saveCost.form);
   const audit = companyDetails('İşlem geçmişi');
   for (const item of status.events) audit.append(element('p', studioDate(item.created) + ' · ' + item.action + ' · ' + item.note));
-  panel.append(method, evaluationControls(work, status.evaluations, status.evaluation_models, refresh), money,
+  panel.append(method, evaluationControls(work, status.evaluations, status.evaluation_models, refresh, status.jobs), money,
     editorialControls(work, status, refresh), audit);
 }
 
@@ -2531,8 +2531,9 @@ function editorialControls(work, status, refresh) {
   return section;
 }
 
-function evaluationControls(work, cases, models, refresh) {
+function evaluationControls(work, cases, models, refresh, jobs = []) {
   const section = companyDetails('Ajan değerlendirmeleri');
+  section.append(kurguAudioControls(work, jobs, refresh));
   const {room, agent} = companyTarget(work, true);
   const title = studioControl('input', {required:true, maxLength:120});
   const input = studioControl('textarea', {required:true, maxLength:2500, rows:3});
@@ -2555,7 +2556,26 @@ function evaluationControls(work, cases, models, refresh) {
       const result = companyDetails(run.verdict + ' · ' + run.model + ' · Yöntem ' +
         (run.method_version ? 'v' + run.method_version : 'temel'));
       const duration = run.elapsed_ms == null ? '' : ' · ' + (run.elapsed_ms / 1000).toFixed(1) + ' sn';
-      result.append(element('p', studioDate(run.created) + duration), element('p', run.output));
+      result.append(element('p', studioDate(run.created) + duration));
+      if (!run.audio_evidence) result.append(element('p', run.output));
+      if (run.audio_evidence) {
+        const report = run.audio_evidence;
+        const proof = companyDetails('Ses okuma kanıtı ve sahne zaman çizelgesi');
+        proof.append(element('p', report.readable ? report.limitations : 'Ses okunamadı · ' + report.error));
+        const text = element('pre', run.output);
+        text.style.whiteSpace = 'pre-wrap';
+        text.style.overflowWrap = 'anywhere';
+        proof.append(text);
+        const raw = element('pre', JSON.stringify(report, null, 2));
+        raw.style.whiteSpace = 'pre-wrap';
+        raw.style.overflowWrap = 'anywhere';
+        const measurements = companyDetails('Ölçüm günlüğü ve kullanılan iş tanımı');
+        measurements.append(raw);
+        proof.append(measurements);
+        proof.append(studioButton('Kanıtı JSON olarak indir', () =>
+          downloadBlob(new Blob([JSON.stringify(report, null, 2)], {type:'application/json'}), 'KURGU-01-' + run.id + '.json')));
+        result.append(proof);
+      }
       if (run.verdict === 'Değerlendirme bekliyor') {
         const verdict = studioSelect(['Geçmedi', 'Kısmen geçti', 'Geçti'].map(label => [label, label]));
         const note = studioControl('textarea', {required:true, maxLength:1500, rows:2});
@@ -2593,6 +2613,37 @@ function evaluationControls(work, cases, models, refresh) {
     card.append(saveRun.form);
     section.append(card);
   }
+  return section;
+}
+
+function kurguAudioControls(work, jobs, refresh) {
+  const section = companyDetails('KURGU-01 · Sesinden sahne planı');
+  section.append(element('p', 'Yerel 16-bit PCM WAV okuması; kredi ve dış servis kullanılmaz. Söz/vokal tanıma yoktur. Sahne önerisi bağımsız değerlendirme bekler.'));
+  const approved = jobs.filter(job => ['Onaylandı', 'Devredildi'].includes(job.state) && job.versions[0]?.asset);
+  if (!approved.length) {
+    section.append(element('p', 'Önce bu eserde yerel ses dosyasını teslim et, denetle ve onayla.'));
+    return section;
+  }
+  const source = studioSelect(approved.map(job => [job.id, job.title + ' · v' + job.versions[0].version + ' · ' + job.versions[0].asset_name]));
+  const start = studioControl('input', {type:'number', min:0, step:0.001, value:3, required:true});
+  const end = studioControl('input', {type:'number', min:0.001, step:0.001, value:15, required:true});
+  const brief = studioControl('textarea', {required:true, maxLength:1600, rows:3,
+    value:'Eşik için kısa klip sahne planı öner. İlk üç saniye karanlık eşik; sonra ölçülen ses değişimlerinde görsel ölçeği değiştir. İzinli görseller henüz seçilmedi.'});
+  let pending;
+  const form = studioForm('Sesi yerelde oku ve sahne planını kaydet', async () => {
+    const selected = approved.find(job => job.id === source.value);
+    const payload = {work:work.id, source_job:selected.id, source_version:selected.versions[0].version,
+      start_ms:Math.round(Number(start.value)*1000), end_ms:Math.round(Number(end.value)*1000), brief:brief.value};
+    const signature = JSON.stringify(payload);
+    if (pending?.signature !== signature) pending = {signature, request_id:newRequestId()};
+    const result = await api('/api/ajan-kurgu01', {...payload, request_id:pending.request_id});
+    notify(result.report.readable ? 'KURGU-01 kaydedildi; bağımsız değerlendirme bekliyor.' :
+      'Ses okunamadı; neden değerlendirme kaydına eklendi.', !result.report.readable);
+    await refresh();
+  });
+  form.form.append(studioField('Onaylı ses teslimi ve sürümü', source), studioField('Kaynak giriş (saniye)', start),
+    studioField('Kaynak çıkış (saniye)', end), studioField('Sahne planı brifi', brief), form.action);
+  section.append(form.form);
   return section;
 }
 

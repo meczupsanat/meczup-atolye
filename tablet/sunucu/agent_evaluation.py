@@ -3,9 +3,11 @@
 import json
 
 import workspace_tools as studio
+import kurgu_audio
 
 
 def initialize(db):
+    kurgu_audio.initialize(db)
     db.executescript("""
         CREATE TABLE IF NOT EXISTS agent_evaluation_cases (
             id TEXT PRIMARY KEY, work TEXT NOT NULL, room TEXT NOT NULL, agent TEXT NOT NULL,
@@ -84,6 +86,8 @@ def list_cases(db, work):
             'SELECT status, started, error FROM agent_evaluation_requests '
             "WHERE case_id=? AND status!='Tamamlandı' ORDER BY started DESC LIMIT 5", (case['id'],)))
         for run in case['runs']:
+            evidence = db.execute('SELECT report FROM agent_audio_evidence WHERE run_id=?', (run['id'],)).fetchone()
+            run['audio_evidence'] = json.loads(evidence[0]) if evidence else None
             request = db.execute('SELECT elapsed_ms FROM agent_evaluation_requests WHERE run_id=?', (run['id'],)).fetchone()
             run['elapsed_ms'] = request['elapsed_ms'] if request else None
         case['versions'] = studio.rows(db.execute(

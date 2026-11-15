@@ -1,5 +1,56 @@
 # Meczup Atölye — v55 üzerine kapsam ve doğrulama raporu
 
+## Güncel ek — KURGU-01 yerel ses denemesi
+
+Taban: 0.59-test.1 kaynağı `246c81e48964ea9454e16d5900e0c5019c4e37a5`;
+PR #4 `0354821` ve PR #3 dahildir. Yeni dal `codex/kurgu01-ses-kaniti`;
+PR #1–#4'ün dalları değiştirilmez veya birleştirilmez. Aşağıdaki eski teslim
+bölümleri kendi tarihsel test sayılarını korur.
+
+**Gerçek cihazda kullanıcı tarafından doğrulandı:** 0.59-test.1 telefonda Eşik
+teslim dosyasını açtı; v2 geldiğinde eski v1 kararı kapandı; v2 onayı tablete
+yansıdı. Bu üç davranış için önceki “cihaz testi bekliyor” kaydı kapandı.
+Eşleştirme iptali, ağ yanıtı kaybı, yetki sınırları veya başka üretim akışlarının
+fiziksel cihazda geçtiği varsayılmadı.
+
+**KURGU-01 kısmen var / bağımsız kalite değerlendirmesi gerekiyor.**
+`sunucu/kurgu_audio.py` ve mevcut `agent_evaluation` üzerinden onaylı ses
+sürümünü seç → gerçek yerel PCM çözümle → kaynak/çıktı zaman kodlu, kesme
+gerekçeli sahne önerisi → mevcut Ajan değerlendirmeleri kaydı zinciri çalışır.
+Normal ekran `web/calisma.js:evaluationControls/kurguAudioControls`.
+Brif ve global iş tanımı/kurallar değişmez kanıt kaydında tutulur; serbest metin
+kurallarını yorumlayan bir ses modeli çalıştırılmadı. Kayıt otomatik geçer not almaz.
+
+İlk örnek `esik-ornek-v2.wav`: 18 sn, 16 kHz/16-bit/mono, izinli üretilmiş
+enstrümantal deneme. Onaylı v2'den gerçekten **03.000–15.000 sn**,
+**[48000,240000)** kareleri (**192000 kare**, 384000 PCM baytı) çözümlendi.
+Tam kaynak/PCM SHA-256, araç/Python sürümü, RMS pencereleri, tepe seviye ve
+12 saniyelik boşluksuz/örtüşmesiz çizelge saklandı. Kaynak 06.000 ve 10.000
+sn kesmeleri ölçülen +18.06/−12.04 dB değişimlere dayanır. İlk üç saniye açılışı
+işitsel bulgu olarak gösterilmez. Özel eser, gerçek kredi veya yayın kullanılmadı.
+
+Kanıt: `test/test_kurgu_audio.py` (9 test), `test/kurgu_audio_browser.cjs`;
+**92/92 Python testi**. Yeni tarayıcı testi normal form, JSON indirme,
+yanıt kaybında aynı istek/tek kayıt ve yeni oturumda kalıcılığı doğrular.
+Bozuk/eksik/değişmiş ses, yanlış sürüm/eser, onay ve oda erişimi, kare sınırları,
+eski metin kayıtları, yöntem sürümü ve ZIP taşıma ayrıca sınanır.
+
+Öncelikli açık konular ve kullanıcı etkisi:
+
+1. **Anlamsal ses/vokal inceleme kısmen var:** bu motor yalnız PCM enerjisini
+   ölçer, sabit Eşik görsel şablonu önerir. Duyulan söz/anlatı kararını veya
+   yaratıcı kurgu kalitesini kanıtlamaz. Kaynak: `kurgu_audio.LIMITATION/scene_plan`.
+   Bağımsız dinleme ve izinli görsel seçimi yapılmadan kurgu onaylanmamalı.
+2. **Sıkıştırılmış ses eksik:** yerel okuyucu MP3/AAC/24-bit WAV çözmez;
+   “SES OKUNAMADI” kaydeder. Kullanıcı 16-bit PCM WAV sağlamalı. Kaynak:
+   `kurgu_audio.decode`; Android paketine yeni sistem aracı bağımlılığı eklenmedi.
+3. **Genel yöntemle metin/Gemini karşılaştırma kısmen var:**
+   `agent_evaluation.selection` esere özel yöntem seçer. Yeni ses denemesi
+   global sürümü ayrıca dondurur; bu, genel yöntemin anlamsal üretimde uygulandığı
+   anlamına gelmez. KURGU-02/03 ve finans/proaktif takip ayrı yol haritasında.
+
+Ayrıntı ve yeniden üretim: [KURGU-01 kılavuzu](../tablet/VIDEO_KURGU_YETKINLIK.md).
+
 İnceleme tarihi: **15 Kasım 2026**. Taban: `main`, `2725c96293a5f14033eadcdcb2a39a419f7fe629`.
 İlk inceleme: [PR #1](https://github.com/meczupsanat/meczup-atolye/pull/1), `59dbaeb`. PR #2: [`codex/esik-firsat-kampanya`](https://github.com/meczupsanat/meczup-atolye/pull/2), kaynak `6cb7f5f`. PR #3 pilotu: [`codex/kurgu-uzmanlasma`](https://github.com/meczupsanat/meczup-atolye/pull/3), `9d48524`. Güncel geliştirme: [`codex/telefon-ekip-onayi`](https://github.com/meczupsanat/meczup-atolye/tree/codex/telefon-ekip-onayi), ayrı `6a6da24` tabanı; PR #1/#2/#3 açık ve değiştirilmemiştir.
 
