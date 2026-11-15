@@ -27,10 +27,10 @@ export MECZUP_KEY_PASSWORD="${MECZUP_KEY_PASSWORD:-$MECZUP_KEYSTORE_PASSWORD}"
 actual="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$stage/verify.txt" | tr '[:upper:]' '[:lower:]')"
 [[ "$actual" == "$expected" ]] || { echo 'Sertifika v55 ile eşleşmedi; imzalı çıktı teslim edilmedi.' >&2; exit 1; }
 badging="$("$tools/aapt" dump badging "$stage/signed.apk")"
-[[ "$badging" == *"name='sanat.meczup.atolye'"* && "$badging" == *"versionCode='59'"* ]] || {
+[[ "$badging" == *"name='sanat.meczup.atolye'"* && "$badging" == *"versionCode='60'"* ]] || {
     echo 'Paket kimliği veya test sürümü beklenen değerle eşleşmedi.' >&2; exit 1;
 }
 cp "$stage/signed.apk" "$2"
 sha256sum "$2"
 printf 'Sertifika SHA-256: %s\n' "$actual"
-echo 'İmza doğrulandı; paket kimliği sanat.meczup.atolye, sürüm kodu 59.'
+echo 'İmza doğrulandı; paket kimliği sanat.meczup.atolye, sürüm kodu 60.'
