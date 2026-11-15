@@ -101,7 +101,11 @@ ve kabul testi başarısız oldu. Filtre geri konduktan sonra testler geçti.
 Önceki üretim çıktı koruması, mükerrer ücretli istek ve yalnız hatalı işlemi
 yeniden deneme testleri de pakete dahildir.
 
-## Telefonda sıradaki iş
+## Telefonda sıradaki iş — PR #3 tabanının kaydı
+
+Bu bölüm PR #3 pilotunun durumudur. Ayrı telefon geliştirme dalında bu eksik
+[Telefondan ekip onayı](TELEFONDAN_EKIP_ONAYI.md) ile tamamlandı. PR #3 APK’sı
+telefon geliştirmesini içermez.
 
 Tamamlanmış değil. `PhoneHandler` yalnız görev/durum ve yayın karar uçlarını
 açar; ekip detayı GET 404, ekip teslim kararı POST 403 döner. Yeni yerel test,

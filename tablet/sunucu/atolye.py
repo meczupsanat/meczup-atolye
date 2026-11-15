@@ -20,7 +20,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qsl, urlencode, urlsplit
+from urllib.parse import parse_qsl, quote, urlencode, urlsplit
 
 import workspace_tools as studio
 import marketing
@@ -41,6 +41,7 @@ import paper_portfolio
 import opportunities
 import opportunity_campaigns
 import agent_specialization
+import phone_deliveries
 from youtube_test import PrivateTest, UploadOutcomeUnknown, video_id
 import social_posts
 import x_media
@@ -83,6 +84,10 @@ STUDIO_GET.add('/api/ajan-uzmanlasma')
 STUDIO_POST.update(('/api/muzik-onizle', '/api/muzik-kurtar', '/api/uretim-sonuc-bagla'))
 STUDIO_POST.update(('/api/firsat-gorev', '/api/kampanya-brief', '/api/kampanya-sonuc'))
 STUDIO_POST.update(('/api/ajan-uzmanlasma-oner', '/api/ajan-uzmanlasma-onay', '/api/gorev-onizle'))
+PHONE_TEAM_READ = {'/api/telefon-teslimler','/api/telefon-teslim','/api/telefon-teslim-dosya'}
+PHONE_TEAM_POST = {'/api/telefon-teslim-karar'}
+STUDIO_GET.update(PHONE_TEAM_READ - {'/api/telefon-teslim-dosya'})
+STUDIO_POST.update(PHONE_TEAM_POST)
 MODELS = {
     'hafif': os.getenv('MECZUP_GEMINI_HAFIF', 'gemini-3.5-flash-lite'),
     'kapsamli': os.getenv('MECZUP_GEMINI_KAPSAMLI', 'gemini-3.8-flash'),
@@ -103,6 +108,7 @@ ASSETS = {
     '/telefon-qr.js': ('telefon-qr.js', 'text/javascript; charset=utf-8'),
     '/masa.js': ('masa.js', 'text/javascript; charset=utf-8'),
     '/calisma.js': ('calisma.js', 'text/javascript; charset=utf-8'),
+    '/telefon-teslim.js': ('telefon-teslim.js', 'text/javascript; charset=utf-8'),
     '/atolye.js': ('atolye.js', 'text/javascript; charset=utf-8'),
     '/telefon.webmanifest': ('telefon.webmanifest', 'application/manifest+json'),
     '/simge-192.png': ('simge-192.png', 'image/png'),
@@ -593,6 +599,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def authorized(self, *, phone=False, local=False):
         self.phone_session = False
+        self.phone_digest = None
         authorization = self.headers.get('Authorization', '')
         loopback = self.client_address[0] in ('127.0.0.1', '::1')
         if not self.phone_only and (loopback or not local) and hmac.compare_digest(
@@ -603,12 +610,18 @@ class Handler(BaseHTTPRequestHandler):
             with database() as db:
                 if db.execute('SELECT 1 FROM phone_session WHERE digest=?', (digest,)).fetchone():
                     self.phone_session = True
+                    self.phone_digest = digest
                     return True
         self.reply(401, {'error': 'Atölye bağlantı kodunu gir.'})
         return False
 
     def get_workspace(self, path, query):
         with database() as db:
+            if path in PHONE_TEAM_READ:
+                db.execute('BEGIN')
+                if path == '/api/telefon-teslimler':
+                    return phone_deliveries.listing(db,self.phone_digest)
+                return phone_deliveries.snapshot(db,query,asset_root(),TOKEN,self.phone_digest)
             if path == '/api/muzik-istek':
                 identity = studio.field(query, 'id', 32, False)
                 if identity:
@@ -1003,6 +1016,8 @@ class Handler(BaseHTTPRequestHandler):
                 return studio.backtest(db, data, asset_root())
         with database() as db:
             db.execute('BEGIN IMMEDIATE')
+            if path == '/api/telefon-teslim-karar':
+                return phone_deliveries.decide(db,data,asset_root(),TOKEN,self.phone_digest)
             if path == '/api/ajan-uzmanlasma-oner':
                 return agent_specialization.proposal(db, data)
             if path == '/api/ajan-uzmanlasma-onay':
@@ -1128,10 +1143,20 @@ class Handler(BaseHTTPRequestHandler):
             return {'ok': True}
 
     def workspace_error(self, exc):
+        if isinstance(exc,PermissionError):
+            self.reply(403,{'error':str(exc)})
+            return
         message = str(exc) if isinstance(exc, (ValueError, RuntimeError)) else 'Yerel işlem tamamlanamadı.'
         self.reply(400, {'error': message})
 
     def workspace_access(self, path):
+        if path in PHONE_TEAM_READ | PHONE_TEAM_POST:
+            if not self.authorized(phone=True):
+                return False
+            if not self.phone_session:
+                self.reply(403,{'error':'Bu işlem için eşleştirilmiş telefon oturumu gerekli.'})
+                return False
+            return True
         if not self.authorized(phone=path in ('/api/yayin', '/api/yayin-karar'),
                                local=path == '/api/telefon-eslestir'):
             return False
@@ -1143,6 +1168,38 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         request = urlsplit(self.path)
         path = request.path
+        if path == '/api/telefon-teslim-dosya':
+            if not self.workspace_access(path):
+                return
+            content = None
+            headers_sent = False
+            try:
+                with database() as db:
+                    db.execute('BEGIN')
+                    selected,content=phone_deliveries.file_copy(db,dict(parse_qsl(request.query)),asset_root(),TOKEN,self.phone_digest)
+                with content:
+                    self.send_response(200)
+                    self.send_header('Content-Type',selected['mime'])
+                    self.send_header('Content-Length',str(selected['size']))
+                    self.send_header('Content-Disposition',"attachment; filename*=UTF-8''"+quote(selected['name'],safe=''))
+                    self.send_header('Cache-Control','no-store')
+                    self.send_header('X-Content-Type-Options','nosniff')
+                    self.send_header('Referrer-Policy','no-referrer')
+                    self.end_headers()
+                    headers_sent = True
+                    import shutil
+                    shutil.copyfileobj(content,self.wfile)
+            except (BrokenPipeError,ConnectionResetError):
+                pass
+            except (ValueError,RuntimeError,OSError,sqlite3.Error) as exc:
+                if not headers_sent:
+                    self.workspace_error(exc)
+                else:
+                    self.close_connection = True
+            finally:
+                if content is not None:
+                    content.close()
+            return
         if path == '/api/eser-indir':
             if not self.workspace_access(path):
                 return
@@ -1195,6 +1252,7 @@ class Handler(BaseHTTPRequestHandler):
             tasks = [dict(row) for row in db.execute('SELECT * FROM tasks ORDER BY created DESC LIMIT 60')]
             phone = self.phone_only or getattr(self, 'phone_session', False)
             works = [] if phone else studio.rows(db.execute('SELECT id,title FROM works ORDER BY title'))
+            teams = phone_deliveries.listing(db,self.phone_digest)['items'] if self.phone_session else []
             for task in tasks:
                 if phone:
                     task.pop('work', None)
@@ -1218,7 +1276,8 @@ class Handler(BaseHTTPRequestHandler):
                 last_phone_seen = now
             phone_connected = last_phone_seen is not None and now - last_phone_seen < 9
         self.reply(200, {'tasks': tasks, 'gemini': bool(API_KEY), 'models': MODELS,
-                         'phoneConnected': phone_connected, 'pendingPublications': pending_publications, 'taskWorks': works})
+                         'phoneConnected': phone_connected, 'pendingPublications': pending_publications,
+                         'team_deliveries':teams, 'taskWorks': works})
 
     def do_POST(self):
         request = urlsplit(self.path)
@@ -1368,13 +1427,13 @@ class PhoneHandler(Handler):
             self.send_header('Location', '/telefon')
             self.send_header('Cache-Control', 'no-store')
             self.end_headers()
-        elif path in ASSETS or path in ('/api/atolye', '/api/yayin'):
+        elif path in ASSETS or path in ('/api/atolye', '/api/yayin') or path in PHONE_TEAM_READ:
             super().do_GET()
         else:
             self.reply(404, {'error': 'Telefon erişiminde bu sayfa yok.'})
 
     def do_POST(self):
-        if urlsplit(self.path).path in ('/api/gorev', '/api/karar', '/api/yayin-karar'):
+        if urlsplit(self.path).path in ('/api/gorev', '/api/karar', '/api/yayin-karar') or urlsplit(self.path).path in PHONE_TEAM_POST:
             super().do_POST()
         else:
             self.reply(403, {'error': 'Bu işlem ana cihazdan yapılabilir.'})

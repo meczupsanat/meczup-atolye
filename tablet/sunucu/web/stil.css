@@ -768,6 +768,9 @@ body:not(.phone) .desk-stage .overview { min-height: 0; overflow: auto; }
 #note-list button { margin-inline-start: .5rem; }
 #phone-today { margin-bottom: .7rem; }
 #phone-today-summary { margin: .4rem 0 0; color: var(--muted); }
+.phone-delivery-preview video, .phone-delivery-preview audio, .phone-delivery-preview img { max-width: 100%; }
+.phone-delivery-preview pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.phone-delivery-preview { overflow-wrap: anywhere; }
 .phone .desk-rail { display: none; }
 @media (max-width: 1120px) { .desk-rail.is-open { width: var(--rail-width); } }
 @media (prefers-reduced-motion: reduce) { .desk-rail, .desk-rail > section { transition: none; } }

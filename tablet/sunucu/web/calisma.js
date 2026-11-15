@@ -45,7 +45,7 @@ async function studioAction(control, handler) {
   control.disabled = true;
   try { await handler(); }
   catch (error) { notify(error.message, true); }
-  finally { control.disabled = false; }
+  finally { control.disabled = control.dataset.keepDisabled === 'true'; }
 }
 
 function studioForm(label, submit) {

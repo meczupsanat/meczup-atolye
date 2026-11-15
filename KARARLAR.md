@@ -74,3 +74,25 @@ henüz yoktur; sıradaki öncelik budur. Finans bildirimi, kaynak rutinleri ve d
 oda uzmanlıkları mevcut yol haritasında kalır. Bu turda yeni APK hazırlanmaz.
 
 [Kullanım, kabul testi ve MatePad kontrolü](tablet/AJAN_UZMANLASMA.md).
+
+
+## Telefon ekip teslimi ve uygulamalı kurgu değerlendirmesi
+
+PR #3 `9d48524` değiştirilmeden ayrı build dalında 58 / 0.58-test.1 imzasız
+pilot APK'sı hazırlandı (`6a6da24`). Aynı paket kimliği korunur; eski anahtar ve
+sertifika referansı bulunmadığından imzalama ayrı yapılır. APK telefon ekip
+onayı kodunu içermez. Telefon çalışması bundan sonra ayrı
+`codex/telefon-ekip-onayi` dalına alınır. Önceki üç PR birleştirilmez/değiştirilmez.
+
+Telefon bekleyen teslimi ve sürüme bağlı dosyayı inceleyip aynı sürüme onay veya
+gerekçeli düzeltme verebilir. Genel ekip düzenleme açılmaz. İnceleme doğrulaması,
+kalıcı istek kimliği, mevcut teslim karar yolu ve tek SQLite işlemi kullanılır.
+Bağımsız denetim, kampanya planı, harcama ve yayın kararları ayrıdır.
+
+Sonraki iş Video Kurgucusu için uygulamalı KURGU-01 Eşik sahne planı,
+KURGU-02 zamanlanmış altyazı ve KURGU-03 üç konuşmacılı İz ve Gölge kaba kurgudur.
+Doğru girdi/sürüm, gerekçeli karar ve gerçek teknik kontrol kanıtı aranır.
+Tercih/kapsam testleri kurgu becerisi puanına sayılmaz. Üç görev planlandı;
+gerekli örnek kayıt ve bağımsız referanslarla henüz çalıştırılıp puanlanmadı.
+
+[Telefon akışı](tablet/TELEFONDAN_EKIP_ONAYI.md) · [Uygulamalı değerlendirme kaydı](tablet/VIDEO_KURGU_YETKINLIK.md).

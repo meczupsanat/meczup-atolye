@@ -1,11 +1,11 @@
 # Meczup Atölye — v55 üzerine kapsam ve doğrulama raporu
 
 İnceleme tarihi: **15 Kasım 2026**. Taban: `main`, `2725c96293a5f14033eadcdcb2a39a419f7fe629`.
-İlk inceleme: [PR #1](https://github.com/meczupsanat/meczup-atolye/pull/1), `59dbaeb`. PR #2: [`codex/esik-firsat-kampanya`](https://github.com/meczupsanat/meczup-atolye/pull/2), kaynak `6cb7f5f`. Güncel pilot: [`codex/kurgu-uzmanlasma`](https://github.com/meczupsanat/meczup-atolye/tree/codex/kurgu-uzmanlasma), `6cb7f5f` üzerinden ayrı dal; iki önceki PR açık ve birleştirilmemiştir.
+İlk inceleme: [PR #1](https://github.com/meczupsanat/meczup-atolye/pull/1), `59dbaeb`. PR #2: [`codex/esik-firsat-kampanya`](https://github.com/meczupsanat/meczup-atolye/pull/2), kaynak `6cb7f5f`. PR #3 pilotu: [`codex/kurgu-uzmanlasma`](https://github.com/meczupsanat/meczup-atolye/pull/3), `9d48524`. Güncel geliştirme: [`codex/telefon-ekip-onayi`](https://github.com/meczupsanat/meczup-atolye/tree/codex/telefon-ekip-onayi), ayrı `6a6da24` tabanı; PR #1/#2/#3 açık ve değiştirilmemiştir.
 
 Bu teslim, mevcut İş Akışı yamasını kayda alır; ücretli çıktının kaybolması, Eşik'in sonuç yükleme bağlantısı ve Lyria'da aynı isteğin iki üretime dönüşmesi sorunlarını düzeltir. 15 Kasım ekinde fırsat kartından Eşik kampanyası, ekip devri ve esere bağlı sonuç/çıkarım zinciri eklendi. Finans ve düzenli trend taraması sonraki aşamada. İlk takip sürümü, karar gereği Atölye açıkken yerel sunucuda çalışacak; kalıcı uygulama içi kartlar kullanacak.
 
-Kullanıcı imzalı **0.57-test.1** paketini MatePad’de kurup sorunsuz kullandığını bildirdi. Bu genel kullanım bildirimi tek tek Eşik/Lyria/kampanya veya yeni pilot senaryolarının geçtiği anlamına gelmez. Yeni pilot bu dalda kod/test teslimidir; yeni APK hazırlanmadı. Güncel yerel sonuç: **72/72 Python testi ve üç Chromium betiği**.
+Kullanıcı imzalı **0.57-test.1** paketini MatePad’de kurup sorunsuz kullandığını bildirdi. Bu genel kullanım bildirimi tek tek Eşik/Lyria/kampanya veya yeni pilot senaryolarının geçtiği anlamına gelmez. PR #3 pilotu için ayrı `6a6da24` build kaynağından 58 / 0.58-test.1 imzasız APK hazırlandı. Sonraki telefon kodu bu APK’ya dahil değildir. Güncel yerel sonuç: **83/83 Python testi ve dört Chromium betiği**; ayrıntı son telefon teslimi bölümündedir.
 
 ## Kanıtın sınırı
 
@@ -60,7 +60,7 @@ Uygulama ayrıntıları: [üretim sonucu yaşam döngüsü](../tablet/sunucu/pro
 | Kaynak tarama ve bildirim | Kısmen var | `research_worker` açıkça etkinleştirilen Fed kaynağını yaklaşık 30 dakikada tarar; `feed_watch` son on kaydı ve hatayı saklar. Kalıcı tekil olay/bildirim arşivi yok. `test_fed_snapshot_survives_source_error` hata durumunda son verinin korunduğunu gösterir. |
 | Genel görev listesinde tamamlanan ajan adımları | Çalışıyor | Ana cihaz `/api/atolye` listesinde `steps` ve bağlı ekip kayıtları döner; `taskCard` bunları gösterir. Telefonun sade listesi korunur. `test_three_task_entry_paths_share_team_and_agent_records_and_preserve_assignment`. |
 | Telefonda ajan görevi ve yayın onayı | Doğrulama gerekiyor | `PhoneHandler` ve telefon sekmeleri var. Kullanıcı 0.56-test.1 açılış/eşleştirmesini ve imzalı 0.57-test.1 genel kullanımını doğruladı. Eşik, Lyria, kampanya ve uzmanlaşma için senaryo bazında cihaz kanıtı ayrıca gerekli. |
-| Telefonda ekip teslimi onayı | Eksik | `PhoneHandler` ve `workspace_access` ekip uçlarını açmıyor. Ekip denetim/teslim onayı ana cihazdan yapılıyor. Ajan görevi onayı bu onayın yerine geçmiyor. |
+| Telefonda ekip teslimi onayı | Çalışıyor | Yeni `phone_deliveries`, `PhoneHandler` dar uçları ve mobil ekran: bekleyen sürüm/dosya/denetim → aynı sürüme karar → tek devir. `test_phone_deliveries` (11) ve gerçek telefon sunuculu Chromium. Bağımsız denetim ve kampanya planı ayrı kalır; fiziksel cihazda ayrıca sınanmalı. |
 | Claude, GPT, MCP ve mağaza dağıtımı | İleriye bırakıldı | Google ile ilerleme kararı korunuyor. MCP bağlayıcısı, başka model sağlayıcısı veya mağaza paketi eklenmedi. |
 
 ## Oda ve ajan zincirleri
@@ -115,7 +115,7 @@ Bir webhook gelmediğinde Atölye yalnız kendi logundan o alarmın hiç oluşma
 | Giderildi | Son incelemede ücretli sohbet/öneri/görev tekrarları ve iki işçinin aynı görevi alması engellendi. Maliyet hesaplanamayan metin çağrıları bunu açıkça gösterir. | `paid_requests`, `atolye.worker`, `test_final_review`; aynı kimlikte aynı sonuç, farklı içerikte ret, belirsizde otomatik tekrar yok. |
 | P1 | Gerçek sağlayıcı sonucu ve harcama mutabakatı yok; kullanıcı tahmin ile gerçekleşeni elle karşılaştırıyor. | `production`, `model_usage`; hesap erişimi ve sağlayıcı iş/harcama API'si doğrulaması. |
 | Kısmen giderildi | Üç görev yolu ve mevcut ekip kaydına açık onayla ajan metin çalışması bağlandı. Otomatik medya yürütmesi/dosyalama hâlâ yok. | `company_task_links`, `new_task`, ekip kartı; metin sonucu ekip teslimi/onayı yerine geçmez. |
-| P2 | Liste adımları düzeltildi; telefonda ekip teslimi onayı hâlâ yok. | `Handler.do_GET('/api/atolye')`, `task_details`, `workspace_access`, `PhoneHandler`; salt okunur özet ve sürüme bağlı ayrı ekip onay yüzeyi. |
+| Giderildi (yerel test) | Liste adımları ve dar telefon ekip onayı tamamlandı; fiziksel cihaz kontrolü ayrı. | `Handler.do_GET('/api/atolye')`, `task_details`, `workspace_access`, `PhoneHandler`; salt okunur özet ve sürüme bağlı ayrı ekip onay yüzeyi. |
 | P2 | Fed son durum listesi kalıcı gelişme arşivi ve analiz kartı üretmiyor; kullanıcı gelişmenin önemini elle ayıklıyor. | `feed_watch`, `research_worker`; tekil olay kimliği, yayın tarihi/son başarılı çekim ayrımı, kalıcı bildirim ve onaylı analiz işi. |
 | Kısmen giderildi | Fırsat → Eşik kampanyası/görev/taslak/çıkarım tamamlandı. Düzenli kaynak taraması olmadığı için yeni fırsatları kullanıcı giriyor. | `opportunities`, `opportunity_campaigns`, kaynaklı kartların tekilleştirilmesi; sonraki dilimde yerel zamanlayıcı ve kaynak adaptörleri. |
 | P2 | Daha ucuz Flow alternatifi süre/adet/sağlayıcıyla filtreleniyor; çözünürlük ve kalite eşdeğerliği otomatik denetlenmiyor. | `productionCard`; seçeneklerin hangi kalite koşuluyla daha uygun olduğu ayrıca gösterilmeli. |
@@ -164,6 +164,7 @@ python -m unittest discover -s test -v
 node test/workflow_operations_browser.cjs
 node test/opportunity_campaign_browser.cjs
 node test/agent_specialization_browser.cjs
+node test/phone_deliveries_browser.cjs
 ```
 
 İkinci komut Playwright ve Chromium ister; `CHROMIUM_PATH` değişkeniyle Chromium yolu seçilebilir. Tarayıcı testi gerçek kart/form kodunu sahte API ile çalıştırır. Donanım ve hesap doğrulaması yerine geçmez.
@@ -225,7 +226,7 @@ Eşik/Lyria akışı ve bu yeni dal henüz cihazda doğrulanmadı. Android sür�
 değiştirilmedi, yeni APK derlenmedi.
 
 
-## Görsel ve Kurgu uzmanlaşma pilotu — güncel teslim
+## Görsel ve Kurgu uzmanlaşma pilotu — PR #3 teslim kaydı
 
 Taban `6cb7f5f236401c5ee679bde6fd239bffbc68a20d`; zincir `59dbaeb → 1c8aa0f → 6cb7f5f`.
 PR #1/#2 açık. Yeni dal `codex/kurgu-uzmanlasma`; önceki teslimlerin kodu yeniden
@@ -248,7 +249,7 @@ uygulanmadı. Mevcut `company_methods`, `memory`, sohbet önizleme imzası,
 | 6. Dağıtım / taşınabilirlik | Kısmen var | Android yerel sunuculu APK ve kişisel ZIP var; Windows/macOS/Linux kaynak + Python ister. Android/iOS/HarmonyOS telefon tarayıcı panelidir. iOS/HarmonyOS yerel sunucu paketi, hazır masaüstü Python paketi ve mağaza yayını yok. Paylaşılabilir kaynak, kişisel yedek ve kurulum dosyası ayrıdır; `.gitignore` sır/anahtar/veriyi dışlar. |
 | Cihaz senaryoları | Cihazda doğrulanmalı | Kullanıcı 0.57-test.1'i sorunsuz kullandı; hiçbir senaryo sırf bu nedenle geçmiş sayılmadı. Yeni pilot ve eski Eşik/Lyria adımları [kısa kontrolle](../tablet/AJAN_UZMANLASMA.md) ayrı kaydedilmeli. |
 
-Telefon ekip onayı **tamamlanmadı**; bu yüzden sıradaki öncelik başka işe atlanmadı.
+PR #3 teslim anında telefon ekip onayı **tamamlanmamıştı**. Ayrı telefon dalındaki güncel durum son bölümde kayıtlıdır; aşağıdaki paragraf önceki değerlendirme kaydıdır.
 Önerilen sınır: yalnız eşleştirilmiş oturumun bekleyen ekip kartı, doğru
 `job/version/digest`, dosya önizleme ve denetim bulgusu; sonra ayrı karar.
 Genel ekip düzenleme/ücretli çalışma/yayın uçları açılmamalı. Güncel test,
@@ -272,3 +273,63 @@ Değişen dosyalar: `tablet/sunucu/agent_specialization.py` (yeni), `workspace_t
 `company_ops.py`, `atolye.py`; arayüzde `calisma.js`, `atolye.js`, `index.html`;
 testte `test_agent_specialization.py`, `agent_specialization_browser.cjs` (yeni);
 belgelerde `tablet/AJAN_UZMANLASMA.md` (yeni), bu rapor ve `KARARLAR.md`.
+
+
+## Telefon ekip teslimi — güncel teslim ve APK ayrımı
+
+PR #1/#2/#3 okunarak kaynak zinciri `59dbaeb → 1c8aa0f → 6cb7f5f → 9d48524`
+doğrulandı. Üç PR da değiştirilmedi/birleştirilmedi. Önce ayrı
+`codex/pr3-matepad-58` dalında yalnız sürüm/imzalama kontrolü/MatePad kılavuzu
+hazırlandı; kaynak commit **`6a6da24baa64073cc4bc2af44cc67cd805928757`**.
+Paket `sanat.meczup.atolye`, **58 / 0.58-test.1**, ARM64+x86_64, imzasız.
+SHA-256 `cc3545a6ce8b0660574047bdf68d7ef0f295f9cc32221a707f1ccff3fa53acd7`.
+Asıl imza anahtarı, güvenli imza secret'ı ve kurulu sertifika referansı ortamda
+bulunmadı; imza/sertifika eşleşmesi yapılmış sayılmadı. Mevcut anahtarla ayrı
+imzalama gerekir. APK, kaynak commit'ini içeren JSON ve özet dosyası sohbet
+artefaktlarında teslim edilir; APK kaynak deposuna alınmaz.
+
+APK'da 92 kaynak dosyası, 30 Python modülünün derlenen kodu, 15 ön yüz dosyası,
+paket/sürüm, ZIP CRC/hizalama, imzasızlık ve veri/test klasörü dışlaması doğrulandı.
+Bu APK **yalnız PR #3 pilotudur**, sonradan geliştirilen telefon özelliğini içermez.
+Telefon dalı `codex/telefon-ekip-onayi` bu commit'ten açıldı; yeni kaynak ayrıca
+çalıştırılmalı/paketlenmelidir. Genel cihaz kullanımı her kabul senaryosunun
+geçtiği anlamına gelmez. [Dört pilot kontrolü](../tablet/MATEPAD_TEST.md).
+
+**Çalışıyor (yerel test):** eşleştirilmiş telefon bekleyen ekip sürümünü, notu,
+kabul koşullarını, kaynak/denetim kaydını, sürüme bağlı dosyaları görür; onay veya
+gerekçeli düzeltme mevcut `company_ops.delivery_action` üzerinden kaydedilir.
+Genel ekip uçlarının eski 404/403 sınırı korunur. Yeni dört dar uç eşleştirme
+ister; ana cihaz kodu ayrı telefon portunda eşleştirme yerine geçmez.
+
+Karar oturum/sürüm/dosya özetleri/görülen denetime bağlıdır. Eski sürümü yeni
+sürüm diye etiketlemek de reddedilir. Tekrarlanan karar ortak `paid_requests`
+kaydından cevaplanır; karar/devir/yanıt aynı SQLite işlemidir. V1 düzeltmesi
+tekrar alındığında v2'yi değiştirmez. Yanıt kaybolursa mobil ekran aynı kimlikle
+sonucu kontrol eder. Kayıt hatası onayı ve devri birlikte geri alır. Dosya
+önizlemesi aynı doğrulanmış baytları verir; başka eser dosyalarını açmaz.
+
+**Test:** önceki 72 + 11 yeni = **83/83 Python testi**; dört Chromium betiği.
+Gerçek telefon sunucusu ve 390px ekran testi dosya görüntüleme, v1→v2 değişimi,
+eski düğmelerin kapanması, kaydedilmiş karar yanıtının kaybı, tek istekle sonuç
+kontrolü, tek v2 devri ve eşleştirme iptalini sınar. İnceleme doğrulaması
+kontrolü geçici kaldırıldığında eski incelemeyi v2 diye gönderme testi düştü;
+geri konunca geçti. Gerçek kredi/üretim/emir/reklam/yayın yapılmadı.
+
+**Cihazda doğrulanmalı:** yeni dalın gerçek MatePad sunucusu + telefon tarayıcı
+üzerindeki dosya seçimi/medya oynatma, ağ kesintisi ve eşleştirme iptali.
+[Akış ve kısa kontrol](../tablet/TELEFONDAN_EKIP_ONAYI.md). Bağımsız denetim ve
+kampanya planı onayı telefondaki ekip kararına dönüştürülmedi; ilgili eksik
+onay varsa ana cihazda tamamlanır. Telefon üretim veya yayın yetkisi kazanmaz.
+
+**Sonraki geliştirme kaydı:** [Video Kurgucusu uygulamalı değerlendirme](../tablet/VIDEO_KURGU_YETKINLIK.md).
+KURGU-01 Eşik'in onaylı ses kesitinden gerekçeli sahne planı; KURGU-02 örnek
+kayıttan zamanlanmış altyazı; KURGU-03 İz ve Gölge için üç konuşmacılı kaba kurgu.
+Doğru girdi, gerekçeli kurgu ve teknik ölçüm ayrı değerlendirilecek. Üçü de
+planlandı/henüz sınanmadı. PR #3 tercih testleri ve bu turdaki sahte medya
+baytları beceri sınavı sayılmadı. `agent_evaluation` henüz global iş tanımı
+sürümünü seçemediği için bu referans ve medya/ölçüm kanıtı modeli sonraki işte
+bağlanmalı. Bu turda sonuç/puan uydurulmadı.
+
+Değişiklikler: `phone_deliveries.py`, HTTP yönlendirme/yetki, `telefon-teslim.js`,
+telefon gezinme/özet ve güvenli dosya önizleme, ortak formun kapalı düğme durumu,
+11 HTTP testi ve mobil tarayıcı testi; cihaz ve uygulamalı değerlendirme belgeleri.

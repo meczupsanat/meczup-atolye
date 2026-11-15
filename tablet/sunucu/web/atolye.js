@@ -136,6 +136,7 @@ async function api(path, body) {
   const response = await fetch(path, options);
   const data = await response.json();
   if (response.status === 401) {
+    if (typeof clearPhoneTeamView === 'function') clearPhoneTeamView(true);
     token = '';
     try { sessionStorage.removeItem('meczup-code'); } catch {}
     if (rememberPhone) {
@@ -325,10 +326,13 @@ async function refresh() {
     if (!isPhone && firstConnection) refreshToday(true);
     if (isPhone) {
       byId('phone-publication-count').textContent = data.pendingPublications ?? 0;
+      if (byId('phone-team-count')) byId('phone-team-count').textContent = (data.team_deliveries || []).length;
+      if (typeof updatePhoneTeamStatus === 'function') updatePhoneTeamStatus(data.team_deliveries || []);
       const running = data.tasks.filter(task => ['Kuyrukta', 'Çalışıyor'].includes(task.state)).length;
       const approvals = data.tasks.filter(task => task.state === 'Onay bekliyor').length;
       byId('phone-today-summary').textContent =
-        [running + ' yürüyen görev', approvals + ' görev onayı', (data.pendingPublications ?? 0) + ' yayın onayı'].join(' · ');
+        [running + ' yürüyen görev', approvals + ' görev onayı', (data.team_deliveries || []).length + ' ekip teslimi',
+          (data.pendingPublications ?? 0) + ' yayın onayı'].join(' · ');
     }
     byId('mode-row').hidden = isPhone && !data.gemini;
     byId('demo-label').hidden = !isPhone || data.gemini;
