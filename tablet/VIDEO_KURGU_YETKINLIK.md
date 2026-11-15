@@ -1,7 +1,7 @@
 # Video Kurgucusu — sonraki uygulamalı değerlendirme
 
 **Durum: KURGU-01 örnek PCM sesle uygulandı; bağımsız kurgu değerlendirmesi bekliyor.
-KURGU-02 ve KURGU-03 planlandı, henüz uygulanıp puanlanmadı.** PR #3'ün tercih/kapsam ve
+KURGU-02 döküm hizalama ve KURGU-03 sesli kaba kurgu yerel örneklerle uygulandı; bağımsız kalite incelemesi bekliyor.** PR #3'ün tercih/kapsam ve
 onay testleri uygulama davranışını ölçer; kurgu yetkinliği sınavı sayılmaz.
 Telefon/üretim testlerindeki sahte WAV/MP4 baytları da dinleme veya kurgu
 becerisinin kanıtı değildir.
@@ -75,6 +75,76 @@ ZIP yedek biçimindeki deneme verisi üretilir. Deneme yedeğini kişisel verini
 yerine geri yükleme; yalnız boş deneme çalışma alanında aç. APK'da `test/`
 klasörü ve bu örnek kayıt bulunmaz. Bu kod 0.59 APK'sını sonradan değiştirmez.
 
+## KURGU-02 — zamanlanmış altyazı
+
+Normal yol: **Eser → Ekip akışı → Ajan değerlendirmeleri → KURGU-02**.
+Onaylı 16-bit PCM WAV seç, kullanıcının doğruladığı dökümü TXT'den yükle veya
+iki konuşma arasına boş satır bırakarak gir. İsteğe bağlı bağımsız referans JSON
+aynı kaynak SHA-256'sına bağlanır. Çıktılar UTF-8 SRT/VTT olarak eserin Kurgu
+ajanı taslaklarına kaydedilir; aynı değerlendirmeden indirilebilir.
+
+Yerel motor tüm PCM karelerini gerçekten okur. 20 ms RMS penceresi, gürültüye
+göre −48/−30 dBFS arasında eşik, 240 ms iç duraklama birleştirme ve 40 ms kenar
+payıyla konuşma aralıklarını çıkarır. Her döküm paragrafı bir aralığa hizalanır.
+Paragraf/aralık sayısı farklıysa zaman uydurulmaz, açık hata kaydedilir. Uzun
+metin en çok iki satır / satır başına 42 karakter olacak şekilde bölünür;
+alt bölümlerin zamanları metin uzunluğuna oranlanır ve tahmin olarak belirtilir.
+Duyulmayan kısım kullanıcı tarafından `[anlaşılmıyor]` yazılmalıdır.
+
+Bu **otomatik konuşma tanıma değildir**. Metin kaynağı ayrı gösterilir.
+Referansla sözcük düzenleme uzaklığı/WER, ortalama/en büyük başlangıç-bitiş
+sapması, süre dışı/negatif/sırasız zaman, örtüşme, satır uzunluğu ve karakter/sn
+ölçülür. WER verilen dökümün referansla tutarlılığıdır; ASR başarısı sayılmaz.
+Referans yoksa doğruluk/sapma bilinmiyor denir. 20 karakter/sn ve 200 ms sınırı
+üstü sapmalar uyarı verir. Sahte/eksik/sessiz/değişmiş ses çıktısız hata kaydıdır.
+
+Örnek paket: `altyazi-konusma.wav`, `dokum.txt`, `referans.json`.
+İki gerçek ses dalga biçimi içeren **sentetik İngilizce konuşma** kullanıldı;
+özel eser veya gerçek kişi kaydı değil. Bağımsız referans üretim anındaki
+konuşma klibi sınırlarına dayanır, uygulamanın enerji hizalamasından üretilmez.
+Döküm doğruluğunun ve zamanların işitsel onayı hâlâ ayrı incelemedir.
+
+## KURGU-03 — üç konuşmacılı sesli kaba kurgu
+
+Aynı bölümde **KURGU-03** seç. Üç ayrı onaylı WAV'ı A/B/C ile eşleştir ve
+`kurgu-plani.json` yükle. Plan şema 1, dosya SHA-256 eşlemesi, kaynak giriş/çıkış,
+sıra, planlı duraklama ve her kesmenin anlatı gerekçesini içerir. Ayrı `reference`
+satırları seçilen kayıtların beklenen giriş/çıkış eşlemesidir; fiziksel klaket
+senkronu ölçüldüğü iddia edilmez. Eşleme sapması en çok 200 ms olabilir.
+
+Üç kaydın örnekleme/kanal biçimi aynı olmalı. Gerçek PCM kesitleri kaynaktan
+okunur; 5 ms kenar yumuşatma uygulanır; belirtilen 0–2000 ms duraklamalar
+sessizlik olarak eklenir. Kaynak ve çıktı kareleri, her kesitin PCM SHA-256'sı,
+kaynak sürümü, toplam süre, örnekleme/kanal, tepe seviye, planlı boşluk ve
+referans sınır sapması kaydedilir. Tekrarlanan kaynak aralığı, kaynak dışı kesit,
+yanlış A/B/C dosyası, onaysız/eski sürüm, sessiz seçki veya biçim farkı reddedilir.
+
+Çıktı gerçek **kaba kurgu WAV**, kaynak/çıktı çizelgesi JSON ve çevrimdışı HTML
+önizlemedir. Uygulama içindeki 320×180 kartlı oynatıcı bu WAV'ı oynatır; A/B/C
+geçişinde doğru kart ve kaynak adı görünür. Kartlar video çekimi değildir;
+**video görüntüsü işlenmez, otomatik konuşmacı tanıma yapılmaz**. Yinelenen
+aralık teknik olarak denetlenir; sözcük atlandığı veya anlatı kalitesi otomatik
+kanıtlanmış sayılmaz. Bunlar referans/dinleme ile bağımsız incelemeye kalır.
+
+Örnek paket: `konusmaci-A.wav`, `konusmaci-B.wav`, `konusmaci-C.wav`,
+`kurgu-plani.json`. Sesler yerel FFmpeg/flite slt/rms/awb ile oluşturulmuş
+sentetik İngilizce denemelerdir. Uygulama FFmpeg veya bir dış servis istemez;
+örnek WAV'lar sıkıştırılmış metin fixture'ından tam olarak yeniden çıkarılabilir.
+
+Her iki akışta sonuç `agent_media_evidence` ile mevcut değerlendirme denemesine
+bağlanır. Kullanılan genel iş tanımı/tercihlerin değişmez bağlamı iz için saklanır;
+yerel motor serbest metin tercihlerini yorumlamaz. Kendi kendine geçer not vermez.
+Tekrarlanan aynı istek tek kayıt verir. Tamamlanan dosyalar yeni denemede
+değiştirilmez, ZIP yedeğinde taşınır. Harcama/yayın yetkisi üretmez.
+
+```sh
+cd tablet
+PYTHONPATH=sunucu:test python -m unittest test_kurgu_subtitles -v
+PYTHONPATH=sunucu:test python -m unittest test_kurgu_roughcut -v
+node test/kurgu_media_browser.cjs
+python test/export_kurgu_samples.py /tmp/yeni-kurgu-ornekleri
+```
+
 ## Kayda alınan üç görev
 
 | Kod / görev | Gerekli deneme girdisi | Beklenen teslim ve gerekçe | Teknik kanıt |
@@ -106,8 +176,8 @@ sayısı bu puanlara eklenmez.
 ## Sonraki geliştirme bağımlılıkları
 
 - KURGU-01 için izinli üretilmiş PCM denemesi ve ölçüm referansı hazır.
-  KURGU-02/03 için konuşmalı gerçek deneme kayıtları ve bağımsız referans
-  çizelgeleri hazırlanmalı. Bu turda özel eser alınmadı, dışarı gönderilmedi;
+  KURGU-02/03 için sentetik konuşma ve ayrı referans çizelgesi hazır; insan
+  kayıtları ve gerçek video görüntüsüyle bağımsız kalite seti ayrıca hazırlanmalı. Bu turda özel eser alınmadı, dışarı gönderilmedi;
   üç görevin kurgu kalitesi başarılı sayılmadı.
 - KURGU-01 yerel PCM WAV okuması doğrulandı; sıkıştırılmış ses ve anlamsal
   dinleme, altyazı ve kaba kurgu araçları ayrıca doğrulanmalı. Google odaklı yaklaşım korunur;

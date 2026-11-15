@@ -1,5 +1,44 @@
 # Meczup Atölye — v55 üzerine kapsam ve doğrulama raporu
 
+## Güncel ek — KURGU-02/03 ve birleşik 0.61-test.1
+
+Taban **3f6344d6ad6adf4f80a7cd14b16c160a72b4ca4f / 0.60-test.1**.
+Ayrı inceleme dalı `codex/kurgu02-03-uygulama`; önceki PR'ların dalları
+ve birleşme kararları değiştirilmedi. Tek test APK'sı kod 61 / 0.61-test.1,
+paket `sanat.meczup.atolye`; özgün imza anahtarı yoksa imzasız teslim edilir.
+
+**106/106 Python testi ve altı Chromium betiği geçti.** KURGU-02'nin altı
+ve KURGU-03'ün sekiz yeni testi aşama aşama çalıştırıldı. Üç özellik hazırken
+KURGU-01 örnek WAV / 03–15 sn ile yeniden doğrulandı. Tam pakette önceki ajan
+hafızası, yöntem/tercih önceliği, İş Akışı, ücretli istek/çıktı koruma, kampanya
+ve telefon teslim onayı testleri de geçti. Fiziksel cihazda bu sürüm henüz
+sınanmadı; 0.59 için kullanıcının üç telefon teslimi doğrulaması korunur.
+
+| Akış | Durum ve gerçek sonuç | Dayanak / sınır |
+| --- | --- | --- |
+| KURGU-01 | Yerel ölçüm çalışıyor: onaylı v2 örnek WAV 03–15 sn, 192000 kare, üç sahne. | `test_kurgu_audio`, `kurgu_audio_browser.cjs`; anlamsal dinleme/yaratıcı kalite bağımsız değerlendirme bekler. |
+| KURGU-02 | Yerel döküm hizalama çalışıyor: gerçek sentetik konuşma PCM'i → iki zamanlı altyazı → UTF-8 SRT/VTT → mevcut değerlendirme/dosya kayıtları. Referans sınır sapması ortalama **35.75 ms**, en büyük **44 ms**; süre dışı/örtüşme yok; en çok 41 karakter/satır, iki satır ve 17.86 karakter/sn. | `kurgu_subtitles.py`, `test_kurgu_subtitles.py` (6), `kurgu_media_browser.cjs`. Döküm kullanıcıdan gelir; otomatik ASR yok. Referansla 0/18 sözcük farkı ASR başarısı değildir. |
+| KURGU-03 | Yerel sesli kaba kurgu çalışıyor: üç ayrı onaylı A/B/C WAV → gerçek kesitler → **8.570 sn / 137120 kare** çıktı, 500 ms planlı duraklama, −2.77 dBFS tepe, referans eşleme sapması 0 ms → WAV/çizelge JSON/HTML ve oynatılabilir 320×180 kartlı önizleme. | `kurgu_roughcut.py`, `test_kurgu_roughcut.py` (8), `kurgu_media_browser.cjs`. Sözcük kaybı, kişi tanıma veya fiziksel klaket senkronu otomatik kanıtlanmaz; video görüntüsü işlenmez. |
+| Kalıcılık/yetki | Onaylı esere/sürüme bağlı kaynak SHA-256'ları, okunan PCM ve kare aralıkları, genel iş tanımı bağlamı dondurulur. Aynı istek tek kayıt; yeniden açılış/ZIP'te çıktılar korunur. Yazım hatasında yalnız yeni yarım çıktılar temizlenir. | `kurgu_media.py`, medya testleri ve eski tam paket. Serbest metin iş tanımı/kurallar iz için saklanır; yerel medya motoru yorumlamaz ve yetki çıkarmaz. |
+
+İlk KURGU-03 tarayıcı denemesi, `srcdoc` önizlemedeki satır içi betiğin uygulama
+CSP'sinde çalışmadığını yakaladı. Uygulama içi önizleme `web/kurgu.js` içindeki
+DOM/canvas oynatıcısına taşındı; yalnız yerel medya Blob kaynağına izin verildi.
+Betik politikası aynı kaldı. Yeniden testte gerçek WAV çalındı, A/C atlaması
+doğru kartı gösterdi; yanıt kaybında aynı istek tek sonuç oluşturdu.
+
+Örnek dosyalar `test/export_kurgu_samples.py` ile dışa aktarılır. Beş WAV,
+döküm TXT, bağımsız altyazı referansı ve kaba kurgu planı JSON içerir. Konuşmalı
+örnekler yerelde üretilmiş sentetik İngilizcedir; özel eser veya gerçek kişi
+kaydı değildir. Uygulama FFmpeg/TTS/harici modele ihtiyaç duymaz. Gerçek kredi,
+emir, yayın veya özel eser aktarımı yapılmadı.
+
+Öncelikli kalanlar: bağımsız insan kaydıyla kalite puanı; kullanıcının ayrı
+paylaşım/maliyet onayıyla gerçek konuşma tanıma; gerçek video görüntüsüyle
+çoklu kamera/senkron kurgu. Finans ve proaktif takip önceki yol haritasında.
+Cihaz adımları: [kısa kontrol](../tablet/MATEPAD_TEST.md).
+
+
 ## Güncel ek — KURGU-01 yerel ses denemesi
 
 Taban: 0.59-test.1 kaynağı `246c81e48964ea9454e16d5900e0c5019c4e37a5`;

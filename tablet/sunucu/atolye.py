@@ -85,6 +85,8 @@ STUDIO_POST.update(('/api/muzik-onizle', '/api/muzik-kurtar', '/api/uretim-sonuc
 STUDIO_POST.update(('/api/firsat-gorev', '/api/kampanya-brief', '/api/kampanya-sonuc'))
 STUDIO_POST.update(('/api/ajan-uzmanlasma-oner', '/api/ajan-uzmanlasma-onay', '/api/gorev-onizle'))
 STUDIO_POST.add('/api/ajan-kurgu01')
+STUDIO_POST.add('/api/ajan-kurgu02')
+STUDIO_POST.add('/api/ajan-kurgu03')
 PHONE_TEAM_READ = {'/api/telefon-teslimler','/api/telefon-teslim','/api/telefon-teslim-dosya'}
 PHONE_TEAM_POST = {'/api/telefon-teslim-karar'}
 STUDIO_GET.update(PHONE_TEAM_READ - {'/api/telefon-teslim-dosya'})
@@ -109,6 +111,7 @@ ASSETS = {
     '/telefon-qr.js': ('telefon-qr.js', 'text/javascript; charset=utf-8'),
     '/masa.js': ('masa.js', 'text/javascript; charset=utf-8'),
     '/calisma.js': ('calisma.js', 'text/javascript; charset=utf-8'),
+    '/kurgu.js': ('kurgu.js', 'text/javascript; charset=utf-8'),
     '/telefon-teslim.js': ('telefon-teslim.js', 'text/javascript; charset=utf-8'),
     '/atolye.js': ('atolye.js', 'text/javascript; charset=utf-8'),
     '/telefon.webmanifest': ('telefon.webmanifest', 'application/manifest+json'),
@@ -591,7 +594,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Cache-Control', 'no-store')
         self.send_header('Referrer-Policy', 'no-referrer')
         self.send_header('X-Content-Type-Options', 'nosniff')
-        self.send_header('Content-Security-Policy', "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
+        self.send_header('Content-Security-Policy', "default-src 'self'; media-src 'self' blob:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
         self.end_headers()
         self.wfile.write(content)
 
@@ -1058,6 +1061,10 @@ class Handler(BaseHTTPRequestHandler):
                 return agent_evaluation.create_case(db, data)
             if path == '/api/ajan-kurgu01':
                 return agent_evaluation.kurgu_audio.run(db, data, asset_root())
+            if path == '/api/ajan-kurgu02':
+                return agent_evaluation.kurgu_subtitles.run(db, data, asset_root())
+            if path == '/api/ajan-kurgu03':
+                return agent_evaluation.kurgu_roughcut.run(db, data, asset_root())
             if path == '/api/ajan-puanla':
                 return agent_evaluation.grade(db, data)
             if path == '/api/ajan-degerlendir':

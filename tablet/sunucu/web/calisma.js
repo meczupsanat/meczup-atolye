@@ -2534,6 +2534,8 @@ function editorialControls(work, status, refresh) {
 function evaluationControls(work, cases, models, refresh, jobs = []) {
   const section = companyDetails('Ajan değerlendirmeleri');
   section.append(kurguAudioControls(work, jobs, refresh));
+  section.append(kurguSubtitleControls(work, jobs, refresh));
+  section.append(kurguRoughcutControls(work, jobs, refresh));
   const {room, agent} = companyTarget(work, true);
   const title = studioControl('input', {required:true, maxLength:120});
   const input = studioControl('textarea', {required:true, maxLength:2500, rows:3});
@@ -2557,7 +2559,8 @@ function evaluationControls(work, cases, models, refresh, jobs = []) {
         (run.method_version ? 'v' + run.method_version : 'temel'));
       const duration = run.elapsed_ms == null ? '' : ' · ' + (run.elapsed_ms / 1000).toFixed(1) + ' sn';
       result.append(element('p', studioDate(run.created) + duration));
-      if (!run.audio_evidence) result.append(element('p', run.output));
+      if (!run.audio_evidence && !run.media_evidence) result.append(element('p', run.output));
+      if (run.media_evidence) result.append(kurguMediaResult(run));
       if (run.audio_evidence) {
         const report = run.audio_evidence;
         const proof = companyDetails('Ses okuma kanıtı ve sahne zaman çizelgesi');
