@@ -86,10 +86,13 @@ let selectedRoom = 'Meczup';
 let taskTarget = '';
 let taskRoom = '';
 let taskCompanyJob = '';
+let taskRevisionOf = '';
 let phoneTab = 'instruction';
 let refreshAgain = false;
 let visibleNotice;
 if (isPhone) {
+  byId('task-context').checked = false;
+  byId('task-context-label').hidden = true;
   document.body.classList.add('phone');
   byId('heading').textContent = 'Telefon paneli';
   document.querySelector('.phone-tabs').hidden = false;
@@ -143,7 +146,11 @@ async function api(path, body) {
     document.body.classList.remove('desk-ready');
     connected = false;
   }
-  if (!response.ok) throw new Error(data.error || 'İstek tamamlanamadı.');
+  if (!response.ok) {
+    const error = new Error(data.error || 'İstek tamamlanamadı.');
+    error.status = response.status;
+    throw error;
+  }
   return data;
 }
 
@@ -227,6 +234,7 @@ function taskCard(task, old, index, after = null) {
     }
     card.append(completed);
   }
+  if (!isPhone && task.contexts?.length) card.append(specializationSummary(task.contexts));
   if (!isPhone) for (const job of task.team_jobs || []) card.append(button('Ekip teslimi · ' + job.agent, async () => {
     try { await openOpportunityJob({work:job.work,job:job.id}, await api('/api/eserler')); }
     catch (error) { notify(error.message, true); }
@@ -535,6 +543,7 @@ byId('example').addEventListener('click', () => {
   byId('brief').focus();
 });
 let pendingTaskRequest;
+let pendingTaskContext;
 byId('task-form').addEventListener('submit', async event => {
   event.preventDefault();
   const form = event.currentTarget;
@@ -548,11 +557,31 @@ byId('task-form').addEventListener('submit', async event => {
   try {
     const payload = {title:byId('title').value, brief:byId('brief').value, mode, consent:byId('consent').checked,
       assigned_role:taskTarget, work:byId('task-work').value,
-      route:taskTarget ? 'agent' : taskRoom ? 'room' : 'meczup', room:taskRoom, company_job:taskCompanyJob};
+      route:taskTarget ? 'agent' : taskRoom ? 'room' : 'meczup', room:taskRoom, company_job:taskCompanyJob,
+      include_context:Boolean(!isPhone && byId('task-work').value && byId('task-context')?.checked)};
+    if (typeof taskRevisionOf === 'string' && taskRevisionOf) payload.revision_of = taskRevisionOf;
     const fingerprint = JSON.stringify(payload);
     if (pendingTaskRequest?.fingerprint !== fingerprint) pendingTaskRequest = {fingerprint, id:newRequestId()};
-    await api('/api/gorev', {...payload, request_id:pendingTaskRequest.id});
+    if (payload.include_context && pendingTaskContext?.fingerprint !== fingerprint) {
+      const review = await api('/api/gorev-onizle', {...payload, request_id:pendingTaskRequest.id});
+      const preview = byId('task-context-preview');
+      preview.hidden = false;
+      const confirm = button('Bu bağlamla görevi aç', () => {
+        pendingTaskContext = {fingerprint, approval:review.approval};
+        form.requestSubmit();
+      });
+      preview.replaceChildren(element('p', review.cost),
+        element('p', Object.entries(review.models || {}).map(([role,model]) => role + ' · ' + model).join(' / ')),
+        specializationSummary(review.contexts),
+        ...(payload.revision_of ? [element('p','Önceki ajan taslağı korunarak yeni bağlamla düzeltme çalışması açılacak.')] : []),
+        element('p', 'Gösterilen iş tanımı ve kayıtlar görev metniyle birlikte kullanılacak. Gemini seçiliyse dış servise gönderilir. Tercihler harcama veya yayın onayı vermez.'), confirm);
+      return;
+    }
+    await api('/api/gorev', {...payload, request_id:pendingTaskRequest.id,
+      ...(payload.include_context ? {context_approval:pendingTaskContext.approval} : {})});
     pendingTaskRequest = null;
+    pendingTaskContext = null;
+    if (byId('task-context-preview')) byId('task-context-preview').hidden = true;
     form.reset();
     setTaskTarget('');
     byId('consent-area').hidden = true;
@@ -561,6 +590,7 @@ byId('task-form').addEventListener('submit', async event => {
     notify('Meczup görevi aldı.');
     await refresh();
   } catch (error) {
+    if (error.status === 400 || error.status === 409) pendingTaskContext = null;
     notify(error.message, true);
   } finally {
     submit.disabled = false;
@@ -843,6 +873,7 @@ function setTaskTarget(role, label = '') {
   taskTarget = role;
   taskRoom = '';
   taskCompanyJob = '';
+  taskRevisionOf = '';
   byId('target-agent').hidden = !role;
   byId('target-agent-name').textContent = label;
 }

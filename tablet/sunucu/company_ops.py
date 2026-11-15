@@ -220,6 +220,8 @@ def delivery_action(db, data, root):
         version += 1
         db.execute('INSERT INTO company_deliveries VALUES (?,?,?,?,?,?)',
                    (identity, version, note, asset or None, digest, studio.stamp()))
+        import agent_specialization
+        agent_specialization.bind_delivery(db, identity, version, data)
         state = 'Onay bekliyor'
         event_note = f'Sürüm {version}'
     elif action in ('approve', 'revise') and job['state'] == 'Onay bekliyor':
@@ -322,6 +324,10 @@ def overview(db, query):
         job['source'] = dict(source) if source else None
         job['workflow'] = next_workflow_stage(db, job['id'])
         job['operations'] = workflow_operations.listing(db, job)
+        import agent_specialization
+        job['context_sources'] = agent_specialization.delivery_sources(db, job['id'])
+        for delivered in job['versions']:
+            delivered['contexts'] = agent_specialization.delivery_context(db, job['id'], delivered['version'])
         assigned = db.execute('SELECT route,origin FROM company_assignments WHERE job=?', (job['id'],)).fetchone()
         job['assignment'] = dict(assigned) if assigned else None
         job['agent_tasks'] = studio.rows(db.execute(
@@ -345,8 +351,8 @@ def methods(db, work, room, roles):
     result = {}
     for agent in roles:
         row = db.execute(
-            'SELECT version, note, checks FROM company_methods WHERE work=? AND room=? AND agent=? '
-            'ORDER BY version DESC LIMIT 1', (work, room, agent)).fetchone()
+            'SELECT work,version,note,checks FROM company_methods WHERE work IN (?,?) AND room=? AND agent=? '
+            'ORDER BY (work=?) DESC,version DESC LIMIT 1', (work, '', room, agent, work)).fetchone()
         if row:
             result[agent] = dict(row)
     return result

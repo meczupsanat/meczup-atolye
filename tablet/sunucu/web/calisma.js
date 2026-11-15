@@ -195,6 +195,96 @@ function memoryEntry(item) {
 }
 
 const chatDrafts = new Map();
+const ruleScopeNames = {task:'Bu görev',work:'Bu eser',agent:'Ajan geneli'};
+const ruleTopicNames = {subtitles:'Altyazı',opening:'Açılış',delivery:'Teslim',general:'Çalışma biçimi'};
+
+function specializationSummary(items) {
+  const section = companyDetails('Kullanılan iş tanımı, kurallar ve kaynaklar');
+  for (const item of items || []) {
+    section.append(element('strong', item.agent), element('p', item.precedence || 'Görev > eser > ajan'));
+    if (item.method) section.append(element('p', 'Onaylı iş tanımı v' + item.method.version), element('p', item.method.note));
+    else section.append(element('p', 'Onaylı iş tanımı eklenmedi.'));
+    for (const rule of item.effective_rules || []) section.append(element('p',
+      (ruleScopeNames[rule.scope] || rule.scope) + ' · ' + (ruleTopicNames[rule.topic] || rule.topic) + ' · ' + rule.note + ' · kayıt ' + rule.id));
+    for (const conflict of item.conflicts || []) section.append(element('p', 'Tercih farkı · ' + ruleTopicNames[conflict.topic] + ' · ' +
+      ruleScopeNames[conflict.scope] + ' kapsamı öncelikli. ' + conflict.records.map(rule => ruleScopeNames[rule.scope] + ': ' + rule.note).join(' / ')));
+    for (const file of item.files || []) section.append(element('p', 'Dosya · ' + file.name + ' · ' + file.id + ' · SHA-256 ' + file.sha256));
+    for (const input of item.inputs || []) section.append(element('p', 'Onaylı girdi · ' + input.name + ' · v' + input.version +
+      (input.start == null ? '' : ' · ' + input.start + '–' + input.end + ' saniye') + ' · ' + input.asset));
+    const detail = companyDetails('Bağlam kaynaklarını ve eski kayıt kimliklerini gör');
+    detail.append(element('pre', JSON.stringify(item,null,2), 'studio-preview'));
+    section.append(detail);
+  }
+  if (!items?.length) section.append(element('p', 'Bu çalışmaya ajan iş tanımı veya kural bağlamı eklenmedi.'));
+  return section;
+}
+
+function specializationApproval(item, kind, refresh) {
+  const section = companyDetails((kind === 'method' ? 'İş tanımı' : 'Kural') + ' değişikliği · onay bekliyor');
+  section.open = true;
+  const current = kind === 'method' ? item.current?.note || 'İlk sürüm' : item.current || 'İlk kayıt';
+  section.append(element('p', 'Mevcut metin'), element('pre', current), element('p', 'Önerilen metin'),
+    element('pre', kind === 'method' ? JSON.stringify(item.proposed,null,2) : item.note));
+  if (kind === 'rule') section.append(element('p', 'Kapsam · ' + ruleScopeNames[item.scope] + ' · ' + ruleTopicNames[item.topic]));
+  if (item.stale) {
+    section.append(element('p','Bu öneriden sonra güncel kayıt değişti. Yukarıdaki yeni metni esas alarak yeni öneri hazırla.'));
+    return section;
+  }
+  const confirmed = studioControl('input', {type:'checkbox', required:true});
+  const approve = studioForm('Değişikliği onayla', async () => {
+    await api('/api/ajan-uzmanlasma-onay', {id:item.id, kind, confirmed:confirmed.checked});
+    await refresh();
+  });
+  approve.form.append(studioField('Mevcut ve önerilen metni gördüm; bu kapsamda geçerli olmasını onaylıyorum',confirmed),approve.action);
+  section.append(approve.form);
+  return section;
+}
+
+async function showAgentSpecialization(work, agent = 'Video Kurgucusu', job = '', feedback = '') {
+  const scope = {work:work.id, room:'Kurgu', agent, job};
+  const state = await api(queryPath('/api/ajan-uzmanlasma',scope));
+  const panel = studioSection('Ajanla iş görüşmesi · ' + agent);
+  const refresh = () => showAgentSpecialization(work,agent,job);
+  panel.append(studioButton('Sohbete dön', () => showConversation('Kurgu',agent,work.id)),
+    element('p', 'İş tanımı ve ajan geneli kurallar bu ajanın diğer eserlerine de uygulanabilir. Öneriler onaylanmadan etkinleşmez. Görev ve eser kuralları ilgili kayıtta kalır.'));
+  panel.append(specializationSummary([state]));
+  const interview = companyDetails('İş tanımını hazırla veya düzenle');
+  const defaults = {
+    jobs:'Kısa klip, altyazı ve anlatı videosu hazırlığı.',
+    inputs:'Seçilmiş onaylı eser dosyası/sürümü, zaman aralığı ve görev brifi. Ses/video incelenmediyse bunu belirt.',
+    outputs:'Kurgu planı, SRT/VTT altyazı taslağı ve denetlenebilir teslim notu. Gerçek medya çıktısı ayrıca eklenir.',
+    ask_when:'Girdi eksikse, tercihler çatışıyorsa, maliyet bilinmiyorsa veya harcama/yayın kararı gerekiyorsa kullanıcıya sor.',
+    checks:'Zaman kodu, okunaklılık, kaynak sürümü, beklenen biçim ve kabul koşullarını kontrol et.'
+  };
+  const fields = [['jobs','Hangi işleri yapacak?',600],['inputs','Hangi girdileri kullanacak?',500],
+    ['outputs','Ne teslim edecek?',500],['ask_when','Ne zaman karar bekleyecek?',500],['checks','Teslimi nasıl kontrol edeceğiz?',700]];
+  const inputs = Object.fromEntries(fields.map(([key,,maxLength]) => [key,
+    studioControl('textarea',{required:true,rows:2,maxLength,value:state.interview[key] || defaults[key]})]));
+  const propose = studioForm('İş tanımını onaya sun', async () => {
+    await api('/api/ajan-uzmanlasma-oner',{...scope,kind:'method',
+      ...Object.fromEntries(Object.entries(inputs).map(([key,input]) => [key,input.value]))});
+    await refresh();
+  });
+  propose.form.append(...fields.map(([key,label])=>studioField(label,inputs[key])),propose.action);
+  interview.append(propose.form);panel.append(interview);
+  for (const item of state.method_proposals) panel.append(specializationApproval(item,'method',refresh));
+  const correction = companyDetails('Düzeltmeden kural öner');
+  correction.open = Boolean(feedback);
+  const source = studioControl('textarea',{required:true,rows:3,maxLength:2500,value:feedback});
+  const note = studioControl('textarea',{required:true,rows:3,maxLength:1800,value:feedback.slice(0,1800)});
+  const level = studioSelect([...(job ? [['task','Bu görev']] : []),['work','Bu eser'],['agent','Ajanın sonraki işleri']]);
+  const topic = studioSelect(Object.entries(state.topics));
+  const save = studioForm('Kural önerisini hazırla',async()=>{
+    await api('/api/ajan-uzmanlasma-oner',{...scope,kind:'rule',scope:level.value,topic:topic.value,
+      feedback:source.value,note:note.value});
+    await refresh();
+  });
+  save.form.append(studioField('Kullanıcının düzeltmesi / gerekçesi',source),studioField('Kural konusu',topic),
+    studioField('Geçerli olacağı kapsam',level),studioField('Yeniden kullanılacak önerilen kural',note),save.action);
+  correction.append(save.form);panel.append(correction);
+  for (const rule of state.rules) panel.append(element('p','Etkin · '+ruleScopeNames[rule.scope]+' · '+ruleTopicNames[rule.topic]+' · '+rule.note));
+  for (const item of state.rule_proposals) panel.append(specializationApproval(item,'rule',refresh));
+}
 
 async function showConversation(room, agent = '', selectedWork = '', job = null, seed = '') {
   const data = await api('/api/eserler');
@@ -215,6 +305,7 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     } catch {}
   }
   const scope = {work:project.value, room, agent};
+  if (job) scope.job = job.id;
   const draftKey = JSON.stringify([room, agent, scope.work, job?.id || '']);
   const [state, {assets}] = await Promise.all([
     api(queryPath('/api/sohbet', scope)), api(queryPath('/api/eser', {work:scope.work}))
@@ -228,6 +319,8 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   const settingsLabel = element('summary', '⋯');
   settingsLabel.setAttribute('aria-label', 'Sohbet ayarları ve araçları');
   const settingsBody = element('div', '', 'chat-menu-body');
+  if (room === 'Kurgu' && agent) settingsBody.append(studioButton('Ajan iş tanımı ve kurallar', () =>
+    showAgentSpecialization(works.find(work => work.id === scope.work), agent, job?.id || '')));
   settings.append(settingsLabel, settingsBody);
   const header = element('header', '', 'chat-header');
   const identity = element('div');
@@ -270,7 +363,7 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   const history = element('div', '', 'studio-list');
   for (const item of state.memory) {
     const card = memoryEntry(item);
-    if (!item.old) card.append(studioButton('Yeni sürüm kaydet', () => writeMemory(item)));
+    if (!item.old && !item.managed_scope) card.append(studioButton('Yeni sürüm kaydet', () => writeMemory(item)));
     history.append(card);
   }
   if (!state.memory.length) history.append(element('p', 'Henüz hafıza kaydı yok.'));
@@ -295,10 +388,13 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
       });
       card.append(references);
     }
+    if (turn.contexts?.length) card.append(specializationSummary(turn.contexts));
     const menu = element('details', '', 'chat-turn-menu');
     const menuLabel = element('summary', '⋯');
     menuLabel.setAttribute('aria-label', 'Yanıt seçenekleri');
     const actions = element('div', '', 'studio-row');
+    if (room === 'Kurgu' && agent) actions.append(studioButton('Düzeltmeyi kurala dönüştür', () =>
+      showAgentSpecialization(works.find(work => work.id === scope.work), agent, job?.id || '', turn.message)));
     actions.append(studioButton('Kararı kaydet', () => {
       settings.open = true;
       writeMemory(null, turn.id, turn.replies.map(reply => reply.text).join('\n\n'), 'Karar');
@@ -339,7 +435,8 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
         value:turn.replies.map(reply => reply.text).join('\n\n').slice(0, 3000)});
       const draft = studioForm('Bu metni onaya sun', async () => {
         await api('/api/ekip-teslim', {job:job.id, version:job.versions[0]?.version || 0,
-          action:'deliver', note:note.value, asset:''});
+          action:'deliver', note:note.value, asset:'',
+          ...(turn.contexts?.some(item => item.job === job.id) ? {context_kind:'conversation',context_owner:turn.id} : {})});
         await showCompany(works.find(work => work.id === scope.work), assets);
       });
       draft.form.append(studioField('Teslim metni', note), draft.action);
@@ -1752,6 +1849,8 @@ function companyJobCard(job, work, assets, refresh) {
   card.classList.add('studio-record');
   card.append(element('p', (roomNames[job.room] || job.room) + (job.agent ? ' · ' + job.agent : '') +
     (job.due ? ' · ' + job.due : '')), element('p', job.brief));
+  if (job.room === 'Kurgu' && job.agent) card.append(studioButton('Ajan iş tanımı ve kurallar', () =>
+    showAgentSpecialization(work, job.agent, job.id)));
   if (job.assignment) card.append(element('p', 'Görev yolu · ' +
     ({meczup:'Meczup → oda → ajan',room:'Oda → ajan',agent:'Doğrudan ajan'}[job.assignment.route] || job.assignment.route) +
     ' · ' + job.assignment.origin));
@@ -1802,6 +1901,7 @@ function companyJobCard(job, work, assets, refresh) {
   for (const item of job.versions) {
     const revision = element('article', '', 'studio-record');
     revision.append(element('strong', 'Sürüm ' + item.version + ' · ' + studioDate(item.created)), element('p', item.note));
+    if (item.contexts?.length) revision.append(specializationSummary(item.contexts));
     if (item.asset) revision.append(studioButton(item.asset_name || 'Sürüm dosyasını indir',
       () => downloadWorkAsset(item.asset, item.asset_name || 'teslim')));
     for (const claim of item.claims) {
@@ -1838,10 +1938,18 @@ function companyJobCard(job, work, assets, refresh) {
   if (job.state === 'Açık' || job.state === 'Düzeltme istendi') {
     const note = studioControl('textarea', {required:true, maxLength:3000});
     const asset = studioSelect([['', 'Metin teslimi'], ...assets.filter(item => !item.url).map(item => [item.id, item.name])]);
-    const delivery = studioForm('Sürümü onaya sun', () => act('deliver', {note:note.value, asset:asset.value}));
+    const sources = job.context_sources || [];
+    const source = studioSelect([['','Elle / dış araç teslimi · ajan bağlamı belirtilmedi'],
+      ...sources.map((item,index) => [String(index),item.agent + ' · ' + item.kind + ' · ' + studioDate(item.created)])]);
+    const delivery = studioForm('Sürümü onaya sun', () => {
+      const selected = source.value === '' ? null : sources[Number(source.value)];
+      return act('deliver', {note:note.value, asset:asset.value,
+        ...(selected ? {context_kind:selected.kind,context_owner:selected.owner} : {})});
+    });
     card.append(studioButton('Bu görev için ajan çalışması başlat', () => {
       setTaskTarget(agentTaskRole(job.agent), job.agent);
       taskCompanyJob = job.id;
+      taskRevisionOf = (job.agent_tasks || []).find(task => task.state === 'Onay bekliyor')?.id || '';
       byId('task-work').value = work.id;
       byId('title').value = job.title.slice(0,90);
       const campaign = job.campaign;
@@ -1852,6 +1960,7 @@ function companyJobCard(job, work, assets, refresh) {
       showComposer(true);
     }));
     delivery.form.append(studioField('Teslim notu', note), studioField('Teslim dosyası', asset), delivery.action);
+    if (sources.length) delivery.form.insertBefore(studioField('Teslimin üretildiği ajan çalışması',source),delivery.action);
     if (job.room === 'Kurgu') card.append(studioButton('Üretim teklifi hazırla', () => showProduction(work, {
       room:job.room, agent:job.agent, kind:'Video', title:job.title,
       brief:[job.brief, job.source?.note].filter(Boolean).join('\n\n').slice(0, 3000)
@@ -1866,6 +1975,8 @@ function companyJobCard(job, work, assets, refresh) {
     const reason = studioControl('textarea', {required:true, maxLength:2500});
     const request = studioForm('Düzeltmeye gönder', () => act('revise', {note:reason.value}));
     request.form.append(studioField('Düzeltme notu', reason), request.action);
+    if (job.room === 'Kurgu' && job.agent) request.form.append(studioButton('Bu düzeltme için kural öner', () =>
+      showAgentSpecialization(work, job.agent, job.id, reason.value)));
     revision.append(request.form);
     const current = job.versions[0];
     if (!current.review) {

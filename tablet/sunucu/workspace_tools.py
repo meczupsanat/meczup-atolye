@@ -194,20 +194,29 @@ def list_works(db):
 
 
 def active_memory(db, work, room, agent):
-    return rows(db.execute("""
+    records = rows(db.execute("""
         SELECT m.* FROM memory m WHERE (m.work=? OR (m.work='' AND m.kind='Yöntem')) AND
             (m.room='' OR (m.room=? AND (m.agent='' OR m.agent=?))) AND
             NOT EXISTS(SELECT 1 FROM memory next WHERE next.supersedes=m.id)
         ORDER BY m.created DESC
     """, (work, room, agent)))
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='agent_rule_bindings'").fetchone():
+        managed = {row[0] for row in db.execute('SELECT memory FROM agent_rule_bindings')}
+        records = [item for item in records if item['id'] not in managed]
+    return records
 
 
 def list_memory(db, work, room, agent):
-    return rows(db.execute("""
+    records = rows(db.execute("""
         SELECT m.*, EXISTS(SELECT 1 FROM memory next WHERE next.supersedes=m.id) AS old
         FROM memory m WHERE (m.work=? OR (m.work='' AND m.kind='Yöntem')) AND (m.room='' OR (m.room=? AND (m.agent='' OR m.agent=?)))
         ORDER BY m.created DESC
     """, (work, room, agent)))
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='agent_rule_bindings'").fetchone():
+        managed = {row[0]: row[1] for row in db.execute('SELECT memory,scope FROM agent_rule_bindings')}
+        for record in records:
+            record['managed_scope'] = managed.get(record['id'])
+    return records
 
 
 def save_memory(db, data):
@@ -220,6 +229,9 @@ def save_memory(db, data):
     note = field(data, 'note', 3000)
     source = field(data, 'source', 32, False) or None
     prior = field(data, 'supersedes', 32, False) or None
+    if prior and db.execute("SELECT 1 FROM sqlite_master WHERE name='agent_rule_bindings'").fetchone() and db.execute(
+            'SELECT 1 FROM agent_rule_bindings WHERE memory=?', (prior,)).fetchone():
+        raise ValueError('Bu kapsamlı kuralı ajan uzmanlaşması ekranından önerip onayla.')
     if source and not db.execute('SELECT 1 FROM conversation WHERE id=? AND work=? AND room=? AND agent=?',
                                 (source, work, room, agent)).fetchone():
         raise ValueError('Konuşma kaydı bulunamadı.')
@@ -240,6 +252,9 @@ def conversation_rows(db, work, room, agent, limit=60):
     for turn in turns:
         turn['replies'] = json.loads(turn['replies'])
         turn['references_used'] = json.loads(turn['references_used'])
+        if db.execute("SELECT 1 FROM sqlite_master WHERE name='agent_context_snapshots'").fetchone():
+            import agent_specialization
+            turn['contexts'] = agent_specialization.snapshots(db, 'conversation', turn['id'])
     return turns
 
 
@@ -263,7 +278,16 @@ def chat_context(db, data, root, load_methods=None):
             raise ValueError('Bu dosya sohbet metni olarak okunamıyor.')
         with (root / row['id']).open('rb') as handle:
             sample = handle.read(12001)
-        text_assets.append({'name': row['name'], 'text': sample[:12000].decode('utf-8', errors='replace'),
+        digest = hashlib.sha256()
+        with (root / row['id']).open('rb') as handle:
+            for block in iter(lambda: handle.read(1024 * 1024), b''):
+                digest.update(block)
+        versions = rows(db.execute('SELECT d.job,d.version,d.digest,j.state FROM company_deliveries d '
+                                   'JOIN company_jobs j ON j.id=d.job WHERE d.asset=? AND j.work=?', (asset, work)))
+        if any(item['state'] in ('Onaylandı','Devredildi') and item['digest'] != digest.hexdigest() for item in versions):
+            raise ValueError('Seçilen onaylı dosyanın içeriği teslim sürümüyle uyuşmuyor.')
+        text_assets.append({'id': row['id'], 'work': work, 'sha256': digest.hexdigest(), 'delivery_versions': versions,
+                            'name': row['name'], 'text': sample[:12000].decode('utf-8', errors='replace'),
                             'excerpt': len(sample) > 12000})
     memories = active_memory(db, work, room, agent)
     terms = {word for word in re.findall(r'[^\W\d_]+', message.casefold()) if len(word) > 3}
@@ -280,7 +304,20 @@ def chat_context(db, data, root, load_methods=None):
     relevant = sorted(memories, key=relevance, reverse=True)[:12] if include_memory else []
     relevant = [item for item in relevant if item['id'] not in excluded]
     roles = choose_roles(room, agent, message)
+    job = field(data, 'job', 32, False)
+    if room == 'Kurgu' and agent and job:
+        import agent_specialization
+        agent_specialization.check_job(db,work,agent,job)
     methods = load_methods(db, work, room, roles) if include_memory and load_methods else {}
+    specializations = {}
+    if room == 'Kurgu' and include_memory:
+        import agent_specialization
+        for role in roles:
+            selected = agent_specialization.resolve(db, work, role, job if agent else '', excluded)
+            specializations[role] = selected
+            for rule in selected['effective_rules']:
+                if rule['id'] not in {item['id'] for item in relevant}:
+                    relevant.append(rule)
     history = conversation_rows(db, work, room, agent, 6) if include_history else []
     prompt = (
         'Türkçe yanıt ver. Önerini hazırlarken yeni mesajla ilgili Karar, Yöntem ve Ajan notu '
@@ -296,6 +333,7 @@ def chat_context(db, data, root, load_methods=None):
             'eser': work_row(db, work)['title'],
             'ajanlar': {name: METHODS.get(name, 'Uzmanlığının ilgili olduğu konularda gerekçeli katkı ver.') for name in roles},
             'onaylı_ajan_yöntemleri': methods,
+            'uzmanlaşma': specializations,
             'hafıza': [{'no': index, 'tür': item['kind'], 'not': item['note'], 'tarih': item['created'], 'kaynak': item['url']}
                        for index, item in enumerate(relevant, 1)],
             'önceki_sohbet': [{'soru': turn['message'][:1000], 'yanıt': [
@@ -303,7 +341,10 @@ def chat_context(db, data, root, load_methods=None):
             'seçilen_dosya_kesitleri': text_assets, 'yeni_mesaj': message
         }, ensure_ascii=False, indent=1)
     )
-    counts = {'memory_count': len(relevant), 'history_count': len(history), 'asset_count': len(text_assets)}
+    counts = {'memory_count': len(relevant), 'history_count': len(history), 'asset_count': len(text_assets),
+              'specializations': specializations, 'methods': methods,
+              'job': job if agent else '',
+              'files': [{key:value for key,value in item.items() if key != 'text'} for item in text_assets]}
     return work, room, agent, message, roles, relevant, counts, prompt
 
 
@@ -344,6 +385,14 @@ def save_turn(db, context, answers):
             for item in memories]
     db.execute('INSERT INTO conversation VALUES (?,?,?,?,?,?,?,?)',
                (turn, work, room, agent, message, json.dumps(answers), json.dumps(refs), stamp()))
+    import agent_specialization
+    selected = context[6].get('specializations', {})
+    if room == 'Kurgu' and not selected and context[6]['files']:
+        selected = {role: {'agent':role,'job':context[6]['job'],'method':None,'effective_rules':[],
+                          'conflicts':[],'inputs':[]} for role in context[4]}
+    for role, value in selected.items():
+        agent_specialization.record(db, 'conversation', turn, work, value['job'], role,
+            {**value, 'references': refs, 'files': context[6]['files'], 'methods': context[6].get('methods', {})})
     return turn
 
 

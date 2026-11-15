@@ -53,3 +53,24 @@ analiz → kalıcı bildirim akışı sonraki sıradadır. Atölye açıkken yer
 kararı korunur. Gerçek reklam/emir/yayın ve kesintisiz servis bu turun dışındadır.
 
 [Uygulanan akış ve deneme sırası](tablet/FIRSATTAN_KAMPANYAYA.md).
+
+
+## Görsel ve Kurgu uzmanlaşma pilotu
+
+Taban imzalı 0.57-test.1 kaynağı `6cb7f5f`; PR #1 ve #2 birleştirilmeden
+`codex/kurgu-uzmanlasma` dalında devam edilir. Kullanıcının sorunsuz cihaz
+kullanımı, tüm ayrı senaryoların geçtiği şeklinde yorumlanmaz.
+
+İş tanımı görüşmesi onaylandığında mevcut ajan yöntemlerine yeni sürüm ekler.
+Düzeltme görev, eser veya ajan geneli kapsamıyla önerilir; eski/yeni metin ve
+kapsam onaylanmadan mevcut hafıza değişmez. Aynı konu için görev > eser > ajan
+önceliği uygulanır; fark görünür. Yeni görev seçilen bağlamı önizletir; geçmiş
+görev/teslim yöntemi sonradan değişmez. Kural, dosya erişimi veya harcama/yayın
+izni sayılmaz. Otomatik düzeltmeden gizli kalıcı öğrenme yapılmaz.
+
+Pilot normal görev, ekip kartı ve sohbet akışlarına bağlıdır; yeni medya
+üretim servisi değildir. Telefon ekip sürümü/dosya inceleme ve ayrı teslim onayı
+henüz yoktur; sıradaki öncelik budur. Finans bildirimi, kaynak rutinleri ve diğer
+oda uzmanlıkları mevcut yol haritasında kalır. Bu turda yeni APK hazırlanmaz.
+
+[Kullanım, kabul testi ve MatePad kontrolü](tablet/AJAN_UZMANLASMA.md).
