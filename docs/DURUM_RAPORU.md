@@ -8,7 +8,8 @@ Ana plan, kullanıcının dosyasıyla byte düzeyinde aynı
 Yeni ortak dal `codex/toplu-gelistirme`. Son kontrolde önceki yedi PR açık ve
 birleşmemiştir; baş commit'leri değiştirilmedi. `main` güncellenmedi.
 
-Bu bölümdeki yeni kod/test kanıtının commit'i: **KOD_KANIT_COMMITI**.
+Bu bölümdeki yeni kod/test kanıtının commit'i:
+[6ab4d9d6e73c18f409371307a08fba47af2ed966](https://github.com/meczupsanat/meczup-atolye/commit/6ab4d9d6e73c18f409371307a08fba47af2ed966).
 Nihai APK kaynak commit'i ve SHA-256, teslimin derleme manifestinde ayrıca yer
 alır; rapor sabitleme commit'i kodu değiştirmez. Tek aday: `sanat.meczup.atolye`,
 versionCode **63**, sürüm **0.63-test.1**, ARM64 + x86_64. Özgün imza anahtarı
