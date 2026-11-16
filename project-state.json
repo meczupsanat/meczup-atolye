@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "project": "Meczup Atölye",
+  "updated_at": "2026-11-17",
+  "stable_branch": "main",
+  "entry_point": "docs/00_BASLA.md",
+  "current": {
+    "version": "0.64-test.1",
+    "version_code": 64,
+    "application_id": "sanat.meczup.atolye",
+    "acceptance_level": "signed_installed_opened_prior_data_preserved_user_report",
+    "source_application_commit": "0ceb0d018fae18cf555b9bcf6f79beab583ce8c6",
+    "release_record": "docs/surumler/0.64-test.1.md",
+    "successful_unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/43952979401",
+    "signed_package": {
+      "filename": "Meczup_Atolye_0.64-test.1_imzali.apk",
+      "bytes": 42172339,
+      "sha256": "4469f16ebf81d348f777624acec4d82ada3aace6b8a11bd2a9db134e1845b376",
+      "stored_in_repository": false
+    },
+    "user_device_acceptance": {
+      "date": "2026-11-17",
+      "device": "MatePad",
+      "installed_and_opened": true,
+      "prior_works_tasks_files_preserved_reported": true,
+      "full_functional_acceptance": false
+    },
+    "tests": {
+      "historical_python": "152/152 passed on PR #9 source",
+      "python_rerun_this_handoff": false,
+      "browser_064": "not verified in 0.64 build session",
+      "physical_full_acceptance": "not run"
+    },
+    "open_acceptance": "docs/gelistirmeler/GEL-001-064-gercek-kabul.md"
+  },
+  "pointers": {
+    "vision": "docs/PROJE_PUSULASI.md",
+    "architecture": "docs/MIMARI_HARITASI.md",
+    "roadmap": "docs/YOL_HARITASI.md",
+    "release_protocol": "docs/SURUM_VE_DEVIR_PROTOKOLU.md",
+    "versions_index": "docs/surumler/README.md",
+    "developments_index": "docs/gelistirmeler/README.md",
+    "decisions": "docs/KARAR_GUNLUGU.md",
+    "security": "docs/GUVENLIK_VE_DOSYA_HARITASI.md",
+    "previous_handoff": "docs/CODEX_DEVIR.md"
+  },
+  "next_action": "Complete GEL-001 with safe backup and real Eşik/phone/DOCX/ZIP acceptance; do not assume all modules passed",
+  "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub"
+}
