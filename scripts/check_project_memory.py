@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""Validate the portable, versioned project handoff without external dependencies."""
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+ERRORS: list[str] = []
+
+
+def check(ok: bool, message: str) -> None:
+    if not ok:
+        ERRORS.append(message)
+        print(f"ERROR: {message}", file=sys.stderr)
+    else:
+        print(f"OK: {message}")
+
+
+def file_exists(rel: str) -> bool:
+    if Path(rel).is_absolute() or ".." in Path(rel).parts:
+        return False
+    return (ROOT / rel).is_file()
+
+
+def gradle_field(contents: str, name: str) -> str | None:
+    match = re.search(r"(?m)^\s*" + re.escape(name) + r"\s+['\"]?([^'\"\s]+)", contents)
+    return match.group(1) if match else None
+
+
+def main() -> int:
+    state_path = ROOT / "project-state.json"
+    if not state_path.is_file():
+        check(False, "project-state.json missing")
+        return 1
+    try:
+        state = json.loads(state_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        check(False, f"state JSON unreadable: {error}")
+        return 1
+
+    check(state.get("schema_version") == 1, "project-state schema_version=1")
+    check(state.get("stable_branch") == "main", "main is the base reference")
+    current = state.get("current", {})
+    version = current.get("version")
+    version_code = current.get("version_code")
+    app_id = current.get("application_id")
+    check(isinstance(version, str) and bool(re.fullmatch(r"\d+\.\d+(?:-[A-Za-z0-9.]+)?", version)), "valid version name")
+    check(type(version_code) is int and version_code > 0, "positive integer version code")
+    check(isinstance(app_id, str) and bool(re.fullmatch(r"[A-Za-z][\w]*(?:\.[A-Za-z][\w]*)+", app_id)), "valid package id")
+
+    gradle_path = ROOT / "tablet/app/build.gradle"
+    if gradle_path.is_file():
+        gradle = gradle_path.read_text(encoding="utf-8")
+        check(gradle_field(gradle, "versionName") == version, "Android versionName matches project-state")
+        check(gradle_field(gradle, "versionCode") == str(version_code), "Android versionCode matches project-state")
+        check(gradle_field(gradle, "applicationId") == app_id, "Android applicationId matches project-state")
+    else:
+        check(False, "tablet/app/build.gradle exists")
+
+    for name in [
+        "docs/00_BASLA.md", "docs/PROJE_PUSULASI.md", "docs/MIMARI_HARITASI.md",
+        "docs/SURUM_VE_DEVIR_PROTOKOLU.md", "docs/GUVENLIK_VE_DOSYA_HARITASI.md",
+        "docs/KARAR_GUNLUGU.md", "docs/YOL_HARITASI.md", "AGENTS.md", "CLAUDE.md",
+        "docs/gelistirmeler/README.md",
+    ]:
+        check(file_exists(name), f"required document: {name}")
+
+    check(state.get("entry_point") == "docs/00_BASLA.md", "stable entry_point")
+    for label, location in (state.get("pointers") or {}).items():
+        check(isinstance(location, str) and file_exists(location), f"pointer {label}: {location}")
+    record_path = current.get("release_record")
+    check(isinstance(record_path, str) and file_exists(record_path), "current release record exists")
+    if isinstance(record_path, str) and file_exists(record_path):
+        record = (ROOT / record_path).read_text(encoding="utf-8")
+        check(isinstance(version, str) and version in record, "release record contains current version")
+        check(isinstance(version_code, int) and str(version_code) in record, "release record contains version code")
+        signed = current.get("signed_package", {})
+        signed_sha = signed.get("sha256")
+        check(isinstance(signed_sha, str) and bool(re.fullmatch(r"[a-f0-9]{64}", signed_sha)),
+              "signed APK SHA-256 is correctly formatted")
+        check(isinstance(signed_sha, str) and signed_sha in record, "release record contains signed APK SHA-256")
+    source_sha = current.get("source_application_commit", "")
+    check(isinstance(source_sha, str) and bool(re.fullmatch(r"[a-f0-9]{40}", source_sha)), "source commit is full SHA")
+    check(file_exists(current.get("open_acceptance", "")), "next acceptance task has a file")
+    check(bool(state.get("next_action")), "one concrete next action is defined")
+
+    try:
+        result = subprocess.run(
+            ["git", "ls-files", "-z"], cwd=ROOT,
+            capture_output=True, check=True, timeout=15,
+        )
+    except (OSError, subprocess.SubprocessError):
+        print("WARN: git index unavailable; tracked-secret filename guard skipped")
+    else:
+        tracked = [p.decode("utf-8", "replace") for p in result.stdout.split(b"\0") if p]
+        forbidden_exts = (".p12", ".jks", ".keystore", ".apk", ".aab", ".sqlite3")
+        forbidden_names = {".env", "id_rsa", "id_ed25519", "credentials.json"}
+        forbidden_paths = [p for p in tracked if (
+            p.lower().endswith(forbidden_exts)
+            or Path(p).name.lower() in forbidden_names
+            or p.startswith("tablet/sunucu/Meczup/")
+            or p.startswith("veri/")
+        )]
+        check(not forbidden_paths, "no tracked signing keys, APKs or app databases")
+        if forbidden_paths:
+            print("Forbidden tracked paths: " + ", ".join(forbidden_paths), file=sys.stderr)
+
+    if ERRORS:
+        print(f"\nFAIL: {len(ERRORS)} handoff consistency checks failed", file=sys.stderr)
+        return 1
+    print("\nPASS: project handoff points at current Android version and files")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
