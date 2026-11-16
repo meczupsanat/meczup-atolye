@@ -87,6 +87,7 @@ STUDIO_POST.update(('/api/ajan-uzmanlasma-oner', '/api/ajan-uzmanlasma-onay', '/
 STUDIO_POST.add('/api/ajan-kurgu01')
 STUDIO_POST.add('/api/ajan-kurgu02')
 STUDIO_POST.add('/api/ajan-kurgu03')
+STUDIO_POST.add('/api/ekip-ses-araligi')
 PHONE_TEAM_READ = {'/api/telefon-teslimler','/api/telefon-teslim','/api/telefon-teslim-dosya'}
 PHONE_TEAM_POST = {'/api/telefon-teslim-karar'}
 STUDIO_GET.update(PHONE_TEAM_READ - {'/api/telefon-teslim-dosya'})
@@ -692,6 +693,7 @@ class Handler(BaseHTTPRequestHandler):
                 rules = [] if selected or phone else studio.rows(db.execute(
                     'SELECT * FROM publication_routine WHERE active=1 ORDER BY next_due'))
                 for entry in entries:
+                    entry['source_lineage'] = company_ops.delivery_lineage.delivery_clip(db,entry['company_job'],entry['company_version']) if entry['company_job'] else None
                     entry['history'] = studio.publication_history(db, entry['id'])
                     entry['asset_name'] = None
                     if entry['asset']:
@@ -1057,6 +1059,8 @@ class Handler(BaseHTTPRequestHandler):
                 if data.get('request_id'):
                     paid_requests.finish(db, data['request_id'], result)
                 return result
+            if path == '/api/ekip-ses-araligi':
+                return company_ops.delivery_lineage.bind_existing(db,data,asset_root())
             if path == '/api/ajan-ornek':
                 return agent_evaluation.create_case(db, data)
             if path == '/api/ajan-kurgu01':
@@ -1098,6 +1102,12 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/api/ekip-islem-sonuc':
                 return workflow_operations.record(db, data, asset_root())
             if path == '/api/ekip-teslim':
+                if data.get('action')=='handoff' and data.get('request_id'):
+                    saved=paid_requests.begin(db,data,'Onaylı teslimden ekip görevi')
+                    if saved is not None:return saved
+                    result=company_ops.delivery_action(db,data,asset_root())
+                    paid_requests.finish(db,data['request_id'],result)
+                    return result
                 return company_ops.delivery_action(db, data, asset_root())
             if path == '/api/ekip-yontem':
                 return company_ops.save_method(db, data)
@@ -1127,9 +1137,16 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/api/hafiza':
                 return {'id': studio.save_memory(db, data)}
             if path == '/api/yayin':
+                if data.get('request_id'):
+                    saved = paid_requests.begin(db,data,'Yayın taslağı kaydı')
+                    if saved is not None:
+                        return saved
                 existing = studio.existing_publication_copy(db, data)
                 if existing:
-                    return {'id': existing['id'], 'reused': True}
+                    result = {'id': existing['id'], 'reused': True}
+                    if data.get('request_id'):
+                        paid_requests.finish(db,data['request_id'],result)
+                    return result
                 account = x_account()
                 youtube = YOUTUBE.account()
                 link = company_ops.publication_source(db, data, asset_root())
@@ -1138,7 +1155,10 @@ class Handler(BaseHTTPRequestHandler):
                 if link:
                     db.execute('INSERT INTO company_publications VALUES (?,?,?)', (identity, *link))
                     company_ops.event(db, data['work'], identity, 'Onaylı teslimden yayın taslağı', f'Sürüm {link[1]}')
-                return {'id': identity}
+                result = {'id': identity}
+                if data.get('request_id'):
+                    paid_requests.finish(db,data['request_id'],result)
+                return result
             connected = None
             if data.get('action') == 'resume':
                 publication = studio.field(data, 'id', 32)

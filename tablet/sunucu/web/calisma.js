@@ -1042,7 +1042,9 @@ async function showPublication(draft = {}, selectedId = '', connections = false)
       asset.disabled = work.disabled = true;
       editor.append(element('p', 'Onaylı teslim · Sürüm ' + draft.company_version +
         '. Yayın hesabı, metni ve saati ayrıca onaylanır.'));
+      if(draft.source_lineage)editor.append(sourceClipSummary(draft.source_lineage.source_clip));
     }
+    let pendingDraft;
     const edit = studioForm('Onaya gönder', async () => {
       const privateUpload = mode.value === 'youtube_private';
       if (privateUpload && !status.youtube) throw new Error('Önce YouTube kanalını doğrula.');
@@ -1053,18 +1055,22 @@ async function showPublication(draft = {}, selectedId = '', connections = false)
       if (draft.copy_source && (targetAccount !== draft.account || mode.value !== draft.mode)) {
         throw new Error('Yeni taslak için önce kayıttaki hesabı yeniden bağla.');
       }
-      const saved = await api('/api/yayin', {
+      const payload = {
         id:draft.id || '', copy_source:draft.copy_source || '', company_job:draft.company_job || '', company_version:draft.company_version ?? null,
         platform:platform.value, mode:mode.value, title:title.value,
         account:targetAccount,
         body:text.value, for_children:children.value === 'yes', synthetic:synthetic.value === 'yes',
         work:work.value, asset:asset.value, due:new Date(due.value).toISOString(), cadence:Number(cadence.value)
-      });
+      };
+      const fingerprint = JSON.stringify(payload);
+      if (pendingDraft?.fingerprint !== fingerprint) pendingDraft = {fingerprint,id:newRequestId()};
+      const saved = await api('/api/yayin', {...payload,request_id:pendingDraft.id});
       if (draft.copy_source) {
         await showPublication({}, saved.id);
         if (saved.reused) notify('Bu kayıt için mevcut yayın taslağı açıldı.');
       } else {
         await showPublication();
+        notify('Yayın taslağı kaydedildi; ayrı yayın onayı bekliyor.');
       }
     });
     edit.form.append(studioField('Platform', platform), studioField('Yayın biçimi', mode), studioField('Hesap', account),
@@ -1097,6 +1103,8 @@ async function showPublication(draft = {}, selectedId = '', connections = false)
       if (!isPhone && item.copied_from) card.append(
         studioButton('Önceki yayın kaydını aç', () => showPublication({}, item.copied_from)));
       if (item.asset_name) card.append(element('p', 'Dosya veya video bağlantısı · ' + item.asset_name));
+      if(item.company_version)card.append(element('p','Kaynak kurgu teslimi · v'+item.company_version));
+      if(item.source_lineage)card.append(sourceClipSummary(item.source_lineage.source_clip));
       if (item.asset_url) card.append(studioLink('Onaylanacak video bağlantısını aç', item.asset_url));
       if (privateUpload) card.append(element('p', 'Görünürlük · Özel · Çocuklara yönelik: ' + (item.for_children ? 'Evet' : 'Hayır')
         + ' · Değiştirilmiş/yapay içerik beyanı: ' + (item.synthetic ? 'Evet' : 'Hayır')));
@@ -1610,7 +1618,21 @@ function companyTarget(work, requiredAgent = false) {
   return {room, agent};
 }
 
-function companyJobForm(work, submit, isHandoff) {
+function sourceClipFields(job) {
+  const current=job.versions[0],panel=element('div','','studio-record');
+  const start=studioControl('input',{type:'number',min:0,step:0.001,value:0,required:true});
+  const end=studioControl('input',{type:'number',min:0.001,step:0.001,required:true});
+  panel.append(element('p','Kurguya sabit ses girdisi · '+current.asset_name+' · v'+current.version),
+    studioField('Kaynak ses giriş (saniye)',start),studioField('Kaynak ses çıkış (saniye)',end));
+  return {panel,start,end,read:()=>({job:job.id,version:current.version,asset:current.asset,digest:current.digest,
+    start_ms:Math.round(Number(start.value)*1000),end_ms:Math.round(Number(end.value)*1000)})};
+}
+
+function sourceClipSummary(clip) {
+  return element('p','Sabit ses girdisi · '+clip.name+' · v'+clip.version+' · '+(clip.start_ms/1000)+'–'+(clip.end_ms/1000)+' saniye · SHA-256 '+clip.digest);
+}
+
+function companyJobForm(work, submit, isHandoff, parent = null) {
   const {room, agent} = companyTarget(work);
   const title = studioControl('input', {maxLength:120, required:true});
   const brief = studioControl('textarea', {maxLength:3000, required:true, rows:3});
@@ -1622,9 +1644,15 @@ function companyJobForm(work, submit, isHandoff) {
     agent.required = route.value === 'agent'; };
   route.addEventListener('change', updateRoute); updateRoute();
   let pending;
+  const clip = parent?.room === 'Müzisyen' && parent.versions[0]?.asset ? sourceClipFields(parent) : null;
+  const updateClip = () => { if(!clip)return;clip.panel.hidden=room.value!=='Kurgu' && route.value!=='meczup';
+    clip.start.required=clip.end.required=!clip.panel.hidden; };
+  if(clip){room.value='Kurgu';room.dispatchEvent(new Event('change'));agent.value='Video Kurgucusu';
+    room.addEventListener('change',updateClip);route.addEventListener('change',updateClip);updateClip();}
   const editor = studioForm(isHandoff ? 'Onaylı sürümü devret' : 'Görevi aç', () => {
     const data = {route:route.value, room:room.value, agent:route.value === 'agent' ? agent.value : '',
-      title:title.value, brief:brief.value, due:due.value, review_criteria:criteria.value};
+      title:title.value, brief:brief.value, due:due.value, review_criteria:criteria.value,
+      ...(clip && !clip.panel.hidden ? {source_clip:clip.read()} : {})};
     const fingerprint = JSON.stringify(data);
     if (pending?.fingerprint !== fingerprint) pending = {fingerprint, id:newRequestId()};
     return submit({...data, request_id:pending.id});
@@ -1632,6 +1660,7 @@ function companyJobForm(work, submit, isHandoff) {
   editor.form.append(studioField('Görev verme yolu', route), studioField('Oda', room), studioField('Ajan', agent), studioField('Görev başlığı', title),
     studioField('Talimat', brief), studioField('Hedef tarih', due),
     studioField('Denetim ölçütleri (doldurulursa denetim zorunlu)', criteria), editor.action);
+  if(clip)editor.form.insertBefore(clip.panel,editor.action);
   return editor.form;
 }
 
@@ -1849,6 +1878,13 @@ function companyJobCard(job, work, assets, refresh) {
   card.classList.add('studio-record');
   card.append(element('p', (roomNames[job.room] || job.room) + (job.agent ? ' · ' + job.agent : '') +
     (job.due ? ' · ' + job.due : '')), element('p', job.brief));
+  if(job.source_clip)card.append(sourceClipSummary(job.source_clip));
+  const needsClip = job.room==='Kurgu' && !job.source_clip && job.source?.asset_name && /\.(wav|mp3|m4a|aac|ogg|flac)$/i.test(job.source.asset_name);
+  if(needsClip && job.state==='Açık' && !job.versions.length){
+    const clip=sourceClipFields({id:job.parent,versions:[{...job.source,version:job.parent_version}]}),bind=studioForm('Kaynak ses aralığını sabitle',async()=>{
+      await api('/api/ekip-ses-araligi',{job:job.id,source_clip:clip.read()});await refresh();});
+    bind.form.append(clip.panel,bind.action);card.append(bind.form);
+  }
   if (job.room === 'Kurgu' && job.agent) card.append(studioButton('Ajan iş tanımı ve kurallar', () =>
     showAgentSpecialization(work, job.agent, job.id)));
   if (job.assignment) card.append(element('p', 'Görev yolu · ' +
@@ -1944,8 +1980,10 @@ function companyJobCard(job, work, assets, refresh) {
     const delivery = studioForm('Sürümü onaya sun', () => {
       const selected = source.value === '' ? null : sources[Number(source.value)];
       return act('deliver', {note:note.value, asset:asset.value,
-        ...(selected ? {context_kind:selected.kind,context_owner:selected.owner} : {})});
+        ...(selected ? {context_kind:selected.kind,context_owner:selected.owner} : {}),
+        ...(confirmClip ? {source_clip:job.source_clip,confirmed_source_clip:confirmClip.checked} : {})});
     });
+    const confirmClip = job.room==='Kurgu' && job.source_clip ? studioControl('input',{type:'checkbox',required:true}) : null;
     card.append(studioButton('Bu görev için ajan çalışması başlat', () => {
       setTaskTarget(agentTaskRole(job.agent), job.agent);
       taskCompanyJob = job.id;
@@ -1960,6 +1998,7 @@ function companyJobCard(job, work, assets, refresh) {
       showComposer(true);
     }));
     delivery.form.append(studioField('Teslim notu', note), studioField('Teslim dosyası', asset), delivery.action);
+    if(confirmClip)delivery.form.insertBefore(studioField('Kurgu çıktısının bu ses sürümü ve aralığıyla üretildiğini doğruluyorum',confirmClip),delivery.action);
     if (sources.length) delivery.form.insertBefore(studioField('Teslimin üretildiği ajan çalışması',source),delivery.action);
     if (job.room === 'Kurgu') card.append(studioButton('Üretim teklifi hazırla', () => showProduction(work, {
       room:job.room, agent:job.agent, kind:'Video', title:job.title,
@@ -1967,7 +2006,8 @@ function companyJobCard(job, work, assets, refresh) {
     })));
     card.append(studioButton('Sohbette çalış', () => showConversation(job.room, job.agent, work.id, job,
       [job.brief, job.source?.note].filter(Boolean).join('\n\n').slice(0, 4000))));
-    if (operations.every(operation => operation.state === 'Tamamlandı')) card.append(delivery.form);
+    if(needsClip && !job.versions.length)card.append(element('p','İlk Kurgu tesliminden önce kaynak ses aralığını sabitle.'));
+    else if (operations.every(operation => operation.state === 'Tamamlandı')) card.append(delivery.form);
     else card.append(element('p', 'Teslimden önce bekleyen veya hatalı işlemi tamamla. Önceki çıktılar korunuyor.'));
   }
   if (job.state === 'Onay bekliyor') {
@@ -1988,7 +2028,10 @@ function companyJobCard(job, work, assets, refresh) {
       card.append(deliveryReviewControls(job, current.version, refresh));
     }
     if ((!job.review_criteria && !current.review) || current.review?.verdict === 'Geçti') {
-      card.append(studioButton('Bu sürümü onayla', () => act('approve')));
+      if(job.room==='Müzisyen' && job.workflow?.next?.room==='Kurgu' && current.asset){
+        const clip=sourceClipFields(job),approve=studioForm('Bu sürümü onayla',()=>act('approve',{source_clip:clip.read()}));
+        approve.form.append(clip.panel,approve.action);card.append(approve.form);
+      }else card.append(studioButton('Bu sürümü onayla', () => act('approve')));
     }
     card.append(revision);
   }
@@ -1996,12 +2039,12 @@ function companyJobCard(job, work, assets, refresh) {
     const version = job.versions[0];
     card.append(studioButton('Yayın taslağı hazırla', () => showPublication({
       work:work.id, asset:version.asset || '', title:job.title.slice(0, 100), body:version.note,
-      company_job:job.id, company_version:version.version
+      company_job:job.id, company_version:version.version,source_lineage:version.source_lineage
     })));
   }
-  if (job.state === 'Onaylandı') {
+  if (job.state === 'Onaylandı' || (job.state==='Devredildi' && job.room==='Müzisyen')) {
     const handoff = companyDetails('Başka ekibe devret');
-    handoff.append(companyJobForm(work, fields => act('handoff', fields), true));
+    handoff.append(companyJobForm(work, fields => act('handoff', fields), true,job));
     card.append(handoff);
   }
   return card;

@@ -11,6 +11,7 @@ import tempfile
 
 import company_ops as company
 import delivery_review
+import delivery_lineage
 import paid_requests
 import workspace_tools as studio
 
@@ -24,7 +25,8 @@ def revision(db, job, delivery):
     review = db.execute('SELECT * FROM delivery_reviews WHERE job=? AND version=?', (job,delivery['version'])).fetchone()
     rule = db.execute('SELECT criteria FROM delivery_review_rules WHERE job=?', (job,)).fetchone()
     claims = studio.rows(db.execute('SELECT * FROM delivery_claims WHERE job=? AND version=? ORDER BY id', (job,delivery['version'])))
-    value = {'delivery':dict(delivery),'review':dict(review) if review else None,'criteria':rule[0] if rule else '', 'claims':claims}
+    value = {'delivery':dict(delivery),'review':dict(review) if review else None,'criteria':rule[0] if rule else '', 'claims':claims,
+             'source_lineage':delivery_lineage.delivery_clip(db,job,delivery['version'])}
     return hashlib.sha256(json.dumps(value,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
 
 
@@ -75,6 +77,7 @@ def snapshot(db, data, root, secret, session):
     current=company.latest_delivery(db,identity)
     if not current:
         raise ValueError('Bekleyen teslim sürümü bulunamadı.')
+    delivery_lineage.guard(db,job,{'action':'approve'},root)
     # GET query strings carry versions as text; decisions require a JSON integer.
     if data.get('version') is not None and str(data['version'])!=str(current['version']):
         raise ValueError('Teslim sürümü değişti. Yeni sürümü açıp yeniden incele.')
@@ -84,6 +87,9 @@ def snapshot(db, data, root, secret, session):
     files=[]
     if current['asset']:
         files.append(_file(db,root,job['work'],current['asset'],'Teslim',current['version'],current['digest']))
+    clip=delivery_lineage.job_clip(db,identity)
+    if clip and not any(item['asset']==clip['asset'] for item in files):
+        files.append(_file(db,root,job['work'],clip['asset'],'Sabit ses girdisi',clip['version'],clip['digest']))
     source=None
     if job['parent']:
         inherited=db.execute('SELECT d.*,j.title FROM company_deliveries d JOIN company_jobs j ON j.id=d.job '
@@ -91,7 +97,7 @@ def snapshot(db, data, root, secret, session):
         if not inherited:
             raise ValueError('Devralınan teslim sürümü bulunamadı.')
         source=dict(inherited)
-        if inherited['asset']:
+        if inherited['asset'] and not any(item['asset']==inherited['asset'] for item in files):
             files.append(_file(db,root,job['work'],inherited['asset'],'Devralınan girdi',inherited['version'],inherited['digest']))
     operations=studio.rows(db.execute('SELECT id,name,state,attempt,error,output,asset FROM workflow_operations WHERE job=? ORDER BY position',(identity,)))
     for operation in operations:
@@ -117,6 +123,7 @@ def snapshot(db, data, root, secret, session):
     payload={'job':identity,'work':job['work'],'work_title':work['title'],'room':job['room'],'agent':job['agent'],
         'title':job['title'],'brief':job['brief'],'version':current['version'],'delivery':delivery,'source':source,
         'files':files,'operations':operations,'criteria':criteria,'campaign':campaign_summary,
+        'source_lineage':delivery_lineage.delivery_clip(db,identity,current['version']),
         'can_approve':can_approve,'blocked':blocked,'revision':revision(db,identity,current)}
     return {**payload,'review':token(secret,session,payload)}
 

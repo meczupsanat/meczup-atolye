@@ -70,6 +70,7 @@ async function showPhoneTeamDelivery(job, version) {
     element('p','İncelenen teslim v' + detail.version + ' · ' + studioDate(detail.delivery.created)),
     element('p',detail.brief),element('p','Teslim notu · ' + detail.delivery.note),status);
   if (detail.source) panel.append(element('p','Devralınan teslim · ' + detail.source.title + ' · v' + detail.source.version),element('p',detail.source.note));
+  if(detail.source_lineage)panel.append(sourceClipSummary(detail.source_lineage.source_clip));
   if (detail.criteria) panel.append(element('p','Kabul koşulları · ' + detail.criteria));
   for (const claim of detail.delivery.claims) {
     const evidence = companyDetails(claim.kind + ' · ' + claim.claim);

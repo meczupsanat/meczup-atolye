@@ -99,6 +99,10 @@ def resolve(db, work, agent, job='', excluded=()):
         campaign = opportunity_campaigns.job_context(db,job)
         if campaign:
             inputs.append({**campaign['snapshot']['audio'], 'start':campaign['snapshot']['start'], 'end':campaign['snapshot']['end']})
+    if job:
+        import delivery_lineage
+        clip=delivery_lineage.job_clip(db,job)
+        if clip:inputs.append({'source_clip':clip})
     return {'agent': agent, 'job': job, 'inputs': inputs, 'method': current_method(db, 'Kurgu', agent),
             'effective_rules': effective, 'conflicts': conflicts,
             'precedence': 'Görev talimatı / görev kuralı > eser tercihi > ajan varsayılanı. Tercihler yetki vermez.'}

@@ -5,6 +5,7 @@ from datetime import date
 
 import agent_evaluation
 import delivery_review
+import delivery_lineage
 import editorial_records
 import workspace_tools as studio
 import workflow_operations
@@ -57,6 +58,9 @@ def initialize(db):
             task TEXT NOT NULL, job TEXT NOT NULL, PRIMARY KEY(task, job)
         );
     """)
+
+
+    delivery_lineage.initialize(db)
 
 
 def desk_notes(db):
@@ -193,6 +197,7 @@ def delivery_action(db, data, root):
         raise ValueError('Ekip görevi bulunamadı.')
     work = job['work']
     studio.scope(db, dict(job))
+    delivery_lineage.guard(db,job,data,root)
     # Campaigns pin their own approved audio as well as the immediate parent.
     import opportunity_campaigns
     opportunity_campaigns.guard_delivery(db, job, data, root)
@@ -201,6 +206,7 @@ def delivery_action(db, data, root):
     if type(data.get('version')) is not int or data['version'] != version:
         raise ValueError('Teslim sürümü değişti. Kartı yeniden aç.')
     action = data.get('action')
+    new_child = None
     if action in ('deliver', 'approve') and job['parent']:
         source = db.execute('SELECT d.* FROM company_deliveries d JOIN company_jobs j ON j.id=d.job '
                             'WHERE d.job=? AND d.version=? AND j.work=?',
@@ -220,6 +226,7 @@ def delivery_action(db, data, root):
         version += 1
         db.execute('INSERT INTO company_deliveries VALUES (?,?,?,?,?,?)',
                    (identity, version, note, asset or None, digest, studio.stamp()))
+        delivery_lineage.record(db,identity,version,asset,digest)
         import agent_specialization
         agent_specialization.bind_delivery(db, identity, version, data)
         state = 'Onay bekliyor'
@@ -237,22 +244,27 @@ def delivery_action(db, data, root):
             except ValueError:
                 raise ValueError('Sonraki oda erişimini yeniden açıp bu teslimi onayla.') from None
             child = make_job(db, {**step['next'], 'work':work}, identity, version)
+            new_child = child
             db.execute('INSERT INTO company_job_steps VALUES (?,?,?)', (child, step['plan'], step['step'] + 1))
             event(db, work, identity, 'Otomatik ekip devri', f'Sürüm {version} · {child}')
             state = 'Devredildi'
         event_note = f'Sürüm {version}'
         if action == 'revise':
             event_note += ' · ' + studio.field(data, 'note', 3000)
-    elif action == 'handoff' and job['state'] == 'Onaylandı':
+    elif action == 'handoff' and (job['state'] == 'Onaylandı' or (
+            job['state']=='Devredildi' and job['room']=='Müzisyen' and data.get('source_clip') is not None and data.get('request_id'))):
         if current['asset'] and file_digest(root / current['asset']) != current['digest']:
             raise ValueError('Onaylanan dosyanın içeriği değişmiş. Devir durduruldu.')
         child = make_job(db, {**data, 'work': work}, identity, version)
+        delivery_lineage.inherit(db,child,identity,version,data,root)
         event(db, work, identity, 'Ekipler arası devir', f'Sürüm {version} · {child}')
         db.execute("UPDATE company_jobs SET state='Devredildi' WHERE id=?", (identity,))
         return {'id': child}
     else:
         raise ValueError('Bu teslim için işlem artık geçerli değil.')
     db.execute('UPDATE company_jobs SET state=? WHERE id=?', (state, identity))
+    if new_child:
+        delivery_lineage.inherit(db,new_child,identity,version,data,root)
     event(db, work, identity, state, event_note)
     return {'id': identity, 'version': version}
 
@@ -313,11 +325,12 @@ def overview(db, query):
     else:
         jobs = studio.rows(db.execute('SELECT * FROM company_jobs WHERE work=? ORDER BY created DESC LIMIT 100', (work,)))
     for job in jobs:
+        job['source_clip'] = delivery_lineage.job_clip(db,job['id'])
         job['versions'] = studio.rows(db.execute(
             'SELECT d.*, a.name AS asset_name FROM company_deliveries d LEFT JOIN assets a ON d.asset=a.id '
             'WHERE d.job=? ORDER BY d.version DESC', (job['id'],)))
         job['review_criteria'] = delivery_review.details(db, job, job['versions'])
-        source = (db.execute('SELECT j.title, d.note, d.asset, a.name AS asset_name FROM company_deliveries d '
+        source = (db.execute('SELECT j.title, d.note, d.asset, d.digest, d.version, a.name AS asset_name FROM company_deliveries d '
                              'JOIN company_jobs j ON j.id=d.job LEFT JOIN assets a ON a.id=d.asset '
                              'WHERE d.job=? AND d.version=? AND j.work=?',
                              (job['parent'], job['parent_version'], work)).fetchone() if job['parent'] else None)
@@ -328,6 +341,7 @@ def overview(db, query):
         job['context_sources'] = agent_specialization.delivery_sources(db, job['id'])
         for delivered in job['versions']:
             delivered['contexts'] = agent_specialization.delivery_context(db, job['id'], delivered['version'])
+            delivered['source_lineage'] = delivery_lineage.delivery_clip(db,job['id'],delivered['version'])
         assigned = db.execute('SELECT route,origin FROM company_assignments WHERE job=?', (job['id'],)).fetchone()
         job['assignment'] = dict(assigned) if assigned else None
         job['agent_tasks'] = studio.rows(db.execute(
@@ -391,6 +405,7 @@ def publication_source(db, data, root):
     if row['asset'] and file_digest(root / row['asset']) != row['digest']:
         raise ValueError('Onaylanan dosyanın içeriği değişmiş.')
     delivery_review.require_pass(db, job, version)
+    delivery_lineage.publication(db,job,version,root)
     return job, version
 
 

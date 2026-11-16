@@ -1,5 +1,102 @@
 # Meczup Atölye — v55 üzerine kapsam ve doğrulama raporu
 
+## 16 Kasım 2026 — MatePad teknik doğrulaması ve Eşik yayın hazırlığı
+
+İncelenen kaynak **PR #6 / 407885d175b8890760f4ce6b3842bf448c465fa6**, 0.61-test.1.
+GitHub'da PR #1–#6 açık ve birleşmemiş; önceki baş commit'leri korundu. Yeni
+çalışma `codex/esik-yayin-hazirligi-kabul` dalında; kaynak commit'i ve yeni PR
+bağlantısı son teslim raporu/derleme manifestinde verilir.
+
+### Kullanıcının fiziksel cihaz bildirimi
+
+Kullanıcı imzalı **0.61-test.1** APK'yı MatePad'e kurduğunu bildirdi. Bunlar
+örnek dosyalarla **teknik cihaz doğrulaması** olarak kaydedildi:
+
+| Akış | 16 Kasım'da bildirilen sonuç |
+| --- | --- |
+| KURGU-01 | Onaylı örnek sesle sahne planı üretildi. |
+| KURGU-02 | İki zamanlanmış altyazı ve SRT/VTT indirme düğmeleri görüntülendi. Fiziksel cihazda dosyaların indirildiği ayrıca varsayılmadı. |
+| KURGU-03 | A/C ters seçildiğinde dosya eşleşmesi uyarısı verildi. Seçimler düzeltilince üç konuşmacılı kurgu kaydedildi ve sesli önizleme sorunsuz açıldı. |
+
+Gerçek eser dosyalarıyla uçtan uca kabul ve kurgu kalitesi bundan ayrı aşamalardır.
+Önceki 0.59 telefon teslimi bildirimi korunur. Bu turda fiziksel telefona erişilmedi
+ve erişim istenmedi; telefon kontrolleri gerçek yerel PhoneHandler ile yapıldı.
+
+### Eşik'in örnek dosyalı teknik zinciri ve düzeltmeler
+
+**Onaylı ses v2 / 03–15 sn → Kurgu v1 → telefon incelemesi → yeni Kurgu v2 →
+eski kararın reddi → tek v2 onayı/devir → aynı video/sürümle onaysız yayın taslağı.**
+Kaynak örnek WAV'ın 192000 PCM karesi gerçekten okunur; iki MP4 izinli yerel
+FFmpeg renk görüntüsü ve aynı 03–15 sn ses kesitiyle hazırlanmıştır.
+
+1. **Genel devirde kaynak aralığı yalnız brifte kalıyordu.**
+   `sunucu/delivery_lineage.py`, `company_ops.py`: dosya kimliği, onaylı teslim
+   sürümü, SHA-256 ve giriş/çıkış aralığı kalıcı/sabit kayda alındı. Otomatik ses
+   onayında, elle devirde veya henüz teslimsiz eski açık Kurgu görevinde
+   sabitlenebilir. Yanlış dosya/sürüm/özet ve WAV süresi dışındaki aralık reddedilir.
+   WAV seçkisinin gerçek PCM kare aralığı ve özeti de kaydedilir.
+2. **Kurgu teslimi kaynak ses/aralığını taşımıyordu.** Her teslim sürümü ve video
+   dosyası kaynak bağına alınır; kullanıcı çıktının bu girdiden üretildiğini
+   doğrular. Başka aralığa kayıtlı video yeniden etiketlenemez. Bağlı ajan görevi
+   aynı girdiyi alır (`agent_specialization.py`). Eski kayıtlar açılır; geçmiş
+   teslimlere aralık uydurulmaz. Önceden devredilmiş onaylı sesten açıkça yeni
+   Kurgu görevi açılabilir; aynı istek tekrarı ikinci görev oluşturmaz.
+3. **Telefon incelemesinde aralık görünmüyordu.** `phone_deliveries.py` ve
+   `web/telefon-teslim.js`: ses bağı/dosyası incelemeye ve karar imzasına eklendi;
+   yinelenen dosya listesi temizlendi. Mevcut dar telefon yetkileri korunur.
+   v1 ekranı v2'ye karar veremez. Yanıt kaybındaki tekrar tek onay/devir döndürür.
+4. **Yayın kartında kaynak izi görünmüyordu.** `atolye.py` ve `web/calisma.js`:
+   onaylı kurgu sürümü ve özgün ses/aralık görünür; eski sürüm veya başka dosya
+   reddedilir. Yayın hazırlığı aynı videoyu kullanır. Taslak kaydı aynı istekle
+   tekrarlanınca tek kayıt verir; düzenleme geçmişi ve kaynak bağı korunur.
+   Yayın onayı ayrı karardır ve bu turda verilmedi.
+
+### Otomatik doğrulama ve kanıt sınırı
+
+`test/test_esik_acceptance.py`: **7 hedefli test**. Kaynak/çıktı/sürüm/aralık
+uyuşmazlığı, gerçek MP4 dosyası, eski telefon kararı, aynı isteğin eşzamanlı
+tekrarı, tek devir/taslak, ses bozulması, taslak düzenleme, eski göreve tek seferlik
+bağlama, elle yeniden devir ve ZIP kalıcılığı doğrulanır.
+`test/esik_acceptance_browser.cjs`: normal masaüstü formlarında aralığı sabitleme
+ve video teslimi, 390×844 mobil Chromium'da v1/v2 MP4 açma, eski karar için
+**HTTP 400**, aynı v2 onay isteğinin tekrarıyla tek devir, normal yayın taslağı
+formunda yanıt kaybına rağmen tek **Onay bekliyor** taslak. Gerçek yayın yok.
+
+Son toplu paket: **113/113 Python testi ve 7 Chromium betiği**; önceki ajan
+hafızası/tercihler, KURGU-01/02/03, İş Akışı, kampanya, ücretli çıktı koruma ve
+telefon teslim onayı regresyonları dahil. Gerçek kredi/üretim/reklam harcaması,
+emir, yayın veya özel eser aktarımı yapılmadı.
+
+MP4 içindeki ses/görüntünün gerçek eserle uyumu otomatik ispatlanmış sayılmaz:
+kaynak bağı + özet + kullanıcı beyanı ve ayrı teslim denetimi vardır. Sıkıştırılmış
+sesin süresi yerelde ölçülemiyorsa bu açıkça kaydedilir; aralık denetçi tarafından
+dinlenerek kontrol edilmelidir. Bu turda cihaz kabulü için tek son paket
+**0.62-test.1 / kod 62 / sanat.meczup.atolye** hazırlanır. Özgün imza anahtarı bu
+ortamda yok; APK imzasızdır, kurulu anahtarla ayrıca imzalanmalıdır. Sertifika
+uyumu burada doğrulanmadı. Yeni 0.62 fiziksel cihaz kabulü henüz yapılmadı.
+
+### İlk sonraki iş ve kısa cihaz kontrolü
+
+**İlk sonraki iş gerçek Eşik dosyalarıyla cihazda uçtan uca kabul.** Gerçek
+dosyalar kullanıcı cihazında; aktarım/telefon erişimi istenmedi.
+
+1. ZIP yedeği alıp aynı anahtarla imzalanmış paketi güncelle. Onaylı Eşik sesini
+   doğru dosya kimliği/sürüm ve gerçek saniye aralığıyla Kurgu'ya aktar. Eski açık,
+   teslimsiz görevde **Kaynak ses aralığını sabitle**; eski teslim varsa onaylı
+   ses kartından yeni Kurgu görevi aç. Video çıktısını seçip kaynak kutusunu
+   doğrula; v1'i sun ve bağımsız denetimi tamamla.
+2. Telefonda v1 dosyasını aç. Tablette düzeltme iste, farklı videoyla v2 sun ve
+   denetle. Eski telefon kararının kapandığını gör; güncel dosyayı yeniden açıp
+   v2'yi onayla. Tek devir/kaynak v2 olmalı. Ses/görüntü/altyazıyı ayrıca incele.
+3. Onaylı v2'den **Yayın taslağı hazırla**; dosya, kurgu v2 ve ses aralığını
+   karşılaştır. **Yayın onayı verme**; taslak Onay bekliyor kalsın.
+
+Eşik gerçek eser kabulünden sonra aynı zincir **İz ve Gölge'de üç gerçek
+konuşmacı kaydıyla**, ardından **Meczup'ta bir yazı işiyle** doğrulanacak.
+Bu sonraki iki iş ve kurgu kalitesi geçmiş sayılmaz. Finans/proaktif takip ve
+anlamsal dinleme/ASR önceki ayrı kapsamlarında kalır.
+
+
 ## Güncel ek — KURGU-02/03 ve birleşik 0.61-test.1
 
 Taban **3f6344d6ad6adf4f80a7cd14b16c160a72b4ca4f / 0.60-test.1**.
@@ -11,8 +108,9 @@ paket `sanat.meczup.atolye`; özgün imza anahtarı yoksa imzasız teslim edilir
 ve KURGU-03'ün sekiz yeni testi aşama aşama çalıştırıldı. Üç özellik hazırken
 KURGU-01 örnek WAV / 03–15 sn ile yeniden doğrulandı. Tam pakette önceki ajan
 hafızası, yöntem/tercih önceliği, İş Akışı, ücretli istek/çıktı koruma, kampanya
-ve telefon teslim onayı testleri de geçti. Fiziksel cihazda bu sürüm henüz
-sınanmadı; 0.59 için kullanıcının üç telefon teslimi doğrulaması korunur.
+ve telefon teslim onayı testleri de geçti. 16 Kasım kullanıcı bildirimiyle 0.61 örnek dosyalı teknik cihaz kontrolleri
+doğrulandı; gerçek eserle uçtan uca kabul ve kurgu kalitesi ayrı aşamalardır.
+0.59 telefon teslimi bildirimi de korunur.
 
 | Akış | Durum ve gerçek sonuç | Dayanak / sınır |
 | --- | --- | --- |
