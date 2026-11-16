@@ -43,6 +43,9 @@ Meczup Sanat, kullanıcı tarafından yazılan şiir ve güftelerin, besteleme v
 8. Aynı işin mükerrer dosyası, parası, yayını, onayı veya tekrar çağrısı oluşmamalıdır. Kesintilerde güvenli devam edilmeli.
 9. Proje başka bir yazılım aracına taşınırken yalnız **GitHub kaynağı + genel belgeler + sürüm/kabul kaydı** ile anlaşılabilmelidir; kişisel sırlar ayrı kalır.
 
+## Tam tarihsel bağlam
+Kullanıcının sağladığı [ayrıntılı devir metni](arsiv/Meczup_Sanat_ve_Atolye_Ayrintili_Devir_2026-11-16.md), tüm eser/bölüm/şiir adları, İz ve Gölge'nin 52 haftalık düşünce planı, görsel devamlılık notları ve önceki test hikâyesini içerir. Bugünkü teknoloji/ürün kabulü için bu eski metinden değil, sürüm kayıtlarından ve kaynak kodundan ilerle.
+
 ## Açık kalite sınırları
 - Yerel ses ölçümü/sahne planı ve SRT/VTT hizalama, otomatik sanatsal doğruluk ya da gerçek konuşma tanıma garantisi değildir.
 - A/B/C WAV birleştirmesi nihai görüntü kurgusu değildir; final video renderı ayrıca doğrulanır.
