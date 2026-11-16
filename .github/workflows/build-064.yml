@@ -34,7 +34,7 @@ jobs:
           test -d "${ANDROID_HOME}"
           manager="$(find "${ANDROID_HOME}/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -V | tail -1)"
           test -x "$manager"
-          printf '%s\\n' "$manager" > /tmp/meczup-sdkmanager-path
+          echo "$manager" > /tmp/meczup-sdkmanager-path
           echo "Android SDK: $ANDROID_HOME"
       - name: Install Android SDK Platform 35 and Build Tools
         run: |
