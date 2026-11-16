@@ -1618,6 +1618,11 @@ function companyTarget(work, requiredAgent = false) {
   return {room, agent};
 }
 
+function sourceAudioDelivery(job) {
+  const current=job?.versions?.[0];
+  return job?.room==='Müzisyen' && current?.asset && /\.(wav|mp3|m4a|aac|ogg|flac)$/i.test(current.asset_name || '');
+}
+
 function sourceClipFields(job) {
   const current=job.versions[0],panel=element('div','','studio-record');
   const start=studioControl('input',{type:'number',min:0,step:0.001,value:0,required:true});
@@ -1644,7 +1649,7 @@ function companyJobForm(work, submit, isHandoff, parent = null) {
     agent.required = route.value === 'agent'; };
   route.addEventListener('change', updateRoute); updateRoute();
   let pending;
-  const clip = parent?.room === 'Müzisyen' && parent.versions[0]?.asset ? sourceClipFields(parent) : null;
+  const clip = sourceAudioDelivery(parent) ? sourceClipFields(parent) : null;
   const updateClip = () => { if(!clip)return;clip.panel.hidden=room.value!=='Kurgu' && route.value!=='meczup';
     clip.start.required=clip.end.required=!clip.panel.hidden; };
   if(clip){room.value='Kurgu';room.dispatchEvent(new Event('change'));agent.value='Video Kurgucusu';
@@ -2028,7 +2033,7 @@ function companyJobCard(job, work, assets, refresh) {
       card.append(deliveryReviewControls(job, current.version, refresh));
     }
     if ((!job.review_criteria && !current.review) || current.review?.verdict === 'Geçti') {
-      if(job.room==='Müzisyen' && job.workflow?.next?.room==='Kurgu' && current.asset){
+      if(sourceAudioDelivery(job) && job.workflow?.next?.room==='Kurgu'){
         const clip=sourceClipFields(job),approve=studioForm('Bu sürümü onayla',()=>act('approve',{source_clip:clip.read()}));
         approve.form.append(clip.panel,approve.action);card.append(approve.form);
       }else card.append(studioButton('Bu sürümü onayla', () => act('approve')));
@@ -2042,7 +2047,7 @@ function companyJobCard(job, work, assets, refresh) {
       company_job:job.id, company_version:version.version,source_lineage:version.source_lineage
     })));
   }
-  if (job.state === 'Onaylandı' || (job.state==='Devredildi' && job.room==='Müzisyen')) {
+  if (job.state === 'Onaylandı' || (job.state==='Devredildi' && sourceAudioDelivery(job))) {
     const handoff = companyDetails('Başka ekibe devret');
     handoff.append(companyJobForm(work, fields => act('handoff', fields), true,job));
     card.append(handoff);
