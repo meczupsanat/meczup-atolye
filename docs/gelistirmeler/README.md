@@ -1,0 +1,52 @@
+# Bağımsız geliştirme kayıtları
+
+Bu klasör her geliştirme/arıza için **birbirinden ayrılabilen, Codex'e tek başına aktarılabilir** teknik dosyalar tutar. Bu klasördeki bir fikir veya planın bulunması **koda uygulanmış** olduğu anlamına gelmez.
+
+## Kimlik ve adlandırma
+- `GEL-001-kisa-konu.md`, `GEL-002-...` biçiminde kalıcı numara kullan.
+- Bir dosya bir sorunu veya kullanıcıya anlamlı bir özelliği kapsar. Bağımlılığı ayrıysa başka numara aç.
+- Statü: `Öneri` → `İnceleniyor` → `Planlandı` → `Kodlandı` → `Otomatik test geçti` → `Cihaz kabulü geçti` → `Tamamlandı`. Engelliyse `Engelli` ve gerekçesi yaz.
+- Bir öngörüyü doğrulanmış uygulama davranışı gibi kaydetme.
+
+## Her geliştirme için dosya şablonu
+
+```md
+# GEL-XXX — Geliştirme adı
+Tarih: YYYY-AA-GG
+Durum: Öneri
+Başlangıç kaynak: main @ [SHA]
+Öncelik: P0 / P1 / P2
+
+## Kullanıcı problemi / hedef
+...
+
+## Şu an kaynakta gerçekten ne var?
+Kod yolu, mevcut fonksiyonlar, geçmiş kabul ve açık belirsizlik.
+
+## Önerilen davranış
+Girdi, çıktı, etkilenen ekranlar ve veriler.
+
+## Etkilenen dosyalar / mimari
+...
+
+## Bağımlılıklar / güvenlik / geri dönüş
+...
+
+## Kod uygulaması / PR
+Dal, commit, PR, değişen dosyalar.
+
+## Test ve kanıt
+Birimi, entegrasyonu, tarayıcı, MatePad, telefon, gerçek eser, canlı hesap
+ayrı ayrı: geçti / başarısız / çalıştırılmadı.
+Test verisi gerçek eserle karıştırılmaz.
+
+## Kullanıcı kabul koşulları
+...
+
+## Açık işler ve sıradaki tek adım
+...
+```
+
+## Öncelikli doğrulama
+- [GEL-001 — 0.64 gerçek Eşik ve telefon kabulü](GEL-001-064-gercek-kabul.md).
+- Codex'in mevcut sistem ve genel öncelik dosyaları: [Güncel durum](../GUNCEL_DURUM_064.md), [Codex devir](../CODEX_DEVIR.md), [Toplu plan](../TOPLU_GELISTIRME_PLANI.md).
