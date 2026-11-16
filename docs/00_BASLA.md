@@ -4,7 +4,7 @@
 
 ## 60 saniyelik devir
 1. Depodaki `main` dalını ve `project-state.json` dosyasını aç. **Geçerli sürüm, kabul düzeyi, kaynak ve tek sıradaki iş** burada tutulur.
-2. [Projenin kimliği ve hedefleri](PROJE_PUSULASI.md) ile [mimari haritayı](MIMARI_HARITASI.md) oku. Böylece bu uygulamanın neden var olduğunu, ne yaptığını ve neyi henüz yapmadığını ayırt et.
+2. Önce [kuruluş felsefesini](KURULUS_FELSEFESI.md), sonra [projenin kimliği ve hedeflerini](PROJE_PUSULASI.md) ve [mimari haritayı](MIMARI_HARITASI.md) oku. Böylece bu uygulamanın neden var olduğunu, ne yaptığını ve neyi henüz yapmadığını ayırt et.
 3. `project-state.json` içindeki `current.release_record` dosyasını ve [sürüm kayıtlarını](surumler/README.md) aç. Bu sürümün kodu, testleri, imzası, kurulumu ve eksikleri ayrı kanıtlardır.
 4. [Geliştirme yol haritasını](YOL_HARITASI.md) ve [bağımsız geliştirme kayıtlarını](gelistirmeler/README.md) oku. İlgili **GEL** dosyasından devam et.
 5. [Sürüm / devir protokolüne](SURUM_VE_DEVIR_PROTOKOLU.md), [güvenlik ve dosya sınırlarına](GUVENLIK_VE_DOSYA_HARITASI.md) ve [karar günlüğüne](KARAR_GUNLUGU.md) uy.
