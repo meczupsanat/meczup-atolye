@@ -1,0 +1,19 @@
+# Sürüm geçmişi — tarihsel, geri alınamaz kayıt düzeni
+
+Bu klasör **her kaynak/cihaz sürümüne ait doğrulanabilir geçmişi** saklar. Bir öncekinin üzerine yazılmaz. Her kayıt bir sürümün teknik kaynak ve gerçek kabul kanıtını birlikte taşır.
+
+## Şu anda
+- [0.64-test.1 — imzalı kurulum, MatePad açılışı ve önceki kayıtlar korundu](0.64-test.1.md).
+- **Önceki 0.63 ve daha eski sürümler:** PR #1–#9, `docs/DURUM_RAPORU.md` ve `docs/GUNCEL_DURUM_064.md` tarihsel referanstır. Bu eski sürümler için tüm ayrıntıyı tek tek yeniden oluşturulmuş sürüm manifesti varmış gibi sunma.
+
+**Yeni sürümde:** `SABLON.md` kopyasıyla `<version>.md` aç. `project-state.json` yalnız **güncel** kaydı gösterir. `AGENTS.md` ve `docs/00_BASLA.md` genel kaldığı için sürüm numarasıyla eskimez.
+
+## Değişmez iz ilkeleri
+- Tarihsel sürüm kaydı ve belirli commit'e bağlanan test delili korunur. Sonradan bir kusur bulunursa eski delili silmek yerine tarihli düzeltme/not eklenir.
+- İmzasız APK'nın SHA-256'sı, imzalı APK'nın SHA-256'sı ile aynı değildir; paket türü açık yazılır.
+- Kaynak commit, GitHub Actions derlemesi, son imzalı APK ve gerçek cihaz kabulü **ayrı kimlikler/kanıtlardır**.
+- CI artefaktları süreli olabilir; kalıcı sürüm kaydı en az dosya adı/özeti/kaynak ve güvenli teslim konumunu tanımlar.
+- `main` sonraki sürüme ilerlerken önceki kaynak commit ve sürüm delili kaybolmaz.
+- İmza anahtarı, şifreli yedek parolası, OAuth sırları ve özel eserler GitHub'da yoktur.
+
+[Her sürümün kapanış protokolü](../SURUM_VE_DEVIR_PROTOKOLU.md)
