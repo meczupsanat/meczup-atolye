@@ -58,6 +58,9 @@ class AudioAdapterTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             import yedekle
             yedekle.backup(atolye.DB.parent,self.fx.base/'blocked-backup')
+        atolye.initialize()
+        history=self.fx.api('/api/proje-merkez?work='+self.fx.work)['transcriptions']
+        self.assertEqual(history[0]['id'],data['request_id']);self.assertEqual(history[0]['state'],'Belirsiz')
         result=self.run_audio(data);self.assertEqual(self.provider.call_count,1);self.assertEqual(len(result['outputs']),2)
         self.assertEqual(result,media.recover(atolye.database,atolye.asset_root(),data['request_id']))
 
@@ -76,4 +79,15 @@ class AudioAdapterTest(unittest.TestCase):
     def test_malformed_provider_result_is_preserved_for_manual_transcription(self):
         self.provider.return_value={'candidates':[]};result=self.run_audio(self.approved())
         self.assertEqual(len(result['outputs']),1);self.assertIn('ham sonuç korundu',result['note'])
+
+    def test_http_adapter_passes_selected_account_key_to_real_connector_contract(self):
+        data=self.approved()
+        with patch.object(atolye,'API_KEY','fake-account-key'),patch.object(atolye,'gemini_request',autospec=True,return_value=self.provider.return_value) as connector:
+            result=self.fx.api('/api/dokum-calistir',data)
+            self.assertEqual(connector.call_count,1)
+            self.assertEqual(connector.call_args.args[0:2],('gemini-2.5-flash','generateContent'))
+            self.assertEqual(connector.call_args.args[3],'fake-account-key')
+            self.assertIn('inlineData',connector.call_args.args[2]['contents'][0]['parts'][1])
+            self.assertEqual(self.fx.api('/api/dokum-calistir',data),result)
+            self.assertEqual(connector.call_count,1)
 

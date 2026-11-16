@@ -228,7 +228,8 @@ def hub(db,work,root):
     for doc in documents:doc['files']=json.loads(doc['files']);doc['source']=json.loads(doc['source'])
     jobs=studio.rows(db.execute('SELECT * FROM company_jobs WHERE work=? ORDER BY created DESC',(work,)))
     pending=next((j for j in jobs if j['state'] in ('Onay bekliyor','Açık','Düzeltme istendi')),None)
-    return {'measurements':work_reporting.measurements(db,work),'profile_versions':studio.rows(db.execute('SELECT * FROM project_profile_versions WHERE work=? ORDER BY version DESC',(work,))),'work':record,'files':files,'documents':documents,'comments':studio.rows(db.execute('SELECT * FROM asset_comments WHERE work=? ORDER BY created DESC',(work,))),
+    return {'transcriptions':studio.rows(db.execute('SELECT id,state,model,error,raw_asset,result,created FROM audio_adapter_requests WHERE work=? ORDER BY created DESC',(work,))),
+            'measurements':work_reporting.measurements(db,work),'profile_versions':studio.rows(db.execute('SELECT * FROM project_profile_versions WHERE work=? ORDER BY version DESC',(work,))),'work':record,'files':files,'documents':documents,'comments':studio.rows(db.execute('SELECT * FROM asset_comments WHERE work=? ORDER BY created DESC',(work,))),
             'jobs':jobs,'profile':dict(db.execute('SELECT * FROM project_profiles WHERE work=?',(work,)).fetchone() or {}),
             'sharing':studio.rows(db.execute('SELECT id,purpose,expires,revoked FROM sharing_receipts WHERE work=?',(work,))),
             'usage':studio.rows(db.execute('SELECT * FROM usage_records WHERE work=? ORDER BY created DESC',(work,))),

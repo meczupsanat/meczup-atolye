@@ -113,7 +113,7 @@ async function showProjectCenter(id) {
   panel.append(projectPackaging(work,hub,act),projectArchive(work,local));
   const profile=companyDetails('Eser, seri ve çalışma tercihleri');
   projectForm(profile,'Eser bağlamını kaydet',{parent:projectLabel(projectChoice(list.works.filter(w=>w.id!==id).map(w=>[w.id,w.title]),'Üst eser yok'),'Üst eser / seri'),series:projectLabel(projectInput(hub.profile.series),'Seri adı'),kind:projectLabel(projectInput(hub.profile.kind||work.kind),'Üretim şablonu'),preferences:projectLabel(projectText(hub.profile.preferences),'Eser tercihleri (yetki vermez)')},(v,r)=>act('profile',v,r));panel.append(profile);
-  if(work.rooms.includes('Kurgu'))panel.append(projectTranscription(work,local,act));
+  if(work.rooms.includes('Kurgu'))panel.append(projectTranscription(work,local,act,hub.transcriptions,hub.sharing));
   if(work.rooms.includes('Kurgu')){
     const scenes=companyDetails('İz ve Gölge · kaynak sürümüne bağlı sahne kartı');
     projectForm(scenes,'Sahne kartını yerel dosyaya kaydet',{asset:projectLabel(projectChoice(options),'Sahne kaynak dosyası'),start_ms:projectLabel(projectInput('0','number'),'Sahne kaynak giriş (ms)'),end_ms:projectLabel(projectInput('3000','number'),'Sahne kaynak çıkış (ms)'),speaker:projectLabel(projectInput(),'Konuşmacı / bölüm'),reference:projectLabel(projectText(),'Görsel referans ve kaynak hakkı'),prompt:projectLabel(projectText(),'Gölge / figür / animasyon önerisi'),variant:projectLabel(projectInput(),'Varyant / önceki kart kimliği'),notes:projectLabel(projectText(),'Kesme ve ritim gerekçesi'),review:projectLabel(projectText(),'Anlaşılabilirlik, geçiş, kaynak ve görsel tutarlılık incelemesi')},(v,r)=>act('scene',v,r));panel.append(scenes);
@@ -159,7 +159,7 @@ function projectArchive(work,files) {
   return section;
 }
 
-function projectTranscription(work,files,act) {
+function projectTranscription(work,files,act,history=[],sharingHistory=[]) {
   const section=companyDetails('İsteğe bağlı Türkçe otomatik döküm');
   const asset=projectChoice(files.filter(f=>/\.wav$/i.test(f.name)).map(f=>[f.id,f.name]));const model=projectInput('gemini-2.5-flash');
   let sharing,preview,request=newRequestId();const output=element('div');
@@ -171,6 +171,8 @@ function projectTranscription(work,files,act) {
   section.append(studioButton('Onaylı döküm çağrısını başlat',async()=>{if(!preview||!consent.checked)throw new Error('Önce kapsam/maliyet önizlemesini ve ayrı üretim onayını tamamla.');const response=await api('/api/dokum-calistir',{...preview,confirmed:true,asset:asset.value,model:model.value,sharing:sharing?.id});output.replaceChildren(projectJson(response));for(const f of response.outputs)output.append(projectDownload(f));}),
     studioButton('Yerel sonucu kurtar (yeni çağrı yapmaz)',async()=>{output.replaceChildren(projectJson(await api('/api/dokum-kurtar',{request_id:request})));}),
     studioButton('Paylaşım kararını iptal et',async()=>{if(sharing)await act('share',{revoke:sharing.id});output.textContent='Paylaşım kararı iptal edildi.';}),output);
+  for(const entry of history){const card=companyDetails('Kayıtlı döküm · '+entry.state+' · '+entry.id);card.append(element('p',entry.model+' · '+entry.created+' · '+entry.error),studioButton('Bu kayıtlı sonucu yerelden kurtar',async()=>{const result=await api('/api/dokum-kurtar',{request_id:entry.id});card.append(projectJson(result));for(const file of result.outputs)card.append(projectDownload(file));}));if(entry.result)for(const file of JSON.parse(entry.result).outputs||[])card.append(projectDownload(file));section.append(card);}
+  for(const entry of sharingHistory.filter(item=>!item.revoked)){const card=element('p',entry.purpose+' · '+entry.expires+' · '+entry.id);card.append(studioButton('Bu paylaşım kararını iptal et',async()=>{await act('share',{revoke:entry.id});card.remove();}));section.append(card);}
   return section;
 }
 

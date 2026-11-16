@@ -33,7 +33,7 @@ birlikte yapılacak kısa kontrol [MatePad listesinde](../tablet/MATEPAD_TOPLU_K
 | 2 — Eşik zinciri | Çalışıyor. Onaylı ses v2 / 03–15 sn → kurgu/video ve aynı aralıkla 0–12 sn altyazı → telefon v1/v2 ve dosya önizlemesi → tek güncel onay → ayrı onaysız yayın taslağı → doğru ana sürüm/bütün eklerle ZIP. Yanlış ses/sürüm/aralık engellenir. | `kurgu_subtitles.py`, mevcut `delivery_lineage.py`; `test_esik_acceptance` **7**, `test_batch_acceptance`, `esik_acceptance_browser.cjs` | Gerçek Eşik ses/video dosyası cihazda. Kaynak bağı kalite veya işitsel uyumun otomatik ispatı değildir. İlk fiziksel kabul budur. |
 | 2 — İz ve Gölge | Çalışıyor / kalite kabulü ayrı. Üç ayrı sentetik ses, kullanıcı A/B/C eşlemesi, gerçek kesitlerle sesli kaba kurgu ve kartlı önizleme; düzenlenebilir döküm/altyazı/zaman çizelgesi/medya seçilerek bölüm paketi. Kaynak özetine bağlı sahne kartında zaman, konuşmacı, referans, prompt/varyant ve inceleme notu var. | `kurgu_roughcut.py`, `project_center.py`, dosya hak etiketleri; `test_batch_acceptance`, eski KURGU-03 ve medya tarayıcı testleri | Üç gerçek katılımcı kaydı, konuşmacı izinleri, anlaşılabilirlik/geçiş/ritim/görsel kalite cihazda ve insan incelemesinde. Otomatik kişi tanıma/klonlama yok. |
 | 2 — Meczup | Çalışıyor. TXT/DOCX/PDF seçili alan → değişmez metin sürümleri/fark → ayrı inceleyici ve üslup/hak notuyla redaksiyon → düzenlenebilir DOCX ve okunabilir HTML. Yeniden açılışta önceki kaynak/sayfa/özet korunur. PDF metin katmanı, en çok 20 sayfa, ilerleme/iptal ve kısmi okuma kaydı vardır. Eser/seri profil geçmişi sürümlenir. | `project_center.py`, `requirements.txt`, APK'da pypdf; `test_project_center`, gerçek örnek PDF'li `test_batch_acceptance`, `project_center_browser.cjs` | Gerçek yazı işi/edebî kalite ve Android PDF seçicisi kabulü ayrı. OCR, baskı mizanpajı ve otomatik edebî kalite yok. |
-| 2 / 6 — ASR ve biçim desteği | Adaptör testte çalışıyor. Türkçe dil seçimi, yalnız tek WAV için süreli paylaşım, ayrı model/adet/bilinmeyen maliyet önizlemesi ve üretim onayı; yetersiz/üst sınırı bilinmeyen bütçede çağrı yok. Ham sonuç diske önce yazılır; kayıt hatası kurtarması yeni üretim yapmaz. Ücretsiz elle döküm hizalama yolu korunur. | `media_adapters.py`, `model_usage.py`, `project_center.require_share`; `test_media_adapters` **6** (eşzamanlılık, yanıt kaybı, iptal/süre, bütçe, kayıt arızası, şema) | Gerçek Türkçe doğruluk, model hesabı/kota/fiyat kullanıcı işlemi gerekiyor. Testte gerçek ses/hesap gönderilmedi. WAV 16-bit PCM yerelde; MP3/M4A/FLAC özgün dosya+editör/WAV türevi yolu. |
+| 2 / 6 — ASR ve biçim desteği | Adaptör testte çalışıyor. Türkçe dil seçimi, yalnız tek WAV için süreli paylaşım, ayrı model/adet/bilinmeyen maliyet önizlemesi ve üretim onayı; yetersiz/üst sınırı bilinmeyen bütçede çağrı yok. Ham sonuç diske önce yazılır; kayıt hatası kurtarması yeni üretim yapmaz. Ücretsiz elle döküm hizalama yolu korunur. | `media_adapters.py`, `model_usage.py`, `project_center.require_share`; `test_media_adapters` **7** (eşzamanlılık, yanıt kaybı, iptal/süre, bütçe, kayıt arızası, şema) | Gerçek Türkçe doğruluk, model hesabı/kota/fiyat kullanıcı işlemi gerekiyor. Testte gerçek ses/hesap gönderilmedi. WAV 16-bit PCM yerelde; MP3/M4A/FLAC özgün dosya+editör/WAV türevi yolu. |
 | 2 / 6 — video / dış üretim | Kısmen var; izinli elle yol tamam. Mevcut video cihaz kodekiyle oynatılır; yerel kaba kurgu sesli kart önizlemesidir. Final video/animasyon rendererı APK'da yok. Medya+zaman çizelgesi/brief editör paketidir. Flow/Suno mevcut teklif/brief → dışarıda elle üret → sonuç dosyasını doğru işleme alma yolunu kullanır. | `kurgu.js`, `kurgu_roughcut.py`, mevcut `production.py` / `production_results.py`, `media_adapters.capabilities`; üretim/sonuç regresyonları | Gerçek haricî üretim/kalite/hesap şartları ayrı. Hazırlanmamış video çıktı diye işaretlenmez. |
 | 3 — yerel otomasyon / tempo | Çalışıyor. Dosya ve teslim tetikleri, yaklaşan teslim/kişisel hatırlatma, günlük/haftalık özet; kalıcı güvenli kuyruk, tekilleştirme, sınırlı backoff, duraklat/devam/iptal. Kesintide güvenli adım devam eder. Sessiz saat, odak saati, gizli önizleme, ertele ve esere bağlantı var. Başlangıçta kapalı, yeni taahhüt veya dış yan etki yok. | `studio_automation.py`, `atolye.research_worker`, normal Rutinler ekranı; `test_studio_routines` **4** | Android servisinin OS uyku/ağ davranışı cihazda doğrulanmalı. Kapalı cihazda/uzakta 24 saat ve kesin saat garantisi yok; ayrı yürütücü sonraki aşama. |
 | 4 — kaynak → fırsat → kampanya | Çalışıyor. RSS/Atom/elle olay, ilk görülme/yayın tarihi/revizyon/özet/sinyal türü; hata son geçerli veriyi silmez. Kullanıcı incelemesiyle tek fırsata ve mevcut tek kampanya görev zincirine bağlanır. Başvuru koşulu/son tarih insan kaydıdır. Ağ isteği özel IP/yönlendirme takip etmez. | `studio_automation.py`, mevcut `opportunities.py` / `opportunity_campaigns.py`; `test_studio_routines`, `test_batch_acceptance`, `opportunity_campaign_browser.cjs` | Canlı kaynak içerik/lisansı ayrıca. Instagram genel keşif veya genel YouTube trendi alınmış gibi gösterilmez. |
@@ -44,9 +44,12 @@ birlikte yapılacak kısa kontrol [MatePad listesinde](../tablet/MATEPAD_TOPLU_K
 
 ### Hedefli aşamalar ve nihai toplu test
 
-Yeni hedefli dosyalar: arşiv 6, proje 10, rutin 4, finans 3, ses adaptörü 6 ve
-birleşik kabul 5 = **34 yeni test**. Önceki 113 test korunur. Ara aşamada 138
-test, son kodda **147/147 Python testi, 41.332 saniye** geçti:
+Yeni hedefli dosyalar: arşiv 6, proje 10, rutin 4, finans 3, ses adaptörü 7 ve
+birleşik kabul 5 = **35 yeni test**. Önceki 113 test korunur. Ara aşamada 138
+test, son kodda **148/148 Python testi, 39.915 saniye** geçti. Derleme sonrası
+bağlantı denetiminde bulunan Gemini anahtar argümanı eksikliği düzeltildi;
+HTTP düzeyinde gerçek bağlantı imzası taklit edilerek aynı isteğin tek çağrı
+yaptığı ve yeniden açılışta kayıtlı dökümün yerelden kurtarılabildiği sınandı.
 
 ```sh
 cd tablet
@@ -153,7 +156,7 @@ cihaz kabulü hâlâ kullanıcıda; 0.61 teknik cihaz kanıtı ayrı tutulur.
   ayrı kullanım birimleri: `test_finance_audit` 3 test geçti.
 - Aşama 6: dört durumlu sağlayıcı/format ekranı, ayrı ses paylaşımı ve bilinmeyen
   maliyet onaylı Gemini WAV döküm adaptörü, ham sonucu koruma/yerel kurtarma:
-  `test_media_adapters` 6 test geçti. Gerçek ses/model hesabı kullanılmadı.
+  `test_media_adapters` 7 test geçti. Gerçek ses/model hesabı kullanılmadı.
 - İlk toplu regresyon: **138 Python testi geçti**. Eşik ve KURGU-02/03 mevcut
   Chromium senaryoları geçti. Yeni ekranlar ve son değişiklikler için nihai
   toplu doğrulama ve tek APK derlemesi sonraki teslim kontrolüdür.

@@ -882,7 +882,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def post_workspace(self, path, data):
         global API_KEY, GEMINI_CATALOG, X_TOKEN, X_ACCOUNT, X_GRANT, X_REMEMBERED, last_phone_seen
-        if path=='/api/dokum-calistir':return media_adapters.run(database,asset_root(),data,TOKEN,API_KEY,gemini_request)
+        if path=='/api/dokum-calistir':
+            key=API_KEY
+            return media_adapters.run(database,asset_root(),data,TOKEN,key,lambda model,action,payload:gemini_request(model,action,payload,key))
         if path=='/api/dokum-kurtar':return media_adapters.recover(database,asset_root(),studio.field(data,'request_id',32))
         if path=='/api/rutin-islem' and data.get('action')=='scan':return studio_automation.scan(database,studio.field(data,'id',32),data.get('work',''),data.get('room','analysis'))
         if path=='/api/rutin-islem' and data.get('action')=='cycle':return studio_automation.cycle(database,asset_root())
