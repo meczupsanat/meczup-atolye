@@ -28,12 +28,20 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Use Android SDK preinstalled on the GitHub runner
+        run: |
+          set -euo pipefail
+          test -d "${ANDROID_HOME}"
+          manager="$(find "${ANDROID_HOME}/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -V | tail -1)"
+          test -x "$manager"
+          printf '%s\\n' "$manager" > /tmp/meczup-sdkmanager-path
+          echo "Android SDK: $ANDROID_HOME"
       - name: Install Android SDK Platform 35 and Build Tools
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          set -euo pipefail
+          manager="$(cat /tmp/meczup-sdkmanager-path)"
+          yes | "$manager" --sdk_root="$ANDROID_HOME" --licenses > /dev/null || true
+          "$manager" --sdk_root="$ANDROID_HOME" "platforms;android-35" "build-tools;35.0.0"
       - name: Confirm version from source
         run: |
           grep -Eq "versionCode[[:space:]]+64" tablet/app/build.gradle
