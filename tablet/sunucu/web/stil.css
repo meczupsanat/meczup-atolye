@@ -779,3 +779,13 @@ body:not(.phone) .desk-stage .overview { min-height: 0; overflow: auto; }
 .workflow-stages span { display: block; color: var(--muted); margin: .2rem 0; }
 .phone-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (min-width: 440px) { .phone-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* Shared daily-work controls: readable evidence and keyboard/touch targets. */
+.studio-panel input:not([type=checkbox]), .studio-panel select, .studio-panel textarea { max-width:100%; min-width:0; box-sizing:border-box; }
+.studio-panel button,.studio-panel select,.studio-panel input:not([type=checkbox]) { min-height:44px; }
+.studio-panel :focus-visible { outline:3px solid #efbc69; outline-offset:3px; }
+.studio-panel pre,.project-evidence,.studio-record strong,.studio-record small { white-space:pre-wrap; overflow-wrap:anywhere; word-break:break-word; }
+.studio-panel fieldset { min-width:0; }
+.studio-panel label { overflow-wrap:anywhere; }
+.studio-panel label { min-height:44px; }
+.section-head { flex-wrap:wrap; gap:.5rem; }
+.studio-panel form,.studio-panel details { max-width:100%; min-width:0; }

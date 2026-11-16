@@ -1,0 +1,222 @@
+"""Persistent, safe-only local routines and source event archive. No paid dispatch."""
+import hashlib
+import ipaddress
+import json
+import socket
+import http.client
+from email.utils import parsedate_to_datetime
+import urllib.request
+from datetime import datetime,timedelta,timezone
+from urllib.parse import urlsplit
+from xml.etree import ElementTree as ET
+
+import workspace_tools as studio
+import opportunities
+
+SAFE={'file_check','delivery_notice','deadline','daily_summary','weekly_plan'}
+
+
+def initialize(db):
+    db.executescript('''
+      CREATE TABLE IF NOT EXISTS studio_settings(id INTEGER PRIMARY KEY,enabled INTEGER NOT NULL,quiet_start INTEGER NOT NULL,quiet_end INTEGER NOT NULL,hide_private INTEGER NOT NULL,daily INTEGER NOT NULL,weekly INTEGER NOT NULL,offset_minutes INTEGER NOT NULL DEFAULT 180);
+      INSERT OR IGNORE INTO studio_settings(id,enabled,quiet_start,quiet_end,hide_private,daily,weekly) VALUES(1,0,22,8,1,0,0);
+      CREATE TABLE IF NOT EXISTS source_feeds(id TEXT PRIMARY KEY,name TEXT NOT NULL,url TEXT NOT NULL,kind TEXT NOT NULL,region TEXT NOT NULL,enabled INTEGER NOT NULL,next_due TEXT NOT NULL,last_success TEXT,error TEXT);
+      CREATE TABLE IF NOT EXISTS source_events(id TEXT PRIMARY KEY,feed TEXT NOT NULL,event_key TEXT NOT NULL,revision INTEGER NOT NULL,published TEXT NOT NULL,seen TEXT NOT NULL,updated TEXT NOT NULL,title TEXT NOT NULL,url TEXT NOT NULL,body TEXT NOT NULL,kind TEXT NOT NULL,work TEXT NOT NULL,room TEXT NOT NULL,opportunity TEXT,source_hash TEXT NOT NULL,UNIQUE(feed,event_key));
+      CREATE TABLE IF NOT EXISTS studio_jobs(id TEXT PRIMARY KEY,dedupe TEXT NOT NULL UNIQUE,kind TEXT NOT NULL,work TEXT NOT NULL,payload TEXT NOT NULL,state TEXT NOT NULL,attempt INTEGER NOT NULL,max_attempts INTEGER NOT NULL,next_run TEXT NOT NULL,owner TEXT NOT NULL,error TEXT NOT NULL,result TEXT NOT NULL,created TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS studio_notices(id TEXT PRIMARY KEY,dedupe TEXT NOT NULL UNIQUE,work TEXT NOT NULL,event TEXT NOT NULL,kind TEXT NOT NULL,title TEXT NOT NULL,body TEXT NOT NULL,created TEXT NOT NULL,snooze_until TEXT NOT NULL,read INTEGER NOT NULL,private INTEGER NOT NULL);
+    ''')
+    db.execute("UPDATE studio_jobs SET state='Kuyrukta',error='Kesinti sonrası güvenli adımdan devam edilecek.' WHERE state='Çalışıyor'")
+    columns={row[1] for row in db.execute('PRAGMA table_info(studio_settings)')}
+    for name,default in (('focus_start',9),('focus_end',12)):
+        if name not in columns:db.execute('ALTER TABLE studio_settings ADD COLUMN '+name+' INTEGER NOT NULL DEFAULT '+str(default))
+
+
+def instant(value=None):
+    parsed=datetime.fromisoformat(value) if value else datetime.now(timezone.utc)
+    if parsed.tzinfo is None:raise ValueError('Saat dilimi içeren zaman gerekli.')
+    return parsed.astimezone(timezone.utc).isoformat(timespec='microseconds')
+
+
+def muted(db,now):
+    settings=db.execute('SELECT * FROM studio_settings WHERE id=1').fetchone();hour=datetime.fromisoformat(now).astimezone(timezone(timedelta(minutes=settings['offset_minutes']))).hour;a,b=settings['quiet_start'],settings['quiet_end']
+    return a<=hour<b if a<b else hour>=a or hour<b if a!=b else False
+
+
+def notice(db,dedupe,work,event,kind,title,body,now=None):
+    identity=studio.identifier();now=instant(now)
+    db.execute('INSERT INTO studio_notices VALUES (?,?,?,?,?,?,?,?,?,0,1) ON CONFLICT(dedupe) DO UPDATE SET title=excluded.title,body=excluded.body',
+               (identity,dedupe,work,event,kind,title[:160],body[:3000],now,''))
+    return db.execute('SELECT id FROM studio_notices WHERE dedupe=?',(dedupe,)).fetchone()[0]
+
+
+def enqueue(db,dedupe,kind,work,payload,when=None):
+    if kind not in SAFE:raise ValueError('Otomasyon yalnız güvenli yerel işlemleri çalıştırır; harcama/yayın/emir yok.')
+    if work:studio.work_row(db,work)
+    identity=studio.identifier();now=instant()
+    db.execute("INSERT INTO studio_jobs VALUES (?,?,?,?,?,'Kuyrukta',0,3,?,'Atölye yerel servis','','',?) ON CONFLICT(dedupe) DO NOTHING",(identity,dedupe,kind,work,json.dumps(payload,ensure_ascii=False),instant(when) if when else now,now))
+    return db.execute('SELECT id FROM studio_jobs WHERE dedupe=?',(dedupe,)).fetchone()[0]
+
+
+def parse_feed(raw):
+    if len(raw)>512000 or b'<!DOCTYPE' in raw.upper():raise ValueError('Kaynak XML boyutu/biçimi desteklenmiyor.')
+    try:root=ET.fromstring(raw)
+    except ET.ParseError:raise ValueError('RSS/Atom kaynağı okunamadı.') from None
+    entries=root.findall('.//item') or root.findall('{http://www.w3.org/2005/Atom}entry');result=[]
+    def text(entry,names):
+        for name in names:
+            element=entry.find(name)
+            if element is not None:return (element.text or '').strip()
+        return ''
+    for item in entries[:50]:
+        atom='{http://www.w3.org/2005/Atom}';link=text(item,('link',))
+        if not link:
+            node=item.find(atom+'link');link=node.get('href','') if node is not None else ''
+        if not link.startswith('https://'):continue
+        result.append({'key':text(item,('guid',atom+'id')) or link,'title':text(item,('title',atom+'title'))[:160],
+                       'url':link,'published':text(item,('pubDate',atom+'published',atom+'updated'))[:100],
+                       'body':text(item,('description',atom+'summary',atom+'content'))[:3000]})
+    return result
+
+
+def fetch_feed(url):
+    parsed=urlsplit(url)
+    if parsed.scheme!='https' or not parsed.hostname or parsed.username or parsed.password:raise ValueError('Kaynak HTTPS ve kimliksiz olmalı.')
+    if parsed.port not in (None,443):raise ValueError('Kaynak yalnız standart HTTPS portunu kullanmalı.')
+    addresses=socket.getaddrinfo(parsed.hostname,443,type=socket.SOCK_STREAM)
+    for info in addresses:
+        if not ipaddress.ip_address(info[4][0]).is_global:raise ValueError('Özel/yerel ağa kaynak isteği gönderilmez.')
+    if not addresses:raise ValueError('Kaynak adresi çözümlenemedi.')
+    connection=http.client.HTTPSConnection(parsed.hostname,443,timeout=12)
+    # Pin the checked public address, retaining TLS hostname verification.
+    connection._create_connection=lambda address,timeout,source_address=None:socket.create_connection((addresses[0][4][0],443),timeout,source_address)
+    try:
+        connection.request('GET',(parsed.path or '/')+('?' + parsed.query if parsed.query else ''),headers={'User-Agent':'MeczupAtolye/1.0'})
+        response=connection.getresponse()
+        if response.status!=200:raise ValueError('Kaynak HTTP '+str(response.status)+'; yönlendirme otomatik izlenmez.')
+        return response.read(512001)
+    except http.client.HTTPException:raise ValueError('Kaynak HTTP yanıtı okunamadı.') from None
+    finally:connection.close()
+
+
+def ingest(db,feed,items,work='',room='analysis',now=None):
+    now=instant(now)
+    if work:studio.scope(db,{'work':work,'room':room})
+    saved=[]
+    for item in items:
+        url=studio.https_link({'url':item['url']})
+        key=str(item['key'])[:500];title=str(item['title'])[:160];body=str(item.get('body',''))[:3000];published=str(item.get('published',''))[:100]
+        digest=hashlib.sha256(json.dumps([title,url,body,published],ensure_ascii=False).encode()).hexdigest()
+        old=db.execute('SELECT * FROM source_events WHERE feed=? AND event_key=?',(feed['id'],key)).fetchone()
+        identity=old['id'] if old else studio.identifier();revision=old['revision']+(old['source_hash']!=digest) if old else 1
+        db.execute('INSERT INTO source_events VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(feed,event_key) DO UPDATE SET revision=excluded.revision,updated=excluded.updated,title=excluded.title,url=excluded.url,body=excluded.body,published=excluded.published,source_hash=excluded.source_hash',
+                   (identity,feed['id'],key,revision,published,old['seen'] if old else now,now,title,url,body,feed['kind'],work,room,old['opportunity'] if old else None,digest))
+        notice(db,'event:'+identity,work,identity,'Kaynak olayı',title,body,now);saved.append(identity)
+    return saved
+
+
+def scan(database,identity,work='',room='analysis',now=None):
+    now=instant(now)
+    with database() as db:
+        feed=db.execute('SELECT * FROM source_feeds WHERE id=?',(identity,)).fetchone()
+        if not feed:raise ValueError('Kaynak bulunamadı.')
+        feed=dict(feed)
+    try:items=parse_feed(fetch_feed(feed['url']));error=None
+    except (ValueError,OSError,RuntimeError) as exc:items=[];error=str(exc)[:500]
+    with database() as db:
+        db.execute('BEGIN IMMEDIATE');events=ingest(db,feed,items,work,room,now) if not error else []
+        db.execute('UPDATE source_feeds SET last_success=COALESCE(?,last_success),error=?,next_due=? WHERE id=?',(now if not error else None,error,(datetime.fromisoformat(now)+timedelta(minutes=30)).isoformat(),identity))
+    return {'events':events,'error':error,'kept_previous':bool(error)}
+
+
+def execute_job(db,job,root,now):
+    payload=json.loads(job['payload']);kind=job['kind'];work=job['work']
+    if kind=='file_check':
+        import project_center
+        f=project_center.asset(db,root,work,payload['asset']);return {'asset':f['id'],'sha256':f['sha256'],'bytes':f['size'],'read':'Özet ve dosya boyutu; içerik yorumu yapılmadı.'}
+    if kind in ('daily_summary','weekly_plan'):
+        count=db.execute("SELECT COUNT(*) FROM company_jobs WHERE state IN ('Açık','Onay bekliyor','Düzeltme istendi')").fetchone()[0]
+        text=f'{count} açık/karar bekleyen ekip işi. Önce bekleyen teslimleri incele; yeni taahhüt eklenmedi.'
+    else:text=str(payload.get('note','Güncel teslimi ve sonraki işlemi incele.'))[:2000]
+    identity=notice(db,job['dedupe'],work,payload.get('event',''),kind,payload.get('title',kind),text,now)
+    return {'notice':identity,'muted':muted(db,now),'effect':'Yalnız uygulama içi kayıt'}
+
+
+def cycle(database,root,now=None):
+    now=instant(now)
+    with database() as db:
+        db.execute('BEGIN IMMEDIATE');settings=db.execute('SELECT * FROM studio_settings WHERE id=1').fetchone()
+        if not settings['enabled']:return {'enabled':False}
+        date=datetime.fromisoformat(now);local=date.astimezone(timezone(timedelta(minutes=settings['offset_minutes'])))
+        if settings['daily'] and local.hour>=8:enqueue(db,'summary:'+local.date().isoformat(),'daily_summary','',{},now)
+        if settings['weekly'] and local.hour>=8:enqueue(db,'weekly:'+str(local.isocalendar()[:2]),'weekly_plan','',{},now)
+        rows=studio.rows(db.execute("SELECT * FROM studio_jobs WHERE state='Kuyrukta' AND next_run<=? ORDER BY next_run LIMIT 10",(now,)))
+        for job in rows:
+            db.execute("UPDATE studio_jobs SET state='Çalışıyor',attempt=attempt+1 WHERE id=? AND state='Kuyrukta'",(job['id'],))
+            try:result=execute_job(db,job,root,now)
+            except (ValueError,OSError,KeyError) as exc:
+                attempt=job['attempt']+1;state='Hata' if attempt>=job['max_attempts'] else 'Kuyrukta'
+                db.execute('UPDATE studio_jobs SET state=?,error=?,next_run=? WHERE id=?',(state,str(exc)[:500],(date+timedelta(seconds=60*2**attempt)).isoformat(),job['id']))
+            else:db.execute("UPDATE studio_jobs SET state='Tamamlandı',result=?,error='' WHERE id=?",(json.dumps(result,ensure_ascii=False),job['id']))
+    return {'enabled':True,'processed':len(rows)}
+
+
+def change(db,data):
+    action=data.get('action')
+    if action=='manual_event':
+        identity=data.get('feed') or 'manual-events'
+        return {'events':ingest(db,{'id':identity,'kind':studio.field(data,'kind',50)},[{
+            'key':studio.field(data,'url',2000),'url':studio.field(data,'url',2000),'title':studio.field(data,'title',160),
+            'published':studio.field(data,'published',100,False),'body':studio.field(data,'body',3000,False)}],
+            studio.field(data,'work',32,False),studio.field(data,'room',40,False) or 'analysis')}
+    if action=='settings':
+        start,end=data.get('quiet_start',22),data.get('quiet_end',8)
+        if type(start) is not int or type(end) is not int or not 0<=start<=23 or not 0<=end<=23:raise ValueError('Sessiz saatleri 0–23 gir.')
+        offset=data.get('offset_minutes',180)
+        if type(offset) is not int or not -720<=offset<=840:raise ValueError('Saat dilimi farkı geçersiz.')
+        focus_start,focus_end=data.get('focus_start',9),data.get('focus_end',12)
+        if type(focus_start) is not int or type(focus_end) is not int or not 0<=focus_start<=23 or not 0<=focus_end<=23:raise ValueError('Odak saatlerini 0–23 gir.')
+        db.execute('UPDATE studio_settings SET enabled=?,quiet_start=?,quiet_end=?,hide_private=?,daily=?,weekly=?,offset_minutes=?,focus_start=?,focus_end=? WHERE id=1',(int(data.get('enabled') is True),start,end,int(data.get('hide_private') is not False),int(data.get('daily') is True),int(data.get('weekly') is True),offset,focus_start,focus_end));return {'ok':True}
+    if action=='feed':
+        url=studio.https_link(data);identity=data.get('id') or studio.identifier()
+        kind=studio.field(data,'kind',50)
+        if kind not in ('Resmi veri','Eğilim','Kendi kanal ölçümü','Topluluk sinyali','Editör önerisi','Takvim'):raise ValueError('Sinyal türünü seç.')
+        db.execute('INSERT INTO source_feeds VALUES (?,?,?,?,?,?,?,NULL,NULL) ON CONFLICT(id) DO UPDATE SET name=excluded.name,url=excluded.url,kind=excluded.kind,region=excluded.region,enabled=excluded.enabled',
+                   (identity,studio.field(data,'name',100),url,kind,studio.field(data,'region',60,False),int(data.get('enabled') is True),studio.stamp()));return {'id':identity}
+    if action=='enqueue':return {'id':enqueue(db,studio.field(data,'dedupe',180),studio.field(data,'kind',60),studio.field(data,'work',32,False),data.get('payload',{}),data.get('when'))}
+    if action=='job':
+        state={'pause':'Duraklatıldı','resume':'Kuyrukta','cancel':'İptal','retry':'Kuyrukta'}.get(data.get('command'))
+        if not state:raise ValueError('Kuyruk işlemini seç.')
+        if not db.execute("UPDATE studio_jobs SET state=?,error='' WHERE id=? AND state!='Tamamlandı'",(state,studio.field(data,'id',32))).rowcount:raise ValueError('Tamamlanan veya bulunamayan iş değiştirilemez.')
+        return {'ok':True}
+    if action=='notice':
+        identity=studio.field(data,'id',32);until=data.get('snooze_until','')
+        if until:datetime.fromisoformat(until)
+        db.execute('UPDATE studio_notices SET read=?,snooze_until=? WHERE id=?',(int(data.get('read') is True),until,identity));return {'ok':True}
+    if action=='opportunity':
+        event=db.execute('SELECT * FROM source_events WHERE id=?',(studio.field(data,'id',32),)).fetchone()
+        if not event:raise ValueError('Kaynak olayı bulunamadı.')
+        work=studio.field(data,'work',32);room=studio.field(data,'room',40);studio.scope(db,{'work':work,'room':room})
+        try:source_date=datetime.fromisoformat(event['published'].replace('Z','+00:00')).date().isoformat()
+        except ValueError:
+            try:source_date=parsedate_to_datetime(event['published']).date().isoformat()
+            except (ValueError,TypeError,OverflowError):source_date=''
+        if event['opportunity']:
+            existing=db.execute('SELECT * FROM opportunities WHERE id=?',(event['opportunity'],)).fetchone()
+            if existing and existing['work'] and existing['work']!=work:raise ValueError('Bu olay zaten başka esere bağlandı; mevcut fırsatı aç veya ayrı bir öneri oluştur.')
+            if existing:db.execute('UPDATE opportunities SET title=?,url=? WHERE id=?',(event['title'],event['url'],existing['id']))
+        scope=event['kind']+' · '+(event['published'] if source_date else 'Kaynak tarihi bilinmiyor; ilk görülme '+event['seen'])
+        payload={'action':'save','title':event['title'],'url':event['url'],'checked':studio.stamp()[:10],'source_date':source_date or event['seen'][:10],'due':studio.field(data,'due',10,False),'note':event['body'][:1550]+(' [Kesit; asıl kaynağı incele.]' if len(event['body'])>1550 else ''),'work':work,'room':room,
+                 'reason':studio.field(data,'reason',700),'proposed':studio.field(data,'proposed',700),'signal_scope':scope}
+        opportunities.change(db,payload);identity=db.execute('SELECT id FROM opportunities WHERE title=? AND url=?',(event['title'],event['url'])).fetchone()[0]
+        db.execute('UPDATE source_events SET opportunity=?,work=?,room=? WHERE id=?',(identity,work,room,event['id']))
+        db.execute('UPDATE studio_notices SET work=? WHERE event=?',(work,event['id']))
+        return {'opportunity':identity}
+    raise ValueError('Otomasyon işlemini seç.')
+
+
+def listing(db,now=None):
+    now=instant(now);settings=dict(db.execute('SELECT * FROM studio_settings WHERE id=1').fetchone())
+    return {'settings':settings,'muted':muted(db,now),'service':'Yerel sunucu/Android hizmeti çalıştığı sürece; OS saat garantisi yok.',
+            'feeds':studio.rows(db.execute('SELECT * FROM source_feeds')),'events':studio.rows(db.execute('SELECT * FROM source_events ORDER BY updated DESC LIMIT 100')),
+            'jobs':studio.rows(db.execute('SELECT * FROM studio_jobs ORDER BY created DESC LIMIT 100')),
+            'notices':studio.rows(db.execute('SELECT * FROM studio_notices WHERE read=0 AND snooze_until<=? ORDER BY created DESC LIMIT 100',(now,)))}

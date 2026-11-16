@@ -1,0 +1,3 @@
+# Desktop optional document reading and authenticated private backup support.
+pypdf==6.21.4
+cryptography==50.0.0

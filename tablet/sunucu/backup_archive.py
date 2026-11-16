@@ -1,6 +1,8 @@
 """Transfer an Atölye snapshot between Termux and the tablet app."""
 
 import argparse
+import hashlib
+import json
 import re
 import shutil
 import sqlite3
@@ -15,6 +17,14 @@ DATABASE = 'atolye.sqlite3'
 MEMBER = re.compile(r'eser-dosyalari/[0-9a-f]{32}')
 MAX_ASSET = 256 * 1024 * 1024
 MAX_ARCHIVE_CONTENT = 8 * 1024 * 1024 * 1024
+MANIFEST='manifest.json'
+
+
+def digest(path):
+    value=hashlib.sha256()
+    with path.open('rb') as stream:
+        for block in iter(lambda:stream.read(1024*1024),b''):value.update(block)
+    return value.hexdigest()
 
 
 def export_archive(source, output):
@@ -49,7 +59,12 @@ def stage_archive(source, output):
         sizes = [path.stat().st_size for path in files]
         if any(size > MAX_ASSET for size in sizes) or sum(sizes) + database.stat().st_size > MAX_ARCHIVE_CONTENT:
             raise ValueError('Yedek içeriği çok büyük.')
+        manifest={'schema':1,'kind':'private-backup','algorithm':'SHA-256','members':{
+            DATABASE:{'bytes':database.stat().st_size,'sha256':digest(database)},
+            **{'eser-dosyalari/'+p.name:{'bytes':p.stat().st_size,'sha256':digest(p)} for p in files}},
+            'restore_policy':'External schedules pause for user review; credentials and pairing excluded.'}
         with ZipFile(stream, 'w', ZIP_DEFLATED) as archive:
+            archive.writestr(MANIFEST,json.dumps(manifest,ensure_ascii=False))
             archive.write(database, DATABASE)
             for path in files:
                 archive.write(path, 'eser-dosyalari/' + path.name)
@@ -61,6 +76,7 @@ def import_archive(archive_path, destination):
     target = Path(destination).resolve()
     if target.exists():
         raise ValueError('Uygulamada kayıt var. Yedek mevcut verilerin üzerine aktarılamaz.')
+    target.parent.mkdir(parents=True,exist_ok=True)
     with TemporaryDirectory(prefix='.atolye-aktarim-', dir=target.parent) as temp:
         stage = Path(temp)
         (stage / 'eser-dosyalari').mkdir()
@@ -70,17 +86,29 @@ def import_archive(archive_path, destination):
             if (DATABASE not in names or len(names) != len(members)
                     or sum(member.file_size for member in members) > MAX_ARCHIVE_CONTENT):
                 raise ValueError('Yedek ZIP içeriği geçersiz veya çok büyük.')
+            required=sum(member.file_size for member in members)
+            if shutil.disk_usage(target.parent).free<required*2+8*1024*1024:
+                raise ValueError('Geri yükleme için yeterli boş alan yok; mevcut veri korunuyor.')
             for member in members:
-                if member.filename != DATABASE and (not MEMBER.fullmatch(member.filename)
+                if member.filename not in (DATABASE,MANIFEST) and (not MEMBER.fullmatch(member.filename)
                                                        or member.file_size > MAX_ASSET):
                     raise ValueError('Yedekte geçersiz bir dosya var.')
+                if member.filename==MANIFEST and member.file_size>8*1024*1024:raise ValueError('Yedek manifesti çok büyük.')
                 with archive.open(member) as data, (stage / member.filename).open('xb') as out:
                     shutil.copyfileobj(data, out)
         _validate_snapshot(stage, names)
+        pause_external(stage/DATABASE)
         backup(stage, target)
 
 
 def _validate_snapshot(stage, names):
+    if MANIFEST in names:
+        try:manifest=json.loads((stage/MANIFEST).read_text())
+        except (ValueError,UnicodeError):raise ValueError('Yedek manifesti okunamadı.') from None
+        if not isinstance(manifest,dict) or manifest.get('schema')!=1 or not isinstance(manifest.get('members'),dict) or set(manifest['members'])!=names-{MANIFEST}:raise ValueError('Yedek manifesti dosya kümesiyle eşleşmiyor.')
+        for name,entry in manifest['members'].items():
+            if not isinstance(entry,dict) or entry.get('bytes')!=(stage/name).stat().st_size or entry.get('sha256')!=digest(stage/name):
+                raise ValueError('Yedek içerik özeti doğrulanamadı: '+name)
     with closing(sqlite3.connect((stage / DATABASE).as_uri() + '?mode=ro', uri=True)) as db:
         db.execute('PRAGMA trusted_schema=OFF')
         if db.execute('PRAGMA quick_check').fetchone() != ('ok',):
@@ -95,14 +123,63 @@ def _validate_snapshot(stage, names):
         if not MEMBER.fullmatch(name) or name not in names or (stage / name).stat().st_size != size:
             raise ValueError('Yedekteki eser dosyası kayıtla eşleşmiyor.')
         expected.add(name)
+    if MANIFEST in names:expected.add(MANIFEST)
     if expected != names:
         raise ValueError('Yedekte kayıt dışı dosya var.')
+
+
+def pause_external(database):
+    with sqlite3.connect(database) as db:
+        tables={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        db.execute("UPDATE publication SET status='Onay bekliyor', approved=NULL WHERE status IN ('Planlandı','Yeniden sırada','Gönderiliyor','Platform işliyor','Durum sorgulanıyor')")
+        for table,query in (
+            ('publication_routine','UPDATE publication_routine SET active=0'),
+            ('youtube_tracking','UPDATE youtube_tracking SET enabled=0'),
+            ('feed_watch','UPDATE feed_watch SET enabled=0'),
+            ('source_feeds','UPDATE source_feeds SET enabled=0'),
+            ('sharing_receipts','UPDATE sharing_receipts SET revoked=1'),
+            ('studio_settings','UPDATE studio_settings SET enabled=0'),
+            ('studio_jobs',"UPDATE studio_jobs SET state='Duraklatıldı' WHERE state IN ('Kuyrukta','Çalışıyor')")):
+            if table in tables:db.execute(query)
+
+
+def inspect_archive(path,password=None):
+    with TemporaryDirectory(prefix='meczup-prova-') as temp:
+        root=Path(temp);archive=Path(path)
+        if password is not None:
+            from archive_crypto import decrypt
+            clear=root/'clear.zip';clear.write_bytes(decrypt(archive.read_bytes(),password));archive=clear
+        with ZipFile(archive) as zipped:
+            size=sum(m.file_size for m in zipped.infolist())
+            legacy=MANIFEST not in zipped.namelist()
+        target=root/'verified';import_archive(archive,target)
+        return {'valid':True,'legacy':legacy,'unpacked_bytes':size,'estimated_free_bytes':size*2+8*1024*1024,'external_execution':'Paused for user review'}
+
+
+def import_private_archive(path,destination,password=''):
+    """Native/desktop entry point; password is never persisted or logged."""
+    source=Path(path)
+    with source.open('rb') as stream:header=stream.read(32)
+    from archive_crypto import MAGIC,decrypt
+    if not header.startswith(MAGIC):return import_archive(source,destination)
+    if source.stat().st_size>128*1024*1024+128:raise ValueError('Şifreli arşiv boyut sınırı aşıldı.')
+    with TemporaryDirectory(prefix='meczup-coz-') as temp:
+        clear=Path(temp)/'backup.zip';clear.write_bytes(decrypt(source.read_bytes(),password))
+        return import_archive(clear,destination)
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('source')
     parser.add_argument('output')
+    parser.add_argument('--import',dest='restore',action='store_true',help='Boş hedefe geri yükle; şifreli yedekte parola sorulur.')
     args = parser.parse_args()
-    export_archive(args.source, args.output)
-    print('Aktarım ZIP’i hazır.')
+    if args.restore:
+        from archive_crypto import MAGIC
+        from getpass import getpass
+        with Path(args.source).open('rb') as stream:encrypted=stream.read(32).startswith(MAGIC)
+        import_private_archive(args.source,args.output,getpass('Yedek parolası: ') if encrypted else '')
+        print('Boş hedefe aktarım tamamlandı; dış işler duraklatıldı.')
+    else:
+        export_archive(args.source, args.output)
+        print('Aktarım ZIP’i hazır.')

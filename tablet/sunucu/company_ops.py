@@ -6,6 +6,7 @@ from datetime import date
 import agent_evaluation
 import delivery_review
 import delivery_lineage
+import project_center
 import editorial_records
 import workspace_tools as studio
 import workflow_operations
@@ -230,9 +231,13 @@ def delivery_action(db, data, root):
         import agent_specialization
         agent_specialization.bind_delivery(db, identity, version, data)
         state = 'Onay bekliyor'
+        import studio_automation
+        studio_automation.enqueue(db,'delivery:'+identity+':'+str(version),'delivery_notice',work,
+                                  {'event':identity,'title':'Teslim incelemesi bekliyor','note':job['title']+' · v'+str(version)})
         event_note = f'Sürüm {version}'
     elif action in ('approve', 'revise') and job['state'] == 'Onay bekliyor':
         if action == 'approve':
+            project_center.verify_bundle(db,root,identity,version)
             delivery_review.require_pass(db, identity, version)
             if current['asset'] and file_digest(root / current['asset']) != current['digest']:
                 raise ValueError('Onaya sunulan dosyanın içeriği değişmiş.')
@@ -330,6 +335,7 @@ def overview(db, query):
             'SELECT d.*, a.name AS asset_name FROM company_deliveries d LEFT JOIN assets a ON d.asset=a.id '
             'WHERE d.job=? ORDER BY d.version DESC', (job['id'],)))
         job['review_criteria'] = delivery_review.details(db, job, job['versions'])
+        for version in job['versions']:version['bundle']=project_center.bundle(db,job['id'],version['version'])
         source = (db.execute('SELECT j.title, d.note, d.asset, d.digest, d.version, a.name AS asset_name FROM company_deliveries d '
                              'JOIN company_jobs j ON j.id=d.job LEFT JOIN assets a ON a.id=d.asset '
                              'WHERE d.job=? AND d.version=? AND j.work=?',
@@ -405,6 +411,7 @@ def publication_source(db, data, root):
     if row['asset'] and file_digest(root / row['asset']) != row['digest']:
         raise ValueError('Onaylanan dosyanın içeriği değişmiş.')
     delivery_review.require_pass(db, job, version)
+    project_center.verify_bundle(db,root,job,version)
     delivery_lineage.publication(db,job,version,root)
     return job, version
 

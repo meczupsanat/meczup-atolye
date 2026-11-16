@@ -222,8 +222,22 @@ public final class TabletActivity extends ComponentActivity {
 
     private void importBackup(Uri uri) {
         if (uri == null) return;
+        android.widget.EditText password = new android.widget.EditText(this);
+        password.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        password.setHint("Normal ZIP için boş bırak");
+        new AlertDialog.Builder(this).setTitle("Özel yedeği geri yükle")
+                .setMessage("Şifreli .meczup yedeğin parolasını gir. Yalnız boş hedefe aktarılır; mevcut eserler değiştirilmez.")
+                .setView(password).setNegativeButton("Vazgeç", (dialog, which) -> password.setText(""))
+                .setPositiveButton("Geri yükle", (dialog, which) -> {
+                    String value = password.getText().toString();
+                    password.setText("");
+                    importBackupWithPassword(uri, value);
+                }).show();
+    }
+
+    private void importBackupWithPassword(Uri uri, String password) {
         Intent intent = new Intent(this, WorkshopService.class).setAction(WorkshopService.IMPORT)
-                .setData(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                .setData(uri).putExtra("archivePassword", password).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         try {
             if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent);
             else startService(intent);

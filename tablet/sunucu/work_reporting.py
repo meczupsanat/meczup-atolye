@@ -177,6 +177,9 @@ def ledger(db, query):
                    'TRY' AS currency, cents AS amount, 100 AS scale
             FROM company_costs WHERE work=:work
             UNION ALL
+            SELECT id, created, 'Fatura / fiş', 'Gider', subject || ' · ' || counterparty || ' · ' || note,
+                   currency, cents, 100 FROM accounting_documents WHERE work=:work
+            UNION ALL
             SELECT e.id, e.created, 'Kampanya', CASE e.kind
                    WHEN 'Gelir kaydı' THEN 'Gelir' WHEN 'Sonuç kaydı' THEN 'Sonuç' ELSE 'Gider' END,
                    c.title || ' · ' || e.note, c.currency, e.amount, 100

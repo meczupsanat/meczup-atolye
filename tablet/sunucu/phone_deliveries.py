@@ -12,6 +12,7 @@ import tempfile
 import company_ops as company
 import delivery_review
 import delivery_lineage
+import project_center
 import paid_requests
 import workspace_tools as studio
 
@@ -26,7 +27,8 @@ def revision(db, job, delivery):
     rule = db.execute('SELECT criteria FROM delivery_review_rules WHERE job=?', (job,)).fetchone()
     claims = studio.rows(db.execute('SELECT * FROM delivery_claims WHERE job=? AND version=? ORDER BY id', (job,delivery['version'])))
     value = {'delivery':dict(delivery),'review':dict(review) if review else None,'criteria':rule[0] if rule else '', 'claims':claims,
-             'source_lineage':delivery_lineage.delivery_clip(db,job,delivery['version'])}
+             'source_lineage':delivery_lineage.delivery_clip(db,job,delivery['version']),
+             'bundle':project_center.bundle(db,job,delivery['version'])}
     return hashlib.sha256(json.dumps(value,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
 
 
@@ -85,7 +87,10 @@ def snapshot(db, data, root, secret, session):
     criteria=delivery_review.details(db,dict(job),versions)
     delivery=versions[0]
     files=[]
-    if current['asset']:
+    package=project_center.verify_bundle(db,root,identity,current['version'])
+    if package:
+        for item in package['files']:files.append(_file(db,root,job['work'],item['asset'],item['role']+' · '+item['rights'],current['version'],item['sha256']))
+    if current['asset'] and not any(item['asset']==current['asset'] for item in files):
         files.append(_file(db,root,job['work'],current['asset'],'Teslim',current['version'],current['digest']))
     clip=delivery_lineage.job_clip(db,identity)
     if clip and not any(item['asset']==clip['asset'] for item in files):
@@ -124,6 +129,7 @@ def snapshot(db, data, root, secret, session):
         'title':job['title'],'brief':job['brief'],'version':current['version'],'delivery':delivery,'source':source,
         'files':files,'operations':operations,'criteria':criteria,'campaign':campaign_summary,
         'source_lineage':delivery_lineage.delivery_clip(db,identity,current['version']),
+        'bundle':package,
         'can_approve':can_approve,'blocked':blocked,'revision':revision(db,identity,current)}
     return {**payload,'review':token(secret,session,payload)}
 

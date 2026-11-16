@@ -23,6 +23,10 @@ function kurguSubtitleControls(work, jobs, refresh) {
   const approved = kurguApprovedSources(jobs);
   if (!approved.length) { section.append(element('p', 'Önce bir WAV ses teslimini denetle ve onayla.')); return section; }
   const source = kurguSourcePicker(approved);
+  const clipJobs=jobs.filter(job=>job.source_clip&&job.room==='Kurgu');
+  const clipJob=studioSelect([['','Tüm ses / bağımsız aralık'],...clipJobs.map(job=>[job.id,job.title+' · sabit ses aralığı'])]);
+  const start=studioControl('input',{type:'number',step:'0.001',min:'0',placeholder:'0'}),end=studioControl('input',{type:'number',step:'0.001',min:'0',placeholder:'Kayıt sonu'});
+  clipJob.addEventListener('change',()=>{const selected=clipJobs.find(job=>job.id===clipJob.value)?.source_clip;if(selected){source.value=selected.job;start.value=selected.start_ms/1000;end.value=selected.end_ms/1000;}});
   const transcript = studioControl('textarea', {required:true, maxLength:6000, rows:4});
   const transcriptFile = studioControl('input', {type:'file', accept:'.txt'});
   const referenceFile = studioControl('input', {type:'file', accept:'.json'});
@@ -31,6 +35,9 @@ function kurguSubtitleControls(work, jobs, refresh) {
     const selected = approved.find(job => job.id === source.value);
     const payload = {work:work.id, source:{job:selected.id, version:selected.versions[0].version}, transcript:transcript.value,
       reference:await kurguReadFile(referenceFile,true)};
+    if(clipJob.value)payload.job=clipJob.value;
+    if(start.value!=='')payload.start_ms=Math.round(Number(start.value)*1000);
+    if(end.value!=='')payload.end_ms=Math.round(Number(end.value)*1000);
     const signature = JSON.stringify(payload);
     if (pending?.signature !== signature) pending = {signature,request_id:newRequestId()};
     const result = await api('/api/ajan-kurgu02', {...payload,request_id:pending.request_id});
@@ -38,7 +45,7 @@ function kurguSubtitleControls(work, jobs, refresh) {
     await refresh();
   });
   transcriptFile.addEventListener('change', () => studioAction(form.action, async () => { transcript.value = await kurguReadFile(transcriptFile) || ''; }));
-  form.form.append(studioField('Altyazı için onaylı WAV',source),studioField('Döküm TXT dosyası',transcriptFile),
+  form.form.append(studioField('Bağlı kurgu görevi (altyazı)',clipJob),studioField('Altyazı için onaylı WAV',source),studioField('Altyazı kaynak giriş (saniye)',start),studioField('Altyazı kaynak çıkış (saniye)',end),studioField('Döküm TXT dosyası',transcriptFile),
     studioField('Doğrulanmış konuşma dökümü',transcript),studioField('Bağımsız zamanlı referans JSON (isteğe bağlı)',referenceFile),form.action);
   section.append(form.form);return section;
 }
@@ -91,9 +98,32 @@ function kurguRoughcutControls(work, jobs, refresh) {
   const approved=kurguApprovedSources(jobs);
   if(approved.length<3){section.append(element('p','Üç ayrı WAV ses teslimini denetle ve onayla.'));return section;}
   const pickers={};
-  for(const [index,speaker] of ['A','B','C'].entries()){const select=kurguSourcePicker(approved);select.selectedIndex=index;pickers[speaker]=select;}
+  for(const speaker of ['A','B','C']){const select=kurguSourcePicker(approved);select.insertBefore(new Option('Önce planı yükle / kaynak seç',''),select.firstChild);select.value='';select.required=true;pickers[speaker]=select;}
   const planFile=studioControl('input',{type:'file',accept:'.json',required:true});let pending;
+  const preflight=element('div','','studio-record');let selectedPlan;
+  const check=()=>{
+    const messages=[],ids=[];
+    for(const [speaker,picker] of Object.entries(pickers)){
+      const expected=selectedPlan?.source_sha256?.[speaker],match=approved.find(job=>job.id===picker.value);
+      if(match)ids.push(match.versions[0].asset);
+      if(!expected)messages.push(speaker+': planın kaynak özeti eksik.');
+      else if(!match)messages.push(speaker+': beklenen onaylı dosya seçilmedi · SHA-256 '+expected);
+      else if(match.versions[0].digest!==expected)messages.push(speaker+': seçilen dosya beklenen kaynakla uyuşmuyor · '+match.versions[0].asset_name);
+    }
+    if(new Set(ids).size!==ids.length)messages.push('Aynı dosya iki konuşmacıya atanamaz.');
+    preflight.replaceChildren(...(messages.length?messages:['A/B/C kaynakları plan özetleriyle eşleşiyor.']).map(text=>element('p',text)));
+    return messages;
+  };
+  planFile.addEventListener('change',()=>studioAction(form.action,async()=>{
+    selectedPlan=await kurguReadFile(planFile,true);
+    for(const [speaker,picker] of Object.entries(pickers)){
+      const matches=approved.filter(job=>job.versions[0].digest===selectedPlan?.source_sha256?.[speaker]);
+      picker.value=matches.length===1?matches[0].id:'';
+    }check();
+  }));
+  for(const picker of Object.values(pickers))picker.addEventListener('change',check);
   const form=studioForm('Üç konuşmacılı kurguyu üret ve kaydet',async()=>{
+    selectedPlan=await kurguReadFile(planFile,true);const messages=check();if(messages.length)throw new Error(messages.join(' '));
     const sources=Object.entries(pickers).map(([speaker,picker])=>{const selected=approved.find(job=>job.id===picker.value);return {speaker,job:selected.id,version:selected.versions[0].version};});
     const payload={work:work.id,sources,plan:await kurguReadFile(planFile,true)},signature=JSON.stringify(payload);
     if(pending?.signature!==signature)pending={signature,request_id:newRequestId()};
@@ -101,5 +131,5 @@ function kurguRoughcutControls(work, jobs, refresh) {
     notify(result.report.status==='Hazır'?'KURGU-03 kaydedildi; bağımsız değerlendirme bekliyor.':result.report.error,result.report.status!=='Hazır');await refresh();
   });
   for(const [speaker,picker] of Object.entries(pickers))form.form.append(studioField('Konuşmacı '+speaker+' onaylı WAV',picker));
-  form.form.append(studioField('Kaba kurgu planı JSON',planFile),form.action);section.append(form.form);return section;
+  form.form.append(studioField('Kaba kurgu planı JSON',planFile),preflight,form.action);section.append(form.form);return section;
 }

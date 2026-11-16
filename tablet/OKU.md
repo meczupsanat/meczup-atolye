@@ -1,5 +1,17 @@
 # Meczup Atölye Tablet · Android kaynak paketi
 
+## Toplu geliştirme adayı 0.63-test.1
+
+Paket `sanat.meczup.atolye`, versionCode **63**. Güncel kaynak ve test kanıtları
+[durum raporunda](../docs/DURUM_RAPORU.md), günlük kullanım ve taşıma adımları
+[toplu geliştirme kılavuzunda](TOPLU_KULLANIM.md). Aşağıdaki eski sürüm notları
+tarihsel kayıttır; güncel sürümü `app/build.gradle` belirler.
+
+Android PDF okuyucu APK'ya pypdf 6.21.4 olarak dahil edilir. Şifreli yedek için
+Android'in AES-GCM sağlayıcısı kullanılır. Masaüstünde isteğe bağlı PDF/şifreli
+yedek özellikleri için `python3 -m pip install -r tablet/requirements.txt`
+çalıştırılır; standart yerel sunucu diğer akışlarda ek Python paketi istemez.
+
 Tablet projesi Chaquopy ile Python çalışma ortamını ve Atölye sunucusunu uygulama içine alır. **Atölye’yi başlat** düğmesi, Android bildirimli hizmetini başlatır ve yönetim ekranını uygulamanın içinde açar. Termux kurulumu gerekmez. Sunucu, ekran kapansa veya uygulama arka plana alınsa da Android hizmeti çalıştığı sürece işleyebilir. **Sunucuyu durdur** düğmesi ve bildirimdeki **Durdur** eylemi yeni iş alımını durdurur ve yürüyen işlemlerin bitmesi için en fazla 15 saniye bekler. Sonraki açılışta kesilen görev Görevler geçmişinde görünür. Teslimi belirsiz kalan gönderinin durumunu Yayın takviminden kontrol edin.
 
 Yönetim ekranı tabletin kendi adresinde, telefon paneli yerel ağda ayrı portta çalışır. Telefonu sağdaki Ayarlar → Telefon bağlantısı üzerinden eşleştirin. Bu proje v13 tablet APK’sının `sanat.meczup.atolye` kimliğini ve uygulama özel alanındaki `Meczup` veri dizinini kullanır. Bu inceleme dalının test sürüm kodu 56, sürüm adı 0.56-test.1’dir; mevcut v55 APK ayrı kalır. Üstüne güncelleme için v13 ile aynı imzalama sertifikası gerekir.

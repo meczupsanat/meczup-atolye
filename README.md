@@ -1,4 +1,11 @@
-# Meczup Atölye v55
+# Meczup Atölye
+
+Bu inceleme dalının adayı **0.63-test.1 / versionCode 63**.
+[Güncel durum ve kanıtlar](docs/DURUM_RAPORU.md) ·
+[Eser merkezi ve taşıma](tablet/TOPLU_KULLANIM.md) ·
+[Kısa MatePad kabulü](tablet/MATEPAD_TOPLU_KABUL.md).
+Aşağıdaki v55 indirme bağlantısı eski teslimdir; yeni adayın imza ve kaynak
+bilgileri kendi teslim manifestinden kontrol edilmelidir.
 
 **Atölye** eserlerin, görevlerin ve yayınların yönetildiği ana uygulamadır. **Atölye Telefon** ana uygulamaya bağlanan talimat, durum ve onay panelidir.
 

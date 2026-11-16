@@ -9,6 +9,7 @@ import textwrap
 import kurgu_audio
 import kurgu_media as media
 import workspace_tools as studio
+import json
 
 ENGINE='KURGU-02 / yerel döküm hizalama v1'
 LIMITATION=('Metin kullanıcının doğruladığı dökümdür; otomatik konuşma tanıma yapılmadı. '
@@ -105,6 +106,13 @@ def run(db,data,root):
     work,fingerprint,old=media.scope(db,data,'KURGU-02')
     if old:return old
     source=media.approved(db,work,data.get('source'))
+    clip=None
+    if data.get('job'):
+        row=db.execute('SELECT c.content FROM job_source_clips c JOIN company_jobs j ON j.id=c.job WHERE c.job=? AND j.work=?',(data['job'],work)).fetchone()
+        if not row:raise ValueError('Kurgu görevinin sabit ses girdisi yok.')
+        clip=json.loads(row[0])
+        if any(clip[key]!=source[other] for key,other in (('job','job'),('version','version'),('asset','asset'),('digest','sha256'))):raise ValueError('Altyazı kaynağı kurgu görevinin onaylı ses sürümüyle uyuşmuyor.')
+        if data.get('start_ms')!=clip['start_ms'] or data.get('end_ms')!=clip['end_ms']:raise ValueError('Altyazı aralığı kurgu görevinin sabit aralığıyla uyuşmuyor.')
     transcript=studio.field(data,'transcript',6000)
     lines=[re.sub(r'\s+',' ',p).strip() for p in re.split(r'\n\s*\n',transcript) if p.strip()]
     if not 1<=len(lines)<=100:raise ValueError('Dökümde 1–100 konuşma paragrafı kullan.')
@@ -114,16 +122,21 @@ def run(db,data,root):
     outputs=[]
     try:
         raw=media.read(source,root);content,rate,channels,frames=media.pcm(raw)
+        start=data.get('start_ms',0);end=data.get('end_ms',math.floor(frames*1000/rate))
+        if type(start) is not int or type(end) is not int or not 0<=start<end<=frames*1000/rate:raise ValueError('Altyazı kaynak aralığını kayıt süresi içinde seç.')
+        first=math.ceil(start*rate/1000);stop=math.floor(end*rate/1000)
+        content=content[first*channels*2:stop*channels*2];selected_frames=stop-first
+        report['source_clip']={'job':data.get('job'),'source':source,'start_ms':start,'end_ms':end,'timeline':'Altyazı 0 = seçili kaynak başlangıcı'}
         spans,measurement=speech_spans(content,rate,channels)
         report['readable']=True
-        report['measurement']={**measurement,'sample_rate':rate,'channels':channels,'first_frame':0,
-                               'end_frame_exclusive':frames,'source_duration_ms':frames*1000/rate,
+        report['measurement']={**measurement,'sample_rate':rate,'channels':channels,'first_frame':first,
+                               'end_frame_exclusive':stop,'source_duration_ms':frames*1000/rate,'output_duration_ms':selected_frames*1000/rate,
                                'tool':'Python wave/array; yerel PCM enerji hizalama v1','python':sys.version.split()[0]}
         if not spans:raise ValueError('Konuşma aralığı bulunamadı; sessiz kayıttan söz üretilmedi.')
         cues=subtitles(lines,spans,rate)
-        metrics=reference_metrics(data.get('reference'),cues,source,frames*1000/rate)
+        metrics=reference_metrics(data.get('reference'),cues,source,selected_frames*1000/rate)
         report['cues']=cues;report['reference']=metrics
-        report['checks']={'out_of_bounds':sum(c['end_ms']>frames*1000/rate or c['start_ms']<0 for c in cues),
+        report['checks']={'out_of_bounds':sum(c['end_ms']>selected_frames*1000/rate or c['start_ms']<0 for c in cues),
                           'overlaps':sum(b['start_ms']<a['end_ms'] for a,b in zip(cues,cues[1:])),
                           'max_line_length':max(len(line) for c in cues for line in c['text'].split('\n')),
                           'max_lines':max(len(c['text'].split('\n')) for c in cues),

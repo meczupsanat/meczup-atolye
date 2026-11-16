@@ -672,6 +672,8 @@ def backtest(db, data, root):
     if not row or row['url'] or not row['name'].lower().endswith('.csv') or row['size'] > 1024 * 1024:
         raise ValueError('En fazla 1 MB boyutunda tarih,open,close sütunlu bir CSV seç.')
     fast, slow, cost = (data.get(key) for key in ('fast', 'slow', 'cost'))
+    slippage=data.get('slippage',0)
+    if type(slippage) is not int or not 0<=slippage<=1000:raise ValueError('Fiyat kayması geçersiz.')
     if any(type(value) is not int for value in (fast, slow, cost)) or not 2 <= fast < slow <= 250 or not 0 <= cost <= 1000:
         raise ValueError('Ortalama pencereleri veya maliyet geçersiz.')
     price = []
@@ -709,22 +711,24 @@ def backtest(db, data, root):
         opening, close, day = price[i]
         long_signal = (cumulative[i] - cumulative[i-fast]) / fast > (cumulative[i] - cumulative[i-slow]) / slow
         if long_signal and not units:
-            units, cash = cash * (1 - fee) / opening, 0.0
-            fills.append({'day': day, 'side': 'Alış', 'price': opening, 'units': round(units, 8)})
+            execution=opening*(1+slippage/10000)
+            units, cash = cash * (1 - fee) / execution, 0.0
+            fills.append({'day': day, 'side': 'Alış', 'price': execution, 'units': round(units, 8)})
             trades += 1
         if not long_signal and units:
-            fills.append({'day': day, 'side': 'Satış', 'price': opening, 'units': round(units, 8)})
-            cash, units = units * opening * (1 - fee), 0.0
+            execution=opening*(1-slippage/10000)
+            fills.append({'day': day, 'side': 'Satış', 'price': execution, 'units': round(units, 8)})
+            cash, units = units * execution * (1 - fee), 0.0
             trades += 1
-        equity = cash + units * close * (1 - fee)
+        equity = cash + units * close * (1 - fee)*(1-slippage/10000)
         peak = max(peak, equity)
         drawdown = max(drawdown, 1 - equity / peak)
         if not isfinite(equity):
             raise ValueError('Veri aralığı sayısal hesaplama sınırını aşıyor.')
-    benchmark = (price[-1][1] / price[start][0]) * (1 - fee)**2
+    benchmark = (price[-1][1] / price[start][0]) * (1 - fee)**2*(1-slippage/10000)/(1+slippage/10000)
     result = {'net': round((equity / 10000 - 1) * 100, 2), 'benchmark': round((benchmark - 1) * 100, 2),
               'drawdown': round(drawdown * 100, 2), 'trades': trades, 'bars': len(price),
-              'holdout': holdout, 'evaluated_bars': len(price) - start, 'fills': list(fills)}
+              'holdout': holdout, 'evaluated_bars': len(price) - start, 'fills': list(fills),'commission_bps':cost,'slippage_bps':slippage}
     entry = identifier()
     db.execute('INSERT INTO strategy_test VALUES (?,?,?,?,?,?,?,?)',
                (entry, work, asset, fast, slow, cost, json.dumps(result), stamp()))

@@ -1,4 +1,166 @@
-# Meczup Atölye — v55 üzerine kapsam ve doğrulama raporu
+# Meczup Atölye — kapsam ve doğrulama raporu
+
+## 16 Kasım 2026 — toplu geliştirme teslimi / 0.63-test.1
+
+Ana plan, kullanıcının dosyasıyla byte düzeyinde aynı
+[TOPLU_GELISTIRME_PLANI.md](TOPLU_GELISTIRME_PLANI.md). Uyumlu taban PR #7 /
+`1808d156e70d592c37eed2fe40b432a91ebffcdb`; PR #1–#6 bu zincirde bulunur.
+Yeni ortak dal `codex/toplu-gelistirme`. Son kontrolde önceki yedi PR açık ve
+birleşmemiştir; baş commit'leri değiştirilmedi. `main` güncellenmedi.
+
+Bu bölümdeki yeni kod/test kanıtının commit'i: **KOD_KANIT_COMMITI**.
+Nihai APK kaynak commit'i ve SHA-256, teslimin derleme manifestinde ayrıca yer
+alır; rapor sabitleme commit'i kodu değiştirmez. Tek aday: `sanat.meczup.atolye`,
+versionCode **63**, sürüm **0.63-test.1**, ARM64 + x86_64. Özgün imza anahtarı
+ve güvenli imzalama secret'ları bu ortamda yoktur: aday **imzasızdır**.
+Kurulu sürümün üzerine kurulabilir sayılmaz; aynı anahtarla imzalama ve sertifika
+eşleştirmesi gerekir. Mevcut kurulum kaldırılmamalı, önce ZIP yedeği alınmalıdır.
+
+### Tamamlanan kullanıcı akışları ve kabul kanıtı
+
+Tablodaki bütün kod/test dayanakları yukarıdaki ortak kanıt commit'ine aittir.
+“Çalışıyor” yerel otomatik kanıttır; yeni adayda fiziksel veya canlı kabul
+yapıldığı anlamına gelmez. Günlük adımlar [kullanım kılavuzunda](../tablet/TOPLU_KULLANIM.md),
+birlikte yapılacak kısa kontrol [MatePad listesinde](../tablet/MATEPAD_TOPLU_KABUL.md).
+
+| Aşama / kabul | Durum, sonuç ve kullanıcı etkisi | Dosya / test kanıtı | Fiziksel veya canlı bağımlılık |
+| --- | --- | --- | --- |
+| 0 — ortak iz / sürüm / onay | Çalışıyor. Eser–görev–işlem–kaynak aralığı–dosya/sürüm–denetim–karar–yayın taslağı eski kayıtlarla birlikte açılır. Yeni çok dosyalı teslim ana çıktı/ek/kaynak/altyazı/kapak ve hakları özetle sabitler. Paket değişince eski telefon incelemesi geçersizdir. Bağımsız denetimi biten sürüme yeni ek sokulamaz; yeni sürüm gerekir. Eksik ek/hak kontrolüyle onaylı yayın paketi oluşturulmaz. | `project_center.py`, `company_ops.py`, `delivery_review.py`, `phone_deliveries.py`; `test_project_center` **10**, eski telefon/Eşik regresyonları | Yeni çok dosyalı ekranın cihaz kabulü bekliyor. Eski 0.59 telefon kanıtı korunur. |
+| 0 — yedek / taşıma | Çalışıyor. Sürümlü manifest, tüm dosyalar için SHA-256, SQLite bütünlüğü, alan tahmini, prova ve boş hedefe atomik kurulum. Eski ZIP açılır. AES-256-GCM/PBKDF2 özel yedek, yanlış parola/bozulma reddi. Sırlar ve eşleştirme dışarıda; geri yükleme dış işleri durdurur, paylaşım kararlarını iptal eder. Yerel ücretli ham sonuç kurtarılmadan eksik yedek alınmaz. | `archive_crypto.py`, `backup_archive.py`, `yedekle.py`, `local_exports.py`, Android import köprüsü; `test_archive_safety` **6** + `test_backup_archive` **2**, medya kurtarma testleri | Desktop standart crypto ve şifreli roundtrip geçti. Android Java Cipher/parola seçicisi ve boş test cihazına geri yükleme cihazda doğrulanmalı. |
+| 1 — gündelik iş / erişilebilirlik | Çalışıyor. Ana ekrandan Eserler → eser iki gezinmedir. Sıradaki karar/iş, dosya/sürüm/özet, sonuç ve değerlendirme aynı eserde. Toplu yükleme, iptal, dosya arama, metin farkı, zaman kodlu yorum→görev var. Aynı yükleme yanıtı kaybolursa dosya tekrarlanmaz. Form hatada kalır; başarılı yenilemede kaydırma korunur. Yerel kullanım ölçümü başlangıçta kapalıdır. | `web/project-center.js`, `web/calisma.js`, `stil.css`, `atolye.py`; `project_center_browser.cjs`, yükleme/yorum testleri | 390 px telefon ve 1024 px yatay görünüm, %200 metin, klavye/odak, uzun ad tarayıcıda geçti. MatePad WebView/dokunma ayrıca. |
+| 1 — KURGU-03 P0 | Çalışıyor. Önce plan okunur; A/B/C yalnız eşsiz onaylı özet eşleşmesinde dolar. Belirsiz A boş kalır. Ters A/C ve çift dosya POST'tan önce açıklanır, sunucu denetimi sürer. | `web/kurgu.js`; genişletilmiş `kurgu_media_browser.cjs`, `test_kurgu_roughcut` | Önceki cihazda sunucu uyarısı kanıtlı; yeni otomatik eşleme cihazda doğrulanmalı. |
+| 2 — Eşik zinciri | Çalışıyor. Onaylı ses v2 / 03–15 sn → kurgu/video ve aynı aralıkla 0–12 sn altyazı → telefon v1/v2 ve dosya önizlemesi → tek güncel onay → ayrı onaysız yayın taslağı → doğru ana sürüm/bütün eklerle ZIP. Yanlış ses/sürüm/aralık engellenir. | `kurgu_subtitles.py`, mevcut `delivery_lineage.py`; `test_esik_acceptance` **7**, `test_batch_acceptance`, `esik_acceptance_browser.cjs` | Gerçek Eşik ses/video dosyası cihazda. Kaynak bağı kalite veya işitsel uyumun otomatik ispatı değildir. İlk fiziksel kabul budur. |
+| 2 — İz ve Gölge | Çalışıyor / kalite kabulü ayrı. Üç ayrı sentetik ses, kullanıcı A/B/C eşlemesi, gerçek kesitlerle sesli kaba kurgu ve kartlı önizleme; düzenlenebilir döküm/altyazı/zaman çizelgesi/medya seçilerek bölüm paketi. Kaynak özetine bağlı sahne kartında zaman, konuşmacı, referans, prompt/varyant ve inceleme notu var. | `kurgu_roughcut.py`, `project_center.py`, dosya hak etiketleri; `test_batch_acceptance`, eski KURGU-03 ve medya tarayıcı testleri | Üç gerçek katılımcı kaydı, konuşmacı izinleri, anlaşılabilirlik/geçiş/ritim/görsel kalite cihazda ve insan incelemesinde. Otomatik kişi tanıma/klonlama yok. |
+| 2 — Meczup | Çalışıyor. TXT/DOCX/PDF seçili alan → değişmez metin sürümleri/fark → ayrı inceleyici ve üslup/hak notuyla redaksiyon → düzenlenebilir DOCX ve okunabilir HTML. Yeniden açılışta önceki kaynak/sayfa/özet korunur. PDF metin katmanı, en çok 20 sayfa, ilerleme/iptal ve kısmi okuma kaydı vardır. Eser/seri profil geçmişi sürümlenir. | `project_center.py`, `requirements.txt`, APK'da pypdf; `test_project_center`, gerçek örnek PDF'li `test_batch_acceptance`, `project_center_browser.cjs` | Gerçek yazı işi/edebî kalite ve Android PDF seçicisi kabulü ayrı. OCR, baskı mizanpajı ve otomatik edebî kalite yok. |
+| 2 / 6 — ASR ve biçim desteği | Adaptör testte çalışıyor. Türkçe dil seçimi, yalnız tek WAV için süreli paylaşım, ayrı model/adet/bilinmeyen maliyet önizlemesi ve üretim onayı; yetersiz/üst sınırı bilinmeyen bütçede çağrı yok. Ham sonuç diske önce yazılır; kayıt hatası kurtarması yeni üretim yapmaz. Ücretsiz elle döküm hizalama yolu korunur. | `media_adapters.py`, `model_usage.py`, `project_center.require_share`; `test_media_adapters` **6** (eşzamanlılık, yanıt kaybı, iptal/süre, bütçe, kayıt arızası, şema) | Gerçek Türkçe doğruluk, model hesabı/kota/fiyat kullanıcı işlemi gerekiyor. Testte gerçek ses/hesap gönderilmedi. WAV 16-bit PCM yerelde; MP3/M4A/FLAC özgün dosya+editör/WAV türevi yolu. |
+| 2 / 6 — video / dış üretim | Kısmen var; izinli elle yol tamam. Mevcut video cihaz kodekiyle oynatılır; yerel kaba kurgu sesli kart önizlemesidir. Final video/animasyon rendererı APK'da yok. Medya+zaman çizelgesi/brief editör paketidir. Flow/Suno mevcut teklif/brief → dışarıda elle üret → sonuç dosyasını doğru işleme alma yolunu kullanır. | `kurgu.js`, `kurgu_roughcut.py`, mevcut `production.py` / `production_results.py`, `media_adapters.capabilities`; üretim/sonuç regresyonları | Gerçek haricî üretim/kalite/hesap şartları ayrı. Hazırlanmamış video çıktı diye işaretlenmez. |
+| 3 — yerel otomasyon / tempo | Çalışıyor. Dosya ve teslim tetikleri, yaklaşan teslim/kişisel hatırlatma, günlük/haftalık özet; kalıcı güvenli kuyruk, tekilleştirme, sınırlı backoff, duraklat/devam/iptal. Kesintide güvenli adım devam eder. Sessiz saat, odak saati, gizli önizleme, ertele ve esere bağlantı var. Başlangıçta kapalı, yeni taahhüt veya dış yan etki yok. | `studio_automation.py`, `atolye.research_worker`, normal Rutinler ekranı; `test_studio_routines` **4** | Android servisinin OS uyku/ağ davranışı cihazda doğrulanmalı. Kapalı cihazda/uzakta 24 saat ve kesin saat garantisi yok; ayrı yürütücü sonraki aşama. |
+| 4 — kaynak → fırsat → kampanya | Çalışıyor. RSS/Atom/elle olay, ilk görülme/yayın tarihi/revizyon/özet/sinyal türü; hata son geçerli veriyi silmez. Kullanıcı incelemesiyle tek fırsata ve mevcut tek kampanya görev zincirine bağlanır. Başvuru koşulu/son tarih insan kaydıdır. Ağ isteği özel IP/yönlendirme takip etmez. | `studio_automation.py`, mevcut `opportunities.py` / `opportunity_campaigns.py`; `test_studio_routines`, `test_batch_acceptance`, `opportunity_campaign_browser.cjs` | Canlı kaynak içerik/lisansı ayrıca. Instagram genel keşif veya genel YouTube trendi alınmış gibi gösterilmez. |
+| 4 — ölçüm → sonraki deneme | Çalışıyor; canlı veri erişimi ayrı. Kayıtlı kendi kanal ölçümü kanıtıyla ayrı hipotez/yeni deneme fırsatı; kampanya sonuç/çıkarımı sonraki brifte kaynak. Olmayan tutunma/CTR üretilmez. | `project_center.measurement_opportunity`, `work_reporting.py`, mevcut kampanya sonuçları; `test_project_center`, kampanya regresyonları | Yetkili kendi kanal hesabı ve Analytics kapsamı/ölçümleri kullanıcıda doğrulanmalı. |
+| 5 — finans | Çalışıyor, kaynak ve simülasyon kapsamında. Resmî olay → etkilenen varlık/gerekçe/karşı tez/güncellik → kalıcı bildirim. Kaynak revizyonu/süre dolması bayat işaretlenir. Strateji sürümü+CSV özeti+dönem dışı test+komisyon/kayma kaydedilir; aynı veri/ayar aynı sonuç. Mevcut sanal portföy ve taklit fiyat adaptörü korunur. | `finance_audit.py`, `workspace_tools.backtest`, mevcut `paper_portfolio.py`; `test_finance_audit` **3**, `test_batch_acceptance`, `test_capability_records` | Değerlendirme editör girdisidir, otomatik yatırım tavsiyesi değildir. Fed/TCMB resmî kaynak/CSV; EVDS anahtarı/lisansı, BIST/yabancı hisse/metal/döviz/faiz veri sözleşmeleri ayrıca. Broker hesabı/gerçek emir yok. |
+| 5 — muhasebe / maliyet | Çalışıyor. Fatura/fiş dosya özeti veya tutar/karşı taraf tekrarında eşleştirme önerisi; ikinci gider kendiliğinden yazılmaz. Ortak muhasebe raporunda belge gideri. Tahmin/rezerv/sağlayıcı bildirimi/teyitli tutar, kota/birim/para birimi ve kaynak/kur notu ayrıdır. | `finance_audit.py`, `work_reporting.ledger`, `usage_records`, mevcut model kullanımı/ödeme kayıtları; finans ve rapor testleri | Banka hareketi/otomatik ödeme eşleştirmesi ve doğrulanmış canlı tahsilat yok; elle kayıt/mutabakat yolu var. |
+| 6 — izin / bağlantı / dağıtım | Çalışıyor / gerçek cihaz-hesap kabulü ayrı. Yeni API'ler yalnız ana cihaz yetkisinde; eşleştirilmiş telefon proje/özel yedek/finans/döküm API'lerini kullanamaz. Yerel/süreli seçili dosya paylaşım kararı; ekip ZIP'i onay yetkisi taşımaz. Dört durumlu sağlayıcı ekranı ve isteğe bağlı yerel UX sayacı var. | `atolye.py`, `media_adapters.py`, `project-center.js`; `test_batch_acceptance`, eski telefon/özel bağlam/ücretli üretim testleri | Uzak ağ servisi, yerel iOS uygulaması ve mağaza dağıtımı yok. Kaynak ZIP / masaüstü Python yolu / Android APK ayrı teslim türleri. |
+
+### Hedefli aşamalar ve nihai toplu test
+
+Yeni hedefli dosyalar: arşiv 6, proje 10, rutin 4, finans 3, ses adaptörü 6 ve
+birleşik kabul 5 = **34 yeni test**. Önceki 113 test korunur. Ara aşamada 138
+test, son kodda **147/147 Python testi, 41.332 saniye** geçti:
+
+```sh
+cd tablet
+PYTHONPATH=sunucu:test python3 -m unittest discover -s test
+NODE_PATH=PLAYWRIGHT_KURULUMU/node_modules python3 test/run_browser.py --logs /tmp/meczup-browser-results
+```
+
+Son toplu Chromium çalıştırması **8/8** geçti: `agent_specialization_browser`,
+`esik_acceptance_browser`, `kurgu_audio_browser`, `kurgu_media_browser`,
+`opportunity_campaign_browser`, `phone_deliveries_browser`,
+`project_center_browser`, `workflow_operations_browser`.
+Hafıza/tercih, Lyria/ücretli üretim koruması ve yerel kurtarma, İş Akışı yeniden
+deneme, telefon 404/403/iptal, eski sürüm, çift istek/yanıt kaybı ve taslak onay
+ayrımı bu regresyona dahildir. Tarayıcı paketinde A/C/çift/belirsiz kaynak POST
+öncesi reddi, ses/MP4 oynatma, SRT indirme, normal günlük ekranlar ve dar/büyütülmüş
+görünüm vardır. Fiziksel telefon erişimi istenmedi. Testlerde izinli örnekler ve
+taklit sağlayıcılar kullanıldı; gerçek kredi, reklam, emir, yayın, mesaj gönderimi
+veya özel eser aktarımı yapılmadı.
+
+### Sağlayıcı / platform: teknik kanıt ile canlı durum
+
+Arayüzdeki durumlar **Testte doğrulandı / Gerçek hesapta doğrulandı / Kullanıcı
+işlemi gerekiyor / Sağlayıcı erişimi yok** olarak tutulur. Varsayılan durumlar
+erişim/idari izin iddiası değildir; gerçek hesap kanıtı kullanıcı notuyla ayrı
+kaydedilir. Anahtarı bulmak model veya platform yetkisini doğrulamaz.
+
+| Bağlantı | Teknik durum / bu turdaki canlı durum | İzin / kota / elle devam yolu |
+| --- | --- | --- |
+| Gemini metin / Lyria | Mevcut koruma testte doğrulandı / kullanıcı işlemi gerekiyor | Seçili bağlam/üretim ve bütçe onayı, model kataloğu. Lyria tahsilat/kota ayrıca; yerel dosya kurtarma aynı isteği tekrar üretmez. |
+| Gemini WAV döküm | Taklit sağlayıcıda testte doğrulandı / kullanıcı işlemi gerekiyor | Ayrı dosya paylaşımı+model/adet/maliyet onayı. Ses fiyatı bilinmiyor; doğrulanmış üst sınır yokken tanımlı bütçe engeller. Elle TXT döküm yolu ücretsiz. |
+| Google Flow / Suno | Kullanıcı işlemi gerekiyor; doğrudan üretim için sağlayıcı erişimi yok | Belgeli üretim API hesabı bu turda doğrulanmadı. Brief, dışarıda elle çalışma ve seçili teklif/işleme sonuç alma; kota/kredi ayrı kayıt. |
+| YouTube | Taklit hesap/API testte doğrulandı / kullanıcı işlemi gerekiyor | OAuth hesap/kapsam, Analytics/özel yükleme, kota ve görünürlük ayrı. Kendi kanal verisi genel trend değildir. Başlık/medya/altyazı yerel paket tüm durumlarda kullanılabilir. |
+| Instagram | Mevcut sağlayıcı testte doğrulandı / kullanıcı işlemi gerekiyor | Uygun işletme/hesap yetkisi, medya/container durumu ve kota gerekir; genel keşif sınırları vardır. Elle Reels paketi. |
+| TikTok | Mevcut taslak adaptörü testte doğrulandı / kullanıcı işlemi gerekiyor | Inbox/taslak yetkisi ve platform kararı ayrıca. Yerel paket yayımlanmış gönderi değildir. |
+| X | Mevcut sağlayıcı testte doğrulandı / kullanıcı işlemi gerekiyor | Hesap, API erişim katmanı/kota ve ayrı yayın onayı; elle paket yolu. |
+| Gmail / Google raporları | Önizleme ve rapor sözleşmeleri testte doğrulandı / kullanıcı işlemi gerekiyor | İzinli hizmet kapsamı ve hesap/rapor yetkisi ayrıca. Otomatik insan mesajı yok. |
+| Fed / TCMB / EVDS / CSV / Coinbase | Kaynak arşivi/CSV/sanal işlem testte doğrulandı / canlı kaynak kullanıcı işlemi gerekiyor | Resmî metin, veri saati/gecikmesi, lisans ve EVDS anahtarı ayrıca. BIST/yabancı hisse/metal/döviz/faiz için tarihli CSV yolu. |
+| TradingView / broker | Sağlayıcı erişimi yok | Mevcut yerel sanal portföy taklit fiyat sözleşmesiyle sınandı. Sonra yetkili alarm → strateji sürümü → broker deneme hesabı/mutabakat; canlı emir ayrı kabul/yetki. |
+
+### Cihaz / biçim / taşınabilirlik
+
+| Ortam | Gerçekte mevcut yol | Bu turda kalan doğrulama |
+| --- | --- | --- |
+| Android / MatePad | Yerel sunuculu APK, bildirimli hizmet, eşleştirilmiş LAN telefonu; PDF okuyucu APK'ya dahil. WAV PCM yerel kurgu, MP4/WebM cihaz kodeki önizleme, SRT/VTT/metin/DOCX/HTML paket. | Yeni 0.63 WebView/dosya seçici, Android AES-GCM/parola geri yüklemesi, uyku/ağ ve gerçek eser kabulü. |
+| Windows / macOS / Linux | Python 3.10+ kaynak; `baslat.cmd` / `baslat.sh`. PDF ve şifreleme için `requirements.txt`; taşınabilir klasör/veri hedefi. | Windows/macOS cihaz çalıştırması yapılmadı; Python bağımlılığı kurulu olmalı. Harici editör/FFmpeg varsa elle render, Atölye otomatik final render yapmaz. |
+| iOS / iPadOS | Çalışan ana Atölye'ye tarayıcı/eşleştirilmiş panel | Yerel sunucu/kurulum paketi yok; Safari cihaz testi bekler. |
+| HarmonyOS | Cihaz Android uyumluluğu varsa APK; diğer durumda ana cihaza tarayıcı | Kullanıcının MatePad'deki eski sürüm kanıtı korunur; HarmonyOS sürümlerinin tamamı için yerel paket iddiası yok. |
+
+MP3/M4A/AAC/OGG/FLAC özgün dosya olarak saklanır/devredilir; uygulama içi PCM
+kurgu için WAV türevi gerekir. Tarayıcı önizlemesi kodeke bağlıdır. PDF OCR yoktur.
+Kişisel yedek, yalnız seçili eser dosyalı ekip paketi ve paylaşılabilir kaynak
+paketi ayrıdır. Kaynak paketine veri dizini, SQLite, OAuth/API sırları,
+eşleştirme ve imza anahtarı alınmaz. Şifreli yedeğin parolası ayrıca saklanır.
+Geri dönüş: önce eski sürümden yedek al; mevcut uygulamayı kaldırma. Aynı anahtarla
+imzalı adayda sorun çıkarsa verinin üstüne eski APK'yı zorla kurma; boş test
+hedefinde yedeği prova et, kaydı koruyup uygun sürüme güvenli taşıma yolunu kullan.
+
+### Öncelikli kalan kabul ve gerçek bağımlılıklar
+
+1. **İlk sonraki iş: gerçek Eşik kabulü.** Kullanıcının MatePad'indeki onaylı
+   ses sürümü/aralığı, gerçekten o sesten hazırlanmış video+altyazı, telefonda
+   güncel dosya/sürüm, ayrı yayın taslağı ve bütün ekli ZIP. Gerçek yayın yok.
+2. Ardından **İz ve Gölge üç gerçek konuşmacı kaydı** ve **Meczup gerçek yazı işi**.
+   Teknik işlem/kayıt sonucu ile kurgu/edebî kalite ayrı değerlendirilir.
+3. Yeni Android şifreli yedek/boş hedef geri yükleme, WebView ve servis/uyku
+   davranışı; AES-GCM masaüstü testi Android cihaz sonucunun yerine geçmez.
+4. Gerçek Türkçe ASR/model erişimi/fiyat/kota, kanal API yetkileri/ölçüm kapsamı ve
+   gerçek tahsilat mutabakatı. Bu hesaplar olmadan elle akışlar kullanılabilir.
+5. Broker deneme hesabı ve lisanslı piyasa sağlayıcıları; sonra sürümlü strateji /
+   bağımsız 24 saat yürütücü. Canlı aşamada tekil emir, pozisyon/günlük kayıp limiti,
+   bayat veride durma, bağlantı kesintisi, acil durdurma, broker mutabakatı ve ayrı
+   kullanıcı onayı kabul koşuludur; bu aday gerçek emir içermez.
+
+Önceki **0.61** bildirimi yalnız KURGU-01 plan üretimi, KURGU-02 iki altyazı ve
+indirme düğmelerinin görünmesi, KURGU-03 A/C uyarısı/düzeltme sonrası kayıt ve sesli
+önizleme açılışıdır. **0.59** telefon dosya açma/eski v1 kilidi/v2 onayı fiziksel
+kanıttır. Bunlardan yeni 0.63'ün tüm senaryolarının veya gerçek eser kalitesinin
+geçtiği sonucu çıkarılmaz. Aşağıdaki eski sürüm kayıtları tarihsel kanıttır.
+
+## Toplu geliştirme — ilerleme kaydı (ana plan: TOPLU_GELISTIRME_PLANI.md)
+
+Uyumlu taban: açık PR #7, `1808d156e70d592c37eed2fe40b432a91ebffcdb`.
+Yeni ortak dal: `codex/toplu-gelistirme`. Önceki Eşik kaynak/sürüm/aralık,
+telefon eski karar kilidi ve onaysız yayın taslağı korunur. Gerçek Eşik dosyası
+cihaz kabulü hâlâ kullanıcıda; 0.61 teknik cihaz kanıtı ayrı tutulur.
+
+- Aşama 0: yeni yedek manifesti/özet/prova/alan ve güvenli geri yükleme, AES-GCM
+  şifreleme; eski ZIP desteği. `test_archive_safety` + `test_backup_archive`: 7 test.
+- Aşama 0: çok dosyalı teslim, haklar, sürüme bağlı karar ve süreli paylaşım kaydı.
+  `test_project_center`: 7 test; aynı sürümde ek değişince eski telefon kararı reddedilir.
+- Aşama 1: KURGU-03 plan özetinden üretim öncesi eşleme; rastgele ilk üç dosya seçimi kaldırıldı.
+  `kurgu_media_browser` mevcut akışı geçti; ters A/C ve belirsizlik senaryosu genişletiliyor.
+- Aşama 1–2: günlük eser merkezi, toplu yükleme/iptal, kaynak sürümüne bağlı yorum,
+  belge sürümleri/farkı, ayrı redaksiyon ve DOCX/HTML, PDF sayfa okuma kanıtı,
+  sahne kartı ve yayın/bölüm/ekip ZIP paketi normal eser ekranına bağlandı.
+  `test_batch_acceptance`: 4 test geçti; Eşik altyazısı sabit 03–15 sn girdisinden
+  başlayıp 0–12 sn çıktı zaman çizelgesini kullanır. Yanlış aralık reddedilir.
+- Aşama 3: güvenli yerel kuyruk, dosya/teslim tetikleyicileri, sınırlı deneme,
+  iptal/devam, sessiz saat, isteğe bağlı günlük/haftalık özet: `test_studio_routines` 4 test.
+- Aşama 4: sürümlü RSS/Atom/elle olay arşivi, hatada son geçerli kayıt,
+  tek fırsat/kampanya yolu, kendi kanal ölçümünden yeni deneme bağlantısı eklendi.
+- Aşama 5: resmî olaydan kaynaklı/karşı tezli finans kaydı, bayat veri işareti,
+  strateji/veri sürümü, komisyon/kayma ve dönem dışı sınama, belge tekrarı ve
+  ayrı kullanım birimleri: `test_finance_audit` 3 test geçti.
+- Aşama 6: dört durumlu sağlayıcı/format ekranı, ayrı ses paylaşımı ve bilinmeyen
+  maliyet onaylı Gemini WAV döküm adaptörü, ham sonucu koruma/yerel kurtarma:
+  `test_media_adapters` 6 test geçti. Gerçek ses/model hesabı kullanılmadı.
+- İlk toplu regresyon: **138 Python testi geçti**. Eşik ve KURGU-02/03 mevcut
+  Chromium senaryoları geçti. Yeni ekranlar ve son değişiklikler için nihai
+  toplu doğrulama ve tek APK derlemesi sonraki teslim kontrolüdür.
+
+Yeni AES-GCM masaüstünde standart cryptography ile sınandı; Android Java Cipher
+yolu nihai pakette cihazda ayrıca doğrulanacak. Gerçek hesap, üretim kredisi,
+yayın, para hareketi veya özel eser aktarımı bu çalışma kapsamında yapılmaz.
+
 
 ## 16 Kasım 2026 — MatePad teknik doğrulaması ve Eşik yayın hazırlığı
 

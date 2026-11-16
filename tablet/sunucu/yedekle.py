@@ -25,10 +25,10 @@ def backup(source, target):
                 tables = {row[0] for row in snapshot.execute("SELECT name FROM sqlite_master WHERE type='table'")}
                 # Never silently omit a paid output whose file survived a DB
                 # error but whose asset registration still needs recovery.
-                for table in ('music_requests', 'production_results'):
+                for table,column in (('music_requests','asset'),('production_results','asset'),('audio_adapter_requests','raw_asset')):
                     if table in tables:
-                        pending = snapshot.execute(f'''SELECT r.asset FROM {table} r
-                            WHERE NOT EXISTS (SELECT 1 FROM assets a WHERE a.id=r.asset)''').fetchall()
+                        pending = snapshot.execute(f'''SELECT r.{column} FROM {table} r
+                            WHERE NOT EXISTS (SELECT 1 FROM assets a WHERE a.id=r.{column})''').fetchall()
                         if any((source / 'eser-dosyalari' / row[0]).is_file() for row in pending):
                             raise ValueError('Kaydı bekleyen üretim dosyası var. Önce Atölye’de yerel kayıt kurtarmayı tamamla.')
                 if snapshot.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='phone_session'").fetchone():

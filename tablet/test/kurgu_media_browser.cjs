@@ -54,10 +54,19 @@ finally:fx.doCleanups()
   await open(info.rough.work);await page.getByText('KURGU-03 · Üç konuşmacılı kaba kurgu',{exact:true}).click();
   for(const source of info.rough.sources)await page.getByLabel('Konuşmacı '+source.speaker+' onaylı WAV',{exact:true}).selectOption(source.job);
   await page.getByLabel('Kaba kurgu planı JSON',{exact:true}).setInputFiles({name:'kurgu-plani.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(info.rough.plan))});
+  await page.getByText('A/B/C kaynakları plan özetleriyle eşleşiyor.',{exact:true}).waitFor();
   const requests=[];let lost=false;
   await page.route('**/api/ajan-kurgu03',async route=>{requests.push(route.request().postDataJSON());if(!lost){lost=true;const r=await route.fetch();assert.equal(r.status(),200);await route.abort('failed');}else await route.continue();});
   const render=page.getByRole('button',{name:'Üç konuşmacılı kurguyu üret ve kaydet',exact:true});
-  await render.click();await render.click();
+  const a=info.rough.sources.find(s=>s.speaker==='A'),c=info.rough.sources.find(s=>s.speaker==='C');
+  await page.getByLabel('Konuşmacı A onaylı WAV',{exact:true}).selectOption(c.job);
+  await page.getByLabel('Konuşmacı C onaylı WAV',{exact:true}).selectOption(a.job);
+  const settled=()=>page.waitForFunction(()=>[...document.querySelectorAll('button')].some(b=>b.textContent==='Üç konuşmacılı kurguyu üret ve kaydet'&&!b.disabled));
+  await render.click();await settled();assert.equal(requests.length,0,'A/C swap must stop before POST');
+  await page.getByLabel('Konuşmacı A onaylı WAV',{exact:true}).selectOption(a.job);
+  await render.click();await settled();assert.equal(requests.length,0,'Duplicate source must stop before POST');
+  await page.getByLabel('Konuşmacı C onaylı WAV',{exact:true}).selectOption(c.job);
+  await render.click();await settled();assert.equal(requests.length,1);await render.click();
   await page.waitForFunction(()=>document.body.textContent.includes('KURGU-03 · İz ve Gölge · üç konuşmacı'));
   assert.equal(requests.length,2);assert.deepEqual(requests[0],requests[1]);
   await page.getByText('Ajan değerlendirmeleri',{exact:true}).click();
@@ -83,7 +92,17 @@ finally:fx.doCleanups()
   }
   await page.evaluate(()=>{window.__previewAudio=document.querySelector('.kurgu-preview audio');document.getElementById('desk-dialog').close();});
   await page.waitForFunction(()=>window.__previewAudio.paused && !document.querySelector('.kurgu-preview'));
+  const aFile=roughState.jobs.find(job=>job.id===a.job).versions[0].asset;
+  const duplicate=await api('/api/ekip',{work:info.rough.work,room:'Müzisyen',agent:'Müzisyen',title:'A için ikinci onay kaydı',brief:'Belirsiz eşleme denemesi.'});
+  await api('/api/ekip-teslim',{job:duplicate.id,version:0,action:'deliver',asset:aFile,note:'Aynı yerel dosya.'});
+  await api('/api/ekip-denetim',{job:duplicate.id,version:1,reviewer:'Bağımsız denetçi',verdict:'Geçti',note:'Yalnız test kaydı.'});
+  await api('/api/ekip-teslim',{job:duplicate.id,version:1,action:'approve'});
+  await open(info.rough.work);await page.getByText('KURGU-03 · Üç konuşmacılı kaba kurgu',{exact:true}).click();
+  await page.getByLabel('Kaba kurgu planı JSON',{exact:true}).setInputFiles({name:'belirsiz-plan.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(info.rough.plan))});
+  await page.waitForFunction(()=>document.querySelector('[aria-label="Konuşmacı B onaylı WAV"]').value!=='');
+  assert.equal(await page.getByLabel('Konuşmacı A onaylı WAV',{exact:true}).inputValue(),'','Ambiguous A stays blank');
+  await page.getByRole('button',{name:'Üç konuşmacılı kurguyu üret ve kaydet',exact:true}).click();assert.equal(requests.length,2);
   assert.equal((await api('/api/yayin')).entries.length,0);assert.deepEqual(errors,[]);
-  console.log('PASS: KURGU-02 transcript/reference import, real speech alignment, SRT download/metrics/persistence; KURGU-03 three approved speakers, real playable audio preview and A/C seek, same-ID recovery one result; no providers/publication');
+  console.log('PASS: KURGU-02 transcript/reference import/SRT; KURGU-03 exact hashes, swap/duplicate/ambiguous A stopped before POST, playable preview/A-C seek, same-ID recovery; no providers/publication');
  }finally{if(browser)await browser.close();fixture.kill('SIGTERM');}
 })().catch(e=>{console.error(e);process.exitCode=1;});

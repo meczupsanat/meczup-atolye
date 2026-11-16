@@ -148,7 +148,9 @@ public final class WorkshopService extends Service {
             }
             state = "importing";
             notifyState();
-            new Thread(() -> importBackup(uri), "atolye-import").start();
+            String archivePassword = intent.getStringExtra("archivePassword");
+            intent.removeExtra("archivePassword");
+            new Thread(() -> importBackup(uri, archivePassword == null ? "" : archivePassword), "atolye-import").start();
             return START_NOT_STICKY;
         }
         if (!START.equals(action)) return START_NOT_STICKY;
@@ -214,7 +216,7 @@ public final class WorkshopService extends Service {
         }
     }
 
-    private void importBackup(Uri uri) {
+    private void importBackup(Uri uri, String password) {
         File archive = null;
         boolean imported = false;
         try {
@@ -231,8 +233,8 @@ public final class WorkshopService extends Service {
                 }
             }
             if (!Python.isStarted()) Python.start(new AndroidPlatform(this));
-            Python.getInstance().getModule("backup_archive").callAttr("import_archive",
-                    archive.getAbsolutePath(), new File(getFilesDir(), "Meczup").getAbsolutePath());
+            Python.getInstance().getModule("backup_archive").callAttr("import_private_archive",
+                    archive.getAbsolutePath(), new File(getFilesDir(), "Meczup").getAbsolutePath(), password);
             imported = true;
         } catch (Exception | LinkageError ignored) {
             // Keep the original data and report a generic error without exposing file details.

@@ -42,6 +42,11 @@ import opportunities
 import opportunity_campaigns
 import agent_specialization
 import phone_deliveries
+import project_center
+import local_exports
+import studio_automation
+import finance_audit
+import media_adapters
 from youtube_test import PrivateTest, UploadOutcomeUnknown, video_id
 import social_posts
 import x_media
@@ -88,6 +93,14 @@ STUDIO_POST.add('/api/ajan-kurgu01')
 STUDIO_POST.add('/api/ajan-kurgu02')
 STUDIO_POST.add('/api/ajan-kurgu03')
 STUDIO_POST.add('/api/ekip-ses-araligi')
+STUDIO_POST.update(('/api/proje-islem','/api/arsiv-islem'))
+STUDIO_GET.update(('/api/proje-merkez','/api/proje-durum'))
+STUDIO_GET.add('/api/rutinler')
+STUDIO_POST.add('/api/rutin-islem')
+STUDIO_GET.add('/api/finans-denetim')
+STUDIO_POST.add('/api/finans-islem')
+STUDIO_GET.add('/api/yetenekler')
+STUDIO_POST.update(('/api/dokum-onizle','/api/dokum-calistir','/api/dokum-kurtar','/api/saglayici-kontrol'))
 PHONE_TEAM_READ = {'/api/telefon-teslimler','/api/telefon-teslim','/api/telefon-teslim-dosya'}
 PHONE_TEAM_POST = {'/api/telefon-teslim-karar'}
 STUDIO_GET.update(PHONE_TEAM_READ - {'/api/telefon-teslim-dosya'})
@@ -113,6 +126,7 @@ ASSETS = {
     '/masa.js': ('masa.js', 'text/javascript; charset=utf-8'),
     '/calisma.js': ('calisma.js', 'text/javascript; charset=utf-8'),
     '/kurgu.js': ('kurgu.js', 'text/javascript; charset=utf-8'),
+    '/project-center.js': ('project-center.js', 'text/javascript; charset=utf-8'),
     '/telefon-teslim.js': ('telefon-teslim.js', 'text/javascript; charset=utf-8'),
     '/atolye.js': ('atolye.js', 'text/javascript; charset=utf-8'),
     '/telefon.webmanifest': ('telefon.webmanifest', 'application/manifest+json'),
@@ -185,6 +199,10 @@ def initialize():
         delivery_review.initialize(db)
         editorial_records.initialize(db)
         agent_evaluation.initialize(db)
+        project_center.initialize(db)
+        studio_automation.initialize(db)
+        finance_audit.initialize(db)
+        media_adapters.initialize(db)
         model_usage.initialize(db)
         paid_requests.initialize(db)
         production.initialize(db)
@@ -621,7 +639,14 @@ class Handler(BaseHTTPRequestHandler):
         return False
 
     def get_workspace(self, path, query):
+        if path=='/api/proje-durum':
+            progress=project_center.PROGRESS.get(query.get('id'),{})
+            return {k:v for k,v in progress.items() if k!='event'}
         with database() as db:
+            if path=='/api/proje-merkez':return project_center.hub(db,studio.field(query,'work',32),asset_root())
+            if path=='/api/rutinler':return studio_automation.listing(db)
+            if path=='/api/yetenekler':return {'providers':media_adapters.capabilities(db,bool(API_KEY)),'formats':{'wav':'Yerel 16-bit PCM okuma/kurgu','mp3/m4a/aac/ogg/flac':'Özgün dosya/devir; yerel PCM çözümleme yok, WAV türevi gerekli','mp4/webm':'Cihaz kodek desteğiyle önizleme; yerel final video renderı yok, editör paketi var','srt/vtt':'UTF-8 üretim ve indirme','txt/md/docx':'Metin okuma, sürüm, DOCX/HTML çıktı','pdf':'Metin katmanı, seçili 1–20 sayfa; OCR yok'}}
+            if path=='/api/finans-denetim':return finance_audit.listing(db,studio.field(query,'work',32))
             if path in PHONE_TEAM_READ:
                 db.execute('BEGIN')
                 if path == '/api/telefon-teslimler':
@@ -752,6 +777,9 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError('Görev sonucu için onaylı üretim teklifini seç.')
         asset = studio.identifier()
         target = root / asset
+        request_id=studio.field(query,'request_id',32,False)
+        if request_id and not re.fullmatch('[0-9a-f]{32}',request_id):raise ValueError('Dosya istek kimliği geçersiz.')
+        digest=hashlib.sha256()
         try:
             with target.open('xb') as handle:
                 remaining = size
@@ -761,9 +789,19 @@ class Handler(BaseHTTPRequestHandler):
                     if not chunk:
                         raise ValueError('Dosya aktarımı yarıda kaldı.')
                     handle.write(chunk)
+                    digest.update(chunk)
                     remaining -= len(chunk)
+                handle.flush();os.fsync(handle.fileno())
             with database() as db:
+                db.execute('BEGIN IMMEDIATE')
+                if request_id:
+                    old=db.execute('SELECT * FROM upload_requests WHERE id=?',(request_id,)).fetchone()
+                    if old:
+                        if (old['work'],old['name'],old['size'],old['digest'])!=(work,name,size,digest.hexdigest()):raise ValueError('Bu dosya isteği başka içerikle kullanılamaz.')
+                        target.unlink(missing_ok=True);return {'id':old['asset'],'replayed':True}
                 db.execute('INSERT INTO assets VALUES (?,?,?,?,?,?)', (asset, work, name, size, None, studio.stamp()))
+                if request_id:db.execute('INSERT INTO upload_requests VALUES (?,?,?,?,?,?)',(request_id,work,name,size,digest.hexdigest(),asset))
+                studio_automation.enqueue(db,'file:'+asset,'file_check',work,{'asset':asset})
         except (OSError, sqlite3.Error, ValueError):
             target.unlink(missing_ok=True)
             raise
@@ -843,6 +881,36 @@ class Handler(BaseHTTPRequestHandler):
         return {'id': turn}
 
     def post_workspace(self, path, data):
+        global API_KEY, GEMINI_CATALOG, X_TOKEN, X_ACCOUNT, X_GRANT, X_REMEMBERED, last_phone_seen
+        if path=='/api/dokum-calistir':return media_adapters.run(database,asset_root(),data,TOKEN,API_KEY,gemini_request)
+        if path=='/api/dokum-kurtar':return media_adapters.recover(database,asset_root(),studio.field(data,'request_id',32))
+        if path=='/api/rutin-islem' and data.get('action')=='scan':return studio_automation.scan(database,studio.field(data,'id',32),data.get('work',''),data.get('room','analysis'))
+        if path=='/api/rutin-islem' and data.get('action')=='cycle':return studio_automation.cycle(database,asset_root())
+        if path=='/api/proje-islem' and data.get('action')=='cancel_document':
+            item=project_center.PROGRESS.get(data.get('request_id'),{})
+            if item.get('work')!=data.get('work') or 'event' not in item:raise ValueError('İptal edilecek aktif içe aktarma yok.')
+            item['event'].set();return {'cancel_requested':True}
+        if path=='/api/arsiv-islem':
+            import backup_archive,archive_crypto
+            from tempfile import TemporaryDirectory
+            with TemporaryDirectory() as temp:
+                root=Path(temp);archive=root/'backup.zip'
+                if data.get('action')=='export':
+                    backup_archive.export_archive(DB.parent,archive)
+                    if archive.stat().st_size>128*1024*1024:raise ValueError('Tarayıcı yedeği sınırı 128 MB; büyük yedeği Android Ayarlar ZIP veya masaüstü akışından al.')
+                    content=archive.read_bytes();password=data.get('password')
+                    if password:content=archive_crypto.encrypt(content,password)
+                    return local_exports.put(content,'Meczup-ozel-yedek.meczup' if password else 'Meczup-yedek.zip')
+                if data.get('action') in ('verify','unlock'):
+                    with database() as db:
+                        record=project_center.asset(db,asset_root(),studio.field(data,'work',32),data.get('asset'),128*1024*1024)
+                    verified=backup_archive.inspect_archive(asset_root()/record['id'],data.get('password') or None)
+                    if data.get('action')=='unlock':
+                        content=(asset_root()/record['id']).read_bytes()
+                        if content.startswith(archive_crypto.MAGIC):content=archive_crypto.decrypt(content,data.get('password') or '')
+                        return {**local_exports.put(content,'Meczup-dogrulanmis-yedek.zip'),'verification':verified}
+                    return verified
+                raise ValueError('Yedek işlemini seç.')
         if path == '/api/muzik-onizle':
             with database() as db:
                 return music_generation.preview(db, data, TOKEN)
@@ -862,7 +930,6 @@ class Handler(BaseHTTPRequestHandler):
                 return google_reports.run(data)
             except (KeyError, IndexError, TypeError):
                 raise RuntimeError('Google raporunun biçimi okunamadı.') from None
-        global API_KEY, GEMINI_CATALOG, X_TOKEN, X_ACCOUNT, X_GRANT, X_REMEMBERED, last_phone_seen
         if path == '/api/telefon-eslestir':
             action = data.get('action')
             if action not in ('pair', 'revoke'):
@@ -1022,6 +1089,21 @@ class Handler(BaseHTTPRequestHandler):
                 return studio.backtest(db, data, asset_root())
         with database() as db:
             db.execute('BEGIN IMMEDIATE')
+            if path=='/api/rutin-islem':return studio_automation.change(db,data)
+            if path=='/api/dokum-onizle':return media_adapters.preview(db,data,asset_root(),TOKEN)
+            if path=='/api/saglayici-kontrol':
+                state=studio.field(data,'state',50)
+                if state not in ('Testte doğrulandı','Gerçek hesapta doğrulandı','Kullanıcı işlemi gerekiyor','Sağlayıcı erişimi yok'):raise ValueError('Sağlayıcı doğrulama durumunu seç.')
+                db.execute('INSERT INTO provider_checks VALUES (?,?,?,?) ON CONFLICT(provider) DO UPDATE SET state=excluded.state,note=excluded.note,checked=excluded.checked',(studio.field(data,'provider',100),state,studio.field(data,'note',1200),studio.stamp()))
+                return {'ok':True}
+            if path=='/api/finans-islem':
+                saved=paid_requests.begin(db,data,'Finans araştırma kaydı')
+                if saved is not None:return saved
+                result=finance_audit.execute(db,data,asset_root());paid_requests.finish(db,data['request_id'],result);return result
+            if path=='/api/proje-islem':
+                saved=paid_requests.begin(db,data,'Proje merkezi')
+                if saved is not None:return saved
+                result=project_center.execute(db,data,asset_root());paid_requests.finish(db,data['request_id'],result);return result
             if path == '/api/telefon-teslim-karar':
                 return phone_deliveries.decide(db,data,asset_root(),TOKEN,self.phone_digest)
             if path == '/api/ajan-uzmanlasma-oner':
@@ -1168,6 +1250,9 @@ class Handler(BaseHTTPRequestHandler):
                     account = (x_account() if mode == 'live' else YOUTUBE.account() if mode == 'youtube_private'
                                else SOCIAL.accounts().get(mode))
                     connected = account['id'] if account else None
+            if data.get('action')=='approve':
+                linked=db.execute('SELECT company_job,company_version FROM company_publications WHERE publication=?',(data.get('id'),)).fetchone()
+                if linked:project_center.verify_bundle(db,asset_root(),linked['company_job'],linked['company_version'],True)
             if not studio.publication_action(db, data, connected):
                 raise ValueError('Yayın durumu değişmiş veya onay süresi geçmiş.')
             return {'ok': True}
@@ -1235,11 +1320,12 @@ class Handler(BaseHTTPRequestHandler):
                 return
             asset = dict(parse_qsl(request.query)).get('id', '')
             if re.fullmatch(r'[a-f0-9]{32}', asset):
+                exported=local_exports.get(asset)
                 with database() as db:
                     row = db.execute('SELECT id FROM assets WHERE id=? AND url IS NULL', (asset,)).fetchone()
-                if row:
+                if row or exported:
                     try:
-                        with (asset_root() / asset).open('rb') as handle:
+                        with (exported or asset_root() / asset).open('rb') as handle:
                             self.send_response(200)
                             self.send_header('Content-Type', 'application/octet-stream')
                             self.send_header('Content-Disposition', 'attachment')
@@ -1536,6 +1622,13 @@ def research_worker(stop=None):
     stop = stop if stop is not None else threading.Event()
     while not stop.is_set():
         try:
+            studio_automation.cycle(database,asset_root())
+            with database() as db:
+                enabled=db.execute('SELECT enabled FROM studio_settings WHERE id=1').fetchone()[0]
+                feeds=studio.rows(db.execute('SELECT id FROM source_feeds WHERE enabled=1 AND next_due<=? LIMIT 3',(studio.stamp(),))) if enabled else []
+            for feed in feeds:
+                if stop.is_set():break
+                studio_automation.scan(database,feed['id'])
             with database() as db:
                 status = read_feed_watch(db)
             cutoff = datetime.now(timezone.utc) - timedelta(minutes=30)

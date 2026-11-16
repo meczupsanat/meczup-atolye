@@ -34,7 +34,7 @@ class TransferTest(unittest.TestCase):
                 db.execute('INSERT INTO phone_session VALUES (?)', ('digest',))
             export_archive(source, archive)
             with ZipFile(archive) as zipped:
-                self.assertEqual(set(zipped.namelist()), {'atolye.sqlite3', 'eser-dosyalari/' + identity})
+                self.assertEqual(set(zipped.namelist()), {'manifest.json','atolye.sqlite3', 'eser-dosyalari/' + identity})
             import_archive(archive, target)
             with closing(sqlite3.connect(target / 'atolye.sqlite3')) as db:
                 self.assertEqual(db.execute('SELECT title FROM works').fetchone(), ('Eşik',))

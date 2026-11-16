@@ -113,6 +113,9 @@ async function showWorks(edit = null) {
   form.append(studioField('Eser adı', title), studioField('Tür', kind), fieldset, action);
   create.append(form);
   panel.append(create);
+  const search = studioControl('input', {type:'search', placeholder:'Eser ara'});
+  search.setAttribute('aria-label','Eser ara');
+  panel.append(search);
   const list = element('div', '', 'studio-list');
   for (const work of data.works) {
     const item = element('article', '', 'studio-record');
@@ -120,14 +123,18 @@ async function showWorks(edit = null) {
     list.append(item);
   }
   panel.append(list);
+  search.addEventListener('input',()=>{for(const item of list.children)item.hidden=!item.textContent.toLocaleLowerCase('tr').includes(search.value.toLocaleLowerCase('tr'));});
 }
 
-async function uploadWorkAsset(work, file) {
+const workUploadRequests = new WeakMap();
+async function uploadWorkAsset(work, file, signal) {
   if (!file || !file.size || file.size > 256 * 1024 * 1024) {
     throw new Error('Boyutu 1 bayt ile 256 MB arasında olan bir dosya seç.');
   }
-  const response = await fetch(queryPath('/api/eser-dosya', {work, name:file.name}), {
-    method:'POST', headers:{Authorization:'Bearer ' + token, 'Content-Type':'application/octet-stream'}, body:file
+  let requests=workUploadRequests.get(file);if(!requests){requests=new Map();workUploadRequests.set(file,requests);}
+  if(!requests.has(work))requests.set(work,newRequestId());
+  const response = await fetch(queryPath('/api/eser-dosya', {work, name:file.name,request_id:requests.get(work)}), {
+    method:'POST', headers:{Authorization:'Bearer ' + token, 'Content-Type':'application/octet-stream'}, body:file, signal
   });
   const result = await response.json();
   if (!response.ok) throw new Error(result.error);
@@ -135,6 +142,10 @@ async function uploadWorkAsset(work, file) {
 }
 
 async function showWork(id) {
+  return showProjectCenter(id);
+}
+
+async function showWorkLegacy(id) {
   const data = await api('/api/eserler');
   const work = data.works.find(item => item.id === id);
   if (!work) throw new Error('Eser bulunamadı.');
@@ -1940,6 +1951,10 @@ function companyJobCard(job, work, assets, refresh) {
   }
   if (job.state === 'Açık' || job.state === 'Düzeltme istendi') card.append(operationForm(job, refresh));
   for (const item of job.versions) {
+    if(item.bundle){const packageCard=companyDetails('Teslim v'+item.version+' · paket ve haklar');
+      packageCard.append(element('p','Paket SHA-256 '+item.bundle.manifest_sha256));
+      for(const file of item.bundle.files)packageCard.append(element('p',file.role+' · '+file.name+' · '+file.rights),studioButton('Paket dosyasını indir · '+file.name,()=>downloadWorkAsset(file.asset,file.name)));
+      card.append(packageCard);}
     const revision = element('article', '', 'studio-record');
     revision.append(element('strong', 'Sürüm ' + item.version + ' · ' + studioDate(item.created)), element('p', item.note));
     if (item.contexts?.length) revision.append(specializationSummary(item.contexts));
@@ -2579,11 +2594,9 @@ function editorialControls(work, status, refresh) {
   return section;
 }
 
-function evaluationControls(work, cases, models, refresh, jobs = []) {
+function evaluationControls(work, cases, models, refresh, jobs = [], includeControls = true) {
   const section = companyDetails('Ajan değerlendirmeleri');
-  section.append(kurguAudioControls(work, jobs, refresh));
-  section.append(kurguSubtitleControls(work, jobs, refresh));
-  section.append(kurguRoughcutControls(work, jobs, refresh));
+  if (includeControls) section.append(kurguAudioControls(work, jobs, refresh),kurguSubtitleControls(work, jobs, refresh),kurguRoughcutControls(work, jobs, refresh));
   const {room, agent} = companyTarget(work, true);
   const title = studioControl('input', {required:true, maxLength:120});
   const input = studioControl('textarea', {required:true, maxLength:2500, rows:3});

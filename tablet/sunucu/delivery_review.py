@@ -153,6 +153,7 @@ def review(db, data):
 
 def require_pass(db, job, version):
     required = db.execute('SELECT 1 FROM delivery_review_rules WHERE job=?', (job,)).fetchone()
+    required = required or db.execute('SELECT 1 FROM delivery_bundles WHERE job=? AND version=?',(job,version)).fetchone()
     review = db.execute('SELECT verdict FROM delivery_reviews WHERE job=? AND version=?', (job, version)).fetchone()
     if (required and not review) or (review and review['verdict'] != 'Geçti'):
         raise ValueError('Onay için bu teslim sürümünün denetimden geçmesi gerekli.')
