@@ -1,0 +1,32 @@
+# Meczup Atölye — her araç için tek başlangıç noktası
+
+**Bu dosya bir sürüme bağlı değildir.** Codex, Claude Code, ChatGPT, Gemini, bir geliştirici veya başka bir araç yalnızca bu GitHub deposuna erişerek işe başlayabilsin diye hazırlanmıştır.
+
+## 60 saniyelik devir
+1. Depodaki `main` dalını ve `project-state.json` dosyasını aç. **Geçerli sürüm, kabul düzeyi, kaynak ve tek sıradaki iş** burada tutulur.
+2. [Projenin kimliği ve hedefleri](PROJE_PUSULASI.md) ile [mimari haritayı](MIMARI_HARITASI.md) oku. Böylece bu uygulamanın neden var olduğunu, ne yaptığını ve neyi henüz yapmadığını ayırt et.
+3. `project-state.json` içindeki `current.release_record` dosyasını ve [sürüm kayıtlarını](surumler/README.md) aç. Bu sürümün kodu, testleri, imzası, kurulumu ve eksikleri ayrı kanıtlardır.
+4. [Geliştirme yol haritasını](YOL_HARITASI.md) ve [bağımsız geliştirme kayıtlarını](gelistirmeler/README.md) oku. İlgili **GEL** dosyasından devam et.
+5. [Sürüm / devir protokolüne](SURUM_VE_DEVIR_PROTOKOLU.md), [güvenlik ve dosya sınırlarına](GUVENLIK_VE_DOSYA_HARITASI.md) ve [karar günlüğüne](KARAR_GUNLUGU.md) uy.
+6. Yeni bir işe başlamadan, **gerçek kaynak kodunu** ve testlerini oku. Geçmiş rapordaki “planlandı” veya “testte geçti” ibaresini “kullanıcı cihazında tamamlandı” diye yorumlama.
+7. Çalışma sonunda kaynak commit'ini, PR'ı, test sonuçlarını, açık engelleri ve **bir sonraki somut adımı** GitHub'a yaz. Sadece sohbet içinde bırakma.
+
+## Kanonik doğruluk sırası
+- **Gerçekte çalışan kod:** seçilen commit'in `tablet/` kaynakları.
+- **Geçerli sürüm işaretçisi:** kökteki `project-state.json`.
+- **Sürümün tarihsel kabul delilleri:** `docs/surumler/<sürüm>.md`.
+- **Bugünün sıradaki işi:** `docs/YOL_HARITASI.md` ve ilgili `GEL-XXX`.
+- **Sistemin nedenleri ve sınırları:** bu klasördeki sürekli belgeler ve `KARAR_GUNLUGU.md`.
+- **Eski raporlar/PR'lar:** tarihsel kanıt; son durumu geçersiz kılamaz.
+- **Özel eserlerin aslı, imza ve parolalar:** depoda bulunmaz; eksik girdiler olarak dürüstçe belirtilir.
+
+## Ürün ve üretim temeli
+Meczup Atölye; Meczup Sanat'ın şiir, kitap, güfte, şarkı, video, araştırma, ekip teslimi, yayın hazırlığı ve kayıtlı kararlarını, **eser merkezli, sürümlü, yerel öncelikli** bir sistemde birleştirir. Ana kullanım yüzeyi **MatePad**, telefon eşleştirilmiş dar inceleme/onay panelidir. Kullanıcı sanatsal, hukuki, mali veya dış eylem doğuran kararları saklı tutar.
+
+İlk gerçek iş sırası: **Ses ve Yankı / Eşik**, **İz ve Gölge üç gerçek konuşmacı pilotu**, **Meczup kitabı gerçek şiir pilotu**. Bu sıra teknik kabul ve malzeme uygunluğuna göre güncellenebilir; sırf bir modül var diye gerçek eser teslimi tamamlandı sayılmaz.
+
+## Bir sonraki araca verilecek kısa talimat
+> GitHub `meczupsanat/meczup-atolye` deposunun `main` dalını aç. `docs/00_BASLA.md` ve `project-state.json` ile başla; gösterdikleri güncel sürüm kaydı, yol haritası, geliştirme dosyası, mimari ve güvenlik belgelerini oku. Daha eski sohbetleri temel kaynak sayma. Önce mevcut çalışan kodu ve kanıtı doğrula. Çalıştığın işi ayrı dal/PR'da ilerlet ve tüm değişiklik, test sonucu, sınır ve sonraki adımı GitHub'a kaydet. İmza anahtarını, özel eserleri, kullanıcı veritabanlarını veya parolaları depoya yükleme. Bana gereksiz adımları tek tek yaptırma; cihaz/sanat kabulünü toplu planla.
+
+## Proje dışında kalan şey
+GitHub, **kodun ve proje yönetimi hafızasının** kalıcı kaynağıdır; tabletin canlı veritabanının, hakları kısıtlı eserlerin ve imzalama özel anahtarının otomatik kopyası değildir. Yalnız GitHub bağlantısı projenin **ne olduğunu ve nasıl sürdürüleceğini** anlamaya yeterli olmalı; ancak gerçek üretim / imza / cihaz testi için gerekli izin ve varlıklar ayrıca edinilir.
