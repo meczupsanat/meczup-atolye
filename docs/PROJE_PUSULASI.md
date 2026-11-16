@@ -2,6 +2,9 @@
 
 > **Sürümden bağımsız misyon belgesi.** Ürün yönü burada korunur. Güncel uygulanan özellikler ve başarı kanıtları için `project-state.json`, ilgili sürüm kaydı ve kaynak koduna bak.
 
+## Kuruluş gerekçesi
+Meczup Atölye'nin ekonomik bağımsızlık, zaman kazanma, eleştirel fikir sınama ve toplumsal fayda hedeflerini bir arada açıklayan [kalıcı kuruluş felsefesi](KURULUS_FELSEFESI.md) bu ürün pusulasıyla birlikte okunmalıdır. Bu genel hedefler, her sürümde ürünün ölçülebilir kabulünü ayrı ayrı doğrulama zorunluluğunu değiştirmez.
+
 ## Yaratıcı amaç
 Meczup Sanat, kullanıcı tarafından yazılan şiir ve güftelerin, besteleme ve ses çalışmalarının, sanatsal araştırmanın ve görsel hikâyelerin dinleyiciye ulaştığı üretim kimliğidir. Son ürünün yanında **ilk düşünceden son notaya geçen üretim kararlarını görünür kılmak** önemli bir amaçtır. Yapay zekâ veya haricî üretim aracı, eser sahibi ve yaratıcı seçimlerin yerini almış gibi sunulmaz; hangi işin kimin tarafından yapıldığı kayda bağlanır.
 
