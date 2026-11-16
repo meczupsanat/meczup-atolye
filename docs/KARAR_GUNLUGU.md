@@ -46,6 +46,12 @@
 **Karar:** Gerçek kısa klip zinciri Eşik'le, üç gerçek sesli bölüm İz ve Gölge'yle, şiir biçimi mühürlü kitabın çalışma kopyasıyla doğrulanır.  
 **Gerekçe:** Çok sayıda taslak modül yerine gerçek uçtan uca değer ve kalite kanıtı üretmek.
 
+## ADR-009 — 2026-11-17 — Kuruluş felsefesini sürümden bağımsız koru
+**Durum:** Kullanıcının kabul ettiği çalışma ilkesi.  
+**Karar:** Meczup Atölye'nin amaçları [kuruluş felsefesinde](KURULUS_FELSEFESI.md) ifade edilir: zaman, üretim özgürlüğü, makul ekonomik sürdürülebilirlik, eleştirel fikir sınama ve insanlığa fayda.  
+**Gerekçe:** Yeni araçların yalnızca kodu değil, kodun neden geliştirildiğini anlaması gerekir.  
+**Sınır:** Kişisel geçim tutarı veya özel yaşam ayrıntıları kullanıcının ayrı izni olmadan depoya yazılmaz. Felsefe, gelir veya etki garantisi sayılmaz.
+
 ## Yeni karar şablonu
 ```md
 ## ADR-0XX — YYYY-AA-GG — Başlık
