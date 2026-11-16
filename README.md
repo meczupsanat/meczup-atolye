@@ -1,48 +1,55 @@
-# Meczup Atölye
+# Meczup Atölye — 0.64-test.1
 
-Bu inceleme dalının Android kaynak sürümü **0.64-test.1 / versionCode 64**.
-Son imzalı cihaz adayı **0.63-test.1**. 0.64 için derleme, özgün sertifikayla
-imza doğrulaması ve cihaz kabulü gerekiyor.
-[0.63 durum ve kanıtları](docs/DURUM_RAPORU.md) ·
-[Eser merkezi ve taşıma](tablet/TOPLU_KULLANIM.md) ·
-[Kısa MatePad kabulü](tablet/MATEPAD_TOPLU_KABUL.md).
-Aşağıdaki v55 indirme bağlantısı eski teslimdir; yeni adayın imza ve kaynak
-bilgileri kendi teslim manifestinden kontrol edilmelidir.
+**Son bilinen çalışan tablet sürümü: 0.64-test.1 (Android `versionCode 64`).**
+17 Kasım 2026'da kullanıcı MatePad'de açılışın sorunsuz olduğunu, önceki eserlerin, görevlerin, dosyaların ve kayıtların yerinde kaldığını bildirdi. **Bu ilk cihaz kabulüdür; bütün işlevlerin veya canlı entegrasyonların doğrulandığı anlamına gelmez.**
 
-**Atölye** eserlerin, görevlerin ve yayınların yönetildiği ana uygulamadır. **Atölye Telefon** ana uygulamaya bağlanan talimat, durum ve onay panelidir.
+> **Codex ve geliştiriciler:** İlk olarak [AGENTS.md](AGENTS.md), [Güncel 0.64 durum kaydı](docs/GUNCEL_DURUM_064.md) ve [Codex devir belgesini](docs/CODEX_DEVIR.md) okuyun. `main` artık 0.64 kaynaklarını içeriyor; eski v55 dalı `archive/main-v055-before-v064-20261117` altında korunuyor.
 
-## Atölye’yi indir ve çalıştır
+## Proje
 
-| Cihaz | Kurulum |
+**Atölye**, Meczup Sanat'ın eserlerini, görevlerini, kaynak dosyalarını, çalışma odalarını, teslim sürümlerini, onayları, yayın hazırlığını, maliyet ve raporlarını yerel öncelikli kayıtta birleştirir.
+
+**Atölye Telefon**, ana uygulamaya eşleştirilen sınırlı talimat, durum, dosya/sürüm inceleme ve onay panelidir. Telefon paneli tek başına sürekli çalışan sunucu değildir.
+
+İlk üç gerçek çalışma hattı: **Ses ve Yankı / Eşik**, **İz ve Gölge** (üç gerçek anlatıcı ve müzik incelemesi) ve **Meczup — Bir Asıldan Arta Kalan** (şiir metni, sürüm ve biçim koruma).
+
+## Güncel dağıtım ve kaynak
+
+| Konu | Bilgi |
 | --- | --- |
-| Windows | [Kaynak ZIP’i ve başlatma adımları](docs/atolye/windows.md) |
-| macOS | [Kaynak ZIP’i ve başlatma adımları](docs/atolye/macos.md) |
-| Linux | [Kaynak ZIP’i ve başlatma adımları](docs/atolye/linux.md) |
-| Android tablet | [v55 APK ve kurulum](docs/atolye/android.md) |
-| iPadOS | [Paket durumu ve erişim](docs/atolye/ipados.md) |
-| HarmonyOS | [APK uyumluluğu ve kurulum](docs/atolye/harmonyos.md) |
+| Kaynak sürüm | `0.64-test.1`, `sanat.meczup.atolye`, `versionCode 64` |
+| 0.64 uygulama kodu | [`0ceb0d0`](https://github.com/meczupsanat/meczup-atolye/commit/0ceb0d018fae18cf555b9bcf6f79beab583ce8c6) |
+| Kaynak değişiklik geçmişi | [PR #9](https://github.com/meczupsanat/meczup-atolye/pull/9), taban [PR #8](https://github.com/meczupsanat/meczup-atolye/pull/8) |
+| Başarılı imzasız derleme | [GitHub Actions #43952979401](https://github.com/meczupsanat/meczup-atolye/actions/runs/43952979401) |
+| İmzalı dağıtım SHA-256 | `4469f16ebf81d348f777624acec4d82ada3aace6b8a11bd2a9db134e1845b376` |
+| Cihaz kabulü | MatePad açılışı ve mevcut kayıtların yerinde olması kullanıcı tarafından doğrulandı |
+| Bekleyen | Eşik gerçek iş akışı, telefon v1/v2, DOCX/ZIP ve şifreli yedek geri yükleme testleri |
 
-## Atölye Telefon’u bağla
+**İmzalı APK GitHub deposunda veya Actions artefaktında tutulmaz.** Mevcut imzalı 0.64 paketi önceki sohbet tesliminde kullanıcıya verilmiştir; burada depoya eklenen CI yalnızca imzasız sürümü oluşturur. Uygulamayı kaldırıp yeniden kurma: **mevcut veriler silinebilir**. Önce güncel, doğrulanabilir yedek al.
 
-Telefon paneli eşleştirme bağlantısıyla tarayıcıda açılır. Telefon için indirilecek ayrı bir dosya yok.
+## Cihazlara göre kurulum
 
-| Cihaz | Eşleştirme |
+| Cihaz | Kılavuz |
 | --- | --- |
-| Android telefon | [Android kılavuzu](docs/telefon/android.md) |
-| iPhone | [iOS kılavuzu](docs/telefon/ios.md) |
-| HarmonyOS telefon | [HarmonyOS kılavuzu](docs/telefon/harmonyos.md) |
+| Windows | [Kaynak ZIP'i ve başlatma](docs/atolye/windows.md) |
+| macOS | [Kaynak ZIP'i ve başlatma](docs/atolye/macos.md) |
+| Linux | [Kaynak ZIP'i ve başlatma](docs/atolye/linux.md) |
+| Android tablet | [Android kurulum kılavuzu](docs/atolye/android.md) — **v55 bağlantısı tarihsel; güncel 0.64 değildir** |
+| iPadOS | [Mevcut destek ve erişim](docs/atolye/ipados.md) |
+| HarmonyOS | [APK uyumluluğu](docs/atolye/harmonyos.md) |
 
-## Geliştirme
+Telefon eşleştirme: [Genel kılavuz](docs/telefon/README.md) · [Android](docs/telefon/android.md) · [iOS](docs/telefon/ios.md) · [HarmonyOS](docs/telefon/harmonyos.md).
 
-Web arayüzü `tablet/sunucu/web` altında. Python sunucu, depolama ve iş akışları `tablet/sunucu` altında. Android hizmeti ve WebView kabuğu `tablet/app` altında. Derleme ve veri aktarımı için [tablet kılavuzu](tablet/OKU.md) ile başla.
+## Mimari ve geliştirme
 
-Kaynak paketi ve çalışma verisi ayrı taşınır. Başka bir bilgisayarda aynı çalışma için `veri` dizinini sunucu kapalıyken taşı veya ZIP yedeğini içe aktar. Platform bağlantılarını hedef cihazda yeniden kur. Kişisel çalışma verisini, imza anahtarını ve hesap kimlik bilgilerini yerel sakla.
+- Android uygulama, ön plan servisi, WebView: `tablet/app`.
+- Python HTTP sunucu, eserler/iş akışları ve depolama: `tablet/sunucu`.
+- Web arayüzü: `tablet/sunucu/web`.
+- Testler: `tablet/test`.
+- Ortam ve eski derleme notları: [tablet/OKU.md](tablet/OKU.md) — **tarihsel sürüm notları içerir**, sürümün tek kaynağı `tablet/app/build.gradle`.
+- Geniş kapsam/ürün gereksinimleri: [Toplu Geliştirme Planı](docs/TOPLU_GELISTIRME_PLANI.md).
+- Önceki sürümün kanıtları: [0.63 Durum Raporu](docs/DURUM_RAPORU.md).
+- Güncel kabul kontrolü: [MatePad Toplu Kabul](tablet/MATEPAD_TOPLU_KABUL.md).
+- Her yeni geliştirme için: [Bağımsız geliştirme dosyaları](docs/gelistirmeler/README.md).
 
-[Kararlar ve açık işler](KARARLAR.md) · [Cihaz doğrulama sırası](tablet/DOGRULAMA.md)
-
-v55 üzerine inceleme dalı: [kanıtlı kapsam ve öncelik raporu](docs/DURUM_RAPORU.md) ·
-[üretim sonucu ve yerel kurtarma](tablet/URETIM_DOGRULAMA.md). Bu kaynak değişiklikleri
-mevcut v55 APK'ya otomatik eklenmez; yeni paket derlenip cihazda doğrulanmalıdır.
-
-PR #1 son incelemesinin test paketi: sürüm kodu 56, `0.56-test.1`, imzasız release.
-Ayrı imzalama ve cihaz kontrolü için [MatePad kısa listesini](tablet/MATEPAD_TEST.md) kullan.
+**Sırlar depoya girmez:** özel eserler, yerel veritabanı, imza anahtarı/parolası, canlı API ve oturum bilgileri GitHub'dan ve Actions'tan ayrı saklanır.
