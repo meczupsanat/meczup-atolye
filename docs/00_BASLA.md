@@ -28,5 +28,8 @@ Meczup Atölye; Meczup Sanat'ın şiir, kitap, güfte, şarkı, video, araştır
 ## Bir sonraki araca verilecek kısa talimat
 > GitHub `meczupsanat/meczup-atolye` deposunun `main` dalını aç. `docs/00_BASLA.md` ve `project-state.json` ile başla; gösterdikleri güncel sürüm kaydı, yol haritası, geliştirme dosyası, mimari ve güvenlik belgelerini oku. Daha eski sohbetleri temel kaynak sayma. Önce mevcut çalışan kodu ve kanıtı doğrula. Çalıştığın işi ayrı dal/PR'da ilerlet ve tüm değişiklik, test sonucu, sınır ve sonraki adımı GitHub'a kaydet. İmza anahtarını, özel eserleri, kullanıcı veritabanlarını veya parolaları depoya yükleme. Bana gereksiz adımları tek tek yaptırma; cihaz/sanat kabulünü toplu planla.
 
+## Tam ayrıntılı tarihsel devir arşivi
+Özet proje pusulasına ek olarak [kullanıcının sağladığı **tam ayrıntılı devir belgesi**](arsiv/Meczup_Sanat_ve_Atolye_Ayrintili_Devir_2026-11-16.md) 16 Kasım 2026 tarihli eser başlıklarını, 52 haftalık İz ve Gölge fikrini, 60 şiirin dizinini, önceki kullanım örneklerini ve yaratıcı kuralları saklar. Bu **tarihsel bağlamdır**; eski sürüm numarasını veya dış dosya bağlantısını güncel sürüm diye kullanma.
+
 ## Proje dışında kalan şey
 GitHub, **kodun ve proje yönetimi hafızasının** kalıcı kaynağıdır; tabletin canlı veritabanının, hakları kısıtlı eserlerin ve imzalama özel anahtarının otomatik kopyası değildir. Yalnız GitHub bağlantısı projenin **ne olduğunu ve nasıl sürdürüleceğini** anlamaya yeterli olmalı; ancak gerçek üretim / imza / cihaz testi için gerekli izin ve varlıklar ayrıca edinilir.
