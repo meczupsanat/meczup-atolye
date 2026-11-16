@@ -10,7 +10,8 @@
 4. [Mimari ve modül haritası](docs/MIMARI_HARITASI.md)
 5. [Güncel iş planı](docs/YOL_HARITASI.md) ve [bağımsız GEL kayıtları](docs/gelistirmeler/README.md)
 6. [Geçmiş sürüm/kurulum kayıtları](docs/surumler/README.md)
-7. [Her sürümde yapılacaklar](docs/SURUM_VE_DEVIR_PROTOKOLU.md) ve [karar günlüğü](docs/KARAR_GUNLUGU.md)
+7. [Tarihsel ayrıntılı Meczup Sanat + Atölye devir belgesi](docs/arsiv/Meczup_Sanat_ve_Atolye_Ayrintili_Devir_2026-11-16.md) — eserler, 60 şiir, 52 haftalık plan ve üretim geçmişi
+8. [Her sürümde yapılacaklar](docs/SURUM_VE_DEVIR_PROTOKOLU.md) ve [karar günlüğü](docs/KARAR_GUNLUGU.md)
 
 **Kod aracı kullanıyorsan:** [AGENTS.md](AGENTS.md), [CLAUDE.md](CLAUDE.md) ve [CONTRIBUTING.md](CONTRIBUTING.md) dosyaları aynı belgeleri gösterir. Her araçta ayrı ve çelişen proje belleği tutulmaz.
 
