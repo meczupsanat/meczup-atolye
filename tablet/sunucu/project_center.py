@@ -11,9 +11,9 @@ import time
 from datetime import datetime,timezone,timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from xml.etree import ElementTree as ET
 from zipfile import ZipFile,ZIP_DEFLATED
 
+import document_word
 import workspace_tools as studio
 import durable_files
 
@@ -26,6 +26,11 @@ def initialize(db):
       CREATE TABLE IF NOT EXISTS project_profiles(work TEXT PRIMARY KEY,parent TEXT,series TEXT NOT NULL,kind TEXT NOT NULL,preferences TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS project_profile_versions(work TEXT NOT NULL,version INTEGER NOT NULL,content TEXT NOT NULL,created TEXT NOT NULL,PRIMARY KEY(work,version));
       CREATE TABLE IF NOT EXISTS upload_requests(id TEXT PRIMARY KEY,work TEXT NOT NULL,name TEXT NOT NULL,size INTEGER NOT NULL,digest TEXT NOT NULL,asset TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS package_file_origins (
+        asset TEXT NOT NULL, package_sha256 TEXT NOT NULL, source_asset TEXT NOT NULL,
+        source_title TEXT NOT NULL, role TEXT NOT NULL, rights TEXT NOT NULL, notes TEXT NOT NULL,
+        PRIMARY KEY(asset,package_sha256,source_asset)
+      );
       CREATE TABLE IF NOT EXISTS file_labels(asset TEXT PRIMARY KEY,role TEXT NOT NULL,rights TEXT NOT NULL,notes TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS delivery_bundles(job TEXT NOT NULL,version INTEGER NOT NULL,content TEXT NOT NULL,digest TEXT NOT NULL,PRIMARY KEY(job,version));
       CREATE TABLE IF NOT EXISTS asset_comments(id TEXT PRIMARY KEY,work TEXT NOT NULL,asset TEXT NOT NULL,digest TEXT NOT NULL,at_ms INTEGER,note TEXT NOT NULL,job TEXT,created TEXT NOT NULL);
@@ -33,6 +38,8 @@ def initialize(db):
       CREATE TABLE IF NOT EXISTS sharing_receipts(id TEXT PRIMARY KEY,work TEXT NOT NULL,purpose TEXT NOT NULL,files TEXT NOT NULL,expires TEXT NOT NULL,revoked INTEGER NOT NULL,created TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS usage_records(id TEXT PRIMARY KEY,work TEXT NOT NULL,subject TEXT NOT NULL,unit TEXT NOT NULL,estimate TEXT NOT NULL,reserved TEXT NOT NULL,provider_report TEXT NOT NULL,confirmed TEXT NOT NULL,currency TEXT NOT NULL,source TEXT NOT NULL,created TEXT NOT NULL);
     ''')
+    if 'word_styles' not in {column[1] for column in db.execute('PRAGMA table_info(document_versions)')}:
+        db.execute("ALTER TABLE document_versions ADD COLUMN word_styles BLOB NOT NULL DEFAULT X''")
 
 
 def asset(db,root,work,identity,limit=64*1024*1024):
@@ -121,17 +128,7 @@ def require_share(db,work,identity,purpose,files):
     if not row or row['revoked'] or row['expires']<=studio.stamp() or row['purpose']!=purpose or json.loads(row['files'])!=expected:raise ValueError('Dosya paylaşımı izni eksik, süresi dolmuş veya seçilen sürüm değişmiş.')
 
 
-def docx(body,title):
-    output=io.BytesIO()
-    paragraphs=''.join('<w:p><w:r><w:t xml:space="preserve">'+html.escape(line)+'</w:t></w:r></w:p>' for line in body.split('\n'))
-    with ZipFile(output,'w',ZIP_DEFLATED) as z:
-        z.writestr('[Content_Types].xml','<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>')
-        z.writestr('_rels/.rels','<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>')
-        z.writestr('word/document.xml','<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+paragraphs+'</w:body></w:document>')
-    return output.getvalue()
-
-
-def document(db,data,root):
+def document(db,data,root, *, word_styles=None):
     work=studio.field(data,'work',32);studio.scope(db,{'work':work,'room':'Redaktör','agent':'Editör'})
     current=db.execute('SELECT * FROM document_versions WHERE work=? ORDER BY version DESC LIMIT 1',(work,)).fetchone();version=current['version'] if current else 0
     if type(data.get('version')) is not int or data['version']!=version:raise ValueError('Metin sürümü değişti; yeniden aç.')
@@ -140,14 +137,29 @@ def document(db,data,root):
         if not current or current['state']!='Düzenleme' or reviewer==current['author']:raise ValueError('Güncel metni ayrı bir inceleyici değerlendirmeli.')
         db.execute("UPDATE document_versions SET state='Redaksiyon onaylı',review=? WHERE work=? AND version=?",(json.dumps({'reviewer':reviewer,'note':note,'rights':studio.field(data,'rights',500)},ensure_ascii=False),work,version))
         return {'version':version,'state':'Redaksiyon onaylı'}
-    title=studio.field(data,'title',120);body=studio.field(data,'body',100000);author=studio.field(data,'author',100)
-    source=data.get('source') or {};files=[]
+    title = studio.field(data, 'title', 120)
+    author = studio.field(data, 'author', 100)
+    studio.field(data, 'body', document_word.TEXT_LIMIT)
+    body = data['body'].replace('\r\n', '\n').replace('\r', '\n')
+    source = data.get('source')
+    if source is None:
+        source = json.loads(current['source']) if current else {}
+    if word_styles is None:
+        word_styles = document_word.revised_styles(current['body'], current['word_styles'], body) if current else b''
+    files = []
     try:
-        files.append(save_file(db,root,work,f'metin-v{version+1}.docx',docx(body,title),'Redaktör','Editör'))
-        page=('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>'+html.escape(title)+'</title><h1>'+html.escape(title)+'</h1><pre style="white-space:pre-wrap">'+html.escape(body)+'</pre>').encode()
-        files.append(save_file(db,root,work,f'inceleme-v{version+1}.html',page,'Redaktör','Editör'))
-        diff='\n'.join(difflib.unified_diff((current['body'] if current else '').splitlines(),body.splitlines(),fromfile='v'+str(version),tofile='v'+str(version+1),lineterm=''))
-        db.execute('INSERT INTO document_versions VALUES (?,?,?,?,?,?,?,?,?,?)',(work,version+1,title,body,json.dumps(source,ensure_ascii=False),author,'Düzenleme','',json.dumps(files),studio.stamp()))
+        files.append(save_file(db, root, work, f'metin-v{version+1}.docx', document_word.export(body, word_styles), 'Redaktör', 'Editör'))
+        page = ('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>'
+                + html.escape(title) + '</title><h1>' + html.escape(title)
+                + '</h1><pre style="white-space:pre-wrap">\n' + document_word.preview(body, word_styles) + '</pre>').encode()
+        files.append(save_file(db, root, work, f'inceleme-v{version+1}.html', page, 'Redaktör', 'Editör'))
+        previous_lines = current['body'].splitlines() if current else []
+        diff = '\n'.join(difflib.unified_diff(previous_lines, body.splitlines(), fromfile=f'v{version}', tofile=f'v{version+1}', lineterm=''))
+        db.execute('''INSERT INTO document_versions
+            (work,version,title,body,source,author,state,review,files,created,word_styles)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?)''',
+            (work, version+1, title, body, json.dumps(source, ensure_ascii=False), author, 'Düzenleme',
+             '', json.dumps(files), studio.stamp(), word_styles))
     except Exception:
         for f in files:(root/f['asset']).unlink(missing_ok=True)
         raise
@@ -162,14 +174,22 @@ def import_document(db,data,root):
         PROGRESS[identity]['percent']=percent
         if event.is_set():raise ValueError('İçe aktarma iptal edildi; kaynak korunuyor.')
     try:
-        path=root/record['id'];suffix=Path(record['name']).suffix.lower();partial=False;pages=[]
-        if suffix in ('.txt','.md','.csv','.srt','.vtt'):
-            progress(20);raw=path.read_bytes();text=raw[:100000].decode('utf-8-sig',errors='strict');partial=len(raw)>100000;pages=['bayt 0–'+str(min(len(raw),100000))]
-        elif suffix=='.docx':
-            with ZipFile(path) as z:
-                if z.getinfo('word/document.xml').file_size>8*1024*1024:raise ValueError('Belge XML alanı çok büyük.')
-                xml=ET.fromstring(z.read('word/document.xml'));text='\n'.join(''.join(n.itertext()) for n in xml.findall('.//{http://schemas.openxmlformats.org/wordprocessingml/2006/main}p'))
-            partial=len(text)>100000;text=text[:100000];pages=['DOCX paragraf metni; sayfa yerleşimi okunmadı']
+        path = root / record['id']
+        suffix = Path(record['name']).suffix.lower()
+        partial, pages, word_styles = False, [], b''
+        if suffix in ('.txt', '.md', '.csv', '.srt', '.vtt'):
+            progress(20)
+            try:
+                text = path.read_bytes().decode('utf-8-sig')
+            except UnicodeDecodeError:
+                raise ValueError('Metin dosyası geçerli UTF-8 değil.') from None
+            text = text.replace('\r\n', '\n').replace('\r', '\n')
+            partial = len(text) > document_word.TEXT_LIMIT
+            text = text[:document_word.TEXT_LIMIT]
+            pages = [f'karakter 0–{len(text)}']
+        elif suffix == '.docx':
+            text, word_styles, partial = document_word.read(path)
+            pages = ['DOCX paragraf metni ve desteklenen şiir biçimi']
         elif suffix=='.pdf':
             try:from pypdf import PdfReader
             except ImportError:raise ValueError('PDF metni okuyucu bu cihazda yok; metin/DOCX olarak içe aktar.') from None
@@ -181,7 +201,7 @@ def import_document(db,data,root):
             if not text.strip():raise ValueError('PDF metin katmanı okunamadı; taranmış belge için OCR/elle metin gerekli.')
         else:raise ValueError('Metin, DOCX veya metin katmanlı PDF seç.')
         progress(95)
-        result=document(db,{**data,'body':text,'source':{'asset':record['id'],'sha256':record['sha256'],'read_area':pages,'partial':partial,'ocr':False}},root)
+        result=document(db,{**data,'body':text,'source':{'asset':record['id'],'sha256':record['sha256'],'read_area':pages,'partial':partial,'ocr':False}},root,word_styles=word_styles)
         PROGRESS[identity].update(percent=100,phase='Tamamlandı');return result
     except Exception:
         PROGRESS[identity].update(phase='İptal edildi' if event.is_set() else 'Hata');raise
@@ -219,12 +239,18 @@ def comment(db,data,root):
 def hub(db,work,root):
     import work_reporting
     record=dict(studio.work_row(db,work));files=studio.rows(db.execute('SELECT a.*,l.role,l.rights,l.notes FROM assets a LEFT JOIN file_labels l ON l.asset=a.id WHERE a.work=? ORDER BY a.created DESC',(work,)))
+    origins = {}
+    for origin in studio.rows(db.execute('''SELECT p.* FROM package_file_origins p
+        JOIN assets a ON a.id=p.asset WHERE a.work=? ORDER BY p.package_sha256,p.source_asset''', (work,))):
+        origins.setdefault(origin.pop('asset'), []).append(origin)
     for f in files:
+        f['package_origins'] = origins.get(f['id'], [])
         f['versions']=studio.rows(db.execute('SELECT job,version,digest FROM company_deliveries WHERE asset=?',(f['id'],)))
         try:f['sha256']=(f['versions'][0]['digest'] if f['versions'] else asset(db,root,work,f['id'])['sha256'] if f['size']<=8*1024*1024 else None) if not f['url'] else None
         except (OSError,ValueError):f['sha256']=None;f['error']='Yerel dosya eksik/değişmiş; kaynaktan geri al veya yedekle karşılaştır.'
         f['read_status']='Özet kayıtlı' if f['sha256'] else 'İçerik bu görünümde okunmadı'
-    documents=studio.rows(db.execute('SELECT * FROM document_versions WHERE work=? ORDER BY version DESC',(work,)))
+    documents=studio.rows(db.execute('''SELECT work,version,title,body,source,author,state,review,files,created
+        FROM document_versions WHERE work=? ORDER BY version DESC''',(work,)))
     for doc in documents:doc['files']=json.loads(doc['files']);doc['source']=json.loads(doc['source'])
     jobs=studio.rows(db.execute('SELECT * FROM company_jobs WHERE work=? ORDER BY created DESC',(work,)))
     pending=next((j for j in jobs if j['state'] in ('Onay bekliyor','Açık','Düzeltme istendi')),None)
@@ -274,6 +300,8 @@ def import_package(db,data,root):
         if not isinstance(manifest,dict) or manifest.get('schema')!=1 or manifest.get('kind')!='project-package':raise ValueError('Geçerli eser paketi seç.')
         files=manifest.get('files',[])
         if not isinstance(files,list) or any(not isinstance(f,dict) or not isinstance(f.get('asset'),str) or not isinstance(f.get('name'),str) or not f['name'] or len(f['name'])>200 or '/' in f['name'] or '\\' in f['name'] for f in files):raise ValueError('Paket dosya bilgileri geçersiz.')
+        if len({f['asset'] for f in files}) != len(files):
+            raise ValueError('Paket kaynak dosya kimlikleri tekil olmalı.')
         if not 1<=len(files)<=30 or len(z.namelist())!=len(set(z.namelist())) or set(z.namelist())!={'manifest.json',*('files/'+f['asset'] for f in files)}:raise ValueError('Paket dosya kümesi uyuşmuyor.')
         content=[]
         for f in files:
@@ -289,10 +317,23 @@ def import_package(db,data,root):
             saved={'asset':match} if match else save_file(db,root,work,Path(f['name']).name,raw)
             if not match:owned.append(root/saved['asset'])
             mapping[f['asset']]=saved['asset']
+            labels = f.get('classification')
+            labels = labels if isinstance(labels, dict) else {}
+            db.execute('''INSERT INTO package_file_origins
+                (asset,package_sha256,source_asset,source_title,role,rights,notes)
+                VALUES (?,?,?,?,?,?,?) ON CONFLICT DO NOTHING''',
+                (saved['asset'], record['sha256'], f['asset'], _origin_text(manifest, 'work_title', 120),
+                 _origin_text(labels, 'role', 60), _origin_text(labels, 'rights', 40),
+                 _origin_text(labels, 'notes', 1200)))
     except Exception:
         for path in owned:path.unlink(missing_ok=True)
         raise
     return {'mapping':mapping,'origin':manifest,'note':'İçe aktarılan paket eski cihazın onay/yayın yetkisini taşımaz.'}
+
+
+def _origin_text(record, key, limit):
+    value = record.get(key)
+    return value[:limit] if isinstance(value, str) else ''
 
 
 def execute(db,data,root):

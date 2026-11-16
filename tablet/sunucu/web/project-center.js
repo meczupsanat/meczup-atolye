@@ -73,6 +73,15 @@ async function showProjectCenter(id) {
       element('p',(file.versions||[]).map(v=>'Teslim v'+v.version+' · '+v.job).join(' / ')));
     if(!file.url)card.append(projectDownload(file));else card.append(studioLink('Kaynağı aç',file.url));
     if(file.sha256)card.append(element('small','SHA-256 '+file.sha256));
+    if(file.role||file.rights||file.notes) {
+      card.append(element('p',['Bu eserde',file.role,file.rights,file.notes].filter(Boolean).join(' · ')));
+    }
+    for(const origin of file.package_origins||[]) {
+      const source=companyDetails('Paket kaynağı · '+(origin.source_title||'Ekip ZIP’i'));
+      source.append(element('p',[origin.role,origin.rights,origin.notes].filter(Boolean).join(' · ')),
+        element('small','Paket SHA-256 '+origin.package_sha256+' · Dosya '+origin.source_asset));
+      card.append(source);
+    }
     fileList.append(card);
   }
   search.addEventListener('input',()=>{for(const card of fileList.children)card.hidden=!card.dataset.search.includes(search.value.toLocaleLowerCase('tr'));});files.append(fileList);

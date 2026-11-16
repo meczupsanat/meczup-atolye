@@ -71,20 +71,45 @@ def read(source, root):
     return raw
 
 
-def pcm(raw):
+def _read_pcm(raw, bounds=None):
     try:
-        with wave.open(io.BytesIO(raw),'rb') as stream:
-            rate, channels, width, frames = stream.getframerate(),stream.getnchannels(),stream.getsampwidth(),stream.getnframes()
-            if width!=2 or channels not in (1,2) or not 8000<=rate<=48000 or stream.getcomptype()!='NONE':
+        with wave.open(io.BytesIO(raw), 'rb') as stream:
+            rate, channels, frames = stream.getframerate(), stream.getnchannels(), stream.getnframes()
+            if stream.getsampwidth() != 2 or channels not in (1, 2) or not 8000 <= rate <= 48000 or stream.getcomptype() != 'NONE':
                 raise ValueError('16-bit PCM WAV, mono/stereo, 8–48 kHz gerekli.')
-            if not 0<frames<=rate*120:
+            first, stop = 0, frames
+            if bounds is not None:
+                start, end = bounds
+                if end is None:
+                    end = frames * 1000 // rate
+                if type(start) is not int or type(end) is not int or not 0 <= start < end or end * rate > frames * 1000:
+                    raise ValueError('Altyazı kaynak aralığını kayıt süresi içinde seç.')
+                if end - start > 120000:
+                    raise ValueError('Altyazı için en çok 120 saniyelik aralık seç.')
+                first = (start * rate + 999) // 1000
+                stop = end * rate // 1000
+            if not 0 < stop - first <= rate * 120:
                 raise ValueError('Ses kaydı 0–120 saniye arasında olmalı.')
-            content=stream.readframes(frames)
-            if len(content)!=frames*channels*width:
+            # Verify the declared end even when the selected frames are earlier.
+            if stop < frames:
+                stream.setpos(frames - 1)
+                if len(stream.readframes(1)) != channels * 2:
+                    raise ValueError('Ses verisi eksik; kayıt bütünüyle okunamadı.')
+            stream.setpos(first)
+            content = stream.readframes(stop - first)
+            if len(content) != (stop - first) * channels * 2:
                 raise ValueError('Ses verisi eksik; kayıt bütünüyle okunamadı.')
-    except (wave.Error,EOFError):
+    except (wave.Error, EOFError):
         raise ValueError('Ses okunamadı; geçerli PCM WAV gerekli.') from None
-    return content,rate,channels,frames
+    return content, rate, channels, frames, first, stop
+
+
+def pcm(raw):
+    return _read_pcm(raw)[:4]
+
+
+def pcm_clip(raw, start, end):
+    return _read_pcm(raw, (start, end))
 
 
 def wav(content, rate, channels):

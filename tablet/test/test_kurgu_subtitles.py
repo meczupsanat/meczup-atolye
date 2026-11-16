@@ -5,10 +5,12 @@ import unittest
 import wave
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlencode
+from uuid import uuid4
 
 import test_workflow_operations as fixtures
 from kurgu23_samples import subtitle_input,subtitle_sample,approve
 import atolye
+import kurgu_media
 
 
 class KurguSubtitlesTest(unittest.TestCase):
@@ -82,3 +84,32 @@ class KurguSubtitlesTest(unittest.TestCase):
         with atolye.database() as db:
             for table in ('model_usage','publication','production_quotes'):
                 self.assertEqual(db.execute('SELECT COUNT(*) FROM '+table).fetchone()[0],0)
+
+    def test_reads_bound_selection_from_long_source_with_relative_subtitles(self):
+        raw, _, _ = subtitle_sample()
+        speech, rate, channels, frames = kurgu_media.pcm(raw)
+        start_ms = 122000
+        end_ms = start_ms + frames * 1000 // rate
+        full = kurgu_media.wav(bytes(start_ms * rate // 1000 * channels * 2) + speech, rate, channels)
+        source, asset = approve(self.fx, 'uzun-kaynak.wav', full)
+        digest = hashlib.sha256(full).hexdigest()
+        job = self.fx.api('/api/ekip-teslim', {
+            **source, 'action': 'handoff', 'room': 'Kurgu', 'agent': 'Video Kurgucusu',
+            'title': 'Uzun kayıttan kesit', 'brief': 'Onaylı kaynak aralığını koru.',
+            'source_clip': {**source, 'asset': asset, 'digest': digest, 'start_ms': start_ms, 'end_ms': end_ms},
+        })['id']
+        selected = self.run_case(source=source, job=job, start_ms=start_ms, end_ms=end_ms,
+                                 reference=None, request_id=uuid4().hex)['report']
+        self.assertEqual(selected['status'], 'Hazır', selected.get('error'))
+        self.assertEqual(selected['source']['sha256'], digest)
+        self.assertEqual(selected['measurement']['first_frame'], start_ms * rate // 1000)
+        self.assertEqual(selected['measurement']['output_duration_ms'], end_ms - start_ms)
+        short = self.run_case(reference=None)['report']
+        self.assertEqual(selected['cues'], short['cues'])
+        self.assertEqual(len(selected['outputs']), 2)
+        too_long = self.run_case(source=source, reference=None, request_id=uuid4().hex)['report']
+        self.assertIn('120 saniye', too_long['error'])
+        with self.assertRaisesRegex(ValueError, '120 saniye'):
+            kurgu_media.pcm(full)
+        with self.assertRaisesRegex(ValueError, 'eksik'):
+            kurgu_media.pcm_clip(full[:-2], start_ms, end_ms - 500)

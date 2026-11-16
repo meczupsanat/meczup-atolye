@@ -5,6 +5,7 @@ import unittest
 import uuid
 from urllib.parse import urlencode
 from zipfile import ZipFile
+from xml.etree import ElementTree as ET
 
 import test_phone_deliveries as phone_fixtures
 import atolye
@@ -45,6 +46,9 @@ class ProjectCenterTest(unittest.TestCase):
 
     def test_document_versions_diff_review_and_docx_import(self):
         first=self.action('document',version=0,title='Deneme şiiri',body='Eşik sessiz.\nIşık bekler.',author='Yazar')
+        with atolye.database() as db:
+            db.execute('ALTER TABLE document_versions DROP COLUMN word_styles')
+        atolye.initialize()
         second=self.action('document',version=1,title='Deneme şiiri',body='Eşik sessiz.\nIşık döner.',author='Editör')
         self.assertIn('-Işık bekler.',second['diff']);self.assertIn('+Işık döner.',second['diff'])
         self.fx.rejected('/api/proje-islem',{'work':self.work,'action':'document','request_id':uuid.uuid4().hex,'version':2,'approve':True,'reviewer':'Editör','note':'Kendi işim','rights':'Kendi eserim'})
@@ -54,6 +58,85 @@ class ProjectCenterTest(unittest.TestCase):
         with ZipFile(io.BytesIO((atolye.asset_root()/second['files'][0]['asset']).read_bytes())) as z:self.assertIn('Işık döner.',z.read('word/document.xml').decode())
         hub=self.fx.api('/api/proje-merkez?'+urlencode({'work':self.work}));self.assertEqual(len(hub['documents']),3)
         self.assertEqual(hub['documents'][1]['state'],'Redaksiyon onaylı')
+
+    def test_imported_poem_keeps_word_format_after_edit_and_reopen(self):
+        namespace = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
+        raw = io.BytesIO()
+        with ZipFile(raw, 'w') as archive:
+            archive.writestr('word/document.xml', f"""
+                <w:document xmlns:w="{namespace}"><w:body>
+                  <w:p/>
+                  <w:p><w:r><w:rPr><w:rStyle w:val="Emphasis"/></w:rPr><w:t>Birinci dize</w:t></w:r>
+                    <w:r><w:br/><w:t>İkinci dize</w:t><w:tab/><w:t>Ara</w:t></w:r></w:p>
+                  <w:p/><w:p><w:r><w:t>Son dize</w:t></w:r></w:p><w:p/>
+                </w:body></w:document>""")
+            archive.writestr('word/styles.xml', f"""
+                <w:styles xmlns:w="{namespace}">
+                  <w:style w:styleId="Emphasis"><w:basedOn w:val="PoemItalic"/></w:style>
+                  <w:style w:styleId="PoemItalic"><w:rPr><w:i/></w:rPr></w:style>
+                </w:styles>""")
+        original = self.fx.asset('biçimli-şiir.docx', raw.getvalue())
+        imported = self.action('import_document', version=0, title='Şiir', author='Yazar', asset=original)
+        body = '\nBirinci dize\nİkinci dize\tAra\n\nSon dize\n'
+        hub_url = '/api/proje-merkez?' + urlencode({'work': self.work})
+        self.assertEqual(self.fx.api(hub_url)['documents'][0]['body'], body)
+        atolye.initialize()
+        edited_body = body.replace('Birinci', 'Başka').replace('İkinci', 'Öteki')
+        edited = self.action('document', version=1, title='Şiir', author='Editör', body=edited_body)
+        self.assertEqual(edited['source'], imported['source'])
+        self.assertEqual(self.fx.api(hub_url)['documents'][0]['body'], edited_body)
+        with ZipFile(atolye.asset_root() / edited['files'][0]['asset']) as archive:
+            document = ET.fromstring(archive.read('word/document.xml'))
+        w = '{' + namespace + '}'
+        paragraphs = list(document.iter(w + 'p'))
+        self.assertEqual(len(paragraphs), 5)
+        self.assertTrue(all(not list(paragraphs[i]) for i in (0, 2, 4)))
+        self.assertIsNotNone(paragraphs[1].find(f'.//{w}br'))
+        self.assertIsNotNone(paragraphs[1].find(f'.//{w}tab'))
+        styled = [r for r in paragraphs[1].iter(w + 'r') if r.find(f'{w}rPr/{w}i') is not None]
+        self.assertEqual([r.findtext(w + 't') for r in styled], ['Başka dize'])
+        preview = (atolye.asset_root() / edited['files'][1]['asset']).read_text()
+        self.assertIn('<i>Başka dize</i>', preview)
+
+    def test_turkish_text_limit_counts_characters_and_reports_invalid_encoding(self):
+        text = 'a' * 99999 + 'ş'
+        source = self.fx.asset('uzun-türkçe.txt', (text + 'Üç').encode('utf-8'))
+        imported = self.action('import_document', version=0, title='Türkçe', author='Yazar', asset=source)
+        self.assertTrue(imported['source']['partial'])
+        self.assertEqual(imported['source']['read_area'], ['karakter 0–100000'])
+        hub = self.fx.api('/api/proje-merkez?' + urlencode({'work': self.work}))
+        self.assertEqual(hub['documents'][0]['body'], text)
+        broken = self.fx.asset('bozuk.txt', b'\xff')
+        error = self.fx.rejected('/api/proje-islem', {'work': self.work, 'action': 'import_document',
+            'request_id': uuid.uuid4().hex, 'version': 1, 'title': 'Metin', 'author': 'Yazar', 'asset': broken})
+        self.assertIn('geçerli UTF-8 değil', error)
+
+    def test_imported_package_notes_remain_provenance_after_reimport_and_local_label(self):
+        filename = 'gönderilen-kaynak.txt'
+        asset = self.fx.asset(filename, b'Kaynak')
+        self.action('label', asset=asset, role='Kaynak', rights='Kendi eserim', note='Gönderenin notu')
+        package = self.action('package', assets=[asset], title='Birlikte çalışma')
+        target = self.fx.api('/api/eser', {'title': 'Ekipte açılan', 'kind': 'Video', 'rooms': ['Kurgu']})['id']
+        raw = (atolye.asset_root() / package['asset']).read_bytes()
+        uploaded = self.fx.api('/api/eser-dosya?' + urlencode({'work': target, 'name': 'ekip.zip',
+            'request_id': uuid.uuid4().hex}), binary=raw)['id']
+        request = {'work': target, 'action': 'import_package', 'asset': uploaded}
+        imported = self.fx.api('/api/proje-islem', {**request, 'request_id': uuid.uuid4().hex})
+        rerun = self.fx.api('/api/proje-islem', {**request, 'request_id': uuid.uuid4().hex})
+        self.assertEqual(rerun['mapping'], imported['mapping'])
+        hub_url = '/api/proje-merkez?' + urlencode({'work': target})
+        files = [f for f in self.fx.api(hub_url)['files'] if f['name'] == filename]
+        self.assertEqual(len(files), 1)
+        self.assertIsNone(files[0]['rights'])
+        self.assertEqual(files[0]['package_origins'], [{'package_sha256': hashlib.sha256(raw).hexdigest(),
+            'source_asset': asset, 'source_title': 'Eşik', 'role': 'Kaynak', 'rights': 'Kendi eserim',
+            'notes': 'Gönderenin notu'}])
+        self.fx.api('/api/proje-islem', {'work': target, 'action': 'label', 'request_id': uuid.uuid4().hex,
+            'asset': imported['mapping'][asset], 'role': 'Taslak', 'rights': 'Kontrol gerekiyor', 'note': 'Hedef incelemesi'})
+        atolye.initialize()
+        record = next(f for f in self.fx.api(hub_url)['files'] if f['name'] == filename)
+        self.assertEqual(record['rights'], 'Kontrol gerekiyor')
+        self.assertEqual(record['package_origins'], files[0]['package_origins'])
 
     def test_same_request_and_portable_package_keep_files_without_grants(self):
         data={'work':self.work,'action':'document','request_id':'a'*32,'version':0,'title':'Metin','body':'Saklanan metin.','author':'Yazar'}

@@ -121,11 +121,14 @@ def run(db,data,root):
             'status':'Hata','readable':False,'limitations':LIMITATION,'cues':[]}
     outputs=[]
     try:
-        raw=media.read(source,root);content,rate,channels,frames=media.pcm(raw)
-        start=data.get('start_ms',0);end=data.get('end_ms',math.floor(frames*1000/rate))
-        if type(start) is not int or type(end) is not int or not 0<=start<end<=frames*1000/rate:raise ValueError('Altyazı kaynak aralığını kayıt süresi içinde seç.')
-        first=math.ceil(start*rate/1000);stop=math.floor(end*rate/1000)
-        content=content[first*channels*2:stop*channels*2];selected_frames=stop-first
+        start=data.get('start_ms',0);end=data.get('end_ms')
+        if 'end_ms' in data and end is None:
+            raise ValueError('Altyazı kaynak aralığını kayıt süresi içinde seç.')
+        raw=media.read(source,root)
+        content,rate,channels,frames,first,stop=media.pcm_clip(raw,start,end)
+        if end is None:
+            end=frames*1000//rate
+        selected_frames=stop-first
         report['source_clip']={'job':data.get('job'),'source':source,'start_ms':start,'end_ms':end,'timeline':'Altyazı 0 = seçili kaynak başlangıcı'}
         spans,measurement=speech_spans(content,rate,channels)
         report['readable']=True

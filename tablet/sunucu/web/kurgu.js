@@ -20,6 +20,7 @@ async function kurguReadFile(control, json = false) {
 function kurguSubtitleControls(work, jobs, refresh) {
   const section = companyDetails('KURGU-02 · Zamanlanmış altyazı');
   section.append(element('p', 'Doğruladığın döküm ses enerjisine hizalanır. Otomatik konuşma tanıma yapılmaz; kredi ve dış servis kullanılmaz. Her konuşma aralığı ayrı paragraf olmalı.'));
+  section.append(element('p', 'Uzun bir WAV kaydından en çok 120 saniyelik giriş ve çıkış aralığı seçebilirsin.'));
   const approved = kurguApprovedSources(jobs);
   if (!approved.length) { section.append(element('p', 'Önce bir WAV ses teslimini denetle ve onayla.')); return section; }
   const source = kurguSourcePicker(approved);
