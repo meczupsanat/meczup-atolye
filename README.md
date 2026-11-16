@@ -6,7 +6,8 @@
 
 1. **[docs/00_BASLA.md — Her araç için ortak başlangıç](docs/00_BASLA.md)**
 2. **[project-state.json — Güncel sürümün tek işaretçisi](project-state.json)**
-3. [Proje pusulası / sanat ve ürün hedefleri](docs/PROJE_PUSULASI.md)
+3. [Kuruluş felsefesi — Atölye neden var?](docs/KURULUS_FELSEFESI.md)
+4. [Proje pusulası / sanat ve ürün hedefleri](docs/PROJE_PUSULASI.md)
 4. [Mimari ve modül haritası](docs/MIMARI_HARITASI.md)
 5. [Güncel iş planı](docs/YOL_HARITASI.md) ve [bağımsız GEL kayıtları](docs/gelistirmeler/README.md)
 6. [Geçmiş sürüm/kurulum kayıtları](docs/surumler/README.md)
