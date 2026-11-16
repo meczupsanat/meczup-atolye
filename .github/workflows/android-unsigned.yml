@@ -1,0 +1,73 @@
+name: Android unsigned build (version-neutral)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build current Android source without signing secrets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Python 3.12 for Chaquopy
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Validate release state and source version
+        run: python3 scripts/check_project_memory.py
+      - name: Check Android SDK
+        run: |
+          set -euo pipefail
+          test -d "$ANDROID_HOME"
+          manager="$(find "$ANDROID_HOME/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -V | tail -1)"
+          test -x "$manager"
+          echo "$manager" > /tmp/meczup-sdkmanager-path
+      - name: Install Android SDK Platform 35 and Build Tools
+        run: |
+          set -euo pipefail
+          manager="$(cat /tmp/meczup-sdkmanager-path)"
+          yes | "$manager" --sdk_root="$ANDROID_HOME" --licenses >/dev/null || true
+          "$manager" --sdk_root="$ANDROID_HOME" "platforms;android-35" "build-tools;35.0.0"
+      - name: Build unsigned release
+        working-directory: tablet
+        run: gradle --no-daemon --stacktrace assembleRelease
+      - name: Verify and package unsigned APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          src="tablet/app/build/outputs/apk/release/app-release-unsigned.apk"
+          test -s "$src"
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          version="$(python3 -c 'import json; print(json.load(open("project-state.json"))["current"]["version"])')"
+          mkdir -p delivery
+          target="delivery/Meczup_Atolye_${version}_aligned-unsigned.apk"
+          "$tools/zipalign" -p -f 4 "$src" "$target"
+          "$tools/zipalign" -c -p 4 "$target"
+          "$tools/aapt" dump badging "$target" > delivery/android-badging.txt
+          cp "$tools/lib/apksigner.jar" delivery/apksigner.jar
+          sha256sum "$target" > delivery/unsigned-sha256.txt
+          printf '%s\n' "SOURCE_COMMIT=$GITHUB_SHA" "VERSION=$version" "PACKAGE_IS_UNSIGNED=true" "NO_SECRETS_IN_CI=true" > delivery/build-record.txt
+          echo "Unsigned build prepared. This APK cannot update an installed signed application."
+      - name: Upload unsigned APK and offline signing tool
+        uses: actions/upload-artifact@v4
+        with:
+          name: meczup-unsigned-build
+          path: delivery/
+          retention-days: 7
+          if-no-files-found: error

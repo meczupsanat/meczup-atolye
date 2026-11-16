@@ -1,0 +1,44 @@
+# Her sürümde GitHub'a tam devir — standart protokol (v1)
+
+**Hedef:** 0.64, 0.65 ... 0.84 ve sonrasında herhangi bir araç sadece özel GitHub deposunu okuyarak **amaç, kaynak, karar, uygulanan özellik, açık iş, test ve riskleri** bulabilsin. Sohbet geçmişi kritik kaynak olmaktan çıkar.
+
+## Dal ve kayıt politikası
+- **`main`:** Kullanıcının son kez cihazda açtığı/geri dönüşü planlanmış, **dağıtım için referans kabul edilen** kaynak. Yeni geliştirme burada doğrudan deney olarak yapılmaz. Bazı işlevleri henüz kabul edilmemiş olabilir; bu durum açık belirtilir.
+- **`feature/<GEL-no>-konu` / `fix/<GEL-no>-konu`:** Geliştirme ve hedefli testler.
+- **`release/<version>`:** Son kaynak adayı, toplu regresyon, imzasız derleme ve imzalı paketin harici güvenli tesliminin hazırlığı.
+- **Etiket `v<version>`:** Sonunda `main` üzerinde karşılığı belirlenmiş kaynak revizyonunun değiştirilmeyen işareti. Etiket **sadece kod ve belgelerin revizyonunu** gösterir; imzalı APK'nın nerede olduğu manifestte yazılır.
+- **`archive/` dalları:** Eski tabanı muhafaza. Daha önceki tarihsel PR'lar tekrar uygulanmaz.
+
+Önerilen sürüm: Android `versionName=0.65-test.1`, `versionCode=65` gibi. **Her yeni dağıtım sürüm kodu kurulu sürümden büyük olmalı.** Aynı test sürümünü yeniden derleme ihtiyacında dosya SHA'sını ve yapı kaynağını ayır; test alanından canlı sürüm sözü vermeden önce sürüm politikasını kontrol et.
+
+## Yeni sürümün 10 adımı
+1. **Kapsam ve karar:** Bağımsız `docs/gelistirmeler/GEL-XXX-*.md` dosyaları aç. Ne değiştiği, neyin kasten değişmediği ve test koşulları yazılsın.
+2. **Kaynağı doğrula:** `main` kaynak sürümü, son sürüm belgesi, mevcut kod ve testleri oku. Ajan/araç değişikliği eski işlerin yeniden yazılmasını gerektirmesin.
+3. **Ayrı dal + PR:** Çalışan sürüm bozulmadan geliştir. Kod, veri geçişi, arayüz ve test değişikliklerini incelemeye açık tut.
+4. **Otomatik test:** Python birim/regresyon ve mümkünse tarayıcı. Her test için kod commit'i, tarih, ortam, kullanılan örnek ve **geçti/kaldı/çalışmadı** sonucu ayrılır. `152/152` gibi eski sayılar yeni commit'e taşınmaz.
+5. **Sürüm ve durum işaretçisi:** `tablet/app/build.gradle` içindeki `versionName`, `versionCode`, `applicationId` ile kökteki `project-state.json` birbiriyle uyumlu tutulur. Yeni sürüm için `docs/surumler/<version>.md` açılır.
+6. **CI ile imzasız derleme:** GitHub Actions yalnız güvenilen depodan **imzasız** Android paketi üretir; açık sürüm ve çıktı özeti teslim manifestine yazılır. CI koşulları gelecekte sürüme özel dosyalar yerine genelleştirilir.
+7. **Yetkili, ayrı imzalama:** `.p12`, parola ve anahtar **GitHub'a, CI'a ve artefaktlara yüklenmez**. İmzalı APK'nın v2/v3 doğrulaması, eski sertifikayla eşleşmesi, paket kimliği, sürüm kodu ve SHA-256 kayda geçer. İmza için gereken dosyalar erişilemiyorsa “imza bekleniyor” yaz; hazırmış gibi sunma.
+8. **Tek toplu cihaz kabulü:** Kullanıcı önce yedek alır. Uygulamayı kaldırmadan kurulum, veri koruma, ilgili yeni özelliklerin gerçek MatePad/telefon testi, sanat kalitesi ve gerçek platform yetkisi **ayrı satırlarla** değerlendirilir. Kullanıcı kabulüne kadar kurulu son sürümü koru.
+9. **Kalıcı devir:** Kabul sonrası `project-state.json`, `docs/YOL_HARITASI.md`, `docs/surumler/<version>.md`, ilgili GEL dosyaları ve gerektiğinde mimari/karar günlüğü güncellenir. Değişiklikler tek PR'dan `main`e alınır. Önceki sürüm kaydı silinmez. Onaylanan son commit için etiket önerilir; varsa release varlık bağlantıları ve SHA eklenir.
+10. **Dış araca geçiş kontrolü:** Yeni bir oturumda sadece `docs/00_BASLA.md` ve kök `project-state.json` ile başlayıp gerçek kaynak dosyasını, sıradaki GEL işini, sürüm manifestini ve açık riskleri bulabildiğini doğrula.
+
+## Sürüm kayıtları için minimum alanlar
+- Sürüm adı/kodu, uygulama kimliği, Android/Chaquopy/Python sürümü.
+- Kaynak commit'i ve ilişkili PR(lar); üstüne temel alınan sürüm.
+- İşlevsel değişiklikler, veri şema/migrasyon etkisi, çıkış dosyası ve SHA-256.
+- APK **imzalı mı/imzasız mı**, imza sertifika SHA-256 ve nereden edinilebilir (salt güvenli erişim bilgisi; parola değil).
+- Otomatik testler, tarayıcı, cihaz, telefon, gerçek eser ve canlı hesap sonuçları (durumlar karışmaz).
+- Bilinen kusurlar, bağımlılıklar, geriye dönüş/yedek prosedürü.
+- Bir sonraki GEL dosyası / kullanıcı bekleyen karar.
+- Yayınlandığı ve kurulup kabul edildiği tarih ayrı tutulur.
+
+## Her yeni aracın çalışma kapanışı
+- **Kaynağı değiştirirse:** dosya, commit/PR, test ve etkilenen belgeleri günceller.
+- **Yalnızca araştırırsa:** varsayımı doğrulanmış bilgiye çevirmeden GEL dosyasına bulgu + kaynak + tarih ekler.
+- **Derleme başarısızsa:** hangi aşama ve hata, yeniden üretim, sonraki adım yazılır.
+- **Gerçek cihaz yoksa:** fiziksel kabul yok; kullanıcıdan gerekmedikçe yeni açıklama istemez.
+- **Kota/sohbet biterse:** çalışma sonunda gereksiz anlatım değil, yeterli ayrıntıda Github üzerindeki aktif iş dosyasını günceller.
+
+## Kritik nüans
+**“GitHub tek bağlantı” şu anlama gelir:** Projenin kodu, amacı, teknik mimarisi, kabul kanıtı, ilerleme, karar ve gelecekteki çalışma adımları GitHub'dan anlaşılır. GitHub'a erişim tek başına kullanıcının özel master dosyalarını, cihazındaki veri tabanını, imza anahtarını veya gerçek hesap yetkisini **sağlamaz**. Bu sınır korunmalıdır.

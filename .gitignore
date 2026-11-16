@@ -14,3 +14,23 @@ tablet/sunucu/Meczup/
 *.aab
 .env
 .env.*
+
+# Yerel sırlar, özel anahtarlar, gerçek çalışma verisi ve dağıtım çıktıları
+*.pfx
+*.pem
+*.key
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+*.db-wal
+*.db-shm
+*.bak
+*.backup
+*.asc
+*.gpg
+*.age
+private/
+secrets/
+backups/
+release-private/
