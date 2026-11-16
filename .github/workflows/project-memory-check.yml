@@ -1,0 +1,43 @@
+name: Proje hafizasi ve Python regresyon
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  handoff-contract:
+    name: Version / docs / secrets guard
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check durable handoff
+        run: python3 scripts/check_project_memory.py
+
+  python-regression:
+    name: Python unit and regression suite
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install test dependencies
+        run: python3 -m pip install -r tablet/requirements.txt
+      - name: Run Python regression tests
+        working-directory: tablet
+        env:
+          PYTHONPATH: sunucu:test
+        run: python3 -m unittest discover -s test -v
