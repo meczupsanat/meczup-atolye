@@ -2,6 +2,11 @@
 
 **Bu bir yaşayan belgedir; yeni sürümde güncellenir.** Geçerli sürümün kesin adı ve testi için `../project-state.json` (depo kökü) ve [sürüm kaydına](surumler/README.md) bak.
 
+## Ana dal güvenliği ve kapsam (17 Kasım 2026)
+- GitHub `main` son kontrolde **protected=false**. Kullanıcı şu anda GitHub Pro satın almayacak; **bu durum geliştirmeye engel değil**. Depo özel kalır; [ücretsiz GitHub PR ve test prosedürü](GIT_DAL_KORUMA_VE_PR_KURALI.md) uygulanır. Doğrudan `main`e push yasak; onaylanmış ve test edilmiş PR'lar kontrollü biçimde birleştirilir. Bu, GitHub'ın teknik dal kilidi değildir.
+- **Tek kod hedefi kişisel Meczup Atölye.** Ticari sürümün arayüzü, hizmeti, hesapları, reklâmı veya ödeme altyapısı şu aşamada **kodlanmayacak**.
+- Her kişisel geliştirmeden sonra ticari uyarlama olasılığı [etki günlüğüne](urun/TICARI_URUN_ETKI_GUNLUGU.md) işlenir. Ticari ürün için ancak daha sonra ayrı pazar/maliyet/hukuk/UX analizi ve kullanıcının açık kararıyla kodlama konuşulur.
+
 ## Şu anda
 - **Kurulu ve kullanıcı tarafından açılmış:** `0.64-test.1`. MatePad'de eski eser/görev/dosyalar kullanıcıya göre korunuyor.
 - **Henüz tamamlanmadı:** gerçek uçtan uca özellik, telefon, yedek geri yükleme ve sanatsal/gerçek hesap kabulü.
@@ -21,7 +26,7 @@
 | **P1** | İz ve Gölge'de üç gerçek kayıt, seçili dosya/sıra/izin ve okunur ses-görüntü pilotu | Gerçek A/B/C dosyası ve kişi izinleri |
 | **P1** | Meczup kitabından gerçek bir şiirin biçim korunarak redaksiyon/çıkış kabulü | Mühürlü asıl ile çalışma nüshası ayrımı |
 | **P1** | Kişisel Atölye'de Meczup'a entegre, **isteğe bağlı Rehber**: sohbet → ihtiyaç → desteklenen oda taslağı → düzenle/onayla/sonra → sürümlü profil | GEL-002; kabul olmadan eser ve görevleri değiştirme |
-| **P2** | Ticari Atölye: yeni kullanıcının adıyla başlayan ilk sohbet ve kişisel oda pilotu; gerçek hesap/gizlilik/ödeme hipotezleri ayrı | GEL-003; ilk kullanıcı ve maliyet testi |
+| **Gelecek / KODLAMA YOK** | Ticari Atölye: yeni kullanıcının ilk sohbeti ve kişisel oda tasarımı yalnız belgelenir; analiz ve kodlama için ileride yeni açık karar gerekir | GEL-003; ticari etki günlüğü, henüz pazar deneyi yok |
 | **P2** | Tekrarlanan ses/görsel/belge işlerini azaltan güvenli otomasyon, günlük kullanım sadeleşmesi | İlk gerçek üretimden ölçülen sürtünmeler |
 | **P2** | Uygun zamanda güvenli uzaktan erişim, yetkili sağlayıcılar, daha taşınabilir masaüstü ve yayın ölçümü | Ayrı gereksinim, yetki ve ücret doğrulaması |
 

@@ -67,6 +67,23 @@
 **Kanıt:** `tablet/sunucu/atolye.py` (`task_roles`, `new_task`), `tablet/sunucu/company_ops.py` (`assignment`), `tablet/sunucu/workspace_tools.py` (`ROOMS`, `conversation`, `memory`), `tablet/sunucu/web/atolye.js`.  
 **Sınır:** Mevcut sohbetin eser+oda kapsamlı oluşu ile “tüm Atölye'yi tanıyan otomatik rehber” aynı başarı kanıtı değildir; eksik olanı testle ayır. ADR-010'daki rehber = Meczup koordinasyonu ilkesi korunur, uygulama kapsamı netleşir.
 
+## ADR-012 — 2026-11-17 — `main` koruması, test sonrası PR birleştirme
+**Durum:** Kullanıcının kesin çalışma tercihi; teknik kural henüz GitHub'da etkinleştirilmedi.  
+**Karar:** `main` özel ve korunmuş kalacak; bütün yeni işler ayrı dalda geliştirilecek, inceleme/test ve gerekli gerçek cihaz/kullanıcı kabulü geçmeden `main`e alınmayacak. GitHub durumunda `protected=false`; özel depo için GitHub Pro/uygun plan gerekiyor, bağlantıda koruma yazma erişimi yok. **Bu engel çözülmeden etkin koruma var deneme.**  
+**Kanıt / prosedür:** [Koruma ve PR kaydı](GIT_DAL_KORUMA_VE_PR_KURALI.md). **Doğrudan `main` güncellemeleri yasak.**
+
+## ADR-013 — 2026-11-17 — Kod yalnız kişisel Atölye'ye; ticari ürün sadece belgede
+**Durum:** Kullanıcının açık ürün kapsamı kararı.  
+**Karar:** Şimdiki ve sonraki kodlamalar **yalnız kişisel Meczup Atölye** için. Ticari sürümün tasarımı ve ürün vizyonu korunur; **her yenilikte** ticari etki günlüğü güncellenir. Ticari kod, çok kullanıcılı altyapı, reklam, ödeme, lisans veya ayrı pilot **şimdilik geliştirilmez**. İleride ayrı pazar/teknik/hukuk/maliyet analizi ve kullanıcının yeni açık kararıyla yeniden değerlendirilir.  
+**Gerekçe:** Önce gerçek kişisel faydayı kanıtla, gereksiz ikinci ürün maliyetini ve kapsam kaymasını önle.  
+**Bağlantı:** [Ticari etki günlüğü](urun/TICARI_URUN_ETKI_GUNLUGU.md), [vizyon](urun/TICARI_ATOLYE_VIZYONU.md), [GEL-003](gelistirmeler/GEL-003-ticari-karsilama-pilotu.md).
+
+## ADR-014 — 2026-11-17 — GitHub Free'de ayrı dal + PR + test; ücretli koruma şart değil
+**Durum:** Kullanıcının açık bütçe kararı; ADR-012'nin teknik korumaya geçiş için ücretli gereksinimini **şimdilik erteledi**.  
+**Karar:** GitHub Pro satın alınmayacak, private repo public yapılmayacak. `main.protected=false` durumunu saklamadan, her işi bağımsız dalda geliştirip CI ve gerektiğinde gerçek cihaz/kullanıcı kabulü geçtikten sonra **yalnız kontrollü PR merge** yapılacak. Ana dal için geri dönüş SHA/snapshot tutulacak.  
+**Sınır:** İş akışı kuralı GitHub'ın teknik write/force push korumasının yerini tam olarak tutmaz; çalışan kaynak ve yedek güvenliğine özen gösterilir.  
+**Kanıt / prosedür:** [GitHub Free'de çalışma standardı](GIT_DAL_KORUMA_VE_PR_KURALI.md).
+
 ## Yeni karar şablonu
 ```md
 ## ADR-0XX — YYYY-AA-GG — Başlık

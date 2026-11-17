@@ -48,8 +48,19 @@
     "inspiration_2026_11_17": "docs/urun/ESIN_KAYNAKLARI_2026-11-17.md",
     "commercial_product_vision": "docs/urun/TICARI_ATOLYE_VIZYONU.md",
     "guide_personal_next_release": "docs/gelistirmeler/GEL-002-065-rehber-oda-taslagi.md",
-    "commercial_onboarding_pilot": "docs/gelistirmeler/GEL-003-ticari-karsilama-pilotu.md"
+    "commercial_onboarding_pilot": "docs/gelistirmeler/GEL-003-ticari-karsilama-pilotu.md",
+    "branch_protection_policy": "docs/GIT_DAL_KORUMA_VE_PR_KURALI.md",
+    "commercial_impact_log": "docs/urun/TICARI_URUN_ETKI_GUNLUGU.md"
   },
   "next_action": "Complete GEL-001 with safe backup and real Eşik/phone/DOCX/ZIP acceptance; do not assume all modules passed",
-  "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub"
+  "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
+  "governance": {
+    "main_branch_protected": false,
+    "main_branch_protection_status": "github_free_private_unprotected_manual_PR_CI_policy_accepted",
+    "development_target": "personal_Meczup_Atolye_only",
+    "commercial_scope": "documentation_only_until_new_explicit_user_decision",
+    "merge_policy": "independent_branch_PR_tests_and_relevant_user_device_acceptance_before_merge",
+    "note": "GitHub Free: main.protected=false; do not confuse documented PR/CI workflow with enforced GitHub protection; paid plan not required for continued development.",
+    "cost_policy": "no_GitHub_Pro_purchase_now_keep_repo_private"
+  }
 }

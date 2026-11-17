@@ -1,0 +1,38 @@
+# Ticari Atölye — yalnız tasarım ve gelecek analizi için etki günlüğü
+
+**Sahibi:** Meczup Sanat / Meczup Atölye vizyonu  
+**Durum:** **YALNIZ BELGELENDİRME. TİCARİ KODLAMA/DAĞITIM YOK.**  
+**Karar tarihi:** 17 Kasım 2026
+
+## Bu dosya neden var?
+Bugün çalıştırdığımız ürün **kişisel Meczup Atölye'dir**. Her yeni özelliği önce gerçek ihtiyaçlarımız için tasarlar, kodlar ve test ederiz. Ticari sürüm olasılığını kaybetmemek için, **her kişisel geliştirme PR'ında** kısa bir ürün etkisi kaydı yazarız. Bunu geleceğe dönük bir fikir arşivi/analiz veri seti olarak kullanırız. Ticari hesabı, ödeme, çok kullanıcılı veri tabanı, reklam veya SaaS arayüzü kodlamak için izin değildir.
+
+İlgili diğer dosyalar: [ticari ürün vizyonu](TICARI_ATOLYE_VIZYONU.md), [esin kaynakları](ESIN_KAYNAKLARI_2026-11-17.md), [ticari karşılama düşünce deneyi](../gelistirmeler/GEL-003-ticari-karsilama-pilotu.md), [dal politikası](../GIT_DAL_KORUMA_VE_PR_KURALI.md).
+
+## Her yeni kişisel GEL / PR sonrasında bir kayıt
+```md
+### YYYY-AA-GG — GEL-XXX / sürüm / PR
+- **Kişisel Atölye'de gerçek değişiklik:** (tasarlandı / kodlandı / test edildi / kullanıcı kabul etti)
+- **Mevcut yetenek tekrar kullanılabilir mi?** (çekirdek/modül/kod yolu)
+- **Ticari ürün için olası değer:** (olgu/hipotez ayrı)
+- **Başka kullanıcıya genelleştirme farkı:** (hesap, veri sınırı, erişim, izin, UX vb.)
+- **Henüz bilinmeyenler:** (kanıt/pazar/veri/maliyet)
+- **Ticari kod durumu:** YAPILMADI
+- **Gelecek analiz kararı:** arşivle / daha sonra araştır; geliştirme izni sayılmaz
+```
+
+## İlk temel kayıtlar
+
+### 2026-11-17 — 0.64 mevcut kişisel çekirdek / GEL-001 açık
+- **Kişisel gerçek durum:** 0.64-test.1 imzalı APK kullanıcı MatePad'inde açıldı; önceki eser/görev/dosyaların korunduğu kullanıcı tarafından bildirildi. Tam uçtan uca gerçek eser/telefon/geri yükleme kabulü bekliyor.
+- **Yeniden kullanma ihtimali:** Meczup görev/uzman yönlendirmesi, Tasarı Odası fikir/proje planlama, oda/ajan katalogları, yerel hafıza, eser/dosya sürümleri, onaylı teslimler.
+- **Ticari hipotez:** Bu bileşenler başka yaratıcı bireylerin çalışmalarında da faydalı olabilir.
+- **Farklar/engeller:** Çok kullanıcıda kimlik, sahiplik ve veri izolasyonu; servis maliyeti; hukuki ve sağlayıcı koşulları; ilk kullanım sürtünmesi; gerçek müşteri değeri ve ödeme isteği henüz bilinmiyor.
+- **Ticari kod durumu:** YAPILMADI. Mevcut 0.64 kodu yalnız kişisel çekirdeğin kanıtıdır.
+- **Sonraki analiz:** Kullanıcı bugün ticari çalışma başlatmama kararı verdi. İleride kişisel kullanımın sonuçlarıyla değerlendirme yapılır.
+
+### 2026-11-17 — GEL-002, 0.65 kişisel rehber taslağı (henüz kod yok)
+- **Kişisel durum:** Meczup ve Tasarı'nın var olan rollerini koruyarak kısa kişiselleştirme, ihtiyaç çıkarma ve onaylı oda düzeni önerisi **planlandı; kodlanmadı**.
+- **Ticari hipotez:** Kullanıcının adıyla açılan tanışma, ileride bağımsız kullanıcıların kendine göre Atölye kurmasını sağlayabilir.
+- **Farklar/engeller:** İlk kullanıcı davranışı, veri izolasyonu, sınırlandırılmış genel rehber hafızası, fiyatlandırma ve kapasite maliyeti ayrı araştırılacak.
+- **Ticari kod durumu:** YAPILMADI. Bu kayıt gelecek ürün tasarımını canlı tutar, uygulama aşaması açmaz.

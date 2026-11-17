@@ -2,6 +2,11 @@
 
 **Hedef:** 0.64, 0.65 ... 0.84 ve sonrasında herhangi bir araç sadece özel GitHub deposunu okuyarak **amaç, kaynak, karar, uygulanan özellik, açık iş, test ve riskleri** bulabilsin. Sohbet geçmişi kritik kaynak olmaktan çıkar.
 
+## Korumalı ana dal ve ürün hedefinin bağlayıcı kapsamı
+- Kullanıcının 17 Kasım 2026 kararı: `main` GitHub ayarlarında **fiilen korunacak**; bütün yeni çalışmalar ayrı `feature/`, `fix/`, `docs/` veya `release/` dalından PR ile gelecek. **Test ve uygun cihaz/kullanıcı kabulü sonrası** merge. Koruma aktif olana dek yazılı kural geçerli, **teknik kilit etkin diye raporlama**. [Koruma ve PR prosedürü](GIT_DAL_KORUMA_VE_PR_KURALI.md).
+- **Kodu yalnız kişisel Atölye için geliştir.** Ticari Atölye yalnız proje/analiz planı; ilgili her geliştirmede [ticari etki günlüğünü](urun/TICARI_URUN_ETKI_GUNLUGU.md) güncelle. Ayrı pazar incelemesi ve açık kullanıcı kararı olmadan ticari kod yazma.
+- Varsayılan tek geliştirici olduğundan PR açma + iki zorunlu CI kontrolü, başka kişiden zorunlu review istemekten farklıdır. Başkasının onayı zorunlu tutulursa tek kişilik akış kilitlenebilir.
+
 ## Dal ve kayıt politikası
 - **`main`:** Kullanıcının son kez cihazda açtığı/geri dönüşü planlanmış, **dağıtım için referans kabul edilen** kaynak. Yeni geliştirme burada doğrudan deney olarak yapılmaz. Bazı işlevleri henüz kabul edilmemiş olabilir; bu durum açık belirtilir.
 - **`feature/<GEL-no>-konu` / `fix/<GEL-no>-konu`:** Geliştirme ve hedefli testler.
@@ -20,7 +25,7 @@
 6. **CI ile imzasız derleme:** GitHub Actions yalnız güvenilen depodan **imzasız** Android paketi üretir; açık sürüm ve çıktı özeti teslim manifestine yazılır. CI koşulları gelecekte sürüme özel dosyalar yerine genelleştirilir.
 7. **Yetkili, ayrı imzalama:** `.p12`, parola ve anahtar **GitHub'a, CI'a ve artefaktlara yüklenmez**. İmzalı APK'nın v2/v3 doğrulaması, eski sertifikayla eşleşmesi, paket kimliği, sürüm kodu ve SHA-256 kayda geçer. İmza için gereken dosyalar erişilemiyorsa “imza bekleniyor” yaz; hazırmış gibi sunma.
 8. **Tek toplu cihaz kabulü:** Kullanıcı önce yedek alır. Uygulamayı kaldırmadan kurulum, veri koruma, ilgili yeni özelliklerin gerçek MatePad/telefon testi, sanat kalitesi ve gerçek platform yetkisi **ayrı satırlarla** değerlendirilir. Kullanıcı kabulüne kadar kurulu son sürümü koru.
-9. **Kalıcı devir:** Kabul sonrası `project-state.json`, `docs/YOL_HARITASI.md`, `docs/surumler/<version>.md`, ilgili GEL dosyaları ve gerektiğinde mimari/karar günlüğü güncellenir. Değişiklikler tek PR'dan `main`e alınır. Önceki sürüm kaydı silinmez. Onaylanan son commit için etiket önerilir; varsa release varlık bağlantıları ve SHA eklenir.
+9. **Kalıcı devir:** Her anlamlı kişisel geliştirmede ticari etki günlüğüne tasarım notu ekle (ticari koda dönüşmez). Kabul sonrası `project-state.json`, `docs/YOL_HARITASI.md`, `docs/surumler/<version>.md`, ilgili GEL dosyaları ve gerektiğinde mimari/karar günlüğü güncellenir. Değişiklikler tek PR'dan `main`e alınır. Önceki sürüm kaydı silinmez. Onaylanan son commit için etiket önerilir; varsa release varlık bağlantıları ve SHA eklenir.
 10. **Dış araca geçiş kontrolü:** Yeni bir oturumda sadece `docs/00_BASLA.md` ve kök `project-state.json` ile başlayıp gerçek kaynak dosyasını, sıradaki GEL işini, sürüm manifestini ve açık riskleri bulabildiğini doğrula.
 
 ## Sürüm kayıtları için minimum alanlar
