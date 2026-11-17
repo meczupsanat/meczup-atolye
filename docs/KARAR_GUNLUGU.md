@@ -78,6 +78,12 @@
 **Gerekçe:** Önce gerçek kişisel faydayı kanıtla, gereksiz ikinci ürün maliyetini ve kapsam kaymasını önle.  
 **Bağlantı:** [Ticari etki günlüğü](urun/TICARI_URUN_ETKI_GUNLUGU.md), [vizyon](urun/TICARI_ATOLYE_VIZYONU.md), [GEL-003](gelistirmeler/GEL-003-ticari-karsilama-pilotu.md).
 
+## ADR-014 — 2026-11-17 — GitHub Free'de ayrı dal + PR + test; ücretli koruma şart değil
+**Durum:** Kullanıcının açık bütçe kararı; ADR-012'nin teknik korumaya geçiş için ücretli gereksinimini **şimdilik erteledi**.  
+**Karar:** GitHub Pro satın alınmayacak, private repo public yapılmayacak. `main.protected=false` durumunu saklamadan, her işi bağımsız dalda geliştirip CI ve gerektiğinde gerçek cihaz/kullanıcı kabulü geçtikten sonra **yalnız kontrollü PR merge** yapılacak. Ana dal için geri dönüş SHA/snapshot tutulacak.  
+**Sınır:** İş akışı kuralı GitHub'ın teknik write/force push korumasının yerini tam olarak tutmaz; çalışan kaynak ve yedek güvenliğine özen gösterilir.  
+**Kanıt / prosedür:** [GitHub Free'de çalışma standardı](GIT_DAL_KORUMA_VE_PR_KURALI.md).
+
 ## Yeni karar şablonu
 ```md
 ## ADR-0XX — YYYY-AA-GG — Başlık
