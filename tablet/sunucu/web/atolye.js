@@ -548,6 +548,39 @@ byId('example').addEventListener('click', () => {
 });
 let pendingTaskRequest;
 let pendingTaskContext;
+let taskSkillsSequence = 0;
+const selectedTaskSkills = () => [...byId('task-skill-items').querySelectorAll('input[type="checkbox"]:checked')]
+  .map(control => control.value);
+async function refreshTaskSkills() {
+  const version = ++taskSkillsSequence;
+  const panel = byId('task-skills'), items = byId('task-skill-items');
+  panel.hidden = true; items.replaceChildren();
+  if (isPhone || !taskTarget || !byId('task-work').value) return;
+  const agent = {'Kurgu':'Video Kurgucusu','Tasarı':'Proje Yürütücüsü'}[taskTarget] || taskTarget;
+  const room = Object.keys(rooms).find(key => roomAgents(key).includes(agent));
+  if (!room) return;
+  try {
+    const data = await api('/api/ajan-becerileri?' + new URLSearchParams({
+      work:byId('task-work').value,room,agent
+    }));
+    if (version !== taskSkillsSequence) return;
+    const available = data.skills.filter(skill => skill.enabled);
+    for (const skill of available) {
+      const input = document.createElement('input');
+      input.type = 'checkbox'; input.value = skill.id;
+      const label = element('label');
+      label.append(input, document.createTextNode(' ' + skill.name + ' · v' + skill.version));
+      items.append(label);
+    }
+    panel.hidden = !available.length;
+  } catch (_error) {
+    // A project may not permit this room. Do not show a skill outside its scope.
+    if (version === taskSkillsSequence) panel.hidden = true;
+  }
+}
+byId('task-work').addEventListener('change', refreshTaskSkills);
+byId('task-form').addEventListener('reset', () => { ++taskSkillsSequence; byId('task-skills').hidden = true;
+  byId('task-skill-items').replaceChildren(); });
 byId('task-form').addEventListener('submit', async event => {
   event.preventDefault();
   const form = event.currentTarget;
@@ -562,7 +595,8 @@ byId('task-form').addEventListener('submit', async event => {
     const payload = {title:byId('title').value, brief:byId('brief').value, mode, consent:byId('consent').checked,
       assigned_role:taskTarget, work:byId('task-work').value,
       route:taskTarget ? 'agent' : taskRoom ? 'room' : 'meczup', room:taskRoom, company_job:taskCompanyJob,
-      include_context:Boolean(!isPhone && byId('task-work').value && byId('task-context')?.checked)};
+      include_context:Boolean(!isPhone && byId('task-work').value && byId('task-context')?.checked),
+      skill_ids:!isPhone && byId('task-context')?.checked ? selectedTaskSkills() : []};
     if (typeof taskRevisionOf === 'string' && taskRevisionOf) payload.revision_of = taskRevisionOf;
     const fingerprint = JSON.stringify(payload);
     if (pendingTaskRequest?.fingerprint !== fingerprint) pendingTaskRequest = {fingerprint, id:newRequestId()};
@@ -880,6 +914,7 @@ function setTaskTarget(role, label = '') {
   taskRevisionOf = '';
   byId('target-agent').hidden = !role;
   byId('target-agent-name').textContent = label;
+  void refreshTaskSkills();
 }
 byId('clear-agent').addEventListener('click', () => setTaskTarget(''));
 byId('assign-room').addEventListener('click', () => {
@@ -887,6 +922,7 @@ byId('assign-room').addEventListener('click', () => {
   taskRoom = selectedRoom;
   byId('target-agent').hidden = false;
   byId('target-agent-name').textContent = rooms[selectedRoom].name + ' · oda ajanı seçecek';
+  void refreshTaskSkills();
   showComposer(true);
 });
 
