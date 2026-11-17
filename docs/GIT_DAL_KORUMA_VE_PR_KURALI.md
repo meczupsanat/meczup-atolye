@@ -1,23 +1,27 @@
-# Meczup Atölye — `main` koruması ve bağımsız geliştirme protokolü
+# Meczup Atölye — GitHub Free üzerinde `main` için çalışma güvenliği
 
 **Karar tarihi:** 17 Kasım 2026  
 **Karar:** Kullanıcının açıkça seçtiği çalışma politikası  
-**Koruma durumu:** **HENÜZ GITHUB'DA ETKİN DEĞİL.** Aşağıdaki yapılandırma GitHub ayarlarında yetkili kullanıcı tarafından etkinleştirilip sonra yeniden doğrulanmalıdır.  
+**Geçerli karar (GitHub Free):** Kullanıcı şu anda GitHub Pro alamıyor. **Ücretli geçiş, genel erişime açma veya dal koruma ayarının etkinleştirilmesi bu sürümün ön koşulu değildir.** `main` teknik olarak korunmuyor; GitHub Free'de riskin farkında olarak **ayrı dal + PR + test + bilinçli merge + geri dönüş referansı** uygulanır.  
 **Mevcut depo:** `meczupsanat/meczup-atolye`, **private**. Son API kontrolünde `main.protected=false`; Rulesets API `403` ile **“Upgrade to GitHub Pro or make this repository public to enable this feature”** cevabı verdi. GitHub bağlantı aracı repository-administration yazma iznine sahip değildir.
 
 ## Kullanıcının çalışma kararı
-1. **`main` mevcut çalışan/geri döndürülebilen kaynağın korunan referansıdır**; burada doğrudan kod yazma veya test amaçlı deneme yapılmaz.
+1. **`main` mevcut çalışan/geri döndürülebilen kaynağın sakınarak yönettiğimiz referansıdır**; GitHub tarafından kilitli değildir. Burada doğrudan kod yazma veya test amaçlı deneme yapılmaz.
 2. Her yeni kod, düzeltme, dokümantasyon veya tasarım kararı **`main`den açılan bağımsız dalda** geliştirilir. Kendi commit'i, testleri, geri dönüş notu ve **PR** kaydı bulunur.
 3. İnceleme ve test bitmeden, belirsizlikler ve eski cihaz/veri etkisi yazılmadan, **PR `main`e birleştirilmez**. CI yeşil olması tek başına cihaz kabulü değildir. Kullanıcı gerektiren kararlar kullanıcıya bırakılır.
 4. Geliştirilen **tek gerçek ürün kişisel Meczup Atölye'dir**. Ticari Atölye yalnızca ayrı tasarım/hipotez/etki günlüğü olarak sürdürülür; **ticari kod, hesap, ödeme, reklam, SaaS, kamuya açılmış API veya gerçek müşteri verisi için çalışma yapılmaz**. Böyle bir işe geçiş, ancak ileride **ayrı analiz ve kullanıcının yeni açık kararı** ile mümkündür.
 5. **Her yenilik**, kişisel GEL/sürüm planına ek olarak ticari vizyonun [etki günlüğü](urun/TICARI_URUN_ETKI_GUNLUGU.md) üzerinden değerlendirilir. İlgisizse **“ticari etkisi yok”** diye kayıt açılır; kopya ticari kod üretilmez.
 
-## GitHub'da koruma etkinleştirmek için ön koşul
-- Depo **özel kalır**; herkese açık yapma.
-- Mevcut bağlantıyla koruma kuralı yazılamıyor. Özel depoda GitHub'ın **Pro/Team veya uygun üst plan** koşulu var. Kullanıcı yetkili GitHub oturumundan planı/özelliği erişilebilir hâle getirmeden teknik olarak kilitli kabul etmeyin.
-- Ana dalın korumasını **`main.protected=true` ve ilgili ruleset/protection kuralı** görünmeden “tamamlandı” yazma. Politika belgesi otomatik teknik engel değildir.
+## GitHub Free'de şimdi uygulanacak güvenlik düzeni
+- Depo **özel kalır**; herkese açık yapılmaz, Pro satın alma şartı aranmaz.
+- **Bütün değişiklikler ayrı dal + PR**. Kuralın gerçekten uygulanmasını insan/araç disiplini sağlar; GitHub'ın doğrudan push/force push engeli **yoktur**.
+- Her PR'ın güncel commit'inde en az **`Version / docs / secrets guard`** ve **`Python unit and regression suite`** kontrollerini incele. Android ve kullanıcı-verisi etkisi varsa ilgili ilave test/kabul olmadan merge yok.
+- `main` için geri dönüş SHA'sı ve uygun **archive/snapshot dalı** korunur. Bu da GitHub tarafından değiştirilemez biçimde kilitlenmiş sayılmaz; silme/force push davranışından bütün dal ve ref'lerde kaçınılır.
+- Birleştirme **yalnız açıkça incelenen ve kabul koşulları tamamlanmış PR** için yapılır. CI success otomatik merge anlamına gelmez; auto-merge kapalı tutulur.
+- GitHub kontrolünden `main.protected=false` çıkarsa **her yeni görev/oturum** durumu bu şekilde raporlar. **Teknik dal koruması etkinmiş gibi gösterme.**
+- Kullanıcı ileride ücretsiz olmayan korumayı değerlendirmek isterse alttaki ayarlar **isteğe bağlı gelecek seçeneği**dir; bugün hiçbir işlem için ön koşul değildir.
 
-## Önerilen GitHub ayarları (özel depo için erişim açılınca)
+## Gelecekte isteğe bağlı GitHub koruması (şimdi yapılmayacak)
 GitHub: **Repository → Settings → Rules → Rulesets → New ruleset → New branch ruleset**. Bazı hesaplarda **Settings → Branches → Add branch protection rule** eşdeğerdir.
 
 | Alan | Karar |
@@ -56,4 +60,4 @@ GitHub: **Repository → Settings → Rules → Rulesets → New ruleset → New
 - **Doğrudan push engelleme testi:** Zararsız bir deneme dalında veya güvenli GitHub ayarı gözleminde doğrula; gerçek `main`e yıkıcı veya force push denemesi yapma.
 - Sonraki açık riskler:
 
-**Geçiş süresinde:** Koruma etkin değilken **yazılı disiplin** geçerlidir; bütün çalışmalar dallarda/PR'larda kalır. Bu durum, GitHub'ın zorunlu kural uyguladığı anlamına gelmez.
+**Kalıcı ücretsiz çalışma kararı:** Pro satın alana kadar bekleme yok. Dal koruması olmadan çalışmanın riski bilinerek **ayrı dal/PR/check/kabul** yöntemi uygulanır; güncel gerçek durum yine `main.protected=false`dir.
