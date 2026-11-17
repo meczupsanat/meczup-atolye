@@ -456,7 +456,10 @@ def process(task):
     with database() as db:
         contexts = agent_specialization.snapshots(db, 'task', task_id)
         for context in contexts:
-            studio.scope(db, {'work':task['work'], 'room':'Kurgu', 'agent':context['agent']})
+            room = next((name for name, agents in studio.ROOMS.items() if context['agent'] in agents), '')
+            if not room:
+                raise ValueError('Görev bağlamındaki ajan tanımlı değil.')
+            studio.scope(db, {'work':task['work'], 'room':room, 'agent':context['agent']})
         completed = {row['position']: row for row in db.execute(
             'SELECT * FROM task_steps WHERE task=?', (task_id,))}
     for index, role in enumerate(roles):
