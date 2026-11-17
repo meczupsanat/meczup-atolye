@@ -93,7 +93,7 @@ def listing(db, data):
            WHERE work=? AND room=? AND agent=? AND skill=?""",
            (work, room, agent, skill["id"])).fetchone()
         stale = bool(bound and bound["sha256"] != skill["sha256"])
-        items.append({key: skill[key] for key in ("id","name","description","version","sha256","room","agent","tools","permission")}
+        items.append({key: skill[key] for key in ("id","name","description","version","sha256","room","agent","tools","permission","instructions")}
                      | {"enabled": bool(bound and bound["enabled"] and not stale),
                         "stale": stale, "updated": bound["updated"] if bound else ""})
     history = [dict(row) for row in db.execute("""SELECT skill,sha256,enabled,created FROM agent_skill_events
