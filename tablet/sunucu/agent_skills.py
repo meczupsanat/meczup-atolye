@@ -146,7 +146,7 @@ def propose(db, data):
     previous = current["sha256"] if current else ""
     identity = studio.identifier()
     db.execute("""INSERT INTO agent_skill_proposals
-        VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
+        VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
         (identity,work,room,agent,slug,name,description,instructions,previous,
          "Onay bekliyor",studio.stamp()))
     return {"id":identity,"skill_id":slug,"name":name,"current":current,
