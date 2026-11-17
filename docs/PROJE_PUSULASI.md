@@ -35,6 +35,13 @@ Meczup Sanat, kullanıcı tarafından yazılan şiir ve güftelerin, besteleme v
 - Orijinal üretim sürecini gün içi bir karakter üzerinden anlatan **10 şarkılık** seri ve bu süreci filmleştirme düşüncesi.
 - Birikmiş güfteler ve 60 şiirden daha sonra oluşturulabilecek **onarlı güfte/şarkı** paketleri. Bunlar ürün yol haritasını bilgilendiren uzun vadeli fikirlerdir, yayımlanmış veya uygulamada tamamen otomatik yürütülen işler olarak kaydedilmez.
 
+## Yeni ürünleşme olasılığı — kişiye göre şekillenen Atölye
+Meczup Atölye yalnızca kendi üretim süreçlerini yöneten bir araç değil, zamanla başka üreticilerin de kullanabileceği **ticari bir ürün** olabilir. Bu bir doğrulanmış pazar sonucu değildir. Kullanıcının tanımladığı deneyim: uygulamayı aç → adını taşıyan rehber düğmesi → kısa tanışma sohbeti → ihtiyaçların çıkarımı → oda taslağı → düzenle/sonraya bırak/onayla → kişisel Atölye. **Rehber aynı zamanda Meczup'un bütün koordinasyon görevlerini üstlenir.**
+
+**Kişisel 0.64'ü koru:** Mevcut Atölye sahibi için zorunlu tanışma değil, isteğe bağlı “Atölyemi Rehber ile gözden geçir” akışı. Önce var olan odalar ve eserlerin korunması, sonra sürümlü öneri ve açık kullanıcı onayı.
+
+[Esin kaynakları](urun/ESIN_KAYNAKLARI_2026-11-17.md) · [Ürün vizyonu](urun/TICARI_ATOLYE_VIZYONU.md) · [GEL-002 kişisel rehber](gelistirmeler/GEL-002-065-rehber-oda-taslagi.md) · [GEL-003 ticari pilot](gelistirmeler/GEL-003-ticari-karsilama-pilotu.md)
+
 ## Atölye'nin yazılı ürün ilkeleri
 1. Eseri ve bütün girdileri tanı: eser → kaynak/dosya → sürüm/özet → görev.
 2. Meczup koordinasyonu ve uzman odalar ile görevler: Yazı, Müzik, Görsel ve Kurgu, Tasarı/Araştırma, Sosyal Medya, Pazarlama, İş Birlikleri, Analiz, Muhasebe, Finans.

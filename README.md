@@ -8,6 +8,7 @@
 2. **[project-state.json — Güncel sürümün tek işaretçisi](project-state.json)**
 3. [Kuruluş felsefesi — Atölye neden var?](docs/KURULUS_FELSEFESI.md)
 4. [Proje pusulası / sanat ve ürün hedefleri](docs/PROJE_PUSULASI.md)
+5. [Rehberli ticari Atölye vizyonu](docs/urun/TICARI_ATOLYE_VIZYONU.md) · [Sohbetten çıkan esin kaynakları](docs/urun/ESIN_KAYNAKLARI_2026-11-17.md) · [0.65 için GEL-002](docs/gelistirmeler/GEL-002-065-rehber-oda-taslagi.md) (**planlandı; kodlanmadı**)
 4. [Mimari ve modül haritası](docs/MIMARI_HARITASI.md)
 5. [Güncel iş planı](docs/YOL_HARITASI.md) ve [bağımsız GEL kayıtları](docs/gelistirmeler/README.md)
 6. [Geçmiş sürüm/kurulum kayıtları](docs/surumler/README.md)

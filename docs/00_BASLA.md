@@ -20,6 +20,9 @@
 - **Eski raporlar/PR'lar:** tarihsel kanıt; son durumu geçersiz kılamaz.
 - **Özel eserlerin aslı, imza ve parolalar:** depoda bulunmaz; eksik girdiler olarak dürüstçe belirtilir.
 
+## 17 Kasım 2026 — kişisel Rehber / ticari Atölye tasarımı
+Bu sohbetten çıkan **yeni ürün kararları** için [esin haritasını](urun/ESIN_KAYNAKLARI_2026-11-17.md), [rehberli ticari vizyonu](urun/TICARI_ATOLYE_VIZYONU.md) ve [0.65 kişisel rehber geliştirme dosyasını](gelistirmeler/GEL-002-065-rehber-oda-taslagi.md) oku. Rehber, **Meczup'un koordinasyonunu da üstlenen tek kullanıcı yüzüdür**. Bunlar **gelecek sürüm planlarıdır**; 0.64'te kodlandığı iddia edilmez. Yeni bir araca devredildiğinde `project-state.json`daki güncel cihaz kabulünün ve GEL-001'in önceliğinin üzerine yazma.
+
 ## Ürün ve üretim temeli
 Meczup Atölye; Meczup Sanat'ın şiir, kitap, güfte, şarkı, video, araştırma, ekip teslimi, yayın hazırlığı ve kayıtlı kararlarını, **eser merkezli, sürümlü, yerel öncelikli** bir sistemde birleştirir. Ana kullanım yüzeyi **MatePad**, telefon eşleştirilmiş dar inceleme/onay panelidir. Kullanıcı sanatsal, hukuki, mali veya dış eylem doğuran kararları saklı tutar.
 

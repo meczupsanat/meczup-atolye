@@ -52,6 +52,15 @@
 **Gerekçe:** Yeni araçların yalnızca kodu değil, kodun neden geliştirildiğini anlaması gerekir.  
 **Sınır:** Kişisel geçim tutarı veya özel yaşam ayrıntıları kullanıcının ayrı izni olmadan depoya yazılmaz. Felsefe, gelir veya etki garantisi sayılmaz.
 
+## ADR-010 — 2026-11-17 — Kişisel rehber aynı zamanda Meczup koordinatörüdür
+**Durum:** Kullanıcının açıkça belirttiği ürün ilkesi; yazılım uygulaması bekliyor.  
+**Karar:** Ticari Atölye'de ayrı bir sohbet maskotu yerine, kullanıcının adı/üslubuyla kişiselleştirilebilen **tek rehber** bulunur. Rehber kullanıcıyı tanıma, ihtiyaç ve oda önerme, taslağı onaya sunma işinin yanında mevcut **Meczup koordinasyon çekirdeğinin** görev yönlendirme, takip ve değerlendirme işlerini de yapar. Görünür kişilik yetki vermez.  
+**Kişisel sürüm etkisi:** Aynı fikir önce mevcut Atölye'ye eklenebilen, zorunlu olmayan sürümlü oda/rehber önerisi olarak **GEL-002** ile sınanır; 0.64 koduna veya kullanıcı kayıtlarına kontrolsüz müdahale edilmez.  
+**Ticari statü:** Kullanıcının konuşmadan çıkan ürün fikri; pazar başarısı veya abonelik geliri henüz doğrulanmış değildir. **GEL-003** ayrı ticari pilot.  
+**Gerekçe:** Tek tanıma/koordinasyon yüzeyi, sohbeti gerçek görev ve odalarla ilişkilendirir; kullanıcı her yeni araçta işini baştan anlatmak zorunda kalmaz.  
+**Güvenlik:** Çıkarım onay sayılmaz; eski eserlerin erişimi değiştirilmez; özel veriler/hesaplar GitHub'a veya dış modellere otomatik gönderilmez.  
+**Kaynak:** [Esin kaynakları](urun/ESIN_KAYNAKLARI_2026-11-17.md), [ürün vizyonu](urun/TICARI_ATOLYE_VIZYONU.md).
+
 ## Yeni karar şablonu
 ```md
 ## ADR-0XX — YYYY-AA-GG — Başlık
