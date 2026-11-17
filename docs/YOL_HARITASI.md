@@ -3,7 +3,7 @@
 **Bu bir yaşayan belgedir; yeni sürümde güncellenir.** Geçerli sürümün kesin adı ve testi için `../project-state.json` (depo kökü) ve [sürüm kaydına](surumler/README.md) bak.
 
 ## Ana dal güvenliği ve kapsam (17 Kasım 2026)
-- GitHub `main` son kontrolde **protected=false**. Özel depoda GitHub Pro veya uygun plan gereksinimi çıktı. **Koruma etkinleştirilmeden doğrudan `main`e yazılmayacak**; [kural ve doğrulama](GIT_DAL_KORUMA_VE_PR_KURALI.md). Değişiklikler bağımsız dal/PR'da kalır.
+- GitHub `main` son kontrolde **protected=false**. Kullanıcı şu anda GitHub Pro satın almayacak; **bu durum geliştirmeye engel değil**. Depo özel kalır; [ücretsiz GitHub PR ve test prosedürü](GIT_DAL_KORUMA_VE_PR_KURALI.md) uygulanır. Doğrudan `main`e push yasak; onaylanmış ve test edilmiş PR'lar kontrollü biçimde birleştirilir. Bu, GitHub'ın teknik dal kilidi değildir.
 - **Tek kod hedefi kişisel Meczup Atölye.** Ticari sürümün arayüzü, hizmeti, hesapları, reklâmı veya ödeme altyapısı şu aşamada **kodlanmayacak**.
 - Her kişisel geliştirmeden sonra ticari uyarlama olasılığı [etki günlüğüne](urun/TICARI_URUN_ETKI_GUNLUGU.md) işlenir. Ticari ürün için ancak daha sonra ayrı pazar/maliyet/hukuk/UX analizi ve kullanıcının açık kararıyla kodlama konuşulur.
 
