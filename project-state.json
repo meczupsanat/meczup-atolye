@@ -1,10 +1,74 @@
 {
   "schema_version": 1,
   "project": "Meczup Atölye",
-  "updated_at": "2026-11-17",
+  "updated_at": "2026-11-18",
   "stable_branch": "main",
   "entry_point": "docs/00_BASLA.md",
   "current": {
+    "version": "0.65-test.1",
+    "version_code": 65,
+    "application_id": "sanat.meczup.atolye",
+    "status": "unsigned_candidate",
+    "acceptance_level": "source_only_not_built_not_signed_not_installed",
+    "source_application_commit": null,
+    "base_source_commit": "30f0257bb40333daff909ec6696b25e02eb0938c",
+    "release_record": "docs/surumler/0.65-test.1.md",
+    "successful_unsigned_ci_run": null,
+    "signed_package": {
+      "filename": null,
+      "bytes": null,
+      "sha256": null,
+      "stored_in_repository": false,
+      "status": "not_created"
+    },
+    "user_device_acceptance": {
+      "date": null,
+      "device": "MatePad",
+      "installed_and_opened": false,
+      "prior_works_tasks_files_preserved_reported": false,
+      "full_functional_acceptance": false
+    },
+    "tests": {
+      "python": "pending isolated branch CI",
+      "js_syntax": "pending",
+      "android_unsigned_build": "not_run",
+      "physical_full_acceptance": "not_run"
+    },
+    "open_acceptance": "docs/gelistirmeler/GEL-004-agent-skills.md"
+  },
+  "pointers": {
+    "vision": "docs/PROJE_PUSULASI.md",
+    "architecture": "docs/MIMARI_HARITASI.md",
+    "roadmap": "docs/YOL_HARITASI.md",
+    "release_protocol": "docs/SURUM_VE_DEVIR_PROTOKOLU.md",
+    "versions_index": "docs/surumler/README.md",
+    "developments_index": "docs/gelistirmeler/README.md",
+    "decisions": "docs/KARAR_GUNLUGU.md",
+    "security": "docs/GUVENLIK_VE_DOSYA_HARITASI.md",
+    "previous_handoff": "docs/CODEX_DEVIR.md",
+    "historical_full_handoff": "docs/arsiv/Meczup_Sanat_ve_Atolye_Ayrintili_Devir_2026-11-16.md",
+    "founding_philosophy": "docs/KURULUS_FELSEFESI.md",
+    "inspiration_2026_11_17": "docs/urun/ESIN_KAYNAKLARI_2026-11-17.md",
+    "commercial_product_vision": "docs/urun/TICARI_ATOLYE_VIZYONU.md",
+    "guide_personal_next_release": "docs/gelistirmeler/GEL-002-065-rehber-oda-taslagi.md",
+    "commercial_onboarding_pilot": "docs/gelistirmeler/GEL-003-ticari-karsilama-pilotu.md",
+    "branch_protection_policy": "docs/GIT_DAL_KORUMA_VE_PR_KURALI.md",
+    "commercial_impact_log": "docs/urun/TICARI_URUN_ETKI_GUNLUGU.md",
+    "agent_skills_development": "docs/gelistirmeler/GEL-004-agent-skills.md",
+    "agent_skills_release_candidate": "docs/surumler/0.65-test.1.md"
+  },
+  "next_action": "Main remains 0.64 installed: preserve GEL-001 acceptance. On GEL-004 branch verify CI/Android unsigned build, then Codex independent review when quota renews; no merge before owner approval.",
+  "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
+  "governance": {
+    "main_branch_protected": false,
+    "main_branch_protection_status": "github_free_private_unprotected_manual_PR_CI_policy_accepted",
+    "development_target": "personal_Meczup_Atolye_only",
+    "commercial_scope": "documentation_only_until_new_explicit_user_decision",
+    "merge_policy": "independent_branch_PR_tests_and_relevant_user_device_acceptance_before_merge",
+    "note": "GitHub Free: main.protected=false; do not confuse documented PR/CI workflow with enforced GitHub protection; paid plan not required for continued development.",
+    "cost_policy": "no_GitHub_Pro_purchase_now_keep_repo_private"
+  },
+  "installed_verified_release": {
     "version": "0.64-test.1",
     "version_code": 64,
     "application_id": "sanat.meczup.atolye",
@@ -32,35 +96,5 @@
       "physical_full_acceptance": "not run"
     },
     "open_acceptance": "docs/gelistirmeler/GEL-001-064-gercek-kabul.md"
-  },
-  "pointers": {
-    "vision": "docs/PROJE_PUSULASI.md",
-    "architecture": "docs/MIMARI_HARITASI.md",
-    "roadmap": "docs/YOL_HARITASI.md",
-    "release_protocol": "docs/SURUM_VE_DEVIR_PROTOKOLU.md",
-    "versions_index": "docs/surumler/README.md",
-    "developments_index": "docs/gelistirmeler/README.md",
-    "decisions": "docs/KARAR_GUNLUGU.md",
-    "security": "docs/GUVENLIK_VE_DOSYA_HARITASI.md",
-    "previous_handoff": "docs/CODEX_DEVIR.md",
-    "historical_full_handoff": "docs/arsiv/Meczup_Sanat_ve_Atolye_Ayrintili_Devir_2026-11-16.md",
-    "founding_philosophy": "docs/KURULUS_FELSEFESI.md",
-    "inspiration_2026_11_17": "docs/urun/ESIN_KAYNAKLARI_2026-11-17.md",
-    "commercial_product_vision": "docs/urun/TICARI_ATOLYE_VIZYONU.md",
-    "guide_personal_next_release": "docs/gelistirmeler/GEL-002-065-rehber-oda-taslagi.md",
-    "commercial_onboarding_pilot": "docs/gelistirmeler/GEL-003-ticari-karsilama-pilotu.md",
-    "branch_protection_policy": "docs/GIT_DAL_KORUMA_VE_PR_KURALI.md",
-    "commercial_impact_log": "docs/urun/TICARI_URUN_ETKI_GUNLUGU.md"
-  },
-  "next_action": "Complete GEL-001 with safe backup and real Eşik/phone/DOCX/ZIP acceptance; do not assume all modules passed",
-  "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
-  "governance": {
-    "main_branch_protected": false,
-    "main_branch_protection_status": "github_free_private_unprotected_manual_PR_CI_policy_accepted",
-    "development_target": "personal_Meczup_Atolye_only",
-    "commercial_scope": "documentation_only_until_new_explicit_user_decision",
-    "merge_policy": "independent_branch_PR_tests_and_relevant_user_device_acceptance_before_merge",
-    "note": "GitHub Free: main.protected=false; do not confuse documented PR/CI workflow with enforced GitHub protection; paid plan not required for continued development.",
-    "cost_policy": "no_GitHub_Pro_purchase_now_keep_repo_private"
   }
 }
