@@ -255,6 +255,8 @@ def conversation_rows(db, work, room, agent, limit=60):
         if db.execute("SELECT 1 FROM sqlite_master WHERE name='agent_context_snapshots'").fetchone():
             import agent_specialization
             turn['contexts'] = agent_specialization.snapshots(db, 'conversation', turn['id'])
+        import agent_skills
+        turn['skills'] = agent_skills.conversation_snapshot(db, turn['id'])
     return turns
 
 
@@ -319,6 +321,8 @@ def chat_context(db, data, root, load_methods=None):
                 if rule['id'] not in {item['id'] for item in relevant}:
                     relevant.append(rule)
     history = conversation_rows(db, work, room, agent, 6) if include_history else []
+    import agent_skills
+    selected_skills = agent_skills.for_chat(db, work, room, agent, data.get('skill_ids', []))
     prompt = (
         'Türkçe yanıt ver. Önerini hazırlarken yeni mesajla ilgili Karar, Yöntem ve Ajan notu '
         'kayıtlarındaki çalışma tercihlerini ve onaylı ajan yöntemlerini uygula. '
@@ -338,10 +342,12 @@ def chat_context(db, data, root, load_methods=None):
                        for index, item in enumerate(relevant, 1)],
             'önceki_sohbet': [{'soru': turn['message'][:1000], 'yanıt': [
                 {**reply, 'text': reply['text'][:1200]} for reply in turn['replies']]} for turn in history],
-            'seçilen_dosya_kesitleri': text_assets, 'yeni_mesaj': message
+            'seçilen_dosya_kesitleri': text_assets, 'yeni_mesaj': message,
+            **({'seçilen_beceriler': selected_skills} if selected_skills else {})
         }, ensure_ascii=False, indent=1)
     )
     counts = {'memory_count': len(relevant), 'history_count': len(history), 'asset_count': len(text_assets),
+              'skill_count': len(selected_skills), 'skills': selected_skills,
               'specializations': specializations, 'methods': methods,
               'job': job if agent else '',
               'files': [{key:value for key,value in item.items() if key != 'text'} for item in text_assets]}
@@ -385,6 +391,8 @@ def save_turn(db, context, answers):
             for item in memories]
     db.execute('INSERT INTO conversation VALUES (?,?,?,?,?,?,?,?)',
                (turn, work, room, agent, message, json.dumps(answers), json.dumps(refs), stamp()))
+    import agent_skills
+    agent_skills.record_conversation(db, turn, work, room, agent, context[6].get('skills', []))
     import agent_specialization
     selected = context[6].get('specializations', {})
     if room == 'Kurgu' and not selected and context[6]['files']:
