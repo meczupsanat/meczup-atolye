@@ -89,6 +89,7 @@ STUDIO_GET.add('/api/firsat-kampanya')
 STUDIO_GET.add('/api/ajan-uzmanlasma')
 STUDIO_GET.add('/api/ajan-becerileri')
 STUDIO_POST.add('/api/ajan-beceri-karar')
+STUDIO_POST.update(('/api/ajan-beceri-oner', '/api/ajan-beceri-onay'))
 STUDIO_POST.update(('/api/muzik-onizle', '/api/muzik-kurtar', '/api/uretim-sonuc-bagla'))
 STUDIO_POST.update(('/api/firsat-gorev', '/api/kampanya-brief', '/api/kampanya-sonuc'))
 STUDIO_POST.update(('/api/ajan-uzmanlasma-oner', '/api/ajan-uzmanlasma-onay', '/api/gorev-onizle'))
@@ -1123,6 +1124,10 @@ class Handler(BaseHTTPRequestHandler):
                 return agent_specialization.approve(db, data)
             if path == '/api/ajan-beceri-karar':
                 return agent_skills.decide(db, data)
+            if path == '/api/ajan-beceri-oner':
+                return agent_skills.propose(db, data)
+            if path == '/api/ajan-beceri-onay':
+                return agent_skills.approve_proposal(db, data)
             if path == '/api/gorev-onizle':
                 work = studio.field(data, 'work', 32)
                 studio.work_row(db, work)
