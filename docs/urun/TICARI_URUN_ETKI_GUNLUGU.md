@@ -36,3 +36,9 @@ Bugün çalıştırdığımız ürün **kişisel Meczup Atölye'dir**. Her yeni 
 - **Ticari hipotez:** Kullanıcının adıyla açılan tanışma, ileride bağımsız kullanıcıların kendine göre Atölye kurmasını sağlayabilir.
 - **Farklar/engeller:** İlk kullanıcı davranışı, veri izolasyonu, sınırlandırılmış genel rehber hafızası, fiyatlandırma ve kapasite maliyeti ayrı araştırılacak.
 - **Ticari kod durumu:** YAPILMADI. Bu kayıt gelecek ürün tasarımını canlı tutar, uygulama aşaması açmaz.
+
+### 2026-11-18 — GEL-004, ajan beceri kataloğu (kişisel 0.65-test.1 kaynak adayı)
+- **Kişisel gerçek durum:** Ayrı dalda paketli ve yalnız **instruction-only** yeni beceriler, kullanıcı tarafından önerilip onaylanan yeni talimatlar, sürüm/SHA ile eski işin kaydı, eser/ajan kısıtları ve UI geliştirildi. [GEL-004](../gelistirmeler/GEL-004-agent-skills.md), taslak PR #19. Gerçek MatePad kabulü yok; otomatik test ve Android unsigned derleme ayrı.
+- **Ticari olası değer (hipotez):** Farklı yaratıcı kullanıcının kendi uzmanına iş yöntemi oluşturması; taşınabilir talimat katalogları. **Ürün-pazar uyumu kanıtlanmadı.**
+- **Ticari engeller:** Çok kullanıcılı veri izolasyonu, tarafsız izin/hukuk/telif, skill üreticisi güven modeli ve işletim maliyetleri ayrı çözülmeli.
+- **Ticari kod durumu:** YAPILMADI. Bu kod yalnız kişisel Atölye içindir; ticari çok kullanıcı, ödeme, üyelik, hosting veya otomatik skill mağazası açılmadı.
