@@ -61,6 +61,12 @@
 **Güvenlik:** Çıkarım onay sayılmaz; eski eserlerin erişimi değiştirilmez; özel veriler/hesaplar GitHub'a veya dış modellere otomatik gönderilmez.  
 **Kaynak:** [Esin kaynakları](urun/ESIN_KAYNAKLARI_2026-11-17.md), [ürün vizyonu](urun/TICARI_ATOLYE_VIZYONU.md).
 
+## ADR-011 — 2026-11-17 — Rehber, var olan Meczup ve Tasarı'nın üzerine kurulmalıdır
+**Durum:** Kullanıcının mevcut uygulama tasarımını hatırlatmasıyla düzeltilmiş proje kararı.  
+**Karar:** Fikir geliştirme ve projelendirme için zaten **Tasarı Odası (Proje Yürütücüsü + Araştırmacı)**, görev/uzman yönlendirmesi ve onay için **Meczup** bulunur. GEL-002 bu işlevleri ikinci defa inşa etmeyecek; yalnız kanıtlanmış kullanıcı-deneyimi boşluklarına odaklanacak: kişiselleştirilmiş ilk tanışma, ihtiyaç çıkarımının mevcut odalara bağlanması, sürümlü/onaylı oda düzeni önerisi ve kolay erişim.  
+**Kanıt:** `tablet/sunucu/atolye.py` (`task_roles`, `new_task`), `tablet/sunucu/company_ops.py` (`assignment`), `tablet/sunucu/workspace_tools.py` (`ROOMS`, `conversation`, `memory`), `tablet/sunucu/web/atolye.js`.  
+**Sınır:** Mevcut sohbetin eser+oda kapsamlı oluşu ile “tüm Atölye'yi tanıyan otomatik rehber” aynı başarı kanıtı değildir; eksik olanı testle ayır. ADR-010'daki rehber = Meczup koordinasyonu ilkesi korunur, uygulama kapsamı netleşir.
+
 ## Yeni karar şablonu
 ```md
 ## ADR-0XX — YYYY-AA-GG — Başlık

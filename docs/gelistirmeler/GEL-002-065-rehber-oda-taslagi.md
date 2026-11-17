@@ -6,8 +6,25 @@
 **Başlangıç:** `main` 0.64-test.1, uygulama kod SHA `0ceb0d018fae18cf555b9bcf6f79beab583ce8c6`  
 **Ürün kararı:** [Ticari Atölye vizyonu](../urun/TICARI_ATOLYE_VIZYONU.md) ve [esin kaynakları](../urun/ESIN_KAYNAKLARI_2026-11-17.md).
 
+## Kritik tasarım düzeltmesi — önce mevcut Meczup ve Tasarı'yı kullan (17 Kasım 2026)
+
+**Kullanıcı geri bildirimi:** “Bizim Meczup hâlihazırda bu yapıda değil mi? Bizim Atölye'de Tasarı Odası var; kurma amacımız yeni fikirler geliştirmek ve bunları projelendirmek.” **Haklı:** Yeni `Rehber`i ikinci bir bağımsız koordinatör, “fikir geliştirme ajanı” veya Tasarı'nın rakibi olarak kurma. Mevcut **Meczup görev koordinasyonu** ve **Tasarı Odası / Proje Yürütücüsü / Araştırmacı** esas çekirdektir. 0.65 için gerekli çalışma **mevcut işlevin korunup kullanıcıya daha doğal, yapılandırılabilir bir ilk tanışma/oda önerisi olarak sunulması**dır.
+
+**Kod incelemesiyle kanıtlanan mevcut özellikler:**
+- `tablet/sunucu/atolye.py`: `task_roles()`, `task_target()`, `new_task()`; `route='meczup'` ile uzman seçimi, görevin oluşturulması, `task_steps` ve Meczup'a dönen **onay kartı**. `task_roles()` genel talepleri varsayılan `Tasarı`ya yöneltebilir. Meczup bir “sadece oda butonu” değildir.
+- `tablet/sunucu/company_ops.py`: `assignment()` görev metninden oda seçer; uygun sinyal bulunmadığında ve izin varsa `Tasarı`yı kullanır; tercihen `Proje Yürütücüsü`ne yönlendirebilir. Bu mevcut işlevi kopyalama.
+- `tablet/sunucu/workspace_tools.py`: `ROOMS['Tasarı'] = ('Proje Yürütücüsü','Araştırmacı')`; eser ve oda kapsamlı `conversation`, `memory`, `chat_context()` ve `save_memory()` zaten var.
+- `tablet/sunucu/web/atolye.js`: “Meczup” ortak çalışma masası; “Tasarı Odası” fikir/öncelik/haftalık iş planı; görev formu `route:'meczup'` ile mevcut Meczup görev sistemine bağlanır.
+
+**Mevcut sistemle karıştırılmaması gereken gelişim alanları:**
+- `/api/sohbet` bugün **eser+oda kapsamındaki tartışma** ve hafıza bağlamı sunar; sohbetin kendisi `/api/gorev` çağrısı yapan kalıcı, otomatik bir genel asistan değildir.
+- Kullanıcının hedeflerinden çıkardığı **onay bekleyen Atölye-çapında oda profili** ve **ilk tanışma/kişiselleştirme** henüz ayrı uçtan uca davranış olarak doğrulanmış değildir.
+- “Fikir tasarlama ve projelendirme” zaten Tasarı'nın rolüdür; yeni sürüm buna ayrı fikir odası/ajan eklememeli. Rehber yalnız **mevcut Meczup ve Tasarı'ya erişimi kolaylaştırmalı**.
+
+**Uygulamaya başlamadan önce zorunlu ilk iş:** Codex mevcut Meczup'un görev atama, onay kartı, Tasarı'ya yönlendirme, sohbet/hafıza ve oda düzenleme akışlarını **birim + API + gerçek UI ile envanterleyip kısa ölçüm** çıkarsın. Eksikliği kanıtlanmayan davranışı tekrar yazmasın; değişikliği mümkün olduğunca UI ve küçük bir kayıt/öneri katmanıyla sınırlasın.
+
 ## Kullanıcı ihtiyacı
-Kendi Atölyesinde Meczup yalnızca odaya geçiş/durum kartı değil, sürekli erişilebilir bir **kişisel rehber ve koordinatör** olmalı. Kullanıcının söylediklerinden *öneri* çıkarmalı, bunları kullanıcıya sormalı, uygun odalar ve çalışma düzenini tek bir ekranda göstermeli. Kullanıcı onay verirse kaydetmeli; daha sonra isterse güncelleyebilmeli. Var olan 0.64 eserlerini ve dosyalarını kaybetmemeli.
+Kendi Atölyesinde **zaten koordinasyon görevleri bulunan Meczup**, yeniden yazılmadan sürekli erişilebilir bir **kişisel rehber yüzüyle** kullanılabilmeli. Kullanıcının söylediklerinden *öneri* çıkarmalı, bunları kullanıcıya sormalı, uygun odalar ve çalışma düzenini tek bir ekranda göstermeli. Kullanıcı onay verirse kaydetmeli; daha sonra isterse güncelleyebilmeli. Var olan 0.64 eserlerini ve dosyalarını kaybetmemeli.
 
 **Ürün sınırı:** Kişisel Atölye kurulu olduğu için yeniden kurulum/ilk tanışma zorunlu değil. Kullanıcı mevcut eserlere her zamanki gibi ulaşır. Önceki 0.64 kabulü korunur. **Bir taslak = çalışan ticari SaaS değil.**
 
@@ -23,7 +40,7 @@ Kendi Atölyesinde Meczup yalnızca odaya geçiş/durum kartı değil, sürekli 
 | `tablet/test/` | `test_project_center.py` ve diğer regresyonlar; önceki kaynakta 152 test |
 | `tablet/app/build.gradle` | Güncel `versionCode 64`, `versionName 0.64-test.1`; artış yalnız doğrulanan yeni APK adayında |
 
-**Eksik:** Kullanıcının genel hedeflerinden oluşturulan uygulama kapsamlı rehber profili; ayrı onaylanabilir oda taslağı; sürümlü kişisel Atölye yapılandırması; tek rehber üzerinden mevcut Meczup koordinasyonuna bağlanan kullanıcı deneyimi. Bu eksikleri “var” diye gösterme.
+**Mevcut olan:** Meczup görev/oda yönlendirmesi, Tasarı fikir/planlama rolleri, eser-oda sohbet ve hafızası, ayrı onaylar. **Eksik/ayrıca doğrulanacak:** İlk tanışmadan Atölye-çapında sürümlü oda düzeni taslağı çıkarma, rehberin kullanıcının tüm çalışmalarına erişimini izinli ve anlaşılır yapma, eski kullanıcıya isteğe bağlı kişiselleştirme ekranı. Mevcut işlevleri tekrar kodlama.
 
 ## Tasarım ilkeleri — somut sıralama
 
@@ -90,4 +107,4 @@ Ayrı `tablet/test/test_guide_workspace.py` regresyon dosyası yaz. Var olan `te
 - Kullanıcı profilini GitHub'a koyma; sentetik örnekler test fixture olarak kabul edilebilir.
 
 ## Devir / sıradaki tek kodlama adımı
-Codex, bu dosyayı, `docs/urun/ESIN_KAYNAKLARI_2026-11-17.md`, `docs/urun/TICARI_ATOLYE_VIZYONU.md`, `project-state.json`, `AGENTS.md` ve gerçek yukarıdaki kaynakları okuyacak. **GEL-001'in canlı cihaz kabulünü tamamlanmış varsaymadan**, ayrı `feature/GEL-002-rehber` dalında önce test + kalıcı teklif/sürüm verisi + zararsız onaylı oda taslağı çekirdeğini kodlayacak. İlk aşamada sıfırdan ticari hesap/abonelik sistemi kurmayacak. Çalışma tamamlanınca PR/test/cihaz gereksinimini buraya kaydedecek.
+Codex **önce mevcut Meczup/Tasarı yeteneklerinin uçtan uca envanterini çıkarıp eksikliği testle doğrulayacak; mevcut görev ve fikir-işleme akışını yeniden yazmayacak**. Ardından bu dosyayı, `docs/urun/ESIN_KAYNAKLARI_2026-11-17.md`, `docs/urun/TICARI_ATOLYE_VIZYONU.md`, `project-state.json`, `AGENTS.md` ve gerçek yukarıdaki kaynakları okuyacak. **GEL-001'in canlı cihaz kabulünü tamamlanmış varsaymadan**, ayrı `feature/GEL-002-rehber` dalında önce test + kalıcı teklif/sürüm verisi + zararsız onaylı oda taslağı çekirdeğini kodlayacak. İlk aşamada sıfırdan ticari hesap/abonelik sistemi kurmayacak. Çalışma tamamlanınca PR/test/cihaz gereksinimini buraya kaydedecek.

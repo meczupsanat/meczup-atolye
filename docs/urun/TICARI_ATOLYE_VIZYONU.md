@@ -19,6 +19,9 @@
 
 İlk görüşmede kimlik, gelir veya özel hayat bilgisi gerekmemelidir. Kullanıcı isterse doğrudan hazır ve sade Atölye'yi kullanmaya başlayabilmelidir. Tanışma tahmini **soru sayısı ile değil**, kullanıcı işi tanımlanacak kadar veri ve açık onayla biter.
 
+## Önceden var olan temeli yeniden kurma
+Bu ürün vizyonu Atölye'ye ilk kez fikir geliştirme veya koordinasyon getirmiyor. **Meczup'un mevcut görev yönlendirmesi, uzmanların katkısını toplaması ve onay sunması; Tasarı Odası'nın Proje Yürütücüsü ve Araştırmacı rolleriyle yeni fikirleri incelemesi ve planlaması 0.64 kaynak tabanında zaten vardır.** Ticari fikirle doğan yeni ihtiyaç, bunları **kişisel bir tanışma, oda önizlemesi ve sürümlü kurulum deneyimi** üzerinden ulaşılabilir kılmaktır. GEL-002'de önce var olanı doğrula, sonra yalnız kanıtlı boşlukları kapat.
+
 ## 2. Tek rehber, iki işlev
 
 **İlişki ve tanıma yüzü:** Kullanıcıya hitap, çalışma hedeflerini öğrenme, doğrulanabilir tercih/hafıza kartı, yanlış anladığında düzeltme. Bir insan arkadaşla eşdeğer duygusal ilişki veya insan kimliği iddiası yok.
