@@ -56,10 +56,11 @@
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,
-    "main_branch_protection_status": "blocked_private_repository_requires_GitHub_Pro_or_eligible_plan_and_manual_admin_configuration",
+    "main_branch_protection_status": "github_free_private_unprotected_manual_PR_CI_policy_accepted",
     "development_target": "personal_Meczup_Atolye_only",
     "commercial_scope": "documentation_only_until_new_explicit_user_decision",
     "merge_policy": "independent_branch_PR_tests_and_relevant_user_device_acceptance_before_merge",
-    "note": "Policy is not technical enforcement until GitHub main protection enabled; record verification before changing status."
+    "note": "GitHub Free: main.protected=false; do not confuse documented PR/CI workflow with enforced GitHub protection; paid plan not required for continued development.",
+    "cost_policy": "no_GitHub_Pro_purchase_now_keep_repo_private"
   }
 }
