@@ -80,11 +80,22 @@ def main() -> int:
         check(isinstance(version_code, int) and str(version_code) in record, "release record contains version code")
         signed = current.get("signed_package", {})
         signed_sha = signed.get("sha256")
-        check(isinstance(signed_sha, str) and bool(re.fullmatch(r"[a-f0-9]{64}", signed_sha)),
-              "signed APK SHA-256 is correctly formatted")
-        check(isinstance(signed_sha, str) and signed_sha in record, "release record contains signed APK SHA-256")
-    source_sha = current.get("source_application_commit", "")
-    check(isinstance(source_sha, str) and bool(re.fullmatch(r"[a-f0-9]{40}", source_sha)), "source commit is full SHA")
+        if current.get("status") == "unsigned_candidate":
+            check(signed_sha is None, "unsigned candidate does not claim to have a signed APK")
+            check("not signed" in record.lower() or "imzalanmadı" in record.lower(),
+                  "candidate release record explicitly states unsigned status")
+        else:
+            check(isinstance(signed_sha, str) and bool(re.fullmatch(r"[a-f0-9]{64}", signed_sha)),
+                  "signed APK SHA-256 is correctly formatted")
+            check(isinstance(signed_sha, str) and signed_sha in record, "release record contains signed APK SHA-256")
+    source_sha = current.get("source_application_commit")
+    if current.get("status") == "unsigned_candidate":
+        base = current.get("base_source_commit")
+        check(source_sha is None and isinstance(base, str) and bool(re.fullmatch(r"[a-f0-9]{40}", base)),
+              "unsigned candidate has traceable base and CI determines exact source SHA")
+    else:
+        check(isinstance(source_sha, str) and bool(re.fullmatch(r"[a-f0-9]{40}", source_sha)),
+              "source commit is full SHA")
     check(file_exists(current.get("open_acceptance", "")), "next acceptance task has a file")
     check(bool(state.get("next_action")), "one concrete next action is defined")
 
