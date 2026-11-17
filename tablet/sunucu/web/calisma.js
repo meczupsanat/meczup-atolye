@@ -297,6 +297,39 @@ async function showAgentSpecialization(work, agent = 'Video Kurgucusu', job = ''
   for (const item of state.rule_proposals) panel.append(specializationApproval(item,'rule',refresh));
 }
 
+async function showAgentSkills(work, room, agent, job = null) {
+  const scope = {work:work.id, room, agent};
+  const data = await api(queryPath('/api/ajan-becerileri', scope));
+  const panel = studioSection('Ajan becerileri · ' + agent);
+  panel.append(studioButton('Sohbete dön', () => showConversation(room, agent, work.id, job)),
+    element('p', 'Beceriler, yalnız seçili eser ve ajana ilişkin onaylı çalışma talimatlarıdır. Yeni araç, ağ bağlantısı, ödeme veya yayın yetkisi vermez. Onaydan sonra sohbet gönderiminde ayrıca seçmen gerekir.'));
+  if (!data.skills.length) panel.append(element('p', 'Bu ajan için paketlenmiş beceri henüz bulunmuyor.'));
+  for (const skill of data.skills) {
+    const details = companyDetails(skill.name + ' · v' + skill.version + (skill.enabled ? ' · izinli' : ' · izin kapalı'));
+    details.open = true;
+    details.append(element('p', skill.description),
+      element('p', 'Sadece talimat · araç çalıştırma yok · SHA-256 ' + skill.sha256),
+      element('p', 'Kapsam: ' + work.title + ' / ' + room + ' / ' + agent),
+      element('pre', skill.instructions, 'studio-preview'));
+    if (skill.stale) details.append(element('p','Beceri paketi değişti; eski izin kullanılamaz. Yeni içeriği tekrar incele.'));
+    const confirmed = studioControl('input',{type:'checkbox',required:true});
+    const changed = studioForm(skill.enabled ? 'Bu eser için izni kapat' : 'Bu eser için izin ver',async()=>{
+      await api('/api/ajan-beceri-karar', {...scope,skill_id:skill.id,
+        sha256:skill.sha256,enabled:!skill.enabled,confirmed:confirmed.checked});
+      await showAgentSkills(work,room,agent,job);
+    });
+    changed.form.append(studioField('İçeriği ve kullanım sınırını okudum',confirmed),changed.action);
+    details.append(changed.form);
+    panel.append(details);
+  }
+  const history = companyDetails('Beceri kararları geçmişi');
+  for (const item of data.history) history.append(element('p',
+    studioDate(item.created) + ' · ' + item.skill + ' · ' + (item.enabled ? 'İzin verildi' : 'İzin kapatıldı') +
+    ' · SHA-256 ' + item.sha256.slice(0,16)));
+  if (!data.history.length) history.append(element('p','Henüz beceri kararı yok.'));
+  panel.append(history);
+}
+
 async function showConversation(room, agent = '', selectedWork = '', job = null, seed = '') {
   const data = await api('/api/eserler');
   const title = agent || roomNames[room];
@@ -318,8 +351,9 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   const scope = {work:project.value, room, agent};
   if (job) scope.job = job.id;
   const draftKey = JSON.stringify([room, agent, scope.work, job?.id || '']);
-  const [state, {assets}] = await Promise.all([
-    api(queryPath('/api/sohbet', scope)), api(queryPath('/api/eser', {work:scope.work}))
+  const [state, {assets}, skillCatalog] = await Promise.all([
+    api(queryPath('/api/sohbet', scope)), api(queryPath('/api/eser', {work:scope.work})),
+    agent ? api(queryPath('/api/ajan-becerileri',scope)) : Promise.resolve({skills:[]})
   ]);
   if (!panel.isConnected || panel.hidden || !byId('desk-dialog').open) return;
   try { localStorage.setItem('meczup-chat-work-' + scopeKey, scope.work); } catch {}
@@ -332,6 +366,8 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   const settingsBody = element('div', '', 'chat-menu-body');
   if (room === 'Kurgu' && agent) settingsBody.append(studioButton('Ajan iş tanımı ve kurallar', () =>
     showAgentSpecialization(works.find(work => work.id === scope.work), agent, job?.id || '')));
+  if (agent) settingsBody.append(studioButton('Ajanın beceri kataloğu ve izinleri', () =>
+    showAgentSkills(works.find(work => work.id === scope.work), room, agent, job)));
   settings.append(settingsLabel, settingsBody);
   const header = element('header', '', 'chat-header');
   const identity = element('div');
@@ -400,6 +436,12 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
       card.append(references);
     }
     if (turn.contexts?.length) card.append(specializationSummary(turn.contexts));
+    if (turn.skills?.length) {
+      const used = companyDetails('Bu konuşmada kullanılan onaylı beceriler');
+      turn.skills.forEach(skill => used.append(element('p',
+        skill.name + ' · v' + skill.version + ' · SHA-256 ' + skill.sha256.slice(0,16))));
+      card.append(used);
+    }
     const menu = element('details', '', 'chat-turn-menu');
     const menuLabel = element('summary', '⋯');
     menuLabel.setAttribute('aria-label', 'Yanıt seçenekleri');
@@ -495,6 +537,15 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   };
   context.append(checkboxLabel('Hafıza kayıtlarını ve ajan yöntemini ekle', memoryCheck),
     checkboxLabel('Son sohbet mesajlarını ekle', historyCheck));
+  const skillChecks = [];
+  for (const skill of skillCatalog.skills.filter(item => item.enabled)) {
+    const check = studioControl('input',{type:'checkbox',value:skill.id});
+    check.checked = (chatDrafts.get(draftKey)?.skill_ids || []).includes(skill.id);
+    skillChecks.push(check);
+    context.append(checkboxLabel('Beceri: ' + skill.name + ' (v' + skill.version + ')', check));
+  }
+  if (skillCatalog.skills.length && !skillChecks.length) context.append(
+    element('p','Bu ajan için izin verilmiş beceri yok. Sohbet ayarlarından beceri kataloğunu açıp içeriği inceleyerek izin verebilirsin.'));
   const textAssets = assets.filter(item => !item.url && /\.(txt|md|csv|srt|vtt)$/i.test(item.name));
   if (textAssets.length) {
     const fieldset = element('fieldset', '', 'chat-assets');
@@ -511,11 +562,14 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   const status = element('p', '', 'chat-status');
   status.setAttribute('role', 'status');
   const selectedAssets = () => [...context.querySelectorAll('.chat-assets input:checked')].map(control => control.value);
+  const chosenSkills = () => skillChecks.filter(control => control.checked).map(control => control.value);
   const input = () => ({...scope, message:message.value, mode:mode.value, model:model.value,
     assets:mode.value === 'gemini' ? selectedAssets() : [],
+    skill_ids:mode.value === 'gemini' ? chosenSkills() : [],
     include_memory:mode.value === 'local' || memoryCheck.checked, include_history:historyCheck.checked,
     excluded_memory:mode.value === 'gemini' ? excludedMemory : []});
-  const rememberDraft = () => chatDrafts.set(draftKey, {message:message.value, mode:mode.value, model:model.value});
+  const rememberDraft = () => chatDrafts.set(draftKey, {message:message.value, mode:mode.value,
+    model:model.value, skill_ids:chosenSkills()});
   let reviewVersion = 0;
   let excludedMemory = [];
   const clearReview = () => {
@@ -554,6 +608,7 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     if (review.memory_count) parts.push(review.memory_count + ' hafıza kaydı');
     if (review.history_count) parts.push(review.history_count + ' sohbet turu');
     if (review.asset_count) parts.push(review.asset_count + ' dosya kesiti');
+    if (review.skill_count) parts.push(review.skill_count + ' izinli beceri');
     const records = element('details', '', 'chat-review-records');
     records.append(element('summary', 'Hafıza kayıtlarını düzenle'));
     for (const item of review.memory_items || []) {
