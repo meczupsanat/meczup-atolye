@@ -20,6 +20,9 @@
 - **Eski raporlar/PR'lar:** tarihsel kanıt; son durumu geçersiz kılamaz.
 - **Özel eserlerin aslı, imza ve parolalar:** depoda bulunmaz; eksik girdiler olarak dürüstçe belirtilir.
 
+## Zorunlu yeni çalışma kuralı — ana dal ve iki ürün fikri
+**Kod yalnız kişisel Meczup Atölye için yazılır.** Ticari Atölye `docs/urun/` altında düşünce/hipotez olarak güncel tutulur; ticari geliştirme **şimdilik yasak**, ayrı analiz ve kullanıcı kararı gerek. Her kişisel kod/GEL değişikliğinde [ticari etki günlüğü](urun/TICARI_URUN_ETKI_GUNLUGU.md) güncellenir. `main` için [koruma ve PR şartları](GIT_DAL_KORUMA_VE_PR_KURALI.md) okunur. Son kontrolde GitHub dal koruması henüz aktif değildir; kod yalnız ayrı dal/PR'da kalır, test ve gerçek cihaz/kullanıcı kabulü tamamlanmadan merge edilmez.
+
 ## 17 Kasım 2026 — kişisel Rehber / ticari Atölye tasarımı
 Bu sohbetten çıkan **yeni ürün kararları** için [esin haritasını](urun/ESIN_KAYNAKLARI_2026-11-17.md), [rehberli ticari vizyonu](urun/TICARI_ATOLYE_VIZYONU.md) ve [0.65 kişisel rehber geliştirme dosyasını](gelistirmeler/GEL-002-065-rehber-oda-taslagi.md) oku. Rehber, **Meczup'un koordinasyonunu da üstlenen tek kullanıcı yüzüdür**. Bunlar **gelecek sürüm planlarıdır**; 0.64'te kodlandığı iddia edilmez. Yeni bir araca devredildiğinde `project-state.json`daki güncel cihaz kabulünün ve GEL-001'in önceliğinin üzerine yazma.
 
