@@ -14,7 +14,9 @@
 ## Temel davranış
 - Depodaki `main` son bilinen cihazda açılmış **kaynak referansıdır**; tam kabul düzeyini sürüm kaydından oku.
 - Bir özellik/kusur konuşuluyorsa önce mevcut implementasyon ve testlerine bak; tarihsel PR'ları yeniden uygulama.
-- Yeni işi ayrı `feature/` veya `fix/` dalında, GEL dosyasına bağlı, tekrar edilebilir test ve PR ile ilerlet.
+- Yeni işi ayrı `feature/`, `fix/` veya `docs/` dalında, GEL dosyasına bağlı, tekrar edilebilir test ve PR ile ilerlet. **`main`e hiçbir zaman doğrudan yazma**; [PR / koruma protokolü](docs/GIT_DAL_KORUMA_VE_PR_KURALI.md) ile yönet. Koruma GitHub'da etkin değilse etkinmiş gibi davranma. Testler ve ilgili kullanıcı kabulü bitmeden PR birleştirme.
+- **Kod hedefi yalnız kişisel Atölye.** Ticari sürüm yalnızca belgelenir; açık yeni karar ve ayrı analiz olmadan ticari kod/API/hesap/ödeme/reklam/SaaS geliştirmesi yok.
+- **Her kişisel yeni özellik, düzeltme ve kapsamlı PR'da** [ticari etki günlüğünü](docs/urun/TICARI_URUN_ETKI_GUNLUGU.md) güncelle; ilgiliyse olası uyarlamayı yalnız fikir olarak yaz, ilgisizse “ticari etkisi yok” kaydet.
 - `tablet/app/build.gradle`, `project-state.json` ve yeni `docs/surumler/<sürüm>.md` birbirine uymalı; `python3 scripts/check_project_memory.py` çalıştır.
 - Uygun ortam varsa `cd tablet && PYTHONPATH=sunucu:test python3 -m unittest discover -s test -v` uygula. Testi çalıştırmadıysan başarısını iddia etme.
 - Tek kapsamlı aday ve toplu fiziksel kabul; kullanıcıya gereksiz kurulum ve karar soruları oluşturma.
