@@ -303,7 +303,7 @@ async function showAgentSkills(work, room, agent, job = null) {
   const panel = studioSection('Ajan becerileri · ' + agent);
   panel.append(studioButton('Sohbete dön', () => showConversation(room, agent, work.id, job)),
     element('p', 'Beceriler, yalnız seçili eser ve ajana ilişkin onaylı çalışma talimatlarıdır. Yeni araç, ağ bağlantısı, ödeme veya yayın yetkisi vermez. Onaydan sonra sohbet gönderiminde ayrıca seçmen gerekir.'));
-  if (!data.skills.length) panel.append(element('p', 'Bu ajan için paketlenmiş beceri henüz bulunmuyor.'));
+  if (!data.skills.length) panel.append(element('p', 'Bu ajan için onaylanmış beceri henüz bulunmuyor.'));
   for (const skill of data.skills) {
     const details = companyDetails(skill.name + ' · v' + skill.version + (skill.enabled ? ' · izinli' : ' · izin kapalı'));
     details.open = true;
@@ -321,6 +321,44 @@ async function showAgentSkills(work, room, agent, job = null) {
     changed.form.append(studioField('İçeriği ve kullanım sınırını okudum',confirmed),changed.action);
     details.append(changed.form);
     panel.append(details);
+  }
+  const create = companyDetails('Bu ajana yeni beceri öner');
+  create.append(element('p', 'Yalnız çalışma yöntemi / talimat eklenir. Harici komut, kod, bağlantı veya ücretli işlem otomatik kurulmaz.'));
+  const slug = studioControl('input',{required:true, maxLength:35,
+    placeholder:'orn. kaynak-karsilastir'});
+  const skillName = studioControl('input',{required:true,maxLength:100});
+  const skillDescription = studioControl('textarea',{required:true,rows:2,maxLength:280});
+  const skillInstructions = studioControl('textarea',{required:true,rows:8,maxLength:4000,
+    placeholder:'Ne zaman kullanılacak? Girdiler? Adımlar? Kontrol ve teslim koşulları? Ne yapmamalı?'});
+  const request = studioForm('Yeni beceriyi onaya sun',async()=>{
+    await api('/api/ajan-beceri-oner',{...scope,skill_id:'ozel-'+slug.value.trim(),
+      name:skillName.value,description:skillDescription.value,
+      instructions:skillInstructions.value});
+    await showAgentSkills(work,room,agent,job);
+  });
+  request.form.append(studioField('Beceri kısa kimliği · ozel- ön eki eklenir',slug),
+    studioField('Beceri adı',skillName),studioField('Kısa açıklama',skillDescription),
+    studioField('Yöntem, adımlar ve kabul koşulları',skillInstructions),request.action);
+  create.append(request.form);panel.append(create);
+  for (const draft of data.proposals || []) {
+    const section = companyDetails('Onay bekleyen beceri önerisi · ' + draft.name + ' (' + draft.skill + ')');
+    section.open = true;
+    section.append(element('p','Ajan: ' + agent + ' · Eser: ' + work.title),
+      element('p','Mevcut sürümün talimatı'),
+      element('pre',draft.current?.instructions || 'Bu yeni bir beceri.','studio-preview'),
+      element('p','Önerilen talimat'),
+      element('pre',draft.instructions,'studio-preview'));
+    if (draft.stale) section.append(element('p','Eski sürüm değişmiş. Bu taslağı onaylamak yerine yeni öneri hazırlamalısın.'));
+    else {
+      const okay = studioControl('input',{type:'checkbox',required:true});
+      const approve = studioForm('Beceriyi onayla ve bu eserde etkinleştir', async()=>{
+        await api('/api/ajan-beceri-onay',{id:draft.id,confirmed:okay.checked});
+        await showAgentSkills(work,room,agent,job);
+      });
+      approve.form.append(studioField('Önerilen metni ve izin sınırını onaylıyorum',okay),approve.action);
+      section.append(approve.form);
+    }
+    panel.append(section);
   }
   const history = companyDetails('Beceri kararları geçmişi');
   for (const item of data.history) history.append(element('p',
