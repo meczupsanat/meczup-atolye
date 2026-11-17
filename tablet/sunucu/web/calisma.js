@@ -297,7 +297,7 @@ async function showAgentSpecialization(work, agent = 'Video Kurgucusu', job = ''
   for (const item of state.rule_proposals) panel.append(specializationApproval(item,'rule',refresh));
 }
 
-async function showAgentSkills(work, room, agent, job = null) {
+async function showAgentSkills(work, room, agent, job = null, draftFrom = '') {
   const scope = {work:work.id, room, agent};
   const data = await api(queryPath('/api/ajan-becerileri', scope));
   const panel = studioSection('Ajan becerileri · ' + agent);
@@ -323,12 +323,14 @@ async function showAgentSkills(work, room, agent, job = null) {
     panel.append(details);
   }
   const create = companyDetails('Bu ajana yeni beceri öner');
+  create.open = Boolean(draftFrom);
   create.append(element('p', 'Yalnız çalışma yöntemi / talimat eklenir. Harici komut, kod, bağlantı veya ücretli işlem otomatik kurulmaz.'));
   const slug = studioControl('input',{required:true, maxLength:35,
     placeholder:'orn. kaynak-karsilastir'});
   const skillName = studioControl('input',{required:true,maxLength:100});
   const skillDescription = studioControl('textarea',{required:true,rows:2,maxLength:280});
   const skillInstructions = studioControl('textarea',{required:true,rows:8,maxLength:4000,
+    value:draftFrom.slice(0,4000),
     placeholder:'Ne zaman kullanılacak? Girdiler? Adımlar? Kontrol ve teslim koşulları? Ne yapmamalı?'});
   const request = studioForm('Yeni beceriyi onaya sun',async()=>{
     await api('/api/ajan-beceri-oner',{...scope,skill_id:'ozel-'+slug.value.trim(),
@@ -486,6 +488,9 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     const actions = element('div', '', 'studio-row');
     if (room === 'Kurgu' && agent) actions.append(studioButton('Düzeltmeyi kurala dönüştür', () =>
       showAgentSpecialization(works.find(work => work.id === scope.work), agent, job?.id || '', turn.message)));
+    if (agent) actions.append(studioButton('Yanıttan beceri taslağı çıkar', () =>
+      showAgentSkills(works.find(work => work.id === scope.work), room, agent, job,
+        turn.replies.map(reply => reply.text).join('\n\n'))));
     actions.append(studioButton('Kararı kaydet', () => {
       settings.open = true;
       writeMemory(null, turn.id, turn.replies.map(reply => reply.text).join('\n\n'), 'Karar');
