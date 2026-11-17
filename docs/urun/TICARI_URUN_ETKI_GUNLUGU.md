@@ -36,3 +36,10 @@ Bugün çalıştırdığımız ürün **kişisel Meczup Atölye'dir**. Her yeni 
 - **Ticari hipotez:** Kullanıcının adıyla açılan tanışma, ileride bağımsız kullanıcıların kendine göre Atölye kurmasını sağlayabilir.
 - **Farklar/engeller:** İlk kullanıcı davranışı, veri izolasyonu, sınırlandırılmış genel rehber hafızası, fiyatlandırma ve kapasite maliyeti ayrı araştırılacak.
 - **Ticari kod durumu:** YAPILMADI. Bu kayıt gelecek ürün tasarımını canlı tutar, uygulama aşaması açmaz.
+
+
+### 2026-11-18 — Dış esin atlası, kişisel Atölye araştırması (kod yok)
+- **Kişisel durum:** GitHub üzerindeki [esin atlası](ESIN_ATLASI_ILK_TARAMA_2026-11-18.md) Meczup/Tasarı'nın mevcut yönlendirme, hafıza, kaynaklı araştırma, sürümlü onay ve yaratıcı üretim alanlarında örnekleri inceler. Bu bir **araştırma seçkisidir**, özellik, APK, entegrasyon veya cihaz kabulü değil.
+- **Ticari olası değer:** Kaynaktan küçük fikir çıkarma, kaynak/karar kanıtı ve güvenli iş devri başka kullanıcılar için de yararlı olabilir; kanıtlanmış müşteri değeri değildir.
+- **Farklar/engeller:** Kullanıcı izolasyonu, medya/telif, kaynak erişimi ve maliyet koşulları gelecekte ayrıca araştırılmalı. Bugün yalnız kişisel uygulamaya odaklanılır.
+- **Ticari kod durumu:** YAPILMADI. Yeni ticari görev/ödeme/üyelik geliştirmesi açılmadı.
