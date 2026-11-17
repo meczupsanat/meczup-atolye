@@ -84,6 +84,13 @@
 **Sınır:** İş akışı kuralı GitHub'ın teknik write/force push korumasının yerini tam olarak tutmaz; çalışan kaynak ve yedek güvenliğine özen gösterilir.  
 **Kanıt / prosedür:** [GitHub Free'de çalışma standardı](GIT_DAL_KORUMA_VE_PR_KURALI.md).
 
+## ADR-015 — 2026-11-18 — Ajan yeteneklerini çoğalt, ajanları kopyalama; kullanıcı onaylı beceri sürümleri
+**Durum:** Kullanıcı tarafından geliştirmeye alınması açıkça istendi, ayrı dalda uygulandı; Codex incelemesi, unsigned build ve gerçek cihaz kabulü bekliyor.  
+**Karar:** Mevcut Meczup/Tasarı, oda/ajan kimliği, prompt/yöntem, hafıza ve uzmanlaşma altyapısı korunur. `SKILL.md` tarzı **beceriler**, ihtiyaçta seçilen, iş akışı talimatlarıdır; varsayılan olarak açılmaz. Paketli beceriler ve esere/ajana özel kullanıcı önerisi→fark→onay→sürüm zinciri vardır. Eski görev/konuşma snapshot'u değişmez.  
+**Sınır:** Beceri talimatı **çalıştırılabilir kod, ağ/araç yetkisi, para harcama, yayın veya kimlik bilgisi erişimi değildir**. Harici kaynaklar güvenilir sistem talimatı sayılamaz. Dış skill kurma/otomatik çalıştırma ayrı güvenlik denetimi ve izin gerektirir.  
+**Kişisel öncelik:** `GEL-004` [taslak PR #19](https://github.com/meczupsanat/meczup-atolye/pull/19) ve 0.65-test.1 kaynak adayı; `GEL-001` P0 ve `GEL-002` kişisel rehber ayrı.  
+**Birleştirme:** Kod ana dalda değil; Codex erişimi açıldığında bağımsız inceleme ve düzeltme, sonra kullanıcı kararı; teknik GitHub branch protection hâlen yok.
+
 ## Yeni karar şablonu
 ```md
 ## ADR-0XX — YYYY-AA-GG — Başlık
