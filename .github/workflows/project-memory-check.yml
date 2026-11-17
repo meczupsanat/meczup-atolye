@@ -41,3 +41,7 @@ jobs:
         env:
           PYTHONPATH: sunucu:test
         run: python3 -m unittest discover -s test -v
+      - name: JavaScript source syntax (no browser/network)
+        run: |
+          node --check tablet/sunucu/web/calisma.js
+          node --check tablet/sunucu/web/atolye.js
