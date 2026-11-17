@@ -19,7 +19,7 @@ class AgentSkillsTest(unittest.TestCase):
         self.addCleanup(self.fx.doCleanups)
         self.api, self.reject, self.work = self.fx.api, self.fx.rejected, self.fx.work
         self.music = {'work':self.work,'room':'Müzisyen','agent':'Müzisyen'}
-        self.tasari_work = self.api('/api/eser',{'title':'Kaynak araştırması','kind':'Yazı',
+        self.tasari_work = self.api('/api/eser',{'title':'Kaynak araştırması','kind':'Araştırma',
                                                 'rooms':['Tasarı']})['id']
         self.tasari = {'work':self.tasari_work,'room':'Tasarı','agent':'Araştırmacı'}
 
@@ -98,7 +98,7 @@ class AgentSkillsTest(unittest.TestCase):
         self.reject('/api/ajan-beceri-karar',{**self.music,'skill_id':'kaynak-incele',
                                               'sha256':agent_skills.definition('kaynak-incele')['sha256'],
                                               'enabled':True,'confirmed':True})
-        other = self.api('/api/eser',{'title':'Başka tasarı','kind':'Yazı','rooms':['Tasarı']})['id']
+        other = self.api('/api/eser',{'title':'Başka tasarı','kind':'Araştırma','rooms':['Tasarı']})['id']
         self.reject('/api/sohbet',{**self.tasari,'work':other,'message':'Araştır','mode':'local',
                                    'skill_ids':['kaynak-incele']})
         self.reject('/api/sohbet',{**self.tasari,'message':'Araştır','mode':'local',
