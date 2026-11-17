@@ -1,6 +1,6 @@
 # Meczup Atölye — kişisel rehberli, ihtiyaca göre şekillenen ürün
 
-**Aşama:** Ürün hipotezi ve onaylanmış deneyim ilkeleri; **ticari sürüm kodlandı/çıktı/pazar doğrulandı demek değildir**.  
+**Aşama:** **YALNIZ TİCARİ PROJE/TASARIM BELGESİ — TİCARİ KODLAMA İZNİ YOK.** Kullanıcı 17 Kasım 2026'da bütün kodlamanın yalnız kendi Atölyesi için yapılmasını, ticari düşüncenin ise her yenilikte yalnızca [etki günlüğüyle](TICARI_URUN_ETKI_GUNLUGU.md) güncellenmesini kararlaştırdı. Ticari kod/ürün/pazar testi, ileride ayrı analiz ve açık karar verilene kadar başlamaz.  
 **Kişisel çalışan taban:** 0.64-test.1 — kaynak, cihaz ve kabul için kök `project-state.json`.  
 **Ürün vaadi adayı:** **“Sen anlat, Atölyen sana göre şekillensin.”**
 
@@ -60,11 +60,13 @@ Böylece **kişisel Atölye, gelecekteki ticari sürüme ilham verir; ticari den
 
 **Gelir yolları hipotezi:** abonelik, yıllık/lisans, ücretsiz + ücretli paket; reklam yalnız kullanıcı güveni, kullanım maliyeti ve deneyim verileriyle tekrar değerlendirilir. Gelir veya “pasif” getiri garantisi verilmez. Geliştirme, müşteri desteği ve sağlayıcı maliyetleri hesaba katılır.
 
-## 6. Mimari evreler
+## 6. Gelecek için mimari senaryolar — henüz uygulama planı değil
+Aşağıdaki aşamalar bir iş programı değildir. Kullanıcının yeni onayı ve önce piyasa/teknik/gizlilik analizi olmadan ticari sürüm için kod yazılmayacaktır.
+
 
 1. **GEL-002 / kişisel tek çalışma alanı:** Mevcut yerel SQLite, oda kataloğu, görev/memory yapısı üzerinde sürümlü, geri alınabilir rehber önerisi. Kullanıcı onayı; isteğe bağlı ve kesintisiz.
-2. **GEL-003 / ayrı ticari pilot:** Yeni/anonim kullanıcı için adla başlayabilen sohbet, veri sınırları, çalışan oda kataloğu, onaylanmış oluşturma. Gerekirse web prototipi; kişisel sunucu kullanıcıya açık SaaS diye sunulmaz.
-3. **Pilot kanıtından sonra:** hesap/kimlik doğrulama, çok kiracılı veri ayrımı, yedek/silme/taşıma, sunucu maliyeti ve ölçek, ticari hukuk/telif, ödeme ve destek; ancak gereksinim ve tehdit modeli sonrası.
+2. **GEL-003 / gelecekte değerlendirmeye açık ticari senaryo:** Yeni/anonim kullanıcı için adla başlayabilen sohbet, veri sınırları, çalışan oda kataloğu, onaylanmış oluşturma. Gerekirse web prototipi; kişisel sunucu kullanıcıya açık SaaS diye sunulmaz.
+3. **İleride analiz ve ayrı karar sonrasında:** hesap/kimlik doğrulama, çok kiracılı veri ayrımı, yedek/silme/taşıma, sunucu maliyeti ve ölçek, ticari hukuk/telif, ödeme ve destek; ancak gereksinim ve tehdit modeli sonrası.
 
 ## Korunan ilkeler
 
@@ -74,5 +76,7 @@ Böylece **kişisel Atölye, gelecekteki ticari sürüme ilham verir; ticari den
 - Onaylanmamış taslak oda oluşturmaz, eseri değiştirmez, para harcamaz, yayın yapmaz.
 - Yeni hesapta kullanıcılar arasındaki veri ayrımı kanıtlanmadan ticari lansman yok.
 - Android 0.64'ün eski eserleri ve uygulama imzası korunur.
+
+**Gelişim günlüğü:** [Her kişisel GEL sonrası yalnızca ticari fikir/etki kaydı](TICARI_URUN_ETKI_GUNLUGU.md).
 
 **İlgili:** [Görüşmeden çıkarılan esin haritası](ESIN_KAYNAKLARI_2026-11-17.md) · [GEL-002](../gelistirmeler/GEL-002-065-rehber-oda-taslagi.md) · [GEL-003](../gelistirmeler/GEL-003-ticari-karsilama-pilotu.md)
