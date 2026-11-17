@@ -1,7 +1,7 @@
 # GEL-003 — ticari Atölye: ilk sohbet → kişisel çalışma alanı pilotu
 
 **Tarih:** 17 Kasım 2026  
-**Durum:** Ürün keşfi / teknik tasarım; **kodlanmadı, ticari ürün satışta değil**  
+**Durum:** **YALNIZ GELECEK TİCARİ ÜRÜN TASARIMI. KODLAMA VE PİLOT DURDURULDU / HENÜZ YETKİLENDİRİLMEDİ.** Kullanıcı 17 Kasım 2026'da yalnız kişisel Atölye için kod yazılmasını kararlaştırdı. Ürün analizi ve açık yeni karar verilmeden herhangi bir ticari kod, çok kullanıcı hesabı, ödeme, reklam, SaaS veya gerçek kişi pilotu yapılamaz.  
 **Bağımlılık:** [GEL-002 kişisel rehber çekirdeği](GEL-002-065-rehber-oda-taslagi.md) ve mevcut uygulama güvenliğinin korunması.
 
 ## Kullanıcının tarif ettiği deneyim
@@ -46,5 +46,5 @@
 - İlk kullanıcı deneyi, gerçek kişi bilgilendirmesi ve veri saklama kararı olmadan yapılmaz.
 - Ürün talebi/ödeme ilgisi gerçek kullanıcı görüşmeleriyle ölçülür, garanti sunulmaz.
 
-## Sıradaki iş
-GEL-002'nin uygulanmış, test edilmiş ve MatePad verisini koruyan sürümünü değerlendirdikten sonra masaüstü/tarayıcı prototipi için **ayrı dal, ayrı test, ayrı kullanıcı veri sınırı** tasarla. Ticari dağıtım kararından önce hukuk, ödeme, gizlilik, erişim yetkisi ve işletim maliyeti ayrı kayda geçer.
+## Sıradaki iş — yalnız belge
+Kişisel Atölye'de geliştirilen her özelliğin ticari uyarlama hipotezini [ticari etki günlüğüne](../urun/TICARI_URUN_ETKI_GUNLUGU.md) ekle. **Bu dosyadaki ticari prototip ve pilot maddeleri beklemeye alınmıştır.** Gerçek kod/ürün kararı için gelecekte ayrı analiz (maliyet, hukuk, veri güvenliği, kullanıcı ihtiyacı, pazar) ve kullanıcının yeni açık kararı zorunlu.
