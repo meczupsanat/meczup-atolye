@@ -118,7 +118,11 @@
      <div id="mode-row"><label for="mode">Çalışma biçimi</label><select id="mode"><option value="demo">Yerel demo · örnek ajan yanıtları</option><option id="gemini-option" value="gemini" disabled>Gemini · anahtar bekleniyor</option></select></div>
      <p id="demo-label" class="sub" hidden>Yerel demo</p>
      <label id="task-work-label" for="task-work">Eser</label><select id="task-work"><option value="">Genel görev</option></select>
-     <label id="task-context-label"><input id="task-context" type="checkbox" checked> Görsel ve Kurgu için onaylı iş tanımı ve ilgili kuralları önizleyerek ekle</label>
+     <label id="task-context-label"><input id="task-context" type="checkbox" checked> Onaylı ajan yöntemini, gerekiyorsa becerileri ve ilgili kuralları önizleyerek ekle</label>
+     <details id="task-skills" hidden><summary>Bu göreve izinli beceri ekle</summary>
+       <p class="sub">Yalnız seçili eser ve ajanın önceden onaylanmış becerileri. Yerel demo, beceriyi gerçek modelle çalıştırmaz.</p>
+       <div id="task-skill-items"></div>
+     </details>
      <section id="task-context-preview" hidden></section>
      <div id="consent-area" class="consent" hidden>
       <p id="model-info"></p>
