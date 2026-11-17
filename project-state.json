@@ -44,7 +44,11 @@
     "security": "docs/GUVENLIK_VE_DOSYA_HARITASI.md",
     "previous_handoff": "docs/CODEX_DEVIR.md",
     "historical_full_handoff": "docs/arsiv/Meczup_Sanat_ve_Atolye_Ayrintili_Devir_2026-11-16.md",
-    "founding_philosophy": "docs/KURULUS_FELSEFESI.md"
+    "founding_philosophy": "docs/KURULUS_FELSEFESI.md",
+    "inspiration_2026_11_17": "docs/urun/ESIN_KAYNAKLARI_2026-11-17.md",
+    "commercial_product_vision": "docs/urun/TICARI_ATOLYE_VIZYONU.md",
+    "guide_personal_next_release": "docs/gelistirmeler/GEL-002-065-rehber-oda-taslagi.md",
+    "commercial_onboarding_pilot": "docs/gelistirmeler/GEL-003-ticari-karsilama-pilotu.md"
   },
   "next_action": "Complete GEL-001 with safe backup and real Eşik/phone/DOCX/ZIP acceptance; do not assume all modules passed",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub"
