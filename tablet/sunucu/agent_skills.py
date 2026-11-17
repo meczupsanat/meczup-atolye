@@ -75,12 +75,114 @@ def initialize(db):
             turn TEXT PRIMARY KEY, work TEXT NOT NULL, room TEXT NOT NULL,
             agent TEXT NOT NULL, skills_json TEXT NOT NULL, created TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS agent_skill_proposals (
+            id TEXT PRIMARY KEY, work TEXT NOT NULL, room TEXT NOT NULL, agent TEXT NOT NULL,
+            skill TEXT NOT NULL, name TEXT NOT NULL, description TEXT NOT NULL,
+            instructions TEXT NOT NULL, base_sha256 TEXT NOT NULL,
+            state TEXT NOT NULL, created TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS agent_skill_proposals_scope
+          ON agent_skill_proposals(work,room,agent,created);
+        CREATE TABLE IF NOT EXISTS agent_skill_versions (
+            work TEXT NOT NULL, room TEXT NOT NULL, agent TEXT NOT NULL,
+            skill TEXT NOT NULL, version INTEGER NOT NULL,
+            name TEXT NOT NULL, description TEXT NOT NULL, instructions TEXT NOT NULL,
+            sha256 TEXT NOT NULL, created TEXT NOT NULL,
+            PRIMARY KEY(work,room,agent,skill,version)
+        );
     """)
 
 
-def eligible(room, agent):
-    return [definition(identity) for identity in sorted(BUNDLED)
-            if definition(identity)["room"] == room and definition(identity)["agent"] == agent]
+def current_custom(db, work, room, agent, identity):
+    row = db.execute("""SELECT * FROM agent_skill_versions WHERE
+      work=? AND room=? AND agent=? AND skill=? ORDER BY version DESC LIMIT 1""",
+      (work,room,agent,identity)).fetchone()
+    if row is None:
+        return None
+    return {"id":row["skill"],"name":row["name"],"description":row["description"],
+            "version":str(row["version"]),"room":room,"agent":agent,"permission":"instruction_only",
+            "instructions":row["instructions"],"sha256":row["sha256"],
+            "tools":[],"trusted":"owner_approved"}
+
+
+def resolve_definition(db, work, room, agent, identity):
+    if not isinstance(identity,str) or not SLUG.fullmatch(identity):
+        raise ValueError("Beceri tanımı bulunamadı.")
+    if identity in BUNDLED:
+        return definition(identity)
+    skill = current_custom(db,work,room,agent,identity)
+    if not skill:
+        raise ValueError("Bu eser ve ajan için beceri bulunamadı.")
+    return skill
+
+
+def eligible(db, work, room, agent):
+    packaged = [definition(identity) for identity in sorted(BUNDLED)]
+    custom = [current_custom(db,work,room,agent,row["skill"]) for row in db.execute(
+       """SELECT DISTINCT skill FROM agent_skill_versions WHERE
+       work=? AND room=? AND agent=? ORDER BY skill""",(work,room,agent))]
+    return [skill for skill in packaged + custom if skill and
+            (skill["room"],skill["agent"]) == (room,agent)]
+
+
+def _custom_sha(work, room, agent, identity, name, description, instructions, version):
+    record = [work,room,agent,identity,name,description,instructions,version]
+    return hashlib.sha256(json.dumps(record,ensure_ascii=False,sort_keys=True).encode("utf-8")).hexdigest()
+
+
+def propose(db, data):
+    work, room, agent = studio.scope(db,data)
+    if not agent:
+        raise ValueError("Yeni beceri için belirli bir ajan seç.")
+    slug = studio.field(data,"skill_id",44)
+    if not re.fullmatch(r"ozel-[a-z][a-z0-9-]{2,35}",slug) or slug in BUNDLED:
+        raise ValueError("Beceri kimliği ozel- ile başlamalı; yalnız kısa harf, sayı ve tire.")
+    name = studio.field(data,"name",100)
+    description = studio.field(data,"description",280)
+    instructions = studio.field(data,"instructions",4000)
+    if len(instructions) < 60:
+        raise ValueError("Beceri talimatı, iş adımlarını ve kontrol koşulunu açıklamalı.")
+    current = current_custom(db,work,room,agent,slug)
+    previous = current["sha256"] if current else ""
+    identity = studio.identifier()
+    db.execute("""INSERT INTO agent_skill_proposals
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
+        (identity,work,room,agent,slug,name,description,instructions,previous,
+         "Onay bekliyor",studio.stamp()))
+    return {"id":identity,"skill_id":slug,"name":name,"current":current,
+            "proposed":instructions,"state":"Onay bekliyor"}
+
+
+def approve_proposal(db, data):
+    proposal_id = studio.field(data,"id",32)
+    if data.get("confirmed") is not True:
+        raise ValueError("Beceri önerisini inceleyip açıkça onayla.")
+    row = db.execute("SELECT * FROM agent_skill_proposals WHERE id=?",(proposal_id,)).fetchone()
+    if row is None:
+        raise ValueError("Beceri önerisi bulunamadı.")
+    work, room, agent = studio.scope(db,dict(row))
+    if row["state"] == "Onaylandı":
+        return {"id":row["skill"],"state":"Onaylandı"}
+    if row["state"] != "Onay bekliyor":
+        raise ValueError("Bu beceri önerisi etkin değil.")
+    current = current_custom(db,work,room,agent,row["skill"])
+    if (current["sha256"] if current else "") != row["base_sha256"]:
+        raise ValueError("Beceri değişmiş; yeni farkı inceleyip tekrar öner.")
+    previous = int(current["version"]) if current else 0
+    version = previous + 1
+    digest = _custom_sha(work,room,agent,row["skill"],row["name"],
+                         row["description"],row["instructions"],version)
+    db.execute("""INSERT INTO agent_skill_versions VALUES(?,?,?,?,?,?,?,?,?,?)""",
+      (work,room,agent,row["skill"],version,row["name"],row["description"],
+       row["instructions"],digest,studio.stamp()))
+    db.execute("UPDATE agent_skill_proposals SET state='Onaylandı' WHERE id=?",(proposal_id,))
+    db.execute("""INSERT INTO agent_skill_bindings(work,room,agent,skill,sha256,enabled,updated)
+       VALUES(?,?,?,?,?,1,?) ON CONFLICT(work,room,agent,skill) DO UPDATE
+       SET sha256=excluded.sha256,enabled=1,updated=excluded.updated""",
+       (work,room,agent,row["skill"],digest,studio.stamp()))
+    db.execute("INSERT INTO agent_skill_events VALUES(?,?,?,?,?,?,?,?)",
+       (studio.identifier(),work,room,agent,row["skill"],digest,1,studio.stamp()))
+    return {"id":row["skill"],"state":"Onaylandı","version":version,"sha256":digest}
 
 
 def listing(db, data):
@@ -88,24 +190,34 @@ def listing(db, data):
     if not agent:
         raise ValueError("Beceriler için belirli bir ajan seç.")
     items = []
-    for skill in eligible(room, agent):
+    for skill in eligible(db, work, room, agent):
         bound = db.execute("""SELECT sha256,enabled,updated FROM agent_skill_bindings
            WHERE work=? AND room=? AND agent=? AND skill=?""",
            (work, room, agent, skill["id"])).fetchone()
         stale = bool(bound and bound["sha256"] != skill["sha256"])
-        items.append({key: skill[key] for key in ("id","name","description","version","sha256","room","agent","tools","permission","instructions")}
+        items.append({key: skill[key] for key in ("id","name","description","version","sha256","room","agent","tools","permission","instructions","trusted")}
                      | {"enabled": bool(bound and bound["enabled"] and not stale),
                         "stale": stale, "updated": bound["updated"] if bound else ""})
     history = [dict(row) for row in db.execute("""SELECT skill,sha256,enabled,created FROM agent_skill_events
           WHERE work=? AND room=? AND agent=? ORDER BY created DESC LIMIT 30""", (work,room,agent))]
-    return {"skills":items, "history":history, "policy":"Only packaged, instruction-only skills. No executable commands or new network/tool permissions."}
+    proposals = []
+    for row in db.execute("""SELECT * FROM agent_skill_proposals WHERE work=? AND
+        room=? AND agent=? AND state='Onay bekliyor' ORDER BY created DESC LIMIT 20""",
+        (work,room,agent)):
+        item = dict(row)
+        current = current_custom(db,work,room,agent,item["skill"])
+        item["stale"] = (current["sha256"] if current else "") != item["base_sha256"]
+        item["current"] = current
+        proposals.append(item)
+    return {"skills":items,"proposals":proposals, "history":history,
+            "policy":"Packaged or owner-approved instruction-only skills; no shell, network, payments, publish or external code installation."}
 
 
 def decide(db, data):
     work, room, agent = studio.scope(db, data)
     if not agent:
         raise ValueError("Beceri için belirli bir ajan seç.")
-    skill = definition(data.get("skill_id"))
+    skill = resolve_definition(db,work,room,agent,data.get("skill_id"))
     if (skill["room"], skill["agent"]) != (room, agent):
         raise ValueError("Bu beceri seçili ajana ait değil.")
     if data.get("enabled") is not True and data.get("enabled") is not False:
@@ -133,7 +245,7 @@ def select(db, work, room, agent, selected):
         raise ValueError("Beceri için belirli bir ajan seç.")
     out = []
     for identity in selected:
-        skill = definition(identity)
+        skill = resolve_definition(db,work,room,agent,identity)
         if (skill["room"],skill["agent"]) != (room,agent):
             raise ValueError("Beceri bu ajana ait değil.")
         row = db.execute("""SELECT enabled,sha256 FROM agent_skill_bindings WHERE
