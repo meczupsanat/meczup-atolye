@@ -50,7 +50,8 @@
     "guide_personal_next_release": "docs/gelistirmeler/GEL-002-065-rehber-oda-taslagi.md",
     "commercial_onboarding_pilot": "docs/gelistirmeler/GEL-003-ticari-karsilama-pilotu.md",
     "branch_protection_policy": "docs/GIT_DAL_KORUMA_VE_PR_KURALI.md",
-    "commercial_impact_log": "docs/urun/TICARI_URUN_ETKI_GUNLUGU.md"
+    "commercial_impact_log": "docs/urun/TICARI_URUN_ETKI_GUNLUGU.md",
+    "inspiration_external_2026_11_18": "docs/urun/ESIN_ATLASI_ILK_TARAMA_2026-11-18.md"
   },
   "next_action": "Complete GEL-001 with safe backup and real Eşik/phone/DOCX/ZIP acceptance; do not assume all modules passed",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
