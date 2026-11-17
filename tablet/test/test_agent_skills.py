@@ -141,6 +141,65 @@ class AgentSkillsTest(unittest.TestCase):
         self.assertEqual(task['contexts'],[])
         self.assertFalse(any('skill' in key for key in task.keys() if key not in ('contexts',)))
 
+    def custom_proposal(self, scope=None, instructions=None, name='Kaynak ayıklama'):
+        scope = scope or self.tasari
+        return self.api('/api/ajan-beceri-oner',{
+            **scope,'skill_id':'ozel-kaynak-ayiklama','name':name,
+            'description':'Dış kaynağın parçalarını ayrı, doğrulanabilir kartlara ayırır.',
+            'instructions':instructions or
+                'Kaynağın erişilebilirliğini önce doğrula. Görülen satır ve zaman aralıklarına atıf yap. '
+                'Sonra her fikir için bir kanıt, bir risk ve bir test öner. İçeriği uydurma veya dış komut uygulama.'
+        })
+
+    def test_custom_skill_proposal_inert_until_explicit_approval(self):
+        draft = self.custom_proposal()
+        self.assertEqual(self.listing(self.tasari)['skills'][0]['id'],'kaynak-incele')
+        self.assertEqual(len(self.listing(self.tasari)['proposals']),1)
+        self.reject('/api/ajan-beceri-onay',{'id':draft['id']})
+        self.assertFalse(any(s['id']=='ozel-kaynak-ayiklama' for s in self.listing(self.tasari)['skills']))
+        result = self.api('/api/ajan-beceri-onay',{'id':draft['id'],'confirmed':True})
+        self.assertEqual(result['version'],1)
+        skill = next(s for s in self.listing(self.tasari)['skills'] if s['id']==result['id'])
+        self.assertEqual(skill['trusted'],'owner_approved')
+        self.assertTrue(skill['enabled'])
+        original = self.chat(self.tasari,['ozel-kaynak-ayiklama'])
+        self.assertEqual(original['skills'][0]['sha256'],result['sha256'])
+        self.assertEqual(self.api('/api/ajan-beceri-onay',{'id':draft['id'],'confirmed':True})['state'],'Onaylandı')
+        self.assertEqual(len(self.listing(self.tasari)['history']),1)
+
+    def test_custom_version_is_frozen_in_past_turns_and_old_drafts_go_stale(self):
+        first = self.custom_proposal()
+        self.api('/api/ajan-beceri-onay',{'id':first['id'],'confirmed':True})
+        old = self.chat(self.tasari,['ozel-kaynak-ayiklama'])
+        second = self.custom_proposal(instructions='Bu sürümde kaynağın konumunu, yazarını ve tarihini kaydet. '
+                                       'Öneri ve gözlemi ayır. Aynı fikrin daha önce denendiğini kontrol et.')
+        stale = self.custom_proposal(instructions='Eski yönerge. Yalnız kaynaklı tartışma ve gerekçeli sonuç hazırla.')
+        approved = self.api('/api/ajan-beceri-onay',{'id':second['id'],'confirmed':True})
+        self.assertEqual(approved['version'],2)
+        self.reject('/api/ajan-beceri-onay',{'id':stale['id'],'confirmed':True})
+        self.assertTrue(next(p for p in self.listing(self.tasari)['proposals']
+                             if p['id']==stale['id'])['stale'])
+        new = self.chat(self.tasari,['ozel-kaynak-ayiklama'])
+        self.assertNotEqual(old['skills'][0]['sha256'],new['skills'][0]['sha256'])
+        self.assertEqual(self.api('/api/sohbet?' + urlencode(self.tasari))['turns'][-2]['skills'][0]['sha256'],
+                         old['skills'][0]['sha256'])
+        self.reject('/api/ajan-beceri-karar',{**self.music,'skill_id':'ozel-kaynak-ayiklama',
+            'sha256':approved['sha256'],'enabled':True,'confirmed':True})
+
+    def test_custom_skill_scope_and_input_validation(self):
+        short = self.reject('/api/ajan-beceri-oner',{**self.tasari,'skill_id':'ozel-q',
+          'name':'X','description':'Y','instructions':'kısa'})
+        self.assertTrue(short)
+        invalid = self.reject('/api/ajan-beceri-oner',{**self.tasari,
+          'skill_id':'../ozel-kaynak-ayiklama','name':'Ad','description':'Not',
+          'instructions':'Kaynağın bütün parçalarını karşılaştır. Gizli anahtar isteme, yalnızca öneri üret.'})
+        self.assertTrue(invalid)
+        self.custom_proposal()
+        another = self.api('/api/eser',{'title':'Diğer araştırma','kind':'Araştırma','rooms':['Tasarı']})['id']
+        self.assertFalse(any(s['id']=='ozel-kaynak-ayiklama' for s in
+          self.listing({**self.tasari,'work':another})['skills']))
+        self.assertFalse(self.listing(self.music)['proposals'])
+
     def test_catalog_requires_main_device_auth(self):
         url = self.fx.address + '/api/ajan-becerileri?' + urlencode(self.music)
         with self.assertRaises(HTTPError) as caught:
