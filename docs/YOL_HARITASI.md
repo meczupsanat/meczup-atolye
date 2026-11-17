@@ -13,6 +13,13 @@
 - **Sıradaki tek iş:** [GEL-001 — 0.64 gerçek cihaz ve eser kabulü](gelistirmeler/GEL-001-064-gercek-kabul.md). Kullanıcı yeni özel yedek alır, sonra gerçek Eşik ve telefon zinciri dener. Diğer modüller bir toplu oturumda.
 - **Değişiklik yapmadan önce:** `main` kaynak ağacındaki mevcut implementasyonu oku, PR #8 ve #9'da zaten tamamlanan işleri tekrar etme.
 
+## Ayrı dalda yeni sürüm adayı: 0.65-test.1 ajan becerileri (18 Kasım 2026)
+- **Kullanıcı kararıyla doğrudan kodlandı:** [GEL-004](gelistirmeler/GEL-004-agent-skills.md); hazır ve kullanıcı tanımlı sürümlü beceriler, ajan/eser izinleri, sohbet/görev önizleme ve eski bağlamı koruma.
+- **Kaynak:** `feature/GEL-004-agent-skills-katalog`, [taslak PR #19](https://github.com/meczupsanat/meczup-atolye/pull/19). **Main'e birleştirilmedi.**
+- **Sürüm kaydı:** [0.65-test.1](surumler/0.65-test.1.md). İmzasız aday/CI cihaz kabulü değildir; Android unsigned ve Node/Python test kanıtları ayrı tutulur.
+- **Codex zamanı:** Kullanım hakkı açılana kadar kullanıcıya görev taşıtma; açılınca PR'ı bağımsız denetle, eksikleri aynı dalda düzelt, gerekli testlerden ve kullanıcı kararından önce merge yapma.
+- **Ayrım:** Önceden 0.65 için planlanan `GEL-002` kişisel Rehber burada **henüz uygulanmadı**; sürüm planı ve birleştirme sırası incelemede netleştirilmeli. `GEL-001` 0.64 gerçek cihaz/eser kabulü **P0 olmaya devam ediyor**.
+
 ## Yeni keşif: Kişiselleştirilebilir rehber
 17 Kasım 2026 görüşmesinde Meczup koordinatörünü kullanan **tek kişisel Rehber** fikri ve ticari Atölye potansiyeli ortaya çıktı. [Esin haritası](urun/ESIN_KAYNAKLARI_2026-11-17.md), [ürün vizyonu](urun/TICARI_ATOLYE_VIZYONU.md), [GEL-002](gelistirmeler/GEL-002-065-rehber-oda-taslagi.md), [GEL-003](gelistirmeler/GEL-003-ticari-karsilama-pilotu.md).
 
