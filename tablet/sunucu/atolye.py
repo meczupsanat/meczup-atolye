@@ -41,6 +41,7 @@ import paper_portfolio
 import opportunities
 import opportunity_campaigns
 import agent_specialization
+import agent_skills
 import phone_deliveries
 import project_center
 import local_exports
@@ -86,6 +87,8 @@ API_KEY = os.getenv('MECZUP_GEMINI_KEY', '').strip()
 STUDIO_GET.add('/api/muzik-istek')
 STUDIO_GET.add('/api/firsat-kampanya')
 STUDIO_GET.add('/api/ajan-uzmanlasma')
+STUDIO_GET.add('/api/ajan-becerileri')
+STUDIO_POST.add('/api/ajan-beceri-karar')
 STUDIO_POST.update(('/api/muzik-onizle', '/api/muzik-kurtar', '/api/uretim-sonuc-bagla'))
 STUDIO_POST.update(('/api/firsat-gorev', '/api/kampanya-brief', '/api/kampanya-sonuc'))
 STUDIO_POST.update(('/api/ajan-uzmanlasma-oner', '/api/ajan-uzmanlasma-onay', '/api/gorev-onizle'))
@@ -214,6 +217,7 @@ def initialize():
         opportunities.initialize(db)
         opportunity_campaigns.initialize(db)
         agent_specialization.initialize(db)
+        agent_skills.initialize(db)
         room_files.rebuild(db, asset_root())
         studio.recover_publications(db)
         columns = {row['name'] for row in db.execute('PRAGMA table_info(tasks)')}
@@ -680,6 +684,8 @@ class Handler(BaseHTTPRequestHandler):
                                               if model in model_usage.RATES} if API_KEY else {}}
             if path == '/api/ajan-uzmanlasma':
                 return agent_specialization.listing(db, query)
+            if path == '/api/ajan-becerileri':
+                return agent_skills.listing(db, query)
             if path == '/api/eserler':
                 return {'works': studio.list_works(db), 'rooms': studio.ROOMS, 'gemini': bool(API_KEY)}
             if path == '/api/firsatlar':
@@ -1112,6 +1118,8 @@ class Handler(BaseHTTPRequestHandler):
                 return agent_specialization.proposal(db, data)
             if path == '/api/ajan-uzmanlasma-onay':
                 return agent_specialization.approve(db, data)
+            if path == '/api/ajan-beceri-karar':
+                return agent_skills.decide(db, data)
             if path == '/api/gorev-onizle':
                 work = studio.field(data, 'work', 32)
                 studio.work_row(db, work)
