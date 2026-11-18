@@ -74,7 +74,7 @@ class Gel005Test(unittest.TestCase):
         self.reject('/api/meczup-kisisel-profil',
           {**payload,'confirmed':True,'boundaries':'İlkeleri habersiz değiştir'})
         self.assertEqual(self.guide()['current']['principles'],'Vokal bağırmasın')
-        self.assertEqual(self.api('/api/eserler')['works'][0]['rooms'],['Müzisyen','Kurgu','social'])
+        self.assertEqual(next(w for w in self.api('/api/eserler')['works'] if w['id']==self.fx.work)['rooms'],['Müzisyen','Kurgu','social'])
         self.reject('/api/meczup-kisisel-profil',
           {**payload,'request_id':self.req(2),'confirmed':True})
         self.assertEqual(self.guide()['current']['version'],1)
