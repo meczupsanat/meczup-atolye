@@ -48,6 +48,7 @@ Test verisi gerçek eserle karıştırılmaz.
 ```
 
 ## Öncelikli doğrulama
+- [GEL-009 — Esin Atlası isteğe bağlı Crossref kaynak keşfi](GEL-009-esin-atlasi-kaynak-kesfi-070.md) — 0.70 ayrı kaynak adayı; yalnız bibliyografik künyeler; gerçek makale incelemesi veya onaysız esin üretimi değil.
 
 - [GEL-008 — Görevlerde izlenebilir oda teslimi, otomatik ön kontrol ve kabul ayrımı](GEL-008-oda-teslimleri-ve-kabul-069.md) — 0.69 aday; gerçek oda bağımsız AI denetimi ve cihaz kabulü henüz YOK.
 - [GEL-007 — Görev yönlendirmede oda yetkisi, doğrudan görev yeniden denemesi](GEL-007-gorev-yonlendirme-yeniden-deneme-068.md) — 0.68-test.1 ayrı dal kaynak adayı; CI, Codex, gerçek cihaz ve main birleşmesi bekliyor.
