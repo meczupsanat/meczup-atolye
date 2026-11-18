@@ -93,7 +93,13 @@ def assignment(db, data):
     if route not in ('meczup', 'room', 'agent'):
         raise ValueError('Görevi Meczup’a, odaya veya ajana ver.')
     selected = dict(data)
-    if route == 'meczup':
+    if route == 'meczup' and selected.get('explicit_room') is True:
+        # Only a user-approved multi-room plan uses this mode. The room and
+        # agent are still checked against the work by studio.scope below.
+        allowed = json.loads(studio.work_row(db, studio.field(data, 'work', 32))['rooms'])
+        if studio.field(data, 'room', 30) not in allowed:
+            raise ValueError('Onaylı planın odasına bu eserde erişim bulunmuyor.')
+    elif route == 'meczup':
         allowed = json.loads(studio.work_row(db, studio.field(data, 'work', 32))['rooms'])
         text = (studio.field(data, 'title', 120) + ' ' + studio.field(data, 'brief', 4000)).casefold()
         signals = [('Kurgu', ('video', 'kurgu', 'görsel', 'klip', 'çekim')),
