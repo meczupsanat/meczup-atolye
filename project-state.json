@@ -9,11 +9,11 @@
     "version_code": 77,
     "application_id": "sanat.meczup.atolye",
     "status": "unsigned_candidate",
-    "acceptance_level": "source_awaiting_ci_and_unsigned_apk_and_browser_video",
+    "acceptance_level": "unsigned_android_and_actual_chromium_webm_passed_not_signed_not_installed",
     "source_application_commit": null,
     "base_source_commit": "510dc3633f792221da2e3038aa0deddd479fd3a0",
     "release_record": "docs/surumler/0.77-test.1.md",
-    "successful_unsigned_ci_run": null,
+    "successful_unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44417053573",
     "signed_package": {
       "filename": null,
       "bytes": null,
@@ -29,14 +29,14 @@
       "full_functional_acceptance": false
     },
     "tests": {
-      "python": "not_run_on_077",
-      "js_syntax": "not_run_on_077",
-      "android_unsigned_build": "not_run_on_077",
-      "chromium_real_webm": "not_run_on_077",
+      "python": "246/246 passed https://github.com/meczupsanat/meczup-atolye/actions/runs/44417053535 SHA 4f6de3d4d5eb37c1a23be4627c883afe08453656",
+      "js_syntax": "passed same SHA",
+      "android_unsigned_build": "passed same SHA (attempt 2, first attempt Chaquopy registry issue) https://github.com/meczupsanat/meczup-atolye/actions/runs/44417053573 artifact meczup-077-kurgu04-webm-video-candidate-unsigned",
+      "chromium_real_webm": "passed real WebM+Opus encoded source and portable FFmpeg decoded frame+audible PCM same SHA https://github.com/meczupsanat/meczup-atolye/actions/runs/44417053607 artifact kurgu04-077-chromium-synthetic-real-webm-proof",
       "physical_full_acceptance": "not_run"
     },
     "open_acceptance": "docs/gelistirmeler/GEL-016-kurgu03-yerel-webm-video-077.md",
-    "ci_built_source_commit": null
+    "ci_built_source_commit": "4f6de3d4d5eb37c1a23be4627c883afe08453656"
   },
   "pointers": {
     "vision": "docs/PROJE_PUSULASI.md",
@@ -86,7 +86,7 @@
     "gel016_development": "docs/gelistirmeler/GEL-016-kurgu03-yerel-webm-video-077.md",
     "gel016_release_candidate": "docs/surumler/0.77-test.1.md"
   },
-  "next_action": "GEL-016 real offline browser WebM from KURGU03 approved WAV: source candidate unverified at 0.77. Verify Python/JS/security, Android unsigned and real Chromium ffprobe+audible audio; Codex audits PR #19→#21→#23→#24→#27→#28→#29→#30→#31→#32→#33→#34→GEL-016 before owner-approved main merge. Real MatePad, genuine works and signing pending.",
+  "next_action": "GEL-016 0.77 actual local KURGU04 WebM 246 tests, unsigned Android and REAL Chromium video+audible audio passed source 4f6de3d4d5eb37c1a23be4627c883afe08453656; independent Codex review PR #19→#21→#23→#24→#27→#28→#29→#30→#31→#32→#33→#34→#35, real MatePad/Eşik/three-person source and signing/user-approved main merge still open. MP4/video production stages not claimed done.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,
