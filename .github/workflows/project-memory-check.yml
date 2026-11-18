@@ -45,3 +45,4 @@ jobs:
         run: |
           node --check tablet/sunucu/web/calisma.js
           node --check tablet/sunucu/web/atolye.js
+          node --check tablet/sunucu/web/gel005.js
