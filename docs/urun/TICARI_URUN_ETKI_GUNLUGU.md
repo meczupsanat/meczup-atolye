@@ -64,3 +64,6 @@ Bugün çalıştırdığımız ürün **kişisel Meczup Atölye'dir**. Her yeni 
 - **Kişisel kod:** Eserin izinli odaları dışında otomatik görev açılmaz; belirsiz çok odalı yönlendirme kullanıcıya bırakılır; doğrudan oda/ajan yolu yeniden denendiğinde korunur.
 - **Ticari hipotez:** Denetlenebilir rol/yetki yönlendirmesi gelecekte önemlidir; bugünkü tek kullanıcılı kod, çok kiracılı yetki ve veri izolasyonu garantisi değildir.
 - **Sınır:** Ticari karşılama, abonelik, ödeme veya hesap kodu eklenmedi (ADR-017).
+
+### 2026-11-18 — GEL-008 oda teslim izi
+- Kişisel Atölye görev adımlarının oda/ajan kayıtlarını izlenebilir yapar; gerçek eser doğrulamasını veya insan kabulünü taklit etmez. Gelecekte ticari sürümde denetim geçmişi değerli olabilir; tek kullanıcılı kod çok kullanıcılı hak yönetimi sayılmaz. **Ticari kodlama yapılmadı.**
