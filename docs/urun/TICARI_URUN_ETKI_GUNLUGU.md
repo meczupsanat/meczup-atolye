@@ -42,3 +42,9 @@ Bugün çalıştırdığımız ürün **kişisel Meczup Atölye'dir**. Her yeni 
 - **Ticari olası değer (hipotez):** Farklı yaratıcı kullanıcının kendi uzmanına iş yöntemi oluşturması; taşınabilir talimat katalogları. **Ürün-pazar uyumu kanıtlanmadı.**
 - **Ticari engeller:** Çok kullanıcılı veri izolasyonu, tarafsız izin/hukuk/telif, skill üreticisi güven modeli ve işletim maliyetleri ayrı çözülmeli.
 - **Ticari kod durumu:** YAPILMADI. Bu kod yalnız kişisel Atölye içindir; ticari çok kullanıcı, ödeme, üyelik, hosting veya otomatik skill mağazası açılmadı.
+
+### 2026-11-18 — GEL-005 / 0.66 kişisel Rehber, Esin Atlası ve gelişim kayıtları
+- **Kişisel:** Ayrı dalda isteğe bağlı kişi profili/oda taslağı, Tasarı kaynak-esin atomları, karar-gelişim kayıtları; [GEL-005](../gelistirmeler/GEL-005-rehber-esin-karar-066.md). CI/gerçek cihaz seviyesi sürüm kaydından ayrıca kontrol edilir.
+- **Ticari esin hipotezi:** Başka üreticiler için kişiye uygun oda tercihleri, doğrulanabilir araştırma kartları ve sürümlü beceriler değerli olabilir. Bu bir müşteri/gelir kanıtı değildir.
+- **Ticari ihtiyaç ve engel:** Çok kullanıcı/tenant izolasyonu, yetkilendirme, lisans/telif, dış model maliyeti, zararlı skill güvenliği ve veri saklama ilkeleri ayrı çalışılmalı.
+- **Ticari kod:** **YOK.** Web SaaS, hesap/abonelik/ödeme ve pazar pilotu yapılmadı.
