@@ -24,3 +24,6 @@ Kullanıcı 21 Kasım 2026 Cumartesi gününe kadar Codex kullanamıyor. Bu arad
 
 ## 18 Kasım 2026 — GEL-008 / 0.69
 Sıra: PR #19/0.65 → #21/0.66 → #23/0.67 → #24/0.68 → GEL-008/0.69. [GEL-008](gelistirmeler/GEL-008-oda-teslimleri-ve-kabul-069.md): mevcut iş hattına oda ön kontrol kaydı, çıktı SHA-256, kesinti/tekrar deneme kaynak izi ve kullanıcı onayı sınırı. **Bu gerçek bağımsız oda AI analizi değildir.** Eski SQLite verisi, thread-safety, telefon veri gizliliği, aynı sonuçla tekrar çalıştırma, bütçe ve şüpheli dosya erişimi ayrıca incelenmeli. Koddan/dokümandan ötürü kurulmuş veya test edilmiş sayma. Main'e merge için kullanıcı kararı gerekiyor.
+
+## 18 Kasım 2026 — GEL-009 kaynak keşfi
+0.70 için `feature/GEL-009-esin-kaynak-kesfi-070` dalında mevcut Crossref kamuya açık bibliyografik araması Esin Atlası'na bağlandı. Kullanıcı yalnız seçili DOI bağlantısını `link_only` olarak kaydeder. Metin okundu/kanıt elde edildi iddiası yok. Codex: kamuya yalnız sorgu gönderimi, XSS, URL/DOI kontrolü, eser kapsamında kayıt, retry/duplicate, test/CI ve gerçek Android kullanıcı onaylarını incele. Önceki PR #19→#21→#23→#24→#27 devam eder. Main'e merge yok.
