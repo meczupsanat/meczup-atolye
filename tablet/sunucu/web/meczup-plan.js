@@ -160,15 +160,27 @@ async function showMeczupPlan(seed = '') {
           throw new Error('Hedef, eser veya model değişti; yeniden önizle.');
         const response=await api('/api/meczup-plan-ai-oner',
           {...payload,approval:data.approval,consent:true});
-        // This populates ONLY editable controls. It never calls plan approval.
-        rows.replaceChildren();
-        for(const item of response.stages)addStep(item);
-        planTitle.value=response.title;
-        invalidate();
-        promptPreview.hidden=true;
-        promptPreview.replaceChildren();
-        notify('Gemini yalnız taslak önerdi. Bütün odaları, ajanları ve kabul ölçütlerini incele. Görev açılmadı.');
-        ai.open=false;
+        // A model response is UNTRUSTED DATA. Show it first, before allowing
+        // the owner to copy the steps into editable controls.
+        const suggestions=element('div','','studio-list');
+        for(const [index,item] of response.stages.entries()) {
+          suggestions.append(element('strong',(index+1)+'. '+item.room+' → '+item.agent),
+            element('p',item.title),element('p',item.brief),
+            element('p','Kabul ölçütü: '+item.review_criteria));
+        }
+        const apply=studioButton('Bu öneriyi düzenlenebilir plan taslağına aktar',()=>{
+          rows.replaceChildren();
+          for(const item of response.stages)addStep(item);
+          planTitle.value=response.title;
+          invalidate();
+          promptPreview.hidden=true;
+          promptPreview.replaceChildren();
+          ai.open=false;
+          notify('Gemini önerisi yalnız düzenlenebilir taslağa aktarıldı. Görev açılmadı; ayrıca plan onayı gerekli.');
+        });
+        promptPreview.replaceChildren(element('h3','Gemini önerisi · insan incelemesi bekliyor'),
+          element('p',response.notice),suggestions,apply);
+        promptPreview.hidden=false;
       });
       const details=element('details');
       details.append(element('summary','Modele gönderilecek metni tam olarak incele'),
