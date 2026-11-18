@@ -3,6 +3,7 @@
 Bu klasör **her kaynak/cihaz sürümüne ait doğrulanabilir geçmişi** saklar. Bir öncekinin üzerine yazılmaz. Her kayıt bir sürümün teknik kaynak ve gerçek kabul kanıtını birlikte taşır.
 
 ## Şu anda
+- **0.78-test.1 kaynak adayı:** [KURGU-05, gerçek WebM videoyu onaylı WAV/üç konuşmacı kaynak kanıtıyla yerel esere bağlama](0.78-test.1.md). Yükleme ayrı, bağlama ayrıca onaylı; insan incelemesi, CI ve gerçek MatePad kabulü açık.
 - **0.77-test.1 kaynak adayı:** [KURGU-04, gerçek yerel WebM görüntü+WAV ses kaydı](0.77-test.1.md). Dış servis ve MP4 yok; gerçek Chromium/ffprobe, Android ve MatePad kabulü ayrı.
 - **0.76-test.1 ayrı dal kaynak adayı:** [Meczup sohbetinde seçili onaylı planın gerçek oda/ajan durumunu izinli kullanma](0.76-test.1.md). Varsayılan gizli; yalnız kullanıcı seçerse imzalı model önizlemesine girer. CI, Codex ve cihaz kabulü ayrı.
 - **0.75-test.1 ayrı dal adayı:** [Meczup sohbeti istek kurtarma ve ücretli çağrı güvenliği](0.75-test.1.md). Eski mesajlar korunur, ortak bağlam paylaşımı varsayılan kapalı; gerçek Gemini/MatePad ve Codex kabulü açık.
