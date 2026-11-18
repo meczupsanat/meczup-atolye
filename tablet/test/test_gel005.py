@@ -87,6 +87,36 @@ class Gel005Test(unittest.TestCase):
                 self.api(endpoint,{'request_id':self.req(3),'goal':'Kurulum'})
             self.assertEqual(err.exception.code,404)
 
+    def test_owner_profile_only_enters_chat_after_explicit_context_toggle(self):
+        self.profile()
+        scope={'work':self.research,'room':'Tasarı','agent':'Araştırmacı',
+          'message':'Eserlerimi değerlendir', 'mode':'local',
+          'include_memory':True, 'include_history':False}
+        old=self.api('/api/sohbet-onizle',scope)
+        off=self.api('/api/sohbet-onizle',{**scope,'include_personal_context':False})
+        self.assertEqual(old['prompt'],off['prompt'])
+        self.assertEqual(old['personal_profile_version'],0)
+        yes=self.api('/api/sohbet-onizle',{**scope,'include_personal_context':True})
+        self.assertEqual(yes['personal_profile_version'],1)
+        self.assertIn('meczup_onayli_kisisel_ilkeler',yes['prompt'])
+        self.assertIn('Onaysız yayın yok',yes['prompt'])
+        self.assertNotIn('Onaysız yayın yok',old['prompt'])
+        self.reject('/api/sohbet-onizle',{**scope,'include_personal_context':'true'})
+
+    def test_owner_profile_signed_task_preview_without_automatic_send(self):
+        self.profile()
+        task={'work':self.research,'title':'Atölye kaynakları','brief':'Araştırmaya bak',
+          'assigned_role':'Tasarı','route':'agent','mode':'demo',
+          'include_context':True}
+        old=self.api('/api/gorev-onizle',task)
+        self.assertEqual(old['contexts'],[])
+        enabled=self.api('/api/gorev-onizle',{**task,'include_personal_context':True})
+        self.assertEqual(len(enabled['contexts']),1)
+        self.assertEqual(enabled['contexts'][0]['personal_profile_version'],1)
+        self.assertIn('meczup_onayli_kisisel_ilkeler',enabled['contexts'][0]['prompt'])
+        self.reject('/api/gorev',{**task,'include_personal_context':True,
+          'request_id':enabled['request_id'],'context_approval':'0'*64})
+
     def test_atlas_evidence_status_untrusted_and_scope(self):
         self.reject('/api/esin-kaynak',{**self.scope,'url':'http://127.0.0.1:3000/test',
           'title':'Yerel API','kind':'github','access_state':'link_only'})
