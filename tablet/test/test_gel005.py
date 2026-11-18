@@ -87,6 +87,15 @@ class Gel005Test(unittest.TestCase):
                 self.api(endpoint,{'request_id':self.req(3),'goal':'Kurulum'})
             self.assertEqual(err.exception.code,404)
 
+    def test_personal_meczup_uses_revised_decisions_not_superseded_old_notes(self):
+        scope={'work':self.research,'room':'Tasarı','agent':'Araştırmacı','kind':'Karar'}
+        old=self.api('/api/hafiza',{**scope,'note':'Eski tercih: farklı video akışı'})['id']
+        new=self.api('/api/hafiza',{**scope,'note':'Güncel tercih: sahne sürekliliği',
+                                     'supersedes':old})['id']
+        known=self.guide()['memories']
+        self.assertTrue(any(x['id']==new for x in known))
+        self.assertFalse(any(x['id']==old for x in known))
+
     def test_owner_profile_only_enters_chat_after_explicit_context_toggle(self):
         self.profile()
         scope={'work':self.research,'room':'Tasarı','agent':'Araştırmacı',
