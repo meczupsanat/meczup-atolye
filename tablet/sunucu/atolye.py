@@ -1761,6 +1761,11 @@ class Handler(BaseHTTPRequestHandler):
                             db.execute(
                                 'INSERT INTO task_steps SELECT ?, position, role, output FROM task_steps WHERE task=?',
                                 (task_id, previous_id))
+                            if task['room_review']:
+                                db.execute("""INSERT INTO task_room_reviews
+                                  SELECT ?,position,room,agent,model,state,output,created,updated
+                                  FROM task_room_reviews WHERE task=? AND state='Tamamlandı'""",
+                                  (task_id, previous_id))
                             count = db.execute('SELECT COUNT(*) FROM task_steps WHERE task=?', (task_id,)).fetchone()[0]
                             if count:
                                 add_event(db, task_id, 'Meczup', 'Sen', f'{count} tamamlanmış adım devralındı.')
