@@ -51,12 +51,38 @@ async function showMeczupChat(seed = '') {
     renderTurn('Meczup'+(turn.mode==='local'?' · yerel kayıt':''),turn.answer);
   }
   panel.append(transcript);
+  const checkRequest=async requestId=>{
+    const result=await api(queryPath('/api/meczup-sohbet-durum',{request_id:requestId}));
+    if(result.status==='done') {
+      notify('Önceki Meczup yanıtı kayıtlı. Sohbet yeniden gösteriliyor.');
+      await showMeczupChat();
+    } else if(result.status==='pending') {
+      notify('İstek hâlâ işleniyor. Aynı ücretli istek yeniden başlatılmadı.');
+    } else if(result.status==='uncertain') {
+      notify('İstek sonucu belirsiz. Yeniden ücretlendirme otomatik yapılmayacak.',true);
+    } else {
+      notify(result.message||'Sohbet isteği bulunamadı.',true);
+    }
+  };
+  if (state.unresolved_requests?.length) {
+    const pending=element('details');
+    pending.append(element('summary','Yarım kalan / sonucu belirsiz Meczup istekleri · '+
+      state.unresolved_requests.length));
+    for(const row of state.unresolved_requests) {
+      const item=element('div','','studio-record');
+      item.append(element('p',(row.state==='pending'?'İşleniyor':'Sonucu belirsiz')+
+        ' · '+row.request_id.slice(-8)+' · '+row.created),
+        studioButton('Bu isteğin durumunu kontrol et',()=>checkRequest(row.request_id)));
+      pending.append(item);
+    }
+    panel.append(pending);
+  }
 
   const mode=studioSelect([...(state.gemini?[['gemini','Gemini · gerçek serbest sohbet']]:[]),
     ['local','Yerel kayıt · yapay zekâ yanıtı yok']]);
   const model=studioSelect([]);
   if (state.gemini) fillGeminiPicker(model,state.models,state.priced_models,'');
-  const shared=studioControl('input',{type:'checkbox',checked:true});
+  const shared=studioControl('input',{type:'checkbox',checked:false});
   const message=studioControl('textarea',{rows:3,maxLength:4000,required:true,
     value:seed || meczupChatDraft,placeholder:'Meczup’la konuş… Burada yazdıkların kendiliğinden talimat olmaz.'});
   message.setAttribute('aria-label','Meczup’a sohbet mesajı');
@@ -106,11 +132,12 @@ async function showMeczupChat(seed = '') {
       try{await api('/api/meczup-sohbet',{...payload,approval:review.approval,consent:true});await refresh()}
       finally{status.textContent='';sendNow.disabled=false}
     });
+    const check=studioButton('Bu gönderimin durumunu kontrol et',()=>checkRequest(payload.request_id));
     const cancel=studioButton('Sohbete dön',()=>{clearReview();message.focus()});
     preview.replaceChildren(element('strong','Bu bir SOHBET; görev veya talimat oluşturulmaz.'),
       element('p',review.model+' · '+review.history_count+' önceki tur · '+
         (review.shared_summary?'Ortak eser/hafıza özeti dahil':'Ortak çalışma kayıtları dahil değil')),
-      element('p',review.cost),details,sendNow,cancel);
+      element('p',review.cost),details,sendNow,check,cancel);
     preview.hidden=false;
   });
   const edit=()=>{meczupChatDraft=message.value;clearReview()};
