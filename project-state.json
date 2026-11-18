@@ -5,15 +5,15 @@
   "stable_branch": "main",
   "entry_point": "docs/00_BASLA.md",
   "current": {
-    "version": "0.76-test.1",
-    "version_code": 76,
+    "version": "0.77-test.1",
+    "version_code": 77,
     "application_id": "sanat.meczup.atolye",
     "status": "unsigned_candidate",
-    "acceptance_level": "unsigned_apk_built_not_signed_not_installed",
+    "acceptance_level": "source_awaiting_ci_and_unsigned_apk_and_browser_video",
     "source_application_commit": null,
-    "base_source_commit": "8f37ed0536d4e23e531ef89eb3253224dc0dfb26",
-    "release_record": "docs/surumler/0.76-test.1.md",
-    "successful_unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44412463531",
+    "base_source_commit": "510dc3633f792221da2e3038aa0deddd479fd3a0",
+    "release_record": "docs/surumler/0.77-test.1.md",
+    "successful_unsigned_ci_run": null,
     "signed_package": {
       "filename": null,
       "bytes": null,
@@ -29,13 +29,14 @@
       "full_functional_acceptance": false
     },
     "tests": {
-      "python": "242/242 passed https://github.com/meczupsanat/meczup-atolye/actions/runs/44412463822 source SHA e73dccb79fa4459e691d39c270f53204b2c527a3",
-      "js_syntax": "passed same source SHA",
-      "android_unsigned_build": "passed same SHA https://github.com/meczupsanat/meczup-atolye/actions/runs/44412463531 artifact meczup-076-meczup-plan-chat-candidate-unsigned",
+      "python": "not_run_on_077",
+      "js_syntax": "not_run_on_077",
+      "android_unsigned_build": "not_run_on_077",
+      "chromium_real_webm": "not_run_on_077",
       "physical_full_acceptance": "not_run"
     },
-    "open_acceptance": "docs/gelistirmeler/GEL-015-meczup-sohbet-gercek-plan-durumu-076.md",
-    "ci_built_source_commit": "e73dccb79fa4459e691d39c270f53204b2c527a3"
+    "open_acceptance": "docs/gelistirmeler/GEL-016-kurgu03-yerel-webm-video-077.md",
+    "ci_built_source_commit": null
   },
   "pointers": {
     "vision": "docs/PROJE_PUSULASI.md",
@@ -81,9 +82,11 @@
     "gel014_development": "docs/gelistirmeler/GEL-014-meczup-sohbet-istek-kurtarma-075.md",
     "gel014_release_candidate": "docs/surumler/0.75-test.1.md",
     "gel015_development": "docs/gelistirmeler/GEL-015-meczup-sohbet-gercek-plan-durumu-076.md",
-    "gel015_release_candidate": "docs/surumler/0.76-test.1.md"
+    "gel015_release_candidate": "docs/surumler/0.76-test.1.md",
+    "gel016_development": "docs/gelistirmeler/GEL-016-kurgu03-yerel-webm-video-077.md",
+    "gel016_release_candidate": "docs/surumler/0.77-test.1.md"
   },
-  "next_action": "0.76 GEL-015 opt-in real plan status in Meczup chat: 242 tests and unsigned Android passed source SHA e73dccb79fa4459e691d39c270f53204b2c527a3. Independent Codex audit PR #19→#21→#23→#24→#27→#28→#29→#30→#31→#32→#33→#34, actual Gemini account, physical MatePad/Eşik, signing/update and explicit owner main merge remain. Do not claim signed/device acceptance.",
+  "next_action": "GEL-016 real offline browser WebM from KURGU03 approved WAV: source candidate unverified at 0.77. Verify Python/JS/security, Android unsigned and real Chromium ffprobe+audible audio; Codex audits PR #19→#21→#23→#24→#27→#28→#29→#30→#31→#32→#33→#34→GEL-016 before owner-approved main merge. Real MatePad, genuine works and signing pending.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,
@@ -286,6 +289,22 @@
       "physical_full_acceptance": "not_run"
     },
     "unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44400922451",
+    "signed": false,
+    "installed": false,
+    "real_device_acceptance": false
+  },
+  "previous_076_candidate": {
+    "version": "0.76-test.1",
+    "branch": "feature/GEL-015-meczup-sohbet-plan-durumu-076",
+    "draft_pr": 34,
+    "source_build_commit": "e73dccb79fa4459e691d39c270f53204b2c527a3",
+    "tests": {
+      "python": "242/242 passed https://github.com/meczupsanat/meczup-atolye/actions/runs/44412463822 source SHA e73dccb79fa4459e691d39c270f53204b2c527a3",
+      "js_syntax": "passed same source SHA",
+      "android_unsigned_build": "passed same SHA https://github.com/meczupsanat/meczup-atolye/actions/runs/44412463531 artifact meczup-076-meczup-plan-chat-candidate-unsigned",
+      "physical_full_acceptance": "not_run"
+    },
+    "unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44412463531",
     "signed": false,
     "installed": false,
     "real_device_acceptance": false
