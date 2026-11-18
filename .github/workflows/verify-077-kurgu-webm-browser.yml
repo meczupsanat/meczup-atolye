@@ -26,15 +26,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Install server tests and video inspection tools
+      - name: Install server tests and check existing ffmpeg tools
         run: |
           python3 -m pip install -r tablet/requirements.txt
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg
-      - name: Install pinned Playwright and real Chromium
+          command -v ffprobe
+          command -v ffmpeg
+          ffprobe -version | head -n 1
+      - name: Install pinned Playwright and real Chromium without apt upgrades
         run: |
           npm --prefix tablet/test install --no-save playwright@1.56.1
-          tablet/test/node_modules/.bin/playwright install --with-deps chromium
+          tablet/test/node_modules/.bin/playwright install chromium
       - name: Validate browser source script
         run: |
           node --check tablet/sunucu/web/kurgu-webm.js
