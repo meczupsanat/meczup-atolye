@@ -5,15 +5,15 @@
   "stable_branch": "main",
   "entry_point": "docs/00_BASLA.md",
   "current": {
-    "version": "0.67-test.1",
-    "version_code": 67,
+    "version": "0.68-test.1",
+    "version_code": 68,
     "application_id": "sanat.meczup.atolye",
     "status": "unsigned_candidate",
-    "acceptance_level": "unsigned_apk_built_not_signed_not_installed",
+    "acceptance_level": "code_awaiting_ci_and_unsigned_android_build",
     "source_application_commit": null,
-    "base_source_commit": "fd22bdf0ae83336ff22b198cae01517675d69d51",
-    "release_record": "docs/surumler/0.67-test.1.md",
-    "successful_unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44311535726",
+    "base_source_commit": "c22fd81cfbfd3a90a6c1ee007ea37920a1fcbf74",
+    "release_record": "docs/surumler/0.68-test.1.md",
+    "successful_unsigned_ci_run": null,
     "signed_package": {
       "filename": null,
       "bytes": null,
@@ -29,13 +29,13 @@
       "full_functional_acceptance": false
     },
     "tests": {
-      "python": "187/187 succeeded https://github.com/meczupsanat/meczup-atolye/actions/runs/44311549076 source SHA 215d434d23d7b8602dd8ad9b1c65486f9dc43c4e",
-      "js_syntax": "passed on same run/SHA",
-      "android_unsigned_build": "success https://github.com/meczupsanat/meczup-atolye/actions/runs/44311535726 source SHA 215d434d23d7b8602dd8ad9b1c65486f9dc43c4e",
+      "python": "not_run_on_068",
+      "js_syntax": "not_run_on_068",
+      "android_unsigned_build": "not_run_on_068",
       "physical_full_acceptance": "not_run"
     },
-    "open_acceptance": "docs/gelistirmeler/GEL-006-serbest-meczup-sohbeti-hiyerarsi-067.md",
-    "ci_built_source_commit": "215d434d23d7b8602dd8ad9b1c65486f9dc43c4e"
+    "open_acceptance": "docs/gelistirmeler/GEL-007-gorev-yonlendirme-yeniden-deneme-068.md",
+    "ci_built_source_commit": null
   },
   "pointers": {
     "vision": "docs/PROJE_PUSULASI.md",
@@ -63,9 +63,11 @@
     "gel005_original_audit_transcript": "docs/gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md",
     "personal_commercial_scope_decision": "docs/KARAR_GUNLUGU.md",
     "gel006_development": "docs/gelistirmeler/GEL-006-serbest-meczup-sohbeti-hiyerarsi-067.md",
-    "gel006_release_candidate": "docs/surumler/0.67-test.1.md"
+    "gel006_release_candidate": "docs/surumler/0.67-test.1.md",
+    "gel007_development": "docs/gelistirmeler/GEL-007-gorev-yonlendirme-yeniden-deneme-068.md",
+    "gel007_release_candidate": "docs/surumler/0.68-test.1.md"
   },
-  "next_action": "GEL-006 source candidate 0.67: 187 Python tests + unsigned Android succeeded at 215d434d23d7b8602dd8ad9b1c65486f9dc43c4e; Codex independent audit PR #19→#21→#23, owner approves merge only after safe MatePad and actual free-chat/command workflow acceptance; signed update absent, main remains 0.64.",
+  "next_action": "GEL-007 0.68 branch CI and unsigned Android evidence, then Codex independently audits stacked PR #19 → #21 → #23 → GEL-007; use actual MatePad / real Eşik acceptance and explicit merge decision before main. No signed APK has been produced.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,
@@ -127,5 +129,21 @@
     "source_build_commit": "fd22bdf0ae83336ff22b198cae01517675d69d51",
     "successful_unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44304531028",
     "tests": "176 Python + JS successful https://github.com/meczupsanat/meczup-atolye/actions/runs/44304546674"
+  },
+  "previous_067_candidate": {
+    "version": "0.67-test.1",
+    "branch": "feature/GEL-006-serbest-sohbet-gorev-hiyerarsi-067",
+    "draft_pr": 23,
+    "source_build_commit": "215d434d23d7b8602dd8ad9b1c65486f9dc43c4e",
+    "tests": {
+      "python": "187/187 succeeded https://github.com/meczupsanat/meczup-atolye/actions/runs/44311549076 source SHA 215d434d23d7b8602dd8ad9b1c65486f9dc43c4e",
+      "js_syntax": "passed on same run/SHA",
+      "android_unsigned_build": "success https://github.com/meczupsanat/meczup-atolye/actions/runs/44311535726 source SHA 215d434d23d7b8602dd8ad9b1c65486f9dc43c4e",
+      "physical_full_acceptance": "not_run"
+    },
+    "unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44311535726",
+    "signed": false,
+    "installed": false,
+    "real_device_acceptance": false
   }
 }
