@@ -26,6 +26,7 @@ function chosenTextFrom(node, fallback) {
 
 async function showMeczupChat(seed = '') {
   const state = await api('/api/meczup-sohbet');
+  const planOptions = (await api('/api/meczup-sohbet-planlar')).items;
   const panel = studioSection('Meczup · Sohbet', 'chat');
   panel.append(element('p','Burada normal konuşabilirsin; selam vermek görev başlatmaz. ' +
     'Bir cümleyi seçerek veya üzerinde anlaştığımız konuşmayı aktararak ayrıca talimat hazırlayabilirsin.'));
@@ -83,6 +84,10 @@ async function showMeczupChat(seed = '') {
   const model=studioSelect([]);
   if (state.gemini) fillGeminiPicker(model,state.models,state.priced_models,'');
   const shared=studioControl('input',{type:'checkbox',checked:false});
+  const includePlan=studioControl('input',{type:'checkbox',checked:false});
+  const planPicker=studioSelect(planOptions.map(item=>
+    [item.plan,item.work_title+' · '+item.title]));
+  const chosenPlan=()=>planOptions.find(item=>item.plan===planPicker.value);
   const message=studioControl('textarea',{rows:3,maxLength:4000,required:true,
     value:seed || meczupChatDraft,placeholder:'Meczup’la konuş… Burada yazdıkların kendiliğinden talimat olmaz.'});
   message.setAttribute('aria-label','Meczup’a sohbet mesajı');
@@ -92,6 +97,33 @@ async function showMeczupChat(seed = '') {
   shareLabel.append(shared,document.createTextNode(' Mevcut eser, güncel karar ve görev özetimi de önizleyerek ekle'));
   consentDetails.append(studioField('Sohbet kipi',mode),
     studioField('Gemini modeli',model),shareLabel);
+  if(planOptions.length) {
+    const planLabel=element('label');
+    planLabel.append(includePlan,document.createTextNode(
+      ' Seçtiğim planın yalnızca güncel durumunu (oda/ajan/teslim onayı) bu sohbetin Gemini önizlemesine ekle'));
+    const localReport=element('section','','studio-record');
+    const viewStatus=studioButton('Seçili planın durumunu önce yerelde göster',async()=>{
+      const selected=chosenPlan();
+      if(!selected)throw new Error('Önce onaylı Meczup planını seç.');
+      const report=await api(queryPath('/api/meczup-plan-rapor',
+        {work:selected.work,plan:selected.plan}));
+      localReport.replaceChildren(
+        element('strong',report.title+' · '+report.state),
+        element('p',report.completed+' / '+report.total+' aşama bağımsız denetimle onaylandı.'),
+        element('p','Sıradaki karar: '+report.next_action),
+        element('p','Bu yerel kontrol Gemini kredisi harcamaz; dosya/ses/video içeriğini analiz etmez.'));
+      for(const stage of report.stages)
+        localReport.append(element('p',(stage.index+1)+'. '+stage.room+
+          ' → '+stage.agent+' · '+stage.state+
+          (stage.version?' · teslim v'+stage.version:'')+
+          (stage.review?' · denetim: '+stage.review.verdict:'')));
+    });
+    consentDetails.append(studioField('Sohbette konuşmak istediğin onaylı plan',planPicker),
+      planLabel,viewStatus,localReport,
+      element('p','Modelle paylaşım varsayılan kapalı. Açarsan yalnız planın oda/ajan, sürüm ve denetim durumları gider; dosyalar, notlar ve gerçek medya içeriği gitmez.'));
+  } else {
+    consentDetails.append(element('p','Henüz onaylanmış çok odalı bir Meczup planı yok. Normal sohbeti sürdürebilirsin.'));
+  }
   if (!state.gemini) consentDetails.append(element('p','Gemini bağlantısı bu cihazda kapalı. Yerel kip yalnız mesajı kaydeder; yapay zekâ sohbeti taklit etmez.'));
   else consentDetails.append(element('p','Dış modele gidecek içerik her mesajda ayrı gösterilir. '
     +'Dosya içerikleri, imzalama anahtarı ve gizli erişim bilgileri buradan alınmaz.'));
@@ -108,7 +140,12 @@ async function showMeczupChat(seed = '') {
     const typed=message.value.trim();
     if(!typed)return;
     meczupChatDraft=typed;
-    const payload={mode:mode.value,model:model.value,message:typed,include_shared:shared.checked,
+    const chosen=chosenPlan();
+    if(includePlan.checked&&!chosen)
+      throw new Error('Sohbete eklenecek onaylı Meczup planını seç.');
+    const payload={mode:mode.value,model:model.value,message:typed,
+      include_shared:shared.checked,include_plan_status:includePlan.checked,
+      ...(includePlan.checked?{plan_work:chosen.work,plan_id:chosen.plan}:{}),
       request_id:newRequestId()};
     if(payload.mode==='local'){
       status.textContent='Yerel mesaj kaydediliyor…';
@@ -137,11 +174,16 @@ async function showMeczupChat(seed = '') {
     preview.replaceChildren(element('strong','Bu bir SOHBET; görev veya talimat oluşturulmaz.'),
       element('p',review.model+' · '+review.history_count+' önceki tur · '+
         (review.shared_summary?'Ortak eser/hafıza özeti dahil':'Ortak çalışma kayıtları dahil değil')),
+      element('p',review.plan_summary?
+        'Onaylı plan durumu eklenecek: '+review.plan_summary.plan+
+        ' · '+review.plan_summary.aşama+'/'+review.plan_summary.toplam+' denetimli aşama':
+        'Onaylı plan durumları paylaşılmayacak.'),
       element('p',review.cost),details,sendNow,check,cancel);
     preview.hidden=false;
   });
   const edit=()=>{meczupChatDraft=message.value;clearReview()};
-  for(const e of [message,mode,model,shared])e.addEventListener('input',edit);
+  for(const e of [message,mode,model,shared,includePlan,planPicker])
+    e.addEventListener('input',edit);
   mode.addEventListener('change',()=>{model.disabled=mode.value!=='gemini';clearReview()});
   model.disabled=mode.value!=='gemini';
   message.addEventListener('keydown',event=>{
