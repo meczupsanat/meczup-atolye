@@ -93,3 +93,6 @@ Bugün çalıştırdığımız ürün **kişisel Meczup Atölye'dir**. Her yeni 
 
 ### 2026-11-19 — GEL-016 KURGU-04 yerel WebM dışa aktarma
 Kişisel Atölye'deki mevcut KURGU-03 gerçek sentetik/izinli WAV akışından, sadece kullanıcının isteğiyle tarayıcı tarafında WebM görüntü+ses kaydı kodlama adayı. Sağlayıcıya dosya gönderme, bulut video kredisi, otomatik yayın, ticari hesap, ödeme, onboarding veya çok kiracılı yetki geliştirilmedi (ADR-017). İleri aşamada MP4/codec lisansları, mobil depolama/izinler ve cihaz kalitesi ayrı analize konu.
+
+### 2026-11-19 — GEL-017 KURGU-05 gerçek WebM eser taslağı
+Kişisel Atölye'de yerel gerçek video çıktılarını ayrı insan seçimiyle mevcut eser/yedek/oda taslağı düzenine bağlama ve kaynak SHA izini tutma geliştirildi. **Dış dosya gönderimi, sağlayıcı kredisi, para transferi, ticari abonelik/onboarding veya çok kullanıcılı erişim eklenmedi** (ADR-017). Genel ticari ürün için çok kullanıcı veri izolasyonu ve boyut/depolama tahsisi ayrıca tasarlanmalı.
