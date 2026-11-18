@@ -61,7 +61,7 @@
     "gel005_development": "docs/gelistirmeler/GEL-005-rehber-esin-karar-066.md",
     "gel005_release_candidate": "docs/surumler/0.66-test.1.md",
     "gel005_original_audit_transcript": "docs/gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md",
-    "personal_commercial_scope_decision": "docs/KARAR_GUNLUGU.md#adr-017--2026-11-18--ticari-tanismaoda-kurma-kisisel-atolyeden-kesin-ayrildi"
+    "personal_commercial_scope_decision": "docs/KARAR_GUNLUGU.md"
   },
   "next_action": "ADR-017 binding: personal Meczup is existing works/memory/task reflection, no commercial questionnaire or room creation. Codex review PR #19 then stacked PR #21 including 175 tests and unsigned APK. Main and signed installed 0.64 unchanged; owner approval before merge; no physical acceptance claim.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
