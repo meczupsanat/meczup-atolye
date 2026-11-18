@@ -144,6 +144,7 @@ ASSETS = {
     '/gel005.js': ('gel005.js', 'text/javascript; charset=utf-8'),
     '/meczup-dialogue.js': ('meczup-dialogue.js', 'text/javascript; charset=utf-8'),
     '/meczup-plan.js': ('meczup-plan.js', 'text/javascript; charset=utf-8'),
+    '/kurgu-webm.js': ('kurgu-webm.js', 'text/javascript; charset=utf-8'),
     '/kurgu.js': ('kurgu.js', 'text/javascript; charset=utf-8'),
     '/project-center.js': ('project-center.js', 'text/javascript; charset=utf-8'),
     '/telefon-teslim.js': ('telefon-teslim.js', 'text/javascript; charset=utf-8'),
