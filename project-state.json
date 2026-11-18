@@ -13,7 +13,7 @@
     "source_application_commit": null,
     "base_source_commit": "4b06c320f4895a2663f11b2455beb26f1b320503",
     "release_record": "docs/surumler/0.66-test.1.md",
-    "successful_unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44209395142",
+    "successful_unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44303578726",
     "signed_package": {
       "filename": null,
       "bytes": null,
@@ -29,13 +29,13 @@
       "full_functional_acceptance": false
     },
     "tests": {
-      "python": "174/174 succeeded at https://github.com/meczupsanat/meczup-atolye/actions/runs/44209960633",
-      "js_syntax": "passed at https://github.com/meczupsanat/meczup-atolye/actions/runs/44209960633",
-      "android_unsigned_build": "success at https://github.com/meczupsanat/meczup-atolye/actions/runs/44209395142 (source SHA 02b618df7c3dd37e270767f366a5b318d73bbc48)",
+      "python": "175/175 success https://github.com/meczupsanat/meczup-atolye/actions/runs/44303589414 at SHA f2296caae4e8f43ae1fdecca51fb7e556fcd2507",
+      "js_syntax": "passed, same run/SHA",
+      "android_unsigned_build": "success https://github.com/meczupsanat/meczup-atolye/actions/runs/44303578726 at SHA f2296caae4e8f43ae1fdecca51fb7e556fcd2507",
       "physical_full_acceptance": "not_run"
     },
     "open_acceptance": "docs/gelistirmeler/GEL-005-rehber-esin-karar-066.md",
-    "ci_built_source_commit": "02b618df7c3dd37e270767f366a5b318d73bbc48"
+    "ci_built_source_commit": "f2296caae4e8f43ae1fdecca51fb7e556fcd2507"
   },
   "pointers": {
     "vision": "docs/PROJE_PUSULASI.md",
@@ -60,9 +60,10 @@
     "gel005_source_audit": "docs/gelistirmeler/GEL-005-ACIK_ISLER_MATRISI.md",
     "gel005_development": "docs/gelistirmeler/GEL-005-rehber-esin-karar-066.md",
     "gel005_release_candidate": "docs/surumler/0.66-test.1.md",
-    "gel005_original_audit_transcript": "docs/gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md"
+    "gel005_original_audit_transcript": "docs/gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md",
+    "personal_commercial_scope_decision": "docs/KARAR_GUNLUGU.md#adr-017--2026-11-18--ticari-tanismaoda-kurma-kisisel-atolyeden-kesin-ayrildi"
   },
-  "next_action": "PR #21 is stacked on unmerged PR #19. Codex independently review 0.65 and 0.66 including 11-page source audit, 174 tests, UI/backup/signed MatePad safety; no main merge without owner consent; GEL-001 remains P0.",
+  "next_action": "ADR-017 binding: personal Meczup is existing works/memory/task reflection, no commercial questionnaire or room creation. Codex review PR #19 then stacked PR #21 including 175 tests and unsigned APK. Main and signed installed 0.64 unchanged; owner approval before merge; no physical acceptance claim.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,
