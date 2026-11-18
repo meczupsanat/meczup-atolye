@@ -303,9 +303,12 @@ def task_roles(title, brief, feedback='', assigned_role=None, allowed_rooms=None
         return selected
     if 'Tasarı' in allowed:
         return ['Tasarı']
-    # A work without Tasarı must not silently create an unauthorized Tasarı job.
-    first_agent = studio.ROOMS[allowed[0]][0]
-    return [{'Video Kurgucusu':'Kurgu', 'Proje Yürütücüsü':'Tasarı'}.get(first_agent, first_agent)]
+    if len(allowed) > 1:
+        raise ValueError('Talimatın hangi odaya ait olduğu belirsiz. Görevi doğrudan odaya ver veya ilgili uzmanlığı açıkça yaz.')
+    # With exactly one permitted room, keep the task within that room.
+    preferred = {'Kurgu':'Kurgu', 'Redaktör':'Redaktör',
+                 'Müzisyen':'Müzisyen', 'marketing':'Kampanya Stratejisti'}
+    return [preferred.get(allowed[0], studio.ROOMS[allowed[0]][0])]
 
 
 def task_target(db, data, work):
