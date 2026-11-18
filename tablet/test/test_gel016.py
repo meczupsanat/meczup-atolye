@@ -56,7 +56,7 @@ class LocalWebmExportTest(unittest.TestCase):
         report=result['report']
         self.assertEqual(report['status'],'Hazır')
         self.assertEqual(len(report['sources']),3)
-        self.assertTrue(all(item['source']['sha256'] for item in report['sources'].values()))
+        self.assertTrue(all(item['sha256'] for item in report['sources'].values()))
         self.assertEqual([x['name'].split('.')[-1] for x in report['outputs']],['wav','json','html'])
         self.assertEqual(report['checks']['video_frames_processed'],False)
         with atolye.database() as db:
@@ -77,7 +77,7 @@ class LocalWebmExportTest(unittest.TestCase):
         self.assertIn("report.checks?.pcm_sha256",ui)
         self.assertIn('gerçek ses',ui)
         self.assertIn('Ses/görüntü senkronu',ui)
-        self.assertIn('Otomatik',ui.capitalize() if False else 'otomatik') # explicit no automatic approval
+        self.assertIn('otomatik eser teslimi',ui) # explicit no automatic approval
         self.assertNotIn('api(\'/api/yayin',ui)
         self.assertNotIn('innerHTML',ui)
 
