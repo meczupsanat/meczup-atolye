@@ -30,3 +30,6 @@ Sıra: PR #19/0.65 → #21/0.66 → #23/0.67 → #24/0.68 → GEL-008/0.69. [GEL
 
 ## 18 Kasım 2026 — GEL-010 gerçek ayrı oda Gemini denetimi (isteğe bağlı)
 0.71 dalı `feature/GEL-010-istege-bagli-oda-denetimi-071`: kullanıcı ayrı checkbox'la ek ücretli oda model denetimi ister; tam model listesi ve ek çağrı sayısı HMAC onaylı önizleme ile kullanıcıya sunulur. Ek çağrı varsayılan kapalı. Ajan cevabı SHA-256'ya bağlanan bağımsız oda model yanıtı ayrı saklanır; retry içeriği devralır, onaysız ikinci ücret yok. Codex özellikle `task_context_signature` model haritası, gizlilik/özel dosya, maliyet/yeniden deneme, eski DB migrasyonu, doğrudan görev ve gerçek cihaz ekranını kontrol etmeli. Ana dal merge ve imza yok.
+
+## 18 Kasım 2026 — en güncel GEL-011 / 0.72
+Dal: `feature/GEL-011-meczup-plan-onay-ve-oda-akisi-072`; PR sırası **#19 → #21 → #23 → #24 → #27 → #28 → #29 → GEL-011**. Meczup'un sohbetten yalnız **seçili metni** plan taslağına taşıması, oda/ajan/erişim kapsamı, HMAC plan önizlemesi, tekil istek kimliği ve tekrar gönderim, insan teslim denetimi/onayı, sonraki odanın doğru seçilmesi, eski SQLite ve Android WebView regresyonu bağımsız kontrol edilmeli. Plan otomatik Gemini planlaması, harici araç kullanımı veya medya üretimi değildir. Test SHA'sı ayrı kaydedilir; gerçek MatePad/Eşik kabulü ve kullanıcı onayı olmadan main merge yok.
