@@ -263,7 +263,7 @@ def signature(secret, data, roles, bundle):
     # The queue preview covers exactly the work text, target, provider model map,
     # reference versions and context that the worker will use.
     payload = {key: data.get(key) for key in ('title', 'brief', 'mode', 'work', 'route', 'room',
-               'assigned_role', 'company_job', 'request_id', 'include_context', 'context_models', 'revision_of')}
+               'assigned_role', 'company_job', 'request_id', 'include_context', 'context_models', 'revision_of', 'room_review')}
     payload.update(roles=roles, bundle=bundle)
     return hmac.new(secret.encode(), json.dumps(payload, sort_keys=True, ensure_ascii=False).encode(), hashlib.sha256).hexdigest()
 
