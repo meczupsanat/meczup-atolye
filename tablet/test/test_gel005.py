@@ -55,6 +55,25 @@ class Gel005Test(unittest.TestCase):
         self.assertEqual(before,self.api('/api/eserler'))
         self.assertEqual(self.draft()['id'],proposal['id'])
 
+    def test_three_turn_guide_conversation_to_reviewed_proposal(self):
+        self.assertEqual(len(self.guide()['turns']),0)
+        answers=['Bir şiirden şarkı üretmek istiyorum.',
+                 'Ses taslağım ve yazdığım güfte mevcut, miks eksik.',
+                 'Önce Eşik için sahne ve güfte taslağını karşılaştıracağım.']
+        for idx, answer in enumerate(answers):
+            payload={'request_id':self.req(100+idx),'message':answer}
+            one=self.api('/api/rehber-sohbet',payload)
+            self.assertFalse(one['replayed'])
+            self.assertTrue(self.api('/api/rehber-sohbet',payload)['replayed'])
+        self.assertTrue(self.guide()['ready_for_draft'])
+        self.assertIsNone(self.guide()['next_question'])
+        self.reject('/api/rehber-sohbet',{'request_id':self.req(109),'message':'Dördüncü'})
+        proposed=self.api('/api/rehber-taslak',{'request_id':self.req(110),
+          'base_version':0,'display_name':'Meczup','from_conversation':True})
+        self.assertIn('Müzisyen',proposed['rooms'])
+        self.assertIn('Tasarı',proposed['rooms'])
+        self.assertEqual(self.guide()['current']['version'],0)
+
     def test_guide_owner_approval_edits_and_versioning(self):
         p=self.draft()
         request={'id':p['id'],'base_version':0,'request_id':self.req(12),
