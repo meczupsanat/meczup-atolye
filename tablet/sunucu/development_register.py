@@ -11,6 +11,8 @@ import workspace_tools as studio
 # id, area, title, state, priority, reference, next evidence / acceptance
 ITEMS = [
 ("GEL-001","Kabul","0.64 Eşik, telefon, DOCX, ZIP ve yedek gerçek kabulü","device_pending","P0","docs/gelistirmeler/GEL-001-064-gercek-kabul.md","Gerçek MatePad, eser, güncel dosya/önizleme, eski onay ret ve boş test hedefi."),
+("GEL-006","Sohbet","Meczup serbest sohbet, açık talimat ve oda/ajan hiyerarşisi","source_candidate_067","P0","docs/gelistirmeler/GEL-006-serbest-meczup-sohbeti-hiyerarsi-067.md","Gerçek cihazda selam görev değildir; konuşmadan talimat ayrı onaylanır, üç doğrudan/merkezî yol sınanır."),
+("GEL-007","Yönlendirme","Oda yetkisine uygun merkezî görev ve doğru yeniden deneme rotası","source_candidate_068","P0","docs/gelistirmeler/GEL-007-gorev-yonlendirme-yeniden-deneme-068.md","Hem ana talimat hem ekip işi izinli odaya gider; muğlak/yetkisiz iş durur, eski rota ve veriler korunur."),
 ("GEL-002","Meczup hafızası","Mevcut Meczup'un eser/hafıza/görev yansıması ve onaylı kişisel ilkeler; ticari onboarding yok","source_candidate_066","P1","docs/KARAR_GUNLUGU.md","ADR-017: kişisel sürümde tanışma/oda oluşturma yok; yerel kayıtlar ve açık model paylaşım izni test edilir."),
 ("GEL-004","Beceriler","SKILL.md, izin, sürümlü yöntem ve beceri kataloğu","source_candidate_065","P1","docs/gelistirmeler/GEL-004-agent-skills.md","PR #19 Codex incelemesi; gerçek fayda, UI/Android ve yeni sürüm onayı."),
 ("GEL-004-C","Beceriler","Yetkili araç/komut bağlama, sağlayıcı/kota ve sandbox","not_implemented","P2","https://github.com/meczupsanat/meczup-atolye/issues/18","MCP/allowlist ve cihaz güvenliği için ayrı onay; prompt tek başına işlem değildir."),
