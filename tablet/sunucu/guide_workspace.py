@@ -46,7 +46,7 @@ def listing(db):
     # Short previews; complete records remain in existing Eser/Hafıza/Görev screens.
     memory = _rows(db, """SELECT id,work,room,agent,kind,note,created
         FROM memory WHERE kind IN ('Karar','Yöntem','Ajan notu','Açık soru')
-        AND (supersedes IS NULL OR supersedes='')
+        AND NOT EXISTS(SELECT 1 FROM memory newer WHERE newer.supersedes=memory.id)
         ORDER BY created DESC,id DESC LIMIT 24""")
     for record in memory:
         record["note"] = record["note"][:220]
