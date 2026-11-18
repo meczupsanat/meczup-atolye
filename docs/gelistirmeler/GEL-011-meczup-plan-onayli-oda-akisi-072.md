@@ -17,3 +17,6 @@ Bu, kullanıcının düzenlediği **deterministik planlayıcıdır**; otonom yap
 
 ## Kanıt ve teslim
 Kaynak SHA ve CI/Android kanıtı başarılı koşudan sonra eklenecek. Gerçek MatePad, Eşik ve yedek geri yükleme kabulü, canlı sağlayıcı ve Codex incelemesi henüz YOK. İnceleme sırası PR #19 → #21 → #23 → #24 → #27 → #28 → #29 → GEL-011; kullanıcı onayı olmadan main merge yok.
+
+## Kaynağa bağlı CI kanıtı
+`3b38acbcb1e486d60a0997c2bb0f8441df414ce9` kod sürümünde [217 Python testi, JS syntax ve proje güvenliği](https://github.com/meczupsanat/meczup-atolye/actions/runs/44382276400) başarılı; [Android imzasız 0.72 APK](https://github.com/meczupsanat/meczup-atolye/actions/runs/44382276490) başarılı. Artefakt `meczup-072-meczup-plan-candidate-unsigned`. **Bu gerçek cihaz/gerçek eser, Codex veya yapay zekâ planlama kabulü değildir.**
