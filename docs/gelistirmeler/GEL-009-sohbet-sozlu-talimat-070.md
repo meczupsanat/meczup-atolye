@@ -17,3 +17,10 @@ Meczup'la doğal biçimde konuşmak mümkündür. Kullanıcı, konuşup üzerind
 - Cihazda açık komut → taslak → düzenle/iptal → ayrıca onayla → doğru Meczup→oda→ajan rotası sınanmalı.
 - Bu adım, serbest konuşmaya anlam çıkaran otonom niyet motoru getirmez; **açık komut** üzerinde güvenli taslak gezinmesidir.
 - Codex incelemesi: önce PR #19→#21→#23→#24→#25→bu PR; JS/UI komut sınırları, ChatGPT içerik aktarımı ve güvenlik, veri kaybı, izin/maliyet, Android WebView, tüm geçmiş sürüm kaynakları ayrı.
+
+## CI sonucu / kaynak SHA — 18 Kasım 2026
+- Uygulama kaynak SHA: `e851a74b5fbbaaf44c376791ffa48dd4d394b28b`.
+- [203/203 Python testi, özel JavaScript komut regresyonu ve JS syntax/proje güvenlik kontrolleri BAŞARILI](https://github.com/meczupsanat/meczup-atolye/actions/runs/44359699764).
+- [Aynı SHA ile Android 0.70-test.1 imzasız APK build/zipalign/aapt/artefakt yükleme BAŞARILI](https://github.com/meczupsanat/meczup-atolye/actions/runs/44359684447). Artefakt: `meczup-070-task-routing-candidate-unsigned`.
+- **Düzeltilen hata:** İlk CI koşusunda sohbet JS sözdizimi başarısız olmuştu; `e851a74b5fbbaaf44c376791ffa48dd4d394b28b` sürümünde kaynak temiz tabandan onarıldı ve iki ayrı CI başarıyla geçti. Başarısız ara koşu eski kaynak SHA'sına aittir.
+- **YAPILMADI:** imzalı APK, fiziksel MatePad, canlı Gemini, gerçek eser yayın paketi, Codex bağımsız inceleme ve main merge.
