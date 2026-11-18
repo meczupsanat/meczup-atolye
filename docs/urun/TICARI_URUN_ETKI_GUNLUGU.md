@@ -59,3 +59,8 @@ Bugün çalıştırdığımız ürün **kişisel Meczup Atölye'dir**. Her yeni 
 - **Kişisel kod:** “Meczup'la konuş” selamlaşma ve doğal sohbeti talimatla karıştırmayacak; kullanıcı seçili konuşmayı ayrı görev taslağına dönüştürebilecek. Hiyerarşik Meczup/oda/ajan kaydı korunur; 0.67 kaynak adayı ve PR #23. 186 test, Android unsigned build başarılı; cihaz kabulü yok.
 - **Ticari olası değer:** İnsan sohbetinden güvenli, açık onaylı iş tanımı çıkarma; henüz müşteri kanıtı değil.
 - **Kapsam ayrımı:** Ticari yeni kullanıcıyı tanıma/oda oluşturma hâlâ ayrı ürün vizyonudur. Burada ticari hesap, ödeme, çok kullanıcı veya pazar pilotu **kodlanmadı**.
+
+### 2026-11-18 — GEL-007 güvenli kişisel görev yönlendirmesi
+- **Kişisel kod:** Eserin izinli odaları dışında otomatik görev açılmaz; belirsiz çok odalı yönlendirme kullanıcıya bırakılır; doğrudan oda/ajan yolu yeniden denendiğinde korunur.
+- **Ticari hipotez:** Denetlenebilir rol/yetki yönlendirmesi gelecekte önemlidir; bugünkü tek kullanıcılı kod, çok kiracılı yetki ve veri izolasyonu garantisi değildir.
+- **Sınır:** Ticari karşılama, abonelik, ödeme veya hesap kodu eklenmedi (ADR-017).
