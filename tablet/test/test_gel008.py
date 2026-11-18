@@ -132,7 +132,9 @@ class RealRoomReviewTest(unittest.TestCase):
         with atolye.database() as db:
             db.execute("UPDATE tasks SET state='Hata' WHERE id=?",(task['id'],))
         with patch.object(atolye,'API_KEY','test-gemini'):
-            restarted=self.api('/api/karar',{'id':task['id'],'action':'retry','consent':True})['id']
+            self.reject('/api/karar',{'id':task['id'],'action':'retry','consent':True})
+            restarted=self.api('/api/karar',{'id':task['id'],'action':'retry',
+                                               'consent':True,'room_review_consent':True})['id']
         with atolye.database() as db:
             new_task=db.execute('SELECT * FROM tasks WHERE id=?',(restarted,)).fetchone()
             self.assertEqual(new_task['room_review'],1)
