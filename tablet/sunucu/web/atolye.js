@@ -242,6 +242,19 @@ function taskCard(task, old, index, after = null) {
     }
     card.append(report);
   }
+  if (!isPhone && task.room_ai_reviews?.length) {
+    const reports=element('details');
+    reports.append(element('summary','Kullanıcının onayladığı ayrı oda Gemini değerlendirmeleri · '+
+      task.room_ai_reviews.length));
+    for(const review of task.room_ai_reviews) {
+      reports.append(element('h3',review.room+' · '+review.model),
+        element('p',review.review,'result'),
+        element('p',review.inherited_from ?
+          'Önceki görevden devralındı; yeni ücretli model çağrısı yapılmadı.' :
+          'Yalnız verilen metin incelendi; gerçek eser dosyası doğrulanmadı.'));
+    }
+    card.append(reports);
+  }
   if (!isPhone && task.steps?.length) {
     const completed = element('details');
     completed.append(element('summary', 'Tamamlanan ajan adımları · ' + task.steps.length));
