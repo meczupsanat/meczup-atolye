@@ -15,3 +15,6 @@
 `tablet/test/test_gel012.py`: API preview/onay/red, özel bağlam sınırlaması, gerçek model çağrısı mock, idempotency, bozuk model JSON'u ve yanlış oda çıktısı, değişen oda yetkisi, ayrı insan onay kapısı. Canlı Gemini yanıt kalitesi, gerçek faturalanan ücret ve MatePad/WebView henüz test edilmeden doğrulanmış sayılamaz. Otomatik model önerisi **kaynak incelemesi veya eserin üretimi değildir**.
 
 **Codex denetimi:** PR #19 → #21 → #23 → #24 → #27 → #28 → #29 → #30 → GEL-012. Özellikle prompt injection, harici modele giden tam payload, izin güncellemesi, ücretli istek kurtarma, JSON schema, özel veri sızıntısı ve kullanıcı onayı. Main merge yalnız bağımsız inceleme/test ve kullanıcı kararı sonrası.
+
+## Otomatik kabul kanıtı
+`3ba4b7fa24eec95b9d4108118a7c44283d17edc6` kodu [223/223 Python ve proje kontrollerinden](https://github.com/meczupsanat/meczup-atolye/actions/runs/44384225558) ve [Android imzasız 0.73 build](https://github.com/meczupsanat/meczup-atolye/actions/runs/44384148481) başarıyla geçti. Artefakt `meczup-073-meczup-plan-ai-candidate-unsigned`. Gerçek Gemini ya da fiziksel cihaz kabulü yapılmadı.
