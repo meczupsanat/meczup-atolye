@@ -9,11 +9,11 @@
     "version_code": 78,
     "application_id": "sanat.meczup.atolye",
     "status": "unsigned_candidate",
-    "acceptance_level": "source_awaiting_ci_and_unsigned_apk_and_browser_archival",
+    "acceptance_level": "unsigned_android_and_actual_chromium_webm_archived_not_signed_not_installed",
     "source_application_commit": null,
     "base_source_commit": "29d49912024ad0aaab436cbce62e8a6a4e6a168e",
     "release_record": "docs/surumler/0.78-test.1.md",
-    "successful_unsigned_ci_run": null,
+    "successful_unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44421065777",
     "signed_package": {
       "filename": null,
       "bytes": null,
@@ -29,14 +29,14 @@
       "full_functional_acceptance": false
     },
     "tests": {
-      "python": "not_run_on_078",
-      "js_syntax": "not_run_on_078",
-      "android_unsigned_build": "not_run_on_078",
-      "chromium_real_webm_archive": "not_run_on_078",
+      "python": "253/253 passed https://github.com/meczupsanat/meczup-atolye/actions/runs/44421065829 source 52e38490ebf78067fb3a6f445c50e977ec912918",
+      "js_syntax": "passed same source SHA",
+      "android_unsigned_build": "passed same SHA https://github.com/meczupsanat/meczup-atolye/actions/runs/44421065777 artifact meczup-078-kurgu05-webm-archive-candidate-unsigned",
+      "chromium_real_webm_archive": "real Chromium VP8/Opus+FFmpeg decoded video and audible PCM plus authenticated work upload, signed source bind, lost response replay and SHA-identical download PASSED https://github.com/meczupsanat/meczup-atolye/actions/runs/44421065726 artifact kurgu05-078-chromium-real-webm-archive-proof",
       "physical_full_acceptance": "not_run"
     },
     "open_acceptance": "docs/gelistirmeler/GEL-017-webm-eser-arsivi-kaynak-izi-078.md",
-    "ci_built_source_commit": null
+    "ci_built_source_commit": "52e38490ebf78067fb3a6f445c50e977ec912918"
   },
   "pointers": {
     "vision": "docs/PROJE_PUSULASI.md",
@@ -88,7 +88,7 @@
     "gel017_development": "docs/gelistirmeler/GEL-017-webm-eser-arsivi-kaynak-izi-078.md",
     "gel017_release_candidate": "docs/surumler/0.78-test.1.md"
   },
-  "next_action": "GEL-017 0.78 real KURGU04 WebM durable work archive and signed SHA-256 source lineage: source candidate awaiting Python/JS/security, unsigned Android and actual browser codec + upload+approval+lost-response tests. Codex audits PR #19→#21→#23→#24→#27→#28→#29→#30→#31→#32→#33→#34→#35→new PR. Real MatePad, genuine Eşik, signing/user-approved main merge open. Do not claim auto-delivery or media review.",
+  "next_action": "GEL-017 0.78 verified source 52e38490ebf78067fb3a6f445c50e977ec912918 Python253 + unsigned Android + real Chromium VP8/Opus work archive and SHA/lineage proof PASS; Codex independent audit PR #19→#21→#23→#24→#27→#28→#29→#30→#31→#32→#33→#34→#35→#36, genuine Eşik/A-B-C and MatePad WebView, signing, backups and owner main merge remain open. Draft archive is not approved delivery or publication.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,
