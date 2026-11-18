@@ -123,6 +123,11 @@
      <div id="mode-row"><label for="mode">Çalışma biçimi</label><select id="mode"><option value="demo">Yerel demo · örnek ajan yanıtları</option><option id="gemini-option" value="gemini" disabled>Gemini · anahtar bekleniyor</option></select></div>
      <p id="demo-label" class="sub" hidden>Yerel demo</p>
      <label id="task-work-label" for="task-work">Eser</label><select id="task-work"><option value="">Genel görev</option></select>
+     <div id="task-ai-routing" hidden>
+       <button id="task-ai-route" type="button" class="quiet">Meczup’tan akıllı oda/ajan önerisi al · ek ücretli Gemini</button>
+       <p id="task-ai-route-chosen" class="sub" hidden></p>
+       <section id="task-ai-route-review" hidden></section>
+     </div>
      <label id="task-context-label"><input id="task-context" type="checkbox" checked> Onaylı ajan yöntemini, gerekiyorsa becerileri ve ilgili kuralları önizleyerek ekle</label>
      <label id="task-personal-label"><input id="task-personal" type="checkbox"> Meczup'un onaylı kişisel çalışma ilkelerini de önizleyerek ekle</label>
      <label id="task-room-review-label" hidden><input id="task-room-review" type="checkbox"> Ajanın sonucunu ilgili odaya gerçek Gemini denetimiyle incelet (ajan başına ek ücretli model çağrısı; ayrıca önizleme ve onay gerekir)</label>
