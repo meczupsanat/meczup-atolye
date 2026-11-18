@@ -1718,7 +1718,9 @@ class Handler(BaseHTTPRequestHandler):
                     roles = task_roles(title, brief, assigned_role=assigned_role,
                                        allowed_rooms=task_rooms(db,work))
                     bundle = agent_specialization.task_bundle(db, data, roles, work, asset_root())
-                    if data.get('include_context') is True or extra:
+                    # Any submitted approval must still match the exact current
+                    # payload, even if the user unchecked the extra reviewer.
+                    if data.get('include_context') is True or extra or data.get('context_approval'):
                         approval = studio.field(data, 'context_approval', 64)
                         if not hmac.compare_digest(approval, task_context_signature(data, roles, bundle)):
                             raise ValueError('Ajan ve oda denetimi bağlamı değişti. Yeniden önizle ve onayla.')
