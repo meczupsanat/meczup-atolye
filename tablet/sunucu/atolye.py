@@ -296,7 +296,8 @@ def task_target(db, data, work):
 
 def task_context_models(data, roles):
     models = ({role: MODELS['hafif'] for role in roles} if data.get('mode') == 'gemini' else {})
-    if models:
+    route=data.get('route') or ('agent' if data.get('assigned_role') else 'meczup')
+    if models and route=='meczup':
         models['Meczup'] = MODELS['kapsamli' if len(roles) > 1 or len(studio.field(data,'brief',4000)) > 500 else 'hafif']
     return models
 
@@ -311,7 +312,7 @@ def new_task(db, title, brief, mode, feedback='', parent=None, fixed_models=None
     if mode == 'gemini' and not API_KEY:
         raise ValueError('Gemini anahtarı sunucuda tanımlı değil.')
     models = {role: MODELS['hafif'] for role in roles} if mode == 'gemini' else {}
-    if mode == 'gemini':
+    if mode == 'gemini' and (route or ('agent' if assigned_role else 'meczup')) == 'meczup':
         models['Meczup'] = MODELS['kapsamli' if len(roles) > 1 or len(brief) > 500 else 'hafif']
     if fixed_models is not None:
         models = fixed_models
