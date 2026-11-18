@@ -9,11 +9,11 @@
     "version_code": 70,
     "application_id": "sanat.meczup.atolye",
     "status": "unsigned_candidate",
-    "acceptance_level": "code_awaiting_ci_and_unsigned_android_build",
+    "acceptance_level": "unsigned_apk_built_not_signed_not_installed",
     "source_application_commit": null,
     "base_source_commit": "a64623ea50ac1f003a5b0347d49eef91acd1e6de",
     "release_record": "docs/surumler/0.70-test.1.md",
-    "successful_unsigned_ci_run": null,
+    "successful_unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44359684447",
     "signed_package": {
       "filename": null,
       "bytes": null,
@@ -29,14 +29,14 @@
       "full_functional_acceptance": false
     },
     "tests": {
-      "python": "not_run_on_070",
-      "js_syntax": "not_run_on_070",
-      "js_command": "not_run_on_070",
-      "android_unsigned_build": "not_run_on_070",
+      "python": "203/203 succeeded https://github.com/meczupsanat/meczup-atolye/actions/runs/44359699764 source SHA e851a74b5fbbaaf44c376791ffa48dd4d394b28b",
+      "js_command": "explicit affirmative/negative chat intent passed on same run/source SHA",
+      "js_syntax": "passed on same CI run/source SHA",
+      "android_unsigned_build": "success https://github.com/meczupsanat/meczup-atolye/actions/runs/44359684447 source SHA e851a74b5fbbaaf44c376791ffa48dd4d394b28b artifact meczup-070-task-routing-candidate-unsigned",
       "physical_full_acceptance": "not_run"
     },
     "open_acceptance": "docs/gelistirmeler/GEL-009-sohbet-sozlu-talimat-070.md",
-    "ci_built_source_commit": null
+    "ci_built_source_commit": "e851a74b5fbbaaf44c376791ffa48dd4d394b28b"
   },
   "pointers": {
     "vision": "docs/PROJE_PUSULASI.md",
@@ -72,7 +72,7 @@
     "gel009_development": "docs/gelistirmeler/GEL-009-sohbet-sozlu-talimat-070.md",
     "gel009_release_candidate": "docs/surumler/0.70-test.1.md"
   },
-  "next_action": "0.70 isolated source candidate: run JS explicit task-command tests, Python suite and unsigned Android. Codex Saturday independently reviews stacked PR #19→#21→#23→#24→#25→#26; user device and real creative/provider acceptance before main merge.",
+  "next_action": "0.70 verified 203 Python + Node command and unsigned Android at e851a74b5fbbaaf44c376791ffa48dd4d394b28b. Codex independently reviews PR #19→#21→#23→#24→#25→#26, fixes any security/migration/UI issues, tests real MatePad and media/provider with owner; main merge only after explicit user decision. Signed update absent.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,
