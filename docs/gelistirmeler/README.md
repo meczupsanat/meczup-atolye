@@ -48,6 +48,7 @@ Test verisi gerçek eserle karıştırılmaz.
 ```
 
 ## Öncelikli doğrulama
+- [GEL-009 — Sohbette açık komutla taslak hazırlanması](GEL-009-sohbet-sozlu-talimat-070.md) — 0.70-test.1 ayrı dalda, otomatik CI ve gerçek cihaz kabulü bekliyor.
 - [GEL-008 — Gerçek oda denetimi, ek model maliyeti için açık onay ve tekrar koruması](GEL-008-gercek-oda-denetimi-069.md) — 0.69-test.1 kaynak adayı. İmzalı/canlı/cihaz kabulü ve Codex bekler.
 - [GEL-007 — Görev yönlendirmede oda yetkisi, doğrudan görev yeniden denemesi](GEL-007-gorev-yonlendirme-yeniden-deneme-068.md) — 0.68-test.1 ayrı dal kaynak adayı; CI, Codex, gerçek cihaz ve main birleşmesi bekliyor.
 - [GEL-001 — 0.64 gerçek Eşik ve telefon kabulü](GEL-001-064-gercek-kabul.md) (**P0, henüz açık**).
