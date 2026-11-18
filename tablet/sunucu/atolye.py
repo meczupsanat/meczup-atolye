@@ -45,6 +45,7 @@ import agent_skills
 import guide_workspace
 import meczup_dialogue
 import meczup_plans
+import meczup_plan_report
 import meczup_plan_ai
 import inspiration_atlas
 import development_register
@@ -95,7 +96,7 @@ STUDIO_GET.add('/api/muzik-istek')
 STUDIO_GET.add('/api/firsat-kampanya')
 STUDIO_GET.add('/api/ajan-uzmanlasma')
 STUDIO_GET.add('/api/ajan-becerileri')
-STUDIO_GET.update(('/api/rehber-durum','/api/esin-atlasi','/api/gelisim-kayitlari','/api/meczup-sohbet','/api/meczup-planlar'))
+STUDIO_GET.update(('/api/rehber-durum','/api/esin-atlasi','/api/gelisim-kayitlari','/api/meczup-sohbet','/api/meczup-planlar','/api/meczup-plan-rapor'))
 STUDIO_POST.add('/api/ajan-beceri-karar')
 STUDIO_POST.update(('/api/ajan-beceri-oner', '/api/ajan-beceri-onay'))
 STUDIO_POST.update(('/api/meczup-kisisel-profil','/api/esin-kaynak', '/api/esin-fikir', '/api/esin-karar','/api/gelisim-notu'))
@@ -878,6 +879,8 @@ class Handler(BaseHTTPRequestHandler):
                 return guide_workspace.listing(db)
             if path == '/api/meczup-planlar':
                 return meczup_plans.listing(db,query)
+            if path == '/api/meczup-plan-rapor':
+                return meczup_plan_report.listing(db,query)
             if path == '/api/meczup-sohbet':
                 return {**meczup_dialogue.listing(db), 'gemini':bool(API_KEY),
                         'models':gemini_model_options(), 'priced_models':list(model_usage.RATES)}
