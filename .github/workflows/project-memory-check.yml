@@ -5,7 +5,7 @@ on:
   push:
     branches:
       - main
-      - feature/GEL-015-meczup-sohbet-plan-durumu-076
+      - feature/GEL-016-kurgu03-yerel-webm-video-077
   workflow_dispatch:
 
 concurrency:
@@ -53,3 +53,5 @@ jobs:
           node --check tablet/sunucu/web/gel005.js
           node --check tablet/sunucu/web/meczup-dialogue.js
           node --check tablet/sunucu/web/meczup-plan.js
+          node --check tablet/sunucu/web/kurgu.js
+          node --check tablet/sunucu/web/kurgu-webm.js
