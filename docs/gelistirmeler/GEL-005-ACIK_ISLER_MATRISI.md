@@ -5,7 +5,7 @@
 | Döküm bölümü | Karar/eksik grup | Bugünkü doğru kabul seviyesi | İlgili kayıt |
 |---|---|---|---|
 | 1 | GEL-001 gerçek 0.64 Eşik / telefon / DOCX / ZIP / şifreli restore | Kurulu sürüm, gerçek kabul **açık** | GEL-001 |
-| 1 | GEL-002 sürümlü Meczup Rehber / oda taslağı | 0.66'da **kaynak adayı**, cihaz kabulü yok | GEL-002, Issue #16 |
+| 1 | GEL-002 Meczup kişisel bağlamı (ticari tanışma/oda kurma hariç) | 0.66'da **mevcut yerel iş/hafıza görünümü + onaylı kişisel ilkeler** kaynak adayı; cihaz kabulü yok | ADR-017, Issue #16 |
 | 1 | PR #17 Esin Atlası belgesi; uygulama içi kaynak/atom | 0.66'da **yerel kayıt çekirdeği**, otomatik arama yok | GEL-005-ATLAS |
 | 1 | GEL-004 beceri seçme/gerçek tool/method evaluation | 0.65'te **talimat becerisi**, gerçek tool yok | GEL-004, GEL-004-C/D |
 | 1/5 | 0.65 Rehber vs skills çakışması | **0.65 skills; 0.66 birleşik aday** (Codex/sürüm kapısı) | VERSIYON-065 |
