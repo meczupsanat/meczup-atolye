@@ -63,8 +63,11 @@ class RealRoomReviewTest(unittest.TestCase):
         self.assertEqual([purpose for purpose,_ in calls],
                          ['Tasarı','Oda denetimi · Tasarı','Meczup'])
         overview=self.api('/api/ajan-gorevi?'+urlencode({'id':task['id']}))
-        self.assertIn('Oda: İspat eksik',overview['result'] if overview['result'] else
-                      overview['events'][-2]['message'])
+        # The mocked Meczup returns a fixed phrase, but it must RECEIVE the
+        # actual room report and the local handoff log must preserve it.
+        self.assertIn('Oda: İspat eksik',calls[-1][1])
+        self.assertTrue(any('Oda: İspat eksik' in event['message']
+                            for event in overview['events']))
         pairs=[(event['sender'],event['recipient']) for event in overview['events']]
         self.assertIn(('Proje Yürütücüsü','Tasarı'),pairs)
         self.assertIn(('Tasarı','Proje Yürütücüsü'),pairs)
