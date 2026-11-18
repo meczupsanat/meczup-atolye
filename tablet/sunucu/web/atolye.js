@@ -563,6 +563,14 @@ byId('example').addEventListener('click', () => {
 });
 let pendingTaskRequest;
 let pendingTaskContext;
+// Extra charged Gemini reviewers are never enabled without explicit owner opt-in.
+const roomReviewControl=document.createElement('input');
+roomReviewControl.type='checkbox';
+roomReviewControl.id='task-room-review';
+const roomReviewLabel=document.createElement('label');
+roomReviewLabel.append(roomReviewControl,document.createTextNode(
+  ' Her ajan teslimini ayrıca oda Gemini modeliyle değerlendir (ek API çağrısı ve maliyet).'));
+if(!isPhone)byId('consent-area').append(roomReviewLabel);
 let taskSkillsSequence = 0;
 const selectedTaskSkills = () => [...byId('task-skill-items').querySelectorAll('input[type="checkbox"]:checked')]
   .map(control => control.value);
@@ -609,6 +617,7 @@ byId('task-form').addEventListener('submit', async event => {
   try {
     const payload = {title:byId('title').value, brief:byId('brief').value, mode, consent:byId('consent').checked,
       assigned_role:taskTarget, work:byId('task-work').value,
+      room_review:mode==='gemini'&&!isPhone&&roomReviewControl.checked,
       route:taskTarget ? 'agent' : taskRoom ? 'room' : 'meczup', room:taskRoom, company_job:taskCompanyJob,
       include_context:Boolean(!isPhone && byId('task-work').value && byId('task-context')?.checked),
       skill_ids:!isPhone && byId('task-context')?.checked ? selectedTaskSkills() : [],
@@ -616,16 +625,18 @@ byId('task-form').addEventListener('submit', async event => {
     if (typeof taskRevisionOf === 'string' && taskRevisionOf) payload.revision_of = taskRevisionOf;
     const fingerprint = JSON.stringify(payload);
     if (pendingTaskRequest?.fingerprint !== fingerprint) pendingTaskRequest = {fingerprint, id:newRequestId()};
-    if (payload.include_context && pendingTaskContext?.fingerprint !== fingerprint) {
+    if ((payload.include_context || payload.room_review) && pendingTaskContext?.fingerprint !== fingerprint) {
       const review = await api('/api/gorev-onizle', {...payload, request_id:pendingTaskRequest.id});
       const preview = byId('task-context-preview');
       preview.hidden = false;
-      const confirm = button('Bu bağlamla görevi aç', () => {
+      const confirm = button(payload.room_review ? 'Planı ve ek oda Gemini denetimini onayla' : 'Bu bağlamla görevi aç', () => {
         pendingTaskContext = {fingerprint, approval:review.approval};
         form.requestSubmit();
       });
       preview.replaceChildren(element('p', review.cost),
         element('p', 'Yönlendirme: ' + (review.routing || []).map(target => target.room + ' → ' + target.agent).join(' / ')),
+        ...(payload.room_review ? [element('p',review.room_review_steps +
+          ' adet ek ücretli oda Gemini çağrısı yapılacak. Gerçek ses/video/dosya incelemesi değildir.')] : []),
         element('p', Object.entries(review.models || {}).map(([role,model]) => role + ' · ' + model).join(' / ')),
         specializationSummary(review.contexts),
         ...(payload.revision_of ? [element('p','Önceki ajan taslağı korunarak yeni bağlamla düzeltme çalışması açılacak.')] : []),
@@ -633,7 +644,7 @@ byId('task-form').addEventListener('submit', async event => {
       return;
     }
     await api('/api/gorev', {...payload, request_id:pendingTaskRequest.id,
-      ...(payload.include_context ? {context_approval:pendingTaskContext.approval} : {})});
+      ...((payload.include_context || payload.room_review) ? {context_approval:pendingTaskContext.approval} : {})});
     pendingTaskRequest = null;
     pendingTaskContext = null;
     if (byId('task-context-preview')) byId('task-context-preview').hidden = true;
