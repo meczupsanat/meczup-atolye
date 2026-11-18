@@ -1,0 +1,97 @@
+"""Local development debt / evidence register derived from the user-approved gap audit.
+
+The registry does not contact GitHub or automatically mark anything 'tested'.
+Only review notes are editable in the app; facts about CI/device are separately verified.
+"""
+import json
+import re
+
+import workspace_tools as studio
+
+# id, area, title, state, priority, reference, next evidence / acceptance
+ITEMS = [
+("GEL-001","Kabul","0.64 Eşik, telefon, DOCX, ZIP ve yedek gerçek kabulü","device_pending","P0","docs/gelistirmeler/GEL-001-064-gercek-kabul.md","Gerçek MatePad, eser, güncel dosya/önizleme, eski onay ret ve boş test hedefi."),
+("GEL-002","Rehber","Mevcut Meczup/Tasarı'ya kişisel rehber, oda taslağı ve sürüm","source_candidate_066","P1","docs/gelistirmeler/GEL-002-065-rehber-oda-taslagi.md","GEL-005 kodu, görev/eser izolasyonu, geri yükleme, cihaz kabulü; 0.65 plan adı çakışması."),
+("GEL-004","Beceriler","SKILL.md, izin, sürümlü yöntem ve beceri kataloğu","source_candidate_065","P1","docs/gelistirmeler/GEL-004-agent-skills.md","PR #19 Codex incelemesi; gerçek fayda, UI/Android ve yeni sürüm onayı."),
+("GEL-004-C","Beceriler","Yetkili araç/komut bağlama, sağlayıcı/kota ve sandbox","not_implemented","P2","https://github.com/meczupsanat/meczup-atolye/issues/18","MCP/allowlist ve cihaz güvenliği için ayrı onay; prompt tek başına işlem değildir."),
+("GEL-004-D","Beceriler","Görev kalitesinden beceri seçimi ve geri beslemeyle gelişim","not_implemented","P2","https://github.com/meczupsanat/meczup-atolye/issues/18","Ölçülebilir kıyas/ret/kabul ve kullanıcı onaylı sürüm terfisi."),
+("GEL-005-ATLAS","Araştırma","Kaynaklardan atomik esin, kanıt, karşılaştırma ve karar","source_candidate_066","P1","docs/urun/ESIN_ATLASI_ILK_TARAMA_2026-11-18.md","İlk aşama elle kaynak/kanıt girişi; gerçek dış içerik okuma sonra ayrı izinli araç."),
+("GEL-005-MATRIX","Süreklilik","Karar, geliştirme, test, cihaz kabulü ve belge tutarlılığı","source_candidate_066","P1","docs/gelistirmeler/GEL-005-rehber-esin-karar-066.md","Kayda alınan durumlar delille gözden geçirilecek; otomatik GitHub senkronu yok."),
+("VERSIYON-065","Sürüm","0.65 Rehber ile 0.65 skills isim/kapsam çakışması","needs_review","P0","docs/gelistirmeler/GEL-002-065-rehber-oda-taslagi.md","0.65 yalnız skills taslağı; 0.66 birleşik kaynak adayı, Codex sıralı PR incelemesi."),
+("PR-2-9","GitHub","Eski üst üste duran PR #2–#9 tarihsel değişiklik değerlendirmesi","needs_review","P1","https://github.com/meczupsanat/meczup-atolye/pulls","Mevcut main ile fark, öncül dal ilişkisi ve gereken arşivleme; toplu merge yok."),
+("PR-17","Araştırma","Esin Atlası araştırma kaynaklarının yöntem / lisans incelemesi","research_only","P1","https://github.com/meczupsanat/meczup-atolye/pull/17","Kaynak sayısı gerçek tarama sayısı değildir; doğrulanmamış video korunmalı."),
+("PR-19","Beceriler","0.65 skills taslağının bağımsız Codex ve cihaz değerlendirmesi","source_candidate_065","P1","https://github.com/meczupsanat/meczup-atolye/pull/19","163 Python, Node ve unsigned build; gerçek MatePad/JavaScript davranışı ayrı."),
+("DEVIR","Koordinasyon","Araçlar arasında görev/bağlam/eksik/test devri paketi","partial","P1","docs/CODEX_DEVIR.md","İş kimliği, kaynak, yöntem, blokaj ve sonraki adım tek görünümde aktarılmalı."),
+("HATA-HAFIZA","Koordinasyon","Önceki başarısız denemelerden kullanıcı denetimli öğrenme","partial","P2","docs/TOPLU_GELISTIRME_PLANI.md","Başarısızlık nedeni, geçerlilik süresi ve önleyici kararlar göreve bağlanmalı."),
+("ESIK","Yaratıcı kalite","Eşik gerçek master, güfte senkronu ve final yayın paketi","device_pending","P0","docs/gelistirmeler/GEL-001-064-gercek-kabul.md","Kaynak izinli gerçek ses ve dinleyerek doğrulanan çıktı; gerçek yayın yok."),
+("IZ-GOLGE","Yaratıcı kalite","İz ve Gölge üç uzak ses, animasyon ve yayın bölümü","partial","P1","docs/PROJE_PUSULASI.md","A/B/C gerçek ses izinleri, video sahne ve ortak paket kabulü."),
+("MEZCUP-KITAP","Yaratıcı kalite","Meczup 60 şiir, metin biçimi, son mizanpaj ve kitap","partial","P1","docs/PROJE_PUSULASI.md","Mühürlü asıl korunur; gerçek şiir DOCX ve basım provasını kabul."),
+("RENDER","Medya","Gerçek video/animasyon renderı ve tekrar üretilebilir reçete","not_implemented","P2","tablet/VIDEO_KURGU_YETKINLIK.md","Mevcut plan/sesli roughcut final video değildir; uygun cihaz/editör doğrula."),
+("SES-ASR","Medya","Gerçek ses içerik analizi, Türkçe döküm ve güfte hizalama","partial","P2","tablet/VIDEO_KURGU_YETKINLIK.md","PCM ölçümü dinleme değildir; model/izin/maliyet/kalite testi ayrı."),
+("OCR","Kitap","Taranmış PDF OCR ve tam kitap son mizanpajı","not_implemented","P2","docs/TOPLU_GELISTIRME_PLANI.md","Gerçek tarama, Türkçe metin karşılaştırma, format koruma."),
+("UZAK-EKIP","İşbirliği","A/B/C ekibinin farklı ağdan güvenli ortak çalışma/devir","partial","P2","docs/TOPLU_GELISTIRME_PLANI.md","Bugün ZIP; uzaktan paylaşım için ayrı kimlik/izin/son kullanma."),
+("YAYIN-API","Yayın","YouTube/Instagram/TikTok/X gerçek hesap, yayın ve mutabakat","live_unverified","P2","docs/DURUM_RAPORU.md","Gerçek yayın yok; sağlayıcı kapsamı ve kullanıcı izni gerekir."),
+("FLOW-SUNO","Üretim","Suno/Flow gerçek üretim ve kredi/sonuç mutabakatı","manual_path","P2","tablet/URETIM_DOGRULAMA.md","Şimdilik brief+dışarıda üretim+sonucu ilişkilendirme."),
+("FIRSAT","Otomasyon","Yarışma, çağrı, özel gün ve fırsatların düzenli kaynak takibi","partial","P2","docs/TOPLU_GELISTIRME_PLANI.md","Resmî kaynak ve uygunluk/güncellik; tekrar uyarı üretmeme."),
+("BULTEN","Otomasyon","ChatGPT fırsat bülteniyle Atölye'nin çift kayıtsız içe alması","not_implemented","P2","docs/TOPLU_GELISTIRME_PLANI.md","Kullanıcı izinli dışa/içe aktarım; iki ayrı uygulama otomatik birleşmez."),
+("YOUTUBE-OLCUM","Analiz","YouTube ölçümünden kaynaklı yeni yaratıcı deneme önerisi","partial","P2","docs/TOPLU_GELISTIRME_PLANI.md","Ölçüm dönemi, içerik sürümü ve kullanıcı kararı."),
+("FINANS","Finans","TCMB/EVDS/KAP/SEC kaynakları ve sürümlü strateji araştırması","partial","P3","docs/TOPLU_GELISTIRME_PLANI.md","Veri lisansı ve zaman damgası; gerçek emir yok."),
+("KASA","Finans","Canlı broker/24 saat robot ve gerçek emir yürütme","deferred","P3","docs/TOPLU_GELISTIRME_PLANI.md","Bu sürümde kodlama yok; güvenli simülasyon ve ayrı karar gerektirir."),
+("MASAUSTU","Taşınabilirlik","Windows/macOS/Linux kolay kurulum/bağımlılık paketi","partial","P3","docs/DURUM_RAPORU.md","Mevcut Python başlatıcı, gerçek dağıtım paketi değildir."),
+("TICARI","Ticari (belge)","Kişiye özel ticari Atölye, hesap/ödeme/çok kullanıcı","deferred","P3","docs/gelistirmeler/GEL-003-ticari-karsilama-pilotu.md","Yalnız etki günlüğü; kodlama ve müşteri pilotu izni yok.")
+]
+
+
+def initialize(db):
+    db.executescript("""
+      CREATE TABLE IF NOT EXISTS development_register (
+        id TEXT PRIMARY KEY, category TEXT NOT NULL, title TEXT NOT NULL,
+        state TEXT NOT NULL, priority TEXT NOT NULL, reference TEXT NOT NULL,
+        acceptance TEXT NOT NULL, seeded TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS development_evidence (
+        request_id TEXT PRIMARY KEY, item TEXT NOT NULL,
+        kind TEXT NOT NULL, note TEXT NOT NULL, reference TEXT NOT NULL,
+        created TEXT NOT NULL
+      );
+    """)
+    for code,category,title,state,priority,reference,acceptance in ITEMS:
+        db.execute("INSERT OR IGNORE INTO development_register VALUES(?,?,?,?,?,?,?,?)",
+                   (code,category,title,state,priority,reference,acceptance,studio.stamp()))
+
+
+def listing(db):
+    items=[dict(row) for row in db.execute("""SELECT * FROM development_register
+       ORDER BY CASE priority WHEN 'P0' THEN 0 WHEN 'P1' THEN 1 WHEN 'P2' THEN 2 ELSE 3 END,id""")]
+    notes=[dict(row) for row in db.execute("""SELECT * FROM development_evidence
+       ORDER BY created DESC,request_id DESC LIMIT 250""")]
+    groups={}
+    for item in items:groups[item["state"]]=groups.get(item["state"],0)+1
+    return {"items":items,"notes":notes,"summary":groups,
+            "warnings":[
+                "0.65 skills ile eski 0.65 Rehber kapsamı çakışıyor: 0.66 üst dalda ayrı kaynak adayı var.",
+                "Kayıtlar cihazı/GitHub'ı kendiliğinden doğrulamaz; CI ve kullanıcı delili olmadan tamamlandı sayılmaz.",
+                "Eski PR #2–#9 topluca birleştirilmemeli; fark ve bağımlılıklar ayrı incelenmeli.",
+                "GEL-001 gerçek Eşik ve yedek geri yükleme kabulü hâlâ açıktır."
+            ]}
+
+
+def note(db,data):
+    item=studio.field(data,"item",40)
+    row=db.execute("SELECT id FROM development_register WHERE id=?",(item,)).fetchone()
+    if not row:raise ValueError("Bu geliştirme kaydı bulunamadı.")
+    request=studio.field(data,"request_id",32)
+    if not re.fullmatch("[a-f0-9]{32}",request):raise ValueError("Tekil kayıt kimliği gerekli.")
+    kind=studio.field(data,"kind",40)
+    if kind not in ("comment","blocker","candidate_evidence","review_request"):
+        raise ValueError("Not türünü seç.")
+    body=studio.field(data,"note",1500)
+    reference=studio.field(data,"reference",1000,False)
+    previous=db.execute("SELECT * FROM development_evidence WHERE request_id=?",(request,)).fetchone()
+    if previous:
+        if any(previous[k]!=v for k,v in (("item",item),("kind",kind),("note",body),("reference",reference))):
+            raise ValueError("Aynı kayıt kimliği farklı içerikle kullanıldı.")
+        return {"item":item,"replayed":True}
+    db.execute("INSERT INTO development_evidence VALUES(?,?,?,?,?,?)",
+               (request,item,kind,body,reference,studio.stamp()))
+    return {"item":item,"replayed":False,"claim":"Not kaydedildi; resmi durum otomatik tamamlandıya çevrilmedi."}
