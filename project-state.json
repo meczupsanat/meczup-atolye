@@ -9,11 +9,11 @@
     "version_code": 68,
     "application_id": "sanat.meczup.atolye",
     "status": "unsigned_candidate",
-    "acceptance_level": "code_awaiting_ci_and_unsigned_android_build",
+    "acceptance_level": "unsigned_apk_built_not_signed_not_installed",
     "source_application_commit": null,
     "base_source_commit": "c22fd81cfbfd3a90a6c1ee007ea37920a1fcbf74",
     "release_record": "docs/surumler/0.68-test.1.md",
-    "successful_unsigned_ci_run": null,
+    "successful_unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44352359522",
     "signed_package": {
       "filename": null,
       "bytes": null,
@@ -29,13 +29,13 @@
       "full_functional_acceptance": false
     },
     "tests": {
-      "python": "not_run_on_068",
-      "js_syntax": "not_run_on_068",
-      "android_unsigned_build": "not_run_on_068",
+      "python": "196/196 succeeded https://github.com/meczupsanat/meczup-atolye/actions/runs/44352369343 source SHA 499ff182450f70c3e154e3028c842ef89b6ee987",
+      "js_syntax": "passed on same CI run/source SHA",
+      "android_unsigned_build": "success https://github.com/meczupsanat/meczup-atolye/actions/runs/44352359522 source SHA 499ff182450f70c3e154e3028c842ef89b6ee987 artifact meczup-068-task-routing-candidate-unsigned",
       "physical_full_acceptance": "not_run"
     },
     "open_acceptance": "docs/gelistirmeler/GEL-007-gorev-yonlendirme-yeniden-deneme-068.md",
-    "ci_built_source_commit": null
+    "ci_built_source_commit": "499ff182450f70c3e154e3028c842ef89b6ee987"
   },
   "pointers": {
     "vision": "docs/PROJE_PUSULASI.md",
@@ -67,7 +67,7 @@
     "gel007_development": "docs/gelistirmeler/GEL-007-gorev-yonlendirme-yeniden-deneme-068.md",
     "gel007_release_candidate": "docs/surumler/0.68-test.1.md"
   },
-  "next_action": "GEL-007 0.68 branch CI and unsigned Android evidence, then Codex independently audits stacked PR #19 → #21 → #23 → GEL-007; use actual MatePad / real Eşik acceptance and explicit merge decision before main. No signed APK has been produced.",
+  "next_action": "0.68 source tests 196/196 and unsigned Android build verified at 499ff182450f70c3e154e3028c842ef89b6ee987; Codex independently audit PR #19 → #21 → #23 → #24, fix issues only in isolated PR branch; after real MatePad and creative acceptance, request user decision for main merge. Signed update absent.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,
