@@ -116,6 +116,11 @@
 **Açık işler:** 0.64 GEL-001 gerçek eser/yedek/telefon kabulü, 0.66 fiziksel cihaz, eski PR #2–#9 fark incelemesi, harici sağlayıcı/medya/OCR/ekip/finans/ticari ayrı kapsam.  
 **Birleştirme:** main'e doğrudan push ve otomatik merge yok. İmzalı APK/parola/özel eser GitHub'a girmez. Codex bağımsız test/güvenlik ve sürüm kapsamı incelemesi kullanıcı onayı olmadan birleşmeye yol açmaz.
 
+## ADR-019 — 2026-11-18 — Codex erişimi açılana kadar izole hazırlık, ardından bağımsız inceleme
+**Kullanıcının kararı:** Codex 21 Kasım 2026 Cumartesi gününe kadar kullanılamıyor. O zamana kadar mümkün olan eksikler ve geliştirmeler **ayrı geliştirme dalında** kod, test ve devir kaydıyla hazırlanacak. Codex açıldığında tüm adaylar bağımsız biçimde analiz ve denetimden geçirilecek; hatalar düzeltilerek main'e birleştirme hedeflenecek.
+**Güvenlik/teslim sınırı:** Bu karar sınırsız API çağrısı, para harcama, gerçek yayın, canlı işlem, uygulama imzası veya kurulu cihaz verilerinin değiştirilmesi izni değildir. Main'e doğrudan push yok; PR zinciri #19 → #21 → #23 → GEL-007. Codex sonucunu ve CI/kullanıcı kabulünü görmeden otomatik merge yok. Kullanıcı gerçek cihazla ilgili gereken kabulü yapar.
+**GEL-007:** Oda kapsamına aykırı merkezî görev atamalarını ve tekrar denemede bozulan doğrudan rota kaydını onarır. Kişisel/ticari ürün sınırı ADR-017 korunur. Diğer 29 kayıt, kaynak ve dış bağımlılık durumuna göre ayrı iş kalır.
+
 ## Yeni karar şablonu
 ```md
 ## ADR-0XX — YYYY-AA-GG — Başlık
