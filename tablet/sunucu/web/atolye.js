@@ -227,6 +227,21 @@ function taskCard(task, old, index, after = null) {
   const modelInfo = Object.entries(task.models).map(([role, model]) => role + ' · ' + model).join(' / ');
   card.append(element('p', task.mode === 'demo' ? 'Yerel demo · ' + task.roles.join(', ') : modelInfo, 'sub'));
   if (task.result && (!isPhone || filter === 'pending' || task.state === 'Hata')) card.append(element('p', task.result, 'result'));
+  if (!isPhone && task.room_receipts?.length) {
+    const report = element('details');
+    report.append(element('summary', 'Oda ön kontrolleri · ' + task.room_receipts.length));
+    for (const receipt of task.room_receipts) {
+      const card = element('div', '', 'studio-record');
+      card.append(element('strong', receipt.room + ' → ' + receipt.agent),
+        element('p', 'Otomatik kayıt · gerçek eser incelenmedi · kullanıcı kabulü gerekli.'));
+      for (const check of receipt.checks) {
+        card.append(element('p', (check.ok ? '✓ ' : '○ ') + check.label));
+      }
+      if (receipt.inherited_from) card.append(element('p', 'Önceki görevden devralındı; yeniden üretilmedi.'));
+      report.append(card);
+    }
+    card.append(report);
+  }
   if (!isPhone && task.steps?.length) {
     const completed = element('details');
     completed.append(element('summary', 'Tamamlanan ajan adımları · ' + task.steps.length));
