@@ -91,6 +91,17 @@
 **Kişisel öncelik:** `GEL-004` [taslak PR #19](https://github.com/meczupsanat/meczup-atolye/pull/19) ve 0.65-test.1 kaynak adayı; `GEL-001` P0 ve `GEL-002` kişisel rehber ayrı.  
 **Birleştirme:** Kod ana dalda değil; Codex erişimi açıldığında bağımsız inceleme ve düzeltme, sonra kullanıcı kararı; teknik GitHub branch protection hâlen yok.
 
+## ADR-017 — 2026-11-18 — Ticari tanışma/oda kurma kişisel Atölye'den kesin ayrıldı
+**Kullanıcının açık düzeltmesi:** “tanışma ve buna göre odaları vs oluşturma meselesi ticari sürüm için düşündüğümüz şeyler. Burada yaptığımız kendi ürünümüz ikisini karıştırma.”
+
+**Bağlayıcı karar:** Kişisel Meczup Atölye zaten kurulmuştur; kullanıcıyı üç soruyla yeniden tanıma, ihtiyaçtan oda taslağı oluşturma, ilk kurulum ve yeni kullanıcı onboarding'i bu sürümde **OLMAYACAK**. Bunlar yalnız `docs/urun/TICARI_ATOLYE_VIZYONU.md` ve `GEL-003` içinde geleceğe yönelik **ticari tasarımdır; ticari kodlama izni yok**.
+
+**Kişisel Meczup'un anlamı:** Kullanıcının onaylı amaçlarını/tercihlerini ve Atölye'nin **zaten yerel olarak bildiği** eser, görev, hafıza ve kararları bir araya getiren, görev koordinasyonunu yapan çalışma yansımasıdır; ikinci ajan veya insanın kendisi gibi davranan kişilik değildir. Yanlış veya eksik kayıtlar açıkça belirtilir. Sohbetler/özel dosyalar ChatGPT'den ya da GitHub'dan kendiliğinden gelmez; yetkili ve kullanıcı onaylı aktarım gerekir.
+
+**Düzeltme kodu:** `guide_workspace.py` ticari anket, oda önerisi ve taslak API'lerini kaldırdı. Kişisel görünüm `GET /api/rehber-durum` ile yerel `works`, `memory`, `company_jobs`, `tasks` kayıtlarını gösterir; `POST /api/meczup-kisisel-profil` yalnız kullanıcıca doğrulanan amaç, ilkeler, öncelikler ve sınırları sürümlü saklar. Harici modelde kullanımı yalnız seçili sohbet/görev **önizlemesi + açık onay** ile mümkündür. Oda/eser/izin/publishing değişmez.
+
+**Önceki ADR-010, ADR-011, GEL-002 ve 0.66 ilk taslaklardaki kişisel tanışma/oda önerisi ifadeleri tarihsel öneridir; bu kullanıcı kararı kişisel sürüm bakımından onları geçersiz kılar.** [GEL-005](gelistirmeler/GEL-005-rehber-esin-karar-066.md). `main`e merge yok, Codex bağımsız denetimi sürüyor.
+
 ## ADR-016 — 2026-11-18 — Word eksik işler dökümü, birleşik 0.66 adayı ve kanıtlı gelişim kaydı
 **Kullanıcı kararı:** Kendi 11 sayfalık Word analizindeki eksikleri kalıcı GitHub kaydına geçir ve uygulanabilirlerini yeni ayrı dalda geliştir. Orijinal Word dosyası depoya taşınmadı; [GEL-005 matrisi](gelistirmeler/GEL-005-ACIK_ISLER_MATRISI.md) içerikteki 8 bölümü takip eder.  
 **Sürüm:** 0.64 `main` kurulu imzalı kalır. Önceki 0.65-test.1 beceri PR #19 birleşmez. `feature/GEL-005-rehber-esin-karar-066` bu dalın üzerine kurulu 0.66-test.1 **kaynak/imzasız adaydır**. Daha önce GEL-002'ye 0.65 denmiş olması tarihsel kayıt olarak görünür; birleşme kararı sonraki Codex+insan kabulünde.  
