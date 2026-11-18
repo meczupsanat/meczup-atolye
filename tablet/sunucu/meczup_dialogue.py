@@ -57,6 +57,42 @@ def listing(db):
                  ORDER BY created DESC LIMIT 12""")]}
 
 
+def plan_options(db):
+    """Read-only selectable Meczup plans. Nothing here goes to Gemini by default."""
+    items=[dict(row) for row in db.execute("""
+      SELECT a.plan,a.work,p.title,w.title AS work_title,a.created
+      FROM meczup_approved_plans a
+      JOIN company_workflows p ON p.id=a.plan AND p.work=a.work
+      JOIN works w ON w.id=a.work
+      ORDER BY a.created DESC,a.plan DESC LIMIT 40
+    """)]
+    return {'items':items,'notice':'Planlar cihazında listelenir. Model ile paylaşım varsayılan kapalıdır.'}
+
+
+def approved_plan_snapshot(db, data):
+    """Minimise private data: never expose delivery notes, creative files or raw agent text."""
+    from meczup_plan_report import listing
+    work=studio.field(data,'plan_work',32)
+    plan=studio.field(data,'plan_id',32)
+    # Listing enforces same-work ownership and only Meczup-approved plans.
+    result=listing(db,{'work':work,'plan':plan})
+    steps=[{'oda':s['room'],'ajan':s['agent'],
+            'görev':s['title'][:120],
+            'durum':s['state'],
+            'teslim_sürümü':s['version'],
+            'insan_denetimi':s['review']['verdict'] if s['review'] else 'Henüz kaydedilmedi',
+            'tamamlandı':bool(s.get('review_passed',False))}
+           for s in result['stages']]
+    return {'eser':result['work_title'][:120],'plan':result['title'][:120],
+            'durum':result['state'],'doğrulanan_aşama':result['completed'],
+            'toplam_aşama':result['total'],'adımlar':steps,
+            'yetkisi_kapanan_adımlar':result['blocked_rooms'],
+            'sonraki_kullanıcı_kararı':result['next_action'][:650],
+            'güvenilirlik_sınırı':('Bu veriler sadece yerel görev/teslim/insan denetim '
+              'kayıtlarıdır; gerçek medya görüntüsü/sesi incelenmiş sayılmaz. '
+              'Yayın veya yeni görev onayı verilmiş değildir.')}
+
+
 def _checked_bool(data,key,default=False):
     value=data.get(key,default)
     if type(value) is not bool:raise ValueError('Sohbet bağlamı seçimini kontrol et.')
@@ -79,6 +115,8 @@ def _turns(db):
 def context(db, data):
     message=studio.field(data,'message',4000)
     shared=_checked_bool(data,'include_shared',False)
+    with_plan=_checked_bool(data,'include_plan_status',False)
+    plan_data=approved_plan_snapshot(db,data) if with_plan else None
     history=_turns(db)
     shared_data=None
     if shared:
@@ -119,10 +157,16 @@ def context(db, data):
       "JSON değil, doğal Türkçe yaz.\n"
       +json.dumps({'önceki_meczup_sohbeti':history,
                    **({'izinli_ortak_çalışma_bağlamı':shared_data} if shared_data is not None else {}),
+                   **({'kullanıcının_seçtiği_onaylı_planın_güncel_kayıtları':plan_data}
+                      if plan_data is not None else {}),
                    'yeni_mesaj':message},ensure_ascii=False,indent=1)
     )
-    return {'message':message,'shared':shared,'history':history,'prompt':prompt,
+    return {'message':message,'shared':shared,'with_plan':with_plan,
+            'history':history,'prompt':prompt,
             'digest':hashlib.sha256(prompt.encode()).hexdigest(),
+            'plan_summary':({'eser':plan_data['eser'],
+                             'plan':plan_data['plan'],'aşama':plan_data['doğrulanan_aşama'],
+                             'toplam':plan_data['toplam_aşama']} if plan_data else None),
             'shared_summary':({'eser':len(shared_data['eserler']),
                  'hafıza':len(shared_data['güncel_kararlar']),
                  'uzman_işi':len(shared_data['uzman_işleri']),
@@ -140,6 +184,7 @@ def preview(db,data,secret,model):
     ctx=context(db,data)
     return {'request_id':req,'approval':signature(secret,ctx,model,req),
             'prompt':ctx['prompt'],'model':model,'shared_summary':ctx['shared_summary'],
+            'plan_summary':ctx['plan_summary'],
             'history_count':len(ctx['history']),
             'cost':'Çağrı maliyeti önceden kesin bilinmez; mevcut Gemini bütçe sınırları uygulanır.'}
 
@@ -152,7 +197,13 @@ def claim(db,data,secret,model):
     # immediately after the reply. A successful replay must never trigger a new fee.
     message=studio.field(data,'message',4000)
     shared=_checked_bool(data,'include_shared',False)
-    digest=hashlib.sha256(json.dumps([mode,model,message,shared],
+    with_plan=_checked_bool(data,'include_plan_status',False)
+    # Preserve the prior replay hash exactly for legacy requests.
+    plan_identifiers=[studio.field(data,'plan_work',32),studio.field(data,'plan_id',32)] if with_plan else []
+    fingerprint=[mode,model,message,shared]
+    if with_plan:
+        fingerprint.append({'plan_status':plan_identifiers})
+    digest=hashlib.sha256(json.dumps(fingerprint,
                       ensure_ascii=False).encode()).hexdigest()
     old=db.execute('SELECT * FROM meczup_conversation_requests WHERE request_id=?',(req,)).fetchone()
     if old:
