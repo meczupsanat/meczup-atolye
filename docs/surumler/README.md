@@ -3,6 +3,7 @@
 Bu klasör **her kaynak/cihaz sürümüne ait doğrulanabilir geçmişi** saklar. Bir öncekinin üzerine yazılmaz. Her kayıt bir sürümün teknik kaynak ve gerçek kabul kanıtını birlikte taşır.
 
 ## Şu anda
+- **0.73-test.1 ayrı kaynak adayı:** [İsteğe bağlı Gemini Meczup plan önerisi](0.73-test.1.md). Model yalnız izinli oda/ajan listesi ve kullanıcının hedefinden taslak üretir; ayrı insan onayı olmadan görev yok. CI/Android/Codex/gerçek cihaz ayrı.
 - **0.72-test.1 ayrı dal kaynak adayı:** [Meczup çok odalı plan ve açık onay](0.72-test.1.md). Mevcut `/api/ekip-akisi` teslim zinciri kullanılır; bu doküman yazılırken CI/Android, Codex, cihaz/gerçek eser kabulü henüz ayrı doğrulanmadı. `main` ve kurulu 0.64 değişmedi.
 - **0.71-test.1 ayrı dal adayı:** [Ek oda Gemini incelemesi](0.71-test.1.md). Cihaz/gerçek model/ana dal kabulü yok; kaynak CI delili ayrıca kaydedilir.
 - **0.70-test.1 ayrı kaynak adayı:** [Esin Atlası Crossref künye araması](0.70-test.1.md); CI ve gerçek cihaz sonucu ayrı doğrulanır, main/kurulu 0.64 değişmez.
