@@ -129,7 +129,11 @@ async function showMeczupChat(seed = '') {
     meczupTaskDraft(excerpt);
   });
   const directTask=studioButton('Doğrudan yeni talimat ver',()=>meczupTaskDraft(message.value));
-  bottom.append(transcriptDraft,directTask);
+  const planTask=studioButton('Bu konuşmadan çok odalı plan taslağı hazırla',()=>{
+    const excerpt=state.turns.slice(-8).map(t=>'Sen: '+t.message+'\nMeczup: '+t.answer).join('\n\n');
+    showMeczupPlan(excerpt || message.value);
+  });
+  bottom.append(transcriptDraft,directTask,planTask);
   send.form.classList.add('chat-composer');
   send.form.append(consentDetails,status,preview,message,send.action);
   panel.append(send.form,bottom);
