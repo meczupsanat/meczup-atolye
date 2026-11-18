@@ -5,15 +5,15 @@
   "stable_branch": "main",
   "entry_point": "docs/00_BASLA.md",
   "current": {
-    "version": "0.69-test.1",
-    "version_code": 69,
+    "version": "0.70-test.1",
+    "version_code": 70,
     "application_id": "sanat.meczup.atolye",
     "status": "unsigned_candidate",
-    "acceptance_level": "unsigned_apk_built_not_signed_not_installed",
+    "acceptance_level": "source_awaiting_ci_and_unsigned_apk",
     "source_application_commit": null,
-    "base_source_commit": "4784198efffb01b0a4f2b9aa8763744c5da8df2a",
-    "release_record": "docs/surumler/0.69-test.1.md",
-    "successful_unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44361795183",
+    "base_source_commit": "0dfdbab709167a44093f16511917a9c9e697ac88",
+    "release_record": "docs/surumler/0.70-test.1.md",
+    "successful_unsigned_ci_run": null,
     "signed_package": {
       "filename": null,
       "bytes": null,
@@ -29,13 +29,13 @@
       "full_functional_acceptance": false
     },
     "tests": {
-      "python": "201/201 passed at source SHA d000eb5e6de4034de02debe6c39ff1318181d65e https://github.com/meczupsanat/meczup-atolye/actions/runs/44361814455",
-      "js_syntax": "passed, same SHA and run",
-      "android_unsigned_build": "passed, same SHA, artifact meczup-069-room-receipts-candidate-unsigned https://github.com/meczupsanat/meczup-atolye/actions/runs/44361795183",
+      "python": "not_run_on_070",
+      "js_syntax": "not_run_on_070",
+      "android_unsigned_build": "not_run_on_070",
       "physical_full_acceptance": "not_run"
     },
-    "open_acceptance": "docs/gelistirmeler/GEL-008-oda-teslimleri-ve-kabul-069.md",
-    "ci_built_source_commit": "d000eb5e6de4034de02debe6c39ff1318181d65e"
+    "open_acceptance": "docs/gelistirmeler/GEL-009-esin-atlasi-kaynak-kesfi-070.md",
+    "ci_built_source_commit": null
   },
   "pointers": {
     "vision": "docs/PROJE_PUSULASI.md",
@@ -67,9 +67,11 @@
     "gel007_development": "docs/gelistirmeler/GEL-007-gorev-yonlendirme-yeniden-deneme-068.md",
     "gel007_release_candidate": "docs/surumler/0.68-test.1.md",
     "gel008_development": "docs/gelistirmeler/GEL-008-oda-teslimleri-ve-kabul-069.md",
-    "gel008_release_candidate": "docs/surumler/0.69-test.1.md"
+    "gel008_release_candidate": "docs/surumler/0.69-test.1.md",
+    "gel009_development": "docs/gelistirmeler/GEL-009-esin-atlasi-kaynak-kesfi-070.md",
+    "gel009_release_candidate": "docs/surumler/0.70-test.1.md"
   },
-  "next_action": "0.69 201 tests + unsigned Android succeeded at d000eb5e6de4034de02debe6c39ff1318181d65e. Codex later reviews PR #19→#21→#23→#24→#27, with actual device and Eşik acceptance before controlled main merge. No signed APK. Additional development remains.",
+  "next_action": "0.70 Atlas Crossref public metadata and explicit link_only import source CI+unsigned Android then Codex independent review PR #19→#21→#23→#24→#27→new GEL-009 PR; no signature, device, full texts, or main merge.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,
@@ -160,6 +162,22 @@
       "physical_full_acceptance": "not_run"
     },
     "unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44352359522",
+    "signed": false,
+    "installed": false,
+    "real_device_acceptance": false
+  },
+  "previous_069_candidate": {
+    "version": "0.69-test.1",
+    "branch": "feature/GEL-008-plan-onay-ve-koordinasyon-069",
+    "draft_pr": 27,
+    "source_build_commit": "d000eb5e6de4034de02debe6c39ff1318181d65e",
+    "tests": {
+      "python": "201/201 passed at source SHA d000eb5e6de4034de02debe6c39ff1318181d65e https://github.com/meczupsanat/meczup-atolye/actions/runs/44361814455",
+      "js_syntax": "passed, same SHA and run",
+      "android_unsigned_build": "passed, same SHA, artifact meczup-069-room-receipts-candidate-unsigned https://github.com/meczupsanat/meczup-atolye/actions/runs/44361795183",
+      "physical_full_acceptance": "not_run"
+    },
+    "unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44361795183",
     "signed": false,
     "installed": false,
     "real_device_acceptance": false
