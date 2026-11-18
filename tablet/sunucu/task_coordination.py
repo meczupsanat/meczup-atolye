@@ -24,6 +24,13 @@ def initialize(db):
         inherited_from TEXT,
         PRIMARY KEY(task, position)
       );
+      CREATE TABLE IF NOT EXISTS task_room_ai_reviews (
+        task TEXT NOT NULL, position INTEGER NOT NULL,
+        room TEXT NOT NULL, agent TEXT NOT NULL, model TEXT NOT NULL,
+        source_digest TEXT NOT NULL, review TEXT NOT NULL,
+        created TEXT NOT NULL, inherited_from TEXT,
+        PRIMARY KEY(task,position)
+      );
     """)
 
 
@@ -86,3 +93,39 @@ def summary(receipts):
           for item in receipts)
        + '\\nBu kayıtlar sonuçların gerçekten üretilmiş veya sanatsal açıdan onaylanmış'
          ' olduğunu kanıtlamaz. Kullanıcı kararı zorunludur.')
+
+
+def ai_review(db, task_id, position):
+    row = db.execute('SELECT * FROM task_room_ai_reviews WHERE task=? AND position=?',
+                     (task_id,position)).fetchone()
+    return dict(row) if row else None
+
+
+def save_ai_review(db, task, position, room, agent, model, note, review):
+    if task['mode'] != 'gemini' or not isinstance(review,str) or not review.strip():
+        raise ValueError('Gerçek oda modeli denetim sonucu boş veya görev modeli uygun değil.')
+    digest = hashlib.sha256(note.encode('utf-8')).hexdigest()
+    receipt = db.execute('SELECT source_digest FROM task_room_receipts WHERE task=? AND position=?',
+                        (task['id'],position)).fetchone()
+    if not receipt or receipt['source_digest'] != digest:
+        raise ValueError('Oda denetimi ile ajan tesliminin kaynak özeti uyuşmuyor.')
+    old = ai_review(db,task['id'],position)
+    if old:
+        if old['source_digest'] != digest or old['model'] != model:
+            raise ValueError('Oda yapay zekâ denetimi farklı modele/kaynağa bağlanamaz.')
+        return False
+    db.execute('INSERT INTO task_room_ai_reviews VALUES(?,?,?,?,?,?,?,?,?)',
+      (task['id'],position,room,agent,model,digest,review[:12000],studio.stamp(),None))
+    return True
+
+
+def ai_listing(db,task_id):
+    return studio.rows(db.execute('SELECT * FROM task_room_ai_reviews WHERE task=? ORDER BY position',
+                                  (task_id,)))
+
+
+def inherit_ai(db, new_task, old_task):
+    for row in db.execute('SELECT * FROM task_room_ai_reviews WHERE task=?',(old_task,)).fetchall():
+        db.execute('INSERT OR IGNORE INTO task_room_ai_reviews VALUES(?,?,?,?,?,?,?,?,?)',
+          (new_task,row['position'],row['room'],row['agent'],row['model'],row['source_digest'],
+           row['review'],studio.stamp(),old_task))
