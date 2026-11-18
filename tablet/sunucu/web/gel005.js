@@ -77,6 +77,48 @@ async function showInspirationAtlas(selected = '') {
   const work = picker.value;
   const data = await api(queryPath('/api/esin-atlasi',{work}));
   panel.append(studioField('Araştırma eseri / Tasarı kapsamı',picker),auditText(data.policy));
+
+  // Existing public Crossref search is opt-in; the result is metadata, never
+  // evidence that the article or full content was opened and checked.
+  const discover=companyDetails('Açık akademik kaynak ara · Crossref');
+  const query=studioControl('input',{type:'search',maxLength:200,required:true,
+    placeholder:'Yazar, eser, araştırma yöntemi veya anahtar kelime'});
+  const matches=element('div','', 'studio-list');
+  const searchForm=studioForm('Kaynaklarda ara (isteğe bağlı)',async()=>{
+    const phrase=query.value.trim();
+    if(!phrase) throw new Error('Önce aranacak konuyu yaz.');
+    matches.replaceChildren(auditText('Kaynak künyeleri aranıyor…'));
+    let result;
+    try{result=await api('/api/acik-kaynak',{query:phrase})}
+    catch(error){matches.replaceChildren(auditText('Araştırma şu anda tamamlanamadı: '+error.message));return}
+    matches.replaceChildren();
+    const entries=Array.isArray(result.items)?result.items.slice(0,8):[];
+    if(!entries.length){matches.append(auditText('Bu aramada kaynak bulunamadı. Başka terim deneyebilirsin.'));return}
+    for(const entry of entries){
+      const title=String(entry.title || '').trim().slice(0,180);
+      const link=String(entry.url || '').trim();
+      if(!title || !/^https:\/\/doi\.org\/10\./i.test(link)) continue;
+      const card=element('article','', 'studio-record');
+      card.append(element('strong',title),auditText([entry.journal,entry.date].filter(Boolean).join(' · ')),
+        studioLink('DOI kaydını aç',link),
+        auditText('Yalnız bibliyografik kayıt bulundu; makale içeriği okunmadı.'));
+      card.append(studioButton('Bu kaynağı Atlas’a kaydet',async()=>{
+        const saved=await api('/api/esin-kaynak',{work,title,url:link,kind:'article',
+          access_state:'link_only',evidence:''});
+        if(saved.duplicate) notify('Bağlantı zaten kayıtlı; kopya oluşturulmadı.');
+        else notify('Kaynağın bağlantısı kaydedildi; içerik incelenmiş sayılmaz.');
+        await showInspirationAtlas(work);
+      }));
+      matches.append(card);
+    }
+    if(!matches.children.length)matches.append(auditText('Doğrulanabilir DOI bağlantısı bulunamadı.'));
+  });
+  searchForm.form.append(studioField('Kaynak konusu',query),searchForm.action);
+  discover.append(auditText('Arama yalnız verdiğin terimi kamuya açık Crossref hizmetine gönderir. '+
+    'Özel eserler, oda kayıtları ve diğer Atölye dosyaları gönderilmez.'),
+    searchForm.form,matches);
+  panel.append(discover);
+
   const sourceTitle=studioControl('input',{maxLength:180,required:true});
   const url=studioControl('input',{type:'url',required:true,maxLength:1500,placeholder:'https://...'});
   const kind=studioSelect([['github','GitHub'],['youtube','YouTube'],['video','Video'],['article','Makale'],['social','Sosyal'],['documentation','Dokümantasyon'],['other','Diğer']]);
