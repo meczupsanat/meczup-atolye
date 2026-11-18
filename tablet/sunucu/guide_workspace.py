@@ -40,6 +40,10 @@ def initialize(db):
         proposal TEXT NOT NULL, action TEXT NOT NULL,
         version INTEGER NOT NULL, created TEXT NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS guide_turns (
+        request_id TEXT PRIMARY KEY, request_digest TEXT NOT NULL,
+        question TEXT NOT NULL, answer TEXT NOT NULL, created TEXT NOT NULL
+      );
     """)
 
 
@@ -81,7 +85,17 @@ def listing(db):
         drafts.append(item)
     history=[dict(row) for row in db.execute("""SELECT action,version,created
         FROM guide_decisions ORDER BY created DESC LIMIT 30""")]
+    turns=[dict(row) for row in db.execute("""SELECT question,answer,created FROM guide_turns
+      ORDER BY created ASC,request_id ASC LIMIT 40""")]
+    questions=(
+        "Atölye'de şu anda öncelikle neyi üretmek ya da kolaylaştırmak istiyorsun?",
+        "Bu işte elinde hangi metin, ses, görsel veya kaynaklar var; en büyük engelin ne?",
+        "Önce hangi sonuç ortaya çıksın; hangi adımları kendin onaylamak istersin?"
+    )
+    ready=len(turns)>=3
     return {"current":saved, "proposals":drafts, "history":history,
+            "turns":turns,"next_question":None if ready else questions[len(turns)],
+            "ready_for_draft":ready,
             "available_rooms":[x for x in studio.ROOMS if x!="Meczup"],
             "offline":True,
             "notice":"Kişisel Rehber, mevcut Meczup/Tasarı üstünde isteğe bağlı profil. Oda erişimlerini, eserleri, görevleri ve ücretli araçları değiştirmez."}
@@ -146,3 +160,36 @@ def decide(db,data):
                (request,digest,identity,action,new_version,studio.stamp()))
     return {"id":identity,"state":action,"version":new_version,"rooms":rooms,
             "changed_work_access":False}
+
+
+def talk(db, data):
+    """Optional local guided conversation; no API call, no hidden profiling."""
+    request=_request(data)
+    message=studio.field(data,"message",1200)
+    digest=_checksum([message])
+    existing=db.execute("SELECT * FROM guide_turns WHERE request_id=?",(request,)).fetchone()
+    if existing:
+        if existing["request_digest"]!=digest:raise ValueError("Aynı konuşma kimliğiyle farklı metin gönderildi.")
+        return {"answer":existing["answer"],"question":existing["question"],"replayed":True}
+    count=db.execute("SELECT COUNT(*) FROM guide_turns").fetchone()[0]
+    questions=(
+        "Atölye'de şu anda öncelikle neyi üretmek ya da kolaylaştırmak istiyorsun?",
+        "Bu işte elinde hangi metin, ses, görsel veya kaynaklar var; en büyük engelin ne?",
+        "Önce hangi sonuç ortaya çıksın; hangi adımları kendin onaylamak istersin?"
+    )
+    if count>=len(questions):
+        raise ValueError("Bu kısa tanışma tamamlandı. Taslak önerisini inceleyebilir veya yeni taslak yazabilirsin.")
+    question=questions[count]
+    db.execute("INSERT INTO guide_turns VALUES(?,?,?,?,?)",
+               (request,digest,question,message,studio.stamp()))
+    return {"answer":message,"question":question,"replayed":False,
+            "next_question":questions[count+1] if count+1<len(questions) else None,
+            "ready_for_draft":count+1==len(questions)}
+
+
+def proposed_from_talk(db):
+    messages=[row["answer"] for row in db.execute("""SELECT answer FROM guide_turns
+        ORDER BY created ASC,request_id ASC LIMIT 3""")]
+    if len(messages)<3:
+        raise ValueError("Önce üç kısa tanışma sorusunu yanıtla veya ihtiyaç metnini kendin gir.")
+    return "\n".join(messages)[:1200]
