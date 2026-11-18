@@ -5,15 +5,15 @@
   "stable_branch": "main",
   "entry_point": "docs/00_BASLA.md",
   "current": {
-    "version": "0.71-test.1",
-    "version_code": 71,
+    "version": "0.72-test.1",
+    "version_code": 72,
     "application_id": "sanat.meczup.atolye",
     "status": "unsigned_candidate",
-    "acceptance_level": "unsigned_apk_built_not_signed_not_installed",
+    "acceptance_level": "source_awaiting_ci_and_unsigned_apk",
     "source_application_commit": null,
-    "base_source_commit": "63d6c9e8c000eddc5a6be7b721e9bb03fdbdebb4",
-    "release_record": "docs/surumler/0.71-test.1.md",
-    "successful_unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44365409984",
+    "base_source_commit": "24a51a3ba745378441fee7bac53fd533ed1cbf9a",
+    "release_record": "docs/surumler/0.72-test.1.md",
+    "successful_unsigned_ci_run": null,
     "signed_package": {
       "filename": null,
       "bytes": null,
@@ -29,13 +29,13 @@
       "full_functional_acceptance": false
     },
     "tests": {
-      "python": "210/210 successful https://github.com/meczupsanat/meczup-atolye/actions/runs/44365469322 source SHA 3077cb70c277aa59a3a0d9c65a61529f23524b80",
-      "js_syntax": "passed on same source/CI",
-      "android_unsigned_build": "success same SHA https://github.com/meczupsanat/meczup-atolye/actions/runs/44365409984 artifact meczup-071-room-ai-review-candidate-unsigned",
+      "python": "not_run_on_072",
+      "js_syntax": "not_run_on_072",
+      "android_unsigned_build": "not_run_on_072",
       "physical_full_acceptance": "not_run"
     },
-    "open_acceptance": "docs/gelistirmeler/GEL-010-oda-ai-denetimi-onayli-071.md",
-    "ci_built_source_commit": "3077cb70c277aa59a3a0d9c65a61529f23524b80"
+    "open_acceptance": "docs/gelistirmeler/GEL-011-meczup-plan-onayli-oda-akisi-072.md",
+    "ci_built_source_commit": null
   },
   "pointers": {
     "vision": "docs/PROJE_PUSULASI.md",
@@ -71,9 +71,11 @@
     "gel009_development": "docs/gelistirmeler/GEL-009-esin-atlasi-kaynak-kesfi-070.md",
     "gel009_release_candidate": "docs/surumler/0.70-test.1.md",
     "gel010_development": "docs/gelistirmeler/GEL-010-oda-ai-denetimi-onayli-071.md",
-    "gel010_release_candidate": "docs/surumler/0.71-test.1.md"
+    "gel010_release_candidate": "docs/surumler/0.71-test.1.md",
+    "gel011_development": "docs/gelistirmeler/GEL-011-meczup-plan-onayli-oda-akisi-072.md",
+    "gel011_release_candidate": "docs/surumler/0.72-test.1.md"
   },
-  "next_action": "0.71 optional independent Gemini room review passes 210 tests and unsigned Android at 3077cb70c277aa59a3a0d9c65a61529f23524b80; Codex review stacked PR #19→#21→#23→#24→#27→#28→#29, verify real Gemini cost/quality/privileged context in safe controlled test, real MatePad and Eşik acceptance, then explicit user-controlled main merge. No signed APK yet.",
+  "next_action": "GEL-011 0.72 Meczup explicit multi-room plan source is separate; verify full CI, signature/migration/idempotency and Android unsigned. Codex later audits PR #19→#21→#23→#24→#27→#28→#29→GEL-011; real MatePad/Eşik remains, no signed APK or main merge.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,
@@ -196,6 +198,22 @@
       "physical_full_acceptance": "not_run"
     },
     "unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44363227020",
+    "signed": false,
+    "installed": false,
+    "real_device_acceptance": false
+  },
+  "previous_071_candidate": {
+    "version": "0.71-test.1",
+    "branch": "feature/GEL-010-istege-bagli-oda-denetimi-071",
+    "draft_pr": 29,
+    "source_build_commit": "3077cb70c277aa59a3a0d9c65a61529f23524b80",
+    "tests": {
+      "python": "210/210 successful https://github.com/meczupsanat/meczup-atolye/actions/runs/44365469322 source SHA 3077cb70c277aa59a3a0d9c65a61529f23524b80",
+      "js_syntax": "passed on same source/CI",
+      "android_unsigned_build": "success same SHA https://github.com/meczupsanat/meczup-atolye/actions/runs/44365409984 artifact meczup-071-room-ai-review-candidate-unsigned",
+      "physical_full_acceptance": "not_run"
+    },
+    "unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44365409984",
     "signed": false,
     "installed": false,
     "real_device_acceptance": false
