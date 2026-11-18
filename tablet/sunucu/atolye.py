@@ -1744,6 +1744,10 @@ class Handler(BaseHTTPRequestHandler):
                         db.execute("UPDATE tasks SET state='Onaylandı' WHERE id=?", (task_id,))
                         add_event(db, task_id, 'Sen', task_reply_target(db, task), 'Öneri onaylandı.')
                     else:
+                        if task['room_review'] and (self.phone_only or getattr(self,'phone_session',False)):
+                            raise ValueError('Ek ücretli oda denetimini ana cihazda yeniden onayla.')
+                        if task['room_review'] and data.get('room_review_consent') is not True:
+                            raise ValueError('Oda denetiminde yeni ücretli çağrı ihtimalini ayrıca onayla.')
                         if (task['mode'] == 'gemini' and (self.phone_only or getattr(self,'phone_session',False))
                                 and agent_specialization.snapshots(db, 'task', task_id)):
                             raise ValueError('Bu görevin kayıtlı ajan bağlamını ana cihazda inceleyerek yeniden başlat.')
