@@ -132,19 +132,23 @@ def claim(db,data,secret,model):
     mode=studio.field(data,'mode',10)
     if mode not in ('local','gemini'):raise ValueError('Meczup sohbet kipini seç.')
     req=_request(data)
-    ctx=context(db,data)
-    if mode=='gemini':
-        if data.get('consent') is not True:raise ValueError('Gemini gönderimi için açık onay gerekiyor.')
-        approval=studio.field(data,'approval',64)
-        if not hmac.compare_digest(approval,signature(secret,ctx,model,req)):
-            raise ValueError('Gönderilecek içerik değişti; yeniden önizle ve onayla.')
-    digest=hashlib.sha256(json.dumps([mode,model,ctx['prompt']],
+    # The request fingerprint is independent of conversation history, which changes
+    # immediately after the reply. A successful replay must never trigger a new fee.
+    message=studio.field(data,'message',4000)
+    shared=_checked_bool(data,'include_shared',False)
+    digest=hashlib.sha256(json.dumps([mode,model,message,shared],
                       ensure_ascii=False).encode()).hexdigest()
     old=db.execute('SELECT * FROM meczup_conversation_requests WHERE request_id=?',(req,)).fetchone()
     if old:
         if old['digest']!=digest:raise ValueError('Aynı sohbet kimliğiyle farklı içerik gönderilemez.')
         if old['state']=='done':return {'existing':old['turn']}
         raise ValueError('Bu sohbet mesajı daha önce işlenmeye başladı; yeniden ücretlendirmemek için yeni istek oluştur.')
+    ctx=context(db,data)
+    if mode=='gemini':
+        if data.get('consent') is not True:raise ValueError('Gemini gönderimi için açık onay gerekiyor.')
+        approval=studio.field(data,'approval',64)
+        if not hmac.compare_digest(approval,signature(secret,ctx,model,req)):
+            raise ValueError('Gönderilecek içerik değişti; yeniden önizle ve onayla.')
     db.execute('INSERT INTO meczup_conversation_requests VALUES(?,?,?,?,?)',
                (req,digest,'pending',None,studio.stamp()))
     return {'existing':None,'context':ctx,'request_id':req,'model':model,'mode':mode}
