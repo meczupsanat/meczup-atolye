@@ -45,6 +45,7 @@ import agent_skills
 import guide_workspace
 import meczup_dialogue
 import meczup_plans
+import meczup_plan_ai
 import inspiration_atlas
 import development_register
 import task_coordination
@@ -98,7 +99,8 @@ STUDIO_GET.update(('/api/rehber-durum','/api/esin-atlasi','/api/gelisim-kayitlar
 STUDIO_POST.add('/api/ajan-beceri-karar')
 STUDIO_POST.update(('/api/ajan-beceri-oner', '/api/ajan-beceri-onay'))
 STUDIO_POST.update(('/api/meczup-kisisel-profil','/api/esin-kaynak', '/api/esin-fikir', '/api/esin-karar','/api/gelisim-notu'))
-STUDIO_POST.update(('/api/meczup-sohbet-onizle','/api/meczup-sohbet','/api/meczup-plan-onizle','/api/meczup-plan-onay'))
+STUDIO_POST.update(('/api/meczup-sohbet-onizle','/api/meczup-sohbet','/api/meczup-plan-onizle','/api/meczup-plan-onay',
+                    '/api/meczup-plan-ai-onizle','/api/meczup-plan-ai-oner'))
 STUDIO_POST.update(('/api/muzik-onizle', '/api/muzik-kurtar', '/api/uretim-sonuc-bagla'))
 STUDIO_POST.update(('/api/firsat-gorev', '/api/kampanya-brief', '/api/kampanya-sonuc'))
 STUDIO_POST.update(('/api/ajan-uzmanlasma-oner', '/api/ajan-uzmanlasma-onay', '/api/gorev-onizle'))
@@ -1252,6 +1254,14 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/api/ajan-onizle', '/api/ajan-calistir',
                     '/api/ekip-denetim-onizle', '/api/ekip-denetim-calistir'):
             return self.run_model_review(path, data)
+        if path in ('/api/meczup-plan-ai-onizle','/api/meczup-plan-ai-oner'):
+            if not API_KEY:
+                raise ValueError('Gemini anahtarı tanımlanmadan ücretli plan önerisi yapılamaz.')
+            model=gemini_model(data,'hafif')
+            if path == '/api/meczup-plan-ai-onizle':
+                with database() as db:
+                    return meczup_plan_ai.preview(db,data,TOKEN,model)
+            return meczup_plan_ai.propose(database,data,TOKEN,model,ask_gemini,paid_requests.run)
         if path in ('/api/meczup-sohbet-onizle', '/api/meczup-sohbet'):
             mode=studio.field(data,'mode',10)
             model=gemini_model(data,'hafif') if mode=='gemini' else ''
