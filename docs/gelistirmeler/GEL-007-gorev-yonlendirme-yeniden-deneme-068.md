@@ -25,3 +25,8 @@ Bu, **güvenli, açıklanabilir yönlendirme düzeltmesidir**, odaya bağımsız
 - Uygulama korunan `0.64` verisini silmemeli; eski görevlerde rota doğru devralınmalı; doğrudan oda/ajan Meczup ek ücretli çağrısına dönüşmemeli.
 - Codex denetimi: sırasıyla PR #19, #21, #23 ve GEL-007 PR; rol seçimindeki belirsizlik, yönlendirme izinleri, idempotency, eski DB migrasyonu, Android WebView, bütçe/harcama ve gizli bağlam sızıntıları, gerçek eser/cihaz kabul sınırları.
 - `main`e doğrudan push ve otomatik birleştirme yok. Codex incelemesi ve gerekli kabul sonrası kullanıcı kararına göre PR birleştirilir.
+
+## CI kanıtı — 18 Kasım 2026
+- Kaynak SHA `499ff182450f70c3e154e3028c842ef89b6ee987`: [196/196 Python testleri, JS ve proje güvenliği geçti](https://github.com/meczupsanat/meczup-atolye/actions/runs/44352369343).
+- Aynı kaynak SHA: [imzasız Android APK build geçti](https://github.com/meczupsanat/meczup-atolye/actions/runs/44352359522); artefakt `meczup-068-task-routing-candidate-unsigned`.
+- Bu yalnız otomatik kaynak kabulüdür. İmza, cihaz, canlı Gemini, gerçek eser testi ve Codex bağımsız denetimi **yapılmadı**.
