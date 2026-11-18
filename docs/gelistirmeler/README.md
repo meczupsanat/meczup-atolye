@@ -48,6 +48,8 @@ Test verisi gerçek eserle karıştırılmaz.
 ```
 
 ## Öncelikli doğrulama
+
+- [GEL-008 — Görevlerde izlenebilir oda teslimi, otomatik ön kontrol ve kabul ayrımı](GEL-008-oda-teslimleri-ve-kabul-069.md) — 0.69 aday; gerçek oda bağımsız AI denetimi ve cihaz kabulü henüz YOK.
 - [GEL-007 — Görev yönlendirmede oda yetkisi, doğrudan görev yeniden denemesi](GEL-007-gorev-yonlendirme-yeniden-deneme-068.md) — 0.68-test.1 ayrı dal kaynak adayı; CI, Codex, gerçek cihaz ve main birleşmesi bekliyor.
 - [GEL-001 — 0.64 gerçek Eşik ve telefon kabulü](GEL-001-064-gercek-kabul.md) (**P0, henüz açık**).
 - [GEL-002 — 0.65 için kişisel Rehber ve oda önerisi](GEL-002-065-rehber-oda-taslagi.md) (**kodlamaya hazır tasarım, uygulanmadı**).
