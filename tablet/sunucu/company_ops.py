@@ -96,12 +96,31 @@ def assignment(db, data):
     if route == 'meczup':
         allowed = json.loads(studio.work_row(db, studio.field(data, 'work', 32))['rooms'])
         text = (studio.field(data, 'title', 120) + ' ' + studio.field(data, 'brief', 4000)).casefold()
-        signals = [('Kurgu', ('video', 'kurgu', 'görsel')), ('Müzisyen', ('ses', 'müzik', 'vokal')),
-                   ('marketing', ('kampanya', 'pazarlama', 'reklam')), ('analysis', ('analiz', 'fırsat')),
-                   ('Redaktör', ('metin', 'şiir', 'kitap')), ('finance', ('finans', 'piyasa'))]
-        selected['room'] = next((room for room, words in signals
-                                 if room in allowed and any(word in text for word in words)),
-                                'Tasarı' if 'Tasarı' in allowed else next(iter(allowed), ''))
+        signals = [('Kurgu', ('video', 'kurgu', 'görsel', 'klip', 'çekim')),
+                   ('Müzisyen', ('ses', 'müzik', 'vokal', 'şarkı', 'güfte', 'beste')),
+                   ('marketing', ('kampanya', 'pazarlama', 'reklam', 'seo')),
+                   ('analysis', ('analiz', 'fırsat', 'performans')),
+                   ('Redaktör', ('metin', 'şiir', 'kitap', 'redak')),
+                   ('finance', ('finans', 'piyasa', 'borsa')),
+                   ('social', ('sosyal medya', 'instagram', 'tiktok', 'youtube')),
+                   ('mail', ('e-posta', 'e posta', 'sponsorluk', 'iş birliği')),
+                   ('ledger', ('muhasebe', 'gider kaydı', 'gelir kaydı'))]
+        mentions = [room for room, words in signals if any(word in text for word in words)]
+        if len(mentions) > 1:
+            raise ValueError('Talimat birden fazla odayı ilgilendiriyor: ' +
+                             ', '.join(mentions) +
+                             '. İşi odalara ayır veya açık bir ekip akışı oluştur.')
+        if mentions and mentions[0] not in allowed:
+            raise ValueError('Talimatın gerektirdiği ' + mentions[0] +
+                             ' odasına bu eserde erişim yok. Oda yetkisini aç.')
+        if mentions:
+            selected['room'] = mentions[0]
+        elif 'Tasarı' in allowed:
+            selected['room'] = 'Tasarı'
+        elif len(allowed) == 1:
+            selected['room'] = allowed[0]
+        else:
+            raise ValueError('Talimatın odası belirsiz. Doğrudan bir oda seç.')
         selected['agent'] = ''
     elif route == 'room':
         selected['agent'] = ''
