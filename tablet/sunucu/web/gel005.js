@@ -1,92 +1,63 @@
 'use strict';
-// GEL-005: three owner-only views in the existing Meczup desk. No new agent/room.
+// GEL-005 personal Atölye: existing works and approved personal principles.
+// Commercial onboarding, introductions and room recommendations DO NOT belong here.
 
 function auditText(text) {
   return element('p', String(text || ''));
 }
-function auditTextArea(label, text = '', maxLength = 1200, rows = 3) {
-  return studioField(label, studioControl('textarea', {value:text,rows,maxLength,required:true}));
-}
-function auditChosenRooms(available, checked = []) {
-  const box = element('fieldset');
-  box.append(element('legend','Desteklenen oda tercihleri (eserlerin erişimlerini değiştirmez)'));
-  const checks = [];
-  for (const room of available) {
-    const check = studioControl('input',{type:'checkbox',value:room,checked:checked.includes(room)});
-    checks.push(check);
-    const label = element('label');
-    label.append(check,document.createTextNode(' ' + (roomNames[room] || room)));
-    box.append(label);
-  }
-  return {box, value:()=>checks.filter(c=>c.checked).map(c=>c.value)};
-}
 
 async function showGuide() {
   const data = await api('/api/rehber-durum');
-  const panel = studioSection('Meczup · kişisel rehber');
-  panel.append(auditText(data.notice));
-  panel.append(element('h3','Onaylı kişisel tercih · sürüm ' + data.current.version),
-    auditText(data.current.display_name || 'Görünen ad seçilmedi.'),
-    auditText(data.current.goal || 'Henüz onaylı hedef yok.'),
-    auditText('Önerilen oda düzeni: '+(data.current.rooms.join(', ') || 'Henüz seçilmedi.')));
-  const name = studioControl('input',{maxLength:80,value:data.current.display_name,
-                                    placeholder:'İsteğe bağlı görünen ad'});
-  const goal = studioControl('textarea',{maxLength:1200,required:true,rows:4,
-      value:data.current.goal,placeholder:'Hangi işi kolaylaştırmasını istersin? Yeni bir asistan kurulmuyor.'});
-  const talk = companyDetails('Rehberle kısa, isteğe bağlı tanışma sohbeti');
-  talk.open = !data.ready_for_draft;
-  talk.append(auditText('Bu üç soruluk yerel/ücretsiz akıştır; gerçek model çağrısı yapmaz. Yanıtlar yalnız kendi cihazındaki Atölye veritabanında saklanır.'));
-  for (const turn of data.turns || []) {
-    talk.append(auditText('Meczup: '+turn.question),auditText('Sen: '+turn.answer));
-  }
-  if (data.next_question) {
-    talk.append(auditText('Meczup: '+data.next_question));
-    const answer=studioControl('textarea',{rows:3,required:true,maxLength:1200});
-    const form=studioForm('Yanıtla · sonraki adıma geç',async()=>{
-      await api('/api/rehber-sohbet',{request_id:newRequestId(),message:answer.value});
-      await showGuide();
-    });
-    form.form.append(studioField('Yanıtım',answer),form.action);
-    talk.append(form.form);
-  }
-  if (data.ready_for_draft) talk.append(studioButton('Bu konuşmadan oda taslağı öner',async()=>{
-    await api('/api/rehber-taslak',{request_id:newRequestId(),base_version:data.current.version,
-      display_name:name.value,from_conversation:true});
-    await showGuide();
-  }));
-  panel.append(talk);
-  const make = studioForm('İhtiyaçlarımdan oda taslağı öner',async()=>{
-    await api('/api/rehber-taslak',{request_id:newRequestId(),base_version:data.current.version,
-      display_name:name.value,goal:goal.value});
+  const panel = studioSection('Meczup · Benim Atölyem');
+  panel.append(auditText(data.policy), auditText(data.provenance));
+  const stats = data.summary;
+  panel.append(element('h3','Bildiğim çalışma alanın'),
+    auditText(stats.work_count + ' eser · ' + stats.record_count +
+      ' hafıza kaydı · ' + stats.job_count + ' uzman işi · ' +
+      stats.task_count + ' Meczup görevi'));
+  const works = companyDetails('Mevcut eserlerin ve odaların · ' + data.works.length);
+  if (!data.works.length) works.append(auditText('Bu cihazda henüz kayıtlı eser bulunmuyor. Yeni eser açmanı zorunlu tutmuyorum.'));
+  for (const item of data.works) works.append(auditText(item.title +
+      ' · ' + item.kind + ' · ' + item.rooms.join(', ')));
+  panel.append(works);
+  const remembered = companyDetails('Atölye içinde kayıtlı karar ve yöntem izleri');
+  if (!data.memories.length) remembered.append(auditText('Bu cihazdaki ilgili kayıtlar henüz bulunamadı.'));
+  for (const note of data.memories) remembered.append(auditText(note.kind + ' · ' +
+       (data.works.find(item => item.id === note.work)?.title || 'Genel') +
+       ' · ' + note.note));
+  panel.append(remembered);
+  const jobs = companyDetails('Uzman işleri ve açık Meczup görevleri');
+  for (const task of data.jobs) jobs.append(auditText(task.title + ' · ' + task.agent + ' · ' + task.state));
+  for (const task of data.pending_tasks) jobs.append(auditText(task.title + ' · Meczup · ' + task.state));
+  if (!data.jobs.length && !data.pending_tasks.length) jobs.append(auditText('Kayıtlı iş yok.'));
+  panel.append(jobs);
+  const profile = data.current;
+  panel.append(element('h3','Benim onaylı çalışma ilkelerim · sürüm ' + profile.version),
+    auditText('Meczup bunları tahmin etmez. Mevcut kayıtlarla karşılaştırarak gerektiğinde düzeltirsin. '
+      + 'Bu ekran yeni odalar oluşturmaz, kişisel bilgilerini GitHub’a göndermez.'));
+  const mission = studioControl('textarea',{rows:3,maxLength:1200,value:profile.mission,
+       placeholder:'Atölye ile ulaşmak istediğim esas sonuç'});
+  const principles = studioControl('textarea',{rows:4,maxLength:1600,value:profile.principles,
+       placeholder:'Sanatsal yaklaşımım, değiştirilmemesi gereken ilkeler'});
+  const priorities = studioControl('textarea',{rows:3,maxLength:1200,value:profile.priorities,
+       placeholder:'Şu anda hangi eserler ve işler öncelikli'});
+  const boundaries = studioControl('textarea',{rows:3,maxLength:1200,value:profile.boundaries,
+       placeholder:'Benden onay almadan yapmamasını istediğim işler'});
+  const confirmed = studioControl('input',{type:'checkbox',required:true});
+  const form=studioForm('Çalışma ilkelerimi yeni sürüm olarak kaydet',async()=>{
+    if (!confirmed.checked) throw new Error('Kişisel ilkeleri kaydetmeyi onaylamalısın.');
+    await api('/api/meczup-kisisel-profil',{request_id:newRequestId(),
+      base_version:profile.version,mission:mission.value,principles:principles.value,
+      priorities:priorities.value,boundaries:boundaries.value,confirmed:true});
     await showGuide();
   });
-  make.form.append(studioField('Nasıl hitap edilsin? (isteğe bağlı)',name),
-                   studioField('Hedefim ve ihtiyaçlarım',goal),make.action);
-  panel.append(make.form,element('h3','Taslaklar · yalnız açık onayla sürümlenir'));
-  if (!data.proposals.length) panel.append(auditText('Taslak yok. Şu anki çalışma alanın değişmedi.'));
-  for (const draft of data.proposals) {
-    const section = companyDetails('Rehber taslağı · '+draft.state+' · '+draft.id.slice(0,8));
-    section.append(auditText('Hedef: '+draft.goal),
-      auditText('Temel sürüm: '+draft.base_version+' / etkin: '+data.current.version));
-    const display = studioControl('input',{value:draft.display_name,maxLength:80});
-    const selection = auditChosenRooms(data.available_rooms,draft.rooms);
-    section.append(studioField('Görünen ad (onaydan önce düzenlenebilir)',display),selection.box);
-    if (draft.state === 'draft') {
-      const confirm = studioControl('input',{type:'checkbox'});
-      section.append(studioField('Taslağın etki sınırını okudum ve kararı onaylıyorum',confirm));
-      for (const [action,label] of [['approve','Bu oda tercihlerini onayla'],['defer','Sonraya bırak'],['reject','Reddet']]) {
-        section.append(studioButton(label,async()=>{
-          if (!confirm.checked) throw new Error('Kararı açıkça onaylamalısın.');
-          await api('/api/rehber-karar',{id:draft.id,request_id:newRequestId(),
-            action,confirmed:true,base_version:draft.base_version,
-            display_name:display.value,rooms:selection.value()});
-          await showGuide();
-        }));
-      }
-    }
-    panel.append(section);
-  }
-  panel.append(auditText('Bu işlem var olan eserleri, odaların gerçek erişimlerini veya Meczup görevlerini kendiliğinden değiştirmez.'));
+  form.form.append(studioField('Asıl amacım',mission),
+    studioField('Sanatsal yaklaşımım ve karar ilkelerim',principles),
+    studioField('Önceliklerim',priorities),
+    studioField('Değişmemesi gereken sınırlar',boundaries),
+    studioField('Bu metni ben onaylıyorum',confirmed),form.action);
+  panel.append(form.form, auditText('Kayıtlı eserler, odalar, görevler ve dosyalar değişmez. '
+    + 'Harici modele kişisel profil gönderilmesi ayrıca sohbet/görev önizlemesinde seçilir.'));
 }
 
 async function showInspirationAtlas(selected = '') {
