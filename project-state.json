@@ -5,15 +5,15 @@
   "stable_branch": "main",
   "entry_point": "docs/00_BASLA.md",
   "current": {
-    "version": "0.77-test.1",
-    "version_code": 77,
+    "version": "0.78-test.1",
+    "version_code": 78,
     "application_id": "sanat.meczup.atolye",
     "status": "unsigned_candidate",
-    "acceptance_level": "unsigned_android_and_actual_chromium_webm_passed_not_signed_not_installed",
+    "acceptance_level": "source_awaiting_ci_and_unsigned_apk_and_browser_archival",
     "source_application_commit": null,
-    "base_source_commit": "510dc3633f792221da2e3038aa0deddd479fd3a0",
-    "release_record": "docs/surumler/0.77-test.1.md",
-    "successful_unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44417053573",
+    "base_source_commit": "29d49912024ad0aaab436cbce62e8a6a4e6a168e",
+    "release_record": "docs/surumler/0.78-test.1.md",
+    "successful_unsigned_ci_run": null,
     "signed_package": {
       "filename": null,
       "bytes": null,
@@ -29,14 +29,14 @@
       "full_functional_acceptance": false
     },
     "tests": {
-      "python": "246/246 passed https://github.com/meczupsanat/meczup-atolye/actions/runs/44417053535 SHA 4f6de3d4d5eb37c1a23be4627c883afe08453656",
-      "js_syntax": "passed same SHA",
-      "android_unsigned_build": "passed same SHA (attempt 2, first attempt Chaquopy registry issue) https://github.com/meczupsanat/meczup-atolye/actions/runs/44417053573 artifact meczup-077-kurgu04-webm-video-candidate-unsigned",
-      "chromium_real_webm": "passed real WebM+Opus encoded source and portable FFmpeg decoded frame+audible PCM same SHA https://github.com/meczupsanat/meczup-atolye/actions/runs/44417053607 artifact kurgu04-077-chromium-synthetic-real-webm-proof",
+      "python": "not_run_on_078",
+      "js_syntax": "not_run_on_078",
+      "android_unsigned_build": "not_run_on_078",
+      "chromium_real_webm_archive": "not_run_on_078",
       "physical_full_acceptance": "not_run"
     },
-    "open_acceptance": "docs/gelistirmeler/GEL-016-kurgu03-yerel-webm-video-077.md",
-    "ci_built_source_commit": "4f6de3d4d5eb37c1a23be4627c883afe08453656"
+    "open_acceptance": "docs/gelistirmeler/GEL-017-webm-eser-arsivi-kaynak-izi-078.md",
+    "ci_built_source_commit": null
   },
   "pointers": {
     "vision": "docs/PROJE_PUSULASI.md",
@@ -84,9 +84,11 @@
     "gel015_development": "docs/gelistirmeler/GEL-015-meczup-sohbet-gercek-plan-durumu-076.md",
     "gel015_release_candidate": "docs/surumler/0.76-test.1.md",
     "gel016_development": "docs/gelistirmeler/GEL-016-kurgu03-yerel-webm-video-077.md",
-    "gel016_release_candidate": "docs/surumler/0.77-test.1.md"
+    "gel016_release_candidate": "docs/surumler/0.77-test.1.md",
+    "gel017_development": "docs/gelistirmeler/GEL-017-webm-eser-arsivi-kaynak-izi-078.md",
+    "gel017_release_candidate": "docs/surumler/0.78-test.1.md"
   },
-  "next_action": "GEL-016 0.77 actual local KURGU04 WebM 246 tests, unsigned Android and REAL Chromium video+audible audio passed source 4f6de3d4d5eb37c1a23be4627c883afe08453656; independent Codex review PR #19→#21→#23→#24→#27→#28→#29→#30→#31→#32→#33→#34→#35, real MatePad/Eşik/three-person source and signing/user-approved main merge still open. MP4/video production stages not claimed done.",
+  "next_action": "GEL-017 0.78 real KURGU04 WebM durable work archive and signed SHA-256 source lineage: source candidate awaiting Python/JS/security, unsigned Android and actual browser codec + upload+approval+lost-response tests. Codex audits PR #19→#21→#23→#24→#27→#28→#29→#30→#31→#32→#33→#34→#35→new PR. Real MatePad, genuine Eşik, signing/user-approved main merge open. Do not claim auto-delivery or media review.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,
@@ -305,6 +307,23 @@
       "physical_full_acceptance": "not_run"
     },
     "unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44412463531",
+    "signed": false,
+    "installed": false,
+    "real_device_acceptance": false
+  },
+  "previous_077_candidate": {
+    "version": "0.77-test.1",
+    "branch": "feature/GEL-016-kurgu03-yerel-webm-video-077",
+    "draft_pr": 35,
+    "source_build_commit": "4f6de3d4d5eb37c1a23be4627c883afe08453656",
+    "tests": {
+      "python": "246/246 passed https://github.com/meczupsanat/meczup-atolye/actions/runs/44417053535 SHA 4f6de3d4d5eb37c1a23be4627c883afe08453656",
+      "js_syntax": "passed same SHA",
+      "android_unsigned_build": "passed same SHA (attempt 2, first attempt Chaquopy registry issue) https://github.com/meczupsanat/meczup-atolye/actions/runs/44417053573 artifact meczup-077-kurgu04-webm-video-candidate-unsigned",
+      "chromium_real_webm": "passed real WebM+Opus encoded source and portable FFmpeg decoded frame+audible PCM same SHA https://github.com/meczupsanat/meczup-atolye/actions/runs/44417053607 artifact kurgu04-077-chromium-synthetic-real-webm-proof",
+      "physical_full_acceptance": "not_run"
+    },
+    "unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44417053573",
     "signed": false,
     "installed": false,
     "real_device_acceptance": false
