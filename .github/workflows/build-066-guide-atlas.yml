@@ -61,8 +61,9 @@ jobs:
           "$tools/zipalign" -p -f 4 "$input" "$output"
           "$tools/zipalign" -c -p 4 "$output"
           "$tools/aapt" dump badging "$output" > delivery/android-badging.txt
+          head -n 4 delivery/android-badging.txt
           grep -q "name='sanat.meczup.atolye'" delivery/android-badging.txt
-          grep -q "versionCode='65'" delivery/android-badging.txt
+          grep -q "versionCode='66'" delivery/android-badging.txt
           grep -q "versionName='0.66-test.1'" delivery/android-badging.txt
           sha256sum "$output" > delivery/unsigned-sha256.txt
           printf 'SOURCE_COMMIT=%s\nVERSION=%s\nSIGNED=%s\nMAIN_MERGED=%s\n' "$GITHUB_SHA" "0.66-test.1" "NO" "NO" > delivery/build-record.txt
