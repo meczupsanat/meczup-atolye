@@ -115,7 +115,7 @@ def propose(db,data):
     if type(version) is not int or version!=current_version:
         raise ValueError("Rehber profili değişti. Güncel sürümü yeniden aç.")
     name=studio.field(data,"display_name",80,False)
-    goal=studio.field(data,"goal",1200)
+    goal=proposed_from_talk(db) if data.get("from_conversation") is True else studio.field(data,"goal",1200)
     proposed=_rooms(data["rooms"]) if "rooms" in data else suggest(goal)
     identity=studio.identifier()
     digest=_checksum([version,name,goal,proposed])
