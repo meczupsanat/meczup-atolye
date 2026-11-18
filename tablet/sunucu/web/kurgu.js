@@ -78,16 +78,84 @@ async function kurguPreview(report,panel) {
   const box=element('section','','kurgu-preview'),canvas=studioControl('canvas',{width:320,height:180});
   canvas.style.maxWidth='100%';const audio=studioControl('audio',{controls:true,src:url,preload:'metadata'});audio.style.maxWidth='100%';
   const note=element('p'),buttons=element('div'),ctx=canvas.getContext('2d');
-  const draw=()=>{const ms=audio.currentTime*1000,s=report.segments.find(s=>s.output_in_ms<=ms&&ms<s.output_out_ms);
+  const draw=(position=audio.currentTime)=>{const ms=position*1000,s=report.segments.find(s=>s.output_in_ms<=ms&&ms<s.output_out_ms);
     canvas.dataset.speaker=s?s.speaker:'pause';ctx.fillStyle=s?({A:'#264653',B:'#49345b',C:'#496047'}[s.speaker]):'#1a222c';ctx.fillRect(0,0,320,180);
     ctx.fillStyle='#fff';ctx.font='22px sans-serif';ctx.fillText(s?'Konuşmacı '+s.speaker:'Planlı duraklama / bitiş',12,60);
     ctx.font='14px sans-serif';ctx.fillText(s?s.name.slice(0,35):'',12,92);ctx.fillText((ms/1000).toFixed(2)+' sn',12,125);
     note.textContent=s?s.reason:'Planlı duraklama / bitiş';};
   for(const s of report.segments)buttons.append(studioButton(s.speaker+' · '+(s.output_in_ms/1000).toFixed(2)+' sn',async()=>{audio.currentTime=s.output_in_ms/1000;draw();await audio.play();}));
   audio.addEventListener('timeupdate',draw);audio.addEventListener('seeked',draw);
-  box.append(element('p','320×180 konuşmacı kartları · sesli kaba kurgu'),canvas,audio,buttons,note);panel.append(box);draw();
+  box.append(element('p','320×180 konuşmacı kartları · sesli kaba kurgu'),canvas,audio,buttons,note);
+  const exportPanel=companyDetails('KURGU-04 · Yerel WebM video denemesi · gerçek ses');
+  exportPanel.append(element('p',
+    'Kayıt yalnız bu cihazın WebView video kodlayıcısıyla gerçekleşir. 320×180 konuşmacı kartları + onaylı WAV kaba kurgu sesi birleştirilir. '+
+    'MP4, anime, altyazı, nihai film veya doğrulanmış senkron sonucu DEĞİLDİR. Dış servis, ücret, yayın ve otomatik eser teslimi YOK.'));
+  const exportStatus=element('p','', 'studio-status');
+  exportStatus.setAttribute('role','status');
+  const downloads=element('div','','studio-record');
+  let activeRecording=null;
+  if (!kurguWebmAvailable(canvas)) {
+    exportPanel.append(element('p',
+      'Bu WebView gerçek WebM video+ses kaydını desteklemiyor. Ses WAV/JSON çıktıları korunur; boş veya sahte video oluşturulmadı.'));
+  } else {
+    const cancelRecording=studioButton('Bu kayıt denemesini iptal et',()=>{
+      if (activeRecording) activeRecording.abort();
+    });
+    cancelRecording.hidden=true;
+    const makeVideo=studioButton('Yerelde gerçek WebM video kaydet · 320×180',async()=>{
+      if(activeRecording)throw new Error('Önce çalışan kaydı tamamla veya iptal et.');
+      audio.pause();
+      const control=new AbortController();
+      activeRecording=control;
+      cancelRecording.hidden=false;
+      downloads.replaceChildren();
+      exportStatus.textContent='Kaynak WAV ve konuşmacı kartları yerelde WebM dosyasına işleniyor…';
+      try {
+        const encoded=await kurguRecordLocalWebm(canvas,url,draw,(seconds,duration)=>{
+          exportStatus.textContent='Yerel video kodlanıyor · '+seconds.toFixed(1)+
+            (Number.isFinite(duration)?' / '+duration.toFixed(1):'')+' saniye.';
+        },control.signal);
+        if(control.signal.aborted || !box.isConnected)
+          throw new Error('Kayıt penceresi kapandığından WebM dosyası saklanmadı.');
+        const manifest={
+          schema:1,kind:'kurgu03-local-webm-video',created_at:new Date().toISOString(),
+          engine:'KURGU-04 · tarayıcıda yerel MediaRecorder',
+          format:'WebM',mime:encoded.mimeType,
+          dimensions:{width:canvas.width,height:canvas.height},
+          video_fps_requested:24,frames_drawn:encoded.frames,
+          bytes:encoded.bytes,has_video:encoded.has_video,has_audio:encoded.has_audio,
+          audio_source:{asset:output.asset,name:output.name},
+          source_approved_sha256:Object.fromEntries(
+            Object.entries(report.sources||{}).map(([speaker,source])=>[speaker,source.sha256])),
+          timeline_pcm_sha256:report.checks?.pcm_sha256||'',
+          duration_ms:report.timeline?.duration_ms||null,
+          limitations:'320×180 konuşmacı kartları + kaynak WAV. Ses/görüntü senkronu cihazda insan gözü/kulağıyla kontrol edilmeli. Kayıt yalnız indirildi; otomatik esere eklenmedi, onaylanmadı veya yayımlanmadı.'
+        };
+        downloads.replaceChildren(
+          studioButton('Gerçek WebM video dosyasını indir',()=>
+            downloadBlob(encoded.blob,'KURGU-04-konusmaci-kartlari.webm')),
+          studioButton('Kaynak ve kodlama manifestini JSON indir',()=>
+            downloadBlob(new Blob([JSON.stringify(manifest,null,2)],
+              {type:'application/json'}),'KURGU-04-yerel-webm-kanit.json')),
+          element('p','WebM video hazır: '+(encoded.bytes/1024/1024).toFixed(2)+
+            ' MB. Dinleyip izlemeden onaylama. Çıktı yalnız bu tarayıcıda, indirme düğmesine basılınca kaydedilir.'));
+        exportStatus.textContent='Video ve kaynak ses kodlandı; dosya henüz esere teslim edilmedi.';
+      } finally {
+        activeRecording=null;
+        cancelRecording.hidden=true;
+        draw();
+      }
+    });
+    exportPanel.append(makeVideo,cancelRecording);
+  }
+  exportPanel.append(exportStatus,downloads);
+  box.append(exportPanel);
+  panel.append(box);draw();
   let cleaned=false;const dialog=byId('desk-dialog');
-  const cleanup=()=>{if(cleaned)return;cleaned=true;audio.pause();URL.revokeObjectURL(url);observer.disconnect();dialog.removeEventListener('close',cleanup);box.remove();};
+  const cleanup=()=>{if(cleaned)return;cleaned=true;
+    if(activeRecording)activeRecording.abort();
+    audio.pause();URL.revokeObjectURL(url);
+    observer.disconnect();dialog.removeEventListener('close',cleanup);box.remove();};
   const observer=new MutationObserver(()=>{if(!box.isConnected)cleanup();});
   observer.observe(byId('desk-content'),{childList:true,subtree:true});
   dialog.addEventListener('close',cleanup,{once:true});
