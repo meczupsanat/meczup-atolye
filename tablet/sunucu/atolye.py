@@ -44,6 +44,7 @@ import agent_specialization
 import agent_skills
 import guide_workspace
 import meczup_dialogue
+import meczup_routing
 import room_coordination
 import inspiration_atlas
 import development_register
@@ -97,7 +98,8 @@ STUDIO_GET.update(('/api/rehber-durum','/api/esin-atlasi','/api/gelisim-kayitlar
 STUDIO_POST.add('/api/ajan-beceri-karar')
 STUDIO_POST.update(('/api/ajan-beceri-oner', '/api/ajan-beceri-onay'))
 STUDIO_POST.update(('/api/meczup-kisisel-profil','/api/esin-kaynak', '/api/esin-fikir', '/api/esin-karar','/api/gelisim-notu'))
-STUDIO_POST.update(('/api/meczup-sohbet-onizle','/api/meczup-sohbet'))
+STUDIO_POST.update(('/api/meczup-sohbet-onizle','/api/meczup-sohbet',
+                    '/api/meczup-yon-onizle','/api/meczup-yon-onayla'))
 STUDIO_POST.update(('/api/muzik-onizle', '/api/muzik-kurtar', '/api/uretim-sonuc-bagla'))
 STUDIO_POST.update(('/api/firsat-gorev', '/api/kampanya-brief', '/api/kampanya-sonuc'))
 STUDIO_POST.update(('/api/ajan-uzmanlasma-oner', '/api/ajan-uzmanlasma-onay', '/api/gorev-onizle'))
@@ -330,6 +332,15 @@ def task_target(db, data, work):
         assigned = None
     elif route != 'agent' or not assigned:
         raise ValueError('Görev verme yolunu ve ajanı seç.')
+    preferred = clean(data, 'preferred_role', 64, False)
+    if preferred:
+        if route != 'meczup' or preferred not in ROLES:
+            raise ValueError('Önerilen uzman yalnız Meczup üzerinden verilen geçerli görevde seçilir.')
+        allowed = task_rooms(db,work)
+        if allowed is not None and room_for_role(preferred) not in allowed:
+            raise ValueError('Önerilen uzman bu eserin izinli odalarında değil.')
+        if not room_for_role(preferred):
+            raise ValueError('Önerilen uzman için geçerli oda yok.')
     return assigned, route
 
 
@@ -353,7 +364,7 @@ def task_context_signature(data, roles, bundle):
     return agent_specialization.signature(TOKEN, {**data, 'context_models': task_context_models(data,roles)}, roles, bundle)
 
 
-def new_task(db, title, brief, mode, feedback='', parent=None, fixed_models=None, assigned_role=None, work='', route=None, company_job=None, context_bundle=None, room_review=False):
+def new_task(db, title, brief, mode, feedback='', parent=None, fixed_models=None, assigned_role=None, work='', route=None, company_job=None, context_bundle=None, room_review=False, preferred_role=''):
     task_id = uuid.uuid4().hex
     if parent:
         source = db.execute('SELECT roles FROM tasks WHERE id=?', (parent,)).fetchone()
@@ -361,7 +372,7 @@ def new_task(db, title, brief, mode, feedback='', parent=None, fixed_models=None
             raise ValueError('Önceki görevin yönlendirmesi bulunamadı.')
         roles = json.loads(source['roles'])
     else:
-        roles = task_roles(title, brief, feedback, assigned_role, task_rooms(db, work))
+        roles = task_roles(title, brief, feedback, assigned_role or preferred_role, task_rooms(db, work))
     if mode == 'gemini' and not API_KEY:
         raise ValueError('Gemini anahtarı sunucuda tanımlı değil.')
     models = task_context_models({'mode':mode, 'route':route, 'assigned_role':assigned_role,
@@ -1236,6 +1247,17 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/api/ajan-onizle', '/api/ajan-calistir',
                     '/api/ekip-denetim-onizle', '/api/ekip-denetim-calistir'):
             return self.run_model_review(path, data)
+        if path in ('/api/meczup-yon-onizle','/api/meczup-yon-onayla'):
+            model=MODELS['hafif']
+            with database() as db:
+                preview=meczup_routing.preview(db,data,TOKEN,model) if path.endswith('onizle') else meczup_routing.approved(db,data,TOKEN,model)
+            if path.endswith('onizle'):
+                return preview
+            return paid_requests.run(database,data,'Meczup akıllı yönlendirme',
+                lambda: meczup_routing.parse(
+                    ask_gemini(model,preview['prompt'],preview['work'],
+                               preview['request_id'],'Meczup yönlendirme önerisi'),
+                    preview['allowed']))
         if path in ('/api/meczup-sohbet-onizle', '/api/meczup-sohbet'):
             mode=studio.field(data,'mode',10)
             model=gemini_model(data,'hafif') if mode=='gemini' else ''
@@ -1341,7 +1363,8 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError('Görev çalışma biçimini seç.')
                 assigned, _ = task_target(db, data, work)
                 roles = task_roles(clean(data, 'title', 90), clean(data, 'brief', 4000),
-                                   assigned_role=assigned, allowed_rooms=task_rooms(db, work))
+                                   assigned_role=assigned or clean(data,'preferred_role',64,False),
+                                   allowed_rooms=task_rooms(db, work))
                 request_id = studio.field(data, 'request_id', 32, False) or studio.identifier()
                 preview_data = {**data, 'request_id': request_id}
                 bundle = agent_specialization.task_bundle(db, preview_data, roles, work, asset_root())
@@ -1715,7 +1738,7 @@ class Handler(BaseHTTPRequestHandler):
                             if room not in json.loads(project['rooms']):
                                 raise ValueError('Eserin ilgili odaya erişimini aç.')
                     title, brief = clean(data, 'title', 90), clean(data, 'brief', 4000)
-                    roles = task_roles(title, brief, assigned_role=assigned_role,
+                    roles = task_roles(title, brief, assigned_role=assigned_role or clean(data,'preferred_role',64,False),
                                        allowed_rooms=task_rooms(db,work))
                     bundle = agent_specialization.task_bundle(db, data, roles, work, asset_root())
                     # Any submitted approval must still match the exact current
@@ -1729,7 +1752,8 @@ class Handler(BaseHTTPRequestHandler):
                         add_event(db, revision, 'Sen', task_reply_target(db, previous), 'Yeni önizlemedeki bağlamla düzeltme istendi.')
                     task_id = new_task(db, title, brief, mode, parent=revision or None, assigned_role=assigned_role, work=work,
                                        route=route, company_job=company_job, context_bundle=bundle,
-                                       room_review=extra)
+                                       room_review=extra,
+                                       preferred_role=clean(data,'preferred_role',64,False))
                     if mode == 'gemini' or data.get('request_id'):
                         paid_requests.finish(db, data['request_id'], {'id': task_id})
                 else:
