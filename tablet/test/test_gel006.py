@@ -145,6 +145,15 @@ class MeczupDialogueTest(unittest.TestCase):
         self.assertIn(('Video Kurgucusu','Kurgu'),pairs)
         self.assertEqual(pairs[-1],('Video Kurgucusu','Sen'))
 
+    def test_model_plan_only_uses_meczup_when_task_traverses_meczup(self):
+        with patch.object(atolye,'API_KEY','fixture-key'):
+            agent={**self.task('agent',role='Kurgu'),'mode':'gemini'}
+            room={**self.task('room',room='Tasarı'),'mode':'gemini'}
+            central={**self.task('meczup'),'mode':'gemini'}
+            self.assertEqual(list(atolye.task_context_models(agent,['Kurgu'])),['Kurgu'])
+            self.assertEqual(list(atolye.task_context_models(room,['Tasarı'])),['Tasarı'])
+            self.assertEqual(list(atolye.task_context_models(central,['Tasarı'])),['Tasarı','Meczup'])
+
     def test_existing_room_and_agent_conversation_remains_unaffected(self):
         before=self.api('/api/meczup-sohbet')
         role={'work':self.tasari,'room':'Tasarı','agent':'Araştırmacı',
