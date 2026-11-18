@@ -111,6 +111,49 @@ finally:fx.doCleanups()
   assert.ok(manifest.source_approved_sha256.B);
   assert.ok(manifest.source_approved_sha256.C);
   assert.equal(manifest.duration_ms,info.duration_ms);
+  // Real browser-generated VP8/Opus bytes are now uploaded through the existing
+  // authenticated, idempotent local work-file path. Binding has a SECOND explicit
+  // signed approval; losing the successful HTTP response must not duplicate it.
+  const statusBefore=await api('/api/kurgu-webm-arsiv?'+new URLSearchParams({work:info.work}));
+  assert.equal(statusBefore.items.length,0);
+  await frame.getByRole('button',{name:'Bu gerçek WebM videoyu eserin taslaklarına kaydet'}).click();
+  await frame.getByText('Dosya yüklendi; kaynak bağlantısını ayrıca onayla').waitFor();
+  const statusUnbound=await api('/api/kurgu-webm-arsiv?'+new URLSearchParams({work:info.work}));
+  assert.equal(statusUnbound.items.length,0,'mere upload must not claim provenance/approval');
+  await frame.getByLabel('Bu dosyanın yalnız taslak olarak esere bağlanmasını onaylıyorum').check();
+  const binds=[];let dropped=false;
+  await page.route('**/api/kurgu-webm-bagla',async route=>{
+    binds.push(route.request().postDataJSON());
+    if(!dropped){
+      dropped=true;const response=await route.fetch();assert.equal(response.status(),200);
+      await route.abort('failed');
+    }else await route.continue();
+  });
+  const approve=frame.getByRole('button',{name:'Kaynak özetiyle esere bağlamayı ayrıca onayla'});
+  await approve.click();await approve.waitFor({state:'visible'});
+  await page.waitForFunction(()=>[...document.querySelectorAll('button')].find(
+     button=>button.textContent==='Kaynak özetiyle esere bağlamayı ayrıca onayla'&&!button.disabled));
+  await approve.click();
+  await frame.getByText('Kaynak izi kaydedildi · taslak').waitFor();
+  assert.equal(binds.length,2);
+  assert.deepEqual(binds[0],binds[1],'failed-response retry must reuse signed approval + request ID');
+  const savedList=await api('/api/kurgu-webm-arsiv?'+new URLSearchParams({work:info.work}));
+  assert.equal(savedList.items.length,1);
+  const saved=savedList.items[0];
+  assert.equal(saved.manifest.kind,'kurgu04-work-archive');
+  assert.equal(saved.manifest.approved,false);
+  assert.equal(saved.manifest.published,false);
+  assert.equal(saved.manifest.video.sha256,require('node:crypto').createHash('sha256')
+    .update(fs.readFileSync(videoFile)).digest('hex'));
+  assert.equal(saved.manifest.video.header_checks.frames_decoded,false,
+    'server must not claim a real decode without FFmpeg');
+  assert.ok(saved.manifest.source.speakers.A.sha256);
+  assert.ok(saved.manifest.source.speakers.B.sha256);
+  assert.ok(saved.manifest.source.speakers.C.sha256);
+  const stored=await page.request.get(info.url+'/api/eser-indir?'+new URLSearchParams({id:saved.asset}),
+    {headers:{Authorization:'Bearer '+info.token}});
+  assert.equal(stored.ok(),true);
+  assert.deepEqual(await stored.body(),fs.readFileSync(videoFile));
   const response=await page.request.get(info.url+'/api/yayin',
     {headers:{Authorization:'Bearer '+info.token}});
   assert.equal(response.status(),200);
@@ -120,11 +163,11 @@ finally:fx.doCleanups()
     fs.mkdirSync(dir,{recursive:true});
     fs.copyFileSync(videoFile,path.join(dir,'KURGU-04-konusmaci-kartlari.webm'));
     fs.writeFileSync(path.join(dir,'KURGU-04-yerel-webm-kanit.json'),
-      JSON.stringify({manifest,probe:data,real_chromium:true,synthetic_permitted_audio:true},null,2)+'\n');
+      JSON.stringify({manifest,archived:saved.manifest,probe:data,real_chromium:true,synthetic_permitted_audio:true},null,2)+'\n');
   }
   assert.deepEqual(offsite,[]);
   assert.deepEqual(errors,[]);
-  console.log('PASS: Chromium real canvas->VP8 WebM and source WAV->Opus audio, portable FFmpeg decoded video+audible PCM, exact provenance, no offsite/publications');
+  console.log('PASS: Chromium real canvas->VP8 WebM and source WAV->Opus audio, portable FFmpeg decoded video+audible PCM, verified durable work archive + exact SHA, lost response once, no offsite/publications');
  }finally{
   if(browser)await browser.close();
   proc.kill('SIGTERM');
