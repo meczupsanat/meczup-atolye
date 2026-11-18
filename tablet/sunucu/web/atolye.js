@@ -370,9 +370,15 @@ byId('login').addEventListener('submit', async event => {
   }
 });
 
+function updateRoomReviewControl() {
+  const permitted = !isPhone && byId('mode').value === 'gemini' && !taskTarget;
+  byId('task-room-review-label').hidden = !permitted;
+  if (!permitted) byId('task-room-review').checked = false;
+}
 byId('mode').addEventListener('change', () => {
   byId('consent').checked = false;
   byId('consent-area').hidden = byId('mode').value !== 'gemini';
+  updateRoomReviewControl();
 });
 let deskReturnFocus = null;
 function openDesk(panel, label) {
@@ -580,7 +586,8 @@ async function refreshTaskSkills() {
 }
 byId('task-work').addEventListener('change', refreshTaskSkills);
 byId('task-form').addEventListener('reset', () => { ++taskSkillsSequence; byId('task-skills').hidden = true;
-  byId('task-skill-items').replaceChildren(); });
+  byId('task-skill-items').replaceChildren();
+  queueMicrotask(updateRoomReviewControl); });
 byId('task-form').addEventListener('submit', async event => {
   event.preventDefault();
   const form = event.currentTarget;
@@ -595,13 +602,14 @@ byId('task-form').addEventListener('submit', async event => {
     const payload = {title:byId('title').value, brief:byId('brief').value, mode, consent:byId('consent').checked,
       assigned_role:taskTarget, work:byId('task-work').value,
       route:taskTarget ? 'agent' : taskRoom ? 'room' : 'meczup', room:taskRoom, company_job:taskCompanyJob,
+      room_review:Boolean(!isPhone && mode === 'gemini' && !taskTarget && byId('task-room-review').checked),
       include_context:Boolean(!isPhone && byId('task-work').value && byId('task-context')?.checked),
       skill_ids:!isPhone && byId('task-context')?.checked ? selectedTaskSkills() : [],
       include_personal_context:!!(!isPhone && byId('task-context')?.checked && byId('task-personal')?.checked)};
     if (typeof taskRevisionOf === 'string' && taskRevisionOf) payload.revision_of = taskRevisionOf;
     const fingerprint = JSON.stringify(payload);
     if (pendingTaskRequest?.fingerprint !== fingerprint) pendingTaskRequest = {fingerprint, id:newRequestId()};
-    if (payload.include_context && pendingTaskContext?.fingerprint !== fingerprint) {
+    if ((payload.include_context || payload.room_review) && pendingTaskContext?.fingerprint !== fingerprint) {
       const review = await api('/api/gorev-onizle', {...payload, request_id:pendingTaskRequest.id});
       const preview = byId('task-context-preview');
       preview.hidden = false;
@@ -610,6 +618,7 @@ byId('task-form').addEventListener('submit', async event => {
         form.requestSubmit();
       });
       preview.replaceChildren(element('p', review.cost),
+        ...(payload.room_review ? [element('p', 'Gerçek oda denetimi: ' + review.roles.length + ' ek Gemini çağrısı; ajan yanıtları ilgili odanın ayrı denetim modeline gönderilir.')] : []),
         element('p', 'Yönlendirme: ' + (review.routing || []).map(target => target.room + ' → ' + target.agent).join(' / ')),
         element('p', Object.entries(review.models || {}).map(([role,model]) => role + ' · ' + model).join(' / ')),
         specializationSummary(review.contexts),
@@ -618,11 +627,12 @@ byId('task-form').addEventListener('submit', async event => {
       return;
     }
     await api('/api/gorev', {...payload, request_id:pendingTaskRequest.id,
-      ...(payload.include_context ? {context_approval:pendingTaskContext.approval} : {})});
+      ...((payload.include_context || payload.room_review) ? {context_approval:pendingTaskContext.approval} : {})});
     pendingTaskRequest = null;
     pendingTaskContext = null;
     if (byId('task-context-preview')) byId('task-context-preview').hidden = true;
     form.reset();
+    byId('task-room-review').checked = false;
     setTaskTarget('');
     byId('consent-area').hidden = true;
     if (isPhone) setPhoneTab('status');
@@ -918,6 +928,7 @@ function setTaskTarget(role, label = '') {
   byId('target-agent').hidden = !role;
   byId('target-agent-name').textContent = label;
   void refreshTaskSkills();
+  updateRoomReviewControl();
 }
 byId('clear-agent').addEventListener('click', () => setTaskTarget(''));
 byId('assign-room').addEventListener('click', () => {
