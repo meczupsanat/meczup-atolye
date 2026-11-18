@@ -104,6 +104,13 @@ finally:fx.doCleanups()
     {headers:{Authorization:'Bearer '+info.token}});
   assert.equal(response.status(),200);
   assert.equal((await response.json()).entries.length,0);
+  if(process.env.KURGU_WEBM_ARTIFACT_DIR) {
+    const dir=process.env.KURGU_WEBM_ARTIFACT_DIR;
+    fs.mkdirSync(dir,{recursive:true});
+    fs.copyFileSync(videoFile,path.join(dir,'KURGU-04-konusmaci-kartlari.webm'));
+    fs.writeFileSync(path.join(dir,'KURGU-04-yerel-webm-kanit.json'),
+      JSON.stringify({manifest,probe:data,real_chromium:true,synthetic_permitted_audio:true},null,2)+'\n');
+  }
   assert.deepEqual(offsite,[]);
   assert.deepEqual(errors,[]);
   console.log('PASS: Chromium real canvas->VP8 WebM and source WAV->Opus audio, ffprobe/ffmpeg non-silent streams, exact provenance, no offsite/publications');
