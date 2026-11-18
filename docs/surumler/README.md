@@ -3,7 +3,7 @@
 Bu klasör **her kaynak/cihaz sürümüne ait doğrulanabilir geçmişi** saklar. Bir öncekinin üzerine yazılmaz. Her kayıt bir sürümün teknik kaynak ve gerçek kabul kanıtını birlikte taşır.
 
 ## Şu anda
-- **En güncel ayrı dal kaynak adayı:** [0.68-test.1 · Oda yetkisi ve doğru görev yeniden denemesi](0.68-test.1.md), `feature/GEL-007-gorev-yonlendirme-ve-yeniden-deneme-068`. CI, imzasız Android, Codex ve cihaz kabulü ayrı ayrı doğrulanacak; **main ve kurulu 0.64 değişmedi**.
+- **En güncel ayrı dal kaynak adayı:** [0.68-test.1 · Oda yetkisi ve doğru görev yeniden denemesi](0.68-test.1.md), `feature/GEL-007-gorev-yonlendirme-ve-yeniden-deneme-068`. 196 Python testi, JS ve imzasız Android build kaynak SHA `499ff182450f` için başarılı; **Codex, imza ve cihaz kabulü yapılmadı, main ve kurulu 0.64 değişmedi**.
 
 - **En güncel ayrı dal kaynak adayı:** [0.67-test.1 · Serbest Meczup sohbeti, açık talimat ve hiyerarşi](0.67-test.1.md), [taslak PR #23](https://github.com/meczupsanat/meczup-atolye/pull/23). 186 Python test, JS/sürüm kontrolü ve imzasız Android build başarılı. **İmzalı/kurulu sürüm değil, main'de değil.**
 
