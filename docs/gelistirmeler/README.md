@@ -48,6 +48,7 @@ Test verisi gerçek eserle karıştırılmaz.
 ```
 
 ## Öncelikli doğrulama
+- [GEL-015 — Meczup ile seçilen planın gerçek teslim/oda durumunu sohbet içinde konuşma](GEL-015-meczup-sohbet-gercek-plan-durumu-076.md) — 0.76 dal adayı; plan verisi varsayılan olarak modele gönderilmez, Codex ve gerçek cihaz kabulü açık.
 - [GEL-014 — Meczup sohbet isteği kurtarma, yarım kalan ücretli isteği koruma](GEL-014-meczup-sohbet-istek-kurtarma-075.md) — 0.75 aday; fiziksel cihaz, gerçek Gemini faturası ve bağımsız Codex incelemesi açık.
 - [GEL-013 — Oda/ajan/teslim ve inceleme sonuçlarının Meczup'a geri dönmesi](GEL-013-meczup-oda-teslim-geribildirim-074.md) — 0.74 kaynak adayı; gerçek Eşik/MatePad ve bağımsız inceleme açık.
 - [GEL-012 — Gemini ile onaylı Meczup plan önerisi, ayrı maliyet/insan kapısı](GEL-012-gemini-meczup-plan-onerisi-073.md) — 0.73 dal adayı, canlı gerçek hesap ve fiziksel cihaz kabulü açık.
