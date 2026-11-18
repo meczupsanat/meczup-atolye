@@ -207,7 +207,7 @@ def status(db, request_id):
 def mark_uncertain(db,request_id):
     db.execute("""UPDATE meczup_conversation_requests
         SET state='uncertain',
-            error='Model yanıtı güvenle kaydedilemedi. Dış hizmet çağrılmış olabilir; aynı istek yeniden başlatılmadı.'
+            error='Model yanıtı güvenle kaydedilemedi. Dış hizmet çağrılmış olabilir; aynı istek otomatik yeniden başlatılmadı.'
         WHERE request_id=? AND state='pending'""",(request_id,))
 
 
