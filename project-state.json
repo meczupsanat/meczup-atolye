@@ -9,11 +9,11 @@
     "version_code": 66,
     "application_id": "sanat.meczup.atolye",
     "status": "unsigned_candidate",
-    "acceptance_level": "source_only_not_signed_not_installed",
+    "acceptance_level": "unsigned_apk_built_not_signed_not_installed",
     "source_application_commit": null,
     "base_source_commit": "4b06c320f4895a2663f11b2455beb26f1b320503",
     "release_record": "docs/surumler/0.66-test.1.md",
-    "successful_unsigned_ci_run": null,
+    "successful_unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44209395142",
     "signed_package": {
       "filename": null,
       "bytes": null,
@@ -29,12 +29,13 @@
       "full_functional_acceptance": false
     },
     "tests": {
-      "python": "pending 0.66 branch GitHub Actions",
-      "js_syntax": "pending",
-      "android_unsigned_build": "pending isolated CI",
+      "python": "174/174 succeeded at https://github.com/meczupsanat/meczup-atolye/actions/runs/44209960633",
+      "js_syntax": "passed at https://github.com/meczupsanat/meczup-atolye/actions/runs/44209960633",
+      "android_unsigned_build": "success at https://github.com/meczupsanat/meczup-atolye/actions/runs/44209395142 (source SHA 02b618df7c3dd37e270767f366a5b318d73bbc48)",
       "physical_full_acceptance": "not_run"
     },
-    "open_acceptance": "docs/gelistirmeler/GEL-005-rehber-esin-karar-066.md"
+    "open_acceptance": "docs/gelistirmeler/GEL-005-rehber-esin-karar-066.md",
+    "ci_built_source_commit": "02b618df7c3dd37e270767f366a5b318d73bbc48"
   },
   "pointers": {
     "vision": "docs/PROJE_PUSULASI.md",
@@ -58,9 +59,10 @@
     "agent_skills_release_candidate": "docs/surumler/0.65-test.1.md",
     "gel005_source_audit": "docs/gelistirmeler/GEL-005-ACIK_ISLER_MATRISI.md",
     "gel005_development": "docs/gelistirmeler/GEL-005-rehber-esin-karar-066.md",
-    "gel005_release_candidate": "docs/surumler/0.66-test.1.md"
+    "gel005_release_candidate": "docs/surumler/0.66-test.1.md",
+    "gel005_original_audit_transcript": "docs/gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md"
   },
-  "next_action": "0.66 separate stacked PR: verify CI and unsigned Android, review with Codex when available; GEL-001 remains P0, no main merge, no signed install without user backup and device acceptance.",
+  "next_action": "PR #21 is stacked on unmerged PR #19. Codex independently review 0.65 and 0.66 including 11-page source audit, 174 tests, UI/backup/signed MatePad safety; no main merge without owner consent; GEL-001 remains P0.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,
