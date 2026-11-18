@@ -9,11 +9,11 @@
     "version_code": 69,
     "application_id": "sanat.meczup.atolye",
     "status": "unsigned_candidate",
-    "acceptance_level": "code_awaiting_ci_and_unsigned_android_build",
+    "acceptance_level": "unsigned_apk_built_not_signed_not_installed",
     "source_application_commit": null,
     "base_source_commit": "4784198efffb01b0a4f2b9aa8763744c5da8df2a",
     "release_record": "docs/surumler/0.69-test.1.md",
-    "successful_unsigned_ci_run": null,
+    "successful_unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44357651742",
     "signed_package": {
       "filename": null,
       "bytes": null,
@@ -29,13 +29,13 @@
       "full_functional_acceptance": false
     },
     "tests": {
-      "python": "not_run_on_069",
-      "js_syntax": "not_run_on_069",
-      "android_unsigned_build": "not_run_on_069",
+      "python": "203/203 succeeded https://github.com/meczupsanat/meczup-atolye/actions/runs/44357667982 source SHA d615c913842a97d4147fd44c49b54c9d1a15221e",
+      "js_syntax": "passed on same CI run/source SHA",
+      "android_unsigned_build": "success https://github.com/meczupsanat/meczup-atolye/actions/runs/44357651742 source SHA d615c913842a97d4147fd44c49b54c9d1a15221e artifact meczup-069-task-routing-candidate-unsigned",
       "physical_full_acceptance": "not_run"
     },
     "open_acceptance": "docs/gelistirmeler/GEL-008-gercek-oda-denetimi-069.md",
-    "ci_built_source_commit": null
+    "ci_built_source_commit": "d615c913842a97d4147fd44c49b54c9d1a15221e"
   },
   "pointers": {
     "vision": "docs/PROJE_PUSULASI.md",
@@ -69,7 +69,7 @@
     "gel008_development": "docs/gelistirmeler/GEL-008-gercek-oda-denetimi-069.md",
     "gel008_release_candidate": "docs/surumler/0.69-test.1.md"
   },
-  "next_action": "Test GEL-008 0.69 opt-in real room review, model-cost authorization, unknown paid attempt and re-run reuse. Then Codex audits PRs #19→#21→#23→#24→#25 and user device/live Gemini acceptance before main merge. No signed update.",
+  "next_action": "0.69 source 203 tests and unsigned APK verified at d615c913842a97d4147fd44c49b54c9d1a15221e; next develop chat-command-to-task draft; Codex audits stacked PR #19→#21→#23→#24→#25 and device/live Gemini acceptance before main merge. Signed update absent.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,
