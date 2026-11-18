@@ -42,6 +42,9 @@ import opportunities
 import opportunity_campaigns
 import agent_specialization
 import agent_skills
+import guide_workspace
+import inspiration_atlas
+import development_register
 import phone_deliveries
 import project_center
 import local_exports
@@ -88,8 +91,10 @@ STUDIO_GET.add('/api/muzik-istek')
 STUDIO_GET.add('/api/firsat-kampanya')
 STUDIO_GET.add('/api/ajan-uzmanlasma')
 STUDIO_GET.add('/api/ajan-becerileri')
+STUDIO_GET.update(('/api/rehber-durum','/api/esin-atlasi','/api/gelisim-kayitlari'))
 STUDIO_POST.add('/api/ajan-beceri-karar')
 STUDIO_POST.update(('/api/ajan-beceri-oner', '/api/ajan-beceri-onay'))
+STUDIO_POST.update(('/api/rehber-taslak','/api/rehber-karar','/api/esin-kaynak', '/api/esin-fikir', '/api/esin-karar','/api/gelisim-notu'))
 STUDIO_POST.update(('/api/muzik-onizle', '/api/muzik-kurtar', '/api/uretim-sonuc-bagla'))
 STUDIO_POST.update(('/api/firsat-gorev', '/api/kampanya-brief', '/api/kampanya-sonuc'))
 STUDIO_POST.update(('/api/ajan-uzmanlasma-oner', '/api/ajan-uzmanlasma-onay', '/api/gorev-onizle'))
@@ -219,6 +224,9 @@ def initialize():
         opportunity_campaigns.initialize(db)
         agent_specialization.initialize(db)
         agent_skills.initialize(db)
+        guide_workspace.initialize(db)
+        inspiration_atlas.initialize(db)
+        development_register.initialize(db)
         room_files.rebuild(db, asset_root())
         studio.recover_publications(db)
         columns = {row['name'] for row in db.execute('PRAGMA table_info(tasks)')}
@@ -690,6 +698,12 @@ class Handler(BaseHTTPRequestHandler):
                 return agent_specialization.listing(db, query)
             if path == '/api/ajan-becerileri':
                 return agent_skills.listing(db, query)
+            if path == '/api/rehber-durum':
+                return guide_workspace.listing(db)
+            if path == '/api/esin-atlasi':
+                return inspiration_atlas.listing(db, query)
+            if path == '/api/gelisim-kayitlari':
+                return development_register.listing(db)
             if path == '/api/eserler':
                 return {'works': studio.list_works(db), 'rooms': studio.ROOMS, 'gemini': bool(API_KEY)}
             if path == '/api/firsatlar':
@@ -1128,6 +1142,18 @@ class Handler(BaseHTTPRequestHandler):
                 return agent_skills.propose(db, data)
             if path == '/api/ajan-beceri-onay':
                 return agent_skills.approve_proposal(db, data)
+            if path == '/api/rehber-taslak':
+                return guide_workspace.propose(db, data)
+            if path == '/api/rehber-karar':
+                return guide_workspace.decide(db, data)
+            if path == '/api/esin-kaynak':
+                return inspiration_atlas.source(db, data)
+            if path == '/api/esin-fikir':
+                return inspiration_atlas.atom(db, data)
+            if path == '/api/esin-karar':
+                return inspiration_atlas.decide(db, data)
+            if path == '/api/gelisim-notu':
+                return development_register.note(db, data)
             if path == '/api/gorev-onizle':
                 work = studio.field(data, 'work', 32)
                 studio.work_row(db, work)
