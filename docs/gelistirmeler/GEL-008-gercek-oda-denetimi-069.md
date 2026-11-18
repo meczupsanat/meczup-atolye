@@ -20,3 +20,10 @@ Bu kayıt hazırlanırken **CI henüz doğrulanmadı**; test, imzasız build, ci
 
 ## Codex cumartesi denetimi
 PR #19 → #21 → #23 → #24 → bu PR zincirini, gerçek ücretli çağrıların önizleme iznini, HMAC kapsamını, SQLite veri taşıma, idempotency/çift ücret ve belirsiz sonuç korumasını, Android UI ve doğru yönlendirmeyi incele. Ücretli sağlayıcı, imzalı APK, gerçek Eşik dosyası ve cihaz insan kabulünü uydurma.
+
+## Doğrulanan otomatik kabul — 18 Kasım 2026
+- Uygulama kaynak SHA `d615c913842a97d4147fd44c49b54c9d1a15221e`.
+- [203/203 Python testi + JS sözdizimi + proje belleği/gizli dosya denetimi BAŞARILI](https://github.com/meczupsanat/meczup-atolye/actions/runs/44357667982).
+- [Aynı kaynak SHA ile Android 0.69-test.1 imzasız APK build, zipalign/aapt ve artefakt yüklemesi BAŞARILI](https://github.com/meczupsanat/meczup-atolye/actions/runs/44357651742). Artefakt: `meczup-069-task-routing-candidate-unsigned`.
+- Sonradan eklenen yalnız dokümantasyon commit'leri bu kaynak SHA'sının kanıtı olarak gösterilmez.
+- **İMZALI APK/GERÇEK GEMINI/MATEPAD/GERÇEK ESER KABULÜ/CODEX/MAIN MERGE: YOK.**
