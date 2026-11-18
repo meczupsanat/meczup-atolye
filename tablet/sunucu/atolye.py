@@ -44,6 +44,7 @@ import agent_specialization
 import agent_skills
 import guide_workspace
 import meczup_dialogue
+import meczup_plans
 import inspiration_atlas
 import development_register
 import task_coordination
@@ -93,11 +94,11 @@ STUDIO_GET.add('/api/muzik-istek')
 STUDIO_GET.add('/api/firsat-kampanya')
 STUDIO_GET.add('/api/ajan-uzmanlasma')
 STUDIO_GET.add('/api/ajan-becerileri')
-STUDIO_GET.update(('/api/rehber-durum','/api/esin-atlasi','/api/gelisim-kayitlari','/api/meczup-sohbet'))
+STUDIO_GET.update(('/api/rehber-durum','/api/esin-atlasi','/api/gelisim-kayitlari','/api/meczup-sohbet','/api/meczup-planlar'))
 STUDIO_POST.add('/api/ajan-beceri-karar')
 STUDIO_POST.update(('/api/ajan-beceri-oner', '/api/ajan-beceri-onay'))
 STUDIO_POST.update(('/api/meczup-kisisel-profil','/api/esin-kaynak', '/api/esin-fikir', '/api/esin-karar','/api/gelisim-notu'))
-STUDIO_POST.update(('/api/meczup-sohbet-onizle','/api/meczup-sohbet'))
+STUDIO_POST.update(('/api/meczup-sohbet-onizle','/api/meczup-sohbet','/api/meczup-plan-onizle','/api/meczup-plan-onay'))
 STUDIO_POST.update(('/api/muzik-onizle', '/api/muzik-kurtar', '/api/uretim-sonuc-bagla'))
 STUDIO_POST.update(('/api/firsat-gorev', '/api/kampanya-brief', '/api/kampanya-sonuc'))
 STUDIO_POST.update(('/api/ajan-uzmanlasma-oner', '/api/ajan-uzmanlasma-onay', '/api/gorev-onizle'))
@@ -139,6 +140,7 @@ ASSETS = {
     '/calisma.js': ('calisma.js', 'text/javascript; charset=utf-8'),
     '/gel005.js': ('gel005.js', 'text/javascript; charset=utf-8'),
     '/meczup-dialogue.js': ('meczup-dialogue.js', 'text/javascript; charset=utf-8'),
+    '/meczup-plan.js': ('meczup-plan.js', 'text/javascript; charset=utf-8'),
     '/kurgu.js': ('kurgu.js', 'text/javascript; charset=utf-8'),
     '/project-center.js': ('project-center.js', 'text/javascript; charset=utf-8'),
     '/telefon-teslim.js': ('telefon-teslim.js', 'text/javascript; charset=utf-8'),
@@ -231,6 +233,7 @@ def initialize():
         agent_skills.initialize(db)
         guide_workspace.initialize(db)
         meczup_dialogue.initialize(db)
+        meczup_plans.initialize(db)
         task_coordination.initialize(db)
         inspiration_atlas.initialize(db)
         development_register.initialize(db)
@@ -871,6 +874,8 @@ class Handler(BaseHTTPRequestHandler):
                 return agent_skills.listing(db, query)
             if path == '/api/rehber-durum':
                 return guide_workspace.listing(db)
+            if path == '/api/meczup-planlar':
+                return meczup_plans.listing(db,query)
             if path == '/api/meczup-sohbet':
                 return {**meczup_dialogue.listing(db), 'gemini':bool(API_KEY),
                         'models':gemini_model_options(), 'priced_models':list(model_usage.RATES)}
@@ -1337,6 +1342,10 @@ class Handler(BaseHTTPRequestHandler):
                 return agent_skills.approve_proposal(db, data)
             if path == '/api/meczup-kisisel-profil':
                 return guide_workspace.save_profile(db, data)
+            if path == '/api/meczup-plan-onizle':
+                return meczup_plans.preview(db,data,TOKEN)
+            if path == '/api/meczup-plan-onay':
+                return meczup_plans.approve(db,data,TOKEN)
             if path == '/api/esin-kaynak':
                 return inspiration_atlas.source(db, data)
             if path == '/api/esin-fikir':
@@ -1659,6 +1668,11 @@ class Handler(BaseHTTPRequestHandler):
                             (data.get('action') not in ('approve', 'resume', 'cancel')
                              or (data.get('action') == 'approve' and data.get('confirmed') is not True))):
                         self.reply(403, {'error': 'Telefon erişimi için geçerli bir yayın kararı seç.'})
+                        return
+                    if (path == '/api/meczup-plan-onay' and
+                            (self.client_address[0] not in ('127.0.0.1', '::1') or
+                             self.phone_only or getattr(self,'phone_session',False))):
+                        self.reply(403, {'error':'Meczup planını yalnız ana cihazda onayla.'})
                         return
                     if (path == '/api/yayin-karar' and data.get('action') == 'reconcile'
                             and self.client_address[0] not in ('127.0.0.1', '::1')):
