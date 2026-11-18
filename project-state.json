@@ -5,15 +5,15 @@
   "stable_branch": "main",
   "entry_point": "docs/00_BASLA.md",
   "current": {
-    "version": "0.74-test.1",
-    "version_code": 74,
+    "version": "0.75-test.1",
+    "version_code": 75,
     "application_id": "sanat.meczup.atolye",
     "status": "unsigned_candidate",
-    "acceptance_level": "unsigned_apk_built_not_signed_not_installed",
+    "acceptance_level": "source_awaiting_ci_and_unsigned_apk",
     "source_application_commit": null,
-    "base_source_commit": "4b5c013c86b37659db96efb7ae02851b4d422ec6",
-    "release_record": "docs/surumler/0.74-test.1.md",
-    "successful_unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44397329393",
+    "base_source_commit": "dc95bbb6928852256e1ae0f9cd6d16d387e2c883",
+    "release_record": "docs/surumler/0.75-test.1.md",
+    "successful_unsigned_ci_run": null,
     "signed_package": {
       "filename": null,
       "bytes": null,
@@ -29,13 +29,13 @@
       "full_functional_acceptance": false
     },
     "tests": {
-      "python": "228/228 passed https://github.com/meczupsanat/meczup-atolye/actions/runs/44397386238 source SHA eb88eae48befa2d76b8764bab6590915528e6dcf",
-      "js_syntax": "passed same SHA CI",
-      "android_unsigned_build": "passed same SHA https://github.com/meczupsanat/meczup-atolye/actions/runs/44397329393 artifact meczup-074-meczup-room-report-candidate-unsigned",
+      "python": "not_run_on_075",
+      "js_syntax": "not_run_on_075",
+      "android_unsigned_build": "not_run_on_075",
       "physical_full_acceptance": "not_run"
     },
-    "open_acceptance": "docs/gelistirmeler/GEL-013-meczup-oda-teslim-geribildirim-074.md",
-    "ci_built_source_commit": "eb88eae48befa2d76b8764bab6590915528e6dcf"
+    "open_acceptance": "docs/gelistirmeler/GEL-014-meczup-sohbet-istek-kurtarma-075.md",
+    "ci_built_source_commit": null
   },
   "pointers": {
     "vision": "docs/PROJE_PUSULASI.md",
@@ -77,9 +77,11 @@
     "gel012_development": "docs/gelistirmeler/GEL-012-gemini-meczup-plan-onerisi-073.md",
     "gel012_release_candidate": "docs/surumler/0.73-test.1.md",
     "gel013_development": "docs/gelistirmeler/GEL-013-meczup-oda-teslim-geribildirim-074.md",
-    "gel013_release_candidate": "docs/surumler/0.74-test.1.md"
+    "gel013_release_candidate": "docs/surumler/0.74-test.1.md",
+    "gel014_development": "docs/gelistirmeler/GEL-014-meczup-sohbet-istek-kurtarma-075.md",
+    "gel014_release_candidate": "docs/surumler/0.75-test.1.md"
   },
-  "next_action": "GEL-013 0.74 real registered room/agent/delivery/review feedback 228 tests+unsigned Android passed at eb88eae48befa2d76b8764bab6590915528e6dcf. Codex later independently audit PR #19→#21→#23→#24→#27→#28→#29→#30→#31→#32. Real signed APK, MatePad/Eşik, publisher/provider acceptance and explicit user-controlled main merge remain outstanding.",
+  "next_action": "GEL-014/0.75 safe Gemini chat request recovery source awaiting Python/JS+unsigned Android checks. Codex later audits PR #19→#21→#23→#24→#27→#28→#29→#30→#31→#32→new PR; real Gemini, MatePad Eşik and user decision before main merge. No signed APK.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,
@@ -250,6 +252,22 @@
       "physical_full_acceptance": "not_run"
     },
     "unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44384148481",
+    "signed": false,
+    "installed": false,
+    "real_device_acceptance": false
+  },
+  "previous_074_candidate": {
+    "version": "0.74-test.1",
+    "branch": "feature/GEL-013-meczup-geribildirim-raporu-074",
+    "draft_pr": 32,
+    "source_build_commit": "eb88eae48befa2d76b8764bab6590915528e6dcf",
+    "tests": {
+      "python": "228/228 passed https://github.com/meczupsanat/meczup-atolye/actions/runs/44397386238 source SHA eb88eae48befa2d76b8764bab6590915528e6dcf",
+      "js_syntax": "passed same SHA CI",
+      "android_unsigned_build": "passed same SHA https://github.com/meczupsanat/meczup-atolye/actions/runs/44397329393 artifact meczup-074-meczup-room-report-candidate-unsigned",
+      "physical_full_acceptance": "not_run"
+    },
+    "unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44397329393",
     "signed": false,
     "installed": false,
     "real_device_acceptance": false
