@@ -17,3 +17,6 @@ Bu **gerçek veriye dayanan plan-durumu sohbet bağlamıdır**, özerk medya ana
 
 ## CI ve devir
 Başarılı tam Python/JS/Android imzasız kaynak SHA kanıtı koşudan sonra eklenecek. Codex inceleme sırası PR #19 → #21 → #23 → #24 → #27 → #28 → #29 → #30 → #31 → #32 → #33 → GEL-015. `main` merge kullanıcı kararı sonrasında.
+
+## CI kanıtı ve sınırlı teknik kabul
+Kaynak SHA `e73dccb79fa4459e691d39c270f53204b2c527a3` için [242/242 Python/JS/proje güvenlik kontrolü](https://github.com/meczupsanat/meczup-atolye/actions/runs/44412463822) ve [Android imzasız 0.76 derlemesi](https://github.com/meczupsanat/meczup-atolye/actions/runs/44412463531) **geçti**. İndirilebilir build artefaktı `meczup-076-meczup-plan-chat-candidate-unsigned`. Sağlayıcı gerçek ücret/yanıt, mobil kullanıcı kabulü veya bağımsız Codex denetimi bu otomatik testlerden çıkarsanamaz.
