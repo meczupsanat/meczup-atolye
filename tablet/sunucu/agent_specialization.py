@@ -225,6 +225,9 @@ def task_bundle(db, data, roles, work, root):
         raise ValueError('Becerili görevde eser ve onaylanacak ajan bağlamını seç.')
     if not work or not include:
         return []
+    personal = data.get('include_personal_context', False)
+    if type(personal) is not bool:
+        raise ValueError('Kişisel bağlam iznini kontrol et.')
     import company_ops
     import agent_skills
     skills_by_role = agent_skills.task_bundle(db, work, roles, chosen)
@@ -234,7 +237,7 @@ def task_bundle(db, data, roles, work, root):
         room = next((name for name, agents in studio.ROOMS.items() if agent in agents), '')
         # Previously only Kurgu had complete method snapshots. Preserve it.
         # Other agents may receive a task snapshot only when a skill is selected.
-        if agent not in studio.ROOMS['Kurgu'] and role not in skills_by_role:
+        if agent not in studio.ROOMS['Kurgu'] and role not in skills_by_role and not personal:
             continue
         if not room:
             raise ValueError('Seçilen ajan için oda bulunamadı.')
@@ -243,9 +246,11 @@ def task_bundle(db, data, roles, work, root):
             'message': studio.field(data, 'brief', 4000), 'job': studio.field(data, 'company_job', 32, False)
                 if room == 'Kurgu' else '',
             'include_memory': True, 'include_history': False,
-            'skill_ids': [item['id'] for item in chosen_for_role]}, root, company_ops.methods)
+            'skill_ids': [item['id'] for item in chosen_for_role],
+            'include_personal_context': personal}, root, company_ops.methods)
         spec = context[6]['specializations'].get(agent, {})
         results.append({'agent': agent, 'role': role, 'skills': chosen_for_role,
+                        'personal_profile_version': context[6]['personal_profile_version'],
                         'method': spec.get('method'), 'effective_rules': spec.get('effective_rules', []),
                         'conflicts': spec.get('conflicts', []), 'job': spec.get('job',''),
                         'inputs': spec.get('inputs', []),
