@@ -94,7 +94,7 @@ STUDIO_GET.add('/api/ajan-becerileri')
 STUDIO_GET.update(('/api/rehber-durum','/api/esin-atlasi','/api/gelisim-kayitlari'))
 STUDIO_POST.add('/api/ajan-beceri-karar')
 STUDIO_POST.update(('/api/ajan-beceri-oner', '/api/ajan-beceri-onay'))
-STUDIO_POST.update(('/api/rehber-sohbet','/api/rehber-taslak','/api/rehber-karar','/api/esin-kaynak', '/api/esin-fikir', '/api/esin-karar','/api/gelisim-notu'))
+STUDIO_POST.update(('/api/meczup-kisisel-profil','/api/esin-kaynak', '/api/esin-fikir', '/api/esin-karar','/api/gelisim-notu'))
 STUDIO_POST.update(('/api/muzik-onizle', '/api/muzik-kurtar', '/api/uretim-sonuc-bagla'))
 STUDIO_POST.update(('/api/firsat-gorev', '/api/kampanya-brief', '/api/kampanya-sonuc'))
 STUDIO_POST.update(('/api/ajan-uzmanlasma-oner', '/api/ajan-uzmanlasma-onay', '/api/gorev-onizle'))
@@ -1143,12 +1143,8 @@ class Handler(BaseHTTPRequestHandler):
                 return agent_skills.propose(db, data)
             if path == '/api/ajan-beceri-onay':
                 return agent_skills.approve_proposal(db, data)
-            if path == '/api/rehber-sohbet':
-                return guide_workspace.talk(db, data)
-            if path == '/api/rehber-taslak':
-                return guide_workspace.propose(db, data)
-            if path == '/api/rehber-karar':
-                return guide_workspace.decide(db, data)
+            if path == '/api/meczup-kisisel-profil':
+                return guide_workspace.save_profile(db, data)
             if path == '/api/esin-kaynak':
                 return inspiration_atlas.source(db, data)
             if path == '/api/esin-fikir':
