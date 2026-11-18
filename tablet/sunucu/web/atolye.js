@@ -610,6 +610,7 @@ byId('task-form').addEventListener('submit', async event => {
         form.requestSubmit();
       });
       preview.replaceChildren(element('p', review.cost),
+        element('p', 'Yönlendirme: ' + (review.routing || []).map(target => target.room + ' → ' + target.agent).join(' / ')),
         element('p', Object.entries(review.models || {}).map(([role,model]) => role + ' · ' + model).join(' / ')),
         specializationSummary(review.contexts),
         ...(payload.revision_of ? [element('p','Önceki ajan taslağı korunarak yeni bağlamla düzeltme çalışması açılacak.')] : []),
@@ -626,7 +627,8 @@ byId('task-form').addEventListener('submit', async event => {
     byId('consent-area').hidden = true;
     if (isPhone) setPhoneTab('status');
     else showComposer(false);
-    notify('Meczup görevi aldı.');
+    notify(payload.route === 'meczup' ? 'Meczup görevi aldı.' :
+      payload.route === 'room' ? 'Görev doğrudan odaya iletildi.' : 'Görev doğrudan ajana iletildi.');
     await refresh();
   } catch (error) {
     if (error.status === 400 || error.status === 409) pendingTaskContext = null;
