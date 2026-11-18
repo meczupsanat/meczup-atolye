@@ -293,12 +293,14 @@ def task_roles(title, brief, feedback='', assigned_role=None, allowed_rooms=None
     allowed = [room for room in allowed_rooms if room in studio.ROOMS]
     if not allowed:
         raise ValueError('Bu esere önce en az bir oda erişimi tanımla.')
+    missing = sorted({room_for_role(role) or role for role in matched
+                      if room_for_role(role) not in allowed})
+    if missing:
+        raise ValueError('Talimat için şu oda erişimi eksik: ' + ', '.join(missing)
+                         + '. Esere ilgili oda erişimini aç veya görevi bilinçli olarak daralt.')
     selected = [role for role in matched if room_for_role(role) in allowed]
     if selected:
         return selected
-    if matched:
-        missing = ', '.join(sorted({room_for_role(role) or role for role in matched}))
-        raise ValueError('Talimat ' + missing + ' odasına ait; bu eserin ilgili oda erişimini aç veya talimatı değiştir.')
     if 'Tasarı' in allowed:
         return ['Tasarı']
     # A work without Tasarı must not silently create an unauthorized Tasarı job.
