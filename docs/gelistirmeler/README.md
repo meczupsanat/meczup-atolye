@@ -48,6 +48,7 @@ Test verisi gerçek eserle karıştırılmaz.
 ```
 
 ## Öncelikli doğrulama
+- [GEL-011 — Meczup çok odalı planı, imzalı önizleme ve gerçek teslim zinciri](GEL-011-meczup-plan-onayli-oda-akisi-072.md) — 0.72 kaynak adayı, test ve cihaz kabulü açık; sohbet kendiliğinden görev değildir.
 - [GEL-010 — Kullanıcı onaylı ek Gemini oda metin incelemesi](GEL-010-oda-ai-denetimi-onayli-071.md) — varsayılan kapalı/ek ücretli; gerçek eser ve canlı model kabulü ayrı.
 - [GEL-009 — Esin Atlası isteğe bağlı Crossref kaynak keşfi](GEL-009-esin-atlasi-kaynak-kesfi-070.md) — 0.70 ayrı kaynak adayı; yalnız bibliyografik künyeler; gerçek makale incelemesi veya onaysız esin üretimi değil.
 
