@@ -14,7 +14,7 @@
 - **Değişiklik yapmadan önce:** `main` kaynak ağacındaki mevcut implementasyonu oku, PR #8 ve #9'da zaten tamamlanan işleri tekrar etme.
 
 ## GEL-005 — yeni ayrı dalda 0.66-test.1 (18 Kasım 2026)
-Kullanıcının Word dökümüne dayanarak [eksik işler matrisi](gelistirmeler/GEL-005-ACIK_ISLER_MATRISI.md) oluşturuldu ve [GEL-005](gelistirmeler/GEL-005-rehber-esin-karar-066.md) kişisel yeni kaynak adayı `feature/GEL-005-rehber-esin-karar-066` üzerinde geliştirildi. **Mevcut Meczup'a isteğe bağlı Rehber**, **Tasarı'ya kanıtlı Esin Atlası**, **karar/gelişim izleme** eklendi; 0.65 beceri kataloğunun üst dalı. `main` 0.64 korunur. Beceri araç yürütme, gerçek render/ASR, geniş sürekli tarama, ticari hesap ve canlı finans işlevleri **bu adayda tamamlanmadı**. 0.65 eski Rehber belge adının 0.66 kaynak adayına taşınması geçmiş planı silmez; Codex denetimi ve kullanıcı kabulü gerekir.
+Kullanıcının Word dökümüne dayanarak [eksik işler matrisi](gelistirmeler/GEL-005-ACIK_ISLER_MATRISI.md) oluşturuldu ve [GEL-005](gelistirmeler/GEL-005-rehber-esin-karar-066.md) kişisel yeni kaynak adayı `feature/GEL-005-rehber-esin-karar-066` üzerinde geliştirildi. **Mevcut Meczup'a eser/hafıza temelli kişisel çalışma yansıması**, **Tasarı'ya kanıtlı Esin Atlası**, **karar/gelişim izleme** eklendi; 0.65 beceri kataloğunun üst dalı. `main` 0.64 korunur. Beceri araç yürütme, gerçek render/ASR, geniş sürekli tarama, ticari hesap ve canlı finans işlevleri **bu adayda tamamlanmadı**. 0.65 eski Rehber belge adının 0.66 kaynak adayına taşınması geçmiş planı silmez; Codex denetimi ve kullanıcı kabulü gerekir.
 
 ## Ayrı dalda yeni sürüm adayı: 0.65-test.1 ajan becerileri (18 Kasım 2026)
 - **Kullanıcı kararıyla doğrudan kodlandı:** [GEL-004](gelistirmeler/GEL-004-agent-skills.md); hazır ve kullanıcı tanımlı sürümlü beceriler, ajan/eser izinleri, sohbet/görev önizleme ve eski bağlamı koruma.
@@ -35,7 +35,7 @@ Kullanıcının Word dökümüne dayanarak [eksik işler matrisi](gelistirmeler/
 | **P1** | Eşik'in gerçek sahne/güfte/sesle hizalı kısa tesliminden nelerin eksik olduğu; final video render/kurgu kararı | Yeni GEL aç; gerçek master/izin ve cihaz koşullarını ayır |
 | **P1** | İz ve Gölge'de üç gerçek kayıt, seçili dosya/sıra/izin ve okunur ses-görüntü pilotu | Gerçek A/B/C dosyası ve kişi izinleri |
 | **P1** | Meczup kitabından gerçek bir şiirin biçim korunarak redaksiyon/çıkış kabulü | Mühürlü asıl ile çalışma nüshası ayrımı |
-| **P1** | Kişisel Atölye'de Meczup'a entegre, **isteğe bağlı Rehber**: sohbet → ihtiyaç → desteklenen oda taslağı → düzenle/onayla/sonra → sürümlü profil | GEL-002; kabul olmadan eser ve görevleri değiştirme |
+| **P1** | Kişisel Atölye'de **mevcut Meczup'un çalışma yansıması**: kayıtlı eser/görev/hafıza/karar izleri + onaylı kişisel ilkelerin sürümü; gerçek konuşma/görev bağlamında isteğe bağlı kullanım | ADR-017; ticari tanışma ve oda kurma kesinlikle kişisel kapsamda değil |
 | **Gelecek / KODLAMA YOK** | Ticari Atölye: yeni kullanıcının ilk sohbeti ve kişisel oda tasarımı yalnız belgelenir; analiz ve kodlama için ileride yeni açık karar gerekir | GEL-003; ticari etki günlüğü, henüz pazar deneyi yok |
 | **P2** | Tekrarlanan ses/görsel/belge işlerini azaltan güvenli otomasyon, günlük kullanım sadeleşmesi | İlk gerçek üretimden ölçülen sürtünmeler |
 | **P2** | Uygun zamanda güvenli uzaktan erişim, yetkili sağlayıcılar, daha taşınabilir masaüstü ve yayın ölçümü | Ayrı gereksinim, yetki ve ücret doğrulaması |
