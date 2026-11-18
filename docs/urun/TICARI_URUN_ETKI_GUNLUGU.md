@@ -69,3 +69,8 @@ Bugün çalıştırdığımız ürün **kişisel Meczup Atölye'dir**. Her yeni 
 - **Kişisel uygulama:** Oda denetimi ancak kullanıcı görev formunda ek ücretli Gemini çağrısını seçip modeli/bağlamı onayladığında devreye girer. Doğrudan ajan yolu Meczup veya oda denetimi eklemez.
 - **Ticari ihtimal:** Çok ajanlı hizmetin çağrı maliyeti, kanıt kaydı, başarısız isteklerin mutabakatı önemlidir. Buradaki tek kullanıcılı uygulama herhangi bir ticari ürüne ölçekleme garantisi vermez.
 - **Ticari kod:** YOK, ADR-017 geçerlidir.
+
+### 2026-11-18 — GEL-009 kişisel Meczup sohbet komutu
+- **Kişisel kod:** Açık sözlü kullanıcı komutu sohbetten yalnız taslak oluşturur, özerk görevlendirme başlatmaz. Talimat formu onayı, ücretli model ve yayın sınırları aynen korunur.
+- **Gelecek ticari olasılık:** İnsan odaklı sohbet-görev ayrımı kıymetli olabilir; ticari onboarding ve kullanıcı odası oluşturma yalnız fikir olarak kalır.
+- **Ticari kodlama:** YOK (ADR-017).
