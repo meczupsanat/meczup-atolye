@@ -11,7 +11,7 @@ import workspace_tools as studio
 # id, area, title, state, priority, reference, next evidence / acceptance
 ITEMS = [
 ("GEL-001","Kabul","0.64 Eşik, telefon, DOCX, ZIP ve yedek gerçek kabulü","device_pending","P0","docs/gelistirmeler/GEL-001-064-gercek-kabul.md","Gerçek MatePad, eser, güncel dosya/önizleme, eski onay ret ve boş test hedefi."),
-("GEL-002","Rehber","Mevcut Meczup/Tasarı'ya kişisel rehber, oda taslağı ve sürüm","source_candidate_066","P1","docs/gelistirmeler/GEL-002-065-rehber-oda-taslagi.md","GEL-005 kodu, görev/eser izolasyonu, geri yükleme, cihaz kabulü; 0.65 plan adı çakışması."),
+("GEL-002","Meczup hafızası","Mevcut Meczup'un eser/hafıza/görev yansıması ve onaylı kişisel ilkeler; ticari onboarding yok","source_candidate_066","P1","docs/KARAR_GUNLUGU.md","ADR-017: kişisel sürümde tanışma/oda oluşturma yok; yerel kayıtlar ve açık model paylaşım izni test edilir."),
 ("GEL-004","Beceriler","SKILL.md, izin, sürümlü yöntem ve beceri kataloğu","source_candidate_065","P1","docs/gelistirmeler/GEL-004-agent-skills.md","PR #19 Codex incelemesi; gerçek fayda, UI/Android ve yeni sürüm onayı."),
 ("GEL-004-C","Beceriler","Yetkili araç/komut bağlama, sağlayıcı/kota ve sandbox","not_implemented","P2","https://github.com/meczupsanat/meczup-atolye/issues/18","MCP/allowlist ve cihaz güvenliği için ayrı onay; prompt tek başına işlem değildir."),
 ("GEL-004-D","Beceriler","Görev kalitesinden beceri seçimi ve geri beslemeyle gelişim","not_implemented","P2","https://github.com/meczupsanat/meczup-atolye/issues/18","Ölçülebilir kıyas/ret/kabul ve kullanıcı onaylı sürüm terfisi."),
