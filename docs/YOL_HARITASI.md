@@ -13,6 +13,9 @@
 - **Sıradaki tek iş:** [GEL-001 — 0.64 gerçek cihaz ve eser kabulü](gelistirmeler/GEL-001-064-gercek-kabul.md). Kullanıcı yeni özel yedek alır, sonra gerçek Eşik ve telefon zinciri dener. Diğer modüller bir toplu oturumda.
 - **Değişiklik yapmadan önce:** `main` kaynak ağacındaki mevcut implementasyonu oku, PR #8 ve #9'da zaten tamamlanan işleri tekrar etme.
 
+## GEL-005 — yeni ayrı dalda 0.66-test.1 (18 Kasım 2026)
+Kullanıcının Word dökümüne dayanarak [eksik işler matrisi](gelistirmeler/GEL-005-ACIK_ISLER_MATRISI.md) oluşturuldu ve [GEL-005](gelistirmeler/GEL-005-rehber-esin-karar-066.md) kişisel yeni kaynak adayı `feature/GEL-005-rehber-esin-karar-066` üzerinde geliştirildi. **Mevcut Meczup'a isteğe bağlı Rehber**, **Tasarı'ya kanıtlı Esin Atlası**, **karar/gelişim izleme** eklendi; 0.65 beceri kataloğunun üst dalı. `main` 0.64 korunur. Beceri araç yürütme, gerçek render/ASR, geniş sürekli tarama, ticari hesap ve canlı finans işlevleri **bu adayda tamamlanmadı**. 0.65 eski Rehber belge adının 0.66 kaynak adayına taşınması geçmiş planı silmez; Codex denetimi ve kullanıcı kabulü gerekir.
+
 ## Ayrı dalda yeni sürüm adayı: 0.65-test.1 ajan becerileri (18 Kasım 2026)
 - **Kullanıcı kararıyla doğrudan kodlandı:** [GEL-004](gelistirmeler/GEL-004-agent-skills.md); hazır ve kullanıcı tanımlı sürümlü beceriler, ajan/eser izinleri, sohbet/görev önizleme ve eski bağlamı koruma.
 - **Kaynak:** `feature/GEL-004-agent-skills-katalog`, [taslak PR #19](https://github.com/meczupsanat/meczup-atolye/pull/19). **Main'e birleştirilmedi.**
