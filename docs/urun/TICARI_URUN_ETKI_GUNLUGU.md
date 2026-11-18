@@ -70,3 +70,6 @@ Bugün çalıştırdığımız ürün **kişisel Meczup Atölye'dir**. Her yeni 
 
 ### 2026-11-18 — GEL-009 isteğe bağlı kaynak keşfi
 - Kişisel Atölye: Tasarı/Esin Atlası'na Crossref bibliyografik araması; açık seçilen DOI kaydı otomatik okumaya dönüştürülmez. Gelecekte ticari üründe araştırma kaynağı provenance gerekir, ancak ticari veri hizmeti, hesap veya ödeme geliştirilmedi. ADR-017 korunur.
+
+### 2026-11-18 — GEL-010 ayrı oda değerlendirmesi
+- Kişisel Atölye'de opsiyonel ücretli ikinci Gemini metin incelemesi, kullanıcı önizlemesi ve bütçe kontrolü tasarlandı. Ticari ürün için maliyet/denetim izinleri ileride faydalı olabilir; çok kullanıcılı izin, ödeme ve ticari kod YOK. ADR-017 geçerli.
