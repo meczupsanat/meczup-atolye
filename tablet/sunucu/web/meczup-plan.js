@@ -2,7 +2,8 @@
 // GEL-011: Plan creation is an explicit owner action. Conversation never creates jobs.
 async function showMeczupPlan(seed = '') {
   if (isPhone) throw new Error('Çok odalı planı ana cihazda hazırla.');
-  const works = (await api('/api/eserler')).works.map(work => ({
+  const library = await api('/api/eserler');
+  const works = library.works.map(work => ({
     ...work,
     allowed: Array.isArray(work.rooms) ? work.rooms : JSON.parse(work.rooms)
   })).filter(work => work.allowed.length >= 2);
@@ -42,7 +43,7 @@ async function showMeczupPlan(seed = '') {
     const agent = studioSelect([]);
     const fillAgents = selected => {
       const r=room.value;
-      agent.replaceChildren(...(window.__meczupPlanAgents?.[r]||[]).map(value=>new Option(value,value)));
+      agent.replaceChildren(...(library.rooms?.[r]||[]).map(value=>new Option(value,value)));
       if(selected && [...agent.options].some(opt=>opt.value===selected)) agent.value=selected;
     };
     fillAgents(initial.agent);
@@ -69,8 +70,7 @@ async function showMeczupPlan(seed = '') {
     invalidate();
   };
 
-  // Same room catalog as the real source-of-truth API. Never invent agents.
-  window.__meczupPlanAgents = (await api('/api/eserler')).rooms;
+  // Same source-of-truth room catalog as the work list; no global agent state.
   const readPayload = () => ({
     work:workPicker.value,
     title:planTitle.value,
