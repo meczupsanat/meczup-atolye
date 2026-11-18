@@ -70,7 +70,7 @@ class OptionalRoomReviewTest(unittest.TestCase):
             r=details['room_ai_reviews'][0]
             self.assertEqual(r['room'],'Kurgu')
             self.assertEqual(r['review'],'Oda kontrolü: kaynak eksik; kullanıcı incelemeli.')
-            self.assertIn('ayrı oda',details['result'].lower())
+            self.assertIn('oda modeli değerlendirmeleri',details['result'].lower())
             self.assertEqual(details['state'],'Onay bekliyor')
 
     def test_opt_out_does_not_make_room_model_call(self):
