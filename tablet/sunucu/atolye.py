@@ -44,6 +44,7 @@ import agent_specialization
 import agent_skills
 import guide_workspace
 import meczup_dialogue
+import room_coordination
 import inspiration_atlas
 import development_register
 import phone_deliveries
@@ -230,6 +231,7 @@ def initialize():
         agent_skills.initialize(db)
         guide_workspace.initialize(db)
         meczup_dialogue.initialize(db)
+        room_coordination.initialize(db)
         inspiration_atlas.initialize(db)
         development_register.initialize(db)
         room_files.rebuild(db, asset_root())
@@ -241,6 +243,8 @@ def initialize():
             db.execute("ALTER TABLE tasks ADD COLUMN work TEXT NOT NULL DEFAULT ''")
         if 'route' not in columns:
             db.execute("ALTER TABLE tasks ADD COLUMN route TEXT NOT NULL DEFAULT ''")
+        if 'room_review' not in columns:
+            db.execute("ALTER TABLE tasks ADD COLUMN room_review INTEGER NOT NULL DEFAULT 0")
         interrupted = db.execute("SELECT id FROM tasks WHERE state='Çalışıyor'").fetchall()
         db.execute("""
             UPDATE tasks SET state = 'Hata', result = ?
@@ -332,6 +336,14 @@ def task_target(db, data, work):
 def task_context_models(data, roles):
     models = ({role: MODELS['hafif'] for role in roles} if data.get('mode') == 'gemini' else {})
     route=data.get('route') or ('agent' if data.get('assigned_role') else 'meczup')
+    reviewer = data.get('room_review', False)
+    if type(reviewer) is not bool:
+        raise ValueError('Oda denetimi iznini açıkça seç.')
+    if reviewer and (data.get('mode') != 'gemini' or route == 'agent'):
+        raise ValueError('Gerçek oda denetimi Gemini ile Meczup veya oda üzerinden verilen görevlerde açılır.')
+    if models and reviewer:
+        for role in roles:
+            models[room_coordination.model_key(role)] = MODELS['hafif']
     if models and route=='meczup':
         models['Meczup'] = MODELS['kapsamli' if len(roles) > 1 or len(studio.field(data,'brief',4000)) > 500 else 'hafif']
     return models
@@ -341,7 +353,7 @@ def task_context_signature(data, roles, bundle):
     return agent_specialization.signature(TOKEN, {**data, 'context_models': task_context_models(data,roles)}, roles, bundle)
 
 
-def new_task(db, title, brief, mode, feedback='', parent=None, fixed_models=None, assigned_role=None, work='', route=None, company_job=None, context_bundle=None):
+def new_task(db, title, brief, mode, feedback='', parent=None, fixed_models=None, assigned_role=None, work='', route=None, company_job=None, context_bundle=None, room_review=False):
     task_id = uuid.uuid4().hex
     if parent:
         source = db.execute('SELECT roles FROM tasks WHERE id=?', (parent,)).fetchone()
@@ -352,17 +364,18 @@ def new_task(db, title, brief, mode, feedback='', parent=None, fixed_models=None
         roles = task_roles(title, brief, feedback, assigned_role, task_rooms(db, work))
     if mode == 'gemini' and not API_KEY:
         raise ValueError('Gemini anahtarı sunucuda tanımlı değil.')
-    models = {role: MODELS['hafif'] for role in roles} if mode == 'gemini' else {}
-    if mode == 'gemini' and (route or ('agent' if assigned_role else 'meczup')) == 'meczup':
-        models['Meczup'] = MODELS['kapsamli' if len(roles) > 1 or len(brief) > 500 else 'hafif']
+    models = task_context_models({'mode':mode, 'route':route, 'assigned_role':assigned_role,
+                                  'brief':brief, 'room_review':room_review}, roles)
     if fixed_models is not None:
         models = fixed_models
+        if room_review and any(room_coordination.model_key(role) not in models for role in roles):
+            raise ValueError('Eski görevde oda denetimi model onayı yok; yeni görev önizlemesi yap.')
     origin=route or ('agent' if assigned_role else 'meczup')
     db.execute(
-               'INSERT INTO tasks (id,created,title,brief,mode,models,roles,state,result,feedback,parent,assigned_role,work,route) '
-               'VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+               'INSERT INTO tasks (id,created,title,brief,mode,models,roles,state,result,feedback,parent,assigned_role,work,route,room_review) '
+               'VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                (task_id, now(), title, brief, mode, json.dumps(models), json.dumps(roles),
-                'Kuyrukta', None, feedback, parent, assigned_role, work, origin))
+                'Kuyrukta', None, feedback, parent, assigned_role, work, origin, int(room_review)))
     first_role=roles[0]
     first_agent={'Kurgu':'Video Kurgucusu','Tasarı':'Proje Yürütücüsü'}.get(first_role,first_role)
     first_room=next((name for name,members in studio.ROOMS.items() if first_agent in members), 'Tasarı')
@@ -1295,6 +1308,7 @@ class Handler(BaseHTTPRequestHandler):
                 bundle = agent_specialization.task_bundle(db, preview_data, roles, work, asset_root())
                 return {'request_id': request_id, 'contexts': bundle, 'roles': roles,
                         'routing': [{'room':room_for_role(role), 'agent':role} for role in roles],
+                        'room_review': data.get('room_review') is True,
                         'models': task_context_models(preview_data,roles),
                         'approval': task_context_signature(preview_data, roles, bundle),
                         'cost': 'Maliyet bilinmiyor; mevcut API bütçesi uygulanır.' if data['mode'] == 'gemini' else 'Yerel demo; kredi kullanılmaz.'}
@@ -1555,6 +1569,7 @@ class Handler(BaseHTTPRequestHandler):
                                         for item in agent_specialization.snapshots(db, 'task', task['id'])]
                     task['steps'] = studio.rows(db.execute(
                         'SELECT position,role,output FROM task_steps WHERE task=? ORDER BY position', (task['id'],)))
+                    task['room_reviews'] = room_coordination.list_reviews(db, task['id'])
                     task['team_jobs'] = studio.rows(db.execute(
                         'SELECT j.id,j.work,j.agent FROM company_task_links l JOIN company_jobs j ON j.id=l.job WHERE l.task=?', (task['id'],)))
                 task['events'] = [dict(row) for row in db.execute(
@@ -1622,6 +1637,11 @@ class Handler(BaseHTTPRequestHandler):
                         raise ValueError('Görev çalışma biçimini seç.')
                     if mode == 'gemini' and data.get('consent') is not True:
                         raise ValueError('Bu görevin metnini Gemini’ye göndermek için onay gerekli.')
+                    extra = data.get('room_review',False)
+                    if type(extra) is not bool:
+                        raise ValueError('Oda denetimi iznini açıkça seç.')
+                    if extra and (self.phone_only or getattr(self,'phone_session',False)):
+                        raise ValueError('Ek ücretli oda denetimini ana cihazda önizleyerek onayla.')
                     if mode == 'gemini' or data.get('request_id'):
                         saved = paid_requests.begin(db, data, 'Ajan görevi')
                         if saved is not None:
@@ -1659,15 +1679,16 @@ class Handler(BaseHTTPRequestHandler):
                     roles = task_roles(title, brief, assigned_role=assigned_role,
                                        allowed_rooms=task_rooms(db,work))
                     bundle = agent_specialization.task_bundle(db, data, roles, work, asset_root())
-                    if data.get('include_context') is True:
+                    if data.get('include_context') is True or extra:
                         approval = studio.field(data, 'context_approval', 64)
                         if not hmac.compare_digest(approval, task_context_signature(data, roles, bundle)):
-                            raise ValueError('Ajan bağlamı değişti. Yeniden önizle ve onayla.')
+                            raise ValueError('Ajan ve oda denetimi bağlamı değişti. Yeniden önizle ve onayla.')
                     if revision:
                         db.execute("UPDATE tasks SET state='Düzeltmeye gönderildi' WHERE id=?",(revision,))
                         add_event(db, revision, 'Sen', task_reply_target(db, previous), 'Yeni önizlemedeki bağlamla düzeltme istendi.')
                     task_id = new_task(db, title, brief, mode, parent=revision or None, assigned_role=assigned_role, work=work,
-                                       route=route, company_job=company_job, context_bundle=bundle)
+                                       route=route, company_job=company_job, context_bundle=bundle,
+                                       room_review=extra)
                     if mode == 'gemini' or data.get('request_id'):
                         paid_requests.finish(db, data['request_id'], {'id': task_id})
                 else:
@@ -1693,7 +1714,8 @@ class Handler(BaseHTTPRequestHandler):
                         add_event(db, task_id, 'Sen', task_reply_target(db, task), state)
                         task_id = new_task(db, task['title'], task['brief'], task['mode'], feedback, task_id,
                                            json.loads(task['models']) if action == 'retry' else None,
-                                           task['assigned_role'], task['work'], route=original_task_route(db, task))
+                                           task['assigned_role'], task['work'], route=original_task_route(db, task),
+                                           room_review=bool(task['room_review']))
                         if action == 'retry':
                             previous_id = task['id']
                             db.execute('UPDATE tasks SET roles=? WHERE id=?', (task['roles'], task_id))
