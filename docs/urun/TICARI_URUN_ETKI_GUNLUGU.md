@@ -81,3 +81,6 @@ Bugün çalıştırdığımız ürün **kişisel Meczup Atölye'dir**. Her yeni 
 
 ### 2026-11-18 — GEL-012 izinli Gemini plan önerisi
 - **Kişisel kod:** Yalnız kullanıcı hedefi ve mevcut oda/ajan adlarını dış modele açık onayla gönderip JSON **önerisi** alır. Kullanıcı ikinci onayla planın gerçekten açılmasına karar verir. Maliyet, belirsiz çağrı ve kanıtın modellenmesi gelecekte ticari ürüne fikir verebilir; çok kullanıcılı veri, hesap, reklam, abonelik, ödeme veya ticari onboarding yapılmadı. ADR-017 korunur.
+
+### 2026-11-18 — GEL-013 yerel Meczup geri bildirim raporu
+- Kişisel Atölye'de kullanıcının açtığı çok odalı planın mevcut oda/ajan çalışma çıktısı, bağımsız teslim incelemesi ve sonraki sahibi/kullanıcısı salt-okunur raporlanır. Çok kullanıcılı rol, hesap/abonelik, oturum aşırı veri izolasyonu veya ticari onboarding yapılmadı; ileride ticari ürün için ayrı tasarım gerekir (ADR-017).
