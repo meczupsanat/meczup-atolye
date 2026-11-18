@@ -5,14 +5,14 @@
   "stable_branch": "main",
   "entry_point": "docs/00_BASLA.md",
   "current": {
-    "version": "0.65-test.1",
-    "version_code": 65,
+    "version": "0.66-test.1",
+    "version_code": 66,
     "application_id": "sanat.meczup.atolye",
     "status": "unsigned_candidate",
-    "acceptance_level": "source_only_not_built_not_signed_not_installed",
+    "acceptance_level": "source_only_not_signed_not_installed",
     "source_application_commit": null,
-    "base_source_commit": "30f0257bb40333daff909ec6696b25e02eb0938c",
-    "release_record": "docs/surumler/0.65-test.1.md",
+    "base_source_commit": "4b06c320f4895a2663f11b2455beb26f1b320503",
+    "release_record": "docs/surumler/0.66-test.1.md",
     "successful_unsigned_ci_run": null,
     "signed_package": {
       "filename": null,
@@ -29,12 +29,12 @@
       "full_functional_acceptance": false
     },
     "tests": {
-      "python": "pending isolated branch CI",
+      "python": "pending 0.66 branch GitHub Actions",
       "js_syntax": "pending",
-      "android_unsigned_build": "not_run",
+      "android_unsigned_build": "pending isolated CI",
       "physical_full_acceptance": "not_run"
     },
-    "open_acceptance": "docs/gelistirmeler/GEL-004-agent-skills.md"
+    "open_acceptance": "docs/gelistirmeler/GEL-005-rehber-esin-karar-066.md"
   },
   "pointers": {
     "vision": "docs/PROJE_PUSULASI.md",
@@ -55,9 +55,12 @@
     "branch_protection_policy": "docs/GIT_DAL_KORUMA_VE_PR_KURALI.md",
     "commercial_impact_log": "docs/urun/TICARI_URUN_ETKI_GUNLUGU.md",
     "agent_skills_development": "docs/gelistirmeler/GEL-004-agent-skills.md",
-    "agent_skills_release_candidate": "docs/surumler/0.65-test.1.md"
+    "agent_skills_release_candidate": "docs/surumler/0.65-test.1.md",
+    "gel005_source_audit": "docs/gelistirmeler/GEL-005-ACIK_ISLER_MATRISI.md",
+    "gel005_development": "docs/gelistirmeler/GEL-005-rehber-esin-karar-066.md",
+    "gel005_release_candidate": "docs/surumler/0.66-test.1.md"
   },
-  "next_action": "Main remains 0.64 installed: preserve GEL-001 acceptance. On GEL-004 branch verify CI/Android unsigned build, then Codex independent review when quota renews; no merge before owner approval.",
+  "next_action": "0.66 separate stacked PR: verify CI and unsigned Android, review with Codex when available; GEL-001 remains P0, no main merge, no signed install without user backup and device acceptance.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,
@@ -96,5 +99,17 @@
       "physical_full_acceptance": "not run"
     },
     "open_acceptance": "docs/gelistirmeler/GEL-001-064-gercek-kabul.md"
+  },
+  "previous_candidate": {
+    "version": "0.65-test.1",
+    "source_commit": "4b06c320f4895a2663f11b2455beb26f1b320503",
+    "branch": "feature/GEL-004-agent-skills-katalog",
+    "draft_pr": 19,
+    "tests": "163 Python + JS syntax + handoff success",
+    "ci_python": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44202858633",
+    "ci_android_unsigned": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44202850326",
+    "signed": false,
+    "installed": false,
+    "real_device_acceptance": false
   }
 }
