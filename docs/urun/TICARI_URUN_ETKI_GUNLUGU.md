@@ -78,3 +78,6 @@ Bugün çalıştırdığımız ürün **kişisel Meczup Atölye'dir**. Her yeni 
 - **Kişisel kod:** Yalnız kullanıcının seçtiği esere bağlı iki–sekiz oda/ajan aşamasını değiştirilebilir taslak olarak gösterir. İmzalı açık onaydan sonra mevcut ekip teslim zinciri kullanılır; sohbet mesajı otomatik komut değildir.
 - **Gelecek ticari hipotez:** Denetlenebilir çok kullanıcılı iş planı ve izin mekanizması ayrıca tasarlanmalıdır; mevcut yerel tek kullanıcılı akış o güvenlik sınırını sağlamaz.
 - **Sınır:** Ticari onboarding, hesap, ödeme veya lisans geliştirilmedi (ADR-017).
+
+### 2026-11-18 — GEL-012 izinli Gemini plan önerisi
+- **Kişisel kod:** Yalnız kullanıcı hedefi ve mevcut oda/ajan adlarını dış modele açık onayla gönderip JSON **önerisi** alır. Kullanıcı ikinci onayla planın gerçekten açılmasına karar verir. Maliyet, belirsiz çağrı ve kanıtın modellenmesi gelecekte ticari ürüne fikir verebilir; çok kullanıcılı veri, hesap, reklam, abonelik, ödeme veya ticari onboarding yapılmadı. ADR-017 korunur.
