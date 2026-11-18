@@ -90,3 +90,6 @@ Bugün çalıştırdığımız ürün **kişisel Meczup Atölye'dir**. Her yeni 
 
 ### 2026-11-19 — GEL-015 gerçek iş durumu odaklı Meczup sohbeti
 - **Yalnız kişisel Atölye:** Kullanıcının onaylı tek çok odalı planı, ayrı açık onayla Meczup sohbetindeki ücretli Gemini önizlemesine sınırlı durum verisi olarak eklenebilir. Dosya ve ajanın ham notu gönderilmez; yerel inceleme ücretsizdir. **Ticari çok kullanıcılı hesap, ödeme, onboarding ve işletme araçları geliştirilmedi** (ADR-017). Olası ticari uyarlama için ayrı kullanıcı/rol izolasyonu ve ücret kayıt incelemesi gerekir.
+
+### 2026-11-19 — GEL-016 KURGU-04 yerel WebM dışa aktarma
+Kişisel Atölye'deki mevcut KURGU-03 gerçek sentetik/izinli WAV akışından, sadece kullanıcının isteğiyle tarayıcı tarafında WebM görüntü+ses kaydı kodlama adayı. Sağlayıcıya dosya gönderme, bulut video kredisi, otomatik yayın, ticari hesap, ödeme, onboarding veya çok kiracılı yetki geliştirilmedi (ADR-017). İleri aşamada MP4/codec lisansları, mobil depolama/izinler ve cihaz kalitesi ayrı analize konu.
