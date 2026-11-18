@@ -57,11 +57,8 @@ if (!isPhone) {
     event.preventDefault();
     const brief = byId('quick-brief').value.trim();
     if (!brief) return;
-    setTaskTarget('');
-    byId('brief').value = brief;
-    byId('title').value = brief.split('\n')[0].slice(0, 90);
-    showComposer(true);
-    byId('brief').focus();
+    meczupChatDraft = brief;
+    studioAction(byId('bottom-brief').querySelector('[type="submit"]'), () => showMeczupChat(brief));
   });
   byId('task-form').addEventListener('reset', () => { byId('quick-brief').value = ''; });
 
