@@ -8,11 +8,13 @@
 - Doğrudan oda/ajana verilen görevin onayı, düzeltmesi, yeniden denemesi **Meczup aracılıymış gibi** iz bırakmamalı. Talimat/sohbet karışmayacak.
 
 ## Uygulama
+- `tablet/sunucu/company_ops.py`: doğrudan ekip görevinin merkezî ataması da aynı yetki/belirsizlik disiplinine bağlandı; çok odalı ihtiyacı sessizce tek odaya indirmez.
+- `tablet/sunucu/development_register.py`: önceki GEL-006 ve yeni GEL-007 için takip/kabul kayıtları eklendi.
 - `tablet/sunucu/atolye.py`: `task_roles` kaynak eserin gerçekten izinli odalarına göre eşleşir. Yetkisiz eşleşme açıklayıcı hata verir. Belirsiz çok odalı durumlar kullanıcıya bırakılır; yalnız tek oda açıksa o odanın temsilci uzmanı seçilir. Kullanıcının açıkça atadığı ajan/oda geçerlidir. Ana kanal, oda ve ajan izinleri korunur.
 - Veritabanı `tasks.route` alanını **yalnız ekleyerek** eski kurulumları kaybetmeden taşır (varsayılan boş); önceki 0.67 kayıtlarında rota şirket atama kaydından geri bulunur.
 - Tekrar çalıştırma, eski görevin rol/model/rota kaydını devralır; doğrudan onay/yeniden deneme olayında doğru hedefe gider.
 - `tablet/sunucu/web/atolye.js`: bağlam önizlemesinde planlanan oda/ajan görünür, doğrudan görev ile Meczup görevi bildirimi ayrılır.
-- `tablet/test/test_gel007.py`: gerçek HTTP + SQLite regresyon: tek oda, izin verilmeyen disiplin, karma görev, belirsiz oda, işsiz doğrudan oda, eski kayıt/yeniden deneme, doğrudan ajan onayı.
+- `tablet/test/test_gel007.py`: gerçek HTTP + SQLite regresyon ve `/api/ekip`: tek oda, izin verilmeyen disiplin, karma görev, belirsiz oda, işsiz doğrudan oda, eski kayıt/yeniden deneme, doğrudan ajan onayı.
 
 ## Kapsam sınırı
 Bu, **güvenli, açıklanabilir yönlendirme düzeltmesidir**, odaya bağımsız yapay zekâ yönetimi eklemez. Oda geçişlerinin bir kısmı hâlâ olay kaydıdır. Skills gerçek araçtır iddiası yok; model ücretleri, dış platform yayınları veya orijinal eser dosyaları eklenmedi. Meczup özgür sohbeti 0.67'deki gibi ayrı, kullanıcı onaylı görev üretimiyle devam eder.
