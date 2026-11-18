@@ -135,6 +135,56 @@ async function showMeczupPlan(seed = '') {
     panel.querySelector('details')?.remove();
     await showExisting();
   });
+  if(library.gemini) {
+    const account=await api('/api/meczup-sohbet');
+    const ai=element('details');
+    ai.append(element('summary','Gemini’den oda planı taslağı önerisi al · ücretli / isteğe bağlı'),
+      element('p','Yalnız bu ekranda yazdığın hedef ve bu esere izinli oda/ajan adları Gemini’ye gider. '
+        +'Önizleme ücretsizdir; model yanıtı gerçek eser dosyalarını incelemez. '
+        +'Önerilen adımlar kendiliğinden göreve dönüşmez.'));
+    const picker=studioSelect([]);
+    fillGeminiPicker(picker,account.models,account.priced_models,'');
+    const promptPreview=element('section','','studio-preview');
+    promptPreview.hidden=true;
+    const propose=studioButton('Gönderilecek plan metnini ve maliyetini önizle',async()=>{
+      if(!goal.value.trim())throw new Error('Önce plan hedefini yaz.');
+      if(!picker.value)throw new Error('Kullanılabilir Gemini modeli seç.');
+      // Every new paid proposal is a distinct, visibly approved intent.
+      const requestId=newRequestId();
+      const payload={work:workPicker.value,goal:goal.value,model:picker.value,request_id:requestId};
+      const fingerprint=JSON.stringify(payload);
+      const data=await api('/api/meczup-plan-ai-onizle',payload);
+      const confirm=studioButton('Bu hedefi Gemini’ye gönder · maliyet oluşabilir',async()=>{
+        if(JSON.stringify({work:workPicker.value,goal:goal.value,
+             model:picker.value,request_id:requestId})!==fingerprint)
+          throw new Error('Hedef, eser veya model değişti; yeniden önizle.');
+        const response=await api('/api/meczup-plan-ai-oner',
+          {...payload,approval:data.approval,consent:true});
+        // This populates ONLY editable controls. It never calls plan approval.
+        rows.replaceChildren();
+        for(const item of response.stages)addStep(item);
+        planTitle.value=response.title;
+        invalidate();
+        promptPreview.hidden=true;
+        promptPreview.replaceChildren();
+        notify('Gemini yalnız taslak önerdi. Bütün odaları, ajanları ve kabul ölçütlerini incele. Görev açılmadı.');
+        ai.open=false;
+      });
+      const details=element('details');
+      details.append(element('summary','Modele gönderilecek metni tam olarak incele'),
+        element('pre',data.prompt,'studio-preview'));
+      promptPreview.replaceChildren(element('p',data.cost),element('p',data.notice),
+        element('p','Model: '+data.model),details,confirm);
+      promptPreview.hidden=false;
+    });
+    const clear=()=>{promptPreview.hidden=true;promptPreview.replaceChildren()};
+    for(const control of [goal,workPicker,picker])
+      control.addEventListener('input',clear);
+    ai.append(studioField('Gemini plan önerisi modeli',picker),propose,promptPreview);
+    panel.append(ai);
+  } else {
+    panel.append(element('p','Gemini bağlantısı yok. Planı tamamen yerel olarak elle hazırlayabilir ve onaylayabilirsin.'));
+  }
   panel.append(form,review);
   addStep();
   addStep();
