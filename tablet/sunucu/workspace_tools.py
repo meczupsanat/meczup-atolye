@@ -323,6 +323,12 @@ def chat_context(db, data, root, load_methods=None):
     history = conversation_rows(db, work, room, agent, 6) if include_history else []
     import agent_skills
     selected_skills = agent_skills.for_chat(db, work, room, agent, data.get('skill_ids', []))
+    include_personal = data.get('include_personal_context', False)
+    if type(include_personal) is not bool:
+        raise ValueError('Meczup kişisel bağlam iznini kontrol et.')
+    import guide_workspace
+    personal_context = (guide_workspace.profile_context(db)
+                        if include_personal and include_memory else None)
     prompt = (
         'Türkçe yanıt ver. Önerini hazırlarken yeni mesajla ilgili Karar, Yöntem ve Ajan notu '
         'kayıtlarındaki çalışma tercihlerini ve onaylı ajan yöntemlerini uygula. '
@@ -343,11 +349,13 @@ def chat_context(db, data, root, load_methods=None):
             'önceki_sohbet': [{'soru': turn['message'][:1000], 'yanıt': [
                 {**reply, 'text': reply['text'][:1200]} for reply in turn['replies']]} for turn in history],
             'seçilen_dosya_kesitleri': text_assets, 'yeni_mesaj': message,
-            **({'seçilen_beceriler': selected_skills} if selected_skills else {})
+            **({'seçilen_beceriler': selected_skills} if selected_skills else {}),
+            **({'meczup_onayli_kisisel_ilkeler': personal_context} if personal_context else {})
         }, ensure_ascii=False, indent=1)
     )
     counts = {'memory_count': len(relevant), 'history_count': len(history), 'asset_count': len(text_assets),
               'skill_count': len(selected_skills), 'skills': selected_skills,
+              'personal_profile_version': personal_context['version'] if personal_context else 0,
               'specializations': specializations, 'methods': methods,
               'job': job if agent else '',
               'files': [{key:value for key,value in item.items() if key != 'text'} for item in text_assets]}
