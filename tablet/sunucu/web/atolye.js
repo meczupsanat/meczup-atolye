@@ -596,7 +596,8 @@ byId('task-form').addEventListener('submit', async event => {
       assigned_role:taskTarget, work:byId('task-work').value,
       route:taskTarget ? 'agent' : taskRoom ? 'room' : 'meczup', room:taskRoom, company_job:taskCompanyJob,
       include_context:Boolean(!isPhone && byId('task-work').value && byId('task-context')?.checked),
-      skill_ids:!isPhone && byId('task-context')?.checked ? selectedTaskSkills() : []};
+      skill_ids:!isPhone && byId('task-context')?.checked ? selectedTaskSkills() : [],
+      include_personal_context:!!(!isPhone && byId('task-context')?.checked && byId('task-personal')?.checked)};
     if (typeof taskRevisionOf === 'string' && taskRevisionOf) payload.revision_of = taskRevisionOf;
     const fingerprint = JSON.stringify(payload);
     if (pendingTaskRequest?.fingerprint !== fingerprint) pendingTaskRequest = {fingerprint, id:newRequestId()};
