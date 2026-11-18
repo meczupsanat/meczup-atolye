@@ -89,6 +89,39 @@ async function showMeczupPlan(seed = '') {
         element('p',saved.goal),
         element('p', workflow ? workflow.stages.map(stage=>
           stage.room+' · '+stage.state).join(' → ') : 'Ayrıntılı plan kaydı bulunamadı.'));
+      const resultArea=element('section','','studio-list');
+      const showReturn=studioButton('Meczup’un oda → ajan → kullanıcı geri bildirim raporunu aç',async()=>{
+        const report=await api(queryPath('/api/meczup-plan-rapor',
+          {work:workPicker.value,plan:saved.plan}));
+        resultArea.replaceChildren(element('h3','Meczup raporu · '+report.state),
+          element('p',report.completed+' / '+report.total+' doğrulanmış aşama'),
+          element('p','Sıradaki karar: '+report.next_action),
+          element('p',report.limitations));
+        for(const stage of report.stages) {
+          const part=element('section','','studio-record');
+          part.append(element('strong',(stage.index+1)+'. '+stage.room+' → '+stage.agent),
+            element('p',stage.title+' · '+stage.state),
+            element('p','Kabul ölçütü: '+stage.criteria),
+            element('p','Sıradaki adım: '+stage.next_action));
+          if(stage.delivery) {
+            part.append(element('p','Teslim v'+stage.delivery.version+': '+stage.delivery.note));
+            if(stage.delivery.asset) {
+              const asset=stage.delivery.asset;
+              part.append(element('p','Kaynak: '+asset.name+
+                ' · SHA-256: '+asset.sha256));
+            }
+          }
+          if(stage.review)part.append(element('p',
+             'İnsan/bağımsız denetim: '+stage.review.reviewer+' · '+
+             stage.review.verdict+' · '+stage.review.note));
+          for(const note of stage.agent_notes) {
+            part.append(element('p','Ajan çalışması · '+note.state+
+              (note.excerpt?' · '+note.excerpt:' (ayrı teslim onayı gerekebilir)')));
+          }
+          resultArea.append(part);
+        }
+      });
+      item.append(showReturn,resultArea);
       historic.append(item);
     }
     panel.append(historic);
