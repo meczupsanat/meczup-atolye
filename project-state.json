@@ -5,15 +5,15 @@
   "stable_branch": "main",
   "entry_point": "docs/00_BASLA.md",
   "current": {
-    "version": "0.72-test.1",
-    "version_code": 72,
+    "version": "0.73-test.1",
+    "version_code": 73,
     "application_id": "sanat.meczup.atolye",
     "status": "unsigned_candidate",
-    "acceptance_level": "unsigned_apk_built_not_signed_not_installed",
+    "acceptance_level": "source_awaiting_ci_and_unsigned_apk",
     "source_application_commit": null,
-    "base_source_commit": "24a51a3ba745378441fee7bac53fd533ed1cbf9a",
-    "release_record": "docs/surumler/0.72-test.1.md",
-    "successful_unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44382276490",
+    "base_source_commit": "9d0da71f8bebdb55a3a0f1e98cbed3fd3cd5341b",
+    "release_record": "docs/surumler/0.73-test.1.md",
+    "successful_unsigned_ci_run": null,
     "signed_package": {
       "filename": null,
       "bytes": null,
@@ -29,13 +29,13 @@
       "full_functional_acceptance": false
     },
     "tests": {
-      "python": "217/217 passed https://github.com/meczupsanat/meczup-atolye/actions/runs/44382276400 source SHA 3b38acbcb1e486d60a0997c2bb0f8441df414ce9",
-      "js_syntax": "passed on same source SHA",
-      "android_unsigned_build": "passed same SHA https://github.com/meczupsanat/meczup-atolye/actions/runs/44382276490 artifact meczup-072-meczup-plan-candidate-unsigned",
+      "python": "not_run_on_073",
+      "js_syntax": "not_run_on_073",
+      "android_unsigned_build": "not_run_on_073",
       "physical_full_acceptance": "not_run"
     },
-    "open_acceptance": "docs/gelistirmeler/GEL-011-meczup-plan-onayli-oda-akisi-072.md",
-    "ci_built_source_commit": "3b38acbcb1e486d60a0997c2bb0f8441df414ce9"
+    "open_acceptance": "docs/gelistirmeler/GEL-012-gemini-meczup-plan-onerisi-073.md",
+    "ci_built_source_commit": null
   },
   "pointers": {
     "vision": "docs/PROJE_PUSULASI.md",
@@ -73,9 +73,11 @@
     "gel010_development": "docs/gelistirmeler/GEL-010-oda-ai-denetimi-onayli-071.md",
     "gel010_release_candidate": "docs/surumler/0.71-test.1.md",
     "gel011_development": "docs/gelistirmeler/GEL-011-meczup-plan-onayli-oda-akisi-072.md",
-    "gel011_release_candidate": "docs/surumler/0.72-test.1.md"
+    "gel011_release_candidate": "docs/surumler/0.72-test.1.md",
+    "gel012_development": "docs/gelistirmeler/GEL-012-gemini-meczup-plan-onerisi-073.md",
+    "gel012_release_candidate": "docs/surumler/0.73-test.1.md"
   },
-  "next_action": "GEL-011 0.72 signed plan+room workflow 217 tests and unsigned Android passed at 3b38acbcb1e486d60a0997c2bb0f8441df414ce9; Codex reviews PR #19→#21→#23→#24→#27→#28→#29→#30, real MatePad/Eşik and external service acceptances separately. No signed APK, no main merge.",
+  "next_action": "GEL-012 0.73 optional paid Gemini draft proposal code: verify Python/JS/Android unsigned CI and owner consent/scope; real Gemini live cost+output acceptance, MatePad/Eşik and Codex independent review PR #19→#21→#23→#24→#27→#28→#29→#30→GEL-012 before user-controlled merge. No signed APK.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,
@@ -214,6 +216,22 @@
       "physical_full_acceptance": "not_run"
     },
     "unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44365409984",
+    "signed": false,
+    "installed": false,
+    "real_device_acceptance": false
+  },
+  "previous_072_candidate": {
+    "version": "0.72-test.1",
+    "branch": "feature/GEL-011-meczup-plan-onay-ve-oda-akisi-072",
+    "draft_pr": 30,
+    "source_build_commit": "3b38acbcb1e486d60a0997c2bb0f8441df414ce9",
+    "tests": {
+      "python": "217/217 passed https://github.com/meczupsanat/meczup-atolye/actions/runs/44382276400 source SHA 3b38acbcb1e486d60a0997c2bb0f8441df414ce9",
+      "js_syntax": "passed on same source SHA",
+      "android_unsigned_build": "passed same SHA https://github.com/meczupsanat/meczup-atolye/actions/runs/44382276490 artifact meczup-072-meczup-plan-candidate-unsigned",
+      "physical_full_acceptance": "not_run"
+    },
+    "unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44382276490",
     "signed": false,
     "installed": false,
     "real_device_acceptance": false
