@@ -33,6 +33,28 @@ async function showGuide() {
                                     placeholder:'İsteğe bağlı görünen ad'});
   const goal = studioControl('textarea',{maxLength:1200,required:true,rows:4,
       value:data.current.goal,placeholder:'Hangi işi kolaylaştırmasını istersin? Yeni bir asistan kurulmuyor.'});
+  const talk = companyDetails('Rehberle kısa, isteğe bağlı tanışma sohbeti');
+  talk.open = !data.ready_for_draft;
+  talk.append(auditText('Bu üç soruluk yerel/ücretsiz akıştır; gerçek model çağrısı yapmaz. Yanıtlar yalnız kendi cihazındaki Atölye veritabanında saklanır.'));
+  for (const turn of data.turns || []) {
+    talk.append(auditText('Meczup: '+turn.question),auditText('Sen: '+turn.answer));
+  }
+  if (data.next_question) {
+    talk.append(auditText('Meczup: '+data.next_question));
+    const answer=studioControl('textarea',{rows:3,required:true,maxLength:1200});
+    const form=studioForm('Yanıtla · sonraki adıma geç',async()=>{
+      await api('/api/rehber-sohbet',{request_id:newRequestId(),message:answer.value});
+      await showGuide();
+    });
+    form.form.append(studioField('Yanıtım',answer),form.action);
+    talk.append(form.form);
+  }
+  if (data.ready_for_draft) talk.append(studioButton('Bu konuşmadan oda taslağı öner',async()=>{
+    await api('/api/rehber-taslak',{request_id:newRequestId(),base_version:data.current.version,
+      display_name:name.value,from_conversation:true});
+    await showGuide();
+  }));
+  panel.append(talk);
   const make = studioForm('İhtiyaçlarımdan oda taslağı öner',async()=>{
     await api('/api/rehber-taslak',{request_id:newRequestId(),base_version:data.current.version,
       display_name:name.value,goal:goal.value});
