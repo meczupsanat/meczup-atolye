@@ -27,3 +27,6 @@ Sıra: PR #19/0.65 → #21/0.66 → #23/0.67 → #24/0.68 → GEL-008/0.69. [GEL
 
 ## 18 Kasım 2026 — GEL-009 kaynak keşfi
 0.70 için `feature/GEL-009-esin-kaynak-kesfi-070` dalında mevcut Crossref kamuya açık bibliyografik araması Esin Atlası'na bağlandı. Kullanıcı yalnız seçili DOI bağlantısını `link_only` olarak kaydeder. Metin okundu/kanıt elde edildi iddiası yok. Codex: kamuya yalnız sorgu gönderimi, XSS, URL/DOI kontrolü, eser kapsamında kayıt, retry/duplicate, test/CI ve gerçek Android kullanıcı onaylarını incele. Önceki PR #19→#21→#23→#24→#27 devam eder. Main'e merge yok.
+
+## 18 Kasım 2026 — GEL-010 gerçek ayrı oda Gemini denetimi (isteğe bağlı)
+0.71 dalı `feature/GEL-010-istege-bagli-oda-denetimi-071`: kullanıcı ayrı checkbox'la ek ücretli oda model denetimi ister; tam model listesi ve ek çağrı sayısı HMAC onaylı önizleme ile kullanıcıya sunulur. Ek çağrı varsayılan kapalı. Ajan cevabı SHA-256'ya bağlanan bağımsız oda model yanıtı ayrı saklanır; retry içeriği devralır, onaysız ikinci ücret yok. Codex özellikle `task_context_signature` model haritası, gizlilik/özel dosya, maliyet/yeniden deneme, eski DB migrasyonu, doğrudan görev ve gerçek cihaz ekranını kontrol etmeli. Ana dal merge ve imza yok.
