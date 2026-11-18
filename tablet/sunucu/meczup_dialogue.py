@@ -171,7 +171,9 @@ def claim(db,data,secret,model):
         approval=studio.field(data,'approval',64)
         if not hmac.compare_digest(approval,signature(secret,ctx,model,req)):
             raise ValueError('Gönderilecek içerik değişti; yeniden önizle ve onayla.')
-    db.execute('INSERT INTO meczup_conversation_requests VALUES(?,?,?,?,?)',
+    db.execute('''INSERT INTO meczup_conversation_requests
+                  (request_id,digest,state,turn,created)
+                  VALUES(?,?,?,?,?)''',
                (req,digest,'pending',None,studio.stamp()))
     return {'existing':None,'context':ctx,'request_id':req,'model':model,'mode':mode}
 
