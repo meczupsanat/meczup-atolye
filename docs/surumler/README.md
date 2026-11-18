@@ -3,6 +3,8 @@
 Bu klasör **her kaynak/cihaz sürümüne ait doğrulanabilir geçmişi** saklar. Bir öncekinin üzerine yazılmaz. Her kayıt bir sürümün teknik kaynak ve gerçek kabul kanıtını birlikte taşır.
 
 ## Şu anda
+- **Yeni ayrı dal kaynak adayı:** [0.66-test.1 · Kişisel Rehber, Esin Atlası ve Gelişim](0.66-test.1.md), `feature/GEL-005-rehber-esin-karar-066`, önceki 0.65 skills temel alınmıştır. **Main ve kurulu 0.64 değişmedi.**
+
 - **Ayrı dalda, henüz imzasız ve kurulu olmayan aday:** [0.65-test.1 · Ajan becerileri](0.65-test.1.md), [taslak PR #19](https://github.com/meczupsanat/meczup-atolye/pull/19). **Main'de değil.**
 - **Kullanıcının MatePad'de açtığı son gerçek sürüm:** [0.64-test.1 — imzalı kurulum, MatePad açılışı ve önceki kayıtlar korundu](0.64-test.1.md).
 - **Önceki 0.63 ve daha eski sürümler:** PR #1–#9, `docs/DURUM_RAPORU.md` ve `docs/GUNCEL_DURUM_064.md` tarihsel referanstır. Bu eski sürümler için tüm ayrıntıyı tek tek yeniden oluşturulmuş sürüm manifesti varmış gibi sunma.
