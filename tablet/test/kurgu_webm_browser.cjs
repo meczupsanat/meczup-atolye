@@ -143,7 +143,7 @@ finally:fx.doCleanups()
   await page.waitForFunction(()=>[...document.querySelectorAll('button')].find(
      button=>button.textContent==='Kaynak özetiyle esere bağlamayı ayrıca onayla'&&!button.disabled));
   await approve.click();
-  await frame.getByText('Kaynak izi kaydedildi · taslak').waitFor();
+  await frame.getByText('Önceki kaynak kaydı bulundu').waitFor(); // second response is a replay
   assert.equal(binds.length,2);
   assert.deepEqual(binds[0],binds[1],'failed-response retry must reuse signed approval + request ID');
   const savedList=await api('/api/kurgu-webm-arsiv?'+new URLSearchParams({work:info.work}));
