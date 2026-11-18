@@ -2733,7 +2733,7 @@ function evaluationControls(work, cases, models, refresh, jobs = [], includeCont
       const duration = run.elapsed_ms == null ? '' : ' · ' + (run.elapsed_ms / 1000).toFixed(1) + ' sn';
       result.append(element('p', studioDate(run.created) + duration));
       if (!run.audio_evidence && !run.media_evidence) result.append(element('p', run.output));
-      if (run.media_evidence) result.append(kurguMediaResult(run));
+      if (run.media_evidence) result.append(kurguMediaResult(run,work));
       if (run.audio_evidence) {
         const report = run.audio_evidence;
         const proof = companyDetails('Ses okuma kanıtı ve sahne zaman çizelgesi');
