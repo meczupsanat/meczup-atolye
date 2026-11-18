@@ -30,9 +30,12 @@ class Gel005Test(unittest.TestCase):
     def req(self,number):
         return f'{number:032x}'
 
-    def draft(self,req=1,base=0,goal='Şarkı ve video üzerinden araştırma yürütmek'):
-        return self.api('/api/rehber-taslak',{'request_id':self.req(req),'base_version':base,
-           'display_name':'Kişisel rehber','goal':goal})
+    def profile(self,req=1,base=0,goal='Özgün şiir, beste ve anlatının üretimini yönetmek'):
+        return self.api('/api/meczup-kisisel-profil',{'request_id':self.req(req),
+          'base_version':base,'mission':goal,
+          'principles':'Özgün eser ve açık kaynak/kanıt ayrımı',
+          'priorities':'Eşik ve İz ve Gölge', 'boundaries':'Onaysız yayın yok',
+          'confirmed':True})
 
     def source(self, title='Araştırma kaynağı', url='https://example.org/a', **extra):
         return self.api('/api/esin-kaynak',{**self.scope,'title':title,'url':url,
@@ -44,67 +47,45 @@ class Gel005Test(unittest.TestCase):
           'idea':idea,'related_area':'Tasarı','risk':'İçerik doğrulanmamış olabilir',
           'proposed_test':'İki kaynak için idempotent kayıt testi yap.'})
 
-    def test_guide_offline_suggest_no_mutation_of_works(self):
+    def test_personal_meczup_uses_existing_works_instead_of_onboarding(self):
         before=self.api('/api/eserler')
-        self.assertEqual(self.guide()['current']['version'],0)
-        proposal=self.draft()
-        self.assertIn('Müzisyen',proposal['rooms'])
-        self.assertIn('Kurgu',proposal['rooms'])
-        self.assertIn('Tasarı',proposal['rooms'])
-        self.assertEqual(self.guide()['current']['version'],0)
+        guide=self.guide()
+        self.assertEqual(guide['current']['version'],0)
+        self.assertEqual(guide['summary']['work_count'],2)
+        self.assertTrue(any(w['title']=='Eşik' for w in guide['works']))
+        self.assertTrue(any(w['title']=='Atölye esinleri' for w in guide['works']))
+        self.assertNotIn('next_question',guide)
+        self.assertNotIn('available_rooms',guide)
+        self.assertNotIn('proposals',guide)
+        self.assertIn('otomatik aktarılmaz',guide['provenance'])
         self.assertEqual(before,self.api('/api/eserler'))
-        self.assertEqual(self.draft()['id'],proposal['id'])
 
-    def test_three_turn_guide_conversation_to_reviewed_proposal(self):
-        self.assertEqual(len(self.guide()['turns']),0)
-        answers=['Bir şiirden şarkı üretmek istiyorum.',
-                 'Ses taslağım ve yazdığım güfte mevcut, miks eksik.',
-                 'Önce Eşik için sahne ve güfte taslağını karşılaştıracağım.']
-        for idx, answer in enumerate(answers):
-            payload={'request_id':self.req(100+idx),'message':answer}
-            one=self.api('/api/rehber-sohbet',payload)
-            self.assertFalse(one['replayed'])
-            self.assertTrue(self.api('/api/rehber-sohbet',payload)['replayed'])
-        self.assertTrue(self.guide()['ready_for_draft'])
-        self.assertIsNone(self.guide()['next_question'])
-        self.reject('/api/rehber-sohbet',{'request_id':self.req(109),'message':'Dördüncü'})
-        proposed=self.api('/api/rehber-taslak',{'request_id':self.req(110),
-          'base_version':0,'display_name':'Meczup','from_conversation':True})
-        self.assertIn('Müzisyen',proposed['rooms'])
-        self.assertIn('Tasarı',proposed['rooms'])
-        self.assertEqual(self.guide()['current']['version'],0)
-
-    def test_guide_owner_approval_edits_and_versioning(self):
-        p=self.draft()
-        request={'id':p['id'],'base_version':0,'request_id':self.req(12),
-          'action':'approve','display_name':'Yeni Rehber','rooms':['Tasarı','Redaktör'],
-          'confirmed':True}
-        self.reject('/api/rehber-karar',{**request,'confirmed':False})
-        result=self.api('/api/rehber-karar',request)
+    def test_personal_profile_requires_owner_confirmation_and_current_version(self):
+        payload={'request_id':self.req(1),'base_version':0,
+          'mission':'Kendi eserlerimi üretmek','principles':'Vokal bağırmasın',
+          'priorities':'Eşik','boundaries':'Onaysız yayın yapma'}
+        self.reject('/api/meczup-kisisel-profil',payload)
+        result=self.api('/api/meczup-kisisel-profil',{**payload,'confirmed':True})
         self.assertEqual(result['version'],1)
-        self.assertFalse(result['changed_work_access'])
-        self.assertEqual(self.guide()['current']['rooms'],['Redaktör','Tasarı'])
-        self.assertEqual(self.api('/api/rehber-karar',request)['version'],1)
-        self.reject('/api/rehber-karar',{**request,'rooms':['Müzisyen']})
-        other=self.draft(2,base=1,goal='Kitap düzenlemesi')
-        self.assertEqual(self.api('/api/rehber-karar',{'id':other['id'],
-          'base_version':1,'request_id':self.req(13),'action':'defer',
-          'confirmed':True})['version'],1)
-        self.assertEqual(self.guide()['current']['version'],1)
-        self.assertEqual(self.api('/api/eserler')['works'][0]['rooms'],['Tasarı'])
-
-    def test_guide_stale_profile_version_rejected_and_recovery(self):
-        first=self.draft(3)
-        second=self.draft(4)
-        self.api('/api/rehber-karar',{'id':first['id'],'request_id':self.req(5),
-           'base_version':0,'action':'approve','confirmed':True})
-        self.reject('/api/rehber-karar',{'id':second['id'],'request_id':self.req(6),
-           'base_version':0,'action':'approve','confirmed':True})
-        self.reject('/api/rehber-taslak',{'request_id':self.req(7),
-           'base_version':0,'display_name':'','goal':'Bir hedef'})
+        self.assertFalse(result['changed_rooms'])
+        self.assertFalse(result['external_calls'])
+        self.assertTrue(self.api('/api/meczup-kisisel-profil',
+          {**payload,'confirmed':True})['replayed'])
+        self.reject('/api/meczup-kisisel-profil',
+          {**payload,'confirmed':True,'boundaries':'İlkeleri habersiz değiştir'})
+        self.assertEqual(self.guide()['current']['principles'],'Vokal bağırmasın')
+        self.assertEqual(self.api('/api/eserler')['works'][0]['rooms'],['Müzisyen','Kurgu','social'])
+        self.reject('/api/meczup-kisisel-profil',
+          {**payload,'request_id':self.req(2),'confirmed':True})
         self.assertEqual(self.guide()['current']['version'],1)
         atolye.initialize()
         self.assertEqual(self.guide()['current']['version'],1)
+
+    def test_personal_meczup_no_commercial_onboarding_endpoints(self):
+        for endpoint in ('/api/rehber-sohbet','/api/rehber-taslak','/api/rehber-karar'):
+            with self.assertRaises(HTTPError) as err:
+                self.api(endpoint,{'request_id':self.req(3),'goal':'Kurulum'})
+            self.assertEqual(err.exception.code,404)
 
     def test_atlas_evidence_status_untrusted_and_scope(self):
         self.reject('/api/esin-kaynak',{**self.scope,'url':'http://127.0.0.1:3000/test',
@@ -170,7 +151,7 @@ class Gel005Test(unittest.TestCase):
         self.assertEqual(len([x for x in new['notes'] if x['item']=='GEL-001']),1)
 
     def test_backup_round_trip_persists_new_profile_atlas_and_register(self):
-        self.draft()
+        self.profile()
         source=self.source()['id']
         self.atom(source)
         self.api('/api/gelisim-notu',{'item':'GEL-005-ATLAS','request_id':self.req(25),
@@ -191,7 +172,7 @@ class Gel005Test(unittest.TestCase):
         export_archive(store,archive)
         import_archive(archive,target)
         with sqlite3.connect(target/'atolye.sqlite3') as db:
-            self.assertEqual(db.execute('SELECT COUNT(*) FROM guide_proposals').fetchone()[0],1)
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM meczup_personal_versions').fetchone()[0],1)
             self.assertEqual(db.execute('SELECT COUNT(*) FROM inspiration_atoms').fetchone()[0],1)
             self.assertEqual(db.execute('SELECT COUNT(*) FROM development_evidence').fetchone()[0],1)
             self.assertGreater(db.execute('SELECT COUNT(*) FROM development_register').fetchone()[0],24)
@@ -207,6 +188,8 @@ class Gel005Test(unittest.TestCase):
         with urlopen(Request(self.fx.address+'/gel005.js'),timeout=5) as reply:
             code=reply.read().decode('utf-8')
         self.assertIn('async function showGuide()',code)
+        self.assertNotIn('tanışma sohbeti',code)
+        self.assertNotIn('oda taslağı öner',code)
         self.assertIn('async function showInspirationAtlas(',code)
         self.assertIn('async function showDevelopmentAudit()',code)
 
