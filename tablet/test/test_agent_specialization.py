@@ -223,15 +223,16 @@ class AgentSpecializationTest(unittest.TestCase):
         identity,preview=self.queue(data)
         self.method(jobs='İşlerin yeni sürümü; önceki göreve uygulanmamalı.')
         with atolye.database() as db:queued=db.execute('SELECT * FROM tasks WHERE id=?',(identity,)).fetchone()
-        with patch.object(atolye,'ask_gemini',side_effect=['Taklit kurgu önerisi.','Taklit denetim özeti.']) as model:
+        with patch.object(atolye,'ask_gemini',side_effect=['Taklit kurgu önerisi.']) as model:
             atolye.process(queued)
-            self.assertEqual(model.call_count,2)
+            # User decision GEL-006: direct agent tasks bypass the Meczup synthesis call.
+            self.assertEqual(model.call_count,1)
             prompt=model.call_args_list[0].args[1]
             self.assertIn('Altyazı konuşmanın zamanlamasına uysun',prompt)
             self.assertIn('karanlık bir eşik',prompt)
             self.assertNotIn('İşlerin yeni sürümü',prompt)
             replay=self.api('/api/gorev',{**data,'context_approval':preview['approval']})
-            self.assertEqual(replay['id'],identity);self.assertEqual(model.call_count,2)
+            self.assertEqual(replay['id'],identity);self.assertEqual(model.call_count,1)
 
     def test_approved_inherited_file_version_is_captured_without_sending_its_contents(self):
         self.defaults();source=self.fx.job();asset=self.fx.asset('onayli.txt',b'Fixture private source text')
