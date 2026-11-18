@@ -43,6 +43,7 @@ import opportunity_campaigns
 import agent_specialization
 import agent_skills
 import guide_workspace
+import meczup_dialogue
 import inspiration_atlas
 import development_register
 import phone_deliveries
@@ -91,10 +92,11 @@ STUDIO_GET.add('/api/muzik-istek')
 STUDIO_GET.add('/api/firsat-kampanya')
 STUDIO_GET.add('/api/ajan-uzmanlasma')
 STUDIO_GET.add('/api/ajan-becerileri')
-STUDIO_GET.update(('/api/rehber-durum','/api/esin-atlasi','/api/gelisim-kayitlari'))
+STUDIO_GET.update(('/api/rehber-durum','/api/esin-atlasi','/api/gelisim-kayitlari','/api/meczup-sohbet'))
 STUDIO_POST.add('/api/ajan-beceri-karar')
 STUDIO_POST.update(('/api/ajan-beceri-oner', '/api/ajan-beceri-onay'))
 STUDIO_POST.update(('/api/meczup-kisisel-profil','/api/esin-kaynak', '/api/esin-fikir', '/api/esin-karar','/api/gelisim-notu'))
+STUDIO_POST.update(('/api/meczup-sohbet-onizle','/api/meczup-sohbet'))
 STUDIO_POST.update(('/api/muzik-onizle', '/api/muzik-kurtar', '/api/uretim-sonuc-bagla'))
 STUDIO_POST.update(('/api/firsat-gorev', '/api/kampanya-brief', '/api/kampanya-sonuc'))
 STUDIO_POST.update(('/api/ajan-uzmanlasma-oner', '/api/ajan-uzmanlasma-onay', '/api/gorev-onizle'))
@@ -226,6 +228,7 @@ def initialize():
         agent_specialization.initialize(db)
         agent_skills.initialize(db)
         guide_workspace.initialize(db)
+        meczup_dialogue.initialize(db)
         inspiration_atlas.initialize(db)
         development_register.initialize(db)
         room_files.rebuild(db, asset_root())
@@ -701,6 +704,9 @@ class Handler(BaseHTTPRequestHandler):
                 return agent_skills.listing(db, query)
             if path == '/api/rehber-durum':
                 return guide_workspace.listing(db)
+            if path == '/api/meczup-sohbet':
+                return {**meczup_dialogue.listing(db), 'gemini':bool(API_KEY),
+                        'models':gemini_model_options(), 'priced_models':list(model_usage.RATES)}
             if path == '/api/esin-atlasi':
                 return inspiration_atlas.listing(db, query)
             if path == '/api/gelisim-kayitlari':
@@ -1074,6 +1080,25 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/api/ajan-onizle', '/api/ajan-calistir',
                     '/api/ekip-denetim-onizle', '/api/ekip-denetim-calistir'):
             return self.run_model_review(path, data)
+        if path in ('/api/meczup-sohbet-onizle', '/api/meczup-sohbet'):
+            mode=studio.field(data,'mode',10)
+            model=gemini_model(data,'hafif') if mode=='gemini' else ''
+            if path == '/api/meczup-sohbet-onizle':
+                if mode!='gemini':raise ValueError('Yalnız gerçek Gemini sohbeti önizlenir.')
+                with database() as db:
+                    return meczup_dialogue.preview(db,data,TOKEN,model)
+            with database() as db:
+                db.execute('BEGIN IMMEDIATE')
+                claim=meczup_dialogue.claim(db,data,TOKEN,model)
+            if claim['existing']:
+                return {'id':claim['existing'],'replayed':True,'created_task':False}
+            if mode=='gemini':
+                answer=ask_gemini(model,claim['context']['prompt'],purpose='Meczup serbest sohbet')
+            else:
+                answer=meczup_dialogue.local_note(claim)
+            with database() as db:
+                db.execute('BEGIN IMMEDIATE')
+                return meczup_dialogue.complete(db,claim,answer)
         if path in ('/api/sohbet-onizle', '/api/sohbet'):
             if path == '/api/sohbet' and data.get('mode') == 'gemini':
                 return paid_requests.run(database, data, 'Sohbet', lambda: self.conversation(data))
