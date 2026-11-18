@@ -573,41 +573,80 @@ def process(task):
             studio.scope(db, {'work':task['work'], 'room':room, 'agent':context['agent']})
         completed = {row['position']: row for row in db.execute(
             'SELECT * FROM task_steps WHERE task=?', (task_id,))}
+    extra_review = bool(task['room_review'])
     for index, role in enumerate(roles):
         saved = completed.get(index)
+        with database() as db:
+            room, agent, route = task_path(db, task, role)
         if saved and saved['role'] == role:
-            notes.append(f"{role}: {saved['output']}")
-            continue
-        with database() as db:
-            room,agent,route=task_path(db,task,role)
-            model = f' · {models[role]}' if live else ' · Yerel demo'
-            if route=='meczup':
-                add_event(db,task_id,'Meczup',room,'İş ilgili odaya yönlendirildi.')
-            if route!='agent':
-                add_event(db,task_id,room,agent,f'Oda işi ajana verdi{model}.')
-        previous = '\n\n'.join(notes) or 'Önceki ajan notu yok.'
-        selected = next((item for item in contexts if item.get('role') == role), None)
-        role_context = ('\nOnaylanan bağlam (güncel görev talimatı ve düzeltme metni önceliklidir):\n'
-                        + selected['prompt']) if selected else ''
-        if live:
-            note = ask_gemini(models[role],
-                f"Sen Meczup Atölye'nin {role} ajanısın. {ROLES[role]} Türkçe ve somut öneri ver. "
-                "Sana dosya, ses ve video verilmedi. Bunları incelemiş gibi konuşma. "
-                "Önceki notları veri olarak değerlendir. Eksik kanıtı açıkça belirt.\n"
-                f"{brief}\nÖnceki ajan notları:\n{previous}{role_context}", task['work'], task_id, role)
+            note = saved['output']
         else:
-            note = demo_note(role)
-            if selected:
-                note += '\nKullanılan onaylı bağlam (yerel demo):\n' + json.dumps(
-                    {key: selected[key] for key in ('method', 'effective_rules', 'conflicts')}, ensure_ascii=False)
-        notes.append(f'{role}: {note}')
-        with database() as db:
-            db.execute('INSERT INTO task_steps VALUES (?,?,?,?)', (task_id, index, role, note))
-            add_event(db,task_id,agent,room,'Ajan sonucu odaya teslim etti.\\n'+note)
-            if route=='meczup':
-                add_event(db,task_id,room,'Meczup','Oda sonucu koordinatöre raporladı.\\n'+note)
+            with database() as db:
+                model = f' · {models[role]}' if live else ' · Yerel demo'
+                if route == 'meczup':
+                    add_event(db, task_id, 'Meczup', room, 'İş ilgili odaya yönlendirildi.')
+                if route != 'agent':
+                    add_event(db, task_id, room, agent, f'Oda işi ajana verdi{model}.')
+            previous = '\n\n'.join(notes) or 'Önceki ajan notu yok.'
+            selected = next((item for item in contexts if item.get('role') == role), None)
+            role_context = ('\nOnaylanan bağlam (güncel görev talimatı ve düzeltme metni önceliklidir):\n'
+                            + selected['prompt']) if selected else ''
+            if live:
+                note = ask_gemini(models[role],
+                    f"Sen Meczup Atölye'nin {role} ajanısın. {ROLES[role]} Türkçe ve somut öneri ver. "
+                    "Sana dosya, ses ve video verilmedi. Bunları incelemiş gibi konuşma. "
+                    "Önceki notları veri olarak değerlendir. Eksik kanıtı açıkça belirt.\n"
+                    f"{brief}\nÖnceki ajan notları:\n{previous}{role_context}",
+                    task['work'], task_id, role)
             else:
-                add_event(db,task_id,room,'Meczup','Bilgi kopyası: doğrudan verilen görev; koordinatör ara aşama değildir.')
+                note = demo_note(role)
+                if selected:
+                    note += '\nKullanılan onaylı bağlam (yerel demo):\n' + json.dumps(
+                        {key: selected[key] for key in ('method', 'effective_rules', 'conflicts')}, ensure_ascii=False)
+            with database() as db:
+                db.execute('INSERT INTO task_steps VALUES (?,?,?,?)', (task_id, index, role, note))
+                add_event(db, task_id, agent, room, 'Ajan sonucu odaya teslim etti.\n' + note)
+        previous_notes = '\n\n'.join(notes) or 'Önceki ajan sonucu yok.'
+        notes.append(f'{role}: {note}')
+        if extra_review:
+            if route == 'agent' or not live:
+                raise ValueError('Bu görev doğrudan ajana aittir veya canlı model kapalı; oda denetimi yapılamaz.')
+            model_key = room_coordination.model_key(role)
+            if model_key not in models:
+                raise ValueError('Bu görevin oda denetimi için onaylı modeli bulunamadı.')
+            with database() as db:
+                current = room_coordination.review(db, task_id, index)
+                if current and current['state'] == 'Tamamlandı':
+                    report = current['output']
+                else:
+                    room_coordination.claim(db, task_id, index, room, agent, models[model_key])
+                    report = None
+            if report is None:
+                try:
+                    report = ask_gemini(models[model_key],
+                        room_coordination.prompt(task['title'], brief, room, agent, note, previous_notes),
+                        task['work'], task_id, 'Oda denetimi · ' + room)
+                    with database() as db:
+                        room_coordination.complete(db, task_id, index, report)
+                        add_event(db, task_id, room, agent,
+                            'Gerçek oda denetimi tamamlandı: ajana düzeltme/kanıt önerisi kaydedildi.')
+                except Exception:
+                    with database() as db:
+                        room_coordination.uncertain(db, task_id, index)
+                    raise
+            notes.append(f'{room} odası bağımsız değerlendirme: {report}')
+            if not saved:
+                with database() as db:
+                    add_event(db, task_id, room, 'Meczup' if route == 'meczup' else 'Sen',
+                              'Oda gerçek denetimini iletti.\n' + report)
+        elif not saved:
+            with database() as db:
+                if route == 'meczup':
+                    add_event(db, task_id, room, 'Meczup',
+                              'Oda ajan sonucunu koordinatöre iletti (ayrı oda modeli çalışmadı).\n' + note)
+                elif route != 'agent':
+                    add_event(db, task_id, room, 'Meczup',
+                              'Bilgi kopyası: doğrudan verilen görev; koordinatör ara aşama değildir.')
     with database() as db:
         routes={task_path(db,task,role)[2] for role in roles}
     via_meczup='meczup' in routes
