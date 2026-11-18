@@ -67,3 +67,6 @@ Bugün çalıştırdığımız ürün **kişisel Meczup Atölye'dir**. Her yeni 
 
 ### 2026-11-18 — GEL-008 oda teslim izi
 - Kişisel Atölye görev adımlarının oda/ajan kayıtlarını izlenebilir yapar; gerçek eser doğrulamasını veya insan kabulünü taklit etmez. Gelecekte ticari sürümde denetim geçmişi değerli olabilir; tek kullanıcılı kod çok kullanıcılı hak yönetimi sayılmaz. **Ticari kodlama yapılmadı.**
+
+### 2026-11-18 — GEL-009 isteğe bağlı kaynak keşfi
+- Kişisel Atölye: Tasarı/Esin Atlası'na Crossref bibliyografik araması; açık seçilen DOI kaydı otomatik okumaya dönüştürülmez. Gelecekte ticari üründe araştırma kaynağı provenance gerekir, ancak ticari veri hizmeti, hesap veya ödeme geliştirilmedi. ADR-017 korunur.
