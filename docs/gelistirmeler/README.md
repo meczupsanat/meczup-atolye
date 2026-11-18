@@ -48,6 +48,7 @@ Test verisi gerçek eserle karıştırılmaz.
 ```
 
 ## Öncelikli doğrulama
+- [GEL-017 — KURGU-04 gerçek WebM çıktısını kalıcı eser/oda taslaklarına kaynak SHA-256 iziyle kaydetme](GEL-017-webm-eser-arsivi-kaynak-izi-078.md) — 0.78 ayrı dal; WebM doğrulaması, ZIP yedeği, insan teslim/onay ayrımı ve gerçek Android kabulü açık.
 - [GEL-016 — üç konuşmacı kaba kurgusunu gerçek yerel WebM video+ses dosyasına kodlama](GEL-016-kurgu03-yerel-webm-video-077.md) — 0.77 kaynak adayı, kullanıcının MP4 ve nihai sanat kabulüyle karıştırılmamalı.
 - [GEL-015 — Meczup ile seçilen planın gerçek teslim/oda durumunu sohbet içinde konuşma](GEL-015-meczup-sohbet-gercek-plan-durumu-076.md) — 0.76 dal adayı; plan verisi varsayılan olarak modele gönderilmez, Codex ve gerçek cihaz kabulü açık.
 - [GEL-014 — Meczup sohbet isteği kurtarma, yarım kalan ücretli isteği koruma](GEL-014-meczup-sohbet-istek-kurtarma-075.md) — 0.75 aday; fiziksel cihaz, gerçek Gemini faturası ve bağımsız Codex incelemesi açık.
