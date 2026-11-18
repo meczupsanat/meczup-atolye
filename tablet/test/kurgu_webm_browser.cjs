@@ -50,6 +50,15 @@ finally:fx.doCleanups()
   await page.addInitScript(token=>sessionStorage.setItem('meczup-code',token),info.token);
   await page.goto(info.url);
   await page.waitForFunction(()=>document.getElementById('connection').textContent==='Bağlı');
+  const api=async(path,data)=>{
+    const response=await page.request.fetch(info.url+path,{
+      method:data?'POST':'GET',headers:{Authorization:'Bearer '+info.token},
+      ...(data?{data}:{})
+    });
+    const result=await response.json();
+    assert.equal(response.ok(),true,JSON.stringify(result));
+    return result;
+  };
   await page.evaluate(work=>showWork(work),info.work);
   await page.getByRole('button',{name:'Ekip akışı',exact:true}).click();
   await page.getByText('Ajan değerlendirmeleri',{exact:true}).click();
