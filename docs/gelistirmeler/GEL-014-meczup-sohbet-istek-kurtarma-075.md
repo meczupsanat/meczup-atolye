@@ -18,3 +18,6 @@
 
 ## CI ve Codex
 Başarılı kaynak test SHA'sı, Android imzasız artefakt, sonuç ve URL ancak gerçek koşudan sonra eklenir. Codex bağımsız incelemesi PR #19 → #21 → #23 → #24 → #27 → #28 → #29 → #30 → #31 → #32 → GEL-014 olarak ilerler. İmzalı APK, gerçek MatePad/Eşik kabulü ve kullanıcı kararı olmadan `main` merge yok.
+
+## Otomatik kaynak doğrulama
+`85cd793a67f977e85efd707d29b8ea987040c59a` kodu için [235/235 Python, JS ve proje güvenliği testleri](https://github.com/meczupsanat/meczup-atolye/actions/runs/44400922429) ve [0.75 imzasız Android release build](https://github.com/meczupsanat/meczup-atolye/actions/runs/44400922451) başarılıdır. Artefakt `meczup-075-meczup-chat-recovery-candidate-unsigned`. Başlangıç CI'ı migrasyon eski `INSERT` sorgusunu ve belirsiz çağrı mesajını yakaladı; **düzeltildi ve yeniden 235 test geçti**. Gerçek cihaz/Gemini faturası ayrıca gerekli.
