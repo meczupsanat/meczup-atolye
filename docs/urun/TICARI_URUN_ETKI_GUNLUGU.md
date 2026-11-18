@@ -64,3 +64,8 @@ Bugün çalıştırdığımız ürün **kişisel Meczup Atölye'dir**. Her yeni 
 - **Kişisel kod:** Eserin izinli odaları dışında otomatik görev açılmaz; belirsiz çok odalı yönlendirme kullanıcıya bırakılır; doğrudan oda/ajan yolu yeniden denendiğinde korunur.
 - **Ticari hipotez:** Denetlenebilir rol/yetki yönlendirmesi gelecekte önemlidir; bugünkü tek kullanıcılı kod, çok kiracılı yetki ve veri izolasyonu garantisi değildir.
 - **Sınır:** Ticari karşılama, abonelik, ödeme veya hesap kodu eklenmedi (ADR-017).
+
+### 2026-11-18 — GEL-008 kullanıcı seçmeli gerçek oda denetimi
+- **Kişisel uygulama:** Oda denetimi ancak kullanıcı görev formunda ek ücretli Gemini çağrısını seçip modeli/bağlamı onayladığında devreye girer. Doğrudan ajan yolu Meczup veya oda denetimi eklemez.
+- **Ticari ihtimal:** Çok ajanlı hizmetin çağrı maliyeti, kanıt kaydı, başarısız isteklerin mutabakatı önemlidir. Buradaki tek kullanıcılı uygulama herhangi bir ticari ürüne ölçekleme garantisi vermez.
+- **Ticari kod:** YOK, ADR-017 geçerlidir.
