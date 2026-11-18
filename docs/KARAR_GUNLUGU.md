@@ -121,6 +121,10 @@
 **Güvenlik/teslim sınırı:** Bu karar sınırsız API çağrısı, para harcama, gerçek yayın, canlı işlem, uygulama imzası veya kurulu cihaz verilerinin değiştirilmesi izni değildir. Main'e doğrudan push yok; PR zinciri #19 → #21 → #23 → GEL-007. Codex sonucunu ve CI/kullanıcı kabulünü görmeden otomatik merge yok. Kullanıcı gerçek cihazla ilgili gereken kabulü yapar.
 **GEL-007:** Oda kapsamına aykırı merkezî görev atamalarını ve tekrar denemede bozulan doğrudan rota kaydını onarır. Kişisel/ticari ürün sınırı ADR-017 korunur. Diğer 29 kayıt, kaynak ve dış bağımlılık durumuna göre ayrı iş kalır.
 
+## ADR-020 — 2026-11-18 — Gerçek oda modeli ücretli ve yalnız açık seçimle çalışır
+**Karar kaydı / tasarım:** Kullanıcı ajan ve odaların gerçekten çalışmasını, Cumartesi Codex denetimine dek eksiklerin kodlanmasını istedi. Ek oda Gemini denetimi varsayılan **kapalıdır**: görevi onaylayan kullanıcı, buna ilişkin ayrı model/görev bağlamı, yaklaşık maliyet belirsizliği ve gizlilik etkisini HMAC önizlemesinde görür. Ana/oda görevleri ek gerçek denetimi seçebilir; doğrudan ajan görevine gizlice Meczup veya başka ücretli model çağrısı sokulmaz. Sağlayıcı durumu belirsizse aynı task otomatik ücretli tekrara zorlanmaz. Bu yalnız metin kalitesi denetimidir, gerçek medya dosyası inceleme veya otonom araç çalıştırma iddiası değildir.
+**GEL-008:** `docs/gelistirmeler/GEL-008-gercek-oda-denetimi-069.md`; Codex, gerçek hesap, cihaz ve main kabulü açık.
+
 ## Yeni karar şablonu
 ```md
 ## ADR-0XX — YYYY-AA-GG — Başlık
