@@ -73,10 +73,13 @@ def context(db, data):
         works=[{'id':r['id'],'eser':r['title'][:110],'tür':r['kind'],
                 'odalar':json.loads(r['rooms'])}
               for r in db.execute('SELECT * FROM works ORDER BY created DESC,id DESC LIMIT 40')]
+        # Room and agent raw notes stay in their scoped conversations/files.
+        # Meczup's cross-work summary contains only shared decisions/methods.
         notes=[{'id':r['id'],'eser':r['work'],'tür':r['kind'],'not':r['note'][:350]}
           for r in db.execute("""SELECT id,work,kind,note FROM memory
               WHERE NOT EXISTS(SELECT 1 FROM memory newer WHERE newer.supersedes=memory.id)
-              AND kind IN ('Karar','Yöntem','Açık soru','Ajan notu')
+              AND room='' AND agent=''
+              AND kind IN ('Karar','Yöntem','Açık soru')
               ORDER BY created DESC,id DESC LIMIT 18""")]
         jobs=[dict(r) for r in db.execute("""SELECT work,room,agent,title,state FROM company_jobs
            ORDER BY created DESC,id DESC LIMIT 12""")]
