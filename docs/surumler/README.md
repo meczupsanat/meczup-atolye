@@ -3,6 +3,8 @@
 Bu klasör **her kaynak/cihaz sürümüne ait doğrulanabilir geçmişi** saklar. Bir öncekinin üzerine yazılmaz. Her kayıt bir sürümün teknik kaynak ve gerçek kabul kanıtını birlikte taşır.
 
 ## Şu anda
+- **En güncel ayrı dal kaynak adayı:** [0.67-test.1 · Serbest Meczup sohbeti, açık talimat ve hiyerarşi](0.67-test.1.md), [taslak PR #23](https://github.com/meczupsanat/meczup-atolye/pull/23). 186 Python test, JS/sürüm kontrolü ve imzasız Android build başarılı. **İmzalı/kurulu sürüm değil, main'de değil.**
+
 - **Yeni ayrı dal kaynak adayı:** [0.66-test.1 · Kişisel Rehber, Esin Atlası ve Gelişim](0.66-test.1.md), `feature/GEL-005-rehber-esin-karar-066`, önceki 0.65 skills temel alınmıştır. **Main ve kurulu 0.64 değişmedi.**
 
 - **Ayrı dalda, henüz imzasız ve kurulu olmayan aday:** [0.65-test.1 · Ajan becerileri](0.65-test.1.md), [taslak PR #19](https://github.com/meczupsanat/meczup-atolye/pull/19). **Main'de değil.**

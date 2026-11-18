@@ -32,3 +32,7 @@
 - Serbest Meczup konuşması mevcut Atölye veritabanından beslenir; daha önce ChatGPT'de konuşulan her şeyin otomatik içe aktarıldığı iddia edilemez.
 - Meczup ortak veri, oda/ajan kapsamlı hafıza ayrımı yeni baştan kurulmadı; mevcut modüller ve kapsam kontrolleri korunur. Sürekli araştırma/araç kullanma ayrı iş ve izin sınırına tabidir.
 - Codex sırasıyla PR #19 → PR #21 → bu PR'ı inceleyerek içerik sızıntısı, ücretli istek tekrarı, yanlış oda hedefi, Android WebView, yedek ve gerçek eser/cihaz kabulünü bağımsız sınamalıdır. Kullanıcının açık kararı olmadan main'e merge YOK.
+
+## Son otomatik doğrulama (18 Kasım 2026)
+**Python:** [186 test, JS syntax, proje hafızası ve gizli bilgi kontrolleri başarılı](https://github.com/meczupsanat/meczup-atolye/actions/runs/44309998581).
+**Android:** [0.67-test.1 imzasız APK / zipalign / aapt paket-sürüm doğrulaması başarılı](https://github.com/meczupsanat/meczup-atolye/actions/runs/44309989218); artefakt `meczup-067-meczup-chat-candidate-unsigned`. Her iki başarı **aynı kod SHA** `4924dd681c271b954cb0e6e4ed667f99a593a42a` için geçerlidir. Bu belgeyi güncelleyen sonraki dokümantasyon commit'i ayrı SHA'dır; APK/cihaz kabulü karıştırılamaz. **İMZALANMADI, fiziksel MatePad gerçek UI kabulü yapılmadı.**

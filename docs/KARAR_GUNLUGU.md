@@ -91,6 +91,13 @@
 **Kişisel öncelik:** `GEL-004` [taslak PR #19](https://github.com/meczupsanat/meczup-atolye/pull/19) ve 0.65-test.1 kaynak adayı; `GEL-001` P0 ve `GEL-002` kişisel rehber ayrı.  
 **Birleştirme:** Kod ana dalda değil; Codex erişimi açıldığında bağımsız inceleme ve düzeltme, sonra kullanıcı kararı; teknik GitHub branch protection hâlen yok.
 
+## ADR-018 — 2026-11-18 — Meczup serbest sohbeti emir değildir; oda/ajan hiyerarşisi
+**Kullanıcı kanıtı ve kararı:** MatePad'de Meczup'la konuş alanına yazılan “merhaba” otomatik `Yeni talimat` formuna girip Gemini Tasarı ajanına görev olarak yönlendiriliyordu. Bu bir UX/mimari hatadır. **Sohbet ile talimat ayrı eylemdir**; kullanıcı dilerse seçilen cümleyi, kararlaştırılan konuyu veya doğrudan yeni talimatı düzenleyerek onaylayabilir, aksi hâlde görev açılmaz.
+**Emir:** Ben → Meczup → Oda → Ajan; **geri bildirim:** Ajan → Oda → Meczup → Ben. **Doğrudan yol:** Ben → Oda/Ajan → ilgili oda/ajan teslimi → Ben; Meczup yalnız ortak iz defterinde bilgi sahibi olur, ara yürütme/ek model çağrısı yapmaz. Meczup ortak kararları, odalar eser/oda kayıtlarını, ajanlar oda kapsamında kendi yöntem ve çıktısını tutar. Mevcut odalar ve ajanlar yeniden yaratılmaz.
+**Kod:** GEL-006 `feature/GEL-006-serbest-sohbet-gorev-hiyerarsi-067`, PR #23. Serbest sohbet ayrı yerel kayıt/izinli Gemini önizlemesi; açık seçili metinden düzenlenebilir talimat; olaylarda oda katmanı. Ticari tanışma/oda oluşturma (ADR-017) kişisel sürüme geri dönmez.
+**Kanıt:** [186 Python testi ve JS/proje kayıt kontrolleri](https://github.com/meczupsanat/meczup-atolye/actions/runs/44309998581), [aynı kaynak SHA'sından imzasız Android APK](https://github.com/meczupsanat/meczup-atolye/actions/runs/44309989218) başarılı; kaynak `4924dd681c271b954cb0e6e4ed667f99a593a42a`. **İmzalı APK, MatePad kullanıcı kabulü ve main merge yok.**
+**Birleştirme:** Codex önce PR #19 → #21 → #23 bağımsız incelemeye alır; kullanıcı açıkça onaylayana kadar `main` değiştirilmez. Mevcut kurulu 0.64 bu hatayı göstermeye devam eder; yeni kod cihazda henüz yoktur.
+
 ## ADR-017 — 2026-11-18 — Ticari tanışma/oda kurma kişisel Atölye'den kesin ayrıldı
 **Kullanıcının açık düzeltmesi:** “tanışma ve buna göre odaları vs oluşturma meselesi ticari sürüm için düşündüğümüz şeyler. Burada yaptığımız kendi ürünümüz ikisini karıştırma.”
 

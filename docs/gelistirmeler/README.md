@@ -50,6 +50,7 @@ Test verisi gerçek eserle karıştırılmaz.
 ## Öncelikli doğrulama
 - [GEL-001 — 0.64 gerçek Eşik ve telefon kabulü](GEL-001-064-gercek-kabul.md) (**P0, henüz açık**).
 - [GEL-002 — 0.65 için kişisel Rehber ve oda önerisi](GEL-002-065-rehber-oda-taslagi.md) (**kodlamaya hazır tasarım, uygulanmadı**).
+- [GEL-006 — Meczup serbest sohbeti, seçili talimat ve oda/ajan hiyerarşisi](GEL-006-serbest-meczup-sohbeti-hiyerarsi-067.md) — 0.67-test.1 ayrı dal/PR #23; gerçek cihaz kabulü açık.
 - [GEL-005 — 11 sayfalık açık iş dökümü / Rehber + Esin Atlası + Gelişim, 0.66 adayı](GEL-005-rehber-esin-karar-066.md) — [eksik işler matrisi](GEL-005-ACIK_ISLER_MATRISI.md), [11 sayfalık kaynak metin](GEL-005-KULLANICI-DOKUMU-2026-11-18.md), ayrı dalda kaynak/test adayı; cihaz/Codex/merge açık.
 - [GEL-004 — Ajan beceri kataloğu ve kontrollü talimat/skill sürümleri](GEL-004-agent-skills.md) (**0.65-test.1 aday dalında kodlandı; imzalı APK ve Codex bağımsız incelemesi bekliyor; ana dalla birleştirilmedi**).
 - [GEL-003 — Ticari ilk sohbet ve kullanıcıya özgü Atölye pilotu](GEL-003-ticari-karsilama-pilotu.md) (**ürün keşfi**).

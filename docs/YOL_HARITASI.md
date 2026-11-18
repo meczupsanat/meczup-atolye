@@ -13,6 +13,9 @@
 - **Sıradaki tek iş:** [GEL-001 — 0.64 gerçek cihaz ve eser kabulü](gelistirmeler/GEL-001-064-gercek-kabul.md). Kullanıcı yeni özel yedek alır, sonra gerçek Eşik ve telefon zinciri dener. Diğer modüller bir toplu oturumda.
 - **Değişiklik yapmadan önce:** `main` kaynak ağacındaki mevcut implementasyonu oku, PR #8 ve #9'da zaten tamamlanan işleri tekrar etme.
 
+## GEL-006 — serbest Meczup sohbeti ve hiyerarşik görev yolu (18 Kasım 2026)
+[Kullanıcının MatePad kanıtı ve ADR-018](gelistirmeler/GEL-006-serbest-meczup-sohbeti-hiyerarsi-067.md): Sohbet metni **otomatik talimata dönüşmeyecek**; seçilen cümle/konuşma veya doğrudan emir ayrı talimat önizlemesinden geçer. Mevcut Meczup→Oda→Ajan ve geri bildirim oda üzerinden Meczup'a/Ben'e izlenir. Direkt oda/ajan sohbet ve görevleri Meczup'u zorunlu ara aşama yapmaz. [Taslak PR #23](https://github.com/meczupsanat/meczup-atolye/pull/23), 0.67-test.1 ayrı kod; 186 test/unsigned Android başarılı, gerçek MatePad kabulü yok. PR #19 → #21 → #23 Codex inceleme sırası, main merge kullanıcı onayına bağlı. Eski 0.64 kabulü P0 açık.
+
 ## GEL-005 — yeni ayrı dalda 0.66-test.1 (18 Kasım 2026)
 Kullanıcının Word dökümüne dayanarak [eksik işler matrisi](gelistirmeler/GEL-005-ACIK_ISLER_MATRISI.md) oluşturuldu ve [GEL-005](gelistirmeler/GEL-005-rehber-esin-karar-066.md) kişisel yeni kaynak adayı `feature/GEL-005-rehber-esin-karar-066` üzerinde geliştirildi. **Mevcut Meczup'a eser/hafıza temelli kişisel çalışma yansıması**, **Tasarı'ya kanıtlı Esin Atlası**, **karar/gelişim izleme** eklendi; 0.65 beceri kataloğunun üst dalı. `main` 0.64 korunur. Beceri araç yürütme, gerçek render/ASR, geniş sürekli tarama, ticari hesap ve canlı finans işlevleri **bu adayda tamamlanmadı**. 0.65 eski Rehber belge adının 0.66 kaynak adayına taşınması geçmiş planı silmez; Codex denetimi ve kullanıcı kabulü gerekir.
 

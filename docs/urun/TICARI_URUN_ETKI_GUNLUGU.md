@@ -54,3 +54,8 @@ Bugün çalıştırdığımız ürün **kişisel Meczup Atölye'dir**. Her yeni 
 - **Kişisel gerçek kod:** Meczup zaten var; yerel kayıtlı eser, görev, hafıza ve kararları görür. Kullanıcı onaylı çalışma ilkeleri sürümlenir; harici modele paylaşım ayrı önizleme/onaylıdır.
 - **Ticari hipotez:** İlk karşılama ve oda oluşturma akışı bu belgede tasarım olarak kalır; ticari yazılım/hesap/kullanıcı onboarding'i **kodlanmadı**.
 - **Koruma:** Ticari fikri kişisel iş akışına dayatma; `GEL-003` ancak ayrı kullanıcı izni sonrası başlayabilir.
+
+### 2026-11-18 — GEL-006 kişisel Meczup serbest sohbeti, ticari alan bağımsız
+- **Kişisel kod:** “Meczup'la konuş” selamlaşma ve doğal sohbeti talimatla karıştırmayacak; kullanıcı seçili konuşmayı ayrı görev taslağına dönüştürebilecek. Hiyerarşik Meczup/oda/ajan kaydı korunur; 0.67 kaynak adayı ve PR #23. 186 test, Android unsigned build başarılı; cihaz kabulü yok.
+- **Ticari olası değer:** İnsan sohbetinden güvenli, açık onaylı iş tanımı çıkarma; henüz müşteri kanıtı değil.
+- **Kapsam ayrımı:** Ticari yeni kullanıcıyı tanıma/oda oluşturma hâlâ ayrı ürün vizyonudur. Burada ticari hesap, ödeme, çok kullanıcı veya pazar pilotu **kodlanmadı**.
