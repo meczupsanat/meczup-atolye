@@ -236,6 +236,16 @@ function taskCard(task, old, index, after = null) {
     card.append(completed);
   }
   if (!isPhone && task.contexts?.length) card.append(specializationSummary(task.contexts));
+  if (!isPhone && task.room_reviews?.length) {
+    const reviews = element('details');
+    reviews.append(element('summary','Gerçek oda denetimi · ' + task.room_reviews.length + ' rapor'));
+    for (const review of task.room_reviews) {
+      reviews.append(element('h3',review.room + ' → ' + review.agent + ' · ' + review.state));
+      if (review.output) reviews.append(element('p',review.output,'result'));
+      else reviews.append(element('p','Model yanıtının durumu belirsiz; otomatik ücretli tekrar yok.'));
+    }
+    card.append(reviews);
+  }
   if (!isPhone) for (const job of task.team_jobs || []) card.append(button('Ekip teslimi · ' + job.agent, async () => {
     try { await openOpportunityJob({work:job.work,job:job.id}, await api('/api/eserler')); }
     catch (error) { notify(error.message, true); }
