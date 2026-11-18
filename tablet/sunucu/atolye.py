@@ -1727,7 +1727,7 @@ class Handler(BaseHTTPRequestHandler):
                                        allowed_rooms=task_rooms(db,work))
                     room_review=task_room_review_requested(data)
                     bundle = agent_specialization.task_bundle(db, data, roles, work, asset_root())
-                    if data.get('include_context') is True or room_review:
+                    if data.get('include_context') is True or room_review or data.get('context_approval'):
                         approval = studio.field(data, 'context_approval', 64)
                         if not hmac.compare_digest(approval, task_context_signature(data, roles, bundle)):
                             raise ValueError('Ajan bağlamı değişti. Yeniden önizle ve onayla.')
