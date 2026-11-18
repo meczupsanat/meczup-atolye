@@ -7,6 +7,7 @@ import sqlite3
 import unittest
 from urllib.error import HTTPError
 from urllib.parse import urlencode
+from urllib.request import Request, urlopen
 
 import test_workflow_operations as fixtures
 import atolye
@@ -167,7 +168,6 @@ class Gel005Test(unittest.TestCase):
             self.assertGreater(db.execute('SELECT COUNT(*) FROM development_register').fetchone()[0],24)
 
     def test_owner_only_endpoints_do_not_open_phone_access(self):
-        from urllib.request import Request, urlopen
         for endpoint in ('/api/rehber-durum','/api/esin-atlasi?work='+self.research,
                          '/api/gelisim-kayitlari'):
             with self.assertRaises(HTTPError) as error:
