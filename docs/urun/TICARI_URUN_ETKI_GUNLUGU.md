@@ -84,3 +84,6 @@ Bugün çalıştırdığımız ürün **kişisel Meczup Atölye'dir**. Her yeni 
 
 ### 2026-11-18 — GEL-013 yerel Meczup geri bildirim raporu
 - Kişisel Atölye'de kullanıcının açtığı çok odalı planın mevcut oda/ajan çalışma çıktısı, bağımsız teslim incelemesi ve sonraki sahibi/kullanıcısı salt-okunur raporlanır. Çok kullanıcılı rol, hesap/abonelik, oturum aşırı veri izolasyonu veya ticari onboarding yapılmadı; ileride ticari ürün için ayrı tasarım gerekir (ADR-017).
+
+### 2026-11-18 — GEL-014 Meczup sohbet güvenli istek sonuçları
+- Kişisel Atölye'de sonucun belirsiz kaldığı ağ durumunda ücretli Gemini isteminin otomatik tekrarını önleyip başarılı istemi eski yanıttan karşılamak ve isteğin durumunu görünür kılmak geliştirildi. Gelecekte çok kullanıcılı ticari güvenilirlik için düşünülür; hesap, ödeme, fatura sağlayıcısı, çok kullanıcılı güvenlik veya ticari onboarding **kodlanmadı** (ADR-017).
