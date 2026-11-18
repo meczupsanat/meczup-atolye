@@ -51,7 +51,7 @@ function kurguSubtitleControls(work, jobs, refresh) {
   section.append(form.form);return section;
 }
 
-function kurguMediaResult(run) {
+function kurguMediaResult(run, work) {
   const report = run.media_evidence;
   const panel = companyDetails(report.task + ' · Çıktılar ve teknik kanıt · ' + report.status);
   panel.append(element('p', report.limitations));
@@ -60,7 +60,7 @@ function kurguMediaResult(run) {
   for (const output of report.outputs) {
     panel.append(studioButton('İndir · ' + output.name, () => downloadWorkAsset(output.asset,output.name)));
     if (output.name.endsWith('.html')) panel.append(studioButton('Sesli kaba kurgu önizlemesini aç', async () => {
-      await kurguPreview(report,panel);
+      await kurguPreview(report,panel,run.id,work.id);
     }));
   }
   const measurements = companyDetails('Kaynak sürümleri, okuma ve ölçüm günlüğü');
@@ -69,7 +69,7 @@ function kurguMediaResult(run) {
   return panel;
 }
 
-async function kurguPreview(report,panel) {
+async function kurguPreview(report,panel,sourceRun,workId) {
   const existing=panel.querySelector('.kurgu-preview');if(existing){existing.scrollIntoView();return;}
   const output=report.outputs.find(file=>file.name.endsWith('.wav'));
   const response=await fetch(queryPath('/api/eser-indir',{id:output.asset}),{headers:{Authorization:'Bearer '+token}});
@@ -129,16 +129,62 @@ async function kurguPreview(report,panel) {
             Object.entries(report.sources||{}).map(([speaker,source])=>[speaker,source.sha256])),
           timeline_pcm_sha256:report.checks?.pcm_sha256||'',
           duration_ms:report.timeline?.duration_ms||null,
-          limitations:'320×180 konuşmacı kartları + kaynak WAV. Ses/görüntü senkronu cihazda insan gözü/kulağıyla kontrol edilmeli. Kayıt yalnız indirildi; otomatik esere eklenmedi, onaylanmadı veya yayımlanmadı.'
+          limitations:'320×180 konuşmacı kartları + kaynak WAV. Ses/görüntü senkronu cihazda insan gözü/kulağıyla kontrol edilmeli. Kayıt otomatik esere eklenmedi; ayrı kullanıcı onayıyla kaynak izi doğrulanarak esere kaydedilebilir. Henüz onaylanmadı veya yayımlanmadı.'
         };
+        const archiveRequest={request_id:newRequestId()};
+        const namedWebm=new File([encoded.blob],
+          'KURGU-04-'+sourceRun.slice(0,8)+'-konusmaci-kartlari.webm',
+          {type:'video/webm'});
+        const archival=element('div','','studio-record');
+        const archiveAction=studioButton('Bu gerçek WebM videoyu eserin taslaklarına kaydet',async()=>{
+          if(!workId||!sourceRun)throw new Error('KURGU-03 eseri ve kaynak kaydı gerekli.');
+          exportStatus.textContent='Gerçek WebM dosyası aynı esere yerel olarak aktarılıyor…';
+          const uploaded=await uploadWorkAsset(workId,namedWebm);
+          const payload={work:workId,source_run:sourceRun,asset:uploaded.id,
+            request_id:archiveRequest.request_id};
+          const verified=await api('/api/kurgu-webm-onizle',payload);
+          const consent=studioControl('input',{type:'checkbox',checked:false});
+          const approve=studioButton('Kaynak özetiyle esere bağlamayı ayrıca onayla',async()=>{
+            if(!consent.checked)throw new Error('Kaynak ve dosya eşlemesini açıkça onayla.');
+            const saved=await api('/api/kurgu-webm-bagla',
+              {...payload,approval:verified.approval,confirmed:true});
+            archival.replaceChildren(
+              element('strong',saved.replayed?'Önceki kaynak kaydı bulundu':'Kaynak izi kaydedildi · taslak'),
+              element('p','WebM dosyası '+saved.manifest.video.bytes+' bayt · SHA-256 '+saved.manifest.video.sha256),
+              element('p','Bağımsız video/ses incelemesi bekleniyor. Bu yalnız bir taslak dosyasıdır.'),
+              studioButton('Eserdeki WebM dosyasını indir',()=>
+                downloadWorkAsset(saved.asset,saved.manifest.video.name)),
+              studioButton('Sunucuda doğrulanmış kaynak manifestini indir',()=>
+                downloadBlob(new Blob([JSON.stringify(saved.manifest,null,2)],
+                  {type:'application/json'}),'KURGU-05-kayit-kaniti.json')),
+              studioButton('Eserin dosyalarına git',()=>showWork(workId)));
+            exportStatus.textContent='WebM yerel esere bağlandı. Oda teslimi, insan onayı veya yayın başlatılmadı.';
+          });
+          const cancel=studioButton('Yalnız dosyayı bırak; kaynak bağı kurma',()=>{
+            archival.replaceChildren(element('p',
+              'Yüklenmiş dosya eserin normal dosyaları arasında kaldı. Kaynak bağı ve onay oluşturulmadı.'));
+          });
+          archival.replaceChildren(
+            element('strong','Dosya yüklendi; kaynak bağlantısını ayrıca onayla'),
+            element('p',verified.video.name+' · '+verified.video.bytes+' bayt'),
+            element('p','Sunucuda doğrulanan dosya SHA-256: '+verified.video.sha256),
+            element('p','KURGU-03 ses kaynağı SHA-256: '+verified.source.wav.sha256),
+            element('p','A/B/C onaylı sürüm ve dosya doğrulaması: '+Object.entries(verified.source.speakers)
+              .map(([speaker,source])=>speaker+' v'+source.version).join(' · ')),
+            element('p',verified.notice),
+            studioField('Bu dosyanın yalnız taslak olarak esere bağlanmasını onaylıyorum',consent),
+            approve,cancel);
+          exportStatus.textContent='Yerel aktarım tamamlandı; kaynak bağı için açık onay bekleniyor.';
+        });
         downloads.replaceChildren(
           studioButton('Gerçek WebM video dosyasını indir',()=>
             downloadBlob(encoded.blob,'KURGU-04-konusmaci-kartlari.webm')),
           studioButton('Kaynak ve kodlama manifestini JSON indir',()=>
             downloadBlob(new Blob([JSON.stringify(manifest,null,2)],
               {type:'application/json'}),'KURGU-04-yerel-webm-kanit.json')),
-          element('p','WebM video hazır: '+(encoded.bytes/1024/1024).toFixed(2)+
-            ' MB. Dinleyip izlemeden onaylama. Çıktı yalnız bu tarayıcıda, indirme düğmesine basılınca kaydedilir.'));
+          archiveAction,archival,
+          element('p','WebM hazır: '+(encoded.bytes/1024/1024).toFixed(2)+
+            ' MB. Önce izle/dinle; istersen yalnız dosyayı indir, istersen ayrı onayla eser taslağına bağla.'));
         exportStatus.textContent='Video ve kaynak ses kodlandı; dosya henüz esere teslim edilmedi.';
       } finally {
         activeRecording=null;
@@ -147,6 +193,21 @@ async function kurguPreview(report,panel) {
       }
     });
     exportPanel.append(makeVideo,cancelRecording);
+  }
+  const already=await api(queryPath('/api/kurgu-webm-arsiv',{work:workId}));
+  const savedList=already.items.filter(entry=>entry.source_run===sourceRun);
+  if(savedList.length){
+    const past=companyDetails('Bu kurgudan esere bağlanan WebM taslakları · '+savedList.length);
+    for(const saved of savedList){
+      past.append(element('p',saved.created+' · '+saved.manifest.video.name+
+        ' · '+saved.bytes+' bayt · insan incelemesi bekliyor'),
+        studioButton('Kaydedilmiş WebM dosyasını indir',()=>
+          downloadWorkAsset(saved.asset,saved.manifest.video.name)),
+        studioButton('Kayıt kanıtını JSON indir',()=>
+          downloadBlob(new Blob([JSON.stringify(saved.manifest,null,2)],
+            {type:'application/json'}),'KURGU-05-kayit-kaniti.json')));
+    }
+    exportPanel.append(past);
   }
   exportPanel.append(exportStatus,downloads);
   box.append(exportPanel);
