@@ -36,3 +36,6 @@ Dal: `feature/GEL-011-meczup-plan-onay-ve-oda-akisi-072`; PR sırası **#19 → 
 
 ## 18 Kasım 2026 — GEL-012 / 0.73 opsiyonel Gemini plan önerisi
 Sıralama: main/0.64 → PR #19 → #21 → #23 → #24 → #27 → #28 → #29 → #30 → GEL-012. [Teknik kayıt](gelistirmeler/GEL-012-gemini-meczup-plan-onerisi-073.md). Meczup planı için kullanıcının hedefi + izinli oda/ajanların **tam gönderim önizlemesi**, HMAC, ayrı ücretli çağrı onayı, `paid_requests` idempotency/belirsiz durum, model JSON'unun izin ve şemaya uygunluğu, insanın ayrı imzalı plan onayı (0.72), gerçek Gemini/MatePad ve özel eser/medya izolasyonu bağımsız denetlenir. Model yanıtı asla otomatik iş, dış platform yayını veya ücretli başka araç başlatmaz. İmzalı APK ve main merge yok; gerçek cihaz kabulü kullanıcıya bağlı.
+
+## 18 Kasım 2026 — GEL-013 / 0.74 Meczup gerçek geri bildirim raporu
+Temel sıra: PR #19 → #21 → #23 → #24 → #27 → #28 → #29 → #30 → #31 → GEL-013. Bu dalda önceki planın gerçek `company_jobs`/teslim/review/ajan çalışma izleri ve sıradaki kullanıcı kararı Meczup'a dönüyor. Denetçi: yetkisiz eser erişimi; gerçek onay yokken 'tamamlandı' sayılmaması; başka planın bilgisi; eski SQLite ve dosya başlıkları; dönen metinlerde HTML/XSS; kullanıcı onayını/yayını atlamama; sahte model/gerçek medya iddiaları; test SHA ve Android/MatePad kabulü. İmzalı APK, gerçek cihaz veya main merge henüz yapılmadı.
