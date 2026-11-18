@@ -48,6 +48,7 @@ Test verisi gerçek eserle karıştırılmaz.
 ```
 
 ## Öncelikli doğrulama
+- [GEL-007 — Görev yönlendirmede oda yetkisi, doğrudan görev yeniden denemesi](GEL-007-gorev-yonlendirme-yeniden-deneme-068.md) — 0.68-test.1 ayrı dal kaynak adayı; CI, Codex, gerçek cihaz ve main birleşmesi bekliyor.
 - [GEL-001 — 0.64 gerçek Eşik ve telefon kabulü](GEL-001-064-gercek-kabul.md) (**P0, henüz açık**).
 - [GEL-002 — 0.65 için kişisel Rehber ve oda önerisi](GEL-002-065-rehber-oda-taslagi.md) (**kodlamaya hazır tasarım, uygulanmadı**).
 - [GEL-006 — Meczup serbest sohbeti, seçili talimat ve oda/ajan hiyerarşisi](GEL-006-serbest-meczup-sohbeti-hiyerarsi-067.md) — 0.67-test.1 ayrı dal/PR #23; gerçek cihaz kabulü açık.
