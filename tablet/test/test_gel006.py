@@ -38,7 +38,7 @@ class MeczupDialogueTest(unittest.TestCase):
         self.assertIn('yerel kip',result['reply'].lower())
         state=self.api('/api/meczup-sohbet')
         self.assertEqual(state['turns'][0]['message'],'merhaba')
-        self.assertIn('Görev',state['policy'])
+        self.assertIn('görev',state['policy'])
         self.assertEqual(self.api('/api/meczup-sohbet',self.chat())['id'],result['id'])
         with atolye.database() as db:
             self.assertEqual(db.execute('SELECT COUNT(*) FROM tasks').fetchone()[0],before)
