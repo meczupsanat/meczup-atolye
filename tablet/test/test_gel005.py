@@ -175,6 +175,16 @@ class Gel005Test(unittest.TestCase):
         self.atom(source)
         self.api('/api/gelisim-notu',{'item':'GEL-005-ATLAS','request_id':self.req(25),
           'kind':'comment','note':'İlk kaynak kayıt edildi.'})
+        agent={'work':self.research,'room':'Tasarı','agent':'Araştırmacı'}
+        catalog=self.api('/api/ajan-becerileri?'+urlencode(agent))
+        packaged=next(x for x in catalog['skills'] if x['id']=='kaynak-incele')
+        self.api('/api/ajan-beceri-karar',{**agent,'skill_id':'kaynak-incele',
+          'sha256':packaged['sha256'],'enabled':True,'confirmed':True})
+        proposed=self.api('/api/ajan-beceri-oner',{**agent,'skill_id':'ozel-kaynak-ornek',
+          'name':'Kaynak parçasını karşılaştır','description':'Kaynağı fikirlerle karşılaştırır',
+          'instructions':'Kaynağın görülen kesitini doğru başlığa bağla. Gözlemi ve öneriyi ayır. '
+                         'Her öneriye kaynak, risk, ölçülebilir deney ve izin sınırı ekle.'})
+        self.api('/api/ajan-beceri-onay',{'id':proposed['id'],'confirmed':True})
         store=self.fx.base / 'data'
         archive=self.fx.base / 'gel005-backup.zip'
         target=self.fx.base / 'restored'
@@ -185,6 +195,20 @@ class Gel005Test(unittest.TestCase):
             self.assertEqual(db.execute('SELECT COUNT(*) FROM inspiration_atoms').fetchone()[0],1)
             self.assertEqual(db.execute('SELECT COUNT(*) FROM development_evidence').fetchone()[0],1)
             self.assertGreater(db.execute('SELECT COUNT(*) FROM development_register').fetchone()[0],24)
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM agent_skill_bindings').fetchone()[0],2)
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM agent_skill_versions').fetchone()[0],1)
+
+    def test_new_meczup_ui_buttons_and_static_script_are_delivered(self):
+        with urlopen(Request(self.fx.address+'/'),timeout=5) as reply:
+            html=reply.read().decode('utf-8')
+        for marker in ('id="open-guide"','id="open-atlas"','id="open-development"',
+                       'src="/gel005.js"'):
+            self.assertIn(marker,html)
+        with urlopen(Request(self.fx.address+'/gel005.js'),timeout=5) as reply:
+            code=reply.read().decode('utf-8')
+        self.assertIn('async function showGuide()',code)
+        self.assertIn('async function showInspirationAtlas(',code)
+        self.assertIn('async function showDevelopmentAudit()',code)
 
     def test_owner_only_endpoints_do_not_open_phone_access(self):
         for endpoint in ('/api/rehber-durum','/api/esin-atlasi?work='+self.research,
