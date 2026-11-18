@@ -23,6 +23,6 @@
 | 7 | Karar → kayıt → PR → test → gerçek kabul izleme | **Yerel kanıt/engel defteri kod adayı**; GitHub API senkronu yok | GEL-005-MATRIX |
 | 8 | Sürüm çatışması / Codex incelemesi / Rehber / gerçek kabul / Atlas / learning / Eşik | **Geliştirme ve kabul sıralaması saklandı** | GEL-001/002/004/005, Issue #20 |
 
-**İlk güvenilir etiketler:** `source_candidate_066` (yeni kaynak), `source_candidate_065` (önceki kaynak), `device_pending`, `needs_review`, `partial`, `not_implemented`, `live_unverified`, `deferred`. Bunlar birbirinin yerine geçmez. Testlerin başarı kaydı belli commit/CI run'a bağlı; *sürüm test edildi* ifadesi fiziksel cihaz kabulü değildir.
+**Tam kaynak metni:** [Kullanıcının 11 sayfalık Word değerlendirmesi — düz metin arşivi](GEL-005-KULLANICI-DOKUMU-2026-11-18.md). Bu tablo kaynak metnin uygulanabilir alt işlere ayrılmış durum envanteridir; ikisi birlikte okunur.\n\n**İlk güvenilir etiketler:** `source_candidate_066` (yeni kaynak), `source_candidate_065` (önceki kaynak), `device_pending`, `needs_review`, `partial`, `not_implemented`, `live_unverified`, `deferred`. Bunlar birbirinin yerine geçmez. Testlerin başarı kaydı belli commit/CI run'a bağlı; *sürüm test edildi* ifadesi fiziksel cihaz kabulü değildir.
 
 **Kararları koruma:** `main` kontrol, GEL-001 gerçek test, 0.65/0.66 adayları, #17 araştırma ve #2–#9 tarihsel PR'lar kendi statülerinde kalır. Bir durumun kaydı, yeni ana dal veya yayın izni vermez.
