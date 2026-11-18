@@ -5,15 +5,15 @@
   "stable_branch": "main",
   "entry_point": "docs/00_BASLA.md",
   "current": {
-    "version": "0.66-test.1",
-    "version_code": 66,
+    "version": "0.67-test.1",
+    "version_code": 67,
     "application_id": "sanat.meczup.atolye",
     "status": "unsigned_candidate",
-    "acceptance_level": "unsigned_apk_built_not_signed_not_installed",
+    "acceptance_level": "source_only_not_signed_not_installed",
     "source_application_commit": null,
-    "base_source_commit": "4b06c320f4895a2663f11b2455beb26f1b320503",
-    "release_record": "docs/surumler/0.66-test.1.md",
-    "successful_unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44303578726",
+    "base_source_commit": "fd22bdf0ae83336ff22b198cae01517675d69d51",
+    "release_record": "docs/surumler/0.67-test.1.md",
+    "successful_unsigned_ci_run": null,
     "signed_package": {
       "filename": null,
       "bytes": null,
@@ -29,13 +29,12 @@
       "full_functional_acceptance": false
     },
     "tests": {
-      "python": "175/175 success https://github.com/meczupsanat/meczup-atolye/actions/runs/44303589414 at SHA f2296caae4e8f43ae1fdecca51fb7e556fcd2507",
-      "js_syntax": "passed, same run/SHA",
-      "android_unsigned_build": "success https://github.com/meczupsanat/meczup-atolye/actions/runs/44303578726 at SHA f2296caae4e8f43ae1fdecca51fb7e556fcd2507",
+      "python": "GEL-006 branch CI pending",
+      "js_syntax": "pending",
+      "android_unsigned_build": "pending",
       "physical_full_acceptance": "not_run"
     },
-    "open_acceptance": "docs/gelistirmeler/GEL-005-rehber-esin-karar-066.md",
-    "ci_built_source_commit": "f2296caae4e8f43ae1fdecca51fb7e556fcd2507"
+    "open_acceptance": "docs/gelistirmeler/GEL-006-serbest-meczup-sohbeti-hiyerarsi-067.md"
   },
   "pointers": {
     "vision": "docs/PROJE_PUSULASI.md",
@@ -61,9 +60,11 @@
     "gel005_development": "docs/gelistirmeler/GEL-005-rehber-esin-karar-066.md",
     "gel005_release_candidate": "docs/surumler/0.66-test.1.md",
     "gel005_original_audit_transcript": "docs/gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md",
-    "personal_commercial_scope_decision": "docs/KARAR_GUNLUGU.md"
+    "personal_commercial_scope_decision": "docs/KARAR_GUNLUGU.md",
+    "gel006_development": "docs/gelistirmeler/GEL-006-serbest-meczup-sohbeti-hiyerarsi-067.md",
+    "gel006_release_candidate": "docs/surumler/0.67-test.1.md"
   },
-  "next_action": "ADR-017 binding: personal Meczup is existing works/memory/task reflection, no commercial questionnaire or room creation. Codex review PR #19 then stacked PR #21 including 175 tests and unsigned APK. Main and signed installed 0.64 unchanged; owner approval before merge; no physical acceptance claim.",
+  "next_action": "GEL-006: personal Meczup must chat freely, not auto-create tasks. Verify CI and unsigned Android 0.67, Codex sequential independent audit PR #19→#21→GEL-006, preserve local personal records, test real MatePad, no main merge without owner.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,
@@ -114,5 +115,16 @@
     "signed": false,
     "installed": false,
     "real_device_acceptance": false
+  },
+  "previous_066_candidate": {
+    "version": "0.66-test.1",
+    "branch": "feature/GEL-005-rehber-esin-karar-066",
+    "draft_pr": 21,
+    "signed": false,
+    "installed": false,
+    "user_device_acceptance": false,
+    "source_build_commit": "fd22bdf0ae83336ff22b198cae01517675d69d51",
+    "successful_unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44304531028",
+    "tests": "176 Python + JS successful https://github.com/meczupsanat/meczup-atolye/actions/runs/44304546674"
   }
 }
