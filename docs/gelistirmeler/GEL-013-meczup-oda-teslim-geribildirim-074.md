@@ -16,3 +16,6 @@ Meczup'un burada yaptığı **yerel kayıt temelli özetlemedir**; ikinci bağı
 
 ## Kanıt ve açık işler
 Tam kaynak SHA ve Python/JS/Android CI kanıtı yalnız başarılı koşu sonrasında eklenir. Canlı cihaz, gerçek Eşik/İz ve Gölge, yeni imzalı APK ve bağımsız Codex incelemesi **henüz yapılmadı**. Codex sırası: #19 → #21 → #23 → #24 → #27 → #28 → #29 → #30 → #31 → GEL-013. Main yalnız gerekli bağımsız inceleme ve kullanıcının onayından sonra.
+
+## Tamamlanan otomatik kaynak denetimi
+Kaynak SHA `eb88eae48befa2d76b8764bab6590915528e6dcf`: [228/228 Python, JS ve proje güvenlik kontrolleri](https://github.com/meczupsanat/meczup-atolye/actions/runs/44397386238) başarılı; [0.74 imzasız Android build](https://github.com/meczupsanat/meczup-atolye/actions/runs/44397329393) başarılı, artefakt `meczup-074-meczup-room-report-candidate-unsigned`. Bu kanıt gerçek ses/video kullanıcı kabulü değildir; gerçek cihaz, imza, canlı Gemini ve Codex incelemesi açık.
