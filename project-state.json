@@ -13,7 +13,7 @@
     "source_application_commit": null,
     "base_source_commit": "fd22bdf0ae83336ff22b198cae01517675d69d51",
     "release_record": "docs/surumler/0.67-test.1.md",
-    "successful_unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44309989218",
+    "successful_unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44311535726",
     "signed_package": {
       "filename": null,
       "bytes": null,
@@ -29,13 +29,13 @@
       "full_functional_acceptance": false
     },
     "tests": {
-      "python": "186/186 succeeded at https://github.com/meczupsanat/meczup-atolye/actions/runs/44309998581",
-      "js_syntax": "passed at same CI",
-      "android_unsigned_build": "success https://github.com/meczupsanat/meczup-atolye/actions/runs/44309989218 code SHA 4924dd681c271b954cb0e6e4ed667f99a593a42a",
+      "python": "187/187 succeeded https://github.com/meczupsanat/meczup-atolye/actions/runs/44311549076 source SHA 215d434d23d7b8602dd8ad9b1c65486f9dc43c4e",
+      "js_syntax": "passed on same run/SHA",
+      "android_unsigned_build": "success https://github.com/meczupsanat/meczup-atolye/actions/runs/44311535726 source SHA 215d434d23d7b8602dd8ad9b1c65486f9dc43c4e",
       "physical_full_acceptance": "not_run"
     },
     "open_acceptance": "docs/gelistirmeler/GEL-006-serbest-meczup-sohbeti-hiyerarsi-067.md",
-    "ci_built_source_commit": "4924dd681c271b954cb0e6e4ed667f99a593a42a"
+    "ci_built_source_commit": "215d434d23d7b8602dd8ad9b1c65486f9dc43c4e"
   },
   "pointers": {
     "vision": "docs/PROJE_PUSULASI.md",
@@ -65,7 +65,7 @@
     "gel006_development": "docs/gelistirmeler/GEL-006-serbest-meczup-sohbeti-hiyerarsi-067.md",
     "gel006_release_candidate": "docs/surumler/0.67-test.1.md"
   },
-  "next_action": "Verify personal Meczup free chat and explicit task promotion in real MatePad; Codex independent review staged PR #19→#21→#23; signed update and 0.64 preservation require owner approval. CI 186/186 and unsigned APK succeeded at code SHA 4924dd681c271b954cb0e6e4ed667f99a593a42a.",
+  "next_action": "GEL-006 source candidate 0.67: 187 Python tests + unsigned Android succeeded at 215d434d23d7b8602dd8ad9b1c65486f9dc43c4e; Codex independent audit PR #19→#21→#23, owner approves merge only after safe MatePad and actual free-chat/command workflow acceptance; signed update absent, main remains 0.64.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,

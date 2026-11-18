@@ -36,3 +36,8 @@
 ## Son otomatik doğrulama (18 Kasım 2026)
 **Python:** [186 test, JS syntax, proje hafızası ve gizli bilgi kontrolleri başarılı](https://github.com/meczupsanat/meczup-atolye/actions/runs/44309998581).
 **Android:** [0.67-test.1 imzasız APK / zipalign / aapt paket-sürüm doğrulaması başarılı](https://github.com/meczupsanat/meczup-atolye/actions/runs/44309989218); artefakt `meczup-067-meczup-chat-candidate-unsigned`. Her iki başarı **aynı kod SHA** `4924dd681c271b954cb0e6e4ed667f99a593a42a` için geçerlidir. Bu belgeyi güncelleyen sonraki dokümantasyon commit'i ayrı SHA'dır; APK/cihaz kabulü karıştırılamaz. **İMZALANMADI, fiziksel MatePad gerçek UI kabulü yapılmadı.**
+
+## Son kaynak kodu ve regresyon kanıtı (18 Kasım 2026)
+**Güncel uygulama commit'i:** `215d434d23d7b8602dd8ad9b1c65486f9dc43c4e`. [187 Python testi, JS sözdizimi ve güvenlik/devir kontrolleri](https://github.com/meczupsanat/meczup-atolye/actions/runs/44311549076) **başarılı**. [Aynı kaynak commit'inden 0.67 unsigned Android APK derlemesi](https://github.com/meczupsanat/meczup-atolye/actions/runs/44311535726) **başarılı**. Doğrudan görevlerde ayrı Meczup modelinin **planlanmadığı** test eklendi; Meczup merkezi görevde model planı korunur.
+
+**Henüz kanıtlanmayan:** gerçek MatePad WebView serbest sohbet deneyimi, canlı Gemini'de gerçek doğal yanıt kalitesi, kullanıcı tarafından talimatlaştırma ve gerçek eser/oda/ajan teslim kabulü. APK **imzalanmadı/kurulmadı**. Bu adayın Codex denetimi ve `main` birleşmesi yalnız kullanıcı kararından sonra yapılır.
