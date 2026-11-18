@@ -3,6 +3,7 @@
 Bu klasör **her kaynak/cihaz sürümüne ait doğrulanabilir geçmişi** saklar. Bir öncekinin üzerine yazılmaz. Her kayıt bir sürümün teknik kaynak ve gerçek kabul kanıtını birlikte taşır.
 
 ## Şu anda
+- **0.71-test.1 ayrı dal adayı:** [Ek oda Gemini incelemesi](0.71-test.1.md). Cihaz/gerçek model/ana dal kabulü yok; kaynak CI delili ayrıca kaydedilir.
 - **0.70-test.1 ayrı kaynak adayı:** [Esin Atlası Crossref künye araması](0.70-test.1.md); CI ve gerçek cihaz sonucu ayrı doğrulanır, main/kurulu 0.64 değişmez.
 
 - **0.69-test.1 ayrı dal adayı:** [Oda teslimleri ve kullanıcı kabulü](0.69-test.1.md); otomatik test/Android, Codex ve MatePad kabulü ayrı. `main` ve kurulu 0.64 aynı.
