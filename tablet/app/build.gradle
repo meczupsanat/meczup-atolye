@@ -12,8 +12,8 @@ android {
         applicationId 'sanat.meczup.atolye'
         minSdk 24
         targetSdk 34
-        versionCode 73
-        versionName '0.73-test.1'
+        versionCode 74
+        versionName '0.74-test.1'
         ndk { abiFilters 'arm64-v8a', 'x86_64' }
     }
     compileOptions {
