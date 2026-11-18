@@ -15,3 +15,7 @@
 **Temel sınır:** İmza anahtarı, parolalar, özel eserler ve uygulamanın canlı veritabanı GitHub'da değildir. Yetki veya materyal gereken adımı uydurma; sır paylaşımı istemeden güvenli ayrımı koru.
 
 **Kısa görev:** “Bu depodaki `AGENTS.md` ve `docs/00_BASLA.md` ile başla; `project-state.json` hangi sürüme işaret ediyorsa onun son açık GEL işinden devam et. Geçmişi yeniden üretme; yapılan değişiklikleri GitHub'da kaydet.”
+
+
+## 18 Kasım 2026 — ADR-019 / Codex tekrar açılınca
+Kullanıcı 21 Kasım 2026 Cumartesi gününe kadar Codex kullanamıyor. Bu arada yalnız ayrı aday dalı geliştiriliyor. Zincir: main/0.64 → PR #19/0.65 → PR #21/0.66 → PR #23/0.67 → GEL-007/0.68. Denetim: oda yetkisi, rol seçimi, doğrudan görevlerin yeniden denemesi ve eski SQLite verisi, HMAC/gizlilik/ücretli dış çağrı, UI, veri kaybı, gerçek cihaz/kullanıcı kabulü. [GEL-007](gelistirmeler/GEL-007-gorev-yonlendirme-yeniden-deneme-068.md). Codex sonuçları ve kullanıcı onayı gelmeden main merge yok. İmzalı APK üretilmedi.
