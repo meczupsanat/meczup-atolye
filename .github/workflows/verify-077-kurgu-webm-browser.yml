@@ -1,0 +1,55 @@
+name: 0.77 real Chromium WebM + audible WAV proof (synthetic fixtures only)
+
+on:
+  push:
+    branches:
+      - feature/GEL-016-kurgu03-yerel-webm-video-077
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  browser-webm:
+    name: Real WebM video+audio Chromium, ffprobe/volumedetect
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install server tests and video inspection tools
+        run: |
+          python3 -m pip install -r tablet/requirements.txt
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+      - name: Install pinned Playwright and real Chromium
+        run: |
+          npm --prefix tablet/test install --no-save playwright@1.56.1
+          tablet/test/node_modules/.bin/playwright install --with-deps chromium
+      - name: Validate browser source script
+        run: |
+          node --check tablet/sunucu/web/kurgu-webm.js
+          node --check tablet/sunucu/web/kurgu.js
+          node --check tablet/test/kurgu_webm_browser.cjs
+      - name: Render real synthetic WebM and inspect both tracks
+        working-directory: tablet
+        env:
+          KURGU_WEBM_ARTIFACT_DIR: ${{ github.workspace }}/delivery/kurgu-webm-proof
+        run: node test/kurgu_webm_browser.cjs
+      - name: Upload test-only real WebM and codec proof
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kurgu04-077-chromium-synthetic-real-webm-proof
+          path: delivery/kurgu-webm-proof/
+          retention-days: 7
+          if-no-files-found: error
