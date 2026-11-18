@@ -46,6 +46,7 @@ import guide_workspace
 import meczup_dialogue
 import meczup_plans
 import meczup_plan_report
+import kurgu_webm_archive
 import meczup_plan_ai
 import inspiration_atlas
 import development_register
@@ -116,6 +117,8 @@ STUDIO_POST.add('/api/rutin-islem')
 STUDIO_GET.add('/api/finans-denetim')
 STUDIO_POST.add('/api/finans-islem')
 STUDIO_GET.add('/api/yetenekler')
+STUDIO_GET.add('/api/kurgu-webm-arsiv')
+STUDIO_POST.update(('/api/kurgu-webm-onizle','/api/kurgu-webm-bagla'))
 STUDIO_POST.update(('/api/dokum-onizle','/api/dokum-calistir','/api/dokum-kurtar','/api/saglayici-kontrol'))
 PHONE_TEAM_READ = {'/api/telefon-teslimler','/api/telefon-teslim','/api/telefon-teslim-dosya'}
 PHONE_TEAM_POST = {'/api/telefon-teslim-karar'}
@@ -238,6 +241,7 @@ def initialize():
         guide_workspace.initialize(db)
         meczup_dialogue.initialize(db)
         meczup_plans.initialize(db)
+        kurgu_webm_archive.initialize(db)
         task_coordination.initialize(db)
         inspiration_atlas.initialize(db)
         development_register.initialize(db)
@@ -839,7 +843,7 @@ class Handler(BaseHTTPRequestHandler):
         with database() as db:
             if path=='/api/proje-merkez':return project_center.hub(db,studio.field(query,'work',32),asset_root())
             if path=='/api/rutinler':return studio_automation.listing(db)
-            if path=='/api/yetenekler':return {'providers':media_adapters.capabilities(db,bool(API_KEY)),'formats':{'wav':'Yerel 16-bit PCM okuma/kurgu','mp3/m4a/aac/ogg/flac':'Özgün dosya/devir; yerel PCM çözümleme yok, WAV türevi gerekli','mp4/webm':'Cihaz kodek desteğiyle önizleme; yerel final video renderı yok, editör paketi var','srt/vtt':'UTF-8 üretim ve indirme','txt/md/docx':'Metin okuma, sürüm, DOCX/HTML çıktı','pdf':'Metin katmanı, seçili 1–20 sayfa; OCR yok'}}
+            if path=='/api/yetenekler':return {'providers':media_adapters.capabilities(db,bool(API_KEY)),'formats':{'wav':'Yerel 16-bit PCM okuma/kurgu','mp3/m4a/aac/ogg/flac':'Özgün dosya/devir; yerel PCM çözümleme yok, WAV türevi gerekli','mp4/webm':'KURGU-04 gerçek yerel WebM konuşmacı kartı+WAV video; tarayıcı kodeki gerek. MP4/final video motoru yok','srt/vtt':'UTF-8 üretim ve indirme','txt/md/docx':'Metin okuma, sürüm, DOCX/HTML çıktı','pdf':'Metin katmanı, seçili 1–20 sayfa; OCR yok'}}
             if path=='/api/finans-denetim':return finance_audit.listing(db,studio.field(query,'work',32))
             if path in PHONE_TEAM_READ:
                 db.execute('BEGIN')
@@ -878,6 +882,8 @@ class Handler(BaseHTTPRequestHandler):
                 return agent_skills.listing(db, query)
             if path == '/api/rehber-durum':
                 return guide_workspace.listing(db)
+            if path == '/api/kurgu-webm-arsiv':
+                return kurgu_webm_archive.listing(db,studio.field(query,'work',32))
             if path == '/api/meczup-planlar':
                 return meczup_plans.listing(db,query)
             if path == '/api/meczup-plan-rapor':
@@ -1134,6 +1140,12 @@ class Handler(BaseHTTPRequestHandler):
         if path == '/api/uretim-sonuc-bagla':
             target = production_results.target_from(data) if 'job' in data else None
             return production_results.recover(database, asset_root(), studio.field(data, 'id', 32), target)
+        if path in ('/api/kurgu-webm-onizle','/api/kurgu-webm-bagla'):
+            with database() as db:
+                if path == '/api/kurgu-webm-bagla':
+                    db.execute('BEGIN IMMEDIATE')
+                    return kurgu_webm_archive.bind(db,asset_root(),data,TOKEN)
+                return kurgu_webm_archive.preview(db,asset_root(),data,TOKEN)
         if path == '/api/ekip-islem-calistir':
             return workflow_operations.run(database, data, TOKEN, asset_root())
         if path == '/api/piyasa-fiyati':
