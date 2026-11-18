@@ -70,26 +70,37 @@ finally:fx.doCleanups()
   assert.equal(await video.failure(),null);
   const videoFile=await video.path(),stat=fs.statSync(videoFile);
   assert.ok(stat.size>2000,'not a placeholder or empty video');
-  const ffprobe=spawnSync('ffprobe',['-v','error','-show_entries',
-    'stream=codec_name,codec_type,width,height','-show_entries','format=duration',
-    '-of','json',videoFile],{encoding:'utf8',timeout:25000});
-  assert.equal(ffprobe.status,0,ffprobe.stderr);
-  const data=JSON.parse(ffprobe.stdout);
-  const picture=data.streams.find(s=>s.codec_type==='video');
-  const sound=data.streams.find(s=>s.codec_type==='audio');
-  assert.ok(picture,'WebM video stream is missing');
-  assert.ok(sound,'WebM approved audio stream is missing');
-  assert.equal(picture.width,320);assert.equal(picture.height,180);
-  assert.ok(['vp8','vp9'].includes(picture.codec_name));
-  assert.ok(['opus','vorbis'].includes(sound.codec_name));
-  const duration=Number(data.format.duration);
-  assert.ok(duration>0.2&&duration<121,'invalid video duration '+duration);
-  assert.ok(Math.abs(duration-info.duration_ms/1000)<1.5,'severe duration drift '+duration);
-  const detect=spawnSync('ffmpeg',['-nostdin','-hide_banner','-i',videoFile,
-    '-vn','-af','volumedetect','-f','null','-'],{encoding:'utf8',timeout:25000});
-  assert.equal(detect.status,0,detect.stderr);
-  assert.match(detect.stderr,/mean_volume: -?\d+(?:\.\d+)? dB/,
-    'audio track must contain audible source samples rather than silence');
+  const ffmpeg=process.env.FFMPEG_EXE||'ffmpeg';
+  const inspected=spawnSync(ffmpeg,['-hide_banner','-i',videoFile],
+    {encoding:'utf8',timeout:25000});
+  const codecInfo=inspected.stderr||'';
+  assert.match(codecInfo,/Video: (vp8|vp9)/i,'decoded VP8/VP9 video stream required');
+  assert.match(codecInfo,/Audio: opus/i,'approved WAV must be encoded as Opus audio');
+  assert.match(codecInfo,/320x180/,'expected real canvas dimensions');
+  const frameDecode=spawnSync(ffmpeg,['-nostdin','-v','error','-i',videoFile,
+    '-an','-frames:v','1','-f','image2pipe','-vcodec','png','pipe:1'],
+    {encoding:null,timeout:25000,maxBuffer:4*1024*1024});
+  assert.equal(frameDecode.status,0,String(frameDecode.stderr));
+  assert.ok(frameDecode.stdout.length>1000,'real video frame must decode');
+  assert.equal(frameDecode.stdout.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+  const pcm=spawnSync(ffmpeg,['-nostdin','-v','error','-i',videoFile,
+    '-vn','-ac','1','-ar','16000','-f','s16le','pipe:1'],
+    {encoding:null,timeout:25000,maxBuffer:12*1024*1024});
+  assert.equal(pcm.status,0,String(pcm.stderr));
+  const samples=pcm.stdout.length/2,duration=samples/16000;
+  assert.ok(duration>0.2&&duration<121,'invalid decoded audio duration '+duration);
+  assert.ok(Math.abs(duration-info.duration_ms/1000)<1.5,
+    'severe decoded audio timeline drift '+duration);
+  let energy=0;
+  for(let k=0;k<pcm.stdout.length;k+=2){
+    const sample=pcm.stdout.readInt16LE(k)/32768;energy+=sample*sample;
+  }
+  const rms=Math.sqrt(energy/Math.max(1,samples));
+  assert.ok(rms>0.0001,'decoded Opus audio is silent');
+  const data={streams:[{codec_type:'video',codec_name:'VP8/VP9',width:320,height:180},
+    {codec_type:'audio',codec_name:'Opus'}],decoded_duration_s:duration,
+    decoded_pcm_samples:samples,decoded_audio_rms:rms,
+    decoded_png_bytes:frameDecode.stdout.length};
   const manifestDownload=page.waitForEvent('download');
   await frame.getByRole('button',{name:'Kaynak ve kodlama manifestini JSON indir'}).click();
   const provenance=await manifestDownload;
@@ -113,7 +124,7 @@ finally:fx.doCleanups()
   }
   assert.deepEqual(offsite,[]);
   assert.deepEqual(errors,[]);
-  console.log('PASS: Chromium real canvas->VP8 WebM and source WAV->Opus audio, ffprobe/ffmpeg non-silent streams, exact provenance, no offsite/publications');
+  console.log('PASS: Chromium real canvas->VP8 WebM and source WAV->Opus audio, portable FFmpeg decoded video+audible PCM, exact provenance, no offsite/publications');
  }finally{
   if(browser)await browser.close();
   proc.kill('SIGTERM');
