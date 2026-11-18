@@ -573,13 +573,16 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   context.append(element('summary', 'Gemini’ye eklenecek bağlam'));
   const memoryCheck = studioControl('input', {type:'checkbox'});
   const historyCheck = studioControl('input', {type:'checkbox'});
+  const personalCheck = studioControl('input', {type:'checkbox'});
+  personalCheck.checked = chatDrafts.get(draftKey)?.include_personal_context === true;
   const checkboxLabel = (text, control) => {
     const label = element('label', '', 'chat-checkbox');
     label.append(control, document.createTextNode(text));
     return label;
   };
   context.append(checkboxLabel('Hafıza kayıtlarını ve ajan yöntemini ekle', memoryCheck),
-    checkboxLabel('Son sohbet mesajlarını ekle', historyCheck));
+    checkboxLabel('Son sohbet mesajlarını ekle', historyCheck),
+    checkboxLabel('Meczup’un onaylı kişisel çalışma ilkelerini ekle (Gemini’ye gönderilebilir)', personalCheck));
   const skillChecks = [];
   for (const skill of skillCatalog.skills.filter(item => item.enabled)) {
     const check = studioControl('input',{type:'checkbox',value:skill.id});
@@ -609,10 +612,13 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   const input = () => ({...scope, message:message.value, mode:mode.value, model:model.value,
     assets:mode.value === 'gemini' ? selectedAssets() : [],
     skill_ids:mode.value === 'gemini' ? chosenSkills() : [],
-    include_memory:mode.value === 'local' || memoryCheck.checked, include_history:historyCheck.checked,
+    include_memory:mode.value === 'local' || memoryCheck.checked || personalCheck.checked,
+    include_personal_context:mode.value === 'gemini' && personalCheck.checked,
+    include_history:historyCheck.checked,
     excluded_memory:mode.value === 'gemini' ? excludedMemory : []});
   const rememberDraft = () => chatDrafts.set(draftKey, {message:message.value, mode:mode.value,
-    model:model.value, skill_ids:chosenSkills()});
+    model:model.value, skill_ids:chosenSkills(),
+    include_personal_context:personalCheck.checked});
   let reviewVersion = 0;
   let excludedMemory = [];
   const clearReview = () => {
