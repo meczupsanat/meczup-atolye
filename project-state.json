@@ -9,11 +9,11 @@
     "version_code": 71,
     "application_id": "sanat.meczup.atolye",
     "status": "unsigned_candidate",
-    "acceptance_level": "source_awaiting_ci_and_unsigned_apk",
+    "acceptance_level": "unsigned_apk_built_not_signed_not_installed",
     "source_application_commit": null,
     "base_source_commit": "63d6c9e8c000eddc5a6be7b721e9bb03fdbdebb4",
     "release_record": "docs/surumler/0.71-test.1.md",
-    "successful_unsigned_ci_run": null,
+    "successful_unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44365409984",
     "signed_package": {
       "filename": null,
       "bytes": null,
@@ -29,13 +29,13 @@
       "full_functional_acceptance": false
     },
     "tests": {
-      "python": "not_run_on_071",
-      "js_syntax": "not_run_on_071",
-      "android_unsigned_build": "not_run_on_071",
+      "python": "210/210 successful https://github.com/meczupsanat/meczup-atolye/actions/runs/44365469322 source SHA 3077cb70c277aa59a3a0d9c65a61529f23524b80",
+      "js_syntax": "passed on same source/CI",
+      "android_unsigned_build": "success same SHA https://github.com/meczupsanat/meczup-atolye/actions/runs/44365409984 artifact meczup-071-room-ai-review-candidate-unsigned",
       "physical_full_acceptance": "not_run"
     },
     "open_acceptance": "docs/gelistirmeler/GEL-010-oda-ai-denetimi-onayli-071.md",
-    "ci_built_source_commit": null
+    "ci_built_source_commit": "3077cb70c277aa59a3a0d9c65a61529f23524b80"
   },
   "pointers": {
     "vision": "docs/PROJE_PUSULASI.md",
@@ -73,7 +73,7 @@
     "gel010_development": "docs/gelistirmeler/GEL-010-oda-ai-denetimi-onayli-071.md",
     "gel010_release_candidate": "docs/surumler/0.71-test.1.md"
   },
-  "next_action": "GEL-010 optional independent room Gemini review 0.71 separate source; verify CI, unsigned Android and prompt consent regressions, then Codex PR #19→#21→#23→#24→#27→#28→new GEL-010. No signatures, live Gemini/device or main merge.",
+  "next_action": "0.71 optional independent Gemini room review passes 210 tests and unsigned Android at 3077cb70c277aa59a3a0d9c65a61529f23524b80; Codex review stacked PR #19→#21→#23→#24→#27→#28→#29, verify real Gemini cost/quality/privileged context in safe controlled test, real MatePad and Eşik acceptance, then explicit user-controlled main merge. No signed APK yet.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,
