@@ -104,6 +104,31 @@ class RoutingAndRetryTest(unittest.TestCase):
         self.assertEqual((events[-1]['sender'],events[-1]['recipient']),
                          ('Sen','Video Kurgucusu'))
 
+    def test_central_team_job_rejects_unauthorized_and_multiple_rooms(self):
+        work = self.project(['Tasarı'])
+        self.reject('/api/ekip', {'work':work, 'route':'meczup',
+                                  'title':'Video planı', 'brief':'Klip kurgusu'})
+        combined = self.project(['Müzisyen','Kurgu'])
+        self.reject('/api/ekip', {'work':combined, 'route':'meczup',
+                                  'title':'Müzik videosu', 'brief':'Güfte ve klip taslağı'})
+        with atolye.database() as db:
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM company_jobs').fetchone()[0], 0)
+
+    def test_central_team_job_uses_only_clear_authorized_room(self):
+        work = self.project(['Müzisyen','Kurgu'])
+        response = self.api('/api/ekip', {'work':work, 'route':'meczup',
+                              'title':'Güfte değerlendirmesi', 'brief':'Dizelerin melodisi'})
+        with atolye.database() as db:
+            row = db.execute('SELECT room,agent FROM company_jobs WHERE id=?',
+                             (response['id'],)).fetchone()
+        self.assertEqual((row['room'],row['agent']), ('Müzisyen','Müzisyen'))
+
+    def test_central_team_job_refuses_ambiguous_fallback(self):
+        work = self.project(['Kurgu','Redaktör'])
+        self.reject('/api/ekip', {'work':work, 'route':'meczup',
+                                  'title':'Yeni çalışma', 'brief':'Başlangıcı değerlendir.'})
+
+
 
 if __name__ == '__main__':
     unittest.main()
