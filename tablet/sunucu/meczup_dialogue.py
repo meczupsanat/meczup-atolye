@@ -31,6 +31,15 @@ def initialize(db):
         state TEXT NOT NULL, turn TEXT, created TEXT NOT NULL
       );
     """)
+    # Additive migration: keep all earlier messages, IDs and receipts.
+    cols={row['name'] for row in db.execute('PRAGMA table_info(meczup_conversation_requests)')}
+    if 'error' not in cols:
+        db.execute("ALTER TABLE meczup_conversation_requests ADD COLUMN error TEXT NOT NULL DEFAULT ''")
+    # A process restart may have happened AFTER the paid API was charged
+    # but BEFORE we could store a reply. Never retry it invisibly.
+    db.execute("""UPDATE meczup_conversation_requests
+       SET state='uncertain', error='Sunucu yeniden başladı; önceki ücretli isteğin sonucu bilinmiyor. Otomatik yeniden gönderim yapılmayacak.'
+       WHERE state='pending'""")
 
 
 def listing(db):
@@ -41,7 +50,11 @@ def listing(db):
             "pending_tasks":db.execute("""SELECT COUNT(*) FROM tasks
               WHERE state IN ('Kuyrukta','Çalışıyor','Onay bekliyor')""").fetchone()[0],
             "policy":"Sohbet, kendiliğinden görev açmaz. Yerel eser/karar özetlerini modele göndermek için bağlam önizlemesi ve onayın gerekir.",
-            "local_only":"Yerel kip metni ve kayıtları saklar; yapay zekâ yanıtı veya bir uzman işi üretmez."}
+            "local_only":"Yerel kip metni ve kayıtları saklar; yapay zekâ yanıtı veya bir uzman işi üretmez.",
+            "unresolved_requests":[dict(row) for row in db.execute(
+              """SELECT request_id,state,created FROM meczup_conversation_requests
+                 WHERE state IN ('pending','uncertain')
+                 ORDER BY created DESC LIMIT 12""")]}
 
 
 def _checked_bool(data,key,default=False):
@@ -144,8 +157,14 @@ def claim(db,data,secret,model):
     old=db.execute('SELECT * FROM meczup_conversation_requests WHERE request_id=?',(req,)).fetchone()
     if old:
         if old['digest']!=digest:raise ValueError('Aynı sohbet kimliğiyle farklı içerik gönderilemez.')
-        if old['state']=='done':return {'existing':old['turn']}
-        raise ValueError('Bu sohbet mesajı daha önce işlenmeye başladı; yeniden ücretlendirmemek için yeni istek oluştur.')
+        if old['state']=='done':
+            saved=status(db,req)
+            if saved['status']!='done':
+                raise ValueError('Sohbet isteği tamamlandı işaretli ama yanıt kaydı eksik; yeniden ücretlendirilmedi.')
+            return {'existing':{'id':saved['id'],'reply':saved['reply'],
+                                'created_task':False,'replayed':True}}
+        raise ValueError('Bu sohbet isteği '+('hâlen işleniyor' if old['state']=='pending' else
+            'sonucu belirsiz')+'; aynı kimlikle yeni model çağrısı yapılmadı. Durumunu kontrol et.')
     ctx=context(db,data)
     if mode=='gemini':
         if data.get('consent') is not True:raise ValueError('Gemini gönderimi için açık onay gerekiyor.')
@@ -155,6 +174,39 @@ def claim(db,data,secret,model):
     db.execute('INSERT INTO meczup_conversation_requests VALUES(?,?,?,?,?)',
                (req,digest,'pending',None,studio.stamp()))
     return {'existing':None,'context':ctx,'request_id':req,'model':model,'mode':mode}
+
+
+def status(db, request_id):
+    identity=studio.field({'request_id':request_id},'request_id',32)
+    if not re.fullmatch('[a-f0-9]{32}',identity):
+        raise ValueError('Sohbet istek kimliğini kontrol et.')
+    saved=db.execute(
+      'SELECT request_id,state,turn,created,error FROM meczup_conversation_requests WHERE request_id=?',
+      (identity,)).fetchone()
+    if not saved:
+        return {'request_id':identity,'status':'not_found','created_task':False,
+                'message':'İstek bu cihazda kayıtlı değil.'}
+    result={'request_id':identity,'status':saved['state'],
+            'created':saved['created'],'created_task':False}
+    if saved['state']=='done':
+        message=db.execute('SELECT id,answer FROM meczup_conversation WHERE id=? AND request_id=?',
+                           (saved['turn'],identity)).fetchone()
+        if not message:
+            return {**result,'status':'uncertain',
+               'message':'Tamamlanan isteğin yanıtı bulunamadı; otomatik yeniden gönderim yapılmadı.'}
+        return {**result,'id':message['id'],'reply':message['answer'],
+                'message':'Sohbet yanıtı kayıtlı ve geri alınabilir.'}
+    if saved['state']=='pending':
+        return {**result,'message':'Model isteği işleniyor; aynı istek tekrar gönderilmedi.'}
+    return {**result,'message':saved['error'] or
+        'İstek sonucu belirsiz; yeniden ücretlendirme otomatik yapılmaz.'}
+
+
+def mark_uncertain(db,request_id):
+    db.execute("""UPDATE meczup_conversation_requests
+        SET state='uncertain',
+            error='Model yanıtı güvenle kaydedilemedi. Dış hizmet çağrılmış olabilir; aynı istek yeniden başlatılmadı.'
+        WHERE request_id=? AND state='pending'""",(request_id,))
 
 
 def complete(db,claim,answer):
