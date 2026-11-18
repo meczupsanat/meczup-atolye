@@ -96,7 +96,7 @@ STUDIO_GET.add('/api/muzik-istek')
 STUDIO_GET.add('/api/firsat-kampanya')
 STUDIO_GET.add('/api/ajan-uzmanlasma')
 STUDIO_GET.add('/api/ajan-becerileri')
-STUDIO_GET.update(('/api/rehber-durum','/api/esin-atlasi','/api/gelisim-kayitlari','/api/meczup-sohbet','/api/meczup-planlar','/api/meczup-plan-rapor'))
+STUDIO_GET.update(('/api/rehber-durum','/api/esin-atlasi','/api/gelisim-kayitlari','/api/meczup-sohbet','/api/meczup-sohbet-durum','/api/meczup-planlar','/api/meczup-plan-rapor'))
 STUDIO_POST.add('/api/ajan-beceri-karar')
 STUDIO_POST.update(('/api/ajan-beceri-oner', '/api/ajan-beceri-onay'))
 STUDIO_POST.update(('/api/meczup-kisisel-profil','/api/esin-kaynak', '/api/esin-fikir', '/api/esin-karar','/api/gelisim-notu'))
@@ -881,6 +881,8 @@ class Handler(BaseHTTPRequestHandler):
                 return meczup_plans.listing(db,query)
             if path == '/api/meczup-plan-rapor':
                 return meczup_plan_report.listing(db,query)
+            if path == '/api/meczup-sohbet-durum':
+                return meczup_dialogue.status(db,studio.field(query,'request_id',32))
             if path == '/api/meczup-sohbet':
                 return {**meczup_dialogue.listing(db), 'gemini':bool(API_KEY),
                         'models':gemini_model_options(), 'priced_models':list(model_usage.RATES)}
@@ -1276,14 +1278,22 @@ class Handler(BaseHTTPRequestHandler):
                 db.execute('BEGIN IMMEDIATE')
                 claim=meczup_dialogue.claim(db,data,TOKEN,model)
             if claim['existing']:
-                return {'id':claim['existing'],'replayed':True,'created_task':False}
-            if mode=='gemini':
-                answer=ask_gemini(model,claim['context']['prompt'],purpose='Meczup serbest sohbet')
-            else:
-                answer=meczup_dialogue.local_note(claim)
-            with database() as db:
-                db.execute('BEGIN IMMEDIATE')
-                return meczup_dialogue.complete(db,claim,answer)
+                return claim['existing']
+            try:
+                if mode=='gemini':
+                    answer=ask_gemini(model,claim['context']['prompt'],purpose='Meczup serbest sohbet')
+                else:
+                    answer=meczup_dialogue.local_note(claim)
+                with database() as db:
+                    db.execute('BEGIN IMMEDIATE')
+                    return meczup_dialogue.complete(db,claim,answer)
+            except Exception:
+                # A network timeout or server failure is NOT proof that the
+                # provider did not charge. Never transparently repeat it.
+                with database() as db:
+                    db.execute('BEGIN IMMEDIATE')
+                    meczup_dialogue.mark_uncertain(db,claim['request_id'])
+                raise
         if path in ('/api/sohbet-onizle', '/api/sohbet'):
             if path == '/api/sohbet' and data.get('mode') == 'gemini':
                 return paid_requests.run(database, data, 'Sohbet', lambda: self.conversation(data))
