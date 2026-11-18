@@ -9,3 +9,6 @@
 **Maliyet/sınır:** Ek model çağrısı açık onaylıdır. Bütçe sınırı aşılırsa mevcut model koruması görevi durdurur. Başarılı dış çağrı sonrasında cihazın kapanması gibi sonuç bilinmeyen durumlarda yeniden deneme ek ücret riski taşıyabilir; kullanıcıya hatayı göster ve ayrı onay olmadan yeniden deneme yapma. Araç kullanımı, otomatik yayın, gerçek medyayı analiz ve kurum dışına özel dosya gönderimi bu özellik değildir.
 
 **Kabul ve kanıt:** CI, derleme, model gerçek yanıtı, Android ve kullanıcı kabulü ayrı delille doğrulanır. Bu kayıt bir kaynak adayıdır; **imzalı APK, MatePad, gerçek maliyet/yanıt testi ve Codex bağımsız denetimi henüz YOK**. PR zinciri #19 → #21 → #23 → #24 → #27 → #28 → GEL-010.
+
+## Kod doğrulama kanıtı
+Kaynak SHA `3077cb70c277aa59a3a0d9c65a61529f23524b80`: [210/210 Python, JS ve proje koruma testi](https://github.com/meczupsanat/meczup-atolye/actions/runs/44365469322) BAŞARILI; [imzasız 0.71 Android build](https://github.com/meczupsanat/meczup-atolye/actions/runs/44365409984) BAŞARILI (artefakt `meczup-071-room-ai-review-candidate-unsigned`). Gerçek Gemini cevap kalitesi, ücret, MatePad ve yaratıcı eser kabulü **henüz doğrulanmadı**. Bağımsız Codex incelemesi bekliyor.
