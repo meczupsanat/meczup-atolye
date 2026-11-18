@@ -495,12 +495,20 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
       settings.open = true;
       writeMemory(null, turn.id, turn.replies.map(reply => reply.text).join('\n\n'), 'Karar');
     }),
-      studioButton('Göreve dönüştür', () => {
+      studioButton('Seçili cümleyi veya konuşmayı talimat taslağına al', () => {
         const specialist = agent || (room === 'marketing' ? 'Kampanya Stratejisti' : '');
-        setTaskTarget(activeAgents.has(specialist) ? agentTaskRole(specialist) : '', specialist);
+        if (agent) setTaskTarget(activeAgents.has(specialist) ? agentTaskRole(specialist) : '', specialist);
+        else {
+          setTaskTarget('');
+          taskRoom = room;
+          byId('target-agent').hidden = false;
+          byId('target-agent-name').textContent = roomNames[room] + ' · oda ajanı seçecek';
+        }
         byId('task-work').value = scope.work;
-        byId('title').value = works.find(work => work.id === scope.work).title.slice(0, 90);
-        byId('brief').value = (turn.message + '\n\n' + turn.replies.map(reply => reply.agent + ': ' + reply.text).join('\n\n')).slice(0, 4000);
+        const whole = (turn.message + '\n\n' + turn.replies.map(reply => reply.agent + ': ' + reply.text).join('\n\n')).slice(0, 4000);
+        const selected = chosenTextFrom(card, whole);
+        byId('title').value = selected.split('\n')[0].slice(0, 90);
+        byId('brief').value = selected;
         showComposer(true);
       }));
     if (room === 'social' || room === 'marketing') actions.append(studioButton('Yayın taslağına al', () => showPublication({
