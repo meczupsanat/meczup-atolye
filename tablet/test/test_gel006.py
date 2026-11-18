@@ -85,6 +85,19 @@ class MeczupDialogueTest(unittest.TestCase):
         self.assertNotIn('Eşik',preview['prompt'])
         self.assertNotIn('Esin Tasarı',preview['prompt'])
 
+    def test_shared_meczup_context_excludes_private_room_agent_notes(self):
+        self.api('/api/hafiza',{'work':self.tasari,'room':'Tasarı',
+          'agent':'Araştırmacı','kind':'Ajan notu',
+          'note':'Yalnız Araştırmacı oda klasöründe görülecek özel taslak.'})
+        self.api('/api/hafiza',{'work':self.tasari,'room':'Tasarı',
+          'agent':'','kind':'Karar',
+          'note':'Atölye çapında ortak karar: özgün eser kullan.'})
+        data=self.chat('Hangi ortak kararımız var?',19,'gemini',True)
+        with patch.object(atolye,'gemini_model',return_value='gemini-test'):
+            review=self.api('/api/meczup-sohbet-onizle',data)
+        self.assertIn('Atölye çapında ortak karar',review['prompt'])
+        self.assertNotIn('Yalnız Araştırmacı oda klasöründe',review['prompt'])
+
     def test_replay_and_mutation_are_idempotent(self):
         self.api('/api/meczup-sohbet',self.chat('merhaba',3))
         self.reject('/api/meczup-sohbet',self.chat('başka mesaj',3))
