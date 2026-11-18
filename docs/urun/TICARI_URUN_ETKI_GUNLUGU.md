@@ -48,3 +48,9 @@ Bugün çalıştırdığımız ürün **kişisel Meczup Atölye'dir**. Her yeni 
 - **Ticari esin hipotezi:** Başka üreticiler için kişiye uygun oda tercihleri, doğrulanabilir araştırma kartları ve sürümlü beceriler değerli olabilir. Bu bir müşteri/gelir kanıtı değildir.
 - **Ticari ihtiyaç ve engel:** Çok kullanıcı/tenant izolasyonu, yetkilendirme, lisans/telif, dış model maliyeti, zararlı skill güvenliği ve veri saklama ilkeleri ayrı çalışılmalı.
 - **Ticari kod:** **YOK.** Web SaaS, hesap/abonelik/ödeme ve pazar pilotu yapılmadı.
+
+### 2026-11-18 — kişisel ile ticari sınırın kesin ayrılması (ADR-017)
+- **Kullanıcı düzeltmesi:** Tanışma soruları, ihtiyaçtan oda taslağı/kurulumu **yalnız gelecekteki ticari ürün** fikridir; kişisel sürüme yanlış taşınan prototipten çıkarıldı.
+- **Kişisel gerçek kod:** Meczup zaten var; yerel kayıtlı eser, görev, hafıza ve kararları görür. Kullanıcı onaylı çalışma ilkeleri sürümlenir; harici modele paylaşım ayrı önizleme/onaylıdır.
+- **Ticari hipotez:** İlk karşılama ve oda oluşturma akışı bu belgede tasarım olarak kalır; ticari yazılım/hesap/kullanıcı onboarding'i **kodlanmadı**.
+- **Koruma:** Ticari fikri kişisel iş akışına dayatma; `GEL-003` ancak ayrı kullanıcı izni sonrası başlayabilir.
