@@ -169,10 +169,10 @@ function button(label, action) {
   return node;
 }
 
-async function decision(task, action, node, feedback = '', consent = false, after = null) {
+async function decision(task, action, node, feedback = '', consent = false, after = null, roomReviewConsent = false) {
   node.disabled = true;
   try {
-    await api('/api/karar', {id: task.id, action, feedback, consent});
+    await api('/api/karar', {id: task.id, action, feedback, consent, room_review_consent:roomReviewConsent});
     notify(action === 'approve' ? 'Öneri onaylandı.' : 'Yeni çalışma kuyruğa alındı.');
     await refresh();
     if (after) await after();
@@ -198,7 +198,9 @@ function revision(task, action, target, after = null) {
   if (task.mode === 'gemini') {
     check.type = 'checkbox';
     const label = element('label');
-    label.append(check, document.createTextNode(' Önceki talimatın ve varsa bu düzeltme metninin Gemini’ye gönderilmesine izin veriyorum.'));
+    label.append(check, document.createTextNode(task.room_review
+      ? ' Önceki talimatın ve varsa düzeltmenin Gemini’ye gönderilmesine, ayrıca gerekli olursa bu görevin oda denetimi için yeni ücretli çağrı yapılmasına izin veriyorum.'
+      : ' Önceki talimatın ve varsa bu düzeltme metninin Gemini’ye gönderilmesine izin veriyorum.'));
     box.append(label);
   }
   box.append(button('Yeni çalışmayı başlat', event => {
@@ -210,7 +212,8 @@ function revision(task, action, target, after = null) {
       notify('Gönderim iznini işaretle.', true);
       return;
     }
-    decision(task, action, event.currentTarget, textarea.value.trim(), check.checked, after);
+    decision(task, action, event.currentTarget, textarea.value.trim(), check.checked, after,
+      Boolean(task.room_review && check.checked));
   }));
   target.append(box);
   if (action === 'revise') textarea.focus();
