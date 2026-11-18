@@ -3,7 +3,7 @@
 Bu klasör **her kaynak/cihaz sürümüne ait doğrulanabilir geçmişi** saklar. Bir öncekinin üzerine yazılmaz. Her kayıt bir sürümün teknik kaynak ve gerçek kabul kanıtını birlikte taşır.
 
 ## Şu anda
-- **En güncel ayrı dal kaynak adayı:** [0.69-test.1 · Gerçek opsiyonel oda denetimi](0.69-test.1.md), `feature/GEL-008-gercek-oda-denetimi-069`. CI ve imzasız Android, Codex, cihaz ve canlı hesap kabulü ayrı izlenir; **main ve kurulu 0.64 korunur**.
+- **En güncel ayrı dal kaynak adayı:** [0.69-test.1 · Gerçek opsiyonel oda denetimi](0.69-test.1.md), `feature/GEL-008-gercek-oda-denetimi-069`. 203 Python testi ve imzasız Android build kaynak SHA `d615c913842a` için geçti; Codex, cihaz ve canlı hesap kabulü ayrı izlenir; **main ve kurulu 0.64 korunur**.
 
 - **En güncel ayrı dal kaynak adayı:** [0.68-test.1 · Oda yetkisi ve doğru görev yeniden denemesi](0.68-test.1.md), `feature/GEL-007-gorev-yonlendirme-ve-yeniden-deneme-068`. 196 Python testi, JS ve imzasız Android build kaynak SHA `499ff182450f` için başarılı; **Codex, imza ve cihaz kabulü yapılmadı, main ve kurulu 0.64 değişmedi**.
 
