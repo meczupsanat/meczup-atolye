@@ -1,4 +1,4 @@
-# GEL-005 — Kişisel Rehber + Esin Atlası + Gelişim izleme / 0.66-test.1
+# GEL-005 — Kişisel Meczup hafızası + Esin Atlası + Gelişim izleme / 0.66-test.1
 
 **Kullanıcı talebi:** 18 Kasım 2026 tarihinde 11 sayfalık Word dökümüne alınan önceki eksik işler denetimini GitHub'da kaybetmeden saklamak ve uygulanabilir eksikleri **yeni sürümde, ayrı dalda kodlamak**. Bu belge kişisel kullanıcı dökümünün geliştirme karşılığıdır; **orijinal Word dosyası GitHub'a kopyalanmadı**. Bölüm başlıkları ve içerik korunarak ayrı işlere ayrıldı.
 
@@ -8,6 +8,9 @@
 **Statü:** **KOD ADAYI; gerçek cihaz kabulü yok, imzalı APK yok, main değişmedi.**  
 **Sürüm stratejisi:** 0.65-test.1 önceki beceri taslağı olarak kalır. 0.66-test.1 yalnız bu dalda **beceri + Rehber + Esin Atlası + gelişim kayıtlarını** bütünleştiren yeni adaydır. Önce planlanan `GEL-002 / 0.65` kapsamını bu şekilde 0.66'da uygulama kararı, henüz tek fiziksel teslim veya main'e merge anlamına gelmez; Codex sürüm farkını ayrıca denetler.
 
+## Ürün sınırı düzeltmesi (ADR-017)
+Kullanıcı **ticari sürümün ilk tanışma + ihtiyaçtan oda oluşturma fikrini** kişisel Atölye'ye taşımayı reddetti. Bu kod dalından üç soruluk onboarding ve `rehber-taslak/karar/sohbet` API'leri kaldırıldı. Kişisel Meczup var olan işlerini gösterir; kullanıcı yalnız kişisel çalışma ilkelerini onaylar. Ayrıntı [karar günlüğü](../KARAR_GUNLUGU.md). Eski GEL-002 metni tarihsel taslak olarak durur; uygulanacak kişisel gereksinim değildir.
+
 ## Word dökümünün sekiz bölümü — birebir kapsam takibi
 
 ### 1) Geride kalan dört ana açık iş / sürüm çakışması
@@ -15,7 +18,7 @@
 | Kaynak | Bugün kanıtlı durum | GEL-005 işlemi |
 |---|---|---|
 | GEL-001 / 0.64 Eşik, telefon, kitap, yedek kabulü | 0.64 imzalı ve kurulmuş; gerçek kabul açık | **AÇIK / P0**; yeni paket bu kabulleri geçmiş sayamaz |
-| GEL-002 kişisel Rehber | Önce yalnız teknik tasarım ve `feature/GEL-002-kisisel-rehber-065` dalı (main ile aynı) | `guide_workspace.py`, owner-only API, kalıcı ve sürümlü yerel profil, opt-in öneri, düzenle/onay/sonra/reddet, kullanıcının göründüğü ad, katalogdaki gerçek odalar. Var olan eser ve izinler değişmez. |
+| GEL-002 kişisel Rehber | Önce yalnız teknik tasarım ve `feature/GEL-002-kisisel-rehber-065` dalı (main ile aynı) | **18 Kasım kullanıcı düzeltmesi:** ticari tanışma/oda oluşturma çıkarıldı. `guide_workspace.py` mevcut yerel eser, görev, hafıza ve karar izlerini gösterir; yalnız kullanıcı onaylı kişisel ilkeleri sürümler. Oda oluşturmaz veya eser erişimini değiştirmez. |
 | Esin Atlası | PR #17 yalnız araştırma; 30+ aday kaynak ve doğrulanamamış video | `inspiration_atlas.py`: Tasarı/Araştırmacı kapsamlı kaynak/atom/karar; **bu aşamada otomatik kaynak tarayıcı yok** |
 | GEL-004 skills devamı | PR #19: talimat becerisi, izin ve sürüm kod adayı | 0.66 miras alır; gerçek araç yürütme, auto-skill, kalite kıyas, güvenilmeyen kod kurma **ayrı eksikler** |
 | 0.65 sürüm ismi çakışması | GEL-002 planı ve GEL-004 kodu aynı sürümü hedefliyor | 0.65 skills PR #19, 0.66 birleşik GEL-005 adayı; hiçbirini tamamlanmış cihaz sürümü sayma |
@@ -56,10 +59,10 @@ Kaynak dökümünün sırası: 0.65 kapsamı netleştirme, Codex PR #19 bağıms
 
 ## Kodlanan gerçek davranışlar / API
 
-- `tablet/sunucu/guide_workspace.py`: `guide_profile_versions`, `guide_proposals`, `guide_decisions`. `GET /api/rehber-durum`, `POST /api/rehber-taslak`, `POST /api/rehber-karar`. Mevcut Meczup'un kişisel görüşü, **ikinci koordinatör değil**; isteğe bağlı yerel kelime ipuçları, gerçek oda kataloğu, yeniden adlandırma/oda düzeltme, sürüm/istek tekilleştirme, reddetme/erteleme. Onay hiçbir eserin `works.rooms` kaydını değiştirmez.
+- `tablet/sunucu/guide_workspace.py`: `meczup_personal_versions`, `meczup_personal_events`; `GET /api/rehber-durum` yerel eserler, hafıza, uzman işleri ve açık Meczup görevlerini okur. `POST /api/meczup-kisisel-profil` yalnız kullanıcının onayladığı amaç/çalışma ilkeleri/öncelikler/sınırları sürümlü kaydeder. **Üç soruluk tanışma, ihtiyaçtan oda taslağı ve oda oluşturma YOK**; bunlar gelecekteki ticari ürün düşüncesine aittir. Kişisel bağlam modelde kullanılacaksa sohbet/görev önizlemesi ve ayrı onay gerektirir.
 - `tablet/sunucu/inspiration_atlas.py`: `inspiration_sources`, `inspiration_atoms`, `inspiration_decisions`. `GET /api/esin-atlasi?work=...`; `POST /api/esin-kaynak`, `POST /api/esin-fikir`, `POST /api/esin-karar`. Veri kullanıcı kaynaklı, çalıştırılabilir komut değil, HTTPS adresleri bile hiç açılmaz. Kullanıcı kendi gördüğünü belirtir.
 - `tablet/sunucu/development_register.py`: `development_register`, `development_evidence`. `GET /api/gelisim-kayitlari`, `POST /api/gelisim-notu`. Hiçbir gelişme notu geçmiş otomatik test/cihaz kanıtını artırmaz.
-- `tablet/sunucu/web/gel005.js`: Mevcut Meczup masasının **Rehber / Esin Atlası / Gelişim** pencereleri. Yeni oda veya bağımsız ajan eklemez.
+- `tablet/sunucu/web/gel005.js`: Mevcut Meczup masasının **Meczup'un Hafızası / Esin Atlası / Gelişim** pencereleri. Yeni oda veya bağımsız ajan eklemez.
 - `tablet/sunucu/atolye.py`: yalnız **ana cihazın yetkili** `STUDIO_GET/POST` yolları; telefona veri/izin açmaz.
 - `tablet/test/test_gel005.py`: yerel HTTP gerçek handler testleri, izin, sürüm çakışması, atomik esin/tekrar, kullanıcı teyidi, başka eserde izolasyon, yeni tabloların ZIP yedeğinde geri gelmesi, yetkisiz endpoint retleri.
 
