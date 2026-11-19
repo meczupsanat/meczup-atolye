@@ -1162,7 +1162,19 @@ class Handler(BaseHTTPRequestHandler):
                 if current['work'] != work:
                     raise ValueError('Hedef bu esere ait değil.')
                 if action == 'plan':
-                    return {'steps': autonomous_steps.plan(db, identity, data.get('steps'))}
+                    requested_steps = data.get('steps')
+                    if not isinstance(requested_steps, list) or not 1 <= len(requested_steps) <= 20:
+                        raise ValueError('Hedef planı 1 ile 20 adım içermeli.')
+                    for planned_step in requested_steps:
+                        if not isinstance(planned_step, dict):
+                            raise ValueError('Geçersiz hedef adımı.')
+                        step_work, step_room, step_agent = studio.scope(db, {
+                            'work': work, 'room': planned_step.get('room'),
+                            'agent': planned_step.get('agent')})
+                        if (step_work, step_room, step_agent) != (
+                                work, planned_step.get('room'), planned_step.get('agent')):
+                            raise ValueError('Hedef adımı geçerli bir oda ve ajan seçmeli.')
+                    return {'steps': autonomous_steps.plan(db, identity, requested_steps)}
                 if action == 'create_step_job':
                     position = data.get('position')
                     next_step = autonomous_steps.next_action(db, identity)
