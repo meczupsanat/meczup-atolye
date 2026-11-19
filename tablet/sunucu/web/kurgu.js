@@ -78,22 +78,64 @@ async function kurguPreview(report,panel,sourceRun,workId) {
   const box=element('section','','kurgu-preview'),canvas=studioControl('canvas',{width:320,height:180});
   canvas.style.maxWidth='100%';const audio=studioControl('audio',{controls:true,src:url,preload:'metadata'});audio.style.maxWidth='100%';
   const note=element('p'),buttons=element('div'),ctx=canvas.getContext('2d');
+  let captionOverlay=null;
   const draw=(position=audio.currentTime)=>{const ms=position*1000,s=report.segments.find(s=>s.output_in_ms<=ms&&ms<s.output_out_ms);
     canvas.dataset.speaker=s?s.speaker:'pause';ctx.fillStyle=s?({A:'#264653',B:'#49345b',C:'#496047'}[s.speaker]):'#1a222c';ctx.fillRect(0,0,320,180);
     ctx.fillStyle='#fff';ctx.font='22px sans-serif';ctx.fillText(s?'Konuşmacı '+s.speaker:'Planlı duraklama / bitiş',12,60);
     ctx.font='14px sans-serif';ctx.fillText(s?s.name.slice(0,35):'',12,92);ctx.fillText((ms/1000).toFixed(2)+' sn',12,125);
-    note.textContent=s?s.reason:'Planlı duraklama / bitiş';};
+    note.textContent=s?s.reason:'Planlı duraklama / bitiş';
+    if(captionOverlay)kurguCaptionFrame(ctx,canvas,position,captionOverlay);
+  };
   for(const s of report.segments)buttons.append(studioButton(s.speaker+' · '+(s.output_in_ms/1000).toFixed(2)+' sn',async()=>{audio.currentTime=s.output_in_ms/1000;draw();await audio.play();}));
   audio.addEventListener('timeupdate',draw);audio.addEventListener('seeked',draw);
   box.append(element('p','320×180 konuşmacı kartları · sesli kaba kurgu'),canvas,audio,buttons,note);
   const exportPanel=companyDetails('KURGU-04 · Yerel WebM video denemesi · gerçek ses');
   exportPanel.append(element('p',
     'Kayıt yalnız bu cihazın WebView video kodlayıcısıyla gerçekleşir. 320×180 konuşmacı kartları + onaylı WAV kaba kurgu sesi birleştirilir. '+
-    'MP4, anime, altyazı, nihai film veya doğrulanmış senkron sonucu DEĞİLDİR. Dış servis, ücret, yayın ve otomatik eser teslimi YOK.'));
+    'KURGU-07 isteğe bağlı insan doğrulamalı SRT zamanlarını gerçek video karelerine yakabilir; metin/ses eşleşmesini ASR doğrulamaz. '+
+    'MP4, anime, nihai film veya doğrulanmış senkron sonucu DEĞİLDİR. Dış servis, ücret, yayın ve otomatik eser teslimi YOK.'));
   const exportStatus=element('p','', 'studio-status');
   exportStatus.setAttribute('role','status');
   const downloads=element('div','','studio-record');
   let activeRecording=null;
+  const captions=companyDetails('KURGU-07 · Gerçek videoya zaman kodlu altyazı işle · isteğe bağlı');
+  captions.append(element('p','KURGU-02 yalnız seçtiğin tek WAV dosyasını zamanlar. '+
+    'Üç konuşmacılı KURGU-03 kaba kurgusuna aktarılacak metnin zamanlarını bizzat sesin son sırasına göre düzenleyip dinleyerek kontrol et. '+
+    'SRT sahte otomatik döküm değil; video karelerine kalıcı yazılır ve ayrı kaynak SHA-256 ile kaydedilir.'));
+  const captionFile=studioControl('input',{type:'file',accept:'.srt'});
+  const captionUse=studioControl('input',{type:'checkbox',checked:false});
+  const captionConsent=studioControl('input',{type:'checkbox',checked:false});
+  const captionStatus=element('p','Altyazı kullanılmayacak; mevcut sesli WebM üretimi aynen çalışır.');
+  captionStatus.setAttribute('role','status');
+  let validatedSrt=null;
+  const clearCaptions=()=>{
+    validatedSrt=null;
+    captionOverlay=null;
+    if(activeRecording)activeRecording.abort();
+    captionStatus.textContent='SRT/metin veya tercih değişti. Altyazı kullanacaksan dosyayı yeniden kontrol et.';
+    draw();
+  };
+  for(const input of [captionFile,captionUse,captionConsent])
+    input.addEventListener('change',clearCaptions);
+  const checkCaptions=studioButton('SRT sürelerini denetle ve ilk altyazıyı önizle',async()=>{
+    if(!captionUse.checked||!captionConsent.checked)
+      throw new Error('Altyazı kullanma ve son KURGU-03 sesli kurgusuna göre doğrulama kutularını seç.');
+    const source=captionFile.files[0];
+    const loaded=await kurguLoadHumanSrt(source,report.timeline.duration_ms);
+    if(!box.isConnected)throw new Error('Önizleme penceresi kapandı.');
+    validatedSrt={...loaded,file:source};
+    captionOverlay=loaded.cues;
+    draw((loaded.first_ms+Math.min(loaded.last_ms,loaded.first_ms+500))/2000);
+    captionOverlay=null;
+    captionStatus.textContent=loaded.cues.length+' SRT satırı, '+loaded.bytes+
+      ' UTF-8 bayt · SHA-256 '+loaded.sha256+
+      '. Yalnız zaman aralığı biçimi kontrol edildi; sesle gerçek uyumunu insan gözlemi doğrular.';
+  });
+  captions.append(studioField('Son üç konuşmacılı kurgunun zamanlarına uyarladığım SRT',captionFile),
+    studioField('Bu SRT metnini gerçek WebM görüntüsüne işle',captionUse),
+    studioField('Metin ve zamanları son sesli kurguyu dinleyerek doğruladım',captionConsent),
+    checkCaptions,captionStatus);
+  exportPanel.append(captions);
   if (!kurguWebmAvailable(canvas)) {
     exportPanel.append(element('p',
       'Bu WebView gerçek WebM video+ses kaydını desteklemiyor. Ses WAV/JSON çıktıları korunur; boş veya sahte video oluşturulmadı.'));
@@ -104,12 +146,19 @@ async function kurguPreview(report,panel,sourceRun,workId) {
     cancelRecording.hidden=true;
     const makeVideo=studioButton('Yerelde gerçek WebM video kaydet · 320×180',async()=>{
       if(activeRecording)throw new Error('Önce çalışan kaydı tamamla veya iptal et.');
+      const burned=captionUse.checked?validatedSrt:null;
+      if(captionUse.checked&&
+         (!burned||!captionConsent.checked||burned.file!==captionFile.files[0]))
+        throw new Error('SRT dosyasını ve son sesli kurgu zamanlarını önce ayrı kontrol et.');
       audio.pause();
       const control=new AbortController();
       activeRecording=control;
       cancelRecording.hidden=false;
       downloads.replaceChildren();
-      exportStatus.textContent='Kaynak WAV ve konuşmacı kartları yerelde WebM dosyasına işleniyor…';
+      captionOverlay=burned?burned.cues:null;
+      exportStatus.textContent=burned?
+        'Kaynak WAV, konuşmacı kartları ve insan doğrulamalı SRT gerçek WebM karelerine işleniyor…':
+        'Kaynak WAV ve konuşmacı kartları yerelde WebM dosyasına işleniyor…';
       try {
         const encoded=await kurguRecordLocalWebm(canvas,url,draw,(seconds,duration)=>{
           exportStatus.textContent='Yerel video kodlanıyor · '+seconds.toFixed(1)+
@@ -129,19 +178,33 @@ async function kurguPreview(report,panel,sourceRun,workId) {
             Object.entries(report.sources||{}).map(([speaker,source])=>[speaker,source.sha256])),
           timeline_pcm_sha256:report.checks?.pcm_sha256||'',
           duration_ms:report.timeline?.duration_ms||null,
-          limitations:'320×180 konuşmacı kartları + kaynak WAV. Ses/görüntü senkronu cihazda insan gözü/kulağıyla kontrol edilmeli. Kayıt otomatik esere eklenmedi; ayrı kullanıcı onayıyla kaynak izi doğrulanarak esere kaydedilebilir. Henüz onaylanmadı veya yayımlanmadı.'
+          captions:burned?{
+            kind:'human-verified-final-mix-srt-burned',sha256:burned.sha256,
+            bytes:burned.bytes,cue_count:burned.cues.length,
+            first_ms:burned.first_ms,last_ms:burned.last_ms,
+            final_mix_timing_confirmed:true,automatic_asr:false,
+            alignment_verified_by_machine:false
+          }:null,
+          limitations:'320×180 konuşmacı kartları + kaynak WAV; isteğe bağlı gerçekten karelere yazılmış insan SRT. Altyazı/konuşma eşleşmesi ve görüntü/ses senkronu cihazda insan gözü/kulağıyla kontrol edilmeli. Kayıt otomatik esere eklenmedi; ayrı onayla kaynak izi doğrulanabilir. Henüz onaylanmadı veya yayımlanmadı.'
         };
         const archiveRequest={request_id:newRequestId()};
         const namedWebm=new File([encoded.blob],
-          'KURGU-04-'+sourceRun.slice(0,8)+'-konusmaci-kartlari.webm',
+          (burned?'KURGU-07-':'KURGU-04-')+sourceRun.slice(0,8)+
+            (burned?'-altyazili-konusmaci-kartlari.webm':'-konusmaci-kartlari.webm'),
           {type:'video/webm'});
+        const namedSrt=burned?new File([new TextEncoder().encode(burned.raw)],
+          'KURGU-07-'+sourceRun.slice(0,8)+'-insan-dogrulanmis.srt',
+          {type:'application/x-subrip'}):null;
         const archival=element('div','','studio-record');
         const archiveAction=studioButton('Bu gerçek WebM videoyu eserin taslaklarına kaydet',async()=>{
           if(!workId||!sourceRun)throw new Error('KURGU-03 eseri ve kaynak kaydı gerekli.');
           exportStatus.textContent='Gerçek WebM dosyası aynı esere yerel olarak aktarılıyor…';
           const uploaded=await uploadWorkAsset(workId,namedWebm);
+          const captionUploaded=namedSrt?await uploadWorkAsset(workId,namedSrt):null;
           const payload={work:workId,source_run:sourceRun,asset:uploaded.id,
-            request_id:archiveRequest.request_id};
+            request_id:archiveRequest.request_id,
+            ...(captionUploaded?{caption_asset:captionUploaded.id,
+              caption_sha256:burned.sha256,caption_confirmed:true}:{})};
           const verified=await api('/api/kurgu-webm-onizle',payload);
           const consent=studioControl('input',{type:'checkbox',checked:false});
           const approve=studioButton('Kaynak özetiyle esere bağlamayı ayrıca onayla',async()=>{
@@ -151,6 +214,10 @@ async function kurguPreview(report,panel,sourceRun,workId) {
             archival.replaceChildren(
               element('strong',saved.replayed?'Önceki kaynak kaydı bulundu':'Kaynak izi kaydedildi · taslak'),
               element('p','WebM dosyası '+saved.manifest.video.bytes+' bayt · SHA-256 '+saved.manifest.video.sha256),
+              element('p',saved.manifest.caption?
+                'Altyazı SRT kaynağı SHA-256 '+saved.manifest.caption.sha256+
+                ' · '+saved.manifest.caption.cue_count+' zaman kodu · insan dinleme kontrolü bekliyor.':
+                'Altyazı kullanılmadı.'),
               element('p','Bağımsız video/ses incelemesi bekleniyor. Bu yalnız bir taslak dosyasıdır.'),
               studioButton('Eserdeki WebM dosyasını indir',()=>
                 downloadWorkAsset(saved.asset,saved.manifest.video.name)),
@@ -171,6 +238,10 @@ async function kurguPreview(report,panel,sourceRun,workId) {
             element('p','KURGU-03 ses kaynağı SHA-256: '+verified.source.wav.sha256),
             element('p','A/B/C onaylı sürüm ve dosya doğrulaması: '+Object.entries(verified.source.speakers)
               .map(([speaker,source])=>speaker+' v'+source.version).join(' · ')),
+            element('p',verified.caption?
+              'Ayrı SRT · '+verified.caption.cue_count+' konuşma aralığı · SHA-256 '+
+              verified.caption.sha256+' · yalnız biçim ve kaynak doğrulandı.':
+              'Bu videoda işlenmiş altyazı yok.'),
             element('p',verified.notice),
             studioField('Bu dosyanın yalnız taslak olarak esere bağlanmasını onaylıyorum',consent),
             approve,cancel);
@@ -178,15 +249,17 @@ async function kurguPreview(report,panel,sourceRun,workId) {
         });
         downloads.replaceChildren(
           studioButton('Gerçek WebM video dosyasını indir',()=>
-            downloadBlob(encoded.blob,'KURGU-04-konusmaci-kartlari.webm')),
+            downloadBlob(encoded.blob,namedWebm.name)),
           studioButton('Kaynak ve kodlama manifestini JSON indir',()=>
             downloadBlob(new Blob([JSON.stringify(manifest,null,2)],
               {type:'application/json'}),'KURGU-04-yerel-webm-kanit.json')),
           archiveAction,archival,
           element('p','WebM hazır: '+(encoded.bytes/1024/1024).toFixed(2)+
-            ' MB. Önce izle/dinle; istersen yalnız dosyayı indir, istersen ayrı onayla eser taslağına bağla.'));
+            ' MB'+(burned?' · '+burned.cues.length+' gerçek kare üstü SRT altyazı':' · altyazısız')+
+            '. Önce izle/dinle; yalnız indirmeyi veya ayrı onayla eser taslağına bağlamayı seçebilirsin.'));
         exportStatus.textContent='Video ve kaynak ses kodlandı; dosya henüz esere teslim edilmedi.';
       } finally {
+        captionOverlay=null;
         activeRecording=null;
         cancelRecording.hidden=true;
         draw();
