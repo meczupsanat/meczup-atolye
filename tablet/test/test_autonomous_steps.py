@@ -18,6 +18,24 @@ class StepTests(unittest.TestCase):
                      acceptance=["Scene list"], duration_seconds=3600,
                      permissions=["local_draft"])
 
+    def test_user_cannot_forge_delivery_marker_or_repeat_step_evidence(self):
+        steps.plan(self.db, "g1", [{"title":"Draft","room":"Metin","agent":"Yazar"}])
+        goals.transition(self.db, "g1", "start")
+        self.db.execute("INSERT INTO company_jobs VALUES (?,?,?,?,?)",
+                        ("j1", "esik", "Metin", "Yazar", "Onaylandı"))
+        steps.link_job(self.db, "g1", 0, "j1")
+        self.db.execute("INSERT INTO company_deliveries VALUES (?,?)", ("j1", 2))
+        for evidence in (["approved_delivery:j1:v2"],
+                         ["file:one", " file:one "],
+                         ["file:one", "approved_delivery:j1:v999"]):
+            with self.subTest(evidence=evidence):
+                with self.assertRaises(ValueError):
+                    steps.complete(self.db, "g1", 0, evidence)
+        self.assertEqual(steps.list_steps(self.db, "g1")[0]["status"], "assigned")
+        result = steps.complete(self.db, "g1", 0, [" file:one "])
+        self.assertEqual(result[0]["evidence"],
+                         ["file:one", "approved_delivery:j1:v2"])
+
     def test_rejected_job_cannot_be_linked(self):
         steps.plan(self.db, "g1", [{"title":"Draft","room":"Metin","agent":"Yazar"}])
         goals.transition(self.db, "g1", "start")
