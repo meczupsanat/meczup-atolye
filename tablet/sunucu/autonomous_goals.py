@@ -6,6 +6,9 @@ from datetime import datetime, timedelta, timezone
 STATES = ("planned", "running", "paused", "awaiting_approval", "completed", "cancelled", "expired")
 BLOCKED_ACTIONS = frozenset(("publish", "spend", "external_message", "external_transfer",
                              "account_change", "irreversible"))
+# Only implemented, locally scoped operations may enter a goal contract.
+# New capabilities require an explicit server-side review before being added.
+ALLOWED_OPERATIONS = frozenset(("local_draft",))
 
 
 def initialize(db):
@@ -38,7 +41,7 @@ def create(db, *, request_id, work, goal, acceptance, duration_seconds,
     if type(budget_cents) is not int or not 0 <= budget_cents <= 100_000_000:
         raise ValueError("Invalid budget")
     if not isinstance(permissions, (list, tuple)) or len(permissions) > 50 or any(
-            not isinstance(x, str) or not x or len(x) > 100 or x in BLOCKED_ACTIONS for x in permissions):
+            not isinstance(x, str) or x not in ALLOWED_OPERATIONS for x in permissions):
         raise ValueError("Sensitive actions require separate approval")
     if len(set(permissions)) != len(permissions):
         raise ValueError("Duplicate permissions")
@@ -191,4 +194,4 @@ def may_execute(db, request_id, operation, *, approved=False):
         return False
     if operation in BLOCKED_ACTIONS:
         return False  # A separate server-side, action-scoped approval gate is required.
-    return operation in goal["permissions"]
+    return operation in ALLOWED_OPERATIONS and operation in goal["permissions"]
