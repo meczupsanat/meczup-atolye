@@ -207,9 +207,11 @@ function memoryEntry(item) {
 
 const chatDrafts = new Map();
 const instructionSelections = new Map();
-function selectedInstructionText(card, fallback) {
+function selectedInstructionText(sourceNode, fallback) {
   const selection = window.getSelection();
-  if (!selection || selection.isCollapsed || !card.contains(selection.anchorNode) || !card.contains(selection.focusNode)) return fallback;
+  if (!selection || selection.isCollapsed) return fallback;
+  // Never capture text from a different message, reply or action menu.
+  if (!sourceNode.contains(selection.anchorNode) || !sourceNode.contains(selection.focusNode)) return fallback;
   const text = selection.toString().trim();
   return text && fallback.includes(text) ? text : fallback;
 }
@@ -393,8 +395,8 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   const selectionBar = element('div', '', 'studio-row');
   const selectionStatus = element('p', '', 'chat-subtitle');
   const updateSelectionStatus = () => { selectionStatus.textContent = selectedParts.length + ' talimat parçası seçildi'; };
-  const addInstructionPart = (id, speaker, sourceText, card) => {
-    const excerpt = selectedInstructionText(card, sourceText);
+  const addInstructionPart = (id, speaker, sourceText, sourceNode) => {
+    const excerpt = selectedInstructionText(sourceNode, sourceText);
     if (!excerpt) return;
     selectedParts.push({id, speaker, text:excerpt});
     instructionSelections.set(selectionKey, selectedParts);
@@ -423,7 +425,9 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     for (const reply of turn.replies) {
       const answer = element('div', '', 'chat-answer');
       if (!agent) answer.append(element('strong', reply.agent));
-      answer.append(element('p', reply.text));
+      const replyText = element('p', reply.text);
+      answer.append(replyText);
+      reply.sourceNode = replyText;
       card.append(answer);
     }
     if (turn.references_used.length) {
@@ -439,9 +443,9 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     const menuLabel = element('summary', '⋯');
     menuLabel.setAttribute('aria-label', 'Yanıt seçenekleri');
     const actions = element('div', '', 'studio-row');
-    actions.append(studioButton('Mesajı / seçili kısmı ekle', () => addInstructionPart(turn.id, 'Sen', turn.message, card)));
+    actions.append(studioButton('Mesajı / seçili kısmı ekle', () => addInstructionPart(turn.id, 'Sen', turn.message, question)));
     for (const reply of turn.replies) actions.append(studioButton((reply.agent || 'Meczup') + ' yanıtını ekle', () =>
-      addInstructionPart(turn.id, reply.agent || 'Meczup', reply.text, card)));
+      addInstructionPart(turn.id, reply.agent || 'Meczup', reply.text, reply.sourceNode)));
     if (room === 'Kurgu' && agent) actions.append(studioButton('Düzeltmeyi kurala dönüştür', () =>
       showAgentSpecialization(works.find(work => work.id === scope.work), agent, job?.id || '', turn.message)));
     actions.append(studioButton('Kararı kaydet', () => {
