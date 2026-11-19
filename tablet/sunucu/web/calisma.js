@@ -410,26 +410,43 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   const selectionKey = draftKey;
   const selectedParts = loadInstructionParts(selectionKey);
   // Server is authoritative after first successful load; local cache is an offline fallback.
-  const conversationKey = selectionKey;
+  const conversationKey = [room || '', agent || '', job?.id || ''].join(':').slice(0, 128) || 'meczup';
   let snippetRevision = 0;
   let snippetSave = Promise.resolve();
+  let snippetLoaded = false;
+  const queuedSnapshots = [];
+  const sendSnippetSnapshot = snapshot => {
+    snippetSave = snippetSave.catch(() => {}).then(() => api('/api/talimat-parcalari',
+      {work:scope.work, conversation:conversationKey, parts:snapshot}))
+      .catch(error => notify('Talimat parçaları sunucuya kaydedilemedi: ' + error.message, true));
+  };
   const persistSnippets = () => {
-    const revision = ++snippetRevision;
+    ++snippetRevision;
     const snapshot = selectedParts.map(part => ({...part}));
-    snippetSave = snippetSave.catch(() => {}).then(async () => {
-      await api('/api/talimat-parcalari', {work:scope.work, conversation:conversationKey, parts:snapshot});
-      if (revision === snippetRevision) saveInstructionParts(selectionKey, snapshot);
-    }).catch(error => notify('Talimat parçaları sunucuya kaydedilemedi: ' + error.message, true));
+    if (!snippetLoaded) queuedSnapshots.push(snapshot);
+    else sendSnippetSnapshot(snapshot);
   };
   api(queryPath('/api/talimat-parcalari', {work:scope.work, conversation:conversationKey}))
     .then(result => {
-      if (snippetRevision) return;
-      if (Array.isArray(result.parts) && result.parts.length) {
+      if (!snippetRevision && Array.isArray(result.parts)) {
         selectedParts.splice(0, selectedParts.length, ...result.parts);
         saveInstructionParts(selectionKey, selectedParts);
         updateSelectionStatus();
-      } else if (selectedParts.length) persistSnippets();
-    }).catch(() => notify('Talimat parçaları için yerel kayıt kullanılıyor.', true));
+      }
+      snippetLoaded = true;
+      if (queuedSnapshots.length) {
+        // Persist the latest local edit only after the initial read has completed.
+        sendSnippetSnapshot(queuedSnapshots[queuedSnapshots.length - 1]);
+        queuedSnapshots.length = 0;
+      }
+    }).catch(() => {
+      snippetLoaded = true;
+      if (queuedSnapshots.length) {
+        sendSnippetSnapshot(queuedSnapshots[queuedSnapshots.length - 1]);
+        queuedSnapshots.length = 0;
+      }
+      notify('Talimat parçaları için yerel kayıt kullanılıyor.', true);
+    });
   const selectionBar = element('div', '', 'studio-list');
   const selectionActions = element('div', '', 'studio-row');
   const selectionStatus = element('p', '', 'chat-subtitle');
