@@ -5,7 +5,7 @@ on:
   push:
     branches:
       - main
-      - feature/GEL-017-kurgu-webm-eser-arsivi-078
+      - feature/GEL-018-kurgu-webm-zaman-kodlu-inceleme-079
   workflow_dispatch:
 
 concurrency:
@@ -55,3 +55,5 @@ jobs:
           node --check tablet/sunucu/web/meczup-plan.js
           node --check tablet/sunucu/web/kurgu.js
           node --check tablet/sunucu/web/kurgu-webm.js
+          node --check tablet/sunucu/web/kurgu-review.js
+          node --check tablet/sunucu/web/project-center.js
