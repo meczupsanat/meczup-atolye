@@ -26,6 +26,20 @@ class StepTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             steps.link_job(self.db, "g1", 0, "j-rejected")
 
+    def test_one_job_cannot_be_reused_across_goals(self):
+        steps.plan(self.db, "g1", [{"title":"Draft","room":"Metin","agent":"Yazar"}])
+        goals.transition(self.db, "g1", "start")
+        goals.create(self.db, request_id="g2", work="esik", goal="Other goal",
+                     acceptance=["Draft"], duration_seconds=3600,
+                     permissions=["local_draft"])
+        steps.plan(self.db, "g2", [{"title":"Draft","room":"Metin","agent":"Yazar"}])
+        goals.transition(self.db, "g2", "start")
+        self.db.execute("INSERT INTO company_jobs VALUES (?,?,?,?,?)",
+                        ("j1", "esik", "Metin", "Yazar", "Açık"))
+        steps.link_job(self.db, "g1", 0, "j1")
+        with self.assertRaises(ValueError):
+            steps.link_job(self.db, "g2", 0, "j1")
+
     def test_advisor_reports_invalid_assignment(self):
         steps.plan(self.db, "g1", [{"title":"Draft","room":"Metin","agent":"Yazar"}])
         goals.transition(self.db, "g1", "start")
