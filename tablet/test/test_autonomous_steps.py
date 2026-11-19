@@ -18,6 +18,19 @@ class StepTests(unittest.TestCase):
                      acceptance=["Scene list"], duration_seconds=3600,
                      permissions=["local_draft"])
 
+    def test_plan_rolls_back_all_steps_on_midway_insert_failure(self):
+        self.db.execute("""CREATE TRIGGER reject_second_goal_step
+            BEFORE INSERT ON autonomous_goal_steps WHEN NEW.position=1
+            BEGIN SELECT RAISE(ABORT, 'second step rejected'); END""")
+        with self.assertRaises(sqlite3.IntegrityError):
+            steps.plan(self.db, "g1", [
+                {"title":"First","room":"Metin","agent":"Yazar"},
+                {"title":"Second","room":"Metin","agent":"Yazar"}])
+        self.assertEqual(steps.list_steps(self.db, "g1"), [])
+        self.db.execute("DROP TRIGGER reject_second_goal_step")
+        self.assertEqual(len(steps.plan(self.db, "g1", [
+            {"title":"First","room":"Metin","agent":"Yazar"}])), 1)
+
     def test_expired_goal_cannot_accept_plan(self):
         self.db.execute("UPDATE autonomous_goals SET deadline=? WHERE id='g1'",
                         ("2000-01-01T00:00:00+00:00",))
