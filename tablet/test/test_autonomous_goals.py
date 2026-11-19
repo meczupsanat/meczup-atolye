@@ -1,0 +1,47 @@
+import sqlite3
+import unittest
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "sunucu"))
+import autonomous_goals as goals
+
+
+class AutonomousGoalTests(unittest.TestCase):
+    def setUp(self):
+        self.db = sqlite3.connect(":memory:")
+        goals.initialize(self.db)
+        self.kw = dict(request_id="r1", work="esik", goal="Prepare Eşik storyboard",
+                       acceptance=["Scene list", "Source trace"], duration_seconds=3600,
+                       budget_cents=100, permissions=["local_draft"])
+
+    def test_idempotent_contract(self):
+        self.assertEqual(goals.create(self.db, **self.kw), goals.create(self.db, **self.kw))
+        with self.assertRaises(ValueError):
+            goals.create(self.db, **{**self.kw, "goal": "Other"})
+
+    def test_approval_gate_and_state(self):
+        goals.create(self.db, **self.kw)
+        self.assertFalse(goals.may_execute(self.db, "r1", "local_draft"))
+        goals.transition(self.db, "r1", "start")
+        self.assertTrue(goals.may_execute(self.db, "r1", "local_draft"))
+        self.assertFalse(goals.may_execute(self.db, "r1", "publish", approved=True))
+        goals.transition(self.db, "r1", "pause")
+        self.assertFalse(goals.may_execute(self.db, "r1", "local_draft"))
+
+    def test_budget_and_evidence(self):
+        goals.create(self.db, **self.kw)
+        goals.transition(self.db, "r1", "start")
+        with self.assertRaises(ValueError):
+            goals.transition(self.db, "r1", "complete")
+        with self.assertRaises(ValueError):
+            goals.transition(self.db, "r1", "complete", cost_cents=101, evidence=["file"])
+        self.assertEqual(goals.transition(self.db, "r1", "complete", cost_cents=10,
+                                         evidence=["file:scene-list"])["state"], "completed")
+
+    def test_reject_sensitive_permission(self):
+        with self.assertRaises(ValueError):
+            goals.create(self.db, **{**self.kw, "permissions": ["publish"]})
+
+
+if __name__ == "__main__":
+    unittest.main()
