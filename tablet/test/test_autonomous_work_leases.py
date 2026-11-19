@@ -96,6 +96,16 @@ class LeaseTests(unittest.TestCase):
         self.assertFalse(leases.status(self.db,"g1")[0]["active"])
         self.assertEqual(steps.report(self.db,"g1")["task_ownership"][0]["holder"],"worker-b")
 
+    def test_renewal_never_extends_beyond_goal_deadline(self):
+        held=leases.claim(self.db,"g1",0,"worker-a")
+        from datetime import datetime, timedelta, timezone
+        deadline=(datetime.now(timezone.utc)+timedelta(seconds=15)).isoformat()
+        self.db.execute("UPDATE autonomous_goals SET deadline=? WHERE id='g1'",
+                        (deadline,))
+        renewed=leases.renew(self.db,"g1",0,"worker-a",held["token"],seconds=300)
+        self.assertEqual(renewed["expires_at"],deadline)
+        self.assertEqual(leases.status(self.db,"g1")[0]["expires_at"],deadline)
+
     def test_checkpoint_history_limit_is_enforced(self):
         held=leases.claim(self.db,"g1",0,"worker-a")
         self.db.executemany("""INSERT INTO autonomous_lease_checkpoints
