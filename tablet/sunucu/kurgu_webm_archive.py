@@ -11,6 +11,7 @@ import json
 import re
 
 import kurgu_media
+import kurgu_captions
 import workspace_tools as studio
 
 MAX_VIDEO = 128 * 1024 * 1024
@@ -128,6 +129,30 @@ def _video(db,root,work,asset):
                              'frames_decoded':False,'audio_samples_decoded':False}}
 
 
+def _caption(db,root,work,identity,expected_sha256,duration_ms):
+    if not re.fullmatch('[a-f0-9]{32}',identity or '') or not re.fullmatch('[a-f0-9]{64}',expected_sha256 or ''):
+        raise ValueError('Altyazı kaynak kimliği veya SHA-256 biçimi geçersiz.')
+    row=db.execute('SELECT name,size,url FROM assets WHERE id=? AND work=?',
+                   (identity,work)).fetchone()
+    if not row or row['url'] or not row['name'].lower().endswith('.srt') or not 0<row['size']<=kurgu_captions.MAX_BYTES:
+        raise ValueError('Bu eserin yerel, en çok 16 KB SRT altyazı dosyasını seç.')
+    path=root/identity
+    size,sha256=_hash_file(path,kurgu_captions.MAX_BYTES)
+    if size!=row['size'] or sha256!=expected_sha256:
+        raise ValueError('Altyazı SRT dosyası veya SHA-256 özeti değişmiş.')
+    if path.is_symlink():raise ValueError('Altyazı dosyası sembolik bağlantı olamaz.')
+    with path.open('rb') as handle:raw=handle.read(kurgu_captions.MAX_BYTES+1)
+    checked=kurgu_captions.parse_srt(raw,duration_ms)
+    if checked['sha256']!=sha256:
+        raise ValueError('Altyazı okuma sırasında değişmiş; yeniden kontrol et.')
+    return {'asset':identity,'name':row['name'],'sha256':sha256,
+            'bytes':size,'cue_count':checked['count'],
+            'first_ms':checked['first_ms'],'last_ms':checked['last_ms'],
+            'user_timed_to_final_mix':True,
+            'alignment_verified_by_machine':False,
+            'limitation':checked['timeline_verified']}
+
+
 def _record(db,root,data):
     work=_identifier(data,'work')
     run=_identifier(data,'source_run')
@@ -135,9 +160,17 @@ def _record(db,root,data):
     req=_identifier(data,'request_id')
     snapshot=source(db,root,work,run)
     video=_video(db,root,work,asset)
+    caption=None
+    if data.get('caption_asset'):
+        if data.get('caption_confirmed') is not True:
+            raise ValueError('Altyazının son üç sesli kurguya göre elle doğrulandığını ayrıca onayla.')
+        caption=_caption(db,root,work,_identifier(data,'caption_asset'),
+                         studio.field(data,'caption_sha256',64),snapshot['duration_ms'])
+    elif any(key in data for key in ('caption_sha256','caption_confirmed')):
+        raise ValueError('Altyazı bilgisi için doğrulanmış SRT kaynak dosyası seç.')
     return {'schema':1,'kind':'kurgu04-work-archive','work':work,
             'source_run':run,'request_id':req,
-            'video':video,'source':snapshot,
+            'video':video,'source':snapshot,'caption':caption,
             'state':'Taslak arşiv · bağımsız insan denetimi bekliyor',
             'approved':False,'published':False,
             'limitations':NOTICE}
@@ -152,7 +185,7 @@ def preview(db,root,data,secret):
     record=_record(db,root,data)
     return {'request_id':record['request_id'],'work':record['work'],
             'source_run':record['source_run'],'video':record['video'],
-            'source':record['source'],'state':record['state'],
+            'source':record['source'],'caption':record['caption'],'state':record['state'],
             'approval':_signature(secret,record),'notice':NOTICE,
             'fee':'Yerel dosya kaydı; dış servis ücreti yok.'}
 
@@ -166,6 +199,11 @@ def bind(db,root,data,secret):
         if (old['work'],old['source_run'],old['asset'])!=(
             _identifier(data,'work'),_identifier(data,'source_run'),_identifier(data,'asset')):
             raise ValueError('Aynı arşiv isteği başka esere veya dosyaya bağlanamaz.')
+        old_caption=json.loads(old['manifest']).get('caption')
+        if (old_caption or {}).get('asset')!=(data.get('caption_asset') or None) or \
+           (old_caption or {}).get('sha256')!=(data.get('caption_sha256') or None) or \
+           bool(old_caption)!=bool(data.get('caption_confirmed',False)):
+            raise ValueError('Aynı arşiv isteği farklı altyazı kaynağı ile tekrarlanamaz.')
         # Read-only replay after a lost response; do not relink or create records.
         return {'request_id':request_id,'asset':old['asset'],
                 'manifest':json.loads(old['manifest']),'replayed':True}
