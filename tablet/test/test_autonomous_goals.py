@@ -31,6 +31,18 @@ class AutonomousGoalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             goals.create(self.db, **{**self.kw, "goal": "Other"})
 
+    def test_unknown_or_sensitive_permissions_are_rejected(self):
+        for operation in ("run_shell", "read_private_files", "network_upload",
+                          "publish", "spend", "external_transfer"):
+            with self.subTest(operation=operation):
+                with self.assertRaises(ValueError):
+                    goals.create(self.db, **{**self.kw, "permissions": [operation]})
+        goals.create(self.db, **self.kw)
+        self.prepare_plan()
+        goals.transition(self.db, "r1", "start")
+        self.assertFalse(goals.may_execute(self.db, "r1", "run_shell"))
+        self.assertFalse(goals.may_execute(self.db, "r1", "publish", approved=True))
+
     def test_approval_gate_and_state(self):
         goals.create(self.db, **self.kw)
         self.assertFalse(goals.may_execute(self.db, "r1", "local_draft"))
