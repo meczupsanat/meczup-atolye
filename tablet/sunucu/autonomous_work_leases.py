@@ -147,7 +147,12 @@ def status(db, goal_id):
     """Read-only ownership summary; an expired lease is never shown as active."""
     now = _now().isoformat()
     rows = db.execute("""SELECT lease.position,lease.holder,lease.token,
-            lease.expires_at,lease.updated_at,step.status,goal.state,goal.deadline
+            lease.expires_at,lease.updated_at,step.status,goal.state,goal.deadline,
+            (SELECT COUNT(*) FROM autonomous_lease_checkpoints cp
+             WHERE cp.goal=lease.goal AND cp.position=lease.position),
+            (SELECT cp.created_at FROM autonomous_lease_checkpoints cp
+             WHERE cp.goal=lease.goal AND cp.position=lease.position
+             ORDER BY cp.rowid DESC LIMIT 1)
         FROM autonomous_work_leases lease
         JOIN autonomous_goal_steps step
           ON step.goal=lease.goal AND step.position=lease.position
@@ -157,6 +162,7 @@ def status(db, goal_id):
                  expires_at=expires_at,updated_at=updated_at,
                  active=(expires_at>now and deadline>now
                          and step_state=="assigned" and goal_state=="running"),
-                 step_state=step_state)
+                 step_state=step_state,checkpoint_count=count,
+                 last_checkpoint_at=last_checkpoint)
             for position,holder,token,expires_at,updated_at,
-                step_state,goal_state,deadline in rows]
+                step_state,goal_state,deadline,count,last_checkpoint in rows]
