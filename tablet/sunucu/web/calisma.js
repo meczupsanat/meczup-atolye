@@ -2140,6 +2140,9 @@ async function autonomousGoalPanel(work, refresh) {
         approval_required:'Ayrı işlem onayı gerekiyor', paused:'Duraklatıldı',
         plan_required:'İş planı gerekli', ready_to_start:'Başlatılmaya hazır',
         await_delivery_approval:'Onaylı teslim bekleniyor',
+        verify_approved_delivery:'Onaylı teslim doğrulanmaya hazır',
+        revision_requested:'Görev için düzeltme istenmiş',
+        assignment_invalid:'Görev bağlantısı artık geçerli değil',
         assign_existing_job:'Mevcut görev bağlanmalı',
         ready_to_complete:'Tamamlanma kanıtı girilebilir'};
       view.append(element('p', 'Doğrulanan adım: ' + report.completed_steps + '/' +
