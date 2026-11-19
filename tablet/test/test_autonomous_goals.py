@@ -16,6 +16,16 @@ class AutonomousGoalTests(unittest.TestCase):
                        acceptance=["Scene list", "Source trace"], duration_seconds=3600,
                        budget_cents=100, permissions=["local_draft"])
 
+    def prepare_plan(self):
+        import autonomous_steps
+        autonomous_steps.plan(self.db, "r1",
+                              [{"title":"Draft","room":"Metin","agent":"Yazar"}])
+
+    def test_start_requires_plan(self):
+        goals.create(self.db, **self.kw)
+        with self.assertRaises(ValueError):
+            goals.transition(self.db, "r1", "start")
+
     def test_idempotent_contract(self):
         self.assertEqual(goals.create(self.db, **self.kw), goals.create(self.db, **self.kw))
         with self.assertRaises(ValueError):
@@ -24,6 +34,7 @@ class AutonomousGoalTests(unittest.TestCase):
     def test_approval_gate_and_state(self):
         goals.create(self.db, **self.kw)
         self.assertFalse(goals.may_execute(self.db, "r1", "local_draft"))
+        self.prepare_plan()
         goals.transition(self.db, "r1", "start")
         self.assertTrue(goals.may_execute(self.db, "r1", "local_draft"))
         self.assertFalse(goals.may_execute(self.db, "r1", "publish", approved=True))
@@ -59,6 +70,7 @@ class AutonomousGoalTests(unittest.TestCase):
 
     def test_budget_limit_and_scope(self):
         goals.create(self.db, **self.kw)
+        self.prepare_plan()
         goals.transition(self.db, "r1", "start")
         self.assertFalse(goals.may_execute(self.db, "r1", "unlisted_tool"))
         self.assertFalse(goals.may_execute(self.db, "r1", "external_transfer", approved=True))
@@ -67,6 +79,7 @@ class AutonomousGoalTests(unittest.TestCase):
         goals.create(self.db, **self.kw)
         with self.assertRaises(ValueError):
             goals.checkpoint(self.db, "r1", note="not started")
+        self.prepare_plan()
         goals.transition(self.db, "r1", "start")
         saved = goals.checkpoint(self.db, "r1", note="Storyboard drafted", evidence="asset:local")
         self.assertEqual(saved["report"][0]["kind"], "checkpoint")
@@ -80,6 +93,7 @@ class AutonomousGoalTests(unittest.TestCase):
 
     def test_awaiting_approval_cannot_resume_without_decision(self):
         goals.create(self.db, **self.kw)
+        self.prepare_plan()
         goals.transition(self.db, "r1", "start")
         goals.transition(self.db, "r1", "request_approval")
         with self.assertRaises(ValueError):
