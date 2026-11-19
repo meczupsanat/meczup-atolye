@@ -414,11 +414,15 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   let snippetRevision = 0;
   let snippetSave = Promise.resolve();
   let snippetLoaded = false;
+  let serverVersion = null;
   const queuedSnapshots = [];
   const sendSnippetSnapshot = snapshot => {
-    snippetSave = snippetSave.catch(() => {}).then(() => api('/api/talimat-parcalari',
-      {work:scope.work, conversation:conversationKey, parts:snapshot}))
-      .catch(error => notify('Talimat parçaları sunucuya kaydedilemedi: ' + error.message, true));
+    snippetSave = snippetSave.catch(() => {}).then(async () => {
+      if (serverVersion === null) throw Error('Sunucu sürümü alınamadı');
+      const saved = await api('/api/talimat-parcalari',
+        {work:scope.work, conversation:conversationKey, parts:snapshot, expected_version:serverVersion});
+      serverVersion = saved.version;
+    }).catch(error => notify('Talimat parçaları çakıştı veya kaydedilemedi; yeniden açıp kontrol et: ' + error.message, true));
   };
   const persistSnippets = () => {
     ++snippetRevision;
@@ -428,6 +432,7 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   };
   api(queryPath('/api/talimat-parcalari', {work:scope.work, conversation:conversationKey}))
     .then(result => {
+      serverVersion = result.version;
       if (!snippetRevision && Array.isArray(result.parts)) {
         selectedParts.splice(0, selectedParts.length, ...result.parts);
         saveInstructionParts(selectionKey, selectedParts);
