@@ -453,7 +453,7 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     updateSelectionStatus();
   }), studioButton('Seçilenlerden görev taslağı', () => {
     if (!selectedParts.length) { notify('Önce sohbetten mesaj veya metin seç.', true); return; }
-    const brief = selectedParts.map((part, i) => (i + 1) + '. [' + part.speaker + ' · ' + part.id + ']\\n' + part.text).join('\\n\\n');
+    const brief = selectedParts.map((part, i) => (i + 1) + '. [' + part.speaker + ' · ' + part.id + ']\n' + part.text).join('\n\n');
     if (brief.length > 4000) { notify('Seçimler 4000 karakter sınırını aşıyor. Bazı parçaları çıkar.', true); return; }
     setTaskTarget('');
     byId('task-work').value = scope.work;
