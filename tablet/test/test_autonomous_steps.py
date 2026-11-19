@@ -22,16 +22,19 @@ class StepTests(unittest.TestCase):
         plan = [{"title":"Research", "room":"Metin", "agent":"Yazar"},
                 {"title":"Storyboard", "room":"Kurgu", "agent":"Kurgucu"}]
         self.assertEqual(len(steps.plan(self.db, "g1", plan)), 2)
+        self.assertEqual(steps.next_action(self.db, "g1")["kind"], "ready_to_start")
         with self.assertRaises(ValueError):
             steps.plan(self.db, "g1", plan)
         goals.transition(self.db, "g1", "start")
-        self.db.execute("INSERT INTO company_jobs VALUES (?,?,?,?,?)",
+        self.assertEqual(steps.next_action(self.db, "g1")["kind"], "assign_existing_job")
+        self.db.execute("INSERT INTO company_jobs VALUES (?,?,?,?,?)"
                         ("j1","esik","Metin","Yazar","Açık"))
         self.db.execute("INSERT INTO company_jobs VALUES (?,?,?,?,?)",
                         ("j2","esik","Kurgu","Kurgucu","Onaylandı"))
         with self.assertRaises(ValueError):
             steps.link_job(self.db, "g1", 1, "j2")
         steps.link_job(self.db, "g1", 0, "j1")
+        self.assertEqual(steps.next_action(self.db, "g1")["kind"], "await_delivery_approval")
         with self.assertRaises(ValueError):
             goals.transition(self.db, "g1", "complete", evidence=["premature"])
         with self.assertRaises(ValueError):
@@ -42,6 +45,8 @@ class StepTests(unittest.TestCase):
         steps.link_job(self.db, "g1", 1, "j2")
         self.db.execute("INSERT INTO company_deliveries VALUES (?,?)", ("j2",1))
         self.assertEqual(steps.complete(self.db, "g1", 1, ["file:scenes"])[1]["status"], "completed")
+        self.assertEqual(steps.report(self.db, "g1")["completed_steps"], 2)
+        self.assertEqual(steps.next_action(self.db, "g1")["kind"], "ready_to_complete")
         self.assertEqual(goals.transition(self.db, "g1", "complete", evidence=["file:scenes"])["state"], "completed")
 
     def test_expired_goal_rejects_step_completion(self):
