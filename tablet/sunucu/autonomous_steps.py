@@ -89,3 +89,43 @@ def complete(db, request_id, position, evidence):
         WHERE goal=? AND position=?""",
         (json.dumps(evidence, ensure_ascii=False), request_id, position))
     return list_steps(db, request_id)
+
+
+def next_action(db, request_id):
+    """Describe the next safe manual action; never dispatch work implicitly."""
+    goal = autonomous_goals.get(db, request_id)
+    steps = list_steps(db, request_id)
+    if goal["state"] in ("completed", "cancelled", "expired"):
+        return {"kind": "closed", "reason": goal["state"]}
+    if datetime.now(timezone.utc) >= datetime.fromisoformat(goal["deadline"]):
+        return {"kind": "expired", "reason": "deadline"}
+    if goal["state"] == "awaiting_approval":
+        return {"kind": "approval_required", "reason": "separate approval workflow"}
+    if goal["state"] == "paused":
+        return {"kind": "paused", "reason": "user paused goal"}
+    if not steps:
+        return {"kind": "plan_required", "reason": "no steps"}
+    if goal["state"] == "planned":
+        return {"kind": "ready_to_start", "steps": len(steps)}
+    for step in steps:
+        if step["status"] == "completed":
+            continue
+        if step["status"] == "assigned":
+            return {"kind": "await_delivery_approval", "position": step["position"],
+                    "job": step["job"], "room": step["room"], "agent": step["agent"]}
+        return {"kind": "assign_existing_job", "position": step["position"],
+                "room": step["room"], "agent": step["agent"], "title": step["title"]}
+    return {"kind": "ready_to_complete", "steps": len(steps)}
+
+
+def report(db, request_id):
+    """Build an evidence-based status report; no fabricated work or model claims."""
+    goal = autonomous_goals.get(db, request_id)
+    steps = list_steps(db, request_id)
+    completed = sum(step["status"] == "completed" for step in steps)
+    return {"id": request_id, "work": goal["work"], "goal": goal["goal"],
+            "state": goal["state"], "deadline": goal["deadline"],
+            "completed_steps": completed, "total_steps": len(steps),
+            "next_action": next_action(db, request_id), "steps": steps,
+            "checkpoints": goal["report"], "spent_cents": goal["spent_cents"],
+            "budget_cents": goal["budget_cents"]}
