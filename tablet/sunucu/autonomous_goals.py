@@ -90,6 +90,14 @@ def transition(db, request_id, action, *, cost_cents=0, evidence=None):
         raise ValueError("Budget exceeded")
     if cost_cents and action not in ("complete",):
         raise ValueError("Costs must be recorded against a verified completion")
+    if action == "complete":
+        try:
+            steps = db.execute("SELECT status FROM autonomous_goal_steps WHERE goal=?",
+                               (request_id,)).fetchall()
+        except sqlite3.OperationalError:
+            steps = []
+        if steps and any(row[0] != "completed" for row in steps):
+            raise ValueError("All planned steps must be approved before goal completion")
     if action == "complete" and (not isinstance(evidence, list) or not evidence):
         raise ValueError("Evidence required for completion")
     report = goal["report"]
