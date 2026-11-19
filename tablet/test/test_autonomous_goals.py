@@ -39,6 +39,8 @@ class AutonomousGoalTests(unittest.TestCase):
         self.assertTrue(goals.may_execute(self.db, "r1", "local_draft"))
         self.assertFalse(goals.may_execute(self.db, "r1", "publish", approved=True))
         goals.transition(self.db, "r1", "pause")
+        with self.assertRaises(ValueError):
+            goals.transition(self.db, "r1", "start")
         self.assertFalse(goals.may_execute(self.db, "r1", "local_draft"))
 
     def test_budget_and_evidence(self):
