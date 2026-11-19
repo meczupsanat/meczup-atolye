@@ -2168,7 +2168,8 @@ async function autonomousGoalPanel(work, refresh) {
         view.append(element('p', (step.position + 1) + '. ' + step.title + ' · ' +
           step.room + ' / ' + step.agent + ' · ' + step.status +
           (step.job ? ' · Görev ' + step.job : '')));
-        if (step.status === 'pending' && item.state === 'running') {
+        if (step.status === 'pending' && item.state === 'running' &&
+            next.kind === 'assign_existing_job' && next.position === step.position) {
           const attach = studioForm('Görevi bağla', async () => {
             await api('/api/otonom-hedef', {work:work.id,id:item.id,action:'link_job',
               position:step.position,job:job.value});
@@ -2188,6 +2189,32 @@ async function autonomousGoalPanel(work, refresh) {
           const proof = studioControl('input', {required:true,maxLength:1000,placeholder:'Kanıt / dosya referansı'});
           complete.form.append(studioField('Onaylı teslim kanıtı',proof),complete.action);
           view.append(complete.form);
+        }
+      }
+      if (item.state === 'running') {
+        const checkpoint = studioForm('İlerleme kaydet', async () => {
+          await api('/api/otonom-hedef', {work:work.id, id:item.id,
+            action:'checkpoint', note:progressNote.value,
+            evidence:progressEvidence.value.trim() || null});
+          await refresh();
+        });
+        const progressNote = studioControl('textarea', {required:true, maxLength:1000, rows:2});
+        const progressEvidence = studioControl('input', {maxLength:1000,
+          placeholder:'İsteğe bağlı dosya veya kaynak referansı'});
+        checkpoint.form.append(studioField('İlerleme açıklaması',progressNote),
+          studioField('Kanıt referansı',progressEvidence),checkpoint.action);
+        view.append(checkpoint.form);
+        if (next.kind === 'ready_to_complete') {
+          const finish = studioForm('Hedefi tamamla', async () => {
+            await api('/api/otonom-hedef', {work:work.id,id:item.id,action:'complete',
+              evidence:finishProof.value.split('\\n').map(line => line.trim()).filter(Boolean)});
+            await refresh();
+          });
+          const finishProof = studioControl('textarea', {required:true, rows:3, maxLength:4000,
+            placeholder:'Her kabul ölçütü için ayrı satırda kanıt'});
+          finish.form.append(studioField('Kabul ölçütleri sırasıyla: ' +
+            item.acceptance.join(' · '),finishProof),finish.action);
+          view.append(finish.form);
         }
       }
       card.append(view);
