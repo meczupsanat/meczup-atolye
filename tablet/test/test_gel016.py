@@ -70,7 +70,10 @@ class LocalWebmExportTest(unittest.TestCase):
         self.assertIn('Yerelde gerçek WebM video kaydet · 320×180',ui)
         self.assertIn("new AbortController()",ui)
         self.assertIn("activeRecording.abort()",ui)
-        self.assertIn("downloadBlob(encoded.blob,'KURGU-04-konusmaci-kartlari.webm')",ui)
+        # KURGU-07 adds explicit run identity and distinguishes optional
+        # human-captioned files; real browser regression checks both filenames.
+        self.assertIn("downloadBlob(encoded.blob,namedWebm.name)",ui)
+        self.assertIn("'KURGU-04-'",ui)
         self.assertIn('source_approved_sha256',ui)
         self.assertIn('timeline_pcm_sha256',ui)
         self.assertIn("has_video:encoded.has_video,has_audio:encoded.has_audio",ui)
