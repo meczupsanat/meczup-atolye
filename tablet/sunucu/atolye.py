@@ -1163,6 +1163,19 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError('Hedef bu esere ait değil.')
                 if action == 'plan':
                     return {'steps': autonomous_steps.plan(db, identity, data.get('steps'))}
+                if action == 'create_step_job':
+                    position = data.get('position')
+                    next_step = autonomous_steps.next_action(db, identity)
+                    if next_step.get('kind') != 'assign_existing_job' or next_step.get('position') != position:
+                        raise ValueError('Yalnızca sıradaki bekleyen adım için görev açılabilir.')
+                    title = next_step['title'][:120]
+                    brief = studio.field(data, 'brief', 4000)
+                    job_id = company_ops.make_job(db, {
+                        'work': work, 'room': next_step['room'], 'agent': next_step['agent'],
+                        'route': 'agent', 'title': title, 'brief': brief,
+                        'origin': 'Otonom hedef adımı · ' + identity[:100]})
+                    linked = autonomous_steps.link_job(db, identity, position, job_id)
+                    return {'job': job_id, 'steps': linked}
                 if action == 'link_job':
                     return {'steps': autonomous_steps.link_job(db, identity, data.get('position'), studio.field(data, 'job', 32))}
                 if action == 'complete_step':
