@@ -1,6 +1,7 @@
 """Bounded autonomous goal contracts. No model calls, publication or spending here."""
 import json
 import sqlite3
+import secrets
 from datetime import datetime, timedelta, timezone
 
 STATES = ("planned", "running", "paused", "awaiting_approval", "completed", "cancelled", "expired")
@@ -38,7 +39,7 @@ def create(db, *, request_id, work, goal, acceptance, duration_seconds,
     if type(budget_cents) is not int or not 0 <= budget_cents <= 100_000_000:
         raise ValueError("Invalid budget")
     if not isinstance(permissions, (list, tuple)) or any(
-            not isinstance(x, str) or x in BLOCKED_ACTIONS for x in permissions):
+            not isinstance(x, str) or not x or len(x) > 100 or x in BLOCKED_ACTIONS for x in permissions):
         raise ValueError("Sensitive actions require separate approval")
     now = _now()
     payload = (request_id, work, goal.strip(), json.dumps(acceptance, ensure_ascii=False),
@@ -88,8 +89,8 @@ def transition(db, request_id, action, *, cost_cents=0, evidence=None):
     if action == "complete" and (not isinstance(evidence, list) or not evidence):
         raise ValueError("Evidence required for completion")
     report = goal["report"]
-    if evidence:
-        if not isinstance(evidence, list) or any(not isinstance(item, str) or len(item) > 1000 for item in evidence):
+    if evidence is not None:
+        if not isinstance(evidence, list) or any(not isinstance(item, str) or not item or len(item) > 1000 for item in evidence):
             raise ValueError("Invalid evidence")
         report.extend(evidence)
     db.execute("""UPDATE autonomous_goals SET state=?,spent_cents=?,report=? WHERE id=?""",
