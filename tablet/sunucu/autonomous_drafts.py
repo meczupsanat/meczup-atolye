@@ -35,7 +35,9 @@ def save(db, goal, position, holder, token, content):
                     AND j.room=s.room AND j.agent=s.agent
                 WHERE lease.goal=? AND lease.position=? AND lease.holder=? AND lease.token=?
                   AND lease.expires_at>? AND g.state='running' AND g.deadline>?
-                  AND s.status='assigned' AND g.permissions LIKE '%"local_draft"%'
+                  AND s.status='assigned' AND EXISTS (
+                      SELECT 1 FROM json_each(g.permissions) permission
+                      WHERE permission.value='local_draft')
                   AND j.state NOT IN ('İptal','İptal edildi','Düzeltme istendi')
                   AND (j.state NOT IN ('Onaylandı','Devredildi') OR EXISTS
                       (SELECT 1 FROM company_deliveries d WHERE d.job=j.id))
