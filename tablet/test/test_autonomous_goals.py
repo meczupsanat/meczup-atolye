@@ -63,6 +63,9 @@ class AutonomousGoalTests(unittest.TestCase):
             goals.transition(self.db, "r1", "complete", evidence=["file:scene-list"])
         with self.assertRaises(ValueError):
             goals.transition(self.db, "r1", "complete", cost_cents=10, evidence=["file:scene-list", "file:source-trace"])
+        with self.assertRaises(ValueError):
+            goals.transition(self.db, "r1", "complete",
+                             evidence=["file:scene-list", " file:scene-list "])
         self.assertEqual(goals.transition(self.db, "r1", "complete",
                                          evidence=["file:scene-list", "file:source-trace"])["state"], "completed")
 
