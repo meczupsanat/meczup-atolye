@@ -95,8 +95,11 @@ def complete(db, request_id, position, evidence):
         raise ValueError("Linked job must have an approved delivery")
     evidence = evidence + ["approved_delivery:%s:v%s" % (row[1], delivery[0])]
     updated = db.execute("""UPDATE autonomous_goal_steps SET status='completed',evidence=?
-        WHERE goal=? AND position=? AND status='assigned' AND job=?""",
-        (json.dumps(evidence, ensure_ascii=False), request_id, position, row[1]))
+        WHERE goal=? AND position=? AND status='assigned' AND job=?
+          AND EXISTS (SELECT 1 FROM autonomous_goals
+                      WHERE id=? AND state='running' AND deadline>?)""",
+        (json.dumps(evidence, ensure_ascii=False), request_id, position, row[1],
+         request_id, datetime.now(timezone.utc).isoformat()))
     if updated.rowcount != 1:
         raise ValueError("Step was changed before completion")
     return list_steps(db, request_id)
