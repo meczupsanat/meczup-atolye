@@ -2108,6 +2108,54 @@ async function autonomousGoalPanel(work, refresh) {
       }
       card.append(evidence);
     }
+    const planButton = studioButton('Plan ve görev bağlantıları', async () => {
+      const detail = await api(queryPath('/api/otonom-hedef', {work:work.id, id:item.id}));
+      const view = companyDetails('Hedef adımları · ' + detail.steps.length);
+      view.open = true;
+      if (!detail.steps.length && item.state === 'planned') {
+        const plan = studioForm('Adımları kaydet', async () => {
+          const rows = lines.value.trim().split('\\n').filter(Boolean).map(line => {
+            const parts = line.split('|').map(value => value.trim());
+            if (parts.length !== 3) throw Error('Her satır: Başlık | Oda | Ajan');
+            return {title:parts[0], room:parts[1], agent:parts[2]};
+          });
+          await api('/api/otonom-hedef', {work:work.id,id:item.id,action:'plan',steps:rows});
+          await refresh();
+        });
+        const lines = studioControl('textarea', {rows:4, required:true, maxLength:5000,
+          placeholder:'Araştırma | Metin | Yazar'});
+        plan.form.append(studioField('Başlık | Oda | Ajan (her satıra bir)', lines),plan.action);
+        view.append(plan.form);
+      }
+      for (const step of detail.steps) {
+        view.append(element('p', (step.position + 1) + '. ' + step.title + ' · ' +
+          step.room + ' / ' + step.agent + ' · ' + step.status +
+          (step.job ? ' · Görev ' + step.job : '')));
+        if (step.status === 'pending' && item.state === 'running') {
+          const attach = studioForm('Görevi bağla', async () => {
+            await api('/api/otonom-hedef', {work:work.id,id:item.id,action:'link_job',
+              position:step.position,job:job.value});
+            await refresh();
+          });
+          const job = studioControl('input', {required:true,maxLength:32,placeholder:'Mevcut görev kimliği'});
+          attach.form.append(studioField('Onay sürecindeki mevcut görev',job),attach.action);
+          view.append(attach.form);
+        }
+        if (step.status === 'assigned' && item.state === 'running') {
+          const complete = studioForm('Onaylı teslimi doğrula', async () => {
+            await api('/api/otonom-hedef', {work:work.id,id:item.id,action:'complete_step',
+              position:step.position,evidence:[proof.value]});
+            await refresh();
+          });
+          const proof = studioControl('input', {required:true,maxLength:1000,placeholder:'Kanıt / dosya referansı'});
+          complete.form.append(studioField('Onaylı teslim kanıtı',proof),complete.action);
+          view.append(complete.form);
+        }
+      }
+      card.append(view);
+      planButton.disabled = true;
+    });
+    card.append(planButton);
     const actions = element('div', '', 'studio-row');
     const available = item.state === 'planned' ? ['start','cancel'] :
       item.state === 'running' ? ['pause','request_approval','cancel'] :
