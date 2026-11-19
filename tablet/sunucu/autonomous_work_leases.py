@@ -74,8 +74,11 @@ def renew(db, goal_id, position, holder, token, *, seconds=60):
     if type(token) is not int or token < 1 or type(seconds) is not int or not 5 <= seconds <= 300:
         raise ValueError("Invalid lease renewal")
     now = _now()
+    now_iso = now.isoformat()
+    expires = (now+timedelta(seconds=seconds)).isoformat()
     updated = db.execute("""UPDATE autonomous_work_leases
-        SET expires_at=?,updated_at=?
+        SET expires_at=MIN(?,(SELECT deadline FROM autonomous_goals WHERE id=?)),
+            updated_at=?
         WHERE goal=? AND position=? AND holder=? AND token=?
           AND expires_at>?
           AND EXISTS (
@@ -83,13 +86,15 @@ def renew(db, goal_id, position, holder, token, *, seconds=60):
             JOIN autonomous_goal_steps s ON s.goal=g.id
             WHERE g.id=? AND g.state='running' AND g.deadline>?
               AND s.position=? AND s.status='assigned')""",
-        ((now+timedelta(seconds=seconds)).isoformat(),now.isoformat(),
-         goal_id,position,holder,token,now.isoformat(),
-         goal_id,now.isoformat(),position))
+        (expires,goal_id,now_iso,
+         goal_id,position,holder,token,now_iso,
+         goal_id,now_iso,position))
     if updated.rowcount != 1:
         raise ValueError("Lease lost, expired or goal stopped")
+    actual = db.execute("""SELECT expires_at FROM autonomous_work_leases
+        WHERE goal=? AND position=?""", (goal_id,position)).fetchone()[0]
     return {"goal":goal_id,"position":position,"token":token,
-            "expires_at":(now+timedelta(seconds=seconds)).isoformat()}
+            "expires_at":actual}
 
 
 def release(db, goal_id, position, holder, token):
