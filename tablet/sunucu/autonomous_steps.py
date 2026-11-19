@@ -158,7 +158,10 @@ def next_action(db, request_id):
             delivery = db.execute("""SELECT version FROM company_deliveries WHERE job=?
                                      ORDER BY version DESC LIMIT 1""",
                                   (step["job"],)).fetchone()
-            if job[0] in ("Onaylandı", "Devredildi") and delivery:
+            if job[0] in ("Onaylandı", "Devredildi"):
+                if not delivery:
+                    return {"kind": "assignment_invalid", "position": step["position"],
+                            "job": step["job"], "reason": "missing_delivery"}
                 return {"kind": "verify_approved_delivery", "position": step["position"],
                         "job": step["job"], "version": delivery[0]}
             if job[0] == "Düzeltme istendi":
