@@ -9,11 +9,11 @@
     "version_code": 79,
     "application_id": "sanat.meczup.atolye",
     "status": "unsigned_candidate",
-    "acceptance_level": "source_awaiting_ci_and_unsigned_apk_and_real_browser_review",
+    "acceptance_level": "unsigned_android_and_real_chromium_archived_video_playback_timed_notes_passed_not_signed_not_installed",
     "source_application_commit": null,
     "base_source_commit": "28df2b47d87b34b7c4e4e00de4c88692eeacc21b",
     "release_record": "docs/surumler/0.79-test.1.md",
-    "successful_unsigned_ci_run": null,
+    "successful_unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44515158894",
     "signed_package": {
       "filename": null,
       "bytes": null,
@@ -29,14 +29,14 @@
       "full_functional_acceptance": false
     },
     "tests": {
-      "python": "not_run_on_079",
-      "js_syntax": "not_run_on_079",
-      "android_unsigned_build": "not_run_on_079",
-      "chromium_real_webm_review": "not_run_on_079",
+      "python": "259/259 PASS https://github.com/meczupsanat/meczup-atolye/actions/runs/44515158752 source SHA a3fb0420696e9a8e0b2012e5bc0fc67060bcf34b",
+      "js_syntax": "PASS same source SHA",
+      "android_unsigned_build": "PASS 0.79 same SHA https://github.com/meczupsanat/meczup-atolye/actions/runs/44515158894 artifact meczup-079-kurgu06-webm-review-candidate-unsigned",
+      "chromium_real_webm_review": "PASS real Chromium+FFmpeg WebM/Opus full video/audio decoded, durable archive played back, true-time SHA notes, no task default, one opt-in Kurgu job after lost reply and no external/publish https://github.com/meczupsanat/meczup-atolye/actions/runs/44515158740 same source SHA artifact kurgu06-079-chromium-real-webm-review-proof",
       "physical_full_acceptance": "not_run"
     },
     "open_acceptance": "docs/gelistirmeler/GEL-018-webm-yerel-izleme-zaman-kodlu-yorum-079.md",
-    "ci_built_source_commit": null
+    "ci_built_source_commit": "a3fb0420696e9a8e0b2012e5bc0fc67060bcf34b"
   },
   "pointers": {
     "vision": "docs/PROJE_PUSULASI.md",
@@ -90,7 +90,7 @@
     "gel018_development": "docs/gelistirmeler/GEL-018-webm-yerel-izleme-zaman-kodlu-yorum-079.md",
     "gel018_release_candidate": "docs/surumler/0.79-test.1.md"
   },
-  "next_action": "GEL-018 0.79 current WebM SHA and A/B/C source checks, actual local video playback, timed human notes and optional explicit Kurgu room task. Source awaiting Python+JS full regression, Chromium FFmpeg real play/no task default/lost task replay and unsigned Android. Codex audit stacked PR #19→#21→#23→#24→#27→#28→#29→#30→#31→#32→#33→#34→#35→#36→GEL-018. Real MatePad/Eşik and signing/owner main approval remain open.",
+  "next_action": "GEL-018 0.79 source SHA a3fb0420696e9a8e0b2012e5bc0fc67060bcf34b verified: 259 Python tests, JS+memory guard, unsigned Android build, real Chromium FFmpeg WebM+Opus playback, SHA-bound timed note + user opt-in single Kurgu job; evidence runs linked in release doc. Codex review PR #19→#21→#23→#24→#27→#28→#29→#30→#31→#32→#33→#34→#35→#36→#37 then fix defects; genuine Eşik/3 human speaker and MatePad WebView test, signing, owner main merge remain OPEN. Do not claim completed artist film or paid media inspection.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,
