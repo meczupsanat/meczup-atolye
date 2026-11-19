@@ -11,6 +11,7 @@ class ChainTests(unittest.TestCase):
         self.db = sqlite3.connect(":memory:")
         job_chain.initialize(self.db)
         self.db.execute("CREATE TABLE company_jobs (id TEXT,room TEXT,agent TEXT,state TEXT)")
+        self.db.execute("CREATE TABLE company_deliveries (job TEXT,version INTEGER)")
 
     def test_meczup_routing(self):
         job_chain.dispatch(self.db, "j1", route="meczup", room="Kurgu", agent="Video Kurgucusu")
@@ -25,6 +26,9 @@ class ChainTests(unittest.TestCase):
             job_chain.report(self.db, "j2", room="Kurgu", agent="Video Kurgucusu", note="done")
         self.db.execute("INSERT INTO company_jobs VALUES (?,?,?,?)",
                         ("j2", "Kurgu", "Video Kurgucusu", "Onaylandı"))
+        with self.assertRaises(ValueError):
+            job_chain.report(self.db, "j2", room="Kurgu", agent="Video Kurgucusu", note="done", approved=True)
+        self.db.execute("INSERT INTO company_deliveries VALUES (?,?)", ("j2",1))
         job_chain.report(self.db, "j2", room="Kurgu", agent="Video Kurgucusu", note="done", approved=True)
         self.assertEqual(job_chain.history(self.db, "j2")[-1]["recipient"], "Kullanıcı")
 
