@@ -141,3 +141,22 @@ def history(db, goal_id, position, limit=100):
         """SELECT token,note,created_at FROM autonomous_lease_checkpoints
            WHERE goal=? AND position=? ORDER BY rowid DESC LIMIT ?""",
         (goal_id,position,limit))]
+
+
+def status(db, goal_id):
+    """Read-only ownership summary; an expired lease is never shown as active."""
+    now = _now().isoformat()
+    rows = db.execute("""SELECT lease.position,lease.holder,lease.token,
+            lease.expires_at,lease.updated_at,step.status,goal.state,goal.deadline
+        FROM autonomous_work_leases lease
+        JOIN autonomous_goal_steps step
+          ON step.goal=lease.goal AND step.position=lease.position
+        JOIN autonomous_goals goal ON goal.id=lease.goal
+        WHERE lease.goal=? ORDER BY lease.position""", (goal_id,))
+    return [dict(position=position,holder=holder,token=token,
+                 expires_at=expires_at,updated_at=updated_at,
+                 active=(expires_at>now and deadline>now
+                         and step_state=="assigned" and goal_state=="running"),
+                 step_state=step_state)
+            for position,holder,token,expires_at,updated_at,
+                step_state,goal_state,deadline in rows]
