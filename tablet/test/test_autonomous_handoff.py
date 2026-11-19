@@ -43,6 +43,15 @@ class HandoffTests(unittest.TestCase):
         self.assertFalse(packet["company_approved"])
         self.assertNotIn("content",str(packet))
 
+    def test_goal_report_exposes_meczup_handoff(self):
+        report=steps.report(self.db,"g1")
+        self.assertEqual(report["meczup_handoffs"][0]["next_action"],"produce_draft")
+        worker.run_draft_once(self.db,"worker",lambda _:"Eşik")
+        reviews.review(self.db,"g1",0,1,required_phrases=["Eşik"])
+        report=steps.report(self.db,"g1")
+        self.assertEqual(report["meczup_handoffs"][0]["next_action"],
+                         "submit_draft_through_company_delivery")
+
     def test_review_failure_requests_revision(self):
         worker.run_draft_once(self.db,"worker",lambda _:"short")
         reviews.review(self.db,"g1",0,1,required_phrases=["Eşik"])
