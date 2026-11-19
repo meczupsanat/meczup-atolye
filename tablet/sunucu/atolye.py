@@ -28,6 +28,7 @@ import company_ops
 import autonomous_goals
 import autonomous_steps
 import autonomous_work_leases
+import autonomous_delivery_bridge
 import workflow_operations
 import agent_evaluation
 import delivery_review
@@ -1192,6 +1193,13 @@ class Handler(BaseHTTPRequestHandler):
                         'origin': 'Otonom hedef adımı · ' + identity[:100]})
                     linked = autonomous_steps.link_job(db, identity, position, job_id)
                     return {'job': job_id, 'steps': linked}
+                if action == 'preview_draft_delivery':
+                    return autonomous_delivery_bridge.prepare(
+                        db, identity, data.get('position'), data.get('version'))
+                if action == 'submit_draft_delivery':
+                    return autonomous_delivery_bridge.submit(
+                        db, identity, data.get('position'), data.get('version'),
+                        asset_root(), authorized=data.get('confirm') is True)
                 if action == 'link_job':
                     return {'steps': autonomous_steps.link_job(db, identity, data.get('position'), studio.field(data, 'job', 32))}
                 if action == 'complete_step':
