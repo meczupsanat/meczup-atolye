@@ -1,0 +1,51 @@
+"""Evidence-only room -> Meczup handoff packet for an autonomous step.
+
+No company approval is granted by this module. A reviewed draft is advisory
+until the ordinary company delivery/review/owner approval path succeeds.
+"""
+import hashlib
+import autonomous_drafts
+import autonomous_draft_reviews
+
+
+def packet(db,goal,position):
+    """Return a bounded factual status for Meczup, without exposing draft text."""
+    row=db.execute("""SELECT g.work,g.goal,g.state,s.title,s.room,s.agent,
+        s.job,s.status,j.state
+        FROM autonomous_goals g
+        JOIN autonomous_goal_steps s ON s.goal=g.id
+        LEFT JOIN company_jobs j ON j.id=s.job AND j.work=g.work
+          AND j.room=s.room AND j.agent=s.agent
+        WHERE g.id=? AND s.position=?""",(goal,position)).fetchone()
+    if row is None:
+        raise ValueError("Goal step not found")
+    work,objective,state,title,room,agent,job,step_state,job_state=row
+    review=autonomous_draft_reviews.latest(db,goal,position)
+    result={"goal":goal,"work":work,"objective":objective,"goal_state":state,
+            "position":position,"title":title,"room":room,"agent":agent,
+            "job":job,"step_state":step_state,"job_state":job_state,
+            "draft_review":review,"route":["agent","room","Meczup","user"]}
+    if review["kind"]=="reviewed":
+        artifact=autonomous_drafts.read(db,goal,position,review["version"])
+        if hashlib.sha256(artifact["content"].encode("utf-8")).hexdigest()!=review["sha256"]:
+            raise ValueError("Draft integrity mismatch")
+    delivery=(db.execute("""SELECT version,note FROM company_deliveries
+        WHERE job=? ORDER BY version DESC LIMIT 1""",(job,)).fetchone()
+        if job is not None else None)
+    result["company_delivery"]=(
+        {"version":delivery[0],"note":delivery[1]} if delivery else None)
+    approved=job_state in ("Onaylandı","Devredildi") and delivery is not None
+    result["company_approved"]=approved
+    if approved:
+        result["next_action"]="verify_step_evidence" if step_state=="assigned" else "report_completion"
+    elif job_state=="Onay bekliyor":
+        result["next_action"]="owner_review_company_delivery"
+    elif review["kind"]=="reviewed" and review["passed"]:
+        result["next_action"]="submit_draft_through_company_delivery"
+    elif review["kind"]=="reviewed":
+        result["next_action"]="revise_draft"
+    elif review["kind"]=="unreviewed":
+        result["next_action"]="review_draft"
+    else:
+        result["next_action"]="produce_draft"
+    return result
