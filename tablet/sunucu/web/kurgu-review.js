@@ -28,6 +28,11 @@ function kurguArchiveReview(work, savedItems, history) {
     const comments=history.filter(row=>row.asset===item.asset);
     card.append(element('p','Kaynak KURGU-03 · '+item.source_run+
       ' · SHA-256 '+item.digest+' · '+item.bytes+' bayt'),
+      element('p',item.manifest?.caption?
+        'KURGU-07 · İnsan tarafından zamanlanmış, gerçek video karelerine yazılan SRT · '+
+        item.manifest.caption.cue_count+' satır · SRT SHA-256 '+item.manifest.caption.sha256+
+        ' · doğru kelime-ses uyumu hâlâ insan denetimidir.':
+        'Bu WebM kaynak kaydında gömülü SRT altyazı yok.'),
       element('p',comments.length+' zaman kodlu gözlem · eser yayını veya oda teslimi değil'),
       studioButton('Kaydedilmiş WebM dosyasını indir',()=>
         downloadWorkAsset(item.asset,original?.name||'kayit.webm')));
