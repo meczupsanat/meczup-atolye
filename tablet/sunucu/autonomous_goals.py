@@ -30,14 +30,14 @@ def create(db, *, request_id, work, goal, acceptance, duration_seconds,
         raise ValueError("Invalid work")
     if not isinstance(goal, str) or not goal.strip() or len(goal) > 4000:
         raise ValueError("Invalid goal")
-    if not isinstance(acceptance, list) or not acceptance or any(
+    if not isinstance(acceptance, list) or not 1 <= len(acceptance) <= 20 or any(
             not isinstance(x, str) or not x.strip() or len(x) > 500 for x in acceptance):
         raise ValueError("Acceptance checks required")
     if type(duration_seconds) is not int or not 60 <= duration_seconds <= 86400:
         raise ValueError("Duration must be 60..86400 seconds")
     if type(budget_cents) is not int or not 0 <= budget_cents <= 100_000_000:
         raise ValueError("Invalid budget")
-    if not isinstance(permissions, (list, tuple)) or any(
+    if not isinstance(permissions, (list, tuple)) or len(permissions) > 50 or any(
             not isinstance(x, str) or not x or len(x) > 100 or x in BLOCKED_ACTIONS for x in permissions):
         raise ValueError("Sensitive actions require separate approval")
     if len(set(permissions)) != len(permissions):
