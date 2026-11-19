@@ -36,3 +36,10 @@ Bugün çalıştırdığımız ürün **kişisel Meczup Atölye'dir**. Her yeni 
 - **Ticari hipotez:** Kullanıcının adıyla açılan tanışma, ileride bağımsız kullanıcıların kendine göre Atölye kurmasını sağlayabilir.
 - **Farklar/engeller:** İlk kullanıcı davranışı, veri izolasyonu, sınırlandırılmış genel rehber hafızası, fiyatlandırma ve kapasite maliyeti ayrı araştırılacak.
 - **Ticari kod durumu:** YAPILMADI. Bu kayıt gelecek ürün tasarımını canlı tutar, uygulama aşaması açmaz.
+
+
+### 2026-11-20 — GEL-006 kişisel hedef ve görev bağlantısı
+- **Kişisel durum:** Hedef sözleşmesi, adım planı, kanıtlı onay bağlantısı ve kullanıcı eylemiyle yeni şirket görevi açma geliştiriliyor; cihaz kabulü yapılmadı, gerçek otonom iş yürütücüsü yok.
+- **Ticari hipotez:** Onaylı görev kökeni ve doğrulanabilir teslim zinciri ileride çok kullanıcılı üretim işlerinde değer sağlayabilir; pazar kanıtı yok.
+- **Genelleştirme farkları:** Çok kullanıcılı erişim ve sahiplik, ödeme/onay sınırları, bağımsız veri alanları, işçi kapasitesi ve cihaz dışı yürütme ayrıca tasarlanmalı.
+- **Ticari kod durumu:** YAPILMADI. Kişisel uygulamadaki bu değişiklik ticari ürünü geliştirme izni değildir.
