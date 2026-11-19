@@ -75,3 +75,9 @@ Bu kayıt **tam ve kalıcı ürün yönü ile uygulama sözleşmesidir**, çalı
 - Otomatik regresyon: GitHub Actions #370 başarılı (önceki kod); son eklemeler için #376 sonucu ayrıca doğrulanmalı.
 - Henüz yapılmayan: gerçek ajan yürütücüsü, kalıcı worker/lease, araştırma ve kalite döngüsü, ayrı dış işlem onayı, gerçek Eşik dosyalarıyla cihaz kabulü ve imzalı yeni APK. Tamamlandı denemez.
 - Güvenlik sınırı: amaç/kabul kullanıcıya ait; harcama, yayın, dış iletişim ve dosya aktarımı otomatik açılmıyor.
+
+### Birleştirme bağımlılığı
+- PR #39 (GEL-004) seçilmiş sohbet parçalarından **yalnız görev taslağı** hazırlar; bu taslağın hedef sözleşmesine dönüştürülmesi henüz entegrasyon testinden geçmedi.
+- PR #40 (GEL-005) şirket görevlerinin emir-komuta ve teslim zincirini tutar; bu dalın `company_ops.make_job` çağrısı ile birlikte birleştirilirken dispatch olaylarının tek kez yazıldığı doğrulanmalı.
+- PR #41 (GEL-006) yalnız sıradaki adım için açık kullanıcı eylemiyle şirket görevi açar. **İş açılması ajan yürütülmesi veya üretim kanıtı değildir.**
+- Üç PR tek başına yeşil olsa bile birleşik dalda Python/JS regresyon, SQLite veri göçü, yetki sınırı ve Android cihaz kabulü tekrarlanmalıdır.
