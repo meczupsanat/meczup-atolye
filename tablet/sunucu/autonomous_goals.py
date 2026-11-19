@@ -27,7 +27,7 @@ def _now():
 
 def create(db, *, request_id, work, goal, acceptance, duration_seconds,
            budget_cents=0, permissions=()):
-    if not isinstance(request_id, str) or not 1 <= len(request_id) <= 128:
+    if not isinstance(request_id, str) or not request_id.strip() or not 1 <= len(request_id) <= 128:
         raise ValueError("Invalid request id")
     if not isinstance(work, str) or not work or len(work) > 64:
         raise ValueError("Invalid work")
