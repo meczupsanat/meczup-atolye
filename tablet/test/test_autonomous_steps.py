@@ -1,0 +1,51 @@
+import sqlite3
+import unittest
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "sunucu"))
+import autonomous_goals as goals
+import autonomous_steps as steps
+
+
+class StepTests(unittest.TestCase):
+    def setUp(self):
+        self.db = sqlite3.connect(":memory:")
+        goals.initialize(self.db)
+        steps.initialize(self.db)
+        self.db.execute("CREATE TABLE company_jobs (id TEXT,work TEXT,room TEXT,agent TEXT,state TEXT)")
+        goals.create(self.db, request_id="g1", work="esik", goal="Storyboard",
+                     acceptance=["Scene list"], duration_seconds=3600,
+                     permissions=["local_draft"])
+
+    def test_order_and_approved_delivery(self):
+        plan = [{"title":"Research", "room":"Metin", "agent":"Yazar"},
+                {"title":"Storyboard", "room":"Kurgu", "agent":"Kurgucu"}]
+        self.assertEqual(len(steps.plan(self.db, "g1", plan)), 2)
+        with self.assertRaises(ValueError):
+            steps.plan(self.db, "g1", plan)
+        goals.transition(self.db, "g1", "start")
+        self.db.execute("INSERT INTO company_jobs VALUES (?,?,?,?,?)",
+                        ("j1","esik","Metin","Yazar","Açık"))
+        self.db.execute("INSERT INTO company_jobs VALUES (?,?,?,?,?)",
+                        ("j2","esik","Kurgu","Kurgucu","Onaylandı"))
+        with self.assertRaises(ValueError):
+            steps.link_job(self.db, "g1", 1, "j2")
+        steps.link_job(self.db, "g1", 0, "j1")
+        with self.assertRaises(ValueError):
+            steps.complete(self.db, "g1", 0, ["file"])
+        self.db.execute("UPDATE company_jobs SET state='Onaylandı' WHERE id='j1'")
+        steps.complete(self.db, "g1", 0, ["file:research"])
+        steps.link_job(self.db, "g1", 1, "j2")
+        self.assertEqual(steps.complete(self.db, "g1", 1, ["file:scenes"])[1]["status"], "completed")
+
+    def test_wrong_assignment_rejected(self):
+        steps.plan(self.db, "g1", [{"title":"Draft","room":"Metin","agent":"Yazar"}])
+        goals.transition(self.db, "g1", "start")
+        self.db.execute("INSERT INTO company_jobs VALUES (?,?,?,?,?)",
+                        ("j1","other","Metin","Yazar","Onaylandı"))
+        with self.assertRaises(ValueError):
+            steps.link_job(self.db, "g1", 0, "j1")
+
+
+if __name__ == "__main__":
+    unittest.main()
