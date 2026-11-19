@@ -206,6 +206,14 @@ function memoryEntry(item) {
 }
 
 const chatDrafts = new Map();
+const instructionSelections = new Map();
+function selectedInstructionText(card, fallback) {
+  const selection = window.getSelection();
+  if (!selection || selection.isCollapsed || !card.contains(selection.anchorNode) || !card.contains(selection.focusNode)) return fallback;
+  const text = selection.toString().trim();
+  return text && fallback.includes(text) ? text : fallback;
+}
+
 const ruleScopeNames = {task:'Bu görev',work:'Bu eser',agent:'Ajan geneli'};
 const ruleTopicNames = {subtitles:'Altyazı',opening:'Açılış',delivery:'Teslim',general:'Çalışma biçimi'};
 
@@ -380,6 +388,34 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   if (!state.memory.length) history.append(element('p', 'Henüz hafıza kaydı yok.'));
   memory.append(history);
 
+  const selectionKey = draftKey;
+  const selectedParts = instructionSelections.get(selectionKey) || [];
+  const selectionBar = element('div', '', 'studio-row');
+  const selectionStatus = element('p', '', 'chat-subtitle');
+  const updateSelectionStatus = () => { selectionStatus.textContent = selectedParts.length + ' talimat parçası seçildi'; };
+  const addInstructionPart = (id, speaker, sourceText, card) => {
+    const excerpt = selectedInstructionText(card, sourceText);
+    if (!excerpt) return;
+    selectedParts.push({id, speaker, text:excerpt});
+    instructionSelections.set(selectionKey, selectedParts);
+    updateSelectionStatus();
+  };
+  updateSelectionStatus();
+  selectionBar.append(selectionStatus, studioButton('Seçimleri temizle', () => {
+    selectedParts.length = 0;
+    instructionSelections.delete(selectionKey);
+    updateSelectionStatus();
+  }), studioButton('Seçilenlerden görev taslağı', () => {
+    if (!selectedParts.length) { notify('Önce sohbetten mesaj veya metin seç.', true); return; }
+    const brief = selectedParts.map((part, i) => (i + 1) + '. [' + part.speaker + ' · ' + part.id + ']\\n' + part.text).join('\\n\\n');
+    if (brief.length > 4000) { notify('Seçimler 4000 karakter sınırını aşıyor. Bazı parçaları çıkar.', true); return; }
+    setTaskTarget('');
+    byId('task-work').value = scope.work;
+    byId('title').value = works.find(work => work.id === scope.work).title.slice(0, 90);
+    byId('brief').value = brief;
+    showComposer(true);
+  }));
+  transcript.parentNode.insertBefore(selectionBar, transcript.nextSibling);
   for (const turn of state.turns) {
     const card = element('article', '', 'chat-turn');
     const question = element('p', turn.message, 'chat-question');
@@ -404,6 +440,9 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     const menuLabel = element('summary', '⋯');
     menuLabel.setAttribute('aria-label', 'Yanıt seçenekleri');
     const actions = element('div', '', 'studio-row');
+    actions.append(studioButton('Mesajı / seçili kısmı ekle', () => addInstructionPart(turn.id, 'Sen', turn.message, card)));
+    for (const reply of turn.replies) actions.append(studioButton((reply.agent || 'Meczup') + ' yanıtını ekle', () =>
+      addInstructionPart(turn.id, reply.agent || 'Meczup', reply.text, card)));
     if (room === 'Kurgu' && agent) actions.append(studioButton('Düzeltmeyi kurala dönüştür', () =>
       showAgentSpecialization(works.find(work => work.id === scope.work), agent, job?.id || '', turn.message)));
     actions.append(studioButton('Kararı kaydet', () => {
