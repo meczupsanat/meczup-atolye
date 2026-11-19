@@ -81,6 +81,15 @@ class LeaseTests(unittest.TestCase):
             leases.checkpoint(self.db,"g1",0,"worker-b",second["token"],"Paused progress")
         self.assertEqual(len(leases.history(self.db,"g1",0)),2)
 
+    def test_checkpoint_history_limit_is_enforced(self):
+        held=leases.claim(self.db,"g1",0,"worker-a")
+        self.db.executemany("""INSERT INTO autonomous_lease_checkpoints
+            (goal,position,token,note,created_at) VALUES (?,?,?,?,?)""",
+            [("g1",0,held["token"],"prior","2026-01-01T00:00:00+00:00")] * 500)
+        with self.assertRaises(ValueError):
+            leases.checkpoint(self.db,"g1",0,"worker-a",held["token"],"overflow")
+        self.assertEqual(len(leases.history(self.db,"g1",0)),100)
+
     def test_invalid_lease_duration_and_holder(self):
         with self.assertRaises(ValueError):
             leases.claim(self.db,"g1",0," ",seconds=60)
