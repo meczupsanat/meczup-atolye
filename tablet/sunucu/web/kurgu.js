@@ -185,7 +185,7 @@ async function kurguPreview(report,panel,sourceRun,workId) {
             final_mix_timing_confirmed:true,automatic_asr:false,
             alignment_verified_by_machine:false
           }:null,
-          limitations:'320×180 konuşmacı kartları + kaynak WAV; isteğe bağlı gerçekten karelere yazılmış insan SRT. Altyazı/konuşma eşleşmesi ve görüntü/ses senkronu cihazda insan gözü/kulağıyla kontrol edilmeli. Kayıt otomatik esere eklenmedi; ayrı onayla kaynak izi doğrulanabilir. Henüz onaylanmadı veya yayımlanmadı.'
+          limitations:'320×180 konuşmacı kartları + kaynak WAV; isteğe bağlı gerçekten karelere yazılmış insan SRT. Ses/görüntü senkronu ve altyazı/konuşma eşleşmesi cihazda insan gözü/kulağıyla kontrol edilmeli. Kayıt otomatik esere eklenmedi; ayrı onayla kaynak izi doğrulanabilir. Henüz onaylanmadı veya yayımlanmadı.'
         };
         const archiveRequest={request_id:newRequestId()};
         const namedWebm=new File([encoded.blob],
