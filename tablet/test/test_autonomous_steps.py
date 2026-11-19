@@ -18,6 +18,18 @@ class StepTests(unittest.TestCase):
                      acceptance=["Scene list"], duration_seconds=3600,
                      permissions=["local_draft"])
 
+    def test_reassigned_job_cannot_complete_step(self):
+        plan = [{"title": "Draft", "room": "Metin", "agent": "Yazar"}]
+        steps.plan(self.db, "g1", plan)
+        goals.transition(self.db, "g1", "start")
+        self.db.execute("INSERT INTO company_jobs VALUES (?,?,?,?,?)",
+                        ("j1", "esik", "Metin", "Yazar", "Açık"))
+        steps.link_job(self.db, "g1", 0, "j1")
+        self.db.execute("UPDATE company_jobs SET agent='Baska',state='Onaylandı' WHERE id='j1'")
+        self.db.execute("INSERT INTO company_deliveries VALUES (?,?)", ("j1", 1))
+        with self.assertRaises(ValueError):
+            steps.complete(self.db, "g1", 0, ["file:draft"])
+
     def test_order_and_approved_delivery(self):
         plan = [{"title":"Research", "room":"Metin", "agent":"Yazar"},
                 {"title":"Storyboard", "room":"Kurgu", "agent":"Kurgucu"}]
