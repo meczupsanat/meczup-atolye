@@ -40,7 +40,7 @@ function projectLabel(control,label) {control.dataset.label=label;return control
 
 async function showProjectCenter(id) {
   projectUX('eser-merkezi-açıldı');
-  const [hub,list,team]=await Promise.all([api(queryPath('/api/proje-merkez',{work:id})),api('/api/eserler'),api(queryPath('/api/ekip',{work:id}))]);
+  const [hub,list,team,webmArchive]=await Promise.all([api(queryPath('/api/proje-merkez',{work:id})),api('/api/eserler'),api(queryPath('/api/ekip',{work:id})),api(queryPath('/api/kurgu-webm-arsiv',{work:id}))]);
   const work={...list.works.find(w=>w.id===id),companyRooms:list.rooms,reviewModels:team.evaluation_models};
   const panel=studioSection(work.title+' · Eser merkezi');panel.dataset.project=id;
   const refresh=async()=>{const top=byId('desk-content').scrollTop;await showProjectCenter(id);byId('desk-content').scrollTop=top;};
@@ -104,6 +104,7 @@ async function showProjectCenter(id) {
   },(values,request)=>act('comment',values,request));
   for(const note of hub.comments)comment.append(element('p',note.note+' · '+note.at_ms+' ms · '+note.digest));
   files.append(comment);
+  files.append(kurguArchiveReview(work,webmArchive.items,hub.comments));
   const labels=companyDetails('Dosya rolü ve kullanım hakkı');
   projectForm(labels,'Dosya bilgisini kaydet',{asset:projectLabel(projectChoice(options),'Sınıflandırılacak dosya'),role:projectLabel(studioSelect(['Kaynak','Taslak','Teslim','Altyazı','Kapak'].map(v=>[v,v])),'Dosya rolü'),rights:projectLabel(studioSelect(['Kontrol gerekiyor','Kendi eserim','İzinli','İzinli örnek'].map(v=>[v,v])),'Hak durumu'),note:projectLabel(projectText(),'Kaynak / konuşmacı izni / yapay medya açıklaması')},(v,r)=>act('label',v,r));files.append(labels);
   const compare=companyDetails('İki metin dosyasını karşılaştır');
