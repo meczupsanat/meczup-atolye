@@ -106,6 +106,22 @@ class LeaseTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             leases.checkpoint(self.db,"g1",0,"worker-a",held["token"],"blocked")
 
+    def test_cancelled_company_job_fences_live_owner(self):
+        held=leases.claim(self.db,"g1",0,"worker-a")
+        self.db.execute("UPDATE company_jobs SET state='İptal' WHERE id='j1'")
+        with self.assertRaises(ValueError):
+            leases.renew(self.db,"g1",0,"worker-a",held["token"])
+        with self.assertRaises(ValueError):
+            leases.checkpoint(self.db,"g1",0,"worker-a",held["token"],"unsafe")
+        leases.release(self.db,"g1",0,"worker-a",held["token"])
+        with self.assertRaises(ValueError):
+            leases.claim(self.db,"g1",0,"worker-b")
+
+    def test_mismatched_company_job_cannot_be_claimed(self):
+        self.db.execute("UPDATE company_jobs SET agent='Other' WHERE id='j1'")
+        with self.assertRaises(ValueError):
+            leases.claim(self.db,"g1",0,"worker-a")
+
     def test_initial_ownership_respects_goal_deadline(self):
         from datetime import datetime, timedelta, timezone
         deadline=(datetime.now(timezone.utc)+timedelta(seconds=15)).isoformat()
