@@ -46,6 +46,12 @@ class DispatchQueueTests(unittest.TestCase):
                         ("2000-01-01T00:00:00+00:00",))
         self.assertEqual(queue.candidates(self.db),[])
 
+    def test_cancelled_or_mismatched_jobs_are_not_dispatched(self):
+        self.db.execute("UPDATE company_jobs SET state='İptal' WHERE id='j1'")
+        self.assertEqual(queue.candidates(self.db),[])
+        self.db.execute("UPDATE company_jobs SET state='Açık',agent='Other' WHERE id='j1'")
+        self.assertEqual(queue.candidates(self.db),[])
+
     def test_invalid_limits_and_worker_rejected(self):
         for limit in (0,101,True):
             with self.assertRaises(ValueError):
