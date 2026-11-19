@@ -58,8 +58,8 @@ def link_job(db, request_id, position, job):
         WHERE goal=? AND position<? AND status!='completed' LIMIT 1""",
                   (request_id, position)).fetchone():
         raise ValueError("Previous steps must be completed")
-    assignment = db.execute("SELECT work,room,agent FROM company_jobs WHERE id=?", (job,)).fetchone()
-    if not assignment or tuple(assignment) != (goal["work"], step[0], step[1]):
+    assignment = db.execute("SELECT work,room,agent,state FROM company_jobs WHERE id=?", (job,)).fetchone()
+    if not assignment or tuple(assignment[:3]) != (goal["work"], step[0], step[1]):
         raise ValueError("Job assignment does not match goal step")
     db.execute("""UPDATE autonomous_goal_steps SET status='assigned',job=?
         WHERE goal=? AND position=?""", (job, request_id, position))
