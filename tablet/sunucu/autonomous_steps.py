@@ -39,8 +39,18 @@ def plan(db, request_id, steps):
         normalized.append((request_id, index, title.strip(), room.strip(), agent.strip()))
     if db.execute("SELECT 1 FROM autonomous_goal_steps WHERE goal=? LIMIT 1", (request_id,)).fetchone():
         raise ValueError("Goal plan already exists")
-    db.executemany("""INSERT INTO autonomous_goal_steps
-        (goal,position,title,room,agent) VALUES (?,?,?,?,?)""", normalized)
+    # Guard the actual write, not only the earlier state read. SQLite's
+    # single-writer transaction then prevents planning after a concurrent start.
+    for goal_id, position, title, room, agent in normalized:
+        inserted = db.execute("""INSERT INTO autonomous_goal_steps
+            (goal,position,title,room,agent)
+            SELECT ?,?,?,?,? WHERE EXISTS (
+                SELECT 1 FROM autonomous_goals
+                WHERE id=? AND state='planned' AND deadline>?)""",
+            (goal_id, position, title, room, agent, request_id,
+             datetime.now(timezone.utc).isoformat()))
+        if inserted.rowcount != 1:
+            raise ValueError("Goal changed or expired during planning")
     return list_steps(db, request_id)
 
 
