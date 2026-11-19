@@ -123,6 +123,8 @@ def transition(db, request_id, action, *, cost_cents=0, evidence=None):
         for item in evidence:
             if not isinstance(item, str) or not item.strip() or len(item) > 1000:
                 raise ValueError("Invalid completion evidence")
+        if len(set(item.strip() for item in evidence)) != len(evidence):
+            raise ValueError("Each acceptance check requires distinct evidence")
     report = goal["report"]
     if len(report) >= 500 or (isinstance(evidence, list) and len(report) + len(evidence) > 500):
         raise ValueError("Report limit reached")
