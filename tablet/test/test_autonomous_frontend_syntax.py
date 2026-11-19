@@ -18,6 +18,7 @@ class AutonomousFrontendSyntaxTest(unittest.TestCase):
     def test_autonomous_panel_awaits_in_async_function(self):
         source = SOURCE.read_text(encoding="utf-8")
         self.assertIn("async function autonomousGoalPanel(", source)
+        self.assertNotIn("async async function", source)
         self.assertIn("await autonomousGoalPanel(work, refresh)", source)
         self.assertIn(r"checks.value.split('\n')", source)
 
