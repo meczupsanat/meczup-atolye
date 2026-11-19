@@ -1,0 +1,30 @@
+import sqlite3
+import unittest
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "sunucu"))
+import job_chain
+
+
+class ChainTests(unittest.TestCase):
+    def setUp(self):
+        self.db = sqlite3.connect(":memory:")
+        job_chain.initialize(self.db)
+
+    def test_meczup_routing(self):
+        job_chain.dispatch(self.db, "j1", route="meczup", room="Kurgu", agent="Video Kurgucusu")
+        self.assertEqual([(x["sender"], x["recipient"]) for x in job_chain.history(self.db, "j1")],
+                         [("Kullanıcı", "Meczup"), ("Meczup", "Kurgu"), ("Kurgu", "Video Kurgucusu")])
+        with self.assertRaises(ValueError):
+            job_chain.dispatch(self.db, "j1", route="meczup", room="Kurgu", agent="Video Kurgucusu")
+
+    def test_approval_and_return(self):
+        job_chain.dispatch(self.db, "j2", route="room", room="Kurgu", agent="Video Kurgucusu")
+        with self.assertRaises(ValueError):
+            job_chain.report(self.db, "j2", room="Kurgu", agent="Video Kurgucusu", note="done")
+        job_chain.report(self.db, "j2", room="Kurgu", agent="Video Kurgucusu", note="done", approved=True)
+        self.assertEqual(job_chain.history(self.db, "j2")[-1]["recipient"], "Kullanıcı")
+
+
+if __name__ == "__main__":
+    unittest.main()
