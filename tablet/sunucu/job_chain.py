@@ -49,6 +49,9 @@ def report(db, job, *, room, agent, note, approved=False):
     # Agent -> room -> Meczup -> user, even for direct assignments.
     if last[0] == "Kullanıcı":
         raise ValueError("Job already reported")
+    if not db.execute("SELECT 1 FROM job_chain_events WHERE job=? AND recipient=?",
+                      (job, agent)).fetchone():
+        raise ValueError("Agent never received this job")
     _record(db, job, agent, room, "result", note)
     _record(db, job, room, "Meczup", "result", note)
     _record(db, job, "Meczup", "Kullanıcı", "result", note)
