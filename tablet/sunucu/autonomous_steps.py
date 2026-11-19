@@ -94,9 +94,11 @@ def complete(db, request_id, position, evidence):
     if not approved or tuple(approved[1:]) != (goal["work"], row[2], row[3]) or approved[0] not in ("Onaylandı", "Devredildi") or not delivery:
         raise ValueError("Linked job must have an approved delivery")
     evidence = evidence + ["approved_delivery:%s:v%s" % (row[1], delivery[0])]
-    db.execute("""UPDATE autonomous_goal_steps SET status='completed',evidence=?
-        WHERE goal=? AND position=?""",
-        (json.dumps(evidence, ensure_ascii=False), request_id, position))
+    updated = db.execute("""UPDATE autonomous_goal_steps SET status='completed',evidence=?
+        WHERE goal=? AND position=? AND status='assigned' AND job=?""",
+        (json.dumps(evidence, ensure_ascii=False), request_id, position, row[1]))
+    if updated.rowcount != 1:
+        raise ValueError("Step was changed before completion")
     return list_steps(db, request_id)
 
 
