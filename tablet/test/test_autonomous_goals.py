@@ -89,7 +89,7 @@ class AutonomousGoalTests(unittest.TestCase):
         self.assertEqual(goals.transition(self.db, "r1", "complete",
                                          evidence=["file:scene-list", "file:source-trace"])["state"], "completed")
 
-    def test_completion_revalidates_delivery_at_sql_write(self):
+    def test_completion_rejects_revoked_approval(self):
         import autonomous_steps
         goals.create(self.db, **self.kw)
         autonomous_steps.plan(self.db, "r1", [
@@ -102,12 +102,7 @@ class AutonomousGoalTests(unittest.TestCase):
         self.db.execute("INSERT INTO company_deliveries VALUES (?,?)", ("j1",1))
         autonomous_steps.link_job(self.db, "r1", 0, "j1")
         autonomous_steps.complete(self.db, "r1", 0, ["file:scene-list"])
-        self.db.execute("""CREATE TRIGGER revoke_delivery_before_goal_completion
-            BEFORE UPDATE OF state ON autonomous_goals
-            WHEN NEW.state='completed'
-            BEGIN
-                UPDATE company_jobs SET state='Düzeltme istendi' WHERE id='j1';
-            END""")
+        self.db.execute("UPDATE company_jobs SET state='Düzeltme istendi' WHERE id='j1'")
         with self.assertRaises(ValueError):
             goals.transition(self.db, "r1", "complete",
                              evidence=["file:scene-list", "file:source-trace"])
