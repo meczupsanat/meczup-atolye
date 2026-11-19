@@ -336,6 +336,7 @@ def overview(db, query):
     else:
         jobs = studio.rows(db.execute('SELECT * FROM company_jobs WHERE work=? ORDER BY created DESC LIMIT 100', (work,)))
     for job in jobs:
+        job['chain'] = job_chain.history(db, job['id'])
         job['source_clip'] = delivery_lineage.job_clip(db,job['id'])
         job['versions'] = studio.rows(db.execute(
             'SELECT d.*, a.name AS asset_name FROM company_deliveries d LEFT JOIN assets a ON d.asset=a.id '
