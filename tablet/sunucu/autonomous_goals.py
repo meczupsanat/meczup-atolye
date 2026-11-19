@@ -95,19 +95,19 @@ def transition(db, request_id, action, *, cost_cents=0, evidence=None):
                           (request_id,)).fetchone():
             raise ValueError("A goal needs a work plan before starting")
     if action == "complete":
-        steps = db.execute("""SELECT status,job,evidence FROM autonomous_goal_steps
+        steps = db.execute("""SELECT status,job,evidence,room,agent FROM autonomous_goal_steps
                               WHERE goal=? ORDER BY position""", (request_id,)).fetchall()
         if not steps:
             raise ValueError("A goal must have a verified work plan before completion")
         if any(row[0] != "completed" for row in steps):
             raise ValueError("All planned steps must be approved before goal completion")
-        for status, job, stored in steps:
+        for status, job, stored, room, agent in steps:
             proof = json.loads(stored)
-            approved = db.execute("""SELECT state FROM company_jobs WHERE id=?""",
+            approved = db.execute("""SELECT state,work,room,agent FROM company_jobs WHERE id=?""",
                                   (job,)).fetchone()
             delivery = db.execute("""SELECT version FROM company_deliveries WHERE job=?
                                      ORDER BY version DESC LIMIT 1""", (job,)).fetchone()
-            if not approved or approved[0] not in ("Onaylandı", "Devredildi") or not delivery or (
+            if not approved or tuple(approved[1:]) != (goal["work"], room, agent) or approved[0] not in ("Onaylandı", "Devredildi") or not delivery or (
                     "approved_delivery:%s:v%s" % (job, delivery[0])) not in proof:
                 raise ValueError("Each completed step needs a matching approved delivery")
     if action == "complete" and (not isinstance(evidence, list) or not evidence):
