@@ -409,6 +409,27 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
 
   const selectionKey = draftKey;
   const selectedParts = loadInstructionParts(selectionKey);
+  // Server is authoritative after first successful load; local cache is an offline fallback.
+  const conversationKey = selectionKey;
+  let snippetRevision = 0;
+  let snippetSave = Promise.resolve();
+  const persistSnippets = () => {
+    const revision = ++snippetRevision;
+    const snapshot = selectedParts.map(part => ({...part}));
+    snippetSave = snippetSave.catch(() => {}).then(async () => {
+      await api('/api/talimat-parcalari', {work:scope.work, conversation:conversationKey, parts:snapshot});
+      if (revision === snippetRevision) saveInstructionParts(selectionKey, snapshot);
+    }).catch(error => notify('Talimat parçaları sunucuya kaydedilemedi: ' + error.message, true));
+  };
+  api(queryPath('/api/talimat-parcalari', {work:scope.work, conversation:conversationKey}))
+    .then(result => {
+      if (snippetRevision) return;
+      if (Array.isArray(result.parts) && result.parts.length) {
+        selectedParts.splice(0, selectedParts.length, ...result.parts);
+        saveInstructionParts(selectionKey, selectedParts);
+        updateSelectionStatus();
+      } else if (selectedParts.length) persistSnippets();
+    }).catch(() => notify('Talimat parçaları için yerel kayıt kullanılıyor.', true));
   const selectionBar = element('div', '', 'studio-list');
   const selectionActions = element('div', '', 'studio-row');
   const selectionStatus = element('p', '', 'chat-subtitle');
@@ -424,16 +445,16 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
         studioButton('↑', () => {
           if (index === 0) return;
           [selectedParts[index - 1], selectedParts[index]] = [selectedParts[index], selectedParts[index - 1]];
-          saveInstructionParts(selectionKey, selectedParts); updateSelectionStatus();
+          saveInstructionParts(selectionKey, selectedParts); persistSnippets(); updateSelectionStatus();
         }),
         studioButton('↓', () => {
           if (index === selectedParts.length - 1) return;
           [selectedParts[index + 1], selectedParts[index]] = [selectedParts[index], selectedParts[index + 1]];
-          saveInstructionParts(selectionKey, selectedParts); updateSelectionStatus();
+          saveInstructionParts(selectionKey, selectedParts); persistSnippets(); updateSelectionStatus();
         }),
         studioButton('Çıkar', () => {
           selectedParts.splice(index, 1);
-          saveInstructionParts(selectionKey, selectedParts); updateSelectionStatus();
+          saveInstructionParts(selectionKey, selectedParts); persistSnippets(); updateSelectionStatus();
         }));
       selectionList.append(line);
     });
@@ -444,12 +465,14 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     if (selectedParts.length >= 100) { notify('En fazla 100 talimat parçası seçilebilir.', true); return; }
     selectedParts.push({id, speaker, text:excerpt});
     saveInstructionParts(selectionKey, selectedParts);
+    persistSnippets();
     updateSelectionStatus();
   };
   updateSelectionStatus();
   selectionActions.append(studioButton('Seçimleri temizle', () => {
     selectedParts.length = 0;
     saveInstructionParts(selectionKey, selectedParts);
+    persistSnippets();
     updateSelectionStatus();
   }), studioButton('Seçilenlerden görev taslağı', () => {
     if (!selectedParts.length) { notify('Önce sohbetten mesaj veya metin seç.', true); return; }
