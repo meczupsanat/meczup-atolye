@@ -71,6 +71,8 @@ class LeaseTests(unittest.TestCase):
         saved=leases.checkpoint(self.db,"g1",0,"worker-a",first["token"],"Draft started")
         self.assertEqual(saved["note"],"Draft started")
         self.assertEqual(leases.history(self.db,"g1",0)[0]["note"],"Draft started")
+        self.assertEqual(leases.status(self.db,"g1")[0]["checkpoint_count"],1)
+        self.assertIsNotNone(leases.status(self.db,"g1")[0]["last_checkpoint_at"])
         leases.release(self.db,"g1",0,"worker-a",first["token"])
         second=leases.claim(self.db,"g1",0,"worker-b")
         with self.assertRaises(ValueError):
