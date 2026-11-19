@@ -27,6 +27,7 @@ import marketing
 import company_ops
 import autonomous_goals
 import autonomous_steps
+import autonomous_work_leases
 import workflow_operations
 import agent_evaluation
 import delivery_review
@@ -199,6 +200,7 @@ def initialize():
         company_ops.initialize(db)
         autonomous_goals.initialize(db)
         autonomous_steps.initialize(db)
+        autonomous_work_leases.initialize(db)
         workflow_operations.initialize(db)
         delivery_review.initialize(db)
         editorial_records.initialize(db)
