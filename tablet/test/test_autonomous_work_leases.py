@@ -81,6 +81,19 @@ class LeaseTests(unittest.TestCase):
             leases.checkpoint(self.db,"g1",0,"worker-b",second["token"],"Paused progress")
         self.assertEqual(len(leases.history(self.db,"g1",0)),2)
 
+    def test_ownership_report_reflects_release_and_pause(self):
+        self.assertEqual(leases.status(self.db,"g1"),[])
+        first=leases.claim(self.db,"g1",0,"worker-a")
+        self.assertTrue(leases.status(self.db,"g1")[0]["active"])
+        self.assertEqual(leases.status(self.db,"g1")[0]["holder"],"worker-a")
+        leases.release(self.db,"g1",0,"worker-a",first["token"])
+        self.assertFalse(leases.status(self.db,"g1")[0]["active"])
+        second=leases.claim(self.db,"g1",0,"worker-b")
+        self.assertEqual(leases.status(self.db,"g1")[0]["token"],second["token"])
+        goals.transition(self.db,"g1","pause")
+        self.assertFalse(leases.status(self.db,"g1")[0]["active"])
+        self.assertEqual(steps.report(self.db,"g1")["task_ownership"][0]["holder"],"worker-b")
+
     def test_checkpoint_history_limit_is_enforced(self):
         held=leases.claim(self.db,"g1",0,"worker-a")
         self.db.executemany("""INSERT INTO autonomous_lease_checkpoints
