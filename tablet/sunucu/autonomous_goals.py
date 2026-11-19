@@ -142,35 +142,35 @@ def transition(db, request_id, action, *, cost_cents=0, evidence=None):
         if not isinstance(evidence, list) or any(not isinstance(item, str) or not item or len(item) > 1000 for item in evidence):
             raise ValueError("Invalid evidence")
         report.extend(evidence)
-    updated = db.execute("""UPDATE autonomous_goals
-        SET state=?,spent_cents=?,report=?
-        WHERE id=? AND state=? AND report=? AND deadline>?
-          AND (? != 'complete' OR (
-              EXISTS (SELECT 1 FROM autonomous_goal_steps WHERE goal=?)
-              AND NOT EXISTS (
-                  SELECT 1 FROM autonomous_goal_steps AS step
-                  LEFT JOIN company_jobs AS job ON job.id=step.job
-                  WHERE step.goal=? AND (
-                      step.status!='completed' OR job.id IS NULL
-                      OR job.work!=autonomous_goals.work
-                      OR job.room!=step.room OR job.agent!=step.agent
-                      OR job.state NOT IN ('Onaylandı','Devredildi')
-                      OR NOT EXISTS (
-                          SELECT 1 FROM company_deliveries AS delivery
-                          WHERE delivery.job=step.job
-                            AND delivery.version=(
-                                SELECT MAX(version) FROM company_deliveries
-                                WHERE job=step.job)
-                            AND instr(step.evidence,
-                                'approved_delivery:' || step.job || ':v' ||
-                                delivery.version || '"')>0
-                      )
+    completion_guard = """
+          AND EXISTS (SELECT 1 FROM autonomous_goal_steps WHERE goal=?)
+          AND NOT EXISTS (
+              SELECT 1 FROM autonomous_goal_steps AS step
+              LEFT JOIN company_jobs AS job ON job.id=step.job
+              WHERE step.goal=? AND (
+                  step.status!='completed' OR job.id IS NULL
+                  OR job.work!=autonomous_goals.work
+                  OR job.room!=step.room OR job.agent!=step.agent
+                  OR job.state NOT IN ('Onaylandı','Devredildi')
+                  OR NOT EXISTS (
+                      SELECT 1 FROM company_deliveries AS delivery
+                      WHERE delivery.job=step.job
+                        AND delivery.version=(
+                            SELECT MAX(version) FROM company_deliveries
+                            WHERE job=step.job)
+                        AND instr(step.evidence,
+                            'approved_delivery:' || step.job || ':v' ||
+                            delivery.version || '"')>0
                   )
               )
-          ))""",
+          )""" if action == "complete" else ""
+    updated = db.execute("""UPDATE autonomous_goals
+        SET state=?,spent_cents=?,report=?
+        WHERE id=? AND state=? AND report=? AND deadline>?""" + completion_guard,
         (allowed[action][1], goal["spent_cents"] + cost_cents,
          json.dumps(report, ensure_ascii=False), request_id, goal["state"],
-         previous_report, _now().isoformat(), action, request_id, request_id))
+         previous_report, _now().isoformat()) +
+        ((request_id, request_id) if action == "complete" else ()))
     if updated.rowcount != 1:
         raise ValueError("Goal changed during transition; refresh and retry")
     return get(db, request_id)
