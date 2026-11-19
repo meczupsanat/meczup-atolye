@@ -43,6 +43,16 @@ class LeaseTests(unittest.TestCase):
             leases.release(self.db,"g1",0,"worker-a",1)
         self.assertTrue(leases.release(self.db,"g1",0,"worker-b",2))
 
+    def test_release_never_reuses_old_fencing_token(self):
+        first=leases.claim(self.db,"g1",0,"worker-a")
+        self.assertTrue(leases.release(self.db,"g1",0,"worker-a",first["token"]))
+        second=leases.claim(self.db,"g1",0,"worker-a")
+        self.assertEqual(second["token"],first["token"]+1)
+        with self.assertRaises(ValueError):
+            leases.release(self.db,"g1",0,"worker-a",first["token"])
+        with self.assertRaises(ValueError):
+            leases.renew(self.db,"g1",0,"worker-a",first["token"])
+
     def test_paused_goal_cannot_claim_or_renew(self):
         held=leases.claim(self.db,"g1",0,"worker-a")
         goals.transition(self.db,"g1","pause")
