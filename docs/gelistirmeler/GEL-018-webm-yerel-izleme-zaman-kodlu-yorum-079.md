@@ -18,3 +18,6 @@
 **Açık kabul:** MatePad WebView'de gerçek video oynatımı, gerçek üç katılımcı kaydı ve ses/görsel senkronu, insan sanatsal incelemesi, imzalı APK, bağımsız Codex incelemesi, MP4/animasyon ve kullanıcı izniyle `main`e birleştirme. `main` ve 0.64 korunur. CI kaynak SHA/kanıtları yalnız gerçekte geçince eklenecek.
 
 **Codex inceleme sırası:** PR #19→#21→#23→#24→#27→#28→#29→#30→#31→#32→#33→#34→#35→#36→GEL-018.
+
+## Kanıt — aynı gerçek kaynak SHA'sı, 19 Kasım 2026
+`a3fb0420696e9a8e0b2012e5bc0fc67060bcf34b`: [259/259 Python/JS/proje guard BAŞARILI](https://github.com/meczupsanat/meczup-atolye/actions/runs/44515158752), [0.79 unsigned Android BAŞARILI](https://github.com/meczupsanat/meczup-atolye/actions/runs/44515158894), [gerçek Chromium VP8/Opus+FFmpeg, kaydedilen WebM'yi yeniden açma ve oynatma, SHA'ya bağlanan zaman kodlu yorum, varsayılan görev yok, açık kullanıcı kararıyla tek Kurgu oda işi ve kopan cevapta tekrarsızlık BAŞARILI](https://github.com/meczupsanat/meczup-atolye/actions/runs/44515158740). Kanıt artefaktları `meczup-079-kurgu06-webm-review-candidate-unsigned` ve `kurgu06-079-chromium-real-webm-review-proof`. Deneme sesleri yalnız sentetik/izinli test kayıtlarıdır, kullanıcıya ait gerçek üç ses değildir. Koddan sonra yalnız kaynak kanıtı ve devir metni güncellendi. Gerçek cihaz/sanat/Codex/onay/üretim/yayın hâlâ açık.
