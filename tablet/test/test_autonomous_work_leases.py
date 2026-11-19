@@ -1,0 +1,69 @@
+import sqlite3
+import unittest
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "sunucu"))
+import autonomous_goals as goals
+import autonomous_steps as steps
+import autonomous_work_leases as leases
+
+
+class LeaseTests(unittest.TestCase):
+    def setUp(self):
+        self.db = sqlite3.connect(":memory:")
+        goals.initialize(self.db)
+        steps.initialize(self.db)
+        leases.initialize(self.db)
+        self.db.execute("CREATE TABLE company_jobs (id TEXT,work TEXT,room TEXT,agent TEXT,state TEXT)")
+        self.db.execute("CREATE TABLE company_deliveries (job TEXT,version INTEGER)")
+        goals.create(self.db,request_id="g1",work="esik",goal="Storyboard",
+                     acceptance=["Scene list"],duration_seconds=3600,
+                     permissions=["local_draft"])
+        steps.plan(self.db,"g1",[{"title":"Draft","room":"Metin","agent":"Yazar"}])
+        goals.transition(self.db,"g1","start")
+        self.db.execute("INSERT INTO company_jobs VALUES (?,?,?,?,?)",
+                        ("j1","esik","Metin","Yazar","Açık"))
+        steps.link_job(self.db,"g1",0,"j1")
+
+    def tearDown(self):
+        self.db.close()
+
+    def test_claim_is_exclusive_and_fenced(self):
+        first=leases.claim(self.db,"g1",0,"worker-a")
+        self.assertEqual(first["token"],1)
+        with self.assertRaises(ValueError):
+            leases.claim(self.db,"g1",0,"worker-b")
+        self.db.execute("UPDATE autonomous_work_leases SET expires_at=? WHERE goal='g1'",
+                        ("2000-01-01T00:00:00+00:00",))
+        second=leases.claim(self.db,"g1",0,"worker-b")
+        self.assertEqual(second["token"],2)
+        with self.assertRaises(ValueError):
+            leases.renew(self.db,"g1",0,"worker-a",1)
+        with self.assertRaises(ValueError):
+            leases.release(self.db,"g1",0,"worker-a",1)
+        self.assertTrue(leases.release(self.db,"g1",0,"worker-b",2))
+
+    def test_paused_goal_cannot_claim_or_renew(self):
+        held=leases.claim(self.db,"g1",0,"worker-a")
+        goals.transition(self.db,"g1","pause")
+        with self.assertRaises(ValueError):
+            leases.renew(self.db,"g1",0,"worker-a",held["token"])
+        with self.assertRaises(ValueError):
+            leases.claim(self.db,"g1",0,"worker-b")
+
+    def test_completed_step_cannot_be_claimed(self):
+        self.db.execute("UPDATE autonomous_goal_steps SET status='completed' WHERE goal='g1'")
+        with self.assertRaises(ValueError):
+            leases.claim(self.db,"g1",0,"worker-a")
+
+    def test_invalid_lease_duration_and_holder(self):
+        with self.assertRaises(ValueError):
+            leases.claim(self.db,"g1",0," ",seconds=60)
+        with self.assertRaises(ValueError):
+            leases.claim(self.db,"g1",0,"worker-a",seconds=999)
+        with self.assertRaises(ValueError):
+            leases.claim(self.db,"g1",True,"worker-a")
+
+
+if __name__=="__main__":
+    unittest.main()
