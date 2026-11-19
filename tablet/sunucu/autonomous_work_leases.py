@@ -86,7 +86,11 @@ def renew(db, goal_id, position, holder, token, *, seconds=60):
             SELECT 1 FROM autonomous_goals g
             JOIN autonomous_goal_steps s ON s.goal=g.id
             WHERE g.id=? AND g.state='running' AND g.deadline>?
-              AND s.position=? AND s.status='assigned')""",
+              AND s.position=? AND s.status='assigned'
+              AND NOT EXISTS (
+                SELECT 1 FROM autonomous_goal_steps earlier
+                WHERE earlier.goal=g.id AND earlier.position<s.position
+                  AND earlier.status!='completed'))""",
         (expires,goal_id,now_iso,
          goal_id,position,holder,token,now_iso,
          goal_id,now_iso,position))
@@ -103,11 +107,13 @@ def release(db, goal_id, position, holder, token):
         raise ValueError("Invalid token")
     # Retain the fencing counter. Deleting the row would let the next
     # claimant restart at token 1, making stale worker tokens valid again.
+    now = _now()
+    now_iso = now.isoformat()
     updated = db.execute("""UPDATE autonomous_work_leases
         SET expires_at=?,updated_at=?
         WHERE goal=? AND position=? AND holder=? AND token=? AND expires_at>?""",
-        ((_now()-timedelta(microseconds=1)).isoformat(),_now().isoformat(),
-         goal_id,position,holder,token,_now().isoformat()))
+        ((now-timedelta(microseconds=1)).isoformat(),now_iso,
+         goal_id,position,holder,token,now_iso))
     if updated.rowcount != 1:
         raise ValueError("Lease not owned, expired or already replaced")
     return True
