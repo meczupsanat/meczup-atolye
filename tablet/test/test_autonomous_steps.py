@@ -13,7 +13,7 @@ class StepTests(unittest.TestCase):
         goals.initialize(self.db)
         steps.initialize(self.db)
         self.db.execute("CREATE TABLE company_jobs (id TEXT,work TEXT,room TEXT,agent TEXT,state TEXT)")
-        self.db.execute("CREATE TABLE company_deliveries (job TEXT)")
+        self.db.execute("CREATE TABLE company_deliveries (job TEXT,version INTEGER)")
         goals.create(self.db, request_id="g1", work="esik", goal="Storyboard",
                      acceptance=["Scene list"], duration_seconds=3600,
                      permissions=["local_draft"])
@@ -37,10 +37,10 @@ class StepTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             steps.complete(self.db, "g1", 0, ["file"])
         self.db.execute("UPDATE company_jobs SET state='Onaylandı' WHERE id='j1'")
-        self.db.execute("INSERT INTO company_deliveries VALUES (?)", ("j1",))
+        self.db.execute("INSERT INTO company_deliveries VALUES (?,?)", ("j1",1))
         steps.complete(self.db, "g1", 0, ["file:research"])
         steps.link_job(self.db, "g1", 1, "j2")
-        self.db.execute("INSERT INTO company_deliveries VALUES (?)", ("j2",))
+        self.db.execute("INSERT INTO company_deliveries VALUES (?,?)", ("j2",1))
         self.assertEqual(steps.complete(self.db, "g1", 1, ["file:scenes"])[1]["status"], "completed")
         self.assertEqual(goals.transition(self.db, "g1", "complete", evidence=["file:scenes"])["state"], "completed")
 
