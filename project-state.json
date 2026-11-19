@@ -9,11 +9,11 @@
     "version_code": 80,
     "application_id": "sanat.meczup.atolye",
     "status": "unsigned_candidate",
-    "acceptance_level": "source_awaiting_ci_and_unsigned_apk_and_real_ffmpeg_burned_caption_frame",
+    "acceptance_level": "unsigned_android_and_actual_ffmpeg_burned_srt_real_webm_passed_not_signed_not_installed",
     "source_application_commit": null,
     "base_source_commit": "10cbb84f43e10e59da3185795d505e8a5f8bef81",
     "release_record": "docs/surumler/0.80-test.1.md",
-    "successful_unsigned_ci_run": null,
+    "successful_unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44520105907",
     "signed_package": {
       "filename": null,
       "bytes": null,
@@ -29,14 +29,14 @@
       "full_functional_acceptance": false
     },
     "tests": {
-      "python": "not_run_on_080",
-      "js_syntax": "not_run_on_080",
-      "android_unsigned_build": "not_run_on_080",
-      "chromium_real_webm_caption_pixels": "not_run_on_080",
+      "python": "272/272 PASS same source SHA 6c57bef2c9fc828bc80cbd9614a474afda730138 https://github.com/meczupsanat/meczup-atolye/actions/runs/44520106155",
+      "js_syntax": "PASS same source SHA",
+      "android_unsigned_build": "PASS 0.80 same SHA https://github.com/meczupsanat/meczup-atolye/actions/runs/44520105907 artifact meczup-080-kurgu07-webm-captions-candidate-unsigned",
+      "chromium_real_webm_caption_pixels": "PASS same SHA https://github.com/meczupsanat/meczup-atolye/actions/runs/44520106053 real VP8/Opus, FFmpeg decoded subtitle frame pixel differences and audible PCM, SRT source SHA-bound archive, previous real playback + one opt-in Kurgu task, artifact kurgu07-080-chromium-real-webm-captions-proof",
       "physical_full_acceptance": "not_run"
     },
     "open_acceptance": "docs/gelistirmeler/GEL-019-kurgu07-insan-srt-gercek-webm-kare-080.md",
-    "ci_built_source_commit": null
+    "ci_built_source_commit": "6c57bef2c9fc828bc80cbd9614a474afda730138"
   },
   "pointers": {
     "vision": "docs/PROJE_PUSULASI.md",
@@ -92,7 +92,7 @@
     "gel019_development": "docs/gelistirmeler/GEL-019-kurgu07-insan-srt-gercek-webm-kare-080.md",
     "gel019_release_candidate": "docs/surumler/0.80-test.1.md"
   },
-  "next_action": "GEL-019 KURGU-07: SRT hand-timed to 3-speaker KURGU03 output, true canvas video subtitle burn-in, signed SHA SRT asset lineage; source awaiting Python+JS full regression, Android 0.80 unsigned and real FFmpeg decoded VP8 frame pixel+audible Opus and upload/replay tests. Codex chain PR #19→#21→#23→#24→#27→#28→#29→#30→#31→#32→#33→#34→#35→#36→#37→new GEL-019 PR. Original artist songs and MatePad, signing, owner main approval still OPEN; no automatic ASR/semantic correctness claim.",
+  "next_action": "GEL-019 0.80 source SHA 6c57bef2c9fc828bc80cbd9614a474afda730138 verified 272 Python, JS+project guard, Android unsigned and real Chromium/FFmpeg caption-burned VP8 frames, audible Opus+verified SRT SHA archive PASS. Codex independent audit PR #19→#21→#23→#24→#27→#28→#29→#30→#31→#32→#33→#34→#35→#36→#37→#38 then repair. Real user's Eşik/three speaker WAV and Android MatePad WebView/visual subtitle sync, signing and main merge remain OPEN. No claims automatic ASR or final film.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,
