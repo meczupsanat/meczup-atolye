@@ -68,8 +68,8 @@ def link_job(db, request_id, position, job):
 
 def complete(db, request_id, position, evidence):
     goal = autonomous_goals.get(db, request_id)
-    if goal["state"] != "running":
-        raise ValueError("Goal must be running")
+    if goal["state"] != "running" or datetime.now(timezone.utc) >= datetime.fromisoformat(goal["deadline"]):
+        raise ValueError("Goal must be running within its deadline")
     if type(position) is not int or position < 0:
         raise ValueError("Invalid step")
     if not isinstance(evidence, list) or not evidence or len(evidence) > 20 or any(
