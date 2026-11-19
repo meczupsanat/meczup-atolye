@@ -113,8 +113,8 @@ def transition(db, request_id, action, *, cost_cents=0, evidence=None):
     if action == "complete":
         # The goal's acceptance contract is independent of step delivery evidence.
         # Require explicit evidence for each user-defined acceptance check.
-        if len(evidence or []) < len(goal["acceptance"]):
-            raise ValueError("Each acceptance check needs a completion evidence item")
+        if not isinstance(evidence, list) or len(evidence) != len(goal["acceptance"]):
+            raise ValueError("Each acceptance check needs exactly one completion evidence item")
     if action == "complete" and (not isinstance(evidence, list) or not evidence):
         raise ValueError("Evidence required for completion")
     if action == "complete" and len(evidence) > 100:
