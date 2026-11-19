@@ -67,8 +67,11 @@ def link_job(db, request_id, position, job):
     if db.execute("SELECT 1 FROM autonomous_goal_steps WHERE job=? LIMIT 1",
                   (job,)).fetchone():
         raise ValueError("Company job is already linked to an autonomous goal step")
-    db.execute("""UPDATE autonomous_goal_steps SET status='assigned',job=?
-        WHERE goal=? AND position=?""", (job, request_id, position))
+    updated = db.execute("""UPDATE autonomous_goal_steps SET status='assigned',job=?
+        WHERE goal=? AND position=? AND status='pending'""",
+        (job, request_id, position))
+    if updated.rowcount != 1:
+        raise ValueError("Step was changed before assignment")
     return list_steps(db, request_id)
 
 
