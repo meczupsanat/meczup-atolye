@@ -62,7 +62,7 @@ class AutonomousGoalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             goals.transition(self.db, "r1", "complete", cost_cents=10, evidence=["file:scene-list"])
         self.assertEqual(goals.transition(self.db, "r1", "complete",
-                                         evidence=["file:scene-list"])["state"], "completed")
+                                         evidence=["file:scene-list", "file:source-trace"])["state"], "completed")
 
     def test_completion_rejects_forged_step_evidence(self):
         goals.create(self.db, **self.kw)
