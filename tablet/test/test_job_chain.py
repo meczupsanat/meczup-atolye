@@ -31,6 +31,8 @@ class ChainTests(unittest.TestCase):
         self.db.execute("INSERT INTO company_deliveries VALUES (?,?)", ("j2",1))
         job_chain.report(self.db, "j2", room="Kurgu", agent="Video Kurgucusu", note="done", approved=True)
         self.assertEqual(job_chain.history(self.db, "j2")[-1]["recipient"], "Kullanıcı")
+        with self.assertRaises(ValueError):
+            job_chain.report(self.db, "j2", room="Kurgu", agent="Video Kurgucusu", note="duplicate", approved=True)
 
 
 if __name__ == "__main__":
