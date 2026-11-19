@@ -66,3 +66,12 @@ G. **Eşik pilotu + gerçek cihaz kabulü**: test sonuçları, imzalı APK, Mate
 
 ## Kod ve teslim durumu
 Bu kayıt **tam ve kalıcı ürün yönü ile uygulama sözleşmesidir**, çalışan otonom motor değildir. Kod, test, APK ve gerçek Eşik kabulü sonraki ayrı commitlerde kanıtlanacaktır. Main'e doğrudan yazılmaz; test ve kullanıcı kabulü olmadan birleştirilmez.
+
+
+## 2026-11-20 — Kod uygulaması ve doğrulama notu
+- Geliştirme dalı: `feature/gel-006-otonom-uretim-motoru`; taslak PR #41. `main` değiştirilmedi.
+- Kodlanan: süre ve yetki sözleşmesi, kalıcı hedef/adım planı, onaylı şirket görevine bağlama, sürüm bazlı teslim kanıtı, ilerleme kayıtları, rapor, sınırlı arayüz.
+- Yeni açık kullanıcı eylemi: sıradaki bekleyen adım için Atölye'nin mevcut `company_ops.make_job` işleviyle görev oluşturma ve aynı istekte hedef adımına bağlama. Bu **görevi çalıştırmaz**; insanın açık talimatıyla iş kaydı açar.
+- Otomatik regresyon: GitHub Actions #370 başarılı (önceki kod); son eklemeler için #376 sonucu ayrıca doğrulanmalı.
+- Henüz yapılmayan: gerçek ajan yürütücüsü, kalıcı worker/lease, araştırma ve kalite döngüsü, ayrı dış işlem onayı, gerçek Eşik dosyalarıyla cihaz kabulü ve imzalı yeni APK. Tamamlandı denemez.
+- Güvenlik sınırı: amaç/kabul kullanıcıya ait; harcama, yayın, dış iletişim ve dosya aktarımı otomatik açılmıyor.
