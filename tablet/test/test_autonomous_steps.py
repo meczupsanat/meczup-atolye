@@ -27,7 +27,7 @@ class StepTests(unittest.TestCase):
             steps.plan(self.db, "g1", plan)
         goals.transition(self.db, "g1", "start")
         self.assertEqual(steps.next_action(self.db, "g1")["kind"], "assign_existing_job")
-        self.db.execute("INSERT INTO company_jobs VALUES (?,?,?,?,?)"
+        self.db.execute("INSERT INTO company_jobs VALUES (?,?,?,?,?)",
                         ("j1","esik","Metin","Yazar","Açık"))
         self.db.execute("INSERT INTO company_jobs VALUES (?,?,?,?,?)",
                         ("j2","esik","Kurgu","Kurgucu","Onaylandı"))
