@@ -99,3 +99,6 @@ Kişisel Atölye'de yerel gerçek video çıktılarını ayrı insan seçimiyle 
 
 ### 2026-11-19 — GEL-018 KURGU-06 yerel gerçek WebM insan incelemesi
 Kişisel Atölye'de var olan Eser Merkezi zaman kodlu yorum ve Kurgu oda işleri üzerinde açık kullanıcı eylemiyle kaydedilmiş videoyu oynatıp yorumlama ve istenirse odaya düzeltme iletme eklendi. Ticari çok kullanıcılı/ödeme/abonelik, üçüncü taraf video sağlayıcısı, otomatik yayın veya medya analizi için yeni yetki yoktur (ADR-017). Android WebView codec, pil/bellek, gerçek sanat dosyası ve haklar ayrıca kabul edilir.
+
+### 2026-11-19 — GEL-019 KURGU-07 yerel videoya elle doğrulanmış SRT
+Kişisel Atölye'de insanın kaynak sesin son karışımına göre düzenlediği SRT'yi mevcut 320×180 gerçek WebM karelerine yerel olarak yazma ve SRT'yi SHA-256 ile eserde saklama eklendi. Dış ASR/çeviri/model, otomatik telif tahmini, ücret, yayın, çok kullanıcılı onboarding veya ticari abonelik izni eklenmedi (ADR-017). Genel ürün için ses/metin mahremiyeti, kaynak izinleri, cihaz codec/UTF-8 kapasitesi ve çok kullanıcılı dosya izolasyonu ayrıca gerekli.
