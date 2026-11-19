@@ -47,6 +47,21 @@ class StepTests(unittest.TestCase):
         self.db.execute("INSERT INTO company_deliveries VALUES (?,?)", ("j1", 1))
         self.assertEqual(steps.link_job(self.db, "g1", 0, "j1")[0]["status"], "assigned")
 
+    def test_link_job_revalidates_scope_at_sql_write(self):
+        import sqlite3 as sqlite
+        steps.plan(self.db, "g1", [{"title":"Draft","room":"Metin","agent":"Yazar"}])
+        goals.transition(self.db, "g1", "start")
+        self.db.execute("INSERT INTO company_jobs VALUES (?,?,?,?,?)",
+                        ("j1", "esik", "Metin", "Yazar", "Açık"))
+        self.db.execute("""CREATE TRIGGER change_job_during_assignment
+            BEFORE UPDATE OF status ON autonomous_goal_steps
+            BEGIN
+                UPDATE company_jobs SET agent='Wrong' WHERE id='j1';
+            END""")
+        with self.assertRaises(ValueError):
+            steps.link_job(self.db, "g1", 0, "j1")
+        self.assertEqual(steps.list_steps(self.db, "g1")[0]["status"], "pending")
+
     def test_rejected_job_cannot_be_linked(self):
         steps.plan(self.db, "g1", [{"title":"Draft","room":"Metin","agent":"Yazar"}])
         goals.transition(self.db, "g1", "start")
