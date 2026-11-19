@@ -2,6 +2,7 @@
 import json
 from datetime import datetime, timezone
 import autonomous_goals
+import autonomous_work_leases
 
 
 def initialize(db):
@@ -204,5 +205,7 @@ def report(db, request_id):
             "state": goal["state"], "deadline": goal["deadline"],
             "completed_steps": completed, "total_steps": len(steps),
             "next_action": next_action(db, request_id), "steps": steps,
-            "checkpoints": goal["report"], "spent_cents": goal["spent_cents"],
+            "checkpoints": goal["report"],
+            "task_ownership": autonomous_work_leases.status(db, request_id),
+            "spent_cents": goal["spent_cents"],
             "budget_cents": goal["budget_cents"]}
