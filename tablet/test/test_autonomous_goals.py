@@ -89,6 +89,30 @@ class AutonomousGoalTests(unittest.TestCase):
         self.assertEqual(goals.transition(self.db, "r1", "complete",
                                          evidence=["file:scene-list", "file:source-trace"])["state"], "completed")
 
+    def test_completion_revalidates_delivery_at_sql_write(self):
+        import autonomous_steps
+        goals.create(self.db, **self.kw)
+        autonomous_steps.plan(self.db, "r1", [
+            {"title":"Scene list", "room":"Kurgu", "agent":"Kurgucu"}])
+        goals.transition(self.db, "r1", "start")
+        self.db.execute("CREATE TABLE company_jobs (id TEXT,work TEXT,room TEXT,agent TEXT,state TEXT)")
+        self.db.execute("CREATE TABLE company_deliveries (job TEXT,version INTEGER)")
+        self.db.execute("INSERT INTO company_jobs VALUES (?,?,?,?,?)",
+                        ("j1","esik","Kurgu","Kurgucu","Onaylandı"))
+        self.db.execute("INSERT INTO company_deliveries VALUES (?,?)", ("j1",1))
+        autonomous_steps.link_job(self.db, "r1", 0, "j1")
+        autonomous_steps.complete(self.db, "r1", 0, ["file:scene-list"])
+        self.db.execute("""CREATE TRIGGER revoke_delivery_before_goal_completion
+            BEFORE UPDATE OF state ON autonomous_goals
+            WHEN NEW.state='completed'
+            BEGIN
+                UPDATE company_jobs SET state='Düzeltme istendi' WHERE id='j1';
+            END""")
+        with self.assertRaises(ValueError):
+            goals.transition(self.db, "r1", "complete",
+                             evidence=["file:scene-list", "file:source-trace"])
+        self.assertEqual(goals.get(self.db, "r1")["state"], "running")
+
     def test_completion_rejects_forged_step_evidence(self):
         goals.create(self.db, **self.kw)
         self.prepare_plan()
