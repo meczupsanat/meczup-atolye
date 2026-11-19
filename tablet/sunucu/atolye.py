@@ -26,6 +26,7 @@ import workspace_tools as studio
 import marketing
 import company_ops
 import autonomous_goals
+import autonomous_steps
 import workflow_operations
 import agent_evaluation
 import delivery_review
@@ -197,6 +198,7 @@ def initialize():
         marketing.initialize(db)
         company_ops.initialize(db)
         autonomous_goals.initialize(db)
+    autonomous_steps.initialize(db)
         workflow_operations.initialize(db)
         delivery_review.initialize(db)
         editorial_records.initialize(db)
@@ -685,7 +687,7 @@ class Handler(BaseHTTPRequestHandler):
                 goal = autonomous_goals.get(db, studio.field(query, 'id', 128))
                 if goal['work'] != work:
                     raise ValueError('Hedef bu esere ait değil.')
-                return goal
+                return {**goal, 'steps': autonomous_steps.list_steps(db, goal['id'])}
             if path == '/api/ekip':
                 return {**company_ops.overview(db, query), 'evaluation_models': {key: model for key, model in gemini_model_options().items()
                                               if model in model_usage.RATES} if API_KEY else {}}
@@ -1158,6 +1160,12 @@ class Handler(BaseHTTPRequestHandler):
                 current = autonomous_goals.get(db, identity)
                 if current['work'] != work:
                     raise ValueError('Hedef bu esere ait değil.')
+                if action == 'plan':
+                    return {'steps': autonomous_steps.plan(db, identity, data.get('steps'))}
+                if action == 'link_job':
+                    return {'steps': autonomous_steps.link_job(db, identity, data.get('position'), studio.field(data, 'job', 32))}
+                if action == 'complete_step':
+                    return {'steps': autonomous_steps.complete(db, identity, data.get('position'), data.get('evidence'))}
                 if action == 'checkpoint':
                     return autonomous_goals.checkpoint(db, identity,
                         note=studio.field(data, 'note', 1000), evidence=data.get('evidence'))
