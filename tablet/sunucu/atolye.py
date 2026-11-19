@@ -117,7 +117,7 @@ STUDIO_POST.add('/api/rutin-islem')
 STUDIO_GET.add('/api/finans-denetim')
 STUDIO_POST.add('/api/finans-islem')
 STUDIO_GET.add('/api/yetenekler')
-STUDIO_GET.add('/api/kurgu-webm-arsiv')
+STUDIO_GET.update(('/api/kurgu-webm-arsiv','/api/kurgu-webm-kontrol'))
 STUDIO_POST.update(('/api/kurgu-webm-onizle','/api/kurgu-webm-bagla'))
 STUDIO_POST.update(('/api/dokum-onizle','/api/dokum-calistir','/api/dokum-kurtar','/api/saglayici-kontrol'))
 PHONE_TEAM_READ = {'/api/telefon-teslimler','/api/telefon-teslim','/api/telefon-teslim-dosya'}
@@ -882,6 +882,8 @@ class Handler(BaseHTTPRequestHandler):
                 return agent_skills.listing(db, query)
             if path == '/api/rehber-durum':
                 return guide_workspace.listing(db)
+            if path == '/api/kurgu-webm-kontrol':
+                return kurgu_webm_archive.integrity(db,asset_root(),query)
             if path == '/api/kurgu-webm-arsiv':
                 return kurgu_webm_archive.listing(db,studio.field(query,'work',32))
             if path == '/api/meczup-planlar':
