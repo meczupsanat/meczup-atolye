@@ -1,0 +1,57 @@
+name: 0.79 real Chromium WebM+Opus and archived real WebM timed reviewer proof (synthetic fixtures only)
+
+on:
+  push:
+    branches:
+      - feature/GEL-018-kurgu-webm-zaman-kodlu-inceleme-079
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  browser-webm:
+    name: Real WebM Chromium, portable FFmpeg frame + decoded-audio RMS
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install server tests and a pinned self-contained FFmpeg wheel
+        run: |
+          python3 -m pip install -r tablet/requirements.txt
+          python3 -m pip install imageio-ffmpeg==0.6.0
+          python3 -c "import imageio_ffmpeg,os; p=imageio_ffmpeg.get_ffmpeg_exe(); assert os.path.isfile(p); f=open(os.environ['GITHUB_ENV'],'a'); print('FFMPEG_EXE='+p,file=f); f.close(); print('Portable FFmpeg:',p)"
+      - name: Install pinned Playwright and real Chromium without apt upgrades
+        run: |
+          npm --prefix tablet/test install --no-save playwright@1.56.1
+          tablet/test/node_modules/.bin/playwright install chromium
+      - name: Validate browser source script
+        run: |
+          node --check tablet/sunucu/web/kurgu-webm.js
+          node --check tablet/sunucu/web/kurgu.js
+          node --check tablet/sunucu/web/kurgu-review.js
+          node --check tablet/sunucu/web/project-center.js
+          node --check tablet/test/kurgu_webm_browser.cjs
+      - name: Render real synthetic WebM and inspect both tracks
+        working-directory: tablet
+        env:
+          KURGU_WEBM_ARTIFACT_DIR: ${{ github.workspace }}/delivery/kurgu-webm-review-proof
+        run: node test/kurgu_webm_browser.cjs
+      - name: Upload test-only real WebM and codec proof
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kurgu06-079-chromium-real-webm-review-proof
+          path: delivery/kurgu-webm-review-proof/
+          retention-days: 7
+          if-no-files-found: error
