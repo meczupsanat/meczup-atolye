@@ -158,6 +158,9 @@ def next_action(db, request_id):
             if job[0] == "Düzeltme istendi":
                 return {"kind": "revision_requested", "position": step["position"],
                         "job": step["job"]}
+            if job[0] in ("İptal", "İptal edildi"):
+                return {"kind": "assignment_invalid", "position": step["position"],
+                        "job": step["job"], "reason": "cancelled"}
             return {"kind": "await_delivery_approval", "position": step["position"],
                     "job": step["job"], "room": step["room"], "agent": step["agent"]}
         return {"kind": "assign_existing_job", "position": step["position"],
