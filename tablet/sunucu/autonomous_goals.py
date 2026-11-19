@@ -102,6 +102,26 @@ def transition(db, request_id, action, *, cost_cents=0, evidence=None):
     return get(db, request_id)
 
 
+def checkpoint(db, request_id, *, note, evidence=None):
+    """Append a durable progress observation without claiming completion."""
+    goal = get(db, request_id)
+    if goal["state"] != "running" or _now() >= datetime.fromisoformat(goal["deadline"]):
+        raise ValueError("Goal is not running")
+    if not isinstance(note, str) or not note.strip() or len(note) > 1000:
+        raise ValueError("Invalid checkpoint")
+    if evidence is not None and (not isinstance(evidence, str) or len(evidence) > 1000):
+        raise ValueError("Invalid checkpoint evidence")
+    entry = {"kind": "checkpoint", "note": note.strip(), "evidence": evidence,
+             "at": _now().isoformat()}
+    report = goal["report"]
+    if len(report) >= 500:
+        raise ValueError("Checkpoint limit reached")
+    report.append(entry)
+    db.execute("UPDATE autonomous_goals SET report=? WHERE id=?",
+               (json.dumps(report, ensure_ascii=False), request_id))
+    return get(db, request_id)
+
+
 def may_execute(db, request_id, operation, *, approved=False):
     goal = get(db, request_id)
     if goal["state"] != "running" or _now() >= datetime.fromisoformat(goal["deadline"]):
