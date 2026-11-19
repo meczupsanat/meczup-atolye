@@ -137,6 +137,10 @@ def checkpoint(db, goal_id, position, holder, token, note):
               AND lease.token=? AND lease.expires_at>?
               AND goal.state='running' AND goal.deadline>?
               AND step.status='assigned'
+              AND NOT EXISTS (
+                SELECT 1 FROM autonomous_goal_steps earlier
+                WHERE earlier.goal=goal.id AND earlier.position<step.position
+                  AND earlier.status!='completed')
               AND (SELECT COUNT(*) FROM autonomous_lease_checkpoints
                    WHERE goal=? AND position=?)<500)""",
         (goal_id,position,token,note.strip(),now,
