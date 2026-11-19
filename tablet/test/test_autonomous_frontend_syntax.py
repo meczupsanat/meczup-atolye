@@ -1,0 +1,26 @@
+"""Guard autonomous UI against JavaScript parse errors and newline regressions."""
+import shutil
+import subprocess
+import unittest
+from pathlib import Path
+
+
+SOURCE = Path(__file__).resolve().parents[1] / "sunucu" / "web" / "calisma.js"
+
+
+class AutonomousFrontendSyntaxTest(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("node"), "Node.js is not installed")
+    def test_javascript_parses(self):
+        result = subprocess.run(["node", "--check", str(SOURCE)],
+                                capture_output=True, text=True, timeout=20)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_autonomous_panel_awaits_in_async_function(self):
+        source = SOURCE.read_text(encoding="utf-8")
+        self.assertIn("async function autonomousGoalPanel(", source)
+        self.assertIn("await autonomousGoalPanel(work, refresh)", source)
+        self.assertIn(r"checks.value.split('\\n')", source)
+
+
+if __name__ == "__main__":
+    unittest.main()
