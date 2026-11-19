@@ -96,3 +96,6 @@ Kişisel Atölye'deki mevcut KURGU-03 gerçek sentetik/izinli WAV akışından, 
 
 ### 2026-11-19 — GEL-017 KURGU-05 gerçek WebM eser taslağı
 Kişisel Atölye'de yerel gerçek video çıktılarını ayrı insan seçimiyle mevcut eser/yedek/oda taslağı düzenine bağlama ve kaynak SHA izini tutma geliştirildi. **Dış dosya gönderimi, sağlayıcı kredisi, para transferi, ticari abonelik/onboarding veya çok kullanıcılı erişim eklenmedi** (ADR-017). Genel ticari ürün için çok kullanıcı veri izolasyonu ve boyut/depolama tahsisi ayrıca tasarlanmalı.
+
+### 2026-11-19 — GEL-018 KURGU-06 yerel gerçek WebM insan incelemesi
+Kişisel Atölye'de var olan Eser Merkezi zaman kodlu yorum ve Kurgu oda işleri üzerinde açık kullanıcı eylemiyle kaydedilmiş videoyu oynatıp yorumlama ve istenirse odaya düzeltme iletme eklendi. Ticari çok kullanıcılı/ödeme/abonelik, üçüncü taraf video sağlayıcısı, otomatik yayın veya medya analizi için yeni yetki yoktur (ADR-017). Android WebView codec, pil/bellek, gerçek sanat dosyası ve haklar ayrıca kabul edilir.
