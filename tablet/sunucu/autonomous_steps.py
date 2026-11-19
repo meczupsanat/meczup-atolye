@@ -24,8 +24,8 @@ def list_steps(db, request_id):
 
 def plan(db, request_id, steps):
     goal = autonomous_goals.get(db, request_id)
-    if goal["state"] != "planned":
-        raise ValueError("Only planned goals can receive a plan")
+    if goal["state"] != "planned" or datetime.now(timezone.utc) >= datetime.fromisoformat(goal["deadline"]):
+        raise ValueError("Only active planned goals can receive a plan")
     if not isinstance(steps, list) or not 1 <= len(steps) <= 20:
         raise ValueError("A plan requires 1..20 steps")
     normalized = []
