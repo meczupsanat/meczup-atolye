@@ -2070,6 +2070,55 @@ function companyJobCard(job, work, assets, refresh) {
   return card;
 }
 
+function goalStateLabel(state) {
+  return ({planned:'Planlandı',running:'Çalışıyor',paused:'Duraklatıldı',
+    awaiting_approval:'Onay bekliyor',completed:'Tamamlandı',
+    cancelled:'İptal edildi',expired:'Süresi doldu'})[state] || state;
+}
+
+async function autonomousGoalPanel(work, refresh) {
+  const result = await api(queryPath('/api/otonom-hedef', {work:work.id}));
+  const section = companyDetails('Sınırlı otonom hedefler · ' + result.goals.length);
+  const create = studioForm('Hedef sözleşmesi oluştur', async () => {
+    const acceptance = checks.value.split('\\n').map(item => item.trim()).filter(Boolean);
+    await api('/api/otonom-hedef', {
+      action:'create', request_id:crypto.randomUUID(), work:work.id,
+      goal:goal.value, acceptance, duration_seconds:Number(minutes.value) * 60,
+      budget_cents:0, permissions:['local_draft']
+    });
+    await refresh();
+  });
+  const goal = studioControl('textarea', {required:true, maxLength:4000, rows:3});
+  const checks = studioControl('textarea', {required:true, maxLength:1500, rows:2});
+  const minutes = studioControl('input', {type:'number', required:true, min:1, max:1440, value:'120'});
+  create.form.append(studioField('Kullanıcının hedefi', goal),
+    studioField('Kabul ölçütleri (her satıra bir)', checks),
+    studioField('Süre (dakika)', minutes), create.action);
+  section.append(element('p', 'Hedef kaydı görev yürütmez; çalıştırma ve harcama ayrı denetlenir.'), create.form);
+  for (const item of result.goals) {
+    const card = companyDetails(item.goal.slice(0, 100) + ' · ' + goalStateLabel(item.state));
+    card.append(element('p', 'Bitiş sınırı · ' + studioDate(item.deadline)),
+      element('p', 'Kabul ölçütleri · ' + item.acceptance.join(' · ')));
+    if (item.report.length) card.append(element('p', 'Kanıt kayıtları · ' + item.report.length));
+    const actions = element('div', '', 'studio-row');
+    const available = item.state === 'planned' ? ['start','cancel'] :
+      item.state === 'running' ? ['pause','request_approval','cancel'] :
+      item.state === 'paused' ? ['resume','cancel'] :
+      item.state === 'awaiting_approval' ? ['cancel'] : [];
+    for (const action of available) {
+      const labels = {start:'Başlat',pause:'Duraklat',resume:'Sürdür',
+        request_approval:'Onay beklet',cancel:'İptal'};
+      actions.append(studioButton(labels[action], async () => {
+        await api('/api/otonom-hedef', {work:work.id, id:item.id, action});
+        await refresh();
+      }));
+    }
+    card.append(actions);
+    section.append(card);
+  }
+  return section;
+}
+
 async function showCompany(project, assets, selectedJob = '') {
   const [{rooms:companyRooms}, status] = await Promise.all([
     api('/api/eserler'), api(queryPath('/api/ekip', {work:project.id, job:selectedJob}))
@@ -2088,6 +2137,7 @@ async function showCompany(project, assets, selectedJob = '') {
     panel.append(studioButton('Tüm ekip akışı', () => showCompany(project, assets)), card);
     return;
   }
+  panel.append(await autonomousGoalPanel(work, refresh));
   const jobs = companyDetails('Yeni ekip görevi');
   jobs.append(companyJobForm(work, async fields => {
     await api('/api/ekip', {work:work.id, ...fields});
