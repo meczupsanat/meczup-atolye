@@ -37,6 +37,14 @@ def claim(db, goal_id, position, holder, *, seconds=60):
                 JOIN autonomous_goal_steps s ON s.goal=g.id
                 WHERE g.id=? AND g.state='running' AND g.deadline>?
                   AND s.position=? AND s.status='assigned'
+                  AND EXISTS (
+                    SELECT 1 FROM company_jobs job
+                    WHERE job.id=s.job AND job.work=g.work
+                      AND job.room=s.room AND job.agent=s.agent
+                      AND job.state NOT IN ('İptal','İptal edildi','Düzeltme istendi')
+                      AND (job.state NOT IN ('Onaylandı','Devredildi')
+                           OR EXISTS (SELECT 1 FROM company_deliveries delivery
+                                      WHERE delivery.job=job.id)))
                   AND NOT EXISTS (
                     SELECT 1 FROM autonomous_goal_steps earlier
                     WHERE earlier.goal=g.id AND earlier.position<s.position
@@ -51,6 +59,14 @@ def claim(db, goal_id, position, holder, *, seconds=60):
                 WHERE g.id=excluded.goal AND g.state='running'
                   AND g.deadline>excluded.updated_at
                   AND s.position=excluded.position AND s.status='assigned'
+                  AND EXISTS (
+                    SELECT 1 FROM company_jobs job
+                    WHERE job.id=s.job AND job.work=g.work
+                      AND job.room=s.room AND job.agent=s.agent
+                      AND job.state NOT IN ('İptal','İptal edildi','Düzeltme istendi')
+                      AND (job.state NOT IN ('Onaylandı','Devredildi')
+                           OR EXISTS (SELECT 1 FROM company_deliveries delivery
+                                      WHERE delivery.job=job.id)))
                   AND NOT EXISTS (
                     SELECT 1 FROM autonomous_goal_steps earlier
                     WHERE earlier.goal=g.id AND earlier.position<s.position
@@ -87,6 +103,14 @@ def renew(db, goal_id, position, holder, token, *, seconds=60):
             JOIN autonomous_goal_steps s ON s.goal=g.id
             WHERE g.id=? AND g.state='running' AND g.deadline>?
               AND s.position=? AND s.status='assigned'
+              AND EXISTS (
+                    SELECT 1 FROM company_jobs job
+                    WHERE job.id=s.job AND job.work=g.work
+                      AND job.room=s.room AND job.agent=s.agent
+                      AND job.state NOT IN ('İptal','İptal edildi','Düzeltme istendi')
+                      AND (job.state NOT IN ('Onaylandı','Devredildi')
+                           OR EXISTS (SELECT 1 FROM company_deliveries delivery
+                                      WHERE delivery.job=job.id)))
               AND NOT EXISTS (
                 SELECT 1 FROM autonomous_goal_steps earlier
                 WHERE earlier.goal=g.id AND earlier.position<s.position
@@ -137,6 +161,14 @@ def checkpoint(db, goal_id, position, holder, token, note):
               AND lease.token=? AND lease.expires_at>?
               AND goal.state='running' AND goal.deadline>?
               AND step.status='assigned'
+              AND EXISTS (
+                  SELECT 1 FROM company_jobs job
+                  WHERE job.id=step.job AND job.work=goal.work
+                    AND job.room=step.room AND job.agent=step.agent
+                    AND job.state NOT IN ('İptal','İptal edildi','Düzeltme istendi')
+                    AND (job.state NOT IN ('Onaylandı','Devredildi')
+                         OR EXISTS (SELECT 1 FROM company_deliveries delivery
+                                    WHERE delivery.job=job.id)))
               AND NOT EXISTS (
                 SELECT 1 FROM autonomous_goal_steps earlier
                 WHERE earlier.goal=goal.id AND earlier.position<step.position
