@@ -15,6 +15,13 @@ class AutonomousFrontendSyntaxTest(unittest.TestCase):
                                 capture_output=True, text=True, timeout=20)
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_goal_step_job_creation_uses_existing_company_pipeline(self):
+        server = (SOURCE.parents[1] / "atolye.py").read_text(encoding="utf-8")
+        self.assertIn("if action == 'create_step_job':", server)
+        self.assertIn("next_step = autonomous_steps.next_action(db, identity)", server)
+        self.assertIn("company_ops.make_job(db, {", server)
+        self.assertIn("autonomous_steps.link_job(db, identity, position, job_id)", server)
+
     def test_autonomous_panel_awaits_in_async_function(self):
         source = SOURCE.read_text(encoding="utf-8")
         self.assertIn("async function autonomousGoalPanel(", source)
