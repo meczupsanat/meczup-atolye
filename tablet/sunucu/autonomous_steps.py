@@ -3,6 +3,9 @@ import json
 from datetime import datetime, timezone
 import autonomous_goals
 import autonomous_work_leases
+import autonomous_drafts
+import autonomous_draft_reviews
+import autonomous_handoff
 
 
 def initialize(db):
@@ -14,6 +17,8 @@ def initialize(db):
         PRIMARY KEY(goal, position))""")
     db.execute("CREATE UNIQUE INDEX IF NOT EXISTS autonomous_goal_step_job ON autonomous_goal_steps(job)")
     autonomous_work_leases.initialize(db)
+    autonomous_drafts.initialize(db)
+    autonomous_draft_reviews.initialize(db)
 
 
 def list_steps(db, request_id):
@@ -208,5 +213,7 @@ def report(db, request_id):
             "next_action": next_action(db, request_id), "steps": steps,
             "checkpoints": goal["report"],
             "task_ownership": autonomous_work_leases.status(db, request_id),
+            "meczup_handoffs": [autonomous_handoff.packet(db, request_id, step["position"])
+                                for step in steps],
             "spent_cents": goal["spent_cents"],
             "budget_cents": goal["budget_cents"]}
