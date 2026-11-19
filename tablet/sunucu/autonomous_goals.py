@@ -134,10 +134,11 @@ def transition(db, request_id, action, *, cost_cents=0, evidence=None):
             raise ValueError("Invalid evidence")
         report.extend(evidence)
     updated = db.execute("""UPDATE autonomous_goals
-        SET state=?,spent_cents=?,report=? WHERE id=? AND state=? AND report=?""",
+        SET state=?,spent_cents=?,report=?
+        WHERE id=? AND state=? AND report=? AND deadline>?""",
         (allowed[action][1], goal["spent_cents"] + cost_cents,
          json.dumps(report, ensure_ascii=False), request_id, goal["state"],
-         previous_report))
+         previous_report, _now().isoformat()))
     if updated.rowcount != 1:
         raise ValueError("Goal changed during transition; refresh and retry")
     return get(db, request_id)
