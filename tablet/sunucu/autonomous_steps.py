@@ -80,8 +80,9 @@ def complete(db, request_id, position, evidence):
     if not row or row[0] != "assigned":
         raise ValueError("Step is not assigned")
     approved = db.execute("SELECT state FROM company_jobs WHERE id=?", (row[1],)).fetchone()
-    if not approved or approved[0] not in ("Onaylandı", "Devredildi"):
-        raise ValueError("Linked job must be approved")
+    delivery = db.execute("SELECT 1 FROM company_deliveries WHERE job=? LIMIT 1", (row[1],)).fetchone()
+    if not approved or approved[0] not in ("Onaylandı", "Devredildi") or not delivery:
+        raise ValueError("Linked job must have an approved delivery")
     db.execute("""UPDATE autonomous_goal_steps SET status='completed',evidence=?
         WHERE goal=? AND position=?""",
         (json.dumps(evidence, ensure_ascii=False), request_id, position))
