@@ -59,6 +59,12 @@ class AutonomousGoalTests(unittest.TestCase):
         self.assertEqual(saved["report"][0]["kind"], "checkpoint")
         self.assertEqual(saved["report"][0]["evidence"], "asset:local")
 
+    def test_scoped_listing(self):
+        goals.create(self.db, **self.kw)
+        goals.create(self.db, **{**self.kw, "request_id": "r2", "work": "other"})
+        self.assertEqual(len(goals.list_goals(self.db, "esik")), 1)
+        self.assertEqual(goals.list_goals(self.db, "esik")[0]["id"], "r1")
+
     def test_reject_sensitive_permission(self):
         with self.assertRaises(ValueError):
             goals.create(self.db, **{**self.kw, "permissions": ["publish"]})
