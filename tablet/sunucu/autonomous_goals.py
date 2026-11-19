@@ -110,6 +110,11 @@ def transition(db, request_id, action, *, cost_cents=0, evidence=None):
             if not approved or tuple(approved[1:]) != (goal["work"], room, agent) or approved[0] not in ("Onaylandı", "Devredildi") or not delivery or (
                     "approved_delivery:%s:v%s" % (job, delivery[0])) not in proof:
                 raise ValueError("Each completed step needs a matching approved delivery")
+    if action == "complete":
+        # The goal's acceptance contract is independent of step delivery evidence.
+        # Require explicit evidence for each user-defined acceptance check.
+        if len(evidence or []) < len(goal["acceptance"]):
+            raise ValueError("Each acceptance check needs a completion evidence item")
     if action == "complete" and (not isinstance(evidence, list) or not evidence):
         raise ValueError("Evidence required for completion")
     if action == "complete" and len(evidence) > 100:
