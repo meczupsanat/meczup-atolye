@@ -274,6 +274,9 @@ def delivery_action(db, data, root):
     if new_child:
         delivery_lineage.inherit(db,new_child,identity,version,data,root)
     event(db, work, identity, state, event_note)
+    if action == 'approve' and state == 'Onaylandı':
+        job_chain.report(db, identity, room=job['room'], agent=job['agent'],
+                         note=current['note'], approved=True)
     return {'id': identity, 'version': version}
 
 
