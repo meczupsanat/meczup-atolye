@@ -6,6 +6,9 @@ def initialize(db):
         work TEXT NOT NULL, conversation TEXT NOT NULL, position INTEGER NOT NULL,
         source_id TEXT NOT NULL, speaker TEXT NOT NULL, excerpt TEXT NOT NULL,
         PRIMARY KEY (work, conversation, position))""")
+    db.execute("""CREATE TABLE IF NOT EXISTS instruction_snippet_versions (
+        work TEXT NOT NULL, conversation TEXT NOT NULL, version INTEGER NOT NULL,
+        PRIMARY KEY(work, conversation))""")
 
 
 def read(db, work, conversation):
@@ -14,7 +17,17 @@ def read(db, work, conversation):
            WHERE work=? AND conversation=? ORDER BY position""", (work, conversation))]
 
 
-def save(db, work, conversation, parts):
+def version(db, work, conversation):
+    row = db.execute("SELECT version FROM instruction_snippet_versions WHERE work=? AND conversation=?",
+                     (work, conversation)).fetchone()
+    return row[0] if row else 0
+
+
+def snapshot(db, work, conversation):
+    return {"parts": read(db, work, conversation), "version": version(db, work, conversation)}
+
+
+def save(db, work, conversation, parts, expected_version=None):
     if not isinstance(conversation, str) or not 1 <= len(conversation) <= 128:
         raise ValueError("Invalid conversation")
     if not isinstance(parts, list) or len(parts) > 100:
@@ -29,8 +42,16 @@ def save(db, work, conversation, parts):
         if len(identity) > 128 or len(speaker) > 100 or len(excerpt) > 4000:
             raise ValueError("Snippet too long")
         normalized.append((work, conversation, len(normalized), identity, speaker, excerpt))
+    if expected_version is not None and (type(expected_version) is not int or expected_version < 0):
+        raise ValueError("Invalid expected version")
+    current = version(db, work, conversation)
+    if expected_version is not None and expected_version != current:
+        raise ValueError("Snippet selection changed; reload before saving")
     # The request transaction owns commit/rollback; avoid committing unrelated writes.
     db.execute("DELETE FROM instruction_snippets WHERE work=? AND conversation=?", (work, conversation))
     db.executemany("""INSERT INTO instruction_snippets
         (work,conversation,position,source_id,speaker,excerpt) VALUES (?,?,?,?,?,?)""", normalized)
-    return {"parts": read(db, work, conversation)}
+    db.execute("""INSERT INTO instruction_snippet_versions(work,conversation,version)
+        VALUES (?,?,?) ON CONFLICT(work,conversation) DO UPDATE SET version=excluded.version""",
+        (work, conversation, current + 1))
+    return snapshot(db, work, conversation)
