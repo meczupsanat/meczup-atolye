@@ -44,6 +44,18 @@ class StepTests(unittest.TestCase):
         self.assertEqual(steps.complete(self.db, "g1", 1, ["file:scenes"])[1]["status"], "completed")
         self.assertEqual(goals.transition(self.db, "g1", "complete", evidence=["file:scenes"])["state"], "completed")
 
+    def test_expired_goal_rejects_step_completion(self):
+        steps.plan(self.db, "g1", [{"title":"Draft","room":"Metin","agent":"Yazar"}])
+        goals.transition(self.db, "g1", "start")
+        self.db.execute("INSERT INTO company_jobs VALUES (?,?,?,?,?)",
+                        ("j1","esik","Metin","Yazar","Onaylandı"))
+        self.db.execute("INSERT INTO company_deliveries VALUES (?,?)", ("j1",1))
+        steps.link_job(self.db, "g1", 0, "j1")
+        self.db.execute("UPDATE autonomous_goals SET deadline=? WHERE id='g1'",
+                        ("2000-01-01T00:00:00+00:00",))
+        with self.assertRaises(ValueError):
+            steps.complete(self.db, "g1", 0, ["file:approved"])
+
     def test_wrong_assignment_rejected(self):
         steps.plan(self.db, "g1", [{"title":"Draft","room":"Metin","agent":"Yazar"}])
         goals.transition(self.db, "g1", "start")
