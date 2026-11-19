@@ -57,7 +57,7 @@ class DraftTests(unittest.TestCase):
         self.db.execute("UPDATE autonomous_goals SET permissions='[]' WHERE id='g1'")
         with self.assertRaises(ValueError):
             drafts.save(self.db,"g1",0,"worker-a",lease["token"],"invalid")
-        self.db.execute("UPDATE autonomous_goals SET permissions='[\\"local_draft\\"]' WHERE id='g1'")
+        self.db.execute("UPDATE autonomous_goals SET permissions=? WHERE id='g1'", ('["local_draft"]',))
         goals.transition(self.db,"g1","pause")
         with self.assertRaises(ValueError):
             drafts.save(self.db,"g1",0,"worker-a",lease["token"],"invalid")
