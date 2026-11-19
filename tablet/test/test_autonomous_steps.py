@@ -133,7 +133,6 @@ class StepTests(unittest.TestCase):
         self.db.execute("INSERT INTO company_deliveries VALUES (?,?)", ("j1",1))
         self.assertEqual(steps.next_action(self.db, "g1")["kind"], "verify_approved_delivery")
         steps.complete(self.db, "g1", 0, ["file:research"])
-        self.db.execute("INSERT INTO company_deliveries VALUES (?,?)", ("j2", 1))
         self.db.execute("INSERT INTO company_deliveries VALUES (?,?)", ("j2",1))
         steps.link_job(self.db, "g1", 1, "j2")
         self.assertEqual(steps.complete(self.db, "g1", 1, ["file:scenes"])[1]["status"], "completed")
