@@ -23,8 +23,8 @@ class StepTests(unittest.TestCase):
         goals.transition(self.db, "g1", "start")
         self.db.execute("INSERT INTO company_jobs VALUES (?,?,?,?,?)",
                         ("j1", "esik", "Metin", "Yazar", "Onaylandı"))
-        steps.link_job(self.db, "g1", 0, "j1")
         self.db.execute("INSERT INTO company_deliveries VALUES (?,?)", ("j1", 2))
+        steps.link_job(self.db, "g1", 0, "j1")
         for evidence in (["approved_delivery:j1:v2"],
                          ["file:one", " file:one "],
                          ["file:one", "approved_delivery:j1:v999"]):
@@ -133,6 +133,7 @@ class StepTests(unittest.TestCase):
         self.db.execute("INSERT INTO company_deliveries VALUES (?,?)", ("j1",1))
         self.assertEqual(steps.next_action(self.db, "g1")["kind"], "verify_approved_delivery")
         steps.complete(self.db, "g1", 0, ["file:research"])
+        self.db.execute("INSERT INTO company_deliveries VALUES (?,?)", ("j2", 1))
         steps.link_job(self.db, "g1", 1, "j2")
         self.db.execute("INSERT INTO company_deliveries VALUES (?,?)", ("j2",1))
         self.assertEqual(steps.complete(self.db, "g1", 1, ["file:scenes"])[1]["status"], "completed")
