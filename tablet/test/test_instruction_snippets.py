@@ -28,5 +28,13 @@ class SnippetTests(unittest.TestCase):
         self.assertEqual(snippets.read(self.db, "esik", "chat1"), parts)
 
 
+    def test_revision_conflict_preserves_existing_selection(self):
+        snippets.save(self.db, "w1", "c1", [{"id":"x","speaker":"A","text":"first"}])
+        with self.assertRaises(ValueError):
+            snippets.save(self.db, "w1", "c1", [], expected_version=0)
+        self.assertEqual(snippets.snapshot(self.db, "w1", "c1")["version"], 1)
+        self.assertEqual(snippets.read(self.db, "w1", "c1")[0]["text"], "first")
+        self.assertEqual(snippets.save(self.db, "w1", "c1", [], expected_version=1)["version"], 2)
+
 if __name__ == "__main__":
     unittest.main()
