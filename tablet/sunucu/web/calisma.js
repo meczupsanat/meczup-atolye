@@ -403,6 +403,29 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     const menu = element('details', '', 'chat-turn-menu');
     const menuLabel = element('summary', '⋯');
     menuLabel.setAttribute('aria-label', 'Yanıt seçenekleri');
+    if (item.state === 'running') {
+      const progress = studioForm('İlerleme kaydet', async () => {
+        await api('/api/otonom-hedef', {work:work.id, id:item.id,
+          action:'checkpoint', note:progressNote.value.trim(),
+          evidence:progressProof.value.trim() || null});
+        await refresh();
+      });
+      const progressNote = studioControl('textarea', {required:true, maxLength:1000, rows:2});
+      const progressProof = studioControl('input', {maxLength:1000,
+        placeholder:'Varsa yerel dosya veya çıktı referansı'});
+      progress.form.append(studioField('Gerçekleşen çalışma', progressNote),
+        studioField('Kanıt referansı (isteğe bağlı)', progressProof), progress.action);
+      card.append(progress.form);
+      const finish = studioForm('Hedefi tamamla (onaylı teslimlerden sonra)', async () => {
+        await api('/api/otonom-hedef', {work:work.id, id:item.id,
+          action:'complete', evidence:[finishProof.value.trim()]});
+        await refresh();
+      });
+      const finishProof = studioControl('input', {required:true, maxLength:1000,
+        placeholder:'Tamamlanma kanıtı / dosya referansı'});
+      finish.form.append(studioField('Tamamlanma kanıtı', finishProof), finish.action);
+      card.append(finish.form);
+    }
     const actions = element('div', '', 'studio-row');
     if (room === 'Kurgu' && agent) actions.append(studioButton('Düzeltmeyi kurala dönüştür', () =>
       showAgentSpecialization(works.find(work => work.id === scope.work), agent, job?.id || '', turn.message)));
