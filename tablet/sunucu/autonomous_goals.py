@@ -126,15 +126,20 @@ def transition(db, request_id, action, *, cost_cents=0, evidence=None):
         if len(set(item.strip() for item in evidence)) != len(evidence):
             raise ValueError("Each acceptance check requires distinct evidence")
     report = goal["report"]
+    previous_report = json.dumps(report, ensure_ascii=False)
     if len(report) >= 500 or (isinstance(evidence, list) and len(report) + len(evidence) > 500):
         raise ValueError("Report limit reached")
     if evidence is not None:
         if not isinstance(evidence, list) or any(not isinstance(item, str) or not item or len(item) > 1000 for item in evidence):
             raise ValueError("Invalid evidence")
         report.extend(evidence)
-    db.execute("""UPDATE autonomous_goals SET state=?,spent_cents=?,report=? WHERE id=?""",
-               (allowed[action][1], goal["spent_cents"] + cost_cents,
-                json.dumps(report, ensure_ascii=False), request_id))
+    updated = db.execute("""UPDATE autonomous_goals
+        SET state=?,spent_cents=?,report=? WHERE id=? AND state=? AND report=?""",
+        (allowed[action][1], goal["spent_cents"] + cost_cents,
+         json.dumps(report, ensure_ascii=False), request_id, goal["state"],
+         previous_report))
+    if updated.rowcount != 1:
+        raise ValueError("Goal changed during transition; refresh and retry")
     return get(db, request_id)
 
 
