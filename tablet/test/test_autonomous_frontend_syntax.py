@@ -22,6 +22,8 @@ class AutonomousFrontendSyntaxTest(unittest.TestCase):
         self.assertIn("action:'checkpoint'", source)
         self.assertIn("action:'complete'", source)
         self.assertIn("action:'complete_step'", source)
+        self.assertIn("action:'create_step_job'", source)
+        self.assertIn("Bu adım için yeni görev aç", source)
         self.assertIn("next.kind === 'ready_to_complete'", source)
         self.assertIn("next.kind === 'verify_approved_delivery'", source)
         self.assertIn("next.kind === 'assign_existing_job'", source)
