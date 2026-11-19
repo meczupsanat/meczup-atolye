@@ -63,6 +63,9 @@ def link_job(db, request_id, position, job):
         raise ValueError("Job assignment does not match goal step")
     if assignment[3] in ("İptal", "İptal edildi", "Düzeltme istendi"):
         raise ValueError("Cancelled or rejected jobs cannot be linked to goal steps")
+    if assignment[3] in ("Onaylandı", "Devredildi") and not db.execute(
+            "SELECT 1 FROM company_deliveries WHERE job=? LIMIT 1", (job,)).fetchone():
+        raise ValueError("Approved job requires a recorded delivery")
     # A single company job must never satisfy two autonomous goal steps.
     if db.execute("SELECT 1 FROM autonomous_goal_steps WHERE job=? LIMIT 1",
                   (job,)).fetchone():
