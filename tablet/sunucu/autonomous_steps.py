@@ -13,6 +13,7 @@ def initialize(db):
         evidence TEXT NOT NULL DEFAULT '[]',
         PRIMARY KEY(goal, position))""")
     db.execute("CREATE UNIQUE INDEX IF NOT EXISTS autonomous_goal_step_job ON autonomous_goal_steps(job)")
+    autonomous_work_leases.initialize(db)
 
 
 def list_steps(db, request_id):
