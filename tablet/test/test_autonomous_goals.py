@@ -32,13 +32,13 @@ class AutonomousGoalTests(unittest.TestCase):
 
     def test_budget_and_evidence(self):
         goals.create(self.db, **self.kw)
+        import autonomous_steps
+        autonomous_steps.plan(self.db, "r1", [{"title":"Scene list", "room":"Kurgu", "agent":"Kurgucu"}])
         goals.transition(self.db, "r1", "start")
         with self.assertRaises(ValueError):
             goals.transition(self.db, "r1", "complete")
         with self.assertRaises(ValueError):
             goals.transition(self.db, "r1", "complete", cost_cents=101, evidence=["file"])
-        import autonomous_steps
-        autonomous_steps.plan(self.db, "r1", [{"title":"Scene list", "room":"Kurgu", "agent":"Kurgucu"}])
         self.db.execute("CREATE TABLE company_jobs (id TEXT,work TEXT,room TEXT,agent TEXT,state TEXT)")
         self.db.execute("INSERT INTO company_jobs VALUES (?,?,?,?,?)",
                         ("j1","esik","Kurgu","Kurgucu","Onaylandı"))
