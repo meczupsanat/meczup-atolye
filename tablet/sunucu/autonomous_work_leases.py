@@ -124,9 +124,11 @@ def checkpoint(db, goal_id, position, holder, token, note):
             WHERE lease.goal=? AND lease.position=? AND lease.holder=?
               AND lease.token=? AND lease.expires_at>?
               AND goal.state='running' AND goal.deadline>?
-              AND step.status='assigned')""",
+              AND step.status='assigned'
+              AND (SELECT COUNT(*) FROM autonomous_lease_checkpoints
+                   WHERE goal=? AND position=?)<500)""",
         (goal_id,position,token,note.strip(),now,
-         goal_id,position,holder,token,now,now))
+         goal_id,position,holder,token,now,now,goal_id,position))
     if inserted.rowcount != 1:
         raise ValueError("Stale lease or stopped goal")
     return {"goal":goal_id,"position":position,"token":token,"note":note.strip(),"at":now}
