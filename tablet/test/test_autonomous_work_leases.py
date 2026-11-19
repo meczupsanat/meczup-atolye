@@ -96,6 +96,16 @@ class LeaseTests(unittest.TestCase):
         self.assertFalse(leases.status(self.db,"g1")[0]["active"])
         self.assertEqual(steps.report(self.db,"g1")["task_ownership"][0]["holder"],"worker-b")
 
+    def test_dependency_regression_fences_renewal_and_checkpoint(self):
+        held=leases.claim(self.db,"g1",0,"worker-a")
+        self.db.execute("""INSERT INTO autonomous_goal_steps
+            (goal,position,title,room,agent,status) VALUES (?,?,?,?,?,?)""",
+            ("g1",-1,"New prerequisite","Metin","Yazar","planned"))
+        with self.assertRaises(ValueError):
+            leases.renew(self.db,"g1",0,"worker-a",held["token"])
+        with self.assertRaises(ValueError):
+            leases.checkpoint(self.db,"g1",0,"worker-a",held["token"],"blocked")
+
     def test_initial_ownership_respects_goal_deadline(self):
         from datetime import datetime, timedelta, timezone
         deadline=(datetime.now(timezone.utc)+timedelta(seconds=15)).isoformat()
