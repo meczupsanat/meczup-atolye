@@ -163,6 +163,83 @@ finally:fx.doCleanups()
     {headers:{Authorization:'Bearer '+info.token}});
   assert.equal(stored.ok(),true);
   assert.deepEqual(await stored.body(),fs.readFileSync(videoFile));
+
+  // KURGU-06: the EXACT archived REAL WebM is opened in the project center,
+  // played with Chromium video+audio, annotated at a watched timecode and
+  // optionally routed to Kurgu. No task until the explicit checkbox.
+  await page.evaluate(async work=>{await showWork(work);},info.work);
+  await page.getByText('KURGU-06 · Gerçek WebM videolarını izle ve zaman kodlu düzeltme yaz',{exact:true}).click();
+  await page.getByRole('button',{name:'Kaydedilmiş gerçek WebM’yi aç ve izle'}).click();
+  const videoPlayer=page.locator('video[aria-label="KURGU-06 kaydedilmiş WebM inceleme oynatıcısı"]');
+  await videoPlayer.waitFor({state:'visible'});
+  await page.waitForFunction(()=>{
+    const player=document.querySelector('video[aria-label="KURGU-06 kaydedilmiş WebM inceleme oynatıcısı"]');
+    return player && player.readyState>=1 && player.videoWidth===320 && player.videoHeight===180;
+  });
+  const playedTime=await videoPlayer.evaluate(async video=>{
+    await video.play();
+    return await new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>reject(new Error('Real WebM review did not play')),5000);
+      video.addEventListener('timeupdate',()=>{
+        if(video.currentTime>0.16){
+          clearTimeout(timer);video.pause();video.currentTime=0.14;resolve(video.currentTime);
+        }
+      });
+    });
+  });
+  assert.ok(playedTime>0,'actual WebM must be playable in Chromium');
+  const noTask=page.getByLabel('Ayrıca Kurgu odasına düzeltme görevi aç (varsayılan kapalı)');
+  assert.equal(await noTask.isChecked(),false);
+  await page.getByLabel('Yalnız izlediğim kesite ait not').fill('A konuşmacısı geçişini kulakla kontrol et.');
+  await page.getByRole('button',{name:'İzlediğim zaman koduna gözlem kaydet'}).click();
+  await page.getByText('Zaman kodlu gözlemin esere kaydedildi; yeni iş oluşturulmadı.').waitFor();
+  let reviews=await api('/api/proje-merkez?'+new URLSearchParams({work:info.work}));
+  let original=reviews.comments.filter(c=>c.asset===saved.asset);
+  assert.equal(original.length,1);
+  assert.ok(original[0].at_ms>=0&&original[0].at_ms<info.duration_ms);
+  assert.equal(original[0].digest,saved.manifest.video.sha256);
+  assert.equal(original[0].job,null);
+  const openTasksBefore=reviews.jobs.filter(j=>j.title==='Sürüme bağlı yorum');
+  assert.equal(openTasksBefore.length,0);
+
+  // Lose the HTTP response to a successful comment+one room task. Retry must
+  // use the same idempotency request; human action is never duplicated.
+  await page.getByLabel('Yalnız izlediğim kesite ait not').fill('B konuşmacısı girişi düzeltilecek.');
+  await page.getByLabel('Ayrıca Kurgu odasına düzeltme görevi aç (varsayılan kapalı)').check();
+  await page.getByLabel('Gözlem türü').selectOption('Düzeltme gerekli');
+  let lostReview=false;const reviewRequests=[];
+  await page.route('**/api/proje-islem',async route=>{
+    reviewRequests.push(route.request().postDataJSON());
+    if(!lostReview){
+      lostReview=true;
+      const response=await route.fetch();
+      assert.equal(response.status(),200);
+      await route.abort('failed');
+    }else await route.continue();
+  });
+  const commentSubmit=page.getByRole('button',{name:'İzlediğim zaman koduna gözlem kaydet'});
+  await commentSubmit.click();
+  await page.waitForFunction(()=>[...document.querySelectorAll('button')].some(
+    b=>b.textContent==='İzlediğim zaman koduna gözlem kaydet'&&!b.disabled));
+  await commentSubmit.click();
+  await page.getByText('Zaman kodlu düzeltme Kurgu odasına iş olarak aktarıldı.').waitFor();
+  assert.equal(reviewRequests.length,2);
+  assert.deepEqual(reviewRequests[0],reviewRequests[1],'lost comment response must replay one room job');
+  reviews=await api('/api/proje-merkez?'+new URLSearchParams({work:info.work}));
+  original=reviews.comments.filter(c=>c.asset===saved.asset);
+  assert.equal(original.length,2);
+  const routed=original.find(c=>c.job);
+  assert.ok(routed);
+  assert.equal(routed.digest,saved.manifest.video.sha256);
+  assert.equal(reviews.jobs.filter(j=>j.title==='Sürüme bağlı yorum').length,1);
+  const kurguJob=reviews.jobs.find(j=>j.id===routed.job);
+  assert.equal(kurguJob.room,'Kurgu');
+  assert.equal(kurguJob.state,'Açık');
+  const returnToPlay=page.getByRole('button',{name:'Oynatıcıyı kapat'});
+  await returnToPlay.click();
+  await page.waitForFunction(()=>!document.querySelector(
+    'video[aria-label="KURGU-06 kaydedilmiş WebM inceleme oynatıcısı"]'));
+
   const response=await page.request.get(info.url+'/api/yayin',
     {headers:{Authorization:'Bearer '+info.token}});
   assert.equal(response.status(),200);
@@ -172,11 +249,11 @@ finally:fx.doCleanups()
     fs.mkdirSync(dir,{recursive:true});
     fs.copyFileSync(videoFile,path.join(dir,'KURGU-04-konusmaci-kartlari.webm'));
     fs.writeFileSync(path.join(dir,'KURGU-04-yerel-webm-kanit.json'),
-      JSON.stringify({manifest,archived:saved.manifest,probe:data,real_chromium:true,synthetic_permitted_audio:true},null,2)+'\n');
+      JSON.stringify({manifest,archived:saved.manifest,notes:original.map(c=>({at_ms:c.at_ms,digest:c.digest,job:!!c.job})),probe:data,real_chromium:true,synthetic_permitted_audio:true},null,2)+'\n');
   }
   assert.deepEqual(offsite,[]);
   assert.deepEqual(errors,[]);
-  console.log('PASS: Chromium real canvas->VP8 WebM and source WAV->Opus audio, portable FFmpeg decoded video+audible PCM, verified durable work archive + exact SHA, lost response once, no offsite/publications');
+  console.log('PASS: Chromium real canvas->VP8 WebM and source WAV->Opus audio, portable FFmpeg decoded video+audible PCM, verified work archive + actual playback, SHA-bound timecodes and one explicit Kurgu job after lost response; no offsite/publications');
  }finally{
   if(browser)await browser.close();
   proc.kill('SIGTERM');
