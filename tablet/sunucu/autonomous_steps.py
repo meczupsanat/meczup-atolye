@@ -61,6 +61,8 @@ def link_job(db, request_id, position, job):
     assignment = db.execute("SELECT work,room,agent,state FROM company_jobs WHERE id=?", (job,)).fetchone()
     if not assignment or tuple(assignment[:3]) != (goal["work"], step[0], step[1]):
         raise ValueError("Job assignment does not match goal step")
+    if assignment[3] in ("İptal", "İptal edildi", "Düzeltme istendi"):
+        raise ValueError("Cancelled or rejected jobs cannot be linked to goal steps")
     db.execute("""UPDATE autonomous_goal_steps SET status='assigned',job=?
         WHERE goal=? AND position=?""", (job, request_id, position))
     return list_steps(db, request_id)
