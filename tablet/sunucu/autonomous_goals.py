@@ -1,7 +1,6 @@
 """Bounded autonomous goal contracts. No model calls, publication or spending here."""
 import json
 import sqlite3
-import secrets
 from datetime import datetime, timedelta, timezone
 
 STATES = ("planned", "running", "paused", "awaiting_approval", "completed", "cancelled", "expired")
@@ -41,6 +40,8 @@ def create(db, *, request_id, work, goal, acceptance, duration_seconds,
     if not isinstance(permissions, (list, tuple)) or any(
             not isinstance(x, str) or not x or len(x) > 100 or x in BLOCKED_ACTIONS for x in permissions):
         raise ValueError("Sensitive actions require separate approval")
+    if len(set(permissions)) != len(permissions):
+        raise ValueError("Duplicate permissions")
     now = _now()
     payload = (request_id, work, goal.strip(), json.dumps(acceptance, ensure_ascii=False),
                json.dumps(sorted(set(permissions))), duration_seconds, budget_cents,
@@ -86,6 +87,8 @@ def transition(db, request_id, action, *, cost_cents=0, evidence=None):
         raise ValueError("Invalid state transition")
     if type(cost_cents) is not int or cost_cents < 0 or goal["spent_cents"] + cost_cents > goal["budget_cents"]:
         raise ValueError("Budget exceeded")
+    if cost_cents and action not in ("complete",):
+        raise ValueError("Costs must be recorded against a verified completion")
     if action == "complete" and (not isinstance(evidence, list) or not evidence):
         raise ValueError("Evidence required for completion")
     report = goal["report"]
