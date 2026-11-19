@@ -418,12 +418,12 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
       card.append(progress.form);
       const finish = studioForm('Hedefi tamamla (onaylı teslimlerden sonra)', async () => {
         await api('/api/otonom-hedef', {work:work.id, id:item.id,
-          action:'complete', evidence:[finishProof.value.trim()]});
+          action:'complete', evidence:finishProof.value.split('\n').map(line => line.trim()).filter(Boolean)});
         await refresh();
       });
-      const finishProof = studioControl('input', {required:true, maxLength:1000,
-        placeholder:'Tamamlanma kanıtı / dosya referansı'});
-      finish.form.append(studioField('Tamamlanma kanıtı', finishProof), finish.action);
+      const finishProof = studioControl('textarea', {required:true, maxLength:4000, rows:3,
+        placeholder:'Her kabul ölçütü için ayrı kanıt / dosya referansı'});
+      finish.form.append(studioField('Kabul ölçütleri sırasıyla: ' + item.acceptance.join(' · '), finishProof), finish.action);
       card.append(finish.form);
     }
     const actions = element('div', '', 'studio-row');
