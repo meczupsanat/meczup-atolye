@@ -79,7 +79,8 @@ def transition(db, request_id, action, *, cost_cents=0, evidence=None):
         "start": (("planned", "paused"), "running"),
         "pause": (("running",), "paused"),
         "request_approval": (("running",), "awaiting_approval"),
-        "resume": (("awaiting_approval", "paused"), "running"),
+        "resume": (("paused",), "running"),
+        # Approval-waiting goals must use a separate action-scoped approval workflow.
         "cancel": (("planned", "running", "paused", "awaiting_approval"), "cancelled"),
         "complete": (("running",), "completed"),
     }
@@ -92,6 +93,8 @@ def transition(db, request_id, action, *, cost_cents=0, evidence=None):
     if action == "complete" and (not isinstance(evidence, list) or not evidence):
         raise ValueError("Evidence required for completion")
     report = goal["report"]
+    if len(report) >= 500 or (isinstance(evidence, list) and len(report) + len(evidence) > 500):
+        raise ValueError("Report limit reached")
     if evidence is not None:
         if not isinstance(evidence, list) or any(not isinstance(item, str) or not item or len(item) > 1000 for item in evidence):
             raise ValueError("Invalid evidence")
