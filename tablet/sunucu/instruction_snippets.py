@@ -30,6 +30,8 @@ def snapshot(db, work, conversation):
 def save(db, work, conversation, parts, expected_version=None):
     if not isinstance(conversation, str) or not 1 <= len(conversation) <= 128:
         raise ValueError("Invalid conversation")
+    if not isinstance(work, str) or not 1 <= len(work) <= 64:
+        raise ValueError("Invalid work")
     if not isinstance(parts, list) or len(parts) > 100:
         raise ValueError("At most 100 snippets")
     normalized = []
