@@ -92,9 +92,13 @@ def renew(db, goal_id, position, holder, token, *, seconds=60):
 def release(db, goal_id, position, holder, token):
     if type(token) is not int or token < 1:
         raise ValueError("Invalid token")
-    deleted = db.execute("""DELETE FROM autonomous_work_leases
-        WHERE goal=? AND position=? AND holder=? AND token=?""",
-        (goal_id,position,holder,token))
-    if deleted.rowcount != 1:
-        raise ValueError("Lease not owned or already replaced")
+    # Retain the fencing counter. Deleting the row would let the next
+    # claimant restart at token 1, making stale worker tokens valid again.
+    updated = db.execute("""UPDATE autonomous_work_leases
+        SET expires_at=?,updated_at=?
+        WHERE goal=? AND position=? AND holder=? AND token=? AND expires_at>?""",
+        ((_now()-timedelta(microseconds=1)).isoformat(),_now().isoformat(),
+         goal_id,position,holder,token,_now().isoformat()))
+    if updated.rowcount != 1:
+        raise ValueError("Lease not owned, expired or already replaced")
     return True
