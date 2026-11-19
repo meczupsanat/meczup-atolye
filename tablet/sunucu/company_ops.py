@@ -6,6 +6,7 @@ from datetime import date
 import agent_evaluation
 import delivery_review
 import delivery_lineage
+import job_chain
 import project_center
 import editorial_records
 import workspace_tools as studio
@@ -62,6 +63,7 @@ def initialize(db):
 
 
     delivery_lineage.initialize(db)
+    job_chain.initialize(db)
 
 
 def desk_notes(db):
@@ -129,6 +131,7 @@ def make_job(db, data, parent=None, parent_version=None):
     delivery_review.configure(db, identity, data)
     db.execute('INSERT INTO company_assignments VALUES (?,?,?)',
                (identity, route, studio.field(data, 'origin', 180, False) or ('Ekip devri' if parent else 'Kullanıcı talimatı')))
+    job_chain.dispatch(db, identity, route=route, room=room, agent=agent)
     event(db, work, identity, 'Ekip görevi açıldı', title)
     return identity
 
