@@ -60,7 +60,9 @@ class AutonomousGoalTests(unittest.TestCase):
         self.db.execute("INSERT INTO company_deliveries VALUES (?,?)", ("j1",1))
         autonomous_steps.complete(self.db, "r1", 0, ["file:scene-list"])
         with self.assertRaises(ValueError):
-            goals.transition(self.db, "r1", "complete", cost_cents=10, evidence=["file:scene-list"])
+            goals.transition(self.db, "r1", "complete", evidence=["file:scene-list"])
+        with self.assertRaises(ValueError):
+            goals.transition(self.db, "r1", "complete", cost_cents=10, evidence=["file:scene-list", "file:source-trace"])
         self.assertEqual(goals.transition(self.db, "r1", "complete",
                                          evidence=["file:scene-list", "file:source-trace"])["state"], "completed")
 
