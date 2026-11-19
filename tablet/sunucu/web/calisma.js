@@ -2082,7 +2082,7 @@ async function autonomousGoalPanel(work, refresh) {
   const create = studioForm('Hedef sözleşmesi oluştur', async () => {
     const acceptance = checks.value.split('\\n').map(item => item.trim()).filter(Boolean);
     await api('/api/otonom-hedef', {
-      action:'create', request_id:crypto.randomUUID(), work:work.id,
+      action:'create', request_id:newRequestId(), work:work.id,
       goal:goal.value, acceptance, duration_seconds:Number(minutes.value) * 60,
       budget_cents:0, permissions:['local_draft']
     });
