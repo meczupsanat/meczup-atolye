@@ -2076,7 +2076,7 @@ function goalStateLabel(state) {
     cancelled:'İptal edildi',expired:'Süresi doldu'})[state] || state;
 }
 
-async async function autonomousGoalPanel(work, refresh) {
+async function autonomousGoalPanel(work, refresh) {
   const result = await api(queryPath('/api/otonom-hedef', {work:work.id}));
   const section = companyDetails('Sınırlı otonom hedefler · ' + result.goals.length);
   const create = studioForm('Hedef sözleşmesi oluştur', async () => {
