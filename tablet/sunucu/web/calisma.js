@@ -415,20 +415,30 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   let snippetSave = Promise.resolve();
   let snippetLoaded = false;
   let serverVersion = null;
-  const queuedSnapshots = [];
+  let pendingSnapshot = null;
+  let syncBlocked = false;
   const sendSnippetSnapshot = snapshot => {
-    snippetSave = snippetSave.catch(() => {}).then(async () => {
-      if (serverVersion === null) throw Error('Sunucu sürümü alınamadı');
-      const saved = await api('/api/talimat-parcalari',
-        {work:scope.work, conversation:conversationKey, parts:snapshot, expected_version:serverVersion});
+    pendingSnapshot = snapshot;
+    snippetSave = snippetSave.then(async () => {
+      if (syncBlocked || serverVersion === null) return;
+      const latest = pendingSnapshot;
+      if (!latest) return;
+      const saved = await api('/api/talimat-parcalari', {
+        work:scope.work, conversation:conversationKey,
+        parts:latest, expected_version:serverVersion
+      });
       serverVersion = saved.version;
-    }).catch(error => notify('Talimat parçaları çakıştı veya kaydedilemedi; yeniden açıp kontrol et: ' + error.message, true));
+      if (pendingSnapshot === latest) pendingSnapshot = null;
+    }).catch(error => {
+      syncBlocked = true;
+      notify('Talimat seçimi sunucuyla eşitlenemedi; yerel kopya korundu. Yeniden açıp kontrol et: ' + error.message, true);
+    });
   };
   const persistSnippets = () => {
     ++snippetRevision;
     const snapshot = selectedParts.map(part => ({...part}));
-    if (!snippetLoaded) queuedSnapshots.push(snapshot);
-    else sendSnippetSnapshot(snapshot);
+    pendingSnapshot = snapshot;
+    if (snippetLoaded) sendSnippetSnapshot(snapshot);
   };
   api(queryPath('/api/talimat-parcalari', {work:scope.work, conversation:conversationKey}))
     .then(result => {
@@ -439,18 +449,11 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
         updateSelectionStatus();
       }
       snippetLoaded = true;
-      if (queuedSnapshots.length) {
-        // Persist the latest local edit only after the initial read has completed.
-        sendSnippetSnapshot(queuedSnapshots[queuedSnapshots.length - 1]);
-        queuedSnapshots.length = 0;
-      }
+      if (pendingSnapshot) sendSnippetSnapshot(pendingSnapshot);
     }).catch(() => {
       snippetLoaded = true;
-      if (queuedSnapshots.length) {
-        sendSnippetSnapshot(queuedSnapshots[queuedSnapshots.length - 1]);
-        queuedSnapshots.length = 0;
-      }
-      notify('Talimat parçaları için yerel kayıt kullanılıyor.', true);
+      syncBlocked = true;
+      notify('Talimat parçaları için yerel kayıt kullanılıyor; sunucuya gönderilmedi.', true);
     });
   const selectionBar = element('div', '', 'studio-list');
   const selectionActions = element('div', '', 'studio-row');
