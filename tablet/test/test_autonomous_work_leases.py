@@ -96,6 +96,14 @@ class LeaseTests(unittest.TestCase):
         self.assertFalse(leases.status(self.db,"g1")[0]["active"])
         self.assertEqual(steps.report(self.db,"g1")["task_ownership"][0]["holder"],"worker-b")
 
+    def test_initial_ownership_respects_goal_deadline(self):
+        from datetime import datetime, timedelta, timezone
+        deadline=(datetime.now(timezone.utc)+timedelta(seconds=15)).isoformat()
+        self.db.execute("UPDATE autonomous_goals SET deadline=? WHERE id='g1'",
+                        (deadline,))
+        held=leases.claim(self.db,"g1",0,"worker-a",seconds=300)
+        self.assertEqual(held["expires_at"],deadline)
+
     def test_renewal_never_extends_beyond_goal_deadline(self):
         held=leases.claim(self.db,"g1",0,"worker-a")
         from datetime import datetime, timedelta, timezone
