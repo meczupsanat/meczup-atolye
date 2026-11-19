@@ -38,6 +38,18 @@ class AutonomousGoalTests(unittest.TestCase):
         self.assertEqual(goals.transition(self.db, "r1", "complete", cost_cents=10,
                                          evidence=["file:scene-list"])["state"], "completed")
 
+    def test_cancel_and_no_resume(self):
+        goals.create(self.db, **self.kw)
+        goals.transition(self.db, "r1", "cancel")
+        with self.assertRaises(ValueError):
+            goals.transition(self.db, "r1", "start")
+
+    def test_budget_limit_and_scope(self):
+        goals.create(self.db, **self.kw)
+        goals.transition(self.db, "r1", "start")
+        self.assertFalse(goals.may_execute(self.db, "r1", "unlisted_tool"))
+        self.assertFalse(goals.may_execute(self.db, "r1", "external_transfer", approved=True))
+
     def test_reject_sensitive_permission(self):
         with self.assertRaises(ValueError):
             goals.create(self.db, **{**self.kw, "permissions": ["publish"]})
