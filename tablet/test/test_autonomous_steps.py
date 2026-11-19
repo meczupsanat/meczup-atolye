@@ -18,6 +18,14 @@ class StepTests(unittest.TestCase):
                      acceptance=["Scene list"], duration_seconds=3600,
                      permissions=["local_draft"])
 
+    def test_rejected_job_cannot_be_linked(self):
+        steps.plan(self.db, "g1", [{"title":"Draft","room":"Metin","agent":"Yazar"}])
+        goals.transition(self.db, "g1", "start")
+        self.db.execute("INSERT INTO company_jobs VALUES (?,?,?,?,?)",
+                        ("j-rejected", "esik", "Metin", "Yazar", "Düzeltme istendi"))
+        with self.assertRaises(ValueError):
+            steps.link_job(self.db, "g1", 0, "j-rejected")
+
     def test_reassigned_job_cannot_complete_step(self):
         plan = [{"title": "Draft", "room": "Metin", "agent": "Yazar"}]
         steps.plan(self.db, "g1", plan)
