@@ -32,11 +32,14 @@ class StepTests(unittest.TestCase):
             steps.link_job(self.db, "g1", 1, "j2")
         steps.link_job(self.db, "g1", 0, "j1")
         with self.assertRaises(ValueError):
+            goals.transition(self.db, "g1", "complete", evidence=["premature"])
+        with self.assertRaises(ValueError):
             steps.complete(self.db, "g1", 0, ["file"])
         self.db.execute("UPDATE company_jobs SET state='Onaylandı' WHERE id='j1'")
         steps.complete(self.db, "g1", 0, ["file:research"])
         steps.link_job(self.db, "g1", 1, "j2")
         self.assertEqual(steps.complete(self.db, "g1", 1, ["file:scenes"])[1]["status"], "completed")
+        self.assertEqual(goals.transition(self.db, "g1", "complete", evidence=["file:scenes"])["state"], "completed")
 
     def test_wrong_assignment_rejected(self):
         steps.plan(self.db, "g1", [{"title":"Draft","room":"Metin","agent":"Yazar"}])
