@@ -87,6 +87,25 @@ class AutonomousGoalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             goals.transition(self.db, "r1", "complete", evidence=["x"] * 101)
 
+    def test_checkpoint_rejects_expired_deadline(self):
+        goals.create(self.db, **self.kw)
+        self.prepare_plan()
+        goals.transition(self.db, "r1", "start")
+        self.db.execute("UPDATE autonomous_goals SET deadline=? WHERE id='r1'",
+                        ("2000-01-01T00:00:00+00:00",))
+        with self.assertRaises(ValueError):
+            goals.checkpoint(self.db, "r1", note="Late")
+        self.assertEqual(goals.get(self.db, "r1")["report"], [])
+
+    def test_checkpoint_preserves_existing_report(self):
+        goals.create(self.db, **self.kw)
+        self.prepare_plan()
+        goals.transition(self.db, "r1", "start")
+        goals.checkpoint(self.db, "r1", note="First")
+        goals.checkpoint(self.db, "r1", note="Second")
+        self.assertEqual([entry["note"] for entry in goals.get(self.db, "r1")["report"]],
+                         ["First", "Second"])
+
     def test_cancel_and_no_resume(self):
         goals.create(self.db, **self.kw)
         goals.transition(self.db, "r1", "cancel")
