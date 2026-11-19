@@ -95,12 +95,18 @@ def transition(db, request_id, action, *, cost_cents=0, evidence=None):
                           (request_id,)).fetchone():
             raise ValueError("A goal needs a work plan before starting")
     if action == "complete":
-        steps = db.execute("SELECT status FROM autonomous_goal_steps WHERE goal=?",
-                           (request_id,)).fetchall()
+        steps = db.execute("""SELECT status,job,evidence FROM autonomous_goal_steps
+                              WHERE goal=? ORDER BY position""", (request_id,)).fetchall()
         if not steps:
             raise ValueError("A goal must have a verified work plan before completion")
         if any(row[0] != "completed" for row in steps):
             raise ValueError("All planned steps must be approved before goal completion")
+        for status, job, stored in steps:
+            proof = json.loads(stored)
+            if not job or not any(isinstance(item, str) and
+                                  item.startswith("approved_delivery:" + job + ":v")
+                                  for item in proof):
+                raise ValueError("Each completed step needs an approved delivery reference")
     if action == "complete" and (not isinstance(evidence, list) or not evidence):
         raise ValueError("Evidence required for completion")
     if action == "complete":
