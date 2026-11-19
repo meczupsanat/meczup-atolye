@@ -43,6 +43,8 @@ def claim_next(db, holder, *, seconds=60):
     """
     if not isinstance(holder,str) or not holder.strip() or len(holder)>128:
         raise ValueError("Invalid worker identity")
+    if type(seconds) is not int or not 5 <= seconds <= 300:
+        raise ValueError("Lease must last 5..300 seconds")
     for candidate in candidates(db,limit=100):
         try:
             lease=autonomous_work_leases.claim(
