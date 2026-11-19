@@ -2178,6 +2178,15 @@ async function autonomousGoalPanel(work, refresh) {
           const job = studioControl('input', {required:true,maxLength:32,placeholder:'Mevcut görev kimliği'});
           attach.form.append(studioField('Onay sürecindeki mevcut görev',job),attach.action);
           view.append(attach.form);
+          const createJob = studioForm('Bu adım için yeni görev aç', async () => {
+            await api('/api/otonom-hedef', {work:work.id,id:item.id,
+              action:'create_step_job',position:step.position,brief:brief.value});
+            await refresh();
+          });
+          const brief = studioControl('textarea', {required:true,maxLength:4000,rows:3,
+            placeholder:'Ajanın yapacağı somut iş, teslim biçimi ve kalite ölçütleri'});
+          createJob.form.append(studioField('Görev açıklaması',brief),createJob.action);
+          view.append(createJob.form);
         }
         if (step.status === 'assigned' && item.state === 'running' &&
             next.kind === 'verify_approved_delivery' && next.position === step.position) {
