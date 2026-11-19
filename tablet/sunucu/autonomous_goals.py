@@ -90,6 +90,10 @@ def transition(db, request_id, action, *, cost_cents=0, evidence=None):
         raise ValueError("Budget exceeded")
     if cost_cents:
         raise ValueError("Costs require a separately verified accounting record")
+    if action == "start" and goal["state"] == "planned":
+        if not db.execute("SELECT 1 FROM autonomous_goal_steps WHERE goal=? LIMIT 1",
+                          (request_id,)).fetchone():
+            raise ValueError("A goal needs a work plan before starting")
     if action == "complete":
         steps = db.execute("SELECT status FROM autonomous_goal_steps WHERE goal=?",
                            (request_id,)).fetchall()
