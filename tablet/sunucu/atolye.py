@@ -198,7 +198,7 @@ def initialize():
         marketing.initialize(db)
         company_ops.initialize(db)
         autonomous_goals.initialize(db)
-    autonomous_steps.initialize(db)
+        autonomous_steps.initialize(db)
         workflow_operations.initialize(db)
         delivery_review.initialize(db)
         editorial_records.initialize(db)
