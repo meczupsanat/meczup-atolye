@@ -1182,6 +1182,8 @@ class Handler(BaseHTTPRequestHandler):
                         raise ValueError('Yalnızca sıradaki bekleyen adım için görev açılabilir.')
                     title = next_step['title'][:120]
                     brief = studio.field(data, 'brief', 4000)
+                    if len(brief.strip()) < 20:
+                        raise ValueError('Görev açıklaması en az 20 karakter olmalı.')
                     job_id = company_ops.make_job(db, {
                         'work': work, 'room': next_step['room'], 'agent': next_step['agent'],
                         'route': 'agent', 'title': title, 'brief': brief,
