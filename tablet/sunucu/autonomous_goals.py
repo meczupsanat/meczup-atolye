@@ -134,6 +134,8 @@ def transition(db, request_id, action, *, cost_cents=0, evidence=None):
     if len(report) >= 500 or (isinstance(evidence, list) and len(report) + len(evidence) > 500):
         raise ValueError("Report limit reached")
     if evidence is not None:
+        if action != "complete":
+            raise ValueError("Only goal completion may submit acceptance evidence")
         if not isinstance(evidence, list) or any(not isinstance(item, str) or not item or len(item) > 1000 for item in evidence):
             raise ValueError("Invalid evidence")
         report.extend(evidence)
