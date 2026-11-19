@@ -24,6 +24,7 @@ function kurguArchiveReview(work, savedItems, history) {
   for(const item of savedItems) {
     const original=item.manifest?.video;
     const card=companyDetails((original?.name||'WebM taslağı')+' · '+studioDate(item.created));
+    card.open=savedItems.length===1; // One saved video is directly accessible; larger lists remain compact.
     const comments=history.filter(row=>row.asset===item.asset);
     card.append(element('p','Kaynak KURGU-03 · '+item.source_run+
       ' · SHA-256 '+item.digest+' · '+item.bytes+' bayt'),
