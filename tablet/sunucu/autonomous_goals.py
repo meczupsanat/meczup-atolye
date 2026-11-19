@@ -76,7 +76,7 @@ def transition(db, request_id, action, *, cost_cents=0, evidence=None):
         db.execute("UPDATE autonomous_goals SET state='expired' WHERE id=?", (request_id,))
         return get(db, request_id)
     allowed = {
-        "start": (("planned", "paused"), "running"),
+        "start": (("planned",), "running"),
         "pause": (("running",), "paused"),
         "request_approval": (("running",), "awaiting_approval"),
         "resume": (("paused",), "running"),
