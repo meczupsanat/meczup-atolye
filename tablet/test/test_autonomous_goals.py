@@ -43,6 +43,14 @@ class AutonomousGoalTests(unittest.TestCase):
             goals.transition(self.db, "r1", "start")
         self.assertFalse(goals.may_execute(self.db, "r1", "local_draft"))
 
+    def test_noncompletion_transition_cannot_inject_acceptance_evidence(self):
+        goals.create(self.db, **self.kw)
+        self.prepare_plan()
+        with self.assertRaises(ValueError):
+            goals.transition(self.db, "r1", "start", evidence=["pretend:done"])
+        self.assertEqual(goals.get(self.db, "r1")["state"], "planned")
+        self.assertEqual(goals.get(self.db, "r1")["report"], [])
+
     def test_budget_and_evidence(self):
         goals.create(self.db, **self.kw)
         import autonomous_steps
