@@ -44,6 +44,8 @@ def report(db, job, *, room, agent, note, approved=False):
     job_row = db.execute("SELECT room,agent,state FROM company_jobs WHERE id=?", (job,)).fetchone()
     if not job_row or job_row[0] != room or job_row[1] != agent or job_row[2] not in ("Onaylandı", "Devredildi"):
         raise ValueError("Approved delivery and matching assignment required")
+    if not db.execute("SELECT 1 FROM company_deliveries WHERE job=? LIMIT 1", (job,)).fetchone():
+        raise ValueError("No approved delivery record exists")
     last = db.execute("""SELECT recipient FROM job_chain_events WHERE job=?
                          ORDER BY sequence DESC LIMIT 1""", (job,)).fetchone()
     if not last:
