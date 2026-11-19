@@ -1,0 +1,107 @@
+"""Bounded autonomous goal contracts. No model calls, publication or spending here."""
+import json
+import sqlite3
+from datetime import datetime, timedelta, timezone
+
+STATES = ("planned", "running", "paused", "awaiting_approval", "completed", "cancelled", "expired")
+BLOCKED_ACTIONS = frozenset(("publish", "spend", "external_message", "external_transfer",
+                             "account_change", "irreversible"))
+
+
+def initialize(db):
+    db.execute("""CREATE TABLE IF NOT EXISTS autonomous_goals (
+        id TEXT PRIMARY KEY, work TEXT NOT NULL, goal TEXT NOT NULL,
+        acceptance TEXT NOT NULL, permissions TEXT NOT NULL,
+        duration_seconds INTEGER NOT NULL, budget_cents INTEGER NOT NULL,
+        spent_cents INTEGER NOT NULL DEFAULT 0, state TEXT NOT NULL,
+        created_at TEXT NOT NULL, deadline TEXT NOT NULL,
+        report TEXT NOT NULL DEFAULT '[]')""")
+
+
+def _now():
+    return datetime.now(timezone.utc)
+
+
+def create(db, *, request_id, work, goal, acceptance, duration_seconds,
+           budget_cents=0, permissions=()):
+    if not isinstance(request_id, str) or not 1 <= len(request_id) <= 128:
+        raise ValueError("Invalid request id")
+    if not isinstance(work, str) or not work or len(work) > 64:
+        raise ValueError("Invalid work")
+    if not isinstance(goal, str) or not goal.strip() or len(goal) > 4000:
+        raise ValueError("Invalid goal")
+    if not isinstance(acceptance, list) or not acceptance or any(
+            not isinstance(x, str) or not x.strip() or len(x) > 500 for x in acceptance):
+        raise ValueError("Acceptance checks required")
+    if type(duration_seconds) is not int or not 60 <= duration_seconds <= 86400:
+        raise ValueError("Duration must be 60..86400 seconds")
+    if type(budget_cents) is not int or not 0 <= budget_cents <= 100_000_000:
+        raise ValueError("Invalid budget")
+    if not isinstance(permissions, (list, tuple)) or any(
+            not isinstance(x, str) or x in BLOCKED_ACTIONS for x in permissions):
+        raise ValueError("Sensitive actions require separate approval")
+    now = _now()
+    payload = (request_id, work, goal.strip(), json.dumps(acceptance, ensure_ascii=False),
+               json.dumps(sorted(set(permissions))), duration_seconds, budget_cents,
+               "planned", now.isoformat(), (now + timedelta(seconds=duration_seconds)).isoformat())
+    db.execute("""INSERT OR IGNORE INTO autonomous_goals
+        (id,work,goal,acceptance,permissions,duration_seconds,budget_cents,state,created_at,deadline)
+        VALUES (?,?,?,?,?,?,?,?,?,?)""", payload)
+    row = get(db, request_id)
+    if row["work"] != work or row["goal"] != goal.strip() or row["acceptance"] != acceptance or (
+            row["duration_seconds"] != duration_seconds or row["budget_cents"] != budget_cents or
+            row["permissions"] != sorted(set(permissions))):
+        raise ValueError("Request id already used with a different contract")
+    return row
+
+
+def get(db, request_id):
+    db.row_factory = sqlite3.Row
+    row = db.execute("SELECT * FROM autonomous_goals WHERE id=?", (request_id,)).fetchone()
+    if row is None:
+        raise ValueError("Goal not found")
+    result = dict(row)
+    for key in ("acceptance", "permissions", "report"):
+        result[key] = json.loads(result[key])
+    return result
+
+
+def transition(db, request_id, action, *, cost_cents=0, evidence=None):
+    goal = get(db, request_id)
+    if goal["state"] in ("completed", "cancelled", "expired"):
+        raise ValueError("Goal is closed")
+    if _now() >= datetime.fromisoformat(goal["deadline"]):
+        db.execute("UPDATE autonomous_goals SET state='expired' WHERE id=?", (request_id,))
+        return get(db, request_id)
+    allowed = {
+        "start": (("planned", "paused"), "running"),
+        "pause": (("running",), "paused"),
+        "request_approval": (("running",), "awaiting_approval"),
+        "resume": (("awaiting_approval", "paused"), "running"),
+        "cancel": (("planned", "running", "paused", "awaiting_approval"), "cancelled"),
+        "complete": (("running",), "completed"),
+    }
+    if action not in allowed or goal["state"] not in allowed[action][0]:
+        raise ValueError("Invalid state transition")
+    if type(cost_cents) is not int or cost_cents < 0 or goal["spent_cents"] + cost_cents > goal["budget_cents"]:
+        raise ValueError("Budget exceeded")
+    if action == "complete" and (not isinstance(evidence, list) or not evidence):
+        raise ValueError("Evidence required for completion")
+    report = goal["report"]
+    if evidence:
+        if not isinstance(evidence, list) or any(not isinstance(item, str) or len(item) > 1000 for item in evidence):
+            raise ValueError("Invalid evidence")
+        report.extend(evidence)
+    db.execute("""UPDATE autonomous_goals SET state=?,spent_cents=?,report=? WHERE id=?""",
+               (allowed[action][1], goal["spent_cents"] + cost_cents,
+                json.dumps(report, ensure_ascii=False), request_id))
+    return get(db, request_id)
+
+
+def may_execute(db, request_id, operation, *, approved=False):
+    goal = get(db, request_id)
+    if goal["state"] != "running" or _now() >= datetime.fromisoformat(goal["deadline"]):
+        return False
+    if operation in BLOCKED_ACTIONS:
+        return False  # A separate server-side, action-scoped approval gate is required.
+    return operation in goal["permissions"]
