@@ -48,10 +48,22 @@ def save(db, work, conversation, parts, expected_version=None):
     if expected_version is not None and expected_version != current:
         raise ValueError("Snippet selection changed; reload before saving")
     # The request transaction owns commit/rollback; avoid committing unrelated writes.
+    if expected_version is not None:
+        updated = db.execute("""UPDATE instruction_snippet_versions SET version=version+1
+            WHERE work=? AND conversation=? AND version=?""",
+            (work, conversation, expected_version))
+        if updated.rowcount != 1:
+            if expected_version != 0:
+                raise ValueError("Snippet selection changed; reload before saving")
+            db.execute("""INSERT INTO instruction_snippet_versions(work,conversation,version)
+                VALUES (?,?,1) ON CONFLICT(work,conversation) DO NOTHING""", (work, conversation))
+            if version(db, work, conversation) != 1:
+                raise ValueError("Snippet selection changed; reload before saving")
+    else:
+        db.execute("""INSERT INTO instruction_snippet_versions(work,conversation,version)
+            VALUES (?,?,1) ON CONFLICT(work,conversation) DO UPDATE SET version=version+1""",
+            (work, conversation))
     db.execute("DELETE FROM instruction_snippets WHERE work=? AND conversation=?", (work, conversation))
     db.executemany("""INSERT INTO instruction_snippets
         (work,conversation,position,source_id,speaker,excerpt) VALUES (?,?,?,?,?,?)""", normalized)
-    db.execute("""INSERT INTO instruction_snippet_versions(work,conversation,version)
-        VALUES (?,?,?) ON CONFLICT(work,conversation) DO UPDATE SET version=excluded.version""",
-        (work, conversation, current + 1))
     return snapshot(db, work, conversation)
