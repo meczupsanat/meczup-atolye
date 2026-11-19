@@ -680,6 +680,8 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/api/otonom-hedef':
                 work = studio.field(query, 'work', 32)
                 studio.work_row(db, work)
+                if not query.get('id'):
+                    return {'goals': autonomous_goals.list_goals(db, work)}
                 goal = autonomous_goals.get(db, studio.field(query, 'id', 128))
                 if goal['work'] != work:
                     raise ValueError('Hedef bu esere ait değil.')
