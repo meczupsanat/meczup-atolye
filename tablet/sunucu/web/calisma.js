@@ -2178,7 +2178,8 @@ async function autonomousGoalPanel(work, refresh) {
           attach.form.append(studioField('Onay sürecindeki mevcut görev',job),attach.action);
           view.append(attach.form);
         }
-        if (step.status === 'assigned' && item.state === 'running') {
+        if (step.status === 'assigned' && item.state === 'running' &&
+            next.kind === 'verify_approved_delivery' && next.position === step.position) {
           const complete = studioForm('Onaylı teslimi doğrula', async () => {
             await api('/api/otonom-hedef', {work:work.id,id:item.id,action:'complete_step',
               position:step.position,evidence:[proof.value]});
