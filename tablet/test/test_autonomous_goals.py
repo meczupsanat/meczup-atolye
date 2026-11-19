@@ -75,6 +75,13 @@ class AutonomousGoalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             goals.transition(self.db, "r1", "complete", evidence=["file:unverified"])
 
+    def test_completion_evidence_size_is_bounded(self):
+        goals.create(self.db, **self.kw)
+        self.prepare_plan()
+        goals.transition(self.db, "r1", "start")
+        with self.assertRaises(ValueError):
+            goals.transition(self.db, "r1", "complete", evidence=["x"] * 101)
+
     def test_cancel_and_no_resume(self):
         goals.create(self.db, **self.kw)
         goals.transition(self.db, "r1", "cancel")
