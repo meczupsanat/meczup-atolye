@@ -55,9 +55,9 @@ def save(db, work, conversation, parts, expected_version=None):
         if updated.rowcount != 1:
             if expected_version != 0:
                 raise ValueError("Snippet selection changed; reload before saving")
-            db.execute("""INSERT INTO instruction_snippet_versions(work,conversation,version)
+            inserted = db.execute("""INSERT INTO instruction_snippet_versions(work,conversation,version)
                 VALUES (?,?,1) ON CONFLICT(work,conversation) DO NOTHING""", (work, conversation))
-            if version(db, work, conversation) != 1:
+            if inserted.rowcount != 1:
                 raise ValueError("Snippet selection changed; reload before saving")
     else:
         db.execute("""INSERT INTO instruction_snippet_versions(work,conversation,version)
