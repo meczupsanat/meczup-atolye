@@ -1,6 +1,5 @@
 """Read-only, bounded dispatch candidate selection. Never invokes an agent."""
 from datetime import datetime, timezone
-import autonomous_steps
 import autonomous_work_leases
 
 
@@ -14,8 +13,13 @@ def candidates(db, *, limit=20):
     now = datetime.now(timezone.utc).isoformat()
     rows = db.execute("""SELECT g.id,s.position,s.job,s.room,s.agent,g.deadline
         FROM autonomous_goals g JOIN autonomous_goal_steps s ON s.goal=g.id
+        JOIN company_jobs j ON j.id=s.job AND j.work=g.work
+          AND j.room=s.room AND j.agent=s.agent
         WHERE g.state='running' AND g.deadline>?
           AND s.status='assigned' AND s.job IS NOT NULL
+          AND j.state NOT IN ('İptal','İptal edildi','Düzeltme istendi')
+          AND (j.state NOT IN ('Onaylandı','Devredildi') OR EXISTS (
+              SELECT 1 FROM company_deliveries d WHERE d.job=j.id))
           AND NOT EXISTS (
               SELECT 1 FROM autonomous_goal_steps previous
               WHERE previous.goal=s.goal AND previous.position<s.position
