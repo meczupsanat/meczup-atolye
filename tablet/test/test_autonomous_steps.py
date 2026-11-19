@@ -26,6 +26,24 @@ class StepTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             steps.link_job(self.db, "g1", 0, "j-rejected")
 
+    def test_advisor_reports_invalid_assignment(self):
+        steps.plan(self.db, "g1", [{"title":"Draft","room":"Metin","agent":"Yazar"}])
+        goals.transition(self.db, "g1", "start")
+        self.db.execute("INSERT INTO company_jobs VALUES (?,?,?,?,?)",
+                        ("j1", "esik", "Metin", "Yazar", "Açık"))
+        steps.link_job(self.db, "g1", 0, "j1")
+        self.db.execute("UPDATE company_jobs SET room='Other' WHERE id='j1'")
+        self.assertEqual(steps.next_action(self.db, "g1")["kind"], "assignment_invalid")
+
+    def test_advisor_reports_requested_revision(self):
+        steps.plan(self.db, "g1", [{"title":"Draft","room":"Metin","agent":"Yazar"}])
+        goals.transition(self.db, "g1", "start")
+        self.db.execute("INSERT INTO company_jobs VALUES (?,?,?,?,?)",
+                        ("j1", "esik", "Metin", "Yazar", "Açık"))
+        steps.link_job(self.db, "g1", 0, "j1")
+        self.db.execute("UPDATE company_jobs SET state='Düzeltme istendi' WHERE id='j1'")
+        self.assertEqual(steps.next_action(self.db, "g1")["kind"], "revision_requested")
+
     def test_reassigned_job_cannot_complete_step(self):
         plan = [{"title": "Draft", "room": "Metin", "agent": "Yazar"}]
         steps.plan(self.db, "g1", plan)
@@ -61,6 +79,7 @@ class StepTests(unittest.TestCase):
             steps.complete(self.db, "g1", 0, ["file"])
         self.db.execute("UPDATE company_jobs SET state='Onaylandı' WHERE id='j1'")
         self.db.execute("INSERT INTO company_deliveries VALUES (?,?)", ("j1",1))
+        self.assertEqual(steps.next_action(self.db, "g1")["kind"], "verify_approved_delivery")
         steps.complete(self.db, "g1", 0, ["file:research"])
         steps.link_job(self.db, "g1", 1, "j2")
         self.db.execute("INSERT INTO company_deliveries VALUES (?,?)", ("j2",1))
