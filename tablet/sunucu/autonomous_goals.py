@@ -93,7 +93,9 @@ def transition(db, request_id, action, *, cost_cents=0, evidence=None):
     if action == "complete":
         steps = db.execute("SELECT status FROM autonomous_goal_steps WHERE goal=?",
                            (request_id,)).fetchall()
-        if steps and any(row[0] != "completed" for row in steps):
+        if not steps:
+            raise ValueError("A goal must have a verified work plan before completion")
+        if any(row[0] != "completed" for row in steps):
             raise ValueError("All planned steps must be approved before goal completion")
     if action == "complete" and (not isinstance(evidence, list) or not evidence):
         raise ValueError("Evidence required for completion")
