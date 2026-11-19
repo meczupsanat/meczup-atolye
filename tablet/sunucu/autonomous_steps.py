@@ -99,9 +99,16 @@ def complete(db, request_id, position, evidence):
     updated = db.execute("""UPDATE autonomous_goal_steps SET status='completed',evidence=?
         WHERE goal=? AND position=? AND status='assigned' AND job=?
           AND EXISTS (SELECT 1 FROM autonomous_goals
-                      WHERE id=? AND state='running' AND deadline>?)""",
+                      WHERE id=? AND state='running' AND deadline>?)
+          AND EXISTS (SELECT 1 FROM company_jobs
+                      WHERE id=? AND state IN ('Onaylandı','Devredildi')
+                        AND work=? AND room=? AND agent=?)
+          AND EXISTS (SELECT 1 FROM company_deliveries
+                      WHERE job=? AND version=(
+                        SELECT MAX(version) FROM company_deliveries WHERE job=?))""",
         (json.dumps(evidence, ensure_ascii=False), request_id, position, row[1],
-         request_id, datetime.now(timezone.utc).isoformat()))
+         request_id, datetime.now(timezone.utc).isoformat(),
+         row[1], goal["work"], row[2], row[3], row[1], row[1]))
     if updated.rowcount != 1:
         raise ValueError("Step was changed before completion")
     return list_steps(db, request_id)
