@@ -88,8 +88,8 @@ def transition(db, request_id, action, *, cost_cents=0, evidence=None):
         raise ValueError("Invalid state transition")
     if type(cost_cents) is not int or cost_cents < 0 or goal["spent_cents"] + cost_cents > goal["budget_cents"]:
         raise ValueError("Budget exceeded")
-    if cost_cents and action not in ("complete",):
-        raise ValueError("Costs must be recorded against a verified completion")
+    if cost_cents:
+        raise ValueError("Costs require a separately verified accounting record")
     if action == "complete":
         steps = db.execute("SELECT status FROM autonomous_goal_steps WHERE goal=?",
                            (request_id,)).fetchall()
