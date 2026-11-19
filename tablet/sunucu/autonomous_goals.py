@@ -103,10 +103,13 @@ def transition(db, request_id, action, *, cost_cents=0, evidence=None):
             raise ValueError("All planned steps must be approved before goal completion")
         for status, job, stored in steps:
             proof = json.loads(stored)
-            if not job or not any(isinstance(item, str) and
-                                  item.startswith("approved_delivery:" + job + ":v")
-                                  for item in proof):
-                raise ValueError("Each completed step needs an approved delivery reference")
+            approved = db.execute("""SELECT state FROM company_jobs WHERE id=?""",
+                                  (job,)).fetchone()
+            delivery = db.execute("""SELECT version FROM company_deliveries WHERE job=?
+                                     ORDER BY version DESC LIMIT 1""", (job,)).fetchone()
+            if not approved or approved[0] not in ("Onaylandı", "Devredildi") or not delivery or (
+                    "approved_delivery:%s:v%s" % (job, delivery[0])) not in proof:
+                raise ValueError("Each completed step needs a matching approved delivery")
     if action == "complete" and (not isinstance(evidence, list) or not evidence):
         raise ValueError("Evidence required for completion")
     if action == "complete":
