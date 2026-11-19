@@ -252,8 +252,14 @@ def integrity(db,root,query):
     current_source=source(db,root,work,stored['source_run'])
     if current_source!=manifest['source']:
         raise ValueError('KURGU-03 kaynağı veya onaylı konuşmacı sürümü değişmiş.')
+    caption=manifest.get('caption')
+    if caption:
+        current_caption=_caption(db,root,work,caption['asset'],caption['sha256'],
+                                 current_source['duration_ms'])
+        if current_caption!=caption:
+            raise ValueError('WebM altyazı SRT kaynağı değiştirilmiş.')
     return {'work':work,'asset':asset,'source_run':stored['source_run'],
-            'video':current_video,'source':current_source,
+            'video':current_video,'source':current_source,'caption':caption,
             'archive_created':stored['created'],
             'verified_now':studio.stamp(),'can_review':True,
             'limitation':('Sunucu WebM dosyasının ve KURGU-03 onaylı ses kaynaklarının '
