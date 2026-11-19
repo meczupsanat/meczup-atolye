@@ -1,5 +1,6 @@
 """Durable step planning and approved job linkage for bounded goals."""
 import json
+from datetime import datetime, timezone
 import autonomous_goals
 
 
@@ -45,8 +46,8 @@ def plan(db, request_id, steps):
 
 def link_job(db, request_id, position, job):
     goal = autonomous_goals.get(db, request_id)
-    if goal["state"] != "running":
-        raise ValueError("Goal must be running")
+    if goal["state"] != "running" or datetime.now(timezone.utc) >= datetime.fromisoformat(goal["deadline"]):
+        raise ValueError("Goal must be running within its deadline")
     if type(position) is not int or position < 0 or not isinstance(job, str) or not job:
         raise ValueError("Invalid step assignment")
     step = db.execute("""SELECT room,agent,status FROM autonomous_goal_steps
