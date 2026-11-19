@@ -66,6 +66,21 @@ class LeaseTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             leases.claim(self.db,"g1",0,"worker-a")
 
+    def test_checkpoint_requires_current_lease_and_running_goal(self):
+        first=leases.claim(self.db,"g1",0,"worker-a")
+        saved=leases.checkpoint(self.db,"g1",0,"worker-a",first["token"],"Draft started")
+        self.assertEqual(saved["note"],"Draft started")
+        self.assertEqual(leases.history(self.db,"g1",0)[0]["note"],"Draft started")
+        leases.release(self.db,"g1",0,"worker-a",first["token"])
+        second=leases.claim(self.db,"g1",0,"worker-b")
+        with self.assertRaises(ValueError):
+            leases.checkpoint(self.db,"g1",0,"worker-a",first["token"],"Forged progress")
+        leases.checkpoint(self.db,"g1",0,"worker-b",second["token"],"New attempt")
+        goals.transition(self.db,"g1","pause")
+        with self.assertRaises(ValueError):
+            leases.checkpoint(self.db,"g1",0,"worker-b",second["token"],"Paused progress")
+        self.assertEqual(len(leases.history(self.db,"g1",0)),2)
+
     def test_invalid_lease_duration_and_holder(self):
         with self.assertRaises(ValueError):
             leases.claim(self.db,"g1",0," ",seconds=60)
