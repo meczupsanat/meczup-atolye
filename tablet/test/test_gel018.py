@@ -103,7 +103,7 @@ class KurguWebmHumanReviewTest(unittest.TestCase):
             'work':self.work,'action':'comment','asset':self.asset,'request_id':'c'*32,
             'at_ms':100,'note':'Wrong room','make_task':True,'room':'social'})
         other=self.fx.api('/api/eser',{'title':'Other work','kind':'Video','rooms':['Kurgu']})['id']
-        self.fx.rejected('/api/kurgu-webm-kontrol?'+urlencode({'work':other,'asset':self.asset}))
+        self.fx.rejected('/api/kurgu-webm-kontrol?'+urlencode({'work':other,'asset':self.asset}),None)
         self.fx.rejected('/api/proje-islem',{
             'work':other,'action':'comment','asset':self.asset,'request_id':'d'*32,
             'at_ms':100,'note':'Cross-work','make_task':False,'room':'Kurgu'})
@@ -111,7 +111,7 @@ class KurguWebmHumanReviewTest(unittest.TestCase):
     def test_modified_video_or_approved_source_blocks_new_review(self):
         (atolye.asset_root()/self.asset).write_bytes(self.video+b'x')
         self.fx.rejected('/api/kurgu-webm-kontrol?'+urlencode({
-            'work':self.work,'asset':self.asset}))
+            'work':self.work,'asset':self.asset}),None)
         self.fx.rejected('/api/proje-islem',{
             'work':self.work,'action':'comment','asset':self.asset,'request_id':'a'*32,
             'at_ms':100,'note':'Stale','make_task':False,'room':'Kurgu'})
@@ -123,7 +123,7 @@ class KurguWebmHumanReviewTest(unittest.TestCase):
         path=atolye.asset_root()/wav['asset']
         raw=path.read_bytes();path.write_bytes(raw+b'x')
         self.fx.rejected('/api/kurgu-webm-kontrol?'+urlencode({
-            'work':self.work,'asset':self.asset}))
+            'work':self.work,'asset':self.asset}),None)
         self.fx.rejected('/api/proje-islem',{
             'work':self.work,'action':'comment','asset':self.asset,'request_id':'e'*32,
             'at_ms':100,'note':'Stale source','make_task':False,'room':'Kurgu'})
