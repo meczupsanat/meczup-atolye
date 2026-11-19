@@ -68,7 +68,7 @@ class AutonomousGoalTests(unittest.TestCase):
         goals.create(self.db, **self.kw)
         self.prepare_plan()
         goals.transition(self.db, "r1", "start")
-        self.db.execute("CREATE TABLE company_jobs (id TEXT,state TEXT)")
+        self.db.execute("CREATE TABLE company_jobs (id TEXT,state TEXT,work TEXT,room TEXT,agent TEXT)")
         self.db.execute("CREATE TABLE company_deliveries (job TEXT,version INTEGER)")
         self.db.execute("""UPDATE autonomous_goal_steps SET status='completed',
             job='j-fake',evidence='["file:unverified"]' WHERE goal='r1'""")
