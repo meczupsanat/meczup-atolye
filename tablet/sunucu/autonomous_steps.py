@@ -113,6 +113,20 @@ def next_action(db, request_id):
         if step["status"] == "completed":
             continue
         if step["status"] == "assigned":
+            job = db.execute("SELECT state,work,room,agent FROM company_jobs WHERE id=?",
+                             (step["job"],)).fetchone()
+            if not job or tuple(job[1:]) != (goal["work"], step["room"], step["agent"]):
+                return {"kind": "assignment_invalid", "position": step["position"],
+                        "job": step["job"]}
+            delivery = db.execute("""SELECT version FROM company_deliveries WHERE job=?
+                                     ORDER BY version DESC LIMIT 1""",
+                                  (step["job"],)).fetchone()
+            if job[0] in ("Onaylandı", "Devredildi") and delivery:
+                return {"kind": "verify_approved_delivery", "position": step["position"],
+                        "job": step["job"], "version": delivery[0]}
+            if job[0] == "Düzeltme istendi":
+                return {"kind": "revision_requested", "position": step["position"],
+                        "job": step["job"]}
             return {"kind": "await_delivery_approval", "position": step["position"],
                     "job": step["job"], "room": step["room"], "agent": step["agent"]}
         return {"kind": "assign_existing_job", "position": step["position"],
