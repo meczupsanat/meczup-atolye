@@ -1,6 +1,4 @@
 """Server-owned draft snippets; never creates tasks automatically."""
-import json
-import sqlite3
 
 
 def initialize(db):
@@ -31,8 +29,8 @@ def save(db, work, conversation, parts):
         if len(identity) > 128 or len(speaker) > 100 or len(excerpt) > 4000:
             raise ValueError("Snippet too long")
         normalized.append((work, conversation, len(normalized), identity, speaker, excerpt))
-    with db:
-        db.execute("DELETE FROM instruction_snippets WHERE work=? AND conversation=?", (work, conversation))
-        db.executemany("""INSERT INTO instruction_snippets
-            (work,conversation,position,source_id,speaker,excerpt) VALUES (?,?,?,?,?,?)""", normalized)
+    # The request transaction owns commit/rollback; avoid committing unrelated writes.
+    db.execute("DELETE FROM instruction_snippets WHERE work=? AND conversation=?", (work, conversation))
+    db.executemany("""INSERT INTO instruction_snippets
+        (work,conversation,position,source_id,speaker,excerpt) VALUES (?,?,?,?,?,?)""", normalized)
     return {"parts": read(db, work, conversation)}
