@@ -43,7 +43,7 @@ class ModelBridgeTests(unittest.TestCase):
             return "Eşik için storyboard taslağı"
         result=bridge.run_model_draft(self.db,"worker",model,authorized=True)
         self.assertEqual(result["kind"],"draft_saved")
-        self.assertEqual(called[0][1:],"esik j1".split())
+        self.assertEqual(called[0][1:],("esik","j1"))
         self.assertIn("Oda: Metin",called[0][0])
         self.assertIn("Ajan: Yazar",called[0][0])
         self.assertEqual(drafts.read(self.db,"g1",0,1)["content"],
