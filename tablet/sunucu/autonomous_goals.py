@@ -73,7 +73,11 @@ def transition(db, request_id, action, *, cost_cents=0, evidence=None):
     if goal["state"] in ("completed", "cancelled", "expired"):
         raise ValueError("Goal is closed")
     if _now() >= datetime.fromisoformat(goal["deadline"]):
-        db.execute("UPDATE autonomous_goals SET state='expired' WHERE id=?", (request_id,))
+        updated = db.execute("""UPDATE autonomous_goals SET state='expired'
+            WHERE id=? AND state=? AND deadline<=?""",
+            (request_id, goal["state"], _now().isoformat()))
+        if updated.rowcount != 1:
+            raise ValueError("Goal changed while expiring; refresh and retry")
         return get(db, request_id)
     allowed = {
         "start": (("planned",), "running"),
