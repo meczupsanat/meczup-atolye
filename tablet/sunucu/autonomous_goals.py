@@ -112,6 +112,8 @@ def transition(db, request_id, action, *, cost_cents=0, evidence=None):
                 raise ValueError("Each completed step needs a matching approved delivery")
     if action == "complete" and (not isinstance(evidence, list) or not evidence):
         raise ValueError("Evidence required for completion")
+    if action == "complete" and len(evidence) > 100:
+        raise ValueError("Too many completion evidence items")
     if action == "complete":
         for item in evidence:
             if not isinstance(item, str) or not item.strip() or len(item) > 1000:
