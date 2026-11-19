@@ -687,7 +687,8 @@ class Handler(BaseHTTPRequestHandler):
                 goal = autonomous_goals.get(db, studio.field(query, 'id', 128))
                 if goal['work'] != work:
                     raise ValueError('Hedef bu esere ait değil.')
-                return {**goal, 'steps': autonomous_steps.list_steps(db, goal['id'])}
+                return {**goal, 'steps': autonomous_steps.list_steps(db, goal['id']),
+                        'status_report': autonomous_steps.report(db, goal['id'])}
             if path == '/api/ekip':
                 return {**company_ops.overview(db, query), 'evaluation_models': {key: model for key, model in gemini_model_options().items()
                                               if model in model_usage.RATES} if API_KEY else {}}
