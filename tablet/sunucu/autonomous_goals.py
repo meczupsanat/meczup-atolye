@@ -58,11 +58,11 @@ def create(db, *, request_id, work, goal, acceptance, duration_seconds,
 
 
 def get(db, request_id):
-    db.row_factory = sqlite3.Row
-    row = db.execute("SELECT * FROM autonomous_goals WHERE id=?", (request_id,)).fetchone()
+    cursor = db.execute("SELECT * FROM autonomous_goals WHERE id=?", (request_id,))
+    row = cursor.fetchone()
     if row is None:
         raise ValueError("Goal not found")
-    result = dict(row)
+    result = dict(zip((column[0] for column in cursor.description), row))
     for key in ("acceptance", "permissions", "report"):
         result[key] = json.loads(result[key])
     return result
