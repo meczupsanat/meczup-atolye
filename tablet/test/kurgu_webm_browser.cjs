@@ -75,7 +75,7 @@ finally:fx.doCleanups()
   const webmDownload=page.waitForEvent('download');
   await frame.getByRole('button',{name:'Gerçek WebM video dosyasını indir'}).click();
   const video=await webmDownload;
-  assert.equal(video.suggestedFilename(),'KURGU-04-konusmaci-kartlari.webm');
+  assert.match(video.suggestedFilename(),/^KURGU-04-[0-9a-f]{8}-konusmaci-kartlari\.webm$/);
   assert.equal(await video.failure(),null);
   const videoFile=await video.path(),stat=fs.statSync(videoFile);
   assert.ok(stat.size>2000,'not a placeholder or empty video');
