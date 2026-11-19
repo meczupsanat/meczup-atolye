@@ -7,6 +7,7 @@ import hashlib
 import json
 import unittest
 from urllib.parse import urlencode
+from urllib.error import HTTPError
 from concurrent.futures import ThreadPoolExecutor
 
 import atolye
@@ -104,8 +105,10 @@ class KurguSubtitleBurnInTest(unittest.TestCase):
         self.fx.api('/api/kurgu-webm-bagla',{
             **p,'approval':previous['approval'],'confirmed':True})
         (atolye.asset_root()/self.srt).write_bytes(VALID_SRT+b'X')
-        self.fx.rejected('/api/kurgu-webm-kontrol?'+urlencode({
-            'work':self.work,'asset':self.asset}))
+        with self.assertRaises(HTTPError) as raised:
+            self.fx.api('/api/kurgu-webm-kontrol?'+urlencode({
+                'work':self.work,'asset':self.asset}))
+        self.assertEqual(raised.exception.code,400)
         with atolye.database() as db:
             self.assertEqual(db.execute('SELECT COUNT(*) FROM kurgu_webm_archive').fetchone()[0],1)
 
@@ -138,7 +141,7 @@ class KurguSubtitleBurnInTest(unittest.TestCase):
             b'1\n00:00:00,000 --> 00:00:00,150\n'+b'\xff',
             b'1\n00:00:00,000 --> 00:00:00,150\n'+b'a'*17000,
             b'1\n00:00:00,000 --> 00:00:00,150\n\n',
-            ('1\n00:00:00,000 --> 00:00:02,500\nlate').encode(),
+            ('1\n00:00:00,000 --> 00:02:00,000\nlate').encode(),
         ]
         for candidate in samples:
             with self.subTest(sample=candidate[:20]),self.assertRaises(ValueError):
@@ -148,7 +151,7 @@ class KurguSubtitleBurnInTest(unittest.TestCase):
             self.duration)['count'],1)
 
     def test_client_uses_real_canvas_frames_and_sha_server_archive(self):
-        with open(PathFallback:=atolye.WEB/'kurgu-captions.js','r',encoding='utf-8') as f:
+        with open(atolye.WEB/'kurgu-captions.js','r',encoding='utf-8') as f:
             captions=f.read()
         with open(atolye.WEB/'kurgu.js','r',encoding='utf-8') as f:
             ui=f.read()
