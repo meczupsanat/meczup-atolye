@@ -415,7 +415,6 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     byId('brief').value = brief;
     showComposer(true);
   }));
-  transcript.parentNode.insertBefore(selectionBar, transcript.nextSibling);
   for (const turn of state.turns) {
     const card = element('article', '', 'chat-turn');
     const question = element('p', turn.message, 'chat-question');
@@ -659,7 +658,7 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   settingsBody.append(memory, publicResearchTools(writeMemory, memoForm));
   if (room === 'finance') settingsBody.append(paperPortfolioControls(scope.work), strategyTools(scope, assets, state.tests));
   if (['finance','analysis','Tasarı'].includes(room)) settingsBody.append(researchTools(writeMemory, memoForm));
-  panel.append(header, transcript, send.form);
+  panel.append(header, transcript, selectionBar, send.form);
   updateMode();
   transcript.scrollTop = transcript.scrollHeight;
 
