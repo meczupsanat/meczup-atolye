@@ -2099,7 +2099,15 @@ async function autonomousGoalPanel(work, refresh) {
     const card = companyDetails(item.goal.slice(0, 100) + ' · ' + goalStateLabel(item.state));
     card.append(element('p', 'Bitiş sınırı · ' + studioDate(item.deadline)),
       element('p', 'Kabul ölçütleri · ' + item.acceptance.join(' · ')));
-    if (item.report.length) card.append(element('p', 'Kanıt kayıtları · ' + item.report.length));
+    if (item.report.length) {
+      const evidence = companyDetails('İlerleme ve kanıtlar · ' + item.report.length);
+      for (const entry of item.report) {
+        if (typeof entry === 'string') evidence.append(element('p', entry));
+        else evidence.append(element('p', (entry.at ? studioDate(entry.at) + ' · ' : '') +
+          entry.note + (entry.evidence ? ' · ' + entry.evidence : '')));
+      }
+      card.append(evidence);
+    }
     const actions = element('div', '', 'studio-row');
     const available = item.state === 'planned' ? ['start','cancel'] :
       item.state === 'running' ? ['pause','request_approval','cancel'] :
