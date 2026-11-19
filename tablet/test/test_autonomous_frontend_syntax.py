@@ -20,6 +20,8 @@ class AutonomousFrontendSyntaxTest(unittest.TestCase):
         self.assertIn("if action == 'create_step_job':", server)
         self.assertIn("next_step = autonomous_steps.next_action(db, identity)", server)
         self.assertIn("company_ops.make_job(db, {", server)
+        self.assertIn("Görev açıklaması en az 20 karakter olmalı.", server)
+        self.assertIn("step_work, step_room, step_agent = studio.scope(db, {", server)
         self.assertIn("autonomous_steps.link_job(db, identity, position, job_id)", server)
 
     def test_autonomous_panel_awaits_in_async_function(self):
