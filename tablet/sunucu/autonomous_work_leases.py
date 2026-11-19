@@ -8,6 +8,9 @@ def initialize(db):
         holder TEXT NOT NULL, token INTEGER NOT NULL,
         expires_at TEXT NOT NULL, updated_at TEXT NOT NULL,
         PRIMARY KEY(goal, position))""")
+    db.execute("""CREATE TABLE IF NOT EXISTS autonomous_lease_checkpoints (
+        goal TEXT NOT NULL, position INTEGER NOT NULL, token INTEGER NOT NULL,
+        note TEXT NOT NULL, created_at TEXT NOT NULL)""")
 
 
 def _now():
@@ -102,3 +105,37 @@ def release(db, goal_id, position, holder, token):
     if updated.rowcount != 1:
         raise ValueError("Lease not owned, expired or already replaced")
     return True
+
+
+def checkpoint(db, goal_id, position, holder, token, note):
+    """Persist a fenced observation, not a claim of completed work."""
+    if type(position) is not int or position < 0 or type(token) is not int or token < 1:
+        raise ValueError("Invalid checkpoint lease")
+    if not isinstance(note, str) or not note.strip() or len(note) > 1000:
+        raise ValueError("Invalid checkpoint note")
+    now = _now().isoformat()
+    inserted = db.execute("""INSERT INTO autonomous_lease_checkpoints
+        (goal,position,token,note,created_at)
+        SELECT ?,?,?,?,? WHERE EXISTS (
+            SELECT 1 FROM autonomous_work_leases lease
+            JOIN autonomous_goals goal ON goal.id=lease.goal
+            JOIN autonomous_goal_steps step ON step.goal=lease.goal
+                AND step.position=lease.position
+            WHERE lease.goal=? AND lease.position=? AND lease.holder=?
+              AND lease.token=? AND lease.expires_at>?
+              AND goal.state='running' AND goal.deadline>?
+              AND step.status='assigned')""",
+        (goal_id,position,token,note.strip(),now,
+         goal_id,position,holder,token,now,now))
+    if inserted.rowcount != 1:
+        raise ValueError("Stale lease or stopped goal")
+    return {"goal":goal_id,"position":position,"token":token,"note":note.strip(),"at":now}
+
+
+def history(db, goal_id, position, limit=100):
+    if type(position) is not int or position < 0 or type(limit) is not int or not 1 <= limit <= 100:
+        raise ValueError("Invalid checkpoint query")
+    return [dict(token=row[0],note=row[1],at=row[2]) for row in db.execute(
+        """SELECT token,note,created_at FROM autonomous_lease_checkpoints
+           WHERE goal=? AND position=? ORDER BY rowid DESC LIMIT ?""",
+        (goal_id,position,limit))]
