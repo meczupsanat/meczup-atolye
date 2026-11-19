@@ -122,6 +122,16 @@ def checkpoint(db, request_id, *, note, evidence=None):
     return get(db, request_id)
 
 
+def list_goals(db, work, limit=50):
+    """List the latest goal contracts within one validated work scope."""
+    if type(limit) is not int or not 1 <= limit <= 100:
+        raise ValueError("Invalid limit")
+    ids = [row[0] for row in db.execute(
+        "SELECT id FROM autonomous_goals WHERE work=? ORDER BY created_at DESC LIMIT ?",
+        (work, limit))]
+    return [get(db, identity) for identity in ids]
+
+
 def may_execute(db, request_id, operation, *, approved=False):
     goal = get(db, request_id)
     if goal["state"] != "running" or _now() >= datetime.fromisoformat(goal["deadline"]):
