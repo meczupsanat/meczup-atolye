@@ -157,9 +157,14 @@ def checkpoint(db, request_id, *, note, evidence=None):
     report = goal["report"]
     if len(report) >= 500:
         raise ValueError("Checkpoint limit reached")
+    previous_report = json.dumps(report, ensure_ascii=False)
     report.append(entry)
-    db.execute("UPDATE autonomous_goals SET report=? WHERE id=?",
-               (json.dumps(report, ensure_ascii=False), request_id))
+    updated = db.execute("""UPDATE autonomous_goals SET report=?
+        WHERE id=? AND state='running' AND report=? AND deadline>?""",
+        (json.dumps(report, ensure_ascii=False), request_id, previous_report,
+         _now().isoformat()))
+    if updated.rowcount != 1:
+        raise ValueError("Goal changed or expired during checkpoint; refresh and retry")
     return get(db, request_id)
 
 
