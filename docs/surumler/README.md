@@ -3,6 +3,7 @@
 Bu klasör **her kaynak/cihaz sürümüne ait doğrulanabilir geçmişi** saklar. Bir öncekinin üzerine yazılmaz. Her kayıt bir sürümün teknik kaynak ve gerçek kabul kanıtını birlikte taşır.
 
 ## Şu anda
+- **0.80-test.1 kaynak adayı:** [KURGU-07, insanın son üç konuşmacılı kaba kurguya zamanladığı SRT metnini gerçekten WebM karelerine çizme](0.80-test.1.md). İnsan kaynak onayı, tam SRT SHA kaydı; gerçek cihaz/Codex/kurulum hâlâ ayrı.
 - **0.79-test.1 kaynak adayı:** [KURGU-06, kaydedilmiş WebM'yi gerçek oynatıcıda izleme, zaman kodlu SHA yorumu ve isteğe bağlı Kurgu oda işi](0.79-test.1.md). İnsan kabulü değildir; CI, Codex ve MatePad ayrı.
 - **0.78-test.1 kaynak adayı:** [KURGU-05, gerçek WebM videoyu onaylı WAV/üç konuşmacı kaynak kanıtıyla yerel esere bağlama](0.78-test.1.md). Yükleme ayrı, bağlama ayrıca onaylı; insan incelemesi, CI ve gerçek MatePad kabulü açık.
 - **0.77-test.1 kaynak adayı:** [KURGU-04, gerçek yerel WebM görüntü+WAV ses kaydı](0.77-test.1.md). Dış servis ve MP4 yok; gerçek Chromium/ffprobe, Android ve MatePad kabulü ayrı.
