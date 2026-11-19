@@ -1,0 +1,87 @@
+import sqlite3
+import sys
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"sunucu"))
+import autonomous_goals as goals
+import autonomous_steps as steps
+import autonomous_worker as worker
+import autonomous_draft_reviews as reviews
+import autonomous_delivery_bridge as bridge
+
+
+class DeliveryBridgeTests(unittest.TestCase):
+    def setUp(self):
+        self.db=sqlite3.connect(":memory:")
+        goals.initialize(self.db)
+        steps.initialize(self.db)
+        self.db.execute("CREATE TABLE company_jobs (id TEXT,work TEXT,room TEXT,agent TEXT,state TEXT)")
+        self.db.execute("CREATE TABLE company_deliveries (job TEXT,version INTEGER,note TEXT)")
+        goals.create(self.db,request_id="g1",work="esik",goal="Storyboard",
+                     acceptance=["Scene list"],duration_seconds=3600,
+                     permissions=["local_draft"])
+        steps.plan(self.db,"g1",[{"title":"Draft","room":"Metin","agent":"Yazar"}])
+        goals.transition(self.db,"g1","start")
+        self.db.execute("INSERT INTO company_jobs VALUES (?,?,?,?,?)",
+                        ("j1","esik","Metin","Yazar","Açık"))
+        steps.link_job(self.db,"g1",0,"j1")
+
+    def tearDown(self):
+        self.db.close()
+
+    def draft(self,text="Eşik storyboard",pass_review=True):
+        artifact=worker.run_draft_once(self.db,"worker",lambda _:text)["artifact"]
+        reviews.review(self.db,"g1",0,artifact["version"],
+                       required_phrases=["Eşik"] if pass_review else ["missing"])
+        return artifact["version"]
+
+    def test_explicit_submission_uses_normal_company_gate(self):
+        v=self.draft()
+        preview=bridge.prepare(self.db,"g1",0,v)
+        self.assertEqual(preview["content"],"Eşik storyboard")
+        with patch.object(bridge.company_ops,"delivery_action") as deliver:
+            with self.assertRaises(ValueError):
+                bridge.submit(self.db,"g1",0,v,Path("."),authorized=False)
+            deliver.assert_not_called()
+            deliver.return_value={"id":"j1","version":1}
+            result=bridge.submit(self.db,"g1",0,v,Path("."),authorized=True)
+            deliver.assert_called_once_with(self.db,{
+                "job":"j1","version":0,"action":"deliver",
+                "note":"Eşik storyboard"},Path("."))
+            self.assertEqual(result["kind"],"company_delivery_pending_review")
+            self.assertEqual(result["sha256"],preview["sha256"])
+
+    def test_failing_review_and_stale_version_blocked(self):
+        v=self.draft(pass_review=False)
+        with self.assertRaises(ValueError):
+            bridge.prepare(self.db,"g1",0,v)
+        reviews.review(self.db,"g1",0,v,required_phrases=["Eşik"])
+        self.draft("Eşik updated")
+        with self.assertRaises(ValueError):
+            bridge.prepare(self.db,"g1",0,v)
+
+    def test_paused_and_unmatched_job_blocked(self):
+        v=self.draft()
+        goals.transition(self.db,"g1","pause")
+        with self.assertRaises(ValueError):
+            bridge.prepare(self.db,"g1",0,v)
+        goals.transition(self.db,"g1","resume")
+        self.db.execute("UPDATE company_jobs SET room='Other' WHERE id='j1'")
+        with self.assertRaises(ValueError):
+            bridge.prepare(self.db,"g1",0,v)
+
+    def test_large_draft_never_truncated(self):
+        v=self.draft("Eşik"+"a"*3000)
+        with self.assertRaisesRegex(ValueError,"note limit"):
+            bridge.prepare(self.db,"g1",0,v)
+
+    def test_awaiting_review_cannot_submit_again(self):
+        v=self.draft()
+        self.db.execute("UPDATE company_jobs SET state='Onay bekliyor' WHERE id='j1'")
+        with self.assertRaises(ValueError):
+            bridge.prepare(self.db,"g1",0,v)
+
+
+if __name__=="__main__":
+    unittest.main()
