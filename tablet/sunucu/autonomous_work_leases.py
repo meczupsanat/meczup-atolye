@@ -31,7 +31,8 @@ def claim(db, goal_id, position, holder, *, seconds=60):
     try:
         db.execute("""INSERT INTO autonomous_work_leases
             (goal,position,holder,token,expires_at,updated_at)
-            SELECT ?,?,?,1,?,? WHERE EXISTS (
+            SELECT ?,?,?,1,MIN(?,(SELECT deadline FROM autonomous_goals WHERE id=?)),?
+            WHERE EXISTS (
                 SELECT 1 FROM autonomous_goals g
                 JOIN autonomous_goal_steps s ON s.goal=g.id
                 WHERE g.id=? AND g.state='running' AND g.deadline>?
@@ -54,7 +55,7 @@ def claim(db, goal_id, position, holder, *, seconds=60):
                     SELECT 1 FROM autonomous_goal_steps earlier
                     WHERE earlier.goal=g.id AND earlier.position<s.position
                       AND earlier.status!='completed'))""",
-            (goal_id,position,holder.strip(),expires,now.isoformat(),
+            (goal_id,position,holder.strip(),expires,goal_id,now.isoformat(),
              goal_id,now.isoformat(),position))
         changed = db.execute("SELECT changes()").fetchone()[0]
         if changed != 1:
