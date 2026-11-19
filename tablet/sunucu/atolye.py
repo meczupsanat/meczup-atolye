@@ -664,7 +664,8 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/api/talimat-parcalari':
                 work = studio.field(data, 'work', 32)
                 studio.work_row(db, work)
-                return instruction_snippets.save(db, work, studio.field(data, 'conversation', 128), data.get('parts'))
+                return instruction_snippets.save(db, work, studio.field(data, 'conversation', 128),
+                    data.get('parts'), expected_version=data.get('expected_version'))
             if path == '/api/masa-notlari':
                 return {'notes': company_ops.desk_notes(db)}
             if path == '/api/bugun':
@@ -684,7 +685,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/api/talimat-parcalari':
                 work = studio.field(query, 'work', 32)
                 studio.work_row(db, work)
-                return {'parts': instruction_snippets.read(db, work, studio.field(query, 'conversation', 128))}
+                return instruction_snippets.snapshot(db, work, studio.field(query, 'conversation', 128))
             if path == '/api/ekip':
                 return {**company_ops.overview(db, query), 'evaluation_models': {key: model for key, model in gemini_model_options().items()
                                               if model in model_usage.RATES} if API_KEY else {}}
