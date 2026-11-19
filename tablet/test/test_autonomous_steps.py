@@ -18,6 +18,20 @@ class StepTests(unittest.TestCase):
                      acceptance=["Scene list"], duration_seconds=3600,
                      permissions=["local_draft"])
 
+    def test_expired_goal_cannot_accept_plan(self):
+        self.db.execute("UPDATE autonomous_goals SET deadline=? WHERE id='g1'",
+                        ("2000-01-01T00:00:00+00:00",))
+        with self.assertRaises(ValueError):
+            steps.plan(self.db, "g1", [{"title":"Draft","room":"Metin","agent":"Yazar"}])
+        self.assertEqual(steps.list_steps(self.db, "g1"), [])
+
+    def test_started_goal_cannot_be_replanned(self):
+        steps.plan(self.db, "g1", [{"title":"Draft","room":"Metin","agent":"Yazar"}])
+        goals.transition(self.db, "g1", "start")
+        with self.assertRaises(ValueError):
+            steps.plan(self.db, "g1", [{"title":"Other","room":"Metin","agent":"Yazar"}])
+        self.assertEqual(len(steps.list_steps(self.db, "g1")), 1)
+
     def test_user_cannot_forge_delivery_marker_or_repeat_step_evidence(self):
         steps.plan(self.db, "g1", [{"title":"Draft","room":"Metin","agent":"Yazar"}])
         goals.transition(self.db, "g1", "start")
