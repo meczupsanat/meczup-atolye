@@ -2080,7 +2080,7 @@ async async function autonomousGoalPanel(work, refresh) {
   const result = await api(queryPath('/api/otonom-hedef', {work:work.id}));
   const section = companyDetails('Sınırlı otonom hedefler · ' + result.goals.length);
   const create = studioForm('Hedef sözleşmesi oluştur', async () => {
-    const acceptance = checks.value.split('\\n').map(item => item.trim()).filter(Boolean);
+    const acceptance = checks.value.split('\n').map(item => item.trim()).filter(Boolean);
     await api('/api/otonom-hedef', {
       action:'create', request_id:newRequestId(), work:work.id,
       goal:goal.value, acceptance, duration_seconds:Number(minutes.value) * 60,
@@ -2119,7 +2119,7 @@ async async function autonomousGoalPanel(work, refresh) {
       view.open = true;
       if (!detail.steps.length && item.state === 'planned') {
         const plan = studioForm('Adımları kaydet', async () => {
-          const rows = lines.value.trim().split('\\n').filter(Boolean).map(line => {
+          const rows = lines.value.trim().split('\n').filter(Boolean).map(line => {
             const parts = line.split('|').map(value => value.trim());
             if (parts.length !== 3) throw Error('Her satır: Başlık | Oda | Ajan');
             return {title:parts[0], room:parts[1], agent:parts[2]};
