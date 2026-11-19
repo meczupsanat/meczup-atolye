@@ -135,6 +135,8 @@ def next_action(db, request_id):
         return {"kind": "plan_required", "reason": "no steps"}
     if goal["state"] == "planned":
         return {"kind": "ready_to_start", "steps": len(steps)}
+    if goal["state"] != "running":
+        return {"kind": "closed", "reason": "unsupported goal state"}
     for step in steps:
         if step["status"] == "completed":
             continue
