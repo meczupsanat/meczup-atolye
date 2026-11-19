@@ -2136,8 +2136,14 @@ async function autonomousGoalPanel(work, refresh) {
       const report = detail.status_report;
       const view = companyDetails('Hedef adımları · ' + detail.steps.length);
       const next = report.next_action;
+      const nextLabels = {closed:'Hedef kapandı', expired:'Süre doldu',
+        approval_required:'Ayrı işlem onayı gerekiyor', paused:'Duraklatıldı',
+        plan_required:'İş planı gerekli', ready_to_start:'Başlatılmaya hazır',
+        await_delivery_approval:'Onaylı teslim bekleniyor',
+        assign_existing_job:'Mevcut görev bağlanmalı',
+        ready_to_complete:'Tamamlanma kanıtı girilebilir'};
       view.append(element('p', 'Doğrulanan adım: ' + report.completed_steps + '/' +
-        report.total_steps + ' · Sıradaki durum: ' + next.kind));
+        report.total_steps + ' · Sıradaki işlem: ' + (nextLabels[next.kind] || next.kind)));
       if (next.job) view.append(element('p', 'Beklenen onaylı görev: ' + next.job));
       view.open = true;
       if (!detail.steps.length && item.state === 'planned') {
