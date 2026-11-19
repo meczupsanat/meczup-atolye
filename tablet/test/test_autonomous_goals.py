@@ -37,6 +37,13 @@ class AutonomousGoalTests(unittest.TestCase):
             goals.transition(self.db, "r1", "complete")
         with self.assertRaises(ValueError):
             goals.transition(self.db, "r1", "complete", cost_cents=101, evidence=["file"])
+        import autonomous_steps
+        autonomous_steps.plan(self.db, "r1", [{"title":"Scene list", "room":"Kurgu", "agent":"Kurgucu"}])
+        self.db.execute("CREATE TABLE company_jobs (id TEXT,work TEXT,room TEXT,agent TEXT,state TEXT)")
+        self.db.execute("INSERT INTO company_jobs VALUES (?,?,?,?,?)",
+                        ("j1","esik","Kurgu","Kurgucu","Onaylandı"))
+        autonomous_steps.link_job(self.db, "r1", 0, "j1")
+        autonomous_steps.complete(self.db, "r1", 0, ["file:scene-list"])
         self.assertEqual(goals.transition(self.db, "r1", "complete", cost_cents=10,
                                          evidence=["file:scene-list"])["state"], "completed")
 
