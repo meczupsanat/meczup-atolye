@@ -75,14 +75,14 @@ def complete(db, request_id, position, evidence):
     if not isinstance(evidence, list) or not evidence or len(evidence) > 20 or any(
             not isinstance(item, str) or not item.strip() or len(item) > 1000 for item in evidence):
         raise ValueError("Step completion requires evidence")
-    row = db.execute("""SELECT status,job FROM autonomous_goal_steps
+    row = db.execute("""SELECT status,job,room,agent FROM autonomous_goal_steps
         WHERE goal=? AND position=?""", (request_id, position)).fetchone()
     if not row or row[0] != "assigned":
         raise ValueError("Step is not assigned")
-    approved = db.execute("SELECT state FROM company_jobs WHERE id=?", (row[1],)).fetchone()
+    approved = db.execute("SELECT state,work,room,agent FROM company_jobs WHERE id=?", (row[1],)).fetchone()
     delivery = db.execute("SELECT version FROM company_deliveries WHERE job=? ORDER BY version DESC LIMIT 1",
                           (row[1],)).fetchone()
-    if not approved or approved[0] not in ("Onaylandı", "Devredildi") or not delivery:
+    if not approved or tuple(approved[1:]) != (goal["work"], row[2], row[3]) or approved[0] not in ("Onaylandı", "Devredildi") or not delivery:
         raise ValueError("Linked job must have an approved delivery")
     evidence = evidence + ["approved_delivery:%s:v%s" % (row[1], delivery[0])]
     db.execute("""UPDATE autonomous_goal_steps SET status='completed',evidence=?
