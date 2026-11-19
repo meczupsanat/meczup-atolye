@@ -50,6 +50,15 @@ class AutonomousGoalTests(unittest.TestCase):
         self.assertFalse(goals.may_execute(self.db, "r1", "unlisted_tool"))
         self.assertFalse(goals.may_execute(self.db, "r1", "external_transfer", approved=True))
 
+    def test_durable_checkpoint(self):
+        goals.create(self.db, **self.kw)
+        with self.assertRaises(ValueError):
+            goals.checkpoint(self.db, "r1", note="not started")
+        goals.transition(self.db, "r1", "start")
+        saved = goals.checkpoint(self.db, "r1", note="Storyboard drafted", evidence="asset:local")
+        self.assertEqual(saved["report"][0]["kind"], "checkpoint")
+        self.assertEqual(saved["report"][0]["evidence"], "asset:local")
+
     def test_reject_sensitive_permission(self):
         with self.assertRaises(ValueError):
             goals.create(self.db, **{**self.kw, "permissions": ["publish"]})
