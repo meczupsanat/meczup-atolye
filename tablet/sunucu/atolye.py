@@ -1156,6 +1156,9 @@ class Handler(BaseHTTPRequestHandler):
                 current = autonomous_goals.get(db, identity)
                 if current['work'] != work:
                     raise ValueError('Hedef bu esere ait değil.')
+                if action == 'checkpoint':
+                    return autonomous_goals.checkpoint(db, identity,
+                        note=studio.field(data, 'note', 1000), evidence=data.get('evidence'))
                 return autonomous_goals.transition(db, identity, action,
                     cost_cents=data.get('cost_cents', 0), evidence=data.get('evidence'))
             if path == '/api/ekip':
