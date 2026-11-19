@@ -88,6 +88,17 @@ class StepTests(unittest.TestCase):
         self.db.execute("UPDATE company_jobs SET room='Other' WHERE id='j1'")
         self.assertEqual(steps.next_action(self.db, "g1")["kind"], "assignment_invalid")
 
+    def test_advisor_rejects_approved_job_without_delivery(self):
+        steps.plan(self.db, "g1", [{"title":"Draft","room":"Metin","agent":"Yazar"}])
+        goals.transition(self.db, "g1", "start")
+        self.db.execute("INSERT INTO company_jobs VALUES (?,?,?,?,?)",
+                        ("j1", "esik", "Metin", "Yazar", "Açık"))
+        steps.link_job(self.db, "g1", 0, "j1")
+        self.db.execute("UPDATE company_jobs SET state='Onaylandı' WHERE id='j1'")
+        action = steps.next_action(self.db, "g1")
+        self.assertEqual(action["kind"], "assignment_invalid")
+        self.assertEqual(action["reason"], "missing_delivery")
+
     def test_advisor_reports_cancelled_assignment(self):
         steps.plan(self.db, "g1", [{"title":"Draft","room":"Metin","agent":"Yazar"}])
         goals.transition(self.db, "g1", "start")
