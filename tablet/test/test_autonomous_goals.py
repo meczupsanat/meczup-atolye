@@ -65,6 +65,14 @@ class AutonomousGoalTests(unittest.TestCase):
         self.assertEqual(len(goals.list_goals(self.db, "esik")), 1)
         self.assertEqual(goals.list_goals(self.db, "esik")[0]["id"], "r1")
 
+    def test_awaiting_approval_cannot_resume_without_decision(self):
+        goals.create(self.db, **self.kw)
+        goals.transition(self.db, "r1", "start")
+        goals.transition(self.db, "r1", "request_approval")
+        with self.assertRaises(ValueError):
+            goals.transition(self.db, "r1", "resume")
+        self.assertFalse(goals.may_execute(self.db, "r1", "local_draft"))
+
     def test_reject_sensitive_permission(self):
         with self.assertRaises(ValueError):
             goals.create(self.db, **{**self.kw, "permissions": ["publish"]})
