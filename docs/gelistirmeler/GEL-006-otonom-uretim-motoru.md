@@ -81,3 +81,9 @@ Bu kayıt **tam ve kalıcı ürün yönü ile uygulama sözleşmesidir**, çalı
 - PR #40 (GEL-005) şirket görevlerinin emir-komuta ve teslim zincirini tutar; bu dalın `company_ops.make_job` çağrısı ile birlikte birleştirilirken dispatch olaylarının tek kez yazıldığı doğrulanmalı.
 - PR #41 (GEL-006) yalnız sıradaki adım için açık kullanıcı eylemiyle şirket görevi açar. **İş açılması ajan yürütülmesi veya üretim kanıtı değildir.**
 - Üç PR tek başına yeşil olsa bile birleşik dalda Python/JS regresyon, SQLite veri göçü, yetki sınırı ve Android cihaz kabulü tekrarlanmalıdır.
+
+## 2026-11-20 — Kalıcı iş lease altyapısı
+- `autonomous_work_leases.py`: SQLite tabanlı tek sahipli adım lease kaydı, süresi dolan lease devri, her devirde artan fencing token, yenileme ve bırakma. Adımın atanmış olması, önceki adımların bitmiş olması, hedefin çalışıyor ve süre içinde olması sunucu SQL'iyle doğrulanır.
+- `test_autonomous_work_leases.py`: çift sahipliği engelleme, eski token ile yenileme/bırakma yasağı, duraklatma, tamamlanmış adım ve geçersiz parametre testleri.
+- Bu **bir yürütücü değildir**: lease alan işlem için henüz model çağrısı, araştırma, üretim, otomatik oda/ajan görevlendirmesi veya dosya teslimi başlatılmaz. Dış eylemler hâlâ yasak.
+- Sıradaki kabul: gerçek worker, güvenli checkpoint ve çökme sonrası tekrar, birleşik PR testleri, gerçek cihaz ve Eşik pilotu.
