@@ -10,6 +10,8 @@ class AutonomousGoalTests(unittest.TestCase):
     def setUp(self):
         self.db = sqlite3.connect(":memory:")
         goals.initialize(self.db)
+        import autonomous_steps
+        autonomous_steps.initialize(self.db)
         self.kw = dict(request_id="r1", work="esik", goal="Prepare Eşik storyboard",
                        acceptance=["Scene list", "Source trace"], duration_seconds=3600,
                        budget_cents=100, permissions=["local_draft"])
