@@ -29,11 +29,11 @@ def packet(db,goal,position):
         artifact=autonomous_drafts.read(db,goal,position,review["version"])
         if hashlib.sha256(artifact["content"].encode("utf-8")).hexdigest()!=review["sha256"]:
             raise ValueError("Draft integrity mismatch")
-    delivery=(db.execute("""SELECT version,note FROM company_deliveries
+    delivery=(db.execute("""SELECT version FROM company_deliveries
         WHERE job=? ORDER BY version DESC LIMIT 1""",(job,)).fetchone()
         if job is not None else None)
     result["company_delivery"]=(
-        {"version":delivery[0],"note":delivery[1]} if delivery else None)
+        {"version":delivery[0]} if delivery else None)
     approved=job_state in ("Onaylandı","Devredildi") and delivery is not None
     result["company_approved"]=approved
     if approved:
