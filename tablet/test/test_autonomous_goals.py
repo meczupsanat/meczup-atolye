@@ -64,6 +64,15 @@ class AutonomousGoalTests(unittest.TestCase):
         self.assertEqual(goals.transition(self.db, "r1", "complete",
                                          evidence=["file:scene-list"])["state"], "completed")
 
+    def test_completion_rejects_forged_step_evidence(self):
+        goals.create(self.db, **self.kw)
+        self.prepare_plan()
+        goals.transition(self.db, "r1", "start")
+        self.db.execute("""UPDATE autonomous_goal_steps SET status='completed',
+            job='j-fake',evidence='["file:unverified"]' WHERE goal='r1'""")
+        with self.assertRaises(ValueError):
+            goals.transition(self.db, "r1", "complete", evidence=["file:unverified"])
+
     def test_cancel_and_no_resume(self):
         goals.create(self.db, **self.kw)
         goals.transition(self.db, "r1", "cancel")
