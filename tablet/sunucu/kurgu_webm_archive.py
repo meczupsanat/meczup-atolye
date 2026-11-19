@@ -197,3 +197,28 @@ def listing(db,work):
            for r in db.execute('''SELECT * FROM kurgu_webm_archive
                      WHERE work=? ORDER BY created DESC,request_id DESC LIMIT 30''',(work,))]
     return {'items':items,'notice':NOTICE,'download_is_approval':False}
+
+
+def integrity(db,root,query):
+    """Read-only owner verification BEFORE playback; does not certify media codec."""
+    work=_identifier(query,'work')
+    asset=_identifier(query,'asset')
+    stored=db.execute('SELECT * FROM kurgu_webm_archive WHERE work=? AND asset=?',
+                      (work,asset)).fetchone()
+    if not stored:
+        raise ValueError('Bu eserin kaynak izi kayıtlı WebM taslağı bulunamadı.')
+    manifest=json.loads(stored['manifest'])
+    current_video=_video(db,root,work,asset)
+    if (current_video['sha256'],current_video['bytes'])!=(stored['digest'],stored['bytes']):
+        raise ValueError('Kayıtlı WebM taslağı değişmiş. Önce dosya bütünlüğünü onar.')
+    current_source=source(db,root,work,stored['source_run'])
+    if current_source!=manifest['source']:
+        raise ValueError('KURGU-03 kaynağı veya onaylı konuşmacı sürümü değişmiş.')
+    return {'work':work,'asset':asset,'source_run':stored['source_run'],
+            'video':current_video,'source':current_source,
+            'archive_created':stored['created'],
+            'verified_now':studio.stamp(),'can_review':True,
+            'limitation':('Sunucu WebM dosyasının ve KURGU-03 onaylı ses kaynaklarının '
+                          'SHA-256 özünü yeniden okudu. İçerikte gerçek video oynatma, '
+                          'görüntü/ses senkronu ve sanatsal kalite yalnız insan tarafından '
+                          'WebView oynatıcısında ayrıca kontrol edilir.')}
