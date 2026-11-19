@@ -76,8 +76,8 @@ class AutonomousGoalTests(unittest.TestCase):
         self.db.execute("CREATE TABLE company_deliveries (job TEXT,version INTEGER)")
         self.db.execute("INSERT INTO company_jobs VALUES (?,?,?,?,?)",
                         ("j1","esik","Kurgu","Kurgucu","Onaylandı"))
-        autonomous_steps.link_job(self.db, "r1", 0, "j1")
         self.db.execute("INSERT INTO company_deliveries VALUES (?,?)", ("j1",1))
+        autonomous_steps.link_job(self.db, "r1", 0, "j1")
         autonomous_steps.complete(self.db, "r1", 0, ["file:scene-list"])
         with self.assertRaises(ValueError):
             goals.transition(self.db, "r1", "complete", evidence=["file:scene-list"])
