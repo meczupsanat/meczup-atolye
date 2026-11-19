@@ -36,6 +36,17 @@ class StepTests(unittest.TestCase):
         self.assertEqual(result[0]["evidence"],
                          ["file:one", "approved_delivery:j1:v2"])
 
+    def test_approved_job_without_delivery_cannot_be_linked(self):
+        steps.plan(self.db, "g1", [{"title":"Draft","room":"Metin","agent":"Yazar"}])
+        goals.transition(self.db, "g1", "start")
+        self.db.execute("INSERT INTO company_jobs VALUES (?,?,?,?,?)",
+                        ("j1", "esik", "Metin", "Yazar", "Onaylandı"))
+        with self.assertRaises(ValueError):
+            steps.link_job(self.db, "g1", 0, "j1")
+        self.assertEqual(steps.list_steps(self.db, "g1")[0]["status"], "pending")
+        self.db.execute("INSERT INTO company_deliveries VALUES (?,?)", ("j1", 1))
+        self.assertEqual(steps.link_job(self.db, "g1", 0, "j1")[0]["status"], "assigned")
+
     def test_rejected_job_cannot_be_linked(self):
         steps.plan(self.db, "g1", [{"title":"Draft","room":"Metin","agent":"Yazar"}])
         goals.transition(self.db, "g1", "start")
