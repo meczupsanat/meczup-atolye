@@ -224,16 +224,43 @@ def profile(db,data):
 
 
 def comment(db,data,root):
-    work=studio.field(data,'work',32);studio.work_row(db,work);record=asset(db,root,work,data.get('asset'));note=studio.field(data,'note',1800)
+    work=studio.field(data,'work',32)
+    studio.work_row(db,work)
+    identity=studio.field(data,'asset',32)
+    archived=db.execute('SELECT asset FROM kurgu_webm_archive WHERE asset=? AND work=?',
+                        (identity,work)).fetchone()
+    if archived:
+        # Existing project comments had a 64 MB read limit. KURGU-04 permits
+        # 128 MB WebM. Only VERIFIED archived videos get the higher limit and
+        # require intact audio, source revisions and exact stored video digest.
+        import kurgu_webm_archive
+        verified=kurgu_webm_archive.integrity(db,root,{'work':work,'asset':identity})
+        record=asset(db,root,work,identity,128*1024*1024)
+        if record['sha256']!=verified['video']['sha256']:
+            raise ValueError('WebM dosyası yorum sırasında değişti.')
+        if type(data.get('make_task',False)) is not bool:
+            raise ValueError('Kurgu görevine dönüştürme seçimi geçersiz.')
+    else:
+        record=asset(db,root,work,identity)
+    note=studio.field(data,'note',1800)
     at=data.get('at_ms')
-    if at is not None and (type(at) is not int or not 0<=at<=86400000):raise ValueError('Yorum zaman kodu geçersiz.')
+    if at is not None and (type(at) is not int or not 0<=at<=86400000):
+        raise ValueError('Yorum zaman kodu geçersiz.')
+    if archived and (at is None or at>verified['source']['duration_ms']):
+        raise ValueError('Yorum zaman kodu videonun onaylı kaynak süresini aşıyor.')
+    if archived and data.get('make_task') is True and data.get('room')!='Kurgu':
+        raise ValueError('Kaynak videodan iş açılacaksa yalnız Kurgu odasına yönlendir.')
     identity=studio.identifier();job=None
     if data.get('make_task'):
         import company_ops
         room=studio.field(data,'room',30)
-        job=company_ops.make_job(db,{'work':work,'room':room,'route':'room','title':'Sürüme bağlı yorum','brief':note+'\nKaynak '+record['id']+' SHA-256 '+record['sha256']+' · '+str(at)+' ms'})
-    db.execute('INSERT INTO asset_comments VALUES (?,?,?,?,?,?,?,?)',(identity,work,record['id'],record['sha256'],at,note,job,studio.stamp()))
-    return {'id':identity,'job':job,'source_sha256':record['sha256']}
+        job=company_ops.make_job(db,{'work':work,'room':room,'route':'room',
+          'title':'Sürüme bağlı yorum',
+          'brief':note+'\nKaynak '+record['id']+' SHA-256 '+record['sha256']+' · '+str(at)+' ms'})
+    db.execute('INSERT INTO asset_comments VALUES (?,?,?,?,?,?,?,?)',
+      (identity,work,record['id'],record['sha256'],at,note,job,studio.stamp()))
+    return {'id':identity,'job':job,'source_sha256':record['sha256'],
+            'review_type':'WebM zaman kodlu insan gözlemi' if archived else 'Dosya yorumu'}
 
 
 def hub(db,work,root):
