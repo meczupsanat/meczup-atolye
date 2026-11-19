@@ -240,6 +240,104 @@ finally:fx.doCleanups()
   await page.waitForFunction(()=>!document.querySelector(
     'video[aria-label="KURGU-06 kaydedilmiş WebM inceleme oynatıcısı"]'));
 
+
+  // KURGU-07: chosen, human-confirmed SRT appears in REAL FFmpeg-decoded
+  // VP8/Opus WebM pixels rather than a DOM/video player overlay.
+  const endSrt=Math.min(800,Math.max(180,Math.floor(info.duration_ms/2)));
+  assert.ok(endSrt<info.duration_ms);
+  const srtText='1\n00:00:00,000 --> 00:00:00,'+
+    String(endSrt).padStart(3,'0')+'\nİnsan doğrulamalı SRT\n';
+  const subtitleSha=require('node:crypto').createHash('sha256')
+    .update(Buffer.from(srtText,'utf8')).digest('hex');
+  await page.evaluate(work=>showWork(work),info.work);
+  await page.getByRole('button',{name:'Ekip akışı',exact:true}).click();
+  await page.getByText('Ajan değerlendirmeleri',{exact:true}).click();
+  await page.getByText('KURGU-03 · İz ve Gölge · üç konuşmacı · Video Kurgucusu',{exact:true}).click();
+  await page.getByText(/Değerlendirme bekliyor · KURGU-03/).click();
+  await page.getByText('KURGU-03 · Çıktılar ve teknik kanıt · Hazır',{exact:true}).click();
+  await page.getByRole('button',{name:'Sesli kaba kurgu önizlemesini aç',exact:true}).click();
+  const captionFrame=page.locator('.kurgu-preview');
+  await captionFrame.getByText('KURGU-04 · Yerel WebM video denemesi · gerçek ses',{exact:true}).click();
+  await captionFrame.getByText('KURGU-07 · Gerçek videoya zaman kodlu altyazı işle · isteğe bağlı',{exact:true}).click();
+  await captionFrame.getByLabel('Son üç konuşmacılı kurgunun zamanlarına uyarladığım SRT')
+    .setInputFiles({name:'human-final-mix.srt',mimeType:'application/x-subrip',
+      buffer:Buffer.from(srtText,'utf8')});
+  await captionFrame.getByLabel('Bu SRT metnini gerçek WebM görüntüsüne işle').check();
+  await captionFrame.getByLabel('Metin ve zamanları son sesli kurguyu dinleyerek doğruladım').check();
+  await captionFrame.getByRole('button',{name:'SRT sürelerini denetle ve ilk altyazıyı önizle'}).click();
+  await captionFrame.getByText(/UTF-8 bayt · SHA-256/).waitFor();
+  await captionFrame.getByRole('button',{name:'Yerelde gerçek WebM video kaydet · 320×180'}).click();
+  await captionFrame.getByRole('button',{name:'Gerçek WebM video dosyasını indir'}).waitFor({timeout:30000});
+  const captionDownload=page.waitForEvent('download');
+  await captionFrame.getByRole('button',{name:'Gerçek WebM video dosyasını indir'}).click();
+  const captionVideoDownload=await captionDownload;
+  assert.match(captionVideoDownload.suggestedFilename(),/^KURGU-07-.*-altyazili-konusmaci-kartlari\.webm$/);
+  const captionVideoPath=await captionVideoDownload.path();
+  assert.ok(fs.statSync(captionVideoPath).size>2000);
+  const rawPicture=file=>spawnSync(ffmpeg,['-nostdin','-v','error',
+      '-ss','0.12','-i',file,'-an','-frames:v','1',
+      '-f','rawvideo','-pix_fmt','rgb24','pipe:1'],
+    {encoding:null,timeout:25000,maxBuffer:2*1024*1024});
+  const originalFrame=rawPicture(videoFile),captionFrameBytes=rawPicture(captionVideoPath);
+  assert.equal(originalFrame.status,0,String(originalFrame.stderr));
+  assert.equal(captionFrameBytes.status,0,String(captionFrameBytes.stderr));
+  assert.equal(captionFrameBytes.stdout.length,320*180*3);
+  assert.equal(originalFrame.stdout.length,320*180*3);
+  let pixelsDifferent=0,darkCaptionPixels=0;
+  for(let y=141;y<174;y++)for(let x=8;x<312;x++){
+    const i=(y*320+x)*3,a=originalFrame.stdout,c=captionFrameBytes.stdout;
+    if(Math.abs(a[i]-c[i])+Math.abs(a[i+1]-c[i+1])+Math.abs(a[i+2]-c[i+2])>55)
+      pixelsDifferent++;
+    if(c[i]<25&&c[i+1]<25&&c[i+2]<25)darkCaptionPixels++;
+  }
+  assert.ok(pixelsDifferent>1200,
+    'real WebM subtitle pixels must differ from baseline '+pixelsDifferent);
+  assert.ok(darkCaptionPixels>5000,
+    'real encoded dark subtitle background must be present '+darkCaptionPixels);
+  const captionAudio=spawnSync(ffmpeg,['-nostdin','-v','error','-i',captionVideoPath,
+    '-vn','-ac','1','-ar','16000','-f','s16le','pipe:1'],
+    {encoding:null,timeout:25000,maxBuffer:12*1024*1024});
+  assert.equal(captionAudio.status,0,String(captionAudio.stderr));
+  let captionEnergy=0;
+  for(let k=0;k<captionAudio.stdout.length;k+=2)
+    captionEnergy+=Math.abs(captionAudio.stdout.readInt16LE(k));
+  assert.ok(captionEnergy>40000,'SRT burned WebM must retain audible source PCM');
+  const subManifestDownload=page.waitForEvent('download');
+  await captionFrame.getByRole('button',{name:'Kaynak ve kodlama manifestini JSON indir'}).click();
+  const captionManifest=JSON.parse(fs.readFileSync(
+    await (await subManifestDownload).path(),'utf8'));
+  assert.equal(captionManifest.captions.kind,'human-verified-final-mix-srt-burned');
+  assert.equal(captionManifest.captions.sha256,subtitleSha);
+  assert.equal(captionManifest.captions.cue_count,1);
+  assert.equal(captionManifest.captions.automatic_asr,false);
+  await captionFrame.getByRole('button',{name:'Bu gerçek WebM videoyu eserin taslaklarına kaydet'}).click();
+  await captionFrame.getByText('Dosya yüklendi; kaynak bağlantısını ayrıca onayla').waitFor();
+  await captionFrame.getByText(/Ayrı SRT · 1 konuşma aralığı/).waitFor();
+  await captionFrame.getByLabel('Bu dosyanın yalnız taslak olarak esere bağlanmasını onaylıyorum').check();
+  await captionFrame.getByRole('button',{name:'Kaynak özetiyle esere bağlamayı ayrıca onayla'}).click();
+  await captionFrame.getByText('Kaynak izi kaydedildi · taslak').waitFor();
+  const archiveWithCaptions=await api('/api/kurgu-webm-arsiv?'+new URLSearchParams({work:info.work}));
+  assert.equal(archiveWithCaptions.items.length,2);
+  const captionArchive=archiveWithCaptions.items.find(item=>item.manifest.caption);
+  assert.ok(captionArchive,'archived WebM must record its verified human SRT source');
+  assert.equal(captionArchive.manifest.caption.sha256,subtitleSha);
+  assert.equal(captionArchive.manifest.caption.cue_count,1);
+  assert.equal(captionArchive.manifest.caption.alignment_verified_by_machine,false);
+  const verifiedCaption=await api('/api/kurgu-webm-kontrol?'+new URLSearchParams({
+    work:info.work,asset:captionArchive.asset}));
+  assert.equal(verifiedCaption.caption.sha256,subtitleSha);
+  const deliveredCaption=await page.request.get(info.url+'/api/eser-indir?'+new URLSearchParams({
+    id:captionArchive.asset}),{headers:{Authorization:'Bearer '+info.token}});
+  assert.equal(deliveredCaption.ok(),true);
+  assert.deepEqual(await deliveredCaption.body(),fs.readFileSync(captionVideoPath));
+  const deliveredSrt=await page.request.get(info.url+'/api/eser-indir?'+new URLSearchParams({
+    id:captionArchive.manifest.caption.asset}),{headers:{Authorization:'Bearer '+info.token}});
+  assert.equal(deliveredSrt.ok(),true);
+  assert.equal((await deliveredSrt.body()).toString('utf8'),srtText);
+  const captionProof={archived:captionArchive.manifest,manifest:captionManifest,
+    real_ffmpeg_pixels_differing:pixelsDifferent,dark_subtitle_pixels:darkCaptionPixels,
+    audio_pcm_abs_sample_sum:captionEnergy,subtitle_sha256:subtitleSha};
+
   const response=await page.request.get(info.url+'/api/yayin',
     {headers:{Authorization:'Bearer '+info.token}});
   assert.equal(response.status(),200);
@@ -248,12 +346,15 @@ finally:fx.doCleanups()
     const dir=process.env.KURGU_WEBM_ARTIFACT_DIR;
     fs.mkdirSync(dir,{recursive:true});
     fs.copyFileSync(videoFile,path.join(dir,'KURGU-04-konusmaci-kartlari.webm'));
+    fs.copyFileSync(captionVideoPath,path.join(dir,'KURGU-07-insan-altyazili-gercek-video.webm'));
+    fs.writeFileSync(path.join(dir,'KURGU-07-gercek-ffmpeg-altyazi-kare-kaniti.json'),
+      JSON.stringify(captionProof,null,2)+'\n');
     fs.writeFileSync(path.join(dir,'KURGU-04-yerel-webm-kanit.json'),
       JSON.stringify({manifest,archived:saved.manifest,notes:original.map(c=>({at_ms:c.at_ms,digest:c.digest,job:!!c.job})),probe:data,real_chromium:true,synthetic_permitted_audio:true},null,2)+'\n');
   }
   assert.deepEqual(offsite,[]);
   assert.deepEqual(errors,[]);
-  console.log('PASS: Chromium real canvas->VP8 WebM and source WAV->Opus audio, portable FFmpeg decoded video+audible PCM, verified work archive + actual playback, SHA-bound timecodes and one explicit Kurgu job after lost response; no offsite/publications');
+  console.log('PASS: Chromium real canvas->VP8 WebM and source WAV->Opus audio, portable FFmpeg decoded video+audible PCM, verified work archive + actual playback, SHA-bound timecodes and one explicit Kurgu job after lost response, burned subtitle pixels in decoded VP8 frame + audible Opus and signed SRT archive; no offsite/publications');
  }finally{
   if(browser)await browser.close();
   proc.kill('SIGTERM');
