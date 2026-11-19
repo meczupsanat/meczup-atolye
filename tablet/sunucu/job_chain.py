@@ -23,6 +23,8 @@ def dispatch(db, job, *, route, room, agent):
         raise ValueError("Invalid route")
     if not room or not agent:
         raise ValueError("Room and agent required")
+    if route == "meczup" and room == "Meczup":
+        raise ValueError("A room must be distinct from Meczup")
     if db.execute("SELECT 1 FROM job_chain_events WHERE job=?", (job,)).fetchone():
         raise ValueError("Job already dispatched")
     if route == "meczup":
