@@ -2110,7 +2110,12 @@ async function autonomousGoalPanel(work, refresh) {
     }
     const planButton = studioButton('Plan ve görev bağlantıları', async () => {
       const detail = await api(queryPath('/api/otonom-hedef', {work:work.id, id:item.id}));
+      const report = detail.status_report;
       const view = companyDetails('Hedef adımları · ' + detail.steps.length);
+      const next = report.next_action;
+      view.append(element('p', 'Doğrulanan adım: ' + report.completed_steps + '/' +
+        report.total_steps + ' · Sıradaki durum: ' + next.kind));
+      if (next.job) view.append(element('p', 'Beklenen onaylı görev: ' + next.job));
       view.open = true;
       if (!detail.steps.length && item.state === 'planned') {
         const plan = studioForm('Adımları kaydet', async () => {
