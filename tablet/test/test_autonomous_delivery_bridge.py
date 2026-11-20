@@ -1,5 +1,6 @@
 import sqlite3
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -18,6 +19,7 @@ class DeliveryBridgeTests(unittest.TestCase):
         steps.initialize(self.db)
         self.db.execute("CREATE TABLE company_jobs (id TEXT,work TEXT,room TEXT,agent TEXT,state TEXT)")
         self.db.execute("CREATE TABLE company_deliveries (job TEXT,version INTEGER,note TEXT)")
+        self.db.execute("CREATE TABLE assets (id TEXT,work TEXT,name TEXT,size INTEGER,url TEXT,created TEXT)")
         goals.create(self.db,request_id="g1",work="esik",goal="Storyboard",
                      acceptance=["Scene list"],duration_seconds=3600,
                      permissions=["local_draft"])
@@ -71,10 +73,31 @@ class DeliveryBridgeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             bridge.prepare(self.db,"g1",0,v)
 
-    def test_large_draft_never_truncated(self):
-        v=self.draft("Eşik"+"a"*3000)
-        with self.assertRaisesRegex(ValueError,"note limit"):
-            bridge.prepare(self.db,"g1",0,v)
+    def test_large_draft_saved_as_exact_asset_and_submitted_for_review(self):
+        content="Eşik"+"a"*3000
+        v=self.draft(content)
+        self.assertTrue(bridge.prepare(self.db,"g1",0,v)["requires_asset"])
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder)
+            with patch.object(bridge.company_ops,"delivery_action") as deliver:
+                deliver.return_value={"id":"j1","version":1}
+                result=bridge.submit(self.db,"g1",0,v,root,authorized=True)
+                payload=deliver.call_args.args[1]
+                self.assertTrue(payload["asset"])
+                self.assertEqual((root/payload["asset"]).read_text(),content)
+                self.assertIn("SHA-256",payload["note"])
+                self.assertEqual(self.db.execute("SELECT COUNT(*) FROM assets").fetchone()[0],1)
+                self.assertEqual(result["kind"],"company_delivery_pending_review")
+
+    def test_failed_long_draft_delivery_removes_asset_and_row(self):
+        v=self.draft("Eşik"+"b"*3000)
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder)
+            with patch.object(bridge.company_ops,"delivery_action",side_effect=ValueError("blocked")):
+                with self.assertRaisesRegex(ValueError,"blocked"):
+                    bridge.submit(self.db,"g1",0,v,root,authorized=True)
+            self.assertEqual(list(root.iterdir()),[])
+            self.assertEqual(self.db.execute("SELECT COUNT(*) FROM assets").fetchone()[0],0)
 
     def test_awaiting_review_cannot_submit_again(self):
         v=self.draft()
