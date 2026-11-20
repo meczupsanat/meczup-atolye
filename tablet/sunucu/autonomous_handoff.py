@@ -47,6 +47,10 @@ def packet(db,goal,position):
         result["next_action"]="goal_approval_required"
     elif state=="planned":
         result["next_action"]="goal_not_started"
+    elif step_state=="completed":
+        result["next_action"]="report_completion"
+    elif step_state!="assigned" or not job or job_state is None:
+        result["next_action"]="assignment_required"
     elif approved:
         result["next_action"]="verify_step_evidence" if step_state=="assigned" else "report_completion"
     elif job_state=="Onay bekliyor":
