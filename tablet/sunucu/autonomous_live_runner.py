@@ -65,12 +65,14 @@ def run_once(database, holder, model_call, *, authorized=False, seconds=300,
             if row[2] != "Açık":
                 return {"kind":"not_draftable","goal":goal,"position":position}
             previous=autonomous_draft_reviews.latest(db,goal,position)
-            if previous["kind"]=="reviewed" and previous["passed"]:
-                if previous["rules"]=={"min_chars":min_chars,"required_phrases":phrases}:
+            rules={"min_chars":min_chars,"required_phrases":phrases}
+            if previous["kind"]=="reviewed" and previous["rules"]==rules:
+                if previous["passed"]:
                     return {"kind":"already_reviewed","goal":goal,"position":position,
                             "version":previous["version"]}
-                # A different review policy must first assess the existing
-                # artifact without charging for another model generation.
+            elif previous["kind"] in ("reviewed","unreviewed"):
+                # Never pay for a new draft before evaluating the existing
+                # version against the requested rules, including relaxed rules.
                 updated=autonomous_draft_reviews.review(
                     db,goal,position,previous["version"],min_chars=min_chars,
                     required_phrases=phrases)
