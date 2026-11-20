@@ -58,6 +58,18 @@ def submit(db, goal, position, version, root, *, authorized=False):
     preview=prepare(db,goal,position,version)
     asset=None
     target=None
+    db.execute("SAVEPOINT autonomous_delivery_submit")
+    try:
+        return _submit_prepared(db,preview,version,root)
+    except Exception:
+        db.execute("ROLLBACK TO SAVEPOINT autonomous_delivery_submit")
+        db.execute("RELEASE SAVEPOINT autonomous_delivery_submit")
+        raise
+
+
+def _submit_prepared(db,preview,version,root):
+    asset=None
+    target=None
     if preview["requires_asset"]:
         # A reviewed long draft becomes a local .txt asset, never a truncated note.
         root.mkdir(parents=True,exist_ok=True,mode=0o700)
@@ -87,7 +99,8 @@ def submit(db, goal, position, version, root, *, authorized=False):
             target.unlink(missing_ok=True)
             db.execute("DELETE FROM assets WHERE id=?",(asset,))
         raise
+    db.execute("RELEASE SAVEPOINT autonomous_delivery_submit")
     return {"kind":"company_delivery_pending_review",
-            "goal":goal,"position":position,"draft_version":version,
+            "goal":preview["goal"],"position":preview["position"],"draft_version":version,
             "sha256":preview["sha256"],"job":preview["job"],
             "company_delivery":result}
