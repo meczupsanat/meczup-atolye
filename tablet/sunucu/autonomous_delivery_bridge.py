@@ -4,6 +4,7 @@ Only short text drafts fit company delivery notes. Larger artifacts require a
 separate approved local asset workflow; they are never silently truncated.
 """
 import hashlib
+import json
 import os
 from datetime import datetime, timezone
 
@@ -17,7 +18,7 @@ def prepare(db, goal, position, version):
     """Validate an exact reviewed draft version and return a submission preview."""
     if type(position) is not int or position < 0 or type(version) is not int or version < 1:
         raise ValueError("Invalid draft reference")
-    row=db.execute("""SELECT g.work,g.state,g.deadline,s.job,s.status,
+    row=db.execute("""SELECT g.work,g.state,g.deadline,g.permissions,s.job,s.status,
         s.room,s.agent,j.state
         FROM autonomous_goals g JOIN autonomous_goal_steps s ON s.goal=g.id
         LEFT JOIN company_jobs j ON j.id=s.job AND j.work=g.work
@@ -25,9 +26,11 @@ def prepare(db, goal, position, version):
         WHERE g.id=? AND s.position=?""",(goal,position)).fetchone()
     if not row:
         raise ValueError("Goal step not found")
-    work,state,deadline,job,step_state,room,agent,job_state=row
+    work,state,deadline,permissions,job,step_state,room,agent,job_state=row
     if state!="running" or datetime.now(timezone.utc)>=datetime.fromisoformat(deadline):
         raise ValueError("Goal is not running")
+    if "local_draft" not in json.loads(permissions):
+        raise ValueError("Goal no longer permits local draft delivery")
     if step_state!="assigned" or not job or job_state not in ("Açık","Düzeltme istendi"):
         raise ValueError("Company job is not accepting a delivery")
     review=autonomous_draft_reviews.latest(db,goal,position)
