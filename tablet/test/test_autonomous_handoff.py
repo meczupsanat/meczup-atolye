@@ -52,6 +52,23 @@ class HandoffTests(unittest.TestCase):
         self.assertEqual(report["meczup_handoffs"][0]["next_action"],
                          "submit_draft_through_company_delivery")
 
+    def test_paused_goal_never_advises_production_or_delivery(self):
+        worker.run_draft_once(self.db,"worker",lambda _:"Eşik")
+        reviews.review(self.db,"g1",0,1)
+        goals.transition(self.db,"g1","pause")
+        packet=handoff.packet(self.db,"g1",0)
+        self.assertEqual(packet["next_action"],"goal_paused")
+        self.assertFalse(packet["company_approved"])
+
+    def test_expired_goal_never_advises_production(self):
+        self.db.execute("UPDATE autonomous_goals SET deadline=? WHERE id='g1'",
+                        ("2000-01-01T00:00:00+00:00",))
+        self.assertEqual(handoff.packet(self.db,"g1",0)["next_action"],"goal_expired")
+
+    def test_cancelled_goal_never_advises_production(self):
+        goals.transition(self.db,"g1","cancel")
+        self.assertEqual(handoff.packet(self.db,"g1",0)["next_action"],"goal_closed")
+
     def test_review_failure_requests_revision(self):
         worker.run_draft_once(self.db,"worker",lambda _:"short")
         reviews.review(self.db,"g1",0,1,required_phrases=["Eşik"])
