@@ -50,7 +50,7 @@ class DeliveryBridgeTests(unittest.TestCase):
             result=bridge.submit(self.db,"g1",0,v,Path("."),authorized=True)
             deliver.assert_called_once_with(self.db,{
                 "job":"j1","version":0,"action":"deliver",
-                "note":"Eşik storyboard"},Path("."))
+                "note":"Eşik storyboard","asset":""},Path("."))
             self.assertEqual(result["kind"],"company_delivery_pending_review")
             self.assertEqual(result["sha256"],preview["sha256"])
 
