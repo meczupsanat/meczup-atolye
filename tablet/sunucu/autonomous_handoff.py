@@ -40,6 +40,10 @@ def packet(db,goal,position):
         result["next_action"]="verify_step_evidence" if step_state=="assigned" else "report_completion"
     elif job_state=="Onay bekliyor":
         result["next_action"]="owner_review_company_delivery"
+    elif job_state in ("İptal","İptal edildi"):
+        result["next_action"]="company_job_cancelled"
+    elif job_state=="Düzeltme istendi":
+        result["next_action"]="company_revision_blocked"
     elif review["kind"]=="reviewed" and review["passed"]:
         result["next_action"]="submit_draft_through_company_delivery"
     elif review["kind"]=="reviewed":
