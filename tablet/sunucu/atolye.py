@@ -920,7 +920,9 @@ class Handler(BaseHTTPRequestHandler):
                 lambda model, prompt, target_work, job: ask_gemini(
                     model, prompt, work=target_work, subject=job,
                     purpose='Otonom hedef taslağı'),
-                authorized=True, model=selected_model)
+                authorized=True, model=selected_model, target_goal=identity,
+                min_chars=data.get('min_chars', 1),
+                required_phrases=data.get('required_phrases', []))
         if path=='/api/dokum-calistir':
             key=API_KEY
             return media_adapters.run(database,asset_root(),data,TOKEN,key,lambda model,action,payload:gemini_request(model,action,payload,key))
