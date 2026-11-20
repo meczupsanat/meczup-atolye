@@ -93,7 +93,7 @@ class DeliveryBridgeTests(unittest.TestCase):
         v=self.draft("Eşik"+"z"*3000)
         with tempfile.TemporaryDirectory() as folder:
             with patch.object(bridge.company_ops,"latest_delivery",
-                              side_effect=[None,{"version":1}]):
+                              return_value={"version":1}):
                 with self.assertRaisesRegex(ValueError,"changed"):
                     bridge.submit(self.db,"g1",0,v,Path(folder),authorized=True)
             self.assertEqual(list(Path(folder).iterdir()),[])
