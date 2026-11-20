@@ -66,8 +66,17 @@ def run_once(database, holder, model_call, *, authorized=False, seconds=300,
                 return {"kind":"not_draftable","goal":goal,"position":position}
             previous=autonomous_draft_reviews.latest(db,goal,position)
             if previous["kind"]=="reviewed" and previous["passed"]:
-                return {"kind":"already_reviewed","goal":goal,"position":position,
-                        "version":previous["version"]}
+                if previous["rules"]=={"min_chars":min_chars,"required_phrases":phrases}:
+                    return {"kind":"already_reviewed","goal":goal,"position":position,
+                            "version":previous["version"]}
+                # A different review policy must first assess the existing
+                # artifact without charging for another model generation.
+                updated=autonomous_draft_reviews.review(
+                    db,goal,position,previous["version"],min_chars=min_chars,
+                    required_phrases=phrases)
+                return {"kind":"existing_draft_rechecked","goal":goal,
+                        "position":position,"version":previous["version"],
+                        "review":updated}
             if len(autonomous_drafts.list_versions(db,goal,position))>=20:
                 raise ValueError("Draft version limit reached")
             job={key:item[key] for key in ("goal","position","job","room","agent")}
