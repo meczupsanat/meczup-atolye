@@ -4,11 +4,14 @@ Only short text drafts fit company delivery notes. Larger artifacts require a
 separate approved local asset workflow; they are never silently truncated.
 """
 import hashlib
+import os
+import uuid
 from datetime import datetime, timezone
 
 import autonomous_drafts
 import autonomous_draft_reviews
 import company_ops
+import workspace_tools as studio
 
 
 def prepare(db, goal, position, version):
@@ -35,13 +38,13 @@ def prepare(db, goal, position, version):
     digest=hashlib.sha256(artifact["content"].encode("utf-8")).hexdigest()
     if digest!=artifact["sha256"] or digest!=review["sha256"]:
         raise ValueError("Draft integrity mismatch")
-    if len(artifact["content"])>3000:
-        raise ValueError("Draft exceeds company note limit; use a reviewed local asset")
+    long_draft=len(artifact["content"])>3000
     current=db.execute("""SELECT MAX(version) FROM company_deliveries
         WHERE job=?""",(job,)).fetchone()[0]
     return {"goal":goal,"position":position,"draft_version":version,
             "sha256":digest,"job":job,"work":work,"room":room,"agent":agent,
             "company_version":current or 0,"content":artifact["content"],
+            "requires_asset":long_draft,
             "next_action":"explicit_company_delivery"}
 
 
@@ -54,9 +57,37 @@ def submit(db, goal, position, version, root, *, authorized=False):
     if authorized is not True:
         raise ValueError("Explicit company delivery authorization required")
     preview=prepare(db,goal,position,version)
-    result=company_ops.delivery_action(db,{
-        "job":preview["job"],"version":preview["company_version"],
-        "action":"deliver","note":preview["content"]},root)
+    asset=None
+    target=None
+    if preview["requires_asset"]:
+        # A reviewed long draft becomes a local .txt asset, never a truncated note.
+        root.mkdir(parents=True,exist_ok=True,mode=0o700)
+        asset=studio.identifier()
+        target=root / asset
+        try:
+            with target.open("xb") as handle:
+                handle.write(preview["content"].encode("utf-8"))
+                handle.flush()
+                os.fsync(handle.fileno())
+            db.execute("""INSERT INTO assets (id,work,name,size,url,created)
+                VALUES (?,?,?,?,NULL,?)""",(
+                asset,preview["work"],
+                "otonom-taslak-v"+str(version)+".txt",
+                target.stat().st_size,studio.stamp()))
+        except Exception:
+            target.unlink(missing_ok=True)
+            raise
+    note=(preview["content"] if not asset else
+          "İncelenmiş otonom taslak dosyası · SHA-256: "+preview["sha256"])
+    try:
+        result=company_ops.delivery_action(db,{
+            "job":preview["job"],"version":preview["company_version"],
+            "action":"deliver","note":note,"asset":asset or ""},root)
+    except Exception:
+        if target is not None:
+            target.unlink(missing_ok=True)
+            db.execute("DELETE FROM assets WHERE id=?",(asset,))
+        raise
     return {"kind":"company_delivery_pending_review",
             "goal":goal,"position":position,"draft_version":version,
             "sha256":preview["sha256"],"job":preview["job"],
