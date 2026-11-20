@@ -2188,6 +2188,81 @@ async function autonomousGoalPanel(work, refresh) {
           createJob.form.append(studioField('Görev açıklaması',brief),createJob.action);
           view.append(createJob.form);
         }
+        const handoff = report.meczup_handoffs?.find(entry => entry.position === step.position);
+        if (handoff && step.status === 'assigned') {
+          const draft = handoff.draft_review;
+          const info = companyDetails('Ajan → Oda → Meczup · taslak ve denetim');
+          info.append(element('p', 'Sonraki işlem: ' + handoff.next_action));
+          if (draft.kind !== 'no_draft') {
+            info.append(element('p', 'Taslak sürümü ' + draft.version +
+              ' · ' + (draft.kind === 'unreviewed' ? 'Henüz denetlenmedi' :
+              draft.passed ? 'Metin kuralları geçti' : 'Düzeltme gerekiyor')));
+            if (draft.findings?.length) {
+              for (const finding of draft.findings) {
+                info.append(element('p', finding.check + ': ' +
+                  (finding.phrase || finding.expected || 'Kontrol başarısız')));
+              }
+            }
+          }
+          if (handoff.company_delivery) {
+            info.append(element('p', 'Ekip teslimi sürüm ' + handoff.company_delivery.version +
+              (handoff.company_approved ? ' · Onaylandı' : ' · Ekip incelemesinde')));
+          }
+          if (draft.kind === 'reviewed' && draft.passed &&
+              handoff.next_action === 'submit_draft_through_company_delivery') {
+            const previewButton = studioButton('Teslim metnini önizle', async () => {
+              const preview = await api('/api/otonom-hedef', {work:work.id,id:item.id,
+                action:'preview_draft_delivery',position:step.position,version:draft.version});
+              const submission = companyDetails('Teslim önizlemesi · v' + draft.version);
+              submission.open = true;
+              submission.append(element('pre', preview.content));
+              const confirm = studioForm('Ekip denetimine gönder (açık onay)', async () => {
+                if (!window.confirm('Bu metin ekip teslimi olarak incelemeye gönderilsin mi?')) return;
+                await api('/api/otonom-hedef', {work:work.id,id:item.id,
+                  action:'submit_draft_delivery',position:step.position,
+                  version:draft.version,confirm:true});
+                await refresh();
+              });
+              submission.append(confirm.form);
+              info.append(submission);
+              previewButton.disabled = true;
+            });
+            info.append(previewButton);
+          }
+          view.append(info);
+        }
+        if (step.status === 'assigned' && item.state === 'running' &&
+            handoff && ['produce_draft','revise_draft','review_draft'].includes(handoff.next_action)) {
+          const models = Object.entries(work.reviewModels || {});
+          const modelPanel = companyDetails('Gemini ile tek taslak üret · ayrı onay gerekir');
+          if (!models.length) {
+            modelPanel.append(element('p', 'Kullanılabilir tarifeli Gemini modeli bulunamadı.'));
+          } else {
+            const model = studioSelect(models.map(([key,value]) => [key,value]));
+            const minChars = studioControl('input', {type:'number',required:true,
+              min:1,max:65536,value:'1'});
+            const required = studioControl('textarea', {rows:2,maxLength:2000,
+              placeholder:'Zorunlu ifadeler (her satıra bir)'});
+            const run = studioForm('Bir Gemini taslağı üret', async () => {
+              if (!window.confirm('Bu işlem Gemini kullanımına ve model maliyetine yol açabilir. Tek çağrıyı onaylıyor musun?')) return;
+              const phrases = required.value.split('\\n').map(line => line.trim()).filter(Boolean);
+              const response = await api('/api/otonom-hedef', {work:work.id,id:item.id,
+                action:'run_model_draft',model:model.value,confirm:true,
+                min_chars:Number(minChars.value),required_phrases:phrases});
+              notify(response.kind === 'draft_reviewed' ?
+                (response.review.passed ? 'Taslak oluşturuldu ve metin kontrolünden geçti.' :
+                 'Taslak oluşturuldu; düzeltme gerekiyor.') :
+                'Bu hedef için şu anda uygun görev yok.');
+              await refresh();
+            });
+            run.form.append(studioField('Gemini modeli',model),
+              studioField('En az karakter',minChars),
+              studioField('Zorunlu ifadeler (isteğe bağlı)',required),run.action);
+            modelPanel.append(element('p','Her basış en fazla bir ücretli çağrı yapar; otomatik tekrar yok.'),
+              run.form);
+          }
+          view.append(modelPanel);
+        }
         if (step.status === 'assigned' && item.state === 'running' &&
             next.kind === 'verify_approved_delivery' && next.position === step.position) {
           const complete = studioForm('Onaylı teslimi doğrula', async () => {
