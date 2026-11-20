@@ -2206,7 +2206,7 @@ async function autonomousGoalPanel(work, refresh) {
           }
           if (draft.kind === 'unreviewed' && item.state === 'running') {
             const checks = studioForm('Taslağı ücretsiz metin kontrolünden geçir', async () => {
-              const phrases = required.value.split('\\n').map(line => line.trim()).filter(Boolean);
+              const phrases = required.value.split('\n').map(line => line.trim()).filter(Boolean);
               await api('/api/otonom-hedef', {work:work.id,id:item.id,
                 action:'review_draft',position:step.position,version:draft.version,
                 min_chars:Number(minChars.value),required_phrases:phrases});
@@ -2261,7 +2261,7 @@ async function autonomousGoalPanel(work, refresh) {
               placeholder:'Zorunlu ifadeler (her satıra bir)'});
             const run = studioForm('Bir Gemini taslağı üret', async () => {
               if (!window.confirm('Bu işlem Gemini kullanımına ve model maliyetine yol açabilir. Tek çağrıyı onaylıyor musun?')) return;
-              const phrases = required.value.split('\\n').map(line => line.trim()).filter(Boolean);
+              const phrases = required.value.split('\n').map(line => line.trim()).filter(Boolean);
               const response = await api('/api/otonom-hedef', {work:work.id,id:item.id,
                 action:'run_model_draft',model:model.value,confirm:true,
                 min_chars:Number(minChars.value),required_phrases:phrases});
