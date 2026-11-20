@@ -100,6 +100,27 @@ class LiveRunnerTests(unittest.TestCase):
             lease=db.execute("SELECT expires_at,updated_at FROM autonomous_work_leases").fetchone()
             self.assertLess(lease[0],lease[1])
 
+    def test_target_goal_is_not_hidden_by_100_earlier_candidates(self):
+        with self.database() as db:
+            for i in range(110):
+                name="old-%03d" % i
+                goals.create(db,request_id=name,work="esik",goal="Older",
+                             acceptance=["Text"],duration_seconds=3600,
+                             permissions=["local_draft"])
+                steps.plan(db,name,[{"title":"Draft","room":"Metin","agent":"Yazar"}])
+                goals.transition(db,name,"start")
+                db.execute("INSERT INTO company_jobs VALUES (?,?,?,?,?)",
+                           ("j-"+name,"esik","Metin","Yazar","Açık"))
+                steps.link_job(db,name,0,"j-"+name)
+                db.execute("UPDATE autonomous_goals SET created_at='2000-01-01T00:00:00+00:00', deadline='2099-01-01T00:00:00+00:00' WHERE id=?",(name,))
+            db.execute("UPDATE autonomous_goals SET deadline='2099-12-31T00:00:00+00:00' WHERE id='g1'")
+        calls=[]
+        result=live.run_once(self.database,"worker",
+                             lambda *args:(calls.append(args) or "Eşik final"),
+                             authorized=True,model="gemini-test",target_goal="g1")
+        self.assertEqual(result["goal"],"g1")
+        self.assertEqual(len(calls),1)
+
     def test_other_goal_is_never_charged(self):
         called=[]
         result=live.run_once(self.database,"worker",
