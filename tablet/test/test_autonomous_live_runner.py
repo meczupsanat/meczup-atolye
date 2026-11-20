@@ -108,6 +108,33 @@ class LiveRunnerTests(unittest.TestCase):
         self.assertEqual(again["kind"],"draft_reviewed")
         self.assertEqual(len(calls),2)
 
+    def test_relaxed_rules_recheck_failed_draft_without_paid_call(self):
+        calls=[]
+        def model(*args):
+            calls.append(args)
+            return "Eşik storyboard"
+        first=live.run_once(self.database,"worker",model,authorized=True,
+                            model="gemini-test",target_goal="g1",
+                            required_phrases=["missing"])
+        self.assertFalse(first["review"]["passed"])
+        second=live.run_once(self.database,"worker",model,authorized=True,
+                             model="gemini-test",target_goal="g1")
+        self.assertEqual(second["kind"],"existing_draft_rechecked")
+        self.assertTrue(second["review"]["passed"])
+        self.assertEqual(len(calls),1)
+
+    def test_unreviewed_draft_is_checked_before_paid_generation(self):
+        import autonomous_worker as worker
+        with self.database() as db:
+            worker.run_draft_once(db,"local-worker",lambda _:"Eşik storyboard")
+        calls=[]
+        result=live.run_once(self.database,"worker",
+                             lambda *args:calls.append(args),
+                             authorized=True,model="gemini-test",target_goal="g1")
+        self.assertEqual(result["kind"],"existing_draft_rechecked")
+        self.assertTrue(result["review"]["passed"])
+        self.assertFalse(calls)
+
     def test_preparation_error_releases_lease(self):
         with self.database() as db:
             db.execute("UPDATE autonomous_goals SET permissions='[]' WHERE id='g1'")
