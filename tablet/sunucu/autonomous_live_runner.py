@@ -39,7 +39,7 @@ def run_once(database, holder, model_call, *, authorized=False, seconds=300,
             item=autonomous_dispatch_queue.claim_next(db,holder,seconds=seconds)
         else:
             item=None
-            for candidate in autonomous_dispatch_queue.candidates(db,limit=100):
+            for candidate in autonomous_dispatch_queue.candidates(db,limit=100,goal=target_goal):
                 if candidate["goal"]!=target_goal:
                     continue
                 try:
