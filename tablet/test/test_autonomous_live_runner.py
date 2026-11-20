@@ -88,6 +88,26 @@ class LiveRunnerTests(unittest.TestCase):
         self.assertEqual(second["kind"],"already_reviewed")
         self.assertEqual(len(calls),1)
 
+    def test_changed_review_rules_recheck_without_paid_model_call(self):
+        calls=[]
+        def model(*args):
+            calls.append(args)
+            return "Eşik storyboard"
+        first=live.run_once(self.database,"worker",model,authorized=True,
+                            model="gemini-test",target_goal="g1")
+        self.assertTrue(first["review"]["passed"])
+        changed=live.run_once(self.database,"worker",model,authorized=True,
+                              model="gemini-test",target_goal="g1",
+                              required_phrases=["unwritten phrase"])
+        self.assertEqual(changed["kind"],"existing_draft_rechecked")
+        self.assertFalse(changed["review"]["passed"])
+        self.assertEqual(len(calls),1)
+        again=live.run_once(self.database,"worker",model,authorized=True,
+                            model="gemini-test",target_goal="g1",
+                            required_phrases=["unwritten phrase"])
+        self.assertEqual(again["kind"],"draft_reviewed")
+        self.assertEqual(len(calls),2)
+
     def test_preparation_error_releases_lease(self):
         with self.database() as db:
             db.execute("UPDATE autonomous_goals SET permissions='[]' WHERE id='g1'")
