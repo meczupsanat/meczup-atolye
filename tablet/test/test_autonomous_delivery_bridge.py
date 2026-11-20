@@ -99,6 +99,22 @@ class DeliveryBridgeTests(unittest.TestCase):
             self.assertEqual(list(root.iterdir()),[])
             self.assertEqual(self.db.execute("SELECT COUNT(*) FROM assets").fetchone()[0],0)
 
+    def test_failed_company_gate_rolls_back_partial_database_writes(self):
+        v=self.draft("Eşik"+"c"*3000)
+        def partial_write(db,data,root):
+            db.execute("INSERT INTO company_deliveries VALUES (?,?,?)",
+                       ("j1",1,"partial"))
+            raise ValueError("gate failed after write")
+        with tempfile.TemporaryDirectory() as folder:
+            with patch.object(bridge.company_ops,"delivery_action",side_effect=partial_write):
+                with self.assertRaisesRegex(ValueError,"gate failed"):
+                    bridge.submit(self.db,"g1",0,v,Path(folder),authorized=True)
+            self.assertEqual(self.db.execute(
+                "SELECT COUNT(*) FROM company_deliveries").fetchone()[0],0)
+            self.assertEqual(self.db.execute(
+                "SELECT COUNT(*) FROM assets").fetchone()[0],0)
+            self.assertEqual(list(Path(folder).iterdir()),[])
+
     def test_awaiting_review_cannot_submit_again(self):
         v=self.draft()
         self.db.execute("UPDATE company_jobs SET state='Onay bekliyor' WHERE id='j1'")
