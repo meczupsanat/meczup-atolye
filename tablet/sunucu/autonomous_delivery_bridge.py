@@ -5,7 +5,6 @@ separate approved local asset workflow; they are never silently truncated.
 """
 import hashlib
 import os
-import uuid
 from datetime import datetime, timezone
 
 import autonomous_drafts
