@@ -52,11 +52,46 @@ class LiveRunnerTests(unittest.TestCase):
             calls.append((name,work,job,prompt))
             return "Eşik storyboard"
         result=live.run_once(self.database,"worker",model,authorized=True,model="gemini-test")
-        self.assertEqual(result["kind"],"draft_saved")
+        self.assertEqual(result["kind"],"draft_reviewed")
+        self.assertTrue(result["review"]["passed"])
         self.assertEqual(calls[0][:3],("gemini-test","esik","j1"))
         with self.database() as db:
             self.assertEqual(drafts.read(db,"g1",0,1)["content"],"Eşik storyboard")
             self.assertEqual(db.execute("SELECT COUNT(*) FROM model_cost").fetchone()[0],1)
+
+    def test_failing_review_feedback_on_next_explicit_call(self):
+        prompts=[]
+        def model(name,prompt,work,job):
+            prompts.append(prompt)
+            return "First draft" if len(prompts)==1 else "Eşik final draft"
+        first=live.run_once(self.database,"worker",model,authorized=True,
+                            model="gemini-test",target_goal="g1",
+                            required_phrases=["Eşik"])
+        self.assertFalse(first["review"]["passed"])
+        second=live.run_once(self.database,"worker",model,authorized=True,
+                             model="gemini-test",target_goal="g1",
+                             required_phrases=["Eşik"])
+        self.assertTrue(second["review"]["passed"])
+        self.assertEqual(len(prompts),2)
+        self.assertIn("required_phrase",prompts[1])
+
+    def test_other_goal_is_never_charged(self):
+        called=[]
+        result=live.run_once(self.database,"worker",
+                             lambda *args:called.append(args),
+                             authorized=True,model="gemini-test",
+                             target_goal="not-this-goal")
+        self.assertEqual(result["kind"],"idle")
+        self.assertFalse(called)
+
+    def test_invalid_rules_never_charge(self):
+        called=[]
+        with self.assertRaises(ValueError):
+            live.run_once(self.database,"worker",
+                          lambda *args:called.append(args),
+                          authorized=True,model="gemini-test",
+                          required_phrases=[""] )
+        self.assertFalse(called)
 
     def test_no_authorization_no_provider_call(self):
         calls=[]
