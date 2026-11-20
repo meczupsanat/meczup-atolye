@@ -75,6 +75,31 @@ class LiveRunnerTests(unittest.TestCase):
         self.assertEqual(len(prompts),2)
         self.assertIn("required_phrase",prompts[1])
 
+    def test_passed_draft_does_not_charge_twice(self):
+        calls=[]
+        def model(*args):
+            calls.append(args)
+            return "Eşik final"
+        first=live.run_once(self.database,"worker",model,authorized=True,
+                            model="gemini-test",target_goal="g1")
+        self.assertTrue(first["review"]["passed"])
+        second=live.run_once(self.database,"worker",model,authorized=True,
+                             model="gemini-test",target_goal="g1")
+        self.assertEqual(second["kind"],"already_reviewed")
+        self.assertEqual(len(calls),1)
+
+    def test_preparation_error_releases_lease(self):
+        with self.database() as db:
+            db.execute("UPDATE autonomous_goals SET permissions='[]' WHERE id='g1'")
+        called=[]
+        with self.assertRaises(ValueError):
+            live.run_once(self.database,"worker",lambda *args:called.append(args),
+                          authorized=True,model="gemini-test",target_goal="g1")
+        self.assertFalse(called)
+        with self.database() as db:
+            lease=db.execute("SELECT expires_at,updated_at FROM autonomous_work_leases").fetchone()
+            self.assertLess(lease[0],lease[1])
+
     def test_other_goal_is_never_charged(self):
         called=[]
         result=live.run_once(self.database,"worker",
