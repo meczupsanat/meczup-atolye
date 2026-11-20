@@ -89,6 +89,16 @@ class DeliveryBridgeTests(unittest.TestCase):
                 self.assertEqual(self.db.execute("SELECT COUNT(*) FROM assets").fetchone()[0],1)
                 self.assertEqual(result["kind"],"company_delivery_pending_review")
 
+    def test_changed_company_version_creates_no_long_draft_asset(self):
+        v=self.draft("Eşik"+"z"*3000)
+        with tempfile.TemporaryDirectory() as folder:
+            with patch.object(bridge.company_ops,"latest_delivery",
+                              side_effect=[None,{"version":1}]):
+                with self.assertRaisesRegex(ValueError,"changed"):
+                    bridge.submit(self.db,"g1",0,v,Path(folder),authorized=True)
+            self.assertEqual(list(Path(folder).iterdir()),[])
+            self.assertEqual(self.db.execute("SELECT COUNT(*) FROM assets").fetchone()[0],0)
+
     def test_failed_long_draft_delivery_removes_asset_and_row(self):
         v=self.draft("Eşik"+"b"*3000)
         with tempfile.TemporaryDirectory() as folder:
