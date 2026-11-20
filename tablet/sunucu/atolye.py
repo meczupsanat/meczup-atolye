@@ -29,6 +29,7 @@ import autonomous_goals
 import autonomous_steps
 import autonomous_work_leases
 import autonomous_delivery_bridge
+import autonomous_live_runner
 import workflow_operations
 import agent_evaluation
 import delivery_review
@@ -899,6 +900,27 @@ class Handler(BaseHTTPRequestHandler):
 
     def post_workspace(self, path, data):
         global API_KEY, GEMINI_CATALOG, X_TOKEN, X_ACCOUNT, X_GRANT, X_REMEMBERED, last_phone_seen
+        if path == '/api/otonom-hedef' and data.get('action') == 'run_model_draft':
+            work = studio.field(data, 'work', 32)
+            identity = studio.field(data, 'id', 128)
+            with database() as db:
+                studio.work_row(db, work)
+                current = autonomous_goals.get(db, identity)
+                if current['work'] != work:
+                    raise ValueError('Hedef bu esere ait değil.')
+            if data.get('confirm') is not True:
+                raise ValueError('Ücretli model çağrısı için açık onay gerekli.')
+            if not API_KEY:
+                raise ValueError('Gemini bağlantısı kurulmamış.')
+            selected_model = gemini_model(data)
+            # A model call may use a different SQLite connection for accounting.
+            # The live runner commits the lease before invoking ask_gemini.
+            return autonomous_live_runner.run_once(
+                database, 'gemini-' + identity[:90],
+                lambda model, prompt, target_work, job: ask_gemini(
+                    model, prompt, work=target_work, subject=job,
+                    purpose='Otonom hedef taslağı'),
+                authorized=True, model=selected_model)
         if path=='/api/dokum-calistir':
             key=API_KEY
             return media_adapters.run(database,asset_root(),data,TOKEN,key,lambda model,action,payload:gemini_request(model,action,payload,key))
