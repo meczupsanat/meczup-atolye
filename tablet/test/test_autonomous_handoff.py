@@ -69,6 +69,26 @@ class HandoffTests(unittest.TestCase):
         goals.transition(self.db,"g1","cancel")
         self.assertEqual(handoff.packet(self.db,"g1",0)["next_action"],"goal_closed")
 
+    def test_unassigned_step_never_advises_draft_production(self):
+        self.db.execute("UPDATE autonomous_goal_steps SET status='pending',job=NULL WHERE goal='g1'")
+        packet=handoff.packet(self.db,"g1",0)
+        self.assertEqual(packet["next_action"],"assignment_required")
+
+    def test_missing_company_job_never_advises_draft_production(self):
+        self.db.execute("DELETE FROM company_jobs WHERE id='j1'")
+        packet=handoff.packet(self.db,"g1",0)
+        self.assertEqual(packet["next_action"],"assignment_required")
+
+    def test_completed_step_reports_completion_not_new_delivery(self):
+        worker.run_draft_once(self.db,"worker",lambda _:"Eşik")
+        reviews.review(self.db,"g1",0,1)
+        self.db.execute("INSERT INTO company_deliveries VALUES (?,?,?)",
+                        ("j1",1,"Manual delivery"))
+        self.db.execute("UPDATE company_jobs SET state='Onaylandı' WHERE id='j1'")
+        steps.complete(self.db,"g1",0,["Owner approved delivery"])
+        self.assertEqual(handoff.packet(self.db,"g1",0)["next_action"],
+                         "report_completion")
+
     def test_review_failure_requests_revision(self):
         worker.run_draft_once(self.db,"worker",lambda _:"short")
         reviews.review(self.db,"g1",0,1,required_phrases=["Eşik"])
