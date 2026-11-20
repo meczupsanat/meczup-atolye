@@ -4,13 +4,14 @@ No company approval is granted by this module. A reviewed draft is advisory
 until the ordinary company delivery/review/owner approval path succeeds.
 """
 import hashlib
+from datetime import datetime, timezone
 import autonomous_drafts
 import autonomous_draft_reviews
 
 
 def packet(db,goal,position):
     """Return a bounded factual status for Meczup, without exposing draft text."""
-    row=db.execute("""SELECT g.work,g.goal,g.state,s.title,s.room,s.agent,
+    row=db.execute("""SELECT g.work,g.goal,g.state,g.deadline,s.title,s.room,s.agent,
         s.job,s.status,j.state
         FROM autonomous_goals g
         JOIN autonomous_goal_steps s ON s.goal=g.id
@@ -19,7 +20,7 @@ def packet(db,goal,position):
         WHERE g.id=? AND s.position=?""",(goal,position)).fetchone()
     if row is None:
         raise ValueError("Goal step not found")
-    work,objective,state,title,room,agent,job,step_state,job_state=row
+    work,objective,state,deadline,title,room,agent,job,step_state,job_state=row
     review=autonomous_draft_reviews.latest(db,goal,position)
     result={"goal":goal,"work":work,"objective":objective,"goal_state":state,
             "position":position,"title":title,"room":room,"agent":agent,
@@ -36,7 +37,17 @@ def packet(db,goal,position):
         {"version":delivery[0]} if delivery else None)
     approved=job_state in ("Onaylandı","Devredildi") and delivery is not None
     result["company_approved"]=approved
-    if approved:
+    if state in ("completed","cancelled","expired"):
+        result["next_action"]="goal_closed"
+    elif datetime.now(timezone.utc)>=datetime.fromisoformat(deadline):
+        result["next_action"]="goal_expired"
+    elif state=="paused":
+        result["next_action"]="goal_paused"
+    elif state=="awaiting_approval":
+        result["next_action"]="goal_approval_required"
+    elif state=="planned":
+        result["next_action"]="goal_not_started"
+    elif approved:
         result["next_action"]="verify_step_evidence" if step_state=="assigned" else "report_completion"
     elif job_state=="Onay bekliyor":
         result["next_action"]="owner_review_company_delivery"
