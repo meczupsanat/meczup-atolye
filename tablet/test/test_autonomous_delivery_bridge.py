@@ -125,6 +125,16 @@ class DeliveryBridgeTests(unittest.TestCase):
                 "SELECT COUNT(*) FROM assets").fetchone()[0],0)
             self.assertEqual(list(Path(folder).iterdir()),[])
 
+    def test_revoked_goal_permission_blocks_existing_reviewed_draft_delivery(self):
+        v=self.draft()
+        self.db.execute("UPDATE autonomous_goals SET permissions='[]' WHERE id='g1'")
+        with self.assertRaisesRegex(ValueError,"no longer permits"):
+            bridge.prepare(self.db,"g1",0,v)
+        with patch.object(bridge.company_ops,"delivery_action") as deliver:
+            with self.assertRaisesRegex(ValueError,"no longer permits"):
+                bridge.submit(self.db,"g1",0,v,Path("."),authorized=True)
+            deliver.assert_not_called()
+
     def test_awaiting_review_cannot_submit_again(self):
         v=self.draft()
         self.db.execute("UPDATE company_jobs SET state='Onay bekliyor' WHERE id='j1'")
