@@ -12,7 +12,7 @@ import autonomous_model_bridge
 import autonomous_work_leases
 
 
-def run_once(database, holder, model_call, *, authorized=False, seconds=60,
+def run_once(database, holder, model_call, *, authorized=False, seconds=300,
              model=None, target_goal=None, min_chars=1, required_phrases=()):
     if authorized is not True:
         raise ValueError("Explicit authorization required for each paid model call")
@@ -32,6 +32,8 @@ def run_once(database, holder, model_call, *, authorized=False, seconds=60,
         raise ValueError("Duplicate required phrase")
     if target_goal is not None and (not isinstance(target_goal,str) or not target_goal.strip()):
         raise ValueError("Invalid target goal")
+    # Claim ownership in its own committed transaction. All later preparation
+    # and provider errors must release the lease.
     with database() as db:
         if target_goal is None:
             item=autonomous_dispatch_queue.claim_next(db,holder,seconds=seconds)
@@ -47,25 +49,33 @@ def run_once(database, holder, model_call, *, authorized=False, seconds=60,
                     continue
                 item=dict(candidate,ownership=lease)
                 break
-        if item is None:
-            return {"kind":"idle"}
-        goal,position=item["goal"],item["position"]
-        token=item["ownership"]["token"]
-        permissions=db.execute("SELECT permissions FROM autonomous_goals WHERE id=?",
-                               (goal,)).fetchone()
-        allowed=permissions and "local_draft" in json.loads(permissions[0])
-        if allowed:
-            job={key:item[key] for key in ("goal","position","job","room","agent")}
+    if item is None:
+        return {"kind":"idle"}
+    goal,position=item["goal"],item["position"]
+    token=item["ownership"]["token"]
+    try:
+        with database() as db:
+            row=db.execute("""SELECT g.permissions,g.work,j.state
+                FROM autonomous_goals g
+                JOIN autonomous_goal_steps s ON s.goal=g.id AND s.position=?
+                JOIN company_jobs j ON j.id=s.job AND j.work=g.work
+                WHERE g.id=? AND j.id=?""",(position,goal,item["job"])).fetchone()
+            if not row or "local_draft" not in json.loads(row[0]):
+                raise ValueError("Goal does not permit local drafts")
+            if row[2] != "Açık":
+                return {"kind":"not_draftable","goal":goal,"position":position}
             previous=autonomous_draft_reviews.latest(db,goal,position)
+            if previous["kind"]=="reviewed" and previous["passed"]:
+                return {"kind":"already_reviewed","goal":goal,"position":position,
+                        "version":previous["version"]}
+            if len(autonomous_drafts.list_versions(db,goal,position))>=20:
+                raise ValueError("Draft version limit reached")
+            job={key:item[key] for key in ("goal","position","job","room","agent")}
             feedback=(previous["findings"] if previous["kind"]=="reviewed"
                       and not previous["passed"] else None)
             prompt=autonomous_model_bridge.prompt(db,job,feedback=feedback)
-            work=db.execute("SELECT work FROM autonomous_goals WHERE id=?",
-                            (goal,)).fetchone()[0]
-    try:
-        if not allowed:
-            raise ValueError("Goal does not permit local drafts")
-        # No open database transaction while the metered network request runs.
+            work=row[1]
+        # No SQLite transaction is held during this metered network call.
         content=model_call(model,prompt,work,item["job"])
         with database() as db:
             artifact=autonomous_drafts.save(db,goal,position,holder,token,content)
