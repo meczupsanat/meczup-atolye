@@ -72,6 +72,11 @@ def _submit_prepared(db,preview,version,root):
     target=None
     if preview["requires_asset"]:
         # A reviewed long draft becomes a local .txt asset, never a truncated note.
+        # Do not create files for a delivery that the normal company gate
+        # cannot accept because its version has changed.
+        current=company_ops.latest_delivery(db,preview["job"])
+        if (current["version"] if current else 0)!=preview["company_version"]:
+            raise ValueError("Company delivery changed before asset creation")
         root.mkdir(parents=True,exist_ok=True,mode=0o700)
         asset=studio.identifier()
         target=root / asset
