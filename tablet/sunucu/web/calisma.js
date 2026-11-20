@@ -2204,6 +2204,22 @@ async function autonomousGoalPanel(work, refresh) {
               }
             }
           }
+          if (draft.kind === 'unreviewed' && item.state === 'running') {
+            const checks = studioForm('Taslağı ücretsiz metin kontrolünden geçir', async () => {
+              const phrases = required.value.split('\\n').map(line => line.trim()).filter(Boolean);
+              await api('/api/otonom-hedef', {work:work.id,id:item.id,
+                action:'review_draft',position:step.position,version:draft.version,
+                min_chars:Number(minChars.value),required_phrases:phrases});
+              await refresh();
+            });
+            const minChars = studioControl('input', {type:'number',min:1,max:65536,
+              required:true,value:'1'});
+            const required = studioControl('textarea', {rows:2,maxLength:2000,
+              placeholder:'Zorunlu ifadeler (her satıra bir)'});
+            checks.form.append(studioField('Minimum karakter',minChars),
+              studioField('Zorunlu ifadeler',required),checks.action);
+            info.append(checks.form);
+          }
           if (handoff.company_delivery) {
             info.append(element('p', 'Ekip teslimi sürüm ' + handoff.company_delivery.version +
               (handoff.company_approved ? ' · Onaylandı' : ' · Ekip incelemesinde')));
