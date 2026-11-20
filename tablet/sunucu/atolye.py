@@ -29,6 +29,7 @@ import autonomous_goals
 import autonomous_steps
 import autonomous_work_leases
 import autonomous_delivery_bridge
+import autonomous_draft_reviews
 import autonomous_live_runner
 import workflow_operations
 import agent_evaluation
@@ -1217,6 +1218,22 @@ class Handler(BaseHTTPRequestHandler):
                         'origin': 'Otonom hedef adımı · ' + identity[:100]})
                     linked = autonomous_steps.link_job(db, identity, position, job_id)
                     return {'job': job_id, 'steps': linked}
+                if action == 'review_draft':
+                    position = data.get('position')
+                    version = data.get('version')
+                    step = next((step for step in autonomous_steps.list_steps(db, identity)
+                                 if step['position'] == position), None)
+                    if not step or step['status'] != 'assigned':
+                        raise ValueError('Yalnızca bağlı bir adımın taslağı denetlenebilir.')
+                    if current['state'] != 'running':
+                        raise ValueError('Hedef çalışır durumda olmalı.')
+                    latest = autonomous_draft_reviews.latest(db, identity, position)
+                    if latest.get('version') != version:
+                        raise ValueError('Yalnızca en son taslak denetlenebilir.')
+                    return autonomous_draft_reviews.review(
+                        db, identity, position, version,
+                        min_chars=data.get('min_chars', 1),
+                        required_phrases=data.get('required_phrases', []))
                 if action == 'preview_draft_delivery':
                     return autonomous_delivery_bridge.prepare(
                         db, identity, data.get('position'), data.get('version'))
