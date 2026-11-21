@@ -2141,6 +2141,15 @@ function companyJobCard(job, work, assets, refresh) {
   card.classList.add('studio-record');
   card.append(element('p', (roomNames[job.room] || job.room) + (job.agent ? ' · ' + job.agent : '') +
     (job.due ? ' · ' + job.due : '')), element('p', job.brief));
+  if (Array.isArray(job.chain) && job.chain.length) {
+    const chain = companyDetails('Görev zinciri · ' + job.chain.length + ' kayıt');
+    const entries = element('div', '', 'studio-list');
+    job.chain.forEach(entry => entries.append(element('p',
+      entry.sequence + '. ' + entry.sender + ' → ' + entry.recipient +
+      (entry.note ? ' · ' + entry.note.slice(0, 160) : ''))));
+    chain.append(entries);
+    card.append(chain);
+  }
   if(job.source_clip)card.append(sourceClipSummary(job.source_clip));
   const needsClip = job.room==='Kurgu' && !job.source_clip && job.source?.asset_name && /\.(wav|mp3|m4a|aac|ogg|flac)$/i.test(job.source.asset_name);
   if(needsClip && job.state==='Açık' && !job.versions.length){

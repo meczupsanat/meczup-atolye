@@ -6,6 +6,7 @@ from datetime import date
 import agent_evaluation
 import delivery_review
 import delivery_lineage
+import job_chain
 import project_center
 import editorial_records
 import workspace_tools as studio
@@ -62,6 +63,7 @@ def initialize(db):
 
 
     delivery_lineage.initialize(db)
+    job_chain.initialize(db)
 
 
 def desk_notes(db):
@@ -154,6 +156,7 @@ def make_job(db, data, parent=None, parent_version=None):
     delivery_review.configure(db, identity, data)
     db.execute('INSERT INTO company_assignments VALUES (?,?,?)',
                (identity, route, studio.field(data, 'origin', 180, False) or ('Ekip devri' if parent else 'Kullanıcı talimatı')))
+    job_chain.dispatch(db, identity, route=route, room=room, agent=agent)
     event(db, work, identity, 'Ekip görevi açıldı', title)
     return identity
 
@@ -296,6 +299,9 @@ def delivery_action(db, data, root):
     if new_child:
         delivery_lineage.inherit(db,new_child,identity,version,data,root)
     event(db, work, identity, state, event_note)
+    if action == 'approve' and state in ('Onaylandı', 'Devredildi'):
+        job_chain.report(db, identity, room=job['room'], agent=job['agent'],
+                         note=current['note'], approved=True)
     return {'id': identity, 'version': version}
 
 
@@ -355,6 +361,7 @@ def overview(db, query):
     else:
         jobs = studio.rows(db.execute('SELECT * FROM company_jobs WHERE work=? ORDER BY created DESC LIMIT 100', (work,)))
     for job in jobs:
+        job['chain'] = job_chain.history(db, job['id'])
         job['source_clip'] = delivery_lineage.job_clip(db,job['id'])
         job['versions'] = studio.rows(db.execute(
             'SELECT d.*, a.name AS asset_name FROM company_deliveries d LEFT JOIN assets a ON d.asset=a.id '
