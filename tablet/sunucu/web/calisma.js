@@ -206,6 +206,33 @@ function memoryEntry(item) {
 }
 
 const chatDrafts = new Map();
+const instructionSelections = new Map();
+function instructionStorageKey(key) { return 'meczup-instruction-parts-v1:' + key; }
+function loadInstructionParts(key) {
+  if (instructionSelections.has(key)) return instructionSelections.get(key);
+  let parts = [];
+  try {
+    const saved = JSON.parse(localStorage.getItem(instructionStorageKey(key)) || '[]');
+    if (Array.isArray(saved)) parts = saved.filter(item => item && typeof item.id === 'string' &&
+      typeof item.speaker === 'string' && typeof item.text === 'string' && item.text.length <= 4000).slice(0, 100);
+  } catch {}
+  instructionSelections.set(key, parts);
+  return parts;
+}
+function saveInstructionParts(key, parts) {
+  instructionSelections.set(key, parts);
+  try { localStorage.setItem(instructionStorageKey(key), JSON.stringify(parts)); }
+  catch { notify('Talimat seçimleri cihazda saklanamadı.', true); }
+}
+function selectedInstructionText(sourceNode, fallback) {
+  const selection = window.getSelection();
+  if (!selection || selection.isCollapsed) return fallback;
+  // Never capture text from a different message, reply or action menu.
+  if (!sourceNode.contains(selection.anchorNode) || !sourceNode.contains(selection.focusNode)) return fallback;
+  const text = selection.toString().trim();
+  return text && fallback.includes(text) ? text : fallback;
+}
+
 const ruleScopeNames = {task:'Bu görev',work:'Bu eser',agent:'Ajan geneli'};
 const ruleTopicNames = {subtitles:'Altyazı',opening:'Açılış',delivery:'Teslim',general:'Çalışma biçimi'};
 
@@ -456,6 +483,109 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   if (!state.memory.length) history.append(element('p', 'Henüz hafıza kaydı yok.'));
   memory.append(history);
 
+  const selectionKey = draftKey;
+  const selectedParts = loadInstructionParts(selectionKey);
+  // Server is authoritative after first successful load; local cache is an offline fallback.
+  const conversationKey = [room || '', agent || '', job?.id || ''].join(':').slice(0, 128) || 'meczup';
+  let snippetRevision = 0;
+  let snippetSave = Promise.resolve();
+  let snippetLoaded = false;
+  let serverVersion = null;
+  let pendingSnapshot = null;
+  let syncBlocked = false;
+  const sendSnippetSnapshot = snapshot => {
+    pendingSnapshot = snapshot;
+    snippetSave = snippetSave.then(async () => {
+      if (syncBlocked || serverVersion === null) return;
+      const latest = pendingSnapshot;
+      if (!latest) return;
+      const saved = await api('/api/talimat-parcalari', {
+        work:scope.work, conversation:conversationKey,
+        parts:latest, expected_version:serverVersion
+      });
+      serverVersion = saved.version;
+      if (pendingSnapshot === latest) pendingSnapshot = null;
+    }).catch(error => {
+      syncBlocked = true;
+      notify('Talimat seçimi sunucuyla eşitlenemedi; yerel kopya korundu. Yeniden açıp kontrol et: ' + error.message, true);
+    });
+  };
+  const persistSnippets = () => {
+    ++snippetRevision;
+    const snapshot = selectedParts.map(part => ({...part}));
+    pendingSnapshot = snapshot;
+    if (snippetLoaded) sendSnippetSnapshot(snapshot);
+  };
+  api(queryPath('/api/talimat-parcalari', {work:scope.work, conversation:conversationKey}))
+    .then(result => {
+      serverVersion = result.version;
+      if (!snippetRevision && Array.isArray(result.parts)) {
+        selectedParts.splice(0, selectedParts.length, ...result.parts);
+        saveInstructionParts(selectionKey, selectedParts);
+        updateSelectionStatus();
+      }
+      snippetLoaded = true;
+      if (pendingSnapshot) sendSnippetSnapshot(pendingSnapshot);
+    }).catch(() => {
+      snippetLoaded = true;
+      syncBlocked = true;
+      notify('Talimat parçaları için yerel kayıt kullanılıyor; sunucuya gönderilmedi.', true);
+    });
+  const selectionBar = element('div', '', 'studio-list');
+  const selectionActions = element('div', '', 'studio-row');
+  const selectionStatus = element('p', '', 'chat-subtitle');
+  const selectionList = element('div', '', 'studio-list');
+  const updateSelectionStatus = () => {
+    selectionStatus.textContent = selectedParts.length + ' talimat parçası seçildi';
+    selectionList.replaceChildren();
+    selectedParts.forEach((part, index) => {
+      const line = element('div', '', 'studio-row');
+      const description = element('p', (index + 1) + '. ' + part.speaker + ' · ' +
+        part.text.slice(0, 140) + (part.text.length > 140 ? '…' : ''));
+      line.append(description,
+        studioButton('↑', () => {
+          if (index === 0) return;
+          [selectedParts[index - 1], selectedParts[index]] = [selectedParts[index], selectedParts[index - 1]];
+          saveInstructionParts(selectionKey, selectedParts); persistSnippets(); updateSelectionStatus();
+        }),
+        studioButton('↓', () => {
+          if (index === selectedParts.length - 1) return;
+          [selectedParts[index + 1], selectedParts[index]] = [selectedParts[index], selectedParts[index + 1]];
+          saveInstructionParts(selectionKey, selectedParts); persistSnippets(); updateSelectionStatus();
+        }),
+        studioButton('Çıkar', () => {
+          selectedParts.splice(index, 1);
+          saveInstructionParts(selectionKey, selectedParts); persistSnippets(); updateSelectionStatus();
+        }));
+      selectionList.append(line);
+    });
+  };
+  const addInstructionPart = (id, speaker, sourceText, sourceNode) => {
+    const excerpt = selectedInstructionText(sourceNode, sourceText);
+    if (!excerpt) return;
+    if (selectedParts.length >= 100) { notify('En fazla 100 talimat parçası seçilebilir.', true); return; }
+    selectedParts.push({id, speaker, text:excerpt});
+    saveInstructionParts(selectionKey, selectedParts);
+    persistSnippets();
+    updateSelectionStatus();
+  };
+  updateSelectionStatus();
+  selectionActions.append(studioButton('Seçimleri temizle', () => {
+    selectedParts.length = 0;
+    saveInstructionParts(selectionKey, selectedParts);
+    persistSnippets();
+    updateSelectionStatus();
+  }), studioButton('Seçilenlerden görev taslağı', () => {
+    if (!selectedParts.length) { notify('Önce sohbetten mesaj veya metin seç.', true); return; }
+    const brief = selectedParts.map((part, i) => (i + 1) + '. [' + part.speaker + ' · ' + part.id + ']\n' + part.text).join('\n\n');
+    if (brief.length > 4000) { notify('Seçimler 4000 karakter sınırını aşıyor. Bazı parçaları çıkar.', true); return; }
+    setTaskTarget('');
+    byId('task-work').value = scope.work;
+    byId('title').value = works.find(work => work.id === scope.work).title.slice(0, 90);
+    byId('brief').value = brief;
+    showComposer(true);
+  }));
+  selectionBar.append(selectionStatus, selectionList, selectionActions);
   for (const turn of state.turns) {
     const card = element('article', '', 'chat-turn');
     const question = element('p', turn.message, 'chat-question');
@@ -464,7 +594,9 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     for (const reply of turn.replies) {
       const answer = element('div', '', 'chat-answer');
       if (!agent) answer.append(element('strong', reply.agent));
-      answer.append(element('p', reply.text));
+      const replyText = element('p', reply.text);
+      answer.append(replyText);
+      reply.sourceNode = replyText;
       card.append(answer);
     }
     if (turn.references_used.length) {
@@ -486,6 +618,9 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     const menuLabel = element('summary', '⋯');
     menuLabel.setAttribute('aria-label', 'Yanıt seçenekleri');
     const actions = element('div', '', 'studio-row');
+    actions.append(studioButton('Mesajı / seçili kısmı ekle', () => addInstructionPart(turn.id, 'Sen', turn.message, question)));
+    for (const reply of turn.replies) actions.append(studioButton((reply.agent || 'Meczup') + ' yanıtını ekle', () =>
+      addInstructionPart(turn.id, reply.agent || 'Meczup', reply.text, reply.sourceNode)));
     if (room === 'Kurgu' && agent) actions.append(studioButton('Düzeltmeyi kurala dönüştür', () =>
       showAgentSpecialization(works.find(work => work.id === scope.work), agent, job?.id || '', turn.message)));
     if (agent) actions.append(studioButton('Yanıttan beceri taslağı çıkar', () =>
@@ -732,7 +867,7 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   settingsBody.append(memory, publicResearchTools(writeMemory, memoForm));
   if (room === 'finance') settingsBody.append(paperPortfolioControls(scope.work), strategyTools(scope, assets, state.tests));
   if (['finance','analysis','Tasarı'].includes(room)) settingsBody.append(researchTools(writeMemory, memoForm));
-  panel.append(header, transcript, send.form);
+  panel.append(header, transcript, selectionBar, send.form);
   updateMode();
   transcript.scrollTop = transcript.scrollHeight;
 

@@ -25,6 +25,7 @@ from urllib.parse import parse_qsl, quote, urlencode, urlsplit
 import workspace_tools as studio
 import marketing
 import company_ops
+import instruction_snippets
 import workflow_operations
 import agent_evaluation
 import delivery_review
@@ -87,8 +88,8 @@ X_REMEMBERED = False
 YOUTUBE = PrivateTest()
 YOUTUBE_UPLOAD = threading.Lock()
 SOCIAL = social_posts.Sessions()
-STUDIO_GET = {'/api/masa-notlari', '/api/eserler', '/api/eser', '/api/sohbet', '/api/yayin', '/api/kaynak-tara', '/api/kampanya', '/api/ekip', '/api/yonetim', '/api/uretim', '/api/oda-dosyalari', '/api/eser-muhasebe', '/api/eser-olcumleri', '/api/sanal-portfoy', '/api/firsatlar', '/api/bugun', '/api/ajan-gorevi'}
-STUDIO_POST = {'/api/masa-notlari', '/api/eser', '/api/eser-baglanti', '/api/eser-dosya', '/api/sohbet-onizle', '/api/sohbet',
+STUDIO_GET = {'/api/talimat-parcalari', '/api/masa-notlari', '/api/eserler', '/api/eser', '/api/sohbet', '/api/yayin', '/api/kaynak-tara', '/api/kampanya', '/api/ekip', '/api/yonetim', '/api/uretim', '/api/oda-dosyalari', '/api/eser-muhasebe', '/api/eser-olcumleri', '/api/sanal-portfoy', '/api/firsatlar', '/api/bugun', '/api/ajan-gorevi'}
+STUDIO_POST = {'/api/talimat-parcalari', '/api/masa-notlari', '/api/eser', '/api/eser-baglanti', '/api/eser-dosya', '/api/sohbet-onizle', '/api/sohbet',
                '/api/ekip-islem', '/api/ekip-islem-onizle', '/api/ekip-islem-calistir', '/api/ekip-islem-sonuc',
                '/api/telefon-eslestir',
                '/api/hafiza', '/api/yayin', '/api/yayin-karar', '/api/gemini-oturum', '/api/gemini-modeller', '/api/x-oturum', '/api/youtube-oturum', '/api/youtube-ozel-test', '/api/sosyal-oturum', '/api/kaynak-tara', '/api/kaynak-izle', '/api/strateji-dene', '/api/acik-kaynak', '/api/kampanya', '/api/kampanya-karar', '/api/ekip', '/api/ekip-teslim', '/api/ekip-kaynak', '/api/ekip-denetim', '/api/ekip-denetim-onizle', '/api/ekip-denetim-calistir', '/api/ajan-ornek', '/api/ajan-degerlendir', '/api/ajan-onizle', '/api/ajan-calistir', '/api/ajan-puanla', '/api/ekip-olcum', '/api/ekip-hafiza-bakim', '/api/ekip-yontem', '/api/ekip-butce', '/api/model-butce', '/api/model-kullanim-teyit', '/api/muzik-uret', '/api/youtube-analiz', '/api/uretim', '/api/uretim-karar', '/api/uretim-oneri', '/api/oda-dosyalari', '/api/oda-yanit-kaydet', '/api/youtube-takip', '/api/eser-odeme', '/api/ekip-akisi', '/api/google-rapor', '/api/piyasa-fiyati', '/api/sanal-islem', '/api/firsatlar'}
@@ -220,6 +221,7 @@ def initialize():
         studio.init(db)
         marketing.initialize(db)
         company_ops.initialize(db)
+        instruction_snippets.initialize(db)
         workflow_operations.initialize(db)
         delivery_review.initialize(db)
         editorial_records.initialize(db)
@@ -859,6 +861,11 @@ class Handler(BaseHTTPRequestHandler):
                 work = studio.field(query, 'work', 32)
                 studio.work_row(db, work)
                 return {'items': music_generation.listing(db, asset_root(), work)}
+            if path == '/api/talimat-parcalari':
+                work = studio.field(data, 'work', 32)
+                studio.work_row(db, work)
+                return instruction_snippets.save(db, work, studio.field(data, 'conversation', 128),
+                    data.get('parts'), expected_version=data.get('expected_version'))
             if path == '/api/masa-notlari':
                 return {'notes': company_ops.desk_notes(db)}
             if path == '/api/bugun':
@@ -875,6 +882,10 @@ class Handler(BaseHTTPRequestHandler):
                         'interrupted_tasks': studio.rows(db.execute(
                             "SELECT id,title,created,result,mode FROM tasks WHERE state='Hata' AND result=? "
                             "ORDER BY created DESC LIMIT 20", (INTERRUPTED_TASK,)))}
+            if path == '/api/talimat-parcalari':
+                work = studio.field(query, 'work', 32)
+                studio.work_row(db, work)
+                return instruction_snippets.snapshot(db, work, studio.field(query, 'conversation', 128))
             if path == '/api/ekip':
                 return {**company_ops.overview(db, query), 'evaluation_models': {key: model for key, model in gemini_model_options().items()
                                               if model in model_usage.RATES} if API_KEY else {}}
