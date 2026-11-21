@@ -6,7 +6,7 @@ const {spawn}=require('node:child_process'),readline=require('node:readline');co
 import json,signal,sys,threading
 sys.path[:0]=['test','sunucu']
 from test_workflow_operations import WorkflowOperationsTest
-import atolye,personal_runtime
+import atolye,personal_runtime,model_gateway,model_usage,workspace_tools
 fx=WorkflowOperationsTest('test_concurrent_retries_claim_only_one_execution');fx.setUp()
 stop=threading.Event()
 def worker():
@@ -16,6 +16,10 @@ def close(*args):raise SystemExit()
 signal.signal(signal.SIGTERM,close)
 try:
  fx.asset('ornek.txt',b'Fixture source. No original artwork.')
+ with atolye.database() as db:
+  model_gateway.configure(db,{'provider':'openai','model':'fixture-chat','api_key':'fixture-only','input_rate':1000000,'output_rate':2000000,'max_tokens':100,'price_source':'https://example.org/pricing','checked':workspace_tools.stamp(),'confirmed':True})
+  model_usage.save_budget(db,{'work':'','micros':1000000})
+ model_gateway.request=lambda *args:{'output':[{'type':'message','content':[{'type':'output_text','text':'Ücretsiz taklit sağlayıcıyla Meczup sohbet yanıtı.'}]}],'usage':{'input_tokens':10,'output_tokens':10}}
  print(json.dumps({'url':fx.address,'token':atolye.TOKEN,'work':fx.work}),flush=True)
  signal.pause()
 finally:stop.set();thread.join(2);fx.doCleanups()
@@ -31,6 +35,7 @@ finally:stop.set();thread.join(2);fx.doCleanups()
  assert.equal(await page.locator('#open-atlas').isVisible(),false);
  await page.getByText('Çalışma araçları',{exact:true}).click();assert.equal(await page.locator('#open-atlas').isVisible(),true);
  await page.getByText('Çalışma araçları',{exact:true}).click();
+ if(process.env.MECZUP_082_ARTIFACT_DIR){fs.mkdirSync(process.env.MECZUP_082_ARTIFACT_DIR,{recursive:true});await page.screenshot({path:path.join(process.env.MECZUP_082_ARTIFACT_DIR,'personal-home.png'),fullPage:true});}
  await page.locator('#start-personal-work').click();
  await page.getByLabel('Hedef',{exact:true}).fill('Örnek dosyaları denetle ve tek iş devri hazırla.');
  await page.getByLabel('Çalışma',{exact:true}).selectOption('inventory');
@@ -39,6 +44,7 @@ finally:stop.set();thread.join(2);fx.doCleanups()
  await page.getByRole('button',{name:'Bu kapsamla çalışmaya başla',exact:true}).click();
  await page.getByRole('button',{name:'Sonucu incele · teslim v1',exact:true}).waitFor();
  jobs=await page.evaluate(w=>api('/api/ekip?work='+w),info.work);assert.equal(jobs.jobs.length,1);assert.equal(jobs.jobs[0].state,'Onay bekliyor');
+ if(process.env.MECZUP_082_ARTIFACT_DIR)await page.screenshot({path:path.join(process.env.MECZUP_082_ARTIFACT_DIR,'personal-run.png'),fullPage:true});
  const downloaded=page.waitForEvent('download');await page.getByRole('button',{name:'dosya-denetimi.json',exact:true}).click();
  const data=JSON.parse(fs.readFileSync(await(await downloaded).path(),'utf8'));assert.equal(data.files[0].name,'ornek.txt');assert.equal(data.files[0].status,'verified');
  await page.getByRole('button',{name:'Sonucu incele · teslim v1',exact:true}).click();
@@ -47,6 +53,14 @@ finally:stop.set();thread.join(2);fx.doCleanups()
    await page.setViewportSize(viewport);await page.evaluate(()=>document.documentElement.style.fontSize='150%');
    const box=await page.locator('.studio-panel').evaluate(n=>({width:n.getBoundingClientRect().width,scroll:n.scrollWidth}));assert.ok(box.scroll<=box.width+3,JSON.stringify(box));
  }
+ await page.evaluate(async()=>{deskDialog.close();await showMeczupChat();});
+ await page.getByText('Model ve paylaşılacak bağlam ayarları',{exact:true}).click();
+ assert.equal(await page.getByLabel('Model',{exact:true}).isEnabled(),true);
+ await page.getByLabel('Meczup’a sohbet mesajı',{exact:true}).fill('Merhaba Meczup, sohbet edelim.');
+ await page.getByRole('button',{name:'Meczup’a sohbet mesajı gönder',exact:true}).click();
+ await page.getByRole('button',{name:'Bu içeriği modele gönder',exact:true}).click();
+ await page.getByText('Ücretsiz taklit sağlayıcıyla Meczup sohbet yanıtı.',{exact:true}).waitFor();
+ assert.equal((await page.evaluate(w=>api('/api/ekip?work='+w),info.work)).jobs.length,1);
  assert.deepEqual(errors,[]);console.log('PASS: simplified daily entry, no work before consent, real bounded worker, single existing job, actual JSON download, pending human review, small/MatePad layouts; no external calls.');
  }finally{await browser?.close();server.kill('SIGTERM');}
 })().catch(e=>{console.error(e);process.exitCode=1;});

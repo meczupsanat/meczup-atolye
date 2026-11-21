@@ -312,6 +312,29 @@ class PersonalRuntimeTests(unittest.TestCase):
             with self.assertRaises(ValueError):autonomous_work_leases.claim(db,run['goal'],0,'other-worker')
 
 
+    def test_gateway_meczup_chat_is_consent_bound_and_replayed_without_fee(self):
+        with atolye.database() as db:
+            config=provider_config(db);model_usage.save_budget(db,{'work':'','micros':1000000})
+        body={'mode':'gateway','model':config['id'],'message':'Normal sohbet edelim, görev oluşturma.','request_id':identity()}
+        preview=self.api('/api/meczup-sohbet-onizle',body);calls=[]
+        def reply(*a):calls.append(1);return {'output':[{'type':'message','content':[{'type':'output_text','text':'Meczup ile serbest sohbet yanıtı.'}]}],'usage':{'input_tokens':10,'output_tokens':10}}
+        with patch.object(model_gateway,'request',reply):
+            self.fx.rejected('/api/meczup-sohbet',{**body,'approval':preview['approval'],'consent':False})
+            sent={**body,'approval':preview['approval'],'consent':True}
+            self.api('/api/meczup-sohbet',sent);again=self.api('/api/meczup-sohbet',sent)
+        self.assertEqual(calls,[1]);self.assertTrue(again['replayed']);self.assertFalse(again['created_task'])
+
+    def test_prepared_video_clip_trim_is_real_and_short_source_is_rejected(self):
+        if not shutil.which('ffmpeg'):self.skipTest('FFmpeg kurulu değil')
+        clip=self.fx.base/'clip.mp4'
+        tools.native(['ffmpeg','-nostdin','-v','error','-f','lavfi','-i','color=red:s=320x180:r=24','-t','2','-c:v','libx264','-pix_fmt','yuv420p',str(clip)])
+        source=self.fx.asset('hazir-sahne.mp4',clip.read_bytes());audio=self.fx.asset('main.wav',wav())
+        with atolye.database() as db:
+            result=tools.execute(db,atolye.asset_root(),self.work,'render_video',{'audio':audio,'scenes':[{'asset':source,'start_ms':0,'end_ms':1000,'source_start_ms':500}]},room='Kurgu',agent='Video Kurgucusu')
+            with self.assertRaises(ValueError):tools.execute(db,atolye.asset_root(),self.work,'render_video',{'audio':audio,'scenes':[{'asset':source,'start_ms':0,'end_ms':1000,'source_start_ms':1500}]},room='Kurgu',agent='Video Kurgucusu')
+        info=tools.probe(atolye.asset_root()/result['outputs'][0]['asset']);self.assertEqual({s['codec_type'] for s in info['streams']},{'audio','video'})
+
+
 class ArchiveStreamTests(unittest.TestCase):
     def setUp(self):
         folder=tempfile.TemporaryDirectory();self.addCleanup(folder.cleanup);self.root=Path(folder.name)

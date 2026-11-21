@@ -131,16 +131,23 @@ def render(db,root,work,args,room,agent):
         if type(start) is not int or type(end) is not int or start!=expected or not start<end<=duration*1000+100:
             raise ValueError('Sahneler sıralı, boşluksuz ve ses süresinde olmalı.')
         asset,path=input_file(db,root,work,scene.get('asset'),scene.get('sha256'),64*1024*1024)
-        if not asset['name'].lower().endswith(('.png','.jpg','.jpeg','.webp')):
-            raise ValueError('Her sahne için yerel PNG/JPEG/WebP görseli seç.')
+        video=asset['name'].lower().endswith(('.mp4','.webm','.mov','.mkv'))
+        if not video and not asset['name'].lower().endswith(('.png','.jpg','.jpeg','.webp')):
+            raise ValueError('Her sahne için yerel görsel veya video seç.')
+        source_start=scene.get('source_start_ms',0)
+        if type(source_start) is not int or source_start<0:raise ValueError('Video kaynak giriş zamanı geçersiz.')
+        if video:
+            media=probe(path)
+            if not any(s.get('codec_type')=='video' for s in media.get('streams',[])) or source_start+end-start>float(media.get('format',{}).get('duration',0))*1000+1:raise ValueError('Video kesiti seçilen sahne süresini karşılamıyor.')
         manifest.append({**scene,'sha256':asset['sha256'],'name':asset['name']})
-        inputs.append((path,(end-start)/1000));expected=end
+        inputs.append((path,(end-start)/1000,video,source_start/1000));expected=end
     if abs(expected-duration*1000)>100:raise ValueError('Sahneler sesin sonuna kadar uzanmalı.')
     with tempfile.TemporaryDirectory(prefix='meczup-render-') as tmp:
         tmp=Path(tmp);parts=[]
-        for index,(path,seconds) in enumerate(inputs):
+        for index,(path,seconds,is_video,source_start) in enumerate(inputs):
             target=tmp/f'{index:03d}.mp4'
-            native(['ffmpeg','-nostdin','-v','error','-y','-protocol_whitelist','file,pipe','-loop','1','-i',str(path),'-t',str(seconds),
+            source_args=(['-ss',str(source_start)] if is_video else ['-loop','1'])+['-i',str(path)]
+            native(['ffmpeg','-nostdin','-v','error','-y','-protocol_whitelist','file,pipe',*source_args,'-t',str(seconds),'-an',
                 '-vf','scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1',
                 '-r','24','-c:v','libx264','-preset','veryfast','-pix_fmt','yuv420p',str(target)],timeout=300)
             parts.append("file '"+str(target).replace("'","'\\''")+"'")

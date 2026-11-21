@@ -263,8 +263,8 @@ async function showMeczupChat(seed = '') {
   const edit=()=>{meczupChatDraft=message.value;clearReview()};
   for(const e of [message,mode,model,shared,includePlan,planPicker])
     e.addEventListener('input',edit);
-  mode.addEventListener('change',()=>{model.disabled=mode.value!=='gemini';clearReview()});
-  model.disabled=mode.value!=='gemini';
+  mode.addEventListener('change',()=>{model.disabled=mode.value==='local';clearReview()});
+  model.disabled=mode.value==='local';
   message.addEventListener('keydown',event=>{
     if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)&&!event.isComposing){
       event.preventDefault();send.form.requestSubmit();

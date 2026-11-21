@@ -42,14 +42,19 @@ jobs:
         run: |
           git worktree add --detach "$RUNNER_TEMP/meczup-064" 0ceb0d018fae18cf555b9bcf6f79beab583ce8c6
           python3 tablet/test/migrate_064.py "$RUNNER_TEMP/meczup-064"
-      - name: Install Chromium
+      - name: Install Chrome with H.264 and AAC decoding
         run: |
           npm --prefix tablet/test install --no-save playwright@1.56.1
-          tablet/test/node_modules/.bin/playwright install --with-deps chromium
-          browser_path="$(cd tablet/test && node -e 'process.stdout.write(require("playwright").chromium.executablePath())')"
-          sudo ln -sf "$browser_path" /usr/bin/chromium
+          if ! command -v google-chrome >/dev/null; then
+            tablet/test/node_modules/.bin/playwright install chrome
+          fi
+          sudo ln -sf "$(command -v google-chrome)" /usr/bin/chromium
+          cd tablet/test
+          node check_browser_codecs.cjs
       - name: All real browser scenarios
         working-directory: tablet
+        env:
+          MECZUP_082_ARTIFACT_DIR: ${{ github.workspace }}/delivery/browser-082
         run: python3 test/run_browser.py --logs ../delivery/browser-082
       - name: Retain synthetic browser logs
         if: always()

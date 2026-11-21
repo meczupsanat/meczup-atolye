@@ -28,7 +28,7 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null) {
       ['book_layout','Metnimin kitap mizanpajını hazırla'],
       ['ocr','Taranmış belgemin metnini çıkar'],
       ['read_source','Seçtiğim açık kaynağı incele'],
-      ['render_video','Görsellerimden sesli video hazırla'],
+      ['render_video','Görsel ve kliplerimden sesli video hazırla'],
       ['publication_package','Seçili dosyaların yayın paketini hazırla']]);
     const fields=element('div');const preview=element('section');let request=newRequestId();
     const rows=data.files||[];
@@ -45,11 +45,13 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null) {
     const captions=studioSelect([['','Altyazı ekleme'],...rows.filter(a=>!a.url&&/\.srt$/i.test(a.name)).map(a=>[a.id,a.name])]);
     const captionConfirmed=studioControl('input',{type:'checkbox'});
     const sceneList=element('div');const sceneRows=[];
-    for(const [index,file] of rows.filter(a=>!a.url&&/\.(png|jpe?g|webp)$/i.test(a.name)).entries()){
+    for(const [index,file] of rows.filter(a=>!a.url&&/\.(png|jpe?g|webp|mp4|webm|mov|mkv)$/i.test(a.name)).entries()){
       const box=studioControl('input',{type:'checkbox'});
       const order=studioControl('input',{type:'number',min:1,max:120,value:String(index+1)});
-      sceneRows.push({box,order,id:file.id});const row=element('div','','studio-row');
-      row.append(studioField(file.name,box),studioField('Sıra',order));sceneList.append(row);
+      const seconds=studioControl('input',{type:'number',min:0,max:7200,step:'.001',value:'0'});
+      const sourceStart=studioControl('input',{type:'number',min:0,max:7200,step:'.001',value:'0'});
+      sceneRows.push({box,order,seconds,sourceStart,id:file.id});const row=element('div','','studio-row');
+      row.append(studioField(file.name,box),studioField('Sıra',order),studioField('Sahne süresi · sn (0: otomatik)',seconds),studioField('Videoda kaynak giriş · sn',sourceStart));sceneList.append(row);
     }
     const selection=element('div');const selectedFiles=[];
     for(const file of rows.filter(a=>!a.url)){
@@ -73,7 +75,11 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null) {
         const info=await api(queryPath('/api/yerel-medya-bilgi',{work:work.id,asset:audio.value}));
         const chosen=sceneRows.filter(r=>r.box.checked).sort((a,b)=>Number(a.order.value)-Number(b.order.value));
         if(!chosen.length)throw new Error('Sahnelerde kullanılacak görselleri seç.');
-        const scenes=chosen.map((r,i)=>({asset:r.id,start_ms:Math.round(i*info.duration_ms/chosen.length),end_ms:Math.round((i+1)*info.duration_ms/chosen.length)}));
+        const manual=chosen.reduce((sum,r)=>sum+Math.round(Number(r.seconds.value)*1000),0);
+        const automatic=chosen.filter(r=>Number(r.seconds.value)===0).length;
+        if(manual>info.duration_ms||(!automatic&&Math.abs(manual-info.duration_ms)>100))throw new Error('Sahne süreleri sesin tamamını karşılamalı. Kalan süre için 0 seçebilirsin.');
+        let time=0,rest=info.duration_ms-manual;
+        const scenes=chosen.map((r,i)=>{const length=Number(r.seconds.value)===0?Math.round(rest/automatic):Math.round(Number(r.seconds.value)*1000);const start_ms=time;time+=length;return {asset:r.id,start_ms,end_ms:i===chosen.length-1?info.duration_ms:time,source_start_ms:Math.round(Number(r.sourceStart.value)*1000)};});
         return [{tool:kind,args:{audio:audio.value,scenes,...(captions.value?{srt:captions.value,caption_confirmed:captionConfirmed.checked}:{})}}];
       }
       if(kind==='publication_package')return [{tool:kind,args:{assets:selectedFiles.filter(r=>r.box.checked).map(r=>r.id)}}];
@@ -97,7 +103,7 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null) {
       if(kind==='book_layout')fields.append(studioField('Kaynak metin sürümü',version));
       if(kind==='read_source')fields.append(studioField('Okunacak açık kaynak',urls));
       if(kind==='render_video'){
-        fields.append(studioField('Kaynak ses',audio),element('p','Görselleri seç ve sıralarını belirle. İlk taslakta süreleri eşit bölünür; sanatsal incelemede düzenlenebilir.'),
+        fields.append(studioField('Kaynak ses',audio),element('p','Görselleri veya hazır klipleri sırala. Sahne süresini belirleyebilir ya da kalan sürenin eşit dağıtılması için 0 bırakabilirsin. Kliplerin özgün sesi yerine seçtiğin ana ses kullanılır.'),
           sceneList,studioField('Zamanlı altyazı',captions),studioField('Altyazı metnini ve sürelerini son sesle dinleyerek doğruladım',captionConfirmed));
       }
       if(kind==='publication_package')fields.append(selection);

@@ -122,7 +122,9 @@ async function showPhoneTeamDelivery(job, version) {
       if (file.mime.startsWith('text/') && blob.size <= 256*1024) preview.append(element('pre',await blob.text()));
       else if (file.mime.startsWith('image/')) preview.append(studioControl('img',{src:url,alt:file.name}));
       else if (file.mime.startsWith('audio/') || file.mime.startsWith('video/')) {
-        preview.append(studioControl(file.mime.startsWith('audio/') ? 'audio' : 'video',{src:url,controls:true,preload:'metadata'}));
+        const media=studioControl(file.mime.startsWith('audio/') ? 'audio' : 'video',{src:url,controls:true,preload:'metadata'});
+        media.addEventListener('error',()=>{if(phoneTeamView===view&&!view.stale)preview.append(element('p','Bu cihazın oynatıcısı dosyayı açamadı. İndirip cihazındaki uyumlu oynatıcıyla inceleyebilirsin.'));},{once:true});
+        preview.append(media);
       } else preview.append(element('p','Bu dosya türünü indirip cihazdaki uygulamayla açabilirsin.'));
       preview.append(studioButton('İndir · ' + file.name,() => downloadBlob(blob,file.name)));
     });
