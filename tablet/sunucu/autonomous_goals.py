@@ -19,6 +19,35 @@ def initialize(db):
         spent_cents INTEGER NOT NULL DEFAULT 0, state TEXT NOT NULL,
         created_at TEXT NOT NULL, deadline TEXT NOT NULL,
         report TEXT NOT NULL DEFAULT '[]')""")
+    db.execute("""CREATE TABLE IF NOT EXISTS autonomous_goal_decisions (
+        request_id TEXT PRIMARY KEY,goal TEXT NOT NULL,decision TEXT NOT NULL,
+        note TEXT NOT NULL,created TEXT NOT NULL)""")
+
+
+def resolve_approval(db, request_id, *, decision_id, decision, note, confirmed=False):
+    """Resolve only the local wait. This never grants spending or external rights."""
+    if confirmed is not True or decision not in ('continue_local','cancel'):
+        raise ValueError('Hedef kararı açıkça onaylanmalı.')
+    if not isinstance(decision_id,str) or not 1<=len(decision_id)<=128:
+        raise ValueError('Tekil karar kimliği gerekli.')
+    if not isinstance(note,str) or not note.strip() or len(note)>1000:
+        raise ValueError('Kararın gerekçesini yaz.')
+    old=db.execute('SELECT goal,decision,note FROM autonomous_goal_decisions WHERE request_id=?',
+                   (decision_id,)).fetchone()
+    if old:
+        if tuple(old)!=(request_id,decision,note.strip()):raise ValueError('Karar kimliği farklı içerikle kullanıldı.')
+        return get(db,request_id)
+    goal=get(db,request_id)
+    if goal['state']!='awaiting_approval':raise ValueError('Hedef bu kararı beklemiyor.')
+    if _now()>=datetime.fromisoformat(goal['deadline']):
+        raise ValueError('Hedefin süresi doldu. Yeni süreli hedef oluştur.')
+    state='running' if decision=='continue_local' else 'cancelled'
+    changed=db.execute("UPDATE autonomous_goals SET state=? WHERE id=? AND state='awaiting_approval' AND deadline>?",
+                        (state,request_id,_now().isoformat()))
+    if changed.rowcount!=1:raise ValueError('Hedef değişti, kararı yeniden aç.')
+    db.execute('INSERT INTO autonomous_goal_decisions VALUES(?,?,?,?,?)',
+                (decision_id,request_id,decision,note.strip(),_now().isoformat()))
+    return get(db,request_id)
 
 
 def _now():

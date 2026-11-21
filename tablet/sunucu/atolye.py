@@ -34,6 +34,13 @@ import autonomous_delivery_bridge
 import autonomous_draft_reviews
 import autonomous_live_runner
 import integrated_production
+import personal_runtime
+import local_studio_tools
+import source_research
+import scene_registry
+import work_context
+import learning_loop
+import model_gateway
 import workflow_operations
 import agent_evaluation
 import delivery_review
@@ -102,6 +109,13 @@ STUDIO_POST = {'/api/talimat-parcalari', '/api/otonom-hedef', '/api/masa-notlari
                '/api/telefon-eslestir',
                '/api/hafiza', '/api/yayin', '/api/yayin-karar', '/api/gemini-oturum', '/api/gemini-modeller', '/api/x-oturum', '/api/youtube-oturum', '/api/youtube-ozel-test', '/api/sosyal-oturum', '/api/kaynak-tara', '/api/kaynak-izle', '/api/strateji-dene', '/api/acik-kaynak', '/api/kampanya', '/api/kampanya-karar', '/api/ekip', '/api/ekip-teslim', '/api/ekip-kaynak', '/api/ekip-denetim', '/api/ekip-denetim-onizle', '/api/ekip-denetim-calistir', '/api/ajan-ornek', '/api/ajan-degerlendir', '/api/ajan-onizle', '/api/ajan-calistir', '/api/ajan-puanla', '/api/ekip-olcum', '/api/ekip-hafiza-bakim', '/api/ekip-yontem', '/api/ekip-butce', '/api/model-butce', '/api/model-kullanim-teyit', '/api/muzik-uret', '/api/youtube-analiz', '/api/uretim', '/api/uretim-karar', '/api/uretim-oneri', '/api/oda-dosyalari', '/api/oda-yanit-kaydet', '/api/youtube-takip', '/api/eser-odeme', '/api/ekip-akisi', '/api/google-rapor', '/api/piyasa-fiyati', '/api/sanal-islem', '/api/firsatlar'}
 API_KEY = os.getenv('MECZUP_GEMINI_KEY', '').strip()
+STUDIO_GET.update(('/api/kisisel-calisma','/api/kisisel-araclar','/api/is-devri','/api/gorsel-sureklilik','/api/deney-onerileri'))
+STUDIO_GET.add('/api/ogrenme-kanitlari')
+STUDIO_GET.add('/api/yerel-medya-bilgi')
+STUDIO_GET.add('/api/model-baglantilari')
+STUDIO_POST.add('/api/model-baglantilari')
+STUDIO_POST.add('/api/ogrenme-beceri-oner')
+STUDIO_POST.update(('/api/kisisel-calisma-onizle','/api/kisisel-calisma','/api/arastirma-oku','/api/bulten-aktar','/api/gorsel-referans','/api/sahne-recetesi'))
 STUDIO_GET.add('/api/muzik-istek')
 STUDIO_GET.add('/api/firsat-kampanya')
 STUDIO_POST.add('/api/meczup-talimat-derle')
@@ -153,6 +167,7 @@ ASSETS = {
     '/pazarlama.js': ('pazarlama.js', 'text/javascript; charset=utf-8'),
     '/telefon-qr.js': ('telefon-qr.js', 'text/javascript; charset=utf-8'),
     '/masa.js': ('masa.js', 'text/javascript; charset=utf-8'),
+    '/personal-studio.js': ('personal-studio.js', 'text/javascript; charset=utf-8'),
     '/calisma.js': ('calisma.js', 'text/javascript; charset=utf-8'),
     '/gel005.js': ('gel005.js', 'text/javascript; charset=utf-8'),
     '/meczup-dialogue.js': ('meczup-dialogue.js', 'text/javascript; charset=utf-8'),
@@ -263,6 +278,11 @@ def initialize():
         task_coordination.initialize(db)
         inspiration_atlas.initialize(db)
         development_register.initialize(db)
+        personal_runtime.initialize(db)
+        source_research.initialize(db)
+        scene_registry.initialize(db)
+        learning_loop.initialize(db)
+        model_gateway.initialize(db)
         room_files.rebuild(db, asset_root())
         studio.recover_publications(db)
         columns = {row['name'] for row in db.execute('PRAGMA table_info(tasks)')}
@@ -860,6 +880,30 @@ class Handler(BaseHTTPRequestHandler):
             progress=project_center.PROGRESS.get(query.get('id'),{})
             return {k:v for k,v in progress.items() if k!='event'}
         with database() as db:
+            if path=='/api/kisisel-araclar':return {'tools':local_studio_tools.capabilities()}
+            if path=='/api/model-baglantilari':return {'items':model_gateway.listing(db),
+                'gemini':bool(API_KEY),'gemini_models':gemini_model_options(), 'priced_models':list(model_usage.RATES)}
+            if path=='/api/yerel-medya-bilgi':
+                record,file=local_studio_tools.input_file(db,asset_root(),studio.field(query,'work',32),studio.field(query,'asset',32))
+                try:
+                    info=local_studio_tools.inspect_audio(file)
+                except ValueError:
+                    info=local_studio_tools.probe(file)
+                    info['duration_ms']=round(float(info.get('format',{}).get('duration',0))*1000)
+                return {'asset':record['id'],'sha256':record['sha256'],**info}
+            if path=='/api/kisisel-calisma':
+                work=studio.field(query,'work',32,False)
+                if query.get('id'):
+                    result=personal_runtime.status(db,studio.field(query,'id',32))
+                    if work and result['work']!=work:raise ValueError('Çalışma başka esere ait.')
+                    return result
+                return {'items':personal_runtime.listing(db,work)}
+            if path=='/api/is-devri':
+                return work_context.handoff(db,studio.field(query,'work',32),goal=studio.field(query,'goal',128,False),root=asset_root())
+            if path=='/api/gorsel-sureklilik':return scene_registry.listing(db,studio.field(query,'work',32))
+            if path=='/api/deney-onerileri':return {'items':source_research.measurement_suggestions(db,studio.field(query,'work',32))}
+            if path=='/api/ogrenme-kanitlari':
+                return learning_loop.listing(db,studio.field(query,'work',32),studio.field(query,'room',30),studio.field(query,'agent',100))
             if path=='/api/proje-merkez':return project_center.hub(db,studio.field(query,'work',32),asset_root())
             if path=='/api/rutinler':return studio_automation.listing(db)
             if path=='/api/yetenekler':return {'providers':media_adapters.capabilities(db,bool(API_KEY)),'formats':{'wav':'Yerel 16-bit PCM okuma/kurgu','mp3/m4a/aac/ogg/flac':'Özgün dosya/devir; yerel PCM çözümleme yok, WAV türevi gerekli','mp4/webm':'KURGU-04 gerçek yerel WebM konuşmacı kartı+WAV video; tarayıcı kodeki gerek. MP4/final video motoru yok','srt/vtt':'UTF-8 üretim ve indirme','txt/md/docx':'Metin okuma, sürüm, DOCX/HTML çıktı','pdf':'Metin katmanı, seçili 1–20 sayfa; OCR yok'}}
@@ -931,7 +975,8 @@ class Handler(BaseHTTPRequestHandler):
                 return meczup_dialogue.status(db,studio.field(query,'request_id',32))
             if path == '/api/meczup-sohbet':
                 return {**meczup_dialogue.listing(db), 'gemini':bool(API_KEY),
-                        'models':gemini_model_options(), 'priced_models':list(model_usage.RATES)}
+                        'models':gemini_model_options(), 'priced_models':list(model_usage.RATES),
+                        'gateway_models':model_gateway.listing(db)}
             if path == '/api/esin-atlasi':
                 return inspiration_atlas.listing(db, query)
             if path == '/api/gelisim-kayitlari':
@@ -1138,6 +1183,26 @@ class Handler(BaseHTTPRequestHandler):
 
     def post_workspace(self, path, data):
         global API_KEY, GEMINI_CATALOG, X_TOKEN, X_ACCOUNT, X_GRANT, X_REMEMBERED, last_phone_seen
+        if path=='/api/model-baglantilari':
+            with database() as db:return model_gateway.configure(db,data)
+        if path=='/api/ogrenme-beceri-oner':
+            with database() as db:return learning_loop.propose(db,data)
+        if path in ('/api/kisisel-calisma-onizle','/api/kisisel-calisma','/api/arastirma-oku',
+                    '/api/bulten-aktar','/api/gorsel-referans','/api/sahne-recetesi'):
+            with database() as db:
+                if path=='/api/kisisel-calisma-onizle':return personal_runtime.preview(db,data,asset_root(),TOKEN)
+                if path=='/api/kisisel-calisma':
+                    if data.get('action')=='retry':return personal_runtime.retry(db,studio.field(data,'id',32))
+                    result=personal_runtime.start(db,data,asset_root(),TOKEN)
+                    WAKE.set()
+                    return result
+                work=studio.field(data,'work',32)
+                if path=='/api/arastirma-oku':
+                    source=source_research.read_source(db,work,studio.field(data,'url',1500),confirmed=data.get('confirmed'))
+                    return {'source':source,'observations':source_research.proposals(db,work,source['id'])}
+                if path=='/api/bulten-aktar':return source_research.import_bulletin(db,work,data.get('items'),confirmed=data.get('confirmed'))
+                if path=='/api/gorsel-referans':return scene_registry.reference(db,data,asset_root())
+                return scene_registry.recipe(db,data,asset_root())
         if path == '/api/otonom-hedef' and data.get('action') == 'run_model_draft':
             if data.get('confirm') is not True:
                 raise ValueError('Ücretli model çağrısı için açık onay gerekli.')
@@ -1176,7 +1241,12 @@ class Handler(BaseHTTPRequestHandler):
                 root=Path(temp);archive=root/'backup.zip'
                 if data.get('action')=='export':
                     backup_archive.export_archive(DB.parent,archive)
-                    if archive.stat().st_size>128*1024*1024:raise ValueError('Tarayıcı yedeği sınırı 128 MB; büyük yedeği Android Ayarlar ZIP veya masaüstü akışından al.')
+                    if archive.stat().st_size>128*1024*1024:
+                        if data.get('password'):
+                            import archive_stream
+                            encrypted=root/'backup.meczup';archive_stream.encrypt_file(archive,encrypted,data['password'])
+                            return local_exports.put_file(encrypted,'Meczup-ozel-yedek.meczup')
+                        return local_exports.put_file(archive,'Meczup-yedek.zip')
                     content=archive.read_bytes();password=data.get('password')
                     if password:content=archive_crypto.encrypt(content,password)
                     return local_exports.put(content,'Meczup-ozel-yedek.meczup' if password else 'Meczup-yedek.zip')
@@ -1343,10 +1413,19 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/api/meczup-sohbet-onizle', '/api/meczup-sohbet'):
             mode=studio.field(data,'mode',10)
             model=gemini_model(data,'hafif') if mode=='gemini' else ''
-            if path == '/api/meczup-sohbet-onizle':
-                if mode!='gemini':raise ValueError('Yalnız gerçek Gemini sohbeti önizlenir.')
+            gateway=None
+            if mode=='gateway':
                 with database() as db:
-                    return meczup_dialogue.preview(db,data,TOKEN,model)
+                    gateway=model_gateway.configuration(db,studio.field(data,'model',32))
+                model='gateway:'+gateway['id']+':'+str(gateway['version'])
+            if path == '/api/meczup-sohbet-onizle':
+                if mode not in ('gemini','gateway'):raise ValueError('Yalnız gerçek model sohbeti önizlenir.')
+                with database() as db:
+                    result=meczup_dialogue.preview(db,data,TOKEN,model)
+                    if gateway:
+                        result['maximum_micros']=model_gateway.bound(gateway,result['prompt'])
+                        result['cost']='Kayıtlı tarifeyle rezervasyon üst sınırı '+str(result['maximum_micros']/1000000)+' USD. Sağlayıcı faturası ayrıca teyit edilir.'
+                    return result
             with database() as db:
                 db.execute('BEGIN IMMEDIATE')
                 claim=meczup_dialogue.claim(db,data,TOKEN,model)
@@ -1355,6 +1434,9 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 if mode=='gemini':
                     answer=ask_gemini(model,claim['context']['prompt'],purpose='Meczup serbest sohbet')
+                elif mode=='gateway':
+                    answer=model_gateway.call(database,gateway['id'],claim['context']['prompt'],
+                        subject=claim['request_id'],expected_version=gateway['version'])
                 else:
                     answer=meczup_dialogue.local_note(claim)
                 with database() as db:
@@ -1501,6 +1583,11 @@ class Handler(BaseHTTPRequestHandler):
                 current = autonomous_goals.get(db, identity)
                 if current['work'] != work:
                     raise ValueError('Hedef bu esere ait değil.')
+                if action == 'resolve_approval':
+                    return autonomous_goals.resolve_approval(db,identity,
+                        decision_id=studio.field(data,'request_id',128),
+                        decision=data.get('decision'),note=studio.field(data,'note',1000),
+                        confirmed=data.get('confirmed'))
                 if action == 'sync_plan':
                     return integrated_production.sync(db, identity, asset_root())
                 if integrated_production.binding(db, identity) and action in ('plan','create_step_job','link_job','complete_step'):
@@ -2123,6 +2210,19 @@ def reporting_worker(stop=None):
         stop.wait(60)
 
 
+def personal_worker(stop=None):
+    stop=stop if stop is not None else threading.Event()
+    identity='personal-'+uuid.uuid4().hex
+    while not stop.is_set():
+        try:
+            personal_runtime.cycle(database,asset_root(),worker=identity,stop=stop,
+                model_call=lambda model,prompt,work,subject,cap:ask_gemini(model,prompt,work=work,
+                    subject=subject,purpose='Süreli çalışma taslağı',required_cap=cap))
+        except (sqlite3.Error,OSError,ValueError,RuntimeError) as exc:
+            print('Kişisel çalışma döngüsü: '+str(exc)[:400],file=sys.stderr)
+        stop.wait(1)
+
+
 def x_account():
     with X_LOCK:
         return X_ACCOUNT.copy() if X_ACCOUNT else None
@@ -2454,6 +2554,7 @@ def main():
     threading.Thread(target=publication_worker, daemon=True).start()
     threading.Thread(target=research_worker, daemon=True).start()
     threading.Thread(target=reporting_worker, daemon=True).start()
+    threading.Thread(target=personal_worker, daemon=True).start()
     print(f'Atölye   http://127.0.0.1:{args.port}', flush=True)
     if args.lan:
         print(f'Telefon  {PHONE_LAN_URL}', flush=True)

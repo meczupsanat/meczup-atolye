@@ -317,7 +317,7 @@ function render() {
   const roomPending = roomTasks.filter(task => task.state === 'Onay bekliyor').length;
   byId('pending').textContent = roomPending + ' onay bekliyor';
   byId('phone-count').textContent = pending;
-  byId('open-tasks').textContent = pending ? 'Görevler · ' + pending + ' onay' : 'Görevler';
+  byId('open-tasks').textContent = pending ? 'İşler · ' + pending + ' onay' : 'İşler';
   if (chosenAgent) renderAgentWork(chosenAgent);
 
   const hot = key => active.some(task => key === 'Meczup' || taskBelongsToRoom(task, key));

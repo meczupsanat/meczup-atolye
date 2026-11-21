@@ -143,4 +143,4 @@ def model_preview(db, data, model, secret):
     approval = hmac.new(secret.encode(), json.dumps(payload, sort_keys=True).encode(), hashlib.sha256).hexdigest()
     return {**payload, 'approval': approval,
             'cost': 'Kesin tutar bilinmiyor. Eserin kayıtlı USD sınırı ve Gemini rezervasyonu uygulanır.',
-            'scope': 'Yalnız gösterilen metin paylaşılır. Ekli dosyalar ve sohbet geçmişi gönderilmez.'}
+            'scope': 'Gösterilen hedef, görev, ilgili izinli hafıza, onaylı ilkeler, beceriler ve önceki teslim özeti paylaşılır. Ekli medya ve ham sohbet geçmişi gönderilmez.'}

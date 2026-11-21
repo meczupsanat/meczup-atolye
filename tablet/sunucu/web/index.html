@@ -23,6 +23,7 @@
 <script src="/telefon-teslim.js" defer></script>
 <script src="/pazarlama.js" defer></script>
 <script src="/masa.js" defer></script>
+<script src="/personal-studio.js" defer></script>
 <title>Meczup Atölye</title>
 </head>
 <body>
@@ -77,6 +78,7 @@
    </aside>
    <div class="desk-stage">
     <nav id="desk-dock" class="desk-dock" aria-label="Atölye araçları" hidden>
+     <button class="primary" id="open-meczup-daily" type="button">Meczup’la konuş</button>
      <button class="quiet" id="open-tasks" type="button" aria-haspopup="dialog">Görevler</button>
      <button class="quiet" id="open-works" type="button">Eserler</button>
      <button class="quiet" id="open-guide" type="button">Meczup’un Hafızası</button>
@@ -85,6 +87,10 @@
      <button class="quiet" id="open-development" type="button">Gelişim</button>
      <button class="quiet" id="open-publication" type="button">Yayın takvimi</button>
     </nav>
+    <section id="personal-home" class="panel personal-home" aria-label="Devam eden çalışmalar" hidden>
+     <div class="section-head"><h2>Bugünkü çalışmalar</h2><button type="button" id="start-personal-work">Bir hedef üzerinde çalış</button></div>
+     <p id="personal-home-status" role="status"></p><div id="personal-home-items" class="studio-list"></div>
+    </section>
     <div class="overview" id="overview">
    <section class="panel map" aria-labelledby="map-title">
     <div class="section-head"><h2 id="map-title">Çalışma odaları</h2><button id="back-to-rooms" class="quiet graph-back" type="button" hidden>← Tüm odalar</button><button id="assign-room" class="quiet" type="button" hidden>Odaya görev ver</button><button id="room-chat" class="quiet" type="button" hidden>Odayla konuş</button><button id="room-marketing" class="quiet" type="button" hidden>Kampanyalar</button><button id="room-analysis" class="quiet" type="button" hidden>Performans</button><button id="room-ledger" class="quiet" type="button" hidden>Eser muhasebesi</button><span class="live-total" id="active">0 etkin görev</span></div>

@@ -687,7 +687,13 @@ body.desk-ready main {
 .desk-ready .intro { display: none; }
 .desk-ready #workspace { display: grid; grid-template-rows: minmax(0, 1fr) auto; height: 100%; }
 .desk-frame { display: flex; min-height: 0; position: relative; overflow: hidden; }
-.desk-stage { min-width: 0; min-height: 0; flex: 1; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.desk-stage { min-width: 0; min-height: 0; flex: 1; display: grid; grid-template-rows: auto auto minmax(0, 1fr); }
+#personal-home { grid-row:2; margin:0; padding:.6rem 1rem; border:0; border-radius:0; max-height:12rem; overflow:auto; }
+.desk-stage>.overview { grid-row:3; }
+.secondary-tools { position:relative; }
+.secondary-tools>summary { cursor:pointer; padding:.7rem; min-height:44px; }
+.secondary-tools[open] { z-index:8; background:#19232e; border:1px solid var(--line); border-radius:10px; padding:.3rem; }
+.secondary-tools[open]>button { display:block; width:100%; margin:.25rem 0; text-align:left; }
 #desk-dock { margin: 0; padding: .35rem .8rem; border-width: 0 0 1px; border-radius: 0; background: #111922; }
 body:not(.phone) .desk-stage .overview { min-height: 0; overflow: auto; }
 .desk-stage .map {

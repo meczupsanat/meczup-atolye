@@ -147,9 +147,16 @@ async function showMeczupChat(seed = '') {
   }
 
   const mode=studioSelect([...(state.gemini?[['gemini','Gemini · gerçek serbest sohbet']]:[]),
+    ...((state.gateway_models||[]).some(m=>m.connected)?[['gateway','Diğer bağlı model']]:[]),
     ['local','Yerel kayıt · yapay zekâ yanıtı yok']]);
   const model=studioSelect([]);
   if (state.gemini) fillGeminiPicker(model,state.models,state.priced_models,'');
+  const fillChatModel=()=>{
+    if(mode.value==='gateway')model.replaceChildren(...(state.gateway_models||[]).filter(m=>m.connected&&m.enabled).map(m=>new Option(m.provider+' · '+m.model,m.id)));
+    else if(state.gemini)fillGeminiPicker(model,state.models,state.priced_models,'');
+    else model.replaceChildren();
+  };
+  mode.addEventListener('change',fillChatModel);fillChatModel();
   const shared=studioControl('input',{type:'checkbox',checked:false});
   const includePlan=studioControl('input',{type:'checkbox',checked:false});
   const planPicker=studioSelect(planOptions.map(item=>
@@ -163,7 +170,7 @@ async function showMeczupChat(seed = '') {
   const shareLabel=element('label');
   shareLabel.append(shared,document.createTextNode(' Mevcut eser, güncel karar ve görev özetimi de önizleyerek ekle'));
   consentDetails.append(studioField('Sohbet kipi',mode),
-    studioField('Gemini modeli',model),shareLabel);
+    studioField('Model',model),shareLabel);
   if(planOptions.length) {
     const planLabel=element('label');
     planLabel.append(includePlan,document.createTextNode(
@@ -225,7 +232,7 @@ async function showMeczupChat(seed = '') {
       finally {status.textContent=''}
       return;
     }
-    if(!payload.model)throw new Error('Kullanılabilir bir Gemini modeli seç.');
+    if(!payload.model)throw new Error('Kullanılabilir bağlı bir model seç.');
     const version=++reviewVersion;
     status.textContent='Sohbet bağlamı hazırlanıyor…';
     let review;
@@ -233,9 +240,9 @@ async function showMeczupChat(seed = '') {
     finally{status.textContent=''}
     if(version!==reviewVersion || !panel.isConnected || panel.hidden)return;
     const details=element('details');
-    details.append(element('summary','Gemini’ye gidecek bağlamı ve konuşma geçmişini oku'),
+    details.append(element('summary','Modele gidecek bağlamı ve konuşma geçmişini oku'),
       element('pre',review.prompt,'studio-preview'));
-    const sendNow=studioButton('Bu içeriği Gemini’ye gönder',async()=>{
+    const sendNow=studioButton('Bu içeriği modele gönder',async()=>{
       sendNow.disabled=true;
       status.textContent='Meczup yanıtlıyor…';
       try{await api('/api/meczup-sohbet',{...payload,approval:review.approval,consent:true});await refresh()}

@@ -136,6 +136,8 @@ def execute_job(db,job,root,now):
     if kind in ('daily_summary','weekly_plan'):
         count=db.execute("SELECT COUNT(*) FROM company_jobs WHERE state IN ('Açık','Onay bekliyor','Düzeltme istendi')").fetchone()[0]
         text=f'{count} açık/karar bekleyen ekip işi. Önce bekleyen teslimleri incele; yeni taahhüt eklenmedi.'
+        queue=studio.rows(db.execute("SELECT j.title,j.state,j.due,w.title AS work_title FROM company_jobs j JOIN works w ON w.id=j.work WHERE j.state IN ('Açık','Onay bekliyor','Düzeltme istendi') ORDER BY CASE j.state WHEN 'Onay bekliyor' THEN 0 WHEN 'Düzeltme istendi' THEN 1 ELSE 2 END,j.due IS NULL,j.due LIMIT 8"))
+        if queue:text+='\n'+'\n'.join((r['work_title']+' · '+r['title']+' · '+r['state']+(' · '+r['due'] if r['due'] else '')) for r in queue)
     else:text=str(payload.get('note','Güncel teslimi ve sonraki işlemi incele.'))[:2000]
     identity=notice(db,job['dedupe'],work,payload.get('event',''),kind,payload.get('title',kind),text,now)
     return {'notice':identity,'muted':muted(db,now),'effect':'Yalnız uygulama içi kayıt'}

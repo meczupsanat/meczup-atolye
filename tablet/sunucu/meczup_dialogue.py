@@ -126,12 +126,9 @@ def context(db, data):
               for r in db.execute('SELECT * FROM works ORDER BY created DESC,id DESC LIMIT 40')]
         # Room and agent raw notes stay in their scoped conversations/files.
         # Meczup's cross-work summary contains only shared decisions/methods.
-        notes=[{'id':r['id'],'eser':r['work'],'tür':r['kind'],'not':r['note'][:350]}
-          for r in db.execute("""SELECT id,work,kind,note FROM memory
-              WHERE NOT EXISTS(SELECT 1 FROM memory newer WHERE newer.supersedes=memory.id)
-              AND room='' AND agent=''
-              AND kind IN ('Karar','Yöntem','Açık soru')
-              ORDER BY created DESC,id DESC LIMIT 18""")]
+        import work_context
+        notes=[{'id':r['id'],'eser':r['work'],'tür':r['kind'],'not':r['note'][:1200]}
+               for r in work_context.memories(db,message,shared=True,limit=18)]
         jobs=[dict(r) for r in db.execute("""SELECT work,room,agent,title,state FROM company_jobs
            ORDER BY created DESC,id DESC LIMIT 12""")]
         tasks=[dict(r) for r in db.execute("""SELECT work,title,state FROM tasks
@@ -179,7 +176,7 @@ def signature(secret,ctx,model,request):
 
 
 def preview(db,data,secret,model):
-    if data.get('mode')!='gemini':raise ValueError('Canlı sohbet için Gemini kipini seç.')
+    if data.get('mode') not in ('gemini','gateway'):raise ValueError('Canlı sohbet için bağlı model kipini seç.')
     req=_request(data)
     ctx=context(db,data)
     return {'request_id':req,'approval':signature(secret,ctx,model,req),
@@ -191,7 +188,7 @@ def preview(db,data,secret,model):
 
 def claim(db,data,secret,model):
     mode=studio.field(data,'mode',10)
-    if mode not in ('local','gemini'):raise ValueError('Meczup sohbet kipini seç.')
+    if mode not in ('local','gemini','gateway'):raise ValueError('Meczup sohbet kipini seç.')
     req=_request(data)
     # The request fingerprint is independent of conversation history, which changes
     # immediately after the reply. A successful replay must never trigger a new fee.
@@ -217,7 +214,7 @@ def claim(db,data,secret,model):
         raise ValueError('Bu sohbet isteği '+('hâlen işleniyor' if old['state']=='pending' else
             'sonucu belirsiz')+'; aynı kimlikle yeni model çağrısı yapılmadı. Durumunu kontrol et.')
     ctx=context(db,data)
-    if mode=='gemini':
+    if mode in ('gemini','gateway'):
         if data.get('consent') is not True:raise ValueError('Gemini gönderimi için açık onay gerekiyor.')
         approval=studio.field(data,'approval',64)
         if not hmac.compare_digest(approval,signature(secret,ctx,model,req)):

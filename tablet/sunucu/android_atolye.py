@@ -55,7 +55,7 @@ def _start(files_dir, port, phone_port):
         servers = [admin, phone] if phone else [admin]
         workers = [threading.Thread(target=target, args=(stop,), daemon=True)
                    for target in (atolye.worker, atolye.publication_worker,
-                                  atolye.research_worker, atolye.reporting_worker)]
+                                  atolye.research_worker, atolye.reporting_worker, atolye.personal_worker)]
         for server in servers:
             threading.Thread(target=server.serve_forever, daemon=True).start()
         for worker in workers:

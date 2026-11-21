@@ -147,8 +147,12 @@ def inspect_archive(path,password=None):
     with TemporaryDirectory(prefix='meczup-prova-') as temp:
         root=Path(temp);archive=Path(path)
         if password is not None:
-            from archive_crypto import decrypt
-            clear=root/'clear.zip';clear.write_bytes(decrypt(archive.read_bytes(),password));archive=clear
+            import archive_crypto,archive_stream
+            clear=root/'clear.zip'
+            with archive.open('rb') as stream:header=stream.read(32)
+            if header.startswith(archive_stream.MAGIC):archive_stream.decrypt_file(archive,clear,password)
+            else:clear.write_bytes(archive_crypto.decrypt(archive.read_bytes(),password))
+            archive=clear
         with ZipFile(archive) as zipped:
             size=sum(m.file_size for m in zipped.infolist())
             legacy=MANIFEST not in zipped.namelist()
@@ -161,6 +165,11 @@ def import_private_archive(path,destination,password=''):
     source=Path(path)
     with source.open('rb') as stream:header=stream.read(32)
     from archive_crypto import MAGIC,decrypt
+    import archive_stream
+    if header.startswith(archive_stream.MAGIC):
+        with TemporaryDirectory(prefix='meczup-coz-') as temp:
+            clear=Path(temp)/'backup.zip';archive_stream.decrypt_file(source,clear,password)
+            return import_archive(clear,destination)
     if not header.startswith(MAGIC):return import_archive(source,destination)
     if source.stat().st_size>128*1024*1024+128:raise ValueError('Şifreli arşiv boyut sınırı aşıldı.')
     with TemporaryDirectory(prefix='meczup-coz-') as temp:
@@ -176,8 +185,10 @@ if __name__ == '__main__':
     args = parser.parse_args()
     if args.restore:
         from archive_crypto import MAGIC
+        import archive_stream
         from getpass import getpass
-        with Path(args.source).open('rb') as stream:encrypted=stream.read(32).startswith(MAGIC)
+        with Path(args.source).open('rb') as stream:header=stream.read(32)
+        encrypted=header.startswith(MAGIC) or header.startswith(archive_stream.MAGIC)
         import_private_archive(args.source,args.output,getpass('Yedek parolası: ') if encrypted else '')
         print('Boş hedefe aktarım tamamlandı; dış işler duraklatıldı.')
     else:
