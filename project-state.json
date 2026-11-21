@@ -1,31 +1,39 @@
 {
   "schema_version": 1,
   "project": "Meczup Atölye",
-  "updated_at": "2026-11-21",
+  "updated_at": "2026-11-22",
   "stable_branch": "main",
   "entry_point": "docs/00_BASLA.md",
   "current": {
     "version": "0.82-test.1",
     "version_code": 82,
     "application_id": "sanat.meczup.atolye",
-    "status": "unsigned_candidate",
-    "acceptance_level": "development_complete_pending_bulk_validation",
+    "status": "signed_candidate",
+    "acceptance_level": "signed_automated_validation_passed_pending_device_and_creative_acceptance",
     "base_source_commit": "165158c4ab552d276dad83272658c1f5f2ff74ac",
-    "source_application_commit": null,
+    "source_application_commit": "354c2e9b919c77a9e056de83013d488fb00f97b7",
     "release_record": "docs/surumler/0.82-test.1.md",
-    "open_acceptance": "docs/gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md",
+    "open_acceptance": "docs/surumler/0.82-test.1.md",
     "branch": "feature/GEL-022-kisisel-atolye-082",
     "signed_package": {
-      "sha256": null,
-      "stored_in_repository": false
+      "sha256": "d0ecf85670830c91922be5704168c49c3b6b3accecbc7eef4fa8a0693ff65a62",
+      "stored_in_repository": false,
+      "bytes": 42487532,
+      "certificate_sha256": "d21fa92de8bf719fa9337bdcd92f1fc4acc66e03d01640918256b51973dfa29d",
+      "signature_schemes": [
+        "v2",
+        "v3"
+      ]
     },
     "tests": {
-      "python": "428/428 local; CI pending",
-      "chromium": "11 blocked at Chromium startup socket permission; CI pending",
-      "android_release": "not_built",
+      "python": "435/435 local and CI",
+      "chromium": "11/11 Google Chrome including H.264/AAC",
+      "android_release": "built_aligned_signed_and_verified",
       "physical_and_creative": "not_run",
       "live_accounts": "not_run",
-      "js_syntax": "15 files and explicit command test passed"
+      "js_syntax": "15 files and explicit command test passed",
+      "migration": "0.64 source with synthetic data passed",
+      "workflow": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44951803858"
     },
     "user_device_acceptance": {
       "installed_and_opened": false,
@@ -90,7 +98,7 @@
     "active_development": "docs/gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md",
     "personal_coverage": "docs/gelistirmeler/GEL-022-kapsam-esleme.md"
   },
-  "next_action": "GEL-022 kişisel kapsamı ve hata senaryolarını toplu doğrula; sonuçları aynı dal/PR içinde kaydet, tek 0.82 APK adayını hazırla. Ticari kodlama ve main merge yok.",
+  "next_action": "Kurulu sürümden özel yedeği doğrula ve imzalı 0.82 ile MatePad, eşleşmiş telefon ve Eşik teslimini tek oturumda sına. Sonucu PR #45 üzerinde kaydet.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,

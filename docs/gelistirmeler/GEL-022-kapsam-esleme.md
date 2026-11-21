@@ -25,7 +25,7 @@
 
 ## Kapanışın doğru anlamı
 
-Kaynakta bir yolun bulunması canlı erişim, sanatsal kalite veya kurulum kabulü değildir. Test sonuçları [0.82 kaydında](../surumler/0.82-test.1.md) ayrı tutulur. Bu dosya yazılırken toplu test henüz çalıştırılmadı.
+Kaynakta bir yolun bulunması canlı erişim, sanatsal kalite veya kurulum kabulü değildir. Test sonuçları [0.82 kaydında](../surumler/0.82-test.1.md) ayrı tutulur. 435 Python testi, 11 tarayıcı senaryosu ve örnek 0.64 geçişi aynı kaynakta geçti.
 
 - **Programlanabilir kişisel yollar:** Yukarıdaki gruplar ve kayıtlı geliştirme kimlikleri kaynak/test karşılığına bağlandı. Mevcut tamamlanan iş yeniden yazılmadı.
 - **Yerel bağımlılıklar:** Android’de FFmpeg/Tesseract/whisper-cli/model dosyası varsayılmaz. Araç yoksa gerçek engel, bilgisayarda dar yürütücü ve elle süren yol var. Bilgisayarın çevrimiçi kalması 24 saat hizmet garantisi değildir.

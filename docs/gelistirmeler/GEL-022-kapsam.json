@@ -19,7 +19,7 @@
         "tablet/test/test_gel022.py",
         "tablet/test/test_agent_skills.py"
       ],
-      "validation": "pending_bulk_run"
+      "validation": "bulk_regression_passed; physical_acceptance_pending"
     },
     {
       "id": "motor",
@@ -37,7 +37,7 @@
         "tablet/test/test_gel022.py",
         "tablet/test/integrated_production_browser.cjs"
       ],
-      "validation": "pending_bulk_run"
+      "validation": "bulk_regression_passed; physical_acceptance_pending"
     },
     {
       "id": "kalite",
@@ -55,7 +55,7 @@
         "tablet/test/test_gel022.py",
         "tablet/test/test_autonomous_draft_reviews.py"
       ],
-      "validation": "pending_bulk_run"
+      "validation": "bulk_regression_passed; physical_acceptance_pending"
     },
     {
       "id": "sohbet",
@@ -73,7 +73,7 @@
         "tablet/test/test_phone_deliveries.py",
         "tablet/test/integrated_production_browser.cjs"
       ],
-      "validation": "pending_bulk_run"
+      "validation": "bulk_regression_passed; physical_acceptance_pending"
     },
     {
       "id": "gunluk",
@@ -90,7 +90,7 @@
         "tablet/test/personal_studio_browser.cjs",
         "tablet/test/project_center_browser.cjs"
       ],
-      "validation": "pending_bulk_run"
+      "validation": "bulk_regression_passed; physical_acceptance_pending"
     },
     {
       "id": "kaynak",
@@ -108,7 +108,7 @@
         "tablet/test/test_gel022.py",
         "tablet/test/test_gel009.py"
       ],
-      "validation": "pending_bulk_run"
+      "validation": "bulk_regression_passed; physical_acceptance_pending"
     },
     {
       "id": "bulten",
@@ -125,7 +125,7 @@
         "tablet/test/test_gel022.py",
         "tablet/test/test_gel022.py"
       ],
-      "validation": "pending_bulk_run"
+      "validation": "bulk_regression_passed; physical_acceptance_pending"
     },
     {
       "id": "ses",
@@ -144,7 +144,7 @@
         "tablet/test/test_media_adapters.py",
         "tablet/test/kurgu_media_browser.cjs"
       ],
-      "validation": "pending_bulk_run"
+      "validation": "bulk_regression_passed; local_whisper_and_real_turkish_audio_pending"
     },
     {
       "id": "video",
@@ -162,7 +162,7 @@
         "tablet/test/test_gel022.py",
         "tablet/test/kurgu_webm_browser.cjs"
       ],
-      "validation": "pending_bulk_run"
+      "validation": "bulk_regression_passed; real_creative_review_pending"
     },
     {
       "id": "kitap",
@@ -180,7 +180,7 @@
         "tablet/test/test_gel022.py",
         "tablet/test/test_project_center.py"
       ],
-      "validation": "pending_bulk_run"
+      "validation": "bulk_regression_passed; real_turkish_ocr_and_layout_review_pending"
     },
     {
       "id": "saglayici",
@@ -199,7 +199,7 @@
         "tablet/test/test_gel022.py",
         "tablet/test/test_model_usage.py"
       ],
-      "validation": "pending_bulk_run"
+      "validation": "bulk_regression_passed; mocked_providers_only"
     },
     {
       "id": "uretim-yayin",
@@ -219,7 +219,7 @@
         "tablet/test/test_gel022.py",
         "tablet/test/test_workflow_operations.py"
       ],
-      "validation": "pending_bulk_run"
+      "validation": "bulk_regression_passed; external_accounts_pending"
     },
     {
       "id": "uzak",
@@ -237,7 +237,7 @@
         "tablet/test/test_gel022.py",
         "tablet/test/test_project_center.py"
       ],
-      "validation": "pending_bulk_run"
+      "validation": "bulk_regression_passed; physical_network_pending"
     },
     {
       "id": "finans",
@@ -255,7 +255,7 @@
         "tablet/test/test_gel022.py",
         "tablet/test/test_finance_audit.py"
       ],
-      "validation": "pending_bulk_run"
+      "validation": "bulk_regression_passed; simulated_only"
     },
     {
       "id": "yedek",
@@ -273,7 +273,7 @@
         "tablet/test/test_backup_archive.py",
         "tablet/test/migrate_064.py"
       ],
-      "validation": "pending_bulk_run"
+      "validation": "bulk_regression_passed; physical_acceptance_pending"
     },
     {
       "id": "masaustu",
@@ -291,7 +291,7 @@
       "tests": [
         "tablet/test/test_gel022.py"
       ],
-      "validation": "pending_bulk_run"
+      "validation": "bulk_regression_passed; windows_and_macos_device_acceptance_pending"
     }
   ],
   "registered_items": [
@@ -400,13 +400,13 @@
     {
       "id": "GEL-004-C",
       "title": "Yetkili araç/komut bağlama, sağlayıcı/kota ve sandbox",
-      "disposition": "implemented_source_pending_bulk_validation",
+      "disposition": "implemented_source_bulk_regression_passed",
       "reference": "docs/gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md"
     },
     {
       "id": "GEL-004-D",
       "title": "Görev kalitesinden beceri seçimi ve geri beslemeyle gelişim",
-      "disposition": "implemented_source_pending_bulk_validation",
+      "disposition": "implemented_source_bulk_regression_passed",
       "reference": "docs/gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md"
     },
     {
@@ -448,13 +448,13 @@
     {
       "id": "DEVIR",
       "title": "Araçlar arasında görev/bağlam/eksik/test devri paketi",
-      "disposition": "implemented_source_pending_bulk_validation",
+      "disposition": "implemented_source_bulk_regression_passed",
       "reference": "docs/gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md"
     },
     {
       "id": "HATA-HAFIZA",
       "title": "Önceki başarısız denemelerden kullanıcı denetimli öğrenme",
-      "disposition": "implemented_source_pending_bulk_validation",
+      "disposition": "implemented_source_bulk_regression_passed",
       "reference": "docs/gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md"
     },
     {
@@ -478,25 +478,25 @@
     {
       "id": "RENDER",
       "title": "Gerçek video/animasyon renderı ve tekrar üretilebilir reçete",
-      "disposition": "implemented_source_pending_bulk_validation",
+      "disposition": "implemented_source_bulk_regression_passed",
       "reference": "docs/gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md"
     },
     {
       "id": "SES-ASR",
       "title": "Gerçek ses içerik analizi, Türkçe döküm ve güfte hizalama",
-      "disposition": "implemented_source_pending_bulk_validation",
+      "disposition": "implemented_source_bulk_regression_passed",
       "reference": "docs/gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md"
     },
     {
       "id": "OCR",
       "title": "Taranmış PDF OCR ve tam kitap son mizanpajı",
-      "disposition": "implemented_source_pending_bulk_validation",
+      "disposition": "implemented_source_bulk_regression_passed",
       "reference": "docs/gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md"
     },
     {
       "id": "UZAK-EKIP",
       "title": "A/B/C ekibinin farklı ağdan güvenli ortak çalışma/devir",
-      "disposition": "implemented_source_pending_bulk_validation",
+      "disposition": "implemented_source_bulk_regression_passed",
       "reference": "docs/gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md"
     },
     {
@@ -514,25 +514,25 @@
     {
       "id": "FIRSAT",
       "title": "Yarışma, çağrı, özel gün ve fırsatların düzenli kaynak takibi",
-      "disposition": "implemented_source_pending_bulk_validation",
+      "disposition": "implemented_source_bulk_regression_passed",
       "reference": "docs/gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md"
     },
     {
       "id": "BULTEN",
       "title": "ChatGPT fırsat bülteniyle Atölye'nin çift kayıtsız içe alması",
-      "disposition": "implemented_source_pending_bulk_validation",
+      "disposition": "implemented_source_bulk_regression_passed",
       "reference": "docs/gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md"
     },
     {
       "id": "YOUTUBE-OLCUM",
       "title": "YouTube ölçümünden kaynaklı yeni yaratıcı deneme önerisi",
-      "disposition": "implemented_source_pending_bulk_validation",
+      "disposition": "implemented_source_bulk_regression_passed",
       "reference": "docs/gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md"
     },
     {
       "id": "FINANS",
       "title": "TCMB/EVDS/KAP/SEC kaynakları ve sürümlü strateji araştırması",
-      "disposition": "implemented_source_pending_bulk_validation",
+      "disposition": "implemented_source_bulk_regression_passed",
       "reference": "docs/gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md"
     },
     {
@@ -544,7 +544,7 @@
     {
       "id": "MASAUSTU",
       "title": "Windows/macOS/Linux kolay kurulum/bağımlılık paketi",
-      "disposition": "implemented_source_pending_bulk_validation",
+      "disposition": "implemented_source_bulk_regression_passed",
       "reference": "docs/gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md"
     },
     {
@@ -568,7 +568,7 @@
     {
       "id": "GEL-022",
       "title": "Ticari kapsam dışındaki toplu geliştirme",
-      "disposition": "implemented_source_pending_bulk_validation",
+      "disposition": "implemented_source_bulk_regression_passed",
       "reference": "docs/gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md"
     }
   ],
@@ -2319,5 +2319,14 @@
       "text": "4. Her sahne için 1–3 küçük düzeltme ve bunların sonraki sahnelere etkisini öner; kullanıcı onayı olmadan kaynak kareyi veya eseri değiştirme."
     }
   ],
-  "interpretation": "Historical keyword hits are not independent active requirements or completion claims. Curated groups and explicit acceptance boundaries above control current work."
+  "interpretation": "Historical keyword hits are not independent active requirements or completion claims. Curated groups and explicit acceptance boundaries above control current work.",
+  "bulk_validation": {
+    "source": "354c2e9b919c77a9e056de83013d488fb00f97b7",
+    "actions": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44951803858",
+    "python": 435,
+    "browser": 11,
+    "physical": "pending",
+    "live_providers": "not_run",
+    "creative": "pending"
+  }
 }

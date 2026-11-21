@@ -1,5 +1,7 @@
 # Meczup Atölye — kapsam ve doğrulama raporu
 
+**22 Kasım 2026 · Kişisel 0.82** — [İmzalı aday, toplu testler ve tek cihaz kabulü](surumler/0.82-test.1.md). [Taslak PR #45](https://github.com/meczupsanat/meczup-atolye/pull/45). Aşağıdaki tarihli kayıtlar önceki sürümlere aittir.
+
 ## 16 Kasım 2026 — toplu geliştirme teslimi / 0.63-test.1
 
 Ana plan, kullanıcının dosyasıyla byte düzeyinde aynı

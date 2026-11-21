@@ -1,4 +1,8 @@
-# Codex devir kapısı — sürümden bağımsız\n\n**18 Kasım 2026 ADR-018 güncel sıralama:** Kurulu main/0.64 → PR #19/0.65 skills → PR #21/0.66 Atlas/Hafıza → **PR #23/0.67 Meczup serbest sohbet ve hiyerarşi**. [GEL-006](gelistirmeler/GEL-006-serbest-meczup-sohbeti-hiyerarsi-067.md) eski quick-brief/komut karışmasını düzeltir. 186 Python testi ve Android unsigned build aynı SHA `4924dd681c271b954cb0e6e4ed667f99a593a42a` üzerinden başarıyla geçti. İmzalı APK ve cihaz kabulü yok. Kullanıcı onayı olmadan merge yok.
+# Codex devir kapısı — sürümden bağımsız
+
+**22 Kasım 2026 · Kişisel 0.82** — [İmzalı aday, toplu testler ve tek cihaz kabulü](surumler/0.82-test.1.md). [Taslak PR #45](https://github.com/meczupsanat/meczup-atolye/pull/45). Aşağıdaki tarihli kayıtlar önceki sürümlere aittir.
+
+**18 Kasım 2026 ADR-018 güncel sıralama:** Kurulu main/0.64 → PR #19/0.65 skills → PR #21/0.66 Atlas/Hafıza → **PR #23/0.67 Meczup serbest sohbet ve hiyerarşi**. [GEL-006](gelistirmeler/GEL-006-serbest-meczup-sohbeti-hiyerarsi-067.md) eski quick-brief/komut karışmasını düzeltir. 186 Python testi ve Android unsigned build aynı SHA `4924dd681c271b954cb0e6e4ed667f99a593a42a` üzerinden başarıyla geçti. İmzalı APK ve cihaz kabulü yok. Kullanıcı onayı olmadan merge yok.
 
 **18 Kasım 2026 güncel dal sırası:** `main` / 0.64 kurulu → [PR #19](https://github.com/meczupsanat/meczup-atolye/pull/19) / 0.65 skills temel dal → [PR #21](https://github.com/meczupsanat/meczup-atolye/pull/21) / 0.66 kişisel Rehber + Esin Atlası + Gelişim, **taslak ve ana dala birleşmemiş**. [11 sayfalık kaynak döküm](gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md), [GEL-005 teknik/güvenlik devir planı](gelistirmeler/GEL-005-rehber-esin-karar-066.md), [matris](gelistirmeler/GEL-005-ACIK_ISLER_MATRISI.md). Önce bağımsız eleştirel inceleme; sonra kullanıcı onayı. 0.64 GEL-001 gerçek cihaz kabulü açık.\n
 

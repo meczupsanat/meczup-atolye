@@ -2,7 +2,7 @@
 
 ## 21 Kasım 2026 · Kullanıcının toplu geliştirme kararı
 
-Dar pilot önerisi [GEL-022](gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md) ile genişletildi: ticari kapsam dışında kalan kişisel açık işler tek dalda kodlanıyor. [Tarihsel gereksinim → kod/test/erişim eşlemesi](gelistirmeler/GEL-022-kapsam-esleme.md) geçerlidir. Kod sonrasında tek toplu regresyon, tek APK adayı ve tek fiziksel kabul oturumu. Main ve kurulu uygulama otomatik değiştirilmez. Geçmiş kabul eksikleri, yeni otomatik test sonucu ile kapatılmaz.
+Dar pilot önerisi [GEL-022](gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md) ile genişletildi: ticari kapsam dışında kalan kişisel geliştirmeler PR #45 üzerinde toplandı. [İmzalı aday ve tek cihaz kabulü](surumler/0.82-test.1.md) güncel durumu gösterir. [Tarihsel gereksinim → kod/test/erişim eşlemesi](gelistirmeler/GEL-022-kapsam-esleme.md) geçerlidir. Kod sonrasında tek toplu regresyon, tek APK adayı ve tek fiziksel kabul oturumu. Main ve kurulu uygulama otomatik değiştirilmez. Geçmiş kabul eksikleri, yeni otomatik test sonucu ile kapatılmaz.
 
 ## 21 Kasım 2026 · Kapsamlı inceleme sonrası yön
 

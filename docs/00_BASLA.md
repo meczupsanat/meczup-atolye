@@ -2,7 +2,7 @@
 
 ## 21 Kasım 2026 · Aktif çalışma: kişisel 0.82 toplu tamamlama
 
-Kullanıcı **ilk sürümden beri kaydedilen kişisel açık işlerin ticari Atölye hariç kodlanmasını ve en sonda toplu test edilmesini** onayladı. Güncel dal `feature/GEL-022-kisisel-atolye-082`, [GEL-022](gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md) ve [kapsam eşlemesi](gelistirmeler/GEL-022-kapsam-esleme.md) başlangıç noktasıdır. 0.82 henüz imzalanmadı; test/derleme durumunu sürüm kaydından oku. Aşağıdaki 0.81 ve daha eski notlar tarihseldir; aktif talimatın yerine geçmez. Yeni sohbette kullanıcıya geçmişi yeniden anlattırma.
+Kullanıcı **ilk sürümden beri kaydedilen kişisel açık işlerin ticari Atölye hariç kodlanmasını ve en sonda toplu test edilmesini** onayladı. Güncel dal `feature/GEL-022-kisisel-atolye-082`, [GEL-022](gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md) ve [kapsam eşlemesi](gelistirmeler/GEL-022-kapsam-esleme.md) başlangıç noktasıdır. 0.82 imzalandı. [Sürüm kaydında](surumler/0.82-test.1.md) doğrulanmış paket, test sonuçları ve sıradaki MatePad/telefon kabulü var. Aşağıdaki 0.81 ve daha eski notlar tarihseldir; aktif talimatın yerine geçmez. Yeni sohbette kullanıcıya geçmişi yeniden anlattırma.
 
 ## 21 Kasım 2026 · Güncel kapsamlı inceleme
 

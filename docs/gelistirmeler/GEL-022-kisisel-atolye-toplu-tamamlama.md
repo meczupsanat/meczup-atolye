@@ -1,6 +1,6 @@
 # GEL-022 · Kişisel Atölye toplu tamamlama
 
-**21 Kasım 2026 · Aktif geliştirme, toplu test henüz çalıştırılmadı.**
+**22 Kasım 2026 · İmzalı 0.82 adayı.** [Sürüm kaydı, paket özeti ve tek fiziksel kabul oturumu](../surumler/0.82-test.1.md).
 
 Kullanıcı ticari Atölye'yi tamamen ayrı tutarak, ilk sürümden beri GitHub'a kaydedilen kişisel geliştirmelerin tamamını kontrol edip kalanları kodlamamızı ve sonunda toplu test yapmamızı istedi. Bu kapsam GEL-021'in yalnız kısa pilot önerisinden daha geniştir. Dış hesapta gerçek yayın, mesaj, harcama veya canlı finansal işlem gerçekleştirme yetkisi değildir. Kod ve taklit/yerel sağlayıcı testleri geliştirme kapsamındadır.
 
@@ -32,21 +32,11 @@ Kullanıcı ticari Atölye'yi tamamen ayrı tutarak, ilk sürümden beri GitHub'
 | Yedek, veri ve sürüm | GEL-001/020, toplu plan 0/7 | Eski veri, sürüm/onay, 0.64 geçişi, büyük özel yedeğin parça doğrulamalı şifreli akışı, kaynak paketi |
 | Fiziksel/yaratıcı/canlı kabul | Tüm sürüm kayıtları | Kod veya taklit testle kapatılmaz. En son bir toplu gerçek kabul oturumunda ayrı kaydedilir |
 
-## Henüz test edilmemiş çalışma kaydı
+## Teknik sonuç ve açık kabul
 
-İlk kod paketi `work_context.py`, `personal_runtime.py`, `local_studio_tools.py`, `production_quality.py`, `source_research.py`, `scene_registry.py`, `learning_loop.py`, `model_gateway.py`, `archive_stream.py` ve mevcut sunucu/arayüz bağlarını içerir. Bu liste bitiş iddiası değildir. Geliştirme sürmektedir. Yeni kodun test sonucu henüz yoktur, önceki 391 testi yeni davranışın kanıtı sayma.
+435 Python testi, 11 tarayıcı senaryosu, gerçek 0.64 kaynaklı örnek veri geçişi ve Android derlemesi aynı uygulama kaynağında geçti. Eski biçimli yedekleri açmadan önce boyut sınırı hem prova hem geri yükleme yolunda uygulanır. İlk üç günlük giriş Meczup, İşler ve Eserler. İş içindeki onaylı yerel adımlar otomatik yürür ve dosyalı teslim insana döner.
 
-Yeni tarayıcı/HTTP/worker/native araç testleri ve tüm eski regresyonlar sonunda birlikte çalıştırılacak. Gerçek sağlayıcı çağrısı, özgün eser aktarımı ve fiziksel cihaz kullanımı yapılmadı. Model API sözleşmeleri resmi OpenAI Responses ve Claude Messages belgelerine göre incelendi, canlı hesap/fiyat doğrulanmadı. Kullanıcı kayıtlı tarife kanıtı ve bütçe olmadan yeni sağlayıcı çağrılmaz.
-
-## Kapanmadan yapılacaklar
-
-1. Yeni kaynak yollarını bütün tarihsel kişisel açık iş gruplarıyla eşleştir ve henüz karşılanmayanları açık tut.
-2. Tamamlanmamış yürütme, düzeltme, uzak araç, yerel/harici medya ve arayüz bağlarını bitir.
-3. Anlamlı pozitif/negatif, izin, kesinti, yinelenen istek, gerçek dosya/codec ve eski veri kontrollerini ekle.
-4. Sürüm işaretçileri, yeni sürüm kaydı ve gelişim verisinin korunarak güncellenmesini tamamla.
-5. Toplu Python, JS, tarayıcı, 0.64 geçiş ve Android derlemesini çalıştır. Gerçek cihaz/eser/canlı hesap durumlarını ayrı raporla.
-
-**Tek sonraki iş** uygulamayı ve kapsam eşlemesini sürdürmek, sonra toplu test. Kullanıcıya her küçük parça için yeni kurulum veya onay turu açma.
+Gerçek cihaz, Eşik’in sanatsal kabulü, Türkçe döküm kalitesi ve canlı hesap erişimi açık. [Kapsam eşlemesi](GEL-022-kapsam-esleme.md) kodu ve sınırları gösterir. Aşağıdaki koşular geliştirme sırasındaki ara sonuçlardır.
 
 ## 21 Kasım · Toplu doğrulama başladı
 
@@ -64,4 +54,4 @@ Son kontrolde alternatif model seçicisinin yanlışlıkla devre dışı kalabil
 
 `a3ce877` / [44927653638](https://github.com/meczupsanat/meczup-atolye/actions/runs/44927653638): **430 Python ve gerçek eski 0.64 veri geçişi geçti**. Chrome’da H.264/AAC `probably` olarak doğrulandı; Eşik’in iki gerçek MP4 sürümü ve telefon kabul zinciri geçti. Yeni günlük akışın dosya/tek teslim ve dar ekran kontrolleri de geçti; eklenen model sohbeti testinin seçicisi arka plandaki hızlı girişle aynı etiketi bulduğu için durdu. Seçici açık sohbet penceresine sınırlandı; senaryo atlanmadı.
 
-Son yetki taramasında mevcut hedefin yerel üretim izni, açık ekip işi ve güncel oda erişimi model/native çağrıdan önce ve çalışma sırasında tekrar denetlenir. Oda yetkisi kaldırıldığında hata dersi yazmak da yetkiyi aşamaz. İki negatif senaryo eklendi; hedefli **41/41** geçti. Son toplu testte beklenen sayı 432’dir. Nihai CI, derleme ve imza kanıtı hâlâ bekleniyor.
+Son yetki taramasında mevcut hedefin yerel üretim izni, açık ekip işi ve güncel oda erişimi model/native çağrıdan önce ve çalışma sırasında tekrar denetlenir. Oda yetkisi kaldırıldığında hata dersi yazmak da yetkiyi aşamaz. İki negatif senaryo eklendi; hedefli **41/41** geçti. Bu aşamadan sonraki kaynakta teslim paketi dosya özeti ve eski yedek boyut sınırı regresyonları da eklendi. Nihai sonuç yukarıdaki sürüm kaydındadır.
