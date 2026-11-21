@@ -617,6 +617,29 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     const menu = element('details', '', 'chat-turn-menu');
     const menuLabel = element('summary', '⋯');
     menuLabel.setAttribute('aria-label', 'Yanıt seçenekleri');
+    if (item.state === 'running') {
+      const progress = studioForm('İlerleme kaydet', async () => {
+        await api('/api/otonom-hedef', {work:work.id, id:item.id,
+          action:'checkpoint', note:progressNote.value.trim(),
+          evidence:progressProof.value.trim() || null});
+        await refresh();
+      });
+      const progressNote = studioControl('textarea', {required:true, maxLength:1000, rows:2});
+      const progressProof = studioControl('input', {maxLength:1000,
+        placeholder:'Varsa yerel dosya veya çıktı referansı'});
+      progress.form.append(studioField('Gerçekleşen çalışma', progressNote),
+        studioField('Kanıt referansı (isteğe bağlı)', progressProof), progress.action);
+      card.append(progress.form);
+      const finish = studioForm('Hedefi tamamla (onaylı teslimlerden sonra)', async () => {
+        await api('/api/otonom-hedef', {work:work.id, id:item.id,
+          action:'complete', evidence:finishProof.value.split('\n').map(line => line.trim()).filter(Boolean)});
+        await refresh();
+      });
+      const finishProof = studioControl('textarea', {required:true, maxLength:4000, rows:3,
+        placeholder:'Her kabul ölçütü için ayrı kanıt / dosya referansı'});
+      finish.form.append(studioField('Kabul ölçütleri sırasıyla: ' + item.acceptance.join(' · '), finishProof), finish.action);
+      card.append(finish.form);
+    }
     const actions = element('div', '', 'studio-row');
     actions.append(studioButton('Mesajı / seçili kısmı ekle', () => addInstructionPart(turn.id, 'Sen', turn.message, question)));
     for (const reply of turn.replies) actions.append(studioButton((reply.agent || 'Meczup') + ' yanıtını ekle', () =>
@@ -2326,6 +2349,253 @@ function companyJobCard(job, work, assets, refresh) {
   return card;
 }
 
+function goalStateLabel(state) {
+  return ({planned:'Planlandı',running:'Çalışıyor',paused:'Duraklatıldı',
+    awaiting_approval:'Onay bekliyor',completed:'Tamamlandı',
+    cancelled:'İptal edildi',expired:'Süresi doldu'})[state] || state;
+}
+
+async function autonomousGoalPanel(work, refresh) {
+  const result = await api(queryPath('/api/otonom-hedef', {work:work.id}));
+  const section = companyDetails('Sınırlı otonom hedefler · ' + result.goals.length);
+  const create = studioForm('Hedef sözleşmesi oluştur', async () => {
+    const acceptance = checks.value.split('\n').map(item => item.trim()).filter(Boolean);
+    await api('/api/otonom-hedef', {
+      action:'create', request_id:newRequestId(), work:work.id,
+      goal:goal.value, acceptance, duration_seconds:Number(minutes.value) * 60,
+      budget_cents:0, permissions:['local_draft']
+    });
+    await refresh();
+  });
+  const goal = studioControl('textarea', {required:true, maxLength:4000, rows:3});
+  const checks = studioControl('textarea', {required:true, maxLength:1500, rows:2});
+  const minutes = studioControl('input', {type:'number', required:true, min:1, max:1440, value:'120'});
+  create.form.append(studioField('Kullanıcının hedefi', goal),
+    studioField('Kabul ölçütleri (her satıra bir)', checks),
+    studioField('Süre (dakika)', minutes), create.action);
+  section.append(element('p', 'Hedef kaydı görev yürütmez; çalıştırma ve harcama ayrı denetlenir.'), create.form);
+  for (const item of result.goals) {
+    const card = companyDetails(item.goal.slice(0, 100) + ' · ' + goalStateLabel(item.state));
+    card.append(element('p', 'Bitiş sınırı · ' + studioDate(item.deadline)),
+      element('p', 'Kabul ölçütleri · ' + item.acceptance.join(' · ')));
+    if (item.report.length) {
+      const evidence = companyDetails('İlerleme ve kanıtlar · ' + item.report.length);
+      for (const entry of item.report) {
+        if (typeof entry === 'string') evidence.append(element('p', entry));
+        else evidence.append(element('p', (entry.at ? studioDate(entry.at) + ' · ' : '') +
+          entry.note + (entry.evidence ? ' · ' + entry.evidence : '')));
+      }
+      card.append(evidence);
+    }
+    const planButton = studioButton('Plan ve görev bağlantıları', async () => {
+      const detail = await api(queryPath('/api/otonom-hedef', {work:work.id, id:item.id}));
+      const report = detail.status_report;
+      const view = companyDetails('Hedef adımları · ' + detail.steps.length);
+      const next = report.next_action;
+      const nextLabels = {closed:'Hedef kapandı', expired:'Süre doldu',
+        approval_required:'Ayrı işlem onayı gerekiyor', paused:'Duraklatıldı',
+        plan_required:'İş planı gerekli', ready_to_start:'Başlatılmaya hazır',
+        await_delivery_approval:'Onaylı teslim bekleniyor',
+        verify_approved_delivery:'Onaylı teslim doğrulanmaya hazır',
+        revision_requested:'Görev için düzeltme istenmiş',
+        assignment_invalid:'Görev bağlantısı artık geçerli değil',
+        assign_existing_job:'Mevcut görev bağlanmalı',
+        ready_to_complete:'Tamamlanma kanıtı girilebilir'};
+      view.append(element('p', 'Doğrulanan adım: ' + report.completed_steps + '/' +
+        report.total_steps + ' · Sıradaki işlem: ' + (nextLabels[next.kind] || next.kind)));
+      if (next.job) view.append(element('p', 'Beklenen onaylı görev: ' + next.job));
+      view.open = true;
+      if (!detail.steps.length && item.state === 'planned') {
+        const plan = studioForm('Adımları kaydet', async () => {
+          const rows = lines.value.trim().split('\n').filter(Boolean).map(line => {
+            const parts = line.split('|').map(value => value.trim());
+            if (parts.length !== 3) throw Error('Her satır: Başlık | Oda | Ajan');
+            return {title:parts[0], room:parts[1], agent:parts[2]};
+          });
+          await api('/api/otonom-hedef', {work:work.id,id:item.id,action:'plan',steps:rows});
+          await refresh();
+        });
+        const lines = studioControl('textarea', {rows:4, required:true, maxLength:5000,
+          placeholder:'Araştırma | Metin | Yazar'});
+        plan.form.append(studioField('Başlık | Oda | Ajan (her satıra bir)', lines),plan.action);
+        view.append(plan.form);
+      }
+      for (const step of detail.steps) {
+        view.append(element('p', (step.position + 1) + '. ' + step.title + ' · ' +
+          step.room + ' / ' + step.agent + ' · ' + step.status +
+          (step.job ? ' · Görev ' + step.job : '')));
+        if (step.status === 'pending' && item.state === 'running' &&
+            next.kind === 'assign_existing_job' && next.position === step.position) {
+          const attach = studioForm('Görevi bağla', async () => {
+            await api('/api/otonom-hedef', {work:work.id,id:item.id,action:'link_job',
+              position:step.position,job:job.value});
+            await refresh();
+          });
+          const job = studioControl('input', {required:true,maxLength:32,placeholder:'Mevcut görev kimliği'});
+          attach.form.append(studioField('Onay sürecindeki mevcut görev',job),attach.action);
+          view.append(attach.form);
+          const createJob = studioForm('Bu adım için yeni görev aç', async () => {
+            await api('/api/otonom-hedef', {work:work.id,id:item.id,
+              action:'create_step_job',position:step.position,brief:brief.value});
+            await refresh();
+          });
+          const brief = studioControl('textarea', {required:true,maxLength:4000,rows:3,
+            placeholder:'Ajanın yapacağı somut iş, teslim biçimi ve kalite ölçütleri'});
+          createJob.form.append(studioField('Görev açıklaması',brief),createJob.action);
+          view.append(createJob.form);
+        }
+        const handoff = report.meczup_handoffs?.find(entry => entry.position === step.position);
+        if (handoff && step.status === 'assigned') {
+          const draft = handoff.draft_review;
+          const info = companyDetails('Ajan → Oda → Meczup · taslak ve denetim');
+          info.append(element('p', 'Sonraki işlem: ' + handoff.next_action));
+          if (draft.kind !== 'no_draft') {
+            info.append(element('p', 'Taslak sürümü ' + draft.version +
+              ' · ' + (draft.kind === 'unreviewed' ? 'Henüz denetlenmedi' :
+              draft.passed ? 'Metin kuralları geçti' : 'Düzeltme gerekiyor')));
+            if (draft.findings?.length) {
+              for (const finding of draft.findings) {
+                info.append(element('p', finding.check + ': ' +
+                  (finding.phrase || finding.expected || 'Kontrol başarısız')));
+              }
+            }
+          }
+          if (draft.kind === 'unreviewed' && item.state === 'running') {
+            const checks = studioForm('Taslağı ücretsiz metin kontrolünden geçir', async () => {
+              const phrases = required.value.split('\n').map(line => line.trim()).filter(Boolean);
+              await api('/api/otonom-hedef', {work:work.id,id:item.id,
+                action:'review_draft',position:step.position,version:draft.version,
+                min_chars:Number(minChars.value),required_phrases:phrases});
+              await refresh();
+            });
+            const minChars = studioControl('input', {type:'number',min:1,max:65536,
+              required:true,value:'1'});
+            const required = studioControl('textarea', {rows:2,maxLength:2000,
+              placeholder:'Zorunlu ifadeler (her satıra bir)'});
+            checks.form.append(studioField('Minimum karakter',minChars),
+              studioField('Zorunlu ifadeler',required),checks.action);
+            info.append(checks.form);
+          }
+          if (handoff.company_delivery) {
+            info.append(element('p', 'Ekip teslimi sürüm ' + handoff.company_delivery.version +
+              (handoff.company_approved ? ' · Onaylandı' : ' · Ekip incelemesinde')));
+          }
+          if (draft.kind === 'reviewed' && draft.passed &&
+              handoff.next_action === 'submit_draft_through_company_delivery') {
+            const previewButton = studioButton('Teslim metnini önizle', async () => {
+              const preview = await api('/api/otonom-hedef', {work:work.id,id:item.id,
+                action:'preview_draft_delivery',position:step.position,version:draft.version});
+              const submission = companyDetails('Teslim önizlemesi · v' + draft.version);
+              submission.open = true;
+              submission.append(element('pre', preview.content));
+              const confirm = studioForm('Ekip denetimine gönder (açık onay)', async () => {
+                if (!window.confirm('Bu metin ekip teslimi olarak incelemeye gönderilsin mi?')) return;
+                await api('/api/otonom-hedef', {work:work.id,id:item.id,
+                  action:'submit_draft_delivery',position:step.position,
+                  version:draft.version,confirm:true});
+                await refresh();
+              });
+              submission.append(confirm.form);
+              info.append(submission);
+              previewButton.disabled = true;
+            });
+            info.append(previewButton);
+          }
+          view.append(info);
+        }
+        if (step.status === 'assigned' && item.state === 'running' &&
+            handoff && ['produce_draft','revise_draft','review_draft'].includes(handoff.next_action)) {
+          const models = Object.entries(work.reviewModels || {});
+          const modelPanel = companyDetails('Gemini ile tek taslak üret · ayrı onay gerekir');
+          if (!models.length) {
+            modelPanel.append(element('p', 'Kullanılabilir tarifeli Gemini modeli bulunamadı.'));
+          } else {
+            const model = studioSelect(models.map(([key,value]) => [key,value]));
+            const minChars = studioControl('input', {type:'number',required:true,
+              min:1,max:65536,value:'1'});
+            const required = studioControl('textarea', {rows:2,maxLength:2000,
+              placeholder:'Zorunlu ifadeler (her satıra bir)'});
+            const run = studioForm('Bir Gemini taslağı üret', async () => {
+              if (!window.confirm('Bu işlem Gemini kullanımına ve model maliyetine yol açabilir. Tek çağrıyı onaylıyor musun?')) return;
+              const phrases = required.value.split('\n').map(line => line.trim()).filter(Boolean);
+              const response = await api('/api/otonom-hedef', {work:work.id,id:item.id,
+                action:'run_model_draft',model:model.value,confirm:true,
+                min_chars:Number(minChars.value),required_phrases:phrases});
+              notify(response.kind === 'draft_reviewed' ?
+                (response.review.passed ? 'Taslak oluşturuldu ve metin kontrolünden geçti.' :
+                 'Taslak oluşturuldu; düzeltme gerekiyor.') :
+                'Bu hedef için şu anda uygun görev yok.');
+              await refresh();
+            });
+            run.form.append(studioField('Gemini modeli',model),
+              studioField('En az karakter',minChars),
+              studioField('Zorunlu ifadeler (isteğe bağlı)',required),run.action);
+            modelPanel.append(element('p','Her basış en fazla bir ücretli çağrı yapar; otomatik tekrar yok.'),
+              run.form);
+          }
+          view.append(modelPanel);
+        }
+        if (step.status === 'assigned' && item.state === 'running' &&
+            next.kind === 'verify_approved_delivery' && next.position === step.position) {
+          const complete = studioForm('Onaylı teslimi doğrula', async () => {
+            await api('/api/otonom-hedef', {work:work.id,id:item.id,action:'complete_step',
+              position:step.position,evidence:[proof.value]});
+            await refresh();
+          });
+          const proof = studioControl('input', {required:true,maxLength:1000,placeholder:'Kanıt / dosya referansı'});
+          complete.form.append(studioField('Onaylı teslim kanıtı',proof),complete.action);
+          view.append(complete.form);
+        }
+      }
+      if (item.state === 'running') {
+        const checkpoint = studioForm('İlerleme kaydet', async () => {
+          await api('/api/otonom-hedef', {work:work.id, id:item.id,
+            action:'checkpoint', note:progressNote.value,
+            evidence:progressEvidence.value.trim() || null});
+          await refresh();
+        });
+        const progressNote = studioControl('textarea', {required:true, maxLength:1000, rows:2});
+        const progressEvidence = studioControl('input', {maxLength:1000,
+          placeholder:'İsteğe bağlı dosya veya kaynak referansı'});
+        checkpoint.form.append(studioField('İlerleme açıklaması',progressNote),
+          studioField('Kanıt referansı',progressEvidence),checkpoint.action);
+        view.append(checkpoint.form);
+        if (next.kind === 'ready_to_complete') {
+          const finish = studioForm('Hedefi tamamla', async () => {
+            await api('/api/otonom-hedef', {work:work.id,id:item.id,action:'complete',
+              evidence:finishProof.value.split('\\n').map(line => line.trim()).filter(Boolean)});
+            await refresh();
+          });
+          const finishProof = studioControl('textarea', {required:true, rows:3, maxLength:4000,
+            placeholder:'Her kabul ölçütü için ayrı satırda kanıt'});
+          finish.form.append(studioField('Kabul ölçütleri sırasıyla: ' +
+            item.acceptance.join(' · '),finishProof),finish.action);
+          view.append(finish.form);
+        }
+      }
+      card.append(view);
+      planButton.disabled = true;
+    });
+    card.append(planButton);
+    const actions = element('div', '', 'studio-row');
+    const available = item.state === 'planned' ? ['start','cancel'] :
+      item.state === 'running' ? ['pause','request_approval','cancel'] :
+      item.state === 'paused' ? ['resume','cancel'] :
+      item.state === 'awaiting_approval' ? ['cancel'] : [];
+    for (const action of available) {
+      const labels = {start:'Başlat',pause:'Duraklat',resume:'Sürdür',
+        request_approval:'Onay beklet',cancel:'İptal'};
+      actions.append(studioButton(labels[action], async () => {
+        await api('/api/otonom-hedef', {work:work.id, id:item.id, action});
+        await refresh();
+      }));
+    }
+    card.append(actions);
+    section.append(card);
+  }
+  return section;
+}
+
 async function showCompany(project, assets, selectedJob = '') {
   const [{rooms:companyRooms}, status] = await Promise.all([
     api('/api/eserler'), api(queryPath('/api/ekip', {work:project.id, job:selectedJob}))
@@ -2344,6 +2614,7 @@ async function showCompany(project, assets, selectedJob = '') {
     panel.append(studioButton('Tüm ekip akışı', () => showCompany(project, assets)), card);
     return;
   }
+  panel.append(await autonomousGoalPanel(work, refresh));
   const jobs = companyDetails('Yeni ekip görevi');
   jobs.append(companyJobForm(work, async fields => {
     await api('/api/ekip', {work:work.id, ...fields});

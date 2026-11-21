@@ -26,6 +26,13 @@ import workspace_tools as studio
 import marketing
 import company_ops
 import instruction_snippets
+
+import autonomous_goals
+import autonomous_steps
+import autonomous_work_leases
+import autonomous_delivery_bridge
+import autonomous_draft_reviews
+import autonomous_live_runner
 import workflow_operations
 import agent_evaluation
 import delivery_review
@@ -88,8 +95,8 @@ X_REMEMBERED = False
 YOUTUBE = PrivateTest()
 YOUTUBE_UPLOAD = threading.Lock()
 SOCIAL = social_posts.Sessions()
-STUDIO_GET = {'/api/talimat-parcalari', '/api/masa-notlari', '/api/eserler', '/api/eser', '/api/sohbet', '/api/yayin', '/api/kaynak-tara', '/api/kampanya', '/api/ekip', '/api/yonetim', '/api/uretim', '/api/oda-dosyalari', '/api/eser-muhasebe', '/api/eser-olcumleri', '/api/sanal-portfoy', '/api/firsatlar', '/api/bugun', '/api/ajan-gorevi'}
-STUDIO_POST = {'/api/talimat-parcalari', '/api/masa-notlari', '/api/eser', '/api/eser-baglanti', '/api/eser-dosya', '/api/sohbet-onizle', '/api/sohbet',
+STUDIO_GET = {'/api/talimat-parcalari', '/api/otonom-hedef', '/api/masa-notlari', '/api/eserler', '/api/eser', '/api/sohbet', '/api/yayin', '/api/kaynak-tara', '/api/kampanya', '/api/ekip', '/api/yonetim', '/api/uretim', '/api/oda-dosyalari', '/api/eser-muhasebe', '/api/eser-olcumleri', '/api/sanal-portfoy', '/api/firsatlar', '/api/bugun', '/api/ajan-gorevi'}
+STUDIO_POST = {'/api/talimat-parcalari', '/api/otonom-hedef', '/api/masa-notlari', '/api/eser', '/api/eser-baglanti', '/api/eser-dosya', '/api/sohbet-onizle', '/api/sohbet',
                '/api/ekip-islem', '/api/ekip-islem-onizle', '/api/ekip-islem-calistir', '/api/ekip-islem-sonuc',
                '/api/telefon-eslestir',
                '/api/hafiza', '/api/yayin', '/api/yayin-karar', '/api/gemini-oturum', '/api/gemini-modeller', '/api/x-oturum', '/api/youtube-oturum', '/api/youtube-ozel-test', '/api/sosyal-oturum', '/api/kaynak-tara', '/api/kaynak-izle', '/api/strateji-dene', '/api/acik-kaynak', '/api/kampanya', '/api/kampanya-karar', '/api/ekip', '/api/ekip-teslim', '/api/ekip-kaynak', '/api/ekip-denetim', '/api/ekip-denetim-onizle', '/api/ekip-denetim-calistir', '/api/ajan-ornek', '/api/ajan-degerlendir', '/api/ajan-onizle', '/api/ajan-calistir', '/api/ajan-puanla', '/api/ekip-olcum', '/api/ekip-hafiza-bakim', '/api/ekip-yontem', '/api/ekip-butce', '/api/model-butce', '/api/model-kullanim-teyit', '/api/muzik-uret', '/api/youtube-analiz', '/api/uretim', '/api/uretim-karar', '/api/uretim-oneri', '/api/oda-dosyalari', '/api/oda-yanit-kaydet', '/api/youtube-takip', '/api/eser-odeme', '/api/ekip-akisi', '/api/google-rapor', '/api/piyasa-fiyati', '/api/sanal-islem', '/api/firsatlar'}
@@ -222,6 +229,10 @@ def initialize():
         marketing.initialize(db)
         company_ops.initialize(db)
         instruction_snippets.initialize(db)
+
+        autonomous_goals.initialize(db)
+        autonomous_steps.initialize(db)
+        autonomous_work_leases.initialize(db)
         workflow_operations.initialize(db)
         delivery_review.initialize(db)
         editorial_records.initialize(db)
@@ -861,11 +872,6 @@ class Handler(BaseHTTPRequestHandler):
                 work = studio.field(query, 'work', 32)
                 studio.work_row(db, work)
                 return {'items': music_generation.listing(db, asset_root(), work)}
-            if path == '/api/talimat-parcalari':
-                work = studio.field(data, 'work', 32)
-                studio.work_row(db, work)
-                return instruction_snippets.save(db, work, studio.field(data, 'conversation', 128),
-                    data.get('parts'), expected_version=data.get('expected_version'))
             if path == '/api/masa-notlari':
                 return {'notes': company_ops.desk_notes(db)}
             if path == '/api/bugun':
@@ -886,6 +892,17 @@ class Handler(BaseHTTPRequestHandler):
                 work = studio.field(query, 'work', 32)
                 studio.work_row(db, work)
                 return instruction_snippets.snapshot(db, work, studio.field(query, 'conversation', 128))
+
+            if path == '/api/otonom-hedef':
+                work = studio.field(query, 'work', 32)
+                studio.work_row(db, work)
+                if not query.get('id'):
+                    return {'goals': autonomous_goals.list_goals(db, work)}
+                goal = autonomous_goals.get(db, studio.field(query, 'id', 128))
+                if goal['work'] != work:
+                    raise ValueError('Hedef bu esere ait değil.')
+                return {**goal, 'steps': autonomous_steps.list_steps(db, goal['id']),
+                        'status_report': autonomous_steps.report(db, goal['id'])}
             if path == '/api/ekip':
                 return {**company_ops.overview(db, query), 'evaluation_models': {key: model for key, model in gemini_model_options().items()
                                               if model in model_usage.RATES} if API_KEY else {}}
@@ -1116,6 +1133,29 @@ class Handler(BaseHTTPRequestHandler):
 
     def post_workspace(self, path, data):
         global API_KEY, GEMINI_CATALOG, X_TOKEN, X_ACCOUNT, X_GRANT, X_REMEMBERED, last_phone_seen
+        if path == '/api/otonom-hedef' and data.get('action') == 'run_model_draft':
+            work = studio.field(data, 'work', 32)
+            identity = studio.field(data, 'id', 128)
+            with database() as db:
+                studio.work_row(db, work)
+                current = autonomous_goals.get(db, identity)
+                if current['work'] != work:
+                    raise ValueError('Hedef bu esere ait değil.')
+            if data.get('confirm') is not True:
+                raise ValueError('Ücretli model çağrısı için açık onay gerekli.')
+            if not API_KEY:
+                raise ValueError('Gemini bağlantısı kurulmamış.')
+            selected_model = gemini_model(data)
+            # A model call may use a different SQLite connection for accounting.
+            # The live runner commits the lease before invoking ask_gemini.
+            return autonomous_live_runner.run_once(
+                database, 'gemini-' + identity[:90],
+                lambda model, prompt, target_work, job: ask_gemini(
+                    model, prompt, work=target_work, subject=job,
+                    purpose='Otonom hedef taslağı'),
+                authorized=True, model=selected_model, target_goal=identity,
+                min_chars=data.get('min_chars', 1),
+                required_phrases=data.get('required_phrases', []))
         if path=='/api/dokum-calistir':
             key=API_KEY
             return media_adapters.run(database,asset_root(),data,TOKEN,key,lambda model,action,payload:gemini_request(model,action,payload,key))
@@ -1433,6 +1473,85 @@ class Handler(BaseHTTPRequestHandler):
                 return production.create(db, data)
             if path == '/api/uretim-karar':
                 return production.decide(db, data)
+            if path == '/api/talimat-parcalari':
+                work = studio.field(data, 'work', 32)
+                studio.work_row(db, work)
+                return instruction_snippets.save(db, work, studio.field(data, 'conversation', 128),
+                    data.get('parts'), expected_version=data.get('expected_version'))
+            if path == '/api/otonom-hedef':
+                work = studio.field(data, 'work', 32)
+                studio.work_row(db, work)
+                action = data.get('action')
+                if action == 'create':
+                    return autonomous_goals.create(db, request_id=studio.field(data, 'request_id', 128),
+                        work=work, goal=studio.field(data, 'goal', 4000),
+                        acceptance=data.get('acceptance'), duration_seconds=data.get('duration_seconds'),
+                        budget_cents=data.get('budget_cents', 0), permissions=data.get('permissions', []))
+                identity = studio.field(data, 'id', 128)
+                current = autonomous_goals.get(db, identity)
+                if current['work'] != work:
+                    raise ValueError('Hedef bu esere ait değil.')
+                if action == 'plan':
+                    requested_steps = data.get('steps')
+                    if not isinstance(requested_steps, list) or not 1 <= len(requested_steps) <= 20:
+                        raise ValueError('Hedef planı 1 ile 20 adım içermeli.')
+                    for planned_step in requested_steps:
+                        if not isinstance(planned_step, dict):
+                            raise ValueError('Geçersiz hedef adımı.')
+                        step_work, step_room, step_agent = studio.scope(db, {
+                            'work': work, 'room': planned_step.get('room'),
+                            'agent': planned_step.get('agent')})
+                        if (step_work, step_room, step_agent) != (
+                                work, planned_step.get('room'), planned_step.get('agent')):
+                            raise ValueError('Hedef adımı geçerli bir oda ve ajan seçmeli.')
+                    return {'steps': autonomous_steps.plan(db, identity, requested_steps)}
+                if action == 'create_step_job':
+                    position = data.get('position')
+                    next_step = autonomous_steps.next_action(db, identity)
+                    if next_step.get('kind') != 'assign_existing_job' or next_step.get('position') != position:
+                        raise ValueError('Yalnızca sıradaki bekleyen adım için görev açılabilir.')
+                    title = next_step['title'][:120]
+                    brief = studio.field(data, 'brief', 4000)
+                    if len(brief.strip()) < 20:
+                        raise ValueError('Görev açıklaması en az 20 karakter olmalı.')
+                    job_id = company_ops.make_job(db, {
+                        'work': work, 'room': next_step['room'], 'agent': next_step['agent'],
+                        'route': 'agent', 'title': title, 'brief': brief,
+                        'origin': 'Otonom hedef adımı · ' + identity[:100]})
+                    linked = autonomous_steps.link_job(db, identity, position, job_id)
+                    return {'job': job_id, 'steps': linked}
+                if action == 'review_draft':
+                    position = data.get('position')
+                    version = data.get('version')
+                    step = next((step for step in autonomous_steps.list_steps(db, identity)
+                                 if step['position'] == position), None)
+                    if not step or step['status'] != 'assigned':
+                        raise ValueError('Yalnızca bağlı bir adımın taslağı denetlenebilir.')
+                    if current['state'] != 'running':
+                        raise ValueError('Hedef çalışır durumda olmalı.')
+                    latest = autonomous_draft_reviews.latest(db, identity, position)
+                    if latest.get('version') != version:
+                        raise ValueError('Yalnızca en son taslak denetlenebilir.')
+                    return autonomous_draft_reviews.review(
+                        db, identity, position, version,
+                        min_chars=data.get('min_chars', 1),
+                        required_phrases=data.get('required_phrases', []))
+                if action == 'preview_draft_delivery':
+                    return autonomous_delivery_bridge.prepare(
+                        db, identity, data.get('position'), data.get('version'))
+                if action == 'submit_draft_delivery':
+                    return autonomous_delivery_bridge.submit(
+                        db, identity, data.get('position'), data.get('version'),
+                        asset_root(), authorized=data.get('confirm') is True)
+                if action == 'link_job':
+                    return {'steps': autonomous_steps.link_job(db, identity, data.get('position'), studio.field(data, 'job', 32))}
+                if action == 'complete_step':
+                    return {'steps': autonomous_steps.complete(db, identity, data.get('position'), data.get('evidence'))}
+                if action == 'checkpoint':
+                    return autonomous_goals.checkpoint(db, identity,
+                        note=studio.field(data, 'note', 1000), evidence=data.get('evidence'))
+                return autonomous_goals.transition(db, identity, action,
+                    cost_cents=data.get('cost_cents', 0), evidence=data.get('evidence'))
             if path == '/api/ekip':
                 if data.get('request_id'):
                     saved = paid_requests.begin(db, data, 'Ekip görevi kaydı')

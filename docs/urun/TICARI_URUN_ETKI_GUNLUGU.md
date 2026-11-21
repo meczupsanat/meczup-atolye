@@ -102,3 +102,10 @@ Kişisel Atölye'de var olan Eser Merkezi zaman kodlu yorum ve Kurgu oda işleri
 
 ### 2026-11-19 — GEL-019 KURGU-07 yerel videoya elle doğrulanmış SRT
 Kişisel Atölye'de insanın kaynak sesin son karışımına göre düzenlediği SRT'yi mevcut 320×180 gerçek WebM karelerine yerel olarak yazma ve SRT'yi SHA-256 ile eserde saklama eklendi. Dış ASR/çeviri/model, otomatik telif tahmini, ücret, yayın, çok kullanıcılı onboarding veya ticari abonelik izni eklenmedi (ADR-017). Genel ürün için ses/metin mahremiyeti, kaynak izinleri, cihaz codec/UTF-8 kapasitesi ve çok kullanıcılı dosya izolasyonu ayrıca gerekli.
+
+
+### 2026-11-20 — GEL-006 kişisel hedef ve görev bağlantısı
+- **Kişisel durum:** Hedef sözleşmesi, adım planı, kanıtlı onay bağlantısı ve kullanıcı eylemiyle yeni şirket görevi açma geliştiriliyor; cihaz kabulü yapılmadı, gerçek otonom iş yürütücüsü yok.
+- **Ticari hipotez:** Onaylı görev kökeni ve doğrulanabilir teslim zinciri ileride çok kullanıcılı üretim işlerinde değer sağlayabilir; pazar kanıtı yok.
+- **Genelleştirme farkları:** Çok kullanıcılı erişim ve sahiplik, ödeme/onay sınırları, bağımsız veri alanları, işçi kapasitesi ve cihaz dışı yürütme ayrıca tasarlanmalı.
+- **Ticari kod durumu:** YAPILMADI. Kişisel uygulamadaki bu değişiklik ticari ürünü geliştirme izni değildir.
