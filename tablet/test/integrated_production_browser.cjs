@@ -73,7 +73,12 @@ finally:
     await page.getByText('Ajan → Oda → Meczup · taslak ve denetim',{exact:true}).click();
     const content = 'Örnek somut teslim.\nAçılışta ses seçiminin gerekçesi kaydedildi.';
     await page.getByLabel('Somut çalışma metni').fill(content);
-    await button('Yerel çalışma metnini taslak olarak kaydet').click();
+    const clickAndWaitForPanel = async name => {
+      const current = await page.locator('#desk-content > .studio-panel').elementHandle();
+      await button(name).click();
+      await current.waitForElementState('hidden');
+    };
+    await clickAndWaitForPanel('Yerel çalışma metnini taslak olarak kaydet');
     assert.equal((await status()).jobs.length,1);
     const openGoal = async () => {
       await goals.click();
@@ -82,7 +87,7 @@ finally:
       await page.getByText('Ajan → Oda → Meczup · taslak ve denetim',{exact:true}).click();
     };
     await openGoal();
-    await button('Taslağı ücretsiz metin kontrolünden geçir').click();
+    await clickAndWaitForPanel('Taslağı ücretsiz metin kontrolünden geçir');
     await openGoal();
     await button('Teslim metnini önizle').click();
     const lost = [];

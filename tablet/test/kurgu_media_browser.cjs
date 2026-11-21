@@ -79,7 +79,8 @@ finally:fx.doCleanups()
   const played=await frame.locator('audio').evaluate(async audio=>{await audio.play();if(audio.currentTime>0)return audio.currentTime;
    return await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error('Preview did not play')),5000);audio.addEventListener('timeupdate',()=>{clearTimeout(timer);resolve(audio.currentTime);},{once:true});});});
   assert.ok(played>0);
-  await frame.getByRole('button',{name:/^C ·/}).click();assert.equal(await frame.locator('canvas').getAttribute('data-speaker'),'C');
+  await frame.getByRole('button',{name:/^C ·/}).click();
+  await page.waitForFunction(()=>document.querySelector('.kurgu-preview canvas')?.dataset.speaker==='C');
   const roughState=await api('/api/ekip?'+new URLSearchParams({work:info.rough.work}));
   const rough=roughState.evaluations.find(c=>c.title.startsWith('KURGU-03')).runs[0].media_evidence;
   assert.equal(rough.status,'Hazır');assert.equal(rough.segments.length,3);assert.equal(roughState.evaluations.length,1);
