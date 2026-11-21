@@ -134,6 +134,10 @@ def prepare(db,data,root):
             for scene in args['scenes']:
                 if not isinstance(scene,dict):raise ValueError('Sahne biçimi geçersiz.')
                 scene['sha256']=project_center.asset(db,root,work,scene.get('asset'),64*1024*1024)['sha256']
+        if op['tool']=='publication_package':
+            ids=args.get('assets')
+            if not isinstance(ids,list) or not 1<=len(ids)<=30 or len(set(ids))!=len(ids):raise ValueError('Paket için 1–30 tekil dosya seç.')
+            args['asset_versions']=[{'asset':i,'sha256':project_center.asset(db,root,work,i)['sha256']} for i in ids]
         operations.append({'position':position,'ordinal':index,'tool':op['tool'],'args':args})
     if goal_id:
         planned={s['position']:s for s in steps.list_steps(db,goal_id)}
@@ -375,6 +379,10 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
                             if goals.get(db,child_args['goal'])['work']!=run['work']:raise ValueError('Model başka eserin hedefini seçti.')
                         for key,digest_key in (('asset','sha256'),('audio','audio_sha256'),('srt','srt_sha256')):
                             if child_args.get(key):child_args[digest_key]=project_center.asset(db,root,run['work'],child_args[key],256*1024*1024)['sha256']
+                        if child['tool']=='publication_package':
+                            ids=child_args.get('assets')
+                            if not isinstance(ids,list) or not 1<=len(ids)<=30 or len(set(ids))!=len(ids):raise ValueError('Modelin paket dosyaları geçersiz.')
+                            child_args['asset_versions']=[{'asset':i,'sha256':project_center.asset(db,root,run['work'],i)['sha256']} for i in ids]
                         if isinstance(child_args.get('scenes'),list):
                             for scene in child_args['scenes']:
                                 if not isinstance(scene,dict):raise ValueError('Model sahne girdisi geçersiz.')
@@ -399,12 +407,12 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
         return {'kind':'tool_completed','run':identity,'tool':operation['tool']}
     except (ValueError,OSError,RuntimeError,KeyError,TypeError) as exc:
         with database() as db:
-            failed=db.execute("SELECT s.room,s.agent FROM autonomous_goal_steps s JOIN personal_runs r ON r.goal=s.goal WHERE r.id=? AND s.job IS NOT NULL ORDER BY s.position LIMIT 1",(identity,)).fetchone()
+            failed=db.execute("SELECT s.room,s.agent FROM autonomous_goal_steps s JOIN personal_runs r ON r.goal=s.goal WHERE r.id=? AND s.position=? AND s.job IS NOT NULL LIMIT 1",(identity,position if 'position' in locals() and type(position) is int else 0)).fetchone()
             if failed:
                 import learning_loop
                 try:
                     learning_loop.record(db,work=run['work'],room=failed['room'],agent=failed['agent'],
-                        subject=identity+':'+str(position if 'position' in locals() else 0),kind='failure',
+                        subject=identity+':'+str(position if 'position' in locals() else 0)+':'+str(operation['ordinal'] if 'operation' in locals() and operation else 'stage')+':'+str(operation.get('generation','') if 'operation' in locals() and operation else '')+':'+str(operation['attempt'] if 'operation' in locals() and operation else 0),kind='failure',
                         note=str(exc),evidence='Yerel araç yürütme kaydı '+identity)
                 except ValueError:pass  # A revoked room cannot acquire a new agent memory.
             db.execute("UPDATE personal_tool_operations SET state='blocked',error=? WHERE run=? AND state='running'",(str(exc)[:1000],identity))
@@ -493,6 +501,8 @@ def validate_frozen(db,payload,root):
         args=op['args']
         for key,digest_key in (('asset','sha256'),('audio','audio_sha256'),('srt','srt_sha256')):
             if args.get(key) and project_center.asset(db,root,payload['work'],args[key],256*1024*1024)['sha256']!=args.get(digest_key):raise ValueError('Seçilen kaynak sürümü değişti.')
+        for source in args.get('asset_versions',[]):
+            if project_center.asset(db,root,payload['work'],source['asset'])['sha256']!=source['sha256']:raise ValueError('Paketin kaynak dosyası değişti.')
         for scene in args.get('scenes',[]):
             if project_center.asset(db,root,payload['work'],scene['asset'],64*1024*1024)['sha256']!=scene['sha256']:raise ValueError('Sahne kaynağı değişti.')
         if op['tool'] in MODEL_TOOLS:

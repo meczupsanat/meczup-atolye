@@ -227,7 +227,10 @@ def execute(db,root,work,tool,args,*,room='Tasarı',agent='Araştırmacı'):
         return {'outputs':[save(db,root,work,'meczup-is-devri.json',json.dumps(output,ensure_ascii=False,indent=2).encode(),room,agent)]}
     if tool=='render_video':return render(db,root,work,args,room,agent)
     if tool=='book_layout':return book(db,root,work,args,room,agent)
-    if tool=='publication_package':return {'outputs':[project_center.package(db,{**args,'work':work},root)]}
+    if tool=='publication_package':
+        for source in args.get('asset_versions',[]):
+            if project_center.asset(db,root,work,source['asset'])['sha256']!=source['sha256']:raise ValueError('Paket kaynak sürümü değişti.')
+        return {'outputs':[project_center.package(db,{**args,'work':work},root)]}
     if tool=='read_source':
         import source_research
         result=source_research.read_source(db,work,args.get('url'),confirmed=True)

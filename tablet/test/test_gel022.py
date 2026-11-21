@@ -353,6 +353,15 @@ class PersonalRuntimeTests(unittest.TestCase):
         with atolye.database() as db:self.assertEqual(db.execute('SELECT COUNT(*) FROM paid_requests').fetchone()[0],0)
 
 
+    def test_selected_publication_package_sources_are_sha_pinned(self):
+        source=self.fx.asset('source.txt',b'original')
+        data=self.payload([{'tool':'publication_package','args':{'assets':[source]}}])
+        preview=self.api('/api/kisisel-calisma-onizle',data)
+        self.assertEqual(preview['operations'][0]['args']['asset_versions'][0]['asset'],source)
+        (atolye.asset_root()/source).write_bytes(b'modified')
+        self.fx.rejected('/api/kisisel-calisma',{**data,'approval':preview['approval'],'confirmed':True})
+
+
 class ArchiveStreamTests(unittest.TestCase):
     def setUp(self):
         folder=tempfile.TemporaryDirectory();self.addCleanup(folder.cleanup);self.root=Path(folder.name)
