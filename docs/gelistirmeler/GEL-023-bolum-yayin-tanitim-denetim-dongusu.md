@@ -62,6 +62,21 @@ Bağlantı kesildiğinde işler kaybolmamalı. İstek sonucu belirsizken aynı g
 - Eşik için sözlerin anlaşılması, sakin vokal, gölge/figür anlatımının amacı, karakter/mekân sürekliliği, altyazı ve sahne geçişleri denetlenmeli.
 - Teknik testte yapay videoya bilinen görsel ve ses hataları yerleştirilip bulguların dosyadan üretildiği sınanmalı.
 
+## Önceki altı açık işin aynı kayıtta takibi
+
+22 Kasım 2026. Kullanıcı aşağıdaki altı maddenin de GEL-023 içinde bulunmasını istedi. Bu bölüm önceki yayın döngüsüne ek olarak üretim, çalışma ortamı ve gerçek eser kabulünü kapsar. Her madde tamamlanana kadar açık izlenir. Mevcut kod yolu, gereken kurulum ve gerçek test sonucu ayrı ayrı kaydedilir.
+
+| Kimlik | Açık iş | Mevcut durum | Tamamlanma kanıtı |
+| --- | --- | --- | --- |
+| GEL-023-01 | Suno/Flow üretimini otomatik yürütme | Üretim talimatı hazırlama, dışarıda üretme ve sonucu Atölye’ye alma akışı var. Hesaptan otomatik üretim bağlantısı tamamlanmadı. | Resmî ve izinli entegrasyonun hesapta doğrulanması, onaylı istekten gerçek çıktı kimliğine/dosyasına ve maliyet kaydına dönüş. Desteklenmeyen sağlayıcı yolu açık bağımlılık olarak kalır. |
+| GEL-023-02 | Özgün animasyon ve karakter sürekliliği | Referans ve sahne reçeteleri kaydediliyor. Mevcut görsel/videolardan kurgu üretilebiliyor. Baştan sona tutarlı animasyon üretimi geliştirme bekliyor. | Kullanıcı onaylı karakter/mekân referanslarıyla çok sahneli özgün üretim, üretim parametreleri ve dosya sürümleri, zaman kodlu süreklilik incelemesi ve gerçek yaratıcı kabul. |
+| GEL-023-03 | Türkçe ses dökümü | Yerel Whisper bağlantısı kodlandı. Çalıştırıcı/model kurulumu ve gerçek Türkçe seste doğruluk/zamanlama kontrolü bekliyor. | Kurulu model/çalıştırıcı bilgisi, izinli gerçek sesten kaynak özetiyle döküm ve SRT, söz doğruluğu ve zamanlama için insan karşılaştırması, gereken düzeltmelerin kaydı. |
+| GEL-023-04 | Tablet üzerinde bağımsız medya üretimi | FFmpeg/OCR gibi araçlar APK içinde bulunmuyor. Bilgisayardaki yürütücünün kurulması ve kullanılması gerekiyor. Tablet içinde bağımsız çalışma hedefi açık. | MatePad’de bilgisayara ihtiyaç duymayan destekli medya/OCR yolu, gerekli paket/lisans/boyut incelemesi, gerçek dosyayla çalışma, iptal ve kaynak tüketimi testi. PC yolu ayrıca kurulup doğrulanır. |
+| GEL-023-05 | Canlı hesaplar ve kesintisiz çalışma | Yeni sağlayıcılar taklit yanıtlarla sınandı. Gerçek bağlantılar, cihaz uykusu ve ağ kesintisinden toparlanma sahada doğrulanmadı. | Hesap başına izin/kota/oturum doğrulaması, kontrollü gerçek işlem sonucu, uyku/yeniden açılış/ağ kesintisi sonrası aynı işin korunması, yinelenen işlem veya ücret oluşmadan devam ve Android arka plan sınırlarının kaydı. |
+| GEL-023-06 | Gerçek eser kabulü | Kitap mizanpajı, OCR, Eşik ses-görüntü-altyazı kalitesi ve telefon onayları gerçek kullanıcı dosyalarıyla değerlendirme bekliyor. | İzinli gerçek şiirde dize/italik/Türkçe karakter kontrolü, taranmış sayfada OCR karşılaştırması, Eşik dosyasında yaratıcı değerlendirme, güncel sürümün telefonda açılması ve kararın tablete dönmesi, eski sürüm kararının reddi. |
+
+435 Python testi bu açık maddelerin tamamlanma kanıtı sayılmaz. Teknik geliştirme, bağımlılık/hesap kurulumu ve fiziksel/yaratıcı kabul için ilgili kanıtlar geldikçe bu tablo güncellenir.
+
 ## Geliştirme ve test sırası
 
 1. Mevcut bölüm/eser/iş yapısına olay ve bağımlılık bağlama, ilgili oda planı, sürüm geçersizleştirme.
