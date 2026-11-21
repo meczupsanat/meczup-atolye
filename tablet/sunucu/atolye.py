@@ -1287,19 +1287,12 @@ class Handler(BaseHTTPRequestHandler):
                 if data.get('action') in ('verify','unlock'):
                     with database() as db:
                         record=project_center.asset(db,asset_root(),studio.field(data,'work',32),data.get('asset'),9*1024*1024*1024)
-                    verified=backup_archive.inspect_archive(asset_root()/record['id'],data.get('password') or None)
-                    if data.get('action')=='unlock':
-                        import archive_stream
-                        source=asset_root()/record['id']
-                        with source.open('rb') as stream:header=stream.read(32)
-                        if header.startswith(archive_stream.MAGIC):
-                            clear=root/'unlocked.zip';archive_stream.decrypt_file(source,clear,data.get('password') or '')
-                            return {**local_exports.put_file(clear,'Meczup-dogrulanmis-yedek.zip'),'verification':verified}
-                        if source.stat().st_size>128*1024*1024:
-                            return {**local_exports.put_file(source,'Meczup-dogrulanmis-yedek.zip'),'verification':verified}
-                        content=source.read_bytes()
-                        if content.startswith(archive_crypto.MAGIC):content=archive_crypto.decrypt(content,data.get('password') or '')
-                        return {**local_exports.put(content,'Meczup-dogrulanmis-yedek.zip'),'verification':verified}
+                    source = asset_root() / record['id']
+                    clear = backup_archive.readable_archive(source, root, data.get('password'))
+                    verified = backup_archive.inspect_archive(clear)
+                    if data['action'] == 'unlock':
+                        result = local_exports.put_file(clear, 'Meczup-dogrulanmis-yedek.zip')
+                        return {**result, 'verification': verified}
                     return verified
                 raise ValueError('Yedek işlemini seç.')
         if path == '/api/muzik-onizle':
