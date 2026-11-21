@@ -38,7 +38,7 @@ Meczup Sanat, kullanıcı tarafından yazılan şiir ve güftelerin, besteleme v
 ## Yeni ürünleşme olasılığı — kişiye göre şekillenen Atölye
 Meczup Atölye yalnızca kendi üretim süreçlerini yöneten bir araç değil, zamanla başka üreticilerin de kullanabileceği **ticari bir ürün** olabilir. Bu bir doğrulanmış pazar sonucu değildir. Kullanıcının tanımladığı deneyim: uygulamayı aç → adını taşıyan rehber düğmesi → kısa tanışma sohbeti → ihtiyaçların çıkarımı → oda taslağı → düzenle/sonraya bırak/onayla → kişisel Atölye. **Rehber aynı zamanda Meczup'un bütün koordinasyon görevlerini üstlenir.**
 
-**Kişisel 0.64'ü koru:** Mevcut Atölye sahibi için zorunlu tanışma değil, isteğe bağlı “Atölyemi Rehber ile gözden geçir” akışı. Önce var olan odalar ve eserlerin korunması, sonra sürümlü öneri ve açık kullanıcı onayı.
+**Kişisel Atölye sınırı, ADR-017:** Kişisel sürüm zaten kuruludur. Tanışma, ihtiyaçtan oda taslağı ve oda kurma kişisel kapsamda yer almaz. Mevcut Meczup kayıtlı eser, görev, hafıza, karar ve kullanıcının onayladığı çalışma ilkelerini kullanır. Yukarıdaki ilk tanışma/oda önerisi yalnız gelecekteki ticari ürün fikridir.
 
 [Esin kaynakları](urun/ESIN_KAYNAKLARI_2026-11-17.md) · [Ürün vizyonu](urun/TICARI_ATOLYE_VIZYONU.md) · [GEL-002 kişisel rehber](gelistirmeler/GEL-002-065-rehber-oda-taslagi.md) · [GEL-003 ticari pilot](gelistirmeler/GEL-003-ticari-karsilama-pilotu.md)
 

@@ -99,9 +99,11 @@
     "gel018_development": "docs/gelistirmeler/GEL-018-webm-yerel-izleme-zaman-kodlu-yorum-079.md",
     "gel018_release_candidate": "docs/surumler/0.79-test.1.md",
     "gel019_development": "docs/gelistirmeler/GEL-019-kurgu07-insan-srt-gercek-webm-kare-080.md",
-    "gel019_release_candidate": "docs/surumler/0.80-test.1.md"
+    "gel019_release_candidate": "docs/surumler/0.80-test.1.md",
+    "latest_comprehensive_audit": "docs/incelemeler/2026-11-21-kapsamli-proje-incelemesi.md",
+    "audit_development": "docs/gelistirmeler/GEL-021-kapsamli-inceleme-ve-meczup-akisi.md"
   },
-  "next_action": "İmzalı 0.81 adayında MatePad, telefon ve yaratıcı kabul oturumunu tamamla ve GEL-020 kaydına işle.",
+  "next_action": "GEL-021 incelemesindeki Meczup merkezli kısa Eşik pilotu önerisiyle geliştirme kapsamını netleştir. Mevcut imzalı 0.81 için MatePad, telefon ve yaratıcı kabul açık kalır.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,
@@ -408,5 +410,18 @@
     },
     "open_acceptance": "docs/gelistirmeler/GEL-019-kurgu07-insan-srt-gercek-webm-kare-080.md",
     "ci_built_source_commit": "6c57bef2c9fc828bc80cbd9614a474afda730138"
+  },
+  "latest_audit": {
+    "date": "2026-11-21",
+    "source_commit": "165158c4ab552d276dad83272658c1f5f2ff74ac",
+    "status": "source_audit_completed_development_proposed_not_implemented",
+    "python_rerun": "391/391 passed",
+    "javascript_syntax": "14 files passed",
+    "explicit_chat_command_node": "passed",
+    "project_memory_guard": "passed",
+    "browser_rerun": "10 scenarios blocked at Chromium startup by environment socket permission",
+    "android_rebuilt": false,
+    "physical_or_creative_acceptance_performed": false,
+    "evidence": "docs/incelemeler/kanitlar/audit-probes.json"
   }
 }

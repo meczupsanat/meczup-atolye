@@ -1,5 +1,9 @@
 # Meczup Atölye — her araç için tek başlangıç noktası
 
+## 21 Kasım 2026 · Güncel kapsamlı inceleme
+
+[GEL-021 raporu](incelemeler/2026-11-21-kapsamli-proje-incelemesi.md) amaçları, 0.81 kaynağını, ayrı dal fikirlerini, yeniden çalıştırılan testleri ve önerilen Meczup akışını birlikte değerlendirir. Yeni uygulama kodu veya yeni kabul edilmiş kapsam değildir. `main` 0.64 referansıdır, güncel 0.81 uygulama adayı [PR #42](https://github.com/meczupsanat/meczup-atolye/pull/42) üzerindedir. Yeni araca devrederken çalışılan dalı da belirt. Aşağıdaki tarihli eski sürüm notlarını güncel kabul sonucu sanma.
+
 **Bu dosya bir sürüme bağlı değildir.** Codex, Claude Code, ChatGPT, Gemini, bir geliştirici veya başka bir araç yalnızca bu GitHub deposuna erişerek işe başlayabilsin diye hazırlanmıştır.
 
 ## 60 saniyelik devir

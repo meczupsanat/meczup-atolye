@@ -1,5 +1,9 @@
 # Bağımsız geliştirme kayıtları
 
+## GEL-021 · 21 Kasım kapsamlı inceleme
+
+[Amaç, güncel kod, ayrı dal fikirleri ve doğru devam sırası](GEL-021-kapsamli-inceleme-ve-meczup-akisi.md). Kaynak incelemesi ve geliştirme önerisi, yeni uygulama sürümü değil.
+
 ## GEL-020 · Güncel entegrasyon
 
 [Birleşik üretim ve 0.64 veri geçişi](GEL-020-birlesik-uretim-ve-064-gecisi.md).

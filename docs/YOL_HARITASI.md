@@ -1,6 +1,10 @@
 # Güncel iş yönü ve sıradaki tek adım
 
-## 0.81 adayındaki sıradaki tek iş
+## 21 Kasım 2026 · Kapsamlı inceleme sonrası yön
+
+Kullanıcı artan elle işlem yükü üzerine amaç, güncel uygulama ve ayrı dallardaki fikirlerin birlikte incelenmesini istedi. [GEL-021 raporu](incelemeler/2026-11-21-kapsamli-proje-incelemesi.md) bu denetimin güncel sonucudur. Önerilen geliştirme yönü Eşik'in kısa bir hedefinde ortak hafıza/beceri bağlamı, sınırlı yürütücü, kalite ve günlük akışı bütünleştirmektir. Bu öneri henüz uygulanmadı. Mevcut 0.81 cihaz/telefon/yaratıcı kabulü açık kalır.
+
+## 0.81 entegrasyon adayının açık kabul işi
 
 İmzası ve sertifika eşleşmesi doğrulanan adayla [MatePad ve telefon kabul oturumunu](surumler/0.81-test.1.md)
 tamamla. Cihaz ve gerçek eser kanıtını [GEL-020 kaydına](gelistirmeler/GEL-020-birlesik-uretim-ve-064-gecisi.md) işle.
@@ -13,7 +17,7 @@ tamamla. Cihaz ve gerçek eser kanıtını [GEL-020 kaydına](gelistirmeler/GEL-
 - **Tek kod hedefi kişisel Meczup Atölye.** Ticari sürümün arayüzü, hizmeti, hesapları, reklâmı veya ödeme altyapısı şu aşamada **kodlanmayacak**.
 - Her kişisel geliştirmeden sonra ticari uyarlama olasılığı [etki günlüğüne](urun/TICARI_URUN_ETKI_GUNLUGU.md) işlenir. Ticari ürün için ancak daha sonra ayrı pazar/maliyet/hukuk/UX analizi ve kullanıcının açık kararıyla kodlama konuşulur.
 
-## Şu anda
+## 17 Kasım 2026 tarihsel kurulum referansı
 - **Kurulu ve kullanıcı tarafından açılmış:** `0.64-test.1`. MatePad'de eski eser/görev/dosyalar kullanıcıya göre korunuyor.
 - **Henüz tamamlanmadı:** gerçek uçtan uca özellik, telefon, yedek geri yükleme ve sanatsal/gerçek hesap kabulü.
 - **Sıradaki tek iş:** [GEL-001 — 0.64 gerçek cihaz ve eser kabulü](gelistirmeler/GEL-001-064-gercek-kabul.md). Kullanıcı yeni özel yedek alır, sonra gerçek Eşik ve telefon zinciri dener. Diğer modüller bir toplu oturumda.
