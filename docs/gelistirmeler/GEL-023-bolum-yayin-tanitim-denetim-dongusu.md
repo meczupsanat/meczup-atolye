@@ -77,6 +77,61 @@ Bağlantı kesildiğinde işler kaybolmamalı. İstek sonucu belirsizken aynı g
 
 435 Python testi bu açık maddelerin tamamlanma kanıtı sayılmaz. Teknik geliştirme, bağımlılık/hesap kurulumu ve fiziksel/yaratıcı kabul için ilgili kanıtlar geldikçe bu tablo güncellenir.
 
+## GEL-023-07 · Global ve çok dilli kanal/yayın düzeni
+
+**22 Kasım 2026 kullanıcı kararı** Meczup Sanat kanalları uluslararası izleyiciye ulaşacak şekilde kurgulanacak. Çok dilli altyazı öncelikli üretim yolu olacak. Uygun içerik ve platformda dublaj seçeneği sunulacak. Video açıklamaları ve ilgili yayın metinleri en az iki dilde hazırlanacak. Sosyal medya tanıtımları da aynı dil planını kullanacak.
+
+**Durum** Kabul edilmiş ürün gereksinimi ve geliştirme kapsamı. Çok dilli üretim/yükleme/ölçüm bağlantılarının tamamlandığı iddia edilmez. Türkçe–İngilizce başlangıç dil çifti uygulama planı için kullanılan değiştirilebilir varsayımdır. Kullanıcı ikinci dili henüz kesinleştirmedi. Hedef diller kanal ve bölüm bazında seçilebilmeli.
+
+### Kanal ve içerik düzeni
+
+- Kanal profili hedef ülkeleri/dilleri, özgün içerik dilini, yayın dillerini, marka üslubunu, saat dilimlerini ve seri yapısını tutmalı.
+- Kanal adı, hakkında alanı, seri/oynatma listesi açıklamaları, görsel kimliği ve bağlantılar uluslararası izleyicinin anlayacağı biçimde hazırlanmalı.
+- Başlangıç çalışma varsayımı mevcut markalar ve seriler altında çok dilli içeriktir. Dil başına ayrı kanal açma kararı henüz verilmedi.
+- Eserin kaynak metni ve özgün ses kaydı korunmalı. Çeviri ve dublaj, sürümlü türevler olarak aynı bölüme bağlanmalı.
+- Başlık, açıklama, kapak metni, arama ifadeleri ve tanıtım dilin anlamına ve hedef kitleye göre uyarlanmalı. Şiir, eser adı ve özel isimler için ortak terim/üslup belleği kullanılmalı.
+
+### Bölüm başına dil paketi
+
+| Çıktı | Gereksinim |
+| --- | --- |
+| Özgün döküm | Kaynak sesle doğrulanmış Türkçe metin, zaman kodu ve varsa konuşmacı ayrımı |
+| Altyazı | Kaynak dil ve seçilen hedef diller için ayrı sürümlü SRT/VTT; dil etiketi, kaynak sürümü/özeti ve kalite bulguları |
+| Çeviri denetimi | Anlam, şiirsel ton, özel adlar, kültürel bağlam, imla, satır kırımı, okunabilirlik ve zamanlamanın birlikte değerlendirilmesi |
+| Başlık/açıklama | En az iki dilde hazırlanmış metinler. Dil bazlı alan destekleniyorsa ilgili alanlara, ortak alan gerekiyorsa okunur dil bloklarıyla yerleştirme |
+| Kapak/küçük resim | Anlaşılır görsel ve hedef dile uygun kısa metin. Çok dil nedeniyle okunabilirlik kaybının denetlenmesi |
+| Sosyal medya | Hedef dilde paylaşım metni, kısa kesitte uygun dil altyazısı, bölüm bağlantısı ve dil/hesap/zaman eşlemesi |
+| Dublaj | Seçili içerikte ve istenen hedef dilde seçenek; ses/konuşmacı kaynağı ve kullanım izni, süre/kurgu uyumu, telaffuz, duygu ve ses dengesi incelemesi |
+| Paket manifesti | Her dil için kaynak sürümü, çıktı dosyası, hedef platform, kalite durumu, maliyet ve yükleme sonucu |
+
+Şarkılarda çeviri altyazısı önceliklidir. Konuşma dublajı, şarkının yeniden söylenmesi ve çevrilmiş güfte ayrı üretim kararlarıdır. Her eserin vokal ve yaratıcı tercihleri türev dosyada da görünür olmalı. Dublaj yöntemi ve ses seçimi bölümün üretim planında belirlenmeli.
+
+### Platforma teslim
+
+Her platform ve bağlı hesap için dil özellikleri güncel resmî belgeler ve gerçek hesap yetenekleriyle doğrulanmalı. Altyazı dosyası, yerelleştirilmiş başlık/açıklama ve seçilebilir ses izi için hem platform arayüzü hem programatik yükleme desteği ayrı kaydedilmeli.
+
+Desteklenen yolda seçilebilir dil/ses izleri kullanılmalı. Dosyaya gömülü altyazı veya ayrı dil sürümü gerektiğinde hedef dil ve çıktı açık seçilmeli. Dublaj seçeneği ancak ilgili ses izi/dil sürümü üretilmiş, denetlenmiş ve platformda kullanılabilir olduğu doğrulanmışsa gösterilmeli. Hazırlanan dil ile gerçekten yüklenen dil ayrı durumlarda izlenmeli. Elle yükleme gereken adım ve kanıtı aynı bölümde tutulmalı.
+
+### Odalar ve yayın kararı
+
+- Meczup bölümün hedef dillerini ve sınırlarını plana bağlar.
+- Yazı/çeviri uzmanlığı kaynak metin, çeviri, açıklama ve dil tutarlılığını hazırlar.
+- Müzik/ses uzmanlığı seçilen dublajı ve özgün sese uyumu denetler.
+- Görsel/Kurgu uzmanlığı altyazının kadrajda okunmasını, zamanlamayı ve platform kesitlerini değerlendirir.
+- Sosyal Medya platform ve dil paketlerini, Reklam/Pazarlama hedef kitle, yerel anlatım, tanıtım saatleri ve deneyleri hazırlar.
+- Analiz gerçek verinin izin verdiği ölçüde dil/ülke/platform performansını karşılaştırır. Veri sunulmayan kırılım açıkça belirtilir.
+- Meczup yayın önizlemesinde hesap, platform, dil, metin, altyazı, ses sürümü, saat ve tahmini toplam maliyeti birlikte gösterir. Mevcut kapsamın dışındaki yeni diller ve ek maliyetler yeni karar gerektirir.
+
+### Revizyon ve öğrenme
+
+Kaynak söz/döküm, kurgu veya süre değişince bağlı çeviri, altyazı ve dublaj yeniden değerlendirilmelidir. Güncelliğini yitirmiş bir dil paketi otomatik yayımlanmamalı. Bir dilin yükleme hatası diğer dilin başarılı durumunu silmemeli.
+
+Uluslararası görünürlük için dil/ülke bazında başlık, kapak, tanıtım ve yayın saati deneyleri planlanmalı. Gerçek erişim, izleme süresi, etkileşim ve maliyet verileri elverdiği ölçüde karşılaştırılmalı. Yeni dil ekleme kararı bu sonuçlar ve üretim maliyetiyle değerlendirilmelidir.
+
+### Tamamlanma kanıtı
+
+Eşik’in izinli bir kesitinde Türkçe ve seçilen ikinci dil için doğrulanmış altyazı, iki dilde başlık/açıklama ve sosyal medya paketi hazırlanmalı. En az bir desteklenen platformda doğru dil alanı/izinin gerçekten yüklenmesi ve izleyici tarafından açılabilmesi doğrulanmalı. Seçilen bir konuşma örneğinde dublaj yolu ayrıca denenmeli. Kaynak metin/zaman değişikliği, eksik dil, hatalı çeviri, yinelenen yükleme ve kısmi platform hataları sınanmalı. Çok dilli kod testleri, gerçek dil kalitesi ve hesapta görünürlük kanıtları aynı bölüm sürümünde kaydedilmeli.
+
 ## Geliştirme ve test sırası
 
 1. Mevcut bölüm/eser/iş yapısına olay ve bağımlılık bağlama, ilgili oda planı, sürüm geçersizleştirme.

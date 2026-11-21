@@ -8,6 +8,12 @@ Meczup Atölye'nin ekonomik bağımsızlık, zaman kazanma, eleştirel fikir sı
 ## Yaratıcı amaç
 Meczup Sanat, kullanıcı tarafından yazılan şiir ve güftelerin, besteleme ve ses çalışmalarının, sanatsal araştırmanın ve görsel hikâyelerin dinleyiciye ulaştığı üretim kimliğidir. Son ürünün yanında **ilk düşünceden son notaya geçen üretim kararlarını görünür kılmak** önemli bir amaçtır. Yapay zekâ veya haricî üretim aracı, eser sahibi ve yaratıcı seçimlerin yerini almış gibi sunulmaz; hangi işin kimin tarafından yapıldığı kayda bağlanır.
 
+## Global ve çok dilli yayın amacı
+
+22 Kasım 2026 kullanıcı kararıyla kanallar uluslararası izleyiciye yönelik kurgulanır. Çok dilli altyazı önceliklidir. Uygun içerik ve platformda dublaj seçeneği sunulur. Başlık, açıklama, kanal tanıtımı ve sosyal medya hazırlığı en az iki dilli yayın planına bağlanır. Özgün eser ve ses korunur; çeviri/dublaj sürümlü türevlerdir. Başlangıç planındaki Türkçe–İngilizce dil çifti değiştirilebilir varsayımdır. Hedef diller kullanıcı tarafından kesinleştirilir.
+
+[GEL-023-07](gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md) kanal düzenini, dil paketlerini, oda görevlerini ve gerçek kabul ölçütlerini kaydeder. Bu amaç, uygulanmış özelliklerin mevcut sürüm kanıtından ayrı izlenir.
+
 ## Birbirinden ayrı ancak ilişkili üretim hatları
 
 ### 1. Ses ve Yankı

@@ -1,5 +1,9 @@
 # Ticari Atölye — yalnız tasarım ve gelecek analizi için etki günlüğü
 
+## GEL-023-07 · Global ve çok dilli Meczup Sanat
+
+Kullanıcının kişisel kanalları için çok dilli altyazı, isteğe bağlı dublaj, en az iki dilli yayın metinleri ve uluslararası tanıtım gereksinimleri belgelendi. Ticari etkisi yok. Uygulama geliştirmesi ve hesap kabulü açık.
+
 ## GEL-023 · Kişisel eser yayın döngüsü incelemesi
 
 Meczup Sanat’ın Eşik bölümü üzerinden oda koordinasyonu, dosyaya dayalı denetim, kişisel hesaplardan yayın ve tanıtım açıkları belgelendi. Ticari etkisi yok. Bu kayıt inceleme ve geliştirme kapsamıdır.
