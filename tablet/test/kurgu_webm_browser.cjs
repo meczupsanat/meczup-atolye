@@ -36,7 +36,8 @@ finally:fx.doCleanups()
    readline.createInterface({input:proc.stdout}).once('line',line=>{clearTimeout(timer);resolve(JSON.parse(line));});
    proc.once('exit',code=>{clearTimeout(timer);reject(new Error('fixture exit '+code+' '+stderr));});
   });
-  browser=await chromium.launch({headless:true,args:['--no-sandbox','--autoplay-policy=no-user-gesture-required']});
+  const executablePath=process.env.MECZUP_CHROMIUM || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);
+  browser=await chromium.launch({executablePath,headless:true,args:['--no-sandbox','--autoplay-policy=no-user-gesture-required']});
   const page=await browser.newPage({viewport:{width:1280,height:900},acceptDownloads:true});
   page.setDefaultTimeout(25000);
   const errors=[];

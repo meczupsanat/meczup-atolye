@@ -1,6 +1,6 @@
 'use strict';
 // GEL-011: Plan creation is an explicit owner action. Conversation never creates jobs.
-async function showMeczupPlan(seed = '') {
+async function showMeczupPlan(seed = '', source = null, selectedWork = '') {
   if (isPhone) throw new Error('Çok odalı planı ana cihazda hazırla.');
   const library = await api('/api/eserler');
   const works = library.works.map(work => ({
@@ -16,6 +16,7 @@ async function showMeczupPlan(seed = '') {
     return;
   }
   const workPicker = studioSelect(works.map(work=>[work.id,work.title]));
+  if (source || selectedWork) workPicker.value = source?.work || selectedWork;
   const planTitle = studioControl('input',{maxLength:120,required:true,
       value:String(seed || '').split('\n')[0].slice(0,120)});
   const goal = studioControl('textarea',{rows:4,maxLength:2000,required:true,
@@ -76,7 +77,8 @@ async function showMeczupPlan(seed = '') {
     title:planTitle.value,
     goal:goal.value,
     request_id:requestId,
-    stages:[...rows.children].map(row=>row.readStep())
+    stages:[...rows.children].map(row=>row.readStep()),
+    ...(source && source.work === workPicker.value ? {selection_version:source.version} : {})
   });
   const showExisting = async() => {
     const record = await api(queryPath('/api/meczup-planlar',{work:workPicker.value}));
@@ -109,11 +111,15 @@ async function showMeczupPlan(seed = '') {
               const asset=stage.delivery.asset;
               part.append(element('p','Kaynak: '+asset.name+
                 ' · SHA-256: '+asset.sha256));
+              if (asset.local) part.append(studioButton('Teslim dosyasını indir',
+                () => downloadWorkAsset(asset.id,asset.name)));
             }
           }
           if(stage.review)part.append(element('p',
              'İnsan/bağımsız denetim: '+stage.review.reviewer+' · '+
              stage.review.verdict+' · '+stage.review.note));
+          for (const entry of stage.chain || []) part.append(element('p',
+            entry.sender+' → '+entry.recipient+(entry.version ? ' · v'+entry.version : '')));
           for(const note of stage.agent_notes) {
             part.append(element('p','Ajan çalışması · '+note.state+
               (note.excerpt?' · '+note.excerpt:' (ayrı teslim onayı gerekebilir)')));
@@ -121,7 +127,13 @@ async function showMeczupPlan(seed = '') {
           resultArea.append(part);
         }
       });
-      item.append(showReturn,resultArea);
+      const startGoal = studioButton('Onaylı planı üretim takibine bağla', async () => {
+        await api('/api/otonom-hedef', {work:saved.work, plan:saved.plan, action:'attach_plan',
+          confirm:true, duration_seconds:24 * 60 * 60});
+        const {assets} = await api(queryPath('/api/eser', {work:saved.work}));
+        await showCompany(works.find(work => work.id === saved.work), assets);
+      });
+      item.append(showReturn,startGoal,resultArea);
       historic.append(item);
     }
     panel.append(historic);
@@ -138,7 +150,7 @@ async function showMeczupPlan(seed = '') {
         {...payload,approval:draft.approval,confirmed:true});
       notify(result.replayed?'Bu plan zaten onaylanmış; yeniden iş açılmadı.':
         'Plan açıldı. İlk oda görevi hazır; sonraki oda teslim onayını bekleyecek.');
-      await showMeczupPlan();
+      await showMeczupPlan('', null, payload.work);
       const item=byId('open-meczup-plan');if(item)item.focus();
     });
     const list=element('div','','studio-list');

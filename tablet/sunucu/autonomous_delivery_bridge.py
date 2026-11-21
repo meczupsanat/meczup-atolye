@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 import autonomous_drafts
 import autonomous_draft_reviews
 import company_ops
+import durable_files
 import workspace_tools as studio
 
 
@@ -50,7 +51,7 @@ def prepare(db, goal, position, version):
             "next_action":"explicit_company_delivery"}
 
 
-def submit(db, goal, position, version, root, *, authorized=False):
+def submit(db, goal, position, version, root, *, authorized=False, expected=None):
     """Submit a short reviewed draft as a normal pending company delivery.
 
     Must be called only after an explicit user delivery action. This invokes
@@ -59,8 +60,10 @@ def submit(db, goal, position, version, root, *, authorized=False):
     if authorized is not True:
         raise ValueError("Explicit company delivery authorization required")
     preview=prepare(db,goal,position,version)
-    asset=None
-    target=None
+    if expected is not None:
+        if (expected.get('sha256'), expected.get('company_version')) != (preview['sha256'], preview['company_version']):
+            raise ValueError('Taslak veya teslim sürümü değişti. Önizlemeyi yeniden aç.')
+        preview['requires_asset'] = True
     db.execute("SAVEPOINT autonomous_delivery_submit")
     try:
         return _submit_prepared(db,preview,version,root)
@@ -88,6 +91,7 @@ def _submit_prepared(db,preview,version,root):
                 handle.write(preview["content"].encode("utf-8"))
                 handle.flush()
                 os.fsync(handle.fileno())
+            durable_files.sync_parent(target)
             db.execute("""INSERT INTO assets (id,work,name,size,url,created)
                 VALUES (?,?,?,?,NULL,?)""",(
                 asset,preview["work"],

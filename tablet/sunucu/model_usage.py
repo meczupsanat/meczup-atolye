@@ -71,13 +71,15 @@ def record(db, identity, work, subject, purpose, model, state, micros, note=''):
 
 
 @contextmanager
-def reserve(database, work, subject, purpose, model, maximum):
+def reserve(database, work, subject, purpose, model, maximum, *, required_cap=None):
     identity = studio.identifier()
     reason = ''
     with database() as db:
         db.execute('BEGIN IMMEDIATE')
         cap = budget(db, work)
-        if cap is not None:
+        if required_cap is not None and cap != required_cap:
+            reason = 'Onaylanan model bütçesi değişti. Yeniden önizle.'
+        elif cap is not None:
             spent, unknown = db.execute("""
                 SELECT COALESCE(SUM(micros),0), COUNT(*)-COUNT(micros)
                 FROM model_usage WHERE work=? AND state!='Bütçe bekliyor'

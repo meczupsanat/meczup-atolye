@@ -10,6 +10,7 @@ import json
 import re
 
 import company_ops
+import instruction_snippets
 import workspace_tools as studio
 
 
@@ -39,6 +40,9 @@ def initialize(db):
         );
         CREATE INDEX IF NOT EXISTS meczup_approved_plans_work
           ON meczup_approved_plans(work, created);
+        CREATE TABLE IF NOT EXISTS meczup_plan_sources (
+          plan TEXT PRIMARY KEY, selection_version INTEGER NOT NULL, parts TEXT NOT NULL
+        );
     """)
 
 
@@ -70,8 +74,19 @@ def prepare(db, data):
                        'brief':brief,'review_criteria':criteria,'due':''})
     if len({s['room'] for s in stages}) < 2:
         raise ValueError('Çok odalı planda en az iki farklı oda seç.')
-    return {'request_id':request_id,'work':work, 'title':title,
+    plan = {'request_id':request_id,'work':work, 'title':title,
             'goal':goal,'allowed_rooms':allowed,'stages':stages}
+    if 'selection_version' in data:
+        saved = db.execute(
+            'SELECT s.selection_version,s.parts FROM meczup_plan_sources s '
+            'JOIN meczup_approved_plans p ON p.plan=s.plan WHERE p.request_id=? AND p.work=?',
+            (request_id, work)).fetchone()
+        source = ({'version': saved[0], 'parts': json.loads(saved[1])} if saved
+                  else instruction_snippets.snapshot(db, work, 'meczup'))
+        if type(data['selection_version']) is not int or source['version'] != data['selection_version'] or not source['parts']:
+            raise ValueError('Talimat seçimi değişti. Sohbetten yeniden derle ve planı önizle.')
+        plan['instruction_source'] = source
+    return plan
 
 
 def digest(plan):
@@ -88,6 +103,7 @@ def preview(db, data, secret):
     return {'request_id':plan['request_id'],'work':plan['work'],
             'title':plan['title'],'goal':plan['goal'],
             'stages':plan['stages'],'count':len(plan['stages']),
+            'instruction_source':plan.get('instruction_source'),
             'approval':signature(secret,plan),'notice':NOTICE,
             'fee':'Bu plan önizlemesi ve ilk ekip işi oluşturma işlemi yereldir; API kredisi harcamaz.'}
 
@@ -111,17 +127,11 @@ def approve(db, data, secret):
     # The old workflow system already owns manual delivery, independent review,
     # approval and creating the next room's job. Reuse it rather than bypass it.
     created = company_ops.create_workflow(db, {
-        'work':plan['work'],'title':plan['title'],'stages':plan['stages']})
-    saved = db.execute('SELECT stages FROM company_workflows WHERE id=?',
-                       (created['plan'],)).fetchone()
-    stages = json.loads(saved['stages'])
-    for step in stages:
-        step.update({'route':'meczup','explicit_room':True,
-                     'origin':'Meczup · kullanıcı onaylı çok odalı plan'})
-    db.execute('UPDATE company_workflows SET stages=? WHERE id=?',
-               (json.dumps(stages,ensure_ascii=False),created['plan']))
-    db.execute("UPDATE company_assignments SET route='meczup',origin=? WHERE job=?",
-               ('Meczup · kullanıcı onaylı çok odalı plan', created['id']))
+        'work':plan['work'],'title':plan['title'],'stages':plan['stages']}, meczup=True)
+    source = plan.get('instruction_source')
+    if source:
+        db.execute('INSERT INTO meczup_plan_sources VALUES (?,?,?)',
+                   (created['plan'], source['version'], json.dumps(source['parts'], ensure_ascii=False)))
     company_ops.event(db,plan['work'],created['plan'],'Meczup planı onaylandı',
                       'Odalar kullanıcı tarafından seçildi; yalnız ilk iş açıldı.')
     db.execute('INSERT INTO meczup_approved_plans VALUES(?,?,?,?,?,?,?)',

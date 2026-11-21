@@ -1,5 +1,9 @@
 # Bağımsız geliştirme kayıtları
 
+## GEL-020 · Güncel entegrasyon
+
+[Birleşik üretim ve 0.64 veri geçişi](GEL-020-birlesik-uretim-ve-064-gecisi.md).
+
 Bu klasör her geliştirme/arıza için **birbirinden ayrılabilen, Codex'e tek başına aktarılabilir** teknik dosyalar tutar. Bu klasördeki bir fikir veya planın bulunması **koda uygulanmış** olduğu anlamına gelmez.
 
 ## Kimlik ve adlandırma

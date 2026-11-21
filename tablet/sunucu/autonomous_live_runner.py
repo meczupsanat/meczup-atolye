@@ -13,7 +13,7 @@ import autonomous_work_leases
 
 
 def run_once(database, holder, model_call, *, authorized=False, seconds=300,
-             model=None, target_goal=None, min_chars=1, required_phrases=()):
+             model=None, target_goal=None, min_chars=1, required_phrases=(), approved_context=None):
     if authorized is not True:
         raise ValueError("Explicit authorization required for each paid model call")
     if not callable(model_call) or not callable(database):
@@ -42,6 +42,9 @@ def run_once(database, holder, model_call, *, authorized=False, seconds=300,
             for candidate in autonomous_dispatch_queue.candidates(db,limit=100,goal=target_goal):
                 if candidate["goal"]!=target_goal:
                     continue
+                if approved_context and (candidate['job'], candidate['position']) != (
+                        approved_context['job'], approved_context['position']):
+                    continue
                 try:
                     lease=autonomous_work_leases.claim(
                         db,candidate["goal"],candidate["position"],holder,seconds=seconds)
@@ -65,6 +68,8 @@ def run_once(database, holder, model_call, *, authorized=False, seconds=300,
             if row[2] != "Açık":
                 return {"kind":"not_draftable","goal":goal,"position":position}
             previous=autonomous_draft_reviews.latest(db,goal,position)
+            if approved_context and previous != approved_context['previous']:
+                raise ValueError('Taslak sürümü değişti. Yeniden önizle.')
             rules={"min_chars":min_chars,"required_phrases":phrases}
             if previous["kind"]=="reviewed" and previous["rules"]==rules:
                 if previous["passed"]:
@@ -86,6 +91,12 @@ def run_once(database, holder, model_call, *, authorized=False, seconds=300,
                       and not previous["passed"] else None)
             prompt=autonomous_model_bridge.prompt(db,job,feedback=feedback)
             work=row[1]
+            if approved_context:
+                import model_usage
+                import workspace_tools as studio
+                studio.scope(db, {**job, 'work':work})
+                if prompt != approved_context['prompt'] or model_usage.budget(db, work) != approved_context['budget_micros']:
+                    raise ValueError('Model bağlamı veya bütçe değişti. Yeniden önizle.')
         # No SQLite transaction is held during this metered network call.
         content=model_call(model,prompt,work,item["job"])
         with database() as db:

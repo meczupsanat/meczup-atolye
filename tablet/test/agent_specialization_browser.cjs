@@ -93,7 +93,7 @@ finally: fixture.doCleanups()
     assert.equal((await api('/api/atolye')).tasks.length,0);
     await page.getByRole('button',{name:'Meczup’a gönder',exact:true}).click();
     await page.getByRole('button',{name:'Bu bağlamla görevi aç',exact:true}).click();
-    await page.getByText('Meczup görevi aldı.',{exact:true}).waitFor();
+    await page.getByText('Görev doğrudan ajana iletildi.',{exact:true}).waitFor();
     const direct=(await api('/api/atolye')).tasks[0].contexts[0];
     assert.equal(direct.method.version,2);
     assert.equal(direct.effective_rules.find(r=>r.topic==='opening').note,'Yeni onaylanan Eşik açılışı.');
@@ -104,7 +104,7 @@ finally: fixture.doCleanups()
     assert.deepEqual(general.effective_rules,direct.effective_rules);
     await compose(info.other);
     await page.getByRole('button',{name:'Bu bağlamla görevi aç',exact:true}).click();
-    await page.getByText('Meczup görevi aldı.',{exact:true}).waitFor();
+    await page.getByText('Görev doğrudan ajana iletildi.',{exact:true}).waitFor();
     const other=(await api('/api/atolye')).tasks[0].contexts[0];
     assert.deepEqual(other.effective_rules.map(r=>r.topic),['subtitles']);
     assert.deepEqual(errors,[]);

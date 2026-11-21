@@ -14,7 +14,7 @@ const {chromium} = require('playwright');
   try {
     const page = await browser.newPage();
     const errors = [];
-    page.on('pageerror', error => errors.push(error.message));
+    page.on('pageerror', error => errors.push(error.stack || error.message));
     await page.setContent('<button id="phone-publication" hidden></button><main></main><p id="notice"></p>');
     await page.addScriptTag({content: `
       const rooms = {}, isPhone = true;
@@ -153,6 +153,7 @@ const {chromium} = require('playwright');
         <select id="mode"><option value="gemini">Gemini</option></select>
         <label><input id="consent" type="checkbox" checked>Onay</label>
         <div id="consent-area"></div><select id="task-work"><option value="work">Eşik</option></select>
+        <section id="task-skills" hidden><div id="task-skill-items"></div></section>
         <button type="submit">Talimatı gönder</button></form>`;
       api = async (url, body) => {
         requests.push({url, body});

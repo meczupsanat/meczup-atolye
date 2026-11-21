@@ -8,6 +8,7 @@ import hashlib
 import json
 
 import workspace_tools as studio
+import job_chain
 
 FINAL = ('Onaylandı', 'Devredildi')
 ACTIVE = ('Açık', 'Düzeltme istendi')
@@ -34,6 +35,8 @@ def stage_status(db, plan_id, index, stage):
             'job':job['id'],'state':job['state'],
             'route':job['route'] or 'unknown','origin':job['origin'] or '',
             'next_action':''}
+    result['chain'] = [{key: entry[key] for key in ('sender','recipient','kind','version')}
+                       for entry in job_chain.history(db, job['id'])]
     delivered=db.execute("""SELECT * FROM company_deliveries WHERE job=?
         ORDER BY version DESC LIMIT 1""",(job['id'],)).fetchone()
     if delivered:

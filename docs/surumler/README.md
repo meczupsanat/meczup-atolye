@@ -1,5 +1,7 @@
 # Sürüm geçmişi — tarihsel, geri alınamaz kayıt düzeni
 
+- [0.81-test.1 · birleşik Meczup üretimi](0.81-test.1.md)
+
 Bu klasör **her kaynak/cihaz sürümüne ait doğrulanabilir geçmişi** saklar. Bir öncekinin üzerine yazılmaz. Her kayıt bir sürümün teknik kaynak ve gerçek kabul kanıtını birlikte taşır.
 
 ## Şu anda

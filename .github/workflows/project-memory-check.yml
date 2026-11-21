@@ -35,6 +35,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Set up Python 3.12
         uses: actions/setup-python@v5
         with:
@@ -46,6 +48,10 @@ jobs:
         env:
           PYTHONPATH: sunucu:test
         run: python3 -m unittest discover -s test -v
+      - name: Upgrade fixture written by the installed 0.64 source
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/meczup-064" 0ceb0d018fae18cf555b9bcf6f79beab583ce8c6
+          python3 tablet/test/migrate_064.py "$RUNNER_TEMP/meczup-064"
       - name: JavaScript source syntax (no browser/network)
         run: |
           node --check tablet/sunucu/web/calisma.js
@@ -58,3 +64,4 @@ jobs:
           node --check tablet/sunucu/web/kurgu-review.js
           node --check tablet/sunucu/web/kurgu-captions.js
           node --check tablet/sunucu/web/project-center.js
+          node tablet/test/test_meczup_commands.js

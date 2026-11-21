@@ -2,6 +2,37 @@
 // GEL-006: Free personal Meczup conversation. Never POST a task from this module.
 let meczupChatDraft = '';
 
+// An explicit affirmative phrase opens a DRAFT, never a task or paid call.
+function meczupExplicitTaskCommand(value) {
+  const message = String(value || '').trim().toLocaleLowerCase('tr-TR')
+    .replace(/\s+/g,' ').replace(/[.!?…]+$/u,'').trim();
+  const subject = '(?:bunu|bu konuşmayı|konuştuklarımızı|konuştuğumuz konuyu|' +
+    'konuşup kararlaştırdığımız şeyi|kararlaştırdığımızı|kararlaştırdığımız şeyi|' +
+    'anlaştığımız konuyu|üzerinde anlaştığımız konuyu)';
+  const asTask = new RegExp('^' + subject +
+    '\\s+(?:bir\\s+)?(?:talimat|görev)\\s+olarak\\s+(?:al|kaydet|hazırla)$','u');
+  const convert = new RegExp('^' + subject +
+    '\\s+(?:göreve|talimata)\\s+(?:dönüştür|çevir)$','u');
+  return asTask.test(message) || convert.test(message) ||
+    /^bu konuşmadan\s+(?:bir\s+)?(?:talimat|görev)\s+(?:çıkar|hazırla)$/u.test(message);
+}
+
+function meczupConversationTaskDraft(turns) {
+  if (!Array.isArray(turns) || !turns.length) {
+    throw new Error('Önce Meczup’la konuş veya doğrudan yeni talimat ver.');
+  }
+  const excerpt = turns.slice(-6).map(turn =>
+    'Sen: ' + String(turn.message || '').slice(0,1400) +
+    '\nMeczup: ' + String(turn.answer || '').slice(0,1400)).join('\n\n');
+  return ('Meczup ile kararlaştırılan görev taslağı. Kapsamı, eseri ve ilgili odayı ' +
+    'göndermeden önce düzenle. Bu geçmiş henüz bir görev değildir.\n\n' +
+    excerpt.slice(-3700)).slice(0,4000);
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = {meczupExplicitTaskCommand, meczupConversationTaskDraft};
+}
+
 function meczupTaskDraft(text) {
   const chosen = String(text || '').trim().slice(0, 4000);
   if (!chosen) throw new Error('Talimatlaştırılacak metni veya cümleyi seç.');
@@ -34,24 +65,60 @@ async function showMeczupChat(seed = '') {
   transcript.setAttribute('role','log');
   transcript.setAttribute('aria-label','Meczup sohbet geçmişi');
   transcript.tabIndex = 0;
+  const selectedParts = [];
+  const basket = element('section', '', 'studio-list');
+  const basketItems = element('div', '', 'studio-list');
+  const drawBasket = () => {
+    basketItems.replaceChildren();
+    selectedParts.forEach((part, index) => {
+      const row = element('div', '', 'studio-record');
+      row.append(element('p', part.text), studioButton('Parçayı çıkar', () => {
+        selectedParts.splice(index, 1);
+        drawBasket();
+      }));
+      basketItems.append(row);
+    });
+  };
 
-  const renderTurn = (label, content, mode) => {
+  const renderTurn = (label, content, turn, side) => {
     const card = element('article','', 'meczup-dialogue-turn');
     const header=element('strong',label,'meczup-dialogue-label');
     const body=element('p',content,'meczup-dialogue-text');
     body.style.whiteSpace = 'pre-wrap';
     const turnToTask=studioButton('Bu metinden talimat taslağı hazırla',() =>
       meczupTaskDraft(chosenTextFrom(body,content)));
-    card.append(header,body,turnToTask);
+    const select = studioButton('Talimat derleyicisine ekle', () => {
+      const text = chosenTextFrom(body, content);
+      if (!text || selectedParts.some(part => part.turn === turn && part.side === side && part.text === text)) return;
+      if (selectedParts.length >= 16) throw new Error('En fazla 16 parça seç.');
+      selectedParts.push({turn, side, text});
+      drawBasket();
+    });
+    card.append(header,body,turnToTask,select);
     transcript.append(card);
     return card;
   };
   if (!state.turns.length) transcript.append(element('p','Henüz sohbet yok. İstersen “merhaba” diye başlayabilirsin.'));
   for (const turn of state.turns) {
-    renderTurn('Sen',turn.message);
-    renderTurn('Meczup'+(turn.mode==='local'?' · yerel kayıt':''),turn.answer);
+    renderTurn('Sen',turn.message,turn.id,'message');
+    renderTurn('Meczup'+(turn.mode==='local'?' · yerel kayıt':''),turn.answer,turn.id,'answer');
   }
   panel.append(transcript);
+  const library = await api('/api/eserler');
+  const work = studioSelect(library.works.filter(item => item.rooms.length >= 2).map(item => [item.id, item.title]));
+  if (work.options.length) {
+    basket.append(element('h3', 'Seçilen sohbet parçalarından plan'),
+      studioField('Talimatın eseri', work), basketItems,
+      studioButton('Seçilen parçaları derle ve planı aç', async () => {
+        const target = work.value;
+        const previous = await api(queryPath('/api/talimat-parcalari', {work:target, conversation:'meczup'}));
+        const compiled = await api('/api/meczup-talimat-derle', {
+          work:target, parts:selectedParts, expected_version:previous.version
+        });
+        await showMeczupPlan(compiled.brief, {work:target, version:compiled.version});
+      }));
+    panel.append(basket);
+  }
   const checkRequest=async requestId=>{
     const result=await api(queryPath('/api/meczup-sohbet-durum',{request_id:requestId}));
     if(result.status==='done') {
@@ -139,6 +206,11 @@ async function showMeczupChat(seed = '') {
   const send=studioForm('Meczup’a sohbet mesajı gönder',async()=>{
     const typed=message.value.trim();
     if(!typed)return;
+    if (meczupExplicitTaskCommand(typed)) {
+      meczupTaskDraft(meczupConversationTaskDraft(state.turns));
+      notify('Düzenlenebilir talimat taslağı açıldı.');
+      return;
+    }
     meczupChatDraft=typed;
     const chosen=chosenPlan();
     if(includePlan.checked&&!chosen)

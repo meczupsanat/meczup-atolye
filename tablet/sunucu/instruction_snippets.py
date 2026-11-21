@@ -1,4 +1,5 @@
 """Server-owned draft snippets; never creates tasks automatically."""
+import workspace_tools as studio
 
 
 def initialize(db):
@@ -25,6 +26,37 @@ def version(db, work, conversation):
 
 def snapshot(db, work, conversation):
     return {"parts": read(db, work, conversation), "version": version(db, work, conversation)}
+
+
+def compile_meczup(db, work, data):
+    """Resolve excerpts against recorded turns before saving the selection."""
+    studio.work_row(db, work)
+    parts = data.get('parts')
+    if not isinstance(parts, list) or not 1 <= len(parts) <= 16:
+        raise ValueError('Sohbetten 1–16 parça seç.')
+    selected = []
+    for part in parts:
+        turn = studio.field(part, 'turn', 32) if isinstance(part, dict) else ''
+        side = part.get('side') if turn else None
+        if side not in ('message', 'answer'):
+            raise ValueError('Sohbet parçasının kaynağı geçersiz.')
+        excerpt = studio.field(part, 'text', 4000)
+        row = db.execute('SELECT message,answer FROM meczup_conversation WHERE id=?', (turn,)).fetchone()
+        if not row or excerpt not in row[0 if side == 'message' else 1]:
+            raise ValueError('Seçilen metin kayıtlı sohbet mesajında bulunamadı.')
+        item = {'id': turn + ':' + side, 'speaker': 'Sen' if side == 'message' else 'Meczup', 'text': excerpt}
+        if item in selected:
+            raise ValueError('Aynı sohbet parçasını bir kez seç.')
+        selected.append(item)
+    brief = '\n\n'.join(part['speaker'] + ': ' + part['text'] for part in selected)
+    if len(brief) > 2000:
+        raise ValueError('Birleşik talimat 2000 karakteri geçiyor. Daha kısa kesitler seç.')
+    revision = data.get('expected_version')
+    if type(revision) is not int:
+        raise ValueError('Talimat sürümünü yeniden aç.')
+    current = snapshot(db, work, 'meczup')
+    saved = current if current['parts'] == selected else save(db, work, 'meczup', selected, revision)
+    return {**saved, 'brief': brief}
 
 
 def save(db, work, conversation, parts, expected_version=None):

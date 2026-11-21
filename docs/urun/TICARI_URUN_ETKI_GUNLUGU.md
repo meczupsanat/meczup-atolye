@@ -1,5 +1,11 @@
 # Ticari Atölye — yalnız tasarım ve gelecek analizi için etki günlüğü
 
+## GEL-020 · 0.81 birleşik kişisel üretim
+
+Yerel sohbet seçimi, onaylı ekip planı ve üretim takibinin aynı kayıtlara
+bağlanması kişisel Atölye içindir. Ticari uyarlamada onay ve teslim izi bir
+tasarım fikri olarak değerlendirilebilir. Ticari kod etkisi yok.
+
 **Sahibi:** Meczup Sanat / Meczup Atölye vizyonu  
 **Durum:** **YALNIZ BELGELENDİRME. TİCARİ KODLAMA/DAĞITIM YOK.**  
 **Karar tarihi:** 17 Kasım 2026

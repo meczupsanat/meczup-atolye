@@ -161,7 +161,7 @@ def make_job(db, data, parent=None, parent_version=None):
     return identity
 
 
-def create_workflow(db, data):
+def create_workflow(db, data, *, meczup=False):
     work = studio.field(data, 'work', 32)
     title = studio.field(data, 'title', 120)
     stages = data.get('stages')
@@ -178,6 +178,9 @@ def create_workflow(db, data):
         normalized.append({'room':room, 'agent':agent, 'title':studio.field(stage, 'title', 120),
                            'brief':studio.field(stage, 'brief', 3000), 'due':due,
                            'review_criteria':studio.field(stage, 'review_criteria', 1200, False)})
+        if meczup:
+            normalized[-1].update(route='meczup', explicit_room=True,
+                                  origin='Meczup · kullanıcı onaylı çok odalı plan')
     plan = studio.identifier()
     db.execute('INSERT INTO company_workflows VALUES (?,?,?,?)',
                (plan, work, title, json.dumps(normalized, ensure_ascii=False)))
@@ -300,8 +303,11 @@ def delivery_action(db, data, root):
         delivery_lineage.inherit(db,new_child,identity,version,data,root)
     event(db, work, identity, state, event_note)
     if action == 'approve' and state in ('Onaylandı', 'Devredildi'):
+        if not job_chain.history(db, identity):
+            # A job from an older database never recorded dispatch receipts.
+            job_chain.recover_assignment(db, job)
         job_chain.report(db, identity, room=job['room'], agent=job['agent'],
-                         note=current['note'], approved=True)
+                         note=current['note'], approved=True, version=version)
     return {'id': identity, 'version': version}
 
 
