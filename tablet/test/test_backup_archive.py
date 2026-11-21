@@ -10,7 +10,7 @@ from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'sunucu'))
 import atolye
-from backup_archive import export_archive, import_archive, stage_archive
+from backup_archive import export_archive, import_archive, inspect_archive, stage_archive
 
 
 class TransferTest(unittest.TestCase):
@@ -58,6 +58,18 @@ class TransferTest(unittest.TestCase):
             self.assertEqual((restored / 'eser-dosyalari' / identity).read_bytes(), b'private')
             with self.assertRaises(ValueError):
                 stage_archive(target, android_archive)
+
+    def test_inspection_rejects_oversize_legacy_envelope_before_decryption(self):
+        from archive_crypto import MAGIC
+        from unittest.mock import patch
+        with TemporaryDirectory() as temp:
+            path = Path(temp) / 'oversized.backup'
+            with path.open('wb') as stream:
+                stream.write(MAGIC)
+                stream.truncate(129 * 1024 * 1024)
+            with patch('archive_crypto.decrypt', side_effect=AssertionError('unexpected decryption')):
+                with self.assertRaisesRegex(ValueError, 'boyut sınırı'):
+                    inspect_archive(path, password='example-password')
 
     def test_invalid_snapshot_is_never_installed(self):
         with TemporaryDirectory() as temp:
