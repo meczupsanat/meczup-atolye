@@ -45,7 +45,9 @@ yerel ve CI kurulumlarıyla uyumlu hale getirildi. Zamanlama testleri panel
 değişimini ve ses aramasının tamamlanmasını bekler.
 
 İnceleme [taslak PR #42](https://github.com/meczupsanat/meczup-atolye/pull/42)
-üzerinde yürütülür. Yeni adayın imza, cihaz ve yaratıcı kabulü açıktır.
+üzerinde yürütülür. İmzalı adayın v2/v3 imzası ve beklenen sertifika eşleşmesi
+[sürüm kaydında](../surumler/0.81-test.1.md) doğrulandı. Cihaz, telefon ve
+yaratıcı kabul bekliyor.
 
 ## Bir sonraki tek iş
 

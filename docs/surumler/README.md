@@ -3,7 +3,7 @@
 Bu klasör **her kaynak/cihaz sürümüne ait doğrulanabilir geçmişi** saklar. Bir öncekinin üzerine yazılmaz. Her kayıt bir sürümün teknik kaynak ve gerçek kabul kanıtını birlikte taşır.
 
 ## Şu anda
-- **0.81-test.1 entegrasyon adayı:** [Birleşik Meczup üretimi ve 0.64 veri geçişi](0.81-test.1.md). İmzasız aday ve otomatik kanıt hazır. Fiziksel ve yaratıcı kabul bekliyor.
+- **0.81-test.1 imzalı entegrasyon adayı:** [Birleşik Meczup üretimi ve 0.64 veri geçişi](0.81-test.1.md). İmza ve sertifika eşleşmesi doğrulandı. MatePad, telefon ve yaratıcı kabul bekliyor.
 - **0.80-test.1 kaynak adayı:** [KURGU-07, insanın son üç konuşmacılı kaba kurguya zamanladığı SRT metnini gerçekten WebM karelerine çizme](0.80-test.1.md). İnsan kaynak onayı, tam SRT SHA kaydı; gerçek cihaz/Codex/kurulum hâlâ ayrı.
 - **0.79-test.1 kaynak adayı:** [KURGU-06, kaydedilmiş WebM'yi gerçek oynatıcıda izleme, zaman kodlu SHA yorumu ve isteğe bağlı Kurgu oda işi](0.79-test.1.md). İnsan kabulü değildir; CI, Codex ve MatePad ayrı.
 - **0.78-test.1 kaynak adayı:** [KURGU-05, gerçek WebM videoyu onaylı WAV/üç konuşmacı kaynak kanıtıyla yerel esere bağlama](0.78-test.1.md). Yükleme ayrı, bağlama ayrıca onaylı; insan incelemesi, CI ve gerçek MatePad kabulü açık.

@@ -2,8 +2,8 @@
 
 ## 0.81 adayındaki sıradaki tek iş
 
-Özgün sertifikayla aday imzalandığında [MatePad kabul oturumunu](surumler/0.81-test.1.md)
-tamamla ve cihaz ile gerçek eser kanıtını [GEL-020 kaydına](gelistirmeler/GEL-020-birlesik-uretim-ve-064-gecisi.md) işle.
+İmzası ve sertifika eşleşmesi doğrulanan adayla [MatePad ve telefon kabul oturumunu](surumler/0.81-test.1.md)
+tamamla. Cihaz ve gerçek eser kanıtını [GEL-020 kaydına](gelistirmeler/GEL-020-birlesik-uretim-ve-064-gecisi.md) işle.
 Önceki sürüm maddeleri tarihsel kabul bağlamıdır.
 
 **Bu bir yaşayan belgedir; yeni sürümde güncellenir.** Geçerli sürümün kesin adı ve testi için `../project-state.json` (depo kökü) ve [sürüm kaydına](surumler/README.md) bak.

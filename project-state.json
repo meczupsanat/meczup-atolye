@@ -8,14 +8,22 @@
     "version": "0.81-test.1",
     "version_code": 81,
     "application_id": "sanat.meczup.atolye",
-    "status": "unsigned_candidate",
-    "acceptance_level": "combined_source_candidate_pending_device_and_creative_acceptance",
+    "status": "signed_candidate",
+    "acceptance_level": "signature_verified_pending_matepad_phone_and_creative_acceptance",
     "base_source_commit": "4a8fad0be57b1c236d86edb184b0c3dd14d57f1d",
-    "source_application_commit": null,
+    "source_application_commit": "23149e74fb98a99987867786512eaab4bda6a141",
     "release_record": "docs/surumler/0.81-test.1.md",
     "open_acceptance": "docs/gelistirmeler/GEL-020-birlesik-uretim-ve-064-gecisi.md",
     "signed_package": {
-      "sha256": null,
+      "filename": "Meczup_0.81-test.1_release-signed.apk",
+      "size": 42368947,
+      "sha256": "9966a8d13518412274da370ac0190459a623b6ffb20d755cc6e7975b98b25f3d",
+      "certificate_sha256": "d21fa92de8bf719fa9337bdcd92f1fc4acc66e03d01640918256b51973dfa29d",
+      "signature_schemes_verified": [
+        "v2",
+        "v3"
+      ],
+      "signers": 1,
       "stored_in_repository": false
     },
     "user_device_acceptance": {
@@ -35,7 +43,8 @@
       "chromium": "10/10 local",
       "legacy_064_upgrade": "passed with actual old source and synthetic data",
       "android_release": "passed unsigned",
-      "physical_and_creative": "pending"
+      "physical_and_creative": "pending",
+      "android_signing": "passed v2/v3 and expected certificate, package and version verified"
     }
   },
   "pointers": {
@@ -92,7 +101,7 @@
     "gel019_development": "docs/gelistirmeler/GEL-019-kurgu07-insan-srt-gercek-webm-kare-080.md",
     "gel019_release_candidate": "docs/surumler/0.80-test.1.md"
   },
-  "next_action": "Aynı sertifikayla imzalanmış 0.81 için tek MatePad ve yaratıcı kabul oturumunu tamamla ve GEL-020 kaydına işle.",
+  "next_action": "İmzalı 0.81 adayında MatePad, telefon ve yaratıcı kabul oturumunu tamamla ve GEL-020 kaydına işle.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,
