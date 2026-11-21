@@ -1,5 +1,9 @@
 # Ticari Atölye — yalnız tasarım ve gelecek analizi için etki günlüğü
 
+## GEL-023 · Kişisel eser yayın döngüsü incelemesi
+
+Meczup Sanat’ın Eşik bölümü üzerinden oda koordinasyonu, dosyaya dayalı denetim, kişisel hesaplardan yayın ve tanıtım açıkları belgelendi. Ticari etkisi yok. Bu kayıt inceleme ve geliştirme kapsamıdır.
+
 ## GEL-022 · Kişisel toplu tamamlama
 
 Kullanıcı ticari Atölye'nin karıştırılmamasını açıkça istedi. Bu değişiklik yalnız mevcut kişisel Atölye'nin hafıza, araç yürütme, medya, devir ve günlük kullanımını kapsar. Ticari etkisi yok; ticari hesap, ödeme, reklam, onboarding veya SaaS kodu eklenmedi.

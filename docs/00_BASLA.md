@@ -1,5 +1,9 @@
 # Meczup Atölye — her araç için tek başlangıç noktası
 
+## 22 Kasım 2026 · Açık kişisel yayın döngüsü
+
+[Eşik bölümünün çok odalı denetim, yayın, tanıtım ve öğrenme döngüsü](gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md) kullanıcı örneğiyle incelendi. 0.82 imzalı adayın testleri başarılı. Tam yayın döngüsünün eksik bağlantıları GEL-023’te kayıtlı ve geliştirme bekliyor.
+
 ## 21 Kasım 2026 · Aktif çalışma: kişisel 0.82 toplu tamamlama
 
 Kullanıcı **ilk sürümden beri kaydedilen kişisel açık işlerin ticari Atölye hariç kodlanmasını ve en sonda toplu test edilmesini** onayladı. Güncel dal `feature/GEL-022-kisisel-atolye-082`, [GEL-022](gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md) ve [kapsam eşlemesi](gelistirmeler/GEL-022-kapsam-esleme.md) başlangıç noktasıdır. 0.82 imzalandı. [Sürüm kaydında](surumler/0.82-test.1.md) doğrulanmış paket, test sonuçları ve sıradaki MatePad/telefon kabulü var. Aşağıdaki 0.81 ve daha eski notlar tarihseldir; aktif talimatın yerine geçmez. Yeni sohbette kullanıcıya geçmişi yeniden anlattırma.

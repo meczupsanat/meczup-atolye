@@ -1,5 +1,9 @@
 # Bağımsız geliştirme kayıtları
 
+## GEL-023 · Bölümden yayına, tanıtıma ve öğrenmeye
+
+[Eşik yayın döngüsü incelemesi](GEL-023-bolum-yayin-tanitim-denetim-dongusu.md). 22 Kasım 2026 kullanıcı senaryosuyla, 0.82’de eksik kalan oda koordinasyonu, gerçek video denetimi ve yayın/tanıtım bağlantıları kaynakta doğrulandı. Durum inceleme ve geliştirme kapsamı, kodlama bekliyor.
+
 ## GEL-022 · Aktif kişisel toplu geliştirme
 
 [Kapsam ve devam kaydı](GEL-022-kisisel-atolye-toplu-tamamlama.md) · [ilk sürümden güncel koda eşleme](GEL-022-kapsam-esleme.md). Ticari Atölye hariç, ayrı 0.82 dalı. Test ve imza durumunu güncel sürüm kaydından oku.

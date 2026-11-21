@@ -96,9 +96,10 @@
     "latest_comprehensive_audit": "docs/incelemeler/2026-11-21-kapsamli-proje-incelemesi.md",
     "audit_development": "docs/gelistirmeler/GEL-021-kapsamli-inceleme-ve-meczup-akisi.md",
     "active_development": "docs/gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md",
-    "personal_coverage": "docs/gelistirmeler/GEL-022-kapsam-esleme.md"
+    "personal_coverage": "docs/gelistirmeler/GEL-022-kapsam-esleme.md",
+    "publication_lifecycle_gaps": "docs/gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md"
   },
-  "next_action": "Kurulu sürümden özel yedeği doğrula ve imzalı 0.82 ile MatePad, eşleşmiş telefon ve Eşik teslimini tek oturumda sına. Sonucu PR #45 üzerinde kaydet.",
+  "next_action": "GEL-023 kapsamındaki Eşik bölüm döngüsünü mevcut iş/teslim/yayın yapısına bağla. 0.82 cihaz kabulü ve eksik ürün geliştirmesi açık. Gerçek yayın/harcama için kullanıcı kapsam kararı gerekir.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,
