@@ -335,6 +335,24 @@ class PersonalRuntimeTests(unittest.TestCase):
         info=tools.probe(atolye.asset_root()/result['outputs'][0]['asset']);self.assertEqual({s['codec_type'] for s in info['streams']},{'audio','video'})
 
 
+    def test_existing_goal_without_tool_permission_is_never_executed(self):
+        goal=identity()
+        with atolye.database() as db:
+            autonomous_goals.create(db,request_id=goal,work=self.work,goal='Yalnız gözlem',acceptance=['İncele.'],duration_seconds=3600,permissions=[])
+            autonomous_steps.plan(db,goal,[{'title':'İncele','room':'Kurgu','agent':'Video Kurgucusu'}])
+        data=self.payload();data['goal_id']=goal
+        self.fx.rejected('/api/kisisel-calisma-onizle',data)
+
+    def test_room_revocation_stops_inflight_tool_before_any_delivery(self):
+        run,_=self.begin();actual=tools.execute
+        def revoked(db,root,work,tool,args,**scope):
+            with atolye.database() as other:other.execute('UPDATE works SET rooms=? WHERE id=?',(json.dumps(['Müzisyen']),self.work))
+            return actual(db,root,work,tool,args,**scope)
+        with patch.object(tools,'execute',revoked):self.assertEqual(self.cycle()['kind'],'blocked')
+        self.assertFalse(self.status(run)['deliveries'])
+        with atolye.database() as db:self.assertEqual(db.execute('SELECT COUNT(*) FROM paid_requests').fetchone()[0],0)
+
+
 class ArchiveStreamTests(unittest.TestCase):
     def setUp(self):
         folder=tempfile.TemporaryDirectory();self.addCleanup(folder.cleanup);self.root=Path(folder.name)

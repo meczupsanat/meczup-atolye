@@ -103,6 +103,7 @@ def prepare(db,data,root):
         if goal['work']!=work or goal['state'] not in ('running','planned'):
             raise ValueError('Bu eserde açık bir hedef seç.')
         if db.execute('SELECT 1 FROM autonomous_work_leases WHERE goal=? AND expires_at>?',(goal_id,studio.stamp())).fetchone():raise ValueError('Hedef başka yürütücüde; mevcut iş kirası bitmeden yeni çalışma açılamaz.')
+        if 'local_draft' not in goal['permissions']:raise ValueError('Mevcut hedef yerel üretime izin vermiyor.')
         title=goal['goal'];duration=goal['duration_seconds']
     else:
         title=studio.field(data,'goal',4000);duration=data.get('duration_seconds',3600)
@@ -227,6 +228,7 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
     with database() as db:
         db.execute('BEGIN IMMEDIATE')
         db.execute("UPDATE autonomous_goals SET state='expired' WHERE state IN ('running','planned','paused','awaiting_approval') AND deadline<=?",(now,))
+        db.execute("UPDATE personal_runs SET state='cancelled',owner='',lease_until='' WHERE goal IN (SELECT id FROM autonomous_goals WHERE state='cancelled')")
         db.execute("UPDATE personal_runs SET state='expired' WHERE goal IN (SELECT id FROM autonomous_goals WHERE state='expired')",())
         db.execute("UPDATE personal_tool_operations SET state='pending' WHERE state='running' AND run IN (SELECT id FROM personal_runs WHERE lease_until<=?)",(now,))
         db.execute("UPDATE personal_tool_operations SET state='blocked',error='Uzak araç izninin süresi doldu.' WHERE run IN (SELECT run FROM remote_tool_grants WHERE expires<=? AND state!='completed' AND revoked=0) AND state IN ('pending','running')",(now,))
@@ -249,11 +251,18 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
                 db.execute('UPDATE personal_runs SET lease_until=?,heartbeat=? WHERE id=? AND owner=?',
                     (renewed,studio.stamp(),identity,worker))
     heartbeat_thread=threading.Thread(target=heartbeat,daemon=True);heartbeat_thread.start()
+    selected_job=[None]
     def active():
         if stop is not None and stop.is_set():return False
         with database() as db:
-            r=db.execute('SELECT r.owner,g.state,g.deadline FROM personal_runs r JOIN autonomous_goals g ON g.id=r.goal WHERE r.id=?',(identity,)).fetchone()
-            return bool(r and r[0]==worker and r[1]=='running' and r[2]>studio.stamp())
+            r=db.execute('SELECT r.owner,g.state,g.deadline,g.permissions FROM personal_runs r JOIN autonomous_goals g ON g.id=r.goal WHERE r.id=?',(identity,)).fetchone()
+            if not (r and r[0]==worker and r[1]=='running' and r[2]>studio.stamp() and 'local_draft' in json.loads(r[3])):return False
+            if selected_job[0]:
+                job=db.execute('SELECT * FROM company_jobs WHERE id=?',(selected_job[0],)).fetchone()
+                if not job or job['state'] not in ('Açık','Düzeltme istendi'):return False
+                try:studio.scope(db,dict(job))
+                except ValueError:return False
+            return True
     control=tools.CONTROL.set(active)
     try:
         with database() as db:
@@ -287,6 +296,9 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
             step=next((s for s in steps.list_steps(db,run['goal']) if s['position']==position),None)
             if not step or not step['job']:return {'kind':'waiting','run':identity,'reason':action['kind']}
             job=db.execute('SELECT * FROM company_jobs WHERE id=?',(step['job'],)).fetchone()
+            selected_job[0]=job['id']
+            studio.scope(db,dict(job))
+            if 'local_draft' not in goals.get(db,run['goal'])['permissions']:raise ValueError('Hedef yerel üretime izin vermiyor.')
             if job['state'] not in ('Açık','Düzeltme istendi'):
                 db.execute("UPDATE personal_runs SET state='awaiting_review' WHERE id=?",(identity,))
                 return {'kind':'awaiting_review','run':identity}
@@ -390,11 +402,13 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
             failed=db.execute("SELECT s.room,s.agent FROM autonomous_goal_steps s JOIN personal_runs r ON r.goal=s.goal WHERE r.id=? AND s.job IS NOT NULL ORDER BY s.position LIMIT 1",(identity,)).fetchone()
             if failed:
                 import learning_loop
-                learning_loop.record(db,work=run['work'],room=failed['room'],agent=failed['agent'],
-                    subject=identity+':'+str(position if 'position' in locals() else 0),kind='failure',
-                    note=str(exc),evidence='Yerel araç yürütme kaydı '+identity)
+                try:
+                    learning_loop.record(db,work=run['work'],room=failed['room'],agent=failed['agent'],
+                        subject=identity+':'+str(position if 'position' in locals() else 0),kind='failure',
+                        note=str(exc),evidence='Yerel araç yürütme kaydı '+identity)
+                except ValueError:pass  # A revoked room cannot acquire a new agent memory.
             db.execute("UPDATE personal_tool_operations SET state='blocked',error=? WHERE run=? AND state='running'",(str(exc)[:1000],identity))
-            db.execute("UPDATE personal_runs SET state='blocked',error=? WHERE id=?",(str(exc)[:1000],identity))
+            db.execute("UPDATE personal_runs SET state=CASE WHEN (SELECT state FROM autonomous_goals WHERE id=personal_runs.goal) IN ('cancelled','expired') THEN (SELECT state FROM autonomous_goals WHERE id=personal_runs.goal) ELSE 'blocked' END,error=? WHERE id=?",(str(exc)[:1000],identity))
         return {'kind':'blocked','run':identity,'reason':str(exc)}
     finally:
         heartbeat_stop.set();heartbeat_thread.join(timeout=30)
@@ -473,6 +487,7 @@ def validate_frozen(db,payload,root):
     studio.scope(db,payload)
     if payload['goal_id']:
         goal=goals.get(db,payload['goal_id'])
+        if 'local_draft' not in goal['permissions']:raise ValueError('Hedef yerel üretime izin vermiyor.')
         if goal['work']!=payload['work'] or goal['state'] not in ('planned','running') or goal['deadline']<=studio.stamp():raise ValueError('Hedefin durumu veya süresi değişti.')
     for op in payload['operations']:
         args=op['args']

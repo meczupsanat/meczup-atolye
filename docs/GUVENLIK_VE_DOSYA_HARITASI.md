@@ -34,3 +34,14 @@ GitHub bağlayan bir model çoğu iş için kaynak kodunu inceleyebilir, özelli
 - İmzalı APK eski sertifikayla eşleşmeden güncelleme adayı sayma.
 - Yeni sürüm veritabanı şema geçişi, düşürme (downgrade) ve geri dönüş riski ayrı test edilmelidir.
 - Buradaki kayıt, GitHub'ın kendi yedeği değildir; depo özel olarak sahiplik ve erişim yönünden korunmalı, gerekiyorsa yetkili bir özel yedek çözümü kullanılmalıdır.
+
+
+## 0.82 kişisel yürütücü ve dış araç sınırı
+
+`personal_runtime.py` mevcut hedef/ekip işini kullanır. Önizlenen bağlam kalıcı ve imzalıdır; seçili kaynak özeti, hedef süresi ve izinler değişirse çalışmaz. Ücretli model isteği kimliği tekrar çağrıyı önler; belirsiz sonuç otomatik yinelenmez. Önceki aşama metni yalnız aynı hedefin onaylı tesliminden, görünür devir izni ve 64 KB sınırla alınır. İş/oda/yerel üretim yetkisi iptali yürütmeyi durdurur.
+
+`remote_tools.py` yalnız seçili yerel medya aracına ve dosya sürümlerine bir saatlik varsayılan, en çok 24 saatlik dar belirteç verir. Uzak istemci HTTPS (aynı PC'de localhost hariç) ister. Belirteç komut satırı argümanı veya günlükte bulunmaz, yalnız özeti sunucudadır. Eser/hesap listesi, yönetici veya yayın yetkisi açılmaz. Alınan dosyalar güvenilir sayılmaz; normal bağımsız inceleme ve insan onayı bekler. Çıktı aktarımı 64 KB parçalarla, tekil kira, boyut ve SHA ile yapılır. Kayıtlı uzak belirteçler yedeğe girmez; restore hedefleri duraklatır.
+
+`model_gateway.py` ve `mcp_tools.py` bağlantı sırlarını yalnız işlem belleğinde tutar. Anahtarlar GitHub'a veya yedek veritabanına yazılmaz. Model tarifesi ve kayıt sürümü onaya bağlıdır. MCP yalnız kullanıcı seçili açık HTTPS okuma araçlarının modern tam-sonuç alt kümesidir; özel IP/DNS, redirect, shell, yazma, sampling veya kendiliğinden yeni çağrı yolu yok. Sunucunun okuma beyanı güvenilirlik kanıtı sayılmaz.
+
+`archive_stream.py` büyük özel yedeği sıralı AES-GCM parçaları ve zorunlu son byte/SHA kaydıyla doğrular. Eski AES-GCM zarfı ve eski ZIP okunur. Şifreli açma hedefi mevcut dosyanın üstüne yazmaz. 8 GB toplam sınır, cihaz alanı ve yerel araç kapasitesi ayrı kontrol edilir. APK içinde FFmpeg/Tesseract/Whisper dağıtıldığı varsayılmaz.

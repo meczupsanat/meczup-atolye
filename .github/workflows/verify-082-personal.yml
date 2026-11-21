@@ -2,6 +2,7 @@ name: 0.82 personal studio combined acceptance
 on:
   push:
     branches: [feature/GEL-022-kisisel-atolye-082]
+    paths: ["tablet/**", "scripts/**", ".github/workflows/**"]
   workflow_dispatch:
 permissions:
   contents: read

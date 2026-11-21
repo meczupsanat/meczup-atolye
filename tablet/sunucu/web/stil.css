@@ -795,3 +795,5 @@ body:not(.phone) .desk-stage .overview { min-height: 0; overflow: auto; }
 .studio-panel label { min-height:44px; }
 .section-head { flex-wrap:wrap; gap:.5rem; }
 .studio-panel form,.studio-panel details { max-width:100%; min-width:0; }
+
+.personal-tool-result { display:flex; flex-direction:column; align-items:flex-start; gap:.6rem; margin:.5rem 0; }

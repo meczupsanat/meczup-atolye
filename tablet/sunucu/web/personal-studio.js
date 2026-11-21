@@ -182,7 +182,7 @@ async function showPersonalRun(identity,work){
         element('p','Son durum · '+personalStateLabel(run.state)),element('p','Model kaydı · '+run.cost.external_calls+' çağrı · '+(run.cost.spent_micros/1000000)+' USD'+(run.cost.uncertain?' · belirsiz tutar var':'')));
       if(run.error)content.append(element('p',run.error));
       for(const operation of run.operations){
-        const row=element('section','','studio-record');
+        const row=element('section','','studio-record personal-tool-result');
         row.append(element('strong',personalToolLabel(operation.tool)+' · '+personalStateLabel(operation.state)));
         if(operation.error)row.append(element('p',operation.error));
         for(const out of operation.result?.outputs||[])row.append(studioButton(out.name,()=>downloadWorkAsset(out.asset,out.name)));

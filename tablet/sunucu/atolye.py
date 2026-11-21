@@ -1998,6 +1998,7 @@ class Handler(BaseHTTPRequestHandler):
                 auth=self.headers.get('Authorization','')
                 if not auth.startswith('Bearer '):raise PermissionError('Uzak araç anahtarı gerekli.')
                 data=json.loads(self.rfile.read(size))
+                if not isinstance(data,dict):raise ValueError('Uzak araç isteği alanları nesne olmalı.')
                 with database() as db:result=remote_tools.request(db,asset_root(),auth[7:],data)
                 self.reply(200,result)
             except (ValueError,PermissionError,OSError,KeyError,TypeError) as exc:self.workspace_error(exc)

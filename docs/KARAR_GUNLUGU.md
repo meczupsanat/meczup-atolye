@@ -122,6 +122,10 @@
 **Güvenlik/teslim sınırı:** Bu karar sınırsız API çağrısı, para harcama, gerçek yayın, canlı işlem, uygulama imzası veya kurulu cihaz verilerinin değiştirilmesi izni değildir. Main'e doğrudan push yok; PR zinciri #19 → #21 → #23 → GEL-007. Codex sonucunu ve CI/kullanıcı kabulünü görmeden otomatik merge yok. Kullanıcı gerçek cihazla ilgili gereken kabulü yapar.
 **GEL-007:** Oda kapsamına aykırı merkezî görev atamalarını ve tekrar denemede bozulan doğrudan rota kaydını onarır. Kişisel/ticari ürün sınırı ADR-017 korunur. Diğer 29 kayıt, kaynak ve dış bağımlılık durumuna göre ayrı iş kalır.
 
+## ADR-020 — 2026-11-21 — Kişisel açık işleri tek kaynak dalında tamamla, sonra toplu doğrula
+
+Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a alınan kişisel eksik ve fikirleri ticari Atölye hariç kodlama kararını verdi. Aktif kaynak [GEL-022](gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md) ve kapsam eşlemesidir. Ayrı dal/tek aday, mevcut ekip işi, sınırlı araç/yetki, kalıcı önizleme, gerçek dosya kanıtı ve tek insan teslimi kullanılır. Hesap, eser kalitesi ve cihaz kabulü taklit testle kapatılmaz. Canlı broker/ticari tanışma/hesap/ödeme kodu bu kararla açılmaz. Toplu test/cihaz kabulü öncesi main merge yok.
+
 ## Yeni karar şablonu
 ```md
 ## ADR-0XX — YYYY-AA-GG — Başlık

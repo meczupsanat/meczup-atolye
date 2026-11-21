@@ -77,6 +77,9 @@ def grant(db,token):
 def active(db,row,claim):
     run=db.execute('SELECT r.*,g.state AS goal_state,g.deadline FROM personal_runs r JOIN autonomous_goals g ON g.id=r.goal WHERE r.id=?',(row['run'],)).fetchone()
     if not run or run['goal_state']!='running' or run['deadline']<=studio.stamp():raise ValueError('Hedef duraklatıldı, iptal edildi veya süresi doldu.')
+    job=db.execute('SELECT j.* FROM company_jobs j JOIN autonomous_goal_steps s ON s.job=j.id JOIN personal_runs r ON r.goal=s.goal WHERE r.id=? AND s.position=?',(row['run'],row['position'])).fetchone()
+    if not job or job['state'] not in ('Açık','Düzeltme istendi'):raise ValueError('Uzak aracın ekip işi artık açık değil.')
+    studio.scope(db,dict(job))
     if row['state']!='claimed' or row['claim']!=claim or run['owner']!='remote:'+row['id'] or run['lease_until']<=studio.stamp():
         raise ValueError('Uzak araç kirası geçersiz; eski yürütücü sonuç yazamaz.')
     return run
