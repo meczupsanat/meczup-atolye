@@ -35,6 +35,18 @@ ve DOCX/HTML sürüm bağını karşılaştırır, v1 bekleyen teslimi yeni kodl
 Önce cihazdan yedek al. Mevcut uygulamayı kaldırma. Geri dönüş veya prova için
 yedeği ayrı boş hedefte aç.
 
+## Otomatik kanıt
+
+391 Python testi, 10 Chromium senaryosu, 0.64 geçişi ve Android release geçti.
+Kapsam, APK'nın kaynak commit'i ve dosya özeti [0.81 sürüm kaydında](../surumler/0.81-test.1.md).
+Eski tarayıcı testinde doğrudan ajan bildirimi güncel metne uyarlandı, iş
+formunun fixture'ına beceri alanı eklendi ve WebM testinin Chromium seçimi
+yerel ve CI kurulumlarıyla uyumlu hale getirildi. Zamanlama testleri panel
+değişimini ve ses aramasının tamamlanmasını bekler.
+
+İnceleme [taslak PR #42](https://github.com/meczupsanat/meczup-atolye/pull/42)
+üzerinde yürütülür. Yeni adayın imza, cihaz ve yaratıcı kabulü açıktır.
+
 ## Bir sonraki tek iş
 
 [0.81 kabul oturumunu](../surumler/0.81-test.1.md) yap ve sonucunu kaydet.

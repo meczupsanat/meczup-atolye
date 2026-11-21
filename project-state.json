@@ -21,6 +21,21 @@
     "user_device_acceptance": {
       "installed_and_opened": false,
       "full_functional_acceptance": false
+    },
+    "built_source_commit": "23149e74fb98a99987867786512eaab4bda6a141",
+    "unsigned_package": {
+      "filename": "Meczup_0.81-test.1_release-unsigned.apk",
+      "size": 42349168,
+      "sha256": "edbde0c8de3245ecd674941ab955fd1679dfe4cb6facda067de5ba5632536ed4",
+      "stored_in_repository": false
+    },
+    "review_pr": "https://github.com/meczupsanat/meczup-atolye/pull/42",
+    "tests": {
+      "python": "391/391 local",
+      "chromium": "10/10 local",
+      "legacy_064_upgrade": "passed with actual old source and synthetic data",
+      "android_release": "passed unsigned",
+      "physical_and_creative": "pending"
     }
   },
   "pointers": {
