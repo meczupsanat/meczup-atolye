@@ -2490,7 +2490,7 @@ async function autonomousGoalPanel(work, refresh) {
               await refresh();
             });
             const minChars = studioControl('input', {type:'number',min:1,max:65536,
-              required:true,value:'1'});
+              required:true,value:'40'});
             const required = studioControl('textarea', {rows:2,maxLength:2000,
               placeholder:'Zorunlu ifadeler (her satıra bir)'});
             checks.form.append(studioField('Minimum karakter',minChars),
@@ -2534,7 +2534,7 @@ async function autonomousGoalPanel(work, refresh) {
           } else {
             const model = studioSelect(models.map(([key,value]) => [key,value]));
             const minChars = studioControl('input', {type:'number',required:true,
-              min:1,max:65536,value:'1'});
+              min:1,max:65536,value:'40'});
             const required = studioControl('textarea', {rows:2,maxLength:2000,
               placeholder:'Zorunlu ifadeler (her satıra bir)'});
             const previewArea = element('section');
@@ -2620,6 +2620,7 @@ async function autonomousGoalPanel(work, refresh) {
         await refresh();
       }));
     }
+    if(item.state==='awaiting_approval')card.append(approvalResolution(work,item.id,refresh));
     card.append(actions);
     section.append(card);
   }

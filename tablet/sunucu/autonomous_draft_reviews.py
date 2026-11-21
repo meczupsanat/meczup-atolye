@@ -15,7 +15,7 @@ def initialize(db):
             autonomous_draft_artifacts(goal,position,version))""")
 
 
-def review(db, goal, position, version, *, min_chars=1, required_phrases=()):
+def review(db, goal, position, version, *, min_chars=40, required_phrases=()):
     """Assess a saved version using explicit, bounded, transparent text rules."""
     if type(position) is not int or position < 0 or type(version) is not int or version < 1:
         raise ValueError("Invalid draft version")
@@ -53,7 +53,7 @@ def review(db, goal, position, version, *, min_chars=1, required_phrases=()):
          int(passed),json.dumps(findings,ensure_ascii=False),now))
     return {"goal":goal,"position":position,"version":version,
             "sha256":digest,"passed":passed,"findings":findings,
-            "rules":rules,"reviewed_at":now}
+            "rules":rules,"reviewed_at":now,"artistic_acceptance":"pending"}
 
 
 def latest(db,goal,position):

@@ -133,6 +133,8 @@ def pause_external(database):
         tables={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         db.execute("UPDATE publication SET status='Onay bekliyor', approved=NULL WHERE status IN ('Planlandı','Yeniden sırada','Gönderiliyor','Platform işliyor','Durum sorgulanıyor')")
         for table,query in (
+            ('autonomous_goals',"UPDATE autonomous_goals SET state='paused' WHERE state IN ('running','awaiting_approval')"),
+            ('personal_runs',"UPDATE personal_runs SET state='blocked',owner='',lease_until='',error='Yedekten geri alındı; kapsamı inceleyip sürdür.' WHERE state NOT IN ('completed','cancelled','expired')"),
             ('publication_routine','UPDATE publication_routine SET active=0'),
             ('youtube_tracking','UPDATE youtube_tracking SET enabled=0'),
             ('feed_watch','UPDATE feed_watch SET enabled=0'),

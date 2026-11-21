@@ -35,6 +35,11 @@ def backup(source, target):
                     snapshot.execute('PRAGMA secure_delete=ON')
                     with snapshot:
                         snapshot.execute('DELETE FROM phone_session')
+                if 'remote_tool_grants' in tables:
+                    snapshot.execute('PRAGMA secure_delete=ON')
+                    snapshot.execute('DELETE FROM remote_tool_grants')
+                    snapshot.execute('DELETE FROM remote_tool_uploads')
+                    snapshot.commit()
                 if snapshot.execute('PRAGMA quick_check').fetchone() != ('ok',):
                     raise ValueError('Yedek bütünlük kontrolünü geçemedi.')
                 assets = list(snapshot.execute('SELECT id,size FROM assets WHERE url IS NULL'))

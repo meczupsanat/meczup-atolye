@@ -56,6 +56,22 @@ ITEMS = [
 ]
 
 
+CURRENT = {
+  **{code:('source_integrated_081','docs/gelistirmeler/GEL-020-birlesik-uretim-ve-064-gecisi.md')
+     for code in ('GEL-002','GEL-004','GEL-005-ATLAS','GEL-006','GEL-007','GEL-008','GEL-009','GEL-010','GEL-011','GEL-012','GEL-013','GEL-014','GEL-015','GEL-016','GEL-017','GEL-018','GEL-019')},
+  **{code:('source_candidate_082','docs/gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md')
+     for code in ('GEL-004-C','GEL-004-D','DEVIR','HATA-HAFIZA','RENDER','SES-ASR','OCR','UZAK-EKIP','BULTEN','YOUTUBE-OLCUM','FINANS','MASAUSTU','FIRSAT')},
+  'VERSIYON-065':('historical_resolved_source','docs/gelistirmeler/GEL-020-birlesik-uretim-ve-064-gecisi.md'),
+  'PR-2-9':('historical_reviewed_unmerged','docs/incelemeler/2026-11-21-kapsamli-proje-incelemesi.md'),
+}
+ITEMS=[(code,area,title,*(CURRENT.get(code,(state,reference))[:1]),priority,
+        CURRENT.get(code,(state,reference))[1],acceptance) for code,area,title,state,priority,reference,acceptance in ITEMS]
+ITEMS.extend([
+ ('GEL-020','Entegrasyon','Tek üretim ve sürümlü onay zinciri','signed_candidate_081','P0','docs/gelistirmeler/GEL-020-birlesik-uretim-ve-064-gecisi.md','Tek toplu MatePad, telefon ve gerçek eser kabulü açık.'),
+ ('GEL-021','İnceleme','Kaynak, amaç ve tarihsel fikir denetimi','source_audited','P0','docs/incelemeler/2026-11-21-kapsamli-proje-incelemesi.md','391 taban testi yeni geliştirmeyi doğrulamaz.'),
+ ('GEL-022','Kişisel Atölye','Ticari kapsam dışındaki toplu geliştirme','source_candidate_082','P0','docs/gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md','Kaynak, toplu otomatik test, tek aday; cihaz, sanat ve canlı hesap kabulü ayrı.')])
+
+
 def initialize(db):
     db.executescript("""
       CREATE TABLE IF NOT EXISTS development_register (
@@ -70,7 +86,10 @@ def initialize(db):
       );
     """)
     for code,category,title,state,priority,reference,acceptance in ITEMS:
-        db.execute("INSERT OR IGNORE INTO development_register VALUES(?,?,?,?,?,?,?,?)",
+        db.execute("""INSERT INTO development_register VALUES(?,?,?,?,?,?,?,?)
+          ON CONFLICT(id) DO UPDATE SET category=excluded.category,title=excluded.title,
+          state=excluded.state,priority=excluded.priority,reference=excluded.reference,
+          acceptance=excluded.acceptance,seeded=excluded.seeded""",
                    (code,category,title,state,priority,reference,acceptance,studio.stamp()))
 
 
@@ -83,7 +102,7 @@ def listing(db):
     for item in items:groups[item["state"]]=groups.get(item["state"],0)+1
     return {"items":items,"notes":notes,"summary":groups,
             "warnings":[
-                "0.65 skills ile eski 0.65 Rehber kapsamı çakışıyor: 0.66 üst dalda ayrı kaynak adayı var.",
+                "0.65/0.66 adları tarihsel kayıt; güncel birleşik taban 0.81, aktif geliştirme GEL-022.",
                 "Kayıtlar cihazı/GitHub'ı kendiliğinden doğrulamaz; CI ve kullanıcı delili olmadan tamamlandı sayılmaz.",
                 "Eski PR #2–#9 topluca birleştirilmemeli; fark ve bağımlılıklar ayrı incelenmeli.",
                 "GEL-001 gerçek Eşik ve yedek geri yükleme kabulü hâlâ açıktır."

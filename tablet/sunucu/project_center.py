@@ -79,11 +79,11 @@ def bundle_save(db,data,root):
     current=db.execute('SELECT * FROM company_deliveries WHERE job=? ORDER BY version DESC LIMIT 1',(job['id'],)).fetchone()
     if type(version) is not int or not current or current['version']!=version or job['state']!='Onay bekliyor':raise ValueError('Yalnız güncel, henüz onaysız teslim paketi düzenlenebilir.')
     entries=data.get('files',[])
-    if not isinstance(entries,list) or not 1<=len(entries)<=12:raise ValueError('Paket 1–12 dosya içermeli.')
+    if not isinstance(entries,list) or not 1<=len(entries)<=32:raise ValueError('Paket 1–32 dosya içermeli.')
     files=[];seen=set()
     for item in entries:
         if not isinstance(item,dict):raise ValueError('Paket dosyasını kontrol et.')
-        record=asset(db,root,job['work'],item.get('asset'));role=item.get('role');rights=item.get('rights')
+        record=asset(db,root,job['work'],item.get('asset'),256*1024*1024);role=item.get('role');rights=item.get('rights')
         if record['id'] in seen or role not in ('Ana çıktı','Ek','Kaynak','Altyazı','Kapak') or rights not in RIGHTS:raise ValueError('Dosya rolü/hak durumu geçersiz veya yinelenmiş.')
         seen.add(record['id']);files.append({'asset':record['id'],'name':record['name'],'sha256':record['sha256'],'bytes':record['size'],'role':role,'rights':rights})
     main=[f for f in files if f['role']=='Ana çıktı']
@@ -101,7 +101,7 @@ def verify_bundle(db,root,job,version,external=False):
     result=bundle(db,job,version)
     if not result:return None
     for item in result['files']:
-        actual=asset(db,root,result['work'],item['asset'])
+        actual=asset(db,root,result['work'],item['asset'],256*1024*1024)
         if actual['sha256']!=item['sha256']:raise ValueError('Teslim ekinin içeriği değişmiş; yeniden incele.')
         if external and item['rights']=='Kontrol gerekiyor':raise ValueError('Dış yayın/paylaşım için paket haklarını önce doğrula.')
     return result

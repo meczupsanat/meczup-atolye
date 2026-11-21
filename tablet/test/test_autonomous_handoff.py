@@ -34,7 +34,7 @@ class HandoffTests(unittest.TestCase):
     def test_reviewed_draft_is_not_approved_delivery(self):
         first=handoff.packet(self.db,"g1",0)
         self.assertEqual(first["next_action"],"produce_draft")
-        worker.run_draft_once(self.db,"worker",lambda _:"Eşik storyboard")
+        worker.run_draft_once(self.db,"worker",lambda _:"Eşik için kaynak ve zaman bilgileri bulunan storyboard taslağı.")
         self.assertEqual(handoff.packet(self.db,"g1",0)["next_action"],"review_draft")
         reviews.review(self.db,"g1",0,1,required_phrases=["Eşik"])
         packet=handoff.packet(self.db,"g1",0)
@@ -46,14 +46,14 @@ class HandoffTests(unittest.TestCase):
     def test_goal_report_exposes_meczup_handoff(self):
         report=steps.report(self.db,"g1")
         self.assertEqual(report["meczup_handoffs"][0]["next_action"],"produce_draft")
-        worker.run_draft_once(self.db,"worker",lambda _:"Eşik")
+        worker.run_draft_once(self.db,"worker",lambda _:"Eşik için kaynak ve zaman bilgileri bulunan storyboard taslağı.")
         reviews.review(self.db,"g1",0,1,required_phrases=["Eşik"])
         report=steps.report(self.db,"g1")
         self.assertEqual(report["meczup_handoffs"][0]["next_action"],
                          "submit_draft_through_company_delivery")
 
     def test_paused_goal_never_advises_production_or_delivery(self):
-        worker.run_draft_once(self.db,"worker",lambda _:"Eşik")
+        worker.run_draft_once(self.db,"worker",lambda _:"Eşik için kaynak ve zaman bilgileri bulunan storyboard taslağı.")
         reviews.review(self.db,"g1",0,1)
         goals.transition(self.db,"g1","pause")
         packet=handoff.packet(self.db,"g1",0)
@@ -80,7 +80,7 @@ class HandoffTests(unittest.TestCase):
         self.assertEqual(packet["next_action"],"assignment_required")
 
     def test_completed_step_reports_completion_not_new_delivery(self):
-        worker.run_draft_once(self.db,"worker",lambda _:"Eşik")
+        worker.run_draft_once(self.db,"worker",lambda _:"Eşik için kaynak ve zaman bilgileri bulunan storyboard taslağı.")
         reviews.review(self.db,"g1",0,1)
         self.db.execute("INSERT INTO company_deliveries VALUES (?,?,?)",
                         ("j1",1,"Manual delivery"))
@@ -95,7 +95,7 @@ class HandoffTests(unittest.TestCase):
         self.assertEqual(handoff.packet(self.db,"g1",0)["next_action"],"revise_draft")
 
     def test_owner_approval_is_separate(self):
-        worker.run_draft_once(self.db,"worker",lambda _:"Eşik")
+        worker.run_draft_once(self.db,"worker",lambda _:"Eşik için kaynak ve zaman bilgileri bulunan storyboard taslağı.")
         reviews.review(self.db,"g1",0,1)
         self.db.execute("INSERT INTO company_deliveries VALUES (?,?,?)",
                         ("j1",1,"Manual delivery"))

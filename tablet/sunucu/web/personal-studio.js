@@ -1,6 +1,6 @@
 'use strict';
 // Personal daily entry. Existing work, room and agent screens remain accessible.
-async function showPersonalStudio(selectedWork='', seed='') {
+async function showPersonalStudio(selectedWork='', seed='', revision=null) {
   if(isPhone)throw new Error('Süreli çalışmayı ana Atölye’de başlat.');
   const [library,capabilities,models]=await Promise.all([api('/api/eserler'),api('/api/kisisel-araclar'),api('/api/model-baglantilari')]);
   const panel=studioSection('Meczup · Birlikte çalışalım');
@@ -12,8 +12,9 @@ async function showPersonalStudio(selectedWork='', seed='') {
   const available=id=>capabilities.tools.some(t=>t.id===id&&t.available);
   const draw=async()=>{
     const work=library.works.find(w=>w.id===picker.value);
-    const [data,runs]=await Promise.all([api(queryPath('/api/proje-merkez',{work:work.id})),api(queryPath('/api/kisisel-calisma',{work:work.id}))]);
+    const [data,runs,goals]=await Promise.all([api(queryPath('/api/proje-merkez',{work:work.id})),api(queryPath('/api/kisisel-calisma',{work:work.id})),api(queryPath('/api/otonom-hedef',{work:work.id}))]);
     content.replaceChildren();
+    const existingGoal=studioSelect([['','Yeni bir hedef'],...goals.goals.filter(g=>['running','planned'].includes(g.state)&&!runs.items.some(r=>r.goal===g.id)).map(g=>[g.id,g.goal])]);
     const goal=studioControl('textarea',{required:true,maxLength:4000,rows:3,value:seed,
       placeholder:'Ulaşmak istediğin sonucu yaz…'});
     const minutes=studioControl('input',{type:'number',min:1,max:1440,value:'60',required:true});
@@ -22,6 +23,7 @@ async function showPersonalStudio(selectedWork='', seed='') {
       ['model_draft','Ajanım hedef için bir çalışma taslağı hazırlasın'],
       ['inventory','Dosyalarımı denetle ve kaldığım işi devretmeye hazırla'],
       ['audio_analysis','Seçtiğim sesi teknik olarak incele'],
+      ['local_transcription','Sesimin Türkçe dökümünü yerel olarak çıkar'],
       ['audio_convert','Sesimi WAV’a dönüştür ve incele'],
       ['book_layout','Metnimin kitap mizanpajını hazırla'],
       ['ocr','Taranmış belgemin metnini çıkar'],
@@ -35,6 +37,8 @@ async function showPersonalStudio(selectedWork='', seed='') {
     const model=studioSelect([
       ...(models.gemini?Object.entries(models.gemini_models).filter(([id,name])=>models.priced_models.includes(name)).map(([id,name])=>['gemini|'+name,'Gemini · '+name]):[]),
       ...models.items.filter(m=>m.connected&&m.enabled).map(m=>['gateway|'+m.id,m.provider+' · '+m.model])]);
+    const currentBudget=models.budgets.find(b=>b.work===work.id)?.limit_micros;
+    const budget=studioControl('input',{type:'number',min:0,step:'0.000001',value:currentBudget===null||currentBudget===undefined?'':String(currentBudget/1000000)});
     const language=studioSelect([['tur+eng','Türkçe + İngilizce'],['tur','Türkçe'],['eng','İngilizce']]);
     const version=studioSelect((data.documents||[]).map(d=>[String(d.version),'Metin v'+d.version+' · '+d.title]));
     const audio=studioSelect(rows.filter(a=>!a.url&&/\.(wav|mp3|m4a|flac|ogg|aac)$/i.test(a.name)).map(a=>[a.id,a.name]));
@@ -77,7 +81,7 @@ async function showPersonalStudio(selectedWork='', seed='') {
     };
     const roomFor=()=>{
       const desired={book_layout:'Redaktör',read_source:'Tasarı',render_video:'Kurgu',
-        audio_analysis:'Müzisyen',audio_convert:'Müzisyen',ocr:'Redaktör'}[preset.value];
+        audio_analysis:'Müzisyen',audio_convert:'Müzisyen',local_transcription:'Müzisyen',ocr:'Redaktör'}[preset.value];
       const allowed=Array.isArray(work.rooms)?work.rooms:JSON.parse(work.rooms);
       if(desired&&!allowed.includes(desired))throw new Error('Bu araç için '+desired+' odasını eserde aç.');
       return desired||allowed[0];
@@ -85,10 +89,10 @@ async function showPersonalStudio(selectedWork='', seed='') {
     const drawFields=()=>{
       fields.replaceChildren();preview.replaceChildren();request=newRequestId();
       const kind=preset.value;
-      if(['agent_plan','model_draft'].includes(kind))fields.append(studioField('Çalışacak model',model),
+      if(['agent_plan','model_draft'].includes(kind))fields.append(studioField('Çalışacak model',model),studioField('Bu eserin toplam model bütçesi (USD)',budget),
         studioField('Okunmasına izin verdiğin açık kaynak (isteğe bağlı)',urls),
         element('p','Çalışma öncesinde modele gidecek bağlamı ve rezervasyon sınırını göreceksin. Pozitif eser bütçesi gerekir.'));
-      if(['audio_analysis','audio_convert','ocr'].includes(kind))fields.append(studioField('Kayıtlı kaynak dosya',asset));
+      if(['audio_analysis','audio_convert','local_transcription','ocr'].includes(kind))fields.append(studioField('Kayıtlı kaynak dosya',asset));
       if(kind==='ocr')fields.append(studioField('Metin dili',language));
       if(kind==='book_layout')fields.append(studioField('Kaynak metin sürümü',version));
       if(kind==='read_source')fields.append(studioField('Okunacak açık kaynak',urls));
@@ -102,11 +106,23 @@ async function showPersonalStudio(selectedWork='', seed='') {
     const form=studioForm('Çalışma kapsamını gör',async()=>{
       const room=roomFor();const agents=library.rooms[room]||[];
       const agent=room==='Redaktör'?'Editör':room==='Müzisyen'?'Müzisyen':agents[0];
+      if(['agent_plan','model_draft'].includes(preset.value)&&budget.value!==''){
+        const micros=Math.round(Number(budget.value)*1000000);if(micros!==currentBudget)await api('/api/model-butce',{work:work.id,micros});
+      }
       const payload={request_id:request,work:work.id,goal:goal.value,
         duration_seconds:Number(minutes.value)*60,room,agent,operations:await readOperations()};
-      const shown=await api('/api/kisisel-calisma-onizle',payload);
+      if(revision)Object.assign(payload,{id:revision.id,position:revision.position});
+      if(existingGoal.value&&!revision){
+        const linked=await api(queryPath('/api/otonom-hedef',{work:work.id,id:existingGoal.value}));
+        const open=linked.steps.filter(s=>s.status!=='completed');
+        if(!open.length)throw new Error('Hedefin açık aşaması bulunmuyor.');
+        if(!['agent_plan','model_draft'].includes(preset.value)&&open.length>1)throw new Error('Çok aşamalı hedef için Meczup araç planını seç.');
+        payload.goal_id=existingGoal.value;payload.room=open[0].room;payload.agent=open[0].agent;
+        payload.operations=open.flatMap(step=>(payload.operations.length?payload.operations:[{tool:preset.value,args:{}}]).filter(op=>op.position===undefined||op.position===open[0].position).map(op=>({...op,position:step.position,args:{...op.args,...(step.position>0&&['agent_plan','model_draft'].includes(op.tool)?{inherit_previous:true}:{})}})));
+      }
+      const shown=await api(revision?'/api/kisisel-calisma':'/api/kisisel-calisma-onizle',revision?{...payload,action:'revision_preview'}:payload);
       const confirm=studioButton('Bu kapsamla çalışmaya başla',async()=>{
-        const result=await api('/api/kisisel-calisma',{...payload,approval:shown.approval,confirmed:true});
+        const result=await api('/api/kisisel-calisma',{...payload,...(revision?{action:'revise'}:{}),approval:shown.approval,confirmed:true});
         seed='';await showPersonalRun(result.id,work);
       });
       preview.replaceChildren(element('h3','Meczup’un çalışma planı'),element('p',shown.notice),
@@ -117,16 +133,18 @@ async function showPersonalStudio(selectedWork='', seed='') {
           element('pre',operation.args.prompt_snapshot));preview.insertBefore(details,confirm);
       }
     });
-    for(const field of [goal,minutes,preset,asset,urls,language,version,audio,captions,captionConfirmed,model])
+    existingGoal.addEventListener('change',()=>{const chosen=goals.goals.find(g=>g.id===existingGoal.value);if(chosen)goal.value=chosen.goal;preview.replaceChildren();});
+    for(const field of [existingGoal,goal,minutes,preset,asset,urls,language,version,audio,captions,captionConfirmed,model,budget])
       field.addEventListener('input',()=>preview.replaceChildren());
+    form.form.addEventListener('input',()=>preview.replaceChildren());
     preset.addEventListener('change',drawFields);
-    form.form.append(studioField('Hedef',goal),studioField('Çalışma',preset),
+    form.form.append(...(revision?[]:[studioField('Mevcut plana bağla (isteğe bağlı)',existingGoal)]),studioField('Hedef',goal),studioField('Çalışma',preset),
       studioField('Süre sınırı (dakika)',minutes),fields,form.action);
     content.append(form.form,preview);
     drawFields();
     if(runs.items.length){
       content.append(element('h3','Bu eserdeki çalışmalar'));
-      for(const run of runs.items)content.append(studioButton(run.goal_state+' · '+run.id.slice(-8),()=>showPersonalRun(run.id,work)));
+      for(const run of runs.items)content.append(studioButton(goalStateLabel(run.goal_state)+' · '+run.id.slice(-8),()=>showPersonalRun(run.id,work)));
     }
     const advanced=element('details');advanced.append(element('summary','Araştırma, görsel süreklilik ve devir'));
     advanced.append(studioButton('İş devri paketini indir',async()=>{
@@ -134,7 +152,11 @@ async function showPersonalStudio(selectedWork='', seed='') {
       const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:'application/json'}));
       link.download='meczup-is-devri.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
     }),studioButton('Seçili bülten kayıtlarını içe aktar',()=>showPersonalDataForm(work,'bulletin')),
-      studioButton('Görsel kimlik ve sahne reçeteleri',()=>showPersonalDataForm(work,'scenes')));
+      studioButton('Görsel kimlik ve sahne reçeteleri',()=>showPersonalDataForm(work,'scenes')),
+      studioButton('Kaynaklı ölçümlerden deney önerileri',()=>showMeasurementIdeas(work)),
+      studioButton('Kanıtlı öğrenme ve beceri önerileri',()=>showWorkLessons(work,library.rooms)),
+      studioButton('İzinli dış okuma araçları',()=>showMcpTools(work)),
+      ...(work.rooms.includes('finance')?[studioButton('Sanal portföy ve ekstre mutabakatı',()=>showPaperAccount(work))]:[]));
     content.append(advanced);
   };
   picker.addEventListener('change',()=>studioAction(picker,draw));await draw();
@@ -147,14 +169,15 @@ async function showPersonalRun(identity,work){
     if(stopped||!panel.isConnected)return;
     const run=await api(queryPath('/api/kisisel-calisma',{id:identity,work:work.id}));
     const fingerprint=JSON.stringify(run);
-    if(content.dataset.snapshot!==fingerprint&&!content.contains(document.activeElement)){
+    const editing=content.contains(document.activeElement)&&document.activeElement.matches('input,textarea,select,[contenteditable="true"]');
+    if(content.dataset.snapshot!==fingerprint&&!editing&&!content.querySelector('[data-remote-key]')){
       content.dataset.snapshot=fingerprint;content.replaceChildren();
       content.append(element('p','Hedef · '+goalStateLabel(run.goal_state)),
-        element('p','Son durum · '+run.state),element('p','Model kaydı · '+run.cost.external_calls+' çağrı · '+(run.cost.spent_micros/1000000)+' USD'+(run.cost.uncertain?' · belirsiz tutar var':'')));
+        element('p','Son durum · '+personalStateLabel(run.state)),element('p','Model kaydı · '+run.cost.external_calls+' çağrı · '+(run.cost.spent_micros/1000000)+' USD'+(run.cost.uncertain?' · belirsiz tutar var':'')));
       if(run.error)content.append(element('p',run.error));
       for(const operation of run.operations){
         const row=element('section','','studio-record');
-        row.append(element('strong',operation.tool+' · '+operation.state));
+        row.append(element('strong',personalToolLabel(operation.tool)+' · '+personalStateLabel(operation.state)));
         if(operation.error)row.append(element('p',operation.error));
         for(const out of operation.result?.outputs||[])row.append(studioButton(out.name,()=>downloadWorkAsset(out.asset,out.name)));
         content.append(row);
@@ -162,9 +185,12 @@ async function showPersonalRun(identity,work){
       for(const delivery of run.deliveries)content.append(studioButton('Sonucu incele · teslim v'+delivery.version,async()=>{
         const data=await api(queryPath('/api/eser',{work:work.id}));await showCompany(work,data.assets,delivery.job);
       }));
+      if(run.goal_state==='awaiting_approval')content.append(approvalResolution(work,run.goal,refresh));
+      if(['awaiting_revision','blocked'].includes(run.state))content.append(studioButton('Düzeltme kapsamını hazırla',()=>showPersonalStudio(work.id,run.goal_title,{id:identity,position:run.operations.find(o=>o.state==='blocked')?.position??run.deliveries[0]?.position??0})));
       if(run.state==='blocked')content.append(studioButton('Engeli giderdim · kaldığı yerden dene',async()=>{
         await api('/api/kisisel-calisma',{action:'retry',id:identity});await refresh();
       }));
+      if(['blocked','remote_waiting'].includes(run.state))content.append(remoteToolPanel(run,work,refresh));
       for(const [action,label] of [['pause','Duraklat'],['resume','Sürdür'],['cancel','İptal et']]){
         if((action==='pause'&&run.goal_state==='running')||(action==='resume'&&run.goal_state==='paused')||
            (action==='cancel'&&['running','paused','awaiting_approval','planned'].includes(run.goal_state)))
@@ -204,7 +230,7 @@ async function showPersonalDataForm(work,kind){
   const [saved,library]=await Promise.all([api(queryPath('/api/gorsel-sureklilik',{work:work.id})),api(queryPath('/api/eser',{work:work.id}))]);
   const asset=studioSelect(library.assets.filter(f=>!f.url).map(f=>[f.id,f.name]));
   const type=studioSelect([['character','Karakter'],['location','Mekân'],['costume','Kostüm'],['style','Görsel üslup']]);
-  const identities=[...new Map(saved.references.map(r=>[r.identity,r])).values()];
+  const identities=saved.references.filter((r,i,all)=>all.findIndex(v=>v.identity===r.identity)===i);
   const identity=studioSelect([['','Yeni görsel kimlik'],...identities.map(r=>[r.identity,r.name])]);
   const form=studioForm('Bu görsel kimliği ve referansı kaydet',async()=>{
     const existing=identities.find(r=>r.identity===identity.value);
@@ -267,7 +293,7 @@ if(!isPhone){
   const dock=byId('desk-dock');const details=element('details','','secondary-tools');details.append(element('summary','Çalışma araçları'));
   for(const id of ['open-guide','open-meczup-plan','open-atlas','open-development','open-publication'])details.append(byId(id));
   dock.append(details);byId('open-tasks').textContent='İşler';
-  const setting=element('details');setting.append(element('summary','Diğer model bağlantıları'),studioButton('Model bağlantılarını düzenle',showAlternateModels));byId('desk-settings').append(setting);
+  const setting=element('details');setting.append(element('summary','Diğer model bağlantıları'),studioButton('Model bağlantılarını düzenle',showAlternateModels),studioButton('Ses dökümü tarifesini kaydet',showAudioTariff));byId('desk-settings').append(setting);
   let pending=false;
   const refresh=async()=>{
     if(!connected||document.hidden||pending||deskDialog.open)return;
@@ -283,4 +309,108 @@ if(!isPhone){
     finally{pending=false;}
   };
   setInterval(refresh,5000);refresh();
+}
+
+function personalStateLabel(value){return ({running:'Çalışıyor',done:'Dosya hazır',pending:'Sırada',blocked:'Engel var',awaiting_review:'İnceleme bekliyor',awaiting_revision:'Düzeltme bekliyor',completed:'Tamamlandı',remote_waiting:'Uzak araç bekleniyor',expired:'Süre doldu'})[value]||value;}
+function personalToolLabel(value){return ({inventory:'Dosya denetimi',handoff:'İş devri',audio_analysis:'Ses analizi',audio_convert:'Ses dönüşümü',render_video:'Video üretimi',book_layout:'Kitap mizanpajı',ocr:'Metin çıkarma',read_source:'Kaynak inceleme',model_draft:'Ajan taslağı',agent_plan:'Meczup araç planı',publication_package:'Yayın paketi',local_transcription:'Yerel döküm'})[value]||value;}
+function approvalResolution(work,goal,refresh){
+  const note=studioControl('textarea',{required:true,maxLength:1000,placeholder:'Devam kararı ve gerekçesi'});
+  const form=studioForm('Mevcut yetkilerle çalışmaya devam et',async()=>{
+    await api('/api/otonom-hedef',{work:work.id,id:goal,action:'resolve_approval',decision:'continue_local',request_id:newRequestId(),note:note.value,confirmed:true});await refresh();
+  });form.form.append(studioField('Karar gerekçesi',note),element('p','Bu karar yayın, yeni harcama veya özel dosya aktarımı yetkisi eklemez.'),form.action);return form.form;
+}
+function remoteToolPanel(run,work,refresh){
+  const panel=element('details');panel.append(element('summary','Bu adımı bilgisayarımda çalıştır'));
+  const pending=run.operations.find(op=>['blocked','pending'].includes(op.state));
+  const existing=run.remote_grants.filter(r=>!r.revoked&&r.state!=='completed');
+  for(const grant of existing)panel.append(element('p','İzin · '+grant.expires),studioButton('Bu uzak erişimi iptal et',async()=>{
+    await api('/api/uzak-arac-izin',{run:run.id,revoke:grant.id});await refresh();
+  }));
+  if(!pending||existing.length)return panel;
+  const args=pending.args;const files=[...new Set([args.asset,args.audio,args.srt,...(args.scenes||[]).map(s=>s.asset)].filter(Boolean))];
+  if(!files.length)return panel;
+  panel.append(element('p',personalToolLabel(pending.tool)+' için '+files.length+' seçili dosya aktarılacak. Ana Atölye kodu paylaşılmaz. Bilgisayarda uzak_arac.py bu süreli anahtarla çalışır; uzak bağlantıda HTTPS gerekir.'));
+  const consent=studioControl('input',{type:'checkbox',required:true});const output=element('div');
+  const form=studioForm('Yalnız bu adım için süreli anahtar oluştur',async()=>{
+    const result=await api('/api/uzak-arac-izin',{run:run.id,assets:files,hours:1,confirmed_transfer:consent.checked});
+    const token=studioControl('input',{readOnly:true,type:'password',value:result.token});
+    output.replaceChildren(element('p','Anahtarı bilgisayarındaki yürütücüye bir kez aktar. Bu ekrandan çıkınca tekrar gösterilmez.'),token,
+      studioButton('Anahtarı kopyala',async()=>{await navigator.clipboard.writeText(result.token);notify('Süreli anahtar kopyalandı.');}),
+      studioButton('Anahtarı aktardım',async()=>{output.remove();await refresh();}),
+      ...result.files.map(f=>element('p',f.name+' · '+f.sha256)));
+    output.dataset.remoteKey='true';
+    form.action.disabled=true;
+  });form.form.append(studioField('Bu dosyaların kendi bilgisayarıma aktarımını onaylıyorum',consent),form.action);panel.append(form.form,output);return panel;
+}
+async function showMeasurementIdeas(work){
+  const panel=studioSection('Ölçümlerden deneme önerileri');const data=await api(queryPath('/api/deney-onerileri',{work:work.id}));
+  if(!data.items.length)panel.append(element('p','Önce dönem ve içerik sürümü belli bir ölçüm kaydet.'));
+  for(const row of data.items){
+    const card=element('section');card.append(element('h3',row.hypothesis),element('p','Ölçüm dönemi · '+row.source.start+' – '+row.source.end),
+      element('p',Object.entries(row.observed_metrics).map(([name,value])=>name+': '+value).join(' · ')),element('p',row.measurement));panel.append(card);
+  }
+}
+async function showWorkLessons(work,rooms){
+  const panel=studioSection('Kanıtlı öğrenme');const scope=studioSelect(work.rooms.flatMap(room=>(rooms[room]||[]).map(agent=>[room+'|'+agent,room+' · '+agent])));
+  const content=element('section');panel.append(studioField('Oda ve ajan',scope),content);
+  const draw=async()=>{
+    const [room,agent]=scope.value.split('|');const data=await api(queryPath('/api/ogrenme-kanitlari',{work:work.id,room,agent}));content.replaceChildren();
+    for(const [version,result] of Object.entries(data.method_comparisons))content.append(element('p','Yöntem v'+version+' · '+result.passed+'/'+result.evaluations+' insan değerlendirmesi geçti.'));
+    if(!data.lessons.length)content.append(element('p','Bu ajana ait sonuç veya hata dersi henüz kaydedilmemiş.'));
+    for(const lesson of data.lessons){
+      const item=element('details');item.append(element('summary',lesson.note),element('p',lesson.evidence));
+      const name=studioControl('input',{required:true,maxLength:100});const instructions=studioControl('textarea',{required:true,minLength:60,maxLength:2800,rows:4});
+      const form=studioForm('İncelenmek üzere beceri öner',async()=>{
+        await api('/api/ogrenme-beceri-oner',{work:work.id,room,agent,lesson:lesson.id,skill_id:'ozel-ders-'+newRequestId().slice(0,12),name:name.value,description:lesson.note.slice(0,280),instructions:instructions.value});notify('Öneri kaydedildi. Ajan becerilerinden incelenip onaylanmadan etkinleşmez.');
+      });form.form.append(studioField('Beceri adı',name),studioField('Bu kanıttan çıkarılan uygulanabilir yöntem',instructions),form.action);item.append(form.form);content.append(item);
+    }
+  };scope.addEventListener('change',()=>studioAction(scope,draw));await draw();
+}
+async function showAudioTariff(){
+  const panel=studioSection('Ses dökümü tarifesi');const data=await api('/api/model-baglantilari');
+  const model=studioSelect(Object.entries(data.gemini_models).map(([id,name])=>[name,name]));
+  const input=studioControl('input',{type:'number',min:0,step:'0.000001',required:true});const output=studioControl('input',{type:'number',min:0,step:'0.000001',required:true});const source=studioControl('input',{type:'url',required:true});
+  const form=studioForm('Kontrol ettiğim ses tarifesini kaydet',async()=>{
+    await api('/api/ses-tarifesi',{model:model.value,input_rate:Math.round(Number(input.value)*1000000),output_rate:Math.round(Number(output.value)*1000000),source:source.value,checked:new Date().toISOString(),confirmed:true});notify('Tarife kaydedildi. Dökümden önce gerçek girdi tokenı sayılarak bütçe ayrılacak.');
+  });form.form.append(studioField('Ses kabul eden kayıtlı Gemini modeli',model),studioField('Girdi USD / milyon token',input),studioField('Çıktı USD / milyon token',output),studioField('Ses tarifesinin resmi kaynağı',source),form.action);panel.append(form.form);
+}
+async function showMcpTools(work){
+  const panel=studioSection('İzinli dış okuma araçları');const data=await api('/api/mcp-araclari');
+  panel.append(element('p','Yalnız önceden izin verdiğin okuma araçları kullanılabilir. Sunucunun okuma beyanı güvenilirlik kanıtı değildir. Gönderilecek alanları her çağrıdan önce görürsün.'));
+  for(const server of data.items)for(const tool of server.tools){
+    const fields=[];const form=studioForm(server.name+' · '+tool.name,async()=>{
+      const arguments_={};for(const f of fields)if(f.control.value!==''||f.schema.type==='boolean')arguments_[f.name]=f.schema.type==='boolean'?f.control.checked:['integer','number'].includes(f.schema.type)?Number(f.control.value):f.control.value;
+      const payload={request_id:newRequestId(),work:work.id,server:server.id,tool:tool.name,arguments:arguments_};const preview=await api('/api/mcp-onizle',payload);
+      const view=element('section');view.append(element('p','Gönderilecek içerik · '+JSON.stringify(preview.arguments)),studioButton('Bu içeriği seçili araca gönder',async()=>{
+        const result=await api('/api/mcp-calistir',{...payload,approval:preview.approval,confirmed:true});for(const out of result.outputs)view.append(studioButton(out.name,()=>downloadWorkAsset(out.asset,out.name)));
+      }));form.form.append(view);
+    });
+    let supported=true;
+    for(const [name,schema] of Object.entries(tool.inputSchema.properties||{})){
+      if(schema.type==='object'){supported=false;break;}
+      const control=schema.enum?studioSelect(schema.enum.map(x=>[String(x),String(x)])):studioControl('input',{type:schema.type==='boolean'?'checkbox':['integer','number'].includes(schema.type)?'number':'text',required:(tool.inputSchema.required||[]).includes(name)});
+      fields.push({name,schema,control});form.form.append(studioField(schema.title||name,control));
+    }
+    if(supported){form.form.append(form.action);panel.append(form.form);}
+  }
+  const add=element('details');add.append(element('summary','Güvendiğim okuma sunucusunu ekle'));
+  const name=studioControl('input',{required:true,maxLength:100});const url=studioControl('input',{type:'url',required:true});const key=studioControl('input',{type:'password',autocomplete:'off'});const chosen=element('section');
+  const discover=studioForm('Bu sunucunun okuma araçlarını göster',async()=>{
+    const args={name:name.value,endpoint:url.value,api_key:key.value,confirmed:true};const result=await api('/api/mcp-araclari',{...args,action:'discover'});chosen.replaceChildren();
+    const boxes=result.tools.map(tool=>({tool,box:studioControl('input',{type:'checkbox'})}));
+    for(const x of boxes)chosen.append(studioField(x.tool.name+' · '+(x.tool.description||''),x.box));
+    chosen.append(studioButton('Seçtiklerimi izin listesine kaydet',async()=>{await api('/api/mcp-araclari',{...args,tools:boxes.filter(x=>x.box.checked).map(x=>x.tool.name)});key.value='';await showMcpTools(work);}));
+  });discover.form.append(studioField('Sunucu adı',name),studioField('Açık HTTPS araç adresi',url),studioField('API anahtarı (gerekiyorsa, yalnız bu oturumda)',key),discover.action);add.append(discover.form,chosen);panel.append(add);
+}
+async function showPaperAccount(work){
+  const panel=studioSection('Sanal portföy');const data=await api(queryPath('/api/sanal-broker',{work:work.id}));panel.append(element('p','Bu ekran gerçek emir göndermez. Kaynak fiyatıyla sanal bakiye ve pozisyon kaydı tutar.'));
+  for(const a of data.accounts)panel.append(element('p',a.currency+' · '+(a.cash_cents/100)+' · '+Object.entries(a.positions).map(([s,q])=>s+': '+q).join(', ')));
+  const currency=studioSelect(['TRY','USD','EUR','GBP'].map(x=>[x,x]));const capital=studioControl('input',{type:'number',min:1,step:0.01,required:true});
+  const fund=studioForm('Başlangıç sanal bakiyesini belirle',async()=>{await api('/api/sanal-broker',{work:work.id,currency:currency.value,action:'fund',capital_cents:Math.round(Number(capital.value)*100),confirmed:true});await showPaperAccount(work);});fund.form.append(studioField('Para birimi',currency),studioField('Başlangıç bakiyesi',capital),fund.action);panel.append(fund.form);
+  const symbol=studioControl('input',{required:true,maxLength:30});const side=studioSelect([['buy','Sanal al'],['sell','Sanal sat']]);const quantity=studioControl('input',{required:true,type:'number',min:0.000001,step:'any'});const price=studioControl('input',{required:true,type:'number',min:0.000001,step:'any'});const fee=studioControl('input',{type:'number',min:0,step:0.01,value:'0'});const source=studioControl('input',{required:true,maxLength:1000});
+  const order=studioForm('Bu sanal işlemi kaydet',async()=>{await api('/api/sanal-broker',{work:work.id,currency:currency.value,request_id:newRequestId(),symbol:symbol.value,side:side.value,quantity:quantity.value,price:price.value,fee_cents:Math.round(Number(fee.value)*100),source:source.value,observed:new Date().toISOString(),confirmed:true});await showPaperAccount(work);});
+  order.form.append(studioField('Varlık simgesi',symbol),studioField('İşlem',side),studioField('Adet',quantity),studioField('Az önce gözlediğin kaynak fiyatı',price),studioField('Komisyon',fee),studioField('Fiyat kaynağı',source),order.action);panel.append(order.form);
+  const file=studioControl('input',{type:'file',accept:'.csv',required:true});const reconcile=studioForm('CSV ekstreyi kayıtlarla karşılaştır',async()=>{
+    if(!file.files[0]||file.files[0].size>1000000)throw new Error('En çok 1 MB CSV ekstre seç.');const result=await api('/api/sanal-broker',{work:work.id,action:'reconcile',csv:await file.files[0].text()});panel.append(element('p',result.rows+' satır · '+result.findings.length+' uyuşmazlık. Emir kayıtları değiştirilmedi.'),...result.findings.map(f=>element('p',(f.line||'')+' · '+f.kind+' · '+f.id)));
+  });reconcile.form.append(element('p','Ekstre kolonları: id, symbol, currency, side, quantity, price, fee_cents'),studioField('Ekstre dosyası',file),reconcile.action);panel.append(reconcile.form);
 }

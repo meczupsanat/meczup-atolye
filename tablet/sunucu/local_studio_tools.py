@@ -26,7 +26,8 @@ NAMES = {
     'book_layout':'Kitap mizanpajı', 'ocr':'Taranmış belge metni',
     'handoff':'Taşınabilir iş devri', 'publication_package':'Yayın hazırlık paketi',
     'read_source':'Seçili açık kaynağı incele','model_draft':'İzinli modelle çalışma taslağı',
-    'agent_plan':'Meczup hedefi değerlendirsin ve araçları çalıştırsın'}
+    'agent_plan':'Meczup hedefi değerlendirsin ve araçları çalıştırsın',
+    'local_transcription':'Yerel Türkçe konuşma dökümü'}
 CONTROL=ContextVar('meczup_local_control',default=None)
 
 
@@ -39,8 +40,10 @@ def capabilities():
     ff=bool(shutil.which('ffmpeg') and shutil.which('ffprobe'))
     return [{'id':key,'name':name,'available':
              (ff if key in ('audio_convert','render_video') else
-              bool(shutil.which('tesseract')) if key=='ocr' else True),
-             'execution':'local','external_effect':False}
+              bool(shutil.which('tesseract')) if key=='ocr' else
+              bool(ff and shutil.which('whisper-cli') and Path(os.getenv('MECZUP_WHISPER_MODEL','')).is_file()) if key=='local_transcription' else True),
+             'execution':'provider' if key in ('model_draft','agent_plan') else 'public_network_read' if key=='read_source' else 'local',
+             'external_effect':key in ('model_draft','agent_plan','read_source')}
             for key,name in NAMES.items()]
 
 
@@ -217,7 +220,7 @@ def execute(db,root,work,tool,args,*,room='Tasarı',agent='Araştırmacı'):
         return {'outputs':[save(db,root,work,'meczup-is-devri.json',json.dumps(output,ensure_ascii=False,indent=2).encode(),room,agent)]}
     if tool=='render_video':return render(db,root,work,args,room,agent)
     if tool=='book_layout':return book(db,root,work,args,room,agent)
-    if tool=='publication_package':return {'package':project_center.package(db,{**args,'work':work},root)}
+    if tool=='publication_package':return {'outputs':[project_center.package(db,{**args,'work':work},root)]}
     if tool=='read_source':
         import source_research
         result=source_research.read_source(db,work,args.get('url'),confirmed=True)
@@ -238,6 +241,28 @@ def execute(db,root,work,tool,args,*,room='Tasarı',agent='Araştırmacı'):
             report=inspect_audio(output)
             file=save(db,root,work,'ses-48000-stereo.wav',output.read_bytes(),room,agent)
         return {'outputs':[file],'report':report,'source_sha256':record['sha256']}
+    if tool=='local_transcription':
+        model=Path(os.getenv('MECZUP_WHISPER_MODEL',''))
+        if not model.is_file():raise ValueError('Yerel Whisper model dosyası bu yürütücüde tanımlı değil.')
+        with tempfile.TemporaryDirectory(prefix='meczup-asr-') as tmp:
+            tmp=Path(tmp);audio=tmp/'speech.wav';output=tmp/'transcript'
+            native(['ffmpeg','-nostdin','-v','error','-y','-protocol_whitelist','file,pipe','-i',str(path),
+                    '-vn','-ar','16000','-ac','1','-c:a','pcm_s16le',str(audio)],timeout=300)
+            if audio.stat().st_size>256*1024*1024:raise ValueError('Döküm ses boyutu sınırı aşıldı.')
+            language=args.get('language','tr')
+            if language not in ('tr','en','auto'):raise ValueError('Döküm dili desteklenmiyor.')
+            native(['whisper-cli','-m',str(model),'-f',str(audio),'-l',language,'-osrt','-of',str(output)],timeout=900)
+            subtitle=output.with_suffix('.srt')
+            if not subtitle.is_file() or not subtitle.read_bytes().strip():raise ValueError('Yerel döküm çıktı üretmedi.')
+            report=inspect_audio(audio)
+            from production_quality import check_srt
+            # Preserve raw ASR even if its line wrapping needs human correction.
+            raw=subtitle.read_bytes()
+            try:quality=check_srt(raw,report['duration_ms'])
+            except ValueError as exc:quality={'passed':False,'findings':[str(exc)]}
+            return {'outputs':[save(db,root,work,'yerel-dokum.srt',raw,room,agent)],
+                    'source_sha256':record['sha256'],'quality':quality,
+                    'human_review':'Türkçe doğruluk ve şarkı güftesiyle uyum dinleyerek kontrol edilmeli.'}
     if tool=='ocr':
         language=args.get('language','tur+eng')
         if language not in ('tur','eng','tur+eng'):raise ValueError('OCR dili desteklenmiyor.')

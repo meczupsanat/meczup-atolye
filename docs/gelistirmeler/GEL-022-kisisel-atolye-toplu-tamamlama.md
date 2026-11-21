@@ -47,3 +47,9 @@ Yeni tarayıcı/HTTP/worker/native araç testleri ve tüm eski regresyonlar sonu
 5. Toplu Python, JS, tarayıcı, 0.64 geçiş ve Android derlemesini çalıştır. Gerçek cihaz/eser/canlı hesap durumlarını ayrı raporla.
 
 **Tek sonraki iş** uygulamayı ve kapsam eşlemesini sürdürmek, sonra toplu test. Kullanıcıya her küçük parça için yeni kurulum veya onay turu açma.
+
+## 21 Kasım · Toplu doğrulama başladı
+
+İkinci kaynak paketi; düzeltme sürümü/kurtarma, kalıcı bağlam önizlemesi, önceki onaylı aşamanın sınırlı metin devri, bütçeli ses tarifesi, dar uzak araç ve PC istemcisi, modern MCP okuma, sanal emir/ekstre ve masaüstü kurulumunu içerir. **Yerel toplu Python: 428/428 geçti**; yeni 37 test yerel gerçek ses/MP4/altyazı pikseli/OCR ve taklit sağlayıcıları kapsar. Varsayılan 40 karakter kontrolüne uygun üç eski test örneği güncellendi; bu kontrol sanat kabulü değildir.
+
+**15 JS dosyasının sözdizimi, açık sohbet talimatı ve kapsam/sürüm kontrolleri geçti.** Yerel 11 Chromium senaryosu uygulama çalışmadan tarayıcı başlangıcında `socket() failed: Operation not permitted` engeline takıldı; geçmiş 0.81 sonuçları yeni kodun tarayıcı kanıtı sayılmadı. Tek birleşik GitHub iş akışı bu kaynakta tüm regresyonları, 0.64 geçişini, gerçek Chromium'u ve ardından Android unsigned derlemeyi çalıştıracak. Henüz CI/derleme başarısı veya imza iddiası yok.

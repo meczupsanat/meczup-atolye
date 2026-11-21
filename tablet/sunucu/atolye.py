@@ -34,6 +34,9 @@ import autonomous_delivery_bridge
 import autonomous_draft_reviews
 import autonomous_live_runner
 import integrated_production
+import remote_tools
+import mcp_tools
+import paper_broker
 import personal_runtime
 import local_studio_tools
 import source_research
@@ -114,6 +117,11 @@ STUDIO_GET.add('/api/ogrenme-kanitlari')
 STUDIO_GET.add('/api/yerel-medya-bilgi')
 STUDIO_GET.add('/api/model-baglantilari')
 STUDIO_POST.add('/api/model-baglantilari')
+STUDIO_GET.add('/api/mcp-araclari')
+STUDIO_POST.update(('/api/mcp-araclari','/api/mcp-onizle','/api/mcp-calistir','/api/uzak-arac-izin'))
+STUDIO_GET.add('/api/sanal-broker')
+STUDIO_POST.add('/api/sanal-broker')
+STUDIO_POST.add('/api/ses-tarifesi')
 STUDIO_POST.add('/api/ogrenme-beceri-oner')
 STUDIO_POST.update(('/api/kisisel-calisma-onizle','/api/kisisel-calisma','/api/arastirma-oku','/api/bulten-aktar','/api/gorsel-referans','/api/sahne-recetesi'))
 STUDIO_GET.add('/api/muzik-istek')
@@ -278,6 +286,9 @@ def initialize():
         task_coordination.initialize(db)
         inspiration_atlas.initialize(db)
         development_register.initialize(db)
+        remote_tools.initialize(db)
+        mcp_tools.initialize(db)
+        paper_broker.initialize(db)
         personal_runtime.initialize(db)
         source_research.initialize(db)
         scene_registry.initialize(db)
@@ -880,9 +891,14 @@ class Handler(BaseHTTPRequestHandler):
             progress=project_center.PROGRESS.get(query.get('id'),{})
             return {k:v for k,v in progress.items() if k!='event'}
         with database() as db:
+            if path=='/api/mcp-araclari':return {'items':mcp_tools.listing(db)}
+            if path=='/api/sanal-broker':
+                work=studio.field(query,'work',32);studio.scope(db,{'work':work,'room':'finance'})
+                return {'accounts':[paper_broker.account(db,work,c) for c in ('TRY','USD','EUR','GBP')],
+                    'orders':[dict(r) for r in db.execute('SELECT * FROM paper_broker_orders WHERE work=? ORDER BY created DESC LIMIT 100',(work,))]}
             if path=='/api/kisisel-araclar':return {'tools':local_studio_tools.capabilities()}
             if path=='/api/model-baglantilari':return {'items':model_gateway.listing(db),
-                'gemini':bool(API_KEY),'gemini_models':gemini_model_options(), 'priced_models':list(model_usage.RATES)}
+                'gemini':bool(API_KEY),'gemini_models':gemini_model_options(), 'priced_models':list(model_usage.RATES),'budgets':model_usage.management(db)['model_budgets']}
             if path=='/api/yerel-medya-bilgi':
                 record,file=local_studio_tools.input_file(db,asset_root(),studio.field(query,'work',32),studio.field(query,'asset',32))
                 try:
@@ -906,7 +922,7 @@ class Handler(BaseHTTPRequestHandler):
                 return learning_loop.listing(db,studio.field(query,'work',32),studio.field(query,'room',30),studio.field(query,'agent',100))
             if path=='/api/proje-merkez':return project_center.hub(db,studio.field(query,'work',32),asset_root())
             if path=='/api/rutinler':return studio_automation.listing(db)
-            if path=='/api/yetenekler':return {'providers':media_adapters.capabilities(db,bool(API_KEY)),'formats':{'wav':'Yerel 16-bit PCM okuma/kurgu','mp3/m4a/aac/ogg/flac':'Özgün dosya/devir; yerel PCM çözümleme yok, WAV türevi gerekli','mp4/webm':'KURGU-04 gerçek yerel WebM konuşmacı kartı+WAV video; tarayıcı kodeki gerek. MP4/final video motoru yok','srt/vtt':'UTF-8 üretim ve indirme','txt/md/docx':'Metin okuma, sürüm, DOCX/HTML çıktı','pdf':'Metin katmanı, seçili 1–20 sayfa; OCR yok'}}
+            if path=='/api/yetenekler':return {'providers':media_adapters.capabilities(db,bool(API_KEY)),'formats':{'wav':'Yerel 16-bit PCM okuma/kurgu','mp3/m4a/aac/ogg/flac':'FFmpeg varsa doğrulanan PCM WAV türevi, yoksa araç engeli','mp4/webm':'Yerel WebM kart kurgusu; FFmpeg ile sahne görselleri + ses + doğrulanmış SRT’den MP4, sanatsal kabul ayrı','srt/vtt':'UTF-8 üretim ve indirme','txt/md/docx':'Metin okuma, sürüm, DOCX/HTML çıktı','pdf':'Metin katmanı; pdftoppm + Tesseract varsa seçili 1–20 sayfa OCR'}}
             if path=='/api/finans-denetim':return finance_audit.listing(db,studio.field(query,'work',32))
             if path in PHONE_TEAM_READ:
                 db.execute('BEGIN')
@@ -1185,6 +1201,22 @@ class Handler(BaseHTTPRequestHandler):
         global API_KEY, GEMINI_CATALOG, X_TOKEN, X_ACCOUNT, X_GRANT, X_REMEMBERED, last_phone_seen
         if path=='/api/model-baglantilari':
             with database() as db:return model_gateway.configure(db,data)
+        if path=='/api/mcp-calistir':return mcp_tools.call(database,asset_root(),data,TOKEN)
+        if path=='/api/mcp-araclari':
+            if data.get('action')=='discover':return mcp_tools.discover(data)
+            with database() as db:return mcp_tools.configure(db,data)
+        if path=='/api/mcp-onizle':
+            with database() as db:return mcp_tools.preview(db,data,TOKEN)
+        if path=='/api/uzak-arac-izin':
+            with database() as db:
+                db.execute('BEGIN IMMEDIATE')
+                return remote_tools.authorize(db,data,asset_root())
+        if path=='/api/sanal-broker':
+            with database() as db:
+                if data.get('action')=='reconcile':return paper_broker.reconcile(db,studio.field(data,'work',32),data.get('csv'))
+                return paper_broker.execute(db,data)
+        if path=='/api/ses-tarifesi':
+            with database() as db:return media_adapters.save_tariff(db,data)
         if path=='/api/ogrenme-beceri-oner':
             with database() as db:return learning_loop.propose(db,data)
         if path in ('/api/kisisel-calisma-onizle','/api/kisisel-calisma','/api/arastirma-oku',
@@ -1192,6 +1224,8 @@ class Handler(BaseHTTPRequestHandler):
             with database() as db:
                 if path=='/api/kisisel-calisma-onizle':return personal_runtime.preview(db,data,asset_root(),TOKEN)
                 if path=='/api/kisisel-calisma':
+                    if data.get('action')=='revision_preview':return personal_runtime.revision_preview(db,data,asset_root(),TOKEN)
+                    if data.get('action')=='revise':return personal_runtime.revise(db,data,asset_root(),TOKEN)
                     if data.get('action')=='retry':return personal_runtime.retry(db,studio.field(data,'id',32))
                     result=personal_runtime.start(db,data,asset_root(),TOKEN)
                     WAKE.set()
@@ -1252,10 +1286,18 @@ class Handler(BaseHTTPRequestHandler):
                     return local_exports.put(content,'Meczup-ozel-yedek.meczup' if password else 'Meczup-yedek.zip')
                 if data.get('action') in ('verify','unlock'):
                     with database() as db:
-                        record=project_center.asset(db,asset_root(),studio.field(data,'work',32),data.get('asset'),128*1024*1024)
+                        record=project_center.asset(db,asset_root(),studio.field(data,'work',32),data.get('asset'),9*1024*1024*1024)
                     verified=backup_archive.inspect_archive(asset_root()/record['id'],data.get('password') or None)
                     if data.get('action')=='unlock':
-                        content=(asset_root()/record['id']).read_bytes()
+                        import archive_stream
+                        source=asset_root()/record['id']
+                        with source.open('rb') as stream:header=stream.read(32)
+                        if header.startswith(archive_stream.MAGIC):
+                            clear=root/'unlocked.zip';archive_stream.decrypt_file(source,clear,data.get('password') or '')
+                            return {**local_exports.put_file(clear,'Meczup-dogrulanmis-yedek.zip'),'verification':verified}
+                        if source.stat().st_size>128*1024*1024:
+                            return {**local_exports.put_file(source,'Meczup-dogrulanmis-yedek.zip'),'verification':verified}
+                        content=source.read_bytes()
                         if content.startswith(archive_crypto.MAGIC):content=archive_crypto.decrypt(content,data.get('password') or '')
                         return {**local_exports.put(content,'Meczup-dogrulanmis-yedek.zip'),'verification':verified}
                     return verified
@@ -1647,7 +1689,7 @@ class Handler(BaseHTTPRequestHandler):
                         raise ValueError('Yalnızca en son taslak denetlenebilir.')
                     return autonomous_draft_reviews.review(
                         db, identity, position, version,
-                        min_chars=data.get('min_chars', 1),
+                        min_chars=data.get('min_chars', 40),
                         required_phrases=data.get('required_phrases', []))
                 if action == 'preview_draft_delivery':
                     preview = autonomous_delivery_bridge.prepare(
@@ -1949,6 +1991,17 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         request = urlsplit(self.path)
         path = request.path
+        if path=='/api/uzak-arac':
+            try:
+                size=int(self.headers.get('Content-Length','0'))
+                if not 0<size<=150000 or self.headers.get_content_type()!='application/json':raise ValueError('Geçersiz uzak araç isteği.')
+                auth=self.headers.get('Authorization','')
+                if not auth.startswith('Bearer '):raise PermissionError('Uzak araç anahtarı gerekli.')
+                data=json.loads(self.rfile.read(size))
+                with database() as db:result=remote_tools.request(db,asset_root(),auth[7:],data)
+                self.reply(200,result)
+            except (ValueError,PermissionError,OSError,KeyError,TypeError) as exc:self.workspace_error(exc)
+            return
         if path in STUDIO_POST:
             if not self.workspace_access(path):
                 return
@@ -1960,7 +2013,8 @@ class Handler(BaseHTTPRequestHandler):
                     result = self.save_asset(dict(parse_qsl(request.query, keep_blank_values=True)))
                 else:
                     size = int(self.headers.get('Content-Length', '0'))
-                    if not 0 < size <= 50000 or self.headers.get_content_type() != 'application/json':
+                    limit=1100000 if path in ('/api/bulten-aktar','/api/sahne-recetesi','/api/sanal-broker') else 250000 if path.startswith('/api/kisisel-calisma') else 50000
+                    if not 0 < size <= limit or self.headers.get_content_type() != 'application/json':
                         raise ValueError('Geçersiz istek.')
                     data = json.loads(self.rfile.read(size))
                     if not isinstance(data, dict):
@@ -2110,7 +2164,7 @@ class PhoneHandler(Handler):
             self.reply(404, {'error': 'Telefon erişiminde bu sayfa yok.'})
 
     def do_POST(self):
-        if urlsplit(self.path).path in ('/api/gorev', '/api/karar', '/api/yayin-karar') or urlsplit(self.path).path in PHONE_TEAM_POST:
+        if urlsplit(self.path).path in ('/api/uzak-arac','/api/gorev', '/api/karar', '/api/yayin-karar') or urlsplit(self.path).path in PHONE_TEAM_POST:
             super().do_POST()
         else:
             self.reply(403, {'error': 'Bu işlem ana cihazdan yapılabilir.'})

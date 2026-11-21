@@ -1,6 +1,7 @@
 name: Android unsigned build (version-neutral)
 
 on:
+  workflow_call:
   workflow_dispatch:
   push:
     tags:

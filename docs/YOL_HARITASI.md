@@ -1,5 +1,9 @@
 # Güncel iş yönü ve sıradaki tek adım
 
+## 21 Kasım 2026 · Kullanıcının toplu geliştirme kararı
+
+Dar pilot önerisi [GEL-022](gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md) ile genişletildi: ticari kapsam dışında kalan kişisel açık işler tek dalda kodlanıyor. [Tarihsel gereksinim → kod/test/erişim eşlemesi](gelistirmeler/GEL-022-kapsam-esleme.md) geçerlidir. Kod sonrasında tek toplu regresyon, tek APK adayı ve tek fiziksel kabul oturumu. Main ve kurulu uygulama otomatik değiştirilmez. Geçmiş kabul eksikleri, yeni otomatik test sonucu ile kapatılmaz.
+
 ## 21 Kasım 2026 · Kapsamlı inceleme sonrası yön
 
 Kullanıcı artan elle işlem yükü üzerine amaç, güncel uygulama ve ayrı dallardaki fikirlerin birlikte incelenmesini istedi. [GEL-021 raporu](incelemeler/2026-11-21-kapsamli-proje-incelemesi.md) bu denetimin güncel sonucudur. Önerilen geliştirme yönü Eşik'in kısa bir hedefinde ortak hafıza/beceri bağlamı, sınırlı yürütücü, kalite ve günlük akışı bütünleştirmektir. Bu öneri henüz uygulanmadı. Mevcut 0.81 cihaz/telefon/yaratıcı kabulü açık kalır.

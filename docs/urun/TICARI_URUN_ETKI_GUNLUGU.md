@@ -1,5 +1,9 @@
 # Ticari Atölye — yalnız tasarım ve gelecek analizi için etki günlüğü
 
+## GEL-022 · Kişisel toplu tamamlama
+
+Kullanıcı ticari Atölye'nin karıştırılmamasını açıkça istedi. Bu değişiklik yalnız mevcut kişisel Atölye'nin hafıza, araç yürütme, medya, devir ve günlük kullanımını kapsar. Ticari etkisi yok; ticari hesap, ödeme, reklam, onboarding veya SaaS kodu eklenmedi.
+
 ## GEL-021 · 21 Kasım kapsamlı ürün ve kaynak incelemesi
 
 Kişisel Atölye'nin hedef, hafıza, yürütme, kalite ve günlük kullanım boşlukları kaynak/test kanıtıyla incelendi. Sonuç [kapsamlı raporda](../incelemeler/2026-11-21-kapsamli-proje-incelemesi.md). Az elle işlemle gerçek sonuç üretme ölçütü ticari ürün için ileride araştırılabilecek bir hipotezdir. Yeni özellik kodlanmadı, ticari kod etkisi yok. Kişisel tanışma/oda kurma ifadeleri ADR-017'ye göre netleştirildi. Ticari ürün ayrı gelecek kapsamı olarak kalır.

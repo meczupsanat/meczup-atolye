@@ -1,5 +1,9 @@
 # Meczup Atölye — her araç için tek başlangıç noktası
 
+## 21 Kasım 2026 · Aktif çalışma: kişisel 0.82 toplu tamamlama
+
+Kullanıcı **ilk sürümden beri kaydedilen kişisel açık işlerin ticari Atölye hariç kodlanmasını ve en sonda toplu test edilmesini** onayladı. Güncel dal `feature/GEL-022-kisisel-atolye-082`, [GEL-022](gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md) ve [kapsam eşlemesi](gelistirmeler/GEL-022-kapsam-esleme.md) başlangıç noktasıdır. 0.82 henüz imzalanmadı; test/derleme durumunu sürüm kaydından oku. Aşağıdaki 0.81 ve daha eski notlar tarihseldir; aktif talimatın yerine geçmez. Yeni sohbette kullanıcıya geçmişi yeniden anlattırma.
+
 ## 21 Kasım 2026 · Güncel kapsamlı inceleme
 
 [GEL-021 raporu](incelemeler/2026-11-21-kapsamli-proje-incelemesi.md) amaçları, 0.81 kaynağını, ayrı dal fikirlerini, yeniden çalıştırılan testleri ve önerilen Meczup akışını birlikte değerlendirir. Yeni uygulama kodu veya yeni kabul edilmiş kapsam değildir. `main` 0.64 referansıdır, güncel 0.81 uygulama adayı [PR #42](https://github.com/meczupsanat/meczup-atolye/pull/42) üzerindedir. Yeni araca devrederken çalışılan dalı da belirt. Aşağıdaki tarihli eski sürüm notlarını güncel kabul sonucu sanma.

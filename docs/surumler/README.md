@@ -1,5 +1,9 @@
 # Sürüm geçmişi — tarihsel, geri alınamaz kayıt düzeni
 
+## Aktif 0.82 adayı
+
+[0.82-test.1 · kişisel Atölye toplu geliştirme](0.82-test.1.md). İmza, derleme ve toplu test durumları bu kayıtta ayrı tutulur. 0.81 aşağıda tarihsel imzalı aday olarak korunur.
+
 Bu klasör **her kaynak/cihaz sürümüne ait doğrulanabilir geçmişi** saklar. Bir öncekinin üzerine yazılmaz. Her kayıt bir sürümün teknik kaynak ve gerçek kabul kanıtını birlikte taşır.
 
 ## Şu anda

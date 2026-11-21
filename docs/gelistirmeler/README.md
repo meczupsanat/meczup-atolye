@@ -1,5 +1,9 @@
 # Bağımsız geliştirme kayıtları
 
+## GEL-022 · Aktif kişisel toplu geliştirme
+
+[Kapsam ve devam kaydı](GEL-022-kisisel-atolye-toplu-tamamlama.md) · [ilk sürümden güncel koda eşleme](GEL-022-kapsam-esleme.md). Ticari Atölye hariç, ayrı 0.82 dalı. Test ve imza durumunu güncel sürüm kaydından oku.
+
 ## GEL-021 · 21 Kasım kapsamlı inceleme
 
 [Amaç, güncel kod, ayrı dal fikirleri ve doğru devam sırası](GEL-021-kapsamli-inceleme-ve-meczup-akisi.md). Kaynak incelemesi ve geliştirme önerisi, yeni uygulama sürümü değil.

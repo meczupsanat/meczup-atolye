@@ -25,6 +25,9 @@ def claim(db, goal_id, position, holder, *, seconds=60):
         raise ValueError("Invalid holder")
     if type(seconds) is not int or not 5 <= seconds <= 300:
         raise ValueError("Lease must last 5..300 seconds")
+    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='personal_runs'").fetchone():
+        active=db.execute("SELECT 1 FROM personal_runs r JOIN autonomous_goals g ON g.id=r.goal WHERE r.goal=? AND g.state='running' AND r.state IN ('running','remote_waiting','awaiting_review','awaiting_revision')",(goal_id,)).fetchone()
+        if active:raise ValueError('Bu hedefin süreli yürütücüsü etkin; aynı iş için ikinci yürütücü açılamaz.')
     now = _now()
     expires = (now + timedelta(seconds=seconds)).isoformat()
     db.execute("SAVEPOINT claim_goal_lease")

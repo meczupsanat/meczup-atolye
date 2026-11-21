@@ -32,7 +32,7 @@ class DeliveryBridgeTests(unittest.TestCase):
     def tearDown(self):
         self.db.close()
 
-    def draft(self,text="Eşik storyboard",pass_review=True):
+    def draft(self,text="Eşik için kaynak ve zaman bilgileri bulunan storyboard taslağı.",pass_review=True):
         artifact=worker.run_draft_once(self.db,"worker",lambda _:text)["artifact"]
         reviews.review(self.db,"g1",0,artifact["version"],
                        required_phrases=["Eşik"] if pass_review else ["missing"])
@@ -41,7 +41,7 @@ class DeliveryBridgeTests(unittest.TestCase):
     def test_explicit_submission_uses_normal_company_gate(self):
         v=self.draft()
         preview=bridge.prepare(self.db,"g1",0,v)
-        self.assertEqual(preview["content"],"Eşik storyboard")
+        self.assertEqual(preview["content"],"Eşik için kaynak ve zaman bilgileri bulunan storyboard taslağı.")
         with patch.object(bridge.company_ops,"delivery_action") as deliver:
             with self.assertRaises(ValueError):
                 bridge.submit(self.db,"g1",0,v,Path("."),authorized=False)
@@ -50,7 +50,7 @@ class DeliveryBridgeTests(unittest.TestCase):
             result=bridge.submit(self.db,"g1",0,v,Path("."),authorized=True)
             deliver.assert_called_once_with(self.db,{
                 "job":"j1","version":0,"action":"deliver",
-                "note":"Eşik storyboard","asset":""},Path("."))
+                "note":"Eşik için kaynak ve zaman bilgileri bulunan storyboard taslağı.","asset":""},Path("."))
             self.assertEqual(result["kind"],"company_delivery_pending_review")
             self.assertEqual(result["sha256"],preview["sha256"])
 

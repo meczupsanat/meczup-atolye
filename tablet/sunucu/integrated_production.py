@@ -138,7 +138,7 @@ def model_preview(db, data, model, secret):
     prompt = autonomous_model_bridge.prompt(db, candidate, feedback=feedback)
     payload = {'goal': goal, 'work': work, 'job': candidate['job'], 'position': position,
                'prompt': prompt, 'model': model, 'request_id': request, 'deadline': candidate['deadline'],
-               'budget_micros': cap, 'previous': previous, 'min_chars': data.get('min_chars', 1),
+               'budget_micros': cap, 'previous': previous, 'min_chars': data.get('min_chars', 40),
                'required_phrases': data.get('required_phrases', [])}
     approval = hmac.new(secret.encode(), json.dumps(payload, sort_keys=True).encode(), hashlib.sha256).hexdigest()
     return {**payload, 'approval': approval,
