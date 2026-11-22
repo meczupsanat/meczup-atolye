@@ -4,6 +4,18 @@
 
 **Durum** Kaynak incelemesi ve kabul kapsamı kaydedildi. Aşağıdaki eksik bağlantılar henüz kodlanmadı. 0.82 otomatik testleri ve imzalı APK bu döngünün tamamlandığına kanıt oluşturmaz. İncelenen uygulama kaynağı `354c2e9b919c77a9e056de83013d488fb00f97b7`.
 
+## 22 Kasım · Kodlama başladı
+
+Çalışma dalı `feature/GEL-023-global-atolye-083`, geliştirme sürümü `0.83-test.1` / 83. [Sürüm kaydı](../surumler/0.83-test.1.md).
+
+İlk kaynak paketi GEL-023-08 ve 10A üzerinde çalışır. `showConversation` içindeki hedef ilerleme formu yanlışlıkla sohbet turunda `item.state` okuduğu için geçmiş mesajlı ajan sohbeti hata veriyordu. Bu hedef formu sohbet çiziminden çıkarıldı. Hedef yönetiminin kendi ekranı korunur.
+
+Meczup için alt alanda tek sohbet, oda/ajan/eser/iş kimliğine bağlı ayrı modeless pencereler, açık sohbet şeridi, taşıma/boyutlandırma, yalnız kapatma denetimiyle kapanma ve taslakların korunması eklendi. Talimat seçimi mesaj menüsü ve seçili metin araç çubuğuna bağlandı. Sol iş listesi katlanabilir gruplar ve daha sade satırlarla düzenlendi. Üstteki yinelenen Meczup girişi kaldırıldı. İş/teslim verisi ve model onayı mevcut yolları kullanır.
+
+Yeni `chat_workspace_browser.cjs` geçmişi olan ajanı kullanıcının normal graph girişiyle açar; çoklu sohbet, bağımsız taslak, farklı araca geçiş, kısmi metnin sunucuda saklanması, taşıma/boyutlandırma, kapatma/yeniden açma ve dar ekran davranışını sınar. Mevcut iki Meczup tarayıcı senaryosu yeni alt alan ve mesaj menüsü üzerinden aynı işlevi sınayacak şekilde güncellendi.
+
+Yerel tarayıcı, Chromium başlangıcında `socket() failed: Operation not permitted` nedeniyle açılamadı. Gerçek tarayıcı testi GitHub Actions üzerinde çalıştırılacak. Bu paragraf yazılırken yeni tarayıcı sonucu henüz yok. Kodlama ve doğrulama sürüyor. GEL-023'ün diğer üretim/yayın/çok dil maddeleri açık.
+
 ## Kodda doğrulanan mevcut durum
 
 | Kullanıcı beklentisi | Mevcut kod ve davranış | Açık kalan |

@@ -48,6 +48,11 @@ if (!isPhone) {
         other.setAttribute('aria-pressed', String(other === tab));
         byId(tabPanels[other.dataset.deskTab]).hidden = other !== tab;
       }
+      byId('chat-dock-slot').hidden = tab.dataset.deskTab !== 'brief';
+      if (tab.dataset.deskTab === 'brief') {
+        if (chatWorkspace.find('meczup')) byId('bottom-brief').hidden = true;
+        else studioAction(tab, () => showMeczupChat());
+      }
       if (tab.dataset.deskTab === 'flow') refreshBottomFlow();
       if (tab.dataset.deskTab === 'notes') studioAction(tab, refreshNotes);
     });

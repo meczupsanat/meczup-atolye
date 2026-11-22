@@ -56,8 +56,8 @@ finally:stop.set();thread.join(2);fx.doCleanups()
  await page.evaluate(async()=>{deskDialog.close();await showMeczupChat();});
  await page.getByText('Model ve paylaşılacak bağlam ayarları',{exact:true}).click();
  assert.equal(await page.getByLabel('Model',{exact:true}).isEnabled(),true);
- await page.locator('#desk-dialog').getByLabel('Meczup’a sohbet mesajı',{exact:true}).fill('Merhaba Meczup, sohbet edelim.');
- await page.getByRole('button',{name:'Meczup’a sohbet mesajı gönder',exact:true}).click();
+ await page.locator('#chat-dock-slot').getByLabel('Meczup’a sohbet mesajı',{exact:true}).fill('Merhaba Meczup, sohbet edelim.');
+ await page.getByRole('button',{name:'Gönder',exact:true}).click();
  await page.getByRole('button',{name:'Bu içeriği modele gönder',exact:true}).click();
  await page.getByText('Ücretsiz taklit sağlayıcıyla Meczup sohbet yanıtı.',{exact:true}).waitFor();
  assert.equal((await page.evaluate(w=>api('/api/ekip?work='+w),info.work)).jobs.length,1);

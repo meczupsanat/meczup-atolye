@@ -175,6 +175,7 @@ ASSETS = {
     '/pazarlama.js': ('pazarlama.js', 'text/javascript; charset=utf-8'),
     '/telefon-qr.js': ('telefon-qr.js', 'text/javascript; charset=utf-8'),
     '/masa.js': ('masa.js', 'text/javascript; charset=utf-8'),
+    '/chat-workspace.js': ('chat-workspace.js', 'text/javascript; charset=utf-8'),
     '/personal-studio.js': ('personal-studio.js', 'text/javascript; charset=utf-8'),
     '/calisma.js': ('calisma.js', 'text/javascript; charset=utf-8'),
     '/gel005.js': ('gel005.js', 'text/javascript; charset=utf-8'),

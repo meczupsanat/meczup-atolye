@@ -1,6 +1,8 @@
 'use strict';
 // GEL-006: Free personal Meczup conversation. Never POST a task from this module.
 let meczupChatDraft = '';
+const meczupChatSettings = {};
+const meczupSelectedParts = [];
 
 // An explicit affirmative phrase opens a DRAFT, never a task or paid call.
 function meczupExplicitTaskCommand(value) {
@@ -55,20 +57,24 @@ function chosenTextFrom(node, fallback) {
   return String(fallback || '').slice(0, 4000);
 }
 
-async function showMeczupChat(seed = '') {
+async function showMeczupChat(seed = '', forceRefresh = false) {
+  if (!forceRefresh && chatWorkspace.find('meczup', seed)) return;
+  const panel = chatWorkspace.begin('meczup', 'Meczup', true, !forceRefresh);
   const state = await api('/api/meczup-sohbet');
   const planOptions = (await api('/api/meczup-sohbet-planlar')).items;
-  const panel = studioSection('Meczup · Sohbet', 'chat');
-  panel.append(element('p','Burada normal konuşabilirsin; selam vermek görev başlatmaz. ' +
-    'Bir cümleyi seçerek veya üzerinde anlaştığımız konuşmayı aktararak ayrıca talimat hazırlayabilirsin.'));
+  if (!panel.isConnected) return;
   const transcript = element('div','', 'studio-transcript chat-transcript meczup-dialogue');
   transcript.setAttribute('role','log');
   transcript.setAttribute('aria-label','Meczup sohbet geçmişi');
   transcript.tabIndex = 0;
-  const selectedParts = [];
-  const basket = element('section', '', 'studio-list');
+  const selectedParts = meczupSelectedParts;
+  const basket = element('details', '', 'studio-list chat-basket');
+  const basketLabel = element('summary');
+  basket.append(basketLabel);
   const basketItems = element('div', '', 'studio-list');
   const drawBasket = () => {
+    basket.hidden = selectedParts.length === 0;
+    basketLabel.textContent = 'Seçilen mesajlar · ' + selectedParts.length;
     basketItems.replaceChildren();
     selectedParts.forEach((part, index) => {
       const row = element('div', '', 'studio-record');
@@ -85,16 +91,17 @@ async function showMeczupChat(seed = '') {
     const header=element('strong',label,'meczup-dialogue-label');
     const body=element('p',content,'meczup-dialogue-text');
     body.style.whiteSpace = 'pre-wrap';
-    const turnToTask=studioButton('Bu metinden talimat taslağı hazırla',() =>
-      meczupTaskDraft(chosenTextFrom(body,content)));
-    const select = studioButton('Talimat derleyicisine ekle', () => {
-      const text = chosenTextFrom(body, content);
+    const addPart = text => {
       if (!text || selectedParts.some(part => part.turn === turn && part.side === side && part.text === text)) return;
       if (selectedParts.length >= 16) throw new Error('En fazla 16 parça seç.');
       selectedParts.push({turn, side, text});
       drawBasket();
-    });
-    card.append(header,body,turnToTask,select);
+    };
+    const menu = chatSelection(body, [
+      {label:'Talimat taslağı', run:text => meczupTaskDraft(text)},
+      {label:'Seçime ekle', run:addPart}
+    ]);
+    card.append(header, body, menu);
     transcript.append(card);
     return card;
   };
@@ -107,8 +114,7 @@ async function showMeczupChat(seed = '') {
   const library = await api('/api/eserler');
   const work = studioSelect(library.works.filter(item => item.rooms.length >= 2).map(item => [item.id, item.title]));
   if (work.options.length) {
-    basket.append(element('h3', 'Seçilen sohbet parçalarından plan'),
-      studioField('Talimatın eseri', work), basketItems,
+    basket.append(studioField('Talimatın eseri', work), basketItems,
       studioButton('Seçilen parçaları derle ve planı aç', async () => {
         const target = work.value;
         const previous = await api(queryPath('/api/talimat-parcalari', {work:target, conversation:'meczup'}));
@@ -118,12 +124,13 @@ async function showMeczupChat(seed = '') {
         await showMeczupPlan(compiled.brief, {work:target, version:compiled.version});
       }));
     panel.append(basket);
+    drawBasket();
   }
   const checkRequest=async requestId=>{
     const result=await api(queryPath('/api/meczup-sohbet-durum',{request_id:requestId}));
     if(result.status==='done') {
       notify('Önceki Meczup yanıtı kayıtlı. Sohbet yeniden gösteriliyor.');
-      await showMeczupChat();
+      await showMeczupChat('', true);
     } else if(result.status==='pending') {
       notify('İstek hâlâ işleniyor. Aynı ücretli istek yeniden başlatılmadı.');
     } else if(result.status==='uncertain') {
@@ -156,7 +163,9 @@ async function showMeczupChat(seed = '') {
     else if(state.gemini)fillGeminiPicker(model,state.models,state.priced_models,'');
     else model.replaceChildren();
   };
+  if ([...mode.options].some(option => option.value === meczupChatSettings.mode)) mode.value = meczupChatSettings.mode;
   mode.addEventListener('change',fillChatModel);fillChatModel();
+  if ([...model.options].some(option => option.value === meczupChatSettings.model)) model.value = meczupChatSettings.model;
   const shared=studioControl('input',{type:'checkbox',checked:false});
   const includePlan=studioControl('input',{type:'checkbox',checked:false});
   const planPicker=studioSelect(planOptions.map(item=>
@@ -204,9 +213,9 @@ async function showMeczupChat(seed = '') {
   const preview=element('section','', 'chat-review');
   preview.hidden=true;
   const status=element('p','', 'chat-status');status.setAttribute('role','status');
-  const refresh=async()=>{
-    meczupChatDraft='';
-    await showMeczupChat();
+  const refresh=async submitted=>{
+    if (meczupChatDraft === submitted) meczupChatDraft='';
+    if (panel.isConnected) await showMeczupChat('', true);
   };
   let reviewVersion=0;
   const clearReview=()=>{reviewVersion++;preview.hidden=true;preview.replaceChildren()};
@@ -228,7 +237,7 @@ async function showMeczupChat(seed = '') {
       request_id:newRequestId()};
     if(payload.mode==='local'){
       status.textContent='Yerel mesaj kaydediliyor…';
-      try {await api('/api/meczup-sohbet',payload);await refresh()}
+      try {await api('/api/meczup-sohbet',payload);await refresh(typed)}
       finally {status.textContent=''}
       return;
     }
@@ -245,7 +254,7 @@ async function showMeczupChat(seed = '') {
     const sendNow=studioButton('Bu içeriği modele gönder',async()=>{
       sendNow.disabled=true;
       status.textContent='Meczup yanıtlıyor…';
-      try{await api('/api/meczup-sohbet',{...payload,approval:review.approval,consent:true});await refresh()}
+      try{await api('/api/meczup-sohbet',{...payload,approval:review.approval,consent:true});await refresh(typed)}
       finally{status.textContent='';sendNow.disabled=false}
     });
     const check=studioButton('Bu gönderimin durumunu kontrol et',()=>checkRequest(payload.request_id));
@@ -260,7 +269,11 @@ async function showMeczupChat(seed = '') {
       element('p',review.cost),details,sendNow,check,cancel);
     preview.hidden=false;
   });
-  const edit=()=>{meczupChatDraft=message.value;clearReview()};
+  const edit=()=>{
+    meczupChatDraft=message.value;
+    Object.assign(meczupChatSettings, {mode:mode.value, model:model.value});
+    clearReview();
+  };
   for(const e of [message,mode,model,shared,includePlan,planPicker])
     e.addEventListener('input',edit);
   mode.addEventListener('change',()=>{model.disabled=mode.value==='local';clearReview()});
@@ -270,7 +283,8 @@ async function showMeczupChat(seed = '') {
       event.preventDefault();send.form.requestSubmit();
     }
   });
-  const bottom=element('div','', 'studio-row');
+  const bottom=element('details','', 'chat-options');
+  bottom.append(element('summary', 'Sohbet işlemleri'));
   const transcriptDraft=studioButton('Bu konuşmadan talimat taslağı hazırla',()=>{
     if(!state.turns.length)throw new Error('Henüz talimata dönüştürülecek bir konuşma yok.');
     const excerpt=state.turns.slice(-8).map(t=>'Sen: '+t.message+'\nMeczup: '+t.answer).join('\n\n');
@@ -284,7 +298,9 @@ async function showMeczupChat(seed = '') {
   bottom.append(transcriptDraft,directTask,planTask);
   send.form.classList.add('chat-composer');
   send.form.append(consentDetails,status,preview,message,send.action);
-  panel.append(send.form,bottom);
+  send.action.textContent = 'Gönder';
+  consentDetails.append(bottom);
+  panel.append(send.form);
   transcript.scrollTop=transcript.scrollHeight;
-  message.focus();
+  if (!forceRefresh) message.focus();
 }

@@ -38,18 +38,20 @@ finally:
     await page.waitForFunction(() => document.getElementById('connection').textContent === 'Bağlı');
     const button = name => page.getByRole('button', {name, exact:true});
     await page.evaluate(() => showMeczupChat());
-    const msg = page.locator('#desk-dialog').getByLabel('Meczup’a sohbet mesajı');
+    const msg = page.locator('#chat-dock-slot').getByLabel('Meczup’a sohbet mesajı');
     for (const text of ['Örnek ses seçimini kaydet.', 'Görsel ekip sonraki sahne planını yazsın.']) {
       await msg.fill(text);
-      await button('Meczup’a sohbet mesajı gönder').click();
+      await page.locator('#chat-dock-slot').getByRole('button',{name:'Gönder',exact:true}).click();
       await page.getByText(text, {exact:true}).waitFor();
     }
     const status = () => page.evaluate(work => api('/api/ekip?work='+work),info.work);
     assert.equal((await status()).jobs.length,0);
     for (const text of ['Örnek ses seçimini kaydet.', 'Görsel ekip sonraki sahne planını yazsın.']) {
-      await page.locator('.meczup-dialogue-turn').filter({has:page.getByText(text,{exact:true})})
-        .getByRole('button',{name:'Talimat derleyicisine ekle'}).click();
+      const turn = page.locator('.meczup-dialogue-turn').filter({has:page.getByText(text,{exact:true})});
+      await turn.getByLabel('Mesaj seçenekleri',{exact:true}).click();
+      await turn.getByRole('button',{name:'Seçime ekle',exact:true}).click();
     }
+    await page.getByText('Seçilen mesajlar · 2',{exact:true}).click();
     await button('Seçilen parçaları derle ve planı aç').click();
     assert.match(await page.getByLabel('Amaç / konuşmadan seçilen talimat').inputValue(), /Örnek ses[\s\S]+sahne planını/);
     const rows = page.locator('.meczup-plan-stage');

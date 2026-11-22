@@ -1,5 +1,10 @@
 # Meczup Atölye — her araç için tek başlangıç noktası
 
+## 22 Kasım 2026 · GEL-023 kodlaması
+
+Aktif dal `feature/GEL-023-global-atolye-083`. [0.83 geliştirme kaydı](surumler/0.83-test.1.md) ve [GEL-023 ilerlemesi](gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md) güncel devam noktalarıdır. İlk kod paketi sohbet hatası ve çoklu sohbet/sade masa üzerindedir. Diğer kapsam maddeleri açık. 0.82 imzalı aday önceki sürüm kaydında korunur.
+
+
 ## 22 Kasım 2026 · Açık kişisel yayın döngüsü
 
 [Eşik bölümünün çok odalı denetim, yayın, tanıtım ve öğrenme döngüsü](gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md) kullanıcı örneğiyle incelendi. 0.82 imzalı adayın testleri başarılı. Tam yayın döngüsünün eksik bağlantıları GEL-023’te kayıtlı ve geliştirme bekliyor.

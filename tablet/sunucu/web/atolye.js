@@ -411,10 +411,14 @@ function openDesk(panel, label) {
   dialog.classList.toggle('studio-wide', panel.dataset.dialogStyle === 'wide');
   dialog.classList.toggle('studio-chat', panel.dataset.dialogStyle === 'chat');
   dialog.setAttribute('aria-label', label);
+  if (typeof chatWorkspace !== 'undefined') chatWorkspace.raise(dialog);
   if (deskWindow) {
     deskWindow.use(dialog.classList.contains('studio-chat') ? 'sohbet' : label, !wasOpen);
   }
-  if (!wasOpen) dialog.showModal();
+  if (!wasOpen) {
+    if (isPhone) dialog.showModal();
+    else dialog.show();
+  }
 }
 function showComposer(show) {
   byId('task-form').hidden = !show;
@@ -426,6 +430,9 @@ byId('toggle-composer').addEventListener('click', () => {
   byId('title').focus();
 });
 const deskDialog = byId('desk-dialog');
+deskDialog.addEventListener('pointerdown', () => {
+  if (typeof chatWorkspace !== 'undefined') chatWorkspace.raise(deskDialog);
+});
 
 function fitWindow(box, area, minimum, margin, edge = '', dx = 0, dy = 0) {
   const leftLimit = Math.min(margin, area.width / 2);
@@ -554,17 +561,6 @@ const agentBubble = byId('agent-detail');
 const agentWindow = isPhone ? null : adjustableWindow(agentBubble, {
   titlebar:agentBubble.querySelector('.window-titlebar'), boundary:byId('room-graph'),
   namespace:'ajan', minimum:{width:200, height:140}, onReset:positionAgentBubble
-});
-function isDeskBackdrop(event) {
-  if (event.target !== deskDialog) return false;
-  const {left, right, top, bottom} = deskDialog.getBoundingClientRect();
-  return event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom;
-}
-let pressedBackdrop = false;
-deskDialog.addEventListener('pointerdown', event => { pressedBackdrop = isDeskBackdrop(event); });
-deskDialog.addEventListener('click', event => {
-  if (pressedBackdrop && isDeskBackdrop(event)) deskDialog.close();
-  pressedBackdrop = false;
 });
 byId('desk-dialog').addEventListener('close', () => deskReturnFocus?.focus({preventScroll:true}));
 

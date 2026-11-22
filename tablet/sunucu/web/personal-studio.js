@@ -294,18 +294,22 @@ async function showAlternateModels(){
 }
 
 if(!isPhone){
-  byId('open-meczup-daily').addEventListener('click',()=>studioAction(byId('open-meczup-daily'),()=>showMeczupChat()));
   byId('start-personal-work').addEventListener('click',()=>studioAction(byId('start-personal-work'),()=>showPersonalStudio()));
   const dock=byId('desk-dock');const details=element('details','','secondary-tools');details.append(element('summary','Çalışma araçları'));
   for(const id of ['open-guide','open-meczup-plan','open-atlas','open-development','open-publication'])details.append(byId(id));
   dock.append(details);byId('open-tasks').textContent='İşler';
   const setting=element('details');setting.append(element('summary','Diğer model bağlantıları'),studioButton('Model bağlantılarını düzenle',showAlternateModels),studioButton('Ses dökümü tarifesini kaydet',showAudioTariff));byId('desk-settings').append(setting);
   let pending=false;
+  let chatStarted=false;
   const refresh=async()=>{
     if(!connected||document.hidden||pending||deskDialog.open)return;
     pending=true;
     try{
       const [{items},runs]=await Promise.all([api('/api/bugun'),api('/api/kisisel-calisma')]);
+      if (!chatStarted) {
+        chatStarted=true;
+        showMeczupChat().catch(error => notify(error.message,true));
+      }
       const home=byId('personal-home');home.hidden=false;
       byId('personal-home-status').textContent=items.length+' açık iş / karar · '+runs.items.filter(r=>r.goal_state==='running').length+' süreli çalışma';
       const target=byId('personal-home-items');if(!target.contains(document.activeElement)){

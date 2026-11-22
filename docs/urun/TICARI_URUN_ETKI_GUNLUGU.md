@@ -1,5 +1,9 @@
 # Ticari Atölye — yalnız tasarım ve gelecek analizi için etki günlüğü
 
+## GEL-023 · 0.83 çoklu sohbet ve sade masa kodlaması
+
+Doğrudan ajan sohbet hatası, alt Meczup alanı, kalıcı oda/ajan pencereleri, metin seçimi menüsü ve günlük iş listesinin yoğunluğu ele alındı. Ticari etkisi yok. Yeni ticari hesap/ödeme/ürün kodu eklenmedi.
+
 ## GEL-023-10 · Ek kişisel kullanım ve üretim önerileri
 
 Kişisel sohbet kabulü, iş öncesi yetenek provası, yaratıcı kararların türevlere taşınması, çok dilli hafıza, bağımlılık etkisi, bölüm maliyeti ve hata sonrası devam önerileri kaydedildi. Ticari etkisi yok. Bu maddeler öneri/kabul kaydıdır.

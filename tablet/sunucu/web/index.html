@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="/stil.css">
 <script src="/telefon-qr.js" defer></script>
 <script src="/atolye.js" defer></script>
+ <script src="/chat-workspace.js" defer></script>
  <script src="/calisma.js" defer></script>
  <script src="/gel005.js" defer></script>
  <script src="/meczup-plan.js" defer></script>
@@ -78,7 +79,7 @@
    </aside>
    <div class="desk-stage">
     <nav id="desk-dock" class="desk-dock" aria-label="Atölye araçları" hidden>
-     <button class="primary" id="open-meczup-daily" type="button">Meczup’la konuş</button>
+
      <button class="quiet" id="open-tasks" type="button" aria-haspopup="dialog">Görevler</button>
      <button class="quiet" id="open-works" type="button">Eserler</button>
      <button class="quiet" id="open-guide" type="button">Meczup’un Hafızası</button>
@@ -182,6 +183,8 @@
     <button class="quiet" type="button" data-desk-tab="flow" aria-pressed="false">İş Akışı</button>
     <button class="quiet" type="button" data-desk-tab="notes" aria-pressed="false">Notlar</button>
    </nav>
+   <div id="chat-session-tabs" aria-label="Açık sohbetler"></div>
+   <div id="chat-dock-slot"></div>
    <form id="bottom-brief" class="bottom-row">
     <button type="button" class="quiet" id="bottom-file">Dosya ekle</button>
     <input id="quick-brief" aria-label="Meczup’a sohbet mesajı" placeholder="Meczup’la konuş… Merhaba demek görev başlatmaz." maxlength="4000" required>

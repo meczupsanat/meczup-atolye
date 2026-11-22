@@ -5,50 +5,30 @@
   "stable_branch": "main",
   "entry_point": "docs/00_BASLA.md",
   "current": {
-    "version": "0.82-test.1",
-    "version_code": 82,
+    "version": "0.83-test.1",
+    "version_code": 83,
     "application_id": "sanat.meczup.atolye",
-    "status": "signed_candidate",
-    "acceptance_level": "signed_automated_validation_passed_pending_device_and_creative_acceptance",
-    "base_source_commit": "165158c4ab552d276dad83272658c1f5f2ff74ac",
-    "source_application_commit": "354c2e9b919c77a9e056de83013d488fb00f97b7",
-    "release_record": "docs/surumler/0.82-test.1.md",
-    "open_acceptance": "docs/surumler/0.82-test.1.md",
-    "branch": "feature/GEL-022-kisisel-atolye-082",
+    "status": "unsigned_candidate",
+    "acceptance_level": "development_in_progress",
+    "base_source_commit": "cceccb3e9e2309f2faa511d8a459599a3e5146cb",
+    "source_application_commit": null,
+    "branch": "feature/GEL-023-global-atolye-083",
+    "release_record": "docs/surumler/0.83-test.1.md",
+    "open_acceptance": "docs/gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md",
     "signed_package": {
-      "sha256": "d0ecf85670830c91922be5704168c49c3b6b3accecbc7eef4fa8a0693ff65a62",
-      "stored_in_repository": false,
-      "bytes": 42487532,
-      "certificate_sha256": "d21fa92de8bf719fa9337bdcd92f1fc4acc66e03d01640918256b51973dfa29d",
-      "signature_schemes": [
-        "v2",
-        "v3"
-      ]
+      "sha256": null,
+      "stored_in_repository": false
     },
     "tests": {
-      "python": "435/435 local and CI",
-      "chromium": "11/11 Google Chrome including H.264/AAC",
-      "android_release": "built_aligned_signed_and_verified",
-      "physical_and_creative": "not_run",
-      "live_accounts": "not_run",
-      "js_syntax": "15 files and explicit command test passed",
-      "migration": "0.64 source with synthetic data passed",
-      "workflow": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44951803858"
+      "python": "pending",
+      "browser": "pending",
+      "android_release": "not_built",
+      "physical_and_creative": "not_run"
     },
     "user_device_acceptance": {
       "installed_and_opened": false,
       "full_functional_acceptance": false
-    },
-    "user_reported_issues": [
-      {
-        "record": "docs/gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md",
-        "item": "GEL-023-08",
-        "reported_at": "2026-11-22",
-        "issue": "Agent chat opens an empty window with item is not defined; persistent multi-chat UI requested",
-        "version_confirmed_from_screenshot": false,
-        "status": "open_reported_issue_not_fixed"
-      }
-    ]
+    }
   },
   "pointers": {
     "vision": "docs/PROJE_PUSULASI.md",
@@ -110,7 +90,7 @@
     "publication_lifecycle_gaps": "docs/gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md",
     "global_multilingual_publication": "docs/gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md"
   },
-  "next_action": "Önce GEL-023-08 doğrudan ajan sohbet hatasını ve çoklu sohbet kullanımını düzelt. GEL-023-10 önerilerindeki yetenek provası ve yaratıcı kararlarla çok dilli bölüm üretim/yayın döngüsünü geliştir. Gerçek cihaz/eser/hesap kabulü açık.",
+  "next_action": "GEL-023 kodlaması sürüyor. Önce çoklu sohbet, doğrudan ajan hatası ve sade günlük arayüzü doğrula. Sonra bölüm üretim/yayın ve çok dilli paket adımlarını aynı geliştirmede tamamla.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,
@@ -473,5 +453,51 @@
       "physical_and_creative": "pending",
       "android_signing": "passed v2/v3 and expected certificate, package and version verified"
     }
+  },
+  "previous_082_candidate": {
+    "version": "0.82-test.1",
+    "version_code": 82,
+    "application_id": "sanat.meczup.atolye",
+    "status": "signed_candidate",
+    "acceptance_level": "signed_automated_validation_passed_pending_device_and_creative_acceptance",
+    "base_source_commit": "165158c4ab552d276dad83272658c1f5f2ff74ac",
+    "source_application_commit": "354c2e9b919c77a9e056de83013d488fb00f97b7",
+    "release_record": "docs/surumler/0.82-test.1.md",
+    "open_acceptance": "docs/surumler/0.82-test.1.md",
+    "branch": "feature/GEL-022-kisisel-atolye-082",
+    "signed_package": {
+      "sha256": "d0ecf85670830c91922be5704168c49c3b6b3accecbc7eef4fa8a0693ff65a62",
+      "stored_in_repository": false,
+      "bytes": 42487532,
+      "certificate_sha256": "d21fa92de8bf719fa9337bdcd92f1fc4acc66e03d01640918256b51973dfa29d",
+      "signature_schemes": [
+        "v2",
+        "v3"
+      ]
+    },
+    "tests": {
+      "python": "435/435 local and CI",
+      "chromium": "11/11 Google Chrome including H.264/AAC",
+      "android_release": "built_aligned_signed_and_verified",
+      "physical_and_creative": "not_run",
+      "live_accounts": "not_run",
+      "js_syntax": "15 files and explicit command test passed",
+      "migration": "0.64 source with synthetic data passed",
+      "workflow": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44951803858"
+    },
+    "user_device_acceptance": {
+      "installed_and_opened": false,
+      "full_functional_acceptance": false
+    },
+    "user_reported_issues": [
+      {
+        "record": "docs/gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md",
+        "item": "GEL-023-08",
+        "reported_at": "2026-11-22",
+        "issue": "Agent chat opens an empty window with item is not defined; persistent multi-chat UI requested",
+        "version_confirmed_from_screenshot": false,
+        "status": "open_reported_issue_not_fixed"
+      }
+    ]
   }
 }

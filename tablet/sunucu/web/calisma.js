@@ -397,12 +397,12 @@ async function showAgentSkills(work, room, agent, job = null, draftFrom = '') {
   panel.append(history);
 }
 
-async function showConversation(room, agent = '', selectedWork = '', job = null, seed = '') {
+async function showConversation(room, agent = '', selectedWork = '', job = null, seed = '', refresh = false) {
   const data = await api('/api/eserler');
   const title = agent || roomNames[room];
   const works = data.works.filter(work => work.rooms.includes(room));
-  const panel = studioSection(title, works.length ? 'chat' : 'wide');
   if (!works.length) {
+    const panel = studioSection(title);
     panel.append(element('p', 'Bu odaya erişim verilmiş bir eser ekle.'), studioButton('Eserler', () => showWorks()));
     return;
   }
@@ -418,11 +418,14 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   const scope = {work:project.value, room, agent};
   if (job) scope.job = job.id;
   const draftKey = JSON.stringify([room, agent, scope.work, job?.id || '']);
+  const windowKey = 'room:' + draftKey;
+  if (!refresh && chatWorkspace.find(windowKey, seed)) return;
+  const panel = chatWorkspace.begin(windowKey, title, false, !refresh);
   const [state, {assets}, skillCatalog] = await Promise.all([
     api(queryPath('/api/sohbet', scope)), api(queryPath('/api/eser', {work:scope.work})),
     agent ? api(queryPath('/api/ajan-becerileri',scope)) : Promise.resolve({skills:[]})
   ]);
-  if (!panel.isConnected || panel.hidden || !byId('desk-dialog').open) return;
+  if (!panel.isConnected) return;
   try { localStorage.setItem('meczup-chat-work-' + scopeKey, scope.work); } catch {}
   project.addEventListener('change', () => studioAction(project, () => showConversation(room, agent, project.value)));
   const heading = panel.querySelector('h2');
@@ -466,7 +469,7 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     const {form, action} = studioForm('Kaydı onayla', async () => {
       await api('/api/hafiza', {...scope, kind:kind.value, note:note.value, url:url.value,
         supersedes:item?.id || '', source});
-      await showConversation(room, agent, scope.work, job);
+      if (panel.isConnected) await showConversation(room, agent, scope.work, job, '', true);
     });
     form.append(studioField('Kayıt türü', kind), studioField('Not ve gerekçe', note),
       studioField('Kaynak bağlantısı', url), action);
@@ -531,11 +534,12 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
       syncBlocked = true;
       notify('Talimat parçaları için yerel kayıt kullanılıyor; sunucuya gönderilmedi.', true);
     });
-  const selectionBar = element('div', '', 'studio-list');
+  const selectionBar = element('details', '', 'studio-list chat-basket');
   const selectionActions = element('div', '', 'studio-row');
-  const selectionStatus = element('p', '', 'chat-subtitle');
+  const selectionStatus = element('summary', '', 'chat-subtitle');
   const selectionList = element('div', '', 'studio-list');
   const updateSelectionStatus = () => {
+    selectionBar.hidden = selectedParts.length === 0;
     selectionStatus.textContent = selectedParts.length + ' talimat parçası seçildi';
     selectionList.replaceChildren();
     selectedParts.forEach((part, index) => {
@@ -560,8 +564,8 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
       selectionList.append(line);
     });
   };
-  const addInstructionPart = (id, speaker, sourceText, sourceNode) => {
-    const excerpt = selectedInstructionText(sourceNode, sourceText);
+  const addInstructionPart = (id, speaker, sourceText, sourceNode, chosen = null) => {
+    const excerpt = chosen ?? selectedInstructionText(sourceNode, sourceText);
     if (!excerpt) return;
     if (selectedParts.length >= 100) { notify('En fazla 100 talimat parçası seçilebilir.', true); return; }
     selectedParts.push({id, speaker, text:excerpt});
@@ -590,12 +594,23 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     const card = element('article', '', 'chat-turn');
     const question = element('p', turn.message, 'chat-question');
     question.setAttribute('aria-label', 'Sen');
-    card.append(question);
+    const selectActions = (id, speaker, text, node) => chatSelection(node, [
+      {label:'Seçime ekle', run:chosen => addInstructionPart(id, speaker, text, node, chosen)},
+      {label:'Talimat taslağı', run:chosen => {
+        setTaskTarget(agent ? agentTaskRole(agent) : '', agent);
+        if (!agent) taskRoom = room;
+        byId('task-work').value = scope.work;
+        byId('title').value = chosen.split('\n')[0].slice(0,90);
+        byId('brief').value = chosen;
+        showComposer(true);
+      }}
+    ]);
+    card.append(question, selectActions(turn.id, 'Sen', turn.message, question));
     for (const reply of turn.replies) {
       const answer = element('div', '', 'chat-answer');
       if (!agent) answer.append(element('strong', reply.agent));
       const replyText = element('p', reply.text);
-      answer.append(replyText);
+      answer.append(replyText, selectActions(turn.id, reply.agent || 'Ajan', reply.text, replyText));
       reply.sourceNode = replyText;
       card.append(answer);
     }
@@ -617,29 +632,6 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     const menu = element('details', '', 'chat-turn-menu');
     const menuLabel = element('summary', '⋯');
     menuLabel.setAttribute('aria-label', 'Yanıt seçenekleri');
-    if (item.state === 'running') {
-      const progress = studioForm('İlerleme kaydet', async () => {
-        await api('/api/otonom-hedef', {work:work.id, id:item.id,
-          action:'checkpoint', note:progressNote.value.trim(),
-          evidence:progressProof.value.trim() || null});
-        await refresh();
-      });
-      const progressNote = studioControl('textarea', {required:true, maxLength:1000, rows:2});
-      const progressProof = studioControl('input', {maxLength:1000,
-        placeholder:'Varsa yerel dosya veya çıktı referansı'});
-      progress.form.append(studioField('Gerçekleşen çalışma', progressNote),
-        studioField('Kanıt referansı (isteğe bağlı)', progressProof), progress.action);
-      card.append(progress.form);
-      const finish = studioForm('Hedefi tamamla (onaylı teslimlerden sonra)', async () => {
-        await api('/api/otonom-hedef', {work:work.id, id:item.id,
-          action:'complete', evidence:finishProof.value.split('\n').map(line => line.trim()).filter(Boolean)});
-        await refresh();
-      });
-      const finishProof = studioControl('textarea', {required:true, maxLength:4000, rows:3,
-        placeholder:'Her kabul ölçütü için ayrı kanıt / dosya referansı'});
-      finish.form.append(studioField('Kabul ölçütleri sırasıyla: ' + item.acceptance.join(' · '), finishProof), finish.action);
-      card.append(finish.form);
-    }
     const actions = element('div', '', 'studio-row');
     actions.append(studioButton('Mesajı / seçili kısmı ekle', () => addInstructionPart(turn.id, 'Sen', turn.message, question)));
     for (const reply of turn.replies) actions.append(studioButton((reply.agent || 'Meczup') + ' yanıtını ekle', () =>
@@ -802,8 +794,8 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
       if (chatDrafts.get(draftKey) === submittedDraft) {
         chatDrafts.set(draftKey, {...submittedDraft, mode:payload.mode, model:payload.model, message:''});
       }
-      if (!panel.hidden && panel.isConnected && byId('desk-dialog').open) {
-        await showConversation(room, agent, scope.work, job);
+      if (panel.isConnected) {
+        if (panel.isConnected) await showConversation(room, agent, scope.work, job, '', true);
       }
     } finally {
       message.readOnly = false;
@@ -1698,6 +1690,7 @@ const todayLanes = [
 let todayRequest = 0;
 let todaySnapshot = '';
 let todayExpanded = new Set();
+const todayOpenLanes = new Set(['approval']);
 
 function renderToday(data) {
   const grid = byId('today-grid');
@@ -1706,9 +1699,14 @@ function renderToday(data) {
   const lanes = [];
   for (const [key, label, empty] of todayLanes) {
     const items = groups.get(key);
-    const lane = element('section', '', 'today-lane');
-    const heading = element('div', '', 'today-lane-head');
-    heading.append(element('h2', label), element('span', String(items.length)));
+    const lane = element('details', '', 'today-lane');
+    lane.open = todayOpenLanes.has(key) && items.length > 0;
+    lane.addEventListener('toggle', () => {
+      if (lane.open) todayOpenLanes.add(key);
+      else todayOpenLanes.delete(key);
+    });
+    const heading = element('summary', '', 'today-lane-head');
+    heading.append(element('span', label), element('span', String(items.length)));
     lane.append(heading);
     if (!items.length) lane.append(element('p', empty, 'today-empty'));
     const list = element('ul');
