@@ -43,7 +43,9 @@ def model_context(db,work,room,agent,goal,kind,args,root=None):
     if room=='analysis' and agent=='Performans Analisti' and root is not None:
         import episode_feedback
         observations=episode_feedback.context(db,root,work)
-        if observations:payload['prior_episode_observations']=observations
+        if observations:
+            payload['prior_episode_observations']=observations
+            args['_analysis_evidence']=[{'asset':row['evidence'],'sha256':row['sha256']} for row in observations]
     import episode_package
     episode=episode_package.model_context(db,work,root,include_text=args.get('include_episode_text',False))
     if episode:
@@ -417,6 +419,7 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
             request_id=hashlib.sha256((identity+':'+str(operation['ordinal'])+':'+operation['generation']).encode()).hexdigest()[:32]
             def call():
                 tools.check_control()
+                with database() as evidence_db:require_analysis_evidence(evidence_db,root,run['work'],args)
                 if args['provider']=='gateway':
                     return model_gateway.call(database,args['model'],prompt,work=run['work'],
                         subject=job['id'],expected_version=args['model_version'],maximum_approved=args['maximum_micros'])
@@ -426,6 +429,7 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
                 'args':args},'Süreli çalışma model adımı',call)
             tools.check_control()
             with database() as db:
+                require_analysis_evidence(db,root,run['work'],args)
                 output=project_center.save_file(db,root,run['work'],'ajan-calisma-taslagi.txt',answer.encode(),room,agent)
                 result={'outputs':[output],'quality':production_quality.text(answer),'model':args['model'],
                         'creative_preferences':args.get('_creative_preferences')}
@@ -570,6 +574,12 @@ def goal_cost(db,goal):
         'work_budget_micros':cap[0] if cap else None,'currency':'USD','records':records}
 
 
+def require_analysis_evidence(db,root,work,args):
+    for item in args.get('_analysis_evidence',[]):
+        if project_center.asset(db,root,work,item['asset'])['sha256']!=item['sha256']:
+            raise ValueError('Önizlemedeki analiz kanıtı değişti. Yeni bağlamı önizle.')
+
+
 def validate_frozen(db,payload,root):
     import model_gateway,model_usage
     studio.scope(db,payload)
@@ -580,6 +590,7 @@ def validate_frozen(db,payload,root):
         if goal['work']!=payload['work'] or goal['state'] not in ('planned','running') or goal['deadline']<=studio.stamp():raise ValueError('Hedefin durumu veya süresi değişti.')
     for op in payload['operations']:
         args=op['args']
+        require_analysis_evidence(db,root,payload['work'],args)
         if '_episode_plan_sha256' in args:
             import episode_package
             episode_package.require_plan(db,payload['work'],args['_episode_plan_sha256'])

@@ -197,3 +197,6 @@ Kişisel YouTube bölüm kararına isteğe bağlı, sınırlı 1/3/7 takvim gün
 
 ### 22 Kasım · GEL-023 kişisel aynı-video kurtarma ve kanıt bütünlüğü
 Mevcut kişisel YouTube yayın kartına aynı izleri yeni sınırlı kararla kontrol ve yalnız özgün public kapsam için ayrı isteğe bağlı yeniden kamuya açma eklendi. Yeni video/altyazı POST'u veya ölçüm/reklam yetkisi açılmaz. Ölçümde gerçek kamuya yayın gözlemi ve hafıza üzerinden kanıt atlamama sertleştirildi. Ticari ürün/hesap/ödeme/SaaS kodu yok; ticari etkisi yok.
+
+### 22 Kasım · GEL-023 analiz kanıtının çağrı anı kontrolü
+Önizleme sonrası değişen ölçüm dosyası ücretli çağrı açamaz veya eski yanıtı güncel kanıt diye kaydedemez. Ticari etkisi yok. Bir başarısız ölçüm tarayıcı senaryosu gerçek kart/API ayrıntısıyla incelenir; başarı iddia edilmez.

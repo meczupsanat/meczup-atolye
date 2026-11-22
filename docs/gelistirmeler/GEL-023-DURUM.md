@@ -55,3 +55,5 @@ Yeni aynı-video kurtarma kaynağının tam CI ve arayüz senaryosunu doğrula. 
 Tek kapsamlı aday ve en son toplu fiziksel/yaratıcı kabul kararı korunur. Kalan kod işleri kapanmadan ve gerçek bağımlılıklar açıkça kaydedilmeden “GEL-023 bütünü bitti” denmez. Kullanıcıya proje tarihini yeniden anlattırma.
 
 Ortam kesintisinden sonra temiz çalışma ağacı uzak Git ağacıyla eşleştirildi. Güncel çalışma dizini `gel023-current`; önceki `audit081/repo` içinde kesinti öncesi kaydedilmemiş değişiklikler var. Eski index'i uzak dalın üstüne yükleme veya force push yapma. Son kod kanıtını ve uzak PR başını doğrulamadan devam etme.
+
+Sonraki kaynak notu: 96e03bd kaynağında 548 Python/17-18 Chromium; aynı-video kurtarma geçti, ölçüm kartı ready/tek-deneme satırında zaman aşımı verdi. Yeni kaynakta kanıtın ücretli çağrı öncesi tekrar kontrolü ve tarayıcı kart/API ayrıntı günlüğü var; yerelde 549 Python geçti. Önce bu tarayıcı hatasını çöz; uzun çeviriye henüz kod eklenmedi.

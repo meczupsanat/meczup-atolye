@@ -54,7 +54,12 @@ finally:stop.set();thread.join(2);fx.doCleanups()
   await section.getByLabel('Bölümde düzenlenecek alan',{exact:true}).selectOption('release');
   const card=section.locator('details').filter({has:page.locator(':scope > summary',{hasText:'Yayın kararı · '+receipt.id.slice(0,8)})});
   await card.locator(':scope > summary').click();
-  await card.getByText('1 günlük ölçüm · ready · 1/3 deneme',{exact:true}).waitFor();
+  try{
+    await card.getByText('1 günlük ölçüm · ready · 1/3 deneme',{exact:true}).waitFor();
+  }catch(error){
+    console.error('Measurement card diagnostics',JSON.stringify({card:await card.evaluate(node=>({open:node.open,text:node.textContent})),
+      state:await page.evaluate(work=>api(queryPath('/api/bolum-yayin',{work})),info.work),errors,fixture:stderr}));throw error;
+  }
   const download=page.waitForEvent('download');await card.getByRole('button',{name:'İndir · bolum-yayin-olcum-raporu.json',exact:true}).click();
   const file=await download;const report=JSON.parse(fs.readFileSync(await file.path(),'utf8'));
   assert.equal(report.package,info.package);assert.equal(report.human_review,'pending');assert.equal(report.periods.length,1);assert.equal(report.periods[0].state,'ready');

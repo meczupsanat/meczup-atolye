@@ -303,6 +303,19 @@ class EpisodeFeedbackTests(unittest.TestCase):
             cached=work_context.memories(db,'izlenme',work=self.work,room='analysis',agent='Performans Analisti')
             self.assertFalse(any(row['source'].startswith('lesson:') for row in cached))
 
+    def test_changed_analysis_evidence_blocks_paid_run_after_preview(self):
+        self.approve((1,));self.public();self.tick()
+        self.fx.fx.api('/api/model-butce',{'work':self.work,'micros':100000000})
+        body={'work':self.work,'room':'analysis','agent':'Performans Analisti','request_id':identity(),
+              'goal':'Sonraki bölümün ölçüm planı','operations':[{'tool':'model_draft','args':{'provider':'gemini','model':'gemini-3.8-flash'}}]}
+        with atolye.database() as db:
+            shown=personal_runtime.preview(db,body,atolye.asset_root(),atolye.TOKEN)
+            evidence=shown['operations'][0]['args']['_analysis_evidence'][0]['asset']
+            path=atolye.asset_root()/evidence;raw=path.read_bytes();path.write_bytes(raw.replace(b'"views":11',b'"views":99'))
+            with self.assertRaisesRegex(ValueError,'analiz kanıtı'):
+                personal_runtime.start(db,{**body,'approval':shown['approval'],'confirmed':True},atolye.asset_root(),atolye.TOKEN)
+            self.assertFalse(db.execute('SELECT 1 FROM personal_runs WHERE id=?',(body['request_id'],)).fetchone())
+
     def test_comparison_pins_previous_proof_and_excludes_partial_or_tampered_evidence(self):
         self.approve((1,));self.public();self.tick()
         state=self.status();evidence=state['periods'][0]
