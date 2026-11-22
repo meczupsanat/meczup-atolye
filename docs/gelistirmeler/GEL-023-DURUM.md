@@ -1,53 +1,55 @@
 # GEL-023 · Güncel durum ve kaldığımız yer
 
-22 Kasım 2026. Yalnız kişisel Meczup Atölye; ticari kod kapsam dışı.
+22 Kasım 2026. Yalnız kişisel Meczup Atölye; Ticari Atölye kapsam dışı.
+Bu dosya güncel devam özetidir; ayrıntılı GEL kaydındaki eski tarihlere ait “doğrulama bekler” notları aşağıdaki yeni kanıtla birlikte okunmalıdır.
 
-## Sabit çalışma
+## Sabit çalışma ve doğrulanmış kaynak
 
 - Dal `feature/GEL-023-global-atolye-083`, [taslak PR #46](https://github.com/meczupsanat/meczup-atolye/pull/46); taban 0.82 dalı. `main` birleştirilmedi.
-- Geliştirme sürümü `0.83-test.1`, kod 83, `sanat.meczup.atolye`. Yeni APK/Android derlemesi/imza/fiziksel kabul yok.
-- Son tam tarayıcı kanıtı `9b32a41a7694ee100dc2335d90b3c007429f06c1`: [494 Python + 15 Chromium + gerçek 0.64 kaynaklı sentetik geçiş](https://github.com/meczupsanat/meczup-atolye/actions/runs/45027520328).
-- Yeni YouTube dil kaynağı `034bde33f72f9523fd008b8271243cfbee60697a`: genel CI [45028666506](https://github.com/meczupsanat/meczup-atolye/actions/runs/45028666506) **501 Python geçti**. [Tam CI](https://github.com/meczupsanat/meczup-atolye/actions/runs/45028662392) üzerinde **501 Python / 15 Chromium / 0.64 örnek geçişi ve kaynak kontrolleri geçti**. Ardından iki küçük dayanıklılık düzeltmesinin kaynak koşusu doğrulanmalı.
+- Geliştirme sürümü `0.83-test.1`, kod 83, `sanat.meczup.atolye`. Yeni Android derlemesi, APK, imza veya fiziksel kabul yok.
+- Son doğrulanan kod kaynağı `1494a89442d2b68e7d749080dc920405111c2c1a`.
+- [Tam GitHub Actions koşusu](https://github.com/meczupsanat/meczup-atolye/actions/runs/45052062424): **520 Python testi ve 16 Chromium senaryosu başarılı**. Gerçek 0.64 kaynaklı sentetik geçiş ve kaynak kontrolleri de başarılı.
+- [PR kontrolleri](https://github.com/meczupsanat/meczup-atolye/actions/runs/45052066173) başarılı. Canlı hesap, ücretli üretim, gerçek eser kalitesi veya fiziksel cihaz kabulü bu sonuçlardan çıkarılamaz.
 
-## Kodlanan akış
+## Kodlanan ve test edilen akış
 
 | Parça | Asıl kaynak |
 | --- | --- |
-| Alt Meczup sohbeti, bağımsız çoklu sohbet ve metin seçimi | `web/chat-workspace.js`, mevcut sohbet dosyaları |
+| Alt Meczup sohbeti, bağımsız çoklu sohbet, metin seçimi ve sade çalışma ekranı | `web/chat-workspace.js`, mevcut sohbet dosyaları |
 | Yerel yetenek provası, tercih sürümü ve eser hafızası | `studio_preflight.py`, `project_center.py`, `work_context.py` |
 | Çok dil, gerçek SRT/dublaj dosyası, terim sözlüğü, bağımlılık, insan incelemesi ve ZIP | `episode_package.py` |
-| Gerçek JPEG/PCM örneklerini maliyet sınırıyla modele verme; zaman kodlu öneri ve telefon kanıtı | `media_review.py`, `phone_deliveries.py` |
-| Tek iç hazırlık kararı, mevcut oda işleri/çalıştırıcı ve tek toplu insan incelemesi | `episode_workflow.py`, `personal_runtime.py` |
-| Tek tam dosya/hesap/metin/saat kararıyla mevcut platform takvimi | `episode_release.py` |
-| Yeni açık kapsamda YouTube dil başlıkları ve ayrı SRT izleri, belirsiz POST'u okumayla çözme | `youtube_languages.py`, `youtube_test.py` |
-| Gerçek kayıtlı durum/maliyet, ağır medya sırası, tanı/temizlik/yedek dönüşü | `episode_status.py`, `studio_diagnostics.py`, `backup_archive.py` |
+| Gerçek JPEG/PCM örneklerinin maliyet sınırıyla modele verilmesi; zaman kodlu öneri ve telefon kanıtı | `media_review.py`, `phone_deliveries.py` |
+| Tek hazırlık kapsamı, mevcut oda işleri/çalıştırıcı ve atomik toplu insan incelemesi | `episode_workflow.py`, `personal_runtime.py` |
+| Tek dosya/hesap/metin/saat kararıyla mevcut platform takvimi | `episode_release.py` |
+| YouTube dil başlıkları ve ayrı SRT izleri; belirsiz aktarımı kimlik üzerinden okuma | `youtube_languages.py`, `youtube_test.py` |
+| Açıkça seçilen yetkiyle bütün dil izleri hazır olduktan sonra aynı YouTube videosunu kamuya açma; gelecekteki işlemleri durdurma | `youtube_visibility.py` |
+| Instagram'a yerel MP4 aktarımı, aynı kapsayıcı üzerinden belirsiz sonucu takip ve yayın öncesi son kaynak/iptal kontrolü | `social_posts.py`, `episode_release.py` |
+| Kayıtlı durum/maliyet, ağır medya sırası, tanı/temizlik/yedek dönüşü | `episode_status.py`, `studio_diagnostics.py`, `backup_archive.py` |
 
-Model görüşü insan kabulü değildir. YouTube gizli yükleme ve TikTok gelen kutusu kamuya yayın değildir. Kullanıcı kararı olmadan özgün eser aktarımı, ücretli üretim, yayın veya mesaj test edilmedi.
+Model görüşü insan kabulü değildir. YouTube gizli yükleme ve TikTok gelen kutusu kamuya yayın değildir. YouTube'daki seçilen saat mevcut aktarımın başlangıcıdır; dillerin işlenmesinden sonra kamuya açılır. Ön yüklemeli kesin `publishAt` zamanlaması tamamlandı sayılmaz. Instagram yolu canlı profesyonel hesapta henüz doğrulanmadı.
 
 ## Kodlama bekleyenler
 
-1. YouTube kamuya açma/zamanlama, küçük resim/seri bağlantısı ve engellenmiş dil aktarımının yeni kapsamla sürdürülmesi.
-2. Instagram yerel dosyasının gerçek yetkili aktarımı; TikTok doğrudan kamuya yayın.
-3. Gerçek gönderi kimliklerine bağlı 1/3/7 gün ölçümü, ülke/dil boyutları, deney ve sonraki bölüme kanıtlı öğrenme.
-4. Bölüm olaylarından organik kampanya/takvim ve yorum/topluluk akışı; ayrıca açık yetki/bütçeyle ücretli reklam adaptörleri.
-5. Uzun metnin zamanlamayı/sözlüğü koruyan parçalı çevirisi ve sınırları önceden maliyetlendirilmiş düzeltme akışı.
+1. Gerçek yayın kimliğine bağlı 1/3/7 gün ölçümü, ülke boyutları, karşılaştırma/deney ve sonraki bölüme kanıtlı öğrenme. Hedef dil bilgisi, ölçülmüş izleyici dili diye gösterilmeyecek.
+2. Bölüm olaylarından organik kampanya/takvim, sonuç takibi ve yorum/topluluk akışı; ayrıca açık yetki ve bütçe gerektiren ücretli reklam adaptörleri. Mevcut tanıtım metni/ölçüm planı taslağı bunların tamamı değildir.
+3. Uzun metnin zamanlamayı ve sözlüğü koruyan parçalı çevirisi; sınırlı, önceden maliyetlendirilmiş düzeltme döngüsü.
+4. YouTube ön yükleme/`publishAt`, küçük resim/seri/oynatma listesi bağlantısı ve engellenmiş dil/yayın işinin yeni açık kapsamla sürdürülmesi.
+5. Suno'nun resmî MCP OAuth'u ve gerçek araç şeması/kredi kapsamıyla üretim-sonuç dosyası bağlantısı; Flow için güncel desteklenen üretici/API bağlantısı.
+6. Özgün animasyon ve karakter sürekliliği için gerçek üretim bağlantısı; bağımsız Android medya/OCR araçları, yerel Whisper kurulum/çalıştırma; uzun işler ve kesinti sonrası toparlanmanın açık kalan kısımları.
 
-Bunlar yalnız canlı test bekleyen tamamlanmış özellikler değildir; geliştirme de gerekir.
+Bunlar yalnız canlı test bekleyen tamamlanmış özellikler değildir; geliştirme de gerekir. Yeni bir kapsam eklenmedi; önceki GEL hedeflerinin açık kalanlarıdır.
 
-## Hesap, çalışma ortamı ve yaratıcı kabul isteyenler
+## Dış erişim ve kabul bağımlılıkları
 
-- Suno'nun resmî MCP OAuth'u, gerçek hesap araç şeması/kredi kapsamı ve sonuç dosyası bağı.
-- Flow/API ayrımı, güncel model ve gerçek hesap/üretim yetkisi.
-- Özgün animasyon/karakter sürekliliği için üretici bağlantısı ve gerçek görsel kabul.
-- Yerel Whisper yürütücüsü/model kurulumu, gerçek Türkçe doğruluk; bağımsız Android medya/OCR araçları.
-- Kesinti/uyku/ağ ve uzun iş kapasitesi; gerçek yedek; MatePad/telefon/kitap/Eşik/canlı kanal kabulü.
+- TikTok doğrudan kamuya yayın: uygun denetlenmiş istemci/hesap erişimi doğrulanmadı. Kişisel/ekip içi araç için sağlayıcının istemci kabul kısıtı var; gelen kutusu teslimi kamuya yayın diye etiketlenmez. Bu engel ticari ürün açılarak kendiliğinden çözülmüş sayılmaz.
+- Gerçek Suno/Flow hesap izinleri ve kredi koşulları; gerçek animasyon/karakter kalitesi.
+- Gerçek Türkçe sesle Whisper doğruluğu; gerçek cihazda uyku/ağ/depolama ve uzun iş davranışı.
+- MatePad/telefon, özel yedek, kitap/Eşik ve canlı kanal kabulü.
 
-## Ortam kesintisi ve devam kuralı
+## Sıradaki somut iş ve devam kuralı
 
-Yerel çalışma ortamı `unavailable` oldu. Son tam yerel test sonucu okunamadı; başarı uydurulmadı. Son YouTube değişiklikleri GitHub bağlantısından korundu ve CI'ya gönderildi. **GitHub'daki güncel dal kaynak otoritesidir.** Yerel checkout önceki sentetik ebeveyn SHA'larını ve kesinti öncesi kaydedilmemiş dosyaları içerebilir. Temiz checkout/worktree veya gerçek ağaç karşılaştırması kullan; eski index'i güncel uzak dalın üstüne körlemesine yükleme/force push yapma.
+Sıradaki kod işi, mevcut yayın ve analiz odasına bağlı 1/3/7 gün ölçüm/kanıtlı öğrenme akışıdır. Ayrı görev defteri veya yeni büyük yönetim ekranı oluşturulmayacak. Yeni dış okuma/işlem kapsamı önceden görünür olacak; eski karar yeni yetki sayılmayacak.
 
-Önce güncel dal/CI'yı ve [ayrıntılı GEL-023](GEL-023-bolum-yayin-tanitim-denetim-dongusu.md) son kayıtlarını oku. Sonra yukarıdaki kodlama listesini sürdür. Kullanıcıya bütün proje tarihini yeniden anlattırma. Tek kapsamlı aday ve en son toplu cihaz/yaratıcı kabul kararı korunur.
+Tek kapsamlı aday ve en son toplu fiziksel/yaratıcı kabul kararı korunur. Kalan kod işleri kapanmadan ve gerçek bağımlılıklar açıkça kaydedilmeden “GEL-023 bütünü bitti” denmez. Kullanıcıya proje tarihini yeniden anlattırma.
 
-Son kod düzeltmesi: süresi dolmuş üretimin değişmeyen teslimleri sonradan topluca incelenebilir. Tamamlanan model adımının eski tarifesi yeni fiyata göre geçersizleştirilmez; bekleyen çağrıların sınırları korunur. Yeni negatif model çağrısı testi eklendi; son CI'da doğrulanmalı.
-
-Güncelleme: Tek bölüm kararındaki açık son görünürlük seçimine bağlı, bütün uzak dil izleri hazır olduktan sonra aynı YouTube videosunu kamuya açma ve gelecekteki dış işlemleri durdurma kodu eklendi; yeni CI sonucu bekler. PublishAt ile ön yüklemeli kesin saat planı halen açıktır. 0eb36f1 kaynağında 502 Python geçti, çok odalı tarayıcı senaryosu hata verdi (14/15). CI koşucusu artık başarısız senaryonun ayrıntısını ana günlüğe basar; önce bu hata ve yeni kamuya açma testleri doğrulanmalı.
+Ortam kesintisinden sonra temiz çalışma ağacı uzak Git ağacıyla eşleştirildi. Güncel çalışma dizini `gel023-current`; önceki `audit081/repo` içinde kesinti öncesi kaydedilmemiş değişiklikler var. Eski index'i uzak dalın üstüne yükleme veya force push yapma. Son kod kanıtını ve uzak PR başını doğrulamadan devam etme.
