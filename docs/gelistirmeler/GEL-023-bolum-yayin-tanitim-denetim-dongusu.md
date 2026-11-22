@@ -410,3 +410,14 @@ Son incelemede iki küçük dayanıklılık düzeltmesi hazırlandı: toplu ince
 
 ## Bitmiş dosyanın geç insan incelemesi
 Çalışma süresinin dolması yeni üretim yetkisini sonlandırır; değişmeyen, tamamlanmış teslimlerin sonradan insan tarafından incelenmesini engellemez. Toplu inceleme bu teslimleri süresi dolmuş çalışmada da kabul edebilir. Yeni/eski model çağrısı başlatmaz, süresi dolmuş hedefi yürütmeye geri almaz. Tamamlanmış model adımının tarihsel tarifesi, sonradan fiyat değişti diye dosyayı geçersiz kılmaz; bekleyen/yürüyen model çağrıları güncel tarife ve maliyet sınırıyla engellenmeye devam eder. Kaynak/plan/tercih/dosya/sürüm denetimleri korunur. Süre dolumu ve tarife değişimi sonrası tek insan kabulünü, ek model çağrısı olmamasını sınayan yeni test eklendi. CI sonucu beklenecek.
+
+
+## Tek bölüm kararında isteğe bağlı YouTube kamuya açma · doğrulama bekler
+
+Mevcut yayın kararına varsayılanı “gizli” olan son görünürlük seçimi eklendi. Açıkça “diller hazır olunca herkese açılsın” seçilirse ilk yükleme yine gizlidir; bütün dil izleri gerçek uzak kimlikleriyle serving olarak doğrulanınca `youtube_visibility.py` aynı videonun görünürlüğünü günceller. Planlanan saat aktarımın başlangıcıdır; video/altyazı işleme ve izin gecikmeleri nedeniyle kesin kamuya yayın dakikası garantisi verilmez. YouTube `publishAt` zamanlaması ve önceden yükleyerek tam yayın saatini hedefleme ayrıca açık kalır.
+
+Kanal, dil metadata, gerçek dosya/paket, uzak altyazı kimliği ve güncel video etag yeniden denetlenir. Status güncellemesi mevcut lisans, gömme, istatistik ve çocuk/yapay içerik beyanlarını korur; diğer metadata bölümlerini yazmaz. Yeni bir video yüklenmez. PUT sonucu kaybolduğunda yalnız uzak görünürlük okunur; gizli görünüyorsa ikinci PUT otomatik yapılmaz. Yedek dönüşünde yeni görünürlük işi duraklatılır. Kullanıcı mevcut karar içinden gelecekteki YouTube dil/yayın işlemlerini durdurabilir; başlamış dış isteğin geri alınması veya uzaktaki izin silinmesi diye gösterilmez.
+
+[Resmî videos.update](https://developers.google.com/youtube/data/reference/rest/v3/videos/update) güncel izin, 50 birim kota, mutable alanlar ve publishAt koşullarıyla incelendi. Sekiz yeni test; açık kapsam öncesi yayın yapılmaması, önce gizli yükleme, bütün dil izleri, kayıp yanıtta tekrar PUT olmaması, kaynak/iz değişimi, durdurma ve gerçek HTTP status gövdesinde alanların korunmasını sınar. Yeni kaynak CI sonucunu bekler; canlı hesaba yayın yapılmadı.
+
+**Önceki kaynak sonucu:** `0eb36f12f42a9ea87e2c81e4d4a5b229a00ded87`, [45029543271](https://github.com/meczupsanat/meczup-atolye/actions/runs/45029543271) üzerinde 502 Python ve 14/15 Chromium geçti. Çok odalı senaryo hata verdi. Ortam erişilemez olduğundan ZIP logunu yerelde açmak mümkün olmadı; koşucu artık başarısız senaryonun tam çıktısını CI günlüğüne de yazar. Test atlanmadı veya başarısız sonuç başarılı sayılmadı. Yeni kaynakta bu hata ayrıca çözülecek.

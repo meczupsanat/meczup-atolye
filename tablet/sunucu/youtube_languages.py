@@ -23,7 +23,7 @@ def initialize(db):
     db.execute("UPDATE episode_youtube_tracks SET lease='',expires=''")
 
 
-def grant(package,key):
+def grant(package,key,visibility=None):
     from episode_release import text_for
     source=package['plan']['source_language'];localizations={};tracks=[]
     for tag in package['plan']['languages']:
@@ -34,9 +34,15 @@ def grant(package,key):
         file=subtitle['file']
         tracks.append({'language':tag,'asset':file['asset'],'sha256':file['sha256'],
             'name':'Meczup-'+key[:8]+'-'+file['sha256'][:8]+'-'+tag})
-    return {'default_language':source,'localizations':localizations,'tracks':tracks,
+    if visibility not in (None,'private','public'):raise ValueError('YouTube için gizli veya açık kamuya yayın seç.')
+    result={'default_language':source,'localizations':localizations,'tracks':tracks,
             'caption_insert_quota_units':400*len(tracks),'maximum_caption_lists':13*len(tracks),
             'notice':'Gizli yüklemeye dil başlık/açıklamaları ve ayrı SRT izleri eklenir. Altyazı ekleme 400 API kota birimi/dil; en çok 13 durum sorgusu/dil (50 birim/sorgu) ve kanal/video okuması ayrıca kullanılır. Bu USD harcaması değildir. Kamuya açma yetkisi yok.'}
+    if visibility is not None:result['visibility']=visibility
+    if visibility=='public':
+        result['public_update_quota_units']=50
+        result['notice']='İzler serving olarak doğrulanınca aynı video açıkça kamuya açılır. Görünürlük için en çok bir PUT (50 API kota birimi) ve uzak durum okumaları kullanılır. '+result['notice'].replace('Kamuya açma yetkisi yok.','')
+    return result
 
 
 def publication_grant(db,publication):
@@ -54,6 +60,8 @@ def initialize_ready(db,root):
         WHERE p.mode='youtube_private' AND p.status='Özel video yüklendi' '''):
         grant=publication_grant(db,row['id'])
         if not grant:continue
+        import youtube_visibility
+        if youtube_visibility.cancelled(db,row['id']):continue
         try:video=youtube_test.video_id(row['result'])
         except (ValueError,TypeError):continue
         for track in grant['tracks']:
@@ -69,7 +77,9 @@ def require_current(db,root,item):
     if not row or row['status']!='Özel video yüklendi' or row['account']!=values['account'] or youtube_test.video_id(row['result'])!=item['video']:
         raise ValueError('Bağlı özel YouTube yüklemesi veya hedef hesap değişti.')
     current=publication_grant(db,item['publication'])
-    if not current or grant(package,values['package'])!=current:raise ValueError('YouTube dil aktarımı kapsamı değişti.')
+    import youtube_visibility
+    if youtube_visibility.cancelled(db,item['publication']):raise ValueError('Dış dil/yayın aktarımı durduruldu.')
+    if not current or grant(package,values['package'],current.get('visibility'))!=current:raise ValueError('YouTube dil aktarımı kapsamı değişti.')
     actual=projects.asset(db,root,values['work'],values['asset'],256*1024)
     if actual['sha256']!=values['sha256']:raise ValueError('Aktarılacak SRT dosyası değişti.')
     return values

@@ -32,7 +32,7 @@ class YouTubeLanguagesTests(unittest.TestCase):
         account=patch.object(atolye.YOUTUBE,'account',return_value={'id':CHANNEL});account.start();self.addCleanup(account.stop)
         shown=self.fx.api('/api/bolum-yayin-islem',{'work':self.work,'action':'preview','request_id':identity(),'package':self.package,
             'entries':[{'platform':'YouTube','mode':'youtube_private','account':CHANNEL,'asset':self.video,
-                'due':(datetime.now(timezone.utc)+timedelta(hours=1)).isoformat(),'for_children':False,'synthetic':True}]})
+                'due':(datetime.now(timezone.utc)+timedelta(hours=1)).isoformat(),'for_children':False,'synthetic':True,'youtube_visibility':getattr(self,'visibility','private')}]})
         self.grant=shown['entries'][0]['youtube_languages']
         saved=self.fx.api('/api/bolum-yayin-islem',{'work':self.work,'action':'approve','request_id':identity(),'preview':shown['id'],'approval':shown['approval'],'confirmed':True})
         self.publication=saved['entries'][0]['publication']
@@ -62,6 +62,7 @@ class YouTubeLanguagesTests(unittest.TestCase):
         self.assertEqual(self.uploads[0]['episode_languages']['default_language'],'tr')
         self.assertEqual(self.grant['caption_insert_quota_units'],800)
         self.tick();self.tick();self.due();self.tick();self.tick()
+        self.assertEqual(atolye.youtube_visibility.cycle(atolye.database,atolye.asset_root(),self)['kind'],'idle')
         with atolye.database() as db:
             self.assertEqual({item['state'] for item in languages.listing(db,self.publication)},{'ready'})
             self.assertEqual(db.execute('SELECT status FROM publication WHERE id=?',(self.publication,)).fetchone()[0],'Özel video yüklendi')

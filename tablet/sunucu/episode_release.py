@@ -46,11 +46,13 @@ def normalized(db,data,root,accounts):
     if not isinstance(raw,list) or not 1<=len(raw)<=12:raise ValueError('Birlikte değerlendirilecek 1–12 yayın hedefi seç.')
     rows=[];seen=set()
     for entry in raw:
-        if not isinstance(entry,dict) or set(entry)-{'platform','mode','account','asset','due','for_children','synthetic'}:
+        if not isinstance(entry,dict) or set(entry)-{'platform','mode','account','asset','due','for_children','synthetic','youtube_visibility'}:
             raise ValueError('Yayın hedefinin alanlarını kontrol et.')
         platform=studio.field(entry,'platform',20);mode=studio.field(entry,'mode',30)
         if platform not in package['plan']['platforms'] or mode not in MODES.get(platform,()):
             raise ValueError('Bölümün desteklenen platform/işlem biçimini seç. Instagram otomatik yerel dosya aktarımı henüz bağlı değil.')
+        visibility=entry.get('youtube_visibility','private')
+        if visibility not in ('private','public') or ('youtube_visibility' in entry and mode!='youtube_private'):raise ValueError('YouTube görünürlük seçimini kontrol et.')
         account=studio.field(entry,'account',100)
         target=(platform,account)
         if target in seen:raise ValueError('Aynı platform/hesap bu bölüm kararında bir kez seçilebilir.')
@@ -82,7 +84,8 @@ def normalized(db,data,root,accounts):
         item={'entry':row,'file':record,'effect':EFFECTS[mode]}
         if mode=='youtube_private':
             import youtube_languages
-            item['youtube_languages']=youtube_languages.grant(package,key)
+            item['youtube_languages']=youtube_languages.grant(package,key,visibility)
+            if visibility=='public':item['effect']='Planlanan zamanda gizli video ve dil aktarımı başlar. Bütün SRT izleri sağlayıcıda hazır olunca aynı video herkese açılır; işleme/izin gecikmeleri olabilir.'
         rows.append(item)
     return {'work':work,'package':key,'package_sha256':episodes.digest(package),'entries':rows,
             'notice':'Tek karar yalnız listelenen hesap, dosya, çok dilli metin, saat ve işlem türünü kapsar. Reklam bütçesi veya ek gönderim yetkisi vermez. Her platformun gerçek sonucu ayrı tutulur.'}
@@ -102,7 +105,7 @@ def approve(db,data,root,secret,accounts):
     if data.get('confirmed') is not True or data.get('work')!=payload['work'] or not hmac.compare_digest(str(data.get('approval','')),personal_runtime.signature(secret,payload)):
         raise ValueError('Listelenen bölüm yayın hedefleri ve dış etkileri için açık karar gerekli.')
     refreshed=normalized(db,{'work':payload['work'],'package':payload['package'],
-        'entries':[{key:value for key,value in item['entry'].items() if key in ('platform','mode','account','asset','due','for_children','synthetic')} for item in payload['entries']]},root,accounts)
+        'entries':[{key:value for key,value in item['entry'].items() if key in ('platform','mode','account','asset','due','for_children','synthetic','youtube_visibility')} for item in payload['entries']]},root,accounts)
     if refreshed!={key:value for key,value in payload.items() if key!='id'}:
         raise ValueError('Bölüm dosyası, hesap veya yayın kapsamı değişti.')
     fingerprint=episodes.digest(refreshed)
@@ -133,8 +136,8 @@ def status(db,root,key):
         publication=dict(db.execute('SELECT * FROM publication WHERE id=?',(linked['publication'],)).fetchone())
         saved=json.loads(linked['snapshot']);changed=any(publication.get(field)!=saved['entry'].get(field) for field in ('platform','mode','account','title','body','asset','work','due'))
         remote=db.execute('SELECT remote_id FROM publication_social WHERE publication=?',(publication['id'],)).fetchone()
-        import youtube_languages
-        entries.append({'youtube_language_tracks':youtube_languages.listing(db,publication['id']),'publication':publication['id'],'platform':publication['platform'],'account':publication['account'],
+        import youtube_languages,youtube_visibility
+        entries.append({'youtube_visibility':youtube_visibility.status(db,publication['id']),'youtube_language_tracks':youtube_languages.listing(db,publication['id']),'publication':publication['id'],'platform':publication['platform'],'account':publication['account'],
             'mode':publication['mode'],'status':publication['status'],'result':publication['result'],'due':publication['due'],
             'remote_id':remote[0] if remote else None,'edited_after_decision':changed,'effect':saved['effect']})
     return {'id':key,'work':row['work'],'package':row['package'],'source_error':error,'entries':entries,
@@ -142,6 +145,11 @@ def status(db,root,key):
 
 
 def execute(db,data,root,secret,accounts):
+    if data.get('action')=='cancel_postprocess':
+        if data.get('confirmed') is not True:raise ValueError('Dış dil/yayın işlemlerini durdurmayı onayla.')
+        import youtube_visibility
+        work=studio.field(data,'work',32);release=studio.field(data,'release',32)
+        youtube_visibility.cancel(db,work,release);return status(db,root,release)
     if data.get('action')=='preview':return preview(db,data,root,secret,accounts)
     if data.get('action')=='approve':return approve(db,data,root,secret,accounts)
     raise ValueError('Bölüm yayın işlemini seç.')

@@ -200,6 +200,24 @@ class PrivateTest:
             raise RuntimeError('Altyazı ekleme sonucu doğrulanamadı. Yeni ekleme öncesi mevcut iz kontrol edilmeli.')
         return result
 
+    def publish_public(self, account_id, video, expected_etag):
+        current=self.episode_metadata(account_id,video)
+        if not expected_etag or current.get('etag')!=expected_etag or current.get('status',{}).get('privacyStatus')!='private' or current['status'].get('publishAt'):
+            raise ValueError('Uzak video görünürlüğü veya sürümü değişti.')
+        fields=('embeddable','license','publicStatsViewable','selfDeclaredMadeForKids','containsSyntheticMedia')
+        status={key:current['status'][key] for key in fields if key in current['status']}
+        status['privacyStatus']='public'
+        token,_=self._access(account_id)
+        with request(API+'/youtube/v3/videos?'+urlencode({'part':'status'}),token,'PUT',
+                json.dumps({'id':video,'status':status}).encode(),
+                {'Content-Type':'application/json; charset=UTF-8','If-Match':expected_etag}) as response:
+            result=json.loads(response.read(512*1024+1))
+        if result.get('id')!=video or result.get('status',{}).get('privacyStatus')!='public':
+            raise RuntimeError('Görünürlük güncelleme yanıtı doğrulanamadı.')
+        observed=self.episode_metadata(account_id,video)
+        if observed.get('status',{}).get('privacyStatus')!='public':raise RuntimeError('Video kamuya açık olarak okunamadı.')
+        return observed
+
     def upload(self, account_id, path, size, title, for_children, synthetic, *, description='', episode_languages=None):
         token, _ = self._access(account_id)
         with path.open('rb') as video:

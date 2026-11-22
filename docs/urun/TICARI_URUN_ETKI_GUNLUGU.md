@@ -182,3 +182,6 @@ Başarısız toplu inceleme isteğinden sonra yerel durum yenilenmesi sürdürü
 
 ### 22 Kasım · GEL-023 geç insan incelemesi
 Süresi dolan üretimde tamamlanmış/geçerli dosyanın tek toplu insan kabulü korunur. Yeni model yetkisi veya harcama verilmez; tarihsel tarife ile gelecekteki çağrı tarifesi ayrılır. Ticari etkisi yok.
+
+### 22 Kasım · GEL-023 kişisel YouTube görünürlüğü
+Tek bölüm kararında isteğe bağlı, bütün dil izlerinden sonra kamuya açma ve yeni dış işleri durdurma eklendi. Varsayılan gizlidir. Ticari hesap/ödeme/reklam kodu yok. Gerçek hesap kabulü bekler.

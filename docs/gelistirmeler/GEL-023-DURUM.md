@@ -49,3 +49,5 @@ Yerel çalışma ortamı `unavailable` oldu. Son tam yerel test sonucu okunamad�
 Önce güncel dal/CI'yı ve [ayrıntılı GEL-023](GEL-023-bolum-yayin-tanitim-denetim-dongusu.md) son kayıtlarını oku. Sonra yukarıdaki kodlama listesini sürdür. Kullanıcıya bütün proje tarihini yeniden anlattırma. Tek kapsamlı aday ve en son toplu cihaz/yaratıcı kabul kararı korunur.
 
 Son kod düzeltmesi: süresi dolmuş üretimin değişmeyen teslimleri sonradan topluca incelenebilir. Tamamlanan model adımının eski tarifesi yeni fiyata göre geçersizleştirilmez; bekleyen çağrıların sınırları korunur. Yeni negatif model çağrısı testi eklendi; son CI'da doğrulanmalı.
+
+Güncelleme: Tek bölüm kararındaki açık son görünürlük seçimine bağlı, bütün uzak dil izleri hazır olduktan sonra aynı YouTube videosunu kamuya açma ve gelecekteki dış işlemleri durdurma kodu eklendi; yeni CI sonucu bekler. PublishAt ile ön yüklemeli kesin saat planı halen açıktır. 0eb36f1 kaynağında 502 Python geçti, çok odalı tarayıcı senaryosu hata verdi (14/15). CI koşucusu artık başarısız senaryonun ayrıntısını ana günlüğe basar; önce bu hata ve yeni kamuya açma testleri doğrulanmalı.
