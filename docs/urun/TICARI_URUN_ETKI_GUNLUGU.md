@@ -167,3 +167,6 @@ Kişisel Atölye'de insanın kaynak sesin son karışımına göre düzenlediği
 - **Ticari hipotez:** Onaylı görev kökeni ve doğrulanabilir teslim zinciri ileride çok kullanıcılı üretim işlerinde değer sağlayabilir; pazar kanıtı yok.
 - **Genelleştirme farkları:** Çok kullanıcılı erişim ve sahiplik, ödeme/onay sınırları, bağımsız veri alanları, işçi kapasitesi ve cihaz dışı yürütme ayrıca tasarlanmalı.
 - **Ticari kod durumu:** YAPILMADI. Kişisel uygulamadaki bu değişiklik ticari ürünü geliştirme izni değildir.
+
+### 22 Kasım · GEL-023 tek kapsamlı kişisel bölüm hazırlığı
+Mevcut kişisel ekip işleri ve süreli çalıştırıcıya çok odalı bağlantı, dar model çıktı yetkisi ve tek toplu insan incelemesi eklendi. Yeni ticari hesap, ödeme, reklam ürünü veya SaaS kodu yok. Gelecekte kişisel kapsamın ticari ürüne uyarlanması ayrı inceleme gerektirir. Gerçek yerel JPEG önizlemesinin CSP uyumu düzeltildi; ticari etkisi yok.

@@ -19,7 +19,7 @@ function episodeStudio(work, hub, state, refresh, episodeStatus) {
   }
   const editor=projectChoice([['plan','Kaynak ve dil planı'],['metadata','Başlık ve açıklama'],['subtitle','Altyazı dosyası'],
     ['social','Sosyal medya metni'],['translation','Çeviri metni'],['dub','Dublaj dosyası'],['cut','Platform kesiti'],
-    ['thumbnail','Kapak'],['promotion','Tanıtım planı'],['glossary','Eser adı ve terim eşlemesi'],['review','Çıktıları incele'],['media','Gerçek kare ve sesle uzman incelemesi'],['package','Bölüm paketi'],['diagnostics','Tanı ve geçici alan']],'Bir işlem seç');
+    ['thumbnail','Kapak'],['promotion','Tanıtım planı'],['glossary','Eser adı ve terim eşlemesi'],['workflow','Odalar birlikte hazırlasın'],['review','Çıktıları incele'],['media','Gerçek kare ve sesle uzman incelemesi'],['package','Bölüm paketi'],['diagnostics','Tanı ve geçici alan']],'Bir işlem seç');
   section.append(studioField('Bölümde düzenlenecek alan',editor));
   const body=element('div');section.append(body);
   let mediaURLs=[];
@@ -126,6 +126,70 @@ function episodeStudio(work, hub, state, refresh, episodeStatus) {
       }).catch(error=>{body.replaceChildren(element('p',error.message,'studio-error'));});return;
     }
     if(!contract){body.append(element('p','Önce kaynak ve dil planını kaydet.'));return;}
+    if(kind==='workflow'){
+      body.append(element('p','Mevcut oda işleri tek hazırlık kararıyla yürür. Modellerin ürettiği taslaklar toplu insan incelemesine gelir. Teknik dosya/ses ölçümü gerçek karelerle uzman incelemesinden ayrıdır.'));
+      Promise.all([api(queryPath('/api/bolum-hazirlik',{work:work.id})),api('/api/model-baglantilari')]).then(([overview,models])=>{
+        if(!body.isConnected||editor.value!==kind)return;body.replaceChildren();
+        const selected=[];const roles=element('fieldset');roles.append(element('legend','Bu bölüme katılacak hazırlık odaları'));
+        for(const role of overview.roles){
+          const box=studioControl('input',{type:'checkbox',disabled:!work.rooms.includes(role.room)});
+          selected.push({id:role.id,box});roles.append(studioField(role.title+' · '+(roomNames[role.room]||role.room)+(box.disabled?' · eserde kapalı':''),box));
+        }
+        body.append(roles);
+        const model=projectChoice([
+          ...(models.gemini?Object.entries(models.gemini_models).filter(([id,name])=>models.priced_models.includes(name)).map(([id,name])=>['gemini|'+name,'Gemini · '+name]):[]),
+          ...models.items.filter(row=>row.connected&&row.enabled).map(row=>['gateway|'+row.id,row.provider+' · '+row.model])
+        ],'Yalnız teknik yerel adımlar / model seç');
+        const minutes=studioControl('input',{type:'number',min:1,max:1440,value:'60'});
+        const share=studioControl('input',{type:'checkbox'});
+        body.append(studioField('Hazırlık modeli',model),studioField('Çalışma süresi (dakika)',minutes),
+          studioField('Bölümün kaynak metni ve zamanlama SRT’si seçilen modele gitsin',share));
+        const shown=element('div');let epoch=0;
+        for(const node of [roles,model,minutes,share])node.addEventListener('change',()=>{epoch++;shown.replaceChildren();});
+        body.append(studioButton('Odaların hazırlığını birlikte önizle',async()=>{
+          const ticket=++epoch;const [provider,modelId]=model.value.split('|');
+          const preview=await api('/api/bolum-hazirlik-islem',{work:work.id,action:'preview',request_id:newRequestId(),
+            roles:selected.filter(row=>row.box.checked).map(row=>row.id),provider:provider||'gemini',model:modelId||'',
+            duration_seconds:Number(minutes.value)*60,include_episode_text:share.checked});
+          if(ticket!==epoch||!shown.isConnected)return;
+          shown.replaceChildren(element('p',preview.notice),element('p',preview.tasks.length+' oda/dil çalışması · toplam üst tahmin '+preview.maximum_micros/1000000+' USD'));
+          for(const task of preview.tasks){const card=companyDetails(task.title);card.append(element('p',task.body.room+' → '+task.body.agent));
+            for(const op of task.preview.operations){card.append(element('p',op.tool));if(op.args.prompt_snapshot)card.append(element('pre',op.args.prompt_snapshot));}
+            shown.append(card);}
+          shown.append(studioButton('Bu kapsamla bütün hazırlığı başlat',async()=>{
+            if(ticket!==epoch)throw new Error('Hazırlık seçimi değişti.');
+            await api('/api/bolum-hazirlik-islem',{work:work.id,action:'start',request_id:newRequestId(),preview:preview.id,approval:preview.approval,confirmed:true});draw();
+          }));
+        }),shown);
+        body.append(studioButton('Hazırlık durumunu yenile',draw));
+        for(const run of overview.items){
+          const card=companyDetails('Bölüm hazırlığı · '+run.id.slice(0,8));card.dataset.episodeWorkflow=run.id;
+          if(run.source_error)card.append(element('p',run.source_error,'studio-error'));
+          for(const task of run.tasks){const detail=companyDetails(task.title+' · '+task.state);
+            if(task.error)detail.append(element('p',task.error,'studio-error'));
+            for(const output of task.outputs)detail.append(projectDownload(output));card.append(detail);}
+          if(run.ready_for_review)card.append(studioButton('Bütün teslimleri birlikte incele',async()=>{
+            const review=await api('/api/bolum-hazirlik-islem',{work:work.id,action:'review_preview',request_id:newRequestId(),workflow:run.id});
+            const inspect=element('div');inspect.append(element('p',review.notice));
+            for(const item of review.artifact_details){const detail=companyDetails(item.slot+' · v'+item.version);
+              if(item.content.title)detail.append(element('h4',item.content.title),element('p',item.content.description));
+              if(item.content.body)detail.append(element('p',item.content.body));
+              if(item.content.file)detail.append(projectDownload({asset:item.content.file.asset,name:item.content.file.name}));inspect.append(detail);}
+            const reviewer=projectInput();const note=projectText();const confirmed=studioControl('input',{type:'checkbox'});
+            inspect.append(studioField('Toplu incelemeyi yapan',reviewer),studioField('Dosya, anlam, zamanlama ve çıktı inceleme notu',note),
+              studioField('Listelenen bütün oda dosyalarını ve dil çıktılarını inceledim',confirmed),
+              studioButton('Bu teslimlere tek inceleme kararı ver',async()=>{
+                if(!confirmed.checked)throw new Error('Önce listelenen dosyaları incele.');
+                await api('/api/bolum-hazirlik-islem',{work:work.id,action:'accept',request_id:newRequestId(),workflow:run.id,
+                  approval:review.approval,confirmed:true,reviewer:reviewer.value,note:note.value});await refresh();
+              }));card.append(inspect);
+          }));
+          if(run.tasks.some(task=>!['completed','cancelled','expired'].includes(task.state)))card.append(studioButton('Bu hazırlığı durdur',async()=>{
+            await api('/api/bolum-hazirlik-islem',{work:work.id,action:'cancel',request_id:newRequestId(),workflow:run.id});draw();
+          }));body.append(card);
+        }
+      }).catch(error=>{body.append(element('p',error.message,'studio-error'));});return;
+    }
     if(kind==='glossary'){
       for(const row of contract.glossary)body.append(element('p',row.source+' → '+row.target+' · '+row.language));
       projectForm(body,'Terim eşlemesini kaydet',{
