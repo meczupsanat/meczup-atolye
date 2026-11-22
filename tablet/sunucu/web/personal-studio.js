@@ -12,7 +12,7 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null) {
   const available=id=>capabilities.tools.some(t=>t.id===id&&t.available);
   const draw=async()=>{
     const work=library.works.find(w=>w.id===picker.value);
-    const [data,runs,goals]=await Promise.all([api(queryPath('/api/proje-merkez',{work:work.id})),api(queryPath('/api/kisisel-calisma',{work:work.id})),api(queryPath('/api/otonom-hedef',{work:work.id}))]);
+    const [data,runs,goals,episode]=await Promise.all([api(queryPath('/api/proje-merkez',{work:work.id})),api(queryPath('/api/kisisel-calisma',{work:work.id})),api(queryPath('/api/otonom-hedef',{work:work.id})),api(queryPath('/api/bolum-paketi',{work:work.id}))]);
     content.replaceChildren();
     const existingGoal=studioSelect([['','Yeni bir hedef'],...goals.goals.filter(g=>['running','planned'].includes(g.state)&&!runs.items.some(r=>r.goal===g.id)).map(g=>[g.id,g.goal])]);
     const goal=studioControl('textarea',{required:true,maxLength:4000,rows:3,value:seed,
@@ -34,6 +34,7 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null) {
     const rows=data.files||[];
     const asset=studioSelect(rows.filter(a=>!a.url).map(a=>[a.id,a.name]));
     const urls=studioControl('input',{type:'url',placeholder:'https://…'});
+    const episodeText=studioControl('input',{type:'checkbox'});
     const model=studioSelect([
       ...(models.gemini?Object.entries(models.gemini_models).filter(([id,name])=>models.priced_models.includes(name)).map(([id,name])=>['gemini|'+name,'Gemini · '+name]):[]),
       ...models.items.filter(m=>m.connected&&m.enabled).map(m=>['gateway|'+m.id,m.provider+' · '+m.model])]);
@@ -65,7 +66,7 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null) {
       if(['agent_plan','model_draft'].includes(kind)){
         if(!model.value)throw new Error('Önce kullanılabilir model bağlantısını kur.');
         const [provider,identity]=model.value.split('|');
-        return [{tool:kind,args:{provider,model:identity,allowed_public_urls:urls.value?[urls.value]:[]}}];
+        return [{tool:kind,args:{provider,model:identity,allowed_public_urls:urls.value?[urls.value]:[],include_episode_text:episodeText.checked}}];
       }
       if(kind==='audio_convert')return [{tool:kind,args:{asset:asset.value}},
         {tool:'audio_analysis',args:{asset_from:0}}];
@@ -98,6 +99,7 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null) {
       if(['agent_plan','model_draft'].includes(kind))fields.append(studioField('Çalışacak model',model),studioField('Bu eserin toplam model bütçesi (USD)',budget),
         studioField('Okunmasına izin verdiğin açık kaynak (isteğe bağlı)',urls),
         element('p','Çalışma öncesinde modele gidecek bağlamı ve rezervasyon sınırını göreceksin. Pozitif eser bütçesi gerekir.'));
+      if(episode.plan&&['agent_plan','model_draft'].includes(kind))fields.append(studioField('Bölümün seçili kaynak metni ve zamanlama SRT dosyasını bu modele dahil et',episodeText));
       if(['audio_analysis','audio_convert','local_transcription','ocr'].includes(kind))fields.append(studioField('Kayıtlı kaynak dosya',asset));
       if(kind==='ocr')fields.append(studioField('Metin dili',language));
       if(kind==='book_layout')fields.append(studioField('Kaynak metin sürümü',version));

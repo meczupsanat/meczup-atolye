@@ -72,6 +72,7 @@ import development_register
 import task_coordination
 import phone_deliveries
 import project_center
+import episode_package
 import local_exports
 import studio_automation
 import finance_audit
@@ -144,6 +145,8 @@ STUDIO_POST.add('/api/ajan-kurgu03')
 STUDIO_POST.add('/api/ekip-ses-araligi')
 STUDIO_POST.update(('/api/proje-islem','/api/arsiv-islem'))
 STUDIO_GET.update(('/api/proje-merkez','/api/proje-durum'))
+STUDIO_GET.add('/api/bolum-paketi')
+STUDIO_POST.add('/api/bolum-islem')
 STUDIO_GET.add('/api/rutinler')
 STUDIO_POST.add('/api/rutin-islem')
 STUDIO_GET.add('/api/finans-denetim')
@@ -177,6 +180,7 @@ ASSETS = {
     '/masa.js': ('masa.js', 'text/javascript; charset=utf-8'),
     '/chat-workspace.js': ('chat-workspace.js', 'text/javascript; charset=utf-8'),
     '/personal-studio.js': ('personal-studio.js', 'text/javascript; charset=utf-8'),
+    '/episode-studio.js': ('episode-studio.js', 'text/javascript; charset=utf-8'),
     '/calisma.js': ('calisma.js', 'text/javascript; charset=utf-8'),
     '/gel005.js': ('gel005.js', 'text/javascript; charset=utf-8'),
     '/meczup-dialogue.js': ('meczup-dialogue.js', 'text/javascript; charset=utf-8'),
@@ -265,6 +269,7 @@ def initialize():
         editorial_records.initialize(db)
         agent_evaluation.initialize(db)
         project_center.initialize(db)
+        episode_package.initialize(db)
         studio_automation.initialize(db)
         finance_audit.initialize(db)
         media_adapters.initialize(db)
@@ -892,6 +897,7 @@ class Handler(BaseHTTPRequestHandler):
             progress=project_center.PROGRESS.get(query.get('id'),{})
             return {k:v for k,v in progress.items() if k!='event'}
         with database() as db:
+            if path=='/api/bolum-paketi':return episode_package.listing(db,studio.field(query,'work',32),asset_root())
             if path=='/api/mcp-araclari':return {'items':mcp_tools.listing(db)}
             if path=='/api/sanal-broker':
                 work=studio.field(query,'work',32);studio.scope(db,{'work':work,'room':'finance'})
@@ -1542,6 +1548,10 @@ class Handler(BaseHTTPRequestHandler):
                 saved=paid_requests.begin(db,data,'Proje merkezi')
                 if saved is not None:return saved
                 result=project_center.execute(db,data,asset_root());paid_requests.finish(db,data['request_id'],result);return result
+            if path=='/api/bolum-islem':
+                saved=paid_requests.begin(db,data,'Çok dilli bölüm')
+                if saved is not None:return saved
+                result=episode_package.execute(db,data,asset_root(),TOKEN);paid_requests.finish(db,data['request_id'],result);return result
             if path == '/api/telefon-teslim-karar':
                 return phone_deliveries.decide(db,data,asset_root(),TOKEN,self.phone_digest)
             if path == '/api/ajan-uzmanlasma-oner':
@@ -1819,6 +1829,7 @@ class Handler(BaseHTTPRequestHandler):
                 link = company_ops.publication_source(db, data, asset_root())
                 identity = studio.save_publication(db, data, account['id'] if account else None,
                                                    youtube['id'] if youtube else None, SOCIAL.accounts())
+                episode_package.bind_publication(db,asset_root(),identity,data.get('work'),data.get('asset'))
                 if link:
                     db.execute('INSERT INTO company_publications VALUES (?,?,?)', (identity, *link))
                     company_ops.event(db, data['work'], identity, 'Onaylı teslimden yayın taslağı', f'Sürüm {link[1]}')
@@ -2497,6 +2508,12 @@ def publication_tick():
                 check = True
     if not entry:
         return
+    with database() as db:
+        try:episode_package.require_publication(db,asset_root(),entry)
+        except (OSError,ValueError) as error:
+            finish_publication(db,entry['id'],'Teslim durumu belirsiz' if check else 'Hata',
+                str(error)+(' Platformda başlamış işlemi ayrıca kontrol et.' if check else ''))
+            return
     if not check:
         with database() as db:
             source = db.execute('SELECT company_job, company_version FROM company_publications WHERE publication=?',

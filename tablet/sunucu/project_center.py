@@ -248,7 +248,11 @@ def require_operation_preferences(db,run,position=None):
     args=[run]
     if position is not None:sql+=' AND position=?';args.append(position)
     for operation in db.execute(sql,args):
-        require_preferences(db,row['work'],json.loads(operation['args']).get('_creative_preferences'))
+        values=json.loads(operation['args'])
+        require_preferences(db,row['work'],values.get('_creative_preferences'))
+        if '_episode_plan_sha256' in values:
+            import episode_package
+            episode_package.require_plan(db,row['work'],values['_episode_plan_sha256'])
 
 
 def comment(db,data,root):

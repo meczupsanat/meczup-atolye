@@ -426,6 +426,8 @@ def file_digest(path):
 
 
 def publication_source(db, data, root):
+    import episode_package
+    episode_package.asset_package(db,root,data.get('work'),data.get('asset'))
     previous = studio.field(data, 'id', 32, False)
     source = previous or studio.field(data, 'copy_source', 32, False)
     existing = db.execute('SELECT company_job, company_version FROM company_publications WHERE publication=?',

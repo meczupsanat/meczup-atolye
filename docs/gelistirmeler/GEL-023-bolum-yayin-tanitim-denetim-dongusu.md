@@ -62,6 +62,22 @@ Sıradaki kod noktası 07/10E için çok dilli bölüm paketidir. Mevcut eser/do
 
 Çalışma [taslak PR #46](https://github.com/meczupsanat/meczup-atolye/pull/46) üzerindedir. Yeni APK derlenmedi/imzalanmadı; main birleştirmesi ve fiziksel/yaratıcı kabul yapılmadı.
 
+## Çok dilli bölüm paketi ve somut bağımlılıklar · kodlama devamı
+
+`episode_package.py`, `/api/bolum-paketi` ve `/api/bolum-islem`; aynı eserin gerçek master/metin/zamanlama/kapak dosyalarını SHA-256 ile sabitler. 2–12 dil, açık dublaj seçimi, hedef platformlar, seri/hedef kitle/üslup/saat dilimi ve kullanıcı terim sözlüğü sürümlenir. Başlık/açıklama, ayrı SRT, sosyal/çeviri/tanıtım metni, dublaj dosyası ve kesit/kapak kaydı aynı bölüme bağlanır. Konuşma dublajı ile çevrilmiş şarkı icrası ayrı seçilir. Ses kullanım kaynağı/izni kayıt altına alınır; izin doğruluğu kullanıcı incelemesi gerektirir.
+
+Bağımlılıklar kaynak rolü, yaratıcı tercih, hedef dilin sözlüğü ve incelenmiş önceki çıktı/inceleme sürümüdür. Değişen güfte, bağlı metin/altyazıyı güncel olmaktan çıkarır; bağımsız kapak etkilenmez. İngilizce terim değişikliği Türkçe çıktıyı etkilemez. Aynı dosyanın yerinde değiştirilmesi de gerçek dosya özetiyle yakalanır. Önceki çıktı sürümleri korunur. İlgili son sürüm ve insan incelemesi olmadan paket hazır sayılmaz.
+
+Mevcut eser ekranında tek katlanabilir bölüm ve işlem seçimi kullanılır. Yeni ana ekran düğmesi veya ikinci bir iş defteri yoktur. Dil paketi tek yerel önizleme/kararıyla sabitlenir ve gerçek ZIP manifesti/dil metadata/dosyaları dışa aktarılır. Bu yerel karar platformda yayın yetkisi değildir. Dosya/inceleme/plan değişirse eski paket yeniden kullanılamaz.
+
+`episode_draft` mevcut sınırlı model planından gerçek metin/SRT taslağı üretir; kendisini denetçi veya yayıncı sayamaz. Kaynak metin ve SRT modele ancak mevcut önizlemedeki açık paylaşım seçimiyle dahil olur. Plan sürümü model çağrısı ve alt araçlarına sabitlenir. Ücretli çağrı/tekrar/bütçe mevcut defteri kullanır. Kullanıcı sözlüğü, mevcut eser/oda/ajan hafıza sınırlarını genişletmeden yabancı eser adıyla Türkçe kararı bulmaya bağlandı.
+
+Yayın taslakları **tam onaylanmış paket kimliğine** bağlanır. Yeni paket eski taslağın gövdesini sessizce değiştirmez. Yönetilen bölüm dosyasının eski bağımsız yayın yolundan gönderilmesi de denetlenir. Platform işlemi sürerken paket değişirse dış çağrı yapılmaz; olası uzak işlem sonucu belirsiz kaydedilir ve kontrol bekler.
+
+**Kanıt** İlk kaynakta yerelde 464 Python testi geçti. Son ek yayın bağı testleriyle bölümün 15 odaklı testi geçti. Yeni gerçek arayüz senaryosu iki dilde kayıt/insan incelemesi/yerel paket onayı/gerçek ZIP indirme ve dar/tablet ekranı sınar. CI ve yeni tarayıcı sonucu bekliyor; önceki 451/12 kanıtı bu yeni değişiklikler için kullanılmaz.
+
+**Açık sınırlar** SRT zaman/biçim kontrolü çevirinin anlam doğruluğu değildir. Model planı kod yolu ve gerçek dosya üretimi taklit sağlayıcıyla sınandı. Canlı çeviri/dublaj hesabı, gerçek şiirsel kabul, seçilebilir platform dil/ses izlerinin yüklenmesi, otomatik bölüm olay zinciri, çok kipli yaratıcı inceleme ve tabletin bağımsız araç kurulumu henüz kapanmadı. Çalışma bütün GEL-023 kapsamı için sürüyor.
+
 ## Kodda doğrulanan mevcut durum
 
 | Kullanıcı beklentisi | Mevcut kod ve davranış | Açık kalan |

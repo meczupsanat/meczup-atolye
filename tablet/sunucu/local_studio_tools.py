@@ -27,7 +27,9 @@ NAMES = {
     'handoff':'Taşınabilir iş devri', 'publication_package':'Yayın hazırlık paketi',
     'read_source':'Seçili açık kaynağı incele','model_draft':'İzinli modelle çalışma taslağı',
     'agent_plan':'Meczup hedefi değerlendirsin ve araçları çalıştırsın',
-    'local_transcription':'Yerel Türkçe konuşma dökümü'}
+    'local_transcription':'Yerel Türkçe konuşma dökümü',
+    'episode_draft':'Bölümün dil metni ve altyazı taslağı',
+    'episode_package':'Onaylı çok dilli bölüm paketini dışa aktar'}
 CONTROL=ContextVar('meczup_local_control',default=None)
 
 
@@ -212,6 +214,13 @@ def execute(db,root,work,tool,args,*,room='Tasarı',agent='Araştırmacı'):
     studio.scope(db,{'work':work,'room':room,'agent':agent})
     if tool not in NAMES or not isinstance(args,dict):raise ValueError('Kayıtlı bir yerel araç seç.')
     project_center.require_preferences(db,work,args.get('_creative_preferences'))
+    if '_episode_plan_sha256' in args:
+        import episode_package
+        episode_package.require_plan(db,work,args['_episode_plan_sha256'])
+    if tool in ('episode_draft','episode_package'):
+        import episode_package
+        if tool=='episode_draft':return episode_package.draft(db,{**args,'work':work},root,room=room,agent=agent)
+        return {'outputs':[episode_package.export(db,{**args,'work':work},root)]}
     if tool in ('model_draft','agent_plan'):raise ValueError('Model aracı yalnız onaylı çalışma yürütücüsünden çağrılabilir.')
     if tool=='inventory':
         rows=[dict(r) for r in db.execute('SELECT id,name,size,url FROM assets WHERE work=? ORDER BY created',(work,))]

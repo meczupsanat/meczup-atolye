@@ -40,7 +40,7 @@ function projectLabel(control,label) {control.dataset.label=label;return control
 
 async function showProjectCenter(id) {
   projectUX('eser-merkezi-açıldı');
-  const [hub,list,team,webmArchive]=await Promise.all([api(queryPath('/api/proje-merkez',{work:id})),api('/api/eserler'),api(queryPath('/api/ekip',{work:id})),api(queryPath('/api/kurgu-webm-arsiv',{work:id}))]);
+  const [hub,list,team,webmArchive,episode]=await Promise.all([api(queryPath('/api/proje-merkez',{work:id})),api('/api/eserler'),api(queryPath('/api/ekip',{work:id})),api(queryPath('/api/kurgu-webm-arsiv',{work:id})),api(queryPath('/api/bolum-paketi',{work:id}))]);
   const work={...list.works.find(w=>w.id===id),companyRooms:list.rooms,reviewModels:team.evaluation_models};
   const panel=studioSection(work.title+' · Eser merkezi');panel.dataset.project=id;
   const refresh=async()=>{const top=byId('desk-content').scrollTop;await showProjectCenter(id);byId('desk-content').scrollTop=top;};
@@ -55,6 +55,7 @@ async function showProjectCenter(id) {
   else next.append(studioButton('Yeni görev / devir',()=>showCompany(work,hub.files)));
   next.append(element('p',hub.usage.length?hub.usage.map(u=>u.subject+' · tahmin '+(u.estimate||'bilinmiyor')+' · teyit '+(u.confirmed||'bekliyor')+' '+u.currency).join('\n'):'Bütçe: bu eserde teyitli kullanım kaydı yok.'));
   panel.append(next);
+  panel.append(episodeStudio(work,hub,episode,refresh));
   const measurements=companyDetails('Ölçülen yayın sonucu → sonraki deneme');
   if(!hub.measurements.length)measurements.append(element('p','Kayıtlı kanal ölçümü yok. Performans ekranından yetkili YouTube hesabını bağla veya kampanya sonucuna veri erişilemiyor notu ekle. Öneri, ölçülmüş veri sayılmaz.'));
   for(const measurement of hub.measurements){const card=companyDetails(measurement.title+' · '+measurement.start+'–'+measurement.end);card.append(projectJson(measurement.metrics));projectForm(card,'Bu ölçümden yeni deneme fırsatı aç',{reason:projectLabel(projectText(),'Verinin sınırı ve neden ilgili olduğu'),proposed:projectLabel(projectText(),'Hipotez / önerilen yeni deneme')},(v,r)=>act('measurement_opportunity',{...v,account:measurement.account,video:measurement.video,start:measurement.start,end:measurement.end},r));measurements.append(card);}panel.append(measurements);

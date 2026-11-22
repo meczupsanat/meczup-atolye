@@ -42,13 +42,21 @@ def terms(query):
     return words | {'@' + name for name, pattern in CONCEPTS.items() if re.search(pattern, text)}
 
 
-def rank(records, query, *, limit=18):
+def glossary_terms(value, aliases=()):
+    words=terms(value);text=folded(value)
+    for row in aliases:
+        if any(re.search(r'(?<!\w)'+re.escape(folded(row[key]))+r'(?!\w)',text) for key in ('source','target')):
+            words.add('@term:'+folded(row['source']))
+    return words
+
+
+def rank(records, query, *, limit=18, aliases=()):
     """Only lexical matches for a query; explicit empty-query listings stay intact."""
-    words = terms(query)
+    words = glossary_terms(query,aliases)
     ranked = []
     for row in records:
         text = ' '.join(str(row.get(k, '')) for k in ('note', 'title', 'message', 'answer'))
-        overlap = len(words & terms(text))
+        overlap = len(words & glossary_terms(text,aliases))
         if str(query).strip() and not overlap:
             continue
         ranked.append(((overlap, row.get('created', ''), row.get('id', '')), row))
@@ -71,7 +79,12 @@ def memories(db, query, *, work='', room='', agent='', shared=False, limit=18):
     if not shared:
         permitted = {r['id'] for r in studio.active_memory(db, work, room, agent)}
         records = [r for r in records if r['id'] in permitted]
-    return rank(records, query, limit=limit)
+    aliases=[]
+    if work and db.execute("SELECT 1 FROM sqlite_master WHERE name='episode_plan_versions'").fetchone():
+        import episode_package
+        contract=episode_package.plan(db,work)
+        aliases=contract['glossary'] if contract else []
+    return rank(records, query, limit=limit, aliases=aliases)
 
 
 def skills(db, work, room, agent, query):

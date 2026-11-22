@@ -1,5 +1,9 @@
 # Ticari Atölye — yalnız tasarım ve gelecek analizi için etki günlüğü
 
+## GEL-023-07/10D/10E · Kişisel çok dilli bölüm ve bağımlılık kaydı
+
+Mevcut eser/dosya/araç/yayın kayıtlarına çok dilli dosyalı bölüm paketi, dil/terim/inceleme bağımlılıkları ve tam paket kimliğine bağlı yayın doğrulaması eklendi. Ticari etkisi yok. Ticari kanal/hesap/abonelik/SaaS kodu eklenmedi.
+
 ## GEL-023-10C · Mevcut kişisel eser tercihinin üretim sürümüne bağlanması
 
 Var olan eser tercihi/sürüm kaydı; çalışma önizlemesi, model alt araçları, PC yürütücüsü, dosyalı devir ve bağlı teslim onay/yayın doğrulamasına bağlandı. Güncel olmayan tercih ve yeni düzeltme sürümü sınandı. Ticari etkisi yok. Ticari profil/onboarding/hesap/ödeme kodu eklenmedi.
