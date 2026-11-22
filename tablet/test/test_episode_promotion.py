@@ -37,7 +37,7 @@ class EpisodePromotionTests(unittest.TestCase):
     def tick(self):
         return promotion.cycle(atolye.database, atolye.asset_root())
 
-    def test_preview_is_inert_and_one_scope_drives_existing_plan_social_and_measurement_deliveries(self):
+    def test_preview_is_inert_and_one_scope_drives_existing_plan_social_and_measurement_jobs(self):
         self.assertEqual(self.api('/api/bolum-tanitim?work='+self.work)['items'], [])
         shown=self.act('preview', release=self.fx.release, days=30)
         with atolye.database() as db:
@@ -53,11 +53,14 @@ class EpisodePromotionTests(unittest.TestCase):
             campaign=db.execute('SELECT * FROM campaigns WHERE id=?',(state['campaign'],)).fetchone()
             self.assertEqual(campaign['budget'],0);self.assertEqual(campaign['status'],'Plan onaylandı')
             for event in state['events']:
-                self.assertEqual(event['state'],'Onay bekliyor')
-                bundle=project_center.verify_bundle(db,atolye.asset_root(),event['job'],1)
-                body=json.loads((atolye.asset_root()/bundle['files'][0]['asset']).read_bytes())
+                self.assertEqual(event['state'],'Açık')
+                dossier=json.loads(event['source'])['dossier']
+                record=project_center.asset(db,atolye.asset_root(),self.work,dossier['asset'])
+                self.assertEqual(record['sha256'],dossier['sha256'])
+                self.assertEqual(db.execute('SELECT COUNT(*) FROM company_deliveries WHERE job=?',(event['job'],)).fetchone()[0],0)
+                body=json.loads((atolye.asset_root()/dossier['asset']).read_bytes())
                 self.assertEqual(body['release'],self.fx.release);self.assertEqual(body['languages'],['tr','en'])
-                self.assertEqual(body['human_review'],'required');self.assertFalse(body['external_actions'])
+                self.assertEqual(body['human_review'],'not_a_delivery');self.assertEqual(body['expert_output'],'pending');self.assertFalse(body['external_actions'])
                 self.assertTrue(body['source_artifacts']);self.assertEqual(len(body['calendar_proposals']),3)
             self.assertEqual(db.execute('SELECT COUNT(*) FROM model_usage').fetchone()[0],0)
             self.assertEqual(db.execute('SELECT COUNT(*) FROM publication').fetchone()[0],2)
@@ -116,9 +119,9 @@ class EpisodePromotionTests(unittest.TestCase):
         other=self.api('/api/eser',{'title':'Other','kind':'Video','rooms':list(atolye.studio.ROOMS)})['id']
         with self.assertRaises(HTTPError):self.api('/api/bolum-tanitim-islem',{'work':other,'request_id':identity(),'action':'preview','release':self.fx.release})
 
-    def test_last_bundle_failure_rolls_back_handoffs_and_removes_only_created_file(self):
+    def test_event_binding_failure_rolls_back_jobs_and_removes_only_created_file(self):
         self.enable();before=set(atolye.asset_root().iterdir())
-        with patch.object(project_center,'bundle_save',side_effect=ValueError('Synthetic bundle failure')):
+        with patch.object(promotion.marketing,'event',side_effect=ValueError('Synthetic event receipt failure')):
             self.assertEqual(self.tick()['kind'],'blocked')
         self.assertEqual(self.state()['events'],[]);self.assertEqual(set(atolye.asset_root().iterdir()),before)
         with atolye.database() as db:

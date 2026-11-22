@@ -9,7 +9,7 @@ Bu dosya güncel devam özetidir; ayrıntılı GEL kaydındaki eski tarihlere ai
 - Geliştirme sürümü `0.83-test.1`, kod 83, `sanat.meczup.atolye`. Yeni Android derlemesi, APK, imza veya fiziksel kabul yok.
 - Son bütünlüklü yeşil kod kaynağı `668e388c267b9c1d1527e6bcb8e787174294d5f8`: [45082285963](https://github.com/meczupsanat/meczup-atolye/actions/runs/45082285963), **568 Python / 19 Chromium başarılı**. Gerçek 0.64 kaynaklı sentetik geçiş, kaynak ve Node bekleme kontrolleri de geçti; PR kontrolleri yeşil.
 - Çeviri senaryosu, düzeltmede yalnız bir yeni çağrı, gerçek 800 zaman kodlu SRT ve tek atomik kabulü doğruladı. Ölçüm kaydı aynı açık ekranda güncelleniyor, taslak alanları korunuyor; dar ekran geçti.
-- Sonraki kod: bölüm olaylarından mevcut organik kampanya/oda teslimleri. 10 odaklı Python testi geçti; yeni tam kaynak ve 20. Chromium senaryosu CI bekler. Bu yeni kaynak için eski 568/19 kanıtını kullanma.
+- Sonraki kod: bölüm olaylarından mevcut organik kampanya/oda işlerine kaynak paketi. 10 odaklı Python testi geçti; yeni tam kaynak ve 20. Chromium senaryosu CI bekler. Bu yeni kaynak için eski 568/19 kanıtını kullanma.
 - Canlı hesap, ücretli üretim, gerçek eser kalitesi veya fiziksel cihaz kabulü bu otomatik sonuçlardan çıkarılamaz.
 
 ## Kodlanan ve test edilen akış
@@ -52,7 +52,7 @@ Bunlar yalnız canlı test bekleyen tamamlanmış özellikler değildir; gelişt
 
 ## Sıradaki somut iş ve devam kuralı
 
-Organik olay bağlantısının yeni tam koşusunu doğrula. Mevcut sıfır bütçeli kampanya defteri, en fazla 1+2×yayın yerel oda teslimi ve 1–90 gün kapsamı kullanılır. Onaylı paket, aynı video/kanal public gözlemi ve SHA-doğrulanmış aynı bölüm ölçümü üç ayrı olaydır; dış gönderim/model/reklam yetkisi yoktur. Kamuya olay adaptörü şimdilik YouTube içindir; diğer platformlar, gerçek yayın takvimine terfi, topluluk ve ücretli reklam kapsamı açık kalır. Ayrı görev defteri veya yeni büyük yönetim ekranı oluşturma. Yeni dış okuma/işlem kapsamı önceden görünür olacak; eski karar yeni yetki sayılmayacak.
+Organik olay bağlantısının yeni tam koşusunu doğrula. Mevcut sıfır bütçeli kampanya defteri, en fazla 1+2×yayın yerel oda işi ve 1–90 gün kapsamı kullanılır. Onaylı paket, aynı video/kanal public gözlemi ve SHA-doğrulanmış aynı bölüm ölçümü üç ayrı olaydır; dış gönderim/model/reklam yetkisi yoktur. Kamuya olay adaptörü şimdilik YouTube içindir; diğer platformlar, gerçek yayın takvimine terfi, topluluk ve ücretli reklam kapsamı açık kalır. Ayrı görev defteri veya yeni büyük yönetim ekranı oluşturma. Yeni dış okuma/işlem kapsamı önceden görünür olacak; eski karar yeni yetki sayılmayacak.
 
 Tek kapsamlı aday ve en son toplu fiziksel/yaratıcı kabul kararı korunur. Kalan kod işleri kapanmadan ve gerçek bağımlılıklar açıkça kaydedilmeden “GEL-023 bütünü bitti” denmez. Kullanıcıya proje tarihini yeniden anlattırma.
 
@@ -61,3 +61,6 @@ Tek kapsamlı aday ve en son toplu fiziksel/yaratıcı kabul kararı korunur. Ka
 ## Son hata incelemesi
 
 Ölçüm kartının önceki aralıklı zaman aşımı `b00e6be` kaynağında yakalandı: sunucu delivered iken ekrandaki kayıt waiting_public kalıyordu. `f060705` kaynağında kayıtlar alan taslaklarına dokunmadan yenilenir; kontrollü waiting_public→delivered tarayıcı senaryosu geçti. Çeviri GET yolunun eksik eser kimliği düzeltildi ve 568 Python içinde gerçek HTTP ile doğrulandı. 390 px yayın kartı doğrulandı. Çeviri çağrı sayısı farkının nedeni asenkron test beklemesiydi; sunucu o anda hâlâ çalışıyordu. Yeni bekleme yardımcısıyla tam tarayıcı kanıtı alınmalı. Ayrıntılı başarısızlık geçmişi ana GEL kaydında korunur.
+
+
+Organik olay dosyası **görev girdisidir**: iş Açık kalır, bu kaynak dosyası uzman çıktısı veya kullanıcı kabulü bekleyen teslim olarak kaydedilmez. Böylece yalnız otomatik kaynak toplandığı için kullanıcıya üç ek kabul kararı çıkarılmaz. Uzman üretimi/gerçek yayın takvimine geçiş ayrı açık geliştirmedir; mevcut ücretli çalışma ve yayın sınırları korunur.

@@ -446,7 +446,7 @@ function episodeTranslationPane(work,contract,container){
 // Event handoffs share the normal work editor and existing campaign/job ledgers.
 function episodePromotionPane(work,container){
  const call=(action,values)=>api('/api/bolum-tanitim-islem',{work:work.id,action,request_id:newRequestId(),...values});
- container.append(element('p','Kayıtlı bölüm kararından yerel organik plan, doğrulanmış YouTube kamuya yayını sonrası sosyal hazırlık ve ölçüm sonrası pazarlama değerlendirmesi oluşur. Mevcut oda dosyaları insan incelemesine gelir. Paylaşım, model çağrısı, reklam harcaması veya yorum gönderimi başlatılmaz.'));
+ container.append(element('p','Kayıtlı bölüm kararından yerel organik plan, doğrulanmış YouTube kamuya yayını sonrası sosyal hazırlık ve ölçüm sonrası pazarlama değerlendirmesi oluşur. Mevcut oda işlerine kaynak dosyası eklenir; uzman üretimi henüz yapılmış sayılmaz. Paylaşım, model çağrısı, reklam harcaması veya yorum gönderimi başlatılmaz.'));
  Promise.all([api(queryPath('/api/bolum-yayin',{work:work.id,state_only:1})),api(queryPath('/api/bolum-tanitim',{work:work.id}))]).then(([releases,initial])=>{
   if(!container.isConnected)return;
   const release=projectChoice(releases.items.map(row=>[row.id,'Yayın kararı · '+row.id.slice(0,8)]));
@@ -466,7 +466,7 @@ function episodePromotionPane(work,container){
   const render=items=>{
    const next=JSON.stringify(items);if(next===signature)return;signature=next;
    const opened=new Set([...records.querySelectorAll('[data-promotion-scope][open]')].map(node=>node.dataset.promotionScope));records.replaceChildren();
-   for(const row of items){const card=companyDetails('Organik hazırlık · '+row.state);card.dataset.promotionScope=row.id;card.open=opened.has(row.id);
+   for(const row of items){const card=companyDetails('Organik hazırlık · '+({active:'Olayları izliyor',paused:'Duraklatıldı',blocked:'Engel var',expired:'Süre doldu',cancelled:'Durduruldu'}[row.state]||row.state));card.dataset.promotionScope=row.id;card.open=opened.has(row.id);
     card.append(element('p','Mevcut kampanya · '+row.campaign));if(row.error)card.append(element('p',row.error,'studio-error'));
     for(const event of row.events)card.append(element('p',event.event.split(':')[0]+' · '+event.state+' · iş '+event.job));
     if(row.state==='active')card.append(studioButton('Yeni yerel tanıtım işlerini durdur',async()=>{await call('cancel',{scope:row.id,confirmed:true});signature='';await update();}));

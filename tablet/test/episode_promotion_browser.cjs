@@ -41,22 +41,22 @@ finally:stop.set();thread.join(2);fx.doCleanups()
   await waitForPageState(page,async work=>(await api(queryPath('/api/bolum-tanitim',{work}))).items[0]?.events.length===1,info.work);
   const state=(await page.evaluate(work=>api(queryPath('/api/bolum-tanitim',{work})),info.work)).items[0];
   const card=section.locator('[data-promotion-scope="'+state.id+'"]');await card.waitFor();await card.locator(':scope > summary').click();
-  await card.getByText(/^package · Onay bekliyor/).waitFor();
+  await card.getByText(/^package · Açık/).waitFor();
   await section.getByLabel('Yerel olay takibi süresi (gün)',{exact:true}).fill('45');
   fixture.stdin.write('public\n');
   await waitForPageState(page,async work=>(await api(queryPath('/api/bolum-tanitim',{work}))).items[0]?.events.length===2,info.work);
-  await card.getByText(/^public · Onay bekliyor/).waitFor();fixture.stdin.write('measure\n');
+  await card.getByText(/^public · Açık/).waitFor();fixture.stdin.write('measure\n');
   await waitForPageState(page,async work=>(await api(queryPath('/api/bolum-tanitim',{work}))).items[0]?.events.length===3,info.work);
-  await card.getByText(/^measurement · Onay bekliyor/).waitFor();
+  await card.getByText(/^measurement · Açık/).waitFor();
   assert.equal(await section.getByLabel('Yerel olay takibi süresi (gün)',{exact:true}).inputValue(),'45');
   const jobs=(await page.evaluate(work=>api(queryPath('/api/ekip',{work})),info.work)).jobs;
   for(const event of (await page.evaluate(work=>api(queryPath('/api/bolum-tanitim',{work})),info.work)).items[0].events){
-   const job=jobs.find(row=>row.id===event.job);assert.ok(job);assert.equal(job.state,'Onay bekliyor');assert.ok(job.versions[0].bundle);
+   const job=jobs.find(row=>row.id===event.job);assert.ok(job);assert.equal(job.state,'Açık');assert.equal(job.versions.length,0);assert.ok(job.brief.includes(JSON.parse(event.source).dossier.asset));
   }
   assert.equal((await page.evaluate(()=>api('/api/yayin'))).entries.length,2);
   await page.setViewportSize({width:390,height:844});const box=await section.evaluate(node=>({width:node.getBoundingClientRect().width,scroll:node.scrollWidth}));assert.ok(box.scroll<=box.width+3,JSON.stringify(box));
   await card.getByRole('button',{name:'Yeni yerel tanıtım işlerini durdur',exact:true}).click();
   await waitForPageState(page,async work=>(await api(queryPath('/api/bolum-tanitim',{work}))).items[0]?.state==='cancelled',info.work);
-  assert.deepEqual(errors,[]);console.log('PASS: existing editor, inert preview, bounded local event consent, package/public/measurement evidence in existing room deliveries, preserved draft fields, no extra publication, narrow layout and explicit stop.');
+  assert.deepEqual(errors,[]);console.log('PASS: existing editor, inert preview, bounded local event consent, package/public/measurement evidence as existing open room job inputs, no fabricated expert delivery, preserved draft fields, no extra publication, narrow layout and explicit stop.');
  }finally{await browser?.close();fixture.kill('SIGTERM');}
 })().catch(error=>{console.error(error);process.exitCode=1;});

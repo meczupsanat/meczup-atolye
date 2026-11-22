@@ -18,7 +18,7 @@ import youtube_test
 
 NOTICE = ('Yalnız bu yayın kararının mevcut dosya/paket kapsamı izlenir. Yerel organik plan, '
           'aynı video/kanalda doğrulanan kamuya yayın sonrası sosyal hazırlık ve doğrulanmış ölçüm '
-          'sonrası pazarlama değerlendirmesi mevcut oda teslimlerine döner. Model çağrısı, '
+          'sonrası pazarlama değerlendirmesi mevcut oda işlerine kaynak paketi olarak bağlanır. Model çağrısı, '
           'paylaşım, yorum gönderme, reklam veya harcama yetkisi verilmez. Takvim önerileri yayın kaydı değildir. Kamuya yayın olayı şimdilik YouTube gözlemiyle doğrulanır; diğer platformların olay adaptörleri açık kalır.')
 
 
@@ -153,14 +153,17 @@ def handoff(db, root, scope, event, evidence, room, agent, title, created):
         'source_artifacts': outputs, 'evidence': evidence,
         'calendar_proposals': [{'after_public_hours': hours, 'purpose': purpose} for hours, purpose in
              ((0, 'Bölüm duyurusu'), (24, 'Altyazılı kesit ve hedef dil uyumu'), (72, 'Topluluk geri bildirimi için hazırlık'))],
-        'human_review': 'required', 'external_actions': False, 'notice': NOTICE}
+        'human_review': 'not_a_delivery', 'expert_output': 'pending', 'external_actions': False, 'notice': NOTICE}
     output = projects.save_file(db, root, scope['work'], 'organik-tanitim-' + event.split(':')[0] + '.json', episodes.canonical(body).encode(), room, agent)
     created.append(output['asset'])
-    company.delivery_action(db, {'job': job, 'action': 'deliver', 'version': 0, 'asset': output['asset'],
-        'note': 'Bölüm olayı ve mevcut dil çıktıları bağlı yerel hazırlık dosyası. İnsan incelemesi bekler; yayın başlatılmadı.'}, root)
-    projects.bundle_save(db, {'job': job, 'version': 1, 'files': [{'asset': output['asset'], 'role': 'Ana çıktı', 'rights': 'Kontrol gerekiyor'}]}, root)
-    db.execute('INSERT INTO episode_promotion_bindings VALUES(?,?,?,?)', (scope['release'], event, job, episodes.canonical(evidence)))
-    marketing.event(db, scope['campaign'], 'Bölüm olayı · yerel teslim', event + ' · iş ' + job)
+    # An event dossier is task input, not an expert's completed work. Keep the
+    # job open; only actual agent output may create a reviewed delivery later.
+    source = {**evidence, 'dossier': {'asset': output['asset'], 'name': output['name'], 'sha256': output['sha256']}}
+    db.execute('UPDATE company_jobs SET brief=? WHERE id=?',
+        (NOTICE + '\nYerel kaynak dosyası: ' + output['asset'] + '\nSHA-256: ' + output['sha256'] +
+         '\nBu dosya görev girdisidir. Uzman çalışma ve teslimi henüz üretilmedi.', job))
+    db.execute('INSERT INTO episode_promotion_bindings VALUES(?,?,?,?)', (scope['release'], event, job, episodes.canonical(source)))
+    marketing.event(db, scope['campaign'], 'Bölüm olayı · oda hazırlık girdisi', event + ' · iş ' + job)
 
 
 def cycle(database, root, stop=None):
