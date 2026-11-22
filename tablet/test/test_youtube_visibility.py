@@ -2,6 +2,7 @@
 import io
 import json
 import unittest
+from datetime import datetime,timedelta,timezone
 from unittest.mock import patch
 
 import atolye
@@ -98,3 +99,9 @@ class YouTubeVisibilityTests(unittest.TestCase):
         with patch.object(session,'episode_metadata',return_value=before),patch.object(youtube_test,'request',side_effect=AssertionError('Changed video was updated')):
             with self.assertRaises(ValueError):session.publish_public(fixtures.CHANNEL,fixtures.VIDEO,'old-etag')
         self.assertEqual(len(calls),1)
+
+    def test_future_release_never_opens_video_early(self):
+        self.prepare()
+        with atolye.database() as db:
+            db.execute('UPDATE publication SET due=? WHERE id=?',((datetime.now(timezone.utc)+timedelta(hours=1)).isoformat(),self.fx.publication))
+        self.assertEqual(self.tick()['kind'],'idle');self.assertEqual(self.public_calls,[])

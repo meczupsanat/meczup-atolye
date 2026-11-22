@@ -43,7 +43,7 @@ def status(db,publication):
 
 
 def queue(db):
-    for row in db.execute("SELECT * FROM publication WHERE mode='youtube_private' AND status='Özel video yüklendi'"):
+    for row in db.execute("SELECT * FROM publication WHERE mode='youtube_private' AND status='Özel video yüklendi' AND due<=?",(studio.stamp(),)):
         grant=youtube_languages.publication_grant(db,row['id'])
         if not grant or grant.get('visibility')!='public' or cancelled(db,row['id']):continue
         tracks=youtube_languages.listing(db,row['id'])
@@ -56,6 +56,7 @@ def guard(db,root,publication):
     if cancelled(db,publication):raise ValueError('Bölümün dış dil/yayın işlemleri durduruldu.')
     row=db.execute('SELECT * FROM publication WHERE id=?',(publication,)).fetchone()
     grant=youtube_languages.publication_grant(db,publication)
+    if row and row['due']>studio.stamp():raise ValueError('Onaylanan yayın zamanı henüz gelmedi.')
     if not row or row['status']!='Özel video yüklendi' or not grant or grant.get('visibility')!='public':
         raise ValueError('Tam bölüm için kamuya açma kararı bulunamadı.')
     tracks=[dict(item) for item in db.execute('SELECT * FROM episode_youtube_tracks WHERE publication=?',(publication,))]

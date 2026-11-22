@@ -1,5 +1,7 @@
 """One authority decision -> existing real workers -> explicit batch human review."""
 import json
+import threading
+from concurrent.futures import ThreadPoolExecutor
 import unittest
 from unittest.mock import patch
 from urllib.parse import urlencode
@@ -127,3 +129,43 @@ class EpisodeWorkflowTests(unittest.TestCase):
         self.assertEqual(len(self.calls),calls)
         with atolye.database() as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM company_jobs WHERE state='Onaylandı'").fetchone()[0],2)
+
+    def test_batch_acceptance_is_one_atomic_readable_decision(self):
+        import episode_package
+        run,_=self.start(['editorial','social']);self.settle(run['id'])
+        shown=self.act('review_preview',workflow=run['id']);middle=threading.Event();release=threading.Event();calls=[]
+        original=episode_package.review
+        def pause(db,data,root):
+            result=original(db,data,root);calls.append(data['artifact'])
+            if len(calls)==4:
+                middle.set()
+                if not release.wait(4):raise ValueError('Sentetik eşzamanlı okuma süresi aşıldı.')
+            return result
+        with patch.object(episode_package,'review',side_effect=pause),ThreadPoolExecutor(max_workers=1) as pool:
+            future=pool.submit(self.act,'accept',workflow=run['id'],approval=shown['approval'],confirmed=True,
+                reviewer='Sentetik insan',note='Bütün örnekler birlikte incelendi.')
+            try:
+                self.assertTrue(middle.wait(3))
+                state=self.episode.state()
+                self.assertFalse(state['ready'])
+                self.assertTrue(all(row['state']=='review_required' for row in state['artifacts']),[(row['slot'],row['state']) for row in state['artifacts']])
+            finally:release.set()
+            accepted=future.result(4)
+        self.assertEqual(len(accepted['artifacts']),6)
+        self.assertTrue(all(row['state']=='approved' for row in self.episode.state()['artifacts']))
+
+    def test_failure_at_last_artifact_rolls_back_all_delivery_and_language_reviews(self):
+        import episode_package
+        run,_=self.start(['editorial','social']);self.settle(run['id']);shown=self.act('review_preview',workflow=run['id'])
+        original=episode_package.review;calls=[]
+        def fail_last(db,data,root):
+            calls.append(data['artifact'])
+            if len(calls)==6:raise ValueError('Sentetik son inceleme hatası.')
+            return original(db,data,root)
+        with patch.object(episode_package,'review',side_effect=fail_last):
+            self.fx.rejected('/api/bolum-hazirlik-islem',{'work':self.work,'action':'accept','request_id':identity(),'workflow':run['id'],
+                'approval':shown['approval'],'confirmed':True,'reviewer':'Sentetik insan','note':'Son karar hata verirse bütün karar geri alınmalı.'})
+        with atolye.database() as db:
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM delivery_reviews').fetchone()[0],0)
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM episode_artifact_reviews').fetchone()[0],0)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM company_jobs WHERE state!='Onay bekliyor'").fetchone()[0],0)

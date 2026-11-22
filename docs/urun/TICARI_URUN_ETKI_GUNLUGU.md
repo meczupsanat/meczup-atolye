@@ -185,3 +185,6 @@ Süresi dolan üretimde tamamlanmış/geçerli dosyanın tek toplu insan kabulü
 
 ### 22 Kasım · GEL-023 kişisel YouTube görünürlüğü
 Tek bölüm kararında isteğe bağlı, bütün dil izlerinden sonra kamuya açma ve yeni dış işleri durdurma eklendi. Varsayılan gizlidir. Ticari hesap/ödeme/reklam kodu yok. Gerçek hesap kabulü bekler.
+
+### 22 Kasım · GEL-023 eşzamanlı toplu kabul ve yayın zamanı
+Karar ortasında okuma ve son adım hatasında geri alma gerçek HTTP testleri eklendi; tarayıcı tam kabul yanıtını doğrular. YouTube erken kamuya yayın engeli sınandı. Ticari etkisi yok.

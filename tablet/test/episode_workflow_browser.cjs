@@ -47,10 +47,13 @@ finally:stop.set();thread.join(2);fx.doCleanups()
   await run.getByLabel('Dosya, anlam, zamanlama ve çıktı inceleme notu',{exact:true}).fill('Tarayıcı örneğinin metin ve zamanları dosyalarla karşılaştırıldı.');
   await run.getByLabel('Listelenen bütün oda dosyalarını ve dil çıktılarını inceledim',{exact:true}).check();
   assert.equal((await page.evaluate(work=>api(queryPath('/api/bolum-paketi',{work})),info.work)).ready,false);
+  const acceptance=page.waitForResponse(response=>response.url().endsWith('/api/bolum-hazirlik-islem')&&response.request().method()==='POST'&&response.request().postDataJSON().action==='accept');
   await run.getByRole('button',{name:'Bu teslimlere tek inceleme kararı ver',exact:true}).click();
+  const acceptedResponse=await acceptance;const receipt=await acceptedResponse.json();assert.equal(acceptedResponse.status(),200,JSON.stringify(receipt));
+  assert.equal(receipt.artifacts.length,6,JSON.stringify(receipt));
   await page.waitForFunction(async work=>(await api(queryPath('/api/bolum-paketi',{work}))).ready,info.work);
   const state=await page.evaluate(work=>api(queryPath('/api/bolum-paketi',{work})),info.work);
-  assert.equal(state.artifacts.length,6);assert.ok(state.artifacts.every(row=>row.state==='approved'));
+  assert.equal(state.artifacts.length,6);assert.ok(state.artifacts.every(row=>row.state==='approved'),JSON.stringify(state.artifacts.map(row=>({slot:row.slot,state:row.state,review:row.review,reasons:row.reasons}))));
   assert.equal(state.packages.length,0);assert.equal((await page.evaluate(()=>api('/api/yayin'))).entries.length,0);
   await page.setViewportSize({width:390,height:844});const box=await section.evaluate(node=>({width:node.getBoundingClientRect().width,scroll:node.scrollWidth}));assert.ok(box.scroll<=box.width+3,JSON.stringify(box));
   assert.deepEqual(errors,[]);console.log('PASS: one bounded multi-room preparation decision, real existing workers/files, no premature jobs before consent, one explicit batch human review, no package/publish authority.');
