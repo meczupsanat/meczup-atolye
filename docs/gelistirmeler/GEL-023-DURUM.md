@@ -59,3 +59,6 @@ Ortam kesintisinden sonra temiz çalışma ağacı uzak Git ağacıyla eşleşti
 
 ## Açık test gözlemi
 96e03bd kaynağında ölçüm kartının ready/tek-deneme satırı bir kez zaman aşımına uğradı (17/18). eb85825 son tam koşuda bu senaryo dahil 18/18 geçti. Kök neden kesinleştirilmedi; başarısızlıkta gerçek kart metni/açık durum/API/sayfa/fixture günlüğü kaydı korunur. Test beklentisi azaltılmadı. Tekrarlanırsa bu kayıt üzerinden düzelt; eski başarısız koşuyu silme. Uzun çeviri daha sonra kodlandı; bu yeni kaynak için tam CI sonucu okunmalı.
+
+## 23 Kasım · Devam noktası
+b00e6be / 45065161533: 566 Python, 17/19 Chromium. İki gerçek hata yeni kaynakta düzeltildi: çeviri listesindeki okunmamış eser kimliği ve sunucu güncellenirken eski kalan yayın kartı. Yeni senaryo waiting_public→delivered geçişini aynı editörde, taslaklar korunurken zorunlu sınar. Kaynak hash'i durum sorgusunda tekrar okunmaz; gerçek karar/yayın kontrolleri korunur. Telefon aynı dil çıktısını da kabul eder, özgün kaynak dosyası teslim paketindedir. 35 odaklı kontrol geçti; yeni tam kaynağın CI sonucunu oku. Önce bunu doğrula, sonra organik tanıtım takvimini sürdür.

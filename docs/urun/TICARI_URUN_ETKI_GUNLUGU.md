@@ -206,3 +206,6 @@ Mevcut kişisel oda/iş/teslim çalıştırıcısına kaynak ve sözlük kimlikl
 
 ### Çeviri başlatma ve erişilebilir parça seçimi kontrolü
 Önizlemeden sonra hedef dil çıktısı başka bir işlemde değişmişse çeviri, yeni hedef/iş kaydı bile açmadan reddedilir. Düzeltme onayından önce değişen gerçek kaynak için ek negatif test geçti. 17 odaklı çeviri testi başarılı; toplam yerel son eski kaynak 565 testten geçti, yeni tam koşu/CI bekler. Parça seçimindeki erişilebilir ad, mevcut alan yardımcısının üstüne yazma davranışına uygun olarak görünür etiketle aynı kaynaktan verilir. Ticari etkisi yok.
+
+### 23 Kasım · GEL-023 çeviri/ölçüm arayüzü ve telefon kabulü
+Çeviri listelemesinin gerçek HTTP yolu ve güncellenmeyen yayın/ölçüm kartları düzeltildi. Formlar korunarak hafif durum yenilemesi kullanılır; bu sorgu kaynak doğrulanmış gibi davranmaz. Telefon onayı aynı çeviri dil çıktısına ve kaynak/çıktı dosya çiftine bağlandı; bağımsız denetim şartı korunur. Üslup/yöntem bağlamı ve kısa durum yanıtları tamamlandı. Ticari etkisi yok; ticari ürün/ödeme/reklam kodu yok.

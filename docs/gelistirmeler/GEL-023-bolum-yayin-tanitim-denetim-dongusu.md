@@ -493,3 +493,15 @@ Parça kanıtları SHA manifestli ZIP içinde, birleşik SRT/TXT ve taslak kanı
 
 ### Çeviri başlatma ve erişilebilir parça seçimi kontrolü
 Önizlemeden sonra hedef dil çıktısı başka bir işlemde değişmişse çeviri, yeni hedef/iş kaydı bile açmadan reddedilir. Düzeltme onayından önce değişen gerçek kaynak için ek negatif test geçti. 17 odaklı çeviri testi başarılı; toplam yerel son eski kaynak 565 testten geçti, yeni tam koşu/CI bekler. Parça seçimindeki erişilebilir ad, mevcut alan yardımcısının üstüne yazma davranışına uygun olarak görünür etiketle aynı kaynaktan verilir. Ticari etkisi yok.
+
+## 23 Kasım · Gerçek arayüz hatalarının nedeni ve telefon çeviri kabulü
+
+`b00e6beea15961302b4ba56ac4ba464c10a89a83` / [45065161533](https://github.com/meczupsanat/meczup-atolye/actions/runs/45065161533): 566 Python başarılı, 19 Chromium senaryosundan ikisi başarısızdır. Yeni çeviri listesi `work` değişkenini sorgudan okumadan kullanıyordu; gerçek GET yolu düzeltildi ve HTTP regresyonuna eklendi. Ölçüm kartının ayrıntılı günlüğü ise sunucuda delivered/ready/tek-deneme olmasına rağmen ekranda Planlandı/waiting_public kaldığını kanıtladı. Önceki aralıklı hatanın sadece zaman aşımı olduğu varsayılmadı.
+
+Yayın geçmişi kartları artık aynı açık editörde güncellenir. İlk yayın formu, sonraki taslak alanları, açık kartlar ve kurtarma seçimi korunur. Eski istek yanıtı daha yeni okumanın üstüne yazmaz. İki saniyelik durum sorgusu üçüncü taraf API'si çağırmaz veya büyük medya dosyalarını tekrar SHA için okumaz; yanıt açıkça `source_checked:false` bildirir. Kaynağı doğrulayan önizleme/karar/yayın yolları değişmez. Son bilinen kaynak hatası hafif sorguyla başarılı sayılmaz veya silinmez. Yeni kontrollü tarayıcı senaryosu, ilk waiting_public kartı görülmeden sentetik sağlayıcıyı ilerletmez; aynı editörden çıkmadan delivered/ready'ye geçiş ve sonraki taslak zamanının korunması zorunludur. Test beklentisi azaltılmadı.
+
+Çeviri modeline kaynak dili, kanal üslubu, mevcut kapsamlı yöntem/beceri ve yaratıcı tercih bağlamı görünür önizlemeyle verilir. Durum sorgusu bütün model prompt'larını veya yüzlerce altyazı satırını tekrar taşımaz. Telefon teslimine özgün kaynak SRT/TXT de Kaynak rolüyle bağlanır; kullanıcı hedefle kaynağı karşılaştırabilir. Mevcut bağımsız insan denetimi şartı korunur. Son telefon onayı aynı dosya/sürümdeki dil çıktısını da atomik kabul eder; dil incelemesi arada değişirse eski telefon HMAC'ı reddedilir. İş onaylı/dil çıktısı incelemesiz ayrışması oluşmaz. Sadece eşleştirilmiş telefon üzerinden yeni ücretli model yetkisi açılmaz.
+
+18 çeviri odaklı test ve mevcut telefon/yayın testleriyle 35 odaklı kontrol geçti. Yeni tam Python/19 Chromium kaynağı ayrıca doğrulanacak. Eski başarısız koşular korunur; gerçek hesap, ücretli model ve özgün eser kullanılmadı.
+
+Son yerel kaynak: 568 Python testi başarılı; kaynak/bellek/kişisel kapsam ve değişen JavaScript sözdizimi kontrolleri geçti. İnceleme alanında zaten görünen aynı dosyaların indirme düğmeleri ikinci kez eklenmez. Yeni kaynak için 19 Chromium senaryosu CI'da doğrulanacak. Bu sonuç Android/gerçek cihaz veya yaratıcı kabul değildir.

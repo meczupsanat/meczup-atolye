@@ -926,13 +926,13 @@ class Handler(BaseHTTPRequestHandler):
         with database() as db:
             if path=='/api/bolum-paketi':return episode_package.listing(db,studio.field(query,'work',32),asset_root())
             if path=='/api/bolum-ceviri':
-                return {'items':episode_translation.listing(db,work)}
+                return {'items':episode_translation.listing(db,studio.field(query,'work',32))}
             if path=='/api/bolum-yayin':
                 work=studio.field(query,'work',32);studio.work_row(db,work)
                 account=x_account();youtube=YOUTUBE.account()
                 return {'accounts':{'X':account['id'] if account else None,'YouTube':youtube['id'] if youtube else None,'social':SOCIAL.accounts()},
                         'modes':episode_release.MODES,
-                        'items':[episode_release.status(db,asset_root(),row[0]) for row in db.execute('SELECT id FROM episode_releases WHERE work=? ORDER BY created DESC LIMIT 20',(work,))]}
+                        'items':[episode_release.status(db,asset_root(),row[0],verify_sources=query.get('state_only')!='1') for row in db.execute('SELECT id FROM episode_releases WHERE work=? ORDER BY created DESC LIMIT 20',(work,))]}
             if path=='/api/bolum-hazirlik':
                 work=studio.field(query,'work',32);studio.work_row(db,work)
                 return {'roles':[{'id':key,'title':value[0],'room':value[1],'agent':value[2]} for key,value in episode_workflow.ROLES.items()],

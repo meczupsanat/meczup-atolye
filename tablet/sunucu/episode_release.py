@@ -131,12 +131,13 @@ def approve(db,data,root,secret,accounts):
     return status(db,root,key)
 
 
-def status(db,root,key):
+def status(db,root,key,*,verify_sources=True):
     row=db.execute('SELECT * FROM episode_releases WHERE id=?',(key,)).fetchone()
     if not row:raise ValueError('Bölüm yayın kararı bulunamadı.')
-    error=''
-    try:episodes.require_package(db,root,row['work'],row['package'])
-    except (ValueError,OSError) as exc:error=str(exc)
+    error='' if verify_sources else None
+    if verify_sources:
+        try:episodes.require_package(db,root,row['work'],row['package'])
+        except (ValueError,OSError) as exc:error=str(exc)
     entries=[]
     for linked in db.execute('SELECT * FROM episode_release_entries WHERE release=? ORDER BY rowid',(key,)):
         publication=dict(db.execute('SELECT * FROM publication WHERE id=?',(linked['publication'],)).fetchone())
@@ -148,7 +149,7 @@ def status(db,root,key):
             'analysis':episode_feedback.listing(db,publication['id']),'youtube_visibility':youtube_visibility.status(db,publication['id']),'youtube_language_tracks':youtube_languages.listing(db,publication['id']),'publication':publication['id'],'platform':publication['platform'],'account':publication['account'],
             'mode':publication['mode'],'status':publication['status'],'result':publication['result'],'due':publication['due'],
             'remote_id':remote[0] if remote else None,'edited_after_decision':changed,'effect':saved['effect']})
-    return {'id':key,'work':row['work'],'package':row['package'],'source_error':error,'entries':entries,
+    return {'id':key,'work':row['work'],'package':row['package'],'source_checked':verify_sources,'source_error':error,'entries':entries,
             'notice':'Planlandı, gizli yüklendi, gelen kutusuna teslim ve kamuya yayımlandı farklı durumlardır. Belirsiz sonuç yeni toplu kararla otomatik tekrarlanmaz.'}
 
 

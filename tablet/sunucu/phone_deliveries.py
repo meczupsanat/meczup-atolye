@@ -135,6 +135,8 @@ def snapshot(db, data, root, secret, session):
         'can_approve':can_approve,'blocked':blocked,'revision':revision(db,identity,current)}
     import media_review
     payload['media_reviews']=media_review.listing(db,root,job['work'],identity,current['version'])['items']
+    import episode_translation
+    payload['translation']=episode_translation.phone_scope(db,root,identity,current['version'])
     return {**payload,'review':token(secret,session,payload)}
 
 
@@ -159,6 +161,9 @@ def decide(db,data,root,secret,session):
     current=checked_snapshot(db,data,root,secret,session)
     result=company.delivery_action(db,{'job':current['job'],'version':current['version'],'action':data['action'],
         'note':studio.field(data,'note',3000,data['action']=='revise')},root)
+    if data['action']=='approve' and current.get('translation'):
+        import episode_translation
+        episode_translation.accept_from_phone(db,root,current['job'],current['version'],current['translation'])
     company.event(db,current['work'],current['job'],'Telefondan ekip kararı',
                   'Sürüm '+str(current['version'])+' · '+data['action'])
     response={'job':current['job'],'version':current['version'],'action':data['action'],'result':result,'replayed':False}

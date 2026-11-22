@@ -45,6 +45,17 @@ class EpisodeReleaseTests(unittest.TestCase):
         self.fx.rejected('/api/bolum-yayin-islem',{'work':self.work,'action':'approve','request_id':identity(),'preview':shown['id'],'approval':shown['approval'],'confirmed':True})
         with atolye.database() as db:self.assertEqual(db.execute('SELECT COUNT(*) FROM publication').fetchone()[0],0)
 
+    def test_live_status_poll_does_not_rehash_media_or_claim_source_verification(self):
+        shown=self.act('preview',package=self.package,entries=self.entries());saved=self.approve(shown)
+        with patch.object(episode_release.episodes,'require_package',side_effect=AssertionError('Durum sorgusunda büyük dosya okundu')):
+            light=self.fx.api('/api/bolum-yayin?work='+self.work+'&state_only=1')
+        self.assertEqual(light['items'][0]['id'],saved['id'])
+        self.assertIs(light['items'][0]['source_checked'],False)
+        self.assertIsNone(light['items'][0]['source_error'])
+        self.assertEqual(light['items'][0]['entries'][0]['status'],'Planlandı')
+        full=self.fx.api('/api/bolum-yayin?work='+self.work)
+        self.assertIs(full['items'][0]['source_checked'],True)
+
     def test_mismatched_account_invalid_mode_and_duplicate_target_do_not_leave_drafts(self):
         one=self.entries()[0]
         for entries in ([{**one,'mode':'youtube_private'}],[one,one],[{**one,'mode':'live'}]):

@@ -88,6 +88,7 @@ def material(db, root, work, role, language):
     kind='subtitle' if role=='timing' else 'translation';slot=kind+':'+language+':'
     latest=db.execute('SELECT id,version FROM episode_artifacts WHERE work=? AND slot=? ORDER BY version DESC LIMIT 1',(work,slot)).fetchone()
     common={'work':work,'role':role,'language':language,'source':source,
+            'source_language':plan['source_language'],'brand_tone':plan.get('brand_tone',''),
             'plan_sha256':episodes.plan_fingerprint(db,work),'parts':len(parts),'slot':slot,
             'base_artifact':latest['id'] if latest else '', 'base_version':latest['version'] if latest else 0,
             'glossary':[row for row in plan['glossary'] if row['language']==language]}
@@ -205,7 +206,9 @@ def assemble(db,root,identity,room,agent):
         archive.writestr('manifest.json',episodes.canonical(manifest))
         for name,raw,_ in proofs:archive.writestr('parts/'+name,raw)
     proof=projects.save_file(db,root,linked['work'],'ceviri-parca-kanitlari.zip',packed.getvalue(),room,agent)
-    result['outputs'] += [final_output,proof]
+    source=projects.asset(db,root,linked['work'],contract['source']['asset'],256*1024)
+    source_output={'asset':source['id'],'name':source['name'],'bytes':source['size'],'sha256':source['sha256'],'role':'Kaynak'}
+    result['outputs'] += [final_output,proof,source_output]
     db.execute('UPDATE episode_translation_runs SET artifact=? WHERE run=?',(result['artifact']['id'],identity))
     return result
 
@@ -256,7 +259,7 @@ def status(db,work,identity):
     value=runtime.status(db,identity);contract=json.loads(linked['contract'])
     counts=correction_counts(db,identity)
     accepted=bool(db.execute('SELECT 1 FROM episode_translation_acceptances WHERE run=? AND artifact=?',(identity,linked['artifact'])).fetchone())
-    small=[{key:op[key] for key in ('ordinal','tool','state','attempt','error')} | {'result':op['result'] if op['tool']=='translation_assemble' else None} for op in value['operations']]
+    small=[{key:op[key] for key in ('ordinal','tool','state','attempt','error')} | {'result':{'outputs':op['result'].get('outputs',[])} if op['tool']=='translation_assemble' and op['result'] else None} for op in value['operations']]
     return {**value,'operations':small,'language':contract['language'],'role':contract['role'],'artifact':linked['artifact'],'accepted':accepted,
             'parts':[{'index':op['args']['_translation_part']['index'],'state':op['state'],'error':op['error'],
                       'corrections':counts.get(op['args']['_translation_part']['index'],0),
@@ -416,6 +419,31 @@ def accept(db,data,root,secret):
     episodes.review(db,{'work':payload['work'],'artifact':payload['artifact'],'reviewer':reviewer,'note':note,'verdict':'approved'},root)
     db.execute('INSERT INTO episode_translation_acceptances VALUES(?,?,?,?,?,?)',(payload['run'],payload['version'],payload['artifact'],reviewer,note,studio.stamp()))
     return status(db,payload['work'],payload['run'])
+
+
+def phone_scope(db,root,job,version):
+    linked=db.execute('SELECT t.run,t.work FROM episode_translation_runs t JOIN personal_runs r ON r.id=t.run JOIN autonomous_goal_steps s ON s.goal=r.goal WHERE s.job=?',(job,)).fetchone()
+    if not linked:return None
+    value=acceptance_scope(db,root,linked['work'],linked['run'])
+    if value['version']!=version:raise ValueError('Telefonun çeviri teslim sürümü değişti.')
+    return {key:value[key] for key in ('run','artifact','artifact_fingerprint','artifact_review_version')} | {'language':value['content']['language']}
+
+
+def accept_from_phone(db,root,job,version,scope):
+    if not scope:return
+    linked=db.execute('SELECT * FROM episode_translation_runs WHERE run=?',(scope['run'],)).fetchone()
+    if not linked or linked['artifact']!=scope['artifact']:raise ValueError('Telefonun çeviri çıktısı değişti.')
+    require_run(db,root,linked['run'])
+    current=episodes.artifact(db,scope['artifact'],linked['work'])
+    if episodes.digest(dict(current))!=scope['artifact_fingerprint']:raise ValueError('Telefonun gördüğü çeviri dosyası değişti.')
+    review=db.execute('SELECT * FROM delivery_reviews WHERE job=? AND version=? AND verdict=\'Geçti\'',(job,version)).fetchone()
+    if not review:raise ValueError('Telefon kararı için mevcut bağımsız insan denetimi gerekli.')
+    # The existing phone protocol still requires its independent review first.
+    # Final phone approval now carries that same checked file to the language
+    # artifact, rather than leaving an approved job with an unreviewed subtitle.
+    episodes.review(db,{'work':linked['work'],'artifact':linked['artifact'],'reviewer':review['reviewer'],
+        'note':review['note'],'verdict':'approved'},root)
+    db.execute('INSERT INTO episode_translation_acceptances VALUES(?,?,?,?,?,?)',(linked['run'],version,linked['artifact'],review['reviewer'],review['note'],studio.stamp()))
 
 
 def execute(db,data,root,secret):

@@ -1,6 +1,7 @@
 """Real UTF-8/SRT files and existing workers; model transport only is synthetic."""
 import json
 import unittest
+import threading
 from unittest.mock import patch
 from zipfile import ZipFile
 from urllib.error import HTTPError
@@ -12,6 +13,7 @@ import kurgu_subtitles
 import personal_runtime as runtime
 import project_center
 import test_episode_package as fixtures
+import test_workflow_operations as http_fixture
 from test_gel022 import identity,wav
 
 
@@ -46,6 +48,7 @@ class EpisodeTranslationTests(unittest.TestCase):
         payload=json.loads(args[1][args[1].rfind('\n{')+1:]);part=payload['translation_part']
         self.assertLessEqual(sum(len(row['text'].encode()) for row in part['units']),translation.MAX_TEXT_BYTES)
         self.assertNotIn('source_texts',payload)
+        self.assertEqual(payload['source_language'],'tr');self.assertIn('brand_tone',payload);self.assertIn('methods',payload)
         timing='A quieter line at the Threshold.\nThe meaning will be preserved.' if part['feedback'] else 'A synthetic line at the Threshold.\nThe meaning will be preserved.'
         return json.dumps({'texts':[timing if part['role']=='timing' else 'An original paragraph about the Threshold; its meaning and poetic tone are preserved.' for _ in part['units']]})
 
@@ -59,9 +62,12 @@ class EpisodeTranslationTests(unittest.TestCase):
 
     def test_long_srt_one_existing_job_all_times_preserved_and_no_automatic_acceptance(self):
         shown=self.shown()
+        self.assertEqual(self.fx.api('/api/bolum-ceviri?work='+self.work)['items'],[])
         with atolye.database() as db:self.assertEqual(db.execute('SELECT COUNT(*) FROM company_jobs').fetchone()[0],0)
         run=self.act('start',preview=shown['id'],approval=shown['approval'],confirmed=True)
         result=self.settle(run['id'])
+        listed=self.fx.api('/api/bolum-ceviri?work='+self.work)['items'];self.assertEqual(listed[0]['id'],run['id'])
+        self.assertNotIn('prompt_snapshot',json.dumps(result));self.assertLess(len(json.dumps(result)),25000)
         self.assertEqual(len(self.calls),shown['parts']);self.assertGreater(shown['maximum_micros'],0)
         with atolye.database() as db:
             self.assertEqual(db.execute('SELECT COUNT(*) FROM company_jobs').fetchone()[0],1)
@@ -289,3 +295,34 @@ class EpisodeTranslationTests(unittest.TestCase):
         self.assertIn('hedef dil çıktısı',error)
         with atolye.database() as db:self.assertFalse(db.execute('SELECT 1 FROM personal_runs').fetchone())
         self.assertEqual(self.calls,[])
+
+    def test_paired_phone_binds_same_translation_and_rejects_stale_language_review(self):
+        run,_=self.start();state=self.settle(run['id']);calls=len(self.calls)
+        with atolye.database() as db:delivery=db.execute('SELECT job,version FROM company_deliveries').fetchone()
+        job,version=delivery
+        self.fx.api('/api/ekip-denetim',{'job':job,'version':version,'reviewer':'Bağımsız örnek denetçi','verdict':'Geçti','note':'Sentetik çeviri dosyası, sözlük ve zamanlar kontrol edildi.'})
+        server=atolye.ThreadingHTTPServer(('127.0.0.1',0),atolye.PhoneHandler)
+        thread=threading.Thread(target=lambda:server.serve_forever(poll_interval=.01),daemon=True);thread.start()
+        self.addCleanup(lambda:(server.shutdown(),server.server_close(),thread.join(2)))
+        address='http://127.0.0.1:'+str(server.server_port)
+        with patch.object(atolye,'PHONE_LAN_URL',address+'/telefon'):
+            code=self.fx.api('/api/telefon-eslestir',{'action':'pair'})['code']
+        def phone(path,data=None):
+            headers={'Authorization':'Bearer '+code}
+            if data is not None:headers['Content-Type']='application/json'
+            request=http_fixture.Request(address+path,json.dumps(data).encode() if data is not None else None,headers)
+            with http_fixture.urlopen(request,timeout=5) as response:return json.load(response)
+        detail=phone('/api/telefon-teslim?job='+job)
+        self.assertEqual(detail['translation']['artifact'],state['artifact'])
+        source=self.ep.state()['plan']['sources']['timing']['asset']
+        self.assertTrue(any(file['asset']==source and file['label'].startswith('Kaynak') for file in detail['files']))
+        body={'job':job,'version':version,'action':'approve','confirmed':True,'review':detail['review'],'request_id':identity()}
+        self.ep.act('review',artifact=state['artifact'],verdict='approved',reviewer='Örnek dil incelemesi',note='Sentetik dil dosyası kontrol edildi.')
+        with self.assertRaises(HTTPError):phone('/api/telefon-teslim-karar',body)
+        detail=phone('/api/telefon-teslim?job='+job);body.update(review=detail['review'],request_id=identity())
+        self.assertEqual(phone('/api/telefon-teslim-karar',body)['action'],'approve')
+        self.assertTrue(phone('/api/telefon-teslim-karar',body)['replayed'])
+        self.assertTrue(self.state(run['id'])['accepted']);self.assertEqual(len(self.calls),calls)
+        with atolye.database() as db:
+            self.assertEqual(db.execute('SELECT state FROM company_jobs').fetchone()[0],'Onaylandı')
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM episode_translation_acceptances').fetchone()[0],1)

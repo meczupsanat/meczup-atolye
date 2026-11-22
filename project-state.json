@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "project": "Meczup Atölye",
-  "updated_at": "2026-11-22",
+  "updated_at": "2026-11-23",
   "stable_branch": "main",
   "entry_point": "docs/00_BASLA.md",
   "current": {
@@ -95,7 +95,7 @@
     "global_multilingual_publication": "docs/gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md",
     "gel023_current_checkpoint": "docs/gelistirmeler/GEL-023-DURUM.md"
   },
-  "next_action": "GEL-023-DURUM.md ve PR #46 başını oku. Uzun SRT/metin için kaynak/sözlük/satır düzenini koruyan parçalı çeviri, tek teslim, seçili parçaya en çok iki yeni maliyetli düzeltme ve atomik tek insan kabulü kodlandı; son tam CI sonucu doğrulanacak. Önceki kanıt 549 Python/18 Chromium. Sonraki kod işi organik tanıtım takviminin gerçek bölüm/yayın olaylarına bağlanması; diğer platform ölçümleri, YouTube publishAt/kapak/seri, sağlayıcı/cihaz/yaratıcı kabul açık. Yeni APK/imza veya main birleştirmesi yok.",
+  "next_action": "GEL-023-DURUM.md ve PR #46 başını oku. Uzun çeviri/seçili düzeltme ve telefon kabulü kodlandı. b00e6be kaynağında 566 Python geçti, 19 tarayıcıdan ikisi hata verdi: çeviri listelemesinde okunmamış eser kimliği ve eski kalan yayın/ölçüm kartı. Yeni kaynak bu iki nedeni, durum sorgusunun medya dosyalarını yeniden okumadan güncellenmesini ve telefonun aynı çeviri çıktısını kabul etmesini düzeltir; yeni tam CI sonucu doğrulanacak. Sonra organik tanıtım takvimi/diğer kalanlar. APK/imza, canlı hesap ve gerçek cihaz/yaratıcı kabul henüz yok.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,

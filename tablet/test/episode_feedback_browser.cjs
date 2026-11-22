@@ -7,9 +7,10 @@ import json,signal,sys,threading
 sys.path[:0]=['test','sunucu']
 from test_episode_feedback import EpisodeFeedbackTests,OBSERVED,NOW
 import atolye,episode_feedback
-fx=EpisodeFeedbackTests();fx.setUp();stop=threading.Event()
+fx=EpisodeFeedbackTests();fx.setUp();stop=threading.Event();advance=threading.Event()
 def worker():
  while not stop.wait(0.08):
+  if not advance.is_set():continue
   with atolye.database() as db:
    pending=db.execute("SELECT publication FROM episode_feedback WHERE state='waiting_public'").fetchall()
   for row in pending:
@@ -19,9 +20,10 @@ thread=threading.Thread(target=worker,daemon=True);thread.start()
 signal.signal(signal.SIGTERM,lambda *_:sys.exit())
 try:
  print(json.dumps({'url':fx.fx.fx.address,'token':atolye.TOKEN,'work':fx.work,'package':fx.fx.package}),flush=True)
- signal.pause()
+ for line in sys.stdin:
+  if line.strip()=='advance':advance.set()
 finally:stop.set();thread.join(2);fx.doCleanups()
-`],{cwd:path.resolve(__dirname,'..'),stdio:['ignore','pipe','pipe']});
+`],{cwd:path.resolve(__dirname,'..'),stdio:['pipe','pipe','pipe']});
  let browser,stderr='';fixture.stderr.on('data',chunk=>stderr+=chunk);
  try{
   const info=await new Promise((resolve,reject)=>{readline.createInterface({input:fixture.stdout}).once('line',line=>resolve(JSON.parse(line)));fixture.once('exit',code=>reject(Error(code+' '+stderr)));});
@@ -49,11 +51,12 @@ finally:stop.set();thread.join(2);fx.doCleanups()
   const response=page.waitForResponse(row=>row.url().endsWith('/api/bolum-yayin-islem')&&row.request().method()==='POST'&&row.request().postDataJSON().action==='approve');
   await section.getByRole('button',{name:'Listelenen yayın kapsamını tek kararla planla',exact:true}).click();
   const saved=await response;assert.equal(saved.status(),200);const receipt=await saved.json();
+  const card=section.locator('[data-release-id="'+receipt.id+'"]');await card.waitFor();
+  if(!await card.evaluate(node=>node.open))await card.locator(':scope > summary').click();
+  await card.getByText(/Analiz odası · waiting_public/).waitFor();
+  const draftTime='2030-01-02T03:04';await section.getByLabel('Hedef zaman (cihazın saat dilimi)',{exact:true}).fill(draftTime);
+  fixture.stdin.write('advance\n');
   await page.waitForFunction(async({work,release})=>(await api(queryPath('/api/bolum-yayin',{work}))).items.find(row=>row.id===release)?.entries[0].analysis?.state==='delivered',{work:info.work,release:receipt.id});
-  await section.getByLabel('Bölümde düzenlenecek alan',{exact:true}).selectOption('');
-  await section.getByLabel('Bölümde düzenlenecek alan',{exact:true}).selectOption('release');
-  const card=section.locator('details').filter({has:page.locator(':scope > summary',{hasText:'Yayın kararı · '+receipt.id.slice(0,8)})});
-  await card.locator(':scope > summary').click();
   try{
     await card.getByText('1 günlük ölçüm · ready · 1/3 deneme',{exact:true}).waitFor();
   }catch(error){
@@ -65,7 +68,8 @@ finally:stop.set();thread.join(2);fx.doCleanups()
   assert.equal(report.package,info.package);assert.equal(report.human_review,'pending');assert.equal(report.periods.length,1);assert.equal(report.periods[0].state,'ready');
   const jobs=(await page.evaluate(work=>api(queryPath('/api/ekip',{work})),info.work)).jobs;
   assert.equal(jobs.filter(row=>row.agent==='Performans Analisti'&&row.state==='Onay bekliyor').length,1);
+  assert.equal(await section.getByLabel('Hedef zaman (cihazın saat dilimi)',{exact:true}).inputValue(),draftTime);
   await page.setViewportSize({width:390,height:844});const box=await section.evaluate(node=>({width:node.getBoundingClientRect().width,scroll:node.scrollWidth}));assert.ok(box.scroll<=box.width+3,JSON.stringify(box));
-  assert.deepEqual(errors,[]);console.log('PASS: folded optional measurements, one release decision, actual synthetic read-only reports, one pending analysis delivery, authenticated provenance download and narrow layout; no live accounts.');
+  assert.deepEqual(errors,[]);console.log('PASS: folded optional measurements, one release decision, controlled waiting-to-delivered update in the same open editor with next draft fields preserved, actual synthetic reports, one analysis delivery, authenticated download and narrow layout; no live accounts.');
  }finally{await browser?.close();fixture.kill('SIGTERM');}
 })().catch(error=>{console.error(error);process.exitCode=1;});

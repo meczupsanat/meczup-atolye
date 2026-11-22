@@ -211,7 +211,7 @@ function episodeStudio(work, hub, state, refresh, episodeStatus) {
     if(kind==='release'){
       const connected=element('div');body.append(connected);
       api(queryPath('/api/bolum-yayin',{work:work.id})).then(overview=>{
-        if(!body.isConnected||editor.value!==kind)return;connected.replaceChildren();
+        if(!connected.isConnected||editor.value!==kind)return;connected.replaceChildren();
         connected.append(element('p','İncelenmiş bölüm paketinin dilleri ve platform metinleri aynı yayın kararına bağlanır. YouTube dil başlıklarını ve ayrı SRT izlerini aktarır. Son görünürlük seçimi varsayılan olarak gizlidir; kamuya açma ayrıca aynı önizlemede açıkça seçilir. TikTok gelen kutusu kamuya yayın değildir. Instagram yerel MP4 dosyasını Meta’ya aktararak Reels yayımlayabilir.'));
         const pack=projectChoice(state.packages.map(row=>[row.id,row.approved+' · '+row.id.slice(0,8)]),'İncelenmiş yerel paket seç');
         const date=new Date(Date.now()+3600000);const when=projectInput(new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,16),'datetime-local');
@@ -235,7 +235,7 @@ function episodeStudio(work, hub, state, refresh, episodeStatus) {
           selected.push({platform,box,mode,asset,account});connected.append(card);
         }
         const shown=element('div');let epoch=0;
-        connected.addEventListener('input',()=>{epoch++;shown.replaceChildren();});connected.addEventListener('change',()=>{epoch++;shown.replaceChildren();});
+        for(const event of ['input','change'])connected.addEventListener(event,event=>{if(event.target.closest('[data-release-records]'))return;epoch++;shown.replaceChildren();});
         connected.append(studioButton('Bölümün yayın hedeflerini birlikte önizle',async()=>{
           const ticket=++epoch;const preview=await api('/api/bolum-yayin-islem',{work:work.id,action:'preview',request_id:newRequestId(),package:pack.value,
             entries:selected.filter(row=>row.box.checked).map(row=>({platform:row.platform,mode:row.mode.value,account:row.account.value,asset:row.asset.value,due:new Date(when.value).toISOString(),
@@ -251,10 +251,18 @@ function episodeStudio(work, hub, state, refresh, episodeStatus) {
             const saved=await api('/api/bolum-yayin-islem',{work:work.id,action:'approve',request_id:newRequestId(),preview:preview.id,approval:preview.approval,confirmed:true});
             shown.replaceChildren(element('p','Bölüm yayın kararı kaydedildi. '+saved.notice));
             for(const entry of saved.entries)shown.append(element('p',entry.platform+' · '+entry.status+' · '+entry.effect));
+            sourceErrors.set(saved.id,saved.source_error||'');await refreshRecords();
           }));
         }),shown);
-        for(const release of overview.items){const card=companyDetails('Yayın kararı · '+release.id.slice(0,8));
-          if(release.source_error)card.append(element('p',release.source_error,'studio-error'));
+        const records=element('div');records.dataset.releaseRecords='true';connected.append(records);
+        const sourceErrors=new Map();const editing=new Set();let recordsSignature='',readVersion=0;
+        const renderRecords=items=>{
+        for(const release of items)if(release.source_checked!==false)sourceErrors.set(release.id,release.source_error||'');
+        const next=JSON.stringify(items);if(editing.size||next===recordsSignature)return;recordsSignature=next;
+        const open=new Set([...records.querySelectorAll('[data-release-id][open]')].map(node=>node.dataset.releaseId));
+        const recoveries=new Set([...records.querySelectorAll('[data-recovery-publication][open]')].map(node=>node.dataset.recoveryPublication));records.replaceChildren();
+        for(const release of items){const card=companyDetails('Yayın kararı · '+release.id.slice(0,8));card.dataset.releaseId=release.id;card.open=open.has(release.id);
+          if(sourceErrors.get(release.id))card.append(element('p',sourceErrors.get(release.id),'studio-error'));
           for(const entry of release.entries){card.append(element('p',entry.platform+' · '+entry.status+(entry.result?' · '+entry.result:'')));
             if(entry.youtube_visibility)card.append(element('p','YouTube görünürlük · '+entry.youtube_visibility.state+(entry.youtube_visibility.error?' · '+entry.youtube_visibility.error:'')));
             if(entry.analysis){card.append(element('p','Analiz odası · '+entry.analysis.state+' · iş '+entry.analysis.job));
@@ -263,22 +271,27 @@ function episodeStudio(work, hub, state, refresh, episodeStatus) {
             for(const track of entry.youtube_language_tracks||[])card.append(element('p',track.language+' altyazı · '+track.state+(track.error?' · '+track.error:'')));
             if(entry.youtube_recovery_available){
               const recovery=companyDetails('Aynı videodaki durmuş işlemi incele');
+              recovery.dataset.recoveryPublication=entry.publication;recovery.open=recoveries.has(entry.publication);
               const resume=studioControl('input',{type:'checkbox'});const result=element('div');let revision=0;
               if(entry.youtube_originally_public)recovery.append(studioField('İzler doğrulanınca kamuya açmayı yeni kapsamla sürdür',resume));
-              resume.onchange=()=>{revision++;result.replaceChildren();};
+              resume.onchange=()=>{editing.add(entry.publication);revision++;result.replaceChildren();};
               recovery.append(element('p','Yeni video veya altyazı oluşturulmaz. Aynı ad/kimlikteki mevcut izler sınırlı olarak kontrol edilir; bulunmayan iz platformda incelenir.'),studioButton('Aynı video kontrol kapsamını gör',async()=>{
-                const version=++revision;const preview=await api('/api/bolum-yayin-islem',{work:work.id,action:'recovery_preview',request_id:newRequestId(),publication:entry.publication,resume_public:resume.checked});
+                editing.add(entry.publication);const version=++revision;const preview=await api('/api/bolum-yayin-islem',{work:work.id,action:'recovery_preview',request_id:newRequestId(),publication:entry.publication,resume_public:resume.checked});
                 if(version!==revision||!result.isConnected)return;result.replaceChildren(element('p',preview.notice));
                 result.append(studioButton('Bu sınırlı kontrol kapsamını başlat',async()=>{
                   if(version!==revision)throw new Error('Kontrol seçimi değişti. Yeniden önizle.');
-                  await api('/api/bolum-yayin-islem',{work:work.id,action:'recovery_approve',request_id:newRequestId(),preview:preview.id,approval:preview.approval,confirmed:true});draw();
+                  await api('/api/bolum-yayin-islem',{work:work.id,action:'recovery_approve',request_id:newRequestId(),preview:preview.id,approval:preview.approval,confirmed:true});editing.delete(entry.publication);recordsSignature='';await refreshRecords();
                 }));
-              }),result);card.append(recovery);
+              }),result);recovery.addEventListener('toggle',()=>{if(recovery.isConnected&&!recovery.open){editing.delete(entry.publication);recordsSignature='';refreshRecords().catch(error=>notify(error.message,true));}});card.append(recovery);
             }
             if(entry.edited_after_decision)card.append(element('p','Takvim kaydı bu karardan sonra değişti.','studio-error'));}
           if(release.entries.some(entry=>entry.mode==='youtube_private'&&(entry.status!=='Yayımlandı'||entry.analysis&&['waiting_public','collecting'].includes(entry.analysis.state))))card.append(studioButton('Yeni YouTube dil, yayın ve ölçüm işlemlerini durdur',async()=>{
-            await api('/api/bolum-yayin-islem',{work:work.id,action:'cancel_postprocess',request_id:newRequestId(),release:release.id,confirmed:true});draw();
-          }));connected.append(card);}
+            await api('/api/bolum-yayin-islem',{work:work.id,action:'cancel_postprocess',request_id:newRequestId(),release:release.id,confirmed:true});editing.clear();recordsSignature='';await refreshRecords();
+          }));records.append(card);}
+        };
+        async function refreshRecords(){const version=++readVersion;const fresh=await api(queryPath('/api/bolum-yayin',{work:work.id,state_only:1}));if(version===readVersion&&records.isConnected)renderRecords(fresh.items);}
+        renderRecords(overview.items);
+        const poll=async()=>{if(!records.isConnected)return;try{await refreshRecords();}catch(error){if(records.isConnected)notify(error.message,true);}if(records.isConnected)setTimeout(poll,2000);};setTimeout(poll,2000);
       }).catch(error=>connected.append(element('p',error.message,'studio-error')));return;
     }
     if(kind==='glossary'){
@@ -394,7 +407,8 @@ function episodeTranslationPane(work,contract,container){
           card.append(element('p','Birleşik dosya mevcut ekip tesliminde insan incelemesi bekliyor.'),studioButton('Birleşik çeviriyi ve kanıtlarını incele',async()=>{
             editing=true;const preview=await call('review_preview',{run:run.id});const inspect=element('div');
             inspect.append(element('p',preview.notice));if(preview.content.body)inspect.append(element('pre',preview.content.body));
-            for(const file of preview.bundle.files)inspect.append(projectDownload(file));
+            const listed=new Set(run.operations.flatMap(op=>op.result?.outputs||[]).map(file=>file.asset));
+            for(const file of preview.bundle.files)if(!listed.has(file.asset))inspect.append(projectDownload(file));
             const reviewer=projectInput();const note=projectText();const reviewed=studioControl('input',{type:'checkbox'});
             inspect.append(studioField('Çeviriyi inceleyen kişi',reviewer),studioField('Anlam, şiirsel ton, sözlük ve zamanlama inceleme notu',note),studioField('Birleşik çeviriyi ve parça kanıtlarını inceledim',reviewed),
               studioButton('Bu çeviriye tek inceleme kararı ver',async()=>{
