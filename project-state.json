@@ -20,11 +20,11 @@
       "stored_in_repository": false
     },
     "tests": {
-      "python": "494/494 PASS CI source 9b32a41a7694ee100dc2335d90b3c007429f06c1; newer YouTube language source awaiting CI",
-      "browser": "15/15 Chromium PASS same source; newer language/CI dependency source awaiting CI",
+      "python": "501/501 PASS source 034bde33f72f9523fd008b8271243cfbee60697a; two later hardening edits await CI",
+      "browser": "15/15 Chromium PASS same source; later hardening edits await CI",
       "android_release": "not_built",
       "physical_and_creative": "not_run",
-      "source_validation": "https://github.com/meczupsanat/meczup-atolye/actions/runs/45027520328",
+      "source_validation": "https://github.com/meczupsanat/meczup-atolye/actions/runs/45028662392",
       "legacy_064_migration": "PASS actual 0.64 source and synthetic data, same source SHA and CI run"
     },
     "user_device_acceptance": {
@@ -32,7 +32,7 @@
       "full_functional_acceptance": false
     },
     "draft_pr": 46,
-    "last_verified_source_commit": "9b32a41a7694ee100dc2335d90b3c007429f06c1"
+    "last_verified_source_commit": "034bde33f72f9523fd008b8271243cfbee60697a"
   },
   "pointers": {
     "vision": "docs/PROJE_PUSULASI.md",
@@ -92,9 +92,10 @@
     "active_development": "docs/gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md",
     "personal_coverage": "docs/gelistirmeler/GEL-022-kapsam-esleme.md",
     "publication_lifecycle_gaps": "docs/gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md",
-    "global_multilingual_publication": "docs/gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md"
+    "global_multilingual_publication": "docs/gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md",
+    "gel023_current_checkpoint": "docs/gelistirmeler/GEL-023-DURUM.md"
   },
-  "next_action": "GEL-023 / PR #46: son tam doğrulanan kaynak 9b32a41 (494 Python/15 Chromium/0.64 geçişi). Yeni YouTube dil metadata/SRT izi ve genel CI medya bağımlılıkları kaynağının GitHub Actions sonucunu doğrula. Yerel ortam unavailable oldu; yerel son koşunun sonucu bilinmiyor. Geliştirmeye GitHub devam kaydından gir. Kamuya açma/zamanlama ve dil kurtarma, Instagram yerel aktarımı/TikTok kamuya yayın, gerçek yayın-sonuç/ölçüm/öğrenme, uzun metin çevirisi ve sağlayıcı/cihaz/yaratıcı kabul açık; ayrıntılar GEL-023'te. Henüz 0.83 APK/Android imza yok, main birleştirmesi yok.",
+  "next_action": "Önce docs/gelistirmeler/GEL-023-DURUM.md ve güncel dalın CI sonucunu oku. Yerel ortam unavailable; GitHub güncel kaynak otoritesidir. Son tam 494 Python/15 Chromium ve yeni YouTube dil kaynağında 501 genel Python kanıtı var; son dayanıklılık kaynağının tam CI sonucu doğrulanmalı. Kamuya açma/diğer platformlar, gerçek ölçüm-öğrenme ve uzun metin akışını ardından kodla; sağlayıcı/cihaz/yaratıcı kabul açık. Yeni APK/imza ve main birleştirmesi yok.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,

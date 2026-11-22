@@ -2,7 +2,7 @@
 
 22 Kasım 2026. Kullanıcı örneği Eşik 1. bölümün hazır olduğunda sosyal medya, reklam/pazarlama, analiz ve görsel denetim dahil ilgili odaların kendiliğinden birlikte çalışmasıdır.
 
-**Durum** 0.83 geliştirmesi başladı. Sohbet/arayüz değişiklikleri, yerel iş öncesi kontrolü, sınırlı Türkçe–İngilizce hafıza eşlemesi ve mevcut eser tercihlerinin üretim/teslim sürümüne bağlanması kodlandı. Bölümün tam üretim/yayın/öğrenme döngüsü açık. 0.82 otomatik testleri ve imzalı APK bu döngünün tamamlandığına kanıt oluşturmaz. İlk incelemenin uygulama kaynağı `354c2e9b919c77a9e056de83013d488fb00f97b7`.
+**Güncel durum · 22 Kasım** Sohbet/arayüz, yerel prova, yaratıcı tercih bağı, dosyalı çok dilli paket/sözlük/bağımlılık, birleşik maliyet/durum/tanı, gerçek JPEG/PCM örnekli model görüşü, tek kapsamla çok odalı hazırlık ve toplu insan incelemesi, mevcut yürütücülerle tek bölüm yayın kararı, YouTube gizli yüklemesinde dil metadata ve ayrı SRT izleri kodlandı. **GEL-023 bütünü kapanmadı.** Kamuya açma, sonuç/öğrenme, diğer platform/sağlayıcı ve cihaz/yaratıcı kabul açık. En yeni kısa devam kaydı [GEL-023-DURUM.md](GEL-023-DURUM.md); aşağıdaki tarihsel kanıtları yeni kaynağın yerine geçirme. İlk incelemenin uygulama kaynağı `354c2e9b919c77a9e056de83013d488fb00f97b7`.
 
 ## 22 Kasım · Kodlama başladı
 
@@ -53,9 +53,9 @@ Aynı kaynak incelemesinde ilk pencere konumu üst gezinmeyi açık bırakacak �
 | --- | --- | --- |
 | 08 / 10A | Hatalı ajan girişi, çoklu kalıcı sohbet, seçim ve taslak, sade günlük masa | MatePad dokunmatik/klavye ve çoklu pencere kullanımı; iş–teslim–telefon bütün kabulü |
 | 10B | Yerel araç provası ve mevcut önizlemede eksiklerin görünmesi | Gerçek Türkçe glif görünümü, modelin gerçekten yüklenmesi/ASR kalitesi, PC ve canlı hesap kapsamı, uzun iş disk tahmini |
-| 10D | Türkçe–İngilizce kavram eşlemesi ve ilgisiz sonuç elemesi | Kullanıcının onayladığı eser adı/terim sözlüğü, diğer diller ve daha geniş geri getirme kabulü |
+| 10D | Türkçe–İngilizce kavram eşlemesi, ilgisiz sonuç elemesi ve eser bazlı kullanıcı terim/ad sözlüğü | Diğer diller, daha geniş geri getirme ve gerçek yaratıcı kabul |
 | 10C | Mevcut tercih sürümü, çalışma/alt araç/PC/devir manifesti/teslim bağları; bağlı eski teslimin reddi; v2 düzeltme | Gerçek yaratıcı sapma analizi, eski bağımsız dosyaların bütün türev/yayın yollarına bağı ve somut master kimliği |
-| Bölüm döngüsü / 07 / 10E–H | Önceki kod yolları ve kaynak incelemesi kayıtlı | Çok dilli dosyalı paket, bağımlılık/geçersizleştirme, gerçek çok kipli inceleme, yayın/tanıtım/analiz bağlantıları, toplam kaynak ve tanı/geri dönüş |
+| Bölüm döngüsü / 07 / 10E–H | Dosyalı çok dilli paket/bağımlılık, örneklenmiş gerçek medya görüşü, çok odalı taslak hazırlığı/insan kabulü, tam paketli yayın kararı, maliyet/sıra/tanı ve yedek provası | Kamuya açma, kalan platform aktarımı, gerçek yayın ölçümü/öğrenme, uzun metin bölümlendirme ve canlı/yaratıcı kabul |
 | 01–06 | 0.82 kaynak yolları korunur | Suno/Flow resmi erişimi, tutarlı üretim, Türkçe ASR/kurulum, tablet bağımsız medya araçları, kesintisiz canlı bağlantı ve gerçek eser kabulü |
 
 Güncel devam noktası çok odalı olay/iş bağlantısı ve bölümün toplu hazırlık-yayın/tanıtım/analiz döngüsüdür. Çok dilli yerel paket, somut kaynak/türev bağı, yerel maliyet/sıra/tanı ve örneklenmiş medya model görüşü kodlandı; son kaynak kanıtları aşağıda tutulur. Suno'nun yeni resmî MCP erişimi için OAuth/gerçek araç şeması ve ücretli işlem kapsamı, Flow/API hesabının gerçek yetenekleri, platform dil/altyazı/görünürlük adaptörleri ve tabletin bağımsız medya araçları açık izlenir. Canlı hesap ve fiziksel/yaratıcı kabulün yerine taklit test geçirilmez. **Bütün GEL-023 kapanmış değildir; kodlama devam eder.**
@@ -108,7 +108,7 @@ Görüş gerçek kaynak/teslim sürümü, model, kapsam, örnek dosya özetleri,
 
 **Güncel resmî dayanaklar** [Gemini 3.8 Flash giriş türleri](https://aistudio.google.com/docs/models/gemini-3.8-flash), [generateContent](https://ai.google.dev/api/generate-content), [video anlama](https://ai.google.dev/gemini-api/docs/video-understanding) ve [ses anlama](https://ai.google.dev/gemini-api/docs/audio) incelendi. [Resmî standart tarife](https://ai.google.dev/gemini-api/docs/pricing/) 3.8 Flash için 31 Aralık 2026 sonuna kadar 0.75/3.75 USD / milyon giriş/çıkış token, 1 Ocak 2027'den itibaren 1.50/7.50 USD gösteriyor. Tam sayı mikro USD hesabı bu takvime bağlandı. Tarife özeti değişince bekleyen önizleme/iş yeniden maliyetlendirilir. Mevcut süreli Gemini ve alternatif model çağrıları da onaylanan adım tavanını alır. Sağlayıcı faturası ve kayıtlı kullanım tahmini ayrı kalır.
 
-## Kodda doğrulanan mevcut durum
+## İlk incelemede kodda doğrulanan durum · tarihsel karşılaştırma
 
 | Kullanıcı beklentisi | Mevcut kod ve davranış | Açık kalan |
 | --- | --- | --- |
@@ -403,3 +403,7 @@ Uzak video kimliği yükleme sonucundan alınır. Kanal sahipliği, gizlilik ve 
 **Yeni kaynak kanıtı ve ortam** Ortam erişimi kesilmeden önce altı YouTube dil testi ve beş yayın testi, toplam 11 odaklı test geçti. Gerçek SRT baytlarının multipart isteğinde bulunması, iki dilin ayrı izleri, kaynak/gizlilik değişimi, yanıt kaybında ikinci POST olmaması, kesinti ve geri yüklemede duraklama sınandı. Gerçek video metadata isteği için yedinci test eklendi. Son tam yerel test koşusunun sonucu ortam erişimi kesildiğinden okunamadı; başarılı diye kaydedilmedi. Sonraki kaynak GitHub bağlantısı üzerinden korunur; tam CI sonucu beklenecek. Fiziksel APK/hesap kabulü yapılmadı.
 
 **Güncel kalanlar** YouTube kamuya açma/zamanlama ve engellenmiş dil aktarımını yeni kararla sürdürme; Instagram yerel dosyasının doğrulanmış erişilebilir aktarımı; TikTok doğrudan kamuya yayın; gerçek gönderi kimliklerinden 1/3/7 gün ölçüm, ülke/dil kırılımı ve gelecek bölüme öğrenme; organik kampanya/takvim bağları, izinli ücretli reklam ve yorum/topluluk adaptörleri; uzun metinlerin parçalı çevirisi; Suno resmî OAuth/gerçek araç şeması; Flow güncel model/hesap yetkisi; özgün karakter/animasyon üretimi; yerel Whisper kurulumu/gerçek Türkçe kabulü; bağımsız tablet medya araçları ve gerçek MatePad/telefon/eser/canlı hesap kabulü. Bu maddeler tamamlandı değildir. Ticari Atölye kapsam dışıdır.
+
+Son incelemede iki küçük dayanıklılık düzeltmesi hazırlandı: toplu inceleme isteği hata verirse durum kartlarının yenilenmesi sürer; ardışık YouTube erişim/video/altyazı okumaları için iş kirası 15 dakikaya çıkarılır. Yeni kaynak CI'da doğrulanacak.
+
+**YouTube dil kaynağı doğrulandı:** `034bde33f72f9523fd008b8271243cfbee60697a`, [45028662392](https://github.com/meczupsanat/meczup-atolye/actions/runs/45028662392) üzerinde **501 Python / 15 gerçek Chromium / gerçek 0.64 kaynaklı sentetik geçiş ve kaynak kontrolleri geçti**. Genel Python CI [45028666506](https://github.com/meczupsanat/meczup-atolye/actions/runs/45028666506) de başarılı; eksik ortam bağımlılıkları düzeltmesi doğrulandı. Son iki dayanıklılık düzenlemesi için ayrı son kaynak koşusu beklenecek.

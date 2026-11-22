@@ -84,7 +84,7 @@ def cycle(database,root,youtube,stop=None):
         if item['state']=='uploading':
             item['state']='uncertain'
             db.execute("UPDATE episode_youtube_tracks SET state='uncertain' WHERE publication=? AND language=?",(item['publication'],item['language']))
-        lease=studio.identifier();until=(datetime.now(timezone.utc)+timedelta(minutes=3)).isoformat()
+        lease=studio.identifier();until=(datetime.now(timezone.utc)+timedelta(minutes=15)).isoformat()
         db.execute('UPDATE episode_youtube_tracks SET lease=?,expires=? WHERE publication=? AND language=?',(lease,until,item['publication'],item['language']))
     state=item['state'];remote=item['remote_id'];error='';changed=False
     try:

@@ -172,8 +172,9 @@ function episodeStudio(work, hub, state, refresh, episodeStatus) {
             if(task.error)detail.append(element('p',task.error,'studio-error'));
             for(const output of task.outputs)detail.append(projectDownload(output));card.append(detail);}
           if(run.ready_for_review)card.append(studioButton('Bütün teslimleri birlikte incele',async()=>{
-            reviewing=true;
-            const review=await api('/api/bolum-hazirlik-islem',{work:work.id,action:'review_preview',request_id:newRequestId(),workflow:run.id});
+            reviewing=true;let review;
+            try{review=await api('/api/bolum-hazirlik-islem',{work:work.id,action:'review_preview',request_id:newRequestId(),workflow:run.id});}
+            catch(error){reviewing=false;throw error;}
             const inspect=element('div');inspect.append(element('p',review.notice));
             for(const item of review.artifact_details){const detail=companyDetails(item.slot+' · v'+item.version);
               if(item.content.title)detail.append(element('h4',item.content.title),element('p',item.content.description));

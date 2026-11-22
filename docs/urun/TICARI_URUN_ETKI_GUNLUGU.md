@@ -176,3 +176,6 @@ Onaylı çok dilli bölüm paketinin mevcut kişisel X/YouTube gizli/TikTok gele
 
 ### 22 Kasım · GEL-023 kişisel YouTube dil aktarımı
 Yeni kişisel bölüm kararına özgü dil metadata alanları, ayrı gerçek SRT izi, kalıcı belirsiz aktarım kontrolü ve yedek dönüşünde duraklama eklendi. Eski karara yetki genişletilmez. Ticari kod/ödeme/SaaS yok. CI medya bağımlılıkları tamamlandı; ticari etkisi yok.
+
+### 22 Kasım · GEL-023 inceleme/kira dayanıklılığı
+Başarısız toplu inceleme isteğinden sonra yerel durum yenilenmesi sürdürülür; YouTube ardışık doğrulamalarının kirası uzatılır. Ticari etkisi yok. Ortam kesintisinden sonra kısa GitHub devam kaydı ve gerçek CI kanıtları güncellendi.
