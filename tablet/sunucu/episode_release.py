@@ -14,11 +14,12 @@ import project_center as projects
 import workspace_tools as studio
 
 MODES={'YouTube':('manual','youtube_private'),'X':('manual','live'),
-       'Instagram':('manual',),'TikTok':('manual','tiktok_draft')}
+       'Instagram':('manual','instagram_reel'),'TikTok':('manual','tiktok_draft')}
 EFFECTS={'manual':'Elle yayın için dosyalı devir; otomatik dış gönderim yok.',
          'youtube_private':'YouTube kanalına gizli video yükler; dil başlık/açıklamaları ve ayrı SRT izlerini ekler. Altyazı için youtube.force-ssl yetkisi ve API kotası gerekir. Kamuya açma yetkisi yok.',
          'live':'Bağlı X hesabına herkese açık gönderi oluşturur.',
-         'tiktok_draft':'TikTok gelen kutusuna teslim eder. Kamuya yayın değildir.'}
+         'tiktok_draft':'TikTok gelen kutusuna teslim eder. Kamuya yayın değildir.',
+         'instagram_reel':'Seçilen yerel MP4 Meta hesabına aktarılır; hazır olduğunda bu hesapta Reels yayımlanır.'}
 
 
 def initialize(db):
@@ -50,7 +51,7 @@ def normalized(db,data,root,accounts):
             raise ValueError('Yayın hedefinin alanlarını kontrol et.')
         platform=studio.field(entry,'platform',20);mode=studio.field(entry,'mode',30)
         if platform not in package['plan']['platforms'] or mode not in MODES.get(platform,()):
-            raise ValueError('Bölümün desteklenen platform/işlem biçimini seç. Instagram otomatik yerel dosya aktarımı henüz bağlı değil.')
+            raise ValueError('Bölümün desteklenen platform/işlem biçimini seç.')
         visibility=entry.get('youtube_visibility','private')
         if visibility not in ('private','public') or ('youtube_visibility' in entry and mode!='youtube_private'):raise ValueError('YouTube görünürlük seçimini kontrol et.')
         account=studio.field(entry,'account',100)

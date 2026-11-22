@@ -209,18 +209,18 @@ function episodeStudio(work, hub, state, refresh, episodeStatus) {
       const connected=element('div');body.append(connected);
       api(queryPath('/api/bolum-yayin',{work:work.id})).then(overview=>{
         if(!body.isConnected||editor.value!==kind)return;connected.replaceChildren();
-        connected.append(element('p','İncelenmiş bölüm paketinin dilleri ve platform metinleri aynı yayın kararına bağlanır. YouTube dil başlıklarını ve ayrı SRT izlerini aktarır. Son görünürlük seçimi varsayılan olarak gizlidir; kamuya açma ayrıca aynı önizlemede açıkça seçilir. TikTok gelen kutusu kamuya yayın değildir. Instagram yerel dosyası şimdilik elle teslim edilir.'));
+        connected.append(element('p','İncelenmiş bölüm paketinin dilleri ve platform metinleri aynı yayın kararına bağlanır. YouTube dil başlıklarını ve ayrı SRT izlerini aktarır. Son görünürlük seçimi varsayılan olarak gizlidir; kamuya açma ayrıca aynı önizlemede açıkça seçilir. TikTok gelen kutusu kamuya yayın değildir. Instagram yerel MP4 dosyasını Meta’ya aktararak Reels yayımlayabilir.'));
         const pack=projectChoice(state.packages.map(row=>[row.id,row.approved+' · '+row.id.slice(0,8)]),'İncelenmiş yerel paket seç');
         const date=new Date(Date.now()+3600000);const when=projectInput(new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,16),'datetime-local');
         const children=studioControl('input',{type:'checkbox'});const synthetic=studioControl('input',{type:'checkbox'});
         const visibility=studioSelect([['private','Gizli kalsın'],['public','Diller hazır olunca herkese açılsın']]);
         connected.append(studioField('Yayınlanacak bölüm paketi',pack),studioField('Hedef zaman (cihazın saat dilimi)',when),
           studioField('YouTube: çocuklara yönelik içerik',children),studioField('YouTube: gerçekçi yapay içerik beyanı',synthetic),studioField('YouTube son görünürlük kararı',visibility));
-        const selected=[];const labels={manual:'Elle dosyalı teslim',youtube_private:'YouTube gizli yükleme',live:'X herkese açık gönderi',tiktok_draft:'TikTok gelen kutusuna teslim'};
+        const selected=[];const labels={manual:'Elle dosyalı teslim',youtube_private:'YouTube gizli yükleme',live:'X herkese açık gönderi',tiktok_draft:'TikTok gelen kutusuna teslim',instagram_reel:'Instagram Reels yayını'};
         for(const platform of contract.platforms){
           const card=companyDetails(platform);const box=studioControl('input',{type:'checkbox'});
           const mode=studioSelect(overview.modes[platform].map(value=>[value,labels[value]]));const asset=filePicker(contract.sources.master.asset);
-          const account=projectInput();const updateAccount=()=>{account.readOnly=mode.value!=='manual';account.value=mode.value==='tiktok_draft'?(overview.accounts.social.tiktok_draft?.id||''):(overview.accounts[platform]||'');};updateAccount();mode.onchange=updateAccount;
+          const account=projectInput();const updateAccount=()=>{account.readOnly=mode.value!=='manual';account.value=overview.accounts.social[mode.value]?.id||overview.accounts[platform]||'';};updateAccount();mode.onchange=updateAccount;
           card.append(studioField(platform+' bu karara dahil',box),studioField(platform+' işlem türü',mode),studioField(platform+' hedef hesap',account),studioField(platform+' dosya sürümü',asset));
           selected.push({platform,box,mode,asset,account});connected.append(card);
         }

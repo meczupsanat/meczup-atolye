@@ -2473,9 +2473,22 @@ def start_social_publication(entry):
     if not media:
         raise ValueError('Onaylanan video bulunamadı.')
     if mode == social_posts.INSTAGRAM:
-        if not media['url'] or not media['url'].startswith('https://'):
-            raise ValueError('Onaylanan HTTPS video bağlantısı bulunamadı.')
-        identity = social_posts.instagram_start(token, account, media['url'], entry['body'])
+        if media['url']:
+            if not media['url'].startswith('https://'):raise ValueError('Onaylanan HTTPS video bağlantısı bulunamadı.')
+            identity=social_posts.instagram_start(token,account,media['url'],entry['body'])
+        else:
+            if not media['name'].lower().endswith('.mp4'):raise ValueError('Onaylanan yerel MP4 dosyası bulunamadı.')
+            def created(container):
+                with database() as db:
+                    db.execute('INSERT INTO publication_social(publication,remote_id,next_check,checks) VALUES(?,?,?,0)',(entry['id'],container,social_schedule(mode)))
+            note=None
+            try:social_posts.instagram_start_local(token,account,asset_root()/entry['asset'],media['size'],entry['body'],on_created=created)
+            except social_posts.InstagramUploadUnknown as exc:note=str(exc)
+            except ValueError as exc:
+                with database() as db:finish_publication(db,entry['id'],'Yayın hatası',str(exc))
+                return
+            with database() as db:finish_publication(db,entry['id'],'Platform işliyor',note)
+            return
     else:
         if media['url'] or not media['name'].lower().endswith('.mp4'):
             raise ValueError('Onaylanan MP4 dosyası bulunamadı.')
@@ -2492,6 +2505,10 @@ def check_social_publication(entry):
     if mode == social_posts.INSTAGRAM:
         def before_publish():
             with database() as db:
+                # Recheck after the network status read, immediately before publication.
+                episode_package.require_publication(db,asset_root(),entry)
+                linked=db.execute('SELECT company_job,company_version FROM company_publications WHERE publication=?',(entry['id'],)).fetchone()
+                if linked:project_center.verify_bundle(db,asset_root(),linked['company_job'],linked['company_version'],True)
                 changed = db.execute(
                     "UPDATE publication SET status='Gönderiliyor' "
                     "WHERE id=? AND status='Durum sorgulanıyor'", (entry['id'],)).rowcount

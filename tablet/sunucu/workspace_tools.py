@@ -473,8 +473,8 @@ def save_publication(db, data, x_account, youtube_account=None, social_accounts=
         if platform != expected or not connected or connected['id'] != account:
             raise ValueError('Önce hedef ' + expected + ' hesabını doğrula.')
         if mode == 'instagram_reel':
-            if not media or not media['url'] or not media['url'].startswith('https://'):
-                raise ValueError('Eserde kayıtlı, Meta’nın erişebileceği doğrudan HTTPS video bağlantısını seç.')
+            if not media or (media['url'] and not media['url'].startswith('https://')) or (not media['url'] and not media['name'].lower().endswith('.mp4')):
+                raise ValueError('Instagram için bu eserin yerel MP4 dosyasını veya onaylanan doğrudan HTTPS video bağlantısını seç.')
             if len(body) > 2200:
                 raise ValueError('Instagram açıklaması en fazla 2200 karakter olabilir.')
         elif not media or media['url'] or not media['name'].lower().endswith('.mp4'):
@@ -576,7 +576,7 @@ def publication_action(db, data, connected_account=None):
     if action == 'cancel':
         return db.execute("""UPDATE publication SET status='İptal edildi' WHERE id=?
                             AND (status IN ('Onay bekliyor','Planlandı','Elle yayın bekliyor','Bağlantı bekliyor','Yeniden sırada')
-                                 OR (mode='instagram_reel' AND status='Platform işliyor'))""", (publication,)).rowcount
+                                 OR (mode='instagram_reel' AND status IN ('Platform işliyor','Durum sorgulanıyor')))""", (publication,)).rowcount
     if action == 'reconcile':
         entry = db.execute('SELECT platform,mode,status FROM publication WHERE id=?', (publication,)).fetchone()
         if not entry or entry['status'] not in ('Teslim durumu belirsiz', 'YouTube yüklemesi doğrulanmadı') or data.get('confirmed') is not True:

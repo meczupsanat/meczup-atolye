@@ -188,3 +188,6 @@ Tek bölüm kararında isteğe bağlı, bütün dil izlerinden sonra kamuya açm
 
 ### 22 Kasım · GEL-023 eşzamanlı toplu kabul ve yayın zamanı
 Karar ortasında okuma ve son adım hatasında geri alma gerçek HTTP testleri eklendi; tarayıcı tam kabul yanıtını doğrular. YouTube erken kamuya yayın engeli sınandı. Ticari etkisi yok.
+
+### 22 Kasım · GEL-023 Instagram yerel aktarımı
+Kişisel profesyonel Instagram/Facebook Sayfası bağlantısından yerel MP4 aktarımı, kayıp yanıt ve son yayın öncesi kaynak/iptal kontrolü eklendi. Ticari ürün kodu yok. TikTok'un denetlenmiş istemci koşulu kişisel kapsamın tamamlanmış özelliği gibi sunulmadı; ticari ürün kararı verilmedi.
