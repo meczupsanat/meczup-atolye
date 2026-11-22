@@ -38,7 +38,17 @@
     "user_device_acceptance": {
       "installed_and_opened": false,
       "full_functional_acceptance": false
-    }
+    },
+    "user_reported_issues": [
+      {
+        "record": "docs/gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md",
+        "item": "GEL-023-08",
+        "reported_at": "2026-11-22",
+        "issue": "Agent chat opens an empty window with item is not defined; persistent multi-chat UI requested",
+        "version_confirmed_from_screenshot": false,
+        "status": "open_reported_issue_not_fixed"
+      }
+    ]
   },
   "pointers": {
     "vision": "docs/PROJE_PUSULASI.md",
@@ -95,12 +105,12 @@
     "gel019_release_candidate": "docs/surumler/0.80-test.1.md",
     "latest_comprehensive_audit": "docs/incelemeler/2026-11-21-kapsamli-proje-incelemesi.md",
     "audit_development": "docs/gelistirmeler/GEL-021-kapsamli-inceleme-ve-meczup-akisi.md",
-    "active_development": "docs/gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md",
+    "active_development": "docs/gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md",
     "personal_coverage": "docs/gelistirmeler/GEL-022-kapsam-esleme.md",
     "publication_lifecycle_gaps": "docs/gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md",
     "global_multilingual_publication": "docs/gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md"
   },
-  "next_action": "GEL-023 kapsamında çok dilli Eşik üretim/denetim/yayın/tanıtım döngüsünü kodla. Altyazı öncelikli; en az iki dilde metin ve uygun platformda dublaj seçeneği. Gerçek hesap, dil kalitesi ve cihaz kabulü açık.",
+  "next_action": "Önce GEL-023-08 doğrudan ajan sohbet hatasını ve çoklu sohbet kullanımını düzelt. GEL-023-10 önerilerindeki yetenek provası ve yaratıcı kararlarla çok dilli bölüm üretim/yayın döngüsünü geliştir. Gerçek cihaz/eser/hesap kabulü açık.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,
