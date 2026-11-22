@@ -20,11 +20,11 @@
       "stored_in_repository": false
     },
     "tests": {
-      "python": "540/540 PASS source 3706658e858e7f80498d47ec78e1cacc9a05855c; subsequent recovery/provenance hardening awaits full CI",
-      "browser": "17/17 Chromium PASS same source; new eighteenth same-video recovery scenario awaits CI",
+      "python": "549/549 PASS source eb85825db6c86885bd4c06de49f520820dca89e7",
+      "browser": "18/18 Chromium PASS same source; prior measurement-card timeout not reproduced, diagnostics retained",
       "android_release": "not_built",
       "physical_and_creative": "not_run",
-      "source_validation": "https://github.com/meczupsanat/meczup-atolye/actions/runs/45054583135",
+      "source_validation": "https://github.com/meczupsanat/meczup-atolye/actions/runs/45056162586",
       "legacy_064_migration": "PASS actual 0.64 source and synthetic data, same source SHA and CI run"
     },
     "user_device_acceptance": {
@@ -32,7 +32,7 @@
       "full_functional_acceptance": false
     },
     "draft_pr": 46,
-    "last_verified_source_commit": "3706658e858e7f80498d47ec78e1cacc9a05855c"
+    "last_verified_source_commit": "eb85825db6c86885bd4c06de49f520820dca89e7"
   },
   "pointers": {
     "vision": "docs/PROJE_PUSULASI.md",
@@ -95,7 +95,7 @@
     "global_multilingual_publication": "docs/gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md",
     "gel023_current_checkpoint": "docs/gelistirmeler/GEL-023-DURUM.md"
   },
-  "next_action": "GEL-023-DURUM.md ve PR #46 başını oku. Yayın ölçümü 540 Python/17 Chromium geçti; aynı-video YouTube kurtarma ve ölçüm kanıtı sertleştirmesinin yeni tam CI sonucunu doğrula. Sonraki kod işi uzun metnin sözlük/zamanlama koruyan parçalı çevirisi ve sınırlı düzeltme. Diğer platform ölçümleri, organik kampanya/topluluk/reklam, sağlayıcı/cihaz/yaratıcı kabul açık. Yeni APK/imza veya main birleştirmesi yok.",
+  "next_action": "GEL-023-DURUM.md ve PR #46 başını oku. Son kod eb85825: 549 Python/18 Chromium ve 0.64 örnek geçişi geçti. Önceki ölçüm kartı zaman aşımı son koşuda tekrarlanmadı; ayrıntılı tanı korunur, kök neden çözülmüş sayılmaz. Sonraki kod işi uzun metnin sözlük/zamanlama koruyan parçalı çevirisi ve sınırlı düzeltme. Diğer platform ölçümleri, organik kampanya/topluluk/reklam, sağlayıcı/cihaz/yaratıcı kabul açık. Yeni APK/imza ve main birleştirmesi yok.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,
