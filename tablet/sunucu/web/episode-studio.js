@@ -19,7 +19,7 @@ function episodeStudio(work, hub, state, refresh, episodeStatus) {
   }
   const editor=projectChoice([['plan','Kaynak ve dil planı'],['metadata','Başlık ve açıklama'],['subtitle','Altyazı dosyası'],
     ['social','Sosyal medya metni'],['translation','Çeviri metni'],['dub','Dublaj dosyası'],['cut','Platform kesiti'],
-    ['thumbnail','Kapak'],['promotion','Tanıtım planı'],['glossary','Eser adı ve terim eşlemesi'],['translate','Uzun metin ve altyazı çevirisi'],['workflow','Odalar birlikte hazırlasın'],['review','Çıktıları incele'],['media','Gerçek kare ve sesle uzman incelemesi'],['package','Bölüm paketi'],['release','Bölümün yayın kararı'],['diagnostics','Tanı ve geçici alan']],'Bir işlem seç');
+    ['thumbnail','Kapak'],['promotion','Tanıtım planı'],['campaign','Bölüm olaylarından organik hazırlık'],['glossary','Eser adı ve terim eşlemesi'],['translate','Uzun metin ve altyazı çevirisi'],['workflow','Odalar birlikte hazırlasın'],['review','Çıktıları incele'],['media','Gerçek kare ve sesle uzman incelemesi'],['package','Bölüm paketi'],['release','Bölümün yayın kararı'],['diagnostics','Tanı ve geçici alan']],'Bir işlem seç');
   section.append(studioField('Bölümde düzenlenecek alan',editor));
   const body=element('div');section.append(body);
   let mediaURLs=[];
@@ -126,6 +126,9 @@ function episodeStudio(work, hub, state, refresh, episodeStatus) {
       }).catch(error=>{body.replaceChildren(element('p',error.message,'studio-error'));});return;
     }
     if(!contract){body.append(element('p','Önce kaynak ve dil planını kaydet.'));return;}
+    if(kind==='campaign'){
+      const connected=element('div');body.append(connected);episodePromotionPane(work,connected);return;
+    }
     if(kind==='translate'){
       const connected=element('div');body.append(connected);episodeTranslationPane(work,contract,connected);return;
     }
@@ -437,4 +440,41 @@ function episodeTranslationPane(work,contract,container){
     render(initial.items);
     const poll=async()=>{if(!container.isConnected)return;try{await updateRuns();}catch(error){if(container.isConnected)notify(error.message,true);}if(container.isConnected)setTimeout(poll,2000);};setTimeout(poll,2000);
   }).catch(error=>{if(container.isConnected)container.append(element('p',error.message,'studio-error'));});
+}
+
+
+// Event handoffs share the normal work editor and existing campaign/job ledgers.
+function episodePromotionPane(work,container){
+ const call=(action,values)=>api('/api/bolum-tanitim-islem',{work:work.id,action,request_id:newRequestId(),...values});
+ container.append(element('p','Kayıtlı bölüm kararından yerel organik plan, doğrulanmış YouTube kamuya yayını sonrası sosyal hazırlık ve ölçüm sonrası pazarlama değerlendirmesi oluşur. Mevcut oda dosyaları insan incelemesine gelir. Paylaşım, model çağrısı, reklam harcaması veya yorum gönderimi başlatılmaz.'));
+ Promise.all([api(queryPath('/api/bolum-yayin',{work:work.id,state_only:1})),api(queryPath('/api/bolum-tanitim',{work:work.id}))]).then(([releases,initial])=>{
+  if(!container.isConnected)return;
+  const release=projectChoice(releases.items.map(row=>[row.id,'Yayın kararı · '+row.id.slice(0,8)]));
+  const days=studioControl('input',{type:'number',min:1,max:90,value:'30'});const shown=element('div');let epoch=0;
+  container.append(studioField('Organik hazırlığın yayın kararı',release),studioField('Yerel olay takibi süresi (gün)',days));
+  for(const node of [release,days])for(const event of ['input','change'])node.addEventListener(event,()=>{epoch++;shown.replaceChildren();});
+  container.append(studioButton('Yerel tanıtım kapsamını gör',async()=>{
+   const ticket=++epoch;const preview=await call('preview',{release:release.value,days:Number(days.value)});
+   if(ticket!==epoch||!shown.isConnected)return;
+   shown.replaceChildren(element('p',preview.notice),element('p','Diller: '+preview.languages.join(' · ')+' · en çok '+preview.maximum_jobs+' mevcut oda işi · '+new Date(preview.expires).toLocaleString()+' sonuna kadar'));
+   shown.append(studioButton('Bu yerel olay hazırlığını başlat',async()=>{
+    if(ticket!==epoch)throw new Error('Olay kapsamı değişti. Yeniden önizle.');
+    await call('approve',{preview:preview.id,approval:preview.approval,confirmed:true});shown.replaceChildren(element('p','Sınırlı yerel organik hazırlık kaydedildi. Mevcut odalar ve kampanya defteri kullanılır.'));await update();
+   }));
+  }),shown);
+  const records=element('div');container.append(records);let signature='',version=0;
+  const render=items=>{
+   const next=JSON.stringify(items);if(next===signature)return;signature=next;
+   const opened=new Set([...records.querySelectorAll('[data-promotion-scope][open]')].map(node=>node.dataset.promotionScope));records.replaceChildren();
+   for(const row of items){const card=companyDetails('Organik hazırlık · '+row.state);card.dataset.promotionScope=row.id;card.open=opened.has(row.id);
+    card.append(element('p','Mevcut kampanya · '+row.campaign));if(row.error)card.append(element('p',row.error,'studio-error'));
+    for(const event of row.events)card.append(element('p',event.event.split(':')[0]+' · '+event.state+' · iş '+event.job));
+    if(row.state==='active')card.append(studioButton('Yeni yerel tanıtım işlerini durdur',async()=>{await call('cancel',{scope:row.id,confirmed:true});signature='';await update();}));
+    records.append(card);
+   }
+  };
+  async function update(){const ticket=++version;const state=await api(queryPath('/api/bolum-tanitim',{work:work.id}));if(records.isConnected&&ticket===version)render(state.items);}
+  render(initial.items);
+  const poll=async()=>{if(!records.isConnected)return;try{await update();}catch(error){if(records.isConnected)notify(error.message,true);}if(records.isConnected)setTimeout(poll,2000);};setTimeout(poll,2000);
+ }).catch(error=>{if(container.isConnected)container.append(element('p',error.message,'studio-error'));});
 }

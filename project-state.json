@@ -20,11 +20,11 @@
       "stored_in_repository": false
     },
     "tests": {
-      "python": "549/549 PASS source eb85825db6c86885bd4c06de49f520820dca89e7",
-      "browser": "18/18 Chromium PASS same source; prior measurement-card timeout not reproduced, diagnostics retained",
+      "python": "568/568 PASS source 668e388c267b9c1d1527e6bcb8e787174294d5f8",
+      "browser": "19/19 Chromium PASS; all asynchronous API waits actually await their result",
       "android_release": "not_built",
       "physical_and_creative": "not_run",
-      "source_validation": "https://github.com/meczupsanat/meczup-atolye/actions/runs/45056162586",
+      "source_validation": "https://github.com/meczupsanat/meczup-atolye/actions/runs/45082285963",
       "legacy_064_migration": "PASS actual 0.64 source and synthetic data, same source SHA and CI run"
     },
     "user_device_acceptance": {
@@ -32,7 +32,7 @@
       "full_functional_acceptance": false
     },
     "draft_pr": 46,
-    "last_verified_source_commit": "eb85825db6c86885bd4c06de49f520820dca89e7"
+    "last_verified_source_commit": "668e388c267b9c1d1527e6bcb8e787174294d5f8"
   },
   "pointers": {
     "vision": "docs/PROJE_PUSULASI.md",
@@ -95,7 +95,7 @@
     "global_multilingual_publication": "docs/gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md",
     "gel023_current_checkpoint": "docs/gelistirmeler/GEL-023-DURUM.md"
   },
-  "next_action": "GEL-023-DURUM.md ve PR #46 başını oku. Son kaynağın asenkron tarayıcı beklemesi düzeltmesini tam CI ile doğrula: beş senaryoda 11 API beklemesi gerçek true sonucunu bekler. 55cde3b kaynağında 568 Python geçti; dar ekran ve açık ölçüm kartı doğrulandı, çeviri senaryosu test beklemesi yüzünden erken dönüyordu. Sonra organik tanıtımı gerçek bölüm/yayın olaylarına bağla. Diğer kişisel açıklar kısa kayıtta; ticari kapsam yok. APK/imza, canlı hesap ve gerçek cihaz/yaratıcı kabul yapılmadı.",
+  "next_action": "Son doğrulanan kaynak 668e388c: 568 Python ve 19 Chromium geçti. Yeni organik tanıtım olayı bağlantısı kodlandı; mevcut kampanya/oda teslimleri, yalnız kanıtlı YouTube public olayı, aynı ölçüm dosyaları, süre/iptal/yedek sınırları. Yeni kaynağın 20 Chromium dahil tam CI sonucunu doğrula. Sonraki açıklar GEL-023-DURUM.md içinde. Yeni Android/APK/imza veya canlı/gerçek cihaz/yaratıcı kabul yok; Ticari Atölye kapsam dışı.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,
