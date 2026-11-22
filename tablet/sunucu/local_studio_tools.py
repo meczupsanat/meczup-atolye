@@ -211,6 +211,7 @@ def book(db,root,work,args,room,agent):
 def execute(db,root,work,tool,args,*,room='Tasarı',agent='Araştırmacı'):
     studio.scope(db,{'work':work,'room':room,'agent':agent})
     if tool not in NAMES or not isinstance(args,dict):raise ValueError('Kayıtlı bir yerel araç seç.')
+    project_center.require_preferences(db,work,args.get('_creative_preferences'))
     if tool in ('model_draft','agent_plan'):raise ValueError('Model aracı yalnız onaylı çalışma yürütücüsünden çağrılabilir.')
     if tool=='inventory':
         rows=[dict(r) for r in db.execute('SELECT id,name,size,url FROM assets WHERE work=? ORDER BY created',(work,))]

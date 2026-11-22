@@ -505,10 +505,14 @@ class RemoteExecutorTests(unittest.TestCase):
     def req(self,token,data):
         with atolye.database() as db:return remote_tools.request(db,atolye.asset_root(),token,data)
     def test_scoped_pc_execution_returns_actual_file_pending_only(self):
+        for note in ('İlk tercih.','İkinci tercih: sakin vokal, aynı master.'):
+            self.api('/api/proje-islem',{'work':self.work,'action':'profile','request_id':identity(),'preferences':note})
         asset,run,grant=self.start_remote()
         spec=importlib.util.spec_from_file_location('remote_fixture',Path(__file__).parents[1]/'uzak_arac.py');module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
         result=module.execute('https://fixture.invalid',grant['token'],requester=lambda d:self.req(grant['token'],d))
         self.assertTrue(result['completed']);self.assertEqual(result['result']['execution'],'remote_untrusted')
+        self.assertEqual(result['result']['creative_preferences']['version'],2)
+        self.assertEqual(result['result']['creative_preferences']['preferences'],'İkinci tercih: sakin vokal, aynı master.')
         self.assertIn('source_sha256',json.loads((atolye.asset_root()/result['result']['outputs'][0]['asset']).read_text()))
         self.assertEqual(self.cycle()['kind'],'delivered')
         with atolye.database() as db:self.assertEqual(db.execute('SELECT state FROM company_jobs').fetchone()[0],'Onay bekliyor')

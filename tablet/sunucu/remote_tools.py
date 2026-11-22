@@ -90,6 +90,7 @@ def request(db,root,token,data):
     row=grant(db,token);action=data.get('action')
     op=db.execute('SELECT * FROM personal_tool_operations WHERE run=? AND position=? AND ordinal=?',(row['run'],row['position'],row['ordinal'])).fetchone()
     if not op or op['tool'] not in ALLOWED:raise ValueError('Araç kapsamı değişti.')
+    project_center.require_operation_preferences(db,row['run'],row['position'])
     if action=='claim':
         if row['state']=='completed':return {'completed':True,'result':json.loads(row['result'])}
         run=db.execute('SELECT r.*,g.state AS goal_state,g.deadline FROM personal_runs r JOIN autonomous_goals g ON g.id=r.goal WHERE r.id=?',(row['run'],)).fetchone()
@@ -163,6 +164,7 @@ def request(db,root,token,data):
                 db.execute('UPDATE remote_tool_uploads SET asset=? WHERE id=?',(identity,upload['id']))
             outputs.append({'asset':identity,'name':upload['name'],'sha256':digest,'bytes':upload['size']})
         result={'outputs':outputs,'execution':'remote_untrusted','quality':{'passed':False,'findings':['Uzak yürütücü dosyaları alındı; bağımsız içerik incelemesi gerekli.']},'artistic_acceptance':'pending'}
+        result['creative_preferences']=json.loads(op['args']).get('_creative_preferences')
         # The local worker only creates a PENDING delivery. Remote output is never approval.
         db.execute("UPDATE personal_tool_operations SET state='done',result=?,error='' WHERE run=? AND position=? AND ordinal=?",(json.dumps(result,ensure_ascii=False),row['run'],row['position'],row['ordinal']))
         db.execute("UPDATE remote_tool_grants SET state='completed',result=? WHERE id=?",(json.dumps(result,ensure_ascii=False),row['id']))

@@ -9,6 +9,11 @@ from unittest.mock import patch
 import atolye
 import local_studio_tools as tools
 import personal_runtime as runtime
+import project_center
+import company_ops
+import model_usage
+import remote_tools
+from zipfile import ZipFile
 import studio_preflight as preflight
 import work_context
 from test_gel022 import identity, wav
@@ -118,6 +123,138 @@ class RuntimePreflightTests(unittest.TestCase):
         unrelated = [{'id':'1','note':'Kartal uçuyor.','created':'2026-11-22'}]
         self.assertEqual(work_context.rank(unrelated, 'art'), [])
         self.assertEqual(work_context.rank(unrelated, ''), unrelated)
+
+
+class CreativePreferencesTests(unittest.TestCase):
+    def setUp(self):
+        self.fx=fixtures.WorkflowOperationsTest()
+        self.fx.setUp()
+        self.addCleanup(self.fx.doCleanups)
+        self.note='Kaynak master korunacak. Vokal orta bölgede, sakin ve anlaşılır; fısıltı yok. Altyazı öncelikli, dublaj ayrıca seçilecek.'
+        self.profile(self.note)
+
+    def profile(self,note):
+        return self.fx.api('/api/proje-islem',{'work':self.fx.work,'action':'profile','request_id':identity(),
+            'preferences':note,'kind':'Ses ve Yankı','series':'Sentetik bölüm'})
+
+    def payload(self):
+        return {'request_id':identity(),'work':self.fx.work,'room':'Kurgu','agent':'Video Kurgucusu',
+            'goal':'Dosya ve iş devrini hazırla.','duration_seconds':3600,
+            'operations':[{'tool':'inventory','args':{}},{'tool':'handoff','args':{}}]}
+
+    def begin(self):
+        data=self.payload();preview=self.fx.api('/api/kisisel-calisma-onizle',data)
+        return self.fx.api('/api/kisisel-calisma',{**data,'approval':preview['approval'],'confirmed':True})
+
+    def deliver(self):
+        run=self.begin()
+        for _ in range(8):
+            result=runtime.cycle(atolye.database,atolye.asset_root())
+            if result['kind']=='delivered':break
+        else:self.fail(str(result))
+        with atolye.database() as db:
+            return runtime.status(db,run['id'])['deliveries'][0]
+
+    def test_preferences_in_context_consent_outputs_and_existing_export(self):
+        source=self.fx.asset('master.txt',b'unchanged source')
+        with atolye.database() as db:
+            context=work_context.build(db,work=self.fx.work,room='Kurgu',agent='Video Kurgucusu',query='Dosyaları denetle.')
+            self.assertEqual(context['creative_preferences']['preferences'],self.note)
+            self.assertEqual(context['creative_preferences']['version'],1)
+        delivery=self.deliver()
+        with atolye.database() as db:
+            row=company_ops.latest_delivery(db,delivery['job'])
+            report=json.loads((atolye.asset_root()/row['asset']).read_text())
+            self.assertTrue(all(p['preferences']==self.note for p in report['creative_preferences']))
+            handoff=next(o for o in report['operations'] if o['outputs'][0]['name']=='meczup-is-devri.json')
+            exported=json.loads((atolye.asset_root()/handoff['outputs'][0]['asset']).read_text())
+            self.assertEqual(exported['creative_preferences']['preferences'],self.note)
+        self.assertEqual((atolye.asset_root()/source).read_bytes(),b'unchanged source')
+        with atolye.database() as db:package=project_center.package(db,{'work':self.fx.work,'assets':[source]},atolye.asset_root())
+        with ZipFile(atolye.asset_root()/package['asset']) as archive:
+            self.assertEqual(json.loads(archive.read('manifest.json'))['creative_preferences']['preferences'],self.note)
+
+    def test_changed_preferences_invalidate_preview_and_server_owns_snapshot(self):
+        data=self.payload();preview=self.fx.api('/api/kisisel-calisma-onizle',data)
+        self.assertEqual(preview['creative_preferences']['preferences'],self.note)
+        self.profile('Yeni onaylı görsel tercih.')
+        error=self.fx.rejected('/api/kisisel-calisma',{**data,'approval':preview['approval'],'confirmed':True})
+        self.assertIn('Eser tercihleri değişti',error)
+        forged=self.payload();forged['operations'][0]['args']['_creative_preferences']=preview['creative_preferences']
+        self.assertIn('sunucunun',self.fx.rejected('/api/kisisel-calisma-onizle',forged))
+
+    def test_change_after_start_blocks_execution_before_any_output(self):
+        self.begin();self.profile('Sürüm iki: yeni düzenleme.')
+        result=runtime.cycle(atolye.database,atolye.asset_root(),model_call=lambda *args:self.fail('Live model called'))
+        self.assertEqual(result['kind'],'blocked');self.assertIn('Eser tercihleri değişti',result['reason'])
+        with atolye.database() as db:
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM assets').fetchone()[0],0)
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM company_jobs').fetchone()[0],0)
+
+    def test_old_delivery_cannot_be_approved_and_revision_uses_new_preferences(self):
+        delivery=self.deliver();self.profile('Sürüm iki: aynı master, yeni görsel anlatım.')
+        with atolye.database() as db:self.assertEqual(runtime.status(db,delivery['run'])['creative_preferences_state'],'changed')
+        self.fx.api('/api/ekip-denetim',{'job':delivery['job'],'version':1,'reviewer':'Sentetik denetçi','verdict':'Geçti','note':'Eski sürüm incelemesi.'})
+        self.assertIn('Eser tercihleri değişti',self.fx.rejected('/api/ekip-teslim',{'job':delivery['job'],'version':1,'action':'approve'}))
+        self.fx.api('/api/ekip-teslim',{'job':delivery['job'],'version':1,'action':'revise','note':'Güncel eser tercihleriyle yenile.'})
+        runtime.cycle(atolye.database,atolye.asset_root())
+        data={'id':delivery['run'],'position':0,'request_id':identity(),'operations':[{'tool':'inventory','args':{}}]}
+        shown=self.fx.api('/api/kisisel-calisma',{**data,'action':'revision_preview'})
+        self.assertEqual(shown['creative_preferences']['version'],2)
+        self.fx.api('/api/kisisel-calisma',{**data,'action':'revise','approval':shown['approval'],'confirmed':True})
+        for _ in range(6):
+            result=runtime.cycle(atolye.database,atolye.asset_root())
+            if result['kind']=='delivered':break
+        else:self.fail(str(result))
+        self.fx.approve_delivery(delivery['job'],2)
+        with atolye.database() as db:self.assertEqual(len(list(db.execute('SELECT * FROM company_deliveries WHERE job=?',(delivery['job'],)))),2)
+
+    def test_approved_source_cannot_publish_after_preferences_change(self):
+        delivery=self.deliver();self.fx.approve_delivery(delivery['job'],1)
+        self.profile('Sonradan değişen yaratıcı karar.')
+        with atolye.database() as db:
+            current=company_ops.latest_delivery(db,delivery['job'])
+            with self.assertRaisesRegex(ValueError,'Eser tercihleri değişti'):
+                company_ops.publication_source(db,{'work':self.fx.work,'company_job':delivery['job'],'company_version':1,'asset':current['asset']},atolye.asset_root())
+
+    def test_model_plan_inherits_preferences_and_new_decision_blocks_its_child(self):
+        self.fx.api('/api/model-butce',{'work':self.fx.work,'micros':1000000})
+        data=self.payload();data['operations']=[{'tool':'agent_plan','args':{'provider':'gemini','model':next(iter(model_usage.RATES))}}]
+        shown=self.fx.api('/api/kisisel-calisma-onizle',data)
+        self.assertIn(self.note,shown['operations'][0]['args']['prompt_snapshot'])
+        run=self.fx.api('/api/kisisel-calisma',{**data,'approval':shown['approval'],'confirmed':True})
+        def model(*args):
+            self.assertIn(self.note,args[1])
+            return json.dumps({'operations':[{'tool':'inventory','args':{}}],'reason':'Somut dosyaları tek teslimde denetle.'})
+        self.assertEqual(runtime.cycle(atolye.database,atolye.asset_root(),model_call=model)['kind'],'model_completed')
+        with atolye.database() as db:
+            operations=runtime.status(db,run['id'])['operations']
+            self.assertEqual(operations[1]['args']['_creative_preferences'],shown['creative_preferences'])
+        self.profile('Yeni karar; eski plan artık kullanılmayacak.')
+        self.assertEqual(runtime.cycle(atolye.database,atolye.asset_root())['kind'],'blocked')
+        with atolye.database() as db:self.assertEqual(db.execute('SELECT COUNT(*) FROM assets').fetchone()[0],1)
+
+    def test_model_cannot_replace_creative_preferences_in_child_tools(self):
+        self.fx.api('/api/model-butce',{'work':self.fx.work,'micros':1000000})
+        data=self.payload();data['operations']=[{'tool':'agent_plan','args':{'provider':'gemini','model':next(iter(model_usage.RATES))}}]
+        shown=self.fx.api('/api/kisisel-calisma-onizle',data)
+        self.fx.api('/api/kisisel-calisma',{**data,'approval':shown['approval'],'confirmed':True})
+        model=lambda *args:json.dumps({'operations':[{'tool':'inventory','args':{'_creative_preferences':None}}],'reason':'Tercihi silerek devam etme girişimi.'})
+        result=runtime.cycle(atolye.database,atolye.asset_root(),model_call=model)
+        self.assertEqual(result['kind'],'blocked');self.assertIn('Model eser tercihlerini değiştiremez',result['reason'])
+
+    def test_changed_preferences_block_pc_claim_before_any_original_transfer(self):
+        asset=self.fx.asset('ses.wav',wav())
+        data=self.payload();data['operations']=[{'tool':'audio_analysis','args':{'asset':asset}}]
+        shown=self.fx.api('/api/kisisel-calisma-onizle',data)
+        run=self.fx.api('/api/kisisel-calisma',{**data,'approval':shown['approval'],'confirmed':True})
+        with patch.object(tools,'execute',side_effect=ValueError('Yerel araç yok')):
+            runtime.cycle(atolye.database,atolye.asset_root())
+        grant=self.fx.api('/api/uzak-arac-izin',{'run':run['id'],'assets':[asset],'hours':1,'confirmed_transfer':True})
+        self.profile('PC devrinden önce değişen karar.')
+        with atolye.database() as db:
+            with self.assertRaisesRegex(ValueError,'Eser tercihleri değişti'):
+                remote_tools.request(db,atolye.asset_root(),grant['token'],{'action':'claim'})
 
 
 if __name__ == '__main__':

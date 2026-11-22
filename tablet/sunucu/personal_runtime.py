@@ -114,12 +114,14 @@ def prepare(db,data,root):
     raw=data.get('operations')
     if not isinstance(raw,list) or not 1<=len(raw)<=20:raise ValueError('Çalışma için 1–20 araç adımı seç.')
     operations=[]
+    creative=project_center.creative_preferences(db,work)
     for index,op in enumerate(raw):
         if not isinstance(op,dict) or op.get('tool') not in tools.NAMES or not isinstance(op.get('args',{}),dict):
             raise ValueError('Geçersiz yerel araç adımı.')
         position=op.get('position',0)
         if type(position) is not int or not 0<=position<20:raise ValueError('Hedef adımı geçersiz.')
         args=json.loads(json.dumps(op.get('args',{})))
+        if '_creative_preferences' in args:raise ValueError('Eser tercihleri sunucunun güncel kaydından alınır.')
         if op['tool'] in MODEL_TOOLS:
             target=next((s for s in steps.list_steps(db,goal_id) if s['position']==position),None) if goal_id else None
             args=model_context(db,work,target['room'] if target else room,target['agent'] if target else agent,title,op['tool'],args)
@@ -138,6 +140,7 @@ def prepare(db,data,root):
             ids=args.get('assets')
             if not isinstance(ids,list) or not 1<=len(ids)<=30 or len(set(ids))!=len(ids):raise ValueError('Paket için 1–30 tekil dosya seç.')
             args['asset_versions']=[{'asset':i,'sha256':project_center.asset(db,root,work,i)['sha256']} for i in ids]
+        args['_creative_preferences']=creative
         operations.append({'position':position,'ordinal':index,'tool':op['tool'],'args':args})
     if goal_id:
         planned={s['position']:s for s in steps.list_steps(db,goal_id)}
@@ -145,6 +148,7 @@ def prepare(db,data,root):
     elif any(op['position']!=0 for op in operations):raise ValueError('Yeni tek hedef için araç adımı sıfır olmalı.')
     client_digest=hashlib.sha256(json.dumps({k:v for k,v in data.items() if k not in ('approval','confirmed')},sort_keys=True,ensure_ascii=False).encode()).hexdigest()
     return {'request_id':request,'work':work,'goal_id':goal_id,'goal':title,'client_digest':client_digest,
+            'creative_preferences':creative,
             'room':room,'agent':agent,'duration_seconds':duration,'operations':operations,
             'authority':'selected_tools_and_explicit_public_urls_only',
             'maximum_model_micros':sum(op['args'].get('maximum_micros',0) for op in operations),
@@ -215,6 +219,9 @@ def status(db,identity):
     result['operations']=[{**dict(r),'args':json.loads(r['args']),
         'result':json.loads(r['result']) if r['result'] else None}
         for r in db.execute('SELECT * FROM personal_tool_operations WHERE run=? ORDER BY position,ordinal',(identity,))]
+    pinned=[op['args']['_creative_preferences'] for op in result['operations'] if op['args'].get('_creative_preferences') is not None]
+    current_preferences=project_center.creative_preferences(db,row['work'])
+    result['creative_preferences_state']='changed' if any(value!=current_preferences for value in pinned) else 'current' if pinned else 'legacy_unpinned'
     result['deliveries']=[dict(r) for r in db.execute('SELECT * FROM personal_stage_deliveries WHERE run=? ORDER BY position',(identity,))]
     result['revisions']=[{k:r[k] for k in ('request_id','position','created')} for r in db.execute('SELECT * FROM personal_revision_history WHERE run=? ORDER BY created',(identity,))]
     result['cost']=goal_cost(db,row['goal'])
@@ -264,11 +271,15 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
                     (renewed,studio.stamp(),identity,worker))
     heartbeat_thread=threading.Thread(target=heartbeat,daemon=True);heartbeat_thread.start()
     selected_job=[None]
+    selected_position=[None]
     def active():
         if stop is not None and stop.is_set():return False
         with database() as db:
             r=db.execute('SELECT r.owner,g.state,g.deadline,g.permissions FROM personal_runs r JOIN autonomous_goals g ON g.id=r.goal WHERE r.id=?',(identity,)).fetchone()
             if not (r and r[0]==worker and r[1]=='running' and r[2]>studio.stamp() and 'local_draft' in json.loads(r[3])):return False
+            if selected_position[0] is not None:
+                try:project_center.require_operation_preferences(db,identity,selected_position[0])
+                except ValueError:return False
             if selected_job[0]:
                 job=db.execute('SELECT * FROM company_jobs WHERE id=?',(selected_job[0],)).fetchone()
                 if not job or job['state'] not in ('Açık','Düzeltme istendi'):return False
@@ -282,12 +293,16 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
                 integrated_production.sync(db,run['goal'],root)
             action=steps.next_action(db,run['goal'])
             if action['kind']=='ready_to_complete':
+                project_center.require_operation_preferences(db,identity)
                 contract=goals.get(db,run['goal'])
                 proof=['Araç çıktıları ve insan onaylı teslimler doğrulandı · '+str(i+1) for i in range(len(contract['acceptance']))]
                 goals.transition(db,run['goal'],'complete',evidence=proof)
                 db.execute("UPDATE personal_runs SET state='completed' WHERE id=?",(identity,))
                 return {'kind':'completed','run':identity}
             position=action.get('position')
+            if type(position) is int:
+                selected_position[0]=position
+                project_center.require_operation_preferences(db,identity,position)
             if action['kind']=='assign_existing_job' and not integrated_production.binding(db,run['goal']):
                 step=next(s for s in steps.list_steps(db,run['goal']) if s['position']==position)
                 job=company_ops.make_job(db,{'work':run['work'],'room':step['room'],'agent':step['agent'],
@@ -328,6 +343,7 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
                     db.execute("UPDATE personal_runs SET state='awaiting_revision',error='Teslim için düzeltme istendi. Yeni kapsamı önizleyip yeniden çalıştır.' WHERE id=?",(identity,))
                     return {'kind':'awaiting_revision','run':identity}
                 report={'goal':run['goal'],'job':job['id'],'operations':[json.loads(r['result']) for r in operations],
+                        'creative_preferences':[json.loads(r['args']).get('_creative_preferences') for r in operations],
                         'artistic_acceptance':'pending','external_actions':False}
                 result=project_center.save_file(db,root,run['work'],'meczup-calisma-sonucu.json',json.dumps(report,ensure_ascii=False,indent=2).encode(),job['room'],job['agent'])
                 current=company_ops.latest_delivery(db,job['id'])
@@ -365,7 +381,8 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
             tools.check_control()
             with database() as db:
                 output=project_center.save_file(db,root,run['work'],'ajan-calisma-taslagi.txt',answer.encode(),room,agent)
-                result={'outputs':[output],'quality':production_quality.text(answer),'model':args['model']}
+                result={'outputs':[output],'quality':production_quality.text(answer),'model':args['model'],
+                        'creative_preferences':args.get('_creative_preferences')}
                 db.execute('UPDATE personal_tool_operations SET result=? WHERE run=? AND position=? AND ordinal=?',(json.dumps(result,ensure_ascii=False),identity,position,operation['ordinal']))
             if not result['quality']['passed']:raise ValueError('Model taslağı kalite kontrolünü geçmedi: '+'; '.join(result['quality']['findings']))
             with database() as db:
@@ -381,6 +398,8 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
                             raise ValueError('Model yetkisiz araç önerdi.')
                         child_args=child.get('args',{})
                         if not isinstance(child_args,dict):raise ValueError('Model araç girdisi geçersiz.')
+                        if '_creative_preferences' in child_args:raise ValueError('Model eser tercihlerini değiştiremez.')
+                        if '_creative_preferences' in args:child_args['_creative_preferences']=args['_creative_preferences']
                         if child['tool']=='read_source' and child_args.get('url') not in args.get('allowed_public_urls',[]):
                             raise ValueError('Model izinli listenin dışında ağ isteği önerdi.')
                         if child['tool']=='handoff' and child_args.get('goal'):
@@ -410,6 +429,7 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
                 if not outputs:raise ValueError('Önceki araç somut dosya üretmedi.')
                 args['asset']=outputs[0]['asset'];args['sha256']=outputs[0]['sha256']
             result=tools.execute(db,root,run['work'],operation['tool'],args,room=room,agent=agent)
+            result['creative_preferences']=args.get('_creative_preferences')
             tools.check_control()
             db.execute("UPDATE personal_tool_operations SET state='done',result=?,error='' WHERE run=? AND position=? AND ordinal=?",(json.dumps(result,ensure_ascii=False),identity,position,operation['ordinal']))
         return {'kind':'tool_completed','run':identity,'tool':operation['tool']}
@@ -502,6 +522,7 @@ def goal_cost(db,goal):
 def validate_frozen(db,payload,root):
     import model_gateway,model_usage
     studio.scope(db,payload)
+    project_center.require_preferences(db,payload['work'],payload.get('creative_preferences'))
     if payload['goal_id']:
         goal=goals.get(db,payload['goal_id'])
         if 'local_draft' not in goal['permissions']:raise ValueError('Hedef yerel üretime izin vermiyor.')

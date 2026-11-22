@@ -16,6 +16,7 @@ def close(*args):raise SystemExit()
 signal.signal(signal.SIGTERM,close)
 try:
  fx.asset('ornek.txt',b'Fixture source. No original artwork.')
+ fx.api('/api/proje-islem',{'work':fx.work,'action':'profile','request_id':'b'*32,'preferences':'Sakin ve anlaşılır vokal; kaynak master korunacak.','kind':'Video','series':'Sentetik bölüm'})
  with atolye.database() as db:
   model_gateway.configure(db,{'provider':'openai','model':'fixture-chat','api_key':'fixture-only','input_rate':1000000,'output_rate':2000000,'max_tokens':100,'price_source':'https://example.org/pricing','checked':workspace_tools.stamp(),'confirmed':True})
   model_usage.save_budget(db,{'work':'','micros':1000000})
@@ -40,6 +41,8 @@ finally:stop.set();thread.join(2);fx.doCleanups()
  await page.getByLabel('Hedef',{exact:true}).fill('Örnek dosyaları denetle ve tek iş devri hazırla.');
  await page.getByLabel('Çalışma',{exact:true}).selectOption('inventory');
  await page.getByRole('button',{name:'Çalışma kapsamını gör',exact:true}).click();
+ await page.getByText('Eser tercihleri · sürüm 1',{exact:true}).click();
+ await page.getByText('Sakin ve anlaşılır vokal; kaynak master korunacak.',{exact:true}).waitFor();
  await page.getByText('İş öncesi kontrol · bilinen eksik yok',{exact:true}).click();
  await page.getByText('Dosya ve kaynak denetimi · Uygulama içi araç. Gerçek çıktı çalışma sırasında denetlenir.',{exact:true}).waitFor();
  let jobs=await page.evaluate(w=>api('/api/ekip?work='+w),info.work);assert.equal(jobs.jobs.length,0);
@@ -63,6 +66,12 @@ finally:stop.set();thread.join(2);fx.doCleanups()
  await page.getByRole('button',{name:'Bu içeriği modele gönder',exact:true}).click();
  await page.getByText('Ücretsiz taklit sağlayıcıyla Meczup sohbet yanıtı.',{exact:true}).waitFor();
  assert.equal((await page.evaluate(w=>api('/api/ekip?work='+w),info.work)).jobs.length,1);
+ await page.evaluate(async work=>{
+   await api('/api/proje-islem',{work,action:'profile',request_id:newRequestId(),preferences:'Güncel görsel tercihi.',kind:'Video',series:'Sentetik bölüm'});
+   const runs=await api(queryPath('/api/kisisel-calisma',{work}));
+   await showPersonalRun(runs.items[0].id,{id:work});
+ },info.work);
+ await page.getByText('Eser tercihleri değişti. Bu çalışma önceki tercihlere bağlı; güncel tercihlerle düzeltme veya yeni çalışma hazırlanmalı.',{exact:true}).waitFor();
  assert.deepEqual(errors,[]);console.log('PASS: simplified daily entry, no work before consent, real bounded worker, single existing job, actual JSON download, pending human review, small/MatePad layouts; no external calls.');
  }finally{await browser?.close();server.kill('SIGTERM');}
 })().catch(e=>{console.error(e);process.exitCode=1;});

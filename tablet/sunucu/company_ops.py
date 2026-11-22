@@ -289,6 +289,7 @@ def delivery_action(db, data, root):
             event_note += ' · ' + studio.field(data, 'note', 3000)
     elif action == 'handoff' and (job['state'] == 'Onaylandı' or (
             job['state']=='Devredildi' and job['room']=='Müzisyen' and data.get('source_clip') is not None and data.get('request_id'))):
+        project_center.verify_bundle(db,root,identity,version)
         if current['asset'] and file_digest(root / current['asset']) != current['digest']:
             raise ValueError('Onaylanan dosyanın içeriği değişmiş. Devir durduruldu.')
         child = make_job(db, {**data, 'work': work}, identity, version)

@@ -98,6 +98,9 @@ def bundle_save(db,data,root):
 
 
 def verify_bundle(db,root,job,version,external=False):
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='personal_stage_deliveries'").fetchone():
+        linked=db.execute('SELECT run,position FROM personal_stage_deliveries WHERE job=? AND version=?',(job,version)).fetchone()
+        if linked:require_operation_preferences(db,linked['run'],linked['position'])
     result=bundle(db,job,version)
     if not result:return None
     for item in result['files']:
@@ -223,6 +226,31 @@ def profile(db,data):
     return {'ok':True}
 
 
+def creative_preferences(db,work):
+    """Existing owner-entered work preferences, with their actual profile version."""
+    studio.work_row(db,work)
+    row=db.execute('SELECT preferences FROM project_profiles WHERE work=?',(work,)).fetchone()
+    version=db.execute('SELECT MAX(version) FROM project_profile_versions WHERE work=?',(work,)).fetchone()[0] or 0
+    value={'work':work,'version':version,'preferences':row[0] if row else ''}
+    return {**value,'sha256':hashlib.sha256(json.dumps(value,ensure_ascii=False,sort_keys=True).encode()).hexdigest()}
+
+
+def require_preferences(db,work,expected):
+    # Older saved operations did not pin preferences. Do not fabricate evidence.
+    if expected is not None and expected!=creative_preferences(db,work):
+        raise ValueError('Eser tercihleri değişti. Eski plan/teslimle devam edilemez; güncel tercihlerle düzeltme veya yeni çalışma hazırla.')
+
+
+def require_operation_preferences(db,run,position=None):
+    row=db.execute('SELECT work FROM personal_runs WHERE id=?',(run,)).fetchone()
+    if not row:raise ValueError('Çalışma bulunamadı.')
+    sql='SELECT args FROM personal_tool_operations WHERE run=?'
+    args=[run]
+    if position is not None:sql+=' AND position=?';args.append(position)
+    for operation in db.execute(sql,args):
+        require_preferences(db,row['work'],json.loads(operation['args']).get('_creative_preferences'))
+
+
 def comment(db,data,root):
     work=studio.field(data,'work',32)
     studio.work_row(db,work)
@@ -309,6 +337,7 @@ def package(db,data,root):
         if attached and not {f['asset'] for f in attached['files']}<=set(ids):raise ValueError('Onaylı teslim paketinin bütün eklerini seç; eksik paket yayın hazırlığına gidemez.')
         pinned={'job':job['id'],'version':version,'asset':current['asset'],'sha256':current['digest']}
     manifest={'schema':1,'kind':'project-package','work_title':project['title'],'work_kind':project['kind'],'metadata':metadata,'delivery':pinned,
+              'creative_preferences':creative_preferences(db,work),
               'files':[{'asset':f['id'],'name':f['name'],'bytes':f['size'],'sha256':f['sha256'],
                         'classification':dict(db.execute('SELECT role,rights,notes FROM file_labels WHERE asset=?',(f['id'],)).fetchone() or {})} for f in files],
               'effect':'Yerel dışa aktarım; yayın veya dış paylaşım kararı değildir.'}

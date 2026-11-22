@@ -122,6 +122,7 @@ async function showProjectCenter(id) {
   if(work.rooms.includes('Redaktör'))panel.append(projectDocuments(work,hub,act,refresh));
   panel.append(projectPackaging(work,hub,act),projectArchive(work,local));
   const profile=companyDetails('Eser, seri ve çalışma tercihleri');
+  profile.append(element('p','Kaynak master, değişmesine izin verilen alanlar, vokal ve görsel kimlik, altyazı/dublaj tercihlerini burada belirtebilirsin. Tercihler yeni çalışma planına ve teslim kanıtına sürümüyle bağlanır. Değişiklik, önceki tercihle üretilen bağlı işi yeniden değerlendirmeyi gerektirir.'));
   projectForm(profile,'Eser bağlamını kaydet',{parent:projectLabel(projectChoice(list.works.filter(w=>w.id!==id).map(w=>[w.id,w.title]),'Üst eser yok'),'Üst eser / seri'),series:projectLabel(projectInput(hub.profile.series),'Seri adı'),kind:projectLabel(projectInput(hub.profile.kind||work.kind),'Üretim şablonu'),preferences:projectLabel(projectText(hub.profile.preferences),'Eser tercihleri (yetki vermez)')},(v,r)=>act('profile',v,r));panel.append(profile);
   if(work.rooms.includes('Kurgu'))panel.append(projectTranscription(work,local,act,hub.transcriptions,hub.sharing));
   if(work.rooms.includes('Kurgu')){

@@ -133,6 +133,13 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null) {
       });
       preview.replaceChildren(element('h3','Meczup’un çalışma planı'),element('p',shown.notice),
         element('p',shown.operations.map(o=>capabilities.tools.find(t=>t.id===o.tool)?.name||o.tool).join(' → ')),confirm);
+      if (shown.creative_preferences) {
+        const creative=element('details');
+        creative.append(element('summary','Eser tercihleri · sürüm '+shown.creative_preferences.version),
+          element('p',shown.creative_preferences.preferences||'Bu eser için yazılmış özel tercih yok.'),
+          element('small','Bu tercihler plan ve teslim kanıtına bağlanır. Değişirse ilgili çalışma yeniden değerlendirilir.'));
+        preview.insertBefore(creative,confirm);
+      }
       if (shown.preflight) {
         const report = element('details', '', 'studio-preflight');
         report.open = !shown.preflight.local_ready;
@@ -196,6 +203,7 @@ async function showPersonalRun(identity,work){
       content.append(element('p','Hedef · '+goalStateLabel(run.goal_state)),
         element('p','Son durum · '+personalStateLabel(run.state)),element('p','Model kaydı · '+run.cost.external_calls+' çağrı · '+(run.cost.spent_micros/1000000)+' USD'+(run.cost.uncertain?' · belirsiz tutar var':'')));
       if(run.error)content.append(element('p',run.error));
+      if(run.creative_preferences_state==='changed')content.append(element('p','Eser tercihleri değişti. Bu çalışma önceki tercihlere bağlı; güncel tercihlerle düzeltme veya yeni çalışma hazırlanmalı.','studio-error'));
       for(const operation of run.operations){
         const row=element('section','','studio-record personal-tool-result');
         row.append(element('strong',personalToolLabel(operation.tool)+' · '+personalStateLabel(operation.state)));

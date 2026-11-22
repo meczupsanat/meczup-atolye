@@ -9,6 +9,7 @@ import re
 import unicodedata
 
 import workspace_tools as studio
+import project_center
 
 # A small, explicit production vocabulary. This is lexical retrieval, not an
 # embedding service or a translation of arbitrary titles/private artwork.
@@ -95,6 +96,7 @@ def build(db, *, work, room, agent, query, root=None, include_personal=True):
     selected = skills(db, work, room, agent, query)
     context = {
         'work':work, 'room':room, 'agent':agent,
+        'creative_preferences':project_center.creative_preferences(db,work),
         'memories':[{k:r[k] for k in ('id','kind','note','created','source','url')} for r in notes],
         'methods':methods, 'skills':selected,
         'personal':guide_workspace.profile_context(db) if include_personal else None,
@@ -116,6 +118,7 @@ def handoff(db, work, *, goal='', root=None):
         if row:deliveries.append(dict(row))
     shared=[r for r in memories(db,goal,shared=True,limit=10000) if r['work'] in (work,'')]
     result={'schema':1,'work':work,'generated_at':studio.stamp(),'jobs':jobs,
+            'creative_preferences':project_center.creative_preferences(db,work),
             'deliveries':deliveries,'memories':rank(shared,goal,limit=24),
             'scope':'Local export only. File identifiers do not grant access or external sharing.'}
     if goal:

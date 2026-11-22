@@ -54,6 +54,16 @@ def execute(url,token,*,requester=None):
             with sqlite3.connect(Path(temp)/'worker.sqlite3') as db:
                 db.row_factory=sqlite3.Row;workspace_tools.init(db);project_center.initialize(db);room_files.initialize(db)
                 db.execute('INSERT INTO works VALUES(?,?,?,?,?)',(packet['work'],'Seçili uzak çalışma','Araç',json.dumps([packet['room']]),workspace_tools.stamp()))
+                creative=packet['args'].get('_creative_preferences')
+                if creative is not None:
+                    version=creative.get('version')
+                    if type(version) is not int or not 0<=version<=2147483647:raise ValueError('Eser tercih sürümü geçersiz.')
+                    preferences=workspace_tools.field(creative,'preferences',2000,False)
+                    db.execute('INSERT INTO project_profiles VALUES(?,NULL,?,?,?)',(packet['work'],'','',preferences))
+                    if version:
+                        snapshot=json.dumps(dict(db.execute('SELECT * FROM project_profiles WHERE work=?',(packet['work'],)).fetchone()),ensure_ascii=False,sort_keys=True)
+                        db.execute('INSERT INTO project_profile_versions VALUES(?,?,?,?)',(packet['work'],version,snapshot,workspace_tools.stamp()))
+                    project_center.require_preferences(db,packet['work'],creative)
                 for source in packet['files']:
                     target=root/source['id'];digest=hashlib.sha256();offset=0
                     with target.open('xb') as stream:
