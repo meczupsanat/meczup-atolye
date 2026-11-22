@@ -174,6 +174,57 @@ Sohbet oturumu, hedef oda/ajan ve eser kapsamıyla ayrı tutulmalı. Başka penc
 5. Sıradan mesajın görev oluşturmadığını, açık talimat kararının mevcut görev akışına doğru kapsamla geçtiğini sınayarak eski sohbet/talimat regresyonlarını çalıştır.
 6. Gerçek MatePad’de dokunma/kalem, ekran yönü ve sanal klavyeyle kabul et. Önceki 435 test bu yeni davranışın başarısı sayılmaz.
 
+## GEL-023-09 · Otopilot ve kullanıcı video referansının incelemesi
+
+22 Kasım 2026. Kullanıcı [YouTube videosunu](https://www.youtube.com/watch?v=fAg36nSHMac) ve [Otopilot deposunu](https://github.com/wj-sidiss/otopilot) incelememizi istedi.
+
+**Kanıt düzeyi** Otopilot kaynak incelemesi `2c98f15da71a86d0986e7ea9d7547cd43770e872` revizyonunda yapıldı. package.json sürümü 1.27.0. README/mimari/ajan yönergeleri ile 24 seçili belge, kaynak ve test dosyası okundu. İnceleme üretim, film, çeviri, ses, kalite ve yayın odaklıdır. Bütün depo için eksiksiz güvenlik denetimi değildir. Paket kurulumu, ücretli çağrı, gerçek render veya test paketi çalıştırılmadı.
+
+Video sayfasında başlık, kanal, açıklama ve 0:00–16:05 zaman kodlu döküm okundu. Görsel gösterimlerin tamamı izlenerek doğrulanmadı. Döküm otomatik metin hataları içeriyor. Tam metin GitHub'a kopyalanmadı.
+
+### Video üzerinden çıkarılan fikirler
+
+LaptopluGezgin'in yaklaşık 16 dakikalık videosu üç örnek sunuyor. 0:46–5:19 bölümünde alanına göre içerik öneren editör; 5:19–9:13 bölümünde zamanlanmış araştırma bülteni; 9:13–12:30 bölümünde hedef kitle/arama araştırmasından dijital dosya üretimi anlatılıyor. Atölye için alınacak fikir, sohbetle ihtiyaç belirleme, düzenli görev, kaynaklı araştırma, deneme çalıştırması ve dosyalı sonuçtur. Videodaki kazanç, ücret ve pazar büyüklüğü iddiaları bağımsız doğrulanmadı.
+
+Kişisel uygulamaya yansıması Meczup Sanat editör rutini, sanat/fırsat bülteni ve gerçek eserlerden türeyen izinli dosyaların üretimidir. Başkalarına hizmet satma veya ticari Atölye bu incelemede yeni kod hedefi değildir.
+
+### Otopilot kodunda görülenler ve Atölye karşılığı
+
+| Kodda incelenen parça | Gözlenen davranış | Atölye'deki kullanım |
+| --- | --- | --- |
+| [Render yürütücüsü](https://github.com/wj-sidiss/otopilot/blob/2c98f15da71a86d0986e7ea9d7547cd43770e872/lib/render-ana.js) | Ses/görsel/altyazı/kapak/yayın dosyalarını tek işte birleştirir; girdi imzası aynıysa renderı atlar; düşük maliyetli önizleme yolu var. | Eşik dosyalarını tek bölüm işinde üretme; önce kısa önizleme, ardından kabul edilmiş ayarlarla final. Mevcut personal_runtime ve dosya sürümleri korunur. |
+| [Altyazı çevirisi](https://github.com/wj-sidiss/otopilot/blob/2c98f15da71a86d0986e7ea9d7547cd43770e872/altyazi-cevir.js) | Seçilen hedef dil için kaynak paragrafları Claude ile çevirir; paragraf sayısını kontrol eder; partiyi bölerek tekrar dener; eski çeviriyi yedekler. | GEL-023-07 dil paketinde çok hedef dil, kaynak özeti ve çeviri kalite kontrolü. Paragraf sayısının tutması anlam doğruluğunu kanıtlamaz. |
+| [Film hattı](https://github.com/wj-sidiss/otopilot/blob/2c98f15da71a86d0986e7ea9d7547cd43770e872/film.js) | Karakter kitabı, bölüm/sahne/diyalog, karaktere bağlı ses, klip istemleri, hazır kliplerden MP4/SRT ve isteğe bağlı dudak eşleme yolları var. | Ses ve Yankı / İz ve Gölge için karakter/mekân/ses/sahne planını mevcut scene_registry ile bağlama. |
+| [Ücretli klip üretimi](https://github.com/wj-sidiss/otopilot/blob/2c98f15da71a86d0986e7ea9d7547cd43770e872/lib/vidiq-klip.js) | Kuru çalışma, kredi tahmini/sınırı, açık onay ve sağlayıcı iş kimliği takibi içerir. | Sağlayıcı adaptöründe Meczup'un onaylı iş bütçesi ve kalıcı çağrı makbuzuyla çalışma. Hesap ve fiyat erişimi ayrıca doğrulanır. |
+| [Görsel kaynak/lisans](https://github.com/wj-sidiss/otopilot/blob/2c98f15da71a86d0986e7ea9d7547cd43770e872/lib/gorsel-lisans.js) ve [manifest](https://github.com/wj-sidiss/otopilot/blob/2c98f15da71a86d0986e7ea9d7547cd43770e872/lib/gorsel-manifest.js) | Kaynak metadatasından lisans sınıflama, NC/ND eleme, yazar/kaynak/atıf bilgisi ve seçilen varlık kaydı var. | Özellikle İz ve Gölge araştırmalarında kaynak dosyası, kullanım bilgisi ve açıklamaya gidecek atıfları aynı esere bağlama. Otomatik etiket tek başına hak incelemesini tamamlamaz. |
+| [Sahne kontrolü](https://github.com/wj-sidiss/otopilot/blob/2c98f15da71a86d0986e7ea9d7547cd43770e872/.claude/skills/cinecode/scripts/scene_check.py) ve [QC](https://github.com/wj-sidiss/otopilot/blob/2c98f15da71a86d0986e7ea9d7547cd43770e872/.claude/skills/cinecode/scripts/qc.py) | FFmpeg ile sahne hareketi/ses/karanlık/donuk kare ve inceleme görselleri için ölçüm/çıktı araçları var. | Gerçek video denetçisi için temas levhası ve zaman kodlu örnek kareler, ses bulguları ve ölçümler hazırlama. |
+| [Jüri referansı](https://github.com/wj-sidiss/otopilot/blob/2c98f15da71a86d0986e7ea9d7547cd43770e872/.claude/skills/cinecode/references/jury.md) | Sohbet ajanının temas levhası ve sınırlı karelerden belirli sorulara zaman kodlu yanıt vermesini isteyen bir çalışma tarifi. | Bağımsız görsel denetçiyi gerçek model/araç çağrısına bağlama. Bu yönerge kendi başına otomatik çok kipli denetim servisi değildir. |
+| [Müzik videosu referansı](https://github.com/wj-sidiss/otopilot/blob/2c98f15da71a86d0986e7ea9d7547cd43770e872/.claude/skills/cinecode/references/music-video.md) | Kullanıcının şarkısı, ölçülmüş vuruş/ölçü ve doğrulanmış güfte zamanlarını kurguya bağlayan çalışma tarifi. | Eşik'te kendi master'ı ve güftesi üzerinden sahne ritmi; düşük güvenli zamanları işaretleme. Her parçanın sakin anlatım tercihi korunur. |
+| [Ses motorları](https://github.com/wj-sidiss/otopilot/blob/2c98f15da71a86d0986e7ea9d7547cd43770e872/lib/ses-motor.js), [video seslendirme](https://github.com/wj-sidiss/otopilot/blob/2c98f15da71a86d0986e7ea9d7547cd43770e872/video-seslendir.js) | Edge/Azure/Piper/VoxCPM/sistem sesi seçenekleri ve video üstüne anlatım yolları var. | İsteğe bağlı dublaj için açıkça seçilmiş motor, dil ve ses. Ücretsiz veya farklı sese otomatik geçiş yaratıcı kimlik/bütçe kararını aşmamalı. |
+| [Yayın kaydı](https://github.com/wj-sidiss/otopilot/blob/2c98f15da71a86d0986e7ea9d7547cd43770e872/lib/panel-yayin.js), [yayın paketi](https://github.com/wj-sidiss/otopilot/blob/2c98f15da71a86d0986e7ea9d7547cd43770e872/lib/render-yayin.js) | Dosyalı paket hazırlar; kullanıcı yüklenen platform/URL'yi işaretler; yerel performans kaydından basit kıyas yapar. | Mevcut Atölye yayın tablolarına çıktı ve atıf bağlama. Otopilot'u eklemek YouTube otomatik yayımlamasını kendiliğinden sağlamaz. |
+| [İş kuyruğu](https://github.com/wj-sidiss/otopilot/blob/2c98f15da71a86d0986e7ea9d7547cd43770e872/lib/panel-kuyruk.js) | Kaydedilen kuyruğu yeniden başlangıçta duraklatır. | Mevcut Atölye yürütücüsünün kesinti/yeniden deneme ve kapsam kontrolleriyle eşleme. İkinci bağımsız iş defteri açılmamalı. |
+| [Gerçek FFmpeg test örnekleri](https://github.com/wj-sidiss/otopilot/blob/2c98f15da71a86d0986e7ea9d7547cd43770e872/test/render-uctan-uca.test.js) | Örnek render, bozuk ara dosya ve altyazı çizimi gibi regresyonlar tanımlı. | Aktarılan adaptör için benzer gerçek dosya testleri tasarlama. Test dosyasını okumak testin bu ortamda geçtiği anlamına gelmez. |
+
+### Açık sınırlar ve uyarlama kararları
+
+- README'deki anahtarsız yol, elle hazırlanmış senaryo/ücretsiz kaynaklar ve bazı ses seçenekleri içindir. Claude çeviri/senaryo, vidIQ klip ve diğer ücretli sağlayıcılar kendi yapılandırma/bütçesini ister.
+- Arayüzün 15 dilde olması, bir eserin 15 dilde altyazı/açıklama/ses izinin yüklenmesi anlamına gelmez. İncelenen çeviri komutu seçili bir hedef dile dosya üretir. Atölye'nin en az iki dilli paket ve platformda görünürlük kabulü ayrıca uygulanmalıdır.
+- Film hattında karakter görünümü metninin isteme eklenmesi tutarlılık mekanizmasının bir parçasıdır. Kimliğin tüm karelerde korunduğu ölçülmüş bir garanti bulunmadı.
+- Film ses üretiminde var olan aynı adlı dosya tekrar kullanılabilir. Atölye'ye uyarlamada metin/ses/model/ayar özetiyle geçerlilik denetlenmeli. Eski dosya değişmiş metne sessizce bağlanmamalı.
+- Hareket ölçümü veya temas levhası çıkarmak, şiirin anlatımını ve ses/görüntü anlamını değerlendiren denetçiyi tamamlamaz. Modelin gördüğü aralık ve gerçek bulgusu kaydedilmelidir.
+- Node 22+ ve FFmpeg ile bilgisayarda çalışan üretim hattıdır. MatePad içinde bağımsız çalışma hedefi GEL-023-04 olarak açık kalır.
+- Otopilot MIT lisansı bildirir. Cinecode ve diğer bileşenlerin atıf/lisans dosyaları [üçüncü taraf kaydında](https://github.com/wj-sidiss/otopilot/blob/2c98f15da71a86d0986e7ea9d7547cd43770e872/docs/ATIF-cinecode.md) gösterilir. Yeniden kullanılan kod ve kaynakların özgün bildirimleri korunmalıdır.
+
+### Önerilen uygulama sırası
+
+1. Mevcut bilgisayar yürütücüsüne seçili üretim araçları için sınırlandırılmış, sürümü sabit adaptör ekle. Otopilot panelini kullanıcının günlük akışına ikinci bir yönetim ekranı olarak taşımak gerekli değil.
+2. Önce kullanıcının ses/görseliyle önizleme, ölçümlü kurgu, temiz SRT ve yayın paketi. Çıktıları aynı Atölye işi/teslim sürümüne bağla.
+3. Türkçe ve seçilen ikinci dil paketi, atıflı görsel araştırma ve kısa platform varyantları.
+4. Referans/karakter kitabı ve ücretli klip adaptörlerini gerçek hesap desteği ve onaylı kapsamla ekle. Bu çalışma Suno/Flow entegrasyonunu otomatik kapatmaz.
+5. Bağımsız dosya denetimi, düzeltme ve gerçek yayına bağlantıyı GEL-023 bölüm döngüsü içinde tamamla.
+
+**Durum** Kaynak incelemesi ve öneri. Otopilot henüz Atölye'ye kurulmadı veya bağlanmadı. Yeni ticari ürün, ücretli servis alımı, gerçek yayın ve özel eser aktarımı yapılmadı.
+
 ## Geliştirme ve test sırası
 
 1. Mevcut bölüm/eser/iş yapısına olay ve bağımlılık bağlama, ilgili oda planı, sürüm geçersizleştirme.
