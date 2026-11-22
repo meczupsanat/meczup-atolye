@@ -523,3 +523,5 @@ Son yerel kaynak: 568 Python testi başarılı; kaynak/bellek/kişisel kapsam ve
 
 
 Organik olay dosyası **görev girdisidir**: iş Açık kalır, bu kaynak dosyası uzman çıktısı veya kullanıcı kabulü bekleyen teslim olarak kaydedilmez. Böylece yalnız otomatik kaynak toplandığı için kullanıcıya üç ek kabul kararı çıkarılmaz. Uzman üretimi/gerçek yayın takvimine geçiş ayrı açık geliştirmedir; mevcut ücretli çalışma ve yayın sınırları korunur.
+
+Olay durum sorgusu yalnız küçük kapsam özeti ve iş/kanıt bağlarını döndürür; donmuş tam yayın metinleri/bağlamı her iki saniyede tablete tekrar gönderilmez. Gerçek başlangıç ve olay yürütme dosya/paket doğrulamasını korur.

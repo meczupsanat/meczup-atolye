@@ -45,6 +45,7 @@ class EpisodePromotionTests(unittest.TestCase):
         self.act('approve',preview=shown['id'],approval=shown['approval'],confirmed=True)
         self.assertEqual(self.tick()['kind'],'checked')
         state=self.state();self.assertEqual([row['event'] for row in state['events']],['package'])
+        self.assertNotIn('entries',state['contract']);self.assertLess(len(json.dumps(state)),12000)
         self.fx.public();self.tick();state=self.state()
         self.assertEqual(len(state['events']),2)
         episode_feedback.cycle(atolye.database,atolye.asset_root(),self.fx,now=fixtures.NOW)

@@ -218,3 +218,5 @@ Mevcut kişisel oda/iş/teslim çalıştırıcısına kaynak ve sözlük kimlikl
 - 23 Kasım 2026 · GEL-023: Kişisel bölüm olayı→mevcut organik kampanya/oda teslimi; süreli yerel izin ve benzersiz olay kaynağı. Ticari uygulama/hesap/reklam API'si eklenmedi. Olası ticari uyarlama ayrı yetki ve kaynak modeli incelemesi gerektiren fikir düzeyinde.
 
 - GEL-023 organik olay dosyası iş girdisi olarak tutulur; uzman çıktısı/teslim diye etiketlenmez ve ek kullanıcı kabulü oluşturmaz. Ticari etkisi yok.
+
+- GEL-023 olay durum sorgusu tablette tam bağlam yerine küçük özet döndürür; gerçek kapsam doğrulaması korunur. Ticari etkisi yok.

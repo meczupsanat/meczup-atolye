@@ -107,7 +107,8 @@ def status(db, work, identity):
     if not row:
         raise ValueError('Bu eserin organik tanıtım kapsamını seç.')
     value = dict(row)
-    value['contract'] = json.loads(value['contract'])
+    contract = json.loads(value['contract'])
+    value['contract'] = {key: contract[key] for key in ('package', 'package_sha256', 'languages', 'platforms', 'expires', 'maximum_jobs')}
     value['events'] = [dict(item) for item in db.execute('''SELECT b.event,b.job,b.source,j.state FROM episode_promotion_bindings b
         JOIN company_jobs j ON j.id=b.job WHERE b.release=? ORDER BY b.rowid''', (value['release'],))]
     return value
