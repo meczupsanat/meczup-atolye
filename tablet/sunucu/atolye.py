@@ -79,6 +79,7 @@ import episode_release
 import youtube_languages
 import youtube_visibility
 import episode_feedback
+import episode_translation
 import youtube_recovery
 import studio_diagnostics
 import media_review
@@ -155,6 +156,8 @@ STUDIO_POST.add('/api/ekip-ses-araligi')
 STUDIO_POST.update(('/api/proje-islem','/api/arsiv-islem'))
 STUDIO_GET.update(('/api/proje-merkez','/api/proje-durum'))
 STUDIO_GET.update(('/api/bolum-paketi','/api/bolum-hazirlik','/api/bolum-yayin'))
+STUDIO_GET.add('/api/bolum-ceviri')
+STUDIO_POST.add('/api/bolum-ceviri-islem')
 STUDIO_GET.add('/api/bolum-durum')
 STUDIO_GET.add('/api/atolye-tani')
 STUDIO_POST.add('/api/tani-islem')
@@ -289,6 +292,7 @@ def initialize():
         youtube_languages.initialize(db)
         youtube_visibility.initialize(db)
         episode_feedback.initialize(db)
+        episode_translation.initialize(db)
         youtube_recovery.initialize(db)
         media_review.initialize(db)
         studio_automation.initialize(db)
@@ -921,6 +925,8 @@ class Handler(BaseHTTPRequestHandler):
             return {k:v for k,v in progress.items() if k!='event'}
         with database() as db:
             if path=='/api/bolum-paketi':return episode_package.listing(db,studio.field(query,'work',32),asset_root())
+            if path=='/api/bolum-ceviri':
+                return {'items':episode_translation.listing(db,work)}
             if path=='/api/bolum-yayin':
                 work=studio.field(query,'work',32);studio.work_row(db,work)
                 account=x_account();youtube=YOUTUBE.account()
@@ -1590,6 +1596,10 @@ class Handler(BaseHTTPRequestHandler):
                 saved=paid_requests.begin(db,data,'Proje merkezi')
                 if saved is not None:return saved
                 result=project_center.execute(db,data,asset_root());paid_requests.finish(db,data['request_id'],result);return result
+            if path=='/api/bolum-ceviri-islem':
+                saved=paid_requests.begin(db,data,'Parçalı bölüm çevirisi')
+                if saved is not None:return saved
+                result=episode_translation.execute(db,data,asset_root(),TOKEN);paid_requests.finish(db,data['request_id'],result);return result
             if path=='/api/bolum-yayin-islem':
                 saved=paid_requests.begin(db,data,'Bölüm yayın kararı')
                 if saved is not None:return saved

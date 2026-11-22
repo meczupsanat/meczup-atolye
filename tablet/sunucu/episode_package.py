@@ -287,6 +287,11 @@ def save_artifact(db, data, root):
     if kind in ('social', 'translation', 'promotion') and not text['body']:
         raise ValueError('Bu dil çıktısı için metin gerekli.')
     content = {'kind':kind, 'language':tag, 'platform':platform, **text, 'file':None, 'technical':{}}
+    if kind=='translation' and data.get('asset'):
+        record=projects.asset(db,root,work,data['asset'],512*1024)
+        if not record['name'].lower().endswith('.txt'):raise ValueError('Uzun çeviri için UTF-8 metin dosyası seç.')
+        (root/record['id']).read_bytes().decode('utf-8-sig')
+        content['file']={k:record[v] for k,v in (('asset','id'),('sha256','sha256'),('name','name'),('bytes','size'))}
     if kind in ('subtitle', 'dub', 'cut', 'thumbnail'):
         record = projects.asset(db, root, work, data.get('asset'), 256 * 1024 * 1024)
         content['file'] = {k:record[v] for k,v in (('asset','id'), ('sha256','sha256'), ('name','name'), ('bytes','size'))}

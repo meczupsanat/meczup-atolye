@@ -200,3 +200,6 @@ Mevcut kişisel YouTube yayın kartına aynı izleri yeni sınırlı kararla kon
 
 ### 22 Kasım · GEL-023 analiz kanıtının çağrı anı kontrolü
 Önizleme sonrası değişen ölçüm dosyası ücretli çağrı açamaz veya eski yanıtı güncel kanıt diye kaydedemez. Ticari etkisi yok. Bir başarısız ölçüm tarayıcı senaryosu gerçek kart/API ayrıntısıyla incelenir; başarı iddia edilmez.
+
+### 22 Kasım · GEL-023 kişisel uzun çeviri ve seçili düzeltme
+Mevcut kişisel oda/iş/teslim çalıştırıcısına kaynak ve sözlük kimlikli uzun metin/SRT parçaları, tek birleşik teslim, başarılı parçaları koruyan iki ek düzeltme sınırı ve tek atomik insan kabulü eklendi. Yeni genel menü/görev sistemi veya dış yayın/reklam/ödeme yetkisi yoktur. Ticari kod geliştirilmedi; ticari etkisi yok.

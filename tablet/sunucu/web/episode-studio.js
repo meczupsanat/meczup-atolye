@@ -19,7 +19,7 @@ function episodeStudio(work, hub, state, refresh, episodeStatus) {
   }
   const editor=projectChoice([['plan','Kaynak ve dil planı'],['metadata','Başlık ve açıklama'],['subtitle','Altyazı dosyası'],
     ['social','Sosyal medya metni'],['translation','Çeviri metni'],['dub','Dublaj dosyası'],['cut','Platform kesiti'],
-    ['thumbnail','Kapak'],['promotion','Tanıtım planı'],['glossary','Eser adı ve terim eşlemesi'],['workflow','Odalar birlikte hazırlasın'],['review','Çıktıları incele'],['media','Gerçek kare ve sesle uzman incelemesi'],['package','Bölüm paketi'],['release','Bölümün yayın kararı'],['diagnostics','Tanı ve geçici alan']],'Bir işlem seç');
+    ['thumbnail','Kapak'],['promotion','Tanıtım planı'],['glossary','Eser adı ve terim eşlemesi'],['translate','Uzun metin ve altyazı çevirisi'],['workflow','Odalar birlikte hazırlasın'],['review','Çıktıları incele'],['media','Gerçek kare ve sesle uzman incelemesi'],['package','Bölüm paketi'],['release','Bölümün yayın kararı'],['diagnostics','Tanı ve geçici alan']],'Bir işlem seç');
   section.append(studioField('Bölümde düzenlenecek alan',editor));
   const body=element('div');section.append(body);
   let mediaURLs=[];
@@ -126,6 +126,9 @@ function episodeStudio(work, hub, state, refresh, episodeStatus) {
       }).catch(error=>{body.replaceChildren(element('p',error.message,'studio-error'));});return;
     }
     if(!contract){body.append(element('p','Önce kaynak ve dil planını kaydet.'));return;}
+    if(kind==='translate'){
+      const connected=element('div');body.append(connected);episodeTranslationPane(work,contract,connected);return;
+    }
     if(kind==='workflow'){
       body.append(element('p','Mevcut oda işleri tek hazırlık kararıyla yürür. Modellerin ürettiği taslaklar toplu insan incelemesine gelir. Teknik dosya/ses ölçümü gerçek karelerle uzman incelemesinden ayrıdır.'));
       Promise.all([api(queryPath('/api/bolum-hazirlik',{work:work.id})),api('/api/model-baglantilari')]).then(([overview,models])=>{
@@ -341,4 +344,83 @@ function episodeStudio(work, hub, state, refresh, episodeStatus) {
     tag.onchange=renderVariant;platform.onchange=renderVariant;renderVariant();
   };
   editor.onchange=draw;return section;
+}
+
+function episodeTranslationPane(work,contract,container){
+  if(!contract){container.append(element('p','Önce kaynak ve dil planını kaydet.'));return;}
+  const call=(action,values)=>api('/api/bolum-ceviri-islem',{work:work.id,action,request_id:newRequestId(),...values});
+  container.append(element('p','Uzun kaynak seçili dil için parçalara ayrılır. SRT sıra ve zamanları korunur. Birleşen dosya tek teslimde incelenir; çeviri kalitesi insan kabulü bekler.'));
+  Promise.all([api('/api/model-baglantilari'),api(queryPath('/api/bolum-ceviri',{work:work.id}))]).then(([models,initial])=>{
+    if(!container.isConnected)return;
+    const role=projectChoice([['timing','Kaynak SRT zamanlaması'],['transcript','Kaynak metni']].filter(([id])=>contract.sources[id]));
+    const language=projectChoice(contract.languages.filter(tag=>tag!==contract.source_language).map(tag=>[tag,tag]),'Hedef dil seç');
+    const model=projectChoice([
+      ...(models.gemini?Object.entries(models.gemini_models).filter(([id,name])=>models.priced_models.includes(name)).map(([id,name])=>['gemini|'+name,'Gemini · '+name]):[]),
+      ...models.items.filter(row=>row.connected&&row.enabled).map(row=>['gateway|'+row.id,row.provider+' · '+row.model])
+    ],'Çeviri modeli seç');
+    const minutes=studioControl('input',{type:'number',min:1,max:1440,value:'60'});
+    const share=studioControl('input',{type:'checkbox'});const shown=element('div');let epoch=0;
+    container.append(studioField('Çeviri kaynağı',role),studioField('Çevirinin hedef dili',language),studioField('Çeviri modeli',model),
+      studioField('Çeviri çalışma süresi (dakika)',minutes),studioField('Gösterilen kaynak parçaları seçili modele aktarılsın',share));
+    for(const field of [role,language,model,minutes,share])for(const event of ['input','change'])field.addEventListener(event,()=>{epoch++;shown.replaceChildren();});
+    container.append(studioButton('Parçaları ve toplam çeviri maliyetini gör',async()=>{
+      const ticket=++epoch;const [provider,modelId]=model.value.split('|');
+      const preview=await call('preview',{role:role.value,language:language.value,provider,model:modelId||'',share_source:share.checked,duration_seconds:Number(minutes.value)*60});
+      if(ticket!==epoch||!shown.isConnected)return;
+      shown.replaceChildren(element('p',preview.parts+' parça · ilk çağrıların toplam üst sınırı '+(preview.maximum_micros/1000000)+' USD'),element('p',preview.notice));
+      const scope=companyDetails('Modele gidecek parçalar ve ortak sözlük');
+      for(const op of preview.operations.filter(row=>row.args._translation_part)){const part=companyDetails('Parça '+(op.args._translation_part.index+1));part.append(element('pre',op.args.prompt_snapshot));scope.append(part);}shown.append(scope);
+      shown.append(studioButton('Bu parçalı çeviri kapsamını başlat',async()=>{
+        if(ticket!==epoch)throw new Error('Çeviri seçimi değişti. Yeniden önizle.');
+        await call('start',{preview:preview.id,approval:preview.approval,confirmed:true});shown.replaceChildren(element('p','Parçalı çeviri mevcut yazı atölyesinde başladı.'));await updateRuns();
+      }));
+    }),shown);
+    const runs=element('div');container.append(runs);let editing=false,signature='';
+    const render=items=>{
+      const next=JSON.stringify(items.map(run=>({id:run.id,state:run.state,error:run.error,goal:run.goal_state,artifact:run.artifact,accepted:run.accepted,parts:run.parts,deliveries:run.deliveries})));
+      if(editing||next===signature)return;signature=next;
+      const open=new Set([...runs.querySelectorAll('[data-translation-run][open]')].map(node=>node.dataset.translationRun));runs.replaceChildren();
+      for(const run of items){const card=companyDetails(run.language+' · parçalı çeviri · '+run.state);card.dataset.translationRun=run.id;card.open=open.has(run.id);card.dataset.state=run.state;
+        if(run.error)card.append(element('p',run.error,'studio-error'));
+        const choices=[];const canRevise=!run.accepted&&run.goal_state==='running'&&['blocked','awaiting_review','awaiting_revision'].includes(run.state);
+        const revision=companyDetails('Yalnız seçili parçaları düzelt');
+        for(const part of run.parts){
+          card.append(element('p','Parça '+(part.index+1)+' · '+part.state+' · ek düzeltme '+part.corrections+'/2'+(part.error?' · '+part.error:'')));
+          if(canRevise){const box=studioControl('input',{type:'checkbox',disabled:!['done','blocked'].includes(part.state)||part.corrections>=2,'aria-label':'Parça '+(part.index+1)+' düzeltmeye dahil'});choices.push({index:part.index,box});revision.append(studioField('Parça '+(part.index+1),box));}
+        }
+        for(const op of run.operations.filter(row=>row.tool==='translation_assemble'))for(const output of op.result?.outputs||[])card.append(projectDownload(output));
+        if(run.accepted)card.append(element('p','Birleşik çeviri ve ekip teslimi insan tarafından kabul edildi.'));
+        else if(run.state==='awaiting_review'){
+          card.append(element('p','Birleşik dosya mevcut ekip tesliminde insan incelemesi bekliyor.'),studioButton('Birleşik çeviriyi ve kanıtlarını incele',async()=>{
+            editing=true;const preview=await call('review_preview',{run:run.id});const inspect=element('div');
+            inspect.append(element('p',preview.notice));if(preview.content.body)inspect.append(element('pre',preview.content.body));
+            for(const file of preview.bundle.files)inspect.append(projectDownload(file));
+            const reviewer=projectInput();const note=projectText();const reviewed=studioControl('input',{type:'checkbox'});
+            inspect.append(studioField('Çeviriyi inceleyen kişi',reviewer),studioField('Anlam, şiirsel ton, sözlük ve zamanlama inceleme notu',note),studioField('Birleşik çeviriyi ve parça kanıtlarını inceledim',reviewed),
+              studioButton('Bu çeviriye tek inceleme kararı ver',async()=>{
+                await call('accept',{preview:preview.id,approval:preview.approval,reviewer:reviewer.value,note:note.value,reviewed:reviewed.checked});editing=false;signature='';await updateRuns();
+              }));card.append(inspect);
+          }));
+        }
+        if(canRevise){const feedback=projectText();const review=element('div');let version=0;
+          revision.append(studioField('Seçili parçalar için düzeltme notu',feedback));
+          const invalidate=()=>{editing=true;version++;review.replaceChildren();};feedback.addEventListener('input',invalidate);for(const choice of choices)choice.box.addEventListener('change',invalidate);
+          revision.append(studioButton('Seçili düzeltmenin yeni maliyetini gör',async()=>{
+            editing=true;const ticket=++version;const preview=await call('revision_preview',{run:run.id,parts:choices.filter(row=>row.box.checked).map(row=>row.index),feedback:feedback.value});
+            if(ticket!==version||!review.isConnected)return;
+            review.replaceChildren(element('p',preview.operations.length+' yeni çağrı · üst sınır '+(preview.maximum_micros/1000000)+' USD · önceki kapsamda bekleyen üst sınır '+(preview.still_pending_maximum_micros/1000000)+' USD'),element('p',preview.notice));
+            review.append(studioButton('Yalnız bu parça düzeltmelerini başlat',async()=>{
+              if(ticket!==version)throw new Error('Düzeltme seçimi değişti. Yeniden önizle.');
+              await call('revise',{preview:preview.request_id,approval:preview.approval,confirmed:true});editing=false;signature='';await updateRuns();
+            }));
+          }),review);card.append(revision);
+        }
+        if(!run.accepted&&!['completed','cancelled','expired'].includes(run.goal_state))card.append(studioButton('Bu çeviriyi durdur',async()=>{await call('cancel',{run:run.id,confirmed:true});editing=false;signature='';await updateRuns();}));
+        runs.append(card);
+      }
+    };
+    async function updateRuns(){if(!container.isConnected)return;const current=await api(queryPath('/api/bolum-ceviri',{work:work.id}));if(container.isConnected)render(current.items);}
+    render(initial.items);
+    const poll=async()=>{if(!container.isConnected)return;try{await updateRuns();}catch(error){if(container.isConnected)notify(error.message,true);}if(container.isConnected)setTimeout(poll,2000);};setTimeout(poll,2000);
+  }).catch(error=>{if(container.isConnected)container.append(element('p',error.message,'studio-error'));});
 }

@@ -26,6 +26,7 @@ Bu dosya güncel devam özetidir; ayrıntılı GEL kaydındaki eski tarihlere ai
 | Instagram'a yerel MP4 aktarımı, aynı kapsayıcı üzerinden belirsiz sonucu takip ve yayın öncesi son kaynak/iptal kontrolü | `social_posts.py`, `episode_release.py` |
 | İsteğe bağlı YouTube 1/3/7 gün ölçümü, tek analiz teslimi ve aynı eserde sonraki analiz önizlemesine SHA-doğrulanmış gözlem (549 Python/18 Chromium doğrulandı) | `episode_feedback.py`, `youtube_analytics.py` |
 | Yeni sınırlı kararla aynı videodaki mevcut YouTube izlerini kontrol ve özgün açık kapsamda isteğe bağlı yeni kamuya açma kararı (549 Python/18 Chromium doğrulandı) | `youtube_recovery.py` |
+| Uzun metin/SRT, aynı sözlük ve zaman/satır düzeni, seçili parçaya iki ek düzeltme, tek insan kabulü (yeni CI bekler) | `episode_translation.py`, mevcut `personal_runtime.py` |
 | Kayıtlı durum/maliyet, ağır medya sırası, tanı/temizlik/yedek dönüşü | `episode_status.py`, `studio_diagnostics.py`, `backup_archive.py` |
 
 Model görüşü insan kabulü değildir. YouTube gizli yükleme ve TikTok gelen kutusu kamuya yayın değildir. YouTube'daki seçilen saat mevcut aktarımın başlangıcıdır; dillerin işlenmesinden sonra kamuya açılır. Ön yüklemeli kesin `publishAt` zamanlaması tamamlandı sayılmaz. Instagram yolu canlı profesyonel hesapta henüz doğrulanmadı.
@@ -34,7 +35,7 @@ Model görüşü insan kabulü değildir. YouTube gizli yükleme ve TikTok gelen
 
 1. YouTube dışındaki platformların gerçek ölçümleri, eserler arası seri bağlantısı ve gerçek izleyici dili ölçümü için desteklenen veri yolları. YouTube 1/3/7 gün, ülke, betimleyici karşılaştırma ve aynı eserin sonraki analizine gözlem aktarımı 549 Python/18 Chromium kaynağında doğrulandı. Hedef dil izleyici dili diye gösterilmez.
 2. Bölüm olaylarından organik kampanya/takvim, sonuç takibi ve yorum/topluluk akışı; ayrıca açık yetki ve bütçe gerektiren ücretli reklam adaptörleri. Mevcut tanıtım metni/ölçüm planı taslağı bunların tamamı değildir.
-3. Uzun metnin zamanlamayı ve sözlüğü koruyan parçalı çevirisi; sınırlı, önceden maliyetlendirilmiş düzeltme döngüsü.
+3. Uzun çeviri ve seçili düzeltme kodlandı; yeni tam CI ve gerçek yaratıcı dil kabulü bekler. Kapsam sınırını aşan kaynak çağrı öncesi engellenir; sınırsız otomatik düzeltme yoktur.
 4. YouTube ön yükleme/`publishAt`, küçük resim/seri/oynatma listesi bağlantısı ; bulunmayan/başarısız altyazı izinin yeni dosyayla platformda onarımı ve iptal/yedek sonrası ölçüm için yeni kapsamla sürdürme. Mevcut izleri yeni sınırlı kararla kontrol ve özgün açık kapsamda isteğe bağlı kamuya açma kurtarması 549 Python/18 Chromium kaynağında doğrulandı.
 5. Suno'nun resmî MCP OAuth'u ve gerçek araç şeması/kredi kapsamıyla üretim-sonuç dosyası bağlantısı; Flow için güncel desteklenen üretici/API bağlantısı.
 6. Özgün animasyon ve karakter sürekliliği için gerçek üretim bağlantısı; bağımsız Android medya/OCR araçları, yerel Whisper kurulum/çalıştırma; uzun işler ve kesinti sonrası toparlanmanın açık kalan kısımları.
@@ -50,11 +51,11 @@ Bunlar yalnız canlı test bekleyen tamamlanmış özellikler değildir; gelişt
 
 ## Sıradaki somut iş ve devam kuralı
 
-Önceki ölçüm kartı zaman aşımının ayrıntılı tanısını koru; son koşuda tekrarlanmadı, kök neden kesinleşmedi. Sıradaki kod işi uzun metnin zamanlamayı/sözlüğü koruyan parçalı çeviri ve sınırlı düzeltme akışını kodla. Ayrı görev defteri veya yeni büyük yönetim ekranı oluşturulmayacak. Yeni dış okuma/işlem kapsamı önceden görünür olacak; eski karar yeni yetki sayılmayacak.
+Önceki ölçüm kartı zaman aşımının ayrıntılı tanısını koru; son koşuda tekrarlanmadı, kök neden kesinleşmedi. Uzun çevirinin yeni CI sonucunu doğrula. Sıradaki kod işi organik tanıtım takviminin gerçek bölüm/yayın olaylarına bağlanmasıdır. Ayrı görev defteri veya yeni büyük yönetim ekranı oluşturulmayacak. Yeni dış okuma/işlem kapsamı önceden görünür olacak; eski karar yeni yetki sayılmayacak.
 
 Tek kapsamlı aday ve en son toplu fiziksel/yaratıcı kabul kararı korunur. Kalan kod işleri kapanmadan ve gerçek bağımlılıklar açıkça kaydedilmeden “GEL-023 bütünü bitti” denmez. Kullanıcıya proje tarihini yeniden anlattırma.
 
 Ortam kesintisinden sonra temiz çalışma ağacı uzak Git ağacıyla eşleştirildi. Güncel çalışma dizini `gel023-current`; önceki `audit081/repo` içinde kesinti öncesi kaydedilmemiş değişiklikler var. Eski index'i uzak dalın üstüne yükleme veya force push yapma. Son kod kanıtını ve uzak PR başını doğrulamadan devam etme.
 
 ## Açık test gözlemi
-96e03bd kaynağında ölçüm kartının ready/tek-deneme satırı bir kez zaman aşımına uğradı (17/18). eb85825 son tam koşuda bu senaryo dahil 18/18 geçti. Kök neden kesinleştirilmedi; başarısızlıkta gerçek kart metni/açık durum/API/sayfa/fixture günlüğü kaydı korunur. Test beklentisi azaltılmadı. Tekrarlanırsa bu kayıt üzerinden düzelt; eski başarısız koşuyu silme. Uzun çeviriye henüz kod eklenmedi.
+96e03bd kaynağında ölçüm kartının ready/tek-deneme satırı bir kez zaman aşımına uğradı (17/18). eb85825 son tam koşuda bu senaryo dahil 18/18 geçti. Kök neden kesinleştirilmedi; başarısızlıkta gerçek kart metni/açık durum/API/sayfa/fixture günlüğü kaydı korunur. Test beklentisi azaltılmadı. Tekrarlanırsa bu kayıt üzerinden düzelt; eski başarısız koşuyu silme. Uzun çeviri daha sonra kodlandı; bu yeni kaynak için tam CI sonucu okunmalı.
