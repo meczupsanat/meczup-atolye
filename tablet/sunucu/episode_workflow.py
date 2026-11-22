@@ -216,7 +216,7 @@ def status(db,root,key):
         tasks.append(task)
     current_ids={item['id'] for item in episodes.latest(db,row['work'])}
     if any(value not in current_ids for value in artifacts):error=error or 'Hazırlığın bir dil çıktısı daha yeni sürümle değiştirildi.'
-    ready=bool(tasks and not error and all(task['state']=='awaiting_review' and len(task['deliveries'])==1 and
+    ready=bool(tasks and not error and all(task['state'] in ('awaiting_review','expired') and len(task['deliveries'])==1 and
         task['deliveries'][0]['version']==task['deliveries'][0]['current_version'] and task['deliveries'][0]['job_state']=='Onay bekliyor' for task in tasks))
     return {'id':key,'work':row['work'],'tasks':tasks,'artifacts':list(dict.fromkeys(artifacts)),
             'ready_for_review':ready,'source_error':error,'maximum_micros':contract['maximum_micros'],

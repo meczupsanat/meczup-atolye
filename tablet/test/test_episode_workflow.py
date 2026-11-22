@@ -1,6 +1,7 @@
 """One authority decision -> existing real workers -> explicit batch human review."""
 import json
 import unittest
+from unittest.mock import patch
 from urllib.parse import urlencode
 
 import atolye
@@ -110,3 +111,19 @@ class EpisodeWorkflowTests(unittest.TestCase):
         run,_=self.start(['social']);self.act('cancel',workflow=run['id'])
         self.assertEqual(runtime.cycle(atolye.database,atolye.asset_root(),model_call=lambda *args:self.fail('Cancelled call'))['kind'],'idle')
         self.fx.rejected('/api/bolum-hazirlik-islem',{'work':self.work,'action':'review_preview','request_id':identity(),'workflow':run['id']})
+
+    def test_expired_production_and_later_tariff_do_not_invalidate_already_delivered_human_review(self):
+        run,_=self.start(['editorial']);self.settle(run['id']);calls=len(self.calls)
+        with atolye.database() as db:
+            db.execute("UPDATE autonomous_goals SET state='expired',deadline='2000-01-01' WHERE id IN (SELECT run FROM episode_workflow_runs WHERE workflow=?)",(run['id'],))
+            db.execute("UPDATE personal_runs SET state='expired' WHERE id IN (SELECT run FROM episode_workflow_runs WHERE workflow=?)",(run['id'],))
+        # Historical spend is already recorded. No new model permission is acquired.
+        with patch('model_usage.rate_fingerprint',return_value='new-rate-after-production'):
+            shown=self.act('review_preview',workflow=run['id'])
+            accepted=self.act('accept',workflow=run['id'],approval=shown['approval'],confirmed=True,
+                reviewer='Sentetik insan kabulü',note='Süresi bitmiş üretimin değişmeyen dosyaları sonradan incelendi.')
+        self.assertFalse(accepted['ready_for_review']);self.assertTrue(self.episode.state()['ready'])
+        self.assertEqual(runtime.cycle(atolye.database,atolye.asset_root(),model_call=lambda *args:self.fail('Review renewed model authority'))['kind'],'idle')
+        self.assertEqual(len(self.calls),calls)
+        with atolye.database() as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM company_jobs WHERE state='Onaylandı'").fetchone()[0],2)

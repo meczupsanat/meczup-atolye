@@ -179,3 +179,6 @@ Yeni kişisel bölüm kararına özgü dil metadata alanları, ayrı gerçek SRT
 
 ### 22 Kasım · GEL-023 inceleme/kira dayanıklılığı
 Başarısız toplu inceleme isteğinden sonra yerel durum yenilenmesi sürdürülür; YouTube ardışık doğrulamalarının kirası uzatılır. Ticari etkisi yok. Ortam kesintisinden sonra kısa GitHub devam kaydı ve gerçek CI kanıtları güncellendi.
+
+### 22 Kasım · GEL-023 geç insan incelemesi
+Süresi dolan üretimde tamamlanmış/geçerli dosyanın tek toplu insan kabulü korunur. Yeni model yetkisi veya harcama verilmez; tarihsel tarife ile gelecekteki çağrı tarifesi ayrılır. Ticari etkisi yok.

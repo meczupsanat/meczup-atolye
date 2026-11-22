@@ -47,3 +47,5 @@ Bunlar yalnız canlı test bekleyen tamamlanmış özellikler değildir; gelişt
 Yerel çalışma ortamı `unavailable` oldu. Son tam yerel test sonucu okunamadı; başarı uydurulmadı. Son YouTube değişiklikleri GitHub bağlantısından korundu ve CI'ya gönderildi. **GitHub'daki güncel dal kaynak otoritesidir.** Yerel checkout önceki sentetik ebeveyn SHA'larını ve kesinti öncesi kaydedilmemiş dosyaları içerebilir. Temiz checkout/worktree veya gerçek ağaç karşılaştırması kullan; eski index'i güncel uzak dalın üstüne körlemesine yükleme/force push yapma.
 
 Önce güncel dal/CI'yı ve [ayrıntılı GEL-023](GEL-023-bolum-yayin-tanitim-denetim-dongusu.md) son kayıtlarını oku. Sonra yukarıdaki kodlama listesini sürdür. Kullanıcıya bütün proje tarihini yeniden anlattırma. Tek kapsamlı aday ve en son toplu cihaz/yaratıcı kabul kararı korunur.
+
+Son kod düzeltmesi: süresi dolmuş üretimin değişmeyen teslimleri sonradan topluca incelenebilir. Tamamlanan model adımının eski tarifesi yeni fiyata göre geçersizleştirilmez; bekleyen çağrıların sınırları korunur. Yeni negatif model çağrısı testi eklendi; son CI'da doğrulanmalı.

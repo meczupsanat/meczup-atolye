@@ -244,7 +244,7 @@ def require_preferences(db,work,expected):
 def require_operation_preferences(db,run,position=None):
     row=db.execute('SELECT work FROM personal_runs WHERE id=?',(run,)).fetchone()
     if not row:raise ValueError('Çalışma bulunamadı.')
-    sql='SELECT args FROM personal_tool_operations WHERE run=?'
+    sql='SELECT args,state FROM personal_tool_operations WHERE run=?'
     args=[run]
     if position is not None:sql+=' AND position=?';args.append(position)
     for operation in db.execute(sql,args):
@@ -253,7 +253,7 @@ def require_operation_preferences(db,run,position=None):
         if '_episode_plan_sha256' in values:
             import episode_package
             episode_package.require_plan(db,row['work'],values['_episode_plan_sha256'])
-        if values.get('provider')=='gemini' and values.get('tariff_fingerprint') is not None:
+        if operation['state']!='done' and values.get('provider')=='gemini' and values.get('tariff_fingerprint') is not None:
             import model_usage
             if values['tariff_fingerprint']!=model_usage.rate_fingerprint(values['model']):raise ValueError('Model tarifesi değişti. Güncel maliyeti yeniden önizle.')
 
