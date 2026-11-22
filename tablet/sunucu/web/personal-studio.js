@@ -133,6 +133,21 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null) {
       });
       preview.replaceChildren(element('h3','Meczup’un çalışma planı'),element('p',shown.notice),
         element('p',shown.operations.map(o=>capabilities.tools.find(t=>t.id===o.tool)?.name||o.tool).join(' → ')),confirm);
+      if (shown.preflight) {
+        const report = element('details', '', 'studio-preflight');
+        report.open = !shown.preflight.local_ready;
+        report.append(element('summary', shown.preflight.local_ready ? 'Yerel koşullar uygun · ayrıntılar' : 'İş öncesi kontrol · ortam bilgisi'));
+        for (const check of shown.preflight.checks) {
+          report.append(element('p', check.name + ' · ' + check.details.join(' '),
+            check.status === 'unavailable' ? 'studio-error' : ''));
+        }
+        const disk = shown.preflight.storage;
+        report.append(element('p', disk.status === 'unknown' ? disk.details :
+          'Boş alan ' + Math.floor(disk.free_bytes / 1048576) + ' MB · önerilen başlangıç alanı ' +
+          Math.ceil(disk.suggested_free_bytes / 1048576) + ' MB. ' + disk.details));
+        report.append(element('p', shown.preflight.notice));
+        preview.insertBefore(report, confirm);
+      }
       for(const operation of shown.operations.filter(o=>o.args.prompt_snapshot)){
         const details=element('details');details.append(element('summary','Modele gidecek metin ve maliyet'),
           element('p','En fazla rezervasyon · '+(operation.args.maximum_micros/1000000)+' USD'),

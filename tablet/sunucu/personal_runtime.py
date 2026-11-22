@@ -151,8 +151,16 @@ def prepare(db,data,root):
             'external_spending':any(op['tool'] in MODEL_TOOLS for op in operations)}
 
 
+def preflight(db,payload,root):
+    import studio_preflight
+    asset_names = {row['id']: row['name'] for row in db.execute(
+        'SELECT id,name FROM assets WHERE work=? AND url IS NULL', (payload['work'],))}
+    return studio_preflight.inspect(payload['operations'], root, asset_names)
+
+
 def preview(db,data,root,secret):
     payload=prepare(db,data,root)
+    payload['preflight'] = preflight(db,payload,root)
     db.execute('INSERT OR REPLACE INTO personal_run_previews VALUES(?,?,?)',(payload['request_id'],json.dumps(payload,sort_keys=True,ensure_ascii=False),studio.stamp()))
     return {**payload,'approval':signature(secret,payload),
             'notice':'Önceki aşamanın onaylı metnini devralma seçilmişse, yalnız aynı hedefin doğrulanmış bir önceki teslimi 64 KB sınırla o aşama sırasında bağlanır ve saklanır. Seçili dosyalar ve listelenen açık kaynak URL’leriyle çalışılır. Listede model adımı varsa gösterilen bağlamla ücretli çağrı yapılır. Yeni çıktılar tek teslimde incelenir. Yayın yok.'}
@@ -441,6 +449,7 @@ def revision_preview(db,data,root,secret):
         'room':step['room'],'agent':step['agent'],'operations':[
             {**op,'position':position} for op in data.get('operations',[])]},root)
     prepared.update({'run':identity,'position':position,'delivery_version':current['version'] if current else 0})
+    prepared['preflight']=preflight(db,prepared,root)
     prepared['revision_digest']=hashlib.sha256(json.dumps({k:v for k,v in data.items() if k not in ('approval','confirmed','action')},sort_keys=True,ensure_ascii=False).encode()).hexdigest()
     db.execute('INSERT OR REPLACE INTO personal_run_previews VALUES(?,?,?)',(revision,json.dumps(prepared,ensure_ascii=False),studio.stamp()))
     return {**prepared,'approval':signature(secret,prepared)}

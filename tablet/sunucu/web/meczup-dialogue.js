@@ -224,7 +224,7 @@ async function showMeczupChat(seed = '', forceRefresh = false) {
   const status=element('p','', 'chat-status');status.setAttribute('role','status');
   const refresh=async submitted=>{
     if (meczupChatDraft === submitted) meczupChatDraft='';
-    if (panel.isConnected) await showMeczupChat('', true);
+    if (chatWorkspace.has('meczup')) await showMeczupChat('', true);
   };
   let reviewVersion=0;
   const clearReview=()=>{reviewVersion++;preview.hidden=true;preview.replaceChildren()};

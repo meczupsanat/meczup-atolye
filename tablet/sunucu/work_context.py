@@ -10,6 +10,21 @@ import unicodedata
 
 import workspace_tools as studio
 
+# A small, explicit production vocabulary. This is lexical retrieval, not an
+# embedding service or a translation of arbitrary titles/private artwork.
+CONCEPTS = {
+    'vocal': r'\b(?:vokal\w*|vocals?|voice|voices|ses|sesi|sesin|sesinde)\b',
+    'whisper': r'\b(?:fisilt\w*|whisper\w*)\b',
+    'shout': r'\b(?:bagir\w*|shout\w*|yell\w*)\b',
+    'subtitle': r'\b(?:altyazi\w*|subtitles?|captions?)\b',
+    'dubbing': r'\b(?:dublaj\w*|dub|dubs|dubbing|dubbed)\b',
+    'translation': r'\b(?:ceviri\w*|translate\w*|translation\w*)\b',
+    'character': r'\b(?:karakter\w*|characters?)\b',
+    'continuity': r'\b(?:sureklilik\w*|continuity|consistent|consistency)\b',
+    'publication': r'\b(?:yayin\w*|publish\w*|publication\w*)\b',
+    'budget': r'\b(?:butce\w*|budgets?|costs?|maliyet\w*)\b',
+}
+
 
 def folded(value):
     value = str(value).casefold().replace('ı', 'i')
@@ -18,18 +33,25 @@ def folded(value):
 
 
 def terms(query):
-    return set(re.findall(r'[a-z0-9_]{3,}', folded(query))) - {
-        'bir', 'icin', 'olan', 'gibi', 'bunu', 'bana', 'ile', 'meczup', 'nedir'}
+    text = folded(query)
+    words = set(re.findall(r'[a-z0-9_]{3,}', text)) - {
+        'bir', 'icin', 'olan', 'gibi', 'bunu', 'bana', 'ile', 'meczup', 'nedir',
+        'the', 'and', 'what', 'which', 'this', 'that', 'for', 'with', 'are', 'was',
+        'how', 'does', 'should', 'please', 'about', 'our', 'will'}
+    return words | {'@' + name for name, pattern in CONCEPTS.items() if re.search(pattern, text)}
 
 
 def rank(records, query, *, limit=18):
-    """Relevant old records precede recent unrelated records, with stable ties."""
+    """Only lexical matches for a query; explicit empty-query listings stay intact."""
     words = terms(query)
-    def score(row):
-        text = folded(' '.join(str(row.get(k, '')) for k in ('note', 'title', 'message', 'answer')))
-        overlap = sum(1 for word in words if word in text)
-        return overlap, row.get('created', ''), row.get('id', '')
-    return sorted(records, key=score, reverse=True)[:limit]
+    ranked = []
+    for row in records:
+        text = ' '.join(str(row.get(k, '')) for k in ('note', 'title', 'message', 'answer'))
+        overlap = len(words & terms(text))
+        if str(query).strip() and not overlap:
+            continue
+        ranked.append(((overlap, row.get('created', ''), row.get('id', '')), row))
+    return [row for _, row in sorted(ranked, key=lambda pair: pair[0], reverse=True)[:limit]]
 
 
 def memories(db, query, *, work='', room='', agent='', shared=False, limit=18):

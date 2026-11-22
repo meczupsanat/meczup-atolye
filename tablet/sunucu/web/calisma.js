@@ -476,7 +476,7 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     const {form, action} = studioForm('Kaydı onayla', async () => {
       await api('/api/hafiza', {...scope, kind:kind.value, note:note.value, url:url.value,
         supersedes:item?.id || '', source});
-      if (panel.isConnected) await showConversation(room, agent, scope.work, job, '', true);
+      if (chatWorkspace.has(windowKey)) await showConversation(room, agent, scope.work, job, '', true);
     });
     form.append(studioField('Kayıt türü', kind), studioField('Not ve gerekçe', note),
       studioField('Kaynak bağlantısı', url), action);
@@ -808,9 +808,7 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
       if (chatDrafts.get(draftKey) === submittedDraft) {
         chatDrafts.set(draftKey, {...submittedDraft, mode:payload.mode, model:payload.model, message:''});
       }
-      if (panel.isConnected) {
-        if (panel.isConnected) await showConversation(room, agent, scope.work, job, '', true);
-      }
+      if (chatWorkspace.has(windowKey)) await showConversation(room, agent, scope.work, job, '', true);
     } finally {
       message.readOnly = false;
       status.textContent = '';

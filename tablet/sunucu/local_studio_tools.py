@@ -47,12 +47,12 @@ def capabilities():
             for key,name in NAMES.items()]
 
 
-def native(command, *, timeout=90):
+def native(command, *, timeout=90, cwd=None):
     executable=shutil.which(command[0])
     if not executable:raise ValueError(command[0]+' bu yürütücüde kurulu değil.')
     try:
         import time
-        with subprocess.Popen([executable,*command[1:]],stdin=subprocess.DEVNULL,
+        with subprocess.Popen([executable,*command[1:]],cwd=cwd,stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE,stderr=subprocess.PIPE) as process:
             start=time.monotonic()
             try:
@@ -161,10 +161,10 @@ def render(db,root,work,args,room,agent):
             from production_quality import check_srt
             check_srt(caption_path.read_bytes(),round(duration*1000))
             local=tmp/'captions.srt';shutil.copyfile(caption_path,local)
-            command+=['-vf','subtitles='+str(local),'-c:v','libx264','-preset','veryfast']
+            command+=['-vf','subtitles=captions.srt','-c:v','libx264','-preset','veryfast']
         else:command+=['-c:v','copy']
         command+=['-map','0:v:0','-map','1:a:0','-c:a','aac','-b:a','192k','-movflags','+faststart','-shortest',str(output)]
-        native(command,timeout=600)
+        native(command,timeout=600,cwd=tmp)
         result=probe(output)
         if not any(s['codec_type']=='video' for s in result['streams']) or not any(s['codec_type']=='audio' for s in result['streams']):
             raise ValueError('Görüntü ve ses birlikte doğrulanamadı.')

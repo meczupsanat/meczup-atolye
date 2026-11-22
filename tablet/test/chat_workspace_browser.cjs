@@ -94,6 +94,23 @@ finally:fixture.doCleanups()
     },info.work);
     assert.ok((await music.locator('.chat-basket').innerText()).includes('Önceki sohbet'));
 
+    let releaseResponse;
+    const responseGate = new Promise(resolve => { releaseResponse = resolve; });
+    await page.route('**/api/sohbet', async route => {
+      if (route.request().method() !== 'POST') return route.continue();
+      await responseGate;
+      await route.continue();
+    });
+    await music.getByLabel('Mesaj',{exact:true}).fill('Bekleyen mesaj doğru sohbete dönmeli.');
+    await music.getByRole('button',{name:'Gönder',exact:true}).click();
+    await music.getByText('Hafıza okunuyor…',{exact:true}).waitFor();
+    await music.getByLabel('Müzisyen sohbetini kapat',{exact:true}).click();
+    await page.evaluate(work => showConversation('Müzisyen','Müzisyen',work),info.work);
+    await music.getByLabel('Mesaj',{exact:true}).fill('Yanıt beklerken yazılmış yeni taslak.');
+    releaseResponse();
+    await music.getByText('Bekleyen mesaj doğru sohbete dönmeli.',{exact:true}).waitFor();
+    assert.equal(await music.getByLabel('Mesaj',{exact:true}).inputValue(),'Yanıt beklerken yazılmış yeni taslak.');
+    await page.unroute('**/api/sohbet');
     await music.getByLabel('Mesaj',{exact:true}).fill('Bunu talimat olarak al.');
     await music.getByRole('button',{name:'Gönder',exact:true}).click();
     await page.locator('#brief').waitFor();

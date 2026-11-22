@@ -145,7 +145,7 @@ const chatWorkspace = (() => {
     });
   }
 
-  return {find, begin, raise:node => { node.style.zIndex = String(++zIndex); }};
+  return {find, begin, has:key => entries.has(key), raise:node => { node.style.zIndex = String(++zIndex); }};
 })();
 
 // Selection actions keep the exact chosen text even after focus moves to a menu.

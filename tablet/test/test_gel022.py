@@ -120,6 +120,8 @@ class PersonalRuntimeTests(unittest.TestCase):
         self.cycle();self.assertEqual(self.status(run)['state'],'awaiting_revision')
         data={'id':run['id'],'position':0,'request_id':identity(),'operations':[{'tool':'inventory','args':{}}]}
         preview=self.api('/api/kisisel-calisma',{**data,'action':'revision_preview'})
+        self.assertEqual(preview['preflight']['executor'],'current_device')
+        self.assertEqual(preview['preflight']['checks'][0]['tool'],'inventory')
         body={**data,'action':'revise','approval':preview['approval'],'confirmed':True}
         self.api('/api/kisisel-calisma',body);self.api('/api/kisisel-calisma',body)
         second=self.deliver(run);self.assertEqual(second['version'],2)
