@@ -1022,3 +1022,32 @@ body:not(.phone) #desk-bottom {
   .chat-panel .chat-composer > textarea { height: 48px; }
   .chat-panel .chat-header { flex-wrap: wrap; }
 }
+
+body:not(.phone) #desk-dock > button {
+  background: transparent;
+  border-color: transparent;
+  border-radius: 8px;
+  padding: .45rem .85rem;
+  font-size: .96rem;
+}
+body:not(.phone) #desk-dock > button:hover { background: #ffffff08; }
+body:not(.phone) #desk-dock .secondary-tools > summary {
+  padding: .45rem .65rem;
+  font-size: .94rem;
+  color: var(--muted);
+}
+body:not(.phone) #desk-dock .secondary-tools[open] > button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: .45rem .65rem;
+  background: transparent;
+  border-color: transparent;
+}
+.personal-home > .section-head > h2 { font-size: 1.8rem; }
+.personal-home { padding: .8rem 1rem; }
+.personal-home .section-head > button { font-size: .9rem; padding: .4rem .75rem; }
+
+.chat-panel .chat-menu-body {
+  max-height: min(48dvh, calc(var(--window-height, 580px) - 120px));
+}

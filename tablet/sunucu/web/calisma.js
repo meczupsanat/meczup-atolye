@@ -421,10 +421,17 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   const windowKey = 'room:' + draftKey;
   if (!refresh && chatWorkspace.find(windowKey, seed)) return;
   const panel = chatWorkspace.begin(windowKey, title, false, !refresh);
-  const [state, {assets}, skillCatalog] = await Promise.all([
+  let state, assets, skillCatalog;
+  try {
+    [state, {assets}, skillCatalog] = await Promise.all([
     api(queryPath('/api/sohbet', scope)), api(queryPath('/api/eser', {work:scope.work})),
     agent ? api(queryPath('/api/ajan-becerileri',scope)) : Promise.resolve({skills:[]})
   ]);
+  } catch (error) {
+    if (panel.isConnected) panel.append(element('p', error.message, 'studio-error'),
+      studioButton('Sohbeti yeniden yükle', () => showConversation(room, agent, scope.work, job, seed, true)));
+    return;
+  }
   if (!panel.isConnected) return;
   try { localStorage.setItem('meczup-chat-work-' + scopeKey, scope.work); } catch {}
   project.addEventListener('change', () => studioAction(project, () => showConversation(room, agent, project.value)));
@@ -590,20 +597,26 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     showComposer(true);
   }));
   selectionBar.append(selectionStatus, selectionList, selectionActions);
+  const draftInstruction = text => {
+    setTaskTarget(agent ? agentTaskRole(agent) : '', agent);
+    if (!agent) {
+      taskRoom = room;
+      byId('target-agent').hidden = false;
+      byId('target-agent-name').textContent = roomNames[room] + ' · oda ajanı seçecek';
+    }
+    byId('task-work').value = scope.work;
+    byId('title').value = text.split('\n')[0].slice(0,90);
+    byId('brief').value = text.slice(0,4000);
+    byId('task-context-preview').hidden = true;
+    showComposer(true);
+  };
   for (const turn of state.turns) {
     const card = element('article', '', 'chat-turn');
     const question = element('p', turn.message, 'chat-question');
     question.setAttribute('aria-label', 'Sen');
     const selectActions = (id, speaker, text, node) => chatSelection(node, [
       {label:'Seçime ekle', run:chosen => addInstructionPart(id, speaker, text, node, chosen)},
-      {label:'Talimat taslağı', run:chosen => {
-        setTaskTarget(agent ? agentTaskRole(agent) : '', agent);
-        if (!agent) taskRoom = room;
-        byId('task-work').value = scope.work;
-        byId('title').value = chosen.split('\n')[0].slice(0,90);
-        byId('brief').value = chosen;
-        showComposer(true);
-      }}
+      {label:'Talimat taslağı', run:draftInstruction}
     ]);
     card.append(question, selectActions(turn.id, 'Sen', turn.message, question));
     for (const reply of turn.replies) {
@@ -710,6 +723,7 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     value:chatDrafts.get(draftKey)?.message ?? seed
   });
   message.setAttribute('aria-label', 'Mesaj');
+  message.dataset.chatInput = 'true';
   const mode = studioSelect([['local','Yerel hafıza okuması'], ...(state.gemini ? [['gemini','Gemini ile sohbet']] : [])]);
   const model = element('select');
   if (state.gemini) mode.value = chatDrafts.get(draftKey)?.mode || 'local';
@@ -805,6 +819,13 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   const send = studioForm('Gönder', async () => {
     const payload = input();
     if (!payload.message.trim()) return;
+    if (meczupExplicitTaskCommand(payload.message)) {
+      const turns = state.turns.map(turn => ({
+        message:turn.message, answer:turn.replies.map(reply => reply.agent + ': ' + reply.text).join('\n')
+      }));
+      draftInstruction(meczupConversationTaskDraft(turns));
+      return;
+    }
     rememberDraft();
     if (payload.mode === 'local') return post(payload);
     if (!payload.model) throw new Error('Kullanılabilir bir Gemini modeli seç.');

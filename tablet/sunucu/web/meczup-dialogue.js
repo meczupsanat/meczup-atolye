@@ -60,8 +60,17 @@ function chosenTextFrom(node, fallback) {
 async function showMeczupChat(seed = '', forceRefresh = false) {
   if (!forceRefresh && chatWorkspace.find('meczup', seed)) return;
   const panel = chatWorkspace.begin('meczup', 'Meczup', true, !forceRefresh);
-  const state = await api('/api/meczup-sohbet');
-  const planOptions = (await api('/api/meczup-sohbet-planlar')).items;
+  let state, planOptions, library;
+  try {
+    const loaded = await Promise.all([
+      api('/api/meczup-sohbet'), api('/api/meczup-sohbet-planlar'), api('/api/eserler')
+    ]);
+    [state, {items:planOptions}, library] = loaded;
+  } catch (error) {
+    if (panel.isConnected) panel.append(element('p', error.message, 'studio-error'),
+      studioButton('Sohbeti yeniden yükle', () => showMeczupChat(seed, true)));
+    return;
+  }
   if (!panel.isConnected) return;
   const transcript = element('div','', 'studio-transcript chat-transcript meczup-dialogue');
   transcript.setAttribute('role','log');
@@ -111,7 +120,6 @@ async function showMeczupChat(seed = '', forceRefresh = false) {
     renderTurn('Meczup'+(turn.mode==='local'?' · yerel kayıt':''),turn.answer,turn.id,'answer');
   }
   panel.append(transcript);
-  const library = await api('/api/eserler');
   const work = studioSelect(library.works.filter(item => item.rooms.length >= 2).map(item => [item.id, item.title]));
   if (work.options.length) {
     basket.append(studioField('Talimatın eseri', work), basketItems,
@@ -174,6 +182,7 @@ async function showMeczupChat(seed = '', forceRefresh = false) {
   const message=studioControl('textarea',{rows:3,maxLength:4000,required:true,
     value:seed || meczupChatDraft,placeholder:'Meczup’la konuş… Burada yazdıkların kendiliğinden talimat olmaz.'});
   message.setAttribute('aria-label','Meczup’a sohbet mesajı');
+  message.dataset.chatInput = 'true';
   const consentDetails=element('details');
   consentDetails.append(element('summary','Model ve paylaşılacak bağlam ayarları'));
   const shareLabel=element('label');

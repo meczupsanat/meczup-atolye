@@ -55,6 +55,10 @@ finally:fixture.doCleanups()
     await edit.getByLabel('Mesaj',{exact:true}).fill('Kurgu için ayrı taslak.');
     await page.locator('#map-title').click();
     assert.equal(await page.locator('.chat-frame').count(),3);
+    if (process.env.MECZUP_082_ARTIFACT_DIR) {
+      fs.mkdirSync(process.env.MECZUP_082_ARTIFACT_DIR,{recursive:true});
+      await page.screenshot({path:path.join(process.env.MECZUP_082_ARTIFACT_DIR,'chat-before-actions.png'),fullPage:true});
+    }
 
     // Opening another tool and changing room keeps each conversation intact.
     await page.locator('#open-works').click();
@@ -71,6 +75,7 @@ finally:fixture.doCleanups()
     assert.equal(await edit.getByLabel('Mesaj',{exact:true}).inputValue(),'Kurgu için ayrı taslak.');
 
     // Exact partial text survives focus moving from selection to its action.
+    await page.locator('#chat-session-tabs').getByRole('button',{name:'Müzisyen',exact:true}).click();
     const source = music.locator('.chat-question').filter({hasText:'Önceki sohbet'});
     await source.evaluate(node => {
       const range = document.createRange();
@@ -88,6 +93,15 @@ finally:fixture.doCleanups()
       return result.parts.length === 1 && result.parts[0].text === 'Önceki sohbet';
     },info.work);
     assert.ok((await music.locator('.chat-basket').innerText()).includes('Önceki sohbet'));
+
+    await music.getByLabel('Mesaj',{exact:true}).fill('Bunu talimat olarak al.');
+    await music.getByRole('button',{name:'Gönder',exact:true}).click();
+    await page.locator('#brief').waitFor();
+    assert.match(await page.locator('#brief').inputValue(),/Önceki sohbet kaydı/);
+    assert.equal(await page.locator('#task-work').inputValue(),info.work);
+    assert.match(await page.locator('#target-agent-name').innerText(),/Müzisyen/);
+    assert.equal((await page.evaluate(() => api('/api/atolye'))).tasks.length,0);
+    await page.locator('#desk-close').click();
 
     // Reopening an active chat brings the same draft forward.
     await page.evaluate(work => showConversation('Kurgu','Video Kurgucusu',work),info.work);

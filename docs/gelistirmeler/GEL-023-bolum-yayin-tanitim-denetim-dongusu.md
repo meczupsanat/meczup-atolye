@@ -16,6 +16,12 @@ Yeni `chat_workspace_browser.cjs` geçmişi olan ajanı kullanıcının normal g
 
 Yerel tarayıcı, Chromium başlangıcında `socket() failed: Operation not permitted` nedeniyle açılamadı. Gerçek tarayıcı testi GitHub Actions üzerinde çalıştırılacak. Bu paragraf yazılırken yeni tarayıcı sonucu henüz yok. Kodlama ve doğrulama sürüyor. GEL-023'ün diğer üretim/yayın/çok dil maddeleri açık.
 
+### İlk kaynak doğrulaması
+
+`bc628ca` / [44968089838](https://github.com/meczupsanat/meczup-atolye/actions/runs/44968089838) üzerinde **435 Python**, kaynak kontrolleri, gerçek eski 0.64 örnek geçişi ve önceki **11 tarayıcı senaryosu geçti**. Yeni çoklu sohbet senaryosu kısmi seçimden sonra arka plandaki pencereyle etkileşim kurmaya çalışırken durdu. Normal kullanıcı adımına uygun olarak önce açık sohbet sekmesiyle ilgili pencere öne getiriliyor. Kontrol atlanmadı.
+
+Aynı kaynak incelemesinde ilk pencere konumu üst gezinmeyi açık bırakacak şekilde ayarlandı. Sohbet yüklemesi hata verirse pencere içinde hata ve yeniden yükleme yolu gösterilir. Taslağa metin aktarma yalnız gerçek mesaj alanını hedefler. Bu ek değişikliklerin tarayıcı doğrulaması sonraki kaynak koşusundadır.
+
 ## Kodda doğrulanan mevcut durum
 
 | Kullanıcı beklentisi | Mevcut kod ve davranış | Açık kalan |

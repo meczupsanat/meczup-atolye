@@ -22,7 +22,7 @@ const chatWorkspace = (() => {
     entry.body.hidden = false;
     entry.frame.classList.remove('is-minimized');
     entry.tab.setAttribute('aria-pressed', 'true');
-    entry.frame.querySelector('textarea')?.focus({preventScroll:true});
+    entry.frame.querySelector('textarea[data-chat-input]')?.focus({preventScroll:true});
   }
 
   function find(key, seed = '') {
@@ -30,7 +30,7 @@ const chatWorkspace = (() => {
     if (!entry) return null;
     focus(entry);
     if (seed) {
-      const input = entry.frame.querySelector('textarea[required]');
+      const input = entry.frame.querySelector('textarea[data-chat-input]');
       if (input) {
         input.value = seed;
         input.dispatchEvent(new Event('input', {bubbles:true}));
@@ -78,11 +78,11 @@ const chatWorkspace = (() => {
       if (docked) {
         byId('chat-dock-slot').append(frame);
         byId('bottom-brief').hidden = true;
-        installDockResize(frame, titlebar);
+        installDockResize(frame);
       } else {
         layer.append(frame);
         const offset = (entries.size % 5) * 24;
-        frame.style.setProperty('--chat-start-left', (100 + offset) + 'px');
+        frame.style.setProperty('--chat-start-left', Math.max(8, window.innerWidth - Math.min(560, window.innerWidth - 16) - 24 - offset) + 'px');
         frame.style.setProperty('--chat-start-top', (80 + offset) + 'px');
         entry.geometry = adjustableWindow(frame, {
           titlebar, namespace:'conversation-' + key, minimum:{width:300, height:280}
@@ -100,7 +100,7 @@ const chatWorkspace = (() => {
     return panel;
   }
 
-  function installDockResize(frame, titlebar) {
+  function installDockResize(frame) {
     const handle = element('div', '', 'chat-dock-resize');
     handle.tabIndex = 0;
     handle.setAttribute('role', 'separator');
@@ -157,7 +157,7 @@ const chatSelection = (() => {
   toolbar.hidden = true;
   document.body.append(toolbar);
 
-  function open(node, actions, text, x, y) {
+  function open(actions, text, x, y) {
     toolbar.replaceChildren();
     for (const action of actions) {
       const control = studioButton(action.label, async () => {
@@ -178,7 +178,7 @@ const chatSelection = (() => {
     const node = selection?.anchorNode?.parentElement?.closest('.chat-selectable');
     if (!text || !node || !node.contains(selection.focusNode) || !sources.has(node)) return;
     const rect = selection.getRangeAt(0).getBoundingClientRect();
-    open(node, sources.get(node), text.slice(0,4000), rect.left, rect.bottom + 6);
+    open(sources.get(node), text.slice(0,4000), rect.left, rect.bottom + 6);
   });
   document.addEventListener('pointerdown', event => {
     if (!toolbar.contains(event.target)) toolbar.hidden = true;
@@ -192,7 +192,7 @@ const chatSelection = (() => {
     sources.set(node, actions);
     node.addEventListener('contextmenu', event => {
       event.preventDefault();
-      open(node, actions, chosenTextFrom(node, node.textContent), event.clientX, event.clientY);
+      open(actions, chosenTextFrom(node, node.textContent), event.clientX, event.clientY);
     });
     const menu = element('details', '', 'chat-message-menu');
     const summary = element('summary', '⋯');
