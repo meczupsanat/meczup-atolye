@@ -132,6 +132,48 @@ Uluslararası görünürlük için dil/ülke bazında başlık, kapak, tanıtım
 
 Eşik’in izinli bir kesitinde Türkçe ve seçilen ikinci dil için doğrulanmış altyazı, iki dilde başlık/açıklama ve sosyal medya paketi hazırlanmalı. En az bir desteklenen platformda doğru dil alanı/izinin gerçekten yüklenmesi ve izleyici tarafından açılabilmesi doğrulanmalı. Seçilen bir konuşma örneğinde dublaj yolu ayrıca denenmeli. Kaynak metin/zaman değişikliği, eksik dil, hatalı çeviri, yinelenen yükleme ve kısmi platform hataları sınanmalı. Çok dilli kod testleri, gerçek dil kalitesi ve hesapta görünürlük kanıtları aynı bölüm sürümünde kaydedilmeli.
 
+## GEL-023-08 · Alt sohbet alanı ve kalıcı çoklu sohbet pencereleri
+
+**22 Kasım 2026 kullanıcı bildirimi ve kararı** Kullanıcı doğrudan ajanla konuşmak istediğinde boş pencere ve `item is not defined` hatası görüyor. Üstteki Meczup’la konuş girişi çok büyük, çok sayıda talimat/plan düğmesi içeren pencere açıyor. Kullanıcı mevcut alt sohbet alanından bütün sohbeti yürütmek, gerektiğinde boyutunu değiştirmek ve aynı anda birkaç oda/ajanla konuşmak istiyor.
+
+**Durum** Kullanıcı ekran kanıtıyla hata ve arayüz gereksinimi kaydedildi. Hatanın çalışma anındaki kök nedeni, düzeltmesi ve yeni arayüzün uygulaması henüz doğrulanmadı. Ekran görüntüleri kullanıcının özel dosyalarında kalır. GitHub kaydı hata metnini ve gerekli davranışları içerir.
+
+### Mevcut kod izleri
+
+- `web/calisma.js` oda/ajan sohbet içeriğini ve mesaj işlemlerini, `web/meczup-dialogue.js` Meczup sohbetini, `web/masa.js` alt alanı, `web/personal-studio.js` üst günlük girişleri içerir.
+- `web/atolye.js` tek `desk-dialog` kullanır. Pencere dışına basıp bırakmayı izleyen `pressedBackdrop/isDeskBackdrop` yolu `deskDialog.close()` çağırır. Bu davranış kullanıcı talebiyle değiştirilecek.
+- Mevcut `adjustableWindow` taşıma/boyutlandırma mantığı uyumlu olduğu ölçüde yeniden kullanılmalı. Bir sohbet açıldığında diğerinin içeriğini değiştiren ortak pencere durumu çoklu sohbet için yeniden ele alınmalı.
+- Ajan sohbeti normal arayüz girişinden açılarak `item is not defined` hatasının gerçek çağrı yığını yakalanmalı. Ekrandaki hatanın kesin kaynak satırı test edilmeden atanmış sayılmaz.
+
+### Beklenen günlük kullanım
+
+| Konu | Kullanıcı beklentisi ve kabul ölçütü |
+| --- | --- |
+| Alt sohbet alanı | Meczup’la yazışma, mesaj geçmişi, dosya ekleme ve ilgili sohbet işlemleri mevcut alt alanda kullanılmalı. Ayrı büyük pencere açmak zorunlu olmamalı. |
+| Üst Meczup girişi | Giriş korunacaksa aynı alt sohbeti açmalı veya ona odaklanmalı. Aynı konuşmanın ikinci bir formunu oluşturmamalı. |
+| Boyut ve yerleşim | Alt sohbet sürüklenerek büyütülüp küçültülebilmeli. Ayrılabilen oda/ajan pencereleri taşınabilmeli ve yeniden boyutlandırılabilmeli. Dokunmatik, kalem ve fareyle çalışmalı. |
+| Çoklu sohbet | Örneğin Meczup, Müzik Odası ve bir Kurgu ajanı aynı anda açık tutulabilmeli. Pencereler ayrı boyutlandırılabilmeli ve aralarında odak değiştirilebilmeli. |
+| Açık kalma | Başka odaya, çalışma alanına veya başka sohbet penceresine dokunmak mevcut sohbeti kapatmamalı. Kapatma yalnız açık Kapat/çarpı denetimiyle olmalı. |
+| Küçültme ve geri açma | Küçültme konuşmayı sonlandırmamalı. Aynı hedefi yeniden açmak mevcut açık sohbeti öne getirmeli. Taslak, geçmiş, kaydırma konumu ve bekleyen yanıt korunmalı. |
+| Mesaj hedefi | Her pencerenin Meczup/oda/ajan adı ve varsa eser kapsamı görünür olmalı. Yanıt ve ekler doğru konuşmada kalmalı. |
+| Doğrudan ajan | Ajanla doğal sohbet normal girişinden açılmalı. Hata halinde boş panel yerine anlaşılır hata ve yeniden deneme yolu gösterilmeli, yazılan metin korunmalı. |
+| Talimata dönüştürme | Her mesajın altında büyük sabit talimat düğmeleri yerine metin seçimi, dokunmatik uzun basma veya mesajın bağlam/üç nokta menüsü kullanılmalı. Kullanıcının ChatGPT ekranındaki yerel mesaj menüsü etkileşimi görsel referanstır. |
+| Çoklu kesit | Ayrı mesajlardan seçilen kesitler mevcut talimat derleyicisine kaynak konuşma, mesaj ve oda/ajan kimliğiyle eklenebilmeli. Kaynak gösterimi ve kullanıcı düzenlemesi korunmalı. |
+| Konuşarak karar verme | Kullanıcı konuşmada anlaşılmış içeriği açıkça talimat olarak almasını istediğinde ilgili taslak aynı sohbet içinde hazırlanabilmeli. Seçim veya sıradan sohbet kendiliğinden görev başlatmamalı. |
+| Küçük işlemler | Model/bağlam, görev taslağı ve plan ayrıntıları ihtiyaç anında kompakt menü veya sohbet içi açılır bölümle erişilmeli. Her işlem ekranı örten yeni bir pencere gerektirmemeli. |
+| Dar ekran/klavye | Tablet yatay/dikey ve küçük ekranda başlık, gönderme ve kapatma erişilebilir kalmalı. Sanal klavye yazı alanını kapatmamalı; pencereler görünür sınırların dışına kaybolmamalı. |
+
+Sohbet oturumu, hedef oda/ajan ve eser kapsamıyla ayrı tutulmalı. Başka pencereye geçerken konuşma, ek, model tercihi veya bekleyen ücretli istek yanlış hedefe taşınmamalı. Pencereyi kapatıp yeniden açmak mesaj geçmişini silmemeli.
+
+### Doğrulama
+
+1. Kullanıcının doğrudan ajan girişini yeniden üret; hata kaydını yakala ve ajanla mesaj/yanıt zincirini tamamla.
+2. Meczup + oda + iki ayrı ajan sohbetini birlikte aç. Taşı, boyutlandır, sırayla yaz, alan dışına ve odalar arasında dokun. Hepsinin açık ve doğru hedefte kaldığını doğrula.
+3. Pencereyi yalnız kapatma denetimiyle kapat, yeniden aç ve geçmiş/taslağı kontrol et. Yanıt gelirken oda değiştir ve sonucun kaynak konuşmaya döndüğünü doğrula.
+4. Hem kullanıcının hem ajanın mesajından kısmi metin seç. Bağlam menüsüyle taslağa al, farklı mesaj kesitlerini birleştir. Kaynak kimlikleri ve seçilen tam metin korunmalı.
+5. Sıradan mesajın görev oluşturmadığını, açık talimat kararının mevcut görev akışına doğru kapsamla geçtiğini sınayarak eski sohbet/talimat regresyonlarını çalıştır.
+6. Gerçek MatePad’de dokunma/kalem, ekran yönü ve sanal klavyeyle kabul et. Önceki 435 test bu yeni davranışın başarısı sayılmaz.
+
 ## Geliştirme ve test sırası
 
 1. Mevcut bölüm/eser/iş yapısına olay ve bağımlılık bağlama, ilgili oda planı, sürüm geçersizleştirme.

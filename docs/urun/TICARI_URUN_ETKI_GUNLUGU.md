@@ -1,5 +1,9 @@
 # Ticari Atölye — yalnız tasarım ve gelecek analizi için etki günlüğü
 
+## GEL-023-08 · Kişisel çoklu sohbet arayüzü
+
+Kullanıcının ekran görüntüsündeki doğrudan ajan sohbet hatası, alt sohbet alanının birleştirilmesi, taşınabilir/boyutlanabilir kalıcı sohbetler ve metin seçimine bağlı talimat menüsü gereksinimleri kaydedildi. Ticari etkisi yok. Kodlama ve cihaz doğrulaması açık.
+
 ## GEL-023-07 · Global ve çok dilli Meczup Sanat
 
 Kullanıcının kişisel kanalları için çok dilli altyazı, isteğe bağlı dublaj, en az iki dilli yayın metinleri ve uluslararası tanıtım gereksinimleri belgelendi. Ticari etkisi yok. Uygulama geliştirmesi ve hesap kabulü açık.
