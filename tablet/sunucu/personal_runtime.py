@@ -17,6 +17,7 @@ import project_center
 import workspace_tools as studio
 
 MODEL_TOOLS=('model_draft','agent_plan')
+HEAVY_TOOLS=('render_video','ocr','local_transcription','audio_convert','episode_package')
 
 
 def model_context(db,work,room,agent,goal,kind,args,root=None):
@@ -68,6 +69,8 @@ def model_context(db,work,room,agent,goal,kind,args,root=None):
 
 
 def initialize(db):
+    db.execute('''CREATE TABLE IF NOT EXISTS local_resource_leases(
+      name TEXT PRIMARY KEY,owner TEXT NOT NULL,expires TEXT NOT NULL)''')
     db.executescript('''
       CREATE TABLE IF NOT EXISTS personal_runs(
         id TEXT PRIMARY KEY,work TEXT NOT NULL,goal TEXT NOT NULL UNIQUE,
@@ -269,18 +272,21 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
         remote_tools.cleanup(db,root)
         rows=db.execute("SELECT r.* FROM personal_runs r JOIN autonomous_goals g ON g.id=r.goal "
             "WHERE r.state IN ('running','awaiting_review') AND g.state='running' AND g.deadline>? "
-            "AND (r.owner='' OR r.lease_until<=?) ORDER BY r.created LIMIT 1",(now,now)).fetchall()
+            "AND (r.owner='' OR r.lease_until<=?) ORDER BY r.heartbeat,r.created,r.id LIMIT 1",(now,now)).fetchall()
         if not rows:return {'kind':'idle'}
         run=dict(rows[0]);identity=run['id']
         db.execute('UPDATE personal_runs SET owner=?,lease_until=?,heartbeat=? WHERE id=?',(worker,until,now,identity))
     import threading
     heartbeat_stop=threading.Event()
+    heavy_lease=[False]
     def heartbeat():
         while not heartbeat_stop.wait(20):
             with database() as db:
                 renewed=(datetime.now(timezone.utc)+timedelta(minutes=15)).isoformat()
                 db.execute('UPDATE personal_runs SET lease_until=?,heartbeat=? WHERE id=? AND owner=?',
                     (renewed,studio.stamp(),identity,worker))
+                if heavy_lease[0]:db.execute('UPDATE local_resource_leases SET expires=? WHERE name=? AND owner=? AND EXISTS(SELECT 1 FROM personal_runs WHERE id=? AND owner=?)',
+                    (renewed,'heavy_media',identity,identity,worker))
     heartbeat_thread=threading.Thread(target=heartbeat,daemon=True);heartbeat_thread.start()
     selected_job=[None]
     selected_position=[None]
@@ -289,6 +295,7 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
         with database() as db:
             r=db.execute('SELECT r.owner,g.state,g.deadline,g.permissions FROM personal_runs r JOIN autonomous_goals g ON g.id=r.goal WHERE r.id=?',(identity,)).fetchone()
             if not (r and r[0]==worker and r[1]=='running' and r[2]>studio.stamp() and 'local_draft' in json.loads(r[3])):return False
+            if heavy_lease[0] and not db.execute('SELECT 1 FROM local_resource_leases WHERE name=? AND owner=? AND expires>?',('heavy_media',identity,studio.stamp())).fetchone():return False
             if selected_position[0] is not None:
                 try:project_center.require_operation_preferences(db,identity,selected_position[0])
                 except ValueError:return False
@@ -345,6 +352,16 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
             if operation:
                 operation=dict(operation)
                 if operation['attempt']>=3:raise ValueError('Yerel deneme sınırına ulaşıldı.')
+                if operation['tool'] in HEAVY_TOOLS:
+                    lease=db.execute('''INSERT INTO local_resource_leases VALUES(?,?,?)
+                        ON CONFLICT(name) DO UPDATE SET owner=excluded.owner,expires=excluded.expires
+                        WHERE local_resource_leases.expires<=? OR local_resource_leases.owner=?''',
+                        ('heavy_media',identity,until,studio.stamp(),identity)).rowcount
+                    if not lease:
+                        db.execute("UPDATE personal_runs SET error='Bu cihazdaki ağır medya işlemi sırasını bekliyor.' WHERE id=?",(identity,))
+                        return {'kind':'resource_waiting','run':identity,'resource':'heavy_media'}
+                    heavy_lease[0]=True
+                db.execute("UPDATE personal_runs SET error='' WHERE id=?",(identity,))
                 db.execute("UPDATE personal_tool_operations SET state='running',attempt=attempt+1 WHERE run=? AND ordinal=? AND position=?",(identity,operation['ordinal'],position))
                 room,agent=job['room'],job['agent']
             else:
@@ -464,6 +481,7 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
         heartbeat_stop.set();heartbeat_thread.join(timeout=30)
         tools.CONTROL.reset(control)
         with database() as db:
+            if heavy_lease[0]:db.execute('DELETE FROM local_resource_leases WHERE name=? AND owner=?',('heavy_media',identity))
             db.execute("UPDATE personal_runs SET owner='',lease_until='',heartbeat=? WHERE id=? AND owner=?",(studio.stamp(),identity,worker))
 
 

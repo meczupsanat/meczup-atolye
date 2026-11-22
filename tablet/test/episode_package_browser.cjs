@@ -68,6 +68,13 @@ finally:fx.doCleanups()
    assert.ok(box.scroll<=box.width+3,JSON.stringify(box));
   }
   assert.equal((await page.evaluate(()=>api('/api/yayin'))).entries.length,0);
+  await section.getByText('Bölümün kısa durumu ve kaynakları',{exact:true}).click();
+  await section.getByText('Eser model bütçesi belirlenmedi.',{exact:true}).waitFor();
+  await openEditor('diagnostics');
+  const diagnosisEvent=page.waitForEvent('download');
+  await section.getByRole('button',{name:'Tanı dosyasını indir',exact:true}).click();
+  const diagnosisDownload=await diagnosisEvent;const diagnosisText=fs.readFileSync(await diagnosisDownload.path(),'utf8');
+  assert.equal(JSON.parse(diagnosisText).application.version,'0.83-test.1');assert.ok(!diagnosisText.includes(info.token));
   if(process.env.MECZUP_082_ARTIFACT_DIR){fs.mkdirSync(process.env.MECZUP_082_ARTIFACT_DIR,{recursive:true});await page.screenshot({path:path.join(process.env.MECZUP_082_ARTIFACT_DIR,'episode-package.png'),fullPage:true});}
   assert.deepEqual(errors,[]);console.log('PASS: real two-language work editor, independent artifact reviews, frozen local package and actual ZIP download, small/tablet layouts; no publication/provider calls.');
  }finally{await browser?.close();fixture.kill('SIGTERM');}

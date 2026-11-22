@@ -1,5 +1,9 @@
 # Ticari Atölye — yalnız tasarım ve gelecek analizi için etki günlüğü
 
+## GEL-023-10F/10G/10H · Kişisel maliyet, kısa durum ve tanı
+
+Var olan iş/model/harcama defterleriyle bölüm özeti, ağır yerel işlem sırası, metadata tanısı ve seçili geçici aktarım temizliği eklendi. Boş hedefte sentetik restore sınandı. Ticari etkisi yok; ticari gözlemleme/SaaS/ödeme kodu yok.
+
 ## GEL-023-07/10D/10E · Kişisel çok dilli bölüm ve bağımlılık kaydı
 
 Mevcut eser/dosya/araç/yayın kayıtlarına çok dilli dosyalı bölüm paketi, dil/terim/inceleme bağımlılıkları ve tam paket kimliğine bağlı yayın doğrulaması eklendi. Ticari etkisi yok. Ticari kanal/hesap/abonelik/SaaS kodu eklenmedi.

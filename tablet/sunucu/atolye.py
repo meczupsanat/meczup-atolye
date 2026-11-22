@@ -73,6 +73,8 @@ import task_coordination
 import phone_deliveries
 import project_center
 import episode_package
+import episode_status
+import studio_diagnostics
 import local_exports
 import studio_automation
 import finance_audit
@@ -146,6 +148,9 @@ STUDIO_POST.add('/api/ekip-ses-araligi')
 STUDIO_POST.update(('/api/proje-islem','/api/arsiv-islem'))
 STUDIO_GET.update(('/api/proje-merkez','/api/proje-durum'))
 STUDIO_GET.add('/api/bolum-paketi')
+STUDIO_GET.add('/api/bolum-durum')
+STUDIO_GET.add('/api/atolye-tani')
+STUDIO_POST.add('/api/tani-islem')
 STUDIO_POST.add('/api/bolum-islem')
 STUDIO_GET.add('/api/rutinler')
 STUDIO_POST.add('/api/rutin-islem')
@@ -898,6 +903,8 @@ class Handler(BaseHTTPRequestHandler):
             return {k:v for k,v in progress.items() if k!='event'}
         with database() as db:
             if path=='/api/bolum-paketi':return episode_package.listing(db,studio.field(query,'work',32),asset_root())
+            if path=='/api/bolum-durum':return episode_status.summary(db,studio.field(query,'work',32),asset_root())
+            if path=='/api/atolye-tani':return studio_diagnostics.report(db,asset_root(),TOKEN)
             if path=='/api/mcp-araclari':return {'items':mcp_tools.listing(db)}
             if path=='/api/sanal-broker':
                 work=studio.field(query,'work',32);studio.scope(db,{'work':work,'room':'finance'})
@@ -1463,14 +1470,14 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/api/meczup-sohbet-onizle':
                 if mode not in ('gemini','gateway'):raise ValueError('Yalnız gerçek model sohbeti önizlenir.')
                 with database() as db:
-                    result=meczup_dialogue.preview(db,data,TOKEN,model)
+                    result=meczup_dialogue.preview(db,data,TOKEN,model,asset_root())
                     if gateway:
                         result['maximum_micros']=model_gateway.bound(gateway,result['prompt'])
                         result['cost']='Kayıtlı tarifeyle rezervasyon üst sınırı '+str(result['maximum_micros']/1000000)+' USD. Sağlayıcı faturası ayrıca teyit edilir.'
                     return result
             with database() as db:
                 db.execute('BEGIN IMMEDIATE')
-                claim=meczup_dialogue.claim(db,data,TOKEN,model)
+                claim=meczup_dialogue.claim(db,data,TOKEN,model,asset_root())
             if claim['existing']:
                 return claim['existing']
             try:
@@ -1480,7 +1487,8 @@ class Handler(BaseHTTPRequestHandler):
                     answer=model_gateway.call(database,gateway['id'],claim['context']['prompt'],
                         subject=claim['request_id'],expected_version=gateway['version'])
                 else:
-                    answer=meczup_dialogue.local_note(claim)
+                    with database() as db:
+                        answer=episode_status.local_reply(db,asset_root(),data['message']) or meczup_dialogue.local_note(claim)
                 with database() as db:
                     db.execute('BEGIN IMMEDIATE')
                     return meczup_dialogue.complete(db,claim,answer)
@@ -1552,6 +1560,10 @@ class Handler(BaseHTTPRequestHandler):
                 saved=paid_requests.begin(db,data,'Çok dilli bölüm')
                 if saved is not None:return saved
                 result=episode_package.execute(db,data,asset_root(),TOKEN);paid_requests.finish(db,data['request_id'],result);return result
+            if path=='/api/tani-islem':
+                saved=paid_requests.begin(db,data,'Yerel tanı ve geçici alan')
+                if saved is not None:return saved
+                result=studio_diagnostics.execute(db,data,asset_root(),TOKEN);paid_requests.finish(db,data['request_id'],result);return result
             if path == '/api/telefon-teslim-karar':
                 return phone_deliveries.decide(db,data,asset_root(),TOKEN,self.phone_digest)
             if path == '/api/ajan-uzmanlasma-oner':

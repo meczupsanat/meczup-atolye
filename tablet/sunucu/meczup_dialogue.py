@@ -112,7 +112,7 @@ def _turns(db):
     return list(reversed(turns))
 
 
-def context(db, data):
+def context(db, data, root=None):
     message=studio.field(data,'message',4000)
     shared=_checked_bool(data,'include_shared',False)
     with_plan=_checked_bool(data,'include_plan_status',False)
@@ -137,6 +137,9 @@ def context(db, data):
         shared_data={'eserler':works,'güncel_kararlar':notes,
                      'uzman_işleri':jobs,'meczup_görevleri':tasks,
                      'kullanıcı_onaylı_ilkeler':guide_workspace.profile_context(db)}
+        import episode_status
+        shared_data['bolum_durumlari']=[episode_status.summary(db,row['id'],root) for row in works
+            if work_context.folded(row['eser']) in work_context.folded(message)][:3]
     prompt=(
       "Sen Meczup Atölye'nin mevcut Meczup koordinatörüsün. Kullanıcıyla Türkçe, "
       "doğal, açık, sürekliliği olan bir SOHBET yürüt. Selamı talimat, proje veya "
@@ -175,10 +178,10 @@ def signature(secret,ctx,model,request):
                   ensure_ascii=False).encode(),hashlib.sha256).hexdigest()
 
 
-def preview(db,data,secret,model):
+def preview(db,data,secret,model,root=None):
     if data.get('mode') not in ('gemini','gateway'):raise ValueError('Canlı sohbet için bağlı model kipini seç.')
     req=_request(data)
-    ctx=context(db,data)
+    ctx=context(db,data,root)
     return {'request_id':req,'approval':signature(secret,ctx,model,req),
             'prompt':ctx['prompt'],'model':model,'shared_summary':ctx['shared_summary'],
             'plan_summary':ctx['plan_summary'],
@@ -186,7 +189,7 @@ def preview(db,data,secret,model):
             'cost':'Çağrı maliyeti önceden kesin bilinmez; mevcut Gemini bütçe sınırları uygulanır.'}
 
 
-def claim(db,data,secret,model):
+def claim(db,data,secret,model,root=None):
     mode=studio.field(data,'mode',10)
     if mode not in ('local','gemini','gateway'):raise ValueError('Meczup sohbet kipini seç.')
     req=_request(data)
@@ -213,7 +216,7 @@ def claim(db,data,secret,model):
                                 'created_task':False,'replayed':True}}
         raise ValueError('Bu sohbet isteği '+('hâlen işleniyor' if old['state']=='pending' else
             'sonucu belirsiz')+'; aynı kimlikle yeni model çağrısı yapılmadı. Durumunu kontrol et.')
-    ctx=context(db,data)
+    ctx=context(db,data,root)
     if mode in ('gemini','gateway'):
         if data.get('consent') is not True:raise ValueError('Gemini gönderimi için açık onay gerekiyor.')
         approval=studio.field(data,'approval',64)

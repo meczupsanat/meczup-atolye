@@ -194,8 +194,15 @@ def artifact(db, identity, work):
     return dict(row)
 
 
-def freshness(db, root, row, *, current=None, visited=None):
+def cached_asset(db, root, work, identity, cache):
+    key=(work,identity)
+    if key not in cache: cache[key]=projects.asset(db,root,work,identity,256*1024*1024)
+    return cache[key]
+
+
+def freshness(db, root, row, *, current=None, visited=None, file_cache=None):
     current = current or plan(db, row['work'])
+    file_cache={} if file_cache is None else file_cache
     visited = set(visited or ())
     if row['id'] in visited or len(visited) >= 40:
         raise ValueError('Bölüm bağımlılığı döngülü veya çok derin.')
@@ -211,7 +218,7 @@ def freshness(db, root, row, *, current=None, visited=None):
                 reasons.append('Kaynak sürümü değişti: ' + dep['role'])
             elif now:
                 try:
-                    actual = projects.asset(db, root, row['work'], now['asset'], 256 * 1024 * 1024)
+                    actual = cached_asset(db, root, row['work'], now['asset'], file_cache)
                     if actual['sha256'] != now['sha256']: reasons.append('Kaynak dosyanın içeriği değişti: ' + dep['role'])
                 except (ValueError, OSError): reasons.append('Kaynak dosya okunamadı: ' + dep['role'])
         elif dep['type'] == 'creative':
@@ -223,14 +230,14 @@ def freshness(db, root, row, *, current=None, visited=None):
         elif dep['type'] == 'artifact':
             linked = artifact(db, dep['id'], row['work'])
             newest = db.execute('SELECT id FROM episode_artifacts WHERE work=? AND slot=? ORDER BY version DESC LIMIT 1', (row['work'], linked['slot'])).fetchone()
-            if not newest or newest['id'] != linked['id'] or freshness(db, root, linked, current=current, visited=visited)['stale']:
+            if not newest or newest['id'] != linked['id'] or freshness(db, root, linked, current=current, visited=visited,file_cache=file_cache)['stale']:
                 reasons.append('Bağlı çıktı güncel değil: ' + linked['slot'])
             reviewed = db.execute('SELECT version,verdict FROM episode_artifact_reviews WHERE artifact=? ORDER BY version DESC LIMIT 1', (linked['id'],)).fetchone()
             if not reviewed or reviewed['verdict'] != 'approved' or reviewed['version'] != dep.get('review_version'):
                 reasons.append('Bağlı çıktının inceleme kararı değişti: ' + linked['slot'])
     if content.get('file'):
         try:
-            actual = projects.asset(db, root, row['work'], content['file']['asset'], 256 * 1024 * 1024)
+            actual = cached_asset(db, root, row['work'], content['file']['asset'], file_cache)
             if actual['sha256'] != content['file']['sha256']: reasons.append('Çıktı dosyası değişti.')
         except (ValueError, OSError): reasons.append('Çıktı dosyası okunamadı.')
     return {'stale':bool(reasons), 'reasons':list(dict.fromkeys(reasons)),
@@ -325,9 +332,9 @@ def review(db, data, root):
 
 
 def listing(db, work, root):
-    contract = plan(db, work); items = []
+    contract = plan(db, work); items = [];file_cache={}
     for row in latest(db, work):
-        checked = freshness(db, root, row, current=contract)
+        checked = freshness(db, root, row, current=contract,file_cache=file_cache)
         reviewed = db.execute('SELECT * FROM episode_artifact_reviews WHERE artifact=? ORDER BY version DESC LIMIT 1', (row['id'],)).fetchone()
         approved = bool(reviewed and reviewed['verdict'] == 'approved' and reviewed['fingerprint'] == checked['fingerprint'] and not checked['stale'])
         items.append({**row, 'content':json.loads(row['content']), 'dependencies':json.loads(row['dependencies']),
@@ -338,7 +345,7 @@ def listing(db, work, root):
     else:
         for role, source in contract['sources'].items():
             try:
-                if projects.asset(db, root, work, source['asset'], 256 * 1024 * 1024)['sha256'] != source['sha256']:
+                if cached_asset(db, root, work, source['asset'], file_cache)['sha256'] != source['sha256']:
                     blockers.append('Kaynak dosya değişmiş: ' + role)
             except (ValueError, OSError): blockers.append('Kaynak dosya okunamadı: ' + role)
         for tag in contract['languages']:
@@ -449,7 +456,12 @@ def export(db, data, root):
         for source in files.values():
             record = projects.asset(db, root, work, source['asset'], 256 * 1024 * 1024)
             if record['sha256'] != source['sha256']: raise ValueError('Bölüm dosyası dışa aktarmadan önce değişti.')
-            zipped.write(root / record['id'], 'files/' + record['id'])
+            copied=hashlib.sha256();size=0
+            with (root / record['id']).open('rb') as source_stream, zipped.open('files/' + record['id'],'w') as destination:
+                for block in iter(lambda:source_stream.read(1024*1024),b''):
+                    destination.write(block);copied.update(block);size+=len(block)
+            if copied.hexdigest()!=source['sha256'] or size!=source['bytes']:
+                raise ValueError('Bölüm dosyası ZIP yazımı sırasında değişti. Paket kaydedilmedi.')
         for item in content['artifacts']:
             if item['content']['kind'] == 'metadata':
                 zipped.writestr('metadata/' + item['content']['language'] + ('-' + item['content']['platform'] if item['content']['platform'] else '') + '.json',

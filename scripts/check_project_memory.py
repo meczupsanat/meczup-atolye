@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import ast
 import re
 import subprocess
 import sys
@@ -60,6 +61,15 @@ def main() -> int:
         check(gradle_field(gradle, "applicationId") == app_id, "Android applicationId matches project-state")
     else:
         check(False, "tablet/app/build.gradle exists")
+
+    public_version = ROOT / 'tablet/sunucu/build_info.py'
+    if public_version.is_file():
+        constants={}
+        for node in ast.parse(public_version.read_text(encoding='utf-8')).body:
+            if isinstance(node,ast.Assign) and len(node.targets)==1 and isinstance(node.targets[0],ast.Name):
+                constants[node.targets[0].id]=ast.literal_eval(node.value)
+        check((constants.get('VERSION'),constants.get('VERSION_CODE'),constants.get('APPLICATION_ID'))==
+              (version,version_code,app_id),'diagnostic version matches Android and project-state')
 
     for name in [
         "docs/00_BASLA.md", "docs/PROJE_PUSULASI.md", "docs/MIMARI_HARITASI.md",

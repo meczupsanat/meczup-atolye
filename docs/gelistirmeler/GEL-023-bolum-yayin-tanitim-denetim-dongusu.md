@@ -78,6 +78,24 @@ Yayın taslakları **tam onaylanmış paket kimliğine** bağlanır. Yeni paket 
 
 **Açık sınırlar** SRT zaman/biçim kontrolü çevirinin anlam doğruluğu değildir. Model planı kod yolu ve gerçek dosya üretimi taklit sağlayıcıyla sınandı. Canlı çeviri/dublaj hesabı, gerçek şiirsel kabul, seçilebilir platform dil/ses izlerinin yüklenmesi, otomatik bölüm olay zinciri, çok kipli yaratıcı inceleme ve tabletin bağımsız araç kurulumu henüz kapanmadı. Çalışma bütün GEL-023 kapsamı için sürüyor.
 
+## Bölümün maliyeti, kısa durumu ve yerel tanı · kodlama devamı
+
+`episode_status.py` mevcut model kullanım/işlem defterinden gerçekleşen, ayrılmış ve henüz ayrılmamış model üst tahminini ayırır. Aynı istek zaten kaydedildiyse plan tutarı ikinci kez eklenmez. Diğer kullanım defteri ve para birimleri çevrim yapılmadan ayrı gösterilir; bilinmeyen tutar saklanmaz. Meczup'un yerel kipindeki açık eser/durum sorusu kayıtlı bölümden yanıtlanır. İzinli model sohbetinin ortak bağlamına da aynı kapsamlı özet eklenir. Özel yükleme/platform işleme/kamuya yayın birbirine çevrilmez. Durum okuma yeni iş, harcama veya bildirim oluşturmaz.
+
+Ağır yerel medya/ZIP işleri cihaz veritabanındaki süreli tek kaynak kirasını kullanır. İş sırası beklemek deneme hakkını tüketmez. Kalp atışı kirayı yeniler, işlem sonunda bırakır; süresi dolmuş kira geri alınır. İş seçimi kalp atışına göre döndürülerek bekleyen işin diğerlerini sürekli öne kapatması önlenir. PC'deki bağımsız birden çok yürütücü için host çapında ayrı kaynak ölçümü bu kodun garantisi değildir.
+
+`studio_diagnostics.py` ve mevcut eser ekranındaki katlı işlem; uygulama/araç sürümü, sayımlar, başarısız adım kimliği, boş alan ve geçici aktarım dosyalarını gösterir. Tanı çıktısı özgün metin/ses/görüntü, hesap anahtarı veya ham sağlayıcı hatası içermez. Kaynak revizyonu bilinmiyorsa boş kalır. Tanı sürümü Android/project-state ile kaynak kontrolünde eşleştirilir. Aktif aktarım ve sembolik bağlantı temizlenemez. Seçilen iptal/süre dolumu/tamamlanmış aktarımın boyut/özet/durum kanıtı yeniden denetlenir; yalnız ayrı geçici dizindeki seçili dosya kaldırılır. Kalıcı master'a dokunulmaz. Gerçek boş hedefte sentetik yedek dönüşü ve dosya özetleri sınandı; geçici çalıştırıcı kiraları restore sırasında düşürülür.
+
+**Kanıt** Önceki paket kaynağı `bb8ef2bb0af5bec68ba6c3d4bb71305ca74589b2`, [45022108350](https://github.com/meczupsanat/meczup-atolye/actions/runs/45022108350) üzerinde 466 Python ve **13 gerçek Chromium senaryosu**, gerçek 0.64 örnek geçişi ve kaynak kontrollerinden geçti. Yeni maliyet/sıra/tanı/ZIP yazımı sırasındaki değişiklik için 9 odaklı test geçti. Yeni maliyet/sıra/tanı kaynağında yerelde **475 Python testi geçti**. Tarayıcı senaryosuna kaynak özeti ve gerçek tanı JSON indirmesi eklendi. Yeni tarayıcı doğrulaması sürüyor. Fiziksel uzun iş/pil/uyku/gerçek yedek kabulü yapılmadı.
+
+## 22 Kasım güncel resmî sağlayıcı incelemesi
+
+Önceki Suno erişim belirsizliği güncellendi. Suno'nun 18 Kasım tarihli [MCP tanıtımı](https://help.suno.com/en/articles/14551361) ve [FAQ](https://help.suno.com/en/articles/14486145), resmî `https://api.suno.com/mcp` adresini ve hesap yetkilendirmesini açıklıyor. Kredi kullanan üretim işlemleri mevcut okuma amaçlı `mcp_tools.py` ile otomatik aynı kapsam sayılamaz. Resmî OAuth/araç şeması, seçili işlemin ücret/dosya/üretim kapsamı ve sonuç dosyası bağlantısı tamamlanıp hesapta doğrulanmadan GEL-023-01 kapatılamaz. Bu incelemede hesap bağlama, üretim veya kredi tüketimi yapılmadı.
+
+Google'ın [güncel Veo belgesi](https://aistudio.google.com/docs/veo), Gemini API'deki Veo 3.1 preview modellerinin 22 Ekim 2026'da kapatıldığı uyarısını içeriyor. Aynı sayfada tarihsel örnekler bulunduğu için eski preview model adını yeni çalışır adaptör sayma. [Video üretimi genel kılavuzu](https://ai.google.dev/gemini-api/docs/video) Omni/kurumsal seçenekleri gösterir. Flow hesabıyla API hesabı/eşdeğer kredi varsayımı yapılmaz. Gerçek hesap/model erişimi doğrulanır.
+
+YouTube [captions.insert](https://developers.google.com/youtube/data/reference/rest/v3/captions/insert) ayrı altyazı izi ve uygun OAuth kapsamını; [videos.update](https://developers.google.com/youtube/data/reference/rest/v3/videos/update) yerelleştirmeyi ve görünürlük/zamanlamayı belgeler. Güncellemede belirtilmeyen mevcut alanların silinebildiği uyarısı dikkate alınmalı. Bunlar bu paragrafla kodlanmış/yüklenmiş özellik sayılmaz; paket sonrası resmî platform adaptörü kapsamıdır.
+
 ## Kodda doğrulanan mevcut durum
 
 | Kullanıcı beklentisi | Mevcut kod ve davranış | Açık kalan |

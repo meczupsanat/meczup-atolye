@@ -1,16 +1,25 @@
 'use strict';
 
 // One folded editor in the existing work window. No new top-level navigation.
-function episodeStudio(work, hub, state, refresh) {
+function episodeStudio(work, hub, state, refresh, episodeStatus) {
   const section=companyDetails('Çok dilli bölüm · '+(state.ready?'paket hazırlanabilir':'hazırlık'));
   section.dataset.episode=work.id;
   const status=element('div');
   status.append(element('p',state.plan ? state.plan.languages.join(' · ')+' · '+state.plan.title : 'Kaynak master ve hedef dilleri belirle.'));
   for(const reason of state.blockers)status.append(element('p',reason,'studio-error'));
   status.append(element('small',state.notice));section.append(status);
+  if(episodeStatus){
+    const cost=episodeStatus.cost;const overview=companyDetails('Bölümün kısa durumu ve kaynakları');
+    overview.append(element('p',episodeStatus.message),
+      element('p','Model · gerçekleşen '+(cost.spent_micros/1000000)+' USD · ayrılmış '+(cost.held_micros/1000000)+' USD · henüz ayrılmamış üst tahmin '+(cost.planned_unreserved_micros/1000000)+' USD'),
+      element('p',cost.budget_micros===null?'Eser model bütçesi belirlenmedi.':'Eser model bütçesi '+(cost.budget_micros/1000000)+' USD'),
+      element('small',cost.notice));
+    if(cost.unknown_amounts)overview.append(element('p',cost.unknown_amounts+' model kaydının tutarı bilinmiyor.','studio-error'));
+    section.append(overview);
+  }
   const editor=projectChoice([['plan','Kaynak ve dil planı'],['metadata','Başlık ve açıklama'],['subtitle','Altyazı dosyası'],
     ['social','Sosyal medya metni'],['translation','Çeviri metni'],['dub','Dublaj dosyası'],['cut','Platform kesiti'],
-    ['thumbnail','Kapak'],['promotion','Tanıtım planı'],['glossary','Eser adı ve terim eşlemesi'],['review','Çıktıları incele'],['package','Bölüm paketi']],'Bir işlem seç');
+    ['thumbnail','Kapak'],['promotion','Tanıtım planı'],['glossary','Eser adı ve terim eşlemesi'],['review','Çıktıları incele'],['package','Bölüm paketi'],['diagnostics','Tanı ve geçici alan']],'Bir işlem seç');
   section.append(studioField('Bölümde düzenlenecek alan',editor));
   const body=element('div');section.append(body);
   const local=hub.files.filter(file=>!file.url);
@@ -44,6 +53,22 @@ function episodeStudio(work, hub, state, refresh) {
         glossary:c.glossary||[]},id));return;
     }
     if(!kind)return;
+    if(kind==='diagnostics'){
+      body.append(element('p','Yerel araçlar ve geçici aktarım alanı okunuyor…'));
+      api('/api/atolye-tani').then(report=>{
+        if(!body.isConnected||editor.value!==kind)return;
+        body.replaceChildren(element('p',report.application.version+' · '+report.application.id),element('p',report.notice));
+        for(const tool of report.tools)body.append(element('p',tool.tool+' · '+(tool.present?(tool.version||'kurulu'):'bu cihazda yok')));
+        body.append(studioButton('Tanı dosyasını indir',async()=>{const saved=await api('/api/tani-islem',{work:work.id,action:'export',request_id:newRequestId()});await downloadWorkAsset(saved.asset,saved.name);}));
+        const choices=[];
+        for(const file of report.temporary_files){const box=studioControl('input',{type:'checkbox',disabled:!file.eligible});
+          body.append(studioField(file.id.slice(0,8)+' · '+file.bytes+' bayt · '+file.reason,box));choices.push({box,file});}
+        if(choices.some(row=>row.file.eligible))body.append(studioButton('Seçili geçici dosyaları temizle',async()=>{
+          await api('/api/tani-islem',{work:work.id,action:'clean',request_id:newRequestId(),confirmed:true,
+            files:choices.filter(row=>row.box.checked).map(row=>({id:row.file.id,proof:row.file.proof}))});draw();
+        }));
+      }).catch(error=>{body.replaceChildren(element('p',error.message,'studio-error'));});return;
+    }
     if(!contract){body.append(element('p','Önce kaynak ve dil planını kaydet.'));return;}
     if(kind==='glossary'){
       for(const row of contract.glossary)body.append(element('p',row.source+' → '+row.target+' · '+row.language));
