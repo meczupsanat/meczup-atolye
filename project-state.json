@@ -20,15 +20,18 @@
       "stored_in_repository": false
     },
     "tests": {
-      "python": "pending",
-      "browser": "pending",
+      "python": "442/442 PASS source 376b6ad18f0ebca72f86922f49e49df1616644c5; subsequent temporary-volume check passed focused tests, latest CI pending",
+      "browser": "12/12 Chromium PASS source 376b6ad18f0ebca72f86922f49e49df1616644c5",
       "android_release": "not_built",
-      "physical_and_creative": "not_run"
+      "physical_and_creative": "not_run",
+      "source_validation": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44993314228"
     },
     "user_device_acceptance": {
       "installed_and_opened": false,
       "full_functional_acceptance": false
-    }
+    },
+    "draft_pr": 46,
+    "last_verified_source_commit": "376b6ad18f0ebca72f86922f49e49df1616644c5"
   },
   "pointers": {
     "vision": "docs/PROJE_PUSULASI.md",
@@ -90,7 +93,7 @@
     "publication_lifecycle_gaps": "docs/gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md",
     "global_multilingual_publication": "docs/gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md"
   },
-  "next_action": "GEL-023 kodlaması sürüyor. Önce çoklu sohbet, doğrudan ajan hatası ve sade günlük arayüzü doğrula. Sonra bölüm üretim/yayın ve çok dilli paket adımlarını aynı geliştirmede tamamla.",
+  "next_action": "GEL-023 / PR #46. Son disk düzeltmesinin toplu CI kanıtını kaydet. Ardından mevcut project_profiles.preferences sürümünü çalışma sözleşmesi, türev ve denetime bağla (10C); çok dilli bölüm paketi ve bağımlılık geçersizleştirmeye devam et. Tek kapsamlı APK ve toplu cihaz kabulü kararı korunur.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,

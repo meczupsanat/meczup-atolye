@@ -1,5 +1,9 @@
 # Güncel iş yönü ve sıradaki tek adım
 
+## 22 Kasım 2026 · GEL-023 / 0.83 geliştirmesi
+
+[GEL-023](gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md) ve [0.83 kaydı](surumler/0.83-test.1.md) güncel kaynak/test ayrımını tutar. Taslak PR #46 üzerinde çoklu sohbet ve sade günlük masa, yerel araç provası ve sınırlı Türkçe–İngilizce hafıza eşlemesi geliştirildi. Sıradaki kod noktası mevcut eser tercihlerinin sürümünü çalışma sözleşmesi, türev dosya ve denetim kanıtına bağlamak, sonra çok dilli bölüm paketi ve bağımlılık/geçersizleştirmedir. Eski sürümlerin cihaz kabulü ve yeni canlı/yaratıcı kabul açık kalır. Tek kapsamlı APK/cihaz oturumu kararı korunur.
+
 ## 21 Kasım 2026 · Kullanıcının toplu geliştirme kararı
 
 Dar pilot önerisi [GEL-022](gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md) ile genişletildi: ticari kapsam dışında kalan kişisel geliştirmeler PR #45 üzerinde toplandı. [İmzalı aday ve tek cihaz kabulü](surumler/0.82-test.1.md) güncel durumu gösterir. [Tarihsel gereksinim → kod/test/erişim eşlemesi](gelistirmeler/GEL-022-kapsam-esleme.md) geçerlidir. Kod sonrasında tek toplu regresyon, tek APK adayı ve tek fiziksel kabul oturumu. Main ve kurulu uygulama otomatik değiştirilmez. Geçmiş kabul eksikleri, yeni otomatik test sonucu ile kapatılmaz.

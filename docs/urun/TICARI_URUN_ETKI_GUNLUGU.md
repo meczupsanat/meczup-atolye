@@ -1,5 +1,9 @@
 # Ticari Atölye — yalnız tasarım ve gelecek analizi için etki günlüğü
 
+## GEL-023-10B/10D · Yerel üretim provası ve iki dilli hafıza
+
+Mevcut kişisel çalışma önizlemesine kısa yerel codec/OCR/araç ve disk kontrolleri; mevcut hafıza erişimine sınırlı Türkçe–İngilizce kavram eşlemesi eklendi. Sonradan gelen sohbet yanıtı ve yeni taslağın korunması geliştirildi. Ticari etkisi yok. Ticari ürün, hesap/ödeme veya çok kullanıcılı erişim kodu eklenmedi.
+
 ## GEL-023 · 0.83 çoklu sohbet ve sade masa kodlaması
 
 Doğrudan ajan sohbet hatası, alt Meczup alanı, kalıcı oda/ajan pencereleri, metin seçimi menüsü ve günlük iş listesinin yoğunluğu ele alındı. Ticari etkisi yok. Yeni ticari hesap/ödeme/ürün kodu eklenmedi.

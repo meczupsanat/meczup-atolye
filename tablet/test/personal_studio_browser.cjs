@@ -40,7 +40,7 @@ finally:stop.set();thread.join(2);fx.doCleanups()
  await page.getByLabel('Hedef',{exact:true}).fill('Örnek dosyaları denetle ve tek iş devri hazırla.');
  await page.getByLabel('Çalışma',{exact:true}).selectOption('inventory');
  await page.getByRole('button',{name:'Çalışma kapsamını gör',exact:true}).click();
- await page.getByText('Yerel koşullar uygun · ayrıntılar',{exact:true}).click();
+ await page.getByText('İş öncesi kontrol · bilinen eksik yok',{exact:true}).click();
  await page.getByText('Dosya ve kaynak denetimi · Uygulama içi araç. Gerçek çıktı çalışma sırasında denetlenir.',{exact:true}).waitFor();
  let jobs=await page.evaluate(w=>api('/api/ekip?work='+w),info.work);assert.equal(jobs.jobs.length,0);
  await page.getByRole('button',{name:'Bu kapsamla çalışmaya başla',exact:true}).click();

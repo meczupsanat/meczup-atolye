@@ -2,7 +2,7 @@
 
 22 Kasım 2026. Kullanıcı örneği Eşik 1. bölümün hazır olduğunda sosyal medya, reklam/pazarlama, analiz ve görsel denetim dahil ilgili odaların kendiliğinden birlikte çalışmasıdır.
 
-**Durum** Kaynak incelemesi ve kabul kapsamı kaydedildi. Aşağıdaki eksik bağlantılar henüz kodlanmadı. 0.82 otomatik testleri ve imzalı APK bu döngünün tamamlandığına kanıt oluşturmaz. İncelenen uygulama kaynağı `354c2e9b919c77a9e056de83013d488fb00f97b7`.
+**Durum** 0.83 geliştirmesi başladı. Sohbet/arayüz değişiklikleri, yerel iş öncesi kontrolü ve sınırlı Türkçe–İngilizce hafıza eşlemesi kodlandı. Bölümün tam üretim/yayın/öğrenme döngüsü açık. 0.82 otomatik testleri ve imzalı APK bu döngünün tamamlandığına kanıt oluşturmaz. İlk incelemenin uygulama kaynağı `354c2e9b919c77a9e056de83013d488fb00f97b7`.
 
 ## 22 Kasım · Kodlama başladı
 
@@ -21,6 +21,34 @@ Yerel tarayıcı, Chromium başlangıcında `socket() failed: Operation not perm
 `bc628ca` / [44968089838](https://github.com/meczupsanat/meczup-atolye/actions/runs/44968089838) üzerinde **435 Python**, kaynak kontrolleri, gerçek eski 0.64 örnek geçişi ve önceki **11 tarayıcı senaryosu geçti**. Yeni çoklu sohbet senaryosu kısmi seçimden sonra arka plandaki pencereyle etkileşim kurmaya çalışırken durdu. Normal kullanıcı adımına uygun olarak önce açık sohbet sekmesiyle ilgili pencere öne getiriliyor. Kontrol atlanmadı.
 
 Aynı kaynak incelemesinde ilk pencere konumu üst gezinmeyi açık bırakacak şekilde ayarlandı. Sohbet yüklemesi hata verirse pencere içinde hata ve yeniden yükleme yolu gösterilir. Taslağa metin aktarma yalnız gerçek mesaj alanını hedefler. Bu ek değişikliklerin tarayıcı doğrulaması sonraki kaynak koşusundadır.
+
+### İkinci kaynak doğrulaması ve devam kaydı
+
+`62c7fef5dcbd214568ed25b6c71d01ce237550e4` / [44968580276](https://github.com/meczupsanat/meczup-atolye/actions/runs/44968580276) üzerinde **435 Python, 12 gerçek Chromium senaryosu, JavaScript kontrolleri ve gerçek 0.64 kaynaklı örnek geçişi geçti**. Çoklu sohbet ekran görüntüleri sentetik örnekle incelendi. Bu kanıt, daha sonra eklenen aşağıdaki kaynak değişikliklerini kapsamaz.
+
+`376b6ad18f0ebca72f86922f49e49df1616644c5` aşağıdaki değişiklikleri içerir. **442 Python ve 12 gerçek Chromium senaryosu geçti**. [44993314228](https://github.com/meczupsanat/meczup-atolye/actions/runs/44993314228) bu kaynağın başarılı CI koşusudur. Eski 0.64 kaynaklı sentetik geçiş ve JavaScript kontrolleri de geçti. Gecikmiş yanıt testi ve mevcut önizlemede iş öncesi kontrol görünümü bu koşuda doğrulandı.
+
+- Yanıt beklerken oda/ajan penceresini kapatıp yeniden açınca yanıt güncel pencereye döner. Bu sırada yazılmış yeni taslak korunur. Tarayıcı senaryosuna geciktirilmiş HTTP yanıtı eklendi.
+- `studio_preflight.py` ilk ve düzeltme önizlemesine bağlandı. Eksik araç/model, OCR dili ve PDF dönüştürücüsü; kısa gerçek PCM ve H.264/AAC+SRT üretimi; ffprobe akış doğrulaması ve disk alanı raporlanır. Prova dosyaları temizlenir. Özgün eser ve canlı sağlayıcı kullanılmaz. Kontrol mevcut onayın içinde gösterilir, yeni onay basamağı oluşturmaz.
+- Yerel FFmpeg çağrısında çalışma dizini kullanıldı. Altyazı filtresi geçici klasörün boşluk veya kesme işaretinden etkilenmez. Gerçek codec provası bu klasör adlarıyla sınandı.
+- `work_context` küçük, açık bir Türkçe–İngilizce üretim sözlüğüyle vokal/fısıltı, altyazı/dublaj, karakter/süreklilik, yayın/bütçe kavramlarını eşler. Sorguda hiç eşleşmeyen kayıtlar elenir. Mevcut eser/oda/ajan görünürlüğü ve eski kararın yerine geçen kayıt kuralları korunur. Bu, genel çok dilli anlamsal arama veya eser adı çevirisi değildir.
+
+Son ek düzeltme eser ve geçici dosya alanının ayrı disklerde olmasını da denetler. Ayrı disk yetersizliği testiyle birlikte odaklı **9 test geçti**. Bu değişikliğin toplu CI sonucu henüz yukarıdaki kaynak kanıtına dahil değildir.
+
+### Kapanmayan kapsam ve sonraki kod noktası
+
+| Madde | Kodlanan bölüm | Açık kalan kabul/geliştirme |
+| --- | --- | --- |
+| 08 / 10A | Hatalı ajan girişi, çoklu kalıcı sohbet, seçim ve taslak, sade günlük masa | MatePad dokunmatik/klavye ve çoklu pencere kullanımı; iş–teslim–telefon bütün kabulü |
+| 10B | Yerel araç provası ve mevcut önizlemede eksiklerin görünmesi | Gerçek Türkçe glif görünümü, modelin gerçekten yüklenmesi/ASR kalitesi, PC ve canlı hesap kapsamı, uzun iş disk tahmini |
+| 10D | Türkçe–İngilizce kavram eşlemesi ve ilgisiz sonuç elemesi | Kullanıcının onayladığı eser adı/terim sözlüğü, diğer diller ve daha geniş geri getirme kabulü |
+| 10C | Mevcut `project_profiles.preferences` ve sürüm tablosu yeniden kullanılacak | Yaratıcı kararın onaylı üretim sözleşmesi, tüm türevler ve denetim kanıtına sürümüyle bağlanması |
+| Bölüm döngüsü / 07 / 10E–H | Önceki kod yolları ve kaynak incelemesi kayıtlı | Çok dilli dosyalı paket, bağımlılık/geçersizleştirme, gerçek çok kipli inceleme, yayın/tanıtım/analiz bağlantıları, toplam kaynak ve tanı/geri dönüş |
+| 01–06 | 0.82 kaynak yolları korunur | Suno/Flow resmi erişimi, tutarlı üretim, Türkçe ASR/kurulum, tablet bağımsız medya araçları, kesintisiz canlı bağlantı ve gerçek eser kabulü |
+
+Sıradaki kod noktası 10C için mevcut eser tercihleridir. `project_center.profile` zaten sürüm kaydı tutar. Yeni bir profil ekranı veya ikinci karar defteri açmadan `work_context.build`, çalışma önizlemesi/sözleşmesi, türev manifesti ve teslim denetimine bağlanmalı. Çalışma sürerken değişen kararın eski onaya sessizce taşınması engellenmeli. Düzeltmenin mevcut aşama/generation geçmişiyle ilişkisi korunmalı. Ardından aynı eser/sürüm temeli çok dilli pakete ve bölüm bağımlılıklarına genişletilmeli. **Bunlar sonraki kod adımlarıdır; tamamlanmış özellik değildir.**
+
+Çalışma [taslak PR #46](https://github.com/meczupsanat/meczup-atolye/pull/46) üzerindedir. Yeni APK derlenmedi/imzalanmadı; main birleştirmesi ve fiziksel/yaratıcı kabul yapılmadı.
 
 ## Kodda doğrulanan mevcut durum
 

@@ -136,7 +136,7 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null) {
       if (shown.preflight) {
         const report = element('details', '', 'studio-preflight');
         report.open = !shown.preflight.local_ready;
-        report.append(element('summary', shown.preflight.local_ready ? 'Yerel koşullar uygun · ayrıntılar' : 'İş öncesi kontrol · ortam bilgisi'));
+        report.append(element('summary', shown.preflight.local_ready ? 'İş öncesi kontrol · bilinen eksik yok' : 'İş öncesi kontrol · ortam bilgisi'));
         for (const check of shown.preflight.checks) {
           report.append(element('p', check.name + ' · ' + check.details.join(' '),
             check.status === 'unavailable' ? 'studio-error' : ''));

@@ -62,6 +62,15 @@ class PreflightTests(unittest.TestCase):
         self.assertEqual(report['storage']['status'], 'low')
         self.assertFalse(report['local_ready'])
 
+    def test_separate_temporary_volume_can_be_the_disk_blocker(self):
+        ample = shutil._ntuple_diskusage(10**10, 10**9, 9 * 10**9)
+        low = shutil._ntuple_diskusage(100, 99, 1)
+        with tempfile.TemporaryDirectory() as root, patch.object(shutil, 'disk_usage', side_effect=[ample, low]):
+            report = preflight.inspect([{'tool':'inventory'}], root)
+        self.assertEqual(report['storage']['asset_free_bytes'], ample.free)
+        self.assertEqual(report['storage']['temporary_free_bytes'], 1)
+        self.assertFalse(report['local_ready'])
+
 
 class RuntimePreflightTests(unittest.TestCase):
     def setUp(self):

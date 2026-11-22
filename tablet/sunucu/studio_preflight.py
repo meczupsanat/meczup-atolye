@@ -45,10 +45,13 @@ def inspect(operations, root, asset_names=None):
     if any(operation['tool'] in MEDIA_TOOLS for operation in operations):
         reserve += 256 * 1024 * 1024
     try:
-        free = shutil.disk_usage(root).free
+        asset_free = shutil.disk_usage(root).free
+        temporary_free = shutil.disk_usage(tempfile.gettempdir()).free
+        free = min(asset_free, temporary_free)
         storage = {'status': 'ready' if free >= reserve else 'low',
                    'free_bytes': free, 'suggested_free_bytes': reserve,
-                   'details': 'Geçici çıktılar için başlangıç alan tahmini. Uzun kurgu daha fazla alan gerektirebilir.'}
+                   'asset_free_bytes': asset_free, 'temporary_free_bytes': temporary_free,
+                   'details': 'Eser ve geçici dosya alanlarının düşük olanı gösterilir. Başlangıç tahminidir; uzun kurgu daha fazla alan gerektirebilir.'}
     except OSError:
         storage = {'status': 'unknown', 'details': 'Boş alan okunamadı.'}
     return {'schema': 1, 'executor': 'current_device', 'checks': checks, 'storage': storage,
@@ -68,7 +71,7 @@ def probe(kind, *, language='', pdf=False):
         return ['Tesseract çalıştı. İstenen dil paketleri mevcut. Gerçek sayfadaki doğruluk henüz ölçülmedi.']
     if kind == 'local_transcription':
         tools.native(['whisper-cli', '--help'], timeout=5)
-        return ['Whisper çalıştırıcısı ve model dosyası mevcut. Gerçek ses ve zamanlama kabulü açık.']
+        return ['Whisper çalıştırıcısı çalıştı. Model yalnız dosya varlığıyla kontrol edildi; yüklenebilirliği, gerçek ses ve zamanlama kabulü açık.']
 
     with tempfile.TemporaryDirectory(prefix='meczup-arac-prova-') as folder:
         output = Path(folder) / ('probe.mp4' if kind == 'render_video' else 'probe.wav')
