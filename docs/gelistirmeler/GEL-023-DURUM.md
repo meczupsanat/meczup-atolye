@@ -7,9 +7,9 @@ Bu dosya güncel devam özetidir; ayrıntılı GEL kaydındaki eski tarihlere ai
 
 - Dal `feature/GEL-023-global-atolye-083`, [taslak PR #46](https://github.com/meczupsanat/meczup-atolye/pull/46); taban 0.82 dalı. `main` birleştirilmedi.
 - Geliştirme sürümü `0.83-test.1`, kod 83, `sanat.meczup.atolye`. Yeni Android derlemesi, APK, imza veya fiziksel kabul yok.
-- Son doğrulanan kod kaynağı `1494a89442d2b68e7d749080dc920405111c2c1a`.
-- [Tam GitHub Actions koşusu](https://github.com/meczupsanat/meczup-atolye/actions/runs/45052062424): **520 Python testi ve 16 Chromium senaryosu başarılı**. Gerçek 0.64 kaynaklı sentetik geçiş ve kaynak kontrolleri de başarılı.
-- [PR kontrolleri](https://github.com/meczupsanat/meczup-atolye/actions/runs/45052066173) başarılı. Canlı hesap, ücretli üretim, gerçek eser kalitesi veya fiziksel cihaz kabulü bu sonuçlardan çıkarılamaz.
+- Son doğrulanan kod kaynağı `3706658e858e7f80498d47ec78e1cacc9a05855c`.
+- [Tam GitHub Actions koşusu](https://github.com/meczupsanat/meczup-atolye/actions/runs/45054583135): **540 Python testi ve 17 Chromium senaryosu başarılı**. Gerçek 0.64 kaynaklı sentetik geçiş ve kaynak kontrolleri de başarılı.
+- Aynı kaynak için PR kontrolleri de başarılı. Canlı hesap, ücretli üretim, gerçek eser kalitesi veya fiziksel cihaz kabulü bu sonuçlardan çıkarılamaz.
 
 ## Kodlanan ve test edilen akış
 
@@ -24,17 +24,18 @@ Bu dosya güncel devam özetidir; ayrıntılı GEL kaydındaki eski tarihlere ai
 | YouTube dil başlıkları ve ayrı SRT izleri; belirsiz aktarımı kimlik üzerinden okuma | `youtube_languages.py`, `youtube_test.py` |
 | Açıkça seçilen yetkiyle bütün dil izleri hazır olduktan sonra aynı YouTube videosunu kamuya açma; gelecekteki işlemleri durdurma | `youtube_visibility.py` |
 | Instagram'a yerel MP4 aktarımı, aynı kapsayıcı üzerinden belirsiz sonucu takip ve yayın öncesi son kaynak/iptal kontrolü | `social_posts.py`, `episode_release.py` |
-| İsteğe bağlı YouTube 1/3/7 gün ölçümü, tek analiz teslimi ve aynı eserde sonraki analiz önizlemesine SHA-doğrulanmış gözlem (yeni CI bekler) | `episode_feedback.py`, `youtube_analytics.py` |
+| İsteğe bağlı YouTube 1/3/7 gün ölçümü, tek analiz teslimi ve aynı eserde sonraki analiz önizlemesine SHA-doğrulanmış gözlem (540 Python/17 Chromium doğrulandı; son kanıt sertleştirmesi yeni CI bekler) | `episode_feedback.py`, `youtube_analytics.py` |
+| Yeni sınırlı kararla aynı videodaki mevcut YouTube izlerini kontrol ve özgün açık kapsamda isteğe bağlı yeni kamuya açma kararı (yeni CI bekler) | `youtube_recovery.py` |
 | Kayıtlı durum/maliyet, ağır medya sırası, tanı/temizlik/yedek dönüşü | `episode_status.py`, `studio_diagnostics.py`, `backup_archive.py` |
 
 Model görüşü insan kabulü değildir. YouTube gizli yükleme ve TikTok gelen kutusu kamuya yayın değildir. YouTube'daki seçilen saat mevcut aktarımın başlangıcıdır; dillerin işlenmesinden sonra kamuya açılır. Ön yüklemeli kesin `publishAt` zamanlaması tamamlandı sayılmaz. Instagram yolu canlı profesyonel hesapta henüz doğrulanmadı.
 
 ## Kodlama bekleyenler
 
-1. YouTube dışındaki platformların gerçek ölçümleri, eserler arası seri bağlantısı ve gerçek izleyici dili ölçümü için desteklenen veri yolları. YouTube 1/3/7 gün, ülke, betimleyici karşılaştırma ve aynı eserin sonraki analizine gözlem aktarımı kodlandı; yeni CI bekler. Hedef dil izleyici dili diye gösterilmez.
+1. YouTube dışındaki platformların gerçek ölçümleri, eserler arası seri bağlantısı ve gerçek izleyici dili ölçümü için desteklenen veri yolları. YouTube 1/3/7 gün, ülke, betimleyici karşılaştırma ve aynı eserin sonraki analizine gözlem aktarımı 540 Python/17 Chromium kaynağında doğrulandı. Hedef dil izleyici dili diye gösterilmez.
 2. Bölüm olaylarından organik kampanya/takvim, sonuç takibi ve yorum/topluluk akışı; ayrıca açık yetki ve bütçe gerektiren ücretli reklam adaptörleri. Mevcut tanıtım metni/ölçüm planı taslağı bunların tamamı değildir.
 3. Uzun metnin zamanlamayı ve sözlüğü koruyan parçalı çevirisi; sınırlı, önceden maliyetlendirilmiş düzeltme döngüsü.
-4. YouTube ön yükleme/`publishAt`, küçük resim/seri/oynatma listesi bağlantısı ve engellenmiş dil/yayın işinin yeni açık kapsamla sürdürülmesi.
+4. YouTube ön yükleme/`publishAt`, küçük resim/seri/oynatma listesi bağlantısı ; bulunmayan/başarısız altyazı izinin yeni dosyayla platformda onarımı ve iptal/yedek sonrası ölçüm için yeni kapsamla sürdürme. Mevcut izleri yeni sınırlı kararla kontrol ve özgün açık kapsamda isteğe bağlı kamuya açma kurtarması kodlandı; yeni CI bekler.
 5. Suno'nun resmî MCP OAuth'u ve gerçek araç şeması/kredi kapsamıyla üretim-sonuç dosyası bağlantısı; Flow için güncel desteklenen üretici/API bağlantısı.
 6. Özgün animasyon ve karakter sürekliliği için gerçek üretim bağlantısı; bağımsız Android medya/OCR araçları, yerel Whisper kurulum/çalıştırma; uzun işler ve kesinti sonrası toparlanmanın açık kalan kısımları.
 
@@ -49,7 +50,7 @@ Bunlar yalnız canlı test bekleyen tamamlanmış özellikler değildir; gelişt
 
 ## Sıradaki somut iş ve devam kuralı
 
-Yeni ölçüm kaynağının tam CI ve arayüz senaryosunu doğrula. Sonra uzun metnin zamanlamayı/sözlüğü koruyan parçalı çeviri ve sınırlı düzeltme akışını kodla. Ayrı görev defteri veya yeni büyük yönetim ekranı oluşturulmayacak. Yeni dış okuma/işlem kapsamı önceden görünür olacak; eski karar yeni yetki sayılmayacak.
+Yeni aynı-video kurtarma kaynağının tam CI ve arayüz senaryosunu doğrula. Sonra uzun metnin zamanlamayı/sözlüğü koruyan parçalı çeviri ve sınırlı düzeltme akışını kodla. Ayrı görev defteri veya yeni büyük yönetim ekranı oluşturulmayacak. Yeni dış okuma/işlem kapsamı önceden görünür olacak; eski karar yeni yetki sayılmayacak.
 
 Tek kapsamlı aday ve en son toplu fiziksel/yaratıcı kabul kararı korunur. Kalan kod işleri kapanmadan ve gerçek bağımlılıklar açıkça kaydedilmeden “GEL-023 bütünü bitti” denmez. Kullanıcıya proje tarihini yeniden anlattırma.
 

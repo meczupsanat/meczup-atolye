@@ -79,6 +79,7 @@ import episode_release
 import youtube_languages
 import youtube_visibility
 import episode_feedback
+import youtube_recovery
 import studio_diagnostics
 import media_review
 import local_exports
@@ -288,6 +289,7 @@ def initialize():
         youtube_languages.initialize(db)
         youtube_visibility.initialize(db)
         episode_feedback.initialize(db)
+        youtube_recovery.initialize(db)
         media_review.initialize(db)
         studio_automation.initialize(db)
         finance_audit.initialize(db)

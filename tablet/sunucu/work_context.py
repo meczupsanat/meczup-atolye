@@ -75,6 +75,11 @@ def memories(db, query, *, work='', room='', agent='', shared=False, limit=18):
         'SELECT m.* FROM memory m WHERE ' + scope +
         ' AND NOT EXISTS(SELECT 1 FROM memory n WHERE n.supersedes=m.id) '
         'ORDER BY m.created DESC,m.id DESC', args)]
+    # Episode metrics have a dedicated SHA-verified preview path. A cached
+    # lesson note must not bypass that path after its evidence file changes.
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='work_lessons'").fetchone():
+        metric_sources={'lesson:'+r[0] for r in db.execute("SELECT id FROM work_lessons WHERE subject LIKE 'episode-metrics:%'")}
+        records=[r for r in records if r['source'] not in metric_sources]
     # Preserve the existing method visibility rules, including scoped bindings.
     if not shared:
         permitted = {r['id'] for r in studio.active_memory(db, work, room, agent)}

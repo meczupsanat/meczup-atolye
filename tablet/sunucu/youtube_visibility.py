@@ -47,7 +47,8 @@ def status(db,publication):
 def queue(db):
     for row in db.execute("SELECT * FROM publication WHERE mode='youtube_private' AND status='Özel video yüklendi' AND due<=?",(studio.stamp(),)):
         grant=youtube_languages.publication_grant(db,row['id'])
-        if not grant or grant.get('visibility')!='public' or cancelled(db,row['id']):continue
+        import youtube_recovery
+        if not grant or grant.get('visibility')!='public' or cancelled(db,row['id']) or not youtube_recovery.allows_public(db,row['id']):continue
         tracks=youtube_languages.listing(db,row['id'])
         if len(tracks)!=len(grant['tracks']) or any(track['state']!='ready' for track in tracks):continue
         video=youtube_test.video_id(row['result'])
@@ -55,6 +56,8 @@ def queue(db):
 
 
 def guard(db,root,publication):
+    import youtube_recovery
+    if not youtube_recovery.allows_public(db,publication):raise ValueError('Yeni kontrol kapsamı kamuya açmayı içermiyor.')
     if cancelled(db,publication):raise ValueError('Bölümün dış dil/yayın işlemleri durduruldu.')
     row=db.execute('SELECT * FROM publication WHERE id=?',(publication,)).fetchone()
     grant=youtube_languages.publication_grant(db,publication)

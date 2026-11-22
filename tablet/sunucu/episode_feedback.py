@@ -94,6 +94,10 @@ def require_scope(db, publication):
     if entry['status'] != 'Yayımlandı':
         raise ValueError('Video henüz kamuya yayımlanmış olarak doğrulanmadı.')
     value['video'] = youtube_test.video_id(entry['result'])
+    proof = db.execute("SELECT video,observed FROM episode_youtube_visibility WHERE publication=? AND state='public'", (publication,)).fetchone()
+    observed = json.loads(proof['observed']) if proof else {}
+    if not proof or not isinstance(observed, dict) or proof['video'] != value['video'] or observed.get('id') != value['video'] or not isinstance(observed.get('snippet'), dict) or not isinstance(observed.get('status'), dict) or observed['snippet'].get('channelId') != original['account'] or observed['status'].get('privacyStatus') != 'public':
+        raise ValueError('Aynı video ve kanal için gerçek kamuya yayın gözlemi bulunamadı.')
     if contract.get('video') and contract['video'] != value['video']:
         raise ValueError('Yayınlanan video kimliği değişti.')
     value['scope'] = contract['scope']

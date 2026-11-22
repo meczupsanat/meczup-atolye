@@ -258,6 +258,20 @@ function episodeStudio(work, hub, state, refresh, episodeStatus) {
               for(const period of entry.analysis.periods)card.append(element('p',period.days+' günlük ölçüm · '+period.state+' · '+period.attempts+'/3 deneme'+(period.error?' · '+period.error:'')));
               if(entry.analysis.report)card.append(projectDownload({asset:entry.analysis.report,name:'bolum-yayin-olcum-raporu.json'}));}
             for(const track of entry.youtube_language_tracks||[])card.append(element('p',track.language+' altyazı · '+track.state+(track.error?' · '+track.error:'')));
+            if(entry.youtube_recovery_available){
+              const recovery=companyDetails('Aynı videodaki durmuş işlemi incele');
+              const resume=studioControl('input',{type:'checkbox'});const result=element('div');let revision=0;
+              if(entry.youtube_originally_public)recovery.append(studioField('İzler doğrulanınca kamuya açmayı yeni kapsamla sürdür',resume));
+              resume.onchange=()=>{revision++;result.replaceChildren();};
+              recovery.append(element('p','Yeni video veya altyazı oluşturulmaz. Aynı ad/kimlikteki mevcut izler sınırlı olarak kontrol edilir; bulunmayan iz platformda incelenir.'),studioButton('Aynı video kontrol kapsamını gör',async()=>{
+                const version=++revision;const preview=await api('/api/bolum-yayin-islem',{work:work.id,action:'recovery_preview',request_id:newRequestId(),publication:entry.publication,resume_public:resume.checked});
+                if(version!==revision||!result.isConnected)return;result.replaceChildren(element('p',preview.notice));
+                result.append(studioButton('Bu sınırlı kontrol kapsamını başlat',async()=>{
+                  if(version!==revision)throw new Error('Kontrol seçimi değişti. Yeniden önizle.');
+                  await api('/api/bolum-yayin-islem',{work:work.id,action:'recovery_approve',request_id:newRequestId(),preview:preview.id,approval:preview.approval,confirmed:true});draw();
+                }));
+              }),result);card.append(recovery);
+            }
             if(entry.edited_after_decision)card.append(element('p','Takvim kaydı bu karardan sonra değişti.','studio-error'));}
           if(release.entries.some(entry=>entry.mode==='youtube_private'&&(entry.status!=='Yayımlandı'||entry.analysis&&['waiting_public','collecting'].includes(entry.analysis.state))))card.append(studioButton('Yeni YouTube dil, yayın ve ölçüm işlemlerini durdur',async()=>{
             await api('/api/bolum-yayin-islem',{work:work.id,action:'cancel_postprocess',request_id:newRequestId(),release:release.id,confirmed:true});draw();

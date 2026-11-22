@@ -16,6 +16,7 @@ import company_ops
 import episode_feedback as feedback
 import episode_release
 import personal_runtime
+import work_context
 import youtube_analytics as analytics
 import youtube_test
 import test_youtube_languages as fixtures
@@ -141,6 +142,8 @@ class EpisodeFeedbackTests(unittest.TestCase):
 
     def public(self):
         with atolye.database() as db:
+            observed={'id':fixtures.VIDEO,'snippet':{'channelId':fixtures.CHANNEL},'status':{'privacyStatus':'public'}}
+            db.execute("INSERT OR REPLACE INTO episode_youtube_visibility(publication,state,video,error,next_check,lease,expires,observed) VALUES(?,'public',?,'',?,'','',?)",(self.publication,fixtures.VIDEO,OBSERVED,json.dumps(observed)))
             db.execute("UPDATE publication SET status='Yayımlandı',result=? WHERE id=?", ('https://www.youtube.com/watch?v='+fixtures.VIDEO, self.publication))
             db.execute("UPDATE publication_history SET created=? WHERE publication=? AND status='Yayımlandı'", (OBSERVED, self.publication))
 
@@ -172,6 +175,13 @@ class EpisodeFeedbackTests(unittest.TestCase):
         self.assertEqual(self.tick()['kind'],'idle'); self.assertEqual(self.status()['periods'],[])
         self.assertEqual(self.calls,[])
         self.assertEqual(self.preview['entries'][0]['analysis']['periods'],[1,3,7])
+
+    def test_manual_public_label_without_same_video_provider_observation_never_reads(self):
+        self.approve((1,))
+        with atolye.database() as db:
+            db.execute("UPDATE publication SET status='Yayımlandı',result=? WHERE id=?",('https://www.youtube.com/watch?v='+fixtures.VIDEO,self.publication))
+        self.assertEqual(self.tick()['kind'],'idle');self.assertEqual(self.calls,[])
+        self.assertEqual(self.status()['state'],'waiting_public')
 
     def test_actual_periods_one_human_delivery_provenance_and_idempotency(self):
         self.approve(); self.public()
@@ -290,8 +300,10 @@ class EpisodeFeedbackTests(unittest.TestCase):
             evidence=facts[0]['evidence'];path=atolye.asset_root()/evidence
             raw=path.read_bytes();path.write_bytes(raw.replace(b'"views":11',b'"views":99'))
             self.assertEqual(feedback.context(db,atolye.asset_root(),self.work),[])
+            cached=work_context.memories(db,'izlenme',work=self.work,room='analysis',agent='Performans Analisti')
+            self.assertFalse(any(row['source'].startswith('lesson:') for row in cached))
 
-    def test_comparison_pins_previous_proof_and_never_divides_by_zero(self):
+    def test_comparison_pins_previous_proof_and_excludes_partial_or_tampered_evidence(self):
         self.approve((1,));self.public();self.tick()
         state=self.status();evidence=state['periods'][0]
         with atolye.database() as db:

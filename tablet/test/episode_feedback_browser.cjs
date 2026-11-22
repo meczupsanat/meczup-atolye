@@ -11,9 +11,9 @@ fx=EpisodeFeedbackTests();fx.setUp();stop=threading.Event()
 def worker():
  while not stop.wait(0.08):
   with atolye.database() as db:
-   for row in db.execute("SELECT publication FROM episode_feedback WHERE state='waiting_public'").fetchall():
-    db.execute("UPDATE publication SET status='Yayımlandı',result='https://www.youtube.com/watch?v=aBcdEFgh123' WHERE id=?",(row[0],))
-    db.execute("UPDATE publication_history SET created=? WHERE publication=? AND status='Yayımlandı'",(OBSERVED,row[0]))
+   pending=db.execute("SELECT publication FROM episode_feedback WHERE state='waiting_public'").fetchall()
+  for row in pending:
+   fx.publication=row[0];fx.public()
   episode_feedback.cycle(atolye.database,atolye.asset_root(),fx,stop,now=NOW)
 thread=threading.Thread(target=worker,daemon=True);thread.start()
 signal.signal(signal.SIGTERM,lambda *_:sys.exit())

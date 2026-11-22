@@ -142,8 +142,10 @@ def status(db,root,key):
         publication=dict(db.execute('SELECT * FROM publication WHERE id=?',(linked['publication'],)).fetchone())
         saved=json.loads(linked['snapshot']);changed=any(publication.get(field)!=saved['entry'].get(field) for field in ('platform','mode','account','title','body','asset','work','due'))
         remote=db.execute('SELECT remote_id FROM publication_social WHERE publication=?',(publication['id'],)).fetchone()
-        import youtube_languages,youtube_visibility,episode_feedback
-        entries.append({'analysis':episode_feedback.listing(db,publication['id']),'youtube_visibility':youtube_visibility.status(db,publication['id']),'youtube_language_tracks':youtube_languages.listing(db,publication['id']),'publication':publication['id'],'platform':publication['platform'],'account':publication['account'],
+        import youtube_languages,youtube_visibility,episode_feedback,youtube_recovery
+        entries.append({'youtube_recovery_available':publication['status']=='Özel video yüklendi' and youtube_recovery.eligible(db,publication['id']),
+            'youtube_originally_public':(youtube_languages.publication_grant(db,publication['id']) or {}).get('visibility')=='public',
+            'analysis':episode_feedback.listing(db,publication['id']),'youtube_visibility':youtube_visibility.status(db,publication['id']),'youtube_language_tracks':youtube_languages.listing(db,publication['id']),'publication':publication['id'],'platform':publication['platform'],'account':publication['account'],
             'mode':publication['mode'],'status':publication['status'],'result':publication['result'],'due':publication['due'],
             'remote_id':remote[0] if remote else None,'edited_after_decision':changed,'effect':saved['effect']})
     return {'id':key,'work':row['work'],'package':row['package'],'source_error':error,'entries':entries,
@@ -151,6 +153,9 @@ def status(db,root,key):
 
 
 def execute(db,data,root,secret,accounts):
+    if data.get('action') in ('recovery_preview','recovery_approve'):
+        import youtube_recovery
+        return (youtube_recovery.preview if data['action']=='recovery_preview' else youtube_recovery.approve)(db,data,root,secret)
     if data.get('action')=='cancel_postprocess':
         if data.get('confirmed') is not True:raise ValueError('Dış dil/yayın işlemlerini durdurmayı onayla.')
         import youtube_visibility
