@@ -2,7 +2,7 @@
 
 ## 22 Kasım 2026 · GEL-023 kodlaması
 
-Aktif dal `feature/GEL-023-global-atolye-083`, taslak PR #46. [0.83 geliştirme kaydı](surumler/0.83-test.1.md) ve [GEL-023 ilerlemesi](gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md) güncel devam noktalarıdır. Çoklu sohbet/sade masa, yerel iş öncesi prova ve sınırlı Türkçe–İngilizce hafıza eşlemesi kodlandı. Son kaynağın kanıtını sürüm kaydından oku. Sıradaki kod noktası mevcut eser tercihlerini üretim sözleşmesi ve türevlere sürümüyle bağlamak, ardından çok dilli bölüm paketidir. Diğer kapsam maddeleri açık. 0.82 imzalı aday önceki sürüm kaydında korunur.
+Aktif dal `feature/GEL-023-global-atolye-083`, taslak PR #46. [0.83 geliştirme kaydı](surumler/0.83-test.1.md) ve [GEL-023 ilerlemesi](gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md) güncel devam noktalarıdır. Çoklu sohbet/sade masa, yerel iş öncesi prova ve sınırlı Türkçe–İngilizce hafıza eşlemesi kodlandı. Son kaynağın kanıtını sürüm kaydından oku. Mevcut eser tercihleri sürümüyle üretim planı/araç/PC/teslim kanıtına bağlandı. Sıradaki kod noktası çok dilli bölüm paketi ve somut kaynak/türev bağımlılığıdır. Diğer kapsam maddeleri açık. 0.82 imzalı aday önceki sürüm kaydında korunur.
 
 
 ## 22 Kasım 2026 · Açık kişisel yayın döngüsü

@@ -2,7 +2,7 @@
 
 22 Kasım 2026. Kullanıcı örneği Eşik 1. bölümün hazır olduğunda sosyal medya, reklam/pazarlama, analiz ve görsel denetim dahil ilgili odaların kendiliğinden birlikte çalışmasıdır.
 
-**Durum** 0.83 geliştirmesi başladı. Sohbet/arayüz değişiklikleri, yerel iş öncesi kontrolü ve sınırlı Türkçe–İngilizce hafıza eşlemesi kodlandı. Bölümün tam üretim/yayın/öğrenme döngüsü açık. 0.82 otomatik testleri ve imzalı APK bu döngünün tamamlandığına kanıt oluşturmaz. İlk incelemenin uygulama kaynağı `354c2e9b919c77a9e056de83013d488fb00f97b7`.
+**Durum** 0.83 geliştirmesi başladı. Sohbet/arayüz değişiklikleri, yerel iş öncesi kontrolü, sınırlı Türkçe–İngilizce hafıza eşlemesi ve mevcut eser tercihlerinin üretim/teslim sürümüne bağlanması kodlandı. Bölümün tam üretim/yayın/öğrenme döngüsü açık. 0.82 otomatik testleri ve imzalı APK bu döngünün tamamlandığına kanıt oluşturmaz. İlk incelemenin uygulama kaynağı `354c2e9b919c77a9e056de83013d488fb00f97b7`.
 
 ## 22 Kasım · Kodlama başladı
 
@@ -33,7 +33,19 @@ Aynı kaynak incelemesinde ilk pencere konumu üst gezinmeyi açık bırakacak �
 - Yerel FFmpeg çağrısında çalışma dizini kullanıldı. Altyazı filtresi geçici klasörün boşluk veya kesme işaretinden etkilenmez. Gerçek codec provası bu klasör adlarıyla sınandı.
 - `work_context` küçük, açık bir Türkçe–İngilizce üretim sözlüğüyle vokal/fısıltı, altyazı/dublaj, karakter/süreklilik, yayın/bütçe kavramlarını eşler. Sorguda hiç eşleşmeyen kayıtlar elenir. Mevcut eser/oda/ajan görünürlüğü ve eski kararın yerine geçen kayıt kuralları korunur. Bu, genel çok dilli anlamsal arama veya eser adı çevirisi değildir.
 
-Son ek düzeltme eser ve geçici dosya alanının ayrı disklerde olmasını da denetler. Ayrı disk yetersizliği testiyle birlikte odaklı **9 test geçti**. Bu değişikliğin toplu CI sonucu henüz yukarıdaki kaynak kanıtına dahil değildir.
+`d6b7f02aa88adb559a80188331234831c5b5830e` ayrı eser/geçici disk alanını da denetler. [44993733649](https://github.com/meczupsanat/meczup-atolye/actions/runs/44993733649) başarılıdır. 443 Python, 12 Chromium senaryosu, 0.64 örnek geçişi ve kaynak kontrolleri geçti.
+
+### Eser tercihlerinin mevcut üretime bağlanması
+
+`8755f2ebaeb9b1a116de92fe8c1496606194d864` 10C'nin sürüm/bağlam bağlantısını ekler. Yerelde **451 Python testi geçti**. [44994337913](https://github.com/meczupsanat/meczup-atolye/actions/runs/44994337913) başarılıdır. Aynı kaynakta **451 Python, 12 gerçek Chromium senaryosu, gerçek 0.64 kaynaklı sentetik geçiş ve JavaScript/kaynak kontrolleri geçti**. Tercihin mevcut önizlemede görünmesi ve değişince çalışma durumunda uyarılması tarayıcıda doğrulandı.
+
+- Yeni profil ekranı veya karar tablosu yok. `project_profiles.preferences` ve `project_profile_versions` kullanılır. Mevcut eser tercihleri alanında master, vokal, görsel kimlik, değişebilir alan ve altyazı/dublaj tercihleri yazılabilir. Tercih kendiliğinden yetki vermez.
+- Tercih metni, eser kimliği, profil sürümü ve SHA-256; kapsamlı oda/ajan bağlamına, çalışma önizlemesine, donmuş araç adımlarına, model planının alt araçlarına, yerel devir/yayın hazırlık manifestine ve teslim kanıtına bağlanır.
+- Profil değişikliği ilgili aşamanın eski işle yürütülmesini, bağlı teslimin onay/devrini ve bağlı teslimden yayın hazırlanmasını engeller. Gerçek gönderim yolunun mevcut kaynak doğrulaması da aynı paket denetimini kullanır. Çalışma durumunda değişiklik uyarısı görünür. İşlem devam ederken kontrol ve uzak yürütücü istekleri güncel tercihi yeniden doğrular.
+- Model, alt araçta tercih kaydını değiştiremez. Düzeltme önizlemesi güncel tercihi alır; önceki teslim korunur ve yeni teslim sürümü üretilir. İlgili onay yeni teslimde yapılır. Diğer aşamaların eski sürüm bağları korunur; değişen profil bütün bağlı aşamalarda yeniden değerlendirilir.
+- Bilgisayar yürütücüsünün geçici veritabanına yalnız donmuş tercih aktarılır. Eser/sürüm/özet doğrulanır. Sürüm 2 tercihli gerçek yerel PC aktarım provası, sonradan değişen tercihle devir öncesi durma, modelin tercih silme girişimi, eski teslimin onay/yayın reddi, düzeltmeyle v2 ve master'ın korunması sentetik örneklerle sınandı.
+
+**Sınır** Bu bağlantı, modelin sanatsal karara gerçekten uyduğunun görsel/işitsel ölçümü değildir. Doğrudan açılmış eski işlemlere sonradan tercih kanıtı uydurulmaz; eski kayıtlar `legacy_unpinned` olarak ayırt edilir. Geçmişte bağlı teslim olmadan elle seçilmiş dosyanın bütün yayın/türev yollarına yaratıcı bağımlılık eklemek ve yalnız etkilenen kısmı yenilemek 10E/bölüm paketi kapsamında açık kalır. Profilin seri/tür gibi alanları da profil sürümünü artırdığı için bu ilk bağlantıda yeniden değerlendirme kapsamı temkinli olarak geniştir. Tercih metninde bir master adının yazması dosyaya kendiliğinden kimlik/sürüm bağı vermez; gerçek master/çeviri/ses/görsel bağımlılığı çok dilli pakette somut dosyalarla kurulmalıdır.
 
 ### Kapanmayan kapsam ve sonraki kod noktası
 
@@ -42,11 +54,11 @@ Son ek düzeltme eser ve geçici dosya alanının ayrı disklerde olmasını da 
 | 08 / 10A | Hatalı ajan girişi, çoklu kalıcı sohbet, seçim ve taslak, sade günlük masa | MatePad dokunmatik/klavye ve çoklu pencere kullanımı; iş–teslim–telefon bütün kabulü |
 | 10B | Yerel araç provası ve mevcut önizlemede eksiklerin görünmesi | Gerçek Türkçe glif görünümü, modelin gerçekten yüklenmesi/ASR kalitesi, PC ve canlı hesap kapsamı, uzun iş disk tahmini |
 | 10D | Türkçe–İngilizce kavram eşlemesi ve ilgisiz sonuç elemesi | Kullanıcının onayladığı eser adı/terim sözlüğü, diğer diller ve daha geniş geri getirme kabulü |
-| 10C | Mevcut `project_profiles.preferences` ve sürüm tablosu yeniden kullanılacak | Yaratıcı kararın onaylı üretim sözleşmesi, tüm türevler ve denetim kanıtına sürümüyle bağlanması |
+| 10C | Mevcut tercih sürümü, çalışma/alt araç/PC/devir manifesti/teslim bağları; bağlı eski teslimin reddi; v2 düzeltme | Gerçek yaratıcı sapma analizi, eski bağımsız dosyaların bütün türev/yayın yollarına bağı ve somut master kimliği |
 | Bölüm döngüsü / 07 / 10E–H | Önceki kod yolları ve kaynak incelemesi kayıtlı | Çok dilli dosyalı paket, bağımlılık/geçersizleştirme, gerçek çok kipli inceleme, yayın/tanıtım/analiz bağlantıları, toplam kaynak ve tanı/geri dönüş |
 | 01–06 | 0.82 kaynak yolları korunur | Suno/Flow resmi erişimi, tutarlı üretim, Türkçe ASR/kurulum, tablet bağımsız medya araçları, kesintisiz canlı bağlantı ve gerçek eser kabulü |
 
-Sıradaki kod noktası 10C için mevcut eser tercihleridir. `project_center.profile` zaten sürüm kaydı tutar. Yeni bir profil ekranı veya ikinci karar defteri açmadan `work_context.build`, çalışma önizlemesi/sözleşmesi, türev manifesti ve teslim denetimine bağlanmalı. Çalışma sürerken değişen kararın eski onaya sessizce taşınması engellenmeli. Düzeltmenin mevcut aşama/generation geçmişiyle ilişkisi korunmalı. Ardından aynı eser/sürüm temeli çok dilli pakete ve bölüm bağımlılıklarına genişletilmeli. **Bunlar sonraki kod adımlarıdır; tamamlanmış özellik değildir.**
+Sıradaki kod noktası 07/10E için çok dilli bölüm paketidir. Mevcut eser/dosya/teslim kayıtlarıyla kaynak master'ın gerçek SHA-256 özeti, iki veya daha fazla dilde başlık/açıklama/altyazı ve isteğe bağlı dublaj bağlanmalı. Kaynak metin, zamanlama, dosya veya yaratıcı tercih değişince yalnız bağlı türevler/denetimler/yayın taslakları güncelliğini kaybetmeli. Eski onay taşınmamalı. `project_center.package`, `personal_runtime.prepare/validate_frozen`, `production_quality.check_srt`, mevcut teslim paketi ve yayın kaynak doğrulamaları genişletilmeli. Yeni ana ekran düğmesi veya ikinci iş defteri oluşturma. Ardından gerçek çok kipli inceleme ve bölümün yayın/tanıtım/analiz olay bağlantıları gelir. **Bu paket ve sonraki adımlar tamamlanmış özellik değildir.**
 
 Çalışma [taslak PR #46](https://github.com/meczupsanat/meczup-atolye/pull/46) üzerindedir. Yeni APK derlenmedi/imzalanmadı; main birleştirmesi ve fiziksel/yaratıcı kabul yapılmadı.
 

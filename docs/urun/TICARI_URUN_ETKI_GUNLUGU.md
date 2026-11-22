@@ -1,5 +1,9 @@
 # Ticari Atölye — yalnız tasarım ve gelecek analizi için etki günlüğü
 
+## GEL-023-10C · Mevcut kişisel eser tercihinin üretim sürümüne bağlanması
+
+Var olan eser tercihi/sürüm kaydı; çalışma önizlemesi, model alt araçları, PC yürütücüsü, dosyalı devir ve bağlı teslim onay/yayın doğrulamasına bağlandı. Güncel olmayan tercih ve yeni düzeltme sürümü sınandı. Ticari etkisi yok. Ticari profil/onboarding/hesap/ödeme kodu eklenmedi.
+
 ## GEL-023-10B/10D · Yerel üretim provası ve iki dilli hafıza
 
 Mevcut kişisel çalışma önizlemesine kısa yerel codec/OCR/araç ve disk kontrolleri; mevcut hafıza erişimine sınırlı Türkçe–İngilizce kavram eşlemesi eklendi. Sonradan gelen sohbet yanıtı ve yeni taslağın korunması geliştirildi. Ticari etkisi yok. Ticari ürün, hesap/ödeme veya çok kullanıcılı erişim kodu eklenmedi.

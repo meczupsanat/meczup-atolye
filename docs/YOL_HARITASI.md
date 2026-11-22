@@ -2,7 +2,7 @@
 
 ## 22 Kasım 2026 · GEL-023 / 0.83 geliştirmesi
 
-[GEL-023](gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md) ve [0.83 kaydı](surumler/0.83-test.1.md) güncel kaynak/test ayrımını tutar. Taslak PR #46 üzerinde çoklu sohbet ve sade günlük masa, yerel araç provası ve sınırlı Türkçe–İngilizce hafıza eşlemesi geliştirildi. Sıradaki kod noktası mevcut eser tercihlerinin sürümünü çalışma sözleşmesi, türev dosya ve denetim kanıtına bağlamak, sonra çok dilli bölüm paketi ve bağımlılık/geçersizleştirmedir. Eski sürümlerin cihaz kabulü ve yeni canlı/yaratıcı kabul açık kalır. Tek kapsamlı APK/cihaz oturumu kararı korunur.
+[GEL-023](gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md) ve [0.83 kaydı](surumler/0.83-test.1.md) güncel kaynak/test ayrımını tutar. Taslak PR #46 üzerinde çoklu sohbet ve sade günlük masa, yerel araç provası ve sınırlı Türkçe–İngilizce hafıza eşlemesi geliştirildi. Mevcut eser tercihlerinin sürümü çalışma/araç/PC/teslim kanıtına bağlandı. Sıradaki kod noktası çok dilli bölüm paketi ve somut kaynak/türev bağımlılıklarının geçersizleştirilmesidir. Eski sürümlerin cihaz kabulü ve yeni canlı/yaratıcı kabul açık kalır. Tek kapsamlı APK/cihaz oturumu kararı korunur.
 
 ## 21 Kasım 2026 · Kullanıcının toplu geliştirme kararı
 

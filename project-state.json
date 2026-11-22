@@ -20,18 +20,19 @@
       "stored_in_repository": false
     },
     "tests": {
-      "python": "442/442 PASS source 376b6ad18f0ebca72f86922f49e49df1616644c5; subsequent temporary-volume check passed focused tests, latest CI pending",
-      "browser": "12/12 Chromium PASS source 376b6ad18f0ebca72f86922f49e49df1616644c5",
+      "python": "451/451 PASS source 8755f2ebaeb9b1a116de92fe8c1496606194d864",
+      "browser": "12/12 Chromium PASS source 8755f2ebaeb9b1a116de92fe8c1496606194d864",
       "android_release": "not_built",
       "physical_and_creative": "not_run",
-      "source_validation": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44993314228"
+      "source_validation": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44994337913",
+      "legacy_064_migration": "PASS actual 0.64 source and synthetic data, same source SHA and CI run"
     },
     "user_device_acceptance": {
       "installed_and_opened": false,
       "full_functional_acceptance": false
     },
     "draft_pr": 46,
-    "last_verified_source_commit": "376b6ad18f0ebca72f86922f49e49df1616644c5"
+    "last_verified_source_commit": "8755f2ebaeb9b1a116de92fe8c1496606194d864"
   },
   "pointers": {
     "vision": "docs/PROJE_PUSULASI.md",
@@ -93,7 +94,7 @@
     "publication_lifecycle_gaps": "docs/gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md",
     "global_multilingual_publication": "docs/gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md"
   },
-  "next_action": "GEL-023 / PR #46. Son disk düzeltmesinin toplu CI kanıtını kaydet. Ardından mevcut project_profiles.preferences sürümünü çalışma sözleşmesi, türev ve denetime bağla (10C); çok dilli bölüm paketi ve bağımlılık geçersizleştirmeye devam et. Tek kapsamlı APK ve toplu cihaz kabulü kararı korunur.",
+  "next_action": "GEL-023 / PR #46. Mevcut çoklu sohbet, yerel prova, sınırlı TR/EN hafıza ve yaratıcı tercih sürüm bağlantısı doğrulandı. Sıradaki kod çok dilli bölüm paketi (07) ve somut master/metin/zamanlama/dil/türev bağımlılığı-geçersizleştirme (10E). Sonra gerçek çok kipli denetim, bölüm olayları ve yayın/tanıtım/analiz bağları. Tek kapsamlı APK ve toplu cihaz kabulü kararı korunur.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,
