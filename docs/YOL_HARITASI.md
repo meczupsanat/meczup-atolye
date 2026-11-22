@@ -2,7 +2,7 @@
 
 ## 23 Kasım 2026 · GEL-023 / 0.83 geliştirmesi
 
-[Güncel kısa kayıt](gelistirmeler/GEL-023-DURUM.md), [ayrıntılı GEL-023](gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md) ve [0.83 kaydı](surumler/0.83-test.1.md) kaynak/test ayrımını tutar. Taslak PR #46 üzerinde kişisel sohbet, çok dil/paket/oda hazırlığı, medya uzman görüşü, yayın/dil/görünürlük/kurtarma ve YouTube ölçümleri geliştirildi. Uzun metin/SRT ve seçili düzeltme kaynakları kodlandı; yeni tarayıcı kusurları doğrulanıyor. Önce bu koşuyu kapat, ardından gerçek bölüm/yayın olaylarına bağlı organik tanıtım takvimini kodla. Yeni kapsam veya ticari kod ekleme. Kalan kişisel üretici/medya/erişim işleri kısa kayıtta açık. Tek kapsamlı APK ve toplu MatePad/telefon/gerçek eser kabulü kararı korunur; otomatik testler bu kabulün yerine geçmez.
+[Güncel kısa kayıt](gelistirmeler/GEL-023-DURUM.md), [GEL-023](gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md) ve [0.83 kaydı](surumler/0.83-test.1.md) kaynak/test ayrımını tutar. `571e2e4` kaynağı **578 Python / 20 Chromium**, gerçek 0.64 sentetik geçişi ve kaynak kontrollerinden geçti. Olaylar mevcut Açık oda işlerine kaynak girdisi bağlar; uzman çıktısı/teslim veya yeni ücretli/yayın yetkisi sayılmaz. Sıradaki kod bu girdilerin önceden görülen kapsam/model/toplam maliyetle özgün tanıtım üretimi → tek toplu inceleme → mevcut yayın kararına bağlanmasıdır. Diğer kişisel üretici/medya/ölçüm açıkları kısa kayıtta. Ticari kod yok; tek kapsamlı APK ve en son toplu cihaz/yaratıcı kabul kararı korunur.
 
 ## 21 Kasım 2026 · Kullanıcının toplu geliştirme kararı
 

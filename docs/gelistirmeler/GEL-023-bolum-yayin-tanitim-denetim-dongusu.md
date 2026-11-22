@@ -525,3 +525,7 @@ Son yerel kaynak: 568 Python testi başarılı; kaynak/bellek/kişisel kapsam ve
 Organik olay dosyası **görev girdisidir**: iş Açık kalır, bu kaynak dosyası uzman çıktısı veya kullanıcı kabulü bekleyen teslim olarak kaydedilmez. Böylece yalnız otomatik kaynak toplandığı için kullanıcıya üç ek kabul kararı çıkarılmaz. Uzman üretimi/gerçek yayın takvimine geçiş ayrı açık geliştirmedir; mevcut ücretli çalışma ve yayın sınırları korunur.
 
 Olay durum sorgusu yalnız küçük kapsam özeti ve iş/kanıt bağlarını döndürür; donmuş tam yayın metinleri/bağlamı her iki saniyede tablete tekrar gönderilmez. Gerçek başlangıç ve olay yürütme dosya/paket doğrulamasını korur.
+
+
+### 23 Kasım · Organik kaynak girdisi ve tam kod kanıtı
+Kaynak `571e2e4a37197c6ec84316fa6cd512e4c8d04a38`, ağaç `8895806f875561a14920acc079ae11760c5ffec2`, [45083989447](https://github.com/meczupsanat/meczup-atolye/actions/runs/45083989447): **578 Python / 20 Chromium başarılı**. Gerçek 0.64 kaynaklı sentetik geçiş, kaynak/kişisel kapsam ve JS/Node kontrolleri geçti. Yeni tarayıcı senaryosu pasif önizleme, açık süreli yerel izin, üç gerçek olay girdisi, Açık kalan mevcut oda işleri ve boş uzman teslimleri, aynı editörde korunan taslak, fazladan yayın olmaması, 390 px ve açık durdurmayı sınadı. Aynı kaynağın genel PR kontrolleri de başarılı. Kalan kod ve gerçek erişim/kalite/cihaz kabulü GEL-023-DURUM.md içinde. APK/Android/imza yapılmadı.

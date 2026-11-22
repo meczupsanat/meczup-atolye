@@ -2,8 +2,7 @@
 
 ## 23 Kasım 2026 · GEL-023 / 0.83 geliştirmesi
 
-Aktif dal `feature/GEL-023-global-atolye-083`, taslak PR #46. Önce [güncel kısa devam kaydını](gelistirmeler/GEL-023-DURUM.md), sonra [0.83 kanıtını](surumler/0.83-test.1.md) oku. Çoklu sohbet/sade masa, çok dilli dosya paketi ve bağımlılıklar, örneklenmiş gerçek kare/sesle inceleme, mevcut oda işleriyle hazırlık, platform yayın kararları, YouTube dil/görünürlük/kurtarma ve 1/3/7 günlük analiz kodlandı. Uzun metin/SRT çevirisi ve seçili parça düzeltmesi de kodlandı; son tarayıcı testlerinde bulunan iki kusurun düzeltmeleri doğrulanıyor. Son kaynak SHA ve test sonucu kısa kayıttadır. Sıradaki kapsam organik tanıtımın gerçek bölüm/yayın olaylarına bağlanmasıdır. Diğer kişisel kod işleri açık; Ticari Atölye kapsam dışı. Yeni APK/Android derlemesi veya fiziksel kabul yok. Önceki imzalı 0.82 adayı kendi sürüm kaydında korunur.
-
+Aktif dal `feature/GEL-023-global-atolye-083`, taslak PR #46. Önce [güncel kısa devam kaydını](gelistirmeler/GEL-023-DURUM.md), sonra [0.83 kanıtını](surumler/0.83-test.1.md) oku. Sohbet/sade masa, çok dilli üretim-paket-yayın-ölçüm ve uzun çeviri/seçili düzeltme kodlandı. Bölüm olayları mevcut kampanya ve oda işlerine kaynak girdisi olarak bağlandı. Son doğrulanan kod `571e2e4`: **578 Python / 20 Chromium başarılı**. Sıradaki iş bu girdileri önizlenmiş kapsam/maliyetle özgün tanıtım üretimine, tek toplu incelemeye ve mevcut yayın kararına bağlamaktır. Diğer kişisel açıklar kısa kayıtta; Ticari Atölye kapsam dışı. Yeni APK/Android/imza veya gerçek hesap/cihaz/yaratıcı kabul yok. Önceki imzalı 0.82 kaydı korunur.
 
 ## 22 Kasım 2026 · Açık kişisel yayın döngüsü
 
