@@ -209,3 +209,6 @@ Mevcut kişisel oda/iş/teslim çalıştırıcısına kaynak ve sözlük kimlikl
 
 ### 23 Kasım · GEL-023 çeviri/ölçüm arayüzü ve telefon kabulü
 Çeviri listelemesinin gerçek HTTP yolu ve güncellenmeyen yayın/ölçüm kartları düzeltildi. Formlar korunarak hafif durum yenilemesi kullanılır; bu sorgu kaynak doğrulanmış gibi davranmaz. Telefon onayı aynı çeviri dil çıktısına ve kaynak/çıktı dosya çiftine bağlandı; bağımsız denetim şartı korunur. Üslup/yöntem bağlamı ve kısa durum yanıtları tamamlandı. Ticari etkisi yok; ticari ürün/ödeme/reklam kodu yok.
+
+
+- 23 Kasım 2026 · GEL-023: Kişisel bölüm penceresinde uzun yayın metinlerini dar ekrana sardırma ve sentetik çeviri çağrı tanısı. Ticari etkisi yok; ticari kod/hesap/yetki eklenmedi.

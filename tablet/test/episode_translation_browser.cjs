@@ -7,16 +7,18 @@ import json,signal,sys,threading
 sys.path[:0]=['test','sunucu']
 from test_episode_translation import EpisodeTranslationTests
 import atolye,personal_runtime
-fx=EpisodeTranslationTests();fx.setUp();stop=threading.Event()
+fx=EpisodeTranslationTests();fx.setUp();stop=threading.Event();events=[]
 atolye.API_KEY='fixture-only';atolye.gemini_model_options=lambda:{'kapsamli':'gemini-3.8-flash'}
 def worker():
- while not stop.wait(0.04):personal_runtime.cycle(atolye.database,atolye.asset_root(),model_call=fx.model)
+ while not stop.wait(0.04):
+  result=personal_runtime.cycle(atolye.database,atolye.asset_root(),model_call=fx.model)
+  if result['kind']!='idle':events.append(result)
 thread=threading.Thread(target=worker,daemon=True);thread.start()
 signal.signal(signal.SIGTERM,lambda *_:sys.exit())
 try:
  print(json.dumps({'url':fx.fx.address,'token':atolye.TOKEN,'work':fx.work}),flush=True)
  for line in sys.stdin:
-  if line.strip()=='stats':print(json.dumps({'calls':len(fx.calls)}),flush=True)
+  if line.strip()=='stats':print(json.dumps({'calls':len(fx.calls),'events':events[-15:]}),flush=True)
 finally:stop.set();thread.join(2);fx.doCleanups()
 `],{cwd:path.resolve(__dirname,'..'),stdio:['pipe','pipe','pipe']});
  let browser,stderr='';fixture.stderr.on('data',chunk=>stderr+=chunk);
@@ -44,7 +46,7 @@ finally:stop.set();thread.join(2);fx.doCleanups()
   const start=page.waitForResponse(row=>row.url().endsWith('/api/bolum-ceviri-islem')&&row.request().postDataJSON().action==='start');
   await section.getByRole('button',{name:'Bu parçalı çeviri kapsamını başlat',exact:true}).click();assert.equal((await start).status(),200);
   await page.waitForFunction(async work=>(await api(queryPath('/api/bolum-ceviri',{work}))).items[0]?.state==='awaiting_review',info.work);
-  const before=(await page.evaluate(work=>api(queryPath('/api/bolum-ceviri',{work})),info.work)).items[0];assert.equal((await stats()).calls,scope.parts);
+  const before=(await page.evaluate(work=>api(queryPath('/api/bolum-ceviri',{work})),info.work)).items[0];const initialStats=await stats();assert.equal(initialStats.calls,scope.parts,JSON.stringify({stats:initialStats,run:before,stderr}));
   const card=section.locator('[data-translation-run="'+before.id+'"][data-state="awaiting_review"]');await card.waitFor();
   if(!await card.evaluate(node=>node.open))await card.locator(':scope > summary').click();
   await card.locator('summary').filter({hasText:/^Yalnız seçili parçaları düzelt$/}).click();

@@ -505,3 +505,7 @@ Yayın geçmişi kartları artık aynı açık editörde güncellenir. İlk yay�
 18 çeviri odaklı test ve mevcut telefon/yayın testleriyle 35 odaklı kontrol geçti. Yeni tam Python/19 Chromium kaynağı ayrıca doğrulanacak. Eski başarısız koşular korunur; gerçek hesap, ücretli model ve özgün eser kullanılmadı.
 
 Son yerel kaynak: 568 Python testi başarılı; kaynak/bellek/kişisel kapsam ve değişen JavaScript sözdizimi kontrolleri geçti. İnceleme alanında zaten görünen aynı dosyaların indirme düğmeleri ikinci kez eklenmez. Yeni kaynak için 19 Chromium senaryosu CI'da doğrulanacak. Bu sonuç Android/gerçek cihaz veya yaratıcı kabul değildir.
+
+
+### 23 Kasım · Dar ekran ve çeviri çağrı sayısı
+`f060705` / Actions `45080941409`: 568 Python başarılı, 17/19 Chromium. Ölçüm kartı açık editörde kendiliğinden yenilendi ve taslak korundu. Yeni yayın kaydı katmanındaki uzun kimlik/işlem metinleri dar ekranda sarılır; taşma kırpılarak gizlenmez. Çeviri senaryosunda çağrı sayısı için gerçek parça durumu ve yürütücü olayları hata kanıtına eklendi. Yerel aynı fixture + stdin/HTTP denemesi 10/10 ilk çağrı ve gerçek teslim üretti; tarayıcıdaki farklılık henüz çözülmüş sayılmaz. Yeni koşu bekler.

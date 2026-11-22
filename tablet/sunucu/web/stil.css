@@ -1051,3 +1051,7 @@ body:not(.phone) #desk-dock .secondary-tools[open] > button {
 .chat-panel .chat-menu-body {
   max-height: min(48dvh, calc(var(--window-height, 580px) - 120px));
 }
+
+/* GEL-023: publication identifiers and long actions wrap inside narrow work windows. */
+[data-episode] { min-width: 0; overflow-wrap: anywhere; }
+[data-episode] button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
