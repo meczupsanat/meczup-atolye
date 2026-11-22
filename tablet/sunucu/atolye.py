@@ -75,6 +75,7 @@ import project_center
 import episode_package
 import episode_status
 import episode_workflow
+import episode_release
 import studio_diagnostics
 import media_review
 import local_exports
@@ -149,13 +150,13 @@ STUDIO_POST.add('/api/ajan-kurgu03')
 STUDIO_POST.add('/api/ekip-ses-araligi')
 STUDIO_POST.update(('/api/proje-islem','/api/arsiv-islem'))
 STUDIO_GET.update(('/api/proje-merkez','/api/proje-durum'))
-STUDIO_GET.update(('/api/bolum-paketi','/api/bolum-hazirlik'))
+STUDIO_GET.update(('/api/bolum-paketi','/api/bolum-hazirlik','/api/bolum-yayin'))
 STUDIO_GET.add('/api/bolum-durum')
 STUDIO_GET.add('/api/atolye-tani')
 STUDIO_POST.add('/api/tani-islem')
 STUDIO_GET.add('/api/medya-denetimleri')
 STUDIO_POST.update(('/api/medya-denetim-onizle','/api/medya-denetim'))
-STUDIO_POST.update(('/api/bolum-islem','/api/bolum-hazirlik-islem'))
+STUDIO_POST.update(('/api/bolum-islem','/api/bolum-hazirlik-islem','/api/bolum-yayin-islem'))
 STUDIO_GET.add('/api/rutinler')
 STUDIO_POST.add('/api/rutin-islem')
 STUDIO_GET.add('/api/finans-denetim')
@@ -280,6 +281,7 @@ def initialize():
         project_center.initialize(db)
         episode_package.initialize(db)
         episode_workflow.initialize(db)
+        episode_release.initialize(db)
         media_review.initialize(db)
         studio_automation.initialize(db)
         finance_audit.initialize(db)
@@ -911,6 +913,12 @@ class Handler(BaseHTTPRequestHandler):
             return {k:v for k,v in progress.items() if k!='event'}
         with database() as db:
             if path=='/api/bolum-paketi':return episode_package.listing(db,studio.field(query,'work',32),asset_root())
+            if path=='/api/bolum-yayin':
+                work=studio.field(query,'work',32);studio.work_row(db,work)
+                account=x_account();youtube=YOUTUBE.account()
+                return {'accounts':{'X':account['id'] if account else None,'YouTube':youtube['id'] if youtube else None,'social':SOCIAL.accounts()},
+                        'modes':episode_release.MODES,
+                        'items':[episode_release.status(db,asset_root(),row[0]) for row in db.execute('SELECT id FROM episode_releases WHERE work=? ORDER BY created DESC LIMIT 20',(work,))]}
             if path=='/api/bolum-hazirlik':
                 work=studio.field(query,'work',32);studio.work_row(db,work)
                 return {'roles':[{'id':key,'title':value[0],'room':value[1],'agent':value[2]} for key,value in episode_workflow.ROLES.items()],
@@ -1574,6 +1582,12 @@ class Handler(BaseHTTPRequestHandler):
                 saved=paid_requests.begin(db,data,'Proje merkezi')
                 if saved is not None:return saved
                 result=project_center.execute(db,data,asset_root());paid_requests.finish(db,data['request_id'],result);return result
+            if path=='/api/bolum-yayin-islem':
+                saved=paid_requests.begin(db,data,'Bölüm yayın kararı')
+                if saved is not None:return saved
+                account=x_account();youtube=YOUTUBE.account()
+                result=episode_release.execute(db,data,asset_root(),TOKEN,{'X':account['id'] if account else None,'YouTube':youtube['id'] if youtube else None,'social':SOCIAL.accounts()})
+                paid_requests.finish(db,data['request_id'],result);return result
             if path=='/api/bolum-hazirlik-islem':
                 saved=paid_requests.begin(db,data,'Çok odalı bölüm hazırlığı')
                 if saved is not None:return saved

@@ -170,3 +170,6 @@ Kişisel Atölye'de insanın kaynak sesin son karışımına göre düzenlediği
 
 ### 22 Kasım · GEL-023 tek kapsamlı kişisel bölüm hazırlığı
 Mevcut kişisel ekip işleri ve süreli çalıştırıcıya çok odalı bağlantı, dar model çıktı yetkisi ve tek toplu insan incelemesi eklendi. Yeni ticari hesap, ödeme, reklam ürünü veya SaaS kodu yok. Gelecekte kişisel kapsamın ticari ürüne uyarlanması ayrı inceleme gerektirir. Gerçek yerel JPEG önizlemesinin CSP uyumu düzeltildi; ticari etkisi yok.
+
+### 22 Kasım · GEL-023 kişisel bölüm yayın kararı
+Onaylı çok dilli bölüm paketinin mevcut kişisel X/YouTube gizli/TikTok gelen kutusu/elle teslim takvimine tek kararla bağlanması ve mükerrer kapsamın engellenmesi eklendi. Hazırlık durum kartı form taslakları korunarak yenilenir. Ticari kod, müşteri hesabı veya yeni reklam harcaması yetkisi yok.

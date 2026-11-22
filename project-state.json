@@ -20,11 +20,11 @@
       "stored_in_repository": false
     },
     "tests": {
-      "python": "451/451 PASS source 8755f2ebaeb9b1a116de92fe8c1496606194d864",
-      "browser": "12/12 Chromium PASS source 8755f2ebaeb9b1a116de92fe8c1496606194d864",
+      "python": "489/489 PASS CI source f7cb2268d9af5fcaa79a03b54319070b91461b24; release batch tests pending next full run",
+      "browser": "14/15 Chromium PASS source f7cb2268d9af5fcaa79a03b54319070b91461b24; workflow status refresh fix pending CI",
       "android_release": "not_built",
       "physical_and_creative": "not_run",
-      "source_validation": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44994337913",
+      "source_validation": "https://github.com/meczupsanat/meczup-atolye/actions/runs/45026699852",
       "legacy_064_migration": "PASS actual 0.64 source and synthetic data, same source SHA and CI run"
     },
     "user_device_acceptance": {
@@ -32,7 +32,7 @@
       "full_functional_acceptance": false
     },
     "draft_pr": 46,
-    "last_verified_source_commit": "8755f2ebaeb9b1a116de92fe8c1496606194d864"
+    "last_verified_source_commit": "50ed6674450090b5ff1f49799d70b65a28d513fb"
   },
   "pointers": {
     "vision": "docs/PROJE_PUSULASI.md",
@@ -94,7 +94,7 @@
     "publication_lifecycle_gaps": "docs/gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md",
     "global_multilingual_publication": "docs/gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md"
   },
-  "next_action": "GEL-023 / PR #46. Mevcut çoklu sohbet, yerel prova, sınırlı TR/EN hafıza ve yaratıcı tercih sürüm bağlantısı doğrulandı. Sıradaki kod çok dilli bölüm paketi (07) ve somut master/metin/zamanlama/dil/türev bağımlılığı-geçersizleştirme (10E). Sonra gerçek çok kipli denetim, bölüm olayları ve yayın/tanıtım/analiz bağları. Tek kapsamlı APK ve toplu cihaz kabulü kararı korunur.",
+  "next_action": "GEL-023 / PR #46: çok dilli paket, kaynak bağımlılığı, maliyet/tanı, gerçek kare+ses örnekli görüş ve tek kapsamlı çok odalı hazırlık kodlandı. Yeni toplu yayın kararı ve hazırlık ekranının otomatik durum yenilemesi için tüm Python/15 Chromium senaryosunu doğrula. Sonra resmi YouTube dil/altyazı/görünürlük ve gerçek yayın sonucu/öğrenme bağlantısını tamamla. Suno OAuth/araç şeması, Flow güncel model/hesap yetkisi, yerel Whisper ve bağımsız tablet araçları; fiziksel/yaratıcı/canlı hesap kabulü açık. Henüz 0.83 APK yok, main birleştirmesi yok.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,

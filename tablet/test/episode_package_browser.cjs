@@ -75,7 +75,20 @@ finally:fx.doCleanups()
   await section.getByRole('button',{name:'Tanı dosyasını indir',exact:true}).click();
   const diagnosisDownload=await diagnosisEvent;const diagnosisText=fs.readFileSync(await diagnosisDownload.path(),'utf8');
   assert.equal(JSON.parse(diagnosisText).application.version,'0.83-test.1');assert.ok(!diagnosisText.includes(info.token));
+  await openEditor('release');
+  const packageId=(await page.evaluate(work=>api(queryPath('/api/bolum-paketi',{work})),info.work)).packages[0].id;
+  await section.getByLabel('Yayınlanacak bölüm paketi',{exact:true}).selectOption(packageId);
+  await section.locator('summary').filter({hasText:/^YouTube$/}).click();
+  await section.getByLabel('YouTube bu karara dahil',{exact:true}).check();
+  await section.getByLabel('YouTube hedef hesap',{exact:true}).fill('sentetik-kanal');
+  await section.getByRole('button',{name:'Bölümün yayın hedeflerini birlikte önizle',exact:true}).click();
+  await section.getByRole('button',{name:'Listelenen yayın kapsamını tek kararla planla',exact:true}).waitFor();
+  assert.equal((await page.evaluate(()=>api('/api/yayin'))).entries.length,0);
+  await section.getByRole('button',{name:'Listelenen yayın kapsamını tek kararla planla',exact:true}).click();
+  await page.waitForFunction(async()=> (await api('/api/yayin')).entries[0]?.status==='Planlandı');
+  const publication=(await page.evaluate(()=>api('/api/yayin'))).entries[0];
+  assert.equal(publication.mode,'manual');assert.ok(publication.body.includes('[tr]')&&publication.body.includes('[en]'));
   if(process.env.MECZUP_082_ARTIFACT_DIR){fs.mkdirSync(process.env.MECZUP_082_ARTIFACT_DIR,{recursive:true});await page.screenshot({path:path.join(process.env.MECZUP_082_ARTIFACT_DIR,'episode-package.png'),fullPage:true});}
-  assert.deepEqual(errors,[]);console.log('PASS: real two-language work editor, independent artifact reviews, frozen local package and actual ZIP download, small/tablet layouts; no publication/provider calls.');
+  assert.deepEqual(errors,[]);console.log('PASS: real two-language work editor, independent artifact reviews, frozen local package and actual ZIP download, small/tablet layouts and exact bilingual manual release batch; no external provider calls.');
  }finally{await browser?.close();fixture.kill('SIGTERM');}
 })().catch(error=>{console.error(error);process.exitCode=1;});
