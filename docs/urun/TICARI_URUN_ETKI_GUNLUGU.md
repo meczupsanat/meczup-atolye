@@ -191,3 +191,6 @@ Karar ortasında okuma ve son adım hatasında geri alma gerçek HTTP testleri e
 
 ### 22 Kasım · GEL-023 Instagram yerel aktarımı
 Kişisel profesyonel Instagram/Facebook Sayfası bağlantısından yerel MP4 aktarımı, kayıp yanıt ve son yayın öncesi kaynak/iptal kontrolü eklendi. Ticari ürün kodu yok. TikTok'un denetlenmiş istemci koşulu kişisel kapsamın tamamlanmış özelliği gibi sunulmadı; ticari ürün kararı verilmedi.
+
+### 22 Kasım · GEL-023 kişisel yayın ölçümü ve kanıtlı analiz
+Kişisel YouTube bölüm kararına isteğe bağlı, sınırlı 1/3/7 takvim günü okuması ve mevcut analiz görevi/insan teslimi eklendi. Aynı eserin sonraki analiz önizlemesi yalnız SHA-doğrulanmış gözlemleri alır. Eski yetki genişlemez. Android saat dilimi fallback bağımlılığı eklendi. Ticari ürün, müşteri hesabı, ödeme/SaaS veya reklam harcaması kodu yok; ticari uyarlama kararı verilmedi.

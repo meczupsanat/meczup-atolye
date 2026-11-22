@@ -40,6 +40,10 @@ def model_context(db,work,room,agent,goal,kind,args,root=None):
         import episode_workflow
         args={**args,'episode_scope':episode_workflow.normalize_scope(db,work,args['episode_scope'])}
     payload={'goal':goal,'context':context,'files':files,'source_snapshots':sources,'allowed_public_urls':urls}
+    if room=='analysis' and agent=='Performans Analisti' and root is not None:
+        import episode_feedback
+        observations=episode_feedback.context(db,root,work)
+        if observations:payload['prior_episode_observations']=observations
     import episode_package
     episode=episode_package.model_context(db,work,root,include_text=args.get('include_episode_text',False))
     if episode:

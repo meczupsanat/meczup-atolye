@@ -160,6 +160,10 @@ class PrivateTest:
         except (OSError, ValueError, KeyError, TypeError):
             raise RuntimeError('YouTube Analytics raporu doğrulanamadı.') from None
 
+    def episode_analytics(self, account_id, video, start, end):
+        import youtube_analytics
+        return youtube_analytics.collect(self, request, account_id, video, start, end)
+
     def episode_metadata(self, account_id, video):
         if not re.fullmatch(r'[A-Za-z0-9_-]{11}',video):raise ValueError('Video kimliği geçersiz.')
         token,_=self._access(account_id)

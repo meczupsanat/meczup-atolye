@@ -135,6 +135,8 @@ def pause_external(database):
         for table,query in (
             ('local_resource_leases','DELETE FROM local_resource_leases'),
             ('episode_youtube_visibility',"UPDATE episode_youtube_visibility SET state='paused',lease='',expires='',error='Yedekten dönüşte görünürlük işlemi duraklatıldı; güncel karar gerekli.' WHERE state!='public'"),
+            ('episode_feedback',"UPDATE episode_feedback SET state='paused' WHERE state NOT IN ('delivered','cancelled')"),
+            ('episode_feedback_checks',"UPDATE episode_feedback_checks SET state='paused',lease='',expires='',error='Yedekten dönüşte ölçüm okumaları duraklatıldı; güncel kapsam kararı gerekli.' WHERE state IN ('pending','retry','reading')"),
             ('episode_youtube_tracks',"UPDATE episode_youtube_tracks SET state='paused',lease='',expires='',error='Yedekten dönüşte dış altyazı aktarımı duraklatıldı; yeni kapsam kararı gerekli.' WHERE state!='ready'"),
             ('autonomous_goals',"UPDATE autonomous_goals SET state='paused' WHERE state IN ('running','awaiting_approval')"),
             ('personal_runs',"UPDATE personal_runs SET state='blocked',owner='',lease_until='',error='Yedekten geri alındı; kapsamı inceleyip sürdür.' WHERE state NOT IN ('completed','cancelled','expired')"),

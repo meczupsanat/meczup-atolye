@@ -78,6 +78,7 @@ import episode_workflow
 import episode_release
 import youtube_languages
 import youtube_visibility
+import episode_feedback
 import studio_diagnostics
 import media_review
 import local_exports
@@ -286,6 +287,7 @@ def initialize():
         episode_release.initialize(db)
         youtube_languages.initialize(db)
         youtube_visibility.initialize(db)
+        episode_feedback.initialize(db)
         media_review.initialize(db)
         studio_automation.initialize(db)
         finance_audit.initialize(db)
@@ -2319,6 +2321,7 @@ def reporting_worker(stop=None):
             work_reporting.tracking_cycle(database, YOUTUBE, stop)
             youtube_languages.cycle(database,asset_root(),YOUTUBE,stop)
             youtube_visibility.cycle(database,asset_root(),YOUTUBE,stop)
+            episode_feedback.cycle(database,asset_root(),YOUTUBE,stop)
         except (sqlite3.Error,ValueError,OSError,RuntimeError) as exc:
             print('Raporlama/dil aktarımı döngüsü ertelendi: '+type(exc).__name__, file=sys.stderr)
         stop.wait(60)

@@ -31,6 +31,8 @@ def cancel(db,work,release):
     if not row or row[0]!=work:raise ValueError('Bu eserin bölüm yayın kararını seç.')
     for linked in db.execute("SELECT e.publication FROM episode_release_entries e JOIN publication p ON p.id=e.publication WHERE e.release=? AND p.mode='youtube_private'",(release,)):
         key=linked[0]
+        import episode_feedback
+        episode_feedback.cancel(db,key)
         studio.publication_action(db,{'id':key,'action':'cancel'})
         db.execute('INSERT OR IGNORE INTO episode_youtube_revocations VALUES(?,?)',(key,studio.stamp()))
         db.execute("UPDATE episode_youtube_visibility SET state=CASE WHEN state='publishing' THEN 'cancelled_uncertain' ELSE 'cancelled' END,error='Yeni dış işlem durduruldu; başlamış isteğin sonucu platformda kontrol edilmeli.',lease='',expires='' WHERE publication=? AND state!='public'",(key,))

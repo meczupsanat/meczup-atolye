@@ -20,11 +20,11 @@
       "stored_in_repository": false
     },
     "tests": {
-      "python": "501/501 PASS source 034bde33f72f9523fd008b8271243cfbee60697a; two later hardening edits await CI",
-      "browser": "15/15 Chromium PASS same source; later hardening edits await CI",
+      "python": "520/520 PASS source 1494a89442d2b68e7d749080dc920405111c2c1a; new episode measurement source awaits full CI",
+      "browser": "16/16 Chromium PASS same source; new seventeenth measurement scenario awaits CI",
       "android_release": "not_built",
       "physical_and_creative": "not_run",
-      "source_validation": "https://github.com/meczupsanat/meczup-atolye/actions/runs/45028662392",
+      "source_validation": "https://github.com/meczupsanat/meczup-atolye/actions/runs/45052062424",
       "legacy_064_migration": "PASS actual 0.64 source and synthetic data, same source SHA and CI run"
     },
     "user_device_acceptance": {
@@ -32,7 +32,7 @@
       "full_functional_acceptance": false
     },
     "draft_pr": 46,
-    "last_verified_source_commit": "034bde33f72f9523fd008b8271243cfbee60697a"
+    "last_verified_source_commit": "1494a89442d2b68e7d749080dc920405111c2c1a"
   },
   "pointers": {
     "vision": "docs/PROJE_PUSULASI.md",
@@ -95,7 +95,7 @@
     "global_multilingual_publication": "docs/gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md",
     "gel023_current_checkpoint": "docs/gelistirmeler/GEL-023-DURUM.md"
   },
-  "next_action": "Önce docs/gelistirmeler/GEL-023-DURUM.md ve güncel dalın CI sonucunu oku. Yerel ortam unavailable; GitHub güncel kaynak otoritesidir. Son tam 494 Python/15 Chromium ve yeni YouTube dil kaynağında 501 genel Python kanıtı var; son dayanıklılık kaynağının tam CI sonucu doğrulanmalı. Kamuya açma/diğer platformlar, gerçek ölçüm-öğrenme ve uzun metin akışını ardından kodla; sağlayıcı/cihaz/yaratıcı kabul açık. Yeni APK/imza ve main birleştirmesi yok.",
+  "next_action": "GEL-023-DURUM.md ve güncel PR #46 başını oku. YouTube için açık seçime bağlı 1/3/7 Pasifik takvim günü ölçümü, tek analiz teslimi ve aynı eserin sonraki analiz önizlemesine SHA-doğrulanmış gözlem aktarımı kodlandı; yeni tam CI sonucu doğrulanacak. Son kanıt 520 Python/16 Chromium. Ardından uzun metin parçalama/düzeltme ve diğer açık GEL işleri; canlı hesap, cihaz ve yaratıcı kabul ayrıca bekler. Yeni APK/imza veya main birleştirmesi yok.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,

@@ -26,7 +26,10 @@ chaquopy {
     defaultConfig {
         version = '3.12'
         buildPython 'python3'
-        pip { install 'pypdf==6.21.4' }
+        pip {
+            install 'pypdf==6.21.4'
+            install 'tzdata==2026.6'
+        }
     }
     sourceSets {
         getByName('main') {

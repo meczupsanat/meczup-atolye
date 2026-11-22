@@ -214,14 +214,21 @@ function episodeStudio(work, hub, state, refresh, episodeStatus) {
         const date=new Date(Date.now()+3600000);const when=projectInput(new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,16),'datetime-local');
         const children=studioControl('input',{type:'checkbox'});const synthetic=studioControl('input',{type:'checkbox'});
         const visibility=studioSelect([['private','Gizli kalsın'],['public','Diller hazır olunca herkese açılsın']]);
-        connected.append(studioField('Yayınlanacak bölüm paketi',pack),studioField('Hedef zaman (cihazın saat dilimi)',when),
-          studioField('YouTube: çocuklara yönelik içerik',children),studioField('YouTube: gerçekçi yapay içerik beyanı',synthetic),studioField('YouTube son görünürlük kararı',visibility));
+        const measurements=[1,3,7].map(days=>({days,box:studioControl('input',{type:'checkbox'})}));
+        connected.append(studioField('Yayınlanacak bölüm paketi',pack),studioField('Hedef zaman (cihazın saat dilimi)',when));
         const selected=[];const labels={manual:'Elle dosyalı teslim',youtube_private:'YouTube gizli yükleme',live:'X herkese açık gönderi',tiktok_draft:'TikTok gelen kutusuna teslim',instagram_reel:'Instagram Reels yayını'};
         for(const platform of contract.platforms){
           const card=companyDetails(platform);const box=studioControl('input',{type:'checkbox'});
           const mode=studioSelect(overview.modes[platform].map(value=>[value,labels[value]]));const asset=filePicker(contract.sources.master.asset);
           const account=projectInput();const updateAccount=()=>{account.readOnly=mode.value!=='manual';account.value=overview.accounts.social[mode.value]?.id||overview.accounts[platform]||'';};updateAccount();mode.onchange=updateAccount;
           card.append(studioField(platform+' bu karara dahil',box),studioField(platform+' işlem türü',mode),studioField(platform+' hedef hesap',account),studioField(platform+' dosya sürümü',asset));
+          if(platform==='YouTube'){
+            const options=companyDetails('YouTube görünürlük, beyan ve ölçüm seçenekleri');
+            options.append(studioField('YouTube: çocuklara yönelik içerik',children),studioField('YouTube: gerçekçi yapay içerik beyanı',synthetic),studioField('YouTube son görünürlük kararı',visibility),
+              element('p','İsteğe bağlı ölçüm: yayımlanan videonun ilk Pasifik takvim günleri okunur; ilk gün kısmi olabilir. Her dönem en çok üç deneme, tek analiz teslimi. Ülke bilgisi izleyici dili sayılmaz.'));
+            for(const item of measurements)options.append(studioField('YouTube ölçümü: ilk '+item.days+' takvim günü',item.box));
+            card.append(options);
+          }
           selected.push({platform,box,mode,asset,account});connected.append(card);
         }
         const shown=element('div');let epoch=0;
@@ -229,10 +236,11 @@ function episodeStudio(work, hub, state, refresh, episodeStatus) {
         connected.append(studioButton('Bölümün yayın hedeflerini birlikte önizle',async()=>{
           const ticket=++epoch;const preview=await api('/api/bolum-yayin-islem',{work:work.id,action:'preview',request_id:newRequestId(),package:pack.value,
             entries:selected.filter(row=>row.box.checked).map(row=>({platform:row.platform,mode:row.mode.value,account:row.account.value,asset:row.asset.value,due:new Date(when.value).toISOString(),
-              ...(row.mode.value==='youtube_private'?{for_children:children.checked,synthetic:synthetic.checked,youtube_visibility:visibility.value}:{})}))});
+              ...(row.mode.value==='youtube_private'?{for_children:children.checked,synthetic:synthetic.checked,youtube_visibility:visibility.value,analysis_periods:measurements.filter(item=>item.box.checked).map(item=>item.days)}:{})}))});
           if(ticket!==epoch||!shown.isConnected)return;shown.replaceChildren(element('p',preview.notice));
           for(const target of preview.entries){const card=companyDetails(target.entry.platform+' · '+target.entry.account);card.open=true;
             if(target.youtube_languages)card.append(element('p',target.youtube_languages.notice));
+            if(target.analysis)card.append(element('p',target.analysis.notice));
             card.append(element('p',target.effect),element('p',new Date(target.entry.due).toLocaleString()+' · '+target.file.name),
               element('h4',target.entry.title),element('pre',target.entry.body));shown.append(card);}
           shown.append(studioButton('Listelenen yayın kapsamını tek kararla planla',async()=>{
@@ -246,9 +254,12 @@ function episodeStudio(work, hub, state, refresh, episodeStatus) {
           if(release.source_error)card.append(element('p',release.source_error,'studio-error'));
           for(const entry of release.entries){card.append(element('p',entry.platform+' · '+entry.status+(entry.result?' · '+entry.result:'')));
             if(entry.youtube_visibility)card.append(element('p','YouTube görünürlük · '+entry.youtube_visibility.state+(entry.youtube_visibility.error?' · '+entry.youtube_visibility.error:'')));
+            if(entry.analysis){card.append(element('p','Analiz odası · '+entry.analysis.state+' · iş '+entry.analysis.job));
+              for(const period of entry.analysis.periods)card.append(element('p',period.days+' günlük ölçüm · '+period.state+' · '+period.attempts+'/3 deneme'+(period.error?' · '+period.error:'')));
+              if(entry.analysis.report)card.append(projectDownload({asset:entry.analysis.report,name:'bolum-yayin-olcum-raporu.json'}));}
             for(const track of entry.youtube_language_tracks||[])card.append(element('p',track.language+' altyazı · '+track.state+(track.error?' · '+track.error:'')));
             if(entry.edited_after_decision)card.append(element('p','Takvim kaydı bu karardan sonra değişti.','studio-error'));}
-          if(release.entries.some(entry=>entry.mode==='youtube_private'&&entry.status!=='Yayımlandı'))card.append(studioButton('Yeni YouTube dil ve yayın işlemlerini durdur',async()=>{
+          if(release.entries.some(entry=>entry.mode==='youtube_private'&&(entry.status!=='Yayımlandı'||entry.analysis&&['waiting_public','collecting'].includes(entry.analysis.state))))card.append(studioButton('Yeni YouTube dil, yayın ve ölçüm işlemlerini durdur',async()=>{
             await api('/api/bolum-yayin-islem',{work:work.id,action:'cancel_postprocess',request_id:newRequestId(),release:release.id,confirmed:true});draw();
           }));connected.append(card);}
       }).catch(error=>connected.append(element('p',error.message,'studio-error')));return;

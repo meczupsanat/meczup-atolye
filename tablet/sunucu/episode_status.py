@@ -43,6 +43,7 @@ def summary(db, work, root=None):
     state=episodes.listing(db,work,root) if root is not None else None
     jobs=[dict(row) for row in db.execute('SELECT id,room,agent,state FROM company_jobs WHERE work=? ORDER BY created DESC,id DESC LIMIT 100', (work,))]
     publications=[dict(row) for row in db.execute('SELECT id,platform,status,result FROM publication WHERE work=? ORDER BY created DESC LIMIT 100', (work,))]
+    analysis=[dict(row) for row in db.execute('SELECT publication,state,job,report FROM episode_feedback WHERE work=? ORDER BY rowid DESC LIMIT 100',(work,))]
     # Preserve literal platform states; upload/private/inbox is never public.
     counts={}
     for row in publications:counts[row['status']]=counts.get(row['status'],0)+1
@@ -65,11 +66,12 @@ def summary(db, work, root=None):
     message+=str(len(open_jobs))+' açık ekip işi, '+str(len(pending))+' teslim inceleme bekliyor. '
     if executing:message+='Araç yürütücüsü: '+', '.join(row['agent']+' · '+row['tool'] for row in executing)+'. '
     message+='Yayın kayıtları: '+(', '.join(name+' '+str(count) for name,count in counts.items()) if counts else 'henüz yok')+'. '
+    if analysis:message+='Yayın ölçümü: '+str(sum(row['state'] in ('waiting_public','collecting') for row in analysis))+' bekleyen, '+str(sum(row['state']=='delivered' for row in analysis))+' analiz teslimi (insan kabulü ayrıca gerekli). '
     message+='Sıradaki adım: '+next_step
     return {'work':work,'title':record['title'],'ready_for_local_package':ready,
             'languages':language_counts,'blockers':blockers,'open_jobs':open_jobs,'executing':executing,'pending_deliveries':pending,
-            'publication_states':counts,'next_step':next_step,'message':message,'cost':costs(db,work),
-            'fingerprint':episodes.digest({'plan':contract,'languages':language_counts,'blockers':blockers,'jobs':jobs,'publications':publications})}
+            'publication_states':counts,'publication_analysis':analysis,'next_step':next_step,'message':message,'cost':costs(db,work),
+            'fingerprint':episodes.digest({'plan':contract,'languages':language_counts,'blockers':blockers,'jobs':jobs,'publications':publications,'analysis':analysis})}
 
 
 def local_reply(db, root, message):
