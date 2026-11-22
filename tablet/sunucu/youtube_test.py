@@ -160,7 +160,47 @@ class PrivateTest:
         except (OSError, ValueError, KeyError, TypeError):
             raise RuntimeError('YouTube Analytics raporu doğrulanamadı.') from None
 
-    def upload(self, account_id, path, size, title, for_children, synthetic, *, description=''):
+    def episode_metadata(self, account_id, video):
+        if not re.fullmatch(r'[A-Za-z0-9_-]{11}',video):raise ValueError('Video kimliği geçersiz.')
+        token,_=self._access(account_id)
+        with request(API+'/youtube/v3/videos?'+urlencode({'part':'snippet,status,localizations','id':video}),token) as response:
+            result=json.loads(response.read(512*1024+1))
+        items=result.get('items',[])
+        if len(items)!=1 or items[0].get('id')!=video or items[0].get('snippet',{}).get('channelId')!=account_id:
+            raise ValueError('Video onaylanan YouTube kanalına ait değil.')
+        return items[0]
+
+    def language_tracks(self, account_id, video):
+        # Access checks bind every operation to the approved channel.
+        self.episode_metadata(account_id,video);token,_=self._access(account_id)
+        with request(API+'/youtube/v3/captions?'+urlencode({'part':'id,snippet','videoId':video}),token) as response:
+            result=json.loads(response.read(512*1024+1))
+        items=result.get('items',[])
+        if not isinstance(items,list) or len(items)>100:raise ValueError('YouTube altyazı listesi doğrulanamadı.')
+        for item in items:
+            snippet=item.get('snippet',{})
+            if not isinstance(item.get('id'),str) or not item['id'] or len(item['id'])>300 or snippet.get('videoId')!=video or not isinstance(snippet.get('language'),str) or not isinstance(snippet.get('name'),str) or snippet.get('status') not in ('serving','syncing','failed'):
+                raise ValueError('YouTube altyazı kimliği veya durumu doğrulanamadı.')
+        return items
+
+    def caption_upload(self, account_id, video, language, name, content):
+        metadata=self.episode_metadata(account_id,video)
+        if metadata.get('status',{}).get('privacyStatus')!='private':raise ValueError('Altyazı aktarımı için onaylanan gizli video kapsamı değişti.')
+        token,_=self._access(account_id)
+        if not isinstance(content,bytes) or not 1<=len(content)<=256*1024:raise ValueError('Altyazı dosyası sınırı geçersiz.')
+        if not re.fullmatch(r'[a-z]{2,3}(?:-[a-zA-Z0-9]{2,8})*',language) or not isinstance(name,str) or not 1<=len(name)<=150:
+            raise ValueError('Altyazı dili veya tekil adı geçersiz.')
+        import uuid
+        boundary='meczup-'+uuid.uuid4().hex
+        metadata={'snippet':{'videoId':video,'language':language,'name':name,'isDraft':False}}
+        body=('--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n').encode()+json.dumps(metadata,ensure_ascii=False).encode()+('\r\n--'+boundary+'\r\nContent-Type: application/octet-stream\r\n\r\n').encode()+content+('\r\n--'+boundary+'--\r\n').encode()
+        with request(API+'/upload/youtube/v3/captions?'+urlencode({'part':'id,snippet','uploadType':'multipart'}),token,'POST',body,{'Content-Type':'multipart/related; boundary='+boundary,'Content-Length':str(len(body))},timeout=60) as response:
+            result=json.loads(response.read(512*1024+1))
+        if not isinstance(result.get('id'),str) or not result['id'] or len(result['id'])>300 or any(result.get('snippet',{}).get(key)!=value for key,value in metadata['snippet'].items() if key!='isDraft'):
+            raise RuntimeError('Altyazı ekleme sonucu doğrulanamadı. Yeni ekleme öncesi mevcut iz kontrol edilmeli.')
+        return result
+
+    def upload(self, account_id, path, size, title, for_children, synthetic, *, description='', episode_languages=None):
         token, _ = self._access(account_id)
         with path.open('rb') as video:
             if video.read(8)[4:] != b'ftyp' or video.seek(0, 2) != size:
@@ -171,8 +211,11 @@ class PrivateTest:
                 'status': {'privacyStatus': 'private', 'selfDeclaredMadeForKids': for_children,
                            'containsSyntheticMedia': synthetic},
             }
+            if episode_languages:
+                metadata['snippet']['defaultLanguage']=episode_languages['default_language']
+                metadata['localizations']=episode_languages['localizations']
             try:
-                with request(API + VIDEO_PATH + '?' + urlencode({'part': 'snippet,status', 'uploadType': 'resumable'}),
+                with request(API + VIDEO_PATH + '?' + urlencode({'part': 'snippet,status,localizations' if episode_languages else 'snippet,status', 'uploadType': 'resumable'}),
                              token, 'POST', json.dumps(metadata).encode(),
                              {'Content-Type': 'application/json; charset=UTF-8',
                               'X-Upload-Content-Type': 'video/mp4',

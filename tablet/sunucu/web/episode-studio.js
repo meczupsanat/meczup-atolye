@@ -208,7 +208,7 @@ function episodeStudio(work, hub, state, refresh, episodeStatus) {
       const connected=element('div');body.append(connected);
       api(queryPath('/api/bolum-yayin',{work:work.id})).then(overview=>{
         if(!body.isConnected||editor.value!==kind)return;connected.replaceChildren();
-        connected.append(element('p','İncelenmiş bölüm paketinin dilleri ve platform metinleri aynı yayın kararına bağlanır. YouTube gizli yükleme ve TikTok gelen kutusu kamuya yayın değildir. Instagram yerel dosyası şimdilik elle teslim edilir.'));
+        connected.append(element('p','İncelenmiş bölüm paketinin dilleri ve platform metinleri aynı yayın kararına bağlanır. YouTube gizli yükleme dil başlıklarını ve ayrı SRT izlerini de kapsar; kamuya açma yetkisi vermez. TikTok gelen kutusu kamuya yayın değildir. Instagram yerel dosyası şimdilik elle teslim edilir.'));
         const pack=projectChoice(state.packages.map(row=>[row.id,row.approved+' · '+row.id.slice(0,8)]),'İncelenmiş yerel paket seç');
         const date=new Date(Date.now()+3600000);const when=projectInput(new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,16),'datetime-local');
         const children=studioControl('input',{type:'checkbox'});const synthetic=studioControl('input',{type:'checkbox'});
@@ -230,6 +230,7 @@ function episodeStudio(work, hub, state, refresh, episodeStatus) {
               ...(row.mode.value==='youtube_private'?{for_children:children.checked,synthetic:synthetic.checked}:{})}))});
           if(ticket!==epoch||!shown.isConnected)return;shown.replaceChildren(element('p',preview.notice));
           for(const target of preview.entries){const card=companyDetails(target.entry.platform+' · '+target.entry.account);card.open=true;
+            if(target.youtube_languages)card.append(element('p',target.youtube_languages.notice));
             card.append(element('p',target.effect),element('p',new Date(target.entry.due).toLocaleString()+' · '+target.file.name),
               element('h4',target.entry.title),element('pre',target.entry.body));shown.append(card);}
           shown.append(studioButton('Listelenen yayın kapsamını tek kararla planla',async()=>{
@@ -242,6 +243,7 @@ function episodeStudio(work, hub, state, refresh, episodeStatus) {
         for(const release of overview.items){const card=companyDetails('Yayın kararı · '+release.id.slice(0,8));
           if(release.source_error)card.append(element('p',release.source_error,'studio-error'));
           for(const entry of release.entries){card.append(element('p',entry.platform+' · '+entry.status+(entry.result?' · '+entry.result:'')));
+            for(const track of entry.youtube_language_tracks||[])card.append(element('p',track.language+' altyazı · '+track.state+(track.error?' · '+track.error:'')));
             if(entry.edited_after_decision)card.append(element('p','Takvim kaydı bu karardan sonra değişti.','studio-error'));}connected.append(card);}
       }).catch(error=>connected.append(element('p',error.message,'studio-error')));return;
     }

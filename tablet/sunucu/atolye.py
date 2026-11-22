@@ -76,6 +76,7 @@ import episode_package
 import episode_status
 import episode_workflow
 import episode_release
+import youtube_languages
 import studio_diagnostics
 import media_review
 import local_exports
@@ -282,6 +283,7 @@ def initialize():
         episode_package.initialize(db)
         episode_workflow.initialize(db)
         episode_release.initialize(db)
+        youtube_languages.initialize(db)
         media_review.initialize(db)
         studio_automation.initialize(db)
         finance_audit.initialize(db)
@@ -2313,8 +2315,9 @@ def reporting_worker(stop=None):
     while not stop.is_set():
         try:
             work_reporting.tracking_cycle(database, YOUTUBE, stop)
-        except sqlite3.Error as exc:
-            print(f'YouTube ölçüm takibi kaydedilemedi: {exc}', file=sys.stderr)
+            youtube_languages.cycle(database,asset_root(),YOUTUBE,stop)
+        except (sqlite3.Error,ValueError,OSError,RuntimeError) as exc:
+            print('Raporlama/dil aktarımı döngüsü ertelendi: '+type(exc).__name__, file=sys.stderr)
         stop.wait(60)
 
 
@@ -2377,6 +2380,7 @@ def send_youtube_publication(entry):
         if not account or account['id'] != entry['account']:
             return 'Bağlantı bekliyor', 'Onaylanan YouTube kanalını ana cihazda yeniden bağla.'
         with database() as db:
+            language_grant=youtube_languages.publication_grant(db,entry['id'])
             media = db.execute('SELECT size,url,name FROM assets WHERE id=? AND work=?',
                                (entry['asset'], entry['work'])).fetchone()
         if not media or media['url'] or not media['name'].lower().endswith('.mp4'):
@@ -2386,7 +2390,7 @@ def send_youtube_publication(entry):
         try:
             uploaded = YOUTUBE.upload(entry['account'], asset_root() / entry['asset'], media['size'],
                                       entry['title'], bool(entry['for_children']), bool(entry['synthetic']),
-                                      description=entry['body'])
+                                      description=entry['body'],**({'episode_languages':language_grant} if language_grant else {}))
         except ConnectionRequired as exc:
             return 'Bağlantı bekliyor', str(exc)
         except ValueError as exc:

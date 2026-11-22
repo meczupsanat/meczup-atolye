@@ -16,7 +16,7 @@ import workspace_tools as studio
 MODES={'YouTube':('manual','youtube_private'),'X':('manual','live'),
        'Instagram':('manual',),'TikTok':('manual','tiktok_draft')}
 EFFECTS={'manual':'Elle yayın için dosyalı devir; otomatik dış gönderim yok.',
-         'youtube_private':'YouTube kanalına gizli video yükler. Kamuya açma ve dil izi yükleme bu yürütücüde yok.',
+         'youtube_private':'YouTube kanalına gizli video yükler; dil başlık/açıklamaları ve ayrı SRT izlerini ekler. Altyazı için youtube.force-ssl yetkisi ve API kotası gerekir. Kamuya açma yetkisi yok.',
          'live':'Bağlı X hesabına herkese açık gönderi oluşturur.',
          'tiktok_draft':'TikTok gelen kutusuna teslim eder. Kamuya yayın değildir.'}
 
@@ -79,7 +79,11 @@ def normalized(db,data,root,accounts):
             row['due']=db.execute('SELECT due FROM publication WHERE id=?',(temporary,)).fetchone()[0]
         finally:
             db.execute('ROLLBACK TO episode_release_probe');db.execute('RELEASE episode_release_probe')
-        rows.append({'entry':row,'file':record,'effect':EFFECTS[mode]})
+        item={'entry':row,'file':record,'effect':EFFECTS[mode]}
+        if mode=='youtube_private':
+            import youtube_languages
+            item['youtube_languages']=youtube_languages.grant(package,key)
+        rows.append(item)
     return {'work':work,'package':key,'package_sha256':episodes.digest(package),'entries':rows,
             'notice':'Tek karar yalnız listelenen hesap, dosya, çok dilli metin, saat ve işlem türünü kapsar. Reklam bütçesi veya ek gönderim yetkisi vermez. Her platformun gerçek sonucu ayrı tutulur.'}
 
@@ -129,7 +133,8 @@ def status(db,root,key):
         publication=dict(db.execute('SELECT * FROM publication WHERE id=?',(linked['publication'],)).fetchone())
         saved=json.loads(linked['snapshot']);changed=any(publication.get(field)!=saved['entry'].get(field) for field in ('platform','mode','account','title','body','asset','work','due'))
         remote=db.execute('SELECT remote_id FROM publication_social WHERE publication=?',(publication['id'],)).fetchone()
-        entries.append({'publication':publication['id'],'platform':publication['platform'],'account':publication['account'],
+        import youtube_languages
+        entries.append({'youtube_language_tracks':youtube_languages.listing(db,publication['id']),'publication':publication['id'],'platform':publication['platform'],'account':publication['account'],
             'mode':publication['mode'],'status':publication['status'],'result':publication['result'],'due':publication['due'],
             'remote_id':remote[0] if remote else None,'edited_after_decision':changed,'effect':saved['effect']})
     return {'id':key,'work':row['work'],'package':row['package'],'source_error':error,'entries':entries,

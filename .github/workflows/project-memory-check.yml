@@ -42,7 +42,10 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install test dependencies
-        run: python3 -m pip install -r tablet/requirements.txt
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg tesseract-ocr tesseract-ocr-eng tesseract-ocr-tur poppler-utils fonts-dejavu-core
+          python3 -m pip install -r tablet/requirements.txt Pillow==12.0.0
       - name: Run Python regression tests
         working-directory: tablet
         env:

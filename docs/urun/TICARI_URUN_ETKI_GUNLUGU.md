@@ -173,3 +173,6 @@ Mevcut kişisel ekip işleri ve süreli çalıştırıcıya çok odalı bağlant
 
 ### 22 Kasım · GEL-023 kişisel bölüm yayın kararı
 Onaylı çok dilli bölüm paketinin mevcut kişisel X/YouTube gizli/TikTok gelen kutusu/elle teslim takvimine tek kararla bağlanması ve mükerrer kapsamın engellenmesi eklendi. Hazırlık durum kartı form taslakları korunarak yenilenir. Ticari kod, müşteri hesabı veya yeni reklam harcaması yetkisi yok.
+
+### 22 Kasım · GEL-023 kişisel YouTube dil aktarımı
+Yeni kişisel bölüm kararına özgü dil metadata alanları, ayrı gerçek SRT izi, kalıcı belirsiz aktarım kontrolü ve yedek dönüşünde duraklama eklendi. Eski karara yetki genişletilmez. Ticari kod/ödeme/SaaS yok. CI medya bağımlılıkları tamamlandı; ticari etkisi yok.

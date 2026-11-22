@@ -134,6 +134,7 @@ def pause_external(database):
         db.execute("UPDATE publication SET status='Onay bekliyor', approved=NULL WHERE status IN ('Planlandı','Yeniden sırada','Gönderiliyor','Platform işliyor','Durum sorgulanıyor')")
         for table,query in (
             ('local_resource_leases','DELETE FROM local_resource_leases'),
+            ('episode_youtube_tracks',"UPDATE episode_youtube_tracks SET state='paused',lease='',expires='',error='Yedekten dönüşte dış altyazı aktarımı duraklatıldı; yeni kapsam kararı gerekli.' WHERE state!='ready'"),
             ('autonomous_goals',"UPDATE autonomous_goals SET state='paused' WHERE state IN ('running','awaiting_approval')"),
             ('personal_runs',"UPDATE personal_runs SET state='blocked',owner='',lease_until='',error='Yedekten geri alındı; kapsamı inceleyip sürdür.' WHERE state NOT IN ('completed','cancelled','expired')"),
             ('publication_routine','UPDATE publication_routine SET active=0'),
