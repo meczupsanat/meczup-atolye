@@ -103,13 +103,14 @@ def request(config,prompt):
         raise RuntimeError('Model yanıtı güvenle alınamadı. Aynı istek otomatik yinelenmeyecek.') from None
 
 
-def call(database,identity,prompt,*,work='',subject='',expected_version=None,requester=None):
+def call(database,identity,prompt,*,work='',subject='',expected_version=None,requester=None,maximum_approved=None):
     with database() as db:
         config=configuration(db,identity)
         if expected_version is not None and config['version']!=expected_version:raise ValueError('Model ayarı değişti. Yeniden önizle.')
         cap=model_usage.budget(db,work)
         if not cap:raise ValueError('Bu model çağrısı için pozitif eser/genel USD bütçesi belirle.')
         maximum=bound(config,prompt)
+        if maximum_approved is not None and maximum>maximum_approved:raise ValueError('Model rezervasyonu onaylı çalışma sınırını aşıyor.')
     with model_usage.reserve(database,work,subject,'Model · '+config['provider'],
             config['provider']+':'+config['model'],maximum,required_cap=cap) as receipt:
         response=(requester or request)(config,prompt)

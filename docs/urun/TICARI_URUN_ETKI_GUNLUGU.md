@@ -1,5 +1,9 @@
 # Ticari Atölye — yalnız tasarım ve gelecek analizi için etki günlüğü
 
+## GEL-023 · Gerçek medya örnekli uzman model görüşü
+
+Kişisel eserin seçilmiş kare/ses aralığı, donmuş maliyet/veri kararıyla modele verilir; görüş kaynak sürümü ve telefon incelemesine bağlıdır. Güncel tarife/tavan doğrulaması eklendi. Ticari etkisi yok. Ticari çok kiracılı medya, abonelik veya ücretli ürün kodu eklenmedi.
+
 ## GEL-023-10F/10G/10H · Kişisel maliyet, kısa durum ve tanı
 
 Var olan iş/model/harcama defterleriyle bölüm özeti, ağır yerel işlem sırası, metadata tanısı ve seçili geçici aktarım temizliği eklendi. Boş hedefte sentetik restore sınandı. Ticari etkisi yok; ticari gözlemleme/SaaS/ödeme kodu yok.

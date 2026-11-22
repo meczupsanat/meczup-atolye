@@ -19,16 +19,72 @@ function episodeStudio(work, hub, state, refresh, episodeStatus) {
   }
   const editor=projectChoice([['plan','Kaynak ve dil planı'],['metadata','Başlık ve açıklama'],['subtitle','Altyazı dosyası'],
     ['social','Sosyal medya metni'],['translation','Çeviri metni'],['dub','Dublaj dosyası'],['cut','Platform kesiti'],
-    ['thumbnail','Kapak'],['promotion','Tanıtım planı'],['glossary','Eser adı ve terim eşlemesi'],['review','Çıktıları incele'],['package','Bölüm paketi'],['diagnostics','Tanı ve geçici alan']],'Bir işlem seç');
+    ['thumbnail','Kapak'],['promotion','Tanıtım planı'],['glossary','Eser adı ve terim eşlemesi'],['review','Çıktıları incele'],['media','Gerçek kare ve sesle uzman incelemesi'],['package','Bölüm paketi'],['diagnostics','Tanı ve geçici alan']],'Bir işlem seç');
   section.append(studioField('Bölümde düzenlenecek alan',editor));
   const body=element('div');section.append(body);
+  let mediaURLs=[];
+  const clearMedia=()=>{for(const url of mediaURLs)URL.revokeObjectURL(url);mediaURLs=[];};
+  deskDialog.addEventListener('close',clearMedia,{once:true});
   const local=hub.files.filter(file=>!file.url);
   const filePicker=(selected='')=>{const node=projectChoice(local.map(file=>[file.id,file.name]));node.value=selected;return node;};
   const call=(action,values,request_id)=>api('/api/bolum-islem',{work:work.id,action,request_id:request_id||newRequestId(),...values});
   const save=async(action,values,id)=>{const result=await call(action,values,id);await refresh();return result;};
   const chooseLanguage=()=>studioSelect((state.plan?.languages||['tr','en']).map(tag=>[tag,tag]));
   const draw=()=>{
-    body.replaceChildren();const kind=editor.value;const contract=state.plan;
+    clearMedia();body.replaceChildren();const kind=editor.value;const contract=state.plan;
+    if(kind==='media'){
+      const choices=work.rooms.filter(room=>['Kurgu','Müzisyen','Redaktör'].includes(room));
+      if(!choices.length){body.append(element('p','Medya incelemesi için ilgili görsel/ses/yazı odasını eserde aç.'));return;}
+      const room=studioSelect(choices.map(value=>[value,roomNames[value]||value]));const agent=studioSelect([]);
+      const agents=()=>{agent.replaceChildren(...(work.companyRooms[room.value]||[]).map(value=>new Option(value,value)));
+        if(room.value==='Kurgu')agent.value='Görsel Yönetmen';};agents();room.onchange=agents;
+      const deliveries=new Map();
+      for(const file of hub.files)for(const version of file.versions||[]){
+        if(!deliveries.has(version.job)||deliveries.get(version.job).version<version.version)deliveries.set(version.job,{...version,asset:file.id});
+      }
+      const delivery=projectChoice([...deliveries.values()].map(row=>[row.job,(hub.jobs.find(job=>job.id===row.job)?.title||'Teslim')+' · v'+row.version]),'Ayrı dosya incelemesi');
+      const selectedAsset=filePicker();selectedAsset.onchange=()=>{const matches=[...deliveries.values()].filter(row=>row.asset===selectedAsset.value);delivery.value=matches.length===1?matches[0].job:'';};
+      delivery.onchange=()=>{if(delivery.value)selectedAsset.value=deliveries.get(delivery.value).asset;};
+      const fields={asset:projectLabel(selectedAsset,'Kaynak medya dosyası'),delivery:projectLabel(delivery,'Bağlı güncel teslim (isteğe bağlı)'),
+        review_room:projectLabel(room,'Denetim odası'),reviewer:projectLabel(agent,'İnceleyen uzman'),
+        start_seconds:projectLabel(projectInput('0','number'),'İlk zaman (saniye)'),
+        end_seconds:projectLabel(projectInput('0','number'),'Son zaman (0: ilk 30 saniyeye kadar)'),
+        interval:projectLabel(projectInput('2','number'),'Kare aralığı (saniye)'),
+        criteria:projectLabel(projectText(),'İnceleme ölçütleri (isteğe bağlı)'),
+        include_episode_text:projectLabel(projectInput('','checkbox'),'Bölüm kaynak metni/SRT de modele dahil olsun')};
+      const shown=element('div');let epoch=0;
+      const form=projectForm(body,'Gerçek medya örneklerini ve maliyeti gör',fields,async values=>{
+        const ticket=++epoch;shown.replaceChildren();clearMedia();
+        const preview=await api('/api/medya-denetim-onizle',{...values,work:work.id,request_id:newRequestId(),model:'kapsamli',
+          ...(values.delivery?{job:values.delivery,version:deliveries.get(values.delivery).version}:{}),
+          start_ms:Math.round(values.start_seconds*1000),end_ms:Math.round(values.end_seconds*1000),sample_interval_ms:Math.round(values.interval*1000)});
+        if(ticket!==epoch||!shown.isConnected)return {};
+        shown.append(element('p',preview.notice),element('p','İncelenen aralık '+preview.coverage.start_ms+'–'+preview.coverage.end_ms+' ms. '+preview.coverage.unseen),
+          element('p','Üst rezervasyon '+(preview.maximum_micros/1000000)+' USD · '+preview.model));
+        if(preview.source.independence==='producer_not_recorded')shown.append(element('p','Üretici kaydı bağlı değil; üreticiden bağımsızlık ayrıca doğrulanmalı.'));
+        for(const sample of preview.samples){
+          const response=await fetch(queryPath('/api/eser-indir',{id:sample.asset}),{headers:{Authorization:'Bearer '+token}});
+          if(!response.ok)throw new Error('Denetim örneği açılamadı.');
+          const received=await response.blob();const blob=new Blob([received],{type:sample.mime});if(ticket!==epoch||!shown.isConnected)return {};
+          const url=URL.createObjectURL(blob);mediaURLs.push(url);
+          const node=sample.kind==='frame'?studioControl('img',{src:url,alt:'Kare '+sample.index+' · '+sample.at_ms+' ms'}):studioControl('audio',{src:url,controls:true,preload:'metadata'});
+          node.style.maxWidth='100%';if(sample.kind==='frame')node.dataset.mediaFrame=String(sample.index);shown.append(node);
+        }
+        const prompt=companyDetails('Modele gidecek kapsam ve ölçütler');prompt.append(element('pre',preview.prompt));shown.append(prompt);
+        shown.append(studioButton('Bu örneklerle uzman görüşünü al',async()=>{
+          if(ticket!==epoch)throw new Error('Medya seçimi değişti. Yeniden önizle.');
+          const result=await api('/api/medya-denetim',{work:work.id,request_id:preview.id,preview:preview.id,approval:preview.approval,confirmed:true});
+          shown.replaceChildren(element('p','Örneklenmiş aralık için model önerisi · insan kabulü ve yayın değildir.'),
+            element('p',result.report.model_findings.summary));clearMedia();
+          for(const finding of result.report.model_findings.findings)shown.append(element('p',finding.at_ms+' ms · '+finding.observation+' · '+finding.suggestion));
+          if(result.current_source_stale)shown.append(element('p','Kaynak değişti. Bu öneri güncel kabul edilemez.','studio-error'));
+          for(const output of result.outputs)shown.append(projectDownload(output));
+        }));return {};
+      });
+      const invalidate=()=>{epoch++;shown.replaceChildren();clearMedia();};
+      form.form.form.addEventListener('input',invalidate);form.form.form.addEventListener('change',invalidate);
+      body.append(shown);return;
+    }
     if(kind==='plan'){
       const c=contract||{};
       projectForm(body,'Bölüm planını kaydet',{

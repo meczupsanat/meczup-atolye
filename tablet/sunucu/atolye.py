@@ -75,6 +75,7 @@ import project_center
 import episode_package
 import episode_status
 import studio_diagnostics
+import media_review
 import local_exports
 import studio_automation
 import finance_audit
@@ -151,6 +152,8 @@ STUDIO_GET.add('/api/bolum-paketi')
 STUDIO_GET.add('/api/bolum-durum')
 STUDIO_GET.add('/api/atolye-tani')
 STUDIO_POST.add('/api/tani-islem')
+STUDIO_GET.add('/api/medya-denetimleri')
+STUDIO_POST.update(('/api/medya-denetim-onizle','/api/medya-denetim'))
 STUDIO_POST.add('/api/bolum-islem')
 STUDIO_GET.add('/api/rutinler')
 STUDIO_POST.add('/api/rutin-islem')
@@ -275,6 +278,7 @@ def initialize():
         agent_evaluation.initialize(db)
         project_center.initialize(db)
         episode_package.initialize(db)
+        media_review.initialize(db)
         studio_automation.initialize(db)
         finance_audit.initialize(db)
         media_adapters.initialize(db)
@@ -551,11 +555,11 @@ def gemini_request(model, action, payload, key):
         raise RuntimeError('Gemini bağlantısı tamamlanamadı.') from None
 
 
-def ask_gemini(model, prompt, work='', subject='', purpose='Gemini', *, required_cap=None):
+def ask_gemini(model, prompt, work='', subject='', purpose='Gemini', *, required_cap=None,media_parts=None,maximum_approved=None):
     key = API_KEY
     if not key or not TEXT_MODEL.fullmatch(model):
         raise RuntimeError('Gemini anahtarı veya kayıtlı model kullanılamıyor.')
-    contents = [{'parts': [{'text': prompt}]}]
+    contents = [{'parts': [{'text': prompt},*(media_parts or [])]}]
     maximum = None
     with database() as db:
         cap = model_usage.budget(db, work)
@@ -569,6 +573,8 @@ def ask_gemini(model, prompt, work='', subject='', purpose='Gemini', *, required
         except RuntimeError:
             # A budgeted request must have a reservation before generation.
             pass
+    if maximum_approved is not None and (maximum is None or maximum>maximum_approved):
+        raise ValueError('Gerçek medya token rezervasyonu önizlemedeki sınırı aşıyor veya doğrulanamadı.')
     with model_usage.reserve(database, work, subject, purpose, model, maximum, required_cap=required_cap) as identity:
         data = gemini_request(model, 'generateContent', {
             'contents': contents, 'generationConfig': {'maxOutputTokens': model_usage.OUTPUT_LIMIT}
@@ -905,6 +911,7 @@ class Handler(BaseHTTPRequestHandler):
             if path=='/api/bolum-paketi':return episode_package.listing(db,studio.field(query,'work',32),asset_root())
             if path=='/api/bolum-durum':return episode_status.summary(db,studio.field(query,'work',32),asset_root())
             if path=='/api/atolye-tani':return studio_diagnostics.report(db,asset_root(),TOKEN)
+            if path=='/api/medya-denetimleri':return media_review.listing(db,asset_root(),studio.field(query,'work',32))
             if path=='/api/mcp-araclari':return {'items':mcp_tools.listing(db)}
             if path=='/api/sanal-broker':
                 work=studio.field(query,'work',32);studio.scope(db,{'work':work,'room':'finance'})
@@ -1213,6 +1220,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def post_workspace(self, path, data):
         global API_KEY, GEMINI_CATALOG, X_TOKEN, X_ACCOUNT, X_GRANT, X_REMEMBERED, last_phone_seen
+        if path in ('/api/medya-denetim-onizle','/api/medya-denetim'):
+            if not API_KEY:raise ValueError('Medya denetimi için Gemini bağlantısını ana cihazda kur.')
+            if path.endswith('-onizle'):
+                return media_review.preview(database,asset_root(),data,TOKEN,gemini_model(data,'kapsamli'))
+            return media_review.run(database,asset_root(),data,TOKEN,ask_gemini)
         if path=='/api/model-baglantilari':
             with database() as db:return model_gateway.configure(db,data)
         if path=='/api/mcp-calistir':return mcp_tools.call(database,asset_root(),data,TOKEN)
@@ -2288,8 +2300,8 @@ def personal_worker(stop=None):
     while not stop.is_set():
         try:
             personal_runtime.cycle(database,asset_root(),worker=identity,stop=stop,
-                model_call=lambda model,prompt,work,subject,cap:ask_gemini(model,prompt,work=work,
-                    subject=subject,purpose='Süreli çalışma taslağı',required_cap=cap))
+                model_call=lambda model,prompt,work,subject,cap,maximum:ask_gemini(model,prompt,work=work,
+                    subject=subject,purpose='Süreli çalışma taslağı',required_cap=cap,maximum_approved=maximum))
         except (sqlite3.Error,OSError,ValueError,RuntimeError) as exc:
             print('Kişisel çalışma döngüsü: '+str(exc)[:400],file=sys.stderr)
         stop.wait(1)

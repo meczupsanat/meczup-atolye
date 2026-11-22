@@ -83,6 +83,13 @@ async function showPhoneTeamDelivery(job, version) {
   for (const finding of detail.delivery.checks.findings) panel.append(element('p',finding.problem + ' · ' + finding.claim));
   const review = detail.delivery.review;
   panel.append(element('p',review ? 'Bağımsız denetim · ' + review.verdict + ' · ' + review.reviewer : 'Bağımsız denetim kaydı yok.'));
+  for(const suggestion of detail.media_reviews||[]){
+    const row=element('details');row.append(element('summary','Gerçek medya örnekleriyle uzman model önerisi'+(suggestion.stale?' · güncel değil':'')),
+      element('p',suggestion.model_findings.summary),element('small','Örneklenmiş aralık için görüş; tek başına insan kabulü değildir.'));
+    if(suggestion.coverage)row.append(element('p',suggestion.coverage.start_ms+'–'+suggestion.coverage.end_ms+' ms · '+suggestion.coverage.unseen));
+    for(const finding of suggestion.model_findings.findings)row.append(element('p',finding.at_ms+' ms · '+finding.observation+' · '+finding.suggestion));
+    panel.append(row);
+  }
   if (review) {
     panel.append(element('p',review.note));
     for (const [key,value] of Object.entries(review.criteria_checks || {})) panel.append(element('p',

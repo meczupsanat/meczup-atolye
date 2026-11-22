@@ -58,7 +58,7 @@ Aynı kaynak incelemesinde ilk pencere konumu üst gezinmeyi açık bırakacak �
 | Bölüm döngüsü / 07 / 10E–H | Önceki kod yolları ve kaynak incelemesi kayıtlı | Çok dilli dosyalı paket, bağımlılık/geçersizleştirme, gerçek çok kipli inceleme, yayın/tanıtım/analiz bağlantıları, toplam kaynak ve tanı/geri dönüş |
 | 01–06 | 0.82 kaynak yolları korunur | Suno/Flow resmi erişimi, tutarlı üretim, Türkçe ASR/kurulum, tablet bağımsız medya araçları, kesintisiz canlı bağlantı ve gerçek eser kabulü |
 
-Sıradaki kod noktası 07/10E için çok dilli bölüm paketidir. Mevcut eser/dosya/teslim kayıtlarıyla kaynak master'ın gerçek SHA-256 özeti, iki veya daha fazla dilde başlık/açıklama/altyazı ve isteğe bağlı dublaj bağlanmalı. Kaynak metin, zamanlama, dosya veya yaratıcı tercih değişince yalnız bağlı türevler/denetimler/yayın taslakları güncelliğini kaybetmeli. Eski onay taşınmamalı. `project_center.package`, `personal_runtime.prepare/validate_frozen`, `production_quality.check_srt`, mevcut teslim paketi ve yayın kaynak doğrulamaları genişletilmeli. Yeni ana ekran düğmesi veya ikinci iş defteri oluşturma. Ardından gerçek çok kipli inceleme ve bölümün yayın/tanıtım/analiz olay bağlantıları gelir. **Bu paket ve sonraki adımlar tamamlanmış özellik değildir.**
+Güncel devam noktası çok odalı olay/iş bağlantısı ve bölümün toplu hazırlık-yayın/tanıtım/analiz döngüsüdür. Çok dilli yerel paket, somut kaynak/türev bağı, yerel maliyet/sıra/tanı ve örneklenmiş medya model görüşü kodlandı; son kaynak kanıtları aşağıda tutulur. Suno'nun yeni resmî MCP erişimi için OAuth/gerçek araç şeması ve ücretli işlem kapsamı, Flow/API hesabının gerçek yetenekleri, platform dil/altyazı/görünürlük adaptörleri ve tabletin bağımsız medya araçları açık izlenir. Canlı hesap ve fiziksel/yaratıcı kabulün yerine taklit test geçirilmez. **Bütün GEL-023 kapanmış değildir; kodlama devam eder.**
 
 Çalışma [taslak PR #46](https://github.com/meczupsanat/meczup-atolye/pull/46) üzerindedir. Yeni APK derlenmedi/imzalanmadı; main birleştirmesi ve fiziksel/yaratıcı kabul yapılmadı.
 
@@ -95,6 +95,18 @@ Ağır yerel medya/ZIP işleri cihaz veritabanındaki süreli tek kaynak kirası
 Google'ın [güncel Veo belgesi](https://aistudio.google.com/docs/veo), Gemini API'deki Veo 3.1 preview modellerinin 22 Ekim 2026'da kapatıldığı uyarısını içeriyor. Aynı sayfada tarihsel örnekler bulunduğu için eski preview model adını yeni çalışır adaptör sayma. [Video üretimi genel kılavuzu](https://ai.google.dev/gemini-api/docs/video) Omni/kurumsal seçenekleri gösterir. Flow hesabıyla API hesabı/eşdeğer kredi varsayımı yapılmaz. Gerçek hesap/model erişimi doğrulanır.
 
 YouTube [captions.insert](https://developers.google.com/youtube/data/reference/rest/v3/captions/insert) ayrı altyazı izi ve uygun OAuth kapsamını; [videos.update](https://developers.google.com/youtube/data/reference/rest/v3/videos/update) yerelleştirmeyi ve görünürlük/zamanlamayı belgeler. Güncellemede belirtilmeyen mevcut alanların silinebildiği uyarısı dikkate alınmalı. Bunlar bu paragrafla kodlanmış/yüklenmiş özellik sayılmaz; paket sonrası resmî platform adaptörü kapsamıdır.
+
+## Gerçek kare/ses örnekli bağımsız medya görüşü · kodlama devamı
+
+`media_review.py` ve mevcut bölüm editöründeki katlı medya incelemesi, seçili gerçek dosyada en çok 30 saniyeyi, en çok 16 zaman kodlu JPEG kareyi ve seçili aralığın 16 kHz mono PCM sesini üretir. Gerçek örnekler önizlemede görülebilir/dinlenebilir. Yalnız bu örnekler ve açıkça seçilmişse bölüm metni/SRT modele gönderilir. Yerel ağır medya kirası kullanılır; kaynağın örnekleme sırasında değişmesi reddedilir. Bütçesi yetersiz önizlemenin örnek dosyaları temizlenir.
+
+Gemini 3.8 Flash çağrısı mevcut kullanım/bütçe/tekil istek defterinden geçer. Gerçek countTokens rezervasyonu önizleme tavanını aşarsa generateContent çağrılmaz. Modelin bulgusu verilen kare/zaman veya ses kanıtına bağlı olmalı; incelenmeyen zaman/kare iddiası geçerli bulguya çevrilmez. Üretici ajanla aynı denetçi reddedilir. Üretici kaydı yoksa bağımsızlığın bilinmediği açık gösterilir. Seçilmeyen aralık ve kareler arası görüntünün incelenmediği raporda kalır. Bu yol sürekli tüm-video denetimi veya otomatik sanat kabulü garantisi değildir.
+
+Görüş gerçek kaynak/teslim sürümü, model, kapsam, örnek dosya özetleri, yaratıcı tercih ve bulgularıyla dosyalı kayıt olur. Kaynak/dosya/plan değişikliği eski görüşü güncel olmaktan çıkarır. Denetim raporunun kendi dosya özeti de doğrulanır. Bağlı teslimin telefon görünümüne görüş eklenir; yeni kanıt eski telefon kararının revision değerini geçersiz kılar. Model görüşü mevcut bağımsız insan kabulünü veya yayın kararını otomatik vermez.
+
+**Kanıt** Yerelde bu medya kaynağında 481 Python testi geçti. Ardından tarife ve onaylı tavan bağları eklendi; 9 odaklı test geçti. Sentetik siyah video ve dijital sessizlikten gerçek JPEG/PCM üretildi. Ağ katmanı taklidi gerçek görüntü piksellerini ve WAV örneklerini kontrol etti; aynı isteğin iki kez çağrılmadığı, üreticinin kendini denetleyememesi, düşük bütçede temizlik, kaynak değişikliği, örnek dışı uydurma bulgu ve maliyet tavanı aşımının engellenmesi sınandı. Gerçek arayüz senaryosu örneklerin görünmesi/ses metadata yüklenmesi ve kullanıcı kararı öncesi sağlayıcı sonucu oluşmamasını sınar. Yeni CI sonucu beklenir. Gerçek modelin yaratıcı başarısı ve MatePad kabulü yapılmadı.
+
+**Güncel resmî dayanaklar** [Gemini 3.8 Flash giriş türleri](https://aistudio.google.com/docs/models/gemini-3.8-flash), [generateContent](https://ai.google.dev/api/generate-content), [video anlama](https://ai.google.dev/gemini-api/docs/video-understanding) ve [ses anlama](https://ai.google.dev/gemini-api/docs/audio) incelendi. [Resmî standart tarife](https://ai.google.dev/gemini-api/docs/pricing/) 3.8 Flash için 31 Aralık 2026 sonuna kadar 0.75/3.75 USD / milyon giriş/çıkış token, 1 Ocak 2027'den itibaren 1.50/7.50 USD gösteriyor. Tam sayı mikro USD hesabı bu takvime bağlandı. Tarife özeti değişince bekleyen önizleme/iş yeniden maliyetlendirilir. Mevcut süreli Gemini ve alternatif model çağrıları da onaylanan adım tavanını alır. Sağlayıcı faturası ve kayıtlı kullanım tahmini ayrı kalır.
 
 ## Kodda doğrulanan mevcut durum
 
@@ -173,7 +185,7 @@ Bağlantı kesildiğinde işler kaybolmamalı. İstek sonucu belirsizken aynı g
 
 **22 Kasım 2026 kullanıcı kararı** Meczup Sanat kanalları uluslararası izleyiciye ulaşacak şekilde kurgulanacak. Çok dilli altyazı öncelikli üretim yolu olacak. Uygun içerik ve platformda dublaj seçeneği sunulacak. Video açıklamaları ve ilgili yayın metinleri en az iki dilde hazırlanacak. Sosyal medya tanıtımları da aynı dil planını kullanacak.
 
-**Durum** Kabul edilmiş ürün gereksinimi ve geliştirme kapsamı. Çok dilli üretim/yükleme/ölçüm bağlantılarının tamamlandığı iddia edilmez. Türkçe–İngilizce başlangıç dil çifti uygulama planı için kullanılan değiştirilebilir varsayımdır. Kullanıcı ikinci dili henüz kesinleştirmedi. Hedef diller kanal ve bölüm bazında seçilebilmeli.
+**Durum** Kabul edilmiş ürün gereksinimi ve geliştirme kapsamı. Çok dilli yerel paket ve sürüm/bağımlılık yolu kodlandı. Platforma yükleme/ölçüm ve gerçek dil kabulü tamamlanmış değildir. Türkçe–İngilizce başlangıç dil çifti uygulama planı için kullanılan değiştirilebilir varsayımdır. Kullanıcı ikinci dili henüz kesinleştirmedi. Hedef diller kanal ve bölüm bazında seçilebilmeli.
 
 ### Kanal ve içerik düzeni
 
@@ -228,7 +240,7 @@ Eşik’in izinli bir kesitinde Türkçe ve seçilen ikinci dil için doğrulanm
 
 **22 Kasım 2026 kullanıcı bildirimi ve kararı** Kullanıcı doğrudan ajanla konuşmak istediğinde boş pencere ve `item is not defined` hatası görüyor. Üstteki Meczup’la konuş girişi çok büyük, çok sayıda talimat/plan düğmesi içeren pencere açıyor. Kullanıcı mevcut alt sohbet alanından bütün sohbeti yürütmek, gerektiğinde boyutunu değiştirmek ve aynı anda birkaç oda/ajanla konuşmak istiyor.
 
-**Durum** Kullanıcı ekran kanıtıyla hata ve arayüz gereksinimi kaydedildi. Hatanın çalışma anındaki kök nedeni, düzeltmesi ve yeni arayüzün uygulaması henüz doğrulanmadı. Ekran görüntüleri kullanıcının özel dosyalarında kalır. GitHub kaydı hata metnini ve gerekli davranışları içerir.
+**Durum** Kullanıcı ekranındaki kök neden kaynakta düzeltildi. Çoklu sohbet ve yeni arayüzün gerçek Chromium doğrulaması üstteki kaynak kayıtlarında vardır. Fiziksel MatePad/klavye kabulü açık. Ekran görüntüleri kullanıcının özel dosyalarında kalır. GitHub kaydı hata metnini ve gerekli davranışları içerir.
 
 ### Mevcut kod izleri
 

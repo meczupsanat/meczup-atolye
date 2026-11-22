@@ -16,6 +16,7 @@ from urllib.parse import urlsplit
 import paid_requests
 import project_center
 import workspace_tools as studio
+import build_info
 
 VERSION='2026-07-28'
 KEYS={}
@@ -41,7 +42,7 @@ def transport(url,method,params,secret=''):
     request_id=studio.identifier()
     body={'jsonrpc':'2.0','id':request_id,'method':method,'params':{**params,'_meta':{
         'io.modelcontextprotocol/protocolVersion':VERSION,
-        'io.modelcontextprotocol/clientInfo':{'name':'MeczupAtolye','version':'0.82'},
+        'io.modelcontextprotocol/clientInfo':{'name':'MeczupAtolye','version':build_info.VERSION},
         'io.modelcontextprotocol/clientCapabilities':{}}}}
     headers={'Content-Type':'application/json','Accept':'application/json, text/event-stream',
         'MCP-Protocol-Version':VERSION,'Mcp-Method':method}

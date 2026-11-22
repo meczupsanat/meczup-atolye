@@ -2,6 +2,8 @@
 
 from contextlib import contextmanager
 from datetime import datetime, timezone
+import hashlib
+import json
 
 import workspace_tools as studio
 
@@ -16,6 +18,8 @@ RATES = {
 }
 LYRIA_CLIP = 40_000
 OUTPUT_LIMIT = 1600
+PRICING_SOURCE='https://ai.google.dev/gemini-api/docs/pricing/'
+PRICING_CHECKED='2026-11-22'
 
 
 def initialize(db):
@@ -43,7 +47,16 @@ def estimate(model, input_tokens, output_tokens):
         rates = (40, 180)
     if model == 'gemini-4-argon' and datetime.now(timezone.utc) < datetime(2026, 12, 1, tzinfo=timezone.utc):
         rates = (20, 100)
+    if model=='gemini-3.8-flash' and datetime.now(timezone.utc)<datetime(2027,1,1,tzinfo=timezone.utc):
+        # Standard introductory USD $0.75 / $3.75 per million, including thinking.
+        return (input_tokens*75+output_tokens*375+99)//100
     return (input_tokens * rates[0] + output_tokens * rates[1] + 9) // 10
+
+
+def rate_fingerprint(model):
+    values={'model':model,'input_million':estimate(model,1000000,0),
+            'output_million':estimate(model,0,1000000),'output_limit':OUTPUT_LIMIT}
+    return hashlib.sha256(json.dumps(values,sort_keys=True).encode()).hexdigest()
 
 
 def budget(db, work):

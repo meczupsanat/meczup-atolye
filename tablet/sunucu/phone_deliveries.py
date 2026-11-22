@@ -29,6 +29,8 @@ def revision(db, job, delivery):
     value = {'delivery':dict(delivery),'review':dict(review) if review else None,'criteria':rule[0] if rule else '', 'claims':claims,
              'source_lineage':delivery_lineage.delivery_clip(db,job,delivery['version']),
              'bundle':project_center.bundle(db,job,delivery['version'])}
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='media_review_results'").fetchone():
+        value['media_reviews']=studio.rows(db.execute('SELECT id,source_sha256,report_asset,report_sha256 FROM media_review_results WHERE job=? AND version=? ORDER BY id',(job,delivery['version'])))
     return hashlib.sha256(json.dumps(value,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
 
 
@@ -131,6 +133,8 @@ def snapshot(db, data, root, secret, session):
         'source_lineage':delivery_lineage.delivery_clip(db,identity,current['version']),
         'bundle':package,
         'can_approve':can_approve,'blocked':blocked,'revision':revision(db,identity,current)}
+    import media_review
+    payload['media_reviews']=media_review.listing(db,root,job['work'],identity,current['version'])['items']
     return {**payload,'review':token(secret,session,payload)}
 
 

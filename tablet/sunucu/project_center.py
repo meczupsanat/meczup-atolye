@@ -253,6 +253,9 @@ def require_operation_preferences(db,run,position=None):
         if '_episode_plan_sha256' in values:
             import episode_package
             episode_package.require_plan(db,row['work'],values['_episode_plan_sha256'])
+        if values.get('provider')=='gemini' and values.get('tariff_fingerprint') is not None:
+            import model_usage
+            if values['tariff_fingerprint']!=model_usage.rate_fingerprint(values['model']):raise ValueError('Model tarifesi değişti. Güncel maliyeti yeniden önizle.')
 
 
 def comment(db,data,root):

@@ -65,6 +65,7 @@ def model_context(db,work,room,agent,goal,kind,args,root=None):
     else:raise ValueError('Kayıtlı model sağlayıcısını seç.')
     if maximum>cap:raise ValueError('Eser bütçesi bu model çağrısının rezervasyonuna yetmiyor.')
     return {**args,'provider':provider,'model':model,'model_version':version,
+            **({'tariff_fingerprint':model_usage.rate_fingerprint(model)} if provider=='gemini' else {}),
             'prompt_snapshot':prompt,'maximum_micros':maximum,'work_budget_micros':cap}
 
 
@@ -402,9 +403,9 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
                 tools.check_control()
                 if args['provider']=='gateway':
                     return model_gateway.call(database,args['model'],prompt,work=run['work'],
-                        subject=job['id'],expected_version=args['model_version'])
+                        subject=job['id'],expected_version=args['model_version'],maximum_approved=args['maximum_micros'])
                 if model_call is None:raise ValueError('Gemini yürütücüsü bağlı değil.')
-                return model_call(args['model'],prompt,run['work'],job['id'],args['work_budget_micros'])
+                return model_call(args['model'],prompt,run['work'],job['id'],args['work_budget_micros'],args['maximum_micros'])
             answer=paid_requests.run(database,{'request_id':request_id,'run':identity,'ordinal':operation['ordinal'],
                 'args':args},'Süreli çalışma model adımı',call)
             tools.check_control()
@@ -571,6 +572,9 @@ def validate_frozen(db,payload,root):
         for scene in args.get('scenes',[]):
             if project_center.asset(db,root,payload['work'],scene['asset'],64*1024*1024)['sha256']!=scene['sha256']:raise ValueError('Sahne kaynağı değişti.')
         if op['tool'] in MODEL_TOOLS:
+            if args.get('provider')=='gemini' and args.get('tariff_fingerprint') is not None:
+                import model_usage
+                if args['tariff_fingerprint']!=model_usage.rate_fingerprint(args['model']):raise ValueError('Model tarifesi değişti. Güncel maliyeti yeniden önizle.')
             if model_usage.budget(db,payload['work'])!=args['work_budget_micros']:raise ValueError('Onaylanan eser bütçesi değişti.')
             if args['provider']=='gateway' and model_gateway.configuration(db,args['model'])['version']!=args['model_version']:raise ValueError('Model tarifesi/sürümü değişti.')
 
