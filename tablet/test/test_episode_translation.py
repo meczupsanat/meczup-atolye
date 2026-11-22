@@ -234,6 +234,11 @@ class EpisodeTranslationTests(unittest.TestCase):
         with atolye.database() as db:
             db.execute("UPDATE personal_run_previews SET created='2000-01-01T00:00:00+00:00' WHERE id=?",(shown['request_id'],))
         self.assertIn('yeniden',self.fx.rejected('/api/bolum-ceviri-islem',{'work':self.work,'action':'revise','request_id':identity(),'preview':shown['request_id'],'approval':shown['approval'],'confirmed':True}))
+        with atolye.database() as db:
+            db.execute('UPDATE personal_run_previews SET created=? WHERE id=?',(atolye.studio.stamp(),shown['request_id']))
+            source=episodes.plan(db,self.work)['sources']['timing']['asset']
+        path=atolye.asset_root()/source;raw=path.read_bytes();path.write_bytes(raw.replace(b'sentetik',b'degisikl'))
+        self.assertIn('değişti',self.fx.rejected('/api/bolum-ceviri-islem',{'work':self.work,'action':'revise','request_id':identity(),'preview':shown['request_id'],'approval':shown['approval'],'confirmed':True}))
         self.assertEqual(len(self.calls),count)
 
     def test_one_explicit_human_decision_accepts_delivery_and_same_language_artifact(self):
@@ -274,4 +279,13 @@ class EpisodeTranslationTests(unittest.TestCase):
         first=self.shown();self.act('start',preview=first['id'],approval=first['approval'],confirmed=True)
         self.assertIn('bekleyen işler',self.fx.rejected('/api/bolum-ceviri-islem',{'work':self.work,'action':'preview','request_id':identity(),
             'role':'transcript','language':'en','share_source':True,'model':'gemini-3.8-flash'}))
+        self.assertEqual(self.calls,[])
+
+    def test_changed_target_slot_rejects_start_before_creating_any_run(self):
+        shown=self.shown()
+        self.ep.save('subtitle','en',asset=self.ep.caption)
+        error=self.fx.rejected('/api/bolum-ceviri-islem',{'work':self.work,'action':'start','request_id':identity(),
+            'preview':shown['id'],'approval':shown['approval'],'confirmed':True})
+        self.assertIn('hedef dil çıktısı',error)
+        with atolye.database() as db:self.assertFalse(db.execute('SELECT 1 FROM personal_runs').fetchone())
         self.assertEqual(self.calls,[])

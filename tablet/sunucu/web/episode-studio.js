@@ -386,7 +386,7 @@ function episodeTranslationPane(work,contract,container){
         const revision=companyDetails('Yalnız seçili parçaları düzelt');
         for(const part of run.parts){
           card.append(element('p','Parça '+(part.index+1)+' · '+part.state+' · ek düzeltme '+part.corrections+'/2'+(part.error?' · '+part.error:'')));
-          if(canRevise){const box=studioControl('input',{type:'checkbox',disabled:!['done','blocked'].includes(part.state)||part.corrections>=2,'aria-label':'Parça '+(part.index+1)+' düzeltmeye dahil'});choices.push({index:part.index,box});revision.append(studioField('Parça '+(part.index+1),box));}
+          if(canRevise){const box=studioControl('input',{type:'checkbox',disabled:!['done','blocked'].includes(part.state)||part.corrections>=2});choices.push({index:part.index,box});revision.append(studioField('Parça '+(part.index+1)+' düzeltmeye dahil',box));}
         }
         for(const op of run.operations.filter(row=>row.tool==='translation_assemble'))for(const output of op.result?.outputs||[])card.append(projectDownload(output));
         if(run.accepted)card.append(element('p','Birleşik çeviri ve ekip teslimi insan tarafından kabul edildi.'));

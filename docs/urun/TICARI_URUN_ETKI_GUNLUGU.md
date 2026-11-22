@@ -203,3 +203,6 @@ Mevcut kişisel YouTube yayın kartına aynı izleri yeni sınırlı kararla kon
 
 ### 22 Kasım · GEL-023 kişisel uzun çeviri ve seçili düzeltme
 Mevcut kişisel oda/iş/teslim çalıştırıcısına kaynak ve sözlük kimlikli uzun metin/SRT parçaları, tek birleşik teslim, başarılı parçaları koruyan iki ek düzeltme sınırı ve tek atomik insan kabulü eklendi. Yeni genel menü/görev sistemi veya dış yayın/reklam/ödeme yetkisi yoktur. Ticari kod geliştirilmedi; ticari etkisi yok.
+
+### Çeviri başlatma ve erişilebilir parça seçimi kontrolü
+Önizlemeden sonra hedef dil çıktısı başka bir işlemde değişmişse çeviri, yeni hedef/iş kaydı bile açmadan reddedilir. Düzeltme onayından önce değişen gerçek kaynak için ek negatif test geçti. 17 odaklı çeviri testi başarılı; toplam yerel son eski kaynak 565 testten geçti, yeni tam koşu/CI bekler. Parça seçimindeki erişilebilir ad, mevcut alan yardımcısının üstüne yazma davranışına uygun olarak görünür etiketle aynı kaynaktan verilir. Ticari etkisi yok.

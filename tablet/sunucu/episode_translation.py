@@ -234,6 +234,8 @@ def start(db,data,root,secret):
     value=json.loads(saved['body']);body=value['body']
     old=db.execute('SELECT 1 FROM episode_translation_runs WHERE run=?',(body['request_id'],)).fetchone()
     if not old:
+        current,_=material(db,root,data['work'],value['contract']['role'],value['contract']['language'])
+        if current!=value['contract']:raise ValueError('Çeviri kaynağı veya hedef dil çıktısı önizlemeden sonra değişti.')
         quoted=db.execute('SELECT payload FROM personal_run_previews WHERE id=?',(body['request_id'],)).fetchone()
         if not quoted:raise ValueError('Çeviri kapsamını yeniden önizle.')
         remaining_budget(db,data['work'],json.loads(quoted[0])['maximum_model_micros'])
