@@ -1,3 +1,4 @@
+const {waitForPageState}=require('./browser_wait.cjs');
 // Real work UI -> two language metadata -> source-bound package -> stale rejection.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {spawn}=require('node:child_process'),readline=require('node:readline');
@@ -37,12 +38,12 @@ finally:fx.doCleanups()
    await section.getByLabel('Hedef dilde açıklama',{exact:true}).fill(tag==='tr'?'Kaynak dil açıklaması.':'English description.');
    await section.getByRole('button',{name:'Dil çıktısını kaydet',exact:true}).click();
    await settled();
-   await page.waitForFunction(async({work,tag})=>(await api(queryPath('/api/bolum-paketi',{work}))).artifacts.some(row=>row.slot==='metadata:'+tag+':'),{work:info.work,tag});
+   await waitForPageState(page,async({work,tag})=>(await api(queryPath('/api/bolum-paketi',{work}))).artifacts.some(row=>row.slot==='metadata:'+tag+':'),{work:info.work,tag});
    await openEditor('subtitle');await section.getByLabel('Çıktının dili',{exact:true}).selectOption(tag);
    await section.getByLabel('Bu dilin çıktı dosyası',{exact:true}).selectOption(info.caption);
    await section.getByRole('button',{name:'Dil çıktısını kaydet',exact:true}).click();
    await settled();
-   await page.waitForFunction(async({work,tag})=>(await api(queryPath('/api/bolum-paketi',{work}))).artifacts.some(row=>row.slot==='subtitle:'+tag+':'),{work:info.work,tag});
+   await waitForPageState(page,async({work,tag})=>(await api(queryPath('/api/bolum-paketi',{work}))).artifacts.some(row=>row.slot==='subtitle:'+tag+':'),{work:info.work,tag});
   }
   await openEditor('review');
   // Every saved language artifact is independently reviewed through its own card.
@@ -54,12 +55,12 @@ finally:fx.doCleanups()
    await card.getByLabel('Anlam, şiirsel ton, özel adlar, okunabilirlik ve zamanlama incelemesi',{exact:true}).fill('Sentetik metin ve zamanlar kontrol edildi.');
    await card.getByRole('button',{name:'İnceleme kararını kaydet',exact:true}).click();
    await settled();
-   await page.waitForFunction(async({work,slot})=>(await api(queryPath('/api/bolum-paketi',{work}))).artifacts.find(row=>row.slot===slot)?.state==='approved',{work:info.work,slot});
+   await waitForPageState(page,async({work,slot})=>(await api(queryPath('/api/bolum-paketi',{work}))).artifacts.find(row=>row.slot===slot)?.state==='approved',{work:info.work,slot});
   }
   await openEditor('package');await section.getByRole('button',{name:'Dil paketini birlikte önizle',exact:true}).click();
   await section.getByRole('button',{name:'Bu yerel bölüm paketini sabitle',exact:true}).click();
   await settled();
-  await page.waitForFunction(async work=>(await api(queryPath('/api/bolum-paketi',{work}))).packages.length===1,info.work);
+  await waitForPageState(page,async work=>(await api(queryPath('/api/bolum-paketi',{work}))).packages.length===1,info.work);
   await openEditor('package');const downloadEvent=page.waitForEvent('download');
   await section.getByRole('button',{name:/Yerel paketi indir/}).click();
   const download=await downloadEvent;const bytes=fs.readFileSync(await download.path());assert.equal(bytes.subarray(0,2).toString(),'PK');
@@ -85,7 +86,7 @@ finally:fx.doCleanups()
   await section.getByRole('button',{name:'Listelenen yayın kapsamını tek kararla planla',exact:true}).waitFor();
   assert.equal((await page.evaluate(()=>api('/api/yayin'))).entries.length,0);
   await section.getByRole('button',{name:'Listelenen yayın kapsamını tek kararla planla',exact:true}).click();
-  await page.waitForFunction(async()=> (await api('/api/yayin')).entries[0]?.status==='Planlandı');
+  await waitForPageState(page,async()=> (await api('/api/yayin')).entries[0]?.status==='Planlandı');
   const publication=(await page.evaluate(()=>api('/api/yayin'))).entries[0];
   assert.equal(publication.mode,'manual');assert.ok(publication.body.includes('[tr]')&&publication.body.includes('[en]'));
   if(process.env.MECZUP_082_ARTIFACT_DIR){fs.mkdirSync(process.env.MECZUP_082_ARTIFACT_DIR,{recursive:true});await page.screenshot({path:path.join(process.env.MECZUP_082_ARTIFACT_DIR,'episode-package.png'),fullPage:true});}

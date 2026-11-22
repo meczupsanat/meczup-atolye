@@ -34,6 +34,7 @@ jobs:
           python3 scripts/check_personal_coverage.py
           find tablet/sunucu/web -name '*.js' -print0 | xargs -0 -n1 node --check
           node tablet/test/test_meczup_commands.js
+          node tablet/test/test_browser_wait.cjs
       - name: All Python tests (external providers mocked)
         working-directory: tablet
         env:

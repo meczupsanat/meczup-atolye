@@ -95,7 +95,7 @@
     "global_multilingual_publication": "docs/gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md",
     "gel023_current_checkpoint": "docs/gelistirmeler/GEL-023-DURUM.md"
   },
-  "next_action": "GEL-023-DURUM.md ve PR #46 başını oku. Uzun çeviri/seçili düzeltme ve telefon kabulü kodlandı. b00e6be kaynağında 566 Python geçti, 19 tarayıcıdan ikisi hata verdi: çeviri listelemesinde okunmamış eser kimliği ve eski kalan yayın/ölçüm kartı. Yeni kaynak bu iki nedeni, durum sorgusunun medya dosyalarını yeniden okumadan güncellenmesini ve telefonun aynı çeviri çıktısını kabul etmesini düzeltir; yeni tam CI sonucu doğrulanacak. Sonra organik tanıtım takvimi/diğer kalanlar. APK/imza, canlı hesap ve gerçek cihaz/yaratıcı kabul henüz yok.",
+  "next_action": "GEL-023-DURUM.md ve PR #46 başını oku. Son kaynağın asenkron tarayıcı beklemesi düzeltmesini tam CI ile doğrula: beş senaryoda 11 API beklemesi gerçek true sonucunu bekler. 55cde3b kaynağında 568 Python geçti; dar ekran ve açık ölçüm kartı doğrulandı, çeviri senaryosu test beklemesi yüzünden erken dönüyordu. Sonra organik tanıtımı gerçek bölüm/yayın olaylarına bağla. Diğer kişisel açıklar kısa kayıtta; ticari kapsam yok. APK/imza, canlı hesap ve gerçek cihaz/yaratıcı kabul yapılmadı.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,

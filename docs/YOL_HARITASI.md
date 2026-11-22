@@ -1,8 +1,8 @@
 # Güncel iş yönü ve sıradaki tek adım
 
-## 22 Kasım 2026 · GEL-023 / 0.83 geliştirmesi
+## 23 Kasım 2026 · GEL-023 / 0.83 geliştirmesi
 
-[GEL-023](gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md) ve [0.83 kaydı](surumler/0.83-test.1.md) güncel kaynak/test ayrımını tutar. Taslak PR #46 üzerinde çoklu sohbet ve sade günlük masa, yerel araç provası ve sınırlı Türkçe–İngilizce hafıza eşlemesi geliştirildi. Mevcut eser tercihlerinin sürümü çalışma/araç/PC/teslim kanıtına bağlandı. Sıradaki kod noktası çok dilli bölüm paketi ve somut kaynak/türev bağımlılıklarının geçersizleştirilmesidir. Eski sürümlerin cihaz kabulü ve yeni canlı/yaratıcı kabul açık kalır. Tek kapsamlı APK/cihaz oturumu kararı korunur.
+[Güncel kısa kayıt](gelistirmeler/GEL-023-DURUM.md), [ayrıntılı GEL-023](gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md) ve [0.83 kaydı](surumler/0.83-test.1.md) kaynak/test ayrımını tutar. Taslak PR #46 üzerinde kişisel sohbet, çok dil/paket/oda hazırlığı, medya uzman görüşü, yayın/dil/görünürlük/kurtarma ve YouTube ölçümleri geliştirildi. Uzun metin/SRT ve seçili düzeltme kaynakları kodlandı; yeni tarayıcı kusurları doğrulanıyor. Önce bu koşuyu kapat, ardından gerçek bölüm/yayın olaylarına bağlı organik tanıtım takvimini kodla. Yeni kapsam veya ticari kod ekleme. Kalan kişisel üretici/medya/erişim işleri kısa kayıtta açık. Tek kapsamlı APK ve toplu MatePad/telefon/gerçek eser kabulü kararı korunur; otomatik testler bu kabulün yerine geçmez.
 
 ## 21 Kasım 2026 · Kullanıcının toplu geliştirme kararı
 

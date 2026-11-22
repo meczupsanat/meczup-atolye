@@ -1,3 +1,4 @@
+const {waitForPageState}=require('./browser_wait.cjs');
 // Regression for the reported agent exception and independent modeless chats.
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -88,7 +89,7 @@ finally:fixture.doCleanups()
     });
     await page.getByRole('toolbar',{name:'Seçili sohbet metni'}).getByRole('button',{name:'Seçime ekle',exact:true}).click();
     await music.getByText('1 talimat parçası seçildi',{exact:true}).click();
-    await page.waitForFunction(async work => {
+    await waitForPageState(page,async work => {
       const result = await api('/api/talimat-parcalari?' + new URLSearchParams({work,conversation:'Müzisyen:Müzisyen:'}));
       return result.parts.length === 1 && result.parts[0].text === 'Önceki sohbet';
     },info.work);

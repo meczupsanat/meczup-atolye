@@ -1,3 +1,4 @@
+const {waitForPageState}=require('./browser_wait.cjs');
 // Real work editor -> one bounded multi-room start -> one explicit human review.
 const assert=require('node:assert/strict'),path=require('node:path');
 const {spawn}=require('node:child_process'),readline=require('node:readline');const {chromium}=require('playwright');
@@ -39,7 +40,7 @@ finally:stop.set();thread.join(2);fx.doCleanups()
   await section.getByRole('button',{name:'Bu kapsamla bütün hazırlığı başlat',exact:true}).waitFor();
   assert.equal((await page.evaluate(work=>api(queryPath('/api/bolum-hazirlik',{work})),info.work)).items.length,0);
   await section.getByRole('button',{name:'Bu kapsamla bütün hazırlığı başlat',exact:true}).click();
-  await page.waitForFunction(async work=>(await api(queryPath('/api/bolum-hazirlik',{work}))).items[0]?.ready_for_review,info.work);
+  await waitForPageState(page,async work=>(await api(queryPath('/api/bolum-hazirlik',{work}))).items[0]?.ready_for_review,info.work);
   await section.getByRole('button',{name:'Hazırlık durumunu yenile',exact:true}).click();
   const run=section.locator('[data-episode-workflow]');await run.locator(':scope > summary').click();
   await run.getByRole('button',{name:'Bütün teslimleri birlikte incele',exact:true}).click();
@@ -51,7 +52,7 @@ finally:stop.set();thread.join(2);fx.doCleanups()
   await run.getByRole('button',{name:'Bu teslimlere tek inceleme kararı ver',exact:true}).click();
   const acceptedResponse=await acceptance;const receipt=await acceptedResponse.json();assert.equal(acceptedResponse.status(),200,JSON.stringify(receipt));
   assert.equal(receipt.artifacts.length,6,JSON.stringify(receipt));
-  await page.waitForFunction(async work=>(await api(queryPath('/api/bolum-paketi',{work}))).ready,info.work);
+  await waitForPageState(page,async work=>(await api(queryPath('/api/bolum-paketi',{work}))).ready,info.work);
   const state=await page.evaluate(work=>api(queryPath('/api/bolum-paketi',{work})),info.work);
   assert.equal(state.artifacts.length,6);assert.ok(state.artifacts.every(row=>row.state==='approved'),JSON.stringify(state.artifacts.map(row=>({slot:row.slot,state:row.state,review:row.review,reasons:row.reasons}))));
   assert.equal(state.packages.length,0);assert.equal((await page.evaluate(()=>api('/api/yayin'))).entries.length,0);

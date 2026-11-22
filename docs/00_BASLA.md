@@ -1,8 +1,8 @@
 # Meczup Atölye — her araç için tek başlangıç noktası
 
-## 22 Kasım 2026 · GEL-023 kodlaması
+## 23 Kasım 2026 · GEL-023 / 0.83 geliştirmesi
 
-Aktif dal `feature/GEL-023-global-atolye-083`, taslak PR #46. [0.83 geliştirme kaydı](surumler/0.83-test.1.md) ve [GEL-023 ilerlemesi](gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md) güncel devam noktalarıdır. Çoklu sohbet/sade masa, yerel iş öncesi prova ve sınırlı Türkçe–İngilizce hafıza eşlemesi kodlandı. Son kaynağın kanıtını sürüm kaydından oku. Mevcut eser tercihleri sürümüyle üretim planı/araç/PC/teslim kanıtına bağlandı. Sıradaki kod noktası çok dilli bölüm paketi ve somut kaynak/türev bağımlılığıdır. Diğer kapsam maddeleri açık. 0.82 imzalı aday önceki sürüm kaydında korunur.
+Aktif dal `feature/GEL-023-global-atolye-083`, taslak PR #46. Önce [güncel kısa devam kaydını](gelistirmeler/GEL-023-DURUM.md), sonra [0.83 kanıtını](surumler/0.83-test.1.md) oku. Çoklu sohbet/sade masa, çok dilli dosya paketi ve bağımlılıklar, örneklenmiş gerçek kare/sesle inceleme, mevcut oda işleriyle hazırlık, platform yayın kararları, YouTube dil/görünürlük/kurtarma ve 1/3/7 günlük analiz kodlandı. Uzun metin/SRT çevirisi ve seçili parça düzeltmesi de kodlandı; son tarayıcı testlerinde bulunan iki kusurun düzeltmeleri doğrulanıyor. Son kaynak SHA ve test sonucu kısa kayıttadır. Sıradaki kapsam organik tanıtımın gerçek bölüm/yayın olaylarına bağlanmasıdır. Diğer kişisel kod işleri açık; Ticari Atölye kapsam dışı. Yeni APK/Android derlemesi veya fiziksel kabul yok. Önceki imzalı 0.82 adayı kendi sürüm kaydında korunur.
 
 
 ## 22 Kasım 2026 · Açık kişisel yayın döngüsü

@@ -1,3 +1,4 @@
+const {waitForPageState}=require('./browser_wait.cjs');
 // One existing release decision -> bounded read-only analysis -> real report download.
 const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
 const {spawn}=require('node:child_process'),readline=require('node:readline');const {chromium}=require('playwright');
@@ -56,7 +57,7 @@ finally:stop.set();thread.join(2);fx.doCleanups()
   await card.getByText(/Analiz odası · waiting_public/).waitFor();
   const draftTime='2030-01-02T03:04';await section.getByLabel('Hedef zaman (cihazın saat dilimi)',{exact:true}).fill(draftTime);
   fixture.stdin.write('advance\n');
-  await page.waitForFunction(async({work,release})=>(await api(queryPath('/api/bolum-yayin',{work}))).items.find(row=>row.id===release)?.entries[0].analysis?.state==='delivered',{work:info.work,release:receipt.id});
+  await waitForPageState(page,async({work,release})=>(await api(queryPath('/api/bolum-yayin',{work}))).items.find(row=>row.id===release)?.entries[0].analysis?.state==='delivered',{work:info.work,release:receipt.id});
   try{
     await card.getByText('1 günlük ölçüm · ready · 1/3 deneme',{exact:true}).waitFor();
   }catch(error){

@@ -1,3 +1,4 @@
+const {waitForPageState}=require('./browser_wait.cjs');
 // Existing editor -> bounded long SRT -> one exact correction -> real download.
 const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
 const {spawn}=require('node:child_process'),readline=require('node:readline');const {chromium}=require('playwright');
@@ -45,7 +46,7 @@ finally:stop.set();thread.join(2);fx.doCleanups()
   assert.equal((await stats()).calls,0);assert.equal((await page.evaluate(work=>api(queryPath('/api/bolum-ceviri',{work})),info.work)).items.length,0);
   const start=page.waitForResponse(row=>row.url().endsWith('/api/bolum-ceviri-islem')&&row.request().postDataJSON().action==='start');
   await section.getByRole('button',{name:'Bu parçalı çeviri kapsamını başlat',exact:true}).click();assert.equal((await start).status(),200);
-  await page.waitForFunction(async work=>(await api(queryPath('/api/bolum-ceviri',{work}))).items[0]?.state==='awaiting_review',info.work);
+  await waitForPageState(page,async work=>(await api(queryPath('/api/bolum-ceviri',{work}))).items[0]?.state==='awaiting_review',info.work);
   const before=(await page.evaluate(work=>api(queryPath('/api/bolum-ceviri',{work})),info.work)).items[0];const initialStats=await stats();assert.equal(initialStats.calls,scope.parts,JSON.stringify({stats:initialStats,run:before,stderr}));
   const card=section.locator('[data-translation-run="'+before.id+'"][data-state="awaiting_review"]');await card.waitFor();
   if(!await card.evaluate(node=>node.open))await card.locator(':scope > summary').click();
@@ -56,7 +57,7 @@ finally:stop.set();thread.join(2);fx.doCleanups()
   await card.getByRole('button',{name:'Seçili düzeltmenin yeni maliyetini gör',exact:true}).click();const quoted=await reviseQuote;assert.equal(quoted.status(),200);assert.equal((await quoted.json()).operations.length,1);
   assert.equal((await stats()).calls,scope.parts);
   await card.getByRole('button',{name:'Yalnız bu parça düzeltmelerini başlat',exact:true}).click();
-  await page.waitForFunction(async work=>{const row=(await api(queryPath('/api/bolum-ceviri',{work}))).items[0];return row?.state==='awaiting_review'&&row.parts[0].corrections===1;},info.work);
+  await waitForPageState(page,async work=>{const row=(await api(queryPath('/api/bolum-ceviri',{work}))).items[0];return row?.state==='awaiting_review'&&row.parts[0].corrections===1;},info.work);
   const after=(await page.evaluate(work=>api(queryPath('/api/bolum-ceviri',{work})),info.work)).items[0];assert.equal((await stats()).calls,scope.parts+1);
   for(let i=1;i<after.parts.length;i++)assert.deepEqual(after.parts[i].outputs,before.parts[i].outputs);
   await card.getByText('Parça 1 · done · ek düzeltme 1/2',{exact:true}).waitFor();

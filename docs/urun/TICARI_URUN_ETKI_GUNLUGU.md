@@ -212,3 +212,5 @@ Mevcut kişisel oda/iş/teslim çalıştırıcısına kaynak ve sözlük kimlikl
 
 
 - 23 Kasım 2026 · GEL-023: Kişisel bölüm penceresinde uzun yayın metinlerini dar ekrana sardırma ve sentetik çeviri çağrı tanısı. Ticari etkisi yok; ticari kod/hesap/yetki eklenmedi.
+
+- 23 Kasım 2026 · GEL-023: Asenkron tarayıcı kabul beklemelerinin gerçek API sonucu üzerinden sınanması. Ticari etkisi yok; yalnız kişisel test kanıtının doğruluğu düzeltildi.
