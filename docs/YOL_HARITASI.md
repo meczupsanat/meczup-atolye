@@ -2,7 +2,7 @@
 
 ## 23 Kasım 2026 · GEL-023 / 0.83 geliştirmesi
 
-[Güncel kısa kayıt](gelistirmeler/GEL-023-DURUM.md), [GEL-023](gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md) ve [0.83 kaydı](surumler/0.83-test.1.md) kaynak/test ayrımını tutar. `571e2e4` kaynağı **578 Python / 20 Chromium**, gerçek 0.64 sentetik geçişi ve kaynak kontrollerinden geçti. Olaylar mevcut Açık oda işlerine kaynak girdisi bağlar; uzman çıktısı/teslim veya yeni ücretli/yayın yetkisi sayılmaz. Sıradaki kod bu girdilerin önceden görülen kapsam/model/toplam maliyetle özgün tanıtım üretimi → tek toplu inceleme → mevcut yayın kararına bağlanmasıdır. Diğer kişisel üretici/medya/ölçüm açıkları kısa kayıtta. Ticari kod yok; tek kapsamlı APK ve en son toplu cihaz/yaratıcı kabul kararı korunur.
+[Güncel kısa kayıt](gelistirmeler/GEL-023-DURUM.md), [GEL-023](gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md) ve [0.83 kaydı](surumler/0.83-test.1.md) kaynak/test ayrımını tutar. `8b436ed` kaynağı [tam CI](https://github.com/meczupsanat/meczup-atolye/actions/runs/45210383136) üzerinde **605/605 Python ve 22/22 gerçek Chromium senaryosu**, gerçek 0.64 sentetik geçişi ve kaynak kontrollerinden geçti. Tanıtım üretimi, çeviri kilit düzeltmesi, Rues orkestra disiplini (%99 ücretsiz freni, bağımsız JSON denetçi, sınırlı danışman), dürüst araştırmacı/trend radarı, onaylı beceri gelişimi, SQLite FTS5 hafıza, Boyalı Kare + Cinecode 2.5D sahne motoru (WAV ritim ızgarası, 2 kare tarz onayı, deterministik HTML/MP4, 6 soruluk jüri) ve genel OAuth/üretim MCP kapısı (Suno/medya şablonları) kodlandı. Kalan kişisel kod adımları kısa kayıtta; ticari kod yok. Tek kapsamlı APK ve en son toplu fiziksel/yaratıcı kabul kararı korunur.
 
 ## 21 Kasım 2026 · Kullanıcının toplu geliştirme kararı
 

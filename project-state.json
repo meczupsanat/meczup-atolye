@@ -20,11 +20,12 @@
       "stored_in_repository": false
     },
     "tests": {
-      "python": "578/578 PASS source 571e2e4a37197c6ec84316fa6cd512e4c8d04a38",
-      "browser": "20/20 Chromium PASS same source, including real async waits and local episode promotion inputs",
+      "python": "605/605 PASS source 8b436ed99117ffc6db4d269d628638c2c0aa2538",
+      "browser": "22/22 Chromium PASS same source, including translation race fix, promotion production, orchestra 99% brake, trend radar pitch approval, and Cinecode 2.5D HTML preview",
       "android_release": "not_built",
       "physical_and_creative": "not_run",
-      "source_validation": "https://github.com/meczupsanat/meczup-atolye/actions/runs/45083989447",
+      "source_validation": "https://github.com/meczupsanat/meczup-atolye/actions/runs/45210383136",
+      "pr_python_validation": "https://github.com/meczupsanat/meczup-atolye/actions/runs/45210391253",
       "legacy_064_migration": "PASS actual 0.64 source and synthetic data, same source SHA and CI run"
     },
     "user_device_acceptance": {
@@ -32,13 +33,7 @@
       "full_functional_acceptance": false
     },
     "draft_pr": 46,
-    "last_verified_source_commit": "571e2e4a37197c6ec84316fa6cd512e4c8d04a38",
-    "pending_validation": {
-      "source": "6af24c68dfdbbef329e8befbb7fd9bae2f8dd70a",
-      "python": "593/593 PASS",
-      "browser": "20/21; real produced MP4 playback passed, start-to-review link was erased by status polling; fixed in next source",
-      "workflow": "https://github.com/meczupsanat/meczup-atolye/actions/runs/45087780072"
-    }
+    "last_verified_source_commit": "8b436ed99117ffc6db4d269d628638c2c0aa2538"
   },
   "pointers": {
     "vision": "docs/PROJE_PUSULASI.md",
@@ -101,7 +96,7 @@
     "global_multilingual_publication": "docs/gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md",
     "gel023_current_checkpoint": "docs/gelistirmeler/GEL-023-DURUM.md"
   },
-  "next_action": "Kullanıcı hepsi bitmeden durulmamasını istedi: mevcut kişisel GEL-023 kod işlerini küçük adımlarda yeniden devam izni almadan sürdür, ticari kapsam ekleme. promotion_production.py: aynı oda işi, model/kaynak/maliyet önizlemesi, gerçek sesli altyazılı kesit, kalıcı kesit önbelleği, seçili dile en çok iki ek düzeltme, tek toplu inceleme ve mevcut yayın takvimi kodlandı. 34 odaklı kontrol/15 yeni test geçti; yeni tam kaynak ve 21 Chromium doğrulanacak. Sonra diğer platform olay/ölçüm, seri/izleyici dili, YouTube publishAt/kapak/seri/onarım/ölçüm sürdürme, Suno/Flow üretici ve native/Whisper/host kapasite açıklarını sürdür. Son doğrulanan 571e2e4 kaynağı 578/20; yeni kaynağa bu kanıtı mal etme. APK/Android/imza ve gerçek model/hesap/cihaz/yaratıcı kabul yok.",
+  "next_action": "8b436ed kaynağı tam CI'dan geçti (605/605 Python, 22/22 gerçek Chromium, 0.64 geçişi, JS/Node/bellek). Çeviri kilit yarışı düzeltildi; Rues orkestrası (%99 fren, bağımsız JSON denetçi, sınırlı danışman), dürüst araştırmacı ve trend radarı, onaylı beceri gelişimi, FTS5 hafıza, Boyalı Kare + Cinecode 2.5D sahne motoru (WAV ritim ızgarası, 2 kare tarz onayı, HTML/MP4, 6 soruluk jüri) ve genel OAuth/üretim MCP (Suno/medya şablonları) kodlandı. Sıradaki kişisel kod adımları: orkestra freninin canlı model_usage kancasına ve 2.5D dahili iframe oynatıcısına bağlanması, YouTube publishAt/kapak/onarım ve kalan platform/Android sertleştirmeleri. Fiziksel MatePad/telefon, canlı hesaplar, 0.83 APK derleme/imza ve yaratıcı kabul en son toplu oturumda yapılır. Ticari kod yok.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,
