@@ -25,7 +25,7 @@ finally:fx.doCleanups()
   const page=await browser.newPage({viewport:{width:1440,height:1000},acceptDownloads:true});page.setDefaultTimeout(20000);
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
   await page.route('**/*',route=>new URL(route.request().url()).origin===info.url?route.continue():route.abort());
-  await page.addInitScript(token=>sessionStorage.setItem('meczup-code',token),info.token);await page.goto(info.url);
+  await page.addInitScript(token=>{if(window===window.top)sessionStorage.setItem('meczup-code',token);},info.token);await page.goto(info.url);
   await page.waitForFunction(()=>document.getElementById('connection').textContent==='Bağlı');
   await page.locator('#open-works').click();await page.getByRole('button',{name:'Eşik',exact:true}).click();
   const section=page.locator('[data-episode]');await section.locator(':scope > summary').click();
@@ -74,12 +74,31 @@ finally:fx.doCleanups()
   const htmlText=fs.readFileSync(await (await downloaded).path(),'utf8');
   assert.ok(htmlText.includes('<canvas id="stage"'));
   assert.ok(htmlText.includes('data:image/png;base64,'));
+  await section.getByRole('button',{name:'Burada oynat (2.5D)',exact:true}).click();
+  const frame=section.frameLocator('iframe[sandbox="allow-scripts"]');
+  await frame.locator('#stage').waitFor();
+  await section.getByRole('button',{name:'Önizlemeyi kapat',exact:true}).click();
 
-  // 4. Narrow screen responsiveness check
+  // 4. Growth pane: cross-work series, multi-platform metrics (veri yok honesty), comment approval, budget-guarded ad plan
+  await section.getByLabel('Bölümde düzenlenecek alan',{exact:true}).selectOption('growth');
+  await section.getByText(/Eser serisi ve çapraz bölüm öğrenmesi/).click();
+  await section.getByLabel('Yeni seri adı',{exact:true}).fill('Eşik Serisi');
+  const linked=page.waitForResponse(r=>r.url().endsWith('/api/seri-buyume-islem')&&r.request().postDataJSON().action==='link_series');
+  await section.getByRole('button',{name:'Seri oluştur ve eseri bağla',exact:true}).click();
+  assert.equal((await linked).status(),200);
+  await section.getByText(/Çoklu platform ölçümleri/).click();
+  await section.getByLabel('Gönderi bağlantısı / kimliği',{exact:true}).fill('https://www.instagram.com/reel/AbCdEf123/');
+  await section.getByLabel('İzlenme (boş = veri yok)',{exact:true}).fill('840');
+  const metricSaved=page.waitForResponse(r=>r.url().endsWith('/api/seri-buyume-islem')&&r.request().postDataJSON().action==='record_metrics');
+  await section.getByRole('button',{name:'Ölçüm kaydı ekle',exact:true}).click();
+  assert.equal((await metricSaved).status(),200);
+  await section.getByText(/Instagram.*840.*veri yok/).waitFor();
+
+  // 5. Narrow screen responsiveness check
   await page.setViewportSize({width:390,height:844});
   const box=await section.evaluate(node=>({width:node.getBoundingClientRect().width,scroll:node.scrollWidth}));
   assert.ok(box.scroll<=box.width+3,JSON.stringify(box));
   assert.deepEqual(errors,[]);
-  console.log('PASS: orchestra 99% brake, trend radar pitch approval, painted-frame Cinecode 2.5D 2-frame gate & HTML preview download, and narrow layout.');
+  console.log('PASS: orchestra 99% brake, trend radar pitch approval, painted-frame Cinecode 2.5D inline player & download, growth series/metrics, and narrow layout.');
  }finally{await browser?.close();fixture.kill('SIGTERM');lines.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

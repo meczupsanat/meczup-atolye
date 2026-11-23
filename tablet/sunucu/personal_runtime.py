@@ -44,11 +44,14 @@ def model_context(db,work,room,agent,goal,kind,args,root=None):
         args={**args,'episode_scope':episode_workflow.normalize_scope(db,work,args['episode_scope'])}
     payload={'goal':goal,'context':context,'files':files,'source_snapshots':sources,'allowed_public_urls':urls}
     if room=='analysis' and agent=='Performans Analisti' and root is not None:
-        import episode_feedback
+        import episode_feedback, growth_studio
         observations=episode_feedback.context(db,root,work)
         if observations:
             payload['prior_episode_observations']=observations
             args['_analysis_evidence']=[{'asset':row['evidence'],'sha256':row['sha256']} for row in observations]
+        series_obs=growth_studio.series_context_for_work(db,root,work)
+        if series_obs:
+            payload['series_observations']=series_obs
     import episode_package
     episode=episode_package.model_context(db,work,root,include_text=args.get('include_episode_text',False) and not translating)
     if episode:

@@ -155,6 +155,11 @@ def pause_external(database):
                 db.execute('UPDATE mcp_tool_servers SET allow_production=0 WHERE allow_production=1')
         if 'mcp_tool_runs' in tables:
             db.execute("UPDATE mcp_tool_runs SET state='cancelled',error='Yedekten dönüşte bekleyen dış araç çağrısı iptal edildi.' WHERE state='awaiting_approval'")
+        if 'ad_proposals' in tables:
+            db.execute("UPDATE ad_proposals SET state='paused' WHERE state='approved_plan'")
+        for preview_table in ('episode_youtube_extra_previews', 'ad_proposal_previews'):
+            if preview_table in tables:
+                db.execute(f'DELETE FROM {preview_table}')
 
 
 def readable_archive(source, root, password):

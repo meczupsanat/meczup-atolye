@@ -1,5 +1,11 @@
 # Ticari Atölye — yalnız tasarım ve gelecek analizi için etki günlüğü
 
+## GEL-023 · Canlı %99 model freni, dahili 2.5D oynatıcı + Flow klip hibrit kurgu, YouTube yaşam döngüsü, seri öğrenmesi ve Android ağ güvenliği
+
+- **Kişisel Atölye’de gerçek değişiklik:** `model_usage.reserve()` canlı Gemini çağrıları öncesi `orchestra_free_limits` %99 sert frenini atomik uyguluyor; `cinecode_studio.py` + `episode-studio.js` dahili yalıtılmış 2.5D `iframe` oynatıcı, sahne/Flow klip hibrit FFmpeg kurgusu ve 6 soruluk görsel jüri formunu kazandı; `youtube_extras.py` + `youtube_test.py` ön yüklemeli `publishAt`, küçük resim (`<=2 MB`), yineleme korumalı oynatma listesi, yeni SRT ile tek dil onarımı ve kesinti/yedek sonrası ölçüm sürdürmeyi ekledi; `growth_studio.py` + `episode_promotion.py` + `promotion_production.py` çapraz eser seri öğrenmesi, çoklu platform ölçüm/olay adaptörleri (X/Instagram/YouTube Shorts), onaylı topluluk yanıt taslakları ve harcamasız bütçe tavanlı reklam planını ekledi; Android `network_security_config.xml` ile açık HTTP yalnız `127.0.0.1`/`localhost` ile sınırlandı.
+- **Ticari ürün için olası değer (yalnız fikir):** Çoklu platform ölçüm dürüstlüğü (*eksik veri sıfır değildir, ülke dil değildir*) ve bütçe tavanlı reklam planı ileride ticari üründe ayrı değerlendirilebilir.
+- **Ticari kod durumu:** YAPILMADI. Ticari hesap, ödeme, abonelik, canlı reklam harcaması veya çok kiracılı kod eklenmedi.
+
 ## GEL-023 / ADR-021 · Rues orkestrası, trend radarı, uzmanlaşma, Boyalı Kare 2.5D ve genel üretim MCP’si
 
 - **Kişisel Atölye’de gerçek değişiklik:** `personal_runtime` `awaiting_review` kilit çakışması düzeltildi; `orchestra_ops.py` (3 kademeli model yönlendirme, %99 ücretsiz limit freni, bağımsız JSON denetçi, sınırlı danışman), `source_research.py` (dürüst araştırmacı ve çoklu kaynak trend/proje önerisi), `learning_loop.py` (onaylı beceri gelişim adayı), `work_context.py` (SQLite FTS5 karma arama), `cinecode_studio.py` (WAV ritim ızgarası, 2 kare ön onaylı 2.5D HTML/MP4, 6 soruluk görsel jüri) ve `mcp_tools.py` (OAuth PKCE, oda/ajan kapsamlı üretim MCP ve otomatik medya aktarımı — Suno/Higgsfield uyumlu) kodlandı.

@@ -141,6 +141,17 @@ Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a
   4. `mcp_tools.py`: OAuth PKCE (yalnız bellekte belirteç), oda/ajan kapsamı, resmî Suno MCP ve genel görsel/video MCP şablonları, açık onaylı üretim araçları ve dönen medyanın esere otomatik sürümlü dosya olarak aktarımı.
 - **Sınır:** Kişisel Atölye kapsamındadır; ticari kodlama yok. Canlı Suno/Higgsfield/YouTube/MatePad kabulü ayrı tutulur.
 
+## ADR-022 — 2026-11-23 — Canlı %99 Model Freni, Hibrit 2.5D + Flow Oynatıcı, YouTube Yaşam Döngüsü, Seri Öğrenmesi ve Android Ağ Sertleştirmesi
+- **Durum:** Kabul edilmiş mimari karar; `feature/GEL-023-global-atolye-083` dalında kodlandı. Fiziksel cihaz, canlı hesaplar ve yaratıcı kalite kabulü toplu oturumda yapılır.
+- **Kararı veren:** Kullanıcı (*"kalan ne varsa yap, kendi önerilerini de kodlayabilirsin"*) + ajan mimari uygulaması.
+- **Karar:**
+  1. `model_usage.reserve()` canlı Gemini çağrılarından hemen önce `orchestra_free_limits` %99 sert frenini aynı `BEGIN IMMEDIATE` işleminde uygular.
+  2. `cinecode_studio.py` + `episode-studio.js`: Mevcut 2.5D boyalı karelerin yanına elle üretilmiş Flow MP4/WebM kliplerinin hibrit sahne olarak eklenmesi (`update_scenes` sürüm artırıp 2 kare onayını sıfırlar), MatePad içinde yalıtılmış `<iframe sandbox="allow-scripts">` anında 2.5D oynatıcı ve 6 soruluk görsel jüri formu.
+  3. `youtube_extras.py` + `youtube_test.py`: Ön yüklemeli zamanlı yayın (`publishAt`), küçük resim (`<= 2 MB` JPEG/PNG) + yineleme korumalı oynatma listesi (`playlistItems`), başarısız/durmuş tek dilin yeni incelenmiş SRT ile onarımı ve kesinti/yedek sonrası ölçümün kalan dönemlerden sürdürülmesi.
+  4. `growth_studio.py` + `episode_promotion.py` + `promotion_production.py`: Çapraz eser seri bağlantısı ve SHA-doğrulanmış seri öğrenmesi (`Performans Analisti` bağlamına bağlanır), çoklu platform ölçüm ve canlı olay adaptörleri (X/Instagram/YouTube Shorts), onaylı topluluk yanıt taslakları (otomatik göndermez) ve harcamasız bütçe tavanlı reklam planı (yedek dönüşünde duraklatılır).
+  5. `tablet/app/src/main/res/xml/network_security_config.xml` + `AndroidManifest.xml`: Uygulama genelinde açık HTTP kaldırılıp yalnız `127.0.0.1` ve `localhost` ile sınırlandırıldı.
+- **Sınır:** Yalnız kişisel Meczup Atölye; ticari kodlama yok.
+
 ## Yeni karar şablonu
 ```md
 ## ADR-0XX — YYYY-AA-GG — Başlık

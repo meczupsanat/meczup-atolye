@@ -91,6 +91,8 @@ import finance_audit
 import media_adapters
 import orchestra_ops
 import cinecode_studio
+import youtube_extras
+import growth_studio
 from youtube_test import PrivateTest, UploadOutcomeUnknown, video_id
 import social_posts
 import x_media
@@ -175,8 +177,8 @@ STUDIO_POST.add('/api/finans-islem')
 STUDIO_GET.add('/api/yetenekler')
 STUDIO_GET.update(('/api/kurgu-webm-arsiv','/api/kurgu-webm-kontrol'))
 STUDIO_POST.update(('/api/kurgu-webm-onizle','/api/kurgu-webm-bagla'))
-STUDIO_GET.update(('/api/orkestra','/api/trend-radar','/api/cinecode'))
-STUDIO_POST.update(('/api/orkestra-islem','/api/trend-radar-islem','/api/ogrenme-gelisim','/api/cinecode-islem'))
+STUDIO_GET.update(('/api/orkestra','/api/trend-radar','/api/cinecode','/api/youtube-ek','/api/seri-buyume'))
+STUDIO_POST.update(('/api/orkestra-islem','/api/trend-radar-islem','/api/ogrenme-gelisim','/api/cinecode-islem','/api/youtube-ek-islem','/api/seri-buyume-islem'))
 STUDIO_POST.update(('/api/dokum-onizle','/api/dokum-calistir','/api/dokum-kurtar','/api/saglayici-kontrol'))
 PHONE_TEAM_READ = {'/api/telefon-teslimler','/api/telefon-teslim','/api/telefon-teslim-dosya'}
 PHONE_TEAM_POST = {'/api/telefon-teslim-karar'}
@@ -335,6 +337,8 @@ def initialize():
         model_gateway.initialize(db)
         orchestra_ops.initialize(db)
         cinecode_studio.initialize(db)
+        youtube_extras.initialize(db)
+        growth_studio.initialize(db)
         room_files.rebuild(db, asset_root())
         studio.recover_publications(db)
         columns = {row['name'] for row in db.execute('PRAGMA table_info(tasks)')}
@@ -964,6 +968,10 @@ class Handler(BaseHTTPRequestHandler):
                         'ffmpeg_available':cinecode_studio.ffmpeg_available(),
                         'camera_moves':cinecode_studio.CAMERA_MOVES,'loudness_profiles':cinecode_studio.LOUDNESS_PROFILES,
                         'jury_questions':[{'id':k,'question':v} for k,v in cinecode_studio.JURY_QUESTIONS]}
+            if path=='/api/youtube-ek':
+                return youtube_extras.status(db,studio.field(query,'work',32))
+            if path=='/api/seri-buyume':
+                return growth_studio.overview(db,asset_root(),studio.field(query,'work',32))
             if path=='/api/sanal-broker':
                 work=studio.field(query,'work',32);studio.scope(db,{'work':work,'room':'finance'})
                 return {'accounts':[paper_broker.account(db,work,c) for c in ('TRY','USD','EUR','GBP')],
@@ -1332,6 +1340,7 @@ class Handler(BaseHTTPRequestHandler):
                         lyrics=data.get('lyrics') or (),start_ms=data.get('start_ms',0),
                         end_ms=data.get('end_ms'),beats_per_bar=data.get('beats_per_bar',4))
                 if action=='create':return cinecode_studio.create_storyboard(db,asset_root(),data)
+                if action=='update_scenes':return cinecode_studio.update_scenes(db,asset_root(),data)
                 if action=='approve_style_frames':return cinecode_studio.approve_style_frames(db,data)
                 if action=='preview_html':
                     return cinecode_studio.build_film_html(db,asset_root(),studio.field(data,'work',32),
@@ -1342,6 +1351,32 @@ class Handler(BaseHTTPRequestHandler):
                 if action=='jury_review':return cinecode_studio.record_jury_review(db,data)
                 if action=='select_jury_fixes':return cinecode_studio.select_jury_fixes(db,data)
             raise ValueError('Geçerli bir Cinecode 2.5D işlemi seç.')
+        if path=='/api/youtube-ek-islem':
+            action=studio.field(data,'action',32)
+            with database() as db:
+                if action=='preview_schedule':return youtube_extras.preview_schedule(db,asset_root(),data,TOKEN)
+                if action=='apply_schedule':return youtube_extras.apply_schedule(db,asset_root(),data,TOKEN,YOUTUBE)
+                if action=='preview_extras':return youtube_extras.preview_extras(db,asset_root(),data,TOKEN)
+                if action=='apply_extras':return youtube_extras.apply_extras(db,asset_root(),data,TOKEN,YOUTUBE)
+                if action=='preview_caption_repair':return youtube_extras.preview_caption_repair(db,asset_root(),data,TOKEN)
+                if action=='apply_caption_repair':return youtube_extras.apply_caption_repair(db,asset_root(),data,TOKEN,YOUTUBE)
+                if action=='preview_feedback_resume':return youtube_extras.preview_feedback_resume(db,data,TOKEN)
+                if action=='approve_feedback_resume':return youtube_extras.approve_feedback_resume(db,data,TOKEN)
+            raise ValueError('Geçerli bir YouTube ek işlemi seç.')
+        if path=='/api/seri-buyume-islem':
+            action=studio.field(data,'action',32)
+            with database() as db:
+                if action=='create_series':return growth_studio.create_series(db,data)
+                if action=='link_series':return growth_studio.link_work_to_series(db,data)
+                if action=='series_insights':return growth_studio.series_insights(db,asset_root(),studio.field(data,'series',32))
+                if action=='record_metrics':return growth_studio.record_platform_metrics(db,asset_root(),data)
+                if action=='record_comment':return growth_studio.record_comment(db,data)
+                if action=='draft_reply':return growth_studio.draft_comment_reply(db,data)
+                if action=='decide_reply':return growth_studio.decide_comment_reply(db,data)
+                if action=='preview_ad':return growth_studio.preview_ad_proposal(db,asset_root(),data,TOKEN)
+                if action=='approve_ad':return growth_studio.approve_ad_proposal(db,asset_root(),data,TOKEN)
+                if action=='change_ad':return growth_studio.change_ad_proposal(db,{**data,'action':studio.field(data,'ad_action',24)})
+            raise ValueError('Geçerli bir seri/büyüme işlemi seç.')
         if path=='/api/uzak-arac-izin':
             with database() as db:
                 db.execute('BEGIN IMMEDIATE')

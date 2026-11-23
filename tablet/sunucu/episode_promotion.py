@@ -125,21 +125,34 @@ def listing(db, work):
 
 def public_proof(db, item):
     """Do not reinterpret private uploads, inbox delivery or a manual label as public."""
+    import re
     original = item['entry']
     row = db.execute('SELECT * FROM publication WHERE id=?', (item['publication'],)).fetchone()
-    if row['status'] != 'Yayımlandı' or original['platform'] != 'YouTube' or original['mode'] != 'youtube_private':
+    if row['status'] != 'Yayımlandı':
         return None
-    proof = db.execute("SELECT * FROM episode_youtube_visibility WHERE publication=? AND state='public'", (row['id'],)).fetchone()
-    if not proof:
-        return None
-    value = json.loads(proof['observed'])
-    video = youtube_test.video_id(row['result'])
-    if not isinstance(value, dict) or not isinstance(value.get('snippet'), dict) or not isinstance(value.get('status'), dict):
-        raise ValueError('Kamuya yayın gözlemi okunamadı.')
-    if proof['video'] != video or value.get('id') != video or value.get('snippet', {}).get('channelId') != original['account'] or value.get('status', {}).get('privacyStatus') != 'public':
-        raise ValueError('Organik tanıtım için aynı video/kanal kamuya yayın kanıtı eşleşmiyor.')
-    return {'publication': row['id'], 'video': video, 'account': original['account'],
-            'url': 'https://www.youtube.com/watch?v=' + video, 'observation_sha256': episodes.digest(value)}
+    if original['platform'] == 'YouTube' and original['mode'] == 'youtube_private':
+        proof = db.execute("SELECT * FROM episode_youtube_visibility WHERE publication=? AND state='public'", (row['id'],)).fetchone()
+        if not proof:
+            return None
+        value = json.loads(proof['observed'])
+        video = youtube_test.video_id(row['result'])
+        if not isinstance(value, dict) or not isinstance(value.get('snippet'), dict) or not isinstance(value.get('status'), dict):
+            raise ValueError('Kamuya yayın gözlemi okunamadı.')
+        if proof['video'] != video or value.get('id') != video or value.get('snippet', {}).get('channelId') != original['account'] or value.get('status', {}).get('privacyStatus') != 'public':
+            raise ValueError('Organik tanıtım için aynı video/kanal kamuya yayın kanıtı eşleşmiyor.')
+        return {'publication': row['id'], 'platform': 'YouTube', 'video': video, 'account': original['account'],
+                'url': 'https://www.youtube.com/watch?v=' + video, 'observation_sha256': episodes.digest(value)}
+    if original['platform'] == 'X' and original['mode'] == 'live':
+        url = str(row['result'] or '').strip()
+        if re.fullmatch(r'https://(?:x\.com|twitter\.com)/[^/\s]+/status/[0-9]{5,25}', url):
+            return {'publication': row['id'], 'platform': 'X', 'account': original['account'],
+                    'url': url, 'observation_sha256': episodes.digest({'publication': row['id'], 'url': url, 'account': original['account']})}
+    if original['platform'] == 'Instagram' and original['mode'] == 'instagram_reel':
+        url = str(row['result'] or '').strip()
+        if re.fullmatch(r'https://(?:www\.)?instagram\.com/(?:reel|p)/[A-Za-z0-9_-]{5,60}/?', url):
+            return {'publication': row['id'], 'platform': 'Instagram', 'account': original['account'],
+                    'url': url, 'observation_sha256': episodes.digest({'publication': row['id'], 'url': url, 'account': original['account']})}
+    return None
 
 
 def context_artifact(item):

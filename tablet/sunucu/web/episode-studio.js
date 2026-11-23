@@ -19,7 +19,7 @@ function episodeStudio(work, hub, state, refresh, episodeStatus) {
   }
   const editor=projectChoice([['plan','Kaynak ve dil planı'],['metadata','Başlık ve açıklama'],['subtitle','Altyazı dosyası'],
     ['social','Sosyal medya metni'],['translation','Çeviri metni'],['dub','Dublaj dosyası'],['cut','Platform kesiti'],
-    ['thumbnail','Kapak'],['promotion','Tanıtım planı'],['campaign','Bölüm olaylarından organik hazırlık'],['glossary','Eser adı ve terim eşlemesi'],['translate','Uzun metin ve altyazı çevirisi'],['workflow','Odalar birlikte hazırlasın'],['review','Çıktıları incele'],['media','Gerçek kare ve sesle uzman incelemesi'],['package','Bölüm paketi'],['release','Bölümün yayın kararı'],['orchestra','Orkestra, model kademesi ve bağımsız denetim'],['trend_radar','Trend radarı ve proje önerileri'],['cinecode','Boyalı kare + 2.5D sahne ve 6 soruluk jüri'],['diagnostics','Tanı ve geçici alan']],'Bir işlem seç');
+    ['thumbnail','Kapak'],['promotion','Tanıtım planı'],['campaign','Bölüm olaylarından organik hazırlık'],['glossary','Eser adı ve terim eşlemesi'],['translate','Uzun metin ve altyazı çevirisi'],['workflow','Odalar birlikte hazırlasın'],['review','Çıktıları incele'],['media','Gerçek kare ve sesle uzman incelemesi'],['package','Bölüm paketi'],['release','Bölümün yayın kararı'],['orchestra','Orkestra, model kademesi ve bağımsız denetim'],['trend_radar','Trend radarı ve proje önerileri'],['cinecode','Boyalı kare + 2.5D sahne ve 6 soruluk jüri'],['growth','Seri, çoklu platform ölçüm, topluluk ve reklam planı'],['diagnostics','Tanı ve geçici alan']],'Bir işlem seç');
   section.append(studioField('Bölümde düzenlenecek alan',editor));
   const body=element('div');section.append(body);
   let mediaURLs=[];
@@ -35,6 +35,7 @@ function episodeStudio(work, hub, state, refresh, episodeStatus) {
     if(kind==='orchestra'){orchestraPane(work,body);return;}
     if(kind==='trend_radar'){trendRadarPane(work,body);return;}
     if(kind==='cinecode'){cinecodePane(work,local,body);return;}
+    if(kind==='growth'){growthPane(work,local,body);return;}
     if(kind==='media'){
       const choices=work.rooms.filter(room=>['Kurgu','Müzisyen','Redaktör'].includes(room));
       if(!choices.length){body.append(element('p','Medya incelemesi için ilgili görsel/ses/yazı odasını eserde aç.'));return;}
@@ -678,11 +679,161 @@ function cinecodePane(work,localFiles,container){
      const res=await api('/api/cinecode-islem',{work:work.id,action:'render_mp4',storyboard:board.id});notify(res.notice);await load(board.id);
     })
    );
-   if(board.preview_html_asset)card.append(studioButton('2.5D HTML önizlemeyi indir',()=>downloadWorkAsset(board.preview_html_asset,'cinecode-onizleme.html')));
+   if(board.preview_html_asset){
+    const stageHost=element('div');
+    card.append(
+     studioButton('Burada oynat (2.5D)',async()=>{
+      stageHost.replaceChildren();
+      const resp=await fetch(queryPath('/api/eser-indir',{id:board.preview_html_asset}),{headers:{Authorization:'Bearer '+token}});
+      if(!resp.ok)throw new Error('2.5D önizleme yüklenemedi.');
+      const frame=document.createElement('iframe');frame.sandbox='allow-scripts';frame.srcdoc=await resp.text();
+      frame.style.cssText='width:100%;height:340px;border:1px solid #2b354d;border-radius:8px;background:#05070d';
+      stageHost.append(frame,studioButton('Önizlemeyi kapat',()=>stageHost.replaceChildren()));
+     }),
+     studioButton('2.5D HTML önizlemeyi indir',()=>downloadWorkAsset(board.preview_html_asset,'cinecode-onizleme.html')),
+     stageHost
+    );
+   }
    if(board.rendered_mp4_asset)card.append(studioButton('Üretilen MP4 dosyasını indir',()=>downloadWorkAsset(board.rendered_mp4_asset,'cinecode-kurgu.mp4')));
-   for(const rev of board.jury_reviews||[])card.append(element('p','Jüri tur '+rev.round+' · puan '+rev.score+'/10 · '+rev.fixes.length+' öneri (seçili: '+rev.selected_fixes.join(',')+')'));
+   const videos=localFiles.filter(f=>/\.(mp4|webm)$/i.test(f.name));
+   const sceneEdit=companyDetails('Sahneleri / Flow klibini düzenle');
+   const rows=board.scenes.map((sc,idx)=>{
+    const kind=studioSelect([['painted_frame','Boyalı kare (2.5D)'],['flow_clip','Flow video klibi']]);kind.value=sc.source_kind||'painted_frame';
+    const media=studioSelect([...images,...videos].map(f=>[f.id,f.name]));media.value=sc.asset;
+    const cm=studioSelect(Object.entries(data.camera_moves||{}).map(([k,v])=>[k,v.label]));cm.value=sc.camera;
+    const atm=studioSelect([['amber_lamp','Amber lamba'],['night_dust','Gece tozu'],['rain_window','Camda yağmur'],['none','Sade']]);atm.value=sc.atmosphere||'amber_lamp';
+    const lyr=projectInput(sc.lyric||'');
+    sceneEdit.append(element('p','Sahne '+(idx+1)),studioField('Kaynak türü',kind),studioField('Dosya',media),studioField('Hareket',cm),studioField('Atmosfer',atm),studioField('Şiir / söz satırı',lyr));
+    return {sc,kind,media,cm,atm,lyr};
+   });
+   sceneEdit.append(studioButton('Sahne değişikliklerini kaydet',async()=>{
+    await api('/api/cinecode-islem',{work:work.id,action:'update_scenes',storyboard:board.id,scenes:rows.map(r=>({
+     asset:r.media.value,source_kind:r.kind.value,duration_ms:r.sc.duration_ms,camera:r.cm.value,
+     atmosphere:r.atm.value,transition:r.sc.transition||'crossfade',lyric:r.lyr.value,show_caption:!!r.lyr.value
+    }))});notify('Sahneler güncellendi; yeni 2 kare onayı gerekli.');await load(board.id);
+   }));
+   card.append(sceneEdit);
+   const juryBox=companyDetails('6 soruluk bağımsız görsel jüri ('+(board.jury_reviews||[]).length+')');
+   for(const rev of board.jury_reviews||[])juryBox.append(element('p','Jüri tur '+rev.round+' · puan '+rev.score+'/10 · '+rev.fixes.length+' öneri (seçili: '+rev.selected_fixes.join(',')+')'));
+   const jReviewer=projectInput('Bağımsız Görsel Jüri'),jScore=projectInput('7','number');
+   const jAns=Object.fromEntries((data.jury_questions||[]).map(q=>{const inp=projectInput();juryBox.append(studioField(q.question,inp));return [q.id,inp];}));
+   const jFix=projectInput();
+   juryBox.append(studioField('Jüri adı',jReviewer),studioField('Dürüst puan (1–10)',jScore),studioField('Öncelikli düzeltme önerisi (isteğe bağlı)',jFix),
+    studioButton('Jüri değerlendirmesini kaydet',async()=>{
+     const answers=Object.fromEntries(Object.entries(jAns).map(([k,inp])=>[k,inp.value||'İncelendi.']));
+     const fixes=jFix.value.trim()?[{timecode:'00:00',issue:jFix.value.trim(),fix:jFix.value.trim()}]:[];
+     await api('/api/cinecode-islem',{work:work.id,action:'jury_review',storyboard:board.id,reviewer:jReviewer.value,score:Number(jScore.value),answers,fixes});
+     notify('Görsel jüri kaydı eklendi.');await load(board.id);
+    }));
+   card.append(juryBox);
    area.append(card);
   }
+ };
+ load().catch(error=>{if(area.isConnected)area.append(element('p',error.message,'studio-error'));});
+}
+
+function growthPane(work,localFiles,container){
+ container.append(element('p','Seri öğrenmesi (yalnız SHA-doğrulanmış kanıtlar), çoklu platform ölçümleri (eksik veri sıfır sayılmaz, ülke dil değildir), onaylı topluluk yanıtları ve bütçe sınırlı reklam planı (otomatik harcama yok).'));
+ const area=element('div');container.append(area);
+ const load=async(openKey='')=>{
+  const open=new Set([...area.querySelectorAll('details[data-grw][open]')].map(n=>n.dataset.grw));
+  if(openKey)open.add(openKey);
+  const [data,yt]=await Promise.all([
+   api(queryPath('/api/seri-buyume',{work:work.id})),
+   api(queryPath('/api/youtube-ek',{work:work.id}))
+  ]);
+  if(!area.isConnected)return;area.replaceChildren();
+
+  // 1. Cross-work series
+  const seriesBox=companyDetails('Eser serisi ve çapraz bölüm öğrenmesi ('+(data.work_series_insights||[]).length+')');
+  seriesBox.dataset.grw='series';seriesBox.open=open.has('series');
+  for(const ins of data.work_series_insights||[]){
+   seriesBox.append(element('p',ins.series_title+' · '+ins.summary.episode_count+' bölüm · '+ins.summary.verified_point_count+' doğrulanmış ölçüm'+(ins.summary.average_views!==null?' · ort. '+ins.summary.average_views+' izlenme':'')));
+  }
+  const sTitle=projectInput();const sEp=projectInput('1','number');
+  seriesBox.append(studioField('Yeni seri adı',sTitle),studioField('Bu eserin bölüm no',sEp),
+   studioButton('Seri oluştur ve eseri bağla',async()=>{
+    const created=await api('/api/seri-buyume-islem',{action:'create_series',title:sTitle.value});
+    await api('/api/seri-buyume-islem',{action:'link_series',series:created.id,work:work.id,episode_number:Number(sEp.value)||1});
+    notify('Eser seriye bağlandı.');await load('series');
+   }));
+  area.append(seriesBox);
+
+  // 2. Multi-platform metrics
+  const metBox=companyDetails('Çoklu platform ölçümleri ('+(data.platform_metrics||[]).length+')');
+  metBox.dataset.grw='metrics';metBox.open=open.has('metrics');
+  for(const m of data.platform_metrics||[]){
+   metBox.append(element('p',m.platform+' ('+m.period_days+' gün) · izlenme: '+(m.metrics.views??'veri yok')+' · beğeni: '+(m.metrics.likes??'veri yok')+' · '+m.audience_language_note));
+  }
+  const mPlat=studioSelect([['Instagram','Instagram'],['X','X'],['TikTok','TikTok'],['YouTube','YouTube']]);
+  const mAcc=projectInput('@meczupsanat'),mRef=projectInput(),mDays=projectInput('7','number'),mViews=projectInput('','number'),mLikes=projectInput('','number');
+  metBox.append(studioField('Platform',mPlat),studioField('Hesap',mAcc),studioField('Gönderi bağlantısı / kimliği',mRef),
+   studioField('Dönem (gün)',mDays),studioField('İzlenme (boş = veri yok)',mViews),studioField('Beğeni (boş = veri yok)',mLikes),
+   studioButton('Ölçüm kaydı ekle',async()=>{
+    await api('/api/seri-buyume-islem',{action:'record_metrics',work:work.id,platform:mPlat.value,account:mAcc.value,post_ref:mRef.value,
+     period_days:Number(mDays.value)||7,views:mViews.value===''?null:Number(mViews.value),likes:mLikes.value===''?null:Number(mLikes.value)});
+    notify('Platform ölçümü kaydedildi.');await load('metrics');
+   }));
+  area.append(metBox);
+
+  // 3. Community comments & approved drafts
+  const comBox=companyDetails('Topluluk yorumları ve onaylı yanıt taslakları ('+(data.comments||[]).length+')');
+  comBox.dataset.grw='comments';comBox.open=open.has('comments');
+  for(const c of data.comments||[]){
+   const item=companyDetails(c.platform+' · '+c.author+' · '+c.state);
+   item.append(element('p','Yorum: '+c.body));
+   if(c.draft_reply)item.append(element('p','Taslak yanıt: '+c.draft_reply));
+   const draftInp=projectInput(c.draft_reply||'');
+   item.append(studioField('Yanıt taslağı',draftInp),
+    studioButton('Taslağı kaydet',async()=>{await api('/api/seri-buyume-islem',{action:'draft_reply',work:work.id,id:c.id,draft_reply:draftInp.value});await load('comments');}));
+   if(c.state==='draft_ready')item.append(
+    studioButton('Yanıtı onayla (otomatik göndermez)',async()=>{await api('/api/seri-buyume-islem',{action:'decide_reply',work:work.id,id:c.id,decision:'approve',confirmed:true});await load('comments');}));
+   comBox.append(item);
+  }
+  const cPlat=studioSelect([['YouTube','YouTube'],['Instagram','Instagram'],['X','X'],['TikTok','TikTok']]);
+  const cRef=projectInput(),cAuthor=projectInput(),cBody=projectInput();
+  comBox.append(studioField('Platform',cPlat),studioField('Gönderi',cRef),studioField('Yorumcu',cAuthor),studioField('Yorum metni',cBody),
+   studioButton('Yorumu dosyaya ekle',async()=>{
+    await api('/api/seri-buyume-islem',{action:'record_comment',work:work.id,platform:cPlat.value,post_ref:cRef.value,author:cAuthor.value,body:cBody.value});
+    await load('comments');
+   }));
+  area.append(comBox);
+
+  // 4. Budget-guarded ad proposal
+  const adBox=companyDetails('Bütçe sınırlı reklam planı ('+(data.ad_proposals||[]).length+')');
+  adBox.dataset.grw='ads';adBox.open=open.has('ads');
+  for(const a of data.ad_proposals||[]){
+   const row=element('div');
+   row.append(element('p',a.platform+' ('+a.account+') · tavan '+a.budget_cap+' '+a.currency+' · '+a.duration_days+' gün · '+a.state+' · dış harcama: '+(a.external_spend_executed?'evet':'hayır')));
+   if(a.state==='approved_plan')row.append(studioButton('Planı duraklat',async()=>{await api('/api/seri-buyume-islem',{action:'change_ad',work:work.id,id:a.id,ad_action:'pause'});await load('ads');}));
+   adBox.append(row);
+  }
+  if(localFiles.length){
+   const aPlat=studioSelect([['YouTube','YouTube'],['Instagram','Instagram'],['X','X'],['TikTok','TikTok']]);
+   const aAcc=projectInput('@meczupsanat'),aCap=projectInput('250','number'),aCur=studioSelect([['TRY','TRY'],['USD','USD'],['EUR','EUR']]);
+   const aDays=projectInput('7','number'),aStop=projectInput('Günlük CPC hedefin %30 üstüne çıkarsa durdur'),aAud=projectInput('Akustik şiir ve bağımsız müzik dinleyicileri');
+   const aFile=projectChoice(localFiles.map(f=>[f.id,f.name]));
+   const aRights=studioControl('input',{type:'checkbox'});const adPreviewHost=element('div');
+   adBox.append(studioField('Platform',aPlat),studioField('Reklam hesabı',aAcc),studioField('Bütçe tavanı',aCap),studioField('Para birimi',aCur),
+    studioField('Süre (gün)',aDays),studioField('Durdurma kuralı',aStop),studioField('Hedef kitle',aAud),studioField('Kreatif dosyası',aFile),
+    studioField('Kreatif kullanım hakkım var',aRights),
+    studioButton('Reklam planını önizle (harcama yapmaz)',async()=>{
+     const prev=await api('/api/seri-buyume-islem',{action:'preview_ad',request_id:newRequestId(),work:work.id,platform:aPlat.value,account:aAcc.value,
+      currency:aCur.value,budget_cap:Number(aCap.value),duration_days:Number(aDays.value),stop_loss_rule:aStop.value,target_audience:aAud.value,
+      creative_asset:aFile.value,rights_confirmed:aRights.checked});
+     adPreviewHost.replaceChildren(element('p',prev.notice),studioButton('Sınırlı reklam planını mühürle (harcama yapmaz)',async()=>{
+      await api('/api/seri-buyume-islem',{action:'approve_ad',work:work.id,preview:prev.id,approval:prev.approval,confirmed:true});
+      adPreviewHost.replaceChildren();await load('ads');
+     }));
+    }),adPreviewHost);
+  }
+  area.append(adBox);
+
+  // 5. YouTube extras status summary
+  const ytBox=companyDetails('YouTube zamanlı yayın (publishAt), kapak/seri ve onarım kayıtları');
+  ytBox.dataset.grw='yt';ytBox.open=open.has('yt');
+  ytBox.append(element('p','Zamanlı yayınlar: '+(yt.schedules||[]).length+' · Kapak/seri: '+(yt.extras||[]).length+' · Altyazı onarımı: '+(yt.caption_repairs||[]).length+' · Ölçüm sürdürme: '+(yt.feedback_resumes||[]).length));
+  area.append(ytBox);
  };
  load().catch(error=>{if(area.isConnected)area.append(element('p',error.message,'studio-error'));});
 }

@@ -376,10 +376,12 @@ def publication_scope(db,data,root,accounts):
     if not isinstance(languages,list) or not languages or any(not isinstance(tag,str) for tag in languages) or len(set(languages))!=len(languages) or any(tag not in [part['language'] for part in output['languages']] for tag in languages):
         raise ValueError('İncelenen tanıtım dillerini seç.')
     selected=[]
-    allowed={'YouTube':('manual',),'X':('manual','live'),'Instagram':('manual','instagram_reel'),'TikTok':('manual','tiktok_draft')}
+    allowed={'YouTube':('manual','youtube_private'),'X':('manual','live'),'Instagram':('manual','instagram_reel'),'TikTok':('manual','tiktok_draft')}
     for target in targets:
-        if not isinstance(target,dict) or set(target)!={'platform','mode','account'} or target['platform'] not in allowed or target['mode'] not in allowed[target['platform']]:
-            raise ValueError('Desteklenen tanıtım yayın yolunu seç. YouTube topluluk/Shorts için burada dosyalı elle teslim kullanılır.')
+        extra_keys=set(target)-{'platform','mode','account'} if isinstance(target,dict) else set()
+        valid_shorts=(isinstance(target,dict) and target.get('platform')=='YouTube' and target.get('mode')=='youtube_private' and extra_keys<={'for_children','synthetic'})
+        if not isinstance(target,dict) or (extra_keys and not valid_shorts) or target.get('platform') not in allowed or target.get('mode') not in allowed[target['platform']]:
+            raise ValueError('Desteklenen tanıtım yayın yolunu seç.')
         posts=[post for post in output['posts'] if post['platform']==target['platform'] and post['language'] in languages]
         if len(posts)!=len(languages):raise ValueError('Seçilen platform/dil için incelenmiş tanıtım metni eksik.')
         for post in posts:
@@ -387,13 +389,21 @@ def publication_scope(db,data,root,accounts):
                 'title':(output['sources']['inputs'][0]['title']+' · '+post['language'])[:100],
                 'body':post['body'],'asset':post['media']['asset'] if post['media'] else '',
                 'due':(anchor+timedelta(hours=post['offset_hours'])).astimezone(timezone.utc).isoformat(timespec='microseconds')}
+            if target['platform']=='YouTube' and target['mode']=='youtube_private':
+                if not post['media'] or not post['media'].get('asset'):
+                    raise ValueError('YouTube Shorts özel yüklemesi için üretilmiş video kesiti gerekli.')
+                entry['for_children']=bool(target.get('for_children',False))
+                entry['synthetic']=bool(target.get('synthetic',False))
             # Reuse the actual publisher validator without leaving a draft behind.
             db.execute('SAVEPOINT promotion_publish_quote')
             try:
                 draft=studio.save_publication(db,entry,accounts.get('X'),accounts.get('YouTube'),accounts.get('social',{}))
                 normalized=db.execute('SELECT * FROM publication WHERE id=?',(draft,)).fetchone()
-                entry={key:normalized[key] for key in entry}
+                entry={key:normalized[key] for key in ('work','platform','account','mode','title','body','asset','due')}
                 entry['asset']=entry['asset'] or ''
+                if target['platform']=='YouTube' and target['mode']=='youtube_private':
+                    entry['for_children']=bool(target.get('for_children',False))
+                    entry['synthetic']=bool(target.get('synthetic',False))
             finally:db.execute('ROLLBACK TO promotion_publish_quote');db.execute('RELEASE promotion_publish_quote')
             selected.append({'entry':entry,'language':post['language'],'media':post['media']})
     return {'work':work,'run':run,'rights':rights,'accepted':accepted['scope'],'fingerprint':accepted['fingerprint'],
