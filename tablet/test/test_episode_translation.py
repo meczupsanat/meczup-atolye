@@ -326,3 +326,20 @@ class EpisodeTranslationTests(unittest.TestCase):
         with atolye.database() as db:
             self.assertEqual(db.execute('SELECT state FROM company_jobs').fetchone()[0],'Onaylandı')
             self.assertEqual(db.execute('SELECT COUNT(*) FROM episode_translation_acceptances').fetchone()[0],1)
+
+    def test_awaiting_review_worker_loop_never_blocks_revision_preview(self):
+        run,_=self.start();state=self.settle(run['id'])
+        self.assertEqual(state['state'],'awaiting_review')
+        stop=threading.Event();errors=[]
+        def loop():
+            while not stop.is_set():
+                try:runtime.cycle(atolye.database,atolye.asset_root(),worker='bg',model_call=self.model)
+                except Exception as exc:errors.append(exc);return
+        thread=threading.Thread(target=loop,daemon=True);thread.start()
+        try:
+            for i in range(25):
+                quoted=self.act('revision_preview',run=run['id'],parts=[0],feedback='Düzeltme denemesi '+str(i))
+                self.assertEqual(len(quoted['operations']),1)
+        finally:stop.set();thread.join(2)
+        self.assertEqual(errors,[])
+

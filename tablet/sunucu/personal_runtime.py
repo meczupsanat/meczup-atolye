@@ -339,9 +339,33 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
         remote_tools.cleanup(db,root)
         rows=db.execute("SELECT r.* FROM personal_runs r JOIN autonomous_goals g ON g.id=r.goal "
             "WHERE r.state IN ('running','awaiting_review') AND g.state='running' AND g.deadline>? "
-            "AND (r.owner='' OR r.lease_until<=?) ORDER BY r.heartbeat,r.created,r.id LIMIT 1",(now,now)).fetchall()
+            "AND (r.owner='' OR r.lease_until<=?) ORDER BY CASE WHEN r.state='running' THEN 0 ELSE 1 END,r.heartbeat,r.created,r.id LIMIT 1",(now,now)).fetchall()
         if not rows:return {'kind':'idle'}
         run=dict(rows[0]);identity=run['id']
+        if run['state']=='awaiting_review':
+            # Check idle awaiting_review runs inside the BEGIN IMMEDIATE transaction without
+            # taking an owner lease, so concurrent human revision previews never race on owner.
+            try:
+                import episode_workflow,episode_translation,promotion_production
+                episode_workflow.require_current(db,root,identity)
+                episode_translation.require_run(db,root,identity)
+                promotion_production.require_run(db,root,identity)
+                if integrated_production.binding(db,run['goal']):
+                    integrated_production.sync(db,run['goal'],root)
+                peek_action=steps.next_action(db,run['goal'])
+                peek_pos=peek_action.get('position')
+                if peek_action['kind'] not in ('ready_to_complete','verify_approved_delivery','assign_existing_job') and type(peek_pos) is int:
+                    project_center.require_operation_preferences(db,identity,peek_pos)
+                    peek_step=next((s for s in steps.list_steps(db,run['goal']) if s['position']==peek_pos),None)
+                    if peek_step and peek_step['job']:
+                        peek_job=db.execute('SELECT * FROM company_jobs WHERE id=?',(peek_step['job'],)).fetchone()
+                        if peek_job:
+                            studio.scope(db,dict(peek_job))
+                            if 'local_draft' in goals.get(db,run['goal'])['permissions'] and peek_job['state'] not in ('Açık','Düzeltme istendi'):
+                                db.execute("UPDATE personal_runs SET heartbeat=?,owner='',lease_until='' WHERE id=?",(now,identity))
+                                return {'kind':'awaiting_review','run':identity}
+            except (ValueError,OSError,RuntimeError,KeyError,TypeError):
+                pass
         db.execute('UPDATE personal_runs SET owner=?,lease_until=?,heartbeat=? WHERE id=?',(worker,until,now,identity))
     import threading
     heartbeat_stop=threading.Event()
@@ -397,7 +421,7 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
                 contract=goals.get(db,run['goal'])
                 proof=['Araç çıktıları ve insan onaylı teslimler doğrulandı · '+str(i+1) for i in range(len(contract['acceptance']))]
                 goals.transition(db,run['goal'],'complete',evidence=proof)
-                db.execute("UPDATE personal_runs SET state='completed' WHERE id=?",(identity,))
+                db.execute("UPDATE personal_runs SET state='completed',owner='',lease_until='',heartbeat=? WHERE id=?",(studio.stamp(),identity))
                 return {'kind':'completed','run':identity}
             position=action.get('position')
             if type(position) is int:
@@ -427,7 +451,7 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
             studio.scope(db,dict(job))
             if 'local_draft' not in goals.get(db,run['goal'])['permissions']:raise ValueError('Hedef yerel üretime izin vermiyor.')
             if job['state'] not in ('Açık','Düzeltme istendi'):
-                db.execute("UPDATE personal_runs SET state='awaiting_review' WHERE id=?",(identity,))
+                db.execute("UPDATE personal_runs SET state='awaiting_review',owner='',lease_until='',heartbeat=? WHERE id=?",(studio.stamp(),identity))
                 return {'kind':'awaiting_review','run':identity}
             operation=db.execute("SELECT * FROM personal_tool_operations WHERE run=? AND position=? AND state='pending' ORDER BY ordinal LIMIT 1",(identity,position)).fetchone()
             if operation:
@@ -450,7 +474,7 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
                 if not operations:raise ValueError('Bu hedef aşamasına henüz araç planı bağlanmamış.')
                 if any(r['state']!='done' for r in operations):raise ValueError('Araç adımı engelli veya kesintiden sonra kurtarma bekliyor.')
                 if db.execute('SELECT 1 FROM personal_stage_deliveries WHERE run=? AND position=?',(identity,position)).fetchone():
-                    db.execute("UPDATE personal_runs SET state='awaiting_revision',error='Teslim için düzeltme istendi. Yeni kapsamı önizleyip yeniden çalıştır.' WHERE id=?",(identity,))
+                    db.execute("UPDATE personal_runs SET state='awaiting_revision',owner='',lease_until='',heartbeat=?,error='Teslim için düzeltme istendi. Yeni kapsamı önizleyip yeniden çalıştır.' WHERE id=?",(studio.stamp(),identity))
                     return {'kind':'awaiting_revision','run':identity}
                 report={'goal':run['goal'],'job':job['id'],'operations':[json.loads(r['result']) for r in operations],
                         'creative_preferences':[json.loads(r['args']).get('_creative_preferences') for r in operations],
@@ -467,7 +491,7 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
                     {'asset':result['asset'],'role':'Ana çıktı','rights':'Kontrol gerekiyor'},
                     *[{'asset':identity,'role':out['role'] if out.get('role') in ('Kaynak','Ek','Altyazı','Kapak') else 'Altyazı' if out['name'].endswith('.srt') else 'Ek','rights':'Kontrol gerekiyor'} for identity,out in outputs.items()]]},root)
                 db.execute('INSERT INTO personal_stage_deliveries VALUES(?,?,?,?)',(identity,position,job['id'],delivery['version']))
-                db.execute("UPDATE personal_runs SET state='awaiting_review' WHERE id=?",(identity,))
+                db.execute("UPDATE personal_runs SET state='awaiting_review',owner='',lease_until='',heartbeat=? WHERE id=?",(studio.stamp(),identity))
                 return {'kind':'delivered','run':identity}
         # No long SQLite transaction is held while a native tool is working.
         args=json.loads(operation['args'])
@@ -585,7 +609,7 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
                         note=str(exc),evidence='Yerel araç yürütme kaydı '+identity)
                 except ValueError:pass  # A revoked room cannot acquire a new agent memory.
             db.execute("UPDATE personal_tool_operations SET state='blocked',error=? WHERE run=? AND state='running'",(str(exc)[:1000],identity))
-            db.execute("UPDATE personal_runs SET state=CASE WHEN (SELECT state FROM autonomous_goals WHERE id=personal_runs.goal) IN ('cancelled','expired') THEN (SELECT state FROM autonomous_goals WHERE id=personal_runs.goal) ELSE 'blocked' END,error=? WHERE id=?",(str(exc)[:1000],identity))
+            db.execute("UPDATE personal_runs SET state=CASE WHEN (SELECT state FROM autonomous_goals WHERE id=personal_runs.goal) IN ('cancelled','expired') THEN (SELECT state FROM autonomous_goals WHERE id=personal_runs.goal) ELSE 'blocked' END,owner='',lease_until='',heartbeat=?,error=? WHERE id=?",(studio.stamp(),str(exc)[:1000],identity))
         return {'kind':'blocked','run':identity,'reason':str(exc)}
     finally:
         heartbeat_stop.set();heartbeat_thread.join(timeout=30)
