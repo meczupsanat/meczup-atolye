@@ -127,7 +127,7 @@ function episodeStudio(work, hub, state, refresh, episodeStatus) {
     }
     if(!contract){body.append(element('p','Önce kaynak ve dil planını kaydet.'));return;}
     if(kind==='campaign'){
-      const connected=element('div');body.append(connected);episodePromotionPane(work,connected);return;
+      const connected=element('div');body.append(connected);episodePromotionPane(work,connected,{files:local,languages:contract.languages,openReview:()=>{editor.value='workflow';draw();}});return;
     }
     if(kind==='translate'){
       const connected=element('div');body.append(connected);episodeTranslationPane(work,contract,connected);return;
@@ -444,7 +444,7 @@ function episodeTranslationPane(work,contract,container){
 
 
 // Event handoffs share the normal work editor and existing campaign/job ledgers.
-function episodePromotionPane(work,container){
+function episodePromotionPane(work,container,productionOptions){
  const call=(action,values)=>api('/api/bolum-tanitim-islem',{work:work.id,action,request_id:newRequestId(),...values});
  container.append(element('p','Kayıtlı bölüm kararından yerel organik plan, doğrulanmış YouTube kamuya yayını sonrası sosyal hazırlık ve ölçüm sonrası pazarlama değerlendirmesi oluşur. Mevcut oda işlerine kaynak dosyası eklenir; uzman üretimi henüz yapılmış sayılmaz. Paylaşım, model çağrısı, reklam harcaması veya yorum gönderimi başlatılmaz.'));
  Promise.all([api(queryPath('/api/bolum-yayin',{work:work.id,state_only:1})),api(queryPath('/api/bolum-tanitim',{work:work.id}))]).then(([releases,initial])=>{
@@ -468,13 +468,109 @@ function episodePromotionPane(work,container){
    const opened=new Set([...records.querySelectorAll('[data-promotion-scope][open]')].map(node=>node.dataset.promotionScope));records.replaceChildren();
    for(const row of items){const card=companyDetails('Organik hazırlık · '+({active:'Olayları izliyor',paused:'Duraklatıldı',blocked:'Engel var',expired:'Süre doldu',cancelled:'Durduruldu'}[row.state]||row.state));card.dataset.promotionScope=row.id;card.open=opened.has(row.id);
     card.append(element('p','Mevcut kampanya · '+row.campaign));if(row.error)card.append(element('p',row.error,'studio-error'));
-    for(const event of row.events)card.append(element('p',event.event.split(':')[0]+' · '+event.state+' · iş '+event.job));
+    for(const event of row.events)card.append(element('p',event.title+' · '+event.state));
     if(row.state==='active')card.append(studioButton('Yeni yerel tanıtım işlerini durdur',async()=>{await call('cancel',{scope:row.id,confirmed:true});signature='';await update();}));
     records.append(card);
    }
   };
   async function update(){const ticket=++version;const state=await api(queryPath('/api/bolum-tanitim',{work:work.id}));if(records.isConnected&&ticket===version)render(state.items);}
   render(initial.items);
+  if(productionOptions){const production=companyDetails('Ajan üretimi, kesit ve yayın');container.append(production);production.addEventListener('toggle',()=>{if(production.open&&!production.dataset.initialized){production.dataset.initialized='true';episodePromotionProductionPane(work,production,productionOptions);}});}
   const poll=async()=>{if(!records.isConnected)return;try{await update();}catch(error){if(records.isConnected)notify(error.message,true);}if(records.isConnected)setTimeout(poll,2000);};setTimeout(poll,2000);
+ }).catch(error=>{if(container.isConnected)container.append(element('p',error.message,'studio-error'));});
+}
+
+function studioFutureLocal(minutes=30){
+ const time=new Date(Date.now()+minutes*60000);
+ return new Date(time.getTime()-time.getTimezoneOffset()*60000).toISOString().slice(0,16);
+}
+
+function episodePromotionProductionPane(work,container,options){
+ const call=(action,values)=>api('/api/bolum-tanitim-islem',{work:work.id,action,request_id:newRequestId(),...values});
+ Promise.all([api('/api/model-baglantilari'),api(queryPath('/api/bolum-tanitim',{work:work.id})),api(queryPath('/api/bolum-yayin',{work:work.id,state_only:1}))]).then(([models,initial,releases])=>{
+  if(!container.isConnected)return;
+  const jobs=element('fieldset');jobs.append(element('legend','Üretilecek mevcut oda işleri'));const jobChoices=new Map();
+  const tags=options.languages.map(language=>({language,box:studioControl('input',{type:'checkbox',checked:true})}));
+  const languages=element('fieldset');languages.append(element('legend','Tanıtım üretim dilleri'));for(const row of tags)languages.append(studioField('Tanıtım dili · '+row.language,row.box));
+  const model=projectChoice([
+   ...(models.gemini?Object.values(models.gemini_models).filter(name=>models.priced_models.includes(name)).map(name=>['gemini|'+name,'Gemini · '+name]):[]),
+   ...models.items.filter(row=>row.connected&&row.enabled).map(row=>['gateway|'+row.id,row.provider+' · '+row.model])
+  ],'Üretim modeli seç');
+  const clip=projectChoice(options.files.filter(file=>file.name.toLowerCase().endsWith('.mp4')).map(file=>[file.id,file.name]),'Yalnız metin / video kesiti yok');
+  const begin=projectInput('0','number'),end=projectInput('1','number'),minutes=projectInput('60','number'),share=projectInput('','checkbox');
+  container.append(jobs,languages,studioField('Tanıtım üretim modeli',model),studioField('Tanıtım çalışma süresi (dakika)',minutes),
+   studioField('İsteğe bağlı tanıtım kaynak MP4',clip),studioField('Tanıtım kesiti başlangıcı (saniye)',begin),studioField('Tanıtım kesiti bitişi (saniye)',end),
+   studioField('Onaylı tanıtım girdileri ve seçili kesit altyazısı gösterilen modele gitsin',share));
+  const shown=element('div');let epoch=0;
+  const invalidate=()=>{epoch++;shown.replaceChildren();};
+  for(const node of [jobs,languages,model,clip,begin,end,minutes,share])for(const event of ['input','change'])node.addEventListener(event,invalidate);
+  container.append(studioButton('Tanıtım üretimini ve toplam maliyeti gör',async()=>{
+   const ticket=++epoch;const [provider,modelId]=model.value.split('|');
+   const preview=await call('production_preview',{jobs:[...jobChoices].filter(([id,node])=>node.checked&&!node.disabled).map(([id])=>id),
+    languages:tags.filter(row=>row.box.checked).map(row=>row.language),provider,model:modelId||'',share_dossier:share.checked,duration_seconds:Number(minutes.value)*60,
+    ...(clip.value?{clip:{asset:clip.value,start_ms:Math.round(Number(begin.value)*1000),end_ms:Math.round(Number(end.value)*1000)}}:{})});
+   if(ticket!==epoch||!shown.isConnected)return;
+   shown.replaceChildren(element('p',preview.notice),element('p',preview.tasks.length+' mevcut oda işi · toplam üst tahmin '+preview.maximum_micros/1000000+' USD'));
+   const scope=companyDetails('Gösterilen kaynaklar ve model bağlamı');
+   for(const task of preview.tasks){scope.append(element('h4',task.title));for(const op of task.preview.operations)if(op.args.prompt_snapshot)scope.append(element('pre',op.args.prompt_snapshot));}
+   shown.append(scope,studioButton('Bu kapsamla mevcut işlerde tanıtım üret',async()=>{
+    if(ticket!==epoch)throw new Error('Üretim seçimi değişti. Yeniden önizle.');
+    await call('production_start',{preview:preview.id,approval:preview.approval,confirmed:true});shown.replaceChildren(element('p','Mevcut oda işlerinde üretim başladı.'));
+    shown.append(studioButton('Toplu teslim incelemesine geç',options.openReview));await update();
+   }));
+  }),shown);
+  const records=element('div');container.append(records);const editing=new Set();let signature='',readVersion=0;
+  const render=items=>{
+   for(const scope of items)for(const event of scope.events){
+    let box=jobChoices.get(event.job);
+    if(!box){box=studioControl('input',{type:'checkbox'});jobChoices.set(event.job,box);box.value=event.job;box.dataset.promotionJob=event.job;jobs.append(studioField('Üretilecek iş · '+event.title,box));}
+    const disabled=!!event.production||event.state!=='Açık';
+    if(box.disabled!==disabled){box.disabled=disabled;if(disabled&&box.checked){box.checked=false;invalidate();}}
+   }
+   const next=JSON.stringify(items);if(editing.size||next===signature)return;signature=next;
+   const opened=new Set([...records.querySelectorAll('[data-promotion-run][open]')].map(node=>node.dataset.promotionRun));records.replaceChildren();
+   for(const scope of items)for(const event of scope.events){const run=event.production;if(!run)continue;
+    const card=companyDetails('Tanıtım üretimi · '+personalStateLabel(run.state));card.dataset.promotionRun=run.run;card.open=opened.has(run.run);
+    if(run.error)card.append(element('p',run.error,'studio-error'));
+    for(const part of run.languages)card.append(element('p',part.language+' · '+personalStateLabel(part.state)+' · ek düzeltme '+part.corrections+'/2'));
+    if(run.state==='awaiting_review')card.append(studioButton('Tanıtımın toplu teslimlerini incele',options.openReview));
+    if(!run.accepted&&['blocked','awaiting_review','awaiting_revision'].includes(run.state)&&run.goal_state==='running'){
+     const revise=companyDetails('Yalnız seçili tanıtım dillerini düzelt');const selected=[];
+     for(const part of run.languages){const box=studioControl('input',{type:'checkbox',disabled:!['done','blocked'].includes(part.state)||part.corrections>=2});selected.push({language:part.language,box});revise.append(studioField('Tanıtım düzeltme dili · '+part.language,box));}
+     const feedback=projectText(),quote=element('div');let version=0;
+     const dirty=()=>{editing.add(run.run);version++;quote.replaceChildren();};for(const part of selected)part.box.addEventListener('change',dirty);feedback.addEventListener('input',dirty);
+     revise.append(studioField('Tanıtım düzeltme notu',feedback),studioButton('Seçili tanıtım düzeltmesini önizle',async()=>{
+      editing.add(run.run);const ticket=++version;const preview=await call('revision_preview',{run:run.run,languages:selected.filter(row=>row.box.checked).map(row=>row.language),feedback:feedback.value});
+      if(ticket!==version||!quote.isConnected)return;quote.replaceChildren(element('p',preview.notice),element('p','Yeni çağrı üst sınırı '+preview.maximum_micros/1000000+' USD'));
+      quote.append(studioButton('Yalnız bu tanıtım dillerini yeniden üret',async()=>{if(ticket!==version)throw new Error('Düzeltme seçimi değişti.');await call('revise',{preview:preview.request_id,approval:preview.approval,confirmed:true});editing.delete(run.run);signature='';await update();}));
+     }),quote);revise.addEventListener('toggle',()=>{if(revise.isConnected&&!revise.open){editing.delete(run.run);signature='';update().catch(error=>notify(error.message,true));}});card.append(revise);
+    }
+    if(run.accepted){
+     const publish=companyDetails('İncelenen tanıtımı yayın takvimine aktar');const chosen=[];
+     const when=projectInput(studioFutureLocal(),'datetime-local'),rights=projectChoice([['Kendi eserim','Kendi eserim'],['İzinli','Paylaşım iznim var']],'Kaynak ve türev paylaşım hakkı');
+     publish.append(studioField('Tanıtım takvimi başlangıcı (cihazın saat dilimi)',when),studioField('Tanıtım kaynak ve türev hakkı',rights));
+     for(const platform of scope.contract.platforms){const target=companyDetails(platform);const box=projectInput('','checkbox');
+      const modes={YouTube:[['manual','Dosyalı elle teslim']],X:[['manual','Elle teslim'],['live','X herkese açık gönderi']],Instagram:[['manual','Elle teslim'],['instagram_reel','Instagram Reels']],TikTok:[['manual','Elle teslim'],['tiktok_draft','TikTok gelen kutusu']]};
+      const mode=studioSelect(modes[platform]);const account=projectInput();const sync=()=>{account.readOnly=mode.value!=='manual';account.value=releases.accounts.social[mode.value]?.id||releases.accounts[platform]||'';};sync();mode.onchange=sync;
+      target.append(studioField(platform+' tanıtımı bu karara dahil',box),studioField(platform+' tanıtım işlem türü',mode),studioField(platform+' tanıtım hesabı',account));chosen.push({platform,box,mode,account});publish.append(target);
+     }
+     const quote=element('div');let version=0;
+     for(const name of ['input','change'])publish.addEventListener(name,()=>{editing.add(run.run);version++;quote.replaceChildren();});
+     publish.append(studioButton('Gerçek tanıtım yayın hedeflerini gör',async()=>{
+      editing.add(run.run);const ticket=++version;const preview=await call('publish_preview',{run:run.run,anchor:new Date(when.value).toISOString(),rights:rights.value,
+       targets:chosen.filter(row=>row.box.checked).map(row=>({platform:row.platform,mode:row.mode.value,account:row.account.value}))});
+      if(ticket!==version||!quote.isConnected)return;quote.replaceChildren(element('p',preview.notice));
+      for(const item of preview.entries){const detail=companyDetails(item.entry.platform+' · '+item.language+' · '+new Date(item.entry.due).toLocaleString());detail.open=true;detail.append(element('p',item.entry.account),element('p',item.entry.body));if(item.media)detail.append(projectDownload(item.media));quote.append(detail);}
+      quote.append(studioButton('Bu tanıtım metni ve dosyalarını tek kararla planla',async()=>{if(ticket!==version)throw new Error('Yayın kapsamı değişti.');await call('publish_approve',{preview:preview.id,approval:preview.approval,confirmed:true});editing.delete(run.run);signature='';await update();}));
+     }),quote);publish.addEventListener('toggle',()=>{if(publish.isConnected&&!publish.open){editing.delete(run.run);signature='';update().catch(error=>notify(error.message,true));}});card.append(publish);
+    }
+    for(const entry of run.publications)card.append(element('p',entry.platform+' · '+entry.status+' · '+new Date(entry.due).toLocaleString()));
+    if(run.publications.some(row=>['Planlandı','Onay bekliyor','Bağlantı bekliyor','Yeniden sırada','Elle yayın bekliyor'].includes(row.status)))card.append(studioButton('Bekleyen tanıtım yayınlarını durdur',async()=>{await call('publish_cancel',{run:run.run,confirmed:true});editing.delete(run.run);signature='';await update();}));
+    records.append(card);
+   }
+  };
+  async function update(){const ticket=++readVersion;const latest=await api(queryPath('/api/bolum-tanitim',{work:work.id}));if(records.isConnected&&ticket===readVersion)render(latest.items);}
+  render(initial.items);
+  const poll=async()=>{if(!records.isConnected)return;try{if(container.open!==false)await update();}catch(error){if(records.isConnected)records.title=error.message;}if(records.isConnected)setTimeout(poll,2000);};setTimeout(poll,2000);
  }).catch(error=>{if(container.isConnected)container.append(element('p',error.message,'studio-error'));});
 }

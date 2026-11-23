@@ -440,6 +440,8 @@ def bind_publication(db, root, publication, work, identity):
 
 
 def require_publication(db, root, entry):
+    import promotion_production
+    promotion_production.require_publication(db,root,entry)
     if not db.execute("SELECT 1 FROM sqlite_master WHERE name='episode_publication_bindings'").fetchone(): return
     row = db.execute('SELECT package FROM episode_publication_bindings WHERE publication=?', (entry['id'],)).fetchone()
     if row:

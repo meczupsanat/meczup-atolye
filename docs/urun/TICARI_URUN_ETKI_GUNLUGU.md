@@ -220,3 +220,5 @@ Mevcut kişisel oda/iş/teslim çalıştırıcısına kaynak ve sözlük kimlikl
 - GEL-023 organik olay dosyası iş girdisi olarak tutulur; uzman çıktısı/teslim diye etiketlenmez ve ek kullanıcı kabulü oluşturmaz. Ticari etkisi yok.
 
 - GEL-023 olay durum sorgusu tablette tam bağlam yerine küçük özet döndürür; gerçek kapsam doğrulaması korunur. Ticari etkisi yok.
+
+- 23 Kasım · GEL-023: Mevcut kişisel oda işindeki kaynak girdisini açık model/maliyet kapsamıyla özgün çok dilli metin ve gerçek altyazılı kesit üretimine, tek insan incelemesine ve kaynak bağlı mevcut yayın defterine aktarma. Yeni ticari hesap/reklam/ödeme/çok kullanıcılı kod yok. Olası ticari uyarlama ayrı kapsam, erişim ve maliyet modeli incelemesi gerektiren fikir düzeyinde tutulur.

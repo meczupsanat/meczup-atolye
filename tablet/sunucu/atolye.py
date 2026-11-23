@@ -81,6 +81,7 @@ import youtube_visibility
 import episode_feedback
 import episode_translation
 import episode_promotion
+import promotion_production
 import youtube_recovery
 import studio_diagnostics
 import media_review
@@ -295,6 +296,7 @@ def initialize():
         episode_feedback.initialize(db)
         episode_translation.initialize(db)
         episode_promotion.initialize(db)
+        promotion_production.initialize(db)
         youtube_recovery.initialize(db)
         media_review.initialize(db)
         studio_automation.initialize(db)
@@ -1603,7 +1605,15 @@ class Handler(BaseHTTPRequestHandler):
             if path=='/api/bolum-tanitim-islem':
                 saved=paid_requests.begin(db,data,'Yerel organik bölüm tanıtımı')
                 if saved is not None:return saved
-                result=episode_promotion.execute(db,data,asset_root(),TOKEN);paid_requests.finish(db,data['request_id'],result);return result
+                if data.get('action') in ('publish_preview','publish_approve'):
+                    account=x_account();youtube=YOUTUBE.account()
+                    accounts={'X':account['id'] if account else None,'YouTube':youtube['id'] if youtube else None,'social':SOCIAL.accounts()}
+                    result=(promotion_production.publication_preview if data['action']=='publish_preview' else promotion_production.publication_approve)(db,data,asset_root(),TOKEN,accounts)
+                elif data.get('action')=='publish_cancel':result=promotion_production.cancel_publications(db,data)
+                elif data.get('action')=='revision_preview':result=promotion_production.revision_preview(db,data,asset_root(),TOKEN)
+                elif data.get('action')=='revise':result=promotion_production.revise(db,data,asset_root(),TOKEN)
+                else:result=(promotion_production.preview(db,data,asset_root(),TOKEN) if data.get('action')=='production_preview' else promotion_production.start(db,data,asset_root(),TOKEN) if data.get('action')=='production_start' else episode_promotion.execute(db,data,asset_root(),TOKEN))
+                paid_requests.finish(db,data['request_id'],result);return result
             if path=='/api/bolum-ceviri-islem':
                 saved=paid_requests.begin(db,data,'Parçalı bölüm çevirisi')
                 if saved is not None:return saved

@@ -109,8 +109,12 @@ def status(db, work, identity):
     value = dict(row)
     contract = json.loads(value['contract'])
     value['contract'] = {key: contract[key] for key in ('package', 'package_sha256', 'languages', 'platforms', 'expires', 'maximum_jobs')}
-    value['events'] = [dict(item) for item in db.execute('''SELECT b.event,b.job,b.source,j.state FROM episode_promotion_bindings b
+    value['events'] = [dict(item) for item in db.execute('''SELECT b.event,b.job,b.source,j.state,j.title FROM episode_promotion_bindings b
         JOIN company_jobs j ON j.id=b.job WHERE b.release=? ORDER BY b.rowid''', (value['release'],))]
+    import promotion_production
+    for event in value['events']:
+        run=db.execute('SELECT run FROM promotion_production_runs WHERE job=?',(event['job'],)).fetchone()
+        event['production']=promotion_production.short_status(db,run[0]) if run else None
     return value
 
 
@@ -138,6 +142,15 @@ def public_proof(db, item):
             'url': 'https://www.youtube.com/watch?v=' + video, 'observation_sha256': episodes.digest(value)}
 
 
+def context_artifact(item):
+    content=dict(item['content']);technical=dict(content.get('technical',{}))
+    if 'cues' in technical:
+        technical['cue_count']=len(technical.pop('cues'))
+        technical['text_scope']='File reference only; selected clip cues are quoted separately.'
+    content['technical']=technical
+    return {'id':item['id'],'version':item['version'],'content':content}
+
+
 def handoff(db, root, scope, event, evidence, room, agent, title, created):
     contract = json.loads(scope['contract'])
     if db.execute('SELECT 1 FROM episode_promotion_bindings WHERE release=? AND event=?', (scope['release'], event)).fetchone():
@@ -147,7 +160,7 @@ def handoff(db, root, scope, event, evidence, room, agent, title, created):
         'brief': NOTICE, 'due': datetime.now(ZoneInfo(contract['timezone'])).date().isoformat(), 'route': 'meczup', 'explicit_room': True,
         'origin': 'GEL-023 · bölüm olayı', 'review_criteria': 'Gerçek kaynak, hedef diller, olay ve takvim önerilerini karşılaştır. Taslak yayın veya uzman kalite kabulü değildir.'})
     package = episodes.require_package(db, root, scope['work'], contract['package'])
-    outputs = [{'id': item['id'], 'version': item['version'], 'content': item['content']} for item in package['artifacts']
+    outputs = [context_artifact(item) for item in package['artifacts']
                if item['content']['kind'] in ('metadata', 'social', 'promotion', 'cut', 'subtitle')]
     body = {'event': event, 'release': scope['release'], 'package': contract['package'],
         'package_sha256': contract['package_sha256'], 'languages': contract['languages'],

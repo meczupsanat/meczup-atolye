@@ -29,6 +29,7 @@ NAMES = {
     'agent_plan':'Meczup hedefi değerlendirsin ve araçları çalıştırsın',
     'local_transcription':'Yerel Türkçe konuşma dökümü',
     'episode_draft':'Bölümün dil metni ve altyazı taslağı',
+    'promotion_assemble':'Tanıtım dillerini ve gerçek kesitleri birleştir',
     'translation_assemble':'Doğrulanmış çeviri parçalarını birleştir',
     'episode_package':'Onaylı çok dilli bölüm paketini dışa aktar'}
 CONTROL=ContextVar('meczup_local_control',default=None)

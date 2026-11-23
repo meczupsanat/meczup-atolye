@@ -10,6 +10,14 @@
 - [Tam CI](https://github.com/meczupsanat/meczup-atolye/actions/runs/45083989447): **578 Python / 20 gerçek Chromium senaryosu başarılı**. Gerçek 0.64 kaynaklı sentetik geçiş, JavaScript, proje belleği/kişisel kapsam ve asenkron bekleme kontrolleri geçti. Aynı kaynağın genel PR kontrolleri de başarılı.
 - Sonraki yalnız belge commit'i yeni uygulama kodu sayılmaz; kabul kanıtı yukarıdaki kod SHA'sına bağlıdır.
 
+## Aktif kod: tanıtım girdisinden gerçek üretim ve takvim
+
+`promotion_production.py` kodlandı: aynı oda işi, seçili dil başına önizlenmiş model çağrısı; özgün yapılandırılmış metinler, gerçek sesli/altyazılı 720p yatay/dikey kesit; kalıcı kesit önbelleği; yalnız seçili dile en çok iki ek maliyetli düzeltme; mevcut tek toplu insan incelemesi; aynı incelenmiş metin/dosya/sürüm/hesap/saatle mevcut yayın takvimine geçiş. X/Instagram mevcut canlı yollar, TikTok gelen kutusu, YouTube burada dosyalı elle teslimdir. Yeni dev yönetim ekranı veya ikinci görev defteri yok.
+
+**34 odaklı kontrol geçti (15 yeni test dahil). Yeni tam kaynak ve 21 Chromium doğrulaması bekler.** Üstteki 578/20 kanıtı önceki kod kaynağınındır. Otomatik hazırlık, gerçek model/hesap/cihaz/yaratıcı kabulü sayılmaz. Gerçek dış işlem yapılmadı.
+
+Kullanıcı hepsi bitmeden durulmamasını istedi; küçük adımlarda yeniden “devam” izni isteme. Şimdi tam doğrulamayı kapatıp aşağıdaki kalan kod işlerini sürdür.
+
 ## Kodlanan ve sınanan kişisel akış
 
 | Parça | Asıl kaynak |
@@ -33,7 +41,7 @@ Model görüşü insan kabulü değildir. YouTube gizli yükleme ve TikTok gelen
 
 ## Kodlama bekleyenler
 
-1. Organik görev girdilerinden özgün tanıtım metni/kesit ve takvim üretimi; önceden görülen bağlam/model/süre/toplam maliyet kapsamı, tek toplu insan incelemesi ve mevcut yayın kararına geçiş. YouTube dışı kamuya olay adaptörleri, yorum/topluluk akışı ve açık hesap/bütçe yetkili reklam adaptörleri de eksik. Şu anki 0/24/72 saat önerileri gerçek takvim kaydı değildir.
+1. Tanıtım üretimi/tek inceleme/takvim bağlantısının yeni tam doğrulaması; YouTube tanıtım Shorts için otomatik çok dil/görünürlük yolunun eklenmesi. YouTube dışı kamuya olay adaptörleri, yorum/topluluk akışı ve açık hesap/bütçe yetkili reklam adaptörleri de eksik. Şu anki 0/24/72 saat önerileri gerçek takvim kaydı değildir.
 2. Diğer platform ölçümleri, eserler arası seri bağlantısı/öğrenmesi ve desteklenen gerçek izleyici dili verileri.
 3. YouTube ön yükleme/`publishAt`, küçük resim/seri/oynatma listesi; eksik/başarısız altyazının yeni dosyayla onarımı ve iptal/yedek sonrası ölçüm için yeni kapsamla sürdürme.
 4. Suno resmî MCP OAuth'u, gerçek araç şeması/kredi kapsamı ve üretim-sonuç dosyası bağı; Flow için güncel desteklenen üretici/API bağlantısı.

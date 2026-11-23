@@ -207,6 +207,9 @@ def status(db,root,key):
         for op in run['operations']:
             result=op.get('result') or {};task['outputs']+=result.get('outputs',[])
             if result.get('artifact'):artifacts.append(result['artifact']['id'])
+        if db.execute('SELECT 1 FROM promotion_production_runs WHERE run=?',(run['id'],)).fetchone():
+            assembled=next((op['result'] for op in run['operations'] if op['tool']=='promotion_assemble' and op['state']=='done'),None)
+            if assembled:task['outputs']=assembled.get('outputs',[])
         for delivery in task['deliveries']:
             current=company_ops.latest_delivery(db,delivery['job'])
             delivery['current_version']=current['version'] if current else None

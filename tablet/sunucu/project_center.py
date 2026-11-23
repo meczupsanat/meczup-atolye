@@ -100,7 +100,10 @@ def bundle_save(db,data,root):
 def verify_bundle(db,root,job,version,external=False):
     if db.execute("SELECT 1 FROM sqlite_master WHERE name='personal_stage_deliveries'").fetchone():
         linked=db.execute('SELECT run,position FROM personal_stage_deliveries WHERE job=? AND version=?',(job,version)).fetchone()
-        if linked:require_operation_preferences(db,linked['run'],linked['position'])
+        if linked:
+            require_operation_preferences(db,linked['run'],linked['position'])
+            import promotion_production
+            promotion_production.require_run(db,root,linked['run'])
     result=bundle(db,job,version)
     if not result:return None
     for item in result['files']:

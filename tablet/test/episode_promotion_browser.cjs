@@ -41,13 +41,13 @@ finally:stop.set();thread.join(2);fx.doCleanups()
   await waitForPageState(page,async work=>(await api(queryPath('/api/bolum-tanitim',{work}))).items[0]?.events.length===1,info.work);
   const state=(await page.evaluate(work=>api(queryPath('/api/bolum-tanitim',{work})),info.work)).items[0];
   const card=section.locator('[data-promotion-scope="'+state.id+'"]');await card.waitFor();await card.locator(':scope > summary').click();
-  await card.getByText(/^package · Açık/).waitFor();
+  await card.getByText(/^Bölümün organik tanıtım hazırlığı · Açık/).waitFor();
   await section.getByLabel('Yerel olay takibi süresi (gün)',{exact:true}).fill('45');
   fixture.stdin.write('public\n');
   await waitForPageState(page,async work=>(await api(queryPath('/api/bolum-tanitim',{work}))).items[0]?.events.length===2,info.work);
-  await card.getByText(/^public · Açık/).waitFor();fixture.stdin.write('measure\n');
+  await card.getByText(/^Yayımlanan bölümün çok dilli sosyal hazırlığı · Açık/).waitFor();fixture.stdin.write('measure\n');
   await waitForPageState(page,async work=>(await api(queryPath('/api/bolum-tanitim',{work}))).items[0]?.events.length===3,info.work);
-  await card.getByText(/^measurement · Açık/).waitFor();
+  await card.getByText(/^Bölüm ölçümünden sonraki organik deneme · Açık/).waitFor();
   assert.equal(await section.getByLabel('Yerel olay takibi süresi (gün)',{exact:true}).inputValue(),'45');
   const jobs=(await page.evaluate(work=>api(queryPath('/api/ekip',{work})),info.work)).jobs;
   for(const event of (await page.evaluate(work=>api(queryPath('/api/bolum-tanitim',{work})),info.work)).items[0].events){

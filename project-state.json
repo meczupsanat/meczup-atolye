@@ -95,7 +95,7 @@
     "global_multilingual_publication": "docs/gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md",
     "gel023_current_checkpoint": "docs/gelistirmeler/GEL-023-DURUM.md"
   },
-  "next_action": "Son doğrulanan kaynak 571e2e4: 578 Python / 20 Chromium ve gerçek 0.64 sentetik geçişi geçti. GEL-023-DURUM.md ve PR #46 başını oku. Sıradaki kod: bölüm olayına bağlı Açık oda işlerinin kaynak dosyasını, önceden görülen bağlam/model/süre/toplam maliyet sınırıyla özgün tanıtım/kesit hazırlığına, tek toplu insan incelemesine ve mevcut yayın kararına bağla. Kaynak dosyası uzman çıktısı veya teslim değildir; olay izni ücretli üretim/yayın yetkisi sayılmaz. Diğer kişisel kod açıkları kısa kayıtta, ticari kapsam yok. Yeni APK/Android/imza, gerçek cihaz/yaratıcı/canlı hesap kabulü yapılmadı.",
+  "next_action": "Kullanıcı hepsi bitmeden durulmamasını istedi: mevcut kişisel GEL-023 kod işlerini küçük adımlarda yeniden devam izni almadan sürdür, ticari kapsam ekleme. promotion_production.py: aynı oda işi, model/kaynak/maliyet önizlemesi, gerçek sesli altyazılı kesit, kalıcı kesit önbelleği, seçili dile en çok iki ek düzeltme, tek toplu inceleme ve mevcut yayın takvimi kodlandı. 34 odaklı kontrol/15 yeni test geçti; yeni tam kaynak ve 21 Chromium doğrulanacak. Sonra diğer platform olay/ölçüm, seri/izleyici dili, YouTube publishAt/kapak/seri/onarım/ölçüm sürdürme, Suno/Flow üretici ve native/Whisper/host kapasite açıklarını sürdür. Son doğrulanan 571e2e4 kaynağı 578/20; yeni kaynağa bu kanıtı mal etme. APK/Android/imza ve gerçek model/hesap/cihaz/yaratıcı kabul yok.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,
