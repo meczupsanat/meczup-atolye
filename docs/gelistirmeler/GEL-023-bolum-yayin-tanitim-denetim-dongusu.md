@@ -561,3 +561,18 @@ Aynı geliştirme turunda kullanıcının 23 Kasım esin kaynakları (RuesCommun
 **Tam CI doğrulaması (`8b436ed99117ffc6db4d269d628638c2c0aa2538`, ağaç `ac451aab03cca2026afdd1abf748120d55e9cc5a`):**
 - [0.83 GEL-023 validation #45210383136](https://github.com/meczupsanat/meczup-atolye/actions/runs/45210383136) ve [Proje hafizasi ve Python regresyon #45210391253](https://github.com/meczupsanat/meczup-atolye/actions/runs/45210391253): **605/605 Python testi ve 22/22 gerçek Chromium tarayıcı senaryosu başarılı** (`episode_translation_browser.cjs`, `promotion_production_browser.cjs` ve yeni `orchestra_cinecode_browser.cjs` dahil). Gerçek 0.64 kaynaklı sentetik geçiş, JavaScript/Node ve proje belleği/kişisel kapsam kontrolleri geçti.
 - Yeni 0.83 Android APK derlemesi/imzası, canlı Suno/YouTube/Instagram/X/TikTok hesap doğrulaması, fiziksel MatePad/telefon kabulü ve gerçek eser yaratıcı kalite kabulü henüz yapılmadı; GEL-023 bütünü kapalı sayılmaz. Ticari kod eklenmedi.
+
+
+### 23 Kasım · Kalan tüm kod maddeleri ve mimari önerilerin tamamlanması (`61db57c`, ADR-022)
+Kullanıcının *"kalan ne varsa yap, kendi önerilerini de kodlayabilirsin"* talimatıyla kalan tüm kişisel kod başlıkları tamamlandı:
+- `model_usage.py`: Canlı Gemini çağrıları öncesi `orchestra_free_limits` %99 sert freni `reserve()` içine atomik bağlandı.
+- `cinecode_studio.py` + `episode-studio.js`: Mevcut boyalı karelerle **Flow MP4/WebM kliplerini** aynı atomik `.part` −14/−16 LUFS FFmpeg kurgusunda birleştiren hibrit sahne düzenleme (`update_scenes`, sürüm artırma ve 2 kare onayını sıfırlama), MatePad WebView içinde anında çalışan yalıtılmış `<iframe sandbox="allow-scripts">` 2.5D oynatıcı ve 6 soruluk görsel jüri formu eklendi.
+- `youtube_test.py` + `youtube_extras.py`: Ön yüklemeli zamanlı yayın (`publishAt`), küçük resim (`<= 2 MB` JPEG/PNG) + yineleme korumalı oynatma listesi (`playlistItems`), başarısız tek dil altyazısının yeni incelenmiş SRT ile onarımı ve kesinti/yedek sonrası ölçümün kalan dönemlerden sürdürülmesi eklendi.
+- `growth_studio.py` + `episode_promotion.py` + `promotion_production.py` + `personal_runtime.py` + `backup_archive.py`: Çapraz eser seri bağlantısı ve SHA-doğrulanmış seri öğrenmesi (`Performans Analisti` bağlamına bağlı), X ve Instagram canlı olay adaptörleri, YouTube Shorts özel yükleme yolu, eksik veriyi sıfır saymayan çoklu platform ölçümleri, onaylı topluluk yanıt taslakları (otomatik göndermez) ve harcamasız bütçe tavanlı reklam planı (yedek dönüşünde duraklatılır) eklendi.
+- `tablet/app/src/main/res/xml/network_security_config.xml` + `AndroidManifest.xml`: Açık HTTP yalnız `127.0.0.1` ve `localhost` ile sınırlandırıldı.
+
+**Üçlü tam CI doğrulaması (`61db57c6a212da8acdde2ecd7c2c627fe4681ef7`):**
+- [0.83 GEL-023 validation #45218519387](https://github.com/meczupsanat/meczup-atolye/actions/runs/45218519387): **610/610 Python testi ve 22/22 gerçek Chromium senaryosu başarılı** (dahili 2.5D `iframe` oynatıcı ve seri/ölçüm arayüzü dahil), gerçek 0.64 geçişi ve JS/Node/bellek kontrolleri geçti.
+- [Proje hafizasi ve Python regresyon #45218537319](https://github.com/meczupsanat/meczup-atolye/actions/runs/45218537319): **610/610 Python ve bellek/sır koruması başarılı.**
+- [0.83 imzasız Android APK derlemesi #45217160875](https://github.com/meczupsanat/meczup-atolye/actions/runs/45217160875) (`7afdb66`, `tablet/sunucu` ve `tablet/app` ağacı `61db57c` ile birebir aynı): Gradle 8.9 + Chaquopy 3.12 + `network_security_config.xml` + `zipalign` başarılı (`meczup-unsigned-build` çıktısı).
+- **Kalan kabul sınırı:** İmzalama, fiziksel MatePad/telefon kurulumu, canlı hesaplar ve gerçek eser yaratıcı kalitesi en son toplu oturumda sınanacak. Ticari kod yok.

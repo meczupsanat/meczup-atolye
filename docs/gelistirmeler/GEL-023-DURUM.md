@@ -5,55 +5,30 @@
 ## Son doğrulanan kaynak
 
 - Dal `feature/GEL-023-global-atolye-083`, [taslak PR #46](https://github.com/meczupsanat/meczup-atolye/pull/46); taban 0.82 dalı. `main` birleştirilmedi.
-- Geliştirme `0.83-test.1`, kod 83, `sanat.meczup.atolye`. Yeni Android derlemesi, APK, imza veya fiziksel cihaz kabulü henüz yok.
-- Kod kaynağı `8b436ed99117ffc6db4d269d628638c2c0aa2538`, Git ağacı `ac451aab03cca2026afdd1abf748120d55e9cc5a`.
-- [Tam CI (0.83 GEL-023 validation)](https://github.com/meczupsanat/meczup-atolye/actions/runs/45210383136) ve [PR Python/bellek kontrolü](https://github.com/meczupsanat/meczup-atolye/actions/runs/45210391253): **605/605 Python ve 22/22 gerçek Chromium tarayıcı senaryosu başarılı**. Gerçek 0.64 kaynaklı sentetik geçiş, JavaScript, proje belleği/kişisel kapsam ve Node bekleme kontrolleri geçti.
-- Sonraki yalnız belge commit’i yeni uygulama kodu sayılmaz; teknik doğrulama yukarıdaki kod SHA’sına bağlıdır.
+- Geliştirme `0.83-test.1`, kod 83, `sanat.meczup.atolye`. **İmzasız APK derlendi (not signed); imza ve fiziksel MatePad/telefon kabulü henüz yok.**
+- Doğrulanan kod kaynağı `61db57c6a212da8acdde2ecd7c2c627fe4681ef7`, Git ağacı `16136dd48eef7e47313e86bb64a48d6eebbf71f5`.
+- [Tam CI (0.83 GEL-023 validation #45218519387)](https://github.com/meczupsanat/meczup-atolye/actions/runs/45218519387) ve [PR Python/bellek kontrolü #45218537319](https://github.com/meczupsanat/meczup-atolye/actions/runs/45218537319): **610/610 Python ve 22/22 gerçek Chromium tarayıcı senaryosu başarılı**. Gerçek 0.64 kaynaklı sentetik geçiş, JavaScript, proje belleği/kişisel kapsam ve Node bekleme kontrolleri geçti.
+- [0.83 imzasız Android APK derlemesi #45217160875](https://github.com/meczupsanat/meczup-atolye/actions/runs/45217160875) (`7afdb66`, `tablet/sunucu` ve `tablet/app` ağacı `61db57c` ile birebir aynı): Gradle 8.9 + Chaquopy 3.12 + yeni `network_security_config.xml` + `zipalign` başarılı; `meczup-unsigned-build` çıktısı hazır (imzalanmadı).
 
-## 23 Kasım’da tamamlanan yeni adımlar
+## 23 Kasım’da tamamlanan tüm kod adımları
 
-1. **Çeviri kilit çakışmasının çözümü (`personal_runtime.py`):** Önceki koşuda (`45088506940`) `episode_translation_browser.cjs` içinde `400` hatasına yol açan yarış durumu giderildi; inceleme bekleyen boş işler artık arka plan kilit sahibi yazmadığı için eşzamanlı düzeltme önizlemesini engellemiyor. Regresyon testi eklendi.
-2. **Rues Orkestra disiplini (`orchestra_ops.py`):** 3 kademeli model seçimi (`ucuz/orta/güçlü`) + sınırlı Danışman (en çok 8 satır soru, 120 kelime yanıt, iş başına 2 / oturum başına 6), `E1–E3 × R1–R3` doğrulama matrisi, ücretsiz kaynaklarda %99 sert freni, üretici ≠ denetçi kuralıyla bağımsız JSON denetçi (`ONAY`/`DUZELT`, dört komşu kontrolü) ve 5 satırlık özet rapor eklendi.
-3. **Dürüst araştırmacı, trend radarı, uzmanlaşma ve FTS5 hafıza (`source_research.py`, `learning_loop.py`, `work_context.py`):** *"Kaynak ne diyor / Benim yorumum"* ayrımı, kaynaklı bulgular, çoklu kaynaktan trend ve proje önerisi sentezi (onay olmadan görev açmaz, para harcamaz), iş sonrası onaylı beceri gelişim adayları ve SQLite FTS5 karma hafıza araması eklendi.
-4. **Boyalı Kare + Cinecode 2.5D Sahne Motoru (`cinecode_studio.py`):** Gerçek 16-bit PCM WAV ritim ölçümü (`beat_grid`) ve söz hizalama, mevcut yağlı boya kareleri üzerinde sıfır video kredisiyle 2.5D kamera/ışık/atmosfer hareketi, tam üretim öncesi **2 kare tarz onayı**, MatePad WebView içinde çalışan deterministik `film.html`, Otopilot tarzı `.part` atomik FFmpeg MP4 (−14/−16 LUFS) ve 6 soruluk bağımsız görsel jüri eklendi.
-5. **Genel OAuth + Üretim MCP kapısı (`mcp_tools.py`, `backup_archive.py`):** OAuth PKCE (belirteçler yalnız bellekte, SQLite’a/yedeğe yazılmaz), resmî Suno MCP (`https://api.suno.com/mcp`) ve genel medya MCP şablonları (ileride Higgsfield vb. için hazır), oda/ajan kapsamı, açık `allow_production` izni, dönen medyanın esere otomatik sürümlü dosya olarak aktarımı ve yedek dönüşünde dış üretim izninin otomatik duraklatılması eklendi.
-6. **Sade arayüz ve gerçek tarayıcı doğrulaması (`episode-studio.js`, `personal-studio.js`, `orchestra_cinecode_browser.cjs`):** Mevcut bölüm düzenleyicisinde Orkestra, Trend Radarı ve 2.5D Sahne Motoru panelleri ile beceri gelişim / MCP şablon kontrolleri eklendi ve 22. gerçek tarayıcı senaryosuyla doğrulandı.
+1. **Çeviri kilit yarışı çözümü (`personal_runtime.py`):** Önceki koşudaki `awaiting_review` boş kilit çakışması çözüldü ve eşzamanlı regresyon testi eklendi.
+2. **Rues Orkestrası + Canlı %99 Fren Kancası (`orchestra_ops.py`, `model_usage.py`):** 3 kademeli model seçimi, sınırlı Danışman, `E1–E3 × R1–R3` doğrulama matrisi, bağımsız JSON denetçi, 5 satırlık özet rapor ve `model_usage.reserve()` içinde canlı Gemini çağrılarından hemen önce atomik çalışan %99 ücretsiz fren kancası eklendi.
+3. **Dürüst Araştırmacı, Trend Radarı, Uzmanlaşma ve FTS5 Hafıza (`source_research.py`, `learning_loop.py`, `work_context.py`):** *"Kaynak ne diyor / Benim yorumum"* ayrımı, çoklu kaynaktan onaylı trend/proje önerileri, iş sonrası onaylı beceri gelişim adayları ve SQLite FTS5 karma hafıza araması eklendi.
+4. **Boyalı Kare + Cinecode 2.5D + Flow Hibrit Motoru ve Dahili Oynatıcı (`cinecode_studio.py`, `web/episode-studio.js`):** 16-bit PCM WAV ritim ızgarası (`beat_grid`), mevcut yağlı boya kareleriyle 2.5D hareket, `update_scenes` ile sahne düzenleme ve **Flow MP4/WebM klip yuvası** (aynı atomik `.part` −14/−16 LUFS FFmpeg kurgusunda birleşir), zorunlu 2 kare tarz onayı, MatePad WebView içinde anında çalışan yalıtılmış `<iframe sandbox="allow-scripts">` 2.5D oynatıcı ve 6 soruluk bağımsız görsel jüri eklendi.
+5. **Genel OAuth + Üretim MCP Kapısı (`mcp_tools.py`, `backup_archive.py`):** OAuth PKCE (yalnız bellekte belirteç), resmî Suno MCP (`https://api.suno.com/mcp`) ve genel medya MCP şablonları (Higgsfield vb. için hazır), oda/ajan kapsamı, açık `allow_production` izni, dönen medyanın esere otomatik aktarımı ve yedek dönüşünde dış üretim izninin otomatik duraklatılması eklendi.
+6. **YouTube Yaşam Döngüsü Tamamlaması (`youtube_test.py`, `youtube_extras.py`):** Ön yüklemeli zamanlı yayın (`publishAt`), küçük resim (`<= 2 MB` JPEG/PNG), yineleme korumalı oynatma listesi/seri ekleme (`playlistItems`), başarısız/durmuş tek dil altyazısının yeni incelenmiş SRT ile onarımı ve kesinti/yedek sonrası ölçümün kalan dönemlerden sürdürülmesi eklendi.
+7. **Çapraz Eser Seri Öğrenmesi, Çoklu Platform Büyüme, Topluluk ve Reklam Koruması (`growth_studio.py`, `episode_promotion.py`, `promotion_production.py`):** Seri bağlantısı ve SHA-doğrulanmış çapraz bölüm öğrenmesi (`Performans Analisti` bağlamına bağlı), X ve Instagram canlı olay adaptörleri, YouTube Shorts özel yükleme yolu, eksik veriyi sıfır saymayan ve ülkeyi dil yerine koymayan çoklu platform ölçümleri, onaylı topluluk yanıt taslakları (otomatik göndermez) ve harcamasız bütçe tavanlı reklam planı (yedek dönüşünde duraklatılır) eklendi.
+8. **Android Ağ Güvenliği Sertleştirmesi (`network_security_config.xml`, `AndroidManifest.xml`):** Uygulama genelindeki açık HTTP kaldırılıp yalnız `127.0.0.1` ve `localhost` ile sınırlandırıldı; imzasız Android derlemesinde doğrulandı.
 
-## Kodlanan ve sınanan kişisel akış
+## Fiziksel cihaz, canlı hesap ve yaratıcı kabul (en son toplu aşama)
 
-| Parça | Asıl kaynak |
-| --- | --- |
-| Alt Meczup sohbeti, bağımsız çoklu pencere, seçili metin ve sade günlük masa | `web/chat-workspace.js`, mevcut sohbet dosyaları |
-| Yerel araç provası, sürümlü yaratıcı tercihler ve FTS5 destekli eser hafızası | `studio_preflight.py`, `project_center.py`, `work_context.py` |
-| Rues orkestra kademeleri, %99 ücretsiz limit freni, bağımsız JSON denetçi ve sınırlı danışman | `orchestra_ops.py`, `web/episode-studio.js` |
-| Dürüst araştırmacı, çoklu kaynak trend/proje önerileri ve onaylı beceri gelişimi | `source_research.py`, `learning_loop.py`, `web/personal-studio.js` |
-| Boyalı kare + Cinecode 2.5D sahne motoru, WAV ritim ızgarası, 2 kare onayı, HTML/MP4 ve 6 soruluk jüri | `cinecode_studio.py`, `web/episode-studio.js` |
-| Genel OAuth + üretim MCP kapısı (Suno / medya şablonları, oda kapsamı, otomatik medya aktarımı) | `mcp_tools.py`, `web/personal-studio.js` |
-| 2–12 dil, gerçek dosyalar, sözlük, türev bağımlılıkları ve incelenmiş ZIP | `episode_package.py` |
-| Gerçek JPEG/PCM örnekli sınırlı uzman model görüşü ve telefon kanıtı | `media_review.py`, `phone_deliveries.py` |
-| Mevcut oda işleriyle toplu hazırlık, uzun SRT/metin çevirisi ve tek atomik insan incelemesi | `episode_workflow.py`, `episode_translation.py`, `personal_runtime.py` |
-| Tam dosya/paket/hesap/metin/saat kararı; mevcut yayın yürütücüleri | `episode_release.py`, `social_posts.py` |
-| YouTube ayrı dil izleri, açık son görünürlük, aynı-video kurtarma ve 1/3/7 gün ölçümü | `youtube_languages.py`, `youtube_visibility.py`, `youtube_recovery.py`, `episode_feedback.py` |
-| Olay girdileri → özgün tanıtım metni + 720p altyazılı kesit → tek inceleme → yayın takvimi | `episode_promotion.py`, `promotion_production.py` |
-| Maliyet/durum, ağır medya sırası, tanı, temizlik ve gerçek boş hedefe yedek dönüşü | `episode_status.py`, `studio_diagnostics.py`, `backup_archive.py` |
-
-Otomatik testler ve tarayıcı senaryoları; gerçek model kalitesi, canlı hesap yetkisi (Suno/YouTube/Instagram/X/TikTok), Android imza/kurulum veya fiziksel MatePad/telefon kabulü yerine geçmez.
-
-## Kodlama bekleyenler
-
-1. `orchestra_ops` %99 ücretsiz frenini ve 3 kademeli model yönlendirmesini `model_usage.reserve()` / canlı Gemini çağrı yoluna isteğe bağlı otomatik kanca olarak bağlamak; `cinecodePane` içine indirmeden anında oynatılan yerel `iframe` önizleyici ve sahne bazlı Flow klip yuvası düzenleyicisi eklemek.
-2. YouTube tanıtım Shorts için otomatik çok dil/görünürlük yolu; YouTube dışı kamuya olay adaptörleri, yorum/topluluk akışı ve açık hesap/bütçe yetkili reklam adaptörleri.
-3. Diğer platform ölçümleri, eserler arası seri bağlantısı/öğrenmesi ve desteklenen gerçek izleyici dili verileri.
-4. YouTube ön yükleme/`publishAt`, küçük resim/seri/oynatma listesi; eksik/başarısız altyazının yeni dosyayla onarımı ve iptal/yedek sonrası ölçüm için yeni kapsamla sürdürme.
-5. Android tarafında `network_security_config.xml` ile yalnız yerel ağ/loopback HTTP kısıtı, bağımsız Android medya/OCR (FFmpeg/Whisper), uzun iş/cihaz uykusu toparlanması ve büyük dosyaların (`calisma.js`, `atolye.py`) modüler bölünmesi.
-
-## Dış erişim ve fiziksel kabul (en son toplu aşama)
-
-- Canlı Suno Pro MCP OAuth bağlantısı ve gerçek kredi/telif çıktısı; ileride istenirse Higgsfield veya benzeri üretim MCP’si.
-- TikTok doğrudan kamuya yayın için uygun denetlenmiş istemci/hesap erişimi; YouTube/Instagram/X canlı hesap doğrulamaları.
-- Gerçek Eşik yağlı boya kareleri + WAV ile 2.5D sahne motorunun yaratıcı kalite kabulü; gerçek Türkçe sesle Whisper ve özgün çeviri/kitap kalitesi.
-- 0.83 imzalı APK derlemesi, MatePad/telefon kurulumu, özel yedek geri yükleme ve cihaz uykusu/ağ kesintisi kabulü.
+Otomatik testler (610 Python, 22 Chromium ve imzasız APK derlemesi) aşağıdaki gerçek dünya kabullerinin yerine geçmez:
+- 0.83 APK’sının yerel özel anahtarla imzalanıp MatePad/telefona kurulması, özel yedekten geri yükleme ve cihaz uykusu/ağ kesintisi testi.
+- Canlı Suno Pro MCP OAuth bağlantısı (ve istenirse Higgsfield vb. üretim MCP’si), YouTube/Instagram/X/TikTok canlı hesap izinleri.
+- Gerçek Eşik yağlı boya kareleri + WAV ile 2.5D/Flow hibrit kurgunun yaratıcı değerlendirmesi; gerçek Türkçe sesle Whisper ve şiir/kitap/çeviri kalitesi.
+- İleride (0.83 kabulü sonrası) bağımsız Android FFmpeg/Whisper paketleme değerlendirmesi ve büyük dosyaların (`calisma.js`, `atolye.py`) modüler bölünmesi.
 
 ## Sıradaki tek adım
 
-Kullanıcı fiziksel testleri en sona bıraktığı için: ya kalan kod maddelerinden (1. sıradaki canlı model kancası + dahili 2.5D oynatıcı ve/veya 4. sıradaki YouTube `publishAt`/kapak/onarım) devam et, ya da kullanıcı hazır olduğunda 0.83 imzasız→imzalı tek APK adayını çıkarıp toplu MatePad/telefon kabul oturumuna geç. Tek kapsamlı aday ve en son toplu fiziksel kabul kararı korunur; ticari kod eklenmez.
+Kullanıcı fiziksel testleri en sona bıraktığı için: hazır olduğunda `45217160875` koşusundaki `Meczup_Atolye_0.83-test.1_aligned-unsigned.apk` çıktısını yerel imza anahtarıyla imzalayıp tek toplu MatePad/telefon ve gerçek eser kabul oturumunu yürüt. Kabul tamamlanmadan `main`e birleştirme yapılmaz; ticari kod eklenmez.

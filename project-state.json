@@ -20,12 +20,12 @@
       "stored_in_repository": false
     },
     "tests": {
-      "python": "605/605 PASS source 8b436ed99117ffc6db4d269d628638c2c0aa2538",
-      "browser": "22/22 Chromium PASS same source, including translation race fix, promotion production, orchestra 99% brake, trend radar pitch approval, and Cinecode 2.5D HTML preview",
-      "android_release": "not_built",
+      "python": "610/610 PASS source 61db57c6a212da8acdde2ecd7c2c627fe4681ef7",
+      "browser": "22/22 Chromium PASS same source, including inline sandboxed 2.5D player, growth series/metrics, translation race fix, promotion production, and orchestra 99% brake",
+      "android_release": "unsigned_built_not_signed https://github.com/meczupsanat/meczup-atolye/actions/runs/45217160875 (7afdb66, identical app/server tree)",
       "physical_and_creative": "not_run",
-      "source_validation": "https://github.com/meczupsanat/meczup-atolye/actions/runs/45210383136",
-      "pr_python_validation": "https://github.com/meczupsanat/meczup-atolye/actions/runs/45210391253",
+      "source_validation": "https://github.com/meczupsanat/meczup-atolye/actions/runs/45218519387",
+      "pr_python_validation": "https://github.com/meczupsanat/meczup-atolye/actions/runs/45218537319",
       "legacy_064_migration": "PASS actual 0.64 source and synthetic data, same source SHA and CI run"
     },
     "user_device_acceptance": {
@@ -33,7 +33,8 @@
       "full_functional_acceptance": false
     },
     "draft_pr": 46,
-    "last_verified_source_commit": "8b436ed99117ffc6db4d269d628638c2c0aa2538"
+    "last_verified_source_commit": "61db57c6a212da8acdde2ecd7c2c627fe4681ef7",
+    "unsigned_android_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/45217160875"
   },
   "pointers": {
     "vision": "docs/PROJE_PUSULASI.md",
@@ -96,7 +97,7 @@
     "global_multilingual_publication": "docs/gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md",
     "gel023_current_checkpoint": "docs/gelistirmeler/GEL-023-DURUM.md"
   },
-  "next_action": "8b436ed kaynağı tam CI'dan geçti (605/605 Python, 22/22 gerçek Chromium, 0.64 geçişi, JS/Node/bellek). Çeviri kilit yarışı düzeltildi; Rues orkestrası (%99 fren, bağımsız JSON denetçi, sınırlı danışman), dürüst araştırmacı ve trend radarı, onaylı beceri gelişimi, FTS5 hafıza, Boyalı Kare + Cinecode 2.5D sahne motoru (WAV ritim ızgarası, 2 kare tarz onayı, HTML/MP4, 6 soruluk jüri) ve genel OAuth/üretim MCP (Suno/medya şablonları) kodlandı. Sıradaki kişisel kod adımları: orkestra freninin canlı model_usage kancasına ve 2.5D dahili iframe oynatıcısına bağlanması, YouTube publishAt/kapak/onarım ve kalan platform/Android sertleştirmeleri. Fiziksel MatePad/telefon, canlı hesaplar, 0.83 APK derleme/imza ve yaratıcı kabul en son toplu oturumda yapılır. Ticari kod yok.",
+  "next_action": "61db57c kaynağı üçlü tam CI'dan geçti: 610/610 Python, 22/22 gerçek Chromium, 0.64 geçişi, JS/Node/bellek ve 0.83 imzasız Android APK derlemesi (#45217160875). Kalan tüm kişisel GEL-023 kod maddeleri ve ADR-021/022 önerileri kodlandı. Sıradaki adım: kullanıcı hazır olduğunda imzasız 0.83 APK çıktısını yerel anahtarla imzalayıp tek toplu MatePad/telefon, canlı hesap ve gerçek eser kabul oturumunu yürütmek. Kabul öncesi main merge yok; ticari kod yok.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,
