@@ -50,16 +50,38 @@ def glossary_terms(value, aliases=()):
     return words
 
 
-def rank(records, query, *, limit=18, aliases=()):
-    """Only lexical matches for a query; explicit empty-query listings stay intact."""
+def _fts_scores(db, records, query):
+    """Lightweight SQLite FTS5 BM25 boost over already-scoped memory records."""
+    tokens = [t for t in terms(query) if not t.startswith('@') and re.fullmatch(r'[a-z0-9_]{3,}', t)]
+    if not tokens or not records:
+        return {}
+    try:
+        db.execute("CREATE VIRTUAL TABLE IF NOT EXISTS temp.temp_memory_fts USING fts5(id UNINDEXED, body)")
+        db.execute("DELETE FROM temp.temp_memory_fts")
+        db.executemany(
+            "INSERT INTO temp.temp_memory_fts(id, body) VALUES (?,?)",
+            [(r['id'], folded(' '.join(str(r.get(k, '')) for k in ('note', 'title', 'message', 'answer')))) for r in records])
+        match_expr = ' OR '.join(f'"{t}"*' for t in tokens[:12])
+        rows = db.execute(
+            "SELECT id, bm25(temp_memory_fts) AS score FROM temp.temp_memory_fts WHERE temp_memory_fts MATCH ?",
+            (match_expr,)).fetchall()
+        return {row[0]: round(1.0 + max(0.0, -float(row[1])), 4) for row in rows}
+    except Exception:
+        return {}
+
+
+def rank(records, query, *, limit=18, aliases=(), fts_scores=None):
+    """Only lexical/FTS5 matches for a query; explicit empty-query listings stay intact."""
     words = glossary_terms(query,aliases)
+    fts = fts_scores or {}
     ranked = []
     for row in records:
         text = ' '.join(str(row.get(k, '')) for k in ('note', 'title', 'message', 'answer'))
         overlap = len(words & glossary_terms(text,aliases))
-        if str(query).strip() and not overlap:
+        fts_hit = fts.get(row.get('id', ''), 0.0)
+        if str(query).strip() and not overlap and not fts_hit:
             continue
-        ranked.append(((overlap, row.get('created', ''), row.get('id', '')), row))
+        ranked.append(((overlap, fts_hit, row.get('created', ''), row.get('id', '')), row))
     return [row for _, row in sorted(ranked, key=lambda pair: pair[0], reverse=True)[:limit]]
 
 
@@ -89,7 +111,8 @@ def memories(db, query, *, work='', room='', agent='', shared=False, limit=18):
         import episode_package
         contract=episode_package.plan(db,work)
         aliases=contract['glossary'] if contract else []
-    return rank(records, query, limit=limit, aliases=aliases)
+    fts_scores = _fts_scores(db, records, query) if str(query).strip() else {}
+    return rank(records, query, limit=limit, aliases=aliases, fts_scores=fts_scores)
 
 
 def skills(db, work, room, agent, query):
