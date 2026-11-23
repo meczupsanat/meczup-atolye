@@ -70,7 +70,7 @@ finally:stop.set();thread.join(2);fx.doCleanups()
   await batch.getByLabel('Listelenen bütün oda dosyalarını ve dil çıktılarını inceledim',{exact:true}).check();
   const accepted=page.waitForResponse(row=>row.url().endsWith('/api/bolum-hazirlik-islem')&&row.request().postDataJSON().action==='accept');
   await batch.getByRole('button',{name:'Bu teslimlere tek inceleme kararı ver',exact:true}).click();assert.equal((await accepted).status(),200);
-  await section.getByLabel('Bölümde düzenlenecek alan',{exact:true}).waitFor();
+  await page.waitForFunction(()=>document.querySelector('[data-episode] select')?.value==='');
   if(!await section.evaluate(node=>node.open))await section.locator(':scope > summary').click();
   await section.getByLabel('Bölümde düzenlenecek alan',{exact:true}).selectOption('campaign');await section.getByText('Ajan üretimi, kesit ve yayın',{exact:true}).click();
   const card=section.locator('[data-promotion-run="'+scope.tasks[0].body.request_id+'"]');await card.waitFor();await card.locator(':scope > summary').click();

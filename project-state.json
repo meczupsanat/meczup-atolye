@@ -32,7 +32,13 @@
       "full_functional_acceptance": false
     },
     "draft_pr": 46,
-    "last_verified_source_commit": "571e2e4a37197c6ec84316fa6cd512e4c8d04a38"
+    "last_verified_source_commit": "571e2e4a37197c6ec84316fa6cd512e4c8d04a38",
+    "pending_validation": {
+      "source": "6af24c68dfdbbef329e8befbb7fd9bae2f8dd70a",
+      "python": "593/593 PASS",
+      "browser": "20/21; real produced MP4 playback passed, start-to-review link was erased by status polling; fixed in next source",
+      "workflow": "https://github.com/meczupsanat/meczup-atolye/actions/runs/45087780072"
+    }
   },
   "pointers": {
     "vision": "docs/PROJE_PUSULASI.md",
