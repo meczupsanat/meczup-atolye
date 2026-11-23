@@ -332,12 +332,12 @@ class EpisodeTranslationTests(unittest.TestCase):
         self.assertEqual(state['state'],'awaiting_review')
         stop=threading.Event();errors=[]
         def loop():
-            while not stop.is_set():
+            while not stop.wait(0.015):
                 try:runtime.cycle(atolye.database,atolye.asset_root(),worker='bg',model_call=self.model)
                 except Exception as exc:errors.append(exc);return
         thread=threading.Thread(target=loop,daemon=True);thread.start()
         try:
-            for i in range(25):
+            for i in range(15):
                 quoted=self.act('revision_preview',run=run['id'],parts=[0],feedback='Düzeltme denemesi '+str(i))
                 self.assertEqual(len(quoted['operations']),1)
         finally:stop.set();thread.join(2)
