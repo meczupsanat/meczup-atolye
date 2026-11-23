@@ -213,6 +213,9 @@ def beat_grid(raw_wav, *, lyrics=(), start_ms=0, end_ms=None, beats_per_bar=4):
     }
 
 
+MAX_VIDEO_BYTES = 128 * 1024 * 1024
+
+
 def _validate_scenes(db, root, work, scenes):
     if not isinstance(scenes, list) or not 1 <= len(scenes) <= 40:
         raise ValueError('Storyboard için 1 ile 40 arasında sahne tanımla.')
@@ -221,8 +224,12 @@ def _validate_scenes(db, root, work, scenes):
     for idx, raw in enumerate(scenes):
         if not isinstance(raw, dict):
             raise ValueError('Her sahne nesne olmalı.')
+        source_kind = studio.field(raw, 'source_kind', 24, False) or 'painted_frame'
+        if source_kind not in ('painted_frame', 'flow_clip', 'generated_image'):
+            raise ValueError('Sahne kaynağı painted_frame, flow_clip veya generated_image olmalı.')
         asset_id = studio.field(raw, 'asset', 32)
-        rec = project_center.asset(db, root, work, asset_id, MAX_IMAGE_BYTES)
+        limit = MAX_VIDEO_BYTES if source_kind == 'flow_clip' else MAX_IMAGE_BYTES
+        rec = project_center.asset(db, root, work, asset_id, limit)
         duration_ms = raw.get('duration_ms', 4000)
         if type(duration_ms) is not int or not 1000 <= duration_ms <= 60000:
             raise ValueError('Sahne süresi 1000 ile 60000 ms arasında olmalı.')
@@ -235,9 +242,6 @@ def _validate_scenes(db, root, work, scenes):
         atmosphere = studio.field(raw, 'atmosphere', 24, False) or 'amber_lamp'
         if atmosphere not in ATMOSPHERES:
             raise ValueError('Atmosfer katmanı geçersiz.')
-        source_kind = studio.field(raw, 'source_kind', 24, False) or 'painted_frame'
-        if source_kind not in ('painted_frame', 'flow_clip', 'generated_image'):
-            raise ValueError('Sahne kaynağı painted_frame, flow_clip veya generated_image olmalı.')
         clean.append({
             'index': idx,
             'asset': rec['id'],
@@ -256,6 +260,29 @@ def _validate_scenes(db, root, work, scenes):
         })
         cursor_ms += duration_ms
     return clean
+
+
+def update_scenes(db, root, data):
+    """Edit scenes (camera, atmosphere, lyric, or Flow clip swap) and safely reset style-frame lock."""
+    work = studio.field(data, 'work', 32)
+    board = get_storyboard(db, work, studio.field(data, 'storyboard', 32))
+    scenes = _validate_scenes(db, root, work, data.get('scenes'))
+    if board['beat_grid'] and data.get('snap_to_bars') is True and board['beat_grid'].get('bars'):
+        bar_ms = max(1000, board['beat_grid']['bar_ms'])
+        cursor = 0
+        for scene in scenes:
+            bars_count = max(1, round(scene['duration_ms'] / bar_ms))
+            scene['duration_ms'] = bars_count * bar_ms
+            scene['start_ms'] = cursor
+            scene['end_ms'] = cursor + scene['duration_ms']
+            scene['bar_aligned'] = True
+            cursor = scene['end_ms']
+    db.execute('''UPDATE cinecode_storyboards
+        SET scenes=?,style_frames_approved=0,approved_frame_indices='[]',style_note='',
+            preview_html_asset='',rendered_mp4_asset='',version=version+1,updated=?
+        WHERE id=? AND work=?''',
+        (json.dumps(scenes, ensure_ascii=False), studio.stamp(), board['id'], work))
+    return get_storyboard(db, work, board['id'])
 
 
 def create_storyboard(db, root, data):
@@ -364,15 +391,20 @@ def build_film_html(db, root, work, storyboard_id, *, room='Kurgu', agent='Video
     dims = {'16:9': (1280, 720), '9:16': (720, 1280), '1:1': (1080, 1080)}[board['aspect']]
     embedded_scenes = []
     for scene in board['scenes']:
-        rec = project_center.asset(db, root, work, scene['asset'], MAX_IMAGE_BYTES)
+        limit = MAX_VIDEO_BYTES if scene.get('source_kind') == 'flow_clip' else MAX_IMAGE_BYTES
+        rec = project_center.asset(db, root, work, scene['asset'], limit)
         if rec['sha256'] != scene['asset_sha256']:
             raise ValueError('Sahne karesinin kaynak dosyası değişti; sahne planını yenile.')
-        raw = (root / rec['id']).read_bytes()
-        data_uri = f"data:{_mime_for_name(rec['name'])};base64,{base64.b64encode(raw).decode('ascii')}"
+        if scene.get('source_kind') == 'flow_clip':
+            data_uri = ''
+        else:
+            raw = (root / rec['id']).read_bytes()
+            data_uri = f"data:{_mime_for_name(rec['name'])};base64,{base64.b64encode(raw).decode('ascii')}"
         move = CAMERA_MOVES[scene['camera']]
         embedded_scenes.append({
             'start_ms': scene['start_ms'], 'end_ms': scene['end_ms'], 'duration_ms': scene['duration_ms'],
             'camera': move, 'transition': scene['transition'], 'atmosphere': scene['atmosphere'],
+            'source_kind': scene.get('source_kind', 'painted_frame'), 'asset_name': rec['name'],
             'lyric': scene['lyric'] if scene['show_caption'] else '', 'data_uri': data_uri,
         })
     total_ms = board['scenes'][-1]['end_ms']
@@ -402,17 +434,27 @@ button{{background:#c9963b;color:#0b0f1a;border:0;padding:8px 16px;font-weight:7
 <script>
 const FILM={payload_json};
 const canvas=document.getElementById('stage'),ctx=canvas.getContext('2d');
-const images=FILM.scenes.map(s=>{{const img=new Image();img.src=s.data_uri;return img;}});
+const images=FILM.scenes.map(s=>{{if(!s.data_uri)return null;const img=new Image();img.src=s.data_uri;return img;}});
 let playing=false,elapsed=0,last=0;
 function ease(t){{return t<0.5?2*t*t:1-Math.pow(-2*t+2,2)/2;}}
 function drawScene(s,img,t,alpha){{
- if(!img.complete||!img.naturalWidth)return;
- const p=ease(Math.max(0,Math.min(1,t)));
- const scale=s.camera.scale_from+(s.camera.scale_to-s.camera.scale_from)*p;
- const w=canvas.width*scale,h=canvas.height*scale;
- const ox=(canvas.width-w)/2+s.camera.dx*canvas.width*p;
- const oy=(canvas.height-h)/2+s.camera.dy*canvas.height*p;
- ctx.save();ctx.globalAlpha=alpha;ctx.drawImage(img,ox,oy,w,h);
+ ctx.save();ctx.globalAlpha=alpha;
+ if(s.source_kind==='flow_clip'||!img){{
+  ctx.fillStyle='#101829';ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.strokeStyle='#c9963b';ctx.lineWidth=3;ctx.strokeRect(24,24,canvas.width-48,canvas.height-48);
+  ctx.fillStyle='#f3e7c9';ctx.font=Math.round(canvas.height*0.045)+'px Georgia,serif';ctx.textAlign='center';
+  ctx.fillText('Flow Klibi Yuvası: '+s.asset_name,canvas.width/2,canvas.height*0.48,canvas.width*0.84);
+  ctx.fillStyle='#a8b5cf';ctx.font=Math.round(canvas.height*0.028)+'px Georgia,serif';
+  ctx.fillText('MP4 dışa aktarımında gerçek video klibi olarak birleştirilir ('+(s.duration_ms/1000).toFixed(1)+'s)',canvas.width/2,canvas.height*0.56,canvas.width*0.84);
+ }}else{{
+  if(!img.complete||!img.naturalWidth){{ctx.restore();return;}}
+  const p=ease(Math.max(0,Math.min(1,t)));
+  const scale=s.camera.scale_from+(s.camera.scale_to-s.camera.scale_from)*p;
+  const w=canvas.width*scale,h=canvas.height*scale;
+  const ox=(canvas.width-w)/2+s.camera.dx*canvas.width*p;
+  const oy=(canvas.height-h)/2+s.camera.dy*canvas.height*p;
+  ctx.drawImage(img,ox,oy,w,h);
+ }}
  if(s.atmosphere==='amber_lamp'){{
   const flicker=0.06+0.03*Math.sin(t*14.0);
   const g=ctx.createRadialGradient(canvas.width*0.78,canvas.height*0.32,20,canvas.width*0.78,canvas.height*0.32,canvas.width*0.6);
@@ -461,7 +503,7 @@ function tick(now){{
  last=now;requestAnimationFrame(tick);
 }}
 document.getElementById('toggle').onclick=()=>{{playing=!playing;last=performance.now();}};
-images[0].onload=()=>render(0);requestAnimationFrame(tick);
+if(images[0])images[0].onload=()=>render(0);else render(0);requestAnimationFrame(tick);
 </script>
 </body>
 </html>
@@ -496,30 +538,39 @@ def render_mp4(db, root, work, storyboard_id, *, room='Kurgu', agent='Video Kurg
         tmp_path = Path(tmp)
         clips = []
         for idx, scene in enumerate(board['scenes']):
-            rec = project_center.asset(db, root, work, scene['asset'], MAX_IMAGE_BYTES)
+            limit = MAX_VIDEO_BYTES if scene.get('source_kind') == 'flow_clip' else MAX_IMAGE_BYTES
+            rec = project_center.asset(db, root, work, scene['asset'], limit)
             if rec['sha256'] != scene['asset_sha256']:
                 raise ValueError('Sahne karesi değişti; planı yenileyin.')
             src = root / rec['id']
             secs = scene['duration_ms'] / 1000.0
-            total_frames = max(1, round(secs * fps))
-            cam = CAMERA_MOVES[scene['camera']]
-            # Smooth zoom and clamped pan drift bound to deterministic frame count.
-            z_expr = f"{cam['scale_from']:.3f}+({cam['scale_to'] - cam['scale_from']:.4f})*on/{total_frames}"
-            x_expr = f"max(0\\,min(iw-iw/zoom\\,iw/2-(iw/zoom/2)+({cam['dx']:.4f})*iw*on/{total_frames}))"
-            y_expr = f"max(0\\,min(ih-ih/zoom\\,ih/2-(ih/zoom/2)+({cam['dy']:.4f})*ih*on/{total_frames}))"
             part_clip = tmp_path / f'scene_{idx:02d}.mp4.part'
             final_clip = tmp_path / f'scene_{idx:02d}.mp4'
-            vf = (
-                f"scale={w*2}:{h*2}:force_original_aspect_ratio=increase,"
-                f"crop={w*2}:{h*2},"
-                f"zoompan=z='{z_expr}':d={total_frames}:x='{x_expr}':y='{y_expr}':s={w}x{h}:fps={fps},"
-                f"format=yuv420p"
-            )
-            tools.native([
-                'ffmpeg', '-y', '-loop', '1', '-i', str(src),
-                '-t', f'{secs:.3f}', '-vf', vf, '-c:v', 'libx264', '-preset', 'ultrafast',
-                '-pix_fmt', 'yuv420p', '-r', str(fps), '-f', 'mp4', str(part_clip)
-            ], timeout=120)
+            if scene.get('source_kind') == 'flow_clip':
+                vf = f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},fps={fps},format=yuv420p"
+                tools.native([
+                    'ffmpeg', '-y', '-i', str(src), '-t', f'{secs:.3f}', '-an',
+                    '-vf', vf, '-c:v', 'libx264', '-preset', 'ultrafast',
+                    '-pix_fmt', 'yuv420p', '-r', str(fps), '-f', 'mp4', str(part_clip)
+                ], timeout=120)
+            else:
+                total_frames = max(1, round(secs * fps))
+                cam = CAMERA_MOVES[scene['camera']]
+                # Smooth zoom and clamped pan drift bound to deterministic frame count.
+                z_expr = f"{cam['scale_from']:.3f}+({cam['scale_to'] - cam['scale_from']:.4f})*on/{total_frames}"
+                x_expr = f"max(0\\,min(iw-iw/zoom\\,iw/2-(iw/zoom/2)+({cam['dx']:.4f})*iw*on/{total_frames}))"
+                y_expr = f"max(0\\,min(ih-ih/zoom\\,ih/2-(ih/zoom/2)+({cam['dy']:.4f})*ih*on/{total_frames}))"
+                vf = (
+                    f"scale={w*2}:{h*2}:force_original_aspect_ratio=increase,"
+                    f"crop={w*2}:{h*2},"
+                    f"zoompan=z='{z_expr}':d={total_frames}:x='{x_expr}':y='{y_expr}':s={w}x{h}:fps={fps},"
+                    f"format=yuv420p"
+                )
+                tools.native([
+                    'ffmpeg', '-y', '-loop', '1', '-i', str(src),
+                    '-t', f'{secs:.3f}', '-vf', vf, '-c:v', 'libx264', '-preset', 'ultrafast',
+                    '-pix_fmt', 'yuv420p', '-r', str(fps), '-f', 'mp4', str(part_clip)
+                ], timeout=120)
             os.replace(part_clip, final_clip)
             clips.append(final_clip)
 

@@ -84,7 +84,8 @@ def record(db, identity, work, subject, purpose, model, state, micros, note=''):
 
 
 @contextmanager
-def reserve(database, work, subject, purpose, model, maximum, *, required_cap=None):
+def reserve(database, work, subject, purpose, model, maximum, *, required_cap=None, free_resource=None):
+    import math
     identity = studio.identifier()
     reason = ''
     with database() as db:
@@ -105,6 +106,16 @@ def reserve(database, work, subject, purpose, model, maximum, *, required_cap=No
                 reason = 'Tutarı belirsiz model kullanımı var. Yönetim’den sağlayıcı kaydını kontrol et.'
             elif maximum > cap - spent:
                 reason = 'Model bütçesi bu istek için yetersiz. Yönetim’den sınırı kontrol et.'
+        tracked = free_resource if free_resource is not None else ('gemini_free' if str(model or '').startswith('gemini-') else '')
+        if not reason and tracked and db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='orchestra_free_limits'").fetchone():
+            lim = db.execute('SELECT label, limit_units, used_units FROM orchestra_free_limits WHERE resource=?', (tracked,)).fetchone()
+            if lim:
+                ceiling = max(1, math.floor(lim['limit_units'] * 0.99))
+                if lim['used_units'] + 1 > ceiling:
+                    reason = f"{lim['label']} ücretsiz sınırının %99 tavanına ({ceiling}/{lim['limit_units']}) ulaşıldı; ücretliye taşmadan durduruldu."
+                else:
+                    db.execute('UPDATE orchestra_free_limits SET used_units=?, updated=? WHERE resource=?',
+                               (lim['used_units'] + 1, studio.stamp(), tracked))
         record(db, identity, work, subject, purpose, model,
                'Bütçe bekliyor' if reason else 'Çalışıyor', maximum, reason)
     if reason:
