@@ -28,7 +28,7 @@ Otomatik testler (619 Python, 22 Chromium ve imzasız APK derlemesi) aşağıdak
 - 0.83 APK’sının yerel özel anahtarla imzalanıp MatePad/telefona kurulması, özel yedekten geri yükleme ve cihaz uykusu/ağ kesintisi testi.
 - Canlı Suno Pro MCP OAuth bağlantısı (ve istenirse Higgsfield vb. üretim MCP’si), YouTube/Instagram/X/TikTok canlı hesap izinleri.
 - Gerçek Eşik yağlı boya kareleri + WAV ile 2.5D/Flow hibrit kurgunun yaratıcı değerlendirmesi; gerçek Türkçe sesle Whisper ve şiir/kitap/çeviri kalitesi.
-- İleride (0.83 kabulü sonrası) eski tarihsel PR/Issue temizliği, bağımsız Android FFmpeg/Whisper paketleme değerlendirmesi ve büyük dosyaların (`calisma.js`, `atolye.py`) modüler bölünmesi.
+- İleride (0.83 kabulü sonrası) eski tarihsel PR/Issue temizliği, bağımsız Android FFmpeg/Whisper paketleme değerlendirmesi, büyük dosyaların (`calisma.js`, `atolye.py`) modüler bölünmesi ve **PC/masaüstü sürümü için [`kodlaciz/yumurta-stili` esinli 3B Three.js + ölçülü stil motoru](../urun/ESIN_PC_VIDEO_YUMURTA_STILI_2026-11-23.md)** (tablet 0.83 mevcut hafif hâliyle korunur).
 
 ## Sıradaki tek adım
 
