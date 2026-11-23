@@ -196,6 +196,58 @@ class AntiHallucinationAndHandoffTests(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, proc.stderr + proc.stdout)
 
+    # --- RADAR_GOREVI structured opportunity fields & 7/3/1-day deadline alerts ---
+
+    def test_radar_opportunity_structured_fields_and_7_3_1_day_deduplicated_alerts(self):
+        import opportunities
+        import studio_automation
+        self.fx.api('/api/firsatlar', {
+            'action': 'save',
+            'title': 'MESAM 40. Yıl Beste Yarışması',
+            'url': 'https://yarisma.mesam.org.tr/sartname.pdf',
+            'due': '2026-11-30',
+            'checked': '2026-11-23',
+            'source_date': '2026-11-10',
+            'work': self.work,
+            'room': 'Müzisyen',
+            'reason': 'Söz ve müzik yarışması',
+            'proposed': 'AI yasağını kontrol et',
+            'signal_scope': 'Resmi şartname',
+            'priority': 'acil',
+            'ai_policy': 'Söz, melodi ve seslendirmede AI yasak',
+            'fee': '500 TL',
+            'publication_requirement': 'Daha önce yayımlanmamış',
+            'rights_review_status': 'Şartname incelenecek',
+            'eligibility_unknowns': 'Rumuz ve teslim belgeleri teyit edilmeli',
+        })
+        self.fx.api('/api/firsatlar', {
+            'action': 'save',
+            'title': 'Kemal Özer Şiir Ödülü',
+            'url': 'https://www.edebiyathaber.net/kemal-ozer-siir-odulu/',
+            'due': '2027-01-31',
+            'checked': '2026-11-23',
+            'priority': 'bekle',
+        })
+        listed = self.fx.api('/api/firsatlar')['items']
+        self.assertEqual(listed[0]['priority'], 'acil')
+        self.assertIn('AI yasak', listed[0]['ai_policy'])
+        self.assertEqual(listed[0]['fee'], '500 TL')
+
+        with atolye.database() as db:
+            db.execute("UPDATE studio_settings SET enabled=1 WHERE id=1")
+            alerts = opportunities.upcoming_alerts(db, '2026-11-23')
+            self.assertEqual(len(alerts), 1)
+            self.assertEqual(alerts[0]['days_left'], 7)
+
+        # Two consecutive cycles on day -7 must create exactly ONE deduplicated notice!
+        studio_automation.cycle(atolye.database, atolye.asset_root(), now='2026-11-23T09:00:00+03:00')
+        studio_automation.cycle(atolye.database, atolye.asset_root(), now='2026-11-23T10:00:00+03:00')
+        with atolye.database() as db:
+            notices = db.execute("SELECT title,body FROM studio_notices WHERE dedupe LIKE 'opp-due:%:7d'").fetchall()
+        self.assertEqual(len(notices), 1)
+        self.assertIn('7 gün kaldı', notices[0]['title'])
+        self.assertIn('AI yasak', notices[0]['body'])
+
 
 if __name__ == '__main__':
     unittest.main()

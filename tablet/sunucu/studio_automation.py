@@ -151,6 +151,13 @@ def cycle(database,root,now=None):
         date=datetime.fromisoformat(now);local=date.astimezone(timezone(timedelta(minutes=settings['offset_minutes'])))
         if settings['daily'] and local.hour>=8:enqueue(db,'summary:'+local.date().isoformat(),'daily_summary','',{},now)
         if settings['weekly'] and local.hour>=8:enqueue(db,'weekly:'+str(local.isocalendar()[:2]),'weekly_plan','',{},now)
+        for opp in opportunities.upcoming_alerts(db,local.date().isoformat()):
+            days_left=opp['days_left']
+            label='Son gün!' if days_left==0 else f'{days_left} gün kaldı'
+            enqueue(db,f"opp-due:{opp['id']}:{days_left}d",'deadline',opp['work'] or '',{
+                'title':f"Son başvuru ({label}): {opp['title'][:110]}",
+                'note':' · '.join(p for p in (f"Son tarih: {opp['due']}",opp['ai_policy'] and f"AI: {opp['ai_policy']}",opp['fee'] and f"Ücret: {opp['fee']}",opp['url']) if p),
+            },now)
         rows=studio.rows(db.execute("SELECT * FROM studio_jobs WHERE state='Kuyrukta' AND next_run<=? ORDER BY next_run LIMIT 10",(now,)))
         for job in rows:
             db.execute("UPDATE studio_jobs SET state='Çalışıyor',attempt=attempt+1 WHERE id=? AND state='Kuyrukta'",(job['id'],))

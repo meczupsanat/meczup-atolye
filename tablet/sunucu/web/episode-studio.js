@@ -20,7 +20,29 @@ function episodeStudio(work, hub, state, refresh, episodeStatus) {
   const editor=projectChoice([['plan','Kaynak ve dil planı'],['metadata','Başlık ve açıklama'],['subtitle','Altyazı dosyası'],
     ['social','Sosyal medya metni'],['translation','Çeviri metni'],['dub','Dublaj dosyası'],['cut','Platform kesiti'],
     ['thumbnail','Kapak'],['promotion','Tanıtım planı'],['campaign','Bölüm olaylarından organik hazırlık'],['glossary','Eser adı ve terim eşlemesi'],['translate','Uzun metin ve altyazı çevirisi'],['workflow','Odalar birlikte hazırlasın'],['review','Çıktıları incele'],['media','Gerçek kare ve sesle uzman incelemesi'],['package','Bölüm paketi'],['release','Bölümün yayın kararı'],['orchestra','Orkestra, model kademesi ve bağımsız denetim'],['trend_radar','Trend radarı ve proje önerileri'],['cinecode','Boyalı kare + 2.5D sahne ve 6 soruluk jüri'],['growth','Seri, çoklu platform ölçüm, topluluk ve reklam planı'],['diagnostics','Tanı ve geçici alan']],'Bir işlem seç');
-  section.append(studioField('Bölümde düzenlenecek alan',editor));
+  const jumpTo=target=>{editor.value=target;editor.dispatchEvent(new Event('change'));};
+  let nextTitle='Kaynak ve hedef dilleri belirle',nextDesc='Bölümün ana ses/video kaynağını ve yayın dillerini tek kez kaydet.',nextTarget='plan';
+  if(state.plan){
+    if(state.ready&&!(state.packages||[]).length){
+      nextTitle='Bölüm paketi oluşturmaya hazır';nextDesc='Tüm zorunlu çıktılar incelemeden geçti; tek yerel paket mühürleyebilirsin.';nextTarget='package';
+    }else if((state.packages||[]).length){
+      nextTitle='Yayın kararına veya YouTube eklerine geç';nextDesc='Mühürlü paket hazır; yayın takvimi, zamanlı yayın (publishAt) veya tanıtıma geçebilirsin.';nextTarget='release';
+    }else if((state.blockers||[]).length){
+      nextTitle='Odalarla eksikleri tamamla veya incele';nextDesc=state.blockers[0];nextTarget='workflow';
+    }else{
+      nextTitle='Çıktıları incele veya 2.5D sahne kur';nextDesc='Onay bekleyen çıktıları kontrol et ya da boyalı karelerle 2.5D sahne oluştur.';nextTarget='review';
+    }
+  }
+  const nextCard=element('div','','next-step-card');
+  const nextInfo=element('div','','next-step-copy');
+  nextInfo.append(element('small','Sıradaki tek adım','next-step-eyebrow'),element('strong',nextTitle),element('p',nextDesc));
+  const nextBtn=studioButton('Bu adıma geç',()=>jumpTo(nextTarget));nextBtn.className='primary';
+  nextCard.append(nextInfo,nextBtn);
+  const quickBar=element('div','','quick-pills');
+  for(const [k,lbl] of [['cinecode','2.5D Sahne'],['orchestra','Orkestra & DEVIR'],['growth','Büyüme & YouTube'],['trend_radar','Trend Radarı']]){
+    quickBar.append(studioButton(lbl,()=>jumpTo(k)));
+  }
+  section.append(nextCard,quickBar,studioField('Bölümde düzenlenecek alan',editor));
   const body=element('div');section.append(body);
   let mediaURLs=[];
   const clearMedia=()=>{for(const url of mediaURLs)URL.revokeObjectURL(url);mediaURLs=[];};

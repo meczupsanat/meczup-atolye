@@ -106,13 +106,17 @@ public final class TabletActivity extends ComponentActivity {
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
+        float dp = getResources().getDisplayMetrics().density;
+        int pad = Math.round(20 * dp);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Color.rgb(17, 25, 34));
-        getWindow().setStatusBarColor(Color.rgb(17, 25, 34));
-        getWindow().setNavigationBarColor(Color.rgb(17, 25, 34));
+        root.setBackgroundColor(Color.rgb(16, 24, 33));
+        getWindow().setStatusBarColor(Color.rgb(16, 24, 33));
+        getWindow().setNavigationBarColor(Color.rgb(16, 24, 33));
         status = new TextView(this);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        status.setTextSize(15f);
+        status.setPadding(pad, Math.round(18 * dp), pad, Math.round(12 * dp));
         start = new Button(this);
         start.setText("Atölye’yi başlat");
         start.setOnClickListener(view -> {
@@ -168,18 +172,33 @@ public final class TabletActivity extends ComponentActivity {
                 return true;
             }
         });
-        for (Button control : new Button[]{start, importButton}) {
-            control.setAllCaps(false);
-            control.setTextColor(Color.rgb(244, 239, 229));
-            control.setBackgroundTintList(ColorStateList.valueOf(Color.rgb(38, 52, 65)));
-        }
+        android.graphics.drawable.GradientDrawable primaryBg = new android.graphics.drawable.GradientDrawable();
+        primaryBg.setColor(Color.rgb(232, 186, 118));
+        primaryBg.setCornerRadius(12 * dp);
+        primaryBg.setStroke(Math.max(1, Math.round(dp)), Color.rgb(246, 220, 176));
+        start.setAllCaps(false);
+        start.setTextColor(Color.rgb(36, 23, 12));
+        start.setBackground(primaryBg);
+        start.setPadding(pad, Math.round(12 * dp), pad, Math.round(12 * dp));
+
+        android.graphics.drawable.GradientDrawable secondaryBg = new android.graphics.drawable.GradientDrawable();
+        secondaryBg.setColor(Color.rgb(36, 50, 63));
+        secondaryBg.setCornerRadius(12 * dp);
+        secondaryBg.setStroke(Math.max(1, Math.round(dp)), Color.rgb(92, 112, 128));
+        importButton.setAllCaps(false);
+        importButton.setTextColor(Color.rgb(244, 239, 229));
+        importButton.setBackground(secondaryBg);
+        importButton.setPadding(pad, Math.round(12 * dp), pad, Math.round(12 * dp));
+
         status.setTextColor(Color.rgb(244, 239, 229));
+        LinearLayout.LayoutParams btnParams = new LinearLayout.LayoutParams(-1, -2);
+        btnParams.setMargins(pad, Math.round(6 * dp), pad, Math.round(6 * dp));
         root.addView(status);
-        root.addView(start);
-        root.addView(importButton);
+        root.addView(start, btnParams);
+        root.addView(importButton, btnParams);
         root.addView(panel, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
-        showWaiting("Atölye sunucusu hazır olduğunda çalışma ekranı açılır.");
+        showWaiting("Meczup Atölye · Sunucu hazır olduğunda çalışma ekranı açılır.");
     }
 
     @Override

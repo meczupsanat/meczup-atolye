@@ -33,8 +33,9 @@ finally:fx.doCleanups()
   await page.locator('#open-works').click();await page.getByRole('button',{name:'Eşik',exact:true}).click();
   const section=page.locator('[data-episode]');await section.locator(':scope > summary').click();
 
-  // 1. Orchestra 99% free-tier limit UI + one-click DEVIR handoff
-  await section.getByLabel('Bölümde düzenlenecek alan',{exact:true}).selectOption('orchestra');
+  // 1. Smart Next Step card + Quick-jump pill -> Orchestra 99% free-tier limit UI + one-click DEVIR handoff
+  await section.locator('.next-step-card').waitFor();
+  await section.locator('.quick-pills').getByRole('button',{name:'Orkestra & DEVIR',exact:true}).click();
   await section.getByText('Ücretsiz kaynak %99 freni',{exact:true}).click();
   await section.getByLabel('Kaynak kimliği',{exact:true}).fill('gemini_free');
   await section.getByLabel('Kaynak adı',{exact:true}).fill('Gemini Ücretsiz');

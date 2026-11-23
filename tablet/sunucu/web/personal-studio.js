@@ -464,6 +464,35 @@ async function showMcpTools(work){
     for(const x of boxes)chosen.append(studioField(x.tool.name+' ('+(x.tool._mode||'read_only')+') · '+(x.tool.description||''),x.box));
     chosen.append(studioButton('Seçtiklerimi izin listesine kaydet',async()=>{await api('/api/mcp-araclari',{...args,tools:boxes.filter(x=>x.box.checked).map(x=>x.tool.name)});key.value='';await showMcpTools(work);}));
   });discover.form.append(studioField('Sunucu adı',name),studioField('Açık HTTPS araç adresi',url),studioField('Kimlik doğrulama',authMode),studioField('Bağlı oda (isteğe bağlı)',roomScope),studioField('Üretim araçlarına izin ver (Suno / görsel / video)',allowProd),studioField('Hak / kredi notu',rights),studioField('API anahtarı (gerekiyorsa, yalnız bu oturumda)',key),discover.action);add.append(discover.form,chosen);panel.append(add);
+
+  const oauthBox=element('details');oauthBox.append(element('summary','OAuth PKCE ile bağlan (Suno MCP / Higgsfield vb.)'));
+  const oauthServer=studioSelect([['','Yeni veya seçili sunucu'],...data.items.map(s=>[s.id,s.name+' ('+s.id+')'])]);
+  const authUrl=studioControl('input',{type:'url',required:true,placeholder:'https://api.suno.com/oauth/authorize'});
+  const tokenUrl=studioControl('input',{type:'url',required:true,placeholder:'https://api.suno.com/oauth/token'});
+  const clientId=studioControl('input',{required:true,maxLength:160,placeholder:'MCP istemci kimliği (client_id)'});
+  const redirectUri=studioControl('input',{required:true,maxLength:300,value:'http://127.0.0.1:8765/oauth/callback'});
+  const scope=studioControl('input',{maxLength:200,value:'mcp'});
+  const oauthResult=element('section');
+  const oauthStart=studioForm('OAuth PKCE bağlantısı oluştur',async()=>{
+    const started=await api('/api/mcp-araclari',{action:'oauth_start',server:oauthServer.value,authorize_url:authUrl.value,token_url:tokenUrl.value,client_id:clientId.value,redirect_uri:redirectUri.value,scope:scope.value});
+    const codeInput=studioControl('input',{required:true,maxLength:512,placeholder:'Tarayıcıdan dönen yetki kodu (code)'});
+    const finishForm=studioForm('OAuth girişini tamamla',async()=>{
+      const done=await api('/api/mcp-araclari',{action:'oauth_finish',state:started.state,code:codeInput.value});
+      notify('MCP OAuth bağlantısı tamamlandı ('+done.server+'); belirteç yalnız bellekte tutulur.');
+      await showMcpTools(work);
+    });
+    finishForm.form.append(studioField('Dönen yetki kodu (code)',codeInput),finishForm.action);
+    oauthResult.replaceChildren(
+      element('p',started.notice),
+      studioLink('Yetkilendirme sayfasını aç (PKCE)',started.authorize_url),
+      element('small','Oturum durumu (state): '+started.state),
+      finishForm.form
+    );
+  });
+  oauthStart.form.append(studioField('Bağlanacak MCP sunucusu',oauthServer),studioField('Yetkilendirme adresi (authorize_url)',authUrl),
+    studioField('Belirteç adresi (token_url)',tokenUrl),studioField('İstemci kimliği (client_id)',clientId),
+    studioField('Dönüş adresi (redirect_uri)',redirectUri),studioField('İzin kapsamı (scope)',scope),oauthStart.action);
+  oauthBox.append(oauthStart.form,oauthResult);panel.append(oauthBox);
 }
 async function showPaperAccount(work){
   const panel=studioSection('Sanal portföy');const data=await api(queryPath('/api/sanal-broker',{work:work.id}));panel.append(element('p','Bu ekran gerçek emir göndermez. Kaynak fiyatıyla sanal bakiye ve pozisyon kaydı tutar.'));

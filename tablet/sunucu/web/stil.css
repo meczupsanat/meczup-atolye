@@ -1261,6 +1261,91 @@ body:not(.phone) #desk-bottom {
   box-shadow: inset -1px 0 0 rgba(255, 244, 224, .04);
 }
 
+@keyframes atelier-pulse {
+  0%, 100% { box-shadow: inset 0 1px 1px rgba(255, 246, 226, .45), inset 0 -3px 6px rgba(38, 22, 8, .55), 0 0 0 0 rgba(237, 196, 134, .34), 0 8px 18px rgba(0, 0, 0, .52); }
+  50% { box-shadow: inset 0 1px 1px rgba(255, 246, 226, .52), inset 0 -3px 6px rgba(38, 22, 8, .55), 0 0 0 8px rgba(237, 196, 134, 0), 0 12px 24px rgba(237, 196, 134, .28); }
+}
+.graph-node.is-active .graph-icon {
+  animation: atelier-pulse 2.6s ease-in-out infinite;
+}
+
+.next-step-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+  margin: .65rem 0 .45rem;
+  padding: .75rem .9rem;
+  border-radius: 14px;
+  border: 1px solid rgba(237, 196, 134, .44);
+  border-left: 3px solid var(--gold);
+  background: linear-gradient(135deg, rgba(237, 196, 134, .13) 0%, rgba(24, 36, 48, .92) 65%, rgba(16, 24, 33, .96) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 246, 226, .16), 0 8px 22px rgba(4, 9, 16, .36);
+}
+.next-step-copy {
+  display: grid;
+  gap: .18rem;
+  min-width: 0;
+  flex: 1 1 12rem;
+}
+.next-step-eyebrow {
+  text-transform: uppercase;
+  letter-spacing: .09em;
+  font-size: .72rem;
+  color: var(--gold);
+}
+.next-step-copy strong {
+  font-size: .96rem;
+  color: #fff3de;
+}
+.next-step-copy p {
+  margin: 0;
+  font-size: .84rem;
+  color: var(--muted);
+}
+
+.quick-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+  margin: .2rem 0 .65rem;
+}
+.quick-pills button {
+  min-height: 36px !important;
+  padding: .3rem .72rem !important;
+  border-radius: 99px !important;
+  font-size: .82rem;
+}
+
+.priority-badge {
+  display: inline-block;
+  margin-left: .45rem;
+  padding: .12rem .55rem;
+  border-radius: 99px;
+  font-size: .74rem;
+  font-weight: 650;
+  vertical-align: middle;
+  border: 1px solid rgba(116, 137, 152, .45);
+  background: rgba(34, 48, 60, .9);
+  color: #dce5eb;
+}
+.priority-badge.is-acil {
+  border-color: rgba(243, 184, 108, .75);
+  background: rgba(120, 68, 22, .48);
+  color: #ffe2b3;
+}
+.priority-badge.is-incelemeye_deger {
+  border-color: rgba(167, 209, 188, .62);
+  background: rgba(30, 64, 52, .48);
+  color: #cdecd9;
+}
+
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: rgba(11, 18, 25, .6); }
+::-webkit-scrollbar-thumb { background: rgba(96, 118, 134, .45); border-radius: 99px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(237, 196, 134, .48); }
+
 @media (prefers-reduced-motion: reduce) {
   .primary, .actions > button:first-child, .quiet, .tabs button, .actions button, .room-switches button,
   .studio-panel button, .graph-icon, .graph-signature, .panel, .task, .studio-record,
@@ -1270,5 +1355,8 @@ body:not(.phone) #desk-bottom {
   .primary:hover, .primary:active, .quiet:hover, .quiet:active, .studio-panel button:hover,
   .studio-panel button:active, .graph-node:hover .graph-icon, .graph-hub:hover .graph-signature {
     transform: none !important;
+  }
+  .graph-node.is-active .graph-icon {
+    animation: none !important;
   }
 }

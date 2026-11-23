@@ -1532,24 +1532,44 @@ async function showOpportunities() {
   const reason = studioControl('textarea', {required:true, maxLength:700, rows:2});
   const proposed = studioControl('textarea', {required:true, maxLength:700, rows:2});
   const scope = studioControl('textarea', {required:true, maxLength:500, rows:2});
+  const priority = studioSelect([['','Öncelik belirtilmedi'],['acil','Acil'],['incelemeye_deger','İncelemeye değer'],['bekle','Bekle']]);
+  const aiPolicy = studioControl('input', {maxLength:300, placeholder:'Örn. AI kullanımı yasak / özgün katkı şartı'});
+  const fee = studioControl('input', {maxLength:120, placeholder:'Örn. Ücretsiz / 500 TL'});
+  const pubReq = studioControl('input', {maxLength:240, placeholder:'Örn. Daha önce yayımlanmamış eser'});
+  const rightsStatus = studioControl('input', {maxLength:240, placeholder:'Örn. Şartnameden teyit edilecek'});
+  const unknowns = studioControl('textarea', {maxLength:400, rows:2, placeholder:'Teyit gereken bilinmeyen koşullar'});
   const save = studioForm('Fırsatı kaydet', async () => {
     await api('/api/firsatlar', {action:'save', title:title.value, url:url.value,
       due:due.value, checked:checked.value, note:note.value, source_date:sourceDate.value,
-      work:work.value, room:room.value, reason:reason.value, proposed:proposed.value, signal_scope:scope.value});
+      work:work.value, room:room.value, reason:reason.value, proposed:proposed.value, signal_scope:scope.value,
+      priority:priority.value, ai_policy:aiPolicy.value, fee:fee.value,
+      publication_requirement:pubReq.value, rights_review_status:rightsStatus.value, eligibility_unknowns:unknowns.value});
     await showOpportunities();
   });
+  const radarExtra = companyDetails('Yarışma / çağrı koşulları (öncelik, AI, ücret, telif — isteğe bağlı)');
+  radarExtra.append(
+    studioField('Öncelik', priority), studioField('AI kullanım koşulu', aiPolicy),
+    studioField('Katılım ücreti', fee), studioField('Yayımlanmışlık koşulu', pubReq),
+    studioField('Telif / kullanım maddesi durumu', rightsStatus), studioField('Teyit gereken bilinmeyenler', unknowns)
+  );
   save.form.append(studioField('Başlık', title), studioField('Kaynak adresi', url), studioField('Son başvuru', due),
     studioField('Kaynak / olay tarihi', sourceDate), studioField('İlgili eser', work), studioField('Sorumlu oda', room),
     studioField('Meczup’a uygunluk gerekçesi', reason), studioField('Önerilen iş', proposed),
     studioField('Sinyalin kapsamı ve erişim sınırı', scope),
-    studioField('Kaynağı kontrol ettiğin tarih', checked), studioField('Başvuru koşulları ve not', note), save.action);
+    studioField('Kaynağı kontrol ettiğin tarih', checked), studioField('Başvuru koşulları ve not', note), radarExtra, save.action);
   const create = companyDetails('Fırsat ekle veya güncelle');
   create.append(save.form);
   panel.append(create);
   if (!items.length) panel.append(element('p', 'Kayıtlı fırsat yok.'));
+  const priorityLabels = {acil:'Acil', incelemeye_deger:'İncelemeye değer', bekle:'Bekle'};
   for (const entry of items) {
     const card = element('article', '', 'studio-record');
-    card.append(studioLink(entry.title, entry.url),
+    const head = element('div');
+    head.append(studioLink(entry.title, entry.url));
+    if (entry.priority && priorityLabels[entry.priority]) {
+      head.append(element('span', priorityLabels[entry.priority], 'priority-badge is-' + entry.priority));
+    }
+    card.append(head,
       element('p', [entry.due && 'Son başvuru ' + entry.due, 'Kontrol ' + entry.checked,
         entry.archived && 'Arşivde'].filter(Boolean).join(' · ')), element('p', entry.note),
       element('p', 'Kaynak tarihi · ' + (entry.source_date || 'Belirtilmedi')),
@@ -1557,11 +1577,22 @@ async function showOpportunities() {
       element('p', 'Uygunluk · ' + (entry.reason || 'Belirtilmedi')),
       element('p', 'Öneri · ' + (entry.proposed || 'Belirtilmedi')),
       element('p', 'Sinyal kapsamı · ' + (entry.signal_scope || 'Belirtilmedi')));
+    const extraBits = [
+      entry.ai_policy && 'AI: ' + entry.ai_policy,
+      entry.fee && 'Ücret: ' + entry.fee,
+      entry.publication_requirement && 'Yayın şartı: ' + entry.publication_requirement,
+      entry.rights_review_status && 'Telif: ' + entry.rights_review_status,
+      entry.eligibility_unknowns && 'Teyit: ' + entry.eligibility_unknowns
+    ].filter(Boolean);
+    if (extraBits.length) card.append(element('p', extraBits.join(' · ')));
     const edit = studioButton('Kartı düzenle', () => {
       title.value = entry.title; url.value = entry.url; due.value = entry.due; checked.value = entry.checked;
       note.value = entry.note; sourceDate.value = entry.source_date; work.value = entry.work;
       room.value = entry.room || 'marketing'; reason.value = entry.reason; proposed.value = entry.proposed;
-      scope.value = entry.signal_scope; create.open = true; title.focus();
+      scope.value = entry.signal_scope; priority.value = entry.priority || ''; aiPolicy.value = entry.ai_policy || '';
+      fee.value = entry.fee || ''; pubReq.value = entry.publication_requirement || '';
+      rightsStatus.value = entry.rights_review_status || ''; unknowns.value = entry.eligibility_unknowns || '';
+      create.open = true; title.focus();
     });
     card.append(edit);
     if (!entry.archived) card.append(studioButton('Görev aç', async () => {
@@ -1977,6 +2008,18 @@ const workflowTemplates = [
     ['Tasarı', 'Araştırmacı', 'Kaynak dosyası', 'Sanatçı ve eseri için doğrulanabilir kaynaklar, tarih ve kaynak kesitlerini derle.', 'İddiaların kaynak ve erişim tarihi kayıtlı.'],
     ['Redaktör', 'Editör', 'Anlatım metni', 'Devralınan kaynaklarla anlatım metnini hazırla. Olgu, alıntı ve yorumu ayır.', 'Alıntılar kaynak kesitleriyle eşleşiyor.'],
     ['Kurgu', 'Video Kurgucusu', 'Görsel anlatım', 'Onaylı metin üzerinden sahne planı, ses bölümleri ve altyazı hazırla.', 'Metin sürümü ve sahne-ses eşleşmesi belli.']
+  ]},
+  {name:'Meczup Kitabı · Şiir, Redaksiyon ve Baskı Provası', steps:[
+    ['Redaktör', 'Editör', 'Bölüm ve yapı incelemesi', 'Mühürlü aslı değiştirmeden çalışma kopyasında şiir sırasını, anlatı akışını ve bölüm geçişlerini değerlendir.', 'Mühürlü asıl korundu; yapısal öneriler ayrı notta.'],
+    ['Redaktör', 'Redaktör', 'Dil ve imla kontrolü', 'Türkçe harf, dize kırımı, italik ve noktalama tutarlılığını yazarın ses ritmini bozmadan incele.', 'Yazım düzeltmeleri ile şiirsel tercihler ayrıldı.'],
+    ['Redaktör', 'Mizanpajcı', 'A5 baskı provası', 'Onaylı metin sürümünden okunabilir DOCX/A5 baskı provası ve iç kenar boşluğu kontrolünü hazırla.', 'Satır kırımları ve Türkçe karakterler doğrulandı.'],
+    ['Redaktör', 'Kitap Yayıncısı', 'Künye ve teslim listesi', 'Son prova, kapak, künye ve dağıtım hazırlığını tek kontrol listesinde topla.', 'Onaylı sürüm özeti ve teslim kalemleri tam.']
+  ]},
+  {name:'Ses ve Yankı · Tam Bölüm (Güfte → 2.5D Klip → Çok Dilli Yayın)', steps:[
+    ['Redaktör', 'Şair', 'Güfte ve ritim kilidi', 'Eserin son onaylı güftesini, dize ritmini ve çeviri için özel terim listesini sabitle.', 'Onaylı güfte sürümü ve terim sözlüğü kayıtlı.'],
+    ['Müzisyen', 'Müzisyen', 'Vokal ve ses master hazırlığı', 'Sıcak, doğal, orta bölge vokal tercihiyle düzenleme notlarını ve onaylı WAV master dosyasını bağla.', 'Onaylı WAV özeti ve süre doğrulandı.'],
+    ['Kurgu', 'Video Kurgucusu', '2.5D boyalı sahne ve altyazı', 'Mevcut boyalı kareler veya Flow klipleriyle 2 kare ön onaylı 2.5D kurguyu ve çok dilli SRT dosyalarını hazırla.', '2 kare onayı, -14 LUFS ses dengesi ve 6 soruluk jüri tamam.'],
+    ['social', 'Sosyal Medya Yayıncısı', 'Çok dilli yayın ve ölçüm', 'Mühürlü paketten YouTube (özel/publishAt + SRT + kapak), kısa kesit ve 1/3/7 gün ölçüm planını onaya sun.', 'Paket kimliği, dil izleri ve yayın kapsamı teyitli.']
   ]}
 ];
 
