@@ -415,6 +415,152 @@ def brief_report(*, happened, next_step, option_a='', option_b='', recommendatio
     return {'lines': lines[:5], 'text': '\n'.join(lines[:5])}
 
 
+_CHEAP_KEYWORDS = (
+    'özet', 'ozet', 'sınıfla', 'sinifla', 'biçim', 'bicim', 'liste', 'yazım', 'yazim',
+    'imla', 'etiket', 'tara', 'tarama', 'kısalt', 'kisalt', 'format', 'başlık listesi',
+)
+_STRONG_KEYWORDS = (
+    'güvenlik', 'guvenlik', 'para', 'bütçe', 'butce', 'harcama', 'yetki', 'silme', 'veri kaybı',
+    'görsel yön', 'gorsel yon', 'sanat yön', 'sanat yon', 'sahne süreklili', 'klip yönetmen',
+    'yayın onayı', 'canlı yayın', 'finans', 'sözleşme', 'telif',
+)
+
+
+def recommend_for_prompt(db, text, *, risk='R2', environment='E1'):
+    """Recommend the most economical sufficient model tier from a user prompt/brief."""
+    raw = str(text or '').strip()
+    lower = raw.casefold()
+    if any(token in lower for token in _STRONG_KEYWORDS):
+        task_kind = 'guvenlik_denetimi' if any(k in lower for k in ('güvenlik', 'guvenlik', 'para', 'bütçe', 'yetki', 'silme', 'veri kaybı', 'finans')) else 'gorsel_yon'
+        reason = 'Görsel sanat yönü, yetki, bütçe veya veri güvenliği riski içerdiği için Güçlü kademe önerildi.'
+    elif raw and len(raw) <= 280 and any(token in lower for token in _CHEAP_KEYWORDS):
+        task_kind = 'ozet'
+        reason = 'Kısa özet, sınıflama veya mekanik biçimlendirme işi olduğu için en ekonomik kademe önerildi.'
+    else:
+        task_kind = 'uretim'
+        reason = 'Standart üretim, araştırma, metin veya kurgu planı için Orta (varsayılan) kademe önerildi.'
+    route = route_model(task_kind, risk=risk, environment=environment)
+    limits = list_free_limits(db) if db is not None else []
+    free_gate = next((item for item in limits if item['resource'] == 'gemini_free'), None)
+    return {
+        **route,
+        'reason': reason,
+        'free_gate': free_gate,
+    }
+
+
+def handoff_brief(db, work=''):
+    """Generate an honest, concise DEVIR handoff package strictly from real DB records."""
+    scope_work = None
+    if work:
+        scope_work = dict(studio.work_row(db, work))
+    params = (work,) if work else ()
+    work_filter = ' AND work=?' if work else ''
+
+    active_tasks = [
+        dict(r) for r in db.execute(
+            f"SELECT id,title,state,assigned_role,work FROM tasks WHERE state IN ('Kuyrukta','Çalışıyor','Onay bekliyor'){work_filter} ORDER BY created DESC LIMIT 12",
+            params,
+        )
+    ]
+    open_jobs = [
+        dict(r) for r in db.execute(
+            f"SELECT id,work,room,agent,title,state FROM company_jobs WHERE state IN ('Açık','Çalışıyor'){work_filter} ORDER BY created DESC LIMIT 12",
+            params,
+        )
+    ]
+    runs_query = (
+        "SELECT id,work,goal,state,error,created FROM personal_runs "
+        "WHERE state IN ('running','queued','awaiting_review','awaiting_revision','blocked')"
+        + work_filter + " ORDER BY created DESC LIMIT 12"
+    )
+    active_runs = [dict(r) for r in db.execute(runs_query, params)]
+    open_blockers = [
+        {
+            'id': r['id'], 'work': r['work'], 'job': r['job'], 'round': r['round'],
+            'reviewer': r['reviewer'], 'engeller': json.loads(r['blockers']),
+        }
+        for r in db.execute(
+            f"SELECT id,work,job,round,reviewer,blockers FROM orchestra_reviews WHERE verdict='DUZELT'{work_filter} ORDER BY created DESC LIMIT 8",
+            params,
+        )
+    ]
+    decisions = [
+        dict(r) for r in db.execute(
+            "SELECT m.id,m.work,m.room,m.agent,m.note FROM memory m "
+            "WHERE m.kind='Karar' AND NOT EXISTS (SELECT 1 FROM memory newer WHERE newer.supersedes=m.id)"
+            + (' AND m.work=?' if work else '') + " ORDER BY m.created DESC LIMIT 6",
+            params,
+        )
+    ]
+    lessons = [
+        dict(r) for r in db.execute(
+            "SELECT id,work,room,agent,subject,kind,note FROM work_lessons WHERE 1=1"
+            + work_filter + " ORDER BY created DESC LIMIT 5",
+            params,
+        )
+    ]
+    free_limits = list_free_limits(db)
+
+    if open_blockers:
+        next_step = f"{len(open_blockers)} bağımsız denetçi engelini kapatıp yeni sürüm incelemesi yap."
+    elif any(r['state'] == 'awaiting_review' for r in active_runs):
+        next_step = 'İnceleme bekleyen otonom teslimleri toplu karar kutusundan gözden geçir.'
+    elif any(t['state'] == 'Onay bekliyor' for t in active_tasks):
+        next_step = 'Onay bekleyen Meczup görevlerini incele veya düzeltme iste.'
+    elif open_jobs:
+        next_step = f"Açık {len(open_jobs)} oda işinden sıradakini yürüt veya teslim al."
+    else:
+        next_step = 'Açık blokaj yok; yeni eser adımı veya cihaz/yayın kabulü başlatılabilir.'
+
+    header = f"DEVİR ÖZETİ · {scope_work['title']}" if scope_work else 'DEVİR ÖZETİ · Tüm Atölye'
+    lines = [
+        header,
+        f"Tarih: {studio.stamp()}",
+        f"Etkin görev: {len(active_tasks)} | Açık oda işi: {len(open_jobs)} | Aktif/bekleyen üretim: {len(active_runs)} | Açık denetim engeli: {len(open_blockers)}",
+    ]
+    if open_blockers:
+        b = open_blockers[0]
+        lines.append(f"Öncelikli engel: {b['reviewer']} (tur {b['round']}) — {', '.join(b['engeller'][:2])}")
+    if active_runs:
+        lines.append('Üretim akışları: ' + '; '.join(f"{r['id']}={r['state']}" for r in active_runs[:4]))
+    if open_jobs:
+        lines.append('Açık oda işleri: ' + '; '.join(f"{j['room']}/{j['agent']}: {j['title']}" for j in open_jobs[:3]))
+    if decisions:
+        lines.append('Geçerli kararlar: ' + '; '.join(d['note'][:70] for d in decisions[:3]))
+    if lessons:
+        lines.append('Hata/öğrenme dersleri: ' + '; '.join(f"{l['agent']}: {l['note'][:60]}" for l in lessons[:2]))
+    if free_limits:
+        lines.append('Ücretsiz %99 sınırı: ' + '; '.join(f"{f['label']} {f['used_units']}/{f['hard_ceiling_99']}" for f in free_limits[:3]))
+    lines.append('Sıradaki adım: ' + next_step)
+    honesty_notice = 'Bu özet yalnızca yerel veritabanındaki gerçek kayıtlardan derlenmiştir; doğrulanmamış cihaz, canlı yayın veya sanat kabulü içermez.'
+    lines.append('Dürüstlük sınırı: ' + honesty_notice)
+
+    return {
+        'work': work,
+        'work_title': scope_work['title'] if scope_work else '',
+        'generated_at': studio.stamp(),
+        'counts': {
+            'active_tasks': len(active_tasks),
+            'open_jobs': len(open_jobs),
+            'active_runs': len(active_runs),
+            'open_blockers': len(open_blockers),
+            'active_decisions': len(decisions),
+            'active_lessons': len(lessons),
+        },
+        'active_tasks': active_tasks,
+        'open_jobs': open_jobs,
+        'active_runs': active_runs,
+        'open_blockers': open_blockers,
+        'decisions': decisions,
+        'lessons': lessons,
+        'free_limits': free_limits,
+        'next_step': next_step,
+        'honesty_notice': honesty_notice,
+        'markdown': '\n'.join(lines),
+    }
+
+
 def overview(db, work=''):
     result = {
         'tiers': MODEL_TIERS,

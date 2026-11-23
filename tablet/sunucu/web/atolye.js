@@ -82,6 +82,7 @@ if (pairing) {
 }
 let taskWorksSignature = '';
 let tasks = [], filter = 'all', signature = '', connected = false, refreshing = false;
+let activeRoomJobs = 0, activeRuns = 0;
 let selectedRoom = 'Meczup';
 let taskTarget = '';
 let taskRoom = '';
@@ -313,7 +314,10 @@ function render() {
   });
   const active = tasks.filter(task => ['Kuyrukta', 'Çalışıyor'].includes(task.state));
   const pending = tasks.filter(task => task.state === 'Onay bekliyor').length;
-  byId('active').textContent = active.length + ' çalışan veya sıradaki ajan görevi';
+  const activeParts = [active.length + ' çalışan veya sıradaki ajan görevi'];
+  if (!isPhone && activeRoomJobs > 0) activeParts.push(activeRoomJobs + ' açık oda işi');
+  if (!isPhone && activeRuns > 0) activeParts.push(activeRuns + ' etkin akış');
+  byId('active').textContent = activeParts.join(' · ');
   const roomPending = roomTasks.filter(task => task.state === 'Onay bekliyor').length;
   byId('pending').textContent = roomPending + ' onay bekliyor';
   byId('phone-count').textContent = pending;
@@ -377,8 +381,13 @@ async function refresh() {
       select.value = works.some(work => work.id === selected) ? selected : '';
       select.hidden = byId('task-work-label').hidden = isPhone;
     }
+    const nextRoomJobs = Number(data.activeRoomJobs || 0);
+    const nextRuns = Number(data.activeRuns || 0);
+    const liveChanged = nextRoomJobs !== activeRoomJobs || nextRuns !== activeRuns;
+    activeRoomJobs = nextRoomJobs;
+    activeRuns = nextRuns;
     const next = JSON.stringify(data.tasks);
-    if (next !== signature) { tasks = data.tasks; signature = next; render(); }
+    if (next !== signature || liveChanged) { tasks = data.tasks; signature = next; render(); }
   } catch (error) {
     byId('connection').textContent = 'Bağlantı yok';
     byId('connection').classList.remove('online');
@@ -610,9 +619,24 @@ async function refreshTaskSkills() {
     if (version === taskSkillsSequence) panel.hidden = true;
   }
 }
+const STRONG_TIER_RE = /(güvenlik|guvenlik|para|bütçe|butce|harcama|yetki|silme|veri kaybı|görsel yön|gorsel yon|sanat yön|sanat yon|sahne süreklili|klip yönetmen|yayın onayı|canlı yayın|finans|sözleşme|telif)/i;
+const CHEAP_TIER_RE = /(özet|ozet|sınıfla|sinifla|biçim|bicim|liste|yazım|yazim|imla|etiket|tara|tarama|kısalt|kisalt|format|başlık listesi)/i;
+function updateModelTierHint() {
+  const hint = byId('model-tier-hint');
+  if (!hint) return;
+  const text = ((byId('title')?.value || '') + ' ' + (byId('brief')?.value || '')).trim();
+  if (!text) { hint.hidden = true; hint.textContent = ''; return; }
+  let label = 'Orta / Varsayılan · gemini-3.8-flash (normal üretim, metin, plan)';
+  if (STRONG_TIER_RE.test(text)) label = 'Güçlü / Kritik · gemini-3.1-pro-preview (görsel yön, bütçe, yetki veya güvenlik)';
+  else if (text.length <= 280 && CHEAP_TIER_RE.test(text)) label = 'Ucuz / Mekanik · gemini-3.5-flash-lite (özet, liste, biçimlendirme)';
+  hint.textContent = 'Önerilen kademe: ' + label;
+  hint.hidden = false;
+}
+byId('title')?.addEventListener('input', updateModelTierHint);
+byId('brief')?.addEventListener('input', updateModelTierHint);
 byId('task-work').addEventListener('change', refreshTaskSkills);
 byId('task-form').addEventListener('reset', () => { ++taskSkillsSequence; byId('task-skills').hidden = true;
-  byId('task-skill-items').replaceChildren(); });
+  byId('task-skill-items').replaceChildren(); const hint = byId('model-tier-hint'); if (hint) { hint.hidden = true; hint.textContent = ''; } });
 byId('task-form').addEventListener('submit', async event => {
   event.preventDefault();
   const form = event.currentTarget;

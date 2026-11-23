@@ -1055,3 +1055,220 @@ body:not(.phone) #desk-dock .secondary-tools[open] > button {
 /* GEL-023: publication identifiers and long actions wrap inside narrow work windows. */
 [data-episode] { min-width: 0; overflow-wrap: anywhere; }
 [data-episode] button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+
+/* GEL-023: modern subtle-3D tactile atelier depth (preserves layout, narrow-viewport safety, and reduced motion). */
+:root {
+  --bevel-top: inset 0 1px 0 rgba(255, 244, 224, .11);
+  --bevel-bottom: inset 0 -1px 0 rgba(0, 0, 0, .38);
+  --shadow-card: 0 10px 26px rgba(4, 9, 16, .42), 0 2px 6px rgba(0, 0, 0, .32);
+  --shadow-float: 0 22px 54px rgba(2, 6, 12, .68), 0 6px 18px rgba(0, 0, 0, .44);
+  --shadow-well: inset 0 2px 6px rgba(3, 8, 14, .58), 0 1px 0 rgba(255, 244, 224, .06);
+}
+
+body {
+  background:
+    radial-gradient(ellipse 68% 42% at 24% 0%, rgba(237, 196, 134, .10), transparent 62%),
+    radial-gradient(ellipse 55% 40% at 82% 100%, rgba(167, 209, 188, .07), transparent 58%),
+    radial-gradient(ellipse at 26% 0%, #24313d, transparent 54%),
+    var(--bg);
+}
+
+.top {
+  background: linear-gradient(180deg, #16212c 0%, #101821 100%);
+  box-shadow: var(--bevel-top), 0 6px 18px rgba(3, 7, 13, .42);
+}
+
+.brand img {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .45), 0 0 0 1px rgba(237, 196, 134, .28);
+}
+
+.connection, .live-total {
+  background: linear-gradient(180deg, rgba(20, 31, 41, .9), rgba(14, 22, 30, .95));
+  box-shadow: var(--shadow-well);
+  border: 1px solid #354754;
+  border-radius: 99px;
+  padding: .26rem .72rem;
+}
+.connection.online {
+  background: linear-gradient(180deg, rgba(26, 46, 42, .92), rgba(17, 32, 30, .96));
+  box-shadow: var(--shadow-well), 0 0 14px rgba(167, 209, 188, .16);
+}
+
+.panel, .today-lane, .desk-setting, .studio-record, .task {
+  background: linear-gradient(165deg, rgba(35, 49, 62, .92) 0%, rgba(21, 32, 43, .96) 62%, rgba(16, 25, 34, .98) 100%);
+  border-color: rgba(110, 132, 148, .34);
+  box-shadow: var(--bevel-top), var(--bevel-bottom), var(--shadow-card);
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+.task:hover, .studio-record:hover {
+  border-color: rgba(237, 196, 134, .38);
+}
+
+#desk-dialog {
+  background: linear-gradient(165deg, rgba(31, 43, 55, .96) 0%, rgba(19, 29, 39, .98) 100%);
+  border-color: rgba(132, 152, 168, .42);
+  box-shadow: inset 0 1px 0 rgba(255, 244, 224, .14), var(--shadow-float);
+  backdrop-filter: blur(12px);
+}
+#desk-dialog::backdrop {
+  background: rgba(6, 10, 17, .74);
+  backdrop-filter: blur(4px);
+}
+
+.chat-frame {
+  background: linear-gradient(170deg, rgba(26, 39, 50, .97) 0%, rgba(17, 27, 36, .98) 100%);
+  border-color: rgba(120, 141, 158, .44);
+  box-shadow: inset 0 1px 0 rgba(255, 244, 224, .13), var(--shadow-float);
+}
+.chat-frame > .window-titlebar, .window-titlebar {
+  background: linear-gradient(180deg, rgba(42, 57, 71, .55) 0%, rgba(22, 33, 44, .35) 100%);
+}
+.agent-bubble {
+  background: linear-gradient(165deg, rgba(34, 49, 61, .97) 0%, rgba(21, 32, 42, .98) 100%);
+  border-color: rgba(216, 173, 114, .62);
+  box-shadow: inset 0 1px 0 rgba(255, 240, 212, .16), 0 16px 38px rgba(4, 9, 16, .68);
+}
+
+.primary, .actions > button:first-child {
+  background: linear-gradient(180deg, #f7daa6 0%, #e6b873 56%, #cf9a52 100%);
+  border-color: #f6dcb0;
+  color: #24170c;
+  box-shadow: inset 0 1px 0 rgba(255, 252, 242, .62), inset 0 -2px 0 rgba(118, 74, 24, .42), 0 4px 12px rgba(0, 0, 0, .32);
+  transition: transform .14s ease, box-shadow .16s ease, filter .16s ease;
+}
+.primary:hover, .actions > button:first-child:hover {
+  background: linear-gradient(180deg, #fce4b6 0%, #ecc381 56%, #d9a55d 100%);
+  transform: translateY(-1px);
+  box-shadow: inset 0 1px 0 rgba(255, 253, 246, .75), inset 0 -2px 0 rgba(118, 74, 24, .45), 0 7px 18px rgba(237, 196, 134, .22), 0 4px 10px rgba(0, 0, 0, .35);
+}
+.primary:active, .actions > button:first-child:active {
+  transform: translateY(1px);
+  box-shadow: inset 0 2px 4px rgba(90, 52, 12, .45), 0 1px 4px rgba(0, 0, 0, .28);
+}
+
+.quiet, .tabs button, .actions button:not(:first-child), .phone-tabs button, .room-switches button, .studio-panel button:not(.primary) {
+  background: linear-gradient(180deg, #2d3e4d 0%, #212f3c 100%);
+  border-color: rgba(116, 137, 152, .44);
+  box-shadow: inset 0 1px 0 rgba(255, 246, 232, .11), inset 0 -2px 0 rgba(0, 0, 0, .34), 0 3px 8px rgba(0, 0, 0, .26);
+  transition: transform .14s ease, border-color .16s ease, box-shadow .16s ease, background .16s ease;
+}
+.quiet:hover, .tabs button:hover, .actions button:not(:first-child):hover, .room-switches button:hover, .studio-panel button:not(.primary):hover {
+  background: linear-gradient(180deg, #374b5c 0%, #283847 100%);
+  border-color: rgba(237, 196, 134, .5);
+  transform: translateY(-1px);
+  box-shadow: inset 0 1px 0 rgba(255, 246, 232, .16), inset 0 -2px 0 rgba(0, 0, 0, .36), 0 6px 14px rgba(0, 0, 0, .34);
+}
+.quiet:active, .tabs button:active, .actions button:not(:first-child):active, .studio-panel button:not(.primary):active {
+  transform: translateY(1px);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, .42);
+}
+
+input:not([type=checkbox]), textarea, select {
+  background: linear-gradient(180deg, #0d161f 0%, #121e29 100%);
+  border-color: rgba(96, 117, 132, .52);
+  box-shadow: var(--shadow-well);
+  transition: border-color .16s ease, box-shadow .16s ease;
+}
+input:not([type=checkbox]):focus, textarea:focus, select:focus {
+  border-color: rgba(237, 196, 134, .78);
+  box-shadow: inset 0 2px 4px rgba(3, 8, 14, .52), 0 0 0 3px rgba(237, 196, 134, .20);
+}
+
+.studio-panel details {
+  padding: .55rem .75rem;
+  margin: .5rem 0;
+  border: 1px solid rgba(102, 124, 140, .30);
+  border-radius: 14px;
+  background: linear-gradient(170deg, rgba(27, 39, 50, .78) 0%, rgba(16, 25, 34, .88) 100%);
+  box-shadow: var(--bevel-top), 0 4px 14px rgba(4, 9, 15, .28);
+}
+.studio-panel details[open] {
+  border-color: rgba(237, 196, 134, .36);
+  box-shadow: inset 0 1px 0 rgba(237, 196, 134, .14), 0 8px 22px rgba(4, 9, 15, .38);
+}
+.studio-panel details > summary {
+  font-weight: 600;
+  padding: .25rem .1rem;
+  color: #f6ebd9;
+}
+.studio-preview {
+  border: 1px solid rgba(98, 118, 134, .35);
+  box-shadow: var(--shadow-well);
+}
+
+.model-hint {
+  margin: .45rem 0 .2rem;
+  padding: .45rem .7rem;
+  border-radius: 10px;
+  border: 1px solid rgba(237, 196, 134, .36);
+  background: linear-gradient(135deg, rgba(237, 196, 134, .12) 0%, rgba(22, 33, 44, .86) 100%);
+  box-shadow: var(--bevel-top), 0 3px 10px rgba(0, 0, 0, .22);
+  color: #f6dcb2;
+  font-size: .82rem;
+}
+
+/* Dimensional 3D room graph stage & sculpted room medallions */
+.desk-stage .room-graph {
+  border-radius: 18px;
+  background:
+    radial-gradient(circle at 50% 48%, rgba(237, 196, 134, .09) 0%, rgba(24, 36, 48, .55) 42%, rgba(13, 21, 29, .92) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 244, 224, .08), inset 0 0 44px rgba(3, 8, 14, .62);
+}
+.graph-icon {
+  background: radial-gradient(circle at 32% 26%, #3a4f62 0%, #202e3b 68%, #15202b 100%);
+  border-color: rgba(146, 168, 184, .45);
+  box-shadow: inset 0 1px 1px rgba(255, 246, 232, .22), inset 0 -3px 6px rgba(0, 0, 0, .48), 0 8px 18px rgba(3, 8, 15, .58);
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+.graph-node:hover .graph-icon, .graph-node[aria-pressed=true] .graph-icon, .graph-node.is-active .graph-icon {
+  background: radial-gradient(circle at 32% 24%, #9c7952 0%, #6d5034 70%, #4b3520 100%);
+  border-color: #f3d29b;
+  box-shadow: inset 0 1px 1px rgba(255, 246, 226, .45), inset 0 -3px 6px rgba(38, 22, 8, .55), 0 10px 22px rgba(237, 196, 134, .22), 0 6px 14px rgba(0, 0, 0, .55);
+  transform: scale(1.05);
+}
+.graph-room.open-room .graph-icon {
+  background: radial-gradient(circle at 32% 24%, #f8ddaa 0%, #d9ad72 68%, #b78548 100%);
+  border-color: #ffebc4;
+  box-shadow: inset 0 1px 2px rgba(255, 253, 245, .65), inset 0 -3px 6px rgba(96, 58, 16, .45), 0 12px 26px rgba(237, 196, 134, .30);
+}
+.graph-signature {
+  background: radial-gradient(circle at 30% 24%, #fae0ad 0%, #e0b278 64%, #c28e52 100%);
+  border-color: #fce5bc;
+  box-shadow: inset 0 2px 3px rgba(255, 253, 245, .62), inset 0 -4px 8px rgba(102, 62, 18, .44), 0 14px 32px rgba(228, 185, 137, .28), 0 6px 16px rgba(0, 0, 0, .55);
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+.graph-hub:hover .graph-signature {
+  transform: scale(1.03);
+}
+
+#desk-dock {
+  background: linear-gradient(180deg, #15202b 0%, #101821 100%);
+  box-shadow: 0 4px 16px rgba(4, 9, 16, .35);
+}
+body:not(.phone) #desk-dock > button {
+  transition: background .16s ease, color .16s ease, transform .14s ease;
+}
+body:not(.phone) #desk-dock > button:hover {
+  background: rgba(237, 196, 134, .10);
+  color: #f8e2bd;
+}
+body:not(.phone) #desk-bottom {
+  background: linear-gradient(180deg, #14202b 0%, #0f1821 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 244, 224, .08), 0 -6px 20px rgba(4, 9, 15, .36);
+}
+.desk-rail {
+  background: linear-gradient(180deg, #131d27 0%, #0e161f 100%);
+  box-shadow: inset -1px 0 0 rgba(255, 244, 224, .04);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .primary, .actions > button:first-child, .quiet, .tabs button, .actions button, .room-switches button,
+  .studio-panel button, .graph-icon, .graph-signature, .panel, .task, .studio-record,
+  input, textarea, select, body:not(.phone) #desk-dock > button {
+    transition: none !important;
+  }
+  .primary:hover, .primary:active, .quiet:hover, .quiet:active, .studio-panel button:hover,
+  .studio-panel button:active, .graph-node:hover .graph-icon, .graph-hub:hover .graph-signature {
+    transform: none !important;
+  }
+}

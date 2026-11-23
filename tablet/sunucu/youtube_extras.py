@@ -360,7 +360,51 @@ def approve_feedback_resume(db, data, secret):
 
 def status(db, work):
     studio.work_row(db, work)
+    eligible = []
+    for pub in db.execute(
+        "SELECT id,status,account,result,due,created FROM publication "
+        "WHERE work=? AND mode='youtube_private' AND status IN ('Özel video yüklendi','Yayımlandı') "
+        "ORDER BY created DESC LIMIT 30",
+        (work,),
+    ):
+        try:
+            video = youtube_test.video_id(pub['result'])
+        except ValueError:
+            video = ''
+        repairable = [
+            dict(r) for r in db.execute(
+                "SELECT language,state,error FROM episode_youtube_tracks "
+                "WHERE publication=? AND state IN ('blocked','paused','cancelled','cancelled_uncertain') "
+                "ORDER BY language",
+                (pub['id'],),
+            )
+        ]
+        fb = db.execute(
+            'SELECT state FROM episode_feedback WHERE publication=? AND work=?',
+            (pub['id'], work),
+        ).fetchone()
+        resumable = []
+        if fb and fb['state'] in ('paused', 'cancelled') and pub['status'] == 'Yayımlandı':
+            resumable = [
+                r['days'] for r in db.execute(
+                    "SELECT days FROM episode_feedback_checks WHERE publication=? AND state!='ready' ORDER BY days",
+                    (pub['id'],),
+                )
+            ]
+        eligible.append({
+            'id': pub['id'],
+            'status': pub['status'],
+            'account': pub['account'],
+            'video': video,
+            'due': pub['due'],
+            'created': pub['created'],
+            'can_schedule': pub['status'] == 'Özel video yüklendi' and bool(video),
+            'repairable_languages': repairable,
+            'feedback_state': fb['state'] if fb else '',
+            'resumable_periods': resumable,
+        })
     return {
+        'eligible_publications': eligible,
         'schedules': [dict(r) for r in db.execute('SELECT * FROM episode_youtube_schedules WHERE work=? ORDER BY updated DESC LIMIT 30', (work,))],
         'extras': [{**dict(r), 'result': json.loads(r['result']) if r['result'] else {}}
                    for r in db.execute('SELECT * FROM episode_youtube_extras WHERE work=? ORDER BY updated DESC LIMIT 30', (work,))],

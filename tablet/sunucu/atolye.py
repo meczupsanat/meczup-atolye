@@ -177,7 +177,7 @@ STUDIO_POST.add('/api/finans-islem')
 STUDIO_GET.add('/api/yetenekler')
 STUDIO_GET.update(('/api/kurgu-webm-arsiv','/api/kurgu-webm-kontrol'))
 STUDIO_POST.update(('/api/kurgu-webm-onizle','/api/kurgu-webm-bagla'))
-STUDIO_GET.update(('/api/orkestra','/api/trend-radar','/api/cinecode','/api/youtube-ek','/api/seri-buyume'))
+STUDIO_GET.update(('/api/orkestra','/api/devir-ozeti','/api/trend-radar','/api/cinecode','/api/youtube-ek','/api/seri-buyume'))
 STUDIO_POST.update(('/api/orkestra-islem','/api/trend-radar-islem','/api/ogrenme-gelisim','/api/cinecode-islem','/api/youtube-ek-islem','/api/seri-buyume-islem'))
 STUDIO_POST.update(('/api/dokum-onizle','/api/dokum-calistir','/api/dokum-kurtar','/api/saglayici-kontrol'))
 PHONE_TEAM_READ = {'/api/telefon-teslimler','/api/telefon-teslim','/api/telefon-teslim-dosya'}
@@ -959,6 +959,8 @@ class Handler(BaseHTTPRequestHandler):
             if path=='/api/mcp-araclari':return {'items':mcp_tools.listing(db),'presets':mcp_tools.presets()}
             if path=='/api/orkestra':
                 return orchestra_ops.overview(db,studio.field(query,'work',32,False))
+            if path=='/api/devir-ozeti':
+                return orchestra_ops.handoff_brief(db,studio.field(query,'work',32,False))
             if path=='/api/trend-radar':
                 work=studio.field(query,'work',32)
                 return {'work':work,'findings':source_research.list_findings(db,work),'pitches':source_research.list_pitches(db,work)}
@@ -1311,6 +1313,9 @@ class Handler(BaseHTTPRequestHandler):
                 if action=='free_limit':return orchestra_ops.save_free_limit(db,data)
                 if action=='consume_free_limit':
                     return orchestra_ops.consume_free_limit(db,studio.field(data,'resource',64),data.get('increment',1))
+                if action=='recommend':
+                    return orchestra_ops.recommend_for_prompt(db,data.get('text',''),
+                        risk=data.get('risk','R2'),environment=data.get('environment','E1'))
                 if action=='review':return orchestra_ops.record_structured_review(db,data)
                 if action=='advisor':return orchestra_ops.record_advisor_query(db,data)
             raise ValueError('Geçerli bir orkestra işlemi seç.')
@@ -2177,6 +2182,12 @@ class Handler(BaseHTTPRequestHandler):
                         'SELECT j.id,j.work,j.agent FROM company_task_links l JOIN company_jobs j ON j.id=l.job WHERE l.task=?', (task['id'],)))
                 task['events'] = [dict(row) for row in db.execute(
                     'SELECT sender, recipient, message, at FROM events WHERE task=? ORDER BY id', (task['id'],))]
+            active_room_jobs = 0 if phone else db.execute(
+                "SELECT COUNT(*) FROM company_jobs WHERE state IN ('Açık','Çalışıyor')"
+            ).fetchone()[0]
+            active_runs = 0 if phone else db.execute(
+                "SELECT COUNT(*) FROM personal_runs WHERE state IN ('running','queued')"
+            ).fetchone()[0]
         global last_phone_seen
         with phone_presence_lock:
             now = time.monotonic()
@@ -2185,7 +2196,8 @@ class Handler(BaseHTTPRequestHandler):
             phone_connected = last_phone_seen is not None and now - last_phone_seen < 9
         self.reply(200, {'tasks': tasks, 'gemini': bool(API_KEY), 'models': MODELS,
                          'phoneConnected': phone_connected, 'pendingPublications': pending_publications,
-                         'team_deliveries':teams, 'taskWorks': works})
+                         'team_deliveries':teams, 'taskWorks': works,
+                         'activeRoomJobs': active_room_jobs, 'activeRuns': active_runs})
 
     def do_POST(self):
         request = urlsplit(self.path)

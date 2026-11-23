@@ -580,7 +580,7 @@ function episodePromotionProductionPane(work,container,options){
 }
 
 function orchestraPane(work,container){
- container.append(element('p','Rues orkestra kuralı: işe göre ucuz/orta/güçlü model seçimi, ücretsiz sınırlarda %99 sert freni ve bağımsız JSON denetçi.'));
+ container.append(element('p','Rues orkestra kuralı: işe göre ucuz/orta/güçlü model seçimi, ücretsiz sınırlarda %99 sert freni, bağımsız JSON denetçi ve tek tık devir özeti (DEVIR).'));
  const area=element('div');container.append(area);
  const load=async(openKey='')=>{
   const open=new Set([...area.querySelectorAll('details[data-ork][open]')].map(n=>n.dataset.ork));
@@ -592,12 +592,34 @@ function orchestraPane(work,container){
   const limits=companyDetails('Ücretsiz kaynak %99 freni');limits.dataset.ork='limits';limits.open=open.has('limits');
   for(const lim of data.free_limits||[])limits.append(element('p',lim.label+' ('+lim.period+'): '+lim.used_units+'/'+lim.hard_ceiling_99+' (üst sınır '+lim.limit_units+')'));
   const res=projectInput();const lbl=projectInput();const cap=projectInput('1000','number');
-  limits.append(studioField('Kaynak kimliği',res),studioField('Kaynak adı',lbl),studioField('Ücretsiz toplam sınır',cap),
+  limits.append(
+   studioButton('Tek tık: Gemini ücretsiz %99 freni kur (1500/gün)',async()=>{
+    await api('/api/orkestra-islem',{action:'free_limit',resource:'gemini_free',label:'Gemini ücretsiz',period:'daily',limit_units:1500,used_units:0});
+    notify('Gemini ücretsiz %99 freni (1485/1500) etkin.');await load('limits');
+   }),
+   studioField('Kaynak kimliği',res),studioField('Kaynak adı',lbl),studioField('Ücretsiz toplam sınır',cap),
    studioButton('Ücretsiz %99 sınırını kaydet',async()=>{await api('/api/orkestra-islem',{action:'free_limit',resource:res.value,label:lbl.value,limit_units:Number(cap.value),used_units:0});await load('limits');}));
   area.append(limits);
   const reviews=companyDetails('Bağımsız denetçi kararları ('+(data.reviews||[]).length+')');reviews.dataset.ork='reviews';reviews.open=open.has('reviews');
   for(const r of data.reviews||[])reviews.append(element('p',r.karar+' · tur '+r.round+' · '+r.reviewer+' ('+r.environment+'/'+r.risk+') · engel: '+r.engeller.length+(r.escalate_to_owner?' · Sahibe iletildi':'')));
   area.append(reviews);
+  const devir=companyDetails('Kısa devir özeti (DEVIR)');devir.dataset.ork='devir';devir.open=open.has('devir');
+  const devirHost=element('div');
+  devir.append(
+   element('p','Oturum veya araç değiştirirken aktif iş, açık engel, son kararlar ve sıradaki adımı yalnız yerel kayıtlardan tek tıkla derler.'),
+   studioButton('Devir özetini oluştur',async()=>{
+    const brief=await api(queryPath('/api/devir-ozeti',{work:work.id}));
+    if(!devirHost.isConnected)return;
+    const pre=element('pre',brief.markdown,'studio-preview');
+    const copyBtn=studioButton('Devir özetini kopyala',async()=>{
+     if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(brief.markdown);notify('Devir özeti panoya kopyalandı.');}
+     else notify('Pano erişimi yok; metni yukarıdan seçip kopyalayabilirsin.');
+    });
+    devirHost.replaceChildren(pre,copyBtn);
+   }),
+   devirHost
+  );
+  area.append(devir);
  };
  load().catch(error=>{if(area.isConnected)area.append(element('p',error.message,'studio-error'));});
 }
@@ -829,10 +851,96 @@ function growthPane(work,localFiles,container){
   }
   area.append(adBox);
 
-  // 5. YouTube extras status summary
+  // 5. Interactive YouTube extras (publishAt, thumbnail/playlist, SRT repair, measurement resume)
   const ytBox=companyDetails('YouTube zamanlı yayın (publishAt), kapak/seri ve onarım kayıtları');
   ytBox.dataset.grw='yt';ytBox.open=open.has('yt');
   ytBox.append(element('p','Zamanlı yayınlar: '+(yt.schedules||[]).length+' · Kapak/seri: '+(yt.extras||[]).length+' · Altyazı onarımı: '+(yt.caption_repairs||[]).length+' · Ölçüm sürdürme: '+(yt.feedback_resumes||[]).length));
+  const pubs=yt.eligible_publications||[];
+  const schedPubs=pubs.filter(p=>p.can_schedule);
+  const repairPubs=pubs.filter(p=>(p.repairable_languages||[]).length>0);
+  const resumePubs=pubs.filter(p=>(p.resumable_periods||[]).length>0);
+  const thumbFiles=localFiles.filter(f=>/\.(png|jpe?g)$/i.test(f.name));
+  const srtFiles=localFiles.filter(f=>/\.srt$/i.test(f.name));
+
+  if(!pubs.length){
+   ytBox.append(element('p','Bu eser için özel yüklenmiş veya yayımlanmış YouTube videosu henüz yok. Video yüklendiğinde zamanlı yayın, kapak/seri ve onarım araçları burada otomatik açılır.'));
+  }else{
+   // 5a. Scheduled publishAt
+   if(schedPubs.length){
+    const scBox=companyDetails('Zamanlı yayın ayarla (publishAt)');
+    const scPub=studioSelect(schedPubs.map(p=>[p.id,p.video+' · '+p.account+' ('+p.status+')']));
+    const scWhen=projectInput(studioFutureLocal(60),'datetime-local');
+    const scHost=element('div');
+    scBox.append(studioField('Özel yüklü YouTube videosu',scPub),studioField('Yayın açılış zamanı (cihaz saat dilimi)',scWhen),
+     studioButton('Zamanlı yayını önizle (publishAt)',async()=>{
+      const iso=new Date(scWhen.value).toISOString();
+      const prev=await api('/api/youtube-ek-islem',{action:'preview_schedule',request_id:newRequestId(),work:work.id,publication:scPub.value,publish_at:iso});
+      scHost.replaceChildren(element('p',prev.notice),studioButton('Zamanlı yayını onayla ve uygula',async()=>{
+       await api('/api/youtube-ek-islem',{action:'apply_schedule',work:work.id,preview:prev.id,approval:prev.approval,confirmed:true});
+       notify('YouTube zamanlı yayın (publishAt) kaydedildi.');await load('yt');
+      }));
+     }),scHost);
+    ytBox.append(scBox);
+   }
+   // 5b. Thumbnail <=2MB & Playlist PL...
+   const exBox=companyDetails('Kapak görseli (≤2 MB) ve seri oynatma listesi (PL...)');
+   const exPub=studioSelect(pubs.map(p=>[p.id,(p.video||p.id)+' · '+p.account+' ('+p.status+')']));
+   const exThumb=projectChoice(thumbFiles.map(f=>[f.id,f.name]),'Küçük resim seç (isteğe bağlı, PNG/JPG ≤2 MB)');
+   const exList=projectInput('');exList.placeholder='PL... (isteğe bağlı oynatma listesi kimliği)';
+   const exHost=element('div');
+   exBox.append(studioField('YouTube videosu',exPub),studioField('Küçük resim dosyası',exThumb),studioField('Oynatma listesi kimliği (PL...)',exList),
+    studioButton('Kapak / seri değişikliğini önizle',async()=>{
+     const prev=await api('/api/youtube-ek-islem',{action:'preview_extras',request_id:newRequestId(),work:work.id,publication:exPub.value,
+      thumbnail_asset:exThumb.value,playlist_id:exList.value.trim()});
+     exHost.replaceChildren(element('p',prev.notice),studioButton('Kapak / seri işlemini onayla ve uygula',async()=>{
+      await api('/api/youtube-ek-islem',{action:'apply_extras',work:work.id,preview:prev.id,approval:prev.approval,confirmed:true});
+      notify('YouTube kapak/seri işlemi tamamlandı.');await load('yt');
+     }));
+    }),exHost);
+   ytBox.append(exBox);
+   // 5c. Single-language SRT repair
+   if(repairPubs.length&&srtFiles.length){
+    const rpBox=companyDetails('Başarısız/eksik tek dil altyazı onarımı (.srt)');
+    const rpPub=studioSelect(repairPubs.map(p=>[p.id,p.video+' · '+p.repairable_languages.map(l=>l.language).join(', ')]));
+    const rpLang=studioSelect([]);
+    const fillLangs=()=>{
+     const chosen=repairPubs.find(p=>p.id===rpPub.value)||repairPubs[0];
+     rpLang.replaceChildren(...(chosen?.repairable_languages||[]).map(l=>new Option(l.language+' ('+l.state+')',l.language)));
+    };
+    fillLangs();rpPub.addEventListener('change',fillLangs);
+    const rpSrt=studioSelect(srtFiles.map(f=>[f.id,f.name]));
+    const rpHost=element('div');
+    rpBox.append(studioField('YouTube videosu',rpPub),studioField('Onarılacak dil',rpLang),studioField('İncelenmiş yeni .srt dosyası',rpSrt),
+     studioButton('Altyazı onarımını önizle',async()=>{
+      const prev=await api('/api/youtube-ek-islem',{action:'preview_caption_repair',request_id:newRequestId(),work:work.id,
+       publication:rpPub.value,language:rpLang.value,asset:rpSrt.value});
+      rpHost.replaceChildren(element('p',prev.notice),studioButton('Tek dil altyazı onarımını uygula',async()=>{
+       await api('/api/youtube-ek-islem',{action:'apply_caption_repair',work:work.id,preview:prev.id,approval:prev.approval,confirmed:true});
+       notify('Altyazı onarımı uygulandı.');await load('yt');
+      }));
+     }),rpHost);
+    ytBox.append(rpBox);
+   }
+   // 5d. Measurement resume after cancel / restore
+   if(resumePubs.length){
+    const rsBox=companyDetails('Durmuş/iptal edilmiş ölçümü sürdür');
+    const rsPub=studioSelect(resumePubs.map(p=>[p.id,p.video+' · kalan dönemler: '+p.resumable_periods.join(', ')+' gün']));
+    const rsHost=element('div');
+    rsBox.append(studioField('Ölçümü sürdürülecek yayın',rsPub),
+     studioButton('Kalan ölçüm dönemlerini önizle',async()=>{
+      const prev=await api('/api/youtube-ek-islem',{action:'preview_feedback_resume',request_id:newRequestId(),work:work.id,publication:rsPub.value});
+      rsHost.replaceChildren(element('p',prev.notice),studioButton('Kalan ölçüm dönemlerini sürdür',async()=>{
+       await api('/api/youtube-ek-islem',{action:'approve_feedback_resume',work:work.id,preview:prev.id,approval:prev.approval,confirmed:true});
+       notify('Kalan YouTube ölçüm dönemleri yeniden başlatıldı.');await load('yt');
+      }));
+     }),rsHost);
+    ytBox.append(rsBox);
+   }
+  }
+  for(const s of yt.schedules||[])ytBox.append(element('p','Zamanlı yayın · '+s.video+' → '+s.publish_at+' ('+s.state+')'));
+  for(const x of yt.extras||[])ytBox.append(element('p','Kapak/seri · '+x.video+' · kapak='+(x.thumbnail_asset?'evet':'hayır')+' · liste='+(x.playlist_id||'-')+' ('+x.state+')'));
+  for(const r of yt.caption_repairs||[])ytBox.append(element('p','Altyazı onarımı · '+r.video+' · '+r.language+' ('+r.state+')'));
+  for(const m of yt.feedback_resumes||[])ytBox.append(element('p','Ölçüm sürdürme · dönemler: '+(m.periods||[]).join(', ')+' gün'));
   area.append(ytBox);
  };
  load().catch(error=>{if(area.isConnected)area.append(element('p',error.message,'studio-error'));});

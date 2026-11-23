@@ -570,6 +570,12 @@
       "title": "Ticari kapsam dışındaki toplu geliştirme",
       "disposition": "implemented_source_bulk_regression_passed",
       "reference": "docs/gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md"
+    },
+    {
+      "id": "GEL-023",
+      "title": "Orkestra yönetimi, Cinecode 2.5D, MCP OAuth, YouTube ekleri, seri büyüme ve modern arayüz",
+      "disposition": "implemented_source_candidate_083",
+      "reference": "docs/gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md"
     }
   ],
   "historical_statements": [

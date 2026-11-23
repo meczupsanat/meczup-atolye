@@ -6,14 +6,17 @@ const {spawn}=require('node:child_process'),readline=require('node:readline');co
 import json,signal,sys
 sys.path[:0]=['test','sunucu']
 from test_cinecode_and_mcp_production import CinecodeAndMcpProductionTests
-import atolye,inspiration_atlas
+import atolye,inspiration_atlas,workspace_tools as studio
 fx=CinecodeAndMcpProductionTests('test_beat_grid_detects_bpm_bars_and_aligns_lyrics');fx.setUp()
 with atolye.database() as db:
  inspiration_atlas.source(db,{'work':fx.work,'url':'https://example.org/t1','kind':'article','title':'Akustik siluet trendi','access_state':'user_excerpt','evidence':'Anadolu akustik vokal ve karanlik siluet klipler yukseliyor.'})
  inspiration_atlas.source(db,{'work':fx.work,'url':'https://example.org/t2','kind':'article','title':'Siluet anlatim ornegi','access_state':'user_excerpt','evidence':'Yuz gostermeyen siluet karakterler ve akustik piyano ilgisi artiyor.'})
+ pub_id=studio.identifier();now=studio.stamp()
+ db.execute("INSERT INTO publication(id,platform,account,title,body,work,asset,due,status,created,approved,series,result,mode) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+  (pub_id,'YouTube','Meczup Test Kanalı','Eşik Özel','Açıklama',fx.work,None,now,'Özel video yüklendi',now,now,None,'https://www.youtube.com/watch?v=vidUi083Tst','youtube_private'))
 signal.signal(signal.SIGTERM,lambda *_:sys.exit())
 try:
- print(json.dumps({'url':fx.fx.address,'token':atolye.TOKEN,'work':fx.work,'wav':fx.wav,'frame1':fx.frame1,'frame2':fx.frame2}),flush=True)
+ print(json.dumps({'url':fx.fx.address,'token':atolye.TOKEN,'work':fx.work,'wav':fx.wav,'frame1':fx.frame1,'frame2':fx.frame2,'pub':pub_id}),flush=True)
  for _ in sys.stdin:pass
 finally:fx.doCleanups()
 `],{cwd:path.resolve(__dirname,'..'),stdio:['pipe','pipe','pipe']});
@@ -30,7 +33,7 @@ finally:fx.doCleanups()
   await page.locator('#open-works').click();await page.getByRole('button',{name:'Eşik',exact:true}).click();
   const section=page.locator('[data-episode]');await section.locator(':scope > summary').click();
 
-  // 1. Orchestra 99% free-tier limit UI
+  // 1. Orchestra 99% free-tier limit UI + one-click DEVIR handoff
   await section.getByLabel('Bölümde düzenlenecek alan',{exact:true}).selectOption('orchestra');
   await section.getByText('Ücretsiz kaynak %99 freni',{exact:true}).click();
   await section.getByLabel('Kaynak kimliği',{exact:true}).fill('gemini_free');
@@ -40,6 +43,11 @@ finally:fx.doCleanups()
   await section.getByRole('button',{name:'Ücretsiz %99 sınırını kaydet',exact:true}).click();
   assert.equal((await savedLimit).status(),200);
   await section.getByText(/Gemini Ücretsiz.*0\/99/).waitFor();
+  await section.getByText('Kısa devir özeti (DEVIR)',{exact:true}).click();
+  const devirResp=page.waitForResponse(r=>r.url().includes('/api/devir-ozeti'));
+  await section.getByRole('button',{name:'Devir özetini oluştur',exact:true}).click();
+  assert.equal((await devirResp).status(),200);
+  await section.getByText(/DEVİR ÖZETİ · Eşik/).waitFor();
 
   // 2. Trend Radar synthesize -> explicit owner approval -> real job
   await section.getByLabel('Bölümde düzenlenecek alan',{exact:true}).selectOption('trend_radar');
@@ -79,7 +87,7 @@ finally:fx.doCleanups()
   await frame.locator('#stage').waitFor();
   await section.getByRole('button',{name:'Önizlemeyi kapat',exact:true}).click();
 
-  // 4. Growth pane: cross-work series, multi-platform metrics (veri yok honesty), comment approval, budget-guarded ad plan
+  // 4. Growth pane: cross-work series, multi-platform metrics (veri yok honesty), interactive YouTube Extras UI
   await section.getByLabel('Bölümde düzenlenecek alan',{exact:true}).selectOption('growth');
   await section.getByText(/Eser serisi ve çapraz bölüm öğrenmesi/).click();
   await section.getByLabel('Yeni seri adı',{exact:true}).fill('Eşik Serisi');
@@ -94,11 +102,26 @@ finally:fx.doCleanups()
   assert.equal((await metricSaved).status(),200);
   await section.getByText(/Instagram.*840.*veri yok/).waitFor();
 
-  // 5. Narrow screen responsiveness check
+  // 4b. Interactive YouTube Extras UI (auto-populated private video -> preview publishAt & thumbnail/playlist)
+  await section.getByText(/YouTube zamanlı yayın \(publishAt\), kapak\/seri/).click();
+  await section.getByText('Zamanlı yayın ayarla (publishAt)',{exact:true}).click();
+  const prevSched=page.waitForResponse(r=>r.url().endsWith('/api/youtube-ek-islem')&&r.request().postDataJSON().action==='preview_schedule');
+  await section.getByRole('button',{name:'Zamanlı yayını önizle (publishAt)',exact:true}).click();
+  assert.equal((await prevSched).status(),200);
+  await section.getByText(/vidUi083Tst.*publishAt/).waitFor();
+  await section.getByText('Kapak görseli (≤2 MB) ve seri oynatma listesi (PL...)',{exact:true}).click();
+  await section.getByLabel('Küçük resim dosyası',{exact:true}).selectOption(info.frame1);
+  await section.getByLabel('Oynatma listesi kimliği (PL...)',{exact:true}).fill('PLMeczupEsikSeries01');
+  const prevExtras=page.waitForResponse(r=>r.url().endsWith('/api/youtube-ek-islem')&&r.request().postDataJSON().action==='preview_extras');
+  await section.getByRole('button',{name:'Kapak / seri değişikliğini önizle',exact:true}).click();
+  assert.equal((await prevExtras).status(),200);
+  await section.getByText(/küçük resim.*oynatma listesi/i).waitFor();
+
+  // 5. Narrow screen responsiveness check (390px)
   await page.setViewportSize({width:390,height:844});
   const box=await section.evaluate(node=>({width:node.getBoundingClientRect().width,scroll:node.scrollWidth}));
   assert.ok(box.scroll<=box.width+3,JSON.stringify(box));
   assert.deepEqual(errors,[]);
-  console.log('PASS: orchestra 99% brake, trend radar pitch approval, painted-frame Cinecode 2.5D inline player & download, growth series/metrics, and narrow layout.');
+  console.log('PASS: orchestra 99% brake, DEVIR handoff, trend radar, painted-frame Cinecode 2.5D, growth & interactive YouTube extras UI, and 390px narrow layout.');
  }finally{await browser?.close();fixture.kill('SIGTERM');lines.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});
