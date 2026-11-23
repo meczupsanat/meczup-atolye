@@ -1,24 +1,23 @@
-# Esin ve PC Sürümü Plan Notu — `kodlaciz/yumurta-stili` (23 Kasım 2026)
+# Esin ve PC Sürümü Teknik Notu — 3B Sahne, Ölçülü Işık ve Ses-Ritim Teknikleri (23 Kasım 2026)
 
-**Durum:** Plan / gelecek esin kaydı (0.83 tablet sürümünde **kodlanmadı**).  
-**Kullanıcı kararı (23 Kasım 2026):** Tablet sürümü şu anki hafif hâliyle (2.5D boyalı sahne + dahili WebView oynatıcı) çalışmaya devam edecek; ileride PC / masaüstü yürütücü (`tablet/uzak_arac.py` veya masaüstü Meczup Atölye) kullanıldığında bu repodan esinlenen 3B sahne ve ölçülü stil araçları uygulanacak.
+**Durum:** Plan / teknik esin kaydı (0.83 tablet sürümünde **kodlanmadı**).  
+**Kesin sınır (kullanıcı düzeltmesi, 23 Kasım 2026):** **Yumurta kafa / “yumurta stili” görsel tarzı istenmiyor ve kopyalanmayacak.** Meczup Sanat kendi özgün görsel kimliğini (yüzsüz gölge siluet, yağlı boya doku, gece mavisi ve amber lamba) korur. İncelenen repodan **yalnız işimize yarayan teknik yöntemler** (3B sahne kurulumu, ışık/kontrast ölçümü, ses ritmi araçları ve ön kontrol kolajı) ilerideki PC / masaüstü sürümüne esin olarak alınacak; tablet sürümü mevcut hafif hâliyle çalışır.
 
-## Kaynak ve lisans sınırları
-- **Kaynak:** https://github.com/kodlaciz/yumurta-stili
-- **Lisans:** Kod ve belgeler **MIT lisanslı**.
-- **Telif sınırı:** Repodaki `referans/` klasöründe bulunan üçüncü taraf inceleme kareleri MIT kapsamında değildir; hiçbir zaman kopyalanmayacak veya yeniden yayımlanmayacak. Yalnız ölçüm yöntemi, açık kaynak mimari fikirler ve Meczup Sanat’ın kendi özgün varlıkları kullanılacak.
+## İncelenen kaynak ve lisans sınırı
+- **İncelenen teknik kaynak:** https://github.com/kodlaciz/yumurta-stili (MIT lisanslı kod/belgeler).
+- **Telif ve üslup sınırı:** Repodaki görsel stil, yumurta karakter çizimi ve `referans/` klasöründeki üçüncü taraf kareler **kullanılmayacak**. Yalnız aşağıdaki mühendislik teknikleri Meczup Sanat’ın kendi özgün varlıklarına uyarlanacak.
 
-## Meczup Atölye (PC / 0.84+) için alınacak somut yönler
+## Meczup Atölye (PC / 0.84+) için çıkarılan teknik yöntemler
 
-1. **Three.js 3B Oda + 2B Yüzsüz Meczup Gölge Kartı (`engine/src/toon.js`, `post.js`, `vista.js`, `props.js`, `paint.js`):**
-   - Sıfır Remotion, sıfır Blender, sıfır video AI kredisiyle; Three.js 3B mekân (pencere manzarası, boyalı taş/ahşap doku, 3B amber kandil/lamba) içine Meczup’un kendi yüzsüz gölge siluetini 2B karakter kartı olarak yerleştirip görünmez gölge kartıyla (`castFrom`) yere ve duvara **gerçek gölge** düşürme.
-   - Özellikle **İz ve Gölge** (üç konuşmacının uzaktan sesleriyle figür/gölge anlatıları) ve **Ses ve Yankı** (gece mavisi oda + sıcak amber lamba + ışık huzmesi/toz parçacıkları) hatlarıyla birebir örtüşür.
-2. **Ölçülmüş Stil ve Ön Kontrol Kolajı (`STIL_KITABI.md`, `--stills`):**
-   - Tam MP4 üretimi öncesi seçili saniyelerden yarım çözünürlüklü tek sayfalık ön kontrol kolajı (`--stills`) alma.
-   - Kontrast, sıcak amber ışık ↔ soğuk lacivert gölge dengesi, ışık kaynağı halesi (`bloom`), altyazı/kafa çakışması ve kamera hareket hızı gibi ölçütleri sayısal hedef aralıklarıyla denetleme (mevcut `cinecode_studio.py` içindeki 2 kare onayı + 6 soruluk görsel jürinin üst sürümü).
-3. **Ses Akış ve Ritim Araçları (`tools/bosluk_kes.py`, `tools/zarf.py`):**
-   - `bosluk_kes.py` yaklaşımı: *İz ve Gölge* ve kısa tanıtım anlatılarında uzun sessizlikleri kısaltıp Türkçe ideal anlatım temposuna (2,4–2,9 kelime/sn) yaklaştırma (şarkı/şiir kliplerinde sakin tempo korunur).
-   - `zarf.py` yaklaşımı: Sesten anlık enerji zarfı çıkarıp Meczup’ta amber lamba parlaklığını, kamera nefesini veya atmosfer hareketini ses enerjisine kilitleme.
+1. **Three.js 3B Mekân + Meczup’un Kendi 2B Özgün Görsel Katmanları (`post.js`, `vista.js`, `props.js`, `paint.js` mantığı):**
+   - Sıfır Remotion, sıfır Blender, sıfır video AI kredisiyle; Three.js 3B oda/pencere/amber lamba sahnesine Meczup’un kendi yağlı boya dokularını ve yüzsüz gölge siluetini yerleştirip görünmez gölge kartıyla (`castFrom`) yere ve duvara **gerçek gölge** düşürme.
+   - Özellikle **İz ve Gölge** (üç konuşmacının uzaktan sesleriyle özgün figür/gölge anlatıları) ve **Ses ve Yankı** (gece mavisi oda + sıcak amber lamba + ışık huzmesi/toz) hatları için teknik altyapı sağlar.
+2. **Sayısal Stil Ölçümü ve Ön Kontrol Kolajı (`--stills` yaklaşımı):**
+   - Tam MP4 üretimi öncesi seçili saniyelerden yarım çözünürlüklü tek sayfalık ön kontrol kolajı alma.
+   - Kontrast, sıcak amber ↔ soğuk lacivert dengesi, ışık halesi (`bloom`), altyazı okunabilirliği ve kamera hareket hızını sayısal aralıklarla denetleme (mevcut `cinecode_studio.py` 2 kare onayı + 6 soruluk görsel jürinin üst sürümü).
+3. **Ses Akış ve Ritim Teknikleri (`bosluk_kes.py` & `zarf.py` mantığı):**
+   - Uzun sessizlikleri kısaltma yaklaşımı: *İz ve Gölge* ve kısa tanıtım anlatılarında akışı sıkılaştırma (şarkı/şiir kliplerinde sakin tempo korunur).
+   - Anlık ses enerji zarfı çıkarma: Meczup’ta amber lamba parlaklığını, kamera nefesini veya atmosfer hareketini ses/vokal enerjisine kilitleme.
 
 ## Neden 0.83 Tablet Sürümüne Konulmadı?
 - Tam kare yakalama için **Node 18+ + Puppeteer + Chrome + FFmpeg** (kelime zamanlaması için ayrıca `torch/transformers/librosa`) gerektirir; Android/MatePad APK boyutunu ve bellek yükünü gereksiz şişirir.
