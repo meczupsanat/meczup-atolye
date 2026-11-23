@@ -126,6 +126,21 @@
 
 Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a alınan kişisel eksik ve fikirleri ticari Atölye hariç kodlama kararını verdi. Aktif kaynak [GEL-022](gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md) ve kapsam eşlemesidir. Ayrı dal/tek aday, mevcut ekip işi, sınırlı araç/yetki, kalıcı önizleme, gerçek dosya kanıtı ve tek insan teslimi kullanılır. Hesap, eser kalitesi ve cihaz kabulü taklit testle kapatılmaz. Canlı broker/ticari tanışma/hesap/ödeme kodu bu kararla açılmaz. Toplu test/cihaz kabulü öncesi main merge yok.
 
+## ADR-021 — 2026-11-23 — Rues Orkestrası, Boyalı Kare + 2.5D Sahne Motoru ve Genel Üretim MCP’si
+- **Durum:** Kabul edilmiş mimari karar; `feature/GEL-023-global-atolye-083` dalında kodlandı ve otomatik testlerle doğrulandı. Fiziksel cihaz, canlı hesap ve yaratıcı kalite kabulü ayrıca beklenir.
+- **Kararı veren:** Kullanıcı + ajan ortak mimari kararı (23 Kasım 2026 esin kaynakları incelemesi: RuesCommunity Orkestrası, Cinecode, Otopilot, Hermes Agent, Agents-Radar, Suno Resmî MCP).
+- **Bağlam / sorun:**
+  1. Kişisel bilgisayar olmadan MatePad merkezli çalışmada pahalı video API’leri (Veo/Omni) ve ağır yerel GPU modelleri (ComfyUI/FLUX/LTX-2/Wan2.2) bütçe veya donanım açısından uygun değil.
+  2. Mevcut yağlı boya karakter/mekân karelerini (Meczup silueti, oda, masa, sokak) bozmadan ve sıfır video kredisiyle hareketlendirme ihtiyacı.
+  3. Ajanların uydurmadan araştırması, ucuz/orta/güçlü model katmanıyla krediyi koruması, bağımsız JSON denetçiyle kendi işini onaylamaması, trendlerden proje teklifi üretmesi ve her işten sonra onaylı uzmanlaşma biriktirmesi.
+  4. Tek bir sağlayıcıya kilitlenmeden Suno Pro (resmî MCP) ve ileride Higgsfield vb. üretim platformlarını aynı standart MCP kapısından ilgili odaya/ajana bağlayabilme.
+- **Karar:**
+  1. `orchestra_ops.py`: 3 kademeli model yönlendirme + sınırlı Danışman (en çok 8 satır soru, 120 kelime yanıt, iş başına 2 / oturum başına 6), `E1–E3 × R1–R3` doğrulama matrisi, ücretsiz kaynaklarda %99 sert freni, bağımsız JSON denetçi (`ONAY`/`DUZELT`, dört komşu kontrolü) ve 5 satırlık özet rapor.
+  2. `source_research.py` + `learning_loop.py` + `work_context.py`: *"Kaynak ne diyor / Benim yorumum"* ayrımlı dürüst araştırmacı, çoklu kaynaktan trend/proje önerisi sentezi (onay olmadan görev açmaz), iş sonrası beceri gelişim adayları (onay olmadan etkinleşmez) ve SQLite FTS5 destekli kapsamlı hafıza araması.
+  3. `cinecode_studio.py`: Gerçek 16-bit PCM WAV ritim ızgarası (`beat_grid`), mevcut yağlı boya kareleri için 2.5D kamera/ışık/şiir motoru, tam üretim öncesi **2 kare ön onayı**, MatePad WebView’de oynayan deterministik `film.html`, Otopilot tarzı `.part` atomik FFmpeg MP4 (−14/−16 LUFS) ve 6 soruluk bağımsız görsel jüri.
+  4. `mcp_tools.py`: OAuth PKCE (yalnız bellekte belirteç), oda/ajan kapsamı, resmî Suno MCP ve genel görsel/video MCP şablonları, açık onaylı üretim araçları ve dönen medyanın esere otomatik sürümlü dosya olarak aktarımı.
+- **Sınır:** Kişisel Atölye kapsamındadır; ticari kodlama yok. Canlı Suno/Higgsfield/YouTube/MatePad kabulü ayrı tutulur.
+
 ## Yeni karar şablonu
 ```md
 ## ADR-0XX — YYYY-AA-GG — Başlık

@@ -149,6 +149,12 @@ def pause_external(database):
             ('studio_settings','UPDATE studio_settings SET enabled=0'),
             ('studio_jobs',"UPDATE studio_jobs SET state='Duraklatıldı' WHERE state IN ('Kuyrukta','Çalışıyor')")):
             if table in tables:db.execute(query)
+        if 'mcp_tool_servers' in tables:
+            cols={r[1] for r in db.execute('PRAGMA table_info(mcp_tool_servers)')}
+            if 'allow_production' in cols:
+                db.execute('UPDATE mcp_tool_servers SET allow_production=0 WHERE allow_production=1')
+        if 'mcp_tool_runs' in tables:
+            db.execute("UPDATE mcp_tool_runs SET state='cancelled',error='Yedekten dönüşte bekleyen dış araç çağrısı iptal edildi.' WHERE state='awaiting_approval'")
 
 
 def readable_archive(source, root, password):

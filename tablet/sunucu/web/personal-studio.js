@@ -392,6 +392,14 @@ async function showWorkLessons(work,rooms){
     const [room,agent]=scope.value.split('|');const data=await api(queryPath('/api/ogrenme-kanitlari',{work:work.id,room,agent}));content.replaceChildren();
     for(const [version,result] of Object.entries(data.method_comparisons))content.append(element('p','Yöntem v'+version+' · '+result.passed+'/'+result.evaluations+' insan değerlendirmesi geçti.'));
     if(!data.lessons.length)content.append(element('p','Bu ajana ait sonuç veya hata dersi henüz kaydedilmemiş.'));
+    for(const candidate of data.growth_candidates||[]){
+      const box=element('details');box.append(element('summary','Gelişim adayı · '+candidate.skill_name+' · '+candidate.state),element('p',candidate.rationale),element('pre',candidate.proposed_instructions));
+      if(candidate.state==='pending')box.append(
+        studioButton('Beceri önerisine çevir (Onayla)',async()=>{await api('/api/ogrenme-gelisim',{work:work.id,id:candidate.id,action:'decide',decision:'approved',confirmed:true});notify('Beceri önerisi oluşturuldu.');await draw();}),
+        studioButton('Adayı reddet',async()=>{await api('/api/ogrenme-gelisim',{work:work.id,id:candidate.id,action:'decide',decision:'rejected'});await draw();})
+      );
+      content.append(box);
+    }
     for(const lesson of data.lessons){
       const item=element('details');item.append(element('summary',lesson.note),element('p',lesson.evidence));
       const name=studioControl('input',{required:true,maxLength:100});const instructions=studioControl('textarea',{required:true,minLength:60,maxLength:2800,rows:4});
@@ -411,13 +419,15 @@ async function showAudioTariff(){
 }
 async function showMcpTools(work){
   const panel=studioSection('İzinli dış okuma araçları');const data=await api('/api/mcp-araclari');
-  panel.append(element('p','Yalnız önceden izin verdiğin okuma araçları kullanılabilir. Sunucunun okuma beyanı güvenilirlik kanıtı değildir. Gönderilecek alanları her çağrıdan önce görürsün.'));
+  panel.append(element('p','Yalnız önceden izin verdiğin okuma veya üretim MCP araçları kullanılabilir. Gönderilecek alanları, kredi/hak notunu her çağrıdan önce görürsün.'));
   for(const server of data.items)for(const tool of server.tools){
-    const fields=[];const form=studioForm(server.name+' · '+tool.name,async()=>{
+    const fields=[];const form=studioForm(server.name+' · '+tool.name+(server.room?' ('+server.room+')':''),async()=>{
       const arguments_={};for(const f of fields)if(f.control.value!==''||f.schema.type==='boolean')arguments_[f.name]=f.schema.type==='boolean'?f.control.checked:['integer','number'].includes(f.schema.type)?Number(f.control.value):f.control.value;
       const payload={request_id:newRequestId(),work:work.id,server:server.id,tool:tool.name,arguments:arguments_};const preview=await api('/api/mcp-onizle',payload);
-      const view=element('section');view.append(element('p','Gönderilecek içerik · '+JSON.stringify(preview.arguments)),studioButton('Bu içeriği seçili araca gönder',async()=>{
-        const result=await api('/api/mcp-calistir',{...payload,approval:preview.approval,confirmed:true});for(const out of result.outputs)view.append(studioButton(out.name,()=>downloadWorkAsset(out.asset,out.name)));
+      const view=element('section');view.append(element('p','Gönderilecek içerik · '+JSON.stringify(preview.arguments)));
+      if(preview.rights_note)view.append(element('small',preview.rights_note));
+      view.append(studioButton('Bu içeriği seçili araca gönder',async()=>{
+        const result=await api('/api/mcp-calistir',{...payload,mode:preview.mode,approval:preview.approval,confirmed:true});for(const out of result.outputs)view.append(studioButton(out.name,()=>downloadWorkAsset(out.asset,out.name)));
       }));form.form.append(view);
     });
     let supported=true;
@@ -429,13 +439,31 @@ async function showMcpTools(work){
     if(supported){form.form.append(form.action);panel.append(form.form);}
   }
   const add=element('details');add.append(element('summary','Güvendiğim okuma sunucusunu ekle'));
-  const name=studioControl('input',{required:true,maxLength:100});const url=studioControl('input',{type:'url',required:true});const key=studioControl('input',{type:'password',autocomplete:'off'});const chosen=element('section');
+  const name=studioControl('input',{required:true,maxLength:100});const url=studioControl('input',{type:'url',required:true});const key=studioControl('input',{type:'password',autocomplete:'off'});
+  const allowProd=studioControl('input',{type:'checkbox'});
+  const authMode=studioSelect([['bearer','API Anahtarı / Bearer'],['oauth','OAuth Girişi (örn. Suno MCP)']]);
+  const roomScope=studioSelect([['','Tüm odalar'],...(work.rooms||[]).map(r=>[r,r])]);
+  const rights=studioControl('input',{maxLength:400});
+  const chosen=element('section');
+  if((data.presets||[]).length){
+    const bar=element('div');
+    for(const preset of data.presets){
+      bar.append(studioButton('Şablon: '+preset.name,async()=>{
+        name.value=preset.name;url.value=preset.endpoint||'';authMode.value=preset.auth_mode||'oauth';
+        allowProd.checked=!!preset.allow_production;if(preset.room&&[...roomScope.options].some(o=>o.value===preset.room))roomScope.value=preset.room;
+        rights.value=preset.rights_note||'';
+      }));
+    }
+    add.append(bar);
+  }
   const discover=studioForm('Bu sunucunun okuma araçlarını göster',async()=>{
-    const args={name:name.value,endpoint:url.value,api_key:key.value,confirmed:true};const result=await api('/api/mcp-araclari',{...args,action:'discover'});chosen.replaceChildren();
+    const args={name:name.value,endpoint:url.value,api_key:key.value,allow_production:allowProd.checked,auth_mode:authMode.value,room:roomScope.value,rights_note:rights.value,confirmed:true};
+    const result=await api('/api/mcp-araclari',{...args,action:'discover'});chosen.replaceChildren();
+    chosen.append(element('small',result.notice));
     const boxes=result.tools.map(tool=>({tool,box:studioControl('input',{type:'checkbox'})}));
-    for(const x of boxes)chosen.append(studioField(x.tool.name+' · '+(x.tool.description||''),x.box));
+    for(const x of boxes)chosen.append(studioField(x.tool.name+' ('+(x.tool._mode||'read_only')+') · '+(x.tool.description||''),x.box));
     chosen.append(studioButton('Seçtiklerimi izin listesine kaydet',async()=>{await api('/api/mcp-araclari',{...args,tools:boxes.filter(x=>x.box.checked).map(x=>x.tool.name)});key.value='';await showMcpTools(work);}));
-  });discover.form.append(studioField('Sunucu adı',name),studioField('Açık HTTPS araç adresi',url),studioField('API anahtarı (gerekiyorsa, yalnız bu oturumda)',key),discover.action);add.append(discover.form,chosen);panel.append(add);
+  });discover.form.append(studioField('Sunucu adı',name),studioField('Açık HTTPS araç adresi',url),studioField('Kimlik doğrulama',authMode),studioField('Bağlı oda (isteğe bağlı)',roomScope),studioField('Üretim araçlarına izin ver (Suno / görsel / video)',allowProd),studioField('Hak / kredi notu',rights),studioField('API anahtarı (gerekiyorsa, yalnız bu oturumda)',key),discover.action);add.append(discover.form,chosen);panel.append(add);
 }
 async function showPaperAccount(work){
   const panel=studioSection('Sanal portföy');const data=await api(queryPath('/api/sanal-broker',{work:work.id}));panel.append(element('p','Bu ekran gerçek emir göndermez. Kaynak fiyatıyla sanal bakiye ve pozisyon kaydı tutar.'));

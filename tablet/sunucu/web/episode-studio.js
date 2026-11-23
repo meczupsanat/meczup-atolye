@@ -19,7 +19,7 @@ function episodeStudio(work, hub, state, refresh, episodeStatus) {
   }
   const editor=projectChoice([['plan','Kaynak ve dil planı'],['metadata','Başlık ve açıklama'],['subtitle','Altyazı dosyası'],
     ['social','Sosyal medya metni'],['translation','Çeviri metni'],['dub','Dublaj dosyası'],['cut','Platform kesiti'],
-    ['thumbnail','Kapak'],['promotion','Tanıtım planı'],['campaign','Bölüm olaylarından organik hazırlık'],['glossary','Eser adı ve terim eşlemesi'],['translate','Uzun metin ve altyazı çevirisi'],['workflow','Odalar birlikte hazırlasın'],['review','Çıktıları incele'],['media','Gerçek kare ve sesle uzman incelemesi'],['package','Bölüm paketi'],['release','Bölümün yayın kararı'],['diagnostics','Tanı ve geçici alan']],'Bir işlem seç');
+    ['thumbnail','Kapak'],['promotion','Tanıtım planı'],['campaign','Bölüm olaylarından organik hazırlık'],['glossary','Eser adı ve terim eşlemesi'],['translate','Uzun metin ve altyazı çevirisi'],['workflow','Odalar birlikte hazırlasın'],['review','Çıktıları incele'],['media','Gerçek kare ve sesle uzman incelemesi'],['package','Bölüm paketi'],['release','Bölümün yayın kararı'],['orchestra','Orkestra, model kademesi ve bağımsız denetim'],['trend_radar','Trend radarı ve proje önerileri'],['cinecode','Boyalı kare + 2.5D sahne ve 6 soruluk jüri'],['diagnostics','Tanı ve geçici alan']],'Bir işlem seç');
   section.append(studioField('Bölümde düzenlenecek alan',editor));
   const body=element('div');section.append(body);
   let mediaURLs=[];
@@ -32,6 +32,9 @@ function episodeStudio(work, hub, state, refresh, episodeStatus) {
   const chooseLanguage=()=>studioSelect((state.plan?.languages||['tr','en']).map(tag=>[tag,tag]));
   const draw=()=>{
     clearMedia();body.replaceChildren();const kind=editor.value;const contract=state.plan;
+    if(kind==='orchestra'){orchestraPane(work,body);return;}
+    if(kind==='trend_radar'){trendRadarPane(work,body);return;}
+    if(kind==='cinecode'){cinecodePane(work,local,body);return;}
     if(kind==='media'){
       const choices=work.rooms.filter(room=>['Kurgu','Müzisyen','Redaktör'].includes(room));
       if(!choices.length){body.append(element('p','Medya incelemesi için ilgili görsel/ses/yazı odasını eserde aç.'));return;}
@@ -574,3 +577,113 @@ function episodePromotionProductionPane(work,container,options){
   const poll=async()=>{if(!records.isConnected)return;try{if(container.open!==false)await update();}catch(error){if(records.isConnected)records.title=error.message;}if(records.isConnected)setTimeout(poll,2000);};setTimeout(poll,2000);
  }).catch(error=>{if(container.isConnected)container.append(element('p',error.message,'studio-error'));});
 }
+
+function orchestraPane(work,container){
+ container.append(element('p','Rues orkestra kuralı: işe göre ucuz/orta/güçlü model seçimi, ücretsiz sınırlarda %99 sert freni ve bağımsız JSON denetçi.'));
+ const area=element('div');container.append(area);
+ const load=async(openKey='')=>{
+  const open=new Set([...area.querySelectorAll('details[data-ork][open]')].map(n=>n.dataset.ork));
+  if(openKey)open.add(openKey);
+  const data=await api(queryPath('/api/orkestra',{work:work.id}));if(!area.isConnected)return;area.replaceChildren();
+  const tiers=companyDetails('Model kademeleri');tiers.dataset.ork='tiers';tiers.open=open.has('tiers');
+  for(const [id,spec] of Object.entries(data.tiers||{}))tiers.append(element('p',spec.label+' · '+spec.model+' — '+spec.description));
+  area.append(tiers);
+  const limits=companyDetails('Ücretsiz kaynak %99 freni');limits.dataset.ork='limits';limits.open=open.has('limits');
+  for(const lim of data.free_limits||[])limits.append(element('p',lim.label+' ('+lim.period+'): '+lim.used_units+'/'+lim.hard_ceiling_99+' (üst sınır '+lim.limit_units+')'));
+  const res=projectInput();const lbl=projectInput();const cap=projectInput('1000','number');
+  limits.append(studioField('Kaynak kimliği',res),studioField('Kaynak adı',lbl),studioField('Ücretsiz toplam sınır',cap),
+   studioButton('Ücretsiz %99 sınırını kaydet',async()=>{await api('/api/orkestra-islem',{action:'free_limit',resource:res.value,label:lbl.value,limit_units:Number(cap.value),used_units:0});await load('limits');}));
+  area.append(limits);
+  const reviews=companyDetails('Bağımsız denetçi kararları ('+(data.reviews||[]).length+')');reviews.dataset.ork='reviews';reviews.open=open.has('reviews');
+  for(const r of data.reviews||[])reviews.append(element('p',r.karar+' · tur '+r.round+' · '+r.reviewer+' ('+r.environment+'/'+r.risk+') · engel: '+r.engeller.length+(r.escalate_to_owner?' · Sahibe iletildi':'')));
+  area.append(reviews);
+ };
+ load().catch(error=>{if(area.isConnected)area.append(element('p',error.message,'studio-error'));});
+}
+
+function trendRadarPane(work,container){
+ container.append(element('p','Dürüst araştırmacı: "Kaynak ne diyor" ile "Benim yorumum" ayrı tutulur. Trend önerileri siz onaylamadan iş açmaz, para harcamaz.'));
+ const list=element('div');
+ container.append(studioButton('Kaynaklardan trend ve proje önerisi üret',async()=>{
+  const res=await api('/api/trend-radar-islem',{work:work.id,action:'synthesize'});notify(res.created+' yeni trend önerisi üretildi.');await load();
+ }),list);
+ const load=async()=>{
+  const data=await api(queryPath('/api/trend-radar',{work:work.id}));if(!list.isConnected)return;list.replaceChildren();
+  if(!(data.pitches||[]).length)list.append(element('p','Henüz trend önerisi yok. Açık kaynak veya fırsat ekledikten sonra sentezle.'));
+  for(const pitch of data.pitches||[]){
+   const card=companyDetails(pitch.title+' · '+pitch.state);
+   card.append(element('p','Kaynak ne diyor: '+pitch.source_says),element('p','Yorum: '+pitch.commentary),
+    element('p','Öneri ('+pitch.recommendation+'): A: '+pitch.option_a+' | B: '+pitch.option_b));
+   if(pitch.state==='pending')card.append(
+    studioButton('Onayla ve görev aç',async()=>{await api('/api/trend-radar-islem',{work:work.id,id:pitch.id,action:'decide',decision:'approved',create_job:true,confirmed:true});await load();}),
+    studioButton('Sonraya bırak',async()=>{await api('/api/trend-radar-islem',{work:work.id,id:pitch.id,action:'decide',decision:'deferred'});await load();}),
+    studioButton('Reddet',async()=>{await api('/api/trend-radar-islem',{work:work.id,id:pitch.id,action:'decide',decision:'rejected'});await load();})
+   );
+   list.append(card);
+  }
+  if((data.findings||[]).length){
+   const fbox=companyDetails('Kaynaklı araştırmacı bulguları ('+data.findings.length+')');
+   for(const f of data.findings)fbox.append(element('p',f.topic+' ['+f.verification+'] — Kaynak: '+f.source_says+' | Yorum: '+f.commentary));
+   list.append(fbox);
+  }
+ };
+ load().catch(error=>{if(list.isConnected)list.append(element('p',error.message,'studio-error'));});
+}
+
+function cinecodePane(work,localFiles,container){
+ container.append(element('p','Boyalı kare + Cinecode 2.5D motoru: sıfır video kredisiyle mevcut karelerinizi şarkı vuruşuna kilitli hareketli sahneye çevirir. Tam üretim öncesi 2 kare onayı ve 6 soruluk bağımsız jüri bulunur.'));
+ const area=element('div');container.append(area);
+ const load=async(openBoardId='')=>{
+  const open=new Set([...area.querySelectorAll('details[data-board][open]')].map(n=>n.dataset.board));
+  if(openBoardId)open.add(openBoardId);
+  const data=await api(queryPath('/api/cinecode',{work:work.id}));if(!area.isConnected)return;area.replaceChildren();
+  if(data.ffmpeg_available===false)area.append(element('p','Bu cihazda yerel FFmpeg kurulu değil; 2.5D HTML önizleme doğrudan çalışır, MP4 dışa aktarımı FFmpeg bulunan ortamda alınır.'));
+  const images=localFiles.filter(f=>/\.(png|jpe?g|webp)$/i.test(f.name));
+  const wavs=localFiles.filter(f=>/\.wav$/i.test(f.name));
+  if(images.length){
+   const builder=companyDetails('Yeni 2.5D boyalı sahne planı oluştur');
+   const title=projectInput(work.title+' · 2.5D Klip');
+   const aspect=studioSelect([['16:9','Yatay 16:9'],['9:16','Dikey 9:16 (Shorts/Reels)'],['1:1','Kare 1:1']]);
+   const audio=projectChoice(wavs.map(f=>[f.id,f.name]),'İsteğe bağlı 16-bit PCM WAV');
+   const cam=studioSelect(Object.entries(data.camera_moves||{}).map(([k,v])=>[k,v.label]));
+   const firstImg=projectChoice(images.map(f=>[f.id,f.name]));
+   const secondImg=projectChoice(images.map(f=>[f.id,f.name]),'İkinci sahne karesi (isteğe bağlı)');
+   const snap=studioControl('input',{type:'checkbox',checked:true});
+   builder.append(studioField('Plan adı',title),studioField('Biçim',aspect),studioField('Ritim için ses (WAV)',audio),
+    studioField('1. boyalı kare',firstImg),studioField('2. boyalı kare',secondImg),studioField('Kamera hareketi',cam),
+    studioField('Sahne kesmelerini şarkı ölçüsüne hizala',snap),
+    studioButton('2.5D sahne planını oluştur',async()=>{
+     const scenes=[{asset:firstImg.value,duration_ms:4000,camera:cam.value,atmosphere:'amber_lamp'}];
+     if(secondImg.value)scenes.push({asset:secondImg.value,duration_ms:4000,camera:'slow_breathe',atmosphere:'amber_lamp'});
+     const created=await api('/api/cinecode-islem',{work:work.id,action:'create',title:title.value,aspect:aspect.value,audio_asset:audio.value,snap_to_bars:snap.checked,scenes});
+     notify('2.5D sahne planı oluşturuldu.');await load(created.id||'');
+    }));
+   area.append(builder);
+  }else{
+   area.append(element('p','2.5D sahne planı için önce esere en az bir PNG/JPG boyalı kare ekleyin.'));
+  }
+  for(const board of data.storyboards||[]){
+   const card=companyDetails(board.title+' · '+board.aspect+' · '+board.scenes.length+' sahne'+(board.style_frames_approved?' · Tarz onaylı':' · 2 kare onayı bekliyor'));
+   card.dataset.board=board.id;card.open=open.has(board.id);
+   if(board.beat_grid)card.append(element('p','Ritim: '+board.beat_grid.bpm+' BPM (güven '+board.beat_grid.downbeat_confidence+'x) · '+board.beat_grid.notice));
+   if(!board.style_frames_approved)card.append(studioButton('Örnek karelerin tarzını onayla',async()=>{
+    const indices=board.scenes.slice(0,Math.min(2,board.scenes.length)).map((_,i)=>i);
+    await api('/api/cinecode-islem',{work:work.id,action:'approve_style_frames',storyboard:board.id,frame_indices:indices,confirmed:true});await load(board.id);
+   }));
+   if(board.style_frames_approved)card.append(
+    studioButton('2.5D HTML önizleme üret (sıfır kredi)',async()=>{
+     const res=await api('/api/cinecode-islem',{work:work.id,action:'preview_html',storyboard:board.id});notify(res.notice);await load(board.id);
+    }),
+    studioButton('Atomik MP4 üret (FFmpeg)',async()=>{
+     const res=await api('/api/cinecode-islem',{work:work.id,action:'render_mp4',storyboard:board.id});notify(res.notice);await load(board.id);
+    })
+   );
+   if(board.preview_html_asset)card.append(studioButton('2.5D HTML önizlemeyi indir',()=>downloadWorkAsset(board.preview_html_asset,'cinecode-onizleme.html')));
+   if(board.rendered_mp4_asset)card.append(studioButton('Üretilen MP4 dosyasını indir',()=>downloadWorkAsset(board.rendered_mp4_asset,'cinecode-kurgu.mp4')));
+   for(const rev of board.jury_reviews||[])card.append(element('p','Jüri tur '+rev.round+' · puan '+rev.score+'/10 · '+rev.fixes.length+' öneri (seçili: '+rev.selected_fixes.join(',')+')'));
+   area.append(card);
+  }
+ };
+ load().catch(error=>{if(area.isConnected)area.append(element('p',error.message,'studio-error'));});
+}
+

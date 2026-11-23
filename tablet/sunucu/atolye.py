@@ -89,6 +89,8 @@ import local_exports
 import studio_automation
 import finance_audit
 import media_adapters
+import orchestra_ops
+import cinecode_studio
 from youtube_test import PrivateTest, UploadOutcomeUnknown, video_id
 import social_posts
 import x_media
@@ -173,6 +175,8 @@ STUDIO_POST.add('/api/finans-islem')
 STUDIO_GET.add('/api/yetenekler')
 STUDIO_GET.update(('/api/kurgu-webm-arsiv','/api/kurgu-webm-kontrol'))
 STUDIO_POST.update(('/api/kurgu-webm-onizle','/api/kurgu-webm-bagla'))
+STUDIO_GET.update(('/api/orkestra','/api/trend-radar','/api/cinecode'))
+STUDIO_POST.update(('/api/orkestra-islem','/api/trend-radar-islem','/api/ogrenme-gelisim','/api/cinecode-islem'))
 STUDIO_POST.update(('/api/dokum-onizle','/api/dokum-calistir','/api/dokum-kurtar','/api/saglayici-kontrol'))
 PHONE_TEAM_READ = {'/api/telefon-teslimler','/api/telefon-teslim','/api/telefon-teslim-dosya'}
 PHONE_TEAM_POST = {'/api/telefon-teslim-karar'}
@@ -329,6 +333,8 @@ def initialize():
         scene_registry.initialize(db)
         learning_loop.initialize(db)
         model_gateway.initialize(db)
+        orchestra_ops.initialize(db)
+        cinecode_studio.initialize(db)
         room_files.rebuild(db, asset_root())
         studio.recover_publications(db)
         columns = {row['name'] for row in db.execute('PRAGMA table_info(tasks)')}
@@ -946,7 +952,18 @@ class Handler(BaseHTTPRequestHandler):
             if path=='/api/bolum-durum':return episode_status.summary(db,studio.field(query,'work',32),asset_root())
             if path=='/api/atolye-tani':return studio_diagnostics.report(db,asset_root(),TOKEN)
             if path=='/api/medya-denetimleri':return media_review.listing(db,asset_root(),studio.field(query,'work',32))
-            if path=='/api/mcp-araclari':return {'items':mcp_tools.listing(db)}
+            if path=='/api/mcp-araclari':return {'items':mcp_tools.listing(db),'presets':mcp_tools.presets()}
+            if path=='/api/orkestra':
+                return orchestra_ops.overview(db,studio.field(query,'work',32,False))
+            if path=='/api/trend-radar':
+                work=studio.field(query,'work',32)
+                return {'work':work,'findings':source_research.list_findings(db,work),'pitches':source_research.list_pitches(db,work)}
+            if path=='/api/cinecode':
+                work=studio.field(query,'work',32)
+                return {'work':work,'storyboards':cinecode_studio.list_storyboards(db,work),
+                        'ffmpeg_available':cinecode_studio.ffmpeg_available(),
+                        'camera_moves':cinecode_studio.CAMERA_MOVES,'loudness_profiles':cinecode_studio.LOUDNESS_PROFILES,
+                        'jury_questions':[{'id':k,'question':v} for k,v in cinecode_studio.JURY_QUESTIONS]}
             if path=='/api/sanal-broker':
                 work=studio.field(query,'work',32);studio.scope(db,{'work':work,'room':'finance'})
                 return {'accounts':[paper_broker.account(db,work,c) for c in ('TRY','USD','EUR','GBP')],
@@ -1264,9 +1281,67 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/api/mcp-calistir':return mcp_tools.call(database,asset_root(),data,TOKEN)
         if path=='/api/mcp-araclari':
             if data.get('action')=='discover':return mcp_tools.discover(data)
+            if data.get('action')=='oauth_start':return mcp_tools.oauth_start(data)
+            if data.get('action')=='oauth_finish':return mcp_tools.oauth_finish(data)
             with database() as db:return mcp_tools.configure(db,data)
         if path=='/api/mcp-onizle':
             with database() as db:return mcp_tools.preview(db,data,TOKEN)
+        if path=='/api/orkestra-islem':
+            action=studio.field(data,'action',32)
+            if action=='route':
+                return orchestra_ops.route_model(data.get('task_kind'),risk=data.get('risk','R2'),
+                    environment=data.get('environment','E1'),executing_tier=data.get('executing_tier'))
+            if action=='matrix':
+                return orchestra_ops.verification_cell(data.get('environment','E2'),data.get('risk','R2'),
+                    files_changed=data.get('files_changed',1),lines_changed=data.get('lines_changed',20))
+            if action=='brief':
+                return orchestra_ops.brief_report(
+                    happened=data.get('happened',''),next_step=data.get('next_step',''),
+                    option_a=data.get('option_a',''),option_b=data.get('option_b',''),
+                    recommendation=data.get('recommendation',''))
+            with database() as db:
+                if action=='free_limit':return orchestra_ops.save_free_limit(db,data)
+                if action=='consume_free_limit':
+                    return orchestra_ops.consume_free_limit(db,studio.field(data,'resource',64),data.get('increment',1))
+                if action=='review':return orchestra_ops.record_structured_review(db,data)
+                if action=='advisor':return orchestra_ops.record_advisor_query(db,data)
+            raise ValueError('Geçerli bir orkestra işlemi seç.')
+        if path=='/api/trend-radar-islem':
+            action=studio.field(data,'action',32)
+            with database() as db:
+                if action=='finding':return source_research.record_finding(db,data)
+                if action=='synthesize':
+                    return source_research.synthesize_trends(db,studio.field(data,'work',32),
+                        room=data.get('room') or 'Tasarı',agent=data.get('agent') or 'Araştırmacı',
+                        limit=min(max(int(data.get('limit',6)),1),12))
+                if action=='decide':return source_research.decide_pitch(db,data)
+            raise ValueError('Geçerli bir trend radarı işlemi seç.')
+        if path=='/api/ogrenme-gelisim':
+            action=studio.field(data,'action',32)
+            with database() as db:
+                if action=='extract':return learning_loop.extract_skill_candidate(db,data)
+                if action=='decide':return learning_loop.decide_skill_growth(db,data)
+            raise ValueError('Geçerli bir beceri gelişim işlemi seç.')
+        if path=='/api/cinecode-islem':
+            action=studio.field(data,'action',32)
+            with database() as db:
+                if action=='beat_grid':
+                    work=studio.field(data,'work',32);asset_id=studio.field(data,'audio_asset',32)
+                    rec=project_center.asset(db,asset_root(),work,asset_id,cinecode_studio.MAX_WAV_BYTES)
+                    return cinecode_studio.beat_grid((asset_root()/rec['id']).read_bytes(),
+                        lyrics=data.get('lyrics') or (),start_ms=data.get('start_ms',0),
+                        end_ms=data.get('end_ms'),beats_per_bar=data.get('beats_per_bar',4))
+                if action=='create':return cinecode_studio.create_storyboard(db,asset_root(),data)
+                if action=='approve_style_frames':return cinecode_studio.approve_style_frames(db,data)
+                if action=='preview_html':
+                    return cinecode_studio.build_film_html(db,asset_root(),studio.field(data,'work',32),
+                        studio.field(data,'storyboard',32),room=data.get('room') or 'Kurgu',agent=data.get('agent') or 'Video Kurgucusu')
+                if action=='render_mp4':
+                    return cinecode_studio.render_mp4(db,asset_root(),studio.field(data,'work',32),
+                        studio.field(data,'storyboard',32),room=data.get('room') or 'Kurgu',agent=data.get('agent') or 'Video Kurgucusu')
+                if action=='jury_review':return cinecode_studio.record_jury_review(db,data)
+                if action=='select_jury_fixes':return cinecode_studio.select_jury_fixes(db,data)
+            raise ValueError('Geçerli bir Cinecode 2.5D işlemi seç.')
         if path=='/api/uzak-arac-izin':
             with database() as db:
                 db.execute('BEGIN IMMEDIATE')

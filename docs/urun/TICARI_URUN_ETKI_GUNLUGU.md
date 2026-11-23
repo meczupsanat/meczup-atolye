@@ -1,5 +1,11 @@
 # Ticari Atölye — yalnız tasarım ve gelecek analizi için etki günlüğü
 
+## GEL-023 / ADR-021 · Rues orkestrası, trend radarı, uzmanlaşma, Boyalı Kare 2.5D ve genel üretim MCP’si
+
+- **Kişisel Atölye’de gerçek değişiklik:** `personal_runtime` `awaiting_review` kilit çakışması düzeltildi; `orchestra_ops.py` (3 kademeli model yönlendirme, %99 ücretsiz limit freni, bağımsız JSON denetçi, sınırlı danışman), `source_research.py` (dürüst araştırmacı ve çoklu kaynak trend/proje önerisi), `learning_loop.py` (onaylı beceri gelişim adayı), `work_context.py` (SQLite FTS5 karma arama), `cinecode_studio.py` (WAV ritim ızgarası, 2 kare ön onaylı 2.5D HTML/MP4, 6 soruluk görsel jüri) ve `mcp_tools.py` (OAuth PKCE, oda/ajan kapsamlı üretim MCP ve otomatik medya aktarımı — Suno/Higgsfield uyumlu) kodlandı.
+- **Ticari ürün için olası değer (yalnız fikir):** İşe göre model katmanlama, %99 ücretsiz freni ve genel MCP kapısı ileride çok kullanıcılı üründe maliyet kontrolü fikri olarak değerlendirilebilir.
+- **Ticari kod durumu:** YAPILMADI. Ticari hesap, ödeme, abonelik, reklam veya çok kiracılı kod eklenmedi.
+
 ## GEL-023 · Gerçek medya örnekli uzman model görüşü
 
 Kişisel eserin seçilmiş kare/ses aralığı, donmuş maliyet/veri kararıyla modele verilir; görüş kaynak sürümü ve telefon incelemesine bağlıdır. Güncel tarife/tavan doğrulaması eklendi. Ticari etkisi yok. Ticari çok kiracılı medya, abonelik veya ücretli ürün kodu eklenmedi.
