@@ -1,7 +1,7 @@
 // Fail clearly if the CI browser cannot exercise the real MP4 acceptance path.
 const {chromium}=require('playwright');
 (async()=>{
- const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox']});
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
  try{
   const page=await browser.newPage();
   const codecs=await page.evaluate(()=>({

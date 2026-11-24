@@ -5,8 +5,8 @@
 ## Son doğrulanan kaynak
 
 - Dal `feature/GEL-023-global-atolye-083`, [taslak PR #46](https://github.com/meczupsanat/meczup-atolye/pull/46); taban 0.82 dalı. `main` birleştirilmedi.
-- Geliştirme `0.83-test.4`, kod 86, `sanat.meczup.atolye`. **İmzalanmadı (not signed); yeni imzasız APK derlenip MatePad’de toplu kabulde doğrulanacak.**
-- Önceki üçlü yeşil kaynak `466479c` (`#45392150801`: 620/620 Python + 22/22 Chromium; `#45392149574`: imzasız APK `0.83-test.3`). `0.83-test.4` ile Meczup’un 3 ayrı kapısı (sohbet + çok odalı plan + arka plan otonom yürütücü) tek görünür eylem şeridinde ve plan onayından tek tık otonom başlatma köprüsünde birleştirildi; oda/ajan sohbetleri Gemini bağlıyken otomatik canlı kipe geçer ve görünür `@Ajan` katılım çubuğu gösterir; `company_ops.pick_room_agent` + genişletilmiş `ROLE_SIGNALS` ile 10 odanın tamamında akıllı uzman seçimi eklendi.
+- Geliştirme `0.83-test.4`, kod 86, `sanat.meczup.atolye`. **İmzalanmadı (not signed); tam yerel doğrulama (621/621 Python, 22/22 gerçek Chrome, gerçek 0.64 SQLite geçişi) ve yerel imzasız APK derlemesi (`Meczup_Atolye_0.83-test.4_aligned-unsigned.apk`, SHA-256 `4f7dc7c1...4fc2`) tamamlandı. Özel depo aylık ücretsiz GitHub Actions dakika kotası dolduğu için Actions akışları başlamadan durdu.**
+- Önceki üçlü yeşil CI kaynağı `466479c` (`#45392150801`: 620/620 Python + 22/22 Chromium; `#45392149574`: imzasız APK `0.83-test.3`). `0.83-test.4` ile Meczup’un 3 ayrı kapısı (sohbet + çok odalı plan + arka plan otonom yürütücü) tek görünür eylem şeridinde ve plan onayından tek tık otonom başlatma köprüsünde birleştirildi; oda/ajan sohbetleri Gemini bağlıyken otomatik canlı kipe geçer ve görünür `@Ajan` katılım çubuğu gösterir; `company_ops.pick_room_agent` + genişletilmiş `ROLE_SIGNALS` ile 10 odanın tamamında akıllı uzman seçimi eklendi.
 
 ## 23 Kasım’da tamamlanan tüm kod adımları
 
@@ -23,12 +23,12 @@
 
 ## Fiziksel cihaz, canlı hesap ve yaratıcı kabul (en son toplu aşama)
 
-Otomatik testler (619 Python, 22 Chromium ve imzasız APK derlemesi) aşağıdaki gerçek dünya kabullerinin yerine geçmez:
-- İlk MatePad güncelleme kurulumu (`bee4ebb`) açıldı; yeni arayüz düzeltmeli 0.83 APK’sının yerel imzayla yeniden kurulması, özel yedekten geri yükleme ve cihaz uykusu/ağ kesintisi testi.
-- Canlı Suno Pro MCP OAuth bağlantısı (ve istenirse Higgsfield vb. üretim MCP’si), YouTube/Instagram/X/TikTok canlı hesap izinleri.
+Otomatik testler (621/621 Python, 22/22 gerçek Chrome ve imzasız APK derlemesi) aşağıdaki gerçek dünya kabullerinin yerine geçmez:
+- `Meczup_Atolye_0.83-test.4_aligned-unsigned.apk` çıktısının yerel `.p12` ile imzalanıp MatePad’de kurulması, özel yedekten geri yükleme ve cihaz uykusu/ağ kesintisi testi.
+- Canlı Gemini anahtarıyla Meczup sohbeti, çok-ajanlı oda sohbetleri ve arka plan otonom `Meczup yönetsin` yürütmesi; ayrıca Suno Pro MCP OAuth, YouTube/Instagram/X/TikTok canlı hesap izinleri.
 - Gerçek Eşik yağlı boya kareleri + WAV ile 2.5D/Flow hibrit kurgunun yaratıcı değerlendirmesi; gerçek Türkçe sesle Whisper ve şiir/kitap/çeviri kalitesi.
 - İleride (0.83 kabulü sonrası) eski tarihsel PR/Issue temizliği, bağımsız Android FFmpeg/Whisper paketleme değerlendirmesi, büyük dosyaların (`calisma.js`, `atolye.py`) modüler bölünmesi ve **PC/masaüstü sürümü için Meczup’un özgün görsel dilini koruyan [3B Three.js, ölçülü ışık/kontrast ve ses-ritim teknik esin notu](../urun/ESIN_PC_VIDEO_YUMURTA_STILI_2026-11-23.md)** (yumurta görsel stili kopyalanmaz; tablet 0.83 mevcut hafif hâliyle korunur).
 
 ## Sıradaki tek adım
 
-Yeni arayüz düzeltmelerinin tam CI + imzasız APK derlemesi tamamlandıktan sonra yeni `Meczup_Atolye_0.83-test.1_aligned-unsigned.apk` çıktısını MatePad’de yerel `.p12` ile imzalayıp güncelle ve kalan cihaz/canlı hesap/eser kabullerini yürüt. Kabul tamamlanmadan `main`e birleştirme yapılmaz; ticari kod eklenmez.
+Kullanıcı onayıyla yerel derlenmiş `Meczup_Atolye_0.83-test.4_aligned-unsigned.apk` (kod 86) çıktısını özel depodaki taslak GitHub Release üzerinden (veya Actions kotası yenilenince CI’dan) MatePad’e indirip yerel `.p12` ile imzalayarak güncelle ve canlı Gemini + toplu cihaz/hesap/eser kabullerini yürüt. Kabul tamamlanmadan `main`e birleştirme yapılmaz; ticari kod eklenmez.

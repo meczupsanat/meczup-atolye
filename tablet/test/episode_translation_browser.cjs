@@ -27,7 +27,7 @@ finally:stop.set();thread.join(2);fx.doCleanups()
  const next=()=>new Promise((resolve,reject)=>{lines.once('line',line=>{try{resolve(JSON.parse(line));}catch(e){reject(e);}});fixture.once('exit',code=>reject(Error(code+' '+stderr)));});
  const stats=()=>{const result=next();fixture.stdin.write('stats\n');return result;};
  try{
-  const info=await next();browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox']});
+  const info=await next();browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
   const page=await browser.newPage({viewport:{width:1440,height:1000},acceptDownloads:true});page.setDefaultTimeout(20000);
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
   await page.route('**/*',route=>new URL(route.request().url()).origin===info.url?route.continue():route.abort());

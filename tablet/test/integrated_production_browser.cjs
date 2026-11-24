@@ -27,7 +27,7 @@ finally:
       readline.createInterface({input:server.stdout}).once('line', line => resolve(JSON.parse(line)));
       server.once('exit', code => reject(new Error('Fixture exited ' + code)));
     });
-    browser = await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox']});
+    browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
     const page = await browser.newPage({viewport:{width:1280,height:900},acceptDownloads:true});
     const errors = [];
     page.on('pageerror', error => errors.push(error.stack));

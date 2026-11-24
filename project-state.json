@@ -20,20 +20,20 @@
       "stored_in_repository": false
     },
     "tests": {
-      "python": "pending_ci_for_083_test_4 (prior 466479c: 620/620 PASS)",
-      "browser": "pending_ci_for_083_test_4 (prior 466479c: 22/22 Chromium PASS)",
-      "android_release": "unsigned_pending_ci_for_083_test_4 (prior 0.83-test.3 #45392149574 built cleanly)",
+      "python": "PASS 621/621 across 76 modules (local devbox; GitHub Actions monthly private-repo quota reached)",
+      "browser": "PASS 22/22 real Chrome 158 H.264/AAC (local devbox; GitHub Actions monthly private-repo quota reached)",
+      "android_release": "unsigned_built_locally_verified (Meczup_Atolye_0.83-test.4_aligned-unsigned.apk sha256=4f7dc7c1b9fde28adb4661f8e200513db28a1e58eac82e08ab7a9740aefa4fc2; prior CI 0.83-test.3 #45392149574)",
       "physical_and_creative": "awaiting_batch_matepad_live_gemini_acceptance_on_083_test_4",
       "source_validation": "https://github.com/meczupsanat/meczup-atolye/actions/runs/45392150801",
-      "pr_python_validation": "https://github.com/meczupsanat/meczup-atolye/actions/runs/45390802111",
-      "legacy_064_migration": "PASS actual 0.64 source and synthetic data, same source SHA and CI run"
+      "pr_python_validation": "https://github.com/meczupsanat/meczup-atolye/actions/runs/45392158264",
+      "legacy_064_migration": "PASS actual 0.64 source and synthetic data (local devbox verified on 0.83-test.4)"
     },
     "user_device_acceptance": {
       "installed_and_opened": false,
       "full_functional_acceptance": false
     },
     "draft_pr": 46,
-    "last_verified_source_commit": "466479c",
+    "last_verified_source_commit": "50886f5",
     "unsigned_android_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/45392149574"
   },
   "pointers": {

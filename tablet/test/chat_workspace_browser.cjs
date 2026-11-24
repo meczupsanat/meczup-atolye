@@ -31,7 +31,7 @@ finally:fixture.doCleanups()
       readline.createInterface({input:server.stdout}).once('line',line => resolve(JSON.parse(line)));
       server.once('exit',code => reject(Error(code + ' ' + stderr)));
     });
-    browser = await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox']});
+    browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
     const page = await browser.newPage({viewport:{width:1440,height:1000},hasTouch:true});
     page.setDefaultTimeout(12000);
     const errors = [];

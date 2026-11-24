@@ -21,7 +21,7 @@ finally:fx.doCleanups()
  let errorsLog='',browser;fixture.stderr.on('data',b=>errorsLog+=b);
  try{
  const info=await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error(errorsLog)),15000);readline.createInterface({input:fixture.stdout}).once('line',line=>{clearTimeout(timer);resolve(JSON.parse(line));});fixture.once('exit',code=>reject(new Error(code+errorsLog)));});
- browser=await chromium.launch({executablePath:'/usr/bin/chromium',headless:true,args:['--no-sandbox']});const page=await browser.newPage({viewport:{width:1200,height:800},acceptDownloads:true});page.setDefaultTimeout(10000);
+ browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',headless:true,args:['--no-sandbox']});const page=await browser.newPage({viewport:{width:1200,height:800},acceptDownloads:true});page.setDefaultTimeout(10000);
  const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());
  await page.addInitScript(token=>sessionStorage.setItem('meczup-code',token),info.token);
  await page.goto(info.url);await page.waitForFunction(()=>document.getElementById('connection').textContent==='Bağlı');

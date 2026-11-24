@@ -89,6 +89,7 @@ async function showMeczupPlan(seed = '', source = null, selectedWork = '') {
     stages:[...rows.children].map(row=>row.readStep()),
     ...(source && source.work === workPicker.value ? {selection_version:source.version} : {})
   });
+  const historicBox = element('div');
   const showExisting = async() => {
     const record = await api(queryPath('/api/meczup-planlar',{work:workPicker.value}));
     const historic = element('details');
@@ -148,7 +149,7 @@ async function showMeczupPlan(seed = '', source = null, selectedWork = '') {
       item.append(runAuto,showReturn,startGoal,resultArea);
       historic.append(item);
     }
-    panel.append(historic);
+    historicBox.replaceChildren(historic);
   };
   const makePlan=studioForm('Planı önizle · henüz görev açılmaz',async()=>{
     const payload=readPayload();
@@ -165,14 +166,13 @@ async function showMeczupPlan(seed = '', source = null, selectedWork = '') {
       const startAutoNow = studioButton('Meczup şimdi arka planda başlatsın (Otonom yürüt)', () =>
         launchAutonomousPlan(payload.work, result.plan, payload.goal));
       startAutoNow.classList.replace('quiet', 'primary');
-      const reloadPlans = studioButton('Onaylı planlar listesini yenile', () => showMeczupPlan('', null, payload.work));
       review.replaceChildren(
         element('h3', 'Plan onaylandı · İlk oda işi hazır'),
         element('p', 'İstersen Meczup bu planı arka planda adım adım yürütsün ve biten teslimi sana onay için getirsin.'),
-        startAutoNow,
-        reloadPlans
+        startAutoNow
       );
       review.hidden = false;
+      await showExisting();
     });
     const list=element('div','','studio-list');
     draft.stages.forEach((step,i)=>{
@@ -198,7 +198,6 @@ async function showMeczupPlan(seed = '', source = null, selectedWork = '') {
     addStep();
     addStep();
     invalidate();
-    panel.querySelector('details')?.remove();
     await showExisting();
   });
   if(library.gemini) {
@@ -264,7 +263,7 @@ async function showMeczupPlan(seed = '', source = null, selectedWork = '') {
     panel.append(element('p','Gemini bağlantısı yok. Planı tamamen yerel olarak elle hazırlayabilir veya önce Gemini bağlayabilirsin.'),
       studioButton('Gemini bağla', () => byId('open-connections')?.click()));
   }
-  panel.append(form,review);
+  panel.append(form,review,historicBox);
   addStep();
   addStep();
   await showExisting();

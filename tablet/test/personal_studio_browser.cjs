@@ -28,7 +28,7 @@ finally:stop.set();thread.join(2);fx.doCleanups()
  let browser,stderr='';server.stderr.on('data',s=>stderr+=s);
  try{
  const info=await new Promise((resolve,reject)=>{readline.createInterface({input:server.stdout}).once('line',s=>resolve(JSON.parse(s)));server.once('exit',c=>reject(Error(c+' '+stderr)));});
- browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox']});
+ browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
  const page=await browser.newPage({viewport:{width:1280,height:900},acceptDownloads:true});page.setDefaultTimeout(15000);const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',r=>new URL(r.request().url()).origin===info.url?r.continue():r.abort());
  await page.addInitScript(t=>sessionStorage.setItem('meczup-code',t),info.token);await page.goto(info.url);
