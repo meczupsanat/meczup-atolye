@@ -242,5 +242,13 @@ async function showFinanceAudit(work,files) {
 
 document.addEventListener('DOMContentLoaded',()=>{
   if(isPhone)return;
-  const today=byId('today-refresh');if(today){const entry=studioButton('Eserler ve sıradaki iş',()=>showWorks());entry.id='today-project-center';today.parentElement.append(entry,studioButton('Rutinler ve kaynaklar',()=>showStudioRoutines()),studioButton('Sağlayıcı durumları',showProviderCapabilities));}
+  const menu=document.querySelector('#desk-dock .secondary-tools-menu');
+  const details=document.querySelector('#desk-dock .secondary-tools');
+  if(menu){
+    const routinesBtn=studioButton('Rutinler ve kaynaklar',()=>{if(details)details.open=false;showStudioRoutines();});
+    const providersBtn=studioButton('Sağlayıcı durumları',()=>{if(details)details.open=false;showProviderCapabilities();});
+    routinesBtn.id='open-routines';
+    providersBtn.id='open-providers';
+    menu.append(routinesBtn,providersBtn);
+  }
 });

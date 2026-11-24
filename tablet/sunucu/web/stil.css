@@ -1545,6 +1545,37 @@ body:not(.phone) #desk-dock .secondary-tools-menu > button:hover {
   transform: none;
 }
 
+/* Keep docked Meczup chat compact by default so Çalışma odaları never gets crushed on MatePad */
+body:not(.phone) #desk-bottom {
+  padding: .38rem .8rem;
+  max-height: 36dvh;
+}
+body:not(.phone) #desk-bottom nav {
+  margin-bottom: .28rem;
+}
+body:not(.phone) .chat-frame.is-docked {
+  height: var(--chat-dock-height, 136px);
+  max-height: 55dvh;
+}
+body:not(.phone) .chat-frame.is-docked > .window-titlebar {
+  padding: .18rem .55rem;
+  min-height: 28px;
+}
+body:not(.phone) .chat-frame.is-docked > .window-titlebar h2 {
+  font-size: .88rem;
+}
+body:not(.phone) .chat-frame.is-docked .chat-panel {
+  padding: .24rem .6rem .35rem;
+  gap: .18rem;
+}
+body:not(.phone) .chat-frame.is-docked .chat-composer {
+  padding-top: .22rem;
+}
+body:not(.phone) .chat-frame.is-docked .chat-composer > textarea {
+  min-height: 38px;
+  height: 40px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .primary, .actions > button:first-child, .quiet, .tabs button, .actions button, .room-switches button,
   .studio-panel button, .graph-icon, .graph-signature, .panel, .task, .studio-record,

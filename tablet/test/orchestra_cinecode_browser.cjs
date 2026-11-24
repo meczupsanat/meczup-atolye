@@ -31,21 +31,29 @@ finally:fx.doCleanups()
   await page.addInitScript(token=>{if(window===window.top)sessionStorage.setItem('meczup-code',token);},info.token);await page.goto(info.url);
   await page.waitForFunction(()=>document.getElementById('connection').textContent==='Bağlı');
 
-  // 0. MatePad real-device UX regressions: full-height stage, floating tools menu, clean left rail, no Fed button in Tasarı
+  // 0. MatePad real-device UX regressions: full-height stage, floating tools menu, clean left rail, compact docked chat without keyboard steal, no Fed button in Tasarı
+  await page.waitForSelector('.chat-frame.is-docked');
+  const activeTag=await page.evaluate(()=>document.activeElement?.tagName||'');
+  assert.notEqual(activeTag,'TEXTAREA');
   assert.equal(await page.locator('#personal-home').isVisible(),false);
   assert.equal(await page.locator('#desk-dock #start-personal-work').isVisible(),true);
   const beforeGraph=await page.locator('#room-graph').boundingBox();
+  assert.ok(beforeGraph&&beforeGraph.height>=450,JSON.stringify(beforeGraph));
   await page.getByText('Çalışma araçları',{exact:true}).click();
   assert.equal(await page.locator('#open-atlas').isVisible(),true);
+  assert.equal(await page.locator('#open-routines').isVisible(),true);
+  assert.equal(await page.locator('#open-providers').isVisible(),true);
   const afterGraph=await page.locator('#room-graph').boundingBox();
   assert.ok(Math.abs(beforeGraph.y-afterGraph.y)<=1&&Math.abs(beforeGraph.height-afterGraph.height)<=1,JSON.stringify({beforeGraph,afterGraph}));
   await page.getByText('Çalışma araçları',{exact:true}).click();
   await page.locator('#open-today').click();
   await page.locator('#today-work').waitFor({state:'visible'});
   const selectBox=await page.locator('#today-work').boundingBox();
-  const entryBox=await page.locator('#today-project-center').boundingBox();
   assert.ok(selectBox&&selectBox.width>=130,JSON.stringify(selectBox));
-  assert.ok(entryBox&&entryBox.height<=54&&entryBox.width>=200,JSON.stringify(entryBox));
+  assert.equal(await page.locator('#today-project-center').count(),0);
+  const todayText=await page.locator('#today').evaluate(el=>el.textContent||'');
+  assert.equal(todayText.includes('İlk eserini aç'),false);
+  assert.equal(todayText.includes('Onay bekliyor'),true);
   await page.locator('#open-today').click();
   await page.evaluate(work=>showConversation('Tasarı','',work),info.work);
   const tasariDialog=page.getByRole('dialog',{name:'Tasarı Odası sohbeti',exact:true});

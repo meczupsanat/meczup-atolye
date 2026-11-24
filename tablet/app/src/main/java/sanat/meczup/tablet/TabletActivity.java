@@ -134,9 +134,11 @@ public final class TabletActivity extends ComponentActivity {
         WebSettings settings = panel.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
+        settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        panel.clearCache(true);
         panel.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView view, String url) {

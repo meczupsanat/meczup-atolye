@@ -8,7 +8,7 @@ const chatWorkspace = (() => {
   layer.id = 'chat-window-layer';
   document.body.append(layer);
 
-  function focus(entry) {
+  function focus(entry, autoFocus = true) {
     if (entry.docked) {
       byId('chat-dock-slot').hidden = false;
       byId('bottom-brief').hidden = true;
@@ -22,13 +22,13 @@ const chatWorkspace = (() => {
     entry.body.hidden = false;
     entry.frame.classList.remove('is-minimized');
     entry.tab.setAttribute('aria-pressed', 'true');
-    entry.frame.querySelector('textarea[data-chat-input]')?.focus({preventScroll:true});
+    if (autoFocus) entry.frame.querySelector('textarea[data-chat-input]')?.focus({preventScroll:true});
   }
 
-  function find(key, seed = '') {
+  function find(key, seed = '', autoFocus = true) {
     const entry = entries.get(key);
     if (!entry) return null;
-    focus(entry);
+    focus(entry, autoFocus);
     if (seed) {
       const input = entry.frame.querySelector('textarea[data-chat-input]');
       if (input) {
@@ -39,7 +39,7 @@ const chatWorkspace = (() => {
     return entry;
   }
 
-  function begin(key, title, docked = false, activate = true) {
+  function begin(key, title, docked = false, activate = true, autoFocus = true) {
     let entry = entries.get(key);
     if (!entry) {
       const frame = element('section', '', 'chat-frame' + (docked ? ' is-docked' : ''));
@@ -90,7 +90,7 @@ const chatWorkspace = (() => {
         entry.geometry.use('conversation');
       }
     }
-    if (activate) focus(entry);
+    if (activate) focus(entry, autoFocus);
     const panel = element('section', '', 'chat-panel');
     // Existing conversation code moves this heading into its settings header.
     const heading = element('h2', title);
@@ -109,7 +109,7 @@ const chatWorkspace = (() => {
     frame.prepend(handle);
     let gesture = null;
     const paint = value => {
-      const height = Math.max(180, Math.min(value, window.innerHeight * 0.7));
+      const height = Math.max(118, Math.min(value, window.innerHeight * 0.65));
       frame.style.setProperty('--chat-dock-height', height + 'px');
       handle.setAttribute('aria-valuenow', String(Math.round(height)));
     };

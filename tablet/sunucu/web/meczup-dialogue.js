@@ -57,9 +57,9 @@ function chosenTextFrom(node, fallback) {
   return String(fallback || '').slice(0, 4000);
 }
 
-async function showMeczupChat(seed = '', forceRefresh = false) {
-  if (!forceRefresh && chatWorkspace.find('meczup', seed)) return;
-  const panel = chatWorkspace.begin('meczup', 'Meczup', true, !forceRefresh);
+async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true) {
+  if (!forceRefresh && chatWorkspace.find('meczup', seed, autoFocus)) return;
+  const panel = chatWorkspace.begin('meczup', 'Meczup', true, !forceRefresh, autoFocus);
   let state, planOptions, library;
   try {
     const loaded = await Promise.all([

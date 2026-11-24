@@ -1790,14 +1790,6 @@ function renderToday(data) {
     lane.dataset.todayLane = key;
     lanes.push(lane);
   }
-  if (!data.items.length && !data.works.length) {
-    const welcome = element('section', '', 'today-lane');
-    welcome.append(element('h2', 'İlk eserini aç'),
-      element('p', 'Eser eklediğinde görevlerini ve onaylarını burada takip edebilirsin.'),
-      studioButton('Eser ekle', () => showWorks()));
-    grid.replaceChildren(welcome);
-    return;
-  }
   grid.replaceChildren(...lanes);
 }
 

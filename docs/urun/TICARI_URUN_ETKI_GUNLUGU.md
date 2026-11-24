@@ -1,5 +1,11 @@
 # Ticari Atölye — yalnız tasarım ve gelecek analizi için etki günlüğü
 
+## GEL-023 · 0.83-test.2 (sürüm kodu 84) MatePad önbellek, kompakt sohbet ve sade sol menü düzeltmeleri
+
+- **Kişisel Atölye’de gerçek değişiklik:** Gerçek MatePad testinde eski `0.83-test.1` (kod 83) dosyalarının WebView önbelleğinde kalması ve açılışta otomatik klavye odağıyla açılan 250 px alt Meczup çubuğunun `Çalışma odaları`nı sıkıştırması giderildi (`TabletActivity.java` `LOAD_NO_CACHE` + `clearCache(true)`, `versionCode 84`, `chat-workspace.js` `autoFocus=false` + varsayılan `136px` kompakt yükseklik). Sol `Bugün` menüsündeki tekrar eden `Eserler ve sıradaki iş` / `İlk eserini aç` (`Eser ekle`) öğeleri kaldırıldı; `Rutinler ve kaynaklar` ile `Sağlayıcı durumları` yüzer `Çalışma araçları` menüsüne taşındı.
+- **Ticari ürün için olası değer (yalnız fikir):** Ticari etkisi yok.
+- **Ticari kod durumu:** YAPILMADI.
+
 ## GEL-023 · Gerçek MatePad ilk kurulum geri bildirimi ve masaüstü/tablet arayüz düzeltmeleri
 
 - **Kişisel Atölye’de gerçek değişiklik:** İlk MatePad kurulumundan gelen geri bildirimle sol `Bugün` menüsü üst kontrolleri tam genişlikli ve okunaklı hâle getirildi; `Çalışma araçları` açılır menüsü odalar haritasını daraltmayan yüzer (floating) menüye dönüştürüldü; `Bugünkü çalışmalar` şeridi kaldırılıp `Bir hedef üzerinde çalış` düğmesi ve kısa durum özeti üst araç çubuğuna taşındı (`Çalışma odaları` tam yüksekliğe kavuştu); Tasarı Odası’ndaki manuel `Fed kaynak takibi` / `Fed duyurularını getir` düğmesi kaldırıldı ve Finans/Analiz odalarında TCMB + Fed + kayıtlı resmî akışları kapsayan **Otomatik piyasa ve makro takibi** görünümüne geçirildi.

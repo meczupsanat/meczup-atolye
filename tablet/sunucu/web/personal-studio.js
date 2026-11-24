@@ -356,7 +356,7 @@ if(!isPhone){
       const [{items},runs]=await Promise.all([api('/api/bugun'),api('/api/kisisel-calisma')]);
       if (!chatStarted) {
         chatStarted=true;
-        showMeczupChat().catch(error => notify(error.message,true));
+        showMeczupChat('',false,false).catch(error => notify(error.message,true));
       }
       const running=runs.items.filter(r=>r.goal_state==='running').length;
       homeStatus.textContent=items.length+' açık · '+running+' çalışma';

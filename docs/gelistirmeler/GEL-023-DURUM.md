@@ -5,10 +5,8 @@
 ## Son doğrulanan kaynak
 
 - Dal `feature/GEL-023-global-atolye-083`, [taslak PR #46](https://github.com/meczupsanat/meczup-atolye/pull/46); taban 0.82 dalı. `main` birleştirilmedi.
-- Geliştirme `0.83-test.1`, kod 83, `sanat.meczup.atolye`. **İmzasız APK derlendi (not signed); imza ve fiziksel MatePad/telefon kabulü henüz yok.**
-- Doğrulanan kod kaynağı `bee4ebb24dceeebc0d08e17f7ea1c56d53fa2efc`, Git ağacı `95879b514eba56b72098be1105632be8ea87a085`.
-- [Tam CI (0.83 GEL-023 validation #45287227921)](https://github.com/meczupsanat/meczup-atolye/actions/runs/45287227921) ve [PR Python/bellek kontrolü #45287235297](https://github.com/meczupsanat/meczup-atolye/actions/runs/45287235297): **619/619 Python ve 22/22 gerçek Chromium tarayıcı senaryosu başarılı**. Gerçek 0.64 kaynaklı sentetik geçiş, JavaScript, proje belleği/kişisel kapsam (47 kayıtlı madde) ve Node bekleme kontrolleri geçti.
-- [0.83 imzasız Android APK derlemesi #45287225261](https://github.com/meczupsanat/meczup-atolye/actions/runs/45287225261) (`bee4ebb` üzerinde birebir güncel kaynak): Gradle 8.9 + Chaquopy 3.12 + güncel `TabletActivity.java` açılış ekranı + `network_security_config.xml` + `zipalign` başarılı; `meczup-unsigned-build` çıktısı hazır (imzalanmadı).
+- Geliştirme `0.83-test.2`, kod 84, `sanat.meczup.atolye`. **İmzalanmadı (not signed); yeni imzasız APK derlenip MatePad’de `0.83-test.1` (kod 83) üzerine yükseltilerek doğrulanacak.**
+- Önceki doğrulanan kaynak `9a8c9f602cba567c149bdfd0ec555ab7b2783cb6` (`#45299398574`: 619/619 Python + 22/22 Chromium; `#45299442203`: imzasız APK). `0.83-test.2` ile WebView `LOAD_NO_CACHE` + `clearCache(true)`, kompakt alt Meczup çubuğu (otomatik klavye odağı yok), sadeleştirilmiş sol `Bugün` menüsü (`Rutinler ve kaynaklar` + `Sağlayıcı durumları` yüzer `Çalışma araçları` içinde; tekrar eden `Eserler`/`Eser ekle` yok) ve gerçek `versionCode 84` yükseltmesi eklendi.
 
 ## 23 Kasım’da tamamlanan tüm kod adımları
 
