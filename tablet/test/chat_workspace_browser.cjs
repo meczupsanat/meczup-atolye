@@ -132,9 +132,10 @@ finally:fixture.doCleanups()
     await page.mouse.move(box.x+box.width/2+90,box.y+40);
     await page.mouse.up();
     assert.equal(await edit.evaluate(node => node.classList.contains('window-positioned')),true);
+    const dockBefore = await meczup.evaluate(node => node.offsetHeight);
     await page.getByRole('separator',{name:'Meczup sohbet alanının yüksekliği'}).focus();
     await page.keyboard.press('ArrowUp');
-    assert.ok(await meczup.evaluate(node => node.offsetHeight > 250));
+    assert.ok(await meczup.evaluate((node, prev) => node.offsetHeight >= prev + 24, dockBefore));
     await edit.getByLabel('Video Kurgucusu sohbetini kapat',{exact:true}).click();
     assert.equal(await page.locator('.chat-frame').count(),2);
     await page.evaluate(work => showConversation('Kurgu','Video Kurgucusu',work),info.work);

@@ -311,5 +311,5 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
   consentDetails.append(bottom);
   panel.append(send.form);
   transcript.scrollTop=transcript.scrollHeight;
-  if (!forceRefresh) message.focus();
+  if (!forceRefresh && autoFocus) message.focus();
 }
