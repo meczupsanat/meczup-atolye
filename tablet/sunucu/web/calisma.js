@@ -761,9 +761,9 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   });
   message.setAttribute('aria-label', 'Mesaj');
   message.dataset.chatInput = 'true';
-  const mode = studioSelect([['local','Yerel hafıza okuması'], ...(state.gemini ? [['gemini','Gemini ile sohbet']] : [])]);
+  const mode = studioSelect([...(state.gemini ? [['gemini','Gemini ile sohbet']] : []), ['local','Yerel hafıza okuması']]);
   const model = element('select');
-  if (state.gemini) mode.value = chatDrafts.get(draftKey)?.mode || 'local';
+  if (state.gemini) mode.value = chatDrafts.get(draftKey)?.mode || 'gemini';
   fillGeminiPicker(model, state.models, state.priced_models, chatDrafts.get(draftKey)?.model);
   const modelField = studioField('Gemini modeli', model);
   const refreshModels = studioButton('Gemini modellerini güncelle', async () => {
@@ -777,6 +777,29 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   modeButton.classList.add('chat-mode');
   modeButton.setAttribute('aria-label', 'Çalışma biçimi ve model');
   header.insertBefore(modeButton, settings);
+  if (!state.gemini && !isPhone) {
+    const connectAi = studioButton('Gemini bağla', () => byId('open-connections')?.click());
+    connectAi.classList.add('chat-connect-ai');
+    header.insertBefore(connectAi, modeButton);
+  }
+  const agentsBar = element('div', '', 'room-agents-bar');
+  if (!agent && data.rooms[room]?.length) {
+    agentsBar.append(element('span', 'Odadaki ajanlar (ilgililer birlikte yanıtlar):', 'room-agents-label'));
+    for (const member of data.rooms[room]) {
+      const chip = studioButton('@' + member, () => {
+        const prefix = '@' + member + ' ';
+        if (!message.value.includes(prefix)) {
+          message.value = (message.value ? message.value.trimEnd() + ' ' : '') + prefix;
+          message.dispatchEvent(new Event('input', {bubbles:true}));
+        }
+        message.focus();
+      });
+      chip.classList.add('room-agent-chip');
+      agentsBar.append(chip);
+    }
+  } else {
+    agentsBar.hidden = true;
+  }
 
   const context = element('details', '', 'chat-context');
   context.append(element('summary', 'Gemini’ye eklenecek bağlam'));
@@ -938,7 +961,7 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   settingsBody.append(memory, publicResearchTools(writeMemory, memoForm));
   if (scope.work && room === 'finance') settingsBody.append(paperPortfolioControls(scope.work), strategyTools(scope, assets, state.tests));
   if (['finance','analysis'].includes(room)) settingsBody.append(researchTools(writeMemory, memoForm));
-  panel.append(header, transcript, selectionBar, send.form);
+  panel.append(header, agentsBar, transcript, selectionBar, send.form);
   updateMode();
   transcript.scrollTop = transcript.scrollHeight;
 

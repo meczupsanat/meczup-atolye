@@ -1,12 +1,14 @@
 # Sürüm geçmişi — tarihsel, geri alınamaz kayıt düzeni
 
-## Aktif 0.82 adayı
+## Aktif 0.83 adayı
 
-[0.82-test.1 · kişisel Atölye toplu geliştirme](0.82-test.1.md). İmza, derleme ve toplu test durumları bu kayıtta ayrı tutulur. 0.81 aşağıda tarihsel imzalı aday olarak korunur.
+[0.83-test.4 · Tek akışta Meczup koordinasyonu, otomatik Gemini sohbet kipi, akıllı oda-ajan yönlendirmesi](0.83-test.4.md) (dal `feature/GEL-023-global-atolye-083`, taslak PR #46, sürüm kodu 86). İmza, derleme ve toplu MatePad kabul durumları ayrı tutulur.
 
 Bu klasör **her kaynak/cihaz sürümüne ait doğrulanabilir geçmişi** saklar. Bir öncekinin üzerine yazılmaz. Her kayıt bir sürümün teknik kaynak ve gerçek kabul kanıtını birlikte taşır.
 
 ## Şu anda
+- **0.83-test.1..3 ara geliştirme adayları:** [0.83-test.1](0.83-test.1.md), [0.83-test.2](0.83-test.2.md), [0.83-test.3](0.83-test.3.md).
+- **0.82-test.1 kişisel Atölye toplu geliştirme:** [0.82-test.1](0.82-test.1.md).
 - **0.81-test.1 imzalı entegrasyon adayı:** [Birleşik Meczup üretimi ve 0.64 veri geçişi](0.81-test.1.md). İmza ve sertifika eşleşmesi doğrulandı. MatePad, telefon ve yaratıcı kabul bekliyor.
 - **0.80-test.1 kaynak adayı:** [KURGU-07, insanın son üç konuşmacılı kaba kurguya zamanladığı SRT metnini gerçekten WebM karelerine çizme](0.80-test.1.md). İnsan kaynak onayı, tam SRT SHA kaydı; gerçek cihaz/Codex/kurulum hâlâ ayrı.
 - **0.79-test.1 kaynak adayı:** [KURGU-06, kaydedilmiş WebM'yi gerçek oynatıcıda izleme, zaman kodlu SHA yorumu ve isteğe bağlı Kurgu oda işi](0.79-test.1.md). İnsan kabulü değildir; CI, Codex ve MatePad ayrı.

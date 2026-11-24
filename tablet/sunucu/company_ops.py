@@ -89,12 +89,72 @@ def event(db, work, subject, action, note=''):
                (work, subject, action, note, studio.stamp()))
 
 
+ROOM_AGENT_SIGNALS = {
+    'Tasarı': (('Araştırmacı', ('araştır', 'kaynak', 'literatür', 'incele', 'doğrula', 'trend')),),
+    'Kurgu': (
+        ('Ressam', ('ressam', 'yağlı boya', 'tablo', 'boyama', 'illüstrasyon', 'görsel tarz')),
+        ('Görsel Yönetmen', ('görsel yönetmen', 'kompozisyon', 'ışık', 'renk paleti', 'atmosfer', 'sahne tasar')),
+    ),
+    'Müzisyen': (
+        ('Aranjör', ('aranje', 'enstrüman', 'düzenleme', 'akor', 'armoni')),
+        ('Ses Prodüktörü', ('miks', 'master', 'prodüktör', 'lufs', 'eq', 'kayıt seviye')),
+        ('Müzik Yayıncısı', ('müzik yayıncı', 'distrokid', 'spotify', 'isrc', 'telif')),
+    ),
+    'Redaktör': (
+        ('Şair', ('şiir', 'dize', 'mısra', 'kafiye')),
+        ('Mizanpajcı', ('mizanpaj', 'baskı', 'sayfa düzeni', 'kapak ölçüsü', 'pdf baskı')),
+        ('Editör', ('editör', 'akış', 'bölüm kurgusu')),
+        ('Yazar', ('yazar', 'hikâye', 'hikaye', 'roman', 'deneme', 'senaryo')),
+        ('Kitap Yayıncısı', ('kitap yayıncı', 'isbn', 'yayınevi', 'baskı adedi')),
+    ),
+    'finance': (
+        ('Strateji Araştırmacısı', ('strateji', 'backtest', 'tarihsel sınama', 'portföy', 'csv', 'sanal işlem')),
+        ('Makro Analist', ('fed', 'tcmb', 'faiz', 'enflasyon', 'makro', 'ekonomi', 'kur', 'döviz', 'piyasa')),
+    ),
+    'analysis': (
+        ('Gündem Editörü', ('gündem', 'trend', 'haber', 'akım')),
+        ('Performans Analisti', ('performans', 'izlenme', 'erişim', 'analitik', 'ölçüm', 'rapor')),
+        ('Fırsat Takipçisi', ('yarışma', 'fırsat', 'ödül', 'festival', 'çağrı', 'başvuru')),
+    ),
+    'marketing': (
+        ('SEO ve GEO Uzmanı', ('seo', 'geo', 'anahtar kelime', 'arama')),
+        ('ASO ve Mobil Reklam Uzmanı', ('aso', 'uygulama mağaza', 'mobil reklam')),
+        ('Reklam ve Bütçe Uzmanı', ('reklam', 'bütçe', 'cpc', 'cpm')),
+        ('AdSense ve Gelir Uzmanı', ('adsense', 'gelir', 'monetizasyon')),
+        ('Tanıtım İş Birlikleri Uzmanı', ('iş birliği', 'ortak tanıtım', 'çapraz tanıtım')),
+    ),
+    'social': (
+        ('YouTube', ('youtube', 'shorts')),
+        ('Instagram', ('instagram', 'reels')),
+        ('TikTok', ('tiktok',)),
+        ('X', (' x ', 'twitter', 'tweet')),
+        ('Sosyal Medya Yayıncısı', ('yayınla', 'paylaşım metni', 'başlık hazırla')),
+    ),
+    'mail': (
+        ('Sponsorluk Sorumlusu', ('sponsor', 'teklif')),
+        ('İş Birliği Sorumlusu', ('iş birliği', 'ortaklık', 'davet')),
+    ),
+}
+
+
+def pick_room_agent(room, text=''):
+    searchable = ' ' + str(text or '').lower().replace('i\u0307', 'i') + ' '
+    allowed = studio.ROOMS.get(room, ())
+    for agent, terms in ROOM_AGENT_SIGNALS.get(room, ()):
+        if agent in allowed and any(term in searchable for term in terms):
+            return agent
+    preferred = {'Kurgu': 'Video Kurgucusu', 'Tasarı': 'Proje Yürütücüsü',
+                 'marketing': 'Kampanya Stratejisti', 'analysis': 'Fırsat Takipçisi'}
+    return preferred.get(room, allowed[0])
+
+
 def assignment(db, data):
     """Resolve the three entry paths before writing the common team record."""
     route = data.get('route') or ('agent' if data.get('agent') else 'room')
     if route not in ('meczup', 'room', 'agent'):
         raise ValueError('Görevi Meczup’a, odaya veya ajana ver.')
     selected = dict(data)
+    text = (str(data.get('title') or '') + ' ' + str(data.get('brief') or '')).casefold()
     if route == 'meczup' and selected.get('explicit_room') is True:
         # Only a user-approved multi-room plan uses this mode. The room and
         # agent are still checked against the work by studio.scope below.
@@ -109,10 +169,10 @@ def assignment(db, data):
                    ('marketing', ('kampanya', 'pazarlama', 'reklam', 'seo')),
                    ('analysis', ('analiz', 'fırsat', 'performans')),
                    ('Redaktör', ('metin', 'şiir', 'kitap', 'redak')),
-                   ('finance', ('finans', 'piyasa', 'borsa')),
+                   ('finance', ('finans', 'piyasa', 'borsa', 'tcmb', 'faiz', 'enflasyon', 'makro')),
                    ('social', ('sosyal medya', 'instagram', 'tiktok', 'youtube')),
                    ('mail', ('e-posta', 'e posta', 'sponsorluk', 'iş birliği')),
-                   ('ledger', ('muhasebe', 'gider kaydı', 'gelir kaydı'))]
+                   ('ledger', ('muhasebe', 'gider kaydı', 'gelir kaydı', 'fatura'))]
         mentions = [room for room, words in signals if any(word in text for word in words)]
         if len(mentions) > 1:
             raise ValueError('Talimat birden fazla odayı ilgilendiriyor: ' +
@@ -136,9 +196,7 @@ def assignment(db, data):
         raise ValueError('Doğrudan görev vereceğin ajanı seç.')
     work, room, agent = studio.scope(db, selected)
     if not agent:
-        preferred = {'Kurgu': 'Video Kurgucusu', 'Tasarı': 'Proje Yürütücüsü',
-                     'marketing': 'Kampanya Stratejisti', 'analysis': 'Fırsat Takipçisi'}
-        agent = preferred.get(room, studio.ROOMS[room][0])
+        agent = pick_room_agent(room, text)
     return work, room, agent, route
 
 

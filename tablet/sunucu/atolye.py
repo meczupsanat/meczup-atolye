@@ -235,6 +235,12 @@ ROLE_SIGNALS = {
     'Müzisyen': ('şarkı', 'güfte', 'müzik', 'vokal', 'beste', 'ses kayd'),
     'Kurgu': ('klip', 'video', 'çekim', 'görüntü', 'shorts', 'kurgu'),
     'Redaktör': ('metin', 'kitap', 'şiir', 'redak', 'yazım'),
+    'Makro Analist': ('tcmb', 'faiz karar', 'enflasyon', 'makroekonom', 'piyasa analizi', 'borsa'),
+    'Strateji Araştırmacısı': ('backtest', 'tarihsel sınama', 'sanal portföy'),
+    'Fırsat Takipçisi': ('yarışma', 'festival', 'açık çağrı', 'ödül çağrı'),
+    'Sosyal Medya Koordinatörü': ('sosyal medya', 'instagram', 'tiktok'),
+    'İş Birliği Sorumlusu': ('sponsorluk', 'iş birliği'),
+    'Bütçe Takipçisi': ('muhasebe', 'gider kaydı', 'gelir kaydı', 'fatura'),
 }
 WAKE = threading.Event()
 
@@ -429,7 +435,8 @@ def task_target(db, data, work):
         room = clean(data, 'room', 30)
         if room not in studio.ROOMS:
             raise ValueError('Odayı seç.')
-        agent = company_ops.assignment(db, {**data, 'route': 'room'})[2] if work else studio.ROOMS[room][0]
+        agent = (company_ops.assignment(db, {**data, 'route': 'room'})[2] if work
+                 else company_ops.pick_room_agent(room, f"{data.get('title', '')} {data.get('brief', '')}"))
         assigned = {'Video Kurgucusu':'Kurgu', 'Proje Yürütücüsü':'Tasarı'}.get(agent, agent)
     elif route == 'meczup':
         assigned = None

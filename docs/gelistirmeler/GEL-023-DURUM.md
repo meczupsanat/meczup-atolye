@@ -5,8 +5,8 @@
 ## Son doğrulanan kaynak
 
 - Dal `feature/GEL-023-global-atolye-083`, [taslak PR #46](https://github.com/meczupsanat/meczup-atolye/pull/46); taban 0.82 dalı. `main` birleştirilmedi.
-- Geliştirme `0.83-test.3`, kod 85, `sanat.meczup.atolye`. **İmzalanmadı (not signed); yeni imzasız APK derlenip MatePad’de `0.83-test.2` (kod 84) üzerine yükseltilerek doğrulanacak.**
-- Önceki üçlü yeşil kaynak `f1d87ac` (`#45379124624`: 619/619 Python + 22/22 Chromium; `#45379123745`: imzasız APK `0.83-test.2` MatePad’de kuruldu). `0.83-test.3` ile esersiz doğrudan oda/ajan sohbeti + sohbetten tek tık `Görev ver`, serbest sürüklenebilir Meczup sohbeti (`#desk-bottom` `76dvh`), alt bardaki `Dosya ekle`nin gerçek Meczup dosya koordinasyonuna dönüştürülmesi, yeni eserde türe göre otomatik oda seçimi ve sadeleştirilmiş Eser Merkezi (`Meczup’la bu eseri yönet` + kapalı `Gelişmiş / Manuel araçlar`) eklendi.
+- Geliştirme `0.83-test.4`, kod 86, `sanat.meczup.atolye`. **İmzalanmadı (not signed); yeni imzasız APK derlenip MatePad’de toplu kabulde doğrulanacak.**
+- Önceki üçlü yeşil kaynak `466479c` (`#45392150801`: 620/620 Python + 22/22 Chromium; `#45392149574`: imzasız APK `0.83-test.3`). `0.83-test.4` ile Meczup’un 3 ayrı kapısı (sohbet + çok odalı plan + arka plan otonom yürütücü) tek görünür eylem şeridinde ve plan onayından tek tık otonom başlatma köprüsünde birleştirildi; oda/ajan sohbetleri Gemini bağlıyken otomatik canlı kipe geçer ve görünür `@Ajan` katılım çubuğu gösterir; `company_ops.pick_room_agent` + genişletilmiş `ROLE_SIGNALS` ile 10 odanın tamamında akıllı uzman seçimi eklendi.
 
 ## 23 Kasım’da tamamlanan tüm kod adımları
 

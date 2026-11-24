@@ -292,6 +292,7 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
       event.preventDefault();send.form.requestSubmit();
     }
   });
+  const chatExcerpt = () => state.turns.slice(-8).map(t => 'Sen: ' + t.message + '\nMeczup: ' + t.answer).join('\n\n') || message.value.trim();
   const bottom=element('details','', 'chat-options');
   bottom.append(element('summary', 'Sohbet işlemleri'));
   const transcriptDraft=studioButton('Bu konuşmadan talimat taslağı hazırla',()=>{
@@ -305,9 +306,27 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
     showMeczupPlan(excerpt || message.value);
   });
   bottom.append(transcriptDraft,directTask,planTask);
+
+  const actionBar = element('div', '', 'meczup-action-bar');
+  const attachBtn = studioButton('Dosya ekle', () => byId('bottom-file')?.click());
+  const runAutoBtn = studioButton('Meczup yönetsin', () => showPersonalStudio('', chatExcerpt()));
+  runAutoBtn.classList.add('meczup-action-primary');
+  const multiPlanBtn = studioButton('Çok odalı plan', () => showMeczupPlan(chatExcerpt()));
+  const taskBtn = studioButton('Talimata çevir', () => {
+    const excerpt = chatExcerpt();
+    if (!excerpt) throw new Error('Önce Meczup’la konuş veya bir hedef yaz.');
+    meczupTaskDraft(excerpt);
+  });
+  actionBar.append(attachBtn, runAutoBtn, multiPlanBtn, taskBtn);
+  const hasAnyModel = Boolean(state.gemini || (state.gateway_models || []).some(m => m.connected && m.enabled));
+  if (!hasAnyModel && !isPhone) {
+    const connectBtn = studioButton('Canlı AI kapalı · Gemini bağla', () => byId('open-connections')?.click());
+    connectBtn.classList.add('chat-connect-ai');
+    actionBar.append(connectBtn);
+  }
+
   send.form.classList.add('chat-composer');
-  const attachBtn=studioButton('Dosya ekle',()=>byId('bottom-file')?.click());
-  send.form.append(consentDetails,status,preview,attachBtn,message,send.action);
+  send.form.append(actionBar, consentDetails, status, preview, message, send.action);
   send.action.textContent = 'Gönder';
   consentDetails.append(bottom);
   panel.append(send.form);

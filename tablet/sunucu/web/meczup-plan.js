@@ -12,9 +12,11 @@ async function showMeczupPlan(seed = '', source = null, selectedWork = '') {
     'Normal sohbet burada göreve dönüşmez. Plan yalnız senin seçtiğin oda ve ajanlarla hazırlanır. '
     +'Önizleme onaylanınca sadece ilk ekip işi açılır; sonraki oda önceki teslim onaylandığında açılır.'));
   if (!works.length) {
-    panel.append(element('p','En az iki odası açık bir eser gerekiyor. Eserler bölümünde mevcut eserin oda erişimini düzenle.'));
+    panel.append(element('p','En az iki odası açık bir eser gerekiyor. Yeni eser açarken odalar türüne göre otomatik seçilir.'),
+      studioButton('Eser aç / odaları düzenle', () => showWorks()));
     return;
   }
+  const labelRoom = key => (typeof roomNames !== 'undefined' && roomNames[key]) || key;
   const workPicker = studioSelect(works.map(work=>[work.id,work.title]));
   if (source || selectedWork) workPicker.value = source?.work || selectedWork;
   const planTitle = studioControl('input',{maxLength:120,required:true,
@@ -39,7 +41,7 @@ async function showMeczupPlan(seed = '', source = null, selectedWork = '') {
     const options = currentWork().allowed;
     const selectedRoom = initial.room && options.includes(initial.room) ?
       initial.room : options[rows.children.length % options.length];
-    const room = studioSelect(options.map(value=>[value,value]));
+    const room = studioSelect(options.map(value=>[value,labelRoom(value)]));
     room.value = selectedRoom;
     const agent = studioSelect([]);
     const fillAgents = selected => {
@@ -71,6 +73,13 @@ async function showMeczupPlan(seed = '', source = null, selectedWork = '') {
     invalidate();
   };
 
+  const launchAutonomousPlan = async (workId, planId, goalText) => {
+    const attached = await api('/api/otonom-hedef', {
+      work:workId, plan:planId, action:'attach_plan', confirm:true, duration_seconds:24 * 60 * 60
+    });
+    await showPersonalStudio(workId, goalText || attached.goal || '', null, attached.id || '');
+  };
+
   // Same source-of-truth room catalog as the work list; no global agent state.
   const readPayload = () => ({
     work:workPicker.value,
@@ -90,7 +99,7 @@ async function showMeczupPlan(seed = '', source = null, selectedWork = '') {
       item.append(element('strong',workflow?.title || saved.plan),
         element('p',saved.goal),
         element('p', workflow ? workflow.stages.map(stage=>
-          stage.room+' · '+stage.state).join(' → ') : 'Ayrıntılı plan kaydı bulunamadı.'));
+          labelRoom(stage.room)+' · '+stage.state).join(' → ') : 'Ayrıntılı plan kaydı bulunamadı.'));
       const resultArea=element('section','','studio-list');
       const showReturn=studioButton('Meczup’un oda → ajan → kullanıcı geri bildirim raporunu aç',async()=>{
         const report=await api(queryPath('/api/meczup-plan-rapor',
@@ -101,7 +110,7 @@ async function showMeczupPlan(seed = '', source = null, selectedWork = '') {
           element('p',report.limitations));
         for(const stage of report.stages) {
           const part=element('section','','studio-record');
-          part.append(element('strong',(stage.index+1)+'. '+stage.room+' → '+stage.agent),
+          part.append(element('strong',(stage.index+1)+'. '+labelRoom(stage.room)+' → '+stage.agent),
             element('p',stage.title+' · '+stage.state),
             element('p','Kabul ölçütü: '+stage.criteria),
             element('p','Sıradaki adım: '+stage.next_action));
@@ -127,13 +136,16 @@ async function showMeczupPlan(seed = '', source = null, selectedWork = '') {
           resultArea.append(part);
         }
       });
+      const runAuto = studioButton('Otonom yürüt (Meczup yönetsin)', () =>
+        launchAutonomousPlan(saved.work, saved.plan, saved.goal));
+      runAuto.classList.replace('quiet', 'primary');
       const startGoal = studioButton('Onaylı planı üretim takibine bağla', async () => {
         await api('/api/otonom-hedef', {work:saved.work, plan:saved.plan, action:'attach_plan',
           confirm:true, duration_seconds:24 * 60 * 60});
         const {assets} = await api(queryPath('/api/eser', {work:saved.work}));
         await showCompany(works.find(work => work.id === saved.work), assets);
       });
-      item.append(showReturn,startGoal,resultArea);
+      item.append(runAuto,showReturn,startGoal,resultArea);
       historic.append(item);
     }
     panel.append(historic);
@@ -149,14 +161,23 @@ async function showMeczupPlan(seed = '', source = null, selectedWork = '') {
       const result=await api('/api/meczup-plan-onay',
         {...payload,approval:draft.approval,confirmed:true});
       notify(result.replayed?'Bu plan zaten onaylanmış; yeniden iş açılmadı.':
-        'Plan açıldı. İlk oda görevi hazır; sonraki oda teslim onayını bekleyecek.');
-      await showMeczupPlan('', null, payload.work);
-      const item=byId('open-meczup-plan');if(item)item.focus();
+        'Plan onaylandı. Şimdi Meczup’un arka planda otonom yürütmesini başlatabilirsin.');
+      const startAutoNow = studioButton('Meczup şimdi arka planda başlatsın (Otonom yürüt)', () =>
+        launchAutonomousPlan(payload.work, result.plan, payload.goal));
+      startAutoNow.classList.replace('quiet', 'primary');
+      const reloadPlans = studioButton('Onaylı planlar listesini yenile', () => showMeczupPlan('', null, payload.work));
+      review.replaceChildren(
+        element('h3', 'Plan onaylandı · İlk oda işi hazır'),
+        element('p', 'İstersen Meczup bu planı arka planda adım adım yürütsün ve biten teslimi sana onay için getirsin.'),
+        startAutoNow,
+        reloadPlans
+      );
+      review.hidden = false;
     });
     const list=element('div','','studio-list');
     draft.stages.forEach((step,i)=>{
       const block=element('section','','studio-record');
-      block.append(element('strong',(i+1)+'. '+step.room+' → '+step.agent),
+      block.append(element('strong',(i+1)+'. '+labelRoom(step.room)+' → '+step.agent),
         element('p',step.title),element('p',step.brief),
         element('p','Kabul: '+step.review_criteria));
       list.append(block);
@@ -209,7 +230,7 @@ async function showMeczupPlan(seed = '', source = null, selectedWork = '') {
         // the owner to copy the steps into editable controls.
         const suggestions=element('div','','studio-list');
         for(const [index,item] of response.stages.entries()) {
-          suggestions.append(element('strong',(index+1)+'. '+item.room+' → '+item.agent),
+          suggestions.append(element('strong',(index+1)+'. '+labelRoom(item.room)+' → '+item.agent),
             element('p',item.title),element('p',item.brief),
             element('p','Kabul ölçütü: '+item.review_criteria));
         }
@@ -240,7 +261,8 @@ async function showMeczupPlan(seed = '', source = null, selectedWork = '') {
     ai.append(studioField('Gemini plan önerisi modeli',picker),propose,promptPreview);
     panel.append(ai);
   } else {
-    panel.append(element('p','Gemini bağlantısı yok. Planı tamamen yerel olarak elle hazırlayabilir ve onaylayabilirsin.'));
+    panel.append(element('p','Gemini bağlantısı yok. Planı tamamen yerel olarak elle hazırlayabilir veya önce Gemini bağlayabilirsin.'),
+      studioButton('Gemini bağla', () => byId('open-connections')?.click()));
   }
   panel.append(form,review);
   addStep();

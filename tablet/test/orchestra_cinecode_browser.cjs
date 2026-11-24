@@ -79,6 +79,8 @@ finally:fx.doCleanups()
   assert.equal(tasariText.includes('Fed kaynak takibi'),false);
   assert.equal(tasariText.includes('Fed duyurularını getir'),false);
   assert.equal(tasariText.includes('Otomatik piyasa ve makro takibi'),false);
+  await tasariDialog.getByRole('button',{name:'@Araştırmacı',exact:true}).click();
+  assert.ok((await tasariDialog.getByLabel('Mesaj',{exact:true}).inputValue()).includes('@Araştırmacı'));
   await tasariDialog.getByRole('button',{name:'Tasarı Odası sohbetini kapat',exact:true}).click();
   await page.evaluate(work=>showConversation('finance','',work),info.work);
   const financeDialog=page.getByRole('dialog',{name:'Finans sohbeti',exact:true});
@@ -88,9 +90,20 @@ finally:fx.doCleanups()
   assert.equal(financeText.includes('Fed duyurularını getir'),false);
   await financeDialog.getByRole('button',{name:'Finans sohbetini kapat',exact:true}).click();
 
-  // Verify Dosya ekle inside Meczup chat opens Meczup-coordinated file drop (not Eserler duplicate)
-  await page.getByRole('dialog',{name:'Meczup sohbeti',exact:true}).getByRole('button',{name:'Dosya ekle',exact:true}).click();
+  // Verify unified Meczup action bar (Dosya ekle, Meczup yönetsin, Çok odalı plan, Gemini bağla)
+  const meczupDlg=page.getByRole('dialog',{name:'Meczup sohbeti',exact:true});
+  await meczupDlg.getByRole('button',{name:'Canlı AI kapalı · Gemini bağla',exact:true}).waitFor();
+  await meczupDlg.getByRole('button',{name:'Dosya ekle',exact:true}).click();
   await page.getByRole('heading',{name:'Meczup’a dosya bırak',exact:true}).waitFor();
+  await page.locator('#desk-close').click();
+  await meczupDlg.getByRole('button',{name:'Meczup yönetsin',exact:true}).click();
+  await page.getByRole('heading',{name:'Meczup · Birlikte çalışalım',exact:true}).waitFor();
+  await page.locator('#desk-close').click();
+  await meczupDlg.getByRole('button',{name:'Çok odalı plan',exact:true}).click();
+  await page.getByRole('heading',{name:'Meczup · Çok odalı çalışma planı',exact:true}).waitFor();
+  const planRoomOptions=await page.locator('.meczup-plan-stage select').first().evaluate(sel=>[...sel.options].map(o=>o.textContent));
+  assert.ok(planRoomOptions.includes('Finans'),JSON.stringify(planRoomOptions));
+  assert.equal(planRoomOptions.includes('finance'),false);
   await page.locator('#desk-close').click();
 
   await page.locator('#open-works').click();await page.getByRole('button',{name:'Eşik',exact:true}).click();

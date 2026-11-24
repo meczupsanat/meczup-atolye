@@ -1,10 +1,28 @@
 'use strict';
 // Personal daily entry. Existing work, room and agent screens remain accessible.
-async function showPersonalStudio(selectedWork='', seed='', revision=null) {
+async function showPersonalStudio(selectedWork='', seed='', revision=null, selectedGoalId='') {
   if(isPhone)throw new Error('Süreli çalışmayı ana Atölye’de başlat.');
   const [library,capabilities,models]=await Promise.all([api('/api/eserler'),api('/api/kisisel-araclar'),api('/api/model-baglantilari')]);
   const panel=studioSection('Meczup · Birlikte çalışalım');
-  if(!library.works.length){panel.append(studioButton('İlk eseri ekle',showWorks));return;}
+  if(!library.works.length){
+    panel.append(element('p','Önce bu çalışmanın bağlanacağı eseri tek adımda aç (odalar türüne göre otomatik seçilir):', 'studio-message'));
+    const quickTitle=studioControl('input',{required:true,maxLength:110,placeholder:'Eser adı (örn. Eşik)',value:String(seed||'').split('\n')[0].slice(0,80)});
+    const quickKind=studioSelect(['Şarkı','Video','Kitap','Araştırma','Diğer'].map(v=>[v,v]));
+    const roomsByKind={
+      'Şarkı':['Müzisyen','Kurgu','Tasarı','social','marketing','analysis'],
+      'Video':['Kurgu','Müzisyen','Tasarı','social','marketing','analysis'],
+      'Kitap':['Redaktör','Tasarı','Kurgu','marketing','social','analysis'],
+      'Araştırma':['Tasarı','analysis','finance','Redaktör'],
+      'Diğer':['Tasarı','Redaktör','Kurgu','analysis','social']
+    };
+    const quickForm=studioForm('Eseri aç ve Meczup’la devam et',async()=>{
+      const created=await api('/api/eser',{title:quickTitle.value,kind:quickKind.value,rooms:roomsByKind[quickKind.value]||Object.keys(library.rooms)});
+      await showPersonalStudio(created.id, seed, revision, selectedGoalId);
+    });
+    quickForm.form.append(studioField('Eser adı',quickTitle),studioField('Tür',quickKind),quickForm.action);
+    panel.append(quickForm.form,studioButton('İlk eseri ekle',showWorks));
+    return;
+  }
   const picker=studioSelect(library.works.map(w=>[w.id,w.title]));
   if(selectedWork)picker.value=selectedWork;
   panel.append(studioField('Hangi eser üzerinde?',picker));
@@ -15,6 +33,7 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null) {
     const [data,runs,goals,episode]=await Promise.all([api(queryPath('/api/proje-merkez',{work:work.id})),api(queryPath('/api/kisisel-calisma',{work:work.id})),api(queryPath('/api/otonom-hedef',{work:work.id})),api(queryPath('/api/bolum-paketi',{work:work.id}))]);
     content.replaceChildren();
     const existingGoal=studioSelect([['','Yeni bir hedef'],...goals.goals.filter(g=>['running','planned'].includes(g.state)&&!runs.items.some(r=>r.goal===g.id)).map(g=>[g.id,g.goal])]);
+    if(selectedGoalId&&[...existingGoal.options].some(o=>o.value===selectedGoalId))existingGoal.value=selectedGoalId;
     const goal=studioControl('textarea',{required:true,maxLength:4000,rows:3,value:seed,
       placeholder:'Ulaşmak istediğin sonucu yaz…'});
     const minutes=studioControl('input',{type:'number',min:1,max:1440,value:'60',required:true});
@@ -39,7 +58,7 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null) {
       ...(models.gemini?Object.entries(models.gemini_models).filter(([id,name])=>models.priced_models.includes(name)).map(([id,name])=>['gemini|'+name,'Gemini · '+name]):[]),
       ...models.items.filter(m=>m.connected&&m.enabled).map(m=>['gateway|'+m.id,m.provider+' · '+m.model])]);
     const currentBudget=models.budgets.find(b=>b.work===work.id)?.limit_micros;
-    const budget=studioControl('input',{type:'number',min:0,step:'0.000001',value:currentBudget===null||currentBudget===undefined?'':String(currentBudget/1000000)});
+    const budget=studioControl('input',{type:'number',min:0,step:'0.000001',placeholder:'örn. 0.50 (zorunlu güvenlik tavanı)',value:currentBudget===null||currentBudget===undefined?'':String(currentBudget/1000000)});
     const language=studioSelect([['tur+eng','Türkçe + İngilizce'],['tur','Türkçe'],['eng','İngilizce']]);
     const version=studioSelect((data.documents||[]).map(d=>[String(d.version),'Metin v'+d.version+' · '+d.title]));
     const audio=studioSelect(rows.filter(a=>!a.url&&/\.(wav|mp3|m4a|flac|ogg|aac)$/i.test(a.name)).map(a=>[a.id,a.name]));
@@ -96,9 +115,15 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null) {
     const drawFields=()=>{
       fields.replaceChildren();preview.replaceChildren();request=newRequestId();
       const kind=preset.value;
-      if(['agent_plan','model_draft'].includes(kind))fields.append(studioField('Çalışacak model',model),studioField('Bu eserin toplam model bütçesi (USD)',budget),
-        studioField('Okunmasına izin verdiğin açık kaynak (isteğe bağlı)',urls),
-        element('p','Çalışma öncesinde modele gidecek bağlamı ve rezervasyon sınırını göreceksin. Pozitif eser bütçesi gerekir.'));
+      if(['agent_plan','model_draft'].includes(kind)){
+        if(!model.options.length){
+          fields.append(element('p','Bu çalışma için önce Gemini veya ek model bağlantısı gerekir.','studio-message'),
+            studioButton('Gemini / Model bağlantısını kur',()=>byId('open-connections')?.click()));
+        }
+        fields.append(studioField('Çalışacak model',model),studioField('Bu eserin toplam model bütçesi (USD)',budget),
+          studioField('Okunmasına izin verdiğin açık kaynak (isteğe bağlı)',urls),
+          element('p','Çalışma öncesinde modele gidecek bağlamı ve rezervasyon sınırını göreceksin. Pozitif eser bütçesi gerekir.'));
+      }
       if(episode.plan&&['agent_plan','model_draft'].includes(kind))fields.append(studioField('Bölümün seçili kaynak metni ve zamanlama SRT dosyasını bu modele dahil et',episodeText));
       if(['audio_analysis','audio_convert','local_transcription','ocr'].includes(kind))fields.append(studioField('Kayıtlı kaynak dosya',asset));
       if(kind==='ocr')fields.append(studioField('Metin dili',language));

@@ -283,6 +283,34 @@ class AntiHallucinationAndHandoffTests(unittest.TestCase):
         with self.assertRaises(Exception):
             self.fx.api('/api/sohbet', {'work': '', 'room': 'OlmayanOda', 'agent': '', 'message': 'x', 'mode': 'local'})
 
+    def test_smart_room_agent_selection_and_all_room_signals(self):
+        # Room-specific specialist selection
+        self.assertEqual(company_ops.pick_room_agent('finance', 'TCMB faiz kararı ve enflasyon'), 'Makro Analist')
+        self.assertEqual(company_ops.pick_room_agent('finance', 'CSV strateji backtest sınaması'), 'Strateji Araştırmacısı')
+        self.assertEqual(company_ops.pick_room_agent('analysis', 'Haftalık gündem ve trend akımı'), 'Gündem Editörü')
+        self.assertEqual(company_ops.pick_room_agent('analysis', 'YouTube izlenme performans ölçümü'), 'Performans Analisti')
+        self.assertEqual(company_ops.pick_room_agent('Tasarı', 'Açık kaynak araştırması yap'), 'Araştırmacı')
+        self.assertEqual(company_ops.pick_room_agent('Tasarı', 'Genel iş planı'), 'Proje Yürütücüsü')
+        self.assertEqual(company_ops.pick_room_agent('Kurgu', 'Yağlı boya görsel tarzı belirle'), 'Ressam')
+        self.assertEqual(company_ops.pick_room_agent('Kurgu', 'Klip akışı'), 'Video Kurgucusu')
+
+        # Meczup auto-routing covers finance, analysis, and ledger domains too
+        self.assertIn('Makro Analist', atolye.task_roles('Piyasa özeti', 'TCMB faiz kararı ve enflasyon analizi'))
+        self.assertIn('Fırsat Takipçisi', atolye.task_roles('Çağrı takibi', 'Yeni beste yarışma takvimini çıkar'))
+        self.assertIn('Bütçe Takipçisi', atolye.task_roles('Harcama', 'Aylık fatura ve gider kaydı kontrolü'))
+
+        # Direct room task without a work routes to the matching specialist inside that room
+        with atolye.database() as db:
+            assigned_macro, route = atolye.task_target(db, {
+                'route': 'room', 'room': 'finance', 'title': 'Makro', 'brief': 'TCMB faiz ve enflasyon özeti',
+            }, '')
+            assigned_strat, _ = atolye.task_target(db, {
+                'route': 'room', 'room': 'finance', 'title': 'Test', 'brief': 'CSV strateji backtest sınaması',
+            }, '')
+        self.assertEqual(route, 'room')
+        self.assertEqual(assigned_macro, 'Makro Analist')
+        self.assertEqual(assigned_strat, 'Strateji Araştırmacısı')
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -1,5 +1,11 @@
 # Ticari Atölye — yalnız tasarım ve gelecek analizi için etki günlüğü
 
+## GEL-023 · 0.83-test.4 (sürüm kodu 86) Tek akışta Meczup koordinasyonu, otomatik Gemini kipi ve 10 odada akıllı uzman yönlendirmesi
+
+- **Kişisel Atölye’de gerçek değişiklik:** Meczup sohbetinde görünür eylem şeridi (`Dosya ekle`, `Meczup yönetsin`, `Çok odalı plan`, `Talimata çevir`, çevrimdışıyken `Gemini bağla`); `Meczup Planı`nda Türkçe oda adları + onaydan tek tık `personal_worker` otonom başlatma köprüsü; `showPersonalStudio` içinde hedefi kaybetmeden hızlı eser açma; oda/ajan sohbetinde Gemini bağlıyken otomatik canlı kip ve görünür `@Ajan` katılım çubuğu; 10 odanın tamamında `company_ops.pick_room_agent` + genişletilmiş `ROLE_SIGNALS` uzman seçimi kodlandı.
+- **Ticari ürün için olası değer (yalnız fikir):** Tek sohbetten çok odalı plan → arka plan otonom yürütme → tek onay kartı akışı ileride ticari ürünün ana deneyimi için referans olabilir (yalnız fikir).
+- **Ticari kod durumu:** YAPILMADI.
+
 ## GEL-023 · 0.83-test.3 (sürüm kodu 85) Esersiz oda/ajan sohbeti, Meczup dosya koordinasyonu, serbest sürükleme ve sade Eser Merkezi
 
 - **Kişisel Atölye’de gerçek değişiklik:** `chat_scope()` ile eser açmadan doğrudan oda ve ajan sohbeti + sohbet başlığından tek tık `Görev ver` eklendi (`workspace_tools.py`, `atolye.py`, `calisma.js`); Meczup sohbetinin `#desk-bottom` `36dvh` kilidi kaldırılıp serbest sürüklenebilir yapıldı (`stil.css`); alt bardaki `Dosya ekle` düğmesi otomatik eser/oda çıkarımlı **Meczup’a dosya bırak** koordinasyon akışına dönüştürüldü (`masa.js`); yeni eserde türe göre otomatik oda seçimi ve Eser Merkezi’nde `Meczup’la bu eseri yönet` + kapalı `Gelişmiş / Manuel araçlar` sadeleştirmesi uygulandı (`calisma.js`, `project-center.js`).
