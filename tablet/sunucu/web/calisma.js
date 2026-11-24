@@ -481,9 +481,7 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   const header = element('header', '', 'chat-header');
   const identity = element('div');
   identity.append(heading, subtitle);
-  const headerActions = element('div', '', 'studio-row');
-  headerActions.append(assignDirect, settings);
-  header.append(identity, headerActions);
+  header.append(identity, assignDirect, settings);
 
   const transcript = element('div', '', 'studio-transcript chat-transcript');
   transcript.setAttribute('role', 'log');
