@@ -88,8 +88,8 @@ finally:fx.doCleanups()
   assert.equal(financeText.includes('Fed duyurularını getir'),false);
   await financeDialog.getByRole('button',{name:'Finans sohbetini kapat',exact:true}).click();
 
-  // Verify bottom Dosya ekle opens Meczup-coordinated file drop (not Eserler duplicate)
-  await page.locator('#bottom-file').click({force:true});
+  // Verify Dosya ekle inside Meczup chat opens Meczup-coordinated file drop (not Eserler duplicate)
+  await page.getByRole('dialog',{name:'Meczup sohbeti',exact:true}).getByRole('button',{name:'Dosya ekle',exact:true}).click();
   await page.getByRole('heading',{name:'Meczup’a dosya bırak',exact:true}).waitFor();
   await page.locator('#desk-close').click();
 

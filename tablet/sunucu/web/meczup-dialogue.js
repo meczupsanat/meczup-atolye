@@ -306,7 +306,8 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
   });
   bottom.append(transcriptDraft,directTask,planTask);
   send.form.classList.add('chat-composer');
-  send.form.append(consentDetails,status,preview,message,send.action);
+  const attachBtn=studioButton('Dosya ekle',()=>byId('bottom-file')?.click());
+  send.form.append(consentDetails,status,preview,attachBtn,message,send.action);
   send.action.textContent = 'Gönder';
   consentDetails.append(bottom);
   panel.append(send.form);
