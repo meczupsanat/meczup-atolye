@@ -900,7 +900,7 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   }
   settingsBody.append(memory, publicResearchTools(writeMemory, memoForm));
   if (room === 'finance') settingsBody.append(paperPortfolioControls(scope.work), strategyTools(scope, assets, state.tests));
-  if (['finance','analysis','Tasarı'].includes(room)) settingsBody.append(researchTools(writeMemory, memoForm));
+  if (['finance','analysis'].includes(room)) settingsBody.append(researchTools(writeMemory, memoForm));
   panel.append(header, transcript, selectionBar, send.form);
   updateMode();
   transcript.scrollTop = transcript.scrollHeight;
@@ -1011,12 +1011,12 @@ function publicResearchTools(writeMemory, memoForm) {
 
 function researchTools(writeMemory, memoForm) {
   const section = element('details');
-  section.append(element('summary', 'Fed kaynak takibi'));
+  section.append(element('summary', 'Otomatik piyasa ve makro takibi'));
   const results = element('div', '', 'studio-list');
   const enabled = studioControl('input', {type:'checkbox'});
   const renderFeed = status => {
     enabled.checked = Boolean(status.enabled);
-    const cards = status.items.map(item => {
+    const cards = (status.items || []).map(item => {
       const record = element('article', '', 'studio-record');
       record.append(studioLink(item.title, item.url), element('p', item.date), studioButton('Kaynak notu oluştur', () => {
         writeMemory(null, '', item.title + '\n' + item.date, 'Kaynak');
@@ -1024,7 +1024,7 @@ function researchTools(writeMemory, memoForm) {
       }));
       return record;
     });
-    if (status.checked) cards.unshift(element('p', 'Son kontrol · ' + studioDate(status.checked)));
+    if (status.checked) cards.unshift(element('p', 'Son otomatik kontrol · ' + studioDate(status.checked)));
     if (status.error) cards.unshift(element('p', status.error, 'studio-error'));
     results.replaceChildren(...cards);
   };
@@ -1034,9 +1034,14 @@ function researchTools(writeMemory, memoForm) {
   section.addEventListener('toggle', () => {
     if (section.open) studioAction(enabled, async () => renderFeed(await api('/api/kaynak-tara')));
   });
+  const note = element('p', 'TCMB, Fed ve diğer kayıtlı resmî piyasa akışları Finans ve Analiz ajan rutinleriyle otomatik izlenir.', 'studio-message');
   const label = element('label');
-  label.append(enabled, element('span', 'Atölye açıkken 30 dakikada bir kontrol et'));
-  section.append(label, studioButton('Fed duyurularını getir', async () => renderFeed(await api('/api/kaynak-tara', {}))), results);
+  label.append(enabled, element('span', 'Atölye açıkken makro piyasa akışlarını otomatik kontrol et'));
+  const controls = [note, label];
+  if (typeof showStudioRoutines === 'function') {
+    controls.push(studioButton('Tüm piyasa ve rutin kaynaklarını yönet', () => showStudioRoutines()));
+  }
+  section.append(...controls, results);
   return section;
 }
 

@@ -1346,10 +1346,211 @@ body:not(.phone) #desk-bottom {
 ::-webkit-scrollbar-thumb { background: rgba(96, 118, 134, .45); border-radius: 99px; }
 ::-webkit-scrollbar-thumb:hover { background: rgba(237, 196, 134, .48); }
 
+/* Real-device MatePad UX polish: full-height room stage, floating tools popover, clean left rail */
+.desk-stage {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.desk-stage > #personal-home[hidden] {
+  display: none;
+}
+.desk-stage > .overview {
+  grid-row: 2;
+}
+#desk-dock:not([hidden]) {
+  position: relative;
+  z-index: 30;
+  overflow: visible;
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  flex-wrap: wrap;
+}
+body:not(.phone) #desk-dock .secondary-tools {
+  position: relative;
+}
+body:not(.phone) #desk-dock .secondary-tools > summary {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: .36rem;
+  padding: .42rem .75rem;
+  min-height: 40px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  font-size: .94rem;
+  color: var(--muted);
+  transition: background .15s ease, border-color .15s ease, color .15s ease;
+}
+body:not(.phone) #desk-dock .secondary-tools > summary::-webkit-details-marker {
+  display: none;
+}
+body:not(.phone) #desk-dock .secondary-tools > summary::before {
+  content: '▸';
+  font-size: .78rem;
+  transition: transform .16s ease;
+}
+body:not(.phone) #desk-dock .secondary-tools[open] {
+  z-index: 60;
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+body:not(.phone) #desk-dock .secondary-tools[open] > summary {
+  background: rgba(237, 196, 134, .12);
+  border-color: rgba(237, 196, 134, .34);
+  color: var(--gold);
+}
+body:not(.phone) #desk-dock .secondary-tools[open] > summary::before {
+  transform: rotate(90deg);
+}
+body:not(.phone) #desk-dock .secondary-tools-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 14.5rem;
+  z-index: 80;
+  padding: .38rem;
+  border-radius: 12px;
+  border: 1px solid rgba(237, 196, 134, .26);
+  background: linear-gradient(180deg, rgba(24, 36, 48, .98), rgba(14, 21, 30, .99));
+  box-shadow: var(--shadow-float);
+  display: flex;
+  flex-direction: column;
+  gap: .2rem;
+}
+body:not(.phone) #desk-dock .secondary-tools-menu > button {
+  display: block;
+  width: 100%;
+  margin: 0;
+  text-align: left;
+  padding: .52rem .75rem;
+  min-height: 40px;
+  border-radius: 8px;
+  background: transparent;
+  border: 1px solid transparent;
+  box-shadow: none;
+  color: var(--text);
+}
+body:not(.phone) #desk-dock .secondary-tools-menu > button:hover {
+  background: rgba(237, 196, 134, .12);
+  border-color: rgba(237, 196, 134, .28);
+  color: #f9e6c4;
+  transform: none;
+}
+.dock-goal-group {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: .55rem;
+  flex-wrap: wrap;
+}
+.dock-goal-status {
+  margin: 0;
+  font-size: .82rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.dock-goal-status:empty {
+  display: none;
+}
+#desk-dock #start-personal-work {
+  min-height: 38px;
+  padding: .36rem .82rem;
+  font-size: .88rem;
+  border-radius: 9px;
+  border: 1px solid rgba(237, 196, 134, .34);
+  background: linear-gradient(180deg, rgba(46, 61, 76, .92) 0%, rgba(28, 40, 52, .96) 100%);
+  color: #f8e4c1;
+}
+#desk-dock #start-personal-work:hover {
+  border-color: rgba(237, 196, 134, .65);
+  background: linear-gradient(180deg, rgba(60, 77, 94, .95) 0%, rgba(36, 50, 64, .98) 100%);
+}
+
+/* Left sidebar (Bugün) clean stacked header & full-width readable controls */
+.desk-rail .today {
+  padding: .75rem .75rem 1rem;
+}
+.desk-rail .today-header {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: .6rem;
+  padding: .15rem .1rem .35rem;
+  margin-bottom: .55rem;
+}
+.desk-rail #today-title {
+  font-size: 1.5rem;
+  line-height: 1.2;
+  margin: .12rem 0 0 2.7rem;
+}
+.desk-rail #today-date {
+  font-size: .8rem;
+  margin: .18rem 0 0 2.7rem;
+  color: var(--muted);
+}
+.desk-rail .today-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .4rem;
+  width: 100%;
+}
+.desk-rail .today-actions label {
+  grid-column: 1 / -1;
+  font-size: .74rem;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: .1rem 0 -.15rem;
+}
+.desk-rail .today-actions select {
+  grid-column: 1 / 2;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  min-height: 38px;
+  padding: .36rem .55rem;
+  font-size: .86rem;
+  border-radius: 10px;
+}
+.desk-rail .today-actions #today-refresh {
+  grid-column: 2 / 3;
+  min-height: 38px;
+  padding: .36rem .65rem;
+  font-size: .82rem;
+  white-space: nowrap;
+  border-radius: 10px;
+}
+.desk-rail .today-actions > button:not(#today-refresh) {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-height: 38px;
+  padding: .46rem .72rem;
+  text-align: left;
+  font-size: .86rem;
+  line-height: 1.25;
+  border-radius: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: linear-gradient(180deg, rgba(31, 44, 57, .74), rgba(18, 27, 37, .88));
+  border: 1px solid rgba(116, 137, 152, .32);
+  box-shadow: inset 0 1px 0 rgba(255, 246, 232, .08), 0 2px 6px rgba(0, 0, 0, .2);
+}
+.desk-rail .today-actions > button:not(#today-refresh):hover {
+  border-color: rgba(237, 196, 134, .44);
+  background: linear-gradient(180deg, rgba(42, 58, 74, .84), rgba(24, 35, 47, .94));
+  color: #f8e4c1;
+  transform: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .primary, .actions > button:first-child, .quiet, .tabs button, .actions button, .room-switches button,
   .studio-panel button, .graph-icon, .graph-signature, .panel, .task, .studio-record,
-  input, textarea, select, body:not(.phone) #desk-dock > button {
+  input, textarea, select, body:not(.phone) #desk-dock > button,
+  body:not(.phone) #desk-dock .secondary-tools > summary,
+  body:not(.phone) #desk-dock .secondary-tools > summary::before {
     transition: none !important;
   }
   .primary:hover, .primary:active, .quiet:hover, .quiet:active, .studio-panel button:hover,

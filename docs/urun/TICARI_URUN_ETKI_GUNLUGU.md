@@ -1,5 +1,11 @@
 # Ticari Atölye — yalnız tasarım ve gelecek analizi için etki günlüğü
 
+## GEL-023 · Gerçek MatePad ilk kurulum geri bildirimi ve masaüstü/tablet arayüz düzeltmeleri
+
+- **Kişisel Atölye’de gerçek değişiklik:** İlk MatePad kurulumundan gelen geri bildirimle sol `Bugün` menüsü üst kontrolleri tam genişlikli ve okunaklı hâle getirildi; `Çalışma araçları` açılır menüsü odalar haritasını daraltmayan yüzer (floating) menüye dönüştürüldü; `Bugünkü çalışmalar` şeridi kaldırılıp `Bir hedef üzerinde çalış` düğmesi ve kısa durum özeti üst araç çubuğuna taşındı (`Çalışma odaları` tam yüksekliğe kavuştu); Tasarı Odası’ndaki manuel `Fed kaynak takibi` / `Fed duyurularını getir` düğmesi kaldırıldı ve Finans/Analiz odalarında TCMB + Fed + kayıtlı resmî akışları kapsayan **Otomatik piyasa ve makro takibi** görünümüne geçirildi.
+- **Ticari ürün için olası değer (yalnız fikir):** Ticari etkisi yok.
+- **Ticari kod durumu:** YAPILMADI.
+
 ## GEL-023 · Canlı %99 model freni, dahili 2.5D oynatıcı + Flow klip hibrit kurgu, YouTube yaşam döngüsü, seri öğrenmesi ve Android ağ güvenliği
 
 - **Kişisel Atölye’de gerçek değişiklik:** `model_usage.reserve()` canlı Gemini çağrıları öncesi `orchestra_free_limits` %99 sert frenini atomik uyguluyor; `cinecode_studio.py` + `episode-studio.js` dahili yalıtılmış 2.5D `iframe` oynatıcı, sahne/Flow klip hibrit FFmpeg kurgusu ve 6 soruluk görsel jüri formunu kazandı; `youtube_extras.py` + `youtube_test.py` ön yüklemeli `publishAt`, küçük resim (`<=2 MB`), yineleme korumalı oynatma listesi, yeni SRT ile tek dil onarımı ve kesinti/yedek sonrası ölçüm sürdürmeyi ekledi; `growth_studio.py` + `episode_promotion.py` + `promotion_production.py` çapraz eser seri öğrenmesi, çoklu platform ölçüm/olay adaptörleri (X/Instagram/YouTube Shorts), onaylı topluluk yanıt taslakları ve harcamasız bütçe tavanlı reklam planını ekledi; Android `network_security_config.xml` ile açık HTTP yalnız `127.0.0.1`/`localhost` ile sınırlandı.

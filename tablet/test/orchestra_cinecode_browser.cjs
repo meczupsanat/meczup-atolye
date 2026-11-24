@@ -30,6 +30,39 @@ finally:fx.doCleanups()
   await page.route('**/*',route=>new URL(route.request().url()).origin===info.url?route.continue():route.abort());
   await page.addInitScript(token=>{if(window===window.top)sessionStorage.setItem('meczup-code',token);},info.token);await page.goto(info.url);
   await page.waitForFunction(()=>document.getElementById('connection').textContent==='Bağlı');
+
+  // 0. MatePad real-device UX regressions: full-height stage, floating tools menu, clean left rail, no Fed button in Tasarı
+  assert.equal(await page.locator('#personal-home').isVisible(),false);
+  assert.equal(await page.locator('#desk-dock #start-personal-work').isVisible(),true);
+  const beforeGraph=await page.locator('#room-graph').boundingBox();
+  await page.getByText('Çalışma araçları',{exact:true}).click();
+  assert.equal(await page.locator('#open-atlas').isVisible(),true);
+  const afterGraph=await page.locator('#room-graph').boundingBox();
+  assert.ok(Math.abs(beforeGraph.y-afterGraph.y)<=1&&Math.abs(beforeGraph.height-afterGraph.height)<=1,JSON.stringify({beforeGraph,afterGraph}));
+  await page.getByText('Çalışma araçları',{exact:true}).click();
+  await page.locator('#open-today').click();
+  await page.locator('#today-work').waitFor({state:'visible'});
+  const selectBox=await page.locator('#today-work').boundingBox();
+  const entryBox=await page.locator('#today-project-center').boundingBox();
+  assert.ok(selectBox&&selectBox.width>=130,JSON.stringify(selectBox));
+  assert.ok(entryBox&&entryBox.height<=54&&entryBox.width>=200,JSON.stringify(entryBox));
+  await page.locator('#open-today').click();
+  await page.evaluate(work=>showConversation('Tasarı','',work),info.work);
+  const tasariDialog=page.getByRole('dialog',{name:'Tasarı Odası sohbeti',exact:true});
+  await tasariDialog.waitFor();
+  const tasariText=await tasariDialog.evaluate(el=>el.textContent||'');
+  assert.equal(tasariText.includes('Fed kaynak takibi'),false);
+  assert.equal(tasariText.includes('Fed duyurularını getir'),false);
+  assert.equal(tasariText.includes('Otomatik piyasa ve makro takibi'),false);
+  await tasariDialog.getByRole('button',{name:'Tasarı Odası sohbetini kapat',exact:true}).click();
+  await page.evaluate(work=>showConversation('finance','',work),info.work);
+  const financeDialog=page.getByRole('dialog',{name:'Finans sohbeti',exact:true});
+  await financeDialog.waitFor();
+  const financeText=await financeDialog.evaluate(el=>el.textContent||'');
+  assert.equal(financeText.includes('Otomatik piyasa ve makro takibi'),true);
+  assert.equal(financeText.includes('Fed duyurularını getir'),false);
+  await financeDialog.getByRole('button',{name:'Finans sohbetini kapat',exact:true}).click();
+
   await page.locator('#open-works').click();await page.getByRole('button',{name:'Eşik',exact:true}).click();
   const section=page.locator('[data-episode]');await section.locator(':scope > summary').click();
 
