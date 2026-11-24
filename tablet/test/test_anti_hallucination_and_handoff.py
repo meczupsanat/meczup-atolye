@@ -248,6 +248,41 @@ class AntiHallucinationAndHandoffTests(unittest.TestCase):
         self.assertIn('7 gün kaldı', notices[0]['title'])
         self.assertIn('AI yasak', notices[0]['body'])
 
+    # --- Direct room & agent chat without requiring a work first ---
+
+    def test_general_room_and_agent_chat_without_work(self):
+        from urllib.parse import urlencode
+        # Room chat (multi-agent) works with empty work=''
+        room_q = '/api/sohbet?' + urlencode({'work': '', 'room': 'Tasarı', 'agent': ''})
+        room_state = self.fx.api(room_q)
+        self.assertEqual(room_state['turns'], [])
+        self.fx.api('/api/sohbet', {
+            'work': '', 'room': 'Tasarı', 'agent': '',
+            'message': 'Yeni fikirleri birlikte değerlendirelim.', 'mode': 'local',
+        })
+        room_after = self.fx.api(room_q)
+        self.assertEqual(len(room_after['turns']), 1)
+        self.assertIn('Proje Yürütücüsü', room_after['turns'][0]['replies'][0]['text'])
+        self.assertIn('Araştırmacı', room_after['turns'][0]['replies'][0]['text'])
+
+        # Direct 1:1 agent chat & memory save also work with empty work=''
+        self.fx.api('/api/sohbet', {
+            'work': '', 'room': 'Tasarı', 'agent': 'Proje Yürütücüsü',
+            'message': 'Sadece seninle plan yapalım.', 'mode': 'local',
+        })
+        self.fx.api('/api/hafiza', {
+            'work': '', 'room': 'Tasarı', 'agent': 'Proje Yürütücüsü',
+            'kind': 'Karar', 'note': 'Genel atölye tasarım ilkesi.',
+        })
+        agent_q = '/api/sohbet?' + urlencode({'work': '', 'room': 'Tasarı', 'agent': 'Proje Yürütücüsü'})
+        agent_after = self.fx.api(agent_q)
+        self.assertEqual(len(agent_after['turns']), 1)
+        self.assertTrue(any('Genel atölye tasarım ilkesi.' in m['note'] for m in agent_after['memory']))
+
+        # Invalid room or agent is still strictly rejected
+        with self.assertRaises(Exception):
+            self.fx.api('/api/sohbet', {'work': '', 'room': 'OlmayanOda', 'agent': '', 'message': 'x', 'mode': 'local'})
+
 
 if __name__ == '__main__':
     unittest.main()

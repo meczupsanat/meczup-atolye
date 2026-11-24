@@ -1126,6 +1126,14 @@ class Handler(BaseHTTPRequestHandler):
                         if row and entry['mode'] == social_posts.INSTAGRAM:
                             entry['asset_url'] = row['url']
                 return {'entries': entries, 'rules': rules, 'platforms': studio.PLATFORMS, 'x': x_account(), 'youtube': YOUTUBE.account(), 'social': SOCIAL.accounts()}
+            if path == '/api/sohbet':
+                work, room, agent = studio.chat_scope(db, query)
+                tests = studio.rows(db.execute('SELECT * FROM strategy_test WHERE work=? ORDER BY created DESC LIMIT 12', (work,))) if (work and room == 'finance') else []
+                for test in tests:
+                    test['result'] = json.loads(test['result'])
+                return {'memory': studio.list_memory(db, work, room, agent), 'tests':tests,
+                        'turns': studio.conversation_rows(db, work, room, agent), 'gemini': bool(API_KEY),
+                        'models': gemini_model_options(), 'priced_models': list(model_usage.RATES)}
             work = studio.field(query, 'work', 32)
             studio.work_row(db, work)
             if path == '/api/sanal-portfoy':
@@ -1145,13 +1153,7 @@ class Handler(BaseHTTPRequestHandler):
                 return {'files': room_files.listing(db, work), 'categories': room_files.KINDS}
             if path == '/api/eser':
                 return {'assets': studio.rows(db.execute('SELECT * FROM assets WHERE work=? ORDER BY created DESC', (work,)))}
-            work, room, agent = studio.scope(db, query)
-            tests = studio.rows(db.execute('SELECT * FROM strategy_test WHERE work=? ORDER BY created DESC LIMIT 12', (work,))) if room == 'finance' else []
-            for test in tests:
-                test['result'] = json.loads(test['result'])
-            return {'memory': studio.list_memory(db, work, room, agent), 'tests':tests,
-                    'turns': studio.conversation_rows(db, work, room, agent), 'gemini': bool(API_KEY),
-                    'models': gemini_model_options(), 'priced_models': list(model_usage.RATES)}
+            raise ValueError('Bilinmeyen çalışma isteği.')
 
     def save_asset(self, query):
         name = studio.field(query, 'name', 200)

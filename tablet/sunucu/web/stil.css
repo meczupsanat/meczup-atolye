@@ -1545,35 +1545,65 @@ body:not(.phone) #desk-dock .secondary-tools-menu > button:hover {
   transform: none;
 }
 
-/* Keep docked Meczup chat compact by default so Çalışma odaları never gets crushed on MatePad */
+/* Keep docked Meczup chat compact by default yet freely resizable up to 68dvh without clipping */
 body:not(.phone) #desk-bottom {
   padding: .38rem .8rem;
-  max-height: 36dvh;
+  max-height: 76dvh;
+  overflow: visible;
 }
 body:not(.phone) #desk-bottom nav {
   margin-bottom: .28rem;
 }
 body:not(.phone) .chat-frame.is-docked {
-  height: var(--chat-dock-height, 136px);
-  max-height: 55dvh;
+  height: var(--chat-dock-height, 156px);
+  max-height: 68dvh;
+  min-height: 126px;
+}
+body:not(.phone) .chat-frame.is-docked > .chat-dock-resize {
+  height: 16px;
+  display: grid;
+  place-items: center;
+}
+body:not(.phone) .chat-frame.is-docked > .chat-dock-resize::after {
+  width: 56px;
+  height: 4px;
+  margin: 0;
+  background: rgba(237, 196, 134, .42);
 }
 body:not(.phone) .chat-frame.is-docked > .window-titlebar {
-  padding: .18rem .55rem;
+  padding: .16rem .55rem;
   min-height: 28px;
 }
 body:not(.phone) .chat-frame.is-docked > .window-titlebar h2 {
   font-size: .88rem;
 }
 body:not(.phone) .chat-frame.is-docked .chat-panel {
-  padding: .24rem .6rem .35rem;
+  padding: .2rem .6rem .35rem;
   gap: .18rem;
 }
 body:not(.phone) .chat-frame.is-docked .chat-composer {
   padding-top: .22rem;
+  max-height: none;
+  overflow: visible;
 }
 body:not(.phone) .chat-frame.is-docked .chat-composer > textarea {
   min-height: 38px;
-  height: 40px;
+  height: 42px;
+}
+.work-nav-primary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+  margin-bottom: .5rem;
+}
+.work-more-nav {
+  margin: .2rem 0 .65rem;
+}
+.work-more-nav .work-more-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+  margin-top: .45rem;
 }
 
 @media (prefers-reduced-motion: reduce) {

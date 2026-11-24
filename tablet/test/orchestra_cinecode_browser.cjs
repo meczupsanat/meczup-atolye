@@ -55,6 +55,23 @@ finally:fx.doCleanups()
   assert.equal(todayText.includes('İlk eserini aç'),false);
   assert.equal(todayText.includes('Onay bekliyor'),true);
   await page.locator('#open-today').click();
+  // Verify Meczup chat dock resizes freely past 300px without #desk-bottom clipping
+  const dockHandle=page.getByRole('separator',{name:'Meczup sohbet alanının yüksekliği'});
+  await dockHandle.focus();
+  for(let i=0;i<6;i++) await page.keyboard.press('ArrowUp');
+  const resizedDock=await page.locator('.chat-frame.is-docked').boundingBox();
+  const bottomBox=await page.locator('#desk-bottom').boundingBox();
+  assert.ok(resizedDock&&resizedDock.height>=300,JSON.stringify(resizedDock));
+  assert.ok(bottomBox&&bottomBox.height>=resizedDock.height,JSON.stringify({resizedDock,bottomBox}));
+  for(let i=0;i<6;i++) await page.keyboard.press('ArrowDown');
+
+  // Verify workless room/agent chat opens cleanly without 'Bu odaya erişim verilmiş bir eser ekle' wall + has Görev ver
+  await page.evaluate(()=>showConversation('Tasarı','Proje Yürütücüsü',''));
+  const agentDialog=page.getByRole('dialog',{name:'Proje Yürütücüsü sohbeti',exact:true});
+  await agentDialog.waitFor();
+  assert.equal(await agentDialog.getByRole('button',{name:'Görev ver',exact:true}).isVisible(),true);
+  await agentDialog.getByRole('button',{name:'Proje Yürütücüsü sohbetini kapat',exact:true}).click();
+
   await page.evaluate(work=>showConversation('Tasarı','',work),info.work);
   const tasariDialog=page.getByRole('dialog',{name:'Tasarı Odası sohbeti',exact:true});
   await tasariDialog.waitFor();
@@ -71,7 +88,14 @@ finally:fx.doCleanups()
   assert.equal(financeText.includes('Fed duyurularını getir'),false);
   await financeDialog.getByRole('button',{name:'Finans sohbetini kapat',exact:true}).click();
 
+  // Verify bottom Dosya ekle opens Meczup-coordinated file drop (not Eserler duplicate)
+  await page.locator('#bottom-file').click({force:true});
+  await page.getByRole('heading',{name:'Meczup’a dosya bırak',exact:true}).waitFor();
+  await page.locator('#desk-close').click();
+
   await page.locator('#open-works').click();await page.getByRole('button',{name:'Eşik',exact:true}).click();
+  await page.getByRole('button',{name:'Meczup’la bu eseri yönet',exact:true}).waitFor();
+  await page.getByText(/Gelişmiş \/ Manuel araçlar/).waitFor();
   const section=page.locator('[data-episode]');await section.locator(':scope > summary').click();
 
   // 1. Smart Next Step card + Quick-jump pill -> Orchestra 99% free-tier limit UI + one-click DEVIR handoff

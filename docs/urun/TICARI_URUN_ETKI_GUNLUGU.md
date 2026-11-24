@@ -1,5 +1,11 @@
 # Ticari Atölye — yalnız tasarım ve gelecek analizi için etki günlüğü
 
+## GEL-023 · 0.83-test.3 (sürüm kodu 85) Esersiz oda/ajan sohbeti, Meczup dosya koordinasyonu, serbest sürükleme ve sade Eser Merkezi
+
+- **Kişisel Atölye’de gerçek değişiklik:** `chat_scope()` ile eser açmadan doğrudan oda ve ajan sohbeti + sohbet başlığından tek tık `Görev ver` eklendi (`workspace_tools.py`, `atolye.py`, `calisma.js`); Meczup sohbetinin `#desk-bottom` `36dvh` kilidi kaldırılıp serbest sürüklenebilir yapıldı (`stil.css`); alt bardaki `Dosya ekle` düğmesi otomatik eser/oda çıkarımlı **Meczup’a dosya bırak** koordinasyon akışına dönüştürüldü (`masa.js`); yeni eserde türe göre otomatik oda seçimi ve Eser Merkezi’nde `Meczup’la bu eseri yönet` + kapalı `Gelişmiş / Manuel araçlar` sadeleştirmesi uygulandı (`calisma.js`, `project-center.js`).
+- **Ticari ürün için olası değer (yalnız fikir):** Esersiz hızlı oda/ajan sohbeti ve Meczup’a tek dosyayla iş başlatma akışı ileride ticari üründe ilk karşılama deneyimini sadeleştirebilir (yalnız fikir).
+- **Ticari kod durumu:** YAPILMADI.
+
 ## GEL-023 · 0.83-test.2 (sürüm kodu 84) MatePad önbellek, kompakt sohbet ve sade sol menü düzeltmeleri
 
 - **Kişisel Atölye’de gerçek değişiklik:** Gerçek MatePad testinde eski `0.83-test.1` (kod 83) dosyalarının WebView önbelleğinde kalması ve açılışta otomatik klavye odağıyla açılan 250 px alt Meczup çubuğunun `Çalışma odaları`nı sıkıştırması giderildi (`TabletActivity.java` `LOAD_NO_CACHE` + `clearCache(true)`, `versionCode 84`, `chat-workspace.js` `autoFocus=false` + varsayılan `136px` kompakt yükseklik). Sol `Bugün` menüsündeki tekrar eden `Eserler ve sıradaki iş` / `İlk eserini aç` (`Eser ekle`) öğeleri kaldırıldı; `Rutinler ve kaynaklar` ile `Sağlayıcı durumları` yüzer `Çalışma araçları` menüsüne taşındı.

@@ -168,6 +168,17 @@ def scope(db, data):
     return work, room, agent
 
 
+def chat_scope(db, data):
+    work = field(data, 'work', 32, False)
+    if work:
+        return scope(db, data)
+    room = field(data, 'room', 30)
+    agent = field(data, 'agent', 64, False)
+    if room not in ROOMS or (agent and agent not in ROOMS[room]):
+        raise ValueError('Oda veya ajan seçimini kontrol et.')
+    return '', room, agent
+
+
 def project(db, data):
     title = field(data, 'title', 110)
     kind = field(data, 'kind', 24)
@@ -220,7 +231,7 @@ def list_memory(db, work, room, agent):
 
 
 def save_memory(db, data):
-    work, room, agent = scope(db, data)
+    work, room, agent = chat_scope(db, data)
     kind = field(data, 'kind', 24)
     if kind not in ('Karar', 'Açık soru', 'Deneme', 'Kaynak', 'Yöntem', 'Ajan notu'):
         raise ValueError('Kayıt türünü seç.')
@@ -268,11 +279,13 @@ def choose_roles(room, agent, message):
 
 
 def chat_context(db, data, root, load_methods=None):
-    work, room, agent = scope(db, data)
+    work, room, agent = chat_scope(db, data)
     message = field(data, 'message', 4000)
     assets = data.get('assets', [])
     if not isinstance(assets, list) or len(assets) > 3 or any(not isinstance(asset, str) for asset in assets):
         raise ValueError('En çok üç metin dosyası seç.')
+    if assets and not work:
+        raise ValueError('Eser dosyası eklemek için önce bir eser seç.')
     text_assets = []
     for asset in dict.fromkeys(assets):
         row = db.execute('SELECT * FROM assets WHERE id=? AND work=?', (asset, work)).fetchone()
@@ -307,12 +320,12 @@ def chat_context(db, data, root, load_methods=None):
     relevant = [item for item in relevant if item['id'] not in excluded]
     roles = choose_roles(room, agent, message)
     job = field(data, 'job', 32, False)
-    if room == 'Kurgu' and agent and job:
+    if work and room == 'Kurgu' and agent and job:
         import agent_specialization
         agent_specialization.check_job(db,work,agent,job)
     methods = load_methods(db, work, room, roles) if include_memory and load_methods else {}
     specializations = {}
-    if room == 'Kurgu' and include_memory:
+    if work and room == 'Kurgu' and include_memory:
         import agent_specialization
         for role in roles:
             selected = agent_specialization.resolve(db, work, role, job if agent else '', excluded)
@@ -322,13 +335,14 @@ def chat_context(db, data, root, load_methods=None):
                     relevant.append(rule)
     history = conversation_rows(db, work, room, agent, 6) if include_history else []
     import agent_skills
-    selected_skills = agent_skills.for_chat(db, work, room, agent, data.get('skill_ids', []))
+    selected_skills = agent_skills.for_chat(db, work, room, agent, data.get('skill_ids', [])) if work else []
     include_personal = data.get('include_personal_context', False)
     if type(include_personal) is not bool:
         raise ValueError('Meczup kişisel bağlam iznini kontrol et.')
     import guide_workspace
     personal_context = (guide_workspace.profile_context(db)
                         if include_personal and include_memory else None)
+    work_title = work_row(db, work)['title'] if work else 'Genel Atölye (esersiz sohbet)'
     prompt = (
         'Türkçe yanıt ver. Önerini hazırlarken yeni mesajla ilgili Karar, Yöntem ve Ajan notu '
         'kayıtlarındaki çalışma tercihlerini ve onaylı ajan yöntemlerini uygula. '
@@ -340,7 +354,7 @@ def chat_context(db, data, root, load_methods=None):
         'Çelişen kayıt veya eksik kanıt varsa belirt. Dosyayı tamamen okuduğunu varsayma. '
         'Yanıt yalnızca [{"agent":"...","text":"..."}] biçiminde JSON olsun.\n'
         + json.dumps({
-            'eser': work_row(db, work)['title'],
+            'eser': work_title,
             'ajanlar': {name: METHODS.get(name, 'Uzmanlığının ilgili olduğu konularda gerekçeli katkı ver.') for name in roles},
             'onaylı_ajan_yöntemleri': methods,
             'uzmanlaşma': specializations,
@@ -357,7 +371,7 @@ def chat_context(db, data, root, load_methods=None):
               'skill_count': len(selected_skills), 'skills': selected_skills,
               'personal_profile_version': personal_context['version'] if personal_context else 0,
               'specializations': specializations, 'methods': methods,
-              'job': job if agent else '',
+              'job': job if (work and agent) else '',
               'files': [{key:value for key,value in item.items() if key != 'text'} for item in text_assets]}
     return work, room, agent, message, roles, relevant, counts, prompt
 
@@ -369,6 +383,8 @@ def preview_signature(secret, context, model):
 
 def local_replies(roles, memories):
     if not memories:
+        if len(roles) > 1:
+            return [{'agent': roles[0], 'text': 'Bu odadaki ilgili ajanlar (' + ', '.join(roles) + ') mesajı yerel kayda aldı. Canlı yapay zekâ yanıtı ve her ajanın kendi uzmanlığıyla sohbete katılması için sohbet ayarlarından Gemini kipini aç.'}]
         return [{'agent': roles[0], 'text': 'Bu eser için ilgili bir hafıza kaydı bulunmuyor.'}]
     notes = '\n\n'.join(f"[{index}] {item['kind']}: {item['note']}" for index, item in enumerate(memories, 1))
     return [{'agent': roles[0], 'text': 'Kayıtlı çalışma bağlamı\n\n' + notes}]

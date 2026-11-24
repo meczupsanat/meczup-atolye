@@ -5,8 +5,8 @@
 ## Son doğrulanan kaynak
 
 - Dal `feature/GEL-023-global-atolye-083`, [taslak PR #46](https://github.com/meczupsanat/meczup-atolye/pull/46); taban 0.82 dalı. `main` birleştirilmedi.
-- Geliştirme `0.83-test.2`, kod 84, `sanat.meczup.atolye`. **İmzalanmadı (not signed); yeni imzasız APK derlenip MatePad’de `0.83-test.1` (kod 83) üzerine yükseltilerek doğrulanacak.**
-- Önceki doğrulanan kaynak `9a8c9f602cba567c149bdfd0ec555ab7b2783cb6` (`#45299398574`: 619/619 Python + 22/22 Chromium; `#45299442203`: imzasız APK). `0.83-test.2` ile WebView `LOAD_NO_CACHE` + `clearCache(true)`, kompakt alt Meczup çubuğu (otomatik klavye odağı yok), sadeleştirilmiş sol `Bugün` menüsü (`Rutinler ve kaynaklar` + `Sağlayıcı durumları` yüzer `Çalışma araçları` içinde; tekrar eden `Eserler`/`Eser ekle` yok) ve gerçek `versionCode 84` yükseltmesi eklendi.
+- Geliştirme `0.83-test.3`, kod 85, `sanat.meczup.atolye`. **İmzalanmadı (not signed); yeni imzasız APK derlenip MatePad’de `0.83-test.2` (kod 84) üzerine yükseltilerek doğrulanacak.**
+- Önceki üçlü yeşil kaynak `f1d87ac` (`#45379124624`: 619/619 Python + 22/22 Chromium; `#45379123745`: imzasız APK `0.83-test.2` MatePad’de kuruldu). `0.83-test.3` ile esersiz doğrudan oda/ajan sohbeti + sohbetten tek tık `Görev ver`, serbest sürüklenebilir Meczup sohbeti (`#desk-bottom` `76dvh`), alt bardaki `Dosya ekle`nin gerçek Meczup dosya koordinasyonuna dönüştürülmesi, yeni eserde türe göre otomatik oda seçimi ve sadeleştirilmiş Eser Merkezi (`Meczup’la bu eseri yönet` + kapalı `Gelişmiş / Manuel araçlar`) eklendi.
 
 ## 23 Kasım’da tamamlanan tüm kod adımları
 

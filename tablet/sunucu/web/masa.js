@@ -69,20 +69,45 @@ if (!isPhone) {
 
   byId('bottom-file').addEventListener('click', event => studioAction(event.currentTarget, async () => {
     const {works} = await api('/api/eserler');
-    const panel = studioSection('Esere dosya ekle');
-    if (!works.length) {
-      panel.append(studioButton('Eser ekle', showWorks));
-      return;
-    }
-    const work = studioSelect(works.map(item => [item.id, item.title]));
-    const file = studioControl('input', {type:'file', required:true});
-    const upload = studioForm('Dosyayı kaydet', async () => {
-      const picked = file.files[0];
-      await uploadWorkAsset(work.value, picked);
-      await showWork(work.value);
-      notify('Dosya esere eklendi.');
+    const panel = studioSection('Meczup’a dosya bırak');
+    panel.append(element('p', 'Eklediğin dosyayı Meczup devralır; birlikte konuşup karar verdiğinizde ilgili odaları ve ajanları Meczup koordine eder.', 'studio-message'));
+    const work = studioSelect([['__auto__', 'Otomatik yeni eser oluştur (Meczup odaları seçsin)'], ...works.map(item => [item.id, item.title])]);
+    if (works.length) work.value = works[0].id;
+    const file = studioControl('input', {type:'file', multiple:true, required:true});
+    const note = studioControl('textarea', {rows:2, maxLength:800, placeholder:'Kısaca ne yapmak istiyorsun? (örn: Yeni şarkım hazır, klip ve tanıtım planı çıkaralım)'});
+    const inferFromFile = name => {
+      const lower = String(name || '').toLocaleLowerCase('tr');
+      if (/\.(wav|mp3|flac|m4a|ogg)$/i.test(lower)) return {kind:'Şarkı', rooms:['Müzisyen', 'Kurgu', 'Tasarı', 'social', 'marketing', 'analysis']};
+      if (/\.(mp4|mov|webm|mkv|png|jpg|jpeg|webp)$/i.test(lower)) return {kind:'Video', rooms:['Kurgu', 'Müzisyen', 'Tasarı', 'social', 'marketing', 'analysis']};
+      if (/\.(docx|txt|md|pdf|rtf)$/i.test(lower)) return {kind:'Kitap', rooms:['Redaktör', 'Tasarı', 'Kurgu', 'marketing', 'social', 'analysis']};
+      return {kind:'Diğer', rooms:['Tasarı', 'Redaktör', 'Kurgu', 'analysis', 'social']};
+    };
+    const upload = studioForm('Dosyayı Meczup’a ver', async () => {
+      const picked = [...file.files];
+      if (!picked.length) throw new Error('Önce en az bir dosya seç.');
+      let targetWorkId = work.value;
+      let targetTitle = works.find(item => item.id === targetWorkId)?.title || '';
+      if (!targetWorkId || targetWorkId === '__auto__') {
+        const first = picked[0].name;
+        const guess = inferFromFile(first);
+        targetTitle = first.replace(/\.[^.]+$/, '').slice(0, 90) || 'Yeni eser';
+        const created = await api('/api/eser', {title:targetTitle, kind:guess.kind, rooms:guess.rooms});
+        targetWorkId = created.id;
+      }
+      for (const item of picked) await uploadWorkAsset(targetWorkId, item);
+      if (deskDialog.open) deskDialog.close();
+      const names = picked.map(item => item.name).join(', ');
+      const prompt = 'Eklediğim dosya (' + targetTitle + '): ' + names + '.' +
+        (note.value.trim() ? '\nİsteğim: ' + note.value.trim() : '\nBunu inceleyip hangi odalar ve ajanlarla nasıl ilerleyeceğimizi birlikte planlayalım.');
+      await showMeczupChat(prompt);
+      notify('Dosya Meczup’a aktarıldı (' + targetTitle + ').');
     });
-    upload.form.append(studioField('Eser', work), studioField('Cihazdan dosya seç', file), upload.action);
+    upload.form.append(
+      studioField('Cihazdan dosya seç', file),
+      studioField('Meczup’a kısa not (isteğe bağlı)', note),
+      studioField('Bağlanacak eser', work),
+      upload.action
+    );
     panel.append(upload.form);
   }));
 

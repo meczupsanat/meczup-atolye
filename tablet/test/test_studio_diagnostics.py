@@ -26,7 +26,7 @@ class DiagnosticsTests(unittest.TestCase):
             saved=self.fx.api('/api/tani-islem',{'work':self.work,'action':'export','request_id':identity()})
         raw=(atolye.asset_root()/saved['asset']).read_text();report=json.loads(raw)
         self.assertNotIn(secret,raw);self.assertNotIn(atolye.TOKEN,raw);self.assertNotIn('proof',raw)
-        self.assertEqual(report['application']['version'],'0.83-test.2')
+        self.assertEqual(report['application']['version'],'0.83-test.3')
         self.assertEqual(report['application']['id'],'sanat.meczup.atolye')
         self.assertEqual(report['counts']['works'],1)
 

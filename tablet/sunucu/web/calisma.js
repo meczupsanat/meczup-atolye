@@ -98,18 +98,37 @@ async function showWorks(edit = null) {
     });
     await showWork(id.id);
   });
+  const defaultRoomsByKind = {
+    'Şarkı': ['Müzisyen', 'Kurgu', 'Tasarı', 'social', 'marketing', 'analysis'],
+    'Video': ['Kurgu', 'Müzisyen', 'Tasarı', 'social', 'marketing', 'analysis'],
+    'Kitap': ['Redaktör', 'Tasarı', 'Kurgu', 'marketing', 'social', 'analysis'],
+    'Araştırma': ['Tasarı', 'analysis', 'finance', 'Redaktör'],
+    'Diğer': ['Tasarı', 'Redaktör', 'Kurgu', 'analysis', 'social']
+  };
   const title = studioControl('input', {required:true, maxLength:110, value:edit?.title || ''});
   const kind = studioSelect(['Kitap', 'Şarkı', 'Video', 'Araştırma', 'Diğer'].map(value => [value, value]));
   if (edit) kind.value = edit.kind;
   const fieldset = element('fieldset');
   const checks = element('div', '', 'studio-checks');
+  const initialRooms = edit ? edit.rooms : (defaultRoomsByKind[kind.value] || Object.keys(data.rooms));
+  let customRooms = Boolean(edit);
   for (const key of Object.keys(data.rooms)) {
-    const check = studioControl('input', {type:'checkbox', value:key, checked:Boolean(edit?.rooms.includes(key))});
+    const check = studioControl('input', {type:'checkbox', value:key, checked:Boolean(initialRooms.includes(key))});
+    check.addEventListener('change', () => { customRooms = true; });
     const label = element('label');
     label.append(check, document.createTextNode(roomNames[key]));
     checks.append(label);
   }
-  fieldset.append(element('legend', 'Erişecek odalar'), checks);
+  if (!edit) {
+    kind.addEventListener('change', () => {
+      if (customRooms) return;
+      const preset = defaultRoomsByKind[kind.value] || Object.keys(data.rooms);
+      for (const box of checks.querySelectorAll('input[type=checkbox]')) {
+        box.checked = preset.includes(box.value);
+      }
+    });
+  }
+  fieldset.append(element('legend', 'Erişecek odalar (türe göre otomatik seçilir)'), checks);
   form.append(studioField('Eser adı', title), studioField('Tür', kind), fieldset, action);
   create.append(form);
   panel.append(create);
@@ -401,31 +420,29 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   const data = await api('/api/eserler');
   const title = agent || roomNames[room];
   const works = data.works.filter(work => work.rooms.includes(room));
-  if (!works.length) {
-    const panel = studioSection(title);
-    panel.append(element('p', 'Bu odaya erişim verilmiş bir eser ekle.'), studioButton('Eserler', () => showWorks()));
-    return;
-  }
-  const project = studioSelect(works.map(work => [work.id, work.title]));
+  const project = studioSelect([['', 'Genel Atölye (esersiz sohbet)'], ...works.map(work => [work.id, work.title])]);
   const scopeKey = JSON.stringify([room, agent]);
-  if (works.some(work => work.id === selectedWork)) project.value = selectedWork;
+  if (selectedWork && works.some(work => work.id === selectedWork)) project.value = selectedWork;
   else {
+    let picked = '';
     try {
       const recent = localStorage.getItem('meczup-chat-work-' + scopeKey);
-      if (works.some(work => work.id === recent)) project.value = recent;
+      if (recent && works.some(work => work.id === recent)) picked = recent;
     } catch {}
+    project.value = picked || (works[0]?.id || '');
   }
   const scope = {work:project.value, room, agent};
-  if (job) scope.job = job.id;
-  const draftKey = JSON.stringify([room, agent, scope.work, job?.id || '']);
+  if (job && scope.work) scope.job = job.id;
+  const draftKey = JSON.stringify([room, agent, scope.work, scope.job || '']);
   const windowKey = 'room:' + draftKey;
   if (!refresh && chatWorkspace.find(windowKey, seed)) return;
   const panel = chatWorkspace.begin(windowKey, title, false, !refresh);
   let state, assets, skillCatalog;
   try {
     [state, {assets}, skillCatalog] = await Promise.all([
-    api(queryPath('/api/sohbet', scope)), api(queryPath('/api/eser', {work:scope.work})),
-    agent ? api(queryPath('/api/ajan-becerileri',scope)) : Promise.resolve({skills:[]})
+    api(queryPath('/api/sohbet', scope)),
+    scope.work ? api(queryPath('/api/eser', {work:scope.work})) : Promise.resolve({assets:[]}),
+    (agent && scope.work) ? api(queryPath('/api/ajan-becerileri',scope)) : Promise.resolve({skills:[]})
   ]);
   } catch (error) {
     if (panel.isConnected) panel.append(element('p', error.message, 'studio-error'),
@@ -436,20 +453,37 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   try { localStorage.setItem('meczup-chat-work-' + scopeKey, scope.work); } catch {}
   project.addEventListener('change', () => studioAction(project, () => showConversation(room, agent, project.value)));
   const heading = panel.querySelector('h2');
-  const subtitle = element('p', job?.title || works.find(work => work.id === scope.work).title, 'chat-subtitle');
+  const activeWork = works.find(work => work.id === scope.work);
+  const subtitle = element('p', job?.title || activeWork?.title || 'Genel Atölye · esersiz sohbet', 'chat-subtitle');
   const settings = element('details', '', 'chat-menu');
   const settingsLabel = element('summary', '⋯');
   settingsLabel.setAttribute('aria-label', 'Sohbet ayarları ve araçları');
   const settingsBody = element('div', '', 'chat-menu-body');
-  if (room === 'Kurgu' && agent) settingsBody.append(studioButton('Ajan iş tanımı ve kurallar', () =>
-    showAgentSpecialization(works.find(work => work.id === scope.work), agent, job?.id || '')));
-  if (agent) settingsBody.append(studioButton('Ajanın beceri kataloğu ve izinleri', () =>
-    showAgentSkills(works.find(work => work.id === scope.work), room, agent, job)));
+  if (scope.work && room === 'Kurgu' && agent) settingsBody.append(studioButton('Ajan iş tanımı ve kurallar', () =>
+    showAgentSpecialization(activeWork, agent, job?.id || '')));
+  if (scope.work && agent) settingsBody.append(studioButton('Ajanın beceri kataloğu ve izinleri', () =>
+    showAgentSkills(activeWork, room, agent, job)));
   settings.append(settingsLabel, settingsBody);
+  const assignDirect = studioButton('Görev ver', () => {
+    if (agent && typeof agentTaskRole === 'function') {
+      setTaskTarget(agentTaskRole(agent), agent);
+    } else {
+      setTaskTarget('');
+      taskRoom = room;
+      byId('target-agent').hidden = false;
+      byId('target-agent-name').textContent = roomNames[room] + ' · oda ajanı seçecek';
+      void refreshTaskSkills();
+    }
+    if (scope.work) byId('task-work').value = scope.work;
+    showComposer(true);
+    byId('title')?.focus();
+  });
   const header = element('header', '', 'chat-header');
   const identity = element('div');
   identity.append(heading, subtitle);
-  header.append(identity, settings);
+  const headerActions = element('div', '', 'studio-row');
+  headerActions.append(assignDirect, settings);
+  header.append(identity, headerActions);
 
   const transcript = element('div', '', 'studio-transcript chat-transcript');
   transcript.setAttribute('role', 'log');
@@ -526,21 +560,26 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     pendingSnapshot = snapshot;
     if (snippetLoaded) sendSnippetSnapshot(snapshot);
   };
-  api(queryPath('/api/talimat-parcalari', {work:scope.work, conversation:conversationKey}))
-    .then(result => {
-      serverVersion = result.version;
-      if (!snippetRevision && Array.isArray(result.parts)) {
-        selectedParts.splice(0, selectedParts.length, ...result.parts);
-        saveInstructionParts(selectionKey, selectedParts);
-        updateSelectionStatus();
-      }
-      snippetLoaded = true;
-      if (pendingSnapshot) sendSnippetSnapshot(pendingSnapshot);
-    }).catch(() => {
-      snippetLoaded = true;
-      syncBlocked = true;
-      notify('Talimat parçaları için yerel kayıt kullanılıyor; sunucuya gönderilmedi.', true);
-    });
+  if (scope.work) {
+    api(queryPath('/api/talimat-parcalari', {work:scope.work, conversation:conversationKey}))
+      .then(result => {
+        serverVersion = result.version;
+        if (!snippetRevision && Array.isArray(result.parts)) {
+          selectedParts.splice(0, selectedParts.length, ...result.parts);
+          saveInstructionParts(selectionKey, selectedParts);
+          updateSelectionStatus();
+        }
+        snippetLoaded = true;
+        if (pendingSnapshot) sendSnippetSnapshot(pendingSnapshot);
+      }).catch(() => {
+        snippetLoaded = true;
+        syncBlocked = true;
+        notify('Talimat parçaları için yerel kayıt kullanılıyor; sunucuya gönderilmedi.', true);
+      });
+  } else {
+    snippetLoaded = true;
+    syncBlocked = true;
+  }
   const selectionBar = element('details', '', 'studio-list chat-basket');
   const selectionActions = element('div', '', 'studio-row');
   const selectionStatus = element('summary', '', 'chat-subtitle');
@@ -899,7 +938,7 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     settingsBody.append(element('p', 'Bir ajana seslen: ' + data.rooms[room].map(name => '@' + name).join(' · '), 'studio-message'));
   }
   settingsBody.append(memory, publicResearchTools(writeMemory, memoForm));
-  if (room === 'finance') settingsBody.append(paperPortfolioControls(scope.work), strategyTools(scope, assets, state.tests));
+  if (scope.work && room === 'finance') settingsBody.append(paperPortfolioControls(scope.work), strategyTools(scope, assets, state.tests));
   if (['finance','analysis'].includes(room)) settingsBody.append(researchTools(writeMemory, memoForm));
   panel.append(header, transcript, selectionBar, send.form);
   updateMode();
