@@ -1,7 +1,7 @@
 # GEL-024 — 0.84: Yaşayan Hiyerarşik Atölye, Şifreli Kasa, Sesli 2.5D Video ve Tasarım Sistemi 2.0
 
 **Tarih:** 24 Kasım – 1 Aralık 2026  
-**Durum:** **Kodlandı, 624/624 Python + 22/22 Chrome + İmzasız APK doğrulandı; MatePad toplu fiziksel kabulünü bekliyor (`feature/GEL-024-yasayan-atolye-084`)**  
+**Durum:** **Kodlandı, 624/624 Python + 22/22 Chrome + İmzasız APK doğrulandı; MatePad toplu fiziksel kabulünü bekliyor (`feature/GEL-024-yasayan-atolye-084`, Taslak PR #47, `e4e9b4e40934d4937d571a6ae7c96fcf64e0b29b`)**  
 **Başlangıç kaynak:** `feature/GEL-023-global-atolye-083` @ `310dfd697580e808bc46609f5b435d417ea4ba74` (`0.83-test.4`, `versionCode 86`)  
 **Hedef sürüm:** `0.84-test.1` (`versionCode 87`, `sanat.meczup.atolye`)  
 **Öncelik:** P0 (Kişisel Atölye’nin parça parça duran tüm yeteneklerini tek yaşayan organizmada birleştirme)
