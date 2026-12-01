@@ -1,4 +1,9 @@
-"""Atomic local storage for explicitly remembered platform credentials."""
+"""Atomic local storage for explicitly remembered platform credentials.
+
+Payloads are encrypted at rest via `secret_store` (AndroidKeyStore on MatePad,
+0o600 AES-GCM local vault on desktop) with transparent migration from legacy
+plaintext JSON files.
+"""
 
 import json
 import os
@@ -7,10 +12,15 @@ import stat
 from tempfile import NamedTemporaryFile
 
 from oauth_refresh import RefreshGrant
+import secret_store
+
+ENC_PREFIX = b'MECZUP-CRED-ENC1:'
 
 
 class PlatformCredentialFile:
     def __init__(self, data_dir, provider):
+        self.data_dir = data_dir
+        self.provider = provider
         self.directory = data_dir / 'platform-oturumlari'
         self.path = self.directory / (provider + '.json')
 
@@ -41,19 +51,33 @@ class PlatformCredentialFile:
             fd = os.open(self.path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
         except FileNotFoundError:
             return None
-        with os.fdopen(fd, encoding='utf-8') as source:
+        with os.fdopen(fd, 'rb') as source:
             info = os.fstat(source.fileno())
             if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o077:
                 raise ValueError('Platform oturum dosyası yalnızca Atölye kullanıcısına açık olmalı.')
-            return json.loads(source.read(16385))
+            raw = source.read(32768)
+        if raw.startswith(ENC_PREFIX):
+            plain = secret_store.decrypt_bytes(self.data_dir, raw[len(ENC_PREFIX):])
+            return json.loads(plain.decode('utf-8'))
+        # Transparently upgrade legacy plaintext credential file to encrypted storage.
+        record = json.loads(raw.decode('utf-8'))
+        try:
+            self.save(record)
+        except Exception:
+            pass
+        return record
 
     def save(self, record):
         self._private_directory()
+        plaintext = json.dumps(record, ensure_ascii=False).encode('utf-8')
+        encrypted = ENC_PREFIX + secret_store.encrypt_bytes(self.data_dir, plaintext)
         staging = None
         try:
-            with NamedTemporaryFile(mode='w', encoding='utf-8', dir=self.directory, delete=False) as target:
+            with NamedTemporaryFile(mode='wb', dir=self.directory, delete=False) as target:
                 staging = target.name
-                json.dump(record, target, ensure_ascii=False)
+                if os.name == 'posix':
+                    os.fchmod(target.fileno(), 0o600)
+                target.write(encrypted)
                 target.flush()
                 os.fsync(target.fileno())
             os.replace(staging, self.path)

@@ -1,5 +1,9 @@
 # Güncel iş yönü ve sıradaki tek adım
 
+## 25 Kasım 2026 · GEL-024 / 0.84-test.1 Yaşayan Atölye (kod 87)
+
+[GEL-024](gelistirmeler/GEL-024-yasayan-atolye-084.md), [ADR-023](KARAR_GUNLUGU.md) ve [0.84-test.1 kaydı](surumler/0.84-test.1.md) güncel kaynak/test ayrımını tutar. Kalıcı şifreli kasa (`AndroidKeyStore` / AES-256-GCM), gerçek Gemini `2.5`/`3.x` ve `%99` ücretsiz kota yürütmesi, birleşik `Ben ↔ Meczup ↔ Oda ↔ Ajan` canlı hiyerarşisi + tek onay paketi + 1 cümlelik düzeltme döngüsü, 3-katmanlı fiziksel klasör düzeni (`Meczup Havuzu → Odalar → Ajan Klasörleri`), 10 odada 36 uzman rol ve FFmpeg gerektirmeyen MatePad Canlı 2.5D Sesli Video (`.webm`) + 6 Kare Ön Kontrol Kolajı **`0.84-test.1` (`versionCode 87`)** adayında tamamlandı. Ticari kod yok. Sıradaki tek adım: imzasız `0.84-test.1` APK çıktısını yerel `.p12` sertifikasıyla imzalayıp MatePad ve telefonda tek toplu canlı kabul oturumunu yürütmek.
+
 ## 24 Kasım 2026 · GEL-023 / 0.83-test.4 geliştirmesi (kod 86)
 
 [Güncel kısa kayıt](gelistirmeler/GEL-023-DURUM.md), [GEL-023](gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md) ve [0.83-test.4 kaydı](surumler/0.83-test.4.md) kaynak/test ayrımını tutar. İlk MatePad kurulumu (`0.83-test.1`, `bee4ebb`, yerel `.p12` V2+V3 imzalı) ve `0.83-test.2` / `0.83-test.3` üçlü yeşil CI aşamalarının ardından tüm arayüz, esersiz oda/ajan sohbeti, Meczup dosya koordinasyonu, tek akışta Meczup eylem şeridi, otomatik canlı Gemini kipi, plan onayından tek tık otonom yürütme köprüsü ve 10 odada akıllı uzman yönlendirmesi eksikleri **`0.83-test.4` (`versionCode 86`)** adayında tamamlandı. Ticari kod yok. Sıradaki adım: `Meczup_Atolye_0.83-test.4_aligned-unsigned.apk` çıktısının MatePad’de yerel `.p12` ile imzalanıp güncellenmesi, canlı Gemini anahtarıyla tek toplu cihaz/hesap/eser kabulü.

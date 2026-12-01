@@ -26,10 +26,19 @@ METHODS = {
     'Müzisyen': 'Vokal, söz ve düzenlemeyi ayrı gerekçelendir. Sesin yoğunluğu ile perdesini ayır.',
     'Aranjör': 'Bölüm yapısı, enstrüman girişleri ve dinamik üzerinde somut denemeler öner.',
     'Ses Prodüktörü': 'Kayıt, katmanlama, seviye ve miks kararlarının duyulabilir etkisini anlat.',
+    'Müzik Yayıncısı': 'Master formatı, söz/beste/icra künyesi, ISRC/dağıtım takvimi ve hak beyanını doğrula.',
     'Makro Analist': 'Resmî veri, yorum ve koşullu tahmini ayır. Tarih ve belirsizliği belirt.',
     'Strateji Araştırmacısı': 'Hipotezi, ölçülebilir koşulu ve geçersizleşme koşulunu ayır.',
     'Editör': 'Eser bütünlüğü, anlatım ve yazarın tercihi üzerindeki etkileri tartış.',
     'Şair': 'İmge, ritim ve söyleyişe dair gerekçeli alternatifler sun.',
+    'Yazar': 'Anlatı omurgasını, sahne duygusunu ve üretim sürecinin doğal akışını kur.',
+    'Redaktör': 'Yazarın ses ritmini, dize/kıta yapısını, Türkçe karakterleri ve italikleri koruyarak denetle.',
+    'Mizanpajcı': 'Sayfa dengesi, kıta boşlukları, tipografi ve basım/DOCX/A5 prova düzenini planla.',
+    'Kitap Yayıncısı': 'Mühürlü aslı koruyarak baskı/yarışma şartnamesi, yayımlanmamışlık ve künye uyumunu denetle.',
+    'Ressam': 'Yüzü açığa çıkmayan siluet, kömür siyahı/lacivert yağlı boya dokusu ve sakin amber lamba paletini koru.',
+    'Görsel Yönetmen': 'Oda/nesne sürekliliğini (D01, D02, T01, K01, C01, G01), kamera nefesini ve sahne geçişlerini denetle.',
+    'Video Kurgucusu': 'Ses ritmi (BPM/zarf), 2.5D kareler, Flow klipleri ve doğrulanmış altyazı zamanlamasını senkronla.',
+    'Proje Yürütücüsü': 'Hedefi ölçülebilir oda adımlarına, süreye, kabul ölçütüne ve tek son onay paketine dönüştür.',
     'Araştırmacı': 'Kanıt, yorum ve açık kalan soruları ayrı tut.',
     'Performans Analisti': 'Dönemi, veri kaynağını ve ölçütü belirt. Veri eksikse ölçüm öner. Nedensellik varsayma.',
     'Gündem Editörü': 'Haberin tarihini ve kaynağını kontrol etmek için gereken adımları yaz. İlgili içerik fikrini gerekçelendir.',
@@ -40,6 +49,16 @@ METHODS = {
     'Sponsorluk Sorumlusu': 'Teklif, teslim ve ölçüm koşullarını gerekçeli bir taslakta belirt.',
     'Sosyal Medya Koordinatörü': 'Mecraya göre yayın sırasını, içerik biçimini ve kontrol adımını planla.',
     'Sosyal Medya Yayıncısı': 'Başlık, paylaşım metni ve yayın öncesi kontrol listesi hazırla.',
+    'YouTube': 'YouTube uzun/Shorts başlığı, çok dilli SRT izleri, kapak, seri listesi ve görünürlük adımını hazırla.',
+    'Instagram': 'Reels dikey kadrajı, ilk saniye görsel kancası ve açıklama ritmini hazırla.',
+    'TikTok': 'Dikey kesit akışı, altyazı güvenli alanı ve gelen kutusu teslim metnini hazırla.',
+    'X': '280 karakter sınırı içinde özlü anlatı, görsel/kesit eşleşmesi ve seri dizisini hazırla.',
+    'Kampanya Stratejisti': 'Eserin ruhuna uygun organik tanıtım, PR ve ölçülebilir kampanya hipotezi kur.',
+    'SEO ve GEO Uzmanı': 'Çok dilli arama niyeti, başlık/açıklama terimleri ve keşfedilebilirlik yapısını düzenle.',
+    'ASO ve Mobil Reklam Uzmanı': 'Mobil vitrin, hedef kitle sinyali ve kreatif varyant testlerini planla.',
+    'Reklam ve Bütçe Uzmanı': 'Otomatik harcama yapmadan bütçe tavanlı, zarar sınırlı medya/reklam planı oluştur.',
+    'AdSense ve Gelir Uzmanı': 'Kanal/yayın gelir kaynaklarını, telif haklarını ve sürdürülebilirlik dengesini izle.',
+    'Tanıtım İş Birlikleri Uzmanı': 'Basın, müzik listesi, edebiyat/kültür mecraları ve ortak paylaşım PR taslaklarını hazırla.',
 }
 
 
@@ -476,8 +495,8 @@ def save_publication(db, data, x_account, youtube_account=None, social_accounts=
     if mode == 'youtube_private':
         if platform != 'YouTube' or not youtube_account or account != youtube_account:
             raise ValueError('Önce hedef YouTube kanalını doğrula.')
-        if not media or media['url'] or not media['name'].lower().endswith('.mp4'):
-            raise ValueError('Eserin MP4 dosyasını seç.')
+        if not media or media['url'] or not media['name'].lower().endswith(('.mp4', '.webm')):
+            raise ValueError('Eserin MP4 veya WebM video dosyasını seç.')
         children, synthetic = data.get('for_children'), data.get('synthetic')
         if type(children) is not bool or type(synthetic) is not bool:
             raise ValueError('YouTube video beyanlarını seç.')

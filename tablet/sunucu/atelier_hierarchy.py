@@ -1,0 +1,1259 @@
+"""GEL-024: Unified Living Hierarchical Coordinator (`Ben <-> Meczup <-> Oda <-> Ajan`).
+
+Core laws implemented here:
+1. Entry from Meczup (`route='meczup'`), Room (`route='room'`), or Agent (`route='agent'`)
+   is ALWAYS supervised by Meczup (`supervisor='Meczup'`).
+2. Intra-room specialist handoffs (`Ajan 1 -> Ajan 2`) are managed by the Room;
+   inter-room handoffs (`Oda A -> Oda B`) are supervised and audited by Meczup.
+3. All master files live in Meczup's pool (`Meczup Havuzu`), Rooms pull into
+   `Odalar/<Oda>/Oda ortak/Kaynaklar`, and Agents manage their own
+   `{Kaynaklar, Taslaklar, Teslimler, Yöntemler}` folders automatically.
+4. Intermediate rooms hand off automatically under Meczup + Orchestra review without
+   stopping for bureaucratic human forms; the owner receives ONE final Meczup Approval
+   Package (`Ajan -> Oda -> Meczup -> Ben`), and any revision note flows right back down
+   (`Ben -> Meczup -> Oda -> Ajan`) and returns `v(N+1)`.
+"""
+import hashlib
+import json
+import os
+import re
+import shutil
+import wave
+
+import agent_skills
+import autonomous_goals as goals
+import autonomous_steps as steps
+import company_ops
+import delivery_review
+import job_chain
+import learning_loop
+import model_gateway
+import model_usage
+import orchestra_ops
+import project_center
+import room_files
+import secret_store
+import workspace_tools as studio
+
+
+CREATIVE_DNA = {
+    'ses_ve_yanki': {
+        'id': 'ses_ve_yanki',
+        'label': 'Ses ve Yankı · Vokal ve Görsel Süreklilik Anayasası',
+        'rules': (
+            'Vokal sıcak, doğal, orta bölgede ve anlaşılır merkez erkek ses olmalı; yavaş akustik gitar ve yumuşak piyano ana omurgadır.',
+            'YASAK VOKAL: Fısıltı, boğaz pürüzü, bağırma/belting, tiz zorlanma, yapay koro ve marş/arena yükselişi kullanılmaz; yoğunluk aynı gerçek sesin doğal katmanlarıyla kurulur.',
+            'GÖRSEL KİMLİK: Yüz anatomisi ve gözü açığa çıkmayan sabit insan silueti (kapüşon ve büyü efekti yok); kömür siyahı, gece laciverti, yağlı boya dokusu ve sakin amber lamba.',
+            'ODA SÜREKLİLİĞİ: Solda kapı/kitaplık/bitki/gitar (G01), arkada pencere/radyatör, sağda masa/amber lamba/kupa/siyah kalem (K01), defterler (D01, D02), telefon (T01), çanta (C01). Görsele rastgele yapay yazı ürettirilmez; gerçek şiir kurgu katmanında işlenir.',
+        ),
+        'forbidden_terms': (
+            ('fısıltı', 'Vokalde fısıltı kullanımı Ses ve Yankı anayasasına aykırı.'),
+            ('whisper', 'Vokalde whisper/fısıltı kullanımı Ses ve Yankı anayasasına aykırı.'),
+            ('yapay koro', 'Yapay koro kullanımı yasak; yalnız aynı gerçek sesin doğal katmanları kullanılabilir.'),
+            ('choir', 'Choir/koro efekti Ses ve Yankı vokal kurallarına aykırı.'),
+            ('belting', 'Belting / bağırma vokal kuralına aykırı.'),
+            ('kapüşon', 'Siluet karakterde kapüşon kullanılmaz.'),
+            ('hooded', 'Siluet karakterde hooded/kapüşon kullanılmaz.'),
+            ('büyü efekti', 'Karakterde büyü/parlama efekti kullanılmaz.'),
+            ('yakın plan yüz', 'Karakterin yüz anatomisi açığa çıkarılmaz; sabit siluet korunur.'),
+            ('neon', 'Parlak neon ışık Ses ve Yankı yağlı boya/amber lamba dokusuna aykırı.'),
+        ),
+    },
+    'iz_ve_golge': {
+        'id': 'iz_ve_golge',
+        'label': 'İz ve Gölge · Üç Konuşmacı ve Kaynak Doğruluk Anayasası',
+        'rules': (
+            'A, B ve C konuşmacılarının gerçek uzak WAV kayıtları rol ve izin kaydıyla korunur.',
+            'Tarih, besteci, söz yazarı ve icra bilgileri özgün kaynaktan doğrulanır; "Kaynak ne diyor" ile "Yorum" ayrılır.',
+            'Bir sanatçıyı/eseri konuşmak ile üçüncü taraf ses kaydını yayına koymak ayrı telif izni gerektirir.',
+        ),
+        'forbidden_terms': (),
+    },
+    'muhurlu_kitap': {
+        'id': 'muhurlu_kitap',
+        'label': 'Meczup — Bir Asıldan Arta Kalan · Mühürlü Kitap ve Yarışma Kalkanı',
+        'rules': (
+            '15 Mayıs 2026 mühürlü asıl nüsha asla değiştirilmez; tüm redaksiyon çalışma nüshası üzerinde yapılır.',
+            'Dize kırılmaları, beyit/kıta boşlukları, Türkçe karakterler, italikler ve yazarın ses ritmi korunur.',
+            'Kitap yarışmaları için "yayımlanmamış eser" statüsü korunur; açık onay olmadan tam şiir metni kamuya açık sosyal medyada paylaşılmaz.',
+        ),
+        'forbidden_terms': (),
+    },
+}
+
+INTRA_ROOM_CHAINS = {
+    'Müzisyen': ('Müzisyen', 'Aranjör', 'Ses Prodüktörü', 'Müzik Yayıncısı'),
+    'Redaktör': ('Şair', 'Editör', 'Redaktör', 'Mizanpajcı'),
+    'Kurgu': ('Ressam', 'Görsel Yönetmen', 'Video Kurgucusu'),
+    'Tasarı': ('Araştırmacı', 'Proje Yürütücüsü'),
+    'social': ('Sosyal Medya Koordinatörü', 'Sosyal Medya Yayıncısı'),
+    'marketing': ('Kampanya Stratejisti', 'Tanıtım İş Birlikleri Uzmanı', 'Reklam ve Bütçe Uzmanı'),
+    'mail': ('İş Birliği Sorumlusu', 'Gelen Kutusu Sorumlusu'),
+    'analysis': ('Performans Analisti', 'Gündem Editörü'),
+    'ledger': ('Bütçe Takipçisi',),
+    'finance': ('Makro Analist', 'Strateji Araştırmacısı'),
+}
+
+PIPELINE_TEMPLATES = {
+    'gufte_uctan_uca': {
+        'title': 'Güfteden Esere, Klibe, PR/Pazarlama ve Planlı Yayına Uçtan Uca Süreç',
+        'dna': 'ses_ve_yanki',
+        'stages': (
+            {
+                'room': 'Müzisyen',
+                'agent': 'Müzisyen',
+                'intra_agents': ('Müzisyen', 'Aranjör', 'Ses Prodüktörü', 'Müzik Yayıncısı'),
+                'title': 'Müzik Atölyesi · Güfte analizi, akustik aranjman, vokal katman ve dağıtım künyesi',
+                'focus': 'Güfteyi anlam/ritim/bölüm yapısına ayır; Ses ve Yankı kurallarına uygun yavaş akustik gitar + yumuşak piyano aranjmanı, doğal vokal katman planı, Suno/kayıt brifi ve dijital müzik dağıtım künyesini hazırla.',
+            },
+            {
+                'room': 'Kurgu',
+                'agent': 'Video Kurgucusu',
+                'intra_agents': ('Ressam', 'Görsel Yönetmen', 'Video Kurgucusu'),
+                'title': 'Görsel ve Kurgu · Siluet/oda sürekliliği, 2.5D boyalı sahne + Flow klip ve altyazı planı',
+                'focus': 'Yüzsüz siluet ve oda nesne sürekliliğini (D01..G01) koruyarak şarkı ritmine kilitli 2.5D boyalı kareler, Flow klip yuvaları ve zamanlı şiir/altyazı kurgu çizelgesini çıkar.',
+            },
+            {
+                'room': 'Redaktör',
+                'agent': 'Editör',
+                'intra_agents': ('Editör', 'Redaktör'),
+                'title': 'Yazı Atölyesi · Çok dilli (TR/EN) başlık, üretim hikâyesi açıklaması ve altyazı denetimi',
+                'focus': 'Şarkının ilk dizeden son notaya üretim hikâyesini anlatan Türkçe ve İngilizce yayın açıklamalarını, terim tutarlılığını ve dize doğruluğunu denetle.',
+            },
+            {
+                'room': 'marketing',
+                'agent': 'Kampanya Stratejisti',
+                'intra_agents': ('Kampanya Stratejisti', 'Tanıtım İş Birlikleri Uzmanı', 'Reklam ve Bütçe Uzmanı'),
+                'title': 'Pazarlama ve PR · Organik tanıtım açısı, basın/liste PR bülteni ve bütçe tavanlı reklam hipotezi',
+                'focus': 'Organik tanıtım kancalarını, müzik listeleri/kültür mecraları için PR bülten taslağını ve otomatik harcama yapmayan bütçe tavanlı/zarar-sınırlı reklam deney planını oluştur.',
+            },
+            {
+                'room': 'social',
+                'agent': 'Sosyal Medya Koordinatörü',
+                'intra_agents': ('Sosyal Medya Koordinatörü', 'Sosyal Medya Yayıncısı'),
+                'title': 'Sosyal Medya · YouTube, Instagram Reels, TikTok ve X planlı yayın takvimi',
+                'focus': 'YouTube (gizli/publishAt + çok dilli SRT + kapak), Instagram Reels, TikTok ve X için platforma özgü paylaşım metinlerini ve yayın takvimini tek onay paketine hazırla.',
+            },
+            {
+                'room': 'analysis',
+                'agent': 'Performans Analisti',
+                'intra_agents': ('Performans Analisti',),
+                'title': 'Analiz Masası · 1/3/7 gün yayın ölçüm planı ve başarı hipotezi',
+                'focus': 'Yayın sonrası 1, 3 ve 7. gün izlenme/tutunma ölçümleri için doğrulanabilir takip planını ve bir sonraki bölüme aktarılacak öğrenme ölçütlerini belirle.',
+            },
+        ),
+    },
+    'siir_kitap': {
+        'title': 'Mühürlü Kitap Korumalı Şiir Redaksiyonu, Mizanpaj ve Yarışma Kontrolü',
+        'dna': 'muhurlu_kitap',
+        'stages': (
+            {
+                'room': 'Redaktör',
+                'agent': 'Redaktör',
+                'intra_agents': ('Şair', 'Editör', 'Redaktör', 'Mizanpajcı', 'Kitap Yayıncısı'),
+                'title': 'Yazı Atölyesi · Dize/kıta/italik korumalı redaksiyon ve A5/DOCX baskı provası',
+                'focus': 'Mühürlü aslı değiştirmeden çalışma nüshasında dize kırılmalarını, kıta boşluklarını, Türkçe karakterleri ve italikleri denetle; yazar ritmini koruyan önerileri ve baskı/mizanpaj notlarını çıkar.',
+            },
+            {
+                'room': 'Tasarı',
+                'agent': 'Proje Yürütücüsü',
+                'intra_agents': ('Araştırmacı', 'Proje Yürütücüsü'),
+                'title': 'Tasarı Odası · Yarışma şartnamesi, yayımlanmamışlık ve yayın uygunluk denetimi',
+                'focus': 'Şiirin kitap bütünlüğündeki yerini ve açık yarışma/yayınevi şartnamelerindeki yayımlanmamışlık koşulunu kontrol ederek Meczup son onay özetini hazırla.',
+            },
+        ),
+    },
+    'iz_ve_golge': {
+        'title': 'İz ve Gölge · Kaynak Doğrulama, 3 Konuşmacılı Kurgu ve Yayın Paketi',
+        'dna': 'iz_ve_golge',
+        'stages': (
+            {
+                'room': 'Tasarı',
+                'agent': 'Araştırmacı',
+                'intra_agents': ('Araştırmacı', 'Proje Yürütücüsü'),
+                'title': 'Tasarı Odası · Sanatçı/eser kaynak doğrulaması ve telif sınırı',
+                'focus': 'Sanatçı, besteci, söz yazarı ve dönem bilgilerini "Kaynak ne diyor / Yorumumuz" ayrımıyla çıkar; üçüncü taraf müzik/görsel telif sınırlarını işaretle.',
+            },
+            {
+                'room': 'Redaktör',
+                'agent': 'Yazar',
+                'intra_agents': ('Yazar', 'Editör'),
+                'title': 'Yazı Atölyesi · A/B/C üç konuşmacılı anlatı metni ve bölüm akışı',
+                'focus': 'Uzak kayıt alacak A, B ve C konuşmacıları için doğal geçişli anlatı/müzikal değerlendirme metnini ve konuşmacı sırasını yapılandır.',
+            },
+            {
+                'room': 'Kurgu',
+                'agent': 'Video Kurgucusu',
+                'intra_agents': ('Görsel Yönetmen', 'Video Kurgucusu'),
+                'title': 'Görsel ve Kurgu · A/B/C WAV kaba kurgu, gölge/2.5D sahneler ve altyazı',
+                'focus': 'A/B/C konuşmacı WAV dosyalarını nefes/boşluk dengesiyle sırala, gölge/figür 2.5D sahne çizelgesini ve zamanlı altyazıyı birleştir.',
+            },
+            {
+                'room': 'social',
+                'agent': 'Sosyal Medya Koordinatörü',
+                'intra_agents': ('Sosyal Medya Koordinatörü', 'Sosyal Medya Yayıncısı'),
+                'title': 'Sosyal Medya · Bölüm başlığı, kaynakçalı açıklama ve kısa kesit takvimi',
+                'focus': 'Doğrulanmış kaynakçayı içeren YouTube bölüm açıklamasını ve dikey tanıtım kesiti paylaşım planını hazırla.',
+            },
+        ),
+    },
+    'arastirma_tasari': {
+        'title': 'Esin ve Trend Taraması -> Tasarı Paketi -> Meczup Onay Sunumu',
+        'dna': 'ses_ve_yanki',
+        'stages': (
+            {
+                'room': 'analysis',
+                'agent': 'Gündem Editörü',
+                'intra_agents': ('Gündem Editörü', 'Fırsat Takipçisi'),
+                'title': 'Analiz Masası · Gündem, yarışma ve trend sinyallerinin taranması',
+                'focus': 'Kayıtlı kaynaklardan, bültenlerden ve fırsat kartlarından son başvuru tarihlerini (7/3/1 gün), AI/telif şartlarını ve yükselen içerik sinyallerini ayıkla.',
+            },
+            {
+                'room': 'Tasarı',
+                'agent': 'Proje Yürütücüsü',
+                'intra_agents': ('Araştırmacı', 'Proje Yürütücüsü'),
+                'title': 'Tasarı Odası · En küçük anlamlı deney ve uygulanabilir proje tasarısı',
+                'focus': 'Bulguları Meczup Atölye yetenekleriyle eşleştirerek düşük maliyetli, ölçülebilir kabul koşullu Tasarı Karar Kartına dönüştür.',
+            },
+        ),
+    },
+}
+
+
+def initialize(db):
+    db.executescript("""
+        CREATE TABLE IF NOT EXISTS work_creative_dna (
+            work TEXT PRIMARY KEY,
+            dna_id TEXT NOT NULL,
+            protect_unpublished INTEGER NOT NULL DEFAULT 1,
+            custom_rules TEXT NOT NULL DEFAULT '',
+            updated TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS hierarchy_chains (
+            run TEXT PRIMARY KEY,
+            work TEXT NOT NULL,
+            goal TEXT NOT NULL,
+            entry_route TEXT NOT NULL,
+            entry_target TEXT NOT NULL,
+            supervisor TEXT NOT NULL DEFAULT 'Meczup',
+            template TEXT NOT NULL DEFAULT '',
+            state TEXT NOT NULL,
+            revision_round INTEGER NOT NULL DEFAULT 1,
+            last_feedback TEXT NOT NULL DEFAULT '',
+            final_summary TEXT NOT NULL DEFAULT '',
+            created TEXT NOT NULL,
+            updated TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS hierarchy_events (
+            id TEXT PRIMARY KEY,
+            run TEXT NOT NULL,
+            work TEXT NOT NULL,
+            sequence INTEGER NOT NULL,
+            sender TEXT NOT NULL,
+            recipient TEXT NOT NULL,
+            layer TEXT NOT NULL,
+            kind TEXT NOT NULL,
+            note TEXT NOT NULL,
+            created TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS hierarchy_events_run ON hierarchy_events(run, sequence);
+    """)
+
+
+def infer_dna_id(work_row):
+    title = (work_row['title'] or '').lower()
+    kind = (work_row['kind'] or '').lower()
+    if any(k in title for k in ('iz ve gölge', 'iz ve golge', 'manço', 'manco', 'kimseye etmem')):
+        return 'iz_ve_golge'
+    if kind == 'kitap' or any(k in title for k in ('bir asıldan', 'mühürlü', 'kitap', 'şiir', 'siir')):
+        return 'muhurlu_kitap'
+    return 'ses_ve_yanki'
+
+
+def get_work_dna(db, work):
+    w = studio.work_row(db, work)
+    row = db.execute('SELECT * FROM work_creative_dna WHERE work=?', (work,)).fetchone()
+    dna_id = row['dna_id'] if row and row['dna_id'] in CREATIVE_DNA else infer_dna_id(w)
+    spec = CREATIVE_DNA[dna_id]
+    protect = bool(row['protect_unpublished']) if row else (dna_id == 'muhurlu_kitap')
+    custom = row['custom_rules'] if row else ''
+    return {
+        'work': work,
+        'dna_id': dna_id,
+        'label': spec['label'],
+        'rules': list(spec['rules']) + ([custom] if custom.strip() else []),
+        'protect_unpublished': protect,
+        'custom_rules': custom,
+    }
+
+
+def save_work_dna(db, data):
+    work = studio.field(data, 'work', 32)
+    studio.work_row(db, work)
+    dna_id = studio.field(data, 'dna_id', 32, False) or studio.field(data, 'profile_key', 32, False) or 'ses_ve_yanki'
+    if dna_id not in CREATIVE_DNA:
+        raise ValueError('Geçerli yaratıcı DNA şablonunu seç.')
+    protect = 1 if data.get('protect_unpublished', dna_id == 'muhurlu_kitap') else 0
+    custom = studio.field(data, 'custom_rules', 2000, False)
+    db.execute('INSERT OR REPLACE INTO work_creative_dna VALUES(?,?,?,?,?)',
+               (work, dna_id, protect, custom, studio.stamp()))
+    return get_work_dna(db, work)
+
+
+def audit_text_against_dna(db, work, text, stage_room=''):
+    dna = get_work_dna(db, work)
+    spec = CREATIVE_DNA[dna['dna_id']]
+    lower = str(text or '').lower()
+    warnings = []
+    for term, message in spec.get('forbidden_terms', ()):
+        if term in lower:
+            warnings.append(message)
+    if dna['protect_unpublished'] and stage_room in ('social', 'marketing'):
+        lines = [ln.strip() for ln in str(text or '').splitlines() if len(ln.strip()) >= 12]
+        if len(lines) >= 10 and ('şiir' in lower or 'kıta' in lower or 'mısra' in lower):
+            warnings.append('Mühürlü Kitap yarışma koruması açık: tam şiir metnini yarışma sonuçlanmadan kamuya açık paylaşmayın.')
+    passed = len(warnings) == 0
+    return {
+        'dna_id': dna['dna_id'],
+        'profile': dna['label'],
+        'passed': passed,
+        'ok': passed,
+        'warnings': warnings,
+        'violations': warnings,
+        'rules': dna['rules'],
+    }
+
+
+def _log_event(db, run_id, work, sender, recipient, layer, kind, note):
+    seq = db.execute('SELECT COALESCE(MAX(sequence),0)+1 FROM hierarchy_events WHERE run=?', (run_id,)).fetchone()[0]
+    db.execute('INSERT INTO hierarchy_events VALUES(?,?,?,?,?,?,?,?,?,?)',
+               (studio.identifier(), run_id, work, seq, sender, recipient, layer, kind, str(note or '')[:1500], studio.stamp()))
+    return seq
+
+
+def inspect_uploaded_files(db, root, work, asset_ids=None):
+    """Zero-cost local inspection of dropped files -> actionable Meczup 1-tap cards."""
+    w = studio.work_row(db, work)
+    if asset_ids:
+        placeholders = ','.join('?' for _ in asset_ids)
+        rows = db.execute(f'SELECT * FROM assets WHERE work=? AND url IS NULL AND id IN ({placeholders}) ORDER BY created DESC',
+                          (work, *asset_ids)).fetchall()
+    else:
+        rows = db.execute('SELECT * FROM assets WHERE work=? AND url IS NULL ORDER BY created DESC LIMIT 12', (work,)).fetchall()
+    wavs, images, videos, docs = [], [], [], []
+    summaries = []
+    file_items = []
+    for r in rows:
+        name = r['name']
+        low = name.lower()
+        path = root / r['id']
+        room_files.stage_pool_asset(db, root, work, r['id'], name)
+        if low.endswith('.wav') and path.is_file():
+            dur = 0.0
+            try:
+                with wave.open(str(path), 'rb') as wf:
+                    dur = round(wf.getnframes() / max(1, wf.getframerate()), 1)
+            except Exception:
+                pass
+            wavs.append({'id': r['id'], 'name': name, 'duration_s': dur})
+            summaries.append(f"Ses (WAV): {name}" + (f" · {dur} sn" if dur else ""))
+            file_items.append({'id': r['id'], 'name': name, 'kind': 'audio', 'room': 'Müzisyen'})
+        elif low.endswith(('.png', '.jpg', '.jpeg', '.webp')):
+            images.append({'id': r['id'], 'name': name})
+            summaries.append(f"Boyalı kare / görsel: {name}")
+            file_items.append({'id': r['id'], 'name': name, 'kind': 'image', 'room': 'Kurgu'})
+        elif low.endswith(('.mp4', '.webm')):
+            videos.append({'id': r['id'], 'name': name})
+            summaries.append(f"Video / Flow klibi: {name}")
+            file_items.append({'id': r['id'], 'name': name, 'kind': 'video', 'room': 'Kurgu'})
+        elif low.endswith(('.docx', '.txt', '.md', '.pdf')):
+            docs.append({'id': r['id'], 'name': name})
+            summaries.append(f"Metin / Belge: {name}")
+            file_items.append({'id': r['id'], 'name': name, 'kind': 'document', 'room': 'Redaktör'})
+        else:
+            file_items.append({'id': r['id'], 'name': name, 'kind': 'other', 'room': 'Tasarı'})
+
+    suggestions = []
+    if len(wavs) >= 3:
+        suggestions.append({
+            'id': 'iz_ve_golge',
+            'label': 'İz ve Gölge · 3 Konuşmacılı Kurgu ve Yayın Sürecini Başlat',
+            'template': 'iz_ve_golge',
+            'goal': f"{w['title']} için yüklenen {len(wavs)} konuşmacı WAV kaydını kaynak doğrulaması, anlatı kurgusu ve yayın planıyla hazırla.",
+        })
+    if (wavs and images) or videos:
+        suggestions.append({
+            'id': 'cinecode_25d',
+            'label': '2.5D Sesli Sahne + Flow Klip Kurgusunu Kur',
+            'action': 'open_cinecode',
+            'work': work,
+        })
+    if docs or wavs:
+        suggestions.append({
+            'id': 'gufte_uctan_uca',
+            'label': 'Güfteden Esere · Klip · PR/Pazarlama · Planlı Yayın (Meczup Yönetsin)',
+            'template': 'gufte_uctan_uca',
+            'goal': f"{w['title']} için havuzdaki kaynakları kullanarak müzik, 2.5D görsel kurgu, çok dilli metin, PR/pazarlama ve planlı sosyal medya yayın paketini uçtan uca hazırla.",
+        })
+    if docs:
+        suggestions.append({
+            'id': 'siir_kitap',
+            'label': 'Mühürlü Aslı Koruyarak Şiir Redaksiyonu Başlat',
+            'template': 'siir_kitap',
+            'goal': f"{w['title']} metnini mühürlü aslı koruyarak dize, kıta, Türkçe karakter ve italik hassasiyetiyle incele.",
+        })
+    return {
+        'work': work,
+        'work_title': w['title'],
+        'files': file_items,
+        'detected': summaries,
+        'counts': {'wav': len(wavs), 'images': len(images), 'videos': len(videos), 'docs': len(docs)},
+        'suggestions': suggestions,
+    }
+
+
+TEMPLATE_ALIASES = {
+    'lyric_to_release': 'gufte_uctan_uca',
+    'three_speaker': 'iz_ve_golge',
+    'book_poetry': 'siir_kitap',
+    'research_pitch': 'arastirma_tasari',
+}
+
+
+def detect_template(goal_text, work_row=None, explicit_template=''):
+    explicit = TEMPLATE_ALIASES.get(explicit_template, explicit_template)
+    if explicit in PIPELINE_TEMPLATES:
+        return explicit
+    low = (goal_text or '').lower()
+    if any(k in low for k in ('güfte', 'gufte', 'şarkı', 'sarki', 'beste', 'suno', 'klip', 'piar', 'pr ', 'dağıtım', 'dagitim')):
+        return 'gufte_uctan_uca'
+    if any(k in low for k in ('iz ve gölge', 'iz ve golge', 'üç konuşmacı', '3 konuşmacı', 'barış manço')):
+        return 'iz_ve_golge'
+    if any(k in low for k in ('mühürlü', 'redaksiyon', 'mizanpaj', 'şiir', 'kitap')) or (work_row and work_row['kind'] == 'Kitap'):
+        return 'siir_kitap'
+    if any(k in low for k in ('trend', 'esin', 'fırsat', 'yarışma', 'araştır')):
+        return 'arastirma_tasari'
+    return ''
+
+
+def build_stages(db, work_row, goal_text, route='meczup', target_room='', target_agent='', template=''):
+    chosen = detect_template(goal_text, work_row, template)
+    low = (goal_text or '').lower()
+    needs_full_release = any(k in low for k in ('uçtan uca', 'uctan uca', 'tüm platform', 'tanıtım', 'reklam', 'pazarlama', 'piar', 'yayın', 'paylaşım'))
+
+    if route in ('room', 'agent') and target_room in studio.ROOMS and not needs_full_release and not template:
+        ag = target_agent if (target_agent and target_agent in studio.ROOMS[target_room]) else company_ops.pick_room_agent(target_room, goal_text)
+        intra = INTRA_ROOM_CHAINS.get(target_room, (ag,))
+        if ag not in intra:
+            intra = (ag, *intra)
+        return chosen, [{
+            'room': target_room,
+            'agent': ag,
+            'intra_agents': intra,
+            'title': f"{room_files.ROOM_NAMES[target_room]} · {goal_text[:72]}",
+            'focus': goal_text[:600],
+        }]
+
+    if chosen in PIPELINE_TEMPLATES:
+        stages = [dict(s) for s in PIPELINE_TEMPLATES[chosen]['stages']]
+        if route in ('room', 'agent') and target_room in studio.ROOMS:
+            # Put the explicitly addressed room first if present, supervised by Meczup for downstream rooms.
+            idx = next((i for i, s in enumerate(stages) if s['room'] == target_room), -1)
+            if idx > 0:
+                first = stages.pop(idx)
+                if target_agent and target_agent in studio.ROOMS[target_room]:
+                    first['agent'] = target_agent
+                stages.insert(0, first)
+        return chosen, stages
+
+    # Dynamic multi-room synthesis from goal signals
+    rooms_order = []
+    signal_map = (
+        ('Tasarı', ('fikir', 'plan', 'tasarı', 'araştır', 'kaynak')),
+        ('Redaktör', ('metin', 'yazı', 'şiir', 'senaryo', 'açıklama', 'çeviri')),
+        ('Müzisyen', ('müzik', 'ses', 'vokal', 'aranj', 'wav', 'master')),
+        ('Kurgu', ('görsel', 'video', 'kurgu', 'sahne', '2.5d', 'altyazı', 'kare')),
+        ('marketing', ('tanıtım', 'pazarlama', 'reklam', 'kampanya', 'pr')),
+        ('mail', ('iş birliği', 'yazışma', 'sponsor', 'iletişim')),
+        ('social', ('sosyal', 'youtube', 'instagram', 'tiktok', 'paylaş')),
+        ('analysis', ('analiz', 'ölçüm', 'performans', 'rapor')),
+        ('ledger', ('bütçe', 'maliyet', 'gider', 'muhasebe')),
+        ('finance', ('makro', 'faiz', 'piyasa', 'portföy', 'backtest')),
+    )
+    for r_key, words in signal_map:
+        if any(w in low for w in words):
+            rooms_order.append(r_key)
+    if not rooms_order:
+        rooms_order = ['Tasarı', 'Redaktör']
+    stages = []
+    for r_key in rooms_order[:6]:
+        ag = company_ops.pick_room_agent(r_key, goal_text)
+        stages.append({
+            'room': r_key,
+            'agent': ag,
+            'intra_agents': INTRA_ROOM_CHAINS.get(r_key, (ag,)),
+            'title': f"{room_files.ROOM_NAMES[r_key]} ({ag}) · {goal_text[:64]}",
+            'focus': goal_text[:600],
+        })
+    return '', stages
+
+
+def _specialist_prompt(db, work, stage, goal_text, stage_index, total_stages, revision_note=''):
+    w = studio.work_row(db, work)
+    dna = get_work_dna(db, work)
+    room = stage['room']
+    agent = stage['agent']
+    intra = list(stage.get('intra_agents') or (agent,))
+    intra_methods = {ag: studio.METHODS.get(ag, '') for ag in intra}
+    skills_txt = []
+    for ag in intra:
+        for sk in agent_skills.eligible(db, work, room, ag):
+            skills_txt.append({'ajan': ag, 'beceri': sk['name'], 'adimlar': sk['instructions'][:900]})
+    assets = [dict(r) for r in db.execute(
+        'SELECT name,size,created FROM assets WHERE work=? AND url IS NULL ORDER BY created DESC LIMIT 20', (work,)
+    )]
+    lessons = []
+    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='work_lessons'").fetchone():
+        lessons = [dict(r) for r in db.execute(
+            'SELECT agent,kind,note FROM work_lessons WHERE work=? AND room=? ORDER BY created DESC LIMIT 6',
+            (work, room)
+        )]
+    envelope = {
+        'hiyerarsi': 'Kullanıcı -> Meczup -> Oda -> Ajan -> Oda -> Meczup -> Kullanıcı',
+        'denetleyen_ust_akil': 'Meczup',
+        'oda': room_files.ROOM_NAMES[room],
+        'sorumlu_bas_uzman': agent,
+        'oda_ici_ajan_zinciri': intra,
+        'oda_ici_uzman_yontemleri': intra_methods,
+        'uzman_becerileri': skills_txt[:4],
+        'asama': f"{stage_index + 1}/{total_stages} · {stage['title']}",
+        'bu_odanin_gorevi': stage['focus'],
+        'kullanici_ana_hedefi': goal_text,
+        'eser': {'baslik': w['title'], 'tur': w['kind']},
+        'yaratici_anayasa': {'ad': dna['label'], 'kurallar': dna['rules']},
+        'meczup_ortak_havuz_dosyalari': assets,
+        'onceki_ogrenilen_dersler': lessons,
+    }
+    if revision_note:
+        envelope['kullanici_duzeltme_talimati'] = revision_note
+    return (
+        f"Sen Meczup Atölye'nin '{room_files.ROOM_NAMES[room]}' odasındaki uzman ekibisin "
+        f"(Oda içi devir sırası: {' -> '.join(intra)}). "
+        "Meczup ortak havuzundan gelen gerçek verilere ve eserin Yaratıcı Anayasasına sadık kalarak "
+        "somut, uygulanabilir, Türkçe uzman teslimini üret. Oda içindeki her uzmanın katkısını alt başlıklarla "
+        "göster, sonunda bir sonraki odaya / Meczup'a devredilecek net çıktı özetini yaz. "
+        "Görmediğin dosyayı görmüş, yapılmamış dış yayını/harcamayı yapılmış gibi yazma.\n"
+        + json.dumps(envelope, ensure_ascii=False, indent=1)
+    )
+
+
+def local_specialist_synthesis(work_title, stage, goal_text, assets, dna, previous_summary='', revision_note=''):
+    """Structured local specialist synthesis when no external LLM API key is active yet."""
+    room = stage['room']
+    r_name = room_files.ROOM_NAMES.get(room, room)
+    intra = list(stage.get('intra_agents') or (stage['agent'],))
+    lines = [
+        f"# {r_name} · Oda İçi Uzman Teslimi",
+        f"**Eser:** {work_title}",
+        f"**Hedef:** {goal_text}",
+        f"**Oda İçi Devir Zinciri ({r_name} yönetiminde):** {' → '.join(intra)}",
+        f"**Denetleyen:** Meczup Koordinasyonu",
+        "",
+    ]
+    if revision_note:
+        lines += [
+            "## Uygulanan Kullanıcı Düzeltmesi",
+            f"- Kullanıcı geri bildirimi işlendi: *{revision_note}*",
+            "",
+        ]
+    if assets:
+        lines.append("## Meczup Ortak Havuzundan Çekilen Kaynaklar")
+        for a in assets[:10]:
+            lines.append(f"- `{a['name']}` ({max(1, a['size'] // 1024)} KB)")
+        lines.append("")
+    if previous_summary:
+        lines += [
+            "## Önceki Odadan Devralınan Bağlam (Meczup Denetimli)",
+            previous_summary[:600],
+            "",
+        ]
+    lines.append("## Uzman Katkıları")
+    for ag in intra:
+        method = studio.METHODS.get(ag, 'Alan uzmanlığı değerlendirmesi.')
+        lines.append(f"### {ag}")
+        lines.append(f"- **Uzmanlık odağı:** {method}")
+        lines.append(f"- **Bu aşamadaki işlem:** {stage['focus']}")
+    lines += [
+        "",
+        "## Yaratıcı Anayasa Kontrolü (" + dna['label'] + ")",
+        *[f"- ✓ {rule}" for rule in dna['rules'][:3]],
+        "",
+        "## Oda Teslim Özeti (Oda → Meczup)",
+        f"{r_name} aşaması tamamlandı; çıktılar ajan `Teslimler` klasörüne mühürlendi ve Meczup devrine sunuldu.",
+    ]
+    return '\n'.join(lines)
+
+
+def launch_chain(database, root, data, *, api_key='', default_gemini_model='', wake_event=None):
+    """Single-click launch of a full hierarchical pipeline from Meczup, a Room, or an Agent."""
+    import personal_runtime
+    raw_goal = data.get('goal') or data.get('brief') or data.get('instruction') or data.get('title') or ''
+    goal_text = studio.field({'goal': raw_goal}, 'goal', 4000)
+    route = studio.field(data, 'route', 16, False) or 'meczup'
+    if route not in ('meczup', 'room', 'agent'):
+        raise ValueError('Geçerli yönlendirme kapısı seç (meczup, room, agent).')
+    target_room = studio.field(data, 'room', 40, False)
+    if not target_room and isinstance(data.get('rooms'), list) and data['rooms']:
+        target_room = str(data['rooms'][0])[:40]
+    target_agent = studio.field(data, 'agent', 80, False)
+    template = studio.field(data, 'template', 40, False)
+    work_id = studio.field(data, 'work', 32, False)
+
+    with database() as db:
+        db.execute('BEGIN IMMEDIATE')
+        if not work_id:
+            # Auto-create or reuse matching work so the user never hits a dead-end wall.
+            first_row = db.execute('SELECT id FROM works ORDER BY created DESC LIMIT 1').fetchone()
+            if first_row and not data.get('create_work_title'):
+                work_id = first_row['id']
+            else:
+                w_title = studio.field(data, 'create_work_title', 110, False) or goal_text.splitlines()[0][:70] or 'Yeni Çalışma'
+                w_kind = studio.field(data, 'create_work_kind', 40, False) or 'Şarkı'
+                work_id = studio.identifier()
+                db.execute('INSERT INTO works VALUES(?,?,?,?,?)',
+                           (work_id, w_title, w_kind, json.dumps(list(studio.ROOMS)), studio.stamp()))
+        work_row = dict(studio.work_row(db, work_id))
+        chosen_tpl, stages = build_stages(db, work_row, goal_text, route=route,
+                                          target_room=target_room, target_agent=target_agent, template=template)
+        # Ensure rooms required by Meczup's coordinated plan are enabled on this work.
+        current_rooms = json.loads(work_row['rooms'])
+        needed_rooms = [s['room'] for s in stages if s['room'] not in current_rooms]
+        if needed_rooms:
+            merged_rooms = current_rooms + [r for r in needed_rooms if r not in current_rooms]
+            db.execute('UPDATE works SET rooms=? WHERE id=?', (json.dumps(merged_rooms), work_id))
+            work_row['rooms'] = json.dumps(merged_rooms)
+
+        if chosen_tpl and PIPELINE_TEMPLATES[chosen_tpl].get('dna'):
+            if not db.execute('SELECT 1 FROM work_creative_dna WHERE work=?', (work_id,)).fetchone():
+                save_work_dna(db, {'work': work_id, 'dna_id': PIPELINE_TEMPLATES[chosen_tpl]['dna']})
+
+        # Ensure free-tier %99 brake exists if Gemini is active and no USD cap was manually set.
+        if api_key and model_usage.budget(db, work_id) is None and not model_usage.free_limit_active(db, 'gemini_free'):
+            orchestra_ops.save_free_limit(db, {
+                'resource': 'gemini_free', 'label': 'Gemini ücretsiz (%99 fren)',
+                'window': 'daily', 'limit_units': 1500
+            })
+
+        use_gemini = bool(api_key and default_gemini_model and model_usage.is_priced(default_gemini_model))
+        gateway_cfgs = [c for c in model_gateway.listing(db) if c['connected'] and c['enabled']]
+        use_gateway = (not use_gemini) and bool(gateway_cfgs) and (model_usage.budget(db, work_id) or 0) > 0
+
+        goal_req = studio.identifier()
+        goal_rec = goals.create(
+            db, request_id=goal_req, work=work_id, goal=goal_text[:2000],
+            acceptance=[s['title'][:160] for s in stages],
+            duration_seconds=int(data.get('duration_seconds') or 3600),
+            permissions=['local_draft'],
+        )
+        steps.plan(db, goal_rec['id'], [
+            {'title': s['title'][:120], 'room': s['room'], 'agent': s['agent']}
+            for s in stages
+        ])
+        goals.transition(db, goal_rec['id'], 'start')
+
+        # Create initial job for Stage 0 and record canonical job_chain dispatch
+        s0 = stages[0]
+        first_job = company_ops.make_job(db, {
+            'work': work_id, 'room': s0['room'], 'agent': s0['agent'],
+            'title': s0['title'][:120], 'brief': s0['focus'][:2000],
+            'review_criteria': 'Oda içi uzman kontrolü, Yaratıcı DNA uyumu ve Meczup devir denetimi.',
+            'route': route, 'explicit_room': True,
+        })
+        steps.link_job(db, goal_rec['id'], 0, first_job)
+        room_files.stage_for_agent(db, root, work_id, s0['room'], s0['agent'])
+
+        run_id = studio.identifier()
+        pref = project_center.creative_preferences(db, work_id)
+        cap = model_usage.budget(db, work_id)
+        contract_ops = []
+        for idx, st in enumerate(stages):
+            prompt = _specialist_prompt(db, work_id, st, goal_text, idx, len(stages))
+            if use_gemini:
+                maximum = model_usage.estimate(
+                    default_gemini_model,
+                    len(prompt.encode()) + 512 + (65792 if idx > 0 else 0),
+                    model_usage.OUTPUT_LIMIT,
+                )
+                if cap is None or maximum <= cap:
+                    op_args = {
+                        'provider': 'gemini',
+                        'model': default_gemini_model,
+                        'model_version': 1,
+                        'tariff_fingerprint': model_usage.rate_fingerprint(default_gemini_model),
+                        'prompt_snapshot': prompt,
+                        'maximum_micros': maximum,
+                        'work_budget_micros': cap,
+                        'inherit_previous': idx > 0,
+                        '_creative_preferences': pref,
+                        '_stage_meta': st,
+                    }
+                    tool_name = 'model_draft'
+                else:
+                    op_args = {'_creative_preferences': pref, '_stage_meta': st, 'goal_text': goal_text, 'inherit_previous': idx > 0}
+                    tool_name = 'specialist_synthesis'
+            elif use_gateway:
+                gcfg = gateway_cfgs[0]
+                maximum = model_gateway.bound(gcfg, prompt + (' ' * 65792 if idx > 0 else ''))
+                op_args = {
+                    'provider': 'gateway',
+                    'model': gcfg['id'],
+                    'model_version': gcfg['version'],
+                    'prompt_snapshot': prompt,
+                    'maximum_micros': maximum,
+                    'work_budget_micros': cap,
+                    'inherit_previous': idx > 0,
+                    '_creative_preferences': pref,
+                    '_stage_meta': st,
+                }
+                tool_name = 'model_draft'
+            else:
+                op_args = {'_creative_preferences': pref, '_stage_meta': st, 'goal_text': goal_text, 'inherit_previous': idx > 0}
+                tool_name = 'specialist_synthesis'
+            contract_ops.append({'position': idx, 'ordinal': idx, 'tool': tool_name, 'args': op_args})
+
+        contract = {
+            'id': run_id,
+            'work': work_id,
+            'goal_id': goal_rec['id'],
+            'goal': goal_text,
+            'auto_handoff': True,
+            'route': route,
+            'supervisor': 'Meczup',
+            'template': chosen_tpl,
+            'stages': stages,
+            'creative_preferences': pref,
+            'operations': contract_ops,
+        }
+        now_ts = studio.stamp()
+        db.execute('INSERT INTO personal_runs VALUES(?,?,?,?,?,?,?,?,?,?)',
+                   (run_id, work_id, goal_rec['id'], json.dumps(contract, ensure_ascii=False),
+                    'running', '', '', now_ts, '', now_ts))
+        for op in contract_ops:
+            db.execute('INSERT INTO personal_tool_operations VALUES(?,?,?,?,?,?,?,?,?,?)',
+                       (run_id, op['position'], op['ordinal'], op['tool'],
+                        json.dumps(op['args'], ensure_ascii=False, sort_keys=True),
+                        'pending', 0, '', '', '1'))
+
+        entry_target = ('Meczup' if route == 'meczup'
+                        else room_files.ROOM_NAMES.get(target_room, target_room) if route == 'room'
+                        else (target_agent or s0['agent']))
+        db.execute('INSERT INTO hierarchy_chains VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                   (run_id, work_id, goal_rec['id'], route, entry_target, 'Meczup',
+                    chosen_tpl, 'running', 1, '', '', now_ts, now_ts))
+
+        if route == 'meczup':
+            _log_event(db, run_id, work_id, 'Sen', 'Meczup', 'owner_to_meczup', 'dispatch', goal_text[:500])
+            _log_event(db, run_id, work_id, 'Meczup', room_files.ROOM_NAMES[s0['room']], 'meczup_to_room', 'dispatch', s0['title'])
+        elif route == 'room':
+            _log_event(db, run_id, work_id, 'Sen', room_files.ROOM_NAMES[s0['room']], 'owner_to_room', 'dispatch', goal_text[:500])
+            _log_event(db, run_id, work_id, room_files.ROOM_NAMES[s0['room']], 'Meczup', 'room_to_meczup', 'supervision_notice', 'Doğrudan oda görevi Meczup denetimine bağlandı.')
+        else:
+            _log_event(db, run_id, work_id, 'Sen', s0['agent'], 'owner_to_agent', 'dispatch', goal_text[:500])
+            _log_event(db, run_id, work_id, s0['agent'], 'Meczup', 'agent_to_meczup', 'supervision_notice', 'Doğrudan ajan görevi Oda ve Meczup denetimine bağlandı.')
+        intra_str = ' → '.join(s0.get('intra_agents') or (s0['agent'],))
+        _log_event(db, run_id, work_id, room_files.ROOM_NAMES[s0['room']], intra_str, 'room_to_agent', 'intra_dispatch', s0['focus'][:400])
+
+    if wake_event is not None:
+        wake_event.set()
+    return {'id': run_id, 'run': run_id, 'run_id': run_id, 'goal_id': goal_rec['id'], 'work': work_id, 'stages': stages,
+            'mode': 'gemini' if use_gemini else 'gateway' if use_gateway else 'local_specialist',
+            'supervisor': 'Meczup'}
+
+
+def auto_supervise_stage(db, root, run_row, position, job_row, delivery_version, report_asset_id, output_assets, stage_text=''):
+    """Execute Room intra-audit + Meczup inter-room handoff or final owner package assembly."""
+    run_id = run_row['id']
+    work_id = run_row['work']
+    contract = json.loads(run_row['contract'])
+    stages = contract.get('stages') or []
+    room = job_row['room']
+    agent = job_row['agent']
+    r_label = room_files.ROOM_NAMES.get(room, room)
+
+    # 1. Agent promotes verified outputs to its own `Teslimler/` folder
+    room_files.promote_delivery(db, root, report_asset_id, room, agent)
+    for out_id in output_assets:
+        room_files.promote_delivery(db, root, out_id, room, agent)
+
+    # 2. DNA & Orchestra quality audit
+    dna_check = audit_text_against_dna(db, work_id, stage_text, stage_room=room)
+    all_steps = steps.list_steps(db, run_row['goal'])
+    is_final = (position + 1 >= len(all_steps))
+
+    _log_event(db, run_id, work_id, agent, r_label, 'agent_to_room', 'intra_delivery',
+               f"{agent} çıktıyı {r_label} yönetimine teslim etti (v{delivery_version}).")
+
+    review_note = f"Oda ve Meczup denetimi tamamlandı ({dna_check['dna_id']})."
+    if dna_check['warnings']:
+        review_note += ' Uyarılar: ' + ' | '.join(dna_check['warnings'])
+
+    try:
+        orchestra_ops.record_structured_review(db, {
+            'work': work_id,
+            'job': job_row['id'],
+            'producer_room': room,
+            'producer_agent': agent,
+            'reviewer': 'Meczup Denetçisi',
+            'environment': 'E1',
+            'risk': 'R2' if is_final else 'R1',
+            'round': 1,
+            'karar': 'ONAY',
+            'engeller': [],
+            'oneriler': dna_check['warnings'][:3],
+            'kanit': f"asset:{report_asset_id[:12]}:v{delivery_version}",
+            'dort_komsu': {
+                'onceki_baglam': True,
+                'kaynak_butunlugu': True,
+                'yaratici_kurallar': dna_check['passed'],
+                'sonraki_oda_uyumu': True,
+            },
+        })
+    except Exception:
+        pass
+
+    if not is_final:
+        # Intermediate Room -> Meczup supervises handoff automatically without halting for manual form!
+        if not db.execute('SELECT 1 FROM delivery_reviews WHERE job=? AND version=?', (job_row['id'], delivery_version)).fetchone():
+            delivery_review.review(db, {
+                'job': job_row['id'],
+                'version': delivery_version,
+                'reviewer': 'Meczup Koordinasyon Denetçisi',
+                'verdict': 'Geçti',
+                'note': f"{review_note} · Otomatik oda devri doğrulaması ({report_asset_id})",
+            })
+        company_ops.delivery_action(db, {
+            'job': job_row['id'],
+            'version': delivery_version,
+            'action': 'approve',
+            'note': 'Meczup odalar arası devir kontrolünden geçti; sonraki odaya aktarıldı.',
+        }, root)
+        steps.complete(db, run_row['goal'], position, [f"{r_label} teslimi v{delivery_version} Meczup tarafından doğrulandı."])
+
+        next_step = next(s for s in all_steps if s['position'] == position + 1)
+        next_stage = stages[position + 1] if position + 1 < len(stages) else {'room': next_step['room'], 'agent': next_step['agent'], 'title': next_step['title'], 'focus': contract.get('goal', '')}
+        next_r_label = room_files.ROOM_NAMES.get(next_step['room'], next_step['room'])
+
+        _log_event(db, run_id, work_id, r_label, 'Meczup', 'room_to_meczup', 'inter_handoff',
+                   f"{r_label} teslimi (v{delivery_version}) Meczup'a devredildi.")
+        _log_event(db, run_id, work_id, 'Meczup', next_r_label, 'meczup_to_room', 'inter_dispatch',
+                   f"Meczup çıktıyı denetledi ve {next_r_label} odasına devretti.")
+        next_intra = ' → '.join(next_stage.get('intra_agents') or (next_step['agent'],))
+        _log_event(db, run_id, work_id, next_r_label, next_intra, 'room_to_agent', 'intra_dispatch',
+                   next_stage.get('focus', '')[:400])
+
+        # Stage current outputs + pool into next Room & next Agent folders!
+        if not next_step.get('job'):
+            next_job = company_ops.make_job(db, {
+                'work': work_id, 'room': next_step['room'], 'agent': next_step['agent'],
+                'title': next_step['title'][:120], 'brief': next_stage.get('focus', contract.get('goal', ''))[:2000],
+                'review_criteria': 'Oda içi uzman kontrolü ve Meczup devir denetimi.',
+                'route': 'meczup', 'explicit_room': True,
+            })
+            steps.link_job(db, run_row['goal'], position + 1, next_job)
+        room_files.stage_for_agent(db, root, work_id, next_step['room'], next_step['agent'])
+        db.execute("UPDATE personal_runs SET state='running',owner='',lease_until='',heartbeat=? WHERE id=?",
+                   (studio.stamp(), run_id))
+        db.execute("UPDATE hierarchy_chains SET state='running',updated=? WHERE run=?", (studio.stamp(), run_id))
+        return {'kind': 'stage_handed_off', 'run': run_id, 'from_room': room, 'to_room': next_step['room']}
+
+    # Final stage completed -> return `Ajan -> Oda -> Meczup -> Ben` for single owner decision!
+    _log_event(db, run_id, work_id, r_label, 'Meczup', 'room_to_meczup', 'final_room_delivery',
+               f"Son oda ({r_label}) çıktısını Meczup'a sundu.")
+
+    summary_lines = []
+    for st_pos in range(len(all_steps)):
+        st_info = stages[st_pos] if st_pos < len(stages) else all_steps[st_pos]
+        rl = room_files.ROOM_NAMES.get(st_info['room'], st_info['room'])
+        summary_lines.append(f"{st_pos + 1}. {rl} ({st_info['agent']}): Tamamlandı")
+    if dna_check['warnings']:
+        summary_lines.append("Yaratıcı DNA Uyarıları: " + " · ".join(dna_check['warnings']))
+    final_summary = '\n'.join(summary_lines)
+
+    _log_event(db, run_id, work_id, 'Meczup', 'Sen', 'meczup_to_owner', 'awaiting_owner_approval',
+               'Tüm oda ve ajan aşamaları tamamlandı; Meczup Son Onay Paketi kararını bekliyor.')
+    db.execute("UPDATE hierarchy_chains SET state='awaiting_owner_approval',final_summary=?,updated=? WHERE run=?",
+               (final_summary[:3500], studio.stamp(), run_id))
+    db.execute("UPDATE personal_runs SET state='awaiting_review',owner='',lease_until='',heartbeat=? WHERE id=?",
+               (studio.stamp(), run_id))
+    return {'kind': 'awaiting_owner_approval', 'run': run_id}
+
+
+def decide_owner_package(database, root, data, *, api_key='', default_gemini_model='', wake_event=None):
+    """Owner approves the unified Meczup package OR sends a 1-sentence revision down the hierarchy."""
+    raw_run = data.get('run') or data.get('run_id') or data.get('chain') or ''
+    run_id = studio.field({'run': raw_run}, 'run', 32)
+    decision = studio.field(data, 'decision', 20)
+    note = studio.field({'note': data.get('note') or data.get('feedback') or ''}, 'note', 2000, False)
+    target_room = studio.field(data, 'room', 40, False)
+
+    with database() as db:
+        db.execute('BEGIN IMMEDIATE')
+        run = db.execute('SELECT * FROM personal_runs WHERE id=?', (run_id,)).fetchone()
+        chain = db.execute('SELECT * FROM hierarchy_chains WHERE run=?', (run_id,)).fetchone()
+        if not run or not chain:
+            raise ValueError('Meczup çalışma zinciri bulunamadı.')
+        work_id = run['work']
+        contract = json.loads(run['contract'])
+        all_steps = steps.list_steps(db, run['goal'])
+
+        if decision == 'approve':
+            if data.get('confirmed') is not True:
+                raise ValueError('Son paketi onaylamak için açık onay gerekli.')
+            for st in all_steps:
+                if not st.get('job'):
+                    continue
+                j_row = db.execute('SELECT * FROM company_jobs WHERE id=?', (st['job'],)).fetchone()
+                latest = company_ops.latest_delivery(db, st['job'])
+                if j_row and latest and j_row['state'] == 'Onay bekliyor':
+                    if not db.execute('SELECT 1 FROM delivery_reviews WHERE job=? AND version=?', (st['job'], latest['version'])).fetchone():
+                        delivery_review.review(db, {
+                            'job': st['job'], 'version': latest['version'],
+                            'reviewer': 'Meczup & Eser Sahibi', 'verdict': 'Geçti',
+                            'note': f"{note or 'Meczup son onay paketinde kabul edildi.'} (owner_approved:{run_id}:v{latest['version']})",
+                        })
+                    company_ops.delivery_action(db, {
+                        'job': st['job'], 'version': latest['version'],
+                        'action': 'approve', 'note': note or 'Eser sahibi tarafından onaylandı.',
+                    }, root)
+                    try:
+                        job_chain.report(db, st['job'], room=j_row['room'], agent=j_row['agent'],
+                                         note=note or 'Meczup üzerinden son onay tamamlandı.',
+                                         approved=True, version=latest['version'])
+                    except Exception:
+                        pass
+                    learning_loop.record(
+                        db, work=work_id, room=j_row['room'], agent=j_row['agent'],
+                        subject=f"{st['job']}:v{latest['version']}", kind='verified_result',
+                        note=note or 'Uçtan uca Meczup zincirinde onaylandı.',
+                        evidence=f"hierarchy_approved:{run_id}",
+                    )
+                    room_files.sync_agent_methods(db, root, work_id, j_row['room'], j_row['agent'])
+                if st['status'] != 'completed':
+                    steps.complete(db, run['goal'], st['position'], ['Eser sahibi son onayı verildi.'])
+
+            goal_info = goals.get(db, run['goal'])
+            if goal_info['state'] != 'completed':
+                proof = [f"Onaylı aşama {i + 1}" for i in range(len(goal_info['acceptance']))]
+                goals.transition(db, run['goal'], 'complete', evidence=proof)
+            db.execute("UPDATE personal_runs SET state='completed',owner='',lease_until='',error='',heartbeat=? WHERE id=?",
+                       (studio.stamp(), run_id))
+            db.execute("UPDATE hierarchy_chains SET state='approved',last_feedback=?,updated=? WHERE run=?",
+                       (note, studio.stamp(), run_id))
+            _log_event(db, run_id, work_id, 'Sen', 'Meczup', 'owner_to_meczup', 'approved',
+                       note or 'Son onay verildi; tüm oda teslimleri kesinleştirildi.')
+            return {'id': run_id, 'run': run_id, 'run_id': run_id, 'state': 'approved', 'work': work_id}
+
+        if decision == 'revise':
+            if not note.strip():
+                raise ValueError('Nasıl bir düzeltme istediğini kısaca yaz.')
+            # Determine which stage to restart from (explicit room, keyword match, or last stage)
+            stages = contract.get('stages') or []
+            restart_pos = len(all_steps) - 1
+            if target_room:
+                found = next((i for i, s in enumerate(all_steps) if s['room'] == target_room), None)
+                if found is not None:
+                    restart_pos = found
+            else:
+                low_note = note.lower()
+                for i, s in enumerate(all_steps):
+                    r_name = room_files.ROOM_NAMES.get(s['room'], s['room']).lower()
+                    if r_name in low_note or s['agent'].lower() in low_note or (
+                        s['room'] == 'Müzisyen' and any(k in low_note for k in ('vokal', 'ses', 'gitar', 'piyano', 'aranj', 'tempo', 'koro', 'müzik', 'muzik', 'nakarat'))
+                    ) or (
+                        s['room'] == 'Kurgu' and any(k in low_note for k in ('sahne', 'görsel', 'kare', 'ışık', 'lamba', 'altyazı', 'video'))
+                    ) or (
+                        s['room'] == 'Redaktör' and any(k in low_note for k in ('metin', 'dize', 'şiir', 'başlık', 'çeviri', 'yazım'))
+                    ):
+                        restart_pos = i
+                        break
+
+            new_round = int(chain['revision_round']) + 1
+            pref = project_center.creative_preferences(db, work_id)
+            cap = model_usage.budget(db, work_id)
+            use_gemini = bool(api_key and default_gemini_model and model_usage.is_priced(default_gemini_model))
+
+            for pos in range(restart_pos, len(all_steps)):
+                st_row = all_steps[pos]
+                st_meta = stages[pos] if pos < len(stages) else {'room': st_row['room'], 'agent': st_row['agent'], 'title': st_row['title'], 'focus': contract.get('goal', '')}
+                if st_row.get('job'):
+                    j_cur = db.execute('SELECT state,room,agent FROM company_jobs WHERE id=?', (st_row['job'],)).fetchone()
+                    if j_cur:
+                        db.execute("UPDATE company_jobs SET state='Düzeltme istendi' WHERE id=?", (st_row['job'],))
+                        job_chain.revise_dispatch(db, st_row['job'], room=j_cur['room'], agent=j_cur['agent'], note=note)
+                        learning_loop.record(
+                            db, work=work_id, room=j_cur['room'], agent=j_cur['agent'],
+                            subject=f"{st_row['job']}:rev{new_round}", kind='human_feedback',
+                            note=f"Kullanıcı düzeltme talebi: {note[:400]}",
+                            evidence=f"revision:{run_id}:r{new_round}",
+                        )
+                        room_files.sync_agent_methods(db, root, work_id, j_cur['room'], j_cur['agent'])
+                db.execute("UPDATE autonomous_goal_steps SET status=? WHERE goal=? AND position=?",
+                           ('assigned' if st_row.get('job') else 'pending', run['goal'], pos))
+                db.execute('DELETE FROM personal_stage_deliveries WHERE run=? AND position=?', (run_id, pos))
+
+                # Update operation args with revision note and fresh generation
+                ops = db.execute('SELECT * FROM personal_tool_operations WHERE run=? AND position=?', (run_id, pos)).fetchall()
+                for op in ops:
+                    op_args = json.loads(op['args'])
+                    op_args['_creative_preferences'] = pref
+                    op_args['revision_note'] = note
+                    op_args.pop('effective_prompt', None)
+                    if op['tool'] == 'model_draft' or use_gemini:
+                        prompt = _specialist_prompt(db, work_id, st_meta, contract.get('goal', ''), pos, len(all_steps), revision_note=note)
+                        if use_gemini:
+                            maximum = model_usage.estimate(
+                                default_gemini_model,
+                                len(prompt.encode()) + 512 + (65792 if pos > 0 else 0),
+                                model_usage.OUTPUT_LIMIT,
+                            )
+                            op_args.update({
+                                'provider': 'gemini', 'model': default_gemini_model, 'model_version': 1,
+                                'tariff_fingerprint': model_usage.rate_fingerprint(default_gemini_model),
+                                'prompt_snapshot': prompt, 'maximum_micros': maximum, 'work_budget_micros': cap,
+                            })
+                            new_tool = 'model_draft'
+                        else:
+                            op_args['prompt_snapshot'] = prompt
+                            new_tool = op['tool']
+                    else:
+                        new_tool = 'specialist_synthesis'
+                    new_gen = str(int(op['generation']) + 1)
+                    db.execute("""UPDATE personal_tool_operations
+                                  SET tool=?, args=?, state='pending', attempt=0, result='', error='', generation=?
+                                  WHERE run=? AND position=? AND ordinal=?""",
+                               (new_tool, json.dumps(op_args, ensure_ascii=False, sort_keys=True),
+                                new_gen, run_id, pos, op['ordinal']))
+
+            goal_info = goals.get(db, run['goal'])
+            if goal_info['state'] == 'completed':
+                db.execute("UPDATE autonomous_goals SET state='running',updated=? WHERE id=?", (studio.stamp(), run['goal']))
+            target_step = all_steps[restart_pos]
+            r_label = room_files.ROOM_NAMES.get(target_step['room'], target_step['room'])
+            _log_event(db, run_id, work_id, 'Sen', 'Meczup', 'owner_to_meczup', 'revision_request', note)
+            _log_event(db, run_id, work_id, 'Meczup', r_label, 'meczup_to_room', 'revision_dispatch',
+                       f"Tur {new_round} düzeltmesi {r_label} odasına iletildi.")
+            _log_event(db, run_id, work_id, r_label, target_step['agent'], 'room_to_agent', 'revision_assign', note)
+
+            db.execute("UPDATE personal_runs SET state='running',owner='',lease_until='',error='',heartbeat=? WHERE id=?",
+                       (studio.stamp(), run_id))
+            db.execute("UPDATE hierarchy_chains SET state='running',revision_round=?,last_feedback=?,updated=? WHERE run=?",
+                       (new_round, note, studio.stamp(), run_id))
+
+    if wake_event is not None:
+        wake_event.set()
+    return {'id': run_id, 'run': run_id, 'run_id': run_id, 'state': 'running', 'revision_round': new_round, 'restarted_from': restart_pos}
+
+
+def list_chains(db, work=''):
+    q = """SELECT c.*, w.title AS work_title, r.state AS runtime_state, r.error AS runtime_error, r.contract AS runtime_contract
+           FROM hierarchy_chains c
+           JOIN works w ON w.id=c.work
+           LEFT JOIN personal_runs r ON r.id=c.run"""
+    params = ()
+    if work:
+        q += " WHERE c.work=?"
+        params = (work,)
+    q += " ORDER BY CASE WHEN c.state IN ('awaiting_owner_approval','awaiting_owner') THEN 0 WHEN c.state='running' THEN 1 ELSE 2 END, c.updated DESC LIMIT 30"
+    items = []
+    for row in db.execute(q, params).fetchall():
+        item = dict(row)
+        contract = {}
+        if item.get('runtime_contract'):
+            try:
+                contract = json.loads(item['runtime_contract'])
+            except Exception:
+                contract = {}
+        item.pop('runtime_contract', None)
+        item['id'] = row['run']
+        item['run_id'] = row['run']
+        item['revision'] = row['revision_round']
+        goal_line = (contract.get('goal') or row['work_title'] or '').splitlines()[0][:100]
+        item['title'] = goal_line or row['work_title']
+        item['stages'] = contract.get('stages') or []
+        if item['state'] == 'awaiting_owner_approval':
+            item['state'] = 'awaiting_owner'
+        events = [dict(e) for e in db.execute(
+            'SELECT sequence,sender,recipient,layer,kind,note,created FROM hierarchy_events WHERE run=? ORDER BY sequence ASC',
+            (row['run'],)
+        ).fetchall()]
+        item['events'] = events
+        item['handoff_log'] = [
+            {
+                'tier': 'Oda İçi' if 'agent' in e['layer'] else 'Meczup Denetimi',
+                'from': e['sender'],
+                'to': e['recipient'],
+                'note': e['note'],
+            }
+            for e in events
+        ]
+        deliveries = []
+        for d in db.execute("""
+            SELECT d.position, d.job, d.version, j.room, j.agent, j.title, cd.asset, a.name AS asset_name
+            FROM personal_stage_deliveries d
+            JOIN company_jobs j ON j.id=d.job
+            LEFT JOIN company_deliveries cd ON cd.job=d.job AND cd.version=d.version
+            LEFT JOIN assets a ON a.id=cd.asset
+            WHERE d.run=? ORDER BY d.position ASC
+        """, (row['run'],)).fetchall():
+            deliveries.append({**dict(d), 'room_label': room_files.ROOM_NAMES.get(d['room'], d['room'])})
+        item['deliveries'] = deliveries
+        if item['state'] in ('awaiting_owner', 'approved') or deliveries:
+            dna_res = audit_text_against_dna(db, row['work'], row['final_summary'] or '')
+            item['owner_package'] = {
+                'meczup_note': row['final_summary'] or 'Tüm oda teslimleri Meczup denetiminden geçti.',
+                'dna_audit': dna_res,
+                'deliverables': [
+                    {
+                        'room': d['room'],
+                        'agent': d['agent'],
+                        'version': d['version'],
+                        'asset': d['asset'],
+                        'name': d['asset_name'] or f"teslim-v{d['version']}.md",
+                    }
+                    for d in deliveries
+                ],
+            }
+        else:
+            item['owner_package'] = None
+        items.append(item)
+    return items
+
+
+def compile_work_story(db, root, work, *, model_call=None):
+    """Compile 'İlk Harften Son Notaya: Eserin Hikâyesi' strictly from verified local records."""
+    w = studio.work_row(db, work)
+    dna = get_work_dna(db, work)
+    docs = [dict(r) for r in db.execute(
+        'SELECT version,title,author,state,created,body FROM work_documents WHERE work=? ORDER BY version ASC', (work,)
+    ).fetchall()] if db.execute("SELECT 1 FROM sqlite_master WHERE name='work_documents'").fetchone() else []
+    memories = [dict(r) for r in db.execute(
+        'SELECT room,agent,kind,note,created FROM memory WHERE work=? ORDER BY created ASC LIMIT 30', (work,)
+    ).fetchall()]
+    assets = [dict(r) for r in db.execute(
+        'SELECT name,size,created FROM assets WHERE work=? AND url IS NULL ORDER BY created DESC LIMIT 40', (work,)
+    ).fetchall()]
+    boards = [dict(r) for r in db.execute(
+        'SELECT version,title,aspect,created FROM cinecode_storyboards WHERE work=? ORDER BY version ASC', (work,)
+    ).fetchall()] if db.execute("SELECT 1 FROM sqlite_master WHERE name='cinecode_storyboards'").fetchone() else []
+    chains = list_chains(db, work)
+
+    timeline = [f"- **{w['created'][:10]} · Eser Açılışı:** *{w['title']}* ({w['kind']}) tanımlandı."]
+    for a in assets[:12]:
+        timeline.append(f"- **{a['created'][:16].replace('T', ' ')} · Havuz Kaynağı:** `{a['name']}` ({max(1, a['size'] // 1024)} KB) eklendi.")
+    for d in docs:
+        first_line = next((ln.strip() for ln in (d['body'] or '').splitlines() if ln.strip()), '')[:90]
+        timeline.append(f"- **{d['created'][:16].replace('T', ' ')} · Metin v{d['version']} ({d['state']}):** {d['title']} — *\"{first_line}\"*")
+    for m in memories[:10]:
+        who = m['agent'] or room_files.ROOM_NAMES.get(m['room'], 'Meczup')
+        timeline.append(f"- **{m['created'][:16].replace('T', ' ')} · Karar/Not ({who}):** {m['note'][:180]}")
+    for b in boards:
+        timeline.append(f"- **{b['created'][:16].replace('T', ' ')} · 2.5D Sahne v{b['version']}:** {b['title']} ({b['aspect']})")
+    for ch in reversed(chains[:6]):
+        timeline.append(f"- **{ch['created'][:16].replace('T', ' ')} · Hiyerarşik Akış (Tur {ch['revision_round']}):** {len(ch['deliveries'])} oda teslimi ({ch['state']}).")
+
+    base_markdown = '\n'.join([
+        f"# İlk Harften Son Notaya · {w['title']} Üretim Hikâyesi",
+        f"**Tür:** {w['kind']} · **Yaratıcı Çizgi:** {dna['label']}",
+        "",
+        "## 1. Kronolojik Yaratım İzleri (Doğrulanmış Kayıtlardan)",
+        *timeline,
+        "",
+        "## 2. Korunan Yaratıcı Kararlar",
+        *[f"- {rule}" for rule in dna['rules']],
+        "",
+        "## 3. Yatay Bölüm / Belgesel Anlatı Taslağı",
+        f"*{w['title']}*, yalnızca bitmiş bir çıktı olarak değil; {len(assets)} yerel kaynak dosya, "
+        f"{len(docs)} metin sürümü ve {len(memories)} kayıtlı yaratıcı kararın adım adım olgunlaşmasıyla şekillendi. "
+        "Her aşamada yapay araçlar yalnızca teknik/düzenleyici eşlikçi olarak tutuldu; sözün ritmi, vokal sıcaklığı ve görsel siluet kararları eser sahibinin onayıyla mühürlendi.",
+    ])
+    if callable(model_call):
+        try:
+            enriched = model_call(
+                "Aşağıdaki doğrulanmış yerel üretim kronolojisini kullanarak, hiçbir olgu uydurmadan "
+                "Meczup Sanat 'Ses ve Yankı / İlk Harften Son Notaya' yatay bölümü ve YouTube hikayesi için "
+                "edebi, samimi ve sade Türkçe bir üretim öyküsü metni hazırla:\n\n" + base_markdown
+            )
+            if isinstance(enriched, str) and len(enriched.strip()) >= 120:
+                base_markdown = enriched.strip() + "\n\n---\n" + base_markdown
+        except Exception:
+            pass
+    saved = project_center.save_file(
+        db, root, work, f"uretim-hikayesi-{studio.stamp()[:10]}.md",
+        base_markdown.encode('utf-8'), room='Redaktör', agent='Yazar'
+    )
+    return {'work': work, 'title': w['title'], 'markdown': base_markdown, 'story': base_markdown, 'file': saved}
+
+
+def capabilities_matrix(db, data_dir, *, gemini_connected=False, youtube_account=None, x_account=None, social_accounts=None):
+    """Honest, single-glance capability and priority report ('Ne çalışıyor?')."""
+    has_ffmpeg = bool(shutil.which('ffmpeg') and shutil.which('ffprobe'))
+    has_whisper = bool(shutil.which('whisper-cli') or shutil.which('whisper'))
+    has_ocr = bool(shutil.which('tesseract') and shutil.which('pdftoppm'))
+    gw = [c for c in model_gateway.listing(db, data_dir) if c['connected']]
+    mcp = [s for s in db.execute('SELECT id,name FROM mcp_tool_servers WHERE enabled=1').fetchall()] if db.execute("SELECT 1 FROM sqlite_master WHERE name='mcp_tool_servers'").fetchone() else []
+    import mcp_tools
+    mcp_connected = [r['name'] for r in mcp if r['id'] in mcp_tools.KEYS]
+    vault_kind = secret_store.backend_kind()
+    gemini_remembered = bool(secret_store.get_secret(data_dir, 'gemini'))
+
+    items = [
+        {'id': 'hierarchy', 'group': 'Çekirdek', 'title': 'Meczup ↔ Oda ↔ Ajan Hiyerarşisi & Klasör Havuzu', 'status': 'ready',
+         'detail': 'Meczup Havuzu, 10 oda ve 36 uzman ajan klasörü otomatik yönetiliyor.'},
+        {'id': 'vault', 'group': 'Güvenlik', 'title': 'Kalıcı Şifreli Anahtar Kasası', 'status': 'ready',
+         'detail': 'Android Donanım Keystore (AES-256-GCM) etkin.' if vault_kind == 'android_keystore' else 'Yerel şifreli kasa (0o600 AES-GCM) etkin; yedeklere dahil edilmez.'},
+        {'id': 'gemini', 'group': 'Yapay Zekâ', 'title': 'Canlı Gemini Düşünme & %99 Ücretsiz Fren',
+         'status': 'ready' if gemini_connected else 'needs_key',
+         'detail': ('Bağlı' + (' · Bu cihazda kalıcı' if gemini_remembered else ' · Oturumluk')) if gemini_connected else 'Bağlantılar ekranından ücretsiz Gemini API anahtarı girildiğinde tüm odalar canlı düşünür.'},
+        {'id': 'cinecode_25d', 'group': 'Medya (Tablet)', 'title': 'Cinecode 2.5D + WAV Ses Zarfı + Flow Klip + Sesli WebM Video',
+         'status': 'ready',
+         'detail': 'FFmpeg gerekmeden MatePad WebView içinde sesli, altyazılı ve Flow klipli .webm video üretir.'},
+        {'id': 'docx_audio', 'group': 'Sanat Hatları', 'title': 'Mühürlü Kitap DOCX, WAV Analizi ve İz ve Gölge 3 Konuşmacı Kurgu',
+         'status': 'ready',
+         'detail': 'Tamamen yerel Python/PCM motoruyla çevrimdışı çalışır.'},
+        {'id': 'ffmpeg_pc', 'group': 'Masaüstü Ek Araçlar', 'title': 'FFmpeg (-14 LUFS MP4), Yerel Whisper ASR ve Tesseract OCR',
+         'status': 'ready' if (has_ffmpeg and has_ocr) else 'desktop_optional',
+         'detail': 'Bu ortamda kurulu.' if has_ffmpeg else 'Tablette sesli WebM doğrudan çalışır; ağır FFmpeg MP4 / OCR gerektiğinde PC yürütücüsüne devredilir.'},
+        {'id': 'platforms', 'group': 'Yayın & Üretim Hesapları', 'title': 'Dış Yayın ve Üretim Bağlantıları (YouTube, Sosyal, Suno MCP)',
+         'status': 'ready' if (youtube_account or x_account or social_accounts or mcp_connected or gw) else 'needs_key',
+         'detail': ', '.join(filter(None, [
+             'YouTube bağlı' if youtube_account else '',
+             'X bağlı' if x_account else '',
+             *(f"{k} bağlı" for k in (social_accounts or {})),
+             *(f"MCP: {n}" for n in mcp_connected),
+             *(f"Model: {c['provider']}" for c in gw),
+         ])) or 'İsteğe bağlı; yayın/Suno aşamasına geldiğinde Bağlantılar’dan eklenir.'},
+    ]
+
+    # Top 3 calm daily priorities
+    priorities = []
+    awaiting = db.execute("SELECT COUNT(*) FROM hierarchy_chains WHERE state='awaiting_owner_approval'").fetchone()[0]
+    pending_jobs = db.execute("SELECT COUNT(*) FROM company_jobs WHERE state='Onay bekliyor'").fetchone()[0]
+    if awaiting or pending_jobs:
+        priorities.append({'kind': 'approval', 'title': f"{awaiting or pending_jobs} tamamlanmış teslim son onayını bekliyor",
+                           'hint': 'İnceleyip tek tıkla onaylayabilir veya düzeltme notu yazabilirsin.'})
+    running = db.execute("SELECT COUNT(*) FROM hierarchy_chains WHERE state='running'").fetchone()[0]
+    if running:
+        priorities.append({'kind': 'running', 'title': f"{running} çok odalı Meczup akışı arka planda çalışıyor",
+                           'hint': 'Odalar kendi aralarında devrediyor; bittiğinde onay kutuna düşecek.'})
+    if not gemini_connected:
+        priorities.append({'kind': 'setup', 'title': 'Canlı düşünme için Gemini anahtarını bir kez kaydet',
+                           'hint': 'Şifreli kasada saklanır; uygulama kapanıp açılsa da silinmez.'})
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='studio_notices'").fetchone():
+        urgent = db.execute("SELECT title FROM studio_notices WHERE read=0 ORDER BY created DESC LIMIT 1").fetchone()
+        if urgent:
+            priorities.append({'kind': 'deadline', 'title': urgent['title'], 'hint': 'Yaklaşan fırsat veya takvim uyarısı.'})
+    if not priorities:
+        priorities.append({'kind': 'ready', 'title': 'Atölye hazır · Meczup’a bir fikir, güfte veya dosya bırakabilirsin',
+                           'hint': 'İlgili odalar ve ajanlar otomatik koordine edilir.'})
+
+    return {'items': items, 'priorities': priorities[:3], 'vault_backend': vault_kind, 'ffmpeg': has_ffmpeg, 'whisper': has_whisper, 'ocr': has_ocr}

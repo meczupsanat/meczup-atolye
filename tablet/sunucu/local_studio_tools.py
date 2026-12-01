@@ -88,8 +88,10 @@ def save(db,root,work,name,content,room,agent):
 
 
 def probe(path):
-    result=json.loads(native(['ffprobe','-v','error','-protocol_whitelist','file,pipe','-show_streams','-show_format','-of','json',str(path)]))
-    return result
+    if shutil.which('ffprobe'):
+        return json.loads(native(['ffprobe','-v','error','-protocol_whitelist','file,pipe','-show_streams','-show_format','-of','json',str(path)]))
+    import media_container_probe
+    return media_container_probe.probe_container(path)
 
 
 def inspect_audio(path):

@@ -168,13 +168,53 @@ def _collect_signal_docs(db,work):
     return docs
 
 
-def synthesize_trends(db,work,*,room='Tasarı',agent='Araştırmacı',limit=6):
-    """Synthesize multi-source trend signals into owner-reviewed project/experiment pitches."""
+def synthesize_trends(db,work,*,room='Tasarı',agent='Araştırmacı',limit=6,model_call=None):
+    """Synthesize multi-source trend signals into owner-reviewed Tasarı project/experiment pitches."""
     studio.scope(db,{'work':work,'room':room,'agent':agent})
     docs=_collect_signal_docs(db,work)
     if not docs:
         return {'work':work,'created':0,'items':list_pitches(db,work),
                 'notice':'Henüz taranmış kaynak veya fırsat kaydı yok; önce açık kaynak veya RSS ekle.'}
+    created=0
+    if callable(model_call):
+        try:
+            prompt=(
+                "Sen Meczup Atölye'nin Dürüst Araştırmacısı ve Tasarı Odası uzmanısın. "
+                "Aşağıdaki kayıtlı kaynakları incele; hiçbir olgu uydurmadan en fazla 3 uygulanabilir "
+                "Tasarı / Deney önerisi çıkar. YALNIZ JSON döndür: "
+                '{"pitches":[{"title":"başlık","theme":"tema","urls":["url"],'
+                '"source_says":"Kaynakta gerçekten yazan olgu","commentary":"Uzman yorumu ve neden uygun olduğu",'
+                '"option_a":"Önerilen en küçük anlamlı deney","option_b":"Alternatif / bekleme seçeneği"}]}\n'
+                + json.dumps([{'url':d['url'],'title':d['title'][:120],'text':d['text'][:500]} for d in docs[:10]], ensure_ascii=False)
+            )
+            raw_ans=model_call(prompt)
+            cleaned=str(raw_ans or '').strip().removeprefix('```json').removesuffix('```').strip()
+            parsed=json.loads(cleaned)
+            known_urls={d['url'] for d in docs if d.get('url')}
+            for item in (parsed.get('pitches') or [])[:limit]:
+                urls=[u for u in (item.get('urls') or []) if u in known_urls] or [docs[0]['url']]
+                theme=str(item.get('theme') or item.get('title') or 'tasari')[:80]
+                key=hashlib.sha256((work+':ai:'+theme+':'+'|'.join(sorted(urls))).encode()).hexdigest()[:32]
+                if db.execute('SELECT 1 FROM trend_project_pitches WHERE work=? AND signal_key=?',(work,key)).fetchone():
+                    continue
+                raw_title=str(item.get('title') or theme)[:120]
+                if not raw_title.startswith('Trend önerisi:'):
+                    raw_title=f"Trend önerisi: {raw_title}"
+                db.execute('INSERT INTO trend_project_pitches VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                    (studio.identifier(),work,room,agent,key,raw_title[:140],
+                     theme,json.dumps(urls,ensure_ascii=False),str(item.get('source_says') or '')[:2500],
+                     str(item.get('commentary') or '')[:1500],
+                     json.dumps(['Kaynak kanıtına bağlı Tasarı Odası sentezi.'],ensure_ascii=False),
+                     json.dumps(['Canlı izleyici sonucu deney sonrası ölçülür.'],ensure_ascii=False),
+                     0,str(item.get('option_a') or 'Dar kapsamlı deney başlat.')[:400],
+                     str(item.get('option_b') or 'Arşivde beklet.')[:400],
+                     'A' if len(urls)>=2 else 'B','pending','','',studio.stamp(),''))
+                created+=1
+            if created:
+                return {'work':work,'created':created,'items':list_pitches(db,work),
+                        'notice':'Tasarı Odası kaynaklardan yeni proje önerileri derledi ve Meczup onayına sundu.'}
+        except Exception:
+            pass
     buckets={}
     for doc in docs:
         tokens={t for t in work_context.terms(doc['text']) if not t.startswith('@') and len(t)>=4}
@@ -183,7 +223,6 @@ def synthesize_trends(db,work,*,room='Tasarı',agent='Araştırmacı',limit=6):
             if doc['url'] not in entry['urls']:
                 entry['urls'].add(doc['url']);entry['docs'].append(doc)
     ranked=sorted(buckets.items(),key=lambda pair:(len(pair[1]['urls']),pair[0]),reverse=True)
-    created=0
     selected=[]
     used_urls=set()
     for token,info in ranked:
@@ -192,7 +231,6 @@ def synthesize_trends(db,work,*,room='Tasarı',agent='Araştırmacı',limit=6):
         if info['urls']<=used_urls and len(selected)>0:continue
         selected.append((token,info));used_urls|=info['urls']
     if not selected:
-        # Single-source fallback: still produce honest, clearly labeled single-source pitch.
         for token,info in ranked[:min(limit,2)]:
             selected.append((token,info))
     for token,info in selected:

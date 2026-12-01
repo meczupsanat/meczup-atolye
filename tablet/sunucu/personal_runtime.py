@@ -118,16 +118,17 @@ def model_context(db,work,room,agent,goal,kind,args,root=None):
     prompt+=json.dumps(payload,ensure_ascii=False,sort_keys=True)
     provider=args.get('provider','gemini');model=studio.field(args,'model',120)
     cap=model_usage.budget(db,work)
-    if not cap:raise ValueError('Bu eser için pozitif model bütçesi belirle.')
+    free_ok=(provider=='gemini' and cap is None and model_usage.free_limit_active(db,'gemini_free'))
+    if not cap and not free_ok:raise ValueError('Bu eser için pozitif model bütçesi belirle.')
     if provider=='gateway':
         config=model_gateway.configuration(db,model)
         if not model_gateway.key(config['provider']):raise ValueError('Model hesabı bağlı değil.')
         maximum=model_gateway.bound(config,prompt+(' '*65792 if args.get('inherit_previous') else ''));version=config['version']
     elif provider=='gemini':
-        if model not in model_usage.RATES:raise ValueError('Tarifesi kayıtlı Gemini modeli seç.')
+        if not model_usage.is_priced(model):raise ValueError('Tarifesi kayıtlı Gemini modeli seç.')
         maximum=model_usage.estimate(model,len(prompt.encode())+512+(65792 if args.get('inherit_previous') else 0),model_usage.OUTPUT_LIMIT);version=1
     else:raise ValueError('Kayıtlı model sağlayıcısını seç.')
-    if maximum>cap:raise ValueError('Eser bütçesi bu model çağrısının rezervasyonuna yetmiyor.')
+    if cap is not None and maximum>cap:raise ValueError('Eser bütçesi bu model çağrısının rezervasyonuna yetmiyor.')
     return {**args,'provider':provider,'model':model,'model_version':version,
             **({'tariff_fingerprint':model_usage.rate_fingerprint(model)} if provider=='gemini' else {}),
             'prompt_snapshot':prompt,'maximum_micros':maximum,'work_budget_micros':cap}
@@ -494,6 +495,17 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
                     {'asset':result['asset'],'role':'Ana çıktı','rights':'Kontrol gerekiyor'},
                     *[{'asset':identity,'role':out['role'] if out.get('role') in ('Kaynak','Ek','Altyazı','Kapak') else 'Altyazı' if out['name'].endswith('.srt') else 'Ek','rights':'Kontrol gerekiyor'} for identity,out in outputs.items()]]},root)
                 db.execute('INSERT INTO personal_stage_deliveries VALUES(?,?,?,?)',(identity,position,job['id'],delivery['version']))
+                if json.loads(run['contract']).get('auto_handoff'):
+                    import atelier_hierarchy
+                    stage_texts=[]
+                    for out_id in outputs:
+                        p=root/out_id
+                        if p.is_file() and p.stat().st_size<=128000:
+                            try:stage_texts.append(p.read_text(encoding='utf-8',errors='ignore'))
+                            except Exception:pass
+                    return atelier_hierarchy.auto_supervise_stage(
+                        db,root,run,position,job,delivery['version'],result['asset'],list(outputs.keys()),'\n'.join(stage_texts)
+                    )
                 db.execute("UPDATE personal_runs SET state='awaiting_review',owner='',lease_until='',heartbeat=? WHERE id=?",(studio.stamp(),identity))
                 return {'kind':'delivered','run':identity}
         # No long SQLite transaction is held while a native tool is working.
@@ -596,6 +608,20 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
             if operation['tool']=='translation_assemble':
                 import episode_translation
                 result=episode_translation.assemble(db,root,identity,room,agent)
+            elif operation['tool']=='specialist_synthesis':
+                import atelier_hierarchy
+                w_row=studio.work_row(db,run['work'])
+                dna=atelier_hierarchy.get_work_dna(db,run['work'])
+                pool_rows=[dict(r) for r in db.execute('SELECT name,size FROM assets WHERE work=? AND url IS NULL ORDER BY created DESC LIMIT 12',(run['work'],))]
+                prev_txt=''
+                if args.get('inherit_previous') and position>0:
+                    prev_txt=inherit_previous(db,root,run['goal'],position,'')
+                synth_md=atelier_hierarchy.local_specialist_synthesis(
+                    w_row['title'],args.get('_stage_meta') or {'room':room,'agent':agent,'focus':args.get('goal_text','')},
+                    args.get('goal_text',''),pool_rows,dna,previous_summary=prev_txt,revision_note=args.get('revision_note','')
+                )
+                saved=project_center.save_file(db,root,run['work'],f"oda-uzman-teslimi-{position+1}.md",synth_md.encode('utf-8'),room,agent)
+                result={'outputs':[saved],'summary':synth_md[:400]}
             else:result=tools.execute(db,root,run['work'],operation['tool'],args,room=room,agent=agent)
             result['creative_preferences']=args.get('_creative_preferences')
             tools.check_control()

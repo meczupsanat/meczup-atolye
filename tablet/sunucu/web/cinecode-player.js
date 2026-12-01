@@ -1,0 +1,393 @@
+'use strict';
+// MatePad-native 2.5D Painted-Frame + Flow Clip Studio Player, 6-Frame Contact Sheet,
+// Audio-Envelope (Zarf) Reactive Amber Lamp, and FFmpeg-Free Offline Sound .webm Recorder.
+
+async function fetchAssetBlobUrl(assetId, expectedMime = '') {
+  const resp = await fetch(queryPath('/api/eser-indir', {id: assetId}), {
+    headers: {Authorization: 'Bearer ' + token}
+  });
+  if (!resp.ok) throw new Error('Sahne medya dosyası yüklenemedi (' + assetId.slice(0, 8) + ').');
+  const raw = await resp.blob();
+  const blob = expectedMime ? new Blob([raw], {type: expectedMime}) : raw;
+  return URL.createObjectURL(blob);
+}
+
+function cinecodeEase(t) {
+  return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+}
+
+function drawCinecodeScene(ctx, canvas, spec, scene, mediaEl, localT, alpha, ms) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  const envArr = spec.envelope || [];
+  const hop = Math.max(10, spec.envelope_hop_ms || 50);
+  const envIdx = envArr.length ? Math.min(envArr.length - 1, Math.max(0, Math.floor(ms / hop))) : -1;
+  const env = envIdx >= 0 ? (envArr[envIdx] || 0) : 0.25;
+
+  if (scene.source_kind === 'flow_clip') {
+    if (mediaEl && mediaEl.tagName === 'VIDEO' && mediaEl.readyState >= 2) {
+      const clipDur = Math.max(0.2, mediaEl.duration || (scene.duration_ms / 1000));
+      const targetSec = Math.max(0, ((ms - scene.start_ms) / 1000) % clipDur);
+      if (Math.abs((mediaEl.currentTime || 0) - targetSec) > 0.3) {
+        try { mediaEl.currentTime = targetSec; } catch (_e) {}
+      }
+      ctx.drawImage(mediaEl, 0, 0, canvas.width, canvas.height);
+    } else {
+      ctx.fillStyle = '#101829';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.strokeStyle = '#c9963b';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(24, 24, canvas.width - 48, canvas.height - 48);
+      ctx.fillStyle = '#f3e7c9';
+      ctx.font = Math.round(canvas.height * 0.042) + 'px Georgia,serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Flow Video Sahnesi: ' + scene.asset_name, canvas.width / 2, canvas.height * 0.5, canvas.width * 0.84);
+    }
+  } else if (mediaEl && mediaEl.complete && mediaEl.naturalWidth) {
+    const p = cinecodeEase(Math.max(0, Math.min(1, localT)));
+    const breathe = 1.0 + env * 0.009;
+    const scale = (scene.camera.scale_from + (scene.camera.scale_to - scene.camera.scale_from) * p) * breathe;
+    const w = canvas.width * scale;
+    const h = canvas.height * scale;
+    const ox = (canvas.width - w) / 2 + scene.camera.dx * canvas.width * p;
+    const oy = (canvas.height - h) / 2 + scene.camera.dy * canvas.height * p;
+    ctx.drawImage(mediaEl, ox, oy, w, h);
+  }
+
+  if (scene.atmosphere === 'amber_lamp') {
+    const flicker = 0.045 + 0.14 * env + 0.02 * Math.sin(localT * 14.0);
+    const radius = canvas.width * (0.52 + 0.15 * env);
+    const g = ctx.createRadialGradient(
+      canvas.width * 0.78, canvas.height * 0.32, 20,
+      canvas.width * 0.78, canvas.height * 0.32, radius
+    );
+    g.addColorStop(0, 'rgba(245,180,72,' + flicker.toFixed(3) + ')');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  } else if (scene.atmosphere === 'night_dust') {
+    ctx.fillStyle = 'rgba(245,220,165,' + (0.16 + 0.14 * env).toFixed(3) + ')';
+    for (let k = 0; k < 18; k++) {
+      const mx = (((k * 97 + localT * 110) % 100) / 100) * canvas.width;
+      const my = (((k * 53 + Math.sin(localT * 4 + k) * 6 + 100) % 100) / 100) * canvas.height;
+      ctx.beginPath();
+      ctx.arc(mx, my, 1.5 + (k % 3), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (scene.atmosphere === 'rain_window') {
+    ctx.strokeStyle = 'rgba(195,215,240,0.24)';
+    ctx.lineWidth = 1.2;
+    for (let k = 0; k < 24; k++) {
+      const rx = (((k * 73 + localT * 40) % 100) / 100) * canvas.width;
+      const ry = (((k * 41 + localT * 260) % 100) / 100) * canvas.height;
+      ctx.beginPath();
+      ctx.moveTo(rx, ry);
+      ctx.lineTo(rx - 4, ry + 18);
+      ctx.stroke();
+    }
+  }
+
+  const vig = ctx.createRadialGradient(
+    canvas.width / 2, canvas.height / 2, canvas.width * 0.25,
+    canvas.width / 2, canvas.height / 2, canvas.width * 0.72
+  );
+  vig.addColorStop(0, 'rgba(0,0,0,0)');
+  vig.addColorStop(1, 'rgba(4,7,14,' + (0.52 - 0.08 * env).toFixed(3) + ')');
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  if (scene.lyric) {
+    ctx.fillStyle = 'rgba(8,12,22,0.64)';
+    ctx.fillRect(canvas.width * 0.08, canvas.height * 0.84, canvas.width * 0.84, canvas.height * 0.10);
+    ctx.fillStyle = '#f7ebd2';
+    ctx.font = Math.round(canvas.height * 0.038) + 'px Georgia,serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(scene.lyric, canvas.width / 2, canvas.height * 0.905, canvas.width * 0.80);
+  }
+  ctx.restore();
+  return env;
+}
+
+function renderCinecodeAt(ctx, canvas, spec, mediaEls, ms) {
+  ctx.fillStyle = '#05070d';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const idx = spec.scenes.findIndex(s => ms >= s.start_ms && ms < s.end_ms);
+  const i = idx === -1 ? spec.scenes.length - 1 : idx;
+  const s = spec.scenes[i];
+  const local = (ms - s.start_ms) / Math.max(1, s.duration_ms);
+  const env = drawCinecodeScene(ctx, canvas, spec, s, mediaEls[i], local, 1.0, ms);
+  if (s.transition === 'crossfade' && i > 0 && (ms - s.start_ms) < 600) {
+    const blend = 1 - (ms - s.start_ms) / 600;
+    drawCinecodeScene(ctx, canvas, spec, spec.scenes[i - 1], mediaEls[i - 1], 1.0, blend, ms);
+  } else if (s.transition === 'fade_black' && (ms - s.start_ms) < 450) {
+    ctx.fillStyle = 'rgba(0,0,0,' + (1 - (ms - s.start_ms) / 450).toFixed(3) + ')';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+  return env;
+}
+
+async function mountCinecodeLiveStudio(work, board, host, onUpdated) {
+  host.replaceChildren(element('p', '2.5D stüdyo sahnesi ve ses zarfı yükleniyor…', 'sub'));
+  const blobUrls = [];
+  let rafId = 0;
+  let audioEl = null;
+  const cleanup = () => {
+    if (rafId) cancelAnimationFrame(rafId);
+    if (audioEl) { try { audioEl.pause(); } catch (_e) {} }
+    while (blobUrls.length) URL.revokeObjectURL(blobUrls.pop());
+  };
+
+  try {
+    const spec = await api('/api/cinecode-islem', {
+      work: work.id, action: 'player_spec', storyboard: board.id
+    });
+    let rawWavBuffer = null;
+    if (spec.audio_asset) {
+      const resp = await fetch(queryPath('/api/eser-indir', {id: spec.audio_asset}), {
+        headers: {Authorization: 'Bearer ' + token}
+      });
+      if (resp.ok) {
+        rawWavBuffer = await resp.arrayBuffer();
+        const wavUrl = URL.createObjectURL(new Blob([rawWavBuffer], {type: 'audio/wav'}));
+        blobUrls.push(wavUrl);
+        audioEl = new Audio(wavUrl);
+        audioEl.preload = 'auto';
+      }
+    }
+
+    const mediaWarnings = [];
+    const mediaEls = await Promise.all(spec.scenes.map(async (s, idx) => {
+      const url = await fetchAssetBlobUrl(s.asset, s.mime);
+      blobUrls.push(url);
+      if (s.source_kind === 'flow_clip') {
+        const v = document.createElement('video');
+        v.src = url;
+        v.muted = true;
+        v.playsInline = true;
+        v.preload = 'auto';
+        await new Promise(res => {
+          v.onloadedmetadata = () => res();
+          v.onerror = () => res();
+          setTimeout(res, 2500);
+        });
+        if (v.duration && v.duration * 1000 + 150 < s.duration_ms) {
+          mediaWarnings.push(`Sahne ${idx + 1} (${s.asset_name}): Flow klibi ${(v.duration).toFixed(1)} sn, sahne ${(s.duration_ms / 1000).toFixed(1)} sn (döngü uygulanır).`);
+        }
+        return v;
+      }
+      const img = new Image();
+      img.src = url;
+      await new Promise(res => {
+        img.onload = () => res();
+        img.onerror = () => res();
+        setTimeout(res, 2000);
+      });
+      return img;
+    }));
+
+    if (!host.isConnected) { cleanup(); return; }
+    host.replaceChildren();
+
+    const wrap = element('section', '', 'cinecode-live-studio');
+    const canvas = document.createElement('canvas');
+    canvas.width = spec.width;
+    canvas.height = spec.height;
+    canvas.className = 'cinecode-live-canvas';
+    const ctx = canvas.getContext('2d');
+
+    const scrub = studioControl('input', {
+      type: 'range', min: '0', max: String(spec.total_ms), value: '0', step: '40'
+    });
+    scrub.setAttribute('aria-label', 'Sahne zaman çubuğu');
+    const clock = element('span', '0.0s / ' + (spec.total_ms / 1000).toFixed(1) + 's', 'cinecode-clock');
+    const envBadge = element('span', spec.audio_asset ? 'Ses zarfı bağlı' : 'Sessiz önizleme', 'badge');
+
+    let playing = false;
+    let recording = false;
+    let elapsed = 0;
+    let lastTs = performance.now();
+
+    const syncDraw = ms => {
+      const env = renderCinecodeAt(ctx, canvas, spec, mediaEls, ms);
+      scrub.value = String(Math.round(ms));
+      clock.textContent = (ms / 1000).toFixed(1) + 's / ' + (spec.total_ms / 1000).toFixed(1) + 's';
+      if (spec.audio_asset) {
+        envBadge.textContent = 'Amber ışık zarfı: %' + Math.round(env * 100);
+      }
+    };
+
+    const tick = now => {
+      if (!wrap.isConnected) { cleanup(); return; }
+      if (playing && !recording) {
+        if (audioEl && !audioEl.paused) {
+          elapsed = audioEl.currentTime * 1000;
+          if (elapsed >= spec.total_ms) {
+            audioEl.currentTime = 0;
+            elapsed = 0;
+          }
+        } else {
+          elapsed = (elapsed + (now - lastTs)) % Math.max(1, spec.total_ms);
+        }
+        syncDraw(elapsed);
+      }
+      lastTs = now;
+      rafId = requestAnimationFrame(tick);
+    };
+
+    const playBtn = studioButton('▶ Sesli Oynat / Duraklat', () => {
+      if (recording) return;
+      playing = !playing;
+      lastTs = performance.now();
+      if (audioEl) {
+        if (playing) {
+          audioEl.currentTime = elapsed / 1000;
+          audioEl.play().catch(() => {});
+        } else {
+          audioEl.pause();
+        }
+      }
+      mediaEls.forEach(m => {
+        if (m && m.tagName === 'VIDEO') {
+          if (playing) m.play().catch(() => {}); else m.pause();
+        }
+      });
+    });
+
+    const rewindBtn = studioButton('⏮ Başa sar', () => {
+      if (recording) return;
+      elapsed = 0;
+      if (audioEl) audioEl.currentTime = 0;
+      syncDraw(0);
+    });
+
+    scrub.addEventListener('input', () => {
+      if (recording) return;
+      elapsed = Number(scrub.value) || 0;
+      if (audioEl) audioEl.currentTime = elapsed / 1000;
+      syncDraw(elapsed);
+    });
+
+    const sheetHost = element('div', '', 'cinecode-contact-sheet');
+    const sheetBtn = studioButton('6 Kare Ön Kontrol Kolajı', () => {
+      sheetHost.replaceChildren();
+      const ratios = [0.02, 0.2, 0.4, 0.6, 0.8, 0.94];
+      for (const r of ratios) {
+        const ms = Math.min(spec.total_ms - 10, Math.max(0, Math.round(spec.total_ms * r)));
+        const thumb = document.createElement('canvas');
+        thumb.width = 240;
+        thumb.height = Math.round(240 * (spec.height / spec.width));
+        const tctx = thumb.getContext('2d');
+        renderCinecodeAt(tctx, thumb, spec, mediaEls, ms);
+        const px = tctx.getImageData(0, 0, thumb.width, thumb.height).data;
+        let lumSum = 0;
+        for (let i = 0; i < px.length; i += 16) {
+          lumSum += (0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]) / 255;
+        }
+        const avgLum = lumSum / Math.max(1, px.length / 16);
+        const cell = element('figure', '', 'contact-sheet-cell');
+        const note = avgLum < 0.035 ? 'Çok karanlık — ışığı aç' : avgLum > 0.82 ? 'Parlak — kontrastı koru' : 'Siluet dengeli';
+        cell.append(thumb, element('figcaption', (ms / 1000).toFixed(1) + 's · ' + note));
+        sheetHost.append(cell);
+      }
+      syncDraw(elapsed);
+    });
+
+    const recStatus = element('p', '', 'sub');
+    const recBtn = studioButton('🎬 Tablette Sesli Video Üret (.webm)', async () => {
+      if (!spec.style_frames_approved) {
+        throw new Error('Video kaydı öncesi en az 2 örnek sahne karesini onaylayın.');
+      }
+      if (typeof MediaRecorder === 'undefined' || !canvas.captureStream) {
+        throw new Error('Bu tarayıcı/WebView MediaRecorder desteklemiyor.');
+      }
+      playing = false;
+      if (audioEl) audioEl.pause();
+      recording = true;
+      recBtn.disabled = true;
+      recStatus.textContent = '2.5D sahne + ses gerçek zamanlı WebM olarak kaydediliyor…';
+
+      let audioCtx = null;
+      try {
+        const stream = canvas.captureStream(spec.fps || 24);
+        if (rawWavBuffer && (window.AudioContext || window.webkitAudioContext)) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AC();
+          const decoded = await audioCtx.decodeAudioData(rawWavBuffer.slice(0));
+          const dest = audioCtx.createMediaStreamDestination();
+          const src = audioCtx.createBufferSource();
+          src.buffer = decoded;
+          src.connect(dest);
+          dest.stream.getAudioTracks().forEach(tr => stream.addTrack(tr));
+          src.start(0);
+        }
+        const mime = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
+          .find(m => MediaRecorder.isTypeSupported(m)) || '';
+        const chunks = [];
+        const recorder = new MediaRecorder(stream, mime ? {mimeType: mime, videoBitsPerSecond: 2_500_000} : {});
+        recorder.ondataavailable = ev => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
+        const stopped = new Promise((resolve, reject) => {
+          recorder.onstop = resolve;
+          recorder.onerror = ev => reject(ev.error || new Error('WebM kaydı kesildi.'));
+        });
+        mediaEls.forEach(m => { if (m && m.tagName === 'VIDEO') { m.currentTime = 0; m.play().catch(() => {}); } });
+        recorder.start(250);
+        const startRec = performance.now();
+        await new Promise(resolve => {
+          const stepRec = () => {
+            const cur = performance.now() - startRec;
+            syncDraw(Math.min(spec.total_ms - 1, cur));
+            recStatus.textContent = 'Kaydediliyor: ' + (Math.min(spec.total_ms, cur) / 1000).toFixed(1) + ' / ' + (spec.total_ms / 1000).toFixed(1) + ' sn';
+            if (cur >= spec.total_ms) {
+              resolve();
+            } else {
+              requestAnimationFrame(stepRec);
+            }
+          };
+          requestAnimationFrame(stepRec);
+        });
+        recorder.stop();
+        await stopped;
+        mediaEls.forEach(m => { if (m && m.tagName === 'VIDEO') m.pause(); });
+        const blob = new Blob(chunks, {type: 'video/webm'});
+        recStatus.textContent = 'WebM video esere ve Kurgu Teslimler klasörüne arşivleniyor…';
+        const uploadResp = await fetch(
+          queryPath('/api/cinecode-webm', {work: work.id, storyboard: board.id}),
+          {
+            method: 'POST',
+            headers: {
+              Authorization: 'Bearer ' + token,
+              'Content-Type': 'application/octet-stream'
+            },
+            body: await blob.arrayBuffer()
+          }
+        );
+        const saved = await uploadResp.json();
+        if (!uploadResp.ok) throw new Error(saved.error || 'WebM arşivlenemedi.');
+        notify(saved.notice || 'Sesli 2.5D WebM video esere kaydedildi.');
+        recStatus.textContent = 'Tamamlandı: ' + (saved.video?.name || 'cinecode-sahne.webm');
+        if (onUpdated) await onUpdated(board.id);
+      } finally {
+        recording = false;
+        recBtn.disabled = false;
+        if (audioCtx) { try { await audioCtx.close(); } catch (_e) {} }
+      }
+    });
+
+    const closeBtn = studioButton('Canlı stüdyoyu kapat', () => {
+      cleanup();
+      host.replaceChildren();
+    });
+
+    const controls = element('div', '', 'cinecode-controls');
+    controls.append(playBtn, rewindBtn, scrub, clock, envBadge, sheetBtn, recBtn, closeBtn);
+    wrap.append(canvas, controls);
+    for (const w of mediaWarnings) wrap.append(element('p', w, 'sub'));
+    wrap.append(recStatus, sheetHost);
+    host.append(wrap);
+    syncDraw(0);
+    rafId = requestAnimationFrame(tick);
+  } catch (err) {
+    cleanup();
+    host.replaceChildren(element('p', err.message, 'studio-error'));
+  }
+}

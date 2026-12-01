@@ -8,7 +8,14 @@ function projectUX(event) {
   const events=JSON.parse(localStorage.getItem('meczup-ux-events')||'[]');events.push({event,at:new Date().toISOString()});
   localStorage.setItem('meczup-ux-events',JSON.stringify(events.slice(-100)));
 }
-function projectJson(value) { const node=element('pre',JSON.stringify(value,null,2));node.className='project-evidence';return node; }
+function projectJson(value) {
+  const details=element('details','','tech-evidence');
+  details.append(element('summary','Teknik kayıt / JSON kanıtı'));
+  const node=element('pre',JSON.stringify(value,null,2));
+  node.className='project-evidence';
+  details.append(node);
+  return details;
+}
 function projectChoice(items,empty='Seç') { return studioSelect([['',empty],...items]); }
 function projectDownload(item) { return studioButton('İndir · '+item.name,()=>downloadWorkAsset(item.asset||item.id,item.name)); }
 function projectFiles(files) {
@@ -51,7 +58,8 @@ async function showProjectCenter(id) {
     await showMeczupChat(work.title+' ('+work.kind+') eseri için sıradaki adımları, ilgili odaları ve ajanları birlikte planlayalım.');
   });
   meczupLead.classList.replace('quiet','primary');
-  primaryNav.append(meczupLead,studioButton('Ekip akışı',()=>showCompany(work,hub.files)),
+  const chainLead=studioButton('⚡ Uçtan uca zincir & onay paketi',()=>showPersonalStudio(id));
+  primaryNav.append(meczupLead,chainLead,studioButton('Ekip akışı',()=>showCompany(work,hub.files)),
     studioButton('Rutinler ve karar kutusu',()=>showStudioRoutines(id)),studioButton('Tüm eserler',()=>showWorks()));
   const moreNav=companyDetails('Diğer eser ekranları');moreNav.classList.add('work-more-nav');
   const moreGrid=element('div','','work-more-grid');
@@ -61,20 +69,22 @@ async function showProjectCenter(id) {
     studioButton('Performans',()=>showWorkAnalysis(id)),studioButton('Muhasebe',()=>showWorkLedger(id)),
     studioButton('Sağlayıcılar ve biçimler',showProviderCapabilities));
   moreNav.append(moreGrid);
-  panel.append(primaryNav,moreNav);
-  const next=element('article','','studio-record');next.append(element('h3','Sıradaki işlem'),element('p',hub.next.action));
+  const tabBar=element('div','','quick-pills work-section-tabs');
+  panel.append(primaryNav,moreNav,tabBar);
+  const next=element('article','','studio-record');next.dataset.workTab='studio';next.append(element('h3','Sıradaki işlem'),element('p',hub.next.action));
   if(hub.next.job){const job=team.jobs.find(j=>j.id===hub.next.job);if(job){const card=companyJobCard(job,work,hub.files,refresh);card.open=true;next.append(card);}}
   else next.append(studioButton('Yeni görev / devir',()=>showCompany(work,hub.files)));
   next.append(element('p',hub.usage.length?hub.usage.map(u=>u.subject+' · tahmin '+(u.estimate||'bilinmiyor')+' · teyit '+(u.confirmed||'bekliyor')+' '+u.currency).join('\n'):'Bütçe: bu eserde teyitli kullanım kaydı yok.'));
   panel.append(next);
-  panel.append(episodeStudio(work,hub,episode,refresh,episodeStatus));
-  const production=companyDetails('Üretim · ses, altyazı ve üç konuşmacılı kurgu');
-  if(work.rooms.includes('Kurgu'))production.append(kurguAudioControls(work,team.jobs,refresh),kurguSubtitleControls(work,team.jobs,refresh),kurguRoughcutControls(work,team.jobs,refresh));
+  const epNode=episodeStudio(work,hub,episode,refresh,episodeStatus);epNode.dataset.workTab='studio';
+  panel.append(epNode);
+  const production=companyDetails('Üretim · ses, altyazı ve üç konuşmacılı kurgu');production.dataset.workTab='studio';
+  if(work.rooms.includes('Kurgu'))production.append(kurguAudioControls(work,team.jobs,refresh),kurguSubtitleControls(work,team.jobs,refresh),kurguRoughcutControls(work,team.jobs,refresh,hub.files));
   else production.append(element('p','Kurgu üretimi için eser oda erişimini düzenle.'));
   if(work.rooms.includes('Müzisyen'))production.append(musicDraftControls(work));
   // Results remain the same evaluations, with read evidence and independent review.
   production.append(evaluationControls(work,team.evaluations||[],team.evaluation_models,refresh,team.jobs,false));panel.append(production);
-  const files=companyDetails('Dosyalar, sürümler ve zaman kodlu notlar');files.open=true;
+  const files=companyDetails('Dosyalar, sürümler ve zaman kodlu notlar');files.open=true;files.dataset.workTab='files';
   const search=projectInput();search.setAttribute('aria-label','Dosya ara');search.placeholder='Dosya, kimlik veya teslim sürümü ara';files.append(search);
   const fileList=element('div');
   for(const file of hub.files) {
@@ -122,8 +132,30 @@ async function showProjectCenter(id) {
   fileAdvanced.append(comment,labels,compare);
   files.append(fileAdvanced);
   panel.append(files);
-  if(work.rooms.includes('Redaktör'))panel.append(projectDocuments(work,hub,act,refresh));
-  const advanced=companyDetails('Gelişmiş / Manuel araçlar (ölçüm, paketleme, yedek, tercihler, döküm, sahne)');
+  const folderTree=companyDetails('3-Katmanlı Klasör Düzeni (Meczup Havuzu → Odalar → Ajan Klasörleri)');folderTree.dataset.workTab='folders';
+  const folderHost=element('div','','studio-list');
+  const loadFolderTree=async()=>{
+    const tree=await api(queryPath('/api/atolye-klasorler',{work:id}));
+    if(!folderHost.isConnected)return;
+    folderHost.replaceChildren();
+    const poolCount=tree.pool?.count??(tree.meczup_pool||[]).length;
+    folderHost.append(element('p','1. Katman · Meczup Ortak Havuzu: '+poolCount+' dosya kaydı. Odalar ortak havuzdan çeker; her ajan kendi klasörünü (Kaynaklar / Taslaklar / Teslimler / Yöntemler) yönetir.'));
+    for(const roomEntry of tree.rooms||[]){
+      const rTitle=roomEntry.label||roomNames[roomEntry.room]||roomEntry.room;
+      const rCard=companyDetails('2. Katman · '+rTitle+' ('+roomEntry.agents.length+' uzman ajan klasörü)');
+      for(const ag of roomEntry.agents||[]){
+        const counts=Object.entries(ag.counts||{}).map(([k,v])=>k+': '+v).join(' · ');
+        rCard.append(element('p','3. Katman · '+ag.agent+' → '+counts));
+      }
+      folderHost.append(rCard);
+    }
+    folderHost.append(studioButton('Oda ve ajan dosyalarını ayrıntılı aç',()=>showRoomFiles(work)));
+  };
+  folderTree.addEventListener('toggle',()=>{if(folderTree.open&&!folderHost.children.length)loadFolderTree().catch(err=>notify(err.message,true));});
+  folderTree.append(folderHost);
+  panel.append(folderTree);
+  if(work.rooms.includes('Redaktör')){const docSec=projectDocuments(work,hub,act,refresh);docSec.dataset.workTab='files';panel.append(docSec);}
+  const advanced=companyDetails('Gelişmiş / Manuel araçlar (ölçüm, paketleme, yedek, tercihler, döküm, sahne)');advanced.dataset.workTab='advanced';
   const measurements=companyDetails('Ölçülen yayın sonucu → sonraki deneme');
   if(!hub.measurements.length)measurements.append(element('p','Kayıtlı kanal ölçümü yok. Performans ekranından yetkili YouTube hesabını bağla veya kampanya sonucuna veri erişilemiyor notu ekle. Öneri, ölçülmüş veri sayılmaz.'));
   for(const measurement of hub.measurements){const card=companyDetails(measurement.title+' · '+measurement.start+'–'+measurement.end);card.append(projectJson(measurement.metrics));projectForm(card,'Bu ölçümden yeni deneme fırsatı aç',{reason:projectLabel(projectText(),'Verinin sınırı ve neden ilgili olduğu'),proposed:projectLabel(projectText(),'Hipotez / önerilen yeni deneme')},(v,r)=>act('measurement_opportunity',{...v,account:measurement.account,video:measurement.video,start:measurement.start,end:measurement.end},r));measurements.append(card);}
@@ -147,11 +179,34 @@ async function showProjectCenter(id) {
     projectForm(scenes,'Sahne kartını yerel dosyaya kaydet',{asset:projectLabel(projectChoice(options),'Sahne kaynak dosyası'),start_ms:projectLabel(projectInput('0','number'),'Sahne kaynak giriş (ms)'),end_ms:projectLabel(projectInput('3000','number'),'Sahne kaynak çıkış (ms)'),speaker:projectLabel(projectInput(),'Konuşmacı / bölüm'),reference:projectLabel(projectText(),'Görsel referans ve kaynak hakkı'),prompt:projectLabel(projectText(),'Gölge / figür / animasyon önerisi'),variant:projectLabel(projectInput(),'Varyant / önceki kart kimliği'),notes:projectLabel(projectText(),'Kesme ve ritim gerekçesi'),review:projectLabel(projectText(),'Anlaşılabilirlik, geçiş, kaynak ve görsel tutarlılık incelemesi')},(v,r)=>act('scene',v,r));advanced.append(scenes);
   }
   if(work.rooms.includes('finance')||work.rooms.includes('ledger'))advanced.append(studioButton('Finans ve belge denetimi',()=>showFinanceAudit(work,local)));
+  const tabDefs=[['all','Tümü'],['studio','Stüdyo & Üretim'],['files','Dosyalar & Metin'],['folders','3-Katmanlı Klasörler'],['advanced','Gelişmiş']];
+  const applyWorkTab=mode=>{
+    for(const btn of tabBar.querySelectorAll('button'))btn.setAttribute('aria-pressed',String(btn.dataset.tab===mode));
+    for(const sec of panel.querySelectorAll('[data-work-tab]')){
+      sec.hidden=mode!=='all'&&sec.dataset.workTab!==mode;
+      if(mode==='folders'&&sec===folderTree){folderTree.open=true;if(!folderHost.children.length)loadFolderTree().catch(err=>notify(err.message,true));}
+      if(mode==='advanced'&&sec===advanced)advanced.open=true;
+    }
+  };
+  for(const [key,label] of tabDefs){
+    const btn=studioButton(label,()=>applyWorkTab(key));btn.dataset.tab=key;btn.setAttribute('aria-pressed',String(key==='all'));tabBar.append(btn);
+  }
   panel.append(advanced,studioButton('Görünümü güncelle',refresh));
 }
 
 function projectDocuments(work,hub,act,refresh) {
   const section=companyDetails('Meczup · metin, redaksiyon ve belge');const latest=hub.documents[0];
+  section.append(studioButton('✍ Yazı Atölyesi (Şair & Redaktör) zincirini başlat',async()=>{
+    const bodyText=latest?.body||work.title;
+    await api('/api/hiyerarsi-islem',{
+      action:'launch',work:work.id,route:'room',room:'Redaktör',
+      title:work.title+' · Şiir ve Redaksiyon İncelemesi',
+      instruction:'Bu eserin metnini Meczup Yaratıcı DNA ve vezin/imge/üslup ilkelerine göre Şair → Editör → Redaktör sırasıyla inceleyip Meczup denetiminde tek onay paketi olarak sun:\n\n'+String(bodyText).slice(0,2500),
+      request_id:newRequestId()
+    });
+    notify('Yazı Atölyesi iç devir ve Meczup denetim zinciri başlatıldı.');
+    if(typeof showPersonalStudio==='function')await showPersonalStudio(work.id);
+  }));
   projectForm(section,'Yeni metin sürümünü kaydet',{title:projectLabel(projectInput(latest?.title||work.title),'Metin başlığı'),body:projectLabel(projectText(latest?.body,10),'Düzenlenebilir metin'),author:projectLabel(projectInput('Yazar'),'Bu sürümü hazırlayan')},(v,r)=>act('document',{...v,version:latest?.version||0},r));
   const importing=companyDetails('TXT / DOCX / PDF içe aktar');let importRequest;
   const form=projectForm(importing,'Seçili alanı oku ve sürüm oluştur',{
@@ -253,7 +308,8 @@ async function showFinanceAudit(work,files) {
     const expense=companyDetails('Belge / gider eşleştirme');projectForm(expense,'Belgeyi kaydet veya tekrar önerisini göster',{asset:projectLabel(projectChoice(files.map(f=>[f.id,f.name])),'Fatura / fiş dosyası'),currency:projectLabel(studioSelect(['TRY','USD','EUR'].map(v=>[v,v])),'Para birimi'),amount:projectLabel(projectInput(),'Tutar'),counterparty:projectLabel(projectInput(),'Karşı taraf'),subject:projectLabel(projectInput(),'Eser / kampanya / üretim'),note:projectLabel(projectText(),'Ödeme / tahsilat / mutabakat notu')},(v,r)=>act('expense',v,r));panel.append(expense);
     const usage=companyDetails('Tahmin / kota / teyitli kullanım');projectForm(usage,'Kullanım kaydını sakla',Object.fromEntries([['subject','Araç / teklif / kampanya'],['unit','Birim veya abonelik kotası'],['estimate','Tahmin (bilinmiyorsa boş)'],['reserved','Rezerve tutar'],['provider_report','Sağlayıcı bildirimi'],['confirmed','Teyitli harcama'],['currency','Para birimi / kredi'],['source','Kaynak / tarih / kur ve hesap yöntemi']].map(([key,label])=>[key,projectLabel(projectInput(),label)])),(v,r)=>act('usage',v,r));panel.append(usage);
   }
-  for(const key of ['assessments','strategies','backtests','documents','markets']){const details=companyDetails(key);details.append(projectJson(data[key]));panel.append(details);}
+  const financeLabels={assessments:'Kaynaklı Değerlendirmeler',strategies:'Strateji Sürümleri',backtests:'Tarihsel Sınamalar',documents:'Muhasebe Belgeleri ve Kullanım',markets:'Piyasa Verileri'};
+  for(const key of ['assessments','strategies','backtests','documents','markets']){const details=companyDetails(financeLabels[key]||key);details.append(projectJson(data[key]));panel.append(details);}
 }
 
 document.addEventListener('DOMContentLoaded',()=>{

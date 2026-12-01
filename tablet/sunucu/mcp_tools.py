@@ -19,11 +19,14 @@ from urllib.parse import urlencode, urlsplit
 
 import paid_requests
 import project_center
+import secret_store
 import workspace_tools as studio
 import build_info
+import html
 
-VERSION='2026-07-28'
+VERSION='2025-03-26'
 KEYS={}
+REFRESH_GRANTS={}
 OAUTH_PENDING={}
 
 PRESETS={
@@ -124,6 +127,47 @@ def transport(url,method,params,secret=''):
     return answer
 
 
+def restore(data_dir, clear_ephemeral=False):
+    if clear_ephemeral:
+        KEYS.clear()
+        REFRESH_GRANTS.clear()
+    saved=secret_store.get_secret(data_dir,'mcp_tokens')
+    if isinstance(saved,dict):
+        for srv,entry in saved.items():
+            if isinstance(entry,dict) and isinstance(entry.get('access_token'),str) and entry['access_token'].strip():
+                KEYS[srv]=entry['access_token'].strip()
+                if entry.get('refresh_token') and entry.get('token_url') and entry.get('client_id'):
+                    REFRESH_GRANTS[srv]={
+                        'refresh_token':entry['refresh_token'],
+                        'token_url':entry['token_url'],
+                        'client_id':entry['client_id'],
+                    }
+            elif isinstance(entry,str) and entry.strip():
+                KEYS[srv]=entry.strip()
+
+
+def renew_oauth(server_id,data_dir=None,exchanger=None):
+    grant=REFRESH_GRANTS.get(server_id)
+    if not grant:
+        raise ValueError('Bu MCP sunucusu için kayıtlı yenileme belirteci yok.')
+    form={'grant_type':'refresh_token','refresh_token':grant['refresh_token'],'client_id':grant['client_id']}
+    if exchanger is not None:
+        token_data=exchanger(grant['token_url'],form)
+    else:
+        _,raw=_global_https_post(grant['token_url'],urlencode(form).encode(),
+            {'Content-Type':'application/x-www-form-urlencoded','Accept':'application/json'})
+        token_data=json.loads(raw)
+    access_token=str((token_data or {}).get('access_token','')).strip()
+    if not access_token:
+        raise ValueError('MCP OAuth yenilemesi geçerli erişim belirteci döndürmedi.')
+    new_refresh=str((token_data or {}).get('refresh_token') or grant['refresh_token']).strip()
+    KEYS[server_id]=access_token
+    grant['refresh_token']=new_refresh
+    if data_dir is not None and secret_store.get_secret(data_dir,'mcp_tokens',server_id) is not None:
+        secret_store.put_secret(data_dir,'mcp_tokens',{'access_token':access_token,**grant},key=server_id)
+    return {'server':server_id,'connected':True,'renewed':True}
+
+
 def oauth_start(data):
     """Create a PKCE OAuth authorization URL for an HTTPS MCP server (e.g. official Suno MCP)."""
     server_id=studio.field(data,'server',32,False) or studio.identifier()
@@ -134,20 +178,22 @@ def oauth_start(data):
     if not redirect_uri.startswith(('http://127.0.0.1:','http://localhost:','https://')):
         raise ValueError('Geçerli bir OAuth dönüş adresi gerekli.')
     scope=studio.field(data,'scope',200,False) or 'mcp'
+    remember=data.get('remember') is True
     verifier=secrets.token_urlsafe(48)
     challenge=base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b'=').decode()
     state=secrets.token_hex(16)
     OAUTH_PENDING[state]={'server':server_id,'token_url':token_url,'client_id':client_id,
-                          'redirect_uri':redirect_uri,'verifier':verifier,'created':studio.stamp()}
+                          'redirect_uri':redirect_uri,'verifier':verifier,'remember':remember,
+                          'created':studio.stamp()}
     query=urlencode({'response_type':'code','client_id':client_id,'redirect_uri':redirect_uri,
                      'scope':scope,'state':state,'code_challenge':challenge,'code_challenge_method':'S256'})
     sep='&' if '?' in auth_url else '?'
     return {'server':server_id,'state':state,'authorize_url':auth_url+sep+query,
-            'notice':'Tarayıcıda hesabınızla onaylayın; erişim belirteci yalnız bellekte tutulur, veritabanına veya GitHub’a yazılmaz.'}
+            'notice':'Tarayıcıda hesabınızla onaylayın; belirteç veritabanına, yedeğe veya GitHub’a yazılmaz.'}
 
 
-def oauth_finish(data,exchanger=None):
-    """Complete PKCE OAuth exchange and bind access token to in-memory KEYS only."""
+def oauth_finish(data,exchanger=None,data_dir=None):
+    """Complete PKCE OAuth exchange and bind access token (+ optional encrypted vault persistence)."""
     state=studio.field(data,'state',64)
     code=studio.field(data,'code',512)
     pending=OAUTH_PENDING.pop(state,None)
@@ -162,9 +208,52 @@ def oauth_finish(data,exchanger=None):
         token_data=json.loads(raw)
     access_token=str((token_data or {}).get('access_token','')).strip()
     if not access_token:raise ValueError('MCP OAuth sunucusu geçerli erişim belirteci döndürmedi.')
-    KEYS[pending['server']]=access_token
-    return {'server':pending['server'],'connected':True,'token_type':str(token_data.get('token_type','Bearer')),
-            'stored_in_memory_only':True}
+    refresh_token=str((token_data or {}).get('refresh_token','')).strip()
+    srv=pending['server']
+    KEYS[srv]=access_token
+    if refresh_token:
+        REFRESH_GRANTS[srv]={'refresh_token':refresh_token,'token_url':pending['token_url'],'client_id':pending['client_id']}
+    remember=bool(data.get('remember') if 'remember' in data else pending.get('remember'))
+    if data_dir is not None:
+        if remember:
+            secret_store.put_secret(data_dir,'mcp_tokens',{
+                'access_token':access_token,
+                **(REFRESH_GRANTS[srv] if srv in REFRESH_GRANTS else {}),
+            },key=srv)
+        else:
+            secret_store.remove_secret(data_dir,'mcp_tokens',key=srv)
+    return {'server':srv,'connected':True,'token_type':str(token_data.get('token_type','Bearer')),
+            'has_refresh_token':bool(refresh_token),
+            'remembered':bool(remember and data_dir is not None),
+            'stored_in_memory_only':not bool(remember and data_dir is not None)}
+
+
+def oauth_callback_html(params,data_dir=None):
+    state=str(params.get('state','') or '').strip()
+    code=str(params.get('code','') or '').strip()
+    err=str(params.get('error','') or '').strip()
+    if err:
+        msg=f'OAuth sağlayıcısı bağlantıyı reddetti: {html.escape(err)}'
+        ok=False
+    elif not state or not code:
+        msg='Eksik OAuth state veya code parametresi.'
+        ok=False
+    else:
+        try:
+            done=oauth_finish({'state':state,'code':code},data_dir=data_dir)
+            msg=f"MCP bağlantısı tamamlandı ({html.escape(done['server'])}). Bu sekmeyi kapatıp Meczup Atölye’ye dönebilirsiniz."
+            ok=True
+        except Exception as exc:
+            msg=html.escape(str(exc))
+            ok=False
+    color='#c9963b' if ok else '#ff8b7b'
+    title='Bağlantı Tamamlandı' if ok else 'Bağlantı Tamamlanamadı'
+    return (200 if ok else 400, f"""<!doctype html><html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Meczup Atölye · OAuth</title>
+<style>body{{margin:0;min-height:100vh;display:grid;place-items:center;background:#0e1620;color:#f4efe5;font-family:system-ui,sans-serif;padding:24px}}
+.card{{max-width:460px;background:#162230;border:1px solid {color};border-radius:14px;padding:24px;box-shadow:0 18px 42px rgba(0,0,0,.45)}}
+h1{{margin:0 0 10px;font-size:1.3rem;color:{color}}}p{{line-height:1.5;margin:0}}</style></head>
+<body><main class="card"><h1>{title}</h1><p>{msg}</p></main></body></html>""".encode('utf-8'))
 
 
 def schema_supported(schema,seen=None):
@@ -234,7 +323,7 @@ def discover(data,requester=transport):
     return {'endpoint':url,'tools':tools,'protocol':VERSION,'allow_production':allow_production,'notice':notice}
 
 
-def configure(db,data,requester=transport):
+def configure(db,data,requester=transport,data_dir=None):
     found=discover(data,requester);selected=data.get('tools')
     if not isinstance(selected,list) or not selected or len(selected)>20:raise ValueError('Etkinleşecek araçları seç.')
     tools=[t for t in found['tools'] if t['name'] in selected]
@@ -252,19 +341,29 @@ def configure(db,data,requester=transport):
         (identity,name,found['endpoint'],version,json.dumps(tools),studio.stamp(),
          auth_mode,int(found['allow_production']),room,agent,rights_note))
     secret=studio.field(data,'api_key',4096,False)
-    if secret:KEYS[identity]=secret
-    elif auth_mode=='bearer':KEYS.pop(identity,None)
+    remember=data.get('remember') is True
+    if secret:
+        KEYS[identity]=secret
+        if data_dir is not None:
+            if remember:secret_store.put_secret(data_dir,'mcp_tokens',{'access_token':secret},key=identity)
+            else:secret_store.remove_secret(data_dir,'mcp_tokens',key=identity)
+    elif auth_mode=='bearer':
+        KEYS.pop(identity,None)
+        if data_dir is not None:secret_store.remove_secret(data_dir,'mcp_tokens',key=identity)
     return {'id':identity,'version':version,'auth_mode':auth_mode,'allow_production':found['allow_production'],
-            'room':room,'agent':agent,'credential_in_memory':identity in KEYS}
+            'room':room,'agent':agent,'credential_in_memory':identity in KEYS,
+            'remembered':bool(remember and identity in KEYS and data_dir is not None)}
 
 
-def listing(db):
+def listing(db,data_dir=None):
+    saved=secret_store.get_secret(data_dir,'mcp_tokens') if data_dir else {}
     items=[]
     for r in db.execute('SELECT * FROM mcp_tool_servers WHERE enabled=1'):
         row=dict(r)
         row['tools']=json.loads(row['tools'])
         row['allow_production']=bool(row.get('allow_production',0))
         row['credential_in_memory']=row['id'] in KEYS
+        row['remembered']=bool(isinstance(saved,dict) and saved.get(row['id']))
         items.append(row)
     return items
 

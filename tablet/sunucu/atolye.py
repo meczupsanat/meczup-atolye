@@ -93,6 +93,8 @@ import orchestra_ops
 import cinecode_studio
 import youtube_extras
 import growth_studio
+import secret_store
+import atelier_hierarchy
 from youtube_test import PrivateTest, UploadOutcomeUnknown, video_id
 import social_posts
 import x_media
@@ -120,6 +122,7 @@ X_ACCOUNT = None
 X_GRANT = None
 X_FILE = None
 X_REMEMBERED = False
+GEMINI_REMEMBERED = False
 YOUTUBE = PrivateTest()
 YOUTUBE_UPLOAD = threading.Lock()
 SOCIAL = social_posts.Sessions()
@@ -180,6 +183,8 @@ STUDIO_POST.update(('/api/kurgu-webm-onizle','/api/kurgu-webm-bagla'))
 STUDIO_GET.update(('/api/orkestra','/api/devir-ozeti','/api/trend-radar','/api/cinecode','/api/youtube-ek','/api/seri-buyume'))
 STUDIO_POST.update(('/api/orkestra-islem','/api/trend-radar-islem','/api/ogrenme-gelisim','/api/cinecode-islem','/api/youtube-ek-islem','/api/seri-buyume-islem'))
 STUDIO_POST.update(('/api/dokum-onizle','/api/dokum-calistir','/api/dokum-kurtar','/api/saglayici-kontrol'))
+STUDIO_GET.update(('/api/hiyerarsi','/api/atolye-klasorler'))
+STUDIO_POST.update(('/api/hiyerarsi-islem','/api/cinecode-webm'))
 PHONE_TEAM_READ = {'/api/telefon-teslimler','/api/telefon-teslim','/api/telefon-teslim-dosya'}
 PHONE_TEAM_POST = {'/api/telefon-teslim-karar'}
 STUDIO_GET.update(PHONE_TEAM_READ - {'/api/telefon-teslim-dosya'})
@@ -205,6 +210,7 @@ ASSETS = {
     '/masa.js': ('masa.js', 'text/javascript; charset=utf-8'),
     '/chat-workspace.js': ('chat-workspace.js', 'text/javascript; charset=utf-8'),
     '/personal-studio.js': ('personal-studio.js', 'text/javascript; charset=utf-8'),
+    '/cinecode-player.js': ('cinecode-player.js', 'text/javascript; charset=utf-8'),
     '/episode-studio.js': ('episode-studio.js', 'text/javascript; charset=utf-8'),
     '/calisma.js': ('calisma.js', 'text/javascript; charset=utf-8'),
     '/gel005.js': ('gel005.js', 'text/javascript; charset=utf-8'),
@@ -253,6 +259,7 @@ def now():
 def database():
     connection = sqlite3.connect(DB, timeout=10)
     connection.row_factory = sqlite3.Row
+    connection.execute('PRAGMA synchronous=NORMAL')
     try:
         with connection:
             yield connection
@@ -264,10 +271,11 @@ INTERRUPTED_TASK = 'Sunucu görev sırasında kapandı. Görevi yeniden başlata
 
 
 def initialize():
-    global X_FILE, X_TOKEN, X_ACCOUNT, X_GRANT, X_REMEMBERED
+    global API_KEY, GEMINI_REMEMBERED, X_FILE, X_TOKEN, X_ACCOUNT, X_GRANT, X_REMEMBERED
     DB.parent.mkdir(parents=True, exist_ok=True)
     with database() as db:
         db.execute('PRAGMA journal_mode=WAL')
+        db.execute('PRAGMA synchronous=NORMAL')
         db.executescript("""
             CREATE TABLE IF NOT EXISTS tasks (
                 id TEXT PRIMARY KEY, created TEXT, title TEXT, brief TEXT,
@@ -345,6 +353,7 @@ def initialize():
         cinecode_studio.initialize(db)
         youtube_extras.initialize(db)
         growth_studio.initialize(db)
+        atelier_hierarchy.initialize(db)
         room_files.rebuild(db, asset_root())
         studio.recover_publications(db)
         columns = {row['name'] for row in db.execute('PRAGMA table_info(tasks)')}
@@ -363,6 +372,14 @@ def initialize():
         """, (INTERRUPTED_TASK,))
         for task in interrupted:
             add_event(db, task['id'], 'Meczup', 'Sen', 'Görev sunucu kapanırken kesildi.')
+    saved_gemini = secret_store.get_secret(DB.parent, 'gemini')
+    if isinstance(saved_gemini, str) and saved_gemini.strip():
+        API_KEY = saved_gemini.strip()
+        GEMINI_REMEMBERED = True
+    else:
+        GEMINI_REMEMBERED = False
+    model_gateway.restore(DB.parent)
+    mcp_tools.restore(DB.parent)
     music_generation.recover_all(database, asset_root())
     production_results.recover_all(database, asset_root())
     warning = YOUTUBE.restore(DB.parent)
@@ -563,9 +580,24 @@ def gemini_model_options():
     if catalog is None:
         return dict(MODELS)
     options = {alias: model for alias, model in MODELS.items() if model in catalog}
+    if 'hafif' not in options:
+        for cand in ('gemini-2.5-flash-lite', 'gemini-2.0-flash-lite', 'gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-2.0-flash'):
+            if cand in catalog:
+                options['hafif'] = cand
+                break
+    if 'kapsamli' not in options:
+        for cand in ('gemini-2.5-pro', 'gemini-3-pro-preview', 'gemini-2.5-flash', 'gemini-3-flash-preview', 'gemini-2.0-flash'):
+            if cand in catalog:
+                options['kapsamli'] = cand
+                break
     options.update((model, model) for model in sorted(catalog - set(options.values()),
-                                                     key=lambda model: (model not in model_usage.RATES, model)))
+                                                     key=lambda model: (not model_usage.is_priced(model), model)))
     return options
+
+
+def priced_gemini_models():
+    extra = [m for m in gemini_model_options().values() if model_usage.is_priced(m)]
+    return list(dict.fromkeys([*model_usage.RATES, *extra]))
 
 
 def gemini_model(data, default=''):
@@ -573,7 +605,7 @@ def gemini_model(data, default=''):
     model = gemini_model_options().get(key)
     if not model:
         raise ValueError('Gemini modelini listeden seç.')
-    if model not in model_usage.RATES and model not in MODELS.values():
+    if not model_usage.is_priced(model) and model not in MODELS.values():
         raise ValueError('Bu Gemini modelinin tarifesi Atölye’de kayıtlı değil.')
     return model
 
@@ -602,7 +634,7 @@ def ask_gemini(model, prompt, work='', subject='', purpose='Gemini', *, required
         cap = model_usage.budget(db, work)
     if required_cap is not None and cap != required_cap:
         raise ValueError('Onaylanan model bütçesi değişti. Yeniden önizle.')
-    if cap != 0 and model in model_usage.RATES:
+    if cap != 0 and model_usage.is_priced(model):
         try:
             counted = gemini_request(model, 'countTokens', {'contents': contents}, key)
             if isinstance(counted, dict):
@@ -963,7 +995,17 @@ class Handler(BaseHTTPRequestHandler):
             if path=='/api/bolum-durum':return episode_status.summary(db,studio.field(query,'work',32),asset_root())
             if path=='/api/atolye-tani':return studio_diagnostics.report(db,asset_root(),TOKEN)
             if path=='/api/medya-denetimleri':return media_review.listing(db,asset_root(),studio.field(query,'work',32))
-            if path=='/api/mcp-araclari':return {'items':mcp_tools.listing(db),'presets':mcp_tools.presets()}
+            if path=='/api/mcp-araclari':return {'items':mcp_tools.listing(db,DB.parent),'presets':mcp_tools.presets()}
+            if path=='/api/hiyerarsi':
+                work=studio.field(query,'work',32,False)
+                return {
+                    'chains':atelier_hierarchy.list_chains(db,work),
+                    'dna':atelier_hierarchy.get_work_dna(db,work) if work else None,
+                    'dna_presets':atelier_hierarchy.CREATIVE_DNA,
+                    'capabilities':atelier_hierarchy.capabilities_matrix(db,DB.parent,gemini_connected=bool(API_KEY)),
+                }
+            if path=='/api/atolye-klasorler':
+                return room_files.tree_summary(db,asset_root(),studio.field(query,'work',32,False))
             if path=='/api/orkestra':
                 return orchestra_ops.overview(db,studio.field(query,'work',32,False))
             if path=='/api/devir-ozeti':
@@ -986,8 +1028,9 @@ class Handler(BaseHTTPRequestHandler):
                 return {'accounts':[paper_broker.account(db,work,c) for c in ('TRY','USD','EUR','GBP')],
                     'orders':[dict(r) for r in db.execute('SELECT * FROM paper_broker_orders WHERE work=? ORDER BY created DESC LIMIT 100',(work,))]}
             if path=='/api/kisisel-araclar':return {'tools':local_studio_tools.capabilities()}
-            if path=='/api/model-baglantilari':return {'items':model_gateway.listing(db),
-                'gemini':bool(API_KEY),'gemini_models':gemini_model_options(), 'priced_models':list(model_usage.RATES),'budgets':model_usage.management(db)['model_budgets']}
+            if path=='/api/model-baglantilari':return {'items':model_gateway.listing(db,DB.parent),
+                'gemini':bool(API_KEY),'gemini_remembered':GEMINI_REMEMBERED,'free_limit_active':model_usage.free_limit_active(db),
+                'gemini_models':gemini_model_options(), 'priced_models':priced_gemini_models(),'budgets':model_usage.management(db)['model_budgets']}
             if path=='/api/yerel-medya-bilgi':
                 record,file=local_studio_tools.input_file(db,asset_root(),studio.field(query,'work',32),studio.field(query,'asset',32))
                 try:
@@ -1059,7 +1102,7 @@ class Handler(BaseHTTPRequestHandler):
                         'status_report': autonomous_steps.report(db, goal['id'])}
             if path == '/api/ekip':
                 return {**company_ops.overview(db, query), 'evaluation_models': {key: model for key, model in gemini_model_options().items()
-                                              if model in model_usage.RATES} if API_KEY else {}}
+                                              if model_usage.is_priced(model)} if API_KEY else {}}
             if path == '/api/ajan-uzmanlasma':
                 return agent_specialization.listing(db, query)
             if path == '/api/ajan-becerileri':
@@ -1080,8 +1123,9 @@ class Handler(BaseHTTPRequestHandler):
                 return meczup_dialogue.status(db,studio.field(query,'request_id',32))
             if path == '/api/meczup-sohbet':
                 return {**meczup_dialogue.listing(db), 'gemini':bool(API_KEY),
-                        'models':gemini_model_options(), 'priced_models':list(model_usage.RATES),
-                        'gateway_models':model_gateway.listing(db)}
+                        'gemini_remembered':GEMINI_REMEMBERED, 'free_limit_active':model_usage.free_limit_active(db),
+                        'models':gemini_model_options(), 'priced_models':priced_gemini_models(),
+                        'gateway_models':model_gateway.listing(db,DB.parent)}
             if path == '/api/esin-atlasi':
                 return inspiration_atlas.listing(db, query)
             if path == '/api/gelisim-kayitlari':
@@ -1140,7 +1184,7 @@ class Handler(BaseHTTPRequestHandler):
                     test['result'] = json.loads(test['result'])
                 return {'memory': studio.list_memory(db, work, room, agent), 'tests':tests,
                         'turns': studio.conversation_rows(db, work, room, agent), 'gemini': bool(API_KEY),
-                        'models': gemini_model_options(), 'priced_models': list(model_usage.RATES)}
+                        'models': gemini_model_options(), 'priced_models': priced_gemini_models()}
             work = studio.field(query, 'work', 32)
             studio.work_row(db, work)
             if path == '/api/sanal-portfoy':
@@ -1155,7 +1199,7 @@ class Handler(BaseHTTPRequestHandler):
                 return {'quotes': production.listing(db, work),
                         'providers': {'Google Flow': production.PROVIDERS['Google Flow']},
                         'flow_image_models': production.FLOW_IMAGE_MODELS,
-                        'models': gemini_model_options(), 'priced_models': list(model_usage.RATES)}
+                        'models': gemini_model_options(), 'priced_models': priced_gemini_models()}
             if path == '/api/oda-dosyalari':
                 return {'files': room_files.listing(db, work), 'categories': room_files.KINDS}
             if path == '/api/eser':
@@ -1173,7 +1217,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get_content_type() != 'application/octet-stream':
             raise ValueError('Dosya biçimi geçersiz.')
         with database() as db:
-            studio.work_row(db, work)
+            work_row = studio.work_row(db, work)
         root = asset_root()
         root.mkdir(exist_ok=True, mode=0o700)
         if shutil.disk_usage(root).free < size + 8 * 1024 * 1024:
@@ -1210,6 +1254,10 @@ class Handler(BaseHTTPRequestHandler):
                 db.execute('INSERT INTO assets VALUES (?,?,?,?,?,?)', (asset, work, name, size, None, studio.stamp()))
                 if request_id:db.execute('INSERT INTO upload_requests VALUES (?,?,?,?,?,?)',(request_id,work,name,size,digest.hexdigest(),asset))
                 studio_automation.enqueue(db,'file:'+asset,'file_check',work,{'asset':asset})
+                try:
+                    room_files.stage_pool_asset(db, root, work, asset, name)
+                except OSError:
+                    pass
         except (OSError, sqlite3.Error, ValueError):
             target.unlink(missing_ok=True)
             raise
@@ -1289,22 +1337,44 @@ class Handler(BaseHTTPRequestHandler):
         return {'id': turn}
 
     def post_workspace(self, path, data):
-        global API_KEY, GEMINI_CATALOG, X_TOKEN, X_ACCOUNT, X_GRANT, X_REMEMBERED, last_phone_seen
+        global API_KEY, GEMINI_REMEMBERED, GEMINI_CATALOG, X_TOKEN, X_ACCOUNT, X_GRANT, X_REMEMBERED, last_phone_seen
         if path in ('/api/medya-denetim-onizle','/api/medya-denetim'):
             if not API_KEY:raise ValueError('Medya denetimi için Gemini bağlantısını ana cihazda kur.')
             if path.endswith('-onizle'):
                 return media_review.preview(database,asset_root(),data,TOKEN,gemini_model(data,'kapsamli'))
             return media_review.run(database,asset_root(),data,TOKEN,ask_gemini)
         if path=='/api/model-baglantilari':
-            with database() as db:return model_gateway.configure(db,data)
+            with database() as db:return model_gateway.configure(db,data,data_dir=DB.parent)
         if path=='/api/mcp-calistir':return mcp_tools.call(database,asset_root(),data,TOKEN)
         if path=='/api/mcp-araclari':
             if data.get('action')=='discover':return mcp_tools.discover(data)
             if data.get('action')=='oauth_start':return mcp_tools.oauth_start(data)
-            if data.get('action')=='oauth_finish':return mcp_tools.oauth_finish(data)
-            with database() as db:return mcp_tools.configure(db,data)
+            if data.get('action')=='oauth_finish':return mcp_tools.oauth_finish(data,data_dir=DB.parent)
+            if data.get('action')=='renew':return mcp_tools.renew_oauth(studio.field(data,'server',64),data_dir=DB.parent)
+            with database() as db:return mcp_tools.configure(db,data,data_dir=DB.parent)
         if path=='/api/mcp-onizle':
             with database() as db:return mcp_tools.preview(db,data,TOKEN)
+        if path=='/api/hiyerarsi-islem':
+            action=studio.field(data,'action',32)
+            if action=='launch':
+                return atelier_hierarchy.launch_chain(
+                    database,asset_root(),data,
+                    api_key=API_KEY,default_gemini_model=(gemini_model({},'hafif') if API_KEY else ''),wake_event=WAKE)
+            if action=='decide':
+                return atelier_hierarchy.decide_owner_package(
+                    database,asset_root(),data,
+                    api_key=API_KEY,default_gemini_model=(gemini_model({},'hafif') if API_KEY else ''),wake_event=WAKE)
+            with database() as db:
+                if action=='inspect_files':
+                    return atelier_hierarchy.inspect_uploaded_files(
+                        db,asset_root(),studio.field(data,'work',32),data.get('asset_ids') or data.get('assets') or [])
+                if action=='save_dna':
+                    return atelier_hierarchy.save_work_dna(db,data)
+                if action=='compile_story':
+                    work_id=studio.field(data,'work',32)
+                    ai_fn=(lambda prompt:ask_gemini(gemini_model({},'hafif'),prompt,work=work_id,purpose='Eser Hikâyesi')) if (API_KEY and data.get('use_ai') is True) else None
+                    return atelier_hierarchy.compile_work_story(db,asset_root(),work_id,model_call=ai_fn)
+            raise ValueError('Geçerli bir hiyerarşi işlemi seç.')
         if path=='/api/orkestra-islem':
             action=studio.field(data,'action',32)
             if action=='route':
@@ -1333,9 +1403,11 @@ class Handler(BaseHTTPRequestHandler):
             with database() as db:
                 if action=='finding':return source_research.record_finding(db,data)
                 if action=='synthesize':
-                    return source_research.synthesize_trends(db,studio.field(data,'work',32),
+                    work_id=studio.field(data,'work',32)
+                    ai_fn=(lambda prompt:ask_gemini(gemini_model({},'hafif'),prompt,work=work_id,purpose='Trend Radarı Sentezi')) if (API_KEY and data.get('use_ai') is True) else None
+                    return source_research.synthesize_trends(db,work_id,
                         room=data.get('room') or 'Tasarı',agent=data.get('agent') or 'Araştırmacı',
-                        limit=min(max(int(data.get('limit',6)),1),12))
+                        limit=min(max(int(data.get('limit',6)),1),12),model_call=ai_fn)
                 if action=='decide':return source_research.decide_pitch(db,data)
             raise ValueError('Geçerli bir trend radarı işlemi seç.')
         if path=='/api/ogrenme-gelisim':
@@ -1356,6 +1428,9 @@ class Handler(BaseHTTPRequestHandler):
                 if action=='create':return cinecode_studio.create_storyboard(db,asset_root(),data)
                 if action=='update_scenes':return cinecode_studio.update_scenes(db,asset_root(),data)
                 if action=='approve_style_frames':return cinecode_studio.approve_style_frames(db,data)
+                if action=='player_spec':
+                    return cinecode_studio.storyboard_player_spec(
+                        db,asset_root(),studio.field(data,'work',32),studio.field(data,'storyboard',32))
                 if action=='preview_html':
                     return cinecode_studio.build_film_html(db,asset_root(),studio.field(data,'work',32),
                         studio.field(data,'storyboard',32),room=data.get('room') or 'Kurgu',agent=data.get('agent') or 'Video Kurgucusu')
@@ -1363,6 +1438,10 @@ class Handler(BaseHTTPRequestHandler):
                     return cinecode_studio.render_mp4(db,asset_root(),studio.field(data,'work',32),
                         studio.field(data,'storyboard',32),room=data.get('room') or 'Kurgu',agent=data.get('agent') or 'Video Kurgucusu')
                 if action=='jury_review':return cinecode_studio.record_jury_review(db,data)
+                if action=='ai_jury':
+                    work_id=studio.field(data,'work',32)
+                    ai_fn=(lambda prompt:ask_gemini(gemini_model({},'hafif'),prompt,work=work_id,purpose='6 Soruluk Görsel Jüri')) if (API_KEY and data.get('use_ai') is True) else None
+                    return cinecode_studio.auto_ai_jury_review(db,asset_root(),data,model_call=ai_fn)
                 if action=='select_jury_fixes':return cinecode_studio.select_jury_fixes(db,data)
             raise ValueError('Geçerli bir Cinecode 2.5D işlemi seç.')
         if path=='/api/youtube-ek-islem':
@@ -1385,7 +1464,10 @@ class Handler(BaseHTTPRequestHandler):
                 if action=='series_insights':return growth_studio.series_insights(db,asset_root(),studio.field(data,'series',32))
                 if action=='record_metrics':return growth_studio.record_platform_metrics(db,asset_root(),data)
                 if action=='record_comment':return growth_studio.record_comment(db,data)
-                if action=='draft_reply':return growth_studio.draft_comment_reply(db,data)
+                if action=='draft_reply':
+                    work_id=studio.field(data,'work',32,False)
+                    ai_fn=(lambda prompt:ask_gemini(gemini_model({},'hafif'),prompt,work=work_id,purpose='Topluluk Yorum Taslağı')) if (API_KEY and data.get('use_ai') is True) else None
+                    return growth_studio.draft_comment_reply(db,data,model_call=ai_fn)
                 if action=='decide_reply':return growth_studio.decide_comment_reply(db,data)
                 if action=='preview_ad':return growth_studio.preview_ad_proposal(db,asset_root(),data,TOKEN)
                 if action=='approve_ad':return growth_studio.approve_ad_proposal(db,asset_root(),data,TOKEN)
@@ -1523,19 +1605,35 @@ class Handler(BaseHTTPRequestHandler):
             return {'code': code, 'lan': PHONE_LAN_URL, 'remote': PHONE_REMOTE_URL}
         if path == '/api/gemini-oturum':
             key = studio.field(data, 'key', 250, False)
+            remember = bool(key) and data.get('remember') is True
             with GEMINI_CATALOG_LOCK:
                 if API_KEY != key:
                     GEMINI_CATALOG = None
                 API_KEY = key
+            if remember:
+                secret_store.put_secret(DB.parent, 'gemini', key)
+                GEMINI_REMEMBERED = True
+            elif not key or data.get('remember') is False:
+                secret_store.delete_secret(DB.parent, 'gemini')
+                GEMINI_REMEMBERED = False
+            if key and data.get('free_tier') is True:
+                with database() as db:
+                    if not model_usage.free_limit_active(db, 'gemini_free'):
+                        orchestra_ops.save_free_limit(db, {
+                            'resource': 'gemini_free',
+                            'label': 'Gemini Ücretsiz Kota (%99 Fren)',
+                            'limit_units': 1500,
+                            'window': 'daily',
+                        })
             WAKE.set()
             if key:
                 try:
                     refresh_gemini_catalog(key)
                 except (RuntimeError, ValueError) as exc:
-                    return {'enabled': True, 'catalog_error': str(exc)}
-            return {'enabled': bool(key)}
+                    return {'enabled': True, 'remembered': GEMINI_REMEMBERED, 'catalog_error': str(exc)}
+            return {'enabled': bool(key), 'remembered': GEMINI_REMEMBERED}
         if path == '/api/gemini-modeller':
-            return {'models': refresh_gemini_catalog(API_KEY), 'priced_models': list(model_usage.RATES)}
+            return {'models': refresh_gemini_catalog(API_KEY), 'priced_models': priced_gemini_models()}
         if path == '/api/x-oturum':
             token = studio.field(data, 'token', 2000, False)
             grant = oauth_grant(data, 'x') if token else None
@@ -2087,6 +2185,15 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         request = urlsplit(self.path)
         path = request.path
+        if path in ('/oauth/callback', '/oauth/mcp'):
+            if self.phone_only or self.client_address[0] not in ('127.0.0.1', '::1'):
+                self.reply(403, {'error': 'OAuth geri dönüşü yalnız ana cihazda kabul edilir.'})
+                return
+            status_code, html_doc = mcp_tools.oauth_callback_html(
+                dict(parse_qsl(request.query, keep_blank_values=True)), data_dir=DB.parent)
+            body_bytes = html_doc if isinstance(html_doc, bytes) else html_doc.encode('utf-8')
+            self.respond(status_code, body_bytes, 'text/html; charset=utf-8')
+            return
         if path == '/api/telefon-teslim-dosya':
             if not self.workspace_access(path):
                 return
@@ -2197,16 +2304,23 @@ class Handler(BaseHTTPRequestHandler):
             active_runs = 0 if phone else db.execute(
                 "SELECT COUNT(*) FROM personal_runs WHERE state IN ('running','queued')"
             ).fetchone()[0]
+            pending_meczup = 0 if phone else (
+                db.execute(
+                    "SELECT COUNT(*) FROM hierarchy_chains WHERE state IN ('awaiting_owner_approval','awaiting_owner')"
+                ).fetchone()[0] if db.execute("SELECT 1 FROM sqlite_master WHERE name='hierarchy_chains'").fetchone() else 0
+            )
         global last_phone_seen
         with phone_presence_lock:
             now = time.monotonic()
             if self.phone_session or self.headers.get('X-Meczup-Device') == 'phone':
                 last_phone_seen = now
             phone_connected = last_phone_seen is not None and now - last_phone_seen < 9
-        self.reply(200, {'tasks': tasks, 'gemini': bool(API_KEY), 'models': MODELS,
+        self.reply(200, {'tasks': tasks, 'gemini': bool(API_KEY), 'geminiRemembered': GEMINI_REMEMBERED,
+                         'models': gemini_model_options(),
                          'phoneConnected': phone_connected, 'pendingPublications': pending_publications,
                          'team_deliveries':teams, 'taskWorks': works,
-                         'activeRoomJobs': active_room_jobs, 'activeRuns': active_runs})
+                         'activeRoomJobs': active_room_jobs, 'activeRuns': active_runs,
+                         'pendingMeczupApprovals': pending_meczup})
 
     def do_POST(self):
         request = urlsplit(self.path)
@@ -2232,9 +2346,20 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 if path == '/api/eser-dosya':
                     result = self.save_asset(dict(parse_qsl(request.query, keep_blank_values=True)))
+                elif path == '/api/cinecode-webm':
+                    q = dict(parse_qsl(request.query, keep_blank_values=True))
+                    size = int(self.headers.get('Content-Length', '0'))
+                    if not 64 <= size <= cinecode_studio.MAX_VIDEO_BYTES:
+                        raise ValueError('WebM video boyutu 64 bayt ile 128 MB arasında olmalı.')
+                    self.connection.settimeout(60)
+                    raw_webm = self.rfile.read(size)
+                    with database() as db:
+                        result = cinecode_studio.save_rendered_webm(
+                            db, asset_root(), studio.field(q, 'work', 32), studio.field(q, 'storyboard', 32),
+                            raw_webm, room=q.get('room') or 'Kurgu', agent=q.get('agent') or 'Video Kurgucusu')
                 else:
                     size = int(self.headers.get('Content-Length', '0'))
-                    limit=1100000 if path in ('/api/bulten-aktar','/api/sahne-recetesi','/api/sanal-broker') else 250000 if path.startswith('/api/kisisel-calisma') else 50000
+                    limit=1100000 if path in ('/api/bulten-aktar','/api/sahne-recetesi','/api/sanal-broker') else 250000 if path in ('/api/hiyerarsi-islem',) or path.startswith('/api/kisisel-calisma') else 50000
                     if not 0 < size <= limit or self.headers.get_content_type() != 'application/json':
                         raise ValueError('Geçersiz istek.')
                     data = json.loads(self.rfile.read(size))
@@ -2496,12 +2621,18 @@ def personal_worker(stop=None):
     stop=stop if stop is not None else threading.Event()
     identity='personal-'+uuid.uuid4().hex
     while not stop.is_set():
-        try:
-            personal_runtime.cycle(database,asset_root(),worker=identity,stop=stop,
-                model_call=lambda model,prompt,work,subject,cap,maximum:ask_gemini(model,prompt,work=work,
-                    subject=subject,purpose='Süreli çalışma taslağı',required_cap=cap,maximum_approved=maximum))
-        except (sqlite3.Error,OSError,ValueError,RuntimeError) as exc:
-            print('Kişisel çalışma döngüsü: '+str(exc)[:400],file=sys.stderr)
+        for _ in range(24):
+            if stop.is_set():
+                break
+            try:
+                step=personal_runtime.cycle(database,asset_root(),worker=identity,stop=stop,
+                    model_call=lambda model,prompt,work,subject,cap,maximum:ask_gemini(model,prompt,work=work,
+                        subject=subject,purpose='Süreli çalışma taslağı',required_cap=cap,maximum_approved=maximum))
+                if not isinstance(step,dict) or step.get('kind')=='idle':
+                    break
+            except (sqlite3.Error,OSError,ValueError,RuntimeError) as exc:
+                print('Kişisel çalışma döngüsü: '+str(exc)[:400],file=sys.stderr)
+                break
         stop.wait(1)
 
 

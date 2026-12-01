@@ -1,8 +1,12 @@
 # Bağımsız geliştirme kayıtları
 
+## GEL-024 · Yaşayan Atölye (0.84-test.1, sürüm kodu 87)
+
+[Yaşayan Atölye mimarisi, kalıcı şifreli kasa, canlı hiyerarşi, 3-katmanlı klasör düzeni ve FFmpeg’siz 2.5D sesli video stüdyosu](GEL-024-yasayan-atolye-084.md). Dal `feature/GEL-024-yasayan-atolye-084`.
+
 ## GEL-023 · Bölümden yayına, tanıtıma ve öğrenmeye
 
-[Eşik yayın döngüsü incelemesi](GEL-023-bolum-yayin-tanitim-denetim-dongusu.md). 22 Kasım 2026 kullanıcı senaryosuyla, 0.82’de eksik kalan oda koordinasyonu, gerçek video denetimi ve yayın/tanıtım bağlantıları kaynakta doğrulandı. Durum inceleme ve geliştirme kapsamı, kodlama bekliyor.
+[Eşik yayın döngüsü incelemesi](GEL-023-bolum-yayin-tanitim-denetim-dongusu.md) · [GEL-023 durum kontrolü](GEL-023-DURUM.md). 0.83 dalında kodlandı ve otomatik testlerden geçti; toplu fiziksel kabul 0.84 ile birleştirildi.
 
 ## GEL-022 · Aktif kişisel toplu geliştirme
 
@@ -80,8 +84,8 @@ Test verisi gerçek eserle karıştırılmaz.
 - [GEL-007 — Görev yönlendirmede oda yetkisi, doğrudan görev yeniden denemesi](GEL-007-gorev-yonlendirme-yeniden-deneme-068.md) — 0.68-test.1 ayrı dal kaynak adayı; CI, Codex, gerçek cihaz ve main birleşmesi bekliyor.
 - [GEL-001 — 0.64 gerçek Eşik ve telefon kabulü](GEL-001-064-gercek-kabul.md) (**P0, henüz açık**).
 - [GEL-002 — 0.65 için kişisel Rehber ve oda önerisi](GEL-002-065-rehber-oda-taslagi.md) (**kodlamaya hazır tasarım, uygulanmadı**).
-- [GEL-006 — Meczup serbest sohbeti, seçili talimat ve oda/ajan hiyerarşisi](GEL-006-serbest-meczup-sohbeti-hiyerarsi-067.md) — 0.67-test.1 ayrı dal/PR #23; gerçek cihaz kabulü açık.
-- [GEL-005 — 11 sayfalık açık iş dökümü / Rehber + Esin Atlası + Gelişim, 0.66 adayı](GEL-005-rehber-esin-karar-066.md) — [eksik işler matrisi](GEL-005-ACIK_ISLER_MATRISI.md), [11 sayfalık kaynak metin](GEL-005-KULLANICI-DOKUMU-2026-11-18.md), ayrı dalda kaynak/test adayı; cihaz/Codex/merge açık.
-- [GEL-004 — Ajan beceri kataloğu ve kontrollü talimat/skill sürümleri](GEL-004-agent-skills.md) (**0.65-test.1 aday dalında kodlandı; imzalı APK ve Codex bağımsız incelemesi bekliyor; ana dalla birleştirilmedi**).
+- [GEL-006 — Meczup serbest sohbeti, seçili talimat ve oda/ajan hiyerarşisi](GEL-006-serbest-meczup-sohbeti-hiyerarsi-067.md) — 0.67-test.1 ayrı dal/PR #23; gerçek cihaz kabulü açık. *(Tarihsel not: ayrı dal denemesi olan [GEL-006-otonom-uretim-motoru.md](GEL-006-otonom-uretim-motoru.md) numara çakışması nedeniyle arşiv niteliğindedir; kanonik 0.67 kaydı `GEL-006-serbest-meczup-sohbeti-hiyerarsi-067.md`, otonom yürütücü ise `GEL-020`/`GEL-024` içindedir.)*
+- [GEL-005 — 11 sayfalık açık iş dökümü / Rehber + Esin Atlası + Gelişim, 0.66 adayı](GEL-005-rehber-esin-karar-066.md) — [eksik işler matrisi](GEL-005-ACIK_ISLER_MATRISI.md), [11 sayfalık kaynak metin](GEL-005-KULLANICI-DOKUMU-2026-11-18.md); *(tarihsel numara çakışması: [GEL-005-gorev-zinciri-guvencesi.md](GEL-005-gorev-zinciri-guvencesi.md) ayrı dal taslağıdır).*
+- [GEL-004 — Ajan beceri kataloğu ve kontrollü talimat/skill sürümleri](GEL-004-agent-skills.md) (**0.65-test.1 aday dalında kodlandı**; *(tarihsel numara çakışması: [GEL-004-sohbet-talimat-derleyici.md](GEL-004-sohbet-talimat-derleyici.md) ayrı dal taslağıdır)*).
 - [GEL-003 — Ticari ilk sohbet ve kullanıcıya özgü Atölye pilotu](GEL-003-ticari-karsilama-pilotu.md) (**ürün keşfi**).
 - Codex'in mevcut sistem ve genel öncelik dosyaları: [Güncel durum](../GUNCEL_DURUM_064.md), [Codex devir](../CODEX_DEVIR.md), [Toplu plan](../TOPLU_GELISTIRME_PLANI.md).

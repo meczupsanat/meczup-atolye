@@ -152,6 +152,19 @@ Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a
   5. `tablet/app/src/main/res/xml/network_security_config.xml` + `AndroidManifest.xml`: Uygulama genelinde açık HTTP kaldırılıp yalnız `127.0.0.1` ve `localhost` ile sınırlandırıldı.
 - **Sınır:** Yalnız kişisel Meczup Atölye; ticari kodlama yok.
 
+## ADR-023 — 2026-11-24 — Yaşayan Hiyerarşik Atölye (`Ben ↔ Meczup ↔ Oda ↔ Ajan`), Üç Katmanlı Klasör Havuzu, Keystore Kasa ve Sesli 2.5D WebM
+- **Durum:** Kabul edilmiş mimari karar; `feature/GEL-024-yasayan-atolye-084` (`0.84-test.1`) dalında uygulanıyor.
+- **Kararı veren:** Kullanıcı (24 Kasım 2026 bütünsel işleyiş tanımı) + uçtan uca denetim bulguları.
+- **Bağlam / sorun:**
+  1. 0.65–0.83 arasında eklenen modüller (`room_files`, `job_chain`, `meczup_plans`, `personal_runtime`, `cinecode_studio`, `orchestra_ops`, `source_research`) birbirinden kopuk formlar hâlinde kaldığı için kullanıcı her adımı elle tetiklemek zorunda kalıyordu.
+  2. Gemini/OpenAI/Anthropic/MCP anahtarları yalnız RAM’de tutulduğundan uygulama kapanınca sıfırlanıyor; Cinecode 2.5D tablette sessiz çalışıyor, Flow kliplerini oynatmıyor ve sesli video dosyası üretmiyordu.
+- **Karar:**
+  1. **Tek Hiyerarşi (`atelier_hierarchy.py`):** İş Meczup’a da verilse doğrudan Odaya/Ajana da verilse Meczup süreci denetler. Ajanlar arası devri Oda, odalar arası devri Meczup yönetir; ara odalarda bürokratik insan formu beklenmez, çıktılar `Ajan → Oda → Meczup → Ben` hattından tek onay paketine gelir; revizyon talebi aynı hattı tersten izler.
+  2. **Üç Katmanlı Klasör Otomasyonu (`room_files.py`):** Tüm kaynaklar Meczup ortak havuzunda tutulur; odalar ortak havuzdan alır (`Odalar/<Oda>/Oda ortak/Kaynaklar`), ajanlar kendi klasörlerini (`Kaynaklar`, `Taslaklar`, `Teslimler`, `Yöntemler`) otomatik düzenler.
+  3. **Şifreli Kalıcı Kasa (`secret_store.py`):** Android Keystore (`AES/GCM/NoPadding`) ve yerel `0o600` şifreli kasa ile model ve platform oturumları yeniden başlatmalarda korunur, yedek arşivlerine girmez.
+  4. **Tablette Tam Sesli 2.5D + Flow Video (`cinecode_studio.py`, `cinecode-player.js`):** WAV sesi + ses zarfıyla (`zarf`) nefes alan amber lamba + sahne içi gerçek Flow MP4/WebM oynatma + `MediaRecorder` ile FFmpeg’siz sesli `.webm` üretimi ve saf Python MP4/WebM/MP3 süre okuma.
+  5. **Sınır:** Yalnız kişisel Meczup Atölye kodlanır; gerçek para harcama, canlı yayın ve dış mesaj gönderimi her zaman açık son kullanıcı onayına tabidir.
+
 ## Yeni karar şablonu
 ```md
 ## ADR-0XX — YYYY-AA-GG — Başlık

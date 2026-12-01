@@ -1220,4 +1220,5 @@ for (const control of document.querySelectorAll('[data-phone-tab]')) {
   control.addEventListener('click', () => setPhoneTab(control.dataset.phoneTab));
 }
 refresh();
-setInterval(refresh, 2000);
+setInterval(() => { if (!document.hidden) refresh(); }, 2000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });

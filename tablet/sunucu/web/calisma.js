@@ -58,12 +58,45 @@ function studioForm(label, submit) {
   return {form, action};
 }
 
+const studioPanelStack = [];
+let studioDialogCleanupBound = false;
+
 function studioSection(title, style = 'wide') {
-  byId('desk-content').querySelector('.studio-panel')?.remove();
+  if (!studioDialogCleanupBound && typeof deskDialog !== 'undefined' && deskDialog) {
+    studioDialogCleanupBound = true;
+    deskDialog.addEventListener('close', () => { studioPanelStack.length = 0; });
+  }
+  for (const railId of ['open-today', 'open-settings']) {
+    const toggle = byId(railId);
+    if (toggle && toggle.getAttribute('aria-expanded') === 'true') toggle.click();
+  }
+  const host = byId('desk-content');
+  const existing = host.querySelector('.studio-panel');
+  if (existing) {
+    const prevTitle = existing.dataset.panelTitle || '';
+    existing.remove();
+    if (prevTitle && prevTitle !== title) {
+      studioPanelStack.push({node: existing, title: prevTitle});
+      if (studioPanelStack.length > 8) studioPanelStack.shift();
+    }
+  }
   const panel = element('section', '', 'panel studio-panel');
   panel.dataset.dialogStyle = style;
+  panel.dataset.panelTitle = title;
+  if (studioPanelStack.length) {
+    const prevEntry = studioPanelStack[studioPanelStack.length - 1];
+    const backBtn = studioButton('← ' + prevEntry.title, () => {
+      const popped = studioPanelStack.pop();
+      if (!popped) return;
+      panel.remove();
+      host.append(popped.node);
+      openDesk(popped.node, popped.title);
+    });
+    backBtn.classList.add('studio-back-btn');
+    panel.append(backBtn);
+  }
   panel.append(element('h2', title));
-  byId('desk-content').append(panel);
+  host.append(panel);
   openDesk(panel, title);
   return panel;
 }
@@ -629,7 +662,7 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     if (brief.length > 4000) { notify('Seçimler 4000 karakter sınırını aşıyor. Bazı parçaları çıkar.', true); return; }
     setTaskTarget('');
     byId('task-work').value = scope.work;
-    byId('title').value = works.find(work => work.id === scope.work).title.slice(0, 90);
+    byId('title').value = (works.find(work => work.id === scope.work)?.title || 'Genel Atölye').slice(0, 90);
     byId('brief').value = brief;
     showComposer(true);
   }));
@@ -647,6 +680,7 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     byId('task-context-preview').hidden = true;
     showComposer(true);
   };
+  const currentWorkObj = () => works.find(work => work.id === scope.work) || null;
   for (const turn of state.turns) {
     const card = element('article', '', 'chat-turn');
     const question = element('p', turn.message, 'chat-question');
@@ -686,10 +720,10 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     actions.append(studioButton('Mesajı / seçili kısmı ekle', () => addInstructionPart(turn.id, 'Sen', turn.message, question)));
     for (const reply of turn.replies) actions.append(studioButton((reply.agent || 'Meczup') + ' yanıtını ekle', () =>
       addInstructionPart(turn.id, reply.agent || 'Meczup', reply.text, reply.sourceNode)));
-    if (room === 'Kurgu' && agent) actions.append(studioButton('Düzeltmeyi kurala dönüştür', () =>
-      showAgentSpecialization(works.find(work => work.id === scope.work), agent, job?.id || '', turn.message)));
-    if (agent) actions.append(studioButton('Yanıttan beceri taslağı çıkar', () =>
-      showAgentSkills(works.find(work => work.id === scope.work), room, agent, job,
+    if (room === 'Kurgu' && agent && currentWorkObj()) actions.append(studioButton('Düzeltmeyi kurala dönüştür', () =>
+      showAgentSpecialization(currentWorkObj(), agent, job?.id || '', turn.message)));
+    if (agent && currentWorkObj()) actions.append(studioButton('Yanıttan beceri taslağı çıkar', () =>
+      showAgentSkills(currentWorkObj(), room, agent, job,
         turn.replies.map(reply => reply.text).join('\n\n'))));
     actions.append(studioButton('Kararı kaydet', () => {
       settings.open = true;
@@ -712,10 +746,10 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
         showComposer(true);
       }));
     if (room === 'social' || room === 'marketing') actions.append(studioButton('Yayın taslağına al', () => showPublication({
-      work:scope.work, title:works.find(work => work.id === scope.work).title, body:turn.replies.map(reply => reply.text).join('\n').slice(0, 4000)
+      work:scope.work, title:currentWorkObj()?.title || 'Genel Atölye', body:turn.replies.map(reply => reply.text).join('\n').slice(0, 4000)
     })));
     if (room === 'marketing') actions.append(studioButton('Kampanya taslağına al', () => showCampaigns({
-      work:scope.work, title:works.find(work => work.id === scope.work).title,
+      work:scope.work, title:currentWorkObj()?.title || 'Genel Atölye',
       goal:turn.message.slice(0,700), plan:turn.replies.map(reply => reply.text).join('\n').slice(0,3000)
     })));
     actions.append(studioButton('Yanıtı ajan klasörüne kaydet', async () => {
@@ -731,17 +765,17 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
       actions.replaceChildren(save.form);
       name.focus();
     }));
-    actions.append(studioButton('Üretim teklifine al', () => showProduction(works.find(work => work.id === scope.work), {
+    if (currentWorkObj()) actions.append(studioButton('Üretim teklifine al', () => showProduction(currentWorkObj(), {
       room, agent, brief:turn.replies.map(reply => reply.text).join('\n').slice(0,3000)
     })));
-    if (job) actions.append(studioButton('Yanıtı teslim için düzenle', () => {
+    if (job && currentWorkObj()) actions.append(studioButton('Yanıtı teslim için düzenle', () => {
       const note = studioControl('textarea', {required:true, maxLength:3000, rows:4,
         value:turn.replies.map(reply => reply.text).join('\n\n').slice(0, 3000)});
       const draft = studioForm('Bu metni onaya sun', async () => {
         await api('/api/ekip-teslim', {job:job.id, version:job.versions[0]?.version || 0,
           action:'deliver', note:note.value, asset:'',
           ...(turn.contexts?.some(item => item.job === job.id) ? {context_kind:'conversation',context_owner:turn.id} : {})});
-        await showCompany(works.find(work => work.id === scope.work), assets);
+        await showCompany(currentWorkObj(), assets);
       });
       draft.form.append(studioField('Teslim metni', note), draft.action);
       actions.replaceChildren(draft.form);
@@ -784,7 +818,7 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   }
   const agentsBar = element('div', '', 'room-agents-bar');
   if (!agent && data.rooms[room]?.length) {
-    agentsBar.append(element('span', 'Odadaki ajanlar (ilgililer birlikte yanıtlar):', 'room-agents-label'));
+    agentsBar.append(element('span', 'Odadaki ajanlar (ilgililer birlikte yanıtlar · Meczup denetiminde):', 'room-agents-label'));
     for (const member of data.rooms[room]) {
       const chip = studioButton('@' + member, () => {
         const prefix = '@' + member + ' ';
@@ -803,10 +837,10 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
 
   const context = element('details', '', 'chat-context');
   context.append(element('summary', 'Gemini’ye eklenecek bağlam'));
-  const memoryCheck = studioControl('input', {type:'checkbox'});
-  const historyCheck = studioControl('input', {type:'checkbox'});
-  const personalCheck = studioControl('input', {type:'checkbox'});
-  personalCheck.checked = chatDrafts.get(draftKey)?.include_personal_context === true;
+  const memoryCheck = studioControl('input', {type:'checkbox', checked:chatDrafts.get(draftKey)?.include_memory ?? true});
+  const historyCheck = studioControl('input', {type:'checkbox', checked:chatDrafts.get(draftKey)?.include_history ?? true});
+  const personalCheck = studioControl('input', {type:'checkbox', checked:chatDrafts.get(draftKey)?.include_personal_context ?? true});
+  const previewBeforeSend = studioControl('input', {type:'checkbox', checked:chatDrafts.get(draftKey)?.previewBeforeSend ?? false});
   const checkboxLabel = (text, control) => {
     const label = element('label', '', 'chat-checkbox');
     label.append(control, document.createTextNode(text));
@@ -814,7 +848,8 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   };
   context.append(checkboxLabel('Hafıza kayıtlarını ve ajan yöntemini ekle', memoryCheck),
     checkboxLabel('Son sohbet mesajlarını ekle', historyCheck),
-    checkboxLabel('Meczup’un onaylı kişisel çalışma ilkelerini ekle (Gemini’ye gönderilebilir)', personalCheck));
+    checkboxLabel('Meczup’un onaylı kişisel çalışma ilkelerini ekle', personalCheck),
+    checkboxLabel('Göndermeden önce bağlamı ayrı önizle', previewBeforeSend));
   const skillChecks = [];
   for (const skill of skillCatalog.skills.filter(item => item.enabled)) {
     const check = studioControl('input',{type:'checkbox',value:skill.id});
@@ -850,7 +885,8 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     excluded_memory:mode.value === 'gemini' ? excludedMemory : []});
   const rememberDraft = () => chatDrafts.set(draftKey, {message:message.value, mode:mode.value,
     model:model.value, skill_ids:chosenSkills(),
-    include_personal_context:personalCheck.checked});
+    include_memory:memoryCheck.checked, include_history:historyCheck.checked,
+    include_personal_context:personalCheck.checked, previewBeforeSend:previewBeforeSend.checked});
   let reviewVersion = 0;
   let excludedMemory = [];
   const clearReview = () => {
@@ -890,6 +926,9 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     const version = ++reviewVersion;
     const review = await api('/api/sohbet-onizle', payload);
     if (version !== reviewVersion || !panel.isConnected || panel.hidden) return;
+    if (!previewBeforeSend.checked) {
+      return post(payload, {approval:review.approval, request_id:review.request_id});
+    }
     const parts = ['1 mesaj'];
     if (review.memory_count) parts.push(review.memory_count + ' hafıza kaydı');
     if (review.history_count) parts.push(review.history_count + ' sohbet turu');
@@ -1270,17 +1309,34 @@ async function showPublication(draft = {}, selectedId = '', connections = false)
     const settings = element('details');
     settings.append(element('summary', 'Model ve platform bağlantıları'));
     settings.open = connections || Boolean(status.x || status.youtube || Object.keys(status.social || {}).length);
-    const key = studioControl('input', {type:'password', autocomplete:'off', maxLength:250});
-    const gemini = studioForm('Gemini anahtarını oturumda kullan', async () => {
-      const result = await api('/api/gemini-oturum', {key:key.value});
+    const key = studioControl('input', {type:'password', autocomplete:'off', maxLength:250, placeholder:'AIza…'});
+    const rememberGemini = studioControl('input', {type:'checkbox', checked:true});
+    const freeTierGemini = studioControl('input', {type:'checkbox', checked:true});
+    const gemini = studioForm('Gemini anahtarını kaydet ve etkinleştir', async () => {
+      const result = await api('/api/gemini-oturum', {
+        key:key.value, remember:rememberGemini.checked, free_tier:freeTierGemini.checked
+      });
       key.value = '';
       await showPublication(draft, '', connections);
-      notify(result.catalog_error || 'Gemini oturumu güncellendi.', Boolean(result.catalog_error));
+      if (chatWorkspace.has('meczup')) showMeczupChat('', true, false).catch(() => {});
+      notify(result.catalog_error || (result.remembered ? 'Gemini anahtarı şifreli kasaya kaydedildi ve etkinleştirildi.' : 'Gemini oturumu güncellendi.'), Boolean(result.catalog_error));
     });
-    gemini.form.append(studioField('Gemini API anahtarı', key), gemini.action);
+    gemini.form.append(
+      studioField('Gemini API anahtarı', key),
+      studioField('Bu cihazda şifreli hatırla (Android Keystore / Yerel Kasa — uygulama kapanınca silinmez)', rememberGemini),
+      studioField('Ücretsiz kota %99 güvenlik frenini etkinleştir (manuel USD bütçesi gerektirmez)', freeTierGemini),
+      gemini.action
+    );
+    if (workData.gemini) {
+      gemini.form.append(studioButton('Kayıtlı Gemini anahtarını kaldır', async () => {
+        await api('/api/gemini-oturum', {key:'', remember:false});
+        await showPublication(draft, '', connections);
+        notify('Gemini anahtarı cihaz kasasından ve oturumdan kaldırıldı.');
+      }));
+    }
     const userToken = studioControl('input', {type:'password', autocomplete:'off', maxLength:2000});
     const xRenewal = oauthRefreshFields();
-    const rememberX = studioControl('input', {type:'checkbox'});
+    const rememberX = studioControl('input', {type:'checkbox', checked:true});
     const x = studioForm('X hesabını doğrula', async () => {
       await api('/api/x-oturum', {token:userToken.value, ...xRenewal.values(), remember:rememberX.checked});
       userToken.value = '';
@@ -1288,13 +1344,13 @@ async function showPublication(draft = {}, selectedId = '', connections = false)
       await showPublication(draft, '', connections);
     });
     x.form.append(studioField('X OAuth kullanıcı erişim belirteci', userToken), xRenewal.panel,
-      studioField('X bağlantısını bu cihazda hatırla (Linux / Termux)', rememberX), x.action);
+      studioField('X bağlantısını bu cihazda şifreli hatırla', rememberX), x.action);
     if (status.x) x.form.append(studioButton('X bağlantısını kaldır', async () => {
       await api('/api/x-oturum', {token:''});
       await showPublication(draft, '', connections);
     }));
-    settings.append(element('p', 'Hatırlamayı seçtiğin platform bağlantıları bu cihazda saklanır. Gemini anahtarı bu oturumda geçerlidir.'),
-      element('p', status.x ? 'X · ' + status.x.label : 'X · Bağlı hesap yok'),
+    settings.append(element('p', 'Şifreli hatırlamayı seçtiğin Gemini ve platform anahtarları Android Keystore / yerel AES-256-GCM kasada saklanır; ZIP yedeklerine asla dahil edilmez.'),
+      element('p', (workData.gemini ? 'Gemini · Aktif' : 'Gemini · Anahtar bekliyor') + ' · ' + (status.x ? 'X · ' + status.x.label : 'X · Bağlı hesap yok')),
       gemini.form, x.form, youtubeTestControls(status, workData.works, () => showPublication(draft, '', connections)),
       ...Object.keys(socialModes).map(mode => socialConnection(mode, status.social?.[mode], () => showPublication(draft, '', connections))));
 
@@ -2708,7 +2764,7 @@ async function autonomousGoalPanel(work, refresh) {
         if (next.kind === 'ready_to_complete') {
           const finish = studioForm('Hedefi tamamla', async () => {
             await api('/api/otonom-hedef', {work:work.id,id:item.id,action:'complete',
-              evidence:finishProof.value.split('\\n').map(line => line.trim()).filter(Boolean)});
+              evidence:finishProof.value.split('\n').map(line => line.trim()).filter(Boolean)});
             await refresh();
           });
           const finishProof = studioControl('textarea', {required:true, rows:3, maxLength:4000,

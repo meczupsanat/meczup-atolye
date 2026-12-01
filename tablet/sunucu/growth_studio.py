@@ -309,13 +309,33 @@ def record_comment(db, data):
     return dict(db.execute('SELECT * FROM community_comments WHERE id=?', (identity,)).fetchone())
 
 
-def draft_comment_reply(db, data):
+def draft_comment_reply(db, data, *, model_call=None):
     work = studio.field(data, 'work', 32)
+    w = studio.work_row(db, work)
     cid = studio.field(data, 'id', 32)
     row = db.execute('SELECT * FROM community_comments WHERE id=? AND work=?', (cid, work)).fetchone()
     if not row:
         raise ValueError('Bu eserin yorum kaydı bulunamadı.')
-    reply = studio.field(data, 'draft_reply', 1000)
+    reply = studio.field(data, 'draft_reply', 1000, False)
+    if not reply.strip():
+        if callable(model_call):
+            try:
+                prompt = (
+                    f"Meczup Sanat '{w['title']}' eseri için {row['platform']} platformunda "
+                    f"'{row['author']}' tarafından yazılan şu izleyici yorumuna ({row['language']} dilinde), "
+                    "samimi, abartısız, edebi ağırlığı koruyan kısa bir yanıt taslağı yaz (yalnız yanıt metni):\n\n"
+                    + row['body']
+                )
+                generated = str(model_call(prompt) or '').strip()
+                if generated:
+                    reply = generated[:950]
+            except Exception:
+                pass
+        if not reply.strip():
+            lang = (row['language'] or 'tr').lower()
+            reply = (f"Thank you for listening closely to '{w['title']}' and sharing your reflection."
+                     if lang.startswith('en')
+                     else f"'{w['title']}'in sesine ve hikâyesine kulak verip düşüncenizi paylaştığınız için teşekkür ederiz.")
     db.execute("UPDATE community_comments SET draft_reply=?,state='draft_ready',updated=? WHERE id=?",
                (reply, studio.stamp(), cid))
     return dict(db.execute('SELECT * FROM community_comments WHERE id=?', (cid,)).fetchone())

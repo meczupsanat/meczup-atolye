@@ -46,6 +46,12 @@ def recover_assignment(db, job):
             'Önceki sürümün görev kaydından alınan atama.')
 
 
+def revise_dispatch(db, job, *, room, agent, note=""):
+    _record(db, job, "Kullanıcı", "Meczup", "revision", note[:2000])
+    _record(db, job, "Meczup", room, "revision", note[:2000])
+    _record(db, job, room, agent, "revision", note[:2000])
+
+
 def report(db, job, *, room, agent, note, approved=False, version=None):
     if not approved:
         raise ValueError("Explicit approval required before final user report")

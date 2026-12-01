@@ -36,7 +36,7 @@ class AutonomousFrontendSyntaxTest(unittest.TestCase):
         self.assertIn("next.kind === 'ready_to_complete'", source)
         self.assertIn("next.kind === 'verify_approved_delivery'", source)
         self.assertIn("next.kind === 'assign_existing_job'", source)
-        self.assertIn(r"finishProof.value.split('\\n')", source)
+        self.assertIn(r"finishProof.value.split('\n')", source)
         self.assertIn("await autonomousGoalPanel(work, refresh)", source)
         self.assertIn(r"checks.value.split('\n')", source)
 

@@ -1,13 +1,13 @@
-name: 0.83 GEL-023 development validation
+name: Meczup Atölye tam doğrulama
 on:
   push:
-    branches: [feature/GEL-023-global-atolye-083]
+    branches: ["feature/**", "fix/**", "release/**"]
     paths: ["tablet/**", "scripts/**", ".github/workflows/**"]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: global-083-${{ github.ref }}
+  group: verify-atolye-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   validation:
@@ -56,12 +56,12 @@ jobs:
       - name: All real browser scenarios
         working-directory: tablet
         env:
-          MECZUP_082_ARTIFACT_DIR: ${{ github.workspace }}/delivery/browser-083
-        run: python3 test/run_browser.py --logs ../delivery/browser-083
+          MECZUP_082_ARTIFACT_DIR: ${{ github.workspace }}/delivery/browser-evidence
+        run: python3 test/run_browser.py --logs ../delivery/browser-evidence
       - name: Retain synthetic browser logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: global-083-browser-evidence
-          path: delivery/browser-083/
+          name: atolye-browser-evidence
+          path: delivery/browser-evidence/
           retention-days: 7

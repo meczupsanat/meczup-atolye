@@ -55,14 +55,18 @@ def asset(db,root,work,identity,limit=64*1024*1024):
 
 
 def save_file(db,root,work,name,content,room='Kurgu',agent='Video Kurgucusu'):
+    import room_files
     identity=studio.identifier();path=root/identity
     root.mkdir(parents=True,exist_ok=True)
     try:
         with path.open('xb') as stream:stream.write(content);stream.flush();os.fsync(stream.fileno())
         durable_files.sync_parent(path)
         db.execute('INSERT INTO assets VALUES (?,?,?,?,?,?)',(identity,work,name,len(content),None,studio.stamp()))
+        room_files.stage_pool_asset(db,root,work,identity,name)
         allowed=json.loads(studio.work_row(db,work)['rooms'])
-        if room in allowed:db.execute('INSERT INTO room_files VALUES (?,?,?,?)',(identity,room,agent,'Taslaklar'))
+        if room in allowed:
+            db.execute('INSERT INTO room_files VALUES (?,?,?,?)',(identity,room,agent,'Taslaklar'))
+            room_files.materialize(root,identity,name,(room,agent,'Taslaklar'))
     except Exception:path.unlink(missing_ok=True);raise
     return {'asset':identity,'name':name,'sha256':hashlib.sha256(content).hexdigest(),'bytes':len(content)}
 

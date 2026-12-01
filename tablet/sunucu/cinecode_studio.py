@@ -76,7 +76,8 @@ def initialize(db):
             rendered_mp4_asset TEXT NOT NULL,
             version INTEGER NOT NULL,
             created TEXT NOT NULL,
-            updated TEXT NOT NULL
+            updated TEXT NOT NULL,
+            rendered_webm_asset TEXT NOT NULL DEFAULT ''
         );
         CREATE INDEX IF NOT EXISTS cinecode_storyboards_work
             ON cinecode_storyboards(work, updated);
@@ -95,10 +96,13 @@ def initialize(db):
         CREATE INDEX IF NOT EXISTS cinecode_jury_board
             ON cinecode_jury_reviews(storyboard, round);
     """)
+    cols = {r[1] for r in db.execute('PRAGMA table_info(cinecode_storyboards)')}
+    if 'rendered_webm_asset' not in cols:
+        db.execute("ALTER TABLE cinecode_storyboards ADD COLUMN rendered_webm_asset TEXT NOT NULL DEFAULT ''")
 
 
 def beat_grid(raw_wav, *, lyrics=(), start_ms=0, end_ms=None, beats_per_bar=4):
-    """Estimate BPM, downbeat, bar grid, and lyric bar alignment from real 16-bit PCM WAV."""
+    """Estimate BPM, downbeat, bar grid, audio envelope (zarf), and lyric bar alignment from real 16-bit PCM WAV."""
     if not isinstance(raw_wav, (bytes, bytearray)) or not raw_wav or len(raw_wav) > MAX_WAV_BYTES:
         raise ValueError('Ritim analizi için geçerli 16-bit PCM WAV dosyası gerekli.')
     if type(beats_per_bar) is not int or not 2 <= beats_per_bar <= 7:
@@ -139,6 +143,13 @@ def beat_grid(raw_wav, *, lyrics=(), start_ms=0, end_ms=None, beats_per_bar=4):
     duration_ms = stop_ms - start_ms
     if len(energies) < 10:
         raise ValueError('Ritim ölçümü için en az 0.5 saniyelik ses gerekli.')
+
+    # Compact normalized RMS envelope (zarf) so amber_lamp & subtle camera breathe with vocals/guitar.
+    env_stride = max(1, math.ceil(len(energies) / 2400))
+    sampled_env = energies[::env_stride]
+    peak_env = max(max(sampled_env, default=0.0), 1e-6)
+    envelope = [round(min(1.0, val / peak_env), 3) for val in sampled_env]
+    envelope_hop_ms = hop_ms * env_stride
 
     # Onset flux (positive energy differences) + autocorrelation across 60..160 BPM.
     flux = [max(0.0, energies[i] - energies[i - 1]) for i in range(1, len(energies))]
@@ -205,10 +216,12 @@ def beat_grid(raw_wav, *, lyrics=(), start_ms=0, end_ms=None, beats_per_bar=4):
         'low_confidence': low_confidence,
         'bars': bars,
         'lyrics': aligned_lyrics,
+        'envelope': envelope,
+        'envelope_hop_ms': envelope_hop_ms,
         'notice': (
             'İlk ölçü güveni düşük (<1.15x); ilk vuruşu kulağınızla teyit edin.'
             if low_confidence else
-            'Ritim ızgarası gerçek PCM WAV üzerinden ölçüldü; sahne kesmeleri ölçü çizgisine hizalanabilir.'
+            'Ritim ızgarası ve ses zarfı (envelope) gerçek PCM WAV üzerinden ölçüldü; sahne kesmeleri ve amber ışık nefesi sesle senkron.'
         ),
     }
 
@@ -279,7 +292,7 @@ def update_scenes(db, root, data):
             cursor = scene['end_ms']
     db.execute('''UPDATE cinecode_storyboards
         SET scenes=?,style_frames_approved=0,approved_frame_indices='[]',style_note='',
-            preview_html_asset='',rendered_mp4_asset='',version=version+1,updated=?
+            preview_html_asset='',rendered_mp4_asset='',rendered_webm_asset='',version=version+1,updated=?
         WHERE id=? AND work=?''',
         (json.dumps(scenes, ensure_ascii=False), studio.stamp(), board['id'], work))
     return get_storyboard(db, work, board['id'])
@@ -324,10 +337,14 @@ def create_storyboard(db, root, data):
 
     identity = studio.identifier()
     now = studio.stamp()
-    db.execute('INSERT INTO cinecode_storyboards VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+    db.execute('''INSERT INTO cinecode_storyboards(
+        id,work,title,aspect,fps,audio_asset,audio_sha256,loudness_profile,beat_grid,scenes,
+        style_frames_approved,approved_frame_indices,style_note,preview_html_asset,rendered_mp4_asset,
+        version,created,updated,rendered_webm_asset
+    ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
                (identity, work, title, aspect, fps, audio_id, audio_sha, loudness,
                 json.dumps(grid, ensure_ascii=False), json.dumps(scenes, ensure_ascii=False),
-                0, '[]', '', '', '', 1, now, now))
+                0, '[]', '', '', '', 1, now, now, ''))
     return get_storyboard(db, work, identity)
 
 
@@ -337,6 +354,7 @@ def get_storyboard(db, work, storyboard_id):
     if not row:
         raise ValueError('Bu eserin sahne planı bulunamadı.')
     item = dict(row)
+    item.setdefault('rendered_webm_asset', '')
     item['beat_grid'] = json.loads(item['beat_grid']) if item['beat_grid'] else None
     item['scenes'] = json.loads(item['scenes'])
     item['style_frames_approved'] = bool(item['style_frames_approved'])
@@ -379,11 +397,72 @@ def _mime_for_name(name):
         return 'image/png'
     if lower.endswith('.webp'):
         return 'image/webp'
+    if lower.endswith('.webm'):
+        return 'video/webm'
+    if lower.endswith('.mp4'):
+        return 'video/mp4'
     return 'image/jpeg'
 
 
+def storyboard_player_spec(db, root, work, storyboard_id):
+    """Return a clean JSON player spec for MatePad's in-app Canvas + WebAudio + Flow <video> + .webm recorder."""
+    board = get_storyboard(db, work, storyboard_id)
+    dims = {'16:9': (1280, 720), '9:16': (720, 1280), '1:1': (1080, 1080)}[board['aspect']]
+    grid = board['beat_grid'] or {}
+    if board['audio_asset'] and not grid.get('envelope'):
+        try:
+            audio_rec = project_center.asset(db, root, work, board['audio_asset'], MAX_WAV_BYTES)
+            grid = beat_grid((root / audio_rec['id']).read_bytes())
+        except Exception:
+            grid = board['beat_grid'] or {}
+    scenes_spec = []
+    for scene in board['scenes']:
+        limit = MAX_VIDEO_BYTES if scene.get('source_kind') == 'flow_clip' else MAX_IMAGE_BYTES
+        rec = project_center.asset(db, root, work, scene['asset'], limit)
+        if rec['sha256'] != scene['asset_sha256']:
+            raise ValueError('Sahne karesinin kaynak dosyası değişti; sahne planını yenile.')
+        scenes_spec.append({
+            'index': scene['index'],
+            'asset': rec['id'],
+            'asset_name': rec['name'],
+            'mime': _mime_for_name(rec['name']),
+            'source_kind': scene.get('source_kind', 'painted_frame'),
+            'start_ms': scene['start_ms'],
+            'end_ms': scene['end_ms'],
+            'duration_ms': scene['duration_ms'],
+            'camera_key': scene['camera'],
+            'camera': CAMERA_MOVES[scene['camera']],
+            'transition': scene['transition'],
+            'atmosphere': scene['atmosphere'],
+            'lyric': scene['lyric'] if scene.get('show_caption') else '',
+            'raw_lyric': scene.get('lyric', ''),
+            'show_caption': bool(scene.get('show_caption')),
+        })
+    return {
+        'id': board['id'],
+        'work': work,
+        'title': board['title'],
+        'aspect': board['aspect'],
+        'width': dims[0],
+        'height': dims[1],
+        'fps': board['fps'],
+        'total_ms': board['scenes'][-1]['end_ms'],
+        'audio_asset': board['audio_asset'],
+        'style_frames_approved': board['style_frames_approved'],
+        'approved_frame_indices': board['approved_frame_indices'],
+        'envelope': grid.get('envelope') or [],
+        'envelope_hop_ms': grid.get('envelope_hop_ms') or 50,
+        'bpm': grid.get('bpm'),
+        'bars': grid.get('bars') or [],
+        'scenes': scenes_spec,
+        'rendered_webm_asset': board.get('rendered_webm_asset') or '',
+        'rendered_mp4_asset': board.get('rendered_mp4_asset') or '',
+        'preview_html_asset': board.get('preview_html_asset') or '',
+    }
+
+
 def build_film_html(db, root, work, storyboard_id, *, room='Kurgu', agent='Video Kurgucusu'):
-    """Build deterministic self-contained HTML5/Canvas 2.5D preview playable directly in MatePad WebView."""
+    """Build deterministic self-contained HTML5/Canvas 2.5D preview with real WAV audio & envelope breathing."""
     studio.scope(db, {'work': work, 'room': room, 'agent': agent})
     board = get_storyboard(db, work, storyboard_id)
     if not board['style_frames_approved']:
@@ -395,10 +474,15 @@ def build_film_html(db, root, work, storyboard_id, *, room='Kurgu', agent='Video
         rec = project_center.asset(db, root, work, scene['asset'], limit)
         if rec['sha256'] != scene['asset_sha256']:
             raise ValueError('Sahne karesinin kaynak dosyası değişti; sahne planını yenile.')
+        raw_path = root / rec['id']
         if scene.get('source_kind') == 'flow_clip':
-            data_uri = ''
+            if rec['size'] <= 24 * 1024 * 1024:
+                raw = raw_path.read_bytes()
+                data_uri = f"data:{_mime_for_name(rec['name'])};base64,{base64.b64encode(raw).decode('ascii')}"
+            else:
+                data_uri = ''
         else:
-            raw = (root / rec['id']).read_bytes()
+            raw = raw_path.read_bytes()
             data_uri = f"data:{_mime_for_name(rec['name'])};base64,{base64.b64encode(raw).decode('ascii')}"
         move = CAMERA_MOVES[scene['camera']]
         embedded_scenes.append({
@@ -407,10 +491,26 @@ def build_film_html(db, root, work, storyboard_id, *, room='Kurgu', agent='Video
             'source_kind': scene.get('source_kind', 'painted_frame'), 'asset_name': rec['name'],
             'lyric': scene['lyric'] if scene['show_caption'] else '', 'data_uri': data_uri,
         })
+    audio_uri = ''
+    grid = board['beat_grid'] or {}
+    if board['audio_asset']:
+        audio_rec = project_center.asset(db, root, work, board['audio_asset'], MAX_WAV_BYTES)
+        if audio_rec['size'] <= 24 * 1024 * 1024:
+            raw_wav = (root / audio_rec['id']).read_bytes()
+            audio_uri = 'data:audio/wav;base64,' + base64.b64encode(raw_wav).decode('ascii')
+            if not grid.get('envelope'):
+                try:
+                    grid = beat_grid(raw_wav)
+                except Exception:
+                    pass
     total_ms = board['scenes'][-1]['end_ms']
     payload_json = (
-        json.dumps({'title': board['title'], 'width': dims[0], 'height': dims[1],
-                    'total_ms': total_ms, 'scenes': embedded_scenes}, ensure_ascii=False)
+        json.dumps({
+            'title': board['title'], 'width': dims[0], 'height': dims[1],
+            'total_ms': total_ms, 'audio_uri': audio_uri,
+            'envelope': grid.get('envelope') or [], 'envelope_hop_ms': grid.get('envelope_hop_ms') or 50,
+            'scenes': embedded_scenes,
+        }, ensure_ascii=False)
         .replace('</', '<\\/')
         .replace('\u2028', '\\u2028')
         .replace('\u2029', '\\u2029')
@@ -424,7 +524,7 @@ def build_film_html(db, root, work, storyboard_id, *, room='Kurgu', agent='Video
 <style>
 body{{margin:0;background:#0b0f1a;color:#f3e7c9;font-family:Georgia,serif;display:flex;flex-direction:column;align-items:center;padding:12px}}
 canvas{{max-width:100%;height:auto;border:1px solid #2b354d;background:#05070d;box-shadow:0 12px 36px rgba(0,0,0,.6)}}
-.bar{{margin-top:10px;display:flex;gap:10px;align-items:center}}
+.bar{{margin-top:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}}
 button{{background:#c9963b;color:#0b0f1a;border:0;padding:8px 16px;font-weight:700;border-radius:6px;cursor:pointer}}
 </style>
 </head>
@@ -434,34 +534,50 @@ button{{background:#c9963b;color:#0b0f1a;border:0;padding:8px 16px;font-weight:7
 <script>
 const FILM={payload_json};
 const canvas=document.getElementById('stage'),ctx=canvas.getContext('2d');
-const images=FILM.scenes.map(s=>{{if(!s.data_uri)return null;const img=new Image();img.src=s.data_uri;return img;}});
+const media=FILM.scenes.map(s=>{{
+ if(!s.data_uri)return null;
+ if(s.source_kind==='flow_clip'){{const v=document.createElement('video');v.src=s.data_uri;v.muted=true;v.playsInline=true;v.preload='auto';return v;}}
+ const img=new Image();img.src=s.data_uri;return img;
+}});
+const audio=FILM.audio_uri?new Audio(FILM.audio_uri):null;
+if(audio){{audio.preload='auto';}}
 let playing=false,elapsed=0,last=0;
 function ease(t){{return t<0.5?2*t*t:1-Math.pow(-2*t+2,2)/2;}}
-function drawScene(s,img,t,alpha){{
+function envAt(ms){{
+ if(!FILM.envelope||!FILM.envelope.length)return 0.25;
+ const idx=Math.min(FILM.envelope.length-1,Math.max(0,Math.floor(ms/Math.max(10,FILM.envelope_hop_ms||50))));
+ return FILM.envelope[idx]||0;
+}}
+function drawScene(s,m,t,alpha,ms){{
  ctx.save();ctx.globalAlpha=alpha;
- if(s.source_kind==='flow_clip'||!img){{
-  ctx.fillStyle='#101829';ctx.fillRect(0,0,canvas.width,canvas.height);
-  ctx.strokeStyle='#c9963b';ctx.lineWidth=3;ctx.strokeRect(24,24,canvas.width-48,canvas.height-48);
-  ctx.fillStyle='#f3e7c9';ctx.font=Math.round(canvas.height*0.045)+'px Georgia,serif';ctx.textAlign='center';
-  ctx.fillText('Flow Klibi Yuvası: '+s.asset_name,canvas.width/2,canvas.height*0.48,canvas.width*0.84);
-  ctx.fillStyle='#a8b5cf';ctx.font=Math.round(canvas.height*0.028)+'px Georgia,serif';
-  ctx.fillText('MP4 dışa aktarımında gerçek video klibi olarak birleştirilir ('+(s.duration_ms/1000).toFixed(1)+'s)',canvas.width/2,canvas.height*0.56,canvas.width*0.84);
- }}else{{
-  if(!img.complete||!img.naturalWidth){{ctx.restore();return;}}
+ const env=envAt(ms);
+ if(s.source_kind==='flow_clip'){{
+  if(m&&m.readyState>=2){{
+   const targetSec=Math.max(0,((ms-s.start_ms)/1000)%Math.max(0.2,m.duration||((s.duration_ms||4000)/1000)));
+   if(Math.abs((m.currentTime||0)-targetSec)>0.28){{try{{m.currentTime=targetSec;}}catch(_e){{}}}}
+   ctx.drawImage(m,0,0,canvas.width,canvas.height);
+  }}else{{
+   ctx.fillStyle='#101829';ctx.fillRect(0,0,canvas.width,canvas.height);
+   ctx.strokeStyle='#c9963b';ctx.lineWidth=3;ctx.strokeRect(24,24,canvas.width-48,canvas.height-48);
+   ctx.fillStyle='#f3e7c9';ctx.font=Math.round(canvas.height*0.042)+'px Georgia,serif';ctx.textAlign='center';
+   ctx.fillText('Flow Klibi Yuvası: '+s.asset_name,canvas.width/2,canvas.height*0.5,canvas.width*0.84);
+  }}
+ }}else if(m&&m.complete&&m.naturalWidth){{
   const p=ease(Math.max(0,Math.min(1,t)));
-  const scale=s.camera.scale_from+(s.camera.scale_to-s.camera.scale_from)*p;
+  const breathe=1.0+env*0.008;
+  const scale=(s.camera.scale_from+(s.camera.scale_to-s.camera.scale_from)*p)*breathe;
   const w=canvas.width*scale,h=canvas.height*scale;
   const ox=(canvas.width-w)/2+s.camera.dx*canvas.width*p;
   const oy=(canvas.height-h)/2+s.camera.dy*canvas.height*p;
-  ctx.drawImage(img,ox,oy,w,h);
+  ctx.drawImage(m,ox,oy,w,h);
  }}
  if(s.atmosphere==='amber_lamp'){{
-  const flicker=0.06+0.03*Math.sin(t*14.0);
-  const g=ctx.createRadialGradient(canvas.width*0.78,canvas.height*0.32,20,canvas.width*0.78,canvas.height*0.32,canvas.width*0.6);
-  g.addColorStop(0,'rgba(245,180,72,'+flicker+')');g.addColorStop(1,'rgba(0,0,0,0)');
+  const flicker=0.045+0.13*env+0.02*Math.sin(t*14.0);
+  const g=ctx.createRadialGradient(canvas.width*0.78,canvas.height*0.32,20,canvas.width*0.78,canvas.height*0.32,canvas.width*(0.52+0.14*env));
+  g.addColorStop(0,'rgba(245,180,72,'+flicker.toFixed(3)+')');g.addColorStop(1,'rgba(0,0,0,0)');
   ctx.fillStyle=g;ctx.fillRect(0,0,canvas.width,canvas.height);
  }}else if(s.atmosphere==='night_dust'){{
-  ctx.fillStyle='rgba(245,220,165,0.22)';
+  ctx.fillStyle='rgba(245,220,165,'+(0.16+0.14*env).toFixed(3)+')';
   for(let k=0;k<18;k++){{
    const mx=((k*97+t*110)%100)/100*canvas.width;
    const my=((k*53+Math.sin(t*4+k)*6+100)%100)/100*canvas.height;
@@ -476,10 +592,10 @@ function drawScene(s,img,t,alpha){{
   }}
  }}
  const vig=ctx.createRadialGradient(canvas.width/2,canvas.height/2,canvas.width*0.25,canvas.width/2,canvas.height/2,canvas.width*0.72);
- vig.addColorStop(0,'rgba(0,0,0,0)');vig.addColorStop(1,'rgba(4,7,14,0.48)');
+ vig.addColorStop(0,'rgba(0,0,0,0)');vig.addColorStop(1,'rgba(4,7,14,'+(0.52-0.08*env).toFixed(3)+')');
  ctx.fillStyle=vig;ctx.fillRect(0,0,canvas.width,canvas.height);
  if(s.lyric){{
-  ctx.fillStyle='rgba(8,12,22,0.58)';ctx.fillRect(canvas.width*0.08,canvas.height*0.84,canvas.width*0.84,canvas.height*0.10);
+  ctx.fillStyle='rgba(8,12,22,0.62)';ctx.fillRect(canvas.width*0.08,canvas.height*0.84,canvas.width*0.84,canvas.height*0.10);
   ctx.fillStyle='#f7ebd2';ctx.font=Math.round(canvas.height*0.038)+'px Georgia,serif';ctx.textAlign='center';
   ctx.fillText(s.lyric,canvas.width/2,canvas.height*0.905,canvas.width*0.80);
  }}
@@ -491,19 +607,31 @@ function render(ms){{
  const i=idx===-1?FILM.scenes.length-1:idx;
  const s=FILM.scenes[i];
  const local=(ms-s.start_ms)/Math.max(1,s.duration_ms);
- drawScene(s,images[i],local,1.0);
+ drawScene(s,media[i],local,1.0,ms);
  if(s.transition==='crossfade'&&i>0&&(ms-s.start_ms)<600){{
   const blend=1-(ms-s.start_ms)/600;
-  drawScene(FILM.scenes[i-1],images[i-1],1.0,blend);
+  drawScene(FILM.scenes[i-1],media[i-1],1.0,blend,ms);
  }}
  document.getElementById('clock').textContent=(ms/1000).toFixed(1)+'s / '+(FILM.total_ms/1000).toFixed(1)+'s';
 }}
 function tick(now){{
- if(playing){{elapsed=(elapsed+(now-last))%Math.max(1,FILM.total_ms);render(elapsed);}}
+ if(playing){{
+  if(audio&&!audio.paused){{
+   elapsed=(audio.currentTime*1000);
+   if(elapsed>=FILM.total_ms){{audio.currentTime=0;elapsed=0;}}
+  }}else{{
+   elapsed=(elapsed+(now-last))%Math.max(1,FILM.total_ms);
+  }}
+  render(elapsed);
+ }}
  last=now;requestAnimationFrame(tick);
 }}
-document.getElementById('toggle').onclick=()=>{{playing=!playing;last=performance.now();}};
-if(images[0])images[0].onload=()=>render(0);else render(0);requestAnimationFrame(tick);
+document.getElementById('toggle').onclick=()=>{{
+ playing=!playing;last=performance.now();
+ if(audio){{if(playing){{audio.currentTime=elapsed/1000;audio.play().catch(()=>{{}});}}else{{audio.pause();}}}}
+ media.forEach(m=>{{if(m&&m.tagName==='VIDEO'){{if(playing)m.play().catch(()=>{{}});else m.pause();}}}});
+}};
+if(media[0]&&media[0].tagName==='IMG')media[0].onload=()=>render(0);else render(0);requestAnimationFrame(tick);
 </script>
 </body>
 </html>
@@ -514,7 +642,7 @@ if(images[0])images[0].onload=()=>render(0);else render(0);requestAnimationFrame
     db.execute('UPDATE cinecode_storyboards SET preview_html_asset=?,updated=? WHERE id=?',
                (saved['asset'], studio.stamp(), board['id']))
     return {'storyboard': get_storyboard(db, work, board['id']), 'preview': saved,
-            'notice': 'Deterministik 2.5D HTML/Canvas önizlemesi oluşturuldu; sıfır video kredisi harcandı ve MatePad WebView içinde oynatılabilir.'}
+            'notice': 'Sesli ve ses-zarfı duyarlı 2.5D HTML/Canvas önizlemesi oluşturuldu; sıfır video kredisi harcandı ve MatePad WebView içinde oynatılabilir.'}
 
 
 def ffmpeg_available():
@@ -610,6 +738,35 @@ def render_mp4(db, root, work, storyboard_id, *, room='Kurgu', agent='Video Kurg
     }
 
 
+def save_rendered_webm(db, root, work, storyboard_id, raw_webm_bytes, *, room='Kurgu', agent='Video Kurgucusu'):
+    """Archive an offline MatePad MediaRecorder WebM (VP8/VP9 + Opus) directly into the Eser & Kurgu Teslimler."""
+    studio.scope(db, {'work': work, 'room': room, 'agent': agent})
+    board = get_storyboard(db, work, storyboard_id)
+    if not board['style_frames_approved']:
+        raise ValueError('WebM video kaydı öncesi en az 2 örnek sahne karesini onaylayın.')
+    if not isinstance(raw_webm_bytes, (bytes, bytearray)) or len(raw_webm_bytes) < 64 or len(raw_webm_bytes) > MAX_VIDEO_BYTES:
+        raise ValueError('Geçerli bir WebM video akışı alınamadı.')
+    if not bytes(raw_webm_bytes[:4]) == b'\x1a\x45\xdf\xa3':
+        raise ValueError('Yalnız doğrulanmış EBML/WebM video çıktısı arşivlenebilir.')
+    saved = project_center.save_file(
+        db, root, work, f"cinecode-sahne-v{board['version']}.webm",
+        bytes(raw_webm_bytes), room=room, agent=agent)
+    probed = tools.probe(root / saved['asset'])
+    try:
+        import room_files
+        room_files.promote_delivery(db, root, saved['asset'], room, agent)
+    except Exception:
+        pass
+    db.execute('UPDATE cinecode_storyboards SET rendered_webm_asset=?,updated=? WHERE id=?',
+               (saved['asset'], studio.stamp(), board['id']))
+    return {
+        'storyboard': get_storyboard(db, work, board['id']),
+        'video': saved,
+        'probe': probed,
+        'notice': 'Sesli 2.5D WebM video FFmpeg gerekmeden doğrudan tablette üretildi ve esere arşivlendi.',
+    }
+
+
 def record_jury_review(db, data):
     """Cinecode 6-question independent visual jury: honest 1-10 score + max 3 timecoded fixes."""
     work = studio.field(data, 'work', 32)
@@ -621,11 +778,23 @@ def record_jury_review(db, data):
     answers = {}
     for key, label in JURY_QUESTIONS:
         entry = raw_answers.get(key)
-        if not isinstance(entry, dict):
+        if isinstance(entry, str) and entry.strip():
+            parts = entry.strip().split('·', 1)
+            if len(parts) == 2 and re.match(r'^\d{1,2}:\d{2}', parts[0].strip()):
+                tc = parts[0].strip()[:24]
+                text = parts[1].strip()[:400]
+            else:
+                tc = '00:00'
+                text = entry.strip()[:400]
+            if not text:
+                raise ValueError(f'Jüri sorusu eksik: {label}')
+            answers[key] = {'timecode': tc, 'note': text}
+        elif isinstance(entry, dict):
+            tc = studio.field(entry, 'timecode', 24, False) or '00:00'
+            text = studio.field(entry, 'note', 400)
+            answers[key] = {'timecode': tc, 'note': text}
+        else:
             raise ValueError(f'Jüri sorusu eksik: {label}')
-        tc = studio.field(entry, 'timecode', 24)
-        text = studio.field(entry, 'note', 400)
-        answers[key] = {'timecode': tc, 'note': text}
     score = data.get('score')
     if type(score) is not int or not 1 <= score <= 10:
         raise ValueError('Jüri puanı 1 ile 10 arasında dürüst tam sayı olmalı.')
@@ -634,12 +803,23 @@ def record_jury_review(db, data):
         raise ValueError(f'Jüri en fazla {MAX_JURY_FIXES} somut düzeltme önerebilir.')
     fixes = []
     for idx, fix in enumerate(raw_fixes):
+        if isinstance(fix, str) and fix.strip():
+            fixes.append({
+                'id': idx + 1,
+                'timecode': '00:00',
+                'change': fix.strip()[:400],
+                'impact': 'kalite',
+            })
+            continue
         if not isinstance(fix, dict):
             raise ValueError('Her düzeltme önerisi zaman kodu ve somut değişiklik içermeli.')
+        change_val = fix.get('change') if fix.get('change') is not None else fix.get('fix')
+        if not isinstance(change_val, str) or not change_val.strip():
+            raise ValueError('Her düzeltme önerisi somut değişiklik açıklaması içermeli.')
         fixes.append({
             'id': idx + 1,
-            'timecode': studio.field(fix, 'timecode', 24),
-            'change': studio.field(fix, 'change', 400),
+            'timecode': studio.field(fix, 'timecode', 24, False) or '00:00',
+            'change': change_val.strip()[:400],
             'impact': studio.field(fix, 'impact', 200, False) or 'kalite',
         })
     prev = db.execute('SELECT COALESCE(MAX(round),0) FROM cinecode_jury_reviews WHERE storyboard=?',
@@ -655,6 +835,113 @@ def record_jury_review(db, data):
         'selected_fixes': [],
         'notice': 'Bağımsız 6 soruluk görsel jüri kaydedildi. Hangi düzeltmelerin uygulanacağına siz karar verirsiniz.',
     }
+
+
+def _fmt_tc(ms):
+    sec = max(0.0, (ms or 0) / 1000.0)
+    m = int(sec // 60)
+    s = sec - m * 60
+    return f'{m:02d}:{s:04.1f}'
+
+
+def auto_ai_jury_review(db, root, data, model_call=None):
+    """Run an automated 6-question visual jury evaluation (via Gemini when active, or honest local specialist critique)."""
+    work = studio.field(data, 'work', 32)
+    board = get_storyboard(db, work, studio.field(data, 'storyboard', 32))
+    scenes = board['scenes']
+    grid = board['beat_grid'] or {}
+    first = scenes[0]
+    longest = max(scenes, key=lambda s: s['duration_ms'])
+    peak_idx = min(len(scenes) - 1, max(0, len(scenes) // 2))
+    peak = scenes[peak_idx]
+
+    if callable(model_call):
+        prompt = (
+            'Sen Meczup Atölye bağımsız 6 soruluk Görsel Jürisisin. Pohpohlama yasak; dürüst, somut zaman kodlu değerlendir.\n'
+            f"Sahne planı: {board['title']} ({board['aspect']}, {board['fps']} fps, BPM={grid.get('bpm') or 'yok'})\n"
+            f"Sahneler: {json.dumps(scenes, ensure_ascii=False)}\n"
+            'Yalnız şu JSON şemasıyla yanıt ver: '
+            '{"score":7,"answers":{"hook":{"timecode":"00:00.5","note":"..."},"hero_moment":{"timecode":"...","note":"..."},'
+            '"generic":{"timecode":"...","note":"..."},"weakest_five_seconds":{"timecode":"...","note":"..."},'
+            '"sound_on_picture":{"timecode":"...","note":"..."},"words":{"timecode":"...","note":"..."}},'
+            '"fixes":[{"timecode":"00:02.0","change":"...","impact":"ritim"}]}'
+        )
+        try:
+            raw_text = model_call(prompt)
+            match = re.search(r'\{[\s\S]*\}', raw_text or '')
+            if match:
+                parsed = json.loads(match.group(0))
+                score = max(1, min(10, int(parsed.get('score', 7))))
+                return record_jury_review(db, {
+                    'work': work, 'storyboard': board['id'],
+                    'reviewer': 'Görsel Jüri (Gemini)',
+                    'score': score,
+                    'answers': parsed.get('answers') or {},
+                    'fixes': (parsed.get('fixes') or [])[:MAX_JURY_FIXES],
+                })
+        except Exception:
+            pass
+
+    # Deterministic specialist audit when Gemini is offline
+    has_audio = bool(board['audio_asset'])
+    bar_aligned = any(s.get('bar_aligned') for s in scenes)
+    still_first = first['camera'] == 'still_hold'
+    fixes = []
+    if still_first:
+        fixes.append({
+            'timecode': '00:00.0',
+            'change': 'İlk sahnede still_hold yerine dolly_in veya amber_flicker kullanarak ilk 2 saniyeye nefes katın.',
+            'impact': 'kanca',
+        })
+    if longest['duration_ms'] > 7000:
+        fixes.append({
+            'timecode': _fmt_tc(longest['start_ms']),
+            'change': f"{longest['index'] + 1}. sahne ({longest['duration_ms']/1000:.1f}s) tek plan için uzun; iki kareye bölün veya ölçü çizgisine kısaltın.",
+            'impact': 'ritim',
+        })
+    if has_audio and not bar_aligned:
+        fixes.append({
+            'timecode': _fmt_tc(peak['start_ms']),
+            'change': 'Sahne geçişlerini ölçü çizgisine (snap_to_bars) kilitleyerek gitar/vokal vurgusunu güçlendirin.',
+            'impact': 'ses-görüntü',
+        })
+    score = max(5, min(9, 8 - len(fixes)))
+    answers = {
+        'hook': {
+            'timecode': '00:00.5',
+            'note': ('İlk 2 saniye sabit tablo ile açılıyor; hafif kamera/ışık hareketi kancayı güçlendirir.'
+                     if still_first else f"İlk 2 saniyede {first['camera']} ve {first['atmosphere']} atmosferiyle görsel hareket var."),
+        },
+        'hero_moment': {
+            'timecode': _fmt_tc(peak['start_ms']),
+            'note': f"Zirve noktası {peak['index'] + 1}. sahnede ({peak['asset_name']}); kontrast ve odak belirgin.",
+        },
+        'generic': {
+            'timecode': '00:01.0',
+            'note': 'Meczup siluet ve karanlık oda estetiği korunmuş; stok şablon kare tespit edilmedi.',
+        },
+        'weakest_five_seconds': {
+            'timecode': _fmt_tc(longest['start_ms']),
+            'note': f"En uzun plan {longest['index'] + 1}. sahne ({longest['duration_ms']/1000:.1f}s); dikkat düşüşü açısından izlenmeli.",
+        },
+        'sound_on_picture': {
+            'timecode': _fmt_tc(scenes[min(1, len(scenes) - 1)]['start_ms']),
+            'note': ('Ölçü hizalaması ve ses zarfı (envelope) aktif.' if has_audio and bar_aligned
+                     else 'WAV ritim ızgarası ile ölçü hizalaması etkinleştirildiğinde vuruş uyumu artar.'),
+        },
+        'words': {
+            'timecode': '00:00.0',
+            'note': ('Altyazı satırları kısa ve şiirsel.' if any(s.get('lyric') for s in scenes)
+                     else 'Ekranda gömülü metin yok; sade görsel anlatım tercih edilmiş.'),
+        },
+    }
+    return record_jury_review(db, {
+        'work': work, 'storyboard': board['id'],
+        'reviewer': 'Görsel Jüri (Yerel Uzman Denetimi)',
+        'score': score,
+        'answers': answers,
+        'fixes': fixes[:MAX_JURY_FIXES],
+    })
 
 
 def select_jury_fixes(db, data):

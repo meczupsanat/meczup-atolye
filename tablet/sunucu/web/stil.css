@@ -1677,3 +1677,228 @@ body:not(.phone) .chat-frame.is-docked .chat-composer > textarea {
     animation: none !important;
   }
 }
+
+/* GEL-024 Design System 2.0: Living Atelier, MatePad 1280x800 ergonomics, chat bubbles & Cinecode 2.5D Live Studio */
+.top-status-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  min-width: 0;
+}
+.top-work-select {
+  width: auto;
+  max-width: min(14.5rem, 42vw);
+  min-height: 34px;
+  padding: .24rem .6rem;
+  border-radius: 99px;
+  font-size: .82rem;
+  background: linear-gradient(180deg, rgba(24, 36, 48, .92), rgba(15, 24, 34, .96));
+  border: 1px solid rgba(237, 196, 134, .34);
+  color: #f6e7ce;
+}
+.top-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: .36rem;
+  min-height: 32px;
+  padding: .22rem .68rem;
+  border-radius: 99px;
+  font-size: .78rem;
+  color: #f4dec0;
+  border: 1px solid rgba(237, 196, 134, .36);
+  background: linear-gradient(180deg, rgba(44, 35, 22, .78), rgba(24, 21, 18, .92));
+  max-width: min(22rem, 52vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.top-live-pill::before {
+  content: "●";
+  font-size: .58rem;
+  color: var(--gold);
+}
+.top-live-pill.is-approval {
+  border-color: rgba(247, 197, 114, .82);
+  background: linear-gradient(180deg, rgba(112, 66, 18, .85), rgba(68, 39, 12, .94));
+  color: #fff0d1;
+  box-shadow: 0 0 14px rgba(237, 196, 134, .24);
+}
+.phone .top-work-select, .phone .top-live-pill {
+  display: none;
+}
+
+/* Wider, cleaner MatePad modal & toast z-index safety */
+body:not(.phone) #desk-dialog {
+  width: min(920px, calc(100% - 24px));
+}
+body:not(.phone) #desk-dialog.studio-wide {
+  width: min(1080px, calc(100% - 24px));
+}
+body:not(.phone) #desk-dialog:not(.studio-chat) .studio-panel {
+  padding: .9rem 1.15rem 1.25rem;
+}
+body:not(.phone) main > #notice {
+  z-index: 95;
+}
+@media (max-width: 1120px) {
+  .desk-rail.is-open {
+    z-index: 45;
+  }
+}
+
+.studio-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  margin-bottom: .55rem;
+  min-height: 36px !important;
+  padding: .28rem .72rem !important;
+  border-radius: 99px !important;
+  font-size: .83rem;
+  color: var(--gold);
+  border-color: rgba(237, 196, 134, .42) !important;
+}
+
+/* Living Hierarchy & Consolidated Owner Approval Cards */
+.hierarchy-card {
+  border-color: rgba(237, 196, 134, .48);
+  border-left: 3px solid var(--gold);
+  background: linear-gradient(155deg, rgba(40, 52, 64, .95) 0%, rgba(21, 31, 42, .98) 65%, rgba(15, 23, 32, .99) 100%);
+  padding: .9rem 1rem;
+  margin-bottom: .75rem;
+}
+.hierarchy-card > h3 {
+  color: #fce5bc;
+  margin-top: .15rem;
+}
+.chain-package {
+  border-color: rgba(167, 209, 188, .45);
+  border-left: 3px solid var(--mint);
+}
+.studio-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .45rem;
+  margin: .45rem 0;
+  min-width: 0;
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: .14rem .56rem;
+  border-radius: 99px;
+  font-size: .75rem;
+  font-weight: 650;
+  border: 1px solid rgba(126, 148, 164, .45);
+  background: rgba(28, 41, 52, .9);
+  color: #e4ecf1;
+}
+.badge-ok {
+  border-color: rgba(167, 209, 188, .68);
+  background: rgba(26, 62, 50, .55);
+  color: #d6f3e3;
+}
+.badge-warn {
+  border-color: rgba(243, 184, 108, .75);
+  background: rgba(114, 64, 20, .52);
+  color: #ffe4b8;
+}
+.work-section-tabs button[aria-pressed="true"] {
+  border-color: var(--gold) !important;
+  background: linear-gradient(180deg, rgba(96, 70, 34, .88), rgba(56, 40, 20, .94)) !important;
+  color: #fff0d4 !important;
+}
+.tech-evidence {
+  margin: .35rem 0;
+  font-size: .82rem;
+}
+.tech-evidence > summary {
+  font-size: .8rem;
+  color: var(--muted);
+}
+
+/* Distinct Meczup chat bubbles & roomy docked transcript on MatePad 1280x800 */
+body:not(.phone) .chat-frame.is-docked {
+  height: var(--chat-dock-height, 214px);
+}
+.chat-panel .meczup-dialogue-turn {
+  border-radius: 12px;
+  padding: .48rem .68rem;
+  margin: 0 0 .38rem;
+  border: 1px solid rgba(116, 137, 152, .22);
+}
+.chat-panel .meczup-dialogue-turn.is-user {
+  margin-left: min(2.5rem, 8%);
+  background: linear-gradient(160deg, rgba(46, 65, 82, .85), rgba(30, 44, 57, .92));
+  border-color: rgba(132, 164, 188, .36);
+}
+.chat-panel .meczup-dialogue-turn.is-assistant {
+  margin-right: min(2rem, 6%);
+  background: linear-gradient(160deg, rgba(48, 39, 28, .68), rgba(24, 33, 43, .92));
+  border-color: rgba(237, 196, 134, .30);
+}
+body:not(.phone) .chat-frame.is-docked .meczup-action-bar {
+  gap: .22rem;
+  padding-bottom: .05rem;
+}
+body:not(.phone) .chat-frame.is-docked .meczup-action-bar > button,
+body:not(.phone) .chat-frame.is-docked .chat-connect-ai {
+  min-height: 26px;
+  padding: .12rem .5rem;
+  font-size: .75rem;
+}
+body:not(.phone) .chat-frame.is-docked .studio-transcript.chat-transcript {
+  min-height: 54px;
+}
+
+/* Cinecode 2.5D Live Studio & 6-Frame Contact Sheet */
+.cinecode-live-studio {
+  margin: .6rem 0;
+  border-color: rgba(237, 196, 134, .44);
+  background: linear-gradient(170deg, rgba(16, 24, 34, .98), rgba(9, 14, 21, .99));
+}
+.cinecode-live-canvas {
+  display: block;
+  width: 100%;
+  max-width: 720px;
+  height: auto;
+  margin: .45rem auto;
+  border-radius: 10px;
+  border: 1px solid rgba(237, 196, 134, .32);
+  background: #06090f;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, .55);
+}
+.cinecode-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .45rem;
+  margin: .45rem 0;
+}
+.cinecode-contact-sheet {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  gap: .5rem;
+  margin-top: .55rem;
+}
+.contact-sheet-cell {
+  padding: .35rem;
+  border-radius: 9px;
+  border: 1px solid rgba(116, 137, 152, .32);
+  background: rgba(15, 22, 31, .9);
+  display: grid;
+  gap: .25rem;
+}
+.contact-sheet-cell img {
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+  display: block;
+}
+.contact-sheet-cell small {
+  color: var(--muted);
+  font-size: .74rem;
+}

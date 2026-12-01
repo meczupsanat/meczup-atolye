@@ -1,5 +1,12 @@
 # Ticari Atölye — yalnız tasarım ve gelecek analizi için etki günlüğü
 
+## GEL-024 · 0.84-test.1 (sürüm kodu 87) Yaşayan Atölye: Kalıcı şifreli kasa, Ben ↔ Meczup ↔ Oda ↔ Ajan canlı zinciri, 3-katmanlı klasör düzeni ve FFmpeg’siz 2.5D sesli video stüdyosu
+
+- **Kişisel Atölye’de gerçek değişiklik:** `secret_store.py` (`AndroidKeyStore` + AES-256-GCM kasa) ve `/oauth/callback` ile tüm sağlayıcı anahtarlarının ve MCP belirteçlerinin yeniden başlatmalarda korunması; Google Gemini `2.5`/`3.x` modellerinin gerçek katalog eşlemesi ve `%99` ücretsiz kota yürütmesi; `atelier_hierarchy.py` ile `Ben → Meczup → İlgili Oda → İlgili Ajan` canlı koordinasyonu, oda-içi oda denetimi / odalar-arası Meczup denetimi, tek birleşik onay paketi ve 1 cümlelik düzeltme (`v(N+1)`) döngüsü; `room_files.py` ile `Meczup Havuzu → Odalar → Ajan Klasörleri` 3-katmanlı fiziksel klasör düzeni; 10 odada 36 uzman rol ve 13 yerleşik `SKILL.md`; `cinecode_studio.py` + `cinecode-player.js` + `media_container_probe.py` ile FFmpeg gerektirmeyen MatePad Canlı 2.5D Sesli Video (`.webm`), 6 Kare Ön Kontrol Kolajı ve JSON’suz otomatik kaba kurgu/sessizlik kırpma kodlandı.
+- **Mevcut yetenek tekrar kullanılabilir mi?** İki kademeli devir denetimi (oda içi = oda, odalar arası = koordinatör), 3-katmanlı ortak havuz → oda → ajan klasör izolasyonu ve tarayıcı içi FFmpeg’siz `MediaRecorder` video motoru mimari fikir olarak soyuttur.
+- **Ticari ürün için olası değer (yalnız fikir):** Tek cümlelik kullanıcı düzeltmesiyle yalnız ilgili uzman dalını yeniden çalıştıran ve tek onay paketinde sunan çok ajanlı iş akışı ileride ticari ürün analizinde değerlendirilebilir (yalnız fikir).
+- **Ticari kod durumu:** YAPILMADI. Ticari hesap, ödeme, abonelik, canlı reklam harcaması veya çok kullanıcılı kod kesinlikle eklenmedi.
+
 ## GEL-023 · 0.83-test.4 (sürüm kodu 86) Tek akışta Meczup koordinasyonu, otomatik Gemini kipi ve 10 odada akıllı uzman yönlendirmesi
 
 - **Kişisel Atölye’de gerçek değişiklik:** Meczup sohbetinde görünür eylem şeridi (`Dosya ekle`, `Meczup yönetsin`, `Çok odalı plan`, `Talimata çevir`, çevrimdışıyken `Gemini bağla`); `Meczup Planı`nda Türkçe oda adları + onaydan tek tık `personal_worker` otonom başlatma köprüsü; `showPersonalStudio` içinde hedefi kaybetmeden hızlı eser açma; oda/ajan sohbetinde Gemini bağlıyken otomatik canlı kip ve görünür `@Ajan` katılım çubuğu; 10 odanın tamamında `company_ops.pick_room_agent` + genişletilmiş `ROLE_SIGNALS` uzman seçimi kodlandı.

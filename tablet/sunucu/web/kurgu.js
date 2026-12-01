@@ -295,10 +295,41 @@ async function kurguPreview(report,panel,sourceRun,workId) {
   dialog.addEventListener('close',cleanup,{once:true});
 }
 
-function kurguRoughcutControls(work, jobs, refresh) {
+function kurguRoughcutControls(work, jobs, refresh, workFiles = []) {
   const section=companyDetails('KURGU-03 · Üç konuşmacılı kaba kurgu');
   section.append(element('p','Üç onaylı PCM WAV kaydını A/B/C ile eşleştir. Kurgu planı dosya özetlerini ve bağımsız kaynak eşleme satırlarını taşır. Gerçek ses kesitleri ve konuşmacı kartlı önizleme üretilir; video görüntüsü veya otomatik konuşmacı tanıma yoktur.'));
   const approved=kurguApprovedSources(jobs);
+  const localWavs=(workFiles||[]).filter(f=>!f.url&&/\.wav$/i.test(f.name||''));
+  const quickPool=[
+    ...approved.map(job=>({key:'job:'+job.id,label:'Onaylı · '+job.title+' ('+job.versions[0].asset_name+')',ref:{job:job.id,version:job.versions[0].version},assetId:job.versions[0].asset})),
+    ...localWavs.filter(f=>!approved.some(j=>j.versions[0].asset===f.id)).map(f=>({key:'asset:'+f.id,label:'Eser dosyası · '+f.name,ref:{asset:f.id},assetId:f.id}))
+  ];
+  if(quickPool.length>=3){
+    const autoBox=companyDetails('⚡ Hızlı otomatik kurgu + boşluk kesme (JSON planı gerekmez)');
+    autoBox.append(element('p','Üç farklı WAV kaynağını seç; Atölye enerji/konuşma zarfından A → B → C sırasını otomatik çıkarır ve konuşma dışı uzun sessizlikleri kırpar.'));
+    const autoPicks={};
+    ['A','B','C'].forEach((sp,idx)=>{
+      const sel=studioSelect(quickPool.map(item=>[item.key,item.label]));
+      sel.value=quickPool[idx]?.key||quickPool[0].key;
+      autoPicks[sp]=sel;
+      autoBox.append(studioField('Otomatik konuşmacı '+sp+' WAV kaynağı',sel));
+    });
+    const trimBox=studioControl('input',{type:'checkbox',checked:true});
+    autoBox.append(studioField('Konuşma dışı uzun sessizlikleri otomatik kırp (boşluk kes)',trimBox));
+    autoBox.append(studioButton('Otomatik kurguyu üret ve sessizlikleri kırp',async()=>{
+      const chosen=['A','B','C'].map(sp=>{
+        const hit=quickPool.find(x=>x.key===autoPicks[sp].value);
+        if(!hit)throw new Error('Konuşmacı '+sp+' için WAV kaynağı seç.');
+        return {speaker:sp,hit};
+      });
+      if(new Set(chosen.map(c=>c.hit.assetId)).size<3)throw new Error('A, B ve C için üç farklı WAV dosyası seç.');
+      const sources=chosen.map(c=>({speaker:c.speaker,...c.hit.ref}));
+      const result=await api('/api/ajan-kurgu03',{work:work.id,sources,auto_plan:true,trim_silences:trimBox.checked,request_id:newRequestId()});
+      notify(result.report.status==='Hazır'?'Otomatik KURGU-03 ve sessizlik kırpma kaydedildi.':result.report.error,result.report.status!=='Hazır');
+      await refresh();
+    }));
+    section.append(autoBox);
+  }
   if(approved.length<3){section.append(element('p','Üç ayrı WAV ses teslimini denetle ve onayla.'));return section;}
   const pickers={};
   for(const speaker of ['A','B','C']){const select=kurguSourcePicker(approved);select.insertBefore(new Option('Önce planı yükle / kaynak seç',''),select.firstChild);select.value='';select.required=true;pickers[speaker]=select;}

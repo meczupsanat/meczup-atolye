@@ -291,8 +291,12 @@ class PrivateTest:
     def upload(self, account_id, path, size, title, for_children, synthetic, *, description='', episode_languages=None):
         token, _ = self._access(account_id)
         with path.open('rb') as video:
-            if video.read(8)[4:] != b'ftyp' or video.seek(0, 2) != size:
-                raise ValueError('MP4 dosyası okunamadı veya boyutu değişti.')
+            head = video.read(8)
+            is_mp4 = len(head) >= 8 and head[4:8] == b'ftyp'
+            is_webm = len(head) >= 4 and head[:4] == b'\x1a\x45\xdf\xa3'
+            if (not is_mp4 and not is_webm) or video.seek(0, 2) != size:
+                raise ValueError('MP4/WebM video dosyası okunamadı veya boyutu değişti.')
+            video_mime = 'video/webm' if is_webm else 'video/mp4'
             video.seek(0)
             metadata = {
                 'snippet': {'title': title, 'description': description, 'categoryId': '22'},
@@ -306,7 +310,7 @@ class PrivateTest:
                 with request(API + VIDEO_PATH + '?' + urlencode({'part': 'snippet,status,localizations' if episode_languages else 'snippet,status', 'uploadType': 'resumable'}),
                              token, 'POST', json.dumps(metadata).encode(),
                              {'Content-Type': 'application/json; charset=UTF-8',
-                              'X-Upload-Content-Type': 'video/mp4',
+                              'X-Upload-Content-Type': video_mime,
                               'X-Upload-Content-Length': str(size)}) as response:
                     location = response.headers.get('Location', '')
                 target = urlsplit(location)
@@ -320,7 +324,7 @@ class PrivateTest:
                 raise RuntimeError('YouTube yükleme oturumu başlatılamadı.') from None
             try:
                 with request(location, token, 'PUT', video,
-                             {'Content-Type': 'video/mp4', 'Content-Length': str(size)}, timeout=120) as response:
+                             {'Content-Type': video_mime, 'Content-Length': str(size)}, timeout=120) as response:
                     result = json.load(response)
                 video_id = result['id']
                 if (not isinstance(video_id, str) or not re.fullmatch(r'[A-Za-z0-9_-]{11}', video_id) or

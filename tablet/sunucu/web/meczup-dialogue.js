@@ -96,7 +96,7 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
   };
 
   const renderTurn = (label, content, turn, side) => {
-    const card = element('article','', 'meczup-dialogue-turn');
+    const card = element('article','', 'meczup-dialogue-turn ' + (side === 'message' ? 'is-user' : 'is-assistant'));
     const header=element('strong',label,'meczup-dialogue-label');
     const body=element('p',content,'meczup-dialogue-text');
     body.style.whiteSpace = 'pre-wrap';
@@ -114,7 +114,7 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
     transcript.append(card);
     return card;
   };
-  if (!state.turns.length) transcript.append(element('p','Henüz sohbet yok. İstersen “merhaba” diye başlayabilirsin.'));
+  if (!state.turns.length) transcript.append(element('p','Henüz sohbet yok. Doğrudan bir fikir, güfte veya görev yazabilirsin.','sub'));
   for (const turn of state.turns) {
     renderTurn('Sen',turn.message,turn.id,'message');
     renderTurn('Meczup'+(turn.mode==='local'?' · yerel kayıt':''),turn.answer,turn.id,'answer');
@@ -174,25 +174,28 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
   if ([...mode.options].some(option => option.value === meczupChatSettings.mode)) mode.value = meczupChatSettings.mode;
   mode.addEventListener('change',fillChatModel);fillChatModel();
   if ([...model.options].some(option => option.value === meczupChatSettings.model)) model.value = meczupChatSettings.model;
-  const shared=studioControl('input',{type:'checkbox',checked:false});
+  const shared=studioControl('input',{type:'checkbox',checked:meczupChatSettings.shared ?? true});
+  const previewBeforeSend=studioControl('input',{type:'checkbox',checked:meczupChatSettings.previewBeforeSend ?? false});
   const includePlan=studioControl('input',{type:'checkbox',checked:false});
   const planPicker=studioSelect(planOptions.map(item=>
     [item.plan,item.work_title+' · '+item.title]));
   const chosenPlan=()=>planOptions.find(item=>item.plan===planPicker.value);
-  const message=studioControl('textarea',{rows:3,maxLength:4000,required:true,
-    value:seed || meczupChatDraft,placeholder:'Meczup’la konuş… Burada yazdıkların kendiliğinden talimat olmaz.'});
+  const message=studioControl('textarea',{rows:2,maxLength:4000,required:true,
+    value:seed || meczupChatDraft,placeholder:'Meczup’la konuş veya bir iş ver… (Ctrl+Enter ile gönder)'});
   message.setAttribute('aria-label','Meczup’a sohbet mesajı');
   message.dataset.chatInput = 'true';
   const consentDetails=element('details');
   consentDetails.append(element('summary','Model ve paylaşılacak bağlam ayarları'));
   const shareLabel=element('label');
-  shareLabel.append(shared,document.createTextNode(' Mevcut eser, güncel karar ve görev özetimi de önizleyerek ekle'));
+  shareLabel.append(shared,document.createTextNode(' Mevcut eser, güncel karar ve görev özetimi de dahil et'));
+  const previewLabel=element('label');
+  previewLabel.append(previewBeforeSend,document.createTextNode(' Göndermeden önce bağlamı ayrı önizle'));
   consentDetails.append(studioField('Sohbet kipi',mode),
-    studioField('Model',model),shareLabel);
+    studioField('Model',model),shareLabel,previewLabel);
   if(planOptions.length) {
     const planLabel=element('label');
     planLabel.append(includePlan,document.createTextNode(
-      ' Seçtiğim planın yalnızca güncel durumunu (oda/ajan/teslim onayı) bu sohbetin Gemini önizlemesine ekle'));
+      ' Seçtiğim planın yalnızca güncel durumunu (oda/ajan/teslim onayı) bu sohbete ekle'));
     const localReport=element('section','','studio-record');
     const viewStatus=studioButton('Seçili planın durumunu önce yerelde göster',async()=>{
       const selected=chosenPlan();
@@ -211,20 +214,14 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
           (stage.review?' · denetim: '+stage.review.verdict:'')));
     });
     consentDetails.append(studioField('Sohbette konuşmak istediğin onaylı plan',planPicker),
-      planLabel,viewStatus,localReport,
-      element('p','Modelle paylaşım varsayılan kapalı. Açarsan yalnız planın oda/ajan, sürüm ve denetim durumları gider; dosyalar, notlar ve gerçek medya içeriği gitmez.'));
-  } else {
-    consentDetails.append(element('p','Henüz onaylanmış çok odalı bir Meczup planı yok. Normal sohbeti sürdürebilirsin.'));
+      planLabel,viewStatus,localReport);
   }
-  if (!state.gemini) consentDetails.append(element('p','Gemini bağlantısı bu cihazda kapalı. Yerel kip yalnız mesajı kaydeder; yapay zekâ sohbeti taklit etmez.'));
-  else consentDetails.append(element('p','Dış modele gidecek içerik her mesajda ayrı gösterilir. '
-    +'Dosya içerikleri, imzalama anahtarı ve gizli erişim bilgileri buradan alınmaz.'));
   const preview=element('section','', 'chat-review');
   preview.hidden=true;
   const status=element('p','', 'chat-status');status.setAttribute('role','status');
   const refresh=async submitted=>{
     if (meczupChatDraft === submitted) meczupChatDraft='';
-    if (chatWorkspace.has('meczup')) await showMeczupChat('', true);
+    if (chatWorkspace.has('meczup')) await showMeczupChat('', true, false);
   };
   let reviewVersion=0;
   const clearReview=()=>{reviewVersion++;preview.hidden=true;preview.replaceChildren()};
@@ -252,11 +249,18 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
     }
     if(!payload.model)throw new Error('Kullanılabilir bağlı bir model seç.');
     const version=++reviewVersion;
-    status.textContent='Sohbet bağlamı hazırlanıyor…';
+    status.textContent=payload.mode==='gemini'&&!previewBeforeSend.checked?'Meczup düşünüyor…':'Sohbet bağlamı hazırlanıyor…';
     let review;
     try{review=await api('/api/meczup-sohbet-onizle',payload)}
     finally{status.textContent=''}
     if(version!==reviewVersion || !panel.isConnected || panel.hidden)return;
+    // Direct 1-click chat for personal Gemini unless explicit preview is requested
+    if(payload.mode==='gemini' && !previewBeforeSend.checked){
+      status.textContent='Meczup yanıtlıyor…';
+      try{await api('/api/meczup-sohbet',{...payload,approval:review.approval,consent:true});await refresh(typed)}
+      finally{status.textContent=''}
+      return;
+    }
     const details=element('details');
     details.append(element('summary','Modele gidecek bağlamı ve konuşma geçmişini oku'),
       element('pre',review.prompt,'studio-preview'));
@@ -280,10 +284,12 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
   });
   const edit=()=>{
     meczupChatDraft=message.value;
-    Object.assign(meczupChatSettings, {mode:mode.value, model:model.value});
+    Object.assign(meczupChatSettings, {
+      mode:mode.value, model:model.value, shared:shared.checked, previewBeforeSend:previewBeforeSend.checked
+    });
     clearReview();
   };
-  for(const e of [message,mode,model,shared,includePlan,planPicker])
+  for(const e of [message,mode,model,shared,previewBeforeSend,includePlan,planPicker])
     e.addEventListener('input',edit);
   mode.addEventListener('change',()=>{model.disabled=mode.value==='local';clearReview()});
   model.disabled=mode.value==='local';
@@ -292,24 +298,18 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
       event.preventDefault();send.form.requestSubmit();
     }
   });
-  const chatExcerpt = () => state.turns.slice(-8).map(t => 'Sen: ' + t.message + '\nMeczup: ' + t.answer).join('\n\n') || message.value.trim();
-  const bottom=element('details','', 'chat-options');
-  bottom.append(element('summary', 'Sohbet işlemleri'));
-  const transcriptDraft=studioButton('Bu konuşmadan talimat taslağı hazırla',()=>{
-    if(!state.turns.length)throw new Error('Henüz talimata dönüştürülecek bir konuşma yok.');
-    const excerpt=state.turns.slice(-8).map(t=>'Sen: '+t.message+'\nMeczup: '+t.answer).join('\n\n');
-    meczupTaskDraft(excerpt);
-  });
-  const directTask=studioButton('Doğrudan yeni talimat ver',()=>meczupTaskDraft(message.value));
-  const planTask=studioButton('Bu konuşmadan çok odalı plan taslağı hazırla',()=>{
-    const excerpt=state.turns.slice(-8).map(t=>'Sen: '+t.message+'\nMeczup: '+t.answer).join('\n\n');
-    showMeczupPlan(excerpt || message.value);
-  });
-  bottom.append(transcriptDraft,directTask,planTask);
+  const chatExcerpt = () => {
+    const typed = message.value.trim();
+    const meaningful = state.turns.slice(-8).map(t => {
+      const ans = t.mode === 'local' ? '' : ('\nMeczup: ' + t.answer);
+      return 'Sen: ' + t.message + ans;
+    }).join('\n\n');
+    return typed || meaningful;
+  };
 
   const actionBar = element('div', '', 'meczup-action-bar');
   const attachBtn = studioButton('Dosya ekle', () => byId('bottom-file')?.click());
-  const runAutoBtn = studioButton('Meczup yönetsin', () => showPersonalStudio('', chatExcerpt()));
+  const runAutoBtn = studioButton('Meczup yönetsin', () => showPersonalStudio(window.activeFocusWork || '', chatExcerpt()));
   runAutoBtn.classList.add('meczup-action-primary');
   const multiPlanBtn = studioButton('Çok odalı plan', () => showMeczupPlan(chatExcerpt()));
   const taskBtn = studioButton('Talimata çevir', () => {
@@ -323,12 +323,14 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
     const connectBtn = studioButton('Canlı AI kapalı · Gemini bağla', () => byId('open-connections')?.click());
     connectBtn.classList.add('chat-connect-ai');
     actionBar.append(connectBtn);
+  } else if (state.gemini && !isPhone) {
+    const badge = element('span', state.gemini_remembered ? 'Gemini Hazır · Şifreli Kasa' : 'Gemini Hazır', 'badge badge-ok');
+    actionBar.append(badge);
   }
 
   send.form.classList.add('chat-composer');
   send.form.append(actionBar, consentDetails, status, preview, message, send.action);
   send.action.textContent = 'Gönder';
-  consentDetails.append(bottom);
   panel.append(send.form);
   transcript.scrollTop=transcript.scrollHeight;
   if (!forceRefresh && autoFocus) message.focus();

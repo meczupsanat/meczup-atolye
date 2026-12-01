@@ -18,7 +18,7 @@ async function showGuide() {
   const works = companyDetails('Mevcut eserlerin ve odaların · ' + data.works.length);
   if (!data.works.length) works.append(auditText('Bu cihazda henüz kayıtlı eser bulunmuyor. Yeni eser açmanı zorunlu tutmuyorum.'));
   for (const item of data.works) works.append(auditText(item.title +
-      ' · ' + item.kind + ' · ' + item.rooms.join(', ')));
+      ' · ' + item.kind + ' · ' + item.rooms.map(r => (typeof roomNames !== 'undefined' && roomNames[r]) || r).join(', ')));
   panel.append(works);
   const remembered = companyDetails('Atölye içinde kayıtlı karar ve yöntem izleri');
   if (!data.memories.length) remembered.append(auditText('Bu cihazdaki ilgili kayıtlar henüz bulunamadı.'));
@@ -188,6 +188,16 @@ async function showInspirationAtlas(selected = '') {
         await showInspirationAtlas(work);
       }));
     }
+    card.append(studioButton('🚀 Tasarı paketine çevir ve Meczup’la sun',async()=>{
+      await api('/api/hiyerarsi-islem',{
+        action:'launch',work,route:'meczup',rooms:['Tasarı'],
+        title:'Esin Tasarısı · '+String(atom.idea||'').slice(0,72),
+        instruction:'Esin kaynağı ('+atom.source_title+') üzerinden şu fikri somut tasarı paketine dönüştür ve Meczup aracılığıyla onayıma sun:\nFikir: '+atom.idea+'\nOlgu: '+atom.observation+'\nDeney: '+atom.proposed_test+'\nRisk sınırı: '+atom.risk,
+        request_id:newRequestId()
+      });
+      notify('Esin kartı Tasarı Odası → Meczup onay zincirine iletildi.');
+      if(typeof showPersonalStudio==='function')await showPersonalStudio(work);
+    }));
     panel.append(card);
   }
   panel.append(auditText('Deney onayı kendiliğinden kod yazmaz, para harcamaz veya eser yayımlamaz.'));

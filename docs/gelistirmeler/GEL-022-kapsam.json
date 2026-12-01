@@ -576,6 +576,12 @@
       "title": "Orkestra yönetimi, Cinecode 2.5D, MCP OAuth, YouTube ekleri, seri büyüme ve modern arayüz",
       "disposition": "implemented_source_candidate_083",
       "reference": "docs/gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md"
+    },
+    {
+      "id": "GEL-024",
+      "title": "Şifreli kasa, Ben-Meczup-Oda-Ajan canlı zinciri, 3-katmanlı klasörler, FFmpeg-siz 2.5D sesli WebM ve MatePad UX 2.0",
+      "disposition": "implemented_source_candidate_084",
+      "reference": "docs/gelistirmeler/GEL-024-yasayan-atolye-084.md"
     }
   ],
   "historical_statements": [

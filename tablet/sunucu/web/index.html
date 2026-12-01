@@ -25,13 +25,17 @@
 <script src="/pazarlama.js" defer></script>
 <script src="/masa.js" defer></script>
 <script src="/personal-studio.js" defer></script>
+<script src="/cinecode-player.js" defer></script>
 <script src="/episode-studio.js" defer></script>
 <title>Meczup Atölye</title>
 </head>
 <body>
 <header class="top">
  <a class="brand" href="/"><img src="/simge-192.png" alt="" width="44" height="44"><span>Atölye</span></a>
-
+ <div class="top-status-bar" id="top-status-bar" hidden>
+  <select id="active-work-focus" class="top-work-select" aria-label="Odaklanılan eser"><option value="">Odak: Tüm eserler</option></select>
+  <button type="button" class="quiet top-live-pill" id="atelier-live-status" title="Çalışan zincirleri ve Meczup onay paketlerini gör">Durum kontrol ediliyor…</button>
+ </div>
 </header>
 <main>
  <section class="intro"><h1 id="heading">Atölye</h1><span class="connection" id="connection">Bağlantı bekleniyor</span></section>

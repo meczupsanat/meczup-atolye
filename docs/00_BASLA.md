@@ -1,5 +1,9 @@
 # Meczup Atölye — her araç için tek başlangıç noktası
 
+## 25 Kasım 2026 · GEL-024 / 0.84-test.1 Yaşayan Atölye geliştirmesi
+
+Aktif dal `feature/GEL-024-yasayan-atolye-084`, [GEL-024](gelistirmeler/GEL-024-yasayan-atolye-084.md) ve [0.84-test.1 sürüm kaydı](surumler/0.84-test.1.md) güncel kaynaktır. Kullanıcının `Ben ↔ Meczup ↔ Oda ↔ Ajan` canlı hiyerarşisi (oda içi devirde oda yönetimi, odalar arası devirde Meczup denetimi, tek birleşik onay paketi ve 1 cümlelik düzeltme döngüsü), kalıcı şifreli kasa (`AndroidKeyStore` / AES-256-GCM), gerçek Gemini `2.5`/`3.x` + `%99` ücretsiz kota yürütmesi, 3-katmanlı fiziksel klasör düzeni (`Meczup Havuzu → Odalar → Ajanlar`), 10 odada 36 uzman becerisi ve MatePad üzerinde FFmpeg gerektirmeyen Canlı 2.5D Sesli Video (`.webm`) Stüdyosu kodlandı. Ticari Atölye kapsam dışı. İmzalı APK kurulumu, gerçek cihaz/hesap ve sanatsal kabul ayrı tutulur.
+
 ## 23 Kasım 2026 · GEL-023 / 0.83 geliştirmesi
 
 Aktif dal `feature/GEL-023-global-atolye-083`, taslak PR #46. Önce [güncel kısa devam kaydını](gelistirmeler/GEL-023-DURUM.md), sonra [0.83 kanıtını](surumler/0.83-test.1.md) oku. Sohbet/sade masa, çok dilli üretim-paket-yayın-ölçüm ve uzun çeviri/seçili düzeltme kodlandı. Bölüm olayları mevcut kampanya ve oda işlerine kaynak girdisi olarak bağlandı. Son doğrulanan kod `571e2e4`: **578 Python / 20 Chromium başarılı**. Sıradaki iş bu girdileri önizlenmiş kapsam/maliyetle özgün tanıtım üretimine, tek toplu incelemeye ve mevcut yayın kararına bağlamaktır. Diğer kişisel açıklar kısa kayıtta; Ticari Atölye kapsam dışı. Yeni APK/Android/imza veya gerçek hesap/cihaz/yaratıcı kabul yok. Önceki imzalı 0.82 kaydı korunur.

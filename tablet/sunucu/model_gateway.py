@@ -12,6 +12,7 @@ from datetime import datetime,timezone,timedelta
 
 import model_usage
 import paid_requests
+import secret_store
 import workspace_tools as studio
 
 KEYS={}
@@ -33,7 +34,17 @@ def key(provider):
     return KEYS.get(provider) or os.getenv({'openai':'MECZUP_OPENAI_KEY','anthropic':'MECZUP_ANTHROPIC_KEY'}[provider],'').strip()
 
 
-def configure(db,data):
+def restore(data_dir, clear_ephemeral=False):
+    if clear_ephemeral:
+        KEYS.clear()
+    saved=secret_store.get_secret(data_dir,'model_gateway')
+    if isinstance(saved,dict):
+        for provider,val in saved.items():
+            if provider in ENDPOINTS and isinstance(val,str) and val.strip():
+                KEYS[provider]=val.strip()
+
+
+def configure(db,data,data_dir=None):
     provider=data.get('provider')
     if provider not in ENDPOINTS:raise ValueError('Destekli model sağlayıcısını seç.')
     model=studio.field(data,'model',100)
@@ -53,11 +64,20 @@ def configure(db,data):
     db.execute('INSERT OR REPLACE INTO text_provider_configs VALUES(?,?,?,?,?,?,?,?,?,1)',
         (identity,provider,model,version,*rates,maximum,source,checked))
     secret=data.get('api_key')
+    remember=data.get('remember') is True
     if secret is not None:
         if not isinstance(secret,str) or len(secret)>4096:raise ValueError('Anahtar biçimini kontrol et.')
-        if secret.strip():KEYS[provider]=secret.strip()
-        else:KEYS.pop(provider,None)
-    return {'id':identity,'version':version,'credentials_in_memory_only':True}
+        cleaned=secret.strip()
+        if cleaned:
+            KEYS[provider]=cleaned
+            if data_dir is not None:
+                if remember:secret_store.put_secret(data_dir,'model_gateway',cleaned,key=provider)
+                else:secret_store.remove_secret(data_dir,'model_gateway',key=provider)
+        else:
+            KEYS.pop(provider,None)
+            if data_dir is not None:secret_store.remove_secret(data_dir,'model_gateway',key=provider)
+    return {'id':identity,'version':version,'remembered':bool(remember and KEYS.get(provider)),
+            'credentials_in_memory_only':not bool(remember and data_dir is not None)}
 
 
 def configuration(db,identity):
@@ -68,8 +88,11 @@ def configuration(db,identity):
     return row
 
 
-def listing(db):
-    return [{**dict(r),'connected':bool(key(r['provider'])),'documentation':DOCS[r['provider']]}
+def listing(db,data_dir=None):
+    saved=secret_store.get_secret(data_dir,'model_gateway') if data_dir else {}
+    return [{**dict(r),'connected':bool(key(r['provider'])),
+             'remembered':bool(isinstance(saved,dict) and saved.get(r['provider'])),
+             'documentation':DOCS[r['provider']]}
             for r in db.execute('SELECT * FROM text_provider_configs ORDER BY provider,model')]
 
 
@@ -86,11 +109,11 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 def request(config,prompt):
     provider=config['provider'];secret=key(provider)
     if not secret:raise ValueError('Model hesabı bağlı değil.')
-    headers={'Content-Type':'application/json','Authorization':'Bearer '+secret}
     if provider=='openai':
+        headers={'Content-Type':'application/json','Authorization':'Bearer '+secret}
         payload={'model':config['model'],'input':prompt,'max_output_tokens':config['max_tokens'],'store':False}
     else:
-        headers['anthropic-version']='2026-10-21'
+        headers={'Content-Type':'application/json','x-api-key':secret,'anthropic-version':'2023-06-01'}
         payload={'model':config['model'],'messages':[{'role':'user','content':prompt}],
                  'max_tokens':config['max_tokens']}
     req=urllib.request.Request(ENDPOINTS[provider],data=json.dumps(payload).encode(),headers=headers)

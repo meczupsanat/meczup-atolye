@@ -1,40 +1,38 @@
 {
   "schema_version": 1,
   "project": "Meczup Atölye",
-  "updated_at": "2026-11-24",
+  "updated_at": "2026-11-25",
   "stable_branch": "main",
   "entry_point": "docs/00_BASLA.md",
   "current": {
-    "version": "0.83-test.4",
-    "version_code": 86,
+    "version": "0.84-test.1",
+    "version_code": 87,
     "application_id": "sanat.meczup.atolye",
     "status": "unsigned_candidate",
-    "acceptance_level": "development_in_progress",
-    "base_source_commit": "cceccb3e9e2309f2faa511d8a459599a3e5146cb",
+    "acceptance_level": "automated_python_browser_and_unsigned_apk_verified_awaiting_matepad_signing",
+    "base_source_commit": "310dfd697580e808bc46609f5b435d417ea4ba74",
     "source_application_commit": null,
-    "branch": "feature/GEL-023-global-atolye-083",
-    "release_record": "docs/surumler/0.83-test.4.md",
-    "open_acceptance": "docs/gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md",
+    "branch": "feature/GEL-024-yasayan-atolye-084",
+    "release_record": "docs/surumler/0.84-test.1.md",
+    "open_acceptance": "docs/gelistirmeler/GEL-024-yasayan-atolye-084.md",
     "signed_package": {
       "sha256": null,
       "stored_in_repository": false
     },
     "tests": {
-      "python": "PASS 621/621 across 76 modules (local devbox; GitHub Actions monthly private-repo quota reached)",
-      "browser": "PASS 22/22 real Chrome 158 H.264/AAC (local devbox; GitHub Actions monthly private-repo quota reached)",
-      "android_release": "unsigned_built_locally_verified (Meczup_Atolye_0.83-test.4_aligned-unsigned.apk sha256=4f7dc7c1b9fde28adb4661f8e200513db28a1e58eac82e08ab7a9740aefa4fc2; prior CI 0.83-test.3 #45392149574)",
-      "physical_and_creative": "awaiting_batch_matepad_live_gemini_acceptance_on_083_test_4",
-      "source_validation": "https://github.com/meczupsanat/meczup-atolye/actions/runs/45392150801",
-      "pr_python_validation": "https://github.com/meczupsanat/meczup-atolye/actions/runs/45392158264",
-      "legacy_064_migration": "PASS actual 0.64 source and synthetic data (local devbox verified on 0.83-test.4)"
+      "python": "PASS 624/624 across 77 modules on 0.84-test.1 (external providers mocked)",
+      "browser": "PASS 22/22 real Google Chrome 158 Playwright scenarios on 0.84-test.1",
+      "android_release": "PASS Gradle 8.9 assembleRelease + zipalign 4 (unsigned SHA-256 e16efcb6b7e3d58c06ad669340fd3504480f4f0d8c0dccbd62bb7fcc6d07487a)",
+      "physical_and_creative": "awaiting_batch_matepad_live_gemini_acceptance_on_084_test_1",
+      "source_validation": "PASS scripts/check_project_memory.py + scripts/check_personal_coverage.py",
+      "legacy_064_migration": "PASS actual 0.64 source (0ceb0d018fae18cf555b9bcf6f79beab583ce8c6) and synthetic data"
     },
     "user_device_acceptance": {
       "installed_and_opened": false,
       "full_functional_acceptance": false
     },
-    "draft_pr": 46,
-    "last_verified_source_commit": "50886f5",
-    "unsigned_android_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/45392149574"
+    "prior_draft_pr": 46,
+    "last_verified_source_commit": "310dfd6"
   },
   "pointers": {
     "vision": "docs/PROJE_PUSULASI.md",
@@ -91,13 +89,14 @@
     "gel019_release_candidate": "docs/surumler/0.80-test.1.md",
     "latest_comprehensive_audit": "docs/incelemeler/2026-11-21-kapsamli-proje-incelemesi.md",
     "audit_development": "docs/gelistirmeler/GEL-021-kapsamli-inceleme-ve-meczup-akisi.md",
-    "active_development": "docs/gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md",
+    "active_development": "docs/gelistirmeler/GEL-024-yasayan-atolye-084.md",
     "personal_coverage": "docs/gelistirmeler/GEL-022-kapsam-esleme.md",
     "publication_lifecycle_gaps": "docs/gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md",
     "global_multilingual_publication": "docs/gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md",
-    "gel023_current_checkpoint": "docs/gelistirmeler/GEL-023-DURUM.md"
+    "gel023_current_checkpoint": "docs/gelistirmeler/GEL-023-DURUM.md",
+    "gel024_living_atelier": "docs/gelistirmeler/GEL-024-yasayan-atolye-084.md"
   },
-  "next_action": "bee4ebb kaynağı üçlü tam CI'dan geçti: 619/619 Python, 22/22 gerçek Chromium, 0.64 geçişi, JS/Node/bellek/kişisel-kapsam ve 0.83 imzasız Android APK derlemesi (#45287225261). MCP OAuth PKCE arayüz akışı, bölüm editörü 'Sıradaki tek adım' kartı + hızlı geçişler, RADAR yapısal fırsat alanları + 7/3/1 gün hatırlatıcıları, Meczup Kitabı / Tam Bölüm şablonları ve Android açılış ekranı dokunuşu dahil tüm kişisel 0.83 kod işi bitti. Sıradaki tek adım: #45287225261 koşusundaki imzasız 0.83 APK çıktısını yerel anahtarla imzalayıp tek toplu MatePad/telefon, canlı hesap ve gerçek eser kabul oturumunu yürütmek. Kabul öncesi main merge yok; ticari kod yok.",
+  "next_action": "0.84-test.1 (versionCode 87, GEL-024) Yaşayan Atölye adayı tamamlandı: kalıcı şifreli kasa (AndroidKeyStore / AES-256-GCM), gerçek Gemini 2.5/3.x ve %99 ücretsiz kota yürütmesi, Ben ↔ Meczup ↔ Oda ↔ Ajan canlı zinciri + 1 cümlelik düzeltme döngüsü, 3-katmanlı fiziksel klasör düzeni, 10 odada 36 uzman becerisi ve FFmpeg'siz MatePad Canlı 2.5D Sesli Video (.webm) Stüdyosu. Sıradaki tek adım: imzasız 0.84-test.1 APK çıktısını yerel .p12 sertifikasıyla imzalayıp MatePad ve telefonda tek toplu canlı kabul oturumunu yürütmek. Kabul öncesi main merge yok; ticari kod yok.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,

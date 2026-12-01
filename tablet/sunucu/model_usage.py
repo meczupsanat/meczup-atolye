@@ -14,12 +14,54 @@ RATES = {
     'gemini-3.8-flash': (15, 75),
     'gemini-3.1-pro-preview': (20, 120),
     'gemini-3.1-pro-preview-customtools': (20, 120),
+    'gemini-3.1-flash-lite-preview': (3, 25),
     'gemini-4-argon': (40, 200),
+    'gemini-3-flash-preview': (5, 30),
+    'gemini-3-pro-preview': (20, 120),
+    'gemini-2.5-flash-lite': (1, 4),
+    'gemini-2.5-flash-lite-preview-06-17': (1, 4),
+    'gemini-2.5-flash': (3, 25),
+    'gemini-2.5-pro': (13, 100),
+    'gemini-2.0-flash': (1, 4),
+    'gemini-2.0-flash-001': (1, 4),
+    'gemini-2.0-flash-lite': (1, 3),
+    'gemini-2.0-flash-lite-001': (1, 3),
+    'gemini-flash-latest': (3, 25),
+    'gemini-flash-lite-latest': (1, 4),
+    'gemini-pro-latest': (13, 100),
 }
 LYRIA_CLIP = 40_000
 OUTPUT_LIMIT = 1600
 PRICING_SOURCE='https://ai.google.dev/gemini-api/docs/pricing/'
-PRICING_CHECKED='2026-11-22'
+PRICING_CHECKED='2026-11-24'
+
+
+def rate_for(model):
+    if not isinstance(model, str) or not model:
+        return None
+    if model in RATES:
+        return RATES[model]
+    lower = model.lower()
+    if not any(lower.startswith(p) for p in ('gemini-2.0-', 'gemini-2.5-', 'gemini-3.', 'gemini-3-flash', 'gemini-3-pro')):
+        return None
+    if 'flash-lite' in lower or 'lite' in lower:
+        return (1, 4) if lower.startswith(('gemini-2.0-', 'gemini-2.5-')) else (3, 25)
+    if 'flash' in lower:
+        return (3, 25) if lower.startswith(('gemini-2.0-', 'gemini-2.5-')) else (15, 75)
+    if 'pro' in lower:
+        return (13, 100) if lower.startswith(('gemini-2.0-', 'gemini-2.5-')) else (20, 120)
+    return None
+
+
+def is_priced(model):
+    return rate_for(model) is not None
+
+
+def free_limit_active(db, resource='gemini_free'):
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='orchestra_free_limits'").fetchone():
+        return False
+    row = db.execute('SELECT limit_units FROM orchestra_free_limits WHERE resource=?', (resource,)).fetchone()
+    return bool(row and row[0] > 0)
 
 
 def initialize(db):
@@ -40,7 +82,7 @@ def initialize(db):
 
 
 def estimate(model, input_tokens, output_tokens):
-    rates = RATES.get(model)
+    rates = rate_for(model)
     if not rates or any(type(n) is not int or not 0 <= n <= 10_000_000 for n in (input_tokens, output_tokens)):
         return None
     if model.startswith('gemini-3.1-pro-preview') and input_tokens > 200_000:
