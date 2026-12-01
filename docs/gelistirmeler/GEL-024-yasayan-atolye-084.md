@@ -63,7 +63,7 @@ Bu bölüm, kullanıcının aylardır kurduğu ve bir daha hiçbir yapay zekâ o
 - **Gerçek Chrome Tarayıcı Paketi:** `22/22 PASS` (`Google Chrome 158.0.8127.36` + `Playwright 1.56.1`, H.264/AAC etkin).
 - **Gerçek `0.64` Veri Geçişi:** `PASS` (`0ceb0d018fae18cf555b9bcf6f79beab583ce8c6` kaynağından sentetik veriyle `migrate_064.py`).
 - **Hafıza ve Kapsam Kontrolleri:** `PASS` (`scripts/check_project_memory.py`, `scripts/check_personal_coverage.py`, `node --check`).
-- **Yerel İmzasız Android APK:** `PASS` (`Meczup_Atolye_0.84-test.1_aligned-unsigned.apk`, `42 MB`, `zipalign -c -p 4`, `sanat.meczup.atolye` `versionCode='87'` `versionName='0.84-test.1'`, imzasız SHA-256: `e16efcb6b7e3d58c06ad669340fd3504480f4f0d8c0dccbd62bb7fcc6d07487a`).
+- **Yerel İmzasız Android APK:** `PASS` (`Meczup_Atolye_0.84-test.1_aligned-unsigned.apk`, `42 MB`, `zipalign -c -p 4`, `sanat.meczup.atolye` `versionCode='87'` `versionName='0.84-test.1'`, imzasız SHA-256: `3ea3fc0d73ca8dedc34702cc25db1bd0d90d78e425a65a784ff7fba8a984e65b`).
 
 ### 3.2. MatePad ve Telefonda Tek Toplu Fiziksel Kabul Adımları (`open_acceptance`)
 1. Kurulum öncesi mevcut MatePad verisinden şifreli özel yedek alınması (`yedekle.py` / Yedekleme ekranı).

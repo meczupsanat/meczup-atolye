@@ -999,7 +999,7 @@ class Handler(BaseHTTPRequestHandler):
             if path=='/api/hiyerarsi':
                 work=studio.field(query,'work',32,False)
                 return {
-                    'chains':atelier_hierarchy.list_chains(db,work),
+                    'chains':atelier_hierarchy.list_chains(db,work,root=asset_root()),
                     'dna':atelier_hierarchy.get_work_dna(db,work) if work else None,
                     'dna_presets':atelier_hierarchy.CREATIVE_DNA,
                     'capabilities':atelier_hierarchy.capabilities_matrix(db,DB.parent,gemini_connected=bool(API_KEY)),

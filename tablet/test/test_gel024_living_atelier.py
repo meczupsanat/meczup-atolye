@@ -228,18 +228,36 @@ class Gel024LivingAtelierTests(unittest.TestCase):
         self.assertGreaterEqual(len(skills_list['skills']), 1)
         self.assertGreaterEqual(len(studio.METHODS), 34)
 
-        # Smart File Drop: upload lyric .txt and audio .wav -> Meczup Pool staging + recognition
+        # Smart File Drop: upload lyric .txt, .docx poem, audio .wav, and seed Esin Atlası trend -> Meczup Pool staging + recognition
         lyric_id = self.fx.asset('esik-gufte.txt', (
             'Eşikte durur gece, kehribar bir lamba yanar\n'
             'Gölgesi düşer duvara, sessizce yankılanır.\n'
         ).encode('utf-8'))
+        import zipfile
+        docx_buf = io.BytesIO()
+        with zipfile.ZipFile(docx_buf, 'w') as zf:
+            zf.writestr('word/document.xml', (
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                '<w:body><w:p><w:r><w:t>Mühürlü dize: Kömür siyahı gecede tek gitar teli</w:t></w:r></w:p></w:body></w:document>'
+            ))
+        docx_id = self.fx.asset('muhurlu-kisim.docx', docx_buf.getvalue())
         wav_id = self.fx.asset('esik-demo.wav', make_speech_with_silence_wav())
+        with atolye.database() as db:
+            import inspiration_atlas
+            inspiration_atlas.source(db, {
+                'work': self.work, 'url': 'https://example.org/trend-084',
+                'kind': 'article', 'title': 'Akustik siluet trendi 2026',
+                'access_state': 'user_excerpt',
+                'evidence': 'Yüz göstermeyen yağlı boya siluet klipler yüksek tutunma sağlıyor.',
+            })
 
         inspected = self.fx.api('/api/hiyerarsi-islem', {
-            'action': 'inspect_files', 'work': self.work, 'assets': [lyric_id, wav_id],
+            'action': 'inspect_files', 'work': self.work, 'assets': [lyric_id, docx_id, wav_id],
         })
-        self.assertEqual(len(inspected['files']), 2)
+        self.assertEqual(len(inspected['files']), 3)
         self.assertTrue(any(f['room'] in ('Redaktör', 'Müzisyen') for f in inspected['files']))
+        self.assertGreaterEqual(len(inspected['suggestions']), 1)
 
         # Launch end-to-end Ben -> Meczup -> Oda -> Ajan chain on lyric
         launched = self.fx.api('/api/hiyerarsi-islem', {
@@ -264,12 +282,18 @@ class Gel024LivingAtelierTests(unittest.TestCase):
         state = self.fx.api('/api/hiyerarsi?work=' + self.work)
         chain = next(item for item in state['chains'] if item['id'] == run_id)
         self.assertEqual(chain['state'], 'awaiting_owner')
+        self.assertEqual(chain['revision'], 1)
         self.assertIsNotNone(chain['owner_package'])
+        first_deliv = chain['owner_package']['deliverables'][0]
+        self.assertTrue(first_deliv['name'].endswith('.md'))
+        self.assertIn('kehribar bir lamba yanar', first_deliv['preview_text'])
+        self.assertIn('Kömür siyahı gecede tek gitar teli', first_deliv['preview_text'])
+        self.assertIn('Akustik siluet trendi 2026', first_deliv['preview_text'])
         self.assertTrue(any(ev['sender'] == 'Meczup' or ev['recipient'] == 'Meczup' for ev in chain['events']))
 
         # Verify physical 3-tier folder structure: Meczup Havuzu -> Odalar -> Ajan Klasörleri
         folders = self.fx.api('/api/atolye-klasorler?work=' + self.work)
-        self.assertGreaterEqual(len(folders['meczup_pool']), 2)
+        self.assertGreaterEqual(len(folders['meczup_pool']), 3)
         self.assertGreaterEqual(len(folders['rooms']), 8)
         music_room = next(r for r in folders['rooms'] if 'Müzik' in r['label'])
         self.assertTrue(any(ag['counts'].get('Teslimler', 0) >= 1 for ag in music_room['agents']))

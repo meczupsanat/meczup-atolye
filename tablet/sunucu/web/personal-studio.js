@@ -92,8 +92,9 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null, selec
       for(const ch of chains.slice(0,8)){
         const box=element('article','','studio-record chain-package');
         const stateTr=({running:'Odalar çalışıyor',awaiting_owner:'Meczup son onayını bekliyor',approved:'Onaylandı · Mühürlendi',blocked:'Engel var'})[ch.state]||ch.state;
+        const roundNo=ch.revision||ch.revision_round||1;
         box.append(
-          element('strong',ch.title+' · v'+(ch.revision_round+1)+' · '+stateTr),
+          element('strong',ch.title+' · Tur '+roundNo+' · '+stateTr),
           element('p','Denetleyen: '+ch.supervisor+' · Yol: '+(ch.stages||[]).map(s=>(roomNames[s.room]||s.room)+' ('+s.agent+')').join(' → '),'sub')
         );
         if(ch.owner_package){
@@ -103,10 +104,25 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null, selec
             box.append(element('span','Yaratıcı DNA ('+pkg.dna_audit.profile+'): '+(pkg.dna_audit.passed?'Uyumlu':'Uyarı var ('+pkg.dna_audit.violations.length+')'),'badge '+(pkg.dna_audit.passed?'badge-ok':'badge-warn')));
           }
           for(const d of pkg.deliverables||[]){
-            const row=element('div','','studio-actions-row');
-            row.append(element('small',(roomNames[d.room]||d.room)+' · '+d.agent+' (v'+d.version+')'));
-            if(d.asset)row.append(studioButton('İndir: '+d.name,()=>downloadWorkAsset(d.asset,d.name)));
-            box.append(row);
+            const rLabel=d.room_label||roomNames[d.room]||d.room;
+            if(d.preview_text){
+              const reader=element('details','','deliverable-reader');
+              reader.append(
+                element('summary','📄 Oku: '+rLabel+' · '+d.agent+' (v'+d.version+')'),
+                element('pre',d.preview_text,'studio-preview deliverable-body')
+              );
+              if(d.asset){
+                const dlRow=element('div','','studio-actions-row');
+                dlRow.append(studioButton('İndir: '+d.name,()=>downloadWorkAsset(d.asset,d.name)));
+                reader.append(dlRow);
+              }
+              box.append(reader);
+            }else{
+              const row=element('div','','studio-actions-row');
+              row.append(element('small',rLabel+' · '+d.agent+' (v'+d.version+')'));
+              if(d.asset)row.append(studioButton('İndir: '+d.name,()=>downloadWorkAsset(d.asset,d.name)));
+              box.append(row);
+            }
           }
           const trail=element('details');
           trail.append(element('summary','İki katmanlı devir izi ('+((ch.handoff_log||[]).length)+' kayıt)'));
@@ -138,6 +154,14 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null, selec
         chainList.append(box);
       }
       hierCard.append(chainList);
+      if(chains.some(c=>c.state==='running')){
+        setTimeout(()=>{
+          if(!panel.isConnected||document.hidden)return;
+          const activeEl=document.activeElement;
+          if(activeEl&&panel.contains(activeEl)&&['INPUT','TEXTAREA','SELECT'].includes(activeEl.tagName))return;
+          draw().catch(()=>{});
+        },1800);
+      }
     }
 
     // Creative DNA & 1-Click Work Story Compiler

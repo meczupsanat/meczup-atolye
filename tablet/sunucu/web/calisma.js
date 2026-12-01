@@ -990,6 +990,31 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     }
   });
   send.form.classList.add('chat-composer');
+  if (!isPhone) {
+    const roomChatActions = element('div', '', 'meczup-action-bar');
+    const directLabel = agent
+      ? '⚡ ' + agent + ' görev olarak alsın (Meczup denetlesin)'
+      : '⚡ ' + (roomNames[room] || room) + ' görev olarak alsın (Meczup denetlesin)';
+    const directBtn = studioButton(directLabel, async () => {
+      const typed = message.value.trim();
+      const recent = (state.turns || []).slice(-4).map(t => 'Sen: ' + t.message).join('\n');
+      const brief = typed || recent;
+      if (!brief) throw new Error('Önce bu ' + (agent ? 'uzmana' : 'odaya') + ' verilecek görevi yaz.');
+      const launched = await api('/api/hiyerarsi-islem', {
+        action: 'launch', request_id: newRequestId(),
+        work: scope.work || window.activeFocusWork || '',
+        route: agent ? 'agent' : 'room',
+        room, ...(agent ? {agent} : {}),
+        title: brief.split('\n')[0].slice(0, 90), brief
+      });
+      if (typed) { message.value = ''; rememberDraft(); }
+      notify('Görev Meczup denetiminde başlatıldı: ' + (launched.stages || []).map(s => (roomNames[s.room] || s.room) + ' (' + s.agent + ')').join(' → '));
+      if (typeof showPersonalStudio === 'function') await showPersonalStudio(launched.work);
+    });
+    directBtn.classList.add('meczup-action-primary');
+    roomChatActions.append(directBtn);
+    send.form.append(roomChatActions);
+  }
   const entry = element('div', '', 'chat-entry');
   entry.append(message, send.action);
   send.form.append(preview, status, entry);

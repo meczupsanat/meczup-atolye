@@ -79,9 +79,9 @@ if (!isPhone) {
     const actionHost = element('div', '', 'studio-list');
     const inferFromFile = name => {
       const lower = String(name || '').toLocaleLowerCase('tr');
-      if (/\.(wav|mp3|flac|m4a|ogg)$/i.test(lower)) return {kind:'Şarkı', rooms:['Müzisyen', 'Kurgu', 'Tasarı', 'social', 'marketing', 'analysis', 'partnerships', 'accounting']};
-      if (/\.(mp4|mov|webm|mkv|png|jpg|jpeg|webp)$/i.test(lower)) return {kind:'Video', rooms:['Kurgu', 'Müzisyen', 'Tasarı', 'social', 'marketing', 'analysis', 'accounting']};
-      if (/\.(docx|txt|md|pdf|rtf)$/i.test(lower)) return {kind:'Kitap', rooms:['Redaktör', 'Müzisyen', 'Tasarı', 'Kurgu', 'marketing', 'social', 'analysis', 'opportunities']};
+      if (/\.(wav|mp3|flac|m4a|ogg)$/i.test(lower)) return {kind:'Şarkı', rooms:['Müzisyen', 'Kurgu', 'Redaktör', 'Tasarı', 'social', 'marketing', 'analysis', 'ledger']};
+      if (/\.(mp4|mov|webm|mkv|png|jpg|jpeg|webp)$/i.test(lower)) return {kind:'Video', rooms:['Kurgu', 'Müzisyen', 'Redaktör', 'Tasarı', 'social', 'marketing', 'analysis', 'ledger']};
+      if (/\.(docx|txt|md|pdf|rtf)$/i.test(lower)) return {kind:'Kitap', rooms:['Redaktör', 'Müzisyen', 'Tasarı', 'Kurgu', 'marketing', 'social', 'analysis', 'mail']};
       return {kind:'Diğer', rooms:['Tasarı', 'Redaktör', 'Kurgu', 'analysis', 'social']};
     };
     const upload = studioForm('Dosyayı Meczup Havuzuna Bırak', async () => {
@@ -108,15 +108,36 @@ if (!isPhone) {
       const card = element('section', '', 'studio-record hierarchy-card');
       card.append(
         element('strong', 'Meczup Havuzu · ' + targetTitle + ' (' + picked.length + ' dosya tanındı)'),
-        element('p', inspected.summary || 'Dosyalar havuza alındı; nasıl ilerlemek istersin?')
+        element('p', 'Dosyalar Meczup Ortak Havuzu’na alındı; ilgili odalar ve ajanlarla tek tıkla başlatabilirsin:')
       );
-      for (const rec of inspected.recognized || []) {
-        card.append(element('p', '• ' + rec.name + ' → ' + rec.kind_label + ' (' + (rec.suggested_rooms || []).map(r => roomNames[r] || r).join(', ') + ')', 'sub'));
+      for (const line of inspected.detected || []) {
+        card.append(element('p', '• ' + line, 'sub'));
       }
-      const defaultBrief = note.value.trim() || inspected.suggested_brief || ('Eklenen dosyaları (' + picked.map(i => i.name).join(', ') + ') işle ve uçtan uca hazırla.');
+      const defaultBrief = note.value.trim() || (inspected.suggestions?.[0]?.goal) || ('Eklenen dosyaları (' + picked.map(i => i.name).join(', ') + ') işle ve uçtan uca hazırla.');
       const btns = element('div', '', 'studio-actions-row');
-      btns.append(
-        studioButton('🚀 Meczup Yönetsin: Uçtan Uca Başlat', async () => {
+      for (const sug of inspected.suggestions || []) {
+        if (sug.action === 'open_cinecode') {
+          btns.append(studioButton('🎬 ' + sug.label, async () => {
+            const latestWorks = (await api('/api/eserler')).works;
+            const wObj = latestWorks.find(w => w.id === targetWorkId);
+            if (wObj && typeof showEpisodeStudio === 'function') await showEpisodeStudio(wObj, 'cinecode');
+            else if (wObj && typeof showProjectCenter === 'function') await showProjectCenter(wObj);
+          }));
+        } else if (sug.template) {
+          btns.append(studioButton('🚀 ' + sug.label, async () => {
+            const briefText = note.value.trim() || sug.goal || defaultBrief;
+            const launched = await api('/api/hiyerarsi-islem', {
+              action:'launch', request_id:newRequestId(), work:targetWorkId,
+              template:sug.template, title:(targetTitle + ' · ' + sug.label).slice(0, 90),
+              brief:briefText, route:'meczup', asset_ids:assetIds
+            });
+            notify('Meczup zinciri başlatıldı: ' + (launched.stages || []).map(s => (roomNames[s.room] || s.room)).join(' → '));
+            await showPersonalStudio(targetWorkId);
+          }));
+        }
+      }
+      if (!(inspected.suggestions || []).some(s => s.template)) {
+        btns.append(studioButton('🚀 Meczup Yönetsin: Uçtan Uca Başlat', async () => {
           const launched = await api('/api/hiyerarsi-islem', {
             action:'launch', request_id:newRequestId(), work:targetWorkId,
             title:(targetTitle + ' · ' + defaultBrief).slice(0, 90),
@@ -124,7 +145,9 @@ if (!isPhone) {
           });
           notify('Meczup zinciri başlatıldı: ' + (launched.stages || []).map(s => (roomNames[s.room] || s.room)).join(' → '));
           await showPersonalStudio(targetWorkId);
-        }),
+        }));
+      }
+      btns.append(
         studioButton('💬 Meczup’la Sohbette Konuş', async () => {
           if (deskDialog.open) deskDialog.close();
           await showMeczupChat('Eklediğim dosya (' + targetTitle + '): ' + picked.map(i => i.name).join(', ') + '.\n' + defaultBrief);

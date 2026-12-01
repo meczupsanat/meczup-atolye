@@ -613,12 +613,15 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
                 w_row=studio.work_row(db,run['work'])
                 dna=atelier_hierarchy.get_work_dna(db,run['work'])
                 pool_rows=[dict(r) for r in db.execute('SELECT name,size FROM assets WHERE work=? AND url IS NULL ORDER BY created DESC LIMIT 12',(run['work'],))]
+                src_excerpts=atelier_hierarchy.extract_pool_source_excerpts(db,root,run['work'])
+                trend_sigs=atelier_hierarchy.extract_inspiration_and_trends(db,run['work'])
                 prev_txt=''
                 if args.get('inherit_previous') and position>0:
                     prev_txt=inherit_previous(db,root,run['goal'],position,'')
                 synth_md=atelier_hierarchy.local_specialist_synthesis(
                     w_row['title'],args.get('_stage_meta') or {'room':room,'agent':agent,'focus':args.get('goal_text','')},
-                    args.get('goal_text',''),pool_rows,dna,previous_summary=prev_txt,revision_note=args.get('revision_note','')
+                    args.get('goal_text',''),pool_rows,dna,previous_summary=prev_txt,revision_note=args.get('revision_note',''),
+                    source_excerpts=src_excerpts,trend_signals=trend_sigs,
                 )
                 saved=project_center.save_file(db,root,run['work'],f"oda-uzman-teslimi-{position+1}.md",synth_md.encode('utf-8'),room,agent)
                 result={'outputs':[saved],'summary':synth_md[:400]}

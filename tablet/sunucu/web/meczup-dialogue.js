@@ -309,15 +309,27 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
 
   const actionBar = element('div', '', 'meczup-action-bar');
   const attachBtn = studioButton('Dosya ekle', () => byId('bottom-file')?.click());
+  const directLaunchBtn = studioButton('🚀 Talimatı başlat', async () => {
+    const excerpt = chatExcerpt();
+    if (!excerpt) throw new Error('Önce Meczup’a bir talimat veya güfte yaz.');
+    const launched = await api('/api/hiyerarsi-islem', {
+      action: 'launch', request_id: newRequestId(),
+      work: window.activeFocusWork || '', route: 'meczup',
+      title: excerpt.split('\n')[0].slice(0, 90), brief: excerpt
+    });
+    if (message.value.trim()) { message.value = ''; meczupChatDraft = ''; }
+    notify('Meczup zinciri başlattı: ' + (launched.stages || []).map(s => (roomNames[s.room] || s.room)).join(' → '));
+    await showPersonalStudio(launched.work);
+  });
+  directLaunchBtn.classList.add('meczup-action-primary');
   const runAutoBtn = studioButton('Meczup yönetsin', () => showPersonalStudio(window.activeFocusWork || '', chatExcerpt()));
-  runAutoBtn.classList.add('meczup-action-primary');
   const multiPlanBtn = studioButton('Çok odalı plan', () => showMeczupPlan(chatExcerpt()));
   const taskBtn = studioButton('Talimata çevir', () => {
     const excerpt = chatExcerpt();
     if (!excerpt) throw new Error('Önce Meczup’la konuş veya bir hedef yaz.');
     meczupTaskDraft(excerpt);
   });
-  actionBar.append(attachBtn, runAutoBtn, multiPlanBtn, taskBtn);
+  actionBar.append(attachBtn, directLaunchBtn, runAutoBtn, multiPlanBtn, taskBtn);
   const hasAnyModel = Boolean(state.gemini || (state.gateway_models || []).some(m => m.connected && m.enabled));
   if (!hasAnyModel && !isPhone) {
     const connectBtn = studioButton('Canlı AI kapalı · Gemini bağla', () => byId('open-connections')?.click());

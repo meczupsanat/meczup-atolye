@@ -847,12 +847,15 @@ function selectRoom(key, moveFocus = false) {
     if (previous !== 'Meczup') roomQueue.push(previous);
   }
   selectedRoom = key;
+  const mapPanel = document.querySelector('.panel.map');
+  if (mapPanel) mapPanel.classList.toggle('is-overview', key === 'Meczup');
   byId('room-chat').hidden = key === 'Meczup';
   byId('assign-room').hidden = key === 'Meczup';
   byId('room-marketing').hidden = key !== 'marketing';
   byId('room-analysis').hidden = key !== 'analysis';
   byId('room-ledger').hidden = key !== 'ledger';
   const room = rooms[key];
+  byId('map-title').textContent = key === 'Meczup' ? 'Çalışma odaları' : room.name;
   byId('queue-title').textContent = key === 'Meczup' ? 'Görevler' : room.name + ' görevleri';
   closeAgent();
   paintGraph(key, roomAgents(key));

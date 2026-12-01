@@ -1902,3 +1902,73 @@ body:not(.phone) .chat-frame.is-docked .studio-transcript.chat-transcript {
   color: var(--muted);
   font-size: .74rem;
 }
+
+/* Declutter orbital room stage, deduplicate docked Meczup chrome & fix phone map visibility */
+#active {
+  display: none !important;
+}
+body:not(.phone) #desk-dock .dock-goal-status {
+  display: none !important;
+}
+.desk-stage .map.is-overview {
+  padding: .32rem .42rem !important;
+}
+.desk-stage .map.is-overview > .section-head {
+  display: none !important;
+}
+.desk-stage .map:not(.is-overview) > .section-head {
+  padding: .2rem .35rem;
+  margin-bottom: .3rem;
+  gap: .4rem;
+  align-items: center;
+}
+.desk-stage .map:not(.is-overview) > .section-head > h2 {
+  font-size: 1.05rem;
+  margin: 0 .35rem 0 0;
+}
+body:not(.phone) #chat-session-tabs:not(.has-multiple) {
+  display: none !important;
+}
+body:not(.phone) .chat-frame.is-docked {
+  position: relative;
+}
+body:not(.phone) .chat-frame.is-docked:not(.is-minimized) > .window-titlebar {
+  position: absolute;
+  top: 4px;
+  right: 8px;
+  z-index: 4;
+  padding: 0;
+  min-height: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+body:not(.phone) .chat-frame.is-docked:not(.is-minimized) > .window-titlebar > h2 {
+  display: none;
+}
+.phone .desk-stage .map {
+  display: none !important;
+}
+
+/* Inline specialist deliverable reader inside Meczup Owner Approval Package */
+.deliverable-reader {
+  margin: .38rem 0 !important;
+  padding: .42rem .65rem !important;
+  border-radius: 10px !important;
+  border: 1px solid rgba(132, 164, 188, .32) !important;
+  background: rgba(13, 21, 30, .82) !important;
+}
+.deliverable-reader > summary {
+  cursor: pointer;
+  font-size: .86rem;
+  color: #f6e4c1;
+}
+.deliverable-body {
+  max-height: 260px;
+  overflow: auto;
+  white-space: pre-wrap;
+  font-size: .82rem;
+  line-height: 1.5;
+  margin-top: .42rem;
+}
+

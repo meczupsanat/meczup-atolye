@@ -57,10 +57,15 @@ const chatWorkspace = (() => {
         tab.setAttribute('aria-pressed', String(!minimized));
       });
       minimize.setAttribute('aria-label', title + ' sohbetini küçült');
+      const syncSessionTabs = () => {
+        const tabsBar = byId('chat-session-tabs');
+        if (tabsBar) tabsBar.classList.toggle('has-multiple', entries.size > 1);
+      };
       const close = button('×', () => {
         entries.delete(key);
         frame.remove();
         tab.remove();
+        syncSessionTabs();
         if (docked) byId('bottom-brief').hidden = false;
       });
       close.setAttribute('aria-label', title + ' sohbetini kapat');
@@ -71,9 +76,10 @@ const chatWorkspace = (() => {
       tab.className = 'chat-session-tab';
       tab.setAttribute('aria-pressed', 'true');
       byId('chat-session-tabs').append(tab);
-      frame.append(titlebar, body);
       entry = {frame, body, tab, titlebar, docked};
       entries.set(key, entry);
+      syncSessionTabs();
+      frame.append(titlebar, body);
       frame.addEventListener('pointerdown', () => { frame.style.zIndex = String(++zIndex); });
       if (docked) {
         byId('chat-dock-slot').append(frame);

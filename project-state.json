@@ -22,7 +22,7 @@
     "tests": {
       "python": "PASS 624/624 across 77 modules on 0.84-test.1 (external providers mocked)",
       "browser": "PASS 22/22 real Google Chrome 158 Playwright scenarios on 0.84-test.1",
-      "android_release": "PASS Gradle 8.9 assembleRelease + zipalign 4 (unsigned SHA-256 e16efcb6b7e3d58c06ad669340fd3504480f4f0d8c0dccbd62bb7fcc6d07487a)",
+      "android_release": "PASS Gradle 8.9 assembleRelease + zipalign 4 (unsigned SHA-256 3ea3fc0d73ca8dedc34702cc25db1bd0d90d78e425a65a784ff7fba8a984e65b)",
       "physical_and_creative": "awaiting_batch_matepad_live_gemini_acceptance_on_084_test_1",
       "source_validation": "PASS scripts/check_project_memory.py + scripts/check_personal_coverage.py",
       "legacy_064_migration": "PASS actual 0.64 source (0ceb0d018fae18cf555b9bcf6f79beab583ce8c6) and synthetic data"
