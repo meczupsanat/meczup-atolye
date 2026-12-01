@@ -330,7 +330,7 @@ class Gel024LivingAtelierTests(unittest.TestCase):
         })
         self.assertEqual(approved['state'], 'approved')
 
-        # Direct Room dispatch ('route': 'room') still supervised by Meczup + Story Compiler + Creative DNA audit
+        # Direct Room dispatch ('route': 'room') follows K1 hybrid model: Room supervises with Meczup CC
         room_chain = self.fx.api('/api/hiyerarsi-islem', {
             'action': 'launch',
             'work': self.work,
@@ -340,7 +340,8 @@ class Gel024LivingAtelierTests(unittest.TestCase):
             'instruction': 'Güftenin vezin ve imge bütünlüğünü kontrol et.',
             'request_id': identity(),
         })
-        self.assertEqual(room_chain['supervisor'], 'Meczup')
+        self.assertEqual(room_chain['supervisor'], 'Yazı Atölyesi')
+        self.assertTrue(room_chain.get('meczup_cc'))
         for _ in range(len(room_chain['stages']) * 2 + 4):
             res_step = personal_runtime.cycle(atolye.database, atolye.asset_root(), worker='test-worker-084')
             if isinstance(res_step, dict) and res_step.get('kind') == 'idle':

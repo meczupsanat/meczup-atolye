@@ -91,11 +91,12 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null, selec
       const chainList=element('div','','studio-list');
       for(const ch of chains.slice(0,8)){
         const box=element('article','','studio-record chain-package');
-        const stateTr=({running:'Odalar çalışıyor',awaiting_owner:'Meczup son onayını bekliyor',approved:'Onaylandı · Mühürlendi',blocked:'Engel var'})[ch.state]||ch.state;
+        const stateTr=({running:'Odalar çalışıyor',awaiting_owner:'Son onayını bekliyor',approved:'Onaylandı · Mühürlendi',blocked:'Engel var'})[ch.state]||ch.state;
         const roundNo=ch.revision||ch.revision_round||1;
+        const isDirectRoom=Boolean(ch.meczup_cc && ch.supervisor!=='Meczup');
         box.append(
           element('strong',ch.title+' · Tur '+roundNo+' · '+stateTr),
-          element('p','Denetleyen: '+ch.supervisor+' · Yol: '+(ch.stages||[]).map(s=>(roomNames[s.room]||s.room)+' ('+s.agent+')').join(' → '),'sub')
+          element('p','Denetleyen: '+ch.supervisor+(isDirectRoom?' (Doğrudan oda teslimi · Meczup bilgide)':'')+' · Yol: '+(ch.stages||[]).map(s=>(roomNames[s.room]||s.room)+' ('+s.agent+')').join(' → '),'sub')
         );
         if(ch.owner_package){
           const pkg=ch.owner_package;
@@ -133,21 +134,33 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null, selec
         }
         if(ch.state==='awaiting_owner'){
           const revInput=studioControl('input',{placeholder:'Düzeltme notun (örn: Nakarat temposunu düşür, sahneyi karanlıklaştır)…',maxLength:1200});
+          const pubAtInput=studioControl('input',{type:'datetime-local'});
           const btnRow=element('div','','studio-actions-row');
           btnRow.append(
             studioButton('✅ Paketi Onayla (Meczup Mührü)',async()=>{
-              await api('/api/hiyerarsi-islem',{action:'decide',work:work.id,chain:ch.id,decision:'approve',confirmed:true});
-              notify('Meczup paketi onaylandı ve teslimler mühürlendi.');await draw();
+              await api('/api/hiyerarsi-islem',{
+                action:'decide',work:work.id,chain:ch.id,decision:'approve',confirmed:true,
+                ...(pubAtInput.value?{publish_at:new Date(pubAtInput.value).toISOString(),schedule_publications:true}:{})
+              });
+              notify(pubAtInput.value?'Paket onaylandı ve seçilen tarihle yayın takvimine alındı.':'Meczup paketi onaylandı ve teslimler mühürlendi.');
+              await draw();
             }),
             studioButton('↩ Düzeltme İste (İlgili Odaya Gönder)',async()=>{
               if(!revInput.value.trim())throw new Error('Düzeltme notunu kısaca yaz.');
               await api('/api/hiyerarsi-islem',{action:'decide',work:work.id,chain:ch.id,decision:'revise',feedback:revInput.value.trim(),request_id:newRequestId()});
-              notify('Düzeltme Meczup üzerinden ilgili odaya ve ajana iletildi.');
+              notify('Düzeltme ilgili odaya ve ajana iletildi.');
               setTimeout(()=>{if(panel.isConnected)draw().catch(()=>{});},900);
               await draw();
             })
           );
-          box.append(revInput,btnRow);
+          if(isDirectRoom){
+            btnRow.append(studioButton('⬆️ Meczup’a Devret (Çok Odalı)',async()=>{
+              await api('/api/hiyerarsi-islem',{action:'escalate',work:work.id,chain:ch.id,note:'Başka odaya devir gerektiği için Meczup yönetimine alındı.'});
+              notify('İş Meczup yönetimine devredildi.');
+              await draw();
+            }));
+          }
+          box.append(studioField('Tek onayla yayın zamanla · K4 Ek A (isteğe bağlı)',pubAtInput),revInput,btnRow);
         }else if(ch.state==='running'){
           box.append(studioButton('Durumu yenile',draw));
         }
@@ -290,7 +303,7 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null, selec
           sceneList,studioField('Zamanlı altyazı',captions),studioField('Altyazı metnini ve sürelerini son sesle dinleyerek doğruladım',captionConfirmed));
       }
       if(kind==='publication_package')fields.append(selection);
-      if(!available(kind))fields.append(element('p','Bu cihazda gerekli yerel araç bulunmuyor. Çıktı üretilmiş sayılmayacak.'));
+      if(!available(kind))fields.append(element('p','Bu adım bilgisayar aracı gerektirir. Tablette video üretimi için Eser Merkezi → Canlı 2.5D Sahne Stüdyosu doğrudan çalışır.','sub'));
     };
     const form=studioForm('Çalışma kapsamını gör',async()=>{
       const room=roomFor();const agents=library.rooms[room]||[];
@@ -478,25 +491,38 @@ async function showPersonalDataForm(work,kind){
 
 async function showAlternateModels(){
   const state=await api('/api/model-baglantilari');const panel=studioSection('Model bağlantıları');
-  panel.append(element('p','Gemini bağlantısı mevcut ayarlardan sürer. Diğer sağlayıcılar (OpenAI / Claude) seçtiğin model ve doğruladığın tarife ile kullanılır; şifreli hatırla seçeneğiyle Android Keystore / yerel kasada saklanır.'));
-  const provider=studioSelect([['openai','OpenAI'],['anthropic','Claude']]);
-  const model=studioControl('input',{required:true,maxLength:100});
+  panel.append(element('p','Gemini Pro varsayılan bağlantın olarak sürer. İstersen Claude, OpenAI veya kendi bilgisayarındaki yerel açık kaynak modeli (Ollama · sıfır maliyet) kalıcı olarak bağlayabilirsin.'));
+  const provider=studioSelect([['anthropic','Claude (Anthropic)'],['openai','OpenAI'],['local_openai','Yerel Açık Kaynak Model (Ollama / localhost · ücretsiz)']]);
+  const model=studioControl('input',{required:true,maxLength:100,placeholder:'claude-sonnet-4-5 veya llama3.2'});
+  const endpoint=studioControl('input',{type:'url',maxLength:300,placeholder:'http://127.0.0.1:11434/v1'});
   const key=studioControl('input',{type:'password',autocomplete:'off',maxLength:4096});
-  const input=studioControl('input',{type:'number',min:0,step:'0.000001',required:true});
-  const output=studioControl('input',{type:'number',min:0,step:'0.000001',required:true});
-  const source=studioControl('input',{type:'url',required:true});
+  const input=studioControl('input',{type:'number',min:0,step:'0.000001',value:'0',required:true});
+  const output=studioControl('input',{type:'number',min:0,step:'0.000001',value:'0',required:true});
+  const source=studioControl('input',{type:'url',value:'https://localhost/yerel',required:true});
   const tokens=studioControl('input',{type:'number',min:32,max:8192,value:'1600',required:true});
   const rememberKey=studioControl('input',{type:'checkbox',checked:true});
+  const epField=studioField('Yerel model adresi (yalnız Ollama / localhost için)',endpoint);
+  const syncProviderUI=()=>{
+    const isLocal=provider.value==='local_openai';
+    epField.hidden=!isLocal;
+    if(isLocal){
+      if(!endpoint.value)endpoint.value='http://127.0.0.1:11434/v1';
+      input.value='0';output.value='0';
+      if(!source.value)source.value='https://ollama.com';
+    }
+  };
+  provider.addEventListener('change',syncProviderUI);syncProviderUI();
   const form=studioForm('Modeli, tarifeyi ve bağlantıyı kaydet',async()=>{
     await api('/api/model-baglantilari',{provider:provider.value,model:model.value,api_key:key.value,
+      ...(provider.value==='local_openai'?{endpoint_url:endpoint.value.trim()}:{}),
       remember:rememberKey.checked,
       input_rate:Math.round(Number(input.value)*1000000),output_rate:Math.round(Number(output.value)*1000000),
       max_tokens:Number(tokens.value),price_source:source.value,checked:new Date().toISOString(),confirmed:true});
     key.value='';await showAlternateModels();
   });
-  form.form.append(studioField('Sağlayıcı',provider),studioField('Hesabındaki model kimliği',model),
-    studioField('API anahtarı',key),
-    studioField('Bu cihazda şifreli hatırla (Android Keystore / Yerel Kasa)',rememberKey),
+  form.form.append(studioField('Sağlayıcı',provider),epField,studioField('Hesabındaki model kimliği',model),
+    studioField('API anahtarı (yerel Ollama için boş bırakabilirsin)',key),
+    studioField('Bu cihazda kalıcı olarak şifreli hatırla (sen koparana kadar bağlı kalır)',rememberKey),
     studioField('Girdi · USD / milyon token',input),
     studioField('Çıktı · USD / milyon token',output),studioField('Kontrol ettiğin tarife bağlantısı',source),
     studioField('En fazla çıktı tokenı',tokens),form.action);panel.append(form.form);
@@ -605,8 +631,9 @@ function approvalResolution(work,goal,refresh){
 }
 function remoteToolPanel(run,work,refresh){
   const panel=element('details');panel.append(element('summary','Bu adımı bilgisayarımda çalıştır'));
-  const pending=run.operations.find(op=>['blocked','pending'].includes(op.state));
+  const pending=run.operations.find(op=>['blocked','remote_waiting'].includes(op.state));
   const existing=run.remote_grants.filter(r=>!r.revoked&&r.state!=='completed');
+  if(!pending&&!existing.length){panel.hidden=true;return panel;}
   for(const grant of existing)panel.append(element('p','İzin · '+grant.expires),studioButton('Bu uzak erişimi iptal et',async()=>{
     await api('/api/uzak-arac-izin',{run:run.id,revoke:grant.id});await refresh();
   }));

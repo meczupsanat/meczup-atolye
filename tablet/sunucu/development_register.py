@@ -73,7 +73,8 @@ ITEMS.extend([
  ('GEL-021','İnceleme','Kaynak, amaç ve tarihsel fikir denetimi','source_audited','P0','docs/incelemeler/2026-11-21-kapsamli-proje-incelemesi.md','391 taban testi yeni geliştirmeyi doğrulamaz.'),
  ('GEL-022','Kişisel Atölye','Ticari kapsam dışındaki toplu geliştirme','source_integrated_082','P0','docs/gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md','Kaynak, toplu otomatik test, tek aday; cihaz, sanat ve canlı hesap kabulü ayrı.'),
  ('GEL-023','Küresel Atölye','Orkestra yönetimi, Cinecode 2.5D, MCP OAuth, YouTube ekleri, seri büyüme ve modern arayüz','source_candidate_083','P0','docs/gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md','Otomatik Python/Chromium ve 0.83 imzasız APK adayı; imzalama, MatePad/telefon, canlı API ve gerçek eser kabulü ayrı.'),
- ('GEL-024','Yaşayan Atölye','Şifreli kasa, Ben-Meczup-Oda-Ajan canlı zinciri, 3-katmanlı klasörler, FFmpeg-siz 2.5D sesli WebM ve MatePad UX 2.0','source_candidate_084','P0','docs/gelistirmeler/GEL-024-yasayan-atolye-084.md','Otomatik Python/Chromium ve 0.84 imzasız APK adayı; yerel imzalama, MatePad/telefon, canlı API ve gerçek eser kabulü ayrı.')])
+ ('GEL-024','Yaşayan Atölye','Şifreli kasa, Ben-Meczup-Oda-Ajan canlı zinciri, 3-katmanlı klasörler, FFmpeg-siz 2.5D sesli WebM ve MatePad UX 2.0','source_candidate_084','P0','docs/gelistirmeler/GEL-024-yasayan-atolye-084.md','Otomatik Python/Chromium ve 0.84 imzasız APK adayı; yerel imzalama, MatePad/telefon, canlı API ve gerçek eser kabulü ayrı.'),
+ ('GEL-025','Yaşayan Otomasyon','K1-K17 kalıcı bağlantılar, 3-katmanlı K4 onay/bütçe, çoklu sosyal hesap/OAuth, yaşayan Meczup + canlı yorumlar, K11/K12 global dublaj/tek kişi kurgu ve K14 ev dışından telefon','source_candidate_085','P0','docs/gelistirmeler/GEL-025-yasayan-otomasyon-085.md','Otomatik Python/Chromium, 0.64 geçiş ve 0.85 imzasız APK adayı; yerel .p12 imzalama, MatePad/telefon ve canlı hesap tek toplu kabulü ayrı.')])
 
 
 def initialize(db):
@@ -106,7 +107,7 @@ def listing(db):
     for item in items:groups[item["state"]]=groups.get(item["state"],0)+1
     return {"items":items,"notes":notes,"summary":groups,
             "warnings":[
-                "0.65/0.66 adları tarihsel kayıt; güncel birleşik taban 0.82/0.83, aktif kaynak adayı 0.84 / GEL-024.",
+                "0.65/0.66 adları tarihsel kayıt; güncel birleşik taban 0.82/0.83/0.84, aktif kaynak adayı 0.85 / GEL-025.",
                 "Kayıtlar cihazı/GitHub'ı kendiliğinden doğrulamaz; CI ve kullanıcı delili olmadan tamamlandı sayılmaz.",
                 "Eski PR #2–#9 topluca birleştirilmemeli; fark ve bağımlılıklar ayrı incelenmeli.",
                 "GEL-001 gerçek Eşik ve yedek geri yükleme kabulü hâlâ açıktır."

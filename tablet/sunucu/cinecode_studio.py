@@ -746,10 +746,14 @@ def save_rendered_webm(db, root, work, storyboard_id, raw_webm_bytes, *, room='K
         raise ValueError('WebM video kaydı öncesi en az 2 örnek sahne karesini onaylayın.')
     if not isinstance(raw_webm_bytes, (bytes, bytearray)) or len(raw_webm_bytes) < 64 or len(raw_webm_bytes) > MAX_VIDEO_BYTES:
         raise ValueError('Geçerli bir WebM video akışı alınamadı.')
-    if not bytes(raw_webm_bytes[:4]) == b'\x1a\x45\xdf\xa3':
-        raise ValueError('Yalnız doğrulanmış EBML/WebM video çıktısı arşivlenebilir.')
+    head = bytes(raw_webm_bytes[:12])
+    is_webm = head[:4] == b'\x1a\x45\xdf\xa3'
+    is_mp4 = len(head) >= 8 and head[4:8] == b'ftyp'
+    if not (is_webm or is_mp4):
+        raise ValueError('Yalnız doğrulanmış EBML/WebM veya MP4 video çıktısı arşivlenebilir.')
+    ext = 'webm' if is_webm else 'mp4'
     saved = project_center.save_file(
-        db, root, work, f"cinecode-sahne-v{board['version']}.webm",
+        db, root, work, f"cinecode-sahne-v{board['version']}.{ext}",
         bytes(raw_webm_bytes), room=room, agent=agent)
     probed = tools.probe(root / saved['asset'])
     try:

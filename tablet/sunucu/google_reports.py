@@ -25,11 +25,11 @@ def request(url, token, payload=None, headers=None):
         raise RuntimeError('Google yanıtı okunamadı.') from None
 
 
-def run(data):
+def run(data, *, fallback_token=''):
     service = studio.field(data, 'service', 20)
-    token = studio.field(data, 'token', 2000)
-    if not re.fullmatch(r'[A-Za-z0-9._~+/=-]+', token):
-        raise ValueError('Geçerli bir Google erişim belirteci gir.')
+    token = studio.field(data, 'token', 2000, False) or str(fallback_token or '').strip()
+    if not token or not re.fullmatch(r'[A-Za-z0-9._~+/=-]+', token):
+        raise ValueError('Geçerli bir Google erişim belirteci gir veya YouTube/Google hesabını kalıcı bağla.')
     target = studio.field(data, 'target', 600, False)
     end = datetime.now(timezone.utc).date() - timedelta(days=3)
     start = end - timedelta(days=27)

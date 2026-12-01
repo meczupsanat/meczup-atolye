@@ -297,40 +297,63 @@ async function kurguPreview(report,panel,sourceRun,workId) {
 
 function kurguRoughcutControls(work, jobs, refresh, workFiles = []) {
   const section=companyDetails('KURGU-03 · Üç konuşmacılı kaba kurgu');
-  section.append(element('p','Üç onaylı PCM WAV kaydını A/B/C ile eşleştir. Kurgu planı dosya özetlerini ve bağımsız kaynak eşleme satırlarını taşır. Gerçek ses kesitleri ve konuşmacı kartlı önizleme üretilir; video görüntüsü veya otomatik konuşmacı tanıma yoktur.'));
+  section.append(element('p','Tek başına Meczup kaydından (1 kişi) çok konuşmacılı sohbetlere (1–4 kişi) kadar PCM WAV kaydını seç. Enerji/konuşma zarfından konuşma sırası çıkarılır ve uzun sessizlikler otomatik kırpılır.'));
   const approved=kurguApprovedSources(jobs);
   const localWavs=(workFiles||[]).filter(f=>!f.url&&/\.wav$/i.test(f.name||''));
   const quickPool=[
     ...approved.map(job=>({key:'job:'+job.id,label:'Onaylı · '+job.title+' ('+job.versions[0].asset_name+')',ref:{job:job.id,version:job.versions[0].version},assetId:job.versions[0].asset})),
     ...localWavs.filter(f=>!approved.some(j=>j.versions[0].asset===f.id)).map(f=>({key:'asset:'+f.id,label:'Eser dosyası · '+f.name,ref:{asset:f.id},assetId:f.id}))
   ];
-  if(quickPool.length>=3){
-    const autoBox=companyDetails('⚡ Hızlı otomatik kurgu + boşluk kesme (JSON planı gerekmez)');
-    autoBox.append(element('p','Üç farklı WAV kaynağını seç; Atölye enerji/konuşma zarfından A → B → C sırasını otomatik çıkarır ve konuşma dışı uzun sessizlikleri kırpar.'));
-    const autoPicks={};
-    ['A','B','C'].forEach((sp,idx)=>{
-      const sel=studioSelect(quickPool.map(item=>[item.key,item.label]));
-      sel.value=quickPool[idx]?.key||quickPool[0].key;
-      autoPicks[sp]=sel;
-      autoBox.append(studioField('Otomatik konuşmacı '+sp+' WAV kaynağı',sel));
-    });
-    const trimBox=studioControl('input',{type:'checkbox',checked:true});
-    autoBox.append(studioField('Konuşma dışı uzun sessizlikleri otomatik kırp (boşluk kes)',trimBox));
-    autoBox.append(studioButton('Otomatik kurguyu üret ve sessizlikleri kırp',async()=>{
-      const chosen=['A','B','C'].map(sp=>{
-        const hit=quickPool.find(x=>x.key===autoPicks[sp].value);
-        if(!hit)throw new Error('Konuşmacı '+sp+' için WAV kaynağı seç.');
-        return {speaker:sp,hit};
-      });
-      if(new Set(chosen.map(c=>c.hit.assetId)).size<3)throw new Error('A, B ve C için üç farklı WAV dosyası seç.');
-      const sources=chosen.map(c=>({speaker:c.speaker,...c.hit.ref}));
-      const result=await api('/api/ajan-kurgu03',{work:work.id,sources,auto_plan:true,trim_silences:trimBox.checked,request_id:newRequestId()});
-      notify(result.report.status==='Hazır'?'Otomatik KURGU-03 ve sessizlik kırpma kaydedildi.':result.report.error,result.report.status!=='Hazır');
-      await refresh();
+  if(quickPool.length>=1){
+    const autoBox=companyDetails('⚡ Hızlı otomatik kurgu + boşluk kesme (1–4 konuşmacı · JSON gerekmez)');
+    autoBox.append(element('p','Tek başına Meczup (1 konuşmacı) veya birden çok konuşmacı seç; Atölye konuşma dışı uzun sessizlikleri kırpar ve gerçek WAV kurgusunu üretir.'));
+    const maxSpeakers=Math.min(4,quickPool.length);
+    const defaultCount=quickPool.length>=3?3:quickPool.length;
+    const countSel=studioSelect(Array.from({length:maxSpeakers},(_,i)=>{
+      const n=i+1;
+      return [String(n),n===1?'1 konuşmacı (Tek başına Meczup)':n+' konuşmacı ('+['A','B','C','D'].slice(0,n).join(' / ')+')'];
     }));
+    countSel.value=String(defaultCount);
+    const speakerLabels=['A','B','C','D'];
+    const pickHost=element('div');
+    let autoPicks={};
+    const drawPickers=()=>{
+      const count=Number(countSel.value)||1;
+      pickHost.replaceChildren();
+      autoPicks={};
+      speakerLabels.slice(0,count).forEach((sp,idx)=>{
+        const sel=studioSelect(quickPool.map(item=>[item.key,item.label]));
+        sel.value=quickPool[idx]?.key||quickPool[0].key;
+        autoPicks[sp]=sel;
+        const lbl=count===1?'Meczup / Ana konuşmacı WAV kaynağı':'Konuşmacı '+sp+' WAV kaynağı';
+        pickHost.append(studioField(lbl,sel));
+      });
+    };
+    countSel.addEventListener('change',drawPickers);
+    drawPickers();
+    const trimBox=studioControl('input',{type:'checkbox',checked:true});
+    autoBox.append(
+      studioField('Konuşmacı sayısı',countSel),
+      pickHost,
+      studioField('Konuşma dışı uzun sessizlikleri otomatik kırp (boşluk kes)',trimBox),
+      studioButton('Otomatik kurguyu üret ve sessizlikleri kırp',async()=>{
+        const count=Number(countSel.value)||1;
+        const activeSpeakers=speakerLabels.slice(0,count);
+        const chosen=activeSpeakers.map(sp=>{
+          const hit=quickPool.find(x=>x.key===autoPicks[sp].value);
+          if(!hit)throw new Error('Konuşmacı '+sp+' için WAV kaynağı seç.');
+          return {speaker:count===1?'Meczup':sp,hit};
+        });
+        if(new Set(chosen.map(c=>c.hit.assetId)).size<count)throw new Error('Her konuşmacı için farklı bir WAV dosyası seç.');
+        const sources=chosen.map(c=>({speaker:c.speaker,...c.hit.ref}));
+        const result=await api('/api/ajan-kurgu03',{work:work.id,sources,auto_plan:true,trim_silences:trimBox.checked,request_id:newRequestId()});
+        notify(result.report.status==='Hazır'?'Otomatik KURGU-03 ve sessizlik kırpma kaydedildi.':result.report.error,result.report.status!=='Hazır');
+        await refresh();
+      })
+    );
     section.append(autoBox);
   }
-  if(approved.length<3){section.append(element('p','Üç ayrı WAV ses teslimini denetle ve onayla.'));return section;}
+  if(approved.length<3){section.append(element('p','Klasik üç konuşmacılı JSON planı için üç ayrı onaylı WAV teslimi gerekir; tek veya ikili kayıtlar için yukarıdaki Hızlı Otomatik Kurgu aracını kullanabilirsin.','sub'));return section;}
   const pickers={};
   for(const speaker of ['A','B','C']){const select=kurguSourcePicker(approved);select.insertBefore(new Option('Önce planı yükle / kaynak seç',''),select.firstChild);select.value='';select.required=true;pickers[speaker]=select;}
   const planFile=studioControl('input',{type:'file',accept:'.json',required:true});let pending;

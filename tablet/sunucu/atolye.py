@@ -95,6 +95,11 @@ import youtube_extras
 import growth_studio
 import secret_store
 import atelier_hierarchy
+import social_accounts
+import autonomy_policy
+import character_engine
+import community_sync
+import dubbing_studio
 from youtube_test import PrivateTest, UploadOutcomeUnknown, video_id
 import social_posts
 import x_media
@@ -185,10 +190,16 @@ STUDIO_POST.update(('/api/orkestra-islem','/api/trend-radar-islem','/api/ogrenme
 STUDIO_POST.update(('/api/dokum-onizle','/api/dokum-calistir','/api/dokum-kurtar','/api/saglayici-kontrol'))
 STUDIO_GET.update(('/api/hiyerarsi','/api/atolye-klasorler'))
 STUDIO_POST.update(('/api/hiyerarsi-islem','/api/cinecode-webm'))
+STUDIO_GET.update(('/api/sosyal-hesaplar','/api/otonomi-kurallari','/api/karakter-akisi','/api/yorum-otomasyon','/api/dublaj','/api/telefon-uzak'))
+STUDIO_POST.update(('/api/sosyal-hesaplar','/api/otonomi-kurallari','/api/karakter-akisi','/api/yorum-otomasyon','/api/dublaj','/api/telefon-uzak'))
 PHONE_TEAM_READ = {'/api/telefon-teslimler','/api/telefon-teslim','/api/telefon-teslim-dosya'}
 PHONE_TEAM_POST = {'/api/telefon-teslim-karar'}
+PHONE_UNIFIED_READ = {'/api/telefon-ozet'}
+PHONE_UNIFIED_POST = {'/api/telefon-karar','/api/telefon-talimat'}
 STUDIO_GET.update(PHONE_TEAM_READ - {'/api/telefon-teslim-dosya'})
+STUDIO_GET.update(PHONE_UNIFIED_READ)
 STUDIO_POST.update(PHONE_TEAM_POST)
+STUDIO_POST.update(PHONE_UNIFIED_POST)
 MODELS = {
     'hafif': os.getenv('MECZUP_GEMINI_HAFIF', 'gemini-3.5-flash-lite'),
     'kapsamli': os.getenv('MECZUP_GEMINI_KAPSAMLI', 'gemini-3.8-flash'),
@@ -212,6 +223,7 @@ ASSETS = {
     '/personal-studio.js': ('personal-studio.js', 'text/javascript; charset=utf-8'),
     '/cinecode-player.js': ('cinecode-player.js', 'text/javascript; charset=utf-8'),
     '/episode-studio.js': ('episode-studio.js', 'text/javascript; charset=utf-8'),
+    '/automation-studio.js': ('automation-studio.js', 'text/javascript; charset=utf-8'),
     '/calisma.js': ('calisma.js', 'text/javascript; charset=utf-8'),
     '/gel005.js': ('gel005.js', 'text/javascript; charset=utf-8'),
     '/meczup-dialogue.js': ('meczup-dialogue.js', 'text/javascript; charset=utf-8'),
@@ -271,7 +283,7 @@ INTERRUPTED_TASK = 'Sunucu görev sırasında kapandı. Görevi yeniden başlata
 
 
 def initialize():
-    global API_KEY, GEMINI_REMEMBERED, X_FILE, X_TOKEN, X_ACCOUNT, X_GRANT, X_REMEMBERED
+    global API_KEY, GEMINI_REMEMBERED, GEMINI_CATALOG, X_FILE, X_TOKEN, X_ACCOUNT, X_GRANT, X_REMEMBERED, PHONE_REMOTE_URL
     DB.parent.mkdir(parents=True, exist_ok=True)
     with database() as db:
         db.execute('PRAGMA journal_mode=WAL')
@@ -292,6 +304,11 @@ def initialize():
             );
             CREATE TABLE IF NOT EXISTS phone_session (
                 digest TEXT PRIMARY KEY
+            );
+            CREATE TABLE IF NOT EXISTS atelier_prefs (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL,
+                updated TEXT NOT NULL
             );
         """)
         studio.init(db)
@@ -354,6 +371,15 @@ def initialize():
         youtube_extras.initialize(db)
         growth_studio.initialize(db)
         atelier_hierarchy.initialize(db)
+        social_accounts.initialize(db)
+        autonomy_policy.initialize(db)
+        character_engine.initialize(db)
+        community_sync.initialize(db)
+        dubbing_studio.initialize(db)
+        if not PHONE_REMOTE_URL:
+            saved_remote = _get_pref(db, 'phone_remote_url', '')
+            if saved_remote:
+                PHONE_REMOTE_URL = saved_remote
         room_files.rebuild(db, asset_root())
         studio.recover_publications(db)
         columns = {row['name'] for row in db.execute('PRAGMA table_info(tasks)')}
@@ -376,6 +402,11 @@ def initialize():
     if isinstance(saved_gemini, str) and saved_gemini.strip():
         API_KEY = saved_gemini.strip()
         GEMINI_REMEMBERED = True
+        cached_models = _load_gemini_catalog_cache()
+        if cached_models:
+            with GEMINI_CATALOG_LOCK:
+                if GEMINI_CATALOG is None:
+                    GEMINI_CATALOG = cached_models
     else:
         GEMINI_REMEMBERED = False
     model_gateway.restore(DB.parent)
@@ -397,6 +428,113 @@ def initialize():
                 X_REMEMBERED = True
         except (OSError, ValueError, KeyError, TypeError):
             print('Kayıtlı X oturumu okunamadı. Hesabı yeniden bağla.', file=sys.stderr, flush=True)
+    _restore_primary_social_sessions()
+
+
+def _get_pref(db, key, default=''):
+    row = db.execute('SELECT value FROM atelier_prefs WHERE key=?', (key,)).fetchone()
+    return row['value'] if row else default
+
+
+def _set_pref(db, key, value):
+    db.execute(
+        'INSERT INTO atelier_prefs(key, value, updated) VALUES(?,?,?) '
+        'ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated=excluded.updated',
+        (key, str(value or ''), now()),
+    )
+
+
+def _gemini_catalog_cache_path():
+    return DB.parent / 'gemini-katalog.json'
+
+
+def _load_gemini_catalog_cache():
+    path = _gemini_catalog_cache_path()
+    try:
+        if not path.exists():
+            return None
+        payload = json.loads(path.read_text(encoding='utf-8'))
+        models = payload.get('models') if isinstance(payload, dict) else None
+        if isinstance(models, list) and models:
+            valid = {m for m in models if isinstance(m, str) and TEXT_MODEL.fullmatch(m)}
+            return valid or None
+    except (OSError, ValueError, TypeError):
+        return None
+    return None
+
+
+def _save_gemini_catalog_cache(models):
+    path = _gemini_catalog_cache_path()
+    try:
+        tmp = path.with_suffix('.tmp')
+        tmp.write_text(json.dumps({'updated': now(), 'models': sorted(models)}, ensure_ascii=False), encoding='utf-8')
+        tmp.replace(path)
+    except OSError:
+        pass
+
+
+def _sync_legacy_social_session(provider, record, token_bundle=None):
+    """Mirror a primary connected social_accounts record into legacy YOUTUBE/X/SOCIAL sessions."""
+    global X_TOKEN, X_ACCOUNT, X_GRANT, X_REMEMBERED
+    if not record or not record.get('is_primary'):
+        return
+    bundle = token_bundle or {}
+    access_token = (bundle.get('access_token') or '').strip()
+    refresh_token = (bundle.get('refresh_token') or '').strip()
+    client_id = (bundle.get('client_id') or '').strip()
+    client_secret = (bundle.get('client_secret') or '').strip()
+    account_id = record.get('account_id') or ''
+    label = record.get('handle') or record.get('label') or account_id
+    page_id = record.get('page_id') or ''
+    if not account_id or not (access_token or refresh_token):
+        return
+    if provider == 'youtube':
+        grant = RefreshGrant('youtube', client_id, client_secret, refresh_token) if (refresh_token and client_id) else None
+        with YOUTUBE._lock:
+            YOUTUBE._token = access_token
+            YOUTUBE._account = {'id': account_id, 'label': record.get('label') or label}
+            YOUTUBE._grant = grant
+    elif provider == 'x':
+        grant = RefreshGrant('x', client_id, client_secret, refresh_token) if (refresh_token and client_id) else None
+        with X_LOCK:
+            X_TOKEN = access_token
+            X_ACCOUNT = {'id': account_id, 'label': label}
+            X_GRANT = grant
+            X_REMEMBERED = True
+    elif provider in ('instagram', 'tiktok'):
+        mode = social_posts.INSTAGRAM if provider == 'instagram' else social_posts.TIKTOK
+        grant = RefreshGrant(provider, client_id, client_secret, refresh_token) if (refresh_token and client_id and provider == 'tiktok') else None
+        with SOCIAL._lock:
+            SOCIAL._sessions[mode] = (access_token, page_id, {'id': account_id, 'label': label}, grant)
+            SOCIAL._remembered.add(mode)
+
+
+def _restore_primary_social_sessions():
+    """Restore primary multi-account entries from encrypted vault into legacy session slots."""
+    try:
+        with database() as db:
+            rows = [dict(r) for r in db.execute(
+                "SELECT * FROM social_accounts WHERE is_primary=1 AND connected=1"
+            )]
+        for rec in rows:
+            provider = rec['provider']
+            if provider == 'youtube' and YOUTUBE.account():
+                continue
+            if provider == 'x' and x_account():
+                continue
+            if provider == 'instagram' and social_posts.INSTAGRAM in SOCIAL.accounts():
+                continue
+            if provider == 'tiktok' and social_posts.TIKTOK in SOCIAL.accounts():
+                continue
+            sec = secret_store.get_secret(
+                DB.parent,
+                social_accounts.SECRET_NAMESPACE,
+                key=social_accounts._secret_key(provider, rec['account_id']),
+            )
+            if isinstance(sec, dict):
+                _sync_legacy_social_session(provider, rec, sec)
+    except (sqlite3.Error, OSError, ValueError, TypeError):
+        pass
 
 
 def add_event(db, task_id, sender, recipient, message):
@@ -571,7 +709,32 @@ def refresh_gemini_catalog(key):
         if key != API_KEY:
             raise ValueError('Gemini oturumu değişti. Model listesini yeniden güncelle.')
         GEMINI_CATALOG = models
+    _save_gemini_catalog_cache(models)
     return gemini_model_options()
+
+
+def live_default_gemini_model(prefer_pro=True):
+    """K6: Default to live Gemini Pro (never fictional 3.8-flash on live API)."""
+    with GEMINI_CATALOG_LOCK:
+        catalog = GEMINI_CATALOG
+    if catalog:
+        candidates = (
+            ('gemini-2.5-pro', 'gemini-3-pro-preview', 'gemini-2.5-flash', 'gemini-2.0-flash')
+            if prefer_pro else
+            ('gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.5-pro')
+        )
+        for cand in candidates:
+            if cand in catalog:
+                return cand
+        if prefer_pro:
+            pro_models = sorted(m for m in catalog if '-pro' in m and model_usage.is_priced(m))
+            if pro_models:
+                return pro_models[-1]
+        priced = sorted(m for m in catalog if model_usage.is_priced(m))
+        if priced:
+            return priced[0]
+        return sorted(catalog)[0]
+    return 'gemini-2.5-pro' if prefer_pro else 'gemini-2.5-flash'
 
 
 def gemini_model_options():
@@ -602,7 +765,13 @@ def priced_gemini_models():
 
 def gemini_model(data, default=''):
     key = studio.field(data, 'model', 100, False) or default
+    if key in ('pro', 'kapsamli_pro'):
+        return live_default_gemini_model(prefer_pro=True)
     model = gemini_model_options().get(key)
+    with GEMINI_CATALOG_LOCK:
+        catalog_loaded = GEMINI_CATALOG is not None
+    if not model and not catalog_loaded and key in model_usage.RATES:
+        model = key
     if not model:
         raise ValueError('Gemini modelini listeden seç.')
     if not model_usage.is_priced(model) and model not in MODELS.values():
@@ -998,11 +1167,77 @@ class Handler(BaseHTTPRequestHandler):
             if path=='/api/mcp-araclari':return {'items':mcp_tools.listing(db,DB.parent),'presets':mcp_tools.presets()}
             if path=='/api/hiyerarsi':
                 work=studio.field(query,'work',32,False)
+                social_items=social_accounts.listing(db,DB.parent)
                 return {
                     'chains':atelier_hierarchy.list_chains(db,work,root=asset_root()),
                     'dna':atelier_hierarchy.get_work_dna(db,work) if work else None,
                     'dna_presets':atelier_hierarchy.CREATIVE_DNA,
-                    'capabilities':atelier_hierarchy.capabilities_matrix(db,DB.parent,gemini_connected=bool(API_KEY)),
+                    'capabilities':atelier_hierarchy.capabilities_matrix(
+                        db,DB.parent,gemini_connected=bool(API_KEY),
+                        youtube_account=YOUTUBE.account(),x_account=x_account(),
+                        social_accounts=social_items),
+                    'autonomy':autonomy_policy.get_policy(db),
+                    'work_permission':autonomy_policy.work_permission(db,work) if work else None,
+                }
+            if path=='/api/sosyal-hesaplar':
+                provider=studio.field(query,'provider',32,False)
+                room=studio.field(query,'room',32,False)
+                listed=social_accounts.listing(db,DB.parent,provider=provider,room=room)
+                return {
+                    'items':listed,
+                    'providers':list(social_accounts.OAUTH_PROVIDERS.keys()),
+                    'legacy':{'youtube':YOUTUBE.account(),'x':x_account(),'social':SOCIAL.accounts()},
+                    'rooms':list(studio.ROOMS.keys()),
+                    'oauth_callback_url':'http://127.0.0.1:8765/oauth/callback',
+                }
+            if path=='/api/otonomi-kurallari':
+                work=studio.field(query,'work',32,False)
+                return {
+                    'policy':autonomy_policy.get_policy(db),
+                    'monthly_spend_usd':round(autonomy_policy.monthly_spend_micros(db)/1_000_000,4),
+                    'work_spend_usd':round(autonomy_policy.work_spend_micros(db,work)/1_000_000,4) if work else 0.0,
+                    'work_permission':autonomy_policy.work_permission(db,work) if work else None,
+                }
+            if path=='/api/karakter-akisi':
+                return character_engine.overview(db)
+            if path=='/api/yorum-otomasyon':
+                return community_sync.listing(
+                    db,state=studio.field(query,'state',32,False),
+                    platform=studio.field(query,'platform',32,False))
+            if path=='/api/dublaj':
+                return dubbing_studio.listing(db,studio.field(query,'work',32))
+            if path=='/api/telefon-uzak':
+                paired=bool(db.execute('SELECT 1 FROM phone_session LIMIT 1').fetchone())
+                return {'lan':PHONE_LAN_URL,'remote':PHONE_REMOTE_URL,'paired':paired}
+            if path=='/api/telefon-ozet':
+                all_chains=atelier_hierarchy.list_chains(db,'',root=asset_root())
+                pending_chains=[c for c in all_chains if c.get('state') in ('awaiting_owner_approval','awaiting_owner')]
+                active_chains=[c for c in all_chains if c.get('state') in ('running','in_progress','queued')]
+                char_info=character_engine.overview(db)
+                pending_posts=[p for p in char_info.get('posts',[]) if p.get('state')=='pending_approval']
+                pending_suggestions=[s for s in char_info.get('specialist_suggestions',[]) if s.get('state')=='proposed']
+                comments_list=community_sync.listing(db,state='pending_approval').get('comments',[])
+                pubs=studio.rows(db.execute(
+                    "SELECT id,work,mode,account,title,body,due,status FROM publication WHERE status='Onay bekliyor' ORDER BY due LIMIT 30"
+                ))
+                works_list=studio.rows(db.execute('SELECT id,title,kind FROM works ORDER BY created DESC LIMIT 30'))
+                social_items=social_accounts.listing(db,DB.parent)
+                return {
+                    'hierarchy_approvals':pending_chains,
+                    'active_chains':active_chains,
+                    'character_posts':pending_posts,
+                    'specialist_suggestions':pending_suggestions,
+                    'comments':comments_list,
+                    'publications':pubs,
+                    'works':works_list,
+                    'rooms':list(studio.ROOMS.keys()),
+                    'status':{
+                        'gemini':bool(API_KEY),
+                        'default_model':live_default_gemini_model(prefer_pro=True) if API_KEY else '',
+                        'connected_accounts':len([a for a in social_items if a.get('connected')]),
+                        'pending_total':len(pending_chains)+len(pending_posts)+len(comments_list)+len(pubs)+len(pending_suggestions),
+                        'active_chains':len(active_chains),
+                    },
                 }
             if path=='/api/atolye-klasorler':
                 return room_files.tree_summary(db,asset_root(),studio.field(query,'work',32,False))
@@ -1337,7 +1572,7 @@ class Handler(BaseHTTPRequestHandler):
         return {'id': turn}
 
     def post_workspace(self, path, data):
-        global API_KEY, GEMINI_REMEMBERED, GEMINI_CATALOG, X_TOKEN, X_ACCOUNT, X_GRANT, X_REMEMBERED, last_phone_seen
+        global API_KEY, GEMINI_REMEMBERED, GEMINI_CATALOG, X_TOKEN, X_ACCOUNT, X_GRANT, X_REMEMBERED, last_phone_seen, PHONE_REMOTE_URL
         if path in ('/api/medya-denetim-onizle','/api/medya-denetim'):
             if not API_KEY:raise ValueError('Medya denetimi için Gemini bağlantısını ana cihazda kur.')
             if path.endswith('-onizle'):
@@ -1356,14 +1591,19 @@ class Handler(BaseHTTPRequestHandler):
             with database() as db:return mcp_tools.preview(db,data,TOKEN)
         if path=='/api/hiyerarsi-islem':
             action=studio.field(data,'action',32)
+            pro_model=(live_default_gemini_model(prefer_pro=True) if API_KEY else '')
             if action=='launch':
                 return atelier_hierarchy.launch_chain(
                     database,asset_root(),data,
-                    api_key=API_KEY,default_gemini_model=(gemini_model({},'hafif') if API_KEY else ''),wake_event=WAKE)
+                    api_key=API_KEY,default_gemini_model=pro_model,wake_event=WAKE)
+            if action=='escalate':
+                return atelier_hierarchy.escalate_to_meczup(
+                    database,asset_root(),data,
+                    api_key=API_KEY,default_gemini_model=pro_model,wake_event=WAKE)
             if action=='decide':
                 return atelier_hierarchy.decide_owner_package(
                     database,asset_root(),data,
-                    api_key=API_KEY,default_gemini_model=(gemini_model({},'hafif') if API_KEY else ''),wake_event=WAKE)
+                    api_key=API_KEY,default_gemini_model=pro_model,wake_event=WAKE)
             with database() as db:
                 if action=='inspect_files':
                     return atelier_hierarchy.inspect_uploaded_files(
@@ -1372,9 +1612,180 @@ class Handler(BaseHTTPRequestHandler):
                     return atelier_hierarchy.save_work_dna(db,data)
                 if action=='compile_story':
                     work_id=studio.field(data,'work',32)
-                    ai_fn=(lambda prompt:ask_gemini(gemini_model({},'hafif'),prompt,work=work_id,purpose='Eser Hikâyesi')) if (API_KEY and data.get('use_ai') is True) else None
+                    ai_fn=(lambda prompt:ask_gemini(pro_model or gemini_model({},'hafif'),prompt,work=work_id,purpose='Eser Hikâyesi')) if (API_KEY and data.get('use_ai') is True) else None
                     return atelier_hierarchy.compile_work_story(db,asset_root(),work_id,model_call=ai_fn)
             raise ValueError('Geçerli bir hiyerarşi işlemi seç.')
+        if path=='/api/sosyal-hesaplar':
+            action=studio.field(data,'action',32,False) or 'save'
+            if action=='oauth_start':
+                return social_accounts.oauth_start_platform(data)
+            if action=='oauth_finish':
+                with database() as db:
+                    res=social_accounts.oauth_finish_platform(db,DB.parent,data)
+                rec=res.get('account') if isinstance(res,dict) else None
+                if rec and rec.get('is_primary'):
+                    sec=secret_store.get_secret(DB.parent,social_accounts.SECRET_NAMESPACE,
+                        key=social_accounts._secret_key(rec['provider'],rec['account_id']))
+                    _sync_legacy_social_session(rec['provider'],rec,sec)
+                return res
+            if action=='refresh_now':
+                done=social_accounts.refresh_due_accounts(database,DB.parent)
+                return {'refreshed':len(done),'items':done}
+            with database() as db:
+                if action=='save':
+                    rec=social_accounts.save_account(
+                        db,DB.parent,
+                        provider=studio.field(data,'provider',32),
+                        account_id=studio.field(data,'account_id',120),
+                        label=studio.field(data,'label',120,False) or studio.field(data,'account_id',120),
+                        handle=studio.field(data,'handle',120,False),
+                        page_id=studio.field(data,'page_id',120,False),
+                        room=studio.field(data,'room',32,False),
+                        is_primary=data.get('is_primary'),
+                        access_token=studio.field(data,'access_token',2000,False),
+                        refresh_token=studio.field(data,'refresh_token',2000,False),
+                        client_id=studio.field(data,'client_id',500,False),
+                        client_secret=studio.field(data,'client_secret',500,False),
+                        expires_in=int(data.get('expires_in') or 0),
+                        remember=(data.get('remember',True) is not False),
+                    )
+                    if rec.get('is_primary'):
+                        sec=secret_store.get_secret(DB.parent,social_accounts.SECRET_NAMESPACE,
+                            key=social_accounts._secret_key(rec['provider'],rec['account_id']))
+                        _sync_legacy_social_session(rec['provider'],rec,sec or {
+                            'access_token':studio.field(data,'access_token',2000,False),
+                            'refresh_token':studio.field(data,'refresh_token',2000,False),
+                            'client_id':studio.field(data,'client_id',500,False),
+                            'client_secret':studio.field(data,'client_secret',500,False),
+                        })
+                    return {'account':rec}
+                if action=='bind':
+                    rec=social_accounts.update_account_binding(
+                        db,studio.field(data,'id',64),
+                        room=data.get('room'),is_primary=data.get('is_primary'),label=data.get('label'))
+                    if rec and rec.get('is_primary'):
+                        sec=secret_store.get_secret(DB.parent,social_accounts.SECRET_NAMESPACE,
+                            key=social_accounts._secret_key(rec['provider'],rec['account_id']))
+                        _sync_legacy_social_session(rec['provider'],rec,sec)
+                    return {'account':rec}
+                if action=='remove':
+                    return social_accounts.remove_account(
+                        db,DB.parent,
+                        record_id=studio.field(data,'id',64,False),
+                        provider=studio.field(data,'provider',32,False),
+                        account_id=studio.field(data,'account_id',120,False))
+            raise ValueError('Geçerli bir sosyal hesap işlemi seç.')
+        if path=='/api/otonomi-kurallari':
+            action=studio.field(data,'action',32,False) or 'policy'
+            with database() as db:
+                if action=='policy':
+                    return {'policy':autonomy_policy.update_policy(db,data)}
+                if action=='work_permission':
+                    work=studio.field(data,'work',32)
+                    studio.work_row(db,work)
+                    return {'work_permission':autonomy_policy.set_work_permission(
+                        db,work,
+                        allow_full_text_ai=data.get('allow_full_text_ai'),
+                        sealed_book_shield=data.get('sealed_book_shield'),
+                        max_public_excerpt_lines=data.get('max_public_excerpt_lines'))}
+                if action=='check_leak':
+                    return autonomy_policy.check_sealed_book_leak(
+                        db,studio.field(data,'work',32),studio.field(data,'text',20000,False))
+            raise ValueError('Geçerli bir otonomi kural işlemi seç.')
+        if path=='/api/karakter-akisi':
+            action=studio.field(data,'action',32,False) or 'generate'
+            ai_fn=(lambda prompt:ask_gemini(live_default_gemini_model(prefer_pro=True),prompt,purpose='Meczup Karakter Akışı')) if (API_KEY and data.get('use_ai') is True) else None
+            if action=='run_cycle':
+                return character_engine.proactive_cycle(database,model_call=ai_fn)
+            with database() as db:
+                if action=='generate':
+                    return character_engine.generate_post(db,data,model_call=ai_fn)
+                if action=='decide':
+                    return character_engine.decide_post(db,data)
+                if action=='cadence':
+                    return character_engine.update_cadence(db,data)
+                if action=='special_day':
+                    return character_engine.add_special_day(db,data)
+                if action=='specialist_decision':
+                    return character_engine.decide_specialist_suggestion(db,data)
+            raise ValueError('Geçerli bir karakter akışı işlemi seç.')
+        if path=='/api/yorum-otomasyon':
+            action=studio.field(data,'action',32,False) or 'sync_now'
+            ai_fn=(lambda prompt:ask_gemini(live_default_gemini_model(prefer_pro=False),prompt,purpose='Meczup Yorum Yanıtı')) if (API_KEY and data.get('use_ai') is True) else None
+            if action=='sync_now':
+                return community_sync.sync_cycle(database,DB.parent,model_call=ai_fn,send_live=bool(data.get('send_live',True)))
+            with database() as db:
+                if action=='ingest':
+                    return community_sync.ingest_comments(
+                        db,DB.parent,
+                        platform=studio.field(data,'platform',32),
+                        account_id=studio.field(data,'account_id',120,False),
+                        items=data.get('items') or [],
+                        model_call=ai_fn,
+                        send_live=bool(data.get('send_live',False)))
+                if action=='decide':
+                    return community_sync.decide_comment(db,DB.parent,data,send_live=bool(data.get('send_live',False)))
+            raise ValueError('Geçerli bir yorum otomasyonu işlemi seç.')
+        if path=='/api/dublaj':
+            with database() as db:
+                return dubbing_studio.generate_dub_track(db,asset_root(),data,api_key=API_KEY)
+        if path=='/api/telefon-uzak':
+            raw_url=studio.field(data,'remote_url',300,False).strip()
+            normalized=''
+            if raw_url:
+                parsed=urlsplit(raw_url)
+                if parsed.scheme not in ('https','http') or not parsed.netloc:
+                    raise ValueError('Geçerli bir uzak telefon adresi gir (ör. https://cihaz.tailnet.ts.net veya http://100.x.y.z:8766).')
+                if parsed.scheme=='http' and not (parsed.hostname or '').startswith(('100.','192.168.','10.','172.','127.')):
+                    raise ValueError('Dış erişim için HTTPS veya Tailscale (100.x.y.z) adresi kullan.')
+                base=raw_url.rstrip('/')
+                normalized=base if base.endswith('/telefon') else base+'/telefon'
+            with database() as db:
+                _set_pref(db,'phone_remote_url',normalized)
+            PHONE_REMOTE_URL=normalized
+            return {'remote':PHONE_REMOTE_URL,'lan':PHONE_LAN_URL}
+        if path=='/api/telefon-karar':
+            kind=studio.field(data,'kind',32)
+            pro_model=(live_default_gemini_model(prefer_pro=True) if API_KEY else '')
+            if kind=='hierarchy':
+                return atelier_hierarchy.decide_owner_package(
+                    database,asset_root(),data,
+                    api_key=API_KEY,default_gemini_model=pro_model,wake_event=WAKE)
+            with database() as db:
+                if kind=='character_post':
+                    return character_engine.decide_post(db,data)
+                if kind=='comment':
+                    return community_sync.decide_comment(db,DB.parent,data,send_live=bool(data.get('send_live',True)))
+                if kind=='publication':
+                    act=data.get('action') or ('approve' if data.get('decision')=='approve' else 'cancel')
+                    changed=studio.publication_action(db,{'id':data.get('id'),'action':act,'confirmed':data.get('confirmed',True)})
+                    return {'ok':bool(changed),'id':data.get('id'),'action':act}
+                if kind=='specialist_suggestion':
+                    return character_engine.decide_specialist_suggestion(db,data)
+            raise ValueError('Geçerli bir telefon onay türü seç.')
+        if path=='/api/telefon-talimat':
+            goal=studio.field(data,'goal',4000,False) or studio.field(data,'instruction',4000)
+            route=studio.field(data,'route',24,False) or 'meczup'
+            work_id=studio.field(data,'work',32,False)
+            if not work_id:
+                with database() as db:
+                    row=db.execute('SELECT id FROM works ORDER BY created DESC LIMIT 1').fetchone()
+                    if row:
+                        work_id=row['id']
+                    else:
+                        work_id=studio.project(db,{'title':'Genel Atölye','kind':'Diğer','rooms':list(studio.ROOMS.keys())})
+            room_val=studio.field(data,'target_room',32,False) or studio.field(data,'room',32,False)
+            agent_val=studio.field(data,'target_agent',64,False) or studio.field(data,'agent',64,False)
+            payload={
+                'work':work_id,'title':goal.split('\n')[0][:90],'instruction':goal,'brief':goal,
+                'route':route,'room':room_val,'agent':agent_val,
+                'template':studio.field(data,'template',32,False),
+                'request_id':studio.field(data,'request_id',64,False) or studio.identifier(),
+            }
+            pro_model=(live_default_gemini_model(prefer_pro=True) if API_KEY else '')
+            return atelier_hierarchy.launch_chain(
+                database,asset_root(),payload,
+                api_key=API_KEY,default_gemini_model=pro_model,wake_event=WAKE)
         if path=='/api/orkestra-islem':
             action=studio.field(data,'action',32)
             if action=='route':
@@ -1582,8 +1993,19 @@ class Handler(BaseHTTPRequestHandler):
         if path == '/api/sanal-islem':
             return paper_portfolio.trade(database, data)
         if path == '/api/google-rapor':
+            fallback_tok = ''
+            if not studio.field(data, 'token', 2000, False):
+                with database() as db:
+                    try:
+                        tok, _ = social_accounts.get_valid_token(db, DB.parent, 'youtube')
+                        fallback_tok = tok or ''
+                    except (ValueError, RuntimeError):
+                        fallback_tok = ''
+                if not fallback_tok:
+                    with YOUTUBE._lock:
+                        fallback_tok = YOUTUBE._token or ''
             try:
-                return google_reports.run(data)
+                return google_reports.run(data, fallback_token=fallback_tok)
             except (KeyError, IndexError, TypeError):
                 raise RuntimeError('Google raporunun biçimi okunamadı.') from None
         if path == '/api/telefon-eslestir':
@@ -1605,7 +2027,7 @@ class Handler(BaseHTTPRequestHandler):
             return {'code': code, 'lan': PHONE_LAN_URL, 'remote': PHONE_REMOTE_URL}
         if path == '/api/gemini-oturum':
             key = studio.field(data, 'key', 250, False)
-            remember = bool(key) and data.get('remember') is True
+            remember = bool(key) and (data.get('remember', True) is not False)
             with GEMINI_CATALOG_LOCK:
                 if API_KEY != key:
                     GEMINI_CATALOG = None
@@ -1637,13 +2059,13 @@ class Handler(BaseHTTPRequestHandler):
         if path == '/api/x-oturum':
             token = studio.field(data, 'token', 2000, False)
             grant = oauth_grant(data, 'x') if token else None
-            remember = bool(token) and data.get('remember') is True
+            want_remember = bool(token) and (data.get('remember', True) is not False)
+            legacy_remember = bool(want_remember and grant and X_FILE and X_FILE.available())
+            prev_x = x_account()
             with X_LOCK:
-                if remember and (not X_FILE or not X_FILE.available() or not grant):
-                    raise ValueError('Kalıcı X bağlantısı için desteklenen bir cihazda OAuth yenileme bilgilerini gir.')
                 user = read_x_account(token) if token else None
                 account = {'id': user['id'], 'label': '@' + user['username']} if user else None
-                if remember:
+                if legacy_remember:
                     token = grant.renew()
                     if read_x_account(token)['id'] != account['id']:
                         raise ValueError('Yenileme belirteci doğrulanan X hesabıyla eşleşmiyor.')
@@ -1653,18 +2075,62 @@ class Handler(BaseHTTPRequestHandler):
                 X_TOKEN = token
                 X_ACCOUNT = account
                 X_GRANT = grant
-                X_REMEMBERED = remember
-            return {'account': account}
+                X_REMEMBERED = want_remember
+            with database() as db:
+                if account and want_remember:
+                    social_accounts.save_account(
+                        db, DB.parent, provider='x', account_id=account['id'],
+                        label=account['label'], handle=account['label'], is_primary=True,
+                        access_token=token, refresh_token=grant.token if grant else '',
+                        client_id=grant.client_id if grant else '',
+                        client_secret=grant.client_secret if grant else '', remember=True,
+                    )
+                elif not token and prev_x:
+                    social_accounts.remove_account(db, DB.parent, provider='x', account_id=prev_x['id'])
+            return {'account': account, 'remembered': want_remember}
         if path == '/api/youtube-oturum':
             token = studio.field(data, 'token', 2000, False)
-            return {'account': YOUTUBE.connect(token, oauth_grant(data, 'youtube') if token else None,
-                                               remember=data.get('remember') is True)}
+            grant = oauth_grant(data, 'youtube') if token else None
+            want_remember = bool(token) and (data.get('remember', True) is not False)
+            legacy_remember = bool(want_remember and grant and YOUTUBE._session and YOUTUBE._session.available())
+            prev_yt = YOUTUBE.account()
+            account = YOUTUBE.connect(token, grant, remember=legacy_remember)
+            with database() as db:
+                if account and want_remember:
+                    social_accounts.save_account(
+                        db, DB.parent, provider='youtube', account_id=account['id'],
+                        label=account['label'], is_primary=True,
+                        access_token=token, refresh_token=grant.token if grant else '',
+                        client_id=grant.client_id if grant else '',
+                        client_secret=grant.client_secret if grant else '', remember=True,
+                    )
+                elif not token and prev_yt:
+                    social_accounts.remove_account(db, DB.parent, provider='youtube', account_id=prev_yt['id'])
+            return {'account': account, 'remembered': want_remember}
         if path == '/api/sosyal-oturum':
             mode = studio.field(data, 'mode', 25)
             token = studio.field(data, 'token', 2000, False)
             page = studio.field(data, 'page', 32, False)
             grant = oauth_grant(data, 'tiktok') if token and mode == social_posts.TIKTOK else None
-            return {'account': SOCIAL.connect(mode, token, page, grant, remember=data.get('remember') is True)}
+            want_remember = bool(token) and (data.get('remember', True) is not False)
+            stored_file = SOCIAL._files.get(mode)
+            legacy_remember = bool(want_remember and stored_file and stored_file.available()
+                                   and (mode != social_posts.TIKTOK or grant))
+            prev_acc = SOCIAL.accounts().get(mode)
+            account = SOCIAL.connect(mode, token, page, grant, remember=legacy_remember)
+            provider = 'instagram' if mode == social_posts.INSTAGRAM else 'tiktok'
+            with database() as db:
+                if account and want_remember:
+                    social_accounts.save_account(
+                        db, DB.parent, provider=provider, account_id=account['id'],
+                        label=account['label'], page_id=page, is_primary=True,
+                        access_token=token, refresh_token=grant.token if grant else '',
+                        client_id=grant.client_id if grant else '',
+                        client_secret=grant.client_secret if grant else '', remember=True,
+                    )
+                elif not token and prev_acc:
+                    social_accounts.remove_account(db, DB.parent, provider=provider, account_id=prev_acc['id'])
+            return {'account': account, 'remembered': want_remember}
         if path == '/api/youtube-takip':
             work = studio.field(data, 'work', 32)
             account = studio.field(data, 'account', 30)
@@ -1729,7 +2195,8 @@ class Handler(BaseHTTPRequestHandler):
             return meczup_plan_ai.propose(database,data,TOKEN,model,ask_gemini,paid_requests.run)
         if path in ('/api/meczup-sohbet-onizle', '/api/meczup-sohbet'):
             mode=studio.field(data,'mode',10)
-            model=gemini_model(data,'hafif') if mode=='gemini' else ''
+            default_alias='pro' if data.get('k4_direct') is True else 'hafif'
+            model=gemini_model(data,default_alias) if mode=='gemini' else ''
             gateway=None
             if mode=='gateway':
                 with database() as db:
@@ -2152,6 +2619,15 @@ class Handler(BaseHTTPRequestHandler):
                     account = (x_account() if mode == 'live' else YOUTUBE.account() if mode == 'youtube_private'
                                else SOCIAL.accounts().get(mode))
                     connected = account['id'] if account else None
+                    if not connected or connected != entry['account']:
+                        prov = ('x' if mode == 'live' else 'youtube' if mode == 'youtube_private'
+                                else 'instagram' if mode == social_posts.INSTAGRAM else 'tiktok')
+                        row_acc = db.execute(
+                            "SELECT account_id FROM social_accounts WHERE provider=? AND account_id=? AND connected=1",
+                            (prov, entry['account']),
+                        ).fetchone()
+                        if row_acc:
+                            connected = row_acc['account_id']
             if data.get('action')=='approve':
                 linked=db.execute('SELECT company_job,company_version FROM company_publications WHERE publication=?',(data.get('id'),)).fetchone()
                 if linked:project_center.verify_bundle(db,asset_root(),linked['company_job'],linked['company_version'],True)
@@ -2174,6 +2650,13 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(403,{'error':'Bu işlem için eşleştirilmiş telefon oturumu gerekli.'})
                 return False
             return True
+        if path in PHONE_UNIFIED_READ | PHONE_UNIFIED_POST:
+            if not self.authorized(phone=True):
+                return False
+            if self.phone_session or self.client_address[0] in ('127.0.0.1', '::1'):
+                return True
+            self.reply(403, {'error': 'Bu işlem için ana cihaz veya eşleştirilmiş telefon oturumu gerekli.'})
+            return False
         if not self.authorized(phone=path in ('/api/yayin', '/api/yayin-karar'),
                                local=path == '/api/telefon-eslestir'):
             return False
@@ -2189,8 +2672,19 @@ class Handler(BaseHTTPRequestHandler):
             if self.phone_only or self.client_address[0] not in ('127.0.0.1', '::1'):
                 self.reply(403, {'error': 'OAuth geri dönüşü yalnız ana cihazda kabul edilir.'})
                 return
-            status_code, html_doc = mcp_tools.oauth_callback_html(
-                dict(parse_qsl(request.query, keep_blank_values=True)), data_dir=DB.parent)
+            params = dict(parse_qsl(request.query, keep_blank_values=True))
+            if path == '/oauth/callback' and social_accounts.has_pending_state(params.get('state', '')):
+                def _on_social_connected(done):
+                    rec = done.get('account') if isinstance(done, dict) and 'account' in done else done
+                    if rec and rec.get('is_primary'):
+                        sec = secret_store.get_secret(
+                            DB.parent, social_accounts.SECRET_NAMESPACE,
+                            key=social_accounts._secret_key(rec['provider'], rec['account_id']))
+                        _sync_legacy_social_session(rec['provider'], rec, sec)
+                status_code, html_doc = social_accounts.oauth_callback_html(
+                    database, DB.parent, params, on_connected=_on_social_connected)
+            else:
+                status_code, html_doc = mcp_tools.oauth_callback_html(params, data_dir=DB.parent)
             body_bytes = html_doc if isinstance(html_doc, bytes) else html_doc.encode('utf-8')
             self.respond(status_code, body_bytes, 'text/html; charset=utf-8')
             return
@@ -2304,10 +2798,22 @@ class Handler(BaseHTTPRequestHandler):
             active_runs = 0 if phone else db.execute(
                 "SELECT COUNT(*) FROM personal_runs WHERE state IN ('running','queued')"
             ).fetchone()[0]
-            pending_meczup = 0 if phone else (
+            pending_meczup = (
                 db.execute(
                     "SELECT COUNT(*) FROM hierarchy_chains WHERE state IN ('awaiting_owner_approval','awaiting_owner')"
                 ).fetchone()[0] if db.execute("SELECT 1 FROM sqlite_master WHERE name='hierarchy_chains'").fetchone() else 0
+            )
+            pending_char_posts = (
+                db.execute("SELECT COUNT(*) FROM character_posts WHERE state='pending_approval'").fetchone()[0]
+                if db.execute("SELECT 1 FROM sqlite_master WHERE name='character_posts'").fetchone() else 0
+            )
+            pending_comments = (
+                db.execute("SELECT COUNT(*) FROM live_comments WHERE state='pending_approval'").fetchone()[0]
+                if db.execute("SELECT 1 FROM sqlite_master WHERE name='live_comments'").fetchone() else 0
+            )
+            connected_social = (
+                db.execute("SELECT COUNT(*) FROM social_accounts WHERE connected=1").fetchone()[0]
+                if db.execute("SELECT 1 FROM sqlite_master WHERE name='social_accounts'").fetchone() else 0
             )
         global last_phone_seen
         with phone_presence_lock:
@@ -2316,11 +2822,16 @@ class Handler(BaseHTTPRequestHandler):
                 last_phone_seen = now
             phone_connected = last_phone_seen is not None and now - last_phone_seen < 9
         self.reply(200, {'tasks': tasks, 'gemini': bool(API_KEY), 'geminiRemembered': GEMINI_REMEMBERED,
+                         'defaultGeminiModel': live_default_gemini_model(prefer_pro=True) if API_KEY else '',
                          'models': gemini_model_options(),
-                         'phoneConnected': phone_connected, 'pendingPublications': pending_publications,
+                         'phoneConnected': phone_connected, 'phoneRemoteUrl': PHONE_REMOTE_URL,
+                         'pendingPublications': pending_publications,
                          'team_deliveries':teams, 'taskWorks': works,
                          'activeRoomJobs': active_room_jobs, 'activeRuns': active_runs,
-                         'pendingMeczupApprovals': pending_meczup})
+                         'pendingMeczupApprovals': pending_meczup,
+                         'pendingCharacterPosts': pending_char_posts,
+                         'pendingComments': pending_comments,
+                         'connectedSocialCount': connected_social})
 
     def do_POST(self):
         request = urlsplit(self.path)
@@ -2504,13 +3015,14 @@ class PhoneHandler(Handler):
             self.send_header('Location', '/telefon')
             self.send_header('Cache-Control', 'no-store')
             self.end_headers()
-        elif path in ASSETS or path in ('/api/atolye', '/api/yayin') or path in PHONE_TEAM_READ:
+        elif path in ASSETS or path in ('/api/atolye', '/api/yayin') or path in PHONE_TEAM_READ or path in PHONE_UNIFIED_READ:
             super().do_GET()
         else:
             self.reply(404, {'error': 'Telefon erişiminde bu sayfa yok.'})
 
     def do_POST(self):
-        if urlsplit(self.path).path in ('/api/uzak-arac','/api/gorev', '/api/karar', '/api/yayin-karar') or urlsplit(self.path).path in PHONE_TEAM_POST:
+        path = urlsplit(self.path).path
+        if path in ('/api/uzak-arac','/api/gorev', '/api/karar', '/api/yayin-karar') or path in PHONE_TEAM_POST or path in PHONE_UNIFIED_POST:
             super().do_POST()
         else:
             self.reply(403, {'error': 'Bu işlem ana cihazdan yapılabilir.'})
@@ -2604,6 +3116,10 @@ def reporting_worker(stop=None):
     stop = stop if stop is not None else threading.Event()
     while not stop.is_set():
         try:
+            social_accounts.refresh_due_accounts(database, DB.parent)
+        except (sqlite3.Error, ValueError, OSError, RuntimeError) as exc:
+            print('Sosyal hesap yenileme döngüsü ertelendi: ' + type(exc).__name__, file=sys.stderr)
+        try:
             work_reporting.tracking_cycle(database, YOUTUBE, stop)
             youtube_languages.cycle(database,asset_root(),YOUTUBE,stop)
             youtube_visibility.cycle(database,asset_root(),YOUTUBE,stop)
@@ -2614,6 +3130,11 @@ def reporting_worker(stop=None):
             episode_promotion.cycle(database,asset_root(),stop)
         except (sqlite3.Error,ValueError,OSError,RuntimeError) as exc:
             print('Yerel organik hazırlık döngüsü ertelendi: '+type(exc).__name__, file=sys.stderr)
+        try:
+            character_engine.proactive_cycle(database)
+            community_sync.sync_cycle(database, DB.parent, send_live=True)
+        except (sqlite3.Error, ValueError, OSError, RuntimeError) as exc:
+            print('Karakter/yorum otomasyon döngüsü ertelendi: ' + type(exc).__name__, file=sys.stderr)
         stop.wait(60)
 
 
@@ -2706,21 +3227,34 @@ def send_youtube_publication(entry):
     return 'Özel video yüklendi', uploaded['url']
 
 
+def _resolve_multi_social_token(provider, account_id):
+    with database() as db:
+        try:
+            tok, _ = social_accounts.get_valid_token(db, DB.parent, provider, account_id)
+            return tok or ''
+        except (ValueError, RuntimeError):
+            return ''
+
+
 def send_publication(entry):
     if entry['mode'] == 'youtube_private':
         return send_youtube_publication(entry)
     global X_TOKEN
+    token = ''
     try:
         with X_LOCK:
-            if not X_ACCOUNT or X_ACCOUNT['id'] != entry['account']:
+            if X_ACCOUNT and X_ACCOUNT['id'] == entry['account']:
+                def save_renewal():
+                    X_FILE.remember(X_ACCOUNT, '', grant=X_GRANT)
+                token, user = verified_access(X_TOKEN, X_GRANT, read_x_account,
+                                              on_refresh=save_renewal if X_REMEMBERED else None)
+                if user['id'] != entry['account']:
+                    raise ConnectionRequired('Bağlanan hesap onaylanan X hesabıyla eşleşmiyor.')
+                X_TOKEN = token
+        if not token:
+            token = _resolve_multi_social_token('x', entry['account'])
+            if not token:
                 raise ConnectionRequired('Onaylanan X hesabını ana cihazda yeniden bağla.')
-            def save_renewal():
-                X_FILE.remember(X_ACCOUNT, '', grant=X_GRANT)
-            token, user = verified_access(X_TOKEN, X_GRANT, read_x_account,
-                                          on_refresh=save_renewal if X_REMEMBERED else None)
-            if user['id'] != entry['account']:
-                raise ConnectionRequired('Bağlanan hesap onaylanan X hesabıyla eşleşmiyor.')
-            X_TOKEN = token
     except ConnectionRequired as exc:
         return 'Bağlantı bekliyor', str(exc)
     except (OSError, ValueError, KeyError, TypeError):
@@ -2762,10 +3296,21 @@ def social_schedule(mode):
     return datetime.fromtimestamp(time.time() + delay, timezone.utc).isoformat(timespec='microseconds')
 
 
+def _social_token_for(mode, account):
+    try:
+        return SOCIAL.verified_token(mode, account)
+    except ConnectionRequired:
+        provider = 'instagram' if mode == social_posts.INSTAGRAM else 'tiktok'
+        tok = _resolve_multi_social_token(provider, account)
+        if tok:
+            return tok
+        raise
+
+
 def start_social_publication(entry):
     mode = entry['mode']
     account = entry['account']
-    token = SOCIAL.verified_token(mode, account)
+    token = _social_token_for(mode, account)
     with database() as db:
         media = db.execute('SELECT url, size, name FROM assets WHERE id=? AND work=?',
                            (entry['asset'], entry['work'])).fetchone()
@@ -2800,7 +3345,7 @@ def start_social_publication(entry):
 
 def check_social_publication(entry):
     mode = entry['mode']
-    token = SOCIAL.verified_token(mode, entry['account'])
+    token = _social_token_for(mode, entry['account'])
     if mode == social_posts.INSTAGRAM:
         def before_publish():
             with database() as db:

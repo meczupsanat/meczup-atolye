@@ -45,11 +45,18 @@ def initialize(db):
 def listing(db):
     turns=[dict(row) for row in db.execute("""SELECT id,message,answer,mode,model,created
       FROM meczup_conversation ORDER BY created DESC,id DESC LIMIT ?""",(MAX_TURNS,))]
+    k4_direct = False
+    try:
+        import autonomy_policy
+        k4_direct = bool(autonomy_policy.get_policy(db).get('layer1_auto', True))
+    except Exception:
+        k4_direct = False
     return {"turns":list(reversed(turns)),
             "work_count":db.execute('SELECT COUNT(*) FROM works').fetchone()[0],
             "pending_tasks":db.execute("""SELECT COUNT(*) FROM tasks
               WHERE state IN ('Kuyrukta','Çalışıyor','Onay bekliyor')""").fetchone()[0],
-            "policy":"Sohbet, kendiliğinden görev açmaz. Yerel eser/karar özetlerini modele göndermek için bağlam önizlemesi ve onayın gerekir.",
+            "k4_direct_enabled":k4_direct,
+            "policy":"Sohbet, kendiliğinden görev açmaz. K4 Katman 1 açıkken bağlı modelle doğrudan konuşulabilir; istersen önizleme kipi her zaman açıktır.",
             "local_only":"Yerel kip metni ve kayıtları saklar; yapay zekâ yanıtı veya bir uzman işi üretmez.",
             "unresolved_requests":[dict(row) for row in db.execute(
               """SELECT request_id,state,created FROM meczup_conversation_requests
@@ -218,10 +225,19 @@ def claim(db,data,secret,model,root=None):
             'sonucu belirsiz')+'; aynı kimlikle yeni model çağrısı yapılmadı. Durumunu kontrol et.')
     ctx=context(db,data,root)
     if mode in ('gemini','gateway'):
-        if data.get('consent') is not True:raise ValueError('Gemini gönderimi için açık onay gerekiyor.')
-        approval=studio.field(data,'approval',64)
-        if not hmac.compare_digest(approval,signature(secret,ctx,model,req)):
-            raise ValueError('Gönderilecek içerik değişti; yeniden önizle ve onayla.')
+        k4_direct = data.get('k4_direct') is True
+        layer1_auto = False
+        if k4_direct:
+            try:
+                import autonomy_policy
+                layer1_auto = bool(autonomy_policy.get_policy(db).get('layer1_auto', True))
+            except Exception:
+                layer1_auto = False
+        if not (k4_direct and layer1_auto):
+            if data.get('consent') is not True:raise ValueError('Gemini gönderimi için açık onay gerekiyor.')
+            approval=studio.field(data,'approval',64)
+            if not hmac.compare_digest(approval,signature(secret,ctx,model,req)):
+                raise ValueError('Gönderilecek içerik değişti; yeniden önizle ve onayla.')
     db.execute('''INSERT INTO meczup_conversation_requests
                   (request_id,digest,state,turn,created)
                   VALUES(?,?,?,?,?)''',

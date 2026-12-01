@@ -1207,8 +1207,8 @@ function youtubeTestControls(status, works, reload) {
   block.append(element('summary', 'YouTube · Özel test yüklemesi'));
   const token = studioControl('input', {type:'password', autocomplete:'off', maxLength:2000, required:true});
   const renewal = oauthRefreshFields();
-  const remember = studioControl('input', {type:'checkbox'});
-  renewal.panel.append(studioField('YouTube bağlantısını bu cihazda hatırla (Linux / Termux)', remember));
+  const remember = studioControl('input', {type:'checkbox', checked:true});
+  renewal.panel.append(studioField('YouTube bağlantısını bu cihazda kalıcı olarak şifreli hatırla (sen koparana kadar bağlı kalır)', remember));
   const connect = studioForm('YouTube kanalını doğrula', async () => {
     await api('/api/youtube-oturum', {token:token.value, ...renewal.values(), remember:remember.checked});
     token.value = '';
@@ -1287,7 +1287,7 @@ function socialConnection(mode, account, reload) {
   const token = studioControl('input', {type:'password', autocomplete:'off', maxLength:2000, required:true});
   const page = studioControl('input', {inputMode:'numeric', pattern:'[0-9]{1,32}', maxLength:32, required:true});
   const renewal = mode === 'tiktok_draft' ? oauthRefreshFields() : null;
-  const remember = studioControl('input', {type:'checkbox'});
+  const remember = studioControl('input', {type:'checkbox', checked:true});
   const connect = studioForm(platform + ' hesabını doğrula', async () => {
     const result = await api('/api/sosyal-oturum', {
       mode, token:token.value, page:page.value, ...renewal?.values(), remember:remember.checked
@@ -1301,7 +1301,7 @@ function socialConnection(mode, account, reload) {
   connect.form.append(studioField(mode === 'instagram_reel' ? 'Meta Sayfa erişim belirteci' :
     'TikTok OAuth erişim belirteci', token));
   if (renewal) connect.form.append(renewal.panel);
-  connect.form.append(studioField(platform + ' bağlantısını bu cihazda hatırla (Linux / Termux)', remember));
+  connect.form.append(studioField(platform + ' bağlantısını bu cihazda kalıcı olarak şifreli hatırla (sen koparana kadar bağlı kalır)', remember));
   connect.form.append(connect.action);
   section.append(connect.form);
   if (account) section.append(studioButton('Bağlantıyı kaldır', async () => {
@@ -1369,7 +1369,7 @@ async function showPublication(draft = {}, selectedId = '', connections = false)
       await showPublication(draft, '', connections);
     });
     x.form.append(studioField('X OAuth kullanıcı erişim belirteci', userToken), xRenewal.panel,
-      studioField('X bağlantısını bu cihazda şifreli hatırla', rememberX), x.action);
+      studioField('X bağlantısını bu cihazda kalıcı olarak şifreli hatırla', rememberX), x.action);
     if (status.x) x.form.append(studioButton('X bağlantısını kaldır', async () => {
       await api('/api/x-oturum', {token:''});
       await showPublication(draft, '', connections);
@@ -1378,6 +1378,9 @@ async function showPublication(draft = {}, selectedId = '', connections = false)
       element('p', (workData.gemini ? 'Gemini · Aktif' : 'Gemini · Anahtar bekliyor') + ' · ' + (status.x ? 'X · ' + status.x.label : 'X · Bağlı hesap yok')),
       gemini.form, x.form, youtubeTestControls(status, workData.works, () => showPublication(draft, '', connections)),
       ...Object.keys(socialModes).map(mode => socialConnection(mode, status.social?.[mode], () => showPublication(draft, '', connections))));
+    if (typeof renderMultiSocialSection === 'function') {
+      settings.append(renderMultiSocialSection(() => showPublication(draft, '', connections)));
+    }
 
     if (connections) {
       panel.append(settings);

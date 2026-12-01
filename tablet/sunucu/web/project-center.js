@@ -78,6 +78,9 @@ async function showProjectCenter(id) {
   panel.append(next);
   const epNode=episodeStudio(work,hub,episode,refresh,episodeStatus);epNode.dataset.workTab='studio';
   panel.append(epNode);
+  if(typeof renderWorkAutomationCards==='function'){
+    panel.append(renderWorkAutomationCards(work,refresh));
+  }
   const production=companyDetails('Üretim · ses, altyazı ve üç konuşmacılı kurgu');production.dataset.workTab='studio';
   if(work.rooms.includes('Kurgu'))production.append(kurguAudioControls(work,team.jobs,refresh),kurguSubtitleControls(work,team.jobs,refresh),kurguRoughcutControls(work,team.jobs,refresh,hub.files));
   else production.append(element('p','Kurgu üretimi için eser oda erişimini düzenle.'));

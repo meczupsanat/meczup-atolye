@@ -178,7 +178,7 @@ def oauth_start(data):
     if not redirect_uri.startswith(('http://127.0.0.1:','http://localhost:','https://')):
         raise ValueError('Geçerli bir OAuth dönüş adresi gerekli.')
     scope=studio.field(data,'scope',200,False) or 'mcp'
-    remember=data.get('remember') is True
+    remember=data.get('remember', True) is not False
     verifier=secrets.token_urlsafe(48)
     challenge=base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b'=').decode()
     state=secrets.token_hex(16)
@@ -341,7 +341,7 @@ def configure(db,data,requester=transport,data_dir=None):
         (identity,name,found['endpoint'],version,json.dumps(tools),studio.stamp(),
          auth_mode,int(found['allow_production']),room,agent,rights_note))
     secret=studio.field(data,'api_key',4096,False)
-    remember=data.get('remember') is True
+    remember=data.get('remember', True) is not False
     if secret:
         KEYS[identity]=secret
         if data_dir is not None:

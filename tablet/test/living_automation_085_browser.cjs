@@ -1,0 +1,245 @@
+// Real Chromium acceptance test for GEL-025 (0.85-test.1):
+// MatePad (1280x800): K4 autonomy & budget caps, K14 remote phone URL, K10+K17 multi-account & remember=true,
+// K9 living Meczup character post + 6 Şubat calendar, K4/K13 work poem toggle + K11 global strategy, K5 FFmpeg-free tablet UI.
+// Phone (390x844 on /telefon over HTTP): K17 localStorage persistence across reload, K14 unified approvals inbox & remote instruction.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const {spawn} = require('node:child_process');
+const readline = require('node:readline');
+const {chromium} = require('playwright');
+
+(async () => {
+  const fixture = spawn('python3', ['-u', '-c', `
+import hashlib, json, signal, sys, threading
+sys.path[:0] = ['test', 'sunucu']
+from test_workflow_operations import WorkflowOperationsTest
+import atolye, atelier_hierarchy, character_engine, personal_runtime
+
+fx = WorkflowOperationsTest('test_concurrent_retries_claim_only_one_execution')
+fx.setUp()
+
+# Seed 1 pending hierarchy approval & 1 pending character post for Phone Unified Inbox
+launched = fx.api('/api/hiyerarsi-islem', {
+    'action': 'launch',
+    'work': fx.work,
+    'route': 'room',
+    'room': 'Redaktör',
+    'title': 'Eşik Kısa Dize',
+    'instruction': 'Eşik eseri için kısa akşam notu hazırla.',
+    'request_id': 'req-browser-085-seed',
+})
+for _ in range(8):
+    st = personal_runtime.cycle(atolye.database, atolye.asset_root(), worker='browser-085')
+    if isinstance(st, dict) and st.get('kind') in ('idle', 'awaiting_owner_approval'):
+        break
+post = fx.api('/api/karakter-akisi', {
+    'action': 'generate',
+    'topic': 'Telefon onay kutusu için örnek şiir notu',
+    'platform': 'x',
+})['post']
+
+# Start real paired PhoneHandler on loopback HTTP
+phone_code = 'Gel025BrowserPhoneCode0123456789_abcdefXYZ1'
+with atolye.database() as db:
+    db.execute('DELETE FROM phone_session')
+    db.execute('INSERT INTO phone_session VALUES(?)', (hashlib.sha256(phone_code.encode()).hexdigest(),))
+phone_server = atolye.ThreadingHTTPServer(('127.0.0.1', 0), atolye.PhoneHandler)
+phone_url = f'http://127.0.0.1:{phone_server.server_address[1]}'
+threading.Thread(target=phone_server.serve_forever, daemon=True).start()
+
+signal.signal(signal.SIGTERM, lambda *_: sys.exit())
+try:
+    print(json.dumps({
+        'url': fx.address,
+        'phone': phone_url,
+        'token': atolye.TOKEN,
+        'phone_code': phone_code,
+        'work': fx.work,
+        'chain': launched['id'],
+        'post': post['id'],
+    }), flush=True)
+    for _ in sys.stdin:
+        pass
+finally:
+    phone_server.shutdown()
+    phone_server.server_close()
+    fx.doCleanups()
+`], {cwd: path.resolve(__dirname, '..'), stdio: ['pipe', 'pipe', 'pipe']});
+
+  let browser;
+  let stderr = '';
+  fixture.stderr.on('data', chunk => { stderr += chunk; });
+  const lines = readline.createInterface({input: fixture.stdout});
+  const next = () => new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Fixture timeout: ' + stderr)), 20000);
+    lines.once('line', line => {
+      clearTimeout(timer);
+      try { resolve(JSON.parse(line)); } catch (err) { reject(err); }
+    });
+    fixture.once('exit', code => {
+      clearTimeout(timer);
+      reject(new Error('Fixture exited ' + code + ': ' + stderr));
+    });
+  });
+
+  try {
+    const info = await next();
+    const chrome = process.env.CHROME_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : '/usr/bin/google-chrome');
+    browser = await chromium.launch({executablePath: chrome, headless: true, args: ['--no-sandbox']});
+
+    // =========================================================================
+    // PART 1: MatePad (1280x800) — K4, K5, K9, K10, K11, K13, K14, K17
+    // =========================================================================
+    const pad = await browser.newPage({viewport: {width: 1280, height: 800}});
+    pad.setDefaultTimeout(15000);
+    const padErrors = [];
+    pad.on('pageerror', err => padErrors.push(err.message));
+    await pad.route('**/*', route => {
+      const u = new URL(route.request().url());
+      if (u.origin === info.url) return route.continue();
+      return route.abort();
+    });
+    await pad.addInitScript(token => {
+      if (window === window.top) sessionStorage.setItem('meczup-code', token);
+    }, info.token);
+    await pad.goto(info.url);
+    await pad.waitForFunction(() => document.getElementById('connection').textContent === 'Bağlı');
+
+    // 1A. Open K4 + K14 Autonomy & Remote Phone settings from Settings menu
+    await pad.locator('#open-settings').click();
+    await pad.locator('#desk-settings:not([inert]) #open-autonomy').click();
+    await pad.getByRole('heading', {name: /Otomasyon, Onay ve Uzak Telefon/}).waitFor();
+    await pad.getByLabel('Aylık ücretli model üst sınırı (USD · aşarsa onayın istenir)').fill('7.50');
+    const [k4Resp] = await Promise.all([
+      pad.waitForResponse(r => r.url().includes('/api/otonomi-kurallari') && r.request().method() === 'POST'),
+      pad.getByRole('button', {name: 'Otomasyon kurallarını kaydet', exact: true}).click()
+    ]);
+    assert.equal(k4Resp.status(), 200);
+    await pad.waitForResponse(r => r.url().includes('/api/otonomi-kurallari') && r.request().method() === 'GET');
+    assert.equal(await pad.getByLabel('Aylık ücretli model üst sınırı (USD · aşarsa onayın istenir)').inputValue(), '7.50');
+
+    await pad.getByLabel('Tailscale / Özel HTTPS adresi').fill('https://matepad.tailnet.ts.net');
+    const [remResp] = await Promise.all([
+      pad.waitForResponse(r => r.url().includes('/api/telefon-uzak') && r.request().method() === 'POST'),
+      pad.getByRole('button', {name: 'Uzak telefon adresini kaydet', exact: true}).click()
+    ]);
+    assert.equal(remResp.status(), 200);
+    await pad.getByText(/https:\/\/matepad\.tailnet\.ts\.net\/telefon/).waitFor();
+    await pad.locator('#desk-close').click();
+
+    // 1B. Multi-account & K17 remember=true default in Connections
+    await pad.evaluate(() => showPublication({}, '', true));
+    await pad.getByRole('heading', {name: /Çoklu Hesap, Oda Eşlemesi/}).waitFor();
+    // Verify K17 remember=true default on YouTube/Social forms
+    const ytRemember = await pad.locator('#desk-content input[type="checkbox"]').first().isChecked();
+    assert.equal(ytRemember, true, 'K17 remember checkbox should default to true');
+    // Add room-bound secondary X account (K10)
+    await pad.getByText('+ Oda Hesabı / İkincil Hesap Ekle', {exact: true}).click();
+    const addDetails = pad.locator('#desk-content .multi-social-panel details', {hasText: '+ Oda Hesabı / İkincil Hesap Ekle'}).last();
+    await addDetails.getByLabel('İkincil hesap platformu', {exact: true}).selectOption('x');
+    await addDetails.getByLabel('Oda', {exact: true}).selectOption('Müzisyen');
+    await addDetails.getByLabel('Hesap / Kanal kimliği').fill('x_music_085');
+    await addDetails.getByLabel('Görünen ad').fill('Meczup Müzik X');
+    await addDetails.getByLabel('Kullanıcı adı (@)').fill('@meczupmuzik');
+    await addDetails.getByLabel('Erişim belirteci').fill('x-token-085');
+    await addDetails.getByRole('button', {name: 'Hesabı kalıcı olarak ekle', exact: true}).click();
+    await pad.getByText(/Meczup Müzik X/).waitFor();
+    await pad.getByText(/Kalıcı \(Şifreli Kasa\)/).waitFor();
+    await pad.locator('#desk-close').click();
+
+    // 1C. Living Meczup Character Panel (K9): generate daily post + approve + verify 6 Şubat calendar
+    await pad.locator('#open-character').click();
+    await pad.getByRole('heading', {name: /Yaşayan Meczup/}).waitFor();
+    await pad.getByLabel('Konu veya gündem').fill('Akşam şiir ve akustik gitar üzerine kısa not');
+    await pad.getByRole('button', {name: 'Taslak oluştur', exact: true}).click();
+    await pad.getByText(/Akşam şiir ve akustik gitar/).first().waitFor();
+    // Expand special days calendar and confirm 6 Şubat is built in
+    await pad.getByText(/Özel Günler, Bayramlar ve Anma Takvimi/).click();
+    await pad.getByText(/6 Şubat/).waitFor();
+    await pad.locator('#desk-close').click();
+
+    // 1D. Eser Merkezi: K4/K13 work poem permission toggle + K11 global strategy + K5 FFmpeg-free tablet UI
+    await pad.route('**/api/cinecode*', async route => {
+      const resp = await route.fetch();
+      const body = await resp.json();
+      body.ffmpeg_available = false;
+      await route.fulfill({response: resp, json: body});
+    });
+    await pad.evaluate(w => showProjectCenter(w), info.work);
+    // Switch to Stüdyo & Üretim tab inside Eser Merkezi
+    await pad.locator('#desk-content button[data-tab="studio"]').click();
+    await pad.getByText('K4 · K13 · Yayımlanmamış Metin İzni ve Mühürlü Kitap Kalkanı', {exact: true}).waitFor();
+    await pad.getByText('K4 · K13 · Yayımlanmamış Metin İzni ve Mühürlü Kitap Kalkanı', {exact: true}).click();
+    const allowFullBox = pad.getByLabel('Yayımlanmamış eser tam metni yapay zekâya gönderilebilir (Evet/Hayır)');
+    await allowFullBox.check();
+    await pad.getByRole('button', {name: 'Eser izinlerini kaydet', exact: true}).click();
+
+    await pad.getByText('K11 · Global Dil Stratejisi ve Sesli Dublaj Stüdyosu', {exact: true}).click();
+    await pad.getByText(/Önerilen strateji:/).waitFor();
+
+    // Verify K5 FFmpeg-free calm tablet wording & hidden FFmpeg button inside Cinecode pane
+    await pad.locator('details[data-episode] > summary').click();
+    await pad.getByRole('button', {name: '2.5D Sahne', exact: true}).click();
+    await pad.getByText(/Tablette Sesli Video \(\.webm\) kaydı FFmpeg gerekmeden doğrudan çalışır/).waitFor();
+    assert.equal(await pad.getByRole('button', {name: /Atomik MP4/}).count(), 0);
+    await pad.locator('#desk-close').click();
+
+    assert.deepEqual(padErrors, [], 'MatePad pageerrors: ' + padErrors.join('; '));
+
+    // =========================================================================
+    // PART 2: Phone Companion (390x844 on /telefon over HTTP) — K14 & K17
+    // =========================================================================
+    const phone = await browser.newPage({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true});
+    phone.setDefaultTimeout(15000);
+    const phoneErrors = [];
+    phone.on('pageerror', err => phoneErrors.push(err.message));
+    await phone.route('**/*', route => {
+      const u = new URL(route.request().url());
+      if (u.origin === info.phone) return route.continue();
+      return route.abort();
+    });
+
+    // 2A. Pair via #baglan=<code> on HTTP and verify K17 localStorage persistence!
+    await phone.goto(info.phone + '/telefon#baglan=' + info.phone_code);
+    await phone.waitForFunction(() => document.getElementById('connection').textContent === 'Bağlı');
+    const persisted = await phone.evaluate(() => localStorage.getItem('meczup-phone-code'));
+    assert.equal(persisted, info.phone_code, 'K17 phone pairing code must persist in localStorage on HTTP');
+
+    // 2B. Reload /telefon WITHOUT #baglan hash — must stay connected automatically!
+    await phone.goto(info.phone + '/telefon');
+    await phone.waitForFunction(() => document.getElementById('connection').textContent === 'Bağlı');
+    assert.equal(await phone.locator('#login').isVisible(), false, 'Login wall must stay hidden after reload');
+
+    // 2C. Unified Phone Approvals Inbox (/api/telefon-ozet + /api/telefon-karar)
+    await phone.locator('[data-phone-tab="approvals"]').click();
+    const postCard = phone.locator('#phone-unified-host article', {hasText: 'Telefon onay kutusu için örnek şiir notu'});
+    await postCard.waitFor();
+    await phone.locator('#phone-unified-host').getByText(/Doğrudan Oda Teslimi/).waitFor();
+    // Approve the pending character post right from the phone UI!
+    await postCard.getByRole('button', {name: '✅ Onayla', exact: true}).click();
+    await phone.waitForFunction(() => {
+      const txt = document.getElementById('phone-unified-host')?.textContent || '';
+      return !txt.includes('Telefon onay kutusu için örnek şiir notu');
+    });
+
+    // 2D. Remote Phone Instruction (/api/telefon-talimat)
+    await phone.locator('[data-phone-tab="instruction"]').click();
+    await phone.getByRole('heading', {name: /Hızlı Talimat/}).waitFor();
+    await phone.locator('#phone-unified-host textarea').fill('Telefondan dışarıdan akşam şiir özeti başlat.');
+    await phone.getByRole('button', {name: /Talimatı Atölye’ye Gönder/}).click();
+    await phone.getByRole('heading', {name: /Çalışan Atölye Zincirleri/}).waitFor();
+
+    // Verify mobile layout has zero horizontal overflow
+    assert.equal(await phone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+    assert.deepEqual(phoneErrors, [], 'Phone pageerrors: ' + phoneErrors.join('; '));
+
+    console.log('PASS: GEL-025 MatePad (K4/K5/K9/K10/K11/K13/K14/K17) + Phone HTTP reload persistence & unified approvals/instructions');
+  } finally {
+    if (browser) await browser.close();
+    fixture.kill('SIGTERM');
+  }
+})().catch(err => {
+  console.error(err);
+  process.exitCode = 1;
+});

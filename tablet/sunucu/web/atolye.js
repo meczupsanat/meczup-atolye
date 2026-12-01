@@ -71,7 +71,7 @@ const roomSymbols = {Redaktör:'¶', Müzisyen:'♫', Kurgu:'▷', Tasarı:'◇'
 let token = '';
 try { token = sessionStorage.getItem('meczup-code') || ''; } catch {}
 const isPhone = location.pathname === '/telefon';
-const rememberPhone = isPhone && location.protocol === 'https:';
+const rememberPhone = isPhone;
 if (!token && rememberPhone) {
   try { token = localStorage.getItem('meczup-phone-code') || ''; } catch {}
 }
@@ -100,6 +100,7 @@ if (isPhone) {
   document.querySelector('.brand').removeAttribute('href');
   byId('queue').hidden = true;
   byId('phone-today').hidden = false;
+  if (byId('phone-unified-host')) byId('phone-unified-host').hidden = false;
   byId('task-form').hidden = false;
 } else {
   byId('desk-dock').hidden = false;
@@ -362,9 +363,11 @@ async function refresh() {
       if (typeof updatePhoneTeamStatus === 'function') updatePhoneTeamStatus(data.team_deliveries || []);
       const running = data.tasks.filter(task => ['Kuyrukta', 'Çalışıyor'].includes(task.state)).length;
       const approvals = data.tasks.filter(task => task.state === 'Onay bekliyor').length;
+      const unifiedPending = (data.pendingMeczupApprovals ?? 0) + (data.pendingCharacterPosts ?? 0) + (data.pendingComments ?? 0);
       byId('phone-today-summary').textContent =
-        [running + ' yürüyen görev', approvals + ' görev onayı', (data.team_deliveries || []).length + ' ekip teslimi',
+        [running + ' yürüyen görev', (approvals + unifiedPending) + ' onay', (data.team_deliveries || []).length + ' ekip teslimi',
           (data.pendingPublications ?? 0) + ' yayın onayı'].join(' · ');
+      if (firstConnection && typeof refreshUnifiedPhoneView === 'function') refreshUnifiedPhoneView();
     }
     byId('mode-row').hidden = isPhone && !data.gemini;
     byId('demo-label').hidden = !isPhone || data.gemini;
@@ -1133,9 +1136,30 @@ if (!isPhone) {
   const pairingResult = byId('phone-pairing-result');
   const createPairing = byId('create-phone-pairing');
   const revokePairing = byId('revoke-phone-pairing');
+  const remoteUrlInput = byId('phone-remote-url');
+  const saveRemoteBtn = byId('save-phone-remote');
   byId('pair-phone').addEventListener('click', () => {
     pairingStatus.textContent = '';
+    if (remoteUrlInput) {
+      api('/api/telefon-uzak').then(info => {
+        remoteUrlInput.value = (info.remote || '').replace(/\/telefon$/, '');
+      }).catch(() => {});
+    }
     pairingDialog.showModal();
+  });
+  saveRemoteBtn?.addEventListener('click', async () => {
+    saveRemoteBtn.disabled = true;
+    pairingStatus.textContent = '';
+    try {
+      const saved = await api('/api/telefon-uzak', {remote_url: (remoteUrlInput?.value || '').trim()});
+      pairingStatus.textContent = saved.remote
+        ? 'Uzak telefon adresi kaydedildi (' + saved.remote + '). Yeni kod oluşturduğunda QR buna göre çıkar.'
+        : 'Uzak telefon adresi temizlendi.';
+    } catch (error) {
+      pairingStatus.textContent = error.message;
+    } finally {
+      saveRemoteBtn.disabled = false;
+    }
   });
   pairingDialog.addEventListener('close', () => pairingResult.replaceChildren());
   async function changePhonePairing(action) {
@@ -1217,6 +1241,7 @@ function setPhoneTab(tab) {
     control.setAttribute('aria-pressed', String(control.dataset.phoneTab === tab));
   }
   render();
+  if (typeof refreshUnifiedPhoneView === 'function') refreshUnifiedPhoneView();
 }
 
 for (const control of document.querySelectorAll('[data-phone-tab]')) {

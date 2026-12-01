@@ -165,6 +165,20 @@ Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a
   4. **Tablette Tam Sesli 2.5D + Flow Video (`cinecode_studio.py`, `cinecode-player.js`):** WAV sesi + ses zarfıyla (`zarf`) nefes alan amber lamba + sahne içi gerçek Flow MP4/WebM oynatma + `MediaRecorder` ile FFmpeg’siz sesli `.webm` üretimi ve saf Python MP4/WebM/MP3 süre okuma.
   5. **Sınır:** Yalnız kişisel Meczup Atölye kodlanır; gerçek para harcama, canlı yayın ve dış mesaj gönderimi her zaman açık son kullanıcı onayına tabidir.
 
+## ADR-024 — 2026-12-01 — Yaşayan Otomasyon, Kalıcı Bağlantılar, K4 3-Katmanlı Onay ve Ev Dışından Telefon (`K1–K17`)
+- **Durum:** Kabul edilmiş mimari karar; `feature/GEL-025-yasayan-otomasyon-085` (`0.85-test.1`, sürüm kodu 88) dalında uygulandı ve otomatik doğrulamadan geçiriliyor. Fiziksel MatePad + telefon ve canlı hesap kabulü tek toplu oturuma bırakılır.
+- **Kararı veren:** Kullanıcı (Aşama 1 `K1–K17` kesinleşmiş kararları + Aşama 2 kod/otomasyon incelemesi onayı).
+- **Bağlam / sorun:**
+  1. Kullanıcı her açılışta araç, model ve platform bağlantılarını yeniden yapmak istemiyor; bir kez bağlanan her platform/model kullanıcı koparana kadar kalıcı kalmalı (`K17`).
+  2. Her iç sohbette veya rutin adımda tekrarlı onay/HMAC ekranı üretkenliği kırıyor; buna karşılık bütçe aşımı, ana eser yayını, hassas/siyasi konular ve mühürlü kitap mutlaka kullanıcının onayına bağlı kalmalı (`K4`, `K13`).
+  3. Meczup yalnızca eser yayınlamakla kalmayıp günlük yaşayan bir sanat/kültür karakteri olarak yorumlara ve gündeme eşlik etmeli (`K9`), şiir/şarkı eserlerinde Türkçe özgünlük korunurken sohbet serilerinde global dublaj yapılabilmeli (`K11`), tek kişi dahil `1..N` konuşmacı desteklenmeli (`K12`) ve ev dışındayken telefondan Atölye yönetilebilmeli (`K14`).
+- **Karar:**
+  1. **Kalıcı bağlantılar (`social_accounts.py`, `atolye.py`, `TabletActivity.java`, `BootReceiver.java`, `atolye.js`):** Varsayılan `remember=True`, 1-tık OAuth2 PKCE + `/oauth/callback`, otomatik token yenileme + Meta 60 günlük `fb_exchange_token` uzatma, çoklu sosyal hesap + oda eşlemesi (`K10`), Gemini disk katalog önbelleği, Android otomatik servis başlatma + `BootReceiver` ve telefonda HTTP yerel ağ `localStorage` kalıcılığı.
+  2. **Hibrit yönetim ve 3-katmanlı K4 otonomi (`autonomy_policy.py`, `atelier_hierarchy.py`, `meczup_dialogue.py`):** Tek odalık işler doğrudan `Oda → Sen` (`meczup_cc=True`), başka odaya devirde `escalate_to_meczup` (`K1`). Katman 1 otomatik iç işler ve doğrudan Gemini sohbeti; Katman 2 aylık/eser bütçe sınırı içi otomatik + aşım uyarısı; Katman 3 her zaman sahip onayı + Ek A tek yayın/takvim onayı + eser başı 1 kez yayımlanmamış şiir AI izni + Mühürlü Kitap Kalkanı (`K4`, `K13`).
+  3. **Varsayılan Gemini Pro + Yerel Ollama (`K6`) ve Tablet Sadeleşmesi (`K5`):** Canlı varsayılan model Gemini Pro; sıfır maliyetli `local_openai` (Ollama) geçidi eklendi; MatePad’de FFmpeg gerektiren düğmeler gizlenip tablette 2.5D sesli video öne alındı.
+  4. **Yaşayan Meczup, Canlı Yorumlar, Global Dublaj ve Uzak Telefon (`character_engine.py`, `community_sync.py`, `dubbing_studio.py`, `kurgu_roughcut.py`, `automation-studio.js`):** 4 platform günlük karakter motoru + 10 yerleşik özel gün (`6 Şubat` dahil) + uzman yoksa çekirdek üçlü + 3+ tekrarda yeni uzman önerisi (`K9`); canlı yorum tarama/rutin yanıt; K11 `subtitle_only` vs `dub_and_subtitle` (Gemini TTS WAV); K12 `1..8` konuşmacı; K14 kalıcı `phone_remote_url` + `/api/telefon-ozet`, `/api/telefon-karar`, `/api/telefon-talimat`.
+- **Sınır:** Kod hedefi yalnız kişisel Meczup Atölye (`K15`); ticari kod/hesap/ödeme/SaaS eklenmedi. *Telif Takip Ajanı* (`K3`) ilerideki ayrı GEL adayı olarak yol haritasına bırakıldı.
+
 ## Yeni karar şablonu
 ```md
 ## ADR-0XX — YYYY-AA-GG — Başlık

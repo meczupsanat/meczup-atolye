@@ -20,6 +20,7 @@ import android.os.Message;
 import android.os.Messenger;
 import android.os.RemoteException;
 import android.view.View;
+import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -64,6 +65,8 @@ public final class TabletActivity extends ComponentActivity {
     private boolean exporting;
     private boolean backupPickerOpen;
     private boolean stopRequested;
+    private boolean autoStartAttempted;
+    private boolean userStopped;
     private String exportMessage = "";
 
     private final Messenger inbox = new Messenger(new Handler(Looper.getMainLooper(), this::receive));
@@ -120,6 +123,7 @@ public final class TabletActivity extends ComponentActivity {
         start = new Button(this);
         start.setText("Atölye’yi başlat");
         start.setOnClickListener(view -> {
+            userStopped = false;
             if (Build.VERSION.SDK_INT >= 33
                     && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                 permission.launch(Manifest.permission.POST_NOTIFICATIONS);
@@ -134,6 +138,7 @@ public final class TabletActivity extends ComponentActivity {
         WebSettings settings = panel.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
+        settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
@@ -161,6 +166,16 @@ public final class TabletActivity extends ComponentActivity {
             }
         });
         panel.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onPermissionRequest(PermissionRequest request) {
+                Uri origin = request.getOrigin();
+                if (origin != null && isLocal(origin)) {
+                    request.grant(request.getResources());
+                } else {
+                    request.deny();
+                }
+            }
+
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (pendingFiles != null) pendingFiles.onReceiveValue(null);
@@ -330,7 +345,15 @@ public final class TabletActivity extends ComponentActivity {
                 case "importing": showWaiting("Yedek aktarılıyor…"); break;
                 case "imported": showWaiting("Yedek aktarıldı. Atölye’yi başlatabilirsin."); break;
                 case "import_error": showWaiting("Yedek aktarılamadı. Geçerli bir Atölye ZIP’i ve boş uygulama verisi gerekir."); break;
-                default: showWaiting("Atölye sunucusu duruyor.");
+                default:
+                    if (!autoStartAttempted && !userStopped
+                            && (Build.VERSION.SDK_INT < 33
+                            || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)) {
+                        autoStartAttempted = true;
+                        startWorkshop();
+                    } else {
+                        showWaiting("Atölye sunucusu duruyor.");
+                    }
             }
             boolean busy = "starting".equals(state) || "importing".equals(state) || "stopping".equals(state);
             start.setEnabled(!busy);
@@ -390,11 +413,13 @@ public final class TabletActivity extends ComponentActivity {
                     .setPositiveButton("Sunucuyu durdur", (dialog, choice) -> {
                         if (localPage == null || exporting || backupPickerOpen || stopRequested) return;
                         stopRequested = true;
+                        userStopped = true;
                         renderDeviceControls();
                         try {
                             startService(new Intent(this, WorkshopService.class).setAction(WorkshopService.STOP));
                         } catch (IllegalStateException | SecurityException failure) {
                             stopRequested = false;
+                            userStopped = false;
                             exportMessage = "Durdurma isteği gönderilemedi.";
                             renderDeviceControls();
                         }

@@ -87,17 +87,21 @@ def source(db,root,work,run):
     if (size,digest)!=(wav['bytes'],wav['sha256']) or size!=existing['size']:
         raise ValueError('KURGU-03 WAV dosyasının kayıtlı SHA-256 özeti değişmiş.')
     sources=report.get('sources',{})
-    if set(sources)!=set(('A','B','C')):
-        raise ValueError('A/B/C kaynak kanıtı eksik.')
+    if not isinstance(sources,dict) or not 1<=len(sources)<=8:
+        raise ValueError('Konuşmacı kaynak kanıtı eksik.')
     checked={}
-    for speaker in ('A','B','C'):
-        item=sources[speaker]
-        current=kurgu_media.approved(db,work,{'job':item['job'],'version':item['version']})
-        if current!=item:
-            raise ValueError('Konuşmacı '+speaker+' tesliminin onaylı sürümü değişmiş.')
-        _,actual=_hash_file(root/current['asset'],64*1024*1024)
-        if actual!=item['sha256']:
-            raise ValueError('Konuşmacı '+speaker+' kaynak WAV özeti değişmiş.')
+    for speaker,item in sources.items():
+        if str(item.get('job','')).startswith('pool:'):
+            _,actual=_hash_file(root/item['asset'],64*1024*1024)
+            if actual!=item['sha256']:
+                raise ValueError('Konuşmacı '+speaker+' kaynak WAV özeti değişmiş.')
+        else:
+            current=kurgu_media.approved(db,work,{'job':item['job'],'version':item['version']})
+            if current!=item:
+                raise ValueError('Konuşmacı '+speaker+' tesliminin onaylı sürümü değişmiş.')
+            _,actual=_hash_file(root/current['asset'],64*1024*1024)
+            if actual!=item['sha256']:
+                raise ValueError('Konuşmacı '+speaker+' kaynak WAV özeti değişmiş.')
         checked[speaker]={'asset':item['asset'],'job':item['job'],
                           'version':item['version'],'sha256':item['sha256']}
     return {'run':run,'wav':{'asset':wav['asset'],'sha256':digest,'bytes':size},

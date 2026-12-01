@@ -1,12 +1,13 @@
 # Sürüm geçmişi — tarihsel, geri alınamaz kayıt düzeni
 
-## Aktif 0.84 adayı
+## Aktif 0.85 adayı
 
-[0.84-test.1 · Yaşayan Atölye: Kalıcı şifreli kasa, Ben ↔ Meczup ↔ Oda ↔ Ajan hiyerarşisi, 3-katmanlı klasör düzeni ve FFmpeg’siz canlı 2.5D sesli video stüdyosu](0.84-test.1.md) (dal `feature/GEL-024-yasayan-atolye-084`, sürüm kodu 87). İmza, derleme ve toplu MatePad kabul durumları ayrı tutulur.
+[0.85-test.1 · Yaşayan Otomasyon: K1–K17 kalıcı bağlantılar, 3-katmanlı K4 onay, çoklu sosyal hesap/OAuth, yaşayan Meczup + canlı yorumlar, K11/K12 global dublaj ve K14 ev dışından telefon](0.85-test.1.md) (dal `feature/GEL-025-yasayan-otomasyon-085`, sürüm kodu 88). İmza, derleme ve tek toplu MatePad + telefon kabulü ayrı tutulur.
 
 Bu klasör **her kaynak/cihaz sürümüne ait doğrulanabilir geçmişi** saklar. Bir öncekinin üzerine yazılmaz. Her kayıt bir sürümün teknik kaynak ve gerçek kabul kanıtını birlikte taşır.
 
 ## Şu anda
+- **0.84-test.1 önceki Yaşayan Atölye adayı:** [0.84-test.1](0.84-test.1.md) (sürüm kodu 87, `feature/GEL-024-yasayan-atolye-084`, taslak PR #47; 0.85-test.1 bu tabanın üzerine tüm K1–K17 otomasyonunu ekler).
 - **0.83-test.1..4 önceki geliştirme adayları:** [0.83-test.1](0.83-test.1.md), [0.83-test.2](0.83-test.2.md), [0.83-test.3](0.83-test.3.md), [0.83-test.4](0.83-test.4.md).
 - **0.82-test.1 kişisel Atölye toplu geliştirme:** [0.82-test.1](0.82-test.1.md).
 - **0.81-test.1 imzalı entegrasyon adayı:** [Birleşik Meczup üretimi ve 0.64 veri geçişi](0.81-test.1.md). İmza ve sertifika eşleşmesi doğrulandı. MatePad, telefon ve yaratıcı kabul bekliyor.

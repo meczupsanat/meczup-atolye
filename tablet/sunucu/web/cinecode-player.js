@@ -312,6 +312,9 @@ async function mountCinecodeLiveStudio(work, board, host, onUpdated) {
         if (rawWavBuffer && (window.AudioContext || window.webkitAudioContext)) {
           const AC = window.AudioContext || window.webkitAudioContext;
           audioCtx = new AC();
+          if (audioCtx.state === 'suspended') {
+            try { await audioCtx.resume(); } catch (_e) {}
+          }
           const decoded = await audioCtx.decodeAudioData(rawWavBuffer.slice(0));
           const dest = audioCtx.createMediaStreamDestination();
           const src = audioCtx.createBufferSource();
@@ -320,14 +323,19 @@ async function mountCinecodeLiveStudio(work, board, host, onUpdated) {
           dest.stream.getAudioTracks().forEach(tr => stream.addTrack(tr));
           src.start(0);
         }
-        const mime = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
-          .find(m => MediaRecorder.isTypeSupported(m)) || '';
+        const mime = [
+          'video/webm;codecs=vp9,opus',
+          'video/webm;codecs=vp8,opus',
+          'video/webm',
+          'video/mp4;codecs=avc1,mp4a.40.2',
+          'video/mp4'
+        ].find(m => MediaRecorder.isTypeSupported(m)) || '';
         const chunks = [];
         const recorder = new MediaRecorder(stream, mime ? {mimeType: mime, videoBitsPerSecond: 2_500_000} : {});
         recorder.ondataavailable = ev => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
         const stopped = new Promise((resolve, reject) => {
           recorder.onstop = resolve;
-          recorder.onerror = ev => reject(ev.error || new Error('WebM kaydı kesildi.'));
+          recorder.onerror = ev => reject(ev.error || new Error('Video kaydı kesildi. WebView kodlayıcısını kontrol et.'));
         });
         mediaEls.forEach(m => { if (m && m.tagName === 'VIDEO') { m.currentTime = 0; m.play().catch(() => {}); } });
         recorder.start(250);
@@ -348,7 +356,9 @@ async function mountCinecodeLiveStudio(work, board, host, onUpdated) {
         recorder.stop();
         await stopped;
         mediaEls.forEach(m => { if (m && m.tagName === 'VIDEO') m.pause(); });
-        const blob = new Blob(chunks, {type: 'video/webm'});
+        const blobType = mime.startsWith('video/mp4') ? 'video/mp4' : 'video/webm';
+        const blob = new Blob(chunks, {type: blobType});
+        if (!blob.size) throw new Error('Kayıt boş çıktı; cihaz WebView video kodlayıcısı bu çözünürlüğü desteklememiş olabilir.');
         recStatus.textContent = 'WebM video esere ve Kurgu Teslimler klasörüne arşivleniyor…';
         const uploadResp = await fetch(
           queryPath('/api/cinecode-webm', {work: work.id, storyboard: board.id}),

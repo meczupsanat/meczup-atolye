@@ -746,17 +746,24 @@ function cinecodePane(work,localFiles,container){
    const liveStudioHost=element('div','','cinecode-studio-slot');
    const actionRow=element('div','','studio-actions-row');
    if(typeof mountCinecodeLiveStudio==='function'){
-    actionRow.append(studioButton('🎬 Canlı Sahne Stüdyosu & Sesli WebM Üret',()=>mountCinecodeLiveStudio(work,board,liveStudioHost,load)));
+    actionRow.append(studioButton(
+      data.ffmpeg_available ? '🎬 Canlı Sahne Stüdyosu & Sesli WebM Üret' : '🎬 Videoyu hazırla (Tablette 2.5D Sesli)',
+      ()=>mountCinecodeLiveStudio(work,board,liveStudioHost,load)
+    ));
    }
    if(board.style_frames_approved){
     actionRow.append(
      studioButton('2.5D HTML önizleme üret (sıfır kredi)',async()=>{
       const res=await api('/api/cinecode-islem',{work:work.id,action:'preview_html',storyboard:board.id});notify(res.notice);await load(board.id);
-     }),
-     studioButton('Atomik MP4 üret (FFmpeg)',async()=>{
-      const res=await api('/api/cinecode-islem',{work:work.id,action:'render_mp4',storyboard:board.id});notify(res.notice);await load(board.id);
      })
     );
+    if(data.ffmpeg_available){
+     actionRow.append(
+      studioButton('Videoyu hazırla · Atomik MP4 (Bilgisayar FFmpeg)',async()=>{
+       const res=await api('/api/cinecode-islem',{work:work.id,action:'render_mp4',storyboard:board.id});notify(res.notice);await load(board.id);
+      })
+     );
+    }
    }
    if(board.rendered_webm_asset){
     actionRow.append(studioButton('Üretilen Sesli WebM Videoyu İndir',()=>downloadWorkAsset(board.rendered_webm_asset,'cinecode-sahne.webm')));

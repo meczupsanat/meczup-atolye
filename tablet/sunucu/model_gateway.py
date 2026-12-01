@@ -17,9 +17,11 @@ import workspace_tools as studio
 
 KEYS={}
 ENDPOINTS={'openai':'https://api.openai.com/v1/responses',
-           'anthropic':'https://api.anthropic.com/v1/messages'}
+           'anthropic':'https://api.anthropic.com/v1/messages',
+           'local_openai':'http://127.0.0.1:11434/v1/chat/completions'}
 DOCS={'openai':'https://developers.openai.com/api/reference/resources/responses/methods/create',
-      'anthropic':'https://platform.claude.com/docs/en/api/messages/create'}
+      'anthropic':'https://platform.claude.com/docs/en/api/messages/create',
+      'local_openai':'https://github.com/ollama/ollama/blob/main/docs/openai.md'}
 
 
 def initialize(db):
@@ -28,9 +30,14 @@ def initialize(db):
       input_rate INTEGER NOT NULL,output_rate INTEGER NOT NULL,max_tokens INTEGER NOT NULL,
       price_source TEXT NOT NULL,checked TEXT NOT NULL,enabled INTEGER NOT NULL,
       UNIQUE(provider,model))''')
+    cols={row[1] for row in db.execute('PRAGMA table_info(text_provider_configs)')}
+    if 'endpoint_url' not in cols:
+        db.execute("ALTER TABLE text_provider_configs ADD COLUMN endpoint_url TEXT NOT NULL DEFAULT ''")
 
 
 def key(provider):
+    if provider=='local_openai':
+        return KEYS.get(provider) or os.getenv('MECZUP_LOCAL_MODEL_KEY','local-open-source').strip() or 'local-open-source'
     return KEYS.get(provider) or os.getenv({'openai':'MECZUP_OPENAI_KEY','anthropic':'MECZUP_ANTHROPIC_KEY'}[provider],'').strip()
 
 
@@ -48,23 +55,35 @@ def configure(db,data,data_dir=None):
     provider=data.get('provider')
     if provider not in ENDPOINTS:raise ValueError('Destekli model sağlayıcısını seç.')
     model=studio.field(data,'model',100)
-    if not re.fullmatch('[A-Za-z0-9._:-]{1,100}',model):raise ValueError('Model kimliği geçersiz.')
-    rates=[data.get('input_rate'),data.get('output_rate')]
-    if any(type(r) is not int or not 0<=r<=10**12 for r in rates):raise ValueError('Milyon token başına USD mikro birim tarifesini gir.')
+    if not re.fullmatch('[A-Za-z0-9._:/-]{1,100}',model):raise ValueError('Model kimliği geçersiz.')
+    if provider=='local_openai':
+        rates=[int(data.get('input_rate',0) or 0),int(data.get('output_rate',0) or 0)]
+        endpoint_url=studio.field(data,'endpoint_url',300,False) or ENDPOINTS['local_openai']
+        if not endpoint_url.startswith(('http://127.0.0.1:','http://localhost:','https://')):
+            raise ValueError('Yerel açık kaynak model adresi 127.0.0.1, localhost veya https:// olmalı.')
+        source=studio.field(data,'price_source',300,False) or DOCS['local_openai']
+        checked=studio.field(data,'checked',40,False) or studio.stamp()
+    else:
+        rates=[data.get('input_rate'),data.get('output_rate')]
+        if any(type(r) is not int or not 0<=r<=10**12 for r in rates):raise ValueError('Milyon token başına USD mikro birim tarifesini gir.')
+        endpoint_url=ENDPOINTS[provider]
+        source=studio.https_link({'url':data.get('price_source')})
+        checked=studio.field(data,'checked',40)
+        date=datetime.fromisoformat(checked)
+        if date.tzinfo is None or not datetime.now(timezone.utc)-timedelta(days=30)<=date<=datetime.now(timezone.utc)+timedelta(minutes=5):
+            raise ValueError('Tarife son 30 gün içinde kontrol edilmiş ve saat dilimli olmalı.')
     maximum=data.get('max_tokens',1600)
     if type(maximum) is not int or not 32<=maximum<=8192:raise ValueError('Çıktı sınırı 32–8192 token olmalı.')
-    source=studio.https_link({'url':data.get('price_source')})
-    checked=studio.field(data,'checked',40)
-    date=datetime.fromisoformat(checked)
-    if date.tzinfo is None or not datetime.now(timezone.utc)-timedelta(days=30)<=date<=datetime.now(timezone.utc)+timedelta(minutes=5):
-        raise ValueError('Tarife son 30 gün içinde kontrol edilmiş ve saat dilimli olmalı.')
     if data.get('confirmed') is not True:raise ValueError('Model, tarife ve kaynağını onayla.')
     old=db.execute('SELECT id,version FROM text_provider_configs WHERE provider=? AND model=?',(provider,model)).fetchone()
     identity=old['id'] if old else studio.identifier();version=old['version']+1 if old else 1
-    db.execute('INSERT OR REPLACE INTO text_provider_configs VALUES(?,?,?,?,?,?,?,?,?,1)',
-        (identity,provider,model,version,*rates,maximum,source,checked))
+    db.execute(
+        '''INSERT OR REPLACE INTO text_provider_configs
+           (id,provider,model,version,input_rate,output_rate,max_tokens,price_source,checked,enabled,endpoint_url)
+           VALUES(?,?,?,?,?,?,?,?,?,1,?)''',
+        (identity,provider,model,version,*rates,maximum,source,checked,endpoint_url))
     secret=data.get('api_key')
-    remember=data.get('remember') is True
+    remember=data.get('remember', True) is not False
     if secret is not None:
         if not isinstance(secret,str) or len(secret)>4096:raise ValueError('Anahtar biçimini kontrol et.')
         cleaned=secret.strip()
@@ -108,15 +127,22 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 def request(config,prompt):
     provider=config['provider'];secret=key(provider)
-    if not secret:raise ValueError('Model hesabı bağlı değil.')
+    if not secret and provider!='local_openai':raise ValueError('Model hesabı bağlı değil.')
     if provider=='openai':
         headers={'Content-Type':'application/json','Authorization':'Bearer '+secret}
         payload={'model':config['model'],'input':prompt,'max_output_tokens':config['max_tokens'],'store':False}
+    elif provider=='local_openai':
+        headers={'Content-Type':'application/json'}
+        if secret and secret!='local-open-source':
+            headers['Authorization']='Bearer '+secret
+        payload={'model':config['model'],'messages':[{'role':'user','content':prompt}],
+                 'max_tokens':config['max_tokens']}
     else:
         headers={'Content-Type':'application/json','x-api-key':secret,'anthropic-version':'2023-06-01'}
         payload={'model':config['model'],'messages':[{'role':'user','content':prompt}],
                  'max_tokens':config['max_tokens']}
-    req=urllib.request.Request(ENDPOINTS[provider],data=json.dumps(payload).encode(),headers=headers)
+    target_url=(config.get('endpoint_url') or '').strip() or ENDPOINTS[provider]
+    req=urllib.request.Request(target_url,data=json.dumps(payload).encode(),headers=headers)
     try:
         with urllib.request.build_opener(NoRedirect()).open(req,timeout=60) as response:
             raw=response.read(4*1024*1024+1)
@@ -131,9 +157,15 @@ def call(database,identity,prompt,*,work='',subject='',expected_version=None,req
         config=configuration(db,identity)
         if expected_version is not None and config['version']!=expected_version:raise ValueError('Model ayarı değişti. Yeniden önizle.')
         cap=model_usage.budget(db,work)
-        if not cap:raise ValueError('Bu model çağrısı için pozitif eser/genel USD bütçesi belirle.')
-        maximum=bound(config,prompt)
+        if config['provider']!='local_openai' and not cap:raise ValueError('Bu model çağrısı için pozitif eser/genel USD bütçesi belirle.')
+        maximum=0 if config['provider']=='local_openai' else bound(config,prompt)
         if maximum_approved is not None and maximum>maximum_approved:raise ValueError('Model rezervasyonu onaylı çalışma sınırını aşıyor.')
+    if config['provider']=='local_openai':
+        response=(requester or request)(config,prompt)
+        choices=response.get('choices') or []
+        answer=str(((choices[0].get('message') or {}).get('content','')) if choices else '')
+        if not answer.strip():raise RuntimeError('Yerel model boş metin döndürdü.')
+        return answer[:24000]
     with model_usage.reserve(database,work,subject,'Model · '+config['provider'],
             config['provider']+':'+config['model'],maximum,required_cap=cap) as receipt:
         response=(requester or request)(config,prompt)

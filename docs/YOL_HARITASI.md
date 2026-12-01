@@ -1,8 +1,14 @@
 # Güncel iş yönü ve sıradaki tek adım
 
+## 1 Aralık 2026 · GEL-025 / 0.85-test.1 Yaşayan Otomasyon (kod 88)
+
+[GEL-025](gelistirmeler/GEL-025-yasayan-otomasyon-085.md), [ADR-024](KARAR_GUNLUGU.md) ve [0.85-test.1 kaydı](surumler/0.85-test.1.md) güncel kaynak/test ayrımını tutar. Aşama 1 (`K1–K17`) ve Aşama 2 planındaki tüm 6 faz **`0.85-test.1` (`versionCode 88`)** adayında tamamlandı: bir kez bağla kalıcı kalsın (`remember=True`, 1-tık OAuth2 PKCE, otomatik yenileme + Meta 60 günlük uzatma, Android oto-başlangıç + `BootReceiver`, telefon HTTP kalıcılığı), K1 hibrit oda/Meczup yönetimi, K4 3-katmanlı otonomi/bütçe/doğrudan Gemini Pro sohbet + tek yayın-takvim onayı + eser başı şiir izni & K13 Mühürlü Kitap Kalkanı, K5 FFmpeg’siz sade MatePad, K6 yerel Ollama (`local_openai`), K9 yaşayan Meczup + 6 Şubat/özel günler + 3+ yeni uzman önerisi + canlı yorum otomasyonu, K10 çoklu sosyal hesap/oda eşlemesi, K11 global dil/Gemini TTS WAV dublaj, K12 `1..8` konuşmacılı (solo Meczup dahil) kurgu ve K14 ev dışından Tailscale/HTTPS telefon yönetimi. **Ticari kod yok (`K15`).**
+- **Sıradaki tek adım (`K16`):** İmzalanmamış `0.85-test.1` APK çıktısını yerel `.p12` sertifikasıyla imzalayıp MatePad ve telefonda tek toplu canlı kabul oturumunu yürütmek. Kabul öncesi `main` merge yok.
+- **İlerideki ayrı GEL adayı (`K3`):** Eserler yayımlandıktan sonra izinsiz kopya/hak takibi için **Telif Takip Ajanı** (bu sürümde kodlanmadı).
+
 ## 25 Kasım 2026 · GEL-024 / 0.84-test.1 Yaşayan Atölye (kod 87)
 
-[GEL-024](gelistirmeler/GEL-024-yasayan-atolye-084.md), [ADR-023](KARAR_GUNLUGU.md) ve [0.84-test.1 kaydı](surumler/0.84-test.1.md) güncel kaynak/test ayrımını tutar. Kalıcı şifreli kasa (`AndroidKeyStore` / AES-256-GCM), gerçek Gemini `2.5`/`3.x` ve `%99` ücretsiz kota yürütmesi, birleşik `Ben ↔ Meczup ↔ Oda ↔ Ajan` canlı hiyerarşisi + tek onay paketi + 1 cümlelik düzeltme döngüsü, 3-katmanlı fiziksel klasör düzeni (`Meczup Havuzu → Odalar → Ajan Klasörleri`), 10 odada 36 uzman rol ve FFmpeg gerektirmeyen MatePad Canlı 2.5D Sesli Video (`.webm`) + 6 Kare Ön Kontrol Kolajı **`0.84-test.1` (`versionCode 87`)** adayında tamamlandı. Ticari kod yok. Sıradaki tek adım: imzasız `0.84-test.1` APK çıktısını yerel `.p12` sertifikasıyla imzalayıp MatePad ve telefonda tek toplu canlı kabul oturumunu yürütmek.
+[GEL-024](gelistirmeler/GEL-024-yasayan-atolye-084.md), [ADR-023](KARAR_GUNLUGU.md) ve [0.84-test.1 kaydı](surumler/0.84-test.1.md) önceki tabanı tutar (`0.85-test.1` bu taban üzerine inşa edildi). Kalıcı şifreli kasa (`AndroidKeyStore` / AES-256-GCM), gerçek Gemini `2.5`/`3.x` ve `%99` ücretsiz kota yürütmesi, birleşik `Ben ↔ Meczup ↔ Oda ↔ Ajan` canlı hiyerarşisi + tek onay paketi + 1 cümlelik düzeltme döngüsü, 3-katmanlı fiziksel klasör düzeni (`Meczup Havuzu → Odalar → Ajan Klasörleri`), 10 odada 36 uzman rol ve FFmpeg gerektirmeyen MatePad Canlı 2.5D Sesli Video (`.webm`) + 6 Kare Ön Kontrol Kolajı `0.84-test.1` (`versionCode 87`) tabanında yer alır.
 
 ## 24 Kasım 2026 · GEL-023 / 0.83-test.4 geliştirmesi (kod 86)
 

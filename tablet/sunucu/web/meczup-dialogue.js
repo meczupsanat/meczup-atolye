@@ -249,18 +249,18 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
     }
     if(!payload.model)throw new Error('Kullanılabilir bağlı bir model seç.');
     const version=++reviewVersion;
-    status.textContent=payload.mode==='gemini'&&!previewBeforeSend.checked?'Meczup düşünüyor…':'Sohbet bağlamı hazırlanıyor…';
+    // K4 Layer 1: Direct natural chat for Gemini without HMAC preview ceremony unless user explicitly enables preview
+    if(payload.mode==='gemini' && !previewBeforeSend.checked && state.k4_direct_enabled !== false){
+      status.textContent='Meczup yanıtlıyor…';
+      try{await api('/api/meczup-sohbet',{...payload,k4_direct:true});await refresh(typed)}
+      finally{status.textContent=''}
+      return;
+    }
+    status.textContent='Sohbet bağlamı hazırlanıyor…';
     let review;
     try{review=await api('/api/meczup-sohbet-onizle',payload)}
     finally{status.textContent=''}
     if(version!==reviewVersion || !panel.isConnected || panel.hidden)return;
-    // Direct 1-click chat for personal Gemini unless explicit preview is requested
-    if(payload.mode==='gemini' && !previewBeforeSend.checked){
-      status.textContent='Meczup yanıtlıyor…';
-      try{await api('/api/meczup-sohbet',{...payload,approval:review.approval,consent:true});await refresh(typed)}
-      finally{status.textContent=''}
-      return;
-    }
     const details=element('details');
     details.append(element('summary','Modele gidecek bağlamı ve konuşma geçmişini oku'),
       element('pre',review.prompt,'studio-preview'));

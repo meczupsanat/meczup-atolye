@@ -75,7 +75,8 @@ finally:fx.doCleanups()
   const diagnosisEvent=page.waitForEvent('download');
   await section.getByRole('button',{name:'Tanı dosyasını indir',exact:true}).click();
   const diagnosisDownload=await diagnosisEvent;const diagnosisText=fs.readFileSync(await diagnosisDownload.path(),'utf8');
-  assert.equal(JSON.parse(diagnosisText).application.version,'0.84-test.1');assert.ok(!diagnosisText.includes(info.token));
+  const expectedVersion=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../../project-state.json'),'utf8')).current.version;
+  assert.equal(JSON.parse(diagnosisText).application.version,expectedVersion);assert.ok(!diagnosisText.includes(info.token));
   await openEditor('release');
   const packageId=(await page.evaluate(work=>api(queryPath('/api/bolum-paketi',{work})),info.work)).packages[0].id;
   await section.getByLabel('Yayınlanacak bölüm paketi',{exact:true}).selectOption(packageId);

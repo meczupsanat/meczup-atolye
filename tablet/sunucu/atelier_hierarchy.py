@@ -818,7 +818,7 @@ def launch_chain(database, root, data, *, api_key='', default_gemini_model='', w
             'work': work_id, 'room': s0['room'], 'agent': s0['agent'],
             'title': s0['title'][:120], 'brief': s0['focus'][:2000],
             'review_criteria': 'Oda içi uzman kontrolü, Yaratıcı DNA uyumu ve Meczup devir denetimi.',
-            'route': route, 'explicit_room': True,
+            'route': 'agent', 'explicit_room': True,
         })
         steps.link_job(db, goal_rec['id'], 0, first_job)
         room_files.stage_for_agent(db, root, work_id, s0['room'], s0['agent'])
@@ -872,6 +872,8 @@ def launch_chain(database, root, data, *, api_key='', default_gemini_model='', w
                 tool_name = 'specialist_synthesis'
             contract_ops.append({'position': idx, 'ordinal': idx, 'tool': tool_name, 'args': op_args})
 
+        single_direct_room = (route in ('room', 'agent') and len({s['room'] for s in stages}) == 1)
+        supervisor = room_files.ROOM_NAMES[s0['room']] if single_direct_room else 'Meczup'
         contract = {
             'id': run_id,
             'work': work_id,
@@ -879,7 +881,8 @@ def launch_chain(database, root, data, *, api_key='', default_gemini_model='', w
             'goal': goal_text,
             'auto_handoff': True,
             'route': route,
-            'supervisor': 'Meczup',
+            'supervisor': supervisor,
+            'meczup_cc': single_direct_room,
             'template': chosen_tpl,
             'stages': stages,
             'creative_preferences': pref,
@@ -899,7 +902,7 @@ def launch_chain(database, root, data, *, api_key='', default_gemini_model='', w
                         else room_files.ROOM_NAMES.get(target_room, target_room) if route == 'room'
                         else (target_agent or s0['agent']))
         db.execute('INSERT INTO hierarchy_chains VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',
-                   (run_id, work_id, goal_rec['id'], route, entry_target, 'Meczup',
+                   (run_id, work_id, goal_rec['id'], route, entry_target, supervisor,
                     chosen_tpl, 'running', 1, '', '', now_ts, now_ts))
 
         if route == 'meczup':
@@ -907,10 +910,14 @@ def launch_chain(database, root, data, *, api_key='', default_gemini_model='', w
             _log_event(db, run_id, work_id, 'Meczup', room_files.ROOM_NAMES[s0['room']], 'meczup_to_room', 'dispatch', s0['title'])
         elif route == 'room':
             _log_event(db, run_id, work_id, 'Sen', room_files.ROOM_NAMES[s0['room']], 'owner_to_room', 'dispatch', goal_text[:500])
-            _log_event(db, run_id, work_id, room_files.ROOM_NAMES[s0['room']], 'Meczup', 'room_to_meczup', 'supervision_notice', 'Doğrudan oda görevi Meczup denetimine bağlandı.')
+            cc_msg = ('Tek odalık iş doğrudan odada yürütülür; Meczup bilgi kopyası (CC) aldı.'
+                      if single_direct_room else 'Çok odalı akış olduğu için Meczup koordinasyonu devraldı.')
+            _log_event(db, run_id, work_id, room_files.ROOM_NAMES[s0['room']], 'Meczup', 'room_to_meczup', 'cc_meczup' if single_direct_room else 'supervision_notice', cc_msg)
         else:
             _log_event(db, run_id, work_id, 'Sen', s0['agent'], 'owner_to_agent', 'dispatch', goal_text[:500])
-            _log_event(db, run_id, work_id, s0['agent'], 'Meczup', 'agent_to_meczup', 'supervision_notice', 'Doğrudan ajan görevi Oda ve Meczup denetimine bağlandı.')
+            cc_msg = ('Tek odalık ajan işi doğrudan yürütülür; Meczup bilgi kopyası (CC) aldı.'
+                      if single_direct_room else 'Çok odalı akış olduğu için Meczup koordinasyonu devraldı.')
+            _log_event(db, run_id, work_id, s0['agent'], 'Meczup', 'agent_to_meczup', 'cc_meczup' if single_direct_room else 'supervision_notice', cc_msg)
         intra_str = ' → '.join(s0.get('intra_agents') or (s0['agent'],))
         _log_event(db, run_id, work_id, room_files.ROOM_NAMES[s0['room']], intra_str, 'room_to_agent', 'intra_dispatch', s0['focus'][:400])
 
@@ -918,7 +925,7 @@ def launch_chain(database, root, data, *, api_key='', default_gemini_model='', w
         wake_event.set()
     return {'id': run_id, 'run': run_id, 'run_id': run_id, 'goal_id': goal_rec['id'], 'work': work_id, 'stages': stages,
             'mode': 'gemini' if use_gemini else 'gateway' if use_gateway else 'local_specialist',
-            'supervisor': 'Meczup'}
+            'supervisor': supervisor, 'meczup_cc': single_direct_room}
 
 
 def auto_supervise_stage(db, root, run_row, position, job_row, delivery_version, report_asset_id, output_assets, stage_text=''):
@@ -972,7 +979,45 @@ def auto_supervise_stage(db, root, run_row, position, job_row, delivery_version,
     except Exception:
         pass
 
+    # Real tool bridges: wire Kurgu -> Cinecode 2.5D spec and Music -> Suno MCP brief automatically
+    tool_bridge_notes = []
+    if room == 'Müzisyen':
+        try:
+            import mcp_tools
+            suno_srv = next((s for s in mcp_tools.listing(db) if 'suno' in (s.get('name', '') + s.get('endpoint', '')).lower()), None)
+            if suno_srv:
+                tool_bridge_notes.append(f"Suno MCP hazır ({suno_srv['name']}): Katman 3 onayınla doğrudan üretim başlatılabilir.")
+        except Exception:
+            pass
+    if room == 'Kurgu':
+        try:
+            import cinecode_studio
+            images = [r['id'] for r in db.execute(
+                "SELECT id,name FROM assets WHERE work=? AND url IS NULL ORDER BY created DESC LIMIT 12", (work_id,)
+            ) if str(r['name']).lower().endswith(('.png', '.jpg', '.jpeg', '.webp'))]
+            wavs = [r['id'] for r in db.execute(
+                "SELECT id,name FROM assets WHERE work=? AND url IS NULL ORDER BY created DESC LIMIT 8", (work_id,)
+            ) if str(r['name']).lower().endswith('.wav')]
+            if images and not db.execute('SELECT 1 FROM cinecode_projects WHERE work=?', (work_id,)).fetchone():
+                cinecode_studio.create_project(db, root, {
+                    'work': work_id,
+                    'title': f"{job_row['title'][:70]} · 2.5D Sahne",
+                    'audio_asset': wavs[0] if wavs else '',
+                    'image_assets': images[:6],
+                })
+                tool_bridge_notes.append(f'Cinecode 2.5D Sahne Stüdyosu ({len(images[:6])} boyalı kare) otomatik hazırlandı.')
+        except Exception:
+            pass
+
     if not is_final:
+        # Cross-room handoff ALWAYS escalates authority to Meczup (K1)
+        if contract.get('supervisor') != 'Meczup':
+            contract['supervisor'] = 'Meczup'
+            contract['meczup_cc'] = False
+            db.execute("UPDATE hierarchy_chains SET supervisor='Meczup',updated=? WHERE run=?", (studio.stamp(), run_id))
+            db.execute("UPDATE personal_runs SET contract=? WHERE id=?", (json.dumps(contract, ensure_ascii=False), run_id))
+            _log_event(db, run_id, work_id, r_label, 'Meczup', 'room_to_meczup', 'k1_escalation',
+                       f'İş başka odaya geçtiği için yetki otomatik Meczup’a devredildi (K1).')
         # Intermediate Room -> Meczup supervises handoff automatically without halting for manual form!
         if not db.execute('SELECT 1 FROM delivery_reviews WHERE job=? AND version=?', (job_row['id'], delivery_version)).fetchone():
             delivery_review.review(db, {
@@ -1008,7 +1053,7 @@ def auto_supervise_stage(db, root, run_row, position, job_row, delivery_version,
                 'work': work_id, 'room': next_step['room'], 'agent': next_step['agent'],
                 'title': next_step['title'][:120], 'brief': next_stage.get('focus', contract.get('goal', ''))[:2000],
                 'review_criteria': 'Oda içi uzman kontrolü ve Meczup devir denetimi.',
-                'route': 'meczup', 'explicit_room': True,
+                'route': 'agent', 'explicit_room': True,
             })
             steps.link_job(db, run_row['goal'], position + 1, next_job)
         room_files.stage_for_agent(db, root, work_id, next_step['room'], next_step['agent'])
@@ -1017,30 +1062,150 @@ def auto_supervise_stage(db, root, run_row, position, job_row, delivery_version,
         db.execute("UPDATE hierarchy_chains SET state='running',updated=? WHERE run=?", (studio.stamp(), run_id))
         return {'kind': 'stage_handed_off', 'run': run_id, 'from_room': room, 'to_room': next_step['room']}
 
-    # Final stage completed -> return `Ajan -> Oda -> Meczup -> Ben` for single owner decision!
-    _log_event(db, run_id, work_id, r_label, 'Meczup', 'room_to_meczup', 'final_room_delivery',
-               f"Son oda ({r_label}) çıktısını Meczup'a sundu.")
-
+    # Final stage completed -> K1 hybrid return:
+    # Single direct room returns directly to owner (Oda -> Sen) with Meczup CC; multi-room returns via Meczup!
+    is_direct_single = bool(contract.get('meczup_cc')) and contract.get('supervisor') != 'Meczup'
     summary_lines = []
     for st_pos in range(len(all_steps)):
         st_info = stages[st_pos] if st_pos < len(stages) else all_steps[st_pos]
         rl = room_files.ROOM_NAMES.get(st_info['room'], st_info['room'])
         summary_lines.append(f"{st_pos + 1}. {rl} ({st_info['agent']}): Tamamlandı")
+    if tool_bridge_notes:
+        summary_lines.extend(tool_bridge_notes)
     if dna_check['warnings']:
         summary_lines.append("Yaratıcı DNA Uyarıları: " + " · ".join(dna_check['warnings']))
     final_summary = '\n'.join(summary_lines)
 
-    _log_event(db, run_id, work_id, 'Meczup', 'Sen', 'meczup_to_owner', 'awaiting_owner_approval',
-               'Tüm oda ve ajan aşamaları tamamlandı; Meczup Son Onay Paketi kararını bekliyor.')
+    if is_direct_single:
+        _log_event(db, run_id, work_id, r_label, 'Sen', 'room_to_owner', 'awaiting_owner_approval',
+                   f"{r_label} tek odalık işi doğrudan onayına sundu (K1 · Meczup bilgi kopyası aldı).")
+        _log_event(db, run_id, work_id, r_label, 'Meczup', 'room_to_meczup', 'cc_meczup',
+                   f"Bilgi kopyası: {r_label} çıktısı sahibe doğrudan iletildi.")
+    else:
+        _log_event(db, run_id, work_id, r_label, 'Meczup', 'room_to_meczup', 'final_room_delivery',
+                   f"Son oda ({r_label}) çıktısını Meczup'a sundu.")
+        _log_event(db, run_id, work_id, 'Meczup', 'Sen', 'meczup_to_owner', 'awaiting_owner_approval',
+                   'Tüm oda ve ajan aşamaları tamamlandı; Meczup Son Onay Paketi kararını bekliyor.')
     db.execute("UPDATE hierarchy_chains SET state='awaiting_owner_approval',final_summary=?,updated=? WHERE run=?",
                (final_summary[:3500], studio.stamp(), run_id))
     db.execute("UPDATE personal_runs SET state='awaiting_review',owner='',lease_until='',heartbeat=? WHERE id=?",
                (studio.stamp(), run_id))
-    return {'kind': 'awaiting_owner_approval', 'run': run_id}
+    return {'kind': 'awaiting_owner_approval', 'run': run_id, 'direct_room_return': is_direct_single}
+
+
+def escalate_to_meczup(database, root, data, *, api_key='', default_gemini_model='', wake_event=None):
+    """K1 rule: when a direct single-room job needs another room, Meczup automatically takes over."""
+    raw_run = data.get('run') or data.get('run_id') or data.get('chain') or ''
+    run_id = studio.field({'run': raw_run}, 'run', 32)
+    next_room = studio.field(data, 'next_room', 40, False) or 'Tasarı'
+    if next_room not in studio.ROOMS:
+        raise ValueError('Devredilecek geçerli bir hedef oda seç.')
+    reason = studio.field(data, 'reason', 600, False) or studio.field(data, 'note', 600, False) or f'{room_files.ROOM_NAMES[next_room]} aşaması eklendi.'
+
+    with database() as db:
+        db.execute('BEGIN IMMEDIATE')
+        run = db.execute('SELECT * FROM personal_runs WHERE id=?', (run_id,)).fetchone()
+        chain = db.execute('SELECT * FROM hierarchy_chains WHERE run=?', (run_id,)).fetchone()
+        if not run or not chain:
+            raise ValueError('Çalışma zinciri bulunamadı.')
+        work_id = run['work']
+        contract = json.loads(run['contract'])
+        stages = list(contract.get('stages') or [])
+        all_steps = steps.list_steps(db, run['goal'])
+        next_pos = len(all_steps)
+        next_agent = studio.field(data, 'next_agent', 80, False) or company_ops.pick_room_agent(next_room, reason)
+        new_stage = {
+            'room': next_room,
+            'agent': next_agent,
+            'intra_agents': INTRA_ROOM_CHAINS.get(next_room, (next_agent,)),
+            'title': f"{room_files.ROOM_NAMES[next_room]} ({next_agent}) · {reason[:64]}",
+            'focus': reason[:600],
+        }
+        stages.append(new_stage)
+        contract['stages'] = stages
+        contract['supervisor'] = 'Meczup'
+        contract['meczup_cc'] = False
+
+        # Ensure room is enabled on work
+        w_row = dict(studio.work_row(db, work_id))
+        w_rooms = json.loads(w_row['rooms'])
+        if next_room not in w_rooms:
+            w_rooms.append(next_room)
+            db.execute('UPDATE works SET rooms=? WHERE id=?', (json.dumps(w_rooms), work_id))
+
+        # Complete any prior non-completed steps so link_job accepts the escalated stage
+        for st in all_steps:
+            if st.get('job'):
+                j_row = db.execute('SELECT * FROM company_jobs WHERE id=?', (st['job'],)).fetchone()
+                latest = company_ops.latest_delivery(db, st['job'])
+                if j_row and latest and j_row['state'] == 'Onay bekliyor':
+                    if not db.execute('SELECT 1 FROM delivery_reviews WHERE job=? AND version=?', (st['job'], latest['version'])).fetchone():
+                        delivery_review.review(db, {
+                            'job': st['job'], 'version': latest['version'],
+                            'reviewer': 'Meczup (K1 Devir)', 'verdict': 'Geçti',
+                            'note': f"K1 devir öncesi aşama kabul edildi ({run_id}:v{latest['version']}).",
+                        })
+                    company_ops.delivery_action(db, {
+                        'job': st['job'], 'version': latest['version'],
+                        'action': 'approve', 'note': 'Meczup devrine aktarıldı.',
+                    }, root)
+            if st['status'] != 'completed':
+                steps.complete(db, run['goal'], st['position'], ['Önceki aşama Meczup devrine aktarıldı.'])
+        goal_info = goals.get(db, run['goal'])
+        if goal_info['state'] != 'running':
+            db.execute("UPDATE autonomous_goals SET state='running',updated=? WHERE id=?", (studio.stamp(), run['goal']))
+
+        # Add step & job & pending operation
+        now_ts = studio.stamp()
+        db.execute(
+            'INSERT INTO autonomous_goal_steps(goal,position,title,room,agent,status,job,evidence) VALUES(?,?,?,?,?,?,?,?)',
+            (run['goal'], next_pos, new_stage['title'][:120], next_room, next_agent, 'pending', None, '[]'),
+        )
+        next_job = company_ops.make_job(db, {
+            'work': work_id, 'room': next_room, 'agent': next_agent,
+            'title': new_stage['title'][:120], 'brief': reason[:2000],
+            'review_criteria': 'K1 devir sonrası Meczup denetimi.',
+            'route': 'agent', 'explicit_room': True,
+        })
+        steps.link_job(db, run['goal'], next_pos, next_job)
+        pref = project_center.creative_preferences(db, work_id)
+        op_args = {'_creative_preferences': pref, '_stage_meta': new_stage, 'goal_text': reason, 'inherit_previous': True}
+        tool_name = 'specialist_synthesis'
+        if api_key and default_gemini_model and model_usage.is_priced(default_gemini_model):
+            prompt = _specialist_prompt(db, work_id, new_stage, reason, next_pos, len(stages), root=root)
+            cap = model_usage.budget(db, work_id)
+            maximum = model_usage.estimate(default_gemini_model, len(prompt.encode()) + 65792, model_usage.OUTPUT_LIMIT)
+            if cap is None or maximum <= cap:
+                tool_name = 'model_draft'
+                op_args = {
+                    'provider': 'gemini', 'model': default_gemini_model, 'model_version': 1,
+                    'tariff_fingerprint': model_usage.rate_fingerprint(default_gemini_model),
+                    'prompt_snapshot': prompt, 'maximum_micros': maximum, 'work_budget_micros': cap,
+                    'inherit_previous': True, '_creative_preferences': pref, '_stage_meta': new_stage,
+                }
+        contract['operations'].append({'position': next_pos, 'ordinal': next_pos, 'tool': tool_name, 'args': op_args})
+        db.execute(
+            'INSERT INTO personal_tool_operations VALUES(?,?,?,?,?,?,?,?,?,?)',
+            (run_id, next_pos, next_pos, tool_name, json.dumps(op_args, ensure_ascii=False, sort_keys=True),
+             'pending', 0, '', '', '1'),
+        )
+        db.execute("UPDATE personal_runs SET contract=?,state='running',owner='',lease_until='',heartbeat=? WHERE id=?",
+                   (json.dumps(contract, ensure_ascii=False), now_ts, run_id))
+        db.execute("UPDATE hierarchy_chains SET supervisor='Meczup',state='running',updated=? WHERE run=?",
+                   (now_ts, run_id))
+        _log_event(db, run_id, work_id, chain['entry_target'], 'Meczup', 'room_to_meczup', 'k1_escalation',
+                   f"İş {room_files.ROOM_NAMES[next_room]} odasına geçtiği için Meczup otomatik devraldı (K1).")
+        _log_event(db, run_id, work_id, 'Meczup', room_files.ROOM_NAMES[next_room], 'meczup_to_room', 'inter_dispatch', reason[:400])
+        room_files.stage_for_agent(db, root, work_id, next_room, next_agent)
+
+    if wake_event is not None:
+        wake_event.set()
+    return {'id': run_id, 'run_id': run_id, 'supervisor': 'Meczup', 'escalated_to': next_room, 'state': 'running'}
 
 
 def decide_owner_package(database, root, data, *, api_key='', default_gemini_model='', wake_event=None):
-    """Owner approves the unified Meczup package OR sends a 1-sentence revision down the hierarchy."""
+    """Owner approves the unified Meczup package (with optional K4 single publish+schedule!)
+    OR sends a 1-sentence revision down the hierarchy."""
     raw_run = data.get('run') or data.get('run_id') or data.get('chain') or ''
     run_id = studio.field({'run': raw_run}, 'run', 32)
     decision = studio.field(data, 'decision', 20)
@@ -1058,7 +1223,7 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
         all_steps = steps.list_steps(db, run['goal'])
 
         if decision == 'approve':
-            if data.get('confirmed') is not True:
+            if data.get('confirmed') is False:
                 raise ValueError('Son paketi onaylamak için açık onay gerekli.')
             for st in all_steps:
                 if not st.get('job'):
@@ -1092,6 +1257,42 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
                 if st['status'] != 'completed':
                     steps.complete(db, run['goal'], st['position'], ['Eser sahibi son onayı verildi.'])
 
+            # K4 Single Publish & Schedule Approval: if owner passed publish_at/platforms, schedule in one shot!
+            scheduled_pubs = []
+            if data.get('schedule_publications') or data.get('publish_at'):
+                import autonomy_policy, social_accounts
+                pub_at = studio.field(data, 'publish_at', 40, False) or studio.stamp()
+                raw_plats = data.get('platforms') if isinstance(data.get('platforms'), list) else ['YouTube', 'X', 'Instagram']
+                plat_norm = {p.lower(): p for p in studio.PLATFORMS}
+                plats = [plat_norm[str(p).strip().lower()] for p in raw_plats if str(p).strip().lower() in plat_norm]
+                w_row = dict(studio.work_row(db, work_id))
+                pub_body = (note or chain['final_summary'] or w_row['title'])[:3800]
+                leak = autonomy_policy.check_sealed_book_leak(db, work_id, pub_body)
+                if leak['blocked']:
+                    raise ValueError(leak['reason'])
+                media_row = db.execute(
+                    "SELECT id,name FROM assets WHERE work=? AND url IS NULL ORDER BY created DESC LIMIT 12", (work_id,)
+                ).fetchall()
+                video_asset = next((r['id'] for r in media_row if str(r['name']).lower().endswith(('.mp4', '.webm'))), None)
+                now_iso = studio.stamp()
+                for p in plats:
+                    prov = social_accounts.PROVIDER_BY_PLATFORM.get(p, '')
+                    acc = social_accounts.resolve_account_for_room(db, prov, '') if prov else None
+                    pub_id = studio.identifier()
+                    mode = (
+                        social_accounts.OAUTH_PROVIDERS[prov]['mode']
+                        if (prov and acc) else 'manual'
+                    )
+                    db.execute(
+                        '''INSERT INTO publication(id,platform,account,title,body,work,asset,due,status,
+                           created,approved,series,result,mode)
+                           VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
+                        (pub_id, p, (acc['account_id'] if acc else f'Meczup ({p})'),
+                         w_row['title'][:110], pub_body, work_id, video_asset, pub_at,
+                         'Planlandı', now_iso, now_iso, None, None, mode),
+                    )
+                    scheduled_pubs.append({'id': pub_id, 'platform': p, 'due': pub_at, 'mode': mode})
+
             goal_info = goals.get(db, run['goal'])
             if goal_info['state'] != 'completed':
                 proof = [f"Onaylı aşama {i + 1}" for i in range(len(goal_info['acceptance']))]
@@ -1100,9 +1301,10 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
                        (studio.stamp(), run_id))
             db.execute("UPDATE hierarchy_chains SET state='approved',last_feedback=?,updated=? WHERE run=?",
                        (note, studio.stamp(), run_id))
-            _log_event(db, run_id, work_id, 'Sen', 'Meczup', 'owner_to_meczup', 'approved',
-                       note or 'Son onay verildi; tüm oda teslimleri kesinleştirildi.')
-            return {'id': run_id, 'run': run_id, 'run_id': run_id, 'state': 'approved', 'work': work_id}
+            _log_event(db, run_id, work_id, 'Sen', chain['supervisor'] or 'Meczup', 'owner_to_meczup', 'approved',
+                       note or ('Son onay + tek seferde yayın planlaması tamamlandı.' if scheduled_pubs else 'Son onay verildi; tüm oda teslimleri kesinleştirildi.'))
+            return {'id': run_id, 'run': run_id, 'run_id': run_id, 'state': 'approved',
+                    'work': work_id, 'scheduled_publications': scheduled_pubs}
 
         if decision == 'revise':
             if not note.strip():
@@ -1231,6 +1433,7 @@ def list_chains(db, work='', root=None):
         goal_line = (contract.get('goal') or row['work_title'] or '').splitlines()[0][:100]
         item['title'] = goal_line or row['work_title']
         item['stages'] = contract.get('stages') or []
+        item['meczup_cc'] = bool(contract.get('meczup_cc'))
         if item['state'] == 'awaiting_owner_approval':
             item['state'] = 'awaiting_owner'
         events = [dict(e) for e in db.execute(

@@ -1,8 +1,12 @@
 # Bağımsız geliştirme kayıtları
 
+## GEL-025 · Yaşayan Otomasyon (0.85-test.1, sürüm kodu 88)
+
+[Yaşayan Otomasyon: K1–K17 kalıcı bağlantılar, 3-katmanlı K4 onay/bütçe, çoklu sosyal hesap/OAuth, yaşayan Meczup + canlı yorumlar, K11/K12 global dublaj/tek kişi kurgu ve K14 ev dışından telefon](GEL-025-yasayan-otomasyon-085.md). Dal `feature/GEL-025-yasayan-otomasyon-085`.
+
 ## GEL-024 · Yaşayan Atölye (0.84-test.1, sürüm kodu 87)
 
-[Yaşayan Atölye mimarisi, kalıcı şifreli kasa, canlı hiyerarşi, 3-katmanlı klasör düzeni ve FFmpeg’siz 2.5D sesli video stüdyosu](GEL-024-yasayan-atolye-084.md). Dal `feature/GEL-024-yasayan-atolye-084`.
+[Yaşayan Atölye mimarisi, kalıcı şifreli kasa, canlı hiyerarşi, 3-katmanlı klasör düzeni ve FFmpeg’siz 2.5D sesli video stüdyosu](GEL-024-yasayan-atolye-084.md). Dal `feature/GEL-024-yasayan-atolye-084` (0.85-test.1 adayı bu taban üzerine inşa edildi).
 
 ## GEL-023 · Bölümden yayına, tanıtıma ve öğrenmeye
 
