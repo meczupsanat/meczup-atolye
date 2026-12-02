@@ -1092,11 +1092,13 @@ def delete_agenda_feed(db, feed_id):
     return {'ok': True, 'id': fid}
 
 
-def scan_agenda_feeds(database, *, force=False, fetcher=None, now=None, limit=3):
+def scan_agenda_feeds(database, *, force=False, fetcher=None, now=None, limit=3, stop=None):
     """0-token background RSS/Atom scanner for Meczup's living agenda feeds.
     Writes fresh items into `source_events` (feed='agenda:<id>') without disturbing manual `source_feeds`.
     """
     import studio_automation
+    if stop is not None and stop.is_set():
+        return {'scanned': 0, 'events': 0, 'errors': []}
     ref = now or datetime.now(timezone.utc)
     now_iso = ref.astimezone(timezone.utc).isoformat(timespec='microseconds')
     next_due = (ref + timedelta(minutes=60)).astimezone(timezone.utc).isoformat(timespec='microseconds')
@@ -1116,6 +1118,8 @@ def scan_agenda_feeds(database, *, force=False, fetcher=None, now=None, limit=3)
     scanned, events_total, errors = 0, 0, []
     fetch_fn = fetcher or studio_automation.fetch_feed
     for feed in feeds:
+        if stop is not None and stop.is_set():
+            break
         try:
             raw = fetch_fn(feed['url'])
             items = studio_automation.parse_feed(raw)
@@ -1424,12 +1428,14 @@ def save_room_research(db, data):
     return row
 
 
-def scan_room_open_research(database, *, rooms=None, room='', rooms_per_cycle=None, force=False, fetcher=None, now=None):
+def scan_room_open_research(database, *, rooms=None, room='', rooms_per_cycle=None, force=False, fetcher=None, now=None, stop=None):
     """0-USD, 0-token periodic & on-demand open-web domain research for studio rooms.
     Each active room runs on its OWN configurable 1 / 3 / 5 hour cadence (no artificial multi-day waiting).
     Supports scanning 1 room (`room=...`), multiple selected rooms (`rooms=[...]`), or all active rooms (`force=True`).
     """
     import studio_automation
+    if stop is not None and stop.is_set():
+        return {'rooms_scanned': 0, 'events': 0, 'rooms': [], 'errors': []}
     ref = now or datetime.now(timezone.utc)
     now_iso = ref.astimezone(timezone.utc).isoformat(timespec='microseconds')
     requested_rooms = []
@@ -1466,6 +1472,8 @@ def scan_room_open_research(database, *, rooms=None, room='', rooms_per_cycle=No
     fetch_fn = fetcher or studio_automation.fetch_feed
     scanned_rooms, events_total, errors = [], 0, []
     for prof in targets:
+        if stop is not None and stop.is_set():
+            break
         q = (prof.get('queries') or '').strip()
         if not q:
             continue
@@ -1523,11 +1531,13 @@ def scan_room_open_research(database, *, rooms=None, room='', rooms_per_cycle=No
     }
 
 
-def deep_research_for_room(database, room, topic, *, source_url='', fetcher=None, free_model_call=None, now=None):
+def deep_research_for_room(database, room, topic, *, source_url='', fetcher=None, free_model_call=None, now=None, stop=None):
     """Instant, topic-focused open-web deep dive executed by a specific room on demand (e.g. routed by Meczup
     from Tasarı Active Radar or triggered by a user chat instruction) WITHOUT waiting for its 1/3/5h periodic timer."""
     import re
     import studio_automation
+    if stop is not None and stop.is_set():
+        return {'room': room, 'findings': 0, 'lessons_created': 0, 'skills_proposed': 0, 'items': [], 'error': ''}
     if room not in studio.ROOMS:
         return {'room': room, 'findings': 0, 'lessons_created': 0, 'skills_proposed': 0, 'items': [], 'error': 'Geçersiz oda.'}
     ref = now or datetime.now(timezone.utc)
@@ -1564,6 +1574,8 @@ def deep_research_for_room(database, room, topic, *, source_url='', fetcher=None
         # Immediately specialize the receiving room's agent from its deep-dive findings!
         if target_work and items:
             for it in items[:2]:
+                if stop is not None and stop.is_set():
+                    break
                 sp = _specialize_agent_from_research(
                     db,
                     work_id=target_work['id'],
@@ -1655,7 +1667,7 @@ def _meczup_filter_radar_signal(db, headline, excerpt, *, free_model_call=None):
 
 def tasari_radar_cycle(
     database, *, force=False, fetcher=None, free_model_call=None,
-    model_call_by_tier=None, now=None, root=None, max_signals=2,
+    model_call_by_tier=None, now=None, root=None, max_signals=2, stop=None,
 ):
     """Tasarı Active Radar (default every 20 min, 0$ open web):
     1. Tasarı Odası (Araştırmacı) scans broad current developments.
@@ -1665,6 +1677,8 @@ def tasari_radar_cycle(
        without waiting for its 1/3/5h periodic cycle, specializes its memory/skills, and feeds Meczup's approval pipeline!
     """
     import studio_automation
+    if stop is not None and stop.is_set():
+        return {'ran': False, 'reason': 'stopped', 'signals': 0, 'routed': 0, 'filtered': 0, 'deep_dives': []}
     ref = now or datetime.now(timezone.utc)
     now_iso = ref.astimezone(timezone.utc).isoformat(timespec='microseconds')
     with database() as db:
@@ -1679,6 +1693,8 @@ def tasari_radar_cycle(
     query = (cfg.get('queries') or DEFAULT_TASARI_RADAR_QUERIES).strip()
     fetch_fn = fetcher or studio_automation.fetch_feed
     items, err = [], ''
+    if stop is not None and stop.is_set():
+        return {'ran': False, 'reason': 'stopped', 'signals': 0, 'routed': 0, 'filtered': 0, 'deep_dives': []}
     try:
         raw = fetch_fn(open_web_search_url(query))
         items = studio_automation.parse_feed(raw)
@@ -1713,6 +1729,8 @@ def tasari_radar_cycle(
     routed_count, filtered_count = 0, 0
     deep_dives = []
     for ev in fresh_items[:max(1, int(max_signals or 2))]:
+        if stop is not None and stop.is_set():
+            break
         with database() as db:
             verdict = _meczup_filter_radar_signal(db, ev['title'], ev['body'], free_model_call=free_model_call)
         if not verdict['keep']:
@@ -1735,10 +1753,12 @@ def tasari_radar_cycle(
         routed_count += 1
         signal_findings, signal_lessons = 0, 0
         for target_room in verdict['rooms']:
+            if stop is not None and stop.is_set():
+                break
             dd = deep_research_for_room(
                 database, target_room, ev['title'],
                 source_url=ev['url'], fetcher=fetch_fn,
-                free_model_call=free_model_call, now=ref,
+                free_model_call=free_model_call, now=ref, stop=stop,
             )
             deep_dives.append(dd)
             signal_findings += int(dd.get('findings') or 0)
@@ -1760,7 +1780,7 @@ def tasari_radar_cycle(
             db.execute('UPDATE tasari_radar_state SET routed_count=routed_count+1, updated=? WHERE id=1', (now_iso,))
 
     synth = {}
-    if routed_count > 0:
+    if routed_count > 0 and not (stop is not None and stop.is_set()):
         synth = agenda_research_cycle(
             database,
             model_call_by_tier=model_call_by_tier,

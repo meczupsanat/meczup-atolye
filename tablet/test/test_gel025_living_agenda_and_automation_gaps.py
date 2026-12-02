@@ -587,6 +587,17 @@ class Gel025LivingAgendaAndAutomationGapsTest(unittest.TestCase):
                 live_logs = [lg for lg in character_engine.list_radar_log(db, limit=10) if lg['source_kind'] == 'task_live_research']
                 self.assertGreaterEqual(len(live_logs), 1)
 
+        # 7) Cooperative shutdown guard: set stop event aborts radar/room/agenda scanners with 0 network calls!
+        import threading
+        stopped = threading.Event()
+        stopped.set()
+        def _must_not_fetch(_url):
+            raise AssertionError('stop set iken ağ isteği yapılmamalı')
+        self.assertFalse(character_engine.tasari_radar_cycle(atolye.database, force=True, fetcher=_must_not_fetch, stop=stopped)['ran'])
+        self.assertEqual(character_engine.scan_room_open_research(atolye.database, force=True, fetcher=_must_not_fetch, stop=stopped)['rooms_scanned'], 0)
+        self.assertEqual(character_engine.deep_research_for_room(atolye.database, 'Müzisyen', 'Deneme', fetcher=_must_not_fetch, stop=stopped)['findings'], 0)
+        self.assertEqual(character_engine.scan_agenda_feeds(atolye.database, force=True, fetcher=_must_not_fetch, stop=stopped)['scanned'], 0)
+
 
 if __name__ == '__main__':
     unittest.main()

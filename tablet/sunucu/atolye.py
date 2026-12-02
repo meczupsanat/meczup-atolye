@@ -3515,6 +3515,7 @@ def call_free_research_model(prompt, *, purpose='Oda Açık Araştırması'):
 def research_worker(stop=None):
     from datetime import timedelta
     stop = stop if stop is not None else threading.Event()
+    first_external_scan = True
     while not stop.is_set():
         try:
             studio_automation.cycle(database,asset_root())
@@ -3524,6 +3525,11 @@ def research_worker(stop=None):
             for feed in feeds:
                 if stop.is_set():break
                 studio_automation.scan(database,feed['id'])
+            if first_external_scan:
+                first_external_scan = False
+                # Brief startup grace window keeps app boot instant and lets fast shutdowns exit cleanly.
+                if stop.wait(8):
+                    break
             if not stop.is_set():
                 try:
                     radar_tier_fn = (
@@ -3535,22 +3541,26 @@ def research_worker(stop=None):
                         free_model_call=call_free_research_model,
                         model_call_by_tier=radar_tier_fn,
                         root=asset_root(),
+                        stop=stop,
                     )
                 except Exception:
                     pass
+            if not stop.is_set():
                 try:
-                    character_engine.scan_room_open_research(database,rooms_per_cycle=3)
+                    character_engine.scan_room_open_research(database,rooms_per_cycle=3,stop=stop)
                 except Exception:
                     pass
+            if not stop.is_set():
                 try:
-                    character_engine.scan_agenda_feeds(database,limit=2)
+                    character_engine.scan_agenda_feeds(database,limit=2,stop=stop)
                 except Exception:
                     pass
-            with database() as db:
-                status = read_feed_watch(db)
-            cutoff = datetime.now(timezone.utc) - timedelta(minutes=30)
-            if status['enabled'] and (not status['checked'] or datetime.fromisoformat(status['checked']) <= cutoff):
-                update_feed()
+            if not stop.is_set():
+                with database() as db:
+                    status = read_feed_watch(db)
+                cutoff = datetime.now(timezone.utc) - timedelta(minutes=30)
+                if status['enabled'] and (not status['checked'] or datetime.fromisoformat(status['checked']) <= cutoff):
+                    update_feed()
         except sqlite3.Error:
             pass
         stop.wait(30)
@@ -3563,6 +3573,8 @@ def reporting_worker(stop=None):
             social_accounts.refresh_due_accounts(database, DB.parent)
         except (sqlite3.Error, ValueError, OSError, RuntimeError) as exc:
             print('Sosyal hesap yenileme döngüsü ertelendi: ' + type(exc).__name__, file=sys.stderr)
+        if stop.is_set():
+            break
         try:
             work_reporting.tracking_cycle(database, YOUTUBE, stop)
             youtube_languages.cycle(database,asset_root(),YOUTUBE,stop)
@@ -3570,10 +3582,14 @@ def reporting_worker(stop=None):
             episode_feedback.cycle(database,asset_root(),YOUTUBE,stop)
         except (sqlite3.Error,ValueError,OSError,RuntimeError) as exc:
             print('Raporlama/dil aktarımı döngüsü ertelendi: '+type(exc).__name__, file=sys.stderr)
+        if stop.is_set():
+            break
         try:
             episode_promotion.cycle(database,asset_root(),stop)
         except (sqlite3.Error,ValueError,OSError,RuntimeError) as exc:
             print('Yerel organik hazırlık döngüsü ertelendi: '+type(exc).__name__, file=sys.stderr)
+        if stop.is_set():
+            break
         try:
             char_tier_fn = (
                 (lambda tier, prompt: ask_gemini(resolve_live_gemini_tier(tier), prompt, purpose='Meczup Otomatik Karakter Akışı'))
@@ -3583,14 +3599,17 @@ def reporting_worker(stop=None):
                 (lambda prompt: ask_gemini(resolve_live_gemini_tier('cheap'), prompt, purpose='Meczup Otomatik Yorum Yanıtı'))
                 if API_KEY else None
             )
-            character_engine.proactive_cycle(database, model_call_by_tier=char_tier_fn, root=asset_root())
-            character_engine.agenda_research_cycle(
-                database,
-                model_call_by_tier=char_tier_fn,
-                free_model_call=call_free_research_model,
-                root=asset_root(),
-            )
-            community_sync.sync_cycle(database, DB.parent, model_call=comment_ai_fn, send_live=True)
+            if not stop.is_set():
+                character_engine.proactive_cycle(database, model_call_by_tier=char_tier_fn, root=asset_root())
+            if not stop.is_set():
+                character_engine.agenda_research_cycle(
+                    database,
+                    model_call_by_tier=char_tier_fn,
+                    free_model_call=call_free_research_model,
+                    root=asset_root(),
+                )
+            if not stop.is_set():
+                community_sync.sync_cycle(database, DB.parent, model_call=comment_ai_fn, send_live=True)
         except (sqlite3.Error, ValueError, OSError, RuntimeError) as exc:
             print('Karakter/yorum otomasyon döngüsü ertelendi: ' + type(exc).__name__, file=sys.stderr)
         stop.wait(60)
