@@ -1371,7 +1371,7 @@ class Handler(BaseHTTPRequestHandler):
                     'work_permission':autonomy_policy.work_permission(db,work) if work else None,
                 }
             if path=='/api/karakter-akisi':
-                return character_engine.overview(db)
+                return {**character_engine.overview(db),'free_research_model':free_research_model_info(db)}
             if path=='/api/yorum-otomasyon':
                 return community_sync.listing(
                     db,state=studio.field(query,'state',32,False),
@@ -1892,10 +1892,21 @@ class Handler(BaseHTTPRequestHandler):
             if action=='run_cycle':
                 return character_engine.proactive_cycle(database,model_call_by_tier=tier_fn,root=asset_root())
             if action=='agenda_scan_now':
-                auto_tier_fn=(lambda tier,prompt:ask_gemini(resolve_live_gemini_tier(tier),prompt,purpose='Meczup Gündem Araştırması')) if (API_KEY and data.get('use_ai',True) is not False) else None
+                allow_ai = data.get('use_ai', True) is not False
+                auto_tier_fn=(lambda tier,prompt:ask_gemini(resolve_live_gemini_tier(tier),prompt,purpose='Meczup Gündem Araştırması')) if (API_KEY and allow_ai) else None
+                free_fn=(lambda prompt:call_free_research_model(prompt,purpose='Oda Açık Araştırması')) if allow_ai else None
+                room_res=character_engine.scan_room_open_research(database,force=True,rooms_per_cycle=int(data.get('rooms_per_cycle') or 2)) if (data.get('fetch',True) is not False and data.get('include_rooms',True) is not False) else {'rooms_scanned':0,'events':0,'rooms':[],'errors':[]}
                 scan_res=character_engine.scan_agenda_feeds(database,force=True) if data.get('fetch',True) is not False else {'scanned':0,'events':0,'errors':[]}
-                synth_res=character_engine.agenda_research_cycle(database,model_call_by_tier=auto_tier_fn,root=asset_root())
-                return {**scan_res,**synth_res}
+                synth_res=character_engine.agenda_research_cycle(database,model_call_by_tier=auto_tier_fn,free_model_call=free_fn,root=asset_root())
+                return {**scan_res,'rooms_scanned':room_res.get('rooms_scanned',0),'scanned_rooms':room_res.get('rooms',[]),'events':scan_res.get('events',0)+room_res.get('events',0),**synth_res}
+            if action=='room_research_scan_now':
+                allow_ai = data.get('use_ai', True) is not False
+                auto_tier_fn=(lambda tier,prompt:ask_gemini(resolve_live_gemini_tier(tier),prompt,purpose='Meczup Oda Araştırması')) if (API_KEY and allow_ai) else None
+                free_fn=(lambda prompt:call_free_research_model(prompt,purpose='Oda Açık Araştırması')) if allow_ai else None
+                target_room=studio.field(data,'room',40,False)
+                room_res=character_engine.scan_room_open_research(database,force=True,room=target_room,rooms_per_cycle=int(data.get('rooms_per_cycle') or 3)) if data.get('fetch',True) is not False else {'rooms_scanned':0,'events':0,'rooms':[],'errors':[]}
+                synth_res=character_engine.agenda_research_cycle(database,model_call_by_tier=auto_tier_fn,free_model_call=free_fn,root=asset_root())
+                return {**room_res,**synth_res}
             with database() as db:
                 if action=='generate':
                     topic_txt=studio.field(data,'topic',400,False)
@@ -1915,6 +1926,8 @@ class Handler(BaseHTTPRequestHandler):
                     return {'feed':character_engine.save_agenda_feed(db,data)}
                 if action=='agenda_feed_delete':
                     return character_engine.delete_agenda_feed(db,data.get('id',''))
+                if action=='room_research_save':
+                    return {'room_research':character_engine.save_room_research(db,data)}
             raise ValueError('Geçerli bir karakter akışı işlemi seç.')
         if path=='/api/yorum-otomasyon':
             action=studio.field(data,'action',32,False) or 'sync_now'
@@ -3397,6 +3410,65 @@ def update_feed():
         return read_feed_watch(db)
 
 
+def free_research_model_info(db=None):
+    """Describe which zero-cost model will handle autonomous room open-web research."""
+    def _inspect(conn):
+        if conn.execute("SELECT 1 FROM sqlite_master WHERE name='text_provider_configs'").fetchone():
+            row = conn.execute(
+                """SELECT id, provider, model FROM text_provider_configs
+                   WHERE enabled=1 AND (provider='local_openai' OR (input_rate=0 AND output_rate=0))
+                   ORDER BY CASE WHEN provider='local_openai' THEN 0 ELSE 1 END, id LIMIT 1"""
+            ).fetchone()
+            if row:
+                return {
+                    'mode': 'free_gateway',
+                    'provider': row['provider'],
+                    'model': row['model'],
+                    'config_id': row['id'],
+                    'label': f"Ücretsiz / Yerel Model ({row['model']} · $0 · kota sınırı yok)",
+                }
+        if API_KEY:
+            cheap = resolve_live_gemini_tier('cheap')
+            return {
+                'mode': 'gemini_free_tier',
+                'provider': 'gemini',
+                'model': cheap,
+                'config_id': '',
+                'label': f"Gemini Ücretsiz Katman ({cheap} · %99 kota freni)",
+            }
+        return {
+            'mode': 'offline_zero_token',
+            'provider': 'local',
+            'model': '0-token',
+            'config_id': '',
+            'label': 'Çevrimdışı 0-token yerel sentez (Ücretsiz model veya Gemini bağlayınca zenginleşir)',
+        }
+    if db is not None:
+        return _inspect(db)
+    with database() as conn:
+        return _inspect(conn)
+
+
+def call_free_research_model(prompt, *, purpose='Oda Açık Araştırması'):
+    """Free-first model caller for autonomous room research & specialization:
+    1st priority: connected zero-cost local/open model (Ollama / free OpenAI-compatible gateway — $0, no quota).
+    2nd priority: Gemini free-tier Flash-Lite (`cheap`) guarded by atomic 99% brake (NEVER burns Pro!).
+    3rd priority: returns '' cleanly so grounded offline mode keeps working with zero errors.
+    """
+    info = free_research_model_info()
+    if info['mode'] == 'free_gateway' and info.get('config_id'):
+        try:
+            return model_gateway.call(database, info['config_id'], prompt, subject=purpose)
+        except Exception:
+            pass
+    if API_KEY:
+        try:
+            return ask_gemini(resolve_live_gemini_tier('cheap'), prompt, purpose=purpose)
+        except Exception:
+            return ''
+    return ''
+
+
 def research_worker(stop=None):
     from datetime import timedelta
     stop = stop if stop is not None else threading.Event()
@@ -3410,6 +3482,10 @@ def research_worker(stop=None):
                 if stop.is_set():break
                 studio_automation.scan(database,feed['id'])
             if not stop.is_set():
+                try:
+                    character_engine.scan_room_open_research(database,rooms_per_cycle=2)
+                except Exception:
+                    pass
                 try:
                     character_engine.scan_agenda_feeds(database,limit=2)
                 except Exception:
@@ -3452,7 +3528,12 @@ def reporting_worker(stop=None):
                 if API_KEY else None
             )
             character_engine.proactive_cycle(database, model_call_by_tier=char_tier_fn, root=asset_root())
-            character_engine.agenda_research_cycle(database, model_call_by_tier=char_tier_fn, root=asset_root())
+            character_engine.agenda_research_cycle(
+                database,
+                model_call_by_tier=char_tier_fn,
+                free_model_call=call_free_research_model,
+                root=asset_root(),
+            )
             community_sync.sync_cycle(database, DB.parent, model_call=comment_ai_fn, send_live=True)
         except (sqlite3.Error, ValueError, OSError, RuntimeError) as exc:
             print('Karakter/yorum otomasyon döngüsü ertelendi: ' + type(exc).__name__, file=sys.stderr)

@@ -22,7 +22,7 @@ def initialize(db):
 
 def record(db,*,work,room,agent,subject,kind,note,evidence):
     studio.scope(db,{'work':work,'room':room,'agent':agent})
-    if kind not in ('failure','verified_result','human_feedback'):raise ValueError('Öğrenme kanıtı türü geçersiz.')
+    if kind not in ('failure','verified_result','human_feedback','research_insight'):raise ValueError('Öğrenme kanıtı türü geçersiz.')
     if not evidence or not note:raise ValueError('Kanıt ve gerekçe gerekli.')
     identity=studio.identifier()
     db.execute('INSERT OR IGNORE INTO work_lessons VALUES(?,?,?,?,?,?,?,?,?)',
@@ -30,9 +30,9 @@ def record(db,*,work,room,agent,subject,kind,note,evidence):
     row=db.execute('SELECT * FROM work_lessons WHERE work=? AND subject=? AND kind=?',(work,subject,kind)).fetchone()
     source='lesson:'+row['id']
     if not db.execute('SELECT 1 FROM memory WHERE source=?',(source,)).fetchone():
+        prefix={'failure':'Önceki başarısız deneme: ','research_insight':'Alan araştırması uzmanlık notu: '}.get(kind,'Kanıtlı çalışma gözlemi: ')
         db.execute('INSERT INTO memory VALUES(?,?,?,?,?,?,?,?,?,?)',
-            (studio.identifier(),work,room,agent,'Ajan notu',
-             ('Önceki başarısız deneme: ' if kind=='failure' else 'Kanıtlı çalışma gözlemi: ')+row['note'],
+            (studio.identifier(),work,room,agent,'Ajan notu',prefix+row['note'],
              None,source,None,studio.stamp()))
     return dict(row)
 

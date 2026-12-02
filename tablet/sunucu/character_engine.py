@@ -65,6 +65,20 @@ DEFAULT_AGENDA_FEEDS = (
     ('agenda-teknoloji', 'Google Yapay Zekâ & Teknoloji Bloğu', 'https://blog.google/technology/ai/rss/', 'yapay_zeka_teknoloji'),
 )
 
+# All 10 rooms' default open-web research topics (100% generic across any current or future Meczup works)
+ROOM_RESEARCH_PROFILES = (
+    ('Müzisyen', 'Müzisyen', 'muzik', 'bağımsız müzik akustik beste vokal prodüksiyon'),
+    ('Redaktör', 'Şair', 'edebiyat', 'çağdaş şiir edebiyat kitap anlatı sanat'),
+    ('Kurgu', 'Görsel Yönetmen', 'gorsel_sinema', 'bağımsız sinema görsel anlatım kısa film kurgu'),
+    ('Tasarı', 'Proje Yürütücüsü', 'yapay_zeka_teknoloji', 'yaratıcı sanat projeleri yeni medya yapay zeka'),
+    ('social', 'Sosyal Medya Koordinatörü', 'pazarlama_pr', 'youtube shorts instagram reels içerik formatları'),
+    ('marketing', 'Kampanya Stratejisti', 'pazarlama_pr', 'bağımsız sanatçı kitle büyümesi kültür sanat tanıtım'),
+    ('analysis', 'Fırsat Takipçisi', 'firsat_yarisma', 'kültür sanat yarışma festival açık çağrı ödül'),
+    ('finance', 'Makro Analist', 'ekonomi_kripto', 'ekonomi merkez bankası enflasyon piyasa kültür ekonomisi'),
+    ('mail', 'İş Birliği Sorumlusu', 'pazarlama_pr', 'kültür sanat sponsorluk iş birliği telif hakları'),
+    ('ledger', 'Bütçe Takipçisi', 'ekonomi_kripto', 'bağımsız sanatçı üretim bütçesi telif gelir modeli'),
+)
+
 DEFAULT_CADENCE = (
     ('YouTube', 1, 3, ['uzun_video', 'shorts', 'topluluk']),
     ('X', 4, 28, ['kisa_fikir', 'tartisma', 'anket', 'uzun_yazi']),
@@ -139,7 +153,8 @@ def initialize(db):
         updated TEXT NOT NULL,
         work TEXT NOT NULL DEFAULT '',
         media_asset_id TEXT NOT NULL DEFAULT '',
-        media_kind TEXT NOT NULL DEFAULT ''
+        media_kind TEXT NOT NULL DEFAULT '',
+        pipeline_trace TEXT NOT NULL DEFAULT '[]'
       );
       CREATE INDEX IF NOT EXISTS character_posts_state ON character_posts(state, created DESC);
       CREATE TABLE IF NOT EXISTS specialist_suggestions(
@@ -163,6 +178,19 @@ def initialize(db):
         last_error TEXT NOT NULL DEFAULT '',
         created TEXT NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS character_room_research(
+        room TEXT PRIMARY KEY,
+        agent TEXT NOT NULL,
+        domain TEXT NOT NULL DEFAULT 'genel_gundem',
+        queries TEXT NOT NULL DEFAULT '',
+        enabled INTEGER NOT NULL DEFAULT 1,
+        last_scanned TEXT NOT NULL DEFAULT '',
+        next_due TEXT NOT NULL DEFAULT '',
+        findings_count INTEGER NOT NULL DEFAULT 0,
+        lessons_count INTEGER NOT NULL DEFAULT 0,
+        last_error TEXT NOT NULL DEFAULT '',
+        updated TEXT NOT NULL
+      );
     ''')
     cols = {row[1] for row in db.execute('PRAGMA table_info(character_posts)').fetchall()}
     if 'work' not in cols:
@@ -171,6 +199,8 @@ def initialize(db):
         db.execute("ALTER TABLE character_posts ADD COLUMN media_asset_id TEXT NOT NULL DEFAULT ''")
     if 'media_kind' not in cols:
         db.execute("ALTER TABLE character_posts ADD COLUMN media_kind TEXT NOT NULL DEFAULT ''")
+    if 'pipeline_trace' not in cols:
+        db.execute("ALTER TABLE character_posts ADD COLUMN pipeline_trace TEXT NOT NULL DEFAULT '[]'")
     now_iso = studio.stamp()
     for plat, daily, weekly, fmts in DEFAULT_CADENCE:
         if not db.execute('SELECT 1 FROM character_cadence WHERE platform=?', (plat,)).fetchone():
@@ -188,6 +218,11 @@ def initialize(db):
         db.execute(
             'INSERT OR IGNORE INTO character_agenda_feeds VALUES(?,?,?,?,1,\'\',\'\',\'\',?)',
             (fid, fname, furl, fdom, now_iso),
+        )
+    for r_room, r_agent, r_dom, r_queries in ROOM_RESEARCH_PROFILES:
+        db.execute(
+            "INSERT OR IGNORE INTO character_room_research VALUES(?,?,?,?,1,'','',0,0,'',?)",
+            (r_room, r_agent, r_dom, r_queries, now_iso),
         )
 
 
@@ -612,13 +647,14 @@ def generate_post(db, data, *, model_call=None, root=None):
                 work=work, media_asset_id=media_asset_id, media_kind=media_kind,
             )
 
+        trace_list = data.get('pipeline_trace') if isinstance(data.get('pipeline_trace'), list) else []
         db.execute(
             '''INSERT INTO character_posts(
                  id, platform, account_id, room, agent, used_core_triad, source_kind, format,
                  topic, title, body, poll_options, sensitivity, approval_tier, state,
                  scheduled_for, publication_id, source_evidence, revision_note, created, updated,
-                 work, media_asset_id, media_kind
-               ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
+                 work, media_asset_id, media_kind, pipeline_trace
+               ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
             (
                 pid, platform, acc_id, route_info['room'], route_info['agent'],
                 1 if route_info['used_core_triad'] else 0, source_kind, fmt,
@@ -628,13 +664,19 @@ def generate_post(db, data, *, model_call=None, root=None):
                 state, scheduled_for, pub_id,
                 evidence or route_info['note'], '', now_iso, now_iso,
                 work or '', media_asset_id, media_kind,
+                json.dumps(trace_list, ensure_ascii=False),
             ),
         )
         autonomy_policy.log_decision(
             db, 'character_post', pol_decision['tier'], pol_decision['decision'],
             work=work, detail=f'{platform}/{fmt}: {topic[:120]}',
         )
-        created_posts.append(dict(db.execute('SELECT * FROM character_posts WHERE id=?', (pid,)).fetchone()))
+        created_row = dict(db.execute('SELECT * FROM character_posts WHERE id=?', (pid,)).fetchone())
+        try:
+            created_row['pipeline_trace'] = json.loads(created_row.get('pipeline_trace') or '[]')
+        except Exception:
+            created_row['pipeline_trace'] = []
+        created_posts.append(created_row)
 
     return {
         'post': created_posts[0] if created_posts else None,
@@ -1097,41 +1139,419 @@ def _compose_research_pitch(headline, excerpt, url, route_info, *, model_call=No
     }
 
 
+def open_web_search_url(query):
+    """0-USD, 0-API-key live HTTPS open-web news search feed URL for any room topic."""
+    from urllib.parse import quote_plus
+    q = ' '.join(str(query or '').strip().split())[:180]
+    if not q:
+        raise ValueError('Arama konusu boş olamaz.')
+    return f'https://news.google.com/rss/search?q={quote_plus(q)}&hl=tr&gl=TR&ceid=TR:tr'
+
+
+def list_room_research(db):
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='character_room_research'").fetchone():
+        return []
+    rows = [dict(r) for r in db.execute('SELECT * FROM character_room_research ORDER BY room').fetchall()]
+    for r in rows:
+        r['enabled'] = bool(r['enabled'])
+        r['search_url'] = open_web_search_url(r['queries']) if (r.get('queries') or '').strip() else ''
+    return rows
+
+
+def save_room_research(db, data):
+    room = studio.field(data, 'room', 40)
+    if room not in studio.ROOMS:
+        raise ValueError('Geçerli bir oda seç.')
+    existing = db.execute('SELECT * FROM character_room_research WHERE room=?', (room,)).fetchone()
+    now_iso = studio.stamp()
+    if existing:
+        enabled = 1 if data.get('enabled', bool(existing['enabled'])) else 0
+        queries = studio.field(data, 'queries', 240, False) if 'queries' in data else existing['queries']
+        agent = studio.field(data, 'agent', 80, False) or existing['agent']
+        domain = studio.field(data, 'domain', 40, False) or existing['domain']
+        if agent not in studio.ROOMS[room]:
+            agent = studio.ROOMS[room][0]
+        db.execute(
+            'UPDATE character_room_research SET agent=?,domain=?,queries=?,enabled=?,updated=? WHERE room=?',
+            (agent, domain, queries, enabled, now_iso, room),
+        )
+    else:
+        agent = studio.field(data, 'agent', 80, False) or studio.ROOMS[room][0]
+        if agent not in studio.ROOMS[room]:
+            agent = studio.ROOMS[room][0]
+        domain = studio.field(data, 'domain', 40, False) or 'genel_gundem'
+        queries = studio.field(data, 'queries', 240, False) or room
+        enabled = 1 if data.get('enabled', True) else 0
+        db.execute(
+            "INSERT INTO character_room_research VALUES(?,?,?,?,?,'','',0,0,'',?)",
+            (room, agent, domain, queries, enabled, now_iso),
+        )
+    row = dict(db.execute('SELECT * FROM character_room_research WHERE room=?', (room,)).fetchone())
+    row['enabled'] = bool(row['enabled'])
+    row['search_url'] = open_web_search_url(row['queries']) if row['queries'] else ''
+    return row
+
+
+def scan_room_open_research(database, *, rooms_per_cycle=2, force=False, room='', fetcher=None, now=None):
+    """0-USD, 0-token open-web domain research rotation across all 10 studio rooms.
+    Each room queries open web search feeds for its own specialty keywords on a quota-friendly
+    schedule (default 2 rooms per cycle, 12h cooldown per room) and ingests fresh findings into
+    `source_events` with `feed='room:<room>'` so agents can specialize and Meczup can filter/route.
+    """
+    import studio_automation
+    ref = now or datetime.now(timezone.utc)
+    now_iso = ref.astimezone(timezone.utc).isoformat(timespec='microseconds')
+    next_due = (ref + timedelta(hours=12)).astimezone(timezone.utc).isoformat(timespec='microseconds')
+    with database() as db:
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE name='character_room_research'").fetchone():
+            return {'rooms_scanned': 0, 'events': 0, 'rooms': [], 'errors': []}
+        if room:
+            targets = [dict(r) for r in db.execute(
+                'SELECT * FROM character_room_research WHERE room=? AND enabled=1', (room,)
+            ).fetchall()]
+        elif force:
+            targets = [dict(r) for r in db.execute(
+                'SELECT * FROM character_room_research WHERE enabled=1 ORDER BY last_scanned ASC LIMIT ?',
+                (max(1, min(10, int(rooms_per_cycle or 3))),),
+            ).fetchall()]
+        else:
+            targets = [dict(r) for r in db.execute(
+                "SELECT * FROM character_room_research WHERE enabled=1 AND (next_due='' OR next_due<=?) ORDER BY last_scanned ASC LIMIT ?",
+                (now_iso, max(1, min(10, int(rooms_per_cycle or 2)))),
+            ).fetchall()]
+
+    fetch_fn = fetcher or studio_automation.fetch_feed
+    scanned_rooms, events_total, errors = [], 0, []
+    for prof in targets:
+        q = (prof.get('queries') or '').strip()
+        if not q:
+            continue
+        search_url = open_web_search_url(q)
+        try:
+            raw = fetch_fn(search_url)
+            items = studio_automation.parse_feed(raw)
+            err = ''
+        except Exception as exc:
+            items = []
+            err = str(exc)[:300]
+            errors.append({'room': prof['room'], 'error': err})
+        with database() as db:
+            db.execute('BEGIN IMMEDIATE')
+            saved = []
+            if not err and items:
+                saved = studio_automation.ingest(
+                    db,
+                    {'id': 'room:' + prof['room'], 'kind': 'Oda Araştırması'},
+                    items[:8],
+                    work='',
+                    room=prof['room'],
+                    now=now_iso,
+                )
+            db.execute(
+                '''UPDATE character_room_research
+                   SET last_scanned=?, next_due=?, findings_count=findings_count+?, last_error=?, updated=?
+                   WHERE room=?''',
+                (now_iso, next_due, len(saved), err, now_iso, prof['room']),
+            )
+        scanned_rooms.append(prof['room'])
+        events_total += len(saved)
+    return {
+        'rooms_scanned': len(scanned_rooms),
+        'events': events_total,
+        'rooms': scanned_rooms,
+        'errors': errors,
+    }
+
+
+def _studio_context_summary(db):
+    """Read current active works and optional personal principles dynamically (never hardcodes any work title)."""
+    works = [dict(r) for r in db.execute('SELECT title, kind FROM works ORDER BY created DESC LIMIT 10').fetchall()]
+    work_list = ', '.join(f"{w['title']} ({w['kind']})" for w in works) if works else 'Genel Meczup Sanat üretimleri'
+    principles = ''
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='guide_profile'").fetchone():
+        gp = db.execute('SELECT principles, aims FROM guide_profile ORDER BY version DESC LIMIT 1').fetchone()
+        if gp:
+            principles = ' · '.join(p for p in (gp['aims'], gp['principles']) if p)[:280]
+    return work_list, principles
+
+
+def _ensure_room_agent_for_learning(db, work_id, room, agent):
+    """Pick a valid (room, agent) on the target work so learning_loop.record() never fails scope checks."""
+    valid_room = room if room in studio.ROOMS else 'Tasarı'
+    valid_agent = agent if agent in studio.ROOMS[valid_room] else studio.ROOMS[valid_room][0]
+    wrow = db.execute('SELECT rooms FROM works WHERE id=?', (work_id,)).fetchone()
+    if wrow:
+        try:
+            rooms = json.loads(wrow['rooms'] or '[]')
+        except Exception:
+            rooms = []
+        if valid_room not in rooms:
+            rooms.append(valid_room)
+            db.execute('UPDATE works SET rooms=? WHERE id=?', (json.dumps(rooms, ensure_ascii=False), work_id))
+    return valid_room, valid_agent
+
+
+def _specialize_agent_from_research(
+    db, *, work_id, room, agent, domain, headline, excerpt, url, free_model_call=None
+):
+    """Turn a real open-web/agenda finding into agent domain memory (`work_lessons` + `memory`)
+    and automatically propose a Meczup-filtered `skill_growth_candidates` refinement once 2+ fresh
+    research insights accumulate for that room/agent (strictly awaiting owner approval!).
+    """
+    import hashlib
+    import learning_loop
+
+    if not work_id or not headline or not url:
+        return {'lesson_created': False, 'skill_proposed': False}
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='work_lessons'").fetchone():
+        return {'lesson_created': False, 'skill_proposed': False}
+
+    valid_room, valid_agent = _ensure_room_agent_for_learning(db, work_id, room, agent)
+    digest = hashlib.sha256((url + '|' + headline).encode('utf-8')).hexdigest()[:12]
+    subject = f'arastirma:{domain}:{digest}'[:80]
+    already = db.execute(
+        "SELECT id FROM work_lessons WHERE work=? AND subject=? AND kind='research_insight'",
+        (work_id, subject),
+    ).fetchone()
+    if already:
+        return {'lesson_created': False, 'skill_proposed': False}
+
+    insight_note = f"{valid_agent} açık araştırmasında güncel gelişme kaydetti: {headline[:180]}" + (
+        f" — {excerpt[:220]}" if excerpt else ''
+    )
+    if callable(free_model_call):
+        prompt = (
+            f"Sen Meczup Atölye'nin {valid_agent} uzmanısın ({valid_room} odası). "
+            "Aşağıdaki gerçek kaynaktan kendi uzmanlığını geliştirecek 1-2 cümlelik somut, tekrar kullanılabilir yöntem/gözlem çıkar "
+            "(hiçbir olgu uydurma, yalnız kaynakta olanı özetle).\n"
+            f"Başlık: {headline}\nÖzet: {excerpt[:500]}\nKaynak: {url}"
+        )
+        try:
+            ai_note = str(free_model_call(prompt) or '').strip()
+            if ai_note:
+                insight_note = ai_note[:600]
+        except Exception:
+            pass
+
+    lesson = learning_loop.record(
+        db,
+        work=work_id,
+        room=valid_room,
+        agent=valid_agent,
+        subject=subject,
+        kind='research_insight',
+        note=insight_note,
+        evidence=f'{url} · {headline[:180]}',
+    )
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='character_room_research'").fetchone():
+        db.execute(
+            'UPDATE character_room_research SET lessons_count=lessons_count+1, updated=? WHERE room=?',
+            (studio.stamp(), valid_room),
+        )
+
+    skill_proposed = False
+    try:
+        recent_lessons = db.execute(
+            """SELECT id, note FROM work_lessons
+               WHERE work=? AND room=? AND agent=? AND kind='research_insight'
+               ORDER BY created DESC LIMIT 4""",
+            (work_id, valid_room, valid_agent),
+        ).fetchall()
+        has_pending = db.execute(
+            """SELECT 1 FROM skill_growth_candidates
+               WHERE work=? AND room=? AND agent=? AND state='pending'""",
+            (work_id, valid_room, valid_agent),
+        ).fetchone()
+        if len(recent_lessons) >= 2 and not has_pending:
+            summary_bullets = '\n'.join(f"- {r['note'][:220]}" for r in recent_lessons[:3])
+            learning_loop.extract_skill_candidate(db, {
+                'work': work_id,
+                'room': valid_room,
+                'agent': valid_agent,
+                'lesson': lesson['id'],
+                'skill_id': f'ozel-arastirma-{digest[:8]}',
+                'skill_name': f'{valid_agent} · Güncel Alan Uzmanlığı ({domain})',
+                'description': f'{valid_agent} alan araştırmasından çıkarılan ve Meczup süzgecinden geçen uzmanlık kuralı.',
+                'improvement': (
+                    f'Güncel {domain} araştırmalarından öğrenilen ilkeler:\n{summary_bullets}\n'
+                    'Yeni çalışmalarda bu güncel yaklaşımları kaynak göstererek uygula.'
+                ),
+                'rationale': f'Meczup süzgeci: {valid_agent} son {len(recent_lessons)} alan araştırmasından tekrar kullanılabilir uzmanlık notu biriktirdi.',
+            })
+            skill_proposed = True
+    except Exception:
+        pass
+    return {'lesson_created': True, 'skill_proposed': skill_proposed, 'lesson_id': lesson['id']}
+
+
+def _run_meczup_creative_pipeline(
+    db, *, headline, excerpt, url, route_info, platform, free_model_call=None, model_call_by_tier=None
+):
+    """Run the authentic multi-room Atölye workflow for an agenda/open-research signal:
+    1. Uzman Oda (discovering specialist, $0 free/local or Flash-Lite): extracts authentic domain core.
+    2. Meczup Süzgeci: checks alignment with current dynamic works & artistic line, filters noise,
+       and decides Tasarı + Kurgu + Sosyal Medya handoff.
+    3. Tasarı Atölyesi (+ Görsel ve Kurgu for visual/video platforms): shapes framing/angle & visual direction.
+    4. Sosyal Medya Atölyesi: produces final platform-ready copy for ONE single owner approval card.
+    """
+    work_list, principles = _studio_context_summary(db)
+    room_label = {
+        'Müzisyen': 'Müzik Atölyesi',
+        'Redaktör': 'Yazı Atölyesi',
+        'Kurgu': 'Görsel ve Kurgu',
+        'Tasarı': 'Tasarı Odası',
+        'social': 'Sosyal Medya',
+        'marketing': 'Pazarlama',
+        'analysis': 'Analiz Masası',
+        'finance': 'Finans',
+        'mail': 'İş Birlikleri',
+        'ledger': 'Muhasebe',
+    }.get(route_info['room'], route_info['room'])
+    agent = route_info['agent']
+    domain = route_info['domain']
+
+    # Step 1: Uzman Oda domain core (free/local model first, else cheap Flash-Lite, else grounded local)
+    specialist_core = f"{headline}" + (f" — {excerpt[:220]}" if excerpt else '')
+    research_call = free_model_call or (
+        (lambda p: model_call_by_tier('cheap', p)) if callable(model_call_by_tier) else None
+    )
+    if callable(research_call):
+        try:
+            sp = str(research_call(
+                f"Sen Meczup Atölye'nin {room_label} ({agent}) uzmanısın. "
+                "Bu gerçek kaynaktan kendi uzmanlık gözünle 2 cümlelik net bir içerik özü çıkar (uydurma yok).\n"
+                f"Başlık: {headline}\nÖzet: {excerpt[:500]}\nKaynak: {url}"
+            ) or '').strip()
+            if sp:
+                specialist_core = sp[:480]
+        except Exception:
+            pass
+
+    # Step 2 + 3 + 4 in ONE lean combined synthesis call (saving 3x tokens!) when a model is connected
+    meczup_note = f"{room_label} bulgusu Meczup Sanat çizgisiyle uyumlu; Tasarı ve Sosyal Medya hattına aktarıldı."
+    tasari_frame = f"Tasarı çerçevesi: Konuyu sade ve düşündüren bir anlatı açısıyla sun; ilgili eser/seri bağlantısını zorlamadan kur."
+    kurgu_angle = (
+        f"Kurgu görsel yönü: {platform} için 9:16 kömür-amber dikey sahne/kart hazırla."
+        if platform in VIDEO_PLATFORMS
+        else "Kurgu görsel notu: Metin odaklı sade paylaşım; gerekirse kapak alıntısı eklenebilir."
+    )
+    social_copy = (
+        f"{headline}\n\n"
+        f"{(excerpt[:180] + ' — ') if excerpt else ''}"
+        f"{room_label} ({agent}) bakışıyla bugünün notu. Senin gözünden bu gelişme ne anlatıyor?"
+    )[:900]
+    keep = True
+
+    synth_call = (
+        (lambda p: model_call_by_tier('standard', p))
+        if callable(model_call_by_tier)
+        else free_model_call
+    )
+    if callable(synth_call):
+        prompt = (
+            "Sen Meczup Atölye çok odalı yayın hattısın (Meczup Süzgeci → Tasarı & Kurgu → Sosyal Medya). "
+            "Mevcut eserler/bağlam (sadece örnek ve mevcut durum, zorunlu değil): "
+            f"{work_list}." + (f" İlkeler: {principles}." if principles else '') + "\n"
+            f"Uzman Oda ({room_label} · {agent}) özü: {specialist_core}\n"
+            f"Kaynak başlık: {headline}\nKaynak URL: {url}\nHedef platform: {platform}\n"
+            "Hiçbir olgu uydurma. Türkçe, doğal, samimi bir sanatçı dili kullan.\n"
+            "YALNIZCA geçerli JSON döndür: "
+            '{"keep":true,"meczup_note":"Meczup neden seçti (1 cümle)","tasari_frame":"Tasarı yayın çerçevesi (1 cümle)",'
+            '"kurgu_angle":"Görsel/Kurgu anlatım fikri (1 cümle)","social_copy":"Hedef platforma hazır son paylaşım metni"}'
+        )
+        try:
+            raw = str(synth_call(prompt) or '').strip()
+            if raw.startswith('```'):
+                raw = raw.strip('`')
+                if raw.lower().startswith('json'):
+                    raw = raw[4:].strip()
+            s, e = raw.find('{'), raw.rfind('}')
+            if s != -1 and e > s:
+                parsed = json.loads(raw[s:e + 1])
+                if isinstance(parsed, dict):
+                    keep = parsed.get('keep', True) is not False
+                    if parsed.get('meczup_note'):
+                        meczup_note = str(parsed['meczup_note']).strip()[:320]
+                    if parsed.get('tasari_frame'):
+                        tasari_frame = str(parsed['tasari_frame']).strip()[:320]
+                    if parsed.get('kurgu_angle'):
+                        kurgu_angle = str(parsed['kurgu_angle']).strip()[:320]
+                    if parsed.get('social_copy'):
+                        social_copy = str(parsed['social_copy']).strip()[:1800]
+        except Exception:
+            pass
+
+    trace = [
+        {'step': 1, 'room': room_label, 'agent': agent, 'role': 'Alan Araştırması ve İçerik Özü', 'note': specialist_core[:240]},
+        {'step': 2, 'room': 'Meczup', 'agent': 'Meczup', 'role': 'Süzgeç ve Odalar Arası Yönlendirme', 'note': meczup_note},
+        {'step': 3, 'room': 'Tasarı ve Kurgu', 'agent': 'Proje Yürütücüsü + Görsel Yönetmen', 'role': 'Yayına Hazırlık ve Görsel Çerçeve', 'note': f'{tasari_frame} · {kurgu_angle}'[:360]},
+        {'step': 4, 'room': 'Sosyal Medya', 'agent': 'Sosyal Medya Koordinatörü', 'role': f'{platform} Platform Uyarlaması', 'note': f'{platform} formatı, dil ve tek onay paketi hazırlandı.'},
+    ]
+    return {
+        'keep': keep,
+        'specialist_core': specialist_core,
+        'meczup_note': meczup_note,
+        'tasari_frame': tasari_frame,
+        'kurgu_angle': kurgu_angle,
+        'social_copy': social_copy,
+        'pipeline_trace': trace,
+        'domain': domain,
+    }
+
+
 def agenda_research_cycle(
     database,
     *,
     model_call_by_tier=None,
+    free_model_call=None,
     now=None,
     root=None,
     max_posts_per_day=2,
     max_pitches_per_day=2,
 ):
-    """Autonomous specialist agenda & independent research cycle (0-token idle guard!):
-    1. Reads fresh unprocessed headlines from `source_events` (RSS feeds) and `feed_watch` (Fed).
-    2. Routes each headline to the exact specialist agent (or accepted custom specialist / core triad).
-    3. Drafts grounded agenda posts (`character_posts`) -> Bugün & Phone approvals.
-    4. Proposes independent research/study projects (`trend_project_pitches`) -> Bugün & Phone approvals.
-    5. Auto-captures competition/grant calls (`firsat_yarisma`) into `opportunities`.
+    """Autonomous multi-room open research, agent specialization, Meczup filter & publishing cycle:
+    1. Reads fresh unprocessed findings from ALL 10 rooms' open-web scans (`feed='room:*'`),
+       optional RSS feeds (`feed='agenda:*'`), and `feed_watch`.
+    2. Routes each finding to its discovering/specialist room & agent (or accepted custom specialist).
+    3. Grows agent expertise (`work_lessons` + `memory`) and proposes Meczup-filtered `skill_growth_candidates`
+       after 2+ research insights (using free/local model or Flash-Lite first — never Pro!).
+    4. Runs the full Meczup creative/publishing pipeline (`Uzman Oda → Meczup Süzgeci → Tasarı & Kurgu → Sosyal Medya`)
+       into ONE clean owner approval card (`character_posts` with `pipeline_trace`) -> Bugün & Phone.
+    5. Generates Tasarı & Kurgu enriched independent study/project proposals (`trend_project_pitches`) -> Bugün & Phone.
+    6. Auto-captures competition/festival/grant calls (`firsat_yarisma`) into `opportunities`.
     """
     import hashlib
     ref = now or datetime.now(timezone.utc)
     today_prefix = ref.date().isoformat()
-    result = {'posts_created': 0, 'pitches_created': 0, 'opportunities_created': 0, 'posts': [], 'pitches': []}
+    result = {
+        'posts_created': 0,
+        'pitches_created': 0,
+        'opportunities_created': 0,
+        'lessons_created': 0,
+        'skills_proposed': 0,
+        'posts': [],
+        'pitches': [],
+    }
 
     def _pick_call(tier):
         if callable(model_call_by_tier):
             return lambda prompt: model_call_by_tier(tier, prompt)
         return None
 
+    research_model_call = free_model_call or _pick_call('cheap')
+
     with database() as db:
         candidates = []
         if db.execute("SELECT 1 FROM sqlite_master WHERE name='source_events'").fetchone():
             for row in db.execute(
-                'SELECT id, feed, title, url, body, published, updated FROM source_events ORDER BY updated DESC LIMIT 25'
+                'SELECT id, feed, title, url, body, published, updated FROM source_events ORDER BY updated DESC LIMIT 30'
             ).fetchall():
                 if row['title'] and row['url']:
+                    feed_name = str(row['feed'] or '')
                     candidates.append({
                         'event_key': 'ev:' + row['id'],
+                        'feed': feed_name,
+                        'origin_room': feed_name.split(':', 1)[1] if feed_name.startswith('room:') else '',
                         'title': str(row['title']).strip(),
                         'body': str(row['body'] or '').strip(),
                         'url': str(row['url']).strip(),
@@ -1145,6 +1565,8 @@ def agenda_research_cycle(
                         if item.get('title') and item.get('url'):
                             candidates.append({
                                 'event_key': 'fed:' + hashlib.sha256(str(item['url']).encode()).hexdigest()[:16],
+                                'feed': 'fed',
+                                'origin_room': 'finance',
                                 'title': str(item['title']).strip(),
                                 'body': f"Fed para politikası duyurusu ({item.get('date', '')}).",
                                 'url': str(item['url']).strip(),
@@ -1175,71 +1597,133 @@ def agenda_research_cycle(
             if has_pitches_table else 0
         )
         has_opps_table = bool(db.execute("SELECT 1 FROM sqlite_master WHERE name='opportunities'").fetchone())
+        lessons_this_cycle = 0
 
         for ev in candidates:
-            if posts_today >= max_posts_per_day and pitches_today >= max_pitches_per_day:
+            if posts_today >= max_posts_per_day and pitches_today >= max_pitches_per_day and lessons_this_cycle >= 4:
                 break
             text_blob = f"{ev['title']} {ev['body'][:600]}"
             route_info = route_topic_to_specialist(text_blob, db=db)
+            # If this item came from a specific room's open-web research and keyword routing was generic, honor the discovering room!
+            origin_room = ev.get('origin_room') or ''
+            if origin_room in studio.ROOMS and route_info['domain'] == 'genel_gundem':
+                r_prof = db.execute(
+                    'SELECT agent, domain FROM character_room_research WHERE room=?', (origin_room,)
+                ).fetchone()
+                route_info = {
+                    **route_info,
+                    'room': origin_room,
+                    'agent': (r_prof['agent'] if r_prof else studio.ROOMS[origin_room][0]),
+                    'domain': (r_prof['domain'] if r_prof else 'genel_gundem'),
+                    'dedicated': True,
+                    'used_core_triad': False,
+                }
 
-            # A) Specialist agenda-driven social post draft -> Bugün & Phone approvals
+            target_work = _pick_work_for_domain(db, route_info['room'])
+
+            # 0) Agent Specialization: record research insight into work_lessons + memory (and auto-propose skill growth at 2+ insights)
+            if target_work and lessons_this_cycle < 4:
+                spec_res = _specialize_agent_from_research(
+                    db,
+                    work_id=target_work['id'],
+                    room=route_info['room'],
+                    agent=route_info['agent'],
+                    domain=route_info['domain'],
+                    headline=ev['title'],
+                    excerpt=ev['body'],
+                    url=ev['url'],
+                    free_model_call=research_model_call,
+                )
+                if spec_res.get('lesson_created'):
+                    lessons_this_cycle += 1
+                    result['lessons_created'] += 1
+                if spec_res.get('skill_proposed'):
+                    result['skills_proposed'] += 1
+
+            # Run Meczup filter + multi-room creative/publishing pipeline once per fresh candidate if needed
             post_marker = f"agenda_event:{ev['event_key']}"
-            if posts_today < max_posts_per_day and not db.execute(
-                'SELECT 1 FROM character_posts WHERE source_evidence LIKE ?', (post_marker + '%',)
-            ).fetchone():
+            need_post = (
+                posts_today < max_posts_per_day
+                and not db.execute('SELECT 1 FROM character_posts WHERE source_evidence LIKE ?', (post_marker + '%',)).fetchone()
+            )
+            sig_key = 'agenda:' + hashlib.sha256((ev['event_key'] + '|' + ev['url']).encode()).hexdigest()[:24]
+            need_pitch = (
+                has_pitches_table
+                and bool(target_work)
+                and pitches_today < max_pitches_per_day
+                and not db.execute(
+                    'SELECT 1 FROM trend_project_pitches WHERE work=? AND signal_key=?',
+                    (target_work['id'], sig_key),
+                ).fetchone()
+            )
+            pipe = None
+            if need_post or need_pitch:
+                pipe = _run_meczup_creative_pipeline(
+                    db,
+                    headline=ev['title'],
+                    excerpt=ev['body'],
+                    url=ev['url'],
+                    route_info=route_info,
+                    platform=default_plat,
+                    free_model_call=research_model_call,
+                    model_call_by_tier=model_call_by_tier,
+                )
+
+            # A) Multi-room publishing post (`Uzman Oda → Meczup → Tasarı & Kurgu → Sosyal Medya`) -> Bugün & Phone approvals
+            if need_post and pipe and pipe['keep']:
                 det_sens, _ = autonomy_policy.detect_sensitivity(text_blob)
-                tier = 'strong' if det_sens != 'normal' else 'standard'
                 topic_for_post = f"{ev['title']} ({ev['body'][:160]})" if ev['body'] else ev['title']
                 res = generate_post(db, {
                     'topic': topic_for_post[:390],
                     'title': ev['title'][:108],
+                    'body': pipe['social_copy'],
                     'platform': default_plat,
                     'source_kind': 'gundem_otomatik',
                     'sensitivity': det_sens,
+                    'work': target_work['id'] if target_work else '',
                     'source_evidence': f"{post_marker} · {ev['url']}"[:495],
-                }, model_call=_pick_call(tier), root=root)
+                    'pipeline_trace': pipe['pipeline_trace'],
+                }, model_call=None, root=root)
                 if res.get('posts'):
                     posts_today += 1
                     result['posts_created'] += len(res['posts'])
                     result['posts'].extend(res['posts'])
 
-            # B) Independent specialist research / study proposal -> trend_project_pitches -> Bugün & Phone approvals
-            if has_pitches_table and pitches_today < max_pitches_per_day:
-                target_work = _pick_work_for_domain(db, route_info['room'])
-                if target_work:
-                    sig_key = 'agenda:' + hashlib.sha256((ev['event_key'] + '|' + ev['url']).encode()).hexdigest()[:24]
-                    if not db.execute(
-                        'SELECT 1 FROM trend_project_pitches WHERE work=? AND signal_key=?',
-                        (target_work['id'], sig_key),
-                    ).fetchone():
-                        pitch = _compose_research_pitch(
-                            ev['title'], ev['body'], ev['url'], route_info,
-                            model_call=_pick_call('standard'),
-                        )
-                        pid = studio.identifier()
-                        now_iso = studio.stamp()
-                        valid_room = route_info['room'] if route_info['room'] in studio.ROOMS else 'analysis'
-                        db.execute(
-                            'INSERT INTO trend_project_pitches VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-                            (
-                                pid, target_work['id'], valid_room, route_info['agent'], sig_key,
-                                pitch['title'], route_info['domain'],
-                                json.dumps([ev['url']], ensure_ascii=False),
-                                pitch['source_says'], pitch['commentary'],
-                                json.dumps([
-                                    f"{route_info['agent']} uzmanlığında gerçek gündem kaynağına dayanır.",
-                                    'Onaylarsan doğrudan ilgili odada çalışma zinciri başlatılır.',
-                                ], ensure_ascii=False),
-                                json.dumps([
-                                    'Dış yayın veya harcama olmadan yalnız iç araştırma/taslak üretir.',
-                                ], ensure_ascii=False),
-                                0, pitch['option_a'], pitch['option_b'], 'A',
-                                'pending', '', '', now_iso, '',
-                            ),
-                        )
-                        pitches_today += 1
-                        result['pitches_created'] += 1
-                        result['pitches'].append(dict(db.execute('SELECT * FROM trend_project_pitches WHERE id=?', (pid,)).fetchone()))
+            # B) Independent specialist + Tasarı & Kurgu creative/study proposal -> trend_project_pitches -> Bugün & Phone
+            if need_pitch and pipe and pipe['keep']:
+                pitch = _compose_research_pitch(
+                    ev['title'], ev['body'], ev['url'], route_info,
+                    model_call=research_model_call,
+                )
+                enriched_commentary = (
+                    f"{pitch['commentary']}\n"
+                    f"Meczup süzgeci: {pipe['meczup_note']}\n"
+                    f"Tasarı & Kurgu fikri: {pipe['tasari_frame']} {pipe['kurgu_angle']}"
+                )[:1500]
+                pid = studio.identifier()
+                now_iso = studio.stamp()
+                valid_room = route_info['room'] if route_info['room'] in studio.ROOMS else 'analysis'
+                db.execute(
+                    'INSERT INTO trend_project_pitches VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                    (
+                        pid, target_work['id'], valid_room, route_info['agent'], sig_key,
+                        pitch['title'], route_info['domain'],
+                        json.dumps([ev['url']], ensure_ascii=False),
+                        pitch['source_says'], enriched_commentary,
+                        json.dumps([
+                            f"{route_info['agent']} uzmanlığında gerçek açık araştırmaya dayanır.",
+                            'Meczup süzgecinden geçip Tasarı & Kurgu çerçevesiyle hazırlandı.',
+                        ], ensure_ascii=False),
+                        json.dumps([
+                            'Dış yayın veya harcama olmadan yalnız iç araştırma/taslak üretir.',
+                        ], ensure_ascii=False),
+                        0, pitch['option_a'], pitch['option_b'], 'A',
+                        'pending', '', '', now_iso, '',
+                    ),
+                )
+                pitches_today += 1
+                result['pitches_created'] += 1
+                result['pitches'].append(dict(db.execute('SELECT * FROM trend_project_pitches WHERE id=?', (pid,)).fetchone()))
 
             # C) Auto-capture competitions / festivals / grants into Opportunities (zero manual copy-paste!)
             if has_opps_table and route_info['domain'] == 'firsat_yarisma' and ev['url'].startswith('https://'):
@@ -1254,12 +1738,12 @@ def agenda_research_cycle(
                             'checked': today_prefix,
                             'source_date': ev['published'] if len(ev['published']) == 10 else today_prefix,
                             'due': '',
-                            'note': (ev['body'][:1400] or ev['title']) + ' [Otomatik gündem taramasından yakalandı.]',
+                            'note': (ev['body'][:1400] or ev['title']) + ' [Otomatik açık araştırmadan yakalandı.]',
                             'work': w_opt['id'] if w_opt else '',
                             'room': 'analysis',
-                            'reason': 'Fırsat Takipçisi gündem akışında yarışma/çağrı/ödül sinyali yakaladı.',
+                            'reason': 'Fırsat Takipçisi açık gündem araştırmasında yarışma/çağrı/ödül sinyali yakaladı.',
                             'proposed': 'Şartname, son tarih ve AI/telif koşullarını inceleyip uygun eser için başvuru brifi aç.',
-                            'signal_scope': 'Otomatik RSS gündem taraması · ikincil kaynak teyidi gerekir.',
+                            'signal_scope': 'Otomatik açık web / gündem taraması · ikincil kaynak teyidi gerekir.',
                             'priority': 'incelemeye_deger',
                             'eligibility_unknowns': 'Son başvuru tarihi, katılım ücreti, AI ve telif şartları orijinal kaynaktan teyit edilmeli.',
                         })
@@ -1273,6 +1757,10 @@ def overview(db):
     posts = [dict(r) for r in db.execute('SELECT * FROM character_posts ORDER BY created DESC LIMIT 60')]
     for p in posts:
         p['poll_options'] = json.loads(p['poll_options'] or '[]')
+        try:
+            p['pipeline_trace'] = json.loads(p.get('pipeline_trace') or '[]')
+        except Exception:
+            p['pipeline_trace'] = []
     cadence = [dict(r) for r in db.execute('SELECT * FROM character_cadence ORDER BY platform')]
     for c in cadence:
         c['formats'] = json.loads(c['formats'] or '[]')
@@ -1295,5 +1783,6 @@ def overview(db):
         'upcoming_days': upcoming_special_days(db, days_ahead=30),
         'specialist_suggestions': suggestions,
         'agenda_feeds': list_agenda_feeds(db),
+        'room_research': list_room_research(db),
         'pending_pitches': pending_pitches,
     }

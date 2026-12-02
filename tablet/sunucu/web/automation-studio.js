@@ -283,27 +283,101 @@ function renderLivingAutomationSection(onReload) {
     const pendingComments = commentData.pending_count || 0;
     const allDays = charData.special_days || charData.upcoming_days || [];
     const agendaFeeds = charData.agenda_feeds || [];
+    const roomResearch = charData.room_research || [];
+    const freeModelInfo = charData.free_research_model || {};
     const pendingPitches = charData.pending_pitches || [];
+    const activeRoomsResearch = roomResearch.filter(r => r.enabled).length;
+    const totalLessonsLearned = roomResearch.reduce((acc, r) => acc + Number(r.lessons_count || 0), 0);
     const totalPendingBadge = pendingPosts.length + pendingComments + pendingPitches.length;
     summary.textContent =
-      'Otomatik Akış · Takvim (' + allDays.length + '), Gündem (' + agendaFeeds.filter(f => f.enabled).length + ' kaynak) ve Yorumlar' +
+      'Otomatik Akış · Takvim (' + allDays.length + '), 10 Oda Araştırması (' + activeRoomsResearch + ' aktif) ve Yorumlar' +
       (totalPendingBadge > 0 ? ' · ' + totalPendingBadge + ' onay bekliyor' : '');
 
     host.replaceChildren(
       element('p',
-        'Atölye; dinî bayramları, kandilleri, resmî, kültürel ve toplumsal günleri (2 gün önceden), uzman ajanların takip ettiği gündem kaynaklarını, bağımsız araştırma önerilerini ve canlı yorumları arka planda otomatik hazırlar; doğrudan Bugün → Onay bekliyor kutuna ve telefonuna düşürür.',
+        'Atölye; 10 odanın kendi uzmanlık alanında açık web araştırması yapmasını, ajanların öğrendikleriyle uzmanlaşmasını, Meczup süzgecinden geçip Tasarı + Kurgu + Sosyal Medya hattıyla yayına hazırlanmasını ve dinî/resmî/toplumsal takvimle canlı yorumları arka planda otomatik yürütür.',
         'sub')
     );
 
-    // 1. Agenda Feeds & Independent Specialist Research
+    // 1. 10-Room Open Research + Optional RSS Agenda Feeds & Independent Specialist Research
     const agendaCard = element('details', '', 'studio-record');
-    agendaCard.open = pendingPitches.length > 0;
-    agendaCard.append(element('summary', 'Gündem Kaynakları ve Bağımsız Ajan Araştırmaları (' + agendaFeeds.filter(f => f.enabled).length + '/' + agendaFeeds.length + ' aktif · ' + pendingPitches.length + ' öneri bekliyor)'));
+    agendaCard.open = pendingPitches.length > 0 || activeRoomsResearch > 0;
+    agendaCard.append(element('summary', 'Gündem Kaynakları ve Bağımsız Ajan Araştırmaları (' + activeRoomsResearch + '/' + (roomResearch.length || 10) + ' oda açık araştırma · ' + totalLessonsLearned + ' uzmanlık dersi · ' + pendingPitches.length + ' öneri bekliyor)'));
     agendaCard.append(
-      element('p', 'Ajanlar seçili RSS/gündem kaynaklarını arka planda 0 tokenle tarar; kendi alanlarına düşen taze gelişmeler için hem gündem paylaşım taslağı hem de bağımsız çalışma önerisi üretip onaya getirir.', 'sub'),
-      studioButton('Gündemi şimdi tara ve öneri üret', async () => {
-        const res = await api('/api/karakter-akisi', {action: 'agenda_scan_now'});
-        notify('Gündem tarandı: ' + (res.events || 0) + ' haber, ' + (res.posts_created || 0) + ' paylaşım taslağı, ' + (res.pitches_created || 0) + ' bağımsız araştırma önerisi.');
+      element('p',
+        'Her oda nöbetleşe (günde 2–3 oda · kota dostu) kendi alanında açık web araması yapar; öğrendiklerini ajan hafızasına ve beceri gelişimine işler; Meczup süzgecinden geçenler Tasarı, Kurgu ve Sosyal Medya hattıyla tek onay kartına dönüşür.',
+        'sub'),
+      element('p', 'Ücretsiz araştırma modeli: ' + (freeModelInfo.label || 'Yerel/Ücretsiz model → Gemini Flash-Lite (%99 frenli)'), 'sub')
+    );
+    const scanBtnRow = element('div', '', 'studio-actions-row');
+    scanBtnRow.append(
+      studioButton('Oda araştırmasını ve Meczup süzgecini şimdi çalıştır', async () => {
+        const res = await api('/api/karakter-akisi', {action: 'room_research_scan_now'});
+        notify(
+          'Açık oda araştırması tamamlandı: ' + (res.rooms_scanned || 0) + ' oda, ' +
+          (res.events || 0) + ' bulgu, ' + (res.lessons_created || 0) + ' uzmanlık dersi, ' +
+          (res.posts_created || 0) + ' yayın paketi, ' + (res.pitches_created || 0) + ' fikir önerisi.'
+        );
+        await load();
+        if (typeof refreshToday === 'function') refreshToday(true);
+      })
+    );
+    agendaCard.append(scanBtnRow);
+
+    for (const rr of roomResearch) {
+      const rRow = element('div', '', 'studio-record');
+      const headRow = element('div', '', 'studio-actions-row');
+      headRow.style.justifyContent = 'space-between';
+      headRow.style.alignItems = 'center';
+      const chk = studioControl('input', {type: 'checkbox', checked: Boolean(rr.enabled)});
+      chk.style.width = 'auto';
+      chk.addEventListener('change', async () => {
+        await api('/api/karakter-akisi', {action: 'room_research_save', room: rr.room, enabled: chk.checked});
+        notify((roomNames[rr.room] || rr.room) + (chk.checked ? ' açık araştırması açıldı.' : ' açık araştırması duraklatıldı.'));
+        await load();
+      });
+      const lbl = element('label', '');
+      lbl.style.display = 'inline-flex';
+      lbl.style.alignItems = 'center';
+      lbl.style.gap = '.5rem';
+      lbl.style.margin = '0';
+      lbl.style.flex = '1';
+      lbl.append(
+        chk,
+        element('strong', (roomNames[rr.room] || rr.room) + ' · ' + rr.agent),
+        element('span', ' · ' + Number(rr.findings_count || 0) + ' bulgu · ' + Number(rr.lessons_count || 0) + ' uzmanlık dersi', 'sub')
+      );
+      headRow.append(
+        lbl,
+        studioButton('Bu odayı tara', async () => {
+          const res = await api('/api/karakter-akisi', {action: 'room_research_scan_now', room: rr.room});
+          notify((roomNames[rr.room] || rr.room) + ' tarandı: ' + (res.events || 0) + ' bulgu, ' + (res.lessons_created || 0) + ' uzmanlık dersi.');
+          await load();
+          if (typeof refreshToday === 'function') refreshToday(true);
+        })
+      );
+      const qRow = element('div', '', 'studio-actions-row');
+      const qInput = studioControl('input', {value: rr.queries || '', maxLength: 240, placeholder: 'Açık web araştırma konuları (istediğin gibi düzenle)'});
+      qInput.style.flex = '1';
+      qRow.append(
+        qInput,
+        studioButton('Konuları kaydet', async () => {
+          await api('/api/karakter-akisi', {action: 'room_research_save', room: rr.room, queries: qInput.value.trim(), enabled: chk.checked});
+          notify((roomNames[rr.room] || rr.room) + ' araştırma konuları kaydedildi.');
+          await load();
+        })
+      );
+      rRow.append(headRow, qRow);
+      agendaCard.append(rRow);
+    }
+
+    const rssBox = element('details', '', 'studio-record');
+    rssBox.append(
+      element('summary', 'Ek RSS / Atom Kaynakları (isteğe bağlı · ' + agendaFeeds.filter(f => f.enabled).length + '/' + agendaFeeds.length + ' aktif · 0 token)'),
+      element('p', 'Açık oda araştırmalarına ek olarak istediğin özel RSS/Atom sitelerini de 0 tokenle bağlayabilirsin.', 'sub'),
+      studioButton('RSS kaynaklarını şimdi tara', async () => {
+        const res = await api('/api/karakter-akisi', {action: 'agenda_scan_now', include_rooms: false});
+        notify('RSS tarandı: ' + (res.events || 0) + ' haber, ' + (res.posts_created || 0) + ' paylaşım taslağı, ' + (res.pitches_created || 0) + ' bağımsız araştırma önerisi.');
         await load();
         if (typeof refreshToday === 'function') refreshToday(true);
       })
@@ -343,7 +417,7 @@ function renderLivingAutomationSection(onReload) {
           await load();
         })
       );
-      agendaCard.append(fRow);
+      rssBox.append(fRow);
     }
     const fName = studioControl('input', {placeholder: 'Kaynak adı (ör. Kültür Sanat Bülteni)', maxLength: 100, required: true});
     const fUrl = studioControl('input', {type: 'url', placeholder: 'https://…/feed/', maxLength: 400, required: true});
@@ -363,7 +437,8 @@ function renderLivingAutomationSection(onReload) {
       await load();
     });
     fForm.form.append(studioField('Kaynak adı', fName), studioField('RSS / Atom HTTPS adresi', fUrl), studioField('Uzmanlık alanı', fDom), fForm.action);
-    agendaCard.append(fForm.form);
+    rssBox.append(fForm.form);
+    agendaCard.append(rssBox);
 
     for (const pitch of pendingPitches.slice(0, 10)) {
       const pCard = element('article', '', 'studio-record');
@@ -596,6 +671,16 @@ async function openTodayCharacterPost(postId) {
   );
   if (post.source_evidence && post.source_evidence.includes('https://')) {
     card.append(element('p', 'Kaynak dayanağı: ' + post.source_evidence, 'sub'));
+  }
+  if (Array.isArray(post.pipeline_trace) && post.pipeline_trace.length) {
+    const trail = element('details', '', 'studio-record');
+    trail.open = true;
+    const summarySteps = post.pipeline_trace.map(st => (st.step || '') + '. ' + (st.room || '')).join(' → ');
+    trail.append(element('summary', 'Atölye Akışı: ' + summarySteps));
+    for (const st of post.pipeline_trace) {
+      trail.append(element('p', (st.step || '') + '. ' + (st.room || '') + ' (' + (st.agent || '') + ') · ' + (st.role || '') + ': ' + (st.note || ''), 'sub'));
+    }
+    card.append(trail);
   }
   if (post.media_asset_id) {
     const isMp4 = post.media_kind === 'mp4';
@@ -886,11 +971,14 @@ function renderWorkAutomationCards(work, refresh) {
 }
 
 let phoneSummaryBusy = false;
+let phoneSummaryPending = false;
 async function refreshUnifiedPhoneView() {
-  if (!isPhone || !connected || phoneSummaryBusy) return;
+  if (!isPhone || !connected) return;
+  if (phoneSummaryBusy) { phoneSummaryPending = true; return; }
   const host = byId('phone-unified-host');
   if (!host) return;
   phoneSummaryBusy = true;
+  phoneSummaryPending = false;
   try {
     const data = await api('/api/telefon-ozet');
     const st = data.status || {};
@@ -1032,8 +1120,12 @@ async function refreshUnifiedPhoneView() {
 
     for (const post of data.character_posts || []) {
       const card = element('article', '', 'studio-record');
+      const traceLine = Array.isArray(post.pipeline_trace) && post.pipeline_trace.length
+        ? 'Atölye Akışı: ' + post.pipeline_trace.map(st => st.room).join(' → ')
+        : '';
       card.append(
         element('strong', 'Karakter Paylaşımı · ' + (SOCIAL_PROVIDER_LABELS[post.platform] || post.platform) + ' · ' + post.title),
+        ...(traceLine ? [element('p', traceLine, 'sub')] : []),
         element('p', post.body)
       );
       const row = element('div', '', 'studio-actions-row');
@@ -1123,6 +1215,10 @@ async function refreshUnifiedPhoneView() {
     // Polling errors handled quietly when offline/reconnecting
   } finally {
     phoneSummaryBusy = false;
+    if (phoneSummaryPending) {
+      phoneSummaryPending = false;
+      refreshUnifiedPhoneView();
+    }
   }
 }
 

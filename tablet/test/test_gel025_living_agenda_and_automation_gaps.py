@@ -287,6 +287,130 @@ class Gel025LivingAgendaAndAutomationGapsTest(unittest.TestCase):
             self.assertIsNone(banned.search(picked['reason']), f'External name in reason: {picked["reason"]}')
         self.assertGreaterEqual(atolye.ThreadingHTTPServer.request_queue_size, 64)
 
+    def test_6_ten_room_open_research_free_model_specialization_and_meczup_pipeline(self):
+        import json as _json
+        import model_gateway
+
+        # 1) All 10 rooms have seeded, customizable open-web research profiles (zero RSS cage!)
+        ov = self.fx.api('/api/karakter-akisi')
+        rooms = ov.get('room_research') or []
+        self.assertEqual(len(rooms), 10)
+        self.assertIn('free_research_model', ov)
+        url = character_engine.open_web_search_url('bağımsız müzik akustik beste')
+        self.assertTrue(url.startswith('https://news.google.com/rss/search?q='))
+
+        saved = self.fx.api('/api/karakter-akisi', {
+            'action': 'room_research_save',
+            'room': 'Müzisyen',
+            'queries': 'bağımsız akustik albüm vokal prodüksiyon',
+            'enabled': True,
+        })['room_research']
+        self.assertEqual(saved['queries'], 'bağımsız akustik albüm vokal prodüksiyon')
+
+        # 2) Free-first model resolver prioritizes $0 local/Ollama gateway over Gemini and NEVER burns Pro!
+        with atolye.database() as db:
+            model_gateway.configure(db, {
+                'provider': 'local_openai',
+                'model': 'qwen2.5:7b-local',
+                'endpoint_url': 'http://127.0.0.1:11434/v1/chat/completions',
+                'confirmed': True,
+            })
+        info = atolye.free_research_model_info()
+        self.assertEqual(info['mode'], 'free_gateway')
+        self.assertEqual(info['model'], 'qwen2.5:7b-local')
+
+        local_calls = []
+        with patch.object(model_gateway, 'call', side_effect=lambda _db, cid, prompt, **kw: (local_calls.append(prompt), 'Yerel ücretsiz model özeti.')[1]):
+            ans = atolye.call_free_research_model('Müzik akımlarını özetle')
+        self.assertEqual(ans, 'Yerel ücretsiz model özeti.')
+        self.assertEqual(len(local_calls), 1)
+
+        # 3) Works generically on ANY new work (never tied to Eşik / İz ve Gölge!)
+        new_work = self.fx.api('/api/eser', {
+            'title': 'Yeni Albüm Deneyi',
+            'kind': 'Şarkı',
+            'rooms': ['Müzisyen', 'Tasarı', 'Kurgu', 'social'],
+        })['id']
+
+        room_rss = """<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel>
+          <item>
+            <guid>open-muzik-1</guid>
+            <title>Bağımsız akustik vokal kayıtlarında oda akustiği tekniği</title>
+            <link>https://example.org/oda-akustigi-vokal</link>
+            <description>Doğal oda yankısı ve tek mikrofon kaydı akustik şarkı hissini güçlendiriyor.</description>
+          </item>
+          <item>
+            <guid>open-muzik-2</guid>
+            <title>Minimal gitar aranjmanlarında dinamik boşluk kullanımı</title>
+            <link>https://example.org/dinamik-bosluk-aranjman</link>
+            <description>Sade vokal öncesi sessiz aralıklar dinleyici bağını artırıyor.</description>
+          </item>
+        </channel></rss>""".encode('utf-8')
+
+        scanned = character_engine.scan_room_open_research(
+            atolye.database,
+            force=True,
+            room='Müzisyen',
+            fetcher=lambda _u: room_rss,
+            now=datetime(2026, 12, 2, 11, 0, tzinfo=timezone.utc),
+        )
+        self.assertEqual(scanned['rooms_scanned'], 1)
+        self.assertEqual(scanned['events'], 2)
+
+        free_prompts, tier_calls = [], []
+        def fake_free(prompt):
+            free_prompts.append(prompt)
+            return 'Doğal oda akustiği ve sade vokal boşlukları özgün tınıyı güçlendirir.'
+
+        def fake_tier(tier, prompt):
+            tier_calls.append(tier)
+            return _json.dumps({
+                'keep': True,
+                'meczup_note': 'Meczup süzgeci: Müzik Atölyesi bulgusu Meczup Sanat çizgisiyle uyumlu.',
+                'tasari_frame': 'Tasarı Odası: Sade stüdyo güncesi çerçevesi kuruldu.',
+                'kurgu_angle': 'Kurgu Atölyesi: 9:16 dikey akustik sahne fikri eklendi.',
+                'social_copy': 'Doğal oda akustiği ve tek mikrofon kaydı üzerine Müzik Atölyesi notu.',
+            }, ensure_ascii=False)
+
+        synth = character_engine.agenda_research_cycle(
+            atolye.database,
+            free_model_call=fake_free,
+            model_call_by_tier=fake_tier,
+            now=datetime(2026, 12, 2, 11, 5, tzinfo=timezone.utc),
+            root=atolye.asset_root(),
+        )
+        # Agent specialization: 2 research insights recorded -> automatic Meczup-filtered skill growth candidate!
+        self.assertGreaterEqual(synth['lessons_created'], 2)
+        self.assertGreaterEqual(synth['skills_proposed'], 1)
+        self.assertGreaterEqual(len(free_prompts), 2)
+        self.assertNotIn('strong', tier_calls, 'Routine open-web research must NEVER burn expensive Pro tier')
+
+        with atolye.database() as db:
+            lessons = db.execute("SELECT * FROM work_lessons WHERE work=? AND kind='research_insight'", (new_work,)).fetchall()
+            self.assertGreaterEqual(len(lessons), 2)
+            mem_rows = db.execute("SELECT * FROM memory WHERE work=? AND note LIKE 'Alan araştırması uzmanlık notu:%'", (new_work,)).fetchall()
+            self.assertGreaterEqual(len(mem_rows), 2)
+            pending_skills = learning_loop.list_all_pending_candidates(db)
+            self.assertTrue(any(c['work'] == new_work and 'Meczup süzgeci' in c['rationale'] for c in pending_skills))
+
+        # Multi-room publishing pipeline (`Uzman Oda -> Meczup -> Tasarı ve Kurgu -> Sosyal Medya`) stored on post
+        self.assertGreaterEqual(synth['posts_created'], 1)
+        trace = synth['posts'][0].get('pipeline_trace') or []
+        self.assertEqual(len(trace), 4)
+        self.assertEqual([s['room'] for s in trace], ['Müzik Atölyesi', 'Meczup', 'Tasarı ve Kurgu', 'Sosyal Medya'])
+
+        # Pitch includes both Meczup filter and Tasarı & Kurgu framing
+        self.assertGreaterEqual(synth['pitches_created'], 1)
+        self.assertIn('Meczup süzgeci:', synth['pitches'][0]['commentary'])
+        self.assertIn('Tasarı & Kurgu fikri:', synth['pitches'][0]['commentary'])
+
+        # Surfaces in Bugün AND Phone approvals!
+        bugun = self.fx.api('/api/bugun')
+        self.assertTrue(any(i.get('kind') == 'skill_growth' for i in bugun['items']))
+        phone = self.fx.api('/api/telefon-ozet')
+        self.assertGreaterEqual(len(phone.get('skill_growth_candidates') or []), 1)
+        self.assertTrue(any(len(p.get('pipeline_trace') or []) == 4 for p in phone.get('character_posts') or []))
+
 
 if __name__ == '__main__':
     unittest.main()

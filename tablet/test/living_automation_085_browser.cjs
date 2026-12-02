@@ -201,12 +201,14 @@ finally:
     await pad.getByText(/Kalıcı \(Şifreli Kasa\)/).waitFor();
     await pad.locator('#desk-close').click();
 
-    // 1C. Full Religious/Official/Social Calendar + Agenda Feeds inside existing Yayın takvimi (NO label clash, NO Rues!)
+    // 1C. Full Religious/Official/Social Calendar + 10-Room Open Research inside existing Yayın takvimi (NO label clash, NO Rues!)
     await pad.evaluate(() => showPublication());
     const autoSection = pad.locator('#desk-content details.living-automation-section');
     await autoSection.locator('> summary').click();
     await autoSection.getByText(/Ramazan Bayramı/).first().waitFor();
     await autoSection.getByText(/Gündem Kaynakları ve Bağımsız Ajan Araştırmaları/).first().waitFor();
+    await autoSection.getByText(/10 oda açık araştırma/).first().waitFor();
+    await autoSection.getByText(/Ücretsiz araştırma modeli:/).first().waitFor();
     const autoText = await autoSection.innerText();
     assert.ok(!/\bRues\b/i.test(autoText), 'No Rues brand in automation section');
     assert.equal(await pad.getByLabel('Platform', {exact: true}).count(), 1);
