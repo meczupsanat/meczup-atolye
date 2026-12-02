@@ -63,7 +63,7 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null, selec
     chainRoom.addEventListener('change',syncChainAgents);
     const tiers=models.live_tiers||{};
     const chainModel=studioSelect([
-      ['auto','Otomatik (Rues · 0 token — işe göre en verimli model)'],
+      ['auto','Otomatik (0 token — işe göre en verimli model)'],
       ['pro','Gemini Pro · En güçlü'+(tiers.strong?' ('+tiers.strong+')':'')],
       ['flash','Gemini Flash · Dengeli'+(tiers.standard?' ('+tiers.standard+')':'')],
       ['lite','Gemini Flash-Lite · En düşük token'+(tiers.cheap?' ('+tiers.cheap+')':'')],
@@ -72,7 +72,7 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null, selec
     const routeExtra=element('div','','studio-row');
     routeExtra.hidden=true;
     routeExtra.append(studioField('Hedef oda',chainRoom),studioField('Uzman ajan',chainAgent),studioField('Oda / ajan modeli',chainModel));
-    const routingHint=element('p','Meczup en güçlü Pro ile yönetir; oda ve ajanların modelini işin ağırlığına göre 0 ekstra tokenle (Rues) otomatik atar.','sub');
+    const routingHint=element('p','Meczup en güçlü Pro ile yönetir; oda ve ajanların modelini işin ağırlığına göre 0 ekstra tokenle otomatik atar.','sub');
     chainRoute.addEventListener('change',()=>{
       const isMeczup=chainRoute.value==='meczup';
       routeExtra.hidden=isMeczup;
@@ -564,7 +564,14 @@ if(!isPhone){
     });
   }
   if(livePill){
-    livePill.addEventListener('click',()=>studioAction(livePill,()=>showPersonalStudio(window.activeFocusWork||'')));
+    livePill.addEventListener('click',()=>studioAction(livePill,()=>{
+      const topState=window.latestTopApprovals||{};
+      if(topState.todayInbox>0&&!topState.meczup&&!topState.activeJobs){
+        const todayBtn=byId('open-today');
+        if(todayBtn&&todayBtn.getAttribute('aria-expanded')!=='true'){todayBtn.click();return;}
+      }
+      return showPersonalStudio(window.activeFocusWork||'');
+    }));
   }
   const dock=byId('desk-dock');
   const details=element('details','','secondary-tools');
@@ -618,19 +625,15 @@ if(!isPhone){
         }
       }
       const running=runs.items.filter(r=>r.goal_state==='running').length;
-      const awaitingMeczup=(hier.chains||[]).filter(c=>c.state==='awaiting_owner').length;
-      const runningChains=(hier.chains||[]).filter(c=>c.state==='running').length;
+      const awaitingMeczup=(hier.chains||[]).filter(c=>c.state==='awaiting_owner'||c.state==='awaiting_owner_approval').length;
       homeStatus.textContent=items.length+' açık · '+running+' çalışma'+(awaitingMeczup?' · '+awaitingMeczup+' Meczup onayı':'');
-      if(livePill){
-        const aiTag=hier.capabilities?.gemini_live?'AI Aktif':'Yerel Kip';
-        livePill.textContent=aiTag+' · '+(runningChains+running)+' aktif iş · '+awaitingMeczup+' onay paketi';
-      }
       const target=byId('personal-home-items');if(!target.contains(document.activeElement)){
         target.replaceChildren(...items.slice(0,4).map(item=>studioButton(item.title+' · '+item.status,()=>openTodayItem(item))));
       }
     }catch(error){homeStatus.textContent=error.message;}
     finally{pending=false;}
   };
+  window.refreshPersonalHome=refresh;
   setInterval(refresh,5000);refresh();
 }
 

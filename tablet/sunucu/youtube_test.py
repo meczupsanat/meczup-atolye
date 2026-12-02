@@ -288,8 +288,8 @@ class PrivateTest:
             raise RuntimeError('Oynatma listesine ekleme yanıtı doğrulanamadı.')
         return {'id': result['id'], 'playlistId': playlist_id, 'videoId': video, 'already_present': False}
 
-    def upload(self, account_id, path, size, title, for_children, synthetic, *, description='', episode_languages=None):
-        token, _ = self._access(account_id)
+    def upload(self, account_id, path, size, title, for_children, synthetic, *, description='', episode_languages=None, token_override=''):
+        token = token_override or self._access(account_id)[0]
         with path.open('rb') as video:
             head = video.read(8)
             is_mp4 = len(head) >= 8 and head[4:8] == b'ftyp'

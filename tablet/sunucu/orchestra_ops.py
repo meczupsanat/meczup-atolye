@@ -1,4 +1,4 @@
-"""Rues-inspired orchestra routing, verification matrix, 99% free-tier brake,
+"""Meczup Atölye orchestra routing, verification matrix, 99% free-tier brake,
 independent structured reviewer, and bounded advisor escalation.
 
 Personal Meczup Atölye only. These rules govern local orchestration and model
@@ -112,7 +112,7 @@ def initialize(db):
 
 
 def route_model(task_kind, *, risk='R2', environment='E1', executing_tier=None):
-    """Select the most economical sufficient model tier following Rues rules."""
+    """Select the most economical sufficient model tier following Meczup orchestra rules."""
     if environment not in ENVIRONMENTS:
         raise ValueError('Ortam E1, E2 veya E3 olmalı.')
     if risk not in RISKS:
@@ -331,7 +331,7 @@ def record_advisor_query(db, data):
 def consult_advisor_if_needed(db, *, work, job_id, session_id, trigger, executing_tier,
                               decision_summary, option_a, option_b, facts,
                               model_call=None, live_advisor_model=''):
-    """Rues bounded advisor bridge: <=8-line prompt, <=120-word answer, max 2/job & 6/session."""
+    """Bounded advisor bridge: <=8-line prompt, <=120-word answer, max 2/job & 6/session."""
     if trigger not in ADVISOR_TRIGGERS:
         return {'consulted': False, 'reason': 'invalid_trigger'}
     if executing_tier not in ('cheap', 'standard', 'strong'):
@@ -355,7 +355,7 @@ def consult_advisor_if_needed(db, *, work, job_id, session_id, trigger, executin
     raw_answer = ''
     if callable(model_call):
         prompt = (
-            "Sen Rues kuralına bağlı sınırlı Danışmansın. Dosya yazma, komut çalıştırma, "
+            "Sen sınırlı karar Danışmanısın. Dosya yazma, komut çalıştırma, "
             "yalnız A veya B seçeneğinden birini gerekçesiyle EN FAZLA 90 kelimede öner.\n" + question
         )
         try:
@@ -390,7 +390,7 @@ def _clean_list(values, label, limit=20):
 
 
 def record_structured_review(db, data):
-    """Independent structured JSON reviewer (Rues denetci.md rules)."""
+    """Independent structured JSON reviewer."""
     work = studio.field(data, 'work', 32)
     studio.work_row(db, work)
     job_id = studio.field(data, 'job', 32)
@@ -480,7 +480,7 @@ def list_reviews(db, work, job=''):
 
 
 def brief_report(*, happened, next_step, option_a='', option_b='', recommendation=''):
-    """Concise <=5-line owner summary following Rues chief-reporting discipline."""
+    """Concise <=5-line owner summary following chief-reporting discipline."""
     lines = [
         'Ne oldu: ' + str(happened).strip()[:220],
         'Sıradaki adım: ' + str(next_step).strip()[:220],

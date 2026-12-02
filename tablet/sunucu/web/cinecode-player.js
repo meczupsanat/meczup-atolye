@@ -374,7 +374,7 @@ async function mountCinecodeLiveStudio(work, board, host, onUpdated) {
         const saved = await uploadResp.json();
         if (!uploadResp.ok) throw new Error(saved.error || 'WebM arşivlenemedi.');
         notify(saved.notice || 'Sesli 2.5D WebM video esere kaydedildi.');
-        recStatus.textContent = 'Tamamlandı: ' + (saved.video?.name || 'cinecode-sahne.webm');
+        recStatus.textContent = 'Tamamlandı: ' + (saved.video?.name || '25d-sahne.webm');
         if (onUpdated) await onUpdated(board.id);
       } finally {
         recording = false;

@@ -27,18 +27,42 @@ import autonomy_policy
 import social_accounts
 import workspace_tools as studio
 
-# Built-in recurring Turkey national, cultural, remembrance, and international days (MM-DD)
+# Built-in recurring national/cultural/social days (MM-DD) + verified 2026–2027 Diyanet religious days (YYYY-MM-DD)
 SPECIAL_DAYS = (
     ('01-01', 'Yeni Yıl', 'kültür', 'normal', ('X', 'Instagram')),
     ('02-06', '6 Şubat Deprem Anması (İnsan ve Memleket)', 'afet', 'sensitive', ('YouTube', 'X', 'Instagram')),
+    ('03-08', '8 Mart Dünya Kadınlar Günü', 'toplum', 'normal', ('X', 'Instagram')),
     ('03-18', '18 Mart Çanakkale Zaferi ve Şehitleri Anma', 'tarih', 'normal', ('X', 'Instagram')),
     ('03-21', '21 Mart Dünya Şiir Günü', 'edebiyat', 'normal', ('YouTube', 'X', 'Instagram', 'TikTok')),
+    ('03-27', '27 Mart Dünya Tiyatro Günü', 'kültür', 'normal', ('X', 'Instagram')),
     ('04-23', '23 Nisan Ulusal Egemenlik ve Çocuk Bayramı', 'resmî gün', 'normal', ('X', 'Instagram')),
+    ('05-01', '1 Mayıs Emek ve Dayanışma Günü', 'toplum', 'normal', ('X', 'Instagram')),
     ('05-19', '19 Mayıs Atatürk’ü Anma, Gençlik ve Spor Bayramı', 'resmî gün', 'normal', ('X', 'Instagram')),
     ('06-21', '21 Haziran Dünya Müzik Günü', 'müzik', 'normal', ('YouTube', 'X', 'Instagram', 'TikTok')),
     ('08-30', '30 Ağustos Zafer Bayramı', 'resmî gün', 'normal', ('X', 'Instagram')),
     ('10-29', '29 Ekim Cumhuriyet Bayramı', 'resmî gün', 'normal', ('YouTube', 'X', 'Instagram')),
     ('11-10', '10 Kasım Atatürk’ü Anma Günü', 'anma', 'normal', ('X', 'Instagram')),
+    ('11-24', '24 Kasım Öğretmenler Günü', 'toplum', 'normal', ('X', 'Instagram')),
+    # Diyanet 2026–2027 Dinî Günler, Kandiller ve Bayramlar
+    ('2026-12-10', 'Regaip Kandili (Üç Aylar Başlangıcı)', 'dinî gün', 'normal', ('X', 'Instagram')),
+    ('2027-01-04', 'Miraç Kandili', 'dinî gün', 'normal', ('X', 'Instagram')),
+    ('2027-01-22', 'Berat Kandili', 'dinî gün', 'normal', ('X', 'Instagram')),
+    ('2027-02-08', 'Ramazan Ayı Başlangıcı', 'dinî gün', 'normal', ('X', 'Instagram')),
+    ('2027-03-05', 'Kadir Gecesi', 'dinî gün', 'normal', ('X', 'Instagram')),
+    ('2027-03-09', 'Ramazan Bayramı', 'dinî bayram', 'normal', ('YouTube', 'X', 'Instagram')),
+    ('2027-05-16', 'Kurban Bayramı', 'dinî bayram', 'normal', ('YouTube', 'X', 'Instagram')),
+    ('2027-06-06', 'Hicrî Yılbaşı', 'dinî gün', 'normal', ('X', 'Instagram')),
+    ('2027-06-15', 'Aşure Günü', 'dinî gün', 'normal', ('X', 'Instagram')),
+    ('2027-08-13', 'Mevlid Kandili', 'dinî gün', 'normal', ('X', 'Instagram')),
+)
+
+DEFAULT_AGENDA_FEEDS = (
+    ('agenda-edebiyat', 'Edebiyat Haber (Edebiyat & Ödüller)', 'https://www.edebiyathaber.net/feed/', 'edebiyat'),
+    ('agenda-sanat', 'Sanatatak (Çağdaş Sanat & Kültür)', 'https://www.sanatatak.com/feed/', 'gorsel_sinema'),
+    ('agenda-muzik', 'Rolling Stone Müzik', 'https://www.rollingstone.com/music/feed/', 'muzik'),
+    ('agenda-sinema', 'IndieWire (Sinema & Görsel Sanatlar)', 'https://www.indiewire.com/feed/', 'gorsel_sinema'),
+    ('agenda-ekonomi', 'Fed Para Politikası Duyuruları', 'https://www.federalreserve.gov/feeds/press_monetary.xml', 'ekonomi_kripto'),
+    ('agenda-teknoloji', 'Google Yapay Zekâ & Teknoloji Bloğu', 'https://blog.google/technology/ai/rss/', 'yapay_zeka_teknoloji'),
 )
 
 DEFAULT_CADENCE = (
@@ -128,6 +152,17 @@ def initialize(db):
         last_topic TEXT NOT NULL DEFAULT '',
         updated TEXT NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS character_agenda_feeds(
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        url TEXT NOT NULL UNIQUE,
+        domain TEXT NOT NULL DEFAULT 'genel_gundem',
+        enabled INTEGER NOT NULL DEFAULT 1,
+        last_checked TEXT NOT NULL DEFAULT '',
+        next_due TEXT NOT NULL DEFAULT '',
+        last_error TEXT NOT NULL DEFAULT '',
+        created TEXT NOT NULL
+      );
     ''')
     cols = {row[1] for row in db.execute('PRAGMA table_info(character_posts)').fetchall()}
     if 'work' not in cols:
@@ -149,6 +184,11 @@ def initialize(db):
                 'INSERT INTO character_special_days VALUES(?,?,?,?,?,?,1,?)',
                 (studio.identifier(), md, title, cat, sens, json.dumps(list(plats)), now_iso),
             )
+    for fid, fname, furl, fdom in DEFAULT_AGENDA_FEEDS:
+        db.execute(
+            'INSERT OR IGNORE INTO character_agenda_feeds VALUES(?,?,?,?,1,\'\',\'\',\'\',?)',
+            (fid, fname, furl, fdom, now_iso),
+        )
 
 
 def _kw_match(text, kw):
@@ -158,8 +198,8 @@ def _kw_match(text, kw):
     return kw in text
 
 
-def route_topic_to_specialist(topic):
-    """Apply strict K9 specialty discipline: dedicated specialist OR core triad."""
+def route_topic_to_specialist(topic, db=None):
+    """Apply strict K9 specialty discipline: dedicated specialist (built-in or owner-accepted) OR core triad."""
     low = (topic or '').lower().replace('i\u0307', 'i')
     for domain, kws, room, agent, dedicated in DOMAIN_ROUTES:
         if any(_kw_match(low, k) for k in kws):
@@ -172,12 +212,30 @@ def route_topic_to_specialist(topic):
                 'collaborators': [agent],
                 'note': f'{agent} kendi uzmanlık alanında hazırladı.',
             }
-    # No dedicated specialist -> core triad: Gündem Editörü + Araştırmacı + Yazar
+    # Check uncovered domains AND activate any specialist already accepted by the owner!
     suggested_domain, suggested_room, suggested_agent = 'genel_gundem', 'analysis', 'Gündem Analisti'
     for dom, kws, s_room, s_agent in UNCOVERED_DOMAINS:
         if any(_kw_match(low, k) for k in kws):
             suggested_domain, suggested_room, suggested_agent = dom, s_room, s_agent
             break
+    if db is not None:
+        try:
+            acc = db.execute(
+                "SELECT suggested_room, suggested_agent FROM specialist_suggestions WHERE domain=? AND state='accepted'",
+                (suggested_domain,),
+            ).fetchone()
+            if acc:
+                return {
+                    'domain': suggested_domain,
+                    'room': acc['suggested_room'],
+                    'agent': acc['suggested_agent'],
+                    'dedicated': True,
+                    'used_core_triad': False,
+                    'collaborators': [acc['suggested_agent']],
+                    'note': f"{acc['suggested_agent']} (onaylı uzman) kendi alanında hazırladı.",
+                }
+        except Exception:
+            pass
     return {
         'domain': suggested_domain,
         'room': 'analysis',
@@ -495,7 +553,7 @@ def generate_post(db, data, *, model_call=None, root=None):
     explicit_account = studio.field(data, 'account_id', 120, False)
     explicit_body = (data.get('body') or '').strip()[:3800]
 
-    route_info = route_topic_to_specialist(topic)
+    route_info = route_topic_to_specialist(topic, db=db)
     suggestion = _track_uncovered_domain(db, route_info, topic)
     created_posts = []
     now_iso = studio.stamp()
@@ -619,8 +677,8 @@ def _schedule_publication(db, platform, account_id, title, body, scheduled_for='
     return pub_id
 
 
-def decide_post(db, data):
-    """Owner approves (+ schedules in 1 click), revises with 1 sentence, or dismisses a character post."""
+def decide_post(db, data, *, model_call=None, root=None):
+    """Owner approves (+ schedules in 1 click), revises with 1 sentence (rewritten via AI when connected), or dismisses a character post."""
     pid = studio.field(data, 'id', 32)
     decision = studio.field(data, 'decision', 20)
     note = studio.field(data, 'note', 1000, False)
@@ -651,10 +709,35 @@ def decide_post(db, data):
     if decision == 'revise':
         if not note:
             raise ValueError('Nasıl bir düzeltme istediğini kısaca yaz.')
-        revised = (edited_body or f"{row_d['body']}\n\n[Düzeltme notu uygulandı: {note}]")[:3800]
+        revised = edited_body
+        if not revised and callable(model_call):
+            prompt = (
+                "Sen Meczup Sanat'ın içerik uzmanısın. Aşağıdaki paylaşım taslağını kullanıcının düzeltme notuna göre "
+                "doğal, sade, özgün Meczup Türkçe diliyle yeniden yaz. Yalnız son paylaşım metnini döndür.\n"
+                f"Platform: {row_d['platform']} · Konu: {row_d['topic']}\n"
+                f"Mevcut metin:\n{row_d['body']}\n\n"
+                f"Düzeltme notu: {note}"
+            )
+            try:
+                ai_out = str(model_call(prompt) or '').strip()
+                if ai_out:
+                    revised = ai_out[:3800]
+            except Exception:
+                revised = ''
+        if not revised:
+            revised = f"{row_d['body']}\n\n[Düzeltme notu uygulandı: {note}]"[:3800]
+        new_media_id = row_d.get('media_asset_id', '')
+        new_media_kind = row_d.get('media_kind', '')
+        if root is not None and row_d['platform'] in VIDEO_PLATFORMS:
+            media_info = render_meczup_vertical_card(
+                db, root, row_d['title'], revised, platform=row_d['platform'], work=row_d.get('work', ''),
+            )
+            if media_info:
+                new_media_id = media_info['asset_id']
+                new_media_kind = media_info['kind']
         db.execute(
-            "UPDATE character_posts SET body=?,revision_note=?,state='pending_approval',updated=? WHERE id=?",
-            (revised, note, now_iso, pid),
+            "UPDATE character_posts SET body=?,revision_note=?,media_asset_id=?,media_kind=?,state='pending_approval',updated=? WHERE id=?",
+            (revised, note, new_media_id, new_media_kind, now_iso, pid),
         )
         return dict(db.execute('SELECT * FROM character_posts WHERE id=?', (pid,)).fetchone())
 
@@ -672,10 +755,16 @@ def upcoming_special_days(db, *, days_ahead=14, now=None):
     upcoming = []
     for r in rows:
         try:
-            m, d = (int(x) for x in r['month_day'].split('-'))
-            cand = datetime(ref.year, m, d, tzinfo=timezone.utc)
-            if cand.date() < ref.date():
-                cand = datetime(ref.year + 1, m, d, tzinfo=timezone.utc)
+            parts = [int(x) for x in r['month_day'].split('-')]
+            if len(parts) == 3:
+                cand = datetime(parts[0], parts[1], parts[2], tzinfo=timezone.utc)
+            elif len(parts) == 2:
+                m, d = parts
+                cand = datetime(ref.year, m, d, tzinfo=timezone.utc)
+                if cand.date() < ref.date():
+                    cand = datetime(ref.year + 1, m, d, tzinfo=timezone.utc)
+            else:
+                continue
             delta = (cand.date() - ref.date()).days
             if 0 <= delta <= days_ahead:
                 upcoming.append({**r, 'platforms': json.loads(r['platforms']), 'days_left': delta, 'date': cand.date().isoformat()})
@@ -686,9 +775,11 @@ def upcoming_special_days(db, *, days_ahead=14, now=None):
 
 
 def add_special_day(db, data):
-    md = studio.field(data, 'month_day', 5)
-    if len(md) != 5 or md[2] != '-' or not (md[:2].isdigit() and md[3:].isdigit()):
-        raise ValueError('Tarihi AA-GG biçiminde gir (ör. 05-19).')
+    md = studio.field(data, 'month_day', 10)
+    is_mmdd = len(md) == 5 and md[2] == '-' and md[:2].isdigit() and md[3:].isdigit()
+    is_ymd = len(md) == 10 and md[4] == '-' and md[7] == '-' and md[:4].isdigit() and md[5:7].isdigit() and md[8:10].isdigit()
+    if not (is_mmdd or is_ymd):
+        raise ValueError('Tarihi AA-GG veya YYYY-AA-GG biçiminde gir (ör. 05-19 veya 2027-03-09).')
     title = studio.field(data, 'title', 140)
     category = studio.field(data, 'category', 40, False) or 'özel gün'
     sens = studio.field(data, 'sensitivity', 20, False) or 'normal'
@@ -812,6 +903,372 @@ def proactive_cycle(database, *, model_call=None, model_call_by_tier=None, now=N
     return created
 
 
+def list_agenda_feeds(db):
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='character_agenda_feeds'").fetchone():
+        return []
+    return [
+        {**dict(r), 'enabled': bool(r['enabled'])}
+        for r in db.execute('SELECT * FROM character_agenda_feeds ORDER BY enabled DESC, name ASC').fetchall()
+    ]
+
+
+def save_agenda_feed(db, data):
+    fid = studio.field(data, 'id', 64, False)
+    if fid:
+        existing = db.execute('SELECT * FROM character_agenda_feeds WHERE id=?', (fid,)).fetchone()
+    else:
+        existing = None
+    if existing and 'enabled' in data and 'url' not in data and 'name' not in data:
+        db.execute('UPDATE character_agenda_feeds SET enabled=? WHERE id=?', (1 if data.get('enabled') else 0, fid))
+        row = dict(db.execute('SELECT * FROM character_agenda_feeds WHERE id=?', (fid,)).fetchone())
+        row['enabled'] = bool(row['enabled'])
+        return row
+    url = studio.https_link({'url': data.get('url') or (existing['url'] if existing else '')})
+    name = studio.field(data, 'name', 120, False) or (existing['name'] if existing else url[:80])
+    domain = studio.field(data, 'domain', 40, False) or (existing['domain'] if existing else 'genel_gundem')
+    enabled = 1 if data.get('enabled', True) else 0
+    rec_id = fid or ('agenda-' + studio.identifier()[:12])
+    now_iso = studio.stamp()
+    db.execute(
+        '''INSERT INTO character_agenda_feeds(id,name,url,domain,enabled,last_checked,next_due,last_error,created)
+           VALUES(?,?,?,?,?,'','','',?)
+           ON CONFLICT(url) DO UPDATE SET name=excluded.name,domain=excluded.domain,enabled=excluded.enabled''',
+        (rec_id, name, url, domain, enabled, now_iso),
+    )
+    row = dict(db.execute('SELECT * FROM character_agenda_feeds WHERE url=?', (url,)).fetchone())
+    row['enabled'] = bool(row['enabled'])
+    return row
+
+
+def delete_agenda_feed(db, feed_id):
+    fid = studio.field({'id': feed_id}, 'id', 64)
+    deleted = db.execute('DELETE FROM character_agenda_feeds WHERE id=?', (fid,)).rowcount
+    if not deleted:
+        raise ValueError('Gündem kaynağı bulunamadı.')
+    return {'ok': True, 'id': fid}
+
+
+def scan_agenda_feeds(database, *, force=False, fetcher=None, now=None, limit=3):
+    """0-token background RSS/Atom scanner for Meczup's living agenda feeds.
+    Writes fresh items into `source_events` (feed='agenda:<id>') without disturbing manual `source_feeds`.
+    """
+    import studio_automation
+    ref = now or datetime.now(timezone.utc)
+    now_iso = ref.astimezone(timezone.utc).isoformat(timespec='microseconds')
+    next_due = (ref + timedelta(minutes=60)).astimezone(timezone.utc).isoformat(timespec='microseconds')
+    with database() as db:
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE name='character_agenda_feeds'").fetchone():
+            return {'scanned': 0, 'events': 0, 'errors': []}
+        if force:
+            feeds = [dict(r) for r in db.execute(
+                'SELECT * FROM character_agenda_feeds WHERE enabled=1 ORDER BY last_checked ASC LIMIT ?',
+                (max(1, min(20, int(limit or 10))),),
+            ).fetchall()]
+        else:
+            feeds = [dict(r) for r in db.execute(
+                "SELECT * FROM character_agenda_feeds WHERE enabled=1 AND (next_due='' OR next_due<=?) ORDER BY last_checked ASC LIMIT ?",
+                (now_iso, max(1, min(10, int(limit or 3)))),
+            ).fetchall()]
+    scanned, events_total, errors = 0, 0, []
+    fetch_fn = fetcher or studio_automation.fetch_feed
+    for feed in feeds:
+        try:
+            raw = fetch_fn(feed['url'])
+            items = studio_automation.parse_feed(raw)
+            err = ''
+        except Exception as exc:
+            items = []
+            err = str(exc)[:300]
+            errors.append({'feed': feed['id'], 'error': err})
+        with database() as db:
+            db.execute('BEGIN IMMEDIATE')
+            saved = []
+            if not err and items:
+                saved = studio_automation.ingest(
+                    db,
+                    {'id': 'agenda:' + feed['id'], 'kind': 'Gündem'},
+                    items[:10],
+                    work='',
+                    room='analysis',
+                    now=now_iso,
+                )
+            db.execute(
+                'UPDATE character_agenda_feeds SET last_checked=?,next_due=?,last_error=? WHERE id=?',
+                (now_iso, next_due, err, feed['id']),
+            )
+        scanned += 1
+        events_total += len(saved)
+    return {'scanned': scanned, 'events': events_total, 'errors': errors}
+
+
+_DOMAIN_STUDY_HINTS = {
+    'muzik': ('Müzik gündeminden özgün beste / akustik etüt çalışması', 'Gündemdeki müzikal temadan 1 dakikalık akustik/vokal eskiz ve söz yönü brifi hazırla.'),
+    'edebiyat': ('Edebiyat gündeminden özgün okuma / deneme ve dize çalışması', 'Meczup dilinde kaynaklı bir edebiyat değerlendirmesi ve kısa sesli okuma taslağı üret.'),
+    'ekonomi_kripto': ('Makro gelişmenin bağımsız sanatçı ve piyasa etkileri araştırması', 'Veriye dayalı kısa makro etki özeti ve sanal portföy/bütçe senaryo notu çıkar.'),
+    'gorsel_sinema': ('Görsel / sinema gündeminden 2.5D sahne ve kadraj çalışması', 'Kömür-amber estetiğine uyarlanabilecek tek sahnelik 2.5D görsel dil deneyi planla.'),
+    'pazarlama_pr': ('Kitle ve dağıtım stratejisi saha deneyi', 'İzleyici geri dönüşünü ölçen küçük, sıfır bütçeli bir organik paylaşım deneyi kur.'),
+    'firsat_yarisma': ('Yarışma / çağrı şartname incelemesi ve başvuru hazırlık brifi', 'Katılım şartlarını, son tarihi, AI/telif maddelerini doğrula ve uygun eser taslağı çıkar.'),
+    'yapay_zeka_teknoloji': ('Yapay zekâ ve üretim araçları araştırması', 'Yeni aracın kişisel Atölye iş akışına güvenli ve ücretsiz katkısını test brifiyle değerlendir.'),
+    'siyaset_toplum': ('Toplumsal gündem üzerine sakin ve derin okuma dosyası', 'Farklı kaynaklardan doğrulanmış olgularla Meczup bakış açısı notu derle.'),
+    'tarih_kultur': ('Kültür ve tarih belleği araştırma notu', 'Kaynaklı kısa tarihsel arka plan ve çok kanallı kültürel anlatı taslağı hazırla.'),
+}
+
+
+def _pick_work_for_domain(db, room):
+    works = [dict(r) for r in db.execute('SELECT id, title, kind, rooms FROM works ORDER BY created DESC LIMIT 20').fetchall()]
+    if not works:
+        return None
+    kind_pref = {
+        'Müzisyen': ('Şarkı', 'Video'),
+        'Redaktör': ('Kitap', 'Araştırma'),
+        'Kurgu': ('Video', 'Şarkı'),
+        'finance': ('Araştırma', 'Diğer'),
+        'analysis': ('Araştırma', 'Diğer'),
+    }.get(room, ())
+    for w in works:
+        try:
+            rooms = json.loads(w['rooms'] or '[]')
+        except Exception:
+            rooms = []
+        if w['kind'] in kind_pref and (not rooms or room in rooms):
+            return w
+    for w in works:
+        try:
+            rooms = json.loads(w['rooms'] or '[]')
+        except Exception:
+            rooms = []
+        if room in rooms:
+            return w
+    return works[0]
+
+
+def _compose_research_pitch(headline, excerpt, url, route_info, *, model_call=None):
+    """Build an honest independent study/project pitch strictly separating facts from specialist proposal."""
+    import hashlib
+    agent = route_info['agent']
+    domain = route_info['domain']
+    default_title_tail, default_opt_a = _DOMAIN_STUDY_HINTS.get(
+        domain,
+        ('Bağımsız gündem araştırması ve içerik çalışması', 'Kaynakları inceleyip dar kapsamlı bir araştırma ve deneme taslağı başlat.'),
+    )
+    source_says = f"{headline}" + (f" — {excerpt[:500]}" if excerpt else '')
+    if url:
+        source_says += f" (Kaynak: {url})"
+    title = f"Bağımsız öneri ({agent}): {headline[:82]}"
+    commentary = f"{agent} kendi ilgi alanında bu gündemi yakaladı: {default_title_tail}. Onaylarsan doğrudan {route_info['room']} odasında araştırma ve taslak çalışması başlatılır."
+    opt_a = default_opt_a
+    opt_b = 'Şimdilik arşivde beklet; benzer ikinci bir gündem sinyali gelince yeniden değerlendir.'
+
+    if callable(model_call):
+        prompt = (
+            f"Sen Meczup Atölye'nin {agent} uzmanısın. Aşağıdaki gerçek gündem kaydını incele; "
+            "hiçbir olgu uydurmadan bu konuda Meczup Atölye içinde yapabileceğimiz 1 bağımsız araştırma veya eser çalışması öner.\n"
+            f"Başlık: {headline}\nÖzet: {excerpt[:600]}\nKaynak URL: {url}\n"
+            "YALNIZCA geçerli JSON döndür: "
+            '{"title":"kısa öneri başlığı","commentary":"neden önemli ve ne üreteceğiz (2-3 cümle)","option_a":"onaylanırsa odada başlayacak somut ilk çalışma","option_b":"bekleme / alternatif seçenek"}'
+        )
+        try:
+            raw = str(model_call(prompt) or '').strip()
+            if raw.startswith('```'):
+                raw = raw.strip('`')
+                if raw.lower().startswith('json'):
+                    raw = raw[4:].strip()
+            s, e = raw.find('{'), raw.rfind('}')
+            if s != -1 and e > s:
+                parsed = json.loads(raw[s:e + 1])
+                if isinstance(parsed, dict):
+                    if parsed.get('title'):
+                        title = f"Bağımsız öneri ({agent}): {str(parsed['title']).strip()[:82]}"
+                    if parsed.get('commentary'):
+                        commentary = str(parsed['commentary']).strip()[:1200]
+                    if parsed.get('option_a'):
+                        opt_a = str(parsed['option_a']).strip()[:380]
+                    if parsed.get('option_b'):
+                        opt_b = str(parsed['option_b']).strip()[:380]
+        except Exception:
+            pass
+    return {
+        'title': title[:140],
+        'source_says': source_says[:2400],
+        'commentary': commentary[:1500],
+        'option_a': opt_a[:400],
+        'option_b': opt_b[:400],
+        'digest': hashlib.sha256((headline + '|' + url).encode('utf-8')).hexdigest()[:24],
+    }
+
+
+def agenda_research_cycle(
+    database,
+    *,
+    model_call_by_tier=None,
+    now=None,
+    root=None,
+    max_posts_per_day=2,
+    max_pitches_per_day=2,
+):
+    """Autonomous specialist agenda & independent research cycle (0-token idle guard!):
+    1. Reads fresh unprocessed headlines from `source_events` (RSS feeds) and `feed_watch` (Fed).
+    2. Routes each headline to the exact specialist agent (or accepted custom specialist / core triad).
+    3. Drafts grounded agenda posts (`character_posts`) -> Bugün & Phone approvals.
+    4. Proposes independent research/study projects (`trend_project_pitches`) -> Bugün & Phone approvals.
+    5. Auto-captures competition/grant calls (`firsat_yarisma`) into `opportunities`.
+    """
+    import hashlib
+    ref = now or datetime.now(timezone.utc)
+    today_prefix = ref.date().isoformat()
+    result = {'posts_created': 0, 'pitches_created': 0, 'opportunities_created': 0, 'posts': [], 'pitches': []}
+
+    def _pick_call(tier):
+        if callable(model_call_by_tier):
+            return lambda prompt: model_call_by_tier(tier, prompt)
+        return None
+
+    with database() as db:
+        candidates = []
+        if db.execute("SELECT 1 FROM sqlite_master WHERE name='source_events'").fetchone():
+            for row in db.execute(
+                'SELECT id, feed, title, url, body, published, updated FROM source_events ORDER BY updated DESC LIMIT 25'
+            ).fetchall():
+                if row['title'] and row['url']:
+                    candidates.append({
+                        'event_key': 'ev:' + row['id'],
+                        'title': str(row['title']).strip(),
+                        'body': str(row['body'] or '').strip(),
+                        'url': str(row['url']).strip(),
+                        'published': str(row['published'] or row['updated'] or today_prefix)[:10],
+                    })
+        if db.execute("SELECT 1 FROM sqlite_master WHERE name='feed_watch'").fetchone():
+            fw = db.execute("SELECT enabled, items FROM feed_watch WHERE name='fed'").fetchone()
+            if fw and fw['enabled']:
+                try:
+                    for item in json.loads(fw['items'] or '[]')[:5]:
+                        if item.get('title') and item.get('url'):
+                            candidates.append({
+                                'event_key': 'fed:' + hashlib.sha256(str(item['url']).encode()).hexdigest()[:16],
+                                'title': str(item['title']).strip(),
+                                'body': f"Fed para politikası duyurusu ({item.get('date', '')}).",
+                                'url': str(item['url']).strip(),
+                                'published': today_prefix,
+                            })
+                except Exception:
+                    pass
+
+        if not candidates:
+            return result
+
+        connected_plats = [
+            r['platform'] for r in db.execute('SELECT DISTINCT platform FROM social_accounts WHERE connected=1').fetchall()
+        ] if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='social_accounts'").fetchone() else []
+        preferred_order = ('X', 'Instagram', 'YouTube', 'TikTok')
+        default_plat = next((p for p in preferred_order if p in connected_plats), 'X')
+
+        posts_today = db.execute(
+            "SELECT COUNT(*) FROM character_posts WHERE source_kind='gundem_otomatik' AND created LIKE ?",
+            (today_prefix + '%',),
+        ).fetchone()[0]
+        has_pitches_table = bool(db.execute("SELECT 1 FROM sqlite_master WHERE name='trend_project_pitches'").fetchone())
+        pitches_today = (
+            db.execute(
+                "SELECT COUNT(*) FROM trend_project_pitches WHERE signal_key LIKE 'agenda:%' AND created LIKE ?",
+                (today_prefix + '%',),
+            ).fetchone()[0]
+            if has_pitches_table else 0
+        )
+        has_opps_table = bool(db.execute("SELECT 1 FROM sqlite_master WHERE name='opportunities'").fetchone())
+
+        for ev in candidates:
+            if posts_today >= max_posts_per_day and pitches_today >= max_pitches_per_day:
+                break
+            text_blob = f"{ev['title']} {ev['body'][:600]}"
+            route_info = route_topic_to_specialist(text_blob, db=db)
+
+            # A) Specialist agenda-driven social post draft -> Bugün & Phone approvals
+            post_marker = f"agenda_event:{ev['event_key']}"
+            if posts_today < max_posts_per_day and not db.execute(
+                'SELECT 1 FROM character_posts WHERE source_evidence LIKE ?', (post_marker + '%',)
+            ).fetchone():
+                det_sens, _ = autonomy_policy.detect_sensitivity(text_blob)
+                tier = 'strong' if det_sens != 'normal' else 'standard'
+                topic_for_post = f"{ev['title']} ({ev['body'][:160]})" if ev['body'] else ev['title']
+                res = generate_post(db, {
+                    'topic': topic_for_post[:390],
+                    'title': ev['title'][:108],
+                    'platform': default_plat,
+                    'source_kind': 'gundem_otomatik',
+                    'sensitivity': det_sens,
+                    'source_evidence': f"{post_marker} · {ev['url']}"[:495],
+                }, model_call=_pick_call(tier), root=root)
+                if res.get('posts'):
+                    posts_today += 1
+                    result['posts_created'] += len(res['posts'])
+                    result['posts'].extend(res['posts'])
+
+            # B) Independent specialist research / study proposal -> trend_project_pitches -> Bugün & Phone approvals
+            if has_pitches_table and pitches_today < max_pitches_per_day:
+                target_work = _pick_work_for_domain(db, route_info['room'])
+                if target_work:
+                    sig_key = 'agenda:' + hashlib.sha256((ev['event_key'] + '|' + ev['url']).encode()).hexdigest()[:24]
+                    if not db.execute(
+                        'SELECT 1 FROM trend_project_pitches WHERE work=? AND signal_key=?',
+                        (target_work['id'], sig_key),
+                    ).fetchone():
+                        pitch = _compose_research_pitch(
+                            ev['title'], ev['body'], ev['url'], route_info,
+                            model_call=_pick_call('standard'),
+                        )
+                        pid = studio.identifier()
+                        now_iso = studio.stamp()
+                        valid_room = route_info['room'] if route_info['room'] in studio.ROOMS else 'analysis'
+                        db.execute(
+                            'INSERT INTO trend_project_pitches VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                            (
+                                pid, target_work['id'], valid_room, route_info['agent'], sig_key,
+                                pitch['title'], route_info['domain'],
+                                json.dumps([ev['url']], ensure_ascii=False),
+                                pitch['source_says'], pitch['commentary'],
+                                json.dumps([
+                                    f"{route_info['agent']} uzmanlığında gerçek gündem kaynağına dayanır.",
+                                    'Onaylarsan doğrudan ilgili odada çalışma zinciri başlatılır.',
+                                ], ensure_ascii=False),
+                                json.dumps([
+                                    'Dış yayın veya harcama olmadan yalnız iç araştırma/taslak üretir.',
+                                ], ensure_ascii=False),
+                                0, pitch['option_a'], pitch['option_b'], 'A',
+                                'pending', '', '', now_iso, '',
+                            ),
+                        )
+                        pitches_today += 1
+                        result['pitches_created'] += 1
+                        result['pitches'].append(dict(db.execute('SELECT * FROM trend_project_pitches WHERE id=?', (pid,)).fetchone()))
+
+            # C) Auto-capture competitions / festivals / grants into Opportunities (zero manual copy-paste!)
+            if has_opps_table and route_info['domain'] == 'firsat_yarisma' and ev['url'].startswith('https://'):
+                if not db.execute('SELECT 1 FROM opportunities WHERE url=?', (ev['url'],)).fetchone():
+                    try:
+                        import opportunities as opp_mod
+                        w_opt = _pick_work_for_domain(db, 'analysis')
+                        opp_mod.change(db, {
+                            'action': 'save',
+                            'title': ev['title'][:155],
+                            'url': ev['url'][:1950],
+                            'checked': today_prefix,
+                            'source_date': ev['published'] if len(ev['published']) == 10 else today_prefix,
+                            'due': '',
+                            'note': (ev['body'][:1400] or ev['title']) + ' [Otomatik gündem taramasından yakalandı.]',
+                            'work': w_opt['id'] if w_opt else '',
+                            'room': 'analysis',
+                            'reason': 'Fırsat Takipçisi gündem akışında yarışma/çağrı/ödül sinyali yakaladı.',
+                            'proposed': 'Şartname, son tarih ve AI/telif koşullarını inceleyip uygun eser için başvuru brifi aç.',
+                            'signal_scope': 'Otomatik RSS gündem taraması · ikincil kaynak teyidi gerekir.',
+                            'priority': 'incelemeye_deger',
+                            'eligibility_unknowns': 'Son başvuru tarihi, katılım ücreti, AI ve telif şartları orijinal kaynaktan teyit edilmeli.',
+                        })
+                        result['opportunities_created'] += 1
+                    except Exception:
+                        pass
+    return result
+
+
 def overview(db):
     posts = [dict(r) for r in db.execute('SELECT * FROM character_posts ORDER BY created DESC LIMIT 60')]
     for p in posts:
@@ -826,6 +1283,10 @@ def overview(db):
     special_days = [dict(r) for r in db.execute(
         'SELECT * FROM character_special_days WHERE enabled=1 ORDER BY month_day'
     )]
+    pending_pitches = []
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='trend_project_pitches'").fetchone():
+        import source_research
+        pending_pitches = source_research.list_all_pending_pitches(db, limit=25)
     return {
         'posts': posts,
         'pending_count': sum(1 for p in posts if p['state'] == 'pending_approval'),
@@ -833,4 +1294,6 @@ def overview(db):
         'special_days': special_days,
         'upcoming_days': upcoming_special_days(db, days_ahead=30),
         'specialist_suggestions': suggestions,
+        'agenda_feeds': list_agenda_feeds(db),
+        'pending_pitches': pending_pitches,
     }

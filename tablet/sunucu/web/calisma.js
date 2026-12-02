@@ -993,7 +993,7 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   if (!isPhone) {
     const roomChatActions = element('div', '', 'meczup-action-bar');
     const directModel = studioSelect([
-      ['auto', 'Model: Otomatik (Rues · 0 token)'],
+      ['auto', 'Model: Otomatik (0 token)'],
       ['pro', 'Model: Gemini Pro (En güçlü)'],
       ['flash', 'Model: Gemini Flash (Dengeli)'],
       ['lite', 'Model: Gemini Flash-Lite (En düşük token)']
@@ -1874,6 +1874,8 @@ async function openTodayItem(item) {
   if (item.kind === 'character_post' && typeof openTodayCharacterPost === 'function') return openTodayCharacterPost(item.id);
   if (item.kind === 'comment' && typeof openTodayComment === 'function') return openTodayComment(item.id);
   if (item.kind === 'specialist_suggestion' && typeof openTodaySpecialistSuggestion === 'function') return openTodaySpecialistSuggestion(item.id);
+  if (item.kind === 'research_pitch' && typeof openTodayResearchPitch === 'function') return openTodayResearchPitch(item.id);
+  if (item.kind === 'skill_growth' && typeof openTodaySkillGrowth === 'function') return openTodaySkillGrowth(item.id);
   if (item.kind === 'hierarchy' && typeof showPersonalStudio === 'function') return showPersonalStudio(item.work || '');
   if (item.kind === 'agent') {
     const task = await api(queryPath('/api/ajan-gorevi', {id:item.id}));
@@ -1931,7 +1933,8 @@ function renderToday(data) {
       const kind = {
         team:'Ekip', agent:'Ajan', publication:'Yayın', production:'Üretim',
         hierarchy:'Meczup Paketi', character_post:'Otomatik Paylaşım',
-        comment:'Yorum Yanıtı', specialist_suggestion:'Uzman Önerisi'
+        comment:'Yorum Yanıtı', specialist_suggestion:'Uzman Önerisi',
+        research_pitch:'Bağımsız Araştırma Önerisi', skill_growth:'Beceri Gelişimi'
       }[item.kind] || item.kind;
       const detail = item.kind === 'team' ? roomNames[item.detail] || item.detail : item.detail;
       const due = item.due && (item.kind === 'team'

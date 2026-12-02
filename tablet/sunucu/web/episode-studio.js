@@ -602,7 +602,7 @@ function episodePromotionProductionPane(work,container,options){
 }
 
 function orchestraPane(work,container){
- container.append(element('p','Rues orkestra kuralı: işe göre ucuz/orta/güçlü model seçimi, ücretsiz sınırlarda %99 sert freni, bağımsız JSON denetçi ve tek tık devir özeti (DEVIR).'));
+ container.append(element('p','Orkestra kuralı: işe göre ucuz/orta/güçlü model seçimi, ücretsiz sınırlarda %99 sert freni, bağımsız JSON denetçi ve tek tık devir özeti (DEVIR).'));
  const area=element('div');container.append(area);
  const load=async(openKey='')=>{
   const open=new Set([...area.querySelectorAll('details[data-ork][open]')].map(n=>n.dataset.ork));
@@ -681,7 +681,7 @@ function growthStateTr(st){
 }
 
 function cinecodePane(work,localFiles,container){
- container.append(element('p','Boyalı kare + Cinecode 2.5D motoru: sıfır video kredisiyle mevcut karelerinizi ve Flow kliplerinizi şarkı vuruşuna ve ses zarfına (amber ışık nefesi) kilitli hareketli sahneye çevirir. Tam üretim öncesi 2 kare onayı, 6 kare ön kontrol kolajı ve 6 soruluk bağımsız görsel jüri bulunur.'));
+ container.append(element('p','Boyalı kare + 2.5D Sahne motoru: sıfır video kredisiyle mevcut karelerinizi ve Flow kliplerinizi şarkı vuruşuna ve ses zarfına (amber ışık nefesi) kilitli hareketli sahneye çevirir. Tam üretim öncesi 2 kare onayı, 6 kare ön kontrol kolajı ve 6 soruluk bağımsız görsel jüri bulunur.'));
  const area=element('div');container.append(area);
  const load=async(openBoardId='')=>{
   const open=new Set([...area.querySelectorAll('details[data-board][open]')].map(n=>n.dataset.board));
@@ -766,10 +766,10 @@ function cinecodePane(work,localFiles,container){
     }
    }
    if(board.rendered_webm_asset){
-    actionRow.append(studioButton('Üretilen Sesli WebM Videoyu İndir',()=>downloadWorkAsset(board.rendered_webm_asset,'cinecode-sahne.webm')));
+    actionRow.append(studioButton('Üretilen Sesli WebM Videoyu İndir',()=>downloadWorkAsset(board.rendered_webm_asset,'25d-sahne.webm')));
    }
    if(board.rendered_mp4_asset){
-    actionRow.append(studioButton('Üretilen MP4 dosyasını indir',()=>downloadWorkAsset(board.rendered_mp4_asset,'cinecode-kurgu.mp4')));
+    actionRow.append(studioButton('Üretilen MP4 dosyasını indir',()=>downloadWorkAsset(board.rendered_mp4_asset,'25d-kurgu.mp4')));
    }
    card.append(actionRow,liveStudioHost);
    if(board.preview_html_asset){
@@ -783,7 +783,7 @@ function cinecodePane(work,localFiles,container){
       frame.style.cssText='width:100%;height:340px;border:1px solid #2b354d;border-radius:8px;background:#05070d';
       stageHost.append(frame,studioButton('Önizlemeyi kapat',()=>stageHost.replaceChildren()));
      }),
-     studioButton('2.5D HTML önizlemeyi indir',()=>downloadWorkAsset(board.preview_html_asset,'cinecode-onizleme.html')),
+     studioButton('2.5D HTML önizlemeyi indir',()=>downloadWorkAsset(board.preview_html_asset,'25d-onizleme.html')),
      stageHost
     );
    }

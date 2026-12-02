@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "project": "Meczup Atölye",
-  "updated_at": "2026-12-01",
+  "updated_at": "2026-12-02",
   "stable_branch": "main",
   "entry_point": "docs/00_BASLA.md",
   "current": {
@@ -20,8 +20,8 @@
       "stored_in_repository": false
     },
     "tests": {
-      "python": "PASS 648/648 across 81 modules on 0.85-test.1 (external providers mocked; incl. Rues 99% period reset, JSON reviewer ONAY/DUZELT, live catalog, bounded Advisor, K4 budget/full-text privacy enforcement, Kurgu 9:16 Reels MP4/SVG + safe publication mode, 1-call 6 Şubat batch & lean Meczup chat)",
-      "browser": "PASS 23/23 real Google Chrome 158 Playwright scenarios on 0.85-test.1 (including living_automation_085_browser.cjs: zero extra dock/settings buttons, live catalog tier hints, Bugün 6 Şubat + Kurgu 9:16 card approval, direct room model selector)",
+      "python": "PASS 653/653 across 82 modules on 0.85-test.1 (external providers mocked; incl. 0-token routing 99% period reset, JSON reviewer ONAY/DUZELT, live catalog, bounded Advisor, K4 budget/full-text privacy enforcement, Kurgu 9:16 Reels MP4/SVG + safe publication mode, 6 RSS agenda feeds, independent specialist research pitches -> room chain launch, opportunity capture, accepted custom specialist activation, AI post revision, auto skill growth after 2 revisions, queued approved reply flush, YouTube multi-account/.webm, zero external inspiration names)",
+      "browser": "PASS 23/23 real Chromium/Chrome Playwright scenarios on 0.85-test.1 (including living_automation_085_browser.cjs: live top status bar oda/ajan/iş/onay, zero extra dock/settings buttons, live catalog tier hints, Bugün & Phone independent research pitch approval -> room launch, Diyanet 2026-2027 religious/official/social calendar + RSS agenda feeds, clean model selector, zero external inspiration names)",
       "android_release": "PASS javac 17 (Android 35 SDK + AndroidX + Chaquopy); official unsigned APK built via GitHub Actions android-unsigned.yml",
       "physical_and_creative": "awaiting_single_batch_matepad_and_phone_acceptance_on_085_test_1",
       "source_validation": "PASS scripts/check_project_memory.py + scripts/check_personal_coverage.py + node --check + py_compile",

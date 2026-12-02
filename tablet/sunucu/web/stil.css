@@ -1678,7 +1678,7 @@ body:not(.phone) .chat-frame.is-docked .chat-composer > textarea {
   }
 }
 
-/* GEL-024 Design System 2.0: Living Atelier, MatePad 1280x800 ergonomics, chat bubbles & Cinecode 2.5D Live Studio */
+/* GEL-024 Design System 2.0: Living Atelier, MatePad 1280x800 ergonomics, chat bubbles & 2.5D Live Studio */
 .top-status-bar {
   display: inline-flex;
   align-items: center;
@@ -1709,7 +1709,7 @@ body:not(.phone) .chat-frame.is-docked .chat-composer > textarea {
   color: #f4dec0;
   border: 1px solid rgba(237, 196, 134, .36);
   background: linear-gradient(180deg, rgba(44, 35, 22, .78), rgba(24, 21, 18, .92));
-  max-width: min(22rem, 52vw);
+  max-width: min(38rem, 68vw);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1854,7 +1854,7 @@ body:not(.phone) .chat-frame.is-docked .studio-transcript.chat-transcript {
   min-height: 54px;
 }
 
-/* Cinecode 2.5D Live Studio & 6-Frame Contact Sheet */
+/* 2.5D Live Studio & 6-Frame Contact Sheet */
 .cinecode-live-studio {
   margin: .6rem 0;
   border-color: rgba(237, 196, 134, .44);

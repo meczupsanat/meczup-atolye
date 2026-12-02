@@ -754,7 +754,7 @@ def local_specialist_synthesis(work_title, stage, goal_text, assets, dna, previo
 
 
 def _resolve_stage_model(model_resolver, room, agent, text, *, explicit_model='', default_gemini_model='', route=''):
-    """Select the stage model with 0 extra LLM tokens via Rues resolver or default fallback."""
+    """Select the stage model with 0 extra LLM tokens via deterministic resolver or default fallback."""
     if callable(model_resolver):
         picked = model_resolver(room, agent, text, explicit_model=explicit_model, route=route)
         if isinstance(picked, dict) and picked.get('model'):
@@ -762,7 +762,7 @@ def _resolve_stage_model(model_resolver, room, agent, text, *, explicit_model=''
                 'provider': picked.get('provider') or 'gemini',
                 'model': picked.get('model') or '',
                 'tier': picked.get('tier') or 'standard',
-                'reason': picked.get('reason') or 'Rues · 0 token otomatik seçim.',
+                'reason': picked.get('reason') or '0 token otomatik model seçimi.',
                 'tokens_for_routing': 0,
             }
     return {
@@ -978,7 +978,7 @@ def launch_chain(database, root, data, *, api_key='', default_gemini_model='', m
         if route == 'meczup':
             _log_event(db, run_id, work_id, 'Sen', 'Meczup', 'owner_to_meczup', 'dispatch', goal_text[:500])
             _log_event(db, run_id, work_id, 'Meczup', room_files.ROOM_NAMES[s0['room']], 'meczup_to_room', 'dispatch',
-                       f"{s0['title']} · Model (Rues · 0 token): {s0.get('model') or 'yerel'} — {s0.get('model_reason', '')}")
+                       f"{s0['title']} · Model (0 token): {s0.get('model') or 'yerel'} — {s0.get('model_reason', '')}")
         elif route == 'room':
             _log_event(db, run_id, work_id, 'Sen', room_files.ROOM_NAMES[s0['room']], 'owner_to_room', 'dispatch',
                        f"{goal_text[:400]} · Model: {s0.get('model') or 'yerel'}")
@@ -1058,7 +1058,7 @@ def auto_supervise_stage(db, root, run_row, position, job_row, delivery_version,
         _log_event(db, run_id, work_id, reviewer_name, r_label, 'room_to_meczup', 'dna_review_blocker',
                    f"Bağımsız denetim (DUZELT): {' | '.join(dna_check['warnings'][:3])}")
 
-    # Real tool bridges: wire Kurgu -> Cinecode 2.5D spec and Music -> Suno MCP brief automatically
+    # Real tool bridges: wire Kurgu -> 2.5D scene spec and Music -> Suno MCP brief automatically
     tool_bridge_notes = []
     if room == 'Müzisyen':
         try:
@@ -1084,7 +1084,7 @@ def auto_supervise_stage(db, root, run_row, position, job_row, delivery_version,
                     'audio_asset': wavs[0] if wavs else '',
                     'image_assets': images[:6],
                 })
-                tool_bridge_notes.append(f'Cinecode 2.5D Sahne Stüdyosu ({len(images[:6])} boyalı kare) otomatik hazırlandı.')
+                tool_bridge_notes.append(f'2.5D Sahne Stüdyosu ({len(images[:6])} boyalı kare) otomatik hazırlandı.')
         except Exception:
             pass
 
@@ -1288,7 +1288,7 @@ def escalate_to_meczup(database, root, data, *, api_key='', default_gemini_model
         _log_event(db, run_id, work_id, chain['entry_target'], 'Meczup', 'room_to_meczup', 'k1_escalation',
                    f"İş {room_files.ROOM_NAMES[next_room]} odasına geçtiği için Meczup otomatik devraldı (K1).")
         _log_event(db, run_id, work_id, 'Meczup', room_files.ROOM_NAMES[next_room], 'meczup_to_room', 'inter_dispatch',
-                   f"{reason[:320]} · Model (Rues · 0 token): {new_stage.get('model') or 'yerel'}")
+                   f"{reason[:320]} · Model (0 token): {new_stage.get('model') or 'yerel'}")
         room_files.stage_for_agent(db, root, work_id, next_room, next_agent)
 
     if wake_event is not None:
@@ -1441,7 +1441,7 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
             if explicit_model.lower() in ('auto', 'otomatik'):
                 explicit_model = ''
 
-            # Rues bounded Advisor bridge: consult only after 2 unresolved revision rounds (max 2/job, 6/session, <=120 words)
+            # Bounded Advisor bridge: consult only after 2 unresolved revision rounds (max 2/job, 6/session, <=120 words)
             advisor_result = None
             effective_note = note
             if new_round >= 3 and all_steps:
@@ -1492,12 +1492,30 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
                     if j_cur:
                         db.execute("UPDATE company_jobs SET state='Düzeltme istendi' WHERE id=?", (st_row['job'],))
                         job_chain.revise_dispatch(db, st_row['job'], room=j_cur['room'], agent=j_cur['agent'], note=effective_note)
-                        learning_loop.record(
+                        lesson_rec = learning_loop.record(
                             db, work=work_id, room=j_cur['room'], agent=j_cur['agent'],
                             subject=f"{st_row['job']}:rev{new_round}", kind='human_feedback',
                             note=f"Kullanıcı düzeltme talebi: {note[:400]}",
                             evidence=f"revision:{run_id}:r{new_round}",
                         )
+                        # Automatic skill-growth proposal when an agent receives 2+ revision lessons (strictly awaits owner approval!)
+                        fb_count = db.execute(
+                            "SELECT COUNT(*) FROM work_lessons WHERE work=? AND room=? AND agent=? AND kind='human_feedback'",
+                            (work_id, j_cur['room'], j_cur['agent']),
+                        ).fetchone()[0]
+                        if fb_count >= 2 and lesson_rec:
+                            try:
+                                learning_loop.extract_skill_candidate(db, {
+                                    'work': work_id, 'room': j_cur['room'], 'agent': j_cur['agent'],
+                                    'lesson': lesson_rec['id'],
+                                    'skill_id': f"ozel-{j_cur['room'].lower()[:12]}-geribildirim",
+                                    'skill_name': f"{j_cur['agent']} · Kullanıcı Düzeltme Kuralı",
+                                    'description': f"{j_cur['agent']} için {fb_count} düzeltme notundan derlenen kalıcı çalışma kuralı.",
+                                    'improvement': f"Kullanıcı düzeltmelerinden çıkarılan öncelikli yönlendirme: {note[:600]}",
+                                    'rationale': f"{fb_count}. kez düzeltme alındı; onaylarsan kalıcı ajan becerisine eklenir.",
+                                })
+                            except Exception:
+                                pass
                         room_files.sync_agent_methods(db, root, work_id, j_cur['room'], j_cur['agent'])
                 db.execute("UPDATE autonomous_goal_steps SET status=? WHERE goal=? AND position=?",
                            ('assigned' if st_row.get('job') else 'pending', run['goal'], pos))
@@ -1743,7 +1761,7 @@ def capabilities_matrix(db, data_dir, *, gemini_connected=False, youtube_account
         {'id': 'gemini', 'group': 'Yapay Zekâ', 'title': 'Canlı Gemini Düşünme & %99 Ücretsiz Fren',
          'status': 'ready' if gemini_connected else 'needs_key',
          'detail': ('Bağlı' + (' · Bu cihazda kalıcı' if gemini_remembered else ' · Oturumluk')) if gemini_connected else 'Bağlantılar ekranından ücretsiz Gemini API anahtarı girildiğinde tüm odalar canlı düşünür.'},
-        {'id': 'cinecode_25d', 'group': 'Medya (Tablet)', 'title': 'Cinecode 2.5D + WAV Ses Zarfı + Flow Klip + Sesli WebM Video',
+        {'id': 'cinecode_25d', 'group': 'Medya (Tablet)', 'title': '2.5D Sahne + WAV Ses Zarfı + Flow Klip + Sesli WebM Video',
          'status': 'ready',
          'detail': 'FFmpeg gerekmeden MatePad WebView içinde sesli, altyazılı ve Flow klipli .webm video üretir.'},
         {'id': 'docx_audio', 'group': 'Sanat Hatları', 'title': 'Mühürlü Kitap DOCX, WAV Analizi ve İz ve Gölge 3 Konuşmacı Kurgu',

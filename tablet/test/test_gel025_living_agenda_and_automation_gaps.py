@@ -1,0 +1,292 @@
+"""GEL-025 Living Agenda, Independent Specialist Research, Automation Gap Fixes & Zero External Brand Tests."""
+from datetime import datetime, timezone
+from pathlib import Path
+import re
+import unittest
+from unittest.mock import patch
+
+import test_workflow_operations as fixtures
+import atolye
+import atelier_hierarchy
+import character_engine
+import community_sync
+import learning_loop
+import personal_runtime
+import social_accounts
+import source_research
+
+
+SAMPLE_AGENDA_RSS = b"""<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel>
+  <title>Meczup Gundem Test</title>
+  <item>
+    <guid>music-2026-1</guid>
+    <title>Bagimsiz akustik muzik ve beste sahnesinde yeni dalga</title>
+    <link>https://example.org/muzik-yeni-dalga</link>
+    <description>Akustik gitar ve sade vokal besteleri dinleyicilerde buyuk ilgi goruyor.</description>
+    <pubDate>Wed, 02 Dec 2026 09:00:00 GMT</pubDate>
+  </item>
+  <item>
+    <guid>contest-2026-2</guid>
+    <title>2027 Ulusal Siir ve Beste Yarisma Cagrisi Acildi</title>
+    <link>https://example.org/siir-beste-yarisma-2027</link>
+    <description>Bagimsiz sanatcilar icin odul ve festival basvuru cagrisi yayimlandi.</description>
+    <pubDate>Wed, 02 Dec 2026 10:00:00 GMT</pubDate>
+  </item>
+</channel></rss>"""
+
+
+class Gel025LivingAgendaAndAutomationGapsTest(unittest.TestCase):
+    def setUp(self):
+        self.fx = fixtures.WorkflowOperationsTest('test_concurrent_retries_claim_only_one_execution')
+        self.fx.setUp()
+        self.addCleanup(self.fx.doCleanups)
+
+    def test_1_agenda_feeds_autonomous_posts_research_pitches_and_opportunity_capture(self):
+        # Built-in toggleable agenda feeds exist on init and custom feeds can be saved/toggled/deleted
+        ov = self.fx.api('/api/karakter-akisi')
+        self.assertGreaterEqual(len(ov.get('agenda_feeds') or []), 5)
+
+        saved = self.fx.api('/api/karakter-akisi', {
+            'action': 'agenda_feed_save',
+            'name': 'Test Kültür Akışı',
+            'url': 'https://example.org/test-kultur.xml',
+            'domain': 'muzik',
+            'enabled': True,
+        })['feed']
+        self.assertTrue(saved['enabled'])
+        toggled = self.fx.api('/api/karakter-akisi', {
+            'action': 'agenda_feed_save', 'id': saved['id'], 'enabled': False,
+        })['feed']
+        self.assertFalse(toggled['enabled'])
+        self.fx.api('/api/karakter-akisi', {'action': 'agenda_feed_delete', 'id': saved['id']})
+
+        # Disable all default feeds except one so mocked scan is deterministic and fast
+        with atolye.database() as db:
+            db.execute("UPDATE character_agenda_feeds SET enabled=0")
+            db.execute("UPDATE character_agenda_feeds SET enabled=1 WHERE id='agenda-muzik'")
+
+        scan_res = character_engine.scan_agenda_feeds(
+            atolye.database,
+            force=True,
+            fetcher=lambda _url: SAMPLE_AGENDA_RSS,
+            now=datetime(2026, 12, 2, 10, 0, tzinfo=timezone.utc),
+        )
+        self.assertEqual(scan_res['scanned'], 1)
+        self.assertEqual(scan_res['events'], 2)
+
+        ai_calls = []
+        synth = character_engine.agenda_research_cycle(
+            atolye.database,
+            model_call_by_tier=lambda tier, prompt: (ai_calls.append(tier) or '{"title":"Akustik Gece Etüdü","commentary":"Sade akustik dalgadan esinle 1 dakikalık etüt önerisi.","option_a":"Müzisyen odasında akustik eskiz başlat","option_b":"Arşivle"}'),
+            now=datetime(2026, 12, 2, 10, 5, tzinfo=timezone.utc),
+            root=atolye.asset_root(),
+        )
+        self.assertEqual(synth['posts_created'], 2)
+        self.assertEqual(synth['pitches_created'], 2)
+        self.assertGreaterEqual(len(ai_calls), 2)
+
+        # Verify 2nd run is a strict 0-token idempotent no-op!
+        before_calls = len(ai_calls)
+        synth2 = character_engine.agenda_research_cycle(
+            atolye.database,
+            model_call_by_tier=lambda tier, prompt: (ai_calls.append(tier) or 'should not run'),
+            now=datetime(2026, 12, 2, 11, 0, tzinfo=timezone.utc),
+            root=atolye.asset_root(),
+        )
+        self.assertEqual(synth2['posts_created'], 0)
+        self.assertEqual(synth2['pitches_created'], 0)
+        self.assertEqual(len(ai_calls), before_calls)
+
+        # Verify research pitches surface in Bugün, Phone Summary, and /api/atolye live counts!
+        bugun = self.fx.api('/api/bugun')
+        pitch_items = [i for i in bugun['items'] if i['kind'] == 'research_pitch']
+        self.assertEqual(len(pitch_items), 2)
+        self.assertTrue(all(i['lane'] == 'approval' for i in pitch_items))
+
+        phone = self.fx.api('/api/telefon-ozet')
+        self.assertEqual(len(phone['research_pitches']), 2)
+        self.assertGreaterEqual(phone['status']['pending_total'], 4)
+
+        status = self.fx.api('/api/atolye')
+        self.assertEqual(status['pendingResearchPitches'], 2)
+
+        # Verify competition headline auto-captured into opportunities when domain is firsat_yarisma
+        with atolye.database() as db:
+            db.execute("DELETE FROM source_events")
+            db.execute("DELETE FROM character_posts")
+            db.execute("DELETE FROM trend_project_pitches")
+        contest_rss = b"""<rss><channel><item>
+          <guid>grant-99</guid>
+          <title>2027 Bagimsiz Sanat Festivali ve Odul Cagrisi</title>
+          <link>https://example.org/festival-odul-cagrisi-2027</link>
+          <description>Yeni basvuru fonu ve yarisma cagrisi duyuruldu.</description>
+        </item></channel></rss>"""
+        character_engine.scan_agenda_feeds(
+            atolye.database, force=True, fetcher=lambda _u: contest_rss,
+            now=datetime(2026, 12, 3, 10, 0, tzinfo=timezone.utc),
+        )
+        opp_res = character_engine.agenda_research_cycle(
+            atolye.database, now=datetime(2026, 12, 3, 10, 5, tzinfo=timezone.utc),
+        )
+        self.assertEqual(opp_res['opportunities_created'], 1)
+        opps = self.fx.api('/api/firsatlar')['items']
+        self.assertTrue(any(o['url'] == 'https://example.org/festival-odul-cagrisi-2027' for o in opps))
+
+        # Approving the research pitch from Phone auto-launches a real room chain!
+        pitch_id = opp_res['pitches'][0]['id']
+        dec = self.fx.api('/api/telefon-karar', {
+            'kind': 'research_pitch', 'id': pitch_id, 'decision': 'approved', 'launch_chain': True,
+        })
+        self.assertEqual(dec['state'], 'approved')
+        self.assertTrue(dec.get('launched_chain', {}).get('id'))
+        self.assertTrue(dec.get('job'))
+
+    def test_2_accepted_custom_specialist_activates_and_ai_post_revision_rewrites(self):
+        # 3 topics in uncovered AI/tech domain trigger proposal
+        for idx in range(3):
+            res = self.fx.api('/api/karakter-akisi', {
+                'action': 'generate',
+                'topic': f'Yeni yapay zekâ yazılım modeli deneyi {idx}',
+                'platform': 'x',
+            })
+        sug = res['specialist_suggestion']
+        self.assertIsNotNone(sug)
+        self.assertEqual(sug['domain'], 'yapay_zeka_teknoloji')
+
+        # Approve the new specialist
+        self.fx.api('/api/karakter-akisi', {
+            'action': 'specialist_decision', 'id': sug['id'], 'decision': 'approved',
+        })
+        # Next topic in that domain MUST route directly to the approved specialist (NOT core triad!)
+        post_after = self.fx.api('/api/karakter-akisi', {
+            'action': 'generate',
+            'topic': 'Yerel yapay zekâ yazılım otomasyonu güncellemesi',
+            'platform': 'instagram',
+        })['post']
+        self.assertEqual(post_after['agent'], 'Teknoloji ve Yapay Zekâ Uzmanı')
+        self.assertEqual(post_after['used_core_triad'], 0)
+
+        # AI-backed revision rewrites body cleanly AND regenerates the 9:16 Kurgu card
+        old_media = post_after['media_asset_id']
+        with atolye.database() as db:
+            revised = character_engine.decide_post(
+                db,
+                {'id': post_after['id'], 'decision': 'revise', 'note': 'Daha sade ve şiirsel bir dille kısalt'},
+                model_call=lambda _p: 'Teknoloji hızlanırken insan sesi sade kalmalı.',
+                root=atolye.asset_root(),
+            )
+        self.assertEqual(revised['body'], 'Teknoloji hızlanırken insan sesi sade kalmalı.')
+        self.assertNotEqual(revised['media_asset_id'], old_media)
+
+    def test_3_auto_skill_growth_after_two_revisions_surfaces_in_bugun_and_phone(self):
+        launched = self.fx.api('/api/hiyerarsi-islem', {
+            'action': 'launch', 'work': self.fx.work, 'route': 'room', 'room': 'Redaktör',
+            'title': 'Dize Sadelestirme', 'instruction': 'Kısa şiirsel not hazırla.',
+            'request_id': 'req-skill-growth-auto',
+        })
+        for _ in range(8):
+            st = personal_runtime.cycle(atolye.database, atolye.asset_root(), worker='sg-1')
+            if isinstance(st, dict) and st.get('kind') in ('idle', 'awaiting_owner_approval'):
+                break
+        # Revision 1
+        self.fx.api('/api/hiyerarsi-islem', {
+            'action': 'decide', 'work': self.fx.work, 'chain': launched['id'],
+            'decision': 'revise', 'feedback': 'Giriş cümlesi daha sakin olsun.', 'request_id': 'req-sg-r1',
+        })
+        for _ in range(8):
+            st = personal_runtime.cycle(atolye.database, atolye.asset_root(), worker='sg-2')
+            if isinstance(st, dict) and st.get('kind') in ('idle', 'awaiting_owner_approval'):
+                break
+        # Revision 2 -> automatically proposes a pending skill_growth_candidate (awaits explicit owner approval!)
+        self.fx.api('/api/hiyerarsi-islem', {
+            'action': 'decide', 'work': self.fx.work, 'chain': launched['id'],
+            'decision': 'revise', 'feedback': 'Slogan kullanma, yalnız yalın Türkçe yaz.', 'request_id': 'req-sg-r2',
+        })
+        bugun = self.fx.api('/api/bugun')
+        sg_items = [i for i in bugun['items'] if i['kind'] == 'skill_growth']
+        self.assertGreaterEqual(len(sg_items), 1)
+        phone = self.fx.api('/api/telefon-ozet')
+        self.assertGreaterEqual(len(phone['skill_growth_candidates']), 1)
+
+        # Owner approves skill growth from Phone -> becomes versioned skill proposal
+        approved = self.fx.api('/api/telefon-karar', {
+            'kind': 'skill_growth', 'id': sg_items[0]['id'], 'decision': 'approved',
+        })
+        self.assertEqual(approved['state'], 'approved')
+        self.assertTrue(approved['proposal_id'])
+
+    def test_4_community_sync_flushes_queued_approved_replies_and_youtube_multiaccount_webm(self):
+        # 4A. Queued approved comment reply gets flushed automatically by sync_cycle()
+        with atolye.database() as db:
+            social_accounts.save_account(
+                db, atolye.DB.parent, provider='x', account_id='x-flush-1',
+                label='Meczup X', access_token='tok-flush-x', remember=True,
+            )
+            res = community_sync.ingest_comments(
+                db, atolye.DB.parent, platform='X', account_id='x-flush-1',
+                items=[{'remote_comment_id': 'tw-900', 'author': 'dinleyici', 'body': 'Eline sağlık harika olmuş!'}],
+                send_live=False,
+            )
+            self.assertEqual(res['added'][0]['state'], 'meczup_approved')
+            self.assertEqual(res['added'][0]['remote_reply_id'], '')
+
+        sent_calls = []
+        def fake_http(url, token, method='GET', body=None, form=False):
+            if method == 'POST' and '/tweets' in url:
+                sent_calls.append((url, token, body))
+                return {'data': {'id': 'reply-901'}}
+            return {'data': []}
+
+        cyc = community_sync.sync_cycle(atolye.database, atolye.DB.parent, http_call=fake_http, send_live=True)
+        self.assertEqual(cyc['flushed_approved'], 1)
+        self.assertEqual(len(sent_calls), 1)
+        with atolye.database() as db:
+            row = db.execute("SELECT state, remote_reply_id FROM live_comments WHERE remote_comment_id='tw-900'").fetchone()
+            self.assertEqual(row['state'], 'replied')
+            self.assertEqual(row['remote_reply_id'], 'reply-901')
+
+        # 4B. send_youtube_publication supports multi-account social_accounts token AND .webm assets
+        with atolye.database() as db:
+            social_accounts.save_account(
+                db, atolye.DB.parent, provider='youtube', account_id='UC1234567890123456789012',
+                label='Meczup Müzik Kanalı', room='Müzisyen', access_token='yt-multi-tok', remember=True,
+            )
+        webm_id = self.fx.asset('25d-sahne.webm', b'\x1a\x45\xdf\xa3' + b'\x00' * 128)
+        entry = {
+            'id': 'p' * 32, 'account': 'UC1234567890123456789012', 'asset': webm_id,
+            'work': self.fx.work, 'title': 'Meczup 2.5D Sahne', 'body': 'Açıklama',
+            'for_children': 0, 'synthetic': 1, 'mode': 'youtube_private',
+        }
+        captured = {}
+        def fake_upload(acc_id, path, size, title, fc, syn, **kwargs):
+            captured.update({'acc_id': acc_id, 'name': path.name, 'token_override': kwargs.get('token_override')})
+            return {'url': 'https://studio.youtube.com/video/AbCdEfGhIjK/edit'}
+
+        with patch.object(atolye.YOUTUBE, 'account', return_value=None), \
+             patch.object(atolye.YOUTUBE, 'upload', side_effect=fake_upload):
+            st, url = atolye.send_youtube_publication(entry)
+        self.assertEqual(st, 'Özel video yüklendi')
+        self.assertEqual(captured['token_override'], 'yt-multi-tok')
+
+    def test_5_zero_external_inspiration_names_in_user_visible_ui_and_model_reasons(self):
+        banned = re.compile(r'\b(rues|hermes|yumurta|gstack|paperclip|openclaw|otopilot)\b', re.IGNORECASE)
+        web_dir = Path(atolye.__file__).resolve().parent / 'web'
+        for p in list(web_dir.glob('*.js')) + list(web_dir.glob('*.html')) + list(web_dir.glob('*.css')):
+            text = p.read_text(encoding='utf-8')
+            self.assertIsNone(banned.search(text), f'External name found in {p.name}')
+            # Also verify no user-facing "Cinecode" brand text remains in web UI (excluding internal camelCase JS identifiers)
+            self.assertIsNone(re.search(r'(?<![A-Za-z_])Cinecode\b', text), f'User-visible Cinecode brand found in {p.name}')
+
+        for room, agent, txt in (
+            ('Meczup', 'Meczup', 'Eşik planla'),
+            ('social', 'Sosyal Medya Koordinatörü', 'Haftalık not'),
+            ('ledger', 'Muhasebeci', 'Özet çıkar'),
+        ):
+            picked = atolye.choose_zero_token_stage_model(room, agent, txt)
+            self.assertIsNone(banned.search(picked['reason']), f'External name in reason: {picked["reason"]}')
+        self.assertGreaterEqual(atolye.ThreadingHTTPServer.request_queue_size, 64)
+
+
+if __name__ == '__main__':
+    unittest.main()

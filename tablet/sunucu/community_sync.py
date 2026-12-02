@@ -278,8 +278,9 @@ def decide_comment(db, data_dir, data, *, send_live=False, http_call=None):
 
 
 def sync_cycle(database, data_dir, *, model_call=None, http_call=None, send_live=True):
-    """Background cycle: pulls comments across all connected YouTube/X/Instagram accounts."""
-    summary = {'accounts_checked': 0, 'added': 0, 'auto_replied': 0}
+    """Background cycle: pulls comments across all connected YouTube/X/Instagram accounts
+    AND flushes any queued approved/meczup_approved replies that haven't been delivered yet."""
+    summary = {'accounts_checked': 0, 'added': 0, 'auto_replied': 0, 'flushed_approved': 0}
     with database() as db:
         accs = [dict(r) for r in db.execute(
             "SELECT * FROM social_accounts WHERE connected=1 AND provider IN ('youtube','x','instagram')"
@@ -288,6 +289,35 @@ def sync_cycle(database, data_dir, *, model_call=None, http_call=None, send_live
         try:
             with database() as db:
                 token, _ = social_accounts.get_valid_token(db, data_dir, acc['provider'], acc['account_id'])
+            # 1. Flush any approved / meczup_approved queued replies waiting for live delivery
+            if send_live and token:
+                with database() as db:
+                    queued_replies = [dict(r) for r in db.execute(
+                        "SELECT * FROM live_comments WHERE platform=? AND account_id=? "
+                        "AND state IN ('approved','meczup_approved') AND remote_reply_id='' ORDER BY updated ASC LIMIT 10",
+                        (acc['platform'], acc['account_id']),
+                    ).fetchall()]
+                for qr in queued_replies:
+                    if not (qr.get('draft_reply') or '').strip():
+                        continue
+                    try:
+                        rid = send_remote_reply(
+                            acc['provider'], acc['account_id'], token,
+                            qr['remote_comment_id'], qr['draft_reply'], http_call=http_call,
+                        )
+                        with database() as db:
+                            db.execute(
+                                "UPDATE live_comments SET state='replied',remote_reply_id=?,error='',updated=? WHERE id=?",
+                                (rid, studio.stamp(), qr['id']),
+                            )
+                        summary['flushed_approved'] += 1
+                    except Exception as exc:
+                        with database() as db:
+                            db.execute(
+                                "UPDATE live_comments SET error=?,updated=? WHERE id=?",
+                                (str(exc)[:300], studio.stamp(), qr['id']),
+                            )
+            # 2. Fetch fresh remote comments
             fetched = fetch_remote_comments(acc['provider'], acc['account_id'], token, http_call=http_call)
             summary['accounts_checked'] += 1
             if fetched:

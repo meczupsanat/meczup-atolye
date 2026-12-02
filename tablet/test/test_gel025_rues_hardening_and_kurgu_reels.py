@@ -371,6 +371,17 @@ class Gel025RuesHardeningAndKurguReelsTest(unittest.TestCase):
             self.assertLessEqual(short_ctx['shared_summary']['hafıza'], 5)
             self.assertLessEqual(short_ctx['shared_summary']['eser'], 10)
 
+            # C. Built-in Diyanet religious holiday detection (YYYY-MM-DD)
+            mar7 = datetime(2027, 3, 7, 9, 0, tzinfo=timezone.utc)
+            upcoming_ramazan = character_engine.upcoming_special_days(db, days_ahead=3, now=mar7)
+            self.assertTrue(any('Ramazan Bayramı' in d['title'] for d in upcoming_ramazan))
+
+        # D. /api/atolye live activeRoomsCount and activeAgentsCount reflect active room jobs
+        self.fx.job()
+        status = self.fx.api('/api/atolye')
+        self.assertGreaterEqual(status['activeRoomsCount'], 1)
+        self.assertGreaterEqual(status['activeAgentsCount'], 1)
+
 
 if __name__ == '__main__':
     unittest.main()

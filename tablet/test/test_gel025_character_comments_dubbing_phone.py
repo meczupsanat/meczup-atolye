@@ -294,7 +294,7 @@ class Gel025CharacterCommentsDubbingPhoneTests(unittest.TestCase):
             calls.append((tier, prompt))
             return '6 Şubat’ı unutmadık; sessiz saygı ve dayanışmayla anıyoruz.'
 
-        feb5 = datetime(2027, 2, 5, 9, 0, tzinfo=timezone.utc)
+        feb5 = datetime(2026, 2, 5, 9, 0, tzinfo=timezone.utc)
         created = character_engine.proactive_cycle(
             atolye.database, model_call_by_tier=fake_tier_call, now=feb5
         )
@@ -309,7 +309,7 @@ class Gel025CharacterCommentsDubbingPhoneTests(unittest.TestCase):
         dup_same_day = character_engine.proactive_cycle(
             atolye.database, model_call_by_tier=fake_tier_call, now=feb5
         )
-        feb6 = datetime(2027, 2, 6, 8, 0, tzinfo=timezone.utc)
+        feb6 = datetime(2026, 2, 6, 8, 0, tzinfo=timezone.utc)
         dup_next_day = character_engine.proactive_cycle(
             atolye.database, model_call_by_tier=fake_tier_call, now=feb6
         )

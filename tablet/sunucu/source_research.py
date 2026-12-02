@@ -165,6 +165,9 @@ def _collect_signal_docs(db,work):
     if db.execute("SELECT 1 FROM sqlite_master WHERE name='opportunities'").fetchone():
         for row in db.execute("SELECT id,url,title,note,checked FROM opportunities WHERE work IN (?,'') AND archived=0 ORDER BY checked DESC LIMIT 40",(work,)):
             docs.append({'kind':'opportunity','url':row['url'],'title':row['title'],'text':(row['title']+' '+row['note'])[:2000],'date':row['checked']})
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='source_events'").fetchone():
+        for row in db.execute("SELECT id,url,title,body,updated FROM source_events WHERE work IN (?,'') ORDER BY updated DESC LIMIT 40",(work,)):
+            docs.append({'kind':'rss_event','url':row['url'],'title':row['title'],'text':(row['title']+' '+row['body'])[:2000],'date':row['updated']})
     return docs
 
 
@@ -271,6 +274,37 @@ def list_pitches(db,work):
     return items
 
 
+def list_all_pending_pitches(db,limit=40):
+    items=[]
+    for row in db.execute(
+        "SELECT p.*, w.title AS work_title FROM trend_project_pitches p "
+        "LEFT JOIN works w ON w.id=p.work "
+        "WHERE p.state='pending' ORDER BY p.created DESC LIMIT ?",
+        (limit,),
+    ):
+        item=dict(row)
+        item['source_urls']=json.loads(item['source_urls'])
+        item['pros']=json.loads(item['pros'])
+        item['cons']=json.loads(item['cons'])
+        items.append(item)
+    return items
+
+
+def get_pitch(db,pitch_id):
+    row=db.execute(
+        "SELECT p.*, w.title AS work_title FROM trend_project_pitches p "
+        "LEFT JOIN works w ON w.id=p.work WHERE p.id=?",
+        (pitch_id,),
+    ).fetchone()
+    if not row:
+        return None
+    item=dict(row)
+    item['source_urls']=json.loads(item['source_urls'])
+    item['pros']=json.loads(item['pros'])
+    item['cons']=json.loads(item['cons'])
+    return item
+
+
 def decide_pitch(db,data):
     """Owner explicitly approves, defers, or rejects a synthesized project pitch."""
     work=studio.field(data,'work',32);studio.work_row(db,work)
@@ -287,11 +321,19 @@ def decide_pitch(db,data):
             raise ValueError('Trend önerisinden yeni oda işi açmayı açıkça onayla.')
         if not job_id:
             import company_ops
+            w_row=studio.work_row(db,work)
+            target_room=row['room'] if row['room'] in studio.ROOMS else 'Tasarı'
+            w_rooms=json.loads(w_row['rooms'])
+            if target_room not in w_rooms:
+                w_rooms.append(target_room)
+                db.execute('UPDATE works SET rooms=? WHERE id=?',(json.dumps(w_rooms),work))
+            allowed_agents=studio.ROOMS.get(target_room,())
+            target_agent=row['agent'] if row['agent'] in allowed_agents else (allowed_agents[0] if allowed_agents else 'Araştırmacı')
             urls=json.loads(row['source_urls'])
             brief=(f"Kaynak ne diyor: {row['source_says']}\n\nYorum: {row['commentary']}\n\n"
                    f"Kaynaklar: {', '.join(urls)}")[:1800]
             job_id=company_ops.make_job(db,{
-                'work':work,'room':row['room'],'agent':row['agent'],
+                'work':work,'room':target_room,'agent':target_agent,
                 'title':row['title'][:120],'brief':brief,
                 'review_criteria':'Kaynak bağlantıları ve gerçekçi maliyet/risk kontrol edilmeli.',
                 'route':'meczup','explicit_room':True})

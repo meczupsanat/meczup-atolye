@@ -19,7 +19,8 @@ import atolye, atelier_hierarchy, character_engine, personal_runtime
 fx = WorkflowOperationsTest('test_concurrent_retries_claim_only_one_execution')
 fx.setUp()
 
-# Seed 1 pending hierarchy approval, 1 automatic 6 Şubat proactive draft (NO user instruction!),
+# Seed 1 pending hierarchy approval, 1 automatic proactive special-day draft,
+# 1 specialist agenda post + independent research pitch from live RSS event,
 # and 1 pending character post for MatePad Bugün + Phone Unified Inbox
 from datetime import datetime, timezone
 launched = fx.api('/api/hiyerarsi-islem', {
@@ -36,6 +37,22 @@ for _ in range(8):
     if isinstance(st, dict) and st.get('kind') in ('idle', 'awaiting_owner_approval'):
         break
 character_engine.proactive_cycle(atolye.database, now=datetime(2027, 2, 5, 9, 0, tzinfo=timezone.utc), root=atolye.asset_root())
+rss_sample = b"""<rss><channel><item>
+  <guid>br-agenda-1</guid>
+  <title>Akustik gitar ve bagimsiz beste sahnesinde yeni dalga</title>
+  <link>https://example.org/akustik-dalga</link>
+  <description>Sade vokal ve akustik beste calismalari one cikiyor.</description>
+</item><item>
+  <guid>br-agenda-2</guid>
+  <title>2027 Edebiyat ve Siir Odulu Basvuru Cagrisi</title>
+  <link>https://example.org/siir-odulu-2027</link>
+  <description>Yeni donem siir ve edebiyat yarisma cagrisi acildi.</description>
+</item></channel></rss>"""
+with atolye.database() as db:
+    db.execute("UPDATE character_agenda_feeds SET enabled=0")
+    db.execute("UPDATE character_agenda_feeds SET enabled=1 WHERE id='agenda-muzik'")
+character_engine.scan_agenda_feeds(atolye.database, force=True, fetcher=lambda _u: rss_sample, now=datetime(2026, 12, 2, 9, 0, tzinfo=timezone.utc))
+character_engine.agenda_research_cycle(atolye.database, now=datetime(2026, 12, 2, 9, 5, tzinfo=timezone.utc), root=atolye.asset_root())
 post = fx.api('/api/karakter-akisi', {
     'action': 'generate',
     'topic': 'Telefon onay kutusu için örnek şiir notu',
@@ -92,7 +109,7 @@ finally:
     browser = await chromium.launch({executablePath: chrome, headless: true, args: ['--no-sandbox']});
 
     // =========================================================================
-    // PART 1: MatePad (1280x800) — K7 Zero Extra Buttons, Bugün Inbox, K4/K5/K9/K10/K11/K13/K14/K17
+    // PART 1: MatePad (1280x800) — K7 Zero Extra Buttons, Bugün Inbox, Agenda Research, K4/K5/K9/K10/K11/K13/K14/K17
     // =========================================================================
     const pad = await browser.newPage({viewport: {width: 1280, height: 800}});
     pad.setDefaultTimeout(15000);
@@ -109,24 +126,40 @@ finally:
     await pad.goto(info.url);
     await pad.waitForFunction(() => document.getElementById('connection').textContent === 'Bağlı');
 
-    // 1.0 Verify ZERO extra manual buttons were added to dock or Settings (K7 calm UX!) + live catalog tier names
+    // 1.0 Verify ZERO extra manual buttons, live top status bar with oda/ajan/iş/onay, and ZERO external brand names!
     assert.equal(await pad.locator('#open-character').count(), 0, 'Dock must NOT have redundant #open-character button');
     assert.equal(await pad.locator('#open-autonomy').count(), 0, 'Settings must NOT have redundant #open-autonomy button');
+    await pad.locator('#top-status-bar').waitFor({state: 'visible'});
+    const livePillText = (await pad.locator('#atelier-live-status').textContent()) || '';
+    assert.ok(livePillText.includes('oda') && livePillText.includes('ajan') && livePillText.includes('iş'), 'Top live pill must show oda/ajan/iş: ' + livePillText);
     const liveTiers = await pad.evaluate(() => window.liveModelTiers || {});
     assert.ok(liveTiers.strong && liveTiers.standard && liveTiers.cheap, 'window.liveModelTiers must be populated from /api/atolye');
     assert.ok(!String(liveTiers.standard).includes('3.8') && !String(liveTiers.cheap).includes('3.5'), 'No fictional 3.8/3.5 tier names');
 
-    // 1.1 Automatic 6 Şubat remembrance draft MUST land directly inside MatePad Bugün -> Onay bekliyor!
+    // 1.1 MatePad Bugün -> Onay bekliyor: approve automatic Kurgu 9:16 post AND an independent specialist research pitch!
     await pad.locator('#open-today').click();
+    await pad.locator('#today-grid [data-today-lane="approval"] button.today-item').first().waitFor();
+    const showAllBtn = pad.locator('#today-grid [data-today-lane="approval"] button', {hasText: 'Tümünü göster'});
+    if (await showAllBtn.count()) await showAllBtn.click();
     const feb6TodayItem = pad.locator('#today-grid [data-today-lane="approval"] button.today-item', {hasText: 'Instagram'}).filter({hasText: '6 Şubat Deprem Anması'}).first();
     await feb6TodayItem.waitFor();
     await feb6TodayItem.click();
     await pad.getByRole('heading', {name: /Otomatik Paylaşım Onayı/}).waitFor();
-    // Strictly verify Kurgu 9:16 Reels MP4 (or SVG card) button appears on Instagram 6 Şubat post
     await pad.getByRole('button', {name: /Reels MP4 indir|9:16 Meczup Kartını indir/}).waitFor();
     await pad.getByRole('button', {name: '✅ Onayla ve Takvime Al', exact: true}).click();
     await pad.waitForFunction(() => !document.getElementById('desk-dialog')?.open);
+
+    // Re-open Bugün rail (openDesk closes the rail when opening a dialog) and approve an independent specialist research pitch!
     await pad.locator('#open-today').click();
+    await pad.locator('#today-grid [data-today-lane="approval"] button.today-item').first().waitFor();
+    const showAllBtn2 = pad.locator('#today-grid [data-today-lane="approval"] button', {hasText: 'Tümünü göster'});
+    if (await showAllBtn2.count()) await showAllBtn2.click();
+    const pitchBtn = pad.locator('#today-grid [data-today-lane="approval"] button.today-item', {hasText: 'Bağımsız Araştırma Önerisi'}).first();
+    await pitchBtn.waitFor();
+    await pitchBtn.click();
+    await pad.getByRole('heading', {name: /Bağımsız Araştırma ve Çalışma Önerisi/}).waitFor();
+    await pad.getByRole('button', {name: '✅ Onayla ve Odada Başlat', exact: true}).click();
+    await pad.waitForFunction(() => !document.getElementById('desk-dialog')?.open);
 
     // 1A. K4 + K14 Autonomy & Remote Phone settings folded cleanly inside existing Ayarlar -> Yönetim ve bütçe
     await pad.locator('#open-settings').click();
@@ -135,10 +168,10 @@ finally:
     await pad.getByLabel('Aylık ücretli model üst sınırı (USD · aşarsa onayın istenir)').fill('7.50');
     const [k4Resp] = await Promise.all([
       pad.waitForResponse(r => r.url().includes('/api/otonomi-kurallari') && r.request().method() === 'POST'),
+      pad.waitForResponse(r => r.url().includes('/api/otonomi-kurallari') && r.request().method() === 'GET'),
       pad.getByRole('button', {name: 'Otomasyon kurallarını kaydet', exact: true}).click()
     ]);
     assert.equal(k4Resp.status(), 200);
-    await pad.waitForResponse(r => r.url().includes('/api/otonomi-kurallari') && r.request().method() === 'GET');
     assert.equal(await pad.getByLabel('Aylık ücretli model üst sınırı (USD · aşarsa onayın istenir)').inputValue(), '7.50');
 
     await pad.getByLabel('Tailscale / Özel HTTPS adresi').fill('https://matepad.tailnet.ts.net');
@@ -168,21 +201,25 @@ finally:
     await pad.getByText(/Kalıcı \(Şifreli Kasa\)/).waitFor();
     await pad.locator('#desk-close').click();
 
-    // 1C. Special Days (6 Şubat) & Living Automation folded cleanly inside existing Yayın takvimi (NO label clash!)
+    // 1C. Full Religious/Official/Social Calendar + Agenda Feeds inside existing Yayın takvimi (NO label clash, NO Rues!)
     await pad.evaluate(() => showPublication());
     const autoSection = pad.locator('#desk-content details.living-automation-section');
     await autoSection.locator('> summary').click();
-    await autoSection.getByText(/6 Şubat/).first().waitFor();
-    // Ensure main Yayın takvimi 'Platform' label remains strictly unique
+    await autoSection.getByText(/Ramazan Bayramı/).first().waitFor();
+    await autoSection.getByText(/Gündem Kaynakları ve Bağımsız Ajan Araştırmaları/).first().waitFor();
+    const autoText = await autoSection.innerText();
+    assert.ok(!/\bRues\b/i.test(autoText), 'No Rues brand in automation section');
     assert.equal(await pad.getByLabel('Platform', {exact: true}).count(), 1);
     await pad.locator('#desk-close').click();
 
-    // 1C-2. Direct Room/Agent Model Selector (defaults to Rues 0-token 'auto') inside Meczup Studio
+    // 1C-2. Direct Room/Agent Model Selector (0-token 'auto', zero external brand labels!) inside Meczup Studio
     await pad.evaluate(w => showPersonalStudio(w), info.work);
     await pad.getByLabel('Yönetim ve devir yolu').selectOption('room');
     const roomModelSel = pad.getByLabel('Oda / ajan modeli');
     await roomModelSel.waitFor();
     assert.equal(await roomModelSel.inputValue(), 'auto');
+    const studioText = await pad.locator('#desk-content').innerText();
+    assert.ok(!/\b(Rues|Cinecode|Hermes)\b/i.test(studioText), 'No external inspiration names in Meczup Studio');
     await pad.locator('#desk-close').click();
 
     // 1D. Eser Merkezi: K4/K13 work poem permission toggle + K11 global strategy + K5 FFmpeg-free tablet UI
@@ -193,7 +230,6 @@ finally:
       await route.fulfill({response: resp, json: body});
     });
     await pad.evaluate(w => showProjectCenter(w), info.work);
-    // Switch to Stüdyo & Üretim tab inside Eser Merkezi
     await pad.locator('#desk-content button[data-tab="studio"]').click();
     await pad.getByText('K4 · K13 · Yayımlanmamış Metin İzni ve Mühürlü Kitap Kalkanı', {exact: true}).waitFor();
     await pad.getByText('K4 · K13 · Yayımlanmamış Metin İzni ve Mühürlü Kitap Kalkanı', {exact: true}).click();
@@ -204,11 +240,13 @@ finally:
     await pad.getByText('K11 · Global Dil Stratejisi ve Sesli Dublaj Stüdyosu', {exact: true}).click();
     await pad.getByText(/Önerilen strateji:/).waitFor();
 
-    // Verify K5 FFmpeg-free calm tablet wording & hidden FFmpeg button inside Cinecode pane
+    // Verify K5 FFmpeg-free calm tablet wording & hidden FFmpeg button + zero Cinecode brand text
     await pad.locator('details[data-episode] > summary').click();
     await pad.getByRole('button', {name: '2.5D Sahne', exact: true}).click();
     await pad.getByText(/Tablette Sesli Video \(\.webm\) kaydı FFmpeg gerekmeden doğrudan çalışır/).waitFor();
     assert.equal(await pad.getByRole('button', {name: /Atomik MP4/}).count(), 0);
+    const epText = await pad.locator('#desk-content').innerText();
+    assert.ok(!/\b(Rues|Cinecode|Hermes)\b/i.test(epText), 'No external inspiration names in 2.5D Sahne');
     await pad.locator('#desk-close').click();
 
     assert.deepEqual(padErrors, [], 'MatePad pageerrors: ' + padErrors.join('; '));
@@ -237,12 +275,14 @@ finally:
     await phone.waitForFunction(() => document.getElementById('connection').textContent === 'Bağlı');
     assert.equal(await phone.locator('#login').isVisible(), false, 'Login wall must stay hidden after reload');
 
-    // 2C. Unified Phone Approvals Inbox (/api/telefon-ozet + /api/telefon-karar)
+    // 2C. Unified Phone Approvals Inbox (/api/telefon-ozet + /api/telefon-karar) — including Bağımsız Araştırma Önerisi!
     await phone.locator('[data-phone-tab="approvals"]').click();
+    const pitchPhoneCard = phone.locator('#phone-unified-host article', {hasText: 'Bağımsız Araştırma Önerisi'}).first();
+    await pitchPhoneCard.waitFor();
+    await pitchPhoneCard.getByRole('button', {name: '✅ Onayla ve Başlat', exact: true}).click();
     const postCard = phone.locator('#phone-unified-host article', {hasText: 'Telefon onay kutusu için örnek şiir notu'});
     await postCard.waitFor();
     await phone.locator('#phone-unified-host').getByText(/Doğrudan Oda Teslimi/).waitFor();
-    // Approve the pending character post right from the phone UI!
     await postCard.getByRole('button', {name: '✅ Onayla', exact: true}).click();
     await phone.waitForFunction(() => {
       const txt = document.getElementById('phone-unified-host')?.textContent || '';
@@ -252,6 +292,8 @@ finally:
     // 2D. Remote Phone Instruction (/api/telefon-talimat)
     await phone.locator('[data-phone-tab="instruction"]').click();
     await phone.getByRole('heading', {name: /Hızlı Talimat/}).waitFor();
+    const phoneText = await phone.locator('#phone-unified-host').innerText();
+    assert.ok(!/\b(Rues|Cinecode|Hermes)\b/i.test(phoneText), 'No external inspiration names on Phone');
     await phone.locator('#phone-unified-host textarea').fill('Telefondan dışarıdan akşam şiir özeti başlat.');
     await phone.getByRole('button', {name: /Talimatı Atölye’ye Gönder/}).click();
     await phone.getByRole('heading', {name: /Çalışan Atölye Zincirleri/}).waitFor();

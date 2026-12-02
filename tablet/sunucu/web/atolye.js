@@ -363,7 +363,7 @@ async function refresh() {
       if (typeof updatePhoneTeamStatus === 'function') updatePhoneTeamStatus(data.team_deliveries || []);
       const running = data.tasks.filter(task => ['Kuyrukta', 'Çalışıyor'].includes(task.state)).length;
       const approvals = data.tasks.filter(task => task.state === 'Onay bekliyor').length;
-      const unifiedPending = (data.pendingMeczupApprovals ?? 0) + (data.pendingCharacterPosts ?? 0) + (data.pendingComments ?? 0);
+      const unifiedPending = (data.pendingMeczupApprovals ?? 0) + (data.pendingCharacterPosts ?? 0) + (data.pendingComments ?? 0) + (data.pendingResearchPitches ?? 0) + (data.pendingSpecialistSuggestions ?? 0) + (data.pendingSkillGrowth ?? 0);
       byId('phone-today-summary').textContent =
         [running + ' yürüyen görev', (approvals + unifiedPending) + ' onay', (data.team_deliveries || []).length + ' ekip teslimi',
           (data.pendingPublications ?? 0) + ' yayın onayı'].join(' · ');
@@ -393,6 +393,50 @@ async function refresh() {
     const liveChanged = nextRoomJobs !== activeRoomJobs || nextRuns !== activeRuns;
     activeRoomJobs = nextRoomJobs;
     activeRuns = nextRuns;
+    if (!isPhone) {
+      const topBar = byId('top-status-bar');
+      const livePill = byId('atelier-live-status');
+      const focusSelect = byId('active-work-focus');
+      if (topBar) topBar.hidden = false;
+      if (focusSelect && Array.isArray(works)) {
+        const curFocus = window.activeFocusWork || '';
+        const focusSig = works.map(w => w.id + ':' + w.title).join('|');
+        if (focusSelect.dataset.sig !== focusSig) {
+          focusSelect.dataset.sig = focusSig;
+          focusSelect.replaceChildren(new Option('Odak: Tüm eserler', ''), ...works.map(w => new Option('Odak: ' + w.title, w.id)));
+          if ([...focusSelect.options].some(o => o.value === curFocus)) focusSelect.value = curFocus;
+        }
+      }
+      if (livePill) {
+        const runningTasks = (data.tasks || []).filter(t => ['Kuyrukta', 'Çalışıyor'].includes(t.state)).length;
+        const approvalTasks = (data.tasks || []).filter(t => t.state === 'Onay bekliyor').length;
+        const activeRooms = Number(data.activeRoomsCount || 0);
+        const activeAgents = Number(data.activeAgentsCount || 0);
+        const activeJobs = nextRoomJobs + nextRuns + runningTasks;
+        const pendingMeczup = Number(data.pendingMeczupApprovals || 0);
+        const pendingToday =
+          Number(data.pendingCharacterPosts || 0) +
+          Number(data.pendingComments || 0) +
+          Number(data.pendingPublications || 0) +
+          Number(data.pendingResearchPitches || 0) +
+          Number(data.pendingSpecialistSuggestions || 0) +
+          Number(data.pendingSkillGrowth || 0);
+        const totalApprovals = pendingMeczup + pendingToday + approvalTasks;
+        const aiTag = data.gemini ? 'Gemini Pro' : 'Yerel Kip';
+        const parts = [
+          aiTag,
+          activeRooms + ' oda',
+          activeAgents + ' ajan',
+          activeJobs + ' iş'
+        ];
+        if (totalApprovals > 0) parts.push(totalApprovals + ' onay');
+        livePill.textContent = parts.join(' · ');
+        livePill.classList.toggle('is-approval', totalApprovals > 0);
+        livePill.title = 'Anlık çalışan oda/ajan/iş sayısı ve bekleyen onaylar (tıklayıp aç)';
+        window.latestTopApprovals = {meczup: pendingMeczup, todayInbox: pendingToday, total: totalApprovals, activeJobs};
+      }
+      if (firstConnection && typeof window.refreshPersonalHome === 'function') window.refreshPersonalHome();
+    }
     const next = JSON.stringify(data.tasks);
     if (next !== signature || liveChanged) { tasks = data.tasks; signature = next; render(); }
   } catch (error) {

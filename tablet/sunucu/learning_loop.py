@@ -61,7 +61,7 @@ def propose(db,data):
 
 
 def extract_skill_candidate(db,data):
-    """Hermes-inspired post-task skill refinement proposal; strictly awaits explicit owner approval."""
+    """Post-task skill refinement proposal; strictly awaits explicit owner approval."""
     import re
     work,room,agent=studio.scope(db,data)
     lesson_id=studio.field(data,'lesson',32)
@@ -111,4 +111,13 @@ def decide_skill_growth(db,data):
     db.execute('UPDATE skill_growth_candidates SET state=?,proposal_id=?,decided=? WHERE id=?',
         (decision,proposal_id,studio.stamp(),candidate_id))
     return dict(db.execute('SELECT * FROM skill_growth_candidates WHERE id=?',(candidate_id,)).fetchone())
+
+
+def list_all_pending_candidates(db,limit=30):
+    return [dict(r) for r in db.execute(
+        "SELECT c.*, w.title AS work_title FROM skill_growth_candidates c "
+        "LEFT JOIN works w ON w.id=c.work WHERE c.state='pending' ORDER BY c.created DESC LIMIT ?",
+        (limit,),
+    )]
+
 

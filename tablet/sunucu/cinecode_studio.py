@@ -1,5 +1,5 @@
-"""Painted-Frame + Cinecode 2.5D motion-painting engine, musical beat grid,
-2-frame pre-approval gate, 6-question independent visual jury, and Otopilot-style
+"""Painted-Frame 2.5D motion-painting engine, musical beat grid,
+2-frame pre-approval gate, 6-question independent visual jury, and
 crash-safe atomic rendering with LUFS loudness targets.
 
 Personal Meczup Atölye only. Zero video API credits required: turns existing
@@ -375,7 +375,7 @@ def list_storyboards(db, work):
 
 
 def approve_style_frames(db, data):
-    """Cinecode 2-frame pre-approval gate: lock visual look on 2 frames before full render."""
+    """2.5D Sahne 2-frame pre-approval gate: lock visual look on 2 frames before full render."""
     work = studio.field(data, 'work', 32)
     board = get_storyboard(db, work, studio.field(data, 'storyboard', 32))
     indices = data.get('frame_indices')
@@ -637,7 +637,7 @@ if(media[0]&&media[0].tagName==='IMG')media[0].onload=()=>render(0);else render(
 </html>
 """
     saved = project_center.save_file(
-        db, root, work, f"cinecode-onizleme-v{board['version']}.html",
+        db, root, work, f"25d-onizleme-v{board['version']}.html",
         doc.encode('utf-8'), room=room, agent=agent)
     db.execute('UPDATE cinecode_storyboards SET preview_html_asset=?,updated=? WHERE id=?',
                (saved['asset'], studio.stamp(), board['id']))
@@ -650,7 +650,7 @@ def ffmpeg_available():
 
 
 def render_mp4(db, root, work, storyboard_id, *, room='Kurgu', agent='Video Kurgucusu'):
-    """Otopilot-style crash-safe (.part atomic) FFmpeg MP4 render with -14/-16 LUFS audio normalization."""
+    """Crash-safe (.part atomic) FFmpeg MP4 render with -14/-16 LUFS audio normalization."""
     studio.scope(db, {'work': work, 'room': room, 'agent': agent})
     board = get_storyboard(db, work, storyboard_id)
     if not board['style_frames_approved']:
@@ -662,7 +662,7 @@ def render_mp4(db, root, work, storyboard_id, *, room='Kurgu', agent='Video Kurg
     fps = board['fps']
     loud = LOUDNESS_PROFILES[board['loudness_profile']]
     import tempfile
-    with tempfile.TemporaryDirectory(prefix='meczup-cinecode-') as tmp:
+    with tempfile.TemporaryDirectory(prefix='meczup-25d-') as tmp:
         tmp_path = Path(tmp)
         clips = []
         for idx, scene in enumerate(board['scenes']):
@@ -724,7 +724,7 @@ def render_mp4(db, root, work, storyboard_id, *, room='Kurgu', agent='Video Kurg
         os.replace(part_out, final_out)
         probed = tools.probe(final_out)
         saved = project_center.save_file(
-            db, root, work, f"cinecode-kurgu-v{board['version']}.mp4",
+            db, root, work, f"25d-kurgu-v{board['version']}.mp4",
             final_out.read_bytes(), room=room, agent=agent)
     db.execute('UPDATE cinecode_storyboards SET rendered_mp4_asset=?,updated=? WHERE id=?',
                (saved['asset'], studio.stamp(), board['id']))
@@ -753,7 +753,7 @@ def save_rendered_webm(db, root, work, storyboard_id, raw_webm_bytes, *, room='K
         raise ValueError('Yalnız doğrulanmış EBML/WebM veya MP4 video çıktısı arşivlenebilir.')
     ext = 'webm' if is_webm else 'mp4'
     saved = project_center.save_file(
-        db, root, work, f"cinecode-sahne-v{board['version']}.{ext}",
+        db, root, work, f"25d-sahne-v{board['version']}.{ext}",
         bytes(raw_webm_bytes), room=room, agent=agent)
     probed = tools.probe(root / saved['asset'])
     try:
@@ -772,7 +772,7 @@ def save_rendered_webm(db, root, work, storyboard_id, raw_webm_bytes, *, room='K
 
 
 def record_jury_review(db, data):
-    """Cinecode 6-question independent visual jury: honest 1-10 score + max 3 timecoded fixes."""
+    """6-question independent visual jury: honest 1-10 score + max 3 timecoded fixes."""
     work = studio.field(data, 'work', 32)
     board = get_storyboard(db, work, studio.field(data, 'storyboard', 32))
     reviewer = studio.field(data, 'reviewer', 100)

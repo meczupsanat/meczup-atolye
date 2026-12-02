@@ -18,9 +18,14 @@ import urllib.request
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer as _BaseThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qsl, quote, urlencode, urlsplit
+
+
+class ThreadingHTTPServer(_BaseThreadingHTTPServer):
+    request_queue_size = 128
+    daemon_threads = True
 
 import workspace_tools as studio
 import marketing
@@ -733,7 +738,7 @@ def refresh_gemini_catalog(key):
     return gemini_model_options()
 
 
-_RUES_STRONG_KEYWORDS = (
+_AUTO_TIER_STRONG_KEYWORDS = (
     '6 şubat', '6 subat', 'deprem', 'anma', 'siyaset', 'siyasi', 'telif', 'hukuk',
     'sözleşme', 'sozlesme', 'bütçe', 'butce', 'harcama', 'reklam bütçe', 'yayın onayı',
     'canlı yayın', 'mühürlü', 'muhurlu', 'güvenlik', 'guvenlik', 'finans', 'makro',
@@ -741,13 +746,13 @@ _RUES_STRONG_KEYWORDS = (
     'güfte', 'gufte', 'şiir', 'siir', 'redaksiyon', 'vokal', 'aranjman', '2.5d',
     'sahne süreklili',
 )
-_RUES_CHEAP_KEYWORDS = (
+_AUTO_TIER_CHEAP_KEYWORDS = (
     'özet', 'ozet', 'sınıfla', 'sinifla', 'etiket', 'liste', 'format', 'biçim',
     'bicim', 'kısalt', 'kisalt', 'tara', 'imla', 'yazım', 'yazim', 'rutin yorum',
     'kısa yanıt', 'kisa yanit', 'kontrol listesi',
 )
-_RUES_STRONG_ROOMS = frozenset({'Müzisyen', 'Kurgu', 'finance'})
-_RUES_STRONG_AGENTS = frozenset({
+_AUTO_TIER_STRONG_ROOMS = frozenset({'Müzisyen', 'Kurgu', 'finance'})
+_AUTO_TIER_STRONG_AGENTS = frozenset({
     'Meczup', 'Şair', 'Editör', 'Redaktör', 'Müzisyen', 'Aranjör', 'Ses Prodüktörü',
     'Ressam', 'Görsel Yönetmen', 'Video Kurgucusu', 'Proje Yürütücüsü',
     'Makro Analist', 'Strateji Araştırmacısı',
@@ -755,7 +760,7 @@ _RUES_STRONG_AGENTS = frozenset({
 
 
 def resolve_live_gemini_tier(tier='standard'):
-    """K6 + Rues (0 extra tokens): map strong/standard/cheap to the best real Gemini model in the live catalog."""
+    """K6 (0 extra tokens): map strong/standard/cheap to the best real Gemini model in the live catalog."""
     key = str(tier or 'standard').strip().lower()
     if key in ('pro', 'strong', 'advisor', 'kapsamli', 'kapsamli_pro'):
         canonical = 'strong'
@@ -802,7 +807,7 @@ def resolve_live_gemini_tier(tier='standard'):
 
 
 def choose_zero_token_stage_model(room='', agent='', text='', *, explicit_model='', risk='', route=''):
-    """Rues 0-token deterministic model assignment for Meczup, rooms, and agents.
+    """0-token deterministic model assignment for Meczup, rooms, and agents.
 
     Spends ZERO LLM tokens to choose a model:
     - Explicit owner override (on direct room/agent dispatch or API) is honored directly.
@@ -838,19 +843,19 @@ def choose_zero_token_stage_model(room='', agent='', text='', *, explicit_model=
     rk = str(risk or '').upper()
 
     if r_key == 'Meczup' or a_key == 'Meczup':
-        tier, reason = 'strong', 'Meczup üst koordinatörü en güçlü canlı Gemini Pro kullanır (Rues · 0 token).'
+        tier, reason = 'strong', 'Meczup üst koordinatörü en güçlü canlı Gemini Pro kullanır (0 token · otomatik kademe).'
     elif rk == 'R3':
-        tier, reason = 'strong', 'R3 kritik risk düzeyi nedeniyle en güçlü canlı Gemini Pro atandı (Rues · 0 token).'
-    elif raw and len(raw) <= 280 and any(k in low for k in _RUES_CHEAP_KEYWORDS) and not any(k in low for k in ('6 şubat', '6 subat', 'deprem', 'telif', 'hukuk', 'bütçe', 'harcama', 'mühürlü', 'güvenlik', 'canlı yayın')):
-        tier, reason = 'cheap', 'Kısa özet/etiket/mekanik işlem için en düşük token maliyetli Flash-Lite atandı (Rues · 0 token).'
+        tier, reason = 'strong', 'R3 kritik risk düzeyi nedeniyle en güçlü canlı Gemini Pro atandı (0 token · otomatik kademe).'
+    elif raw and len(raw) <= 280 and any(k in low for k in _AUTO_TIER_CHEAP_KEYWORDS) and not any(k in low for k in ('6 şubat', '6 subat', 'deprem', 'telif', 'hukuk', 'bütçe', 'harcama', 'mühürlü', 'güvenlik', 'canlı yayın')):
+        tier, reason = 'cheap', 'Kısa özet/etiket/mekanik işlem için en düşük token maliyetli Flash-Lite atandı (0 token · otomatik kademe).'
     elif r_key == 'ledger' and not any(k in low for k in ('bütçe aşım', 'harcama onay', 'risk', 'denetim')):
-        tier, reason = 'cheap', 'Rutin muhasebe sınıflaması için en düşük token maliyetli Flash-Lite atandı (Rues · 0 token).'
-    elif any(k in low for k in _RUES_STRONG_KEYWORDS):
-        tier, reason = 'strong', 'Hassas, yaratıcı yön, telif veya bütçe ağırlıklı iş için Gemini Pro atandı (Rues · 0 token).'
-    elif r_key in _RUES_STRONG_ROOMS or a_key in _RUES_STRONG_AGENTS:
-        tier, reason = 'strong', f'{a_key or r_key} ağır yaratıcı/stratejik uzmanlığı için Gemini Pro atandı (Rues · 0 token).'
+        tier, reason = 'cheap', 'Rutin muhasebe sınıflaması için en düşük token maliyetli Flash-Lite atandı (0 token · otomatik kademe).'
+    elif any(k in low for k in _AUTO_TIER_STRONG_KEYWORDS):
+        tier, reason = 'strong', 'Hassas, yaratıcı yön, telif veya bütçe ağırlıklı iş için Gemini Pro atandı (0 token · otomatik kademe).'
+    elif r_key in _AUTO_TIER_STRONG_ROOMS or a_key in _AUTO_TIER_STRONG_AGENTS:
+        tier, reason = 'strong', f'{a_key or r_key} ağır yaratıcı/stratejik uzmanlığı için Gemini Pro atandı (0 token · otomatik kademe).'
     else:
-        tier, reason = 'standard', 'Standart üretim/araştırma/sosyal içerik için dengeli Gemini Flash atandı (Rues · 0 token).'
+        tier, reason = 'standard', 'Standart üretim/araştırma/sosyal içerik için dengeli Gemini Flash atandı (0 token · otomatik kademe).'
 
     return {
         'provider': 'gemini',
@@ -1226,6 +1231,14 @@ def today_queue(db, work='', gemini=False):
                    'Yeni uzman önerisi: ' || suggested_agent,
                    'Öneri onay bekliyor', domain || ' (' || count || ' kez)', NULL, updated, 'approval'
             FROM specialist_suggestions WHERE state='proposed'
+            UNION ALL
+            SELECT 'research_pitch', id, work,
+                   title, 'Araştırma önerisi onay bekliyor', room || ' · ' || agent, NULL, created, 'approval'
+            FROM trend_project_pitches WHERE state='pending'
+            UNION ALL
+            SELECT 'skill_growth', id, work,
+                   skill_name, 'Beceri önerisi onay bekliyor', room || ' · ' || agent, NULL, created, 'approval'
+            FROM skill_growth_candidates WHERE state='pending'
         )
         SELECT items.*, w.title AS work_title FROM items LEFT JOIN works w ON w.id=items.work
         WHERE :work='' OR items.work=:work
@@ -1375,6 +1388,8 @@ class Handler(BaseHTTPRequestHandler):
                 char_info=character_engine.overview(db)
                 pending_posts=[p for p in char_info.get('posts',[]) if p.get('state')=='pending_approval']
                 pending_suggestions=[s for s in char_info.get('specialist_suggestions',[]) if s.get('state')=='proposed']
+                pending_pitches=source_research.list_all_pending_pitches(db,limit=25)
+                pending_skills=learning_loop.list_all_pending_candidates(db,limit=20)
                 comments_list=community_sync.listing(db,state='pending_approval').get('comments',[])
                 pubs=studio.rows(db.execute(
                     "SELECT id,work,mode,account,title,body,due,status FROM publication WHERE status='Onay bekliyor' ORDER BY due LIMIT 30"
@@ -1386,6 +1401,8 @@ class Handler(BaseHTTPRequestHandler):
                     'active_chains':active_chains,
                     'character_posts':pending_posts,
                     'specialist_suggestions':pending_suggestions,
+                    'research_pitches':pending_pitches,
+                    'skill_growth_candidates':pending_skills,
                     'comments':comments_list,
                     'publications':pubs,
                     'works':works_list,
@@ -1394,7 +1411,7 @@ class Handler(BaseHTTPRequestHandler):
                         'gemini':bool(API_KEY),
                         'default_model':live_default_gemini_model(prefer_pro=True) if API_KEY else '',
                         'connected_accounts':len([a for a in social_items if a.get('connected')]),
-                        'pending_total':len(pending_chains)+len(pending_posts)+len(comments_list)+len(pubs)+len(pending_suggestions),
+                        'pending_total':len(pending_chains)+len(pending_posts)+len(comments_list)+len(pubs)+len(pending_suggestions)+len(pending_pitches)+len(pending_skills),
                         'active_chains':len(active_chains),
                     },
                 }
@@ -1405,7 +1422,14 @@ class Handler(BaseHTTPRequestHandler):
             if path=='/api/devir-ozeti':
                 return orchestra_ops.handoff_brief(db,studio.field(query,'work',32,False))
             if path=='/api/trend-radar':
-                work=studio.field(query,'work',32)
+                work=studio.field(query,'work',32,False)
+                if not work:
+                    return {
+                        'work':'',
+                        'findings':[],
+                        'pitches':source_research.list_all_pending_pitches(db,limit=40),
+                        'skill_growth':learning_loop.list_all_pending_candidates(db,limit=30),
+                    }
                 return {'work':work,'findings':source_research.list_findings(db,work),'pitches':source_research.list_pitches(db,work)}
             if path=='/api/cinecode':
                 work=studio.field(query,'work',32)
@@ -1768,7 +1792,7 @@ class Handler(BaseHTTPRequestHandler):
                     api_key=API_KEY,default_gemini_model=pro_model,
                     model_resolver=choose_zero_token_stage_model,wake_event=WAKE)
             if action=='decide':
-                adv_fn=(lambda prompt:ask_gemini(resolve_live_gemini_tier('strong'),prompt,purpose='Rues Sınırlı Danışman')) if API_KEY else None
+                adv_fn=(lambda prompt:ask_gemini(resolve_live_gemini_tier('strong'),prompt,purpose='Sınırlı Danışman')) if API_KEY else None
                 return atelier_hierarchy.decide_owner_package(
                     database,asset_root(),data,
                     api_key=API_KEY,default_gemini_model=pro_model,
@@ -1867,6 +1891,11 @@ class Handler(BaseHTTPRequestHandler):
             tier_fn=(lambda tier,prompt:ask_gemini(resolve_live_gemini_tier(tier),prompt,purpose='Meczup Karakter Akışı')) if use_live_ai else None
             if action=='run_cycle':
                 return character_engine.proactive_cycle(database,model_call_by_tier=tier_fn,root=asset_root())
+            if action=='agenda_scan_now':
+                auto_tier_fn=(lambda tier,prompt:ask_gemini(resolve_live_gemini_tier(tier),prompt,purpose='Meczup Gündem Araştırması')) if (API_KEY and data.get('use_ai',True) is not False) else None
+                scan_res=character_engine.scan_agenda_feeds(database,force=True) if data.get('fetch',True) is not False else {'scanned':0,'events':0,'errors':[]}
+                synth_res=character_engine.agenda_research_cycle(database,model_call_by_tier=auto_tier_fn,root=asset_root())
+                return {**scan_res,**synth_res}
             with database() as db:
                 if action=='generate':
                     topic_txt=studio.field(data,'topic',400,False)
@@ -1874,13 +1903,18 @@ class Handler(BaseHTTPRequestHandler):
                     gen_ai=(lambda prompt:ask_gemini(picked['model'],prompt,purpose='Meczup Karakter Akışı')) if use_live_ai else None
                     return character_engine.generate_post(db,data,model_call=gen_ai,root=asset_root())
                 if action=='decide':
-                    return character_engine.decide_post(db,data)
+                    rev_ai=(lambda prompt:ask_gemini(resolve_live_gemini_tier('standard'),prompt,purpose='Meczup Paylaşım Düzeltme')) if API_KEY else None
+                    return character_engine.decide_post(db,data,model_call=rev_ai,root=asset_root())
                 if action=='cadence':
                     return character_engine.update_cadence(db,data)
                 if action=='special_day':
                     return character_engine.add_special_day(db,data)
                 if action=='specialist_decision':
                     return character_engine.decide_specialist_suggestion(db,data)
+                if action=='agenda_feed_save':
+                    return {'feed':character_engine.save_agenda_feed(db,data)}
+                if action=='agenda_feed_delete':
+                    return character_engine.delete_agenda_feed(db,data.get('id',''))
             raise ValueError('Geçerli bir karakter akışı işlemi seç.')
         if path=='/api/yorum-otomasyon':
             action=studio.field(data,'action',32,False) or 'sync_now'
@@ -1921,14 +1955,42 @@ class Handler(BaseHTTPRequestHandler):
             kind=studio.field(data,'kind',32)
             pro_model=(live_default_gemini_model(prefer_pro=True) if API_KEY else '')
             if kind=='hierarchy':
-                adv_fn=(lambda prompt:ask_gemini(resolve_live_gemini_tier('strong'),prompt,purpose='Rues Sınırlı Danışman')) if API_KEY else None
+                adv_fn=(lambda prompt:ask_gemini(resolve_live_gemini_tier('strong'),prompt,purpose='Sınırlı Danışman')) if API_KEY else None
                 return atelier_hierarchy.decide_owner_package(
                     database,asset_root(),data,
                     api_key=API_KEY,default_gemini_model=pro_model,
                     model_resolver=choose_zero_token_stage_model,advisor_call=adv_fn,wake_event=WAKE)
+            if kind=='research_pitch':
+                dec_val=studio.field(data,'decision',24)
+                if dec_val=='approve':dec_val='approved'
+                if dec_val=='reject':dec_val='rejected'
+                if dec_val=='defer':dec_val='deferred'
+                with database() as db:
+                    pitch_row=source_research.get_pitch(db,studio.field(data,'id',32))
+                    if not pitch_row:raise ValueError('Araştırma önerisi bulunamadı.')
+                    decided=source_research.decide_pitch(db,{
+                        'work':pitch_row['work'],'id':pitch_row['id'],'decision':dec_val,
+                        'note':studio.field(data,'note',500,False),
+                        'create_job':(dec_val=='approved'),'confirmed':True,
+                    })
+                chain_started=None
+                if dec_val=='approved' and data.get('launch_chain',True) is not False:
+                    urls=', '.join(decided.get('source_urls') or [])
+                    brief=f"{decided['title']}\n\nKaynak: {decided['source_says']}\n\nÖneri: {decided['commentary']}\n\nİlk çalışma: {decided['option_a']}"+(f"\nBağlantılar: {urls}" if urls else '')
+                    chain_started=atelier_hierarchy.launch_chain(
+                        database,asset_root(),{
+                            'work':decided['work'],'route':'room','room':decided['room'],
+                            'agent':decided['agent'],'title':decided['title'][:90],
+                            'instruction':brief[:3900],'brief':brief[:3900],
+                            'request_id':studio.identifier(),
+                        },
+                        api_key=API_KEY,default_gemini_model=pro_model,
+                        model_resolver=choose_zero_token_stage_model,wake_event=WAKE)
+                return {**decided,'launched_chain':chain_started}
             with database() as db:
                 if kind=='character_post':
-                    return character_engine.decide_post(db,data)
+                    rev_ai=(lambda prompt:ask_gemini(resolve_live_gemini_tier('standard'),prompt,purpose='Meczup Paylaşım Düzeltme')) if API_KEY else None
+                    return character_engine.decide_post(db,data,model_call=rev_ai,root=asset_root())
                 if kind=='comment':
                     return community_sync.decide_comment(db,DB.parent,data,send_live=bool(data.get('send_live',True)))
                 if kind=='publication':
@@ -1937,6 +1999,14 @@ class Handler(BaseHTTPRequestHandler):
                     return {'ok':bool(changed),'id':data.get('id'),'action':act}
                 if kind=='specialist_suggestion':
                     return character_engine.decide_specialist_suggestion(db,data)
+                if kind=='skill_growth':
+                    dec_val=studio.field(data,'decision',24)
+                    if dec_val=='approve':dec_val='approved'
+                    if dec_val=='reject':dec_val='rejected'
+                    if dec_val=='defer':dec_val='deferred'
+                    cand=db.execute('SELECT work FROM skill_growth_candidates WHERE id=?',(studio.field(data,'id',32),)).fetchone()
+                    if not cand:raise ValueError('Beceri önerisi bulunamadı.')
+                    return learning_loop.decide_skill_growth(db,{'work':cand['work'],'id':data.get('id'),'decision':dec_val,'confirmed':True})
             raise ValueError('Geçerli bir telefon onay türü seç.')
         if path=='/api/telefon-talimat':
             goal=studio.field(data,'goal',4000,False) or studio.field(data,'instruction',4000)
@@ -1994,6 +2064,24 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError('Geçerli bir orkestra işlemi seç.')
         if path=='/api/trend-radar-islem':
             action=studio.field(data,'action',32)
+            if action=='decide':
+                with database() as db:
+                    decided=source_research.decide_pitch(db,data)
+                chain_started=None
+                if decided.get('state')=='approved' and data.get('launch_chain') is True:
+                    pro_model=(live_default_gemini_model(prefer_pro=True) if API_KEY else '')
+                    urls=', '.join(decided.get('source_urls') or [])
+                    brief=f"{decided['title']}\n\nKaynak: {decided['source_says']}\n\nÖneri: {decided['commentary']}\n\nİlk çalışma: {decided['option_a']}"+(f"\nBağlantılar: {urls}" if urls else '')
+                    chain_started=atelier_hierarchy.launch_chain(
+                        database,asset_root(),{
+                            'work':decided['work'],'route':'room','room':decided['room'],
+                            'agent':decided['agent'],'title':decided['title'][:90],
+                            'instruction':brief[:3900],'brief':brief[:3900],
+                            'request_id':studio.identifier(),
+                        },
+                        api_key=API_KEY,default_gemini_model=pro_model,
+                        model_resolver=choose_zero_token_stage_model,wake_event=WAKE)
+                return {**decided,**({'launched_chain':chain_started} if chain_started else {})}
             with database() as db:
                 if action=='finding':return source_research.record_finding(db,data)
                 if action=='synthesize':
@@ -2002,7 +2090,6 @@ class Handler(BaseHTTPRequestHandler):
                     return source_research.synthesize_trends(db,work_id,
                         room=data.get('room') or 'Tasarı',agent=data.get('agent') or 'Araştırmacı',
                         limit=min(max(int(data.get('limit',6)),1),12),model_call=ai_fn)
-                if action=='decide':return source_research.decide_pitch(db,data)
             raise ValueError('Geçerli bir trend radarı işlemi seç.')
         if path=='/api/ogrenme-gelisim':
             action=studio.field(data,'action',32)
@@ -2037,7 +2124,7 @@ class Handler(BaseHTTPRequestHandler):
                     ai_fn=(lambda prompt:ask_gemini(resolve_live_gemini_tier('strong'),prompt,work=work_id,purpose='6 Soruluk Görsel Jüri')) if (API_KEY and data.get('use_ai') is True) else None
                     return cinecode_studio.auto_ai_jury_review(db,asset_root(),data,model_call=ai_fn)
                 if action=='select_jury_fixes':return cinecode_studio.select_jury_fixes(db,data)
-            raise ValueError('Geçerli bir Cinecode 2.5D işlemi seç.')
+            raise ValueError('Geçerli bir 2.5D sahne işlemi seç.')
         if path=='/api/youtube-ek-islem':
             action=studio.field(data,'action',32)
             with database() as db:
@@ -2975,6 +3062,21 @@ class Handler(BaseHTTPRequestHandler):
                         'SELECT j.id,j.work,j.agent FROM company_task_links l JOIN company_jobs j ON j.id=l.job WHERE l.task=?', (task['id'],)))
                 task['events'] = [dict(row) for row in db.execute(
                     'SELECT sender, recipient, message, at FROM events WHERE task=? ORDER BY id', (task['id'],))]
+            active_rooms_set, active_agents_set = set(), set()
+            if not phone:
+                for jr in db.execute("SELECT room, agent FROM company_jobs WHERE state IN ('Açık','Çalışıyor')").fetchall():
+                    if jr['room']:
+                        active_rooms_set.add(jr['room'])
+                    if jr['agent']:
+                        active_agents_set.add(jr['agent'])
+                role_to_room = {ag: rm for rm, ags in studio.ROOMS.items() for ag in ags}
+                for t in tasks:
+                    if t.get('state') in ('Kuyrukta', 'Çalışıyor'):
+                        for role in (t.get('roles') or ()):
+                            active_agents_set.add(role)
+                            rm = role_to_room.get(role) or (role if role in studio.ROOMS else '')
+                            if rm:
+                                active_rooms_set.add(rm)
             active_room_jobs = 0 if phone else db.execute(
                 "SELECT COUNT(*) FROM company_jobs WHERE state IN ('Açık','Çalışıyor')"
             ).fetchone()[0]
@@ -2993,6 +3095,18 @@ class Handler(BaseHTTPRequestHandler):
             pending_comments = (
                 db.execute("SELECT COUNT(*) FROM live_comments WHERE state='pending_approval'").fetchone()[0]
                 if db.execute("SELECT 1 FROM sqlite_master WHERE name='live_comments'").fetchone() else 0
+            )
+            pending_pitches = (
+                db.execute("SELECT COUNT(*) FROM trend_project_pitches WHERE state='pending'").fetchone()[0]
+                if db.execute("SELECT 1 FROM sqlite_master WHERE name='trend_project_pitches'").fetchone() else 0
+            )
+            pending_spec_suggestions = (
+                db.execute("SELECT COUNT(*) FROM specialist_suggestions WHERE state='proposed'").fetchone()[0]
+                if db.execute("SELECT 1 FROM sqlite_master WHERE name='specialist_suggestions'").fetchone() else 0
+            )
+            pending_skill_growth = (
+                db.execute("SELECT COUNT(*) FROM skill_growth_candidates WHERE state='pending'").fetchone()[0]
+                if db.execute("SELECT 1 FROM sqlite_master WHERE name='skill_growth_candidates'").fetchone() else 0
             )
             connected_social = (
                 db.execute("SELECT COUNT(*) FROM social_accounts WHERE connected=1").fetchone()[0]
@@ -3015,10 +3129,15 @@ class Handler(BaseHTTPRequestHandler):
                          'phoneConnected': phone_connected, 'phoneRemoteUrl': PHONE_REMOTE_URL,
                          'pendingPublications': pending_publications,
                          'team_deliveries':teams, 'taskWorks': works,
+                         'activeRoomsCount': len(active_rooms_set),
+                         'activeAgentsCount': len(active_agents_set),
                          'activeRoomJobs': active_room_jobs, 'activeRuns': active_runs,
                          'pendingMeczupApprovals': pending_meczup,
                          'pendingCharacterPosts': pending_char_posts,
                          'pendingComments': pending_comments,
+                         'pendingResearchPitches': pending_pitches,
+                         'pendingSpecialistSuggestions': pending_spec_suggestions,
+                         'pendingSkillGrowth': pending_skill_growth,
                          'connectedSocialCount': connected_social})
 
     def do_POST(self):
@@ -3290,6 +3409,11 @@ def research_worker(stop=None):
             for feed in feeds:
                 if stop.is_set():break
                 studio_automation.scan(database,feed['id'])
+            if not stop.is_set():
+                try:
+                    character_engine.scan_agenda_feeds(database,limit=2)
+                except Exception:
+                    pass
             with database() as db:
                 status = read_feed_watch(db)
             cutoff = datetime.now(timezone.utc) - timedelta(minutes=30)
@@ -3328,6 +3452,7 @@ def reporting_worker(stop=None):
                 if API_KEY else None
             )
             character_engine.proactive_cycle(database, model_call_by_tier=char_tier_fn, root=asset_root())
+            character_engine.agenda_research_cycle(database, model_call_by_tier=char_tier_fn, root=asset_root())
             community_sync.sync_cycle(database, DB.parent, model_call=comment_ai_fn, send_live=True)
         except (sqlite3.Error, ValueError, OSError, RuntimeError) as exc:
             print('Karakter/yorum otomasyon döngüsü ertelendi: ' + type(exc).__name__, file=sys.stderr)
@@ -3396,20 +3521,25 @@ def read_x_account(token):
 def send_youtube_publication(entry):
     with YOUTUBE_UPLOAD:
         account = YOUTUBE.account()
+        token_override = ''
         if not account or account['id'] != entry['account']:
-            return 'Bağlantı bekliyor', 'Onaylanan YouTube kanalını ana cihazda yeniden bağla.'
+            token_override = _resolve_multi_social_token('youtube', entry['account'])
+            if not token_override:
+                return 'Bağlantı bekliyor', 'Onaylanan YouTube kanalını ana cihazda yeniden bağla.'
         with database() as db:
             language_grant=youtube_languages.publication_grant(db,entry['id'])
             media = db.execute('SELECT size,url,name FROM assets WHERE id=? AND work=?',
                                (entry['asset'], entry['work'] or '')).fetchone()
-        if not media or media['url'] or not media['name'].lower().endswith('.mp4'):
-            return 'Yayın hatası', 'Onaylanan MP4 dosyası bulunamadı.'
+        if not media or media['url'] or not media['name'].lower().endswith(('.mp4', '.webm')):
+            return 'Yayın hatası', 'Onaylanan MP4/WebM video dosyası bulunamadı.'
         if entry['for_children'] not in (0, 1) or entry['synthetic'] not in (0, 1):
             return 'Yayın hatası', 'Onaylanan video beyanları bulunamadı.'
         try:
             uploaded = YOUTUBE.upload(entry['account'], asset_root() / entry['asset'], media['size'],
                                       entry['title'], bool(entry['for_children']), bool(entry['synthetic']),
-                                      description=entry['body'],**({'episode_languages':language_grant} if language_grant else {}))
+                                      description=entry['body'],
+                                      **({'episode_languages':language_grant} if language_grant else {}),
+                                      **({'token_override':token_override} if token_override else {}))
         except ConnectionRequired as exc:
             return 'Bağlantı bekliyor', str(exc)
         except ValueError as exc:
@@ -3419,7 +3549,7 @@ def send_youtube_publication(entry):
         except RuntimeError as exc:
             return 'Yayın hatası', str(exc)
         except OSError:
-            return 'Yayın hatası', 'Onaylanan MP4 dosyası okunamadı.'
+            return 'Yayın hatası', 'Onaylanan video dosyası okunamadı.'
     return 'Özel video yüklendi', uploaded['url']
 
 
