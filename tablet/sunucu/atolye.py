@@ -1746,7 +1746,23 @@ class Handler(BaseHTTPRequestHandler):
                     'memory_items': [{'id': item['id'], 'kind': item['kind'], 'note': item['note'][:100]}
                                      for item in context[5]],
                     'approval': studio.preview_signature(TOKEN, context, model + ':' + identity)}
-        if mode == 'gemini':
+        cmd_reply = None
+        if not preview:
+            free_fn = lambda prompt: call_free_research_model(prompt, purpose='Oda Sohbet Araştırma Komutu')
+            tier_fn = (lambda tier, prompt: ask_gemini(resolve_live_gemini_tier(tier), prompt, purpose='Oda Sohbet Araştırma')) if API_KEY else None
+            cmd_reply = character_engine.handle_research_chat_command(
+                database,
+                data.get('message', ''),
+                scope_room=context[1] or '',
+                scope_agent=context[2] or '',
+                free_model_call=free_fn,
+                model_call_by_tier=tier_fn,
+                root=asset_root(),
+            )
+        if cmd_reply:
+            speaker = context[2] or (context[4][0] if context[4] else context[1] or 'Meczup')
+            answers = [(speaker, cmd_reply)]
+        elif mode == 'gemini':
             approval = studio.field(data, 'approval', 64)
             identity = studio.field(data, 'request_id', 32)
             if not hmac.compare_digest(approval, studio.preview_signature(TOKEN, context, model + ':' + identity)):
@@ -1904,9 +1920,21 @@ class Handler(BaseHTTPRequestHandler):
                 auto_tier_fn=(lambda tier,prompt:ask_gemini(resolve_live_gemini_tier(tier),prompt,purpose='Meczup Oda Araştırması')) if (API_KEY and allow_ai) else None
                 free_fn=(lambda prompt:call_free_research_model(prompt,purpose='Oda Açık Araştırması')) if allow_ai else None
                 target_room=studio.field(data,'room',40,False)
-                room_res=character_engine.scan_room_open_research(database,force=True,room=target_room,rooms_per_cycle=int(data.get('rooms_per_cycle') or 3)) if data.get('fetch',True) is not False else {'rooms_scanned':0,'events':0,'rooms':[],'errors':[]}
+                target_rooms=data.get('rooms') if isinstance(data.get('rooms'),list) else None
+                room_res=character_engine.scan_room_open_research(
+                    database,force=True,room=target_room,rooms=target_rooms,
+                    rooms_per_cycle=int(data.get('rooms_per_cycle') or 10),
+                ) if data.get('fetch',True) is not False else {'rooms_scanned':0,'events':0,'rooms':[],'errors':[]}
                 synth_res=character_engine.agenda_research_cycle(database,model_call_by_tier=auto_tier_fn,free_model_call=free_fn,root=asset_root())
                 return {**room_res,**synth_res}
+            if action=='radar_scan_now':
+                allow_ai = data.get('use_ai', True) is not False
+                auto_tier_fn=(lambda tier,prompt:ask_gemini(resolve_live_gemini_tier(tier),prompt,purpose='Tasarı Aktif Radarı')) if (API_KEY and allow_ai) else None
+                free_fn=(lambda prompt:call_free_research_model(prompt,purpose='Tasarı Aktif Radarı')) if allow_ai else None
+                return character_engine.tasari_radar_cycle(
+                    database,force=True,free_model_call=free_fn,
+                    model_call_by_tier=auto_tier_fn,root=asset_root(),
+                )
             with database() as db:
                 if action=='generate':
                     topic_txt=studio.field(data,'topic',400,False)
@@ -1928,6 +1956,8 @@ class Handler(BaseHTTPRequestHandler):
                     return character_engine.delete_agenda_feed(db,data.get('id',''))
                 if action=='room_research_save':
                     return {'room_research':character_engine.save_room_research(db,data)}
+                if action=='radar_save':
+                    return {'radar_settings':character_engine.save_radar_settings(db,data)}
             raise ValueError('Geçerli bir karakter akışı işlemi seç.')
         if path=='/api/yorum-otomasyon':
             action=studio.field(data,'action',32,False) or 'sync_now'
@@ -2499,7 +2529,20 @@ class Handler(BaseHTTPRequestHandler):
             if claim['existing']:
                 return claim['existing']
             try:
-                if mode=='gemini':
+                free_fn = lambda prompt: call_free_research_model(prompt, purpose='Meczup Sohbet Araştırma Komutu')
+                tier_fn = (lambda tier, prompt: ask_gemini(resolve_live_gemini_tier(tier), prompt, purpose='Meczup Sohbet Araştırma')) if API_KEY else None
+                cmd_reply = character_engine.handle_research_chat_command(
+                    database,
+                    data.get('message', ''),
+                    scope_room='',
+                    scope_agent='',
+                    free_model_call=free_fn,
+                    model_call_by_tier=tier_fn,
+                    root=asset_root(),
+                )
+                if cmd_reply:
+                    answer = cmd_reply
+                elif mode=='gemini':
                     answer=ask_gemini(model,claim['context']['prompt'],purpose='Meczup serbest sohbet')
                 elif mode=='gateway':
                     answer=model_gateway.call(database,gateway['id'],claim['context']['prompt'],
@@ -3483,7 +3526,20 @@ def research_worker(stop=None):
                 studio_automation.scan(database,feed['id'])
             if not stop.is_set():
                 try:
-                    character_engine.scan_room_open_research(database,rooms_per_cycle=2)
+                    radar_tier_fn = (
+                        (lambda tier, prompt: ask_gemini(resolve_live_gemini_tier(tier), prompt, purpose='Tasarı Aktif Radarı'))
+                        if API_KEY else None
+                    )
+                    character_engine.tasari_radar_cycle(
+                        database,
+                        free_model_call=call_free_research_model,
+                        model_call_by_tier=radar_tier_fn,
+                        root=asset_root(),
+                    )
+                except Exception:
+                    pass
+                try:
+                    character_engine.scan_room_open_research(database,rooms_per_cycle=3)
                 except Exception:
                     pass
                 try:

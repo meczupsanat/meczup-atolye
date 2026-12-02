@@ -88,7 +88,7 @@ def extract_skill_candidate(db,data):
 
 
 def decide_skill_growth(db,data):
-    """Owner explicitly approves (creating a versioned skill proposal), defers, or rejects."""
+    """Owner explicitly approves (immediately activating the versioned skill in one click), defers, or rejects."""
     import agent_skills
     work=studio.field(data,'work',32);studio.work_row(db,work)
     candidate_id=studio.field(data,'id',32)
@@ -98,6 +98,7 @@ def decide_skill_growth(db,data):
     if decision not in ('approved','deferred','rejected'):
         raise ValueError('Karar approved, deferred veya rejected olmalı.')
     proposal_id=row['proposal_id']
+    activated=None
     if decision=='approved':
         if data.get('confirmed') is not True:
             raise ValueError('Beceri önerisini onaylamak için açık onay gerekli.')
@@ -108,9 +109,15 @@ def decide_skill_growth(db,data):
                 'description':row['description'],'instructions':row['proposed_instructions'],
                 'note':row['rationale'][:240]})
             proposal_id=created['id']
+        # Single-click activation: owner already explicitly confirmed above, so activate immediately!
+        activated=agent_skills.approve_proposal(db,{'id':proposal_id,'confirmed':True})
     db.execute('UPDATE skill_growth_candidates SET state=?,proposal_id=?,decided=? WHERE id=?',
         (decision,proposal_id,studio.stamp(),candidate_id))
-    return dict(db.execute('SELECT * FROM skill_growth_candidates WHERE id=?',(candidate_id,)).fetchone())
+    out=dict(db.execute('SELECT * FROM skill_growth_candidates WHERE id=?',(candidate_id,)).fetchone())
+    if activated:
+        out['activated']=True
+        out['skill_version']=activated.get('version')
+    return out
 
 
 def list_all_pending_candidates(db,limit=30):
@@ -119,5 +126,29 @@ def list_all_pending_candidates(db,limit=30):
         "LEFT JOIN works w ON w.id=c.work WHERE c.state='pending' ORDER BY c.created DESC LIMIT ?",
         (limit,),
     )]
+
+
+def list_room_lessons(db,work,room,limit=8):
+    """Return both current-work room lessons AND cross-work domain research expertise for this room."""
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='work_lessons'").fetchone():
+        return []
+    work_rows=[dict(r) for r in db.execute(
+        'SELECT agent,kind,note,created FROM work_lessons WHERE work=? AND room=? ORDER BY created DESC LIMIT ?',
+        (work,room,limit))]
+    research_rows=[dict(r) for r in db.execute(
+        "SELECT agent,kind,note,created FROM work_lessons WHERE room=? AND kind='research_insight' "
+        "ORDER BY created DESC LIMIT ?",
+        (room,limit))]
+    merged,seen=[],set()
+    for row in work_rows+research_rows:
+        key=(row['agent'],row['kind'],row['note'].strip()[:160])
+        if key in seen:
+            continue
+        seen.add(key)
+        merged.append({'agent':row['agent'],'kind':row['kind'],'note':row['note']})
+        if len(merged)>=limit:
+            break
+    return merged
+
 
 

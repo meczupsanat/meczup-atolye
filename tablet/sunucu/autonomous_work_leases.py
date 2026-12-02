@@ -135,11 +135,11 @@ def release(db, goal_id, position, holder, token):
     # Retain the fencing counter. Deleting the row would let the next
     # claimant restart at token 1, making stale worker tokens valid again.
     now = _now()
-    now_iso = now.isoformat()
+    now_iso = now.isoformat(timespec='microseconds')
     updated = db.execute("""UPDATE autonomous_work_leases
         SET expires_at=?,updated_at=?
         WHERE goal=? AND position=? AND holder=? AND token=? AND expires_at>?""",
-        ((now-timedelta(microseconds=1)).isoformat(),now_iso,
+        ((now-timedelta(seconds=1)).isoformat(timespec='microseconds'),now_iso,
          goal_id,position,holder,token,now_iso))
     if updated.rowcount != 1:
         raise ValueError("Lease not owned, expired or already replaced")

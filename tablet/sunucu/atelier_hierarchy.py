@@ -638,23 +638,25 @@ def _specialist_prompt(db, work, stage, goal_text, stage_index, total_stages, re
     intra = list(stage.get('intra_agents') or (agent,))
     intra_methods = {ag: studio.METHODS.get(ag, '') for ag in intra}
     skills_txt = []
+    seen_skills = set()
     for ag in intra:
-        for sk in agent_skills.eligible(db, work, room, ag):
+        for sk in agent_skills.active_room_skills(db, room, ag, prefer_work=work):
+            key = (ag, sk['id'])
+            if key in seen_skills:
+                continue
+            seen_skills.add(key)
             skills_txt.append({'ajan': ag, 'beceri': sk['name'], 'adimlar': sk['instructions'][:900]})
     assets = [dict(r) for r in db.execute(
         'SELECT name,size,created FROM assets WHERE work=? AND url IS NULL ORDER BY created DESC LIMIT 20', (work,)
     )]
     import autonomy_policy
+    import character_engine
     work_perm = autonomy_policy.work_permission(db, work)
     full_text_allowed = bool(work_perm.get('allow_full_text_ai', True))
     source_excerpts = extract_pool_source_excerpts(db, root, work) if full_text_allowed else []
     trend_signals = extract_inspiration_and_trends(db, work)
-    lessons = []
-    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='work_lessons'").fetchone():
-        lessons = [dict(r) for r in db.execute(
-            'SELECT agent,kind,note FROM work_lessons WHERE work=? AND room=? ORDER BY created DESC LIMIT 6',
-            (work, room)
-        )]
+    lessons = learning_loop.list_room_lessons(db, work, room, limit=8)
+    live_web_brief = character_engine.live_task_research_brief(db, room, agent, goal_text, stage['focus'])
     envelope = {
         'hiyerarsi': 'Kullanıcı -> Meczup -> Oda -> Ajan -> Oda -> Meczup -> Kullanıcı',
         'denetleyen_ust_akil': 'Meczup',
@@ -662,7 +664,7 @@ def _specialist_prompt(db, work, stage, goal_text, stage_index, total_stages, re
         'sorumlu_bas_uzman': agent,
         'oda_ici_ajan_zinciri': intra,
         'oda_ici_uzman_yontemleri': intra_methods,
-        'uzman_becerileri': skills_txt[:4],
+        'uzman_becerileri': skills_txt[:6],
         'asama': f"{stage_index + 1}/{total_stages} · {stage['title']}",
         'bu_odanin_gorevi': stage['focus'],
         'kullanici_ana_hedefi': goal_text,
@@ -673,6 +675,8 @@ def _specialist_prompt(db, work, stage, goal_text, stage_index, total_stages, re
         'esin_atlasi_trend_ve_firsat_sinyalleri': trend_signals,
         'onceki_ogrenilen_dersler': lessons,
     }
+    if live_web_brief:
+        envelope['anlik_guncel_web_arastirmasi'] = live_web_brief
     if not full_text_allowed:
         envelope['tam_metin_gizlilik_kalkani'] = (
             'K4/K13 tam metin koruması aktif: Bu mühürlü eserin tam şiir/DOCX/metin içeriği '

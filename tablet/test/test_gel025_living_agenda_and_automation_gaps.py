@@ -411,6 +411,183 @@ class Gel025LivingAgendaAndAutomationGapsTest(unittest.TestCase):
         self.assertGreaterEqual(len(phone.get('skill_growth_candidates') or []), 1)
         self.assertTrue(any(len(p.get('pipeline_trace') or []) == 4 for p in phone.get('character_posts') or []))
 
+    def test_7_tasari_radar_multi_room_deep_dive_chat_control_1click_skill_and_cross_work_expertise(self):
+        """Verify all 6 living research upgrades:
+        1) Tasarı Active Radar (20m) -> Meczup noise filter + multi-room routing -> immediate deep dive (no 12h wait)
+        2) Per-room 1/3/5h periods + toggle + multi-room instant scan (`rooms=[...]`)
+        3) Natural-language chat control via Meczup chat AND Room/Agent chat (while ordinary chat stays untouched)
+        4) Single-click skill growth activation (no double approval!)
+        5) Cross-work carryover of approved skills + research_insight expertise into a brand-new work
+        6) On-demand live task research grounding in atelier_hierarchy._specialist_prompt + Radar İz Defteri
+        """
+        from unittest.mock import patch
+        import agent_skills
+        import atelier_hierarchy
+        import studio_automation
+
+        # 1) Tasarı Active Radar -> Meczup filters noise & routes real multi-domain signal to 2+ rooms for instant deep dive!
+        radar_xml = """<rss><channel><item>
+          <guid>radar-noise-1</guid>
+          <title>Süper Lig maç skoru ve transfer haberi gündemi</title>
+          <link>https://example.org/spor-gurultu</link>
+          <description>Maç skoru ve transfer dedikodusu.</description>
+        </item><item>
+          <guid>radar-art-1</guid>
+          <title>2027 Uluslararası Müzikli Şiir ve Kısa Film Festivali Açık Çağrısı</title>
+          <link>https://example.org/muzikli-siir-kisa-film-2027</link>
+          <description>Bağımsız akustik beste, şiir anlatımı ve kısa film kurgu projeleri için ödüllü çağrı.</description>
+        </item></channel></rss>""".encode('utf-8')
+
+        deep_xml = """<rss><channel><item>
+          <guid>deep-1</guid>
+          <title>Festival şartnamesi: bağımsız müzikli kısa filmlerde ses ve kurgu kriterleri</title>
+          <link>https://example.org/festival-detay-2027</link>
+          <description>Jüri özgün akustik vokal, sade kurgu ritmi ve çok dilli altyazı arıyor.</description>
+        </item></channel></rss>""".encode('utf-8')
+
+        fetched_urls = []
+
+        def fake_radar_fetch(url):
+            fetched_urls.append(url)
+            if len(fetched_urls) == 1:
+                return radar_xml
+            return deep_xml
+
+        radar_res = character_engine.tasari_radar_cycle(
+            atolye.database,
+            force=True,
+            fetcher=fake_radar_fetch,
+            now=datetime(2026, 12, 2, 12, 0, tzinfo=timezone.utc),
+            root=atolye.asset_root(),
+        )
+        self.assertTrue(radar_res['ran'])
+        self.assertEqual(radar_res['signals'], 2)
+        self.assertEqual(radar_res['filtered'], 1, 'Meczup must filter irrelevant sports noise')
+        self.assertEqual(radar_res['routed'], 1, 'Meczup must route genuine multi-domain cultural signal')
+        deep_rooms = [d['room'] for d in radar_res['deep_dives']]
+        self.assertGreaterEqual(len(deep_rooms), 2, f'Multi-room routing expected >=2 rooms, got {deep_rooms}')
+        self.assertGreaterEqual(len(fetched_urls), 3, 'Tasarı radar + each routed room must run its own deep search')
+
+        # Radar İz Defteri recorded both the filtered noise and the multi-room routed signal!
+        ov = self.fx.api('/api/karakter-akisi')
+        log_verdicts = {lg['meczup_verdict'] for lg in ov.get('radar_log') or []}
+        self.assertIn('filtered', log_verdicts)
+        self.assertIn('routed', log_verdicts)
+        self.assertEqual(ov['radar_settings']['routed_count'], 1)
+
+        # 2) Per-room 1 / 3 / 5h periods + toggle + multi-room instant scan
+        self.fx.api('/api/karakter-akisi', {'action': 'room_research_save', 'room': 'Müzisyen', 'interval_hours': 1, 'enabled': True})
+        self.fx.api('/api/karakter-akisi', {'action': 'room_research_save', 'room': 'Kurgu', 'interval_hours': 5, 'enabled': True})
+        scan_two = character_engine.scan_room_open_research(
+            atolye.database,
+            rooms=['Müzisyen', 'Kurgu'],
+            force=True,
+            fetcher=lambda _u: deep_xml,
+            now=datetime(2026, 12, 2, 13, 0, tzinfo=timezone.utc),
+        )
+        self.assertEqual(set(scan_two['rooms']), {'Müzisyen', 'Kurgu'})
+        with atolye.database() as db:
+            m_row = dict(db.execute("SELECT interval_hours, next_due FROM character_room_research WHERE room='Müzisyen'").fetchone())
+            k_row = dict(db.execute("SELECT interval_hours, next_due FROM character_room_research WHERE room='Kurgu'").fetchone())
+        self.assertEqual(m_row['interval_hours'], 1)
+        self.assertEqual(k_row['interval_hours'], 5)
+        self.assertTrue(m_row['next_due'].startswith('2026-12-02T14:00:00'), m_row['next_due'])
+        self.assertTrue(k_row['next_due'].startswith('2026-12-02T18:00:00'), k_row['next_due'])
+
+        # 3) Natural-language chat control via Meczup AND Room/Agent chat (normal chat stays untouched!)
+        # 3a) Meczup multi-clause period command
+        m1 = self.fx.api('/api/meczup-sohbet', {
+            'mode': 'local', 'include_shared': False,
+            'message': 'Sosyal Medya 1 saatte bir, Yazı Atölyesi 5 saatte bir tarasın',
+            'request_id': f'{1001:032x}',
+        })
+        self.assertIn('Tamam (Meczup)', m1['reply'])
+        # 3b) Meczup toggle off command + Tasarı radar interval command
+        m2 = self.fx.api('/api/meczup-sohbet', {
+            'mode': 'local', 'include_shared': False,
+            'message': 'Finans odasının taramasını kapat',
+            'request_id': f'{1002:032x}',
+        })
+        self.assertIn('kapatıldı', m2['reply'])
+        m3 = self.fx.api('/api/meczup-sohbet', {
+            'mode': 'local', 'include_shared': False,
+            'message': 'Tasarı radarını 30 dk yap',
+            'request_id': f'{1003:032x}',
+        })
+        self.assertIn('30 dk', m3['reply'])
+        # 3c) Direct Room / Agent chat command (no room name needed — targets active room!)
+        self.fx.api('/api/sohbet', {
+            'work': self.fx.work, 'room': 'Müzisyen', 'agent': 'Müzisyen',
+            'mode': 'local', 'message': '3 saatte bir taramaya çık',
+            'include_memory': False, 'include_history': False,
+        })
+        # 3d) Ordinary chat ("Merhaba") is NEVER intercepted!
+        m_normal = self.fx.api('/api/meczup-sohbet', {
+            'mode': 'local', 'include_shared': False,
+            'message': 'Merhaba Meczup, bugün nasılsın?', 'request_id': f'{1004:032x}',
+        })
+        self.assertNotIn('Tamam (Meczup):', m_normal['reply'])
+
+        with atolye.database() as db:
+            by_rm = {r['room']: r for r in character_engine.list_room_research(db)}
+            self.assertEqual(by_rm['social']['interval_hours'], 1)
+            self.assertEqual(by_rm['Redaktör']['interval_hours'], 5)
+            self.assertFalse(by_rm['finance']['enabled'])
+            self.assertEqual(by_rm['Müzisyen']['interval_hours'], 3)
+            self.assertEqual(character_engine.get_radar_settings(db)['interval_minutes'], 30)
+
+        # 4) Single-click skill growth activation (no double approval!) + 5) Cross-work carryover to a BRAND-NEW work!
+        with atolye.database() as db:
+            l1 = learning_loop.record(
+                db, work=self.fx.work, room='Müzisyen', agent='Müzisyen',
+                subject='cross-work-akustik-1', kind='research_insight',
+                note='Oda akustiği mikrofonda düşük gürültü ve sade vokal dengesiyle öne çıkar.',
+                evidence='https://example.org/festival-detay-2027',
+            )
+            cand = learning_loop.extract_skill_candidate(db, {
+                'work': self.fx.work, 'room': 'Müzisyen', 'agent': 'Müzisyen',
+                'lesson': l1['id'], 'skill_id': 'ozel-akustik-vokal-dengesi',
+                'skill_name': 'Akustik Vokal Dengesi',
+                'description': 'Canlı oda akustiğinde vokal ve enstrüman dengesini koru.',
+                'improvement': 'Her beste taslağında oda akustiğini ve nefes boşluklarını koru; gereksiz kompresyon önerme; kaynaklı referansla ilerle.',
+                'rationale': 'Açık müzik araştırmasından elde edilen uzmanlık becerisi.',
+            })
+            approved_sg = learning_loop.decide_skill_growth(db, {
+                'work': self.fx.work, 'id': cand['id'], 'decision': 'approved', 'confirmed': True,
+            })
+            self.assertEqual(approved_sg['state'], 'approved')
+            self.assertTrue(approved_sg.get('activated'), 'Single-click approval must activate the skill immediately!')
+            # Verify no unapproved proposal left dangling
+            prop_state = db.execute('SELECT state FROM agent_skill_proposals WHERE id=?', (approved_sg['proposal_id'],)).fetchone()[0]
+            self.assertEqual(prop_state, 'Onaylandı')
+
+        # Create a BRAND-NEW work (completely separate from self.fx.work — proves zero lock-in to old works!)
+        brand_new_work = self.fx.api('/api/eser', {
+            'title': 'Gelecek Yeni Proje', 'kind': 'Şarkı', 'rooms': ['Müzisyen', 'Tasarı', 'Kurgu']
+        })['id']
+
+        # 5 & 6) Brand-new work's specialist prompt inherits BOTH cross-work approved skill + research_insight lessons
+        #        AND runs on-demand $0 live web research when goal asks for current/festival trends!
+        with patch.object(studio_automation, 'fetch_feed', side_effect=lambda _u: deep_xml):
+            with atolye.database() as db:
+                prompt_text = atelier_hierarchy._specialist_prompt(
+                    db, brand_new_work,
+                    {'room': 'Müzisyen', 'agent': 'Müzisyen', 'title': 'Müzik Hazırlık', 'focus': 'Güncel akustik düzenleme', 'intra_agents': ('Müzisyen',)},
+                    '2027 kısa film festivali için güncel akustik beste taslağı hazırla',
+                    0, 1, root=atolye.asset_root(),
+                )
+                # Approved skill from old work carried automatically to brand-new work!
+                self.assertIn('Akustik Vokal Dengesi', prompt_text)
+                # Cross-work research_insight expertise carried automatically to brand-new work!
+                self.assertIn('Oda akustiği mikrofonda düşük gürültü', prompt_text)
+                # On-demand live task web research grounded the prompt!
+                self.assertIn('anlik_guncel_web_arastirmasi', prompt_text)
+                self.assertIn('Festival şartnamesi', prompt_text)
+                # And logged into Radar İz Defteri!
+                live_logs = [lg for lg in character_engine.list_radar_log(db, limit=10) if lg['source_kind'] == 'task_live_research']
+                self.assertGreaterEqual(len(live_logs), 1)
+
 
 if __name__ == '__main__':
     unittest.main()
+

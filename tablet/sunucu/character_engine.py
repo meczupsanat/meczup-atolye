@@ -65,18 +65,25 @@ DEFAULT_AGENDA_FEEDS = (
     ('agenda-teknoloji', 'Google Yapay Zekâ & Teknoloji Bloğu', 'https://blog.google/technology/ai/rss/', 'yapay_zeka_teknoloji'),
 )
 
-# All 10 rooms' default open-web research topics (100% generic across any current or future Meczup works)
+# All 10 rooms' default open-web research topics & default periodic hours (1, 3, or 5h; 100% generic across all works)
+ALLOWED_ROOM_INTERVAL_HOURS = (1, 3, 5)
+ALLOWED_RADAR_INTERVAL_MINUTES = (15, 20, 30, 60)
+DEFAULT_TASARI_RADAR_INTERVAL_MIN = 20
+DEFAULT_TASARI_RADAR_QUERIES = (
+    'kültür sanat bağımsız müzik çağdaş şiir kısa film yarışma festival açık çağrı yeni medya'
+)
+
 ROOM_RESEARCH_PROFILES = (
-    ('Müzisyen', 'Müzisyen', 'muzik', 'bağımsız müzik akustik beste vokal prodüksiyon'),
-    ('Redaktör', 'Şair', 'edebiyat', 'çağdaş şiir edebiyat kitap anlatı sanat'),
-    ('Kurgu', 'Görsel Yönetmen', 'gorsel_sinema', 'bağımsız sinema görsel anlatım kısa film kurgu'),
-    ('Tasarı', 'Proje Yürütücüsü', 'yapay_zeka_teknoloji', 'yaratıcı sanat projeleri yeni medya yapay zeka'),
-    ('social', 'Sosyal Medya Koordinatörü', 'pazarlama_pr', 'youtube shorts instagram reels içerik formatları'),
-    ('marketing', 'Kampanya Stratejisti', 'pazarlama_pr', 'bağımsız sanatçı kitle büyümesi kültür sanat tanıtım'),
-    ('analysis', 'Fırsat Takipçisi', 'firsat_yarisma', 'kültür sanat yarışma festival açık çağrı ödül'),
-    ('finance', 'Makro Analist', 'ekonomi_kripto', 'ekonomi merkez bankası enflasyon piyasa kültür ekonomisi'),
-    ('mail', 'İş Birliği Sorumlusu', 'pazarlama_pr', 'kültür sanat sponsorluk iş birliği telif hakları'),
-    ('ledger', 'Bütçe Takipçisi', 'ekonomi_kripto', 'bağımsız sanatçı üretim bütçesi telif gelir modeli'),
+    ('Müzisyen', 'Müzisyen', 'muzik', 'bağımsız müzik akustik beste vokal prodüksiyon', 3),
+    ('Redaktör', 'Şair', 'edebiyat', 'çağdaş şiir edebiyat kitap anlatı sanat', 3),
+    ('Kurgu', 'Görsel Yönetmen', 'gorsel_sinema', 'bağımsız sinema görsel anlatım kısa film kurgu', 3),
+    ('Tasarı', 'Araştırmacı', 'yapay_zeka_teknoloji', 'yaratıcı sanat projeleri yeni medya yapay zeka kültür gündem', 1),
+    ('social', 'Sosyal Medya Koordinatörü', 'pazarlama_pr', 'youtube shorts instagram reels içerik formatları', 1),
+    ('marketing', 'Kampanya Stratejisti', 'pazarlama_pr', 'bağımsız sanatçı kitle büyümesi kültür sanat tanıtım', 1),
+    ('analysis', 'Fırsat Takipçisi', 'firsat_yarisma', 'kültür sanat yarışma festival açık çağrı ödül', 1),
+    ('finance', 'Makro Analist', 'ekonomi_kripto', 'ekonomi merkez bankası enflasyon piyasa kültür ekonomisi', 1),
+    ('mail', 'İş Birliği Sorumlusu', 'pazarlama_pr', 'kültür sanat sponsorluk iş birliği telif hakları', 3),
+    ('ledger', 'Bütçe Takipçisi', 'ekonomi_kripto', 'bağımsız sanatçı üretim bütçesi telif gelir modeli', 5),
 )
 
 DEFAULT_CADENCE = (
@@ -88,12 +95,14 @@ DEFAULT_CADENCE = (
 
 # Domain specialist routing table (domain_key, keywords, room, agent, dedicated)
 DOMAIN_ROUTES = (
-    ('muzik', ('müzik', 'muzik', 'şarkı', 'sarki', 'güfte', 'gufte', 'vokal', 'gitar', 'piyano', 'beste', 'suno', 'aranjman', 'albüm', 'enstrüman'), 'Müzisyen', 'Müzisyen', True),
-    ('edebiyat', ('şiir', 'siir', 'edebiyat', 'kitap', 'roman', 'yazar', 'şair', 'dize', 'mısra', 'sözlük', 'okuma'), 'Redaktör', 'Şair', True),
+    ('muzik', ('müzik', 'muzik', 'şarkı', 'sarki', 'güfte', 'gufte', 'vokal', 'gitar', 'piyano', 'beste', 'suno', 'aranjman', 'albüm', 'enstrüman', 'akustik'), 'Müzisyen', 'Müzisyen', True),
+    ('edebiyat', ('şiir', 'siir', 'edebiyat', 'kitap', 'roman', 'yazar', 'şair', 'dize', 'mısra', 'sözlük', 'okuma', 'anlatı'), 'Redaktör', 'Şair', True),
     ('ekonomi_kripto', ('ekonomi', 'kripto', 'bitcoin', 'btc', 'eth', 'borsa', 'faiz', 'enflasyon', 'tcmb', 'fed', 'dolar', 'altın', 'piyasa', 'hisse'), 'finance', 'Makro Analist', True),
-    ('gorsel_sinema', ('sinema', 'film', 'görsel', 'resim', 'yağlı boya', 'animasyon', 'kamera', 'kurgu', 'sahne', 'estetik'), 'Kurgu', 'Görsel Yönetmen', True),
-    ('pazarlama_pr', ('pazarlama', 'reklam', 'pr', 'kampanya', 'marka', 'büyüme', 'kitle', 'sponsor'), 'marketing', 'Kampanya Stratejisti', True),
-    ('firsat_yarisma', ('yarışma', 'festival', 'çağrı', 'ödül', 'burs', 'fon'), 'analysis', 'Fırsat Takipçisi', True),
+    ('gorsel_sinema', ('sinema', 'film', 'kısa film', 'görsel', 'resim', 'yağlı boya', 'animasyon', 'kamera', 'kurgu', 'sahne', 'estetik', 'video'), 'Kurgu', 'Görsel Yönetmen', True),
+    ('pazarlama_pr', ('pazarlama', 'reklam', 'pr', 'kampanya', 'marka', 'büyüme', 'kitle', 'sosyal medya', 'shorts', 'reels'), 'marketing', 'Kampanya Stratejisti', True),
+    ('firsat_yarisma', ('yarışma', 'festival', 'çağrı', 'ödül', 'burs', 'fon', 'başvuru'), 'analysis', 'Fırsat Takipçisi', True),
+    ('isbirligi', ('sponsor', 'sponsorluk', 'iş birliği', 'işbirliği', 'ajans', 'basın bülteni'), 'mail', 'İş Birliği Sorumlusu', True),
+    ('sosyal_akis', ('youtube', 'instagram', 'tiktok', 'twitter', 'topluluk', 'etkileşim', 'izleyici', 'yorum'), 'social', 'Sosyal Medya Koordinatörü', True),
 )
 
 UNCOVERED_DOMAINS = (
@@ -184,6 +193,7 @@ def initialize(db):
         domain TEXT NOT NULL DEFAULT 'genel_gundem',
         queries TEXT NOT NULL DEFAULT '',
         enabled INTEGER NOT NULL DEFAULT 1,
+        interval_hours INTEGER NOT NULL DEFAULT 3,
         last_scanned TEXT NOT NULL DEFAULT '',
         next_due TEXT NOT NULL DEFAULT '',
         findings_count INTEGER NOT NULL DEFAULT 0,
@@ -191,6 +201,32 @@ def initialize(db):
         last_error TEXT NOT NULL DEFAULT '',
         updated TEXT NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS tasari_radar_state(
+        id INTEGER PRIMARY KEY CHECK(id=1),
+        enabled INTEGER NOT NULL DEFAULT 1,
+        interval_minutes INTEGER NOT NULL DEFAULT 20,
+        queries TEXT NOT NULL DEFAULT '',
+        last_scanned TEXT NOT NULL DEFAULT '',
+        next_due TEXT NOT NULL DEFAULT '',
+        last_error TEXT NOT NULL DEFAULT '',
+        signals_found INTEGER NOT NULL DEFAULT 0,
+        routed_count INTEGER NOT NULL DEFAULT 0,
+        updated TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS character_radar_log(
+        id TEXT PRIMARY KEY,
+        source_kind TEXT NOT NULL,
+        source_room TEXT NOT NULL,
+        headline TEXT NOT NULL,
+        url TEXT NOT NULL DEFAULT '',
+        meczup_verdict TEXT NOT NULL,
+        meczup_note TEXT NOT NULL DEFAULT '',
+        target_rooms TEXT NOT NULL DEFAULT '[]',
+        findings_count INTEGER NOT NULL DEFAULT 0,
+        lessons_count INTEGER NOT NULL DEFAULT 0,
+        created TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS character_radar_log_created ON character_radar_log(created DESC);
     ''')
     cols = {row[1] for row in db.execute('PRAGMA table_info(character_posts)').fetchall()}
     if 'work' not in cols:
@@ -201,6 +237,11 @@ def initialize(db):
         db.execute("ALTER TABLE character_posts ADD COLUMN media_kind TEXT NOT NULL DEFAULT ''")
     if 'pipeline_trace' not in cols:
         db.execute("ALTER TABLE character_posts ADD COLUMN pipeline_trace TEXT NOT NULL DEFAULT '[]'")
+    rr_cols = {row[1] for row in db.execute('PRAGMA table_info(character_room_research)').fetchall()}
+    if 'interval_hours' not in rr_cols:
+        db.execute("ALTER TABLE character_room_research ADD COLUMN interval_hours INTEGER NOT NULL DEFAULT 3")
+        for r_room, _r_ag, _r_dom, _r_q, r_hrs in ROOM_RESEARCH_PROFILES:
+            db.execute('UPDATE character_room_research SET interval_hours=? WHERE room=?', (r_hrs, r_room))
     now_iso = studio.stamp()
     for plat, daily, weekly, fmts in DEFAULT_CADENCE:
         if not db.execute('SELECT 1 FROM character_cadence WHERE platform=?', (plat,)).fetchone():
@@ -219,11 +260,19 @@ def initialize(db):
             'INSERT OR IGNORE INTO character_agenda_feeds VALUES(?,?,?,?,1,\'\',\'\',\'\',?)',
             (fid, fname, furl, fdom, now_iso),
         )
-    for r_room, r_agent, r_dom, r_queries in ROOM_RESEARCH_PROFILES:
+    for r_room, r_agent, r_dom, r_queries, r_hrs in ROOM_RESEARCH_PROFILES:
         db.execute(
-            "INSERT OR IGNORE INTO character_room_research VALUES(?,?,?,?,1,'','',0,0,'',?)",
-            (r_room, r_agent, r_dom, r_queries, now_iso),
+            "INSERT OR IGNORE INTO character_room_research"
+            "(room,agent,domain,queries,enabled,interval_hours,last_scanned,next_due,findings_count,lessons_count,last_error,updated) "
+            "VALUES(?,?,?,?,1,?,'','',0,0,'',?)",
+            (r_room, r_agent, r_dom, r_queries, r_hrs, now_iso),
         )
+    db.execute(
+        "INSERT OR IGNORE INTO tasari_radar_state"
+        "(id,enabled,interval_minutes,queries,last_scanned,next_due,last_error,signals_found,routed_count,updated) "
+        "VALUES(1,1,?,?, '', '', '', 0, 0, ?)",
+        (DEFAULT_TASARI_RADAR_INTERVAL_MIN, DEFAULT_TASARI_RADAR_QUERIES, now_iso),
+    )
 
 
 def _kw_match(text, kw):
@@ -282,6 +331,59 @@ def route_topic_to_specialist(topic, db=None):
         'suggested_agent': suggested_agent,
         'note': 'Bu alanın özel uzmanı yok; Gündem Editörü + Araştırmacı + Yazar birlikte Meczup diliyle hazırladı.',
     }
+
+
+def route_topic_to_specialists(topic, db=None, max_rooms=3):
+    """Return 1..max_rooms matching specialist rooms for a topic (multi-room Meczup routing).
+    Example: 'Uluslararası müzikli şiir ve kısa film yarışması' -> [Müzisyen, Redaktör, Kurgu / analysis].
+    """
+    low = (topic or '').lower().replace('i\u0307', 'i')
+    scored = []
+    seen_rooms = set()
+    for domain, kws, room, agent, dedicated in DOMAIN_ROUTES:
+        hits = sum(1 for k in kws if _kw_match(low, k))
+        if hits > 0 and room not in seen_rooms:
+            seen_rooms.add(room)
+            scored.append((hits, {
+                'domain': domain,
+                'room': room,
+                'agent': agent,
+                'dedicated': dedicated,
+                'used_core_triad': False,
+                'collaborators': [agent],
+                'note': f'{agent} kendi uzmanlık alanında inceledi.',
+            }))
+    for dom, kws, s_room, s_agent in UNCOVERED_DOMAINS:
+        hits = sum(1 for k in kws if _kw_match(low, k))
+        if hits > 0 and s_room not in seen_rooms:
+            seen_rooms.add(s_room)
+            resolved_agent = s_agent
+            if db is not None:
+                try:
+                    acc = db.execute(
+                        "SELECT suggested_agent FROM specialist_suggestions WHERE domain=? AND state='accepted'",
+                        (dom,),
+                    ).fetchone()
+                    if acc:
+                        resolved_agent = acc['suggested_agent']
+                except Exception:
+                    pass
+            if resolved_agent not in studio.ROOMS.get(s_room, ()):
+                resolved_agent = studio.ROOMS.get(s_room, ('Gündem Editörü',))[0]
+            scored.append((hits, {
+                'domain': dom,
+                'room': s_room,
+                'agent': resolved_agent,
+                'dedicated': False,
+                'used_core_triad': False,
+                'collaborators': [resolved_agent],
+                'note': f'{resolved_agent} ilgili alan olarak yönlendirildi.',
+            }))
+    scored.sort(key=lambda pair: (-pair[0], pair[1]['room']))
+    if scored:
+        return [item for _score, item in scored[:max(1, int(max_rooms or 3))]]
+    return [route_topic_to_specialist(topic, db=db)]
+
 
 
 def _track_uncovered_domain(db, route_info, topic):
@@ -1148,14 +1250,129 @@ def open_web_search_url(query):
     return f'https://news.google.com/rss/search?q={quote_plus(q)}&hl=tr&gl=TR&ceid=TR:tr'
 
 
+def _room_display_name(room):
+    try:
+        import room_files
+        return room_files.ROOM_NAMES.get(room, room)
+    except Exception:
+        return room
+
+
+def record_radar_log(
+    db, *, source_kind, source_room, headline, url='',
+    meczup_verdict='routed', meczup_note='', target_rooms=(),
+    findings_count=0, lessons_count=0, now_iso=None,
+):
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='character_radar_log'").fetchone():
+        return None
+    rid = studio.identifier()
+    ts = now_iso or studio.stamp()
+    rooms_list = [str(r) for r in (target_rooms or ()) if str(r)]
+    db.execute(
+        '''INSERT INTO character_radar_log
+           (id,source_kind,source_room,headline,url,meczup_verdict,meczup_note,target_rooms,findings_count,lessons_count,created)
+           VALUES(?,?,?,?,?,?,?,?,?,?,?)''',
+        (
+            rid, str(source_kind)[:40], str(source_room)[:40],
+            str(headline or '')[:260], str(url or '')[:500],
+            str(meczup_verdict or 'routed')[:30], str(meczup_note or '')[:420],
+            json.dumps(rooms_list, ensure_ascii=False),
+            int(findings_count or 0), int(lessons_count or 0), ts,
+        ),
+    )
+    return rid
+
+
+def list_radar_log(db, limit=25):
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='character_radar_log'").fetchone():
+        return []
+    rows = [dict(r) for r in db.execute(
+        'SELECT * FROM character_radar_log ORDER BY created DESC LIMIT ?',
+        (max(1, min(100, int(limit or 25))),),
+    ).fetchall()]
+    for r in rows:
+        try:
+            r['target_rooms'] = json.loads(r.get('target_rooms') or '[]')
+        except Exception:
+            r['target_rooms'] = []
+    return rows
+
+
+def get_radar_settings(db):
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='tasari_radar_state'").fetchone():
+        return {
+            'enabled': True, 'interval_minutes': DEFAULT_TASARI_RADAR_INTERVAL_MIN,
+            'queries': DEFAULT_TASARI_RADAR_QUERIES, 'last_scanned': '', 'next_due': '',
+            'last_error': '', 'signals_found': 0, 'routed_count': 0, 'updated': '',
+        }
+    row = db.execute('SELECT * FROM tasari_radar_state WHERE id=1').fetchone()
+    if not row:
+        return {
+            'enabled': True, 'interval_minutes': DEFAULT_TASARI_RADAR_INTERVAL_MIN,
+            'queries': DEFAULT_TASARI_RADAR_QUERIES, 'last_scanned': '', 'next_due': '',
+            'last_error': '', 'signals_found': 0, 'routed_count': 0, 'updated': '',
+        }
+    d = dict(row)
+    d['enabled'] = bool(d['enabled'])
+    return d
+
+
+def save_radar_settings(db, data):
+    cur = get_radar_settings(db)
+    enabled = 1 if data.get('enabled', cur['enabled']) else 0
+    raw_min = data.get('interval_minutes', cur['interval_minutes'])
+    try:
+        iv = int(raw_min)
+    except Exception:
+        iv = DEFAULT_TASARI_RADAR_INTERVAL_MIN
+    if iv not in ALLOWED_RADAR_INTERVAL_MINUTES:
+        # Snap safely to closest allowed value (15, 20, 30, 60)
+        iv = min(ALLOWED_RADAR_INTERVAL_MINUTES, key=lambda x: abs(x - iv))
+    queries = studio.field(data, 'queries', 260, False) if 'queries' in data else cur['queries']
+    if not queries:
+        queries = DEFAULT_TASARI_RADAR_QUERIES
+    now_iso = studio.stamp()
+    next_due = cur.get('next_due') or ''
+    if 'interval_minutes' in data and cur.get('last_scanned'):
+        try:
+            last_dt = datetime.fromisoformat(cur['last_scanned'].replace('Z', '+00:00'))
+            next_due = (last_dt + timedelta(minutes=iv)).astimezone(timezone.utc).isoformat(timespec='microseconds')
+        except Exception:
+            next_due = ''
+    db.execute(
+        '''INSERT INTO tasari_radar_state
+           (id,enabled,interval_minutes,queries,last_scanned,next_due,last_error,signals_found,routed_count,updated)
+           VALUES(1,?,?,?, '', '', '', 0, 0, ?)
+           ON CONFLICT(id) DO UPDATE SET
+             enabled=excluded.enabled,
+             interval_minutes=excluded.interval_minutes,
+             queries=excluded.queries,
+             next_due=?,
+             updated=excluded.updated''',
+        (enabled, iv, queries, now_iso, next_due),
+    )
+    return get_radar_settings(db)
+
+
 def list_room_research(db):
     if not db.execute("SELECT 1 FROM sqlite_master WHERE name='character_room_research'").fetchone():
         return []
     rows = [dict(r) for r in db.execute('SELECT * FROM character_room_research ORDER BY room').fetchall()]
     for r in rows:
         r['enabled'] = bool(r['enabled'])
+        r['interval_hours'] = int(r.get('interval_hours') or 3)
         r['search_url'] = open_web_search_url(r['queries']) if (r.get('queries') or '').strip() else ''
     return rows
+
+
+def _normalize_interval_hours(value, default=3):
+    try:
+        hrs = int(value)
+    except Exception:
+        return default
+    if hrs in ALLOWED_ROOM_INTERVAL_HOURS:
+        return hrs
+    return min(ALLOWED_ROOM_INTERVAL_HOURS, key=lambda x: abs(x - hrs))
 
 
 def save_room_research(db, data):
@@ -1169,11 +1386,22 @@ def save_room_research(db, data):
         queries = studio.field(data, 'queries', 240, False) if 'queries' in data else existing['queries']
         agent = studio.field(data, 'agent', 80, False) or existing['agent']
         domain = studio.field(data, 'domain', 40, False) or existing['domain']
+        cur_hrs = int(existing['interval_hours'] or 3) if 'interval_hours' in existing.keys() else 3
+        interval_hours = _normalize_interval_hours(data['interval_hours'], cur_hrs) if 'interval_hours' in data else cur_hrs
+        next_due = existing['next_due']
+        if 'interval_hours' in data and existing['last_scanned']:
+            try:
+                last_dt = datetime.fromisoformat(existing['last_scanned'].replace('Z', '+00:00'))
+                next_due = (last_dt + timedelta(hours=interval_hours)).astimezone(timezone.utc).isoformat(timespec='microseconds')
+            except Exception:
+                next_due = ''
         if agent not in studio.ROOMS[room]:
             agent = studio.ROOMS[room][0]
         db.execute(
-            'UPDATE character_room_research SET agent=?,domain=?,queries=?,enabled=?,updated=? WHERE room=?',
-            (agent, domain, queries, enabled, now_iso, room),
+            '''UPDATE character_room_research
+               SET agent=?,domain=?,queries=?,enabled=?,interval_hours=?,next_due=?,updated=?
+               WHERE room=?''',
+            (agent, domain, queries, enabled, interval_hours, next_due, now_iso, room),
         )
     else:
         agent = studio.field(data, 'agent', 80, False) or studio.ROOMS[room][0]
@@ -1182,42 +1410,57 @@ def save_room_research(db, data):
         domain = studio.field(data, 'domain', 40, False) or 'genel_gundem'
         queries = studio.field(data, 'queries', 240, False) or room
         enabled = 1 if data.get('enabled', True) else 0
+        interval_hours = _normalize_interval_hours(data.get('interval_hours', 3), 3)
         db.execute(
-            "INSERT INTO character_room_research VALUES(?,?,?,?,?,'','',0,0,'',?)",
-            (room, agent, domain, queries, enabled, now_iso),
+            "INSERT INTO character_room_research"
+            "(room,agent,domain,queries,enabled,interval_hours,last_scanned,next_due,findings_count,lessons_count,last_error,updated) "
+            "VALUES(?,?,?,?,?,?,'','',0,0,'',?)",
+            (room, agent, domain, queries, enabled, interval_hours, now_iso),
         )
     row = dict(db.execute('SELECT * FROM character_room_research WHERE room=?', (room,)).fetchone())
     row['enabled'] = bool(row['enabled'])
+    row['interval_hours'] = int(row.get('interval_hours') or 3)
     row['search_url'] = open_web_search_url(row['queries']) if row['queries'] else ''
     return row
 
 
-def scan_room_open_research(database, *, rooms_per_cycle=2, force=False, room='', fetcher=None, now=None):
-    """0-USD, 0-token open-web domain research rotation across all 10 studio rooms.
-    Each room queries open web search feeds for its own specialty keywords on a quota-friendly
-    schedule (default 2 rooms per cycle, 12h cooldown per room) and ingests fresh findings into
-    `source_events` with `feed='room:<room>'` so agents can specialize and Meczup can filter/route.
+def scan_room_open_research(database, *, rooms=None, room='', rooms_per_cycle=None, force=False, fetcher=None, now=None):
+    """0-USD, 0-token periodic & on-demand open-web domain research for studio rooms.
+    Each active room runs on its OWN configurable 1 / 3 / 5 hour cadence (no artificial multi-day waiting).
+    Supports scanning 1 room (`room=...`), multiple selected rooms (`rooms=[...]`), or all active rooms (`force=True`).
     """
     import studio_automation
     ref = now or datetime.now(timezone.utc)
     now_iso = ref.astimezone(timezone.utc).isoformat(timespec='microseconds')
-    next_due = (ref + timedelta(hours=12)).astimezone(timezone.utc).isoformat(timespec='microseconds')
+    requested_rooms = []
+    if rooms:
+        for r in rooms:
+            r_clean = str(r or '').strip()
+            if r_clean in studio.ROOMS and r_clean not in requested_rooms:
+                requested_rooms.append(r_clean)
+    if room and room in studio.ROOMS and room not in requested_rooms:
+        requested_rooms.append(room)
+
     with database() as db:
         if not db.execute("SELECT 1 FROM sqlite_master WHERE name='character_room_research'").fetchone():
             return {'rooms_scanned': 0, 'events': 0, 'rooms': [], 'errors': []}
-        if room:
-            targets = [dict(r) for r in db.execute(
-                'SELECT * FROM character_room_research WHERE room=? AND enabled=1', (room,)
-            ).fetchall()]
+        if requested_rooms:
+            placeholders = ','.join('?' for _ in requested_rooms)
+            sql = f'SELECT * FROM character_room_research WHERE room IN ({placeholders})'
+            if not force:
+                sql += ' AND enabled=1'
+            targets = [dict(r) for r in db.execute(sql, requested_rooms).fetchall()]
         elif force:
+            limit_n = max(1, min(10, int(rooms_per_cycle or 10)))
             targets = [dict(r) for r in db.execute(
                 'SELECT * FROM character_room_research WHERE enabled=1 ORDER BY last_scanned ASC LIMIT ?',
-                (max(1, min(10, int(rooms_per_cycle or 3))),),
+                (limit_n,),
             ).fetchall()]
         else:
+            limit_n = max(1, min(10, int(rooms_per_cycle or 3)))
             targets = [dict(r) for r in db.execute(
                 "SELECT * FROM character_room_research WHERE enabled=1 AND (next_due='' OR next_due<=?) ORDER BY last_scanned ASC LIMIT ?",
-                (now_iso, max(1, min(10, int(rooms_per_cycle or 2)))),
+                (now_iso, limit_n),
             ).fetchall()]
 
     fetch_fn = fetcher or studio_automation.fetch_feed
@@ -1226,6 +1469,8 @@ def scan_room_open_research(database, *, rooms_per_cycle=2, force=False, room=''
         q = (prof.get('queries') or '').strip()
         if not q:
             continue
+        iv_hours = _normalize_interval_hours(prof.get('interval_hours', 3), 3)
+        next_due = (ref + timedelta(hours=iv_hours)).astimezone(timezone.utc).isoformat(timespec='microseconds')
         search_url = open_web_search_url(q)
         try:
             raw = fetch_fn(search_url)
@@ -1253,6 +1498,21 @@ def scan_room_open_research(database, *, rooms_per_cycle=2, force=False, room=''
                    WHERE room=?''',
                 (now_iso, next_due, len(saved), err, now_iso, prof['room']),
             )
+            if saved:
+                top_title = (items[0].get('title') if items else '') or prof['queries']
+                top_url = (items[0].get('url') if items else '') or ''
+                record_radar_log(
+                    db,
+                    source_kind='room_periodic',
+                    source_room=prof['room'],
+                    headline=top_title,
+                    url=top_url,
+                    meczup_verdict='completed',
+                    meczup_note=f"{_room_display_name(prof['room'])} ({iv_hours} saat periyot) kendi alanında {len(saved)} yeni bulgu topladı.",
+                    target_rooms=[prof['room']],
+                    findings_count=len(saved),
+                    now_iso=now_iso,
+                )
         scanned_rooms.append(prof['room'])
         events_total += len(saved)
     return {
@@ -1261,6 +1521,538 @@ def scan_room_open_research(database, *, rooms_per_cycle=2, force=False, room=''
         'rooms': scanned_rooms,
         'errors': errors,
     }
+
+
+def deep_research_for_room(database, room, topic, *, source_url='', fetcher=None, free_model_call=None, now=None):
+    """Instant, topic-focused open-web deep dive executed by a specific room on demand (e.g. routed by Meczup
+    from Tasarı Active Radar or triggered by a user chat instruction) WITHOUT waiting for its 1/3/5h periodic timer."""
+    import re
+    import studio_automation
+    if room not in studio.ROOMS:
+        return {'room': room, 'findings': 0, 'lessons_created': 0, 'skills_proposed': 0, 'items': [], 'error': 'Geçersiz oda.'}
+    ref = now or datetime.now(timezone.utc)
+    now_iso = ref.astimezone(timezone.utc).isoformat(timespec='microseconds')
+    with database() as db:
+        prof = db.execute('SELECT * FROM character_room_research WHERE room=?', (room,)).fetchone()
+        prof_d = dict(prof) if prof else {'room': room, 'agent': studio.ROOMS[room][0], 'domain': 'genel_gundem', 'queries': ''}
+    # Build concise focused query: core words of the routed topic + 2 specialty anchor words of this room
+    topic_clean = ' '.join(re.findall(r'[A-Za-zÇĞİÖŞÜçğıöşü0-9]+', str(topic or '')))[:110].strip()
+    specialty_words = ' '.join(str(prof_d.get('queries') or '').split()[:2])
+    focused_query = f"{topic_clean} {specialty_words}".strip()[:160] or prof_d.get('queries') or room
+    fetch_fn = fetcher or studio_automation.fetch_feed
+    items, err = [], ''
+    try:
+        raw = fetch_fn(open_web_search_url(focused_query))
+        items = studio_automation.parse_feed(raw)
+    except Exception as exc:
+        err = str(exc)[:300]
+    saved_count, lessons_created, skills_proposed = 0, 0, 0
+    with database() as db:
+        db.execute('BEGIN IMMEDIATE')
+        saved = []
+        if not err and items:
+            saved = studio_automation.ingest(
+                db,
+                {'id': 'room:' + room, 'kind': 'Oda Derin Araştırması'},
+                items[:6],
+                work='',
+                room=room,
+                now=now_iso,
+            )
+            saved_count = len(saved)
+        target_work = _pick_work_for_domain(db, room)
+        # Immediately specialize the receiving room's agent from its deep-dive findings!
+        if target_work and items:
+            for it in items[:2]:
+                sp = _specialize_agent_from_research(
+                    db,
+                    work_id=target_work['id'],
+                    room=room,
+                    agent=prof_d.get('agent') or studio.ROOMS[room][0],
+                    domain=prof_d.get('domain') or 'genel_gundem',
+                    headline=it.get('title') or topic_clean,
+                    excerpt=it.get('body') or '',
+                    url=it.get('url') or source_url,
+                    free_model_call=free_model_call,
+                )
+                if sp.get('lesson_created'):
+                    lessons_created += 1
+                if sp.get('skill_proposed'):
+                    skills_proposed += 1
+        if db.execute("SELECT 1 FROM sqlite_master WHERE name='character_room_research'").fetchone():
+            db.execute(
+                'UPDATE character_room_research SET findings_count=findings_count+?, last_error=?, updated=? WHERE room=?',
+                (saved_count, err, now_iso, room),
+            )
+    return {
+        'room': room,
+        'agent': prof_d.get('agent') or studio.ROOMS[room][0],
+        'query': focused_query,
+        'findings': saved_count,
+        'lessons_created': lessons_created,
+        'skills_proposed': skills_proposed,
+        'items': items[:5],
+        'error': err,
+    }
+
+
+def _meczup_filter_radar_signal(db, headline, excerpt, *, free_model_call=None):
+    """Meczup evaluates a fresh Tasarı radar signal, filters irrelevant noise, and picks 1..3 relevant rooms."""
+    text_blob = f"{headline} {excerpt[:400]}".strip()
+    routes = route_topic_to_specialists(text_blob, db=db, max_rooms=3)
+    target_rooms = [r['room'] for r in routes if r['room'] in studio.ROOMS]
+    if not target_rooms:
+        target_rooms = ['analysis']
+    low = text_blob.lower().replace('i\u0307', 'i')
+    # Offline / heuristic noise filter: drop obvious clickbait/sports/celebrity gossip unrelated to studio domains
+    noise_cues = ('maç skoru', 'süper lig', 'transfer haberi', 'burç yorumu', 'magazin skandal', 'çekiliş sonucu')
+    if any(nc in low for nc in noise_cues):
+        return {
+            'keep': False,
+            'rooms': [],
+            'note': 'Meczup süzgeci: Atölye sanat/kültür/üretim odağıyla ilgisiz gürültü olduğu için elendi.',
+        }
+    room_labels = ', '.join(_room_display_name(r) for r in target_rooms)
+    note = f"Tasarı radarı bulgusu Meczup süzgecinden geçti; detaylı inceleme için {room_labels} odalarına iletildi."
+    if callable(free_model_call):
+        work_list, principles = _studio_context_summary(db)
+        valid_keys = ', '.join(studio.ROOMS.keys())
+        prompt = (
+            "Sen Meczup Atölye'nin baş koordinatörüsün. Tasarı Odası radarda aşağıdaki taze gelişmeyi yakaladı.\n"
+            f"Mevcut eserler (örnek/bağlam): {work_list}." + (f" İlkeler: {principles}." if principles else '') + "\n"
+            f"Başlık: {headline}\nÖzet: {excerpt[:350]}\n"
+            f"Geçerli oda anahtarları: {valid_keys}\n"
+            "Eğer bu gelişme sanat, kültür, üretim, fırsat, pazarlama veya finans açısından Meczup Atölye için değerliyse "
+            "en uygun 1–3 odayı seç; alakasız gürültüyse keep=false döndür.\n"
+            'YALNIZCA geçerli JSON döndür: {"keep":true,"rooms":["Müzisyen"],"note":"1 cümle Türkçe gerekçe"}'
+        )
+        try:
+            raw = str(free_model_call(prompt) or '').strip()
+            if raw.startswith('```'):
+                raw = raw.strip('`')
+                if raw.lower().startswith('json'):
+                    raw = raw[4:].strip()
+            s, e = raw.find('{'), raw.rfind('}')
+            if s != -1 and e > s:
+                parsed = json.loads(raw[s:e + 1])
+                if isinstance(parsed, dict):
+                    keep_val = bool(parsed.get('keep', True))
+                    if not keep_val:
+                        return {
+                            'keep': False,
+                            'rooms': [],
+                            'note': str(parsed.get('note') or 'Meczup süzgeci: İlgisiz gündem elendi.').strip()[:320],
+                        }
+                    llm_rooms = [r for r in (parsed.get('rooms') or []) if r in studio.ROOMS]
+                    if llm_rooms:
+                        target_rooms = list(dict.fromkeys(llm_rooms))[:3]
+                    if parsed.get('note'):
+                        note = str(parsed['note']).strip()[:320]
+        except Exception:
+            pass
+    return {'keep': True, 'rooms': target_rooms, 'note': note}
+
+
+def tasari_radar_cycle(
+    database, *, force=False, fetcher=None, free_model_call=None,
+    model_call_by_tier=None, now=None, root=None, max_signals=2,
+):
+    """Tasarı Active Radar (default every 20 min, 0$ open web):
+    1. Tasarı Odası (Araştırmacı) scans broad current developments.
+    2. Passes fresh findings to Meczup.
+    3. Meczup filters noise & routes worthwhile signals to 1..3 relevant rooms.
+    4. Each routed room IMMEDIATELY runs focused deep research (`deep_research_for_room`) on that topic
+       without waiting for its 1/3/5h periodic cycle, specializes its memory/skills, and feeds Meczup's approval pipeline!
+    """
+    import studio_automation
+    ref = now or datetime.now(timezone.utc)
+    now_iso = ref.astimezone(timezone.utc).isoformat(timespec='microseconds')
+    with database() as db:
+        cfg = get_radar_settings(db)
+        if not cfg['enabled'] and not force:
+            return {'ran': False, 'reason': 'disabled', 'signals': 0, 'routed': 0, 'filtered': 0, 'deep_dives': []}
+        if not force and cfg.get('next_due') and cfg['next_due'] > now_iso:
+            return {'ran': False, 'reason': 'not_due', 'signals': 0, 'routed': 0, 'filtered': 0, 'deep_dives': []}
+
+    iv_min = int(cfg.get('interval_minutes') or DEFAULT_TASARI_RADAR_INTERVAL_MIN)
+    next_due = (ref + timedelta(minutes=iv_min)).astimezone(timezone.utc).isoformat(timespec='microseconds')
+    query = (cfg.get('queries') or DEFAULT_TASARI_RADAR_QUERIES).strip()
+    fetch_fn = fetcher or studio_automation.fetch_feed
+    items, err = [], ''
+    try:
+        raw = fetch_fn(open_web_search_url(query))
+        items = studio_automation.parse_feed(raw)
+    except Exception as exc:
+        err = str(exc)[:300]
+
+    fresh_items = []
+    with database() as db:
+        db.execute('BEGIN IMMEDIATE')
+        if not err and items:
+            saved_ids = studio_automation.ingest(
+                db,
+                {'id': 'radar:Tasarı', 'kind': 'Tasarı Aktif Radarı'},
+                items[:8],
+                work='',
+                room='Tasarı',
+                now=now_iso,
+            )
+            if saved_ids:
+                placeholders = ','.join('?' for _ in saved_ids)
+                fresh_items = [dict(r) for r in db.execute(
+                    f'SELECT * FROM source_events WHERE id IN ({placeholders}) AND seen=? ORDER BY seen DESC',
+                    (*saved_ids, now_iso),
+                ).fetchall()]
+        db.execute(
+            '''UPDATE tasari_radar_state
+               SET last_scanned=?, next_due=?, last_error=?, signals_found=signals_found+?, updated=?
+               WHERE id=1''',
+            (now_iso, next_due, err, len(fresh_items), now_iso),
+        )
+
+    routed_count, filtered_count = 0, 0
+    deep_dives = []
+    for ev in fresh_items[:max(1, int(max_signals or 2))]:
+        with database() as db:
+            verdict = _meczup_filter_radar_signal(db, ev['title'], ev['body'], free_model_call=free_model_call)
+        if not verdict['keep']:
+            filtered_count += 1
+            with database() as db:
+                record_radar_log(
+                    db,
+                    source_kind='tasari_radar',
+                    source_room='Tasarı',
+                    headline=ev['title'],
+                    url=ev['url'],
+                    meczup_verdict='filtered',
+                    meczup_note=verdict['note'],
+                    target_rooms=[],
+                    findings_count=0,
+                    lessons_count=0,
+                    now_iso=now_iso,
+                )
+            continue
+        routed_count += 1
+        signal_findings, signal_lessons = 0, 0
+        for target_room in verdict['rooms']:
+            dd = deep_research_for_room(
+                database, target_room, ev['title'],
+                source_url=ev['url'], fetcher=fetch_fn,
+                free_model_call=free_model_call, now=ref,
+            )
+            deep_dives.append(dd)
+            signal_findings += int(dd.get('findings') or 0)
+            signal_lessons += int(dd.get('lessons_created') or 0)
+        with database() as db:
+            record_radar_log(
+                db,
+                source_kind='tasari_radar',
+                source_room='Tasarı',
+                headline=ev['title'],
+                url=ev['url'],
+                meczup_verdict='routed',
+                meczup_note=verdict['note'],
+                target_rooms=verdict['rooms'],
+                findings_count=signal_findings,
+                lessons_count=signal_lessons,
+                now_iso=now_iso,
+            )
+            db.execute('UPDATE tasari_radar_state SET routed_count=routed_count+1, updated=? WHERE id=1', (now_iso,))
+
+    synth = {}
+    if routed_count > 0:
+        synth = agenda_research_cycle(
+            database,
+            model_call_by_tier=model_call_by_tier,
+            free_model_call=free_model_call,
+            now=ref,
+            root=root,
+        )
+    return {
+        'ran': True,
+        'signals': len(fresh_items),
+        'routed': routed_count,
+        'filtered': filtered_count,
+        'deep_dives': deep_dives,
+        'error': err,
+        **{k: v for k, v in synth.items() if k in ('posts_created', 'pitches_created', 'lessons_created', 'skills_proposed', 'opportunities_created')},
+    }
+
+
+_LIVE_RESEARCH_ROOMS = {'Tasarı', 'analysis', 'marketing', 'finance', 'mail'}
+_LIVE_RESEARCH_CUES = (
+    'güncel', 'guncel', 'trend', 'araştır', 'arastir', 'yarışma', 'yarisma',
+    'festival', 'piyasa', 'haber', 'gündem', 'gundem', '2026', '2027', 'çağrı', 'cagri', 'ödül', 'odul',
+)
+
+
+def live_task_research_brief(db, room, agent, goal_text, stage_focus='', *, fetcher=None, now=None):
+    """On-demand $0 live web grounding during real task execution in atelier_hierarchy.
+    Triggers for research/strategy rooms or when goal asks for current/live info.
+    Silently returns [] when offline or when external network is mocked/unavailable."""
+    import re
+    import studio_automation
+    low = f"{goal_text} {stage_focus}".lower().replace('i\u0307', 'i')
+    if room not in _LIVE_RESEARCH_ROOMS and not any(c in low for c in _LIVE_RESEARCH_CUES):
+        return []
+    words = re.findall(r'[A-Za-zÇĞİÖŞÜçğıöşü0-9]{3,}', str(goal_text or ''))
+    stop = {'için', 'icin', 'olan', 'gibi', 'daha', 'kadar', 'üzerine', 'uzerine', 'hakkında', 'hakkinda', 'hazırla', 'hazirla', 'yaz', 'yap', 'lütfen', 'lutfen', 'eseri', 'eser'}
+    keywords = [w for w in words if w.lower() not in stop][:7]
+    if not keywords:
+        return []
+    q = ' '.join(keywords)[:140]
+    fetch_fn = fetcher or studio_automation.fetch_feed
+    try:
+        raw = fetch_fn(open_web_search_url(q))
+        items = studio_automation.parse_feed(raw)
+    except Exception:
+        return []
+    brief = [
+        {
+            'baslik': str(it.get('title') or '')[:160],
+            'ozet': str(it.get('body') or '')[:260],
+            'kaynak_url': str(it.get('url') or '')[:300],
+        }
+        for it in (items or [])[:4]
+        if it.get('title')
+    ]
+    if brief:
+        now_iso = (now or datetime.now(timezone.utc)).astimezone(timezone.utc).isoformat(timespec='microseconds')
+        try:
+            record_radar_log(
+                db,
+                source_kind='task_live_research',
+                source_room=room,
+                headline=f"Görev anı canlı arama: {q}"[:240],
+                url=brief[0]['kaynak_url'],
+                meczup_verdict='completed',
+                meczup_note=f"{_room_display_name(room)} ({agent}) görev sırasında {len(brief)} güncel kaynak çekti.",
+                target_rooms=[room],
+                findings_count=len(brief),
+                now_iso=now_iso,
+            )
+        except Exception:
+            pass
+    return brief
+
+
+_CHAT_ROOM_ALIASES = (
+    ('Müzisyen', ('müzik atölyesi', 'müzik odası', 'muzik odasi', 'müzik', 'muzik', 'müzisyen', 'muzisyen', 'besteci', 'vokal')),
+    ('Redaktör', ('yazı atölyesi', 'yazi atolyesi', 'yazı odası', 'yazi odasi', 'yazı', 'yazi', 'redaktör', 'redaktor', 'şair', 'sair', 'edebiyat')),
+    ('Kurgu', ('görsel ve kurgu', 'gorsel ve kurgu', 'kurgu odası', 'kurgu', 'görsel yönetmen', 'gorsel yonetmen', 'görsel', 'sinema')),
+    ('Tasarı', ('tasarı odası', 'tasari odasi', 'tasarı', 'tasari', 'araştırmacı', 'arastirmaci', 'proje yürütücüsü')),
+    ('social', ('sosyal medya', 'sosyal', 'topluluk')),
+    ('marketing', ('pazarlama', 'kampanya', 'büyüme', 'tanıtım')),
+    ('analysis', ('analiz masası', 'analiz', 'fırsat takipçisi', 'performans analisti')),
+    ('finance', ('finans', 'makro analist', 'piyasa')),
+    ('mail', ('iş birlikleri', 'is birlikleri', 'iş birliği', 'is birligi', 'işbirlikleri', 'sponsorluk')),
+    ('ledger', ('muhasebe', 'bütçe takipçisi', 'mali defter')),
+)
+
+
+def _extract_rooms_from_text(text):
+    low = (text or '').lower().replace('i\u0307', 'i')
+    found = []
+    for room_key, aliases in _CHAT_ROOM_ALIASES:
+        if any(_kw_match(low, a) for a in aliases):
+            if room_key not in found:
+                found.append(room_key)
+    return found
+
+
+def handle_research_chat_command(
+    database, message, *, scope_room='', scope_agent='',
+    fetcher=None, free_model_call=None, model_call_by_tier=None, root=None,
+):
+    """Natural-language research & radar controller for Meczup, Room, and Agent chats.
+    Returns None for normal conversation so ordinary chat flows untouched.
+    Handles:
+      - Setting room periodic scan intervals (1 / 3 / 5 hours), incl. multi-clause sentences
+      - Toggling room research or Tasarı Active Radar on/off
+      - Changing Tasarı Active Radar interval (15 / 20 / 30 / 60 min)
+      - Launching instant scan for 1 room, multiple rooms, all rooms, Tasarı radar, or a specific topic!
+    """
+    import re
+    raw_msg = str(message or '').strip()
+    if not raw_msg or len(raw_msg) > 600:
+        return None
+    low = raw_msg.lower().replace('i\u0307', 'i')
+
+    # Must clearly relate to scanning/research/radar — never intercept generic chat ("merhaba", poems, etc.)
+    research_noun_verb = any(
+        w in low for w in (
+            'tara', 'tarama', 'taramaya', 'tarasın', 'tarasin', 'tarasınlar', 'tarasinlar',
+            'radar', 'radarı', 'radari', 'araştırmasını', 'arastirmasini',
+            'araştırma yap', 'arastirma yap', 'araştırsın', 'arastirsin', 'araştırsınlar', 'arastirsinlar',
+            'güncel gelişmeleri', 'guncel gelismeleri', 'kendi alanında', 'kendi alaninda',
+        )
+    )
+    if not research_noun_verb:
+        return None
+
+    has_interval = bool(re.search(r'\b([1-9][0-9]?)\s*(saat|saatte|dk|dakika|dakikada)\b', low))
+    has_toggle_off = any(w in low for w in ('kapat', 'durdur', 'duraklat', 'pasif yap', 'kapalı yap'))
+    has_toggle_on = any(w in low for w in ('aç', 'ac', 'başlat', 'baslat', 'aktif yap', 'devam et')) and not has_toggle_off
+    has_scan_now = any(
+        w in low for w in (
+            'şimdi', 'simdi', 'hemen', 'anlık', 'anlik', 'taramaya çık', 'taramaya cik',
+            'tarasın', 'tarasin', 'tarasınlar', 'tarasinlar', 'tara', 'araştırma yap', 'arastirma yap',
+            'araştırsın', 'arastirsin', 'araştırsınlar', 'arastirsinlar', 'çalıştır', 'calistir',
+        )
+    )
+    if not (has_interval or has_toggle_off or has_toggle_on or has_scan_now):
+        return None
+
+    actions_done = []
+    radar_mentioned = 'radar' in low
+
+    # 1. Tasarı Active Radar interval or toggle
+    if radar_mentioned and (has_interval or has_toggle_off or (has_toggle_on and not has_scan_now)):
+        m_min = re.search(r'\b(\d{1,2})\s*(dk|dakika|dakikada)\b', low)
+        patch_data = {}
+        if m_min:
+            patch_data['interval_minutes'] = int(m_min.group(1))
+        if has_toggle_off:
+            patch_data['enabled'] = False
+        elif has_toggle_on and not m_min:
+            patch_data['enabled'] = True
+        if patch_data:
+            with database() as db:
+                saved = save_radar_settings(db, patch_data)
+            state_txt = 'açık' if saved['enabled'] else 'kapalı'
+            actions_done.append(f"Tasarı Aktif Radarı güncellendi ({state_txt} · {saved['interval_minutes']} dk).")
+
+    # 2. Room interval / enable-disable (supports multi-clause like "Sosyal Medya 1 saatte bir, Müzik 3 saatte bir tarasın")
+    if has_interval and not (radar_mentioned and re.search(r'\b\d{1,2}\s*(dk|dakika)\b', low) and not re.search(r'\b\d{1,2}\s*(saat|saatte)\b', low)):
+        clauses = [c.strip() for c in re.split(r'[,;\n]+', raw_msg) if c.strip()]
+        for cl in clauses:
+            cl_low = cl.lower().replace('i\u0307', 'i')
+            m_hr = re.search(r'\b([1-9])\s*(saat|saatte)\b', cl_low)
+            if not m_hr:
+                continue
+            hrs = _normalize_interval_hours(int(m_hr.group(1)), 3)
+            cl_rooms = _extract_rooms_from_text(cl)
+            if not cl_rooms:
+                if any(w in cl_low for w in ('tüm oda', 'tum oda', 'bütün oda', 'butun oda', 'hepsi')):
+                    cl_rooms = list(studio.ROOMS.keys())
+                elif scope_room in studio.ROOMS:
+                    cl_rooms = [scope_room]
+            if cl_rooms:
+                with database() as db:
+                    for rm in cl_rooms:
+                        save_room_research(db, {'room': rm, 'interval_hours': hrs, 'enabled': True})
+                names = ', '.join(_room_display_name(r) for r in cl_rooms)
+                actions_done.append(f"{names} → {hrs} saatte bir periyodik taramaya ayarlandı.")
+
+    if (has_toggle_off or (has_toggle_on and not has_scan_now and not has_interval)) and not radar_mentioned:
+        target_rooms = _extract_rooms_from_text(raw_msg)
+        if not target_rooms:
+            if any(w in low for w in ('tüm oda', 'tum oda', 'bütün oda', 'butun oda', 'hepsi')):
+                target_rooms = list(studio.ROOMS.keys())
+            elif scope_room in studio.ROOMS:
+                target_rooms = [scope_room]
+        if target_rooms:
+            enable_val = not has_toggle_off
+            with database() as db:
+                for rm in target_rooms:
+                    save_room_research(db, {'room': rm, 'enabled': enable_val})
+            names = ', '.join(_room_display_name(r) for r in target_rooms)
+            actions_done.append(f"{names} alan taraması {'açıldı' if enable_val else 'kapatıldı'}.")
+
+    # 3. Instant scan (Tasarı radar, topic deep dive, specific 1..N rooms, or all rooms)
+    should_scan_now = has_scan_now and not (has_toggle_off or (has_interval and not any(w in low for w in ('şimdi', 'simdi', 'hemen', 'anlık', 'anlik'))))
+    if should_scan_now:
+        # Check for explicit topic after colon or quotes ("Şu konuyu ilgili odalar şimdi araştırsın: ...")
+        topic_match = re.search(r'[:«"]([^»"\n]{4,180})', raw_msg)
+        explicit_topic = topic_match.group(1).strip(' "\'».,') if topic_match else ''
+
+        if radar_mentioned and not explicit_topic:
+            res = tasari_radar_cycle(
+                database, force=True, fetcher=fetcher,
+                free_model_call=free_model_call, model_call_by_tier=model_call_by_tier, root=root,
+            )
+            actions_done.append(
+                f"Tasarı Aktif Radarı şimdi çalıştırıldı: {res.get('signals', 0)} yeni sinyal, "
+                f"{res.get('routed', 0)} konu Meczup üzerinden odalara iletildi, "
+                f"{len(res.get('deep_dives') or [])} derin oda araştırması tamamlandı."
+            )
+        elif explicit_topic:
+            target_rooms = _extract_rooms_from_text(raw_msg.split(':')[0] if ':' in raw_msg else raw_msg)
+            if not target_rooms:
+                if scope_room in studio.ROOMS:
+                    target_rooms = [scope_room]
+                else:
+                    with database() as db:
+                        target_rooms = [r['room'] for r in route_topic_to_specialists(explicit_topic, db=db, max_rooms=3)]
+            total_f, total_l = 0, 0
+            for rm in target_rooms:
+                dd = deep_research_for_room(
+                    database, rm, explicit_topic, fetcher=fetcher, free_model_call=free_model_call,
+                )
+                total_f += int(dd.get('findings') or 0)
+                total_l += int(dd.get('lessons_created') or 0)
+            synth = agenda_research_cycle(
+                database, model_call_by_tier=model_call_by_tier, free_model_call=free_model_call, root=root,
+            )
+            with database() as db:
+                record_radar_log(
+                    db,
+                    source_kind='chat_command',
+                    source_room=scope_room or 'Meczup',
+                    headline=explicit_topic,
+                    meczup_verdict='routed',
+                    meczup_note=f"Sohbet komutuyla {', '.join(_room_display_name(r) for r in target_rooms)} anında derin araştırmaya çıktı.",
+                    target_rooms=target_rooms,
+                    findings_count=total_f,
+                    lessons_count=total_l + int(synth.get('lessons_created') or 0),
+                )
+            names = ', '.join(_room_display_name(r) for r in target_rooms)
+            actions_done.append(
+                f"{names} “{explicit_topic}” konusunda şimdi detaylı araştırmaya çıktı: "
+                f"{total_f} bulgu, {total_l + int(synth.get('lessons_created') or 0)} uzmanlık dersi, "
+                f"{synth.get('posts_created', 0)} yayın paketi ve {synth.get('pitches_created', 0)} çalışma önerisi hazırlandı."
+            )
+        else:
+            all_rooms_asked = any(w in low for w in ('tüm oda', 'tum oda', 'bütün oda', 'butun oda', 'hepsi'))
+            mentioned_rooms = _extract_rooms_from_text(raw_msg)
+            if all_rooms_asked:
+                scan_targets = None
+            elif mentioned_rooms:
+                scan_targets = mentioned_rooms
+            elif scope_room in studio.ROOMS:
+                scan_targets = [scope_room]
+            else:
+                scan_targets = None
+            scan_res = scan_room_open_research(
+                database, rooms=scan_targets, force=True, fetcher=fetcher,
+            )
+            synth = agenda_research_cycle(
+                database, model_call_by_tier=model_call_by_tier, free_model_call=free_model_call, root=root,
+            )
+            scanned_names = ', '.join(_room_display_name(r) for r in (scan_res.get('rooms') or [])) or 'Aktif odalar'
+            with database() as db:
+                record_radar_log(
+                    db,
+                    source_kind='chat_command',
+                    source_room=scope_room or 'Meczup',
+                    headline=raw_msg[:180],
+                    meczup_verdict='completed',
+                    meczup_note=f"Sohbet komutuyla {scanned_names} anlık taramaya çıktı.",
+                    target_rooms=scan_res.get('rooms') or [],
+                    findings_count=int(scan_res.get('events') or 0),
+                    lessons_count=int(synth.get('lessons_created') or 0),
+                )
+            actions_done.append(
+                f"{scanned_names} şimdi alan taramasına çıktı: {scan_res.get('events', 0)} yeni bulgu, "
+                f"{synth.get('lessons_created', 0)} uzmanlık dersi, {synth.get('posts_created', 0)} yayın paketi, "
+                f"{synth.get('pitches_created', 0)} fikir önerisi (onay gerekenler Bugün ve Telefon kutuna eklendi)."
+            )
+
+    if not actions_done:
+        return None
+    who = f"{_room_display_name(scope_room)}" + (f" ({scope_agent})" if scope_agent else '') if scope_room else 'Meczup'
+    return f"Tamam ({who}): " + ' '.join(actions_done)
+
 
 
 def _studio_context_summary(db):
@@ -1784,5 +2576,7 @@ def overview(db):
         'specialist_suggestions': suggestions,
         'agenda_feeds': list_agenda_feeds(db),
         'room_research': list_room_research(db),
+        'radar_settings': get_radar_settings(db),
+        'radar_log': list_radar_log(db, limit=25),
         'pending_pitches': pending_pitches,
     }

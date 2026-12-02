@@ -284,34 +284,128 @@ function renderLivingAutomationSection(onReload) {
     const allDays = charData.special_days || charData.upcoming_days || [];
     const agendaFeeds = charData.agenda_feeds || [];
     const roomResearch = charData.room_research || [];
+    const radarCfg = charData.radar_settings || {enabled: true, interval_minutes: 20, queries: ''};
+    const radarLog = charData.radar_log || [];
     const freeModelInfo = charData.free_research_model || {};
     const pendingPitches = charData.pending_pitches || [];
     const activeRoomsResearch = roomResearch.filter(r => r.enabled).length;
     const totalLessonsLearned = roomResearch.reduce((acc, r) => acc + Number(r.lessons_count || 0), 0);
     const totalPendingBadge = pendingPosts.length + pendingComments + pendingPitches.length;
     summary.textContent =
-      'Otomatik Akış · Takvim (' + allDays.length + '), 10 Oda Araştırması (' + activeRoomsResearch + ' aktif) ve Yorumlar' +
+      'Otomatik Akış · Takvim (' + allDays.length + '), Tasarı Radarı & 10 Oda Araştırması (' + activeRoomsResearch + ' aktif) ve Yorumlar' +
       (totalPendingBadge > 0 ? ' · ' + totalPendingBadge + ' onay bekliyor' : '');
 
     host.replaceChildren(
       element('p',
-        'Atölye; 10 odanın kendi uzmanlık alanında açık web araştırması yapmasını, ajanların öğrendikleriyle uzmanlaşmasını, Meczup süzgecinden geçip Tasarı + Kurgu + Sosyal Medya hattıyla yayına hazırlanmasını ve dinî/resmî/toplumsal takvimle canlı yorumları arka planda otomatik yürütür.',
+        'Normalde her şey otomatik akar: Tasarı Odası aktif radar olarak sürekli tarar, bulduklarını Meczup’a verir, Meczup ilgili odalara iletir ve o odalar anında detaylı araştırmaya çıkar. Süre değiştirmek, oda açıp kapatmak ya da anlık tarama başlatmak için Meczup’a veya doğrudan odaya/ajana tek cümle yazman yeterli; aşağıdaki ayarlar isteğe bağlı kontrol içindir.',
         'sub')
     );
 
-    // 1. 10-Room Open Research + Optional RSS Agenda Feeds & Independent Specialist Research
+    // 1. Tasarı Active Radar + 10-Room Periodic Open Research (1/3/5h) + Radar İz Defteri
     const agendaCard = element('details', '', 'studio-record');
     agendaCard.open = pendingPitches.length > 0 || activeRoomsResearch > 0;
     agendaCard.append(element('summary', 'Gündem Kaynakları ve Bağımsız Ajan Araştırmaları (' + activeRoomsResearch + '/' + (roomResearch.length || 10) + ' oda açık araştırma · ' + totalLessonsLearned + ' uzmanlık dersi · ' + pendingPitches.length + ' öneri bekliyor)'));
     agendaCard.append(
-      element('p',
-        'Her oda nöbetleşe (günde 2–3 oda · kota dostu) kendi alanında açık web araması yapar; öğrendiklerini ajan hafızasına ve beceri gelişimine işler; Meczup süzgecinden geçenler Tasarı, Kurgu ve Sosyal Medya hattıyla tek onay kartına dönüşür.',
-        'sub'),
       element('p', 'Ücretsiz araştırma modeli: ' + (freeModelInfo.label || 'Yerel/Ücretsiz model → Gemini Flash-Lite (%99 frenli)'), 'sub')
     );
+
+    // 1A. Tasarı Active Radar (20 min default -> Meczup -> Multi-room instant deep research)
+    const radarBox = element('div', '', 'studio-record');
+    const radarHead = element('div', '', 'studio-actions-row');
+    radarHead.style.justifyContent = 'space-between';
+    radarHead.style.alignItems = 'center';
+    const radarChk = studioControl('input', {type: 'checkbox', checked: radarCfg.enabled !== false});
+    radarChk.style.width = 'auto';
+    const radarMinSel = studioSelect([['15', '15 dk'], ['20', '20 dk'], ['30', '30 dk'], ['60', '60 dk']]);
+    radarMinSel.style.width = 'auto';
+    radarMinSel.value = String(radarCfg.interval_minutes || 20);
+    radarMinSel.setAttribute('aria-label', 'Tasarı radarı sıklığı');
+    const saveRadarQuick = async () => {
+      await api('/api/karakter-akisi', {
+        action: 'radar_save',
+        enabled: radarChk.checked,
+        interval_minutes: Number(radarMinSel.value) || 20,
+        queries: radarQInput.value.trim()
+      });
+      notify('Tasarı Aktif Radarı güncellendi (' + (radarChk.checked ? radarMinSel.value + ' dk' : 'kapalı') + ').');
+      await load();
+    };
+    radarChk.addEventListener('change', () => studioAction(radarChk, saveRadarQuick));
+    radarMinSel.addEventListener('change', () => studioAction(radarMinSel, saveRadarQuick));
+    const radarLbl = element('label', '');
+    radarLbl.style.display = 'inline-flex';
+    radarLbl.style.alignItems = 'center';
+    radarLbl.style.gap = '.5rem';
+    radarLbl.style.margin = '0';
+    radarLbl.style.flex = '1';
+    radarLbl.append(
+      radarChk,
+      element('strong', 'Tasarı Aktif Radarı (Sürekli Tarama → Meczup → İlgili Odalar)'),
+      element('span', ' · ' + Number(radarCfg.signals_found || 0) + ' sinyal · ' + Number(radarCfg.routed_count || 0) + ' yönlendirme', 'sub')
+    );
+    radarHead.append(
+      radarLbl,
+      radarMinSel,
+      studioButton('Tasarı radarını şimdi çalıştır', async () => {
+        const res = await api('/api/karakter-akisi', {action: 'radar_scan_now'});
+        notify(
+          'Tasarı radarı tamamlandı: ' + (res.signals || 0) + ' sinyal, ' +
+          (res.routed || 0) + ' konu Meczup üzerinden odalara iletildi, ' +
+          ((res.deep_dives || []).length) + ' derin oda araştırması yapıldı.'
+        );
+        await load();
+        if (typeof refreshToday === 'function') refreshToday(true);
+      })
+    );
+    const radarQRow = element('div', '', 'studio-actions-row');
+    const radarQInput = studioControl('input', {value: radarCfg.queries || '', maxLength: 260, placeholder: 'Tasarı aktif radarı geniş arama konuları'});
+    radarQInput.style.flex = '1';
+    radarQRow.append(radarQInput, studioButton('Radar konularını kaydet', saveRadarQuick));
+    radarBox.append(
+      radarHead,
+      element('p', 'Tasarı Odası belirlenen aralıkla geniş tarama yapar; yeni bir gelişme yakalayınca Meczup’a verir, Meczup ilgili bir veya birden fazla odayı anında o konu üzerine detaylı araştırmaya çıkarır.', 'sub'),
+      radarQRow
+    );
+    agendaCard.append(radarBox);
+
+    // 1B. Live Radar İz Defteri (right below Tasarı Radar for 1-glance transparency)
+    const logBox = element('details', '', 'studio-record');
+    logBox.open = radarLog.length > 0;
+    logBox.append(element('summary', 'Radar İz Defteri (Tasarı → Meczup → Odalar · ' + radarLog.length + ' son hareket)'));
+    if (!radarLog.length) {
+      logBox.append(element('p', 'Henüz kaydedilmiş radar hareketi yok. Tasarı radarı veya odalar tarama yaptıkça hangi bilginin hangi odaya aktarıldığı burada görünür.', 'sub'));
+    } else {
+      const verdictTr = {routed: 'Meczup yönlendirdi', filtered: 'Meczup eledi', completed: 'Tamamlandı'};
+      for (const lg of radarLog.slice(0, 15)) {
+        const targetsTxt = (lg.target_rooms || []).map(r => roomNames[r] || r).join(', ');
+        const rowP = element('p',
+          '[' + (verdictTr[lg.meczup_verdict] || lg.meczup_verdict) + '] ' +
+          (roomNames[lg.source_room] || lg.source_room) + ' → ' +
+          (targetsTxt || 'Elendi') + ' · ' + lg.headline +
+          (lg.findings_count ? ' (' + lg.findings_count + ' bulgu' + (lg.lessons_count ? ', ' + lg.lessons_count + ' ders' : '') + ')' : ''),
+          'sub');
+        logBox.append(rowP);
+      }
+    }
+    agendaCard.append(logBox);
+
+    // 1C. Multi-room instant scan controls (1, several, or all active rooms)
+    const selectedForInstant = new Set();
     const scanBtnRow = element('div', '', 'studio-actions-row');
     scanBtnRow.append(
-      studioButton('Oda araştırmasını ve Meczup süzgecini şimdi çalıştır', async () => {
+      studioButton('Seçili odaları şimdi tara', async () => {
+        const picked = [...selectedForInstant];
+        if (!picked.length) throw new Error('Önce taramaya çıkarmak istediğin en az bir odayı işaretle (veya doğrudan Meczup’a yaz).');
+        const res = await api('/api/karakter-akisi', {action: 'room_research_scan_now', rooms: picked});
+        notify(
+          'Seçili ' + (res.rooms_scanned || 0) + ' oda tarandı: ' +
+          (res.events || 0) + ' bulgu, ' + (res.lessons_created || 0) + ' uzmanlık dersi, ' +
+          (res.posts_created || 0) + ' yayın paketi.'
+        );
+        await load();
+        if (typeof refreshToday === 'function') refreshToday(true);
+      }),
+      studioButton('Tüm aktif odaları şimdi tara', async () => {
         const res = await api('/api/karakter-akisi', {action: 'room_research_scan_now'});
         notify(
           'Açık oda araştırması tamamlandı: ' + (res.rooms_scanned || 0) + ' oda, ' +
@@ -329,13 +423,37 @@ function renderLivingAutomationSection(onReload) {
       const headRow = element('div', '', 'studio-actions-row');
       headRow.style.justifyContent = 'space-between';
       headRow.style.alignItems = 'center';
+      headRow.style.flexWrap = 'wrap';
       const chk = studioControl('input', {type: 'checkbox', checked: Boolean(rr.enabled)});
       chk.style.width = 'auto';
+      const periodSel = studioSelect([['1', '1 saat'], ['3', '3 saat'], ['5', '5 saat']]);
+      periodSel.style.width = 'auto';
+      periodSel.value = String([1, 3, 5].includes(Number(rr.interval_hours)) ? rr.interval_hours : 3);
+      periodSel.setAttribute('aria-label', (roomNames[rr.room] || rr.room) + ' tarama periyodu');
       chk.addEventListener('change', async () => {
-        await api('/api/karakter-akisi', {action: 'room_research_save', room: rr.room, enabled: chk.checked});
-        notify((roomNames[rr.room] || rr.room) + (chk.checked ? ' açık araştırması açıldı.' : ' açık araştırması duraklatıldı.'));
+        await api('/api/karakter-akisi', {action: 'room_research_save', room: rr.room, enabled: chk.checked, interval_hours: Number(periodSel.value) || 3});
+        notify((roomNames[rr.room] || rr.room) + (chk.checked ? ' periyodik taraması açıldı.' : ' periyodik taraması kapatıldı.'));
         await load();
       });
+      periodSel.addEventListener('change', async () => {
+        await api('/api/karakter-akisi', {action: 'room_research_save', room: rr.room, enabled: chk.checked, interval_hours: Number(periodSel.value) || 3});
+        notify((roomNames[rr.room] || rr.room) + ' → ' + periodSel.value + ' saatte bir taramaya ayarlandı.');
+        await load();
+      });
+      const pickChk = studioControl('input', {type: 'checkbox', checked: false});
+      pickChk.style.width = 'auto';
+      pickChk.setAttribute('aria-label', (roomNames[rr.room] || rr.room) + ' anlık tarama için seç');
+      pickChk.addEventListener('change', () => {
+        if (pickChk.checked) selectedForInstant.add(rr.room);
+        else selectedForInstant.delete(rr.room);
+      });
+      const pickLbl = element('label', '');
+      pickLbl.style.display = 'inline-flex';
+      pickLbl.style.alignItems = 'center';
+      pickLbl.style.gap = '.3rem';
+      pickLbl.style.margin = '0';
+      pickLbl.append(pickChk, element('small', 'Seç'));
+
       const lbl = element('label', '');
       lbl.style.display = 'inline-flex';
       lbl.style.alignItems = 'center';
@@ -349,6 +467,8 @@ function renderLivingAutomationSection(onReload) {
       );
       headRow.append(
         lbl,
+        periodSel,
+        pickLbl,
         studioButton('Bu odayı tara', async () => {
           const res = await api('/api/karakter-akisi', {action: 'room_research_scan_now', room: rr.room});
           notify((roomNames[rr.room] || rr.room) + ' tarandı: ' + (res.events || 0) + ' bulgu, ' + (res.lessons_created || 0) + ' uzmanlık dersi.');
@@ -362,7 +482,11 @@ function renderLivingAutomationSection(onReload) {
       qRow.append(
         qInput,
         studioButton('Konuları kaydet', async () => {
-          await api('/api/karakter-akisi', {action: 'room_research_save', room: rr.room, queries: qInput.value.trim(), enabled: chk.checked});
+          await api('/api/karakter-akisi', {
+            action: 'room_research_save', room: rr.room,
+            queries: qInput.value.trim(), enabled: chk.checked,
+            interval_hours: Number(periodSel.value) || 3
+          });
           notify((roomNames[rr.room] || rr.room) + ' araştırma konuları kaydedildi.');
           await load();
         })

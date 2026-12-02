@@ -135,6 +135,37 @@ def eligible(db, work, room, agent):
             (skill["room"],skill["agent"]) == (room,agent)]
 
 
+def active_room_skills(db, room, agent, *, prefer_work=''):
+    """Return bundled + owner-approved active custom skills for (room, agent) across all works.
+    Preserves per-work isolation on legacy /api/sohbet while ensuring approved agent expertise
+    carries automatically into brand-new works in the living atelier."""
+    packaged = [definition(identity) for identity in sorted(BUNDLED)
+                if (definition(identity)["room"], definition(identity)["agent"]) == (room, agent)]
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='agent_skill_versions'").fetchone():
+        return packaged
+    rows = db.execute(
+        """SELECT v.work, v.skill, v.version, v.name, v.description, v.instructions, v.sha256, v.created
+           FROM agent_skill_versions v
+           JOIN agent_skill_bindings b
+             ON b.work=v.work AND b.room=v.room AND b.agent=v.agent AND b.skill=v.skill AND b.sha256=v.sha256
+           WHERE v.room=? AND v.agent=? AND b.enabled=1
+           ORDER BY CASE WHEN v.work=? THEN 0 ELSE 1 END, v.version DESC, v.created DESC""",
+        (room, agent, prefer_work or ''),
+    ).fetchall()
+    by_skill = {}
+    for row in rows:
+        sid = row["skill"]
+        if sid in by_skill:
+            continue
+        by_skill[sid] = {
+            "id": sid, "name": row["name"], "room": room, "agent": agent,
+            "description": row["description"], "instructions": row["instructions"],
+            "version": str(row["version"]), "tools": [], "permission": "instruction_only",
+            "trusted": True, "sha256": row["sha256"], "custom": True, "source_work": row["work"],
+        }
+    return list(by_skill.values()) + packaged
+
+
 def _custom_sha(work, room, agent, identity, name, description, instructions, version):
     record = [work,room,agent,identity,name,description,instructions,version]
     return hashlib.sha256(json.dumps(record,ensure_ascii=False,sort_keys=True).encode("utf-8")).hexdigest()
