@@ -151,11 +151,18 @@ def initialize(db):
             )
 
 
+def _kw_match(text, kw):
+    import re
+    if len(kw) <= 3:
+        return bool(re.search(rf'(?<!\w){re.escape(kw)}(?!\w)', text))
+    return kw in text
+
+
 def route_topic_to_specialist(topic):
     """Apply strict K9 specialty discipline: dedicated specialist OR core triad."""
     low = (topic or '').lower().replace('i\u0307', 'i')
     for domain, kws, room, agent, dedicated in DOMAIN_ROUTES:
-        if any(k in low for k in kws):
+        if any(_kw_match(low, k) for k in kws):
             return {
                 'domain': domain,
                 'room': room,
@@ -168,7 +175,7 @@ def route_topic_to_specialist(topic):
     # No dedicated specialist -> core triad: Gündem Editörü + Araştırmacı + Yazar
     suggested_domain, suggested_room, suggested_agent = 'genel_gundem', 'analysis', 'Gündem Analisti'
     for dom, kws, s_room, s_agent in UNCOVERED_DOMAINS:
-        if any(k in low for k in kws):
+        if any(_kw_match(low, k) for k in kws):
             suggested_domain, suggested_room, suggested_agent = dom, s_room, s_agent
             break
     return {
@@ -236,6 +243,14 @@ def _compose_post_text(topic, platform, fmt, route_info, *, model_call=None):
                 return text[:3800]
         except Exception:
             pass
+
+    low_topic = (topic or '').lower().replace('i\u0307', 'i')
+    if any(k in low_topic for k in ('deprem', '6 şubat', 'anma', 'şehit', 'afet')):
+        if platform == 'Instagram':
+            return f"{topic}\n\nUnutmadık. Kömür karanlığında yanan sakin bir anı ışığı, derin saygı ve dayanışmayla anıyoruz."
+        if platform == 'YouTube':
+            return f"{topic} — Sessiz saygı, hafıza ve insanî dayanışma notu."
+        return f"{topic} — Unutmadık; derin saygı ve sessiz dayanışmayla anıyoruz."[:275]
 
     if platform == 'X' and fmt == 'anket':
         return (

@@ -348,6 +348,7 @@ class Gel025RuesHardeningAndKurguReelsTest(unittest.TestCase):
         self.assertEqual(len(created), 3)
         self.assertEqual(len(calls), 1, 'Multi-platform 6 Şubat must use ONE single batch LLM call, not 3!')
         self.assertEqual(calls[0][0], 'strong')
+        self.assertTrue(all(p['agent'] == 'Gündem Editörü' and p['used_core_triad'] == 1 for p in created))
         by_plat = {p['platform']: p for p in created}
         self.assertIn('YouTube sakin belgesel', by_plat['YouTube']['body'])
         self.assertIn('sessiz saygıyla', by_plat['X']['body'])
