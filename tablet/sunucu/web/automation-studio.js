@@ -8,111 +8,127 @@ const SOCIAL_PROVIDER_LABELS = {
   tiktok: 'TikTok'
 };
 
-async function showAutonomySettings() {
-  const [autoData, phoneRemote, toolsData] = await Promise.all([
-    api('/api/otonomi-kurallari'),
-    api('/api/telefon-uzak'),
-    api('/api/kisisel-araclar')
-  ]);
-  const pol = autoData.policy || {};
-  const panel = studioSection('Otomasyon, Onay ve Uzak Telefon (K4 · K14)');
+function renderAutonomySettingsSection(onReload) {
+  const wrap = element('section', '', 'studio-list autonomy-settings-section');
+  const host = element('div', '', 'studio-list');
+  wrap.append(host);
 
-  // --- K4 3-Katmanlı Otonomi & Bütçe Kuralları ---
-  const k4Card = element('article', '', 'studio-record');
-  k4Card.append(
-    element('h3', 'K4 · 3 Katmanlı Otonomi ve Bütçe Kuralları'),
-    element('p',
-      'Katman 1 (Otomatik): İç sohbet, taslak, altyazı/çeviri taslağı, tablette 2.5D video ve %99 frenli ücretsiz çağrılar. ' +
-      'Katman 2 (Limit içi otomatik): Bütçe sınırın içindeki ücretli işlemler otomatik yürür, muhasebeye işlenir; aşım olursa sorulur. ' +
-      'Katman 3 (Her zaman senin onayın): Ana eser yayını, dış e-posta/sponsorluk, ücretli Suno/Flow, bütçe aşımı ve mühürlü kitap.',
-      'sub'),
-    element('p', 'Bu ayki kayıtlı model harcaması: $' + Number(autoData.monthly_spend_usd || 0).toFixed(4))
-  );
+  const load = async () => {
+    const [autoData, phoneRemote, toolsData] = await Promise.all([
+      api('/api/otonomi-kurallari'),
+      api('/api/telefon-uzak'),
+      api('/api/kisisel-araclar')
+    ]);
+    if (!wrap.isConnected) return;
+    const pol = autoData.policy || {};
+    host.replaceChildren();
 
-  const layer1Auto = studioControl('input', {type: 'checkbox', checked: pol.layer1_auto !== false});
-  const monthlyCap = studioControl('input', {
-    type: 'number', min: 0, step: '0.5',
-    value: String(((pol.layer2_monthly_cap_micros || 0) / 1000000).toFixed(2))
-  });
-  const workCap = studioControl('input', {
-    type: 'number', min: 0, step: '0.5',
-    value: String(((pol.layer2_work_cap_micros || 0) / 1000000).toFixed(2))
-  });
-  const routineComments = studioControl('input', {type: 'checkbox', checked: pol.auto_reply_routine_comments !== false});
-  const routinePosts = studioControl('input', {type: 'checkbox', checked: Boolean(pol.auto_publish_routine_posts)});
-  const sensitiveOwner = studioControl('input', {type: 'checkbox', checked: pol.require_owner_political_sensitive !== false});
-  const singlePublish = studioControl('input', {type: 'checkbox', checked: pol.single_publish_schedule_approval !== false});
+    // --- K4 3-Katmanlı Otonomi & Bütçe Kuralları ---
+    const k4Card = element('article', '', 'studio-record');
+    k4Card.append(
+      element('h3', 'K4 · 3 Katmanlı Otonomi ve Bütçe Kuralları'),
+      element('p',
+        'Katman 1 (Otomatik): İç sohbet, taslak, altyazı/çeviri taslağı, tablette 2.5D video ve %99 frenli ücretsiz çağrılar. ' +
+        'Katman 2 (Limit içi otomatik): Bütçe sınırın içindeki ücretli işlemler otomatik yürür, muhasebeye işlenir; aşım olursa sorulur. ' +
+        'Katman 3 (Her zaman senin onayın): Ana eser yayını, dış e-posta/sponsorluk, ücretli Suno/Flow, bütçe aşımı ve mühürlü kitap.',
+        'sub'),
+      element('p', 'Bu ayki kayıtlı model harcaması: $' + Number(autoData.monthly_spend_usd || 0).toFixed(4))
+    );
 
-  const k4Form = studioForm('Otomasyon kurallarını kaydet', async () => {
-    await api('/api/otonomi-kurallari', {
-      action: 'policy',
-      layer1_auto: layer1Auto.checked,
-      layer2_monthly_cap_micros: Math.round(Math.max(0, Number(monthlyCap.value) || 0) * 1000000),
-      layer2_work_cap_micros: Math.round(Math.max(0, Number(workCap.value) || 0) * 1000000),
-      auto_reply_routine_comments: routineComments.checked,
-      auto_publish_routine_posts: routinePosts.checked,
-      require_owner_political_sensitive: sensitiveOwner.checked,
-      single_publish_schedule_approval: singlePublish.checked
+    const layer1Auto = studioControl('input', {type: 'checkbox', checked: pol.layer1_auto !== false});
+    const monthlyCap = studioControl('input', {
+      type: 'number', min: 0, step: '0.5',
+      value: String(((pol.layer2_monthly_cap_micros || 0) / 1000000).toFixed(2))
     });
-    notify('K4 otonomi ve bütçe kuralları kaydedildi.');
-    await showAutonomySettings();
-  });
-  k4Form.form.append(
-    studioField('Katman 1: İç işler ve Meczup sohbeti her mesajda önizleme sormadan aksın', layer1Auto),
-    studioField('Aylık ücretli model üst sınırı (USD · aşarsa onayın istenir)', monthlyCap),
-    studioField('Eser başı ücretli model üst sınırı (USD)', workCap),
-    studioField('Rutin hayran yorumlarına Meczup onayıyla yanıt ver', routineComments),
-    studioField('Rutin günlük sosyal paylaşımlar Meczup onayıyla ilerlesin', routinePosts),
-    studioField('Siyasi / hassas / toplumsal içerikler her zaman benim onayıma gelsin (yasaklanmaz)', sensitiveOwner),
-    studioField('Tek Yayın + Takvim Onayı (video + tarih onayı, yükleme ve zamanlamayı birlikte kapsar)', singlePublish),
-    k4Form.action
-  );
-  k4Card.append(k4Form.form);
-  panel.append(k4Card);
+    const workCap = studioControl('input', {
+      type: 'number', min: 0, step: '0.5',
+      value: String(((pol.layer2_work_cap_micros || 0) / 1000000).toFixed(2))
+    });
+    const routineComments = studioControl('input', {type: 'checkbox', checked: pol.auto_reply_routine_comments !== false});
+    const routinePosts = studioControl('input', {type: 'checkbox', checked: Boolean(pol.auto_publish_routine_posts)});
+    const sensitiveOwner = studioControl('input', {type: 'checkbox', checked: pol.require_owner_political_sensitive !== false});
+    const singlePublish = studioControl('input', {type: 'checkbox', checked: pol.single_publish_schedule_approval !== false});
 
-  // --- K14 Ev Dışından Telefon Erişimi (Tailscale / HTTPS) ---
-  const remoteCard = element('article', '', 'studio-record');
-  remoteCard.append(
-    element('h3', 'K14 · Ev Dışından Telefon Erişimi'),
-    element('p',
-      'Tablet veya bilgisayar evde açıkken dışarıdan telefonla Atölye’yi yönetmek için Tailscale adresini ' +
-      '(ör. https://matepad.tailnet.ts.net veya http://100.x.y.z:8766) bir kez kaydet; telefon eşleştirme QR kodu bu adresi otomatik üretir.',
-      'sub'),
-    element('p', 'Yerel ağ adresi: ' + (phoneRemote.lan || 'Yok') + ' · Kayıtlı uzak adres: ' + (phoneRemote.remote || 'Henüz ayarlanmadı'))
-  );
-  const remoteInput = studioControl('input', {
-    type: 'url',
-    value: (phoneRemote.remote || '').replace(/\/telefon$/, ''),
-    placeholder: 'https://cihaz.tailnet.ts.net veya http://100.64.x.y:8766',
-    maxLength: 280
-  });
-  const remoteForm = studioForm('Uzak telefon adresini kaydet', async () => {
-    const saved = await api('/api/telefon-uzak', {remote_url: remoteInput.value.trim()});
-    notify(saved.remote ? 'Uzak telefon adresi kalıcı olarak kaydedildi: ' + saved.remote : 'Uzak telefon adresi temizlendi.');
-    await showAutonomySettings();
-  });
-  remoteForm.form.append(studioField('Tailscale / Özel HTTPS adresi', remoteInput), remoteForm.action);
-  remoteCard.append(
-    remoteForm.form,
-    studioButton('Telefon eşleştirme ve QR ekranını aç', () => {
-      if (deskDialog.open) deskDialog.close();
-      byId('pair-phone')?.click();
-    })
-  );
-  panel.append(remoteCard);
+    const k4Form = studioForm('Otomasyon kurallarını kaydet', async () => {
+      await api('/api/otonomi-kurallari', {
+        action: 'policy',
+        layer1_auto: layer1Auto.checked,
+        layer2_monthly_cap_micros: Math.round(Math.max(0, Number(monthlyCap.value) || 0) * 1000000),
+        layer2_work_cap_micros: Math.round(Math.max(0, Number(workCap.value) || 0) * 1000000),
+        auto_reply_routine_comments: routineComments.checked,
+        auto_publish_routine_posts: routinePosts.checked,
+        require_owner_political_sensitive: sensitiveOwner.checked,
+        single_publish_schedule_approval: singlePublish.checked
+      });
+      notify('K4 otonomi ve bütçe kuralları kaydedildi.');
+      await load();
+      if (onReload) await onReload();
+    });
+    k4Form.form.append(
+      studioField('Katman 1: İç işler ve Meczup sohbeti her mesajda önizleme sormadan aksın', layer1Auto),
+      studioField('Aylık ücretli model üst sınırı (USD · aşarsa onayın istenir)', monthlyCap),
+      studioField('Eser başı ücretli model üst sınırı (USD)', workCap),
+      studioField('Rutin hayran yorumlarına Meczup onayıyla yanıt ver', routineComments),
+      studioField('Rutin günlük sosyal paylaşımlar Meczup onayıyla ilerlesin', routinePosts),
+      studioField('Siyasi / hassas / toplumsal içerikler her zaman benim onayıma gelsin (yasaklanmaz)', sensitiveOwner),
+      studioField('Tek Yayın + Takvim Onayı (video + tarih onayı, yükleme ve zamanlamayı birlikte kapsar)', singlePublish),
+      k4Form.action
+    );
+    k4Card.append(k4Form.form);
+    host.append(k4Card);
 
-  // --- K5 Bilgisayar Köprüsü (Sakin, Ayarlar altında) ---
-  const hasFfmpeg = (toolsData.tools || []).some(t => t.id === 'render_video' && t.available);
-  const pcCard = element('details', '', 'studio-record');
-  pcCard.append(
-    element('summary', 'K5 · Cihaz Yeteneği & Bilgisayar Köprüsü (' + (hasFfmpeg ? 'Bilgisayar / FFmpeg hazır' : 'Tablet kipi · FFmpeg gerekmez') + ')'),
-    element('p',
-      hasFfmpeg
-        ? 'Bu cihazda FFmpeg ve masaüstü medya araçları hazır. "Videoyu hazırla" komutu yüksek kaliteli MP4 üretir.'
-        : 'MatePad üzerinde FFmpeg veya masaüstü araçları aranmaz; 2.5D Canlı Sahne Stüdyosu doğrudan tablette sesli video üretir. İleride bilgisayar kullandığında aynı kod tabanında FFmpeg otomatik devreye girer.',
-      'sub')
-  );
-  panel.append(pcCard);
+    // --- K14 Ev Dışından Telefon Erişimi (Tailscale / HTTPS) ---
+    const remoteCard = element('article', '', 'studio-record');
+    remoteCard.append(
+      element('h3', 'K14 · Ev Dışından Telefon Erişimi'),
+      element('p',
+        'Tablet veya bilgisayar evde açıkken dışarıdan telefonla Atölye’yi yönetmek için Tailscale adresini ' +
+        '(ör. https://matepad.tailnet.ts.net veya http://100.x.y.z:8766) bir kez kaydet; telefon eşleştirme QR kodu bu adresi otomatik üretir.',
+        'sub'),
+      element('p', 'Yerel ağ adresi: ' + (phoneRemote.lan || 'Yok') + ' · Kayıtlı uzak adres: ' + (phoneRemote.remote || 'Henüz ayarlanmadı'))
+    );
+    const remoteInput = studioControl('input', {
+      type: 'url',
+      value: (phoneRemote.remote || '').replace(/\/telefon$/, ''),
+      placeholder: 'https://cihaz.tailnet.ts.net veya http://100.64.x.y:8766',
+      maxLength: 280
+    });
+    const remoteForm = studioForm('Uzak telefon adresini kaydet', async () => {
+      const saved = await api('/api/telefon-uzak', {remote_url: remoteInput.value.trim()});
+      notify(saved.remote ? 'Uzak telefon adresi kalıcı olarak kaydedildi: ' + saved.remote : 'Uzak telefon adresi temizlendi.');
+      await load();
+    });
+    remoteForm.form.append(studioField('Tailscale / Özel HTTPS adresi', remoteInput), remoteForm.action);
+    remoteCard.append(
+      remoteForm.form,
+      studioButton('Telefon eşleştirme ve QR ekranını aç', () => {
+        if (deskDialog.open) deskDialog.close();
+        byId('pair-phone')?.click();
+      })
+    );
+    host.append(remoteCard);
+
+    // --- K5 Bilgisayar Köprüsü (Sakin, Ayarlar altında) ---
+    const hasFfmpeg = (toolsData.tools || []).some(t => t.id === 'render_video' && t.available);
+    const pcCard = element('details', '', 'studio-record');
+    pcCard.append(
+      element('summary', 'K5 · Cihaz Yeteneği & Bilgisayar Köprüsü (' + (hasFfmpeg ? 'Bilgisayar / FFmpeg hazır' : 'Tablet kipi · FFmpeg gerekmez') + ')'),
+      element('p',
+        hasFfmpeg
+          ? 'Bu cihazda FFmpeg ve masaüstü medya araçları hazır. "Videoyu hazırla" komutu yüksek kaliteli MP4 üretir.'
+          : 'MatePad üzerinde FFmpeg veya masaüstü araçları aranmaz; 2.5D Canlı Sahne Stüdyosu doğrudan tablette sesli video üretir. İleride bilgisayar kullandığında aynı kod tabanında FFmpeg otomatik devreye girer.',
+        'sub')
+    );
+    host.append(pcCard);
+  };
+
+  load().catch(err => host.replaceChildren(element('p', err.message, 'studio-error')));
+  return wrap;
+}
+
+async function showAutonomySettings() {
+  const panel = studioSection('Otomasyon, Onay ve Uzak Telefon (K4 · K14)');
+  panel.append(renderAutonomySettingsSection());
 }
 
 function renderMultiSocialSection(reload) {
@@ -250,176 +266,325 @@ function renderMultiSocialSection(reload) {
   return wrap;
 }
 
-async function showLivingCharacterPanel() {
-  const [charData, commentData] = await Promise.all([
-    api('/api/karakter-akisi'),
-    api('/api/yorum-otomasyon')
-  ]);
-  const panel = studioSection('Yaşayan Meczup · Günlük Akış, Özel Günler ve Yorumlar (K9)');
-  panel.append(element('p',
-    'Meczup yalnızca mevcut eserleri paylaşmaz; edebiyat, müzik, gündem, bayram/anma günleri ve yorumlarla yaşayan bir karakter olarak her gün aktif kalır. ' +
-    'Uzmanlık alanı yoksa Gündem Editörü + Araştırmacı + Yazar birlikte hazırlar; aynı konu 3 kez tekrarlanırsa yeni uzman ajan önerilir.',
-    'sub'));
+function renderLivingAutomationSection(onReload) {
+  const details = element('details', '', 'studio-record living-automation-section');
+  const summary = element('summary', 'Otomatik Akış · Özel Günler (6 Şubat vb.), Günlük Plan ve Canlı Yorumlar');
+  const host = element('div', '', 'studio-list');
+  details.append(summary, host);
 
-  // 1. Quick Post Generator
-  const genCard = element('article', '', 'studio-record');
-  genCard.append(element('h3', 'Gündem / Günlük Paylaşım Hazırla'));
-  const topic = studioControl('input', {required: true, maxLength: 300, placeholder: 'Örn. 6 Şubat anması, yeni beste ipucu, edebiyat sözü, ekonomi gündemi…'});
-  const plat = studioSelect([['x', 'X (Twitter)'], ['instagram', 'Instagram'], ['youtube', 'YouTube Topluluk / Shorts'], ['tiktok', 'TikTok']]);
-  const fmt = studioSelect([['', 'Otomatik biçim'], ['post', 'Kısa paylaşım'], ['thread', 'Zincir (Thread)'], ['poll', 'Anket'], ['story', 'Hikâye / Kısa not'], ['reel', 'Kısa video taslağı']]);
-  const useAi = studioControl('input', {type: 'checkbox', checked: false});
-  const genForm = studioForm('Taslak oluştur', async () => {
-    const res = await api('/api/karakter-akisi', {
-      action: 'generate', topic: topic.value.trim(), platform: plat.value,
-      format: fmt.value, use_ai: useAi.checked
+  const load = async () => {
+    const [charData, commentData] = await Promise.all([
+      api('/api/karakter-akisi'),
+      api('/api/yorum-otomasyon')
+    ]);
+    if (!details.isConnected) return;
+    const posts = charData.posts || [];
+    const pendingPosts = posts.filter(p => p.state === 'pending_approval');
+    const comments = commentData.comments || [];
+    const pendingComments = commentData.pending_count || 0;
+    const allDays = charData.special_days || charData.upcoming_days || [];
+    summary.textContent =
+      'Otomatik Akış · Özel Günler (' + allDays.length + ') ve Yorumlar' +
+      ((pendingPosts.length + pendingComments) > 0
+        ? ' · ' + (pendingPosts.length + pendingComments) + ' onay bekliyor'
+        : '');
+
+    host.replaceChildren(
+      element('p',
+        'Atölye, 6 Şubat ve özel günleri (2 gün önceden) ile bağlı hesaplardaki rutin paylaşımları/yorumları arka planda otomatik hazırlar ve doğrudan Bugün → Onay bekliyor kutuna (ve telefonuna) düşürür. ' +
+        'Buradan yalnızca özel gün takvimini, günlük hedefleri veya acil taslakları yönetebilirsin.',
+        'sub')
+    );
+
+    // 1. Special Days & Holidays Calendar (6 Şubat built in)
+    const daysCard = element('details', '', 'studio-record');
+    daysCard.open = true;
+    const upcomingIds = new Set((charData.upcoming_days || []).map(d => d.month_day + ':' + d.title));
+    daysCard.append(element('summary', 'Özel Günler, Bayramlar ve Anma Takvimi (' + allDays.length + ' gün · ' + ((charData.upcoming_days || []).length) + ' yaklaşan)'));
+    for (const d of allDays.slice(0, 20)) {
+      const soon = upcomingIds.has(d.month_day + ':' + d.title) ? '🔔 Yaklaşan · ' : '';
+      daysCard.append(element('p', soon + d.month_day + ' · ' + d.title + ' (' + d.category + (d.sensitivity !== 'normal' ? ' · ' + d.sensitivity : '') + ')'));
+    }
+    const dDate = studioControl('input', {placeholder: 'AA-GG (ör. 04-12)', maxLength: 5, required: true});
+    const dTitle = studioControl('input', {placeholder: 'Özel gün veya anma başlığı', maxLength: 120, required: true});
+    const dCat = studioSelect([['anma', 'Anma / Hassas'], ['bayram', 'Bayram'], ['kultur', 'Sanat / Kültür'], ['ozel', 'Kişisel / Eser yıldönümü']]);
+    const dForm = studioForm('Takvime özel gün ekle', async () => {
+      await api('/api/karakter-akisi', {action: 'special_day', month_day: dDate.value.trim(), title: dTitle.value.trim(), category: dCat.value});
+      dDate.value = ''; dTitle.value = '';
+      notify('Özel gün takvime eklendi.');
+      await load();
     });
-    topic.value = '';
-    const post = res.post || {};
-    notify('Taslak hazır (' + (post.agent || 'Meczup') + ' · ' + (post.state === 'approved' ? 'Meczup onayladı' : 'Onayını bekliyor') + ').');
-    await showLivingCharacterPanel();
-  });
-  genForm.form.append(
-    studioField('Konu veya gündem', topic),
-    studioField('Platform', plat),
-    studioField('Biçim', fmt),
-    studioField('Gemini Pro ile zenginleştir (bağlıysa)', useAi),
-    genForm.action
-  );
-  genCard.append(genForm.form);
-  panel.append(genCard);
+    dForm.form.append(studioField('Özel gün tarihi (AA-GG)', dDate), studioField('Özel gün başlığı', dTitle), studioField('Özel gün kategorisi', dCat), dForm.action);
+    daysCard.append(dForm.form);
+    host.append(daysCard);
 
-  // 2. Specialist Suggestions (3+ recurring domain rule)
-  const proposals = (charData.specialist_suggestions || []).filter(s => s.state === 'proposed');
-  if (proposals.length) {
-    const sugCard = element('article', '', 'studio-record');
-    sugCard.append(element('h3', 'Meczup’un Yeni Uzman Ajan Önerileri (3+ Tekrar)'));
-    for (const s of proposals) {
-      const item = element('div', '', 'studio-record');
+    // 2. Specialist Suggestions (3+ recurring domain rule)
+    const proposals = (charData.specialist_suggestions || []).filter(s => s.state === 'proposed');
+    if (proposals.length) {
+      const sugCard = element('article', '', 'studio-record');
+      sugCard.append(element('h3', 'Meczup’un Yeni Uzman Ajan Önerileri (3+ Tekrar)'));
+      for (const s of proposals) {
+        const item = element('div', '', 'studio-record');
+        item.append(
+          element('strong', s.suggested_agent + ' (' + (roomNames[s.suggested_room] || s.suggested_room) + ')'),
+          element('p', '"' + s.domain + '" konusu ' + s.count + ' kez uzman boşluğuna düştü. Son konu: ' + s.last_topic, 'sub')
+        );
+        const row = element('div', '', 'studio-actions-row');
+        row.append(
+          studioButton('Uzman önerisini onayla', async () => {
+            await api('/api/karakter-akisi', {action: 'specialist_decision', id: s.id, decision: 'approved'});
+            notify('Yeni uzman ajan önerisi onaylandı.');
+            await load();
+            if (typeof refreshToday === 'function') refreshToday(true);
+          }),
+          studioButton('Şimdilik kalsın', async () => {
+            await api('/api/karakter-akisi', {action: 'specialist_decision', id: s.id, decision: 'dismissed'});
+            await load();
+            if (typeof refreshToday === 'function') refreshToday(true);
+          })
+        );
+        item.append(row);
+        sugCard.append(item);
+      }
+      host.append(sugCard);
+    }
+
+    // 3. Pending & Recent Automatic Character Posts
+    const postsCard = element('details', '', 'studio-record');
+    postsCard.open = pendingPosts.length > 0;
+    postsCard.append(element('summary', 'Otomatik Paylaşım Taslakları (' + pendingPosts.length + ' onay bekliyor · toplam ' + posts.length + ')'));
+    if (!posts.length) {
+      postsCard.append(element('p', 'Henüz bekleyen otomatik paylaşım yok. Özel günler yaklaştığında veya günlük akışta taslaklar buraya ve Bugün → Onay bekliyor kutuna düşer.', 'sub'));
+    }
+    for (const p of posts.slice(0, 15)) {
+      const item = element('article', '', 'studio-record');
+      const triadNote = p.used_core_triad ? ' · Çekirdek Üçlü (Gündem Editörü + Araştırmacı + Yazar)' : '';
+      const sensBadge = p.sensitivity !== 'normal' ? ' · Hassas (' + p.sensitivity + ')' : '';
       item.append(
-        element('strong', s.suggested_agent + ' (' + (roomNames[s.suggested_room] || s.suggested_room) + ')'),
-        element('p', '"' + s.domain + '" konusu ' + s.count + ' kez uzman boşluğuna düştü. Son konu: ' + s.last_topic, 'sub')
+        element('strong', (SOCIAL_PROVIDER_LABELS[p.platform] || p.platform) + ' · ' + p.title + ' · ' + p.state),
+        element('p', 'Hazırlayan: ' + p.agent + triadNote + sensBadge, 'sub'),
+        element('p', p.body)
       );
-      const row = element('div', '', 'studio-actions-row');
-      row.append(
-        studioButton('Uzman önerisini onayla', async () => {
-          await api('/api/karakter-akisi', {action: 'specialist_decision', id: s.id, decision: 'approved'});
-          notify('Yeni uzman ajan önerisi onaylandı.');
-          await showLivingCharacterPanel();
-        }),
-        studioButton('Şimdilik kalsın', async () => {
-          await api('/api/karakter-akisi', {action: 'specialist_decision', id: s.id, decision: 'dismissed'});
-          await showLivingCharacterPanel();
-        })
-      );
-      item.append(row);
-      sugCard.append(item);
+      if (p.state === 'pending_approval') {
+        const sched = studioControl('input', {type: 'datetime-local'});
+        const row = element('div', '', 'studio-actions-row');
+        row.append(
+          studioField('Zamanla (isteğe bağlı)', sched),
+          studioButton('✅ Onayla ve Takvime Al', async () => {
+            await api('/api/karakter-akisi', {
+              action: 'decide', id: p.id, decision: 'approve',
+              ...(sched.value ? {scheduled_for: new Date(sched.value).toISOString()} : {})
+            });
+            notify('Paylaşım onaylandı ve yayın takvimine alındı.');
+            await load();
+            if (onReload) await onReload();
+            if (typeof refreshToday === 'function') refreshToday(true);
+          }),
+          studioButton('✕ Reddet', async () => {
+            await api('/api/karakter-akisi', {action: 'decide', id: p.id, decision: 'reject'});
+            await load();
+            if (typeof refreshToday === 'function') refreshToday(true);
+          })
+        );
+        item.append(row);
+      }
+      postsCard.append(item);
     }
-    panel.append(sugCard);
-  }
+    host.append(postsCard);
 
-  // 3. Pending & Recent Character Posts
-  const postsCard = element('details', '', 'studio-record');
-  postsCard.open = true;
-  const posts = charData.posts || [];
-  const pendingPosts = posts.filter(p => p.state === 'pending_approval');
-  postsCard.append(element('summary', 'Karakter Paylaşımları (' + pendingPosts.length + ' onay bekliyor · toplam ' + posts.length + ')'));
-  if (!posts.length) {
-    postsCard.append(element('p', 'Henüz paylaşım taslağı yok. Yukarıdan bir konu yazıp deneyebilirsin.', 'sub'));
-  }
-  for (const p of posts.slice(0, 15)) {
-    const item = element('article', '', 'studio-record');
-    const triadNote = p.used_core_triad ? ' · Çekirdek Üçlü (Gündem Editörü + Araştırmacı + Yazar)' : '';
-    const sensBadge = p.sensitivity !== 'normal' ? ' · Hassas (' + p.sensitivity + ')' : '';
-    item.append(
-      element('strong', (SOCIAL_PROVIDER_LABELS[p.platform] || p.platform) + ' · ' + p.title + ' · ' + p.state),
-      element('p', 'Hazırlayan: ' + p.agent + triadNote + sensBadge, 'sub'),
-      element('p', p.body)
+    // 4. Live Comments Automation
+    const commCard = element('details', '', 'studio-record');
+    commCard.open = pendingComments > 0;
+    commCard.append(element('summary', 'Canlı Yorumlar (' + pendingComments + ' onay bekliyor · ' + (commentData.auto_replied_count || 0) + ' otomatik yanıtlandı)'));
+    commCard.append(studioButton('Bağlı hesaplardan yeni yorumları şimdi tara', async () => {
+      const res = await api('/api/yorum-otomasyon', {action: 'sync_now', send_live: true});
+      notify('Yorum taraması bitti (' + (res.added || 0) + ' yeni yorum incelendi).');
+      await load();
+      if (typeof refreshToday === 'function') refreshToday(true);
+    }));
+    if (!comments.length) {
+      commCard.append(element('p', 'Sosyal hesapların bağlıyken gelen yorumlar arka planda otomatik taranır; rutin övgüler K4 kuralına göre yanıtlanır, soru ve hassas yorumlar Bugün → Onay bekliyor kutuna düşer.', 'sub'));
+    }
+    for (const c of comments.slice(0, 15)) {
+      const item = element('article', '', 'studio-record');
+      item.append(
+        element('strong', (SOCIAL_PROVIDER_LABELS[c.platform] || c.platform) + ' · ' + (c.author || 'İzleyici') + ' · ' + c.category + ' · ' + c.state),
+        element('p', 'Yorum: ' + c.body),
+        element('p', 'Meczup taslağı: ' + c.draft_reply, 'sub')
+      );
+      if (c.state === 'pending_approval') {
+        const editReply = studioControl('input', {value: c.draft_reply || '', maxLength: 600});
+        const row = element('div', '', 'studio-actions-row');
+        row.append(
+          editReply,
+          studioButton('Onayla ve Yanıtla', async () => {
+            await api('/api/yorum-otomasyon', {action: 'decide', id: c.id, decision: 'approve', reply_text: editReply.value.trim(), send_live: true});
+            notify('Yorum yanıtı onaylandı.');
+            await load();
+            if (typeof refreshToday === 'function') refreshToday(true);
+          }),
+          studioButton('Kapat', async () => {
+            await api('/api/yorum-otomasyon', {action: 'decide', id: c.id, decision: 'dismiss'});
+            await load();
+            if (typeof refreshToday === 'function') refreshToday(true);
+          })
+        );
+        item.append(row);
+      }
+      commCard.append(item);
+    }
+    host.append(commCard);
+
+    // 5. Optional manual topic trigger (tucked inside collapsible details, never primary UI)
+    const manualBox = element('details', '', 'studio-record');
+    manualBox.append(element('summary', 'İsteğe bağlı: Belirli bir konu için anlık taslak üret'));
+    const topic = studioControl('input', {required: true, maxLength: 300, placeholder: 'Örn. Yeni beste ipucu, edebiyat sözü, gündem notu…'});
+    const plat = studioSelect([['x', 'X (Twitter)'], ['instagram', 'Instagram'], ['youtube', 'YouTube Topluluk / Shorts'], ['tiktok', 'TikTok']]);
+    const fmt = studioSelect([['', 'Otomatik biçim'], ['kisa_fikir', 'Kısa fikir'], ['tartisma', 'Tartışma'], ['anket', 'Anket'], ['uzun_yazi', 'Uzun yazı']]);
+    const useAi = studioControl('input', {type: 'checkbox', checked: false});
+    const genForm = studioForm('Taslak oluştur', async () => {
+      const res = await api('/api/karakter-akisi', {
+        action: 'generate', topic: topic.value.trim(), platform: plat.value,
+        format: fmt.value, use_ai: useAi.checked
+      });
+      topic.value = '';
+      const post = res.post || {};
+      notify('Taslak hazır (' + (post.agent || 'Meczup') + ' · ' + (post.state === 'meczup_approved' ? 'Meczup onayladı' : 'Onayını bekliyor') + ').');
+      await load();
+      if (typeof refreshToday === 'function') refreshToday(true);
+    });
+    genForm.form.append(
+      studioField('Konu veya gündem', topic),
+      studioField('Karakter platformu', plat),
+      studioField('Paylaşım biçimi', fmt),
+      studioField('Gemini ile zenginleştir (bağlıysa · Rues kademesi)', useAi),
+      genForm.action
     );
-    if (p.state === 'pending_approval') {
-      const sched = studioControl('input', {type: 'datetime-local'});
-      const row = element('div', '', 'studio-actions-row');
-      row.append(
-        studioField('Zamanla (isteğe bağlı)', sched),
-        studioButton('✅ Onayla ve Takvime Al', async () => {
-          await api('/api/karakter-akisi', {
-            action: 'decide', id: p.id, decision: 'approve',
-            ...(sched.value ? {scheduled_for: new Date(sched.value).toISOString()} : {})
-          });
-          notify('Karakter paylaşımı onaylandı.');
-          await showLivingCharacterPanel();
-        }),
-        studioButton('✕ Reddet', async () => {
-          await api('/api/karakter-akisi', {action: 'decide', id: p.id, decision: 'reject'});
-          await showLivingCharacterPanel();
-        })
-      );
-      item.append(row);
-    }
-    postsCard.append(item);
-  }
-  panel.append(postsCard);
+    manualBox.append(genForm.form);
+    host.append(manualBox);
+  };
 
-  // 4. Live Comments Automation (YouTube / X / Instagram)
-  const commCard = element('details', '', 'studio-record');
-  const comments = commentData.comments || [];
-  commCard.open = (commentData.pending_count || 0) > 0;
-  commCard.append(element('summary', 'Canlı Yorumlar (' + (commentData.pending_count || 0) + ' onay bekliyor · ' + (commentData.auto_replied_count || 0) + ' otomatik yanıtlandı)'));
-  commCard.append(studioButton('Bağlı hesaplardan yeni yorumları tara', async () => {
-    const res = await api('/api/yorum-otomasyon', {action: 'sync_now', send_live: true});
-    notify('Yorum taraması bitti (' + (res.fetched || 0) + ' yorum incelendi).');
-    await showLivingCharacterPanel();
-  }));
-  if (!comments.length) {
-    commCard.append(element('p', 'Henüz çekilen yorum yok. Sosyal hesapların bağlıyken yorumlar otomatik taranır.', 'sub'));
-  }
-  for (const c of comments.slice(0, 15)) {
-    const item = element('article', '', 'studio-record');
-    item.append(
-      element('strong', (SOCIAL_PROVIDER_LABELS[c.platform] || c.platform) + ' · ' + (c.author || 'İzleyici') + ' · ' + c.category + ' · ' + c.state),
-      element('p', 'Yorum: ' + c.body),
-      element('p', 'Meczup taslağı: ' + c.draft_reply, 'sub')
-    );
-    if (c.state === 'pending_approval') {
-      const editReply = studioControl('input', {value: c.draft_reply || '', maxLength: 600});
-      const row = element('div', '', 'studio-actions-row');
-      row.append(
-        editReply,
-        studioButton('Onayla ve Yanıtla', async () => {
-          await api('/api/yorum-otomasyon', {action: 'decide', id: c.id, decision: 'approve', reply_text: editReply.value.trim(), send_live: true});
-          notify('Yorum yanıtı onaylandı.');
-          await showLivingCharacterPanel();
-        }),
-        studioButton('Kapat', async () => {
-          await api('/api/yorum-otomasyon', {action: 'decide', id: c.id, decision: 'dismiss'});
-          await showLivingCharacterPanel();
-        })
-      );
-      item.append(row);
-    }
-    commCard.append(item);
-  }
-  panel.append(commCard);
+  load().catch(err => host.replaceChildren(element('p', err.message, 'studio-error')));
+  return details;
+}
 
-  // 5. Special Days & Holidays Calendar
-  const daysCard = element('details', '', 'studio-record');
-  const allDays = charData.special_days || charData.upcoming_days || [];
-  const upcomingIds = new Set((charData.upcoming_days || []).map(d => d.month_day + ':' + d.title));
-  daysCard.append(element('summary', 'Özel Günler, Bayramlar ve Anma Takvimi (' + allDays.length + ' gün · ' + ((charData.upcoming_days || []).length) + ' yaklaşan)'));
-  for (const d of allDays.slice(0, 20)) {
-    const soon = upcomingIds.has(d.month_day + ':' + d.title) ? '🔔 Yaklaşan · ' : '';
-    daysCard.append(element('p', soon + d.month_day + ' · ' + d.title + ' (' + d.category + (d.sensitivity !== 'normal' ? ' · ' + d.sensitivity : '') + ')'));
+async function openTodayCharacterPost(postId) {
+  const charData = await api('/api/karakter-akisi');
+  const post = (charData.posts || []).find(p => p.id === postId);
+  if (!post) throw new Error('Paylaşım taslağı bulunamadı veya zaten işlendi.');
+  const panel = studioSection('Otomatik Paylaşım Onayı · ' + (SOCIAL_PROVIDER_LABELS[post.platform] || post.platform));
+  const triadNote = post.used_core_triad ? ' · Çekirdek Üçlü (Gündem Editörü + Araştırmacı + Yazar)' : '';
+  const sensBadge = post.sensitivity !== 'normal' ? ' · Hassas (' + post.sensitivity + ')' : '';
+  const card = element('article', '', 'studio-record');
+  card.append(
+    element('strong', post.title),
+    element('p', 'Hazırlayan: ' + post.agent + triadNote + sensBadge, 'sub')
+  );
+  const bodyEdit = studioControl('textarea', {rows: 6, maxLength: 3800, value: post.body || ''});
+  const sched = studioControl('input', {type: 'datetime-local'});
+  if (post.scheduled_for) {
+    const dt = new Date(post.scheduled_for);
+    if (!Number.isNaN(dt.getTime())) {
+      dt.setMinutes(dt.getMinutes() - dt.getTimezoneOffset());
+      sched.value = dt.toISOString().slice(0, 16);
+    }
   }
-  const dDate = studioControl('input', {placeholder: 'AA-GG (ör. 04-12)', maxLength: 5, required: true});
-  const dTitle = studioControl('input', {placeholder: 'Özel gün veya anma başlığı', maxLength: 120, required: true});
-  const dCat = studioSelect([['anma', 'Anma / Hassas'], ['bayram', 'Bayram'], ['kultur', 'Sanat / Kültür'], ['ozel', 'Kişisel / Eser yıldönümü']]);
-  const dForm = studioForm('Takvime özel gün ekle', async () => {
-    await api('/api/karakter-akisi', {action: 'special_day', month_day: dDate.value.trim(), title: dTitle.value.trim(), category: dCat.value});
-    notify('Özel gün takvime eklendi.');
-    await showLivingCharacterPanel();
-  });
-  dForm.form.append(studioField('Tarih (AA-GG)', dDate), studioField('Başlık', dTitle), studioField('Kategori', dCat), dForm.action);
-  daysCard.append(dForm.form);
-  panel.append(daysCard);
+  const revNote = studioControl('input', {maxLength: 1000, placeholder: 'Düzeltme notu (isteğe bağlı)'});
+  const row = element('div', '', 'studio-actions-row');
+  row.append(
+    studioButton('✅ Onayla ve Takvime Al', async () => {
+      await api('/api/karakter-akisi', {
+        action: 'decide', id: post.id, decision: 'approve', body: bodyEdit.value.trim(),
+        ...(sched.value ? {scheduled_for: new Date(sched.value).toISOString()} : {})
+      });
+      notify('Paylaşım onaylandı ve yayın takvimine alındı.');
+      await refreshToday(true);
+      if (deskDialog.open) deskDialog.close();
+    }),
+    studioButton('↩ Düzeltme İste', async () => {
+      if (!revNote.value.trim()) throw new Error('Nasıl bir düzeltme istediğini yaz.');
+      await api('/api/karakter-akisi', {action: 'decide', id: post.id, decision: 'revise', note: revNote.value.trim(), body: bodyEdit.value.trim()});
+      notify('Düzeltme notu kaydedildi.');
+      await openTodayCharacterPost(post.id);
+    }),
+    studioButton('✕ Reddet', async () => {
+      await api('/api/karakter-akisi', {action: 'decide', id: post.id, decision: 'reject', note: revNote.value.trim()});
+      notify('Taslak reddedildi.');
+      await refreshToday(true);
+      if (deskDialog.open) deskDialog.close();
+    })
+  );
+  card.append(
+    studioField('Paylaşım metni (onay öncesi düzenleyebilirsin)', bodyEdit),
+    studioField('Yayın zamanı (isteğe bağlı)', sched),
+    studioField('Düzeltme / ret notu', revNote),
+    row
+  );
+  panel.append(card);
+}
+
+async function openTodayComment(commentId) {
+  const commentData = await api('/api/yorum-otomasyon');
+  const c = (commentData.comments || []).find(item => item.id === commentId);
+  if (!c) throw new Error('Yorum kaydı bulunamadı veya zaten yanıtlandı.');
+  const panel = studioSection('Yorum Yanıtı Onayı · ' + (SOCIAL_PROVIDER_LABELS[c.platform] || c.platform));
+  const card = element('article', '', 'studio-record');
+  card.append(
+    element('strong', (c.author || 'İzleyici') + ' · ' + c.category + (c.sensitivity !== 'normal' ? ' · ' + c.sensitivity : '')),
+    element('p', 'Yorum: ' + c.body)
+  );
+  const replyEdit = studioControl('textarea', {rows: 3, maxLength: 1000, value: c.draft_reply || ''});
+  const row = element('div', '', 'studio-actions-row');
+  row.append(
+    studioButton('✅ Onayla ve Yanıtla', async () => {
+      await api('/api/yorum-otomasyon', {action: 'decide', id: c.id, decision: 'approve', reply_text: replyEdit.value.trim(), send_live: true});
+      notify('Yorum yanıtı onaylandı.');
+      await refreshToday(true);
+      if (deskDialog.open) deskDialog.close();
+    }),
+    studioButton('Kapat', async () => {
+      await api('/api/yorum-otomasyon', {action: 'decide', id: c.id, decision: 'dismiss'});
+      await refreshToday(true);
+      if (deskDialog.open) deskDialog.close();
+    })
+  );
+  card.append(studioField('Meczup yanıt taslağı', replyEdit), row);
+  panel.append(card);
+}
+
+async function openTodaySpecialistSuggestion(sugId) {
+  const charData = await api('/api/karakter-akisi');
+  const s = (charData.specialist_suggestions || []).find(item => item.id === sugId);
+  if (!s) throw new Error('Uzman önerisi bulunamadı.');
+  const panel = studioSection('Yeni Uzman Ajan Önerisi');
+  const card = element('article', '', 'studio-record');
+  card.append(
+    element('strong', s.suggested_agent + ' (' + (roomNames[s.suggested_room] || s.suggested_room) + ')'),
+    element('p', '"' + s.domain + '" alanı ' + s.count + ' kez uzman boşluğuna düştü. Son konu: ' + s.last_topic)
+  );
+  const row = element('div', '', 'studio-actions-row');
+  row.append(
+    studioButton('✅ Uzman önerisini onayla', async () => {
+      await api('/api/karakter-akisi', {action: 'specialist_decision', id: s.id, decision: 'approved'});
+      notify('Yeni uzman ajan önerisi onaylandı.');
+      await refreshToday(true);
+      if (deskDialog.open) deskDialog.close();
+    }),
+    studioButton('Şimdilik kalsın', async () => {
+      await api('/api/karakter-akisi', {action: 'specialist_decision', id: s.id, decision: 'dismissed'});
+      await refreshToday(true);
+      if (deskDialog.open) deskDialog.close();
+    })
+  );
+  card.append(row);
+  panel.append(card);
+}
+
+async function showLivingCharacterPanel() {
+  const panel = studioSection('Otomatik Akış, Özel Günler ve Yorumlar');
+  const sec = renderLivingAutomationSection();
+  sec.open = true;
+  panel.append(sec);
 }
 
 function renderWorkAutomationCards(work, refresh) {
@@ -530,23 +695,36 @@ async function refreshUnifiedPhoneView() {
       const quickCard = element('article', '', 'studio-record');
       quickCard.append(element('h3', 'Hızlı Talimat (Meczup veya Doğrudan Oda)'));
       const workSel = studioSelect([['', 'Otomatik eser'], ...(data.works || []).map(w => [w.id, w.title])]);
-      const routeSel = studioSelect([['meczup', 'Meczup yönetsin'], ['room', 'Doğrudan tek odaya ver']]);
+      const routeSel = studioSelect([['meczup', 'Meczup yönetsin (Pro · odalar 0 token otomatik)'], ['room', 'Doğrudan tek odaya ver']]);
       const roomSel = studioSelect((data.rooms || []).map(r => [r, roomNames[r] || r]));
+      const modelSel = studioSelect([
+        ['auto', 'Otomatik (Rues · 0 token · işe göre en verimli model)'],
+        ['pro', 'Gemini Pro · En güçlü'],
+        ['flash', 'Gemini Flash · Dengeli'],
+        ['lite', 'Gemini Flash-Lite · En düşük token']
+      ]);
       const roomWrap = studioField('Hedef oda', roomSel);
+      const modelWrap = studioField('Oda modeli', modelSel);
       roomWrap.hidden = true;
-      routeSel.addEventListener('change', () => { roomWrap.hidden = routeSel.value !== 'room'; });
+      modelWrap.hidden = true;
+      routeSel.addEventListener('change', () => {
+        const direct = routeSel.value === 'room';
+        roomWrap.hidden = !direct;
+        modelWrap.hidden = !direct;
+      });
       const goalInput = studioControl('textarea', {rows: 3, maxLength: 4000, required: true, placeholder: 'Dışarıdan talimatını yaz; Atölye hemen çalışmaya başlar…'});
       const qForm = studioForm('🚀 Talimatı Atölye’ye Gönder', async () => {
         const res = await api('/api/telefon-talimat', {
           work: workSel.value, route: routeSel.value,
           target_room: routeSel.value === 'room' ? roomSel.value : '',
+          model_choice: routeSel.value === 'room' ? modelSel.value : 'auto',
           goal: goalInput.value.trim()
         });
         goalInput.value = '';
         notify('Talimat Atölye’ye iletildi (' + (res.supervisor || 'Meczup') + ').');
         setPhoneTab('status');
       });
-      qForm.form.append(studioField('Eser', workSel), studioField('Yönlendirme', routeSel), roomWrap, studioField('Talimat', goalInput), qForm.action);
+      qForm.form.append(studioField('Eser', workSel), studioField('Yönlendirme', routeSel), roomWrap, modelWrap, studioField('Talimat', goalInput), qForm.action);
       quickCard.append(qForm.form);
       host.append(quickCard);
       return;
@@ -682,7 +860,5 @@ async function refreshUnifiedPhoneView() {
   }
 }
 
-if (!isPhone) {
-  byId('open-character')?.addEventListener('click', () => studioAction(byId('open-character'), showLivingCharacterPanel));
-  byId('open-autonomy')?.addEventListener('click', () => studioAction(byId('open-autonomy'), showAutonomySettings));
-}
+// K7: No extra top-level dock or settings buttons — autonomy lives inside Yönetim ve bütçe,
+// special days/comments live inside Yayın takvimi, and pending automatic approvals land directly in Bugün -> Onay bekliyor.

@@ -61,10 +61,23 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null, selec
     };
     syncChainAgents();
     chainRoom.addEventListener('change',syncChainAgents);
+    const tiers=models.live_tiers||{};
+    const chainModel=studioSelect([
+      ['auto','Otomatik (Rues · 0 token — işe göre en verimli model)'],
+      ['pro','Gemini Pro · En güçlü'+(tiers.strong?' ('+tiers.strong+')':'')],
+      ['flash','Gemini Flash · Dengeli'+(tiers.standard?' ('+tiers.standard+')':'')],
+      ['lite','Gemini Flash-Lite · En düşük token'+(tiers.cheap?' ('+tiers.cheap+')':'')],
+      ...(models.items||[]).filter(m=>m.connected&&m.enabled).map(m=>['gateway:'+m.id,m.provider+' · '+m.model])
+    ]);
     const routeExtra=element('div','','studio-row');
     routeExtra.hidden=true;
-    routeExtra.append(studioField('Hedef oda',chainRoom),studioField('Uzman ajan',chainAgent));
-    chainRoute.addEventListener('change',()=>{routeExtra.hidden=chainRoute.value==='meczup';});
+    routeExtra.append(studioField('Hedef oda',chainRoom),studioField('Uzman ajan',chainAgent),studioField('Oda / ajan modeli',chainModel));
+    const routingHint=element('p','Meczup en güçlü Pro ile yönetir; oda ve ajanların modelini işin ağırlığına göre 0 ekstra tokenle (Rues) otomatik atar.','sub');
+    chainRoute.addEventListener('change',()=>{
+      const isMeczup=chainRoute.value==='meczup';
+      routeExtra.hidden=isMeczup;
+      routingHint.hidden=!isMeczup;
+    });
 
     const chainForm=studioForm('🚀 Başla, Meczup Yönetsin (Oda & Ajan Zinciri)',async()=>{
       const text=chainBrief.value.trim();
@@ -73,16 +86,16 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null, selec
         action:'launch',request_id:newRequestId(),work:work.id,
         title:text.split('\n')[0].slice(0,90),brief:text,
         route:chainRoute.value,
-        ...(chainRoute.value!=='meczup'?{room:chainRoom.value}:{}),
+        ...(chainRoute.value!=='meczup'?{room:chainRoom.value,model_choice:chainModel.value}:{}),
         ...(chainRoute.value==='agent'?{agent:chainAgent.value}:{}),
         asset_ids:(data.files||[]).filter(f=>!f.url).slice(0,12).map(f=>f.id)
       });
-      notify('Meczup zinciri başlattı: '+(res.stages||[]).map(s=>(roomNames[s.room]||s.room)+' → '+s.agent).join(' → '));
+      notify('Meczup zinciri başlattı: '+(res.stages||[]).map(s=>(roomNames[s.room]||s.room)+' → '+s.agent+(s.model?' ('+s.model+')':'')).join(' → '));
       seed='';
       setTimeout(()=>{if(panel.isConnected)draw().catch(()=>{});},900);
       await draw();
     });
-    chainForm.form.append(studioField('Meczup’a tek cümlelik talimat',chainBrief),studioField('Yönetim ve devir yolu',chainRoute),routeExtra,chainForm.action);
+    chainForm.form.append(studioField('Meczup’a tek cümlelik talimat',chainBrief),studioField('Yönetim ve devir yolu',chainRoute),routingHint,routeExtra,chainForm.action);
     hierCard.append(chainForm.form);
 
     // Active & awaiting-approval Meczup chains
@@ -96,7 +109,7 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null, selec
         const isDirectRoom=Boolean(ch.meczup_cc && ch.supervisor!=='Meczup');
         box.append(
           element('strong',ch.title+' · Tur '+roundNo+' · '+stateTr),
-          element('p','Denetleyen: '+ch.supervisor+(isDirectRoom?' (Doğrudan oda teslimi · Meczup bilgide)':'')+' · Yol: '+(ch.stages||[]).map(s=>(roomNames[s.room]||s.room)+' ('+s.agent+')').join(' → '),'sub')
+          element('p','Denetleyen: '+ch.supervisor+(isDirectRoom?' (Doğrudan oda teslimi · Meczup bilgide)':'')+' · Yol: '+(ch.stages||[]).map(s=>(roomNames[s.room]||s.room)+' ('+s.agent+(s.model?' · '+s.model:'')+')').join(' → '),'sub')
         );
         if(ch.owner_package){
           const pkg=ch.owner_package;

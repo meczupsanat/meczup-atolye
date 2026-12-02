@@ -284,6 +284,87 @@ class Gel025CharacterCommentsDubbingPhoneTests(unittest.TestCase):
             phone_server.shutdown()
             phone_server.server_close()
 
+    def test_k9_6_subat_automatic_proactive_draft_with_pro_lands_in_bugun_and_phone_zero_duplicate(self):
+        from datetime import datetime, timezone
+        # Even if routine auto-publish is enabled, 6 Şubat is sensitive -> MUST wait for owner approval!
+        self.fx.api('/api/otonomi-kurallari', {'action': 'policy', 'auto_publish_routine_posts': True})
+        calls = []
+
+        def fake_tier_call(tier, prompt):
+            calls.append((tier, prompt))
+            return '6 Şubat’ı unutmadık; sessiz saygı ve dayanışmayla anıyoruz.'
+
+        feb5 = datetime(2027, 2, 5, 9, 0, tzinfo=timezone.utc)
+        created = character_engine.proactive_cycle(
+            atolye.database, model_call_by_tier=fake_tier_call, now=feb5
+        )
+        self.assertGreaterEqual(len(created), 1)
+        self.assertTrue(all('6 Şubat' in p['title'] for p in created))
+        self.assertTrue(all(p['state'] == 'pending_approval' for p in created))
+        self.assertTrue(all(p['approval_tier'] == 'owner' for p in created))
+        self.assertTrue(all(tier == 'strong' for tier, _ in calls))
+        first_call_count = len(calls)
+
+        # Second cycle same day AND next day (Feb 6): ZERO duplicate drafts, ZERO wasted tokens!
+        dup_same_day = character_engine.proactive_cycle(
+            atolye.database, model_call_by_tier=fake_tier_call, now=feb5
+        )
+        feb6 = datetime(2027, 2, 6, 8, 0, tzinfo=timezone.utc)
+        dup_next_day = character_engine.proactive_cycle(
+            atolye.database, model_call_by_tier=fake_tier_call, now=feb6
+        )
+        self.assertEqual(dup_same_day, [])
+        self.assertEqual(dup_next_day, [])
+        self.assertEqual(len(calls), first_call_count)
+
+        # Must appear directly in MatePad Bugün -> Onay bekliyor (/api/bugun) AND Phone inbox (/api/telefon-ozet)!
+        bugun = self.fx.api('/api/bugun')
+        bugun_matches = [
+            it for it in bugun['items']
+            if it['kind'] == 'character_post' and it['lane'] == 'approval' and '6 Şubat' in it['title']
+        ]
+        self.assertGreaterEqual(len(bugun_matches), 1)
+        phone_summary = self.fx.api('/api/telefon-ozet')
+        self.assertTrue(any('6 Şubat' in p['title'] for p in phone_summary['character_posts']))
+
+    def test_k9_daily_living_cadence_uses_flash_only_when_connected_zero_idle_waste(self):
+        from datetime import datetime, timezone
+        ordinary_day = datetime(2027, 7, 15, 10, 0, tzinfo=timezone.utc)
+        calls = []
+
+        def fake_tier_call(tier, prompt):
+            calls.append((tier, prompt))
+            return 'Bugünün sakin sanat notu.'
+
+        # 1. With ZERO connected social accounts -> 0 drafts, 0 LLM calls (zero token burn!)
+        idle_res = character_engine.proactive_cycle(
+            atolye.database, model_call_by_tier=fake_tier_call, now=ordinary_day
+        )
+        self.assertEqual(idle_res, [])
+        self.assertEqual(calls, [])
+
+        # 2. Connect 1 X account -> generates exactly 1 daily draft using 'standard' (Flash, NOT Pro!)
+        self.fx.api('/api/sosyal-hesaplar', {
+            'action': 'save', 'provider': 'x', 'account_id': 'x_daily_085',
+            'label': 'Meczup X', 'is_primary': True,
+            'access_token': 'x-tok-daily', 'expires_in': 3600,
+        })
+        daily = character_engine.proactive_cycle(
+            atolye.database, model_call_by_tier=fake_tier_call, now=ordinary_day
+        )
+        self.assertEqual(len(daily), 1)
+        self.assertEqual(daily[0]['source_kind'], 'gunluk_otomatik')
+        self.assertEqual(daily[0]['platform'], 'X')
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][0], 'standard')
+
+        # 3. Running again on the same day -> 0 extra calls!
+        again = character_engine.proactive_cycle(
+            atolye.database, model_call_by_tier=fake_tier_call, now=ordinary_day
+        )
+        self.assertEqual(again, [])
+        self.assertEqual(len(calls), 1)
+
 
 if __name__ == '__main__':
     unittest.main()

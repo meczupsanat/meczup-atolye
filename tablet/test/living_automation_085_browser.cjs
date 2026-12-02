@@ -19,7 +19,9 @@ import atolye, atelier_hierarchy, character_engine, personal_runtime
 fx = WorkflowOperationsTest('test_concurrent_retries_claim_only_one_execution')
 fx.setUp()
 
-# Seed 1 pending hierarchy approval & 1 pending character post for Phone Unified Inbox
+# Seed 1 pending hierarchy approval, 1 automatic 6 Şubat proactive draft (NO user instruction!),
+# and 1 pending character post for MatePad Bugün + Phone Unified Inbox
+from datetime import datetime, timezone
 launched = fx.api('/api/hiyerarsi-islem', {
     'action': 'launch',
     'work': fx.work,
@@ -33,6 +35,7 @@ for _ in range(8):
     st = personal_runtime.cycle(atolye.database, atolye.asset_root(), worker='browser-085')
     if isinstance(st, dict) and st.get('kind') in ('idle', 'awaiting_owner_approval'):
         break
+character_engine.proactive_cycle(atolye.database, now=datetime(2027, 2, 5, 9, 0, tzinfo=timezone.utc))
 post = fx.api('/api/karakter-akisi', {
     'action': 'generate',
     'topic': 'Telefon onay kutusu için örnek şiir notu',
@@ -89,7 +92,7 @@ finally:
     browser = await chromium.launch({executablePath: chrome, headless: true, args: ['--no-sandbox']});
 
     // =========================================================================
-    // PART 1: MatePad (1280x800) — K4, K5, K9, K10, K11, K13, K14, K17
+    // PART 1: MatePad (1280x800) — K7 Zero Extra Buttons, Bugün Inbox, K4/K5/K9/K10/K11/K13/K14/K17
     // =========================================================================
     const pad = await browser.newPage({viewport: {width: 1280, height: 800}});
     pad.setDefaultTimeout(15000);
@@ -106,10 +109,24 @@ finally:
     await pad.goto(info.url);
     await pad.waitForFunction(() => document.getElementById('connection').textContent === 'Bağlı');
 
-    // 1A. Open K4 + K14 Autonomy & Remote Phone settings from Settings menu
+    // 1.0 Verify ZERO extra manual buttons were added to dock or Settings (K7 calm UX!)
+    assert.equal(await pad.locator('#open-character').count(), 0, 'Dock must NOT have redundant #open-character button');
+    assert.equal(await pad.locator('#open-autonomy').count(), 0, 'Settings must NOT have redundant #open-autonomy button');
+
+    // 1.1 Automatic 6 Şubat remembrance draft MUST land directly inside MatePad Bugün -> Onay bekliyor!
+    await pad.locator('#open-today').click();
+    const feb6TodayItem = pad.locator('#today-grid [data-today-lane="approval"] button.today-item', {hasText: '6 Şubat Deprem Anması'}).first();
+    await feb6TodayItem.waitFor();
+    await feb6TodayItem.click();
+    await pad.getByRole('heading', {name: /Otomatik Paylaşım Onayı/}).waitFor();
+    await pad.getByRole('button', {name: '✅ Onayla ve Takvime Al', exact: true}).click();
+    await pad.waitForFunction(() => !document.getElementById('desk-dialog')?.open);
+    await pad.locator('#open-today').click();
+
+    // 1A. K4 + K14 Autonomy & Remote Phone settings folded cleanly inside existing Ayarlar -> Yönetim ve bütçe
     await pad.locator('#open-settings').click();
-    await pad.locator('#desk-settings:not([inert]) #open-autonomy').click();
-    await pad.getByRole('heading', {name: /Otomasyon, Onay ve Uzak Telefon/}).waitFor();
+    await pad.locator('#desk-settings:not([inert]) #open-management').click();
+    await pad.getByRole('heading', {name: /K4 · 3 Katmanlı Otonomi ve Bütçe Kuralları/}).waitFor();
     await pad.getByLabel('Aylık ücretli model üst sınırı (USD · aşarsa onayın istenir)').fill('7.50');
     const [k4Resp] = await Promise.all([
       pad.waitForResponse(r => r.url().includes('/api/otonomi-kurallari') && r.request().method() === 'POST'),
@@ -131,10 +148,8 @@ finally:
     // 1B. Multi-account & K17 remember=true default in Connections
     await pad.evaluate(() => showPublication({}, '', true));
     await pad.getByRole('heading', {name: /Çoklu Hesap, Oda Eşlemesi/}).waitFor();
-    // Verify K17 remember=true default on YouTube/Social forms
     const ytRemember = await pad.locator('#desk-content input[type="checkbox"]').first().isChecked();
     assert.equal(ytRemember, true, 'K17 remember checkbox should default to true');
-    // Add room-bound secondary X account (K10)
     await pad.getByText('+ Oda Hesabı / İkincil Hesap Ekle', {exact: true}).click();
     const addDetails = pad.locator('#desk-content .multi-social-panel details', {hasText: '+ Oda Hesabı / İkincil Hesap Ekle'}).last();
     await addDetails.getByLabel('İkincil hesap platformu', {exact: true}).selectOption('x');
@@ -148,15 +163,21 @@ finally:
     await pad.getByText(/Kalıcı \(Şifreli Kasa\)/).waitFor();
     await pad.locator('#desk-close').click();
 
-    // 1C. Living Meczup Character Panel (K9): generate daily post + approve + verify 6 Şubat calendar
-    await pad.locator('#open-character').click();
-    await pad.getByRole('heading', {name: /Yaşayan Meczup/}).waitFor();
-    await pad.getByLabel('Konu veya gündem').fill('Akşam şiir ve akustik gitar üzerine kısa not');
-    await pad.getByRole('button', {name: 'Taslak oluştur', exact: true}).click();
-    await pad.getByText(/Akşam şiir ve akustik gitar/).first().waitFor();
-    // Expand special days calendar and confirm 6 Şubat is built in
-    await pad.getByText(/Özel Günler, Bayramlar ve Anma Takvimi/).click();
-    await pad.getByText(/6 Şubat/).waitFor();
+    // 1C. Special Days (6 Şubat) & Living Automation folded cleanly inside existing Yayın takvimi (NO label clash!)
+    await pad.evaluate(() => showPublication());
+    const autoSection = pad.locator('#desk-content details.living-automation-section');
+    await autoSection.locator('> summary').click();
+    await autoSection.getByText(/6 Şubat/).first().waitFor();
+    // Ensure main Yayın takvimi 'Platform' label remains strictly unique
+    assert.equal(await pad.getByLabel('Platform', {exact: true}).count(), 1);
+    await pad.locator('#desk-close').click();
+
+    // 1C-2. Direct Room/Agent Model Selector (defaults to Rues 0-token 'auto') inside Meczup Studio
+    await pad.evaluate(w => showPersonalStudio(w), info.work);
+    await pad.getByLabel('Yönetim ve devir yolu').selectOption('room');
+    const roomModelSel = pad.getByLabel('Oda / ajan modeli');
+    await roomModelSel.waitFor();
+    assert.equal(await roomModelSel.inputValue(), 'auto');
     await pad.locator('#desk-close').click();
 
     // 1D. Eser Merkezi: K4/K13 work poem permission toggle + K11 global strategy + K5 FFmpeg-free tablet UI

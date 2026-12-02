@@ -220,6 +220,90 @@ class Gel025PersistentAndMultiAccountTests(unittest.TestCase):
             reply = model_gateway.call(atolye.database, cfg['id'], 'Merhaba yerel model', subject='ollama-test-1')
         self.assertIn('Yerel Ollama yanıtı', reply)
 
+    def test_k6_zero_token_rues_model_routing_meczup_pro_rooms_auto_and_direct_override(self):
+        live_catalog = {
+            'gemini-3.1-pro-preview', 'gemini-2.5-pro',
+            'gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-2.5-flash-lite',
+        }
+        with patch.object(atolye, 'API_KEY', 'AIza-rues-live-test'), \
+             patch.object(atolye, 'GEMINI_CATALOG', live_catalog):
+            # 1. Strongest live Pro for Meczup
+            self.assertEqual(atolye.live_default_gemini_model(prefer_pro=True), 'gemini-3.1-pro-preview')
+            self.assertEqual(atolye.resolve_live_gemini_tier('standard'), 'gemini-3-flash-preview')
+            self.assertEqual(atolye.resolve_live_gemini_tier('cheap'), 'gemini-2.5-flash-lite')
+
+            # 2. Deterministic 0-token stage routing (NEVER spends extra LLM tokens!)
+            meczup_pick = atolye.choose_zero_token_stage_model('Meczup', 'Meczup', 'Yeni eser stratejisi kur')
+            self.assertEqual(meczup_pick['tokens_for_routing'], 0)
+            self.assertEqual(meczup_pick['model'], 'gemini-3.1-pro-preview')
+
+            creative_pick = atolye.choose_zero_token_stage_model('Müzisyen', 'Müzisyen', 'Güfte ve akustik gitar aranjmanı')
+            self.assertEqual(creative_pick['tokens_for_routing'], 0)
+            self.assertEqual(creative_pick['model'], 'gemini-3.1-pro-preview')
+
+            social_pick = atolye.choose_zero_token_stage_model('social', 'Sosyal Medya Koordinatörü', 'Haftalık paylaşım metni')
+            self.assertEqual(social_pick['tokens_for_routing'], 0)
+            self.assertEqual(social_pick['model'], 'gemini-3-flash-preview')
+
+            cheap_pick = atolye.choose_zero_token_stage_model('analysis', 'Performans Analisti', 'Bu listeyi kısaca özetle ve etiketle.')
+            self.assertEqual(cheap_pick['tokens_for_routing'], 0)
+            self.assertEqual(cheap_pick['model'], 'gemini-2.5-flash-lite')
+
+            # 3. Direct owner override honored with 0 tokens
+            override_pick = atolye.choose_zero_token_stage_model('Redaktör', 'Editör', 'Şiir düzenle', explicit_model='lite')
+            self.assertEqual(override_pick['tokens_for_routing'], 0)
+            self.assertEqual(override_pick['model'], 'gemini-2.5-flash-lite')
+
+            # 4. Classic task_context_models with live catalog NEVER returns fictional 3.5/3.8 names!
+            ctx_models = atolye.task_context_models(
+                {'mode': 'gemini', 'route': 'meczup', 'title': 'Özet', 'brief': 'Bu notu kısaca özetle ve etiketle.', 'room_review': True},
+                ['Tasarı'],
+            )
+            self.assertEqual(ctx_models['Meczup'], 'gemini-3.1-pro-preview')
+            self.assertEqual(ctx_models['Tasarı'], 'gemini-2.5-flash-lite')
+            self.assertEqual(ctx_models['Oda:Tasarı'], 'gemini-2.5-flash-lite')
+            for m_val in ctx_models.values():
+                self.assertNotIn('3.5-flash-lite', m_val)
+                self.assertNotIn('3.8-flash', m_val)
+
+            # 5. Multi-room chain launched via /api/hiyerarsi-islem assigns per-stage models with ZERO network calls!
+            with patch.object(atolye, 'ask_gemini', side_effect=AssertionError('Model seçimi için LLM çağrısı yapılmamalı!')):
+                chain = self.fx.api('/api/hiyerarsi-islem', {
+                    'action': 'launch',
+                    'work': self.fx.work,
+                    'route': 'meczup',
+                    'template': 'gufte_uctan_uca',
+                    'title': 'Eşik Uçtan Uca',
+                    'brief': 'Bu güfteyi bestele, görsel kurgula, sosyal medya ve performans takibi hazırla.',
+                    'request_id': 'req-rues-0-token-multi',
+                })
+                by_room = {s['room']: s for s in chain['stages']}
+                self.assertEqual(by_room['Müzisyen']['model'], 'gemini-3.1-pro-preview')
+                self.assertEqual(by_room['Kurgu']['model'], 'gemini-3.1-pro-preview')
+                self.assertEqual(by_room['social']['model'], 'gemini-3-flash-preview')
+                self.assertEqual(by_room['analysis']['model'], 'gemini-3-flash-preview')
+                self.assertTrue(all(s.get('routing_tokens') == 0 for s in chain['stages']))
+
+                # 6. Direct room dispatch with explicit owner model override ('lite')
+                direct = self.fx.api('/api/hiyerarsi-islem', {
+                    'action': 'launch',
+                    'work': self.fx.work,
+                    'route': 'room',
+                    'room': 'Redaktör',
+                    'model_choice': 'lite',
+                    'title': 'Hızlı Yazım Notu',
+                    'brief': 'Kısa akşam notunu yazım açısından düzelt.',
+                    'request_id': 'req-rues-direct-override',
+                })
+                self.assertEqual(direct['stages'][0]['model'], 'gemini-2.5-flash-lite')
+                with atolye.database() as db:
+                    op = db.execute(
+                        'SELECT tool, args FROM personal_tool_operations WHERE run=? AND position=0',
+                        (direct['id'],),
+                    ).fetchone()
+                self.assertEqual(op['tool'], 'model_draft')
+                self.assertEqual(json.loads(op['args'])['model'], 'gemini-2.5-flash-lite')
+
 
 if __name__ == '__main__':
     unittest.main()

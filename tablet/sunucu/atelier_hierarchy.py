@@ -745,7 +745,28 @@ def local_specialist_synthesis(work_title, stage, goal_text, assets, dna, previo
     return '\n'.join(lines)
 
 
-def launch_chain(database, root, data, *, api_key='', default_gemini_model='', wake_event=None):
+def _resolve_stage_model(model_resolver, room, agent, text, *, explicit_model='', default_gemini_model='', route=''):
+    """Select the stage model with 0 extra LLM tokens via Rues resolver or default fallback."""
+    if callable(model_resolver):
+        picked = model_resolver(room, agent, text, explicit_model=explicit_model, route=route)
+        if isinstance(picked, dict) and picked.get('model'):
+            return {
+                'provider': picked.get('provider') or 'gemini',
+                'model': picked.get('model') or '',
+                'tier': picked.get('tier') or 'standard',
+                'reason': picked.get('reason') or 'Rues · 0 token otomatik seçim.',
+                'tokens_for_routing': 0,
+            }
+    return {
+        'provider': 'gemini',
+        'model': default_gemini_model or '',
+        'tier': 'strong' if default_gemini_model else 'local',
+        'reason': 'Varsayılan canlı Gemini modeli.' if default_gemini_model else 'Yerel uzman kipi.',
+        'tokens_for_routing': 0,
+    }
+
+
+def launch_chain(database, root, data, *, api_key='', default_gemini_model='', model_resolver=None, wake_event=None):
     """Single-click launch of a full hierarchical pipeline from Meczup, a Room, or an Agent."""
     import personal_runtime
     raw_goal = data.get('goal') or data.get('brief') or data.get('instruction') or data.get('title') or ''
@@ -759,6 +780,9 @@ def launch_chain(database, root, data, *, api_key='', default_gemini_model='', w
     target_agent = studio.field(data, 'agent', 80, False)
     template = studio.field(data, 'template', 40, False)
     work_id = studio.field(data, 'work', 32, False)
+    explicit_model = studio.field(data, 'model_choice', 100, False) or studio.field(data, 'model', 100, False)
+    if explicit_model.lower() in ('auto', 'otomatik'):
+        explicit_model = ''
 
     with database() as db:
         db.execute('BEGIN IMMEDIATE')
@@ -795,9 +819,8 @@ def launch_chain(database, root, data, *, api_key='', default_gemini_model='', w
                 'window': 'daily', 'limit_units': 1500
             })
 
-        use_gemini = bool(api_key and default_gemini_model and model_usage.is_priced(default_gemini_model))
         gateway_cfgs = [c for c in model_gateway.listing(db) if c['connected'] and c['enabled']]
-        use_gateway = (not use_gemini) and bool(gateway_cfgs) and (model_usage.budget(db, work_id) or 0) > 0
+        gateway_by_id = {c['id']: c for c in gateway_cfgs}
 
         goal_req = studio.identifier()
         goal_rec = goals.create(
@@ -827,20 +850,45 @@ def launch_chain(database, root, data, *, api_key='', default_gemini_model='', w
         pref = project_center.creative_preferences(db, work_id)
         cap = model_usage.budget(db, work_id)
         contract_ops = []
+        used_modes = set()
+        global_sensitive = any(
+            k in goal_text.casefold()
+            for k in ('6 şubat', '6 subat', 'deprem', 'telif', 'hukuk', 'mühürlü', 'muhurlu', 'siyaset', 'siyasi')
+        )
         for idx, st in enumerate(stages):
+            stage_signal = st.get('focus') or goal_text
+            if global_sensitive and stage_signal is not goal_text:
+                stage_signal = stage_signal + ' [hassas-telif]'
+            picked = _resolve_stage_model(
+                model_resolver, st['room'], st['agent'], stage_signal,
+                explicit_model=explicit_model, default_gemini_model=default_gemini_model, route=route,
+            )
+            st['model'] = picked['model']
+            st['model_provider'] = picked['provider']
+            st['model_tier'] = picked['tier']
+            st['model_reason'] = picked['reason']
+            st['routing_tokens'] = 0
+
             prompt = _specialist_prompt(db, work_id, st, goal_text, idx, len(stages), root=root)
-            if use_gemini:
-                maximum = model_usage.estimate(
-                    default_gemini_model,
-                    len(prompt.encode()) + 512 + (65792 if idx > 0 else 0),
-                    model_usage.OUTPUT_LIMIT,
-                )
+            selected_gw = gateway_by_id.get(picked['model']) if picked['provider'] == 'gateway' else None
+            stage_gemini_model = picked['model'] if (picked['provider'] == 'gemini' and picked['model']) else default_gemini_model
+            can_stage_gemini = bool(api_key and stage_gemini_model and model_usage.is_priced(stage_gemini_model) and not selected_gw)
+            fallback_gw = None
+            if not can_stage_gemini and not selected_gw and gateway_cfgs:
+                cand_gw = gateway_cfgs[0]
+                if cand_gw.get('provider') == 'local_openai' or (cap or 0) > 0:
+                    fallback_gw = cand_gw
+
+            active_gw = selected_gw or fallback_gw
+            if active_gw is not None and (active_gw.get('provider') == 'local_openai' or cap is None or (cap or 0) > 0):
+                maximum = model_gateway.bound(active_gw, prompt + (' ' * 65792 if idx > 0 else ''))
                 if cap is None or maximum <= cap:
+                    st['model'] = active_gw['model']
+                    st['model_provider'] = active_gw['provider']
                     op_args = {
-                        'provider': 'gemini',
-                        'model': default_gemini_model,
-                        'model_version': 1,
-                        'tariff_fingerprint': model_usage.rate_fingerprint(default_gemini_model),
+                        'provider': 'gateway',
+                        'model': active_gw['id'],
+                        'model_version': active_gw['version'],
                         'prompt_snapshot': prompt,
                         'maximum_micros': maximum,
                         'work_budget_micros': cap,
@@ -849,27 +897,40 @@ def launch_chain(database, root, data, *, api_key='', default_gemini_model='', w
                         '_stage_meta': st,
                     }
                     tool_name = 'model_draft'
+                    used_modes.add('gateway')
                 else:
                     op_args = {'_creative_preferences': pref, '_stage_meta': st, 'goal_text': goal_text, 'inherit_previous': idx > 0}
                     tool_name = 'specialist_synthesis'
-            elif use_gateway:
-                gcfg = gateway_cfgs[0]
-                maximum = model_gateway.bound(gcfg, prompt + (' ' * 65792 if idx > 0 else ''))
-                op_args = {
-                    'provider': 'gateway',
-                    'model': gcfg['id'],
-                    'model_version': gcfg['version'],
-                    'prompt_snapshot': prompt,
-                    'maximum_micros': maximum,
-                    'work_budget_micros': cap,
-                    'inherit_previous': idx > 0,
-                    '_creative_preferences': pref,
-                    '_stage_meta': st,
-                }
-                tool_name = 'model_draft'
+                    used_modes.add('local_specialist')
+            elif can_stage_gemini:
+                maximum = model_usage.estimate(
+                    stage_gemini_model,
+                    len(prompt.encode()) + 512 + (65792 if idx > 0 else 0),
+                    model_usage.OUTPUT_LIMIT,
+                )
+                if cap is None or maximum <= cap:
+                    op_args = {
+                        'provider': 'gemini',
+                        'model': stage_gemini_model,
+                        'model_version': 1,
+                        'tariff_fingerprint': model_usage.rate_fingerprint(stage_gemini_model),
+                        'prompt_snapshot': prompt,
+                        'maximum_micros': maximum,
+                        'work_budget_micros': cap,
+                        'inherit_previous': idx > 0,
+                        '_creative_preferences': pref,
+                        '_stage_meta': st,
+                    }
+                    tool_name = 'model_draft'
+                    used_modes.add('gemini')
+                else:
+                    op_args = {'_creative_preferences': pref, '_stage_meta': st, 'goal_text': goal_text, 'inherit_previous': idx > 0}
+                    tool_name = 'specialist_synthesis'
+                    used_modes.add('local_specialist')
             else:
                 op_args = {'_creative_preferences': pref, '_stage_meta': st, 'goal_text': goal_text, 'inherit_previous': idx > 0}
                 tool_name = 'specialist_synthesis'
+                used_modes.add('local_specialist')
             contract_ops.append({'position': idx, 'ordinal': idx, 'tool': tool_name, 'args': op_args})
 
         single_direct_room = (route in ('room', 'agent') and len({s['room'] for s in stages}) == 1)
@@ -883,6 +944,7 @@ def launch_chain(database, root, data, *, api_key='', default_gemini_model='', w
             'route': route,
             'supervisor': supervisor,
             'meczup_cc': single_direct_room,
+            'explicit_model': explicit_model,
             'template': chosen_tpl,
             'stages': stages,
             'creative_preferences': pref,
@@ -907,14 +969,17 @@ def launch_chain(database, root, data, *, api_key='', default_gemini_model='', w
 
         if route == 'meczup':
             _log_event(db, run_id, work_id, 'Sen', 'Meczup', 'owner_to_meczup', 'dispatch', goal_text[:500])
-            _log_event(db, run_id, work_id, 'Meczup', room_files.ROOM_NAMES[s0['room']], 'meczup_to_room', 'dispatch', s0['title'])
+            _log_event(db, run_id, work_id, 'Meczup', room_files.ROOM_NAMES[s0['room']], 'meczup_to_room', 'dispatch',
+                       f"{s0['title']} · Model (Rues · 0 token): {s0.get('model') or 'yerel'} — {s0.get('model_reason', '')}")
         elif route == 'room':
-            _log_event(db, run_id, work_id, 'Sen', room_files.ROOM_NAMES[s0['room']], 'owner_to_room', 'dispatch', goal_text[:500])
+            _log_event(db, run_id, work_id, 'Sen', room_files.ROOM_NAMES[s0['room']], 'owner_to_room', 'dispatch',
+                       f"{goal_text[:400]} · Model: {s0.get('model') or 'yerel'}")
             cc_msg = ('Tek odalık iş doğrudan odada yürütülür; Meczup bilgi kopyası (CC) aldı.'
                       if single_direct_room else 'Çok odalı akış olduğu için Meczup koordinasyonu devraldı.')
             _log_event(db, run_id, work_id, room_files.ROOM_NAMES[s0['room']], 'Meczup', 'room_to_meczup', 'cc_meczup' if single_direct_room else 'supervision_notice', cc_msg)
         else:
-            _log_event(db, run_id, work_id, 'Sen', s0['agent'], 'owner_to_agent', 'dispatch', goal_text[:500])
+            _log_event(db, run_id, work_id, 'Sen', s0['agent'], 'owner_to_agent', 'dispatch',
+                       f"{goal_text[:400]} · Model: {s0.get('model') or 'yerel'}")
             cc_msg = ('Tek odalık ajan işi doğrudan yürütülür; Meczup bilgi kopyası (CC) aldı.'
                       if single_direct_room else 'Çok odalı akış olduğu için Meczup koordinasyonu devraldı.')
             _log_event(db, run_id, work_id, s0['agent'], 'Meczup', 'agent_to_meczup', 'cc_meczup' if single_direct_room else 'supervision_notice', cc_msg)
@@ -923,9 +988,9 @@ def launch_chain(database, root, data, *, api_key='', default_gemini_model='', w
 
     if wake_event is not None:
         wake_event.set()
+    mode_label = 'gemini' if 'gemini' in used_modes else 'gateway' if 'gateway' in used_modes else 'local_specialist'
     return {'id': run_id, 'run': run_id, 'run_id': run_id, 'goal_id': goal_rec['id'], 'work': work_id, 'stages': stages,
-            'mode': 'gemini' if use_gemini else 'gateway' if use_gateway else 'local_specialist',
-            'supervisor': supervisor, 'meczup_cc': single_direct_room}
+            'mode': mode_label, 'supervisor': supervisor, 'meczup_cc': single_direct_room}
 
 
 def auto_supervise_stage(db, root, run_row, position, job_row, delivery_version, report_asset_id, output_assets, stage_text=''):
@@ -1093,7 +1158,7 @@ def auto_supervise_stage(db, root, run_row, position, job_row, delivery_version,
     return {'kind': 'awaiting_owner_approval', 'run': run_id, 'direct_room_return': is_direct_single}
 
 
-def escalate_to_meczup(database, root, data, *, api_key='', default_gemini_model='', wake_event=None):
+def escalate_to_meczup(database, root, data, *, api_key='', default_gemini_model='', model_resolver=None, wake_event=None):
     """K1 rule: when a direct single-room job needs another room, Meczup automatically takes over."""
     raw_run = data.get('run') or data.get('run_id') or data.get('chain') or ''
     run_id = studio.field({'run': raw_run}, 'run', 32)
@@ -1114,12 +1179,24 @@ def escalate_to_meczup(database, root, data, *, api_key='', default_gemini_model
         all_steps = steps.list_steps(db, run['goal'])
         next_pos = len(all_steps)
         next_agent = studio.field(data, 'next_agent', 80, False) or company_ops.pick_room_agent(next_room, reason)
+        explicit_model = studio.field(data, 'model_choice', 100, False) or studio.field(data, 'model', 100, False)
+        if explicit_model.lower() in ('auto', 'otomatik'):
+            explicit_model = ''
+        picked = _resolve_stage_model(
+            model_resolver, next_room, next_agent, reason,
+            explicit_model=explicit_model, default_gemini_model=default_gemini_model, route='meczup',
+        )
         new_stage = {
             'room': next_room,
             'agent': next_agent,
             'intra_agents': INTRA_ROOM_CHAINS.get(next_room, (next_agent,)),
             'title': f"{room_files.ROOM_NAMES[next_room]} ({next_agent}) · {reason[:64]}",
             'focus': reason[:600],
+            'model': picked['model'],
+            'model_provider': picked['provider'],
+            'model_tier': picked['tier'],
+            'model_reason': picked['reason'],
+            'routing_tokens': 0,
         }
         stages.append(new_stage)
         contract['stages'] = stages
@@ -1171,15 +1248,16 @@ def escalate_to_meczup(database, root, data, *, api_key='', default_gemini_model
         pref = project_center.creative_preferences(db, work_id)
         op_args = {'_creative_preferences': pref, '_stage_meta': new_stage, 'goal_text': reason, 'inherit_previous': True}
         tool_name = 'specialist_synthesis'
-        if api_key and default_gemini_model and model_usage.is_priced(default_gemini_model):
+        stage_model = picked['model'] if picked['provider'] == 'gemini' else default_gemini_model
+        if api_key and stage_model and model_usage.is_priced(stage_model):
             prompt = _specialist_prompt(db, work_id, new_stage, reason, next_pos, len(stages), root=root)
             cap = model_usage.budget(db, work_id)
-            maximum = model_usage.estimate(default_gemini_model, len(prompt.encode()) + 65792, model_usage.OUTPUT_LIMIT)
+            maximum = model_usage.estimate(stage_model, len(prompt.encode()) + 65792, model_usage.OUTPUT_LIMIT)
             if cap is None or maximum <= cap:
                 tool_name = 'model_draft'
                 op_args = {
-                    'provider': 'gemini', 'model': default_gemini_model, 'model_version': 1,
-                    'tariff_fingerprint': model_usage.rate_fingerprint(default_gemini_model),
+                    'provider': 'gemini', 'model': stage_model, 'model_version': 1,
+                    'tariff_fingerprint': model_usage.rate_fingerprint(stage_model),
                     'prompt_snapshot': prompt, 'maximum_micros': maximum, 'work_budget_micros': cap,
                     'inherit_previous': True, '_creative_preferences': pref, '_stage_meta': new_stage,
                 }
@@ -1195,15 +1273,17 @@ def escalate_to_meczup(database, root, data, *, api_key='', default_gemini_model
                    (now_ts, run_id))
         _log_event(db, run_id, work_id, chain['entry_target'], 'Meczup', 'room_to_meczup', 'k1_escalation',
                    f"İş {room_files.ROOM_NAMES[next_room]} odasına geçtiği için Meczup otomatik devraldı (K1).")
-        _log_event(db, run_id, work_id, 'Meczup', room_files.ROOM_NAMES[next_room], 'meczup_to_room', 'inter_dispatch', reason[:400])
+        _log_event(db, run_id, work_id, 'Meczup', room_files.ROOM_NAMES[next_room], 'meczup_to_room', 'inter_dispatch',
+                   f"{reason[:320]} · Model (Rues · 0 token): {new_stage.get('model') or 'yerel'}")
         room_files.stage_for_agent(db, root, work_id, next_room, next_agent)
 
     if wake_event is not None:
         wake_event.set()
-    return {'id': run_id, 'run_id': run_id, 'supervisor': 'Meczup', 'escalated_to': next_room, 'state': 'running'}
+    return {'id': run_id, 'run_id': run_id, 'supervisor': 'Meczup', 'escalated_to': next_room,
+            'model': new_stage.get('model') or '', 'state': 'running'}
 
 
-def decide_owner_package(database, root, data, *, api_key='', default_gemini_model='', wake_event=None):
+def decide_owner_package(database, root, data, *, api_key='', default_gemini_model='', model_resolver=None, wake_event=None):
     """Owner approves the unified Meczup package (with optional K4 single publish+schedule!)
     OR sends a 1-sentence revision down the hierarchy."""
     raw_run = data.get('run') or data.get('run_id') or data.get('chain') or ''
@@ -1333,11 +1413,27 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
             new_round = int(chain['revision_round']) + 1
             pref = project_center.creative_preferences(db, work_id)
             cap = model_usage.budget(db, work_id)
-            use_gemini = bool(api_key and default_gemini_model and model_usage.is_priced(default_gemini_model))
+            explicit_model = (studio.field(data, 'model_choice', 100, False)
+                              or studio.field(data, 'model', 100, False)
+                              or str(contract.get('explicit_model') or ''))
+            if explicit_model.lower() in ('auto', 'otomatik'):
+                explicit_model = ''
 
             for pos in range(restart_pos, len(all_steps)):
                 st_row = all_steps[pos]
                 st_meta = stages[pos] if pos < len(stages) else {'room': st_row['room'], 'agent': st_row['agent'], 'title': st_row['title'], 'focus': contract.get('goal', '')}
+                picked = _resolve_stage_model(
+                    model_resolver, st_meta['room'], st_meta['agent'],
+                    f"{st_meta.get('focus') or contract.get('goal', '')}\n{note}",
+                    explicit_model=explicit_model, default_gemini_model=default_gemini_model,
+                    route=contract.get('route', 'meczup'),
+                )
+                stage_model = picked['model'] if (picked['provider'] == 'gemini' and picked['model']) else default_gemini_model
+                use_stage_gemini = bool(api_key and stage_model and model_usage.is_priced(stage_model))
+                st_meta['model'] = stage_model if use_stage_gemini else st_meta.get('model', '')
+                st_meta['model_tier'] = picked['tier']
+                st_meta['model_reason'] = picked['reason']
+                st_meta['routing_tokens'] = 0
                 if st_row.get('job'):
                     j_cur = db.execute('SELECT state,room,agent FROM company_jobs WHERE id=?', (st_row['job'],)).fetchone()
                     if j_cur:
@@ -1360,18 +1456,19 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
                     op_args = json.loads(op['args'])
                     op_args['_creative_preferences'] = pref
                     op_args['revision_note'] = note
+                    op_args['_stage_meta'] = st_meta
                     op_args.pop('effective_prompt', None)
-                    if op['tool'] == 'model_draft' or use_gemini:
+                    if op['tool'] == 'model_draft' or use_stage_gemini:
                         prompt = _specialist_prompt(db, work_id, st_meta, contract.get('goal', ''), pos, len(all_steps), revision_note=note, root=root)
-                        if use_gemini:
+                        if use_stage_gemini:
                             maximum = model_usage.estimate(
-                                default_gemini_model,
+                                stage_model,
                                 len(prompt.encode()) + 512 + (65792 if pos > 0 else 0),
                                 model_usage.OUTPUT_LIMIT,
                             )
                             op_args.update({
-                                'provider': 'gemini', 'model': default_gemini_model, 'model_version': 1,
-                                'tariff_fingerprint': model_usage.rate_fingerprint(default_gemini_model),
+                                'provider': 'gemini', 'model': stage_model, 'model_version': 1,
+                                'tariff_fingerprint': model_usage.rate_fingerprint(stage_model),
                                 'prompt_snapshot': prompt, 'maximum_micros': maximum, 'work_budget_micros': cap,
                             })
                             new_tool = 'model_draft'

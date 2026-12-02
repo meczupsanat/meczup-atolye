@@ -610,13 +610,33 @@ def task_room_review_requested(data):
 
 
 def task_context_models(data, roles):
-    models = ({role: MODELS['hafif'] for role in roles} if data.get('mode') == 'gemini' else {})
-    route=data.get('route') or ('agent' if data.get('assigned_role') else 'meczup')
-    if models and route=='meczup':
-        models['Meczup'] = MODELS['kapsamli' if len(roles) > 1 or len(studio.field(data,'brief',4000)) > 500 else 'hafif']
+    if data.get('mode') != 'gemini':
+        return {}
+    with GEMINI_CATALOG_LOCK:
+        live_catalog = GEMINI_CATALOG is not None
+    brief = studio.field(data, 'brief', 4000, False)
+    title = studio.field(data, 'title', 90, False)
+    explicit = studio.field(data, 'model_choice', 100, False) or studio.field(data, 'model', 100, False)
+    route = data.get('route') or ('agent' if data.get('assigned_role') else 'meczup')
+    if not live_catalog:
+        models = {role: MODELS['hafif'] for role in roles}
+        if models and route == 'meczup':
+            models['Meczup'] = MODELS['kapsamli' if len(roles) > 1 or len(brief) > 500 else 'hafif']
+        if task_room_review_requested(data):
+            for role in roles:
+                models['Oda:' + room_for_role(role)] = MODELS['hafif']
+        return models
+    combined = f'{title}\n{brief}'.strip()
+    models = {}
+    for role in roles:
+        picked = choose_zero_token_stage_model(room_for_role(role), role, combined, explicit_model=explicit, route=route)
+        models[role] = picked['model'] if picked['provider'] == 'gemini' else resolve_live_gemini_tier('standard')
+    if models and route == 'meczup':
+        models['Meczup'] = resolve_live_gemini_tier('strong')
     if task_room_review_requested(data):
+        rev_model = resolve_live_gemini_tier('cheap')
         for role in roles:
-            models['Oda:'+room_for_role(role)] = MODELS['hafif']
+            models['Oda:' + room_for_role(role)] = rev_model
     return models
 
 
@@ -713,28 +733,137 @@ def refresh_gemini_catalog(key):
     return gemini_model_options()
 
 
-def live_default_gemini_model(prefer_pro=True):
-    """K6: Default to live Gemini Pro (never fictional 3.8-flash on live API)."""
+_RUES_STRONG_KEYWORDS = (
+    '6 şubat', '6 subat', 'deprem', 'anma', 'siyaset', 'siyasi', 'telif', 'hukuk',
+    'sözleşme', 'sozlesme', 'bütçe', 'butce', 'harcama', 'reklam bütçe', 'yayın onayı',
+    'canlı yayın', 'mühürlü', 'muhurlu', 'güvenlik', 'guvenlik', 'finans', 'makro',
+    'portföy', 'strateji', 'yaratıcı yön', 'görsel yön', 'sanat yön', 'beste',
+    'güfte', 'gufte', 'şiir', 'siir', 'redaksiyon', 'vokal', 'aranjman', '2.5d',
+    'sahne süreklili',
+)
+_RUES_CHEAP_KEYWORDS = (
+    'özet', 'ozet', 'sınıfla', 'sinifla', 'etiket', 'liste', 'format', 'biçim',
+    'bicim', 'kısalt', 'kisalt', 'tara', 'imla', 'yazım', 'yazim', 'rutin yorum',
+    'kısa yanıt', 'kisa yanit', 'kontrol listesi',
+)
+_RUES_STRONG_ROOMS = frozenset({'Müzisyen', 'Kurgu', 'finance'})
+_RUES_STRONG_AGENTS = frozenset({
+    'Meczup', 'Şair', 'Editör', 'Redaktör', 'Müzisyen', 'Aranjör', 'Ses Prodüktörü',
+    'Ressam', 'Görsel Yönetmen', 'Video Kurgucusu', 'Proje Yürütücüsü',
+    'Makro Analist', 'Strateji Araştırmacısı',
+})
+
+
+def resolve_live_gemini_tier(tier='standard'):
+    """K6 + Rues (0 extra tokens): map strong/standard/cheap to the best real Gemini model in the live catalog."""
+    key = str(tier or 'standard').strip().lower()
+    if key in ('pro', 'strong', 'advisor', 'kapsamli', 'kapsamli_pro'):
+        canonical = 'strong'
+        candidates = (
+            'gemini-3.1-pro-preview', 'gemini-3-pro-preview', 'gemini-2.5-pro',
+            'gemini-pro-latest', 'gemini-2.5-flash', 'gemini-2.0-flash',
+        )
+    elif key in ('lite', 'cheap', 'hafif', 'flash-lite'):
+        canonical = 'cheap'
+        candidates = (
+            'gemini-2.5-flash-lite', 'gemini-3.1-flash-lite-preview',
+            'gemini-2.5-flash-lite-preview-06-17', 'gemini-2.0-flash-lite',
+            'gemini-flash-lite-latest', 'gemini-2.5-flash', 'gemini-2.0-flash',
+        )
+    else:
+        canonical = 'standard'
+        candidates = (
+            'gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-flash-latest',
+            'gemini-2.0-flash', 'gemini-2.5-pro',
+        )
     with GEMINI_CATALOG_LOCK:
         catalog = GEMINI_CATALOG
     if catalog:
-        candidates = (
-            ('gemini-2.5-pro', 'gemini-3-pro-preview', 'gemini-2.5-flash', 'gemini-2.0-flash')
-            if prefer_pro else
-            ('gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.5-pro')
-        )
         for cand in candidates:
             if cand in catalog:
                 return cand
-        if prefer_pro:
-            pro_models = sorted(m for m in catalog if '-pro' in m and model_usage.is_priced(m))
-            if pro_models:
-                return pro_models[-1]
+        if canonical == 'strong':
+            pros = sorted(m for m in catalog if '-pro' in m and model_usage.is_priced(m))
+            if pros:
+                return pros[-1]
+        elif canonical == 'cheap':
+            lites = sorted(m for m in catalog if 'lite' in m and model_usage.is_priced(m))
+            if lites:
+                return lites[-1]
+        else:
+            flashes = sorted(m for m in catalog if 'flash' in m and 'lite' not in m and model_usage.is_priced(m))
+            if flashes:
+                return flashes[-1]
         priced = sorted(m for m in catalog if model_usage.is_priced(m))
         if priced:
             return priced[0]
         return sorted(catalog)[0]
-    return 'gemini-2.5-pro' if prefer_pro else 'gemini-2.5-flash'
+    return {'strong': 'gemini-2.5-pro', 'cheap': 'gemini-2.5-flash-lite', 'standard': 'gemini-2.5-flash'}[canonical]
+
+
+def choose_zero_token_stage_model(room='', agent='', text='', *, explicit_model='', risk='', route=''):
+    """Rues 0-token deterministic model assignment for Meczup, rooms, and agents.
+
+    Spends ZERO LLM tokens to choose a model:
+    - Explicit owner override (on direct room/agent dispatch or API) is honored directly.
+    - Meczup itself and critical/sensitive/master-creative work -> strongest live Gemini Pro.
+    - Mechanical/short summary/tagging/routine replies -> Gemini Flash-Lite (lowest token cost).
+    - Everyday production/research/translation/social copy -> Gemini Flash (balanced cost).
+    """
+    chosen = str(explicit_model or '').strip()
+    if chosen and chosen.lower() not in ('auto', 'otomatik'):
+        if chosen.startswith('gateway:') or chosen.startswith('gateway|'):
+            gw_id = chosen.split(':', 1)[1] if chosen.startswith('gateway:') else chosen.split('|', 1)[1]
+            return {
+                'provider': 'gateway', 'model': gw_id.strip(), 'tier': 'custom',
+                'reason': f'Kullanıcı seçimi (ek/yerel model: {gw_id.strip()})', 'tokens_for_routing': 0,
+            }
+        low_c = chosen.lower()
+        if low_c in ('pro', 'strong', 'kapsamli_pro'):
+            m = resolve_live_gemini_tier('strong')
+            return {'provider': 'gemini', 'model': m, 'tier': 'strong', 'reason': 'Kullanıcı seçimi (Gemini Pro)', 'tokens_for_routing': 0}
+        if low_c in ('flash', 'standard'):
+            m = resolve_live_gemini_tier('standard')
+            return {'provider': 'gemini', 'model': m, 'tier': 'standard', 'reason': 'Kullanıcı seçimi (Gemini Flash)', 'tokens_for_routing': 0}
+        if low_c in ('lite', 'cheap', 'flash-lite'):
+            m = resolve_live_gemini_tier('cheap')
+            return {'provider': 'gemini', 'model': m, 'tier': 'cheap', 'reason': 'Kullanıcı seçimi (Gemini Flash-Lite)', 'tokens_for_routing': 0}
+        if model_usage.is_priced(chosen):
+            return {'provider': 'gemini', 'model': chosen, 'tier': 'custom', 'reason': f'Kullanıcı seçimi ({chosen})', 'tokens_for_routing': 0}
+
+    r_key = str(room or '').strip()
+    a_key = str(agent or '').strip()
+    raw = str(text or '').strip()
+    low = raw.casefold()
+    rk = str(risk or '').upper()
+
+    if r_key == 'Meczup' or a_key == 'Meczup':
+        tier, reason = 'strong', 'Meczup üst koordinatörü en güçlü canlı Gemini Pro kullanır (Rues · 0 token).'
+    elif rk == 'R3':
+        tier, reason = 'strong', 'R3 kritik risk düzeyi nedeniyle en güçlü canlı Gemini Pro atandı (Rues · 0 token).'
+    elif raw and len(raw) <= 280 and any(k in low for k in _RUES_CHEAP_KEYWORDS) and not any(k in low for k in ('6 şubat', '6 subat', 'deprem', 'telif', 'hukuk', 'bütçe', 'harcama', 'mühürlü', 'güvenlik', 'canlı yayın')):
+        tier, reason = 'cheap', 'Kısa özet/etiket/mekanik işlem için en düşük token maliyetli Flash-Lite atandı (Rues · 0 token).'
+    elif r_key == 'ledger' and not any(k in low for k in ('bütçe aşım', 'harcama onay', 'risk', 'denetim')):
+        tier, reason = 'cheap', 'Rutin muhasebe sınıflaması için en düşük token maliyetli Flash-Lite atandı (Rues · 0 token).'
+    elif any(k in low for k in _RUES_STRONG_KEYWORDS):
+        tier, reason = 'strong', 'Hassas, yaratıcı yön, telif veya bütçe ağırlıklı iş için Gemini Pro atandı (Rues · 0 token).'
+    elif r_key in _RUES_STRONG_ROOMS or a_key in _RUES_STRONG_AGENTS:
+        tier, reason = 'strong', f'{a_key or r_key} ağır yaratıcı/stratejik uzmanlığı için Gemini Pro atandı (Rues · 0 token).'
+    else:
+        tier, reason = 'standard', 'Standart üretim/araştırma/sosyal içerik için dengeli Gemini Flash atandı (Rues · 0 token).'
+
+    return {
+        'provider': 'gemini',
+        'model': resolve_live_gemini_tier(tier),
+        'tier': tier,
+        'reason': reason,
+        'tokens_for_routing': 0,
+    }
+
+
+def live_default_gemini_model(prefer_pro=True):
+    """K6: Default to strongest live Gemini Pro (never fictional 3.8-flash on live API)."""
+    return resolve_live_gemini_tier('strong' if prefer_pro else 'standard')
 
 
 def gemini_model_options():
@@ -744,7 +873,7 @@ def gemini_model_options():
         return dict(MODELS)
     options = {alias: model for alias, model in MODELS.items() if model in catalog}
     if 'hafif' not in options:
-        for cand in ('gemini-2.5-flash-lite', 'gemini-2.0-flash-lite', 'gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-2.0-flash'):
+        for cand in ('gemini-2.5-flash-lite', 'gemini-3.1-flash-lite-preview', 'gemini-2.0-flash-lite', 'gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-2.0-flash'):
             if cand in catalog:
                 options['hafif'] = cand
                 break
@@ -767,7 +896,10 @@ def gemini_model(data, default=''):
     key = studio.field(data, 'model', 100, False) or default
     if key in ('pro', 'kapsamli_pro'):
         return live_default_gemini_model(prefer_pro=True)
-    model = gemini_model_options().get(key)
+    opts = gemini_model_options()
+    model = opts.get(key)
+    if not model and key in opts.values():
+        model = key
     with GEMINI_CATALOG_LOCK:
         catalog_loaded = GEMINI_CATALOG is not None
     if not model and not catalog_loaded and key in model_usage.RATES:
@@ -1067,6 +1199,33 @@ def today_queue(db, work='', gemini=False):
                     ('İptal edildi','Düzenlendi','Onay süresi doldu','Yayın saati geçti','Platformda bulunamadı')
                   AND (replacement.status!='Onay bekliyor' OR replacement.due>:instant)
               )
+            UNION ALL
+            SELECT 'hierarchy', c.run, c.work,
+                   COALESCE(NULLIF(substr(g.goal, 1, 90), ''), w2.title || ' · Meczup Paketi'),
+                   CASE WHEN c.state IN ('awaiting_owner_approval','awaiting_owner')
+                        THEN 'Son onay bekliyor' ELSE 'Odalar çalışıyor' END,
+                   c.supervisor, NULL, c.updated,
+                   CASE WHEN c.state IN ('awaiting_owner_approval','awaiting_owner')
+                        THEN 'approval' ELSE 'running' END
+            FROM hierarchy_chains c
+            LEFT JOIN autonomous_goals g ON g.id=c.goal
+            LEFT JOIN works w2 ON w2.id=c.work
+            WHERE c.state IN ('awaiting_owner_approval','awaiting_owner','running')
+            UNION ALL
+            SELECT 'character_post', id, '', title,
+                   CASE WHEN sensitivity!='normal' THEN 'Hassas onay bekliyor' ELSE 'Onay bekliyor' END,
+                   platform || ' · ' || agent, NULLIF(scheduled_for, ''), created, 'approval'
+            FROM character_posts WHERE state='pending_approval'
+            UNION ALL
+            SELECT 'comment', id, '',
+                   COALESCE(NULLIF(author, ''), 'İzleyici') || ': ' || substr(body, 1, 70),
+                   'Yanıt onayı bekliyor', platform || ' · ' || category, NULL, created, 'approval'
+            FROM live_comments WHERE state='pending_approval'
+            UNION ALL
+            SELECT 'specialist_suggestion', id, '',
+                   'Yeni uzman önerisi: ' || suggested_agent,
+                   'Öneri onay bekliyor', domain || ' (' || count || ' kez)', NULL, updated, 'approval'
+            FROM specialist_suggestions WHERE state='proposed'
         )
         SELECT items.*, w.title AS work_title FROM items LEFT JOIN works w ON w.id=items.work
         WHERE :work='' OR items.work=:work
@@ -1265,7 +1424,12 @@ class Handler(BaseHTTPRequestHandler):
             if path=='/api/kisisel-araclar':return {'tools':local_studio_tools.capabilities()}
             if path=='/api/model-baglantilari':return {'items':model_gateway.listing(db,DB.parent),
                 'gemini':bool(API_KEY),'gemini_remembered':GEMINI_REMEMBERED,'free_limit_active':model_usage.free_limit_active(db),
-                'gemini_models':gemini_model_options(), 'priced_models':priced_gemini_models(),'budgets':model_usage.management(db)['model_budgets']}
+                'gemini_models':gemini_model_options(), 'priced_models':priced_gemini_models(),'budgets':model_usage.management(db)['model_budgets'],
+                'live_tiers':{
+                    'strong':resolve_live_gemini_tier('strong'),
+                    'standard':resolve_live_gemini_tier('standard'),
+                    'cheap':resolve_live_gemini_tier('cheap'),
+                }}
             if path=='/api/yerel-medya-bilgi':
                 record,file=local_studio_tools.input_file(db,asset_root(),studio.field(query,'work',32),studio.field(query,'asset',32))
                 try:
@@ -1359,6 +1523,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/api/meczup-sohbet':
                 return {**meczup_dialogue.listing(db), 'gemini':bool(API_KEY),
                         'gemini_remembered':GEMINI_REMEMBERED, 'free_limit_active':model_usage.free_limit_active(db),
+                        'default_model':live_default_gemini_model(prefer_pro=True) if API_KEY else '',
                         'models':gemini_model_options(), 'priced_models':priced_gemini_models(),
                         'gateway_models':model_gateway.listing(db,DB.parent)}
             if path == '/api/esin-atlasi':
@@ -1595,15 +1760,18 @@ class Handler(BaseHTTPRequestHandler):
             if action=='launch':
                 return atelier_hierarchy.launch_chain(
                     database,asset_root(),data,
-                    api_key=API_KEY,default_gemini_model=pro_model,wake_event=WAKE)
+                    api_key=API_KEY,default_gemini_model=pro_model,
+                    model_resolver=choose_zero_token_stage_model,wake_event=WAKE)
             if action=='escalate':
                 return atelier_hierarchy.escalate_to_meczup(
                     database,asset_root(),data,
-                    api_key=API_KEY,default_gemini_model=pro_model,wake_event=WAKE)
+                    api_key=API_KEY,default_gemini_model=pro_model,
+                    model_resolver=choose_zero_token_stage_model,wake_event=WAKE)
             if action=='decide':
                 return atelier_hierarchy.decide_owner_package(
                     database,asset_root(),data,
-                    api_key=API_KEY,default_gemini_model=pro_model,wake_event=WAKE)
+                    api_key=API_KEY,default_gemini_model=pro_model,
+                    model_resolver=choose_zero_token_stage_model,wake_event=WAKE)
             with database() as db:
                 if action=='inspect_files':
                     return atelier_hierarchy.inspect_uploaded_files(
@@ -1694,12 +1862,16 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError('Geçerli bir otonomi kural işlemi seç.')
         if path=='/api/karakter-akisi':
             action=studio.field(data,'action',32,False) or 'generate'
-            ai_fn=(lambda prompt:ask_gemini(live_default_gemini_model(prefer_pro=True),prompt,purpose='Meczup Karakter Akışı')) if (API_KEY and data.get('use_ai') is True) else None
+            use_live_ai=(bool(API_KEY) and data.get('use_ai') is True)
+            tier_fn=(lambda tier,prompt:ask_gemini(resolve_live_gemini_tier(tier),prompt,purpose='Meczup Karakter Akışı')) if use_live_ai else None
             if action=='run_cycle':
-                return character_engine.proactive_cycle(database,model_call=ai_fn)
+                return character_engine.proactive_cycle(database,model_call_by_tier=tier_fn)
             with database() as db:
                 if action=='generate':
-                    return character_engine.generate_post(db,data,model_call=ai_fn)
+                    topic_txt=studio.field(data,'topic',400,False)
+                    picked=choose_zero_token_stage_model('social','Sosyal Medya Koordinatörü',topic_txt)
+                    gen_ai=(lambda prompt:ask_gemini(picked['model'],prompt,purpose='Meczup Karakter Akışı')) if use_live_ai else None
+                    return character_engine.generate_post(db,data,model_call=gen_ai)
                 if action=='decide':
                     return character_engine.decide_post(db,data)
                 if action=='cadence':
@@ -1711,7 +1883,7 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError('Geçerli bir karakter akışı işlemi seç.')
         if path=='/api/yorum-otomasyon':
             action=studio.field(data,'action',32,False) or 'sync_now'
-            ai_fn=(lambda prompt:ask_gemini(live_default_gemini_model(prefer_pro=False),prompt,purpose='Meczup Yorum Yanıtı')) if (API_KEY and data.get('use_ai') is True) else None
+            ai_fn=(lambda prompt:ask_gemini(resolve_live_gemini_tier('cheap'),prompt,purpose='Meczup Yorum Yanıtı')) if (API_KEY and data.get('use_ai') is True) else None
             if action=='sync_now':
                 return community_sync.sync_cycle(database,DB.parent,model_call=ai_fn,send_live=bool(data.get('send_live',True)))
             with database() as db:
@@ -1750,7 +1922,8 @@ class Handler(BaseHTTPRequestHandler):
             if kind=='hierarchy':
                 return atelier_hierarchy.decide_owner_package(
                     database,asset_root(),data,
-                    api_key=API_KEY,default_gemini_model=pro_model,wake_event=WAKE)
+                    api_key=API_KEY,default_gemini_model=pro_model,
+                    model_resolver=choose_zero_token_stage_model,wake_event=WAKE)
             with database() as db:
                 if kind=='character_post':
                     return character_engine.decide_post(db,data)
@@ -1779,13 +1952,15 @@ class Handler(BaseHTTPRequestHandler):
             payload={
                 'work':work_id,'title':goal.split('\n')[0][:90],'instruction':goal,'brief':goal,
                 'route':route,'room':room_val,'agent':agent_val,
+                'model_choice':studio.field(data,'model_choice',100,False) or studio.field(data,'model',100,False),
                 'template':studio.field(data,'template',32,False),
                 'request_id':studio.field(data,'request_id',64,False) or studio.identifier(),
             }
             pro_model=(live_default_gemini_model(prefer_pro=True) if API_KEY else '')
             return atelier_hierarchy.launch_chain(
                 database,asset_root(),payload,
-                api_key=API_KEY,default_gemini_model=pro_model,wake_event=WAKE)
+                api_key=API_KEY,default_gemini_model=pro_model,
+                model_resolver=choose_zero_token_stage_model,wake_event=WAKE)
         if path=='/api/orkestra-islem':
             action=studio.field(data,'action',32)
             if action=='route':
@@ -3131,8 +3306,16 @@ def reporting_worker(stop=None):
         except (sqlite3.Error,ValueError,OSError,RuntimeError) as exc:
             print('Yerel organik hazırlık döngüsü ertelendi: '+type(exc).__name__, file=sys.stderr)
         try:
-            character_engine.proactive_cycle(database)
-            community_sync.sync_cycle(database, DB.parent, send_live=True)
+            char_tier_fn = (
+                (lambda tier, prompt: ask_gemini(resolve_live_gemini_tier(tier), prompt, purpose='Meczup Otomatik Karakter Akışı'))
+                if API_KEY else None
+            )
+            comment_ai_fn = (
+                (lambda prompt: ask_gemini(resolve_live_gemini_tier('cheap'), prompt, purpose='Meczup Otomatik Yorum Yanıtı'))
+                if API_KEY else None
+            )
+            character_engine.proactive_cycle(database, model_call_by_tier=char_tier_fn)
+            community_sync.sync_cycle(database, DB.parent, model_call=comment_ai_fn, send_live=True)
         except (sqlite3.Error, ValueError, OSError, RuntimeError) as exc:
             print('Karakter/yorum otomasyon döngüsü ertelendi: ' + type(exc).__name__, file=sys.stderr)
         stop.wait(60)

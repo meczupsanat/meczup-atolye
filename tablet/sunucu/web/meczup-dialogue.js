@@ -165,15 +165,16 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
     ...((state.gateway_models||[]).some(m=>m.connected)?[['gateway','Diğer bağlı model']]:[]),
     ['local','Yerel kayıt · yapay zekâ yanıtı yok']]);
   const model=studioSelect([]);
-  if (state.gemini) fillGeminiPicker(model,state.models,state.priced_models,'');
+  const preferredPro = meczupChatSettings.model || state.default_model || '';
+  if (state.gemini) fillGeminiPicker(model,state.models,state.priced_models,preferredPro);
   const fillChatModel=()=>{
     if(mode.value==='gateway')model.replaceChildren(...(state.gateway_models||[]).filter(m=>m.connected&&m.enabled).map(m=>new Option(m.provider+' · '+m.model,m.id)));
-    else if(state.gemini)fillGeminiPicker(model,state.models,state.priced_models,'');
+    else if(state.gemini)fillGeminiPicker(model,state.models,state.priced_models,meczupChatSettings.model || state.default_model || '');
     else model.replaceChildren();
   };
   if ([...mode.options].some(option => option.value === meczupChatSettings.mode)) mode.value = meczupChatSettings.mode;
   mode.addEventListener('change',fillChatModel);fillChatModel();
-  if ([...model.options].some(option => option.value === meczupChatSettings.model)) model.value = meczupChatSettings.model;
+  if (meczupChatSettings.model && [...model.options].some(option => option.value === meczupChatSettings.model)) model.value = meczupChatSettings.model;
   const shared=studioControl('input',{type:'checkbox',checked:meczupChatSettings.shared ?? true});
   const previewBeforeSend=studioControl('input',{type:'checkbox',checked:meczupChatSettings.previewBeforeSend ?? false});
   const includePlan=studioControl('input',{type:'checkbox',checked:false});

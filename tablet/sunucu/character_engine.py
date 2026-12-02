@@ -463,25 +463,76 @@ def decide_specialist_suggestion(db, data):
     return dict(row)
 
 
-def proactive_cycle(database, *, model_call=None, now=None):
-    """Background daily cycle: generates drafts for imminent special days (<= 2 days) once per day."""
+def proactive_cycle(database, *, model_call=None, model_call_by_tier=None, now=None):
+    """Background cycle (0-token idle guard):
+    1. Special days <= 2 days ahead (e.g. 6 Şubat): drafted ONCE per event date
+       (Pro for sensitive/remembrance days, Flash for normal holidays), never duplicated.
+    2. Daily living-character post on ordinary days: drafted ONCE per day via Flash
+       ONLY when at least 1 social account is connected and enabled in cadence.
+    """
     ref = now or datetime.now(timezone.utc)
     today_prefix = ref.date().isoformat()
     created = []
+
+    def _pick_call(tier):
+        if callable(model_call_by_tier):
+            return lambda prompt: model_call_by_tier(tier, prompt)
+        return model_call
+
     with database() as db:
+        # 1. Imminent special days (<= 2 days ahead) — deduplicated per event date (never repeats!)
         days = upcoming_special_days(db, days_ahead=2, now=ref)
         for day in days:
-            marker = f"special_day:{day['id']}:{today_prefix}"
+            event_date = day.get('date') or today_prefix
+            marker = f"special_day:{day['id']}:{event_date}"
             if db.execute('SELECT 1 FROM character_posts WHERE source_evidence=?', (marker,)).fetchone():
                 continue
+            tier = 'strong' if day.get('sensitivity', 'normal') != 'normal' else 'standard'
             res = generate_post(db, {
                 'topic': day['title'],
                 'platforms': day['platforms'],
                 'source_kind': 'ozel_gun',
                 'sensitivity': day['sensitivity'],
+                'scheduled_for': f"{event_date}T09:00:00+03:00",
                 'source_evidence': marker,
-            }, model_call=model_call)
+            }, model_call=_pick_call(tier))
             created.extend(res['posts'])
+
+        # 2. Daily living-character cadence (ONLY when >=1 social account is connected & not yet drafted today)
+        if not created and not db.execute(
+            'SELECT 1 FROM character_posts WHERE source_evidence LIKE ?', (f'daily_auto:{today_prefix}:%',)
+        ).fetchone():
+            connected_plats = [
+                r['platform'] for r in db.execute(
+                    'SELECT DISTINCT platform FROM social_accounts WHERE connected=1'
+                ).fetchall()
+            ]
+            if connected_plats:
+                cadence_rows = [
+                    dict(r) for r in db.execute(
+                        'SELECT platform, daily_target, enabled FROM character_cadence WHERE enabled=1 AND daily_target>0'
+                    ).fetchall()
+                ]
+                enabled_connected = [r['platform'] for r in cadence_rows if r['platform'] in connected_plats]
+                preferred_order = ('X', 'Instagram', 'YouTube', 'TikTok')
+                chosen_plat = next((p for p in preferred_order if p in enabled_connected), None)
+                if chosen_plat:
+                    work_row = db.execute('SELECT id, title, kind FROM works ORDER BY created DESC LIMIT 1').fetchone()
+                    if work_row:
+                        topic = f"{work_row['title']} ve günün sanat/kültür atmosferi üzerine Meczup günlük notu"
+                        work_id = work_row['id']
+                    else:
+                        topic = 'Günün sanat, edebiyat ve müzik atmosferi üzerine Meczup günlük notu'
+                        work_id = ''
+                    res = generate_post(db, {
+                        'topic': topic,
+                        'platform': chosen_plat,
+                        'work': work_id,
+                        'source_kind': 'gunluk_otomatik',
+                        'sensitivity': 'normal',
+                        'source_evidence': f'daily_auto:{today_prefix}:{chosen_plat}',
+                    }, model_call=_pick_call('standard'))
+                    created.extend(res['posts'])
     return created
 
 

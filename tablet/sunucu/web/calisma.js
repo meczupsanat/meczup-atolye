@@ -27,7 +27,7 @@ function fillGeminiPicker(select, models, pricedModels, previous) {
     option.disabled = !priced;
     return option;
   });
-  const selected = options.find(option => !option.disabled && option.value === previous)
+  const selected = options.find(option => !option.disabled && (option.value === previous || option.text === previous))
     || options.find(option => !option.disabled);
   const empty = new Option('Kullanılabilir tarifeli model yok', '');
   empty.disabled = true;
@@ -992,9 +992,16 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   send.form.classList.add('chat-composer');
   if (!isPhone) {
     const roomChatActions = element('div', '', 'meczup-action-bar');
+    const directModel = studioSelect([
+      ['auto', 'Model: Otomatik (Rues · 0 token)'],
+      ['pro', 'Model: Gemini Pro (En güçlü)'],
+      ['flash', 'Model: Gemini Flash (Dengeli)'],
+      ['lite', 'Model: Gemini Flash-Lite (En düşük token)']
+    ]);
+    directModel.setAttribute('aria-label', 'Doğrudan görev modeli');
     const directLabel = agent
-      ? '⚡ ' + agent + ' görev olarak alsın (Meczup denetlesin)'
-      : '⚡ ' + (roomNames[room] || room) + ' görev olarak alsın (Meczup denetlesin)';
+      ? '⚡ ' + agent + ' görev olarak alsın (Meczup bilgide)'
+      : '⚡ ' + (roomNames[room] || room) + ' görev olarak alsın (Meczup bilgide)';
     const directBtn = studioButton(directLabel, async () => {
       const typed = message.value.trim();
       const recent = (state.turns || []).slice(-4).map(t => 'Sen: ' + t.message).join('\n');
@@ -1005,14 +1012,15 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
         work: scope.work || window.activeFocusWork || '',
         route: agent ? 'agent' : 'room',
         room, ...(agent ? {agent} : {}),
+        model_choice: directModel.value,
         title: brief.split('\n')[0].slice(0, 90), brief
       });
       if (typed) { message.value = ''; rememberDraft(); }
-      notify('Görev Meczup denetiminde başlatıldı: ' + (launched.stages || []).map(s => (roomNames[s.room] || s.room) + ' (' + s.agent + ')').join(' → '));
+      notify('Görev başlatıldı: ' + (launched.stages || []).map(s => (roomNames[s.room] || s.room) + ' (' + s.agent + (s.model ? ' · ' + s.model : '') + ')').join(' → '));
       if (typeof showPersonalStudio === 'function') await showPersonalStudio(launched.work);
     });
     directBtn.classList.add('meczup-action-primary');
-    roomChatActions.append(directBtn);
+    roomChatActions.append(directBtn, directModel);
     send.form.append(roomChatActions);
   }
   const entry = element('div', '', 'chat-entry');
@@ -1524,6 +1532,9 @@ async function showPublication(draft = {}, selectedId = '', connections = false)
     panel.append(editor, settings);
   }
   panel.append(element('h3', 'Gönderiler'), list);
+  if (!isPhone && !connections && typeof renderLivingAutomationSection === 'function') {
+    panel.append(renderLivingAutomationSection(() => showPublication(draft, selected, connections)));
+  }
 
   const renderList = data => {
     const entries = isPhone ? data.entries.filter(item => ['Onay bekliyor','Bağlantı bekliyor'].includes(item.status)) : data.entries;
@@ -1860,6 +1871,10 @@ async function showGoogleReports() {
 
 async function openTodayItem(item) {
   if (item.kind === 'publication') return showPublication({}, item.id);
+  if (item.kind === 'character_post' && typeof openTodayCharacterPost === 'function') return openTodayCharacterPost(item.id);
+  if (item.kind === 'comment' && typeof openTodayComment === 'function') return openTodayComment(item.id);
+  if (item.kind === 'specialist_suggestion' && typeof openTodaySpecialistSuggestion === 'function') return openTodaySpecialistSuggestion(item.id);
+  if (item.kind === 'hierarchy' && typeof showPersonalStudio === 'function') return showPersonalStudio(item.work || '');
   if (item.kind === 'agent') {
     const task = await api(queryPath('/api/ajan-gorevi', {id:item.id}));
     const panel = studioSection('Ajan görevi');
@@ -1913,7 +1928,11 @@ function renderToday(data) {
       const row = element('li');
       const control = studioButton('', () => openTodayItem(item));
       control.className = 'today-item';
-      const kind = {team:'Ekip', agent:'Ajan', publication:'Yayın', production:'Üretim'}[item.kind];
+      const kind = {
+        team:'Ekip', agent:'Ajan', publication:'Yayın', production:'Üretim',
+        hierarchy:'Meczup Paketi', character_post:'Otomatik Paylaşım',
+        comment:'Yorum Yanıtı', specialist_suggestion:'Uzman Önerisi'
+      }[item.kind] || item.kind;
       const detail = item.kind === 'team' ? roomNames[item.detail] || item.detail : item.detail;
       const due = item.due && (item.kind === 'team'
         ? new Intl.DateTimeFormat('tr-TR', {dateStyle:'medium', timeZone:'UTC'}).format(new Date(item.due))
@@ -3256,6 +3275,9 @@ async function showManagement() {
     }), report);
   }
   panel.append(analytics);
+  if (typeof renderAutonomySettingsSection === 'function') {
+    panel.append(renderAutonomySettingsSection(() => showManagement()));
+  }
 }
 
 function deliveryReviewControls(job, version, refresh) {
