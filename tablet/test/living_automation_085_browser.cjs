@@ -35,7 +35,7 @@ for _ in range(8):
     st = personal_runtime.cycle(atolye.database, atolye.asset_root(), worker='browser-085')
     if isinstance(st, dict) and st.get('kind') in ('idle', 'awaiting_owner_approval'):
         break
-character_engine.proactive_cycle(atolye.database, now=datetime(2027, 2, 5, 9, 0, tzinfo=timezone.utc))
+character_engine.proactive_cycle(atolye.database, now=datetime(2027, 2, 5, 9, 0, tzinfo=timezone.utc), root=atolye.asset_root())
 post = fx.api('/api/karakter-akisi', {
     'action': 'generate',
     'topic': 'Telefon onay kutusu için örnek şiir notu',
@@ -109,16 +109,21 @@ finally:
     await pad.goto(info.url);
     await pad.waitForFunction(() => document.getElementById('connection').textContent === 'Bağlı');
 
-    // 1.0 Verify ZERO extra manual buttons were added to dock or Settings (K7 calm UX!)
+    // 1.0 Verify ZERO extra manual buttons were added to dock or Settings (K7 calm UX!) + live catalog tier names
     assert.equal(await pad.locator('#open-character').count(), 0, 'Dock must NOT have redundant #open-character button');
     assert.equal(await pad.locator('#open-autonomy').count(), 0, 'Settings must NOT have redundant #open-autonomy button');
+    const liveTiers = await pad.evaluate(() => window.liveModelTiers || {});
+    assert.ok(liveTiers.strong && liveTiers.standard && liveTiers.cheap, 'window.liveModelTiers must be populated from /api/atolye');
+    assert.ok(!String(liveTiers.standard).includes('3.8') && !String(liveTiers.cheap).includes('3.5'), 'No fictional 3.8/3.5 tier names');
 
     // 1.1 Automatic 6 Şubat remembrance draft MUST land directly inside MatePad Bugün -> Onay bekliyor!
     await pad.locator('#open-today').click();
-    const feb6TodayItem = pad.locator('#today-grid [data-today-lane="approval"] button.today-item', {hasText: '6 Şubat Deprem Anması'}).first();
+    const feb6TodayItem = pad.locator('#today-grid [data-today-lane="approval"] button.today-item', {hasText: 'Instagram'}).filter({hasText: '6 Şubat Deprem Anması'}).first();
     await feb6TodayItem.waitFor();
     await feb6TodayItem.click();
     await pad.getByRole('heading', {name: /Otomatik Paylaşım Onayı/}).waitFor();
+    // Strictly verify Kurgu 9:16 Reels MP4 (or SVG card) button appears on Instagram 6 Şubat post
+    await pad.getByRole('button', {name: /Reels MP4 indir|9:16 Meczup Kartını indir/}).waitFor();
     await pad.getByRole('button', {name: '✅ Onayla ve Takvime Al', exact: true}).click();
     await pad.waitForFunction(() => !document.getElementById('desk-dialog')?.open);
     await pad.locator('#open-today').click();

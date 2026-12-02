@@ -221,32 +221,60 @@ def save_free_limit(db, data):
             'used_units': used_units, 'remaining': max(0, ceiling - used_units)}
 
 
-def consume_free_limit(db, resource, increment=1):
-    """Hard-stop at 99% of configured free tier so usage never spills to paid."""
+def _period_key(period, iso_stamp):
+    p = str(period or 'daily').strip().lower()
+    ts = str(iso_stamp or '')
+    if p == 'hourly':
+        return ts[:13]
+    if p == 'monthly':
+        return ts[:7]
+    if p == 'daily':
+        return ts[:10]
+    return ''
+
+
+def _effective_used(db, row, now_iso=None):
+    """Reset used_units automatically when a new daily/monthly/hourly period starts."""
+    now_str = now_iso or studio.stamp()
+    cur_key = _period_key(row['period'], now_str)
+    prev_key = _period_key(row['period'], row['updated'])
+    if cur_key and prev_key and cur_key != prev_key and row['used_units'] != 0:
+        db.execute('UPDATE orchestra_free_limits SET used_units=0, updated=? WHERE resource=?',
+                   (now_str, row['resource']))
+        return 0
+    return int(row['used_units'])
+
+
+def consume_free_limit(db, resource, increment=1, *, now_iso=None):
+    """Hard-stop at 99% of configured free tier so usage never spills to paid; resets automatically each period."""
     if type(increment) is not int or increment < 1:
         raise ValueError('Artış pozitif tam sayı olmalı.')
     row = db.execute('SELECT * FROM orchestra_free_limits WHERE resource=?', (resource,)).fetchone()
     if not row:
         return {'resource': resource, 'tracked': False}
+    now_str = now_iso or studio.stamp()
+    used = _effective_used(db, row, now_str)
     ceiling = max(1, math.floor(row['limit_units'] * FREE_TIER_RATIO))
-    if row['used_units'] + increment > ceiling:
+    if used + increment > ceiling:
         raise ValueError(
             f"{row['label']} ücretsiz sınırının %99 tavanına ({ceiling}/{row['limit_units']}) ulaşıldı; ücretliye taşmadan durduruldu.")
-    new_used = row['used_units'] + increment
+    new_used = used + increment
     db.execute('UPDATE orchestra_free_limits SET used_units=?, updated=? WHERE resource=?',
-               (new_used, studio.stamp(), resource))
+               (new_used, now_str, resource))
     return {'resource': resource, 'tracked': True, 'used_units': new_used,
             'hard_ceiling_99': ceiling, 'limit_units': row['limit_units'],
             'remaining': ceiling - new_used}
 
 
-def list_free_limits(db):
+def list_free_limits(db, *, now_iso=None):
     items = []
-    for row in db.execute('SELECT * FROM orchestra_free_limits ORDER BY resource'):
+    now_str = now_iso or studio.stamp()
+    for row in db.execute('SELECT * FROM orchestra_free_limits ORDER BY resource').fetchall():
+        used = _effective_used(db, row, now_str)
         ceiling = max(1, math.floor(row['limit_units'] * FREE_TIER_RATIO))
-        items.append({**dict(row), 'hard_ceiling_99': ceiling,
-                      'remaining': max(0, ceiling - row['used_units']),
-                      'blocked': row['used_units'] >= ceiling})
+        items.append({**dict(row), 'used_units': used, 'hard_ceiling_99': ceiling,
+                      'remaining': max(0, ceiling - used),
+                      'blocked': used >= ceiling})
     return items
 
 
@@ -275,6 +303,7 @@ def record_advisor_query(db, data):
         raise ValueError('Geçerli bir danışman çağrı gerekçesi seç.')
     executing_tier = studio.field(data, 'executing_tier', 32)
     route = route_model('danisman', risk='R3', environment='E2', executing_tier=executing_tier)
+    advisor_model = studio.field(data, 'advisor_model', 100, False) or route['model']
     per_job = db.execute('SELECT COUNT(*) FROM orchestra_advisor_queries WHERE job=?', (job_id,)).fetchone()[0]
     if per_job >= ADVISOR_MAX_PER_JOB:
         raise ValueError(f'Bu iş için en çok {ADVISOR_MAX_PER_JOB} danışman sorusu sorulabilir.')
@@ -289,14 +318,61 @@ def record_advisor_query(db, data):
     identity = studio.identifier()
     db.execute('INSERT INTO orchestra_advisor_queries VALUES(?,?,?,?,?,?,?,?,?,?)',
                (identity, work, job_id, session_id, trigger, executing_tier,
-                route['model'], question, answer, studio.stamp()))
+                advisor_model, question, answer, studio.stamp()))
     return {
         'id': identity, 'work': work, 'job': job_id, 'session_id': session_id,
-        'trigger': trigger, 'advisor_model': route['model'],
+        'trigger': trigger, 'advisor_model': advisor_model,
         'job_queries_used': per_job + 1, 'job_queries_max': ADVISOR_MAX_PER_JOB,
         'session_queries_used': per_session + 1, 'session_queries_max': ADVISOR_MAX_PER_SESSION,
         'notice': 'Danışman yalnız karar önerir; dosya yazmaz, komut koşmaz ve denetçinin yerine geçmez.',
     }
+
+
+def consult_advisor_if_needed(db, *, work, job_id, session_id, trigger, executing_tier,
+                              decision_summary, option_a, option_b, facts,
+                              model_call=None, live_advisor_model=''):
+    """Rues bounded advisor bridge: <=8-line prompt, <=120-word answer, max 2/job & 6/session."""
+    if trigger not in ADVISOR_TRIGGERS:
+        return {'consulted': False, 'reason': 'invalid_trigger'}
+    if executing_tier not in ('cheap', 'standard', 'strong'):
+        executing_tier = 'standard'
+    per_job = db.execute('SELECT COUNT(*) FROM orchestra_advisor_queries WHERE job=?', (job_id,)).fetchone()[0]
+    if per_job >= ADVISOR_MAX_PER_JOB:
+        return {'consulted': False, 'reason': 'job_limit_reached'}
+    per_session = db.execute('SELECT COUNT(*) FROM orchestra_advisor_queries WHERE session_id=?', (session_id,)).fetchone()[0]
+    if per_session >= ADVISOR_MAX_PER_SESSION:
+        return {'consulted': False, 'reason': 'session_limit_reached'}
+
+    def _line(txt, limit=180):
+        return ' '.join(str(txt or '').split())[:limit] or '-'
+
+    question = '\n'.join([
+        f"Karar: {_line(decision_summary, 200)}",
+        f"A: {_line(option_a, 140)}",
+        f"B: {_line(option_b, 140)}",
+        f"Bildiklerim: {_line(facts, 220)}",
+    ])
+    raw_answer = ''
+    if callable(model_call):
+        prompt = (
+            "Sen Rues kuralına bağlı sınırlı Danışmansın. Dosya yazma, komut çalıştırma, "
+            "yalnız A veya B seçeneğinden birini gerekçesiyle EN FAZLA 90 kelimede öner.\n" + question
+        )
+        try:
+            raw_answer = str(model_call(prompt) or '').strip()
+        except Exception:
+            raw_answer = ''
+    if not raw_answer:
+        raw_answer = f"Öneri A: {_line(option_a, 120)} (2 düzeltme turu sonrası odak daraltma en güvenli yoldur)."
+    words = raw_answer.split()
+    if len(words) > ADVISOR_MAX_ANSWER_WORDS:
+        raw_answer = ' '.join(words[:ADVISOR_MAX_ANSWER_WORDS - 1]) + '…'
+    rec = record_advisor_query(db, {
+        'work': work, 'job': job_id, 'session_id': session_id, 'trigger': trigger,
+        'executing_tier': executing_tier, 'advisor_model': live_advisor_model,
+        'question': question, 'answer': raw_answer[:1200],
+    })
+    return {'consulted': True, **rec, 'answer': raw_answer[:1200], 'question': question}
 
 
 def _clean_list(values, label, limit=20):

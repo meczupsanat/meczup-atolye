@@ -126,10 +126,11 @@ def record(db, identity, work, subject, purpose, model, state, micros, note=''):
 
 
 @contextmanager
-def reserve(database, work, subject, purpose, model, maximum, *, required_cap=None, free_resource=None):
+def reserve(database, work, subject, purpose, model, maximum, *, required_cap=None, free_resource=None, now_iso=None):
     import math
     identity = studio.identifier()
     reason = ''
+    now_str = now_iso or studio.stamp()
     with database() as db:
         db.execute('BEGIN IMMEDIATE')
         cap = budget(db, work)
@@ -148,16 +149,45 @@ def reserve(database, work, subject, purpose, model, maximum, *, required_cap=No
                 reason = 'Tutarı belirsiz model kullanımı var. Yönetim’den sağlayıcı kaydını kontrol et.'
             elif maximum > cap - spent:
                 reason = 'Model bütçesi bu istek için yetersiz. Yönetim’den sınırı kontrol et.'
+        # K4 Layer 2: Enforce monthly and per-work spending caps from autonomy_settings when no explicit model_budgets cap overrides
+        if not reason and cap is None and db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='autonomy_settings'").fetchone():
+            k4 = db.execute('SELECT layer2_monthly_cap_micros, layer2_work_cap_micros FROM autonomy_settings WHERE id=1').fetchone()
+            if k4:
+                m_cap = int(k4['layer2_monthly_cap_micros'] or 0)
+                w_cap = int(k4['layer2_work_cap_micros'] or 0)
+                est = maximum if (type(maximum) is int and maximum > 0) else 0
+                if m_cap > 0:
+                    month_spent = db.execute(
+                        "SELECT COALESCE(SUM(micros),0) FROM model_usage WHERE created LIKE ? AND state NOT IN ('Bütçe bekliyor','cancelled')",
+                        (now_str[:7] + '%',),
+                    ).fetchone()[0]
+                    if (est > 0 and month_spent + est > m_cap) or (month_spent >= m_cap and month_spent > 0):
+                        reason = f"K4 aylık ücretli model üst sınırı (${m_cap / 1_000_000:.2f}) aşılıyor; sahip onayı gerekir."
+                if not reason and work and w_cap > 0:
+                    work_spent = db.execute(
+                        "SELECT COALESCE(SUM(micros),0) FROM model_usage WHERE work=? AND state NOT IN ('Bütçe bekliyor','cancelled')",
+                        (work,),
+                    ).fetchone()[0]
+                    if (est > 0 and work_spent + est > w_cap) or (work_spent >= w_cap and work_spent > 0):
+                        reason = f"K4 eser başı ücretli model üst sınırı (${w_cap / 1_000_000:.2f}) aşılıyor; sahip onayı gerekir."
         tracked = free_resource if free_resource is not None else ('gemini_free' if str(model or '').startswith('gemini-') else '')
         if not reason and tracked and db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='orchestra_free_limits'").fetchone():
-            lim = db.execute('SELECT label, limit_units, used_units FROM orchestra_free_limits WHERE resource=?', (tracked,)).fetchone()
+            lim = db.execute('SELECT label, period, limit_units, used_units, updated FROM orchestra_free_limits WHERE resource=?', (tracked,)).fetchone()
             if lim:
+                period = str(lim['period'] or 'daily').strip().lower()
+                prev_u = str(lim['updated'] or '')
+                reset = (
+                    (period == 'daily' and prev_u[:10] and prev_u[:10] != now_str[:10])
+                    or (period == 'monthly' and prev_u[:7] and prev_u[:7] != now_str[:7])
+                    or (period == 'hourly' and prev_u[:13] and prev_u[:13] != now_str[:13])
+                )
+                used = 0 if reset else int(lim['used_units'])
                 ceiling = max(1, math.floor(lim['limit_units'] * 0.99))
-                if lim['used_units'] + 1 > ceiling:
+                if used + 1 > ceiling:
                     reason = f"{lim['label']} ücretsiz sınırının %99 tavanına ({ceiling}/{lim['limit_units']}) ulaşıldı; ücretliye taşmadan durduruldu."
                 else:
                     db.execute('UPDATE orchestra_free_limits SET used_units=?, updated=? WHERE resource=?',
-                               (lim['used_units'] + 1, studio.stamp(), tracked))
+                               (used + 1, now_str, tracked))
         record(db, identity, work, subject, purpose, model,
                'Bütçe bekliyor' if reason else 'Çalışıyor', maximum, reason)
     if reason:

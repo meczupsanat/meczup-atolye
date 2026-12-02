@@ -1768,10 +1768,11 @@ class Handler(BaseHTTPRequestHandler):
                     api_key=API_KEY,default_gemini_model=pro_model,
                     model_resolver=choose_zero_token_stage_model,wake_event=WAKE)
             if action=='decide':
+                adv_fn=(lambda prompt:ask_gemini(resolve_live_gemini_tier('strong'),prompt,purpose='Rues Sınırlı Danışman')) if API_KEY else None
                 return atelier_hierarchy.decide_owner_package(
                     database,asset_root(),data,
                     api_key=API_KEY,default_gemini_model=pro_model,
-                    model_resolver=choose_zero_token_stage_model,wake_event=WAKE)
+                    model_resolver=choose_zero_token_stage_model,advisor_call=adv_fn,wake_event=WAKE)
             with database() as db:
                 if action=='inspect_files':
                     return atelier_hierarchy.inspect_uploaded_files(
@@ -1780,7 +1781,7 @@ class Handler(BaseHTTPRequestHandler):
                     return atelier_hierarchy.save_work_dna(db,data)
                 if action=='compile_story':
                     work_id=studio.field(data,'work',32)
-                    ai_fn=(lambda prompt:ask_gemini(pro_model or gemini_model({},'hafif'),prompt,work=work_id,purpose='Eser Hikâyesi')) if (API_KEY and data.get('use_ai') is True) else None
+                    ai_fn=(lambda prompt:ask_gemini(pro_model or resolve_live_gemini_tier('strong'),prompt,work=work_id,purpose='Eser Hikâyesi')) if (API_KEY and data.get('use_ai') is True) else None
                     return atelier_hierarchy.compile_work_story(db,asset_root(),work_id,model_call=ai_fn)
             raise ValueError('Geçerli bir hiyerarşi işlemi seç.')
         if path=='/api/sosyal-hesaplar':
@@ -1865,13 +1866,13 @@ class Handler(BaseHTTPRequestHandler):
             use_live_ai=(bool(API_KEY) and data.get('use_ai') is True)
             tier_fn=(lambda tier,prompt:ask_gemini(resolve_live_gemini_tier(tier),prompt,purpose='Meczup Karakter Akışı')) if use_live_ai else None
             if action=='run_cycle':
-                return character_engine.proactive_cycle(database,model_call_by_tier=tier_fn)
+                return character_engine.proactive_cycle(database,model_call_by_tier=tier_fn,root=asset_root())
             with database() as db:
                 if action=='generate':
                     topic_txt=studio.field(data,'topic',400,False)
                     picked=choose_zero_token_stage_model('social','Sosyal Medya Koordinatörü',topic_txt)
                     gen_ai=(lambda prompt:ask_gemini(picked['model'],prompt,purpose='Meczup Karakter Akışı')) if use_live_ai else None
-                    return character_engine.generate_post(db,data,model_call=gen_ai)
+                    return character_engine.generate_post(db,data,model_call=gen_ai,root=asset_root())
                 if action=='decide':
                     return character_engine.decide_post(db,data)
                 if action=='cadence':
@@ -1920,10 +1921,11 @@ class Handler(BaseHTTPRequestHandler):
             kind=studio.field(data,'kind',32)
             pro_model=(live_default_gemini_model(prefer_pro=True) if API_KEY else '')
             if kind=='hierarchy':
+                adv_fn=(lambda prompt:ask_gemini(resolve_live_gemini_tier('strong'),prompt,purpose='Rues Sınırlı Danışman')) if API_KEY else None
                 return atelier_hierarchy.decide_owner_package(
                     database,asset_root(),data,
                     api_key=API_KEY,default_gemini_model=pro_model,
-                    model_resolver=choose_zero_token_stage_model,wake_event=WAKE)
+                    model_resolver=choose_zero_token_stage_model,advisor_call=adv_fn,wake_event=WAKE)
             with database() as db:
                 if kind=='character_post':
                     return character_engine.decide_post(db,data)
@@ -1963,9 +1965,15 @@ class Handler(BaseHTTPRequestHandler):
                 model_resolver=choose_zero_token_stage_model,wake_event=WAKE)
         if path=='/api/orkestra-islem':
             action=studio.field(data,'action',32)
+            def _live_tier_model(res):
+                if GEMINI_CATALOG is not None and isinstance(res, dict) and res.get('tier'):
+                    live_m = resolve_live_gemini_tier(res['tier'])
+                    if live_m:
+                        res['model'] = live_m
+                return res
             if action=='route':
-                return orchestra_ops.route_model(data.get('task_kind'),risk=data.get('risk','R2'),
-                    environment=data.get('environment','E1'),executing_tier=data.get('executing_tier'))
+                return _live_tier_model(orchestra_ops.route_model(data.get('task_kind'),risk=data.get('risk','R2'),
+                    environment=data.get('environment','E1'),executing_tier=data.get('executing_tier')))
             if action=='matrix':
                 return orchestra_ops.verification_cell(data.get('environment','E2'),data.get('risk','R2'),
                     files_changed=data.get('files_changed',1),lines_changed=data.get('lines_changed',20))
@@ -1979,8 +1987,8 @@ class Handler(BaseHTTPRequestHandler):
                 if action=='consume_free_limit':
                     return orchestra_ops.consume_free_limit(db,studio.field(data,'resource',64),data.get('increment',1))
                 if action=='recommend':
-                    return orchestra_ops.recommend_for_prompt(db,data.get('text',''),
-                        risk=data.get('risk','R2'),environment=data.get('environment','E1'))
+                    return _live_tier_model(orchestra_ops.recommend_for_prompt(db,data.get('text',''),
+                        risk=data.get('risk','R2'),environment=data.get('environment','E1')))
                 if action=='review':return orchestra_ops.record_structured_review(db,data)
                 if action=='advisor':return orchestra_ops.record_advisor_query(db,data)
             raise ValueError('Geçerli bir orkestra işlemi seç.')
@@ -1990,7 +1998,7 @@ class Handler(BaseHTTPRequestHandler):
                 if action=='finding':return source_research.record_finding(db,data)
                 if action=='synthesize':
                     work_id=studio.field(data,'work',32)
-                    ai_fn=(lambda prompt:ask_gemini(gemini_model({},'hafif'),prompt,work=work_id,purpose='Trend Radarı Sentezi')) if (API_KEY and data.get('use_ai') is True) else None
+                    ai_fn=(lambda prompt:ask_gemini(resolve_live_gemini_tier('standard'),prompt,work=work_id,purpose='Trend Radarı Sentezi')) if (API_KEY and data.get('use_ai') is True) else None
                     return source_research.synthesize_trends(db,work_id,
                         room=data.get('room') or 'Tasarı',agent=data.get('agent') or 'Araştırmacı',
                         limit=min(max(int(data.get('limit',6)),1),12),model_call=ai_fn)
@@ -2026,7 +2034,7 @@ class Handler(BaseHTTPRequestHandler):
                 if action=='jury_review':return cinecode_studio.record_jury_review(db,data)
                 if action=='ai_jury':
                     work_id=studio.field(data,'work',32)
-                    ai_fn=(lambda prompt:ask_gemini(gemini_model({},'hafif'),prompt,work=work_id,purpose='6 Soruluk Görsel Jüri')) if (API_KEY and data.get('use_ai') is True) else None
+                    ai_fn=(lambda prompt:ask_gemini(resolve_live_gemini_tier('strong'),prompt,work=work_id,purpose='6 Soruluk Görsel Jüri')) if (API_KEY and data.get('use_ai') is True) else None
                     return cinecode_studio.auto_ai_jury_review(db,asset_root(),data,model_call=ai_fn)
                 if action=='select_jury_fixes':return cinecode_studio.select_jury_fixes(db,data)
             raise ValueError('Geçerli bir Cinecode 2.5D işlemi seç.')
@@ -2052,7 +2060,7 @@ class Handler(BaseHTTPRequestHandler):
                 if action=='record_comment':return growth_studio.record_comment(db,data)
                 if action=='draft_reply':
                     work_id=studio.field(data,'work',32,False)
-                    ai_fn=(lambda prompt:ask_gemini(gemini_model({},'hafif'),prompt,work=work_id,purpose='Topluluk Yorum Taslağı')) if (API_KEY and data.get('use_ai') is True) else None
+                    ai_fn=(lambda prompt:ask_gemini(resolve_live_gemini_tier('cheap'),prompt,work=work_id,purpose='Topluluk Yorum Taslağı')) if (API_KEY and data.get('use_ai') is True) else None
                     return growth_studio.draft_comment_reply(db,data,model_call=ai_fn)
                 if action=='decide_reply':return growth_studio.decide_comment_reply(db,data)
                 if action=='preview_ad':return growth_studio.preview_ad_proposal(db,asset_root(),data,TOKEN)
@@ -2999,6 +3007,11 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(200, {'tasks': tasks, 'gemini': bool(API_KEY), 'geminiRemembered': GEMINI_REMEMBERED,
                          'defaultGeminiModel': live_default_gemini_model(prefer_pro=True) if API_KEY else '',
                          'models': gemini_model_options(),
+                         'liveTiers': {
+                             'strong': resolve_live_gemini_tier('strong'),
+                             'standard': resolve_live_gemini_tier('standard'),
+                             'cheap': resolve_live_gemini_tier('cheap'),
+                         },
                          'phoneConnected': phone_connected, 'phoneRemoteUrl': PHONE_REMOTE_URL,
                          'pendingPublications': pending_publications,
                          'team_deliveries':teams, 'taskWorks': works,
@@ -3314,7 +3327,7 @@ def reporting_worker(stop=None):
                 (lambda prompt: ask_gemini(resolve_live_gemini_tier('cheap'), prompt, purpose='Meczup Otomatik Yorum Yanıtı'))
                 if API_KEY else None
             )
-            character_engine.proactive_cycle(database, model_call_by_tier=char_tier_fn)
+            character_engine.proactive_cycle(database, model_call_by_tier=char_tier_fn, root=asset_root())
             community_sync.sync_cycle(database, DB.parent, model_call=comment_ai_fn, send_live=True)
         except (sqlite3.Error, ValueError, OSError, RuntimeError) as exc:
             print('Karakter/yorum otomasyon döngüsü ertelendi: ' + type(exc).__name__, file=sys.stderr)
@@ -3388,7 +3401,7 @@ def send_youtube_publication(entry):
         with database() as db:
             language_grant=youtube_languages.publication_grant(db,entry['id'])
             media = db.execute('SELECT size,url,name FROM assets WHERE id=? AND work=?',
-                               (entry['asset'], entry['work'])).fetchone()
+                               (entry['asset'], entry['work'] or '')).fetchone()
         if not media or media['url'] or not media['name'].lower().endswith('.mp4'):
             return 'Yayın hatası', 'Onaylanan MP4 dosyası bulunamadı.'
         if entry['for_children'] not in (0, 1) or entry['synthetic'] not in (0, 1):
@@ -3446,7 +3459,7 @@ def send_publication(entry):
     if entry['asset']:
         with database() as db:
             media = db.execute('SELECT name,size,url FROM assets WHERE id=? AND work=?',
-                               (entry['asset'], entry['work'])).fetchone()
+                               (entry['asset'], entry['work'] or '')).fetchone()
         if not media or media['url']:
             return 'Yayın hatası', 'Onaylanan X dosyası bulunamadı.'
         try:
@@ -3496,7 +3509,7 @@ def start_social_publication(entry):
     token = _social_token_for(mode, account)
     with database() as db:
         media = db.execute('SELECT url, size, name FROM assets WHERE id=? AND work=?',
-                           (entry['asset'], entry['work'])).fetchone()
+                           (entry['asset'], entry['work'] or '')).fetchone()
     if not media:
         raise ValueError('Onaylanan video bulunamadı.')
     if mode == social_posts.INSTAGRAM:

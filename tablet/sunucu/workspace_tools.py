@@ -305,6 +305,13 @@ def chat_context(db, data, root, load_methods=None):
         raise ValueError('En çok üç metin dosyası seç.')
     if assets and not work:
         raise ValueError('Eser dosyası eklemek için önce bir eser seç.')
+    if assets and work and str(data.get('mode') or '').strip().lower() in ('gemini', 'gateway'):
+        import autonomy_policy
+        if not autonomy_policy.work_permission(db, work).get('allow_full_text_ai', True):
+            raise ValueError(
+                'K4/K13 tam metin gizlilik kalkanı aktif: Bu mühürlü eserin metin dosyaları '
+                'dış yapay zekâ modeline eklenemez. Önce Otonomi Kurallarından izin aç veya yerel kip kullan.'
+            )
     text_assets = []
     for asset in dict.fromkeys(assets):
         row = db.execute('SELECT * FROM assets WHERE id=? AND work=?', (asset, work)).fetchone()

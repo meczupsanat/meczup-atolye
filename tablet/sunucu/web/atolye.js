@@ -374,6 +374,10 @@ async function refresh() {
     byId('gemini-option').disabled = !data.gemini;
     byId('gemini-option').textContent = data.gemini ? 'Gemini · canlı görev' : 'Gemini · anahtar bekleniyor';
     byId('model-info').textContent = 'İzinli modeller: ' + Object.values(data.models).join(' / ');
+    if (data.liveTiers && typeof data.liveTiers === 'object') {
+      window.liveModelTiers = data.liveTiers;
+      updateModelTierHint();
+    }
     const works = data.taskWorks || [];
     const workSignature = JSON.stringify(works);
     if (workSignature !== taskWorksSignature) {
@@ -629,9 +633,13 @@ function updateModelTierHint() {
   if (!hint) return;
   const text = ((byId('title')?.value || '') + ' ' + (byId('brief')?.value || '')).trim();
   if (!text) { hint.hidden = true; hint.textContent = ''; return; }
-  let label = 'Orta / Varsayılan · gemini-3.8-flash (normal üretim, metin, plan)';
-  if (STRONG_TIER_RE.test(text)) label = 'Güçlü / Kritik · gemini-3.1-pro-preview (görsel yön, bütçe, yetki veya güvenlik)';
-  else if (text.length <= 280 && CHEAP_TIER_RE.test(text)) label = 'Ucuz / Mekanik · gemini-3.5-flash-lite (özet, liste, biçimlendirme)';
+  const tiers = window.liveModelTiers || {};
+  const mStrong = tiers.strong || 'Gemini Pro';
+  const mStandard = tiers.standard || 'Gemini Flash';
+  const mCheap = tiers.cheap || 'Gemini Flash-Lite';
+  let label = 'Orta / Varsayılan · ' + mStandard + ' (normal üretim, metin, plan)';
+  if (STRONG_TIER_RE.test(text)) label = 'Güçlü / Kritik · ' + mStrong + ' (görsel yön, bütçe, yetki veya güvenlik)';
+  else if (text.length <= 280 && CHEAP_TIER_RE.test(text)) label = 'Ucuz / Mekanik · ' + mCheap + ' (özet, liste, biçimlendirme)';
   hint.textContent = 'Önerilen kademe: ' + label;
   hint.hidden = false;
 }

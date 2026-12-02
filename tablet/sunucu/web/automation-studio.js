@@ -367,6 +367,14 @@ function renderLivingAutomationSection(onReload) {
       );
       if (p.state === 'pending_approval') {
         const sched = studioControl('input', {type: 'datetime-local'});
+        if (p.media_asset_id) {
+          const isMp4 = p.media_kind === 'mp4';
+          const fname = 'meczup-' + String(p.platform || 'kart').toLowerCase() + (isMp4 ? '-reels.mp4' : '-kart.svg');
+          item.append(
+            element('p', isMp4 ? '🎬 Kurgu 9:16 Reels MP4 otomatik hazırlandı.' : '🎨 Kurgu 9:16 Meczup görsel kartı otomatik hazırlandı (elle paylaşım için indir).', 'sub'),
+            studioButton(isMp4 ? 'Reels MP4 indir' : '9:16 Kartı indir', () => downloadWorkAsset(p.media_asset_id, fname))
+          );
+        }
         const row = element('div', '', 'studio-actions-row');
         row.append(
           studioField('Zamanla (isteğe bağlı)', sched),
@@ -480,6 +488,16 @@ async function openTodayCharacterPost(postId) {
     element('strong', post.title),
     element('p', 'Hazırlayan: ' + post.agent + triadNote + sensBadge, 'sub')
   );
+  if (post.media_asset_id) {
+    const isMp4 = post.media_kind === 'mp4';
+    const fname = 'meczup-' + String(post.platform || 'kart').toLowerCase() + (isMp4 ? '-reels.mp4' : '-kart.svg');
+    card.append(
+      element('p', isMp4
+        ? '🎬 Kurgu ajanı 9:16 Reels MP4 videoyu otomatik hazırladı; onaylayınca doğrudan zamanlanabilir.'
+        : '🎨 Kurgu ajanı 9:16 Meczup görsel kartını hazırladı (cihazda FFmpeg olmadığı için elle paylaşım olarak planlanır).', 'sub'),
+      studioButton(isMp4 ? 'Reels MP4 indir' : '9:16 Meczup Kartını indir', () => downloadWorkAsset(post.media_asset_id, fname))
+    );
+  }
   const bodyEdit = studioControl('textarea', {rows: 6, maxLength: 3800, value: post.body || ''});
   const sched = studioControl('input', {type: 'datetime-local'});
   if (post.scheduled_for) {

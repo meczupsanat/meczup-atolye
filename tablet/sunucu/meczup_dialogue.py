@@ -113,10 +113,16 @@ def _request(data):
     return identity
 
 
-def _turns(db):
+def _turns(db, limit=8, max_answer_chars=900):
     turns=[dict(row) for row in db.execute("""SELECT message,answer,created FROM meczup_conversation
-       ORDER BY created DESC,id DESC LIMIT 8""")]
-    return list(reversed(turns))
+       ORDER BY created DESC,id DESC LIMIT ?""",(limit,))]
+    cleaned=[]
+    for row in reversed(turns):
+        ans=str(row.get('answer') or '')
+        if len(ans)>max_answer_chars:
+            ans=ans[:max_answer_chars]+'…'
+        cleaned.append({'message':str(row.get('message') or '')[:600],'answer':ans,'created':row['created']})
+    return cleaned
 
 
 def context(db, data, root=None):
@@ -124,29 +130,38 @@ def context(db, data, root=None):
     shared=_checked_bool(data,'include_shared',False)
     with_plan=_checked_bool(data,'include_plan_status',False)
     plan_data=approved_plan_snapshot(db,data) if with_plan else None
-    history=_turns(db)
+    import work_context
+    folded_msg=work_context.folded(message)
+    short_greeting=len(message.strip())<=40 and not with_plan
+    works_all=db.execute('SELECT * FROM works ORDER BY created DESC,id DESC LIMIT 20').fetchall() if shared else []
+    mentions_work=any(work_context.folded(r['title']) in folded_msg for r in works_all if r['title'])
+    lean=short_greeting and not mentions_work
+    history=_turns(db, limit=4 if lean else 6, max_answer_chars=600 if lean else 900)
     shared_data=None
     if shared:
-        # Bounded, current, already-local information. Never read original media.
+        # Bounded, token-efficient local summary. Never read original media.
+        work_limit=10 if lean else 20
+        mem_limit=5 if lean else 12
+        mem_chars=240 if lean else 420
+        item_limit=5 if lean else 10
         works=[{'id':r['id'],'eser':r['title'][:110],'tür':r['kind'],
                 'odalar':json.loads(r['rooms'])}
-              for r in db.execute('SELECT * FROM works ORDER BY created DESC,id DESC LIMIT 40')]
+              for r in works_all[:work_limit]]
         # Room and agent raw notes stay in their scoped conversations/files.
         # Meczup's cross-work summary contains only shared decisions/methods.
-        import work_context
-        notes=[{'id':r['id'],'eser':r['work'],'tür':r['kind'],'not':r['note'][:1200]}
-               for r in work_context.memories(db,message,shared=True,limit=18)]
+        notes=[{'id':r['id'],'eser':r['work'],'tür':r['kind'],'not':r['note'][:mem_chars]}
+               for r in work_context.memories(db,message,shared=True,limit=mem_limit)]
         jobs=[dict(r) for r in db.execute("""SELECT work,room,agent,title,state FROM company_jobs
-           ORDER BY created DESC,id DESC LIMIT 12""")]
+           ORDER BY created DESC,id DESC LIMIT ?""",(item_limit,))]
         tasks=[dict(r) for r in db.execute("""SELECT work,title,state FROM tasks
-           ORDER BY created DESC,id DESC LIMIT 12""")]
+           ORDER BY created DESC,id DESC LIMIT ?""",(item_limit,))]
         import guide_workspace
         shared_data={'eserler':works,'güncel_kararlar':notes,
                      'uzman_işleri':jobs,'meczup_görevleri':tasks,
                      'kullanıcı_onaylı_ilkeler':guide_workspace.profile_context(db)}
         import episode_status
         shared_data['bolum_durumlari']=[episode_status.summary(db,row['id'],root) for row in works
-            if work_context.folded(row['eser']) in work_context.folded(message)][:3]
+            if work_context.folded(row['eser']) in folded_msg][:3]
     prompt=(
       "Sen Meczup Atölye'nin mevcut Meczup koordinatörüsün. Kullanıcıyla Türkçe, "
       "doğal, açık, sürekliliği olan bir SOHBET yürüt. Selamı talimat, proje veya "
@@ -166,7 +181,7 @@ def context(db, data, root=None):
                    **({'izinli_ortak_çalışma_bağlamı':shared_data} if shared_data is not None else {}),
                    **({'kullanıcının_seçtiği_onaylı_planın_güncel_kayıtları':plan_data}
                       if plan_data is not None else {}),
-                   'yeni_mesaj':message},ensure_ascii=False,indent=1)
+                   'yeni_mesaj':message},ensure_ascii=False,separators=(',',':'))
     )
     return {'message':message,'shared':shared,'with_plan':with_plan,
             'history':history,'prompt':prompt,

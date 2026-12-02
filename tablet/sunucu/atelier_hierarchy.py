@@ -644,7 +644,10 @@ def _specialist_prompt(db, work, stage, goal_text, stage_index, total_stages, re
     assets = [dict(r) for r in db.execute(
         'SELECT name,size,created FROM assets WHERE work=? AND url IS NULL ORDER BY created DESC LIMIT 20', (work,)
     )]
-    source_excerpts = extract_pool_source_excerpts(db, root, work)
+    import autonomy_policy
+    work_perm = autonomy_policy.work_permission(db, work)
+    full_text_allowed = bool(work_perm.get('allow_full_text_ai', True))
+    source_excerpts = extract_pool_source_excerpts(db, root, work) if full_text_allowed else []
     trend_signals = extract_inspiration_and_trends(db, work)
     lessons = []
     if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='work_lessons'").fetchone():
@@ -670,6 +673,11 @@ def _specialist_prompt(db, work, stage, goal_text, stage_index, total_stages, re
         'esin_atlasi_trend_ve_firsat_sinyalleri': trend_signals,
         'onceki_ogrenilen_dersler': lessons,
     }
+    if not full_text_allowed:
+        envelope['tam_metin_gizlilik_kalkani'] = (
+            'K4/K13 tam metin koruması aktif: Bu mühürlü eserin tam şiir/DOCX/metin içeriği '
+            'dış yapay zekâ modeline gönderilmez; yalnız başlık ve özet meta verisiyle çalış.'
+        )
     if revision_note:
         envelope['kullanici_duzeltme_talimati'] = revision_note
     return (
@@ -1017,32 +1025,38 @@ def auto_supervise_stage(db, root, run_row, position, job_row, delivery_version,
                f"{agent} çıktıyı {r_label} yönetimine teslim etti (v{delivery_version}).")
 
     review_note = f"Oda ve Meczup denetimi tamamlandı ({dna_check['dna_id']})."
-    if dna_check['warnings']:
+    has_dna_issues = bool(dna_check['warnings'])
+    if has_dna_issues:
         review_note += ' Uyarılar: ' + ' | '.join(dna_check['warnings'])
 
+    review_verdict = 'DUZELT' if has_dna_issues else 'ONAY'
+    reviewer_name = 'Meczup Denetçisi' if str(agent).strip().casefold() != 'meczup denetçisi' else 'Bağımsız Sanat Denetçisi'
     try:
         orchestra_ops.record_structured_review(db, {
             'work': work_id,
             'job': job_row['id'],
-            'producer_room': room,
-            'producer_agent': agent,
-            'reviewer': 'Meczup Denetçisi',
-            'environment': 'E1',
+            'version': int(delivery_version),
+            'producer': agent,
+            'reviewer': reviewer_name,
+            'environment': 'E2' if is_final else 'E1',
             'risk': 'R2' if is_final else 'R1',
-            'round': 1,
-            'karar': 'ONAY',
-            'engeller': [],
-            'oneriler': dna_check['warnings'][:3],
-            'kanit': f"asset:{report_asset_id[:12]}:v{delivery_version}",
-            'dort_komsu': {
-                'onceki_baglam': True,
-                'kaynak_butunlugu': True,
-                'yaratici_kurallar': dna_check['passed'],
-                'sonraki_oda_uyumu': True,
+            'karar': review_verdict,
+            'engeller': dna_check['warnings'][:5] if has_dna_issues else [],
+            'cilalar': [] if has_dna_issues else [f"Kanıt: asset:{report_asset_id[:12]}:v{delivery_version}"],
+            'gercekHatalari': [],
+            'neighbors': {
+                'kullananlar': f"{r_label} / {agent} teslimi",
+                'ikizler': f"DNA: {dna_check['dna_id']}",
+                'karsi_parca': f"asset:{report_asset_id[:12]}:v{delivery_version}",
+                'sessiz_hata': '; '.join(dna_check['warnings'][:2]) if has_dna_issues else 'Temiz',
+                'bakiye': 'Son sahip onayı' if is_final else 'Sonraki odaya devir',
             },
         })
-    except Exception:
+    except ValueError:
         pass
+    if has_dna_issues:
+        _log_event(db, run_id, work_id, reviewer_name, r_label, 'room_to_meczup', 'dna_review_blocker',
+                   f"Bağımsız denetim (DUZELT): {' | '.join(dna_check['warnings'][:3])}")
 
     # Real tool bridges: wire Kurgu -> Cinecode 2.5D spec and Music -> Suno MCP brief automatically
     tool_bridge_notes = []
@@ -1283,7 +1297,7 @@ def escalate_to_meczup(database, root, data, *, api_key='', default_gemini_model
             'model': new_stage.get('model') or '', 'state': 'running'}
 
 
-def decide_owner_package(database, root, data, *, api_key='', default_gemini_model='', model_resolver=None, wake_event=None):
+def decide_owner_package(database, root, data, *, api_key='', default_gemini_model='', model_resolver=None, advisor_call=None, wake_event=None):
     """Owner approves the unified Meczup package (with optional K4 single publish+schedule!)
     OR sends a 1-sentence revision down the hierarchy."""
     raw_run = data.get('run') or data.get('run_id') or data.get('chain') or ''
@@ -1353,24 +1367,32 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
                 media_row = db.execute(
                     "SELECT id,name FROM assets WHERE work=? AND url IS NULL ORDER BY created DESC LIMIT 12", (work_id,)
                 ).fetchall()
-                video_asset = next((r['id'] for r in media_row if str(r['name']).lower().endswith(('.mp4', '.webm'))), None)
+                mp4_asset = next((r['id'] for r in media_row if str(r['name']).lower().endswith('.mp4')), None)
+                video_asset = mp4_asset or next((r['id'] for r in media_row if str(r['name']).lower().endswith('.webm')), None)
                 now_iso = studio.stamp()
                 for p in plats:
                     prov = social_accounts.PROVIDER_BY_PLATFORM.get(p, '')
                     acc = social_accounts.resolve_account_for_room(db, prov, '') if prov else None
                     pub_id = studio.identifier()
-                    mode = (
-                        social_accounts.OAUTH_PROVIDERS[prov]['mode']
-                        if (prov and acc) else 'manual'
-                    )
+                    if p == 'X' and acc:
+                        mode = 'live'
+                    elif p in ('YouTube', 'Instagram', 'TikTok') and prov and acc and mp4_asset:
+                        mode = social_accounts.OAUTH_PROVIDERS[prov]['mode']
+                    else:
+                        mode = 'manual'
                     db.execute(
                         '''INSERT INTO publication(id,platform,account,title,body,work,asset,due,status,
                            created,approved,series,result,mode)
                            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
                         (pub_id, p, (acc['account_id'] if acc else f'Meczup ({p})'),
-                         w_row['title'][:110], pub_body, work_id, video_asset, pub_at,
+                         w_row['title'][:110], pub_body, work_id, mp4_asset or video_asset, pub_at,
                          'Planlandı', now_iso, now_iso, None, None, mode),
                     )
+                    if mode == 'youtube_private':
+                        db.execute(
+                            'INSERT OR IGNORE INTO publication_youtube(publication,for_children,synthetic) VALUES(?,0,1)',
+                            (pub_id,),
+                        )
                     scheduled_pubs.append({'id': pub_id, 'platform': p, 'due': pub_at, 'mode': mode})
 
             goal_info = goals.get(db, run['goal'])
@@ -1419,12 +1441,43 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
             if explicit_model.lower() in ('auto', 'otomatik'):
                 explicit_model = ''
 
+            # Rues bounded Advisor bridge: consult only after 2 unresolved revision rounds (max 2/job, 6/session, <=120 words)
+            advisor_result = None
+            effective_note = note
+            if new_round >= 3 and all_steps:
+                t_step = all_steps[restart_pos]
+                t_job = t_step.get('job') or ''
+                if t_job:
+                    t_meta = stages[restart_pos] if restart_pos < len(stages) else {}
+                    exec_tier = str(t_meta.get('model_tier') or 'standard')
+                    if exec_tier not in ('cheap', 'standard', 'strong'):
+                        exec_tier = 'standard'
+                    t_room_label = room_files.ROOM_NAMES.get(t_step['room'], t_step['room'])
+                    advisor_result = orchestra_ops.consult_advisor_if_needed(
+                        db,
+                        work=work_id,
+                        job_id=t_job,
+                        session_id=run_id,
+                        trigger='unresolved_after_2_reviews',
+                        executing_tier=exec_tier,
+                        decision_summary=f"{t_step['title']} ({new_round}. düzeltme turu): {note[:140]}",
+                        option_a=f"{t_room_label} çıktısını son kullanıcı notuna odaklayıp sadeleştirerek yeniden üret",
+                        option_b=f"{t_room_label} yaklaşımını değiştirip Meczup koordinasyonunda yeni taslak kur",
+                        facts=f"Tur={new_round}, hedef={contract.get('goal', '')[:110]}, önceki_not={(chain['last_feedback'] or '-')[:80]}",
+                        model_call=advisor_call,
+                        live_advisor_model=default_gemini_model or '',
+                    )
+                    if advisor_result.get('consulted'):
+                        effective_note = f"{note}\n[Danışman yönlendirmesi ({advisor_result['advisor_model']}): {advisor_result['answer']}]"
+                        _log_event(db, run_id, work_id, 'Danışman', 'Meczup', 'room_to_meczup', 'advisor_consult',
+                                   f"Tur {new_round} danışman önerisi ({advisor_result['job_queries_used']}/{advisor_result['job_queries_max']}): {advisor_result['answer'][:280]}")
+
             for pos in range(restart_pos, len(all_steps)):
                 st_row = all_steps[pos]
                 st_meta = stages[pos] if pos < len(stages) else {'room': st_row['room'], 'agent': st_row['agent'], 'title': st_row['title'], 'focus': contract.get('goal', '')}
                 picked = _resolve_stage_model(
                     model_resolver, st_meta['room'], st_meta['agent'],
-                    f"{st_meta.get('focus') or contract.get('goal', '')}\n{note}",
+                    f"{st_meta.get('focus') or contract.get('goal', '')}\n{effective_note}",
                     explicit_model=explicit_model, default_gemini_model=default_gemini_model,
                     route=contract.get('route', 'meczup'),
                 )
@@ -1438,7 +1491,7 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
                     j_cur = db.execute('SELECT state,room,agent FROM company_jobs WHERE id=?', (st_row['job'],)).fetchone()
                     if j_cur:
                         db.execute("UPDATE company_jobs SET state='Düzeltme istendi' WHERE id=?", (st_row['job'],))
-                        job_chain.revise_dispatch(db, st_row['job'], room=j_cur['room'], agent=j_cur['agent'], note=note)
+                        job_chain.revise_dispatch(db, st_row['job'], room=j_cur['room'], agent=j_cur['agent'], note=effective_note)
                         learning_loop.record(
                             db, work=work_id, room=j_cur['room'], agent=j_cur['agent'],
                             subject=f"{st_row['job']}:rev{new_round}", kind='human_feedback',
@@ -1455,11 +1508,11 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
                 for op in ops:
                     op_args = json.loads(op['args'])
                     op_args['_creative_preferences'] = pref
-                    op_args['revision_note'] = note
+                    op_args['revision_note'] = effective_note
                     op_args['_stage_meta'] = st_meta
                     op_args.pop('effective_prompt', None)
                     if op['tool'] == 'model_draft' or use_stage_gemini:
-                        prompt = _specialist_prompt(db, work_id, st_meta, contract.get('goal', ''), pos, len(all_steps), revision_note=note, root=root)
+                        prompt = _specialist_prompt(db, work_id, st_meta, contract.get('goal', ''), pos, len(all_steps), revision_note=effective_note, root=root)
                         if use_stage_gemini:
                             maximum = model_usage.estimate(
                                 stage_model,
@@ -1501,7 +1554,8 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
 
     if wake_event is not None:
         wake_event.set()
-    return {'id': run_id, 'run': run_id, 'run_id': run_id, 'state': 'running', 'revision_round': new_round, 'restarted_from': restart_pos}
+    return {'id': run_id, 'run': run_id, 'run_id': run_id, 'state': 'running', 'revision_round': new_round,
+            'restarted_from': restart_pos, **({'advisor': advisor_result} if advisor_result else {})}
 
 
 def list_chains(db, work='', root=None):
