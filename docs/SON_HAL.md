@@ -1,0 +1,42 @@
+# Meczup Atölye — Son hal tanımı (tek kurulum hedefi)
+
+**Tarih:** 3 Aralık 2026 · **Durum:** Kullanıcıyla kararlaştırıldı, uygulanacak · **Temel:** `feature/GEL-025-yasayan-otomasyon-085` (`0.85-test.1`)
+
+> Bu belge "geliştirmeler ne zaman biter?" sorusunun cevabıdır. Aşağıdaki liste kapanınca **tek imzalı kurulum + tek toplu kabul oturumu** yapılır, çıkan sorunlar düzeltilir, sonra `main`e birleştirilir. Ara APK, ara kurulum yok (K16). Listeye yeni madde ancak kullanıcı kararıyla eklenir; diğer fikirler "Sonraki tur" bölümüne yazılır.
+
+## 0. Gerçek durum (3 Aralık 2026)
+- **Cihazda kurulu:** `0.83` (tam test numarası cihazda doğrulanacak; kayıtlar "imzalanmadı" diyordu, kullanıcı kurulu olduğunu bildirdi).
+- **`main`:** `0.64` — kullanıcının bilinçli tercihi: geliştirmeler bitince birleştirilecek.
+- **En güncel kod:** `0.85-test.1`, 655 Python testinden 654'ü bu oturumda geçti (kalan 1 test yalnız `tzdata` paketi olmayan ortamda düşüyor; uygulama paketi `tzdata` taşıyor).
+- **0.83 → 0.85 veri yapısı:** `0.83-test.4` ile oluşturulan veritabanı `0.85` ile yükseltildi; 210 tablonun tamamı ve tüm sütunlar yeni kurulumla aynı. Gerçek veriyle deneme kurulum öncesi yedekle yapılacak.
+- **Atölye'de henüz gerçek üretim yapılmadı;** denemeler yapıldı.
+
+## 1. İlke: Her şey otomatik, gerekçeli olan manuel
+Bir iş ancak şu durumlarda kullanıcıya kalır: para harcar, geri alınamaz, kamuya açık risk taşır, sanatsal/hukuki karar gerektirir ya da teknik olarak otomatik yapılamaz. Diğer her şey Atölye tarafından yürütülür. Manuel kalan her adımın gerekçesi arayüzde tek satırla görünür.
+
+## 2. Zaten kodda olan, kabulde doğrulanacak
+K1–K17 kararlarının tamamı (`docs/gelistirmeler/GEL-025-yasayan-otomasyon-085.md`): Ben ↔ Meczup ↔ Oda ↔ Ajan hiyerarşisi, K4 üç katman, K13 mühürlü kitap kalkanı, K14 ev dışından telefon, K17 kalıcı bağlantılar, Tasarı/Kurgu radarı (20 dk) ve diğer odalarda 1/3/5 saat periyodik tarama, özel günler ve gündem, çoklu sosyal hesap, 2.5D video stüdyosu (tablette WebM), Rues orkestrası (3 kademe model, bağımsız JSON denetçi, ≤120 kelimelik sınırlı Danışman, %99 fren).
+
+## 3. Eklenecek / düzeltilecek (son hal maddeleri)
+
+| # | Madde | Karar |
+| --- | --- | --- |
+| S1 | **Güven sistemi** | Birim: içerik türü × platform (ör. "X · gündem yorumu", "tüm platformlar · özel gün"). Belli sayıda düzeltmesiz onaydan sonra Atölye "güvenmek ister misin?" diye önerir; kullanıcı açar, istediği an geri çeker. Olumsuz tepki alan türde onay **kendiliğinden geri gelir**. |
+| S2 | **Her zaman onay listesi** | Güven verilse bile: para harcayan her iş (reklam, ücretli üretim, bütçe aşımı), ana eser yayını, mühürlü kitap, gerçek kişiyi adıyla anan/eleştiren paylaşım, başka eser/telifli malzeme, acı gündem (afet, ölüm, anma), doğrudan siyasi/dinî tavır, mesaj/e-posta/sponsor yazışması, hesap ayarı/silme, takipçiye söz veya fiyat. |
+| S3 | **Model düzeni** | Ana araç Gemini. Meczup = Pro; odalar/ajanlar = Flash/Flash-Lite. Pro yalnız kullanıcı seçimi ya da Meczup izniyle. Claude, OpenAI, yerel Ollama seçilebilir alternatif. |
+| S4 | **Bütçe** | Google AI Pro'nun aylık 10 $ Cloud kredisi esas. Aylık tavan 10 $, %80'de uyarı; aşım yalnız tek seferlik kullanıcı onayıyla. `gemini-3.1-pro-preview` ücretsiz katmanda yok; faturalı (krediyle) proje ayarı kabul listesinde. |
+| S5 | **Hafıza (4 katman)** | Kararlar (yalnız onayla; eskisi silinmez, "geçersiz" işaretlenir) · Dersler (düzeltmeler → ders → beceri önerisi) · Eser hafızası · Gündem (süreli). Her iş başlamadan ilgili karar/ders **yerel FTS aramasıyla, 0 token** çağrılır; çelişkide iş başlamadan uyarı. Haftalık hafıza özeti Flash-Lite ile. 21 Kasım incelemesindeki F-02 (çoklu bağlam yolu) ve F-03 (eski kararı bulamama) bu maddede kapatılır. |
+| S6 | **Başlangıç hafızası** | Başka sohbetlerde verilen Eşik/kanal kararları (kredi bloğu, TR+EN altyazı, yapay zekâ beyanı, 14 bölüm bitmeden yayın yok, karakter görünüşü, ses hedefi, kapanış kartı biçimi) kullanıcı onayıyla ilk açılışta onaylı karar olarak yüklenir. Kitap taslakları ve notlar **yalnız cihazdaki Atölye'ye** alınır, GitHub'a girmez. |
+| S7 | **Yedek** | Hedef seçilebilir: Google Drive / bilgisayar / tablet içi. Varsayılan: her gece şifreli, son 14 gün + her ayın ilk yedeği; değişmeyen medya bir kez yüklenir; yalnız Wi-Fi ve şarjdayken. Tablet içi seçenek cihaz kaybına karşı korumadığı için uyarıyla gösterilir. Parola ayrıca saklanmalı. |
+| S8 | **MP4** | Önce tablette MP4 kaydı cihazda sınanır (kod zaten MP4 deniyor, olmazsa WebM). Olmazsa bilgisayar **MP4 istasyonu** olur: tablet işi uzak bağlantıyla (Tailscale) gönderir, bilgisayar açıkken işler, kapalıyken iş kuyrukta bekler. Mac ve Windows. Flow klipleri Atölye'ye verilebilir. |
+| S9 | **Telefon** | Onay, talimat ve yalnız Meczup ile sohbet. |
+| S10 | **Finans** | Günlük özet rapor; sohbetle strateji, gündem bazlı yorum, sebep-sonuç anlatımı, temel ve teknik analiz, öngörü ve öneri. **Al-sat yok.** Her öngörü ve öneri tarihli kaydedilir, gerçekleşenle karşılaştırılır; isabet karnesi zaman içinde "otomatik al-sat için yeterli mi?" kararının kanıtı olur. Ücretsiz veri kaynakları. |
+| S11 | **Dublaj** | Proje başına seçilebilir ayar. Varsayılan: İz ve Gölge açık; Eşik ve Ses ve Yankı kapalı. |
+| S12 | **Tasarım** | Mevcut tasarım kullanıcıya göre ~%85 iyi; MatePad 1280×800 üzerinde tek tek ekran incelemesiyle son hale getirilir. Gereksiz düğme/adım kalmaz (S-İlke 1). |
+| S13 | **Güvenli kurulum** | 0.83'ten son hale veri geçişi CI'da gerçek veri benzeri örnekle test edilir; kurulum öncesi şifreli yedek zorunlu. |
+
+## 4. Sonraki tur (son halin dışında)
+Otomatik al-sat (TradingView/borsa bağlantısı — S10 karnesi yeterli görülünce), ajanlara ayrı sosyal hesaplar ve gelir, telif takip ajanı, ticari Atölye.
+
+## 5. Bitiş
+S1–S13 kapanınca: imzasız APK (CI) → kullanıcı yerel `.p12` ile imzalar → yedek → kurulum → tek toplu kabul (K1–K17 + S1–S13) → düzeltmeler → `main` birleştirmesi.
