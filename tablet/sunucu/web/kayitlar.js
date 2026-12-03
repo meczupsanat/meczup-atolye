@@ -1,0 +1,142 @@
+'use strict';
+// S20 hata kaydı (otomatik) + S21 Sonraki tur kutusu.
+// Hata kaydına yazılan metinler, eser içerikleri ve alan değerleri girmez; yalnız düğme/sekme
+// adları (son 15 adım), ekran başlığı, ileti ve yığın gider. Sunucu ayrıca ayıklar.
+
+const atelierSteps = [];
+const atelierErrorSeen = new Map();
+
+function atelierScreenName() {
+  const panel = document.querySelector('#desk-content .studio-panel');
+  if (panel && panel.dataset.panelTitle && document.getElementById('desk-dialog')?.open)
+    return panel.dataset.panelTitle.slice(0, 60);
+  const heading = [...document.querySelectorAll('#desk-content h2, #desk-content h1, main h2')]
+    .find(node => node.offsetParent !== null);
+  return (heading && heading.textContent.trim().slice(0, 60)) || (isPhone ? 'Telefon' : 'Atölye');
+}
+
+document.addEventListener('click', event => {
+  const target = event.target && event.target.closest &&
+    event.target.closest('button, summary, a, [role="tab"], [data-tab]');
+  if (!target) return;
+  const label = (target.getAttribute('aria-label') || target.dataset.tab || target.textContent || '')
+    .replace(/\s+/g, ' ').trim().slice(0, 40);
+  atelierSteps.push(target.tagName.toLowerCase() + ': ' + (label || '—') + ' @ ' + atelierScreenName());
+  if (atelierSteps.length > 15) atelierSteps.shift();
+}, true);
+
+function reportAtelierError(message, stack, source) {
+  try {
+    if (!token) return;
+    const key = String(message).slice(0, 160);
+    const now = Date.now();
+    const recent = [...atelierErrorSeen.values()].filter(t => now - t < 60000).length;
+    if (recent >= 8 || now - (atelierErrorSeen.get(key) || 0) < 30000) return;
+    atelierErrorSeen.set(key, now);
+    const headers = {Authorization: 'Bearer ' + token, 'Content-Type': 'application/json'};
+    if (isPhone) headers['X-Meczup-Device'] = 'phone';
+    fetch('/api/hata-kaydi', {method: 'POST', headers, body: JSON.stringify({
+      message: String(message || '').slice(0, 400), stack: String(stack || '').slice(0, 4000),
+      source: String(source || '').slice(0, 200), screen: atelierScreenName(), steps: atelierSteps.slice(-15)
+    })}).catch(() => {});
+  } catch {}
+}
+
+window.addEventListener('error', event => {
+  if (!event.error && !event.message) return;
+  reportAtelierError(event.message || String(event.error), event.error && event.error.stack,
+    (event.filename || '').split('/').pop() + ':' + (event.lineno || 0));
+});
+window.addEventListener('unhandledrejection', event => {
+  const reason = event.reason || {};
+  // Kullanıcıya gösterilen doğrulama iletileri (4xx) hata değildir.
+  if (reason.status && reason.status < 500) return;
+  reportAtelierError(reason.message || String(reason), reason.stack, 'promise');
+});
+
+// ------------------------------------------------------------------ S21
+
+function renderNextRoundSection() {
+  const wrap = companyDetails('Sonraki tur · özellik önerileri');
+  const host = element('div', '', 'studio-list');
+  wrap.append(host);
+  const load = async () => {
+    const data = await api('/api/sonraki-tur');
+    if (!wrap.isConnected) return;
+    const fresh = data.counts.new || 0;
+    wrap.querySelector('summary').textContent = 'Sonraki tur · özellik önerileri' + (fresh ? ' · ' + fresh + ' yeni' : '');
+    host.replaceChildren(element('p', data.note, 'sub'));
+    const list = element('ul', '', 'next-round-list');
+    for (const item of data.items.filter(i => i.state !== 'dismissed')) {
+      const row = element('li', '', 'studio-record');
+      const origin = [item.source, item.room, item.agent, item.work_title].filter(Boolean).join(' · ');
+      row.append(element('p', item.text),
+        element('p', item.state_label + ' · ' + origin + (item.seen > 1 ? ' · ' + item.seen + ' kez' : ''), 'sub'));
+      const actions = element('div', '', 'studio-actions');
+      const decide = (action, note) => studioButton(note, async () => {
+        await api('/api/sonraki-tur', {action, id: item.id});
+        await load();
+      });
+      if (item.state === 'new') actions.append(decide('keep', 'Sonraki tura sakla'));
+      if (item.state !== 'promoted') actions.append(decide('promote', 'Son hal için öner'));
+      actions.append(decide('dismiss', 'Kapat'));
+      if (item.state !== 'new') actions.append(decide('undo', 'Geri al'));
+      row.append(actions);
+      list.append(row);
+    }
+    if (!list.children.length) list.append(element('li', 'Kutuda öneri yok.', 'sub'));
+    const own = studioControl('input', {maxLength: 400, placeholder: 'Kendi fikrin (sonraki tur)'});
+    const add = studioForm('Kutuya ekle', async () => {
+      await api('/api/sonraki-tur', {action: 'add', text: own.value});
+      own.value = '';
+      await load();
+    });
+    add.form.append(studioField('Yeni fikir', own), add.action);
+    const copy = studioButton('Listeyi metin olarak kopyala', async () => {
+      const {markdown} = await api('/api/sonraki-tur?format=md');
+      try { await navigator.clipboard.writeText(markdown); notify('Liste panoya kopyalandı.'); }
+      catch { host.append(element('pre', markdown)); }
+    });
+    host.append(list, add.form, copy);
+  };
+  wrap.addEventListener('toggle', () => { if (wrap.open) load().catch(err => host.replaceChildren(element('p', err.message, 'studio-error'))); });
+  load().catch(() => {});
+  return wrap;
+}
+
+// ------------------------------------------------------------------ S20
+
+function renderErrorLogSection() {
+  const wrap = companyDetails('Hata kaydı');
+  const host = element('div', '', 'studio-list');
+  wrap.append(host);
+  const load = async () => {
+    const data = await api('/api/hata-kaydi');
+    if (!wrap.isConnected) return;
+    wrap.querySelector('summary').textContent = 'Hata kaydı' + (data.open ? ' · ' + data.open + ' yeni' : '');
+    host.replaceChildren(element('p', data.note, 'sub'));
+    if (!data.items.length) host.append(element('p', 'Kayıtlı hata yok.', 'sub'));
+    for (const item of data.items) {
+      const card = element('article', '', 'studio-record');
+      card.append(element('strong', item.message),
+        element('p', item.origin_label + ' · ' + (item.screen || '—') + ' · ' + item.version + ' · ' +
+          item.count + ' kez · son ' + studioDate(item.last_seen) + ' · ' + item.state_label, 'sub'));
+      const actions = element('div', '', 'studio-actions');
+      actions.append(studioButton('Hata taslağı', async () => {
+        const draft = await api('/api/hata-kaydi-karar', {action: 'draft', id: item.id});
+        const text = '# ' + draft.title + '\n\n' + draft.body;
+        try { await navigator.clipboard.writeText(text); notify('GitHub hata taslağı panoya kopyalandı.'); }
+        catch { card.append(element('pre', text)); }
+        await load();
+      }), studioButton(item.state === 'ignored' ? 'Yeniden aç' : 'Yoksay', async () => {
+        await api('/api/hata-kaydi-karar', {action: item.state === 'ignored' ? 'reopen' : 'ignore', id: item.id});
+        await load();
+      }));
+      card.append(actions);
+      host.append(card);
+    }
+  };
+  wrap.addEventListener('toggle', () => { if (wrap.open) load().catch(err => host.replaceChildren(element('p', err.message, 'studio-error'))); });
+  load().catch(() => {});
+  return wrap;
+}

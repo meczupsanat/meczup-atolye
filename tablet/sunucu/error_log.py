@@ -1,0 +1,177 @@
+"""S20 — Çökme ve hata kaydı (otomatik, özel içerik ayıklanmış).
+
+Kaydedilenler: köken (sunucu / ekran / telefon), sürüm, ekran adı, hata iletisi,
+yığın (yalnız dosya:satır ve işlev adı) ve son ~15 arayüz adımı (düğme/sekme adları).
+Kaydedilmeyenler: yazılan metinler, eser içerikleri, anahtarlar, e-posta, bağlantı
+parametreleri, tırnak içindeki her şey (eser/kişi adı olabilir), uzun sayılar.
+
+Aynı hata yeni satır açmaz; sayaç ve son görülme güncellenir. Kayıt en çok 300 satır
+tutar. "Hata taslağı" GitHub için sürüm/ekran/adım/yığın içeren bir metin üretir;
+gönderim sahibin elindedir (S16 kabul sihirbazı aynı taslağı kullanır). Yoksaymak ve
+yeniden açmak tek dokunuştur.
+"""
+import hashlib
+import json
+import re
+import traceback
+
+import build_info
+import workspace_tools as studio
+
+MAX_ROWS = 300
+ORIGINS = {'server': 'Sunucu', 'web': 'Ekran', 'phone': 'Telefon', 'worker': 'Arka plan işi'}
+STATE_LABELS = {'new': 'Yeni', 'drafted': 'Taslak hazır', 'ignored': 'Yoksayıldı'}
+
+_REDACTIONS = (
+    (re.compile(r'AIza[0-9A-Za-z_\-]{10,}'), '[anahtar]'),
+    (re.compile(r'(?i)bearer\s+[0-9A-Za-z._\-]+'), 'Bearer [anahtar]'),
+    (re.compile(r'[\w.+-]+@[\w-]+\.[\w.-]+'), '[e-posta]'),
+    (re.compile(r'(https?://[^\s?#"\']+)\?[^\s"\']*'), r'\1?[parametre]'),
+    (re.compile(r'"[^"\n]{1,200}"|“[^”\n]{1,200}”|«[^»\n]{1,200}»'), '"…"'),
+    (re.compile(r"(?<![\w])'[^'\n]{1,200}'(?![\w])"), "'…'"),
+    (re.compile(r'\b[0-9a-fA-F]{24,}\b|\b[0-9A-Za-z+/=_\-]{40,}\b'), '[kimlik]'),
+    (re.compile(r'\d{6,}'), '[sayı]'),
+)
+
+
+def scrub(text, limit=600):
+    value = str(text or '')
+    for pattern, repl in _REDACTIONS:
+        value = pattern.sub(repl, value)
+    return value.replace('\x00', '')[:limit]
+
+
+def initialize(db):
+    db.executescript('''
+      CREATE TABLE IF NOT EXISTS app_errors(
+        id TEXT PRIMARY KEY,
+        fingerprint TEXT NOT NULL UNIQUE,
+        origin TEXT NOT NULL,
+        screen TEXT NOT NULL DEFAULT '',
+        version TEXT NOT NULL,
+        message TEXT NOT NULL,
+        location TEXT NOT NULL DEFAULT '',
+        stack TEXT NOT NULL DEFAULT '',
+        steps TEXT NOT NULL DEFAULT '[]',
+        count INTEGER NOT NULL DEFAULT 1,
+        first_seen TEXT NOT NULL,
+        last_seen TEXT NOT NULL,
+        state TEXT NOT NULL DEFAULT 'new',
+        decided TEXT NOT NULL DEFAULT ''
+      );
+      CREATE INDEX IF NOT EXISTS app_errors_seen ON app_errors(last_seen);
+    ''')
+
+
+def _ready(db):
+    return bool(db.execute("SELECT 1 FROM sqlite_master WHERE name='app_errors'").fetchone())
+
+
+def _clean_steps(steps):
+    if not isinstance(steps, list):
+        return []
+    return [scrub(s, 80) for s in steps[-15:] if isinstance(s, str) and s.strip()]
+
+
+def _clean_stack(stack):
+    lines = [scrub(ln.strip(), 200) for ln in str(stack or '').splitlines() if ln.strip()]
+    return '\n'.join(lines[:25])
+
+
+def record(db, *, origin, message, stack='', screen='', steps=None, location='', version=''):
+    """Hata kaydeder; aynı hata için sayaç artar. Kayıt hiçbir zaman çağıranı düşürmez."""
+    try:
+        if not _ready(db):
+            return None
+        origin = origin if origin in ORIGINS else 'web'
+        message = scrub(message, 400) or 'Bilinmeyen hata'
+        stack = _clean_stack(stack)
+        location = scrub(location, 200)
+        first_frame = next((ln for ln in stack.splitlines() if ln), location)
+        normalized = re.sub(r'\d+', '#', message)
+        fp = hashlib.sha256('|'.join((origin, normalized, first_frame)).encode()).hexdigest()[:32]
+        now = studio.stamp()
+        version = scrub(version, 40) or build_info.VERSION
+        steps_json = json.dumps(_clean_steps(steps), ensure_ascii=False)
+        row = db.execute('SELECT id, state FROM app_errors WHERE fingerprint=?', (fp,)).fetchone()
+        if row:
+            # Yoksayılmış hata yeniden görülürse sessiz kalır; taslağı hazır olan güncellenir.
+            db.execute('UPDATE app_errors SET count=count+1, last_seen=?, version=?, screen=?, steps=? WHERE id=?',
+                       (now, version, scrub(screen, 120), steps_json, row['id']))
+            return row['id']
+        identity = studio.identifier()
+        db.execute('INSERT INTO app_errors(id,fingerprint,origin,screen,version,message,location,stack,steps,'
+                   'count,first_seen,last_seen,state) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                   (identity, fp, origin, scrub(screen, 120), version, message, location, stack, steps_json,
+                    1, now, now, 'new'))
+        extra = db.execute('SELECT COUNT(*) FROM app_errors').fetchone()[0] - MAX_ROWS
+        if extra > 0:
+            db.execute('DELETE FROM app_errors WHERE id IN (SELECT id FROM app_errors ORDER BY last_seen LIMIT ?)',
+                       (extra,))
+        return identity
+    except Exception:
+        return None
+
+
+def record_exception(db, exc, *, origin='server', screen='', location=''):
+    frames = traceback.extract_tb(exc.__traceback__) if exc.__traceback__ else []
+    stack = '\n'.join(f'{f.filename.rsplit("/", 1)[-1]}:{f.lineno} {f.name}' for f in frames[-12:])
+    return record(db, origin=origin, message=f'{type(exc).__name__}: {exc}', stack=stack,
+                  screen=screen, location=location)
+
+
+def record_client(db, data, *, phone=False):
+    return record(db, origin='phone' if phone else 'web',
+                  message=data.get('message', ''), stack=data.get('stack', ''),
+                  screen=data.get('screen', ''), steps=data.get('steps'),
+                  location=data.get('source', ''), version=data.get('version', ''))
+
+
+def listing(db, include_ignored=False):
+    if not _ready(db):
+        return {'items': [], 'open': 0}
+    sql = 'SELECT * FROM app_errors' + ('' if include_ignored else " WHERE state!='ignored'")
+    items = []
+    for r in db.execute(sql + ' ORDER BY last_seen DESC LIMIT 100'):
+        item = dict(r)
+        item['steps'] = json.loads(item['steps'] or '[]')
+        item['origin_label'] = ORIGINS.get(item['origin'], item['origin'])
+        item['state_label'] = STATE_LABELS.get(item['state'], item['state'])
+        items.append(item)
+    open_count = db.execute("SELECT COUNT(*) FROM app_errors WHERE state='new'").fetchone()[0]
+    return {'items': items, 'open': open_count,
+            'note': 'Hatalar kendiliğinden kaydedilir; yazdığın metinler ve eser içerikleri kayda girmez.'}
+
+
+def draft(db, identity):
+    row = db.execute('SELECT * FROM app_errors WHERE id=?', (identity,)).fetchone()
+    if not row:
+        raise ValueError('Hata kaydı bulunamadı.')
+    steps = json.loads(row['steps'] or '[]')
+    title = f"[Hata] {ORIGINS.get(row['origin'], row['origin'])} · {row['message'][:80]}"
+    body = '\n'.join([
+        f"**Sürüm:** {row['version']}  ",
+        f"**Köken:** {ORIGINS.get(row['origin'], row['origin'])}  ",
+        f"**Ekran:** {row['screen'] or '—'}  ",
+        f"**Görülme:** {row['count']} kez · ilk {row['first_seen'][:16]} · son {row['last_seen'][:16]}",
+        '', '**İleti**', '```', row['message'], '```',
+        '', '**Son adımlar**', *(f'{i}. {s}' for i, s in enumerate(steps, 1)), *([] if steps else ['—']),
+        '', '**Yığın**', '```', row['stack'] or row['location'] or '—', '```',
+        '', '_Atölye S20 hata kaydından otomatik taslak; özel içerik ayıklandı. Göndermeden önce gözden geçir._',
+    ])
+    db.execute("UPDATE app_errors SET state='drafted', decided=? WHERE id=?", (studio.stamp(), identity))
+    return {'id': identity, 'title': title, 'body': body}
+
+
+def decide(db, data):
+    identity = studio.field(data, 'id', 32)
+    action = studio.field(data, 'action', 16)
+    if action == 'draft':
+        return draft(db, identity)
+    target = {'ignore': 'ignored', 'reopen': 'new'}.get(action)
+    if not target:
+        raise ValueError('Geçerli bir hata kaydı işlemi seç.')
+    if not db.execute('SELECT 1 FROM app_errors WHERE id=?', (identity,)).fetchone():
+        raise ValueError('Hata kaydı bulunamadı.')
+    db.execute('UPDATE app_errors SET state=?, decided=? WHERE id=?', (target, studio.stamp(), identity))
+    return {'id': identity, 'state': target}

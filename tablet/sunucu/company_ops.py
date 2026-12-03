@@ -335,6 +335,8 @@ def delivery_action(db, data, root):
         db.execute('INSERT INTO company_deliveries VALUES (?,?,?,?,?,?)',
                    (identity, version, note, asset or None, digest, studio.stamp()))
         delivery_lineage.record(db,identity,version,asset,digest)
+        import scope_brake
+        scope_brake.capture(db, note, source='Oda teslimi', work=work, room=job['room'], agent=job['agent'])  # S21
         import agent_specialization
         agent_specialization.bind_delivery(db, identity, version, data)
         state = 'Onay bekliyor'

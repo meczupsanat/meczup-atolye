@@ -1,0 +1,54 @@
+// S21 Sonraki tur kutusu + S20 otomatik hata kaydı (Yönetim'de görünür, tek dokunuşla karar).
+const assert=require('node:assert/strict'),path=require('node:path');
+const {spawn}=require('node:child_process'),readline=require('node:readline');const {chromium}=require('playwright');
+(async()=>{
+ const fixture=spawn('python3',['-u','-c',`
+import json,signal,sys
+sys.path[:0]=['test','sunucu']
+import test_workflow_operations as fixtures
+import atolye,scope_brake
+fx=fixtures.WorkflowOperationsTest('test_concurrent_retries_claim_only_one_execution');fx.setUp()
+with atolye.database() as db:
+ scope_brake.capture(db,'Sonraki tur önerisi: Telefon ekranına sesli özet eklensin.',source='Meczup')
+signal.signal(signal.SIGTERM,lambda *_:sys.exit())
+try:
+ print(json.dumps({'url':fx.address,'token':atolye.TOKEN}),flush=True)
+ signal.pause()
+finally:fx.doCleanups()
+`],{cwd:path.resolve(__dirname,'..'),stdio:['ignore','pipe','pipe']});
+ let browser,stderr='';fixture.stderr.on('data',chunk=>stderr+=chunk);
+ try{
+  const info=await new Promise((resolve,reject)=>{readline.createInterface({input:fixture.stdout}).once('line',line=>resolve(JSON.parse(line)));fixture.once('exit',code=>reject(Error(code+' '+stderr)));});
+  browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
+  const page=await browser.newPage({viewport:{width:1280,height:800}});page.setDefaultTimeout(15000);
+  const pageErrors=[];page.on('pageerror',error=>pageErrors.push(error.message));
+  await page.route('**/*',route=>new URL(route.request().url()).origin===info.url?route.continue():route.abort());
+  await page.addInitScript(token=>sessionStorage.setItem('meczup-code',token),info.token);await page.goto(info.url);
+  await page.waitForFunction(()=>document.getElementById('connection').textContent==='Bağlı');
+  // S20: yakalanmamış bir ekran hatası kendiliğinden kaydedilir (yazılan içerik değil, adımlar).
+  await page.locator('#open-settings').click();
+  await page.locator('#desk-settings:not([inert]) #open-management').click();
+  await page.getByText(/^Sonraki tur · özellik önerileri/).waitFor();
+  await page.evaluate(()=>setTimeout(()=>{throw new TypeError('Deneme hatası "Gizli eser adı"');},0));
+  await page.waitForFunction(async()=>(await api('/api/hata-kaydi')).items.length===1);
+  const log=await page.evaluate(()=>api('/api/hata-kaydi'));
+  const item=log.items[0];
+  assert.equal(item.origin,'web');assert.equal(item.screen,'Yönetim');
+  assert.ok(!/Gizli eser adı/.test(item.message),'tırnak içi içerik ayıklanır');
+  assert.ok(item.steps.some(s=>/Yönetim/.test(s)),'son adımlar kaydedilir');
+  assert.equal(pageErrors.length,1);  // yalnız bizim attığımız deneme hatası
+  // S21: kutu Yönetim'de; öneri sahibin kararıyla sonraki tura saklanır ve geri alınır.
+  await page.getByText(/^Sonraki tur · özellik önerileri · 1 yeni/).click();
+  const row=page.locator('.next-round-list li').filter({hasText:'Telefon ekranına sesli özet eklensin.'});
+  await row.getByRole('button',{name:'Sonraki tura sakla'}).click();
+  await row.getByText(/Sonraki turda · Meczup/).waitFor();
+  await row.getByRole('button',{name:'Geri al'}).click();
+  await row.getByText(/Yeni · Meczup/).waitFor();
+  // S20 kartı: taslak tek dokunuşla hazırlanır.
+  await page.locator('summary').filter({hasText:/^Hata kaydı/}).click();
+  await page.getByText(/^Hata kaydı · 1 yeni/).waitFor();
+  await page.getByRole('button',{name:'Hata taslağı'}).click();
+  await page.waitForFunction(async()=>(await api('/api/hata-kaydi')).items[0].state==='drafted');
+  console.log('kayitlar browser ok');
+ }finally{if(browser)await browser.close();fixture.kill('SIGTERM');}
+})().catch(error=>{console.error(error);process.exit(1);});

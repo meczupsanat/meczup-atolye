@@ -3319,6 +3319,9 @@ async function showManagement() {
   if (typeof renderAutonomySettingsSection === 'function') {
     panel.append(renderAutonomySettingsSection(() => showManagement()));
   }
+  // S21 + S20: kapsam freni kutusu ve otomatik hata kaydı
+  if (typeof renderNextRoundSection === 'function') panel.append(renderNextRoundSection());
+  if (typeof renderErrorLogSection === 'function') panel.append(renderErrorLogSection());
 }
 
 function deliveryReviewControls(job, version, refresh) {

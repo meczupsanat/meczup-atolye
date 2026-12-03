@@ -456,6 +456,8 @@ def save_turn(db, context, answers):
             for item in memories]
     db.execute('INSERT INTO conversation VALUES (?,?,?,?,?,?,?,?)',
                (turn, work, room, agent, message, json.dumps(answers), json.dumps(refs), stamp()))
+    import scope_brake
+    scope_brake.capture_answers(db, answers, source='Oda sohbeti', work=work, room=room)  # S21
     import agent_skills
     agent_skills.record_conversation(db, turn, work, room, agent, context[6].get('skills', []))
     import agent_specialization

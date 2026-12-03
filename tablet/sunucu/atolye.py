@@ -27,8 +27,22 @@ class ThreadingHTTPServer(_BaseThreadingHTTPServer):
     request_queue_size = 128
     daemon_threads = True
 
+    def handle_error(self, request, client_address):
+        # S20: yakalanmamış sunucu hatası (bağlantı kopar) hata kaydına düşer.
+        exc = sys.exc_info()[1]
+        try:
+            import error_log
+            if exc is not None and not isinstance(exc, (ConnectionError, TimeoutError)):
+                with database() as db:
+                    error_log.record_exception(db, exc, origin='server')
+        except Exception:
+            pass
+        super().handle_error(request, client_address)
+
 import workspace_tools as studio
 import marketing
+import scope_brake
+import error_log
 import company_ops
 import instruction_snippets
 
@@ -167,6 +181,8 @@ STUDIO_GET.add('/api/muzik-istek')
 STUDIO_GET.add('/api/firsat-kampanya')
 STUDIO_POST.add('/api/meczup-talimat-derle')
 STUDIO_GET.add('/api/ajan-uzmanlasma')
+STUDIO_GET.update(('/api/sonraki-tur','/api/hata-kaydi'))
+STUDIO_POST.update(('/api/sonraki-tur','/api/hata-kaydi-karar'))
 STUDIO_GET.add('/api/ajan-becerileri')
 STUDIO_GET.update(('/api/rehber-durum','/api/esin-atlasi','/api/gelisim-kayitlari','/api/meczup-sohbet','/api/meczup-sohbet-durum','/api/meczup-sohbet-planlar','/api/meczup-planlar','/api/meczup-plan-rapor'))
 STUDIO_POST.add('/api/ajan-beceri-karar')
@@ -209,7 +225,7 @@ STUDIO_POST.update(('/api/guven','/api/hafiza-katmanlari','/api/sosyal-hesaplar'
 PHONE_TEAM_READ = {'/api/telefon-teslimler','/api/telefon-teslim','/api/telefon-teslim-dosya'}
 PHONE_TEAM_POST = {'/api/telefon-teslim-karar'}
 PHONE_UNIFIED_READ = {'/api/telefon-ozet'}
-PHONE_UNIFIED_POST = {'/api/telefon-karar','/api/telefon-talimat'}
+PHONE_UNIFIED_POST = {'/api/telefon-karar','/api/telefon-talimat','/api/hata-kaydi'}
 STUDIO_GET.update(PHONE_TEAM_READ - {'/api/telefon-teslim-dosya'})
 STUDIO_GET.update(PHONE_UNIFIED_READ)
 STUDIO_POST.update(PHONE_TEAM_POST)
@@ -239,6 +255,7 @@ ASSETS = {
     '/episode-studio.js': ('episode-studio.js', 'text/javascript; charset=utf-8'),
     '/automation-studio.js': ('automation-studio.js', 'text/javascript; charset=utf-8'),
     '/hafiza.js': ('hafiza.js', 'text/javascript; charset=utf-8'),
+    '/kayitlar.js': ('kayitlar.js', 'text/javascript; charset=utf-8'),
     '/calisma.js': ('calisma.js', 'text/javascript; charset=utf-8'),
     '/gel005.js': ('gel005.js', 'text/javascript; charset=utf-8'),
     '/meczup-dialogue.js': ('meczup-dialogue.js', 'text/javascript; charset=utf-8'),
@@ -375,6 +392,8 @@ def initialize():
         task_coordination.initialize(db)
         inspiration_atlas.initialize(db)
         development_register.initialize(db)
+        scope_brake.initialize(db)
+        error_log.initialize(db)
         remote_tools.initialize(db)
         mcp_tools.initialize(db)
         paper_broker.initialize(db)
@@ -1637,6 +1656,12 @@ class Handler(BaseHTTPRequestHandler):
                         'gateway_models':model_gateway.listing(db,DB.parent)}
             if path == '/api/esin-atlasi':
                 return inspiration_atlas.listing(db, query)
+            if path == '/api/sonraki-tur':
+                if query.get('format') == 'md':
+                    return scope_brake.markdown(db)
+                return scope_brake.listing(db, studio.field(query, 'state', 16, False))
+            if path == '/api/hata-kaydi':
+                return error_log.listing(db, query.get('all') == '1')
             if path == '/api/gelisim-kayitlari':
                 return development_register.listing(db)
             if path == '/api/eserler':
@@ -2006,6 +2031,16 @@ class Handler(BaseHTTPRequestHandler):
                         room=studio.field(data,'room',32,False),agent=studio.field(data,'agent',80,False),
                         query=studio.field(data,'query',4000,False))
             raise ValueError('Geçerli bir hafıza işlemi seç.')
+        if path=='/api/sonraki-tur':
+            with database() as db:
+                if data.get('action')=='add':return scope_brake.add_manual(db,data)
+                return scope_brake.decide(db,data)
+        if path=='/api/hata-kaydi':
+            with database() as db:
+                return {'id':error_log.record_client(db,data,phone=bool(getattr(self,'phone_session',False)))}
+        if path=='/api/hata-kaydi-karar':
+            with database() as db:
+                return error_log.decide(db,data)
         if path=='/api/otonomi-kurallari':
             action=studio.field(data,'action',32,False) or 'policy'
             with database() as db:
