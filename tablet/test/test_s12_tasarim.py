@@ -15,26 +15,44 @@ class IntentTests(unittest.TestCase):
     def kind(self, text, works=WORKS, focus=''):
         return meczup_intent.classify(text, works, focus)['kind']
 
-    def test_clear_instructions_start_work(self):
-        for text in ('Eşik için klip girişi hazırla', 'Tecrit için kapak tasarlayalım',
-                     'Eşik videosunu kurgulayın', 'Eşik bölüm 2 için altyazıları çıkar lütfen'):
+    def test_only_second_person_imperative_starts_work(self):
+        for text in ('Eşik için klip girişi hazırla', 'Tecrit için kapak hazırlayın',
+                     'Eşik videosunu kurgulayın', 'Eşik bölüm 2 için altyazıları çıkar lütfen',
+                     'Eşik için bir metin yaz.', 'Eşik için şunu yap',
+                     'Eşik için klip girişi hazırla. Sade olsun.'):
             self.assertEqual(self.kind(text), 'instruction', text)
-        self.assertEqual(meczup_intent.classify('Tecrit için kapak tasarlayalım', WORKS)['work'], 'b')
+        self.assertEqual(meczup_intent.classify('Tecrit için kapak hazırlayın', WORKS)['work'], 'b')
+
+    def test_hortative_third_person_polite_and_suggestions_are_asked_not_started(self):
+        # Sıkılaştırılmış kural (3 Aralık): bunlar iş başlatmaz, Meczup "İş olarak başlatayım mı?" diye sorar.
+        for text in ('Tecrit için kapak hazırlayalım', 'Eşik için kapak tasarlayalım', 'Eşik metnini Redaktör yazsın',
+                     'Bir şarkı yazabilir misin?', 'Eşik için kapak hazırlar mısın', 'Eşik için yeni kapak lazım',
+                     'Eşik için bunu yazmak gerek', 'Eşik için şöyle yapsak iyi olur', 'Eşik kapağı böyle güzel olur',
+                     'Eşik için klip girişi hazırla. Ne dersin?'):
+            self.assertEqual(self.kind(text), 'ask', text)
 
     def test_chat_never_starts_work(self):
         for text in ('Merhaba', 'Bu yaz çok sıcak', 'Eşik nasıl gidiyor?', 'Bunu hazırlasak mı?',
-                     'Bugün ne yapalım?', 'Bence Eşik güzel oldu, tebrikler.', 'Eşik kapağını hazırlama'):
+                     'Bugün ne yapalım?', 'Bence Eşik güzel oldu, tebrikler.', 'Eşik kapağını hazırlama',
+                     'böyle güzel olur', 'Eşik için ne yapsak iyi olur?'):
             self.assertEqual(self.kind(text), 'chat', text)
 
-    def test_polite_requests_and_unknown_work_are_asked(self):
-        self.assertEqual(self.kind('Bir şarkı yazabilir misin?'), 'ask')
-        self.assertEqual(self.kind('Eşik için kapak hazırlar mısın'), 'ask')
-        self.assertEqual(self.kind('Eşik için yeni kapak lazım'), 'ask')
+    def test_unknown_work_and_ask_first_setting(self):
         unknown = meczup_intent.classify('klip girişi hazırla', WORKS)
         self.assertEqual((unknown['kind'], unknown.get('needs_work')), ('ask', True))
         # Odaklanılan eser ya da tek eser varsa sorulmaz.
         self.assertEqual(self.kind('klip girişi hazırla', WORKS, focus='a'), 'instruction')
         self.assertEqual(self.kind('klip girişi hazırla', WORKS[:1]), 'instruction')
+        # "Emir kipinde de önce sor" açıkken hiçbir şey kendiliğinden başlamaz.
+        careful = meczup_intent.classify('Eşik için klip girişi hazırla', WORKS, ask_first=True)
+        self.assertEqual((careful['kind'], careful['work']), ('ask', 'a'))
+
+    def test_affirmation_only_short_yes(self):
+        for text in ('evet', 'Evet.', 'evet başlat', 'başlat', 'olur', 'evet lütfen'):
+            self.assertEqual(meczup_intent.affirmation(text, WORKS), {'work': ''}, text)
+        self.assertEqual(meczup_intent.affirmation('evet, Tecrit', WORKS), {'work': 'b'})
+        for text in ('evet ama önce konuşalım', 'tamam', 'evet, şunu da ekleyelim', 'Eşik için klip hazırla'):
+            self.assertIsNone(meczup_intent.affirmation(text, WORKS), text)
 
 
 class ChatLaunchTests(unittest.TestCase):
@@ -94,6 +112,49 @@ class ChatLaunchTests(unittest.TestCase):
                                                     'request_id': atolye.studio.identifier()})
         self.assertNotIn('launch', legacy)
         self.assertEqual(self.runs(), before)
+
+    def test_suggestion_is_offered_and_yes_starts_it_silence_does_nothing(self):
+        before = self.runs()
+        offered = self.say('Eşik için klip girişi hazırlayalım')
+        self.assertEqual(offered['launch']['state'], 'offered')
+        self.assertEqual(self.runs(), before)
+        # Cevap yok: sonraki iki konuşmadan sonra "evet" artık eski soruya bağlanmaz.
+        yes = self.say('evet')
+        self.assertEqual(yes['launch']['state'], 'launched')
+        self.assertEqual(yes['launch']['intent'], 'confirm')
+        self.assertEqual(self.runs(), before + 1)
+        listed = {t['id']: t.get('launch') for t in self.fx.api('/api/meczup-sohbet')['turns']}
+        self.assertEqual(listed[offered['id']]['state'], 'accepted')
+        self.say('Eşik metnini Redaktör yazsın')
+        self.say('Merhaba, nasılsın?')
+        self.say('Bugün hava güzel.')
+        late = self.say('evet')
+        self.assertNotIn('launch', late)
+        self.assertEqual(self.runs(), before + 1)
+
+    def test_ask_first_setting_and_misread_suggestion(self):
+        self.assertEqual(self.fx.api('/api/meczup-sohbet')['intent_state'], {'ask_first': False, 'suggestion': None})
+        for index in range(3):
+            reply = self.say(f'Eşik için klip girişi hazırla {index + 1}. kez'.replace(' 1. kez', '')
+                             if index == 0 else f'Eşik için {index + 1}. klip girişini hazırla')
+            self.assertEqual(reply['launch']['state'], 'launched', reply)
+            undone = self.fx.api('/api/hiyerarsi-islem', {'action': 'chat_undo', 'turn': reply['id']})
+        with atolye.database() as db:
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM meczup_intent_misreads').fetchone()[0], 3)
+        self.assertIn('Emir kipinde de önce sor', undone['intent_state']['suggestion']['text'])
+        dismissed = self.fx.api('/api/hiyerarsi-islem', {'action': 'chat_suggestion_dismiss'})
+        self.assertIsNone(dismissed['suggestion'])
+        state = self.fx.api('/api/hiyerarsi-islem', {'action': 'chat_ask_first', 'enabled': True})
+        self.assertEqual(state['ask_first'], True)
+        before = self.runs()
+        careful = self.say('Eşik için klip girişi hazırla')
+        self.assertEqual(careful['launch']['state'], 'offered')
+        self.assertIn('önce soruyorum', careful['reply'])
+        self.assertEqual(self.runs(), before)
+        started = self.say('evet')
+        self.assertEqual(started['launch']['state'], 'launched')
+        self.fx.api('/api/hiyerarsi-islem', {'action': 'chat_ask_first', 'enabled': False})
+        self.assertEqual(self.fx.api('/api/meczup-sohbet')['intent_state']['ask_first'], False)
 
     def test_ambiguous_request_is_offered_then_dismissed_or_started(self):
         self.fx.api('/api/eser', {'title': 'Tecrit', 'kind': 'Video', 'rooms': ['Kurgu', 'Tasarı']})

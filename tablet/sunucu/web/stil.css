@@ -761,6 +761,8 @@ body:not(.phone) .desk-stage .overview { min-height: 0; overflow: auto; }
 .desk-setting p.online { color: #b8dcc9; }
 .desk-setting button { width: 100%; text-align: left; margin-top: .35rem; }
 .desk-setting .device-stop { color: #ffd0c7; }
+.desk-setting .setting-toggle { display: flex; align-items: center; gap: .6rem; min-height: 48px; margin-top: .35rem; cursor: pointer; }
+.desk-setting .setting-toggle input { width: 22px; height: 22px; margin: 0; flex: none; }
 #device-status:empty { display: none; }
 #desk-bottom { min-width: 0; max-height: 34dvh; overflow: auto; background: #17222d; border-top: 1px solid var(--line); padding: .6rem 1rem; }
 #desk-bottom nav, .bottom-row { display: flex; gap: .45rem; flex-wrap: wrap; align-items: center; }

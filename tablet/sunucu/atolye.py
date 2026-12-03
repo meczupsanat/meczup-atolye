@@ -1722,8 +1722,10 @@ class Handler(BaseHTTPRequestHandler):
                 tests = studio.rows(db.execute('SELECT * FROM strategy_test WHERE work=? ORDER BY created DESC LIMIT 12', (work,))) if (work and room == 'finance') else []
                 for test in tests:
                     test['result'] = json.loads(test['result'])
+                turns = studio.conversation_rows(db, work, room, agent)
                 return {'memory': studio.list_memory(db, work, room, agent), 'tests':tests,
-                        'turns': studio.conversation_rows(db, work, room, agent), 'gemini': bool(API_KEY),
+                        'turns': turns, 'launches': meczup_intent.for_turns(db, [t['id'] for t in turns]),
+                        'conversation_key': meczup_intent.room_key(work, room, agent), 'gemini': bool(API_KEY),
                         'models': gemini_model_options(), 'priced_models': priced_gemini_models()}
             work = studio.field(query, 'work', 32)
             studio.work_row(db, work)
@@ -1851,13 +1853,19 @@ class Handler(BaseHTTPRequestHandler):
                       if editorial else agent_evaluation.finish(db, request_id, identity, version, model, answer, elapsed))
             return {'id': result}
 
-    def launch_from_chat(self, goal, work):
-        """S12 (b): Meczup sohbetinden niyeti anlaşılan işi Meczup yönetiminde başlatır."""
+    def launch_from_chat(self, goal, work, conversation='meczup'):
+        """S12 (b): sohbetten niyeti anlaşılan ya da talimata çevrilen işi başlatır.
+
+        Meczup sohbeti Meczup yönetiminde zincir açar; oda/ajan sohbeti o odaya (ajana) gider."""
         if not goal:
             raise ValueError('Başlatılacak bir talimat yok.')
+        scope = meczup_intent.parse_conversation(conversation)
         pro_model = live_default_gemini_model(prefer_pro=True) if API_KEY else ''
         payload = {'action': 'launch', 'route': 'meczup', 'work': work, 'brief': goal,
                    'title': goal.splitlines()[0][:90], 'request_id': studio.identifier()}
+        if scope['kind'] == 'room':
+            payload.update({'route': 'agent' if scope['agent'] else 'room', 'room': scope['room'],
+                            'agent': scope['agent']})
         if not work:
             payload['create_work_title'] = goal.splitlines()[0][:70]
         result = atelier_hierarchy.launch_chain(
@@ -1947,21 +1955,76 @@ class Handler(BaseHTTPRequestHandler):
                     database,asset_root(),data,
                     api_key=API_KEY,default_gemini_model=pro_model,
                     model_resolver=choose_zero_token_stage_model,advisor_call=adv_fn,wake_event=WAKE)
-            if action in ('chat_undo','chat_dismiss'):
-                turn=studio.field(data,'turn',32)
+            if action=='chat_ask_first':
                 with database() as db:
                     db.execute('BEGIN IMMEDIATE')
-                    return meczup_intent.undo(db,turn) if action=='chat_undo' else meczup_intent.dismiss(db,turn)
+                    return meczup_intent.set_ask_first(db,data.get('enabled'))
+            if action=='chat_suggestion_dismiss':
+                with database() as db:
+                    db.execute('BEGIN IMMEDIATE')
+                    return meczup_intent.dismiss_suggestion(db)
+            if action=='chat_dismiss':
+                turn=studio.field(data,'turn',64)
+                with database() as db:
+                    db.execute('BEGIN IMMEDIATE')
+                    return meczup_intent.dismiss(db,turn)
+            if action=='chat_undo':
+                turn=studio.field(data,'turn',64)
+                with database() as db:
+                    db.execute('BEGIN IMMEDIATE')
+                    result=meczup_intent.undo(db,turn)
+                # Yerine yeni talimat geçmiş eski işler tek "Geri al" ile yeniden başlar.
+                restored=0
+                for old in result.pop('restore',[]):
+                    try:
+                        again=self.launch_from_chat(old['goal'],old['work'],old.get('conversation') or 'meczup')
+                    except (ValueError,OSError,RuntimeError):
+                        continue
+                    with database() as db:
+                        db.execute('BEGIN IMMEDIATE')
+                        meczup_intent.restored(db,old,again)
+                    restored+=1
+                if restored:
+                    result['message']='Geri alındı: yeni talimat durdu, önceki '+('iş' if restored==1 else str(restored)+' iş')+' yeniden başladı.'
+                    result['restored']=restored
+                return result
+            if action=='chat_compile':
+                with database() as db:
+                    chosen=meczup_intent.verify_items(db,data.get('conversation'),data.get('items'))
+                    note=meczup_intent.replace_note(meczup_intent.launched_rows(db,chosen))
+                draft,used='',''
+                pro_model=live_default_gemini_model(prefer_pro=True) if API_KEY else ''
+                if pro_model:
+                    try:
+                        draft=str(ask_gemini(pro_model,meczup_intent.compile_prompt(chosen),
+                                             purpose='Meczup talimat derleme') or '').strip()[:4000]
+                        used=pro_model
+                    except (RuntimeError,OSError,ValueError):
+                        draft=''
+                if not draft:
+                    draft=meczup_intent.joined(chosen)
+                return {'draft':draft,'model':used,'note':note,'count':len(chosen),
+                        'method':'Pro ile derlendi' if used else 'Model bağlı değil · parçalar sırayla birleştirildi'}
+            if action=='chat_convert':
+                with database() as db:
+                    plan=meczup_intent.prepare_convert(db,data.get('conversation'),data.get('items'),
+                                                       text=data.get('text') or '',work=data.get('work') or '',
+                                                       focus=data.get('focus') or '')
+                launched=self.launch_from_chat(plan['goal'],plan['work'],plan['conversation'])
+                with database() as db:
+                    db.execute('BEGIN IMMEDIATE')
+                    return meczup_intent.commit_convert(db,plan,launched)
             if action=='chat_launch':
-                turn=studio.field(data,'turn',32)
+                turn=studio.field(data,'turn',64)
                 with database() as db:
                     payload=meczup_intent.relaunch_payload(db,turn,studio.field(data,'work',32,False))
-                launched=self.launch_from_chat(payload['brief'],payload['work'])
+                launched=self.launch_from_chat(payload['brief'],payload['work'],payload['conversation'])
                 with database() as db:
                     db.execute('BEGIN IMMEDIATE')
                     row=meczup_intent.get(db,turn)
                     meczup_intent.link(db,turn,intent=row['intent'],state='launched',work=launched['work'],
-                                       run=launched['run'],summary=launched['summary'],goal=row['goal'],reason=row['reason'])
+                                       run=launched['run'],summary=launched['summary'],goal=row['goal'],reason=row['reason'],
+                                       conversation=row.get('conversation') or 'meczup')
                     return {**meczup_intent.for_turns(db,[turn])[turn],
                             'message':meczup_intent.launched_reply(launched['work_title'],launched['summary'])}
             with database() as db:
@@ -2746,8 +2809,12 @@ class Handler(BaseHTTPRequestHandler):
                 with database() as db:
                     result=meczup_dialogue.preview(db,data,TOKEN,model,asset_root())
                     if data.get('auto_intent') is True:
-                        result['intent']=meczup_intent.classify(data.get('message',''),meczup_intent.works_for(db),
-                                                                studio.field(data,'work',32,False))['kind']
+                        works=meczup_intent.works_for(db)
+                        if meczup_intent.affirmation(data.get('message',''),works) and meczup_intent.pending_offer(db):
+                            result['intent']='instruction'  # "evet": sorulan iş yerelde başlar, modele gitmez
+                        else:
+                            result['intent']=meczup_intent.classify(data.get('message',''),works,
+                                studio.field(data,'work',32,False),ask_first=meczup_intent.settings(db)['ask_first'])['kind']
                     if gateway:
                         result['maximum_micros']=model_gateway.bound(gateway,result['prompt'])
                         result['cost']='Kayıtlı tarifeyle rezervasyon üst sınırı '+str(result['maximum_micros']/1000000)+' USD. Sağlayıcı faturası ayrıca teyit edilir.'
@@ -2770,13 +2837,36 @@ class Handler(BaseHTTPRequestHandler):
                     root=asset_root(),
                 )
                 intent = None
+                offer = None
                 if data.get('auto_intent') is True and not cmd_reply:
                     with database() as db:
-                        intent = meczup_intent.classify(data.get('message', ''), meczup_intent.works_for(db),
-                                                        studio.field(data, 'work', 32, False))
+                        works = meczup_intent.works_for(db)
+                        agreed = meczup_intent.affirmation(data.get('message', ''), works)
+                        offer = meczup_intent.pending_offer(db) if agreed else None
+                        if offer:
+                            # "İş olarak başlatayım mı?" sorusuna "evet": sorulan işi başlat.
+                            intent = {'kind': 'confirm', 'work': agreed['work'] or offer['work'],
+                                      'reason': 'Sahip “evet” dedi.'}
+                        else:
+                            intent = meczup_intent.classify(data.get('message', ''), works,
+                                                            studio.field(data, 'work', 32, False),
+                                                            ask_first=meczup_intent.settings(db)['ask_first'])
                 launched = None
                 if cmd_reply:
                     answer = cmd_reply
+                elif offer:
+                    try:
+                        with database() as db:
+                            payload = meczup_intent.relaunch_payload(db, offer['turn'], intent['work'])
+                        launched = self.launch_from_chat(payload['brief'], payload['work'])
+                        answer = meczup_intent.launched_reply(launched['work_title'], launched['summary'])
+                    except ValueError as exc:
+                        answer = (meczup_intent.which_work_reply() if 'esere' in str(exc)
+                                  else 'İşi başlatamadım: ' + str(exc)[:300])
+                        intent = None
+                    except (OSError, RuntimeError) as exc:
+                        answer = 'İşi başlatamadım: ' + str(exc)[:300]
+                        intent = None
                 elif intent and intent['kind'] == 'instruction':
                     try:
                         launched = self.launch_from_chat(meczup_intent.goal_from(data.get('message')), intent['work'])
@@ -2786,6 +2876,9 @@ class Handler(BaseHTTPRequestHandler):
                         intent = {**intent, 'kind': 'ask', 'reason': 'Başlatma hatası.'}
                 elif intent and intent.get('needs_work'):
                     answer = meczup_intent.ask_reply()
+                elif intent and intent['kind'] == 'ask' and mode not in ('gemini', 'gateway') \
+                        and intent['reason'].startswith('Ayar:'):
+                    answer = meczup_intent.ask_first_reply()
                 elif mode=='gemini':
                     answer=ask_gemini(model,claim['context']['prompt'],purpose='Meczup serbest sohbet')
                 elif mode=='gateway':
@@ -2797,7 +2890,12 @@ class Handler(BaseHTTPRequestHandler):
                 with database() as db:
                     db.execute('BEGIN IMMEDIATE')
                     done = meczup_dialogue.complete(db,claim,answer)
-                    if launched:
+                    if launched and offer:
+                        meczup_intent.accept(db, offer['turn'])
+                        meczup_intent.link(db, done['id'], intent='confirm', state='launched',
+                                           work=launched['work'], run=launched['run'], summary=launched['summary'],
+                                           goal=offer['goal'], reason=intent['reason'])
+                    elif launched:
                         meczup_intent.link(db, done['id'], intent='instruction', state='launched',
                                            work=launched['work'], run=launched['run'], summary=launched['summary'],
                                            goal=meczup_intent.goal_from(data.get('message')), reason=intent['reason'])

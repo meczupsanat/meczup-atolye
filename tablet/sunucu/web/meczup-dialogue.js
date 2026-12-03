@@ -72,7 +72,10 @@ function meczupLaunchCard(turn, launch, works = []) {
   } else if (launch.state === 'undone' || launch.state === 'dismissed') {
     box.append(element('span', launch.state === 'undone' ? 'Geri alındı' : 'Sohbet olarak kaldı', 'chat-launch-text'),
       act('Yeniden başlat', 'chat_launch', {work: launch.work || ''}));
+  } else if (launch.state === 'accepted' || launch.state === 'replaced') {
+    box.append(element('span', launch.label, 'chat-launch-text'));
   } else if (launch.state === 'offered') {
+    // Cevap verilmezse hiçbir şey olmaz; "evet" yazmak ya da "Başlat" başlatır.
     box.append(element('span', 'İş olarak başlatayım mı?', 'chat-launch-text'));
     let picker = null;
     if (!launch.work && works.length > 1) {
@@ -81,13 +84,51 @@ function meczupLaunchCard(turn, launch, works = []) {
       if (window.activeFocusWork && works.some(work => work.id === window.activeFocusWork)) picker.value = window.activeFocusWork;
       box.append(picker);
     }
-    box.append(studioButton('İş olarak başlat', async () => {
+    box.append(studioButton('Başlat', async () => {
       const result = await api('/api/hiyerarsi-islem', {action:'chat_launch', turn, work:picker ? picker.value : (launch.work || '')});
       if (result.message) notify(result.message);
       await refreshChat();
-    }), act('Sohbet kalsın', 'chat_dismiss'));
+    }));
   }
   return box;
+}
+
+// Ayarlar → Meczup sohbeti → "Emir kipinde de önce sor" (açıkken Meczup hiçbir işi kendiliğinden başlatmaz).
+function syncAskFirst(intentState) {
+  const box = byId('meczup-ask-first');
+  if (!box || !intentState) return;
+  box.checked = Boolean(intentState.ask_first);
+  if (box.dataset.bound) return;
+  box.dataset.bound = 'true';
+  box.addEventListener('change', async () => {
+    try {
+      const next = await api('/api/hiyerarsi-islem', {action:'chat_ask_first', enabled:box.checked});
+      box.checked = next.ask_first;
+      notify(next.ask_first ? 'Meczup artık emir kipinde de önce soracak.' : 'Meczup açık emirleri yine kendisi başlatacak.');
+      if (chatWorkspace.has('meczup')) await showMeczupChat('', true, false);
+    } catch (error) {
+      box.checked = !box.checked;
+      notify(error.message, true);
+    }
+  });
+}
+
+// Geri almalar sıklaşınca tek satırlık öneri: "Emir kipinde de önce sor" açılsın mı?
+function meczupSuggestionLine(suggestion) {
+  const line = element('div', '', 'chat-launch chat-suggestion');
+  line.setAttribute('role', 'status');
+  const refresh = () => showMeczupChat('', true, false);
+  line.append(element('span', suggestion.text, 'chat-launch-text'),
+    studioButton('Aç', async () => {
+      const next = await api('/api/hiyerarsi-islem', {action:'chat_ask_first', enabled:true});
+      syncAskFirst(next);
+      await refresh();
+    }),
+    studioButton('Şimdilik değil', async () => {
+      await api('/api/hiyerarsi-islem', {action:'chat_suggestion_dismiss'});
+      await refresh();
+    }));
+  return line;
 }
 
 async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true) {
@@ -156,6 +197,8 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
     if (turn.launch) answer.append(meczupLaunchCard(turn.id, turn.launch, library.works));
   }
   panel.append(transcript);
+  syncAskFirst(state.intent_state);
+  if (state.intent_state?.suggestion) panel.append(meczupSuggestionLine(state.intent_state.suggestion));
   const work = studioSelect(library.works.filter(item => item.rooms.length >= 2).map(item => [item.id, item.title]));
   if (work.options.length) {
     basket.append(studioField('Talimatın eseri', work), basketItems,

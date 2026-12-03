@@ -1,19 +1,22 @@
 """S12 (b) — Meczup sohbetinde niyeti Meczup anlar (0 token, yerel, geri alınabilir).
 
-Kullanıcı kararı (3 Aralık 2026): sohbet altındaki "Talimatı başlat / Meczup yönetsin /
-Çok odalı plan / Talimata çevir" düğmeleri kalkar; yalnız "Dosya ekle" ve "Gönder"
-kalır, niyeti Meczup kendisi anlar.
+Kullanıcı kararı (3 Aralık 2026, sıkılaştırılmış): iş yalnız iki yoldan başlar —
+**2. kişi emir kipi** ("hazırla", "yap", "yaz", "hazırlayın", "kurgulayın") ya da sahibin
+mesaj seçip "Talimata çevir" demesi. Şunlar iş başlatmaz: "-alım/-elim" ("hazırlayalım"),
+"-sın/-sin" ("yazsın"), kibar rica ("yazabilir misin?"), "lazım/gerek", "şöyle yapsak iyi
+olur" gibi öneri cümleleri.
 
 * ``classify`` yalnız mesajın biçimine bakar, model çağırmaz:
-  - **instruction**: cümle bir iş fiilinin emir/istek kipiyle biter ("Eşik için klip
-    girişi hazırla", "kapak tasarlayalım"). Meczup işi kendisi başlatır.
-  - **ask**: kibar rica ya da istek ("… yazabilir misin?", "kapak lazım"), ya da açık
-    talimatın hangi esere ait olduğu çıkarılamıyor. Meczup sohbet eder ve tek satırla
-    "İş olarak başlatayım mı?" diye sorar.
-  - **chat**: geri kalan her şey (selam, soru, fikir). Hiçbir iş açılmaz (GEL-006).
-* Başlatılan her iş sohbet turuna bağlanır; "Geri al" zinciri durdurur (hedef iptal,
-  henüz teslim gelmemiş işler "Geri alındı"), "Yeniden başlat" aynı turdan yeni bir
-  zincir açar. Başlamış bir model çağrısı yarıda kesilemez; sonraki aşamalar çalışmaz.
+  - **instruction**: bir cümle iş fiilinin 2. kişi emriyle biter ve mesaj soruyla
+    bitmez. Meczup işi kendisi başlatır (ayarda "Emir kipinde de önce sor" açıksa sorar).
+  - **ask**: talimata benzeyen ama emir olmayan cümle (yukarıdaki kalıplar), emirden
+    sonra gelen soru, ya da eseri çıkarılamayan emir. Meczup sohbete devam eder ve tek
+    satırla "İş olarak başlatayım mı?" diye sorar; "evet" ya da satırdaki "Başlat"
+    başlatır, cevap verilmezse hiçbir şey olmaz.
+  - **chat**: geri kalan her şey (selam, soru, fikir). Hiçbir iş açılmaz.
+* Başlatılan her iş sohbet turuna bağlanır; "Geri al" zinciri durdurur ve **yanlış anlama**
+  olarak kaydedilir. Kendiliğinden başlatılan işlerde yanlışlar sıklaşırsa Meczup "Emir
+  kipinde de önce sor" ayarını açmayı önerir.
 """
 import json
 import re
@@ -21,28 +24,43 @@ import re
 import work_context
 import workspace_tools as studio
 
-# İş fiilleri (aksansız kök). Emir (2. tekil/çoğul), istek (1. çoğul) ve 3. kişi emir ekleri kabul edilir.
+# İş fiilleri (aksansız kök).
 WORK_STEMS = (
     'hazirla', 'yaz', 'uret', 'olustur', 'cikar', 'duzenle', 'kurgula', 'tasarla', 'planla',
     'bestele', 'cevir', 'ozetle', 'derle', 'yap', 'arastir', 'incele', 'ciz', 'seslendir',
     'tamamla', 'gelistir', 'toparla', 'hazirlat', 'yazdir', 'kurgulat', 'cikart',
 )
-# Kökten sonra gelebilecek ekler (ünlü uyumu kabaca; aksansız).
-_SUFFIX = r'(?:|in|iniz|un|unuz|yin|yiniz|yun|yunuz|alim|elim|yalim|yelim|sin|sinler|sun|sunlar|ir|ar|er)'
-_FILLER = r'(?:\s+(?:lutfen|hemen|artik|bakalim|simdi|bugun|ya|da|de|hadi))*'
-_END = re.compile(r'\b(' + '|'.join(WORK_STEMS) + r')' + _SUFFIX + _FILLER + r'\s*[.!…]*\s*$')
-_POLITE = re.compile(r'\b(' + '|'.join(WORK_STEMS) + r')\w*\s+(?:ebilir|abilir|ar|er|ir|ur)?\s*'
-                     r'(?:mi|mi|mu|mu)(?:sin|siniz|sun|sunuz)\b')
-_POLITE_SPLIT = re.compile(r'\b(' + '|'.join(WORK_STEMS) + r')\w*(?:ebilir|abilir|ar|er|ir|ur)\s+'
+_STEMS = '(' + '|'.join(WORK_STEMS) + ')'
+# 2. kişi emir: yalın kök, -(y)In, -(y)InIz, -sana/-sene (aksansız, ünlü uyumu kabaca).
+_IMPERATIVE = r'(?:|in|iniz|un|unuz|yin|yiniz|yun|yunuz|sana|sene)'
+# Talimata benzeyen ama emir olmayan ekler: 1. çoğul istek ve 3. kişi emir.
+_HORTATIVE = r'(?:alim|elim|yalim|yelim|sin|sinler|sun|sunlar)'
+_FILLER = r'(?:\s+(?:lutfen|hemen|artik|bakalim|simdi|bugun|ya|da|de|hadi|bence))*'
+_TAIL = _FILLER + r'\s*[.!…]*\s*$'
+_END = re.compile(r'\b' + _STEMS + _IMPERATIVE + _TAIL)
+_SOFT_END = re.compile(r'\b' + _STEMS + _HORTATIVE + _TAIL)
+_POLITE = re.compile(r'\b' + _STEMS + r'\w*\s+(?:ebilir|abilir|ar|er|ir|ur)?\s*'
+                     r'(?:mi|mu)(?:sin|siniz|sun|sunuz)\b')
+_POLITE_SPLIT = re.compile(r'\b' + _STEMS + r'\w*(?:ebilir|abilir|ar|er|ir|ur)\s+'
                            r'(?:mi|mu)(?:sin|siniz|sun|sunuz)\b')
 _WANT = re.compile(r'\b(lazim|gerek(?:iyor|li)?|istiyorum|ihtiyacim var)\s*[.!…]*\s*$')
+# "şöyle yapsak iyi olur", "kapak olsa güzel olur", "yazsan fena olmaz"
+_SUGGEST = re.compile(r'\b\w+(?:sak|sek|sam|sem|san|sen|sa|se)\s+(?:cok\s+)?'
+                      r'(?:iyi|guzel|hos|harika|fena)\s+(?:olur|olmaz|olabilir)\b|'
+                      r'\b(?:iyi|guzel|hos)\s+olur\s*[.!…]*\s*$')
 WORK_NOUNS = re.compile(
-    r'\b(klip|video|sahne|kapak|afis|gorsel|siir|sarki|guft\w*|beste|metin|senaryo|altyazi|'
+    r'\b(klip|video|sahne|kapak|kapag|afis|metn|kayd|gorsel|siir|sarki|guft\w*|beste|metin|senaryo|altyazi|'
     r'paylasim|post|kurgu|bolum|tanitim|kampanya|rapor|analiz|plan|taslak|duzenleme|kayit|'
     r'dublaj|ceviri|ozet|aciklama|baslik)\w*')
+_STEM_ANYWHERE = re.compile(r'\b' + _STEMS)
 _QUESTION = re.compile(r'\?|\b(mi|mu|misin|musun|miyiz|muyuz)\b')
 _GREETING = re.compile(r'^(merhaba|selam|gunaydin|iyi (aksamlar|geceler|gunler)|nasilsin|tesekkur\w*|sag ol)\b')
 _SENTENCE = re.compile(r'(?<=[.!?…])\s+|\n+')
+# "İş olarak başlatayım mı?" sorusuna sözlü onay: "evet", "evet başlat", "başlat", "olur", "evet, Eşik".
+_AFFIRM = re.compile(r'^(?:evet|evt|olur|baslat|basla)(?:[\s,]+(?:baslat|basla|lutfen|hadi|olur))*'
+                     r'(?P<rest>[\s,].*)?$')
+MISREAD_WINDOW = 10
+MISREAD_SUGGEST = 3
 
 
 def _sentences(text):
@@ -61,7 +79,11 @@ def _match_work(folded_message, works):
     return best
 
 
-def classify(message, works=(), focus_work=''):
+def _is_question(sentence):
+    return '?' in sentence or bool(re.search(r'\b(mi|mu|misin|musun|miyiz|muyuz)\s*[.!…]*\s*$', sentence))
+
+
+def classify(message, works=(), focus_work='', *, ask_first=False):
     """Mesajın niyeti: {'kind': instruction|ask|chat, 'work': id|'', 'reason': str}."""
     text = str(message or '').strip()
     folded = work_context.folded(text)
@@ -70,16 +92,27 @@ def classify(message, works=(), focus_work=''):
         return result
     sentences = [work_context.folded(s) for s in _sentences(text)] or [folded]
     last = sentences[-1]
-    words = folded.split()
-    instruction = bool(_END.search(last)) and '?' not in last and len(words) >= 2
+    asking = _is_question(last)
+    imperative = len(folded.split()) >= 2 and any(_END.search(s) and not _is_question(s) for s in sentences)
     polite = bool(_POLITE.search(folded) or _POLITE_SPLIT.search(folded))
-    want = bool(_WANT.search(last) and WORK_NOUNS.search(folded))
-    if instruction:
+    soft = any(_SOFT_END.search(s) and not _is_question(s) for s in sentences)
+    want = bool(_WANT.search(last) and (WORK_NOUNS.search(folded) or _STEM_ANYWHERE.search(folded)))
+    suggest = bool(_SUGGEST.search(folded) and (WORK_NOUNS.search(folded) or _STEM_ANYWHERE.search(folded)))
+    if imperative and not asking:
         kind = 'instruction'
-        result['reason'] = 'Cümle bir iş fiilinin emir/istek kipiyle bitiyor.'
-    elif polite or want:
+        result['reason'] = 'Cümle bir iş fiilinin 2. kişi emriyle bitiyor.'
+    elif imperative:
         kind = 'ask'
-        result['reason'] = 'Rica ya da istek; iş mi sohbet mi kesin değil.'
+        result['reason'] = 'Emirden sonra soru geldi; iş mi sohbet mi kesin değil.'
+    elif polite:
+        kind = 'ask'
+        result['reason'] = 'Kibar rica; emir değil.'
+    elif soft:
+        kind = 'ask'
+        result['reason'] = '“-alım / -sın” kipi; emir değil.'
+    elif (want or suggest) and not asking:
+        kind = 'ask'
+        result['reason'] = 'İstek ya da öneri cümlesi; emir değil.'
     else:
         return result
     works = list(works or ())
@@ -96,8 +129,31 @@ def classify(message, works=(), focus_work=''):
         kind = 'ask'
         result['reason'] = 'Hangi esere ait olduğu çıkarılamadı.'
         result['needs_work'] = True
+    if kind == 'instruction' and ask_first:
+        kind = 'ask'
+        result['reason'] = 'Ayar: emir kipinde de önce sor.'
     result['kind'] = kind
     return result
+
+
+def affirmation(message, works=()):
+    """"evet" / "başlat" / "olur" (isteğe bağlı eser adıyla). Değilse None; eşleşirse {'work': id|''}."""
+    folded = re.sub(r'[.!…]+$', '', work_context.folded(str(message or '')).strip()).strip()
+    if not folded or len(folded) > 80:
+        return None
+    match = _AFFIRM.match(folded)
+    if not match:
+        return None
+    rest = (match.group('rest') or '').strip(' ,')
+    if not rest:
+        return {'work': ''}
+    matched = _match_work(rest, list(works or ()))
+    if not matched:
+        return None  # "evet ama önce şunu konuşalım" gibi: onay değil, sohbet.
+    leftover = rest.replace(work_context.folded(matched['title']).strip(), ' ')
+    if re.sub(r'\b(icin|eseri|eserine|ve|baslat|basla|lutfen|hadi)\b|[\s,]', '', leftover):
+        return None
+    return {'work': matched['id']}
 
 
 def initialize(db):
@@ -106,25 +162,96 @@ def initialize(db):
         turn TEXT PRIMARY KEY, intent TEXT NOT NULL, state TEXT NOT NULL,
         work TEXT NOT NULL DEFAULT '', run TEXT NOT NULL DEFAULT '', summary TEXT NOT NULL DEFAULT '',
         goal TEXT NOT NULL DEFAULT '', reason TEXT NOT NULL DEFAULT '',
-        created TEXT NOT NULL, updated TEXT NOT NULL);
+        created TEXT NOT NULL, updated TEXT NOT NULL,
+        conversation TEXT NOT NULL DEFAULT 'meczup');
+      CREATE TABLE IF NOT EXISTS meczup_chat_replacements(
+        anchor TEXT NOT NULL, old_turn TEXT NOT NULL, old_row TEXT NOT NULL, created TEXT NOT NULL,
+        PRIMARY KEY(anchor, old_turn));
+      CREATE TABLE IF NOT EXISTS meczup_intent_settings(
+        id INTEGER PRIMARY KEY CHECK(id=1), ask_first INTEGER NOT NULL DEFAULT 0,
+        suggestion_dismissed TEXT NOT NULL DEFAULT '', updated TEXT NOT NULL DEFAULT '');
+      CREATE TABLE IF NOT EXISTS meczup_intent_misreads(
+        id INTEGER PRIMARY KEY AUTOINCREMENT, turn TEXT NOT NULL, intent TEXT NOT NULL,
+        reason TEXT NOT NULL DEFAULT '', message TEXT NOT NULL DEFAULT '', created TEXT NOT NULL);
     ''')
+    columns = {r[1] for r in db.execute('PRAGMA table_info(meczup_chat_launches)')}
+    if 'conversation' not in columns:  # S12 geliştirme veritabanları (cihazda bu tablo hiç yoktu)
+        db.execute("ALTER TABLE meczup_chat_launches ADD COLUMN conversation TEXT NOT NULL DEFAULT 'meczup'")
 
 
+# intent: instruction (Meczup kendiliğinden başlattı) · ask (sordu, sahip "Başlat" dedi)
+#         confirm ("evet" yazıldı) · convert (Talimata çevir / Derle).
 STATE_LABELS = {'launched': 'Başlatıldı', 'undone': 'Geri alındı', 'offered': 'Soruldu',
-                'dismissed': 'Sohbet olarak kaldı'}
+                'dismissed': 'Sohbet olarak kaldı', 'accepted': 'Evet dedin · iş aşağıda',
+                'replaced': 'Yerine yeni talimat geçti'}
 
 
-def link(db, turn, *, intent, state, work='', run='', summary='', goal='', reason=''):
+def settings(db):
+    row = db.execute('SELECT ask_first,suggestion_dismissed FROM meczup_intent_settings WHERE id=1').fetchone()
+    return {'ask_first': bool(row and row[0]), 'suggestion_dismissed': row[1] if row else ''}
+
+
+def set_ask_first(db, enabled):
+    if type(enabled) is not bool:
+        raise ValueError('Ayarı aç ya da kapat.')
     now = studio.stamp()
-    db.execute('INSERT OR REPLACE INTO meczup_chat_launches VALUES(?,?,?,?,?,?,?,?,?,?)',
-               (turn, intent, state, work, run, summary[:400], goal[:4000], reason[:200], now, now))
+    db.execute('INSERT INTO meczup_intent_settings(id,ask_first,updated) VALUES(1,?,?) '
+               'ON CONFLICT(id) DO UPDATE SET ask_first=excluded.ask_first,updated=excluded.updated',
+               (int(enabled), now))
+    return intent_state(db)
+
+
+def dismiss_suggestion(db):
+    now = studio.stamp()
+    db.execute('INSERT INTO meczup_intent_settings(id,suggestion_dismissed,updated) VALUES(1,?,?) '
+               'ON CONFLICT(id) DO UPDATE SET suggestion_dismissed=excluded.suggestion_dismissed,'
+               'updated=excluded.updated', (now, now))
+    return intent_state(db)
+
+
+def record_misread(db, row):
+    db.execute('INSERT INTO meczup_intent_misreads(turn,intent,reason,message,created) VALUES(?,?,?,?,?)',
+               (row['turn'], row['intent'], row.get('reason', '')[:200], row.get('goal', '')[:300], studio.stamp()))
+
+
+def suggestion(db):
+    """Kendiliğinden başlatılan son 10 işten en az 3'ü geri alındıysa "önce sor" önerisi."""
+    state = settings(db)
+    if state['ask_first']:
+        return None
+    since = state['suggestion_dismissed']
+    recent = [r[0] for r in db.execute(
+        "SELECT turn FROM meczup_chat_launches WHERE intent='instruction' AND state IN ('launched','undone') "
+        "AND created>? ORDER BY created DESC LIMIT ?", (since, MISREAD_WINDOW))]
+    if not recent:
+        return None
+    marks = ','.join('?' * len(recent))
+    missed = db.execute(f'SELECT COUNT(DISTINCT turn) FROM meczup_intent_misreads WHERE turn IN ({marks}) '
+                        'AND created>?', (*recent, since)).fetchone()[0]
+    if missed < MISREAD_SUGGEST:
+        return None
+    return {'missed': missed, 'window': len(recent),
+            'text': f'Kendiliğinden başlattığım son {len(recent)} işten {missed} tanesini geri aldın. '
+                    '“Emir kipinde de önce sor” ayarını açayım mı?'}
+
+
+def intent_state(db):
+    return {'ask_first': settings(db)['ask_first'], 'suggestion': suggestion(db)}
+
+
+def link(db, turn, *, intent, state, work='', run='', summary='', goal='', reason='', conversation='meczup'):
+    now = studio.stamp()
+    db.execute('INSERT OR REPLACE INTO meczup_chat_launches'
+               '(turn,intent,state,work,run,summary,goal,reason,created,updated,conversation) '
+               'VALUES(?,?,?,?,?,?,?,?,?,?,?)',
+               (turn, intent, state, work, run, summary[:400], goal[:4000], reason[:200], now, now, conversation))
 
 
 def for_turns(db, turn_ids):
     if not turn_ids:
         return {}
     marks = ','.join('?' * len(turn_ids))
-    rows = db.execute(f'SELECT turn,intent,state,work,run,summary,reason FROM meczup_chat_launches '
+    rows = db.execute(f'SELECT turn,intent,state,work,run,summary,reason,conversation FROM meczup_chat_launches '
                       f'WHERE turn IN ({marks})', tuple(turn_ids)).fetchall()
     return {r['turn']: {**dict(r), 'label': STATE_LABELS.get(r['state'], r['state'])} for r in rows}
 
@@ -143,6 +270,30 @@ def ask_reply():
             'Eseri seçip “İş olarak başlat”a dokun; istersen sohbet olarak kalsın.')
 
 
+def ask_first_reply():
+    return 'Bunu iş olarak başlatabilirim; ayarın gereği önce soruyorum.'
+
+
+def which_work_reply():
+    return ('Hangi eser için başlatayım? “evet, Eşik” gibi eserin adını yaz ya da satırdaki '
+            'seçiciden eseri seçip “Başlat”a dokun.')
+
+
+def pending_offer(db):
+    """Son iki sohbet turundaki en yeni "İş olarak başlatayım mı?" sorusu (cevapsız kalanlar düşer)."""
+    turns = [r[0] for r in db.execute('SELECT id FROM meczup_conversation ORDER BY created DESC,id DESC LIMIT 2')]
+    for turn in turns:
+        row = db.execute("SELECT * FROM meczup_chat_launches WHERE turn=? AND state='offered'", (turn,)).fetchone()
+        if row:
+            return dict(row)
+    return None
+
+
+def accept(db, turn):
+    db.execute("UPDATE meczup_chat_launches SET state='accepted',updated=? WHERE turn=? AND state='offered'",
+               (studio.stamp(), turn))
+
+
 def get(db, turn):
     row = db.execute('SELECT * FROM meczup_chat_launches WHERE turn=?', (turn,)).fetchone()
     if not row:
@@ -159,12 +310,20 @@ def dismiss(db, turn):
 
 
 def undo(db, turn):
-    """Zinciri durdurur; teslim gelmemiş işler "Geri alındı" olur. Tek dokunuş, geri alınabilir."""
-    import autonomous_goals
+    """Zinciri durdurur; teslim gelmemiş işler "Geri alındı" olur. Tek dokunuş, geri alınabilir.
+
+    Her "Geri al" yanlış anlama olarak kaydedilir (``meczup_intent_misreads``)."""
     row = get(db, turn)
     if row['state'] != 'launched' or not row['run']:
         raise ValueError('Geri alınacak başlatılmış bir iş yok.')
-    run = db.execute('SELECT * FROM personal_runs WHERE id=?', (row['run'],)).fetchone()
+    kept = stop_run(db, row['run'])
+    return _finish_undo(db, turn, {**row, '_kept': kept})
+
+
+def stop_run(db, run_id):
+    """Bir zinciri durdurur; teslim gelmemiş oda işleri "Geri alındı" olur. Gelmiş teslim sayısını döner."""
+    import autonomous_goals
+    run = db.execute('SELECT * FROM personal_runs WHERE id=?', (run_id,)).fetchone()
     kept = 0
     if run:
         try:
@@ -185,16 +344,195 @@ def undo(db, turn):
                        (step['job'],))
     now = studio.stamp()
     if db.execute("SELECT 1 FROM sqlite_master WHERE name='hierarchy_chains'").fetchone():
-        db.execute("UPDATE hierarchy_chains SET state='cancelled',updated=? WHERE run=?", (now, row['run']))
+        db.execute("UPDATE hierarchy_chains SET state='cancelled',updated=? WHERE run=?", (now, run_id))
         if run:
             import atelier_hierarchy
-            atelier_hierarchy._log_event(db, row['run'], run['work'], 'Sen', 'Meczup', 'owner_to_meczup',
+            atelier_hierarchy._log_event(db, run_id, run['work'], 'Sen', 'Meczup', 'owner_to_meczup',
                                          'owner_undo', 'Sahip sohbetten geri aldı; zincir durduruldu.')
+    return kept
+
+
+def _finish_undo(db, turn, row):
+    kept = row.get('_kept', 0)
+    now = studio.stamp()
     db.execute("UPDATE meczup_chat_launches SET state='undone',updated=? WHERE turn=?", (now, turn))
+    record_misread(db, row)
     message = 'Geri alındı: zincir durdu, sonraki aşamalar çalışmayacak.'
     if kept:
         message += f' Gelmiş {kept} teslim silinmedi; eserde duruyor.'
-    return {**for_turns(db, [turn])[turn], 'message': message}
+    restore = [json.loads(r[0]) for r in db.execute(
+        'SELECT old_row FROM meczup_chat_replacements WHERE anchor=? ORDER BY created', (turn,))]
+    db.execute('DELETE FROM meczup_chat_replacements WHERE anchor=?', (turn,))
+    for old in restore:  # başlatılmamış eski satırlar olduğu gibi döner; çalışanlar sunucuda yeniden başlatılır
+        if old['state'] != 'launched':
+            _restore_row(db, old)
+    result = {**for_turns(db, [turn])[turn], 'message': message, 'intent_state': intent_state(db),
+              'restore': [old for old in restore if old['state'] == 'launched']}
+    return result
+
+
+def _restore_row(db, old, run=None):
+    db.execute('INSERT OR REPLACE INTO meczup_chat_launches'
+               '(turn,intent,state,work,run,summary,goal,reason,created,updated,conversation) '
+               'VALUES(?,?,?,?,?,?,?,?,?,?,?)',
+               (old['turn'], old['intent'], old['state'], old['work'], run if run is not None else old['run'],
+                old['summary'], old['goal'], old['reason'], old['created'], studio.stamp(),
+                old.get('conversation', 'meczup')))
+
+
+def restored(db, old, launched):
+    """Yerine yeni talimat geçen eski iş, tek "Geri al" ile yeniden başlatıldıktan sonra."""
+    _restore_row(db, {**old, 'summary': launched['summary'], 'work': launched['work']}, run=launched['run'])
+
+
+# ---- Mesajdan talimata (Talimata çevir / Derle) ----------------------------------------------
+
+def room_key(work, room, agent):
+    return f'room:{work}:{room}:{agent}'
+
+
+def parse_conversation(value):
+    value = str(value or 'meczup')
+    if value == 'meczup':
+        return {'kind': 'meczup'}
+    parts = value.split(':')
+    if len(parts) != 4 or parts[0] != 'room' or not parts[2]:
+        raise ValueError('Sohbet kaynağı geçersiz.')
+    return {'kind': 'room', 'work': parts[1], 'room': parts[2], 'agent': parts[3]}
+
+
+def verify_items(db, conversation, items):
+    """Seçilen mesaj ve parçaları kayıtlı sohbetle doğrular; zaman sırasıyla döner."""
+    scope = parse_conversation(conversation)
+    if not isinstance(items, list) or not 1 <= len(items) <= 16:
+        raise ValueError('Sohbetten 1–16 mesaj ya da parça seç.')
+    chosen = []
+    for item in items:
+        if not isinstance(item, dict):
+            raise ValueError('Seçim geçersiz.')
+        turn = studio.field(item, 'turn', 64)
+        side = item.get('side')
+        text = studio.field(item, 'text', 4000)
+        if scope['kind'] == 'meczup':
+            row = db.execute('SELECT message,answer,created FROM meczup_conversation WHERE id=?', (turn,)).fetchone()
+            sources = {'message': row[0], 'answer': row[1]} if row else {}
+            speaker = 'Sen' if side == 'message' else 'Meczup'
+        else:
+            row = db.execute('SELECT message,replies,created FROM conversation WHERE id=? AND work=? AND room=? '
+                             'AND agent=?', (turn, scope['work'], scope['room'], scope['agent'])).fetchone()
+            sources = {'message': row[0], 'answer': '\n\n'.join(r.get('text', '') for r in json.loads(row[1]))} if row else {}
+            speaker = 'Sen' if side == 'message' else (scope['agent'] or 'Oda')
+        if side not in ('message', 'answer') or not row or text not in sources[side]:
+            raise ValueError('Seçilen metin kayıtlı sohbet mesajında bulunamadı.')
+        entry = {'turn': turn, 'side': side, 'speaker': speaker, 'text': text, 'created': row[2]}
+        if any(c['turn'] == turn and c['side'] == side and c['text'] == text for c in chosen):
+            continue
+        chosen.append(entry)
+    order = {'message': 0, 'answer': 1}
+    chosen.sort(key=lambda c: (c['created'], c['turn'], order[c['side']]))
+    return chosen
+
+
+def joined(items):
+    """Model yokken derleme: parçalar sırayla birleşir (tek parça olduğu gibi kalır)."""
+    if len(items) == 1:
+        return items[0]['text'][:4000]
+    return '\n\n'.join(c['text'] for c in items)[:4000]
+
+
+def compile_prompt(items):
+    body = '\n\n'.join(f"{c['speaker']}: {c['text']}" for c in items)
+    return ('Sen Meczup\'sun. Aşağıda sahibinle sohbetinden seçilmiş mesajlar var. Sahibin ne yapılmasını '
+            'istediğini tek, açık bir talimat olarak yaz: 2. kişi emir kipiyle, Türkçe, en çok 120 kelime. '
+            'Seçimde olmayan yeni bir istek ekleme; eser adını ve önemli ayrıntıları koru. Yalnız talimatı yaz.\n\n'
+            '<secilen_mesajlar>\n' + body[:6000] + '\n</secilen_mesajlar>')
+
+
+def launched_rows(db, items):
+    turns = sorted({c['turn'] for c in items})
+    marks = ','.join('?' * len(turns))
+    return [dict(r) for r in db.execute(f"SELECT * FROM meczup_chat_launches WHERE turn IN ({marks}) "
+                                        "AND state='launched' AND run!=''", tuple(turns))]
+
+
+def replace_note(rows):
+    if not rows:
+        return ''
+    return ('Seçtiğin mesajlardan biri zaten bir iş başlatmıştı; bu talimat onun yerine geçer '
+            '(eski zincir durur, tek “Geri al” ikisini de eski hâline döndürür).' if len(rows) == 1 else
+            f'Seçtiğin mesajlar zaten {len(rows)} iş başlatmıştı; bu talimat onların yerine geçer '
+            '(eski zincirler durur, tek “Geri al” hepsini eski hâline döndürür).')
+
+
+def resolve_work(db, scope, goal, requested='', previous=()):
+    works = works_for(db)
+    if scope['kind'] == 'room' and scope['work']:
+        return scope['work']
+    if requested:
+        studio.work_row(db, requested)
+        return requested
+    for row in previous:
+        if row.get('work'):
+            return row['work']
+    matched = _match_work(work_context.folded(goal), works)
+    if matched:
+        return matched['id']
+    if len(works) == 1:
+        return works[0]['id']
+    if not works:
+        return ''
+    raise ValueError('İşin hangi esere ait olduğunu seç.')
+
+
+def prepare_convert(db, conversation, items, text='', work='', focus=''):
+    """Talimata çevir (salt okunur adım): seçimi doğrular, talimatı, hedef turu ve eseri bulur."""
+    scope = parse_conversation(conversation)
+    chosen = verify_items(db, conversation, items)
+    goal = str(text or '').strip()[:4000] or joined(chosen)
+    if not goal:
+        raise ValueError('Talimat boş olamaz.')
+    previous = launched_rows(db, chosen)
+    try:
+        target = resolve_work(db, scope, goal, studio.field({'w': work}, 'w', 32, False), previous)
+    except ValueError:
+        if not (focus and any(w['id'] == focus for w in works_for(db))):
+            raise
+        target = focus
+    return {'scope': scope, 'conversation': str(conversation or 'meczup'), 'goal': goal, 'work': target,
+            'anchor': chosen[-1]['turn'], 'previous': previous}
+
+
+def commit_convert(db, plan, launched):
+    """Yeni zincir başladıktan sonra: eski zincirleri durdurur (çift iş olmasın), saklar ve turu bağlar."""
+    anchor, now = plan['anchor'], studio.stamp()
+    keep = {}
+    for row in plan['previous']:
+        current = db.execute('SELECT * FROM meczup_chat_launches WHERE turn=?', (row['turn'],)).fetchone()
+        if current and current['state'] == 'launched' and current['run']:
+            stop_run(db, current['run'])
+            keep[row['turn']] = dict(current)
+    own = db.execute('SELECT * FROM meczup_chat_launches WHERE turn=?', (anchor,)).fetchone()
+    if own and anchor not in keep:
+        keep[anchor] = dict(own)
+    db.execute('DELETE FROM meczup_chat_replacements WHERE anchor=?', (anchor,))
+    for old_turn, row in keep.items():
+        db.execute('INSERT OR REPLACE INTO meczup_chat_replacements VALUES(?,?,?,?)',
+                   (anchor, old_turn, json.dumps(row, ensure_ascii=False), now))
+        if old_turn != anchor:
+            db.execute("UPDATE meczup_chat_launches SET state='replaced',updated=? WHERE turn=?", (now, old_turn))
+    link(db, anchor, intent='convert', state='launched', work=launched['work'], run=launched['run'],
+         summary=launched['summary'], goal=plan['goal'], reason='Sahip “Talimata çevir” dedi.',
+         conversation=plan['conversation'])
+    replaced = sum(1 for row in keep.values() if row['state'] == 'launched')
+    return {**for_turns(db, [anchor])[anchor], 'replaced': replaced,
+            'message': converted_reply(launched['work_title'], launched['summary'], replaced)}
+
+
+def converted_reply(work_title, summary, replaced):
+    text = f'İş başladı: {summary}. Eser: {work_title}.'
+    if replaced:
+        text += ' Önceki iş durdu; yerine bu geçti.'
+    return text + ' Yanlışsa “Geri al”.'
 
 
 def relaunch_payload(db, turn, work=''):
@@ -203,12 +541,16 @@ def relaunch_payload(db, turn, work=''):
     if row['state'] not in ('offered', 'undone', 'dismissed'):
         raise ValueError('Bu tur zaten çalışan bir işe bağlı.')
     target = studio.field({'work': work}, 'work', 32, False) or row['work']
+    scope = parse_conversation(row.get('conversation'))
+    if scope['kind'] == 'room' and scope['work']:
+        target = scope['work']
     if not target and db.execute('SELECT COUNT(*) FROM works').fetchone()[0] > 1:
         raise ValueError('İşin hangi esere ait olduğunu seç.')
     if target:
         studio.work_row(db, target)
     return {'action': 'launch', 'route': 'meczup', 'work': target, 'brief': row['goal'],
-            'title': row['goal'].splitlines()[0][:90] if row['goal'] else ''}
+            'title': row['goal'].splitlines()[0][:90] if row['goal'] else '',
+            'conversation': row.get('conversation') or 'meczup'}
 
 
 def works_for(db):

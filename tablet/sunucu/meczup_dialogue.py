@@ -57,12 +57,16 @@ def listing(db):
         for turn in turns:
             if turn['id'] in launches:
                 turn['launch'] = launches[turn['id']]
-    return {"turns":list(reversed(turns)),
+        intent_state = meczup_intent.intent_state(db)
+    else:
+        intent_state = {'ask_first': False, 'suggestion': None}
+    return {"intent_state":intent_state,
+            "turns":list(reversed(turns)),
             "work_count":db.execute('SELECT COUNT(*) FROM works').fetchone()[0],
             "pending_tasks":db.execute("""SELECT COUNT(*) FROM tasks
               WHERE state IN ('Kuyrukta','Çalışıyor','Onay bekliyor')""").fetchone()[0],
             "k4_direct_enabled":k4_direct,
-            "policy":"Sohbet kendiliğinden görev açmaz; yalnız açık bir iş talimatını Meczup başlatır ve tek dokunuşla geri alınır. K4 Katman 1 açıkken bağlı modelle doğrudan konuşulabilir; istersen önizleme kipi her zaman açıktır.",
+            "policy":"Sohbet kendiliğinden görev açmaz; yalnız 2. kişi emir kipindeki bir iş talimatını (ya da Talimata çevir) Meczup başlatır ve tek dokunuşla geri alınır; talimata benzeyen öneri ve ricalarda önce sorar. K4 Katman 1 açıkken bağlı modelle doğrudan konuşulabilir; istersen önizleme kipi her zaman açıktır.",
             "local_only":"Yerel kip metni ve kayıtları saklar; yapay zekâ yanıtı veya bir uzman işi üretmez.",
             "unresolved_requests":[dict(row) for row in db.execute(
               """SELECT request_id,state,created FROM meczup_conversation_requests

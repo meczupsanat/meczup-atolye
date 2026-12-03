@@ -59,6 +59,28 @@ finally:fx.doCleanups()
   await input.fill('Merhaba, nasılsın?');await input.press('Control+Enter');
   await chat.getByText('Merhaba, nasılsın?',{exact:true}).waitFor();
   assert.equal(await chat.locator('.chat-launch').count(),1);
+  // Sıkılaştırılmış niyet: "-alım" iş başlatmaz, tek satırla sorar; "evet" başlatır.
+  await input.fill('Eşik için kapak hazırlayalım');await input.press('Control+Enter');
+  const offered=chat.locator('.chat-launch.is-offered');await offered.waitFor();
+  assert.match(await offered.textContent(),/İş olarak başlatayım mı\?/);
+  assert.equal(await offered.getByRole('button',{name:'Başlat',exact:true}).count(),1);
+  assert.equal(await offered.getByRole('button',{name:'Sohbet kalsın',exact:true}).count(),0);
+  await input.fill('evet');await input.press('Control+Enter');
+  await chat.locator('.chat-launch.is-accepted').waitFor();
+  assert.equal(await chat.locator('.chat-launch.is-launched').count(),2);
+  // Ayarlar → "Emir kipinde de önce sor": açıkken açık emir de yalnız sorulur.
+  await page.locator('#open-settings').click();
+  await page.locator('#desk-settings:not([inert]) summary').filter({hasText:'Meczup sohbeti'}).click();
+  await page.getByLabel('Emir kipinde de önce sor').check();
+  await page.getByText('Meczup artık emir kipinde de önce soracak.').waitFor();
+  await page.locator('#open-settings').click();
+  await input.fill('Eşik için afiş hazırla');await input.press('Control+Enter');
+  await chat.getByText('Bunu iş olarak başlatabilirim; ayarın gereği önce soruyorum.').waitFor();
+  assert.equal(await chat.locator('.chat-launch.is-offered').count(),1);
+  assert.equal(await chat.locator('.chat-launch.is-launched').count(),2);
+  await page.locator('#open-settings').click();
+  await page.getByLabel('Emir kipinde de önce sor').uncheck();
+  await page.locator('#open-settings').click();
   // (e) Doluyken özet üstte, yalnız dolu bölümler.
   await page.locator('#open-today').click();
   await page.locator('#today-grid [data-today-lane]').first().waitFor();
