@@ -131,7 +131,9 @@ finally:
     assert.equal(await pad.locator('#open-autonomy').count(), 0, 'Settings must NOT have redundant #open-autonomy button');
     await pad.locator('#top-status-bar').waitFor({state: 'visible'});
     const livePillText = (await pad.locator('#atelier-live-status').textContent()) || '';
-    assert.ok(livePillText.includes('oda') && livePillText.includes('ajan') && livePillText.includes('iş'), 'Top live pill must show oda/ajan/iş: ' + livePillText);
+    // S12 (c): aktif çalışanlar ya da "Sakin · 10 oda hazır"; model durumu ayrı ve anlaşılır.
+    assert.match(livePillText, /^(Sakin · 10 oda hazır|\d+ oda · \d+ ajan · \d+ iş çalışıyor)( · \d+ onay)?$/, 'Top live pill: ' + livePillText);
+    assert.ok(!/Yerel Kip/.test(await pad.locator('#model-status').textContent()), 'Model durumu anlaşılır olmalı');
     const liveTiers = await pad.evaluate(() => window.liveModelTiers || {});
     assert.ok(liveTiers.strong && liveTiers.standard && liveTiers.cheap, 'window.liveModelTiers must be populated from /api/atolye');
     assert.ok(!String(liveTiers.standard).includes('3.8') && !String(liveTiers.cheap).includes('3.5'), 'No fictional 3.8/3.5 tier names');

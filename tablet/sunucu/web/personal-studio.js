@@ -576,6 +576,8 @@ if(!isPhone){
       return showPersonalStudio(window.activeFocusWork||'');
     }));
   }
+  const modelPill=byId('model-status');
+  modelPill?.addEventListener('click',()=>byId('open-connections')?.click());
   const dock=byId('desk-dock');
   const details=element('details','','secondary-tools');
   details.append(element('summary','Çalışma araçları'));

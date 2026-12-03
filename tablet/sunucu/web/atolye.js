@@ -428,18 +428,30 @@ async function refresh() {
           Number(data.pendingSkillGrowth || 0) +
           Number(data.pendingTrustSuggestions || 0);
         const totalApprovals = pendingMeczup + pendingToday + approvalTasks;
-        const aiTag = data.gemini ? 'Gemini Pro' : 'Yerel Kip';
-        const parts = [
-          aiTag,
-          activeRooms + ' oda',
-          activeAgents + ' ajan',
-          activeJobs + ' iş'
-        ];
-        if (totalApprovals > 0) parts.push(totalApprovals + ' onay');
-        livePill.textContent = parts.join(' · ');
+        // S12 (c): üst çubuk AKTİF ÇALIŞANLARI gösterir; boşta "Sakin · 10 oda hazır".
+        const live = data.liveStatus || {};
+        const base = live.label || (activeJobs
+          ? activeRooms + ' oda · ' + activeAgents + ' ajan · ' + activeJobs + ' iş çalışıyor'
+          : 'Sakin · 10 oda hazır');
+        livePill.textContent = base + (totalApprovals > 0 ? ' · ' + totalApprovals + ' onay' : '');
         livePill.classList.toggle('is-approval', totalApprovals > 0);
-        livePill.title = 'Anlık çalışan oda/ajan/iş sayısı ve bekleyen onaylar (tıklayıp aç)';
-        window.latestTopApprovals = {meczup: pendingMeczup, todayInbox: pendingToday, total: totalApprovals, activeJobs};
+        livePill.classList.toggle('is-busy', Boolean(live.jobs || (live.active_rooms || []).length));
+        livePill.title = 'Şu an çalışan odalar, ajanlar ve işler; bekleyen onaylar. Dokununca ayrıntı.';
+        window.latestTopApprovals = {meczup: pendingMeczup, todayInbox: pendingToday, total: totalApprovals,
+          activeJobs: Number(live.jobs ?? activeJobs)};
+        const modelPill = byId('model-status');
+        const model = data.modelStatus || {label: data.gemini ? 'Gemini bağlı' : 'Model bağlı değil · yerel çalışma', level: data.gemini ? 'ok' : 'off'};
+        if (modelPill) {
+          modelPill.textContent = model.label;
+          modelPill.dataset.level = model.level;
+          modelPill.title = model.detail || '';
+        }
+        paintRoomBadges(live.rooms || {}, pendingMeczup);
+        const todayBtn = byId('open-today');
+        if (todayBtn) {
+          todayBtn.dataset.count = totalApprovals > 0 ? String(totalApprovals) : '';
+          todayBtn.setAttribute('aria-label', 'Bugün' + (totalApprovals ? ' · ' + totalApprovals + ' onay bekliyor' : ''));
+        }
       }
       if (firstConnection && typeof window.refreshPersonalHome === 'function') window.refreshPersonalHome();
     }
@@ -887,6 +899,33 @@ function paintGraph(key, agents) {
   });
 }
 
+// S12 (d): oda düğümlerinde canlı durum rozeti (yürüyen iş, bekleyen onay).
+function paintRoomBadges(roomState, meczupApprovals = 0) {
+  for (const [key, node] of roomButtons) {
+    const state = roomState[key] || {};
+    const running = Number(state.running || 0), approvals = Number(state.approvals || 0);
+    node.classList.toggle('is-running', running > 0);
+    let badge = node.querySelector('.graph-badge');
+    if (!running && !approvals) { badge?.remove(); node.setAttribute('aria-label', rooms[key].name); continue; }
+    if (!badge) { badge = element('span', '', 'graph-badge'); node.append(badge); }
+    badge.classList.toggle('is-approval', approvals > 0);
+    badge.textContent = approvals > 0 ? String(approvals) : String(running);
+    const words = [running ? running + ' iş yürüyor' : '', approvals ? approvals + ' onay bekliyor' : ''].filter(Boolean);
+    badge.title = words.join(' · ');
+    node.setAttribute('aria-label', rooms[key].name + ' · ' + words.join(' · '));
+  }
+  const hub = byId('graph-hub');
+  if (hub) {
+    let badge = hub.querySelector('.graph-badge');
+    if (!meczupApprovals) badge?.remove();
+    else {
+      if (!badge) { badge = element('span', '', 'graph-badge is-approval'); hub.append(badge); }
+      badge.textContent = String(meczupApprovals);
+      badge.title = meczupApprovals + ' Meczup paketi onayını bekliyor';
+    }
+  }
+}
+
 function initializeGraph() {
   for (const key of outerRooms) {
     const node = button('', () => selectRoom(key === selectedRoom ? 'Meczup' : key));
@@ -1204,6 +1243,13 @@ if (!isPhone) {
       }).catch(() => {});
     }
     pairingDialog.showModal();
+    // S12 (h): eşli telefon yoksa QR hemen çıkar (iptal edilecek eski bağlantı yok).
+    api('/api/telefon-eslestir', {action:'status'}).then(info => {
+      createPairing.textContent = info.paired ? 'Yeni QR oluştur (eski telefonun bağlantısı kesilir)' : 'Yeni QR oluştur';
+      if (!info.paired && info.ready && !pairingResult.childElementCount) changePhonePairing('pair');
+      else if (info.paired) pairingStatus.textContent = 'Bir telefon eşli. Yeni telefon için QR oluştur.';
+      else if (!info.ready) pairingStatus.textContent = 'Telefon için yerel ağ ya da ev dışı adres bekleniyor; aşağıdan ekleyebilirsin.';
+    }).catch(() => {});
   });
   saveRemoteBtn?.addEventListener('click', async () => {
     saveRemoteBtn.disabled = true;
@@ -1230,7 +1276,9 @@ if (!isPhone) {
         pairingStatus.textContent = 'Telefon erişimi kaldırıldı.';
         return;
       }
-      pairingResult.append(element('p', 'Elle bağlantı kodu: ' + result.code));
+      createPairing.textContent = 'Yeni QR oluştur (eski telefonun bağlantısı kesilir)';
+      const manual = element('details', '', 'pairing-manual');
+      manual.append(element('summary', 'QR okunmuyorsa: kodu elle gir'), element('p', 'Bağlantı kodu: ' + result.code));
       for (const [label, address] of [['Özel ağ (HTTPS)', result.remote], ['Yerel ağ', result.lan]]) {
         if (!address) continue;
         const block = element('section');
@@ -1243,6 +1291,7 @@ if (!isPhone) {
         pairingResult.append(block);
         window.drawMeczupPairingCode(canvas, link.href);
       }
+      pairingResult.append(manual);
     } catch (error) {
       pairingStatus.textContent = error.message;
     } finally {

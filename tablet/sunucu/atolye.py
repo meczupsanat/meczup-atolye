@@ -43,6 +43,8 @@ import workspace_tools as studio
 import marketing
 import scope_brake
 import error_log
+import meczup_intent
+import desk_overview
 import company_ops
 import instruction_snippets
 
@@ -394,6 +396,7 @@ def initialize():
         development_register.initialize(db)
         scope_brake.initialize(db)
         error_log.initialize(db)
+        meczup_intent.initialize(db)
         remote_tools.initialize(db)
         mcp_tools.initialize(db)
         paper_broker.initialize(db)
@@ -1598,7 +1601,8 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/api/masa-notlari':
                 return {'notes': company_ops.desk_notes(db)}
             if path == '/api/bugun':
-                return today_queue(db, studio.field(query, 'work', 32, False), bool(API_KEY))
+                return {**today_queue(db, studio.field(query, 'work', 32, False), bool(API_KEY)),
+                        'brief': desk_overview.daily_brief(db)}
             if path == '/api/ajan-gorevi':
                 return task_details(db, studio.field(query, 'id', 32))
             if path == '/api/yonetim':
@@ -1666,6 +1670,7 @@ class Handler(BaseHTTPRequestHandler):
                 return development_register.listing(db)
             if path == '/api/eserler':
                 return {'works': studio.list_works(db), 'rooms': studio.ROOMS, 'gemini': bool(API_KEY),
+                        'cards': desk_overview.work_cards(db, asset_root()),
                         'gemini_paid': bool(API_KEY_PAID), 'gemini_paid_remembered': GEMINI_PAID_REMEMBERED}
             if path == '/api/firsatlar':
                 return {'items':opportunities.list_items(db)}
@@ -1846,6 +1851,23 @@ class Handler(BaseHTTPRequestHandler):
                       if editorial else agent_evaluation.finish(db, request_id, identity, version, model, answer, elapsed))
             return {'id': result}
 
+    def launch_from_chat(self, goal, work):
+        """S12 (b): Meczup sohbetinden niyeti anlaşılan işi Meczup yönetiminde başlatır."""
+        if not goal:
+            raise ValueError('Başlatılacak bir talimat yok.')
+        pro_model = live_default_gemini_model(prefer_pro=True) if API_KEY else ''
+        payload = {'action': 'launch', 'route': 'meczup', 'work': work, 'brief': goal,
+                   'title': goal.splitlines()[0][:90], 'request_id': studio.identifier()}
+        if not work:
+            payload['create_work_title'] = goal.splitlines()[0][:70]
+        result = atelier_hierarchy.launch_chain(
+            database, asset_root(), payload, api_key=API_KEY, default_gemini_model=pro_model,
+            model_resolver=choose_zero_token_stage_model, wake_event=WAKE)
+        with database() as db:
+            title = db.execute('SELECT title FROM works WHERE id=?', (result['work'],)).fetchone()[0]
+        return {'run': result['run'], 'work': result['work'], 'work_title': title,
+                'summary': meczup_intent.stage_summary(result['stages'], room_files.ROOM_NAMES)}
+
     def conversation(self, data, preview=False):
         with database() as db:
             context = studio.chat_context(db, data, asset_root(), company_ops.methods)
@@ -1925,6 +1947,23 @@ class Handler(BaseHTTPRequestHandler):
                     database,asset_root(),data,
                     api_key=API_KEY,default_gemini_model=pro_model,
                     model_resolver=choose_zero_token_stage_model,advisor_call=adv_fn,wake_event=WAKE)
+            if action in ('chat_undo','chat_dismiss'):
+                turn=studio.field(data,'turn',32)
+                with database() as db:
+                    db.execute('BEGIN IMMEDIATE')
+                    return meczup_intent.undo(db,turn) if action=='chat_undo' else meczup_intent.dismiss(db,turn)
+            if action=='chat_launch':
+                turn=studio.field(data,'turn',32)
+                with database() as db:
+                    payload=meczup_intent.relaunch_payload(db,turn,studio.field(data,'work',32,False))
+                launched=self.launch_from_chat(payload['brief'],payload['work'])
+                with database() as db:
+                    db.execute('BEGIN IMMEDIATE')
+                    row=meczup_intent.get(db,turn)
+                    meczup_intent.link(db,turn,intent=row['intent'],state='launched',work=launched['work'],
+                                       run=launched['run'],summary=launched['summary'],goal=row['goal'],reason=row['reason'])
+                    return {**meczup_intent.for_turns(db,[turn])[turn],
+                            'message':meczup_intent.launched_reply(launched['work_title'],launched['summary'])}
             with database() as db:
                 if action=='inspect_files':
                     return atelier_hierarchy.inspect_uploaded_files(
@@ -2493,6 +2532,11 @@ class Handler(BaseHTTPRequestHandler):
                 raise RuntimeError('Google raporunun biçimi okunamadı.') from None
         if path == '/api/telefon-eslestir':
             action = data.get('action')
+            if action == 'status':
+                # S12 (h): QR'ı kendiliğinden göstermek için; eşli telefon varsa yeni kod ancak sahip isterse.
+                with database() as db:
+                    paired = bool(db.execute('SELECT 1 FROM phone_session').fetchone())
+                return {'paired': paired, 'ready': bool(PHONE_LAN_URL or PHONE_REMOTE_URL)}
             if action not in ('pair', 'revoke'):
                 raise ValueError('Eşleştirme işlemini seç.')
             if action == 'pair' and not (PHONE_LAN_URL or PHONE_REMOTE_URL):
@@ -2701,6 +2745,9 @@ class Handler(BaseHTTPRequestHandler):
                 if mode not in ('gemini','gateway'):raise ValueError('Yalnız gerçek model sohbeti önizlenir.')
                 with database() as db:
                     result=meczup_dialogue.preview(db,data,TOKEN,model,asset_root())
+                    if data.get('auto_intent') is True:
+                        result['intent']=meczup_intent.classify(data.get('message',''),meczup_intent.works_for(db),
+                                                                studio.field(data,'work',32,False))['kind']
                     if gateway:
                         result['maximum_micros']=model_gateway.bound(gateway,result['prompt'])
                         result['cost']='Kayıtlı tarifeyle rezervasyon üst sınırı '+str(result['maximum_micros']/1000000)+' USD. Sağlayıcı faturası ayrıca teyit edilir.'
@@ -2722,8 +2769,23 @@ class Handler(BaseHTTPRequestHandler):
                     model_call_by_tier=tier_fn,
                     root=asset_root(),
                 )
+                intent = None
+                if data.get('auto_intent') is True and not cmd_reply:
+                    with database() as db:
+                        intent = meczup_intent.classify(data.get('message', ''), meczup_intent.works_for(db),
+                                                        studio.field(data, 'work', 32, False))
+                launched = None
                 if cmd_reply:
                     answer = cmd_reply
+                elif intent and intent['kind'] == 'instruction':
+                    try:
+                        launched = self.launch_from_chat(meczup_intent.goal_from(data.get('message')), intent['work'])
+                        answer = meczup_intent.launched_reply(launched['work_title'], launched['summary'])
+                    except (ValueError, OSError, RuntimeError) as exc:
+                        answer = 'İşi başlatamadım: ' + str(exc)[:300]
+                        intent = {**intent, 'kind': 'ask', 'reason': 'Başlatma hatası.'}
+                elif intent and intent.get('needs_work'):
+                    answer = meczup_intent.ask_reply()
                 elif mode=='gemini':
                     answer=ask_gemini(model,claim['context']['prompt'],purpose='Meczup serbest sohbet')
                 elif mode=='gateway':
@@ -2734,7 +2796,17 @@ class Handler(BaseHTTPRequestHandler):
                         answer=episode_status.local_reply(db,asset_root(),data['message']) or meczup_dialogue.local_note(claim)
                 with database() as db:
                     db.execute('BEGIN IMMEDIATE')
-                    return meczup_dialogue.complete(db,claim,answer)
+                    done = meczup_dialogue.complete(db,claim,answer)
+                    if launched:
+                        meczup_intent.link(db, done['id'], intent='instruction', state='launched',
+                                           work=launched['work'], run=launched['run'], summary=launched['summary'],
+                                           goal=meczup_intent.goal_from(data.get('message')), reason=intent['reason'])
+                    elif intent and intent['kind'] == 'ask':
+                        meczup_intent.link(db, done['id'], intent='ask', state='offered', work=intent['work'],
+                                           goal=meczup_intent.goal_from(data.get('message')), reason=intent['reason'])
+                    if intent and intent['kind'] != 'chat':
+                        done['launch'] = meczup_intent.for_turns(db, [done['id']]).get(done['id'])
+                    return done
             except Exception:
                 # A network timeout or server failure is NOT proof that the
                 # provider did not charge. Never transparently repeat it.
@@ -3352,6 +3424,15 @@ class Handler(BaseHTTPRequestHandler):
                 db.execute("SELECT COUNT(*) FROM trust_units WHERE state='suggested'").fetchone()[0]
                 if db.execute("SELECT 1 FROM sqlite_master WHERE name='trust_units'").fetchone() else 0
             )
+            live_status = {} if phone else desk_overview.live_status(db, tasks)
+            if live_status:
+                live_status['label'] = desk_overview.live_label(live_status)
+            try:
+                gateways = [] if phone else model_gateway.listing(db)
+            except Exception:
+                gateways = []
+            model_state = desk_overview.model_status(db, gemini=bool(API_KEY), gemini_paid=bool(API_KEY_PAID),
+                                                     gateways=gateways)
             connected_social = (
                 db.execute("SELECT COUNT(*) FROM social_accounts WHERE connected=1").fetchone()[0]
                 if db.execute("SELECT 1 FROM sqlite_master WHERE name='social_accounts'").fetchone() else 0
@@ -3383,7 +3464,8 @@ class Handler(BaseHTTPRequestHandler):
                          'pendingSpecialistSuggestions': pending_spec_suggestions,
                          'pendingSkillGrowth': pending_skill_growth,
                          'pendingTrustSuggestions': pending_trust,
-                         'connectedSocialCount': connected_social})
+                         'connectedSocialCount': connected_social,
+                         'liveStatus': live_status, 'modelStatus': model_state})
 
     def do_POST(self):
         request = urlsplit(self.path)

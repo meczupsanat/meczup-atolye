@@ -39,14 +39,16 @@ finally:
     const button = name => page.getByRole('button', {name, exact:true});
     await page.evaluate(() => showMeczupChat());
     const msg = page.locator('#chat-dock-slot').getByLabel('Meczup’a sohbet mesajı');
-    for (const text of ['Örnek ses seçimini kaydet.', 'Görsel ekip sonraki sahne planını yazsın.']) {
+    // S12 (b): açık iş talimatı ("… yazsın") artık Meczup tarafından başlatılır; bu senaryo
+    // sohbetten parça seçip plan kurmayı sınadığı için mesajlar sohbet biçiminde.
+    for (const text of ['Örnek ses seçimini kaydet.', 'Görsel ekip sonraki sahne planını sonra konuşalım.']) {
       await msg.fill(text);
       await page.locator('#chat-dock-slot').getByRole('button',{name:'Gönder',exact:true}).click();
       await page.getByText(text, {exact:true}).waitFor();
     }
     const status = () => page.evaluate(work => api('/api/ekip?work='+work),info.work);
     assert.equal((await status()).jobs.length,0);
-    for (const text of ['Örnek ses seçimini kaydet.', 'Görsel ekip sonraki sahne planını yazsın.']) {
+    for (const text of ['Örnek ses seçimini kaydet.', 'Görsel ekip sonraki sahne planını sonra konuşalım.']) {
       const turn = page.locator('.meczup-dialogue-turn').filter({has:page.getByText(text,{exact:true})});
       await turn.getByLabel('Mesaj seçenekleri',{exact:true}).click();
       await turn.getByRole('button',{name:'Seçime ekle',exact:true}).click();

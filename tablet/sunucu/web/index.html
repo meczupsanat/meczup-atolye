@@ -37,7 +37,8 @@
  <a class="brand" href="/"><img src="/simge-192.png" alt="" width="44" height="44"><span>Atölye</span></a>
  <div class="top-status-bar" id="top-status-bar" hidden>
   <select id="active-work-focus" class="top-work-select" aria-label="Odaklanılan eser"><option value="">Odak: Tüm eserler</option></select>
-  <button type="button" class="quiet top-live-pill" id="atelier-live-status" title="Çalışan zincirleri ve Meczup onay paketlerini gör">Durum kontrol ediliyor…</button>
+  <button type="button" class="quiet top-live-pill" id="atelier-live-status" title="Şu an çalışan odalar, ajanlar ve işler; dokununca ayrıntı">Durum kontrol ediliyor…</button>
+  <button type="button" class="quiet top-model-pill" id="model-status" title="Bağlı model ve bütçe durumu">Model durumu…</button>
  </div>
 </header>
 <main>
@@ -50,14 +51,19 @@
  <p id="notice" role="status" hidden></p>
  <dialog id="phone-pairing" class="panel" aria-labelledby="phone-pairing-title">
   <h2 id="phone-pairing-title">Telefonu eşleştir</h2>
-  <p>Yeni kod oluşturduğunda önceki telefon bağlantısı iptal edilir. Ev dışından erişim için Tailscale / HTTPS adresini de buradan kaydedebilirsin.</p>
-  <label for="phone-remote-url">Ev dışı uzak telefon adresi (Tailscale / HTTPS · isteğe bağlı)</label>
-  <div class="login-row"><input id="phone-remote-url" type="url" placeholder="https://cihaz.tailnet.ts.net veya http://100.x.y.z:8766" maxlength="280"><button class="quiet" id="save-phone-remote" type="button">Adresi kaydet</button></div>
-  <button class="primary" id="create-phone-pairing" type="button">Yeni telefon kodu oluştur</button>
-  <button id="revoke-phone-pairing" type="button">Telefon erişimini kaldır</button>
+  <p class="pairing-lead">Telefonun kamerasıyla QR kodu okut; bağlantı kendiliğinden kurulur.</p>
   <p id="phone-pairing-status" role="status"></p>
   <div id="phone-pairing-result"></div>
-  <form method="dialog"><button>Kapat</button></form>
+  <button class="primary" id="create-phone-pairing" type="button">Yeni QR oluştur</button>
+  <details class="pairing-more">
+   <summary>Ev dışından erişim (isteğe bağlı)</summary>
+   <label for="phone-remote-url">Uzak telefon adresi (Tailscale / HTTPS)</label>
+   <div class="login-row"><input id="phone-remote-url" type="url" placeholder="https://cihaz.tailnet.ts.net veya http://100.x.y.z:8766" maxlength="280"><button class="quiet" id="save-phone-remote" type="button">Adresi kaydet</button></div>
+  </details>
+  <div class="pairing-foot">
+   <button class="quiet" id="revoke-phone-pairing" type="button">Telefon erişimini kaldır</button>
+   <form method="dialog"><button>Kapat</button></form>
+  </div>
  </dialog>
  <div id="workspace" hidden>
   <nav class="phone-tabs" aria-label="Telefon paneli" hidden>
@@ -74,7 +80,7 @@
   <section id="phone-unified-host" class="studio-list" hidden></section>
   <div class="desk-frame">
    <aside class="desk-rail" id="left-rail">
-    <button class="rail-toggle" id="open-today" type="button" aria-controls="today" aria-expanded="false" aria-label="Bugün" data-tip="Bugün"><span aria-hidden="true">▤</span></button>
+    <button class="rail-toggle" id="open-today" type="button" aria-controls="today" aria-expanded="false" aria-label="Bugün" data-tip="Bugün"><span class="rail-icon" aria-hidden="true">☀</span><span class="rail-caption" aria-hidden="true">Bugün</span></button>
   <section class="today" id="today" aria-labelledby="today-title" inert>
    <div class="today-header">
     <div><h1 id="today-title">Bugün</h1><p id="today-date"></p></div>
@@ -166,7 +172,7 @@
   </div>
    </div>
    <aside class="desk-rail desk-rail-right" id="right-rail">
-    <button class="rail-toggle" id="open-settings" type="button" aria-controls="desk-settings" aria-expanded="false" aria-label="Ayarlar" data-tip="Ayarlar"><span aria-hidden="true">⚙</span></button>
+    <button class="rail-toggle" id="open-settings" type="button" aria-controls="desk-settings" aria-expanded="false" aria-label="Ayarlar" data-tip="Ayarlar"><span class="rail-icon" aria-hidden="true">⚙</span><span class="rail-caption" aria-hidden="true">Ayarlar</span></button>
     <section id="desk-settings" class="rail-content" inert>
      <h2>Ayarlar</h2>
      <details class="desk-setting">

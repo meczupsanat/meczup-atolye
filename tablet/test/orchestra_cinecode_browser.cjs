@@ -53,7 +53,8 @@ finally:fx.doCleanups()
   assert.equal(await page.locator('#today-project-center').count(),0);
   const todayText=await page.locator('#today').evaluate(el=>el.textContent||'');
   assert.equal(todayText.includes('İlk eserini aç'),false);
-  assert.equal(todayText.includes('Onay bekliyor'),true);
+  // S12 (e): boş Bugün dört "0" yerine Meczup'un günlük özetini gösterir.
+  assert.equal(todayText.includes('Meczup’un özeti'),true);
   await page.locator('#open-today').click();
   // Verify Meczup chat dock resizes freely past 300px without #desk-bottom clipping
   const dockHandle=page.getByRole('separator',{name:'Meczup sohbet alanının yüksekliği'});
@@ -90,16 +91,22 @@ finally:fx.doCleanups()
   assert.equal(financeText.includes('Fed duyurularını getir'),false);
   await financeDialog.getByRole('button',{name:'Finans sohbetini kapat',exact:true}).click();
 
-  // Verify unified Meczup action bar (Dosya ekle, Meczup yönetsin, Çok odalı plan, Gemini bağla)
+  // S12 (b): Meczup sohbetinde yalnız "Dosya ekle" ve "Gönder"; niyeti Meczup anlar.
   const meczupDlg=page.getByRole('dialog',{name:'Meczup sohbeti',exact:true});
-  await meczupDlg.getByRole('button',{name:'Canlı AI kapalı · Gemini bağla',exact:true}).waitFor();
+  await meczupDlg.getByRole('button',{name:'Gönder',exact:true}).waitFor();
+  for(const old of ['Meczup yönetsin','Çok odalı plan','Talimata çevir','🚀 Talimatı başlat','Canlı AI kapalı · Gemini bağla'])
+    assert.equal(await meczupDlg.getByRole('button',{name:old,exact:true}).count(),0,old);
+  // S12 (c): model durumu üst çubukta, anlaşılır dille.
+  assert.match(await page.locator('#model-status').textContent(),/Model bağlı değil/);
   await meczupDlg.getByRole('button',{name:'Dosya ekle',exact:true}).click();
   await page.getByRole('heading',{name:'Meczup’a dosya bırak',exact:true}).waitFor();
   await page.locator('#desk-close').click();
-  await meczupDlg.getByRole('button',{name:'Meczup yönetsin',exact:true}).click();
+  // Eski düğmelerin açtığı ekranlar masadan erişilebilir kalır.
+  await page.locator('#start-personal-work').click();
   await page.getByRole('heading',{name:'Meczup · Birlikte çalışalım',exact:true}).waitFor();
   await page.locator('#desk-close').click();
-  await meczupDlg.getByRole('button',{name:'Çok odalı plan',exact:true}).click();
+  await page.getByText('Çalışma araçları',{exact:true}).click();
+  await page.locator('#open-meczup-plan').click();
   await page.getByRole('heading',{name:'Meczup · Çok odalı çalışma planı',exact:true}).waitFor();
   const planRoomOptions=await page.locator('.meczup-plan-stage select').first().evaluate(sel=>[...sel.options].map(o=>o.textContent));
   assert.ok(planRoomOptions.includes('Finans'),JSON.stringify(planRoomOptions));

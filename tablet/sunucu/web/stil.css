@@ -2030,3 +2030,168 @@ body.phone #phone-unified-host .studio-actions-row {
 .scorecard-table th:first-child,.scorecard-table td:first-child{text-align:left}
 .scorecard-table tr.scorecard-room th,.scorecard-table tr.scorecard-room td{font-weight:600;background:rgba(214,170,98,.08)}
 .scorecard-table tr.scorecard-agent td:first-child{padding-left:1.4rem;color:#d8d2c4}
+
+/* ===== S12 tasarım (3 Aralık 2026) ===== */
+/* (a) Boş sohbet yer kaplamaz: çerçeve yalnız yazma satırı kadar. */
+body:not(.phone) .chat-frame.is-docked.is-empty:not(.user-sized) { height: auto !important; min-height: 0; }
+.chat-frame.is-empty .chat-panel .chat-composer { border-top: 0; }
+/* (b) Yalnız "Dosya ekle" + yazma alanı + "Gönder". */
+.chat-panel .chat-composer .chat-entry-row {
+  display: flex; align-items: flex-end; gap: .45rem; width: 100%; flex-basis: 100%;
+}
+.chat-panel .chat-entry-row > textarea {
+  flex: 1; min-width: 0; min-height: 48px; height: 48px; margin: 0; resize: none; line-height: 1.4;
+}
+.chat-panel .chat-entry-row > button { min-height: 48px; padding: .5rem 1rem; flex: none; }
+.chat-panel .chat-entry-row > .chat-send {
+  border-color: rgba(237, 196, 134, .7);
+  background: linear-gradient(180deg, #e7c48b, #c99b5c); color: #1d1710; font-weight: 650;
+}
+.chat-panel .chat-composer > details.chat-settings { flex-basis: 100%; font-size: .8rem; margin: 0; }
+.chat-panel .chat-composer > details.chat-settings > summary {
+  display: inline-flex; align-items: center; min-height: 32px; color: var(--muted); cursor: pointer;
+}
+body:not(.phone) .chat-frame.is-docked .chat-composer { max-height: none; }
+/* Meczup'un başlattığı/sorduğu iş, turun altında tek satır. */
+.chat-launch {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .45rem;
+  margin-top: .4rem; padding-top: .4rem; border-top: 1px dashed rgba(237, 196, 134, .3);
+}
+.chat-launch-text { font-size: .86rem; color: #f3dcb6; margin-right: auto; }
+.chat-launch.is-undone .chat-launch-text, .chat-launch.is-dismissed .chat-launch-text { color: var(--muted); }
+.chat-launch button, .chat-launch select { min-height: 44px; font-size: .86rem; padding: .3rem .8rem; width: auto; }
+
+/* (c) Üst çubuk: aktif çalışanlar + anlaşılır model durumu. */
+.top-live-pill.is-busy::before { color: #8fd3a9; animation: s12-blink 1.6s ease-in-out infinite; }
+.top-model-pill {
+  display: inline-flex; align-items: center; min-height: 44px; padding: .22rem .75rem; border-radius: 99px;
+  font-size: .8rem; color: #d8e6ee; border: 1px solid rgba(143, 211, 169, .45);
+  background: rgba(20, 44, 36, .55); white-space: nowrap;
+}
+.top-model-pill[data-level="off"] { color: #f3dcb6; border-color: rgba(237, 196, 134, .45); background: rgba(48, 38, 24, .6); }
+.top-model-pill[data-level="warn"], .top-model-pill[data-level="over"] { color: #ffe0b0; border-color: rgba(233, 167, 90, .8); background: rgba(96, 56, 18, .7); }
+body:not(.phone) .top-live-pill, body:not(.phone) .top-work-select { min-height: 44px; font-size: .82rem; }
+.phone .top-model-pill { display: none; }
+@keyframes s12-blink { 50% { opacity: .35; } }
+
+/* (d) Oda düğümlerinde canlı durum rozeti. */
+.graph-node { position: absolute; }
+.graph-badge {
+  position: absolute; top: -4px; left: calc(50% + 12px); z-index: 2;
+  min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px;
+  display: grid; place-items: center; font: 700 .74rem/1 system-ui, sans-serif;
+  color: #0f1a14; background: #8fd3a9; border: 2px solid #101821;
+}
+.graph-badge.is-approval { color: #1d1408; background: #f0c071; }
+.graph-hub .graph-badge { left: auto; right: -6px; top: -6px; }
+.graph-node.is-running .graph-icon { animation: atelier-pulse 2.6s ease-in-out infinite; border-color: #8fd3a9; }
+@media (prefers-reduced-motion: reduce) {
+  .graph-node.is-running .graph-icon, .top-live-pill.is-busy::before { animation: none; }
+}
+
+/* (e) Bugün: Meczup'un günlük özeti. */
+.today-brief {
+  padding: .7rem .8rem; margin: 0 0 .5rem; border-radius: 12px;
+  border: 1px solid rgba(237, 196, 134, .26); background: rgba(36, 30, 22, .45);
+}
+.today-brief-title { margin: 0 0 .35rem; font: 600 1.05rem/1.3 var(--display); color: var(--gold); }
+.today-brief ul { margin: 0; padding-left: 1.05rem; display: grid; gap: .3rem; font-size: .88rem; line-height: 1.45; }
+.today-brief-hint { margin: .5rem 0 0; font-size: .8rem; color: var(--muted); }
+.desk-rail .today { padding-left: .9rem; padding-right: .9rem; }
+.desk-rail .today-grid { padding: 0 .1rem; }
+
+/* (g) Sol/sağ ray: simge + yazı; "Bugün" açıkça okunur, onay sayısı rozet. */
+.rail-toggle {
+  width: 48px; height: 56px; top: .35rem; left: 3px; gap: 1px; align-content: center;
+  grid-template-rows: auto auto; font-size: 1.3rem;
+}
+.desk-rail-right .rail-toggle { right: 3px; }
+.rail-toggle .rail-icon { line-height: 1; }
+.rail-toggle .rail-caption { font: 600 .66rem/1 system-ui, sans-serif; letter-spacing: .01em; color: #d5dde2; }
+.rail-toggle[aria-expanded=true] .rail-caption { color: var(--gold); }
+.rail-toggle[aria-expanded=false]::after { display: none !important; }
+#open-today[data-count]:not([data-count=""])::before {
+  content: attr(data-count); position: absolute; top: 2px; right: 0; min-width: 18px; height: 18px; padding: 0 4px;
+  border-radius: 9px; background: #f0c071; color: #1d1408; font: 700 .68rem/18px system-ui, sans-serif; text-align: center;
+}
+.desk-rail #today-title, .desk-rail #today-date { margin-left: 3.4rem; }
+
+/* (f) Eserler kart olarak. */
+.studio-list.work-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: .6rem; }
+.work-card { padding: 0 !important; overflow: hidden; }
+.work-card-open {
+  display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: .7rem; align-items: start;
+  width: 100%; min-height: 88px; padding: .65rem .75rem; text-align: left; border: 0; border-radius: inherit;
+  background: transparent;
+}
+.work-card-open:hover { background: #ffffff08; }
+.work-card-cover {
+  width: 64px; height: 64px; border-radius: 10px; display: grid; place-items: center; overflow: hidden;
+  font: 650 1.7rem/1 var(--display); color: #f1c88f;
+  background: radial-gradient(circle at 35% 30%, #3a4a56, #1b2731); border: 1px solid rgba(237, 196, 134, .3);
+}
+.work-card-cover img { width: 100%; height: 100%; object-fit: cover; }
+.work-card-text { display: grid; gap: .12rem; min-width: 0; }
+.work-card-title { font: 650 1.08rem/1.25 var(--display); color: #f6e7ce; overflow-wrap: anywhere; }
+.work-card-kind { font-size: .78rem; color: var(--muted); }
+.work-card-status { font-size: .82rem; font-weight: 600; color: #d8e6ee; }
+.work-card.tone-running .work-card-status { color: #8fd3a9; }
+.work-card.tone-approval .work-card-status { color: #f0c071; }
+.work-card-next { font-size: .8rem; color: #cdd6dc; overflow-wrap: anywhere; }
+.work-card-next:empty { display: none; }
+
+/* (h) Telefon eşleştirme: önce QR. */
+#phone-pairing { max-width: min(34rem, calc(100% - 24px)); }
+#phone-pairing .pairing-lead { color: #e8dece; margin: .2rem 0 .6rem; }
+#phone-pairing-result section { display: grid; justify-items: center; gap: .3rem; margin: .3rem 0 .6rem; }
+#phone-pairing-result canvas { width: min(240px, 70vw); height: auto; background: #fff; padding: 10px; border-radius: 12px; }
+#phone-pairing-result h3 { margin: .2rem 0 0; font-size: .95rem; }
+#phone-pairing-result a { font-size: .8rem; color: var(--muted); overflow-wrap: anywhere; }
+#phone-pairing .pairing-more, #phone-pairing .pairing-manual { margin: .5rem 0; }
+#phone-pairing summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: #dfe6ea; }
+#phone-pairing .pairing-foot { display: flex; justify-content: space-between; gap: .5rem; flex-wrap: wrap; margin-top: .6rem; }
+#phone-pairing button { min-height: 48px; }
+
+/* (i) Dokunma alanı ≥48 px (ana yüzey) ve küçük metinlerde okunur kontrast. */
+body:not(.phone) #desk-dock > button, body:not(.phone) #desk-dock .secondary-tools > summary,
+body:not(.phone) #desk-bottom > nav button, body:not(.phone) #start-personal-work { min-height: 48px; }
+.desk-rail .today-item { min-height: 48px; }
+.desk-rail .today-lane-head { min-height: 44px; display: flex; align-items: center; justify-content: space-between; }
+.rail-content > button { min-height: 48px; }
+.chat-window-controls button { min-width: 44px; min-height: 44px; }
+.graph-icon { min-width: 48px; min-height: 48px; }
+.desk-stage .graph-icon { min-width: clamp(44px, 10cqh, 52px); min-height: clamp(44px, 10cqh, 52px); }
+.graph-label { overflow-wrap: normal; word-break: normal; hyphens: manual; }
+@media (max-width: 520px) {
+  .graph-node, .room-graph .agent-object { width: min(84px, 22%); }
+  .graph-label { font-size: .66rem; white-space: normal; }
+  .graph-icon { min-width: 40px; min-height: 40px; }
+  body:not(.phone) .top { flex-wrap: wrap; gap: .4rem; }
+  body:not(.phone) .top-status-bar { width: 100%; justify-content: flex-start; }
+  body:not(.phone) .top-live-pill { max-width: 100%; }
+}
+/* S12 düzeltmeleri: boş sohbette pencere düğmeleri "Gönder"in üstüne binmez; dar ekranda yazma alanı tam satır. */
+body:not(.phone) .chat-frame.is-docked.is-empty:not(.user-sized) > .window-titlebar { display: none !important; }
+@media (max-width: 520px) {
+  .desk-stage .room-graph { min-height: 430px; }
+  .chat-panel .chat-composer .chat-entry-row { flex-wrap: wrap; }
+  .chat-panel .chat-entry-row > textarea { flex-basis: 100%; order: -1; height: 64px; }
+  .chat-panel .chat-entry-row > .chat-attach { margin-right: auto; }
+}
+@media (max-width: 520px) {
+  body:not(.phone) .top-status-bar {
+    flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px;
+  }
+  body:not(.phone) .top-status-bar > * { flex: none; }
+  body:not(.phone) .top-status-bar::-webkit-scrollbar { display: none; }
+}
+/* S12 (i) kalan dokunma hedefleri */
+body:not(.phone) .top-live-pill, body:not(.phone) .top-work-select, body:not(.phone) .top-model-pill { min-height: 48px; }
+body:not(.phone) #desk-dock #start-personal-work { min-height: 48px; }
+body:not(.phone) #desk-dock .secondary-tools-menu > button { min-height: 48px; }
+.desk-rail .today-actions select, .desk-rail .today-actions #today-refresh { min-height: 48px; }
+.chat-panel .chat-composer > details.chat-settings > summary { min-height: 44px; }
+@media (max-width: 520px) {
+  body:not(.phone) .top { max-width: 100vw; overflow: hidden; }
+  body:not(.phone) .top-status-bar { flex: 1 1 100%; width: 100%; max-width: 100%; min-width: 0; }
+}

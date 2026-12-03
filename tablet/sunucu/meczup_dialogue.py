@@ -51,12 +51,18 @@ def listing(db):
         k4_direct = bool(autonomy_policy.get_policy(db).get('layer1_auto', True))
     except Exception:
         k4_direct = False
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='meczup_chat_launches'").fetchone():
+        import meczup_intent  # S12 (b): Meczup'un başlattığı/sorduğu işler tura bağlı görünür.
+        launches = meczup_intent.for_turns(db, [t['id'] for t in turns])
+        for turn in turns:
+            if turn['id'] in launches:
+                turn['launch'] = launches[turn['id']]
     return {"turns":list(reversed(turns)),
             "work_count":db.execute('SELECT COUNT(*) FROM works').fetchone()[0],
             "pending_tasks":db.execute("""SELECT COUNT(*) FROM tasks
               WHERE state IN ('Kuyrukta','Çalışıyor','Onay bekliyor')""").fetchone()[0],
             "k4_direct_enabled":k4_direct,
-            "policy":"Sohbet, kendiliğinden görev açmaz. K4 Katman 1 açıkken bağlı modelle doğrudan konuşulabilir; istersen önizleme kipi her zaman açıktır.",
+            "policy":"Sohbet kendiliğinden görev açmaz; yalnız açık bir iş talimatını Meczup başlatır ve tek dokunuşla geri alınır. K4 Katman 1 açıkken bağlı modelle doğrudan konuşulabilir; istersen önizleme kipi her zaman açıktır.",
             "local_only":"Yerel kip metni ve kayıtları saklar; yapay zekâ yanıtı veya bir uzman işi üretmez.",
             "unresolved_requests":[dict(row) for row in db.execute(
               """SELECT request_id,state,created FROM meczup_conversation_requests

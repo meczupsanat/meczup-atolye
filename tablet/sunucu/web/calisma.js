@@ -168,14 +168,46 @@ async function showWorks(edit = null) {
   const search = studioControl('input', {type:'search', placeholder:'Eser ara'});
   search.setAttribute('aria-label','Eser ara');
   panel.append(search);
-  const list = element('div', '', 'studio-list');
-  for (const work of data.works) {
-    const item = element('article', '', 'studio-record');
-    item.append(studioButton(work.title, () => showWork(work.id)), element('p', work.kind));
-    list.append(item);
-  }
+  // S12 (f): eserler kart olarak — tür, durum, sıradaki adım, küçük görsel.
+  const list = element('div', '', 'studio-list work-cards');
+  for (const work of data.works) list.append(workCard(work, (data.cards || {})[work.id] || {}));
   panel.append(list);
   search.addEventListener('input',()=>{for(const item of list.children)item.hidden=!item.textContent.toLocaleLowerCase('tr').includes(search.value.toLocaleLowerCase('tr'));});
+}
+
+const workKindSymbols = {'Kitap':'❧', 'Şarkı':'♫', 'Video':'▶', 'Araştırma':'◎', 'Diğer':'◇'};
+const workThumbs = new Map();
+async function workThumb(asset) {
+  if (!workThumbs.has(asset)) workThumbs.set(asset, fetch(queryPath('/api/eser-indir', {id:asset}),
+    {headers:{Authorization:'Bearer ' + token}}).then(r => r.ok ? r.blob() : null)
+    .then(blob => blob ? URL.createObjectURL(blob) : null).catch(() => null));
+  return workThumbs.get(asset);
+}
+
+function workCard(work, card) {
+  const item = element('article', '', 'studio-record work-card tone-' + (card.tone || 'idle'));
+  const open = button('', () => studioAction(open, () => showWork(work.id)));
+  open.className = 'work-card-open';
+  open.setAttribute('aria-label', work.title);  // erişilebilir ad = eser adı (testler ve ekran okuyucu)
+  const cover = element('span', workKindSymbols[work.kind] || '◇', 'work-card-cover');
+  cover.setAttribute('aria-hidden', 'true');
+  if (card.thumb) workThumb(card.thumb).then(url => {
+    if (!url) return;
+    const img = element('img');
+    img.alt = ''; img.src = url; img.loading = 'lazy';
+    cover.replaceChildren(img);
+  });
+  const text = element('span', '', 'work-card-text');
+  text.append(element('strong', work.title, 'work-card-title'),
+    element('span', [work.kind, card.series].filter(Boolean).join(' · '), 'work-card-kind'),
+    element('span', card.status || 'Sakin', 'work-card-status'),
+    element('span', card.next ? 'Sıradaki: ' + card.next : '', 'work-card-next'));
+  const meta = text.querySelector('.work-card-kind');
+  meta.id = 'work-card-' + work.id;
+  open.setAttribute('aria-describedby', meta.id);
+  open.append(cover, text);
+  item.append(open);
+  return item;
 }
 
 const workUploadRequests = new WeakMap();
@@ -1943,13 +1975,28 @@ let todaySnapshot = '';
 let todayExpanded = new Set();
 const todayOpenLanes = new Set(['approval']);
 
+// S12 (e): Bugün boşken dört "0" yerine Meczup'un günlük özeti; doluyken özet üstte, yalnız dolu bölümler.
+function todayBrief(brief, quiet) {
+  const box = element('section', '', 'today-brief');
+  box.setAttribute('aria-label', 'Meczup’un günlük özeti');
+  box.append(element('p', (brief?.greeting || 'Merhaba.') + ' Meczup’un özeti:', 'today-brief-title'));
+  const list = element('ul');
+  for (const line of brief?.lines || []) list.append(element('li', line));
+  if (quiet) list.append(element('li', 'Bekleyen onay, takılan ya da sıradaki iş yok.'));
+  box.append(list);
+  if (quiet && brief?.hint) box.append(element('p', brief.hint, 'today-brief-hint'));
+  return box;
+}
+
 function renderToday(data) {
   const grid = byId('today-grid');
   const groups = new Map(todayLanes.map(([key]) => [key, []]));
   for (const item of data.items) groups.get(item.lane).push(item);
-  const lanes = [];
+  const quiet = data.items.length === 0;
+  const lanes = [todayBrief(data.brief, quiet)];
   for (const [key, label, empty] of todayLanes) {
     const items = groups.get(key);
+    if (!items.length) continue;
     const lane = element('details', '', 'today-lane');
     lane.open = todayOpenLanes.has(key) && items.length > 0;
     lane.addEventListener('toggle', () => {

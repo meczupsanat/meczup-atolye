@@ -130,6 +130,7 @@ const chatWorkspace = (() => {
       if (event.button !== 0) return;
       event.preventDefault();
       gesture = {id:event.pointerId, y:event.clientY, height:frame.offsetHeight};
+      frame.classList.add('user-sized');  // S12 (a): elle boyutlandırma boş sohbet daralmasını geçersiz kılar
       frame.classList.remove('is-minimized');
       frame.querySelector('.chat-window-body').hidden = false;
       handle.setPointerCapture(event.pointerId);
@@ -143,11 +144,14 @@ const chatWorkspace = (() => {
     handle.addEventListener('keydown', event => {
       if (!['ArrowUp', 'ArrowDown'].includes(event.key)) return;
       event.preventDefault();
+      frame.classList.add('user-sized');
       paint(frame.offsetHeight + (event.key === 'ArrowUp' ? 32 : -32));
       save();
     });
     window.addEventListener('resize', () => {
-      if (!frame.classList.contains('is-minimized')) paint(frame.offsetHeight);
+      // Boş ve elle boyutlanmamış sohbetin dar yüksekliği kaydedilmez; ilk mesajdan sonra normal boy döner.
+      const autoEmpty = frame.classList.contains('is-empty') && !frame.classList.contains('user-sized');
+      if (!frame.classList.contains('is-minimized') && !autoEmpty) paint(frame.offsetHeight);
     });
   }
 

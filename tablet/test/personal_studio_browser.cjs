@@ -59,7 +59,7 @@ finally:stop.set();thread.join(2);fx.doCleanups()
    const box=await page.locator('.studio-panel').evaluate(n=>({width:n.getBoundingClientRect().width,scroll:n.scrollWidth}));assert.ok(box.scroll<=box.width+3,JSON.stringify(box));
  }
  await page.evaluate(async()=>{deskDialog.close();await showMeczupChat();});
- await page.getByText('Model ve paylaşılacak bağlam ayarları',{exact:true}).click();
+ await page.getByText('Sohbet ayarları',{exact:true}).click();
  assert.equal(await page.locator('#chat-dock-slot').getByLabel('Model',{exact:true}).isEnabled(),true);
  await page.locator('#chat-dock-slot').getByLabel('Meczup’a sohbet mesajı',{exact:true}).fill('Merhaba Meczup, sohbet edelim.');
  await page.getByRole('button',{name:'Gönder',exact:true}).click();
