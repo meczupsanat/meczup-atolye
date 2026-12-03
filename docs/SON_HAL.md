@@ -35,13 +35,15 @@ K1–K17 kararlarının tamamı (`docs/gelistirmeler/GEL-025-yasayan-otomasyon-0
 | S12 | **Tasarım** | Mevcut tasarım kullanıcıya göre ~%85 iyi; korunacak çekirdek: ortada Meczup, çevresinde 10 oda haritası ve marka renkleri. 3 Aralık ekran incelemesi (1280×800, boş veriyle): (a) sohbet alanı boşken ekranın ~üçte birini kaplıyor, boşken daralsın; (b) sohbet altındaki "Talimatı başlat / Meczup yönetsin / Çok odalı plan / Talimata çevir" düğmeleri kaldırılsın, niyeti Meczup kendisi anlasın, yalnız "Dosya ekle" ve "Gönder" kalsın; (c) üst durum çubuğu **aktif çalışanları** gösterir (kullanıcı tasarımı); etiket bunu açıkça söylesin: "2 oda · 3 ajan · 1 iş çalışıyor", hiçbir şey yürümüyorsa "Sakin · 10 oda hazır"; "Yerel Kip" yerine anlaşılır model durumu; (d) oda düğümlerinde canlı durum rozeti (yürüyen iş, bekleyen onay); (e) Bugün paneli boşken dört "0" yerine Meczup'un günlük özeti; (f) Eserler listesi kart olarak (tür, durum, sıradaki adım, küçük görsel); (g) sol ▤ simgesi "Bugün" olduğu anlaşılacak biçimde; (h) telefon eşleştirmesi kod yazmak yerine öncelikle QR; (i) en az 48 dp dokunma alanı ve küçük gri metinlerde kontrast. Dolu veriyle ekranlar kabul sihirbazında ayrıca incelenir. |
 | S13 | **Güvenli kurulum** | 0.83'ten son hale veri geçişi CI'da gerçek veri benzeri örnekle test edilir; kurulum öncesi şifreli yedek zorunlu. |
 | S15 | **Three.js 3B mekân** | Ortak web katmanında (WebGL) kodlanır; tablette gerçek zamanlı oynatma + mevcut WebM kayıt yolu, bilgisayarda MP4. Kütüphane uygulamaya gömülü (çevrimdışı). Tablet performansı kabul oturumunda ölçülür; yetersizse 3B yalnız bilgisayarda açılır, tablette 2.5D kalır. Yumurta stili görsel kullanılmaz; yalnız Meczup'un özgün varlıkları. |
-| S16 | **Uygulama içi kabul sihirbazı** | Kurulumdan sonra Atölye kullanıcıyı K1–K17 + S1–S22 kabul listesinde adım adım yürütür ("şuna bas → bunu gördün mü? Evet/Hayır/Not"), cihaz/sürüm/zaman bilgisini kendisi ekler, sonucu rapora ve onaylı GitHub hata taslaklarına çevirir. Yarım kalan oturum kaldığı yerden sürer. |
+| S16 | **Uygulama içi kabul sihirbazı** | Kurulumdan sonra Atölye kullanıcıyı K1–K17 + S1–S24 kabul listesinde adım adım yürütür ("şuna bas → bunu gördün mü? Evet/Hayır/Not"), cihaz/sürüm/zaman bilgisini kendisi ekler, sonucu rapora ve onaylı GitHub hata taslaklarına çevirir. Yarım kalan oturum kaldığı yerden sürer. |
 | S17 | **Gerçek iş = gerçek test** | Kabul oturumunda Eşik Bölüm 2 (O Tek Virane) Atölye'de baştan sona hazırlanır; sentetik testlerin bulamadığı sürtünmeler kayda geçer. |
 | S18 | **Oda karnesi** | Her oda/ajan için onay oranı, düzeltme sayısı, süre ve maliyet; S1 güven önerisi ve S10 finans isabet karnesi aynı ölçüm altyapısını kullanır. |
 | S19 | **Sesle talimat** | Telefonda ve tablette Android'in yerel ses tanımasıyla Meczup'a konuşarak talimat; ücretsiz, metin olarak onaya düşer. |
 | S20 | **Çökme ve hata kaydı** | Hata, ekran, sürüm ve son adımlar otomatik kaydedilir (özel içerik hariç); kabul sihirbazı ve hata taslaklarına bağlanır. |
 | S21 | **Kapsam freni** | Meczup ve odaların yeni özellik önerileri doğrudan "Sonraki tur" kutusuna düşer; son hal listesi yalnız kullanıcı kararıyla değişir. |
 | S22 | **GitHub düzeni** | Zincirleme 30 açık PR tek zincirde toplanır; `main`de zaten olan eski PR'lar (#2–#9) ve üst sürüme dahil olan ara PR'lar kullanıcı onayıyla kapatılır, dallar `archive/` altına alınır; eski devir belgeleri (`DURUM_RAPORU`, `KARARLAR`, `CODEX_DEVIR`, `GUNCEL_DURUM_064`) arşive taşınır. Kod kaybı olmaz: her şey en uç dalda ve arşivde kalır. |
+| S23 | **Tek karar kavramı** | Eser hafızasındaki eski "Karar" notları bir kez öneri olarak sahibe gösterilir; onaylananlar kapsamlı karara taşınır (eski not silinmez, taşındığı işaretlenir). Oda sohbetindeki "Karar olarak kaydet" bundan sonra doğrudan kapsamlı karar önerisi açar. Atölye'de tek karar kavramı kalır. |
+| S24 | **Seri bağı önerisi** | Kapsamlı kararın doğru esere ulaşması eser profilindeki üst eser/seri bağına dayanır. Bağı boş olan ve adı onaylı bir seri kararında geçen eser (ör. #6'daki Eşik, Tecrit…) için "Ses ve Yankı'ya bağlansın mı?" önerisi çıkar; sahip onaylarsa bağ kurulur. Bağsız eser Hafıza panelinde "seri kararları bu esere ulaşmıyor" uyarısıyla görünür. |
 | S14 | **Rues orkestra döngüsü ana akışta** | Bugün otomatik olanlar: 0-token model seçimi, bağımsız JSON denetçi, ≤120 kelimelik Danışman. Yalnız "Orkestra" panelinden elle açılanlar: E×R doğrulama matrisi (`verification_cell`), model önerisi (`recommend_for_prompt`), 5 satırlık rapor (`brief_report`), DEVIR özeti (`handoff_brief`). Bunlar her işin yaşam döngüsüne otomatik bağlanır; panel yalnız inceleme için kalır. |
 
 ## 3a. Esin kaynakları kontrolü (3 Aralık 2026, kod üzerinde)
@@ -64,10 +66,10 @@ K1–K17 kararlarının tamamı (`docs/gelistirmeler/GEL-025-yasayan-otomasyon-0
 | Suno resmî MCP | Kısmen | Şablon var; canlı bağlantı kabulde. |
 
 ## 4. Sonraki tur (son halin dışında)
-Otomatik al-sat (TradingView/borsa bağlantısı — S10 karnesi yeterli görülünce), ajanlara ayrı sosyal hesaplar ve gelir, telif takip ajanı, ticari Atölye.
+Otomatik al-sat (TradingView/borsa bağlantısı — S10 karnesi yeterli görülünce), kritik işlerde (yayın, ana eser) Flash-Lite ile anlam düzeyinde karar çelişkisi kontrolü (S5 gözlemi), ajanlara ayrı sosyal hesaplar ve gelir, telif takip ajanı, ticari Atölye.
 
 ## 5. Bitiş
-S1–S22 kapanınca: imzasız APK (CI) → kullanıcı yerel `.p12` ile imzalar → yedek → kurulum → tek toplu kabul (K1–K17 + S1–S22) → düzeltmeler → `main` birleştirmesi.
+S1–S24 kapanınca: imzasız APK (CI) → kullanıcı yerel `.p12` ile imzalar → yedek → kurulum → tek toplu kabul (K1–K17 + S1–S24) → düzeltmeler → `main` birleştirmesi.
 
 ## 5a. Kabul listesine eklenecek bulgular
 - **Yorum yanıtları — kullanıcı kararı (3 Aralık):** Kalıp, önceden belirlenmiş ve rutinleşmiş yorumlara yanıt **onay istemez**; Meczup ve/veya ilgili koordinatör (Sosyal Medya) denetiminden geçmesi yeterli. Girift, karmaşık, bilgi/iddia içeren, soru soran, hassas veya iş teklifi taşıyan yorumlarda **sahip onayı** gerekir.
@@ -79,7 +81,7 @@ S1–S22 kapanınca: imzasız APK (CI) → kullanıcı yerel `.p12` ile imzalar 
 
 ## 6. Devir notu — 3 Aralık 2026 görüşmesi (yeni oturum buradan başlar)
 Bu görüşmede kullanıcıyla netleşen ve maddelerde kısaltılmış ayrıntılar:
-- **Çalışma biçimi:** Kullanıcı ara kurulum istemiyor; S1–S22 bitince tek kurulum. Her madde bitince commit + bu belgedeki durum tablosu güncellenir; ilerleme yalnız sohbette kalmaz.
+- **Çalışma biçimi:** Kullanıcı ara kurulum istemiyor; S1–S24 bitince tek kurulum. Her madde bitince commit + bu belgedeki durum tablosu güncellenir; ilerleme yalnız sohbette kalmaz.
 - **Model:** Kodlama Opus 5.5, yüksek derece. Fable ek kredi istediği için kullanılmıyor.
 - **Atölye'nin modeli:** Ana araç Gemini; Meczup için Claude yalnız seçilebilir alternatif.
 - **Güven (S1):** Kullanıcı özellikle özel gün paylaşımları için istiyor; birim tür × platform olarak kabul edildi. Otomatik geri çekme kabul edildi. S2 listesi onaylı.
@@ -93,7 +95,7 @@ Bu görüşmede kullanıcıyla netleşen ve maddelerde kısaltılmış ayrıntı
 
 ### 6a. S5 oturumundan gözlemler (3 Aralık 2026)
 - **Düzeltildi:** Aynı ajana 3. ve sonraki düzeltmeler her seferinde ayrı beceri önerisi açıyordu (4 düzeltme → 3 bekleyen öneri). Artık bekleyen tek öneride birleşiyor.
-- **Kullanıcı kararı bekleyen öneriler (S21 freni gereği listeye kendiliğinden eklenmedi):**
+- **Öneriler — kullanıcı kararı (3 Aralık, "sen karar ver"):** 1 → S23, 2 → S24 olarak son hale eklendi; 3 "Sonraki tur"a alındı. Önerilerin metni:
   1. *İki ayrı "karar" kavramı:* Eski eser hafızasındaki "Karar" türü notlar (oda sohbetinden kaydedilen) ile yeni kapsamlı karar katmanı yan yana duruyor. Öneri: eski "Karar" notları ilk açılışta öneri olarak gösterilsin, sahip onaylarsa kapsamlı karara taşınsın; oda sohbetindeki "Karar olarak kaydet" doğrudan karar önerisi açsın. Tek kavram kalır.
   2. *Seri bağını otomatik önerme:* Kararın doğru esere ulaşması eser profilindeki üst eser/seri bağına dayanıyor; boşsa kapsamlı karar sessizce çağrılmaz. Başlangıç kararı #6 Ses ve Yankı eserlerini sayıyor; adı eşleşen esere (Eşik, Tecrit…) bağ önerisi sahibe sunulabilir.
   3. *Anlam düzeyinde çelişki denetimi:* Bugünkü kontrol kelime düzeyinde ve 0 token. Yalnız kritik işlerde (yayın, ana eser) bütçeli Flash-Lite ile ikinci bir anlam kontrolü eklenebilir.
@@ -107,6 +109,7 @@ Sıra, riskli temelden görünür katmana doğrudur. Her madde ayrı commit; tes
 | 1 | S13 veri geçişi testi (0.83 → son hal, CI) | **Tamam** — `tablet/test/migrate_083.py` + CI adımı; 0.83-test.4 kaynağıyla tohumlanan 18 tablonun her satırı korunuyor, şema temiz kurulumla aynı (209 tablo), dosyalar değişmiyor, 0.83'te bekleyen teslim yükseltme sonrası onaylanabiliyor. Not: cihazdaki tam 0.83 test numarası doğrulanınca gerekirse taban commit değiştirilir. |
 | 2 | S3 + S4 model düzeni ve bütçe | **Tamam** — S3: odalar/ajanlar Pro'ya yalnız sahibin açık seçimi ya da Meczup izniyle (Meczup üzerinden gelen ağır/kritik iş) ulaşır; doğrudan oda işi Flash; bütçe %80'i geçince Meczup otomatik Pro izni vermez; Meczup'un kendisi hep Pro. S4: varsayılan aylık tavan 10 $ (mevcut daha düşük tavan sessizce yükseltilmez), %80 uyarı, %100 durma, yalnız o ay geçerli tek seferlik aşım onayı (denetim kaydıyla), Yönetim panelinde bütçe göstergesi. Testler: 658/659 Python (1 tzdata ortam testi), 23/23 tarayıcı. |
 | 3 | S5 + S6 hafıza ve başlangıç hafızası | **Tamam** — `memory_layers.py` + `memory_seed.py` + `web/hafiza.js`. Kararlar ayrı tabloda, kapsamlı (kanal geneli/seri/tek eser/kitap/oda); yalnız sahip onayıyla geçerli, Meczup/odalar yalnız önerir; yerine yenisi gelince eskisi silinmez "geçersiz" işaretlenir ve yenisini gösterir; tek dokunuşla geri alma + yeniden açma. Kapsam ağacı `project_profiles` (üst eser/seri) üzerinden: Eşik kararı Tecrit'e, Ses ve Yankı kararı İz ve Gölge'ye geçmez; kanal geneli kararlar yalnız konusunda (yayın/altyazı/kredi/görsel) çağrılır, Finans/Muhasebe hiç görmez. Tek `recall()` (yerel FTS5, 0 token) oda sohbeti, Meczup sohbeti, otonom taslak ve iş öncesi kontrolde ortak (F-02); en yeni N değil tüm geçerli kayıtlar aranır, karar sorulup bulunamazsa eksiklik açıkça söylenir (F-03). İş öncesi çelişki: sahibin açtığı iş durur, "bilerek devam" onayıyla açılır; otomatik akışlarda iş açılır, uyarı kaydı + olay düşülür. Düzeltme → ders → 2. düzeltmede beceri önerisi artık ekip işlerinde de. Süreli gündem kendiliğinden düşer. Haftalık özet: yerel sayım + bütçeli Flash-Lite ≤120 kelime (model hatasında yalnız yerel). S6: 17 karar ilk açılışta üst çubukta şerit olarak bekler; sahip inceleyip seçerek yükler ya da reddeder. Testler: 673/674 Python (1 tzdata ortam testi), 24/24 tarayıcı (yeni `memory_layers_browser.cjs`). |
+| 3b | S23 tek karar kavramı + S24 seri bağı önerisi | Bekliyor |
 | 4 | S1 + S2 + S18 güven, her zaman onay, oda karnesi | Bekliyor |
 | 5 | S14 orkestra döngüsü ana akışta | Bekliyor |
 | 6 | S21 kapsam freni, S20 hata kaydı | Bekliyor |
