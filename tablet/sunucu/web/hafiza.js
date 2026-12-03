@@ -74,33 +74,73 @@ function memoryScopeFields(initial = {}, ctx = {}) {
 }
 
 // S23: "Karar olarak kaydet" in a room chat opens a scoped decision directly.
-function memoryDecisionDraft(ctx, done) {
+function memoryDecisionDraft(ctx, done, initial = {}, supersedes = '') {
   const box = element('div', '', 'memory-decision-draft');
-  const scope = memoryScopeFields({}, ctx);
+  const scope = memoryScopeFields(initial, ctx);
   const title = studioControl('input', {required: true, maxLength: 140});
+  title.value = initial.title || '';
   const note = studioControl('textarea', {required: true, maxLength: 2000, rows: 4});
-  note.value = String(ctx.note || '').slice(0, 2000);
+  note.value = String(initial.note || ctx.note || '').slice(0, 2000);
   const forbids = studioControl('input', {maxLength: 300, placeholder: 'Ör. fısıltı, gündüz'});
-  const created = studioForm('Kararı onaylayıp kaydet', async () => {
+  forbids.value = (initial.forbids || []).join(', ');
+  const created = studioForm(supersedes ? 'Düzeltilmiş kararı kaydet' : 'Kararı kaydet', async () => {
     await api(MEMORY_API, {action: 'add_decision', confirmed: true, ...scope.value(),
-      title: title.value, note: note.value, forbids: forbids.value});
-    notify('Karar kaydedildi; yalnız kendi kapsamında çağrılır. Hafıza panelinden geri alabilirsin.');
+      title: title.value, note: note.value, forbids: forbids.value, supersedes});
+    notify(supersedes ? 'Karar düzeltildi; eskisi silinmedi, geçersiz işaretlendi.'
+      : 'Karar kaydedildi; yalnız kendi kapsamında çağrılır. Hafıza panelinden geri alabilirsin.');
     if (done) await done();
   });
   created.form.append(element('p', 'Karar yalnız seçtiğin kapsamda çağrılır ve tek dokunuşla geri alınabilir.', 'sub'),
     ...scope.nodes, studioField('Başlık', title), studioField('Karar', note),
     studioField('Kaçınılacak ifadeler (iş öncesi uyarı)', forbids), created.action);
-  box.append(element('h3', 'Karar olarak kaydet'), created.form);
+  box.append(element('h3', supersedes ? 'Kararı düzelt' : 'Karar olarak kaydet'), created.form);
   queueMicrotask(() => title.focus());
   return box;
 }
 
+function memoryScopeText(decision) {
+  const key = decision.scope_title || decision.scope_key;
+  return decision.scope_label + (key && key !== decision.scope_label ? ' · ' + key : '');
+}
+
+// S23: one tap in a room chat saves the decision (scope, title and avoid-phrases
+// derived locally); the owner can still correct or revoke it right here.
+async function memoryQuickDecision(host, ctx, done) {
+  const {decision} = await api(MEMORY_API, {action: 'chat_decision', work: ctx.work || '', room: ctx.room || '',
+    note: ctx.note});
+  const box = element('div', '', 'memory-decision-saved');
+  box.append(element('h3', 'Karar kaydedildi'),
+    element('p', decision.title + ' · ' + memoryScopeText(decision), 'sub'));
+  if (decision.forbids.length) box.append(element('p', 'İş öncesi uyarılacak ifadeler: ' + decision.forbids.join(', '), 'sub'));
+  const actions = element('div', '', 'studio-actions');
+  actions.append(
+    studioButton('Düzelt', () => host.replaceChildren(memoryDecisionDraft(ctx, done, decision, decision.id))),
+    studioButton('Geri al', async () => {
+      await api(MEMORY_API, {action: 'revoke', id: decision.id, note: 'Oda sohbetinde hemen geri alındı.'});
+      notify('Karar geri alındı.');
+      if (done) await done();
+    }));
+  box.append(actions);
+  host.replaceChildren(box);
+  box.scrollIntoView({block: 'nearest'});
+  notify('Karar kaydedildi · ' + memoryScopeText(decision) + '. Düzeltmek ya da geri almak için hafıza bölümüne bak.');
+  return decision;
+}
+
+function memoryAutomaticNotice(automatic) {
+  if (!automatic) return;
+  const parts = [];
+  if (automatic.moved) parts.push(automatic.moved + ' eski karar notu kapsamlı karara taşındı');
+  if (automatic.linked && automatic.linked.length) parts.push(automatic.linked.map(l => l.title).join(', ') +
+    ' → ' + [...new Set(automatic.linked.map(l => l.series))].join(', ') + ' serisine bağlandı');
+  if (parts.length) notify('Hafıza kendiliğinden güncellendi: ' + parts.join('; ') + '. Hafıza panelinden geri alabilirsin.');
+}
+
 function memoryLegacyCard(items, reload) {
   const card = element('article', '', 'studio-record memory-legacy');
-  card.append(element('h3', 'Eski karar notları · ' + items.length + ' öneri'),
-    element('p', 'Oda sohbetlerinden "Karar" olarak kaydedilmiş notlar. Taşırsan kapsamlı karar olur ve yalnız kendi ' +
-      'kapsamında çağrılır; eski not silinmez, "taşındı" diye işaretlenir. Bırakırsan sıradan not olarak kalır. ' +
-      'Her not yalnız bir kez sorulur.', 'sub'));
+  card.append(element('h3', 'Kapsamı belirlenemeyen eski karar notları · ' + items.length),
+    element('p', 'Eski "Karar" notları kendiliğinden kapsamlı karara taşınır. Bunların eseri ya da odası olmadığı için ' +
+      'kapsamı senin seçmen gerekiyor. Eski not silinmez; bırakırsan sıradan not olarak kalır.', 'sub'));
   const list = element('ul', '', 'memory-legacy-list');
   for (const item of items) {
     const row = element('li', '', 'memory-legacy-item');
@@ -138,11 +178,23 @@ function memorySeriesCard(series, reload) {
     element('p', 'Seri kararları bir esere yalnız eser profilindeki seri bağıyla ulaşır.', 'sub'));
   const suggested = new Set();
   const list = element('ul', '', 'memory-series-list');
+  for (const item of series.linked) {
+    const row = element('li', '', 'memory-series-linked');
+    row.append(element('strong', item.title + ' → ' + item.series),
+      element('span', item.automatic ? ' · otomatik bağlandı' : ' · sen bağladın', 'sub'),
+      studioButton('Bağı kaldır', async () => {
+        await api(MEMORY_API, {action: 'series_unlink', work: item.work});
+        notify(item.title + ' bağı kaldırıldı; bir daha kendiliğinden bağlanmaz.');
+        reload();
+      }));
+    list.append(row);
+  }
   for (const item of series.suggestions) {
     suggested.add(item.work);
     const row = element('li', '', 'memory-series-suggestion');
     row.append(element('strong', item.title + ' · “' + item.series + '” serisine bağlansın mı?'),
-      element('p', 'Adı geçen seri kararı: ' + item.because.join(', '), 'sub'));
+      element('p', 'Eşleşme kesin değil (birden çok seri ya da genel bir ad). Adı geçen seri kararı: ' +
+        item.because.join(', '), 'sub'));
     const actions = element('div', '', 'studio-actions');
     actions.append(
       studioButton('Bağla', async () => {
@@ -179,7 +231,8 @@ function memoryDecisionRow(item, reload) {
   const shownKey = item.scope_title || item.scope_key;
   const scope = item.scope_label + (shownKey && shownKey !== item.scope_label ? ' · ' + shownKey : '') +
     (item.topics && item.topics.length ? ' (' + item.topics.join(', ') + ')' : '');
-  row.append(element('strong', item.title), element('span', ' · ' + scope + ' · ' + item.state_label, 'sub'),
+  const origin = {legacy: ' · eski nottan taşındı', chat: ' · oda sohbetinden', seed: ' · başlangıç hafızası'}[item.origin] || '';
+  row.append(element('strong', item.title), element('span', ' · ' + scope + ' · ' + item.state_label + origin, 'sub'),
              element('p', item.note, 'sub'));
   const actions = element('div', '', 'studio-actions');
   if (item.state === 'proposed') {
@@ -282,7 +335,9 @@ function renderMemorySection(options = {}) {
       ((data.series && data.series.suggestions) || []).length;
     if (!stillWaiting) byId('memory-seed-strip')?.remove();
     if (data.legacy && data.legacy.length) host.append(memoryLegacyCard(data.legacy, load));
-    if (data.series && (data.series.suggestions.length || data.series.unlinked.length)) host.append(memorySeriesCard(data.series, load));
+    memoryAutomaticNotice(data.automatic);
+    if (data.series && (data.series.suggestions.length || data.series.unlinked.length || data.series.linked.length))
+      host.append(memorySeriesCard(data.series, load));
     const decisions = element('article', '', 'studio-record');
     const active = data.decisions.filter(d => d.state === 'active').length;
     const waiting = data.decisions.filter(d => d.state === 'proposed').length;
@@ -304,6 +359,7 @@ async function maybeShowMemorySeed() {
   // starting memory. Nothing loads until the owner approves in the panel.
   try {
     const data = await api(MEMORY_API);
+    memoryAutomaticNotice(data.automatic);
     if (byId('memory-seed-strip')) return;
     const seedPending = data.seed && data.seed.state === 'pending';
     // S23/S24: legacy decision notes and series-link suggestions wait here too.

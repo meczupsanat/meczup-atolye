@@ -28,7 +28,7 @@
       "legacy_064_migration": "PASS actual 0.64 source (0ceb0d018fae18cf555b9bcf6f79beab583ce8c6) -> 0.85-test.1",
       "rerun_2026_12_03": "654/655 Python geçti; 1 test yalnız tzdata eksik ortamda düşüyor. 0.83-test.4 -> 0.85 şema yükseltmesi: 210/210 tablo ve tüm sütunlar eşleşti.",
       "migration_083": "PASS tablet/test/migrate_083.py: 0.83-test.4 (310dfd6) -> current, rows/schema/files preserved",
-      "son_hal_2026_12_03": "S13, S3+S4, S5+S6, S23+S24 tamam (docs/SON_HAL.md 7. bölüm). Son ölçüm: 680/681 Python (1 test yalnız tzdata eksik ortamda), 25/25 tarayıcı, 0.83-test.4 -> güncel geçiş PASS (217 tablo)."
+      "son_hal_2026_12_03": "S13, S3+S4, S5+S6, S23+S24 (otomatik) tamam (docs/SON_HAL.md 7. bölüm). Son ölçüm: 683/684 Python (1 test yalnız tzdata eksik ortamda), 25/25 tarayıcı, 0.83-test.4 -> güncel geçiş PASS (217 tablo)."
     },
     "user_device_acceptance": {
       "installed_and_opened": false,

@@ -386,6 +386,7 @@ def initialize():
         character_engine.initialize(db)
         community_sync.initialize(db)
         dubbing_studio.initialize(db)
+        memory_unify.auto_run(db)  # S23/S24: legacy decision notes + unambiguous series links
         if not PHONE_REMOTE_URL:
             saved_remote = _get_pref(db, 'phone_remote_url', '')
             if saved_remote:
@@ -1928,7 +1929,9 @@ class Handler(BaseHTTPRequestHandler):
                 if action=='seed_decline':return {'seed':memory_seed.decline(db)}
                 if action=='legacy_move':return {'decision':memory_unify.legacy_move(db,data)}
                 if action=='legacy_keep':return memory_unify.legacy_keep(db,data)
+                if action=='chat_decision':return {'decision':memory_unify.save_from_chat(db,data)}
                 if action=='series_link':return memory_unify.link_series(db,data)
+                if action=='series_unlink':return memory_unify.unlink_series(db,data)
                 if action=='series_decline':return memory_unify.decline_series(db,data)
                 if action=='recall':
                     return memory_layers.recall(db,work=studio.field(data,'work',32,False),
@@ -2964,7 +2967,9 @@ class Handler(BaseHTTPRequestHandler):
                            (asset, work, studio.field(data, 'name', 200), 0, link, studio.stamp()))
                 return {'id': asset}
             if path == '/api/hafiza':
-                return {'id': studio.save_memory(db, data)}
+                entry = studio.save_memory(db, data)
+                memory_unify.auto_run(db)  # S23: a "Karar" note from older clients becomes a scoped decision
+                return {'id': entry}
             if path == '/api/yayin':
                 if data.get('request_id'):
                     saved = paid_requests.begin(db,data,'Yayın taslağı kaydı')

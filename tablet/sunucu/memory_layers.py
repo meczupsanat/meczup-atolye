@@ -401,6 +401,15 @@ def _lessons(db, work, room, agent, query, limit=6):
     return picked[:limit]
 
 
+OVERVIEW_WORDS = (r'^(?:hangi\w*|neler?|nedir|neydi|var|varmi|mi|mu|bizim|ortak|tum|butun|genel|liste\w*|'
+                  r'ver\w*|soyle|hatirla\w*|kayit\w*|karar\w*|kural\w*|demistik|konusmustuk|decision\w*|rule\w*)$')
+
+
+def _specific_terms(query):
+    """Words that name a subject, beyond 'which decisions do we have?'."""
+    return [t for t in work_context.terms(query) if not t.startswith('@') and not re.match(OVERVIEW_WORDS, t)]
+
+
 def recall(db, *, work='', room='', agent='', query='', limit=10, at=None):
     """Single scoped, 0-token recall for every context path and the pre-job check."""
     query = str(query or '')
@@ -417,14 +426,23 @@ def recall(db, *, work='', room='', agent='', query='', limit=10, at=None):
     if _ready(db):
         rows = [_decision_row(r, db) for r in db.execute(
             "SELECT * FROM memory_decisions WHERE state IN ('active','superseded') ORDER BY created DESC")]
-        scoped = [r for r in rows if in_scope(r, work=work, room=room, names=names, kinds=kinds,
-                                              query_topics=query_topics, query_folded=query_folded)]
+        # Meczup coordinates every work: asked about decisions with no work or
+        # room selected, it sees all active decisions (ranked by the question),
+        # not only those whose name the question happens to contain.
+        overview_mode = not work and not room and bool(re.search(DECISION_QUESTION, query_folded))
+        scoped = rows if overview_mode else [
+            r for r in rows if in_scope(r, work=work, room=room, names=names, kinds=kinds,
+                                        query_topics=query_topics, query_folded=query_folded)]
         active = [r for r in scoped if r['state'] == 'active']
         # Scope is already the relevance filter for series/work/book/room
         # decisions; the query only orders them. Channel ones passed a topic gate.
         ordered = _ranked(db, active, query, limit=len(active)) if query.strip() else []
         ordered += [r for r in active if r not in ordered]
         result['decisions'] = ordered[:limit]
+        specific = _specific_terms(query) if overview_mode else []
+        if specific and active and not _ranked(db, active, ' '.join(specific), limit=1):
+            result['missing'] = ('Bu soruyla doğrudan eşleşen geçerli karar bulunamadı; verilen kararlar yalnız genel '
+                                 'listedir. Tahmin yürütme; kullanıcıya eksik olduğunu söyle.')
         if query.strip():
             stale = _ranked(db, [r for r in scoped if r['state'] == 'superseded'], query, limit=3)
             result['superseded_hits'] = [{'id': r['id'], 'title': r['title'], 'replaced_by': r['superseded_by'],
@@ -610,7 +628,8 @@ def latest_digest(db):
 def overview(db):
     import memory_seed
     import memory_unify
-    return {'decisions': list_decisions(db), 'agenda': active_agenda(db) if _ready(db) else [],
+    automatic = memory_unify.auto_run(db)
+    return {'automatic': automatic, 'decisions': list_decisions(db), 'agenda': active_agenda(db) if _ready(db) else [],
             'digest': latest_digest(db), 'seed': memory_seed.state(db),
             'legacy': memory_unify.legacy_pending(db), 'series': memory_unify.series_overview(db),
             'scopes': [{'id': k, 'label': v} for k, v in SCOPE_LABELS.items()],

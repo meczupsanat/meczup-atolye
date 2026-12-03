@@ -549,13 +549,16 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     memoForm.append(form);
     note.focus();
   };
-  const writeDecision = (suggested = '') => {
+  const writeDecision = async (suggested = '') => {
     memory.open = true;
-    memoForm.replaceChildren(memoryDecisionDraft({work:scope.work, workTitle:currentWorkObj()?.title || '', room,
-      note:suggested}, async () => {
+    const ctx = {work:scope.work, workTitle:currentWorkObj()?.title || '', room, note:suggested};
+    const done = async () => {
       memoForm.replaceChildren();
       if (chatWorkspace.has(windowKey)) await showConversation(room, agent, scope.work, job, '', true);
-    }));
+    };
+    // S23: a reply is saved as a scoped decision in one tap; an empty draft needs the owner's words.
+    if (suggested.trim()) await memoryQuickDecision(memoForm, ctx, done);
+    else memoForm.replaceChildren(memoryDecisionDraft(ctx, done));
   };
   memory.append(studioButton('Yeni hafıza kaydı', () => writeMemory()), studioButton('Karar olarak kaydet', () => writeDecision()));
   const history = element('div', '', 'studio-list');

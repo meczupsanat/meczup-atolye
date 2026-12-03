@@ -1,9 +1,9 @@
 # Ticari Atölye — yalnız tasarım ve gelecek analizi için etki günlüğü
 
-## 2026-12-03 — Son hal S23 + S24 (PR #49): tek karar kavramı ve seri bağı önerisi
+## 2026-12-03 — Son hal S23 + S24 (PR #49): tek karar kavramı ve otomatik seri bağı
 
-- **Kişisel Atölye'de gerçek değişiklik:** Kodlandı ve test edildi (`memory_unify.py`). Eski "Karar" notları bir kez öneri olarak kapsamlı karara taşınıyor; oda sohbetinden karar doğrudan kapsamlı kayıt; seri kararlarının ulaşmadığı eserler uyarı ve bağ önerisiyle görünür.
-- **Mevcut yetenek tekrar kullanılabilir mi?** "Eski kaydı sessizce dönüştürme, bir kez sor" göçü ve "kural kapsamı neden ulaşmıyor?" görünürlüğü soyut çekirdek fikirleridir.
+- **Kişisel Atölye'de gerçek değişiklik:** Kodlandı ve test edildi (`memory_unify.py`). Eski "Karar" notları otomatik olarak kapsamlı karara taşınıyor; oda sohbetinden karar tek dokunuşla kapsamlı kayıt; seri kararında adı geçen eser kendiliğinden seriye bağlanıyor, belirsizler soruluyor, her adım geri alınabilir.
+- **Mevcut yetenek tekrar kullanılabilir mi?** "Kesin olanı otomatik yap, bildir, geri alınabilir bırak; yalnız belirsizi sor" göçü ve "kural kapsamı neden ulaşmıyor?" görünürlüğü soyut çekirdek fikirleridir.
 - **Ticari ürün için olası değer (hipotez):** Çok eserli üreticilerde kuralların doğru esere ulaştığını gösteren uyarı, güven kazandıran bir özellik olabilir.
 - **Başka kullanıcıya genelleştirme farkı:** Seri/eser ağacı her kullanıcıda farklı; öneri eşleşmesi ad tabanlı ve Türkçe katlamaya dayanıyor.
 - **Henüz bilinmeyenler:** Gerçek veride yanlış öneri oranı.

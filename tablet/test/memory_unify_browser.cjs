@@ -1,4 +1,5 @@
-// S23/S24: strip -> move a legacy "Karar" note -> link a series -> room chat opens a scoped decision.
+// S23/S24 (automatic): legacy "Karar" note and named works are handled on open; only the
+// ambiguous match waits; links undo in one tap; a room-chat reply becomes a decision in one tap.
 const assert=require('node:assert/strict'),path=require('node:path');
 const {spawn}=require('node:child_process'),readline=require('node:readline');const {chromium}=require('playwright');
 (async()=>{
@@ -6,12 +7,15 @@ const {spawn}=require('node:child_process'),readline=require('node:readline');co
 import json,signal,sys
 sys.path[:0]=['test','sunucu']
 import test_workflow_operations as fixtures
-import atolye,memory_seed
+import atolye,memory_seed,workspace_tools as studio
 fx=fixtures.WorkflowOperationsTest('test_concurrent_retries_claim_only_one_execution');fx.setUp()
 fx.api('/api/sohbet',{'work':fx.work,'room':'Kurgu','agent':'Video Kurgucusu','message':'Kapanış nasıl olsun?','mode':'local','include_memory':True,'include_history':False})
-fx.api('/api/hafiza',{'work':fx.work,'room':'Kurgu','agent':'','kind':'Karar','note':'Eşik kapanışında tek mum yanar. Başka ışık yok.'})
 fx.api('/api/eser',{'title':'İç Çöküş','kind':'Video','rooms':['Kurgu']})
-with atolye.database() as db:memory_seed.load(db,{'confirmed':True,'exclude':[]})
+fx.api('/api/eser',{'title':'Final','kind':'Video','rooms':['Kurgu']})
+with atolye.database() as db:
+ # A note saved as "Karar" by the 0.83 room chat (before S5).
+ db.execute('INSERT INTO memory VALUES(?,?,?,?,?,?,?,?,?,?)',(studio.identifier(),fx.work,'','','Karar','Eşik kapanışında tek mum yanar. Başka ışık yok.',None,None,None,studio.stamp()))
+ memory_seed.load(db,{'confirmed':True,'exclude':[]})
 signal.signal(signal.SIGTERM,lambda *_:sys.exit())
 try:
  print(json.dumps({'url':fx.address,'token':atolye.TOKEN,'work':fx.work}),flush=True)
@@ -28,49 +32,56 @@ finally:fx.doCleanups()
   await page.addInitScript(token=>sessionStorage.setItem('meczup-code',token),info.token);await page.goto(info.url);
   await page.waitForFunction(()=>document.getElementById('connection').textContent==='Bağlı');
   const shots=process.env.MEMORY_SHOTS;
-  // 1. One strip collects the waiting suggestions: a legacy note + two unlinked works named in series decisions.
+  // 1. On open everything certain is done automatically and reported once.
+  await page.waitForFunction(()=>/Hafıza kendiliğinden güncellendi/.test(document.getElementById('notice').textContent));
+  const notice=await page.locator('#notice').textContent();
+  assert.match(notice,/1 eski karar notu kapsamlı karara taşındı/);
+  assert.match(notice,/Eşik, İç Çöküş → Ses ve Yankı serisine bağlandı/);
+  // Only the ambiguous match ("Final") waits for the owner.
   const strip=page.locator('#memory-seed-strip button');
-  await strip.waitFor();assert.match(await strip.textContent(),/Hafıza önerisi bekliyor · 3/);
+  await strip.waitFor();assert.match(await strip.textContent(),/Hafıza önerisi bekliyor · 1/);
   await strip.click();
-  const legacy=page.locator('.memory-legacy');await legacy.waitFor();
-  assert.match(await legacy.locator('h3').textContent(),/1 öneri/);
-  assert.match(await legacy.locator('.memory-scope-fixed').textContent(),/Bu eser: Eşik/);
-  assert.equal(await page.locator('.memory-series-suggestion').count(),2);
-  const suggestion=page.locator('.memory-series-suggestion').filter({hasText:'İç Çöküş'});
-  assert.match(await suggestion.textContent(),/İç Çöküş · “Ses ve Yankı” serisine bağlansın mı\?/);
-  if(shots)await page.screenshot({path:shots+'/4-eski-kararlar.png'});
-  // 2. Move the legacy note into a scoped decision.
-  await legacy.getByRole('button',{name:'Kapsamlı karara taşı'}).click();
-  await page.waitForFunction(()=>[...document.querySelectorAll('.memory-section h3')].some(h=>h.textContent.startsWith('Kararlar · 18 geçerli')));
+  const series=page.locator('.memory-series');await series.waitFor();
   assert.equal(await page.locator('.memory-legacy').count(),0);
+  assert.equal(await series.locator('.memory-series-linked').count(),2);
+  assert.match(await series.locator('.memory-series-linked').first().textContent(),/otomatik bağlandı/);
+  const suggestion=series.locator('.memory-series-suggestion');
+  assert.match(await suggestion.textContent(),/Final · “Ses ve Yankı” serisine bağlansın mı\?/);
   const moved=page.locator('.memory-decision.memory-active').filter({hasText:'Eşik kapanışında tek mum yanar.'});
-  assert.match(await moved.locator('span.sub').first().textContent(),/Tek eser · Eşik/);
-  // 3. Link both suggested works; the strip disappears once nothing waits.
-  await suggestion.getByRole('button',{name:'Bağla',exact:true}).click();
-  await page.waitForFunction(()=>document.querySelectorAll('.memory-series-suggestion').length===1);
-  assert.equal(await page.locator('#memory-seed-strip').count(),1);
+  assert.match(await moved.locator('span.sub').first().textContent(),/Tek eser · Eşik · Geçerli · eski nottan taşındı/);
+  if(shots)await page.screenshot({path:shots+'/4-otomatik-hafiza.png'});
+  // 2. One-tap undo of an automatic link: the work returns with a warning.
+  await series.locator('.memory-series-linked').filter({hasText:'İç Çöküş'}).getByRole('button',{name:'Bağı kaldır'}).click();
+  await page.waitForFunction(()=>[...document.querySelectorAll('.memory-series-unlinked')].some(r=>r.textContent.includes('İç Çöküş')));
+  assert.match(await page.locator('.memory-series-unlinked').filter({hasText:'İç Çöküş'}).textContent(),/Seri kararları bu esere ulaşmıyor/);
+  // 3. The owner settles the ambiguous one; the strip disappears.
   await page.locator('.memory-series-suggestion').getByRole('button',{name:'Bağla',exact:true}).click();
   await page.waitForFunction(()=>!document.querySelector('.memory-series-suggestion'));
   assert.equal(await page.locator('#memory-seed-strip').count(),0);
   if(shots)await page.screenshot({path:shots+'/5-seri-bagi.png'});
   await page.locator('#desk-close').click();
-  // 4. Room chat: "Karar olarak kaydet" opens a scoped decision, not a plain note.
+  // 4. Room chat: one tap saves the reply as a scoped decision; it can be corrected.
   await page.evaluate(work=>showConversation('Kurgu','Video Kurgucusu',work),info.work);
   const chat=page.getByRole('dialog',{name:'Video Kurgucusu sohbeti',exact:true});
   await chat.locator('.chat-turn-menu summary').first().click();
   await chat.getByRole('button',{name:'Karar olarak kaydet',exact:true}).first().click();
-  const draft=chat.locator('.memory-decision-draft');await draft.waitFor();
-  assert.match(await draft.locator('.memory-scope-fixed').textContent(),/Bu eser: Eşik/);
-  await draft.getByLabel('Başlık',{exact:true}).fill('Kapanış temposu');
-  if(!(await draft.getByLabel('Karar',{exact:true}).inputValue()).trim())await draft.getByLabel('Karar',{exact:true}).fill('Kapanış yavaş biter.');
+  const saved=chat.locator('.memory-decision-saved');await saved.waitFor();
+  assert.match(await saved.textContent(),/Karar kaydedildi.*Tek eser · Eşik/);
   if(shots)await page.screenshot({path:shots+'/6-oda-karari.png'});
-  await draft.getByRole('button',{name:'Kararı onaylayıp kaydet'}).click();
+  let data=await page.evaluate(()=>api('/api/hafiza-katmanlari'));
+  const first=data.decisions.find(d=>d.origin==='chat');
+  assert.ok(first);assert.equal(first.state,'active');assert.equal(first.scope_key,info.work);
+  await saved.getByRole('button',{name:'Düzelt'}).click();
+  const draft=chat.locator('.memory-decision-draft');await draft.waitFor();
+  assert.equal(await draft.getByLabel('Başlık',{exact:true}).inputValue(),first.title);
+  await draft.getByLabel('Başlık',{exact:true}).fill('Kapanış temposu');
+  await draft.getByRole('button',{name:'Düzeltilmiş kararı kaydet'}).click();
   await page.waitForFunction(()=>!document.querySelector('.memory-decision-draft'));
-  const data=await page.evaluate(()=>api('/api/hafiza-katmanlari'));
-  const saved=data.decisions.find(d=>d.title==='Kapanış temposu');
-  assert.ok(saved);assert.equal(saved.state,'active');assert.equal(saved.scope_kind,'work');
-  assert.equal(saved.scope_key,info.work);assert.equal(saved.scope_title,'Eşik');
-  // The moved note stays in the room memory, marked as moved.
+  data=await page.evaluate(()=>api('/api/hafiza-katmanlari'));
+  const fixed=data.decisions.find(d=>d.title==='Kapanış temposu');
+  assert.equal(fixed.state,'active');assert.equal(fixed.scope_key,info.work);assert.equal(fixed.supersedes,first.id);
+  assert.equal(data.decisions.find(d=>d.id===first.id).state,'superseded');
+  // The moved legacy note stays in the room memory, marked as moved.
   await chat.getByText('Kapsamlı karara taşındı · Hafıza panelinde').first().waitFor({state:'attached'});
   assert.deepEqual(errors,[]);
   console.log('memory unify browser ok');
