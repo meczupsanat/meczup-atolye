@@ -81,6 +81,62 @@ finally:fx.doCleanups()
   await page.locator('#open-settings').click();
   await page.getByLabel('Emir kipinde de önce sor').uncheck();
   await page.locator('#open-settings').click();
+  // Mesajdan talimata: her mesajın altında soluk sıra (⋯ yok), hepsi ≥48 px.
+  const userTurn=text=>chat.locator('.meczup-dialogue-turn.is-user').filter({has:page.getByText(text,{exact:true})});
+  const hello=userTurn('Merhaba, nasılsın?');
+  assert.deepEqual(await hello.locator('.chat-tools button').evaluateAll(els=>els.map(e=>e.textContent.trim())),
+    ['Kopyala','Seslendir','Talimata çevir','Seç']);
+  assert.equal(await chat.getByLabel('Mesaj seçenekleri',{exact:true}).count(),0);
+  const tiny=await chat.locator('.chat-tools button').evaluateAll(els=>els.map(e=>e.getBoundingClientRect()).filter(r=>r.height<48||r.width<48).length);
+  assert.equal(tiny,0,'mesaj araçları en az 48 px');
+  // Ctrl+tık tek tek, Shift+tık aralık; şerit geçici; Esc bırakır.
+  const strip=chat.getByRole('region',{name:'Seçili mesajlar'});
+  await hello.getByText('Merhaba, nasılsın?',{exact:true}).click({modifiers:['Control']});
+  await strip.getByText('1 mesaj',{exact:true}).waitFor();
+  await userTurn('evet').getByText('evet',{exact:true}).click({modifiers:['Shift']});
+  assert.match(await strip.locator('.chat-select-count').textContent(),/^[4-9] mesaj$/);
+  await page.keyboard.press('Escape');
+  await strip.waitFor({state:'hidden'});
+  // Klavye/fare: Ctrl basılıyken sürükleyerek seçilen metin parça olur ve altınla işaretlenir.
+  const helloText=hello.locator('.meczup-dialogue-text');await helloText.scrollIntoViewIfNeeded();const box=await helloText.boundingBox();
+  await page.keyboard.down('Control');
+  await page.mouse.move(box.x+2,box.y+box.height/2);await page.mouse.down();
+  await page.mouse.move(box.x+60,box.y+box.height/2,{steps:6});await page.mouse.up();
+  await page.keyboard.up('Control');
+  await strip.getByText('1 parça',{exact:true}).waitFor();
+  assert.ok((await hello.locator('mark.chat-part').textContent()).length>0);
+  await strip.getByRole('button',{name:'Seçimi bırak',exact:true}).click();
+  assert.equal(await hello.locator('mark.chat-part').count(),0);
+  // Dokunmatik: uzun basma mesajı seçer.
+  await helloText.evaluate(node=>{const r=node.getBoundingClientRect();
+    node.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerType:'touch',clientX:r.left+5,clientY:r.top+5}));});
+  await strip.getByText('1 mesaj',{exact:true}).waitFor({timeout:3000});
+  await helloText.evaluate(node=>node.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerType:'touch'})));
+  await page.keyboard.press('Escape');
+  await strip.waitFor({state:'hidden'});
+  await hello.evaluate(node=>node.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerType:'mouse'})));
+  // Sağ tık: Talimata çevir / Derle / Kopyala.
+  await hello.getByText('Merhaba, nasılsın?',{exact:true}).click({button:'right'});
+  const menu=page.getByRole('menu',{name:'Mesaj işlemleri'});
+  assert.deepEqual(await menu.getByRole('menuitem').evaluateAll(els=>els.map(e=>e.textContent.trim())),['Talimata çevir','Derle','Kopyala']);
+  await page.keyboard.press('Escape');
+  // "Seç" + şerit → Derle (model yok: parçalar sırayla) → düzelt → Çalıştır; "Geri al" en alttaki seçili mesajın altına düşer.
+  await hello.getByRole('button',{name:'Seç',exact:true}).click();
+  await strip.getByRole('button',{name:'Derle',exact:true}).click();
+  const draft=chat.locator('.chat-compile textarea');await draft.waitFor();
+  assert.equal(await draft.inputValue(),'Merhaba, nasılsın?');
+  await draft.fill('Eşik için selamlaşma sahnesi hazırla');
+  await chat.locator('.chat-compile').getByRole('button',{name:'Çalıştır',exact:true}).click();
+  const converted=chat.locator('.meczup-dialogue-turn.is-assistant .chat-launch.is-launched').filter({hasText:'Talimat çalışıyor'});
+  await converted.waitFor();
+  await strip.waitFor({state:'hidden'});
+  await converted.getByRole('button',{name:'Geri al',exact:true}).click();
+  await chat.locator('.chat-launch.is-undone').first().waitFor();
+  assert.equal(await converted.count(),0);
+  // Tek mesaj: "Talimata çevir" tek dokunuşla başlatır; sorulmuş satırın yerine geçer (çift iş yok).
+  await userTurn('Eşik için afiş hazırla').getByRole('button',{name:'Talimata çevir',exact:true}).click();
+  await chat.locator('.chat-launch.is-launched').filter({hasText:'Talimat çalışıyor'}).waitFor();
+  assert.equal(await chat.locator('.chat-launch.is-offered').count(),0);
   // (e) Doluyken özet üstte, yalnız dolu bölümler.
   await page.locator('#open-today').click();
   await page.locator('#today-grid [data-today-lane]').first().waitFor();

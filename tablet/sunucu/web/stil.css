@@ -2061,7 +2061,7 @@ body:not(.phone) .chat-frame.is-docked .chat-composer { max-height: none; }
 }
 .chat-launch-text { font-size: .86rem; color: #f3dcb6; margin-right: auto; }
 .chat-launch.is-undone .chat-launch-text, .chat-launch.is-dismissed .chat-launch-text { color: var(--muted); }
-.chat-launch button, .chat-launch select { min-height: 44px; font-size: .86rem; padding: .3rem .8rem; width: auto; }
+.chat-launch button, .chat-launch select { min-height: 48px; font-size: .86rem; padding: .3rem .8rem; width: auto; }
 
 /* (c) Üst çubuk: aktif çalışanlar + anlaşılır model durumu. */
 .top-live-pill.is-busy::before { color: #8fd3a9; animation: s12-blink 1.6s ease-in-out infinite; }
@@ -2196,4 +2196,50 @@ body:not(.phone) #desk-dock .secondary-tools-menu > button { min-height: 48px; }
 @media (max-width: 520px) {
   body:not(.phone) .top { max-width: 100vw; overflow: hidden; }
   body:not(.phone) .top-status-bar { flex: 1 1 100%; width: 100%; max-width: 100%; min-width: 0; }
+}
+
+/* Mesajdan talimata: mesaj altı soluk araç sırası, seçim şeridi, parça işareti, sağ tık menüsü, derleme taslağı.
+   Tablet fare + klavyeyle birincil; dokunmatik tam destekli: tüm hedefler en az 48 px. */
+.chat-tools { display: flex; flex-wrap: wrap; gap: .1rem; margin-top: .15rem; opacity: .55; transition: opacity .15s; }
+.chat-tools:hover, .chat-tools:focus-within, .is-picked > .chat-tools { opacity: 1; }
+.chat-tools button {
+  min-height: 48px; min-width: 48px; width: auto; padding: .2rem .6rem; margin: 0;
+  font-size: .78rem; color: var(--muted); background: transparent; border: 0; border-radius: 8px;
+}
+.chat-tools button:hover, .chat-tools button:focus-visible { color: #f3dcb6; background: #ffffff0d; }
+.chat-tools button[aria-pressed="true"] { color: #f3dcb6; }
+.is-picked { outline: 2px solid rgba(231, 196, 139, .75); outline-offset: 2px; border-radius: 8px; background: rgba(231, 196, 139, .07); }
+.is-selecting { cursor: pointer; }
+mark.chat-part { background: rgba(231, 196, 139, .32); color: inherit; border-bottom: 2px solid #e7c48b; border-radius: 2px; padding: 0 1px; }
+.chat-select-strip {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; flex-shrink: 0;
+  margin: .35rem 0; padding: .3rem .5rem; border: 1px solid rgba(231, 196, 139, .55); border-radius: 10px;
+  background: #1d2a33;
+}
+.chat-select-strip[hidden], .chat-compile[hidden] { display: none; }
+.chat-select-count { font-size: .86rem; color: #f3dcb6; margin-right: auto; }
+.chat-select-strip button, .chat-select-strip select { min-height: 48px; min-width: 48px; width: auto; font-size: .86rem; padding: .3rem .8rem; margin: 0; }
+.chat-select-extra { flex-basis: 100%; }
+.chat-select-extra:empty { display: none; }
+.chat-select-ask { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.chat-compile {
+  flex-shrink: 0; margin: .35rem 0; padding: .5rem; border: 1px solid rgba(231, 196, 139, .45); border-radius: 10px;
+  background: #1a262e; max-height: 45%; overflow: auto;
+}
+.chat-compile p { margin: .2rem 0; font-size: .84rem; color: var(--muted); }
+.chat-compile .chat-compile-note { color: #f3dcb6; }
+.chat-compile textarea { width: 100%; min-height: 96px; }
+.chat-compile-actions { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .35rem; }
+.chat-compile-actions button { min-height: 48px; width: auto; padding: .3rem .9rem; }
+.chat-context-menu {
+  position: fixed; z-index: 1001; display: flex; flex-direction: column; min-width: 180px;
+  background: #243540; padding: .25rem; border: 1px solid #677780; border-radius: 9px; box-shadow: 0 4px 18px #0008;
+}
+.chat-context-menu[hidden] { display: none; }
+.chat-context-menu button { min-height: 48px; text-align: left; border: 0; padding: .3rem .8rem; font-size: .9rem; }
+.chat-selection-menu button { min-height: 48px; min-width: 48px; }
+.chat-launch.is-accepted .chat-launch-text, .chat-launch.is-replaced .chat-launch-text { color: var(--muted); }
+.chat-select-strip button.primary, .chat-compile-actions button.primary {
+  border-color: rgba(237, 196, 134, .7);
+  background: linear-gradient(180deg, #e7c48b, #c99b5c); color: #1d1710; font-weight: 650;
 }

@@ -1,5 +1,7 @@
 """S12 tasarım: Meczup niyeti anlar (geri alınabilir), canlı durum, günlük özet, eser kartları, QR."""
 import unittest
+from unittest.mock import patch
+from urllib.parse import urlencode
 
 import atolye
 import desk_overview
@@ -174,6 +176,116 @@ class ChatLaunchTests(unittest.TestCase):
         started = self.fx.api('/api/hiyerarsi-islem', {'action': 'chat_launch', 'turn': offered['id'], 'work': work})
         self.assertEqual((started['state'], started['work']), ('launched', work))
         self.assertEqual(self.runs(), before + 1)
+
+
+class MessageToInstructionTests(unittest.TestCase):
+    """Mesajdan talimata: Talimata çevir, Derle, çift iş önleme ve tek Geri al."""
+
+    def setUp(self):
+        _reset_atolye_globals()
+        self.fx = fixtures.WorkflowOperationsTest('test_concurrent_retries_claim_only_one_execution')
+        self.fx.setUp()
+        self.addCleanup(_reset_atolye_globals)
+        self.addCleanup(self.fx.doCleanups)
+
+    def say(self, message):
+        reply = self.fx.api('/api/meczup-sohbet', {'mode': 'local', 'message': message, 'include_shared': False,
+                                                   'include_plan_status': False, 'auto_intent': True,
+                                                   'request_id': atolye.studio.identifier()})
+        return {**reply, 'message': message}
+
+    def act(self, action, **data):
+        return self.fx.api('/api/hiyerarsi-islem', {'action': action, **data})
+
+    def run_states(self):
+        with atolye.database() as db:
+            return {r[0]: r[1] for r in db.execute('SELECT id,state FROM personal_runs')}
+
+    def test_single_message_converts_in_one_tap_and_undo_counts_as_misread(self):
+        turn = self.say('Görsel ekip için gece sahnesi düşünüyorum.')
+        self.assertNotIn('launch', turn)
+        before = len(self.run_states())
+        done = self.act('chat_convert', conversation='meczup',
+                        items=[{'turn': turn['id'], 'side': 'message', 'text': turn['message']}])
+        self.assertEqual((done['state'], done['intent'], done['replaced']), ('launched', 'convert', 0))
+        self.assertIn('İş başladı', done['message'])
+        self.assertEqual(len(self.run_states()), before + 1)
+        listed = {t['id']: t.get('launch') for t in self.fx.api('/api/meczup-sohbet')['turns']}
+        self.assertEqual(listed[turn['id']]['intent'], 'convert')
+        undone = self.act('chat_undo', turn=turn['id'])
+        self.assertEqual(undone['state'], 'undone')
+        self.assertEqual(self.run_states()[done['run']], 'cancelled')
+        with atolye.database() as db:
+            self.assertEqual(db.execute("SELECT intent FROM meczup_intent_misreads").fetchone()[0], 'convert')
+        # Uydurma metin kabul edilmez.
+        with self.assertRaises(Exception):
+            self.act('chat_convert', conversation='meczup',
+                     items=[{'turn': turn['id'], 'side': 'message', 'text': 'kayıtta olmayan cümle'}])
+
+    def test_converting_a_message_that_already_started_work_replaces_it_and_one_undo_restores(self):
+        auto = self.say('Eşik için klip girişi hazırla')
+        old_run = auto['launch']['run']
+        compiled = self.act('chat_compile', conversation='meczup',
+                            items=[{'turn': auto['id'], 'side': 'message', 'text': auto['message']}])
+        self.assertIn('onun yerine geçer', compiled['note'])
+        self.assertEqual(compiled['draft'], 'Eşik için klip girişi hazırla')
+        self.assertIn('Model bağlı değil', compiled['method'])
+        done = self.act('chat_convert', conversation='meczup', text='Eşik için kısa ve sade bir klip girişi hazırla',
+                        items=[{'turn': auto['id'], 'side': 'message', 'text': auto['message']}])
+        self.assertEqual((done['intent'], done['replaced']), ('convert', 1))
+        self.assertIn('yerine bu geçti', done['message'])
+        states = self.run_states()
+        self.assertEqual(states[old_run], 'cancelled')
+        self.assertNotEqual(done['run'], old_run)
+        with atolye.database() as db:
+            goal = db.execute('SELECT goal FROM meczup_chat_launches WHERE turn=?', (auto['id'],)).fetchone()[0]
+        self.assertEqual(goal, 'Eşik için kısa ve sade bir klip girişi hazırla')
+        undone = self.act('chat_undo', turn=auto['id'])
+        self.assertEqual(undone.get('restored'), 1)
+        self.assertIn('önceki iş yeniden başladı', undone['message'])
+        states = self.run_states()
+        self.assertEqual(states[done['run']], 'cancelled')
+        with atolye.database() as db:
+            row = db.execute('SELECT intent,state,run,goal FROM meczup_chat_launches WHERE turn=?',
+                             (auto['id'],)).fetchone()
+        self.assertEqual((row[0], row[1], row[3]), ('instruction', 'launched', 'Eşik için klip girişi hazırla'))
+        self.assertNotIn(row[2], (old_run, done['run']))
+        self.assertNotIn(states.get(row[2], 'missing'), ('cancelled', 'missing'))
+
+    def test_many_messages_and_parts_compile_with_pro_or_join_in_order(self):
+        first = self.say('Eşik kapağı gece geçsin.')
+        second = self.say('Renk koyu mor olsun, yüz görünmesin.')
+        items = [{'turn': second['id'], 'side': 'message', 'text': 'yüz görünmesin'},
+                 {'turn': first['id'], 'side': 'message', 'text': first['message']}]
+        local = self.act('chat_compile', conversation='meczup', items=items)
+        self.assertEqual(local['draft'], 'Eşik kapağı gece geçsin.\n\nyüz görünmesin')
+        self.assertEqual(local['count'], 2)
+        with patch.object(atolye, 'API_KEY', 'test-key'), \
+                patch.object(atolye, 'live_default_gemini_model', return_value='gemini-3.1-pro-preview'), \
+                patch.object(atolye, 'ask_gemini', return_value='Eşik için gece geçen, yüzü görünmeyen bir kapak hazırla.') as ask:
+            pro = self.act('chat_compile', conversation='meczup', items=items)
+        self.assertEqual(pro['method'], 'Pro ile derlendi')
+        self.assertEqual(ask.call_args.args[0], 'gemini-3.1-pro-preview')
+        self.assertIn('Sen: Eşik kapağı gece geçsin.', ask.call_args.args[1])
+        done = self.act('chat_convert', conversation='meczup', items=items, text=pro['draft'])
+        self.assertEqual(done['turn'], second['id'])  # "Geri al" en alttaki seçili mesajın altına düşer
+
+    def test_room_chat_message_converts_to_room_chain(self):
+        scope = {'work': self.fx.work, 'room': 'Kurgu', 'agent': ''}
+        sent = self.fx.api('/api/sohbet', {**scope, 'message': 'Açılış planını sonra konuşalım.', 'mode': 'local',
+                                           'include_memory': False, 'include_history': False})
+        listing = self.fx.api('/api/sohbet?' + urlencode(scope))
+        self.assertEqual(listing['conversation_key'], meczup_intent.room_key(self.fx.work, 'Kurgu', ''))
+        turn = next(t for t in listing['turns'] if t['id'] == sent['id'])
+        done = self.act('chat_convert', conversation=listing['conversation_key'],
+                        items=[{'turn': turn['id'], 'side': 'message', 'text': turn['message']}])
+        self.assertEqual((done['state'], done['conversation'], done['work']), ('launched', listing['conversation_key'], self.fx.work))
+        self.assertIn('Görsel ve Kurgu', done['summary'])
+        again = self.fx.api('/api/sohbet?' + urlencode(scope))
+        self.assertEqual(again['launches'][turn['id']]['state'], 'launched')
+        self.act('chat_undo', turn=turn['id'])
+        relaunched = self.act('chat_launch', turn=turn['id'])
+        self.assertEqual(relaunched['conversation'], listing['conversation_key'])
 
 
 class DeskOverviewTests(unittest.TestCase):

@@ -87,13 +87,17 @@ finally:fixture.doCleanups()
       selection.addRange(range);
       document.dispatchEvent(new Event('selectionchange'));
     });
-    await page.getByRole('toolbar',{name:'Seçili sohbet metni'}).getByRole('button',{name:'Seçime ekle',exact:true}).click();
-    await music.getByText('1 talimat parçası seçildi',{exact:true}).click();
+    // Mesajdan talimata: seçili metin menüsünde "Parçaya ekle"; parça altınla işaretlenir, şerit "1 parça".
+    await page.getByRole('toolbar',{name:'Seçili sohbet metni'}).getByRole('button',{name:'Parçaya ekle',exact:true}).click();
+    await music.getByRole('region',{name:'Seçili mesajlar'}).getByText('1 parça',{exact:true}).waitFor();
+    assert.equal(await music.locator('mark.chat-part').textContent(),'Önceki sohbet');
     await waitForPageState(page,async work => {
       const result = await api('/api/talimat-parcalari?' + new URLSearchParams({work,conversation:'Müzisyen:Müzisyen:'}));
       return result.parts.length === 1 && result.parts[0].text === 'Önceki sohbet';
     },info.work);
-    assert.ok((await music.locator('.chat-basket').innerText()).includes('Önceki sohbet'));
+    for (const label of ['Derle','Talimata çevir','Seçimi bırak']) {
+      assert.equal(await music.getByRole('region',{name:'Seçili mesajlar'}).getByRole('button',{name:label,exact:true}).count(),1);
+    }
 
     let releaseResponse;
     const responseGate = new Promise(resolve => { releaseResponse = resolve; });

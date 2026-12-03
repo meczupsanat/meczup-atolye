@@ -48,13 +48,19 @@ finally:
     }
     const status = () => page.evaluate(work => api('/api/ekip?work='+work),info.work);
     assert.equal((await status()).jobs.length,0);
+    // Mesajdan talimata: Ctrl+tık ile iki mesaj seçilir, şerit "2 mesaj · Derle · Talimata çevir";
+    // Derle (model yok → parçalar sırayla) taslağı açar; geçici taslaktan "Plan olarak aç" çok odalı plana aktarır.
     for (const text of ['Örnek ses seçimini kaydet.', 'Görsel ekip sonraki sahne planını sonra konuşalım.']) {
-      const turn = page.locator('.meczup-dialogue-turn').filter({has:page.getByText(text,{exact:true})});
-      await turn.getByLabel('Mesaj seçenekleri',{exact:true}).click();
-      await turn.getByRole('button',{name:'Seçime ekle',exact:true}).click();
+      await page.locator('.meczup-dialogue-turn').getByText(text,{exact:true}).click({modifiers:['Control']});
     }
-    await page.getByText('Seçilen mesajlar · 2',{exact:true}).click();
-    await button('Seçilen parçaları derle ve planı aç').click();
+    const strip = page.getByRole('region',{name:'Seçili mesajlar'});
+    await strip.getByText('2 mesaj',{exact:true}).waitFor();
+    await strip.getByRole('button',{name:'Derle',exact:true}).click();
+    const draft = page.locator('.chat-compile textarea');
+    await draft.waitFor();
+    assert.equal(await draft.inputValue(),'Örnek ses seçimini kaydet.\n\nGörsel ekip sonraki sahne planını sonra konuşalım.');
+    assert.equal((await status()).jobs.length,0);
+    await button('Plan olarak aç').click();
     assert.match(await page.getByLabel('Amaç / konuşmadan seçilen talimat').inputValue(), /Örnek ses[\s\S]+sahne planını/);
     const rows = page.locator('.meczup-plan-stage');
     for (const [i, room] of ['Müzisyen','Kurgu'].entries()) {
@@ -71,7 +77,8 @@ finally:
     await button('Onaylı planı üretim takibine bağla').click();
     const goals = page.locator('summary').filter({hasText:'Sınırlı otonom hedefler · 1'});
     await goals.click();
-    const goalSummary = page.locator('summary').filter({hasText:/^Sen: Örnek ses seçimini kaydet\.\s+Sen: Görsel ekip/});
+    // Plan amacı artık derlenen (düzeltilebilir) taslaktır; konuşmacı etiketleri yok.
+    const goalSummary = page.locator('summary').filter({hasText:/^Örnek ses seçimini kaydet\.\s+Görsel ekip/});
     await goalSummary.click();
     await button('Plan ve görev bağlantıları').click();
     await page.getByText('Ajan → Oda → Meczup · taslak ve denetim',{exact:true}).click();

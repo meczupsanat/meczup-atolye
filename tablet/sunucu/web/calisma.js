@@ -656,62 +656,44 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     snippetLoaded = true;
     syncBlocked = true;
   }
-  const selectionBar = element('details', '', 'studio-list chat-basket');
-  const selectionActions = element('div', '', 'studio-row');
-  const selectionStatus = element('summary', '', 'chat-subtitle');
-  const selectionList = element('div', '', 'studio-list');
+  // Mesajdan talimata (chatTools): parçalar altınla işaretlenir ve oda sohbetinde sunucuda saklanmaya devam eder.
+  const roomConversation = state.conversation_key || '';
+  let applyingSaved = false;
+  const refreshRoom = () => showConversation(room, agent, scope.work, job, '', true);
+  const tools = chatTools.conversation({
+    convert: async (items, extra = {}) => {
+      let result;
+      try {
+        result = await api('/api/hiyerarsi-islem', {action:'chat_convert', conversation:roomConversation, items,
+          text:extra.text || '', work:extra.work || '', focus:window.activeFocusWork || ''});
+      } catch (error) {
+        if (/hangi esere/.test(error.message) && works.length) {
+          tools.askWork(works, work => tools.convert(items, {...extra, work}));
+          throw new Error('Talimatın hangi esere ait olduğunu seç.');
+        }
+        throw error;
+      }
+      notify(result.message);
+      selectedParts.length = 0;
+      saveInstructionParts(selectionKey, selectedParts);
+      persistSnippets();
+      if (chatWorkspace.has(windowKey)) await refreshRoom();
+    },
+    compile: items => api('/api/hiyerarsi-islem', {action:'chat_compile', conversation:roomConversation, items}),
+    onPartsChange: parts => {
+      if (applyingSaved) return;
+      const speakerOf = part => part.side === 'message' ? 'Sen' : (agent || roomNames[room] || 'Oda');
+      selectedParts.splice(0, selectedParts.length, ...parts.map(part => ({id:part.turn, speaker:speakerOf(part), text:part.text})));
+      saveInstructionParts(selectionKey, selectedParts);
+      persistSnippets();
+    }
+  });
   const updateSelectionStatus = () => {
-    selectionBar.hidden = selectedParts.length === 0;
-    selectionStatus.textContent = selectedParts.length + ' talimat parçası seçildi';
-    selectionList.replaceChildren();
-    selectedParts.forEach((part, index) => {
-      const line = element('div', '', 'studio-row');
-      const description = element('p', (index + 1) + '. ' + part.speaker + ' · ' +
-        part.text.slice(0, 140) + (part.text.length > 140 ? '…' : ''));
-      line.append(description,
-        studioButton('↑', () => {
-          if (index === 0) return;
-          [selectedParts[index - 1], selectedParts[index]] = [selectedParts[index], selectedParts[index - 1]];
-          saveInstructionParts(selectionKey, selectedParts); persistSnippets(); updateSelectionStatus();
-        }),
-        studioButton('↓', () => {
-          if (index === selectedParts.length - 1) return;
-          [selectedParts[index + 1], selectedParts[index]] = [selectedParts[index], selectedParts[index + 1]];
-          saveInstructionParts(selectionKey, selectedParts); persistSnippets(); updateSelectionStatus();
-        }),
-        studioButton('Çıkar', () => {
-          selectedParts.splice(index, 1);
-          saveInstructionParts(selectionKey, selectedParts); persistSnippets(); updateSelectionStatus();
-        }));
-      selectionList.append(line);
-    });
+    applyingSaved = true;
+    try {
+      tools.setParts(selectedParts.map(part => ({turn:part.id, side:part.speaker === 'Sen' ? 'message' : 'answer', text:part.text})));
+    } finally { applyingSaved = false; }
   };
-  const addInstructionPart = (id, speaker, sourceText, sourceNode, chosen = null) => {
-    const excerpt = chosen ?? selectedInstructionText(sourceNode, sourceText);
-    if (!excerpt) return;
-    if (selectedParts.length >= 100) { notify('En fazla 100 talimat parçası seçilebilir.', true); return; }
-    selectedParts.push({id, speaker, text:excerpt});
-    saveInstructionParts(selectionKey, selectedParts);
-    persistSnippets();
-    updateSelectionStatus();
-  };
-  updateSelectionStatus();
-  selectionActions.append(studioButton('Seçimleri temizle', () => {
-    selectedParts.length = 0;
-    saveInstructionParts(selectionKey, selectedParts);
-    persistSnippets();
-    updateSelectionStatus();
-  }), studioButton('Seçilenlerden görev taslağı', () => {
-    if (!selectedParts.length) { notify('Önce sohbetten mesaj veya metin seç.', true); return; }
-    const brief = selectedParts.map((part, i) => (i + 1) + '. [' + part.speaker + ' · ' + part.id + ']\n' + part.text).join('\n\n');
-    if (brief.length > 4000) { notify('Seçimler 4000 karakter sınırını aşıyor. Bazı parçaları çıkar.', true); return; }
-    setTaskTarget('');
-    byId('task-work').value = scope.work;
-    byId('title').value = (works.find(work => work.id === scope.work)?.title || 'Genel Atölye').slice(0, 90);
-    byId('brief').value = brief;
-    showComposer(true);
-  }));
-  selectionBar.append(selectionStatus, selectionList, selectionActions);
   const draftInstruction = text => {
     setTaskTarget(agent ? agentTaskRole(agent) : '', agent);
     if (!agent) {
@@ -730,19 +712,17 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     const card = element('article', '', 'chat-turn');
     const question = element('p', turn.message, 'chat-question');
     question.setAttribute('aria-label', 'Sen');
-    const selectActions = (id, speaker, text, node) => chatSelection(node, [
-      {label:'Seçime ekle', run:chosen => addInstructionPart(id, speaker, text, node, chosen)},
-      {label:'Talimat taslağı', run:draftInstruction}
-    ]);
-    card.append(question, selectActions(turn.id, 'Sen', turn.message, question));
-    for (const reply of turn.replies) {
+    card.append(question, tools.message(question, {turn:turn.id, side:'message', text:turn.message, speaker:'Sen'}, question));
+    turn.replies.forEach((reply, index) => {
       const answer = element('div', '', 'chat-answer');
       if (!agent) answer.append(element('strong', reply.agent));
       const replyText = element('p', reply.text);
-      answer.append(replyText, selectActions(turn.id, reply.agent || 'Ajan', reply.text, replyText));
-      reply.sourceNode = replyText;
+      answer.append(replyText, tools.message(replyText, {turn:turn.id, side:'answer', key:turn.id + '|a|' + index,
+        text:reply.text, speaker:reply.agent || 'Ajan'}, answer));
       card.append(answer);
-    }
+    });
+    const launch = state.launches?.[turn.id];
+    if (launch) card.append(meczupLaunchCard(turn.id, launch, works, refreshRoom));
     if (turn.references_used.length) {
       const references = element('details');
       references.append(element('summary', 'Kullanılan kayıtlar'));
@@ -762,9 +742,6 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     const menuLabel = element('summary', '⋯');
     menuLabel.setAttribute('aria-label', 'Yanıt seçenekleri');
     const actions = element('div', '', 'studio-row');
-    actions.append(studioButton('Mesajı / seçili kısmı ekle', () => addInstructionPart(turn.id, 'Sen', turn.message, question)));
-    for (const reply of turn.replies) actions.append(studioButton((reply.agent || 'Meczup') + ' yanıtını ekle', () =>
-      addInstructionPart(turn.id, reply.agent || 'Meczup', reply.text, reply.sourceNode)));
     if (room === 'Kurgu' && agent && currentWorkObj()) actions.append(studioButton('Düzeltmeyi kurala dönüştür', () =>
       showAgentSpecialization(currentWorkObj(), agent, job?.id || '', turn.message)));
     if (agent && currentWorkObj()) actions.append(studioButton('Yanıttan beceri taslağı çıkar', () =>
@@ -773,23 +750,7 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     actions.append(studioButton('Karar olarak kaydet', () => {
       settings.open = true;
       writeDecision(turn.replies.map(reply => reply.text).join('\n\n'));
-    }),
-      studioButton('Seçili cümleyi veya konuşmayı talimat taslağına al', () => {
-        const specialist = agent || (room === 'marketing' ? 'Kampanya Stratejisti' : '');
-        if (agent) setTaskTarget(activeAgents.has(specialist) ? agentTaskRole(specialist) : '', specialist);
-        else {
-          setTaskTarget('');
-          taskRoom = room;
-          byId('target-agent').hidden = false;
-          byId('target-agent-name').textContent = roomNames[room] + ' · oda ajanı seçecek';
-        }
-        byId('task-work').value = scope.work;
-        const whole = (turn.message + '\n\n' + turn.replies.map(reply => reply.agent + ': ' + reply.text).join('\n\n')).slice(0, 4000);
-        const selected = chosenTextFrom(card, whole);
-        byId('title').value = selected.split('\n')[0].slice(0, 90);
-        byId('brief').value = selected;
-        showComposer(true);
-      }));
+    }));
     if (room === 'social' || room === 'marketing') actions.append(studioButton('Yayın taslağına al', () => showPublication({
       work:scope.work, title:currentWorkObj()?.title || 'Genel Atölye', body:turn.replies.map(reply => reply.text).join('\n').slice(0, 4000)
     })));
@@ -833,6 +794,7 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     transcript.append(card);
   }
   if (!state.turns.length) transcript.append(element('p', 'Henüz mesaj yok.', 'chat-empty'));
+  if (selectedParts.length) updateSelectionStatus();
 
   const message = studioControl('textarea', {
     required:true, rows:2, maxLength:4000, placeholder:'Mesaj yaz…',
@@ -1078,7 +1040,7 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   settingsBody.append(memory, publicResearchTools(writeMemory, memoForm));
   if (scope.work && room === 'finance') settingsBody.append(paperPortfolioControls(scope.work), strategyTools(scope, assets, state.tests));
   if (['finance','analysis'].includes(room)) settingsBody.append(researchTools(writeMemory, memoForm));
-  panel.append(header, agentsBar, transcript, selectionBar, send.form);
+  panel.append(header, agentsBar, transcript, tools.draft, tools.strip, send.form);
   updateMode();
   transcript.scrollTop = transcript.scrollHeight;
 
