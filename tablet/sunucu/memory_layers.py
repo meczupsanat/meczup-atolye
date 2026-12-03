@@ -491,11 +491,22 @@ def lesson_from_correction(db, *, work, room, agent, subject, note, evidence):
     count = db.execute("SELECT COUNT(*) FROM work_lessons WHERE work=? AND room=? AND agent=? AND kind='human_feedback'",
                        (work, room, agent)).fetchone()[0]
     candidate = None
-    if count >= 2:
+    skill_id = 'ozel-' + work_context.folded(room)[:12] + '-geribildirim'
+    pending = db.execute("SELECT * FROM skill_growth_candidates WHERE work=? AND room=? AND agent=? "
+                         "AND skill_id=? AND state='pending' AND proposal_id=''",
+                         (work, room, agent, skill_id)).fetchone() if count >= 2 else None
+    if pending:
+        # One pending proposal per agent rule: later corrections are merged into it.
+        merged = (pending['proposed_instructions'] + '\n- ' + str(note)[:400])[-3500:]
+        db.execute('UPDATE skill_growth_candidates SET proposed_instructions=?, rationale=? WHERE id=?',
+                   (merged, str(count) + ' düzeltme notundan derlendi; onaylarsan kalıcı ajan becerisine eklenir.',
+                    pending['id']))
+        candidate = {**dict(pending), 'proposed_instructions': merged, 'merged': True}
+    elif count >= 2:
         try:
             candidate = learning_loop.extract_skill_candidate(db, {
                 'work': work, 'room': room, 'agent': agent, 'lesson': lesson['id'],
-                'skill_id': 'ozel-' + work_context.folded(room)[:12] + '-geribildirim',
+                'skill_id': skill_id,
                 'skill_name': agent + ' · Kullanıcı Düzeltme Kuralı',
                 'description': agent + ' için ' + str(count) + ' düzeltme notundan derlenen kalıcı çalışma kuralı.',
                 'improvement': 'Kullanıcı düzeltmelerinden çıkarılan öncelikli yönlendirme: ' + str(note)[:600],

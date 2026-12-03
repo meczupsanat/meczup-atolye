@@ -91,6 +91,14 @@ Bu görüşmede kullanıcıyla netleşen ve maddelerde kısaltılmış ayrıntı
 - **Başlangıç hafızası:** [BASLANGIC_HAFIZASI.md](BASLANGIC_HAFIZASI.md) (kapsamlı, onaylı).
 - **Ekran incelemesi yöntemi:** Uygulama konteynerde `test_workflow_operations` fikstürüyle açılıp Playwright + `/usr/bin/google-chrome` ile 1280×800 ve 390×844 ekran görüntüsü alındı; tasarım değişiklikleri aynı yöntemle önce/sonra karşılaştırılır.
 
+### 6a. S5 oturumundan gözlemler (3 Aralık 2026)
+- **Düzeltildi:** Aynı ajana 3. ve sonraki düzeltmeler her seferinde ayrı beceri önerisi açıyordu (4 düzeltme → 3 bekleyen öneri). Artık bekleyen tek öneride birleşiyor.
+- **Kullanıcı kararı bekleyen öneriler (S21 freni gereği listeye kendiliğinden eklenmedi):**
+  1. *İki ayrı "karar" kavramı:* Eski eser hafızasındaki "Karar" türü notlar (oda sohbetinden kaydedilen) ile yeni kapsamlı karar katmanı yan yana duruyor. Öneri: eski "Karar" notları ilk açılışta öneri olarak gösterilsin, sahip onaylarsa kapsamlı karara taşınsın; oda sohbetindeki "Karar olarak kaydet" doğrudan karar önerisi açsın. Tek kavram kalır.
+  2. *Seri bağını otomatik önerme:* Kararın doğru esere ulaşması eser profilindeki üst eser/seri bağına dayanıyor; boşsa kapsamlı karar sessizce çağrılmaz. Başlangıç kararı #6 Ses ve Yankı eserlerini sayıyor; adı eşleşen esere (Eşik, Tecrit…) bağ önerisi sahibe sunulabilir.
+  3. *Anlam düzeyinde çelişki denetimi:* Bugünkü kontrol kelime düzeyinde ve 0 token. Yalnız kritik işlerde (yayın, ana eser) bütçeli Flash-Lite ile ikinci bir anlam kontrolü eklenebilir.
+- **S1'e devredilen:** Otomatik açılan işlerde hafıza çelişkisi işi durdurmuyor; S1 güven sistemiyle bu işlerin onay kartına bağlanması.
+
 ## 7. Önerilen kodlama sırası ve durum
 Sıra, riskli temelden görünür katmana doğrudur. Her madde ayrı commit; testler + `scripts/check_project_memory.py` geçmeden sonraki maddeye geçilmez.
 

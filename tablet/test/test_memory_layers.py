@@ -217,6 +217,13 @@ class MemoryLayersTests(unittest.TestCase):
                                                           subject=job + ':v2', note='Noktalama sonda kalsın.',
                                                           evidence='company_job:' + job + ':v2')
             self.assertEqual(second['skill_candidate']['state'], 'pending')
+            third = memory_layers.lesson_from_correction(db, work=self.esik, room='Redaktör', agent='Editör',
+                                                         subject=job + ':v3', note='İsimleri kısaltma.',
+                                                         evidence='company_job:' + job + ':v3')
+            self.assertTrue(third['skill_candidate']['merged'])
+            pending = db.execute("SELECT proposed_instructions FROM skill_growth_candidates WHERE state='pending'").fetchall()
+            self.assertEqual(len(pending), 1)
+            self.assertIn('İsimleri kısaltma.', pending[0][0])
             found = memory_layers.recall(db, work=self.esik, room='Redaktör', agent='Editör', query='altyazı satırı')
         self.assertTrue(any('42 karakter' in r['note'] for r in found['lessons']))
 
