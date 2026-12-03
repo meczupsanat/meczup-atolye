@@ -394,12 +394,15 @@ def conversation_work(db, now=None, works=None):
     works = works if works is not None else works_for(db)
     by_id = {w['id']: w for w in works}
     events = []
+    free = set()
+    if _table(db, 'meczup_free_turns'):
+        free = {r[0] for r in db.execute('SELECT turn FROM meczup_free_turns')}
     if _table(db, 'meczup_conversation'):
         rows = db.execute('SELECT id,message,answer,created FROM meczup_conversation '
                           'ORDER BY created DESC,id DESC LIMIT ?', (CONTEXT_TURNS,)).fetchall()
         for row in rows:
             when = _parse(row['created'])
-            if not when or now - when > CONTEXT_WINDOW:
+            if not when or now - when > CONTEXT_WINDOW or row['id'] in free:
                 continue
             ids = []
             if _table(db, 'meczup_chat_launches'):
@@ -461,6 +464,14 @@ def choose_work(db, goal, *, focus='', context=True, now=None):
     if len(named) > 1:
         best = match_work(folded, named)
         return {'work': best['id'], 'source': 'named', 'why': 'talimatta adı geçiyor'}
+    manual = manual_context(db, now) if context else None
+    if manual and manual['mode'] == 'work':
+        return {'work': manual['work'], 'source': 'chat_context', 'why': 'kaldığımız yer'}
+    if manual and manual['mode'] == 'new':
+        return {'work': '', 'source': 'new', 'why': 'yeni eser seçildi'}
+    if manual and manual['mode'] == 'free':
+        # Serbest sohbet: hiçbir esere kendiliğinden bağlanmaz (tek eser olsa da sorar).
+        raise WorkChoiceNeeded(choice_payload(db, works))
     if context:
         found = conversation_work(db, now=now, works=works)
         if found:
@@ -490,3 +501,160 @@ def new_work_kind(goal, choice=''):
         if pattern.search(folded):
             return kind
     return 'Diğer'
+
+
+# ---- "Kaldığımız yer" satırı ve serbest sohbet ---------------------------------------------------
+# Kullanıcı kararı (3 Aralık 2026, gece): sohbet açılışında soru yok; Meczup sohbetinde cevap
+# beklemeyen tek satır/çip: "Kaldığımız yer: Eşik · değiştir". Seçenekler: son eser · başka eser ·
+# yeni eser / araştırma · serbest sohbet (eser yok) · Meczup seçsin. Elle seçim sahip başka bir şey
+# seçene kadar sürer; Meczup sohbetinde MANUAL_IDLE kadar konuşulmazsa kendiliğinden düşer.
+# Serbest sohbette konuşulanlar "az önce konuşulan eser" sayılmaz ve günlük notu etkilemez.
+
+MANUAL_IDLE = timedelta(hours=6)
+DAILY_WINDOW = timedelta(days=3)
+CONTEXT_MODES = ('auto', 'work', 'free', 'new')
+
+
+def initialize(db):
+    db.executescript('''
+      CREATE TABLE IF NOT EXISTS meczup_chat_context(
+        id INTEGER PRIMARY KEY CHECK(id=1), mode TEXT NOT NULL DEFAULT 'auto',
+        work TEXT NOT NULL DEFAULT '', set_at TEXT NOT NULL DEFAULT '');
+      CREATE TABLE IF NOT EXISTS meczup_free_turns(turn TEXT PRIMARY KEY, created TEXT NOT NULL);
+    ''')
+
+
+def _last_turn_time(db):
+    if not _table(db, 'meczup_conversation'):
+        return None
+    row = db.execute('SELECT created FROM meczup_conversation ORDER BY created DESC LIMIT 1').fetchone()
+    return _parse(row[0]) if row else None
+
+
+def manual_context(db, now=None):
+    """Elle seçilmiş ve süresi dolmamış bağlam: {'mode','work'} ya da None (Meczup seçer)."""
+    if not _table(db, 'meczup_chat_context'):
+        return None
+    row = db.execute('SELECT mode,work,set_at FROM meczup_chat_context WHERE id=1').fetchone()
+    if not row or row['mode'] == 'auto':
+        return None
+    now = now or datetime.now(timezone.utc)
+    seen = [t for t in (_parse(row['set_at']), _last_turn_time(db)) if t]
+    if not seen or now - max(seen) > MANUAL_IDLE:
+        return None
+    if row['mode'] == 'work' and not db.execute('SELECT 1 FROM works WHERE id=?', (row['work'],)).fetchone():
+        return None
+    return {'mode': row['mode'], 'work': row['work']}
+
+
+def set_context(db, mode, work=''):
+    if mode not in CONTEXT_MODES:
+        raise ValueError('Bağlam seçimi geçersiz.')
+    if mode == 'work':
+        if not work or not db.execute('SELECT 1 FROM works WHERE id=?', (work,)).fetchone():
+            raise ValueError('Geçilecek eseri seç.')
+    else:
+        work = ''
+    initialize(db)
+    db.execute('INSERT INTO meczup_chat_context(id,mode,work,set_at) VALUES(1,?,?,?) ON CONFLICT(id) DO UPDATE '
+               'SET mode=excluded.mode,work=excluded.work,set_at=excluded.set_at', (mode, work, studio.stamp()))
+
+
+def note_turn(db, turn):
+    """Serbest sohbette tamamlanan tur işaretlenir: sonradan da eser bağlamı sayılmaz."""
+    manual = manual_context(db)
+    if manual and manual['mode'] == 'free':
+        db.execute('INSERT OR IGNORE INTO meczup_free_turns VALUES(?,?)', (turn, studio.stamp()))
+
+
+def adopt_new_work(db, work):
+    """"Yeni eser" seçiliyken ilk talimat eseri açınca satır o esere geçer."""
+    manual = manual_context(db)
+    if manual and manual['mode'] == 'new' and work:
+        set_context(db, 'work', work)
+
+
+def context_state(db, focus='', now=None):
+    """Sohbet çipinin durumu: Meczup bir sonraki eseri belirsiz talimatı nereye bağlar."""
+    works = works_for(db)
+    by_id = {w['id']: w for w in works}
+    manual = manual_context(db, now)
+    last = last_work(db, works)
+    base = {'choice': choice_payload(db, works), 'manual': bool(manual)}
+    if manual and manual['mode'] == 'free':
+        return {**base, 'mode': 'free', 'work': '', 'chip': 'Serbest sohbet',
+                'line': 'Serbest sohbet (eser yok): hiçbir esere bağlanmıyorum'}
+    if manual and manual['mode'] == 'new':
+        return {**base, 'mode': 'new', 'work': '', 'chip': 'Yeni eser',
+                'line': 'Yeni eser / araştırma: ilk talimatınla açılır'}
+    if manual and manual['mode'] == 'work':
+        title = by_id[manual['work']]['title']
+        return {**base, 'mode': 'work', 'work': manual['work'], 'chip': title, 'line': f'Kaldığımız yer: {title}'}
+    found = conversation_work(db, now=now, works=works)
+    if found:
+        title = by_id[found['work']]['title']
+        return {**base, 'mode': 'auto', 'work': found['work'], 'chip': title,
+                'line': f"Kaldığımız yer: {title} ({found['why']})"}
+    if focus and focus in by_id:
+        return {**base, 'mode': 'auto', 'work': focus, 'chip': by_id[focus]['title'],
+                'line': f"Kaldığımız yer: {by_id[focus]['title']} (odak)"}
+    if len(works) == 1:
+        return {**base, 'mode': 'auto', 'work': works[0]['id'], 'chip': works[0]['title'],
+                'line': f"Kaldığımız yer: {works[0]['title']}"}
+    return {**base, 'mode': 'auto', 'work': '', 'chip': 'Eser seçilmedi',
+            'line': 'Eser seçilmedi: talimat verirsen hangi eser için olduğunu sorarım'
+                    + (f" (son eser: {last['title']})" if last else '')}
+
+
+def daily_topic_work(db, now=None):
+    """Günlük not konusu: elle seçilen eser; yoksa son 3 günde en son konuşulan ya da üzerinde
+    çalışılan eser (hangisi daha yeniyse); yoksa en son açılan eser. Serbest sohbet sayılmaz."""
+    now = now or datetime.now(timezone.utc)
+    works = works_for(db)
+    by_id = {w['id']: w for w in works}
+    manual = manual_context(db, now)
+    if manual and manual['mode'] == 'work' and manual['work'] in by_id:
+        return by_id[manual['work']]
+    events = []
+    free = set()
+    if _table(db, 'meczup_free_turns'):
+        free = {r[0] for r in db.execute('SELECT turn FROM meczup_free_turns')}
+    if _table(db, 'meczup_conversation'):
+        for row in db.execute('SELECT id,message,answer,created FROM meczup_conversation '
+                              'ORDER BY created DESC LIMIT 30'):
+            when = _parse(row['created'])
+            if not when or now - when > DAILY_WINDOW or row['id'] in free:
+                continue
+            ids = []
+            if _table(db, 'meczup_chat_launches'):
+                linked = db.execute("SELECT work FROM meczup_chat_launches WHERE turn=? AND work!=''",
+                                    (row['id'],)).fetchone()
+                if linked and linked['work'] in by_id:
+                    ids = [linked['work']]
+            if not ids:
+                ids = [w['id'] for w in _named(work_context.folded(row['message'] + ' ' + row['answer']), works)]
+            if len(set(ids)) == 1:
+                events.append((when, ids[0]))
+                break
+    if _table(db, 'hierarchy_chains'):
+        row = db.execute('SELECT work,updated FROM hierarchy_chains ORDER BY updated DESC LIMIT 1').fetchone()
+        when = _parse(row['updated']) if row else None
+        if when and now - when <= DAILY_WINDOW and row['work'] in by_id:
+            events.append((when, row['work']))
+    if events:
+        return by_id[max(events)[1]]
+    return works[0] if works else None
+
+
+def chat_binding(db, now=None):
+    """Meczup sohbetindeki niyet sınıflaması için bağlam: serbest / yeni eser / bağlam eseri."""
+    manual = manual_context(db, now)
+    if manual and manual['mode'] == 'free':
+        return {'free': True, 'new': False, 'context_work': '', 'why': ''}
+    if manual and manual['mode'] == 'new':
+        return {'free': False, 'new': True, 'context_work': '', 'why': ''}
+    if manual and manual['mode'] == 'work':
+        return {'free': False, 'new': False, 'context_work': manual['work'], 'why': 'kaldığımız yer'}
+    found = conversation_work(db, now=now)
+    return {'free': False, 'new': False, 'context_work': found['work'] if found else '',
+            'why': found['why'] if found else ''}

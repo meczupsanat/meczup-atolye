@@ -269,5 +269,96 @@ class ChainAndWorkChoiceTests(unittest.TestCase):
         self.assertEqual(named['work'], self.esik)
 
 
+class ContextChipTests(unittest.TestCase):
+    """"Kaldığımız yer" çipi, serbest sohbet ve günlük not konusu."""
+
+    def setUp(self):
+        _reset_atolye_globals()
+        self.fx = fixtures.WorkflowOperationsTest('test_concurrent_retries_claim_only_one_execution')
+        self.fx.setUp()
+        self.addCleanup(_reset_atolye_globals)
+        self.addCleanup(self.fx.doCleanups)
+        self.esik = self.fx.work
+
+    def say(self, message):
+        return self.fx.api('/api/meczup-sohbet', {'mode': 'local', 'message': message, 'include_shared': False,
+                                                  'include_plan_status': False, 'auto_intent': True,
+                                                  'request_id': studio.identifier()})
+
+    def context(self, mode, work=''):
+        return self.fx.api('/api/hiyerarsi-islem', {'action': 'chat_context', 'mode': mode, 'work': work})
+
+    def test_free_chat_binds_nothing_even_with_single_work(self):
+        state = self.context('free')
+        self.assertEqual((state['mode'], state['chip']), ('free', 'Serbest sohbet'))
+        self.say('Eşik üzerine bir beyin fırtınası yapalım mı, ne dersin?')
+        offered = self.say('kapak hazırla')  # tek eser var ama serbest sohbette sorulur
+        self.assertEqual(offered['launch']['state'], 'offered')
+        self.assertIn('hangi esere', offered['reply'])
+        named = self.say('Eşik için kapak hazırla')  # adı geçen eser yine başlar
+        self.assertEqual((named['launch']['state'], named['launch']['work']), ('launched', self.esik))
+        with atolye.database() as db:
+            free = {r[0] for r in db.execute('SELECT turn FROM meczup_free_turns')}
+        self.assertIn(offered['id'], free)
+        # Serbest sohbetten çıkınca o turlar "az önce konuşulan eser" sayılmaz.
+        state = self.context('auto')
+        with atolye.database() as db:
+            db.execute('DELETE FROM hierarchy_chains')
+            db.execute('DELETE FROM meczup_chat_launches')
+            self.assertIsNone(meczup_routing.conversation_work(db))
+
+    def test_chosen_work_wins_until_changed_or_idle(self):
+        tecrit = self.fx.api('/api/eser', {'title': 'Tecrit', 'kind': 'Video', 'rooms': ['Kurgu']})['id']
+        state = self.context('work', self.esik)
+        self.assertEqual(state['line'], 'Kaldığımız yer: Eşik')
+        reply = self.say('kapak hazırla')
+        self.assertEqual((reply['launch']['state'], reply['launch']['work']), ('launched', self.esik))
+        self.assertIn('Eser: Eşik (kaldığımız yer)', reply['reply'])
+        # 6 saat konuşulmazsa elle seçim düşer, Meczup yine kendisi seçer (burada soru).
+        old = (datetime.now(timezone.utc) - timedelta(hours=7)).isoformat()
+        with atolye.database() as db:
+            db.execute('UPDATE meczup_chat_context SET set_at=?', (old,))
+            db.execute('UPDATE meczup_conversation SET created=?', (old,))
+            db.execute('UPDATE hierarchy_chains SET updated=?', (old,))
+            state = meczup_routing.context_state(db)
+        self.assertEqual((state['mode'], state['manual'], state['work']), ('auto', False, ''))
+        self.assertTrue(state['line'].startswith('Eser seçilmedi'))
+        self.assertEqual({w['id'] for w in state['choice']['works']}, {self.esik, tecrit})
+
+    def test_new_work_choice_opens_with_first_instruction_then_sticks(self):
+        self.context('new')
+        reply = self.say('Yarışma için kaynak araştır')
+        work = reply['launch']['work']
+        self.assertNotEqual(work, self.esik)
+        with atolye.database() as db:
+            kind = db.execute('SELECT kind FROM works WHERE id=?', (work,)).fetchone()[0]
+            state = meczup_routing.context_state(db)
+        self.assertEqual(kind, 'Araştırma')
+        self.assertEqual((state['mode'], state['work']), ('work', work))
+
+    def test_daily_note_topic_is_last_talked_or_worked_not_last_created(self):
+        self.fx.api('/api/hiyerarsi-islem', {'action': 'launch', 'route': 'meczup', 'work': self.esik,
+                                            'goal': 'Eşik için kapak hazırla'})
+        self.fx.api('/api/eser', {'title': 'Boş deneme', 'kind': 'Diğer', 'rooms': ['Tasarı']})
+        with atolye.database() as db:
+            self.assertEqual(meczup_routing.daily_topic_work(db)['id'], self.esik)
+        self.context('free')
+        self.say('Boş deneme hakkında serbestçe konuşalım.')  # serbest sohbet sayılmaz
+        with atolye.database() as db:
+            self.assertEqual(meczup_routing.daily_topic_work(db)['id'], self.esik)
+            old = (datetime.now(timezone.utc) - timedelta(days=5)).isoformat()
+            db.execute('UPDATE hierarchy_chains SET updated=?', (old,))
+            db.execute('UPDATE meczup_conversation SET created=?', (old,))
+            db.execute('DELETE FROM meczup_chat_context')
+            # Son 3 günde iz yoksa en son açılan esere düşer.
+            self.assertEqual(meczup_routing.daily_topic_work(db)['title'], 'Boş deneme')
+
+    def test_chat_listing_carries_chip_state(self):
+        listed = self.fx.api('/api/meczup-sohbet?focus=' + self.esik)
+        self.assertEqual(listed['chat_context']['chip'], 'Eşik')
+        with self.assertRaises(HTTPError):
+            self.context('work', 'yok')
+
+
 if __name__ == '__main__':
     unittest.main()

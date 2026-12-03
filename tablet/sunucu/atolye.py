@@ -400,6 +400,7 @@ def initialize():
         error_log.initialize(db)
         meczup_intent.initialize(db)
         meczup_final_read.initialize(db)
+        meczup_routing.initialize(db)
         remote_tools.initialize(db)
         mcp_tools.initialize(db)
         paper_broker.initialize(db)
@@ -1657,6 +1658,7 @@ class Handler(BaseHTTPRequestHandler):
                 return meczup_dialogue.status(db,studio.field(query,'request_id',32))
             if path == '/api/meczup-sohbet':
                 return {**meczup_dialogue.listing(db), 'gemini':bool(API_KEY),
+                        'chat_context':meczup_routing.context_state(db,studio.field(query,'focus',32,False)),
                         'gemini_remembered':GEMINI_REMEMBERED, 'free_limit_active':model_usage.free_limit_active(db),
                         'default_model':live_default_gemini_model(prefer_pro=True) if API_KEY else '',
                         'models':gemini_model_options(), 'priced_models':priced_gemini_models(),
@@ -2040,6 +2042,12 @@ class Handler(BaseHTTPRequestHandler):
                     return {**meczup_intent.for_turns(db,[turn])[turn],
                             'message':meczup_intent.launched_reply(launched['work_title'],launched['summary'],
                                                                    launched.get('work_why',''))}
+            if action=='chat_context':
+                # "Kaldığımız yer" çipi: son/başka eser, yeni eser / araştırma, serbest sohbet, Meczup seçsin.
+                with database() as db:
+                    db.execute('BEGIN IMMEDIATE')
+                    meczup_routing.set_context(db,studio.field(data,'mode',8),studio.field(data,'work',32,False))
+                    return meczup_routing.context_state(db,studio.field(data,'focus',32,False))
             if action=='chain_undo':
                 # S25-a: zincir kartındaki "Geri al" — sohbetten başladıysa sohbet turu da geri alınır.
                 run_id=studio.field(data,'run',32,False) or studio.field(data,'chain',32)
@@ -2840,10 +2848,12 @@ class Handler(BaseHTTPRequestHandler):
                         if meczup_intent.affirmation(data.get('message',''),works) and meczup_intent.pending_offer(db):
                             result['intent']='instruction'  # "evet": sorulan iş yerelde başlar, modele gitmez
                         else:
-                            context=meczup_routing.conversation_work(db)
+                            bind=meczup_routing.chat_binding(db)
                             result['intent']=meczup_intent.classify(data.get('message',''),works,
-                                studio.field(data,'work',32,False),ask_first=meczup_intent.settings(db)['ask_first'],
-                                context_work=context['work'] if context else '')['kind']
+                                '' if bind['free'] else studio.field(data,'work',32,False),
+                                ask_first=meczup_intent.settings(db)['ask_first'],
+                                context_work=bind['context_work'],auto_pick=not bind['free'],
+                                new_work=bind['new'])['kind']
                     if gateway:
                         result['maximum_micros']=model_gateway.bound(gateway,result['prompt'])
                         result['cost']='Kayıtlı tarifeyle rezervasyon üst sınırı '+str(result['maximum_micros']/1000000)+' USD. Sağlayıcı faturası ayrıca teyit edilir.'
@@ -2877,13 +2887,14 @@ class Handler(BaseHTTPRequestHandler):
                             intent = {'kind': 'confirm', 'work': agreed['work'] or offer['work'],
                                       'reason': 'Sahip “evet” dedi.'}
                         else:
-                            context = meczup_routing.conversation_work(db)
+                            bind = meczup_routing.chat_binding(db)
                             intent = meczup_intent.classify(data.get('message', ''), works,
-                                                            studio.field(data, 'work', 32, False),
+                                                            '' if bind['free'] else studio.field(data, 'work', 32, False),
                                                             ask_first=meczup_intent.settings(db)['ask_first'],
-                                                            context_work=context['work'] if context else '')
-                            if context and intent.get('work_why') == 'sohbet bağlamı':
-                                intent['work_why'] = context['why']
+                                                            context_work=bind['context_work'],
+                                                            auto_pick=not bind['free'], new_work=bind['new'])
+                            if bind['why'] and intent.get('work_why') == 'sohbet bağlamı':
+                                intent['work_why'] = bind['why']
                 launched = None
                 if cmd_reply:
                     answer = cmd_reply

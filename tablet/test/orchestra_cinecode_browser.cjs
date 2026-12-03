@@ -51,6 +51,7 @@ finally:fx.doCleanups()
   const selectBox=await page.locator('#today-work').boundingBox();
   assert.ok(selectBox&&selectBox.width>=130,JSON.stringify(selectBox));
   assert.equal(await page.locator('#today-project-center').count(),0);
+  await page.locator('#today .today-brief').waitFor();  // özet yüklenmeden okunmasın (yük altında yarış)
   const todayText=await page.locator('#today').evaluate(el=>el.textContent||'');
   assert.equal(todayText.includes('İlk eserini aç'),false);
   // S12 (e): boş Bugün dört "0" yerine Meczup'un günlük özetini gösterir.

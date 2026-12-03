@@ -30,7 +30,8 @@ finally:fx.doCleanups()
   await chat.getByRole('button',{name:'Gönder',exact:true}).waitFor();
   const emptyBox=await page.locator('.chat-frame.is-docked').boundingBox();
   assert.ok(emptyBox.height<=130,'boş sohbet daralmalı: '+JSON.stringify(emptyBox));
-  const chatButtons=await page.locator('.chat-frame.is-docked .chat-composer button:visible').evaluateAll(els=>els.map(e=>e.textContent.trim()));
+  // İş düğmesi yok: yalnız Dosya ekle + Gönder (+ 7c sonrası "Kaldığımız yer" çipi: bağlam, iş değil).
+  const chatButtons=await page.locator('.chat-frame.is-docked .chat-composer button:visible:not(.chat-context-chip)').evaluateAll(els=>els.map(e=>e.textContent.trim()));
   assert.deepEqual(chatButtons,['Dosya ekle','Gönder']);
   // (c) Üst çubuk: boşta sakin; model durumu anlaşılır.
   await page.waitForFunction(()=>/^Sakin · 10 oda hazır/.test(document.getElementById('atelier-live-status').textContent));
@@ -84,6 +85,7 @@ finally:fx.doCleanups()
   // Mesajdan talimata: her mesajın altında soluk sıra (⋯ yok), hepsi ≥48 px.
   const userTurn=text=>chat.locator('.meczup-dialogue-turn.is-user').filter({has:page.getByText(text,{exact:true})});
   const hello=userTurn('Merhaba, nasılsın?');
+  await hello.locator('.chat-tools button').first().waitFor();  // ayar değişince sohbet yeniden çizilir
   assert.deepEqual(await hello.locator('.chat-tools button').evaluateAll(els=>els.map(e=>e.textContent.trim())),
     ['Kopyala','Seslendir','Talimata çevir','Seç']);
   assert.equal(await chat.getByLabel('Mesaj seçenekleri',{exact:true}).count(),0);

@@ -2252,3 +2252,8 @@ mark.chat-part { background: rgba(231, 196, 139, .32); color: inherit; border-bo
 .room-plan-row button { min-height: 48px; width: auto; }
 .meczup-read.is-done { border-left: 3px solid var(--gold, #c9a227); padding-left: .5rem; }
 .meczup-read.is-pending { opacity: .8; font-style: italic; }
+.chat-context-chip { min-height: 48px; max-width: 11rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: .82rem; padding: .3rem .7rem; width: auto; flex-shrink: 0; }
+.chat-context-chip.is-free { border-style: dashed; }
+.chat-context-menu { margin: .3rem 0; }
+.chat-context-line { flex-basis: 100%; font-size: .84rem; color: #f3dcb6; }

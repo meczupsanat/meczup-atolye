@@ -892,6 +892,7 @@ def launch_chain(database, root, data, *, api_key='', default_gemini_model='', m
                 db.execute('INSERT INTO works VALUES(?,?,?,?,?)',
                            (work_id, w_title, w_kind, json.dumps(list(studio.ROOMS)), studio.stamp()))
                 work_source = {'source': 'new', 'why': 'yeni ' + ('araştırma' if w_kind == 'Araştırma' else 'eser')}
+                meczup_routing.adopt_new_work(db, work_id)
         work_row = dict(studio.work_row(db, work_id))
         chosen_tpl, stages, room_plan = build_stages(db, work_row, goal_text, route=route,
                                                      target_room=target_room, target_agent=target_agent,

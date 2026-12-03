@@ -76,7 +76,7 @@ def _is_question(sentence):
     return '?' in sentence or bool(re.search(r'\b(mi|mu|misin|musun|miyiz|muyuz)\s*[.!…]*\s*$', sentence))
 
 
-def classify(message, works=(), focus_work='', *, ask_first=False, context_work=''):
+def classify(message, works=(), focus_work='', *, ask_first=False, context_work='', auto_pick=True, new_work=False):
     """Mesajın niyeti: {'kind': instruction|ask|chat, 'work': id|'', 'reason': str}.
 
     Eser (6k): adı geçen → sohbet bağlamı (``context_work``) → odak → tek eser → yoksa yeni."""
@@ -115,6 +115,15 @@ def classify(message, works=(), focus_work='', *, ask_first=False, context_work=
     if matched:
         result['work'] = matched['id']
         result['work_why'] = 'talimatta adı geçiyor'
+    elif new_work:
+        result['work'] = ''  # "Yeni eser / araştırma" seçili: ilk talimat eseri açar
+        result['work_why'] = 'yeni eser'
+    elif not auto_pick:
+        # Serbest sohbet: eser adı geçmeyen talimat hiçbir esere kendiliğinden bağlanmaz.
+        if kind == 'instruction':
+            kind = 'ask'
+            result['reason'] = 'Serbest sohbet: hangi eser için olduğunu soruyorum.'
+            result['needs_work'] = True
     elif context_work and any(w['id'] == context_work for w in works):
         result['work'] = context_work
         result['work_why'] = 'sohbet bağlamı'
@@ -563,6 +572,13 @@ def relaunch_payload(db, turn, work='', work_choice=''):
         last = meczup_routing.last_work(db)
         target = last['id'] if last else ''
         choice = '' if target else 'new'
+    manual = meczup_routing.manual_context(db) if not target and not choice else None
+    if manual and manual['mode'] == 'work':
+        target = manual['work']
+    elif manual and manual['mode'] == 'new':
+        choice = 'new'
+    elif manual and manual['mode'] == 'free':
+        raise meczup_routing.WorkChoiceNeeded(meczup_routing.choice_payload(db))
     if not target and not choice:
         works = works_for(db)
         if len(works) == 1:

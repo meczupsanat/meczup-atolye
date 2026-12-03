@@ -101,6 +101,43 @@ function meczupLaunchCard(turn, launch, works = [], refreshChat = () => showMecz
   return box;
 }
 
+// "Kaldığımız yer" çipi (soru değil): Meczup belirsiz talimatı hangi esere bağlayacağını gösterir.
+// Dokununca: son eser · başka eser · yeni eser / araştırma · serbest sohbet · Meczup seçsin.
+function meczupContextChip(ctx, form, entry, refreshChat) {
+  if (!ctx) return null;
+  const chip = studioButton('◉ ' + ctx.chip, () => {
+    const open = form.querySelector('.chat-context-menu');
+    if (open) { open.remove(); chip.setAttribute('aria-expanded', 'false'); return; }
+    const set = async (mode, work = '') => {
+      await api('/api/hiyerarsi-islem', {action:'chat_context', mode, work, focus:window.activeFocusWork || ''});
+      await refreshChat();
+    };
+    const menu = element('div', '', 'chat-context-menu work-choice');
+    menu.setAttribute('role', 'group');
+    menu.setAttribute('aria-label', 'Kaldığımız yeri değiştir');
+    menu.append(element('span', ctx.line, 'chat-context-line'));
+    const last = ctx.choice?.last;
+    if (last && !(ctx.mode === 'work' && ctx.work === last.id)) menu.append(studioButton('Son eser (' + last.title + ')', () => set('work', last.id)));
+    const others = (ctx.choice?.works || []).filter(work => (!last || work.id !== last.id));
+    if (others.length) {
+      const picker = studioSelect(others.map(work => [work.id, work.title]));
+      picker.setAttribute('aria-label', 'Başka eser');
+      menu.append(picker, studioButton('Bu esere geç', () => set('work', picker.value)));
+    }
+    if (ctx.mode !== 'new') menu.append(studioButton('Yeni eser / araştırma', () => set('new')));
+    if (ctx.mode !== 'free') menu.append(studioButton('Serbest sohbet', () => set('free')));
+    if (ctx.manual) menu.append(studioButton('Meczup seçsin', () => set('auto')));
+    form.insertBefore(menu, entry);
+    chip.setAttribute('aria-expanded', 'true');
+  });
+  chip.classList.add('chat-context-chip');
+  if (ctx.mode === 'free') chip.classList.add('is-free');
+  chip.title = ctx.line + ' · değiştir';
+  chip.setAttribute('aria-label', ctx.line + ' · değiştir');
+  chip.setAttribute('aria-expanded', 'false');
+  return chip;
+}
+
 // Ayarlar → Meczup sohbeti → "Emir kipinde de önce sor" (açıkken Meczup hiçbir işi kendiliğinden başlatmaz).
 function syncAskFirst(intentState) {
   const box = byId('meczup-ask-first');
@@ -145,7 +182,7 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
   let state, planOptions, library;
   try {
     const loaded = await Promise.all([
-      api('/api/meczup-sohbet'), api('/api/meczup-sohbet-planlar'), api('/api/eserler')
+      api(queryPath('/api/meczup-sohbet', {focus:window.activeFocusWork || ''})), api('/api/meczup-sohbet-planlar'), api('/api/eserler')
     ]);
     [state, {items:planOptions}, library] = loaded;
   } catch (error) {
@@ -397,7 +434,8 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
 
   send.form.classList.add('chat-composer');
   const entry = element('div', '', 'chat-entry-row');
-  entry.append(attachBtn, message, send.action);
+  const chip = meczupContextChip(state.chat_context, send.form, entry, refreshChat);
+  entry.append(attachBtn, ...(chip ? [chip] : []), message, send.action);
   send.form.append(status, preview, entry, consentDetails);
   send.action.textContent = 'Gönder';
   send.action.classList.add('chat-send');

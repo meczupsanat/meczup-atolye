@@ -47,6 +47,21 @@ finally:fx.doCleanups()
   assert.match(line,/Yazı Atölyesi \(açıklama\)/);
   assert.match(line,/Görsel ve Kurgu, Müzik Atölyesi teslimini bekler/);
   assert.doesNotMatch(line,/Pazarlama|Sosyal Medya|Analiz/,'klip artık 6 odalı tam süreç açmaz');
+  // "Kaldığımız yer" çipi: soru değil; az önce konuşulan eseri gösterir, dokununca değiştirilir.
+  const chip=chat.locator('.chat-context-chip');
+  await page.waitForFunction(()=>document.querySelector('.chat-context-chip')?.textContent.trim()==='◉ Eşik');
+  assert.match(await chip.getAttribute('aria-label'),/Kaldığımız yer: Eşik \(az önce konuştuğumuz eser\)/);
+  assert.ok((await chip.boundingBox()).height>=48);
+  await chip.click();
+  const menu=chat.locator('.chat-context-menu');await menu.waitFor();
+  await menu.getByRole('button',{name:'Serbest sohbet',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('.chat-context-chip')?.textContent.trim()==='◉ Serbest sohbet');
+  // Serbest sohbette eser adı geçmeyen emir hiçbir esere bağlanmaz; tek satır soru gelir.
+  await input.fill('afiş hazırla');await input.press('Control+Enter');
+  await page.waitForFunction(()=>document.querySelectorAll('.meczup-dialogue .chat-launch.is-offered .work-choice').length===1);
+  await chat.locator('.chat-context-chip').click();
+  await chat.locator('.chat-context-menu').getByRole('button',{name:'Meczup seçsin',exact:true}).click();
+  await page.waitForFunction(()=>!/Serbest/.test(document.querySelector('.chat-context-chip')?.textContent||''));
   // "Bir hedef üzerinde çalış": odak yokken sessizce bir esere açılmaz; son eser = en son iş yürütülen.
   await page.locator('#start-personal-work').click();
   const choice=page.locator('.studio-panel .work-choice, dialog .work-choice').filter({hasText:'Hangi eser için?'}).last();
@@ -59,7 +74,7 @@ finally:fx.doCleanups()
   await card.locator('.room-plan-row').getByRole('button',{name:'Geri al',exact:true}).click();
   await page.locator('.chain-package strong').filter({hasText:'Geri alındı'}).first().waitFor();
   assert.deepEqual(pageErrors,[]);
-  console.log('PASS: eser sorusu tek satır (son/başka/yeni), son eser seçimi, oda seçimi + bekleme satırı, hedef panelinde soru, kartta Geri al');
+  console.log('PASS: eser sorusu tek satır (son/başka/yeni), son eser seçimi, oda seçimi + bekleme satırı, hedef panelinde soru, kartta Geri al, Kaldığımız yer çipi + serbest sohbet');
  }finally{
   if(browser)await browser.close();
   fixture.kill('SIGTERM');

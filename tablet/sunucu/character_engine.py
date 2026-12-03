@@ -1104,7 +1104,9 @@ def proactive_cycle(database, *, model_call=None, model_call_by_tier=None, now=N
             preferred_order = ('X', 'Instagram', 'YouTube', 'TikTok')
             chosen_plat = next((p for p in preferred_order if p in enabled_connected), None)
             if chosen_plat:
-                work_row = db.execute('SELECT id, title, kind FROM works ORDER BY created DESC LIMIT 1').fetchone()
+                # Konu: son konuşulan ya da üzerinde çalışılan eser (en son açılan değil; serbest sohbet sayılmaz).
+                import meczup_routing
+                work_row = meczup_routing.daily_topic_work(db)
                 if work_row:
                     topic = f"{work_row['title']} ve günün sanat/kültür atmosferi üzerine Meczup günlük notu"
                     work_id = work_row['id']

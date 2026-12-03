@@ -317,6 +317,8 @@ def complete(db,claim,answer):
                 claim['model'],int(ctx['shared']),ctx['digest'],studio.stamp()))
     db.execute("UPDATE meczup_conversation_requests SET state='done',turn=? WHERE request_id=?",
                (identity,claim['request_id']))
+    import meczup_routing
+    meczup_routing.note_turn(db,identity)  # serbest sohbet turu eser bağlamı sayılmaz
     import scope_brake
     scope_brake.capture(db,text,source='Meczup')  # S21: özellik önerileri Sonraki tur kutusuna
     return {'id':identity,'reply':text,'created_task':False}
