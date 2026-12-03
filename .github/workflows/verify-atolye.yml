@@ -46,6 +46,10 @@ jobs:
         run: |
           git worktree add --detach "$RUNNER_TEMP/meczup-064" 0ceb0d018fae18cf555b9bcf6f79beab583ce8c6
           python3 tablet/test/migrate_064.py "$RUNNER_TEMP/meczup-064"
+      - name: Installed-line 0.83 source migration with synthetic data (S13)
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/meczup-083" 310dfd697580e808bc46609f5b435d417ea4ba74
+          python3 tablet/test/migrate_083.py "$RUNNER_TEMP/meczup-083"
       - name: Install Chrome with H.264 and AAC decoding
         run: |
           npm --prefix tablet/test install --no-save playwright@1.56.1

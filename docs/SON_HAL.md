@@ -88,7 +88,7 @@ Sıra, riskli temelden görünür katmana doğrudur. Her madde ayrı commit; tes
 
 | Sıra | Madde | Durum |
 | --- | --- | --- |
-| 1 | S13 veri geçişi testi (0.83 → son hal, CI) | Bekliyor |
+| 1 | S13 veri geçişi testi (0.83 → son hal, CI) | **Tamam** — `tablet/test/migrate_083.py` + CI adımı; 0.83-test.4 kaynağıyla tohumlanan 18 tablonun her satırı korunuyor, şema temiz kurulumla aynı (209 tablo), dosyalar değişmiyor, 0.83'te bekleyen teslim yükseltme sonrası onaylanabiliyor. Not: cihazdaki tam 0.83 test numarası doğrulanınca gerekirse taban commit değiştirilir. |
 | 2 | S3 + S4 model düzeni ve bütçe | Bekliyor |
 | 3 | S5 + S6 hafıza ve başlangıç hafızası | Bekliyor |
 | 4 | S1 + S2 + S18 güven, her zaman onay, oda karnesi | Bekliyor |
