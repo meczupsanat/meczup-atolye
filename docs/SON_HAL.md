@@ -68,3 +68,35 @@ Otomatik al-sat (TradingView/borsa bağlantısı — S10 karnesi yeterli görül
 
 ## 5. Bitiş
 S1–S22 kapanınca: imzasız APK (CI) → kullanıcı yerel `.p12` ile imzalar → yedek → kurulum → tek toplu kabul (K1–K17 + S1–S22) → düzeltmeler → `main` birleştirmesi.
+
+## 6. Devir notu — 3 Aralık 2026 görüşmesi (yeni oturum buradan başlar)
+Bu görüşmede kullanıcıyla netleşen ve maddelerde kısaltılmış ayrıntılar:
+- **Çalışma biçimi:** Kullanıcı ara kurulum istemiyor; S1–S22 bitince tek kurulum. Her madde bitince commit + bu belgedeki durum tablosu güncellenir; ilerleme yalnız sohbette kalmaz.
+- **Model:** Kodlama Opus 5.5, yüksek derece. Fable ek kredi istediği için kullanılmıyor.
+- **Atölye'nin modeli:** Ana araç Gemini; Meczup için Claude yalnız seçilebilir alternatif.
+- **Güven (S1):** Kullanıcı özellikle özel gün paylaşımları için istiyor; birim tür × platform olarak kabul edildi. Otomatik geri çekme kabul edildi. S2 listesi onaylı.
+- **Gündem:** Meczup yaşayan bir birey gibi her alanda fikir üretir; siyasi/dinî konularda insani ve sanatsal açı, yorum serbest ama onaylı (S2).
+- **Telefon:** Onay + talimat + yalnız Meczup sohbeti (odalar telefonda yok).
+- **Bilgisayar:** Mac ve Windows var, aynı ağda değil, gün içinde açık ama 24 saat değil → S8 kuyruklu MP4 istasyonu.
+- **Finans:** Genel ekonomi ve tüm finansal araçlar; amaç kullanıcının kendini geliştirmesi; sohbetle strateji, tahmin, öneri; isabet karnesi.
+- **S22:** Kullanıcı onayladı; PR kapatmadan önce kapatılacak liste bir kez kullanıcıya gösterilecek.
+- **Başlangıç hafızası:** [BASLANGIC_HAFIZASI.md](BASLANGIC_HAFIZASI.md) (kapsamlı, onaylı).
+- **Ekran incelemesi yöntemi:** Uygulama konteynerde `test_workflow_operations` fikstürüyle açılıp Playwright + `/usr/bin/google-chrome` ile 1280×800 ve 390×844 ekran görüntüsü alındı; tasarım değişiklikleri aynı yöntemle önce/sonra karşılaştırılır.
+
+## 7. Önerilen kodlama sırası ve durum
+Sıra, riskli temelden görünür katmana doğrudur. Her madde ayrı commit; testler + `scripts/check_project_memory.py` geçmeden sonraki maddeye geçilmez.
+
+| Sıra | Madde | Durum |
+| --- | --- | --- |
+| 1 | S13 veri geçişi testi (0.83 → son hal, CI) | Bekliyor |
+| 2 | S3 + S4 model düzeni ve bütçe | Bekliyor |
+| 3 | S5 + S6 hafıza ve başlangıç hafızası | Bekliyor |
+| 4 | S1 + S2 + S18 güven, her zaman onay, oda karnesi | Bekliyor |
+| 5 | S14 orkestra döngüsü ana akışta | Bekliyor |
+| 6 | S21 kapsam freni, S20 hata kaydı | Bekliyor |
+| 7 | S12 tasarım | Bekliyor |
+| 8 | S7 yedek, S8 MP4 istasyonu, S9 telefon, S19 ses | Bekliyor |
+| 9 | S10 finans, S11 dublaj ayarı, S15 Three.js | Bekliyor |
+| 10 | S16 kabul sihirbazı | Bekliyor |
+| 11 | S22 GitHub düzeni | Bekliyor |
+| 12 | S17 gerçek iş (kabul oturumunda) | Kabulde |
