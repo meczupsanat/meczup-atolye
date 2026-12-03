@@ -69,6 +69,11 @@ Otomatik al-sat (TradingView/borsa bağlantısı — S10 karnesi yeterli görül
 ## 5. Bitiş
 S1–S22 kapanınca: imzasız APK (CI) → kullanıcı yerel `.p12` ile imzalar → yedek → kurulum → tek toplu kabul (K1–K17 + S1–S22) → düzeltmeler → `main` birleştirmesi.
 
+## 5a. Kabul listesine eklenecek bulgular
+- K4 varsayılanı `auto_reply_routine_comments=1`: rutin yorum yanıtları şu an sahip onayı olmadan gidiyor. Kullanıcı "her zaman onaylamak isterim" dedi; S1'de bu varsayılan kapatılıp güven sistemine bağlanacak.
+- `living_automation_085_browser.cjs` ilk soğuk çalıştırmada bir kez zaman aşımına düştü, sonraki iki çalıştırmada geçti; zamanlamaya duyarlı, S16 sırasında sağlamlaştırılacak.
+- Yerel tarayıcı senaryoları `/usr/bin/chromium` bekliyor; konteynerde `ln -sf /usr/bin/google-chrome /usr/bin/chromium` gerekir.
+
 ## 6. Devir notu — 3 Aralık 2026 görüşmesi (yeni oturum buradan başlar)
 Bu görüşmede kullanıcıyla netleşen ve maddelerde kısaltılmış ayrıntılar:
 - **Çalışma biçimi:** Kullanıcı ara kurulum istemiyor; S1–S22 bitince tek kurulum. Her madde bitince commit + bu belgedeki durum tablosu güncellenir; ilerleme yalnız sohbette kalmaz.
@@ -89,7 +94,7 @@ Sıra, riskli temelden görünür katmana doğrudur. Her madde ayrı commit; tes
 | Sıra | Madde | Durum |
 | --- | --- | --- |
 | 1 | S13 veri geçişi testi (0.83 → son hal, CI) | **Tamam** — `tablet/test/migrate_083.py` + CI adımı; 0.83-test.4 kaynağıyla tohumlanan 18 tablonun her satırı korunuyor, şema temiz kurulumla aynı (209 tablo), dosyalar değişmiyor, 0.83'te bekleyen teslim yükseltme sonrası onaylanabiliyor. Not: cihazdaki tam 0.83 test numarası doğrulanınca gerekirse taban commit değiştirilir. |
-| 2 | S3 + S4 model düzeni ve bütçe | Bekliyor |
+| 2 | S3 + S4 model düzeni ve bütçe | **Tamam** — S3: odalar/ajanlar Pro'ya yalnız sahibin açık seçimi ya da Meczup izniyle (Meczup üzerinden gelen ağır/kritik iş) ulaşır; doğrudan oda işi Flash; bütçe %80'i geçince Meczup otomatik Pro izni vermez; Meczup'un kendisi hep Pro. S4: varsayılan aylık tavan 10 $ (mevcut daha düşük tavan sessizce yükseltilmez), %80 uyarı, %100 durma, yalnız o ay geçerli tek seferlik aşım onayı (denetim kaydıyla), Yönetim panelinde bütçe göstergesi. Testler: 658/659 Python (1 tzdata ortam testi), 23/23 tarayıcı. |
 | 3 | S5 + S6 hafıza ve başlangıç hafızası | Bekliyor |
 | 4 | S1 + S2 + S18 güven, her zaman onay, oda karnesi | Bekliyor |
 | 5 | S14 orkestra döngüsü ana akışta | Bekliyor |

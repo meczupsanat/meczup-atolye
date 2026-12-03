@@ -151,9 +151,12 @@ def reserve(database, work, subject, purpose, model, maximum, *, required_cap=No
                 reason = 'Model bütçesi bu istek için yetersiz. Yönetim’den sınırı kontrol et.'
         # K4 Layer 2: Enforce monthly and per-work spending caps from autonomy_settings when no explicit model_budgets cap overrides
         if not reason and cap is None and db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='autonomy_settings'").fetchone():
-            k4 = db.execute('SELECT layer2_monthly_cap_micros, layer2_work_cap_micros FROM autonomy_settings WHERE id=1').fetchone()
+            k4 = db.execute('SELECT * FROM autonomy_settings WHERE id=1').fetchone()
             if k4:
+                k4 = dict(k4)
                 m_cap = int(k4['layer2_monthly_cap_micros'] or 0)
+                if m_cap > 0 and k4.get('overage_month') == now_str[:7]:
+                    m_cap += max(0, int(k4.get('overage_extra_micros') or 0))  # S4 one-time owner overage
                 w_cap = int(k4['layer2_work_cap_micros'] or 0)
                 est = maximum if (type(maximum) is int and maximum > 0) else 0
                 if m_cap > 0:

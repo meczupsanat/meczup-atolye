@@ -34,6 +34,32 @@ function renderAutonomySettingsSection(onReload) {
         'sub'),
       element('p', 'Bu ayki kayıtlı model harcaması: $' + Number(autoData.monthly_spend_usd || 0).toFixed(4))
     );
+    // S4: budget meter, 80% warning and owner-only one-time overage for this month.
+    const budget = autoData.budget || {};
+    if (budget.level && budget.level !== 'off') {
+      const meter = element('div', '', 'budget-meter budget-' + budget.level);
+      const pct = Math.min(100, Math.round(Number(budget.ratio || 0) * 100));
+      const bar = element('div', '', 'budget-meter-fill');
+      bar.style.width = pct + '%';
+      const track = element('div', '', 'budget-meter-track');
+      track.append(bar);
+      meter.append(
+        element('strong', '$' + Number(budget.spent_usd || 0).toFixed(2) + ' / $' + Number(budget.cap_usd || 0).toFixed(2) + ' · %' + pct),
+        track,
+        element('p', budget.message || '', 'sub')
+      );
+      k4Card.append(meter);
+      if (budget.level === 'over' || budget.level === 'warn') {
+        const extra = studioControl('input', {type: 'number', min: 1, max: 100, step: '1', value: '2'});
+        const overage = studioForm('Bu ay için tek seferlik aşım onayı ver', async () => {
+          await api('/api/otonomi-kurallari', {action: 'grant_overage', extra_usd: Number(extra.value) || 0});
+          notify('Aşım onayı yalnız bu ay için kaydedildi.');
+          await load();
+        });
+        overage.form.append(studioField('Ek tutar (USD · ay sonunda kendiliğinden düşer)', extra), overage.action);
+        k4Card.append(overage.form);
+      }
+    }
 
     const layer1Auto = studioControl('input', {type: 'checkbox', checked: pol.layer1_auto !== false});
     const monthlyCap = studioControl('input', {

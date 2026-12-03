@@ -806,7 +806,7 @@ def resolve_live_gemini_tier(tier='standard'):
     return {'strong': 'gemini-2.5-pro', 'cheap': 'gemini-2.5-flash-lite', 'standard': 'gemini-2.5-flash'}[canonical]
 
 
-def choose_zero_token_stage_model(room='', agent='', text='', *, explicit_model='', risk='', route=''):
+def choose_zero_token_stage_model(room='', agent='', text='', *, explicit_model='', risk='', route='', budget_level=None):
     """0-token deterministic model assignment for Meczup, rooms, and agents.
 
     Spends ZERO LLM tokens to choose a model:
@@ -857,6 +857,19 @@ def choose_zero_token_stage_model(room='', agent='', text='', *, explicit_model=
     else:
         tier, reason = 'standard', 'Standart üretim/araştırma/sosyal içerik için dengeli Gemini Flash atandı (0 token · otomatik kademe).'
 
+    # S3: Rooms and agents reach Pro only by the owner's explicit choice (handled above) or Meczup's
+    # permission. Meczup grants it for heavy/critical work it routes itself, never while the monthly
+    # budget is at or above the 80% warning level. Meczup's own conversation always stays on Pro.
+    if tier == 'strong' and r_key != 'Meczup' and a_key != 'Meczup':
+        level = budget_level if budget_level is not None else current_budget_level()
+        if str(route or '') == 'meczup' and level not in ('warn', 'over'):
+            reason = 'Meczup izni: ' + reason
+        else:
+            tier = 'standard'
+            reason = ('Aylık bütçe uyarı düzeyinde; Meczup otomatik Pro izni vermedi, Flash ile yürür (0 token · otomatik kademe).'
+                      if level in ('warn', 'over') else
+                      'Doğrudan oda/ajan işi Flash ile yürür; Pro yalnız senin seçiminle ya da Meczup izniyle (0 token · otomatik kademe).')
+
     return {
         'provider': 'gemini',
         'model': resolve_live_gemini_tier(tier),
@@ -864,6 +877,15 @@ def choose_zero_token_stage_model(room='', agent='', text='', *, explicit_model=
         'reason': reason,
         'tokens_for_routing': 0,
     }
+
+
+def current_budget_level():
+    """S4 budget level for model routing; unknown state never blocks Meczup's own Pro."""
+    try:
+        with database() as db:
+            return autonomy_policy.budget_status(db)['level']
+    except Exception:
+        return 'ok'
 
 
 def live_default_gemini_model(prefer_pro=True):
@@ -1366,6 +1388,7 @@ class Handler(BaseHTTPRequestHandler):
                 work=studio.field(query,'work',32,False)
                 return {
                     'policy':autonomy_policy.get_policy(db),
+                    'budget':autonomy_policy.budget_status(db),
                     'monthly_spend_usd':round(autonomy_policy.monthly_spend_micros(db)/1_000_000,4),
                     'work_spend_usd':round(autonomy_policy.work_spend_micros(db,work)/1_000_000,4) if work else 0.0,
                     'work_permission':autonomy_policy.work_permission(db,work) if work else None,
@@ -1897,6 +1920,8 @@ class Handler(BaseHTTPRequestHandler):
                         allow_full_text_ai=data.get('allow_full_text_ai'),
                         sealed_book_shield=data.get('sealed_book_shield'),
                         max_public_excerpt_lines=data.get('max_public_excerpt_lines'))}
+                if action=='grant_overage':
+                    return {'budget':autonomy_policy.grant_overage(db,data.get('extra_usd'))}
                 if action=='check_leak':
                     return autonomy_policy.check_sealed_book_leak(
                         db,studio.field(data,'work',32),studio.field(data,'text',20000,False))

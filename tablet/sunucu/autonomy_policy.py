@@ -32,7 +32,7 @@ SENSITIVE_KEYWORDS = (
 
 DEFAULT_SETTINGS = {
     'layer1_auto': 1,
-    'layer2_monthly_cap_micros': 5_000_000,   # $5.00 default soft cap (USD micros)
+    'layer2_monthly_cap_micros': 10_000_000,  # S4: $10.00 = Google AI Pro monthly Cloud credit
     'layer2_work_cap_micros': 2_000_000,      # $2.00 default per-work cap
     'auto_reply_routine_comments': 1,         # K4: Meczup approves simple fan replies
     'auto_publish_routine_posts': 0,          # Owner can toggle ON if desired
@@ -46,7 +46,7 @@ def initialize(db):
       CREATE TABLE IF NOT EXISTS autonomy_settings(
         id INTEGER PRIMARY KEY,
         layer1_auto INTEGER NOT NULL DEFAULT 1,
-        layer2_monthly_cap_micros INTEGER NOT NULL DEFAULT 5000000,
+        layer2_monthly_cap_micros INTEGER NOT NULL DEFAULT 10000000,
         layer2_work_cap_micros INTEGER NOT NULL DEFAULT 2000000,
         auto_reply_routine_comments INTEGER NOT NULL DEFAULT 1,
         auto_publish_routine_posts INTEGER NOT NULL DEFAULT 0,
@@ -71,9 +71,16 @@ def initialize(db):
         created TEXT NOT NULL
       );
     ''')
+    columns = {row[1] for row in db.execute('PRAGMA table_info(autonomy_settings)')}
+    if 'overage_month' not in columns:
+        db.execute("ALTER TABLE autonomy_settings ADD COLUMN overage_month TEXT NOT NULL DEFAULT ''")
+    if 'overage_extra_micros' not in columns:
+        db.execute('ALTER TABLE autonomy_settings ADD COLUMN overage_extra_micros INTEGER NOT NULL DEFAULT 0')
     if not db.execute('SELECT 1 FROM autonomy_settings WHERE id=1').fetchone():
         db.execute(
-            '''INSERT INTO autonomy_settings VALUES(1,?,?,?,?,?,?,?,?)''',
+            '''INSERT INTO autonomy_settings(id,layer1_auto,layer2_monthly_cap_micros,layer2_work_cap_micros,
+                auto_reply_routine_comments,auto_publish_routine_posts,require_owner_political_sensitive,
+                single_publish_schedule_approval,updated) VALUES(1,?,?,?,?,?,?,?,?)''',
             (
                 DEFAULT_SETTINGS['layer1_auto'],
                 DEFAULT_SETTINGS['layer2_monthly_cap_micros'],
@@ -100,7 +107,60 @@ def get_policy(db):
     d['single_publish_schedule_approval'] = bool(d['single_publish_schedule_approval'])
     d['monthly_cap_usd'] = round(d['layer2_monthly_cap_micros'] / 1_000_000, 4)
     d['work_cap_usd'] = round(d['layer2_work_cap_micros'] / 1_000_000, 4)
+    d['effective_monthly_cap_micros'] = effective_monthly_cap(db, d)
     return d
+
+
+BUDGET_WARN_RATIO = 0.8
+
+
+def effective_monthly_cap(db, policy=None, month=None):
+    """S4: monthly cap plus the owner's one-time overage for the current month only."""
+    row = policy if policy is not None else dict(db.execute('SELECT * FROM autonomy_settings WHERE id=1').fetchone() or {})
+    cap = int(row.get('layer2_monthly_cap_micros') or 0)
+    if cap <= 0:
+        return 0
+    month = month or studio.stamp()[:7]
+    extra = int(row.get('overage_extra_micros') or 0) if row.get('overage_month') == month else 0
+    return cap + max(0, extra)
+
+
+def budget_status(db, month=None):
+    """S4: spend vs. cap with a warning level at 80% and a hard stop at 100%."""
+    month = month or studio.stamp()[:7]
+    pol = get_policy(db)
+    cap = effective_monthly_cap(db, pol, month)
+    spent = int(db.execute(
+        "SELECT COALESCE(SUM(micros),0) FROM model_usage WHERE created LIKE ? AND state NOT IN ('Bütçe bekliyor','cancelled')",
+        (month + '%',)).fetchone()[0] or 0)
+    ratio = (spent / cap) if cap > 0 else 0.0
+    level = 'off' if cap <= 0 else ('over' if ratio >= 1 else ('warn' if ratio >= BUDGET_WARN_RATIO else 'ok'))
+    messages = {
+        'off': 'Aylık harcama tavanı kapalı.',
+        'ok': 'Aylık bütçe içinde.',
+        'warn': f'Aylık bütçenin %{int(ratio * 100)} kısmı kullanıldı; Meczup bu ay odalara otomatik Pro izni vermez.',
+        'over': 'Aylık tavana ulaşıldı; ücretli çağrılar durdu. Gerekirse bu ay için tek seferlik aşım onayı ver.',
+    }
+    return {'month': month, 'spent_micros': spent, 'cap_micros': cap,
+            'base_cap_micros': int(pol['layer2_monthly_cap_micros']),
+            'overage_micros': cap - int(pol['layer2_monthly_cap_micros']) if cap else 0,
+            'spent_usd': round(spent / 1_000_000, 4), 'cap_usd': round(cap / 1_000_000, 4),
+            'ratio': round(ratio, 4), 'level': level, 'message': messages[level]}
+
+
+def grant_overage(db, extra_usd, month=None):
+    """S4: owner-only, one-time extra budget valid until the end of the current month."""
+    try:
+        extra = int(round(float(extra_usd) * 1_000_000))
+    except (TypeError, ValueError):
+        raise ValueError('Aşım tutarını dolar olarak yaz.')
+    if not 0 < extra <= 100_000_000:
+        raise ValueError('Tek seferlik aşım 0 ile 100 dolar arasında olmalı.')
+    month = month or studio.stamp()[:7]
+    db.execute('UPDATE autonomy_settings SET overage_month=?, overage_extra_micros=?, updated=? WHERE id=1',
+               (month, extra, studio.stamp()))
+    log_decision(db, 'budget_overage', 3, 'owner_approved', detail=f'{month} için +${extra / 1_000_000:.2f}')
+    return budget_status(db, month)
 
 
 def update_policy(db, data):
@@ -213,7 +273,7 @@ def classify_action(db, kind, *, work='', cost_micros=0, text='', sensitivity=''
 
     # Layer 2 — Paid usage within owner's cap
     if kind == 'paid_model_call':
-        m_cap = pol['layer2_monthly_cap_micros']
+        m_cap = pol['effective_monthly_cap_micros']
         w_cap = pol['layer2_work_cap_micros']
         m_used = monthly_spend_micros(db)
         w_used = work_spend_micros(db, work)

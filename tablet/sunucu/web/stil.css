@@ -1996,3 +1996,12 @@ body.phone #phone-unified-host .studio-actions-row {
 }
 
 
+
+/* S4 budget meter */
+.budget-meter{display:grid;gap:6px;margin:10px 0;padding:10px 12px;border-radius:12px;border:1px solid rgba(214,170,98,.25);background:rgba(10,18,30,.45)}
+.budget-meter-track{height:8px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+.budget-meter-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,#c9a46a,#e2bf7f)}
+.budget-warn .budget-meter-fill{background:linear-gradient(90deg,#d9893b,#e9a75a)}
+.budget-over .budget-meter-fill{background:linear-gradient(90deg,#c0563f,#e0745c)}
+.budget-warn{border-color:rgba(233,167,90,.55)}
+.budget-over{border-color:rgba(224,116,92,.65)}

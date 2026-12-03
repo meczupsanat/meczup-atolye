@@ -237,9 +237,22 @@ class Gel025PersistentAndMultiAccountTests(unittest.TestCase):
             self.assertEqual(meczup_pick['tokens_for_routing'], 0)
             self.assertEqual(meczup_pick['model'], 'gemini-3.1-pro-preview')
 
-            creative_pick = atolye.choose_zero_token_stage_model('Müzisyen', 'Müzisyen', 'Güfte ve akustik gitar aranjmanı')
+            # S3: a heavy creative room reaches Pro only through Meczup's permission or the owner's choice.
+            creative_pick = atolye.choose_zero_token_stage_model('Müzisyen', 'Müzisyen', 'Güfte ve akustik gitar aranjmanı',
+                                                                 route='meczup', budget_level='ok')
             self.assertEqual(creative_pick['tokens_for_routing'], 0)
             self.assertEqual(creative_pick['model'], 'gemini-3.1-pro-preview')
+            self.assertIn('Meczup izni', creative_pick['reason'])
+            direct_pick = atolye.choose_zero_token_stage_model('Müzisyen', 'Müzisyen', 'Güfte ve akustik gitar aranjmanı',
+                                                               route='room', budget_level='ok')
+            self.assertEqual(direct_pick['model'], 'gemini-3-flash-preview')
+            tight_pick = atolye.choose_zero_token_stage_model('Müzisyen', 'Müzisyen', 'Güfte ve akustik gitar aranjmanı',
+                                                              route='meczup', budget_level='warn')
+            self.assertEqual(tight_pick['model'], 'gemini-3-flash-preview')
+            owner_pick = atolye.choose_zero_token_stage_model('Müzisyen', 'Müzisyen', 'Güfte', explicit_model='pro', budget_level='warn')
+            self.assertEqual(owner_pick['model'], 'gemini-3.1-pro-preview')
+            meczup_tight = atolye.choose_zero_token_stage_model('Meczup', 'Meczup', 'Plan', budget_level='warn')
+            self.assertEqual(meczup_tight['model'], 'gemini-3.1-pro-preview')
 
             social_pick = atolye.choose_zero_token_stage_model('social', 'Sosyal Medya Koordinatörü', 'Haftalık paylaşım metni')
             self.assertEqual(social_pick['tokens_for_routing'], 0)
