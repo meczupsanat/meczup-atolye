@@ -34,9 +34,29 @@ K1–K17 kararlarının tamamı (`docs/gelistirmeler/GEL-025-yasayan-otomasyon-0
 | S11 | **Dublaj** | Proje başına seçilebilir ayar. Varsayılan: İz ve Gölge açık; Eşik ve Ses ve Yankı kapalı. |
 | S12 | **Tasarım** | Mevcut tasarım kullanıcıya göre ~%85 iyi; MatePad 1280×800 üzerinde tek tek ekran incelemesiyle son hale getirilir. Gereksiz düğme/adım kalmaz (S-İlke 1). |
 | S13 | **Güvenli kurulum** | 0.83'ten son hale veri geçişi CI'da gerçek veri benzeri örnekle test edilir; kurulum öncesi şifreli yedek zorunlu. |
+| S14 | **Rues orkestra döngüsü ana akışta** | Bugün otomatik olanlar: 0-token model seçimi, bağımsız JSON denetçi, ≤120 kelimelik Danışman. Yalnız "Orkestra" panelinden elle açılanlar: E×R doğrulama matrisi (`verification_cell`), model önerisi (`recommend_for_prompt`), 5 satırlık rapor (`brief_report`), DEVIR özeti (`handoff_brief`). Bunlar her işin yaşam döngüsüne otomatik bağlanır; panel yalnız inceleme için kalır. |
+
+## 3a. Esin kaynakları kontrolü (3 Aralık 2026, kod üzerinde)
+
+| Esin | Durum | Not |
+| --- | --- | --- |
+| ES-01 Başarısız denemeyi hatırlama (PROJECTMEM) | Kısmen | `learning_loop` "önceki başarısız deneme" dersi yazıyor; işe başlarken otomatik çağrılması S5'te. |
+| ES-02 Kaynak → esin atomu → karar (Fabric) | Var | `inspiration_atlas.py` (kaynak/atom/karar); radar bulgularının atlasa otomatik bağlanması S14 ile birlikte. |
+| ES-03 Kesintiden aynı yerden devam (LangGraph) | Var | İş kiraları, istek defterleri, tekrar ücretli çağrı engeli. |
+| ES-04 Sahneler arası karakter sürekliliği | Kısmen | Talimat becerisi ve bağlam var; "önceki onaylı kare" referans zinciri yok. |
+| ES-05 Söz/altyazı hizalama | Kısmen | `beat_grid` ölçü düzeyinde söz hizalıyor; kelime düzeyi yok, SRT düzeltmesi elle. |
+| ES-06 Hangi model, kaça, hangi izin | Var | Model kullanım defteri ve önizleme; aylık görünüm S4'te. |
+| ES-07 Uydurma/aşırı özgüven regresyonu | Var | `test_anti_hallucination_and_handoff.py`. |
+| OWASP dış içerik = veri, talimat değil | Var | Birden çok modülde koruma. |
+| n8n gerçek parametreli onay | Kısmen | Bazı onaylarda dosya SHA/hedef var; S1 ile tüm onay kartlarına yayılır. |
+| Graphiti kararın geçerlilik tarihi | Yok | S5 "eskisi geçersiz işaretlenir" ile kapatılır. |
+| Otopilot atomik MP4 (`.part`) | Var | `cinecode_studio.py` (FFmpeg'li bilgisayarda). |
+| Ön kontrol kolajı | Var | 6 karelik kolaj + 2 kare ön onay + 6 soruluk jüri. |
+| Three.js 3B mekân + özgün katmanlar (PC) | Yok | 23 Kasım notunda PC için planlı; son hale alınıp alınmayacağı kullanıcı kararı. |
+| Suno resmî MCP | Kısmen | Şablon var; canlı bağlantı kabulde. |
 
 ## 4. Sonraki tur (son halin dışında)
 Otomatik al-sat (TradingView/borsa bağlantısı — S10 karnesi yeterli görülünce), ajanlara ayrı sosyal hesaplar ve gelir, telif takip ajanı, ticari Atölye.
 
 ## 5. Bitiş
-S1–S13 kapanınca: imzasız APK (CI) → kullanıcı yerel `.p12` ile imzalar → yedek → kurulum → tek toplu kabul (K1–K17 + S1–S13) → düzeltmeler → `main` birleştirmesi.
+S1–S14 kapanınca: imzasız APK (CI) → kullanıcı yerel `.p12` ile imzalar → yedek → kurulum → tek toplu kabul (K1–K17 + S1–S14) → düzeltmeler → `main` birleştirmesi.
