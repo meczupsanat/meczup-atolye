@@ -393,13 +393,11 @@ const chatTools = (() => {
       text.focus();
     }
 
-    // Eseri çıkarılamayan talimat: şeritte tek satırlık eser seçici.
-    function askWork(works, done) {
-      const picker = studioSelect(works.map(work => [work.id, work.title]));
-      picker.setAttribute('aria-label', 'Talimatın eseri');
-      if (window.activeFocusWork && works.some(work => work.id === window.activeFocusWork)) picker.value = window.activeFocusWork;
-      const line = element('div', '', 'chat-select-ask');
-      line.append(element('span', 'Hangi eser için?'), picker, studioButton('Başlat', () => done(picker.value)));
+    // Eseri çıkarılamayan talimat: şeritte tek satır soru (son eser · başka eser · yeni eser / araştırma).
+    // ``choice`` sunucunun work_choice yanıtı ya da eski biçimde eser listesi; done({work}|{work_choice}).
+    function askWork(choice, done) {
+      const normalized = Array.isArray(choice) ? {works:choice, last:null} : choice;
+      const line = workChoiceLine(normalized, picked => done(picked));
       extra.replaceChildren(line);
       strip.hidden = false;
       if (!picked.size && !parts.length) stripLabel.textContent = 'Eser seç';

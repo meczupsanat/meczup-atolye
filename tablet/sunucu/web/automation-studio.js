@@ -1184,7 +1184,7 @@ async function refreshUnifiedPhoneView() {
     if (phoneTab === 'instruction') {
       const quickCard = element('article', '', 'studio-record');
       quickCard.append(element('h3', 'Hızlı Talimat (Meczup veya Doğrudan Oda)'));
-      const workSel = studioSelect([['', 'Otomatik eser'], ...(data.works || []).map(w => [w.id, w.title])]);
+      const workSel = studioSelect([['', 'Meczup seçsin (adı geçen / son konuşulan / odak)'], ...(data.works || []).map(w => [w.id, w.title])]);
       const routeSel = studioSelect([['meczup', 'Meczup yönetsin (Pro · odalar 0 token otomatik)'], ['room', 'Doğrudan tek odaya ver']]);
       const roomSel = studioSelect((data.rooms || []).map(r => [r, roomNames[r] || r]));
       const modelSel = studioSelect([
@@ -1203,17 +1203,28 @@ async function refreshUnifiedPhoneView() {
         modelWrap.hidden = !direct;
       });
       const goalInput = studioControl('textarea', {rows: 3, maxLength: 4000, required: true, placeholder: 'Dışarıdan talimatını yaz; Atölye hemen çalışmaya başlar…'});
-      const qForm = studioForm('🚀 Talimatı Atölye’ye Gönder', async () => {
-        const res = await api('/api/telefon-talimat', {
-          work: workSel.value, route: routeSel.value,
-          target_room: routeSel.value === 'room' ? roomSel.value : '',
-          model_choice: routeSel.value === 'room' ? modelSel.value : 'auto',
-          goal: goalInput.value.trim()
-        });
+      const sendPhone = async (extra = {}) => {
+        let res;
+        try {
+          res = await api('/api/telefon-talimat', {
+            work: workSel.value, route: routeSel.value,
+            target_room: routeSel.value === 'room' ? roomSel.value : '',
+            model_choice: routeSel.value === 'room' ? modelSel.value : 'auto',
+            goal: goalInput.value.trim(), focus: window.activeFocusWork || '', ...extra
+          });
+        } catch (error) {
+          if (!error.data?.work_choice) throw error;
+          // S25-a: eser belirsiz — tek satır soru; sessizce son esere bağlanmaz.
+          qForm.form.querySelector('.work-choice')?.remove();
+          qForm.form.append(workChoiceLine(error.data.work_choice, sendPhone));
+          return;
+        }
+        qForm.form.querySelector('.work-choice')?.remove();
         goalInput.value = '';
         notify('Talimat Atölye’ye iletildi (' + (res.supervisor || 'Meczup') + ').');
         setPhoneTab('status');
-      });
+      };
+      const qForm = studioForm('🚀 Talimatı Atölye’ye Gönder', () => sendPhone());
       qForm.form.append(studioField('Eser', workSel), studioField('Yönlendirme', routeSel), roomWrap, modelWrap, studioField('Talimat', goalInput), qForm.action);
       quickCard.append(qForm.form);
       host.append(quickCard);

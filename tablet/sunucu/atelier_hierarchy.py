@@ -31,6 +31,8 @@ import learning_loop
 import model_gateway
 import model_usage
 import orchestra_lifecycle
+import meczup_final_read
+import meczup_routing
 import orchestra_ops
 import project_center
 import room_files
@@ -479,66 +481,103 @@ def detect_template(goal_text, work_row=None, explicit_template=''):
     return ''
 
 
-def build_stages(db, work_row, goal_text, route='meczup', target_room='', target_agent='', template=''):
-    chosen = detect_template(goal_text, work_row, template)
-    low = (goal_text or '').lower()
-    needs_full_release = any(k in low for k in ('uçtan uca', 'uctan uca', 'tüm platform', 'tanıtım', 'reklam', 'pazarlama', 'piar', 'yayın', 'paylaşım'))
+ROOM_FOCUS = {
+    'Müzisyen': 'müzik payı: aranjman, tempo/ritim haritası, vokal katmanı ve kayıt/Suno brifi',
+    'Kurgu': 'görsel ve kurgu payı: sahne/kare planı, ritme kilitli kurgu çizelgesi ve altyazı yuvaları',
+    'Redaktör': 'yazı payı: metin, açıklama ve başlık; dize ve terim doğruluğu',
+    'Tasarı': 'araştırma ve plan payı: kaynak, kapsam ve ölçülebilir adımlar',
+    'marketing': 'tanıtım payı: kancalar, PR taslağı ve bütçe tavanlı deney (harcama yok)',
+    'social': 'paylaşım payı: platforma özgü metinler ve takvim (onaysız yayın yok)',
+    'mail': 'yazışma payı: taslaklar (onaysız gönderim yok)',
+    'analysis': 'analiz payı: ölçüm ya da gündem/trend bulguları, doğrulanabilir kaynakla',
+    'ledger': 'bütçe payı: maliyet ve tavan',
+    'finance': 'finans payı: tarihli yorum ve öngörü (al-sat yok)',
+}
 
-    if route in ('room', 'agent') and target_room in studio.ROOMS and not needs_full_release and not template:
-        ag = target_agent if (target_agent and target_agent in studio.ROOMS[target_room]) else company_ops.pick_room_agent(target_room, goal_text)
-        intra = INTRA_ROOM_CHAINS.get(target_room, (ag,))
-        if ag not in intra:
-            intra = (ag, *intra)
-        return chosen, [{
-            'room': target_room,
-            'agent': ag,
-            'intra_agents': intra,
-            'title': f"{room_files.ROOM_NAMES[target_room]} · {goal_text[:72]}",
-            'focus': goal_text[:600],
-        }]
 
-    if chosen in PIPELINE_TEMPLATES:
-        stages = [dict(s) for s in PIPELINE_TEMPLATES[chosen]['stages']]
-        if route in ('room', 'agent') and target_room in studio.ROOMS:
-            # Put the explicitly addressed room first if present, supervised by Meczup for downstream rooms.
-            idx = next((i for i, s in enumerate(stages) if s['room'] == target_room), -1)
-            if idx > 0:
-                first = stages.pop(idx)
-                if target_agent and target_agent in studio.ROOMS[target_room]:
-                    first['agent'] = target_agent
-                stages.insert(0, first)
-        return chosen, stages
+def _room_stage(r_key, goal_text, others, agent=''):
+    ag = agent or company_ops.pick_room_agent(r_key, goal_text)
+    intra = INTRA_ROOM_CHAINS.get(r_key, (ag,))
+    if ag not in intra:
+        intra = (ag, *intra)
+    label = room_files.ROOM_NAMES[r_key]
+    other_txt = (' Diğer odalar: ' + ', '.join(room_files.ROOM_NAMES[o] for o in others) + '.') if others else ''
+    return {
+        'room': r_key,
+        'agent': ag,
+        'intra_agents': intra,
+        'title': f"{label} · {goal_text[:72]}",
+        'focus': (f"Bu talimatta {label} payına düşen işi yap ({ROOM_FOCUS.get(r_key, 'oda payı')}).{other_txt} "
+                  f"Talimat: {goal_text[:480]}")[:600],
+    }
 
-    # Dynamic multi-room synthesis from goal signals
-    rooms_order = []
-    signal_map = (
-        ('Tasarı', ('fikir', 'plan', 'tasarı', 'araştır', 'kaynak')),
-        ('Redaktör', ('metin', 'yazı', 'şiir', 'senaryo', 'açıklama', 'çeviri')),
-        ('Müzisyen', ('müzik', 'ses', 'vokal', 'aranj', 'wav', 'master')),
-        ('Kurgu', ('görsel', 'video', 'kurgu', 'sahne', '2.5d', 'altyazı', 'kare')),
-        ('marketing', ('tanıtım', 'pazarlama', 'reklam', 'kampanya', 'pr')),
-        ('mail', ('iş birliği', 'yazışma', 'sponsor', 'iletişim')),
-        ('social', ('sosyal', 'youtube', 'instagram', 'tiktok', 'paylaş')),
-        ('analysis', ('analiz', 'ölçüm', 'performans', 'rapor')),
-        ('ledger', ('bütçe', 'maliyet', 'gider', 'muhasebe')),
-        ('finance', ('makro', 'faiz', 'piyasa', 'portföy', 'backtest')),
-    )
-    for r_key, words in signal_map:
-        if any(w in low for w in words):
-            rooms_order.append(r_key)
-    if not rooms_order:
-        rooms_order = ['Tasarı', 'Redaktör']
-    stages = []
-    for r_key in rooms_order[:6]:
-        ag = company_ops.pick_room_agent(r_key, goal_text)
-        stages.append({
-            'room': r_key,
-            'agent': ag,
-            'intra_agents': INTRA_ROOM_CHAINS.get(r_key, (ag,)),
-            'title': f"{room_files.ROOM_NAMES[r_key]} ({ag}) · {goal_text[:64]}",
-            'focus': goal_text[:600],
-        })
-    return '', stages
+
+def _template_for_full(goal_text, work_row, db=None):
+    """Açık "bütün süreç" isteğinde şablon: anahtar kelime, yoksa eserin seri/anayasası."""
+    chosen = detect_template(goal_text, work_row)
+    if chosen:
+        return chosen
+    if work_row:
+        dna = infer_dna_id(work_row, db)
+        return {'muhurlu_kitap': 'siir_kitap', 'iz_ve_golge': 'iz_ve_golge'}.get(dna, 'gufte_uctan_uca')
+    return 'gufte_uctan_uca'
+
+
+def plan_rooms(db, work_row, goal_text, route='meczup', target_room='', target_agent='', template='', rooms=None):
+    """S25-a: Meczup ilgili odaları ve kim kimi bekler bilgisini seçer (0 token).
+
+    Dönüş: {'mode': selected|template|direct, 'template', 'why', 'stages', 'line'}; her aşamada
+    ``waits_for`` (oda) ve ``waits_positions`` (sıra). Tam şablon yalnız açık istekle açılır."""
+    names = [r[0] for r in db.execute('SELECT title FROM works')] if db is not None else []
+    explicit_tpl = TEMPLATE_ALIASES.get(template, template)
+    full = meczup_routing.wants_full_process(goal_text)
+    plan = {'mode': 'selected', 'template': '', 'why': ''}
+
+    if route in ('room', 'agent') and target_room in studio.ROOMS and not full and explicit_tpl not in PIPELINE_TEMPLATES:
+        ag = target_agent if (target_agent and target_agent in studio.ROOMS[target_room]) else ''
+        stage = _room_stage(target_room, goal_text, (), ag)
+        stage['focus'] = goal_text[:600]
+        stages = meczup_routing.apply_waits([stage], {})
+        plan.update(mode='direct', why='odaya doğrudan verildi')
+    elif explicit_tpl in PIPELINE_TEMPLATES or full:
+        tpl = explicit_tpl if explicit_tpl in PIPELINE_TEMPLATES else _template_for_full(goal_text, work_row, db)
+        base = [dict(s) for s in PIPELINE_TEMPLATES[tpl]['stages']]
+        keys = [s['room'] for s in base]
+        waits = meczup_routing.dependencies(keys, goal_text, names, template=tpl)
+        first = target_room if (route in ('room', 'agent') and target_room in keys) else ''
+        order = meczup_routing.ordered(keys, waits, first=first)
+        stages = [next(s for s in base if s['room'] == r) for r in order]
+        if first and target_agent and target_agent in studio.ROOMS[first]:
+            stages[order.index(first)]['agent'] = target_agent
+        stages = meczup_routing.apply_waits(stages, waits)
+        why = 'şablon seçildi' if explicit_tpl in PIPELINE_TEMPLATES else 'bütün süreç istendi'
+        plan.update(mode='template', template=tpl, why=why)
+    else:
+        if isinstance(rooms, (list, tuple)) and rooms:
+            picked = [(r, 'seçtiğin oda') for r in dict.fromkeys(str(x) for x in rooms) if r in studio.ROOMS]
+        else:
+            picked = meczup_routing.detect_rooms(goal_text, names)
+        if not picked:
+            picked = [('Tasarı', 'oda işareti yok; önce Tasarı planlar')]
+        keys = [r for r, _ in picked][:6]
+        reasons = dict(picked)
+        waits = meczup_routing.dependencies(keys, goal_text, names)
+        order = meczup_routing.ordered(keys, waits)
+        stages = []
+        for r_key in order:
+            st = _room_stage(r_key, goal_text, [o for o in order if o != r_key])
+            st['why'] = reasons.get(r_key, '')
+            stages.append(st)
+        stages = meczup_routing.apply_waits(stages, waits)
+    plan['stages'] = stages
+    plan['line'] = meczup_routing.plan_line(plan, room_files.ROOM_NAMES)
+    return plan
+
+
+def build_stages(db, work_row, goal_text, route='meczup', target_room='', target_agent='', template='', rooms=None):
+    plan = plan_rooms(db, work_row, goal_text, route=route, target_room=target_room,
+                      target_agent=target_agent, template=template, rooms=rooms)
+    return plan['template'], plan['stages'], plan
 
 
 def _read_docx_text(path, max_chars=8000):
@@ -696,6 +735,9 @@ def _specialist_prompt(db, work, stage, goal_text, stage_index, total_stages, re
         'esin_atlasi_trend_ve_firsat_sinyalleri': trend_signals,
         'onceki_ogrenilen_dersler': lessons,
     }
+    if 'waits_for' in stage:
+        envelope['bekledigi_odalar'] = ([room_files.ROOM_NAMES.get(r, r) for r in stage['waits_for']]
+                                        or 'Yok: bu oda başka odanın teslimini beklemeden çalışır.')
     if live_web_brief:
         envelope['anlik_guncel_web_arastirmasi'] = live_web_brief
     if not full_text_allowed:
@@ -822,22 +864,38 @@ def launch_chain(database, root, data, *, api_key='', default_gemini_model='', m
     if explicit_model.lower() in ('auto', 'otomatik'):
         explicit_model = ''
 
+    work_choice = studio.field(data, 'work_choice', 16, False)
+    focus = studio.field(data, 'focus', 32, False)
+    explicit_rooms = data.get('rooms') if (route == 'meczup' and isinstance(data.get('rooms'), list)) else None
+
     with database() as db:
         db.execute('BEGIN IMMEDIATE')
+        work_source = {'source': 'given', 'why': ''} if work_id else None
         if not work_id:
-            # Auto-create or reuse matching work so the user never hits a dead-end wall.
-            first_row = db.execute('SELECT id FROM works ORDER BY created DESC LIMIT 1').fetchone()
-            if first_row and not data.get('create_work_title'):
-                work_id = first_row['id']
-            else:
-                w_title = studio.field(data, 'create_work_title', 110, False) or goal_text.splitlines()[0][:70] or 'Yeni Çalışma'
-                w_kind = studio.field(data, 'create_work_kind', 40, False) or 'Şarkı'
+            # 6k: sessizce en son esere bağlama yok. Ad → sohbet bağlamı → odak → tek eser → soru.
+            create = bool(data.get('create_work_title')) or work_choice in ('new', 'research')
+            if work_choice == 'last':
+                last = meczup_routing.last_work(db)
+                if not last:
+                    raise ValueError('Henüz eser yok; yeni eser olarak başlat.')
+                work_id, work_source = last['id'], {'source': 'last', 'why': 'son eser'}
+            elif not create:
+                picked = meczup_routing.choose_work(db, goal_text, focus=focus)
+                work_id, work_source = picked['work'], picked
+                create = not work_id
+            if create and not work_id:
+                w_title = (studio.field(data, 'create_work_title', 110, False)
+                           or goal_text.splitlines()[0][:70] or 'Yeni Çalışma')
+                w_kind = (studio.field(data, 'create_work_kind', 40, False)
+                          or meczup_routing.new_work_kind(goal_text, work_choice))
                 work_id = studio.identifier()
                 db.execute('INSERT INTO works VALUES(?,?,?,?,?)',
                            (work_id, w_title, w_kind, json.dumps(list(studio.ROOMS)), studio.stamp()))
+                work_source = {'source': 'new', 'why': 'yeni ' + ('araştırma' if w_kind == 'Araştırma' else 'eser')}
         work_row = dict(studio.work_row(db, work_id))
-        chosen_tpl, stages = build_stages(db, work_row, goal_text, route=route,
-                                          target_room=target_room, target_agent=target_agent, template=template)
+        chosen_tpl, stages, room_plan = build_stages(db, work_row, goal_text, route=route,
+                                                     target_room=target_room, target_agent=target_agent,
+                                                     template=template, rooms=explicit_rooms)
         # Ensure rooms required by Meczup's coordinated plan are enabled on this work.
         current_rooms = json.loads(work_row['rooms'])
         needed_rooms = [s['room'] for s in stages if s['room'] not in current_rooms]
@@ -897,6 +955,7 @@ def launch_chain(database, root, data, *, api_key='', default_gemini_model='', m
             for k in ('6 şubat', '6 subat', 'deprem', 'telif', 'hukuk', 'mühürlü', 'muhurlu', 'siyaset', 'siyasi')
         )
         for idx, st in enumerate(stages):
+            inherits = bool(st.get('waits_positions'))
             stage_signal = st.get('focus') or goal_text
             if global_sensitive and stage_signal is not goal_text:
                 stage_signal = stage_signal + ' [hassas-telif]'
@@ -926,7 +985,7 @@ def launch_chain(database, root, data, *, api_key='', default_gemini_model='', m
 
             active_gw = selected_gw or fallback_gw
             if active_gw is not None and (active_gw.get('provider') == 'local_openai' or cap is None or (cap or 0) > 0):
-                maximum = model_gateway.bound(active_gw, prompt + (' ' * 65792 if idx > 0 else ''))
+                maximum = model_gateway.bound(active_gw, prompt + (' ' * 65792 if inherits else ''))
                 if cap is None or maximum <= cap:
                     st['model'] = active_gw['model']
                     st['model_provider'] = active_gw['provider']
@@ -937,20 +996,20 @@ def launch_chain(database, root, data, *, api_key='', default_gemini_model='', m
                         'prompt_snapshot': prompt,
                         'maximum_micros': maximum,
                         'work_budget_micros': cap,
-                        'inherit_previous': idx > 0,
+                        'inherit_previous': inherits,
                         '_creative_preferences': pref,
                         '_stage_meta': st,
                     }
                     tool_name = 'model_draft'
                     used_modes.add('gateway')
                 else:
-                    op_args = {'_creative_preferences': pref, '_stage_meta': st, 'goal_text': goal_text, 'inherit_previous': idx > 0}
+                    op_args = {'_creative_preferences': pref, '_stage_meta': st, 'goal_text': goal_text, 'inherit_previous': inherits}
                     tool_name = 'specialist_synthesis'
                     used_modes.add('local_specialist')
             elif can_stage_gemini:
                 maximum = model_usage.estimate(
                     stage_gemini_model,
-                    len(prompt.encode()) + 512 + (65792 if idx > 0 else 0),
+                    len(prompt.encode()) + 512 + (65792 if inherits else 0),
                     model_usage.OUTPUT_LIMIT,
                 )
                 if cap is None or maximum <= cap:
@@ -962,18 +1021,18 @@ def launch_chain(database, root, data, *, api_key='', default_gemini_model='', m
                         'prompt_snapshot': prompt,
                         'maximum_micros': maximum,
                         'work_budget_micros': cap,
-                        'inherit_previous': idx > 0,
+                        'inherit_previous': inherits,
                         '_creative_preferences': pref,
                         '_stage_meta': st,
                     }
                     tool_name = 'model_draft'
                     used_modes.add('gemini')
                 else:
-                    op_args = {'_creative_preferences': pref, '_stage_meta': st, 'goal_text': goal_text, 'inherit_previous': idx > 0}
+                    op_args = {'_creative_preferences': pref, '_stage_meta': st, 'goal_text': goal_text, 'inherit_previous': inherits}
                     tool_name = 'specialist_synthesis'
                     used_modes.add('local_specialist')
             else:
-                op_args = {'_creative_preferences': pref, '_stage_meta': st, 'goal_text': goal_text, 'inherit_previous': idx > 0}
+                op_args = {'_creative_preferences': pref, '_stage_meta': st, 'goal_text': goal_text, 'inherit_previous': inherits}
                 tool_name = 'specialist_synthesis'
                 used_modes.add('local_specialist')
             contract_ops.append({'position': idx, 'ordinal': idx, 'tool': tool_name, 'args': op_args})
@@ -992,6 +1051,8 @@ def launch_chain(database, root, data, *, api_key='', default_gemini_model='', m
             'explicit_model': explicit_model,
             'template': chosen_tpl,
             'stages': stages,
+            'room_plan': {k: room_plan[k] for k in ('mode', 'template', 'why', 'line')},
+            'work_source': work_source,
             'creative_preferences': pref,
             'operations': contract_ops,
         }
@@ -1013,6 +1074,9 @@ def launch_chain(database, root, data, *, api_key='', default_gemini_model='', m
                     chosen_tpl, 'running', 1, '', '', now_ts, now_ts))
 
         orchestra_lifecycle.record_chain_plan(db, run=run_id, work=work_id, stages=stages)
+        _log_event(db, run_id, work_id, 'Meczup', 'Meczup', 'meczup_internal', 'room_selection',
+                   (room_plan['line'] + (f" · Eser: {work_row['title']} ({work_source['why']})"
+                                         if work_source and work_source.get('why') else ''))[:900])
         if route == 'meczup':
             _log_event(db, run_id, work_id, 'Sen', 'Meczup', 'owner_to_meczup', 'dispatch', goal_text[:500])
             _log_event(db, run_id, work_id, 'Meczup', room_files.ROOM_NAMES[s0['room']], 'meczup_to_room', 'dispatch',
@@ -1038,7 +1102,9 @@ def launch_chain(database, root, data, *, api_key='', default_gemini_model='', m
         wake_event.set()
     mode_label = 'gemini' if 'gemini' in used_modes else 'gateway' if 'gateway' in used_modes else 'local_specialist'
     return {'id': run_id, 'run': run_id, 'run_id': run_id, 'goal_id': goal_rec['id'], 'work': work_id, 'stages': stages,
-            'mode': mode_label, 'supervisor': supervisor, 'meczup_cc': single_direct_room}
+            'mode': mode_label, 'supervisor': supervisor, 'meczup_cc': single_direct_room,
+            'room_plan': {k: room_plan[k] for k in ('mode', 'template', 'why', 'line')},
+            'work_source': work_source}
 
 
 def auto_supervise_stage(db, root, run_row, position, job_row, delivery_version, report_asset_id, output_assets, stage_text=''):
@@ -1169,8 +1235,14 @@ def auto_supervise_stage(db, root, run_row, position, job_row, delivery_version,
 
         _log_event(db, run_id, work_id, r_label, 'Meczup', 'room_to_meczup', 'inter_handoff',
                    f"{r_label} teslimi (v{delivery_version}) Meczup'a devredildi.")
-        _log_event(db, run_id, work_id, 'Meczup', next_r_label, 'meczup_to_room', 'inter_dispatch',
-                   f"Meczup çıktıyı denetledi ve {next_r_label} odasına devretti.")
+        if 'waits_for' in next_stage and room not in next_stage.get('waits_for', []):
+            _log_event(db, run_id, work_id, 'Meczup', next_r_label, 'meczup_to_room', 'inter_dispatch',
+                       f"{next_r_label} sıradaki iş: {r_label} teslimini beklemiyor"
+                       + (f" ({', '.join(room_files.ROOM_NAMES.get(r, r) for r in next_stage['waits_for'])} teslimini devralır)."
+                          if next_stage.get('waits_for') else '; kendi payıyla başlar.'))
+        else:
+            _log_event(db, run_id, work_id, 'Meczup', next_r_label, 'meczup_to_room', 'inter_dispatch',
+                       f"Meczup çıktıyı denetledi ve {next_r_label} odasına devretti.")
         next_intra = ' → '.join(next_stage.get('intra_agents') or (next_step['agent'],))
         _log_event(db, run_id, work_id, next_r_label, next_intra, 'room_to_agent', 'intra_dispatch',
                    next_stage.get('focus', '')[:400])
@@ -1220,6 +1292,8 @@ def auto_supervise_stage(db, root, run_row, position, job_row, delivery_version,
                    f"Son oda ({r_label}) çıktısını Meczup'a sundu.")
         _log_event(db, run_id, work_id, 'Meczup', 'Sen', 'meczup_to_owner', 'awaiting_owner_approval',
                    'Tüm oda ve ajan aşamaları tamamlandı; Meczup Son Onay Paketi kararını bekliyor.')
+        # S25-a: Meczup paketi sahibine getirmeden önce Pro ile okur (işçi hemen ardından).
+        meczup_final_read.queue(db, run_id, int(chain_row['revision_round']) if chain_row else 1)
     db.execute("UPDATE hierarchy_chains SET state='awaiting_owner_approval',final_summary=?,updated=? WHERE run=?",
                (final_summary[:3500], studio.stamp(), run_id))
     db.execute("UPDATE personal_runs SET state='awaiting_review',owner='',lease_until='',heartbeat=? WHERE id=?",
@@ -1267,11 +1341,18 @@ def escalate_to_meczup(database, root, data, *, api_key='', default_gemini_model
             'model_tier': picked['tier'],
             'model_reason': picked['reason'],
             'routing_tokens': 0,
+            # S25-a: devralınan oda bir önceki aşamanın teslimini bekler (K1 devri).
+            'waits_for': [stages[-1]['room']] if stages else [],
+            'waits_positions': [len(stages) - 1] if stages else [],
         }
         new_stage['orchestra'] = orchestra_lifecycle.stage_plan(
             db, work=work_id, stage=new_stage, goal_text=reason, index=len(stages), total=len(stages) + 1)
         stages.append(new_stage)
         contract['stages'] = stages
+        if contract.get('room_plan'):
+            contract['room_plan'] = {**contract['room_plan'], 'mode': 'selected',
+                                     'line': meczup_routing.plan_line({'mode': 'selected', 'stages': stages},
+                                                                      room_files.ROOM_NAMES)}
         contract['supervisor'] = 'Meczup'
         contract['meczup_cc'] = False
 
@@ -1645,6 +1726,12 @@ def list_chains(db, work='', root=None):
         item['title'] = goal_line or row['work_title']
         item['stages'] = contract.get('stages') or []
         item['meczup_cc'] = bool(contract.get('meczup_cc'))
+        # S25-a: seçilen odalar + kim kimi bekler (tek satır) ve eserin nasıl seçildiği.
+        item['room_plan'] = contract.get('room_plan') or {
+            'mode': 'legacy', 'line': 'Yol: ' + ' → '.join(room_files.ROOM_NAMES.get(s['room'], s['room'])
+                                                         for s in item['stages'])}
+        item['work_source'] = contract.get('work_source')
+        item['meczup_read'] = meczup_final_read.latest(db, row['run'])
         if item['state'] == 'awaiting_owner_approval':
             item['state'] = 'awaiting_owner'
         events = [dict(e) for e in db.execute(

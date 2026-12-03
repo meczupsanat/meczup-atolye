@@ -4,8 +4,7 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null, selec
   if(isPhone)throw new Error('Süreli çalışmayı ana Atölye’de başlat.');
   const [library,capabilities,models]=await Promise.all([api('/api/eserler'),api('/api/kisisel-araclar'),api('/api/model-baglantilari')]);
   const panel=studioSection('Meczup · Birlikte çalışalım');
-  if(!library.works.length){
-    panel.append(element('p','Önce bu çalışmanın bağlanacağı eseri tek adımda aç (odalar türüne göre otomatik seçilir):', 'studio-message'));
+  const quickCreate=host=>{
     const quickTitle=studioControl('input',{required:true,maxLength:110,placeholder:'Eser adı (örn. Eşik)',value:String(seed||'').split('\n')[0].slice(0,80)});
     const quickKind=studioSelect(['Şarkı','Video','Kitap','Araştırma','Diğer'].map(v=>[v,v]));
     const roomsByKind={
@@ -20,17 +19,35 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null, selec
       await showPersonalStudio(created.id, seed, revision, selectedGoalId);
     });
     quickForm.form.append(studioField('Eser adı',quickTitle),studioField('Tür',quickKind),quickForm.action);
-    panel.append(quickForm.form,studioButton('İlk eseri ekle',showWorks));
+    host.append(quickForm.form);
+    return quickForm;
+  };
+  if(!library.works.length){
+    panel.append(element('p','Önce bu çalışmanın bağlanacağı eseri tek adımda aç (odalar türüne göre otomatik seçilir):', 'studio-message'));
+    quickCreate(panel);
+    panel.append(studioButton('İlk eseri ekle',showWorks));
     return;
   }
-  const picker=studioSelect(library.works.map(w=>[w.id,w.title]));
-  if(selectedWork)picker.value=selectedWork;
+  // S25-a (6k): sessizce en son esere açılmaz. Seçilen → odak → tek eser; değilse tek satır soru.
+  const picker=studioSelect([['','— Eser seç —'],...library.works.map(w=>[w.id,w.title])]);
+  if(selectedWork&&[...picker.options].some(o=>o.value===selectedWork))picker.value=selectedWork;
   else if(window.activeFocusWork&&[...picker.options].some(o=>o.value===window.activeFocusWork))picker.value=window.activeFocusWork;
+  else if(library.works.length===1)picker.value=library.works[0].id;
+  else picker.value='';
   panel.append(studioField('Hangi eser üzerinde?',picker));
   const content=element('section');panel.append(content);
   const available=id=>capabilities.tools.some(t=>t.id===id&&t.available);
   const draw=async()=>{
     const work=library.works.find(w=>w.id===picker.value);
+    if(!work){
+      const choice=library.work_choice||{works:library.works.map(w=>({id:w.id,title:w.title})),last:library.works[0]?{id:library.works[0].id,title:library.works[0].title}:null};
+      content.replaceChildren(workChoiceLine(choice,async picked=>{
+        if(picked.work){picker.value=picked.work;await draw();return;}
+        content.replaceChildren(element('p','Yeni eser ya da araştırma: adını ve türünü seç.','studio-message'));
+        quickCreate(content);
+      },'chat-select-ask work-choice'));
+      return;
+    }
     const [data,runs,goals,episode,hier]=await Promise.all([
       api(queryPath('/api/proje-merkez',{work:work.id})),
       api(queryPath('/api/kisisel-calisma',{work:work.id})),
@@ -90,7 +107,7 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null, selec
         ...(chainRoute.value==='agent'?{agent:chainAgent.value}:{}),
         asset_ids:(data.files||[]).filter(f=>!f.url).slice(0,12).map(f=>f.id)
       });
-      notify('Meczup zinciri başlattı: '+(res.stages||[]).map(s=>(roomNames[s.room]||s.room)+' → '+s.agent+(s.model?' ('+s.model+')':'')).join(' → '));
+      notify('Meczup zinciri başlattı · '+((res.room_plan||{}).line||(res.stages||[]).map(s=>roomNames[s.room]||s.room).join(' → ')));
       seed='';
       setTimeout(()=>{if(panel.isConnected)draw().catch(()=>{});},900);
       await draw();
@@ -104,13 +121,25 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null, selec
       const chainList=element('div','','studio-list');
       for(const ch of chains.slice(0,8)){
         const box=element('article','','studio-record chain-package');
-        const stateTr=({running:'Odalar çalışıyor',awaiting_owner:'Son onayını bekliyor',approved:'Onaylandı · Mühürlendi',blocked:'Engel var'})[ch.state]||ch.state;
+        const stateTr=({running:'Odalar çalışıyor',awaiting_owner:'Son onayını bekliyor',approved:'Onaylandı · Mühürlendi',blocked:'Engel var',cancelled:'Geri alındı'})[ch.state]||ch.state;
         const roundNo=ch.revision||ch.revision_round||1;
         const isDirectRoom=Boolean(ch.meczup_cc && ch.supervisor!=='Meczup');
         box.append(
           element('strong',ch.title+' · Tur '+roundNo+' · '+stateTr),
           element('p','Denetleyen: '+ch.supervisor+(isDirectRoom?' (Doğrudan oda teslimi · Meczup bilgide)':'')+' · Yol: '+(ch.stages||[]).map(s=>(roomNames[s.room]||s.room)+' ('+s.agent+(s.model?' · '+s.model:'')+')').join(' → '),'sub')
         );
+        // S25-a: seçilen odalar, nedenleri ve kim kimi bekler — tek satır; yanlışsa "Geri al".
+        const planRow=element('div','','studio-actions-row room-plan-row');
+        planRow.append(element('p',(ch.room_plan?.line||'')+(ch.work_source?.why&&ch.work_source.source!=='given'?' · Eser: '+(ch.work_title||'')+' ('+ch.work_source.why+')':''),'sub room-plan'));
+        if(['running','blocked','awaiting_owner'].includes(ch.state)){
+          planRow.append(studioButton('Geri al',async()=>{
+            const res=await api('/api/hiyerarsi-islem',{action:'chain_undo',run:ch.id});
+            notify(res.message||'Zincir durdu.');
+            await draw();
+          }));
+        }
+        box.append(planRow);
+        if(ch.meczup_read)box.append(element('p',ch.meczup_read.line+(ch.meczup_read.text?' — '+ch.meczup_read.text:''),'sub meczup-read is-'+ch.meczup_read.state));
         const orkPlan=(ch.stages||[]).filter(s=>s.orchestra);
         if(orkPlan.length)box.append(element('p','Orkestra (0 token): '+orkPlan.map(s=>(roomNames[s.room]||s.room)+' '+s.orchestra.environment+'×'+s.orchestra.risk+(s.orchestra.reasons?.length?' · '+s.orchestra.reasons[0]:'')).join(' → '),'sub orchestra-plan'));
         if(ch.orchestra?.blocked?.lines?.length)box.append(element('pre',ch.orchestra.blocked.lines.join('\n'),'studio-preview orchestra-blocked'));
@@ -148,7 +177,11 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null, selec
           }
           box.append(trail);
         }
-        if(ch.state==='awaiting_owner'){
+        // S25-a: Meczup paketi Pro ile okuyup öyle getirir; okuma sürerken (en çok 3 dk) karar düğmeleri bekler.
+        const reading=ch.state==='awaiting_owner'&&ch.meczup_read?.state==='pending'&&(Date.now()-Date.parse(ch.meczup_read.created||0))<180000;
+        if(reading){
+          setTimeout(()=>{if(panel.isConnected&&!document.hidden)draw().catch(()=>{});},2500);
+        }else if(ch.state==='awaiting_owner'){
           const revInput=studioControl('input',{placeholder:'Düzeltme notun (örn: Nakarat temposunu düşür, sahneyi karanlıklaştır)…',maxLength:1200});
           const pubAtInput=studioControl('input',{type:'datetime-local'});
           const btnRow=element('div','','studio-actions-row');

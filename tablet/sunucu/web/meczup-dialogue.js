@@ -61,7 +61,22 @@ function chosenTextFrom(node, fallback) {
 // S12 (b): Meczup'un sohbetten başlattığı ya da sorduğu iş, turun altında tek satır + tek dokunuş.
 function meczupLaunchCard(turn, launch, works = [], refreshChat = () => showMeczupChat('', true, false)) {
   const box = element('div', '', 'chat-launch is-' + launch.state);
+  const start = async (extra = {}) => {
+    let result;
+    try {
+      result = await api('/api/hiyerarsi-islem', {action:'chat_launch', turn, ...extra});
+    } catch (error) {
+      if (!error.data?.work_choice) throw error;
+      // S25-a: eser belirsiz — tek satır soru; sessizce bir esere bağlanmaz.
+      box.querySelector('.work-choice')?.remove();
+      box.append(workChoiceLine(error.data.work_choice, start, 'chat-select-ask work-choice'));
+      return;
+    }
+    if (result.message) notify(result.message);
+    await refreshChat();
+  };
   const act = (label, action, extra = {}) => studioButton(label, async () => {
+    if (action === 'chat_launch') return start(extra);
     const result = await api('/api/hiyerarsi-islem', {action, turn, ...extra});
     if (result.message) notify(result.message);
     await refreshChat();
@@ -77,18 +92,11 @@ function meczupLaunchCard(turn, launch, works = [], refreshChat = () => showMecz
   } else if (launch.state === 'offered') {
     // Cevap verilmezse hiçbir şey olmaz; "evet" yazmak ya da "Başlat" başlatır.
     box.append(element('span', 'İş olarak başlatayım mı?', 'chat-launch-text'));
-    let picker = null;
-    if (!launch.work && works.length > 1) {
-      picker = studioSelect(works.map(work => [work.id, work.title]));
-      picker.setAttribute('aria-label', 'İşin eseri');
-      if (window.activeFocusWork && works.some(work => work.id === window.activeFocusWork)) picker.value = window.activeFocusWork;
-      box.append(picker);
+    if (!launch.work && launch.choice) {
+      box.append(workChoiceLine(launch.choice, start, 'chat-select-ask work-choice'));
+    } else {
+      box.append(studioButton('Başlat', () => start({work:launch.work || ''})));
     }
-    box.append(studioButton('Başlat', async () => {
-      const result = await api('/api/hiyerarsi-islem', {action:'chat_launch', turn, work:picker ? picker.value : (launch.work || '')});
-      if (result.message) notify(result.message);
-      await refreshChat();
-    }));
   }
   return box;
 }
@@ -158,10 +166,11 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
       let result;
       try {
         result = await api('/api/hiyerarsi-islem', {action:'chat_convert', conversation:'meczup', items,
-          text:extra.text || '', work:extra.work || '', focus:window.activeFocusWork || ''});
+          text:extra.text || '', work:extra.work || '', work_choice:extra.work_choice || '',
+          focus:window.activeFocusWork || ''});
       } catch (error) {
-        if (/hangi esere/.test(error.message) && library.works.length) {
-          tools.askWork(library.works, work => tools.convert(items, {...extra, work}));
+        if (error.data?.work_choice || (/hangi esere/.test(error.message) && library.works.length)) {
+          tools.askWork(error.data?.work_choice || library.works, picked => tools.convert(items, {...extra, ...picked}));
           throw new Error('Talimatın hangi esere ait olduğunu seç.');
         }
         throw error;

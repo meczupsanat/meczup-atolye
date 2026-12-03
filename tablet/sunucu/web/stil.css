@@ -2243,3 +2243,12 @@ mark.chat-part { background: rgba(231, 196, 139, .32); color: inherit; border-bo
   border-color: rgba(237, 196, 134, .7);
   background: linear-gradient(180deg, #e7c48b, #c99b5c); color: #1d1710; font-weight: 650;
 }
+
+/* S25-a (7c): eser sorusu tek satır; seçilen odalar + kim kimi bekler; Meczup'un Pro okuması. */
+.work-choice { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.work-choice button, .work-choice select { min-height: 48px; width: auto; }
+.room-plan-row { align-items: center; gap: .5rem; flex-wrap: wrap; }
+.room-plan-row .room-plan { flex: 1 1 18rem; margin: 0; }
+.room-plan-row button { min-height: 48px; width: auto; }
+.meczup-read.is-done { border-left: 3px solid var(--gold, #c9a227); padding-left: .5rem; }
+.meczup-read.is-pending { opacity: .8; font-style: italic; }

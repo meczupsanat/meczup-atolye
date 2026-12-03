@@ -21,6 +21,7 @@ olur" gibi öneri cümleleri.
 import json
 import re
 
+import meczup_routing
 import work_context
 import workspace_tools as studio
 
@@ -68,23 +69,17 @@ def _sentences(text):
 
 
 def _match_work(folded_message, works):
-    best = None
-    for work in works:
-        title = work_context.folded(work['title']).strip()
-        if len(title) < 3:
-            continue
-        if re.search(r'(?<![a-z0-9])' + re.escape(title) + r'(?![a-z0-9])', folded_message):
-            if best is None or len(title) > len(work_context.folded(best['title'])):
-                best = work
-    return best
+    return meczup_routing.match_work(folded_message, works)
 
 
 def _is_question(sentence):
     return '?' in sentence or bool(re.search(r'\b(mi|mu|misin|musun|miyiz|muyuz)\s*[.!…]*\s*$', sentence))
 
 
-def classify(message, works=(), focus_work='', *, ask_first=False):
-    """Mesajın niyeti: {'kind': instruction|ask|chat, 'work': id|'', 'reason': str}."""
+def classify(message, works=(), focus_work='', *, ask_first=False, context_work=''):
+    """Mesajın niyeti: {'kind': instruction|ask|chat, 'work': id|'', 'reason': str}.
+
+    Eser (6k): adı geçen → sohbet bağlamı (``context_work``) → odak → tek eser → yoksa yeni."""
     text = str(message or '').strip()
     folded = work_context.folded(text)
     result = {'kind': 'chat', 'work': '', 'reason': ''}
@@ -119,6 +114,10 @@ def classify(message, works=(), focus_work='', *, ask_first=False):
     matched = _match_work(folded, works)
     if matched:
         result['work'] = matched['id']
+        result['work_why'] = 'talimatta adı geçiyor'
+    elif context_work and any(w['id'] == context_work for w in works):
+        result['work'] = context_work
+        result['work_why'] = 'sohbet bağlamı'
     elif focus_work and any(w['id'] == focus_work for w in works):
         result['work'] = focus_work
     elif len(works) == 1:
@@ -253,21 +252,31 @@ def for_turns(db, turn_ids):
     marks = ','.join('?' * len(turn_ids))
     rows = db.execute(f'SELECT turn,intent,state,work,run,summary,reason,conversation FROM meczup_chat_launches '
                       f'WHERE turn IN ({marks})', tuple(turn_ids)).fetchall()
-    return {r['turn']: {**dict(r), 'label': STATE_LABELS.get(r['state'], r['state'])} for r in rows}
+    result = {r['turn']: {**dict(r), 'label': STATE_LABELS.get(r['state'], r['state'])} for r in rows}
+    choice = None
+    for item in result.values():
+        # Eseri belirsiz soru: tek satır "son eser · başka eser · yeni eser / araştırma".
+        if item['state'] in ('offered', 'undone', 'dismissed') and not item['work']:
+            if choice is None:
+                choice = meczup_routing.choice_payload(db)
+            if len(choice['works']) > 1:
+                item['choice'] = choice
+    return result
 
 
 def stage_summary(stages, names):
     return ' → '.join(names.get(s['room'], s['room']) for s in stages)
 
 
-def launched_reply(work_title, summary):
-    return (f'Tamam, işi başlattım: {summary}. Eser: {work_title}. Teslimleri ben denetleyip '
+def launched_reply(work_title, summary, why=''):
+    eser = f'{work_title} ({why})' if why else work_title
+    return (f'Tamam, işi başlattım. Eser: {eser}. {summary}. Teslimleri ben denetleyip '
             'son onay paketini sana getireceğim. Yanlış anladıysam “Geri al”a dokun.')
 
 
 def ask_reply():
     return ('Bunu iş olarak başlatabilirim ama hangi esere ait olduğunu çıkaramadım. '
-            'Eseri seçip “İş olarak başlat”a dokun; istersen sohbet olarak kalsın.')
+            'Satırdan seç: son eser, başka eser ya da yeni eser / araştırma; istersen sohbet olarak kalsın.')
 
 
 def ask_first_reply():
@@ -275,8 +284,8 @@ def ask_first_reply():
 
 
 def which_work_reply():
-    return ('Hangi eser için başlatayım? “evet, Eşik” gibi eserin adını yaz ya da satırdaki '
-            'seçiciden eseri seçip “Başlat”a dokun.')
+    return ('Hangi eser için başlatayım? “evet, Eşik” gibi eserin adını yaz ya da satırdan seç: '
+            'son eser, başka eser ya da yeni eser / araştırma.')
 
 
 def pending_offer(db):
@@ -464,27 +473,32 @@ def replace_note(rows):
             '(eski zincirler durur, tek “Geri al” hepsini eski hâline döndürür).')
 
 
-def resolve_work(db, scope, goal, requested='', previous=()):
+def resolve_work(db, scope, goal, requested='', previous=(), focus='', work_choice=''):
+    """Talimata çevir için eser: oda kapsamı → seçilen → adı geçen → yerine geçilen işin eseri →
+    sohbet bağlamı → odak → tek eser; belirsizse tek satır soru (``WorkChoiceNeeded``).
+    Boş dönüş "yeni eser aç" demektir (hiç eser yokken ya da "yeni eser / araştırma" seçilince)."""
     works = works_for(db)
     if scope['kind'] == 'room' and scope['work']:
         return scope['work']
     if requested:
         studio.work_row(db, requested)
         return requested
-    for row in previous:
-        if row.get('work'):
-            return row['work']
+    if work_choice == 'last':
+        last = meczup_routing.last_work(db)
+        if last:
+            return last['id']
+    if work_choice in ('new', 'research'):
+        return ''
     matched = _match_work(work_context.folded(goal), works)
     if matched:
         return matched['id']
-    if len(works) == 1:
-        return works[0]['id']
-    if not works:
-        return ''
-    raise ValueError('İşin hangi esere ait olduğunu seç.')
+    for row in previous:
+        if row.get('work'):
+            return row['work']
+    return meczup_routing.choose_work(db, goal, focus=focus)['work']
 
 
-def prepare_convert(db, conversation, items, text='', work='', focus=''):
+def prepare_convert(db, conversation, items, text='', work='', focus='', work_choice=''):
     """Talimata çevir (salt okunur adım): seçimi doğrular, talimatı, hedef turu ve eseri bulur."""
     scope = parse_conversation(conversation)
     chosen = verify_items(db, conversation, items)
@@ -492,14 +506,12 @@ def prepare_convert(db, conversation, items, text='', work='', focus=''):
     if not goal:
         raise ValueError('Talimat boş olamaz.')
     previous = launched_rows(db, chosen)
-    try:
-        target = resolve_work(db, scope, goal, studio.field({'w': work}, 'w', 32, False), previous)
-    except ValueError:
-        if not (focus and any(w['id'] == focus for w in works_for(db))):
-            raise
-        target = focus
+    choice = work_choice if work_choice in ('last', 'new', 'research') else ''
+    target = resolve_work(db, scope, goal, studio.field({'w': work}, 'w', 32, False), previous,
+                          focus=focus, work_choice=choice)
     return {'scope': scope, 'conversation': str(conversation or 'meczup'), 'goal': goal, 'work': target,
-            'anchor': chosen[-1]['turn'], 'previous': previous}
+            'anchor': chosen[-1]['turn'], 'previous': previous,
+            'work_choice': '' if target else (choice or 'new')}
 
 
 def commit_convert(db, plan, launched):
@@ -525,17 +537,19 @@ def commit_convert(db, plan, launched):
          conversation=plan['conversation'])
     replaced = sum(1 for row in keep.values() if row['state'] == 'launched')
     return {**for_turns(db, [anchor])[anchor], 'replaced': replaced,
-            'message': converted_reply(launched['work_title'], launched['summary'], replaced)}
+            'message': converted_reply(launched['work_title'], launched['summary'], replaced,
+                                       launched.get('work_why', ''))}
 
 
-def converted_reply(work_title, summary, replaced):
-    text = f'İş başladı: {summary}. Eser: {work_title}.'
+def converted_reply(work_title, summary, replaced, why=''):
+    eser = f'{work_title} ({why})' if why else work_title
+    text = f'İş başladı. Eser: {eser}. {summary}.'
     if replaced:
         text += ' Önceki iş durdu; yerine bu geçti.'
     return text + ' Yanlışsa “Geri al”.'
 
 
-def relaunch_payload(db, turn, work=''):
+def relaunch_payload(db, turn, work='', work_choice=''):
     """Sorulan ya da geri alınan turdan yeniden başlatma için launch_chain girdisi."""
     row = get(db, turn)
     if row['state'] not in ('offered', 'undone', 'dismissed'):
@@ -544,13 +558,24 @@ def relaunch_payload(db, turn, work=''):
     scope = parse_conversation(row.get('conversation'))
     if scope['kind'] == 'room' and scope['work']:
         target = scope['work']
-    if not target and db.execute('SELECT COUNT(*) FROM works').fetchone()[0] > 1:
-        raise ValueError('İşin hangi esere ait olduğunu seç.')
+    choice = work_choice if work_choice in ('last', 'new', 'research') else ''
+    if not target and choice == 'last':
+        last = meczup_routing.last_work(db)
+        target = last['id'] if last else ''
+        choice = '' if target else 'new'
+    if not target and not choice:
+        works = works_for(db)
+        if len(works) == 1:
+            target = works[0]['id']
+        elif works:
+            raise meczup_routing.WorkChoiceNeeded(meczup_routing.choice_payload(db, works))
+        else:
+            choice = 'new'
     if target:
         studio.work_row(db, target)
     return {'action': 'launch', 'route': 'meczup', 'work': target, 'brief': row['goal'],
             'title': row['goal'].splitlines()[0][:90] if row['goal'] else '',
-            'conversation': row.get('conversation') or 'meczup'}
+            'conversation': row.get('conversation') or 'meczup', 'work_choice': choice}
 
 
 def works_for(db):

@@ -1,0 +1,492 @@
+"""S25-a (7c) — Meczup'un oda seçimi, odalar arası bağımlılık ve eser seçimi (0 token, yerel).
+
+Kullanıcı kararı (3 Aralık 2026, SON_HAL 6k + 6l):
+
+* **Oda seçimi.** Meczup işe bakar ve yalnız gereken odaları seçer; anahtar kelimeyle tam
+  şablon açılmaz ("klip" artık 6 odalı uçtan uca süreç değildir). Tam şablon yalnız açıkça
+  bütün süreç istenince ("uçtan uca", "yayına kadar", "baştan sona", "bütün süreç") ya da bir
+  ekran şablonu açıkça seçince açılır.
+* **Bağımlılık.** Meczup "kim kimi bekler" bilgisini de üretir: ör. "klip hazırla, açıklamasını
+  da yaz" → Müzik ve Yazı beklemeden başlar; Görsel ve Kurgu Müzik'in teslimini bekler (kurgu
+  müziğin temposuna göre yapılır). Sahibin "önce …, sonra …" sırası varsayılan kuraldan önce
+  gelir. Bekleyen oda yalnız beklediği odaların teslimini devralır.
+* **Eser seçimi (tüm yollar).** Talimatta adı geçen eser → sohbet bağlamı (az önce konuşulan
+  eser, ya da Meczup'un bir işin sonunda getirdiği pakete verilen cevap) → odak eser → tek eser;
+  hâlâ belirsizse tek satır soru: "son eser · başka eser · yeni eser / araştırma". Sessizce en
+  son esere bağlama yoktur.
+
+Seçim tek satırla zincir kartına yazılır; yanlışsa "Geri al" zinciri durdurur.
+"""
+import json
+import re
+from datetime import datetime, timedelta, timezone
+
+import work_context
+import workspace_tools as studio
+
+ROOM_LABELS = {
+    'Müzisyen': 'Müzik Atölyesi', 'Redaktör': 'Yazı Atölyesi', 'Kurgu': 'Görsel ve Kurgu',
+    'Tasarı': 'Tasarı Odası', 'analysis': 'Analiz Masası', 'finance': 'Finans',
+    'social': 'Sosyal Medya', 'marketing': 'Pazarlama', 'mail': 'İş Birlikleri', 'ledger': 'Muhasebe',
+}
+# Bekleyen yoksa bu sırayla dizilir (Kahn sıralamasında öncelik).
+CANONICAL = ('Tasarı', 'analysis', 'Müzisyen', 'Redaktör', 'Kurgu', 'marketing', 'mail', 'social',
+             'ledger', 'finance')
+
+# Oda → (aksansız kelime başı, ekranda görünen neden). İlk eşleşen neden olarak yazılır.
+ROOM_SIGNALS = (
+    ('Müzisyen', (
+        ('muzik', 'müzik'), ('muzig', 'müzik'), ('sarki', 'şarkı'), ('beste', 'beste'), ('vokal', 'vokal'),
+        ('aranj', 'aranjman'), ('suno', 'Suno'), ('master', 'master'), ('melodi', 'melodi'),
+        ('nakarat', 'nakarat'), ('enstruman', 'enstrüman'), ('klip', 'klip müziği'), ('klib', 'klip müziği'),
+    )),
+    ('Redaktör', (
+        ('aciklama', 'açıklama'), ('metin', 'metin'), ('metn', 'metin'), ('yazi', 'yazı'),
+        ('baslik', 'başlık'), ('senaryo', 'senaryo'), ('ceviri', 'çeviri'), ('redaksiyon', 'redaksiyon'),
+        ('mizanpaj', 'mizanpaj'), ('siir', 'şiir'), ('guft', 'güfte'), ('dis ses', 'dış ses'),
+        ('hikaye', 'hikâye'), ('makale', 'makale'), ('blog', 'blog'), ('soz yaz', 'söz'),
+        ('sozlerini yaz', 'söz'),
+    )),
+    ('Kurgu', (
+        ('klip', 'klip'), ('klib', 'klip'), ('video', 'video'), ('kurgu', 'kurgu'), ('gorsel', 'görsel'), ('kapak', 'kapak'),
+        ('kapag', 'kapak'), ('sahne', 'sahne'), ('2.5d', '2.5D'), ('thumbnail', 'kapak'), ('afis', 'afiş'),
+        ('poster', 'afiş'), ('animasyon', 'animasyon'), ('storyboard', 'storyboard'), ('reels', 'Reels'),
+        ('shorts', 'Shorts'), ('altyazi', 'altyazı'), ('kare', 'kare'), ('flow', 'Flow'),
+    )),
+    ('Tasarı', (
+        ('arastir', 'araştırma'), ('tasari', 'tasarı'), ('fikir', 'fikir'), ('konsept', 'konsept'),
+        ('yarisma', 'yarışma'), ('sartname', 'şartname'), ('kaynakca', 'kaynakça'),
+        ('kaynak dogrula', 'kaynak'), ('kaynaklari', 'kaynak'),
+    )),
+    ('marketing', (
+        ('tanitim', 'tanıtım'), ('pazarlama', 'pazarlama'), ('reklam', 'reklam'), ('kampanya', 'kampanya'),
+        ('pr', 'PR'), ('piar', 'PR'), ('basin bulten', 'basın bülteni'), ('seo', 'SEO'),
+        ('yayin plan', 'yayın planı'),
+    )),
+    ('social', (
+        ('sosyal', 'sosyal medya'), ('paylasim', 'paylaşım'), ('paylas', 'paylaşım'), ('youtube', 'YouTube'),
+        ('instagram', 'Instagram'), ('tiktok', 'TikTok'), ('gonderi', 'gönderi'), ('post', 'gönderi'),
+        ('yayin takvim', 'yayın takvimi'), ('yayin plan', 'yayın planı'), ('yayinla', 'yayın'),
+    )),
+    ('mail', (
+        ('e-posta', 'e-posta'), ('eposta', 'e-posta'), ('mail', 'e-posta'), ('yazisma', 'yazışma'),
+        ('sponsor', 'sponsor'), ('is birlig', 'iş birliği'), ('isbirlig', 'iş birliği'),
+    )),
+    ('analysis', (
+        ('analiz', 'analiz'), ('olcum', 'ölçüm'), ('performans', 'performans'), ('rapor', 'rapor'),
+        ('istatistik', 'istatistik'), ('izlenme', 'izlenme'), ('gundem', 'gündem'), ('trend', 'trend'),
+        ('metrik', 'metrik'),
+    )),
+    ('ledger', (
+        ('butce', 'bütçe'), ('maliyet', 'maliyet'), ('gider', 'gider'), ('muhasebe', 'muhasebe'),
+        ('fatura', 'fatura'),
+    )),
+    ('finance', (
+        ('piyasa', 'piyasa'), ('borsa', 'borsa'), ('portfoy', 'portföy'), ('faiz', 'faiz'), ('makro', 'makro'),
+        ('hisse', 'hisse'), ('kripto', 'kripto'), ('doviz', 'döviz'), ('enflasyon', 'enflasyon'),
+        ('backtest', 'backtest'),
+    )),
+)
+# "klip" bütün bir şarkı klibi demektir: müzik gerekir (6l örneği). Klibin bir parçası
+# ("klip girişi", "intro", "kesit") yalnız Görsel ve Kurgu'dur; müzik ayrıca geçiyorsa Müzik de.
+_CLIP_PART = re.compile(r'\bklib\w*\s+(giris|intro|acilis|kesit|bolum|parca)|\bklip\s+(giris|intro|acilis|kesit|parca)'
+                        r'|\b(giris|intro|acilis|kesit|parca)\w*\s+(klib|klip)')
+_FULL = re.compile(r'\b(uctan uca|yayina (kadar|dek)|bastan (sona|yayina|sonuna)|sarkiyi bastan|'
+                   r'(butun|tum) (sureci|surec|asamalari)|surecin (tamami|hepsi)|komple|eksiksiz)\b')
+_RESEARCH_FIRST = re.compile(r'\b(arastir|kaynak)')
+_LYRIC_FIRST = re.compile(r'\b(guft\w*\s+yaz|soz\w*\s+yaz|siir\w*\s+yaz|guft\w*den|siirden|sozlerden)')
+_TEXT_FOR_VISUAL = re.compile(r'\b(senaryo|altyazi|dis ses|storyboard|metne gore|metnine gore)')
+_MEASURE = re.compile(r'\b(olcum|performans|izlenme|istatistik|metrik|takip)')
+_THEN = re.compile(r'\b(sonra|ardindan|bitince|bittikten|tamamlaninca|uzerine)\b')
+_SERIES = ('ses ve yanki', 'iz ve golge')
+
+# Tam şablonlarda kim kimi bekler (şablon odaları ve sırası atelier_hierarchy'de).
+TEMPLATE_WAITS = {
+    'gufte_uctan_uca': {'Kurgu': ('Müzisyen',), 'Redaktör': ('Müzisyen',), 'marketing': ('Müzisyen',),
+                        'social': ('Kurgu', 'Redaktör', 'marketing'), 'analysis': ('social',)},
+    'siir_kitap': {'Tasarı': ('Redaktör',)},
+    'iz_ve_golge': {'Redaktör': ('Tasarı',), 'Kurgu': ('Redaktör',), 'social': ('Kurgu',)},
+    'arastirma_tasari': {'Tasarı': ('analysis',)},
+}
+
+
+_GENITIVE = re.compile(r'(s[iu])?n?[iu]n')
+
+
+def _is_reference(folded, start, stem):
+    """"videonun açıklaması", "şarkının paylaşım planı": ilgi eki almış ad işin nesnesi değil,
+    başka işin dayanağıdır; o oda bu sözcük yüzünden seçilmez."""
+    word = re.match(r'[a-z0-9.]*', folded[start:]).group(0)
+    rest = word[len(stem):]
+    if rest and _GENITIVE.fullmatch(rest):
+        return True
+    # "güfteyi bestele", "şiiri seslendir": metin yalnız müziğin girdisi, yazı işi değil.
+    return stem in ('guft', 'siir', 'metin', 'metn') and bool(
+        re.match(r'\s+(bestele|besteli|seslendir|vokalle)', folded[start + len(word):]))
+
+
+def _find(folded, stem):
+    if stem == 'pr':
+        return re.search(r'(?<![a-z0-9])pr(?![a-z0-9])', folded)
+    if stem == 'post':
+        return re.search(r'(?<![a-z0-9])post(?!er)', folded)
+    return re.search(r'(?<![a-z0-9])' + re.escape(stem), folded)
+
+
+def _iter_find(folded, stem):
+    if stem == 'pr':
+        return re.finditer(r'(?<![a-z0-9])pr(?![a-z0-9])', folded)
+    if stem == 'post':
+        return re.finditer(r'(?<![a-z0-9])post(?!er)', folded)
+    return re.finditer(r'(?<![a-z0-9])' + re.escape(stem), folded)
+
+
+def _strip_names(folded, names=()):
+    """Eser ve seri adlarını işaret sayılmaması için siler ("Kalan Ses", "Ses ve Yankı")."""
+    for name in sorted({*_SERIES, *(work_context.folded(n).strip() for n in names if n)}, key=len, reverse=True):
+        if len(name) >= 3:
+            folded = re.sub(r'(?<![a-z0-9])' + re.escape(name) + r"(?![a-z0-9])", ' ', folded)
+    return folded
+
+
+def wants_full_process(goal_text):
+    return bool(_FULL.search(work_context.folded(goal_text or '')))
+
+
+def detect_rooms(goal_text, names=()):
+    """Talimattaki işe göre odalar ve nedenleri: [(oda, neden)] (sıra: ilk görünüş)."""
+    folded = _strip_names(work_context.folded(goal_text or ''), names)
+    clip_part = bool(_CLIP_PART.search(folded))
+    found = []
+    for room, signals in ROOM_SIGNALS:
+        best = None
+        for stem, label in signals:
+            if room == 'Müzisyen' and stem == 'klip' and clip_part:
+                continue  # klibin bir parçası müzik istemez
+            for hit in _iter_find(folded, stem):
+                if _is_reference(folded, hit.start(), stem):
+                    continue
+                if best is None or hit.start() < best[0]:
+                    best = (hit.start(), label)
+                break
+        if best:
+            found.append((best[0], room, best[1]))
+    found.sort()
+    return [(room, label) for _, room, label in found]
+
+
+def _reaches(waits, start, target):
+    stack, seen = [start], set()
+    while stack:
+        node = stack.pop()
+        if node == target:
+            return True
+        if node in seen:
+            continue
+        seen.add(node)
+        stack.extend(waits.get(node, ()))
+    return False
+
+
+def _add_wait(waits, room, needs):
+    """``room`` ``needs``'i bekler; döngü yaratacaksa eklenmez."""
+    if room == needs or needs in waits.get(room, []) or _reaches(waits, needs, room):
+        return False
+    waits.setdefault(room, []).append(needs)
+    return True
+
+
+def _segments(folded):
+    parts, last = [], 0
+    for match in _THEN.finditer(folded):
+        parts.append(folded[last:match.start()])
+        last = match.end()
+    parts.append(folded[last:])
+    return parts
+
+
+def dependencies(rooms, goal_text, names=(), template=''):
+    """Seçilen odalar arasında kim kimi bekler: {oda: [beklediği odalar]} (döngüsüz)."""
+    chosen = list(rooms)
+    waits = {r: [] for r in chosen}
+    folded = _strip_names(work_context.folded(goal_text or ''), names)
+    # 1) Sahibin sırası ("önce kapak, sonra açıklama"): sonraki bölümdeki oda öncekileri bekler.
+    segments = _segments(folded)
+    if len(segments) > 1:
+        seen = []
+        for part in segments:
+            here = [r for r, _ in detect_rooms(part) if r in chosen]
+            for room in here:
+                for earlier in seen:
+                    if earlier not in here:
+                        _add_wait(waits, room, earlier)
+            seen.extend(r for r in here if r not in seen)
+    if template in TEMPLATE_WAITS:
+        for room, needs in TEMPLATE_WAITS[template].items():
+            for need in needs:
+                if room in chosen and need in chosen:
+                    _add_wait(waits, room, need)
+        return waits
+    has = set(chosen).__contains__
+    # 2) Varsayılan kurallar (0 token).
+    if has('Kurgu') and has('Müzisyen'):
+        _add_wait(waits, 'Kurgu', 'Müzisyen')  # kurgu müziğin temposuna göre yapılır
+    if has('Kurgu') and has('Redaktör') and _TEXT_FOR_VISUAL.search(folded):
+        _add_wait(waits, 'Kurgu', 'Redaktör')  # senaryo / altyazı / dış ses görsele girdi
+    if has('Müzisyen') and has('Redaktör') and _LYRIC_FIRST.search(folded):
+        _add_wait(waits, 'Müzisyen', 'Redaktör')  # önce güfte, sonra beste
+    if has('Tasarı'):
+        research_first = bool(_RESEARCH_FIRST.search(folded))
+        for room in ('Redaktör',) + (('Müzisyen', 'Kurgu') if research_first else ()):
+            if has(room):
+                _add_wait(waits, room, 'Tasarı')
+        if has('analysis') and not _MEASURE.search(folded):
+            _add_wait(waits, 'Tasarı', 'analysis')  # gündem/trend taraması tasarıya girdi
+    if has('social'):
+        for room in ('Müzisyen', 'Redaktör', 'Kurgu', 'marketing'):
+            if has(room):
+                _add_wait(waits, 'social', room)  # paylaşım hazır içerikle yapılır
+    if has('mail') and has('marketing'):
+        _add_wait(waits, 'mail', 'marketing')
+    if has('ledger') and has('marketing'):
+        _add_wait(waits, 'ledger', 'marketing')
+    if has('analysis') and has('social') and _MEASURE.search(folded):
+        _add_wait(waits, 'analysis', 'social')  # ölçüm yayından sonra
+    return waits
+
+
+def ordered(rooms, waits, first=''):
+    """Bekleyenler beklediklerinden sonra gelecek biçimde sıralar (Kahn, kanonik öncelik)."""
+    rank = {r: (0 if r == first else 1, CANONICAL.index(r) if r in CANONICAL else 99, i)
+            for i, r in enumerate(rooms)}
+    remaining, result = list(rooms), []
+    while remaining:
+        ready = [r for r in remaining if all(n in result for n in waits.get(r, ()))]
+        if not ready:  # döngü olmamalı; yine de takılmasın
+            ready = remaining[:1]
+        pick = min(ready, key=rank.get)
+        result.append(pick)
+        remaining.remove(pick)
+    return result
+
+
+def _join(labels):
+    labels = list(labels)
+    if len(labels) <= 1:
+        return ''.join(labels)
+    return ', '.join(labels[:-1]) + ' ve ' + labels[-1]
+
+
+def wait_line(stages, names=None):
+    names = names or ROOM_LABELS
+    label = lambda r: names.get(r, r)
+    free = [label(s['room']) for s in stages if not s.get('waits_for')]
+    parts = []
+    if len(stages) > 1 and free:
+        parts.append(_join(free) + (' beklemeden başlar' if len(free) > 1 else ' beklemeden başlar'))
+    for s in stages:
+        if s.get('waits_for'):
+            needs = [label(r) for r in s['waits_for']]
+            parts.append(f"{label(s['room'])}, {_join(needs)} teslim{'ler' if len(needs) > 1 else ''}"
+                         f"{'ini' if len(needs) > 1 else 'ini'} bekler")
+    return ' · '.join(parts)
+
+
+def plan_line(plan, names=None):
+    """Zincir kartındaki tek satır: seçilen odalar, nedenleri ve kim kimi bekler."""
+    names = names or ROOM_LABELS
+    stages = plan['stages']
+    if plan['mode'] == 'template':
+        head = f"Tam süreç ({plan.get('why') or 'açık istek'}): " + ' → '.join(names.get(s['room'], s['room']) for s in stages)
+    elif plan['mode'] == 'direct':
+        head = 'Doğrudan oda: ' + names.get(stages[0]['room'], stages[0]['room'])
+    else:
+        head = 'Seçilen odalar: ' + ', '.join(
+            f"{names.get(s['room'], s['room'])}" + (f" ({s['why']})" if s.get('why') else '') for s in stages)
+    tail = wait_line(stages, names)
+    return head + (' · ' + tail if tail else '')
+
+
+def reduce_waits(waits):
+    """Dolaylı beklemeyi düşer: A, B'yi; B, C'yi bekliyorsa A'nın C'yi beklemesi yazılmaz."""
+    reduced = {}
+    for room, needs in waits.items():
+        keep = []
+        for need in needs:
+            others = [n for n in needs if n != need]
+            if not any(_reaches(waits, other, need) for other in others):
+                keep.append(need)
+        reduced[room] = keep
+    return reduced
+
+
+def apply_waits(stages, waits):
+    """Aşamalara ``waits_for`` (oda) ve ``waits_positions`` (sıra) yazar (dolaylılar düşülür)."""
+    waits = reduce_waits(waits)
+    pos = {s['room']: i for i, s in enumerate(stages)}
+    for s in stages:
+        needs = [r for r in waits.get(s['room'], ()) if r in pos]
+        s['waits_for'] = needs
+        s['waits_positions'] = sorted(pos[r] for r in needs)
+    return stages
+
+
+# ---- Eser seçimi -------------------------------------------------------------------------------
+
+CONTEXT_WINDOW = timedelta(hours=3)
+CONTEXT_TURNS = 4
+
+
+class WorkChoiceNeeded(ValueError):
+    """Eser çıkarılamadı: tek satır soru (son eser · başka eser · yeni eser / araştırma)."""
+
+    def __init__(self, choice):
+        super().__init__(choice['question'])
+        self.payload = {'work_choice': choice}
+
+
+def works_for(db):
+    return [dict(r) for r in db.execute('SELECT id,title,kind FROM works ORDER BY created DESC')]
+
+
+def match_work(folded_message, works):
+    best = None
+    for work in works:
+        title = work_context.folded(work['title']).strip()
+        if len(title) < 3:
+            continue
+        if re.search(r'(?<![a-z0-9])' + re.escape(title) + r'(?![a-z0-9])', folded_message):
+            if best is None or len(title) > len(work_context.folded(best['title'])):
+                best = work
+    return best
+
+
+def _named(folded, works):
+    """Metinde adı geçen eserler (iç içe adlarda uzun olan kalır)."""
+    hits = []
+    for work in works:
+        title = work_context.folded(work['title']).strip()
+        if len(title) >= 3 and re.search(r'(?<![a-z0-9])' + re.escape(title) + r'(?![a-z0-9])', folded):
+            hits.append((title, work))
+    return [w for t, w in hits if not any(t != other and t in other for other, _ in hits)]
+
+
+def _parse(ts):
+    try:
+        value = datetime.fromisoformat(str(ts))
+        return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+    except (TypeError, ValueError):
+        return None
+
+
+def _table(db, name):
+    return bool(db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (name,)).fetchone())
+
+
+def conversation_work(db, now=None, works=None):
+    """Sohbet bağlamındaki eser: az önce konuşulan eser ya da son getirilen paketin eseri.
+
+    En yeni olay karar verir: (a) son Meczup sohbet turları (o tura bağlı işin eseri, yoksa
+    metinde adı geçen tek eser), (b) Meczup'un sahibine getirdiği son onay paketi (paketin
+    sonunda sorduğu "Karar: A | B" sorusuna verilen cevap o esere aittir). Pencere 3 saat;
+    en yeni olay birden çok eser anıyorsa bağlam belirsiz sayılır. Dönüş: {'work','why'} ya da None."""
+    now = now or datetime.now(timezone.utc)
+    works = works if works is not None else works_for(db)
+    by_id = {w['id']: w for w in works}
+    events = []
+    if _table(db, 'meczup_conversation'):
+        rows = db.execute('SELECT id,message,answer,created FROM meczup_conversation '
+                          'ORDER BY created DESC,id DESC LIMIT ?', (CONTEXT_TURNS,)).fetchall()
+        for row in rows:
+            when = _parse(row['created'])
+            if not when or now - when > CONTEXT_WINDOW:
+                continue
+            ids = []
+            if _table(db, 'meczup_chat_launches'):
+                linked = db.execute("SELECT work FROM meczup_chat_launches WHERE turn=? AND work!=''",
+                                    (row['id'],)).fetchone()
+                if linked and linked['work'] in by_id:
+                    ids = [linked['work']]
+            if not ids:
+                ids = [w['id'] for w in _named(work_context.folded(row['message'] + ' ' + row['answer']), works)]
+            if ids:
+                events.append((when, ids, 'az önce konuştuğumuz eser'))
+    if _table(db, 'hierarchy_chains'):
+        for row in db.execute("SELECT work,updated FROM hierarchy_chains WHERE state IN "
+                              "('awaiting_owner_approval','approved') ORDER BY updated DESC LIMIT 3"):
+            when = _parse(row['updated'])
+            if when and now - when <= CONTEXT_WINDOW and row['work'] in by_id:
+                events.append((when, [row['work']], 'son getirdiğim paketin eseri'))
+    if not events:
+        return None
+    events.sort(key=lambda e: e[0], reverse=True)
+    when, ids, why = events[0]
+    if len(set(ids)) != 1:
+        return None
+    return {'work': ids[0], 'why': why}
+
+
+def last_work(db, works=None):
+    """"Son eser": en son üzerinde iş yürütülen eser (zincir), yoksa en son açılan eser."""
+    works = works if works is not None else works_for(db)
+    by_id = {w['id']: w for w in works}
+    if _table(db, 'hierarchy_chains'):
+        for row in db.execute('SELECT work FROM hierarchy_chains ORDER BY updated DESC LIMIT 5'):
+            if row['work'] in by_id:
+                return by_id[row['work']]
+    return works[0] if works else None
+
+
+def choice_payload(db, works=None):
+    works = works if works is not None else works_for(db)
+    last = last_work(db, works)
+    return {
+        'question': 'Hangi eser için? · son eser' + (f" ({last['title']})" if last else '')
+                    + ' · başka eser · yeni eser / araştırma',
+        'last': {'id': last['id'], 'title': last['title']} if last else None,
+        'works': [{'id': w['id'], 'title': w['title']} for w in works[:60]],
+    }
+
+
+def choose_work(db, goal, *, focus='', context=True, now=None):
+    """Eser seçimi: ad → sohbet bağlamı → odak → tek eser → (eser yoksa yeni) → soru.
+
+    Dönüş {'work': id|'', 'source': named|conversation|focus|single|new, 'why': str}; belirsizse
+    ``WorkChoiceNeeded``. Boş ``work`` "yeni eser aç" demektir (hiç eser yokken)."""
+    works = works_for(db)
+    folded = work_context.folded(goal or '')
+    named = _named(folded, works)
+    if len(named) == 1:
+        return {'work': named[0]['id'], 'source': 'named', 'why': 'talimatta adı geçiyor'}
+    if len(named) > 1:
+        best = match_work(folded, named)
+        return {'work': best['id'], 'source': 'named', 'why': 'talimatta adı geçiyor'}
+    if context:
+        found = conversation_work(db, now=now, works=works)
+        if found:
+            return {'work': found['work'], 'source': 'conversation', 'why': found['why']}
+    if focus and any(w['id'] == focus for w in works):
+        return {'work': focus, 'source': 'focus', 'why': 'odak eser'}
+    if len(works) == 1:
+        return {'work': works[0]['id'], 'source': 'single', 'why': 'tek eser'}
+    if not works:
+        return {'work': '', 'source': 'new', 'why': 'henüz eser yok'}
+    raise WorkChoiceNeeded(choice_payload(db, works))
+
+
+_KIND_HINTS = (
+    ('Araştırma', re.compile(r'\b(arastir|incele|tara|kaynak|yarisma|fikir)')),
+    ('Video', re.compile(r'\b(klip|video|kurgu|reels|shorts|animasyon)')),
+    ('Şarkı', re.compile(r'\b(sarki|beste|muzik|guft|vokal)')),
+    ('Kitap', re.compile(r'\b(kitap|siir|redaksiyon|mizanpaj)')),
+)
+
+
+def new_work_kind(goal, choice=''):
+    if choice == 'research':
+        return 'Araştırma'
+    folded = work_context.folded(goal or '')
+    for kind, pattern in _KIND_HINTS:
+        if pattern.search(folded):
+            return kind
+    return 'Diğer'

@@ -156,6 +156,7 @@ async function api(path, body) {
   if (!response.ok) {
     const error = new Error(data.error || 'İstek tamamlanamadı.');
     error.status = response.status;
+    error.data = data;  // ör. S25-a eser sorusu: data.work_choice
     throw error;
   }
   return data;

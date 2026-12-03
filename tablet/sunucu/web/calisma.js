@@ -41,6 +41,27 @@ function studioButton(label, handler) {
   return control;
 }
 
+// S25-a (6k): eser çıkarılamayınca tek satır soru — "son eser · başka eser · yeni eser / araştırma".
+// done({work}) ya da done({work_choice:'last'|'new'}) ile çağrılır; sessizce bir esere bağlanmaz.
+function workChoiceLine(choice, done, className = 'chat-select-ask work-choice') {
+  const line = element('div', '', className);
+  line.setAttribute('role', 'group');
+  line.setAttribute('aria-label', 'Hangi eser için?');
+  line.append(element('span', 'Hangi eser için?'));
+  const works = (choice && choice.works) || [];
+  const last = choice && choice.last;
+  if (last) line.append(studioButton('Son eser (' + last.title + ')', () => done({work:last.id})));
+  const others = works.filter(work => !last || work.id !== last.id);
+  if (others.length) {
+    const picker = studioSelect(others.map(work => [work.id, work.title]));
+    picker.setAttribute('aria-label', 'Başka eser');
+    if (window.activeFocusWork && others.some(work => work.id === window.activeFocusWork)) picker.value = window.activeFocusWork;
+    line.append(picker, studioButton('Başka eser · Başlat', () => done({work:picker.value})));
+  }
+  line.append(studioButton('Yeni eser / araştırma', () => done({work_choice:'new'})));
+  return line;
+}
+
 async function studioAction(control, handler) {
   control.disabled = true;
   try { await handler(); }
@@ -665,10 +686,11 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
       let result;
       try {
         result = await api('/api/hiyerarsi-islem', {action:'chat_convert', conversation:roomConversation, items,
-          text:extra.text || '', work:extra.work || '', focus:window.activeFocusWork || ''});
+          text:extra.text || '', work:extra.work || '', work_choice:extra.work_choice || '',
+          focus:window.activeFocusWork || ''});
       } catch (error) {
-        if (/hangi esere/.test(error.message) && works.length) {
-          tools.askWork(works, work => tools.convert(items, {...extra, work}));
+        if (error.data?.work_choice || (/hangi esere/.test(error.message) && works.length)) {
+          tools.askWork(error.data?.work_choice || works, picked => tools.convert(items, {...extra, ...picked}));
           throw new Error('Talimatın hangi esere ait olduğunu seç.');
         }
         throw error;
@@ -1014,14 +1036,30 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
       const recent = (state.turns || []).slice(-4).map(t => 'Sen: ' + t.message).join('\n');
       const brief = typed || recent;
       if (!brief) throw new Error('Önce bu ' + (agent ? 'uzmana' : 'odaya') + ' verilecek görevi yaz.');
-      const launched = await api('/api/hiyerarsi-islem', {
+      const send = extra => api('/api/hiyerarsi-islem', {
         action: 'launch', request_id: newRequestId(),
-        work: scope.work || window.activeFocusWork || '',
+        work: scope.work || '', focus: window.activeFocusWork || '',
         route: agent ? 'agent' : 'room',
         room, ...(agent ? {agent} : {}),
         model_choice: directModel.value,
-        title: brief.split('\n')[0].slice(0, 90), brief
+        title: brief.split('\n')[0].slice(0, 90), brief, ...extra
       });
+      let launched;
+      try {
+        launched = await send({});
+      } catch (error) {
+        if (!error.data?.work_choice) throw error;
+        // S25-a: eser belirsiz — tek satır soru (son eser · başka eser · yeni eser / araştırma).
+        roomChatActions.querySelector('.work-choice')?.remove();
+        roomChatActions.append(workChoiceLine(error.data.work_choice, async picked => {
+          const again = await send(picked);
+          roomChatActions.querySelector('.work-choice')?.remove();
+          if (typed) { message.value = ''; rememberDraft(); }
+          notify('Görev başlatıldı: ' + ((again.room_plan || {}).line || ''));
+          if (typeof showPersonalStudio === 'function') await showPersonalStudio(again.work);
+        }));
+        return;
+      }
       if (typed) { message.value = ''; rememberDraft(); }
       notify('Görev başlatıldı: ' + (launched.stages || []).map(s => (roomNames[s.room] || s.room) + ' (' + s.agent + (s.model ? ' · ' + s.model : '') + ')').join(' → '));
       if (typeof showPersonalStudio === 'function') await showPersonalStudio(launched.work);
