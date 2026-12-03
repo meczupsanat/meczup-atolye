@@ -2005,3 +2005,13 @@ body.phone #phone-unified-host .studio-actions-row {
 .budget-over .budget-meter-fill{background:linear-gradient(90deg,#c0563f,#e0745c)}
 .budget-warn{border-color:rgba(233,167,90,.55)}
 .budget-over{border-color:rgba(224,116,92,.65)}
+
+/* S5/S6 memory */
+.memory-seed-strip{display:inline-flex;align-items:center}
+.memory-seed-strip button{min-height:48px;border:1px solid #c9a227}
+.memory-seed-list,.memory-decisions{list-style:none;padding:0;display:grid;gap:.6rem}
+.memory-decision.memory-superseded,.memory-decision.memory-revoked,.memory-decision.memory-rejected{opacity:.65}
+.memory-decision.memory-proposed{border-left:3px solid #c9a227;padding-left:.5rem}
+.memory-seed-list label{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;min-height:48px;cursor:pointer}
+.memory-seed-list input[type=checkbox]{width:24px;height:24px;min-width:24px;margin:0;flex:0 0 auto}
+.memory-seed-list p{margin:.1rem 0 0 2.1rem}

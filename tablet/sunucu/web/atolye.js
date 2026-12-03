@@ -149,6 +149,10 @@ async function api(path, body) {
     document.body.classList.remove('desk-ready');
     connected = false;
   }
+  if (!response.ok && body && body.memory_ack !== true && String(data.error || '').startsWith('Hafıza uyarısı')) {
+    // S5: a job conflicts with an approved decision; the owner may continue knowingly.
+    if (window.confirm(data.error + '\n\nBilerek devam edilsin mi?')) return api(path, {...body, memory_ack: true});
+  }
   if (!response.ok) {
     const error = new Error(data.error || 'İstek tamamlanamadı.');
     error.status = response.status;
@@ -357,6 +361,7 @@ async function refresh() {
     byId('workspace').hidden = false;
     if (!isPhone) document.body.classList.add('desk-ready');
     if (!isPhone && firstConnection) refreshToday(true);
+    if (!isPhone && firstConnection && typeof maybeShowMemorySeed === 'function') maybeShowMemorySeed();
     if (isPhone) {
       byId('phone-publication-count').textContent = data.pendingPublications ?? 0;
       if (byId('phone-team-count')) byId('phone-team-count').textContent = (data.team_deliveries || []).length;

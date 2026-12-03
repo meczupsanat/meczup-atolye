@@ -157,6 +157,7 @@ def context(db, data, root=None):
            ORDER BY created DESC,id DESC LIMIT ?""",(item_limit,))]
         import guide_workspace
         shared_data={'eserler':works,'güncel_kararlar':notes,
+                     'hafıza_katmanları':work_context.layers(db,query=message),
                      'uzman_işleri':jobs,'meczup_görevleri':tasks,
                      'kullanıcı_onaylı_ilkeler':guide_workspace.profile_context(db)}
         import episode_status

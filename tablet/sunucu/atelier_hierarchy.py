@@ -1496,30 +1496,12 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
                     if j_cur:
                         db.execute("UPDATE company_jobs SET state='Düzeltme istendi' WHERE id=?", (st_row['job'],))
                         job_chain.revise_dispatch(db, st_row['job'], room=j_cur['room'], agent=j_cur['agent'], note=effective_note)
-                        lesson_rec = learning_loop.record(
+                        import memory_layers
+                        memory_layers.lesson_from_correction(
                             db, work=work_id, room=j_cur['room'], agent=j_cur['agent'],
-                            subject=f"{st_row['job']}:rev{new_round}", kind='human_feedback',
-                            note=f"Kullanıcı düzeltme talebi: {note[:400]}",
+                            subject=f"{st_row['job']}:rev{new_round}", note=note,
                             evidence=f"revision:{run_id}:r{new_round}",
                         )
-                        # Automatic skill-growth proposal when an agent receives 2+ revision lessons (strictly awaits owner approval!)
-                        fb_count = db.execute(
-                            "SELECT COUNT(*) FROM work_lessons WHERE work=? AND room=? AND agent=? AND kind='human_feedback'",
-                            (work_id, j_cur['room'], j_cur['agent']),
-                        ).fetchone()[0]
-                        if fb_count >= 2 and lesson_rec:
-                            try:
-                                learning_loop.extract_skill_candidate(db, {
-                                    'work': work_id, 'room': j_cur['room'], 'agent': j_cur['agent'],
-                                    'lesson': lesson_rec['id'],
-                                    'skill_id': f"ozel-{j_cur['room'].lower()[:12]}-geribildirim",
-                                    'skill_name': f"{j_cur['agent']} · Kullanıcı Düzeltme Kuralı",
-                                    'description': f"{j_cur['agent']} için {fb_count} düzeltme notundan derlenen kalıcı çalışma kuralı.",
-                                    'improvement': f"Kullanıcı düzeltmelerinden çıkarılan öncelikli yönlendirme: {note[:600]}",
-                                    'rationale': f"{fb_count}. kez düzeltme alındı; onaylarsan kalıcı ajan becerisine eklenir.",
-                                })
-                            except Exception:
-                                pass
                         room_files.sync_agent_methods(db, root, work_id, j_cur['room'], j_cur['agent'])
                 db.execute("UPDATE autonomous_goal_steps SET status=? WHERE goal=? AND position=?",
                            ('assigned' if st_row.get('job') else 'pending', run['goal'], pos))

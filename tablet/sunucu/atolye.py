@@ -48,6 +48,8 @@ import source_research
 import scene_registry
 import work_context
 import learning_loop
+import memory_layers
+import memory_seed
 import model_gateway
 import workflow_operations
 import agent_evaluation
@@ -195,8 +197,8 @@ STUDIO_POST.update(('/api/orkestra-islem','/api/trend-radar-islem','/api/ogrenme
 STUDIO_POST.update(('/api/dokum-onizle','/api/dokum-calistir','/api/dokum-kurtar','/api/saglayici-kontrol'))
 STUDIO_GET.update(('/api/hiyerarsi','/api/atolye-klasorler'))
 STUDIO_POST.update(('/api/hiyerarsi-islem','/api/cinecode-webm'))
-STUDIO_GET.update(('/api/sosyal-hesaplar','/api/otonomi-kurallari','/api/karakter-akisi','/api/yorum-otomasyon','/api/dublaj','/api/telefon-uzak'))
-STUDIO_POST.update(('/api/sosyal-hesaplar','/api/otonomi-kurallari','/api/karakter-akisi','/api/yorum-otomasyon','/api/dublaj','/api/telefon-uzak'))
+STUDIO_GET.update(('/api/hafiza-katmanlari','/api/sosyal-hesaplar','/api/otonomi-kurallari','/api/karakter-akisi','/api/yorum-otomasyon','/api/dublaj','/api/telefon-uzak'))
+STUDIO_POST.update(('/api/hafiza-katmanlari','/api/sosyal-hesaplar','/api/otonomi-kurallari','/api/karakter-akisi','/api/yorum-otomasyon','/api/dublaj','/api/telefon-uzak'))
 PHONE_TEAM_READ = {'/api/telefon-teslimler','/api/telefon-teslim','/api/telefon-teslim-dosya'}
 PHONE_TEAM_POST = {'/api/telefon-teslim-karar'}
 PHONE_UNIFIED_READ = {'/api/telefon-ozet'}
@@ -229,6 +231,7 @@ ASSETS = {
     '/cinecode-player.js': ('cinecode-player.js', 'text/javascript; charset=utf-8'),
     '/episode-studio.js': ('episode-studio.js', 'text/javascript; charset=utf-8'),
     '/automation-studio.js': ('automation-studio.js', 'text/javascript; charset=utf-8'),
+    '/hafiza.js': ('hafiza.js', 'text/javascript; charset=utf-8'),
     '/calisma.js': ('calisma.js', 'text/javascript; charset=utf-8'),
     '/gel005.js': ('gel005.js', 'text/javascript; charset=utf-8'),
     '/meczup-dialogue.js': ('meczup-dialogue.js', 'text/javascript; charset=utf-8'),
@@ -358,6 +361,7 @@ def initialize():
         agent_skills.initialize(db)
         guide_workspace.initialize(db)
         meczup_dialogue.initialize(db)
+        memory_layers.initialize(db)
         meczup_plans.initialize(db)
         kurgu_webm_archive.initialize(db)
         task_coordination.initialize(db)
@@ -1384,6 +1388,8 @@ class Handler(BaseHTTPRequestHandler):
                     'rooms':list(studio.ROOMS.keys()),
                     'oauth_callback_url':'http://127.0.0.1:8765/oauth/callback',
                 }
+            if path=='/api/hafiza-katmanlari':
+                return memory_layers.overview(db)
             if path=='/api/otonomi-kurallari':
                 work=studio.field(query,'work',32,False)
                 return {
@@ -1907,6 +1913,23 @@ class Handler(BaseHTTPRequestHandler):
                         provider=studio.field(data,'provider',32,False),
                         account_id=studio.field(data,'account_id',120,False))
             raise ValueError('Geçerli bir sosyal hesap işlemi seç.')
+        if path=='/api/hafiza-katmanlari':
+            action=studio.field(data,'action',32)
+            with database() as db:
+                if action=='add_decision':return {'decision':memory_layers.add_decision(db,data)}
+                if action=='propose_decision':return {'decision':memory_layers.propose_decision(db,data,'Meczup')}
+                if action=='decide':return {'decision':memory_layers.decide(db,data)}
+                if action=='revoke':return {'decision':memory_layers.revoke(db,data)}
+                if action=='restore':return {'decision':memory_layers.restore(db,data)}
+                if action=='add_agenda':return {'agenda':memory_layers.add_agenda(db,data)}
+                if action=='close_agenda':return memory_layers.close_agenda(db,studio.field(data,'id',32))
+                if action=='seed_load':return {'seed':memory_seed.load(db,data)}
+                if action=='seed_decline':return {'seed':memory_seed.decline(db)}
+                if action=='recall':
+                    return memory_layers.recall(db,work=studio.field(data,'work',32,False),
+                        room=studio.field(data,'room',32,False),agent=studio.field(data,'agent',80,False),
+                        query=studio.field(data,'query',4000,False))
+            raise ValueError('Geçerli bir hafıza işlemi seç.')
         if path=='/api/otonomi-kurallari':
             action=studio.field(data,'action',32,False) or 'policy'
             with database() as db:
@@ -2856,7 +2879,7 @@ class Handler(BaseHTTPRequestHandler):
                     saved = paid_requests.begin(db, data, 'Ekip görevi kaydı')
                     if saved is not None:
                         return saved
-                result = {'id': company_ops.make_job(db, data)}
+                result = {'id': company_ops.make_job(db, data, interactive=True)}
                 if data.get('request_id'):
                     paid_requests.finish(db, data['request_id'], result)
                 return result
@@ -3635,6 +3658,11 @@ def reporting_worker(stop=None):
                 )
             if not stop.is_set():
                 community_sync.sync_cycle(database, DB.parent, model_call=comment_ai_fn, send_live=True)
+            if not stop.is_set():
+                # S5: weekly memory digest; local always, prose via budgeted Flash-Lite.
+                memory_layers.weekly_cycle(database, model_call=(
+                    (lambda prompt: ask_gemini(resolve_live_gemini_tier('lite'), prompt, subject='memory-digest',
+                                               purpose='Haftalık hafıza özeti')) if API_KEY else None))
         except (sqlite3.Error, ValueError, OSError, RuntimeError) as exc:
             print('Karakter/yorum otomasyon döngüsü ertelendi: ' + type(exc).__name__, file=sys.stderr)
         stop.wait(60)

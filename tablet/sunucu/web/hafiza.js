@@ -1,0 +1,175 @@
+'use strict';
+// S5 + S6: four-layer memory panel (decisions, agenda, weekly digest, starting memory).
+
+const MEMORY_API = '/api/hafiza-katmanlari';
+
+function memorySeedCard(seed, reload) {
+  const card = element('article', '', 'studio-record memory-seed');
+  card.append(element('h3', 'Başlangıç hafızası · ' + seed.items.length + ' karar'),
+              element('p', seed.notice, 'sub'));
+  const list = element('ul', '', 'memory-seed-list');
+  const boxes = [];
+  for (const item of seed.items) {
+    const row = element('li');
+    const box = studioControl('input', {type: 'checkbox', checked: true});
+    box.dataset.seed = String(item.seed_no);
+    boxes.push(box);
+    const label = element('label');
+    label.append(box, element('strong', ' ' + item.title + ' '), element('span', '· ' + item.scope_label, 'sub'));
+    row.append(label, element('p', item.note, 'sub'));
+    list.append(row);
+  }
+  const load = studioButton('Seçilenleri onaylı karar olarak yükle', async () => {
+    const exclude = boxes.filter(b => !b.checked).map(b => Number(b.dataset.seed));
+    const result = await api(MEMORY_API, {action: 'seed_load', confirmed: true, exclude});
+    notify(result.seed.loaded_now + ' karar yüklendi. Her biri tek dokunuşla geri alınabilir.');
+    byId('memory-seed-strip')?.remove();
+    reload();
+  });
+  const decline = studioButton('Yükleme, boş başla', async () => {
+    if (!window.confirm('Başlangıç hafızası yüklenmesin mi? Bu seçim kalıcıdır; kararları sonra elle ekleyebilirsin.')) return;
+    await api(MEMORY_API, {action: 'seed_decline'});
+    byId('memory-seed-strip')?.remove();
+    reload();
+  });
+  card.append(list, element('div', '', 'studio-actions'));
+  card.lastChild.append(load, decline);
+  return card;
+}
+
+function memoryDecisionRow(item, reload) {
+  const row = element('li', '', 'memory-decision memory-' + item.state);
+  const scope = item.scope_label + (item.scope_key && item.scope_key !== item.scope_label ? ' · ' + item.scope_key : '') +
+    (item.topics && item.topics.length ? ' (' + item.topics.join(', ') + ')' : '');
+  row.append(element('strong', item.title), element('span', ' · ' + scope + ' · ' + item.state_label, 'sub'),
+             element('p', item.note, 'sub'));
+  const actions = element('div', '', 'studio-actions');
+  if (item.state === 'proposed') {
+    actions.append(
+      studioButton('Onayla', async () => {
+        await api(MEMORY_API, {action: 'decide', id: item.id, decision: 'approve', confirmed: true}); reload();
+      }),
+      studioButton('Reddet', async () => {
+        await api(MEMORY_API, {action: 'decide', id: item.id, decision: 'reject'}); reload();
+      }));
+  } else if (item.state === 'active') {
+    actions.append(studioButton('Geri al', async () => {
+      await api(MEMORY_API, {action: 'revoke', id: item.id}); reload();
+    }));
+  } else if (item.state === 'revoked') {
+    actions.append(studioButton('Yeniden geçerli yap', async () => {
+      await api(MEMORY_API, {action: 'restore', id: item.id, confirmed: true}); reload();
+    }));
+  }
+  if (actions.childElementCount) row.append(actions);
+  return row;
+}
+
+function memoryDecisionForm(data, reload) {
+  const scope = studioSelect(data.scopes.map(s => [s.id, s.label]));
+  const key = studioControl('input', {maxLength: 160, placeholder: 'Seri, eser veya oda adı'});
+  const topics = studioControl('input', {maxLength: 80, placeholder: 'yayin, altyazi, kredi, gorsel'});
+  const title = studioControl('input', {required: true, maxLength: 140});
+  const note = studioControl('textarea', {required: true, maxLength: 2000, rows: 3});
+  const forbids = studioControl('input', {maxLength: 300, placeholder: 'Ör. fısıltı, gündüz'});
+  const supersedes = studioSelect([['', 'Yeni karar'], ...data.decisions.filter(d => d.state === 'active')
+    .map(d => [d.id, 'Yerine geçsin: ' + d.title])]);
+  const created = studioForm('Kararı onaylayıp kaydet', async () => {
+    await api(MEMORY_API, {action: 'add_decision', confirmed: true, scope_kind: scope.value,
+      scope_key: key.value, topics: topics.value, title: title.value, note: note.value,
+      forbids: forbids.value, supersedes: supersedes.value});
+    notify('Karar kaydedildi.' + (supersedes.value ? ' Eskisi silinmedi, geçersiz işaretlendi.' : ''));
+    reload();
+  });
+  created.form.append(studioField('Kapsam', scope), studioField('Kapsam adı', key),
+    studioField('Konular (kanal geneli için zorunlu)', topics), studioField('Başlık', title),
+    studioField('Karar', note), studioField('Kaçınılacak ifadeler (iş öncesi uyarı)', forbids),
+    studioField('Değiştirdiği karar', supersedes), created.action);
+  const box = companyDetails('Yeni karar ekle');
+  box.append(created.form);
+  return box;
+}
+
+function memoryAgendaBlock(data, reload) {
+  const block = element('article', '', 'studio-record');
+  block.append(element('h3', 'Gündem (süreli)'),
+    element('p', 'Süresi dolan gündem kaydı kendiliğinden işlere çağrılmaz.', 'sub'));
+  const list = element('ul');
+  for (const item of data.agenda) {
+    const row = element('li');
+    row.append(element('strong', item.title), element('span', ' · ' + item.expires.slice(0, 10) + ' tarihine kadar', 'sub'),
+      studioButton('Kapat', async () => { await api(MEMORY_API, {action: 'close_agenda', id: item.id}); reload(); }));
+    list.append(row);
+  }
+  if (!data.agenda.length) list.append(element('li', 'Aktif gündem kaydı yok.', 'sub'));
+  const title = studioControl('input', {required: true, maxLength: 140});
+  const note = studioControl('textarea', {maxLength: 1500, rows: 2});
+  const days = studioControl('input', {type: 'number', min: 1, max: 90, value: 7});
+  const form = studioForm('Gündeme ekle', async () => {
+    await api(MEMORY_API, {action: 'add_agenda', title: title.value, note: note.value, days: Number(days.value)});
+    reload();
+  });
+  form.form.append(studioField('Başlık', title), studioField('Not', note), studioField('Kaç gün geçerli', days), form.action);
+  block.append(list, form.form);
+  return block;
+}
+
+function memoryDigestBlock(digest) {
+  const block = element('article', '', 'studio-record');
+  block.append(element('h3', 'Haftalık hafıza özeti'));
+  if (!digest) {
+    block.append(element('p', 'İlk özet bir hafta içinde kendiliğinden hazırlanır.', 'sub'));
+    return block;
+  }
+  const local = digest.local;
+  block.append(element('p', digest.period_start.slice(0, 10) + ' – ' + digest.period_end.slice(0, 10), 'sub'));
+  if (digest.summary) block.append(element('p', digest.summary));
+  block.append(element('p', local.active_decisions + ' geçerli karar · ' + local.new_decisions.length + ' yeni · ' +
+    local.lesson_count + ' ders · ' + local.conflict_warnings + ' çelişki uyarısı · ' +
+    local.pending_proposals + ' bekleyen öneri', 'sub'));
+  return block;
+}
+
+function renderMemorySection(options = {}) {
+  const wrap = element('section', '', 'studio-list memory-section');
+  const host = element('div', '', 'studio-list');
+  if (!options.untitled) wrap.append(element('h2', 'Hafıza · kararlar, dersler, gündem'));
+  wrap.append(host);
+  const load = async () => {
+    const data = await api(MEMORY_API);
+    if (!wrap.isConnected) return;
+    host.replaceChildren();
+    if (data.seed && data.seed.state === 'pending') host.append(memorySeedCard(data.seed, load));
+    const decisions = element('article', '', 'studio-record');
+    const active = data.decisions.filter(d => d.state === 'active').length;
+    const waiting = data.decisions.filter(d => d.state === 'proposed').length;
+    decisions.append(element('h3', 'Kararlar · ' + active + ' geçerli' + (waiting ? ' · ' + waiting + ' onay bekliyor' : '')),
+      element('p', 'Kararlar yalnız senin onayınla geçerli olur ve yalnız kendi kapsamında çağrılır. ' +
+        'Her iş başlamadan ilgili kararlar yerelde aranır (0 token); çelişki varsa iş başlamadan uyarılırsın.', 'sub'));
+    const list = element('ul', '', 'memory-decisions');
+    for (const item of data.decisions) list.append(memoryDecisionRow(item, load));
+    if (!data.decisions.length) list.append(element('li', 'Henüz kayıtlı karar yok.', 'sub'));
+    decisions.append(list, memoryDecisionForm(data, load));
+    host.append(decisions, memoryAgendaBlock(data, load), memoryDigestBlock(data.digest));
+  };
+  load().catch(err => host.replaceChildren(element('p', err.message, 'studio-error')));
+  return wrap;
+}
+
+async function maybeShowMemorySeed() {
+  // S6: on first open a non-blocking strip invites the owner to review the
+  // starting memory. Nothing loads until the owner approves in the panel.
+  try {
+    const data = await api(MEMORY_API);
+    if (!data.seed || data.seed.state !== 'pending' || byId('memory-seed-strip')) return;
+    const strip = element('div', '', 'memory-seed-strip');
+    strip.id = 'memory-seed-strip';
+    strip.setAttribute('role', 'status');
+    strip.append(studioButton('Başlangıç hafızası onay bekliyor · ' + data.seed.items.length + ' karar', async () => {
+        const panel = studioSection('Başlangıç hafızası');
+        panel.append(renderMemorySection({untitled: true}));
+    }));
+    const bar = byId('top-status-bar');
+    if (bar) bar.append(strip);
+  } catch (error) { /* the management panel still shows the starting memory */ }
+}

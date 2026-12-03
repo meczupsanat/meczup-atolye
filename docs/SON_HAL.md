@@ -7,7 +7,7 @@
 ## 0. Gerçek durum (3 Aralık 2026)
 - **Cihazda kurulu:** `0.83` (tam test numarası cihazda doğrulanacak; kayıtlar "imzalanmadı" diyordu, kullanıcı kurulu olduğunu bildirdi).
 - **`main`:** `0.64` — kullanıcının bilinçli tercihi: geliştirmeler bitince birleştirilecek.
-- **En güncel kod:** `0.85-test.1`, 655 Python testinden 654'ü bu oturumda geçti (kalan 1 test yalnız `tzdata` paketi olmayan ortamda düşüyor; uygulama paketi `tzdata` taşıyor).
+- **En güncel kod:** `0.85-test.1` + S13/S3/S4/S5/S6 (PR #49), 674 Python testinden 673'ü geçiyor (önceki ölçüm: 655/654) (kalan 1 test yalnız `tzdata` paketi olmayan ortamda düşüyor; uygulama paketi `tzdata` taşıyor).
 - **0.83 → 0.85 veri yapısı:** `0.83-test.4` ile oluşturulan veritabanı `0.85` ile yükseltildi; 210 tablonun tamamı ve tüm sütunlar yeni kurulumla aynı. Gerçek veriyle deneme kurulum öncesi yedekle yapılacak.
 - **Atölye'de henüz gerçek üretim yapılmadı;** denemeler yapıldı.
 
@@ -48,7 +48,7 @@ K1–K17 kararlarının tamamı (`docs/gelistirmeler/GEL-025-yasayan-otomasyon-0
 
 | Esin | Durum | Not |
 | --- | --- | --- |
-| ES-01 Başarısız denemeyi hatırlama (PROJECTMEM) | Kısmen | `learning_loop` "önceki başarısız deneme" dersi yazıyor; işe başlarken otomatik çağrılması S5'te. |
+| ES-01 Başarısız denemeyi hatırlama (PROJECTMEM) | Var | S5: aynı ajanın son başarısız denemeleri ve düzeltme dersleri her işte `recall()` ile otomatik çağrılır. |
 | ES-02 Kaynak → esin atomu → karar (Fabric) | Var | `inspiration_atlas.py` (kaynak/atom/karar); radar bulgularının atlasa otomatik bağlanması S14 ile birlikte. |
 | ES-03 Kesintiden aynı yerden devam (LangGraph) | Var | İş kiraları, istek defterleri, tekrar ücretli çağrı engeli. |
 | ES-04 Sahneler arası karakter sürekliliği | Kısmen | Talimat becerisi ve bağlam var; "önceki onaylı kare" referans zinciri yok. |
@@ -57,7 +57,7 @@ K1–K17 kararlarının tamamı (`docs/gelistirmeler/GEL-025-yasayan-otomasyon-0
 | ES-07 Uydurma/aşırı özgüven regresyonu | Var | `test_anti_hallucination_and_handoff.py`. |
 | OWASP dış içerik = veri, talimat değil | Var | Birden çok modülde koruma. |
 | n8n gerçek parametreli onay | Kısmen | Bazı onaylarda dosya SHA/hedef var; S1 ile tüm onay kartlarına yayılır. |
-| Graphiti kararın geçerlilik tarihi | Yok | S5 "eskisi geçersiz işaretlenir" ile kapatılır. |
+| Graphiti kararın geçerlilik tarihi | Var | S5: `memory_decisions` onay/geri alma tarihi, `superseded_by` bağı ve olay günlüğü. |
 | Otopilot atomik MP4 (`.part`) | Var | `cinecode_studio.py` (FFmpeg'li bilgisayarda). |
 | Ön kontrol kolajı | Var | 6 karelik kolaj + 2 kare ön onay + 6 soruluk jüri. |
 | Three.js 3B mekân + özgün katmanlar | Yok | Son hale S15 olarak alındı. |
@@ -73,6 +73,7 @@ S1–S22 kapanınca: imzasız APK (CI) → kullanıcı yerel `.p12` ile imzalar 
 - **Yorum yanıtları — kullanıcı kararı (3 Aralık):** Kalıp, önceden belirlenmiş ve rutinleşmiş yorumlara yanıt **onay istemez**; Meczup ve/veya ilgili koordinatör (Sosyal Medya) denetiminden geçmesi yeterli. Girift, karmaşık, bilgi/iddia içeren, soru soran, hassas veya iş teklifi taşıyan yorumlarda **sahip onayı** gerekir.
   - **Bulgu:** `community_sync.classify_comment` şu an hassas olmayan ve soru ipucu taşımayan her kısa yorumu (rutin ipucu olmasa bile) ve 180 karakteri aşmayan bilinmeyen yorumları "routine" sayıyor → kararla uyumsuz, fazla serbest.
   - **S1'de yapılacak:** "Rutin" yalnız (a) rutin ipucu listesine (teşekkür, beğeni, emoji, kutlama vb.) uyan kısa yorumlar, (b) kullanıcının kalıp listesine eklediği yorum türleri ve (c) güven sisteminde "rutinleşti" diye açılan türler (aynı türde belli sayıda düzeltmesiz onay → öneri → kullanıcı açar) olur. Bilinmeyen/sınıflanamayan yorum varsayılan olarak **sahip onayına** düşer. Rutin yanıtlar Meczup + Sosyal Medya koordinatörü denetim kaydıyla gider; olumsuz tepki gelirse tür otomatik onaya geri döner (S1 geri çekme).
+- **S5 hafıza — kabulde bakılacak:** (1) İlk açılışta üst çubukta "Başlangıç hafızası onay bekliyor · 17 karar" görünür; yükleme/ret tek seferliktir. (2) Çelişki kontrolü sözcük düzeyindedir (karara yazılan "kaçınılacak ifadeler"); "fısıltı yok" gibi olumsuz anışlar çelişki sayılmaz, ama anlam düzeyinde çelişkiyi yakalamaz. Gerçek işte kaçırılan/yanlış alarm kayda geçsin. (3) Otomatik açılan işlerde çelişki işi durdurmaz, yalnız iş olaylarına "Hafıza uyarısı" düşer; S1 güven sistemiyle bu işlerin onay kartına bağlanması değerlendirilecek. (4) Eser–seri bağı için eser profillerinde üst eser/seri alanı dolu olmalı (Eşik → Ses ve Yankı); kabul sihirbazı bunu kontrol etmeli.
 - `living_automation_085_browser.cjs` ilk soğuk çalıştırmada bir kez zaman aşımına düştü, sonraki iki çalıştırmada geçti; zamanlamaya duyarlı, S16 sırasında sağlamlaştırılacak.
 - Yerel tarayıcı senaryoları `/usr/bin/chromium` bekliyor; konteynerde `ln -sf /usr/bin/google-chrome /usr/bin/chromium` gerekir.
 
@@ -97,7 +98,7 @@ Sıra, riskli temelden görünür katmana doğrudur. Her madde ayrı commit; tes
 | --- | --- | --- |
 | 1 | S13 veri geçişi testi (0.83 → son hal, CI) | **Tamam** — `tablet/test/migrate_083.py` + CI adımı; 0.83-test.4 kaynağıyla tohumlanan 18 tablonun her satırı korunuyor, şema temiz kurulumla aynı (209 tablo), dosyalar değişmiyor, 0.83'te bekleyen teslim yükseltme sonrası onaylanabiliyor. Not: cihazdaki tam 0.83 test numarası doğrulanınca gerekirse taban commit değiştirilir. |
 | 2 | S3 + S4 model düzeni ve bütçe | **Tamam** — S3: odalar/ajanlar Pro'ya yalnız sahibin açık seçimi ya da Meczup izniyle (Meczup üzerinden gelen ağır/kritik iş) ulaşır; doğrudan oda işi Flash; bütçe %80'i geçince Meczup otomatik Pro izni vermez; Meczup'un kendisi hep Pro. S4: varsayılan aylık tavan 10 $ (mevcut daha düşük tavan sessizce yükseltilmez), %80 uyarı, %100 durma, yalnız o ay geçerli tek seferlik aşım onayı (denetim kaydıyla), Yönetim panelinde bütçe göstergesi. Testler: 658/659 Python (1 tzdata ortam testi), 23/23 tarayıcı. |
-| 3 | S5 + S6 hafıza ve başlangıç hafızası | Bekliyor |
+| 3 | S5 + S6 hafıza ve başlangıç hafızası | **Tamam** — `memory_layers.py` + `memory_seed.py` + `web/hafiza.js`. Kararlar ayrı tabloda, kapsamlı (kanal geneli/seri/tek eser/kitap/oda); yalnız sahip onayıyla geçerli, Meczup/odalar yalnız önerir; yerine yenisi gelince eskisi silinmez "geçersiz" işaretlenir ve yenisini gösterir; tek dokunuşla geri alma + yeniden açma. Kapsam ağacı `project_profiles` (üst eser/seri) üzerinden: Eşik kararı Tecrit'e, Ses ve Yankı kararı İz ve Gölge'ye geçmez; kanal geneli kararlar yalnız konusunda (yayın/altyazı/kredi/görsel) çağrılır, Finans/Muhasebe hiç görmez. Tek `recall()` (yerel FTS5, 0 token) oda sohbeti, Meczup sohbeti, otonom taslak ve iş öncesi kontrolde ortak (F-02); en yeni N değil tüm geçerli kayıtlar aranır, karar sorulup bulunamazsa eksiklik açıkça söylenir (F-03). İş öncesi çelişki: sahibin açtığı iş durur, "bilerek devam" onayıyla açılır; otomatik akışlarda iş açılır, uyarı kaydı + olay düşülür. Düzeltme → ders → 2. düzeltmede beceri önerisi artık ekip işlerinde de. Süreli gündem kendiliğinden düşer. Haftalık özet: yerel sayım + bütçeli Flash-Lite ≤120 kelime (model hatasında yalnız yerel). S6: 17 karar ilk açılışta üst çubukta şerit olarak bekler; sahip inceleyip seçerek yükler ya da reddeder. Testler: 673/674 Python (1 tzdata ortam testi), 24/24 tarayıcı (yeni `memory_layers_browser.cjs`). |
 | 4 | S1 + S2 + S18 güven, her zaman onay, oda karnesi | Bekliyor |
 | 5 | S14 orkestra döngüsü ana akışta | Bekliyor |
 | 6 | S21 kapsam freni, S20 hata kaydı | Bekliyor |

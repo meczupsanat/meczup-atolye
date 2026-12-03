@@ -3278,6 +3278,9 @@ async function showManagement() {
     }), report);
   }
   panel.append(analytics);
+  if (typeof renderMemorySection === 'function') {
+    panel.append(renderMemorySection());
+  }
   if (typeof renderAutonomySettingsSection === 'function') {
     panel.append(renderAutonomySettingsSection(() => showManagement()));
   }

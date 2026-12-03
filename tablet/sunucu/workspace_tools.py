@@ -331,10 +331,15 @@ def chat_context(db, data, root, load_methods=None):
                             'name': row['name'], 'text': sample[:12000].decode('utf-8', errors='replace'),
                             'excerpt': len(sample) > 12000})
     memories = active_memory(db, work, room, agent)
-    terms = {word for word in re.findall(r'[^\W\d_]+', message.casefold()) if len(word) > 3}
+    import work_context
+    # F-02: same FTS/lexical ranking as Meczup and autonomous drafts; records
+    # without a match still follow, newest first, so nothing scoped is lost.
+    ranked_ids = [r['id'] for r in work_context.rank(
+        memories, message, limit=len(memories),
+        fts_scores=work_context._fts_scores(db, memories, message))]
+    order = {identity: index for index, identity in enumerate(ranked_ids)}
     def relevance(item):
-        hits = sum(term[:4] in item['note'].casefold() for term in terms)
-        return hits + (1 if item['kind'] in ('Karar', 'Açık soru', 'Yöntem') else 0)
+        return (-order.get(item['id'], len(order)), 1 if item['kind'] in ('Karar', 'Açık soru', 'Yöntem') else 0)
     include_memory = data.get('include_memory', True)
     include_history = data.get('include_history', True)
     if type(include_memory) is not bool or type(include_history) is not bool:
@@ -368,6 +373,7 @@ def chat_context(db, data, root, load_methods=None):
     import guide_workspace
     personal_context = (guide_workspace.profile_context(db)
                         if include_personal and include_memory else None)
+    layered = work_context.layers(db, work=work, room=room, agent=agent, query=message) if include_memory else None
     work_title = work_row(db, work)['title'] if work else 'Genel Atölye (esersiz sohbet)'
     prompt = (
         'Türkçe yanıt ver. Önerini hazırlarken yeni mesajla ilgili Karar, Yöntem ve Ajan notu '
@@ -389,6 +395,7 @@ def chat_context(db, data, root, load_methods=None):
             'önceki_sohbet': [{'soru': turn['message'][:1000], 'yanıt': [
                 {**reply, 'text': reply['text'][:1200]} for reply in turn['replies']]} for turn in history],
             'seçilen_dosya_kesitleri': text_assets, 'yeni_mesaj': message,
+            **({'hafıza_katmanları': layered} if layered else {}),
             **({'seçilen_beceriler': selected_skills} if selected_skills else {}),
             **({'meczup_onayli_kisisel_ilkeler': personal_context} if personal_context else {})
         }, ensure_ascii=False, indent=1)

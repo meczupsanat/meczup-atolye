@@ -200,7 +200,7 @@ def assignment(db, data):
     return work, room, agent, route
 
 
-def make_job(db, data, parent=None, parent_version=None):
+def make_job(db, data, parent=None, parent_version=None, *, interactive=False):
     work, room, agent, route = assignment(db, data)
     title = studio.field(data, 'title', 120)
     brief = studio.field(data, 'brief', 4000)
@@ -208,9 +208,23 @@ def make_job(db, data, parent=None, parent_version=None):
     if due:
         due = date.fromisoformat(due).isoformat()
     identity = studio.identifier()
+    # S5: recall scoped decisions/lessons locally (0 token) before the job starts.
+    found = None
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='memory_decisions'").fetchone():
+        import memory_layers
+        acknowledged = data.get('memory_ack') is True
+        found = memory_layers.recall(db, work=work, room=room, agent=agent, query=title + '\n' + brief)
+        if found['conflicts'] and interactive and not acknowledged:
+            raise ValueError(memory_layers.conflict_message(found))
     db.execute('INSERT INTO company_jobs VALUES (?,?,?,?,?,?,?,?,?,?,?)',
                (identity, work, room, agent, title, brief, due or None, 'Açık', parent,
                 parent_version, studio.stamp()))
+    if found is not None:
+        memory_layers.preflight(db, work=work, room=room, agent=agent, text=title + '\n' + brief,
+                                subject=identity, acknowledged=data.get('memory_ack') is True)
+        if found['conflicts']:
+            event(db, work, identity, 'Hafıza uyarısı',
+                  '; '.join(c['title'] + ': ' + c['forbidden'] for c in found['conflicts'])[:400])
     delivery_review.configure(db, identity, data)
     db.execute('INSERT INTO company_assignments VALUES (?,?,?)',
                (identity, route, studio.field(data, 'origin', 180, False) or ('Ekip devri' if parent else 'Kullanıcı talimatı')))
@@ -242,7 +256,8 @@ def create_workflow(db, data, *, meczup=False):
     plan = studio.identifier()
     db.execute('INSERT INTO company_workflows VALUES (?,?,?,?)',
                (plan, work, title, json.dumps(normalized, ensure_ascii=False)))
-    job = make_job(db, {**normalized[0], 'work':work})
+    job = make_job(db, {**normalized[0], 'work':work, 'memory_ack': data.get('memory_ack') is True},
+                   interactive=True)
     db.execute('INSERT INTO company_job_steps VALUES (?,?,?)', (job, plan, 0))
     return {'id': job, 'plan': plan}
 
@@ -344,7 +359,13 @@ def delivery_action(db, data, root):
             state = 'Devredildi'
         event_note = f'Sürüm {version}'
         if action == 'revise':
-            event_note += ' · ' + studio.field(data, 'note', 3000)
+            correction = studio.field(data, 'note', 3000)
+            event_note += ' · ' + correction
+            if db.execute("SELECT 1 FROM sqlite_master WHERE name='work_lessons'").fetchone():
+                import memory_layers
+                memory_layers.lesson_from_correction(
+                    db, work=work, room=job['room'], agent=job['agent'], subject=f'{identity}:v{version}',
+                    note=correction, evidence=f'company_job:{identity}:v{version}')
     elif action == 'handoff' and (job['state'] == 'Onaylandı' or (
             job['state']=='Devredildi' and job['room']=='Müzisyen' and data.get('source_clip') is not None and data.get('request_id'))):
         project_center.verify_bundle(db,root,identity,version)
