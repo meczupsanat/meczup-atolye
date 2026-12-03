@@ -26,7 +26,7 @@ K1–K17 kararlarının tamamı (`docs/gelistirmeler/GEL-025-yasayan-otomasyon-0
 | S3 | **Model düzeni** | Ana araç Gemini. Meczup = Pro; odalar/ajanlar = Flash/Flash-Lite. Pro yalnız kullanıcı seçimi ya da Meczup izniyle. Claude, OpenAI, yerel Ollama seçilebilir alternatif. |
 | S4 | **Bütçe** | Google AI Pro'nun aylık 10 $ Cloud kredisi esas. Aylık tavan 10 $, %80'de uyarı; aşım yalnız tek seferlik kullanıcı onayıyla. `gemini-3.1-pro-preview` ücretsiz katmanda yok; faturalı (krediyle) proje ayarı kabul listesinde. |
 | S5 | **Hafıza (4 katman)** | Kararlar (yalnız onayla; eskisi silinmez, "geçersiz" işaretlenir) · Dersler (düzeltmeler → ders → beceri önerisi) · Eser hafızası · Gündem (süreli). Her iş başlamadan ilgili karar/ders **yerel FTS aramasıyla, 0 token** çağrılır; çelişkide iş başlamadan uyarı. Haftalık hafıza özeti Flash-Lite ile. 21 Kasım incelemesindeki F-02 (çoklu bağlam yolu) ve F-03 (eski kararı bulamama) bu maddede kapatılır. |
-| S6 | **Başlangıç hafızası** | Başka sohbetlerde verilen Eşik/kanal kararları (kredi bloğu, TR+EN altyazı, yapay zekâ beyanı, 14 bölüm bitmeden yayın yok, karakter görünüşü, ses hedefi, kapanış kartı biçimi) kullanıcı onayıyla ilk açılışta onaylı karar olarak yüklenir. Kitap taslakları ve notlar **yalnız cihazdaki Atölye'ye** alınır, GitHub'a girmez. |
+| S6 | **Başlangıç hafızası** | Başka sohbetlerde verilen Eşik/kanal kararları (kredi bloğu, TR+EN altyazı, yapay zekâ beyanı, 14 bölüm bitmeden yayın yok, karakter görünüşü, ses hedefi, kapanış kartı biçimi) kullanıcı onayıyla ilk açılışta onaylı karar olarak yüklenir. **Her karar kapsamıyla yüklenir** (kanal geneli / Ses ve Yankı / tek eser / kitap / İz ve Gölge); bir eserin kararı başka esere, odaya veya projeye taşınmaz. Kanal geneli kararlar yalnız yayın, altyazı ve kredi işlerinde çağrılır. Her karar tek dokunuşla geri alınabilir. Kitap taslakları ve notlar **yalnız cihazdaki Atölye'ye** alınır, GitHub'a girmez. |
 | S7 | **Yedek** | Hedef seçilebilir: Google Drive / bilgisayar / tablet içi. Varsayılan: her gece şifreli, son 14 gün + her ayın ilk yedeği; değişmeyen medya bir kez yüklenir; yalnız Wi-Fi ve şarjdayken. Tablet içi seçenek cihaz kaybına karşı korumadığı için uyarıyla gösterilir. Parola ayrıca saklanmalı. |
 | S8 | **MP4** | Önce tablette MP4 kaydı cihazda sınanır (kod zaten MP4 deniyor, olmazsa WebM). Olmazsa bilgisayar **MP4 istasyonu** olur: tablet işi uzak bağlantıyla (Tailscale) gönderir, bilgisayar açıkken işler, kapalıyken iş kuyrukta bekler. Mac ve Windows. Flow klipleri Atölye'ye verilebilir. |
 | S9 | **Telefon** | Onay, talimat ve yalnız Meczup ile sohbet. |
@@ -34,6 +34,7 @@ K1–K17 kararlarının tamamı (`docs/gelistirmeler/GEL-025-yasayan-otomasyon-0
 | S11 | **Dublaj** | Proje başına seçilebilir ayar. Varsayılan: İz ve Gölge açık; Eşik ve Ses ve Yankı kapalı. |
 | S12 | **Tasarım** | Mevcut tasarım kullanıcıya göre ~%85 iyi; MatePad 1280×800 üzerinde tek tek ekran incelemesiyle son hale getirilir. Gereksiz düğme/adım kalmaz (S-İlke 1). |
 | S13 | **Güvenli kurulum** | 0.83'ten son hale veri geçişi CI'da gerçek veri benzeri örnekle test edilir; kurulum öncesi şifreli yedek zorunlu. |
+| S15 | **Three.js 3B mekân** | Ortak web katmanında (WebGL) kodlanır; tablette gerçek zamanlı oynatma + mevcut WebM kayıt yolu, bilgisayarda MP4. Kütüphane uygulamaya gömülü (çevrimdışı). Tablet performansı kabul oturumunda ölçülür; yetersizse 3B yalnız bilgisayarda açılır, tablette 2.5D kalır. Yumurta stili görsel kullanılmaz; yalnız Meczup'un özgün varlıkları. |
 | S14 | **Rues orkestra döngüsü ana akışta** | Bugün otomatik olanlar: 0-token model seçimi, bağımsız JSON denetçi, ≤120 kelimelik Danışman. Yalnız "Orkestra" panelinden elle açılanlar: E×R doğrulama matrisi (`verification_cell`), model önerisi (`recommend_for_prompt`), 5 satırlık rapor (`brief_report`), DEVIR özeti (`handoff_brief`). Bunlar her işin yaşam döngüsüne otomatik bağlanır; panel yalnız inceleme için kalır. |
 
 ## 3a. Esin kaynakları kontrolü (3 Aralık 2026, kod üzerinde)
@@ -52,11 +53,11 @@ K1–K17 kararlarının tamamı (`docs/gelistirmeler/GEL-025-yasayan-otomasyon-0
 | Graphiti kararın geçerlilik tarihi | Yok | S5 "eskisi geçersiz işaretlenir" ile kapatılır. |
 | Otopilot atomik MP4 (`.part`) | Var | `cinecode_studio.py` (FFmpeg'li bilgisayarda). |
 | Ön kontrol kolajı | Var | 6 karelik kolaj + 2 kare ön onay + 6 soruluk jüri. |
-| Three.js 3B mekân + özgün katmanlar (PC) | Yok | 23 Kasım notunda PC için planlı; son hale alınıp alınmayacağı kullanıcı kararı. |
+| Three.js 3B mekân + özgün katmanlar | Yok | Son hale S15 olarak alındı. |
 | Suno resmî MCP | Kısmen | Şablon var; canlı bağlantı kabulde. |
 
 ## 4. Sonraki tur (son halin dışında)
 Otomatik al-sat (TradingView/borsa bağlantısı — S10 karnesi yeterli görülünce), ajanlara ayrı sosyal hesaplar ve gelir, telif takip ajanı, ticari Atölye.
 
 ## 5. Bitiş
-S1–S14 kapanınca: imzasız APK (CI) → kullanıcı yerel `.p12` ile imzalar → yedek → kurulum → tek toplu kabul (K1–K17 + S1–S14) → düzeltmeler → `main` birleştirmesi.
+S1–S15 kapanınca: imzasız APK (CI) → kullanıcı yerel `.p12` ile imzalar → yedek → kurulum → tek toplu kabul (K1–K17 + S1–S15) → düzeltmeler → `main` birleştirmesi.
