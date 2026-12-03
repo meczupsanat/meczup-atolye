@@ -70,7 +70,9 @@ Otomatik al-sat (TradingView/borsa bağlantısı — S10 karnesi yeterli görül
 S1–S22 kapanınca: imzasız APK (CI) → kullanıcı yerel `.p12` ile imzalar → yedek → kurulum → tek toplu kabul (K1–K17 + S1–S22) → düzeltmeler → `main` birleştirmesi.
 
 ## 5a. Kabul listesine eklenecek bulgular
-- K4 varsayılanı `auto_reply_routine_comments=1`: rutin yorum yanıtları şu an sahip onayı olmadan gidiyor. Kullanıcı "her zaman onaylamak isterim" dedi; S1'de bu varsayılan kapatılıp güven sistemine bağlanacak.
+- **Yorum yanıtları — kullanıcı kararı (3 Aralık):** Kalıp, önceden belirlenmiş ve rutinleşmiş yorumlara yanıt **onay istemez**; Meczup ve/veya ilgili koordinatör (Sosyal Medya) denetiminden geçmesi yeterli. Girift, karmaşık, bilgi/iddia içeren, soru soran, hassas veya iş teklifi taşıyan yorumlarda **sahip onayı** gerekir.
+  - **Bulgu:** `community_sync.classify_comment` şu an hassas olmayan ve soru ipucu taşımayan her kısa yorumu (rutin ipucu olmasa bile) ve 180 karakteri aşmayan bilinmeyen yorumları "routine" sayıyor → kararla uyumsuz, fazla serbest.
+  - **S1'de yapılacak:** "Rutin" yalnız (a) rutin ipucu listesine (teşekkür, beğeni, emoji, kutlama vb.) uyan kısa yorumlar, (b) kullanıcının kalıp listesine eklediği yorum türleri ve (c) güven sisteminde "rutinleşti" diye açılan türler (aynı türde belli sayıda düzeltmesiz onay → öneri → kullanıcı açar) olur. Bilinmeyen/sınıflanamayan yorum varsayılan olarak **sahip onayına** düşer. Rutin yanıtlar Meczup + Sosyal Medya koordinatörü denetim kaydıyla gider; olumsuz tepki gelirse tür otomatik onaya geri döner (S1 geri çekme).
 - `living_automation_085_browser.cjs` ilk soğuk çalıştırmada bir kez zaman aşımına düştü, sonraki iki çalıştırmada geçti; zamanlamaya duyarlı, S16 sırasında sağlamlaştırılacak.
 - Yerel tarayıcı senaryoları `/usr/bin/chromium` bekliyor; konteynerde `ln -sf /usr/bin/google-chrome /usr/bin/chromium` gerekir.
 
