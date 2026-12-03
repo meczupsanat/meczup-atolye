@@ -105,7 +105,7 @@
     "gel025_living_automation": "docs/gelistirmeler/GEL-025-yasayan-otomasyon-085.md",
     "final_scope": "docs/SON_HAL.md"
   },
-  "next_action": "docs/SON_HAL.md içindeki S1–S15 son hal maddelerini sırayla kodla ve doğrula; liste kapanınca tek imzalı kurulum + tek toplu MatePad/telefon kabulü, sonra main birleştirmesi. Ara APK yok (K16). Ticari kod yok.",
+  "next_action": "docs/SON_HAL.md içindeki S1–S22 son hal maddelerini sırayla kodla ve doğrula; liste kapanınca tek imzalı kurulum + tek toplu MatePad/telefon kabulü, sonra main birleştirmesi. Ara APK yok (K16). Ticari kod yok.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,
