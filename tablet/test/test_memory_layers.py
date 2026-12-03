@@ -7,6 +7,7 @@ import atolye
 import company_ops
 import memory_layers
 import memory_seed
+import memory_unify
 import meczup_dialogue
 import project_center
 import work_context
@@ -14,7 +15,7 @@ import workspace_tools as studio
 import test_workflow_operations as fixtures
 
 
-class MemoryLayersTests(unittest.TestCase):
+class MemoryFixture(unittest.TestCase):
     def setUp(self):
         self.fx = fixtures.WorkflowOperationsTest('test_concurrent_retries_claim_only_one_execution')
         self.fx.setUp()
@@ -42,6 +43,8 @@ class MemoryLayersTests(unittest.TestCase):
     def _titles(self, found):
         return {d['title'] for d in found['decisions']}
 
+
+class MemoryLayersTests(MemoryFixture):
     # ------------------------------------------------------------- S6 seed
     def test_seed_requires_confirmation_and_loads_with_scopes(self):
         with atolye.database() as db:
@@ -264,6 +267,134 @@ class MemoryLayersTests(unittest.TestCase):
         self.assertEqual(len(listed), 17)
         revoked = self.fx.api('/api/hafiza-katmanlari', {'action': 'revoke', 'id': listed[0]['id']})
         self.assertEqual(revoked['decision']['state'], 'revoked')
+
+
+
+class SingleDecisionAndSeriesLinkTests(MemoryFixture):
+    """S23 single decision concept + S24 series-link suggestions."""
+
+    def _legacy(self, db, work, note):
+        return studio.save_memory(db, {'work': work, 'room': 'Kurgu', 'agent': '', 'kind': 'Karar', 'note': note})
+
+    # ------------------------------------------------------------- S23
+    def test_legacy_note_is_offered_once_and_moved_into_its_own_work_scope(self):
+        with atolye.database() as db:
+            memo = self._legacy(db, self.esik, 'Eşik bölümlerinde kamera hep sabit kalır. Zoom yok.')
+            pending = memory_unify.legacy_pending(db)
+            self.assertEqual([p['memory'] for p in pending], [memo])
+            suggestion = pending[0]['suggestion']
+            self.assertEqual((suggestion['scope_kind'], suggestion['scope_key'], suggestion['scope_title']),
+                             ('work', self.esik, 'Eşik'))
+            self.assertEqual(suggestion['title'], 'Eşik bölümlerinde kamera hep sabit kalır.')
+            with self.assertRaises(ValueError):
+                memory_unify.legacy_move(db, {'memory': memo})
+            moved = memory_unify.legacy_move(db, {'memory': memo, 'confirmed': True, 'forbids': ['zoom']})
+            self.assertEqual((moved['state'], moved['origin'], moved['scope_title']), ('active', 'legacy', 'Eşik'))
+            self.assertEqual(memory_unify.legacy_pending(db), [])
+            with self.assertRaises(ValueError):
+                memory_unify.legacy_move(db, {'memory': memo, 'confirmed': True})
+            # The old note is kept and marked; prompts only see the scoped decision.
+            listed = {m['id']: m for m in studio.list_memory(db, self.esik, 'Kurgu', '')}
+            self.assertEqual(listed[memo]['moved_decision'], moved['id'])
+            self.assertNotIn(memo, [m['id'] for m in work_context.memories(
+                db, 'kamera', work=self.esik, room='Kurgu', agent='')])
+            esik = memory_layers.recall(db, work=self.esik, room='Kurgu', query='kamera hareketi zoom')
+            self.assertIn(moved['id'], [d['id'] for d in esik['decisions']])
+            self.assertEqual(memory_layers.prompt_block(esik)['kararlar'][0]['kapsam'], 'Tek eser · Eşik')
+            self.assertEqual(esik['conflicts'][0]['scope'], 'Tek eser · Eşik')
+            tecrit = memory_layers.recall(db, work=self.tecrit, room='Kurgu', query='kamera hareketi')
+            self.assertNotIn(moved['id'], [d['id'] for d in tecrit['decisions']])
+
+    def test_same_titled_work_never_receives_a_moved_decision(self):
+        with atolye.database() as db:
+            twin = self._work(db, 'Eşik', json.dumps(list(studio.ROOMS)))
+            memo = self._legacy(db, self.esik, 'Kapanışta tek mum yanar.')
+            moved = memory_unify.legacy_move(db, {'memory': memo, 'confirmed': True})
+            other = memory_layers.recall(db, work=twin, room='Kurgu', query='kapanış mum')
+            self.assertNotIn(moved['id'], [d['id'] for d in other['decisions']])
+
+    def test_owner_can_widen_scope_or_keep_the_note_as_a_plain_note(self):
+        with atolye.database() as db:
+            wide = self._legacy(db, self.esik, 'Seri boyunca piyano tek başına açar.')
+            plain = self._legacy(db, self.esik, 'Yağmur sesi denendi, beğenilmedi.')
+            moved = memory_unify.legacy_move(db, {'memory': wide, 'confirmed': True, 'scope_kind': 'series',
+                                                  'scope_key': 'Ses ve Yankı', 'title': 'Piyano açılışı'})
+            self.assertEqual((moved['scope_kind'], moved['scope_key']), ('series', 'Ses ve Yankı'))
+            found = memory_layers.recall(db, work=self.tecrit, room='Müzisyen', query='piyano açılış')
+            self.assertIn(moved['id'], [d['id'] for d in found['decisions']])
+            self.assertEqual(memory_unify.legacy_keep(db, {'memory': plain})['state'], 'kept')
+            self.assertEqual(memory_unify.legacy_pending(db), [])
+            self.assertIn(plain, [m['id'] for m in work_context.memories(
+                db, 'yağmur sesi', work=self.esik, room='Kurgu', agent='')])
+            with self.assertRaises(ValueError):
+                memory_unify.legacy_keep(db, {'memory': plain})
+            # A scope switched to channel never inherits the suggested work key.
+            third = self._legacy(db, self.esik, 'Her yayında açıklamaya yapay zekâ beyanı yazılır.')
+            channel = memory_unify.legacy_move(db, {'memory': third, 'confirmed': True, 'scope_kind': 'channel',
+                                                    'topics': 'kredi'})
+            self.assertEqual((channel['scope_key'], channel['topics']), ('', ['kredi']))
+
+    def test_superseded_legacy_note_is_offered_in_its_newest_version_only(self):
+        with atolye.database() as db:
+            old = self._legacy(db, self.esik, 'Kapanış kartı beyaz.')
+            new = studio.save_memory(db, {'work': self.esik, 'room': 'Kurgu', 'agent': '', 'kind': 'Karar',
+                                          'note': 'Kapanış kartı krem.', 'supersedes': old})
+            self.assertEqual([p['memory'] for p in memory_unify.legacy_pending(db)], [new])
+
+    # ------------------------------------------------------------- S24
+    def test_unlinked_work_named_in_a_series_decision_gets_a_link_suggestion(self):
+        with atolye.database() as db:
+            rooms = json.dumps(list(studio.ROOMS))
+            cokus = self._work(db, 'İç Çöküş', rooms)
+            loose = self._work(db, 'Rastgele deneme', rooms)
+            project_center.profile(db, {'work': cokus, 'kind': 'Video', 'preferences': 'Yavaş tempo.'})
+            self.assertEqual(memory_unify.series_overview(db)['unlinked'], [])  # no series decision yet
+            self._seed(db)
+            overview = memory_unify.series_overview(db)
+            self.assertEqual([(s['work'], s['series']) for s in overview['suggestions']], [(cokus, 'Ses ve Yankı')])
+            self.assertIn('Eser sırası', overview['suggestions'][0]['because'])
+            unlinked = {w['work'] for w in overview['unlinked']}
+            self.assertEqual(unlinked, {cokus, loose})  # linked works and the series root are not listed
+            self.assertTrue(overview['warning'])
+            before = memory_layers.recall(db, work=cokus, room='Müzisyen', query='vokal rengi')
+            self.assertNotIn('Vokal ve müzik rengi', self._titles(before))
+            with self.assertRaises(ValueError):
+                memory_unify.link_series(db, {'work': cokus, 'series': 'Ses ve Yankı'})
+            with self.assertRaises(ValueError):
+                memory_unify.link_series(db, {'work': cokus, 'series': 'Bilinmeyen Seri', 'confirmed': True})
+            memory_unify.link_series(db, {'work': cokus, 'series': 'ses ve yankı', 'confirmed': True})
+            profile = db.execute('SELECT * FROM project_profiles WHERE work=?', (cokus,)).fetchone()
+            self.assertEqual((profile['series'], profile['kind'], profile['preferences']),
+                             ('Ses ve Yankı', 'Video', 'Yavaş tempo.'))
+            after = memory_layers.recall(db, work=cokus, room='Müzisyen', query='vokal rengi')
+            self.assertIn('Vokal ve müzik rengi', self._titles(after))
+            overview = memory_unify.series_overview(db)
+            self.assertEqual(overview['suggestions'], [])
+            self.assertEqual({w['work'] for w in overview['unlinked']}, {loose})
+
+    def test_declined_suggestion_is_not_offered_again_but_warning_stays(self):
+        with atolye.database() as db:
+            cokus = self._work(db, 'İç Çöküş', json.dumps(list(studio.ROOMS)))
+            self._seed(db)
+            memory_unify.decline_series(db, {'work': cokus, 'series': 'Ses ve Yankı'})
+            overview = memory_unify.series_overview(db)
+            self.assertEqual(overview['suggestions'], [])
+            self.assertIn(cokus, {w['work'] for w in overview['unlinked']})
+
+    def test_api_round_trip_for_legacy_and_series(self):
+        with atolye.database() as db:
+            memo = self._legacy(db, self.esik, 'Altyazı sarı olmaz.')
+            cokus = self._work(db, 'İç Çöküş', json.dumps(list(studio.ROOMS)))
+        self.fx.api('/api/hafiza-katmanlari', {'action': 'seed_load', 'confirmed': True, 'exclude': []})
+        overview = self.fx.api('/api/hafiza-katmanlari')
+        self.assertEqual([i['memory'] for i in overview['legacy']], [memo])
+        self.assertEqual(overview['series']['suggestions'][0]['work'], cokus)
+        moved = self.fx.api('/api/hafiza-katmanlari', {'action': 'legacy_move', 'memory': memo, 'confirmed': True})
+        self.assertEqual(moved['decision']['origin'], 'legacy')
+        self.fx.api('/api/hafiza-katmanlari', {'action': 'series_link', 'work': cokus, 'series': 'Ses ve Yankı',
+                                               'confirmed': True})
+        overview = self.fx.api('/api/hafiza-katmanlari')
+        self.assertEqual((overview['legacy'], overview['series']['suggestions']), ([], []))
 
 
 if __name__ == '__main__':

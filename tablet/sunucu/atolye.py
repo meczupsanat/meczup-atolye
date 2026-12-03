@@ -50,6 +50,7 @@ import work_context
 import learning_loop
 import memory_layers
 import memory_seed
+import memory_unify
 import model_gateway
 import workflow_operations
 import agent_evaluation
@@ -1925,6 +1926,10 @@ class Handler(BaseHTTPRequestHandler):
                 if action=='close_agenda':return memory_layers.close_agenda(db,studio.field(data,'id',32))
                 if action=='seed_load':return {'seed':memory_seed.load(db,data)}
                 if action=='seed_decline':return {'seed':memory_seed.decline(db)}
+                if action=='legacy_move':return {'decision':memory_unify.legacy_move(db,data)}
+                if action=='legacy_keep':return memory_unify.legacy_keep(db,data)
+                if action=='series_link':return memory_unify.link_series(db,data)
+                if action=='series_decline':return memory_unify.decline_series(db,data)
                 if action=='recall':
                     return memory_layers.recall(db,work=studio.field(data,'work',32,False),
                         room=studio.field(data,'room',32,False),agent=studio.field(data,'agent',80,False),

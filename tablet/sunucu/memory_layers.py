@@ -80,6 +80,13 @@ def initialize(db):
         local TEXT NOT NULL, summary TEXT NOT NULL, model TEXT NOT NULL, created TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS memory_seed_state(
         key TEXT PRIMARY KEY, state TEXT NOT NULL, decided TEXT NOT NULL, note TEXT NOT NULL);
+      -- S23: each legacy "Karar" work-memory note is reviewed once (moved / kept).
+      CREATE TABLE IF NOT EXISTS memory_legacy_reviews(
+        memory TEXT PRIMARY KEY, state TEXT NOT NULL, decision TEXT NOT NULL, decided TEXT NOT NULL);
+      -- S24: a declined series-link suggestion is not offered again.
+      CREATE TABLE IF NOT EXISTS memory_series_link_reviews(
+        work TEXT NOT NULL, series TEXT NOT NULL, state TEXT NOT NULL, decided TEXT NOT NULL,
+        PRIMARY KEY(work, series));
     ''')
 
 
@@ -107,20 +114,32 @@ def _clean_list(values, limit, size):
     return out[:limit]
 
 
-def _decision_row(row):
+def _decision_row(row, db=None):
     item = dict(row)
     item['topics'] = json.loads(item['topics'])
     item['forbids'] = json.loads(item['forbids'])
     item['scope_label'] = SCOPE_LABELS.get(item['scope_kind'], item['scope_kind'])
     item['state_label'] = STATE_LABELS.get(item['state'], item['state'])
+    # A single-work decision may be keyed by the work id (S23 moves, room chat);
+    # people and prompts see the work's title instead of the raw id.
+    item['scope_title'] = item['scope_key']
+    if db is not None and item['scope_kind'] == 'work' and item['scope_key']:
+        work = db.execute('SELECT title FROM works WHERE id=?', (item['scope_key'],)).fetchone()
+        if work:
+            item['scope_title'] = work[0]
     return item
+
+
+def scope_text(decision):
+    key = decision.get('scope_title') or decision['scope_key']
+    return decision['scope_label'] + (' · ' + key if key else '')
 
 
 def get_decision(db, identity):
     row = db.execute('SELECT * FROM memory_decisions WHERE id=?', (identity,)).fetchone()
     if not row:
         raise ValueError('Karar kaydı bulunamadı.')
-    return _decision_row(row)
+    return _decision_row(row, db)
 
 
 def _insert_decision(db, data, *, state, origin, proposer, seed_no=None):
@@ -234,7 +253,7 @@ def list_decisions(db, *, include_inactive=True):
     if not include_inactive:
         sql += " WHERE state IN ('active','proposed')"
     sql += " ORDER BY CASE state WHEN 'proposed' THEN 0 WHEN 'active' THEN 1 ELSE 2 END, created DESC"
-    return [_decision_row(r) for r in db.execute(sql)]
+    return [_decision_row(r, db) for r in db.execute(sql)]
 
 
 # ---------------------------------------------------------------- scope logic
@@ -318,7 +337,7 @@ def conflicts(decisions, text):
             hit = _phrase_hit(phrase, words, folded)
             if hit:
                 found.append({'decision': decision['id'], 'title': decision['title'],
-                              'scope': decision['scope_label'] + (' · ' + decision['scope_key'] if decision['scope_key'] else ''),
+                              'scope': scope_text(decision),
                               'forbidden': phrase, 'excerpt': hit})
                 break
     return found
@@ -396,7 +415,7 @@ def recall(db, *, work='', room='', agent='', query='', limit=10, at=None):
               'agenda': [], 'conflicts': [], 'missing': '', 'scope': {
                   'work': work, 'room': room, 'agent': agent, 'topics': sorted(query_topics)}}
     if _ready(db):
-        rows = [_decision_row(r) for r in db.execute(
+        rows = [_decision_row(r, db) for r in db.execute(
             "SELECT * FROM memory_decisions WHERE state IN ('active','superseded') ORDER BY created DESC")]
         scoped = [r for r in rows if in_scope(r, work=work, room=room, names=names, kinds=kinds,
                                               query_topics=query_topics, query_folded=query_folded)]
@@ -433,7 +452,7 @@ def recall(db, *, work='', room='', agent='', query='', limit=10, at=None):
 def prompt_block(found, *, note_chars=420):
     """Compact, model-facing view shared by every prompt path."""
     return {
-        'kararlar': [{'id': d['id'], 'kapsam': d['scope_label'] + (' · ' + d['scope_key'] if d['scope_key'] else ''),
+        'kararlar': [{'id': d['id'], 'kapsam': scope_text(d),
                       'başlık': d['title'], 'karar': d['note'][:note_chars]} for d in found['decisions']],
         'geçersiz_kararlar': found['superseded_hits'],
         'dersler': [{'id': r['id'], 'tür': r['kind'], 'ders': r['note'][:note_chars]} for r in found['lessons']],
@@ -590,7 +609,9 @@ def latest_digest(db):
 
 def overview(db):
     import memory_seed
+    import memory_unify
     return {'decisions': list_decisions(db), 'agenda': active_agenda(db) if _ready(db) else [],
             'digest': latest_digest(db), 'seed': memory_seed.state(db),
+            'legacy': memory_unify.legacy_pending(db), 'series': memory_unify.series_overview(db),
             'scopes': [{'id': k, 'label': v} for k, v in SCOPE_LABELS.items()],
             'topics': list(TOPICS), 'rooms': list(studio.ROOMS)}

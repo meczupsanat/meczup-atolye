@@ -527,8 +527,9 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   const writeMemory = (item = null, source = '', suggested = '', chosenKind = '') => {
     memory.open = true;
     memoForm.replaceChildren();
-    const kind = studioSelect(['Karar', 'Açık soru', 'Deneme', 'Kaynak', 'Yöntem', ...(agent ? ['Ajan notu'] : [])]
-      .map(value => [value, value]));
+    // S23: new decisions are scoped decisions; "Karar" stays only to show/version old notes.
+    const kind = studioSelect([...(item?.kind === 'Karar' ? ['Karar'] : []), 'Açık soru', 'Deneme', 'Kaynak', 'Yöntem',
+      ...(agent ? ['Ajan notu'] : [])].map(value => [value, value]));
     const note = studioControl('textarea', {required:true, rows:3, maxLength:3000});
     const url = studioControl('input', {type:'url', maxLength:2000});
     if (item) {
@@ -548,11 +549,20 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     memoForm.append(form);
     note.focus();
   };
-  memory.append(studioButton('Yeni hafıza kaydı', () => writeMemory()));
+  const writeDecision = (suggested = '') => {
+    memory.open = true;
+    memoForm.replaceChildren(memoryDecisionDraft({work:scope.work, workTitle:currentWorkObj()?.title || '', room,
+      note:suggested}, async () => {
+      memoForm.replaceChildren();
+      if (chatWorkspace.has(windowKey)) await showConversation(room, agent, scope.work, job, '', true);
+    }));
+  };
+  memory.append(studioButton('Yeni hafıza kaydı', () => writeMemory()), studioButton('Karar olarak kaydet', () => writeDecision()));
   const history = element('div', '', 'studio-list');
   for (const item of state.memory) {
     const card = memoryEntry(item);
-    if (!item.old && !item.managed_scope) card.append(studioButton('Yeni sürüm kaydet', () => writeMemory(item)));
+    if (item.moved_decision) card.append(element('p', 'Kapsamlı karara taşındı · Hafıza panelinde', 'sub memory-moved'));
+    else if (!item.old && !item.managed_scope) card.append(studioButton('Yeni sürüm kaydet', () => writeMemory(item)));
     history.append(card);
   }
   if (!state.memory.length) history.append(element('p', 'Henüz hafıza kaydı yok.'));
@@ -725,9 +735,9 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     if (agent && currentWorkObj()) actions.append(studioButton('Yanıttan beceri taslağı çıkar', () =>
       showAgentSkills(currentWorkObj(), room, agent, job,
         turn.replies.map(reply => reply.text).join('\n\n'))));
-    actions.append(studioButton('Kararı kaydet', () => {
+    actions.append(studioButton('Karar olarak kaydet', () => {
       settings.open = true;
-      writeMemory(null, turn.id, turn.replies.map(reply => reply.text).join('\n\n'), 'Karar');
+      writeDecision(turn.replies.map(reply => reply.text).join('\n\n'));
     }),
       studioButton('Seçili cümleyi veya konuşmayı talimat taslağına al', () => {
         const specialist = agent || (room === 'marketing' ? 'Kampanya Stratejisti' : '');

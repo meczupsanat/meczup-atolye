@@ -246,6 +246,10 @@ def list_memory(db, work, room, agent):
         managed = {row[0]: row[1] for row in db.execute('SELECT memory,scope FROM agent_rule_bindings')}
         for record in records:
             record['managed_scope'] = managed.get(record['id'])
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='memory_legacy_reviews'").fetchone():
+        moved = {row[0]: row[1] for row in db.execute("SELECT memory,decision FROM memory_legacy_reviews WHERE state='moved'")}
+        for record in records:
+            record['moved_decision'] = moved.get(record['id'], '')
     return records
 
 

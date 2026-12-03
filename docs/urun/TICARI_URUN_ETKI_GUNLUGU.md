@@ -1,5 +1,15 @@
 # Ticari Atölye — yalnız tasarım ve gelecek analizi için etki günlüğü
 
+## 2026-12-03 — Son hal S23 + S24 (PR #49): tek karar kavramı ve seri bağı önerisi
+
+- **Kişisel Atölye'de gerçek değişiklik:** Kodlandı ve test edildi (`memory_unify.py`). Eski "Karar" notları bir kez öneri olarak kapsamlı karara taşınıyor; oda sohbetinden karar doğrudan kapsamlı kayıt; seri kararlarının ulaşmadığı eserler uyarı ve bağ önerisiyle görünür.
+- **Mevcut yetenek tekrar kullanılabilir mi?** "Eski kaydı sessizce dönüştürme, bir kez sor" göçü ve "kural kapsamı neden ulaşmıyor?" görünürlüğü soyut çekirdek fikirleridir.
+- **Ticari ürün için olası değer (hipotez):** Çok eserli üreticilerde kuralların doğru esere ulaştığını gösteren uyarı, güven kazandıran bir özellik olabilir.
+- **Başka kullanıcıya genelleştirme farkı:** Seri/eser ağacı her kullanıcıda farklı; öneri eşleşmesi ad tabanlı ve Türkçe katlamaya dayanıyor.
+- **Henüz bilinmeyenler:** Gerçek veride yanlış öneri oranı.
+- **Ticari kod durumu:** YAPILMADI
+- **Gelecek analiz kararı:** Arşivle; geliştirme izni sayılmaz.
+
 ## GEL-025 · 0.85-test.1 (sürüm kodu 88) Yaşayan Otomasyon: Tasarı Aktif Radarı, 10 Odada 1/3/5 Saatlik Araştırma, Konuşarak Yönetim, Tek Tık Uzmanlaşma ve Meczup Çok Odalı Yayın Hattı
 
 - **Kişisel Atölye’de gerçek değişiklik:** Kalıcı OAuth2 PKCE + çoklu sosyal hesap/oda eşlemesi (`social_accounts.py`), K4 3-katmanlı otonomi ve `model_usage.reserve()` içinde gerçek aylık/eser bütçe üst sınırı zorlaması (`autonomy_policy.py`, `model_usage.py`), `allow_full_text_ai` gizlilik kalkanı, 0-token kademeli model yönlendirme + `%99` dönem sıfırlaması + bağımsız JSON denetçi + sınırlı Danışman (`orchestra_ops.py`), `Atölye` karşısında canlı üst durum çubuğu (`oda · ajan · iş · onay`), 2026–2027 Diyanet dinî/resmî/kültürel/toplumsal takvim, **Tasarı Aktif Radarı (varsayılan 20 dk) → Meczup gürültü filtresi & çoklu oda yönlendirme (`route_topic_to_specialists`) → ilgili odaların anlık derin araştırması (`deep_research_for_room`)**, **10 odada seçilebilir `1/3/5 saat` periyodu + aç/kapa + çoklu oda anlık tarama**, **Meczup/Oda/Ajan sohbetinden konuşarak araştırma yönetimi (`handle_research_chat_command`)**, **ücretsiz model önceliği (`local_openai`/Ollama → `%99` frenli Gemini `Flash-Lite`)**, **tek tık beceri aktivasyonu + onaylı beceri ve araştırma uzmanlığının tüm yeni eserlere taşınması (`active_room_skills`, `list_room_lessons`)**, **görev anı `$0` canlı web araştırması (`live_task_research_brief`)**, **Radar İz Defteri (`character_radar_log`)**, 4 adımlı `Uzman Oda → Meczup → Tasarı & Kurgu → Sosyal Medya` yayın hattı (`pipeline_trace`), bağımsız çalışma/proje fikir önerileri (`✅ Onayla ve Odada Başlat`), yarışma/fırsat yakalama, onaylı özel uzman aktivasyonu, AI paylaşım revizyonu, onaylı yorum gönderimi, YouTube çoklu hesap + `.webm`, K11 global TTS dublaj, K14 uzak telefon yönetimi ve tüm kullanıcıya açık ekranlarda sıfır dış esin adı kodlandı ve test edildi.

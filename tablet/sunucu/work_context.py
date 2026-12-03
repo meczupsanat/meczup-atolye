@@ -106,6 +106,11 @@ def memories(db, query, *, work='', room='', agent='', shared=False, limit=18):
     if not shared:
         permitted = {r['id'] for r in studio.active_memory(db, work, room, agent)}
         records = [r for r in records if r['id'] in permitted]
+    # S23: a legacy "Karar" note moved into a scoped decision is carried by that
+    # decision (and its scope) from now on; prompts never see it twice.
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='memory_legacy_reviews'").fetchone():
+        moved = {r[0] for r in db.execute("SELECT memory FROM memory_legacy_reviews WHERE state='moved'")}
+        records = [r for r in records if r['id'] not in moved]
     aliases=[]
     if work and db.execute("SELECT 1 FROM sqlite_master WHERE name='episode_plan_versions'").fetchone():
         import episode_package
