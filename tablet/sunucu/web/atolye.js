@@ -368,7 +368,7 @@ async function refresh() {
       if (typeof updatePhoneTeamStatus === 'function') updatePhoneTeamStatus(data.team_deliveries || []);
       const running = data.tasks.filter(task => ['Kuyrukta', 'Çalışıyor'].includes(task.state)).length;
       const approvals = data.tasks.filter(task => task.state === 'Onay bekliyor').length;
-      const unifiedPending = (data.pendingMeczupApprovals ?? 0) + (data.pendingCharacterPosts ?? 0) + (data.pendingComments ?? 0) + (data.pendingResearchPitches ?? 0) + (data.pendingSpecialistSuggestions ?? 0) + (data.pendingSkillGrowth ?? 0);
+      const unifiedPending = (data.pendingMeczupApprovals ?? 0) + (data.pendingCharacterPosts ?? 0) + (data.pendingComments ?? 0) + (data.pendingResearchPitches ?? 0) + (data.pendingSpecialistSuggestions ?? 0) + (data.pendingSkillGrowth ?? 0) + (data.pendingTrustSuggestions ?? 0);
       byId('phone-today-summary').textContent =
         [running + ' yürüyen görev', (approvals + unifiedPending) + ' onay', (data.team_deliveries || []).length + ' ekip teslimi',
           (data.pendingPublications ?? 0) + ' yayın onayı'].join(' · ');
@@ -425,7 +425,8 @@ async function refresh() {
           Number(data.pendingPublications || 0) +
           Number(data.pendingResearchPitches || 0) +
           Number(data.pendingSpecialistSuggestions || 0) +
-          Number(data.pendingSkillGrowth || 0);
+          Number(data.pendingSkillGrowth || 0) +
+          Number(data.pendingTrustSuggestions || 0);
         const totalApprovals = pendingMeczup + pendingToday + approvalTasks;
         const aiTag = data.gemini ? 'Gemini Pro' : 'Yerel Kip';
         const parts = [

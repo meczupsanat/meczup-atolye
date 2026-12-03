@@ -51,6 +51,7 @@ import learning_loop
 import memory_layers
 import memory_seed
 import memory_unify
+import trust_system
 import model_gateway
 import workflow_operations
 import agent_evaluation
@@ -198,8 +199,8 @@ STUDIO_POST.update(('/api/orkestra-islem','/api/trend-radar-islem','/api/ogrenme
 STUDIO_POST.update(('/api/dokum-onizle','/api/dokum-calistir','/api/dokum-kurtar','/api/saglayici-kontrol'))
 STUDIO_GET.update(('/api/hiyerarsi','/api/atolye-klasorler'))
 STUDIO_POST.update(('/api/hiyerarsi-islem','/api/cinecode-webm'))
-STUDIO_GET.update(('/api/hafiza-katmanlari','/api/sosyal-hesaplar','/api/otonomi-kurallari','/api/karakter-akisi','/api/yorum-otomasyon','/api/dublaj','/api/telefon-uzak'))
-STUDIO_POST.update(('/api/hafiza-katmanlari','/api/sosyal-hesaplar','/api/otonomi-kurallari','/api/karakter-akisi','/api/yorum-otomasyon','/api/dublaj','/api/telefon-uzak'))
+STUDIO_GET.update(('/api/guven','/api/oda-karnesi','/api/hafiza-katmanlari','/api/sosyal-hesaplar','/api/otonomi-kurallari','/api/karakter-akisi','/api/yorum-otomasyon','/api/dublaj','/api/telefon-uzak'))
+STUDIO_POST.update(('/api/guven','/api/hafiza-katmanlari','/api/sosyal-hesaplar','/api/otonomi-kurallari','/api/karakter-akisi','/api/yorum-otomasyon','/api/dublaj','/api/telefon-uzak'))
 PHONE_TEAM_READ = {'/api/telefon-teslimler','/api/telefon-teslim','/api/telefon-teslim-dosya'}
 PHONE_TEAM_POST = {'/api/telefon-teslim-karar'}
 PHONE_UNIFIED_READ = {'/api/telefon-ozet'}
@@ -387,6 +388,8 @@ def initialize():
         community_sync.initialize(db)
         dubbing_studio.initialize(db)
         memory_unify.auto_run(db)  # S23/S24: legacy decision notes + unambiguous series links
+        trust_system.initialize(db)
+        trust_system.backfill(db)  # S18: past decisions land in the scorecard once
         if not PHONE_REMOTE_URL:
             saved_remote = _get_pref(db, 'phone_remote_url', '')
             if saved_remote:
@@ -1247,13 +1250,20 @@ def today_queue(db, work='', gemini=False):
             UNION ALL
             SELECT 'character_post', id, '', title,
                    CASE WHEN sensitivity!='normal' THEN 'Hassas onay bekliyor' ELSE 'Onay bekliyor' END,
-                   platform || ' · ' || agent, NULLIF(scheduled_for, ''), created, 'approval'
+                   platform || ' · ' || agent || CASE WHEN owner_reason!='' THEN ' · ' || owner_reason ELSE '' END,
+                   NULLIF(scheduled_for, ''), created, 'approval'
             FROM character_posts WHERE state='pending_approval'
             UNION ALL
             SELECT 'comment', id, '',
                    COALESCE(NULLIF(author, ''), 'İzleyici') || ': ' || substr(body, 1, 70),
-                   'Yanıt onayı bekliyor', platform || ' · ' || category, NULL, created, 'approval'
+                   'Yanıt onayı bekliyor',
+                   platform || ' · ' || category || CASE WHEN owner_reason!='' THEN ' · ' || owner_reason ELSE '' END,
+                   NULL, created, 'approval'
             FROM live_comments WHERE state='pending_approval'
+            UNION ALL
+            SELECT 'trust_suggestion', unit, '', label || ' · güvenmek ister misin?', 'Güven önerisi',
+                   clean_streak || ' taslak düzeltmeden onaylandı', NULL, updated, 'approval'
+            FROM trust_units WHERE state='suggested'
             UNION ALL
             SELECT 'specialist_suggestion', id, '',
                    'Yeni uzman önerisi: ' || suggested_agent,
@@ -1392,6 +1402,11 @@ class Handler(BaseHTTPRequestHandler):
                 }
             if path=='/api/hafiza-katmanlari':
                 return memory_layers.overview(db)
+            if path=='/api/guven':
+                unit=studio.field(query,'unit',80,False)
+                return trust_system.suggestion(db,unit) if unit else trust_system.overview(db)
+            if path=='/api/oda-karnesi':
+                return trust_system.scorecard(db,days=query.get('days',30))
             if path=='/api/otonomi-kurallari':
                 work=studio.field(query,'work',32,False)
                 return {
@@ -1422,6 +1437,7 @@ class Handler(BaseHTTPRequestHandler):
                 pending_pitches=source_research.list_all_pending_pitches(db,limit=25)
                 pending_skills=learning_loop.list_all_pending_candidates(db,limit=20)
                 comments_list=community_sync.listing(db,state='pending_approval').get('comments',[])
+                trust_suggestions=trust_system.overview(db)['suggestions']
                 pubs=studio.rows(db.execute(
                     "SELECT id,work,mode,account,title,body,due,status FROM publication WHERE status='Onay bekliyor' ORDER BY due LIMIT 30"
                 ))
@@ -1435,6 +1451,7 @@ class Handler(BaseHTTPRequestHandler):
                     'research_pitches':pending_pitches,
                     'skill_growth_candidates':pending_skills,
                     'comments':comments_list,
+                    'trust_suggestions':trust_suggestions,
                     'publications':pubs,
                     'works':works_list,
                     'rooms':list(studio.ROOMS.keys()),
@@ -1915,6 +1932,18 @@ class Handler(BaseHTTPRequestHandler):
                         provider=studio.field(data,'provider',32,False),
                         account_id=studio.field(data,'account_id',120,False))
             raise ValueError('Geçerli bir sosyal hesap işlemi seç.')
+        if path=='/api/guven':
+            action=studio.field(data,'action',32)
+            with database() as db:
+                if action=='grant':return trust_system.grant(db,data)
+                if action=='decline':return trust_system.decline(db,data)
+                if action=='revoke':return trust_system.revoke_action(db,data)
+                if action=='threshold':
+                    trust_system.set_threshold(db,data.get('value'))
+                    return trust_system.overview(db)
+                if action=='pattern_add':return trust_system.add_pattern(db,data)
+                if action=='pattern_remove':return trust_system.remove_pattern(db,data)
+            raise ValueError('Geçerli bir güven işlemi seç.')
         if path=='/api/hafiza-katmanlari':
             action=studio.field(data,'action',32)
             with database() as db:
@@ -2106,6 +2135,13 @@ class Handler(BaseHTTPRequestHandler):
                     cand=db.execute('SELECT work FROM skill_growth_candidates WHERE id=?',(studio.field(data,'id',32),)).fetchone()
                     if not cand:raise ValueError('Beceri önerisi bulunamadı.')
                     return learning_loop.decide_skill_growth(db,{'work':cand['work'],'id':data.get('id'),'decision':dec_val,'confirmed':True})
+                if kind=='trust_suggestion':
+                    dec_val=studio.field(data,'decision',24)
+                    unit={'unit':studio.field(data,'id',80)}
+                    if dec_val in ('approve','grant'):return trust_system.grant(db,{**unit,'scope':'platform'})
+                    if dec_val=='grant_all':return trust_system.grant(db,{**unit,'scope':'all'})
+                    if dec_val in ('reject','decline','defer'):return trust_system.decline(db,unit)
+                    raise ValueError('Güven önerisi için karar seç.')
             raise ValueError('Geçerli bir telefon onay türü seç.')
         if path=='/api/telefon-talimat':
             goal=studio.field(data,'goal',4000,False) or studio.field(data,'instruction',4000)
@@ -3222,6 +3258,10 @@ class Handler(BaseHTTPRequestHandler):
                 db.execute("SELECT COUNT(*) FROM skill_growth_candidates WHERE state='pending'").fetchone()[0]
                 if db.execute("SELECT 1 FROM sqlite_master WHERE name='skill_growth_candidates'").fetchone() else 0
             )
+            pending_trust = (
+                db.execute("SELECT COUNT(*) FROM trust_units WHERE state='suggested'").fetchone()[0]
+                if db.execute("SELECT 1 FROM sqlite_master WHERE name='trust_units'").fetchone() else 0
+            )
             connected_social = (
                 db.execute("SELECT COUNT(*) FROM social_accounts WHERE connected=1").fetchone()[0]
                 if db.execute("SELECT 1 FROM sqlite_master WHERE name='social_accounts'").fetchone() else 0
@@ -3252,6 +3292,7 @@ class Handler(BaseHTTPRequestHandler):
                          'pendingResearchPitches': pending_pitches,
                          'pendingSpecialistSuggestions': pending_spec_suggestions,
                          'pendingSkillGrowth': pending_skill_growth,
+                         'pendingTrustSuggestions': pending_trust,
                          'connectedSocialCount': connected_social})
 
     def do_POST(self):

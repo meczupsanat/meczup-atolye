@@ -1889,6 +1889,7 @@ async function openTodayItem(item) {
   if (item.kind === 'specialist_suggestion' && typeof openTodaySpecialistSuggestion === 'function') return openTodaySpecialistSuggestion(item.id);
   if (item.kind === 'research_pitch' && typeof openTodayResearchPitch === 'function') return openTodayResearchPitch(item.id);
   if (item.kind === 'skill_growth' && typeof openTodaySkillGrowth === 'function') return openTodaySkillGrowth(item.id);
+  if (item.kind === 'trust_suggestion' && typeof openTodayTrustSuggestion === 'function') return openTodayTrustSuggestion(item.id);
   if (item.kind === 'hierarchy' && typeof showPersonalStudio === 'function') return showPersonalStudio(item.work || '');
   if (item.kind === 'agent') {
     const task = await api(queryPath('/api/ajan-gorevi', {id:item.id}));
@@ -1947,7 +1948,7 @@ function renderToday(data) {
         team:'Ekip', agent:'Ajan', publication:'Yayın', production:'Üretim',
         hierarchy:'Meczup Paketi', character_post:'Otomatik Paylaşım',
         comment:'Yorum Yanıtı', specialist_suggestion:'Uzman Önerisi',
-        research_pitch:'Bağımsız Araştırma Önerisi', skill_growth:'Beceri Gelişimi'
+        research_pitch:'Bağımsız Araştırma Önerisi', skill_growth:'Beceri Gelişimi', trust_suggestion:'Güven Önerisi'
       }[item.kind] || item.kind;
       const detail = item.kind === 'team' ? roomNames[item.detail] || item.detail : item.detail;
       const due = item.due && (item.kind === 'team'

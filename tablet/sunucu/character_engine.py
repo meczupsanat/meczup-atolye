@@ -26,6 +26,7 @@ from xml.sax.saxutils import escape as xml_escape
 import autonomy_policy
 import social_accounts
 import workspace_tools as studio
+import trust_system
 
 # Built-in recurring national/cultural/social days (MM-DD) + verified 2026–2027 Diyanet religious days (YYYY-MM-DD)
 SPECIAL_DAYS = (
@@ -273,6 +274,7 @@ def initialize(db):
         "VALUES(1,1,?,?, '', '', '', 0, 0, ?)",
         (DEFAULT_TASARI_RADAR_INTERVAL_MIN, DEFAULT_TASARI_RADAR_QUERIES, now_iso),
     )
+    trust_system.initialize(db)  # S1: trust_unit / owner_reason / auto_by_trust columns
 
 
 def _kw_match(text, kw):
@@ -691,6 +693,14 @@ def generate_post(db, data, *, model_call=None, root=None):
     explicit_body = (data.get('body') or '').strip()[:3800]
 
     route_info = route_topic_to_specialist(topic, db=db)
+    # S1: güven birimi = içerik türü × platform; S2 için özel günün türü (anma/afet) da denetlenir.
+    content_type = trust_system.post_content_type(source_kind)
+    special_category = ''
+    if evidence.startswith('special_day:'):
+        day_row = db.execute('SELECT category, sensitivity FROM character_special_days WHERE id=?',
+                             (evidence.split(':')[1],)).fetchone()
+        if day_row:
+            special_category = day_row['category']
     suggestion = _track_uncovered_domain(db, route_info, topic)
     created_posts = []
     now_iso = studio.stamp()
@@ -723,7 +733,10 @@ def generate_post(db, data, *, model_call=None, root=None):
         pol_decision = autonomy_policy.classify_action(
             db, 'routine_social_post', work=work, text=f'{topic}\n{body}',
             sensitivity=studio.field(data, 'sensitivity', 20, False),
+            platform=platform, content_type=content_type, room=route_info['room'],
+            agent=route_info['agent'], category=special_category,
         )
+        trust_info = pol_decision.get('trust') or {}
         provider = social_accounts.PROVIDER_BY_PLATFORM.get(platform, '')
         acc = (
             social_accounts.resolve_account_for_room(db, provider, route_info['room'])
@@ -741,6 +754,8 @@ def generate_post(db, data, *, model_call=None, root=None):
                 media_kind = media_info['kind']
 
         state = 'meczup_approved' if pol_decision['decision'] == 'meczup_approved' else 'pending_approval'
+        by_trust = state == 'meczup_approved' and bool(trust_info.get('trusted'))
+        owner_reason = '' if state == 'meczup_approved' else pol_decision.get('reason', '')
         pid = studio.identifier()
         pub_id = ''
         if state == 'meczup_approved':
@@ -755,8 +770,8 @@ def generate_post(db, data, *, model_call=None, root=None):
                  id, platform, account_id, room, agent, used_core_triad, source_kind, format,
                  topic, title, body, poll_options, sensitivity, approval_tier, state,
                  scheduled_for, publication_id, source_evidence, revision_note, created, updated,
-                 work, media_asset_id, media_kind, pipeline_trace
-               ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
+                 work, media_asset_id, media_kind, pipeline_trace, trust_unit, owner_reason, auto_by_trust
+               ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
             (
                 pid, platform, acc_id, route_info['room'], route_info['agent'],
                 1 if route_info['used_core_triad'] else 0, source_kind, fmt,
@@ -767,8 +782,13 @@ def generate_post(db, data, *, model_call=None, root=None):
                 evidence or route_info['note'], '', now_iso, now_iso,
                 work or '', media_asset_id, media_kind,
                 json.dumps(trace_list, ensure_ascii=False),
+                trust_info.get('unit', ''), owner_reason, 1 if by_trust else 0,
             ),
         )
+        if state == 'meczup_approved':
+            trust_system.record(db, domain='content', subject_kind='character_post', subject_id=pid,
+                                outcome='auto', unit=trust_info.get('unit', ''), room=route_info['room'],
+                                agent=route_info['agent'], note=pol_decision.get('reason', ''))
         autonomy_policy.log_decision(
             db, 'character_post', pol_decision['tier'], pol_decision['decision'],
             work=work, detail=f'{platform}/{fmt}: {topic[:120]}',
@@ -835,8 +855,23 @@ def decide_post(db, data, *, model_call=None, root=None):
     now_iso = studio.stamp()
     row_d = dict(row)
 
+    def _ledger(outcome):
+        trust_system.record(
+            db, domain='content', subject_kind='character_post', subject_id=pid, outcome=outcome,
+            unit=row_d.get('trust_unit', ''), room=row_d['room'], agent=row_d['agent'],
+            minutes=trust_system.minutes_between(row_d['created']), note=note,
+            eligible=trust_system.counts_for_trust(row_d.get('owner_reason', '')))
+
+    if decision == 'undo':
+        return undo_post(db, pid)
+
+    if row_d['state'] != 'pending_approval' and decision in ('approve', 'revise', 'reject'):
+        raise ValueError('Bu paylaşım zaten karara bağlandı; otomatik gittiyse önce geri al.')
+
     if decision == 'approve':
         final_body = edited_body or row_d['body']
+        edited = bool(edited_body) and edited_body.strip() != row_d['body'].strip()
+        _ledger('edited' if edited else ('fixed' if row_d.get('revision_note') else 'clean'))
         pub_id = row_d['publication_id'] or _schedule_publication(
             db, row_d['platform'], row_d['account_id'], row_d['title'], final_body,
             scheduled_for or row_d['scheduled_for'],
@@ -883,14 +918,55 @@ def decide_post(db, data, *, model_call=None, root=None):
             "UPDATE character_posts SET body=?,revision_note=?,media_asset_id=?,media_kind=?,state='pending_approval',updated=? WHERE id=?",
             (revised, note, new_media_id, new_media_kind, now_iso, pid),
         )
+        _ledger('revised')
         return dict(db.execute('SELECT * FROM character_posts WHERE id=?', (pid,)).fetchone())
 
     if decision == 'reject':
         db.execute("UPDATE character_posts SET state='rejected',revision_note=?,updated=? WHERE id=?",
                    (note, now_iso, pid))
+        _ledger('rejected')
         return dict(db.execute('SELECT * FROM character_posts WHERE id=?', (pid,)).fetchone())
 
-    raise ValueError('Geçerli karar seç (approve, revise, reject).')
+    raise ValueError('Geçerli karar seç (approve, revise, reject, undo).')
+
+
+def undo_post(db, pid):
+    """S1: Meczup'un onayıyla (güven ya da K4 kuralı) giden paylaşımı tek dokunuşla geri alır.
+    Yayın henüz çıkmadıysa takvimden düşer; paylaşım onay kutusuna döner ve bu türde onay sana
+    geri gelir (olumsuz tepki)."""
+    row = db.execute('SELECT * FROM character_posts WHERE id=?', (pid,)).fetchone()
+    if not row:
+        raise ValueError('Günlük paylaşım taslağı bulunamadı.')
+    row_d = dict(row)
+    if row_d['state'] != 'meczup_approved':
+        raise ValueError('Yalnız Meczup onayıyla giden paylaşım geri alınabilir.')
+    published = False
+    if row_d['publication_id']:
+        cancelled = studio.publication_action(db, {'id': row_d['publication_id'], 'action': 'cancel'})
+        if not cancelled:
+            pub = db.execute('SELECT status FROM publication WHERE id=?', (row_d['publication_id'],)).fetchone()
+            published = bool(pub and pub['status'] != 'İptal edildi')
+    now_iso = studio.stamp()
+    reason = 'Sahip, Meczup onayıyla giden paylaşımı geri aldı.'
+    db.execute(
+        "UPDATE character_posts SET state='pending_approval',approval_tier='owner',publication_id=?,"
+        "owner_reason=?,auto_by_trust=0,updated=? WHERE id=?",
+        (row_d['publication_id'] if published else '', 'Geri alındı: bu türde onay yeniden sende.', now_iso, pid))
+    trust_system.record(db, domain='content', subject_kind='character_post', subject_id=pid, outcome='undone',
+                        unit=row_d.get('trust_unit', ''), room=row_d['room'], agent=row_d['agent'], note=reason)
+    revoked = None
+    if row_d.get('trust_unit'):
+        revoked = trust_system.negative_signal(db, row_d['trust_unit'], reason=reason,
+                                               subject_kind='character_post', subject_id=pid)
+    result = dict(db.execute('SELECT * FROM character_posts WHERE id=?', (pid,)).fetchone())
+    result['undo'] = {
+        'published': published,
+        'trust_revoked': revoked['label'] if revoked else '',
+        'message': ('Paylaşım platformda yayımlanmış; oradan ayrıca kaldırman gerekir. ' if published else
+                    'Paylaşım takvimden düştü ve onay kutuna döndü. ') +
+                   (f"“{revoked['label']}” için onay yeniden sende." if revoked else ''),
+    }
+    return result
 
 
 def upcoming_special_days(db, *, days_ahead=14, now=None):

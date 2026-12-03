@@ -304,3 +304,9 @@ Mevcut kişisel oda/iş/teslim çalıştırıcısına kaynak ve sözlük kimlikl
 - **Henüz bilinmeyenler:** Müşteri segmenti, fiyatlama, platform API onay maliyetleri ve bulut barındırma ekonomisi henüz analiz edilmedi.
 - **Ticari kod durumu:** YAPILMADI (`K15` ve `ADR-017` uyarınca sıfır ticari kod; kişisel Atölye eksiksiz olana kadar yalnız proje notu olarak tutulur).
 - **Gelecek analiz kararı:** Arşivle ve kişisel 0.85-test.1 kabulünden sonra değerlendir; geliştirme izni sayılmaz.
+
+### 2026-12-03 — Son hal S1 + S2 + S18: güven sistemi, her zaman onay listesi, oda karnesi
+- **Kişisel Atölye’de gerçek değişiklik:** Onay yükünü azaltan güven birimi (içerik türü × platform; düzeltmesiz onay dizisinden öneri, tek dokunuşla geri alma, olumsuz tepkide kendiliğinden geri çekme), kullanıcının onayladığı 10 sınıflık "her zaman onay" denetimi (yerel, 0 token) ve oda/ajan karnesini besleyen tek ölçüm defteri (`trust_system.py`) kodlandı.
+- **Ticari ürün için olası değer (hipotez):** "Kendi kendine güven kazanan otomasyon" ve şeffaf karne, çok kullanıcılı üründe onboarding'in yerine geçebilecek ölçülebilir bir güven modeli olabilir.
+- **Başka kullanıcıya genelleştirme farkı:** S2 sezgileri Türkçe ve bu kanalın içerik türlerine göre; dil, sektör ve hukuk bölgesine göre ayrı kural setleri gerekir.
+- **Ticari kod durumu:** YAPILMADI (`K15`, `ADR-017`).

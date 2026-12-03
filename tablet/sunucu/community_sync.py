@@ -1,14 +1,18 @@
-"""GEL-025 (K9 + K4 + K10): Live Platform Comment Sync & Rule-Based Meczup Replies.
+"""GEL-025 (K9 + K4 + K10) + S1/5a: Live Platform Comment Sync & Rule-Based Meczup Replies.
 
 Pulls real audience comments from connected YouTube, X, and Instagram accounts
-(multi-account aware via `social_accounts`), classifies each comment:
-- `routine`: greetings, thanks, warm compliments -> drafted in Meczup's voice;
-  if K4 `auto_reply_routine_comments` is enabled, approved & sent by Meczup!
-- `question`: audience questions -> drafted and queued for owner approval.
-- `sensitive`: political, criticism, copyright, business/collab inquiries ->
-  NEVER auto-sent; always queued for owner approval (on tablet or phone).
+(multi-account aware via `social_accounts`) and classifies each comment
+(kullanıcı kararı, 3 Aralık — SON_HAL 5a):
+- `routine`: only short comments matching the routine cue list (thanks, praise, emoji,
+  greetings) or the owner's own pattern list -> replied under Meczup + Sosyal Medya
+  koordinatörü audit (no owner approval) unless S2 flags the reply; a negative reaction to
+  such a reply sends that platform back to owner approval (S1 revoke).
+- `question`, `other` (unknown/complex/claims): owner approval, unless the owner has opened
+  trust for that type × platform (S1).
+- `sensitive`, `business`, `negative`: always owner approval.
 """
 import json
+import re
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, build_opener
@@ -16,17 +20,35 @@ from urllib.request import Request, build_opener
 import autonomy_policy
 from oauth_refresh import NoRedirect
 import social_accounts
+import trust_system
 import workspace_tools as studio
 
 ROUTINE_CUES = (
     'harika', 'müthiş', 'muhteşem', 'çok güzel', 'cok guzel', 'eline sağlık',
-    'eline saglik', 'ağzına sağlık', 'agzina saglik', 'teşekkür', 'tesekkur',
+    'eline saglik', 'emeğine sağlık', 'emegine saglik', 'emeğinize sağlık', 'emeginize saglik',
+    'ağzına sağlık', 'agzina saglik', 'teşekkür', 'tesekkur', 'sağ ol', 'sag ol', 'sağol',
     'tebrik', 'bravo', 'sevdim', 'bayıldım', 'selam', 'merhaba', 'başarılar',
-    'basarilar', 'yüreğine sağlık', 'kalemine sağlık', 'efsane', 'güzel olmuş',
-    'beautiful', 'amazing', 'love this', 'great', 'awesome', 'thank you', '👏', '❤️', '🔥',
+    'basarilar', 'yüreğine sağlık', 'kalemine sağlık', 'efsane', 'güzel olmuş', 'mükemmel',
+    'beautiful', 'amazing', 'love this', 'great', 'awesome', 'thank you',
+    '👏', '❤️', '❤', '🔥', '👍', '😍', '🙏', '💯', '🌹',
 )
-
-QUESTION_CUES = ('?', 'ne zaman', 'nasıl', 'nasil', 'nerede', 'hangi', 'neden', 'kim', 'when', 'how', 'where', 'what')
+# Contains a reservation, criticism or claim -> not routine even if it also praises.
+CRITIQUE_CUES = (
+    ' ama ', 'fakat', 'ancak', 'yanlış', 'yanlis', 'hatalı', 'hata ', 'katılmıyorum', 'katilmiyorum',
+    'aslında', 'aslinda', 'gerçekte', 'iddia', 'doğru değil', 'dogru degil', 'kaynak', 'http',
+)
+NEGATIVE_CUES = (
+    'berbat', 'rezalet', 'saçma', 'sacma', 'kötü', 'kotu', 'yalan', 'utan', 'ayıp', 'ayip', 'yazık',
+    'yazik', 'beğenmedim', 'begenmedim', 'iğrenç', 'igrenc', 'yakışmadı', 'yakismadi', 'sil bunu',
+    'unfollow', 'takipten çık', 'takipten cik', 'hakaret', 'küfür', 'kufur', '👎', '😡', '🤮', '💩',
+)
+BUSINESS_CUES = (
+    'sponsor', 'iş birliği', 'is birligi', 'işbirliği', 'isbirligi', 'teklif', 'reklam', 'ajans',
+    'menajer', 'e-posta', 'eposta', 'mail', ' dm', 'dm ', 'iletişim', 'iletisim', 'fiyat', 'ücret',
+    'ucret', 'konser', 'davet', 'collab', 'business',
+)
+QUESTION_RE = re.compile(r'\?|\b(ne zaman|nasil|nerede|hangi|neden|niye|kim|kac|mi|mı|mu|mü|when|how|where|what|why|which)\b')
+ROUTINE_MAX_CHARS = 180
 
 
 def initialize(db):
@@ -52,19 +74,30 @@ def initialize(db):
       );
       CREATE INDEX IF NOT EXISTS live_comments_state ON live_comments(state, updated DESC);
     ''')
+    trust_system.initialize(db)  # S1: trust_unit / owner_reason / auto_by_trust columns
 
 
-def classify_comment(body):
+def classify_comment(body, patterns=()):
+    """SON_HAL 5a: routine only for cue/pattern matches; anything unclassifiable goes to the owner."""
     text = (body or '').strip()
     sens, hits = autonomy_policy.detect_sensitivity(text)
+    low = ' ' + text.lower().replace('i\u0307', 'i') + ' '
+    if any(c in low for c in BUSINESS_CUES):
+        return 'business', sens, hits
     if sens == 'sensitive':
         return 'sensitive', 'sensitive', hits
-    low = text.lower().replace('i\u0307', 'i')
-    if any(q in low for q in QUESTION_CUES):
+    if any(c in low for c in NEGATIVE_CUES):
+        return 'negative', 'normal', []
+    if QUESTION_RE.search(low):
         return 'question', 'normal', []
-    if len(text) <= 180 and any(c in low for c in ROUTINE_CUES):
-        return 'routine', 'normal', []
-    return ('question' if len(text) > 180 else 'routine'), 'normal', []
+    if any(c in low for c in CRITIQUE_CUES):
+        return 'other', 'normal', []
+    if len(text) <= ROUTINE_MAX_CHARS:
+        if any(p and p.lower() in low for p in patterns):
+            return 'routine', 'normal', ['kalıp']
+        if any(c in low for c in ROUTINE_CUES):
+            return 'routine', 'normal', []
+    return 'other', 'normal', []
 
 
 def draft_meczup_reply(platform, author, body, category, *, model_call=None):
@@ -86,7 +119,7 @@ def draft_meczup_reply(platform, author, body, category, *, model_call=None):
     if category == 'routine':
         return f'{who}çok teşekkürler, kulak ve gönül verdiğin için sağ olasın.'
     if category == 'question':
-        return f'{who}güzel sorun için teşekkürler — yakında bununla ilgili ayrıntılı bir paylaşım yapacağız.'
+        return f'{who}güzel soru için teşekkürler.'  # S2: taslak takipçiye söz vermez
     return f'{who}düşünceni paylaştığın için teşekkürler, dikkatle not aldık.'
 
 
@@ -180,7 +213,8 @@ def ingest_comments(db, data_dir, *, platform, account_id, items, model_call=Non
     """Store fetched comments, draft Meczup replies, and apply K4 rule-based auto-reply."""
     provider = social_accounts.PROVIDER_BY_PLATFORM.get(platform, platform.lower())
     now_iso = studio.stamp()
-    added, auto_replied, pending = [], [], []
+    added, auto_replied, pending, revoked = [], [], [], []
+    patterns = trust_system.comment_patterns(db)
 
     for item in items:
         rcid = str(item.get('remote_comment_id') or item.get('id') or '').strip()[:120]
@@ -194,11 +228,22 @@ def ingest_comments(db, data_dir, *, platform, account_id, items, model_call=Non
             continue
         author = str(item.get('author') or '').strip()[:100]
         parent_id = str(item.get('parent_post_id') or '').strip()[:120]
-        cat, sens, _ = classify_comment(body)
+        cat, sens, cue_hits = classify_comment(body, patterns)
+        if cat == 'negative' or (cat == 'sensitive' and any(h in ('hakaret', 'küfür', 'şikayet', 'boykot') for h in cue_hits)):
+            # S1: olumsuz tepki güvenle giden paylaşıma/yanıta geldiyse o birimde onay geri gelir.
+            revoked += trust_system.audience_reaction(db, platform=platform, parent_post_id=parent_id,
+                                                      body=body, comment_id=rcid)
         reply_text = draft_meczup_reply(platform, author, body, cat, model_call=model_call)
-
-        policy_kind = 'routine_comment_reply' if cat == 'routine' else 'sensitive_comment_reply'
-        decision = autonomy_policy.classify_action(db, policy_kind, text=body, sensitivity=sens)
+        content_type = trust_system.comment_content_type(cat)
+        decision = autonomy_policy.classify_action(
+            db, 'routine_comment_reply', text=body, reply_text=reply_text, sensitivity=sens,
+            platform=platform, content_type=content_type, room='social',
+            agent='Sosyal Medya Koordinatörü',
+            category='business' if cat == 'business' else ('negative' if cat == 'negative' else ''))
+        trust_info = decision.get('trust') or {}
+        if cat == 'business' and not any(r['key'] == 'yazisma' for r in trust_info.get('reasons', [])):
+            decision = {**decision, 'tier': 3, 'decision': 'owner_required',
+                        'reason': 'Her zaman onay: ' + trust_system.ALWAYS_LABELS['yazisma'] + ' (iş teklifi)'}
 
         cid = studio.identifier()
         state = 'pending_approval'
@@ -206,8 +251,11 @@ def ingest_comments(db, data_dir, *, platform, account_id, items, model_call=Non
         remote_reply_id = ''
         err = ''
 
-        if decision['decision'] == 'meczup_approved':
-            approved_by = 'Meczup (K4 kuralı)'
+        by_trust = decision['decision'] == 'meczup_approved'
+        owner_reason = '' if by_trust else decision.get('reason', '')
+        if by_trust:
+            approved_by = ('Meczup + Sosyal Medya Koordinatörü (denetim)' if content_type == 'yorum_rutin'
+                           else 'Meczup (güven: ' + trust_info.get('label', '') + ')')
             eff_token = token
             if send_live and not eff_token:
                 try:
@@ -229,16 +277,24 @@ def ingest_comments(db, data_dir, *, platform, account_id, items, model_call=Non
             pending.append(cid)
 
         db.execute(
-            'INSERT INTO live_comments VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+            '''INSERT INTO live_comments(id,platform,account_id,remote_comment_id,parent_post_id,author,body,
+                 category,sensitivity,draft_reply,state,approved_by,remote_reply_id,error,created,updated,
+                 trust_unit,owner_reason,auto_by_trust) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
             (cid, platform, account_id, rcid, parent_id, author, body, cat, sens,
-             reply_text, state, approved_by, remote_reply_id, err, now_iso, now_iso),
+             reply_text, state, approved_by, remote_reply_id, err, now_iso, now_iso,
+             trust_info.get('unit', ''), owner_reason, 1 if by_trust else 0),
         )
+        audit = ' · denetim: her zaman onay listesi temiz, hassasiyet normal' if by_trust else ''
         autonomy_policy.log_decision(
             db, 'comment_reply', decision['tier'], decision['decision'],
-            detail=f'{platform}/{cat}: {body[:120]}',
+            detail=f'{platform}/{cat}: {body[:120]}{audit}',
         )
+        if by_trust:
+            trust_system.record(db, domain='comment', subject_kind='comment', subject_id=cid, outcome='auto',
+                                unit=trust_info.get('unit', ''), room='social', agent='Sosyal Medya Koordinatörü',
+                                note=decision.get('reason', ''))
         added.append(dict(db.execute('SELECT * FROM live_comments WHERE id=?', (cid,)).fetchone()))
-    return {'added': added, 'auto_replied': auto_replied, 'pending_approval': pending}
+    return {'added': added, 'auto_replied': auto_replied, 'pending_approval': pending, 'trust_revoked': revoked}
 
 
 def decide_comment(db, data_dir, data, *, send_live=False, http_call=None):
@@ -250,13 +306,28 @@ def decide_comment(db, data_dir, data, *, send_live=False, http_call=None):
     if not row:
         raise ValueError('Yorum kaydı bulunamadı.')
     now_iso = studio.stamp()
+    row_d = dict(row)
+
+    def _ledger(outcome):
+        trust_system.record(
+            db, domain='comment', subject_kind='comment', subject_id=cid, outcome=outcome,
+            unit=row_d.get('trust_unit', ''), room='social', agent='Sosyal Medya Koordinatörü',
+            minutes=trust_system.minutes_between(row_d['created']),
+            eligible=trust_system.counts_for_trust(row_d.get('owner_reason', '')))
+
+    if decision == 'undo':
+        return undo_comment(db, cid)
+    if decision in ('dismiss', 'approve') and row['state'] != 'pending_approval':
+        raise ValueError('Bu yorum zaten karara bağlandı.')
     if decision == 'dismiss':
         db.execute("UPDATE live_comments SET state='dismissed',updated=? WHERE id=?", (now_iso, cid))
+        _ledger('rejected')
         return dict(db.execute('SELECT * FROM live_comments WHERE id=?', (cid,)).fetchone())
     if decision == 'approve':
         final_reply = reply_text or row['draft_reply']
         if not final_reply.strip():
             raise ValueError('Yanıt metni boş olamaz.')
+        _ledger('edited' if final_reply.strip() != (row['draft_reply'] or '').strip() else 'clean')
         state = 'approved'
         remote_id = ''
         err = ''
@@ -274,7 +345,40 @@ def decide_comment(db, data_dir, data, *, send_live=False, http_call=None):
             (final_reply, state, remote_id, err, now_iso, cid),
         )
         return dict(db.execute('SELECT * FROM live_comments WHERE id=?', (cid,)).fetchone())
-    raise ValueError('Geçerli karar seç (approve, dismiss).')
+    raise ValueError('Geçerli karar seç (approve, dismiss, undo).')
+
+
+def undo_comment(db, cid):
+    """S1: Meczup onayıyla giden yanıtı geri alır. Henüz gönderilmediyse onay kutusuna döner;
+    gönderildiyse platformdan silmek sahibe kalır. Her durumda bu türde onay sahibe geri gelir."""
+    row = db.execute('SELECT * FROM live_comments WHERE id=?', (cid,)).fetchone()
+    if not row:
+        raise ValueError('Yorum kaydı bulunamadı.')
+    row_d = dict(row)
+    auto = row_d['state'] == 'meczup_approved' or (row_d['state'] in ('replied', 'reply_error')
+                                                   and row_d['approved_by'] not in ('Sen', ''))
+    if not auto:
+        raise ValueError('Yalnız Meczup onayıyla giden yanıt geri alınabilir.')
+    sent = bool(row_d['remote_reply_id'])
+    reason = 'Sahip, Meczup onayıyla giden yorum yanıtını geri aldı.'
+    if not sent:
+        db.execute("UPDATE live_comments SET state='pending_approval',approved_by='',owner_reason=?,auto_by_trust=0,"
+                   "updated=? WHERE id=?", ('Geri alındı: bu türde onay yeniden sende.', studio.stamp(), cid))
+    else:
+        db.execute("UPDATE live_comments SET auto_by_trust=0,updated=? WHERE id=?", (studio.stamp(), cid))
+    trust_system.record(db, domain='comment', subject_kind='comment', subject_id=cid, outcome='undone',
+                        unit=row_d.get('trust_unit', ''), room='social', agent='Sosyal Medya Koordinatörü', note=reason)
+    revoked = trust_system.negative_signal(db, row_d['trust_unit'], reason=reason, subject_kind='comment',
+                                           subject_id=cid) if row_d.get('trust_unit') else None
+    result = dict(db.execute('SELECT * FROM live_comments WHERE id=?', (cid,)).fetchone())
+    result['undo'] = {
+        'sent': sent,
+        'trust_revoked': revoked['label'] if revoked else '',
+        'message': ('Yanıt gönderilmişti; platformdan ayrıca silmen gerekir. ' if sent else
+                    'Yanıt gönderilmeden durduruldu ve onay kutuna döndü. ') +
+                   (f"“{revoked['label']}” için onay yeniden sende." if revoked else ''),
+    }
+    return result
 
 
 def sync_cycle(database, data_dir, *, model_call=None, http_call=None, send_live=True):

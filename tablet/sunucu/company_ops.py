@@ -382,6 +382,9 @@ def delivery_action(db, data, root):
     if new_child:
         delivery_lineage.inherit(db,new_child,identity,version,data,root)
     event(db, work, identity, state, event_note)
+    if action in ('approve', 'revise') and db.execute("SELECT 1 FROM sqlite_master WHERE name='outcome_ledger'").fetchone():
+        import trust_system
+        trust_system.record_job(db, job, action, version)  # S18 oda karnesi
     if action == 'approve' and state in ('Onaylandı', 'Devredildi'):
         if not job_chain.history(db, identity):
             # A job from an older database never recorded dispatch receipts.

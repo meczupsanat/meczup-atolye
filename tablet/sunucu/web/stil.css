@@ -2015,3 +2015,18 @@ body.phone #phone-unified-host .studio-actions-row {
 .memory-seed-list label{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;min-height:48px;cursor:pointer}
 .memory-seed-list input[type=checkbox]{width:24px;height:24px;min-width:24px;margin:0;flex:0 0 auto}
 .memory-seed-list p{margin:.1rem 0 0 2.1rem}
+/* S1 + S18: güven birimleri, gerekçe satırı, oda karnesi */
+.trust-units{list-style:none;padding:0;display:grid;gap:.5rem}
+.trust-unit{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .8rem;padding:.5rem .7rem;border-radius:10px;border:1px solid rgba(214,170,98,.18)}
+.trust-unit .studio-actions{margin-left:auto}
+.trust-unit.trust-trusted{border-left:3px solid #6fae7f}
+.trust-unit.trust-suggested{border-left:3px solid #c9a227}
+.trust-reason{border-left:3px solid #c9a227;padding-left:.5rem;color:#e8d9b5}
+.trust-auto-item{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
+.trust-unit button,.trust-auto-item button,.trust-suggestion button,.trust-patterns button{min-height:48px}
+.scorecard-scroll{overflow-x:auto}
+.scorecard-table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+.scorecard-table th,.scorecard-table td{padding:.45rem .6rem;text-align:right;border-bottom:1px solid rgba(255,255,255,.08);white-space:nowrap}
+.scorecard-table th:first-child,.scorecard-table td:first-child{text-align:left}
+.scorecard-table tr.scorecard-room th,.scorecard-table tr.scorecard-room td{font-weight:600;background:rgba(214,170,98,.08)}
+.scorecard-table tr.scorecard-agent td:first-child{padding-left:1.4rem;color:#d8d2c4}

@@ -256,8 +256,9 @@ def work_spend_micros(db, work):
     return int(row[0] or 0) if row else 0
 
 
-def classify_action(db, kind, *, work='', cost_micros=0, text='', sensitivity=''):
-    """Classify any Atelier action according to the K4 3-tier policy."""
+def classify_action(db, kind, *, work='', cost_micros=0, text='', sensitivity='', platform='',
+                    content_type='', reply_text='', room='', agent='', category=''):
+    """Classify any Atelier action according to the K4 3-tier policy (+ S1 trust, S2 always-approval)."""
     pol = get_policy(db)
     det_sens, hits = detect_sensitivity(text)
     eff_sens = sensitivity or det_sens
@@ -286,26 +287,37 @@ def classify_action(db, kind, *, work='', cost_micros=0, text='', sensitivity=''
         return {'tier': 2, 'decision': 'auto', 'sensitivity': eff_sens, 'hits': hits,
                 'reason': 'K4 Katman 2: Onaylı harcama tavanı içinde kendiliğinden ilerler ve Muhasebe’ye yazılır.'}
 
-    # Rule-based Meczup approval for routine daily interactions (K4 Ek B)
-    if kind == 'routine_comment_reply':
-        if eff_sens == 'sensitive' and pol['require_owner_political_sensitive']:
-            return {'tier': 3, 'decision': 'owner_required', 'sensitivity': eff_sens, 'hits': hits,
-                    'reason': 'Hassas/tartışmalı yorum yanıtı sahip onayına ayrıldı.'}
-        if pol['auto_reply_routine_comments']:
-            return {'tier': 2, 'decision': 'meczup_approved', 'sensitivity': eff_sens, 'hits': hits,
-                    'reason': 'K4 Kural Defteri: Sıradan yorum yanıtı Meczup onayıyla ilerler.'}
-        return {'tier': 3, 'decision': 'owner_required', 'sensitivity': eff_sens, 'hits': hits,
-                'reason': 'Otomatik yorum yanıtı kapalı; sahip onayı bekleniyor.'}
-
-    if kind == 'routine_social_post':
-        if eff_sens == 'sensitive' and pol['require_owner_political_sensitive']:
-            return {'tier': 3, 'decision': 'owner_required', 'sensitivity': eff_sens, 'hits': hits,
-                    'reason': 'Siyasi veya hassas içerik yasaklanmaz; son söz için sahip onayına sunulur.'}
-        if pol['auto_publish_routine_posts']:
-            return {'tier': 2, 'decision': 'meczup_approved', 'sensitivity': eff_sens, 'hits': hits,
+    # S1 + S2: public posts and comment replies. S2 always reaches the owner, even under trust;
+    # otherwise a trusted unit (content type x platform) proceeds under Meczup approval.
+    if kind in ('routine_comment_reply', 'routine_social_post'):
+        import trust_system
+        is_comment = kind == 'routine_comment_reply'
+        ctype = content_type or ('yorum_rutin' if is_comment else 'paylasim')
+        ev = trust_system.evaluate(
+            db, content_type=ctype, platform=platform, text=text, reply_text=reply_text, work=work,
+            room=room, agent=agent, category=category, sensitivity=eff_sens, sensitive_hits=hits,
+            require_sensitive=pol['require_owner_political_sensitive'])
+        base = {'sensitivity': eff_sens, 'hits': hits, 'trust': ev}
+        if ev['reasons']:
+            return {'tier': 3, 'decision': 'owner_required', **base,
+                    'reason': trust_system.reason_line(ev['reasons'])}
+        if is_comment and ctype == 'yorum_rutin':
+            if not pol['auto_reply_routine_comments']:
+                return {'tier': 3, 'decision': 'owner_required', **base,
+                        'reason': 'Otomatik yorum yanıtı kapalı; sahip onayı bekleniyor.'}
+            if ev['trusted']:
+                return {'tier': 2, 'decision': 'meczup_approved', **base,
+                        'reason': 'Rutin yorum yanıtı: Meczup + Sosyal Medya koordinatörü denetiminden geçti.'}
+            return {'tier': 3, 'decision': 'owner_required', **base,
+                    'reason': ev['label'] + ': olumsuz tepki sonrası onay sende.'}
+        if ev['trusted']:
+            return {'tier': 2, 'decision': 'meczup_approved', **base,
+                    'reason': 'Güven: ' + ev['label'] + ' · tek dokunuşla geri alınır.'}
+        if not is_comment and pol['auto_publish_routine_posts']:
+            return {'tier': 2, 'decision': 'meczup_approved', **base,
                     'reason': 'K4 Kural Defteri: Rutin günlük paylaşım Meczup onayıyla takvime alınır.'}
-        return {'tier': 3, 'decision': 'owner_required', 'sensitivity': eff_sens, 'hits': hits,
-                'reason': 'Günlük paylaşım sahip onay kutusuna bırakıldı.'}
+        return {'tier': 3, 'decision': 'owner_required', **base,
+                'reason': trust_system.waiting_line(db, ev)}
 
     # Layer 3 — Irreversible / External actions always require owner approval
     return {'tier': 3, 'decision': 'owner_required', 'sensitivity': eff_sens, 'hits': hits,
