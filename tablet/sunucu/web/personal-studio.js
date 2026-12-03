@@ -139,6 +139,9 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null, selec
           }));
         }
         box.append(planRow);
+        // S25-b: odaların seçtiği ajanlar ve canlı durum (hangi oda çalışıyor, hangisi kimi bekliyor).
+        if(ch.agent_line)box.append(element('p',ch.agent_line,'sub agent-line'));
+        if(ch.live?.line&&['running','blocked'].includes(ch.state))box.append(element('p',ch.live.line,'sub chain-live'));
         if(ch.meczup_read)box.append(element('p',ch.meczup_read.line+(ch.meczup_read.text?' — '+ch.meczup_read.text:''),'sub meczup-read is-'+ch.meczup_read.state));
         const orkPlan=(ch.stages||[]).filter(s=>s.orchestra);
         if(orkPlan.length)box.append(element('p','Orkestra (0 token): '+orkPlan.map(s=>(roomNames[s.room]||s.room)+' '+s.orchestra.environment+'×'+s.orchestra.risk+(s.orchestra.reasons?.length?' · '+s.orchestra.reasons[0]:'')).join(' → '),'sub orchestra-plan'));

@@ -71,10 +71,14 @@ finally:fx.doCleanups()
   await plan.waitFor();
   assert.match(await plan.textContent(),/^Seçilen odalar: /);
   const card=page.locator('.chain-package').filter({has:plan});
+  // S25-b: odanın seçtiği ajanlar ve canlı durum (kim çalışıyor, kim kimi bekliyor) kartta.
+  assert.match(await card.locator('.agent-line').textContent(),/^Ajanlar: .*Müzik Atölyesi: Müzisyen → Aranjör/);
+  const live=card.locator('.chain-live');
+  if(await live.count())assert.match(await live.textContent(),/Çalışıyor: |Bekliyor: |Teslim etti: /);
   await card.locator('.room-plan-row').getByRole('button',{name:'Geri al',exact:true}).click();
   await page.locator('.chain-package strong').filter({hasText:'Geri alındı'}).first().waitFor();
   assert.deepEqual(pageErrors,[]);
-  console.log('PASS: eser sorusu tek satır (son/başka/yeni), son eser seçimi, oda seçimi + bekleme satırı, hedef panelinde soru, kartta Geri al, Kaldığımız yer çipi + serbest sohbet');
+  console.log('PASS: eser sorusu tek satır (son/başka/yeni), son eser seçimi, oda seçimi + bekleme satırı, hedef panelinde soru, kartta ajan seçimi + canlı durum + Geri al, Kaldığımız yer çipi + serbest sohbet');
  }finally{
   if(browser)await browser.close();
   fixture.kill('SIGTERM');

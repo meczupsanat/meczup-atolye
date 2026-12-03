@@ -4039,6 +4039,9 @@ def reporting_worker(stop=None):
         stop.wait(60)
 
 
+PERSONAL_WORKERS = 3
+
+
 def personal_worker(stop=None):
     stop=stop if stop is not None else threading.Event()
     identity='personal-'+uuid.uuid4().hex
@@ -4050,7 +4053,7 @@ def personal_worker(stop=None):
                 step=personal_runtime.cycle(database,asset_root(),worker=identity,stop=stop,
                     model_call=lambda model,prompt,work,subject,cap,maximum:ask_gemini(model,prompt,work=work,
                         subject=subject,purpose='Süreli çalışma taslağı',required_cap=cap,maximum_approved=maximum))
-                if not isinstance(step,dict) or step.get('kind')=='idle':
+                if not isinstance(step,dict) or step.get('kind') in ('idle','position_busy','waiting'):
                     break
             except (sqlite3.Error,OSError,ValueError,RuntimeError) as exc:
                 print('Kişisel çalışma döngüsü: '+str(exc)[:400],file=sys.stderr)
@@ -4455,7 +4458,9 @@ def main():
     threading.Thread(target=publication_worker, daemon=True).start()
     threading.Thread(target=research_worker, daemon=True).start()
     threading.Thread(target=reporting_worker, daemon=True).start()
-    threading.Thread(target=personal_worker, daemon=True).start()
+    # S25-b: bağımsız odalar aynı anda çalışsın diye birden çok yürütücü (aşama kirasıyla çakışmaz).
+    for _ in range(PERSONAL_WORKERS):
+        threading.Thread(target=personal_worker, daemon=True).start()
     print(f'Atölye   http://127.0.0.1:{args.port}', flush=True)
     if args.lan:
         print(f'Telefon  {PHONE_LAN_URL}', flush=True)

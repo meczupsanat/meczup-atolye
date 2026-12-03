@@ -69,7 +69,8 @@ def plan(db, request_id, steps):
     return result
 
 
-def link_job(db, request_id, position, job):
+def link_job(db, request_id, position, job, require_previous=True):
+    """``require_previous=False``: S25-b eş zamanlı zincir; bekleme kuralını çağıran denetler."""
     goal = autonomous_goals.get(db, request_id)
     if goal["state"] != "running" or datetime.now(timezone.utc) >= datetime.fromisoformat(goal["deadline"]):
         raise ValueError("Goal must be running within its deadline")
@@ -79,7 +80,7 @@ def link_job(db, request_id, position, job):
         WHERE goal=? AND position=?""", (request_id, position)).fetchone()
     if not step or step[2] != "pending":
         raise ValueError("Step is not pending")
-    if db.execute("""SELECT 1 FROM autonomous_goal_steps
+    if require_previous and db.execute("""SELECT 1 FROM autonomous_goal_steps
         WHERE goal=? AND position<? AND status!='completed' LIMIT 1""",
                   (request_id, position)).fetchone():
         raise ValueError("Previous steps must be completed")

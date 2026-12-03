@@ -64,16 +64,10 @@ def _package_text(db, root, run):
                          JOIN company_jobs j ON j.id=d.job WHERE d.run=? ORDER BY d.position''', (run,)).fetchall()
     share = max(2000, PROMPT_LIMIT // max(1, len(rows)))
     for d in rows:
-        op = db.execute("SELECT result FROM personal_tool_operations WHERE run=? AND position=? AND state='done' "
-                        "ORDER BY ordinal DESC LIMIT 1", (run, d['position'])).fetchone()
-        text = ''
+        import personal_runtime
         try:
-            outs = json.loads(op['result']).get('outputs') or [] if op and op['result'] else []
-            for out in outs:
-                path = root / out['asset'] if root is not None and out.get('asset') else None
-                if path is not None and path.is_file() and str(out.get('name', '')).lower().endswith(('.md', '.txt', '.srt')):
-                    text = path.read_bytes()[:share * 4].decode('utf-8', errors='replace')[:share]
-                    break
+            # S25-b: odanın teslimi (son ajanın düzeltilmiş teslimi); ara taslak ve oda denetimi değil.
+            text = personal_runtime.stage_text(root, personal_runtime.stage_outputs(db, run, d['position']), share)
         except (ValueError, TypeError, KeyError, OSError):
             text = ''
         if used + len(text) > PROMPT_LIMIT:
@@ -136,6 +130,14 @@ def process(database, root, *, model_call=None, model='', room_names=None, limit
             "SELECT run,revision FROM meczup_package_reads WHERE state='pending' ORDER BY created LIMIT ?", (limit,))]
     for item in pending:
         with database() as db:
+            # S25-b: birden çok yürütücü var; okumayı yalnız biri sahiplenir (aynı tur tek Pro çağrısı).
+            from datetime import datetime, timedelta, timezone
+            stale = (datetime.now(timezone.utc) - timedelta(minutes=5)).isoformat()
+            claimed = db.execute("UPDATE meczup_package_reads SET note='okunuyor',updated=? WHERE run=? AND revision=? "
+                                 "AND state='pending' AND (note='' OR updated<=?)",
+                                 (studio.stamp(), item['run'], item['revision'], stale)).rowcount
+            if claimed != 1:
+                continue
             run_row = db.execute('SELECT * FROM personal_runs WHERE id=?', (item['run'],)).fetchone()
             chain_row = db.execute('SELECT * FROM hierarchy_chains WHERE run=?', (item['run'],)).fetchone()
             if not run_row or not chain_row or chain_row['state'] != 'awaiting_owner_approval':
