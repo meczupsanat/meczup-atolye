@@ -29,6 +29,7 @@ import job_chain
 import learning_loop
 import model_gateway
 import model_usage
+import orchestra_lifecycle
 import orchestra_ops
 import project_center
 import room_files
@@ -880,6 +881,9 @@ def launch_chain(database, root, data, *, api_key='', default_gemini_model='', m
             st['model_tier'] = picked['tier']
             st['model_reason'] = picked['reason']
             st['routing_tokens'] = 0
+            # S14: recommend_for_prompt + risk + E×R hücresi her aşamaya kendiliğinden bağlanır.
+            st['orchestra'] = orchestra_lifecycle.stage_plan(
+                db, work=work_id, stage=st, goal_text=goal_text, index=idx, total=len(stages))
 
             prompt = _specialist_prompt(db, work_id, st, goal_text, idx, len(stages), root=root)
             selected_gw = gateway_by_id.get(picked['model']) if picked['provider'] == 'gateway' else None
@@ -979,6 +983,7 @@ def launch_chain(database, root, data, *, api_key='', default_gemini_model='', m
                    (run_id, work_id, goal_rec['id'], route, entry_target, supervisor,
                     chosen_tpl, 'running', 1, '', '', now_ts, now_ts))
 
+        orchestra_lifecycle.record_chain_plan(db, run=run_id, work=work_id, stages=stages)
         if route == 'meczup':
             _log_event(db, run_id, work_id, 'Sen', 'Meczup', 'owner_to_meczup', 'dispatch', goal_text[:500])
             _log_event(db, run_id, work_id, 'Meczup', room_files.ROOM_NAMES[s0['room']], 'meczup_to_room', 'dispatch',
@@ -997,6 +1002,8 @@ def launch_chain(database, root, data, *, api_key='', default_gemini_model='', m
             _log_event(db, run_id, work_id, s0['agent'], 'Meczup', 'agent_to_meczup', 'cc_meczup' if single_direct_room else 'supervision_notice', cc_msg)
         intra_str = ' → '.join(s0.get('intra_agents') or (s0['agent'],))
         _log_event(db, run_id, work_id, room_files.ROOM_NAMES[s0['room']], intra_str, 'room_to_agent', 'intra_dispatch', s0['focus'][:400])
+        _log_event(db, run_id, work_id, 'Meczup', 'Meczup', 'meczup_internal', 'orchestra_plan',
+                   orchestra_lifecycle.plan_line(stages, room_files.ROOM_NAMES)[:900])
 
     if wake_event is not None:
         wake_event.set()
@@ -1035,6 +1042,12 @@ def auto_supervise_stage(db, root, run_row, position, job_row, delivery_version,
 
     review_verdict = 'DUZELT' if has_dna_issues else 'ONAY'
     reviewer_name = 'Meczup Denetçisi' if str(agent).strip().casefold() != 'meczup denetçisi' else 'Bağımsız Sanat Denetçisi'
+    # S14: ortam (ara aşama E1 / sahibe giden son aşama E2) ve risk (plan + gerçek çıktı)
+    # E×R matrisinden geçer; denetçinin kademesi ve tur sınırı bu hücreden gelir.
+    stage_meta = stages[position] if position < len(stages) else {}
+    cell = orchestra_lifecycle.verify(
+        db, work=work_id, job_id=job_row['id'], version=int(delivery_version),
+        plan=stage_meta.get('orchestra'), text=stage_text, final=is_final)
     try:
         orchestra_ops.record_structured_review(db, {
             'work': work_id,
@@ -1042,8 +1055,8 @@ def auto_supervise_stage(db, root, run_row, position, job_row, delivery_version,
             'version': int(delivery_version),
             'producer': agent,
             'reviewer': reviewer_name,
-            'environment': 'E2' if is_final else 'E1',
-            'risk': 'R2' if is_final else 'R1',
+            'environment': cell['environment'],
+            'risk': cell['risk'],
             'karar': review_verdict,
             'engeller': dna_check['warnings'][:5] if has_dna_issues else [],
             'cilalar': [] if has_dna_issues else [f"Kanıt: asset:{report_asset_id[:12]}:v{delivery_version}"],
@@ -1058,9 +1071,12 @@ def auto_supervise_stage(db, root, run_row, position, job_row, delivery_version,
         })
     except ValueError:
         pass
+    _log_event(db, run_id, work_id, reviewer_name, r_label, 'room_to_meczup', 'verification_cell',
+               f"Doğrulama (0 token) {cell['line']} → {review_verdict}")
     if has_dna_issues:
         _log_event(db, run_id, work_id, reviewer_name, r_label, 'room_to_meczup', 'dna_review_blocker',
-                   f"Bağımsız denetim (DUZELT): {' | '.join(dna_check['warnings'][:3])}")
+                   f"Bağımsız denetim (DUZELT): {' | '.join(dna_check['warnings'][:3])}"
+                   + ('' if is_final else ' · Uyarı son onay paketine taşınır.'))
 
     # Real tool bridges: wire Kurgu -> 2.5D scene spec and Music -> Suno MCP brief automatically
     tool_bridge_notes = []
@@ -1157,7 +1173,13 @@ def auto_supervise_stage(db, root, run_row, position, job_row, delivery_version,
         summary_lines.extend(tool_bridge_notes)
     if dna_check['warnings']:
         summary_lines.append("Yaratıcı DNA Uyarıları: " + " · ".join(dna_check['warnings']))
-    final_summary = '\n'.join(summary_lines)
+    chain_row = db.execute('SELECT revision_round FROM hierarchy_chains WHERE run=?', (run_id,)).fetchone()
+    owner_brief = orchestra_lifecycle.final_brief(
+        db, run=run_id, work=work_id, revision=int(chain_row['revision_round']) if chain_row else 1,
+        room_names=room_files.ROOM_NAMES, stage_count=len(all_steps),
+        direct_room=bool(contract.get('meczup_cc')) and contract.get('supervisor') != 'Meczup',
+        publish_hint=any(s.get('room') in ('social', 'marketing') for s in stages))
+    final_summary = owner_brief['text'] + '\n' + '\n'.join(summary_lines)
 
     if is_direct_single:
         _log_event(db, run_id, work_id, r_label, 'Sen', 'room_to_owner', 'awaiting_owner_approval',
@@ -1173,6 +1195,7 @@ def auto_supervise_stage(db, root, run_row, position, job_row, delivery_version,
                (final_summary[:3500], studio.stamp(), run_id))
     db.execute("UPDATE personal_runs SET state='awaiting_review',owner='',lease_until='',heartbeat=? WHERE id=?",
                (studio.stamp(), run_id))
+    orchestra_lifecycle.snapshot_handoff(db, work_id, 'Son onay paketi hazır')
     return {'kind': 'awaiting_owner_approval', 'run': run_id, 'direct_room_return': is_direct_single}
 
 
@@ -1216,6 +1239,8 @@ def escalate_to_meczup(database, root, data, *, api_key='', default_gemini_model
             'model_reason': picked['reason'],
             'routing_tokens': 0,
         }
+        new_stage['orchestra'] = orchestra_lifecycle.stage_plan(
+            db, work=work_id, stage=new_stage, goal_text=reason, index=len(stages), total=len(stages) + 1)
         stages.append(new_stage)
         contract['stages'] = stages
         contract['supervisor'] = 'Meczup'
@@ -1409,6 +1434,7 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
                        (note, studio.stamp(), run_id))
             _log_event(db, run_id, work_id, 'Sen', chain['supervisor'] or 'Meczup', 'owner_to_meczup', 'approved',
                        note or ('Son onay + tek seferde yayın planlaması tamamlandı.' if scheduled_pubs else 'Son onay verildi; tüm oda teslimleri kesinleştirildi.'))
+            orchestra_lifecycle.snapshot_handoff(db, work_id, 'Zincir onaylandı')
             return {'id': run_id, 'run': run_id, 'run_id': run_id, 'state': 'approved',
                     'work': work_id, 'scheduled_publications': scheduled_pubs}
 
@@ -1638,10 +1664,18 @@ def list_chains(db, work='', root=None):
             rec['preview_text'] = preview_text
             deliveries.append(rec)
         item['deliveries'] = deliveries
+        # S14: orkestra planı, son rapor ve (duran işte) durma raporu kartta görünür.
+        blocked = orchestra_lifecycle.latest(db, 'run', row['run'], 'blocked')
+        item['orchestra'] = {
+            'plan': [s.get('orchestra') for s in item['stages'] if s.get('orchestra')],
+            'brief': orchestra_lifecycle.latest(db, 'run', row['run'], 'brief'),
+            'blocked': blocked if item.get('runtime_state') == 'blocked' else None,
+        }
         if item['state'] in ('awaiting_owner', 'approved') or deliveries:
             dna_res = audit_text_against_dna(db, row['work'], row['final_summary'] or '')
             item['owner_package'] = {
                 'meczup_note': row['final_summary'] or 'Tüm oda teslimleri Meczup denetiminden geçti.',
+                'brief': (item['orchestra']['brief'] or {}).get('lines') or [],
                 'dna_audit': dna_res,
                 'deliverables': [
                     {

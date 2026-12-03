@@ -602,7 +602,7 @@ function episodePromotionProductionPane(work,container,options){
 }
 
 function orchestraPane(work,container){
- container.append(element('p','Orkestra kuralı: işe göre ucuz/orta/güçlü model seçimi, ücretsiz sınırlarda %99 sert freni, bağımsız JSON denetçi ve tek tık devir özeti (DEVIR).'));
+ container.append(element('p','Orkestra her işte kendiliğinden çalışır (0 token): iş açılırken risk ve model kademesi planı, her teslimde E×R doğrulama hücresi ve bağımsız JSON denetçi, sahibe giden durakta 5 satırlık rapor, zincir son onaya geldiğinde, onaylandığında ya da durduğunda devir özeti (DEVİR). Bu panel yalnız incelemek içindir.'));
  const area=element('div');container.append(area);
  const load=async(openKey='')=>{
   const open=new Set([...area.querySelectorAll('details[data-ork][open]')].map(n=>n.dataset.ork));
@@ -625,11 +625,23 @@ function orchestraPane(work,container){
   const reviews=companyDetails('Bağımsız denetçi kararları ('+(data.reviews||[]).length+')');reviews.dataset.ork='reviews';reviews.open=open.has('reviews');
   for(const r of data.reviews||[])reviews.append(element('p',r.karar+' · tur '+r.round+' · '+r.reviewer+' ('+r.environment+'/'+r.risk+') · engel: '+r.engeller.length+(r.escalate_to_owner?' · Sahibe iletildi':'')));
   area.append(reviews);
-  const devir=companyDetails('Kısa devir özeti (DEVIR)');devir.dataset.ork='devir';devir.open=open.has('devir');
+  const life=data.lifecycle||{records:[],handoff:null};
+  const kindTr={plan:'Plan',verify:'Doğrulama',brief:'Rapor',blocked:'Durma raporu'};
+  const auto=companyDetails('Otomatik orkestra kayıtları ('+life.records.length+')');auto.dataset.ork='auto';auto.open=open.has('auto');
+  if(!life.records.length)auto.append(element('p','Henüz kayıt yok; ilk iş açıldığında plan, ilk teslimde doğrulama düşer.','sub'));
+  for(const rec of life.records){
+   const p=rec.payload||{};const when=new Date(rec.created).toLocaleString();
+   if(rec.kind==='plan'&&p.stages)auto.append(element('p',kindTr.plan+' · zincir · '+p.stages.map((s,i)=>(i+1)+'. '+(s.environment||'')+'×'+(s.risk||'')).join(' · ')+' · '+when));
+   else if(p.line)auto.append(element('p',(kindTr[rec.kind]||rec.kind)+' · '+(rec.subject_kind==='job'?'iş':'zincir')+(rec.version?' v'+rec.version:'')+' · '+p.line+' · '+when));
+   else if(p.lines)auto.append(element('pre',(kindTr[rec.kind]||rec.kind)+' · '+when+'\n'+p.lines.join('\n'),'studio-preview'));
+  }
+  area.append(auto);
+  const devir=companyDetails('Kısa devir özeti (DEVİR)');devir.dataset.ork='devir';devir.open=open.has('devir');
   const devirHost=element('div');
+  if(life.handoff)devirHost.append(element('p','Son otomatik özet: '+life.handoff.reason+' · '+new Date(life.handoff.generated_at).toLocaleString(),'sub'),element('pre',life.handoff.markdown,'studio-preview'));
   devir.append(
-   element('p','Oturum veya araç değiştirirken aktif iş, açık engel, son kararlar ve sıradaki adımı yalnız yerel kayıtlardan tek tıkla derler.'),
-   studioButton('Devir özetini oluştur',async()=>{
+   element('p','Zincir son onaya geldiğinde, onaylandığında ya da durduğunda kendiliğinden yenilenir; aktif iş, açık engel, geçerli kararlar ve sıradaki adım yalnız yerel kayıtlardan derlenir.'),
+   studioButton('Devir özetini şimdi yenile',async()=>{
     const brief=await api(queryPath('/api/devir-ozeti',{work:work.id}));
     if(!devirHost.isConnected)return;
     const pre=element('pre',brief.markdown,'studio-preview');

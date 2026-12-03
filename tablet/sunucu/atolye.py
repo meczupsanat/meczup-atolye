@@ -99,6 +99,7 @@ import studio_automation
 import finance_audit
 import media_adapters
 import orchestra_ops
+import orchestra_lifecycle
 import cinecode_studio
 import youtube_extras
 import growth_studio
@@ -378,6 +379,7 @@ def initialize():
         learning_loop.initialize(db)
         model_gateway.initialize(db)
         orchestra_ops.initialize(db)
+        orchestra_lifecycle.initialize(db)
         cinecode_studio.initialize(db)
         youtube_extras.initialize(db)
         growth_studio.initialize(db)
@@ -1466,7 +1468,10 @@ class Handler(BaseHTTPRequestHandler):
             if path=='/api/atolye-klasorler':
                 return room_files.tree_summary(db,asset_root(),studio.field(query,'work',32,False))
             if path=='/api/orkestra':
-                return orchestra_ops.overview(db,studio.field(query,'work',32,False))
+                ork_work=studio.field(query,'work',32,False)
+                ork=orchestra_ops.overview(db,ork_work)
+                if ork_work:ork['lifecycle']=orchestra_lifecycle.overview(db,ork_work)  # S14: yalnız inceleme
+                return ork
             if path=='/api/devir-ozeti':
                 return orchestra_ops.handoff_brief(db,studio.field(query,'work',32,False))
             if path=='/api/trend-radar':

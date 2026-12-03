@@ -230,6 +230,9 @@ def make_job(db, data, parent=None, parent_version=None, *, interactive=False):
                (identity, route, studio.field(data, 'origin', 180, False) or ('Ekip devri' if parent else 'Kullanıcı talimatı')))
     job_chain.dispatch(db, identity, route=route, room=room, agent=agent)
     event(db, work, identity, 'Ekip görevi açıldı', title)
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='orchestra_lifecycle'").fetchone():
+        import orchestra_lifecycle
+        orchestra_lifecycle.plan_job(db, identity)  # S14: risk + E×R + önerilen kademe (0 token)
     return identity
 
 
@@ -339,6 +342,12 @@ def delivery_action(db, data, root):
         studio_automation.enqueue(db,'delivery:'+identity+':'+str(version),'delivery_notice',work,
                                   {'event':identity,'title':'Teslim incelemesi bekliyor','note':job['title']+' · v'+str(version)})
         event_note = f'Sürüm {version}'
+        if db.execute("SELECT 1 FROM sqlite_master WHERE name='orchestra_lifecycle'").fetchone():
+            import orchestra_lifecycle
+            # S14: zincir dışı oda teslimi de E×R hücresi + bağımsız JSON denetçiden geçer (0 token).
+            checked = orchestra_lifecycle.review_standalone_delivery(db, root, job, version, note)
+            if checked:
+                event_note += ' · Denetim ' + checked['review']['karar'] + ' (' + checked['cell']['environment'] + '×' + checked['cell']['risk'] + ')'
     elif action in ('approve', 'revise') and job['state'] == 'Onay bekliyor':
         if action == 'approve':
             project_center.verify_bundle(db,root,identity,version)

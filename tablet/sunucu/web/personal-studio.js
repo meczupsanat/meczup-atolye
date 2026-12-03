@@ -111,6 +111,9 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null, selec
           element('strong',ch.title+' · Tur '+roundNo+' · '+stateTr),
           element('p','Denetleyen: '+ch.supervisor+(isDirectRoom?' (Doğrudan oda teslimi · Meczup bilgide)':'')+' · Yol: '+(ch.stages||[]).map(s=>(roomNames[s.room]||s.room)+' ('+s.agent+(s.model?' · '+s.model:'')+')').join(' → '),'sub')
         );
+        const orkPlan=(ch.stages||[]).filter(s=>s.orchestra);
+        if(orkPlan.length)box.append(element('p','Orkestra (0 token): '+orkPlan.map(s=>(roomNames[s.room]||s.room)+' '+s.orchestra.environment+'×'+s.orchestra.risk+(s.orchestra.reasons?.length?' · '+s.orchestra.reasons[0]:'')).join(' → '),'sub orchestra-plan'));
+        if(ch.orchestra?.blocked?.lines?.length)box.append(element('pre',ch.orchestra.blocked.lines.join('\n'),'studio-preview orchestra-blocked'));
         if(ch.owner_package){
           const pkg=ch.owner_package;
           if(pkg.meczup_note)box.append(element('p',pkg.meczup_note));

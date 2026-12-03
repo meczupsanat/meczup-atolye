@@ -642,6 +642,15 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
                 except ValueError:pass  # A revoked room cannot acquire a new agent memory.
             db.execute("UPDATE personal_tool_operations SET state='blocked',error=? WHERE run=? AND state='running'",(str(exc)[:1000],identity))
             db.execute("UPDATE personal_runs SET state=CASE WHEN (SELECT state FROM autonomous_goals WHERE id=personal_runs.goal) IN ('cancelled','expired') THEN (SELECT state FROM autonomous_goals WHERE id=personal_runs.goal) ELSE 'blocked' END,owner='',lease_until='',heartbeat=?,error=? WHERE id=?",(studio.stamp(),str(exc)[:1000],identity))
+            # S14: duran Meczup zinciri için 5 satırlık rapor + DEVİR özeti kendiliğinden (0 token).
+            if db.execute("SELECT 1 FROM hierarchy_chains WHERE run=?",(identity,)).fetchone() and \
+               db.execute("SELECT state FROM personal_runs WHERE id=?",(identity,)).fetchone()[0]=='blocked':
+                import orchestra_lifecycle,room_files
+                try:
+                    label=room_files.ROOM_NAMES.get(failed['room'],failed['room']) if failed else ''
+                    orchestra_lifecycle.blocked_brief(db,run=identity,work=run['work'],error=str(exc),stage_label=label)
+                    orchestra_lifecycle.snapshot_handoff(db,run['work'],'Çalışma durdu')
+                except (ValueError,KeyError,TypeError):pass
         return {'kind':'blocked','run':identity,'reason':str(exc)}
     finally:
         heartbeat_stop.set();heartbeat_thread.join(timeout=30)

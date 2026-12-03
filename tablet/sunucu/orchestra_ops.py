@@ -502,14 +502,32 @@ _STRONG_KEYWORDS = (
 )
 
 
+# Word-start matching: a bare substring test made "paragraf", "aparat" and
+# "yetkin" strong and "tarafından" cheap (S14 incelemesi).
+_WORD_EXCEPTIONS = {
+    'para': r'para(?!g|t|l|z)',      # paragraf, parat-, paralel, paraziti değil
+    'yetki': r'yetki(?!n)',          # yetkin değil
+    'tara': r'tara(?!f)',            # taraf değil
+    'liste': r'liste',
+}
+
+
+def _hit(lower, keywords):
+    for token in keywords:
+        pattern = _WORD_EXCEPTIONS.get(token, re.escape(token))
+        if re.search(r'(?<![\w])' + pattern, lower):
+            return True
+    return False
+
+
 def recommend_for_prompt(db, text, *, risk='R2', environment='E1'):
     """Recommend the most economical sufficient model tier from a user prompt/brief."""
     raw = str(text or '').strip()
     lower = raw.casefold()
-    if any(token in lower for token in _STRONG_KEYWORDS):
-        task_kind = 'guvenlik_denetimi' if any(k in lower for k in ('güvenlik', 'guvenlik', 'para', 'bütçe', 'yetki', 'silme', 'veri kaybı', 'finans')) else 'gorsel_yon'
+    if _hit(lower, _STRONG_KEYWORDS):
+        task_kind = 'guvenlik_denetimi' if _hit(lower, ('güvenlik', 'guvenlik', 'para', 'bütçe', 'yetki', 'silme', 'veri kaybı', 'finans')) else 'gorsel_yon'
         reason = 'Görsel sanat yönü, yetki, bütçe veya veri güvenliği riski içerdiği için Güçlü kademe önerildi.'
-    elif raw and len(raw) <= 280 and any(token in lower for token in _CHEAP_KEYWORDS):
+    elif raw and len(raw) <= 280 and _hit(lower, _CHEAP_KEYWORDS):
         task_kind = 'ozet'
         reason = 'Kısa özet, sınıflama veya mekanik biçimlendirme işi olduğu için en ekonomik kademe önerildi.'
     else:
@@ -561,7 +579,21 @@ def handoff_brief(db, work=''):
             params,
         )
     ]
-    decisions = [
+    # S5/S23 sonrası geçerli kararlar kapsamlı karar katmanında; eski "Karar" notlarından
+    # yalnız henüz taşınmamış olanlar eklenir (taşınan not kararın kopyası olurdu).
+    decisions = []
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='memory_decisions'").fetchone():
+        import memory_layers
+        if work:
+            scoped = memory_layers.recall(db, work=work, query='')['decisions']
+        else:
+            scoped = [d for d in memory_layers.list_decisions(db, include_inactive=False) if d['state'] == 'active']
+        decisions = [{'id': d['id'], 'work': work, 'room': '', 'agent': '', 'scope': d['scope_kind'],
+                      'note': d['title'] or d['note']} for d in scoped[:6]]
+    moved = set()
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='memory_legacy_reviews'").fetchone():
+        moved = {r[0] for r in db.execute("SELECT memory FROM memory_legacy_reviews WHERE state='moved'")}
+    legacy = [
         dict(r) for r in db.execute(
             "SELECT m.id,m.work,m.room,m.agent,m.note FROM memory m "
             "WHERE m.kind='Karar' AND NOT EXISTS (SELECT 1 FROM memory newer WHERE newer.supersedes=m.id)"
@@ -569,6 +601,7 @@ def handoff_brief(db, work=''):
             params,
         )
     ]
+    decisions += [d for d in legacy if d['id'] not in moved][:max(0, 6 - len(decisions))]
     lessons = [
         dict(r) for r in db.execute(
             "SELECT id,work,room,agent,subject,kind,note FROM work_lessons WHERE 1=1"

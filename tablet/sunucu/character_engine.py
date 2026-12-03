@@ -2231,6 +2231,10 @@ def _specialize_agent_from_research(
         note=insight_note,
         evidence=f'{url} · {headline[:180]}',
     )
+    # ES-02 + S14: radar bulgusu Esin Atlası'na kaynak → taslak esin olarak kendiliğinden bağlanır.
+    import inspiration_atlas
+    inspiration_atlas.link_radar_finding(db, work_id, url=url, title=headline, excerpt=excerpt,
+                                         room=_room_display_name(valid_room), note=insight_note)
     if db.execute("SELECT 1 FROM sqlite_master WHERE name='character_room_research'").fetchone():
         db.execute(
             'UPDATE character_room_research SET lessons_count=lessons_count+1, updated=? WHERE room=?',

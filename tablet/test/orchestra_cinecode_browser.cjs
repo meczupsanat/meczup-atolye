@@ -122,9 +122,11 @@ finally:fx.doCleanups()
   await section.getByRole('button',{name:'Ücretsiz %99 sınırını kaydet',exact:true}).click();
   assert.equal((await savedLimit).status(),200);
   await section.getByText(/Gemini Ücretsiz.*0\/99/).waitFor();
-  await section.getByText('Kısa devir özeti (DEVIR)',{exact:true}).click();
+  // S14: otomatik orkestra kayıtları panelde yalnız inceleme için görünür.
+  await section.getByText(/^Otomatik orkestra kayıtları \(\d+\)$/).waitFor();
+  await section.getByText('Kısa devir özeti (DEVİR)',{exact:true}).click();
   const devirResp=page.waitForResponse(r=>r.url().includes('/api/devir-ozeti'));
-  await section.getByRole('button',{name:'Devir özetini oluştur',exact:true}).click();
+  await section.getByRole('button',{name:'Devir özetini şimdi yenile',exact:true}).click();
   assert.equal((await devirResp).status(),200);
   await section.getByText(/DEVİR ÖZETİ · Eşik/).waitFor();
 

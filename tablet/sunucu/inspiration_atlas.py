@@ -116,6 +116,45 @@ def atom(db,data):
             "state":"draft"}
 
 
+RADAR_RISK="Radar özeti kaynağın kendisi değildir; kaynak okunmadan karar verilmez."
+RADAR_TEST="Kaynağı aç, özetin doğru olduğunu gör; uygunsa 'deney öner' ile ilerlet, değilse reddet."
+
+
+def link_radar_finding(db,work,*,url,title,excerpt="",room="",note=""):
+    """ES-02 + S14: a fresh radar finding becomes source → draft atom automatically.
+
+    The URL is not opened here; the feed excerpt is recorded as what the radar
+    saw (link_only). The atom stays a draft: reviewing, proposing an experiment
+    or rejecting it remains the owner's decision.
+    """
+    if not work or not db.execute("SELECT 1 FROM sqlite_master WHERE name='inspiration_atoms'").fetchone():
+        return None
+    try:
+        url=_url({"url":url})
+    except ValueError:
+        return None
+    title=" ".join(str(title or "").split())[:180] or url[:180]
+    excerpt=" ".join(str(excerpt or "").split())
+    row=db.execute("SELECT id FROM inspiration_sources WHERE work=? AND url=?",(work,url)).fetchone()
+    if row:
+        source_id=row["id"]
+    else:
+        source_id=studio.identifier()
+        db.execute("INSERT INTO inspiration_sources VALUES(?,?,?,?,?,?,?,?)",
+                   (source_id,work,url,"article",title,"link_only",
+                    ("Radar özeti (RSS, okunmadı): "+excerpt)[:2000] if excerpt else "",studio.stamp()))
+    idea=(" ".join(str(note or "").split()) or title)[:450]
+    digest=_digest(re.sub(r"\s+"," ",idea.casefold().strip()))
+    if db.execute("SELECT 1 FROM inspiration_atoms WHERE work=? AND source=? AND idea_digest=?",
+                  (work,source_id,digest)).fetchone():
+        return {"source":source_id,"duplicate":True}
+    identity=studio.identifier()
+    db.execute("INSERT INTO inspiration_atoms VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+               (identity,work,source_id,"radar",(excerpt or title)[:1800],idea,
+                (str(room) or "Tasarı")[:100],RADAR_RISK,RADAR_TEST,digest,"draft",studio.stamp()))
+    return {"source":source_id,"atom":identity,"duplicate":False,"state":"draft"}
+
+
 def decide(db,data):
     work=_work(db,data)
     identity=studio.field(data,"atom",32)
