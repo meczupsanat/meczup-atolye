@@ -32,8 +32,8 @@ Meczup Sanat, kullanıcı tarafından yazılan şiir ve güftelerin, besteleme v
 - Tarih, atıf, hak ve gerçek performans/kayıt özgün kaynaklarından ayrıca kontrol edilir; üçüncü taraf müziğini konuşmak ile yayıma eklemek aynı yetki değildir.
 
 ### 3. Meczup kitabı
-- **Meczup — Bir Asıldan Arta Kalan:** altı bölüm ve 60 şiirli mühürlü kitabın çalışma ve yayın hattı.
-- Mühürlü asıl nüsha **değiştirilemez**. İçe alınan şiir, metin sürümleri, redaksiyon önerileri, fark, kullanıcı kararı ve DOCX/HTML çıktı birbirinden ayrılır.
+- **Meczup — Bir Asıldan Arta Kalan:** altı bölüm ve 60 şiirli kitabın (son hali 15 Mayıs 2026) çalışma ve yayın hattı.
+- Asıl nüsha (son hal) **değiştirilemez**; kitap yayınlanana kadar şiirler kamuya yalnız kısa kesitle çıkar, kitap metni yapay zekâya yalnız ücretli/yerel kanaldan gider (SON_HAL 6e). İçe alınan şiir, metin sürümleri, redaksiyon önerileri, fark, kullanıcı kararı ve DOCX/HTML çıktı birbirinden ayrılır.
 - Dize, beyit/kıta boşluğu, yazım, Türkçe harfler, yazarın ses ritmi ve italik, yaratıcı amacın parçasıdır. Otomatik belge çıktısı basıma hazır mizanpaj demek değildir.
 - Önce gerçek bir şiir/çalışma kopyasıyla kabul edilir; bütün kitap bir anda haricî sağlayıcıya gönderilmez.
 

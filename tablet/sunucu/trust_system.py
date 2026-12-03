@@ -39,7 +39,7 @@ PLATFORM_LABELS = {'*': 'Tüm platformlar', 'X': 'X', 'YouTube': 'YouTube',
 ALWAYS_APPROVAL = (
     ('para', 'Para harcayan iş', 'Reklam, ücretli üretim, bütçe aşımı'),
     ('ana_eser', 'Ana eser yayını', 'Bölüm, şarkı, kitap gibi eserin kendisinin yayını'),
-    ('muhurlu_kitap', 'Mühürlü kitap', 'Meczup — Bir Asıldan Arta Kalan'),
+    ('muhurlu_kitap', 'Kitabın asıl nüshasını değiştirme', 'Meczup — Bir Asıldan Arta Kalan · son hal'),
     ('gercek_kisi', 'Gerçek kişiyi adıyla anan ya da eleştiren paylaşım', 'Ad soyad, @hesap'),
     ('telif', 'Başka eser / telifli malzeme', 'Alıntı, cover, remix, şarkı sözü'),
     ('aci_gundem', 'Acı gündem', 'Afet, ölüm, anma, şehit'),
@@ -93,7 +93,8 @@ TEXT_RULES = {
     'para': _rx(r'\breklam ver', r'\bsponsorlu\b', r'\bucretli tanitim', r'\bboost', r'\bbagis',
                 r'\biban\b'),
     'hesap': _rx(r'\bhesab\w* (sil|kapat)', r'\bsifre', r'\bkullanici adi'),
-    'muhurlu_kitap': _rx(r'asildan arta kalan', r'\bmuhurlu'),
+    # Kitabı adıyla anan paylaşım kitabın yayınıyla eş zamanlıdır: ana eser.
+    'ana_eser': _rx(r'asildan arta kalan'),
 }
 
 GRIEF_CATEGORIES = {'anma', 'afet', 'yas'}
@@ -447,13 +448,9 @@ def always_reasons(db, *, text='', reply_text='', work='', category='', kinds=()
     people = real_person_hits(db, blob)
     if people:
         add('gercek_kisi', ', '.join(people))
-    if work and _has_table(db, 'works'):
-        import autonomy_policy
-        try:
-            if autonomy_policy.work_permission(db, work).get('sealed_book_shield'):
-                add('muhurlu_kitap', 'eser')
-        except Exception:
-            pass
+    # Kitap eseri ayrı bir onay sınıfı değildir (3 Aralık kararı): kitabı adıyla anan paylaşım
+    # "ana eser"e, asıl nüshayı değiştirmek sealed_book_edit'e düşer; tam şiir sızıntısını
+    # autonomy_policy.check_sealed_book_leak ayrıca engeller.
     return reasons
 
 

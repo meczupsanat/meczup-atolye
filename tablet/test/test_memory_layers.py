@@ -428,7 +428,7 @@ class SingleDecisionAndSeriesLinkTests(MemoryFixture):
         self.assertEqual([l['work'] for l in overview['automatic']['linked']], [cokus])
         self.assertEqual((overview['legacy'], overview['series']['suggestions']), ([], []))
         again = self.fx.api('/api/hafiza-katmanlari')
-        self.assertEqual(again['automatic'], {'moved': 0, 'linked': []})
+        self.assertEqual(again['automatic'], {'moved': 0, 'linked': [], 'text_opened': []})
         saved = self.fx.api('/api/hafiza-katmanlari', {'action': 'chat_decision', 'work': self.esik, 'room': 'Kurgu',
                                                        'note': 'Kapanış yavaş biter.'})
         self.assertEqual(saved['decision']['origin'], 'chat')

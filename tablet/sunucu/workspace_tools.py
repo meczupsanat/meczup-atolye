@@ -34,7 +34,7 @@ METHODS = {
     'Yazar': 'Anlatı omurgasını, sahne duygusunu ve üretim sürecinin doğal akışını kur.',
     'Redaktör': 'Yazarın ses ritmini, dize/kıta yapısını, Türkçe karakterleri ve italikleri koruyarak denetle.',
     'Mizanpajcı': 'Sayfa dengesi, kıta boşlukları, tipografi ve basım/DOCX/A5 prova düzenini planla.',
-    'Kitap Yayıncısı': 'Mühürlü aslı koruyarak baskı/yarışma şartnamesi, yayımlanmamışlık ve künye uyumunu denetle.',
+    'Kitap Yayıncısı': 'Asıl nüshayı (son hal) koruyarak baskı/yayınevi şartları, yayımlanmamışlık ve künye uyumunu denetle.',
     'Ressam': 'Yüzü açığa çıkmayan siluet, kömür siyahı/lacivert yağlı boya dokusu ve sakin amber lamba paletini koru.',
     'Görsel Yönetmen': 'Oda/nesne sürekliliğini (D01, D02, T01, K01, C01, G01), kamera nefesini ve sahne geçişlerini denetle.',
     'Video Kurgucusu': 'Ses ritmi (BPM/zarf), 2.5D kareler, Flow klipleri ve doğrulanmış altyazı zamanlamasını senkronla.',
@@ -311,11 +311,15 @@ def chat_context(db, data, root, load_methods=None):
         raise ValueError('Eser dosyası eklemek için önce bir eser seç.')
     if assets and work and str(data.get('mode') or '').strip().lower() in ('gemini', 'gateway'):
         import autonomy_policy
-        if not autonomy_policy.work_permission(db, work).get('allow_full_text_ai', True):
+        perm = autonomy_policy.work_permission(db, work)
+        if not perm.get('allow_full_text_ai', True):
             raise ValueError(
-                'K4/K13 tam metin gizlilik kalkanı aktif: Bu mühürlü eserin metin dosyaları '
+                'Tam metin koruması açık (eser ayarı): Bu eserin metin dosyaları '
                 'dış yapay zekâ modeline eklenemez. Önce Otonomi Kurallarından izin aç veya yerel kip kullan.'
             )
+        if (perm.get('paid_channel_only') and str(data.get('mode') or '').strip().lower() == 'gemini'
+                and not autonomy_policy.paid_gemini_ready()):
+            raise ValueError(autonomy_policy.BOOK_CHANNEL_MESSAGE)
     text_assets = []
     for asset in dict.fromkeys(assets):
         row = db.execute('SELECT * FROM assets WHERE id=? AND work=?', (asset, work)).fetchone()

@@ -26,6 +26,9 @@ def _reset_atolye_globals():
         atolye.API_KEY = ''
         atolye.GEMINI_CATALOG = None
         atolye.GEMINI_REMEMBERED = False
+        atolye.API_KEY_PAID = ''
+        atolye.GEMINI_PAID_REMEMBERED = False
+    atolye.autonomy_policy.set_paid_gemini(False)
     with atolye.X_LOCK:
         atolye.X_TOKEN = ''
         atolye.X_ACCOUNT = None

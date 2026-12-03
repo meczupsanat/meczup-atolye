@@ -156,6 +156,10 @@ def call(database,identity,prompt,*,work='',subject='',expected_version=None,req
     with database() as db:
         config=configuration(db,identity)
         if expected_version is not None and config['version']!=expected_version:raise ValueError('Model ayarı değişti. Yeniden önizle.')
+        if work:
+            import autonomy_policy
+            if autonomy_policy.text_protected(db,work) and not autonomy_policy.gateway_allows_book_text(config):
+                raise ValueError(autonomy_policy.BOOK_CHANNEL_MESSAGE)
         cap=model_usage.budget(db,work)
         if config['provider']!='local_openai' and not cap:raise ValueError('Bu model çağrısı için pozitif eser/genel USD bütçesi belirle.')
         maximum=0 if config['provider']=='local_openai' else bound(config,prompt)

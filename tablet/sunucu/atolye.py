@@ -147,6 +147,10 @@ STUDIO_POST = {'/api/talimat-parcalari', '/api/otonom-hedef', '/api/masa-notlari
                '/api/telefon-eslestir',
                '/api/hafiza', '/api/yayin', '/api/yayin-karar', '/api/gemini-oturum', '/api/gemini-modeller', '/api/x-oturum', '/api/youtube-oturum', '/api/youtube-ozel-test', '/api/sosyal-oturum', '/api/kaynak-tara', '/api/kaynak-izle', '/api/strateji-dene', '/api/acik-kaynak', '/api/kampanya', '/api/kampanya-karar', '/api/ekip', '/api/ekip-teslim', '/api/ekip-kaynak', '/api/ekip-denetim', '/api/ekip-denetim-onizle', '/api/ekip-denetim-calistir', '/api/ajan-ornek', '/api/ajan-degerlendir', '/api/ajan-onizle', '/api/ajan-calistir', '/api/ajan-puanla', '/api/ekip-olcum', '/api/ekip-hafiza-bakim', '/api/ekip-yontem', '/api/ekip-butce', '/api/model-butce', '/api/model-kullanim-teyit', '/api/muzik-uret', '/api/youtube-analiz', '/api/uretim', '/api/uretim-karar', '/api/uretim-oneri', '/api/oda-dosyalari', '/api/oda-yanit-kaydet', '/api/youtube-takip', '/api/eser-odeme', '/api/ekip-akisi', '/api/google-rapor', '/api/piyasa-fiyati', '/api/sanal-islem', '/api/firsatlar'}
 API_KEY = os.getenv('MECZUP_GEMINI_KEY', '').strip()
+# İkinci yuva: faturalı (ücretli) Google projesinin anahtarı. Kitap metni taşıyan eserler ve
+# ücretsiz katmanı olmayan Pro modeller bununla gider; ücretsiz katman içeriği eğitimde kullanabilir.
+API_KEY_PAID = os.getenv('MECZUP_GEMINI_PAID_KEY', '').strip()
+GEMINI_PAID_REMEMBERED = False
 STUDIO_GET.update(('/api/kisisel-calisma','/api/kisisel-araclar','/api/is-devri','/api/gorsel-sureklilik','/api/deney-onerileri'))
 STUDIO_GET.add('/api/ogrenme-kanitlari')
 STUDIO_GET.add('/api/yerel-medya-bilgi')
@@ -295,6 +299,7 @@ INTERRUPTED_TASK = 'Sunucu görev sırasında kapandı. Görevi yeniden başlata
 
 def initialize():
     global API_KEY, GEMINI_REMEMBERED, GEMINI_CATALOG, X_FILE, X_TOKEN, X_ACCOUNT, X_GRANT, X_REMEMBERED, PHONE_REMOTE_URL
+    global API_KEY_PAID, GEMINI_PAID_REMEMBERED
     DB.parent.mkdir(parents=True, exist_ok=True)
     with database() as db:
         db.execute('PRAGMA journal_mode=WAL')
@@ -425,6 +430,13 @@ def initialize():
                     GEMINI_CATALOG = cached_models
     else:
         GEMINI_REMEMBERED = False
+    saved_paid = secret_store.get_secret(DB.parent, 'gemini_paid')
+    if isinstance(saved_paid, str) and saved_paid.strip():
+        API_KEY_PAID = saved_paid.strip()
+        GEMINI_PAID_REMEMBERED = True
+    else:
+        GEMINI_PAID_REMEMBERED = False
+    autonomy_policy.set_paid_gemini(bool(API_KEY_PAID))
     model_gateway.restore(DB.parent)
     mcp_tools.restore(DB.parent)
     music_generation.recover_all(database, asset_root())
@@ -963,8 +975,27 @@ def gemini_request(model, action, payload, key):
         raise RuntimeError('Gemini bağlantısı tamamlanamadı.') from None
 
 
+def _paid_only_model(model):
+    low = str(model or '').lower()
+    return 'pro' in low and 'flash' not in low
+
+
+def gemini_key_for(model, work=''):
+    """Hangi Gemini anahtarı: kitap metni taşıyan eser yalnız ücretli anahtarla; Pro önce ücretli."""
+    if work:
+        with database() as db:
+            protected = autonomy_policy.text_protected(db, work)
+        if protected:
+            if not API_KEY_PAID:
+                raise RuntimeError(autonomy_policy.BOOK_CHANNEL_MESSAGE)
+            return API_KEY_PAID
+    if API_KEY_PAID and (_paid_only_model(model) or not API_KEY):
+        return API_KEY_PAID
+    return API_KEY
+
+
 def ask_gemini(model, prompt, work='', subject='', purpose='Gemini', *, required_cap=None,media_parts=None,maximum_approved=None):
-    key = API_KEY
+    key = gemini_key_for(model, work)
     if not key or not TEXT_MODEL.fullmatch(model):
         raise RuntimeError('Gemini anahtarı veya kayıtlı model kullanılamıyor.')
     contents = [{'parts': [{'text': prompt},*(media_parts or [])]}]
@@ -1417,6 +1448,7 @@ class Handler(BaseHTTPRequestHandler):
                     'monthly_spend_usd':round(autonomy_policy.monthly_spend_micros(db)/1_000_000,4),
                     'work_spend_usd':round(autonomy_policy.work_spend_micros(db,work)/1_000_000,4) if work else 0.0,
                     'work_permission':autonomy_policy.work_permission(db,work) if work else None,
+                    'book_channel_ready':autonomy_policy.book_text_channel_ready(db),
                 }
             if path=='/api/karakter-akisi':
                 return {**character_engine.overview(db),'free_research_model':free_research_model_info(db)}
@@ -1608,7 +1640,8 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/api/gelisim-kayitlari':
                 return development_register.listing(db)
             if path == '/api/eserler':
-                return {'works': studio.list_works(db), 'rooms': studio.ROOMS, 'gemini': bool(API_KEY)}
+                return {'works': studio.list_works(db), 'rooms': studio.ROOMS, 'gemini': bool(API_KEY),
+                        'gemini_paid': bool(API_KEY_PAID), 'gemini_paid_remembered': GEMINI_PAID_REMEMBERED}
             if path == '/api/firsatlar':
                 return {'items':opportunities.list_items(db)}
             if path == '/api/firsat-kampanya':
@@ -1831,6 +1864,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def post_workspace(self, path, data):
         global API_KEY, GEMINI_REMEMBERED, GEMINI_CATALOG, X_TOKEN, X_ACCOUNT, X_GRANT, X_REMEMBERED, last_phone_seen, PHONE_REMOTE_URL
+        global API_KEY_PAID, GEMINI_PAID_REMEMBERED
         if path in ('/api/medya-denetim-onizle','/api/medya-denetim'):
             if not API_KEY:raise ValueError('Medya denetimi için Gemini bağlantısını ana cihazda kur.')
             if path.endswith('-onizle'):
@@ -1985,6 +2019,10 @@ class Handler(BaseHTTPRequestHandler):
                         allow_full_text_ai=data.get('allow_full_text_ai'),
                         sealed_book_shield=data.get('sealed_book_shield'),
                         max_public_excerpt_lines=data.get('max_public_excerpt_lines'))}
+                if action=='text_policy_revert':
+                    return {'work_permission':autonomy_policy.revert_text_policy(db,studio.field(data,'work',32))}
+                if action=='text_policy_auto':
+                    return {'work_permission':autonomy_policy.restore_auto_text_policy(db,studio.field(data,'work',32))}
                 if action=='grant_overage':
                     return {'budget':autonomy_policy.grant_overage(db,data.get('extra_usd'))}
                 if action=='check_leak':
@@ -2435,6 +2473,18 @@ class Handler(BaseHTTPRequestHandler):
             if action == 'revoke':
                 return {'ok': True}
             return {'code': code, 'lan': PHONE_LAN_URL, 'remote': PHONE_REMOTE_URL}
+        if path == '/api/gemini-oturum' and data.get('slot') == 'paid':
+            paid = studio.field(data, 'key', 250, False)
+            API_KEY_PAID = paid
+            if paid and data.get('remember', True) is not False:
+                secret_store.put_secret(DB.parent, 'gemini_paid', paid)
+                GEMINI_PAID_REMEMBERED = True
+            else:
+                secret_store.delete_secret(DB.parent, 'gemini_paid')
+                GEMINI_PAID_REMEMBERED = False
+            autonomy_policy.set_paid_gemini(bool(paid))
+            WAKE.set()
+            return {'paid_enabled': bool(paid), 'paid_remembered': GEMINI_PAID_REMEMBERED}
         if path == '/api/gemini-oturum':
             key = studio.field(data, 'key', 250, False)
             remember = bool(key) and (data.get('remember', True) is not False)

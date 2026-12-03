@@ -109,10 +109,14 @@ class Gel025AutonomyAndK1Tests(unittest.TestCase):
             })
 
     def test_k4_work_poem_toggle_and_k13_sealed_book_leak_guard(self):
-        # Default permission: allow_full_text_ai=False, sealed_book_shield=True
+        # 3 Aralık kitap kuralı: adı kitapla ilgili eser tam metni görür (yalnız ücretli kanal),
+        # kamuya açık metinde dize sınırı sürer.
         info = self.fx.api('/api/otonomi-kurallari?work=' + self.work)
-        self.assertFalse(info['work_permission']['allow_full_text_ai'])
+        self.assertTrue(info['work_permission']['allow_full_text_ai'])
         self.assertTrue(info['work_permission']['sealed_book_shield'])
+        self.assertTrue(info['work_permission']['paid_channel_only'])
+        self.assertEqual(info['work_permission']['source'], 'auto')
+        self.assertFalse(info['book_channel_ready'])
 
         # Owner toggles once-per-work AI full-text permission to True
         updated = self.fx.api('/api/otonomi-kurallari', {

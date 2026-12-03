@@ -57,8 +57,8 @@ SEED = (
     (15, 'work', 'Eşik', [], 'Karakter, ses hedefi ve sıradaki bölüm',
      'Karakter: koyu mor gömlek, kıvırcık koyu saç. Ses hedefi -16 LUFS. Klavye sesi şarkının orijinal klavyesi. '
      'Sıradaki: Bölüm 2 "O Tek Virane".', []),
-    (16, 'book', 'Kitap', [], 'Mühürlü kitap',
-     '"Meczup — Bir Asıldan Arta Kalan"; mühürlü nüsha 15 Mayıs 2026; asıl asla değiştirilmez. Kitap metinleri, '
+    (16, 'book', 'Kitap', [], 'Kitap · son hal',
+     '"Meczup — Bir Asıldan Arta Kalan"; son hal (asıl nüsha) 15 Mayıs 2026; asıl asla değiştirilmez; kitap yayınlanana kadar şiirler kamuya yalnız kısa kesitle çıkar. Kitap metinleri, '
      'taslaklar ve notlar yalnız cihazdaki Atölye\'ye yüklenir, GitHub\'a girmez.',
      ['asıl metni değiştir', 'aslını değiştir', 'githuba yükle']),
     (17, 'series', 'İz ve Gölge', [], 'Format ve pilotlar',

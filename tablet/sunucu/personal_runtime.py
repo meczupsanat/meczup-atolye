@@ -613,7 +613,10 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
                 w_row=studio.work_row(db,run['work'])
                 dna=atelier_hierarchy.get_work_dna(db,run['work'])
                 pool_rows=[dict(r) for r in db.execute('SELECT name,size FROM assets WHERE work=? AND url IS NULL ORDER BY created DESC LIMIT 12',(run['work'],))]
-                src_excerpts=atelier_hierarchy.extract_pool_source_excerpts(db,root,run['work'])
+                import autonomy_policy
+                # Yerel sentez de eser izinlerine uyar (eski kod izni atlıyordu).
+                src_excerpts=(atelier_hierarchy.extract_pool_source_excerpts(db,root,run['work'])
+                    if autonomy_policy.work_permission(db,run['work']).get('allow_full_text_ai',True) else [])
                 trend_sigs=atelier_hierarchy.extract_inspiration_and_trends(db,run['work'])
                 prev_txt=''
                 if args.get('inherit_previous') and position>0:

@@ -629,6 +629,12 @@ def overview(db):
     import memory_seed
     import memory_unify
     automatic = memory_unify.auto_run(db)
+    try:
+        import autonomy_policy
+        # Kitap metni kuralları: tam metni artık açılan eserler açılışta bir kez bildirilir.
+        automatic['text_opened'] = autonomy_policy.announce_text_policy(db)
+    except Exception:
+        automatic['text_opened'] = []
     return {'automatic': automatic, 'decisions': list_decisions(db), 'agenda': active_agenda(db) if _ready(db) else [],
             'digest': latest_digest(db), 'seed': memory_seed.state(db),
             'legacy': memory_unify.legacy_pending(db), 'series': memory_unify.series_overview(db),

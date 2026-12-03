@@ -30,7 +30,7 @@ function renderAutonomySettingsSection(onReload) {
       element('p',
         'Katman 1 (Otomatik): İç sohbet, taslak, altyazı/çeviri taslağı, tablette 2.5D video ve %99 frenli ücretsiz çağrılar. ' +
         'Katman 2 (Limit içi otomatik): Bütçe sınırın içindeki ücretli işlemler otomatik yürür, muhasebeye işlenir; aşım olursa sorulur. ' +
-        'Katman 3 (Her zaman senin onayın): Ana eser yayını, dış e-posta/sponsorluk, ücretli Suno/Flow, bütçe aşımı ve mühürlü kitap.',
+        'Katman 3 (Her zaman senin onayın): Ana eser yayını, dış e-posta/sponsorluk, ücretli Suno/Flow, bütçe aşımı ve kitabın asıl nüshasını değiştirme.',
         'sub'),
       element('p', 'Bu ayki kayıtlı model harcaması: $' + Number(autoData.monthly_spend_usd || 0).toFixed(4))
     );
@@ -1056,9 +1056,9 @@ function renderWorkAutomationCards(work, refresh) {
   const host = element('section', '', 'studio-list work-automation-cards');
   host.dataset.workTab = 'studio';
 
-  // Card 1: K4 Once-Per-Work Unpublished Poem Toggle + K13 Sealed Book Shield
+  // Card 1: Kitap metni · yapay zekâ erişimi (ücretli kanal) + yayın koruması (dize sınırı)
   const permCard = element('details', '', 'studio-record');
-  permCard.append(element('summary', 'K4 · K13 · Yayımlanmamış Metin İzni ve Mühürlü Kitap Kalkanı'));
+  permCard.append(element('summary', 'Kitap metni · Yapay zekâ erişimi ve yayın koruması'));
   const permBody = element('div');
   permCard.append(permBody);
 
@@ -1078,24 +1078,46 @@ function renderWorkAutomationCards(work, refresh) {
     const wp = autoRes.work_permission || {};
     const allowFull = studioControl('input', {type: 'checkbox', checked: Boolean(wp.allow_full_text_ai)});
     const shield = studioControl('input', {type: 'checkbox', checked: wp.sealed_book_shield !== false});
-    const maxLines = studioControl('input', {type: 'number', min: 1, max: 30, value: String(wp.max_public_excerpt_lines || 6)});
-    const permForm = studioForm('Eser izinlerini kaydet', async () => {
+    const maxLines = studioControl('input', {type: 'number', min: 2, max: 40, value: String(wp.max_public_excerpt_lines || 8)});
+    const permForm = studioForm('Eser ayarını elle kaydet', async () => {
       await api('/api/otonomi-kurallari', {
         action: 'work_permission', work: work.id,
         allow_full_text_ai: allowFull.checked,
         sealed_book_shield: shield.checked,
-        max_public_excerpt_lines: Number(maxLines.value) || 6
+        max_public_excerpt_lines: Number(maxLines.value) || 8
       });
-      notify('Eser yapay zekâ ve mühürlü kitap izinleri kaydedildi.');
+      notify('Eser ayarı elle kaydedildi; otomatik kural bu eserde artık uygulanmaz.');
+      if (refresh) refresh();
     });
+    const status = element('p', '', 'sub');
+    const source = wp.source === 'manual' ? 'Elle ayarlandı' : 'Otomatik';
+    status.textContent = source + ' · ' + (wp.scope_label || '') +
+      (wp.paid_channel_only ? ' · Tam metin yalnız ücretli kanaldan ya da yerel modelden gider' +
+        (autoRes.book_channel_ready ? '.' : ' — şu an ücretli anahtar ya da yerel model yok, metin gönderilmiyor.') : '.');
     permForm.form.append(
-      element('p', 'Bu karar eser başına bir kez verilir; her sohbette veya her işlemde tekrar sorulmaz. Mühürlü kitap kalkanı tam şiirin video veya sosyal medyaya sızmasını engeller.', 'sub'),
-      studioField('Yayımlanmamış eser tam metni yapay zekâya gönderilebilir (Evet/Hayır)', allowFull),
-      studioField('Mühürlü Kitap Kalkanı aktif (tam şiir yalnız kitapta kalır; dışarıya yalnız seçili kesitler çıkar)', shield),
-      studioField('Dış paylaşımda izin verilen en fazla dize sayısı', maxLines),
+      element('p', 'Kitabın son hali (asıl nüsha) hiç değişmez. Yapay zekâ tam metni görür; kitap metni taşıyan eserlerde metin ücretsiz katmana gitmez. Kitap yayınlanana kadar kamuya açık metinde yalnız kısa kesit çıkar.', 'sub'),
+      status,
+      studioField('Tam metin yapay zekâya gönderilebilir', allowFull),
+      studioField('Yayın koruması: kamuya açık metinde dize sınırı', shield),
+      studioField('Kamuya açık metinde en fazla dize', maxLines),
       permForm.action
     );
-    permBody.replaceChildren(permForm.form);
+    const undo = element('div', '', 'studio-actions');
+    if (wp.source === 'auto' && wp.scope !== 'none') {
+      undo.append(studioButton('Eski kalkana dön (tam metin kapalı)', async () => {
+        await api('/api/otonomi-kurallari', {action: 'text_policy_revert', work: work.id});
+        notify('Bu eserde tam metin yeniden kapalı; elle ayar olarak saklandı.');
+        if (refresh) refresh();
+      }));
+    }
+    if (wp.source === 'manual') {
+      undo.append(studioButton('Otomatik kurala dön', async () => {
+        await api('/api/otonomi-kurallari', {action: 'text_policy_auto', work: work.id});
+        notify('Eser otomatik kitap kuralına döndü.');
+        if (refresh) refresh();
+      }));
+    }
+    permBody.replaceChildren(permForm.form, undo);
 
     const rec = dubRes.recommended || {};
     const stratLabel = rec.strategy === 'dub_and_subtitle'

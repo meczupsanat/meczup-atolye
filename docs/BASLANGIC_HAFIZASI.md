@@ -21,5 +21,5 @@
 | 13 | Eşik | Bölüm 1 açılış dış sesi: "Güzel olan her şey biraz gerçeküstüdür ve şiir gerçek olamayacak kadar güzel olanın izini sürer." |
 | 14 | Eşik | Kâğıtta yalnız iki dize okunur. Kapanış kartı biçimi: "EŞİK · 1/14 · Sıradaki: O Tek Virane". |
 | 15 | Eşik | Karakter: koyu mor gömlek, kıvırcık koyu saç. Ses hedefi -16 LUFS. Klavye sesi şarkının orijinal klavyesi. Sıradaki: Bölüm 2 "O Tek Virane". |
-| 16 | Kitap | "Meczup — Bir Asıldan Arta Kalan"; mühürlü nüsha 15 Mayıs 2026; asıl asla değiştirilmez. Kitap metinleri, taslaklar ve notlar yalnız cihazdaki Atölye'ye yüklenir, GitHub'a girmez. |
+| 16 | Kitap | "Meczup — Bir Asıldan Arta Kalan"; son hal (asıl nüsha) 15 Mayıs 2026; asıl asla değiştirilmez; kitap yayınlanana kadar şiirler kamuya yalnız kısa kesitle çıkar. Kitap metinleri, taslaklar ve notlar yalnız cihazdaki Atölye'ye yüklenir, GitHub'a girmez. *(3 Aralık: "mühürlü" yalnız belge adıydı; bkz. SON_HAL 6e.)* |
 | 17 | İz ve Gölge | Üç kişilik format planlı, şu an iki kişilik. Pilotlar: Barış Manço ve Kimseye Etmem Şikâyet. Dublaj açık. |

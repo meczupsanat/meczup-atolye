@@ -21,6 +21,7 @@ import shutil
 import wave
 
 import agent_skills
+import autonomy_policy
 import autonomous_goals as goals
 import autonomous_steps as steps
 import company_ops
@@ -72,11 +73,11 @@ CREATIVE_DNA = {
     },
     'muhurlu_kitap': {
         'id': 'muhurlu_kitap',
-        'label': 'Meczup — Bir Asıldan Arta Kalan · Mühürlü Kitap ve Yarışma Kalkanı',
+        'label': 'Meczup — Bir Asıldan Arta Kalan · Kitabın Son Hali (asıl nüsha)',
         'rules': (
-            '15 Mayıs 2026 mühürlü asıl nüsha asla değiştirilmez; tüm redaksiyon çalışma nüshası üzerinde yapılır.',
+            '15 Mayıs 2026 tarihli son hal (asıl nüsha) asla değiştirilmez; tüm redaksiyon çalışma nüshası üzerinde yapılır.',
             'Dize kırılmaları, beyit/kıta boşlukları, Türkçe karakterler, italikler ve yazarın ses ritmi korunur.',
-            'Kitap yarışmaları için "yayımlanmamış eser" statüsü korunur; açık onay olmadan tam şiir metni kamuya açık sosyal medyada paylaşılmaz.',
+            'Kitap yayınlanana kadar "yayımlanmamış eser" statüsü korunur; tam şiir metni kamuya açık paylaşılmaz, yalnız kısa kesitler.',
         ),
         'forbidden_terms': (),
     },
@@ -145,7 +146,7 @@ PIPELINE_TEMPLATES = {
         ),
     },
     'siir_kitap': {
-        'title': 'Mühürlü Kitap Korumalı Şiir Redaksiyonu, Mizanpaj ve Yarışma Kontrolü',
+        'title': 'Asıl Nüsha Korumalı Şiir Redaksiyonu, Mizanpaj ve Yayın Provası',
         'dna': 'muhurlu_kitap',
         'stages': (
             {
@@ -153,7 +154,7 @@ PIPELINE_TEMPLATES = {
                 'agent': 'Redaktör',
                 'intra_agents': ('Şair', 'Editör', 'Redaktör', 'Mizanpajcı', 'Kitap Yayıncısı'),
                 'title': 'Yazı Atölyesi · Dize/kıta/italik korumalı redaksiyon ve A5/DOCX baskı provası',
-                'focus': 'Mühürlü aslı değiştirmeden çalışma nüshasında dize kırılmalarını, kıta boşluklarını, Türkçe karakterleri ve italikleri denetle; yazar ritmini koruyan önerileri ve baskı/mizanpaj notlarını çıkar.',
+                'focus': 'Asıl nüshayı (son hal) değiştirmeden çalışma nüshasında dize kırılmalarını, kıta boşluklarını, Türkçe karakterleri ve italikleri denetle; yazar ritmini koruyan önerileri ve baskı/mizanpaj notlarını çıkar.',
             },
             {
                 'room': 'Tasarı',
@@ -261,20 +262,29 @@ def initialize(db):
     """)
 
 
-def infer_dna_id(work_row):
-    title = (work_row['title'] or '').lower()
-    kind = (work_row['kind'] or '').lower()
-    if any(k in title for k in ('iz ve gölge', 'iz ve golge', 'manço', 'manco', 'kimseye etmem')):
-        return 'iz_ve_golge'
-    if kind == 'kitap' or any(k in title for k in ('bir asıldan', 'mühürlü', 'kitap', 'şiir', 'siir')):
+def infer_dna_id(work_row, db=None):
+    """Kitap anayasası yalnız kitabın kendisine (ad: "… Bir Asıldan Arta Kalan"); seri bağı
+    (S24) varsa seri belirler. Eski sürüm adında "kitap"/"şiir" geçen her eseri kitap sayıyordu."""
+    title = autonomy_policy._fold(work_row['title'])
+    lineage = set()
+    if db is not None:
+        try:
+            import memory_layers
+            lineage, _ = memory_layers.work_lineage(db, work_row['id'])
+        except Exception:
+            lineage = set()
+    names = ' | '.join(sorted(lineage)) + ' | ' + title
+    if any(k in title for k in autonomy_policy.BOOK_TITLE_KEYS) or autonomy_policy._fold(work_row['kind']) == 'kitap':
         return 'muhurlu_kitap'
+    if any(k in names for k in ('iz ve golge', 'manco', 'kimseye etmem')):
+        return 'iz_ve_golge'
     return 'ses_ve_yanki'
 
 
 def get_work_dna(db, work):
     w = studio.work_row(db, work)
     row = db.execute('SELECT * FROM work_creative_dna WHERE work=?', (work,)).fetchone()
-    dna_id = row['dna_id'] if row and row['dna_id'] in CREATIVE_DNA else infer_dna_id(w)
+    dna_id = row['dna_id'] if row and row['dna_id'] in CREATIVE_DNA else infer_dna_id(w, db)
     spec = CREATIVE_DNA[dna_id]
     protect = bool(row['protect_unpublished']) if row else (dna_id == 'muhurlu_kitap')
     custom = row['custom_rules'] if row else ''
@@ -344,7 +354,7 @@ def audit_text_against_dna(db, work, text, stage_room=''):
     if dna['protect_unpublished'] and stage_room in ('social', 'marketing'):
         lines = [ln.strip() for ln in raw_text.splitlines() if len(ln.strip()) >= 12]
         if len(lines) >= 10 and ('şiir' in lower or 'kıta' in lower or 'mısra' in lower):
-            warnings.append('Mühürlü Kitap yarışma koruması açık: tam şiir metnini yarışma sonuçlanmadan kamuya açık paylaşmayın.')
+            warnings.append('Kitap yayın koruması: kitap yayınlanana kadar tam şiir metnini kamuya açık paylaşmayın.')
     passed = len(warnings) == 0
     return {
         'dna_id': dna['dna_id'],
@@ -431,9 +441,9 @@ def inspect_uploaded_files(db, root, work, asset_ids=None):
     if docs:
         suggestions.append({
             'id': 'siir_kitap',
-            'label': 'Mühürlü Aslı Koruyarak Şiir Redaksiyonu Başlat',
+            'label': 'Asıl Nüshayı Koruyarak Şiir Redaksiyonu Başlat',
             'template': 'siir_kitap',
-            'goal': f"{w['title']} metnini mühürlü aslı koruyarak dize, kıta, Türkçe karakter ve italik hassasiyetiyle incele.",
+            'goal': f"{w['title']} metnini asıl nüshayı (son hal) koruyarak dize, kıta, Türkçe karakter ve italik hassasiyetiyle incele.",
         })
     return {
         'work': work,
@@ -552,12 +562,14 @@ def _read_docx_text(path, max_chars=8000):
 
 
 def extract_pool_source_excerpts(db, root, work, max_total_chars=14000):
-    """Read actual poem/lyric/script contents from work_documents and Meczup Pool files (read-only data)."""
+    """Read actual poem/lyric/script contents from document_versions and Meczup Pool files (read-only data)."""
     excerpts = []
     used = 0
-    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='work_documents'").fetchone():
+    # Metin sürümleri project_center'ın document_versions tablosunda tutulur
+    # (eski kod hiç oluşturulmayan work_documents tablosunu okuyordu; kayıtlı sürüm ajana ulaşmıyordu).
+    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='document_versions'").fetchone():
         doc = db.execute(
-            'SELECT version,title,state,body FROM work_documents WHERE work=? ORDER BY version DESC LIMIT 1',
+            'SELECT version,title,state,body FROM document_versions WHERE work=? ORDER BY version DESC LIMIT 1',
             (work,)
         ).fetchone()
         if doc and (doc['body'] or '').strip():
@@ -631,6 +643,14 @@ def extract_inspiration_and_trends(db, work):
     return {k: v for k, v in signals.items() if v}
 
 
+def _gemini_ok_for(db, work, api_key):
+    """Kitap metni taşıyan eserde Gemini yalnız ücretli anahtar varken seçilir."""
+    import autonomy_policy
+    if not api_key:
+        return False
+    return not autonomy_policy.text_protected(db, work) or autonomy_policy.paid_gemini_ready()
+
+
 def _specialist_prompt(db, work, stage, goal_text, stage_index, total_stages, revision_note='', root=None):
     w = studio.work_row(db, work)
     dna = get_work_dna(db, work)
@@ -680,8 +700,13 @@ def _specialist_prompt(db, work, stage, goal_text, stage_index, total_stages, re
         envelope['anlik_guncel_web_arastirmasi'] = live_web_brief
     if not full_text_allowed:
         envelope['tam_metin_gizlilik_kalkani'] = (
-            'K4/K13 tam metin koruması aktif: Bu mühürlü eserin tam şiir/DOCX/metin içeriği '
+            'Tam metin koruması aktif (eser ayarı): Bu eserin tam şiir/DOCX/metin içeriği '
             'dış yapay zekâ modeline gönderilmez; yalnız başlık ve özet meta verisiyle çalış.'
+        )
+    elif work_perm.get('sealed_book_shield'):
+        envelope['kitap_yayin_korumasi'] = (
+            'Kitap henüz yayınlanmadı: kamuya açık önerilen metinlerde kitabın şiirlerinden yalnız kısa kesit '
+            f"(en çok {work_perm.get('max_public_excerpt_lines', 8)} dize) kullan; tam şiiri paylaşım metnine koyma."
         )
     if revision_note:
         envelope['kullanici_duzeltme_talimati'] = revision_note
@@ -833,6 +858,9 @@ def launch_chain(database, root, data, *, api_key='', default_gemini_model='', m
             })
 
         gateway_cfgs = [c for c in model_gateway.listing(db) if c['connected'] and c['enabled']]
+        if autonomy_policy.text_protected(db, work_id):
+            # Kitap metni taşıyan eser: yalnız yerel ya da ücretli sağlayıcı.
+            gateway_cfgs = [c for c in gateway_cfgs if autonomy_policy.gateway_allows_book_text(c)]
         gateway_by_id = {c['id']: c for c in gateway_cfgs}
 
         goal_req = studio.identifier()
@@ -888,7 +916,8 @@ def launch_chain(database, root, data, *, api_key='', default_gemini_model='', m
             prompt = _specialist_prompt(db, work_id, st, goal_text, idx, len(stages), root=root)
             selected_gw = gateway_by_id.get(picked['model']) if picked['provider'] == 'gateway' else None
             stage_gemini_model = picked['model'] if (picked['provider'] == 'gemini' and picked['model']) else default_gemini_model
-            can_stage_gemini = bool(api_key and stage_gemini_model and model_usage.is_priced(stage_gemini_model) and not selected_gw)
+            can_stage_gemini = bool(_gemini_ok_for(db, work_id, api_key) and stage_gemini_model
+                                    and model_usage.is_priced(stage_gemini_model) and not selected_gw)
             fallback_gw = None
             if not can_stage_gemini and not selected_gw and gateway_cfgs:
                 cand_gw = gateway_cfgs[0]
@@ -1292,7 +1321,7 @@ def escalate_to_meczup(database, root, data, *, api_key='', default_gemini_model
         op_args = {'_creative_preferences': pref, '_stage_meta': new_stage, 'goal_text': reason, 'inherit_previous': True}
         tool_name = 'specialist_synthesis'
         stage_model = picked['model'] if picked['provider'] == 'gemini' else default_gemini_model
-        if api_key and stage_model and model_usage.is_priced(stage_model):
+        if _gemini_ok_for(db, work_id, api_key) and stage_model and model_usage.is_priced(stage_model):
             prompt = _specialist_prompt(db, work_id, new_stage, reason, next_pos, len(stages), root=root)
             cap = model_usage.budget(db, work_id)
             maximum = model_usage.estimate(stage_model, len(prompt.encode()) + 65792, model_usage.OUTPUT_LIMIT)
@@ -1512,7 +1541,8 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
                     route=contract.get('route', 'meczup'),
                 )
                 stage_model = picked['model'] if (picked['provider'] == 'gemini' and picked['model']) else default_gemini_model
-                use_stage_gemini = bool(api_key and stage_model and model_usage.is_priced(stage_model))
+                use_stage_gemini = bool(_gemini_ok_for(db, work_id, api_key) and stage_model
+                                        and model_usage.is_priced(stage_model))
                 st_meta['model'] = stage_model if use_stage_gemini else st_meta.get('model', '')
                 st_meta['model_tier'] = picked['tier']
                 st_meta['model_reason'] = picked['reason']
@@ -1701,8 +1731,8 @@ def compile_work_story(db, root, work, *, model_call=None):
     w = studio.work_row(db, work)
     dna = get_work_dna(db, work)
     docs = [dict(r) for r in db.execute(
-        'SELECT version,title,author,state,created,body FROM work_documents WHERE work=? ORDER BY version ASC', (work,)
-    ).fetchall()] if db.execute("SELECT 1 FROM sqlite_master WHERE name='work_documents'").fetchone() else []
+        'SELECT version,title,author,state,created,body FROM document_versions WHERE work=? ORDER BY version ASC', (work,)
+    ).fetchall()] if db.execute("SELECT 1 FROM sqlite_master WHERE name='document_versions'").fetchone() else []
     memories = [dict(r) for r in db.execute(
         'SELECT room,agent,kind,note,created FROM memory WHERE work=? ORDER BY created ASC LIMIT 30', (work,)
     ).fetchall()]
@@ -1784,7 +1814,7 @@ def capabilities_matrix(db, data_dir, *, gemini_connected=False, youtube_account
         {'id': 'cinecode_25d', 'group': 'Medya (Tablet)', 'title': '2.5D Sahne + WAV Ses Zarfı + Flow Klip + Sesli WebM Video',
          'status': 'ready',
          'detail': 'FFmpeg gerekmeden MatePad WebView içinde sesli, altyazılı ve Flow klipli .webm video üretir.'},
-        {'id': 'docx_audio', 'group': 'Sanat Hatları', 'title': 'Mühürlü Kitap DOCX, WAV Analizi ve İz ve Gölge 3 Konuşmacı Kurgu',
+        {'id': 'docx_audio', 'group': 'Sanat Hatları', 'title': 'Kitap DOCX (asıl nüsha), WAV Analizi ve İz ve Gölge 3 Konuşmacı Kurgu',
          'status': 'ready',
          'detail': 'Tamamen yerel Python/PCM motoruyla çevrimdışı çalışır.'},
         {'id': 'ffmpeg_pc', 'group': 'Masaüstü Ek Araçlar', 'title': 'FFmpeg (-14 LUFS MP4), Yerel Whisper ASR ve Tesseract OCR',

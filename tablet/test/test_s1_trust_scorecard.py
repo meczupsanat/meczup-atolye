@@ -47,7 +47,7 @@ class AlwaysApprovalTests(TrustFixture):
             'Sevdiğim bir şarkının cover denemesi.': 'telif',
             'İş birliği için DM atın.': 'yazisma',
             'Hesabımı silmek istiyorum.': 'hesap',
-            'Bir Asıldan Arta Kalan’dan bir dize.': 'muhurlu_kitap',
+            'Bir Asıldan Arta Kalan’dan bir dize.': 'ana_eser',
         }
         for text, key in cases.items():
             self.assertIn(key, self.reasons(text), text)

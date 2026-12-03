@@ -134,6 +134,10 @@ function memoryAutomaticNotice(automatic) {
   if (automatic.linked && automatic.linked.length) parts.push(automatic.linked.map(l => l.title).join(', ') +
     ' → ' + [...new Set(automatic.linked.map(l => l.series))].join(', ') + ' serisine bağlandı');
   if (parts.length) notify('Hafıza kendiliğinden güncellendi: ' + parts.join('; ') + '. Hafıza panelinden geri alabilirsin.');
+  const opened = automatic.text_opened || [];
+  if (opened.length) notify('Kitap kuralları sadeleşti: ' + opened.map(o => o.title).join(', ') +
+    ' için yapay zekâ artık tam metni görüyor (yalnız ücretli kanaldan; ücretsiz katmana gitmez). ' +
+    'Kamuya açık metinde dize sınırı sürüyor. Eser → Otonomi kuralları → "Eski kalkana dön" ile tek dokunuşla geri alınır.');
 }
 
 function memoryLegacyCard(items, reload) {

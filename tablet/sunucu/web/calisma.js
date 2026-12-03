@@ -1368,11 +1368,32 @@ async function showPublication(draft = {}, selectedId = '', connections = false)
       notify(result.catalog_error || (result.remembered ? 'Gemini anahtarı şifreli kasaya kaydedildi ve etkinleştirildi.' : 'Gemini oturumu güncellendi.'), Boolean(result.catalog_error));
     });
     gemini.form.append(
-      studioField('Gemini API anahtarı', key),
+      studioField('Gemini API anahtarı (ücretsiz proje — taramalar ve günlük işler)', key),
       studioField('Bu cihazda şifreli hatırla (Android Keystore / Yerel Kasa — uygulama kapanınca silinmez)', rememberGemini),
       studioField('Ücretsiz kota %99 güvenlik frenini etkinleştir (manuel USD bütçesi gerektirmez)', freeTierGemini),
       gemini.action
     );
+    // İkinci yuva: faturalı (krediyle ödenen) proje anahtarı. Kitap metni ve Pro yalnız bununla gider.
+    const paidKey = studioControl('input', {type:'password', autocomplete:'off', maxLength:250, placeholder:'AIza…'});
+    const paidForm = studioForm('Ücretli anahtarı kaydet', async () => {
+      await api('/api/gemini-oturum', {slot:'paid', key:paidKey.value, remember:true});
+      paidKey.value = '';
+      await showPublication(draft, '', connections);
+      notify('Ücretli Gemini anahtarı şifreli kasaya kaydedildi. Kitap metni ve Pro artık bu anahtarla gider.');
+    });
+    paidForm.form.append(
+      element('p', workData.gemini_paid ? 'Ücretli anahtar bağlı.' :
+        'Ücretli anahtar yok: kitap metni taşıyan eserlerde metin modele gönderilmez (ücretsiz katman içeriği eğitimde kullanabilir).', 'sub'),
+      studioField('Ücretli (faturalı Google projesi) Gemini anahtarı — kitap metni ve Pro için', paidKey),
+      paidForm.action
+    );
+    if (workData.gemini_paid) {
+      paidForm.form.append(studioButton('Ücretli anahtarı kaldır', async () => {
+        await api('/api/gemini-oturum', {slot:'paid', key:'', remember:false});
+        await showPublication(draft, '', connections);
+        notify('Ücretli Gemini anahtarı kaldırıldı.');
+      }));
+    }
     if (workData.gemini) {
       gemini.form.append(studioButton('Kayıtlı Gemini anahtarını kaldır', async () => {
         await api('/api/gemini-oturum', {key:'', remember:false});
@@ -1396,8 +1417,8 @@ async function showPublication(draft = {}, selectedId = '', connections = false)
       await showPublication(draft, '', connections);
     }));
     settings.append(element('p', 'Şifreli hatırlamayı seçtiğin Gemini ve platform anahtarları Android Keystore / yerel AES-256-GCM kasada saklanır; ZIP yedeklerine asla dahil edilmez.'),
-      element('p', (workData.gemini ? 'Gemini · Aktif' : 'Gemini · Anahtar bekliyor') + ' · ' + (status.x ? 'X · ' + status.x.label : 'X · Bağlı hesap yok')),
-      gemini.form, x.form, youtubeTestControls(status, workData.works, () => showPublication(draft, '', connections)),
+      element('p', (workData.gemini ? 'Gemini · Aktif' : 'Gemini · Anahtar bekliyor') + (workData.gemini_paid ? ' (+ ücretli anahtar)' : '') + ' · ' + (status.x ? 'X · ' + status.x.label : 'X · Bağlı hesap yok')),
+      gemini.form, paidForm.form, x.form, youtubeTestControls(status, workData.works, () => showPublication(draft, '', connections)),
       ...Object.keys(socialModes).map(mode => socialConnection(mode, status.social?.[mode], () => showPublication(draft, '', connections))));
     if (typeof renderMultiSocialSection === 'function') {
       settings.append(renderMultiSocialSection(() => showPublication(draft, '', connections)));
@@ -2187,7 +2208,7 @@ const workflowTemplates = [
     ['Kurgu', 'Video Kurgucusu', 'Görsel anlatım', 'Onaylı metin üzerinden sahne planı, ses bölümleri ve altyazı hazırla.', 'Metin sürümü ve sahne-ses eşleşmesi belli.']
   ]},
   {name:'Meczup Kitabı · Şiir, Redaksiyon ve Baskı Provası', steps:[
-    ['Redaktör', 'Editör', 'Bölüm ve yapı incelemesi', 'Mühürlü aslı değiştirmeden çalışma kopyasında şiir sırasını, anlatı akışını ve bölüm geçişlerini değerlendir.', 'Mühürlü asıl korundu; yapısal öneriler ayrı notta.'],
+    ['Redaktör', 'Editör', 'Bölüm ve yapı incelemesi', 'Asıl nüshayı (son hal) değiştirmeden çalışma kopyasında şiir sırasını, anlatı akışını ve bölüm geçişlerini değerlendir.', 'Asıl nüsha korundu; yapısal öneriler ayrı notta.'],
     ['Redaktör', 'Redaktör', 'Dil ve imla kontrolü', 'Türkçe harf, dize kırımı, italik ve noktalama tutarlılığını yazarın ses ritmini bozmadan incele.', 'Yazım düzeltmeleri ile şiirsel tercihler ayrıldı.'],
     ['Redaktör', 'Mizanpajcı', 'A5 baskı provası', 'Onaylı metin sürümünden okunabilir DOCX/A5 baskı provası ve iç kenar boşluğu kontrolünü hazırla.', 'Satır kırımları ve Türkçe karakterler doğrulandı.'],
     ['Redaktör', 'Kitap Yayıncısı', 'Künye ve teslim listesi', 'Son prova, kapak, künye ve dağıtım hazırlığını tek kontrol listesinde topla.', 'Onaylı sürüm özeti ve teslim kalemleri tam.']

@@ -12,14 +12,27 @@ K4 Layers:
    - Sending external emails / collaborations / sponsorships
    - Dispatching paid external generation jobs (Suno / Flow)
    - Over-cap spending
-   - Editing/deleting sealed book or master originals
+   - Editing/deleting the book's original (son hal / asıl nüsha) or master originals
    - Political or sensitive/controversial public content (NEVER banned — routed to owner!)
    * Rule-based Meczup approval: Routine interactions (e.g. thanking fans, greeting
      replies, preapproved routine posts) proceed under Meczup approval when enabled.
    * Unpublished poem exception: Once-per-work toggle (`allow_full_text_ai`), never
      nagging per message.
+
+Kitap metni kuralları (3 Aralık 2026 kullanıcı kararı). "Mühürlü" yalnız kitabın son
+halinin belge adıydı; koruma anlamı taşımaz. Kurallar ayrıldı:
+  1. Asıl nüsha (son hal) değişmez — `sealed_book_edit` her zaman sahibe gider.
+  2. Yapay zekâ tam metni görür, ama kitap metni taşıyan eserlerde metin yalnız
+     ücretli (faturalı) kanaldan ya da yerel modelden gider; ücretsiz katmana gitmez
+     (Google ücretsiz katmanda içeriği ürün geliştirmede kullanabilir).
+  3. Kitap yayınlanana kadar kamuya açık metinde dize sınırı (`check_sealed_book_leak`):
+     kitabın kendisinde, Ses ve Yankı serisine bağlı eserlerde (şiirleri kullanırlar)
+     ve eski ad sezgisinin yakaladığı eserlerde.
+  4. Ayrı "kitap eseri" onay sınıfı ve R3 yok; kitabı anan paylaşım "ana eser"dir.
+Ayrım otomatiktir; elle yapılmış eser ayarları (`work_ai_permissions`) aynen geçerlidir.
 """
 import re
+import work_context
 import workspace_tools as studio
 
 SENSITIVE_KEYWORDS = (
@@ -61,6 +74,13 @@ def initialize(db):
         max_public_excerpt_lines INTEGER NOT NULL DEFAULT 8,
         updated TEXT NOT NULL
       );
+      -- Kitap metni kuralları: eski kalkandan açılan eserler bir kez bildirilir,
+      -- tek dokunuşla geri alınabilir ('*' satırı tek seferlik geçiş işaretidir).
+      CREATE TABLE IF NOT EXISTS work_text_policy(
+        work TEXT PRIMARY KEY,
+        state TEXT NOT NULL,
+        decided TEXT NOT NULL
+      );
       CREATE TABLE IF NOT EXISTS autonomy_audit_log(
         id TEXT PRIMARY KEY,
         action_kind TEXT NOT NULL,
@@ -92,6 +112,7 @@ def initialize(db):
                 studio.stamp(),
             ),
         )
+    _snapshot_text_policy_change(db)
 
 
 def get_policy(db):
@@ -196,25 +217,178 @@ def update_policy(db, data):
     return get_policy(db)
 
 
+# ------------------------------------------------------------ kitap metni kuralları
+
+BOOK_TITLE_KEYS = ('asildan arta kalan',)
+BOOK_SERIES_KEYS = ('ses ve yanki',)
+# 0.85 öncesi kalkanın ad sezgisi (katlanmış). Bu eserler artık tam kalkan değil;
+# yalnız kamuya açık dize sınırı ve ücretli kanal kuralı sürer.
+LEGACY_NAME_KEYS = ('meczup', 'kitap', 'siir', 'asildan')
+SCOPE_LABELS = {
+    'book': 'Kitabın kendisi (son hal)',
+    'series': 'Ses ve Yankı eseri (kitabın şiirlerini kullanır)',
+    'name': 'Adı kitapla ilgili eser',
+    'manual': 'Elle ayarlandı',
+    'none': 'Kitap metni taşımıyor',
+}
+BOOK_CHANNEL_MESSAGE = ('Bu eser kitap metni taşıyor: metin yalnız ücretli (faturalı) Gemini anahtarıyla ya da '
+                        'yerel modelle gönderilir, ücretsiz katmana gitmez. Ayarlar → Gemini bölümünden ücretli '
+                        'anahtarı ekle ya da yerel model bağla.')
+
+# atolye.py anahtar durumunu buraya bildirir (anahtarın kendisi burada tutulmaz).
+_CHANNELS = {'gemini_paid': False}
+
+
+def set_paid_gemini(available):
+    _CHANNELS['gemini_paid'] = bool(available)
+
+
+def paid_gemini_ready():
+    return _CHANNELS['gemini_paid']
+
+
+def _fold(text):
+    return work_context.folded(text or '').strip()
+
+
+def _legacy_is_book(title, kind):
+    blob = _fold(f'{title or ""} {kind or ""}')
+    return any(k in blob for k in LEGACY_NAME_KEYS)
+
+
+def text_scope(db, work):
+    """Eserin kitap metniyle ilişkisi (0 token): book / series / name / none."""
+    w = db.execute('SELECT title,kind FROM works WHERE id=?', (work,)).fetchone()
+    if not w:
+        return 'none'
+    title = _fold(w['title'])
+    if any(k in title for k in BOOK_TITLE_KEYS):
+        return 'book'
+    try:
+        import memory_layers
+        names, _ = memory_layers.work_lineage(db, work)
+    except Exception:
+        names = set()
+    if any(k in n for n in names for k in BOOK_SERIES_KEYS) or any(k in title for k in BOOK_SERIES_KEYS):
+        return 'series'
+    if _legacy_is_book(w['title'], w['kind']):
+        return 'name'
+    return 'none'
+
+
 def work_permission(db, work):
     if not work:
-        return {'work': '', 'allow_full_text_ai': True, 'sealed_book_shield': False, 'max_public_excerpt_lines': 8}
+        return {'work': '', 'allow_full_text_ai': True, 'sealed_book_shield': False, 'max_public_excerpt_lines': 8,
+                'paid_channel_only': False, 'is_book': False, 'source': 'none', 'scope': 'none',
+                'scope_label': SCOPE_LABELS['none']}
     row = db.execute('SELECT * FROM work_ai_permissions WHERE work=?', (work,)).fetchone()
+    scope = text_scope(db, work)
     if row:
+        # Elle yapılmış ayar aynen geçerli; kalkan ya da kapalı tam metin ücretli kanal ister.
         d = dict(row)
         d['allow_full_text_ai'] = bool(d['allow_full_text_ai'])
         d['sealed_book_shield'] = bool(d['sealed_book_shield'])
+        d.update({'paid_channel_only': d['sealed_book_shield'] or not d['allow_full_text_ai'] or scope != 'none',
+                  'is_book': scope == 'book', 'source': 'manual', 'scope': scope,
+                  'scope_label': SCOPE_LABELS['manual']})
         return d
-    # Check if work looks like the sealed poetry book (Meczup / Kitap / Şiir)
-    w = db.execute('SELECT title,kind FROM works WHERE id=?', (work,)).fetchone()
-    blob = f"{(w['title'] if w else '')} {(w['kind'] if w else '')}".lower()
-    is_book = any(k in blob for k in ('meczup', 'kitap', 'şiir', 'siir', 'asıldan', 'asildan'))
+    protected = scope != 'none'
     return {
         'work': work,
-        'allow_full_text_ai': not is_book,
-        'sealed_book_shield': is_book,
+        'allow_full_text_ai': True,
+        'sealed_book_shield': protected,  # = kamuya açık metinde dize sınırı
         'max_public_excerpt_lines': 8,
+        'paid_channel_only': protected,
+        'is_book': scope == 'book',
+        'source': 'auto',
+        'scope': scope,
+        'scope_label': SCOPE_LABELS[scope],
+        'auto_opened': _text_policy_state(db, work) in ('pending_notice', 'notified'),
     }
+
+
+def text_protected(db, work):
+    """Kitap metni taşıyan eser: metin yalnız ücretli ya da yerel kanaldan modele gider."""
+    return bool(work) and bool(work_permission(db, work).get('paid_channel_only'))
+
+
+def book_text_channel_ready(db):
+    """Ücretli Gemini anahtarı ya da yerel (Ollama) model varsa kitap metni gönderilebilir."""
+    if paid_gemini_ready():
+        return True
+    try:
+        return bool(db.execute("SELECT 1 FROM text_provider_configs WHERE enabled=1 AND "
+                               "(provider='local_openai' OR input_rate>0 OR output_rate>0) LIMIT 1").fetchone())
+    except Exception:
+        return False
+
+
+def gateway_allows_book_text(config):
+    """Yerel model ya da ücretli sağlayıcı: evet. Ücretsiz (0 tarifeli) barındırılan model: hayır."""
+    if not config:
+        return False
+    if config.get('provider') == 'local_openai':
+        return True
+    return bool((config.get('input_rate') or 0) > 0 or (config.get('output_rate') or 0) > 0)
+
+
+def _has(db, table):
+    return bool(db.execute("SELECT 1 FROM sqlite_master WHERE name=?", (table,)).fetchone())
+
+
+def _text_policy_state(db, work):
+    if not _has(db, 'work_text_policy'):
+        return ''
+    row = db.execute('SELECT state FROM work_text_policy WHERE work=?', (work,)).fetchone()
+    return row['state'] if row else ''
+
+
+def _snapshot_text_policy_change(db):
+    """Tek seferlik: eski ad sezgisiyle tam metni kapalı olan (elle ayarsız) eserler artık açık;
+    bunlar bir kez bildirilmek üzere işaretlenir. Temiz kurulumda eser olmadığı için boş geçer."""
+    if not _has(db, 'works') or db.execute("SELECT 1 FROM work_text_policy WHERE work='*'").fetchone():
+        return
+    now = studio.stamp()
+    manual = {r[0] for r in db.execute('SELECT work FROM work_ai_permissions')}
+    for w in db.execute('SELECT id,title,kind FROM works'):
+        if w['id'] not in manual and _legacy_is_book(w['title'], w['kind']):
+            db.execute('INSERT OR IGNORE INTO work_text_policy VALUES(?,?,?)', (w['id'], 'pending_notice', now))
+    db.execute("INSERT OR IGNORE INTO work_text_policy VALUES('*','migrated',?)", (now,))
+
+
+def announce_text_policy(db):
+    """Açılışta bir kez: tam metni artık açılan eserler. Gösterilince 'notified' olur."""
+    if not _has(db, 'work_text_policy'):
+        return []
+    out = []
+    for r in db.execute("SELECT p.work, w.title FROM work_text_policy p JOIN works w ON w.id=p.work "
+                        "WHERE p.state='pending_notice' ORDER BY w.created, w.id"):
+        if db.execute('SELECT 1 FROM work_ai_permissions WHERE work=?', (r['work'],)).fetchone():
+            continue  # bu arada elle ayarlandıysa bildirilecek bir otomatik değişiklik yok
+        perm = work_permission(db, r['work'])
+        out.append({'work': r['work'], 'title': r['title'], 'scope': perm['scope'],
+                    'scope_label': perm['scope_label']})
+    db.execute("UPDATE work_text_policy SET state='notified', decided=? WHERE state='pending_notice'",
+               (studio.stamp(),))
+    return out
+
+
+def revert_text_policy(db, work):
+    """Tek dokunuşla geri al: eser eski tam kalkana döner (elle ayar olarak saklanır)."""
+    studio.work_row(db, work)
+    db.execute('INSERT OR REPLACE INTO work_ai_permissions VALUES(?,?,?,?,?)', (work, 0, 1, 8, studio.stamp()))
+    db.execute('INSERT INTO work_text_policy VALUES(?,?,?) ON CONFLICT(work) DO UPDATE SET state=excluded.state, '
+               'decided=excluded.decided', (work, 'reverted', studio.stamp()))
+    return work_permission(db, work)
+
+
+def restore_auto_text_policy(db, work):
+    """Elle ayarı kaldırıp otomatik kurala döner."""
+    studio.work_row(db, work)
+    db.execute('DELETE FROM work_ai_permissions WHERE work=?', (work,))
+    db.execute('INSERT INTO work_text_policy VALUES(?,?,?) ON CONFLICT(work) DO UPDATE SET state=excluded.state, '
+               'decided=excluded.decided', (work, 'auto', studio.stamp()))
+    return work_permission(db, work)
 
 
 def set_work_permission(db, work, *, allow_full_text_ai=None, sealed_book_shield=None, max_public_excerpt_lines=None):
@@ -325,7 +499,7 @@ def classify_action(db, kind, *, work='', cost_micros=0, text='', sensitivity=''
 
 
 def check_sealed_book_leak(db, work, public_text):
-    """K13 guard: ensure videos/posts never leak full poems from the sealed Meczup book.
+    """K13 guard: until the book is published, public posts carry only short excerpts of its poems.
 
     Allows selected excerpts/verses used in songs (default <= 8 poetic lines),
     while warning/blocking full-poem publication to protect 'yayımlanmamış eser' status.
@@ -339,12 +513,10 @@ def check_sealed_book_leak(db, work, public_text):
     doc_overlap = 0.0
     if work:
         try:
-            doc = db.execute(
-                'SELECT content FROM document_versions WHERE work=? ORDER BY version DESC LIMIT 1',
-                (work,),
-            ).fetchone()
-            if doc and doc['content']:
-                src_lines = {ln.strip().lower() for ln in doc['content'].splitlines() if len(ln.strip()) >= 12}
+            src_lines = set()
+            for body in _book_source_bodies(db, work):
+                src_lines |= {ln.strip().lower() for ln in body.splitlines() if len(ln.strip()) >= 12}
+            if src_lines:
                 pub_lines = {ln.lower() for ln in lines if len(ln) >= 12}
                 if src_lines and pub_lines:
                     matched = len(src_lines & pub_lines)
@@ -354,7 +526,7 @@ def check_sealed_book_leak(db, work, public_text):
                             'blocked': True,
                             'lines': matched,
                             'overlap': round(doc_overlap, 2),
-                            'reason': f'K13 Kitap Kalkanı: Mühürlü kitaptan {matched} dize (sınır {limit}) kamuya açık metinde bulundu. Yalnız şarkıya giren kısa kesitler paylaşılabilir.',
+                            'reason': f'Kitap yayın koruması: Kitabın metninden {matched} dize (sınır {limit}) kamuya açık metinde bulundu. Kitap yayınlanana kadar yalnız şarkıya giren kısa kesitler paylaşılabilir.',
                         }
         except Exception:
             pass
@@ -365,9 +537,26 @@ def check_sealed_book_leak(db, work, public_text):
             'blocked': True,
             'lines': len(short_verse_lines),
             'overlap': round(doc_overlap, 2),
-            'reason': f'K13 Kitap Kalkanı: Kamuya açık metin {len(short_verse_lines)} dize içeriyor (sınır {limit}); tam şiir paylaşımı yerine kısa kesit kullan.',
+            'reason': f'Kitap yayın koruması: Kamuya açık metin {len(short_verse_lines)} dize içeriyor (sınır {limit}); kitap yayınlanana kadar tam şiir yerine kısa kesit kullan.',
         }
     return {'blocked': False, 'lines': len(lines), 'overlap': round(doc_overlap, 2), 'reason': ''}
+
+
+def _book_source_bodies(db, work):
+    """Eserin kendi son metin sürümü + kitabın (son hal) son metin sürümü."""
+    if not _has(db, 'document_versions'):
+        return []
+    targets = [work]
+    for w in db.execute('SELECT id,title FROM works'):
+        if w['id'] != work and any(k in _fold(w['title']) for k in BOOK_TITLE_KEYS):
+            targets.append(w['id'])
+    bodies = []
+    for target in targets:
+        doc = db.execute('SELECT body FROM document_versions WHERE work=? ORDER BY version DESC LIMIT 1',
+                         (target,)).fetchone()
+        if doc and doc['body']:
+            bodies.append(doc['body'])
+    return bodies
 
 
 def log_decision(db, action_kind, tier, decision, *, work='', detail=''):

@@ -241,11 +241,11 @@ finally:
     });
     await pad.evaluate(w => showProjectCenter(w), info.work);
     await pad.locator('#desk-content button[data-tab="studio"]').click();
-    await pad.getByText('K4 · K13 · Yayımlanmamış Metin İzni ve Mühürlü Kitap Kalkanı', {exact: true}).waitFor();
-    await pad.getByText('K4 · K13 · Yayımlanmamış Metin İzni ve Mühürlü Kitap Kalkanı', {exact: true}).click();
-    const allowFullBox = pad.getByLabel('Yayımlanmamış eser tam metni yapay zekâya gönderilebilir (Evet/Hayır)');
+    await pad.getByText('Kitap metni · Yapay zekâ erişimi ve yayın koruması', {exact: true}).waitFor();
+    await pad.getByText('Kitap metni · Yapay zekâ erişimi ve yayın koruması', {exact: true}).click();
+    const allowFullBox = pad.getByLabel('Tam metin yapay zekâya gönderilebilir');
     await allowFullBox.check();
-    await pad.getByRole('button', {name: 'Eser izinlerini kaydet', exact: true}).click();
+    await pad.getByRole('button', {name: 'Eser ayarını elle kaydet', exact: true}).click();
 
     await pad.getByText('K11 · Global Dil Stratejisi ve Sesli Dublaj Stüdyosu', {exact: true}).click();
     await pad.getByText(/Önerilen strateji:/).waitFor();

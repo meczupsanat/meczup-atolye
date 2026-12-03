@@ -232,7 +232,10 @@ class Gel025RuesHardeningAndKurguReelsTest(unittest.TestCase):
             binary=f'{secret_line}\nİkinci gizli dize.\n'.encode('utf-8'),
         )
 
-        # Kitap defaults to allow_full_text_ai=False
+        # Sahip bu eserde tam metni elle kapatır (otomatik kural artık açık bırakır).
+        self.fx.api('/api/otonomi-kurallari', {
+            'action': 'work_permission', 'work': book_id, 'allow_full_text_ai': False,
+        })
         with atolye.database() as db:
             stage = {'room': 'Redaktör', 'agent': 'Editör', 'title': 'Kapak ve arka kapak', 'focus': 'Özet değerlendirme'}
             prompt_blocked = atelier_hierarchy._specialist_prompt(
@@ -247,7 +250,7 @@ class Gel025RuesHardeningAndKurguReelsTest(unittest.TestCase):
                 'work': book_id, 'room': 'Redaktör', 'agent': 'Editör',
                 'message': 'Dosyayı incele', 'mode': 'gemini', 'assets': [asset['id']],
             })
-            self.assertIn('gizlilik kalkanı', err.lower())
+            self.assertIn('tam metin koruması', err.lower())
 
         # Explicitly granting allow_full_text_ai=True opens access cleanly
         self.fx.api('/api/otonomi-kurallari', {
@@ -258,7 +261,17 @@ class Gel025RuesHardeningAndKurguReelsTest(unittest.TestCase):
                 db, book_id, stage, 'Arka kapak stratejisi kur', 0, 1, root=atolye.asset_root(),
             )
             self.assertIn(secret_line, prompt_allowed)
+        # Kitap metni taşıyan eser: yalnız ücretsiz anahtar varken metin gönderilmez.
         with patch.object(atolye, 'API_KEY', 'test-key'):
+            err = self.fx.rejected('/api/sohbet-onizle', {
+                'work': book_id, 'room': 'Redaktör', 'agent': 'Editör',
+                'message': 'Dosyayı incele', 'mode': 'gemini', 'assets': [asset['id']],
+            })
+            self.assertIn('ücretsiz katmana gitmez', err)
+        # Ücretli anahtar bağlıyken metin gider.
+        atolye.autonomy_policy.set_paid_gemini(True)
+        self.addCleanup(atolye.autonomy_policy.set_paid_gemini, False)
+        with patch.object(atolye, 'API_KEY', 'test-key'), patch.object(atolye, 'API_KEY_PAID', 'paid-key'):
             preview = self.fx.api('/api/sohbet-onizle', {
                 'work': book_id, 'room': 'Redaktör', 'agent': 'Editör',
                 'message': 'Dosyayı incele', 'mode': 'gemini', 'assets': [asset['id']],

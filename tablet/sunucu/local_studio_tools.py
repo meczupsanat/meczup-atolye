@@ -211,7 +211,7 @@ def book(db,root,work,args,room,agent):
     page='<!doctype html><meta charset="utf-8"><title>'+html.escape(title)+'</title><style>@page{size:A5;margin:20mm}body{font:12pt Georgia,serif;line-height:1.5}pre{font:inherit;white-space:pre-wrap}h1{break-after:avoid}</style><h1>'+html.escape(title)+'</h1><pre>'+document_word.preview(text,flags)+'</pre>'
     return {'outputs':[save(db,root,work,'kitap-mizanpaj.docx',out.getvalue(),room,agent),
                         save(db,root,work,'kitap-basim-prova.html',page.encode(),room,agent)],
-            'source_version':version,'notice':'A5 çalışma mizanpajı ve baskı provası. Mühürlü kaynak değiştirilmedi.'}
+            'source_version':version,'notice':'A5 çalışma mizanpajı ve baskı provası. Asıl nüsha değiştirilmedi.'}
 
 
 def execute(db,root,work,tool,args,*,room='Tasarı',agent='Araştırmacı'):

@@ -84,7 +84,7 @@ def latest(db, subject_kind, subject, kind):
 # ---------------------------------------------------------------- risk (0 token)
 
 def assess_risk(db, text, *, work='', tier=''):
-    """R3: para/sır/yetki/telif/acı gündem/siyasi-dinî/mühürlü kitap · R1: mekanik iş · R2: diğer."""
+    """R3: para/sır/yetki/telif/acı gündem/siyasi-dinî · R1: mekanik iş · R2: diğer."""
     import trust_system
     reasons = []
     folded = trust_system._folded(str(text or ''))
@@ -95,14 +95,7 @@ def assess_risk(db, text, *, work='', tier=''):
                 reasons.append({'key': key, 'label': trust_system.ALWAYS_LABELS.get(key, key),
                                 'detail': match.group(0).strip()[:60]})
                 break
-    if work and not any(r['key'] == 'muhurlu_kitap' for r in reasons):
-        try:
-            import autonomy_policy
-            if autonomy_policy.work_permission(db, work).get('sealed_book_shield'):
-                reasons.append({'key': 'muhurlu_kitap', 'label': trust_system.ALWAYS_LABELS['muhurlu_kitap'],
-                                'detail': 'eser'})
-        except Exception:
-            pass
+    # Kitapla ilgili eserler artık kendiliğinden R3 değildir; risk metinden hesaplanır.
     recommendation = orchestra_ops.recommend_for_prompt(None, text)
     if reasons:
         risk = 'R3'

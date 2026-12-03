@@ -39,7 +39,7 @@ ITEMS = [
 ("HATA-HAFIZA","Koordinasyon","Önceki başarısız denemelerden kullanıcı denetimli öğrenme","partial","P2","docs/TOPLU_GELISTIRME_PLANI.md","Başarısızlık nedeni, geçerlilik süresi ve önleyici kararlar göreve bağlanmalı."),
 ("ESIK","Yaratıcı kalite","Eşik gerçek master, güfte senkronu ve final yayın paketi","device_pending","P0","docs/gelistirmeler/GEL-001-064-gercek-kabul.md","Kaynak izinli gerçek ses ve dinleyerek doğrulanan çıktı; gerçek yayın yok."),
 ("IZ-GOLGE","Yaratıcı kalite","İz ve Gölge üç uzak ses, animasyon ve yayın bölümü","partial","P1","docs/PROJE_PUSULASI.md","A/B/C gerçek ses izinleri, video sahne ve ortak paket kabulü."),
-("MEZCUP-KITAP","Yaratıcı kalite","Meczup 60 şiir, metin biçimi, son mizanpaj ve kitap","partial","P1","docs/PROJE_PUSULASI.md","Mühürlü asıl korunur; gerçek şiir DOCX ve basım provasını kabul."),
+("MEZCUP-KITAP","Yaratıcı kalite","Meczup 60 şiir, metin biçimi, son mizanpaj ve kitap","partial","P1","docs/PROJE_PUSULASI.md","Asıl nüsha (son hal) korunur; gerçek şiir DOCX ve basım provasını kabul."),
 ("RENDER","Medya","Gerçek video/animasyon renderı ve tekrar üretilebilir reçete","not_implemented","P2","tablet/VIDEO_KURGU_YETKINLIK.md","Mevcut plan/sesli roughcut final video değildir; uygun cihaz/editör doğrula."),
 ("SES-ASR","Medya","Gerçek ses içerik analizi, Türkçe döküm ve güfte hizalama","partial","P2","tablet/VIDEO_KURGU_YETKINLIK.md","PCM ölçümü dinleme değildir; model/izin/maliyet/kalite testi ayrı."),
 ("OCR","Kitap","Taranmış PDF OCR ve tam kitap son mizanpajı","not_implemented","P2","docs/TOPLU_GELISTIRME_PLANI.md","Gerçek tarama, Türkçe metin karşılaştırma, format koruma."),
