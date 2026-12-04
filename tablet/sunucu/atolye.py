@@ -3100,6 +3100,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == '/api/suno':
             action = studio.field(data, 'action', 24)
             identity = studio.field(data, 'id', 32, False)
+            if action == 'choose':  # ağ işi: veritabanı işlemi dışında
+                return suno_music.choose(database, asset_root(), identity, studio.field(data, 'clip', 120),
+                                         caller=suno_caller)
             with database() as db:
                 db.execute('BEGIN IMMEDIATE')
                 if action == 'approve':

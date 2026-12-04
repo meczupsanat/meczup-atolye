@@ -29,9 +29,14 @@ POLL_SECONDS = 12
 POLL_ROUNDS = 12                # tek koşuda en çok ~2,5 dk; sonra bir sonraki tetikte sürer
 POLL_GIVE_UP_HOURS = 6
 
-CAPS = ('uret', 'kayittan', 'uzat', 'cover', 'stem', 'bolum', 'kredi', 'durum')
+CAPS = ('uret', 'kayittan', 'uzat', 'cover', 'stem', 'bolum', 'kredi', 'durum', 'indir')
 LABELS = {'uret': 'üret', 'kayittan': 'ses kaydından başla', 'uzat': 'uzat', 'cover': 'cover', 'stem': 'stem',
-          'bolum': 'bölüm değiştir', 'kredi': 'kredi', 'durum': 'durum', 'ses': 'Suno Voices', 'sozyazar': 'söz yazar'}
+          'bolum': 'bölüm değiştir', 'kredi': 'kredi', 'durum': 'durum', 'indir': 'indir', 'ses': 'Suno Voices',
+          'sozyazar': 'söz yazar'}
+SONG_PAGE = 'https://suno.com/song/'
+# Suno indirme hakkı (3 Eylül 2026'dan beri): Pro ayda 20, Premier 60 şarkı; aynı şarkıyı yeniden indirmek ve
+# stem'leri sayılmaz. Bu yüzden Atölye denemeleri indirmez; sürümler Suno'da dinlenir, yalnız seçilen indirilir.
+DOWNLOADS = {2500: 20, 10000: 60}
 JOB_CAPS = ('uret', 'kayittan', 'uzat', 'cover', 'stem', 'bolum')
 
 # Sıra önemli: ilk eşleşen yetenek. Söz yazan araç ayrı tutulur ve hiç çağrılmaz (söz sahipten, birebir).
@@ -44,6 +49,7 @@ RULES = (
     ('cover', r'cover|remix|reimagin'),
     ('kayittan', r'upload|voice[\s_-]*memo|from[\s_-]*audio|audio[\s_-]*input|recording|hum|audio[\s_-]*prompt'),
     ('ses', r'persona|suno[\s_-]*voices?|voice[\s_-]*(id|model|clone)'),
+    ('indir', r'download|export|get[\s_-]*(mp3|wav|audio[\s_-]*file)'),
     ('durum', r'status|^get[\s_-]*(song|clip|track|generation|task)|feed|poll|retriev|fetch[\s_-]*(song|clip)|^get$'),
     ('uret', r'(generat|creat|make|compos)\w*[\s_-]*(a[\s_-]*)?(song|music|track)|^(song|music)[\s_-]*(generat|creat)|^generate$|^create$'),
 )
@@ -116,7 +122,7 @@ def classify(tool):
         if re.search(pattern, name.replace('_', ' ')) or re.search(pattern, name):
             return cap
     for cap, pattern in RULES:
-        if cap in ('sozyazar', 'kredi', 'stem', 'bolum', 'uzat', 'cover', 'kayittan', 'ses') and re.search(pattern, text):
+        if cap in ('sozyazar', 'kredi', 'stem', 'bolum', 'uzat', 'cover', 'kayittan', 'ses', 'indir') and re.search(pattern, text):
             return cap
     if re.search(RULES[-1][1], text) or re.search(r'\b(song|music)\b', text):
         return 'uret'
@@ -150,7 +156,7 @@ def _accepts_inline_audio(schema):
 
 def _needs(cap):
     return {'uret': ('style',), 'kayittan': ('audio',), 'uzat': ('song',), 'cover': ('song',),
-            'stem': ('song',), 'bolum': ('song', 'start', 'end')}.get(cap, ())
+            'stem': ('song',), 'bolum': ('song', 'start', 'end'), 'indir': ('song',)}.get(cap, ())
 
 
 def capability_map(tools):
@@ -343,7 +349,7 @@ def _int(text):
 def local_spend(db):
     month = _month()
     row = db.execute("SELECT COALESCE(SUM(CASE WHEN spent>0 THEN spent ELSE estimate END),0) FROM suno_jobs "
-                     "WHERE substr(updated,1,7)=? AND state IN ('tamam','uretiliyor','geri-alindi')", (month,)).fetchone()
+                     "WHERE substr(updated,1,7)=? AND state IN ('tamam','secim','uretiliyor','geri-alindi')", (month,)).fetchone()
     return int(row[0] or 0)
 
 
@@ -812,20 +818,8 @@ def _poll(database, root, srv, cmap, job, *, caller, http, sleep, first=None):
 
 
 def _finish(database, root, srv, cmap, job, parsed, inline, *, caller, http):
-    payloads = list(inline)
-    errors = []
-    for clip in parsed['clips']:
-        if len(payloads) >= MAX_CLIPS:
-            break
-        try:
-            payloads.append(fetch_audio(clip['url'], http=http))
-        except ValueError as exc:
-            errors.append(str(exc))
-    if not payloads:
-        _update(database, job['id'], state='hata', seen=0,
-                note='Suno şarkıyı üretti ama dosya indirilemedi (' + '; '.join(errors)[:200] + '). Şarkı Suno kitaplığında.')
-        return None
-    saved = save_clips(database, root, job, payloads)
+    """Üretim bitti. Suno'nun indirme hakkı sınırlı olduğu için denemeler indirilmez: sürümler Suno'da dinlenir,
+    sahip seçtiğini "Bu sürümü indir" ile alır. MCP sesi zaten satır içi döndürdüyse (veri elimizde) kaydedilir."""
     after = read_credits(database, srv, cmap, caller, force=True) if (cmap.get('caps') or {}).get('kredi') else None
     spent = 0
     if after and isinstance(job['remote'].get('before'), int) and job['remote'].get('source') != 'yerel':
@@ -834,12 +828,89 @@ def _finish(database, root, srv, cmap, job, parsed, inline, *, caller, http):
             with database() as db:
                 _set(db, 'cost:' + job['kind'], spent)
     ids = [c['id'] for c in parsed['clips'] if c.get('id')] or job['remote'].get('ids', [])
-    _update(database, job['id'], state='tamam', seen=0, assets=saved, spent=spent,
-            remote={**job['remote'], 'ids': ids[:8], 'status': 'done'},
-            note=f"Suno {LABELS[job['kind']]}: {len(saved)} sürüm esere eklendi"
-                 + (f' · {spent} kredi' if spent else '') + '.')
-    _music_follow(database, job['id'], saved)
-    return saved
+    clips = [{'id': c.get('id', ''), 'url': c['url'], 'title': c.get('title', '')} for c in parsed['clips']][:MAX_CLIPS]
+    if not clips and not inline:
+        clips = [{'id': i, 'url': '', 'title': ''} for i in ids[:MAX_CLIPS]]
+    remote = {**job['remote'], 'ids': ids[:8], 'status': 'done', 'clips': clips}
+    credit = f' · {spent} kredi' if spent else ''
+    if inline:
+        saved = save_clips(database, root, job, list(inline))
+        for idx, entry in enumerate(saved):
+            entry['clip'] = clips[idx]['id'] if idx < len(clips) else ''
+        _update(database, job['id'], state='tamam', seen=0, assets=saved, spent=spent, remote=remote,
+                note=f"Suno {LABELS[job['kind']]}: {len(saved)} sürüm esere eklendi{credit}.")
+        _music_follow(database, job['id'], saved)
+        return saved
+    if not clips:
+        _update(database, job['id'], state='hata', seen=0, remote=remote,
+                note='Suno şarkıyı üretti ama sürüm bilgisi dönmedi; şarkı Suno kitaplığında.')
+        return None
+    with database() as db:
+        quota = download_view(db)
+    _update(database, job['id'], state='secim', seen=0, spent=spent, remote=remote,
+            note=(f"Suno {len(clips)} sürüm üretti{credit}. Suno’da dinle, beğendiğini indir "
+                  f"(bu ay {quota['used']}/{quota['limit']} indirme)."))
+    return clips
+
+
+def download_view(db):
+    month = _month()
+    used = _get(db, 'downloads:' + month, []) or []
+    monthly = int(_get(db, 'monthly', DEFAULT_MONTHLY) or DEFAULT_MONTHLY)
+    snap = _get(db, 'credits') or {}
+    plan = snap.get('total') or monthly
+    limit = _get(db, 'downloads_limit') or DOWNLOADS.get(plan, 60 if plan >= 10000 else 20)
+    return {'used': len(used), 'limit': int(limit), 'clips': used}
+
+
+def choose(database, root, identity, clip_id, *, caller, http=None):
+    """Sahibin seçtiği sürümü indirir (Suno indirme hakkından bir şarkı; aynı şarkı yeniden sayılmaz).
+    Ağ işi veritabanı işlemi dışında. İndirme aracı varsa önce o, yoksa sonuç adresi."""
+    with database() as db:
+        job = _row(db, identity)
+        srv = server(db)
+        cmap = caps_now(db) if srv else {}
+        quota = download_view(db)
+    if job['state'] not in ('secim', 'tamam'):
+        raise ValueError('Bu Suno işinde seçilecek sürüm yok.')
+    clips = job['remote'].get('clips') or []
+    pos = next((i for i, c in enumerate(clips) if c['id'] == clip_id), None)
+    if pos is None:
+        raise ValueError('Bu sürüm bu işe ait değil.')
+    if any(a.get('clip') == clip_id for a in job['assets']):
+        raise ValueError('Bu sürüm zaten eserde.')
+    clip = clips[pos]
+    payload = None
+    cap = (cmap.get('caps') or {}).get('indir')
+    if srv and srv['connected'] and usable(cmap, 'indir') and clip_id:
+        result = caller(srv, cap['tool'], {cap['fields']['song']: clip_id}, request_id=studio.identifier(), work=job['work'])
+        inline = _inline_audio(result)
+        if inline:
+            payload = inline[0]
+        else:
+            got = parse_result(result)['clips']
+            clip = {**clip, 'url': got[0]['url']} if got else clip
+    if payload is None:
+        if not clip.get('url'):
+            raise ValueError('Bu sürümün indirme adresi yok; Suno’dan indirip esere ekle.')
+        payload = fetch_audio(clip['url'], http=http)
+    raw, ext = payload
+    import project_center
+    name = f"{_safe_title(job['title'])} · Suno {LABELS[job['kind']]} {pos + 1}{ext}"
+    with database() as db:
+        db.execute('BEGIN IMMEDIATE')
+        out = project_center.save_file(db, root, job['work'], name, raw, room=ROOM, agent=AGENT)
+        entry = {'asset': out['asset'], 'name': name, 'bytes': out['bytes'], 'clip': clip_id}
+        assets = _row(db, identity)['assets'] + [entry]
+        used = _get(db, 'downloads:' + _month(), []) or []
+        if clip_id and clip_id not in used:
+            used.append(clip_id)
+            _set(db, 'downloads:' + _month(), used)
+        db.execute("UPDATE suno_jobs SET state='tamam',seen=0,assets=?,note=?,updated=? WHERE id=?",
+                   (json.dumps(assets, ensure_ascii=False),
+                    f"Sürüm {pos + 1} esere indirildi (bu ay {len(used)}/{quota['limit']} indirme).", studio.stamp(), identity))
+    _music_follow(database, identity, [entry])
+    return {'ok': True, 'asset': entry, 'notice': f'Sürüm {pos + 1} esere indirildi.'}
 
 
 def _music_follow(database, identity, saved):
@@ -870,6 +941,8 @@ def _song_id_for(db, asset_id):
         assets = json.loads(row['assets'] or '[]')
         ids = json.loads(row['remote'] or '{}').get('ids', [])
         for idx, entry in enumerate(assets):
+            if entry.get('asset') == asset_id and entry.get('clip'):
+                return entry['clip']
             if entry.get('asset') == asset_id and ids:
                 return ids[min(idx, len(ids) - 1)]
     return ''
@@ -1191,6 +1264,11 @@ def undo(db, root, identity):
                    ('Bağlantı geri alındı; dosyan eserde duruyor.', studio.stamp(), identity))
         return {'ok': True, 'notice': 'Dosyanın bu işe bağlantısı geri alındı (dosya eserde duruyor).'}
     removed = remove_assets(db, root, [a for a in job['assets'] if not a.get('owner')])
+    if job['remote'].get('clips'):
+        db.execute("UPDATE suno_jobs SET state='secim',assets='[]',seen=1,note=?,updated=? WHERE id=?",
+                   (f'{removed} dosya eserden kaldırıldı; sürümler Suno’da duruyor, istersen başkasını indir.',
+                    studio.stamp(), identity))
+        return {'ok': True, 'notice': f'{removed} Suno dosyası eserden kaldırıldı; sürümler Suno’da duruyor.'}
     db.execute("UPDATE suno_jobs SET state='geri-alindi',seen=1,note=?,updated=? WHERE id=?",
                (f'{removed} Suno dosyası eserden kaldırıldı (kredi geri gelmez; şarkı Suno kitaplığında kalır).',
                 studio.stamp(), identity))
@@ -1211,7 +1289,7 @@ def set_monthly(db, value):
 
 # ---------------------------------------------------------------- görünüm
 
-STATE_LABELS = {'bekliyor': 'Sırada', 'uretiliyor': 'Suno’da üretiliyor', 'tamam': 'Esere eklendi', 'onay': 'Onayını bekliyor',
+STATE_LABELS = {'bekliyor': 'Sırada', 'uretiliyor': 'Suno’da üretiliyor', 'tamam': 'Esere eklendi', 'secim': 'Dinle ve seç', 'onay': 'Onayını bekliyor',
                 'elle': 'Suno’da elle', 'soru': 'Sorum var', 'hata': 'Durdu', 'baglanti': 'Suno bağlantısı bekleniyor',
                 'geri-alindi': 'Geri alındı', 'iptal': 'İptal'}
 
@@ -1223,6 +1301,9 @@ def view(job, titles=None):
             'title': job['title'], 'style': job['style'], 'vocal': job['vocal'], 'note': job['note'],
             'lyrics': job['lyrics'] if job['state'] in ('elle', 'soru') else '',
             'lyrics_source': job['lyrics_source'], 'assets': job['assets'], 'params': job['params'],
+            'clips': [{'id': c['id'], 'listen': (SONG_PAGE + c['id']) if c.get('id') else c.get('url', ''),
+                       'downloaded': any(a.get('clip') == c['id'] for a in job['assets'])}
+                      for c in (job['remote'].get('clips') or []) if c.get('id') or c.get('url')],
             'undo': job['state'] == 'tamam', 'created': job['created']}
 
 
@@ -1241,7 +1322,7 @@ def status(db, work=None):
     return {'connected': bool(srv and srv['connected']), 'known': bool(srv), 'server': srv['id'] if srv else '',
             'tools': len(srv['tools']) if srv else 0, 'skipped': json.loads(srv.get('skipped') or '[]') if srv else [],
             'capabilities': summary(cmap) if srv else '', 'caps': {k: usable(cmap, k) for k in CAPS},
-            'credits': credit_view(db), 'jobs': listing(db, work), 'studio': studio_advice(db),
+            'credits': credit_view(db), 'downloads': download_view(db), 'jobs': listing(db, work), 'studio': studio_advice(db),
             'music_ops': _music_listing(db, work)}
 
 
@@ -1258,7 +1339,7 @@ def brief(db):
     if not db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='suno_jobs'").fetchone():
         return []
     titles = {r['id']: r['title'] for r in db.execute('SELECT id,title FROM works')}
-    rows = db.execute("SELECT * FROM suno_jobs WHERE seen=0 AND state IN ('onay','elle','soru','hata','tamam','baglanti') "
+    rows = db.execute("SELECT * FROM suno_jobs WHERE seen=0 AND state IN ('onay','elle','soru','hata','tamam','baglanti','secim') "
                       "ORDER BY updated DESC LIMIT 4").fetchall()
     return [view(item(r), titles) for r in rows]
 

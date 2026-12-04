@@ -40,6 +40,17 @@ function sunoCard(job, refresh, {showWork = false} = {}) {
     row.append(studioButton('Tamam', () => sunoAction({action:'seen', id:job.id}, refresh)));
   } else if (job.state === 'baglanti') {
     row.append(studioButton('Suno’yu bağla', () => connectMcpPreset('suno_official', refresh)));
+  } else if (job.state === 'secim' || job.state === 'tamam') {
+    // Suno indirme hakkı sınırlı: sürümleri Suno'da dinle, yalnız seçtiğini indir (aynı şarkı yeniden sayılmaz).
+    (job.clips || []).forEach((clip, index) => {
+      if (clip.downloaded) return;
+      if (clip.listen) row.append(studioLink('Sürüm ' + (index + 1) + '’i Suno’da dinle', clip.listen));
+      if (clip.id) row.append(studioButton('Sürüm ' + (index + 1) + '’i indir',
+        () => sunoAction({action:'choose', id:job.id, clip:clip.id}, refresh)));
+    });
+  }
+  if (job.state === 'secim') {
+    row.append(studioButton('Şimdilik değil', () => sunoAction({action:'seen', id:job.id}, refresh)));
   } else if (job.state === 'tamam') {
     for (const out of job.assets || []) row.append(studioButton(out.name, () => downloadWorkAsset(out.asset, out.name)));
     row.append(studioButton('Geri al', () => sunoAction({action:'undo', id:job.id}, refresh)));
@@ -90,7 +101,8 @@ async function sunoPanel(work, host) {
   const c = data.credits || {};
   const line = element('p', 'Bu ay Suno kredisi: ' + c.used + ' / ' + c.total + ' kullanıldı'
     + (c.source === 'yerel' ? ' (Suno kredi aracı yok: Atölye kendi harcamasını sayıyor)' : '')
-    + (c.continued ? ' · %80 freni bu ay kaldırıldı' : ''), 'suno-credits');
+    + (c.continued ? ' · %80 freni bu ay kaldırıldı' : '')
+    + (data.downloads ? ' · indirme ' + data.downloads.used + ' / ' + data.downloads.limit : ''), 'suno-credits');
   host.append(line);
   if (c.source !== 'suno') {
     const input = studioControl('input', {type:'number', min:10, max:100000, value:c.total, 'aria-label':'Aylık Suno kredisi'});

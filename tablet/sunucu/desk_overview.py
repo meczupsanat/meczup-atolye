@@ -220,6 +220,9 @@ def daily_brief(db, now=None):
     waiting = sum(1 for j in suno if j['state'] in ('onay', 'soru'))
     if waiting:
         lines.insert(0, f'Suno’da senden yanıt bekleyen {waiting} müzik işi var.')
+    picking = sum(1 for j in suno if j['state'] == 'secim')
+    if picking:
+        lines.insert(0, f'Suno’da dinleyip seçmeni bekleyen {picking} şarkı var.')
     if flow['requests']:
         lines.insert(0, f"Flow’da üretilecek {len(flow['requests'])} sahne var; istemler kartlarda hazır.")
     if not lines:

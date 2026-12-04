@@ -29,7 +29,7 @@
       "rerun_2026_12_03": "654/655 Python geçti; 1 test yalnız tzdata eksik ortamda düşüyor. 0.83-test.4 -> 0.85 şema yükseltmesi: 210/210 tablo ve tüm sütunlar eşleşti.",
       "migration_083": "PASS tablet/test/migrate_083.py: 0.83-test.4 (310dfd6) -> current, rows/schema/files preserved",
       "son_hal_2026_12_03": "S13, S3+S4, S5+S6, S23+S24 (otomatik), S1+S2+S18 tamam (docs/SON_HAL.md 7. bölüm). Son ölçüm: 694/695 Python (1 test yalnız tzdata eksik ortamda), 26/26 tarayıcı, 0.83-test.4 -> güncel geçiş PASS (223 tablo).",
-      "son_hal_2026_12_04_suno": "S26 Suno MCP ile müzik (docs/SON_HAL.md 6v: Suno-a..e) tamam; canlı Suno bağlantısı kabulde. Son ölçüm: 881/882 Python (1 test yalnız tzdata eksik ortamda), 34/34 tarayıcı, 0.83-test.4 -> güncel geçiş PASS (249 tablo)."
+      "son_hal_2026_12_04_suno": "S26 Suno MCP ile müzik (docs/SON_HAL.md 6v: Suno-a..f; denemeler indirilmez, seçilen sürüm indirilir) tamam; canlı Suno bağlantısı kabulde. Son ölçüm: 883/884 Python (1 test yalnız tzdata eksik ortamda), 34/34 tarayıcı, 0.83-test.4 -> güncel geçiş PASS (249 tablo)."
     },
     "user_device_acceptance": {
       "installed_and_opened": false,

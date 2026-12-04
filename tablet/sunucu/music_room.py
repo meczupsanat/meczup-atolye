@@ -253,7 +253,7 @@ def from_stage(db, root, work, job, text):
         source = _find(audio, names['source'])
         waits = ''
         if not source:
-            pending = db.execute("SELECT id FROM suno_jobs WHERE work=? AND state IN ('bekliyor','uretiliyor','onay','soru','elle','baglanti') "
+            pending = db.execute("SELECT id FROM suno_jobs WHERE work=? AND state IN ('bekliyor','uretiliyor','onay','soru','elle','baglanti','secim') "
                                  "ORDER BY created DESC LIMIT 1", (work,)).fetchone()
             generated = suno_music._generated_ids(db)
             source = next((r for r in audio if r['id'] in generated), None) if not pending else None

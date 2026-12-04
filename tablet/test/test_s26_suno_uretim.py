@@ -169,36 +169,66 @@ class SunoFlowTests(unittest.TestCase):
         with atolye.database() as db:
             return suno_music._row(db, identity)
 
-    def test_generates_without_approval_downloads_and_learns_cost(self):
+    def test_generates_without_approval_then_owner_listens_and_downloads_only_chosen(self):
         self.connect()
         job = self.job()
         fake = FakeSuno(status_rounds=2)
-        self.run_jobs(fake)
+        fetched = []
+
+        def http(method, url, body=b'', headers=None, *, max_bytes=0, timeout=0):
+            fetched.append(url)
+            return http_ok(method, url)
+        self.run_jobs(fake, http)
         row = self.state(job['id'])
-        self.assertEqual(row['state'], 'tamam', row['note'])
-        self.assertEqual(len(row['assets']), 2)
-        with atolye.database() as db:
-            self.assertEqual(db.execute("SELECT tier,decision FROM autonomy_audit_log WHERE action_kind='suno_generation'").fetchone()[:],
-                             (2, 'auto'))
+        self.assertEqual(row['state'], 'secim', row['note'])
+        self.assertEqual(fetched, [])  # Suno indirme hakkı: denemeler indirilmez
         self.assertEqual(row['spent'], 10)
+        self.assertIn('bu ay 0/20 indirme', row['note'])
         sent = next(c for c in fake.calls if c[0] == 'create_song')
         self.assertEqual(sent[1]['lyrics'], 'Zamanın sonsuzluğunu ararken\nbir eşikte durdum.')
         self.assertEqual(sent[1]['instrumental'], False)
         self.assertRegex(sent[2], '^[0-9a-f]{32}$')
         self.assertNotIn('generate_lyrics', [c[0] for c in fake.calls])
         with atolye.database() as db:
-            names = [r['name'] for r in db.execute('SELECT name FROM assets WHERE work=?', (self.work,))]
-            self.assertIn('Eşik · Suno üret 1.mp3', names)
             self.assertEqual(suno_music._get(db, 'cost:uret'), 10)
-            brief = suno_music.brief(db)
-        self.assertEqual(brief[0]['state'], 'tamam')
-        # tek dokunuşla geri al: dosyalar eserden kalkar
-        self.fx.api('/api/suno', {'action': 'undo', 'id': job['id']})
+            card = suno_music.brief(db)[0]
+        self.assertEqual(card['state'], 'secim')
+        self.assertEqual([c['listen'] for c in card['clips']], ['https://suno.com/song/c1', 'https://suno.com/song/c2'])
+        # sahip ikinci sürümü seçer → yalnız o indirilir
+        suno_music.choose(atolye.database, atolye.asset_root(), job['id'], 'c2', caller=fake, http=http)
+        self.assertEqual(fetched, ['https://cdn1.suno.ai/c2.mp3'])
+        row = self.state(job['id'])
+        self.assertEqual((row['state'], row['assets'][0]['name'], row['assets'][0]['clip']), ('tamam', 'Eşik · Suno üret 2.mp3', 'c2'))
         with atolye.database() as db:
-            self.assertFalse([r for r in db.execute('SELECT 1 FROM assets WHERE name LIKE ?', ('%Suno üret%',))])
-        self.assertEqual(self.state(job['id'])['state'], 'geri-alindi')
-        for asset in row['assets']:
-            self.assertFalse((atolye.asset_root() / asset['asset']).exists())
+            self.assertEqual(suno_music.download_view(db)['used'], 1)
+            self.assertEqual(suno_music._song_id_for(db, row['assets'][0]['asset']), 'c2')
+        with self.assertRaisesRegex(ValueError, 'zaten'):
+            suno_music.choose(atolye.database, atolye.asset_root(), job['id'], 'c2', caller=fake, http=http)
+        # Geri al: dosya eserden kalkar, sürümler Suno'da durur, yeniden seçilebilir
+        path = atolye.asset_root() / row['assets'][0]['asset']
+        self.fx.api('/api/suno', {'action': 'undo', 'id': job['id']})
+        self.assertFalse(path.exists())
+        self.assertEqual(self.state(job['id'])['state'], 'secim')
+        suno_music.choose(atolye.database, atolye.asset_root(), job['id'], 'c2', caller=fake, http=http)
+        with atolye.database() as db:
+            self.assertEqual(suno_music.download_view(db)['used'], 1)  # aynı şarkı yeniden sayılmaz
+
+    def test_download_tool_is_used_when_listed(self):
+        download = {'name': 'download_song', 'description': 'Download a song file by clip id.',
+                    'inputSchema': {'type': 'object', 'properties': {'clip_id': {'type': 'string'}}, 'required': ['clip_id']}}
+        self.connect(TOOLS + [download])
+        job = self.job()
+        fake = FakeSuno()
+        self.run_jobs(fake)
+        calls = []
+
+        def caller(srv, tool, args, request_id='', work=''):
+            calls.append((tool, args))
+            return {'content': [{'type': 'audio', 'mimeType': 'audio/mpeg', 'data': __import__('base64').b64encode(MP3).decode()}]}
+        suno_music.choose(atolye.database, atolye.asset_root(), job['id'], 'c1', caller=caller,
+                          http=lambda *a, **k: self.fail('adres indirilmemeliydi'))
+        self.assertEqual(calls, [('download_song', {'clip_id': 'c1'})])
+        self.assertEqual(self.state(job['id'])['state'], 'tamam')
 
     def test_brake_at_80_percent_and_continue_this_month(self):
         self.connect()
@@ -214,7 +244,7 @@ class SunoFlowTests(unittest.TestCase):
         self.assertEqual([tuple(r) for r in log], [(3, 'owner_required')])
         self.fx.api('/api/suno', {'action': 'approve', 'id': job['id']})
         self.run_jobs(fake)
-        self.assertEqual(self.state(job['id'])['state'], 'tamam')
+        self.assertEqual(self.state(job['id'])['state'], 'secim')
 
     def test_over_remaining_and_paid_tool_need_approval(self):
         self.connect()
@@ -227,7 +257,7 @@ class SunoFlowTests(unittest.TestCase):
         self.assertEqual((row['state'], row['reason']), ('onay', 'kredi'))
         self.fx.api('/api/suno', {'action': 'approve', 'id': job['id']})
         self.run_jobs(fake)
-        self.assertEqual(self.state(job['id'])['state'], 'tamam')
+        self.assertEqual(self.state(job['id'])['state'], 'secim')
         paid = [dict(TOOLS[0], description='Create a song. Extra charge applies (purchase add-on credits).')] + TOOLS[1:]
         self.connect(paid)
         job2 = self.job()
@@ -256,7 +286,7 @@ class SunoFlowTests(unittest.TestCase):
         self.connect([t for t in TOOLS if t['name'] != 'get_credits'])
         fake = FakeSuno()
         self.run_jobs(fake)
-        self.assertEqual(self.state(job['id'])['state'], 'tamam')
+        self.assertEqual(self.state(job['id'])['state'], 'secim')
         status = self.fx.api('/api/suno?work=' + self.work)
         self.assertEqual(status['credits']['source'], 'yerel')
         self.assertEqual(status['credits']['used'], 10)

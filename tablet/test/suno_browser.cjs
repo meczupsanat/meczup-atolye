@@ -23,6 +23,9 @@ with atolye.database() as db:
     db.execute("UPDATE suno_jobs SET state='onay',reason='fren',note='Bu ay Suno kredisinin %82’i kullanıldı.' WHERE id=?",(a['id'],))
     b=suno_music.create(db,work=fx.work,kind='uret',title='Tecrit',style='piyano',lyrics=LYRICS,lyrics_source='talimat')
     db.execute("UPDATE suno_jobs SET state='elle',reason='elle',note='Suno aracında söz alanı yok' WHERE id=?",(b['id'],))
+    c=suno_music.create(db,work=fx.work,title='İç Çöküş',style='piyano',lyrics=LYRICS,lyrics_source='talimat')
+    db.execute("UPDATE suno_jobs SET state='secim',note='Suno 2 sürüm üretti.',remote=? WHERE id=?",
+               (json.dumps({'clips':[{'id':'c1','url':'https://cdn1.suno.ai/c1.mp3'},{'id':'c2','url':'https://cdn1.suno.ai/c2.mp3'}]}),c['id']))
 mcp_tools.KEYS['suno_official']='tok'
 signal.signal(signal.SIGTERM,lambda *_:sys.exit())
 try:
@@ -43,7 +46,8 @@ finally:fx.doCleanups()
   await page.waitForFunction(()=>document.getElementById('connection').textContent==='Bağlı');
   await page.locator('#open-today').click();
   await page.locator('.today-brief .suno-card').first().waitFor();
-  assert.match(await page.locator('.today-brief li').first().textContent(),/Suno’da senden yanıt bekleyen 1 müzik işi/);
+  const briefLines=(await page.locator('.today-brief li').allTextContents()).join(' | ');
+  assert.match(briefLines,/Suno’da senden yanıt bekleyen 1 müzik işi/);
   const byTitle=title=>page.locator('.today-brief .suno-card').filter({has:page.locator('.flow-card-head',{hasText:new RegExp('· '+title+'$')})});
   const brake=byTitle('Eşik');
   assert.match(await brake.textContent(),/Onayını bekliyor · Bu ay Suno kredisinin %82/);
@@ -51,6 +55,11 @@ finally:fx.doCleanups()
   assert.equal(await manual.locator('pre.suno-lyrics').textContent(),info.lyrics);
   await manual.getByRole('button',{name:'Sözleri kopyala',exact:true}).click();
   assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),info.lyrics);
+  // Dinle ve seç: denemeler indirilmez; her sürüm için Suno'da dinle + yalnız seçileni indir.
+  assert.match(briefLines,/Suno’da dinleyip seçmeni bekleyen 1 şarkı/);
+  const pick=byTitle('İç Çöküş');
+  assert.equal(await pick.getByRole('link',{name:'Sürüm 2’i Suno’da dinle'}).getAttribute('href'),'https://suno.com/song/c2');
+  assert.deepEqual(await pick.locator('button').allTextContents(),['Sürüm 1’i indir','Sürüm 2’i indir','Şimdilik değil']);
   const heights=await page.locator('.suno-card button').evaluateAll(els=>els.map(e=>Math.round(e.getBoundingClientRect().height)));
   assert.ok(heights.every(h=>h>=48),'48 px: '+heights);
   await brake.getByRole('button',{name:'Bu ay devam et',exact:true}).click();
