@@ -1296,6 +1296,20 @@ function renderScorecardSection() {
     // S10: Finans isabet karnesi aynı defterden (öngörü hit/miss); dönemden bağımsız toplam.
     const forecastLine = data.forecast ? element('p', 'Finans · ' + data.forecast.line, 'sub scorecard-forecast') : null;
     if (forecastLine) host.append(forecastLine);
+    // S28: sahip dokunuşu — oda ve kategori başına sayı (içerik yok); korunan onaylar ayrı.
+    const touch = data.owner_touch;
+    if (touch) {
+      const touchBox = element('div', '', 'scorecard-touch');
+      touchBox.append(element('p', touch.line, 'sub scorecard-touch-line'));
+      const labels = {onay: 'onay', duzeltme: 'düzeltme', elle: 'elle', baglanti: 'bağlantı', yeniden: 'yeniden deneme',
+        talimat: 'talimat', gezinme: 'gezinme', ayar: 'ayar', diger: 'diğer'};
+      for (const r of (touch.rooms || []).slice(0, 10)) {
+        const parts = Object.entries(r.categories).sort((a, b) => b[1] - a[1])
+          .map(([key, n]) => (labels[key] || key) + ' ' + n).join(' · ');
+        touchBox.append(element('p', (roomNames[r.room] || r.room) + ': ' + r.total + ' dokunuş — ' + parts, 'sub'));
+      }
+      host.append(touchBox);
+    }
     if (!data.agents.length) {
       host.append(element('p', 'Bu dönemde karara bağlanan iş yok. Onayladığın, düzelttiğin ya da reddettiğin her iş burada sayılır.', 'sub'));
       return;

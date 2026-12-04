@@ -50,6 +50,7 @@ import nightly_backup
 import upgrade_guard
 import schedule_watch
 import device_power
+import owner_touch
 import meczup_intent
 import meczup_routing
 import meczup_final_read
@@ -203,7 +204,8 @@ STUDIO_GET.add('/api/muzik-istek')
 STUDIO_GET.add('/api/firsat-kampanya')
 STUDIO_POST.add('/api/meczup-talimat-derle')
 STUDIO_GET.add('/api/ajan-uzmanlasma')
-STUDIO_GET.update(('/api/sonraki-tur','/api/hata-kaydi','/api/kabul'))
+STUDIO_GET.update(('/api/sonraki-tur','/api/hata-kaydi','/api/kabul','/api/sahip-dokunusu'))
+STUDIO_POST.add('/api/sahip-dokunusu')  # S28
 STUDIO_GET.add('/api/gece-yedegi')
 STUDIO_POST.add('/api/gece-yedegi')
 STUDIO_GET.add('/api/mp4-istasyonu')
@@ -253,7 +255,7 @@ STUDIO_POST.update(('/api/guven','/api/hafiza-katmanlari','/api/sosyal-hesaplar'
 PHONE_TEAM_READ = {'/api/telefon-teslimler','/api/telefon-teslim','/api/telefon-teslim-dosya'}
 PHONE_TEAM_POST = {'/api/telefon-teslim-karar'}
 PHONE_UNIFIED_READ = {'/api/telefon-ozet'}
-PHONE_UNIFIED_POST = {'/api/telefon-karar','/api/telefon-talimat','/api/hata-kaydi'}
+PHONE_UNIFIED_POST = {'/api/telefon-karar','/api/telefon-talimat','/api/hata-kaydi','/api/sahip-dokunusu'}
 # S9 (telefon): telefonun tek yüzeyi Meczup sohbeti + Onay. Masadaki bileşenler aynen kullanılır; telefon oturumu
 # yalnız sohbet işlemlerine ve kart kararlarına ulaşır (ayar, bağlantı, anahtar, indirme ana cihazda kalır).
 PHONE_CHAT_READ = {'/api/meczup-sohbet', '/api/meczup-sohbet-durum'}
@@ -311,6 +313,7 @@ ASSETS = {
     '/automation-studio.js': ('automation-studio.js', 'text/javascript; charset=utf-8'),
     '/hafiza.js': ('hafiza.js', 'text/javascript; charset=utf-8'),
     '/kayitlar.js': ('kayitlar.js', 'text/javascript; charset=utf-8'),
+    '/dokunus.js': ('dokunus.js', 'text/javascript; charset=utf-8'),
     '/yedek.js': ('yedek.js', 'text/javascript; charset=utf-8'),
     '/istasyon.js': ('istasyon.js', 'text/javascript; charset=utf-8'),
     '/calisma.js': ('calisma.js', 'text/javascript; charset=utf-8'),
@@ -488,6 +491,7 @@ def initialize():
         dubbing_studio.initialize(db)
         upgrade_guard.initialize(db)
         schedule_watch.initialize(db)
+        owner_touch.initialize(db)
         if upgrade.get('legacy_trial'):
             memory_unify.mark_trial(db)  # S31: 0.83 "Karar" notları deneme, karara taşınmaz
         memory_unify.auto_run(db)  # S23/S24: legacy decision notes + unambiguous series links
@@ -1883,7 +1887,12 @@ class Handler(BaseHTTPRequestHandler):
                 unit=studio.field(query,'unit',80,False)
                 return trust_system.suggestion(db,unit) if unit else trust_system.overview(db)
             if path=='/api/oda-karnesi':
-                return trust_system.scorecard(db,days=query.get('days',30))
+                card=trust_system.scorecard(db,days=query.get('days',30))
+                card['owner_touch']=owner_touch.summary(db,card['days'])  # S28: sahip dokunuşu satırı
+                return card
+            if path=='/api/sahip-dokunusu':
+                work=studio.field(query,'work',32,False)
+                return owner_touch.progress(db,work) if work else owner_touch.overview(db,query.get('days',30))
             if path=='/api/otonomi-kurallari':
                 work=studio.field(query,'work',32,False)
                 return {
@@ -2667,6 +2676,9 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/api/hata-kaydi':
             with database() as db:
                 return {'id':error_log.record_client(db,data,phone=bool(getattr(self,'phone_session',False)))}
+        if path=='/api/sahip-dokunusu':
+            with database() as db:  # S28: yalnız sayı; 0 token
+                return owner_touch.record(db,data,device='phone' if getattr(self,'phone_session',False) else 'tablet')
         if path=='/api/hata-kaydi-karar':
             with database() as db:
                 return error_log.decide(db,data)
@@ -4768,12 +4780,19 @@ def backup_worker(stop=None):
 
 
 def schedule_tick(now=None):
-    """D8: nabız + kaçan zamanlı iş (gece yedeği, 08:00 finans) bildirimi; 0 token."""
+    """D8: nabız + kaçan zamanlı iş (gece yedeği, 08:00 finans) bildirimi; 0 token. S28: haftalık dokunuş önerisi."""
     try:
         has_password = bool(nightly_backup.password(DB.parent))
         with database() as db:
             schedule_watch.beat(db, now)
-            return schedule_watch.check(db, now=now, password_set=has_password)
+            missed = schedule_watch.check(db, now=now, password_set=has_password)
+        # S28: haftada bir, tekrarlı elle adımlar için toplu otomasyon önerisi (Flash-Lite, bütçe içinde)
+        lite = resolve_live_gemini_tier('lite') if API_KEY else ''
+        owner_touch.weekly(database, now=now, model_name=lite, room_labels=dict(chain_voice.ROOMS),
+                           model_call=(lambda prompt: ask_gemini(lite, prompt, subject='owner-touch',
+                                                                 purpose='Haftalık sahip dokunuşu önerisi'))
+                           if API_KEY else None)
+        return missed
     except (sqlite3.Error, OSError, ValueError, RuntimeError) as exc:
         print('Zamanlı iş izleyicisi: ' + str(exc)[:300], file=sys.stderr)
         return []

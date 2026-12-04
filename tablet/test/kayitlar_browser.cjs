@@ -49,6 +49,17 @@ finally:fx.doCleanups()
   await page.getByText(/^Hata kaydı · 1 yeni/).waitFor();
   await page.getByRole('button',{name:'Hata taslağı'}).click();
   await page.waitForFunction(async()=>(await api('/api/hata-kaydi')).items[0].state==='drafted');
+  // S28: dokunuşlar sayılır (düğme adı saklanmaz), oda karnesinde "Sahip dokunuşu" satırı görünür.
+  await page.evaluate(()=>flushOwnerTouches(false));
+  await page.waitForFunction(async()=>(await api('/api/sahip-dokunusu')).total>=4);
+  const touch=await page.evaluate(()=>api('/api/sahip-dokunusu'));
+  assert.ok(touch.categories.duzeltme>=1,'Geri al → düzeltme');
+  assert.ok(touch.categories.gezinme>=1,'özet açma → gezinme');
+  assert.ok(touch.categories.elle>=1 || touch.categories.onay>=1 || touch.categories.diger>=1);
+  await page.evaluate(()=>showAutonomySettings());
+  const card=page.locator('details.scorecard-section');
+  await card.locator('summary').first().click();
+  await card.locator('.scorecard-touch-line').filter({hasText:/^Sahip dokunuşu: \d+/}).waitFor();
   console.log('kayitlar browser ok');
  }finally{if(browser)await browser.close();fixture.kill('SIGTERM');}
 })().catch(error=>{console.error(error);process.exit(1);});
