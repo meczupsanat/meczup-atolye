@@ -293,7 +293,7 @@ async function mountCinecodeLiveStudio(work, board, host, onUpdated) {
     });
 
     const recStatus = element('p', '', 'sub');
-    const recBtn = studioButton('🎬 Tablette Sesli Video Üret (.webm)', async () => {
+    const recBtn = studioButton('🎬 Tablette Sesli Video Üret', async () => {
       if (!spec.style_frames_approved) {
         throw new Error('Video kaydı öncesi en az 2 örnek sahne karesini onaylayın.');
       }
@@ -304,7 +304,7 @@ async function mountCinecodeLiveStudio(work, board, host, onUpdated) {
       if (audioEl) audioEl.pause();
       recording = true;
       recBtn.disabled = true;
-      recStatus.textContent = '2.5D sahne + ses gerçek zamanlı WebM olarak kaydediliyor…';
+      recStatus.textContent = '2.5D sahne + ses gerçek zamanlı kaydediliyor…';
 
       let audioCtx = null;
       try {
@@ -323,13 +323,8 @@ async function mountCinecodeLiveStudio(work, board, host, onUpdated) {
           dest.stream.getAudioTracks().forEach(tr => stream.addTrack(tr));
           src.start(0);
         }
-        const mime = [
-          'video/webm;codecs=vp9,opus',
-          'video/webm;codecs=vp8,opus',
-          'video/webm',
-          'video/mp4;codecs=avc1,mp4a.40.2',
-          'video/mp4'
-        ].find(m => MediaRecorder.isTypeSupported(m)) || '';
+        // S8: cihaz MP4 (H.264 + AAC) kaydedebiliyorsa MP4; yoksa WebM (MP4'ü eşli bilgisayar üretir).
+        const mime = cinecodeRecordingMime(Boolean(rawWavBuffer));
         const chunks = [];
         const recorder = new MediaRecorder(stream, mime ? {mimeType: mime, videoBitsPerSecond: 2_500_000} : {});
         recorder.ondataavailable = ev => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
@@ -359,7 +354,7 @@ async function mountCinecodeLiveStudio(work, board, host, onUpdated) {
         const blobType = mime.startsWith('video/mp4') ? 'video/mp4' : 'video/webm';
         const blob = new Blob(chunks, {type: blobType});
         if (!blob.size) throw new Error('Kayıt boş çıktı; cihaz WebView video kodlayıcısı bu çözünürlüğü desteklememiş olabilir.');
-        recStatus.textContent = 'WebM video esere ve Kurgu Teslimler klasörüne arşivleniyor…';
+        recStatus.textContent = (blobType === 'video/mp4' ? 'MP4' : 'WebM') + ' video esere ve Kurgu Teslimler klasörüne arşivleniyor…';
         const uploadResp = await fetch(
           queryPath('/api/cinecode-webm', {work: work.id, storyboard: board.id}),
           {
@@ -372,9 +367,9 @@ async function mountCinecodeLiveStudio(work, board, host, onUpdated) {
           }
         );
         const saved = await uploadResp.json();
-        if (!uploadResp.ok) throw new Error(saved.error || 'WebM arşivlenemedi.');
-        notify(saved.notice || 'Sesli 2.5D WebM video esere kaydedildi.');
-        recStatus.textContent = 'Tamamlandı: ' + (saved.video?.name || '25d-sahne.webm');
+        if (!uploadResp.ok) throw new Error(saved.error || 'Video arşivlenemedi.');
+        notify(saved.notice || 'Sesli 2.5D video esere kaydedildi.');
+        recStatus.textContent = 'Tamamlandı: ' + (saved.video?.name || '25d-sahne') + (saved.station ? ' · ' + saved.station : '');
         if (onUpdated) await onUpdated(board.id);
       } finally {
         recording = false;
@@ -400,4 +395,13 @@ async function mountCinecodeLiveStudio(work, board, host, onUpdated) {
     cleanup();
     host.replaceChildren(element('p', err.message, 'studio-error'));
   }
+}
+
+// S8: önce MP4 (H.264 + AAC), olmazsa WebM. Ses yoksa yalnız görüntü kodlayıcısına bakılır.
+function cinecodeRecordingMime(withAudio) {
+  if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') return '';
+  const mp4 = withAudio ? ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4;codecs=avc1.42E01E,mp4a.40.2']
+                        : ['video/mp4;codecs=avc1', 'video/mp4;codecs=avc1.42E01E'];
+  const webm = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+  return [...mp4, ...webm].find(m => MediaRecorder.isTypeSupported(m)) || '';
 }

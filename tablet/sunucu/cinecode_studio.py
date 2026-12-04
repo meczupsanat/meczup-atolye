@@ -739,36 +739,75 @@ def render_mp4(db, root, work, storyboard_id, *, room='Kurgu', agent='Video Kurg
 
 
 def save_rendered_webm(db, root, work, storyboard_id, raw_webm_bytes, *, room='Kurgu', agent='Video Kurgucusu'):
-    """Archive an offline MatePad MediaRecorder WebM (VP8/VP9 + Opus) directly into the Eser & Kurgu Teslimler."""
+    """Tablette MediaRecorder ile kaydedilen 2.5D videoyu esere ve Kurgu Teslimler'e arşivler.
+
+    S8: Cihaz MP4 (H.264 + AAC) kaydedebiliyorsa MP4 gelir ve doğrudan `rendered_mp4_asset` olur.
+    Yalnız WebM gelebildiyse WebM arşivlenir ve MP4'ü eşli bilgisayar istasyonu sahnelerden üretir
+    (iş kuyrukta bekler; bilgisayar açılınca işlenir).
+    """
     studio.scope(db, {'work': work, 'room': room, 'agent': agent})
     board = get_storyboard(db, work, storyboard_id)
     if not board['style_frames_approved']:
-        raise ValueError('WebM video kaydı öncesi en az 2 örnek sahne karesini onaylayın.')
+        raise ValueError('Video kaydı öncesi en az 2 örnek sahne karesini onaylayın.')
     if not isinstance(raw_webm_bytes, (bytes, bytearray)) or len(raw_webm_bytes) < 64 or len(raw_webm_bytes) > MAX_VIDEO_BYTES:
-        raise ValueError('Geçerli bir WebM video akışı alınamadı.')
+        raise ValueError('Geçerli bir video akışı alınamadı.')
     head = bytes(raw_webm_bytes[:12])
     is_webm = head[:4] == b'\x1a\x45\xdf\xa3'
     is_mp4 = len(head) >= 8 and head[4:8] == b'ftyp'
     if not (is_webm or is_mp4):
         raise ValueError('Yalnız doğrulanmış EBML/WebM veya MP4 video çıktısı arşivlenebilir.')
     ext = 'webm' if is_webm else 'mp4'
-    saved = project_center.save_file(
-        db, root, work, f"25d-sahne-v{board['version']}.{ext}",
-        bytes(raw_webm_bytes), room=room, agent=agent)
-    probed = tools.probe(root / saved['asset'])
+    name = f"25d-sahne-v{board['version']}.webm" if is_webm else f"25d-kurgu-v{board['version']}.mp4"
+    probed = _probe_recording(root, bytes(raw_webm_bytes), is_mp4, bool(board['audio_asset']))
+    saved = project_center.save_file(db, root, work, name, bytes(raw_webm_bytes), room=room, agent=agent)
     try:
         import room_files
         room_files.promote_delivery(db, root, saved['asset'], room, agent)
     except Exception:
         pass
-    db.execute('UPDATE cinecode_storyboards SET rendered_webm_asset=?,updated=? WHERE id=?',
+    column = 'rendered_mp4_asset' if is_mp4 else 'rendered_webm_asset'
+    db.execute(f'UPDATE cinecode_storyboards SET {column}=?,updated=? WHERE id=?',
                (saved['asset'], studio.stamp(), board['id']))
+    station = ''
+    if is_webm:
+        import mp4_station
+        board = get_storyboard(db, work, board['id'])
+        mp4_station.enqueue_storyboard(db, root, work, board)
+        station = mp4_station.board_line(db, board)
+    notice = ('Sesli 2.5D video tablette doğrudan MP4 olarak üretildi ve esere arşivlendi.' if is_mp4 else
+              'Sesli 2.5D video tablette WebM olarak üretildi ve esere arşivlendi (bu cihaz MP4 kaydedemiyor). '
+              + (station + '.' if station else ''))
     return {
         'storyboard': get_storyboard(db, work, board['id']),
         'video': saved,
+        'format': ext,
         'probe': probed,
-        'notice': 'Sesli 2.5D WebM video FFmpeg gerekmeden doğrudan tablette üretildi ve esere arşivlendi.',
+        'station': station,
+        'notice': notice.strip(),
     }
+
+
+def _probe_recording(root, raw, is_mp4, needs_audio):
+    """Kaydı esere almadan önce doğrular: görüntü izi ve (ses varsa) ses izi olmalı."""
+    import tempfile
+    root.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=root.parent, prefix='kayit-denetim-', delete=False) as handle:
+        handle.write(raw)
+        temp = Path(handle.name)
+    try:
+        if is_mp4:
+            import media_container_probe
+            probed = media_container_probe.probe_mp4(temp, allow_fragmented=True)
+        else:
+            probed = tools.probe(temp)
+    except ValueError as exc:
+        raise ValueError('Kayıt doğrulanamadı: ' + str(exc)) from None
+    finally:
+        temp.unlink(missing_ok=True)
+    kinds = {s.get('codec_type') for s in probed.get('streams', [])}
+    if 'video' not in kinds or (needs_audio and 'audio' not in kinds):
+        raise ValueError('Kayıtta görüntü ya da ses izi eksik; dosya arşivlenmedi.')
+    return probed
 
 
 def record_jury_review(db, data):

@@ -134,6 +134,12 @@ def daily_brief(db, now=None):
         if row and (not row['last_ok'] or row['last_ok'] < (now - timedelta(days=3)).isoformat()):
             lines.append('Gece yedeği ' + ('henüz alınmadı' if not row['last_ok'] else '3 günden uzun süredir alınmadı')
                          + (f" ({row['last_error']})" if row['last_error'] else '') + ': Yönetim → Gece yedeği.')
+    if _has(db, 'mp4_station_jobs'):
+        # S8: yalnız iş bir günden uzun süredir bilgisayarı bekliyorsa.
+        import mp4_station
+        line = mp4_station.brief_line(db)
+        if line:
+            lines.append(line)
     if _has(db, 'company_deliveries'):
         delivered = db.execute('SELECT COUNT(*) FROM company_deliveries WHERE created>=?', (since,)).fetchone()[0]
         if delivered:

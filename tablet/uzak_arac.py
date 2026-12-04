@@ -21,6 +21,53 @@ import room_files
 import workspace_tools
 
 
+def prepare_db(db,work,room,creative=None,title='Seçili uzak çalışma',kind='Araç'):
+    """Bilgisayardaki geçici çalışma veritabanı: yalnız bu işin eseri ve odası."""
+    workspace_tools.init(db);project_center.initialize(db);room_files.initialize(db)
+    db.execute('INSERT INTO works VALUES(?,?,?,?,?)',(work,title,kind,json.dumps([room]),workspace_tools.stamp()))
+    if creative is not None:
+        version=creative.get('version')
+        if type(version) is not int or not 0<=version<=2147483647:raise ValueError('Eser tercih sürümü geçersiz.')
+        preferences=workspace_tools.field(creative,'preferences',2000,False)
+        db.execute('INSERT INTO project_profiles VALUES(?,NULL,?,?,?)',(work,'','',preferences))
+        if version:
+            snapshot=json.dumps(dict(db.execute('SELECT * FROM project_profiles WHERE work=?',(work,)).fetchone()),ensure_ascii=False,sort_keys=True)
+            db.execute('INSERT INTO project_profile_versions VALUES(?,?,?,?)',(work,version,snapshot,workspace_tools.stamp()))
+        project_center.require_preferences(db,work,creative)
+
+
+def download(db,root,work,files,read):
+    """Kaynakları parça parça indirir, SHA-256 ile doğrular ve geçici veritabanına kaydeder."""
+    for source in files:
+        target=root/source['id'];digest=hashlib.sha256();offset=0
+        with target.open('xb') as stream:
+            os.chmod(target,0o600)
+            while offset<source['size']:
+                local_studio_tools.check_control()
+                result=read(source['id'],offset)
+                chunk=base64.b64decode(result['data'],validate=True)
+                if result['offset']!=offset or not chunk or offset+len(chunk)>source['size']:raise ValueError('Kaynak aktarımı eksik veya sırasız.')
+                stream.write(chunk);digest.update(chunk);offset+=len(chunk)
+        if digest.hexdigest()!=source['sha256']:raise ValueError('Uzak kaynak SHA özeti eşleşmedi.')
+        db.execute('INSERT INTO assets VALUES(?,?,?,?,NULL,?)',(source['id'],work,source['name'],source['size'],workspace_tools.stamp()))
+
+
+def upload(root,outputs,start,chunk_fn,size=64*1024):
+    """Çıktıları sırayla yükler; her parçanın alındığını doğrular. Yükleme kimliklerini döndürür."""
+    uploads=[]
+    for output in outputs:
+        identity=start(output);offset=0
+        with (root/output['asset']).open('rb') as stream:
+            while True:
+                local_studio_tools.check_control();chunk=stream.read(size)
+                if not chunk:break
+                received=chunk_fn(identity,offset,chunk)
+                offset+=len(chunk)
+                if received['received']!=offset:raise ValueError('Çıktı parçası alınmadı.')
+        uploads.append(identity)
+    return uploads
+
+
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs):return None
 
@@ -52,43 +99,14 @@ def execute(url,token,*,requester=None):
         with tempfile.TemporaryDirectory(prefix='meczup-uzak-arac-') as temp:
             root=Path(temp)/'eser-dosyalari';root.mkdir()
             with sqlite3.connect(Path(temp)/'worker.sqlite3') as db:
-                db.row_factory=sqlite3.Row;workspace_tools.init(db);project_center.initialize(db);room_files.initialize(db)
-                db.execute('INSERT INTO works VALUES(?,?,?,?,?)',(packet['work'],'Seçili uzak çalışma','Araç',json.dumps([packet['room']]),workspace_tools.stamp()))
-                creative=packet['args'].get('_creative_preferences')
-                if creative is not None:
-                    version=creative.get('version')
-                    if type(version) is not int or not 0<=version<=2147483647:raise ValueError('Eser tercih sürümü geçersiz.')
-                    preferences=workspace_tools.field(creative,'preferences',2000,False)
-                    db.execute('INSERT INTO project_profiles VALUES(?,NULL,?,?,?)',(packet['work'],'','',preferences))
-                    if version:
-                        snapshot=json.dumps(dict(db.execute('SELECT * FROM project_profiles WHERE work=?',(packet['work'],)).fetchone()),ensure_ascii=False,sort_keys=True)
-                        db.execute('INSERT INTO project_profile_versions VALUES(?,?,?,?)',(packet['work'],version,snapshot,workspace_tools.stamp()))
-                    project_center.require_preferences(db,packet['work'],creative)
-                for source in packet['files']:
-                    target=root/source['id'];digest=hashlib.sha256();offset=0
-                    with target.open('xb') as stream:
-                        os.chmod(target,0o600)
-                        while offset<source['size']:
-                            local_studio_tools.check_control()
-                            result=request({'action':'read','claim':claim,'asset':source['id'],'offset':offset})
-                            chunk=base64.b64decode(result['data'],validate=True)
-                            if result['offset']!=offset or not chunk or offset+len(chunk)>source['size']:raise ValueError('Kaynak aktarımı eksik veya sırasız.')
-                            stream.write(chunk);digest.update(chunk);offset+=len(chunk)
-                    if digest.hexdigest()!=source['sha256']:raise ValueError('Uzak kaynak SHA özeti eşleşmedi.')
-                    db.execute('INSERT INTO assets VALUES(?,?,?,?,NULL,?)',(source['id'],packet['work'],source['name'],source['size'],workspace_tools.stamp()))
+                db.row_factory=sqlite3.Row
+                prepare_db(db,packet['work'],packet['room'],packet['args'].get('_creative_preferences'))
+                download(db,root,packet['work'],packet['files'],lambda asset,offset:request({'action':'read','claim':claim,'asset':asset,'offset':offset}))
                 db.commit()
                 result=local_studio_tools.execute(db,root,packet['work'],packet['tool'],packet['args'],room=packet['room'],agent=packet['agent']);db.commit()
-                uploads=[]
-                for output in result['outputs']:
-                    upload=request({'action':'upload_start','claim':claim,'name':output['name'],'size':output['bytes'],'sha256':output['sha256']})['upload'];offset=0
-                    with (root/output['asset']).open('rb') as stream:
-                        while True:
-                            local_studio_tools.check_control();chunk=stream.read(64*1024)
-                            if not chunk:break
-                            received=request({'action':'upload_chunk','claim':claim,'upload':upload,'offset':offset,'data':base64.b64encode(chunk).decode()})
-                            offset+=len(chunk)
-                            if received['received']!=offset:raise ValueError('Çıktı parçası alınmadı.')
-                    uploads.append(upload)
+                uploads=upload(root,result['outputs'],
+                    lambda output:request({'action':'upload_start','claim':claim,'name':output['name'],'size':output['bytes'],'sha256':output['sha256']})['upload'],
+                    lambda identity,offset,chunk:request({'action':'upload_chunk','claim':claim,'upload':identity,'offset':offset,'data':base64.b64encode(chunk).decode()}))
                 return request({'action':'finish','claim':claim,'uploads':uploads})
     finally:
         local_studio_tools.CONTROL.reset(control);stop.set();thread.join(timeout=60)

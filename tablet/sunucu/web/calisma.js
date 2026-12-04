@@ -3371,6 +3371,8 @@ async function showManagement() {
   if (typeof renderErrorLogSection === 'function') panel.append(renderErrorLogSection());
   // S7: gece yedeği (kendiliğinden; burada yalnız hedef, parola, durum ve geri getirme)
   if (typeof renderNightlyBackupSection === 'function') panel.append(renderNightlyBackupSection());
+  // S8: MP4 istasyonu (eşli bilgisayar; iş kendiliğinden sıraya girer)
+  if (typeof renderMp4StationSection === 'function') panel.append(renderMp4StationSection());
 }
 
 function deliveryReviewControls(job, version, refresh) {

@@ -60,6 +60,7 @@ import autonomous_draft_reviews
 import autonomous_live_runner
 import integrated_production
 import remote_tools
+import mp4_station
 import mcp_tools
 import paper_broker
 import personal_runtime
@@ -144,6 +145,7 @@ DB = ROOT / 'Meczup' / 'atolye.sqlite3'
 TOKEN = secrets.token_urlsafe(12)
 PHONE_LAN_URL = ''
 PHONE_REMOTE_URL = ''
+STATION_PORT = None  # S8: bilgisayar istasyonunun bağlanacağı port (tablette telefon portu)
 phone_presence_lock = threading.Lock()
 last_phone_seen = None
 publication_health_lock = threading.Lock()
@@ -190,6 +192,8 @@ STUDIO_GET.add('/api/ajan-uzmanlasma')
 STUDIO_GET.update(('/api/sonraki-tur','/api/hata-kaydi'))
 STUDIO_GET.add('/api/gece-yedegi')
 STUDIO_POST.add('/api/gece-yedegi')
+STUDIO_GET.add('/api/mp4-istasyonu')
+STUDIO_POST.add('/api/mp4-istasyonu')
 STUDIO_POST.update(('/api/sonraki-tur','/api/hata-kaydi-karar'))
 STUDIO_GET.add('/api/ajan-becerileri')
 STUDIO_GET.update(('/api/rehber-durum','/api/esin-atlasi','/api/gelisim-kayitlari','/api/meczup-sohbet','/api/meczup-sohbet-durum','/api/meczup-sohbet-planlar','/api/meczup-planlar','/api/meczup-plan-rapor'))
@@ -265,6 +269,7 @@ ASSETS = {
     '/hafiza.js': ('hafiza.js', 'text/javascript; charset=utf-8'),
     '/kayitlar.js': ('kayitlar.js', 'text/javascript; charset=utf-8'),
     '/yedek.js': ('yedek.js', 'text/javascript; charset=utf-8'),
+    '/istasyon.js': ('istasyon.js', 'text/javascript; charset=utf-8'),
     '/calisma.js': ('calisma.js', 'text/javascript; charset=utf-8'),
     '/gel005.js': ('gel005.js', 'text/javascript; charset=utf-8'),
     '/meczup-dialogue.js': ('meczup-dialogue.js', 'text/javascript; charset=utf-8'),
@@ -408,6 +413,7 @@ def initialize():
         meczup_final_read.initialize(db)
         meczup_routing.initialize(db)
         remote_tools.initialize(db)
+        mp4_station.initialize(db)
         mcp_tools.initialize(db)
         paper_broker.initialize(db)
         personal_runtime.initialize(db)
@@ -1619,7 +1625,9 @@ class Handler(BaseHTTPRequestHandler):
                 return {'work':work,'findings':source_research.list_findings(db,work),'pitches':source_research.list_pitches(db,work)}
             if path=='/api/cinecode':
                 work=studio.field(query,'work',32)
-                return {'work':work,'storyboards':cinecode_studio.list_storyboards(db,work),
+                boards=cinecode_studio.list_storyboards(db,work)
+                return {'work':work,'storyboards':boards,
+                        'station_lines':{b['id']:mp4_station.board_line(db,b) for b in boards},
                         'ffmpeg_available':cinecode_studio.ffmpeg_available(),
                         'camera_moves':cinecode_studio.CAMERA_MOVES,'loudness_profiles':cinecode_studio.LOUDNESS_PROFILES,
                         'jury_questions':[{'id':k,'question':v} for k,v in cinecode_studio.JURY_QUESTIONS]}
@@ -1748,6 +1756,8 @@ class Handler(BaseHTTPRequestHandler):
                 return error_log.listing(db, query.get('all') == '1')
             if path == '/api/gece-yedegi':
                 return nightly_backup.status(db, DB.parent)
+            if path == '/api/mp4-istasyonu':
+                return mp4_station.status(db, station_addresses())
             if path == '/api/gelisim-kayitlari':
                 return development_register.listing(db)
             if path == '/api/eserler':
@@ -2261,6 +2271,8 @@ class Handler(BaseHTTPRequestHandler):
                 return error_log.decide(db,data)
         if path=='/api/gece-yedegi':
             return gece_yedegi_islem(data)
+        if path=='/api/mp4-istasyonu':
+            return mp4_istasyonu_islem(data)
         if path=='/api/otonomi-kurallari':
             action=studio.field(data,'action',32,False) or 'policy'
             with database() as db:
@@ -3697,6 +3709,22 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         request = urlsplit(self.path)
         path = request.path
+        if path=='/api/mp4-istasyon':
+            try:
+                size=int(self.headers.get('Content-Length','0'))
+                if not 0<size<=1100000 or self.headers.get_content_type()!='application/json':raise ValueError('Geçersiz istasyon isteği.')
+                data=json.loads(self.rfile.read(size))
+                if not isinstance(data,dict):raise ValueError('İstasyon isteği alanları nesne olmalı.')
+                auth=self.headers.get('Authorization','')
+                token=auth[7:] if auth.startswith('Bearer ') else ''
+                if data.get('action')!='pair' and not token:raise PermissionError('İstasyon anahtarı gerekli.')
+                with database() as db:result=mp4_station.request(db,asset_root(),token,data)
+                if data.get('action')=='finish':WAKE.set()
+                self.reply(200,result)
+            except PermissionError as exc:
+                self.reply(403,{'error':str(exc)})
+            except (ValueError,OSError,KeyError,TypeError) as exc:self.workspace_error(exc)
+            return
         if path=='/api/uzak-arac':
             try:
                 size=int(self.headers.get('Content-Length','0'))
@@ -3883,7 +3911,7 @@ class PhoneHandler(Handler):
 
     def do_POST(self):
         path = urlsplit(self.path).path
-        if path in ('/api/uzak-arac','/api/gorev', '/api/karar', '/api/yayin-karar') or path in PHONE_TEAM_POST or path in PHONE_UNIFIED_POST:
+        if path in ('/api/uzak-arac','/api/mp4-istasyon','/api/gorev', '/api/karar', '/api/yayin-karar') or path in PHONE_TEAM_POST or path in PHONE_UNIFIED_POST:
             super().do_POST()
         else:
             self.reply(403, {'error': 'Bu işlem ana cihazdan yapılabilir.'})
@@ -4131,6 +4159,33 @@ def drive_token_fn():
         with database() as db:
             return social_accounts.get_valid_token(db, DB.parent, 'youtube')
     return token
+
+
+def station_addresses():
+    """S8: bilgisayar istasyonunun tablete ulaşacağı adresler (önce Tailscale)."""
+    found = []
+    if PHONE_REMOTE_URL:
+        base = PHONE_REMOTE_URL[:-len('/telefon')] if PHONE_REMOTE_URL.endswith('/telefon') else PHONE_REMOTE_URL
+        found.append(base.rstrip('/'))
+    ip = mp4_station.tailscale_ip()
+    if ip and STATION_PORT:
+        found.append(f'http://{ip}:{STATION_PORT}')
+    return list(dict.fromkeys(found))
+
+
+def mp4_istasyonu_islem(data):
+    action = studio.field(data, 'action', 16)
+    with database() as db:
+        if action == 'code':
+            return mp4_station.new_code(db, station_addresses())
+        if action == 'revoke':
+            mp4_station.revoke(db, studio.field(data, 'station', 32))
+        elif action == 'undo':
+            mp4_station.undo(db, data)
+        else:
+            raise ValueError('Geçerli bir istasyon işlemi seç.')
+        WAKE.set()
+        return mp4_station.status(db, station_addresses())
 
 
 def backup_cycle(force=False):
@@ -4570,7 +4625,7 @@ def lan_ip():
 
 
 def main():
-    global DB, PHONE_LAN_URL, PHONE_REMOTE_URL
+    global DB, PHONE_LAN_URL, PHONE_REMOTE_URL, STATION_PORT
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--lan', action='store_true', help='Aynı yerel ağdaki cihazlardan erişime aç.')
     parser.add_argument('--port', type=int, default=8765)
@@ -4593,6 +4648,7 @@ def main():
     server = ThreadingHTTPServer(('0.0.0.0' if args.lan else '127.0.0.1', args.port), Handler)
     if args.lan:
         PHONE_LAN_URL = f'http://{lan_ip()}:{server.server_port}/telefon'
+    STATION_PORT = args.phone_port if PHONE_REMOTE_URL else (server.server_port if args.lan else None)
     phone_server = None
     if PHONE_REMOTE_URL:
         phone_server = ThreadingHTTPServer(('127.0.0.1', args.phone_port), PhoneHandler)

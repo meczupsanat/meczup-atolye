@@ -255,7 +255,7 @@ finally:
     // Verify K5 FFmpeg-free calm tablet wording & hidden FFmpeg button + zero Cinecode brand text
     await pad.locator('details[data-episode] > summary').click();
     await pad.getByRole('button', {name: '2.5D Sahne', exact: true}).click();
-    await pad.getByText(/Tablette Sesli Video \(\.webm\) kaydı FFmpeg gerekmeden doğrudan çalışır/).waitFor();
+    await pad.getByText(/Tablette Sesli Video kaydı \(MP4, cihaz desteklemiyorsa WebM\) FFmpeg gerekmeden doğrudan çalışır/).waitFor();
     assert.equal(await pad.getByRole('button', {name: /Atomik MP4/}).count(), 0);
     const epText = await pad.locator('#desk-content').innerText();
     assert.ok(!/\b(Rues|Cinecode|Hermes)\b/i.test(epText), 'No external inspiration names in 2.5D Sahne');

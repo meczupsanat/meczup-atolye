@@ -43,6 +43,7 @@ def _start(files_dir, port, phone_port):
             atolye.initialize()
             lan_host = atolye.lan_ip()
             lan_port = phone.server_port if phone else admin.server_port
+            atolye.STATION_PORT = lan_port  # S8: bilgisayar istasyonu Tailscale 100.x adresinden bu porta bağlanır
             atolye.PHONE_LAN_URL = (f'http://{lan_host}:{lan_port}/telefon'
                                     if lan_host != 'BILGISAYAR_IP_ADRESI' else '')
         except Exception:

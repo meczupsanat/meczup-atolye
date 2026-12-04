@@ -67,7 +67,8 @@ def _iter_mp4_boxes(fh, start, end):
         pos += size
 
 
-def probe_mp4(path):
+def probe_mp4(path, allow_fragmented=False):
+    """allow_fragmented: tarayıcı MediaRecorder MP4'ü (parçalı, mvhd süresi 0) için izler yeterli."""
     total_size = os.path.getsize(path)
     if total_size < 16:
         raise ValueError('MP4 başlığı çok kısa.')
@@ -123,6 +124,9 @@ def probe_mp4(path):
     with open(path, 'rb') as fh:
         walk(fh, 0, total_size)
 
+    if allow_fragmented and saw_ftyp_or_moov and streams and duration_sec <= 0:
+        return {'streams': streams, 'format': {'format_name': 'mov,mp4,m4a', 'duration': ''},
+                'duration_ms': None, 'fragmented': True, 'probe_engine': 'pure_python_mp4'}
     if not saw_ftyp_or_moov or not streams or duration_sec <= 0:
         raise ValueError('MP4 konteynerinde doğrulanmış akış ve süre bulunamadı.')
     return {

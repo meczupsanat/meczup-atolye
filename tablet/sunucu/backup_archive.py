@@ -140,6 +140,7 @@ def pause_external(database):
             ('episode_feedback_checks',"UPDATE episode_feedback_checks SET state='paused',lease='',expires='',error='Yedekten dönüşte ölçüm okumaları duraklatıldı; güncel kapsam kararı gerekli.' WHERE state IN ('pending','retry','reading')"),
             ('episode_youtube_tracks',"UPDATE episode_youtube_tracks SET state='paused',lease='',expires='',error='Yedekten dönüşte dış altyazı aktarımı duraklatıldı; yeni kapsam kararı gerekli.' WHERE state!='ready'"),
             ('autonomous_goals',"UPDATE autonomous_goals SET state='paused' WHERE state IN ('running','awaiting_approval')"),
+            ('personal_tool_operations',"UPDATE personal_tool_operations SET state='pending' WHERE state='station'"),
             ('personal_runs',"UPDATE personal_runs SET state='blocked',owner='',lease_until='',error='Yedekten geri alındı; kapsamı inceleyip sürdür.' WHERE state NOT IN ('completed','cancelled','expired')"),
             ('publication_routine','UPDATE publication_routine SET active=0'),
             ('youtube_tracking','UPDATE youtube_tracking SET enabled=0'),
@@ -147,7 +148,10 @@ def pause_external(database):
             ('source_feeds','UPDATE source_feeds SET enabled=0'),
             ('sharing_receipts','UPDATE sharing_receipts SET revoked=1'),
             ('studio_settings','UPDATE studio_settings SET enabled=0'),
-            ('studio_jobs',"UPDATE studio_jobs SET state='Duraklatıldı' WHERE state IN ('Kuyrukta','Çalışıyor')")):
+            ('studio_jobs',"UPDATE studio_jobs SET state='Duraklatıldı' WHERE state IN ('Kuyrukta','Çalışıyor')"),
+            # S8: yedekten dönüşte bilgisayar istasyonu yarım işi yeniden alır; zincir adımları yeniden yönlenir.
+            ('mp4_station_jobs',"UPDATE mp4_station_jobs SET state=CASE WHEN kind='tool' THEN 'cancelled' ELSE 'queued' END,station='',claim='',lease_until='',error=CASE WHEN kind='tool' THEN 'Yedekten geri alındı.' ELSE error END WHERE state IN ('queued','claimed')"),
+            ('mp4_station_uploads','DELETE FROM mp4_station_uploads')):
             if table in tables:db.execute(query)
         if 'mcp_tool_servers' in tables:
             cols={r[1] for r in db.execute('PRAGMA table_info(mcp_tool_servers)')}

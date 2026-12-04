@@ -699,7 +699,7 @@ function cinecodePane(work,localFiles,container){
   const open=new Set([...area.querySelectorAll('details[data-board][open]')].map(n=>n.dataset.board));
   if(openBoardId)open.add(openBoardId);
   const data=await api(queryPath('/api/cinecode',{work:work.id}));if(!area.isConnected)return;area.replaceChildren();
-  if(data.ffmpeg_available===false)area.append(element('p','Bu cihazda yerel FFmpeg kurulu değil; 2.5D Canlı Sahne Stüdyosu ve Tablette Sesli Video (.webm) kaydı FFmpeg gerekmeden doğrudan çalışır.'));
+  if(data.ffmpeg_available===false)area.append(element('p','Bu cihazda yerel FFmpeg kurulu değil; 2.5D Canlı Sahne Stüdyosu ve Tablette Sesli Video kaydı (MP4, cihaz desteklemiyorsa WebM) FFmpeg gerekmeden doğrudan çalışır. WebM kalırsa MP4’ü eşli bilgisayar istasyonu üretir.'));
   const images=localFiles.filter(f=>/\.(png|jpe?g|webp)$/i.test(f.name));
   const videos=localFiles.filter(f=>/\.(mp4|webm)$/i.test(f.name));
   const wavs=localFiles.filter(f=>/\.wav$/i.test(f.name));
@@ -759,7 +759,7 @@ function cinecodePane(work,localFiles,container){
    const actionRow=element('div','','studio-actions-row');
    if(typeof mountCinecodeLiveStudio==='function'){
     actionRow.append(studioButton(
-      data.ffmpeg_available ? '🎬 Canlı Sahne Stüdyosu & Sesli WebM Üret' : '🎬 Videoyu hazırla (Tablette 2.5D Sesli)',
+      data.ffmpeg_available ? '🎬 Canlı Sahne Stüdyosu & Sesli Video Üret' : '🎬 Videoyu hazırla (Tablette 2.5D Sesli)',
       ()=>mountCinecodeLiveStudio(work,board,liveStudioHost,load)
     ));
    }
@@ -783,6 +783,8 @@ function cinecodePane(work,localFiles,container){
    if(board.rendered_mp4_asset){
     actionRow.append(studioButton('Üretilen MP4 dosyasını indir',()=>downloadWorkAsset(board.rendered_mp4_asset,'25d-kurgu.mp4')));
    }
+   const stationLine=(data.station_lines||{})[board.id];
+   if(stationLine){const p=element('p',stationLine,'studio-message');p.dataset.stationLine='board';card.append(p);}
    card.append(actionRow,liveStudioHost);
    if(board.preview_html_asset){
     const stageHost=element('div');

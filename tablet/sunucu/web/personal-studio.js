@@ -470,7 +470,13 @@ async function showPersonalRun(identity,work){
       if(run.state==='blocked')content.append(studioButton('Engeli giderdim · kaldığı yerden dene',async()=>{
         await api('/api/kisisel-calisma',{action:'retry',id:identity});await refresh();
       }));
-      if(['blocked','remote_waiting'].includes(run.state))content.append(remoteToolPanel(run,work,refresh));
+      // S8: istasyona giden adım bilgisayarı bekler; elle uzak araç izni gerekmez.
+      if(run.station){
+        const line=element('p',(run.station.state==='claimed'?'Bilgisayarda işleniyor: ':'Bilgisayar istasyonu bekleniyor: ')+run.station.label+' · bilgisayar açılınca kendiliğinden işlenir.','studio-message');
+        line.dataset.stationLine=run.station.state;
+        content.append(line,studioButton('Geri al',async()=>{await api('/api/mp4-istasyonu',{action:'undo',job:run.station.id});await refresh();}));
+      }
+      else if(['blocked','remote_waiting'].includes(run.state))content.append(remoteToolPanel(run,work,refresh));
       for(const [action,label] of [['pause','Duraklat'],['resume','Sürdür'],['cancel','İptal et']]){
         if((action==='pause'&&run.goal_state==='running')||(action==='resume'&&run.goal_state==='paused')||
            (action==='cancel'&&['running','paused','awaiting_approval','planned'].includes(run.goal_state)))
