@@ -1,0 +1,129 @@
+"""Gemini 4 Hydrogen: ücretsiz katmanda ajan/oda modeli; ücretli kanala gitmez, kota bitince Flash."""
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'sunucu'))
+import atolye
+import autonomy_policy
+import model_usage
+import workspace_tools as studio
+
+HYD = model_usage.HYDROGEN
+
+
+def answer(text='Taslak'):
+    return {'usageMetadata': {'promptTokenCount': 1000, 'candidatesTokenCount': 200, 'thoughtsTokenCount': 0},
+            'candidates': [{'content': {'parts': [{'text': text}]}}]}
+
+
+class HydrogenTest(unittest.TestCase):
+    def setUp(self):
+        data = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(patch.multiple(atolye, DB=Path(data) / 'atolye.sqlite3', API_KEY='free-key',
+                                         API_KEY_PAID='', GEMINI_CATALOG=None))
+        atolye.initialize()
+        with atolye.database() as db:
+            self.work = studio.project(db, {'title': 'Deneme klibi', 'kind': 'Video', 'rooms': ['Kurgu']})
+            model_usage.save_budget(db, {'work': self.work, 'micros': 50_000_000})
+        self.flash = atolye.hydrogen_fallback_model()
+
+    def rows(self):
+        with atolye.database() as db:
+            return [dict(r) for r in db.execute('SELECT model, state, micros, note FROM model_usage ORDER BY rowid')]
+
+    def test_catalog_rate_matches_google_price(self):
+        self.assertTrue(model_usage.is_priced(HYD))
+        self.assertEqual(model_usage.estimate(HYD, 1_000_000, 0), 1_500_000)
+        self.assertEqual(model_usage.estimate(HYD, 0, 1_000_000), 7_500_000)
+        # Ücretlisi Flash'tan pahalı: kota bitince Hydrogen'in ücretlisine değil Flash'a düşülür.
+        self.assertGreater(model_usage.estimate(HYD, 1000, 1000), model_usage.estimate(self.flash, 1000, 1000))
+
+    def test_agents_use_hydrogen_on_free_tier_only(self):
+        pick = atolye.choose_zero_token_stage_model('publishing', 'Sosyal Medya Koordinatörü', 'paylaşım metni hazırla')
+        self.assertEqual((pick['model'], pick['tier']), (HYD, 'standard'))
+        self.assertIn('Hydrogen', pick['reason'])
+        # S3 aynen: Meczup Pro; Meczup izniyle Pro alan oda Pro; açık Flash seçimi Flash.
+        self.assertNotEqual(atolye.choose_zero_token_stage_model('Meczup', 'Meczup', 'x')['model'], HYD)
+        with patch.object(atolye, 'current_budget_level', return_value='ok'):
+            strong = atolye.choose_zero_token_stage_model('Müzisyen', 'Müzisyen', 'beste', route='meczup')
+        self.assertEqual(strong['tier'], 'strong')
+        self.assertNotEqual(strong['model'], HYD)
+        self.assertEqual(atolye.choose_zero_token_stage_model('x', 'y', 'z', explicit_model='flash')['model'], self.flash)
+        # Oda denetimi (ajanı Pro olsa da) ücretsiz katmanda Hydrogen.
+        self.assertEqual(atolye.choose_zero_token_stage_model('Müzisyen', '', 'oda denetimi',
+                                                              explicit_model='room_default')['model'], HYD)
+        # S3 düşürmesi (doğrudan oda işi) de Hydrogen'e iner.
+        direct = atolye.choose_zero_token_stage_model('Müzisyen', 'Müzisyen', 'beste', route='room')
+        self.assertEqual((direct['tier'], direct['model']), ('standard', HYD))
+        # Ücretsiz anahtar yoksa ya da canlı katalogda Hydrogen yoksa Flash.
+        with patch.object(atolye, 'API_KEY', ''):
+            self.assertNotEqual(atolye.choose_zero_token_stage_model('publishing', 'x', 'metin')['model'], HYD)
+            self.assertNotEqual(atolye.choose_zero_token_stage_model('a', '', 'oda denetimi',
+                                                                     explicit_model='room_default')['model'], HYD)
+        with patch.object(atolye, 'GEMINI_CATALOG', {'gemini-2.5-flash', 'gemini-2.5-flash-lite'}):
+            self.assertEqual(atolye.choose_zero_token_stage_model('publishing', 'x', 'metin')['model'], 'gemini-2.5-flash')
+        with patch.object(atolye, 'GEMINI_CATALOG', {HYD, 'gemini-2.5-flash'}):
+            self.assertEqual(atolye.choose_zero_token_stage_model('publishing', 'x', 'metin')['model'], HYD)
+
+    def test_free_key_call_is_recorded_at_zero(self):
+        with patch.object(atolye, 'gemini_request', side_effect=[{'totalTokens': 1000}, answer()]) as req:
+            self.assertEqual(atolye.ask_gemini(HYD, 'İstem', self.work), 'Taslak')
+        self.assertEqual([c.args[0] for c in req.call_args_list], [HYD, HYD])
+        self.assertEqual([c.args[3] for c in req.call_args_list], ['free-key', 'free-key'])
+        row = self.rows()[-1]
+        self.assertEqual((row['model'], row['state'], row['micros']), (HYD, 'Tamamlandı', 0))
+        self.assertIn('Ücretsiz', row['note'])
+
+    def test_quota_exhausted_falls_back_to_cheaper_flash(self):
+        quota = atolye.GeminiHTTPError(429, 'Gemini HTTP 429. Kota veya hız sınırı.')
+        with patch.object(atolye, 'gemini_request',
+                          side_effect=[{'totalTokens': 1000}, quota, {'totalTokens': 1000}, answer('Flash')]) as req:
+            self.assertEqual(atolye.ask_gemini(HYD, 'İstem', self.work), 'Flash')
+        self.assertEqual([c.args[0] for c in req.call_args_list], [HYD, HYD, self.flash, self.flash])
+        first, second = self.rows()
+        # Reddedilen istek ücretsiz ve "belirsiz" kalmaz; Flash gerçek tarifesiyle yazılır.
+        self.assertEqual((first['model'], first['state'], first['micros']), (HYD, 'Tamamlandı', 0))
+        self.assertIn('429', first['note'])
+        self.assertEqual((second['model'], second['state']), (self.flash, 'Tamamlandı'))
+        self.assertEqual(second['micros'], model_usage.estimate(self.flash, 1000, 200))
+
+    def test_missing_model_falls_back_other_errors_raise(self):
+        with patch.object(atolye, 'gemini_request',
+                          side_effect=[{'totalTokens': 1}, atolye.GeminiHTTPError(404, 'yok'),
+                                       {'totalTokens': 1}, answer('Flash')]):
+            self.assertEqual(atolye.ask_gemini(HYD, 'İstem', self.work), 'Flash')
+        with patch.object(atolye, 'gemini_request',
+                          side_effect=[{'totalTokens': 1}, atolye.GeminiHTTPError(403, 'anahtar')]) as req:
+            with self.assertRaises(RuntimeError):
+                atolye.ask_gemini(HYD, 'İstem', self.work)
+        self.assertEqual(len(req.call_args_list), 2)
+
+    def test_never_goes_to_paid_key(self):
+        # Ücretsiz anahtar yok, yalnız ücretli: Hydrogen'in ücretlisi yerine Flash.
+        with patch.multiple(atolye, API_KEY='', API_KEY_PAID='paid-key'), \
+             patch.object(atolye, 'gemini_request', side_effect=[{'totalTokens': 1}, answer()]) as req:
+            atolye.ask_gemini(HYD, 'İstem', self.work)
+        self.assertEqual({c.args[0] for c in req.call_args_list}, {self.flash})
+        self.assertEqual({c.args[3] for c in req.call_args_list}, {'paid-key'})
+        # Kitap metni taşıyan eser (6e): yalnız ücretli anahtar → Flash, ücret gerçek tarifeyle.
+        with patch.object(atolye, 'API_KEY_PAID', 'paid-key'), \
+             patch.object(autonomy_policy, 'text_protected', return_value=True), \
+             patch.object(atolye, 'gemini_request', side_effect=[{'totalTokens': 1}, answer()]) as req:
+            atolye.ask_gemini(HYD, 'İstem', self.work)
+        self.assertEqual({(c.args[0], c.args[3]) for c in req.call_args_list}, {(self.flash, 'paid-key')})
+        self.assertGreater(self.rows()[-1]['micros'], 0)
+
+    def test_free_brake_still_applies(self):
+        with atolye.database() as db:
+            db.execute('INSERT OR REPLACE INTO orchestra_free_limits VALUES (?,?,?,?,?,?)',
+                       ('gemini_free', 'Gemini ücretsiz', 'daily', 2, 1, studio.stamp()))
+        with patch.object(atolye, 'gemini_request', side_effect=[{'totalTokens': 1}]):
+            with self.assertRaisesRegex(RuntimeError, '%99'):
+                atolye.ask_gemini(HYD, 'İstem', self.work)
+
+
+if __name__ == '__main__':
+    unittest.main()

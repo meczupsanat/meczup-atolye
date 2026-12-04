@@ -1225,11 +1225,12 @@ def stage_operations(db, root, work_id, st, goal_text, idx, total, ctx, *, revis
                          'chain_previous': k > 0})
             ops.append({'tool': 'model_draft', 'args': args})
         if ops:
-            # Oda denetimi Flash ile (Pro yalnız S3 kuralıyla ajanlarda); bütçe/kota hatası işi durdurmaz.
+            # Oda denetimi Flash ile — ücretsiz katmanda Hydrogen (Pro yalnız S3 kuralıyla ajanlarda);
+            # bütçe/kota hatası işi durdurmaz.
             review_cfg = dict(provider_cfg)
             if provider_cfg['kind'] == 'gemini' and picked['tier'] == 'strong':
                 flash = _resolve_stage_model(ctx.get('model_resolver'), st['room'], '', 'oda denetimi',
-                                             explicit_model='flash', default_gemini_model=stage_gemini_model)
+                                             explicit_model='room_default', default_gemini_model=stage_gemini_model)
                 if flash.get('provider') == 'gemini' and model_usage.is_priced(flash.get('model') or ''):
                     review_cfg['model'] = flash['model']
             review = _model_op_args(db, work_id, st, room_review_prompt(db, work_id, st, goal_text),

@@ -16,6 +16,8 @@ RATES = {
     'gemini-3.1-pro-preview-customtools': (20, 120),
     'gemini-3.1-flash-lite-preview': (3, 25),
     'gemini-4-argon': (40, 200),
+    # Gemini 4 Hydrogen (GA 12 Kasım 2026): ücretli 1,50 $ / 7,50 $ (1M); ücretsiz katmanda hız sınırıyla 0 $.
+    'gemini-4-hydrogen': (15, 75),
     'gemini-3-flash-preview': (5, 30),
     'gemini-3-pro-preview': (20, 120),
     'gemini-2.5-flash-lite': (1, 4),
@@ -33,7 +35,10 @@ RATES = {
 LYRIA_CLIP = 40_000
 OUTPUT_LIMIT = 1600
 PRICING_SOURCE='https://ai.google.dev/gemini-api/docs/pricing/'
-PRICING_CHECKED='2026-11-24'
+PRICING_CHECKED='2026-12-04'
+# Ajanlar/oda denetimi/odalar arası soru ücretsiz katmanda bu modelle çalışır; ücretli kanala hiç gitmez
+# (ücretli fiyatı Flash'tan yüksek): kota biter ya da anahtar ücretliyse daha ucuz Flash kullanılır.
+HYDROGEN = 'gemini-4-hydrogen'
 
 
 def rate_for(model):
@@ -203,11 +208,11 @@ def reserve(database, work, subject, purpose, model, maximum, *, required_cap=No
                        ('Sağlayıcı kullanım bilgisi alınamadı. Tekrar denemeden önce kontrol et.', identity))
 
 
-def finish(database, identity, micros, input_tokens=None, output_tokens=None):
+def finish(database, identity, micros, input_tokens=None, output_tokens=None, note=''):
     with database() as db:
         db.execute("""UPDATE model_usage SET state='Tamamlandı', micros=?, input_tokens=?,
-                      output_tokens=?, note='' WHERE id=? AND state='Çalışıyor'""",
-                   (micros, input_tokens, output_tokens, identity))
+                      output_tokens=?, note=? WHERE id=? AND state='Çalışıyor'""",
+                   (micros, input_tokens, output_tokens, note, identity))
 
 
 def reconcile(db, data):

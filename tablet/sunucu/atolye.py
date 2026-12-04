@@ -688,7 +688,7 @@ def task_context_models(data, roles):
     if models and route == 'meczup':
         models['Meczup'] = resolve_live_gemini_tier('strong')
     if task_room_review_requested(data):
-        rev_model = resolve_live_gemini_tier('cheap')
+        rev_model = free_agent_model() or resolve_live_gemini_tier('cheap')
         for role in roles:
             models['Oda:' + room_for_role(role)] = rev_model
     return models
@@ -882,6 +882,14 @@ def choose_zero_token_stage_model(room='', agent='', text='', *, explicit_model=
         if low_c in ('lite', 'cheap', 'flash-lite'):
             m = resolve_live_gemini_tier('cheap')
             return {'provider': 'gemini', 'model': m, 'tier': 'cheap', 'reason': 'Kullanıcı seçimi (Gemini Flash-Lite)', 'tokens_for_routing': 0}
+        if low_c == 'room_default':
+            # Oda denetimi (ajanı Pro izinli olsa da): ücretsiz katmanda Hydrogen, yoksa Flash.
+            hyd = free_agent_model()
+            if hyd:
+                return {'provider': 'gemini', 'model': hyd, 'tier': 'standard', 'tokens_for_routing': 0,
+                        'reason': 'Oda denetimi ücretsiz katmanda Gemini 4 Hydrogen ile (0 $; kota bitince Flash).'}
+            return {'provider': 'gemini', 'model': resolve_live_gemini_tier('standard'), 'tier': 'standard',
+                    'reason': 'Oda denetimi Flash ile.', 'tokens_for_routing': 0}
         if model_usage.is_priced(chosen):
             return {'provider': 'gemini', 'model': chosen, 'tier': 'custom', 'reason': f'Kullanıcı seçimi ({chosen})', 'tokens_for_routing': 0}
 
@@ -919,9 +927,16 @@ def choose_zero_token_stage_model(room='', agent='', text='', *, explicit_model=
                       if level in ('warn', 'over') else
                       'Doğrudan oda/ajan işi Flash ile yürür; Pro yalnız senin seçiminle ya da Meczup izniyle (0 token · otomatik kademe).')
 
+    model = resolve_live_gemini_tier(tier)
+    if tier != 'strong' and r_key != 'Meczup' and a_key != 'Meczup':
+        # Ücretsiz katmanda odalar/ajanlar Gemini 4 Hydrogen (0 $); ücretli anahtar ya da kota bitince Flash.
+        hyd = free_agent_model()
+        if hyd:
+            model = hyd
+            reason = reason.replace(' (0 token · otomatik kademe).', '') + ' · ücretsiz katmanda Gemini 4 Hydrogen (0 $; kota bitince Flash) (0 token · otomatik kademe).'
     return {
         'provider': 'gemini',
-        'model': resolve_live_gemini_tier(tier),
+        'model': model,
         'tier': tier,
         'reason': reason,
         'tokens_for_routing': 0,
@@ -987,6 +1002,13 @@ def gemini_model(data, default=''):
     return model
 
 
+class GeminiHTTPError(RuntimeError):
+    """Gemini HTTP hatası; ``code`` 429 (kota/hız) ya da 404 (model yok) ayrımı için."""
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+
+
 def gemini_request(model, action, payload, key):
     req = urllib.request.Request(
         f'{GEMINI_MODELS_URL}/{model}:{action}',
@@ -996,7 +1018,7 @@ def gemini_request(model, action, payload, key):
             return json.load(response)
     except urllib.error.HTTPError as exc:
         hint = 'Kota veya hız sınırı.' if exc.code == 429 else 'Anahtar, proje ve model erişimini denetle.'
-        raise RuntimeError(f'Gemini HTTP {exc.code}. {hint}') from None
+        raise GeminiHTTPError(exc.code, f'Gemini HTTP {exc.code}. {hint}') from None
     except (OSError, ValueError):
         raise RuntimeError('Gemini bağlantısı tamamlanamadı.') from None
 
@@ -1020,7 +1042,47 @@ def gemini_key_for(model, work=''):
     return API_KEY
 
 
+def free_agent_model():
+    """Ücretsiz katmanda ajan/oda modeli: Gemini 4 Hydrogen (0 $, hız sınırlı) ya da None.
+
+    Yalnız ücretsiz proje anahtarı (birinci yuva) varken; canlı katalog yüklüyse Hydrogen orada olmalı."""
+    if not API_KEY:
+        return None
+    with GEMINI_CATALOG_LOCK:
+        catalog = GEMINI_CATALOG
+    if catalog is not None and model_usage.HYDROGEN not in catalog:
+        return None
+    return model_usage.HYDROGEN
+
+
+def hydrogen_fallback_model():
+    """Hydrogen'in ücretlisine değil, daha ucuz Flash'a düşülür."""
+    return resolve_live_gemini_tier('standard')
+
+
 def ask_gemini(model, prompt, work='', subject='', purpose='Gemini', *, required_cap=None,media_parts=None,maximum_approved=None):
+    """Gemini çağrısı. Hydrogen yalnız ücretsiz anahtarla gider (0 $ kaydedilir); anahtar ücretli olacaksa
+    (kitap metni, ücretsiz anahtar yok) ya da ücretsiz kota/hız sınırı (HTTP 429) veya model yokluğu
+    (HTTP 404) çıkarsa aynı istem bir kez daha ucuz Flash ile gider."""
+    if model == model_usage.HYDROGEN:
+        fallback = hydrogen_fallback_model()
+        if not API_KEY or gemini_key_for(model, work) != API_KEY:
+            model = fallback
+        else:
+            try:
+                return _ask_gemini_once(model, prompt, work, subject, purpose, required_cap=required_cap,
+                                        media_parts=media_parts, maximum_approved=maximum_approved, free_tier=True)
+            except GeminiHTTPError as exc:
+                if exc.code not in (404, 429):
+                    raise
+                model = fallback
+                purpose = (purpose + ' · Flash (Hydrogen kotası doldu)')[:120]
+    return _ask_gemini_once(model, prompt, work, subject, purpose, required_cap=required_cap,
+                            media_parts=media_parts, maximum_approved=maximum_approved)
+
+
+def _ask_gemini_once(model, prompt, work='', subject='', purpose='Gemini', *, required_cap=None, media_parts=None,
+                     maximum_approved=None, free_tier=False):
     key = gemini_key_for(model, work)
     if not key or not TEXT_MODEL.fullmatch(model):
         raise RuntimeError('Gemini anahtarı veya kayıtlı model kullanılamıyor.')
@@ -1041,9 +1103,15 @@ def ask_gemini(model, prompt, work='', subject='', purpose='Gemini', *, required
     if maximum_approved is not None and (maximum is None or maximum>maximum_approved):
         raise ValueError('Gerçek medya token rezervasyonu önizlemedeki sınırı aşıyor veya doğrulanamadı.')
     with model_usage.reserve(database, work, subject, purpose, model, maximum, required_cap=required_cap) as identity:
-        data = gemini_request(model, 'generateContent', {
-            'contents': contents, 'generationConfig': {'maxOutputTokens': model_usage.OUTPUT_LIMIT}
-        }, key)
+        try:
+            data = gemini_request(model, 'generateContent', {
+                'contents': contents, 'generationConfig': {'maxOutputTokens': model_usage.OUTPUT_LIMIT}
+            }, key)
+        except GeminiHTTPError as exc:
+            if exc.code == 429:
+                # Reddedilen istek işlenmedi, ücret doğmaz; "belirsiz" bırakılırsa bütçeli eseri boşuna kilitler.
+                model_usage.finish(database, identity, 0, note='Gemini kota/hız sınırı (HTTP 429): istek işlenmedi.')
+            raise
         if not isinstance(data, dict):
             raise RuntimeError('Gemini yanıtı okunamadı.')
         usage = data.get('usageMetadata') or {}
@@ -1052,9 +1120,10 @@ def ask_gemini(model, prompt, work='', subject='', purpose='Gemini', *, required
         input_tokens = usage.get('promptTokenCount')
         if type(input_tokens) is int and type(output) is int and type(thought) is int:
             total_output = output + thought
-            charge = model_usage.estimate(model, input_tokens, total_output)
+            charge = 0 if free_tier else model_usage.estimate(model, input_tokens, total_output)
             if charge is not None:
-                model_usage.finish(database, identity, charge, input_tokens, total_output)
+                model_usage.finish(database, identity, charge, input_tokens, total_output,
+                                   note='Ücretsiz katman (0 $).' if free_tier else '')
         candidates = data.get('candidates') or []
         parts = candidates[0].get('content', {}).get('parts', []) if candidates else []
         answer = ''.join(part.get('text', '') for part in parts if not part.get('thought')).strip()
