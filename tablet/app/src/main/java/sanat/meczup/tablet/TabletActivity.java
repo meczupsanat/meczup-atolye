@@ -19,6 +19,7 @@ import android.os.Looper;
 import android.os.Message;
 import android.os.Messenger;
 import android.os.RemoteException;
+import android.speech.RecognizerIntent;
 import android.view.View;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
@@ -34,6 +35,7 @@ import android.widget.TextView;
 import androidx.activity.ComponentActivity;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.webkit.JavaScriptReplyProxy;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
 
@@ -47,6 +49,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
 import java.util.Locale;
@@ -84,6 +87,25 @@ public final class TabletActivity extends ComponentActivity {
                         && result.getData().getData() != null) {
                     Uri destination = result.getData().getData();
                     new Thread(() -> saveDocument(request, destination), "atolye-save").start();
+                }
+            });
+    // S19: sesle talimat — Android'in yerel ses tanıma ekranı (ücretsiz); metin sohbetin yazma satırına döner.
+    private JavaScriptReplyProxy voiceReply;
+    private final ActivityResultLauncher<Intent> voicePicker = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(), result -> {
+                JavaScriptReplyProxy reply = voiceReply;
+                voiceReply = null;
+                if (reply == null) return;
+                String text = "";
+                if (result.getResultCode() == RESULT_OK && result.getData() != null) {
+                    ArrayList<String> matches = result.getData().getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+                    if (matches != null && !matches.isEmpty() && matches.get(0) != null) text = matches.get(0);
+                }
+                if (text.length() > 4000) text = text.substring(0, 4000);
+                try {
+                    reply.postMessage(new JSONObject().put("text", text).toString());
+                } catch (JSONException | IllegalStateException ignored) {
+                    // sayfa değiştiyse cevap düşer
                 }
             });
     private final ActivityResultLauncher<Intent> filePicker = registerForActivityResult(
@@ -435,11 +457,42 @@ public final class TabletActivity extends ComponentActivity {
                 (view, message, source, isMainFrame, reply) -> {
                     if (isMainFrame && isLocal(source)) requestSave(message.getData());
                 });
+        // S19: köprü yalnız cihazda bir ses tanıma ekranı varsa kurulur; yoksa sohbette düğme hiç görünmez.
+        WebViewCompat.removeWebMessageListener(panel, "AtolyeVoice");
+        if (!getPackageManager().queryIntentActivities(voiceIntent(), 0).isEmpty()) {
+            WebViewCompat.addWebMessageListener(panel, "AtolyeVoice", Collections.singleton(origin),
+                    (view, message, source, isMainFrame, reply) -> {
+                        if (isMainFrame && isLocal(source) && "listen".equals(message.getData())) requestVoice(reply);
+                    });
+        }
         WebViewCompat.removeWebMessageListener(panel, "AtolyeDevice");
         WebViewCompat.addWebMessageListener(panel, "AtolyeDevice", Collections.singleton(origin),
                 (view, message, source, isMainFrame, reply) -> {
                     if (isMainFrame && isLocal(source)) requestDeviceAction(message.getData());
                 });
+    }
+
+    private static Intent voiceIntent() {
+        return new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "tr-TR")
+                .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+                .putExtra(RecognizerIntent.EXTRA_PROMPT, "Meczup’a söyle");
+    }
+
+    private void requestVoice(JavaScriptReplyProxy reply) {
+        if (voiceReply != null) return;
+        voiceReply = reply;
+        try {
+            voicePicker.launch(voiceIntent());
+        } catch (ActivityNotFoundException | IllegalStateException failure) {
+            voiceReply = null;
+            try {
+                reply.postMessage("{\"error\":\"Bu cihazda ses tanıma bulunamadı; klavyenin mikrofonunu kullanabilirsin.\"}");
+            } catch (IllegalStateException ignored) {
+                // sayfa kapandı
+            }
+        }
     }
 
     private void requestSave(String data) {

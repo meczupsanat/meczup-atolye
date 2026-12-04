@@ -2342,3 +2342,6 @@ body.phone .phone-approvals .flow-card-actions a {
   border: 1px solid var(--line); border-radius: 10px; color: #f3dcb6; text-decoration: none;
 }
 body.phone .phone-chat-host .chat-settings > summary { min-height: 48px; display: flex; align-items: center; }
+/* S19: sesle söyle — dinlerken altın halka */
+.chat-voice { min-width: 48px; min-height: 48px; font-size: 1.15rem; padding: 0 .6rem; }
+.chat-voice.is-listening { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 0 3px rgba(232, 186, 118, .35); }

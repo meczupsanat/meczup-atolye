@@ -101,6 +101,62 @@ function meczupLaunchCard(turn, launch, works = [], refreshChat = () => showMecz
   return box;
 }
 
+// S19 — sesle talimat: cihazın yerel ses tanıması (ücretsiz). Tablette Android'in ses tanıma ekranı (AtolyeVoice köprüsü),
+// telefonda tarayıcının ses tanıması (yalnız güvenli bağlantıda: Tailscale HTTPS / yerel). Söylenen metin yazma satırına
+// düşer; göndermek sende (metin olarak onaya düşer). Cihaz ses tanıyamıyorsa düğme hiç görünmez (klavyenin mikrofonu kalır).
+function meczupVoiceButton(message) {
+  const bridge = window.AtolyeVoice;
+  const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const native = typeof bridge?.postMessage === 'function';
+  // Masada yalnız tabletin yerel köprüsü (WebView'da tarayıcı ses tanıması yok); telefonda tarayıcınınki.
+  if (!native && !(isPhone && Speech && window.isSecureContext)) return null;
+  const control = studioButton('🎙', () => listen());
+  control.classList.add('chat-voice');
+  control.setAttribute('aria-label', 'Sesle söyle');
+  control.title = 'Sesle söyle (metin yazma satırına düşer)';
+  control.setAttribute('aria-pressed', 'false');
+  let recognizer = null;
+  const put = text => {
+    const said = String(text || '').trim();
+    if (!said) { notify('Ses anlaşılamadı; yeniden dene.'); return; }
+    message.value = (message.value.trim() ? message.value.trim() + ' ' : '') + said;
+    message.dispatchEvent(new Event('input', {bubbles: true}));
+    message.focus();
+  };
+  const done = () => { control.setAttribute('aria-pressed', 'false'); control.classList.remove('is-listening'); recognizer = null; };
+  const listen = () => {
+    if (control.getAttribute('aria-pressed') === 'true') {  // ikinci dokunuş durdurur
+      recognizer?.stop?.();
+      return;
+    }
+    control.setAttribute('aria-pressed', 'true');
+    control.classList.add('is-listening');
+    if (native) {
+      bridge.onmessage = event => {
+        done();
+        let data = {};
+        try { data = JSON.parse(event.data); } catch { data = {text: String(event.data || '')}; }
+        if (data.error) notify(data.error, true);
+        else put(data.text);
+      };
+      bridge.postMessage('listen');
+      return;
+    }
+    recognizer = new Speech();
+    recognizer.lang = 'tr-TR';
+    recognizer.interimResults = false;
+    recognizer.maxAlternatives = 1;
+    let heard = '';
+    recognizer.onresult = event => { heard = [...event.results].map(r => r[0]?.transcript || '').join(' '); };
+    recognizer.onerror = event => {
+      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') notify('Mikrofon izni verilmedi.', true);
+    };
+    recognizer.onend = () => { done(); if (heard) put(heard); };
+    try { recognizer.start(); } catch (error) { done(); notify(error.message, true); }
+  };
+  return control;
+}
+
 // "Kaldığımız yer" çipi (soru değil): Meczup belirsiz talimatı hangi esere bağlayacağını gösterir.
 // Dokununca: son eser · başka eser · yeni eser / araştırma · serbest sohbet · Meczup seçsin.
 function meczupContextChip(ctx, form, entry, refreshChat) {
@@ -466,7 +522,8 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
   const entry = element('div', '', 'chat-entry-row');
   const chip = meczupContextChip(state.chat_context, send.form, entry, refreshChat);
   // S9: telefonda "Dosya ekle" yok (dosya ana cihazda eklenir; Flow klibi Onay'daki karttan gelir).
-  entry.append(...(isPhone ? [] : [attachBtn]), ...(chip ? [chip] : []), message, send.action);
+  const voice = meczupVoiceButton(message);  // S19
+  entry.append(...(isPhone ? [] : [attachBtn]), ...(chip ? [chip] : []), message, ...(voice ? [voice] : []), send.action);
   send.form.append(status, preview, entry, consentDetails);
   send.action.textContent = 'Gönder';
   send.action.classList.add('chat-send');
