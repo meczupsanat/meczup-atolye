@@ -62,6 +62,7 @@ jobs:
           "$tools/zipalign" -c -p 4 "$target"
           "$tools/aapt" dump badging "$target" > delivery/android-badging.txt
           cp "$tools/lib/apksigner.jar" delivery/apksigner.jar
+          cp tablet/imzala_test_apk.sh tablet/termux_guncelle.sh delivery/  # D5: Termux'ta tek komut
           sha256sum "$target" > delivery/unsigned-sha256.txt
           printf '%s\n' "SOURCE_COMMIT=$GITHUB_SHA" "VERSION=$version" "PACKAGE_IS_UNSIGNED=true" "NO_SECRETS_IN_CI=true" > delivery/build-record.txt
           echo "Unsigned build prepared. This APK cannot update an installed signed application."
