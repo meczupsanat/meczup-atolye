@@ -125,8 +125,9 @@ def encrypt_bytes(data_dir, plaintext):
         cipher = Cipher.getInstance('AES/GCM/NoPadding')
         cipher.init(1, secret_key)
         cipher.updateAAD(VAULT_MAGIC)
-        iv = bytes(int(b) & 255 for b in cipher.getIV())
-        ct = bytes(int(b) & 255 for b in cipher.doFinal(plaintext))
+        import archive_crypto
+        iv = archive_crypto.java_bytes(cipher.getIV())
+        ct = archive_crypto.java_bytes(cipher.doFinal(plaintext))
         return VAULT_MAGIC + bytes([len(iv)]) + iv + ct
 
     directory = _private_dir(data_dir)
@@ -158,7 +159,8 @@ def decrypt_bytes(data_dir, blob):
         cipher.init(2, secret_key, GCMParameterSpec(128, iv))
         cipher.updateAAD(VAULT_MAGIC)
         try:
-            return bytes(int(b) & 255 for b in cipher.doFinal(ct))
+            import archive_crypto
+            return archive_crypto.java_bytes(cipher.doFinal(ct))
         except Exception as error:
             raise ValueError('Gizli kasa bütünlük doğrulaması başarısız.') from error
 

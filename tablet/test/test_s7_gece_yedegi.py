@@ -100,6 +100,8 @@ class NightlyBackupTest(unittest.TestCase):
     def test_encrypted_incremental_and_restorable(self):
         first = self.backup(T0)
         self.assertEqual((first['files'], first['uploaded']), (2, 3))  # veritabanı + iki dosya
+        self.assertGreaterEqual(first['seconds'], first['encrypt_seconds'])  # D6: süre cihazda ölçülür
+        self.assertIn('encrypt_mb_per_s', first)
         names = sorted(p.name for p in self.store_dir.iterdir())
         self.assertIn('abcd1234.h', names)
         # Hedefte açık içerik yok: ne dosya baytları ne veritabanı metni.

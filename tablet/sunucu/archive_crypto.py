@@ -12,6 +12,18 @@ def password_key(password,salt):
     return hashlib.pbkdf2_hmac('sha256',password.encode(),salt,ROUNDS,32)
 
 
+def java_bytes(array):
+    """Chaquopy `byte[]` → Python `bytes` tek kopyada (SON_HAL 8c D6).
+
+    Chaquopy'nin ilkel dizileri tampon protokolünü destekler; `bytes(dizi)` işaretli Java baytlarını
+    ham haliyle kopyalar. Bayt bayt Python döngüsü 1 MB parçada saniyeler sürüyordu (ilk tam gece
+    yedeği saatler). Tampon desteklemeyen eski köprüde döngüye düşer."""
+    try:
+        return bytes(array)
+    except (TypeError, ValueError):
+        return bytes(int(value)&255 for value in array)
+
+
 def crypt(key,nonce,content,decrypt=False):
     try:
         from java import jclass
@@ -25,7 +37,7 @@ def crypt(key,nonce,content,decrypt=False):
     spec=jclass('javax.crypto.spec.SecretKeySpec')(key,'AES')
     params=jclass('javax.crypto.spec.GCMParameterSpec')(128,nonce)
     cipher.init(2 if decrypt else 1,spec,params);cipher.updateAAD(MAGIC)
-    return bytes(int(value)&255 for value in cipher.doFinal(content))
+    return java_bytes(cipher.doFinal(content))
 
 
 def encrypt(content,password):

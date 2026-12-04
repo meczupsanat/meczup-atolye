@@ -27,6 +27,7 @@ import shutil
 import struct
 from tempfile import TemporaryDirectory
 import threading
+import time
 from zipfile import ZIP_DEFLATED, ZipFile
 
 import archive_crypto
@@ -466,6 +467,9 @@ def _open_set(store, set_id, secret, temp):
 def run_backup(database, data_dir, store, secret, set_id, *, now=None, version=''):
     """Tek gece yedeği; özet döndürür. Hata olursa yarım bloklar kalabilir, bir sonraki gece kullanılır."""
     now = now or _now()
+    started_at = time.monotonic()
+    crypt_seconds = 0.0
+    crypt_bytes = 0
     data_dir = Path(data_dir).resolve()
     work_dir = data_dir.parent / '.meczup-gece-gecici'
     work_dir.mkdir(exist_ok=True)
@@ -476,11 +480,13 @@ def run_backup(database, data_dir, store, secret, set_id, *, now=None, version='
         uploaded = uploaded_bytes = 0
 
         def ensure(path, sha):
-            nonlocal uploaded, uploaded_bytes
+            nonlocal uploaded, uploaded_bytes, crypt_seconds, crypt_bytes
             name = blob_name(set_id, keys, sha)
             if name not in names:
                 sealed = temp / ('blok-' + secrets.token_hex(6))
-                encrypt_file(path, sealed, keys, name)
+                tick = time.monotonic()
+                crypt_bytes += encrypt_file(path, sealed, keys, name)['bytes']
+                crypt_seconds += time.monotonic() - tick
                 store.put(name, sealed)
                 names[name] = sealed.stat().st_size
                 uploaded += 1
@@ -517,8 +523,11 @@ def run_backup(database, data_dir, store, secret, set_id, *, now=None, version='
         store.put(snap_name, sealed)  # liste en son: yarım kalan gece görünür yedek bırakmaz
         names[snap_name] = sealed.stat().st_size
         pruned, removed_blobs = prune(store, set_id, keys, names, now, temp)
+    # D6: şifreleme hızı cihazda ölçülür (kabul sihirbazı kanıt olarak okur)
     return {'snapshot': snap_name, 'files': len(manifest['files']), 'uploaded': uploaded,
-            'uploaded_bytes': uploaded_bytes, 'pruned': pruned, 'removed_blobs': removed_blobs}
+            'uploaded_bytes': uploaded_bytes, 'pruned': pruned, 'removed_blobs': removed_blobs,
+            'seconds': round(time.monotonic() - started_at, 2), 'encrypt_seconds': round(crypt_seconds, 2),
+            'encrypt_mb_per_s': round(crypt_bytes / 1048576 / crypt_seconds, 1) if crypt_seconds > 0.01 else None}
 
 
 def _read_manifest(store, keys, name, temp):
