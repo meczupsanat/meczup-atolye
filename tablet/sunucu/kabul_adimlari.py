@@ -183,7 +183,7 @@ STEPS = [
     # ------------------------------------------------------------------ S19 ses
     {'id': 's19-tablet', 'group': 'S19', 'device': 'tablet', 'source': '6x (1)',
      'do': 'Meczup sohbetinde 🎙 “Sesle söyle”ye bas ve “Eşik için kapak hazırla” de.',
-     'see': '🎙 görünüyor; söylenen cümle yazma satırına doğru düştü, kendiliğinden gönderilmedi. (Görünmüyorsa tablette ses tanıma uygulaması yok: Gboard kurmak yeter.)'},
+     'see': '🎙 görünüyor; söylenen cümle yazma satırına doğru düştü, kendiliğinden gönderilmedi. (Tablette ses tanıma uygulaması yoksa D10: ilk dokunuşta Android mikrofon izni sorar, ikinci dokunuş kaydı bitirir, cümle Gemini ücretsiz katmanıyla yazıya çevrilip gelir.)'},
     {'id': 's19-gonder', 'group': 'S19', 'device': 'tablet', 'source': '6x (3)',
      'do': 'Sesle gelen cümleyi gönder; sonra Geri al.',
      'see': 'İş başladı ve Geri al çalıştı.'},

@@ -8,6 +8,10 @@
     <!-- D7: gece yedeği, 08:00 finans ve radar uyutulmasın diye ilk açılışta pil muafiyeti istenir (yan yükleme, Play değil). -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
+    <!-- D10: ses tanıma ekranı olmayan cihazda (Google'sız MatePad) sohbetin 🎙 düğmesi sesi WebView'da kaydeder;
+         izin yalnız o yolda ve ilk kullanımda istenir. Kayıt saklanmaz, yazıya çevrilip yazma satırına düşer. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
     <!-- S19: sesle talimat — cihazın ses tanıma ekranı var mı diye bakabilmek için (Android 11+ paket görünürlüğü). -->
     <queries>
         <intent>

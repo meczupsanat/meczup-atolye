@@ -51,6 +51,7 @@ import upgrade_guard
 import schedule_watch
 import device_power
 import owner_touch
+import voice_transcribe
 import meczup_intent
 import meczup_routing
 import meczup_final_read
@@ -206,6 +207,7 @@ STUDIO_POST.add('/api/meczup-talimat-derle')
 STUDIO_GET.add('/api/ajan-uzmanlasma')
 STUDIO_GET.update(('/api/sonraki-tur','/api/hata-kaydi','/api/kabul','/api/sahip-dokunusu'))
 STUDIO_POST.add('/api/sahip-dokunusu')  # S28
+STUDIO_POST.add('/api/ses-yazi')  # D10: tanıma ekranı olmayan tablette kaydı yazıya çevir
 STUDIO_GET.add('/api/gece-yedegi')
 STUDIO_POST.add('/api/gece-yedegi')
 STUDIO_GET.add('/api/mp4-istasyonu')
@@ -1201,6 +1203,12 @@ def flow_media_review(prompt, raw, mime, work=''):
     """S26-b: klip sesi incelemesi — ücretsiz katman (Meczup sohbet modeli), video satır içi."""
     part = {'inlineData': {'mimeType': mime, 'data': base64.b64encode(raw).decode('ascii')}}
     return ask_gemini(meczup_chat_model(), prompt, work=work, purpose='Flow ses incelemesi', media_parts=[part])
+
+
+def transcribe_voice(raw, content_type):
+    """D10: S19'un yedek yolu — WebView kaydı Gemini ücretsiz katmanıyla (Meczup sohbet modeli) yazıya."""
+    return voice_transcribe.transcribe(raw, content_type, api_key=API_KEY, model=meczup_chat_model(),
+                                       ask=lambda model, prompt, **kw: ask_gemini(model, prompt, **kw))
 
 
 def flow_tts(text, style='', work=''):
@@ -4285,6 +4293,14 @@ class Handler(BaseHTTPRequestHandler):
                     if getattr(self, 'phone_session', False):
                         self.phone_flow_clip(upload_query)
                     result = self.save_asset(upload_query)
+                elif path == '/api/ses-yazi':
+                    if getattr(self, 'phone_session', False) or self.client_address[0] not in ('127.0.0.1', '::1'):
+                        raise ValueError('Sesle yazma bu yoldan yalnız tablette çalışır.')
+                    size = int(self.headers.get('Content-Length', '0'))
+                    if not 0 < size <= voice_transcribe.MAX_BYTES:
+                        raise ValueError('Ses kaydı çok kısa ya da 4 MB’den büyük; yeniden dene.')
+                    self.connection.settimeout(30)
+                    result = transcribe_voice(self.rfile.read(size), self.headers.get('Content-Type', ''))
                 elif path == '/api/cinecode-webm':
                     q = dict(parse_qsl(request.query, keep_blank_values=True))
                     size = int(self.headers.get('Content-Length', '0'))

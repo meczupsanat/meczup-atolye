@@ -108,12 +108,16 @@ function meczupVoiceButton(message) {
   const bridge = window.AtolyeVoice;
   const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
   const native = typeof bridge?.postMessage === 'function';
-  // Masada yalnız tabletin yerel köprüsü (WebView'da tarayıcı ses tanıması yok); telefonda tarayıcınınki.
-  if (!native && !(isPhone && Speech && window.isSecureContext)) return null;
+  // D10: tanıma ekranı olmayan tablette (Google'sız MatePad) Atölye sesi WebView'da kaydeder, Gemini ücretsiz
+  // katmanıyla yazıya çevirir. AtolyeMic köprüsü yalnız o durumda kurulur ve mikrofon iznini Android'den ister.
+  const mic = !native && !isPhone && typeof window.AtolyeMic?.postMessage === 'function'
+    && typeof navigator.mediaDevices?.getUserMedia === 'function' && typeof window.MediaRecorder === 'function';
+  // Masada yalnız tabletin yerel köprüleri (WebView'da tarayıcı ses tanıması yok); telefonda tarayıcınınki.
+  if (!native && !mic && !(isPhone && Speech && window.isSecureContext)) return null;
   const control = studioButton('🎙', () => listen());
   control.classList.add('chat-voice');
   control.setAttribute('aria-label', 'Sesle söyle');
-  control.title = 'Sesle söyle (metin yazma satırına düşer)';
+  control.title = mic ? 'Sesle söyle (kaydedilir, yazıya çevrilip yazma satırına düşer)' : 'Sesle söyle (metin yazma satırına düşer)';
   control.setAttribute('aria-pressed', 'false');
   let recognizer = null;
   const put = text => {
@@ -123,7 +127,57 @@ function meczupVoiceButton(message) {
     message.dispatchEvent(new Event('input', {bubbles: true}));
     message.focus();
   };
-  const done = () => { control.setAttribute('aria-pressed', 'false'); control.classList.remove('is-listening'); recognizer = null; };
+  const done = () => {
+    control.setAttribute('aria-pressed', 'false'); control.classList.remove('is-listening', 'is-working');
+    control.disabled = false; recognizer = null;
+  };
+  // D10: kaydı yazıya çevir. Kayıt saklanmaz; yalnız istek süresince sunucuya gider.
+  const transcribe = async blob => {
+    control.disabled = true;
+    control.classList.add('is-working');
+    control.title = 'Yazıya çevriliyor…';
+    try {
+      const response = await fetch('/api/ses-yazi', {method:'POST',
+        headers:{Authorization:'Bearer ' + token, 'Content-Type':blob.type || 'audio/webm'}, body:blob});
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Ses yazıya çevrilemedi.');
+      put(data.text);
+    } catch (error) {
+      notify(error.message, true);
+    } finally {
+      control.title = 'Sesle söyle (kaydedilir, yazıya çevrilip yazma satırına düşer)';
+      done();
+    }
+  };
+  const permit = () => new Promise(resolve => {
+    window.AtolyeMic.onmessage = event => {
+      let data = {};
+      try { data = JSON.parse(event.data); } catch {}
+      resolve(data.granted === true);
+    };
+    window.AtolyeMic.postMessage('permit');
+  });
+  const record = async () => {
+    if (!(await permit())) { done(); notify('Mikrofon izni verilmedi.', true); return; }
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({audio:true}); }
+    catch { done(); notify('Mikrofon açılamadı.', true); return; }
+    const type = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4', 'audio/webm']
+      .find(t => MediaRecorder.isTypeSupported?.(t)) || '';
+    const chunks = [];
+    const rec = new MediaRecorder(stream, type ? {mimeType:type} : undefined);
+    const limit = setTimeout(() => rec.state !== 'inactive' && rec.stop(), 90000);
+    rec.ondataavailable = event => { if (event.data?.size) chunks.push(event.data); };
+    rec.onstop = () => {
+      clearTimeout(limit);
+      stream.getTracks().forEach(track => track.stop());
+      const blob = new Blob(chunks, {type:(rec.mimeType || type || 'audio/webm')});
+      if (blob.size < 256) { done(); notify('Ses anlaşılamadı; yeniden dene.'); return; }
+      transcribe(blob);
+    };
+    recognizer = {stop: () => rec.state !== 'inactive' && rec.stop()};
+    rec.start();
+  };
   const listen = () => {
     if (control.getAttribute('aria-pressed') === 'true') {  // ikinci dokunuş durdurur
       recognizer?.stop?.();
@@ -142,6 +196,7 @@ function meczupVoiceButton(message) {
       bridge.postMessage('listen');
       return;
     }
+    if (mic) { record(); return; }
     recognizer = new Speech();
     recognizer.lang = 'tr-TR';
     recognizer.interimResults = false;

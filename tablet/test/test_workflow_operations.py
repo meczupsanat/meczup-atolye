@@ -20,6 +20,14 @@ import workflow_operations as operations
 
 class WorkflowOperationsTest(unittest.TestCase):
     def setUp(self):
+        # Tam koşuda önceki testin arka plan iş parçacığı (Suno, müzik odası, Flow sesi/istemi; sonlarında
+        # ``voice_sync``) bu testin veritabanına yazmasın: önce bitmelerini bekle. Yalnız test yalıtımı.
+        import threading
+        for stray in [t for t in threading.enumerate() if t.name in ('suno', 'muzik-odasi', 'flow-ses', 'flow-istem')]:
+            try:
+                stray.join(15)
+            except RuntimeError:  # henüz başlamamış
+                pass
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.base = Path(temporary.name)

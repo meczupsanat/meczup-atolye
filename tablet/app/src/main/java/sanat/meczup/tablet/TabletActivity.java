@@ -112,6 +112,14 @@ public final class TabletActivity extends ComponentActivity {
                     // sayfa değiştiyse cevap düşer
                 }
             });
+    // D10: tanıma ekranı yoksa mikrofon izni (WebView kaydı için çalışma zamanı izni); sonuç sayfaya döner.
+    private JavaScriptReplyProxy micReply;
+    private final ActivityResultLauncher<String> micPermission = registerForActivityResult(
+            new ActivityResultContracts.RequestPermission(), granted -> {
+                JavaScriptReplyProxy reply = micReply;
+                micReply = null;
+                if (reply != null) replyMic(reply, Boolean.TRUE.equals(granted));
+            });
     private final ActivityResultLauncher<Intent> filePicker = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(), result -> {
                 ValueCallback<Uri[]> callback = pendingFiles;
@@ -491,10 +499,17 @@ public final class TabletActivity extends ComponentActivity {
                 });
         // S19: köprü yalnız cihazda bir ses tanıma ekranı varsa kurulur; yoksa sohbette düğme hiç görünmez.
         WebViewCompat.removeWebMessageListener(panel, "AtolyeVoice");
+        WebViewCompat.removeWebMessageListener(panel, "AtolyeMic");
         if (!getPackageManager().queryIntentActivities(voiceIntent(), 0).isEmpty()) {
             WebViewCompat.addWebMessageListener(panel, "AtolyeVoice", Collections.singleton(origin),
                     (view, message, source, isMainFrame, reply) -> {
                         if (isMainFrame && isLocal(source) && "listen".equals(message.getData())) requestVoice(reply);
+                    });
+        } else {
+            // D10: yedek yol — sayfa sesi kendisi kaydeder, Gemini ücretsiz katmanıyla yazıya çevrilir.
+            WebViewCompat.addWebMessageListener(panel, "AtolyeMic", Collections.singleton(origin),
+                    (view, message, source, isMainFrame, reply) -> {
+                        if (isMainFrame && isLocal(source) && "permit".equals(message.getData())) requestMic(reply);
                     });
         }
         WebViewCompat.removeWebMessageListener(panel, "AtolyeDevice");
@@ -510,6 +525,29 @@ public final class TabletActivity extends ComponentActivity {
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "tr-TR")
                 .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
                 .putExtra(RecognizerIntent.EXTRA_PROMPT, "Meczup’a söyle");
+    }
+
+    private void requestMic(JavaScriptReplyProxy reply) {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            replyMic(reply, true);
+            return;
+        }
+        if (micReply != null) return;
+        micReply = reply;
+        try {
+            micPermission.launch(Manifest.permission.RECORD_AUDIO);
+        } catch (IllegalStateException failure) {
+            micReply = null;
+            replyMic(reply, false);
+        }
+    }
+
+    private static void replyMic(JavaScriptReplyProxy reply, boolean granted) {
+        try {
+            reply.postMessage(granted ? "{\"granted\":true}" : "{\"granted\":false}");
+        } catch (IllegalStateException ignored) {
+            // sayfa kapandı
+        }
     }
 
     private void requestVoice(JavaScriptReplyProxy reply) {
