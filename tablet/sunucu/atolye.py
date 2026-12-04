@@ -127,6 +127,7 @@ import cinecode_studio
 import flow_requests
 import flow_sound
 import suno_music
+import music_room
 import elevenlabs
 import youtube_extras
 import growth_studio
@@ -238,7 +239,7 @@ STUDIO_GET.update(('/api/orkestra','/api/devir-ozeti','/api/trend-radar','/api/c
 STUDIO_POST.update(('/api/orkestra-islem','/api/trend-radar-islem','/api/ogrenme-gelisim','/api/cinecode-islem','/api/youtube-ek-islem','/api/seri-buyume-islem'))
 STUDIO_POST.update(('/api/dokum-onizle','/api/dokum-calistir','/api/dokum-kurtar','/api/saglayici-kontrol'))
 STUDIO_GET.update(('/api/hiyerarsi','/api/atolye-klasorler'))
-STUDIO_POST.update(('/api/hiyerarsi-islem','/api/cinecode-webm','/api/model-bildirim','/api/flow-istek','/api/flow-ses','/api/suno'))
+STUDIO_POST.update(('/api/hiyerarsi-islem','/api/cinecode-webm','/api/model-bildirim','/api/flow-istek','/api/flow-ses','/api/suno','/api/muzik-odasi'))
 STUDIO_GET.update(('/api/flow-istek','/api/suno'))
 STUDIO_GET.update(('/api/guven','/api/oda-karnesi','/api/hafiza-katmanlari','/api/sosyal-hesaplar','/api/otonomi-kurallari','/api/karakter-akisi','/api/yorum-otomasyon','/api/dublaj','/api/telefon-uzak'))
 STUDIO_POST.update(('/api/guven','/api/hafiza-katmanlari','/api/sosyal-hesaplar','/api/otonomi-kurallari','/api/karakter-akisi','/api/yorum-otomasyon','/api/dublaj','/api/telefon-uzak'))
@@ -441,6 +442,7 @@ def initialize():
         flow_sound.initialize(db)
         flow_sound.DATA_DIR = DB.parent
         suno_music.initialize(db)
+        music_room.initialize(db)
         youtube_extras.initialize(db)
         growth_studio.initialize(db)
         atelier_hierarchy.initialize(db)
@@ -1113,10 +1115,13 @@ def suno_attach(work, asset, name):
         with database() as db:
             db.execute('BEGIN IMMEDIATE')
             touched = suno_music.on_new_asset(db, asset_root(), work, asset, name)
+            mixed = music_room.on_new_asset(db, work, asset, name)
     except (ValueError, OSError, sqlite3.Error):
         return
     if touched:
         kick_suno()
+    if mixed:
+        kick_music()
 
 
 def flow_placement(work, asset, name, request_id=''):
@@ -1205,6 +1210,28 @@ def kick_suno():
     threading.Thread(target=run, daemon=True, name='suno').start()
 
 
+MUSIC = threading.Lock()
+
+
+def kick_music():
+    """Müzik odası: sıradaki FFmpeg işlerini istasyona verir; FFmpeg burada varsa yerelde işler (işlem dışında)."""
+    if not MUSIC.acquire(blocking=False):
+        return
+
+    def run():
+        try:
+            with database() as db:
+                db.execute('BEGIN IMMEDIATE')
+                local = music_room.dispatch(db, asset_root())
+            for op, args in local:
+                music_room.run_local(database, asset_root(), op, args)
+        except Exception:
+            pass
+        finally:
+            MUSIC.release()
+    threading.Thread(target=run, daemon=True, name='muzik-odasi').start()
+
+
 def suno_poll_due():
     """Bugün yenilenirken: Suno'da üretilen iş varsa ve son sorgu 1 dk'dan eskiyse sorguyu tetikle."""
     try:
@@ -1213,6 +1240,10 @@ def suno_poll_due():
                              (suno_music._ago(60),)).fetchone()
         if row:
             kick_suno()
+        with database() as db:
+            mix = db.execute("SELECT 1 FROM music_ops WHERE state='sirada' LIMIT 1").fetchone()
+        if mix:
+            kick_music()
     except sqlite3.Error:
         pass
 
@@ -3092,6 +3123,15 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError('Geçerli bir Suno işlemi seç.')
             kick_suno()
             return result
+        if path == '/api/muzik-odasi':
+            action = studio.field(data, 'action', 24)
+            with database() as db:
+                db.execute('BEGIN IMMEDIATE')
+                if action == 'undo':
+                    return music_room.undo(db, asset_root(), studio.field(data, 'id', 32))
+                if action == 'seen':
+                    return music_room.seen(db, studio.field(data, 'id', 32))
+            raise ValueError('Geçerli bir müzik odası işlemi seç.')
         if path == '/api/flow-ses':
             action = studio.field(data, 'action', 24)
             if action == 'eleven_connect':

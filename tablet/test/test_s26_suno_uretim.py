@@ -259,6 +259,34 @@ class SunoFlowTests(unittest.TestCase):
         self.fx.api('/api/suno', {'action': 'monthly', 'value': 500})
         self.assertEqual(self.fx.api('/api/suno')['credits']['total'], 500)
 
+    def test_plan_block_on_stems_goes_manual_and_suggests_studio_with_reason(self):
+        stems = {'name': 'get_stems', 'description': 'Separate a song into stems (vocals, instruments).',
+                 'inputSchema': {'type': 'object', 'properties': {'clip_id': {'type': 'string'}}, 'required': ['clip_id']}}
+        self.connect(TOOLS + [stems])
+        song = self.fx.asset('Eşik · Suno üret 1.mp3', MP3)
+        with atolye.database() as db:
+            done = suno_music.create(db, work=self.work, title='Eşik', style='folk', vocal='enstrumantal')
+            db.execute("UPDATE suno_jobs SET state='tamam',assets=?,remote=? WHERE id=?",
+                       (json.dumps([{'asset': song, 'name': 'x'}]), json.dumps({'ids': ['c1']}), done['id']))
+            job = suno_music.create(db, work=self.work, kind='stem', title='Eşik', vocal='enstrumantal', source_asset=song)
+            self.assertIsNone(suno_music.studio_advice(db))
+
+        def caller(srv, tool, args, request_id='', work=''):
+            if tool == 'get_credits':
+                return text_result({'credits_left': 2000, 'monthly_limit': 2500})
+            self.assertEqual((tool, args), ('get_stems', {'clip_id': 'c1'}))
+            raise ValueError('Suno aracı hata bildirdi: Stems are available on the Pro plan; upgrade to use Suno Studio.')
+        self.run_jobs(caller)
+        row = self.state(job['id'])
+        self.assertEqual(row['state'], 'elle')
+        self.assertIn('Get Stems', row['note'])
+        with atolye.database() as db:
+            advice = suno_music.studio_advice(db)
+        self.assertIn('“stem”', advice['text'])
+        self.assertIn('almak senin kararın', advice['text'])
+        self.fx.api('/api/suno', {'action': 'dismiss_studio'})
+        self.assertIsNone(self.fx.api('/api/suno')['studio'])
+
     def test_auto_call_is_scoped_to_official_suno_and_replay_safe(self):
         self.connect()
         hits = []

@@ -206,6 +206,17 @@ def daily_brief(db, now=None):
         suno = suno_music.brief(db)
     except Exception:
         suno = []
+    try:
+        import music_room  # 6v: miksaj işleri (tamam + Geri al, hata, soru)
+        music = music_room.brief(db)
+    except Exception:
+        music = []
+    try:
+        advice = suno_music.studio_advice(db)
+    except Exception:
+        advice = None
+    if advice:
+        lines.append('Suno Studio önerim var (Müzik paneli): gerekçesi orada.')
     waiting = sum(1 for j in suno if j['state'] in ('onay', 'soru'))
     if waiting:
         lines.insert(0, f'Suno’da senden yanıt bekleyen {waiting} müzik işi var.')
@@ -213,7 +224,7 @@ def daily_brief(db, now=None):
         lines.insert(0, f"Flow’da üretilecek {len(flow['requests'])} sahne var; istemler kartlarda hazır.")
     if not lines:
         lines.append('Bugün sakin: yürüyen iş, bekleyen onay ya da yaklaşan yayın yok.')
-    return {'greeting': _greeting(now), 'lines': lines[:6], 'model_notices': notices[:3], 'flow': flow, 'suno': suno,
+    return {'greeting': _greeting(now), 'lines': lines[:6], 'model_notices': notices[:3], 'flow': flow, 'suno': suno, 'music': music,
             'hint': 'Meczup’a bir iş yazdığında burada yürüyen işler ve onayların görünür.'}
 
 

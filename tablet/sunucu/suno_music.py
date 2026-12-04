@@ -176,7 +176,8 @@ def capability_map(tools):
         caps[cap] = {'tool': tool.get('name', ''), 'fields': fields, 'missing': missing,
                      'unmapped_required': unmapped_required, 'note': note,
                      'readonly': (tool.get('annotations') or {}).get('readOnlyHint') is True,
-                     'paid': bool(re.search(PAID_WORDS, _text(tool)) and cap not in ('kredi', 'durum'))}
+                     'paid': bool(re.search(PAID_WORDS, _text(tool)) and cap not in ('kredi', 'durum')),
+                     'plan': bool(re.search(r'studio|premier|pro\s*plan|paid\s*plan|subscribers?\s*only', _text(tool)))}
     return {'caps': caps, 'other': [o for o in other if o][:20]}
 
 
@@ -191,7 +192,7 @@ def summary(cmap):
     out = []
     for cap in CAPS:
         if usable(cmap, cap):
-            out.append(LABELS[cap] + ' ✓')
+            out.append(LABELS[cap] + (' ✓ (üst plan gerekebilir)' if caps[cap].get('plan') else ' ✓'))
         elif cap in caps:
             out.append(LABELS[cap] + ' (eşleşmedi)')
         else:
@@ -833,7 +834,19 @@ def _finish(database, root, srv, cmap, job, parsed, inline, *, caller, http):
             remote={**job['remote'], 'ids': ids[:8], 'status': 'done'},
             note=f"Suno {LABELS[job['kind']]}: {len(saved)} sürüm esere eklendi"
                  + (f' · {spent} kredi' if spent else '') + '.')
+    _music_follow(database, job['id'], saved)
     return saved
+
+
+def _music_follow(database, identity, saved):
+    """Bu Suno sonucunu bekleyen miksaj işi varsa sıraya girer (music_room)."""
+    try:
+        import music_room
+        with database() as db:
+            if db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='music_ops'").fetchone():
+                music_room.on_suno_done(db, identity, saved)
+    except Exception:
+        pass
 
 
 def _asset_b64(database, root, job, asset_id):
@@ -1131,6 +1144,9 @@ def on_new_asset(db, root, work, asset, name):
                    (json.dumps([{'asset': asset, 'name': name, 'owner': True}], ensure_ascii=False),
                     f'Suno’dan getirdiğin “{name}” bu işe bağlandı.', studio.stamp(), job['id']))
         touched.append(job['id'])
+        if db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='music_ops'").fetchone():
+            import music_room
+            music_room.on_suno_done(db, job['id'], [{'asset': asset}])
     return touched
 
 
@@ -1221,7 +1237,16 @@ def status(db, work=None):
     return {'connected': bool(srv and srv['connected']), 'known': bool(srv), 'server': srv['id'] if srv else '',
             'tools': len(srv['tools']) if srv else 0, 'skipped': json.loads(srv.get('skipped') or '[]') if srv else [],
             'capabilities': summary(cmap) if srv else '', 'caps': {k: usable(cmap, k) for k in CAPS},
-            'credits': credit_view(db), 'jobs': listing(db, work), 'studio': studio_advice(db)}
+            'credits': credit_view(db), 'jobs': listing(db, work), 'studio': studio_advice(db),
+            'music_ops': _music_listing(db, work)}
+
+
+def _music_listing(db, work):
+    try:
+        import music_room
+        return music_room.listing(db, work)
+    except Exception:
+        return []
 
 
 def brief(db):

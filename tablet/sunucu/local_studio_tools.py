@@ -31,7 +31,8 @@ NAMES = {
     'episode_draft':'Bölümün dil metni ve altyazı taslağı',
     'promotion_assemble':'Tanıtım dillerini ve gerçek kesitleri birleştir',
     'translation_assemble':'Doğrulanmış çeviri parçalarını birleştir',
-    'episode_package':'Onaylı çok dilli bölüm paketini dışa aktar'}
+    'episode_package':'Onaylı çok dilli bölüm paketini dışa aktar',
+    'music_process':'Müzik odası: kesme, geçiş, denge, sıkıştırma, EQ, katman karışımı, konuşma altına kısma, LUFS'}
 CONTROL=ContextVar('meczup_local_control',default=None)
 
 
@@ -43,7 +44,7 @@ def check_control():
 def capabilities():
     ff=bool(shutil.which('ffmpeg') and shutil.which('ffprobe'))
     return [{'id':key,'name':name,'available':
-             (ff if key in ('audio_convert','render_video') else
+             (ff if key in ('audio_convert','render_video','music_process') else
               bool(shutil.which('tesseract')) if key=='ocr' else
               bool(ff and shutil.which('whisper-cli') and Path(os.getenv('MECZUP_WHISPER_MODEL','')).is_file()) if key=='local_transcription' else True),
              'execution':'provider' if key in ('model_draft','agent_plan') else 'public_network_read' if key=='read_source' else 'local',
@@ -253,6 +254,18 @@ def execute(db,root,work,tool,args,*,room='Tasarı',agent='Araştırmacı'):
         return {'outputs':[save(db,root,work,'kaynak-inceleme.json',json.dumps(proof,ensure_ascii=False,indent=2).encode(),room,agent)],
                 'source':result['url'],'sha256':result['sha256'],'observations':len(proposals['items'])}
     record,path=input_file(db,root,work,args.get('asset'),args.get('sha256'))
+    if tool=='music_process':
+        import music_room
+        for layer in [*(args.get('stems') or []),*([args['speech']] if args.get('speech') else [])]:
+            input_file(db,root,work,layer.get('asset'),layer.get('sha256'))
+        name=studio.field(args,'name',180)
+        if Path(name).name!=name or not name.lower().endswith('.wav'):raise ValueError('Müzik çıktısının adı geçersiz.')
+        with tempfile.TemporaryDirectory(prefix='meczup-muzik-') as tmp:
+            output=music_room.render(root,{**args,'ops':music_room.validate_ops(args.get('ops'))},Path(tmp)/'muzik.wav')
+            if output.stat().st_size>256*1024*1024:raise ValueError('Müzik çıktısı 256 MB sınırını aştı.')
+            report=inspect_audio(output)
+            file=save(db,root,work,name,output.read_bytes(),room,agent)
+        return {'outputs':[file],'report':report,'source_sha256':record['sha256']}
     if tool=='audio_analysis':
         report=inspect_audio(path);report['source_sha256']=record['sha256']
         return {'outputs':[save(db,root,work,'ses-teknik-analiz.json',json.dumps(report,ensure_ascii=False,indent=2).encode(),room,agent)],'report':report}

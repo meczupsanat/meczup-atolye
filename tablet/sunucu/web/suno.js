@@ -51,10 +51,24 @@ function sunoCard(job, refresh, {showWork = false} = {}) {
   return card;
 }
 
-function sunoSection(items, refresh, options = {}) {
-  if (!items || !items.length) return null;
+function musicOpCard(op, refresh, {showWork = false} = {}) {
+  const card = element('article', '', 'flow-card suno-card music-op-card');
+  card.append(element('strong', 'Müzik odası · ' + op.label, 'flow-card-head'));
+  if (showWork && op.work_title) card.append(element('span', op.work_title, 'flow-card-work'));
+  card.append(element('p', op.state_label + (op.note ? ' · ' + op.note : ''), 'flow-card-note'));
+  const row = element('div', '', 'flow-card-actions');
+  for (const out of op.outputs || []) row.append(studioButton(out.name, () => downloadWorkAsset(out.asset, out.name)));
+  if (op.undo) row.append(studioButton('Geri al', async () => { const r = await api('/api/muzik-odasi', {action:'undo', id:op.id}); notify(r.notice); await refresh(); }));
+  if (['tamam', 'hata', 'soru'].includes(op.state)) row.append(studioButton('Tamam', async () => { await api('/api/muzik-odasi', {action:'seen', id:op.id}); await refresh(); }));
+  if (row.childElementCount) card.append(row);
+  return card;
+}
+
+function sunoSection(items, refresh, options = {}, music = []) {
+  if ((!items || !items.length) && (!music || !music.length)) return null;
   const host = element('section', '', 'flow-section suno-section');
-  for (const job of items) host.append(sunoCard(job, refresh, options));
+  for (const job of items || []) host.append(sunoCard(job, refresh, options));
+  for (const op of music || []) host.append(musicOpCard(op, refresh, options));
   return host;
 }
 
@@ -88,4 +102,5 @@ async function sunoPanel(work, host) {
       studioButton('Şimdilik değil', () => sunoAction({action:'dismiss_studio'}, refresh)));
   }
   for (const job of data.jobs || []) host.append(sunoCard(job, refresh));
+  for (const op of data.music_ops || []) host.append(musicOpCard(op, refresh));
 }

@@ -785,7 +785,9 @@ def _specialist_prompt(db, work, stage, goal_text, stage_index, total_stages, re
         envelope['flow_sahne_istegi'] = flow_requests.STAGE_RULE
     if room == 'Müzisyen':
         import suno_music  # 6v: Suno'da üretilecek müzik ayrı satırla; söz sahipten birebir (Atölye ekler)
+        import music_room  # 6v: aranje/miksaj (FFmpeg Atölye/istasyonda, kalanı Suno'ya)
         envelope['suno_istegi'] = suno_music.STAGE_RULE
+        envelope['muzik_odasi_islemi'] = music_room.STAGE_RULE
     if agent_step:
         chain_agents = list(stage.get('agents') or [agent])
         envelope.pop('oda_ici_ajan_zinciri', None)
@@ -1651,10 +1653,16 @@ def auto_supervise_stage(db, root, run_row, position, job_row, delivery_version,
             since = suno_music._ago_from(chain['created'], 15 * 60) if chain else ''
             opened = suno_music.from_stage(db, root, work_id, job_row['id'], stage_text,
                                            goal=contract.get('goal', ''), since=since)
+            import music_room
+            mix_ops, mix_suno = music_room.from_stage(db, root, work_id, job_row['id'], stage_text)
+            opened = list(opened) + list(mix_suno)
             if opened:
                 asks = sum(1 for j in opened if j['state'] == 'soru')
                 tool_bridge_notes.append(f"Suno’da {len(opened)} müzik işi açıldı"
                                          + (f'; {asks} iş için tek satırlık sorum Bugün’de.' if asks else '; Atölye kendisi üretiyor.'))
+            if mix_ops:
+                tool_bridge_notes.append(f"Müzik odası: {len(mix_ops)} miksaj işi ({mix_ops[0]['label'][:80]}) "
+                                         + ('Atölye’de işlenecek.' if music_room.ffmpeg_here() else 'bilgisayar istasyonunda işlenecek.'))
         except (ValueError, sqlite3.Error) as exc:
             tool_bridge_notes.append(f'Suno işi açılamadı: {exc}')
     if room == 'Kurgu':

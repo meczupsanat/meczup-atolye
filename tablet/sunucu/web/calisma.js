@@ -1994,14 +1994,14 @@ function todayBrief(brief, quiet) {
   }
   const flowWaiting = (brief?.flow?.requests || []).length + (brief?.flow?.unmatched || []).length
     + (brief?.flow?.sound || []).length + (brief?.flow?.offer ? 1 : 0) + (brief?.flow?.brake ? 1 : 0)
-    + (brief?.suno || []).length;
+    + (brief?.suno || []).length + (brief?.music || []).length;
   if (quiet && !flowWaiting) list.append(element('li', 'Bekleyen onay, takılan ya da sıradaki iş yok.'));
   box.append(list);
   // S26: "Flow'da üret" görev kartları (istem, biçim, süre, ses) ve sahnesi sorulan klipler.
   const flowCards = typeof flowSection === 'function' ? flowSection(brief?.flow, () => refreshToday(true), {showWork:true}) : null;
   if (flowCards) box.append(flowCards);
   // 6v: Suno kartları (kredi freni/onay, Suno'da elle, soru, tamam + Geri al).
-  const sunoCards = typeof sunoSection === 'function' ? sunoSection(brief?.suno, () => refreshToday(true), {showWork:true}) : null;
+  const sunoCards = typeof sunoSection === 'function' ? sunoSection(brief?.suno, () => refreshToday(true), {showWork:true}, brief?.music) : null;
   if (sunoCards) box.append(sunoCards);
   if (quiet && !flowWaiting && brief?.hint) box.append(element('p', brief.hint, 'today-brief-hint'));
   return box;
