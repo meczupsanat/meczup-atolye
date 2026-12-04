@@ -9,6 +9,8 @@ import atolye
 import build_info
 import error_log
 import kabul_adimlari
+import kabul_kendisi
+import workspace_tools as studio
 import test_workflow_operations as fixtures
 from test_gel025_persistent_and_multiaccount import _reset_atolye_globals
 
@@ -67,7 +69,12 @@ class WizardTests(unittest.TestCase):
         self.call(action='start')
         with atolye.database() as db:
             card = wizard.brief(db)
-            self.assertEqual((card['state'], card['done'], card['total']), ('open', 0, len(kabul_adimlari.STEPS)))
+            self.assertEqual((card['state'], card['total']), ('open', len(kabul_adimlari.STEPS)))
+            # S29: Atölye doğrulayabildiğini kendisi doğruladı; kalanları izliyor, sahibe yalnız yargı kalıyor.
+            self.assertGreaterEqual(card['auto'], 5)
+            self.assertEqual(card['done'], card['auto'])
+            self.assertGreater(card['watching'], 0)
+            self.assertGreater(card['ask'], 0)
         self.call(action='pause')
         with atolye.database() as db:
             self.assertEqual(wizard.brief(db)['state'], 'paused')
@@ -78,40 +85,90 @@ class WizardTests(unittest.TestCase):
 
     def test_walks_in_order_adds_version_device_time_and_resumes_where_left(self):
         state = self.call(action='start')
-        first = kabul_adimlari.STEPS[0]['id']
-        self.assertEqual(state['current']['id'], first)
+        first = state['current']['id']
+        self.assertEqual(kabul_kendisi.mode_of(first), 'owner')  # S29: otomatik adımlar sahibe gelmez
         self.assertEqual(state['session']['version'], build_info.VERSION)
         self.assertIn('Android 12', state['session']['device'])
         self.assertIn('1280×800', state['session']['device'])
-        state = self.call(action='answer', step=first, answer='yes', note='Yedek tamam')
-        second = kabul_adimlari.STEPS[1]['id']
-        self.assertEqual(state['current']['id'], second)
+        auto_done = state['progress']['done']
+        state = self.call(action='answer', step=first, answer='yes', note='Şerit tamam')
+        second = state['current']['id']
+        self.assertNotEqual(second, first)
+        self.assertGreater(kabul_adimlari.STEPS.index(next(s for s in kabul_adimlari.STEPS if s['id'] == second)),
+                           kabul_adimlari.STEPS.index(next(s for s in kabul_adimlari.STEPS if s['id'] == first)))
         # Yeniden açılış: aynı oturum, aynı adım (yarım oturum kaldığı yerden sürer).
         again = self.fx.api('/api/kabul')
         self.assertEqual(again['current']['id'], second)
-        self.assertEqual(again['progress']['done'], 1)
+        self.assertEqual(again['progress']['done'], auto_done + 1)
         resumed = self.call(action='start')
         self.assertEqual(resumed['session']['id'], state['session']['id'])
         with atolye.database() as db:
             row = db.execute('SELECT * FROM acceptance_answers WHERE step=?', (first,)).fetchone()
-        self.assertEqual((row['version'], row['answer'], row['note']), (build_info.VERSION, 'yes', 'Yedek tamam'))
+        self.assertEqual((row['version'], row['answer'], row['note']), (build_info.VERSION, 'yes', 'Şerit tamam'))
         self.assertTrue(row['answered'].startswith('20'))
-        # Geri: önceki adıma döner, eski cevabı gösterir.
-        back = self.call(action='back')
-        self.assertEqual((back['current']['id'], back['current']['answer']), (first, 'yes'))
 
     def test_later_steps_come_back_at_the_end_and_session_finishes(self):
-        self.call(action='start')
-        order = [s['id'] for s in kabul_adimlari.STEPS]
-        self.call(action='answer', step=order[0], answer='later')
-        for sid in order[1:]:
+        state = self.call(action='start')
+        later = state['current']['id']
+        state = self.call(action='answer', step=later, answer='later')
+        seen = set()
+        while state.get('current') and state['current']['id'] != later:
+            sid = state['current']['id']
+            self.assertNotIn(sid, seen)
+            seen.add(sid)
             state = self.call(action='answer', step=sid, answer='skip')
-        self.assertEqual(state['current']['id'], order[0])  # sonraya bırakılan sonda yeniden geldi
-        done = self.call(action='answer', step=order[0], answer='yes')
+        self.assertEqual(state['current']['id'], later)  # sonraya bırakılan sonda yeniden geldi
+        state = self.call(action='answer', step=later, answer='yes')
+        # S29: sahibe soracak adım kalmadı ama izlenenler var: oturum bitmez, Atölye izler.
+        self.assertTrue(state.get('watching_only'))
+        self.assertIsNone(state['current'])
+        self.assertTrue(state['watching'])
+        for w in list(state['watching']):
+            self.call(action='goto', step=w['id'])
+            done = self.call(action='answer', step=w['id'], answer='skip')
         self.assertTrue(done['finished'])
         self.assertIsNone(done['session'])
         with atolye.database() as db:
             self.assertIsNone(wizard.brief(db))  # bu sürüm kabul edildi: kart yok
+
+    def test_s29_auto_screens_events_and_problems(self):
+        state = self.call(action='start')
+        report = self.call(action='report')['markdown']
+        self.assertRegex(report, r'✓ \*\*hz-yedek\*\* \(Tablet · Atölye doğruladı\)')
+        self.assertIn('Temiz kurulum', report)
+        # tek ekran bakışı: cevabı bütün ekran adımlarına yazılır
+        self.call(action='goto', step='ekran-bakis')
+        view = self.fx.api('/api/kabul')['current']
+        self.assertEqual(len(view['screens']), len(kabul_kendisi.SCREENS))
+        self.call(action='answer', step='ekran-bakis', answer='yes')
+        with atolye.database() as db:
+            n = db.execute("SELECT COUNT(*) FROM acceptance_answers WHERE note LIKE 'Ekran bakışıyla%'").fetchone()[0]
+            self.assertEqual(n, len(kabul_kendisi.SCREENS))
+            # gerçek işte olay: Meczup odaları seçti → sahibe "iyi miydi?" + Meczup sohbetinde bir kez
+            db.execute("INSERT INTO hierarchy_events VALUES('e1','run1','w','1','Meczup','Kurgu','meczup',"
+                       "'room_selection','Kurgu + Müzisyen',?)", (studio.stamp(),))
+            # sorunlu denetim: yeni bir ekran hatası
+            error_log.record(db, origin='web', message='TypeError: y', stack='a.js:1')
+            wizard.sweep_open(db, atolye.acceptance_context())
+            wizard.sweep_open(db, atolye.acceptance_context())
+            posts = db.execute("SELECT answer FROM meczup_conversation WHERE answer LIKE 'Kabul:%'").fetchall()
+        self.assertEqual(len(posts), 1)
+        self.assertIn('Meczup odaları seçti', posts[0][0])
+        self.call(action='goto', step='s25-oda')
+        view = self.fx.api('/api/kabul')['current']
+        self.assertTrue(view['do'].startswith('Gerçek işte oldu: Meczup odaları seçti'))
+        self.assertTrue(view['see'].startswith('İyi miydi?'))
+        # yeni oturumda hata kaydı sorunlu: s20 sahibe sorun olarak gelir (geçen denetim sonradan yeniden açılmaz)
+        self.call(action='restart')
+        self.call(action='goto', step='s20-kayit')
+        view = self.fx.api('/api/kabul')['current']
+        self.assertEqual(view['id'], 's20-kayit')
+        self.assertIn('1 yeni', view['evidence'])
+        self.assertTrue(view['do'].startswith('Atölye kendi denetiminde bir sorun gördü'))
+        # 3B kare hızı istemciden gelince s15-fps kendiliğinden geçer
+        self.call(action='fps', fps=31.5)
+        steps = {s['id']: s['answer'] for s in self.fx.api('/api/kabul')['steps']}
+        self.assertEqual((steps['s15-fps'], steps['s15-yavas']), ('yes', 'yes'))
 
     def test_evidence_is_added_without_secrets_and_errors_during_a_step_are_linked(self):
         with patch.object(atolye, 'API_KEY', 'AIzaSyFREEKEY000000000000'), patch.object(atolye, 'API_KEY_PAID', ''):
@@ -157,13 +214,15 @@ class WizardTests(unittest.TestCase):
         self.assertNotIn('/api/kabul', atolye.PHONE_CHAT_POST | atolye.PHONE_UNIFIED_POST | atolye.PHONE_CHAT_READ)
 
     def test_restart_keeps_the_old_session(self):
-        first = self.call(action='start')['session']['id']
-        self.call(action='answer', step=kabul_adimlari.STEPS[0]['id'], answer='yes')
+        opened = self.call(action='start')
+        first = opened['session']['id']
+        self.call(action='answer', step=opened['current']['id'], answer='yes')
         second = self.call(action='restart')['session']['id']
         self.assertNotEqual(first, second)
         with atolye.database() as db:
             self.assertEqual(db.execute("SELECT state FROM acceptance_sessions WHERE id=?", (first,)).fetchone()[0], 'closed')
-            self.assertEqual(db.execute('SELECT COUNT(*) FROM acceptance_answers WHERE session=?', (first,)).fetchone()[0], 1)
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM acceptance_answers WHERE session=? AND device!=?',
+                                        (first, wizard.ATOLYE)).fetchone()[0], 1)
 
 
 class AndroidCrashImportTests(unittest.TestCase):

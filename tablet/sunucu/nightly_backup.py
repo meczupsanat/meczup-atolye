@@ -345,6 +345,16 @@ def initialize(db):
         CREATE TABLE IF NOT EXISTS nightly_backup_files(
             asset TEXT PRIMARY KEY, size INTEGER NOT NULL, sha256 TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS nightly_backup_runs(
+            at TEXT PRIMARY KEY, target TEXT NOT NULL, snapshot TEXT NOT NULL, files INTEGER NOT NULL,
+            uploaded INTEGER NOT NULL, uploaded_bytes INTEGER NOT NULL, seconds REAL,
+            encrypt_mb_per_s REAL
+        );
+        CREATE TABLE IF NOT EXISTS nightly_backup_restore_test(
+            id INTEGER PRIMARY KEY CHECK (id=1), at TEXT NOT NULL DEFAULT '', ok INTEGER NOT NULL DEFAULT 0,
+            snapshot TEXT NOT NULL DEFAULT '', line TEXT NOT NULL DEFAULT ''
+        );
+        INSERT OR IGNORE INTO nightly_backup_restore_test(id) VALUES (1);
     """)
 
 
@@ -679,6 +689,47 @@ def cycle(database, data_dir, *, drive_token=None, conditions=android_conditions
             return {'kind': 'error', 'error': message}
         _update(database, last_try=started, last_ok=started, last_error='', last_wait='',
                 last_snapshot=summary['snapshot'], last_summary=json.dumps(summary))
+        with database() as db:  # S29: gece geçmişi (ilk gece / ikinci gecenin küçük yüklemesi kanıtı)
+            db.execute('INSERT OR REPLACE INTO nightly_backup_runs VALUES(?,?,?,?,?,?,?,?)',
+                       (started, state['target'], summary['snapshot'], summary['files'], summary['uploaded'],
+                        summary['uploaded_bytes'], summary.get('seconds'), summary.get('encrypt_mb_per_s')))
         return {'kind': 'done', **summary}
     finally:
         _RUN_LOCK.release()
+
+
+def restore_test(database, data_dir, *, drive_token=None, conditions=android_conditions):
+    """S29: ilk başarılı geceden sonra bir kez, son geceyi boş bir hedefe geri açmayı Atölye kendisi dener.
+
+    Mevcut veriye dokunmaz: geceyi geçici bir ZIP'e çözer, `backup_archive.inspect_archive` ile boş geçici
+    hedefe açıp doğrular, sonra siler. Yalnız Wi-Fi + şarjda (gece yedeğiyle aynı koşul)."""
+    import backup_archive
+    with database() as db:
+        state = settings(db)
+        done = db.execute('SELECT at FROM nightly_backup_restore_test WHERE id=1').fetchone()
+    if not state['last_ok'] or not state['last_snapshot'] or (done and done[0]):
+        return None
+    if wait_reason(conditions() if callable(conditions) else conditions):
+        return None
+    secret = password(data_dir)
+    if not secret:
+        return None
+    started = _now().isoformat()
+    try:
+        store = store_for(state, data_dir, drive_token)
+        work_dir = Path(data_dir).resolve().parent / '.meczup-gece-gecici'
+        work_dir.mkdir(exist_ok=True)
+        with TemporaryDirectory(dir=work_dir) as temp:
+            target = Path(temp) / 'geri-acma.zip'
+            out = restore_archive(store, state['set_id'], secret, state['last_snapshot'], target)
+            size = target.stat().st_size
+            checked = backup_archive.inspect_archive(target)
+        ok = bool(checked.get('valid'))
+        line = (f"{state['last_snapshot']} boş bir hedefe açıldı: veritabanı + {out['files']} eser dosyası, "
+                f"{max(1, size // 1048576)} MB; özetler tuttu, mevcut veriye dokunulmadı.")
+    except Exception as exc:
+        ok, line = False, 'Geri açma denemesi başarısız: ' + (' '.join(str(exc).split())[:200] or type(exc).__name__)
+    with database() as db:
+        db.execute('UPDATE nightly_backup_restore_test SET at=?, ok=?, snapshot=?, line=? WHERE id=1',
+                   (started, int(ok), state['last_snapshot'], line))
+    return {'ok': ok, 'line': line}

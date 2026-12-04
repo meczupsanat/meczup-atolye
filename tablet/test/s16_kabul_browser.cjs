@@ -35,14 +35,17 @@ finally:fx.doCleanups()
   await card.getByRole('button',{name:'Başla'}).click();
   const dock=page.locator('#acceptance-dock');
   await dock.getByText(/^Yap: /).waitFor();
-  assert.match(await dock.locator('.acceptance-meta').first().textContent(),/^0\/\d+ adım · Nerede: Tablet/);
+  // S29: Atölye doğrulayabildiğini kendisi doğruladı; kalanları izliyor.
+  const meta0=await dock.locator('.acceptance-meta').first().textContent();
+  assert.match(meta0,/^(\d+)\/\d+ adım · Nerede: Tablet · Atölye kendisi \1 · izlenen \d+/);
+  const auto=Number(meta0.split('/')[0]);assert.ok(auto>=5);
   // Dokunma hedefleri ≥ 48 px.
   for(const name of ['Evet','Hayır','Atla','Sonra','Geri','Küçült','Duraklat']){
    const box=await dock.getByRole('button',{name,exact:true}).boundingBox();
    assert.ok(box.height>=48&&box.width>=48,name+' 48 px altında');
   }
   await dock.getByRole('button',{name:'Evet',exact:true}).click();
-  await dock.locator('.acceptance-meta').first().getByText(/^1\/\d+ adım/).waitFor();
+  await dock.locator('.acceptance-meta').first().getByText(new RegExp('^'+(auto+1)+'/\\d+ adım')).waitFor();
   // Panel engellemez: Atölye'de gezinirken (Ayarlar → Yönetim) yerinde kalır ve cevap verilebilir.
   await page.locator('#open-settings').click();
   await page.locator('#desk-settings:not([inert]) #open-management').click();
@@ -50,11 +53,11 @@ finally:fx.doCleanups()
   assert.ok(await dock.isVisible());
   await dock.locator('textarea').fill('Eşik eksik görünüyor');
   await dock.getByRole('button',{name:'Hayır',exact:true}).click();
-  await dock.locator('.acceptance-meta').first().getByText(/^2\/\d+ adım · .*1 hayır/).waitFor();
+  await dock.locator('.acceptance-meta').first().getByText(new RegExp('^'+(auto+2)+'/\\d+ adım · .*1 hayır')).waitFor();
   // Küçült → hap; yeniden aç.
   await dock.getByRole('button',{name:'Küçült'}).click();
   await dock.locator('.acceptance-pill').waitFor();
-  assert.match(await dock.locator('.acceptance-pill').textContent(),/^Kabul 2\/\d+/);
+  assert.ok((await dock.locator('.acceptance-pill').textContent()).startsWith('Kabul '+(auto+2)+'/'));
   await dock.locator('.acceptance-pill').click();
   await dock.getByText(/^Yap: /).waitFor();
   // Yeniden açılış: kaldığı adımdan sürer (sihirbaz panelini kendiliğinden geri getirir).
@@ -64,7 +67,7 @@ finally:fx.doCleanups()
   await dock.getByText(/^Yap: /).waitFor();
   const after=await page.evaluate(()=>api('/api/kabul'));
   assert.equal(after.current.id,before.current.id);
-  assert.equal(after.progress.done,2);
+  assert.equal(after.progress.done,auto+2);
   // Duraklat → panel gizlenir, Bugün kartı "Sürdür" der.
   await dock.getByRole('button',{name:'Duraklat'}).click();
   await page.waitForFunction(()=>document.getElementById('acceptance-dock').hidden);

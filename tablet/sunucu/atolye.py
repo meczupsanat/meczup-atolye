@@ -1129,7 +1129,8 @@ def acceptance_context():
     """S16 kanıtı için yalnız durum: anahtarların kendisi değil, yuvaların dolu olup olmadığı."""
     with GEMINI_CATALOG_LOCK:
         catalog = GEMINI_CATALOG
-    return {'keys': {'free': bool(API_KEY), 'paid': bool(API_KEY_PAID), 'catalog': catalog is not None}}
+    return {'keys': {'free': bool(API_KEY), 'paid': bool(API_KEY_PAID), 'catalog': catalog is not None},
+            'asset_root': str(asset_root())}
 
 
 def free_agent_model():
@@ -4773,6 +4774,7 @@ def backup_worker(stop=None):
     while not stop.is_set():
         try:
             backup_cycle()
+            nightly_backup.restore_test(database, DB.parent, drive_token=drive_token_fn())  # S29: bir kez
         except (sqlite3.Error, OSError, ValueError, RuntimeError) as exc:
             print('Gece yedeği: ' + str(exc)[:300], file=sys.stderr)
         schedule_tick()
@@ -4786,6 +4788,7 @@ def schedule_tick(now=None):
         with database() as db:
             schedule_watch.beat(db, now)
             missed = schedule_watch.check(db, now=now, password_set=has_password)
+            acceptance_wizard.sweep_open(db, acceptance_context())  # S29: gerçek işte yaşanan kabul olayları
         # S28: haftada bir, tekrarlı elle adımlar için toplu otomasyon önerisi (Flash-Lite, bütçe içinde)
         lite = resolve_live_gemini_tier('lite') if API_KEY else ''
         owner_touch.weekly(database, now=now, model_name=lite, room_labels=dict(chain_voice.ROOMS),

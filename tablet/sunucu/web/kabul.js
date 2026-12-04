@@ -57,6 +57,8 @@ function acceptanceRender(finished) {
   const dock = acceptanceDock();
   const data = acceptanceUi.state;
   if (finished) return acceptanceRenderEnd(dock, finished);
+  if (data && data.session && data.session.state === 'open' && !data.current && (data.watching || []).length)
+    return acceptanceRenderWatching(dock, data);
   if (!data || !data.session || data.session.state !== 'open' || !data.current) return acceptanceHide();
   dock.hidden = false;
   const p = data.progress;
@@ -105,6 +107,8 @@ function acceptanceRender(finished) {
   fill.style.width = Math.round(100 * p.done / Math.max(1, p.total)) + '%';
   bar.append(fill);
   const meta = [p.done + '/' + p.total + ' adım', 'Nerede: ' + step.device_label];
+  if (p.counts.auto) meta.push('Atölye kendisi ' + p.counts.auto);
+  if (p.counts.watching) meta.push('izlenen ' + p.counts.watching);
   if (p.counts.no) meta.push(p.counts.no + ' hayır');
   if (p.counts.later) meta.push(p.counts.later + ' sonraya');
   if (step.answer) meta.push('önceki cevap: ' + ({yes: 'Evet', no: 'Hayır', skip: 'Atlandı', later: 'Sonra'}[step.answer] || step.answer));
@@ -115,6 +119,14 @@ function acceptanceRender(finished) {
   const seeLine = element('p', '', 'acceptance-see');
   seeLine.append(element('b', 'Gördün mü? '), document.createTextNode(step.see));
   body.append(element('p', meta.join(' · '), 'acceptance-meta'), doLine, seeLine);
+  if (step.screens) {  // S29: tek ekran bakışı — otomatik testlerin sınadığı ekranlar
+    const list = element('details', '', 'acceptance-screens');
+    list.append(element('summary', step.screens.length + ' ekran'));
+    const ul = element('ul');
+    for (const s of step.screens) ul.append(element('li', s.device + ' · ' + s.do + ' → ' + s.see));
+    list.append(ul);
+    body.append(list);
+  }
   if (step.later) body.append(element('p', 'Bu adıma ' + step.later + ' bakılır; şimdi “Sonra” diyebilirsin, liste sonunda yeniden gelir.', 'acceptance-later'));
   if (step.evidence) {
     const ev = element('details', '', 'acceptance-evidence');
@@ -154,6 +166,41 @@ function acceptanceRender(finished) {
   actions.append(yes, no, button('Atla', send('skip')), button('Sonra', send('later')),
     button('Geri', async () => { await acceptanceCall({action: 'back'}); acceptanceRender(); }));
   dock.replaceChildren(head, bar, body, actions);
+}
+
+// S29: sahibe soracak adım kalmadı; Atölye kalanları kendisi izliyor (olay olunca ya da doğrulayınca sorar).
+function acceptanceRenderWatching(dock, data) {
+  dock.hidden = false;
+  const collapsed = acceptancePref('collapsed') === '1';
+  dock.classList.toggle('acceptance-collapsed', collapsed);
+  const p = data.progress;
+  if (collapsed) {
+    const pill = button('Kabul ' + p.done + '/' + p.total + ' · Atölye izliyor', () => {
+      acceptancePref('collapsed', null);
+      acceptanceRender();
+    });
+    pill.className = 'acceptance-pill';
+    dock.replaceChildren(pill);
+    return;
+  }
+  const head = element('div', '', 'acceptance-head');
+  head.append(element('strong', 'Kabul · Atölye izliyor'));
+  head.append(button('▾', () => { acceptancePref('collapsed', '1'); acceptanceRender(); }));
+  const body = element('div', '', 'acceptance-body');
+  body.append(element('p', 'Şimdilik sana sorulacak adım yok. ' + p.counts.auto + ' adımı Atölye kendisi doğruladı; ' +
+    data.watching.length + ' adımı izliyor: gerçek işte yaşanınca ya da doğrulanınca Meczup sohbette haber verir.',
+    'acceptance-meta'));
+  const list = element('details', '', 'acceptance-watching');
+  list.append(element('summary', 'İzlenenler'));
+  const ul = element('ul');
+  for (const w of data.watching) {
+    const li = element('li', w.group + ' · ' + w.line + ' ');
+    li.append(button('Şimdi sor', async () => { await acceptanceCall({action: 'goto', step: w.id}); acceptanceRender(); }));
+    ul.append(li);
+  }
+  list.append(ul);
+  body.append(list);
+  dock.replaceChildren(head, body);
 }
 
 async function acceptanceCopy(text, host) {
@@ -231,8 +278,12 @@ function acceptanceTodayCard(item, refresh) {
   const resume = item.state !== 'new';
   card.append(element('strong', 'Kabul sihirbazı · ' + item.version + (resume ? ' · ' + item.done + '/' + item.total + ' adım' : ''), 'flow-card-head'));
   card.append(element('p', resume
-    ? 'Kaldığın adımdan sürer.' + (item.no ? ' ' + item.no + ' adımda sorun not edildi.' : '') + (item.later ? ' ' + item.later + ' adım sonraya bırakıldı.' : '')
-    : 'Yeni sürümü ' + item.total + ' adımda birlikte deneyelim: ben söylerim, sen “gördün mü?”ye cevap verirsin. Sürüm, cihaz ve zaman kendiliğinden eklenir.', 'flow-card-note'));
+    ? (item.ask ? item.ask + ' adım senin bakışını bekliyor.' : 'Şimdilik sana sorulacak adım yok.')
+      + (item.auto ? ' ' + item.auto + ' adımı Atölye kendisi doğruladı.' : '')
+      + (item.watching ? ' ' + item.watching + ' adımı izliyorum; gerçek işte yaşanınca sorarım.' : '')
+      + (item.no ? ' ' + item.no + ' adımda sorun not edildi.' : '') + (item.later ? ' ' + item.later + ' adım sonraya bırakıldı.' : '')
+    : 'Yeni sürümü birlikte deneyelim: doğrulayabildiğimi kendim doğrularım, gerçek işte yaşananları olunca sorarım; '
+      + 'sana yalnız bağlantılar ve senin yargın kalır. Sürüm, cihaz ve zaman kendiliğinden eklenir.', 'flow-card-note'));
   const row = element('div', '', 'flow-card-actions');
   row.append(studioButton(resume ? 'Sürdür' : 'Başla', async () => { await acceptanceBegin(); refresh(); }));
   if (!resume) row.append(studioButton('Şimdilik değil', async () => { await api('/api/kabul', {action: 'dismiss'}); refresh(); }));
@@ -251,8 +302,9 @@ function renderAcceptanceSection() {
     if (!wrap.isConnected) return;
     const s = data.session;
     wrap.querySelector('summary').textContent = 'Kabul sihirbazı' + (s ? ' · ' + data.progress.done + '/' + data.total : '');
-    host.replaceChildren(element('p', 'K1–K17 + S1–S27 kabul listesi, ' + data.total + ' adım. Atölye her cevaba sürüm, cihaz ve zamanı kendisi ekler; '
-      + 'adım sırasında yakalanan hatalar o adıma bağlanır. Yarım kalırsa kaldığı yerden sürer.', 'sub'));
+    host.replaceChildren(element('p', 'Kabul listesi, ' + data.total + ' adım (S29): Atölye doğrulayabildiğini kendisi doğrular, '
+      + 'ekran mantığı tek bakışa iner, gerçek işte yaşananlar olunca sorulur; sana bağlantılar ve yargı kalır. '
+      + 'Her cevaba sürüm, cihaz ve zaman kendiliğinden eklenir; yarım kalırsa kaldığı yerden sürer.', 'sub'));
     const actions = element('div', '', 'studio-actions');
     actions.append(studioButton(s ? 'Sürdür' : 'Başla', acceptanceBegin));
     if (s) actions.append(studioButton('Baştan başla', async () => {

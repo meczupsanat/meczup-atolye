@@ -306,6 +306,8 @@ async function mountCinecodeLiveStudio(work, board, host, onUpdated) {
         const fps = Math.round(1000 * (perf.frames - 1) / Math.max(1, now - perf.start));
         perf.frames = 0;
         perf.measured = fps;
+        // S29: kabul sihirbazı 3B kare hızını kanıt olarak kendisi okur (bir kez yeter; sonraki ölçüm üzerine yazar).
+        if (typeof api === 'function') api('/api/kabul', {action: 'fps', fps, device_kind: isPhone ? 'telefon' : 'tablet'}).catch(() => {});
         if (fps < CINECODE_SPACE_MIN_FPS) { cinecodeSpaceSlow({fps, at: new Date().toISOString()}); spec._space.low = true; }
         paintPerf();
       }

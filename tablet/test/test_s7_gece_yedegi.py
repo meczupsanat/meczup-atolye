@@ -228,7 +228,21 @@ class NightlyBackupTest(unittest.TestCase):
             # Ertesi gün gündüz değil, gece; 36 saat geçtiyse gündüz de.
             self.assertEqual(cycle(now=T0 + timedelta(hours=22), local_hour=0)['kind'], 'not_due')
             self.assertEqual(cycle(now=T0 + timedelta(hours=23), local_hour=1)['kind'], 'done')
+            # S29: gece geçmişi tutulur; Atölye son geceyi boş hedefe geri açmayı bir kez kendisi dener.
+            ok_cond = lambda: ok
+            self.assertIsNone(nb.restore_test(atolye.database, self.data, conditions=lambda: {'wifi': False, 'charging': True}))
+            test = nb.restore_test(atolye.database, self.data, conditions=ok_cond)
+            self.assertTrue(test['ok'], test)
+            self.assertIn('boş bir hedefe açıldı: veritabanı + 2 eser dosyası', test['line'])
+            self.assertIsNone(nb.restore_test(atolye.database, self.data, conditions=ok_cond))  # bir kez
         with atolye.database() as db:
+            runs = db.execute('SELECT * FROM nightly_backup_runs ORDER BY at').fetchall()
+            self.assertEqual(len(runs), 2)
+            self.assertLess(runs[1]['uploaded_bytes'], runs[0]['uploaded_bytes'])
+            import kabul_kendisi
+            self.assertEqual(kabul_kendisi.check(db, 's7-ilk')[0], 'ok')
+            self.assertEqual(kabul_kendisi.check(db, 's7-ikinci')[0], 'ok')
+            self.assertEqual(kabul_kendisi.check(db, 's7-zip')[0], 'ok')
             st = nb.status(db, self.data)
         self.assertEqual((st['target'], st['level']), ('tablet', 'ok'))
         self.assertIn('cihaz kaybına', st['warning'])

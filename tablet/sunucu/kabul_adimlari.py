@@ -16,11 +16,14 @@ Alanlar:
   source   SON_HAL bölümü
 
 Yeni bir kabul maddesi eklemek: listeye yeni kimlikle ekle; eski kimlikleri silme ya da
-yeniden kullanma (yarım kalmış oturumdaki cevaplar kimliğe bağlıdır).
+yeniden kullanma (yarım kalmış oturumdaki cevaplar kimliğe bağlıdır). Kipini (auto / screens / event /
+owner) `kabul_kendisi.py` belirler (S29): kendiliğinden denetlenebilen adım `CHECKS`e, gerçek işte
+yakalanacak adım `EVENTS`e eklenir; ikisinde de yoksa sahibe sorulur.
 """
 
 GROUPS = {
-    'HZ': 'Hazırlık: yedek, kurulum, ilk açılış',
+    'HZ': 'Hazırlık: kurulum, ilk açılış',
+    'EK': 'Ekranlar (otomatik testlerin sınadığı ekran mantığı · tek bakış)',
     'S13': 'S13 Güvenli kurulum',
     'S6': 'S6 Başlangıç hafızası',
     'S23': 'S23 Tek karar kavramı',
@@ -66,9 +69,9 @@ GROUPS = {
 
 STEPS = [
     # ------------------------------------------------------------------ Hazırlık
-    {'id': 'hz-yedek', 'group': 'S13', 'device': 'tablet', 'source': 'S13',
-     'do': 'Kurmadan önce eski Atölye’de Ayarlar → yedek al (şifreli). Yedeği ve parolasını tabletin dışında bir yere koy.',
-     'see': 'Yedek dosyası tabletin dışında duruyor ve parolası ayrıca saklı.'},
+    {'id': 'hz-yedek', 'group': 'S13', 'device': 'tablet', 'source': 'S13 + D4 (8c)',
+     'do': 'Elle yedek yok: yeni sürüm ilk açılışta, şema yükseltmesinden önce veritabanını kendisi kopyalar.',
+     'see': 'Yükseltme öncesi kopya alındı (Atölye kendisi doğrular).'},
     {'id': 'hz-kurulum', 'group': 'HZ', 'device': 'tablet', 'source': '5',
      'do': 'İmzalı yeni sürümü eskisini kaldırmadan güncelleme olarak kur ve Atölye’yi aç.',
      'see': 'Kurulum “güncelleme” olarak geçti, veri silinmedi, Atölye açıldı.', 'evidence': 'build'},
@@ -123,6 +126,9 @@ STEPS = [
      'see': 'Dönüşte hesap bağlı; ertesi gün de bağlı kalıyor.'},
 
     # ------------------------------------------------------------------ Ana ekran
+    {'id': 'ekran-bakis', 'group': 'EK', 'device': 'tablet+phone', 'source': 'S29 (8b)',
+     'do': 'Aşağıdaki ekranlara birer kez göz at (sırası önemli değil); takılan, taşan, okunmayan bir şey varsa notuna yaz.',
+     'see': 'Ekranlar düzgün: yazılar okunuyor, düğmeler yerinde, telefonda taşma yok.'},
     {'id': 'k7-acilis', 'group': 'K7', 'device': 'tablet', 'source': 'K7',
      'do': 'Ana ekrana bak: ortada Meczup, çevresinde 10 oda, altta sohbet.',
      'see': 'Ana araç çubuğunda fazladan düğme yok; ayarlar Yönetim ve bütçe içinde.'},

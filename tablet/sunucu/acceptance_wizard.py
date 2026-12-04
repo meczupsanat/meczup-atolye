@@ -1,4 +1,5 @@
-"""S16 — uygulama içi kabul sihirbazı.
+"""S16 — uygulama içi kabul sihirbazı. S29 (5 Aralık): Atölye kendini sınar, sahip yalnız yargı verir
+(adım kipleri, denetimler ve olay yakalama `kabul_kendisi.py`'de).
 
 Kurulumdan sonra Atölye sahibi kabul listesinde (``kabul_adimlari.STEPS``) adım adım yürütür:
 "şuna bas → bunu gördün mü? Evet / Hayır / Not". Her cevaba sürüm, cihaz ve zaman kendiliğinden
@@ -17,6 +18,7 @@ import re
 import build_info
 import error_log
 import kabul_adimlari
+import kabul_kendisi
 import workspace_tools as studio
 
 ANSWERS = {'yes': 'Evet', 'no': 'Hayır', 'skip': 'Atlandı', 'later': 'Sonra'}
@@ -57,6 +59,7 @@ def initialize(db):
         draft TEXT NOT NULL DEFAULT '', PRIMARY KEY(session, step));
       CREATE TABLE IF NOT EXISTS acceptance_meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
     ''')
+    kabul_kendisi.note_boot(db)  # S29: kalıcılık ve "kaldığı yerden sürdü" kanıtı
 
 
 def _ready(db):
@@ -261,17 +264,94 @@ def _answers(db, session_id):
     return {r['step']: dict(r) for r in db.execute('SELECT * FROM acceptance_answers WHERE session=?', (session_id,))}
 
 
-def _next_step(answers, after=None):
-    """Sıradaki adım: önce hiç cevaplanmamışlar (``after``dan sonra, sonra baştan), sonra "Sonra" denenler."""
-    start = ORDER.index(after) + 1 if after in STEP else 0
-    rotated = ORDER[start:] + ORDER[:start]
+ATOLYE = 'Atölye (kendisi)'
+
+
+def _sweep(db, row, ctx=None):
+    """S29: Atölye'nin kendi denetimleri ve gerçek işte yaşanan olaylar.
+
+    Geçen otomatik adımlar kanıtıyla "Evet" yazılır; sorunlular ve yaşanan olaylar sahibe sunulur;
+    henüz doğrulanamayanlar ve yaşanmamış olaylar izlenir. Döner: {'problems', 'occurred', 'watching'}."""
+    answers = _answers(db, row['id'])
+    ctx = {**(ctx or {}), 'session_started': row['started']}
+    problems, occurred, watching = {}, {}, []
+    now = studio.stamp()
+    for s in STEPS:
+        sid = s['id']
+        mode = kabul_kendisi.mode_of(sid)
+        if mode not in ('auto', 'event') or (sid in answers and answers[sid]['answer'] != 'later'):
+            continue
+        if mode == 'auto':
+            state, line = kabul_kendisi.check(db, sid, ctx)
+            if state == kabul_kendisi.OK and sid not in answers:
+                db.execute('INSERT OR REPLACE INTO acceptance_answers(session,step,answer,note,version,device,shown,'
+                           'answered,evidence,errors,draft) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
+                           (row['id'], sid, 'yes', '', build_info.VERSION, ATOLYE, now, now,
+                            json.dumps({'auto': line}, ensure_ascii=False), '[]', ''))
+            elif state == kabul_kendisi.PROBLEM:
+                problems[sid] = line
+            elif state != kabul_kendisi.OK:
+                watching.append({'id': sid, 'mode': 'auto', 'line': line})
+        else:
+            line = kabul_kendisi.happened(db, sid)
+            if line:
+                occurred[sid] = line
+            else:
+                watching.append({'id': sid, 'mode': 'event', 'line': 'Gerçek işte yaşanınca sorulur.'})
+    _announce(db, row, occurred)
+    return {'problems': problems, 'occurred': occurred, 'watching': watching}
+
+
+def _announce(db, row, occurred):
+    """Yaşanan olaylar Meczup sohbetine bir kez, toplu düşer: "iyi miydi?"."""
+    if not occurred:
+        return
+    raw = db.execute('SELECT value FROM acceptance_meta WHERE key=?', ('announced:' + row['id'],)).fetchone()
+    done = set(json.loads(raw['value'])) if raw else set()
+    fresh = [sid for sid in ORDER if sid in occurred and sid not in done]
+    if not fresh:
+        return
+    db.execute('INSERT OR REPLACE INTO acceptance_meta VALUES(?,?)',
+               ('announced:' + row['id'], json.dumps(sorted(done | set(fresh)))))
+    try:
+        import chain_voice
+        heads = '; '.join(occurred[sid].rstrip('.') for sid in fresh[:4]) + ('…' if len(fresh) > 4 else '')
+        chain_voice.post(db, f"kabul-olay:{row['id']}:{','.join(fresh)}",
+                         f"Kabul: {heads}. İyi miydi? Kabul sihirbazında tek dokunuşla söyle ({len(fresh)} soru).")
+    except Exception:
+        pass
+
+
+def _presentable(sweep):
+    """Sahibe sunulacak adımlar: sahipte kalanlar, ekran bakışı, sorunlu denetimler, yaşanan olaylar."""
+    out = set()
+    for sid in ORDER:
+        mode = kabul_kendisi.mode_of(sid)
+        if mode == 'owner' or (mode == 'auto' and sid in sweep['problems']) or \
+                (mode == 'event' and sid in sweep['occurred']):
+            out.add(sid)
+    return out
+
+
+def _next_step(answers, after=None, presentable=None):
+    """Sıradaki adım: önce hiç cevaplanmamışlar (``after``dan sonra, sonra baştan), sonra "Sonra" denenler.
+    S29: yalnız sahibe sunulabilen adımlar arasından."""
+    allowed = presentable if presentable is not None else set(ORDER)
+    order = [sid for sid in ORDER if sid in allowed]
+    if after in order:
+        start = order.index(after) + 1
+    elif after in STEP:
+        start = next((i for i, sid in enumerate(order) if ORDER.index(sid) > ORDER.index(after)), 0)
+    else:
+        start = 0
+    rotated = order[start:] + order[:start]
     for sid in rotated:
         if sid not in answers:
             return sid
     for sid in rotated:
         if answers[sid]['answer'] == 'later' and sid != after:
             return sid
-    if after in answers and answers[after]['answer'] == 'later':
+    if after in answers and answers[after]['answer'] == 'later' and after in allowed:
         return after
     return ''
 
@@ -295,22 +375,38 @@ def _device_label(data, phone=False):
     return error_log.scrub(' · '.join(parts), 120)
 
 
-def _step_view(db, sid, ctx, answer=None):
+def _step_view(db, sid, ctx, answer=None, sweep=None):
     step = STEP[sid]
+    mode = kabul_kendisi.mode_of(sid)
     view = {'id': sid, 'group': step['group'], 'group_title': kabul_adimlari.GROUPS[step['group']],
             'device': step['device'], 'device_label': DEVICES.get(step['device'], step['device']),
             'do': step['do'], 'see': step['see'], 'source': step.get('source', ''), 'later': step.get('later', ''),
-            'index': ORDER.index(sid) + 1, 'evidence_key': step.get('evidence', ''),
+            'index': ORDER.index(sid) + 1, 'evidence_key': step.get('evidence', ''), 'mode': mode,
             'evidence': evidence(db, step['evidence'], ctx) if step.get('evidence') else ''}
+    sweep = sweep or {}
+    if mode == 'event' and sid in sweep.get('occurred', {}):
+        view['do'] = 'Gerçek işte oldu: ' + sweep['occurred'][sid]
+        view['see'] = 'İyi miydi? (' + step['see'] + ')'
+        view['later'] = ''
+    elif mode == 'auto' and sid in sweep.get('problems', {}):
+        view['do'] = 'Atölye kendi denetiminde bir sorun gördü; bakar mısın? ' + step['do']
+        view['evidence'] = (sweep['problems'][sid] + ('\n' + view['evidence'] if view['evidence'] else ''))
+        view['later'] = ''
+    elif sid == kabul_kendisi.SCREEN_STEP:
+        view['screens'] = [{'id': s, 'group': kabul_adimlari.GROUPS[STEP[s]['group']], 'do': STEP[s]['do'],
+                            'see': STEP[s]['see'], 'device': DEVICES.get(STEP[s]['device'], STEP[s]['device'])}
+                           for s in ORDER if kabul_kendisi.mode_of(s) == 'screens']
     if answer:
         view['answer'] = answer['answer']
         view['note'] = answer['note']
     return view
 
 
-def _progress(answers):
+def _progress(answers, sweep=None):
     done = sum(1 for a in answers.values() if a['answer'] in ('yes', 'no', 'skip'))
     counts = {k: sum(1 for a in answers.values() if a['answer'] == k) for k in ANSWERS}
+    counts['auto'] = sum(1 for a in answers.values() if a['device'] == ATOLYE)
+    counts['watching'] = len((sweep or {}).get('watching', []))
     groups = []
     for code, title in kabul_adimlari.GROUPS.items():
         ids = [s['id'] for s in STEPS if s['group'] == code]
@@ -332,15 +428,27 @@ def status(db, ctx=None):
                          if finished else None)}
     if not row:
         return out
+    sweep = _sweep(db, row, ctx)
     answers = _answers(db, row['id'])
-    current = row['current'] if row['current'] in STEP else _next_step(answers)
+    allowed = _presentable(sweep)
+    current = row['current'] if row['current'] in allowed else _next_step(answers, row['current'] or None, allowed)
     out['session'] = {'id': row['id'], 'state': row['state'], 'version': row['version'], 'started': row['started'],
                       'device': row['device'], 'stale_version': row['version'] != build_info.VERSION}
-    out['progress'] = _progress(answers)
-    out['current'] = _step_view(db, current, ctx, answers.get(current)) if current else None
-    out['steps'] = [{'id': s['id'], 'group': s['group'], 'do': s['do'][:90],
+    out['progress'] = _progress(answers, sweep)
+    out['current'] = _step_view(db, current, ctx, answers.get(current), sweep) if current else None
+    out['watching'] = [{**w, 'group': kabul_adimlari.GROUPS[STEP[w['id']]['group']], 'do': STEP[w['id']]['do'][:90]}
+                       for w in sweep['watching']]
+    out['steps'] = [{'id': s['id'], 'group': s['group'], 'do': s['do'][:90], 'mode': kabul_kendisi.mode_of(s['id']),
                      'answer': answers.get(s['id'], {}).get('answer')} for s in STEPS]
     return out
+
+
+def sweep_open(db, ctx=None):
+    """Arka planda (5 dk): açık oturum varsa denetimler ve gerçek işte yaşanan olaylar yakalanır."""
+    if not _ready(db):
+        return None
+    row = _session(db)
+    return _sweep(db, row, ctx) if row else None
 
 
 def start(db, data=None, ctx=None, phone=False):
@@ -352,7 +460,7 @@ def start(db, data=None, ctx=None, phone=False):
         db.execute("UPDATE acceptance_sessions SET state='open', updated=? WHERE id=?", (now, row['id']))
         return status(db, ctx)
     identity = studio.identifier()
-    first = ORDER[0]
+    first = ''  # S29: ilk sunulacak adımı status() denetimlerden sonra seçer
     db.execute('INSERT INTO acceptance_sessions(id,version,version_code,device,state,current,current_since,started,updated)'
                ' VALUES(?,?,?,?,?,?,?,?,?)',
                (identity, build_info.VERSION, build_info.VERSION_CODE, _device_label(data, phone), 'open', first,
@@ -391,17 +499,28 @@ def answer(db, data, ctx=None, phone=False):
                (row['id'], sid, kind, note, build_info.VERSION, _device_label(data, phone), since, now,
                 json.dumps(ev, ensure_ascii=False), json.dumps(errors),
                 (old['draft'] if old and kind == 'no' else '')))
+    if sid == kabul_kendisi.SCREEN_STEP:  # S29: tek bakışın cevabı ekran adımlarının hepsine
+        for other in ORDER:
+            if kabul_kendisi.mode_of(other) == 'screens':
+                db.execute('INSERT OR REPLACE INTO acceptance_answers(session,step,answer,note,version,device,shown,'
+                           'answered,evidence,errors,draft) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
+                           (row['id'], other, kind, 'Ekran bakışıyla (ekran-bakis).', build_info.VERSION,
+                            _device_label(data, phone), since, now, '{}', '[]', ''))
+    sweep = _sweep(db, row, ctx)
     answers = _answers(db, row['id'])
-    nxt = _next_step(answers, sid)
-    if not nxt:
+    nxt = _next_step(answers, sid, _presentable(sweep))
+    finished = not nxt and all(s in answers and answers[s]['answer'] != 'later' for s in ORDER)
+    if finished:
         db.execute("UPDATE acceptance_sessions SET state='done', current='', updated=?, finished=? WHERE id=?",
                    (now, now, row['id']))
     else:
         db.execute('UPDATE acceptance_sessions SET current=?, current_since=?, updated=? WHERE id=?',
                    (nxt, now, now, row['id']))
     out = status(db, ctx)
-    if not nxt:
+    if finished:
         out['finished'] = row['id']
+    elif not nxt:
+        out['watching_only'] = True  # sahibe sorulacak bir şey kalmadı; Atölye izliyor
     return out
 
 
@@ -453,16 +572,20 @@ def brief(db):
         return None
     row = _session(db)
     if row:
+        sweep = _sweep(db, row)
         answers = _answers(db, row['id'])
-        p = _progress(answers)
+        p = _progress(answers, sweep)
+        waiting = sum(1 for sid in _presentable(sweep) if sid not in answers or answers[sid]['answer'] == 'later')
         return {'state': row['state'], 'version': row['version'], 'done': p['done'], 'total': p['total'],
-                'no': p['counts']['no'], 'later': p['counts']['later']}
+                'no': p['counts']['no'], 'later': p['counts']['later'], 'auto': p['counts']['auto'],
+                'watching': p['counts']['watching'], 'ask': waiting}
     if db.execute("SELECT 1 FROM acceptance_sessions WHERE state='done' AND version=?", (build_info.VERSION,)).fetchone():
         return None
     hidden = db.execute("SELECT value FROM acceptance_meta WHERE key='dismissed'").fetchone()
     if hidden and hidden['value'] == build_info.VERSION:
         return None
-    return {'state': 'new', 'version': build_info.VERSION, 'done': 0, 'total': len(STEPS), 'no': 0, 'later': 0}
+    return {'state': 'new', 'version': build_info.VERSION, 'done': 0, 'total': len(STEPS), 'no': 0, 'later': 0,
+            'auto': 0, 'watching': 0, 'ask': 0}
 
 
 # ------------------------------------------------------------------ rapor ve hata taslakları
@@ -495,14 +618,15 @@ def report(db, session_id=None):
            f"- Cihaz: {row['device'] or '—'}",
            f"- Başladı: {row['started'][:16].replace('T', ' ')} UTC · "
            + (f"bitti: {row['finished'][:16].replace('T', ' ')} UTC" if row['finished'] else 'sürüyor'),
-           f"- Sonuç: {c['yes']} evet · {c['no']} hayır · {c['skip']} atlandı · {c['later']} sonraya · "
-           f"{p['total'] - len(answers)} cevapsız / {p['total']} adım", '']
+           f"- Sonuç: {c['yes']} evet (Atölye kendisi {c['auto']}) · {c['no']} hayır · {c['skip']} atlandı · "
+           f"{c['later']} sonraya · {p['total'] - len(answers)} izleniyor/cevapsız / {p['total']} adım", '']
     for g in p['groups']:
         out.append(f"## {g['title']} · {g['done']}/{g['total']}" + (f" · {g['no']} hayır" if g['no'] else ''))
         for s in [s for s in STEPS if s['group'] == g['code']]:
             a = answers.get(s['id'])
             mark = MARKS[a['answer'] if a else None]
-            out.append(f"- {mark} **{s['id']}** ({DEVICES.get(s['device'], s['device'])}) {s['see']}")
+            who = ' · Atölye doğruladı' if a and a['device'] == ATOLYE else ''
+            out.append(f"- {mark} **{s['id']}** ({DEVICES.get(s['device'], s['device'])}{who}) {s['see']}")
             if a and a['note']:
                 out.append(f"  - Not: {a['note']}")
             if a:
@@ -577,6 +701,8 @@ def handle(db, data, ctx=None, phone=False):
         return restart(db, ctx, data)
     if action == 'dismiss':
         return dismiss(db)
+    if action == 'fps':
+        return kabul_kendisi.record_fps(db, data)
     if action == 'report':
         return report(db, studio.field(data, 'session', 32, False) or None)
     if action == 'drafts':
