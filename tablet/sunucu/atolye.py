@@ -48,6 +48,8 @@ import error_log
 import acceptance_wizard
 import nightly_backup
 import upgrade_guard
+import schedule_watch
+import device_power
 import meczup_intent
 import meczup_routing
 import meczup_final_read
@@ -485,6 +487,7 @@ def initialize():
         community_sync.initialize(db)
         dubbing_studio.initialize(db)
         upgrade_guard.initialize(db)
+        schedule_watch.initialize(db)
         if upgrade.get('legacy_trial'):
             memory_unify.mark_trial(db)  # S31: 0.83 "Karar" notları deneme, karara taşınmaz
         memory_unify.auto_run(db)  # S23/S24: legacy decision notes + unambiguous series links
@@ -4760,7 +4763,20 @@ def backup_worker(stop=None):
             backup_cycle()
         except (sqlite3.Error, OSError, ValueError, RuntimeError) as exc:
             print('Gece yedeği: ' + str(exc)[:300], file=sys.stderr)
+        schedule_tick()
         stop.wait(300)
+
+
+def schedule_tick(now=None):
+    """D8: nabız + kaçan zamanlı iş (gece yedeği, 08:00 finans) bildirimi; 0 token."""
+    try:
+        has_password = bool(nightly_backup.password(DB.parent))
+        with database() as db:
+            schedule_watch.beat(db, now)
+            return schedule_watch.check(db, now=now, password_set=has_password)
+    except (sqlite3.Error, OSError, ValueError, RuntimeError) as exc:
+        print('Zamanlı iş izleyicisi: ' + str(exc)[:300], file=sys.stderr)
+        return []
 
 
 def gece_yedegi_islem(data):

@@ -199,10 +199,24 @@ def _ev_backup(db, ctx):
     return ' · '.join(parts)
 
 
+def _ev_power(db, ctx):
+    """D7 + D8: pil muafiyeti ve kaçan zamanlı işler."""
+    import device_power
+    import schedule_watch
+    p = device_power.status()
+    out = p['line'] + (f" · üretici {p['manufacturer']}" if p['manufacturer'] else '')
+    if p['huawei_step']:
+        out += '\n' + p['huawei_step']
+    misses = schedule_watch.recent(db, 5)
+    out += '\nKaçan zamanlı iş: ' + ('; '.join(f"{m['day']} {m['job']} ({m['reason']})" for m in misses)
+                                     if misses else 'yok')
+    return out
+
+
 EVIDENCE = {
     'build': _ev_build, 'works': _ev_works, 'series': _ev_series, 'keys': _ev_keys, 'budget': _ev_budget,
     'model_usage': _ev_model_usage, 'suno_tools': _ev_suno_tools, 'finance': _ev_finance, 'station': _ev_station,
-    'phone': _ev_phone, 'errors': _ev_errors, 'backup': _ev_backup,
+    'phone': _ev_phone, 'errors': _ev_errors, 'backup': _ev_backup, 'power': _ev_power,
     # 'fps3d' ekrandan gelir (cihaz başına tarayıcı deposundaki 3B ölçümü).
 }
 CLIENT_EVIDENCE = {'fps3d'}

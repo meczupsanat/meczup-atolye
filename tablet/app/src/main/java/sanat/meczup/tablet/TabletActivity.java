@@ -6,6 +6,8 @@ import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.ServiceConnection;
+import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
@@ -18,6 +20,8 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.os.Message;
 import android.os.Messenger;
+import android.os.PowerManager;
+import android.provider.Settings;
 import android.os.RemoteException;
 import android.speech.RecognizerIntent;
 import android.view.View;
@@ -355,6 +359,7 @@ public final class TabletActivity extends ComponentActivity {
             }
             status.setVisibility(View.GONE);
             start.setVisibility(View.GONE);
+            requestBatteryExemptionOnce();
             showExportState(values.getString("export", ""));
             importButton.setVisibility(View.GONE);
             panel.setVisibility(View.VISIBLE);
@@ -383,6 +388,32 @@ public final class TabletActivity extends ComponentActivity {
             importButton.setEnabled(!busy);
         }
         return true;
+    }
+
+    /** D7: her yeni sürümün ilk açılışında, muaf değilse bir kez pil iyileştirmesi muafiyeti ister. */
+    private void requestBatteryExemptionOnce() {
+        PowerManager power = (PowerManager) getSystemService(POWER_SERVICE);
+        if (power == null || power.isIgnoringBatteryOptimizations(getPackageName())) return;
+        long version = 0;
+        try {
+            PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
+            version = Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
+        } catch (PackageManager.NameNotFoundException ignored) {
+            // sürüm okunamazsa bir kez sorulur
+        }
+        SharedPreferences prefs = getSharedPreferences("atolye-cihaz", MODE_PRIVATE);
+        if (prefs.getLong("pil_muafiyeti_soruldu", -1) == version) return;
+        prefs.edit().putLong("pil_muafiyeti_soruldu", version).apply();
+        try {
+            startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    Uri.parse("package:" + getPackageName())));
+        } catch (ActivityNotFoundException | SecurityException first) {
+            try {
+                startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+            } catch (ActivityNotFoundException | SecurityException ignored) {
+                // cihaz bu ekranı vermiyor; sihirbaz durumu gösterir
+            }
+        }
     }
 
     private boolean isLocal(Uri destination) {
