@@ -14,6 +14,13 @@ import workspace_tools as studio
 HYD = model_usage.HYDROGEN
 
 
+class Dec2026(model_usage.datetime):
+    """3.8 Flash tanıtım fiyatı dönemi (Hydrogen ücretlisi Flash'tan pahalı); 2027'de eşitlenir (S27)."""
+    @classmethod
+    def now(cls, tz=None):
+        return model_usage.datetime(2026, 12, 4, tzinfo=model_usage.timezone.utc)
+
+
 def answer(text='Taslak'):
     return {'usageMetadata': {'promptTokenCount': 1000, 'candidatesTokenCount': 200, 'thoughtsTokenCount': 0},
             'candidates': [{'content': {'parts': [{'text': text}]}}]}
@@ -24,6 +31,7 @@ class HydrogenTest(unittest.TestCase):
         data = self.enterContext(tempfile.TemporaryDirectory())
         self.enterContext(patch.multiple(atolye, DB=Path(data) / 'atolye.sqlite3', API_KEY='free-key',
                                          API_KEY_PAID='', GEMINI_CATALOG=None))
+        self.enterContext(patch.object(model_usage, 'datetime', Dec2026))
         atolye.initialize()
         with atolye.database() as db:
             self.work = studio.project(db, {'title': 'Deneme klibi', 'kind': 'Video', 'rooms': ['Kurgu']})
@@ -63,9 +71,9 @@ class HydrogenTest(unittest.TestCase):
             self.assertNotEqual(atolye.choose_zero_token_stage_model('publishing', 'x', 'metin')['model'], HYD)
             self.assertNotEqual(atolye.choose_zero_token_stage_model('a', '', 'oda denetimi',
                                                                      explicit_model='room_default')['model'], HYD)
-        with patch.object(atolye, 'GEMINI_CATALOG', {'gemini-2.5-flash', 'gemini-2.5-flash-lite'}):
-            self.assertEqual(atolye.choose_zero_token_stage_model('publishing', 'x', 'metin')['model'], 'gemini-2.5-flash')
-        with patch.object(atolye, 'GEMINI_CATALOG', {HYD, 'gemini-2.5-flash'}):
+        with patch.object(atolye, 'GEMINI_CATALOG', {'gemini-3.8-flash', 'gemini-3.5-flash-lite'}):
+            self.assertEqual(atolye.choose_zero_token_stage_model('publishing', 'x', 'metin')['model'], 'gemini-3.8-flash')
+        with patch.object(atolye, 'GEMINI_CATALOG', {HYD, 'gemini-3.8-flash'}):
             self.assertEqual(atolye.choose_zero_token_stage_model('publishing', 'x', 'metin')['model'], HYD)
 
     def test_free_key_call_is_recorded_at_zero(self):

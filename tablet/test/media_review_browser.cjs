@@ -9,7 +9,7 @@ from test_media_review import MediaReviewTests,GEMINI_CALL
 import atolye,media_review
 fx=MediaReviewTests();fx.setUp()
 atolye.API_KEY='fixture-media-key'
-atolye.gemini_model=lambda *a,**k:media_review.MODEL
+atolye.gemini_model=lambda *a,**k:media_review.current_model()
 atolye.gemini_request=fx.provider([])
 atolye.ask_gemini=GEMINI_CALL
 signal.signal(signal.SIGTERM,lambda *_:sys.exit())

@@ -1982,6 +1982,16 @@ function todayBrief(brief, quiet) {
   box.append(element('p', (brief?.greeting || 'Merhaba.') + ' Meczup’un özeti:', 'today-brief-title'));
   const list = element('ul');
   for (const line of brief?.lines || []) list.append(element('li', line));
+  // S27: kapanan model kendiliğinden yenisine geçti; tek dokunuşla geri alınır.
+  for (const notice of brief?.model_notices || []) {
+    const item = element('li', notice.text + ' ');
+    const action = notice.kind === 'migrated' ? 'undo' : 'seen';
+    item.append(studioButton(action === 'undo' ? 'Geri al' : 'Tamam', async () => {
+      await api('/api/model-bildirim', {id: notice.id, action});
+      item.remove();
+    }));
+    list.append(item);
+  }
   if (quiet) list.append(element('li', 'Bekleyen onay, takılan ya da sıradaki iş yok.'));
   box.append(list);
   if (quiet && brief?.hint) box.append(element('p', brief.hint, 'today-brief-hint'));
@@ -2113,9 +2123,10 @@ async function downloadWorkAsset(id, name) {
 }
 
 function musicDraftControls(work) {
+  // S27 (4 Aralık 2026 kararı): müzik Suno'da üretilir; Atölye müzik modeli çağırmaz.
+  // Gerekirse karşılaştırma için sahip elle üretip esere ekler. Eski Lyria kayıtları aşağıda görünmeye devam eder.
   const section = element('details');
-  section.append(element('summary', 'Müzik taslağı'));
-  const name = studioControl('input', {required:true, maxLength:150, value:work.title.slice(0, 150)});
+  section.append(element('summary', 'Müzik taslağı (Suno)'));
   const prompt = studioControl('textarea', {required:true, maxLength:3500, rows:4,
     placeholder:'Tür, tempo, enstrümanlar, bölüm yapısı ve duygu'});
   const exportPrompt = studioButton('Suno briefini indir', () => {
@@ -2126,32 +2137,8 @@ function musicDraftControls(work) {
     }
     downloadBlob(new Blob([prompt.value], {type:'text/plain;charset=utf-8'}), 'suno-briefi.txt');
   });
-  const output = element('div');
-  const invalidate = () => output.replaceChildren();
-  name.addEventListener('input', invalidate);
-  prompt.addEventListener('input', invalidate);
-  const run = studioForm('Lyria üretimini önizle', async () => {
-    const payload = {work:work.id, name:name.value, prompt:prompt.value};
-    const preview = await api('/api/muzik-onizle', payload);
-    const consent = studioControl('input', {type:'checkbox', required:true});
-    const confirm = studioForm('Bu müzik üretimini onayla ve başlat', async () => {
-      const result = await api('/api/muzik-uret', {...payload, request_id:preview.request_id,
-        approval:preview.approval, consent:consent.checked});
-      if (result.error) notify(result.error, true);
-      await showWork(work.id);
-    });
-    confirm.form.append(element('p', preview.tool + ' · ' + preview.model + ' · ' + preview.seconds + ' saniye'),
-      element('p', preview.estimate === null ? 'Maliyet bilinmiyor' :
-        'Tahmini API ücreti · ' + (preview.estimate / 1000000).toLocaleString('tr-TR') + ' USD'),
-      element('p', 'Sağlayıcı harcamasıyla otomatik mutabakat yapılmaz.'),
-      element('pre', preview.prompt), studioLink('Fiyat kaynağı · ' + preview.checked, preview.source),
-      studioField('Bu metnin Google’a gönderilmesini, aracı, modeli ve gösterilen maliyet durumunu onaylıyorum.', consent),
-      confirm.action, studioButton('Vazgeç', invalidate));
-    output.replaceChildren(confirm.form);
-  });
-  run.form.append(studioField('Dosya adı', name), studioField('Üretim briefi', prompt), exportPrompt,
-    run.action);
-  section.append(run.form, output);
+  section.append(studioField('Üretim briefi', prompt), exportPrompt,
+    element('p', 'Müzik Suno’da üretilir; çıkan dosyayı esere eklemen yeterli.'));
   return section;
 }
 

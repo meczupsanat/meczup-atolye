@@ -123,7 +123,7 @@ def model_preview(db, data, model, secret):
     cap = model_usage.budget(db, work)
     if not cap:
         raise ValueError('Bu eser için pozitif Gemini USD bütçesi belirle.')
-    if model not in model_usage.RATES:
+    if not model_usage.is_priced(model):
         raise ValueError('Tarifesi kayıtlı bir Gemini modeli seç.')
     candidate = next((row for row in autonomous_dispatch_queue.candidates(db, goal=goal)
                       if row['position'] == position), None)

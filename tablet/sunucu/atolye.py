@@ -79,6 +79,7 @@ import agent_evaluation
 import delivery_review
 import editorial_records
 import music_generation
+import model_catalog
 import model_usage
 import paid_requests
 import production
@@ -231,7 +232,7 @@ STUDIO_GET.update(('/api/orkestra','/api/devir-ozeti','/api/trend-radar','/api/c
 STUDIO_POST.update(('/api/orkestra-islem','/api/trend-radar-islem','/api/ogrenme-gelisim','/api/cinecode-islem','/api/youtube-ek-islem','/api/seri-buyume-islem'))
 STUDIO_POST.update(('/api/dokum-onizle','/api/dokum-calistir','/api/dokum-kurtar','/api/saglayici-kontrol'))
 STUDIO_GET.update(('/api/hiyerarsi','/api/atolye-klasorler'))
-STUDIO_POST.update(('/api/hiyerarsi-islem','/api/cinecode-webm'))
+STUDIO_POST.update(('/api/hiyerarsi-islem','/api/cinecode-webm','/api/model-bildirim'))
 STUDIO_GET.update(('/api/guven','/api/oda-karnesi','/api/hafiza-katmanlari','/api/sosyal-hesaplar','/api/otonomi-kurallari','/api/karakter-akisi','/api/yorum-otomasyon','/api/dublaj','/api/telefon-uzak'))
 STUDIO_POST.update(('/api/guven','/api/hafiza-katmanlari','/api/sosyal-hesaplar','/api/otonomi-kurallari','/api/karakter-akisi','/api/yorum-otomasyon','/api/dublaj','/api/telefon-uzak'))
 PHONE_TEAM_READ = {'/api/telefon-teslimler','/api/telefon-teslim','/api/telefon-teslim-dosya'}
@@ -242,15 +243,17 @@ STUDIO_GET.update(PHONE_TEAM_READ - {'/api/telefon-teslim-dosya'})
 STUDIO_GET.update(PHONE_UNIFIED_READ)
 STUDIO_POST.update(PHONE_TEAM_POST)
 STUDIO_POST.update(PHONE_UNIFIED_POST)
+# S27: takma adlar katalog yokken yedek listeden; katalog yüklüyse rolün en yeni kararlısı
+# (``gemini_model_options``). Ortam değişkeniyle elle kimlik verilmez.
 MODELS = {
-    'hafif': os.getenv('MECZUP_GEMINI_HAFIF', 'gemini-3.5-flash-lite'),
-    'kapsamli': os.getenv('MECZUP_GEMINI_KAPSAMLI', 'gemini-3.8-flash'),
+    'hafif': model_catalog.FALLBACK['lite'][0],
+    'kapsamli': model_catalog.FALLBACK['flash'][0],
 }
 GEMINI_CATALOG_LOCK = threading.Lock()
 GEMINI_CATALOG = None
 GEMINI_MODELS_URL = 'https://generativelanguage.googleapis.com/v1beta/models'
 TEXT_MODEL = re.compile(r'gemini-[a-z0-9.\-]{1,90}')
-NON_CHAT_VARIANTS = {'audio', 'computer', 'embedding', 'image', 'live', 'tts', 'robotics'}
+NON_CHAT_VARIANTS = {'audio', 'computer', 'embedding', 'image', 'live', 'robotics'}  # TTS rol kovasında tutulur (S27)
 
 ASSETS = {
     '/meczup-imza.ttf': ('meczup-imza.ttf', 'font/ttf'),
@@ -387,6 +390,7 @@ def initialize():
         finance_audit.initialize(db)
         media_adapters.initialize(db)
         model_usage.initialize(db)
+        model_catalog.initialize(db)
         paid_requests.initialize(db)
         production.initialize(db)
         production_results.initialize(db)
@@ -466,6 +470,7 @@ def initialize():
             with GEMINI_CATALOG_LOCK:
                 if GEMINI_CATALOG is None:
                     GEMINI_CATALOG = cached_models
+                    model_catalog.set_catalog(cached_models)
     else:
         GEMINI_REMEMBERED = False
     saved_paid = secret_store.get_secret(DB.parent, 'gemini_paid')
@@ -795,8 +800,19 @@ def refresh_gemini_catalog(key):
         if key != API_KEY:
             raise ValueError('Gemini oturumu değişti. Model listesini yeniden güncelle.')
         GEMINI_CATALOG = models
+        model_catalog.set_catalog(models)
     _save_gemini_catalog_cache(models)
+    catalog_changed(models)
     return gemini_model_options()
+
+
+def catalog_changed(models):
+    """S27: kapanan modeli gösteren bekleyen işler rolün yeni modeline taşınır (bildirim + geri al)."""
+    try:
+        with database() as db:
+            model_catalog.migrate_pending(db, models, model_usage.rate_fingerprint)
+    except sqlite3.Error:
+        pass
 
 
 _AUTO_TIER_STRONG_KEYWORDS = (
@@ -821,50 +837,20 @@ _AUTO_TIER_STRONG_AGENTS = frozenset({
 
 
 def resolve_live_gemini_tier(tier='standard'):
-    """K6 (0 extra tokens): map strong/standard/cheap to the best real Gemini model in the live catalog."""
+    """K6 + S27 (0 token): kademe → rolün canlı listedeki en yeni kararlı modeli (önizleme yalnız
+    kararlısı yoksa); katalog yüklenmediyse yedek liste. Sabit aday listesi önce gelmez."""
     key = str(tier or 'standard').strip().lower()
-    if key in ('pro', 'strong', 'advisor', 'kapsamli', 'kapsamli_pro'):
-        canonical = 'strong'
-        candidates = (
-            'gemini-3.1-pro-preview', 'gemini-3-pro-preview', 'gemini-2.5-pro',
-            'gemini-pro-latest', 'gemini-2.5-flash', 'gemini-2.0-flash',
-        )
+    if key == 'advisor':
+        role = 'advisor'
+    elif key in ('pro', 'strong', 'kapsamli_pro'):
+        role = 'pro'
     elif key in ('lite', 'cheap', 'hafif', 'flash-lite'):
-        canonical = 'cheap'
-        candidates = (
-            'gemini-2.5-flash-lite', 'gemini-3.1-flash-lite-preview',
-            'gemini-2.5-flash-lite-preview-06-17', 'gemini-2.0-flash-lite',
-            'gemini-flash-lite-latest', 'gemini-2.5-flash', 'gemini-2.0-flash',
-        )
+        role = 'lite'
     else:
-        canonical = 'standard'
-        candidates = (
-            'gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-flash-latest',
-            'gemini-2.0-flash', 'gemini-2.5-pro',
-        )
+        role = 'flash'
     with GEMINI_CATALOG_LOCK:
         catalog = GEMINI_CATALOG
-    if catalog:
-        for cand in candidates:
-            if cand in catalog:
-                return cand
-        if canonical == 'strong':
-            pros = sorted(m for m in catalog if '-pro' in m and model_usage.is_priced(m))
-            if pros:
-                return pros[-1]
-        elif canonical == 'cheap':
-            lites = sorted(m for m in catalog if 'lite' in m and model_usage.is_priced(m))
-            if lites:
-                return lites[-1]
-        else:
-            flashes = sorted(m for m in catalog if 'flash' in m and 'lite' not in m and model_usage.is_priced(m))
-            if flashes:
-                return flashes[-1]
-        priced = sorted(m for m in catalog if model_usage.is_priced(m))
-        if priced:
-            return priced[0]
-        return sorted(catalog)[0]
-    return {'strong': 'gemini-2.5-pro', 'cheap': 'gemini-2.5-flash-lite', 'standard': 'gemini-2.5-flash'}[canonical]
+    return model_catalog.pick(role, catalog) or model_catalog.pick(role, None)
 
 
 def choose_zero_token_stage_model(room='', agent='', text='', *, explicit_model='', risk='', route='', budget_level=None):
@@ -964,6 +950,25 @@ def current_budget_level():
         return 'ok'
 
 
+def _budget_brief(db):
+    try:
+        status = autonomy_policy.budget_status(db)
+        return {'spent_usd': status.get('spent_usd', 0), 'cap_usd': status.get('cap_usd', 0)}
+    except Exception:
+        return {}
+
+
+def meczup_chat_model():
+    """S27 (kullanıcı kararı 4 Aralık 2026): Meczup'la serbest sohbet ücretsiz katmanda, Gemini 4 Hydrogen
+    (0 $). Kota dolar ya da ücretsiz anahtar yoksa ``ask_gemini`` ucuz ücretli kanala geçer. Meczup'un iş
+    anları (talimatı işe çevirme, oda seçimi, son paket okuması, derleme) Pro ile kalır."""
+    with GEMINI_CATALOG_LOCK:
+        catalog = GEMINI_CATALOG
+    if catalog is None or model_usage.HYDROGEN in catalog:
+        return model_usage.HYDROGEN
+    return resolve_live_gemini_tier('standard')
+
+
 def live_default_gemini_model(prefer_pro=True):
     """K6: Default to strongest live Gemini Pro (never fictional 3.8-flash on live API)."""
     return resolve_live_gemini_tier('strong' if prefer_pro else 'standard')
@@ -974,25 +979,19 @@ def gemini_model_options():
         catalog = GEMINI_CATALOG
     if catalog is None:
         return dict(MODELS)
-    options = {alias: model for alias, model in MODELS.items() if model in catalog}
-    if 'hafif' not in options:
-        for cand in ('gemini-2.5-flash-lite', 'gemini-3.1-flash-lite-preview', 'gemini-2.0-flash-lite', 'gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-2.0-flash'):
-            if cand in catalog:
-                options['hafif'] = cand
-                break
-    if 'kapsamli' not in options:
-        for cand in ('gemini-2.5-pro', 'gemini-3-pro-preview', 'gemini-2.5-flash', 'gemini-3-flash-preview', 'gemini-2.0-flash'):
-            if cand in catalog:
-                options['kapsamli'] = cand
-                break
-    options.update((model, model) for model in sorted(catalog - set(options.values()),
-                                                     key=lambda model: (not model_usage.is_priced(model), model)))
+    options = {alias: (model_catalog.ordered(role, catalog) or [''])[0]
+               for alias, role in (('hafif', 'lite'), ('kapsamli', 'flash'))}
+    options = {alias: model for alias, model in options.items() if model}
+    chat = model_catalog.chat_models(catalog)
+    options.update((model, model) for model in sorted(chat - set(options.values()),
+                                                     key=lambda model: (model_catalog.role_of(model), model)))
     return options
 
 
 def priced_gemini_models():
+    known = [m for m in model_usage.RATES if model_catalog.role_of(m) not in ('tts', 'tts_lite')]
     extra = [m for m in gemini_model_options().values() if model_usage.is_priced(m)]
-    return list(dict.fromkeys([*model_usage.RATES, *extra]))
+    return list(dict.fromkeys([*known, *extra]))
 
 
 def gemini_model(data, default=''):
@@ -1007,6 +1006,17 @@ def gemini_model(data, default=''):
         catalog_loaded = GEMINI_CATALOG is not None
     if not model and not catalog_loaded and key in model_usage.RATES:
         model = key
+    if not model and catalog_loaded and model_catalog.role_of(key):
+        # S27: kayıtlı/gönderilen seçim kapanan bir modeli gösteriyor → rolün güncel modeli (bildirimle).
+        with GEMINI_CATALOG_LOCK:
+            catalog = GEMINI_CATALOG
+        model = model_catalog.next_after(key, catalog)
+        if model:
+            try:
+                with database() as db:
+                    model_catalog.gone(db, key, model)
+            except sqlite3.Error:
+                pass
     if not model:
         raise ValueError('Gemini modelini listeden seç.')
     if not model_usage.is_priced(model) and model not in MODELS.values():
@@ -1036,8 +1046,8 @@ def gemini_request(model, action, payload, key):
 
 
 def _paid_only_model(model):
-    low = str(model or '').lower()
-    return 'pro' in low and 'flash' not in low
+    """Ücretsiz katmanı olmayan roller (Meczup/Pro, Danışman): önce ücretli anahtar."""
+    return model_catalog.paid_only(model)
 
 
 def gemini_key_for(model, work=''):
@@ -1068,34 +1078,76 @@ def free_agent_model():
 
 
 def hydrogen_fallback_model():
-    """Hydrogen'in ücretlisine değil, daha ucuz Flash'a düşülür."""
+    """Hydrogen'in ücretsiz kotası bitince: ücretli Flash Hydrogen'den ucuzsa Flash."""
     return resolve_live_gemini_tier('standard')
 
 
+def hydrogen_paid_ok():
+    """Ücretli kanalda Hydrogen: ücretli anahtar var ve Flash'ın tarifesi Hydrogen'inkinden ucuz değilse
+    (1 Ocak 2027'de 3.8 Flash'ın tanıtım fiyatı bitince ikisi eşitlenir; tarih değil fiyat bakılır)."""
+    if not API_KEY_PAID:
+        return False
+    flash = hydrogen_fallback_model()
+    a = model_usage.estimate(flash, 1_000_000, 1_000_000)
+    b = model_usage.estimate(model_usage.HYDROGEN, 1_000_000, 1_000_000)
+    return a is not None and b is not None and a >= b
+
+
 def ask_gemini(model, prompt, work='', subject='', purpose='Gemini', *, required_cap=None,media_parts=None,maximum_approved=None):
-    """Gemini çağrısı. Hydrogen yalnız ücretsiz anahtarla gider (0 $ kaydedilir); anahtar ücretli olacaksa
-    (kitap metni, ücretsiz anahtar yok) ya da ücretsiz kota/hız sınırı (HTTP 429) veya model yokluğu
-    (HTTP 404) çıkarsa aynı istem bir kez daha ucuz Flash ile gider."""
+    """Gemini çağrısı. S27: model "yok" (HTTP 404) dönerse aynı rolün sıradaki modeline kendiliğinden
+    geçilir (en çok 3 kez), amaç satırına ve Bugün bildirimine tek satır düşer."""
+    tried = []
+    while True:
+        try:
+            return _ask_gemini_routed(model, prompt, work, subject, purpose, required_cap=required_cap,
+                                      media_parts=media_parts, maximum_approved=maximum_approved)
+        except GeminiHTTPError as exc:
+            if exc.code != 404 or len(tried) >= 3:
+                raise
+            tried.append(model)
+            with GEMINI_CATALOG_LOCK:
+                catalog = GEMINI_CATALOG
+            nxt = model_catalog.next_after(model, catalog, exclude=tried)
+            if not nxt:
+                raise
+            try:
+                with database() as db:
+                    model_catalog.gone(db, model, nxt)
+            except sqlite3.Error:
+                pass
+            purpose = (purpose + f' · {model} yok → {nxt}')[:120]
+            model = nxt
+
+
+def _ask_gemini_routed(model, prompt, work='', subject='', purpose='Gemini', *, required_cap=None,
+                       media_parts=None, maximum_approved=None):
+    """Hydrogen yalnız ücretsiz anahtarla gider (0 $ kaydedilir); ücretsiz kota/hız sınırı (HTTP 429) ya da
+    model yokluğunda (HTTP 404) istem bir kez daha gider: Flash ucuzsa Flash, değilse ücretli Hydrogen."""
     if model == model_usage.HYDROGEN:
-        fallback = hydrogen_fallback_model()
-        if not API_KEY or gemini_key_for(model, work) != API_KEY:
-            model = fallback
-        else:
+        paid_ok = hydrogen_paid_ok()
+        if API_KEY and gemini_key_for(model, work) == API_KEY:
             try:
                 return _ask_gemini_once(model, prompt, work, subject, purpose, required_cap=required_cap,
                                         media_parts=media_parts, maximum_approved=maximum_approved, free_tier=True)
             except GeminiHTTPError as exc:
                 if exc.code not in (404, 429):
                     raise
-                model = fallback
+                if exc.code == 429 and paid_ok:
+                    return _ask_gemini_once(model, prompt, work, subject,
+                                            (purpose + ' · Hydrogen ücretli (ücretsiz kota doldu)')[:120],
+                                            required_cap=required_cap, media_parts=media_parts,
+                                            maximum_approved=maximum_approved, key=API_KEY_PAID)
+                model = hydrogen_fallback_model()
                 purpose = (purpose + ' · Flash (Hydrogen kotası doldu)')[:120]
+        elif not paid_ok:
+            model = hydrogen_fallback_model()
     return _ask_gemini_once(model, prompt, work, subject, purpose, required_cap=required_cap,
                             media_parts=media_parts, maximum_approved=maximum_approved)
 
 
 def _ask_gemini_once(model, prompt, work='', subject='', purpose='Gemini', *, required_cap=None, media_parts=None,
-                     maximum_approved=None, free_tier=False):
-    key = gemini_key_for(model, work)
+                     maximum_approved=None, free_tier=False, key=None):
+    key = key or gemini_key_for(model, work)
     if not key or not TEXT_MODEL.fullmatch(model):
         raise RuntimeError('Gemini anahtarı veya kayıtlı model kullanılamıyor.')
     contents = [{'parts': [{'text': prompt},*(media_parts or [])]}]
@@ -1109,6 +1161,9 @@ def _ask_gemini_once(model, prompt, work='', subject='', purpose='Gemini', *, re
             counted = gemini_request(model, 'countTokens', {'contents': contents}, key)
             if isinstance(counted, dict):
                 maximum = model_usage.estimate(model, counted.get('totalTokens'), model_usage.OUTPUT_LIMIT)
+        except GeminiHTTPError as exc:
+            if exc.code == 404:  # S27: model yok → ask_gemini sıradaki modele geçer
+                raise
         except RuntimeError:
             # A budgeted request must have a reservation before generation.
             pass
@@ -1120,9 +1175,11 @@ def _ask_gemini_once(model, prompt, work='', subject='', purpose='Gemini', *, re
                 'contents': contents, 'generationConfig': {'maxOutputTokens': model_usage.OUTPUT_LIMIT}
             }, key)
         except GeminiHTTPError as exc:
-            if exc.code == 429:
+            if exc.code in (404, 429):
                 # Reddedilen istek işlenmedi, ücret doğmaz; "belirsiz" bırakılırsa bütçeli eseri boşuna kilitler.
-                model_usage.finish(database, identity, 0, note='Gemini kota/hız sınırı (HTTP 429): istek işlenmedi.')
+                model_usage.finish(database, identity, 0, note=(
+                    'Gemini kota/hız sınırı (HTTP 429): istek işlenmedi.' if exc.code == 429 else
+                    'Model yok (HTTP 404): istek işlenmedi.'))
             raise
         if not isinstance(data, dict):
             raise RuntimeError('Gemini yanıtı okunamadı.')
@@ -1743,7 +1800,11 @@ class Handler(BaseHTTPRequestHandler):
                 return {**meczup_dialogue.listing(db), 'gemini':bool(API_KEY),
                         'chat_context':meczup_routing.context_state(db,studio.field(query,'focus',32,False)),
                         'gemini_remembered':GEMINI_REMEMBERED, 'free_limit_active':model_usage.free_limit_active(db),
-                        'default_model':live_default_gemini_model(prefer_pro=True) if API_KEY else '',
+                        'default_model':'auto' if API_KEY else '',
+                        'auto_models':{'chat':meczup_chat_model(),'work':live_default_gemini_model(prefer_pro=True)} if API_KEY else {},
+                        'chat_costs':{m:model_usage.estimate(m,6000,1600) for m in gemini_model_options().values()
+                                      if model_usage.is_priced(m)} if API_KEY else {},
+                        'budget':_budget_brief(db),
                         'models':gemini_model_options(), 'priced_models':priced_gemini_models(),
                         'gateway_models':model_gateway.listing(db,DB.parent)}
             if path == '/api/esin-atlasi':
@@ -1946,7 +2007,7 @@ class Handler(BaseHTTPRequestHandler):
                       if editorial else agent_evaluation.finish(db, request_id, identity, version, model, answer, elapsed))
             return {'id': result}
 
-    def launch_from_chat(self, goal, work, conversation='meczup', focus='', work_choice=''):
+    def launch_from_chat(self, goal, work, conversation='meczup', focus='', work_choice='', meczup_model=''):
         """S12 (b): sohbetten niyeti anlaşılan ya da talimata çevrilen işi başlatır.
 
         Meczup sohbeti Meczup yönetiminde zincir açar; oda/ajan sohbeti o odaya (ajana) gider.
@@ -1958,7 +2019,10 @@ class Handler(BaseHTTPRequestHandler):
         pro_model = live_default_gemini_model(prefer_pro=True) if API_KEY else ''
         payload = {'action': 'launch', 'route': 'meczup', 'work': work, 'brief': goal,
                    'title': goal.splitlines()[0][:90], 'request_id': studio.identifier(),
-                   'focus': focus or '', 'work_choice': work_choice or ''}
+                   'focus': focus or '', 'work_choice': work_choice or '',
+                   # S27: sohbet penceresinde elle seçilen model bu işte Meczup'un iş anlarına geçer
+                   # (son paket okuması); odalar/ajanlar değişmez. Boş = Otomatik (Pro zinciri).
+                   'meczup_model': meczup_model or ''}
         if scope['kind'] == 'room':
             payload.update({'route': 'agent' if scope['agent'] else 'room', 'room': scope['room'],
                             'agent': scope['agent']})
@@ -2477,7 +2541,7 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/api/orkestra-islem':
             action=studio.field(data,'action',32)
             def _live_tier_model(res):
-                if GEMINI_CATALOG is not None and isinstance(res, dict) and res.get('tier'):
+                if isinstance(res, dict) and res.get('tier'):
                     live_m = resolve_live_gemini_tier(res['tier'])
                     if live_m:
                         res['model'] = live_m
@@ -2759,6 +2823,7 @@ class Handler(BaseHTTPRequestHandler):
             with GEMINI_CATALOG_LOCK:
                 if API_KEY != key:
                     GEMINI_CATALOG = None
+                    model_catalog.set_catalog(None)
                 API_KEY = key
             if remember:
                 secret_store.put_secret(DB.parent, 'gemini', key)
@@ -2782,6 +2847,12 @@ class Handler(BaseHTTPRequestHandler):
                 except (RuntimeError, ValueError) as exc:
                     return {'enabled': True, 'remembered': GEMINI_REMEMBERED, 'catalog_error': str(exc)}
             return {'enabled': bool(key), 'remembered': GEMINI_REMEMBERED}
+        if path == '/api/model-bildirim':
+            identity = studio.field(data, 'id', 32)
+            with database() as db:
+                if data.get('action') == 'undo':
+                    return model_catalog.undo(db, identity, model_usage.rate_fingerprint)
+                return model_catalog.dismiss(db, identity)
         if path == '/api/gemini-modeller':
             return {'models': refresh_gemini_catalog(API_KEY), 'priced_models': priced_gemini_models()}
         if path == '/api/x-oturum':
@@ -2923,8 +2994,13 @@ class Handler(BaseHTTPRequestHandler):
             return meczup_plan_ai.propose(database,data,TOKEN,model,ask_gemini,paid_requests.run)
         if path in ('/api/meczup-sohbet-onizle', '/api/meczup-sohbet'):
             mode=studio.field(data,'mode',10)
-            default_alias='pro' if data.get('k4_direct') is True else 'hafif'
-            model=gemini_model(data,default_alias) if mode=='gemini' else ''
+            chosen_model=studio.field(data,'model',100,False)
+            if chosen_model.lower() in ('auto','otomatik'):
+                chosen_model=''
+            # S27: Otomatik = sohbet Hydrogen (0 $), iş anları Pro. Elle seçim sohbete ve o sohbetten
+            # başlayan yeni işin Meczup adımlarına geçer.
+            model=(gemini_model({'model':chosen_model}) if chosen_model else meczup_chat_model()) if mode=='gemini' else ''
+            meczup_job_model=model if (mode=='gemini' and chosen_model) else ''
             gateway=None
             if mode=='gateway':
                 with database() as db:
@@ -2994,7 +3070,8 @@ class Handler(BaseHTTPRequestHandler):
                         with database() as db:
                             payload = meczup_intent.relaunch_payload(db, offer['turn'], intent['work'])
                         launched = self.launch_from_chat(payload['brief'], payload['work'],
-                                                         work_choice=payload['work_choice'])
+                                                         work_choice=payload['work_choice'],
+                                                         meczup_model=meczup_job_model)
                         answer = meczup_intent.launched_reply(launched['work_title'], launched['summary'],
                                                               launched.get('work_why', ''))
                     except ValueError as exc:
@@ -3008,7 +3085,8 @@ class Handler(BaseHTTPRequestHandler):
                 elif intent and intent['kind'] == 'instruction':
                     try:
                         launched = self.launch_from_chat(meczup_intent.goal_from(data.get('message')), intent['work'],
-                                                         work_choice='' if intent['work'] else 'new')
+                                                         work_choice='' if intent['work'] else 'new',
+                                                         meczup_model=meczup_job_model)
                         answer = meczup_intent.launched_reply(launched['work_title'], launched['summary'],
                                                               intent.get('work_why', '') or launched.get('work_why', ''))
                     except (ValueError, OSError, RuntimeError) as exc:
@@ -4266,10 +4344,10 @@ def personal_worker(stop=None):
 def final_read_cycle():
     """S25-a: son onay paketini Meczup Pro ile okur; model yoksa kural denetimi kalır (tek satır)."""
     pro=live_default_gemini_model(prefer_pro=True) if API_KEY or API_KEY_PAID else ''
-    call=(lambda prompt,work,subject:ask_gemini(pro,prompt,work=work,subject=subject,
-                                                 purpose='Meczup son paket okuması')) if pro else None
+    call=(lambda prompt,work,subject,model=None:ask_gemini(model or pro,prompt,work=work,subject=subject,
+                                                            purpose='Meczup son paket okuması')) if pro else None
     return meczup_final_read.process(database,asset_root(),model_call=call,model=pro,
-                                     room_names=room_files.ROOM_NAMES)
+                                     room_names=room_files.ROOM_NAMES,model_for=meczup_final_read.owner_model)
 
 
 def x_account():

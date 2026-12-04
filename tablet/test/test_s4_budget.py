@@ -16,7 +16,7 @@ class S4BudgetTests(unittest.TestCase):
         self.month = studio.stamp()[:7]
 
     def spend(self, micros, month=None):
-        model_usage.record(self.db, studio.identifier(), 'w', 's', 'p', 'gemini-2.5-flash', 'Tamamlandı', micros)
+        model_usage.record(self.db, studio.identifier(), 'w', 's', 'p', 'gemini-3.8-flash', 'Tamamlandı', micros)
         if month:
             self.db.execute('UPDATE model_usage SET created=? WHERE micros=?', (month + '-15T10:00:00+00:00', micros))
 

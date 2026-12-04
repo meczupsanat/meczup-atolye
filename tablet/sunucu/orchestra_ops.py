@@ -11,39 +11,45 @@ import math
 import re
 
 import company_ops
+import model_catalog
 import model_usage
 import workspace_tools as studio
 
 MODEL_TIERS = {
     'cheap': {
         'label': 'Ucuz / Mekanik',
-        'model': 'gemini-3.5-flash-lite',
+        'role': 'lite',
         'rank': 1,
         'uses': ('basit_okuma', 'ozet', 'siniflama', 'bicimlendirme', 'tarama'),
         'description': 'Mekanik işler, basit okuma, özet, sınıflama ve biçimlendirme.',
     },
     'standard': {
         'label': 'Orta / Varsayılan',
-        'model': 'gemini-3.8-flash',
+        'role': 'flash',
         'rank': 2,
         'uses': ('uretim', 'arastirma', 'normal_denetim', 'metin', 'ceviri', 'plan'),
         'description': 'Normal üretim, araştırma, metin, çeviri ve standart denetim.',
     },
     'strong': {
         'label': 'Güçlü / Kritik',
-        'model': 'gemini-3.1-pro-preview',
+        'role': 'pro',
         'rank': 3,
         'uses': ('gorsel_yon', 'guvenlik_denetimi', 'para_denetimi', 'veri_kaybi_denetimi'),
         'description': 'Görsel sanat yönü ile para, sır, yetki ve veri kaybı riski taşıyan denetimler.',
     },
     'advisor': {
         'label': 'Danışman / Derin Akıl',
-        'model': 'gemini-4-argon',
+        'role': 'advisor',
         'rank': 4,
         'uses': ('mimari_karar', 'tekrarlayan_hata', 'celiskili_bulgu', 'riskli_bitis'),
         'description': 'Yalnız belirsiz kritik karar, 3 kez tekrarlayan hata veya çelişkili bulgularda kısa danışma; iş yürütmez, dosya yazmaz.',
     },
 }
+
+def tier_model(tier):
+    """S27: kademenin modeli canlı listeden (rolün en yeni kararlısı); sabit kimlik yok."""
+    return model_catalog.pick(MODEL_TIERS[tier]['role'])
+
 
 ADVISOR_TRIGGERS = {
     'ambiguous_architecture': 'Büyük veya riskli mimari/strateji kararı kilitlenmeden önce.',
@@ -129,6 +135,7 @@ def route_model(task_kind, *, risk='R2', environment='E1', executing_tier=None):
     else:
         tier = 'standard'
     spec = MODEL_TIERS[tier]
+    spec = {**spec, 'model': tier_model(tier)}
     if tier == 'advisor' and executing_tier:
         if executing_tier not in MODEL_TIERS:
             raise ValueError('Geçersiz yürütücü model kademesi.')
@@ -672,7 +679,7 @@ def handoff_brief(db, work=''):
 
 def overview(db, work=''):
     result = {
-        'tiers': MODEL_TIERS,
+        'tiers': {name: {**spec, 'model': tier_model(name)} for name, spec in MODEL_TIERS.items()},
         'advisor_triggers': ADVISOR_TRIGGERS,
         'free_limits': list_free_limits(db),
     }

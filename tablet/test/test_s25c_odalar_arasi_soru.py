@@ -93,7 +93,7 @@ class RoomQuestions(SeparateAgentsAndParallelRooms):
     def launch_social(self):
         return atelier_hierarchy.launch_chain(atolye.database, atolye.asset_root(),
                                               {'goal': 'Paylaşım metni hazırla', 'route': 'room', 'room': 'social',
-                                               'work': self.work}, api_key='test-key', default_gemini_model='gemini-2.5-flash')
+                                               'work': self.work}, api_key='test-key', default_gemini_model='gemini-3.8-flash')
 
     def test_solo_agent_updates_its_delivery_once_with_the_answer(self):
         launched = self.launch_social()

@@ -1318,6 +1318,11 @@ def launch_chain(database, root, data, *, api_key='', default_gemini_model='', m
     explicit_model = studio.field(data, 'model_choice', 100, False) or studio.field(data, 'model', 100, False)
     if explicit_model.lower() in ('auto', 'otomatik'):
         explicit_model = ''
+    # S27: sahibin sohbette elle seçtiği Meczup modeli (yalnız Meczup'un iş anları; odalar değişmez).
+    meczup_model = studio.field(data, 'meczup_model', 100, False)
+    import model_catalog
+    if meczup_model and not model_catalog.role_of(meczup_model):
+        meczup_model = ''
 
     work_choice = studio.field(data, 'work_choice', 16, False)
     focus = studio.field(data, 'focus', 32, False)
@@ -1428,6 +1433,7 @@ def launch_chain(database, root, data, *, api_key='', default_gemini_model='', m
             'supervisor': supervisor,
             'meczup_cc': single_direct_room,
             'explicit_model': explicit_model,
+            'meczup_model': meczup_model,
             'template': chosen_tpl,
             'stages': stages,
             'room_plan': {k: room_plan[k] for k in ('mode', 'template', 'why', 'line')},

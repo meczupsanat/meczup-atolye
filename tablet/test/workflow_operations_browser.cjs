@@ -92,21 +92,10 @@ const {chromium} = require('playwright');
       document.querySelector('main details').open = true;
     });
     await page.getByLabel('Üretim briefi', {exact:true}).fill('Yalnız yerel deneme metni.');
-    await page.getByRole('button', {name:'Lyria üretimini önizle', exact:true}).click();
-    await page.getByText('Google Lyria · lyria-3-clip-preview · 30 saniye', {exact:true}).waitFor();
-    assert.match(await page.locator('main').innerText(), /0,04 USD/);
-    assert.deepEqual(await page.evaluate(() => requests.map(row => row.url)), ['/api/muzik-onizle']);
-    await page.getByRole('button', {name:'Bu müzik üretimini onayla ve başlat', exact:true}).click();
-    assert.equal(await page.evaluate(() => requests.length), 1);
-    await page.getByLabel('Üretim briefi', {exact:true}).fill('Değişen yerel metin.');
-    assert.equal(await page.getByRole('button', {name:'Bu müzik üretimini onayla ve başlat', exact:true}).count(), 0);
-    await page.getByRole('button', {name:'Lyria üretimini önizle', exact:true}).click();
-    await page.getByRole('checkbox').check();
-    await page.getByRole('button', {name:'Bu müzik üretimini onayla ve başlat', exact:true}).click();
-    await page.waitForFunction(() => refreshed === 1);
-    assert.equal(await page.evaluate(() => requests.at(-1).url), '/api/muzik-uret');
-    assert.deepEqual(await page.evaluate(() => requests.at(-1).body), {work:'work', name:'Eşik',
-      prompt:'Değişen yerel metin.', request_id:'music-request', approval:'music-approval', consent:true});
+    // S27: müzik Suno'da; Atölye Lyria çağırmaz, yalnız Suno briefi indirilir.
+    assert.equal(await page.getByRole('button', {name:'Lyria üretimini önizle', exact:true}).count(), 0);
+    await page.getByRole('button', {name:'Suno briefini indir', exact:true}).waitFor();
+    assert.deepEqual(await page.evaluate(() => requests.map(row => row.url)), []);
 
     // The real production result form submits the selected operation and attempt,
     // rather than immediately submitting the entire team job for approval.

@@ -56,12 +56,12 @@ class Gel025RuesHardeningAndKurguReelsTest(unittest.TestCase):
             db.execute("UPDATE orchestra_free_limits SET used_units=9, updated=? WHERE resource='gemini_free'", (day2,))
 
         with self.assertRaises(RuntimeError) as rctx:
-            with model_usage.reserve(atolye.database, self.fx.work, 'test', 'test', 'gemini-2.5-flash', 1000, now_iso=day2):
+            with model_usage.reserve(atolye.database, self.fx.work, 'test', 'test', 'gemini-3.8-flash', 1000, now_iso=day2):
                 pass
         self.assertIn('%99 tavanına', str(rctx.exception))
 
         day3 = '2027-03-03T08:00:00+00:00'
-        with model_usage.reserve(atolye.database, self.fx.work, 'test', 'test', 'gemini-2.5-flash', 1000, now_iso=day3) as usage_id:
+        with model_usage.reserve(atolye.database, self.fx.work, 'test', 'test', 'gemini-3.8-flash', 1000, now_iso=day3) as usage_id:
             self.assertTrue(usage_id)
         with atolye.database() as db:
             row = db.execute("SELECT used_units FROM orchestra_free_limits WHERE resource='gemini_free'").fetchone()
@@ -105,22 +105,22 @@ class Gel025RuesHardeningAndKurguReelsTest(unittest.TestCase):
             self.assertIsNotNone(ev)
 
     def test_3_live_catalog_models_on_orkestra_islem_and_atolye_liveTiers(self):
-        fake_catalog = {'gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'}
+        # S27: eski kuşak listede dursa da en yeni kararlılar seçilir.
+        fake_catalog = {'gemini-3.1-pro-preview', 'gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'}
         with patch.object(atolye, 'GEMINI_CATALOG', fake_catalog):
             r_cheap = self.fx.api('/api/orkestra-islem', {'action': 'recommend', 'text': 'Bu metni kısaca özetle ve listele.'})
             r_std = self.fx.api('/api/orkestra-islem', {'action': 'recommend', 'text': 'Yeni şarkı için sosyal medya planı hazırla.'})
             r_strong = self.fx.api('/api/orkestra-islem', {'action': 'recommend', 'text': 'Görsel yön ve bütçe güvenlik denetimi yap.'})
-            self.assertEqual(r_cheap['model'], 'gemini-2.5-flash-lite')
-            self.assertEqual(r_std['model'], 'gemini-2.5-flash')
-            self.assertEqual(r_strong['model'], 'gemini-2.5-pro')
+            self.assertEqual(r_cheap['model'], 'gemini-3.5-flash-lite')
+            self.assertEqual(r_std['model'], 'gemini-3.8-flash')
+            self.assertEqual(r_strong['model'], 'gemini-3.1-pro-preview')
             for res in (r_cheap, r_std, r_strong):
-                self.assertNotIn('3.8', res['model'])
-                self.assertNotIn('3.5', res['model'])
+                self.assertNotIn('2.5', res['model'])
 
             status = self.fx.api('/api/atolye')
-            self.assertEqual(status['liveTiers']['strong'], 'gemini-2.5-pro')
-            self.assertEqual(status['liveTiers']['standard'], 'gemini-2.5-flash')
-            self.assertEqual(status['liveTiers']['cheap'], 'gemini-2.5-flash-lite')
+            self.assertEqual(status['liveTiers']['strong'], 'gemini-3.1-pro-preview')
+            self.assertEqual(status['liveTiers']['standard'], 'gemini-3.8-flash')
+            self.assertEqual(status['liveTiers']['cheap'], 'gemini-3.5-flash-lite')
 
     def test_4_rues_bounded_advisor_triggers_on_third_revision_round_and_respects_caps(self):
         launched = self.fx.api('/api/hiyerarsi-islem', {
@@ -149,7 +149,7 @@ class Gel025RuesHardeningAndKurguReelsTest(unittest.TestCase):
         res2 = atelier_hierarchy.decide_owner_package(
             atolye.database, atolye.asset_root(),
             {'run': launched['id'], 'decision': 'revise', 'note': 'İlk düzeltme turu'},
-            default_gemini_model='gemini-2.5-pro', advisor_call=verbose_advisor,
+            default_gemini_model='gemini-3.1-pro-preview', advisor_call=verbose_advisor,
         )
         self.assertEqual(res2['revision_round'], 2)
         self.assertNotIn('advisor', res2)
@@ -160,11 +160,11 @@ class Gel025RuesHardeningAndKurguReelsTest(unittest.TestCase):
         res3 = atelier_hierarchy.decide_owner_package(
             atolye.database, atolye.asset_root(),
             {'run': launched['id'], 'decision': 'revise', 'note': 'İkinci kez sadeleştir.'},
-            default_gemini_model='gemini-2.5-pro', advisor_call=verbose_advisor,
+            default_gemini_model='gemini-3.1-pro-preview', advisor_call=verbose_advisor,
         )
         self.assertEqual(res3['revision_round'], 3)
         self.assertTrue(res3['advisor']['consulted'])
-        self.assertEqual(res3['advisor']['advisor_model'], 'gemini-2.5-pro')
+        self.assertEqual(res3['advisor']['advisor_model'], 'gemini-3.1-pro-preview')
         self.assertLessEqual(len(res3['advisor']['answer'].split()), orchestra_ops.ADVISOR_MAX_ANSWER_WORDS)
         self.assertEqual(res3['advisor']['job_queries_used'], 1)
         self.assertEqual(len(advisor_calls), 1)
@@ -174,7 +174,7 @@ class Gel025RuesHardeningAndKurguReelsTest(unittest.TestCase):
         res4 = atelier_hierarchy.decide_owner_package(
             atolye.database, atolye.asset_root(),
             {'run': launched['id'], 'decision': 'revise', 'note': 'Üçüncü düzeltme turu.'},
-            default_gemini_model='gemini-2.5-pro', advisor_call=verbose_advisor,
+            default_gemini_model='gemini-3.1-pro-preview', advisor_call=verbose_advisor,
         )
         self.assertEqual(res4['revision_round'], 4)
         self.assertTrue(res4['advisor']['consulted'])
@@ -185,7 +185,7 @@ class Gel025RuesHardeningAndKurguReelsTest(unittest.TestCase):
         res5 = atelier_hierarchy.decide_owner_package(
             atolye.database, atolye.asset_root(),
             {'run': launched['id'], 'decision': 'revise', 'note': 'Dördüncü düzeltme turu.'},
-            default_gemini_model='gemini-2.5-pro', advisor_call=verbose_advisor,
+            default_gemini_model='gemini-3.1-pro-preview', advisor_call=verbose_advisor,
         )
         self.assertEqual(res5['revision_round'], 5)
         self.assertFalse(res5['advisor']['consulted'])
@@ -201,7 +201,7 @@ class Gel025RuesHardeningAndKurguReelsTest(unittest.TestCase):
         now_iso = '2027-04-10T12:00:00+00:00'
         # Single call exceeding $0.20 per-work cap MUST fail before API execution
         with self.assertRaises(RuntimeError) as ctx_w:
-            with model_usage.reserve(atolye.database, self.fx.work, 's1', 'test', 'gemini-2.5-pro', 250_000, now_iso=now_iso):
+            with model_usage.reserve(atolye.database, self.fx.work, 's1', 'test', 'gemini-3.1-pro-preview', 250_000, now_iso=now_iso):
                 pass
         self.assertIn('eser başı ücretli model üst sınırı', str(ctx_w.exception))
 
@@ -211,14 +211,14 @@ class Gel025RuesHardeningAndKurguReelsTest(unittest.TestCase):
         with atolye.database() as db:
             db.execute(
                 'INSERT INTO model_usage VALUES(?,?,?,?,?,?,?,?,?,?,?)',
-                ('u1', self.fx.work, 's', 'p', 'gemini-2.5-pro', 'Tamamlandı', 150_000, 100, 100, '', '2027-04-02T10:00:00+00:00'),
+                ('u1', self.fx.work, 's', 'p', 'gemini-3.1-pro-preview', 'Tamamlandı', 150_000, 100, 100, '', '2027-04-02T10:00:00+00:00'),
             )
             db.execute(
                 'INSERT INTO model_usage VALUES(?,?,?,?,?,?,?,?,?,?,?)',
-                ('u2', work_b, 's', 'p', 'gemini-2.5-pro', 'Tamamlandı', 300_000, 100, 100, '', '2027-04-03T10:00:00+00:00'),
+                ('u2', work_b, 's', 'p', 'gemini-3.1-pro-preview', 'Tamamlandı', 300_000, 100, 100, '', '2027-04-03T10:00:00+00:00'),
             )
         with self.assertRaises(RuntimeError) as ctx_m:
-            with model_usage.reserve(atolye.database, work_c, 's2', 'test', 'gemini-2.5-pro', 100_000, now_iso=now_iso):
+            with model_usage.reserve(atolye.database, work_c, 's2', 'test', 'gemini-3.1-pro-preview', 100_000, now_iso=now_iso):
                 pass
         self.assertIn('aylık ücretli model üst sınırı', str(ctx_m.exception))
 

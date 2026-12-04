@@ -20,7 +20,12 @@ import paid_requests
 import project_center as projects
 import workspace_tools as studio
 
-MODEL='gemini-3.8-flash'
+import model_catalog
+
+
+def current_model():
+    """S27: medya incelemesi odaların Flash rolüyle (canlı listeden en yeni kararlı)."""
+    return (model_catalog.ordered('flash', model_catalog.catalog()) or list(model_catalog.FALLBACK['flash']))[0]
 
 
 def initialize(db):
@@ -107,7 +112,7 @@ def validate(db,root,prepared,*,check_budget=True):
 
 
 def preview(database,root,data,secret,model):
-    if model!=MODEL:raise ValueError('Bu medya denetiminde doğrulanmış Gemini 3.8 Flash modelini seç.')
+    if model_catalog.role_of(model)!='flash':raise ValueError('Bu medya denetiminde odaların Flash modelini seç.')
     identity=studio.field(data,'request_id',32)
     if not re.fullmatch('[a-f0-9]{32}',identity):raise ValueError('Tekil medya önizleme kimliği gerekli.')
     if 'include_episode_text' in data and type(data['include_episode_text']) is not bool:raise ValueError('Bölüm metni paylaşımı açık evet/hayır olmalı.')

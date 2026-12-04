@@ -42,7 +42,9 @@ def preview(db,data,root,secret):
     work=studio.field(data,'work',32);studio.scope(db,{'work':work,'room':'Kurgu','agent':'Video Kurgucusu'})
     source=project_center.asset(db,root,work,data.get('asset'),8*1024*1024)
     _,rate,channels,frames=kurgu_media.pcm((root/source['id']).read_bytes())
-    language=studio.field(data,'language',30,False) or 'Türkçe';model=studio.field(data,'model',100)
+    language=studio.field(data,'language',30,False) or 'Türkçe'
+    import model_catalog
+    model=studio.field(data,'model',100,False) or model_catalog.pick('flash')  # S27: boşsa odaların Flash modeli
     if not re.fullmatch('gemini-[a-z0-9.-]+',model) or len(language)>30:raise ValueError('Gemini ses modeli/dil seçimini kontrol et.')
     request=studio.field(data,'request_id',32);receipt=studio.field(data,'sharing',32)
     if not re.fullmatch('[a-f0-9]{32}',request):raise ValueError('Geçerli tekil istek kimliği gerekli.')

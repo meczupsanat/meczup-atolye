@@ -134,6 +134,18 @@ def daily_brief(db, now=None):
         if row and (not row['last_ok'] or row['last_ok'] < (now - timedelta(days=3)).isoformat()):
             lines.append('Gece yedeği ' + ('henüz alınmadı' if not row['last_ok'] else '3 günden uzun süredir alınmadı')
                          + (f" ({row['last_error']})" if row['last_error'] else '') + ': Yönetim → Gece yedeği.')
+    notices = []
+    try:
+        # S27: yeni modelin fiyatı doğrulanmadı / rolü belirsiz (tek satır); kapanan model taşındı (geri al).
+        import model_catalog
+        import model_usage
+        for item in model_catalog.brief(db, model_catalog.catalog(), model_usage.price_verified):
+            if item.get('id'):
+                notices.append(item)
+            else:
+                lines.append(item['text'])
+    except Exception:
+        pass
     if _has(db, 'mp4_station_jobs'):
         # S8: yalnız iş bir günden uzun süredir bilgisayarı bekliyorsa.
         import mp4_station
@@ -184,7 +196,7 @@ def daily_brief(db, now=None):
         pass
     if not lines:
         lines.append('Bugün sakin: yürüyen iş, bekleyen onay ya da yaklaşan yayın yok.')
-    return {'greeting': _greeting(now), 'lines': lines[:6],
+    return {'greeting': _greeting(now), 'lines': lines[:6], 'model_notices': notices[:3],
             'hint': 'Meczup’a bir iş yazdığında burada yürüyen işler ve onayların görünür.'}
 
 

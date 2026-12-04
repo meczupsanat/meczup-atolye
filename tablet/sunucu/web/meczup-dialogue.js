@@ -286,11 +286,34 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
   const model=studioSelect([]);
   const preferredPro = meczupChatSettings.model || state.default_model || '';
   if (state.gemini) fillGeminiPicker(model,state.models,state.priced_models,preferredPro);
+  // S27: "Otomatik" = sohbet ücretsiz (Hydrogen), iş anları Pro. Elle seçilen model bu sohbete ve buradan
+  // başlayan yeni işin Meczup adımlarına geçer; sayfa yenilenince Otomatik'e döner (bellekte tutulur).
   const fillChatModel=()=>{
     if(mode.value==='gateway')model.replaceChildren(...(state.gateway_models||[]).filter(m=>m.connected&&m.enabled).map(m=>new Option(m.provider+' · '+m.model,m.id)));
-    else if(state.gemini)fillGeminiPicker(model,state.models,state.priced_models,meczupChatSettings.model || state.default_model || '');
+    else if(state.gemini){
+      fillGeminiPicker(model,state.models,state.priced_models,meczupChatSettings.model || '');
+      const auto=new Option('Otomatik · sohbet ücretsiz, iş Pro','auto');
+      model.prepend(auto);
+      if(!meczupChatSettings.model||meczupChatSettings.model==='auto')model.value='auto';
+    }
     else model.replaceChildren();
+    showModelCost();
   };
+  const modelCost=element('p','','chat-model-cost');
+  const usd=micros=>(micros/1000000).toLocaleString('tr-TR',{maximumFractionDigits:2});
+  function showModelCost(){
+    if(mode.value!=='gemini'){modelCost.textContent='';return}
+    const budget=state.budget&&state.budget.cap_usd?' · bu ay '+Number(state.budget.spent_usd||0).toLocaleString('tr-TR',{maximumFractionDigits:2})+' $ / '+state.budget.cap_usd+' $':'';
+    if(model.value==='auto'){
+      const auto=state.auto_models||{};
+      modelCost.textContent='Sohbet '+(auto.chat||'Hydrogen')+' (ücretsiz katman) · iş anları '+(auto.work||'Pro')+budget;
+      return;
+    }
+    const chosen=(state.models||{})[model.value]||model.value;
+    const micros=(state.chat_costs||{})[chosen];
+    modelCost.textContent=chosen+(typeof micros==='number'?' · mesaj başı ~'+usd(micros)+' $':'')+' · bu sohbetten başlayan işlerde de'+budget;
+  }
+  model.addEventListener('change',showModelCost);
   if ([...mode.options].some(option => option.value === meczupChatSettings.mode)) mode.value = meczupChatSettings.mode;
   mode.addEventListener('change',fillChatModel);fillChatModel();
   if (meczupChatSettings.model && [...model.options].some(option => option.value === meczupChatSettings.model)) model.value = meczupChatSettings.model;
@@ -311,7 +334,7 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
   const previewLabel=element('label');
   previewLabel.append(previewBeforeSend,document.createTextNode(' Göndermeden önce bağlamı ayrı önizle'));
   consentDetails.append(studioField('Sohbet kipi',mode),
-    studioField('Model',model),shareLabel,previewLabel);
+    studioField('Model',model),modelCost,shareLabel,previewLabel);
   if(planOptions.length) {
     const planLabel=element('label');
     planLabel.append(includePlan,document.createTextNode(

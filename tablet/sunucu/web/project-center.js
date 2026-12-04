@@ -247,7 +247,7 @@ function projectArchive(work,files) {
 
 function projectTranscription(work,files,act,history=[],sharingHistory=[]) {
   const section=companyDetails('İsteğe bağlı Türkçe otomatik döküm');
-  const asset=projectChoice(files.filter(f=>/\.wav$/i.test(f.name)).map(f=>[f.id,f.name]));const model=projectInput('gemini-2.5-flash');
+  const asset=projectChoice(files.filter(f=>/\.wav$/i.test(f.name)).map(f=>[f.id,f.name]));const model=projectInput('');model.placeholder='Boş bırak: güncel Flash modeli';
   let sharing,preview,request=newRequestId();const output=element('div');
   section.append(element('p','Ücretsiz yol: yukarıdaki yerel altyazıda doğrulanmış dökümü kullan. Bu adaptör yalnız seçilen WAV’ı Google’a gönderir. Ses maliyeti bilinmiyor.'));
   section.append(studioField('Paylaşılacak WAV (en çok 8 MB)',asset),studioField('Google hesabında erişilebilen ses modeli',model));

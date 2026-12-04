@@ -233,7 +233,7 @@ class ScorecardTests(TrustFixture):
     def test_scorecard_rates_corrections_duration_and_cost(self):
         with atolye.database() as db:
             job = {'id': 'job-1', 'room': 'Kurgu', 'agent': 'Video Kurgucusu', 'created': studio.stamp()}
-            db.execute("INSERT INTO model_usage VALUES('u1','w','job-1','p','gemini-2.5-flash','Tamamlandı',250000,1,1,'',?)",
+            db.execute("INSERT INTO model_usage VALUES('u1','w','job-1','p','gemini-3.8-flash','Tamamlandı',250000,1,1,'',?)",
                        (studio.stamp(),))
             trust_system.record_job(db, job, 'revise', 1)
             trust_system.record_job(db, job, 'approve', 2)

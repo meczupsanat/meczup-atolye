@@ -114,14 +114,14 @@ class KitapMetniKurallariTests(unittest.TestCase):
     def test_book_text_never_goes_to_the_free_key(self):
         with patch.object(atolye, 'API_KEY', 'free-key'), patch.object(atolye, 'API_KEY_PAID', ''):
             with self.assertRaises(RuntimeError) as ctx:
-                atolye.gemini_key_for('gemini-2.5-flash', self.esik)
+                atolye.gemini_key_for('gemini-3.8-flash', self.esik)
             self.assertIn('ücretsiz katmana gitmez', str(ctx.exception))
-            self.assertEqual(atolye.gemini_key_for('gemini-2.5-flash', self.finans), 'free-key')
+            self.assertEqual(atolye.gemini_key_for('gemini-3.8-flash', self.finans), 'free-key')
             self.assertEqual(atolye.gemini_key_for('gemini-3.1-pro-preview', ''), 'free-key')
         with patch.object(atolye, 'API_KEY', 'free-key'), patch.object(atolye, 'API_KEY_PAID', 'paid-key'):
-            self.assertEqual(atolye.gemini_key_for('gemini-2.5-flash', self.book), 'paid-key')
+            self.assertEqual(atolye.gemini_key_for('gemini-3.8-flash', self.book), 'paid-key')
             self.assertEqual(atolye.gemini_key_for('gemini-3.1-pro-preview', ''), 'paid-key')
-            self.assertEqual(atolye.gemini_key_for('gemini-2.5-flash-lite', self.finans), 'free-key')
+            self.assertEqual(atolye.gemini_key_for('gemini-3.5-flash-lite', self.finans), 'free-key')
 
     def test_paid_key_slot_is_stored_and_reported(self):
         res = self.fx.api('/api/gemini-oturum', {'slot': 'paid', 'key': 'AIza-paid-test', 'remember': False})

@@ -99,8 +99,8 @@ class Gel024LivingAtelierTests(unittest.TestCase):
 
         # Save Gemini key with remember=True + free_tier=True
         fake_models = {
-            'gemini-2.5-flash-lite', 'gemini-2.5-flash',
-            'gemini-2.5-pro', 'gemini-3-flash-preview',
+            'gemini-3.5-flash-lite', 'gemini-3.8-flash',
+            'gemini-3.1-pro-preview', 'gemini-3.8-flash',
         }
         with patch.object(atolye, 'fetch_gemini_catalog', return_value=fake_models):
             res = self.fx.api('/api/gemini-oturum', {

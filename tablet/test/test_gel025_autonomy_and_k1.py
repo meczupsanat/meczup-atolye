@@ -80,7 +80,7 @@ class Gel025AutonomyAndK1Tests(unittest.TestCase):
 
     def test_k4_direct_meczup_chat_without_hmac_and_legacy_hmac_preserved(self):
         atolye.API_KEY = 'AIza-direct-chat-test'
-        atolye.GEMINI_CATALOG = {'gemini-2.5-pro', 'gemini-2.5-flash'}
+        atolye.GEMINI_CATALOG = {'gemini-3.1-pro-preview', 'gemini-3.8-flash', 'gemini-4-hydrogen'}
         calls = []
 
         def fake_gemini(model, prompt, *args, **kwargs):
@@ -88,7 +88,7 @@ class Gel025AutonomyAndK1Tests(unittest.TestCase):
             return 'Doğrudan K4 Katman 1 yanıtı geldi.'
 
         with patch.object(atolye, 'ask_gemini', side_effect=fake_gemini):
-            # 1. K4 direct chat succeeds in 1 call and defaults to Gemini Pro!
+            # 1. K4 direct chat succeeds in 1 call; S27: serbest sohbet ücretsiz katmanda Hydrogen.
             direct = self.fx.api('/api/meczup-sohbet', {
                 'mode': 'gemini',
                 'message': 'Merhaba Meczup, bugün Eşik üzerine konuşalım.',
@@ -97,7 +97,14 @@ class Gel025AutonomyAndK1Tests(unittest.TestCase):
                 'request_id': identity(),
             })
             self.assertIn('Doğrudan K4 Katman 1', direct['reply'])
-            self.assertEqual(calls, ['gemini-2.5-pro'])
+            self.assertEqual(calls, ['gemini-4-hydrogen'])
+            # Sohbette elle seçilen model (ör. Carbon değil, kataloğdaki Pro) aynen kullanılır.
+            self.fx.api('/api/meczup-sohbet', {
+                'mode': 'gemini', 'model': 'gemini-3.1-pro-preview',
+                'message': 'Bu ciddi bir konu, düşünerek yanıtla.', 'include_shared': False,
+                'k4_direct': True, 'request_id': identity(),
+            })
+            self.assertEqual(calls[-1], 'gemini-3.1-pro-preview')
 
             # 2. Legacy call WITHOUT k4_direct still rejects missing consent/HMAC!
             self.fx.rejected('/api/meczup-sohbet', {

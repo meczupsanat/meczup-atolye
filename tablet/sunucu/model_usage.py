@@ -8,58 +8,88 @@ import json
 import workspace_tools as studio
 
 
-# Standard paid text rates. Integer units are tenths of a USD per million tokens.
+# S27: Güncel ücretli tarifeler, 1M token başına **USD sentı** (ör. 30 = 0,30 $). Kaynak ve tarih aşağıda.
+# Eski kimlikler (Gemini 2.0/2.5, kapanan önizlemeler, -latest takma adları) kaldırıldı; listede olmayan
+# yeni bir model ailesinin (rolünün) en pahalı bilinen fiyatıyla sayılır ve Bugün'de bildirilir.
 RATES = {
-    'gemini-3.5-flash-lite': (3, 25),
-    'gemini-3.8-flash': (15, 75),
-    'gemini-3.1-pro-preview': (20, 120),
-    'gemini-3.1-pro-preview-customtools': (20, 120),
-    'gemini-3.1-flash-lite-preview': (3, 25),
-    'gemini-4-argon': (40, 200),
-    # Gemini 4 Hydrogen (GA 12 Kasım 2026): ücretli 1,50 $ / 7,50 $ (1M); ücretsiz katmanda hız sınırıyla 0 $.
-    'gemini-4-hydrogen': (15, 75),
-    'gemini-3-flash-preview': (5, 30),
-    'gemini-3-pro-preview': (20, 120),
-    'gemini-2.5-flash-lite': (1, 4),
-    'gemini-2.5-flash-lite-preview-06-17': (1, 4),
-    'gemini-2.5-flash': (3, 25),
-    'gemini-2.5-pro': (13, 100),
-    'gemini-2.0-flash': (1, 4),
-    'gemini-2.0-flash-001': (1, 4),
-    'gemini-2.0-flash-lite': (1, 3),
-    'gemini-2.0-flash-lite-001': (1, 3),
-    'gemini-flash-latest': (3, 25),
-    'gemini-flash-lite-latest': (1, 4),
-    'gemini-pro-latest': (13, 100),
+    'gemini-3.5-flash-lite': (30, 250),
+    'gemini-3.1-flash-lite': (25, 150),
+    'gemini-3.8-flash': (150, 750),
+    'gemini-3.6-flash': (150, 750),
+    'gemini-3.1-pro-preview': (200, 1200),
+    # Gemini 4 (GA: Argon 13 Ekim, Carbon 10 Kasım, Hydrogen 12 Kasım, Neon 18 Kasım 2026).
+    'gemini-4-neon': (300, 1500),
+    'gemini-4-argon': (400, 2000),
+    'gemini-4-carbon': (400, 2000),
+    # Ücretli 1,50 $ / 7,50 $; ücretsiz katmanda hız sınırıyla 0 $ (6q-H).
+    'gemini-4-hydrogen': (150, 750),
+    # TTS: metin girdisi / ses çıktısı. Cloud TTS sayfası 1 Ocak 2027'den iki katını yazıyor (temkinli).
+    'gemini-3.8-flash-tts': (100, 1800),
+    'gemini-3.8-flash-lite-tts': (100, 1200),
 }
+# Tanıtım fiyatları: (bitiş, tarife). Bitişten sonra RATES geçerli.
+PROMOTIONS = {
+    'gemini-3.8-flash': ('2027-01-01', (75, 375)),
+    'gemini-3.6-flash': ('2027-01-01', (75, 375)),
+    'gemini-3.8-flash-tts': ('2027-01-01', (50, 900)),
+    'gemini-3.8-flash-lite-tts': ('2027-01-01', (50, 600)),
+}
+LONG_CONTEXT = {'gemini-3.1-pro-preview': (200_000, (400, 1800))}
 LYRIA_CLIP = 40_000
 OUTPUT_LIMIT = 1600
 PRICING_SOURCE='https://ai.google.dev/gemini-api/docs/pricing/'
 PRICING_CHECKED='2026-12-04'
-# Ajanlar/oda denetimi/odalar arası soru ücretsiz katmanda bu modelle çalışır; ücretli kanala hiç gitmez
-# (ücretli fiyatı Flash'tan yüksek): kota biter ya da anahtar ücretliyse daha ucuz Flash kullanılır.
+PRICE_SOURCES = {
+    'gemini-3.8-flash-tts': 'https://cloud.google.com/text-to-speech/pricing',
+    'gemini-3.8-flash-lite-tts': 'https://cloud.google.com/text-to-speech/pricing',
+    'gemini-3.6-flash': 'https://cloud.google.com/vertex-ai/generative-ai/pricing',
+}
+# Ajanlar/oda denetimi/odalar arası soru ücretsiz katmanda bu modelle çalışır (6q-H).
 HYDROGEN = 'gemini-4-hydrogen'
 
 
-def rate_for(model):
+def _now():
+    return datetime.now(timezone.utc)
+
+
+def _known(model, now=None):
+    if model not in RATES:
+        return None
+    promo = PROMOTIONS.get(model)
+    if promo and (now or _now()) < datetime.fromisoformat(promo[0]).replace(tzinfo=timezone.utc):
+        return promo[1]
+    return RATES[model]
+
+
+def _family_max(model, now=None):
+    import model_catalog
+    role = model_catalog.role_of(model)
+    if role is None:
+        return None
+    tts = role in ('tts', 'tts_lite')
+    peers = [m for m in RATES if (model_catalog.role_of(m) == role) or
+             (role == 'unknown' and model_catalog.role_of(m) not in ('tts', 'tts_lite'))]
+    if not peers:
+        peers = [m for m in RATES if (model_catalog.role_of(m) in ('tts', 'tts_lite')) == tts]
+    # Temkinli: tanıtım fiyatı değil standart fiyat.
+    rates = [RATES[m] for m in peers]
+    return (max(r[0] for r in rates), max(r[1] for r in rates))
+
+
+def rate_for(model, now=None):
+    """Bilinen modelin güncel tarifesi; bilinmeyen Gemini modeli için ailesinin en pahalısı (temkinli)."""
     if not isinstance(model, str) or not model:
         return None
-    if model in RATES:
-        return RATES[model]
-    lower = model.lower()
-    if not any(lower.startswith(p) for p in ('gemini-2.0-', 'gemini-2.5-', 'gemini-3.', 'gemini-3-flash', 'gemini-3-pro')):
-        return None
-    if 'flash-lite' in lower or 'lite' in lower:
-        return (1, 4) if lower.startswith(('gemini-2.0-', 'gemini-2.5-')) else (3, 25)
-    if 'flash' in lower:
-        return (3, 25) if lower.startswith(('gemini-2.0-', 'gemini-2.5-')) else (15, 75)
-    if 'pro' in lower:
-        return (13, 100) if lower.startswith(('gemini-2.0-', 'gemini-2.5-')) else (20, 120)
-    return None
+    return _known(model, now) or _family_max(model, now)
 
 
 def is_priced(model):
     return rate_for(model) is not None
+
+
+def price_verified(model):
+    """Fiyatı kaynağıyla doğrulanmış mı (RATES'te)? Değilse Bugün'de "fiyatı doğrulanmadı"."""
+    return model in RATES
 
 
 def free_limit_active(db, resource='gemini_free'):
@@ -90,14 +120,10 @@ def estimate(model, input_tokens, output_tokens):
     rates = rate_for(model)
     if not rates or any(type(n) is not int or not 0 <= n <= 10_000_000 for n in (input_tokens, output_tokens)):
         return None
-    if model.startswith('gemini-3.1-pro-preview') and input_tokens > 200_000:
-        rates = (40, 180)
-    if model == 'gemini-4-argon' and datetime.now(timezone.utc) < datetime(2026, 12, 1, tzinfo=timezone.utc):
-        rates = (20, 100)
-    if model=='gemini-3.8-flash' and datetime.now(timezone.utc)<datetime(2027,1,1,tzinfo=timezone.utc):
-        # Standard introductory USD $0.75 / $3.75 per million, including thinking.
-        return (input_tokens*75+output_tokens*375+99)//100
-    return (input_tokens * rates[0] + output_tokens * rates[1] + 9) // 10
+    long = LONG_CONTEXT.get(model)
+    if long and input_tokens > long[0]:
+        rates = long[1]
+    return (input_tokens * rates[0] + output_tokens * rates[1] + 99) // 100
 
 
 def rate_fingerprint(model):

@@ -14,7 +14,7 @@ import test_workflow_operations as fixtures
 from test_gel025_persistent_and_multiaccount import _reset_atolye_globals
 
 GOAL = 'Eşik Bölüm 2 için klip hazırla, açıklamasını da yaz'
-MODEL = 'gemini-2.5-flash'
+MODEL = 'gemini-3.8-flash'
 
 
 class AgentSelectionRules(unittest.TestCase):

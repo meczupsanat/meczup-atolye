@@ -18,10 +18,12 @@ import urllib.error
 import urllib.request
 import wave
 
+import model_catalog
 import room_files
 import workspace_tools as studio
 
-GEMINI_TTS_MODEL = 'gemini-2.5-flash-preview-tts'
+# S27: TTS modeli canlı listeden (``model_catalog.chain('tts')``: en yeni kararlı Flash TTS, kota/yokluk
+# hâlinde Flash-Lite TTS). Kapanan ``gemini-2.5-flash-preview-tts`` (17 Kasım 2026) kaldırıldı.
 GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models'
 DEFAULT_VOICES = {
     'en': 'Orus',
@@ -81,10 +83,16 @@ def _pcm_to_wav_bytes(pcm_bytes, sample_rate=24000, channels=1, sampwidth=2):
     return buf.getvalue(), duration_ms
 
 
-def _gemini_tts_request(api_key, text, voice_name, model=GEMINI_TTS_MODEL):
+def _gemini_tts_request(api_key, text, voice_name, model='', style=''):
+    """Tek TTS çağrısı. 3.8 TTS şeması: sürekli üslup (fısıltı vb.) ``speech_metadata.style``'da, anlık
+    olaylar (<breath>, <sigh>, <laugh>, <cough>, <short pause>) metnin içinde; çıktı RIFF başlıklı WAV."""
+    model = model or model_catalog.pick('tts')
     url = f'{GEMINI_API_BASE}/{model}:generateContent'
+    part = {'text': text}
+    if style:
+        part['speech_metadata'] = {'style': style[:300]}
     payload = {
-        'contents': [{'parts': [{'text': text}]}],
+        'contents': [{'parts': [part]}],
         'generationConfig': {
             'responseModalities': ['AUDIO'],
             'speechConfig': {
@@ -112,6 +120,23 @@ def _gemini_tts_request(api_key, text, voice_name, model=GEMINI_TTS_MODEL):
     raise RuntimeError('Gemini ses üretimi geçerli ses verisi döndürmedi.')
 
 
+def synthesize(api_key, text, voice_name, style='', *, requester=None):
+    """S27: TTS rol zinciri. Model yok (404) ya da ücretsiz kota/hız (429) → sıradaki TTS modeli.
+    Döner: (wav, süre_ms, kullanılan_model)."""
+    requester = requester or _gemini_tts_request
+    last = None
+    for model in model_catalog.chain('tts')[:3]:
+        try:
+            wav, duration = requester(api_key, text, voice_name, model=model, style=style)
+            return wav, duration, model
+        except urllib.error.HTTPError as exc:
+            if exc.code not in (404, 429):
+                raise RuntimeError(f'Gemini ses üretimi HTTP {exc.code}.') from None
+            last = exc.code
+    raise RuntimeError('Gemini ses üretimi: TTS modelleri yanıt vermedi'
+                       + (' (kota/hız sınırı).' if last == 429 else ' (model yok).'))
+
+
 def generate_dub_track(db, root, data, *, api_key='', tts_requester=None):
     """Generate a foreign-language WAV dubbing track and archive it as a versioned work asset."""
     work = studio.field(data, 'work', 32)
@@ -136,7 +161,7 @@ def generate_dub_track(db, root, data, *, api_key='', tts_requester=None):
     wav_bytes, duration_ms = (
         tts_requester(script, language, voice)
         if tts_requester is not None
-        else _gemini_tts_request(api_key, script, voice)
+        else synthesize(api_key, script, voice)[:2]
     )
     if not wav_bytes or len(wav_bytes) < 44:
         raise RuntimeError('Üretilen dublaj ses dosyası geçersiz.')

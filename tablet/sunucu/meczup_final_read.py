@@ -119,7 +119,15 @@ def parse(answer):
     return verdict, body[:1600]
 
 
-def process(database, root, *, model_call=None, model='', room_names=None, limit=2):
+def owner_model(run_row):
+    """S27: işi başlatırken sohbette elle seçilen Meczup modeli (yoksa boş: Otomatik Pro zinciri)."""
+    try:
+        return json.loads(run_row['contract']).get('meczup_model') or ''
+    except (TypeError, ValueError, KeyError, IndexError):
+        return ''
+
+
+def process(database, root, *, model_call=None, model='', room_names=None, limit=2, model_for=None):
     """Bekleyen okumaları yürütür. ``model_call(prompt, work, subject) -> metin`` yoksa kural denetimi."""
     room_names = room_names or {}
     done = []
@@ -146,10 +154,13 @@ def process(database, root, *, model_call=None, model='', room_names=None, limit
                 continue
             prompt = build_prompt(db, root, run_row, chain_row, room_names=room_names)
             work = run_row['work']
+            chosen = (model_for(run_row) if callable(model_for) else '') or model
         state, verdict, text, note = 'rules', '', '', RULES_ONLY
         if callable(model_call) and model:
             try:
-                answer = model_call(prompt, work, f"meczup-final-read:{item['run']}:r{item['revision']}")
+                subject = f"meczup-final-read:{item['run']}:r{item['revision']}"
+                answer = (model_call(prompt, work, subject) if chosen == model
+                          else model_call(prompt, work, subject, chosen))
                 verdict, text = parse(answer)
                 state, note = 'done', ''
             except Exception as exc:  # bütçe, kitap kanalı, ağ: kural denetimi kalır
@@ -159,12 +170,12 @@ def process(database, root, *, model_call=None, model='', room_names=None, limit
             db.execute('BEGIN IMMEDIATE')
             db.execute('UPDATE meczup_package_reads SET state=?,model=?,verdict=?,text=?,note=?,updated=? '
                        'WHERE run=? AND revision=?',
-                       (state, model if state == 'done' else '', verdict, text, note, studio.stamp(),
+                       (state, chosen if state == 'done' else '', verdict, text, note, studio.stamp(),
                         item['run'], item['revision']))
             import atelier_hierarchy
             atelier_hierarchy._log_event(
                 db, item['run'], work, 'Meczup', 'Sen', 'meczup_to_owner', 'meczup_final_read',
-                (line({'state': state, 'model': model, 'verdict': verdict, 'note': note})
+                (line({'state': state, 'model': chosen, 'verdict': verdict, 'note': note})
                  + (' · ' + text.replace('\n', ' ')[:300] if text else ''))[:900])
         done.append({'run': item['run'], 'state': state, 'verdict': verdict})
     return done

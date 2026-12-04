@@ -419,7 +419,7 @@ class ParallelChainStationTests(unittest.TestCase):
         launched = atelier_hierarchy.launch_chain(atolye.database, atolye.asset_root(),
                                                   {'goal': 'Eşik Bölüm 2 için klip hazırla, açıklamasını da yaz',
                                                    'route': 'meczup', 'work': self.fx.work},
-                                                  api_key='test-key', default_gemini_model='gemini-2.5-flash')
+                                                  api_key='test-key', default_gemini_model='gemini-3.8-flash')
         pos = {s['room']: i for i, s in enumerate(launched['stages'])}
         until, now = '2999-01-01T00:00:00+00:00', '2000-01-01T00:00:00+00:00'
         with atolye.database() as db:

@@ -33,13 +33,13 @@ class MediaReviewTests(unittest.TestCase):
         self.data={'request_id':identity(),'work':self.work,'asset':self.video,'review_room':'Kurgu',
             'reviewer':'Görsel Yönetmen','start_ms':0,'end_ms':2000,'sample_interval_ms':1000}
 
-    def preview(self,data=None):return media_review.preview(atolye.database,atolye.asset_root(),data or self.data,atolye.TOKEN,media_review.MODEL)
+    def preview(self,data=None):return media_review.preview(atolye.database,atolye.asset_root(),data or self.data,atolye.TOKEN,media_review.current_model())
 
     def body(self,shown):return {'work':self.work,'preview':shown['id'],'request_id':shown['id'],'approval':shown['approval'],'confirmed':True}
 
     def provider(self,calls):
         def request(model,method,payload,key):
-            self.assertEqual(model,media_review.MODEL);self.assertEqual(key,'fixture-media-key')
+            self.assertEqual(model,media_review.current_model());self.assertEqual(key,'fixture-media-key')
             parts=payload['contents'][0]['parts'];blobs=[part['inlineData'] for part in parts if 'inlineData' in part]
             self.assertEqual([row['mimeType'] for row in blobs],['image/jpeg','image/jpeg','audio/wav'])
             jpeg=base64.b64decode(blobs[0]['data']);self.assertTrue(jpeg.startswith(b'\xff\xd8'))
@@ -122,15 +122,15 @@ class MediaReviewTests(unittest.TestCase):
             @classmethod
             def now(cls,tz=None):return datetime(2027,1,1,tzinfo=timezone.utc)
         with patch.object(model_usage,'datetime',Intro):
-            self.assertEqual(model_usage.estimate(media_review.MODEL,1000000,1000000),4500000)
-            before=model_usage.rate_fingerprint(media_review.MODEL)
+            self.assertEqual(model_usage.estimate(media_review.current_model(),1000000,1000000),4500000)
+            before=model_usage.rate_fingerprint(media_review.current_model())
         with patch.object(model_usage,'datetime',Standard):
-            self.assertEqual(model_usage.estimate(media_review.MODEL,1000000,1000000),9000000)
-            self.assertNotEqual(before,model_usage.rate_fingerprint(media_review.MODEL))
+            self.assertEqual(model_usage.estimate(media_review.current_model(),1000000,1000000),9000000)
+            self.assertNotEqual(before,model_usage.rate_fingerprint(media_review.current_model()))
 
     def test_queued_model_never_calls_after_approved_tariff_changes(self):
         import personal_runtime
-        data=self.episode.model_data(False);data['operations'][0]['args']['model']=media_review.MODEL
+        data=self.episode.model_data(False);data['operations'][0]['args']['model']=media_review.current_model()
         shown=self.fx.api('/api/kisisel-calisma-onizle',data)
         self.fx.api('/api/kisisel-calisma',{**data,'approval':shown['approval'],'confirmed':True})
         with patch.object(model_usage,'rate_fingerprint',return_value='changed-tariff'):

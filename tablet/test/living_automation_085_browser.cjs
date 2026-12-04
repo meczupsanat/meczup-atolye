@@ -136,7 +136,8 @@ finally:
     assert.ok(!/Yerel Kip/.test(await pad.locator('#model-status').textContent()), 'Model durumu anlaşılır olmalı');
     const liveTiers = await pad.evaluate(() => window.liveModelTiers || {});
     assert.ok(liveTiers.strong && liveTiers.standard && liveTiers.cheap, 'window.liveModelTiers must be populated from /api/atolye');
-    assert.ok(!String(liveTiers.standard).includes('3.8') && !String(liveTiers.cheap).includes('3.5'), 'No fictional 3.8/3.5 tier names');
+    // S27: kademeler canlı listeden (en yeni kararlı); kapanan 2.x kuşağı hiç seçilmez.
+    assert.ok(!/gemini-2\./.test(String(liveTiers.standard) + String(liveTiers.cheap) + String(liveTiers.strong)), 'No retired 2.x tier names');
 
     // 1.1 MatePad Bugün -> Onay bekliyor: approve automatic Kurgu 9:16 post AND an independent specialist research pitch!
     await pad.locator('#open-today').click();
