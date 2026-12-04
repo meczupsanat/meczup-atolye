@@ -92,7 +92,7 @@ finally:
   fixture.stderr.on('data', chunk => { stderr += chunk; });
   const lines = readline.createInterface({input: fixture.stdout});
   const next = () => new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('Fixture timeout: ' + stderr)), 20000);
+    const timer = setTimeout(() => reject(new Error('Fixture timeout: ' + stderr)), 60000);  // S16: ilk soğuk açılış 20 sn'yi aşabiliyordu (5a)
     lines.once('line', line => {
       clearTimeout(timer);
       try { resolve(JSON.parse(line)); } catch (err) { reject(err); }
@@ -112,7 +112,7 @@ finally:
     // PART 1: MatePad (1280x800) — K7 Zero Extra Buttons, Bugün Inbox, Agenda Research, K4/K5/K9/K10/K11/K13/K14/K17
     // =========================================================================
     const pad = await browser.newPage({viewport: {width: 1280, height: 800}});
-    pad.setDefaultTimeout(15000);
+    pad.setDefaultTimeout(25000);
     const padErrors = [];
     pad.on('pageerror', err => padErrors.push(err.message));
     await pad.route('**/*', route => {

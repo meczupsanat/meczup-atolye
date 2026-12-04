@@ -2260,7 +2260,7 @@ mark.chat-part { background: rgba(231, 196, 139, .32); color: inherit; border-bo
 
 /* S26: "Flow'da üret" görev kartı — istem, kopyala, klibi getir; yerleşen klip için Geri al. */
 .flow-cards { display: grid; gap: .55rem; margin-top: .6rem; }
-.flow-card { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; padding: .6rem .7rem;
+.flow-card, .acceptance-card { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; padding: .6rem .7rem;
   border: 1px solid var(--line, #2b354d); border-radius: 10px; background: rgba(201, 150, 59, .06); }
 .flow-card-head { flex: 1 1 100%; font-size: .9rem; line-height: 1.35; }
 .flow-card-work { flex: 1 1 100%; font-size: .78rem; color: var(--muted); }
@@ -2272,7 +2272,7 @@ mark.chat-part { background: rgba(231, 196, 139, .32); color: inherit; border-bo
 .flow-card-prompt { flex: 1 1 100%; min-height: 5.5rem; font: .82rem/1.45 ui-monospace, monospace; resize: vertical; }
 .flow-card-warn { border-color: var(--warn, #c9963b); }
 .flow-card-done { background: transparent; }
-.flow-card button, .flow-unmatched button { min-height: 48px; }
+.flow-card button, .flow-unmatched button, .acceptance-card button { min-height: 48px; }
 .flow-offer input { flex: 1 1 14rem; min-height: 48px; }
 
 /* S9 — Telefon: tek yüzey Meczup sohbeti + Onay (6h + 6k). Altta iki sekme, üstte tek satır durum, her hedef ≥ 48 px. */
@@ -2365,3 +2365,33 @@ body.phone .phone-chat-host .chat-settings > summary { min-height: 48px; display
 .finance-verdict { font-weight: 600; }
 .finance-verdict.finance-hazir { color: #9bd3a1; }
 .finance-report-lines { margin: .2rem 0; padding-inline-start: 1.1rem; font-size: .82rem; }
+
+/* S16 — kabul sihirbazı: engellemeyen kayan panel (Atölye'de gezinirken adım ekranda kalır). */
+.acceptance-dock {
+  position: fixed; left: 12px; bottom: 12px; z-index: 950;
+  width: min(380px, calc(100% - 24px)); max-height: min(70vh, 560px); overflow: auto;
+  color: var(--text); background: #19232e; border: 1px solid var(--gold); border-radius: 16px;
+  box-shadow: 0 10px 34px #0009; padding: .7rem .8rem;
+}
+.acceptance-dock.acceptance-right { left: auto; right: 12px; }
+.acceptance-dock.acceptance-collapsed { width: auto; padding: 0; border-radius: 999px; overflow: visible; }
+.acceptance-pill { min-height: 48px; padding: 0 1.1rem; border-radius: 999px; border: 0; background: transparent; color: var(--gold); font-weight: 600; }
+.acceptance-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.acceptance-head strong { font-family: var(--display); font-size: 1.15rem; line-height: 1.2; color: var(--gold); }
+.acceptance-tools { display: flex; gap: .3rem; }
+.acceptance-dock button { min-height: 48px; min-width: 48px; padding: 0 .75rem; border-radius: 12px; border: 1px solid #52616b; background: #223040; }
+.acceptance-bar { height: 6px; margin: .5rem 0; border-radius: 3px; background: #2a3846; overflow: hidden; }
+.acceptance-bar span { display: block; height: 100%; background: var(--mint); }
+.acceptance-meta { margin: 0 0 .35rem; color: var(--muted); font-size: .9rem; }
+.acceptance-do, .acceptance-see { margin: .35rem 0; }
+.acceptance-see b { color: var(--gold); }
+.acceptance-later { margin: .3rem 0; color: var(--muted); font-size: .9rem; font-style: italic; }
+.acceptance-evidence pre, .acceptance-copy { white-space: pre-wrap; font-size: .82rem; color: var(--muted); max-height: 14rem; overflow: auto; }
+.acceptance-note { width: 100%; margin: .35rem 0; color: var(--text); background: #101821; border: 1px solid var(--line); border-radius: 10px; padding: .45rem; }
+.acceptance-actions { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .35rem; }
+.acceptance-dock .acceptance-yes { background: #24453a; border-color: var(--mint); }
+.acceptance-dock .acceptance-no { background: #4a2b2b; border-color: #d99a8f; }
+.acceptance-steps { max-height: 18rem; overflow: auto; padding-left: 1.2rem; }
+.acceptance-steps button { min-height: 44px; text-align: left; background: transparent; border: 0; color: var(--text); }
+.acceptance-drafts { list-style: none; padding: 0; }
+.acceptance-drafts pre { white-space: pre-wrap; font-size: .82rem; }

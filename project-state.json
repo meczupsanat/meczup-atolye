@@ -29,7 +29,8 @@
       "rerun_2026_12_03": "654/655 Python geçti; 1 test yalnız tzdata eksik ortamda düşüyor. 0.83-test.4 -> 0.85 şema yükseltmesi: 210/210 tablo ve tüm sütunlar eşleşti.",
       "migration_083": "PASS tablet/test/migrate_083.py: 0.83-test.4 (310dfd6) -> current, rows/schema/files preserved",
       "son_hal_2026_12_03": "S13, S3+S4, S5+S6, S23+S24 (otomatik), S1+S2+S18 tamam (docs/SON_HAL.md 7. bölüm). Son ölçüm: 694/695 Python (1 test yalnız tzdata eksik ortamda), 26/26 tarayıcı, 0.83-test.4 -> güncel geçiş PASS (223 tablo).",
-      "son_hal_2026_12_04_suno": "S26 Suno MCP ile müzik (docs/SON_HAL.md 6v: Suno-a..f; denemeler indirilmez, seçilen sürüm indirilir; dikkat isteyen anlar silsileyle Meczup sohbetine de düşer) tamam; canlı Suno bağlantısı kabulde. Son ölçüm: 876/877 Python (1 test yalnız tzdata eksik ortamda), 34/34 tarayıcı, 0.83-test.4 -> güncel geçiş PASS (249 tablo)."
+      "son_hal_2026_12_04_suno": "S26 Suno MCP ile müzik (docs/SON_HAL.md 6v: Suno-a..f; denemeler indirilmez, seçilen sürüm indirilir; dikkat isteyen anlar silsileyle Meczup sohbetine de düşer) tamam; canlı Suno bağlantısı kabulde. Son ölçüm: 876/877 Python (1 test yalnız tzdata eksik ortamda), 34/34 tarayıcı, 0.83-test.4 -> güncel geçiş PASS (249 tablo).",
+      "son_hal_2026_12_04_s16": "S16 kabul sihirbazı (docs/SON_HAL.md 6ab) tamam. Son ölçüm: 919/920 Python (1 test yalnız tzdata eksik ortamda), 39/39 tarayıcı, 0.83-test.4 -> güncel geçiş PASS (257 tablo); CrashLog.java plain javac ile derlendi (Android APK CI'da)."
     },
     "user_device_acceptance": {
       "installed_and_opened": false,
@@ -108,7 +109,7 @@
     "gel025_living_automation": "docs/gelistirmeler/GEL-025-yasayan-otomasyon-085.md",
     "final_scope": "docs/SON_HAL.md"
   },
-  "next_action": "docs/SON_HAL.md 7. tablo: 9. madde (S10 6y, S11 6z, S15 6aa) tamam; sıradaki 10. madde S16 uygulama içi kabul sihirbazı (adımlar 6l–6aa \"Kabulde bakılacak\" maddelerinden; Hydrogen video girişi 6u-b; Suno ilk tools/list 6v), ardından 11. madde S22 GitHub düzeni (kapatılacak PR listesi kapatmadan önce kullanıcıya bir kez gösterilir). Liste kapanınca tek imzalı kurulum + tek toplu MatePad/telefon kabulü, sonra main birleştirmesi. Ara APK yok (K16). Ticari kod yok.",
+  "next_action": "docs/SON_HAL.md 7. tablo: 10. madde S16 uygulama içi kabul sihirbazı tamam (6ab: 107 adım, Bugün kartı + kayan panel, rapor ve onaylı GitHub hata taslakları, Android yerel çökme kaydı); sıradaki 11. madde S22 GitHub düzeni (kapatılacak PR listesi kapatmadan önce kullanıcıya bir kez gösterilir). Liste kapanınca tek imzalı kurulum + tek toplu MatePad/telefon kabulü (uygulama içi kabul sihirbazıyla, S17 Eşik Bölüm 2 dahil), sonra main birleştirmesi. Ara APK yok (K16). Ticari kod yok.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,

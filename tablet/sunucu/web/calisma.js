@@ -2007,6 +2007,8 @@ function todayBrief(brief, quiet) {
   if (sunoCards) box.append(sunoCards);
   // S10: günlük piyasa özeti (Finans → Meczup); Tamam / Geri al.
   if (brief?.finance && typeof financeCard === 'function') box.append(financeCard(brief.finance, () => refreshToday(true)));
+  // S16: kabul sihirbazı (yeni sürümde Başla, yarım oturumda Sürdür).
+  if (brief?.acceptance && typeof acceptanceTodayCard === 'function') box.append(acceptanceTodayCard(brief.acceptance, () => refreshToday(true)));
   if (quiet && !flowWaiting && brief?.hint) box.append(element('p', brief.hint, 'today-brief-hint'));
   return box;
 }
@@ -3401,6 +3403,8 @@ async function showManagement() {
   // S21 + S20: kapsam freni kutusu ve otomatik hata kaydı
   if (typeof renderNextRoundSection === 'function') panel.append(renderNextRoundSection());
   if (typeof renderErrorLogSection === 'function') panel.append(renderErrorLogSection());
+  // S16: kabul sihirbazı (rapor ve GitHub hata taslakları burada da)
+  if (typeof renderAcceptanceSection === 'function') panel.append(renderAcceptanceSection());
   // S7: gece yedeği (kendiliğinden; burada yalnız hedef, parola, durum ve geri getirme)
   if (typeof renderNightlyBackupSection === 'function') panel.append(renderNightlyBackupSection());
   // S8: MP4 istasyonu (eşli bilgisayar; iş kendiliğinden sıraya girer)

@@ -93,6 +93,7 @@ public final class WorkshopService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int id) {
+        CrashLog.install(new File(getFilesDir(), "Meczup"));  // S16/S20: yerel çökmeler hata kaydına
         var settings = getSharedPreferences(CHANNEL, MODE_PRIVATE);
         if (intent == null && !settings.getBoolean(RESTART, false)) {
             stopSelf();

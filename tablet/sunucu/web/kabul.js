@@ -1,0 +1,298 @@
+'use strict';
+// S16 — uygulama içi kabul sihirbazı.
+// Kayan, engellemeyen küçük bir panel: sahip Atölye'de gezinirken adım ekranda kalır
+// ("şuna bas → bunu gördün mü? Evet / Hayır / Not"). Sürüm, cihaz, zaman ve Atölye'nin kendi
+// kanıtı sunucuda eklenir. Panel yalnız açık bir kabul oturumu varken görünür; "Duraklat" gizler,
+// Bugün kartı ya da Yönetim → Kabul sihirbazı ile kaldığı yerden sürer. Telefonda yok (tablet işi).
+
+const acceptanceUi = {state: null, checked: false, busy: false};
+
+function acceptancePref(key, value) {
+  const name = 'meczup-kabul-' + key;
+  try {
+    if (value === undefined) return localStorage.getItem(name);
+    if (value === null) localStorage.removeItem(name);
+    else localStorage.setItem(name, String(value));
+  } catch (_e) {}
+  return null;
+}
+
+function acceptanceDevice() {
+  return {kind: 'Tablet', ua: navigator.userAgent.slice(0, 300),
+          w: Math.round(screen.width || 0), h: Math.round(screen.height || 0)};
+}
+
+async function acceptanceCall(body) {
+  const data = await api('/api/kabul', {...body, device: acceptanceDevice()});
+  if (data && 'session' in data) acceptanceUi.state = data;
+  return data;
+}
+
+async function acceptanceLoad() {
+  acceptanceUi.state = await api('/api/kabul');
+  return acceptanceUi.state;
+}
+
+// ------------------------------------------------------------------ kayan panel
+
+function acceptanceDock() {
+  let dock = document.getElementById('acceptance-dock');
+  if (!dock) {
+    dock = element('aside', '', 'acceptance-dock');
+    dock.id = 'acceptance-dock';
+    dock.setAttribute('aria-label', 'Kabul sihirbazı');
+    dock.hidden = true;
+    document.body.append(dock);
+  }
+  dock.classList.toggle('acceptance-right', acceptancePref('side') === 'right');
+  return dock;
+}
+
+function acceptanceHide() {
+  const dock = document.getElementById('acceptance-dock');
+  if (dock) dock.hidden = true;
+}
+
+function acceptanceRender(finished) {
+  const dock = acceptanceDock();
+  const data = acceptanceUi.state;
+  if (finished) return acceptanceRenderEnd(dock, finished);
+  if (!data || !data.session || data.session.state !== 'open' || !data.current) return acceptanceHide();
+  dock.hidden = false;
+  const p = data.progress;
+  const step = data.current;
+  const collapsed = acceptancePref('collapsed') === '1';
+  dock.classList.toggle('acceptance-collapsed', collapsed);
+  if (collapsed) {
+    const pill = button('Kabul ' + p.done + '/' + p.total + ' · ' + step.group, () => {
+      acceptancePref('collapsed', null);
+      acceptanceRender();
+    });
+    pill.className = 'acceptance-pill';
+    pill.setAttribute('aria-label', 'Kabul sihirbazını aç: ' + p.done + ' / ' + p.total + ' adım');
+    dock.replaceChildren(pill);
+    return;
+  }
+  const head = element('div', '', 'acceptance-head');
+  head.append(element('strong', 'Kabul · ' + step.group_title));
+  const tools = element('div', '', 'acceptance-tools');
+  const icon = (glyph, label, action) => {
+    const control = button(glyph, action);
+    control.setAttribute('aria-label', label);
+    control.title = label;
+    return control;
+  };
+  const small = icon('▾', 'Küçült', () => { acceptancePref('collapsed', '1'); acceptanceRender(); });
+  const side = icon('⇄', 'Paneli öbür kenara al', () => {
+    acceptancePref('side', acceptancePref('side') === 'right' ? null : 'right');
+    acceptanceRender();
+  });
+  const pause = icon('⏸', 'Duraklat', async () => {
+    await acceptanceCall({action: 'pause'});
+    acceptanceHide();
+    notify('Kabul duraklatıldı; Bugün’den ya da Yönetim → Kabul sihirbazı’ndan kaldığın yerden sürer.');
+    if (typeof refreshToday === 'function') refreshToday(true);
+  });
+  tools.append(small, side, pause);
+  head.append(tools);
+
+  const bar = element('div', '', 'acceptance-bar');
+  bar.setAttribute('role', 'progressbar');
+  bar.setAttribute('aria-valuemin', '0');
+  bar.setAttribute('aria-valuemax', String(p.total));
+  bar.setAttribute('aria-valuenow', String(p.done));
+  const fill = element('span');
+  fill.style.width = Math.round(100 * p.done / Math.max(1, p.total)) + '%';
+  bar.append(fill);
+  const meta = [p.done + '/' + p.total + ' adım', 'Nerede: ' + step.device_label];
+  if (p.counts.no) meta.push(p.counts.no + ' hayır');
+  if (p.counts.later) meta.push(p.counts.later + ' sonraya');
+  if (step.answer) meta.push('önceki cevap: ' + ({yes: 'Evet', no: 'Hayır', skip: 'Atlandı', later: 'Sonra'}[step.answer] || step.answer));
+
+  const body = element('div', '', 'acceptance-body');
+  const doLine = element('p', '', 'acceptance-do');
+  doLine.append(element('b', 'Yap: '), document.createTextNode(step.do));
+  const seeLine = element('p', '', 'acceptance-see');
+  seeLine.append(element('b', 'Gördün mü? '), document.createTextNode(step.see));
+  body.append(element('p', meta.join(' · '), 'acceptance-meta'), doLine, seeLine);
+  if (step.later) body.append(element('p', 'Bu adıma ' + step.later + ' bakılır; şimdi “Sonra” diyebilirsin, liste sonunda yeniden gelir.', 'acceptance-later'));
+  if (step.evidence) {
+    const ev = element('details', '', 'acceptance-evidence');
+    ev.append(element('summary', 'Atölye’nin eklediği kanıt'), element('pre', step.evidence));
+    body.append(ev);
+  }
+  const note = element('textarea', '', 'acceptance-note');
+  note.rows = 2;
+  note.maxLength = 1500;
+  note.placeholder = 'Not (isteğe bağlı): ne gördün, ne beklerdin?';
+  note.setAttribute('aria-label', 'Not');
+  note.value = acceptancePref('draft-' + step.id) || step.note || '';
+  note.addEventListener('input', () => acceptancePref('draft-' + step.id, note.value || null));
+  body.append(note);
+
+  const send = kind => async () => {
+    if (acceptanceUi.busy) return;
+    acceptanceUi.busy = true;
+    try {
+      const payload = {action: 'answer', step: step.id, answer: kind, note: note.value};
+      if (step.evidence_key === 'fps3d' && typeof cinecodeSpaceSlow === 'function') payload.fps3d = cinecodeSpaceSlow();
+      const data = await acceptanceCall(payload);
+      acceptancePref('draft-' + step.id, null);
+      acceptanceRender(data.finished || null);
+      if (data.finished && typeof refreshToday === 'function') refreshToday(true);
+    } catch (err) {
+      notify(err.message, true);
+    } finally {
+      acceptanceUi.busy = false;
+    }
+  };
+  const actions = element('div', '', 'acceptance-actions');
+  const yes = button('Evet', send('yes'));
+  yes.className = 'acceptance-yes';
+  const no = button('Hayır', send('no'));
+  no.className = 'acceptance-no';
+  actions.append(yes, no, button('Atla', send('skip')), button('Sonra', send('later')),
+    button('Geri', async () => { await acceptanceCall({action: 'back'}); acceptanceRender(); }));
+  dock.replaceChildren(head, bar, body, actions);
+}
+
+async function acceptanceCopy(text, host) {
+  try { await navigator.clipboard.writeText(text); notify('Panoya kopyalandı.'); }
+  catch { host.append(element('pre', text, 'acceptance-copy')); }
+}
+
+async function acceptanceRenderEnd(dock, session) {
+  dock.hidden = false;
+  dock.classList.remove('acceptance-collapsed');
+  const head = element('div', '', 'acceptance-head');
+  head.append(element('strong', 'Kabul tamamlandı'));
+  head.append(button('Kapat', acceptanceHide));
+  const body = element('div', '', 'acceptance-body');
+  dock.replaceChildren(head, body);
+  await acceptanceResults(body, session);
+}
+
+// Rapor + hata taslakları (bitiş ekranında ve Yönetim bölümünde aynı).
+async function acceptanceResults(host, session) {
+  const [{markdown, progress}, {items, note}] = await Promise.all([
+    api('/api/kabul', {action: 'report', session}),
+    api('/api/kabul', {action: 'drafts', session})
+  ]);
+  const c = progress.counts;
+  host.append(element('p', c.yes + ' evet · ' + c.no + ' hayır · ' + c.skip + ' atlandı · ' + c.later + ' sonraya · '
+    + progress.total + ' adım', 'acceptance-meta'));
+  host.append(studioButton('Raporu kopyala', () => acceptanceCopy(markdown, host)));
+  if (!items.length) {
+    host.append(element('p', 'Hata taslağı yok: “Hayır” denen adım olmadı.', 'sub'));
+    return;
+  }
+  host.append(element('p', note, 'sub'));
+  const list = element('ul', '', 'acceptance-drafts');
+  for (const item of items) {
+    const row = element('li', '', 'studio-record');
+    row.append(element('strong', item.title),
+      element('span', ({approved: ' · onaylandı', dismissed: ' · kapatıldı'})[item.state] || '', 'sub'));
+    const preview = element('details');
+    preview.append(element('summary', 'Taslağı oku'), element('pre', item.body));
+    const actions = element('div', '', 'studio-actions');
+    if (item.state !== 'approved') {
+      actions.append(studioButton('Onayla ve kopyala', async () => {
+        const done = await api('/api/kabul', {action: 'draft_approve', step: item.step, session});
+        await acceptanceCopy('# ' + done.title + '\n\n' + done.body, row);
+        row.querySelector('span').textContent = ' · onaylandı';
+      }));
+    } else {
+      actions.append(studioButton('Yeniden kopyala', () => acceptanceCopy('# ' + item.title + '\n\n' + item.body, row)));
+    }
+    if (item.state !== 'dismissed') {
+      actions.append(studioButton('Kapat', async () => {
+        await api('/api/kabul', {action: 'draft_dismiss', step: item.step, session});
+        row.querySelector('span').textContent = ' · kapatıldı';
+      }));
+    }
+    row.append(preview, actions);
+    list.append(row);
+  }
+  host.append(list);
+}
+
+async function acceptanceBegin() {
+  acceptancePref('collapsed', null);
+  await acceptanceCall({action: 'start'});
+  acceptanceRender();
+  if (typeof refreshToday === 'function') refreshToday(true);
+}
+
+// ------------------------------------------------------------------ Bugün kartı
+
+function acceptanceTodayCard(item, refresh) {
+  const card = element('article', '', 'acceptance-card');  // .flow-card değil: Flow kartı sayımlarına girmez
+  card.append(element('span', 'Atölye → sen', 'flow-card-from'));
+  const resume = item.state !== 'new';
+  card.append(element('strong', 'Kabul sihirbazı · ' + item.version + (resume ? ' · ' + item.done + '/' + item.total + ' adım' : ''), 'flow-card-head'));
+  card.append(element('p', resume
+    ? 'Kaldığın adımdan sürer.' + (item.no ? ' ' + item.no + ' adımda sorun not edildi.' : '') + (item.later ? ' ' + item.later + ' adım sonraya bırakıldı.' : '')
+    : 'Yeni sürümü ' + item.total + ' adımda birlikte deneyelim: ben söylerim, sen “gördün mü?”ye cevap verirsin. Sürüm, cihaz ve zaman kendiliğinden eklenir.', 'flow-card-note'));
+  const row = element('div', '', 'flow-card-actions');
+  row.append(studioButton(resume ? 'Sürdür' : 'Başla', async () => { await acceptanceBegin(); refresh(); }));
+  if (!resume) row.append(studioButton('Şimdilik değil', async () => { await api('/api/kabul', {action: 'dismiss'}); refresh(); }));
+  card.append(row);
+  return card;
+}
+
+// ------------------------------------------------------------------ Yönetim bölümü
+
+function renderAcceptanceSection() {
+  const wrap = companyDetails('Kabul sihirbazı');
+  const host = element('div', '', 'studio-list');
+  wrap.append(host);
+  const load = async () => {
+    const data = await acceptanceLoad();
+    if (!wrap.isConnected) return;
+    const s = data.session;
+    wrap.querySelector('summary').textContent = 'Kabul sihirbazı' + (s ? ' · ' + data.progress.done + '/' + data.total : '');
+    host.replaceChildren(element('p', 'K1–K17 + S1–S27 kabul listesi, ' + data.total + ' adım. Atölye her cevaba sürüm, cihaz ve zamanı kendisi ekler; '
+      + 'adım sırasında yakalanan hatalar o adıma bağlanır. Yarım kalırsa kaldığı yerden sürer.', 'sub'));
+    const actions = element('div', '', 'studio-actions');
+    actions.append(studioButton(s ? 'Sürdür' : 'Başla', acceptanceBegin));
+    if (s) actions.append(studioButton('Baştan başla', async () => {
+      if (!window.confirm('Yarım oturum kapatılıp (silinmez) yeni bir oturum açılsın mı?')) return;
+      await acceptanceCall({action: 'restart'});
+      acceptanceRender();
+      await load();
+    }));
+    host.append(actions);
+    if (s) {
+      const list = element('ol', '', 'acceptance-steps');
+      for (const step of data.steps) {
+        const mark = {yes: '✓', no: '✗', skip: '–', later: '⏳'}[step.answer] || '·';
+        const item = element('li');
+        item.append(button(mark + ' ' + step.group + ' · ' + step.do, async () => {
+          await acceptanceCall({action: 'goto', step: step.id});
+          acceptancePref('collapsed', null);
+          acceptanceRender();
+        }));
+        list.append(item);
+      }
+      const all = element('details');
+      all.append(element('summary', 'Bütün adımlar (dokununca o adıma gider)'), list);
+      host.append(all);
+    }
+    const target = s ? s.id : (data.last_done && data.last_done.id);
+    if (target) {
+      const results = element('div');
+      host.append(results);
+      await acceptanceResults(results, target);
+    }
+  };
+  wrap.addEventListener('toggle', () => { if (wrap.open) load().catch(err => host.replaceChildren(element('p', err.message, 'studio-error'))); });
+  return wrap;
+}
+
+// ------------------------------------------------------------------ açılış: yarım oturum varsa panel geri gelir
+
+setInterval(() => {
+  if (acceptanceUi.checked || isPhone || !token || !document.body.classList.contains('desk-ready')) return;
+  acceptanceUi.checked = true;
+  acceptanceLoad().then(() => acceptanceRender()).catch(() => { acceptanceUi.checked = false; });
+}, 1500);

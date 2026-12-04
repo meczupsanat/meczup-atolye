@@ -45,6 +45,7 @@ import workspace_tools as studio
 import marketing
 import scope_brake
 import error_log
+import acceptance_wizard
 import nightly_backup
 import meczup_intent
 import meczup_routing
@@ -199,12 +200,12 @@ STUDIO_GET.add('/api/muzik-istek')
 STUDIO_GET.add('/api/firsat-kampanya')
 STUDIO_POST.add('/api/meczup-talimat-derle')
 STUDIO_GET.add('/api/ajan-uzmanlasma')
-STUDIO_GET.update(('/api/sonraki-tur','/api/hata-kaydi'))
+STUDIO_GET.update(('/api/sonraki-tur','/api/hata-kaydi','/api/kabul'))
 STUDIO_GET.add('/api/gece-yedegi')
 STUDIO_POST.add('/api/gece-yedegi')
 STUDIO_GET.add('/api/mp4-istasyonu')
 STUDIO_POST.add('/api/mp4-istasyonu')
-STUDIO_POST.update(('/api/sonraki-tur','/api/hata-kaydi-karar'))
+STUDIO_POST.update(('/api/sonraki-tur','/api/hata-kaydi-karar','/api/kabul'))
 STUDIO_GET.add('/api/ajan-becerileri')
 STUDIO_GET.update(('/api/rehber-durum','/api/esin-atlasi','/api/gelisim-kayitlari','/api/meczup-sohbet','/api/meczup-sohbet-durum','/api/meczup-sohbet-planlar','/api/meczup-planlar','/api/meczup-plan-rapor'))
 STUDIO_POST.add('/api/ajan-beceri-karar')
@@ -298,6 +299,7 @@ ASSETS = {
     '/flow.js': ('flow.js', 'text/javascript; charset=utf-8'),
     '/suno.js': ('suno.js', 'text/javascript; charset=utf-8'),
     '/finans.js': ('finans.js', 'text/javascript; charset=utf-8'),
+    '/kabul.js': ('kabul.js', 'text/javascript; charset=utf-8'),
     '/uc-mekan.js': ('uc-mekan.js', 'text/javascript; charset=utf-8'),  # S15: 3B mekân (ES modül)
     '/three.module.js': ('three.module.js', 'text/javascript; charset=utf-8'),  # three.js r187, gömülü (MIT)
     '/three.core.js': ('three.core.js', 'text/javascript; charset=utf-8'),
@@ -448,6 +450,8 @@ def initialize():
         development_register.initialize(db)
         scope_brake.initialize(db)
         error_log.initialize(db)
+        error_log.import_android_crashes(db, DB.parent)  # S16/S20: yerel (Java) çökmeleri
+        acceptance_wizard.initialize(db)
         nightly_backup.initialize(db)
         meczup_intent.initialize(db)
         meczup_final_read.initialize(db)
@@ -1105,6 +1109,13 @@ def gemini_key_for(model, work=''):
     if API_KEY_PAID and (_paid_only_model(model) or not API_KEY):
         return API_KEY_PAID
     return API_KEY
+
+
+def acceptance_context():
+    """S16 kanıtı için yalnız durum: anahtarların kendisi değil, yuvaların dolu olup olmadığı."""
+    with GEMINI_CATALOG_LOCK:
+        catalog = GEMINI_CATALOG
+    return {'keys': {'free': bool(API_KEY), 'paid': bool(API_KEY_PAID), 'catalog': catalog is not None}}
 
 
 def free_agent_model():
@@ -2108,6 +2119,8 @@ class Handler(BaseHTTPRequestHandler):
                 return scope_brake.listing(db, studio.field(query, 'state', 16, False))
             if path == '/api/hata-kaydi':
                 return error_log.listing(db, query.get('all') == '1')
+            if path == '/api/kabul':
+                return acceptance_wizard.status(db, acceptance_context())
             if path == '/api/gece-yedegi':
                 return nightly_backup.status(db, DB.parent)
             if path == '/api/mp4-istasyonu':
@@ -2647,6 +2660,11 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/api/hata-kaydi-karar':
             with database() as db:
                 return error_log.decide(db,data)
+        if path=='/api/kabul':
+            # S16: kabul sihirbazı (sürüm, cihaz, zaman ve Atölye'nin kanıtı kendiliğinden eklenir)
+            with database() as db:
+                return acceptance_wizard.handle(db,data,acceptance_context(),
+                                                phone=bool(getattr(self,'phone_session',False)))
         if path=='/api/gece-yedegi':
             return gece_yedegi_islem(data)
         if path=='/api/mp4-istasyonu':

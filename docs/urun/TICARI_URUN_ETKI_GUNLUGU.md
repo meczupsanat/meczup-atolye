@@ -310,3 +310,9 @@ Mevcut kişisel oda/iş/teslim çalıştırıcısına kaynak ve sözlük kimlikl
 - **Ticari ürün için olası değer (hipotez):** "Kendi kendine güven kazanan otomasyon" ve şeffaf karne, çok kullanıcılı üründe onboarding'in yerine geçebilecek ölçülebilir bir güven modeli olabilir.
 - **Başka kullanıcıya genelleştirme farkı:** S2 sezgileri Türkçe ve bu kanalın içerik türlerine göre; dil, sektör ve hukuk bölgesine göre ayrı kural setleri gerekir.
 - **Ticari kod durumu:** YAPILMADI (`K15`, `ADR-017`).
+
+### 2026-12-04 — Son hal S16: uygulama içi kabul sihirbazı
+- **Kişisel Atölye’de gerçek değişiklik:** Kurulumdan sonra Atölye sahibi 107 adımlık kabul listesinde engellemeyen bir panelle yürütüyor (Yap / Gördün mü? · Evet / Hayır / Not); sürüm, cihaz, zaman ve Atölye’nin kendi kanıtı kendiliğinden ekleniyor, adım sırasındaki hatalar o adıma bağlanıyor, yarım oturum kaldığı yerden sürüyor; sonunda rapor ve onaylı GitHub hata taslakları. Android yerel çökmeleri de hata kaydına giriyor.
+- **Ticari ürün için olası değer (hipotez):** Sürüm başına "kullanıcı kabul oturumu" ve otomatik kanıtlı hata taslağı, destek yükünü azaltan bir ürün özelliği olabilir.
+- **Başka kullanıcıya genelleştirme farkı:** Adım listesi bu kanalın eserlerine (Eşik, İz ve Gölge) ve cihaz düzenine (MatePad + telefon + istasyon) göre yazıldı; genel üründe adımlar kullanıcının kurulumundan üretilmeli.
+- **Ticari kod durumu:** YAPILMADI (`K15`, `ADR-017`).

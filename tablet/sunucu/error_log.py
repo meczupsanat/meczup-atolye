@@ -19,7 +19,9 @@ import build_info
 import workspace_tools as studio
 
 MAX_ROWS = 300
-ORIGINS = {'server': 'Sunucu', 'web': 'Ekran', 'phone': 'Telefon', 'worker': 'Arka plan işi'}
+ORIGINS = {'server': 'Sunucu', 'web': 'Ekran', 'phone': 'Telefon', 'worker': 'Arka plan işi',
+           'android': 'Android (yerel)'}
+CRASH_FILE = 'android-crash.txt'  # TabletActivity/WorkshopService CrashLog yazar; açılışta bir kez okunur
 STATE_LABELS = {'new': 'Yeni', 'drafted': 'Taslak hazır', 'ignored': 'Yoksayıldı'}
 
 _REDACTIONS = (
@@ -118,6 +120,31 @@ def record_exception(db, exc, *, origin='server', screen='', location=''):
     stack = '\n'.join(f'{f.filename.rsplit("/", 1)[-1]}:{f.lineno} {f.name}' for f in frames[-12:])
     return record(db, origin=origin, message=f'{type(exc).__name__}: {exc}', stack=stack,
                   screen=screen, location=location)
+
+
+def import_android_crashes(db, data_dir):
+    """S16/S20: Android yerel (Java) çökmeleri. ``CrashLog`` her çökmeyi dosyaya bir blok olarak yazar
+    (``---`` ile ayrılır: ilk satır zaman, ikinci satır iş parçacığı, üçüncü satır istisna, kalanı yığın);
+    Atölye açılışta blokları hata kaydına alır ve dosyayı siler. Bozuk dosya sessizce silinir."""
+    try:
+        from pathlib import Path
+        path = Path(data_dir) / CRASH_FILE
+        if not path.is_file():
+            return 0
+        text = path.read_text(encoding='utf-8', errors='replace')[:64000]
+        count = 0
+        for block in text.split('\n---\n'):
+            lines = [ln for ln in block.strip().splitlines() if ln.strip()]
+            if len(lines) < 3:
+                continue
+            when, thread, message = lines[0], lines[1], lines[2]
+            if record(db, origin='android', message=message, stack='\n'.join(lines[3:]),
+                      screen='Android · ' + thread[:60], location=when[:40]):
+                count += 1
+        path.unlink()
+        return count
+    except Exception:
+        return 0
 
 
 def record_client(db, data, *, phone=False):

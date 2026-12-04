@@ -131,6 +131,7 @@ public final class TabletActivity extends ComponentActivity {
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
+        CrashLog.install(new java.io.File(getFilesDir(), "Meczup"));  // S16/S20: yerel çökmeler hata kaydına
         float dp = getResources().getDisplayMetrics().density;
         int pad = Math.round(20 * dp);
         LinearLayout root = new LinearLayout(this);

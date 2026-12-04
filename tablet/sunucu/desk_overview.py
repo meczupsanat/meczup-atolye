@@ -230,9 +230,14 @@ def daily_brief(db, now=None):
         finance = finance_desk.brief(db)
     except Exception:
         finance = None
+    try:
+        import acceptance_wizard  # S16: yeni sürümde "Başla", yarım oturumda "Sürdür" kartı
+        acceptance = acceptance_wizard.brief(db)
+    except Exception:
+        acceptance = None
     if not lines:
         lines.append('Bugün sakin: yürüyen iş, bekleyen onay ya da yaklaşan yayın yok.')
-    return {'greeting': _greeting(now), 'lines': lines[:6], 'model_notices': notices[:3], 'flow': flow, 'suno': suno, 'music': music,
+    return {'acceptance': acceptance, 'greeting': _greeting(now), 'lines': lines[:6], 'model_notices': notices[:3], 'flow': flow, 'suno': suno, 'music': music,
             'finance': finance,
             'hint': 'Meczup’a bir iş yazdığında burada yürüyen işler ve onayların görünür.'}
 
