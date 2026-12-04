@@ -123,6 +123,7 @@ import media_adapters
 import orchestra_ops
 import orchestra_lifecycle
 import cinecode_studio
+import flow_requests
 import youtube_extras
 import growth_studio
 import secret_store
@@ -232,7 +233,8 @@ STUDIO_GET.update(('/api/orkestra','/api/devir-ozeti','/api/trend-radar','/api/c
 STUDIO_POST.update(('/api/orkestra-islem','/api/trend-radar-islem','/api/ogrenme-gelisim','/api/cinecode-islem','/api/youtube-ek-islem','/api/seri-buyume-islem'))
 STUDIO_POST.update(('/api/dokum-onizle','/api/dokum-calistir','/api/dokum-kurtar','/api/saglayici-kontrol'))
 STUDIO_GET.update(('/api/hiyerarsi','/api/atolye-klasorler'))
-STUDIO_POST.update(('/api/hiyerarsi-islem','/api/cinecode-webm','/api/model-bildirim'))
+STUDIO_POST.update(('/api/hiyerarsi-islem','/api/cinecode-webm','/api/model-bildirim','/api/flow-istek'))
+STUDIO_GET.add('/api/flow-istek')
 STUDIO_GET.update(('/api/guven','/api/oda-karnesi','/api/hafiza-katmanlari','/api/sosyal-hesaplar','/api/otonomi-kurallari','/api/karakter-akisi','/api/yorum-otomasyon','/api/dublaj','/api/telefon-uzak'))
 STUDIO_POST.update(('/api/guven','/api/hafiza-katmanlari','/api/sosyal-hesaplar','/api/otonomi-kurallari','/api/karakter-akisi','/api/yorum-otomasyon','/api/dublaj','/api/telefon-uzak'))
 PHONE_TEAM_READ = {'/api/telefon-teslimler','/api/telefon-teslim','/api/telefon-teslim-dosya'}
@@ -267,6 +269,7 @@ ASSETS = {
     '/chat-workspace.js': ('chat-workspace.js', 'text/javascript; charset=utf-8'),
     '/personal-studio.js': ('personal-studio.js', 'text/javascript; charset=utf-8'),
     '/cinecode-player.js': ('cinecode-player.js', 'text/javascript; charset=utf-8'),
+    '/flow.js': ('flow.js', 'text/javascript; charset=utf-8'),
     '/episode-studio.js': ('episode-studio.js', 'text/javascript; charset=utf-8'),
     '/automation-studio.js': ('automation-studio.js', 'text/javascript; charset=utf-8'),
     '/hafiza.js': ('hafiza.js', 'text/javascript; charset=utf-8'),
@@ -428,6 +431,7 @@ def initialize():
         orchestra_ops.initialize(db)
         orchestra_lifecycle.initialize(db)
         cinecode_studio.initialize(db)
+        flow_requests.initialize(db)
         youtube_extras.initialize(db)
         growth_studio.initialize(db)
         atelier_hierarchy.initialize(db)
@@ -1093,6 +1097,45 @@ def hydrogen_paid_ok():
     return a is not None and b is not None and a >= b
 
 
+def flow_placement(work, asset, name, request_id=''):
+    """S26: karttan yüklenen klip o sahneye; başka yoldan gelen video tek eşleşmede kendiliğinden yerleşir.
+    Yerleşme hatası yüklemeyi bozmaz (dosya eserde kalır, kart açık kalır)."""
+    try:
+        with database() as db:
+            db.execute('BEGIN IMMEDIATE')
+            if request_id:
+                result = flow_requests.attach(db, asset_root(), request_id, asset)
+            else:
+                result = flow_requests.on_new_video(db, asset_root(), work, asset, name)
+    except (ValueError, OSError, sqlite3.Error) as exc:
+        return {'flow_notice': str(exc)} if request_id else {}
+    return {'flow_notice': result['notice'], 'flow_placed': bool(result.get('placed'))} if result else {}
+
+
+FLOW_POLISH = threading.Lock()
+
+
+def flow_prompt_model(prompt, work=''):
+    """Flow istemi cilası: ücretsiz katman (Meczup sohbet modeli, Hydrogen); kota doluysa ask_gemini'nin
+    olağan yolu. Bağlantı yoksa çağrılmaz."""
+    return ask_gemini(meczup_chat_model(), prompt, work=work, purpose='Flow istemi')
+
+
+def kick_flow_polish():
+    """Plandan açılan Flow isteklerinin istemini arka planda İngilizceye çevirir (veritabanı işlemi dışında)."""
+    if not API_KEY or not FLOW_POLISH.acquire(blocking=False):
+        return
+
+    def run():
+        try:
+            flow_requests.polish(database, flow_prompt_model)
+        except Exception:
+            pass
+        finally:
+            FLOW_POLISH.release()
+    threading.Thread(target=run, daemon=True, name='flow-istem').start()
+
+
 def ask_gemini(model, prompt, work='', subject='', purpose='Gemini', *, required_cap=None,media_parts=None,maximum_approved=None):
     """Gemini çağrısı. S27: model "yok" (HTTP 404) dönerse aynı rolün sıradaki modeline kendiliğinden
     geçilir (en çok 3 kez), amaç satırına ve Bugün bildirimine tek satır düşer."""
@@ -1687,7 +1730,12 @@ class Handler(BaseHTTPRequestHandler):
                         'station_lines':{b['id']:mp4_station.board_line(db,b) for b in boards},
                         'ffmpeg_available':cinecode_studio.ffmpeg_available(),
                         'camera_moves':cinecode_studio.CAMERA_MOVES,'loudness_profiles':cinecode_studio.LOUDNESS_PROFILES,
-                        'jury_questions':[{'id':k,'question':v} for k,v in cinecode_studio.JURY_QUESTIONS]}
+                        'jury_questions':[{'id':k,'question':v} for k,v in cinecode_studio.JURY_QUESTIONS],
+                        'flow_requests':flow_requests.listing(db,work),
+                        'flow_unmatched':flow_requests.unmatched(db,work)}
+            if path=='/api/flow-istek':
+                work=studio.field(query,'work',32,False)
+                return {'requests':flow_requests.listing(db,work or None),'unmatched':flow_requests.unmatched(db,work or None)}
             if path=='/api/youtube-ek':
                 return youtube_extras.status(db,studio.field(query,'work',32))
             if path=='/api/seri-buyume':
@@ -1957,7 +2005,7 @@ class Handler(BaseHTTPRequestHandler):
         except (OSError, sqlite3.Error, ValueError):
             target.unlink(missing_ok=True)
             raise
-        return {'id': asset}
+        return {'id': asset, **flow_placement(work, asset, name, query.get('flow_request') or '')}
 
     def run_model_review(self, path, data):
         if not API_KEY:
@@ -2611,8 +2659,10 @@ class Handler(BaseHTTPRequestHandler):
                     return cinecode_studio.beat_grid((asset_root()/rec['id']).read_bytes(),
                         lyrics=data.get('lyrics') or (),start_ms=data.get('start_ms',0),
                         end_ms=data.get('end_ms'),beats_per_bar=data.get('beats_per_bar',4))
-                if action=='create':return cinecode_studio.create_storyboard(db,asset_root(),data)
-                if action=='update_scenes':return cinecode_studio.update_scenes(db,asset_root(),data)
+                if action=='create':
+                    result=cinecode_studio.create_storyboard(db,asset_root(),data);kick_flow_polish();return result
+                if action=='update_scenes':
+                    result=cinecode_studio.update_scenes(db,asset_root(),data);kick_flow_polish();return result
                 if action=='approve_style_frames':return cinecode_studio.approve_style_frames(db,data)
                 if action=='player_spec':
                     return cinecode_studio.storyboard_player_spec(
@@ -2847,6 +2897,20 @@ class Handler(BaseHTTPRequestHandler):
                 except (RuntimeError, ValueError) as exc:
                     return {'enabled': True, 'remembered': GEMINI_REMEMBERED, 'catalog_error': str(exc)}
             return {'enabled': bool(key), 'remembered': GEMINI_REMEMBERED}
+        if path == '/api/flow-istek':
+            action = studio.field(data, 'action', 24)
+            with database() as db:
+                db.execute('BEGIN IMMEDIATE')
+                if action == 'undo':
+                    return flow_requests.detach(db, asset_root(), studio.field(data, 'id', 32))
+                if action == 'cancel':
+                    return flow_requests.cancel(db, studio.field(data, 'id', 32))
+                if action in ('attach', 'force'):
+                    return flow_requests.attach(db, asset_root(), studio.field(data, 'id', 32),
+                                                studio.field(data, 'asset', 32), force=action == 'force')
+                if action == 'dismiss':
+                    return flow_requests.dismiss_unmatched(db, studio.field(data, 'asset', 32))
+            raise ValueError('Geçerli bir Flow isteği işlemi seç.')
         if path == '/api/model-bildirim':
             identity = studio.field(data, 'id', 32)
             with database() as db:

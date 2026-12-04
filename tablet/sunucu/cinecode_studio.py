@@ -229,6 +229,35 @@ def beat_grid(raw_wav, *, lyrics=(), start_ms=0, end_ms=None, beats_per_bar=4):
 MAX_VIDEO_BYTES = 128 * 1024 * 1024
 
 
+FLOW_KINDS = ('flow_clip', 'flow_pending')
+LAYER_KINDS = ('voice', 'sfx')
+
+
+def _validate_layers(raw):
+    """S26-b: sahneye zaman koduyla eklenen ses katmanları (insan sesi TTS / efekt)."""
+    if raw in (None, ''):
+        return []
+    if not isinstance(raw, list) or len(raw) > 12:
+        raise ValueError('Sahne ses katmanları en çok 12 olabilir.')
+    out = []
+    for layer in raw:
+        if not isinstance(layer, dict):
+            raise ValueError('Ses katmanı nesne olmalı.')
+        asset = layer.get('asset')
+        if not isinstance(asset, str) or not re.fullmatch('[a-f0-9]{32}', asset):
+            raise ValueError('Ses katmanı dosyası geçersiz.')
+        kind = layer.get('kind') if layer.get('kind') in LAYER_KINDS else 'sfx'
+        offset = layer.get('offset_ms', 0)
+        gain = layer.get('gain', 0.6)
+        if type(offset) is not int or not 0 <= offset <= 60000:
+            raise ValueError('Ses katmanı başlangıcı sahne içinde olmalı.')
+        if type(gain) not in (int, float) or not 0 <= gain <= 1.5:
+            raise ValueError('Ses katmanı düzeyi 0–1,5 olmalı.')
+        out.append({'asset': asset, 'kind': kind, 'offset_ms': offset, 'gain': round(float(gain), 3),
+                    'label': str(layer.get('label') or '')[:120], 'replaces': str(layer.get('replaces') or '')[:200]})
+    return out
+
+
 def _validate_scenes(db, root, work, scenes):
     if not isinstance(scenes, list) or not 1 <= len(scenes) <= 40:
         raise ValueError('Storyboard için 1 ile 40 arasında sahne tanımla.')
@@ -238,11 +267,13 @@ def _validate_scenes(db, root, work, scenes):
         if not isinstance(raw, dict):
             raise ValueError('Her sahne nesne olmalı.')
         source_kind = studio.field(raw, 'source_kind', 24, False) or 'painted_frame'
-        if source_kind not in ('painted_frame', 'flow_clip', 'generated_image'):
-            raise ValueError('Sahne kaynağı painted_frame, flow_clip veya generated_image olmalı.')
-        asset_id = studio.field(raw, 'asset', 32)
-        limit = MAX_VIDEO_BYTES if source_kind == 'flow_clip' else MAX_IMAGE_BYTES
-        rec = project_center.asset(db, root, work, asset_id, limit)
+        if source_kind not in ('painted_frame', 'flow_clip', 'generated_image', 'flow_pending'):
+            raise ValueError('Sahne kaynağı painted_frame, flow_clip, flow_pending veya generated_image olmalı.')
+        rec = None
+        if source_kind != 'flow_pending':
+            asset_id = studio.field(raw, 'asset', 32)
+            limit = MAX_VIDEO_BYTES if source_kind == 'flow_clip' else MAX_IMAGE_BYTES
+            rec = project_center.asset(db, root, work, asset_id, limit)
         duration_ms = raw.get('duration_ms', 4000)
         if type(duration_ms) is not int or not 1000 <= duration_ms <= 60000:
             raise ValueError('Sahne süresi 1000 ile 60000 ms arasında olmalı.')
@@ -252,14 +283,14 @@ def _validate_scenes(db, root, work, scenes):
         transition = studio.field(raw, 'transition', 24, False) or 'crossfade'
         if transition not in TRANSITIONS:
             raise ValueError('Geçiş türü crossfade, cut veya fade_black olmalı.')
-        atmosphere = studio.field(raw, 'atmosphere', 24, False) or 'amber_lamp'
+        atmosphere = studio.field(raw, 'atmosphere', 24, False) or ('none' if source_kind in FLOW_KINDS else 'amber_lamp')
         if atmosphere not in ATMOSPHERES:
             raise ValueError('Atmosfer katmanı geçersiz.')
-        clean.append({
+        item = {
             'index': idx,
-            'asset': rec['id'],
-            'asset_name': rec['name'],
-            'asset_sha256': rec['sha256'],
+            'asset': rec['id'] if rec else '',
+            'asset_name': rec['name'] if rec else 'Flow’da üretilecek',
+            'asset_sha256': rec['sha256'] if rec else '',
             'source_kind': source_kind,
             'start_ms': cursor_ms,
             'end_ms': cursor_ms + duration_ms,
@@ -270,16 +301,91 @@ def _validate_scenes(db, root, work, scenes):
             'lyric': studio.field(raw, 'lyric', 240, False),
             'action': studio.field(raw, 'action', 300, False),
             'show_caption': bool(raw.get('show_caption', False)),
-        })
+        }
+        flow_request = raw.get('flow_request') or ''
+        if flow_request:
+            if not isinstance(flow_request, str) or not re.fullmatch('[a-f0-9]{32}', flow_request):
+                raise ValueError('Flow isteği kimliği geçersiz.')
+            item['flow_request'] = flow_request
+        if source_kind == 'flow_pending':
+            description = studio.field(raw, 'description', 500, False) or item['action'] or item['lyric']
+            if not description:
+                raise ValueError(f'{idx + 1}. sahne Flow’da üretilecek: sahnenin tarifini yaz.')
+            item['description'] = description
+            item['audio'] = bool(raw.get('audio'))
+            item['audio_note'] = studio.field(raw, 'audio_note', 200, False)
+        if source_kind == 'flow_clip':
+            item['clip_audio'] = raw.get('clip_audio') if raw.get('clip_audio') in ('mix', 'mute') else 'mute'
+            clip_ms = raw.get('clip_ms')
+            if type(clip_ms) is int and 0 < clip_ms <= 600000:
+                item['clip_ms'] = clip_ms
+            layers = _validate_layers(raw.get('layers'))
+            for layer in layers:
+                project_center.asset(db, root, work, layer['asset'], MAX_WAV_BYTES)
+            if layers:
+                item['layers'] = layers
+        clean.append(item)
         cursor_ms += duration_ms
     return clean
+
+
+def _sync_flow(db, board_id, work):
+    """S26: dosyasız Flow yuvaları için istek açar, plandan çıkan yuvanın isteğini kapatır."""
+    import flow_requests
+    board = get_storyboard(db, work, board_id)
+    scenes = flow_requests.sync_board(db, board)
+    if scenes is not None:
+        db.execute('UPDATE cinecode_storyboards SET scenes=? WHERE id=?',
+                   (json.dumps(scenes, ensure_ascii=False), board_id))
+
+
+def replace_scenes(db, root, board, scenes, *, touched=()):
+    """Atölye'nin kendi düzenlemesi (Flow klibi yerleşti/çıktı, ses katmanı): sahneler yeniden doğrulanır,
+    önizleme ve çıktı sıfırlanır; tarz onayı yalnız onaylı kareye dokunulduysa ya da sahne sayısı değiştiyse düşer."""
+    clean = _validate_scenes(db, root, board['work'], scenes)
+    approved = board['approved_frame_indices']
+    keep = (board['style_frames_approved'] and len(clean) == len(board['scenes'])
+            and not any(i in approved for i in touched))
+    db.execute(
+        "UPDATE cinecode_storyboards SET scenes=?,style_frames_approved=?,approved_frame_indices=?,style_note=?,"
+        "preview_html_asset='',rendered_mp4_asset='',rendered_webm_asset='',version=version+1,updated=? "
+        "WHERE id=? AND work=?",
+        (json.dumps(clean, ensure_ascii=False), int(keep), json.dumps(approved if keep else []),
+         board['style_note'] if keep else '', studio.stamp(), board['id'], board['work']))
+    _sync_flow(db, board['id'], board['work'])
+    return get_storyboard(db, board['work'], board['id'])
+
+
+FLOW_FIELDS = ('flow_request', 'clip_audio', 'clip_ms', 'layers', 'description', 'audio', 'audio_note')
+
+
+def _carry_flow_fields(board, scenes):
+    """Elle düzenlemede arayüzün göndermediği Flow alanları (istek bağı, klip sesi, katmanlar) korunur:
+    aynı Flow isteğine ya da aynı klip dosyasına bağlı eski sahneden taşınır."""
+    if not isinstance(scenes, list):
+        return scenes
+    by_request = {s['flow_request']: s for s in board['scenes'] if s.get('flow_request')}
+    by_asset = {s['asset']: s for s in board['scenes'] if s.get('asset') and s.get('source_kind') == 'flow_clip'}
+    out = []
+    for raw in scenes:
+        if not isinstance(raw, dict):
+            out.append(raw)
+            continue
+        old = by_request.get(raw.get('flow_request')) or by_asset.get(raw.get('asset'))
+        merged = dict(raw)
+        if old and raw.get('source_kind') == old.get('source_kind'):
+            for key in FLOW_FIELDS:
+                if key not in merged and key in old:
+                    merged[key] = old[key]
+        out.append(merged)
+    return out
 
 
 def update_scenes(db, root, data):
     """Edit scenes (camera, atmosphere, lyric, or Flow clip swap) and safely reset style-frame lock."""
     work = studio.field(data, 'work', 32)
     board = get_storyboard(db, work, studio.field(data, 'storyboard', 32))
-    scenes = _validate_scenes(db, root, work, data.get('scenes'))
+    scenes = _validate_scenes(db, root, work, _carry_flow_fields(board, data.get('scenes')))
     if board['beat_grid'] and data.get('snap_to_bars') is True and board['beat_grid'].get('bars'):
         bar_ms = max(1000, board['beat_grid']['bar_ms'])
         cursor = 0
@@ -295,6 +401,7 @@ def update_scenes(db, root, data):
             preview_html_asset='',rendered_mp4_asset='',rendered_webm_asset='',version=version+1,updated=?
         WHERE id=? AND work=?''',
         (json.dumps(scenes, ensure_ascii=False), studio.stamp(), board['id'], work))
+    _sync_flow(db, board['id'], work)
     return get_storyboard(db, work, board['id'])
 
 
@@ -345,6 +452,7 @@ def create_storyboard(db, root, data):
                (identity, work, title, aspect, fps, audio_id, audio_sha, loudness,
                 json.dumps(grid, ensure_ascii=False), json.dumps(scenes, ensure_ascii=False),
                 0, '[]', '', '', '', 1, now, now, ''))
+    _sync_flow(db, identity, work)
     return get_storyboard(db, work, identity)
 
 
@@ -415,18 +523,26 @@ def storyboard_player_spec(db, root, work, storyboard_id):
             grid = beat_grid((root / audio_rec['id']).read_bytes())
         except Exception:
             grid = board['beat_grid'] or {}
+    import flow_requests
     scenes_spec = []
     for scene in board['scenes']:
-        limit = MAX_VIDEO_BYTES if scene.get('source_kind') == 'flow_clip' else MAX_IMAGE_BYTES
-        rec = project_center.asset(db, root, work, scene['asset'], limit)
-        if rec['sha256'] != scene['asset_sha256']:
-            raise ValueError('Sahne karesinin kaynak dosyası değişti; sahne planını yenile.')
+        if scene.get('source_kind') == 'flow_pending':
+            rec = {'id': '', 'name': f"Flow’da üretilecek · Sahne {scene['index'] + 1}"}
+        else:
+            limit = MAX_VIDEO_BYTES if scene.get('source_kind') == 'flow_clip' else MAX_IMAGE_BYTES
+            rec = project_center.asset(db, root, work, scene['asset'], limit)
+            if rec['sha256'] != scene['asset_sha256']:
+                raise ValueError('Sahne karesinin kaynak dosyası değişti; sahne planını yenile.')
         scenes_spec.append({
             'index': scene['index'],
             'asset': rec['id'],
             'asset_name': rec['name'],
             'mime': _mime_for_name(rec['name']),
             'source_kind': scene.get('source_kind', 'painted_frame'),
+            # S26: klip sesi şarkının altında (mix) ya da kısık; sahne ses katmanları
+            'clip_audio': scene.get('clip_audio', 'mute'),
+            'clip_gain': flow_requests.CLIP_UNDER_SONG if board['audio_asset'] else 1.0,
+            'layers': [{**layer, 'mime': 'audio/wav'} for layer in _active_layers(scene)],
             'start_ms': scene['start_ms'],
             'end_ms': scene['end_ms'],
             'duration_ms': scene['duration_ms'],
@@ -458,7 +574,13 @@ def storyboard_player_spec(db, root, work, storyboard_id):
         'rendered_webm_asset': board.get('rendered_webm_asset') or '',
         'rendered_mp4_asset': board.get('rendered_mp4_asset') or '',
         'preview_html_asset': board.get('preview_html_asset') or '',
+        'flow_pending': flow_requests.pending_count(board),
     }
+
+
+def _active_layers(scene):
+    """S26-b: geçerli ses katmanları (yalnız Flow klibi sahnesinde)."""
+    return list(scene.get('layers') or []) if scene.get('source_kind') == 'flow_clip' else []
 
 
 def build_film_html(db, root, work, storyboard_id, *, room='Kurgu', agent='Video Kurgucusu'):
@@ -468,8 +590,16 @@ def build_film_html(db, root, work, storyboard_id, *, room='Kurgu', agent='Video
     if not board['style_frames_approved']:
         raise ValueError('Önce en az 2 örnek sahne karesini onaylayın (tarz kilidi).')
     dims = {'16:9': (1280, 720), '9:16': (720, 1280), '1:1': (1080, 1080)}[board['aspect']]
+    import flow_requests
     embedded_scenes = []
     for scene in board['scenes']:
+        if scene.get('source_kind') == 'flow_pending':
+            embedded_scenes.append({
+                'start_ms': scene['start_ms'], 'end_ms': scene['end_ms'], 'duration_ms': scene['duration_ms'],
+                'camera': CAMERA_MOVES[scene['camera']], 'transition': scene['transition'], 'atmosphere': 'none',
+                'source_kind': 'flow_pending', 'asset_name': f"Flow’da üretilecek · Sahne {scene['index'] + 1}",
+                'lyric': scene['lyric'] if scene['show_caption'] else '', 'data_uri': '', 'layers': []})
+            continue
         limit = MAX_VIDEO_BYTES if scene.get('source_kind') == 'flow_clip' else MAX_IMAGE_BYTES
         rec = project_center.asset(db, root, work, scene['asset'], limit)
         if rec['sha256'] != scene['asset_sha256']:
@@ -484,12 +614,20 @@ def build_film_html(db, root, work, storyboard_id, *, room='Kurgu', agent='Video
         else:
             raw = raw_path.read_bytes()
             data_uri = f"data:{_mime_for_name(rec['name'])};base64,{base64.b64encode(raw).decode('ascii')}"
+        layers = []
+        for layer in _active_layers(scene):
+            lrec = project_center.asset(db, root, work, layer['asset'], MAX_WAV_BYTES)
+            if lrec['size'] <= 4 * 1024 * 1024:
+                layers.append({'offset_ms': layer['offset_ms'], 'gain': layer['gain'],
+                               'uri': 'data:audio/wav;base64,' + base64.b64encode((root / lrec['id']).read_bytes()).decode('ascii')})
         move = CAMERA_MOVES[scene['camera']]
         embedded_scenes.append({
             'start_ms': scene['start_ms'], 'end_ms': scene['end_ms'], 'duration_ms': scene['duration_ms'],
             'camera': move, 'transition': scene['transition'], 'atmosphere': scene['atmosphere'],
             'source_kind': scene.get('source_kind', 'painted_frame'), 'asset_name': rec['name'],
             'lyric': scene['lyric'] if scene['show_caption'] else '', 'data_uri': data_uri,
+            'clip_audio': scene.get('clip_audio', 'mute'),
+            'clip_gain': flow_requests.CLIP_UNDER_SONG if board['audio_asset'] else 1.0, 'layers': layers,
         })
     audio_uri = ''
     grid = board['beat_grid'] or {}
@@ -536,9 +674,23 @@ const FILM={payload_json};
 const canvas=document.getElementById('stage'),ctx=canvas.getContext('2d');
 const media=FILM.scenes.map(s=>{{
  if(!s.data_uri)return null;
- if(s.source_kind==='flow_clip'){{const v=document.createElement('video');v.src=s.data_uri;v.muted=true;v.playsInline=true;v.preload='auto';return v;}}
+ if(s.source_kind==='flow_clip'){{const v=document.createElement('video');v.src=s.data_uri;v.muted=true;v.loop=true;v.playsInline=true;v.preload='auto';v.volume=Math.min(1,s.clip_gain||1);return v;}}
  const img=new Image();img.src=s.data_uri;return img;
 }});
+const layerAudio=FILM.scenes.map(s=>(s.layers||[]).map(l=>{{const a=new Audio(l.uri);a.volume=Math.min(1,l.gain);return {{a,offset:l.offset_ms}};}}));
+let activeScene=-1;
+function coverDraw(m,w,h){{
+ const vw=m.videoWidth||m.naturalWidth||w,vh=m.videoHeight||m.naturalHeight||h;
+ const k=Math.max(w/vw,h/vh),sw=w/k,sh=h/k;
+ ctx.drawImage(m,(vw-sw)/2,(vh-sh)/2,sw,sh,0,0,w,h);
+}}
+function activate(i,ms){{
+ if(i===activeScene)return;activeScene=i;
+ media.forEach((m,k)=>{{if(m&&m.tagName==='VIDEO')m.muted=!(k===i&&FILM.scenes[k].clip_audio==='mix'&&playing);}});
+ layerAudio.forEach((list,k)=>list.forEach(x=>{{x.a.pause();if(k===i&&playing){{const at=(ms-FILM.scenes[k].start_ms-x.offset)/1000;
+  if(at<=0)setTimeout(()=>{{if(activeScene===k&&playing)x.a.play().catch(()=>{{}});}},-at*1000);
+  else{{try{{x.a.currentTime=at;}}catch(_e){{}}x.a.play().catch(()=>{{}});}}}}}}));
+}}
 const audio=FILM.audio_uri?new Audio(FILM.audio_uri):null;
 if(audio){{audio.preload='auto';}}
 let playing=false,elapsed=0,last=0;
@@ -551,16 +703,16 @@ function envAt(ms){{
 function drawScene(s,m,t,alpha,ms){{
  ctx.save();ctx.globalAlpha=alpha;
  const env=envAt(ms);
- if(s.source_kind==='flow_clip'){{
+ if(s.source_kind==='flow_clip'||s.source_kind==='flow_pending'){{
   if(m&&m.readyState>=2){{
    const targetSec=Math.max(0,((ms-s.start_ms)/1000)%Math.max(0.2,m.duration||((s.duration_ms||4000)/1000)));
    if(Math.abs((m.currentTime||0)-targetSec)>0.28){{try{{m.currentTime=targetSec;}}catch(_e){{}}}}
-   ctx.drawImage(m,0,0,canvas.width,canvas.height);
+   coverDraw(m,canvas.width,canvas.height);
   }}else{{
    ctx.fillStyle='#101829';ctx.fillRect(0,0,canvas.width,canvas.height);
    ctx.strokeStyle='#c9963b';ctx.lineWidth=3;ctx.strokeRect(24,24,canvas.width-48,canvas.height-48);
    ctx.fillStyle='#f3e7c9';ctx.font=Math.round(canvas.height*0.042)+'px Georgia,serif';ctx.textAlign='center';
-   ctx.fillText('Flow Klibi Yuvası: '+s.asset_name,canvas.width/2,canvas.height*0.5,canvas.width*0.84);
+   ctx.fillText((s.source_kind==='flow_pending'?'':'Flow Klibi Yuvası: ')+s.asset_name,canvas.width/2,canvas.height*0.5,canvas.width*0.84);
   }}
  }}else if(m&&m.complete&&m.naturalWidth){{
   const p=ease(Math.max(0,Math.min(1,t)));
@@ -606,6 +758,7 @@ function render(ms){{
  const idx=FILM.scenes.findIndex(s=>ms>=s.start_ms&&ms<s.end_ms);
  const i=idx===-1?FILM.scenes.length-1:idx;
  const s=FILM.scenes[i];
+ activate(i,ms);
  const local=(ms-s.start_ms)/Math.max(1,s.duration_ms);
  drawScene(s,media[i],local,1.0,ms);
  if(s.transition==='crossfade'&&i>0&&(ms-s.start_ms)<600){{
@@ -627,7 +780,8 @@ function tick(now){{
  last=now;requestAnimationFrame(tick);
 }}
 document.getElementById('toggle').onclick=()=>{{
- playing=!playing;last=performance.now();
+ playing=!playing;last=performance.now();activeScene=-1;
+ if(!playing)layerAudio.forEach(list=>list.forEach(x=>x.a.pause()));
  if(audio){{if(playing){{audio.currentTime=elapsed/1000;audio.play().catch(()=>{{}});}}else{{audio.pause();}}}}
  media.forEach(m=>{{if(m&&m.tagName==='VIDEO'){{if(playing)m.play().catch(()=>{{}});else m.pause();}}}});
 }};
@@ -655,6 +809,8 @@ def render_mp4(db, root, work, storyboard_id, *, room='Kurgu', agent='Video Kurg
     board = get_storyboard(db, work, storyboard_id)
     if not board['style_frames_approved']:
         raise ValueError('MP4 render öncesi en az 2 örnek sahne karesini onaylayın.')
+    import flow_requests
+    flow_requests.require_complete(board)
     if not ffmpeg_available():
         raise ValueError('Bu cihazda FFmpeg kurulu değil; HTML/Canvas 2.5D önizlemesini kullanın veya FFmpeg bulunan yürütücüde render alın.')
     dims = {'16:9': (1280, 720), '9:16': (720, 1280), '1:1': (1080, 1080)}[board['aspect']]
@@ -665,6 +821,7 @@ def render_mp4(db, root, work, storyboard_id, *, room='Kurgu', agent='Video Kurg
     with tempfile.TemporaryDirectory(prefix='meczup-25d-') as tmp:
         tmp_path = Path(tmp)
         clips = []
+        sounds = []  # S26: (dosya, başlangıç_ms, süre_sn, düzey, döngü) — klip sesi ve ses katmanları
         for idx, scene in enumerate(board['scenes']):
             limit = MAX_VIDEO_BYTES if scene.get('source_kind') == 'flow_clip' else MAX_IMAGE_BYTES
             rec = project_center.asset(db, root, work, scene['asset'], limit)
@@ -675,9 +832,17 @@ def render_mp4(db, root, work, storyboard_id, *, room='Kurgu', agent='Video Kurg
             part_clip = tmp_path / f'scene_{idx:02d}.mp4.part'
             final_clip = tmp_path / f'scene_{idx:02d}.mp4'
             if scene.get('source_kind') == 'flow_clip':
+                # S26: kırparak sığdır; kısa klip sahne boyunca döngüye girer (kesilmez, sonraki sahneler kaymaz).
                 vf = f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},fps={fps},format=yuv420p"
+                gain = flow_requests.CLIP_UNDER_SONG if board['audio_asset'] else 1.0
+                if scene.get('clip_audio') == 'mix' and _has_audio(src):
+                    sounds.append((src, scene['start_ms'], secs, gain, True))
+                for layer in _active_layers(scene):
+                    lrec = project_center.asset(db, root, work, layer['asset'], MAX_WAV_BYTES)
+                    sounds.append((root / lrec['id'], scene['start_ms'] + layer['offset_ms'],
+                                   max(0.1, secs - layer['offset_ms'] / 1000.0), layer['gain'], False))
                 tools.native([
-                    'ffmpeg', '-y', '-i', str(src), '-t', f'{secs:.3f}', '-an',
+                    'ffmpeg', '-y', '-stream_loop', '-1', '-i', str(src), '-t', f'{secs:.3f}', '-an',
                     '-vf', vf, '-c:v', 'libx264', '-preset', 'ultrafast',
                     '-pix_fmt', 'yuv420p', '-r', str(fps), '-f', 'mp4', str(part_clip)
                 ], timeout=120)
@@ -707,7 +872,32 @@ def render_mp4(db, root, work, storyboard_id, *, room='Kurgu', agent='Video Kurg
         part_out = tmp_path / 'final.mp4.part'
         final_out = tmp_path / 'final.mp4'
         cmd = ['ffmpeg', '-y', '-f', 'concat', '-safe', '0', '-i', str(concat_file)]
-        if board['audio_asset']:
+        norm = f"loudnorm=I={loud['target_lufs']}:TP={loud['true_peak']}:LRA={loud['lra']}"
+        if sounds:
+            total = board['scenes'][-1]['end_ms'] / 1000.0
+            graph, labels, index = [], [], 1
+            if board['audio_asset']:
+                audio_rec = project_center.asset(db, root, work, board['audio_asset'], MAX_WAV_BYTES)
+                if audio_rec['sha256'] != board['audio_sha256']:
+                    raise ValueError('Kaynak ses dosyası değişti; planı yenileyin.')
+                cmd += ['-i', str(root / audio_rec['id'])]
+                graph.append(f'[1:a]aformat=sample_rates=48000:channel_layouts=stereo[s0]')
+                labels.append('[s0]')
+                index = 2
+            for k, (path, start_ms, dur, level, loop) in enumerate(sounds):
+                cmd += (['-stream_loop', '-1'] if loop else []) + ['-i', str(path)]
+                graph.append(f'[{index}:a]atrim=0:{dur:.3f},asetpts=PTS-STARTPTS,'
+                             f'aformat=sample_rates=48000:channel_layouts=stereo,volume={level:.3f},'
+                             f'adelay={int(start_ms)}|{int(start_ms)}[c{k}]')
+                labels.append(f'[c{k}]')
+                index += 1
+            first = 'first' if board['audio_asset'] else 'longest'
+            graph.append(''.join(labels) + f'amix=inputs={len(labels)}:normalize=0:duration={first},{norm}[mix]')
+            cmd += ['-filter_complex', ';'.join(graph), '-map', '0:v:0', '-map', '[mix]',
+                    '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-t', f'{total:.3f}']
+            if board['audio_asset']:
+                cmd += ['-shortest']
+        elif board['audio_asset']:
             audio_rec = project_center.asset(db, root, work, board['audio_asset'], MAX_WAV_BYTES)
             if audio_rec['sha256'] != board['audio_sha256']:
                 raise ValueError('Kaynak ses dosyası değişti; planı yenileyin.')
@@ -738,6 +928,13 @@ def render_mp4(db, root, work, storyboard_id, *, room='Kurgu', agent='Video Kurg
     }
 
 
+def _has_audio(path):
+    try:
+        return any(st.get('codec_type') == 'audio' for st in tools.probe(path).get('streams', []))
+    except Exception:
+        return False
+
+
 def save_rendered_webm(db, root, work, storyboard_id, raw_webm_bytes, *, room='Kurgu', agent='Video Kurgucusu'):
     """Tablette MediaRecorder ile kaydedilen 2.5D videoyu esere ve Kurgu Teslimler'e arşivler.
 
@@ -749,6 +946,8 @@ def save_rendered_webm(db, root, work, storyboard_id, raw_webm_bytes, *, room='K
     board = get_storyboard(db, work, storyboard_id)
     if not board['style_frames_approved']:
         raise ValueError('Video kaydı öncesi en az 2 örnek sahne karesini onaylayın.')
+    import flow_requests
+    flow_requests.require_complete(board)
     if not isinstance(raw_webm_bytes, (bytes, bytearray)) or len(raw_webm_bytes) < 64 or len(raw_webm_bytes) > MAX_VIDEO_BYTES:
         raise ValueError('Geçerli bir video akışı alınamadı.')
     head = bytes(raw_webm_bytes[:12])

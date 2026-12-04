@@ -12,6 +12,16 @@ async function fetchAssetBlobUrl(assetId, expectedMime = '') {
   return URL.createObjectURL(blob);
 }
 
+// S26: Flow klibi kırparak sığdırılır (en-boy bozulmaz); bugüne kadar esnetiliyordu.
+function drawCinecodeCover(ctx, canvas, media) {
+  const vw = media.videoWidth || media.naturalWidth || canvas.width;
+  const vh = media.videoHeight || media.naturalHeight || canvas.height;
+  const k = Math.max(canvas.width / vw, canvas.height / vh);
+  const sw = canvas.width / k;
+  const sh = canvas.height / k;
+  ctx.drawImage(media, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, canvas.width, canvas.height);
+}
+
 function cinecodeEase(t) {
   return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 }
@@ -24,14 +34,14 @@ function drawCinecodeScene(ctx, canvas, spec, scene, mediaEl, localT, alpha, ms)
   const envIdx = envArr.length ? Math.min(envArr.length - 1, Math.max(0, Math.floor(ms / hop))) : -1;
   const env = envIdx >= 0 ? (envArr[envIdx] || 0) : 0.25;
 
-  if (scene.source_kind === 'flow_clip') {
+  if (scene.source_kind === 'flow_clip' || scene.source_kind === 'flow_pending') {
     if (mediaEl && mediaEl.tagName === 'VIDEO' && mediaEl.readyState >= 2) {
       const clipDur = Math.max(0.2, mediaEl.duration || (scene.duration_ms / 1000));
       const targetSec = Math.max(0, ((ms - scene.start_ms) / 1000) % clipDur);
       if (Math.abs((mediaEl.currentTime || 0) - targetSec) > 0.3) {
         try { mediaEl.currentTime = targetSec; } catch (_e) {}
       }
-      ctx.drawImage(mediaEl, 0, 0, canvas.width, canvas.height);
+      drawCinecodeCover(ctx, canvas, mediaEl);
     } else {
       ctx.fillStyle = '#101829';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -41,7 +51,8 @@ function drawCinecodeScene(ctx, canvas, spec, scene, mediaEl, localT, alpha, ms)
       ctx.fillStyle = '#f3e7c9';
       ctx.font = Math.round(canvas.height * 0.042) + 'px Georgia,serif';
       ctx.textAlign = 'center';
-      ctx.fillText('Flow Video Sahnesi: ' + scene.asset_name, canvas.width / 2, canvas.height * 0.5, canvas.width * 0.84);
+      ctx.fillText(scene.source_kind === 'flow_pending' ? scene.asset_name : 'Flow Video Sahnesi: ' + scene.asset_name,
+        canvas.width / 2, canvas.height * 0.5, canvas.width * 0.84);
     }
   } else if (mediaEl && mediaEl.complete && mediaEl.naturalWidth) {
     const p = cinecodeEase(Math.max(0, Math.min(1, localT)));
@@ -156,13 +167,18 @@ async function mountCinecodeLiveStudio(work, board, host, onUpdated) {
     }
 
     const mediaWarnings = [];
+    const clipBlobs = new Map();
     const mediaEls = await Promise.all(spec.scenes.map(async (s, idx) => {
+      if (s.source_kind === 'flow_pending' || !s.asset) return null;
       const url = await fetchAssetBlobUrl(s.asset, s.mime);
       blobUrls.push(url);
       if (s.source_kind === 'flow_clip') {
+        clipBlobs.set(idx, url);
         const v = document.createElement('video');
         v.src = url;
         v.muted = true;
+        v.loop = true;
+        v.volume = Math.min(1, s.clip_gain || 1);
         v.playsInline = true;
         v.preload = 'auto';
         await new Promise(res => {
@@ -184,6 +200,34 @@ async function mountCinecodeLiveStudio(work, board, host, onUpdated) {
       });
       return img;
     }));
+
+    // S26-b: sahne ses katmanları (insan sesi / efekt) canlı oynatmada sahne başlayınca çalar.
+    const layerEls = await Promise.all(spec.scenes.map(async s => Promise.all((s.layers || []).map(async layer => {
+      const url = await fetchAssetBlobUrl(layer.asset, 'audio/wav');
+      blobUrls.push(url);
+      const a = new Audio(url);
+      a.volume = Math.min(1, layer.gain || 0.6);
+      return {a, url, offset: layer.offset_ms || 0, gain: layer.gain || 0.6};
+    }))));
+    let activeScene = -1;
+    const activateScene = (i, ms, on) => {
+      if (i === activeScene) return;
+      activeScene = i;
+      mediaEls.forEach((m, k) => {
+        if (m && m.tagName === 'VIDEO') m.muted = !(on && k === i && spec.scenes[k].clip_audio === 'mix');
+      });
+      layerEls.forEach((list, k) => list.forEach(x => {
+        x.a.pause();
+        if (!on || k !== i) return;
+        const at = (ms - spec.scenes[k].start_ms - x.offset) / 1000;
+        if (at < 0) {
+          setTimeout(() => { if (activeScene === k && playing) x.a.play().catch(() => {}); }, -at * 1000);
+        } else {
+          try { x.a.currentTime = at; } catch (_e) {}
+          x.a.play().catch(() => {});
+        }
+      }));
+    };
 
     if (!host.isConnected) { cleanup(); return; }
     host.replaceChildren();
@@ -208,6 +252,8 @@ async function mountCinecodeLiveStudio(work, board, host, onUpdated) {
     let lastTs = performance.now();
 
     const syncDraw = ms => {
+      const idx = spec.scenes.findIndex(s => ms >= s.start_ms && ms < s.end_ms);
+      activateScene(idx === -1 ? spec.scenes.length - 1 : idx, ms, playing && !recording);
       const env = renderCinecodeAt(ctx, canvas, spec, mediaEls, ms);
       scrub.value = String(Math.round(ms));
       clock.textContent = (ms / 1000).toFixed(1) + 's / ' + (spec.total_ms / 1000).toFixed(1) + 's';
@@ -237,6 +283,8 @@ async function mountCinecodeLiveStudio(work, board, host, onUpdated) {
     const playBtn = studioButton('▶ Sesli Oynat / Duraklat', () => {
       if (recording) return;
       playing = !playing;
+      activeScene = -1;
+      if (!playing) layerEls.forEach(list => list.forEach(x => x.a.pause()));
       lastTs = performance.now();
       if (audioEl) {
         if (playing) {
@@ -297,6 +345,9 @@ async function mountCinecodeLiveStudio(work, board, host, onUpdated) {
       if (!spec.style_frames_approved) {
         throw new Error('Video kaydı öncesi en az 2 örnek sahne karesini onaylayın.');
       }
+      if (spec.flow_pending) {
+        throw new Error(spec.flow_pending + ' Flow sahnesi henüz gelmedi; video klipler yerleşince üretilir (Bugün → Flow’da üret).');
+      }
       if (typeof MediaRecorder === 'undefined' || !canvas.captureStream) {
         throw new Error('Bu tarayıcı/WebView MediaRecorder desteklemiyor.');
       }
@@ -309,22 +360,48 @@ async function mountCinecodeLiveStudio(work, board, host, onUpdated) {
       let audioCtx = null;
       try {
         const stream = canvas.captureStream(spec.fps || 24);
-        if (rawWavBuffer && (window.AudioContext || window.webkitAudioContext)) {
+        // S26: şarkı + (istendiyse) Flow klibinin sesi şarkının altında + sahne ses katmanları tek karışımda.
+        const mixClips = spec.scenes.map((s, i) => [s, i]).filter(([s, i]) => s.clip_audio === 'mix' && clipBlobs.has(i));
+        const hasLayers = spec.scenes.some(s => (s.layers || []).length);
+        const withAudio = Boolean(rawWavBuffer) || mixClips.length > 0 || hasLayers;
+        if (withAudio && (window.AudioContext || window.webkitAudioContext)) {
           const AC = window.AudioContext || window.webkitAudioContext;
           audioCtx = new AC();
           if (audioCtx.state === 'suspended') {
             try { await audioCtx.resume(); } catch (_e) {}
           }
-          const decoded = await audioCtx.decodeAudioData(rawWavBuffer.slice(0));
           const dest = audioCtx.createMediaStreamDestination();
-          const src = audioCtx.createBufferSource();
-          src.buffer = decoded;
-          src.connect(dest);
+          const t0 = audioCtx.currentTime + 0.05;
+          const schedule = (buffer, at, until, gain, loop) => {
+            const src = audioCtx.createBufferSource();
+            src.buffer = buffer;
+            src.loop = loop;
+            const g = audioCtx.createGain();
+            g.gain.value = gain;
+            src.connect(g).connect(dest);
+            src.start(t0 + at);
+            if (until) src.stop(t0 + until);
+          };
+          if (rawWavBuffer) schedule(await audioCtx.decodeAudioData(rawWavBuffer.slice(0)), 0, 0, 1, false);
+          for (const [s, i] of mixClips) {
+            try {
+              const raw = await (await fetch(clipBlobs.get(i))).arrayBuffer();
+              schedule(await audioCtx.decodeAudioData(raw), s.start_ms / 1000, s.end_ms / 1000, s.clip_gain || 1, true);
+            } catch (_e) { /* klibin sesi çözülemezse sahne sessiz kalır */ }
+          }
+          for (const [i, list] of layerEls.entries()) {
+            for (const x of list) {
+              try {
+                const raw = await (await fetch(x.url)).arrayBuffer();
+                schedule(await audioCtx.decodeAudioData(raw), (spec.scenes[i].start_ms + x.offset) / 1000,
+                  spec.scenes[i].end_ms / 1000, x.gain, false);
+              } catch (_e) {}
+            }
+          }
           dest.stream.getAudioTracks().forEach(tr => stream.addTrack(tr));
-          src.start(0);
         }
         // S8: cihaz MP4 (H.264 + AAC) kaydedebiliyorsa MP4; yoksa WebM (MP4'ü eşli bilgisayar üretir).
-        const mime = cinecodeRecordingMime(Boolean(rawWavBuffer));
+        const mime = cinecodeRecordingMime(withAudio);
         const chunks = [];
         const recorder = new MediaRecorder(stream, mime ? {mimeType: mime, videoBitsPerSecond: 2_500_000} : {});
         recorder.ondataavailable = ev => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
@@ -383,6 +460,10 @@ async function mountCinecodeLiveStudio(work, board, host, onUpdated) {
       host.replaceChildren();
     });
 
+    if (spec.flow_pending) {
+      recBtn.disabled = true;
+      recStatus.textContent = spec.flow_pending + ' Flow sahnesi bekleniyor; video klipler gelince üretilir.';
+    }
     const controls = element('div', '', 'cinecode-controls');
     controls.append(playBtn, rewindBtn, scrub, clock, envBadge, sheetBtn, recBtn, closeBtn);
     wrap.append(canvas, controls);

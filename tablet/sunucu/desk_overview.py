@@ -194,9 +194,16 @@ def daily_brief(db, now=None):
             lines.append(f'Bu ay model harcaması {spent} $ / {cap} $.')
     except Exception:
         pass
+    try:
+        import flow_requests  # S26: Flow'da üret görevleri ve sahnesi sorulan klipler (kart olarak)
+        flow = flow_requests.brief(db)
+    except Exception:
+        flow = {'requests': [], 'unmatched': []}
+    if flow['requests']:
+        lines.insert(0, f"Flow’da üretilecek {len(flow['requests'])} sahne var; istemler kartlarda hazır.")
     if not lines:
         lines.append('Bugün sakin: yürüyen iş, bekleyen onay ya da yaklaşan yayın yok.')
-    return {'greeting': _greeting(now), 'lines': lines[:6], 'model_notices': notices[:3],
+    return {'greeting': _greeting(now), 'lines': lines[:6], 'model_notices': notices[:3], 'flow': flow,
             'hint': 'Meczup’a bir iş yazdığında burada yürüyen işler ve onayların görünür.'}
 
 

@@ -189,9 +189,14 @@ def enqueue_storyboard(db, root, work, board):
         _cancel(db, current, 'Sahne planı değişti; yeni sürüm sıraya alındı.')
     files = []
     import cinecode_studio
+    import flow_requests
+    if flow_requests.pending_count(board):
+        return None  # S26: Flow klipleri gelince plan sürümü değişir, iş o zaman sıraya girer
     for scene in board['scenes']:
         limit = cinecode_studio.MAX_VIDEO_BYTES if scene.get('source_kind') == 'flow_clip' else cinecode_studio.MAX_IMAGE_BYTES
         files.append(_file(db, root, work, scene['asset'], limit))
+        for layer in scene.get('layers') or []:  # S26-b: ses katmanları da bilgisayara gider
+            files.append(_file(db, root, work, layer['asset'], cinecode_studio.MAX_WAV_BYTES))
     if board.get('audio_asset'):
         files.append(_file(db, root, work, board['audio_asset'], cinecode_studio.MAX_WAV_BYTES))
     unique = {f['id']: f for f in files}

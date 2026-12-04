@@ -384,3 +384,89 @@ def probe_container(path):
     if magic[:3] == b'ID3' or (magic[0] == 0xFF and (magic[1] & 0xE0) == 0xE0) or lower.endswith('.mp3'):
         return probe_mp3(p)
     raise ValueError('Kaynakta doğrulanmış ses veya video akışı bulunamadı.')
+
+
+def mp4_video_size(path):
+    """S26: MP4'ün görüntü izinin (genişlik, yükseklik) değeri; `tkhd` 16.16 sabit noktalı.
+    90°/270° döndürme matrisi varsa en-boy yer değiştirir (telefon kayıtları). Bulunamazsa None."""
+    total = os.path.getsize(path)
+    found = []
+
+    def trak(fh, start, end):
+        size = None
+        handler = None
+        rotated = False
+        for box_type, body, box_end in _iter_mp4_boxes(fh, start, end):
+            if box_type == b'tkhd':
+                fh.seek(body)
+                data = fh.read(min(96, box_end - body))
+                off = 88 if data[:1] == b'\x01' else 76
+                if len(data) >= off + 8:
+                    w, h = struct.unpack('>II', data[off:off + 8])
+                    size = (w >> 16, h >> 16)
+                    m = off - 36  # matris (9 × int32) genişlikten hemen önce
+                    if m >= 0:
+                        a, b = struct.unpack('>ii', data[m:m + 8])
+                        rotated = a == 0 and b != 0
+            elif box_type == b'mdia':
+                for sub, sbody, send in _iter_mp4_boxes(fh, body, box_end):
+                    if sub == b'hdlr':
+                        fh.seek(sbody)
+                        hd = fh.read(min(16, send - sbody))
+                        handler = hd[8:12] if len(hd) >= 12 else None
+        if handler == b'vide' and size and size[0] and size[1]:
+            found.append((size[1], size[0]) if rotated else size)
+
+    with open(path, 'rb') as fh:
+        for box_type, body, box_end in _iter_mp4_boxes(fh, 0, total):
+            if box_type == b'moov':
+                for sub, sbody, send in _iter_mp4_boxes(fh, body, box_end):
+                    if sub == b'trak':
+                        trak(fh, sbody, send)
+    return found[0] if found else None
+
+
+def webm_video_size(path):
+    """S26: WebM/Matroska Video öğesinin PixelWidth/PixelHeight değeri; bulunamazsa None."""
+    with open(path, 'rb') as fh:
+        buf = fh.read(512 * 1024)
+    if not buf.startswith(b'\x1a\x45\xdf\xa3'):
+        return None
+    masters = {0x18538067, 0x1654AE6B, 0xAE, 0xE0}
+    unknown = {(1 << (7 * n)) - 1 for n in range(1, 9)}
+    dims = {}
+
+    def walk(start, end, depth=0):
+        pos = start
+        while pos < end and depth < 6:
+            eid, nxt = _read_vint(buf, pos, mask_length=False)
+            if eid is None:
+                return
+            size, body = _read_vint(buf, nxt, mask_length=True)
+            if size is None:
+                return
+            stop = end if size in unknown or body + size > end else body + size
+            if eid in masters:
+                walk(body, stop, depth + 1)
+                if size in unknown:
+                    return
+            elif eid in (0xB0, 0xBA) and stop <= len(buf):
+                dims.setdefault(eid, _ebml_uint(buf[body:stop]))
+            if eid == 0x1F43B675:  # ilk Cluster: başlık bitti
+                return
+            pos = stop
+
+    walk(0, len(buf))
+    if dims.get(0xB0) and dims.get(0xBA):
+        return dims[0xB0], dims[0xBA]
+    return None
+
+
+def video_size(path):
+    with open(path, 'rb') as fh:
+        magic = fh.read(12)
+    if magic.startswith(b'\x1a\x45\xdf\xa3'):
+        return webm_video_size(path)
+    if magic[4:8] in (b'ftyp', b'moov', b'mdat', b'wide', b'free'):
+        return mp4_video_size(path)
+    return None

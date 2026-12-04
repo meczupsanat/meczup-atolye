@@ -780,6 +780,9 @@ def _specialist_prompt(db, work, stage, goal_text, stage_index, total_stages, re
         )
     if revision_note:
         envelope['kullanici_duzeltme_talimati'] = revision_note
+    if room == 'Kurgu':
+        import flow_requests  # S26: Flow'da üretilecek sahneler ayrı satırla (yerelde ayrıştırılır, 0 token)
+        envelope['flow_sahne_istegi'] = flow_requests.STAGE_RULE
     if agent_step:
         chain_agents = list(stage.get('agents') or [agent])
         envelope.pop('oda_ici_ajan_zinciri', None)
@@ -1645,24 +1648,15 @@ def auto_supervise_stage(db, root, run_row, position, job_row, delivery_version,
         except Exception:
             pass
     if room == 'Kurgu':
+        # S26: Kurgu teslimindeki FLOW satırları → "Flow'da üret" kartları; sahne planı yoksa boyalı kareler +
+        # Flow yuvalarıyla kendiliğinden kurulur (eski köprü var olmayan bir tabloya bakıyordu, hiç çalışmıyordu).
         try:
-            import cinecode_studio
-            images = [r['id'] for r in db.execute(
-                "SELECT id,name FROM assets WHERE work=? AND url IS NULL ORDER BY created DESC LIMIT 12", (work_id,)
-            ) if str(r['name']).lower().endswith(('.png', '.jpg', '.jpeg', '.webp'))]
-            wavs = [r['id'] for r in db.execute(
-                "SELECT id,name FROM assets WHERE work=? AND url IS NULL ORDER BY created DESC LIMIT 8", (work_id,)
-            ) if str(r['name']).lower().endswith('.wav')]
-            if images and not db.execute('SELECT 1 FROM cinecode_projects WHERE work=?', (work_id,)).fetchone():
-                cinecode_studio.create_project(db, root, {
-                    'work': work_id,
-                    'title': f"{job_row['title'][:70]} · 2.5D Sahne",
-                    'audio_asset': wavs[0] if wavs else '',
-                    'image_assets': images[:6],
-                })
-                tool_bridge_notes.append(f'2.5D Sahne Stüdyosu ({len(images[:6])} boyalı kare) otomatik hazırlandı.')
-        except Exception:
-            pass
+            import flow_requests
+            opened = flow_requests.from_stage(db, root, work_id, job_row['id'], stage_text)
+            if opened:
+                tool_bridge_notes.append(f"Flow’da üretilecek {len(opened)} sahne: istemler Bugün’de kart olarak hazır.")
+        except (ValueError, sqlite3.Error) as exc:
+            tool_bridge_notes.append(f'Flow sahne istekleri açılamadı: {exc}')
 
     if not is_final:
         # Cross-room handoff ALWAYS escalates authority to Meczup (K1)

@@ -1992,9 +1992,13 @@ function todayBrief(brief, quiet) {
     }));
     list.append(item);
   }
-  if (quiet) list.append(element('li', 'Bekleyen onay, takılan ya da sıradaki iş yok.'));
+  const flowWaiting = (brief?.flow?.requests || []).length + (brief?.flow?.unmatched || []).length;
+  if (quiet && !flowWaiting) list.append(element('li', 'Bekleyen onay, takılan ya da sıradaki iş yok.'));
   box.append(list);
-  if (quiet && brief?.hint) box.append(element('p', brief.hint, 'today-brief-hint'));
+  // S26: "Flow'da üret" görev kartları (istem, biçim, süre, ses) ve sahnesi sorulan klipler.
+  const flowCards = typeof flowSection === 'function' ? flowSection(brief?.flow, () => refreshToday(true), {showWork:true}) : null;
+  if (flowCards) box.append(flowCards);
+  if (quiet && !flowWaiting && brief?.hint) box.append(element('p', brief.hint, 'today-brief-hint'));
   return box;
 }
 

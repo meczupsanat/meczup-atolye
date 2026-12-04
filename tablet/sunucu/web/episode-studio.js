@@ -703,7 +703,10 @@ function cinecodePane(work,localFiles,container){
   const images=localFiles.filter(f=>/\.(png|jpe?g|webp)$/i.test(f.name));
   const videos=localFiles.filter(f=>/\.(mp4|webm)$/i.test(f.name));
   const wavs=localFiles.filter(f=>/\.wav$/i.test(f.name));
-  if(images.length||videos.length){
+  // S26: esere başka yoldan gelen Flow klibi birden çok sahneye uyuyorsa tek satır soru.
+  for(const item of data.flow_unmatched||[])area.append(flowUnmatchedLine(item,()=>load(openBoardId||'')));
+  const hasFiles=images.length||videos.length;
+  {
    const builder=companyDetails('Yeni 2.5D boyalı sahne planı oluştur');
    const title=projectInput(work.title+' · 2.5D Klip');
    const aspect=studioSelect([['16:9','Yatay 16:9'],['9:16','Dikey 9:16 (Shorts/Reels)'],['1:1','Kare 1:1']]);
@@ -714,38 +717,47 @@ function cinecodePane(work,localFiles,container){
    const extraScenes=[];
    const extraHost=element('div','','studio-list');
    const addExtraBtn=studioButton('+ Ek sahne / Flow klibi ekle',()=>{
-    const kindSel=studioSelect([['painted_frame','Boyalı kare (2.5D)'],['flow_clip','Flow video klibi']]);
+    const kindSel=studioSelect([['painted_frame','Boyalı kare (2.5D)'],['flow_clip','Flow video klibi'],['flow_pending','Flow’da üretilecek (istemi Atölye hazırlar)']]);
+    if(!hasFiles)kindSel.value='flow_pending';
     const mediaSel=studioSelect([...images,...videos].map(f=>[f.id,f.name]));
+    const descInp=projectInput('');
+    const audioChk=studioControl('input',{type:'checkbox'});
+    const audioNote=projectInput('');
     const durInp=projectInput('4000','number');
     const camSel=studioSelect(Object.entries(data.camera_moves||{}).map(([k,v])=>[k,v.label]));
     const lyrInp=projectInput('');
     const rowEl=element('div','','studio-record');
-    const entry={kindSel,mediaSel,durInp,camSel,lyrInp,rowEl};
+    const entry={kindSel,mediaSel,durInp,camSel,lyrInp,descInp,audioChk,audioNote,rowEl};
     extraScenes.push(entry);
-    rowEl.append(element('strong','Ek sahne #'+(extraScenes.length+2)),
+    rowEl.append(element('strong','Ek sahne #'+(extraScenes.length+(hasFiles?2:0))),
      studioField('Tür',kindSel),studioField('Dosya',mediaSel),studioField('Süre (ms)',durInp),
      studioField('Kamera',camSel),studioField('Şiir / söz satırı',lyrInp),
+     studioField('Flow sahnesinin tarifi',descInp),studioField('Flow klibinin sesi gerekli',audioChk),
+     studioField('Ses tarifi (diyalog, fısıltı, kapı…)',audioNote),
      studioButton('Kaldır',()=>{const i=extraScenes.indexOf(entry);if(i>=0)extraScenes.splice(i,1);rowEl.remove();}));
     extraHost.append(rowEl);
    });
    const snap=studioControl('input',{type:'checkbox',checked:true});
-   builder.append(studioField('Plan adı',title),studioField('Biçim',aspect),studioField('Ritim için ses (WAV)',audio),
-    studioField('1. boyalı kare',firstImg),studioField('2. boyalı kare',secondImg),studioField('Kamera hareketi',cam),
-    extraHost,addExtraBtn,
+   builder.append(studioField('Plan adı',title),studioField('Biçim',aspect),studioField('Ritim için ses (WAV)',audio));
+   if(hasFiles)builder.append(studioField('1. boyalı kare',firstImg),studioField('2. boyalı kare',secondImg),studioField('Kamera hareketi',cam));
+   else builder.append(element('p','Eserde henüz kare ya da klip yok: “Flow’da üretilecek” sahnelerle plan kurulabilir; istemler Atölye’den gelir.'));
+   builder.append(extraHost,addExtraBtn,
     studioField('Sahne kesmelerini şarkı ölçüsüne hizala',snap),
     studioButton('2.5D sahne planını oluştur',async()=>{
      const isVid=id=>videos.some(v=>v.id===id);
-     const scenes=[{asset:firstImg.value,source_kind:isVid(firstImg.value)?'flow_clip':'painted_frame',duration_ms:4000,camera:cam.value,atmosphere:'amber_lamp'}];
-     if(secondImg.value)scenes.push({asset:secondImg.value,source_kind:isVid(secondImg.value)?'flow_clip':'painted_frame',duration_ms:4000,camera:'slow_breathe',atmosphere:'amber_lamp'});
+     const scenes=[];
+     if(hasFiles&&firstImg.value)scenes.push({asset:firstImg.value,source_kind:isVid(firstImg.value)?'flow_clip':'painted_frame',duration_ms:4000,camera:cam.value,atmosphere:'amber_lamp'});
+     if(hasFiles&&secondImg.value)scenes.push({asset:secondImg.value,source_kind:isVid(secondImg.value)?'flow_clip':'painted_frame',duration_ms:4000,camera:'slow_breathe',atmosphere:'amber_lamp'});
      for(const ex of extraScenes){
-      scenes.push({asset:ex.mediaSel.value,source_kind:ex.kindSel.value,duration_ms:Math.max(1000,Math.min(60000,Number(ex.durInp.value)||4000)),camera:ex.camSel.value,atmosphere:'amber_lamp',lyric:ex.lyrInp.value,show_caption:!!ex.lyrInp.value});
+      const pending=ex.kindSel.value==='flow_pending';
+      scenes.push({asset:pending?'':ex.mediaSel.value,source_kind:ex.kindSel.value,duration_ms:Math.max(1000,Math.min(60000,Number(ex.durInp.value)||4000)),camera:ex.camSel.value,atmosphere:pending?'none':'amber_lamp',lyric:ex.lyrInp.value,show_caption:!!ex.lyrInp.value,
+       ...(pending?{description:ex.descInp.value,audio:ex.audioChk.checked,audio_note:ex.audioNote.value}:{})});
      }
      const created=await api('/api/cinecode-islem',{work:work.id,action:'create',title:title.value,aspect:aspect.value,audio_asset:audio.value,snap_to_bars:snap.checked,scenes});
-     notify('2.5D sahne planı oluşturuldu.');await load(created.id||'');
+     const waiting=(created.scenes||[]).filter(sc=>sc.source_kind==='flow_pending').length;
+     notify('2.5D sahne planı oluşturuldu.'+(waiting?' Flow’da üretilecek '+waiting+' sahnenin istemi hazır.':''));await load(created.id||'');
     }));
    area.append(builder);
-  }else{
-   area.append(element('p','2.5D sahne planı için önce esere en az bir PNG/JPG boyalı kare veya MP4/WebM Flow klibi ekleyin.'));
   }
   for(const board of data.storyboards||[]){
    const card=companyDetails(board.title+' · '+board.aspect+' · '+board.scenes.length+' sahne'+(board.style_frames_approved?' · Tarz onaylı':' · 2 kare onayı bekliyor'));
@@ -783,6 +795,10 @@ function cinecodePane(work,localFiles,container){
    if(board.rendered_mp4_asset){
     actionRow.append(studioButton('Üretilen MP4 dosyasını indir',()=>downloadWorkAsset(board.rendered_mp4_asset,'25d-kurgu.mp4')));
    }
+   // S26: bu plandaki Flow istekleri — bekleyen kart, yerleşen klip (Geri al).
+   const boardFlow=(data.flow_requests||[]).filter(r=>r.storyboard===board.id);
+   const flowBox=flowSection({requests:boardFlow},()=>load(board.id));
+   if(flowBox)card.append(flowBox);
    const stationLine=(data.station_lines||{})[board.id];
    if(stationLine){const p=element('p',stationLine,'studio-message');p.dataset.stationLine='board';card.append(p);}
    card.append(actionRow,liveStudioHost);
@@ -814,18 +830,22 @@ function cinecodePane(work,localFiles,container){
      if(idx<rows.length-1)head.append(studioButton('↓ Aşağı',()=>{const tmp=rows[idx+1];rows[idx+1]=rows[idx];rows[idx]=tmp;renderSceneRows();}));
      if(rows.length>1)head.append(studioButton('Sahneyi sil',()=>{rows.splice(idx,1);renderSceneRows();}));
      rowCard.append(head,studioField('Kaynak türü',r.kind),studioField('Dosya',r.media),
-      studioField('Süre (ms)',r.dur),studioField('Hareket',r.cm),studioField('Atmosfer',r.atm),studioField('Şiir / söz satırı',r.lyr));
+      studioField('Süre (ms)',r.dur),studioField('Hareket',r.cm),studioField('Atmosfer',r.atm),studioField('Şiir / söz satırı',r.lyr),
+      studioField('Flow sahnesinin tarifi',r.desc),studioField('Flow klibinin sesi gerekli',r.aud),studioField('Ses tarifi',r.audNote));
      rowsHost.append(rowCard);
     });
    };
    const makeSceneRow=sc=>{
-    const kind=studioSelect([['painted_frame','Boyalı kare (2.5D)'],['flow_clip','Flow video klibi']]);kind.value=sc.source_kind||'painted_frame';
+    const kind=studioSelect([['painted_frame','Boyalı kare (2.5D)'],['flow_clip','Flow video klibi'],['flow_pending','Flow’da üretilecek (istemi Atölye hazırlar)']]);kind.value=sc.source_kind||'painted_frame';
     const media=studioSelect([...images,...videos].map(f=>[f.id,f.name]));if(sc.asset)media.value=sc.asset;
     const dur=projectInput(String(sc.duration_ms||4000),'number');
     const cm=studioSelect(Object.entries(data.camera_moves||{}).map(([k,v])=>[k,v.label]));cm.value=sc.camera||'dolly_in';
     const atm=studioSelect([['amber_lamp','Amber lamba'],['night_dust','Gece tozu'],['rain_window','Camda yağmur'],['none','Sade']]);atm.value=sc.atmosphere||'amber_lamp';
     const lyr=projectInput(sc.lyric||'');
-    return {sc,kind,media,dur,cm,atm,lyr};
+    const desc=projectInput(sc.description||'');
+    const aud=studioControl('input',{type:'checkbox',checked:!!sc.audio});
+    const audNote=projectInput(sc.audio_note||'');
+    return {sc,kind,media,dur,cm,atm,lyr,desc,aud,audNote};
    };
    board.scenes.forEach(sc=>rows.push(makeSceneRow(sc)));
    renderSceneRows();
@@ -835,10 +855,13 @@ function cinecodePane(work,localFiles,container){
      renderSceneRows();
     }),
     studioButton('Sahne değişikliklerini kaydet',async()=>{
-     await api('/api/cinecode-islem',{work:work.id,action:'update_scenes',storyboard:board.id,scenes:rows.map(r=>({
-      asset:r.media.value,source_kind:r.kind.value,duration_ms:Math.max(1000,Math.min(60000,Number(r.dur.value)||4000)),camera:r.cm.value,
-      atmosphere:r.atm.value,transition:r.sc.transition||'crossfade',lyric:r.lyr.value,show_caption:!!r.lyr.value
-     }))});notify('Sahneler güncellendi; yeni 2 kare onayı gerekli.');await load(board.id);
+     await api('/api/cinecode-islem',{work:work.id,action:'update_scenes',storyboard:board.id,scenes:rows.map(r=>{
+      const pending=r.kind.value==='flow_pending';
+      return {asset:pending?'':r.media.value,source_kind:r.kind.value,duration_ms:Math.max(1000,Math.min(60000,Number(r.dur.value)||4000)),camera:r.cm.value,
+       atmosphere:r.atm.value,transition:r.sc.transition||'crossfade',lyric:r.lyr.value,show_caption:!!r.lyr.value,
+       ...(r.sc.flow_request?{flow_request:r.sc.flow_request}:{}),
+       ...(pending?{description:r.desc.value,audio:r.aud.checked,audio_note:r.audNote.value}:{})};
+     })});notify('Sahneler güncellendi; yeni 2 kare onayı gerekli.');await load(board.id);
     }));
    card.append(sceneEdit);
    const juryBox=companyDetails('6 soruluk bağımsız görsel jüri ('+(board.jury_reviews||[]).length+')');
