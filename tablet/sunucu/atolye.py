@@ -47,6 +47,7 @@ import scope_brake
 import error_log
 import acceptance_wizard
 import nightly_backup
+import upgrade_guard
 import meczup_intent
 import meczup_routing
 import meczup_final_read
@@ -373,6 +374,7 @@ def initialize():
     global API_KEY, GEMINI_REMEMBERED, GEMINI_CATALOG, X_FILE, X_TOKEN, X_ACCOUNT, X_GRANT, X_REMEMBERED, PHONE_REMOTE_URL
     global API_KEY_PAID, GEMINI_PAID_REMEMBERED
     DB.parent.mkdir(parents=True, exist_ok=True)
+    upgrade = upgrade_guard.before_upgrade(DB)  # D4: şema değişmeden önce kopya + önceki sürüm
     with database() as db:
         db.execute('PRAGMA journal_mode=WAL')
         db.execute('PRAGMA synchronous=NORMAL')
@@ -482,9 +484,13 @@ def initialize():
         character_engine.initialize(db)
         community_sync.initialize(db)
         dubbing_studio.initialize(db)
+        upgrade_guard.initialize(db)
+        if upgrade.get('legacy_trial'):
+            memory_unify.mark_trial(db)  # S31: 0.83 "Karar" notları deneme, karara taşınmaz
         memory_unify.auto_run(db)  # S23/S24: legacy decision notes + unambiguous series links
         trust_system.initialize(db)
-        trust_system.backfill(db)  # S18: past decisions land in the scorecard once
+        trust_system.backfill(db)  # S18 + S31: 0.83 geçmişi karneye yazılmaz, yalnız işaret
+        upgrade_guard.record(db, upgrade)
         if not PHONE_REMOTE_URL:
             saved_remote = _get_pref(db, 'phone_remote_url', '')
             if saved_remote:
@@ -507,6 +513,7 @@ def initialize():
         """, (INTERRUPTED_TASK,))
         for task in interrupted:
             add_event(db, task['id'], 'Meczup', 'Sen', 'Görev sunucu kapanırken kesildi.')
+    upgrade_guard.write_marker(DB.parent)
     saved_gemini = secret_store.get_secret(DB.parent, 'gemini')
     if isinstance(saved_gemini, str) and saved_gemini.strip():
         API_KEY = saved_gemini.strip()

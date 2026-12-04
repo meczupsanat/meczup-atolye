@@ -142,6 +142,20 @@ def migrate_legacy(db):
     return moved
 
 
+def mark_trial(db):
+    """S31 (5 Aralık 2026): 0.86 öncesinden gelen "Karar" notları deneme verisidir; kapsamlı karara taşınmaz.
+
+    Yükseltmede bir kez çağrılır. Notlar oda hafızasında düz not olarak kalır; S23'ün ileriye dönük kısmı
+    (yeni "Karar" notları, "Karar olarak kaydet") aynen sürer."""
+    if not _ready(db):
+        return 0
+    rows = legacy_pending(db)
+    for item in rows:
+        db.execute('INSERT INTO memory_legacy_reviews VALUES(?,?,?,?)',
+                   (item['memory'], 'trial', '', memory_layers.stamp()))
+    return len(rows)
+
+
 def legacy_move(db, data):
     """Owner picks the scope for a note whose scope could not be derived."""
     if data.get('confirmed') is not True:

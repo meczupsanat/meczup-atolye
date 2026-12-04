@@ -771,11 +771,17 @@ def record_job(db, job, action, version):
 
 # --------------------------------------------------------------- backfill
 
-def backfill(db):
-    """0.83'ten gelen geçmiş kararlar karneye bir kez yazılır; güven dizisini etkilemez.
-    Bütün tablolar kurulduktan sonra (atolye açılışında) çağrılır."""
+def backfill(db, history=False):
+    """Geçmiş kararları karneye bir kez yazar; güven dizisini etkilemez.
+
+    S31 (5 Aralık 2026): 0.83 verisi deneme sayılır, karneye yazılmaz; ölçüm S17'deki gerçek işle sıfırdan
+    başlar. Açılış bu yüzden `history=False` ile çağırır ve yalnız "yapıldı" işareti düşülür. Geçmişi bilerek
+    almak gerekirse `history=True`."""
     _ready(db)
     if db.execute("SELECT 1 FROM trust_meta WHERE key='backfill'").fetchone():
+        return
+    if not history:
+        db.execute("INSERT INTO trust_meta VALUES('backfill','S31: 0.83 geçmişi deneme sayıldı, yazılmadı')")
         return
     now = studio.stamp()
     rows = []

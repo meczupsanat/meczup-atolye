@@ -258,13 +258,24 @@ class ScorecardTests(TrustFixture):
                 db.execute('INSERT INTO company_events(work,subject,action,note,created) VALUES(?,?,?,?,?)',
                            (self.fx.work, 'old-job', action, '', '2026-11-21T10:00:00+00:00'))
             db.execute("DELETE FROM trust_meta WHERE key='backfill'")
-            trust_system.backfill(db)
-            trust_system.backfill(db)
+            trust_system.backfill(db, history=True)
+            trust_system.backfill(db, history=True)
             rows = db.execute("SELECT outcome FROM outcome_ledger WHERE subject_id='old-job' ORDER BY outcome").fetchall()
             self.assertEqual([r[0] for r in rows], ['fixed', 'revised'])
             self.assertEqual(db.execute("SELECT COUNT(*) FROM trust_units WHERE clean_streak>0").fetchone()[0], 0)
         card = self.fx.api('/api/oda-karnesi?days=0')
         self.assertTrue(any(a['agent'] == 'Aranjör' for a in card['agents']))
+
+    def test_s31_opening_backfill_skips_trial_history(self):
+        with atolye.database() as db:
+            db.execute("INSERT INTO company_jobs VALUES('old-job',?,'Müzisyen','Aranjör','t','b',NULL,'Onaylandı',NULL,NULL,?)",
+                       (self.fx.work, '2026-11-20T10:00:00+00:00'))
+            db.execute('INSERT INTO company_events(work,subject,action,note,created) VALUES(?,?,?,?,?)',
+                       (self.fx.work, 'old-job', 'Onaylandı', '', '2026-11-21T10:00:00+00:00'))
+            db.execute("DELETE FROM trust_meta WHERE key='backfill'")
+            trust_system.backfill(db)  # açılıştaki çağrı
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM outcome_ledger WHERE subject_id='old-job'").fetchone()[0], 0)
+            self.assertIn('S31', db.execute("SELECT value FROM trust_meta WHERE key='backfill'").fetchone()[0])
 
 
 if __name__ == '__main__':
