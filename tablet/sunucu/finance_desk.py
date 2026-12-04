@@ -50,14 +50,22 @@ INSTRUMENTS = (
     ('USDTRY', 'USD/TRY', 'doviz', 'ecb', 'USDTRY'),
     ('EURTRY', 'EUR/TRY', 'doviz', 'ecb', 'TRY'),
     ('EURUSD', 'EUR/USD', 'doviz', 'ecb', 'USD'),
+    # D15: 0 maliyet, türetilmiş — PAXG (ons $) × USD/TRY ÷ 31,1034768 (bir ons gram). Kuyumcu/banka makası yok.
+    ('GRAMALTIN', 'Gram altın (TL, PAXG × USD/TRY)', 'emtia', 'derived', 'ALTIN*USDTRY/31.1034768'),
 )
+TROY_OUNCE_GRAMS = 31.1034768
 BY_KEY = {row[0]: row for row in INSTRUMENTS}
 SOURCES = {
     'coinbase': 'Coinbase Exchange (günlük mum, ücretsiz)',
     'fred': 'FRED · St. Louis Fed (grafik CSV, ücretsiz)',
     'ecb': 'Avrupa Merkez Bankası referans kurları (ücretsiz)',
+    'derived': 'Atölye hesabı (kayıtlı serilerden, 0 maliyet)',
 }
-UNAVAILABLE = 'BIST 100 ve tek tek hisseler: ücretsiz resmî günlük kaynak yok; CSV ile Finans odasında denenebilir.'
+# D15 araştırması (5 Aralık 2026): BIST 100 için anahtarsız ücretsiz resmî günlük kaynak yok. TCMB EVDS ücretsiz hesap +
+# kişisel API anahtarıyla açılıyor (26 Ekim 2026'dan beri resmî EVDS-MCP de var); Borsa İstanbul'un veri API'si (Verda)
+# kurumsal kullanıcı başvurusu istiyor. EVDS bağlantısı S30 envanterinde aday; bağlanınca seri buraya eklenir.
+UNAVAILABLE = ('BIST 100 ve tek tek hisseler: anahtarsız ücretsiz resmî kaynak yok; TCMB EVDS (ücretsiz hesap + API '
+               'anahtarı) bağlanınca eklenecek. Şimdilik CSV ile Finans odasında denenebilir.')
 # Yatay bant (7 günlük taban; faizde yüzde puan, diğerlerinde yüzde). Ufukla √(gün/7) ölçeklenir.
 BANDS = {'kripto': 3.0, 'emtia': 2.0, 'endeks': 1.5, 'oynaklik': 6.0, 'doviz': 0.75, 'faiz': 0.10}
 ALIASES = {
@@ -74,6 +82,7 @@ ALIASES = {
     'USDTRY': ('usdtry', 'usd/try', 'dolar/tl', 'dolar-tl', 'dolar tl', 'usd/tl', 'usdtl'),
     'EURTRY': ('eurtry', 'eur/try', 'euro/tl', 'euro tl', 'eur/tl', 'eurtl'),
     'EURUSD': ('eurusd', 'eur/usd', 'parite', 'euro/dolar'),
+    'GRAMALTIN': ('gramaltin', 'gram altin', 'gram altın', 'altin tl', 'altın tl', 'gram altin tl', 'gau/try', 'gautry'),
 }
 DIRECTIONS = {'up': 'yukarı', 'down': 'aşağı', 'flat': 'yatay'}
 STANCES = {'up': 'artır', 'down': 'azalt', 'flat': 'koru'}
@@ -278,7 +287,28 @@ def fetch_all(fetch=None, today=None):
         for key, _, _, source, _ in INSTRUMENTS:
             if source == 'ecb':
                 errors[key] = type(exc).__name__
-    return {k: v for k, v in data.items() if v}, errors
+    data = {k: v for k, v in data.items() if v}
+    gram = gram_gold(data.get('ALTIN') or {}, data.get('USDTRY') or {})
+    if gram:
+        data['GRAMALTIN'] = gram
+    elif 'ALTIN' in errors or 'USDTRY' in errors:
+        errors['GRAMALTIN'] = errors.get('ALTIN') or errors.get('USDTRY')
+    return data, errors
+
+
+def gram_gold(ounce_usd, usdtry):
+    """D15: gram altın TL = ons $ × USD/TRY ÷ 31,1034768. Kur hafta sonu/bayramda yayımlanmaz: o gün için
+    bir önceki iş gününün kuru kullanılır (en çok 4 gün geriye); daha eskiyse o gün hesaplanmaz."""
+    if not ounce_usd or not usdtry:
+        return {}
+    rates = sorted(usdtry.items())
+    out = {}
+    for day, ounce in sorted(ounce_usd.items()):
+        found = _value_on_or_before(rates, day)
+        if not found or (date.fromisoformat(day) - date.fromisoformat(found[0])).days > 4:
+            continue
+        out[day] = round(ounce * found[1] / TROY_OUNCE_GRAMS, 2)
+    return out
 
 
 def store_series(db, data):
