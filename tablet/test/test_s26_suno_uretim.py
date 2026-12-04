@@ -177,6 +177,9 @@ class SunoFlowTests(unittest.TestCase):
         row = self.state(job['id'])
         self.assertEqual(row['state'], 'tamam', row['note'])
         self.assertEqual(len(row['assets']), 2)
+        with atolye.database() as db:
+            self.assertEqual(db.execute("SELECT tier,decision FROM autonomy_audit_log WHERE action_kind='suno_generation'").fetchone()[:],
+                             (2, 'auto'))
         self.assertEqual(row['spent'], 10)
         sent = next(c for c in fake.calls if c[0] == 'create_song')
         self.assertEqual(sent[1]['lyrics'], 'Zamanın sonsuzluğunu ararken\nbir eşikte durdum.')
@@ -206,6 +209,9 @@ class SunoFlowTests(unittest.TestCase):
         self.assertEqual((row['state'], row['reason']), ('onay', 'fren'))
         self.assertIn('%82', row['note'])
         self.assertNotIn('create_song', [c[0] for c in fake.calls])
+        with atolye.database() as db:  # K4 denetim kaydı: Katman 3, sahip onayı
+            log = db.execute("SELECT tier,decision FROM autonomy_audit_log WHERE action_kind='suno_generation'").fetchall()
+        self.assertEqual([tuple(r) for r in log], [(3, 'owner_required')])
         self.fx.api('/api/suno', {'action': 'approve', 'id': job['id']})
         self.run_jobs(fake)
         self.assertEqual(self.state(job['id'])['state'], 'tamam')

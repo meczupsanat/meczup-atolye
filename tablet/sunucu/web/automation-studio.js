@@ -30,7 +30,8 @@ function renderAutonomySettingsSection(onReload) {
       element('p',
         'Katman 1 (Otomatik): İç sohbet, taslak, altyazı/çeviri taslağı, tablette 2.5D video ve %99 frenli ücretsiz çağrılar. ' +
         'Katman 2 (Limit içi otomatik): Bütçe sınırın içindeki ücretli işlemler otomatik yürür, muhasebeye işlenir; aşım olursa sorulur. ' +
-        'Katman 3 (Her zaman senin onayın): Ana eser yayını, dış e-posta/sponsorluk, ücretli Suno/Flow, bütçe aşımı ve kitabın asıl nüshasını değiştirme.',
+        'Suno üretimi aylık Suno kredin içinde onay beklemez; kredinin %80’inde durup sorar. Flow sahneleri senin görevin (istem hazır gelir). ' +
+        'Katman 3 (Her zaman senin onayın): Ana eser yayını, dış e-posta/sponsorluk, krediyi aşan ya da ek ücret çıkaran Suno işi, bütçe aşımı ve kitabın asıl nüshasını değiştirme.',
         'sub'),
       element('p', 'Bu ayki kayıtlı model harcaması: $' + Number(autoData.monthly_spend_usd || 0).toFixed(4))
     );

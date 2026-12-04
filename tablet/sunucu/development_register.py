@@ -45,7 +45,7 @@ ITEMS = [
 ("OCR","Kitap","Taranmış PDF OCR ve tam kitap son mizanpajı","not_implemented","P2","docs/TOPLU_GELISTIRME_PLANI.md","Gerçek tarama, Türkçe metin karşılaştırma, format koruma."),
 ("UZAK-EKIP","İşbirliği","A/B/C ekibinin farklı ağdan güvenli ortak çalışma/devir","partial","P2","docs/TOPLU_GELISTIRME_PLANI.md","Bugün ZIP; uzaktan paylaşım için ayrı kimlik/izin/son kullanma."),
 ("YAYIN-API","Yayın","YouTube/Instagram/TikTok/X gerçek hesap, yayın ve mutabakat","live_unverified","P2","docs/DURUM_RAPORU.md","Gerçek yayın yok; sağlayıcı kapsamı ve kullanıcı izni gerekir."),
-("FLOW-SUNO","Üretim","Suno/Flow gerçek üretim ve kredi/sonuç mutabakatı","manual_path","P2","tablet/URETIM_DOGRULAMA.md","Şimdilik brief+dışarıda üretim+sonucu ilişkilendirme."),
+("FLOW-SUNO","Üretim","Suno/Flow gerçek üretim ve kredi/sonuç mutabakatı","manual_path","P2","tablet/URETIM_DOGRULAMA.md","Suno: resmî MCP ile Atölye kendisi üretir (6v; kredi freni, sonuç indirme) — canlı bağlantı kabulde. Flow: API yok; istem kartı + klibi getir (S26)."),
 ("FIRSAT","Otomasyon","Yarışma, çağrı, özel gün ve fırsatların düzenli kaynak takibi","partial","P2","docs/TOPLU_GELISTIRME_PLANI.md","Resmî kaynak ve uygunluk/güncellik; tekrar uyarı üretmeme."),
 ("BULTEN","Otomasyon","ChatGPT fırsat bülteniyle Atölye'nin çift kayıtsız içe alması","not_implemented","P2","docs/TOPLU_GELISTIRME_PLANI.md","Kullanıcı izinli dışa/içe aktarım; iki ayrı uygulama otomatik birleşmez."),
 ("YOUTUBE-OLCUM","Analiz","YouTube ölçümünden kaynaklı yeni yaratıcı deneme önerisi","partial","P2","docs/TOPLU_GELISTIRME_PLANI.md","Ölçüm dönemi, içerik sürümü ve kullanıcı kararı."),

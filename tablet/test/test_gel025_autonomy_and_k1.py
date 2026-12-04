@@ -70,6 +70,10 @@ class Gel025AutonomyAndK1Tests(unittest.TestCase):
                 self.assertEqual(t3['tier'], 3)
                 self.assertEqual(t3['decision'], 'owner_required')
 
+            # 6v: Suno üretimi kredi içinde onaysız (Katman 2); kuralı suno_music.gate verir.
+            suno = autonomy_policy.classify_action(db, 'suno_generation', work=self.work)
+            self.assertEqual((suno['tier'], suno['decision']), (2, 'auto'))
+
             # K4 Ek B: Routine comment -> Meczup approves; Political/Sensitive -> NEVER banned, routed to owner!
             routine = autonomy_policy.classify_action(db, 'routine_comment_reply', text='Çok güzel olmuş, emeğinize sağlık!')
             self.assertEqual(routine['decision'], 'meczup_approved')

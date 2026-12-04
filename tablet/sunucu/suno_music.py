@@ -727,8 +727,12 @@ def _start(database, root, srv, cmap, job, *, caller, http, sleep):
     except ValueError as exc:
         return _manual(database, job, str(exc))
     read_credits(database, srv, cmap, caller)
+    import autonomy_policy
     with database() as db:
-        state, line = gate(db, _row(db, job['id']))
+        decision = autonomy_policy.classify_action(db, 'suno_generation', work=job['work'], suno_job=_row(db, job['id']))
+        state, line = decision['suno_state'], decision['reason']
+        autonomy_policy.log_decision(db, 'suno_generation', decision['tier'], decision['decision'], work=job['work'],
+                                     detail=f"{LABELS[job['kind']]} · {job['title']} · {line}"[:500])
     if state != 'ok':
         _update(database, job['id'], state='onay', reason=state, seen=0, note=line)
         return None

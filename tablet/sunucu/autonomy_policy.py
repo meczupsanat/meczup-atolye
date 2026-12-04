@@ -10,7 +10,10 @@ K4 Layers:
    - Major artwork/video publishing & visibility changes (single approval + schedule
      covers both private upload and timed publish!)
    - Sending external emails / collaborations / sponsorships
-   - Dispatching paid external generation jobs (Suno / Flow)
+   - Paid external generation that exceeds a provider's credit or adds an extra charge
+     (6v, 4 Aralık 2026 kullanıcı kararı: Suno üretimi aylık Suno kredisi içinde onay beklemez —
+     Katman 2, `suno_generation`; %80 kredide durup sorar; krediyi aşan ya da ek ücret çıkaran Suno işi
+     Katman 3. Flow'un API'si yok: Atölye istemi hazırlar, üretim sahibin görevidir, onay değil.)
    - Over-cap spending
    - Editing/deleting the book's original (son hal / asıl nüsha) or master originals
    - Political or sensitive/controversial public content (NEVER banned — routed to owner!)
@@ -431,7 +434,7 @@ def work_spend_micros(db, work):
 
 
 def classify_action(db, kind, *, work='', cost_micros=0, text='', sensitivity='', platform='',
-                    content_type='', reply_text='', room='', agent='', category=''):
+                    content_type='', reply_text='', room='', agent='', category='', suno_job=None):
     """Classify any Atelier action according to the K4 3-tier policy (+ S1 trust, S2 always-approval)."""
     pol = get_policy(db)
     det_sens, hits = detect_sensitivity(text)
@@ -460,6 +463,17 @@ def classify_action(db, kind, *, work='', cost_micros=0, text='', sensitivity=''
                     'reason': f'Eser bütçe tavanı (${w_cap/1e6:.2f}) aşılıyor; sahip onayı gerekir.'}
         return {'tier': 2, 'decision': 'auto', 'sensitivity': eff_sens, 'hits': hits,
                 'reason': 'K4 Katman 2: Onaylı harcama tavanı içinde kendiliğinden ilerler ve Muhasebe’ye yazılır.'}
+
+    # 6v (4 Aralık 2026): Suno üretimi onay beklemez (aylık Suno kredisi içinde Katman 2). %80 freni,
+    # kalanı aşan ya da ek ücret çıkaran iş Katman 3. Kural tek yerde: suno_music.gate.
+    if kind == 'suno_generation':
+        import suno_music
+        state, line = suno_music.gate(db, suno_job) if suno_job else ('ok', '')
+        if state == 'ok':
+            return {'tier': 2, 'decision': 'auto', 'sensitivity': eff_sens, 'hits': hits, 'suno_state': 'ok',
+                    'reason': 'Suno: aylık kredi içinde Atölye kendisi üretir (%80’de durup sorar).'}
+        return {'tier': 3, 'decision': 'owner_required', 'sensitivity': eff_sens, 'hits': hits, 'suno_state': state,
+                'reason': line}
 
     # S1 + S2: public posts and comment replies. S2 always reaches the owner, even under trust;
     # otherwise a trusted unit (content type x platform) proceeds under Meczup approval.

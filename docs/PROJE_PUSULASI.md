@@ -54,7 +54,7 @@ Meczup Atölye yalnızca kendi üretim süreçlerini yöneten bir araç değil, 
 3. Görev planı, yöntem ve çıktı **kanıta** ve doğru dosyaya bağlı olmalı. Ajanın adı yeterlilik kanıtı değildir.
 4. İnsan onayı ayrı düzeylerdedir: **görev/ücretli işlem izni**, **teslim sürümü onayı**, **gerçek yayın/onay**. Eski sürüm onayı yeniden kullanılmaz.
 5. Uygulama yerel öncelikli ve taşınabilir. Tablet ana çalışma alanıdır; telefon kısıtlı eşleştirilmiş paneldir; masaüstü ortamı aynı Python sunucu üzerinden açılabilir.
-6. Harici API/model, yayın, finans/emir veya maliyetli üretim; **yetki, fiyat/kota, geri dönüş ve kullanıcı kararı olmadan gerçekleşmez**. Suno/Flow/Gemini/YouTube vb. seçenekler varlığı doğrulanmış canlı entegrasyon gibi anlatılmaz.
+6. Harici API/model, yayın, finans/emir veya maliyetli üretim; **yetki, fiyat/kota, geri dönüş ve kullanıcı kararı olmadan gerçekleşmez**. (Suno için kullanıcı kararı 4 Aralık 2026'da verildi: aylık Suno kredisi içinde onaysız, %80'de durup sorar, aşan/ek ücretli iş onaya — `docs/SON_HAL.md` 6v.) Suno/Flow/Gemini/YouTube vb. seçenekler varlığı doğrulanmış canlı entegrasyon gibi anlatılmaz.
 7. İlerleme küçük ve ölçülebilir kabul koşullarına ayrılır. Uygun ortamda toplu otomatik test ve sonrasında **tek fiziksel cihaz kabulü** tercih edilir.
 8. Aynı işin mükerrer dosyası, parası, yayını, onayı veya tekrar çağrısı oluşmamalıdır. Kesintilerde güvenli devam edilmeli.
 9. Proje başka bir yazılım aracına taşınırken yalnız **GitHub kaynağı + genel belgeler + sürüm/kabul kaydı** ile anlaşılabilmelidir; kişisel sırlar ayrı kalır.
