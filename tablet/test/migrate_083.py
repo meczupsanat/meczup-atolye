@@ -15,7 +15,11 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-BASELINE = '310dfd697580e808bc46609f5b435d417ea4ba74'  # 0.83-test.4
+# Cihazdaki 0.83'ün tam test numarası bilinmiyor; iki uç da sınanır (SON_HAL 8c D3, D11).
+BASELINES = {
+    '310dfd697580e808bc46609f5b435d417ea4ba74': '0.83-test.4',
+    'bee4ebb24dceeebc0d08e17f7ea1c56d53fa2efc': '0.83-test.1',  # Termux + .p12 ile imzalanıp kurulan
+}
 TABLET = Path(__file__).resolve().parents[1]
 # App-owned catalogs re-seeded from code on every start. Their rows may be refreshed, never removed.
 CATALOGS = {
@@ -128,9 +132,11 @@ def rows_preserved(before, after_db):
 if __name__ == '__main__':
     old_checkout = Path(sys.argv[1]).resolve()
     revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=old_checkout, text=True).strip()
-    if revision != BASELINE or subprocess.check_output(['git', 'status', '--porcelain', '--untracked-files=no'],
-                                                      cwd=old_checkout, text=True):
-        raise SystemExit('A clean 0.83-test.4 source checkout at ' + BASELINE + ' is required.')
+    if revision not in BASELINES or subprocess.check_output(['git', 'status', '--porcelain', '--untracked-files=no'],
+                                                            cwd=old_checkout, text=True):
+        raise SystemExit('A clean 0.83 source checkout is required: ' + ', '.join(
+            f'{label} {sha}' for sha, label in BASELINES.items()))
+    label = BASELINES[revision]
     with TemporaryDirectory(prefix='meczup-083-upgrade-') as target, \
             TemporaryDirectory(prefix='meczup-fresh-') as fresh:
         sample = json.loads(execute(old_checkout / 'tablet', SEED, target))
@@ -148,5 +154,5 @@ if __name__ == '__main__':
         missing_cols = {t: sorted(set(clean[t]) - set(upgraded[t])) for t in clean
                         if t in upgraded and set(clean[t]) - set(upgraded[t])}
         assert not missing_tables and not missing_cols, (missing_tables, missing_cols)
-        print(f'PASS: 0.83-test.4 -> current in-place upgrade; {seeded} seeded tables kept every row; '
+        print(f'PASS: {label} -> current in-place upgrade; {seeded} seeded tables kept every row; '
               f'schema equals fresh install ({len(clean)} tables); files unchanged; pending 0.83 delivery approved')

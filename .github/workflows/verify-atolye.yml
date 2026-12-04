@@ -1,8 +1,10 @@
 name: Meczup Atölye tam doğrulama
+# Tek CI akışı (SON_HAL 8c D3): her PR'da ve main push'unda Python + gerçek tarayıcı
+# + 0.64 ve 0.83 (0.83-test.4 ve 0.83-test.1) veri geçişi + imzasız Android APK.
 on:
+  pull_request:
   push:
-    branches: ["feature/**", "fix/**", "release/**"]
-    paths: ["tablet/**", "scripts/**", ".github/workflows/**"]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,8 +13,9 @@ concurrency:
   cancel-in-progress: true
 jobs:
   validation:
+    name: Python, tarayıcı ve veri geçişleri
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
         with:
@@ -46,10 +49,13 @@ jobs:
         run: |
           git worktree add --detach "$RUNNER_TEMP/meczup-064" 0ceb0d018fae18cf555b9bcf6f79beab583ce8c6
           python3 tablet/test/migrate_064.py "$RUNNER_TEMP/meczup-064"
-      - name: Installed-line 0.83 source migration with synthetic data (S13)
+      - name: 0.83 source migrations with synthetic data (S13, D11)
         run: |
-          git worktree add --detach "$RUNNER_TEMP/meczup-083" 310dfd697580e808bc46609f5b435d417ea4ba74
-          python3 tablet/test/migrate_083.py "$RUNNER_TEMP/meczup-083"
+          for sha in 310dfd697580e808bc46609f5b435d417ea4ba74 bee4ebb24dceeebc0d08e17f7ea1c56d53fa2efc; do
+            git cat-file -e "$sha^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$sha"
+            git worktree add --detach "$RUNNER_TEMP/meczup-083-$sha" "$sha"
+            python3 tablet/test/migrate_083.py "$RUNNER_TEMP/meczup-083-$sha"
+          done
       - name: Install Chrome with H.264 and AAC decoding
         run: |
           npm --prefix tablet/test install --no-save playwright@1.56.1
@@ -71,3 +77,7 @@ jobs:
           name: atolye-browser-evidence
           path: delivery/browser-evidence/
           retention-days: 7
+
+  android:
+    name: İmzasız Android APK
+    uses: ./.github/workflows/android-unsigned.yml
