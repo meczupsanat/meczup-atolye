@@ -16,6 +16,12 @@
 
 Önerilen sürüm: Android `versionName=0.65-test.1`, `versionCode=65` gibi. **Her yeni dağıtım sürüm kodu kurulu sürümden büyük olmalı.** Aynı test sürümünü yeniden derleme ihtiyacında dosya SHA'sını ve yapı kaynağını ayır; test alanından canlı sürüm sözü vermeden önce sürüm politikasını kontrol et.
 
+## Kabul sihirbazı kuralı (S16, kullanıcı kararı 4 Aralık 2026)
+Uygulama içi kabul sihirbazı (`tablet/sunucu/kabul_adimlari.py`) **her yeni kurulumda** çalışır: o sürüm için tamamlanmış bir kabul oturumu yoksa Bugün'de "Kabul sihirbazı · Başla" kartı çıkar. Bu yüzden:
+- Kullanıcının cihazda göreceği her yeni özellik ya da davranış değişikliği, aynı PR'da listeye en az bir adım ekler ("Yap:" + "Gördün mü?", hangi cihazda); kaldırılan özelliğin adımı listeden çıkarılır.
+- Adım kimlikleri kalıcıdır: eski kimlik yeniden kullanılmaz (yarım oturumlar kimliğe bağlı).
+- Adımlar sade Türkçe ve teknik terimsiz yazılır; liste aynı zamanda Atölye'yi ilk kez kullanan birine adım adım tanıtım işlevi görür.
+
 ## Yeni sürümün 10 adımı
 1. **Kapsam ve karar:** Bağımsız `docs/gelistirmeler/GEL-XXX-*.md` dosyaları aç. Ne değiştiği, neyin kasten değişmediği ve test koşulları yazılsın.
 2. **Kaynağı doğrula:** `main` kaynak sürümü, son sürüm belgesi, mevcut kod ve testleri oku. Ajan/araç değişikliği eski işlerin yeniden yazılmasını gerektirmesin.
