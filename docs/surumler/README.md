@@ -1,6 +1,10 @@
 # Sürüm geçmişi — tarihsel, geri alınamaz kayıt düzeni
 
-## Aktif 0.85 adayı
+## Aktif 0.86 adayı
+
+[0.86-test.1 · Son hal kurulum adayı: S1–S31 ve kurulum öncesi düzeltmeler D1–D16](0.86-test.1.md) (dal `docs/son-hal-plani-20261203`, PR #49 → `main`, sürüm kodu 89). 0.85-test.1 adı 2 Aralık'ta farklı kodla derlendiği için son hal yeni adla çıkar.
+
+## Önceki 0.85 adayı
 
 [0.85-test.1 · Yaşayan Otomasyon: K1–K17 kalıcı bağlantılar, 3-katmanlı K4 onay, çoklu sosyal hesap/OAuth, yaşayan Meczup + canlı yorumlar, K11/K12 global dublaj ve K14 ev dışından telefon](0.85-test.1.md) (dal `feature/GEL-025-yasayan-otomasyon-085`, sürüm kodu 88). İmza, derleme ve tek toplu MatePad + telefon kabulü ayrı tutulur.
 
