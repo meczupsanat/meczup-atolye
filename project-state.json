@@ -9,7 +9,7 @@
     "version_code": 89,
     "application_id": "sanat.meczup.atolye",
     "status": "unsigned_candidate",
-    "acceptance_level": "automated_python_browser_migration_and_javac_verified_awaiting_ci_apk_and_matepad_signing",
+    "acceptance_level": "automated_python_browser_migration_ci_apk_verified_son_hal_8_in_progress",
     "base_source_commit": "2d0c86d246ea0dd96fd65df5d291a71807966dcc",
     "source_application_commit": null,
     "branch": "docs/son-hal-plani-20261203",
@@ -32,7 +32,8 @@
       "son_hal_2026_12_04_suno": "S26 Suno MCP ile müzik (docs/SON_HAL.md 6v: Suno-a..f; denemeler indirilmez, seçilen sürüm indirilir; dikkat isteyen anlar silsileyle Meczup sohbetine de düşer) tamam; canlı Suno bağlantısı kabulde. Son ölçüm: 876/877 Python (1 test yalnız tzdata eksik ortamda), 34/34 tarayıcı, 0.83-test.4 -> güncel geçiş PASS (249 tablo).",
       "son_hal_2026_12_04_s16": "S16 kabul sihirbazı (docs/SON_HAL.md 6ab) tamam. Son ölçüm: 919/920 Python (1 test yalnız tzdata eksik ortamda), 39/39 tarayıcı, 0.83-test.4 -> güncel geçiş PASS (257 tablo); CrashLog.java plain javac ile derlendi (Android APK CI'da).",
       "son_hal_2026_12_04_s22": "S22 GitHub düzeni (docs/SON_HAL.md 6ac): 33 PR kapatıldı, 39 dal archive/ altına kopyalandı ve commit eşitliği doğrulandı; açık PR'lar #49 (→ main), #17, #25, #26.",
-      "review_2026_12_05": "Kurulum öncesi bağımsız inceleme (31ccb27): Python 919/920 yerelde (1 tzdata ortam testi), CI 920/920; tarayıcı 39/39 (kurgu_media tam koşuda bir kez düştü, tek başına 2/2); 0.83-test.4 ve 0.83-test.1 (bee4ebb) -> güncel geçiş PASS (257 tablo); sır taraması 995 commit temiz. CI'da tarayıcı/0.83 geçişi bu dalda koşmuyor, imzasız APK en son 2 Aralık efba0d6. Kararlar ve düzeltmeler docs/SON_HAL.md 8. bölüm (S28–S31, D1–D16); bitmeden APK ve kurulum yok."
+      "review_2026_12_05": "Kurulum öncesi bağımsız inceleme (31ccb27): Python 919/920 yerelde (1 tzdata ortam testi), CI 920/920; tarayıcı 39/39 (kurgu_media tam koşuda bir kez düştü, tek başına 2/2); 0.83-test.4 ve 0.83-test.1 (bee4ebb) -> güncel geçiş PASS (257 tablo); sır taraması 995 commit temiz. CI'da tarayıcı/0.83 geçişi bu dalda koşmuyor, imzasız APK en son 2 Aralık efba0d6. Kararlar ve düzeltmeler docs/SON_HAL.md 8. bölüm (S28–S31, D1–D16); bitmeden APK ve kurulum yok.",
+      "son_hal_8_2026_12_05": "SON_HAL 8e: D2, D3, D4+S31, D6, D7+D8, S28, S29, D5 tamam (her biri ayrı commit). Son ölçüm: Python 946/947 (1 test yalnız tzdata eksik ortamda), tarayıcı 38/39 tam koşu (living_automation_085 zamanlama, tek başına geçer), 0.83-test.4 ve 0.83-test.1 -> güncel geçiş PASS (258 tablo). CI: verify-atolye.yml her PR/main push'unda tam doğrulama + imzasız APK."
     },
     "user_device_acceptance": {
       "installed_and_opened": false,
@@ -111,7 +112,7 @@
     "gel025_living_automation": "docs/gelistirmeler/GEL-025-yasayan-otomasyon-085.md",
     "final_scope": "docs/SON_HAL.md"
   },
-  "next_action": "docs/SON_HAL.md 7. tablo: S1–S27 kodda kapandı (10. madde S16 kabul sihirbazı 6ab, 11. madde S22 GitHub düzeni 6ac: 33 PR kapatıldı, #49 tek zincir olarak main'e bakıyor, #17/#25/#26 açık). Sıradaki: #49 dalından imzasız APK (CI) → kullanıcı yerel .p12 ile imzalar → yedek → kurulum → uygulama içi kabul sihirbazıyla (Yönetim → Kabul sihirbazı) tek toplu MatePad/telefon kabulü, S17 Eşik Bölüm 2 dahil → düzeltmeler → main birleştirmesi. Ara APK yok (K16). Ticari kod yok. Eski dal adlarının silinmesi (archive/ kopyaları var) yetkili bir oturumda: komut SON_HAL 6ac.",
+  "next_action": "docs/SON_HAL.md 8d/8e: sıradaki D10 (S19 ses yedek yolu: WebView kaydı + Gemini ücretsiz katmanla yazıya çevirme; RECORD_AUDIO izni), sonra D14 → D15 → S30 (servis tablosu sahibe bir kez) → D11 → D12 → D9+D16 → D13 (açık PR listesi sahibe bir kez) → D1 (son commit'ten imzasız APK) → Termux'ta termux_guncelle.sh ile imza → kurulum → S29 sihirbazıyla kabul + S17. Ara APK kurulmaz (K16).",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,
