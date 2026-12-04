@@ -126,6 +126,7 @@ import orchestra_lifecycle
 import cinecode_studio
 import flow_requests
 import flow_sound
+import suno_music
 import elevenlabs
 import youtube_extras
 import growth_studio
@@ -237,8 +238,8 @@ STUDIO_GET.update(('/api/orkestra','/api/devir-ozeti','/api/trend-radar','/api/c
 STUDIO_POST.update(('/api/orkestra-islem','/api/trend-radar-islem','/api/ogrenme-gelisim','/api/cinecode-islem','/api/youtube-ek-islem','/api/seri-buyume-islem'))
 STUDIO_POST.update(('/api/dokum-onizle','/api/dokum-calistir','/api/dokum-kurtar','/api/saglayici-kontrol'))
 STUDIO_GET.update(('/api/hiyerarsi','/api/atolye-klasorler'))
-STUDIO_POST.update(('/api/hiyerarsi-islem','/api/cinecode-webm','/api/model-bildirim','/api/flow-istek','/api/flow-ses'))
-STUDIO_GET.add('/api/flow-istek')
+STUDIO_POST.update(('/api/hiyerarsi-islem','/api/cinecode-webm','/api/model-bildirim','/api/flow-istek','/api/flow-ses','/api/suno'))
+STUDIO_GET.update(('/api/flow-istek','/api/suno'))
 STUDIO_GET.update(('/api/guven','/api/oda-karnesi','/api/hafiza-katmanlari','/api/sosyal-hesaplar','/api/otonomi-kurallari','/api/karakter-akisi','/api/yorum-otomasyon','/api/dublaj','/api/telefon-uzak'))
 STUDIO_POST.update(('/api/guven','/api/hafiza-katmanlari','/api/sosyal-hesaplar','/api/otonomi-kurallari','/api/karakter-akisi','/api/yorum-otomasyon','/api/dublaj','/api/telefon-uzak'))
 PHONE_TEAM_READ = {'/api/telefon-teslimler','/api/telefon-teslim','/api/telefon-teslim-dosya'}
@@ -274,6 +275,7 @@ ASSETS = {
     '/personal-studio.js': ('personal-studio.js', 'text/javascript; charset=utf-8'),
     '/cinecode-player.js': ('cinecode-player.js', 'text/javascript; charset=utf-8'),
     '/flow.js': ('flow.js', 'text/javascript; charset=utf-8'),
+    '/suno.js': ('suno.js', 'text/javascript; charset=utf-8'),
     '/episode-studio.js': ('episode-studio.js', 'text/javascript; charset=utf-8'),
     '/automation-studio.js': ('automation-studio.js', 'text/javascript; charset=utf-8'),
     '/hafiza.js': ('hafiza.js', 'text/javascript; charset=utf-8'),
@@ -438,6 +440,7 @@ def initialize():
         flow_requests.initialize(db)
         flow_sound.initialize(db)
         flow_sound.DATA_DIR = DB.parent
+        suno_music.initialize(db)
         youtube_extras.initialize(db)
         growth_studio.initialize(db)
         atelier_hierarchy.initialize(db)
@@ -492,6 +495,7 @@ def initialize():
     autonomy_policy.set_paid_gemini(bool(API_KEY_PAID))
     model_gateway.restore(DB.parent)
     mcp_tools.restore(DB.parent)
+    threading.Timer(5, kick_suno).start()
     music_generation.recover_all(database, asset_root())
     production_results.recover_all(database, asset_root())
     warning = YOUTUBE.restore(DB.parent)
@@ -1159,8 +1163,46 @@ def mcp_connected(done, raise_errors=False):
     with database() as db:
         db.execute('BEGIN IMMEDIATE')
         saved = mcp_tools.save_tools(db, server, url, tools, skipped, preset)
+        if preset == suno_music.PRESET:
+            suno_music.refresh_map(db)
+    if preset == suno_music.PRESET:
+        kick_suno()
     return (f"{saved['tools']} araç kaydedildi" + (f", {saved['skipped']} araç atlandı" if saved['skipped'] else '') + '.'
             ) if not raise_errors else saved
+
+
+SUNO = threading.Lock()
+
+
+def suno_caller(srv, tool, args, request_id='', work=''):
+    return mcp_tools.call_auto(database, asset_root(), srv['id'], tool, args, work=work, request_id=request_id)
+
+
+def kick_suno():
+    """Bekleyen Suno işlerini arka planda yürütür (veritabanı işlemi dışında; onay beklemez, kredi freniyle)."""
+    if not SUNO.acquire(blocking=False):
+        return
+
+    def run():
+        try:
+            suno_music.run_pending(database, asset_root(), caller=suno_caller)
+        except Exception:
+            pass
+        finally:
+            SUNO.release()
+    threading.Thread(target=run, daemon=True, name='suno').start()
+
+
+def suno_poll_due():
+    """Bugün yenilenirken: Suno'da üretilen iş varsa ve son sorgu 1 dk'dan eskiyse sorguyu tetikle."""
+    try:
+        with database() as db:
+            row = db.execute("SELECT 1 FROM suno_jobs WHERE (state='uretiliyor' AND polled<?) OR state='bekliyor' LIMIT 1",
+                             (suno_music._ago(60),)).fetchone()
+        if row:
+            kick_suno()
+    except sqlite3.Error:
+        pass
 
 
 def mcp_connect(data):
@@ -1811,6 +1853,8 @@ class Handler(BaseHTTPRequestHandler):
                         'jury_questions':[{'id':k,'question':v} for k,v in cinecode_studio.JURY_QUESTIONS],
                         'flow_requests':flow_requests.listing(db,work),
                         'flow_unmatched':flow_requests.unmatched(db,work)}
+            if path=='/api/suno':
+                return suno_music.status(db,studio.field(query,'work',32,False) or None)
             if path=='/api/flow-istek':
                 work=studio.field(query,'work',32,False)
                 return {'requests':flow_requests.listing(db,work or None),'unmatched':flow_requests.unmatched(db,work or None)}
@@ -1871,6 +1915,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/api/masa-notlari':
                 return {'notes': company_ops.desk_notes(db)}
             if path == '/api/bugun':
+                threading.Timer(0.1, suno_poll_due).start()
                 return {**today_queue(db, studio.field(query, 'work', 32, False), bool(API_KEY)),
                         'brief': desk_overview.daily_brief(db)}
             if path == '/api/ajan-gorevi':
@@ -2996,6 +3041,30 @@ class Handler(BaseHTTPRequestHandler):
                 if action == 'dismiss':
                     return flow_requests.dismiss_unmatched(db, studio.field(data, 'asset', 32))
             raise ValueError('Geçerli bir Flow isteği işlemi seç.')
+        if path == '/api/suno':
+            action = studio.field(data, 'action', 24)
+            identity = studio.field(data, 'id', 32, False)
+            with database() as db:
+                db.execute('BEGIN IMMEDIATE')
+                if action == 'approve':
+                    result = suno_music.approve(db, identity)
+                elif action == 'continue_month':
+                    result = suno_music.continue_month(db)
+                elif action == 'cancel':
+                    result = suno_music.cancel(db, identity)
+                elif action == 'undo':
+                    result = suno_music.undo(db, asset_root(), identity)
+                elif action == 'seen':
+                    result = suno_music.seen(db, identity)
+                elif action == 'monthly':
+                    result = suno_music.set_monthly(db, data.get('value'))
+                elif action == 'dismiss_studio':
+                    suno_music._set(db, 'studio_dismissed', studio.stamp())
+                    result = {'ok': True}
+                else:
+                    raise ValueError('Geçerli bir Suno işlemi seç.')
+            kick_suno()
+            return result
         if path == '/api/flow-ses':
             action = studio.field(data, 'action', 24)
             if action == 'eleven_connect':

@@ -1993,12 +1993,16 @@ function todayBrief(brief, quiet) {
     list.append(item);
   }
   const flowWaiting = (brief?.flow?.requests || []).length + (brief?.flow?.unmatched || []).length
-    + (brief?.flow?.sound || []).length + (brief?.flow?.offer ? 1 : 0) + (brief?.flow?.brake ? 1 : 0);
+    + (brief?.flow?.sound || []).length + (brief?.flow?.offer ? 1 : 0) + (brief?.flow?.brake ? 1 : 0)
+    + (brief?.suno || []).length;
   if (quiet && !flowWaiting) list.append(element('li', 'Bekleyen onay, takılan ya da sıradaki iş yok.'));
   box.append(list);
   // S26: "Flow'da üret" görev kartları (istem, biçim, süre, ses) ve sahnesi sorulan klipler.
   const flowCards = typeof flowSection === 'function' ? flowSection(brief?.flow, () => refreshToday(true), {showWork:true}) : null;
   if (flowCards) box.append(flowCards);
+  // 6v: Suno kartları (kredi freni/onay, Suno'da elle, soru, tamam + Geri al).
+  const sunoCards = typeof sunoSection === 'function' ? sunoSection(brief?.suno, () => refreshToday(true), {showWork:true}) : null;
+  if (sunoCards) box.append(sunoCards);
   if (quiet && !flowWaiting && brief?.hint) box.append(element('p', brief.hint, 'today-brief-hint'));
   return box;
 }
@@ -2172,8 +2176,8 @@ function musicDraftControls(work) {
     downloadBlob(new Blob([prompt.value], {type:'text/plain;charset=utf-8'}), 'suno-briefi.txt');
   });
   const connection = element('div', '', 'suno-connection');
-  const refresh = async () => sunoConnectionLine(connection, refresh);
-  refresh();
+  if (typeof sunoPanel === 'function') sunoPanel(work, connection).catch(() => sunoConnectionLine(connection, () => sunoPanel(work, connection)));
+  else sunoConnectionLine(connection, () => sunoConnectionLine(connection));
   section.append(connection, studioField('Üretim briefi', prompt), exportPrompt,
     element('p', 'Müzik Suno’da üretilir; çıkan dosyayı esere eklemen yeterli.'));
   return section;

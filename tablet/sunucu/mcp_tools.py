@@ -910,3 +910,29 @@ def call(database,root,data,secret,requester=transport):
     label='MCP üretim aracı' if data.get('mode')=='production' else 'MCP seçili okuma aracı'
     return paid_requests.run(database,payload,label,approved)
 
+
+def call_auto(database,root,server_id,tool_name,arguments,*,work,request_id='',requester=None):
+    """Onaysız çağrı yolu — yalnız Suno önayarı + Müzisyen odası + resmî uç nokta + kayıtlı araç (6v).
+    Kredi freni ve ek ücret onayı ``suno_music.gate``'tedir; burada yalnız kapsam ve şema denetlenir.
+    Üretim çağrıları ``paid_requests`` ile tekrar korumalı (aynı istek kimliği ikinci kez gitmez)."""
+    with database() as db:
+        row=db.execute('SELECT * FROM mcp_tool_servers WHERE id=? AND enabled=1',(server_id,)).fetchone()
+        if not row or row['preset']!='suno_official' or row['room']!='Müzisyen' or row['endpoint']!=PRESETS['suno_official']['endpoint']:
+            raise ValueError('Onaysız MCP çağrısı yalnız Müzisyen odasındaki resmî Suno bağlantısına açık.')
+        if work or request_id:studio.work_row(db,work)
+    tool=next((t for t in json.loads(row['tools']) if t['name']==tool_name),None)
+    if not tool:raise ValueError('Suno aracı kayıtlı değil; araç listesini yenile.')
+    headers=validate(tool['inputSchema'],arguments)
+    params={'name':tool_name,'arguments':arguments,'_headers':headers}
+    readonly=(tool.get('annotations') or {}).get('readOnlyHint') is True or not request_id
+    def action():
+        result=authorized(server_id,row['endpoint'],'tools/call',params,requester)
+        if result.get('isError'):
+            texts=' '.join(str(p.get('text','')) for p in (result.get('content') or []) if isinstance(p,dict))
+            raise ValueError('Suno aracı hata bildirdi: '+texts[:200])
+        return result
+    if readonly:
+        return action()
+    payload={'request_id':request_id,'server':server_id,'tool':tool_name,'arguments':arguments,'work':work}
+    return paid_requests.run(database,payload,'Suno otomatik üretim',action)
+

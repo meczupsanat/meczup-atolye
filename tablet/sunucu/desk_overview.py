@@ -201,11 +201,19 @@ def daily_brief(db, now=None):
         flow.update(flow_sound.brief(db))
     except Exception:
         flow = {'requests': [], 'unmatched': [], 'sound': [], 'offer': None}
+    try:
+        import suno_music  # 6v: Suno işleri (onay, elle görev, soru, tamam + Geri al)
+        suno = suno_music.brief(db)
+    except Exception:
+        suno = []
+    waiting = sum(1 for j in suno if j['state'] in ('onay', 'soru'))
+    if waiting:
+        lines.insert(0, f'Suno’da senden yanıt bekleyen {waiting} müzik işi var.')
     if flow['requests']:
         lines.insert(0, f"Flow’da üretilecek {len(flow['requests'])} sahne var; istemler kartlarda hazır.")
     if not lines:
         lines.append('Bugün sakin: yürüyen iş, bekleyen onay ya da yaklaşan yayın yok.')
-    return {'greeting': _greeting(now), 'lines': lines[:6], 'model_notices': notices[:3], 'flow': flow,
+    return {'greeting': _greeting(now), 'lines': lines[:6], 'model_notices': notices[:3], 'flow': flow, 'suno': suno,
             'hint': 'Meczup’a bir iş yazdığında burada yürüyen işler ve onayların görünür.'}
 
 
