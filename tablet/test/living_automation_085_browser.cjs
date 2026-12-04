@@ -288,28 +288,32 @@ finally:
     await phone.waitForFunction(() => document.getElementById('connection').textContent === 'Bağlı');
     assert.equal(await phone.locator('#login').isVisible(), false, 'Login wall must stay hidden after reload');
 
-    // 2C. Unified Phone Approvals Inbox (/api/telefon-ozet + /api/telefon-karar) — including Bağımsız Araştırma Önerisi!
+    // 2C. S9: telefonda Onay listesi (masadaki Bugün kartlarının aynısı) — Bağımsız Araştırma Önerisi dahil.
     await phone.locator('[data-phone-tab="approvals"]').click();
-    const pitchPhoneCard = phone.locator('#phone-unified-host article', {hasText: 'Bağımsız Araştırma Önerisi'}).first();
+    const pitchPhoneCard = phone.locator('#phone-unified-host .phone-approval', {hasText: 'Araştırma önerisi'}).first();
     await pitchPhoneCard.waitFor();
-    await pitchPhoneCard.getByRole('button', {name: '✅ Onayla ve Başlat', exact: true}).click();
-    const postCard = phone.locator('#phone-unified-host article', {hasText: 'Telefon onay kutusu için örnek şiir notu'});
-    await postCard.waitFor();
-    await phone.locator('#phone-unified-host').getByText(/Doğrudan Oda Teslimi/).waitFor();
-    await postCard.getByRole('button', {name: '✅ Onayla', exact: true}).click();
-    await phone.waitForFunction(() => {
-      const txt = document.getElementById('phone-unified-host')?.textContent || '';
-      return !txt.includes('Telefon onay kutusu için örnek şiir notu');
+    await pitchPhoneCard.locator('summary').click();
+    await pitchPhoneCard.getByRole('button', {name: 'Onayla ve başlat', exact: true}).click();
+    const postId = await phone.evaluate(async () => {
+      const r = await fetch('/api/telefon-ozet', {headers: {Authorization: 'Bearer ' + localStorage.getItem('meczup-phone-code')}});
+      return (await r.json()).character_posts.find(p => p.body.includes('Telefon onay kutusu için örnek şiir notu')).id;
     });
+    const postCard = phone.locator('#phone-unified-host [data-phone-card="paylasim:' + postId + '"]');
+    await postCard.waitFor();
+    await postCard.locator('summary').click();
+    await postCard.getByText('Telefon onay kutusu için örnek şiir notu').waitFor();
+    await phone.locator('#phone-unified-host').getByText(/Doğrudan oda teslimi/).waitFor();
+    await postCard.getByRole('button', {name: 'Onayla', exact: true}).click();
+    await phone.waitForFunction(id => !document.querySelector('[data-phone-card="paylasim:' + id + '"]'), postId);
 
-    // 2D. Remote Phone Instruction (/api/telefon-talimat)
-    await phone.locator('[data-phone-tab="instruction"]').click();
-    await phone.getByRole('heading', {name: /Hızlı Talimat/}).waitFor();
-    const phoneText = await phone.locator('#phone-unified-host').innerText();
+    // 2D. S9: talimat telefonda Meczup sohbetinden (eski Hızlı Talimat formu yok).
+    await phone.locator('[data-phone-tab="meczup"]').click();
+    assert.equal(await phone.getByText(/Hızlı Talimat/).count(), 0);
+    const phoneText = await phone.locator('#phone-chat-host').innerText();
     assert.ok(!/\b(Rues|Cinecode|Hermes)\b/i.test(phoneText), 'No external inspiration names on Phone');
-    await phone.locator('#phone-unified-host textarea').fill('Telefondan dışarıdan akşam şiir özeti başlat.');
-    await phone.getByRole('button', {name: /Talimatı Atölye’ye Gönder/}).click();
-    await phone.getByRole('heading', {name: /Çalışan Atölye Zincirleri/}).waitFor();
+    await phone.locator('#phone-chat-host textarea[data-chat-input]').fill('Akşam şiir özeti için kısa bir metin yaz.');
+    await phone.getByRole('button', {name: 'Gönder', exact: true}).click();
+    await phone.locator('#phone-chat-host .meczup-dialogue-turn.is-user', {hasText: 'Akşam şiir özeti'}).waitFor();
 
     // Verify mobile layout has zero horizontal overflow
     assert.equal(await phone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);

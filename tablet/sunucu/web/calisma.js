@@ -2109,7 +2109,7 @@ if (!isPhone) {
   byId('room-analysis').addEventListener('click', () => studioAction(byId('room-analysis'), () => showWorkAnalysis()));
   byId('room-ledger').addEventListener('click', () => studioAction(byId('room-ledger'), () => showWorkLedger()));
   byId('agent-chat').addEventListener('click', () => studioAction(byId('agent-chat'), () => showConversation(selectedRoom, chosenAgent)));
-} else {
+} else if (byId('phone-publication')) {
   byId('phone-publication').addEventListener('click', () => studioAction(byId('phone-publication'), () => showPublication()));
 }
 

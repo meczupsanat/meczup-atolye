@@ -456,15 +456,15 @@ class ChainVoiceTests(SunoBase):
         self.assertEqual(len(notices), 1)
         self.assertEqual(notices[0]['message'], '')
         self.assertTrue(notices[0]['answer'].startswith('Müzik Atölyesi bildirdi · '))
-        self.assertIn('2 sürüm üretti; dinleyip beğendiğini seçmeni bekliyorum. Kararın Bugün’deki kartta', notices[0]['answer'])
+        self.assertIn('2 sürüm üretti; dinleyip beğendiğini seçmeni bekliyorum. Kararın kartta', notices[0]['answer'])
         with atolye.database() as db:
             self.assertEqual(chain_voice.sync(db), 0)  # aynı haber ikinci kez yazılmaz
         # sahibin kendi seçimi haber üretmez
         suno_music.choose(atolye.database, atolye.asset_root(), job['id'], 'c1', caller=FakeSuno(), http=http_ok)
         with atolye.database() as db:
             self.assertEqual(chain_voice.sync(db), 0)
-        # model geçmişinde bildirim boş "Sen" satırı üretmez, Meczup'un sözü olarak durur
+        # S9: bildirim ekranda kalır ama modele giden sohbet geçmişine girmez (gerçek sohbetin yerini kaplamaz)
         import meczup_dialogue
         with atolye.database() as db:
             turns = meczup_dialogue._turns(db)
-        self.assertEqual(turns[-1]['message'], '')
+        self.assertFalse(any('bildirdi ·' in t['answer'] for t in turns))

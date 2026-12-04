@@ -299,7 +299,7 @@ def which_work_reply():
 
 def pending_offer(db):
     """Son iki sohbet turundaki en yeni "İş olarak başlatayım mı?" sorusu (cevapsız kalanlar düşer)."""
-    turns = [r[0] for r in db.execute('SELECT id FROM meczup_conversation ORDER BY created DESC,id DESC LIMIT 2')]
+    turns = [r[0] for r in db.execute("SELECT id FROM meczup_conversation WHERE mode!='bildirim' ORDER BY created DESC,id DESC LIMIT 2")]
     for turn in turns:
         row = db.execute("SELECT * FROM meczup_chat_launches WHERE turn=? AND state='offered'", (turn,)).fetchone()
         if row:

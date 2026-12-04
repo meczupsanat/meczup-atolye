@@ -181,8 +181,10 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
   const panel = chatWorkspace.begin('meczup', 'Meczup', true, !forceRefresh, autoFocus);
   let state, planOptions, library;
   try {
+    // S9: telefonda aynı sohbet; çok odalı plan ve eser kitaplığı ana cihazda kalır (telefon yalnız sohbeti okur).
     const loaded = await Promise.all([
-      api(queryPath('/api/meczup-sohbet', {focus:window.activeFocusWork || ''})), api('/api/meczup-sohbet-planlar'), api('/api/eserler')
+      api(queryPath('/api/meczup-sohbet', {focus:window.activeFocusWork || ''})),
+      isPhone ? {items:[]} : api('/api/meczup-sohbet-planlar'), isPhone ? {works:[]} : api('/api/eserler')
     ]);
     [state, {items:planOptions}, library] = loaded;
   } catch (error) {
@@ -240,9 +242,12 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
     transcript.append(card);
     return card;
   };
+  // S9 (6k): telefonda Bugün özeti sohbetin ilk mesajıdır (Meczup'un ağzından; kartlar Onay sekmesinde).
+  const phoneBrief = isPhone && typeof phoneBriefTurn === 'function' ? phoneBriefTurn() : null;
+  if (phoneBrief) transcript.append(phoneBrief);
   // S12 (a): boş sohbet yer kaplamaz; çerçeve yalnız yazma satırı kadar kalır.
-  transcript.hidden = !state.turns.length;
-  panel.closest('.chat-frame')?.classList.toggle('is-empty', !state.turns.length);
+  transcript.hidden = !state.turns.length && !phoneBrief;
+  panel.closest('.chat-frame')?.classList.toggle('is-empty', !state.turns.length && !phoneBrief);
   for (const turn of state.turns) {
     // Silsileyle haber: oda → Meczup → sen. Sahip mesajı yok; yalnız Meczup konuşur.
     if (turn.mode === 'bildirim') { renderTurn('Meczup · bildirim', turn.answer, turn.id, 'answer').classList.add('is-notice'); continue; }
@@ -326,7 +331,7 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
     [item.plan,item.work_title+' · '+item.title]));
   const chosenPlan=()=>planOptions.find(item=>item.plan===planPicker.value);
   const message=studioControl('textarea',{rows:2,maxLength:4000,required:true,
-    value:seed || meczupChatDraft,placeholder:'Meczup’la konuş veya bir iş ver… (Ctrl+Enter ile gönder)'});
+    value:seed || meczupChatDraft,placeholder:isPhone?'Meczup’la konuş veya bir iş ver…':'Meczup’la konuş veya bir iş ver… (Ctrl+Enter ile gönder)'});
   message.setAttribute('aria-label','Meczup’a sohbet mesajı');
   message.dataset.chatInput = 'true';
   const consentDetails=element('details');
@@ -373,7 +378,7 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
   const send=studioForm('Meczup’a sohbet mesajı gönder',async()=>{
     const typed=message.value.trim();
     if(!typed)return;
-    if (meczupExplicitTaskCommand(typed)) {
+    if (!isPhone && meczupExplicitTaskCommand(typed)) {
       meczupTaskDraft(meczupConversationTaskDraft(state.turns));
       notify('Düzenlenebilir talimat taslağı açıldı.');
       return;
@@ -460,7 +465,8 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
   send.form.classList.add('chat-composer');
   const entry = element('div', '', 'chat-entry-row');
   const chip = meczupContextChip(state.chat_context, send.form, entry, refreshChat);
-  entry.append(attachBtn, ...(chip ? [chip] : []), message, send.action);
+  // S9: telefonda "Dosya ekle" yok (dosya ana cihazda eklenir; Flow klibi Onay'daki karttan gelir).
+  entry.append(...(isPhone ? [] : [attachBtn]), ...(chip ? [chip] : []), message, send.action);
   send.form.append(status, preview, entry, consentDetails);
   send.action.textContent = 'Gönder';
   send.action.classList.add('chat-send');

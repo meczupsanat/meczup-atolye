@@ -37,7 +37,9 @@ finally:fixture.doCleanups()
     };
     await page.goto(info.phone+'/telefon#baglan='+info.code);
     await page.waitForFunction(()=>document.getElementById('connection').textContent==='Bağlı',null,{timeout:10000});
-    await page.getByRole('button',{name:/^Ekip teslimi/}).click();
+    // S9: ekip teslimi Onay listesinde bir kart; dokununca "Teslim v1 incele".
+    await page.locator('[data-phone-tab="approvals"]').click();
+    await page.locator('.phone-approval',{hasText:'Ekip teslimi · v1'}).locator('summary').click();
     await page.getByRole('button',{name:'Teslim v1 incele',exact:true}).click();
     await page.getByRole('heading',{name:'Ekip teslimi · v1',exact:true}).waitFor();
     await page.getByRole('button',{name:'Dosyayı incele · esik-v1.txt',exact:true}).click();

@@ -36,6 +36,11 @@ def revision(db, job, delivery):
 
 def listing(db, session):
     require_session(db,session)
+    return pending(db)
+
+
+def pending(db):
+    """Onay bekleyen ekip teslimleri (S9: telefon Onay listesi ve özet sayısı aynı kaynaktan)."""
     items = []
     for row in db.execute("SELECT j.*,w.title AS work_title,w.rooms FROM company_jobs j JOIN works w ON w.id=j.work "
                           "WHERE j.state='Onay bekliyor' ORDER BY j.created DESC"):

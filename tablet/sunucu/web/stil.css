@@ -2274,3 +2274,71 @@ mark.chat-part { background: rgba(231, 196, 139, .32); color: inherit; border-bo
 .flow-card-done { background: transparent; }
 .flow-card button, .flow-unmatched button { min-height: 48px; }
 .flow-offer input { flex: 1 1 14rem; min-height: 48px; }
+
+/* S9 — Telefon: tek yüzey Meczup sohbeti + Onay (6h + 6k). Altta iki sekme, üstte tek satır durum, her hedef ≥ 48 px. */
+body.phone main { padding: .5rem .6rem calc(72px + env(safe-area-inset-bottom)); }
+body.phone .intro { display: none; }
+body.phone #workspace > .desk-frame, body.phone #desk-bottom { display: none; }
+body.phone .phone-tabs {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; margin: 0;
+  display: grid; grid-template-columns: 1fr 1fr; gap: .5rem;
+  padding: .45rem .6rem calc(.45rem + env(safe-area-inset-bottom));
+  background: #101720; border-top: 1px solid var(--line);
+}
+body.phone .phone-tabs button { min-height: 52px; font-size: 1rem; border-radius: 12px; }
+body.phone .phone-tabs span { font-size: .9rem; }
+.phone-status-line { margin: 0 0 .45rem; font-size: .84rem; line-height: 1.4; color: #d6dde2; }
+.phone-status-line[hidden] { display: none; }
+#phone-live::before { content: '●'; margin-inline-end: .35rem; color: #7f8b93; }
+#phone-live.is-busy::before { color: #8fd3a9; }
+#phone-model { color: #c9d1d6; }
+#phone-model::before { content: ' · '; color: var(--muted); }
+#phone-model:empty { display: none; }
+#phone-model[data-level=warn], #phone-model[data-level=over] { color: var(--gold); }
+.phone-chat-host[hidden], .phone-approvals[hidden] { display: none !important; }
+body.phone header.top { padding-top: .35rem; padding-bottom: .35rem; }
+body.phone .phone-chat-host .chat-frame.is-docked {
+  height: calc(100dvh - 205px - env(safe-area-inset-bottom)); max-height: none; min-height: 320px;
+  border-radius: 12px;
+}
+body.phone .phone-chat-host .chat-frame > .window-titlebar,
+body.phone .phone-chat-host .chat-dock-resize { display: none; }
+body.phone .phone-chat-host .chat-panel { padding: .35rem .5rem .45rem; }
+body.phone .phone-chat-host .chat-transcript { padding: .3rem .2rem; }
+body.phone .meczup-dialogue-turn.is-brief { border-inline-start: 3px solid rgba(232, 186, 118, .55); }
+body.phone .phone-brief-lines { margin: .2rem 0 .3rem; padding-inline-start: 1.1rem; }
+body.phone .phone-brief-lines li { margin: .2rem 0; line-height: 1.45; }
+body.phone .chat-entry-row { gap: .4rem; }
+body.phone .chat-entry-row textarea { min-height: 48px; font-size: 1rem; }
+body.phone button, body.phone select, body.phone summary,
+body.phone .phone-approvals a, body.phone .chat-settings summary { min-height: 48px; }
+body.phone .chat-context-chip { max-width: 9rem; }
+.phone-approvals { display: flex; flex-direction: column; gap: .55rem; }
+.phone-approval, body.phone .phone-approvals .flow-card {
+  border: 1px solid rgba(232, 186, 118, .26); border-radius: 12px; background: rgba(20, 31, 43, .92);
+}
+.phone-approval > summary {
+  display: grid; gap: .15rem; padding: .6rem .8rem; cursor: pointer; list-style: none;
+}
+.phone-approval > summary::-webkit-details-marker { display: none; }
+.phone-approval > summary::after { content: 'Dokun: incele ve karar ver'; font-size: .78rem; color: var(--muted); }
+.phone-approval[open] > summary::after { content: ''; }
+.phone-approval-title { overflow-wrap: anywhere; }
+.phone-approval-reason { font-size: .86rem; color: #e2c48f; overflow-wrap: anywhere; }
+.phone-approval-body { padding: 0 .8rem .75rem; display: grid; gap: .45rem; }
+.phone-approval-text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; line-height: 1.5; }
+.phone-approval-body textarea { width: 100%; box-sizing: border-box; min-height: 48px; }
+.phone-check { display: flex; gap: .5rem; align-items: center; min-height: 48px; }
+.phone-check input { width: 24px; height: 24px; }
+.phone-revision { display: grid; gap: .45rem; }
+body.phone .phone-approvals .flow-card { padding: .6rem .8rem; }
+body.phone .phone-approvals .flow-card-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
+.phone-empty { color: var(--muted); padding: .6rem .2rem; }
+body.phone #queue { margin-top: .6rem; }
+body.phone .chat-tools { flex-wrap: nowrap; gap: 0; overflow-x: auto; }
+body.phone .chat-tools button { padding: 0 .55rem; font-size: .8rem; white-space: nowrap; }
+body.phone .phone-approvals .flow-card-actions a {
+  display: inline-flex; align-items: center; min-height: 48px; padding: 0 .8rem;
+  border: 1px solid var(--line); border-radius: 10px; color: #f3dcb6; text-decoration: none;
+}
+body.phone .phone-chat-host .chat-settings > summary { min-height: 48px; display: flex; align-items: center; }

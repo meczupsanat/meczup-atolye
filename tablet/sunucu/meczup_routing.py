@@ -398,7 +398,7 @@ def conversation_work(db, now=None, works=None):
     if _table(db, 'meczup_free_turns'):
         free = {r[0] for r in db.execute('SELECT turn FROM meczup_free_turns')}
     if _table(db, 'meczup_conversation'):
-        rows = db.execute('SELECT id,message,answer,created FROM meczup_conversation '
+        rows = db.execute("SELECT id,message,answer,created FROM meczup_conversation WHERE mode!='bildirim' "
                           'ORDER BY created DESC,id DESC LIMIT ?', (CONTEXT_TURNS,)).fetchall()
         for row in rows:
             when = _parse(row['created'])
@@ -527,7 +527,7 @@ def initialize(db):
 def _last_turn_time(db):
     if not _table(db, 'meczup_conversation'):
         return None
-    row = db.execute('SELECT created FROM meczup_conversation ORDER BY created DESC LIMIT 1').fetchone()
+    row = db.execute("SELECT created FROM meczup_conversation WHERE mode!='bildirim' ORDER BY created DESC LIMIT 1").fetchone()
     return _parse(row[0]) if row else None
 
 

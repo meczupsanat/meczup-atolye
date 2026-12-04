@@ -40,7 +40,9 @@ function sunoCard(job, refresh, {showWork = false} = {}) {
     row.append(studioLink('Suno’yu aç', 'https://suno.com/create'));
     row.append(studioButton('Tamam', () => sunoAction({action:'seen', id:job.id}, refresh)));
   } else if (job.state === 'baglanti') {
-    row.append(studioButton('Suno’yu bağla', () => connectMcpPreset('suno_official', refresh)));
+    // S9: bağlantı (OAuth) ana cihazda; telefon yalnız söyler.
+    if (isPhone) card.append(element('p', 'Suno’yu ana cihazda bağla (Müzik paneli).', 'flow-card-note'));
+    else row.append(studioButton('Suno’yu bağla', () => connectMcpPreset('suno_official', refresh)));
   } else if (job.state === 'secim' || job.state === 'tamam') {
     // Suno indirme hakkı sınırlı: sürümleri Suno'da dinle, yalnız seçtiğini indir (aynı şarkı yeniden sayılmaz).
     (job.clips || []).forEach((clip, index) => {
@@ -53,7 +55,7 @@ function sunoCard(job, refresh, {showWork = false} = {}) {
   if (job.state === 'secim') {
     row.append(studioButton('Şimdilik değil', () => sunoAction({action:'seen', id:job.id}, refresh)));
   } else if (job.state === 'tamam') {
-    for (const out of job.assets || []) row.append(studioButton(out.name, () => downloadWorkAsset(out.asset, out.name)));
+    if (!isPhone) for (const out of job.assets || []) row.append(studioButton(out.name, () => downloadWorkAsset(out.asset, out.name)));
     row.append(studioButton('Geri al', () => sunoAction({action:'undo', id:job.id}, refresh)));
     row.append(studioButton('Tamam', () => sunoAction({action:'seen', id:job.id}, refresh)));
   } else if (job.state === 'hata') {
@@ -70,7 +72,7 @@ function musicOpCard(op, refresh, {showWork = false} = {}) {
   if (showWork && op.work_title) card.append(element('span', op.work_title, 'flow-card-work'));
   card.append(element('p', op.state_label + (op.note ? ' · ' + op.note : ''), 'flow-card-note'));
   const row = element('div', '', 'flow-card-actions');
-  for (const out of op.outputs || []) row.append(studioButton(out.name, () => downloadWorkAsset(out.asset, out.name)));
+  if (!isPhone) for (const out of op.outputs || []) row.append(studioButton(out.name, () => downloadWorkAsset(out.asset, out.name)));
   if (op.undo) row.append(studioButton('Geri al', async () => { const r = await api('/api/muzik-odasi', {action:'undo', id:op.id}); notify(r.notice); await refresh(); }));
   if (['tamam', 'hata', 'soru'].includes(op.state)) row.append(studioButton('Tamam', async () => { await api('/api/muzik-odasi', {action:'seen', id:op.id}); await refresh(); }));
   if (row.childElementCount) card.append(row);

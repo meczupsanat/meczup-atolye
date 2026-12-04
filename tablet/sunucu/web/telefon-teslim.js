@@ -185,7 +185,5 @@ async function showPhoneTeamDelivery(job, version) {
   panel.append(approve.form,revise.form);
 }
 
-if (isPhone && byId('phone-team')) {
-  byId('phone-team').addEventListener('click',() => studioAction(byId('phone-team'),showPhoneTeamList));
-  byId('desk-dialog').addEventListener('close',() => clearPhoneTeamView());
-}
+// S9: ekip teslimleri telefonda Onay listesindeki kartlardan açılır (ayrı sekme yok).
+if (isPhone) byId('desk-dialog').addEventListener('close',() => clearPhoneTeamView());

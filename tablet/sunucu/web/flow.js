@@ -7,7 +7,8 @@ async function flowUploadClip(request, file) {
   }
   const response = await fetch(queryPath('/api/eser-dosya', {work:request.work, name:file.name, flow_request:request.id,
     request_id:newRequestId()}), {
-    method:'POST', headers:{Authorization:'Bearer ' + token, 'Content-Type':'application/octet-stream'}, body:file
+    method:'POST', headers:{Authorization:'Bearer ' + token, 'Content-Type':'application/octet-stream',
+      ...(isPhone ? {'X-Meczup-Device':'phone'} : {})}, body:file
   });
   const result = await response.json();
   if (!response.ok) throw new Error(result.error || 'Klip yüklenemedi.');
@@ -129,6 +130,14 @@ function flowSoundLine(item, refresh) {
 function flowOfferCard(offer, refresh) {
   const card = element('div', '', 'flow-card flow-offer');
   card.append(element('p', offer.text, 'flow-card-note'));
+  if (isPhone) {
+    // S9: anahtar telefondan girilmez (kasaya ana cihazda yazılır).
+    card.append(element('p', 'Anahtarı ana cihazda bağla.', 'flow-card-note'), studioButton('Şimdilik değil', async () => {
+      await api('/api/flow-ses', {action:'dismiss_offer'});
+      await refresh();
+    }));
+    return card;
+  }
   const key = element('input');
   key.type = 'password';
   key.autocomplete = 'off';

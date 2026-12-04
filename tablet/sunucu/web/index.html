@@ -33,6 +33,7 @@
  <script src="/suno.js" defer></script>
  <script src="/episode-studio.js" defer></script>
  <script src="/automation-studio.js" defer></script>
+ <script src="/telefon.js" defer></script>
  <script src="/hafiza.js" defer></script>
 <title>Meczup Atölye</title>
 </head>
@@ -70,18 +71,13 @@
   </div>
  </dialog>
  <div id="workspace" hidden>
+  <p id="phone-status-line" class="phone-status-line" role="status" hidden><span id="phone-live">Durum kontrol ediliyor…</span><span id="phone-model"></span></p>
+  <section id="phone-chat-host" class="phone-chat-host" aria-label="Meczup sohbeti" hidden></section>
+  <section id="phone-unified-host" class="studio-list phone-approvals" aria-label="Onayını bekleyenler" hidden></section>
   <nav class="phone-tabs" aria-label="Telefon paneli" hidden>
-   <button type="button" data-phone-tab="instruction" aria-pressed="true">Talimat</button>
-   <button type="button" data-phone-tab="status" aria-pressed="false">Durum</button>
+   <button type="button" data-phone-tab="meczup" aria-pressed="true">Meczup</button>
    <button type="button" data-phone-tab="approvals" aria-pressed="false">Onay <span id="phone-count">0</span></button>
-   <button type="button" id="phone-publication">Yayın onayı <span id="phone-publication-count">0</span></button>
-   <button type="button" id="phone-team">Ekip teslimi <span id="phone-team-count">0</span></button>
   </nav>
-  <section id="phone-today" class="panel" aria-labelledby="phone-today-title" hidden>
-   <h2 id="phone-today-title">Bugün</h2>
-   <p id="phone-today-summary"></p>
-  </section>
-  <section id="phone-unified-host" class="studio-list" hidden></section>
   <div class="desk-frame">
    <aside class="desk-rail" id="left-rail">
     <button class="rail-toggle" id="open-today" type="button" aria-controls="today" aria-expanded="false" aria-label="Bugün" data-tip="Bugün"><span class="rail-icon" aria-hidden="true">☀</span><span class="rail-caption" aria-hidden="true">Bugün</span></button>

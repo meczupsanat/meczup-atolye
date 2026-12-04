@@ -88,20 +88,23 @@ let taskTarget = '';
 let taskRoom = '';
 let taskCompanyJob = '';
 let taskRevisionOf = '';
-let phoneTab = 'instruction';
+let phoneTab = 'meczup';
 let refreshAgain = false;
 let visibleNotice;
 if (isPhone) {
+  // S9 (6h + 6k): telefonun tek yüzeyi Meczup sohbeti; altta yalnız "Meczup" ve "Onay N".
+  // Üstte canlı durum + model durumu tek satır. Eski Hızlı Talimat / yönlendirme / Yeni talimat formu yok.
   byId('task-context').checked = false;
   byId('task-context-label').hidden = true;
   document.body.classList.add('phone');
-  byId('heading').textContent = 'Telefon paneli';
+  filter = 'pending';
+  byId('heading').textContent = 'Meczup';
   document.querySelector('.phone-tabs').hidden = false;
   document.querySelector('.brand').removeAttribute('href');
   byId('queue').hidden = true;
-  byId('phone-today').hidden = false;
-  if (byId('phone-unified-host')) byId('phone-unified-host').hidden = false;
-  byId('task-form').hidden = false;
+  byId('overview').hidden = true;
+  byId('phone-status-line').hidden = false;
+  byId('phone-chat-host').hidden = false;
 } else {
   byId('desk-dock').hidden = false;
   byId('desk-bottom').hidden = false;
@@ -326,7 +329,7 @@ function render() {
   byId('active').textContent = activeParts.join(' · ');
   const roomPending = roomTasks.filter(task => task.state === 'Onay bekliyor').length;
   byId('pending').textContent = roomPending + ' onay bekliyor';
-  byId('phone-count').textContent = pending;
+  if (isPhone) window.phonePendingTasks = pending;  // S9: Onay sayısına telefon.js ekler
   byId('open-tasks').textContent = pending ? 'İşler · ' + pending + ' onay' : 'İşler';
   if (chosenAgent) renderAgentWork(chosenAgent);
 
@@ -364,16 +367,9 @@ async function refresh() {
     if (!isPhone && firstConnection) refreshToday(true);
     if (!isPhone && firstConnection && typeof maybeShowMemorySeed === 'function') maybeShowMemorySeed();
     if (isPhone) {
-      byId('phone-publication-count').textContent = data.pendingPublications ?? 0;
-      if (byId('phone-team-count')) byId('phone-team-count').textContent = (data.team_deliveries || []).length;
       if (typeof updatePhoneTeamStatus === 'function') updatePhoneTeamStatus(data.team_deliveries || []);
-      const running = data.tasks.filter(task => ['Kuyrukta', 'Çalışıyor'].includes(task.state)).length;
-      const approvals = data.tasks.filter(task => task.state === 'Onay bekliyor').length;
-      const unifiedPending = (data.pendingMeczupApprovals ?? 0) + (data.pendingCharacterPosts ?? 0) + (data.pendingComments ?? 0) + (data.pendingResearchPitches ?? 0) + (data.pendingSpecialistSuggestions ?? 0) + (data.pendingSkillGrowth ?? 0) + (data.pendingTrustSuggestions ?? 0);
-      byId('phone-today-summary').textContent =
-        [running + ' yürüyen görev', (approvals + unifiedPending) + ' onay', (data.team_deliveries || []).length + ' ekip teslimi',
-          (data.pendingPublications ?? 0) + ' yayın onayı'].join(' · ');
-      if (firstConnection && typeof refreshUnifiedPhoneView === 'function') refreshUnifiedPhoneView();
+      // S9: üst satır, Onay listesi ve Meczup sohbeti telefon.js'te (masadaki bileşenlerle).
+      if (typeof refreshUnifiedPhoneView === 'function') refreshUnifiedPhoneView(firstConnection);
     }
     byId('mode-row').hidden = isPhone && !data.gemini;
     byId('demo-label').hidden = !isPhone || data.gemini;
@@ -1340,16 +1336,18 @@ for (const tab of document.querySelectorAll('[data-filter]')) {
   });
 }
 function setPhoneTab(tab) {
-  phoneTab = tab;
-  filter = tab === 'approvals' ? 'pending' : 'all';
-  byId('overview').hidden = phoneTab !== 'instruction';
-  byId('queue').hidden = phoneTab === 'instruction';
-  byId('queue-title').textContent = phoneTab === 'approvals' ? 'Bekleyen onaylar' : 'Görev durumu';
+  // S9: iki sekme — Meczup (sohbet) ve Onay (masadaki Bugün kartlarının aynısı, tek liste).
+  phoneTab = tab === 'approvals' ? 'approvals' : 'meczup';
+  filter = 'pending';
+  byId('phone-chat-host').hidden = phoneTab !== 'meczup';
+  byId('phone-unified-host').hidden = phoneTab !== 'approvals';
+  byId('queue').hidden = phoneTab !== 'approvals' || !window.phonePendingTasks;
+  byId('queue-title').textContent = 'Ajan görevleri';
   for (const control of document.querySelectorAll('[data-phone-tab]')) {
-    control.setAttribute('aria-pressed', String(control.dataset.phoneTab === tab));
+    control.setAttribute('aria-pressed', String(control.dataset.phoneTab === phoneTab));
   }
   render();
-  if (typeof refreshUnifiedPhoneView === 'function') refreshUnifiedPhoneView();
+  if (typeof refreshUnifiedPhoneView === 'function') refreshUnifiedPhoneView(true);
 }
 
 for (const control of document.querySelectorAll('[data-phone-tab]')) {

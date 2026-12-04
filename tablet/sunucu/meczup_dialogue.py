@@ -124,8 +124,10 @@ def _request(data):
 
 
 def _turns(db, limit=8, max_answer_chars=900):
+    # S9 (4 Aralık kullanıcı kararı): bildirim turları ekranda kalır ama modele giden geçmişe girmez;
+    # gerçek sohbetin yerini kaplamasınlar (0 token, Meczup'un hafızası sohbetin kendisi).
     turns=[dict(row) for row in db.execute("""SELECT message,answer,created FROM meczup_conversation
-       ORDER BY created DESC,id DESC LIMIT ?""",(limit,))]
+       WHERE mode!='bildirim' ORDER BY created DESC,id DESC LIMIT ?""",(limit,))]
     cleaned=[]
     for row in reversed(turns):
         ans=str(row.get('answer') or '')

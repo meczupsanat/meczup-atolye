@@ -248,6 +248,22 @@ PHONE_TEAM_READ = {'/api/telefon-teslimler','/api/telefon-teslim','/api/telefon-
 PHONE_TEAM_POST = {'/api/telefon-teslim-karar'}
 PHONE_UNIFIED_READ = {'/api/telefon-ozet'}
 PHONE_UNIFIED_POST = {'/api/telefon-karar','/api/telefon-talimat','/api/hata-kaydi'}
+# S9 (telefon): telefonun tek yüzeyi Meczup sohbeti + Onay. Masadaki bileşenler aynen kullanılır; telefon oturumu
+# yalnız sohbet işlemlerine ve kart kararlarına ulaşır (ayar, bağlantı, anahtar, indirme ana cihazda kalır).
+PHONE_CHAT_READ = {'/api/meczup-sohbet', '/api/meczup-sohbet-durum'}
+PHONE_CHAT_ACTIONS = {
+    '/api/meczup-sohbet': None, '/api/meczup-sohbet-onizle': None,
+    '/api/hiyerarsi-islem': {'chat_launch', 'chat_undo', 'chat_dismiss', 'chat_context', 'chat_convert',
+                             'chat_compile', 'chat_ask_first', 'chat_suggestion_dismiss', 'chain_undo'},
+    '/api/suno': {'approve', 'cancel', 'answer', 'seen', 'choose', 'undo'},
+    '/api/muzik-odasi': {'undo', 'seen'},
+    '/api/flow-istek': {'undo', 'force', 'cancel', 'attach', 'dismiss'},
+    '/api/flow-ses': {'undo', 'seen', 'continue_month', 'dismiss_offer'},
+    '/api/model-bildirim': {'undo', 'seen'},
+    '/api/eser-dosya': None,  # yalnız Flow kartındaki "Klibi getir" (flow_request), en çok 128 MB
+}
+PHONE_CHAT_POST = set(PHONE_CHAT_ACTIONS)
+PHONE_FLOW_CLIP_MAX = 128 * 1024 * 1024
 STUDIO_GET.update(PHONE_TEAM_READ - {'/api/telefon-teslim-dosya'})
 STUDIO_GET.update(PHONE_UNIFIED_READ)
 STUDIO_POST.update(PHONE_TEAM_POST)
@@ -294,6 +310,7 @@ ASSETS = {
     '/kurgu.js': ('kurgu.js', 'text/javascript; charset=utf-8'),
     '/project-center.js': ('project-center.js', 'text/javascript; charset=utf-8'),
     '/telefon-teslim.js': ('telefon-teslim.js', 'text/javascript; charset=utf-8'),
+    '/telefon.js': ('telefon.js', 'text/javascript; charset=utf-8'),
     '/atolye.js': ('atolye.js', 'text/javascript; charset=utf-8'),
     '/telefon.webmanifest': ('telefon.webmanifest', 'application/manifest+json'),
     '/simge-192.png': ('simge-192.png', 'image/png'),
@@ -1868,11 +1885,32 @@ class Handler(BaseHTTPRequestHandler):
                 comments_list=community_sync.listing(db,state='pending_approval').get('comments',[])
                 trust_suggestions=trust_system.overview(db)['suggestions']
                 pubs=studio.rows(db.execute(
-                    "SELECT id,work,mode,account,title,body,due,status FROM publication WHERE status='Onay bekliyor' ORDER BY due LIMIT 30"
+                    "SELECT id,work,mode,account,platform,title,body,due,status,created FROM publication WHERE status='Onay bekliyor' ORDER BY due LIMIT 30"
                 ))
                 works_list=studio.rows(db.execute('SELECT id,title,kind FROM works ORDER BY created DESC LIMIT 30'))
                 social_items=social_accounts.listing(db,DB.parent)
+                # S9: telefonun Onay listesi masadaki Bugün ile aynı kaynaktan (Flow/Suno/müzik odası kartları dahil);
+                # üst satır masadaki canlı durum + model durumu.
+                chain_voice.sync(db)
+                team_items=phone_deliveries.pending(db)['items']
+                brief=desk_overview.daily_brief(db)
+                flow=brief.get('flow') or {}
+                room_cards=(len(flow.get('requests') or [])+len(flow.get('unmatched') or [])+len(flow.get('sound') or [])
+                            +(1 if flow.get('offer') else 0)+(1 if flow.get('brake') else 0)
+                            +len(brief.get('suno') or [])+len(brief.get('music') or []))
+                live=desk_overview.live_status(db)
+                try:gateways=model_gateway.listing(db)
+                except Exception:gateways=[]
+                approvals_total=(len(pending_chains)+len(pending_posts)+len(comments_list)+len(pubs)+len(pending_suggestions)
+                                 +len(pending_pitches)+len(pending_skills)+len(trust_suggestions)+len(team_items)+room_cards)
+                chat_last=db.execute('SELECT MAX(created) FROM meczup_conversation').fetchone()[0] \
+                    if db.execute("SELECT 1 FROM sqlite_master WHERE name='meczup_conversation'").fetchone() else ''
                 return {
+                    'brief':brief,
+                    'chat_last':chat_last or '',
+                    'team_deliveries':team_items,
+                    'live':{'label':desk_overview.live_label(live),'busy':bool(live['jobs'] or live['active_rooms'])},
+                    'model':desk_overview.model_status(db,gemini=bool(API_KEY),gemini_paid=bool(API_KEY_PAID),gateways=gateways),
                     'hierarchy_approvals':pending_chains,
                     'active_chains':active_chains,
                     'character_posts':pending_posts,
@@ -1888,7 +1926,7 @@ class Handler(BaseHTTPRequestHandler):
                         'gemini':bool(API_KEY),
                         'default_model':live_default_gemini_model(prefer_pro=True) if API_KEY else '',
                         'connected_accounts':len([a for a in social_items if a.get('connected')]),
-                        'pending_total':len(pending_chains)+len(pending_posts)+len(comments_list)+len(pubs)+len(pending_suggestions)+len(pending_pitches)+len(pending_skills),
+                        'pending_total':approvals_total,
                         'active_chains':len(active_chains),
                     },
                 }
@@ -2142,6 +2180,22 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/api/eser':
                 return {'assets': studio.rows(db.execute('SELECT * FROM assets WHERE work=? ORDER BY created DESC', (work,)))}
             raise ValueError('Bilinmeyen çalışma isteği.')
+
+    def phone_flow_clip(self, query):
+        """S9: telefondan yalnız açık bir Flow isteğinin klibi gelir (doğrudan tablete; bulut yok, ücret yok)."""
+        request_id = str(query.get('flow_request') or '')
+        if not re.fullmatch('[0-9a-f]{32}', request_id) or query.get('quote') or query.get('job') or query.get('operation'):
+            raise PermissionError('Telefondan yalnız Flow kartındaki klip eklenebilir.')
+        size = int(self.headers.get('Content-Length', '0') or 0)
+        if not 0 < size <= PHONE_FLOW_CLIP_MAX:
+            raise ValueError('Flow klibi 1 bayt ile 128 MB arasında olmalı.')
+        if not str(query.get('name') or '').lower().endswith(('.mp4', '.webm', '.mov', '.m4v')):
+            raise ValueError('Flow klibi MP4 ya da WebM olmalı.')
+        with database() as db:
+            row = db.execute("SELECT work FROM flow_requests WHERE id=? AND state IN ('bekliyor','uyumsuz')",
+                             (request_id,)).fetchone()
+        if not row or row['work'] != query.get('work'):
+            raise PermissionError('Bu Flow isteği artık klip beklemiyor; listeyi yenile.')
 
     def save_asset(self, query):
         name = studio.field(query, 'name', 200)
@@ -3875,6 +3929,14 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(403,{'error':'Bu işlem için eşleştirilmiş telefon oturumu gerekli.'})
                 return False
             return True
+        if path in PHONE_CHAT_READ | PHONE_CHAT_POST:
+            # S9: eşli telefon sohbet ve kart kararlarına ulaşır; işlem listesi do_POST'ta denetlenir.
+            if not self.authorized(phone=True):
+                return False
+            if self.phone_session or self.client_address[0] in ('127.0.0.1', '::1'):
+                return True
+            self.reply(403, {'error': 'Bu işlem Atölye’nin ana cihazında kullanılabilir.'})
+            return False
         if path in PHONE_UNIFIED_READ | PHONE_UNIFIED_POST:
             if not self.authorized(phone=True):
                 return False
@@ -4149,7 +4211,10 @@ class Handler(BaseHTTPRequestHandler):
                 return
             try:
                 if path == '/api/eser-dosya':
-                    result = self.save_asset(dict(parse_qsl(request.query, keep_blank_values=True)))
+                    upload_query = dict(parse_qsl(request.query, keep_blank_values=True))
+                    if getattr(self, 'phone_session', False):
+                        self.phone_flow_clip(upload_query)
+                    result = self.save_asset(upload_query)
                 elif path == '/api/cinecode-webm':
                     q = dict(parse_qsl(request.query, keep_blank_values=True))
                     size = int(self.headers.get('Content-Length', '0'))
@@ -4169,6 +4234,11 @@ class Handler(BaseHTTPRequestHandler):
                     data = json.loads(self.rfile.read(size))
                     if not isinstance(data, dict):
                         raise ValueError('Geçersiz istek.')
+                    if (getattr(self, 'phone_session', False) and path in PHONE_CHAT_ACTIONS
+                            and PHONE_CHAT_ACTIONS[path] is not None
+                            and str(data.get('action') or '') not in PHONE_CHAT_ACTIONS[path]):
+                        self.reply(403, {'error': 'Bu işlem Atölye’nin ana cihazında yapılır.'})
+                        return
                     if (self.phone_session and path == '/api/yayin-karar' and
                             (data.get('action') not in ('approve', 'resume', 'cancel')
                              or (data.get('action') == 'approve' and data.get('confirmed') is not True))):
@@ -4308,14 +4378,16 @@ class PhoneHandler(Handler):
             self.send_header('Location', '/telefon')
             self.send_header('Cache-Control', 'no-store')
             self.end_headers()
-        elif path in ASSETS or path in ('/api/atolye', '/api/yayin') or path in PHONE_TEAM_READ or path in PHONE_UNIFIED_READ:
+        elif (path in ASSETS or path in ('/api/atolye', '/api/yayin') or path in PHONE_TEAM_READ
+              or path in PHONE_UNIFIED_READ or path in PHONE_CHAT_READ):
             super().do_GET()
         else:
             self.reply(404, {'error': 'Telefon erişiminde bu sayfa yok.'})
 
     def do_POST(self):
         path = urlsplit(self.path).path
-        if path in ('/api/uzak-arac','/api/mp4-istasyon','/api/gorev', '/api/karar', '/api/yayin-karar') or path in PHONE_TEAM_POST or path in PHONE_UNIFIED_POST:
+        if (path in ('/api/uzak-arac','/api/mp4-istasyon','/api/gorev', '/api/karar', '/api/yayin-karar')
+                or path in PHONE_TEAM_POST or path in PHONE_UNIFIED_POST or path in PHONE_CHAT_POST):
             super().do_POST()
         else:
             self.reply(403, {'error': 'Bu işlem ana cihazdan yapılabilir.'})

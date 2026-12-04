@@ -18,6 +18,7 @@ import json
 import os
 import re
 import shutil
+import sqlite3
 import wave
 
 import agent_skills
@@ -1782,6 +1783,11 @@ def auto_supervise_stage(db, root, run_row, position, job_row, delivery_version,
     db.execute("UPDATE personal_runs SET state='awaiting_review',owner='',lease_until='',heartbeat=? WHERE id=?",
                (studio.stamp(), run_id))
     orchestra_lifecycle.snapshot_handoff(db, work_id, 'Son onay paketi hazır')
+    try:
+        import chain_voice  # S9: son paket de silsileyle haber olarak Meczup sohbetine düşer (0 token)
+        chain_voice.sync(db)
+    except sqlite3.Error:
+        pass
     return {'kind': 'awaiting_owner_approval', 'run': run_id, 'direct_room_return': is_direct_single}
 
 

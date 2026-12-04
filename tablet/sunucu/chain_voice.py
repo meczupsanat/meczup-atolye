@@ -1,14 +1,22 @@
 """Silsileyle haber (4 Aralık 2026 kullanıcı kararı): dikkat isteyen her an sana ajan → oda → Meczup yoluyla ulaşır.
 
-Bugün'deki kart karar yeridir (düğmeler orada). Aynı haber Meczup sohbetine Meczup'un ağzından, işin hangi odadan
-geldiğiyle birlikte tek mesaj olarak düşer; her durum için bir kez (aynı anahtar ikinci kez yazılmaz). Cevabı karttaki
-düğmeyle ya da Meczup'a yazarak verirsin. Yalnız son üç günün dikkat isteyen kayıtlarına bakılır (eski veriyle sel olmaz).
+Kart karar yeridir (masada Bugün, telefonda Onay; düğmeler orada). Aynı haber Meczup sohbetine Meczup'un ağzından,
+işin hangi odadan geldiğiyle birlikte tek mesaj olarak düşer; her durum için bir kez (aynı anahtar ikinci kez yazılmaz).
+Cevabı karttaki düğmeyle verirsin (yazılı cevabı işe çeviren bir yol yok; bkz. SON_HAL 6w gözlem a). Yalnız son üç günün dikkat isteyen kayıtlarına bakılır (eski
+veriyle sel olmaz). Bildirimler 0 token: metin yerelde yazılır ve modele giden sohbet geçmişine girmez (S9).
+
+S9 (4 Aralık kullanıcı kararı): eski onay türleri de aynı sesle gelir — ekip teslimi (oda → Meczup → sen), yayın onayı
+ve Meczup'un son onay paketi.
 """
 import hashlib
 
 import workspace_tools as studio
 
-ROOMS = {'Müzisyen': 'Müzik Atölyesi', 'Kurgu': 'Görsel ve Kurgu'}
+ROOMS = {
+    'Müzisyen': 'Müzik Atölyesi', 'Redaktör': 'Yazı Atölyesi', 'Kurgu': 'Görsel ve Kurgu',
+    'Tasarı': 'Tasarı Odası', 'analysis': 'Analiz Masası', 'finance': 'Finans',
+    'social': 'Sosyal Medya', 'marketing': 'Pazarlama', 'mail': 'İş Birlikleri', 'ledger': 'Muhasebe',
+}
 WINDOW_DAYS = 3
 
 
@@ -26,9 +34,14 @@ def post(db, key, text):
     return True
 
 
+TAIL = ' Kararın kartta.'
+
+
 def line(room, work_title, message, ask=True, agent=''):
+    tail = TAIL if ask else ''
+    if not room:  # Meczup'un kendi haberi (son paket): "bildirdi" yok
+        return f'{work_title}: {message}{tail}' if work_title else f'{message}{tail}'
     who = ROOMS.get(room, room) + (f' ({agent})' if agent else '')
-    tail = ' Kararın Bugün’deki kartta; bana yazarak da söyleyebilirsin.' if ask else ''
     return f'{who} bildirdi · {work_title}: {message}{tail}'
 
 
@@ -93,6 +106,53 @@ def _flow(db, titles, since):
     return posted
 
 
+def _deliveries(db, titles, since):
+    """Ekip teslimi onay bekliyor: her (iş, sürüm) için bir kez."""
+    posted = 0
+    if not (_has(db, 'company_jobs') and _has(db, 'company_deliveries')):
+        return 0
+    for row in db.execute("SELECT j.id,j.work,j.room,j.agent,j.title,MAX(d.version) AS version,MAX(d.created) AS created "
+                          "FROM company_jobs j JOIN company_deliveries d ON d.job=j.id WHERE j.state='Onay bekliyor' "
+                          "GROUP BY j.id HAVING MAX(d.created)>=?", (since,)).fetchall():
+        message = f"“{row['title']}” teslimi geldi (v{row['version']}); onayını bekliyor."
+        if post(db, f"teslim:{row['id']}:{row['version']}",
+                line(row['room'], titles.get(row['work'], ''), message, agent=row['agent'])):
+            posted += 1
+    return posted
+
+
+def _publications(db, titles, since):
+    """Yayın onayı: yayın odası (Sosyal Medya) adına, her yayın için bir kez."""
+    posted = 0
+    if not _has(db, 'publication'):
+        return 0
+    for row in db.execute("SELECT id,work,title,platform,due FROM publication WHERE status='Onay bekliyor' AND created>=?",
+                          (since,)).fetchall():
+        when = str(row['due'] or '')[:16].replace('T', ' ')
+        message = f"“{row['title']}” {row['platform']} için hazır ({when}); yayın onayını bekliyor."
+        if post(db, f"yayin:{row['id']}", line('social', titles.get(row['work'] or '', '') or 'Yayın', message)):
+            posted += 1
+    return posted
+
+
+def _packages(db, titles, since):
+    """Meczup'un son onay paketi: Meczup'un kendi sözüyle, her tur için bir kez."""
+    posted = 0
+    if not _has(db, 'hierarchy_chains'):
+        return 0
+    for row in db.execute("SELECT run,work,goal,revision_round,supervisor FROM hierarchy_chains "
+                          "WHERE state IN ('awaiting_owner_approval','awaiting_owner') AND updated>=?", (since,)).fetchall():
+        goal = ' '.join(str(row['goal'] or '').split())
+        goal = goal[:80] + ('…' if len(goal) > 80 else '')
+        direct = row['supervisor'] and row['supervisor'] != 'Meczup'
+        room = row['supervisor'] if direct else ''
+        message = (f"“{goal}” teslimi hazır; onayını bekliyor." if direct else
+                   f"“{goal}” işinin son paketini topladım; onayını bekliyorum.")
+        if post(db, f"paket:{row['run']}:{row['revision_round']}", line(room, titles.get(row['work'], ''), message)):
+            posted += 1
+    return posted
+
+
 def sync(db):
     """Dikkat isteyen yeni anları Meczup sohbetine taşır. Döner: yazılan mesaj sayısı."""
     if not _has(db, 'meczup_conversation'):
@@ -105,4 +165,7 @@ def sync(db):
     if _has(db, 'music_ops'):
         posted += _music(db, titles, since)
     posted += _flow(db, titles, since)
+    posted += _deliveries(db, titles, since)
+    posted += _publications(db, titles, since)
+    posted += _packages(db, titles, since)
     return posted

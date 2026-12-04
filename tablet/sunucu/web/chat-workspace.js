@@ -8,8 +8,11 @@ const chatWorkspace = (() => {
   layer.id = 'chat-window-layer';
   document.body.append(layer);
 
+  // S9: telefonda Meczup sohbeti masadaki aynı bileşen; yalnız yeri telefonun sohbet alanı.
+  const dockSlot = () => (typeof isPhone !== 'undefined' && isPhone && byId('phone-chat-host')) || byId('chat-dock-slot');
+
   function focus(entry, autoFocus = true) {
-    if (entry.docked) {
+    if (entry.docked && !(typeof isPhone !== 'undefined' && isPhone)) {
       byId('chat-dock-slot').hidden = false;
       byId('bottom-brief').hidden = true;
       byId('bottom-flow').hidden = true;
@@ -81,7 +84,9 @@ const chatWorkspace = (() => {
       syncSessionTabs();
       frame.append(titlebar, body);
       frame.addEventListener('pointerdown', () => { frame.style.zIndex = String(++zIndex); });
-      if (docked) {
+      if (docked && dockSlot() !== byId('chat-dock-slot')) {
+        dockSlot().append(frame);
+      } else if (docked) {
         byId('chat-dock-slot').append(frame);
         byId('bottom-brief').hidden = true;
         installDockResize(frame);
