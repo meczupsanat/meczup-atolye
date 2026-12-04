@@ -230,6 +230,14 @@ MAX_VIDEO_BYTES = 128 * 1024 * 1024
 
 
 FLOW_KINDS = ('flow_clip', 'flow_pending')
+# S15: 3B mekân — arka plan + en çok 3 ön katman, yalnız eserin kendi görselleri (gerçek zamanlı WebGL, uc-mekan.js).
+SPACE_KIND = 'space_3d'
+SPACE_IMAGE_EXT = ('.png', '.jpg', '.jpeg', '.webp')
+SPACE_MAX_LAYERS = 3
+
+
+def has_space(board):
+    return any(s.get('source_kind') == SPACE_KIND for s in board.get('scenes') or [])
 LAYER_KINDS = ('voice', 'sfx')
 
 
@@ -282,13 +290,15 @@ def _validate_scenes(db, root, work, scenes):
         if not isinstance(raw, dict):
             raise ValueError('Her sahne nesne olmalı.')
         source_kind = studio.field(raw, 'source_kind', 24, False) or 'painted_frame'
-        if source_kind not in ('painted_frame', 'flow_clip', 'generated_image', 'flow_pending'):
-            raise ValueError('Sahne kaynağı painted_frame, flow_clip, flow_pending veya generated_image olmalı.')
+        if source_kind not in ('painted_frame', 'flow_clip', 'generated_image', 'flow_pending', SPACE_KIND):
+            raise ValueError('Sahne kaynağı painted_frame, flow_clip, flow_pending, space_3d veya generated_image olmalı.')
         rec = None
         if source_kind != 'flow_pending':
             asset_id = studio.field(raw, 'asset', 32)
             limit = MAX_VIDEO_BYTES if source_kind == 'flow_clip' else MAX_IMAGE_BYTES
             rec = project_center.asset(db, root, work, asset_id, limit)
+            if source_kind == SPACE_KIND and not rec['name'].lower().endswith(SPACE_IMAGE_EXT):
+                raise ValueError(f'{idx + 1}. sahne 3B mekân: arka plan eserin bir görseli olmalı (PNG/JPG/WebP).')
         duration_ms = raw.get('duration_ms', 4000)
         if type(duration_ms) is not int or not 1000 <= duration_ms <= 60000:
             raise ValueError('Sahne süresi 1000 ile 60000 ms arasında olmalı.')
@@ -329,6 +339,16 @@ def _validate_scenes(db, root, work, scenes):
             item['description'] = description
             item['audio'] = bool(raw.get('audio'))
             item['audio_note'] = studio.field(raw, 'audio_note', 200, False)
+        if source_kind == SPACE_KIND:
+            layers = raw.get('depth_layers') or []
+            if not isinstance(layers, list) or len(layers) > SPACE_MAX_LAYERS or any(not isinstance(x, str) for x in layers):
+                raise ValueError(f'{idx + 1}. sahne 3B mekân: en çok {SPACE_MAX_LAYERS} ön katman seç.')
+            item['depth_layers'] = []
+            for layer_id in dict.fromkeys(layers):
+                lrec = project_center.asset(db, root, work, layer_id, MAX_IMAGE_BYTES)
+                if not lrec['name'].lower().endswith(SPACE_IMAGE_EXT):
+                    raise ValueError(f'{idx + 1}. sahne 3B mekân: ön katmanlar eserin görselleri olmalı (saydam PNG önerilir).')
+                item['depth_layers'].append({'asset': lrec['id'], 'name': lrec['name'], 'sha256': lrec['sha256']})
         if source_kind == 'flow_clip':
             item['clip_audio'] = raw.get('clip_audio') if raw.get('clip_audio') in ('mix', 'mute') else 'mute'
             clip_ms = raw.get('clip_ms')
@@ -572,6 +592,7 @@ def storyboard_player_spec(db, root, work, storyboard_id):
             'lyric': scene['lyric'] if scene.get('show_caption') else '',
             'raw_lyric': scene.get('lyric', ''),
             'show_caption': bool(scene.get('show_caption')),
+            'depth_layers': _space_layers(db, root, work, scene),
         })
     return {
         'id': board['id'],
@@ -595,6 +616,17 @@ def storyboard_player_spec(db, root, work, storyboard_id):
         'preview_html_asset': board.get('preview_html_asset') or '',
         'flow_pending': flow_requests.pending_count(board),
     }
+
+
+def _space_layers(db, root, work, scene):
+    """S15: 3B sahnenin ön katmanları (oynatıcıya); kaynak değiştiyse plan yenilenmeli."""
+    out = []
+    for layer in scene.get('depth_layers') or [] if scene.get('source_kind') == SPACE_KIND else []:
+        rec = project_center.asset(db, root, work, layer['asset'], MAX_IMAGE_BYTES)
+        if rec['sha256'] != layer['sha256']:
+            raise ValueError('3B mekân katmanının kaynak dosyası değişti; sahne planını yenile.')
+        out.append({'asset': rec['id'], 'name': rec['name'], 'mime': _mime_for_name(rec['name'])})
+    return out
 
 
 def _active_layers(scene):
@@ -836,6 +868,8 @@ def render_mp4(db, root, work, storyboard_id, *, room='Kurgu', agent='Video Kurg
     w, h = dims
     fps = board['fps']
     loud = LOUDNESS_PROFILES[board['loudness_profile']]
+    if has_space(board):
+        return _transcode_space(db, root, work, board, w, h, fps, loud, room=room, agent=agent)
     import tempfile
     with tempfile.TemporaryDirectory(prefix='meczup-25d-') as tmp:
         tmp_path = Path(tmp)
@@ -949,6 +983,38 @@ def render_mp4(db, root, work, storyboard_id, *, room='Kurgu', agent='Video Kurg
         'atomic_write': True,
         'notice': f"Gerçek MP4 atomik (.part) yazımla üretildi ({loud['label']}). Sanatsal kabul insan incelemesi bekler.",
     }
+
+
+def _transcode_space(db, root, work, board, w, h, fps, loud, *, room, agent):
+    """S15: 3B mekân FFmpeg'le sahnelerden çizilemez (WebGL gerekir). Tarayıcıda (tablet ya da bilgisayar) gerçek
+    zamanlı kaydedilen video MP4'e (H.264 + AAC, faststart, hedef LUFS) çevrilir; kayıt yoksa iş durur."""
+    if not board.get('rendered_webm_asset'):
+        raise ValueError('3B mekânlı plan önce tarayıcıda kaydedilir (tablette ya da bilgisayarın tarayıcısında '
+                         '“Sesli Video Üret”); kayıt WebM ise MP4’e bilgisayar çevirir.')
+    rec = project_center.asset(db, root, work, board['rendered_webm_asset'], MAX_VIDEO_BYTES)
+    import tempfile
+    with tempfile.TemporaryDirectory(prefix='meczup-3b-') as tmp:
+        part_out = Path(tmp) / 'final.mp4.part'
+        final_out = Path(tmp) / 'final.mp4'
+        cmd = ['ffmpeg', '-y', '-i', str(root / rec['id']),
+               '-vf', f'scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,fps={fps},format=yuv420p',
+               '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p']
+        if _has_audio(root / rec['id']):
+            cmd += ['-af', f"loudnorm=I={loud['target_lufs']}:TP={loud['true_peak']}:LRA={loud['lra']}",
+                    '-c:a', 'aac', '-b:a', '192k', '-ar', '48000']
+        else:
+            cmd += ['-an']
+        cmd += ['-movflags', '+faststart', '-f', 'mp4', str(part_out)]
+        tools.native(cmd, timeout=600)
+        os.replace(part_out, final_out)
+        probed = tools.probe(final_out)
+        saved = project_center.save_file(db, root, work, f"3b-kurgu-v{board['version']}.mp4",
+                                         final_out.read_bytes(), room=room, agent=agent)
+    db.execute('UPDATE cinecode_storyboards SET rendered_mp4_asset=?,updated=? WHERE id=?',
+               (saved['asset'], studio.stamp(), board['id']))
+    return {'storyboard': get_storyboard(db, work, board['id']), 'video': saved, 'probe': probed,
+            'loudness_target': loud, 'atomic_write': True,
+            'notice': f"3B mekânlı kayıt MP4’e çevrildi ({loud['label']}). Sanatsal kabul insan incelemesi bekler."}
 
 
 def _has_audio(path):

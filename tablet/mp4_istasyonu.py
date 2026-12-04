@@ -195,11 +195,12 @@ def _insert_board(db, work, board):
     stamp = workspace_tools.stamp()
     db.execute('''INSERT INTO cinecode_storyboards(id,work,title,aspect,fps,audio_asset,audio_sha256,loudness_profile,
         beat_grid,scenes,style_frames_approved,approved_frame_indices,style_note,preview_html_asset,rendered_mp4_asset,
-        version,created,updated,rendered_webm_asset) VALUES(?,?,?,?,?,?,?,?,'',?,?,?,?,'','',?,?,?,'')''',
+        version,created,updated,rendered_webm_asset) VALUES(?,?,?,?,?,?,?,?,'',?,?,?,?,'','',?,?,?,?)''',
                (board['id'], work, board['title'], board['aspect'], board['fps'], board['audio_asset'] or '',
                 board['audio_sha256'] or '', board['loudness_profile'], json.dumps(board['scenes'], ensure_ascii=False),
                 1 if board['style_frames_approved'] else 0, json.dumps(board['approved_frame_indices']),
-                board.get('style_note') or '', board['version'], stamp, stamp))
+                board.get('style_note') or '', board['version'], stamp, stamp,
+                board.get('rendered_webm_asset') or ''))  # S15: 3B mekânlı planda çevrilecek kayıt
 
 
 def process(client, packet):

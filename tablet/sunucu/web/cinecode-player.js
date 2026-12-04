@@ -34,7 +34,11 @@ function drawCinecodeScene(ctx, canvas, spec, scene, mediaEl, localT, alpha, ms)
   const envIdx = envArr.length ? Math.min(envArr.length - 1, Math.max(0, Math.floor(ms / hop))) : -1;
   const env = envIdx >= 0 ? (envArr[envIdx] || 0) : 0.25;
 
-  if (scene.source_kind === 'flow_clip' || scene.source_kind === 'flow_pending') {
+  // S15: 3B mekân — WebGL tuvali (uc-mekan.js) çizilip buraya kopyalanır; cihaz yavaşsa ya da WebGL yoksa 2.5D çizilir.
+  const space = scene.source_kind === 'space_3d' && spec._space && !spec._space.low ? spec._space : null;
+  if (space && mediaEl) {
+    ctx.drawImage(space.draw(scene.index, localT, env, ms), 0, 0, canvas.width, canvas.height);
+  } else if (scene.source_kind === 'flow_clip' || scene.source_kind === 'flow_pending') {
     if (mediaEl && mediaEl.tagName === 'VIDEO' && mediaEl.readyState >= 2) {
       const clipDur = Math.max(0.2, mediaEl.duration || (scene.duration_ms / 1000));
       const targetSec = Math.max(0, ((ms - scene.start_ms) / 1000) % clipDur);
@@ -65,7 +69,9 @@ function drawCinecodeScene(ctx, canvas, spec, scene, mediaEl, localT, alpha, ms)
     ctx.drawImage(mediaEl, ox, oy, w, h);
   }
 
-  if (scene.atmosphere === 'amber_lamp') {
+  if (space && mediaEl) {
+    // 3B atmosfer (ışık, toz, yağmur) mekânın içinde çizildi.
+  } else if (scene.atmosphere === 'amber_lamp') {
     const flicker = 0.045 + 0.14 * env + 0.02 * Math.sin(localT * 14.0);
     const radius = canvas.width * (0.52 + 0.15 * env);
     const g = ctx.createRadialGradient(
@@ -146,7 +152,9 @@ async function mountCinecodeLiveStudio(work, board, host, onUpdated) {
     if (rafId) cancelAnimationFrame(rafId);
     if (audioEl) { try { audioEl.pause(); } catch (_e) {} }
     while (blobUrls.length) URL.revokeObjectURL(blobUrls.pop());
+    if (spaceRef.space) { try { spaceRef.space.dispose(); } catch (_e) {} spaceRef.space = null; }
   };
+  const spaceRef = {space: null};
 
   try {
     const spec = await api('/api/cinecode-islem', {
@@ -198,8 +206,33 @@ async function mountCinecodeLiveStudio(work, board, host, onUpdated) {
         img.onerror = () => res();
         setTimeout(res, 2000);
       });
+      if (s.source_kind === 'space_3d') {
+        // S15: ön katmanlar (eserin kendi saydam görselleri) gerçek derinlikte düzlemlere dizilir.
+        img.depthLayers = (await Promise.all((s.depth_layers || []).map(async layer => {
+          const lurl = await fetchAssetBlobUrl(layer.asset, layer.mime);
+          blobUrls.push(lurl);
+          const li = new Image();
+          li.src = lurl;
+          await new Promise(res => { li.onload = () => res(); li.onerror = () => res(); setTimeout(res, 2000); });
+          return li.naturalWidth ? li : null;
+        }))).filter(Boolean);
+      }
       return img;
     }));
+    // S15: 3B mekân yalnız planda 3B sahne varsa yüklenir (kütüphane gömülü, ağ yok).
+    const spaceNotes = [];
+    if (spec.scenes.some(s => s.source_kind === 'space_3d')) {
+      try {
+        const mod = await import('/uc-mekan.js');
+        spec._space = mod.createSpace(spec, mediaEls);
+        spaceRef.space = spec._space;
+        const slow = cinecodeSpaceSlow();
+        if (slow) spec._space.low = true;
+      } catch (_e) {
+        spec._space = null;
+        spaceNotes.push('3B mekân bu cihazda açılamadı (WebGL yok); 3B sahneler 2.5D çiziliyor.');
+      }
+    }
 
     // S26-b: sahne ses katmanları (insan sesi / efekt) canlı oynatmada sahne başlayınca çalar.
     const layerEls = await Promise.all(spec.scenes.map(async s => Promise.all((s.layers || []).map(async layer => {
@@ -251,8 +284,35 @@ async function mountCinecodeLiveStudio(work, board, host, onUpdated) {
     let elapsed = 0;
     let lastTs = performance.now();
 
+    // S15: tablet performansı ölçülür — 3B sahnede ortalama kare hızı 20'nin altındaysa bu cihazda 3B 2.5D'ye döner.
+    const perfLine = element('p', '', 'sub cinecode-space-perf');
+    const perf = {frames: 0, start: 0, last: 0};
+    const paintPerf = () => {
+      perfLine.replaceChildren();
+      if (!spec._space) return;
+      const slow = cinecodeSpaceSlow();
+      if (slow) {
+        perfLine.append(document.createTextNode('3B bu cihazda akıcı değil (ort. ' + slow.fps + ' kare/sn): burada 3B sahneler 2.5D çiziliyor. 3B kayıt için Atölye’yi bilgisayarın tarayıcısında aç. '),
+          studioButton('3B’yi yine dene', () => { cinecodeSpaceSlow(null); spec._space.low = false; perf.frames = 0; paintPerf(); }));
+      } else if (perf.measured) {
+        perfLine.textContent = '3B akıcı (ort. ' + perf.measured + ' kare/sn).';
+      }
+    };
+    const notePerf = (s3d, now) => {
+      if (!spec._space || spec._space.low || !s3d) { perf.frames = 0; return; }
+      if (!perf.frames) perf.start = now;
+      perf.frames += 1;
+      if (perf.frames >= 120) {
+        const fps = Math.round(1000 * (perf.frames - 1) / Math.max(1, now - perf.start));
+        perf.frames = 0;
+        perf.measured = fps;
+        if (fps < CINECODE_SPACE_MIN_FPS) { cinecodeSpaceSlow({fps, at: new Date().toISOString()}); spec._space.low = true; }
+        paintPerf();
+      }
+    };
     const syncDraw = ms => {
       const idx = spec.scenes.findIndex(s => ms >= s.start_ms && ms < s.end_ms);
+      notePerf(spec.scenes[idx]?.source_kind === 'space_3d', performance.now());
       activateScene(idx === -1 ? spec.scenes.length - 1 : idx, ms, playing && !recording);
       // S26-b: yeniden üretilen parçaların yerinde canlı oynatmada da Flow'un özgün sesi kısık.
       const live = spec.scenes[idx];
@@ -479,7 +539,9 @@ async function mountCinecodeLiveStudio(work, board, host, onUpdated) {
     const controls = element('div', '', 'cinecode-controls');
     controls.append(playBtn, rewindBtn, scrub, clock, envBadge, sheetBtn, recBtn, closeBtn);
     wrap.append(canvas, controls);
-    for (const w of mediaWarnings) wrap.append(element('p', w, 'sub'));
+    for (const w of [...mediaWarnings, ...spaceNotes]) wrap.append(element('p', w, 'sub'));
+    wrap.append(perfLine);
+    paintPerf();
     wrap.append(recStatus, sheetHost);
     host.append(wrap);
     syncDraw(0);
@@ -491,6 +553,18 @@ async function mountCinecodeLiveStudio(work, board, host, onUpdated) {
 }
 
 // S8: önce MP4 (H.264 + AAC), olmazsa WebM. Ses yoksa yalnız görüntü kodlayıcısına bakılır.
+// S15: 3B performans eşiği ve cihaz başına kayıt (tek dokunuşla "3B'yi yine dene").
+const CINECODE_SPACE_MIN_FPS = 20;
+function cinecodeSpaceSlow(value) {
+  const key = 'meczup-3b-yavas';
+  try {
+    if (value === undefined) return JSON.parse(localStorage.getItem(key) || 'null');
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, JSON.stringify(value));
+  } catch (_e) {}
+  return null;
+}
+
 function cinecodeRecordingMime(withAudio) {
   if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') return '';
   const mp4 = withAudio ? ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4;codecs=avc1.42E01E,mp4a.40.2']

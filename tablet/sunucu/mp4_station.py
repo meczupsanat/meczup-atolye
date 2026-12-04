@@ -193,19 +193,26 @@ def enqueue_storyboard(db, root, work, board):
     import flow_requests
     if flow_requests.pending_count(board):
         return None  # S26: Flow klipleri gelince plan sürümü değişir, iş o zaman sıraya girer
-    for scene in board['scenes']:
-        limit = cinecode_studio.MAX_VIDEO_BYTES if scene.get('source_kind') == 'flow_clip' else cinecode_studio.MAX_IMAGE_BYTES
-        files.append(_file(db, root, work, scene['asset'], limit))
-        for layer in scene.get('layers') or []:  # S26-b: ses katmanları da bilgisayara gider
-            files.append(_file(db, root, work, layer['asset'], cinecode_studio.MAX_WAV_BYTES))
-    if board.get('audio_asset'):
-        files.append(_file(db, root, work, board['audio_asset'], cinecode_studio.MAX_WAV_BYTES))
+    if cinecode_studio.has_space(board):
+        # S15: 3B mekân WebGL ister; bilgisayar tarayıcıda gerçek zamanlı alınan kaydı MP4'e çevirir.
+        if not board.get('rendered_webm_asset'):
+            return None
+        files.append(_file(db, root, work, board['rendered_webm_asset'], cinecode_studio.MAX_VIDEO_BYTES))
+    else:
+        for scene in board['scenes']:
+            limit = cinecode_studio.MAX_VIDEO_BYTES if scene.get('source_kind') == 'flow_clip' else cinecode_studio.MAX_IMAGE_BYTES
+            files.append(_file(db, root, work, scene['asset'], limit))
+            for layer in scene.get('layers') or []:  # S26-b: ses katmanları da bilgisayara gider
+                files.append(_file(db, root, work, layer['asset'], cinecode_studio.MAX_WAV_BYTES))
+        if board.get('audio_asset'):
+            files.append(_file(db, root, work, board['audio_asset'], cinecode_studio.MAX_WAV_BYTES))
     unique = {f['id']: f for f in files}
     keep = ('id', 'title', 'aspect', 'fps', 'audio_asset', 'audio_sha256', 'loudness_profile', 'scenes',
-            'style_frames_approved', 'approved_frame_indices', 'style_note', 'version')
-    spec = {'board': {k: board[k] for k in keep}, 'files': list(unique.values()),
+            'style_frames_approved', 'approved_frame_indices', 'style_note', 'version', 'rendered_webm_asset')
+    spec = {'board': {k: board.get(k) for k in keep}, 'files': list(unique.values()),
             'room': 'Kurgu', 'agent': 'Video Kurgucusu'}
-    label = f"2.5D MP4 · {board['title']} · s{version}"
+    label = (f"3B kayıt → MP4 · {board['title']} · s{version}" if cinecode_studio.has_space(board)
+             else f"2.5D MP4 · {board['title']} · s{version}")
     return _insert(db, 'storyboard', work, ref, label, spec, BOARD_NEEDS)
 
 

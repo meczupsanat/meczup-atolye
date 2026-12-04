@@ -717,7 +717,8 @@ function cinecodePane(work,localFiles,container){
    const extraScenes=[];
    const extraHost=element('div','','studio-list');
    const addExtraBtn=studioButton('+ Ek sahne / Flow klibi ekle',()=>{
-    const kindSel=studioSelect([['painted_frame','Boyalı kare (2.5D)'],['flow_clip','Flow video klibi'],['flow_pending','Flow’da üretilecek (istemi Atölye hazırlar)']]);
+    const depthSel=spaceLayerPicker(images,[]);
+    const kindSel=studioSelect([['painted_frame','Boyalı kare (2.5D)'],['space_3d','3B mekân (eserin görselleriyle derinlik)'],['flow_clip','Flow video klibi'],['flow_pending','Flow’da üretilecek (istemi Atölye hazırlar)']]);
     if(!hasFiles)kindSel.value='flow_pending';
     const mediaSel=studioSelect([...images,...videos].map(f=>[f.id,f.name]));
     const descInp=projectInput('');
@@ -727,11 +728,12 @@ function cinecodePane(work,localFiles,container){
     const camSel=studioSelect(Object.entries(data.camera_moves||{}).map(([k,v])=>[k,v.label]));
     const lyrInp=projectInput('');
     const rowEl=element('div','','studio-record');
-    const entry={kindSel,mediaSel,durInp,camSel,lyrInp,descInp,audioChk,audioNote,rowEl};
+    const entry={kindSel,mediaSel,durInp,camSel,lyrInp,descInp,audioChk,audioNote,rowEl,depthSel};
     extraScenes.push(entry);
     rowEl.append(element('strong','Ek sahne #'+(extraScenes.length+(hasFiles?2:0))),
      studioField('Tür',kindSel),studioField('Dosya',mediaSel),studioField('Süre (ms)',durInp),
      studioField('Kamera',camSel),studioField('Şiir / söz satırı',lyrInp),
+     spaceLayerField(depthSel,kindSel),
      studioField('Flow sahnesinin tarifi',descInp),studioField('Flow klibinin sesi gerekli',audioChk),
      studioField('Ses tarifi (diyalog, fısıltı, kapı…)',audioNote),
      studioButton('Kaldır',()=>{const i=extraScenes.indexOf(entry);if(i>=0)extraScenes.splice(i,1);rowEl.remove();}));
@@ -751,7 +753,8 @@ function cinecodePane(work,localFiles,container){
      for(const ex of extraScenes){
       const pending=ex.kindSel.value==='flow_pending';
       scenes.push({asset:pending?'':ex.mediaSel.value,source_kind:ex.kindSel.value,duration_ms:Math.max(1000,Math.min(60000,Number(ex.durInp.value)||4000)),camera:ex.camSel.value,atmosphere:pending?'none':'amber_lamp',lyric:ex.lyrInp.value,show_caption:!!ex.lyrInp.value,
-       ...(pending?{description:ex.descInp.value,audio:ex.audioChk.checked,audio_note:ex.audioNote.value}:{})});
+       ...(pending?{description:ex.descInp.value,audio:ex.audioChk.checked,audio_note:ex.audioNote.value}:{}),
+       ...(ex.kindSel.value==='space_3d'?{depth_layers:spaceLayerValues(ex.depthSel)}:{})});
      }
      const created=await api('/api/cinecode-islem',{work:work.id,action:'create',title:title.value,aspect:aspect.value,audio_asset:audio.value,snap_to_bars:snap.checked,scenes});
      const waiting=(created.scenes||[]).filter(sc=>sc.source_kind==='flow_pending').length;
@@ -831,12 +834,13 @@ function cinecodePane(work,localFiles,container){
      if(rows.length>1)head.append(studioButton('Sahneyi sil',()=>{rows.splice(idx,1);renderSceneRows();}));
      rowCard.append(head,studioField('Kaynak türü',r.kind),studioField('Dosya',r.media),
       studioField('Süre (ms)',r.dur),studioField('Hareket',r.cm),studioField('Atmosfer',r.atm),studioField('Şiir / söz satırı',r.lyr),
+      spaceLayerField(r.depth,r.kind),
       studioField('Flow sahnesinin tarifi',r.desc),studioField('Flow klibinin sesi gerekli',r.aud),studioField('Ses tarifi',r.audNote));
      rowsHost.append(rowCard);
     });
    };
    const makeSceneRow=sc=>{
-    const kind=studioSelect([['painted_frame','Boyalı kare (2.5D)'],['flow_clip','Flow video klibi'],['flow_pending','Flow’da üretilecek (istemi Atölye hazırlar)']]);kind.value=sc.source_kind||'painted_frame';
+    const kind=studioSelect([['painted_frame','Boyalı kare (2.5D)'],['space_3d','3B mekân (eserin görselleriyle derinlik)'],['flow_clip','Flow video klibi'],['flow_pending','Flow’da üretilecek (istemi Atölye hazırlar)']]);kind.value=sc.source_kind||'painted_frame';
     const media=studioSelect([...images,...videos].map(f=>[f.id,f.name]));if(sc.asset)media.value=sc.asset;
     const dur=projectInput(String(sc.duration_ms||4000),'number');
     const cm=studioSelect(Object.entries(data.camera_moves||{}).map(([k,v])=>[k,v.label]));cm.value=sc.camera||'dolly_in';
@@ -845,7 +849,8 @@ function cinecodePane(work,localFiles,container){
     const desc=projectInput(sc.description||'');
     const aud=studioControl('input',{type:'checkbox',checked:!!sc.audio});
     const audNote=projectInput(sc.audio_note||'');
-    return {sc,kind,media,dur,cm,atm,lyr,desc,aud,audNote};
+    const depth=spaceLayerPicker(images,(sc.depth_layers||[]).map(l=>l.asset||l));
+    return {sc,kind,media,dur,cm,atm,lyr,desc,aud,audNote,depth};
    };
    board.scenes.forEach(sc=>rows.push(makeSceneRow(sc)));
    renderSceneRows();
@@ -860,7 +865,8 @@ function cinecodePane(work,localFiles,container){
       return {asset:pending?'':r.media.value,source_kind:r.kind.value,duration_ms:Math.max(1000,Math.min(60000,Number(r.dur.value)||4000)),camera:r.cm.value,
        atmosphere:r.atm.value,transition:r.sc.transition||'crossfade',lyric:r.lyr.value,show_caption:!!r.lyr.value,
        ...(r.sc.flow_request?{flow_request:r.sc.flow_request}:{}),
-       ...(pending?{description:r.desc.value,audio:r.aud.checked,audio_note:r.audNote.value}:{})};
+       ...(pending?{description:r.desc.value,audio:r.aud.checked,audio_note:r.audNote.value}:{}),
+       ...(r.kind.value==='space_3d'?{depth_layers:spaceLayerValues(r.depth)}:{})};
      })});notify('Sahneler güncellendi; yeni 2 kare onayı gerekli.');await load(board.id);
     }));
    card.append(sceneEdit);
@@ -1104,3 +1110,20 @@ function growthPane(work,localFiles,container){
  load().catch(error=>{if(area.isConnected)area.append(element('p',error.message,'studio-error'));});
 }
 
+
+
+// S15 (6aa): 3B mekân ön katmanları — eserin kendi görselleri (en çok 3; saydam PNG siluet/eşya/ön plan).
+function spaceLayerPicker(images,chosen){
+  const sel=studioControl('select',{multiple:true,size:Math.min(4,Math.max(2,images.length))});
+  sel.setAttribute('aria-label','3B ön katmanlar');
+  for(const f of images){const o=document.createElement('option');o.value=f.id;o.textContent=f.name;o.selected=chosen.includes(f.id);sel.append(o);}
+  sel.addEventListener('change',()=>{const on=[...sel.selectedOptions];if(on.length>3){on.slice(3).forEach(o=>{o.selected=false;});notify('3B mekânda en çok 3 ön katman olur.');}});
+  return sel;
+}
+function spaceLayerValues(sel){return [...sel.selectedOptions].map(o=>o.value).slice(0,3);}
+function spaceLayerField(sel,kindSel){
+  const field=studioField('3B ön katmanlar (en çok 3; saydam PNG önerilir)',sel);
+  const sync=()=>{field.hidden=kindSel.value!=='space_3d';};
+  kindSel.addEventListener('change',sync);sync();
+  return field;
+}
