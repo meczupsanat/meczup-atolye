@@ -2127,6 +2127,35 @@ async function downloadWorkAsset(id, name) {
   downloadBlob(await response.blob(), name);
 }
 
+async function connectMcpPreset(preset, onDone) {
+  // S26-Suno (6v): tek dokunuşla bağlan — keşif, istemci kaydı ve izin sayfası; dönüş kendiliğinden tamamlanır.
+  const started = await api('/api/mcp-araclari', {action:'connect', preset});
+  if (started.no_auth) { notify(started.notice); if (onDone) await onDone(); return; }
+  window.open(started.authorize_url, '_blank', 'noopener');
+  notify(started.notice);
+  const until = Date.now() + 180000;
+  const tick = async () => {
+    const data = await api('/api/mcp-araclari').catch(() => null);
+    const row = (data?.items || []).find(s => s.id === started.server && s.credential_in_memory);
+    if (row) { notify((row.name || 'MCP') + ' bağlandı · ' + row.tools.length + ' araç.'); if (onDone) await onDone(row); return; }
+    if (Date.now() < until) setTimeout(tick, 3000);
+  };
+  setTimeout(tick, 3000);
+}
+
+function sunoConnectionLine(host, refresh) {
+  api('/api/mcp-araclari').then(data => {
+    const row = (data.items || []).find(s => s.preset === 'suno_official');
+    host.replaceChildren();
+    if (row && row.credential_in_memory) {
+      host.append(element('p', 'Suno bağlı · ' + row.tools.length + ' araç' + (row.skipped?.length ? ' (' + row.skipped.length + ' araç şeması desteklenmiyor)' : '')),
+        studioButton('Bağlantıyı kaldır', async () => { await api('/api/mcp-araclari', {action:'forget', server:row.id}); await refresh(); }));
+    } else {
+      host.append(studioButton(row ? 'Suno’yu yeniden bağla' : 'Suno’yu bağla', () => connectMcpPreset('suno_official', refresh)));
+    }
+  }).catch(() => {});
+}
+
 function musicDraftControls(work) {
   // S27 (4 Aralık 2026 kararı): müzik Suno'da üretilir; Atölye müzik modeli çağırmaz.
   // Gerekirse karşılaştırma için sahip elle üretip esere ekler. Eski Lyria kayıtları aşağıda görünmeye devam eder.
@@ -2142,7 +2171,10 @@ function musicDraftControls(work) {
     }
     downloadBlob(new Blob([prompt.value], {type:'text/plain;charset=utf-8'}), 'suno-briefi.txt');
   });
-  section.append(studioField('Üretim briefi', prompt), exportPrompt,
+  const connection = element('div', '', 'suno-connection');
+  const refresh = async () => sunoConnectionLine(connection, refresh);
+  refresh();
+  section.append(connection, studioField('Üretim briefi', prompt), exportPrompt,
     element('p', 'Müzik Suno’da üretilir; çıkan dosyayı esere eklemen yeterli.'));
   return section;
 }

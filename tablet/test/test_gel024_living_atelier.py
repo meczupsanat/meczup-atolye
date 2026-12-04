@@ -167,7 +167,7 @@ class Gel024LivingAtelierTests(unittest.TestCase):
         self.assertNotIn(b'IG_PLAIN_SECRET_084', legacy_cred_path.read_bytes())
 
         # MCP 2025-03-26 OAuth PKCE start -> GET /oauth/callback -> renew_oauth + restart restore
-        self.assertEqual(mcp_tools.VERSION, '2025-03-26')
+        self.assertEqual(mcp_tools.VERSION, '2026-07-28')
         oauth_started = mcp_tools.oauth_start({
             'server': 'suno_mcp',
             'authorize_url': 'https://auth.example.com/authorize',

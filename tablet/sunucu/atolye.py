@@ -150,6 +150,7 @@ DB = ROOT / 'Meczup' / 'atolye.sqlite3'
 TOKEN = secrets.token_urlsafe(12)
 PHONE_LAN_URL = ''
 PHONE_REMOTE_URL = ''
+SERVER_PORT = 8765  # OAuth dönüş adresi (127.0.0.1) bu porttan
 STATION_PORT = None  # S8: bilgisayar istasyonunun bağlanacağı port (tablette telefon portu)
 phone_presence_lock = threading.Lock()
 last_phone_seen = None
@@ -1136,6 +1137,41 @@ def flow_sfx(text, seconds, allow_over_brake=False):
     return elevenlabs.sound_effect(DB.parent, text, seconds, allow_over_brake=allow_over_brake)
 
 
+def mcp_redirect_uri():
+    return f'http://127.0.0.1:{SERVER_PORT}/oauth/mcp'
+
+
+def mcp_connected(done, raise_errors=False):
+    """OAuth tamamlanınca (ya da yetki istemeyen sunucuda) araç listesi okunur ve kaydedilir; ağ işi işlem dışında."""
+    server = done.get('server', '')
+    with database() as db:
+        row = db.execute('SELECT endpoint,preset FROM mcp_tool_servers WHERE id=?', (server,)).fetchone()
+    url = done.get('endpoint') or (row['endpoint'] if row else '')
+    preset = done.get('preset') or (row['preset'] if row else '')
+    if not url:
+        raise ValueError('Bu MCP sunucusunun adresi bilinmiyor; yeniden bağlan.')
+    try:
+        tools, skipped = mcp_tools.read_tools(server, url, preset)
+    except (ValueError, OSError) as exc:
+        if raise_errors:
+            raise ValueError(f'Araç listesi okunamadı: {exc}') from None
+        return f'Araç listesi okunamadı ({exc}).'
+    with database() as db:
+        db.execute('BEGIN IMMEDIATE')
+        saved = mcp_tools.save_tools(db, server, url, tools, skipped, preset)
+    return (f"{saved['tools']} araç kaydedildi" + (f", {saved['skipped']} araç atlandı" if saved['skipped'] else '') + '.'
+            ) if not raise_errors else saved
+
+
+def mcp_connect(data):
+    """Tek dokunuşla bağlan: keşif + istemci kaydı + yetki adresi (tarayıcı açar, dönüş kendiliğinden tamamlanır)."""
+    started = mcp_tools.connect_start(data, redirect_uri=mcp_redirect_uri(), data_dir=DB.parent)
+    if started.get('no_auth'):
+        started['saved'] = mcp_connected({'server': started['server'], 'endpoint': started['endpoint'],
+                                          'preset': studio.field(data, 'preset', 40, False)}, raise_errors=True)
+    return started
+
+
 def kick_flow_sound(retry_effects=False):
     """Yerleşen klibin sesini arka planda inceler / bekleyen efektleri üretir (veritabanı işlemi dışında)."""
     if not API_KEY or not FLOW_SOUND.acquire(blocking=False):
@@ -1680,7 +1716,7 @@ class Handler(BaseHTTPRequestHandler):
                     'providers':list(social_accounts.OAUTH_PROVIDERS.keys()),
                     'legacy':{'youtube':YOUTUBE.account(),'x':x_account(),'social':SOCIAL.accounts()},
                     'rooms':list(studio.ROOMS.keys()),
-                    'oauth_callback_url':'http://127.0.0.1:8765/oauth/callback',
+                    'oauth_callback_url':f'http://127.0.0.1:{SERVER_PORT}/oauth/callback',
                 }
             if path=='/api/hafiza-katmanlari':
                 return memory_layers.overview(db)
@@ -2181,6 +2217,10 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/api/mcp-calistir':return mcp_tools.call(database,asset_root(),data,TOKEN)
         if path=='/api/mcp-araclari':
             if data.get('action')=='discover':return mcp_tools.discover(data)
+            if data.get('action')=='connect':return mcp_connect(data)
+            if data.get('action')=='forget':
+                with database() as db:return mcp_tools.forget(db,studio.field(data,'server',32),DB.parent)
+            if data.get('action')=='refresh_tools':return mcp_connected({'server':studio.field(data,'server',32)},raise_errors=True)
             if data.get('action')=='oauth_start':return mcp_tools.oauth_start(data)
             if data.get('action')=='oauth_finish':return mcp_tools.oauth_finish(data,data_dir=DB.parent)
             if data.get('action')=='renew':return mcp_tools.renew_oauth(studio.field(data,'server',64),data_dir=DB.parent)
@@ -3715,7 +3755,7 @@ class Handler(BaseHTTPRequestHandler):
                 status_code, html_doc = social_accounts.oauth_callback_html(
                     database, DB.parent, params, on_connected=_on_social_connected)
             else:
-                status_code, html_doc = mcp_tools.oauth_callback_html(params, data_dir=DB.parent)
+                status_code, html_doc = mcp_tools.oauth_callback_html(params, data_dir=DB.parent, on_connected=mcp_connected)
             body_bytes = html_doc if isinstance(html_doc, bytes) else html_doc.encode('utf-8')
             self.respond(status_code, body_bytes, 'text/html; charset=utf-8')
             return
@@ -4835,7 +4875,7 @@ def lan_ip():
 
 
 def main():
-    global DB, PHONE_LAN_URL, PHONE_REMOTE_URL, STATION_PORT
+    global DB, PHONE_LAN_URL, PHONE_REMOTE_URL, STATION_PORT, SERVER_PORT
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--lan', action='store_true', help='Aynı yerel ağdaki cihazlardan erişime aç.')
     parser.add_argument('--port', type=int, default=8765)
@@ -4856,6 +4896,7 @@ def main():
         parser.error('Gemini model kimliği geçersiz.')
     initialize()
     server = ThreadingHTTPServer(('0.0.0.0' if args.lan else '127.0.0.1', args.port), Handler)
+    SERVER_PORT = server.server_port
     if args.lan:
         PHONE_LAN_URL = f'http://{lan_ip()}:{server.server_port}/telefon'
     STATION_PORT = args.phone_port if PHONE_REMOTE_URL else (server.server_port if args.lan else None)

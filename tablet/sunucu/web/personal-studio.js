@@ -796,6 +796,7 @@ async function showMcpTools(work){
         allowProd.checked=!!preset.allow_production;if(preset.room&&[...roomScope.options].some(o=>o.value===preset.room))roomScope.value=preset.room;
         rights.value=preset.rights_note||'';
       }));
+      if(preset.endpoint&&typeof connectMcpPreset==='function')bar.append(studioButton('Tek dokunuşla bağlan: '+preset.name,()=>connectMcpPreset(preset.id,()=>showMcpTools(work))));
     }
     add.append(bar);
   }

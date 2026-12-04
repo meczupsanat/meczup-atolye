@@ -95,7 +95,8 @@ const {chromium} = require('playwright');
     // S27: müzik Suno'da; Atölye Lyria çağırmaz, yalnız Suno briefi indirilir.
     assert.equal(await page.getByRole('button', {name:'Lyria üretimini önizle', exact:true}).count(), 0);
     await page.getByRole('button', {name:'Suno briefini indir', exact:true}).waitFor();
-    assert.deepEqual(await page.evaluate(() => requests.map(row => row.url)), []);
+    // S26-Suno: panel yalnız bağlantı durumunu okur (GET); üretim isteği göndermez.
+    assert.deepEqual(await page.evaluate(() => requests.filter(row => row.body !== undefined).map(row => row.url)), []);
 
     // The real production result form submits the selected operation and attempt,
     // rather than immediately submitting the entire team job for approval.
