@@ -403,6 +403,41 @@ Bu görüşmede kullanıcıyla netleşen ve maddelerde kısaltılmış ayrıntı
 - **Kabulde bakılacak (S16'ya):** (1) Meczup sohbetinde seçici "Otomatik"; yanıtlar model kullanım listesinde `gemini-4-hydrogen` · 0 $. (2) Seçiciden Carbon seçip talimat verince son paket okumasının "Pro · gemini-4-carbon" ya da model adıyla yazılması; sayfa yenilenince Otomatik. (3) Bugün'de yeni model / kapanan model satırları ve "Geri al". (4) Dublaj ücretsiz kota dolunca Flash-Lite TTS'e geçiş. (5) Müzik panelinde yalnız Suno briefi.
 - **Kodda:** `model_catalog.py` (yeni), `model_usage` (RATES, `PROMOTIONS`, `LONG_CONTEXT`, `rate_for` aile en pahalısı, `price_verified`), `atolye` (`resolve_live_gemini_tier`, `gemini_model_options`, `catalog_changed`, `meczup_chat_model`, `hydrogen_paid_ok`, `ask_gemini` 404 zinciri + `_ask_gemini_routed`, `gemini_model` kapanan seçim, `/api/model-bildirim`, sohbet `meczup_model` → `launch_from_chat`), `atelier_hierarchy.launch_chain` (`contract.meczup_model`), `meczup_final_read` (`owner_model`, `model_for`), `orchestra_ops`, `media_review`, `media_adapters`, `dubbing_studio`, `integrated_production`, `desk_overview` (`model_notices`), arayüz (`meczup-dialogue.js` seçici + maliyet satırı, `calisma.js` Bugün bildirimi + müzik paneli, `project-center.js`). Yeni tablo: `model_notices`. Testler: `test_s27_model_guncelligi.py` (12); eski kimlik taşıyan testler güncel kimliklere çevrildi; `test_hydrogen_free_tier` tarihe sabitlendi (2027'de kırılmasın).
 
+### 6u-ön. S26 Flow sahne isteği + ses katmanı ve Suno MCP — kod incelemesi ve resmî kaynak: var / eksik (4 Aralık 2026)
+**Resmî kaynak (4 Aralık'ta okundu):**
+- **Suno MCP Beta** (28 Ekim 2026; suno.com sürüm notu): uç `https://api.suno.com/mcp`, Suno hesabıyla OAuth girişi (API anahtarı yok), erken erişim formuyla, bütün planlarda (Free dahil); şarkılar plan kredisinden düşer, kitaplığa kaydolur. Duyurulan yetenekler: sohbetle şarkı (söz + tarz), **ses kaydından başlama** (sesli not/loop → tam şarkı), kitaplıktaki şarkıdan cover / uzatma / mashup, Suno Voices, çalma listesi. **Araç adları resmî olarak yayımlanmadı;** yalnız bağlanınca `tools/list` ile okunur. Stem ayırma, bölüm değiştirme ve Studio duyuruda yok (sitede ayrı ürünler). Üçüncü taraf bir sayfadaki araç adları (`generate_music`, `get_credits`… ve Lyria/MiniMax karşılaştırması) Suno'nun değil, doğrulanamadı.
+- **Suno ticari hak:** Free planda yok; Pro (2.500 kredi/ay) ve Premier'de var.
+- **ElevenLabs efekt:** `POST /v1/sound-generation` (`text`, `duration_seconds` 0,5–30, `prompt_influence`); süre verilince saniye başı 40 kredi. Starter 6 $/ay, 30.000 kredi (≈12 dk efekt), ticari lisans; Free ticari değil.
+
+**Kodda var:**
+1. 2.5D planında `flow_clip` sahne türü (128 MB; esere 256 MB'a kadar MP4). Plan elle kuruluyor: her sahneye dosya seçiliyor, **dosyasız (bekleyen) sahne olamıyor**.
+2. Tablet oynatıcı (`cinecode-player.js`) Flow klibini `drawImage(…, canvas.width, canvas.height)` ile **esnetiyor** (en-boy bozuluyor). Kısa klip döngüye giriyor (uyarıyla). Video her zaman `muted`; kayıtta klibin sesi yok. HTML önizlemede de aynısı.
+3. Bilgisayar MP4 (`render_mp4`, istasyon aynı kodu kullanıyor): klip kırparak sığdırılıyor (`increase,crop`), ama `-t` kısa klibi **kesiyor** → sahne kısalıyor, sonraki bütün sahneler şarkıdan kayıyor. Klip sesi her zaman `-an`.
+4. Üretim teklifi (`production.py`): Flow/Kling/Higgsfield için model/süre/çözünürlük önerisi, Flow tarifesi ve **onay** akışı (sonuç dosyası teklife bağlanıyor). Sahneye bağlı değil; biçim, ses var/yok ve yapıştırılacak istem yok.
+5. Dosya bırakma incelemesi MP4'ü "Video / Flow klibi" diye tanıyıp 2.5D kurulumu öneriyor; sahneye yerleştirmiyor.
+6. `media_container_probe.probe_mp4`: süre ve iz türleri; **genişlik/yükseklik yok**.
+7. `media_review`: kare + ses kesitiyle Flash incelemesi; kesit FFmpeg'le çıkıyor (tablette çalışmaz), önizleme + onay akışlı.
+8. `dubbing_studio.synthesize`: TTS zinciri (3.8 Flash → Flash-Lite TTS), `speech_metadata.style`, satır içi etiketler. Model defterine yazmıyor (6t gözlem a).
+9. MCP istemcisi (`mcp_tools`): `suno_official` şablonu, PKCE OAuth (yetki/belirteç adresi ve istemci kimliği **elle** giriliyor), kasada belirteç + yenileme, şema denetimi, her üretim çağrısında **önizleme + imzalı onay**, yalnız base64 medya içe alma, `paid_requests` tekrar koruması.
+10. Zincirde Müzisyen aşaması yalnız "Suno MCP hazır: Katman 3 onayınla…" notu düşüyor; üretim adımı yok. Müzik paneli yalnız "Suno briefini indir".
+11. `autonomy_policy` ve Katman 3 metni: "ücretli Suno/Flow her zaman onay" — 4 Aralık kararıyla (Suno kredi içinde onaysız; Flow bir görev) çelişiyor.
+
+**Eksik:**
+- (a) **Flow istek kartı:** sahne başına Flow'a yapıştırılacak istem, biçim (plandan), süre (Flow'un desteklediği sürelere uygun), ses var/yok + ses tarifi (diyalog, foley, whoosh istemde). Açılış: 2.5D planında "Flow'da üretilecek" sahne (dosyasız yuva) ve Kurgu aşamasının teslimindeki Flow sahne satırları (yerelde ayrıştırma, 0 token). Kart onay değil görev; Bugün'de ve 2.5D kartında; "İstemi kopyala" + "Klibi getir".
+- (b) **Kendiliğinden yerleşme:** karttan yüklenen klip o sahneye; esere başka yoldan gelen MP4 yalnız tek açık istek ya da biçim + süreyle tek eşleşme varsa kendiliğinden, belirsizse tek satır soru. Denetim: biçim (MP4 `tkhd` genişlik/yükseklik), süre (kısa → döngü, uzun → kırpma, yarıdan kısa → uyarı), ses istendiyse ses izi.
+- (c) **Klip sesi:** istendiyse şarkının altına karışım (tablet oynatma + kayıt, HTML önizleme, bilgisayar MP4/istasyon), istenmediyse kısık.
+- (d) **Ses incelemesi ve yeniden üretim:** klip sesi Gemini ile (ücretsiz katman) dinlenir; beğenilmeyen parçalar zaman koduyla. İnsan sesi → Gemini TTS (`synthesize`, `<breath>`/`<sigh>`, üslup), insan dışı efekt → ElevenLabs. Üretilen katmanlar sahneye zaman koduyla girer ve karışıma katılır; tek dokunuşla Flow'un özgün sesine dönülür.
+- (e) **ElevenLabs:** anahtar kasada, efekt çağrısı, kredi okuma; anahtar yokken ihtiyaç doğunca bir kez gerekçeli öneri kartı ("Şimdilik değil" ile).
+- (f) Tablette kırparak sığdırma; bilgisayarda kısa klibin döngüsü (`-stream_loop`).
+- (g) **MCP aktarımı:** `initialize` el sıkışması, `Mcp-Session-Id` ve güncel protokol sürümü yok; gerçek Streamable HTTP sunucusu ilk `tools/list`'i reddeder. OAuth keşfi yok (korunan kaynak ve yetki sunucusu üst verisi, dinamik istemci kaydı, `resource` parametresi) → Suno'yu bağlamak için elle adres gerekiyor.
+- (h) **Suno otomatik üretim:** yalnız Müzisyen odası + Suno sunucusu için onaysız çağrı yolu; kredi okuma (araç varsa) ve %80 freni; krediyi aşan ya da ek ücret çıkaran işte onay. Yetenek haritası `tools/list`'ten (üret, ses kaydından başla, uzat, cover, stem, bölüm değiştir, kredi, durum). Sonuç URL'sinden indirme (yalnız HTTPS, genel IP, boyut sınırı); uzun işlerde durum sorgusu.
+- (i) **Söz kuralı:** Suno'ya giden söz yalnız sahibin metni, birebir; model söz yazmaz, değiştirmez.
+- (j) **Müzik odası:** FFmpeg ile yapılabilenler (kesme, geçiş, denge, sıkıştırma, EQ, stem karışımı, konuşma altına kısma, -16 LUFS) tablette yok → S8 istasyonuna iş türü. Yapılamayanlar (yeniden aranje, bölüm değiştirme, uzatma, stem ayırma) MCP'de araç varsa Suno'ya, yoksa "Suno'da elle" görevine.
+- (k) Katman 3 metni ve `autonomy_policy` 4 Aralık kararına göre.
+- (l) **Bulgu:** Kurgu aşamasındaki "2.5D otomatik hazırlandı" köprüsü var olmayan `cinecode_projects` tablosunu ve `create_project`'i çağırıyor; hata yutulduğu için hiç çalışmıyor.
+
+**Suno Studio önerisi (bugünkü bilgiyle):** Studio'nun öne çıkan işleri (stem ayırma, bölüm değiştirme, çok izli düzenleme) Suno'nun MCP duyurusunda yok ve araç listesi yayımlanmadı → **şimdilik önerilmiyor.** Bağlantı kurulunca Atölye `tools/list`'te bu işleri arar; araç varsa ve plan engeli dönerse gerekçesiyle önerir.
+
 ## 7. Önerilen kodlama sırası ve durum
 Sıra, riskli temelden görünür katmana doğrudur. Her madde ayrı commit; testler + `scripts/check_project_memory.py` geçmeden sonraki maddeye geçilmez.
 
