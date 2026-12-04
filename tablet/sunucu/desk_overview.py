@@ -128,6 +128,12 @@ def daily_brief(db, now=None):
     stamp = now.isoformat()
     lines = []
     since = (now - timedelta(days=1)).isoformat()
+    if _has(db, 'nightly_backup'):
+        # S7: yalnız dikkat gerektiğinde tek satır (ilk yedek yok ya da 3 günden eski).
+        row = db.execute('SELECT last_ok, last_error FROM nightly_backup WHERE id=1').fetchone()
+        if row and (not row['last_ok'] or row['last_ok'] < (now - timedelta(days=3)).isoformat()):
+            lines.append('Gece yedeği ' + ('henüz alınmadı' if not row['last_ok'] else '3 günden uzun süredir alınmadı')
+                         + (f" ({row['last_error']})" if row['last_error'] else '') + ': Yönetim → Gece yedeği.')
     if _has(db, 'company_deliveries'):
         delivered = db.execute('SELECT COUNT(*) FROM company_deliveries WHERE created>=?', (since,)).fetchone()[0]
         if delivered:

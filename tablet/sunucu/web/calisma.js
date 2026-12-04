@@ -3369,6 +3369,8 @@ async function showManagement() {
   // S21 + S20: kapsam freni kutusu ve otomatik hata kaydı
   if (typeof renderNextRoundSection === 'function') panel.append(renderNextRoundSection());
   if (typeof renderErrorLogSection === 'function') panel.append(renderErrorLogSection());
+  // S7: gece yedeği (kendiliğinden; burada yalnız hedef, parola, durum ve geri getirme)
+  if (typeof renderNightlyBackupSection === 'function') panel.append(renderNightlyBackupSection());
 }
 
 function deliveryReviewControls(job, version, refresh) {

@@ -11,6 +11,7 @@ import xml.etree.ElementTree as ET
 import socket
 import sqlite3
 import sys
+import tempfile
 import threading
 import time
 import urllib.error
@@ -43,6 +44,7 @@ import workspace_tools as studio
 import marketing
 import scope_brake
 import error_log
+import nightly_backup
 import meczup_intent
 import meczup_routing
 import meczup_final_read
@@ -186,6 +188,8 @@ STUDIO_GET.add('/api/firsat-kampanya')
 STUDIO_POST.add('/api/meczup-talimat-derle')
 STUDIO_GET.add('/api/ajan-uzmanlasma')
 STUDIO_GET.update(('/api/sonraki-tur','/api/hata-kaydi'))
+STUDIO_GET.add('/api/gece-yedegi')
+STUDIO_POST.add('/api/gece-yedegi')
 STUDIO_POST.update(('/api/sonraki-tur','/api/hata-kaydi-karar'))
 STUDIO_GET.add('/api/ajan-becerileri')
 STUDIO_GET.update(('/api/rehber-durum','/api/esin-atlasi','/api/gelisim-kayitlari','/api/meczup-sohbet','/api/meczup-sohbet-durum','/api/meczup-sohbet-planlar','/api/meczup-planlar','/api/meczup-plan-rapor'))
@@ -260,6 +264,7 @@ ASSETS = {
     '/automation-studio.js': ('automation-studio.js', 'text/javascript; charset=utf-8'),
     '/hafiza.js': ('hafiza.js', 'text/javascript; charset=utf-8'),
     '/kayitlar.js': ('kayitlar.js', 'text/javascript; charset=utf-8'),
+    '/yedek.js': ('yedek.js', 'text/javascript; charset=utf-8'),
     '/calisma.js': ('calisma.js', 'text/javascript; charset=utf-8'),
     '/gel005.js': ('gel005.js', 'text/javascript; charset=utf-8'),
     '/meczup-dialogue.js': ('meczup-dialogue.js', 'text/javascript; charset=utf-8'),
@@ -398,6 +403,7 @@ def initialize():
         development_register.initialize(db)
         scope_brake.initialize(db)
         error_log.initialize(db)
+        nightly_backup.initialize(db)
         meczup_intent.initialize(db)
         meczup_final_read.initialize(db)
         meczup_routing.initialize(db)
@@ -1740,6 +1746,8 @@ class Handler(BaseHTTPRequestHandler):
                 return scope_brake.listing(db, studio.field(query, 'state', 16, False))
             if path == '/api/hata-kaydi':
                 return error_log.listing(db, query.get('all') == '1')
+            if path == '/api/gece-yedegi':
+                return nightly_backup.status(db, DB.parent)
             if path == '/api/gelisim-kayitlari':
                 return development_register.listing(db)
             if path == '/api/eserler':
@@ -2251,6 +2259,8 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/api/hata-kaydi-karar':
             with database() as db:
                 return error_log.decide(db,data)
+        if path=='/api/gece-yedegi':
+            return gece_yedegi_islem(data)
         if path=='/api/otonomi-kurallari':
             action=studio.field(data,'action',32,False) or 'policy'
             with database() as db:
@@ -4111,6 +4121,70 @@ def reporting_worker(stop=None):
 PERSONAL_WORKERS = 3
 
 
+def drive_token_fn():
+    """S7: Drive hedefi için Google (YouTube) hesabının erişim belirteci; hesap yoksa None."""
+    with database() as db:
+        if not db.execute("SELECT 1 FROM social_accounts WHERE provider='youtube' AND connected=1").fetchone():
+            return None
+
+    def token():
+        with database() as db:
+            return social_accounts.get_valid_token(db, DB.parent, 'youtube')
+    return token
+
+
+def backup_cycle(force=False):
+    import build_info
+    return nightly_backup.cycle(database, DB.parent, drive_token=drive_token_fn(),
+                                version=build_info.VERSION, force=force)
+
+
+def backup_worker(stop=None):
+    """S7: her gece şifreli yedek (Wi-Fi + şarj); 5 dakikada bir zamanı ve koşulları denetler."""
+    stop = stop if stop is not None else threading.Event()
+    if stop.wait(30):
+        return
+    while not stop.is_set():
+        try:
+            backup_cycle()
+        except (sqlite3.Error, OSError, ValueError, RuntimeError) as exc:
+            print('Gece yedeği: ' + str(exc)[:300], file=sys.stderr)
+        stop.wait(300)
+
+
+def gece_yedegi_islem(data):
+    action = studio.field(data, 'action', 24)
+    if action == 'target':
+        result = nightly_backup.set_target(database, studio.field(data, 'target', 16))
+    elif action == 'password':
+        result = nightly_backup.set_password(database, DB.parent, data.get('password'))
+    elif action == 'snapshots':
+        with database() as db:
+            state = nightly_backup.settings(db)
+        store = nightly_backup.store_for(state, DB.parent, drive_token_fn())
+        store.prepare()
+        return {'snapshots': [{'id': n, 'when': nightly_backup.stamp_of(n).isoformat()}
+                              for n in nightly_backup.snapshots(store, state['set_id'])]}
+    elif action == 'restore':
+        # Yalnız indirilebilir ZIP hazırlar; mevcut veriye dokunmaz. İçe aktarma ayrı, bilinçli adımdır.
+        secret = nightly_backup.password(DB.parent)
+        if not secret:
+            raise ValueError('Yedek parolası bu cihazda kayıtlı değil.')
+        with database() as db:
+            state = nightly_backup.settings(db)
+        store = nightly_backup.store_for(state, DB.parent, drive_token_fn())
+        store.prepare()
+        with tempfile.TemporaryDirectory(prefix='meczup-gece-geri-') as temp:
+            out = Path(temp) / 'geri.zip'
+            nightly_backup.restore_archive(store, state['set_id'], secret, studio.field(data, 'snapshot', 40), out)
+            return local_exports.put_file(out, 'Meczup-gece-yedegi.zip')
+    else:
+        raise ValueError('Yedek işlemini seç.')
+    WAKE.set()
+    with database() as db:
+        return {**result, 'status': nightly_backup.status(db, DB.parent)}
+
+
 def personal_worker(stop=None):
     stop=stop if stop is not None else threading.Event()
     identity='personal-'+uuid.uuid4().hex
@@ -4527,6 +4601,7 @@ def main():
     threading.Thread(target=publication_worker, daemon=True).start()
     threading.Thread(target=research_worker, daemon=True).start()
     threading.Thread(target=reporting_worker, daemon=True).start()
+    threading.Thread(target=backup_worker, daemon=True).start()
     # S25-b: bağımsız odalar aynı anda çalışsın diye birden çok yürütücü (aşama kirasıyla çakışmaz).
     for _ in range(PERSONAL_WORKERS):
         threading.Thread(target=personal_worker, daemon=True).start()

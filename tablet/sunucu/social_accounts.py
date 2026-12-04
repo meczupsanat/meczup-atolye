@@ -43,7 +43,9 @@ OAUTH_PROVIDERS = {
             'https://www.googleapis.com/auth/youtube.upload '
             'https://www.googleapis.com/auth/youtube.force-ssl '
             'https://www.googleapis.com/auth/yt-analytics.readonly '
-            'https://www.googleapis.com/auth/gmail.readonly'
+            'https://www.googleapis.com/auth/gmail.readonly '
+            # S7: gece yedeği — yalnız Atölye'nin oluşturduğu Drive klasörü ve dosyaları.
+            'https://www.googleapis.com/auth/drive.file'
         ),
         'extra_auth': {'access_type': 'offline', 'prompt': 'consent'},
     },
