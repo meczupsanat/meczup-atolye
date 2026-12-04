@@ -1992,7 +1992,8 @@ function todayBrief(brief, quiet) {
     }));
     list.append(item);
   }
-  const flowWaiting = (brief?.flow?.requests || []).length + (brief?.flow?.unmatched || []).length;
+  const flowWaiting = (brief?.flow?.requests || []).length + (brief?.flow?.unmatched || []).length
+    + (brief?.flow?.sound || []).length + (brief?.flow?.offer ? 1 : 0) + (brief?.flow?.brake ? 1 : 0);
   if (quiet && !flowWaiting) list.append(element('li', 'Bekleyen onay, takılan ya da sıradaki iş yok.'));
   box.append(list);
   // S26: "Flow'da üret" görev kartları (istem, biçim, süre, ses) ve sahnesi sorulan klipler.

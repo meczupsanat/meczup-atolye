@@ -2269,3 +2269,4 @@ mark.chat-part { background: rgba(231, 196, 139, .32); color: inherit; border-bo
 .flow-card-warn { border-color: var(--warn, #c9963b); }
 .flow-card-done { background: transparent; }
 .flow-card button, .flow-unmatched button { min-height: 48px; }
+.flow-offer input { flex: 1 1 14rem; min-height: 48px; }

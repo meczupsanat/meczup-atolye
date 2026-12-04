@@ -344,6 +344,9 @@ def attach(db, root, identity, asset_id, *, force=False):
     state = 'yerlesti' if placed else 'geldi'
     db.execute('UPDATE flow_requests SET state=?,asset=?,checks=?,updated=? WHERE id=?',
                (state, asset_id, json.dumps(checks, ensure_ascii=False), studio.stamp(), identity))
+    if placed:
+        import flow_sound  # S26-b: sesi istenen klibi Atölye dinler (arka planda, işlem dışında)
+        flow_sound.queue(db, item(_row(db, identity)))
     head = (f"Flow klibi {req['label']} sahnesine yerleşti." if placed else
             f"Flow klibi geldi ({req['label']}); sahne planı kurulunca kendiliğinden yerleşir.")
     return {'request': item(_row(db, identity)), 'placed': placed,

@@ -254,6 +254,13 @@ async function mountCinecodeLiveStudio(work, board, host, onUpdated) {
     const syncDraw = ms => {
       const idx = spec.scenes.findIndex(s => ms >= s.start_ms && ms < s.end_ms);
       activateScene(idx === -1 ? spec.scenes.length - 1 : idx, ms, playing && !recording);
+      // S26-b: yeniden üretilen parçaların yerinde canlı oynatmada da Flow'un özgün sesi kısık.
+      const live = spec.scenes[idx];
+      const liveVideo = mediaEls[idx];
+      if (playing && !recording && live && live.clip_audio === 'mix' && liveVideo && liveVideo.tagName === 'VIDEO') {
+        const local = ms - live.start_ms;
+        liveVideo.muted = (live.clip_mute || []).some(([a, b]) => local >= a && local < b);
+      }
       const env = renderCinecodeAt(ctx, canvas, spec, mediaEls, ms);
       scrub.value = String(Math.round(ms));
       clock.textContent = (ms / 1000).toFixed(1) + 's / ' + (spec.total_ms / 1000).toFixed(1) + 's';
@@ -372,12 +379,17 @@ async function mountCinecodeLiveStudio(work, board, host, onUpdated) {
           }
           const dest = audioCtx.createMediaStreamDestination();
           const t0 = audioCtx.currentTime + 0.05;
-          const schedule = (buffer, at, until, gain, loop) => {
+          const schedule = (buffer, at, until, gain, loop, mute = []) => {
             const src = audioCtx.createBufferSource();
             src.buffer = buffer;
             src.loop = loop;
             const g = audioCtx.createGain();
             g.gain.value = gain;
+            // S26-b: yeniden üretilen parçaların yerinde Flow'un özgün sesi kısık.
+            for (const [a, b] of mute) {
+              g.gain.setValueAtTime(0, t0 + at + a / 1000);
+              g.gain.setValueAtTime(gain, t0 + at + b / 1000);
+            }
             src.connect(g).connect(dest);
             src.start(t0 + at);
             if (until) src.stop(t0 + until);
@@ -386,7 +398,7 @@ async function mountCinecodeLiveStudio(work, board, host, onUpdated) {
           for (const [s, i] of mixClips) {
             try {
               const raw = await (await fetch(clipBlobs.get(i))).arrayBuffer();
-              schedule(await audioCtx.decodeAudioData(raw), s.start_ms / 1000, s.end_ms / 1000, s.clip_gain || 1, true);
+              schedule(await audioCtx.decodeAudioData(raw), s.start_ms / 1000, s.end_ms / 1000, s.clip_gain || 1, true, s.clip_mute || []);
             } catch (_e) { /* klibin sesi çözülemezse sahne sessiz kalır */ }
           }
           for (const [i, list] of layerEls.entries()) {

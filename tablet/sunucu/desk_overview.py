@@ -197,8 +197,10 @@ def daily_brief(db, now=None):
     try:
         import flow_requests  # S26: Flow'da üret görevleri ve sahnesi sorulan klipler (kart olarak)
         flow = flow_requests.brief(db)
+        import flow_sound  # S26-b: ses yenilendi / efekt bekliyor satırları, ElevenLabs önerisi
+        flow.update(flow_sound.brief(db))
     except Exception:
-        flow = {'requests': [], 'unmatched': []}
+        flow = {'requests': [], 'unmatched': [], 'sound': [], 'offer': None}
     if flow['requests']:
         lines.insert(0, f"Flow’da üretilecek {len(flow['requests'])} sahne var; istemler kartlarda hazır.")
     if not lines:

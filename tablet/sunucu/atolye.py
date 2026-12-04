@@ -1,4 +1,5 @@
 """Meczup Atölye yerel görev sunucusu. Python 3.10+."""
+import base64
 import argparse
 import hashlib
 import hmac
@@ -124,6 +125,8 @@ import orchestra_ops
 import orchestra_lifecycle
 import cinecode_studio
 import flow_requests
+import flow_sound
+import elevenlabs
 import youtube_extras
 import growth_studio
 import secret_store
@@ -233,7 +236,7 @@ STUDIO_GET.update(('/api/orkestra','/api/devir-ozeti','/api/trend-radar','/api/c
 STUDIO_POST.update(('/api/orkestra-islem','/api/trend-radar-islem','/api/ogrenme-gelisim','/api/cinecode-islem','/api/youtube-ek-islem','/api/seri-buyume-islem'))
 STUDIO_POST.update(('/api/dokum-onizle','/api/dokum-calistir','/api/dokum-kurtar','/api/saglayici-kontrol'))
 STUDIO_GET.update(('/api/hiyerarsi','/api/atolye-klasorler'))
-STUDIO_POST.update(('/api/hiyerarsi-islem','/api/cinecode-webm','/api/model-bildirim','/api/flow-istek'))
+STUDIO_POST.update(('/api/hiyerarsi-islem','/api/cinecode-webm','/api/model-bildirim','/api/flow-istek','/api/flow-ses'))
 STUDIO_GET.add('/api/flow-istek')
 STUDIO_GET.update(('/api/guven','/api/oda-karnesi','/api/hafiza-katmanlari','/api/sosyal-hesaplar','/api/otonomi-kurallari','/api/karakter-akisi','/api/yorum-otomasyon','/api/dublaj','/api/telefon-uzak'))
 STUDIO_POST.update(('/api/guven','/api/hafiza-katmanlari','/api/sosyal-hesaplar','/api/otonomi-kurallari','/api/karakter-akisi','/api/yorum-otomasyon','/api/dublaj','/api/telefon-uzak'))
@@ -432,6 +435,8 @@ def initialize():
         orchestra_lifecycle.initialize(db)
         cinecode_studio.initialize(db)
         flow_requests.initialize(db)
+        flow_sound.initialize(db)
+        flow_sound.DATA_DIR = DB.parent
         youtube_extras.initialize(db)
         growth_studio.initialize(db)
         atelier_hierarchy.initialize(db)
@@ -1109,7 +1114,44 @@ def flow_placement(work, asset, name, request_id=''):
                 result = flow_requests.on_new_video(db, asset_root(), work, asset, name)
     except (ValueError, OSError, sqlite3.Error) as exc:
         return {'flow_notice': str(exc)} if request_id else {}
+    if result and result.get('placed'):
+        kick_flow_sound()
     return {'flow_notice': result['notice'], 'flow_placed': bool(result.get('placed'))} if result else {}
+
+
+FLOW_SOUND = threading.Lock()
+
+
+def flow_media_review(prompt, raw, mime, work=''):
+    """S26-b: klip sesi incelemesi — ücretsiz katman (Meczup sohbet modeli), video satır içi."""
+    part = {'inlineData': {'mimeType': mime, 'data': base64.b64encode(raw).decode('ascii')}}
+    return ask_gemini(meczup_chat_model(), prompt, work=work, purpose='Flow ses incelemesi', media_parts=[part])
+
+
+def flow_tts(text, style=''):
+    return dubbing_studio.synthesize(API_KEY, text, dubbing_studio.DEFAULT_VOICES.get('tr', 'Orus'), style)[0]
+
+
+def flow_sfx(text, seconds, allow_over_brake=False):
+    return elevenlabs.sound_effect(DB.parent, text, seconds, allow_over_brake=allow_over_brake)
+
+
+def kick_flow_sound(retry_effects=False):
+    """Yerleşen klibin sesini arka planda inceler / bekleyen efektleri üretir (veritabanı işlemi dışında)."""
+    if not API_KEY or not FLOW_SOUND.acquire(blocking=False):
+        return
+
+    def run():
+        try:
+            if retry_effects:
+                flow_sound.retry_effects(database, asset_root(), tts=flow_tts, sfx=flow_sfx, data_dir=DB.parent)
+            flow_sound.review_pending(database, asset_root(), ask_media=flow_media_review, tts=flow_tts,
+                                      sfx=flow_sfx, data_dir=DB.parent)
+        except Exception:
+            pass
+        finally:
+            FLOW_SOUND.release()
+    threading.Thread(target=run, daemon=True, name='flow-ses').start()
 
 
 FLOW_POLISH = threading.Lock()
@@ -2906,11 +2948,37 @@ class Handler(BaseHTTPRequestHandler):
                 if action == 'cancel':
                     return flow_requests.cancel(db, studio.field(data, 'id', 32))
                 if action in ('attach', 'force'):
-                    return flow_requests.attach(db, asset_root(), studio.field(data, 'id', 32),
-                                                studio.field(data, 'asset', 32), force=action == 'force')
+                    result = flow_requests.attach(db, asset_root(), studio.field(data, 'id', 32),
+                                                  studio.field(data, 'asset', 32), force=action == 'force')
+                    if result.get('placed'):
+                        threading.Timer(0.2, kick_flow_sound).start()
+                    return result
                 if action == 'dismiss':
                     return flow_requests.dismiss_unmatched(db, studio.field(data, 'asset', 32))
             raise ValueError('Geçerli bir Flow isteği işlemi seç.')
+        if path == '/api/flow-ses':
+            action = studio.field(data, 'action', 24)
+            if action == 'eleven_connect':
+                info = elevenlabs.connect(DB.parent, studio.field(data, 'api_key', 200))
+                kick_flow_sound(retry_effects=True)
+                return {'ok': True, 'tier': info['tier'],
+                        'notice': f"ElevenLabs bağlandı ({info['tier'] or 'plan'}; kredi {info['used']}/{info['limit']}). Bekleyen efektler üretiliyor."}
+            if action == 'eleven_forget':
+                return elevenlabs.forget(DB.parent)
+            with database() as db:
+                db.execute('BEGIN IMMEDIATE')
+                if action == 'undo':
+                    return flow_sound.undo(db, asset_root(), studio.field(data, 'id', 32))
+                if action == 'seen':
+                    return flow_sound.seen(db, studio.field(data, 'id', 32))
+                if action == 'dismiss_offer':
+                    return flow_sound.dismiss_offer(db)
+                if action == 'continue_month':
+                    result = flow_sound.continue_this_month(db)
+            if action == 'continue_month':
+                kick_flow_sound(retry_effects=True)
+                return result
+            raise ValueError('Geçerli bir Flow ses işlemi seç.')
         if path == '/api/model-bildirim':
             identity = studio.field(data, 'id', 32)
             with database() as db:

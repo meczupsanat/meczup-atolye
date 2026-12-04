@@ -258,6 +258,21 @@ def _validate_layers(raw):
     return out
 
 
+def _validate_mute(raw, duration_ms):
+    """S26-b: klibin özgün sesinin kısıldığı aralıklar (yeniden üretilen parçaların yeri), sahneye göre ms."""
+    if not raw:
+        return []
+    if not isinstance(raw, list) or len(raw) > 12:
+        raise ValueError('Kısma aralıkları en çok 12 olabilir.')
+    out = []
+    for pair in raw:
+        if (not isinstance(pair, (list, tuple)) or len(pair) != 2
+                or not all(type(v) is int for v in pair) or not 0 <= pair[0] < pair[1] <= max(duration_ms, 60000)):
+            raise ValueError('Kısma aralığı geçersiz.')
+        out.append([pair[0], min(pair[1], duration_ms)])
+    return out
+
+
 def _validate_scenes(db, root, work, scenes):
     if not isinstance(scenes, list) or not 1 <= len(scenes) <= 40:
         raise ValueError('Storyboard için 1 ile 40 arasında sahne tanımla.')
@@ -324,6 +339,9 @@ def _validate_scenes(db, root, work, scenes):
                 project_center.asset(db, root, work, layer['asset'], MAX_WAV_BYTES)
             if layers:
                 item['layers'] = layers
+            mute = _validate_mute(raw.get('clip_mute'), duration_ms)
+            if mute:
+                item['clip_mute'] = mute
         clean.append(item)
         cursor_ms += duration_ms
     return clean
@@ -356,7 +374,7 @@ def replace_scenes(db, root, board, scenes, *, touched=()):
     return get_storyboard(db, board['work'], board['id'])
 
 
-FLOW_FIELDS = ('flow_request', 'clip_audio', 'clip_ms', 'layers', 'description', 'audio', 'audio_note')
+FLOW_FIELDS = ('flow_request', 'clip_audio', 'clip_ms', 'layers', 'clip_mute', 'description', 'audio', 'audio_note')
 
 
 def _carry_flow_fields(board, scenes):
@@ -543,6 +561,7 @@ def storyboard_player_spec(db, root, work, storyboard_id):
             'clip_audio': scene.get('clip_audio', 'mute'),
             'clip_gain': flow_requests.CLIP_UNDER_SONG if board['audio_asset'] else 1.0,
             'layers': [{**layer, 'mime': 'audio/wav'} for layer in _active_layers(scene)],
+            'clip_mute': scene.get('clip_mute') or [],
             'start_ms': scene['start_ms'],
             'end_ms': scene['end_ms'],
             'duration_ms': scene['duration_ms'],
@@ -836,11 +855,11 @@ def render_mp4(db, root, work, storyboard_id, *, room='Kurgu', agent='Video Kurg
                 vf = f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},fps={fps},format=yuv420p"
                 gain = flow_requests.CLIP_UNDER_SONG if board['audio_asset'] else 1.0
                 if scene.get('clip_audio') == 'mix' and _has_audio(src):
-                    sounds.append((src, scene['start_ms'], secs, gain, True))
+                    sounds.append((src, scene['start_ms'], secs, gain, True, scene.get('clip_mute') or []))
                 for layer in _active_layers(scene):
                     lrec = project_center.asset(db, root, work, layer['asset'], MAX_WAV_BYTES)
                     sounds.append((root / lrec['id'], scene['start_ms'] + layer['offset_ms'],
-                                   max(0.1, secs - layer['offset_ms'] / 1000.0), layer['gain'], False))
+                                   max(0.1, secs - layer['offset_ms'] / 1000.0), layer['gain'], False, []))
                 tools.native([
                     'ffmpeg', '-y', '-stream_loop', '-1', '-i', str(src), '-t', f'{secs:.3f}', '-an',
                     '-vf', vf, '-c:v', 'libx264', '-preset', 'ultrafast',
@@ -884,10 +903,14 @@ def render_mp4(db, root, work, storyboard_id, *, room='Kurgu', agent='Video Kurg
                 graph.append(f'[1:a]aformat=sample_rates=48000:channel_layouts=stereo[s0]')
                 labels.append('[s0]')
                 index = 2
-            for k, (path, start_ms, dur, level, loop) in enumerate(sounds):
+            for k, (path, start_ms, dur, level, loop, mute) in enumerate(sounds):
                 cmd += (['-stream_loop', '-1'] if loop else []) + ['-i', str(path)]
+                hush = ''
+                if mute:  # yeniden üretilen parçaların yerinde Flow'un özgün sesi kısık
+                    spans = '+'.join(f'between(t\\,{a / 1000:.3f}\\,{b / 1000:.3f})' for a, b in mute)
+                    hush = f",volume=0:enable={spans}"
                 graph.append(f'[{index}:a]atrim=0:{dur:.3f},asetpts=PTS-STARTPTS,'
-                             f'aformat=sample_rates=48000:channel_layouts=stereo,volume={level:.3f},'
+                             f'aformat=sample_rates=48000:channel_layouts=stereo,volume={level:.3f}{hush},'
                              f'adelay={int(start_ms)}|{int(start_ms)}[c{k}]')
                 labels.append(f'[c{k}]')
                 index += 1

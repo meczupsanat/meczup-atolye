@@ -106,12 +106,68 @@ function flowUnmatchedLine(item, refresh) {
   return line;
 }
 
+// S26-b: Atölye klip sesini dinledi; beğenmediği yeri yeniden üretti (Geri al) ya da efekt ElevenLabs bekliyor.
+function flowSoundLine(item, refresh) {
+  const line = element('div', '', 'flow-card flow-sound');
+  line.append(element('p', item.text, 'flow-card-note'));
+  if (item.undo) {
+    line.append(studioButton('Geri al (Flow’un özgün sesi)', async () => {
+      const result = await api('/api/flow-ses', {action:'undo', id:item.request});
+      notify(result.notice);
+      await refresh();
+    }));
+  }
+  line.append(studioButton('Tamam', async () => {
+    await api('/api/flow-ses', {action:'seen', id:item.request});
+    await refresh();
+  }));
+  return line;
+}
+
+// ElevenLabs önerisi: gerekçesiyle bir kez; almak sahibin kararı. Anahtar girilince bekleyen efektler üretilir.
+function flowOfferCard(offer, refresh) {
+  const card = element('div', '', 'flow-card flow-offer');
+  card.append(element('p', offer.text, 'flow-card-note'));
+  const key = element('input');
+  key.type = 'password';
+  key.autocomplete = 'off';
+  key.placeholder = 'ElevenLabs API anahtarı';
+  key.setAttribute('aria-label', 'ElevenLabs API anahtarı');
+  card.append(key, studioButton('Anahtarı bağla', async () => {
+    const result = await api('/api/flow-ses', {action:'eleven_connect', api_key:key.value.trim()});
+    key.value = '';
+    notify(result.notice);
+    await refresh();
+  }), studioButton('Şimdilik değil', async () => {
+    await api('/api/flow-ses', {action:'dismiss_offer'});
+    await refresh();
+  }));
+  return card;
+}
+
+function flowBrakeLine(refresh) {
+  const line = element('div', '', 'flow-card flow-brake');
+  line.append(element('p', 'ElevenLabs aylık kredisinin %80’i doldu; bekleyen efektleri üretmedim. Bu ay devam edeyim mi? (Krediyi aşacak efekt yine üretilmez.)', 'flow-card-note'),
+    studioButton('Bu ay devam et', async () => {
+      const result = await api('/api/flow-ses', {action:'continue_month'});
+      notify(result.notice);
+      await refresh();
+    }));
+  return line;
+}
+
 function flowSection(flow, refresh, options = {}) {
   const requests = (flow && flow.requests) || [];
   const unmatched = (flow && flow.unmatched) || [];
-  if (!requests.length && !unmatched.length) return null;
+  const sound = (flow && flow.sound) || [];
+  const offer = flow && flow.offer;
+  const brake = flow && flow.brake;
+  if (!requests.length && !unmatched.length && !sound.length && !offer && !brake) return null;
   const box = element('section', '', 'flow-cards');
   box.setAttribute('aria-label', 'Flow’da üretilecek sahneler');
+  if (offer) box.append(flowOfferCard(offer, refresh));
+  if (brake) box.append(flowBrakeLine(refresh));
+  sound.forEach(item => box.append(flowSoundLine(item, refresh)));
   unmatched.forEach(item => box.append(flowUnmatchedLine(item, refresh)));
   requests.forEach(request => box.append(flowRequestCard(request, refresh, options)));
   return box;
