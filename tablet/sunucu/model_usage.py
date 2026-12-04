@@ -52,7 +52,21 @@ def _now():
     return datetime.now(timezone.utc)
 
 
+# D14(c): sahibin onayladığı resmî fiyatlar (price_watch → Bugün "Kaydedeyim mi?" → Kaydet). RATES'in üstüne biner.
+OVERRIDES = {}
+
+
+def load_overrides(db):
+    OVERRIDES.clear()
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='model_price_overrides'").fetchone():
+        for row in db.execute('SELECT model,input_cents,output_cents FROM model_price_overrides'):
+            OVERRIDES[row[0]] = (row[1], row[2])
+    return dict(OVERRIDES)
+
+
 def _known(model, now=None):
+    if model in OVERRIDES:
+        return OVERRIDES[model]
     if model not in RATES:
         return None
     promo = PROMOTIONS.get(model)
@@ -89,7 +103,7 @@ def is_priced(model):
 
 def price_verified(model):
     """Fiyatı kaynağıyla doğrulanmış mı (RATES'te)? Değilse Bugün'de "fiyatı doğrulanmadı"."""
-    return model in RATES
+    return model in RATES or model in OVERRIDES
 
 
 def free_limit_active(db, resource='gemini_free'):
@@ -101,6 +115,10 @@ def free_limit_active(db, resource='gemini_free'):
 
 def initialize(db):
     db.executescript("""
+        CREATE TABLE IF NOT EXISTS model_price_overrides (
+            model TEXT PRIMARY KEY, input_cents REAL NOT NULL, output_cents REAL NOT NULL,
+            source TEXT NOT NULL, approved TEXT NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS model_budgets (
             work TEXT PRIMARY KEY, limit_micros INTEGER NOT NULL
         );
@@ -114,6 +132,7 @@ def initialize(db):
     """)
     db.execute("UPDATE model_usage SET state='Belirsiz', note=? WHERE state='Çalışıyor'",
                ('Atölye çağrı sırasında kapandı. Sağlayıcıdaki kullanımı kontrol et.',))
+    load_overrides(db)
 
 
 def estimate(model, input_tokens, output_tokens):

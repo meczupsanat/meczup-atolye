@@ -52,6 +52,8 @@ import schedule_watch
 import device_power
 import owner_touch
 import voice_transcribe
+import price_watch
+import github_issues
 import meczup_intent
 import meczup_routing
 import meczup_final_read
@@ -207,6 +209,8 @@ STUDIO_POST.add('/api/meczup-talimat-derle')
 STUDIO_GET.add('/api/ajan-uzmanlasma')
 STUDIO_GET.update(('/api/sonraki-tur','/api/hata-kaydi','/api/kabul','/api/sahip-dokunusu'))
 STUDIO_POST.add('/api/sahip-dokunusu')  # S28
+STUDIO_POST.add('/api/github-taslak')  # D14(f)
+STUDIO_GET.add('/api/github-taslak')
 STUDIO_POST.add('/api/ses-yazi')  # D10: tanıma ekranı olmayan tablette kaydı yazıya çevir
 STUDIO_GET.add('/api/gece-yedegi')
 STUDIO_POST.add('/api/gece-yedegi')
@@ -438,6 +442,7 @@ def initialize():
         media_adapters.initialize(db)
         model_usage.initialize(db)
         model_catalog.initialize(db)
+        price_watch.initialize(db)
         paid_requests.initialize(db)
         production.initialize(db)
         production_results.initialize(db)
@@ -1205,6 +1210,67 @@ def flow_media_review(prompt, raw, mime, work=''):
     return ask_gemini(meczup_chat_model(), prompt, work=work, purpose='Flow ses incelemesi', media_parts=[part])
 
 
+SCANNED_PDF_PROMPT = ('Bu PDF taranmış sayfalardan oluşuyor. Sayfalardaki metni Türkçe karakterleri koruyarak, '
+                      'kelimesi kelimesine ve sayfa sırasıyla yazıya dök. Satır ve paragraf düzenini koru, şiir dizelerini '
+                      'birleştirme. Yorum, özet, başlık ya da açıklama ekleme; okunamayan yeri [okunamadı] diye işaretle.')
+
+
+def scanned_pdf_text(data):
+    """D14(b): metin katmanı olmayan PDF'in seçili sayfaları 20'şer sayfalık parçalarla Gemini'nin ücretsiz katmanında
+    (Meczup sohbet modeli) okunur; sonuç içe aktarmaya bırakılır. Metin katmanı varsa ya da anahtar yoksa hiçbir şey
+    yapılmaz (içe aktarma kendi yolunu izler)."""
+    try:
+        with database() as db:
+            record = project_center.asset(db, asset_root(), studio.field(data, 'work', 32), data.get('asset'),
+                                          16 * 1024 * 1024)
+        if Path(record['name']).suffix.lower() != '.pdf' or not API_KEY:
+            return None
+        from pypdf import PdfReader
+        path = asset_root() / record['id']
+        start, end = project_center.pdf_range(data, len(PdfReader(path).pages))
+        if ''.join(project_center.pdf_text_layer(path, start, end)).strip():
+            return None
+    except (ValueError, OSError, sqlite3.Error, ImportError, KeyError):
+        return None
+    model, parts = meczup_chat_model(), []
+    with gemini_output_limit(16000):
+        for first, last, raw in project_center.pdf_chunks(path, start, end):
+            part = {'inlineData': {'mimeType': 'application/pdf', 'data': base64.b64encode(raw).decode('ascii')}}
+            parts.append(ask_gemini(model, SCANNED_PDF_PROMPT, work=studio.field(data, 'work', 32),
+                                    purpose=f'Taranmış PDF okuma (D14b) · s. {first}–{last}', media_parts=[part]))
+    text = '\n\n'.join(p.strip() for p in parts if p and p.strip())
+    project_center.SCANNED[(record['sha256'], start, end)] = {'text': text, 'model': model}
+    return text
+
+
+def github_send(data, requester=None):
+    """D14(f): hata/kabul taslağı tek dokunuşla GitHub Issues'a (sahibin onayı); ağ isteği veritabanı işlemi dışında."""
+    action = studio.field(data, 'action', 16)
+    if action == 'connect':
+        return github_issues.configure(DB.parent, data)
+    if action == 'forget':
+        return github_issues.forget(DB.parent)
+    if action != 'send':
+        raise ValueError('Geçerli bir GitHub işlemi seç.')
+    kind = studio.field(data, 'kind', 8)
+    with database() as db:
+        if kind == 'hata':
+            draft = error_log.draft(db, studio.field(data, 'id', 32))
+        elif kind == 'kabul':
+            listed = acceptance_wizard.drafts(db, studio.field(data, 'session', 32, False) or None)
+            step = studio.field(data, 'step', 40)
+            draft = next((d for d in listed['items'] if d['step'] == step), None)
+            if not draft:
+                raise ValueError('Bu adım için hata taslağı yok.')
+        else:
+            raise ValueError('Taslak türü hata ya da kabul olmalı.')
+    sent = github_issues.send(DB.parent, draft['title'], draft['body'], requester=requester)
+    if kind == 'kabul':  # gönderildiyse onaylanmış sayılır
+        with database() as db:
+            acceptance_wizard.decide_draft(db, {'session': listed['session'], 'step': step, 'action': 'draft_approve'})
+    return {**sent, 'title': draft['title']}
+
+
 def transcribe_voice(raw, content_type):
     """D10: S19'un yedek yolu — WebView kaydı Gemini ücretsiz katmanıyla (Meczup sohbet modeli) yazıya."""
     return voice_transcribe.transcribe(raw, content_type, api_key=API_KEY, model=meczup_chat_model(),
@@ -1438,6 +1504,21 @@ def _ask_gemini_routed(model, prompt, work='', subject='', purpose='Gemini', *, 
                             media_parts=media_parts, maximum_approved=maximum_approved)
 
 
+GEMINI_OUTPUT = threading.local()
+
+
+@contextmanager
+def gemini_output_limit(tokens):
+    """D14(b): uzun döküm işleri (taranmış PDF okuma) için bu iş parçacığında çıktı sınırını geçici olarak yükseltir.
+    Ücretli modelde rezervasyon da bu sınırla hesaplanır (bütçe defteri doğru kalır)."""
+    previous = getattr(GEMINI_OUTPUT, 'limit', None)
+    GEMINI_OUTPUT.limit = int(tokens)
+    try:
+        yield
+    finally:
+        GEMINI_OUTPUT.limit = previous
+
+
 def _ask_gemini_once(model, prompt, work='', subject='', purpose='Gemini', *, required_cap=None, media_parts=None,
                      maximum_approved=None, free_tier=False, key=None):
     key = key or gemini_key_for(model, work)
@@ -1453,7 +1534,8 @@ def _ask_gemini_once(model, prompt, work='', subject='', purpose='Gemini', *, re
         try:
             counted = gemini_request(model, 'countTokens', {'contents': contents}, key)
             if isinstance(counted, dict):
-                maximum = model_usage.estimate(model, counted.get('totalTokens'), model_usage.OUTPUT_LIMIT)
+                maximum = model_usage.estimate(model, counted.get('totalTokens'),
+                                               getattr(GEMINI_OUTPUT, 'limit', None) or model_usage.OUTPUT_LIMIT)
         except GeminiHTTPError as exc:
             if exc.code == 404:  # S27: model yok → ask_gemini sıradaki modele geçer
                 raise
@@ -1465,7 +1547,7 @@ def _ask_gemini_once(model, prompt, work='', subject='', purpose='Gemini', *, re
     with model_usage.reserve(database, work, subject, purpose, model, maximum, required_cap=required_cap) as identity:
         try:
             data = gemini_request(model, 'generateContent', {
-                'contents': contents, 'generationConfig': {'maxOutputTokens': model_usage.OUTPUT_LIMIT}
+                'contents': contents, 'generationConfig': {'maxOutputTokens': getattr(GEMINI_OUTPUT, 'limit', None) or model_usage.OUTPUT_LIMIT}
             }, key)
         except GeminiHTTPError as exc:
             if exc.code in (404, 429):
@@ -1899,6 +1981,7 @@ class Handler(BaseHTTPRequestHandler):
                 card=trust_system.scorecard(db,days=query.get('days',30))
                 card['owner_touch']=owner_touch.summary(db,card['days'])  # S28: sahip dokunuşu satırı
                 return card
+            if path=='/api/github-taslak':return github_issues.status(DB.parent)  # D14(f)
             if path=='/api/sahip-dokunusu':
                 work=studio.field(query,'work',32,False)
                 return owner_touch.progress(db,work) if work else owner_touch.overview(db,query.get('days',30))
@@ -2691,6 +2774,8 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/api/hata-kaydi-karar':
             with database() as db:
                 return error_log.decide(db,data)
+        if path=='/api/github-taslak':
+            return github_send(data)
         if path=='/api/kabul':
             # S16: kabul sihirbazı (sürüm, cihaz, zaman ve Atölye'nin kanıtı kendiliğinden eklenir)
             with database() as db:
@@ -3310,6 +3395,9 @@ class Handler(BaseHTTPRequestHandler):
             with database() as db:
                 if data.get('action') == 'undo':
                     return model_catalog.undo(db, identity, model_usage.rate_fingerprint)
+                if data.get('action') == 'accept':  # D14(c): resmî fiyatı kaydet (sahibin kararı)
+                    db.execute('BEGIN IMMEDIATE')
+                    return price_watch.accept(db, identity)
                 return model_catalog.dismiss(db, identity)
         if path == '/api/gemini-modeller':
             return {'models': refresh_gemini_catalog(API_KEY), 'priced_models': priced_gemini_models()}
@@ -3628,6 +3716,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == '/api/strateji-dene':
             with database() as db:
                 return studio.backtest(db, data, asset_root())
+        if path == '/api/proje-islem' and data.get('action') == 'import_document':
+            scanned_pdf_text(data)  # D14(b): ağ okuması işlemin dışında
         with database() as db:
             db.execute('BEGIN IMMEDIATE')
             if path=='/api/rutin-islem':return studio_automation.change(db,data)
@@ -4805,6 +4895,7 @@ def schedule_tick(now=None):
             schedule_watch.beat(db, now)
             missed = schedule_watch.check(db, now=now, password_set=has_password)
             acceptance_wizard.sweep_open(db, acceptance_context())  # S29: gerçek işte yaşanan kabul olayları
+        price_watch_tick(now)  # D14(c): resmî fiyat sayfası (0 token)
         # S28: haftada bir, tekrarlı elle adımlar için toplu otomasyon önerisi (Flash-Lite, bütçe içinde)
         lite = resolve_live_gemini_tier('lite') if API_KEY else ''
         owner_touch.weekly(database, now=now, model_name=lite, room_labels=dict(chain_voice.ROOMS),
@@ -4814,6 +4905,30 @@ def schedule_tick(now=None):
         return missed
     except (sqlite3.Error, OSError, ValueError, RuntimeError) as exc:
         print('Zamanlı iş izleyicisi: ' + str(exc)[:300], file=sys.stderr)
+        return []
+
+
+def fetch_pricing_page():
+    request = urllib.request.Request(price_watch.SOURCE, headers={'User-Agent': 'MeczupAtolye/1 (fiyat denetimi)'})
+    with urllib.request.urlopen(request, timeout=20) as response:
+        return response.read(3_000_000).decode('utf-8', 'replace')
+
+
+def price_watch_tick(now=None, fetch=None):
+    """D14(c): haftada bir; canlı listede fiyatı doğrulanmamış model varken günde bir. Ağ okuması işlem dışında."""
+    with GEMINI_CATALOG_LOCK:
+        catalog = GEMINI_CATALOG
+    try:
+        with database() as db:
+            unverified = any(not model_usage.price_verified(m) for m in (catalog or []) if model_catalog.role_of(m))
+            if not price_watch.due(db, now, unverified):
+                return []
+        prices = price_watch.parse((fetch or fetch_pricing_page)())
+        with database() as db:
+            db.execute('BEGIN IMMEDIATE')
+            return price_watch.compare(db, prices, catalog, now)
+    except (OSError, ValueError, sqlite3.Error, urllib.error.URLError) as exc:
+        print('Fiyat denetimi: ' + str(exc)[:200], file=sys.stderr)
         return []
 
 

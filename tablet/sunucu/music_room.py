@@ -86,6 +86,12 @@ def validate_ops(ops):
             if op.get('preset') not in EQ_PRESETS:
                 raise ValueError('EQ hazır ayarı geçersiz.')
             clean.append({'op': 'eq', 'preset': op['preset']})
+        elif kind == 'kucult':  # D14(d): Suno'nun 20 MB sınırı için kaydı MP3'e küçült (istasyonda)
+            kbps = int(op.get('kbps', 96))
+            if kbps not in (64, 96, 128, 160):
+                raise ValueError('Küçültme bit hızı 64/96/128/160 kbps olmalı.')
+            suno = str(op.get('suno', ''))[:40]
+            clean.append({'op': 'kucult', 'kbps': kbps, 'suno': suno})
         elif kind == 'lufs':
             target = float(op.get('target', -16))
             if not -24 <= target <= -9:
@@ -153,13 +159,31 @@ def command(main, out, ops, *, stems=(), speech=None, duration=None):
     if speech:
         args += ['-i', str(speech)]
     graph = build_filter(ops, stems=[g for _, g in stems], duck=bool(speech), duration=duration)
+    shrink = next((o for o in validate_ops(ops) if o['op'] == 'kucult'), None)
+    if shrink:  # D14(d): ses örneği için tek kanal MP3 yeter
+        return args + ['-filter_complex', graph, '-map', '[out]', '-ac', '1', '-ar', '44100', '-c:a', 'libmp3lame',
+                       '-b:a', f"{shrink['kbps']}k", str(out)]
     return args + ['-filter_complex', graph, '-map', '[out]', '-ac', '2', '-ar', '48000', '-c:a', 'pcm_s16le', str(out)]
+
+
+def shrink_for_suno(db, suno_job, kbps=96):
+    """D14(d): Suno'ya giden kayıt 20 MB'tan büyükse elle yükleme yerine küçültme işi açılır (tablette FFmpeg yok →
+    bilgisayar açıkken S8 istasyonu). Bitince Suno işi küçük dosyayla kendiliğinden sürer (``finish``)."""
+    open_op = db.execute("SELECT id FROM music_ops WHERE state IN ('sirada','istasyon','yerel') AND ops LIKE ?",
+                         ('%"suno": "' + suno_job['id'] + '"%',)).fetchone()
+    if open_op:
+        return open_op['id']
+    op = create(db, work=suno_job['work'], source=suno_job['voice_asset'],
+                ops=[{'op': 'kucult', 'kbps': kbps, 'suno': suno_job['id']}],
+                note='Suno için küçültme (kayıt 20 MB’tan büyük).')
+    return op['id']
 
 
 def describe(ops, layers):
     names = {'kes': lambda o: f"kes {o['start']:g}–{o['end']:g} sn", 'gecis': lambda o: f"geçiş {o['in']:g}/{o['out']:g} sn",
              'denge': lambda o: f"denge {o['db']:+g} dB", 'sikistir': lambda o: 'sıkıştırma',
-             'eq': lambda o: f"EQ {o['preset']}", 'lufs': lambda o: f"{o['target']:g} LUFS"}
+             'eq': lambda o: f"EQ {o['preset']}", 'lufs': lambda o: f"{o['target']:g} LUFS",
+             'kucult': lambda o: f"Suno için küçült ({o['kbps']} kbps MP3)"}
     parts = [names[o['op']](o) for o in ops]
     if layers.get('stems'):
         parts.append(f"{len(layers['stems'])} katman karışımı")
@@ -349,7 +373,7 @@ def tool_args(db, root, op):
     import project_center
     main = project_center.asset(db, root, op['work'], op['source_asset'], 256 * 1024 * 1024)
     args = {'asset': main['id'], 'sha256': main['sha256'], 'ops': op['ops'], 'stems': [], 'speech': None,
-            'name': _out_name(main['name'])}
+            'name': _out_name(main['name'], shrink=any(o.get('op') == 'kucult' for o in op['ops']))}
     ids = [main['id']]
     for stem in op['layers'].get('stems', []):
         rec = project_center.asset(db, root, op['work'], stem['asset'], 256 * 1024 * 1024)
@@ -362,9 +386,9 @@ def tool_args(db, root, op):
     return args, ids
 
 
-def _out_name(name):
+def _out_name(name, shrink=False):
     base = re.sub(r'\.[A-Za-z0-9]{2,4}$', '', str(name))
-    return f'{base[:80]} · müzik odası.wav'
+    return f'{base[:80]} · Suno için.mp3' if shrink else f'{base[:80]} · müzik odası.wav'
 
 
 def dispatch(db, root):
@@ -396,7 +420,7 @@ def run_local(database, root, op, args):
     import project_center
     try:
         with tempfile.TemporaryDirectory(prefix='meczup-muzik-') as tmp:
-            out = Path(tmp) / 'out.wav'
+            out = Path(tmp) / ('out' + Path(args['name']).suffix.lower())
             render(root, args, out)
             raw = out.read_bytes()
         with database() as db:
@@ -429,6 +453,13 @@ def finish(db, identity, outputs, where='bilgisayar istasyonu'):
     op = item(db.execute('SELECT * FROM music_ops WHERE id=?', (identity,)).fetchone())
     db.execute("UPDATE music_ops SET state='tamam',outputs=?,seen=0,note=?,updated=? WHERE id=?",
                (json.dumps(outputs, ensure_ascii=False), f"{op['label']} · {where}.", studio.stamp(), identity))
+    shrink = next((o for o in op['ops'] if o.get('op') == 'kucult' and o.get('suno')), None)
+    if shrink and outputs:  # D14(d): bekleyen Suno işi küçük dosyayla kendiliğinden sürer
+        size = outputs[0].get('bytes') or 0
+        db.execute("UPDATE suno_jobs SET voice_asset=?, state='bekliyor', seen=0, note=?, updated=? "
+                   "WHERE id=? AND state='kucultuluyor'",
+                   (outputs[0]['asset'], f"Kayıt {where} küçültüldü ({size / 1048576:.1f} MB); Suno’ya kendim yüklüyorum.",
+                    studio.stamp(), shrink['suno']))
 
 
 def failed(db, identity, message):

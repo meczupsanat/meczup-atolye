@@ -56,10 +56,14 @@ def create(db, data):
     job = job_scope(db, studio.field(data, 'job', 32))
     name = studio.field(data, 'name', 120)
     mode = data.get('mode')
-    if mode not in ('demo', 'manual') or type(data.get('paid')) is not bool:
+    if mode not in ('demo', 'manual', 'mcp') or type(data.get('paid')) is not bool:
         raise ValueError('Çalışma biçimini ve ücret durumunu seç.')
     paid = data['paid']
     tool = studio.field(data, 'tool', 120) if mode == 'manual' else 'Yerel deneme'
+    mcp = None
+    if mode == 'mcp':  # D14(e): bağlı MCP aracı — onaydan sonra Atölye kendisi çalıştırır, sonucu kendisi kaydeder
+        mcp = _mcp_target(db, job, data)
+        tool = f"MCP · {mcp['server_name']} / {mcp['tool']}"[:120]
     raw_estimate = data.get('estimate', '')
     if paid and not isinstance(raw_estimate, str):
         raise ValueError('Tahmini maliyeti metin olarak gir veya bilinmiyorsa boş bırak.')
@@ -73,6 +77,8 @@ def create(db, data):
                   'content': studio.field(data, 'demo_content', 6000)}
         if config['name'] in ('.', '..') or any(ord(c) < 32 or c in '/\\' for c in config['name']):
             raise ValueError('Deneme dosyasının adını kontrol et.')
+    if mcp:
+        config = mcp
     count = db.execute('SELECT COUNT(*) FROM workflow_operations WHERE job=?', (job['id'],)).fetchone()[0]
     if count >= 30:
         raise ValueError('Bir ekip görevinde en fazla 30 işlem kaydet.')
@@ -83,6 +89,39 @@ def create(db, data):
                (identity, job['id'], count, name, mode, tool, paid, estimate, currency,
                 json.dumps(config, ensure_ascii=False), studio.stamp()))
     return {'id': identity}
+
+
+def _mcp_target(db, job, data):
+    import mcp_tools
+    server = db.execute('SELECT * FROM mcp_tool_servers WHERE id=? AND enabled=1', (data.get('server'),)).fetchone()
+    if not server:
+        raise ValueError('Bağlı ve etkin MCP sunucusunu seç.')
+    tool = next((t for t in json.loads(server['tools']) if t['name'] == data.get('mcp_tool')), None)
+    if not tool:
+        raise ValueError('Bu MCP sunucusunda kayıtlı aracı seç.')
+    mode = tool.get('_mode') or ('read_only' if (tool.get('annotations') or {}).get('readOnlyHint') is True else 'production')
+    if mode == 'production' and not server['allow_production']:
+        raise ValueError('Bu MCP sunucusunda üretim araçları etkin değil.')
+    args = data.get('arguments', {})
+    if not isinstance(args, dict):
+        raise ValueError('MCP aracının alanları nesne olmalı.')
+    mcp_tools.validate(tool['inputSchema'], args)
+    return {'server': server['id'], 'server_name': server['name'], 'tool': tool['name'], 'arguments': args,
+            'room': server['room'] or job['room'], 'agent': server['agent'] or job['agent']}
+
+
+def mcp_candidates(db, tool_text):
+    """D14(e): elle yazılan araç adı bağlı bir MCP aracına uyuyorsa öneri (ör. "Higgsfield" → higgsfield/generate)."""
+    text = str(tool_text or '').casefold().strip()
+    if len(text) < 3 or not db.execute("SELECT 1 FROM sqlite_master WHERE name='mcp_tool_servers'").fetchone():
+        return []
+    found = []
+    for row in db.execute('SELECT id,name,tools FROM mcp_tool_servers WHERE enabled=1'):
+        for tool in json.loads(row['tools'] or '[]'):
+            hay = (row['name'] + ' ' + tool['name']).casefold()
+            if any(word in hay for word in text.split() if len(word) >= 3):
+                found.append({'server': row['id'], 'server_name': row['name'], 'tool': tool['name']})
+    return found[:5]
 
 
 def selection(db, data):
@@ -192,6 +231,8 @@ def run(database, data, secret, root):
         operation = claim(db, data, secret)
     if operation['mode'] == 'manual':
         return {'id': operation['id'], 'state': operation['state']}
+    if operation['mode'] == 'mcp':
+        return _run_mcp(database, operation, root)
     identity = None
     target = None
     try:
@@ -215,6 +256,46 @@ def run(database, data, secret, root):
             fail(db, operation, reason)
         return {'id': operation['id'], 'state': 'Hata', 'error': reason}
     return {'id': operation['id'], 'state': 'Tamamlandı', 'asset': identity}
+
+
+def _run_mcp(database, operation, root, requester=None):
+    """Onaylı işlem: MCP çağrısı veritabanı işlemi dışında; dönen medya esere, makbuz JSON'u dosyaya; tek deneme
+    (otomatik ücretli tekrar yok, S2)."""
+    import mcp_tools
+    import project_center
+    config = json.loads(operation['config'])
+    try:
+        with database() as db:
+            server = db.execute('SELECT * FROM mcp_tool_servers WHERE id=? AND enabled=1', (config['server'],)).fetchone()
+            if not server:
+                raise ValueError('MCP sunucusu artık bağlı değil; yeniden bağla.')
+            tool = next((t for t in json.loads(server['tools']) if t['name'] == config['tool']), None)
+            if not tool:
+                raise ValueError('MCP aracı artık listede yok; araç listesini yenile.')
+            work = db.execute('SELECT work FROM company_jobs WHERE id=?', (operation['job'],)).fetchone()['work']
+        headers = mcp_tools.validate(tool['inputSchema'], config['arguments'])
+        result = mcp_tools.authorized(config['server'], server['endpoint'], 'tools/call',
+                                      {'name': tool['name'], 'arguments': config['arguments'], '_headers': headers},
+                                      requester)
+        if result.get('isError'):
+            raise ValueError('MCP aracı hata bildirdi; otomatik tekrar yok.')
+        value = {'work': work, 'server': config['server'], 'tool': tool, 'room': config['room'], 'agent': config['agent']}
+        with database() as db:
+            db.execute('BEGIN IMMEDIATE')
+            media = mcp_tools._import_returned_media(db, root, value, result)
+            texts = ' '.join(str(p.get('text', '')) for p in (result.get('content') or []) if isinstance(p, dict))
+            receipt = project_center.save_file(db, root, work, 'mcp-islem-sonucu.json', json.dumps(
+                {'operation': operation['id'], 'tool': tool['name'], 'server': config['server'],
+                 'text': texts[:20000], 'imported_media': media, 'trusted': False}, ensure_ascii=False, indent=2).encode(),
+                room=config['room'], agent=config['agent'])
+            main = (media[0] if media else receipt)['asset']
+            finish(db, operation, (f'MCP · {tool["name"]} · ' + (f'{len(media)} dosya' if media else texts[:200]))[:3000], main)
+    except Exception as exc:
+        reason = str(exc).strip()[:2000] or 'MCP işlemi hata verdi.'
+        with database() as db:
+            fail(db, operation, reason)
+        return {'id': operation['id'], 'state': 'Hata', 'error': reason}
+    return {'id': operation['id'], 'state': 'Tamamlandı', 'asset': main}
 
 
 def listing(db, job):

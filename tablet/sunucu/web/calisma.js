@@ -1987,6 +1987,12 @@ function todayBrief(brief, quiet) {
   // S27: kapanan model kendiliğinden yenisine geçti; tek dokunuşla geri alınır.
   for (const notice of brief?.model_notices || []) {
     const item = element('li', notice.text + ' ');
+    if (notice.kind === 'price_offer') {  // D14(c): resmî fiyat — kaydetmek sahibin kararı
+      item.append(studioButton('Kaydet', async () => { await api('/api/model-bildirim', {id: notice.id, action: 'accept'}); item.remove(); }),
+        studioButton('Hayır', async () => { await api('/api/model-bildirim', {id: notice.id, action: 'seen'}); item.remove(); }));
+      list.append(item);
+      continue;
+    }
     const action = notice.kind === 'migrated' ? 'undo' : 'seen';
     item.append(studioButton(action === 'undo' ? 'Geri al' : 'Tamam', async () => {
       await api('/api/model-bildirim', {id: notice.id, action});
@@ -2390,6 +2396,30 @@ function operationForm(job, refresh) {
   const section = companyDetails('İşlem ekle');
   const name = studioControl('input', {required:true, maxLength:120});
   const mode = studioSelect([['manual', 'Dış araç · elle çalıştır ve sonucu kaydet'], ['demo', 'Yerel deneme · sağlayıcıya bağlanmaz']]);
+  // D14(e): bağlı MCP aracı varsa "Atölye kendisi çalıştırır" biçimi; elle yazılan araç adı bağlı bir araca uyarsa ipucu.
+  const mcpBox = element('div');
+  const mcpServer = studioSelect([]);
+  const mcpTool = studioSelect([]);
+  const mcpArgs = studioControl('textarea', {maxLength:6000, rows:3, value:'{}'});
+  const mcpHint = element('p', '', 'muted');
+  mcpHint.hidden = true;
+  let mcpItems = [];
+  mcpBox.append(studioField('Bağlı MCP sunucusu', mcpServer), studioField('MCP aracı', mcpTool), studioField('Araç alanları (JSON)', mcpArgs));
+  const fillTools = () => {
+    const server = mcpItems.find(item => item.id === mcpServer.value);
+    mcpTool.replaceChildren(...(server?.tools || []).map(t => { const o = element('option', t.name); o.value = t.name; return o; }));
+  };
+  mcpServer.addEventListener('change', fillTools);
+  api('/api/mcp-araclari').then(data => {
+    mcpItems = (data.items || []).filter(item => (item.tools || []).length);
+    if (!mcpItems.length) return;
+    const option = element('option', 'Bağlı MCP aracı · Atölye çalıştırır, sonucu kendisi kaydeder');
+    option.value = 'mcp';
+    mode.prepend(option);
+    mcpServer.replaceChildren(...mcpItems.map(item => { const o = element('option', item.name); o.value = item.id; return o; }));
+    fillTools();
+    update();
+  }).catch(() => {});
   const tool = studioControl('input', {required:true, maxLength:120});
   const fee = studioSelect([['paid', 'Ücretli veya maliyet bilinmiyor'], ['free', 'Ücretsiz olduğunu doğruladım']]);
   const estimate = studioControl('input', {type:'number', min:0, step:0.001});
@@ -2403,6 +2433,12 @@ function operationForm(job, refresh) {
   const demo = element('div');
   demo.append(studioField('Deneme çıktı dosyası adı', demoName), studioField('Deneme dosyasının içeriği', content));
   const update = () => {
+    mcpBox.hidden = mode.value !== 'mcp';
+    const words = tool.value.toLocaleLowerCase('tr').split(/\s+/).filter(w => w.length >= 3);
+    const match = mode.value === 'manual' && words.length
+      && mcpItems.find(item => words.some(w => (item.name + ' ' + (item.tools || []).map(t => t.name).join(' ')).toLocaleLowerCase('tr').includes(w)));
+    mcpHint.hidden = !match;
+    if (match) mcpHint.textContent = match.name + ' bağlı: “Bağlı MCP aracı” biçimini seçersen Atölye kendisi çalıştırıp sonucu kaydeder.';
     manual.hidden = mode.value !== 'manual';
     demo.hidden = mode.value !== 'demo';
     price.hidden = fee.value !== 'paid';
@@ -2412,15 +2448,21 @@ function operationForm(job, refresh) {
   };
   mode.addEventListener('change', update);
   fee.addEventListener('change', update);
+  tool.addEventListener('input', update);
   update();
   const editor = studioForm('İşlemi kaydet', async () => {
+    let args = {};
+    if (mode.value === 'mcp') {
+      try { args = JSON.parse(mcpArgs.value || '{}'); } catch { throw new Error('Araç alanları geçerli JSON olmalı.'); }
+    }
     await api('/api/ekip-islem', {job:job.id, name:name.value, mode:mode.value,
-      tool:tool.value, paid:mode.value === 'manual' && fee.value === 'paid', estimate:estimate.value,
-      currency:currency.value, demo_name:demoName.value, demo_content:content.value});
+      tool:tool.value, paid:['manual', 'mcp'].includes(mode.value) && fee.value === 'paid', estimate:estimate.value,
+      currency:currency.value, demo_name:demoName.value, demo_content:content.value,
+      ...(mode.value === 'mcp' ? {server:mcpServer.value, mcp_tool:mcpTool.value, arguments:args} : {})});
     await refresh();
   });
   editor.form.append(element('p', 'İşlemler sırayla ilerler. Hata sonrası yalnız başarısız işlem yeniden denenir.'),
-    studioField('İşlem adı (ör. Kurgu veya Altyazı)', name), studioField('Çalışma biçimi', mode), manual, demo, editor.action);
+    studioField('İşlem adı (ör. Kurgu veya Altyazı)', name), studioField('Çalışma biçimi', mode), mcpBox, mcpHint, manual, demo, editor.action);
   section.append(editor.form);
   return section;
 }

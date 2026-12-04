@@ -214,7 +214,7 @@ function projectDocuments(work,hub,act,refresh) {
   const importing=companyDetails('TXT / DOCX / PDF içe aktar');let importRequest;
   const form=projectForm(importing,'Seçili alanı oku ve sürüm oluştur',{
     asset:projectLabel(projectChoice(hub.files.filter(f=>/\.(txt|md|docx|pdf)$/i.test(f.name)).map(f=>[f.id,f.name])),'İçe alınacak belge'),
-    title:projectLabel(projectInput(work.title),'İçe alınan metin başlığı'),author:projectLabel(projectInput('Yazar'),'Hazırlayan'),page_start:projectLabel(projectInput('1','number'),'PDF ilk sayfa'),page_end:projectLabel(projectInput('1','number'),'PDF son sayfa (en çok 20)')
+    title:projectLabel(projectInput(work.title),'İçe alınan metin başlığı'),author:projectLabel(projectInput('Yazar'),'Hazırlayan'),page_start:projectLabel(projectInput('1','number'),'PDF ilk sayfa'),page_end:projectLabel(projectInput('1','number'),'PDF son sayfa')
   },async(v,r)=>{importRequest=r;return act('import_document',{...v,version:latest?.version||0},r);});
   importing.append(studioButton('Okuma ilerlemesini göster',async()=>{if(!importRequest)throw new Error('Önce okuma başlat.');form.result.replaceChildren(projectJson(await api(queryPath('/api/proje-durum',{work:work.id,id:importRequest}))));}),
     studioButton('Belge okumasını iptal et',()=>api('/api/proje-islem',{work:work.id,action:'cancel_document',request_id:importRequest})));

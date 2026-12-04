@@ -259,9 +259,9 @@ def execute(db,root,work,tool,args,*,room='Tasarı',agent='Araştırmacı'):
         for layer in [*(args.get('stems') or []),*([args['speech']] if args.get('speech') else [])]:
             input_file(db,root,work,layer.get('asset'),layer.get('sha256'))
         name=studio.field(args,'name',180)
-        if Path(name).name!=name or not name.lower().endswith('.wav'):raise ValueError('Müzik çıktısının adı geçersiz.')
+        if Path(name).name!=name or not name.lower().endswith(('.wav','.mp3')):raise ValueError('Müzik çıktısının adı geçersiz.')
         with tempfile.TemporaryDirectory(prefix='meczup-muzik-') as tmp:
-            output=music_room.render(root,{**args,'ops':music_room.validate_ops(args.get('ops'))},Path(tmp)/'muzik.wav')
+            output=music_room.render(root,{**args,'ops':music_room.validate_ops(args.get('ops'))},Path(tmp)/('muzik'+Path(name).suffix.lower()))
             if output.stat().st_size>256*1024*1024:raise ValueError('Müzik çıktısı 256 MB sınırını aştı.')
             report=inspect_audio(output)
             file=save(db,root,work,name,output.read_bytes(),room,agent)

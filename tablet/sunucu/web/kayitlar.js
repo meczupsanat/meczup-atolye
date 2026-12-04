@@ -112,6 +112,7 @@ function renderErrorLogSection() {
   wrap.append(host);
   const load = async () => {
     const data = await api('/api/hata-kaydi');
+    const github = await api('/api/github-taslak').catch(() => ({connected:false}));
     if (!wrap.isConnected) return;
     wrap.querySelector('summary').textContent = 'Hata kaydı' + (data.open ? ' · ' + data.open + ' yeni' : '');
     host.replaceChildren(element('p', data.note, 'sub'));
@@ -128,15 +129,44 @@ function renderErrorLogSection() {
         try { await navigator.clipboard.writeText(text); notify('GitHub hata taslağı panoya kopyalandı.'); }
         catch { card.append(element('pre', text)); }
         await load();
-      }), studioButton(item.state === 'ignored' ? 'Yeniden aç' : 'Yoksay', async () => {
+      }));
+      // D14(f): GitHub bağlıysa taslak tek dokunuşla Issues'a (bu dokunuş sahibin onayı).
+      if (github.connected) actions.append(studioButton('GitHub’a gönder', async () => {
+        const sent = await api('/api/github-taslak', {action: 'send', kind: 'hata', id: item.id});
+        notify('GitHub’a gönderildi: #' + sent.number);
+        card.append(element('p', sent.url, 'sub'));
+      }));
+      actions.append(studioButton(item.state === 'ignored' ? 'Yeniden aç' : 'Yoksay', async () => {
         await api('/api/hata-kaydi-karar', {action: item.state === 'ignored' ? 'reopen' : 'ignore', id: item.id});
         await load();
       }));
       card.append(actions);
       host.append(card);
     }
+    host.append(githubConnection(github, load));
   };
   wrap.addEventListener('toggle', () => { if (wrap.open) load().catch(err => host.replaceChildren(element('p', err.message, 'studio-error'))); });
   load().catch(() => {});
   return wrap;
+}
+
+
+// D14(f): sınırlı GitHub belirteci (yalnız bu depoda Issues yazma) — bir kez bağla, kalıcı (K17).
+function githubConnection(github, reload) {
+  const box = companyDetails('GitHub bağlantısı' + (github.connected ? ' · ' + github.repo : ''));
+  box.append(element('p', github.note || '', 'sub'));
+  if (github.connected) {
+    box.append(studioButton('Bağlantıyı kaldır', async () => { await api('/api/github-taslak', {action: 'forget'}); await reload(); }));
+    return box;
+  }
+  const repo = studioControl('input', {maxLength: 140, value: 'meczupsanat/meczup-atolye'});
+  const token = studioControl('input', {type: 'password', maxLength: 300, autocomplete: 'off'});
+  const form = studioForm('Bağla', async () => {
+    await api('/api/github-taslak', {action: 'connect', repo: repo.value, token: token.value});
+    token.value = '';
+    await reload();
+  });
+  form.form.append(studioField('Depo (sahip/ad)', repo), studioField('İnce ayarlı belirteç (github_pat_…)', token), form.action);
+  box.append(form.form);
+  return box;
 }

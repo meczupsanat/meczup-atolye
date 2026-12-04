@@ -176,6 +176,46 @@ def document(db,data,root, *, word_styles=None):
     return {'version':version+1,'files':files,'diff':diff,'source':source}
 
 
+# D14(b): taranmış PDF artık "elle metin" istemez — Atölye sayfaları Gemini'nin ücretsiz katmanıyla okur.
+# Okuma ağda ve uzun olduğu için veritabanı işleminin DIŞINDA yapılır (atolye.scanned_pdf_text); sonuç
+# (dosya özeti, sayfa aralığı) anahtarıyla buraya bırakılır, içe aktarma onu kullanır.
+PDF_CHUNK = 20                      # bir okumada en çok sayfa (çıktı sınırı için); aralık sınırsız
+PDF_TEXT_LIMIT = 600000             # 40 bölümlük taslak sığsın
+SCANNED = {}                        # (sha256, start, end) -> {'text', 'model'}
+
+
+def pdf_range(data, count):
+    start = data.get('page_start', 1)
+    end = data.get('page_end', count)
+    if type(start) is not int or type(end) is not int or not 1 <= start <= end <= count:
+        raise ValueError(f'Geçerli PDF sayfa aralığı seç (1–{count}).')
+    return start, end
+
+
+def pdf_text_layer(path, start, end, progress=lambda p: None):
+    from pypdf import PdfReader
+    reader = PdfReader(path)
+    parts = []
+    for i in range(start - 1, end):
+        progress(round((i - start + 2) / (end - start + 1) * 90))
+        parts.append(reader.pages[i].extract_text() or '')
+    return parts
+
+
+def pdf_chunks(path, start, end):
+    """Seçili aralığın 20'şer sayfalık alt PDF'leri (Gemini'ye satır içi gider)."""
+    from pypdf import PdfReader, PdfWriter
+    reader = PdfReader(path)
+    for first in range(start, end + 1, PDF_CHUNK):
+        last = min(end, first + PDF_CHUNK - 1)
+        writer = PdfWriter()
+        for i in range(first - 1, last):
+            writer.add_page(reader.pages[i])
+        buffer = io.BytesIO()
+        writer.write(buffer)
+        yield first, last, buffer.getvalue()
+
+
 def import_document(db,data,root):
     work=studio.field(data,'work',32);studio.scope(db,{'work':work,'room':'Redaktör','agent':'Editör'})
     identity=studio.field(data,'request_id',32);record=asset(db,root,work,data.get('asset'),16*1024*1024)
@@ -203,15 +243,15 @@ def import_document(db,data,root):
         elif suffix=='.pdf':
             try:from pypdf import PdfReader
             except ImportError:raise ValueError('PDF metni okuyucu bu cihazda yok; metin/DOCX olarak içe aktar.') from None
-            reader=PdfReader(path);start=data.get('page_start',1);end=data.get('page_end',min(len(reader.pages),20))
-            if type(start) is not int or type(end) is not int or not 1<=start<=end<=len(reader.pages) or end-start>=20:raise ValueError('En çok 20 geçerli PDF sayfası seç.')
-            parts=[]
-            for i in range(start-1,end):progress(round((i-start+2)/(end-start+1)*90));parts.append(reader.pages[i].extract_text() or '');pages.append(i+1)
-            text='\n'.join(parts);partial=start!=1 or end!=len(reader.pages) or len(text)>100000;text=text[:100000]
-            if not text.strip():raise ValueError('PDF metin katmanı okunamadı; taranmış belge için OCR/elle metin gerekli.')
+            count=len(PdfReader(path).pages);start,end=pdf_range(data,count);pages=list(range(start,end+1))
+            scanned=SCANNED.pop((record['sha256'],start,end),None)
+            if scanned:text,ocr=scanned['text'],{'model':scanned['model'],'pages':[start,end]}
+            else:text,ocr='\n'.join(pdf_text_layer(path,start,end,progress)),False
+            partial=start!=1 or end!=count or len(text)>PDF_TEXT_LIMIT;text=text[:PDF_TEXT_LIMIT]
+            if not text.strip():raise ValueError('PDF metin katmanı yok ve sayfalar okunamadı; Gemini anahtarını ekleyip yeniden dene.')
         else:raise ValueError('Metin, DOCX veya metin katmanlı PDF seç.')
         progress(95)
-        result=document(db,{**data,'body':text,'source':{'asset':record['id'],'sha256':record['sha256'],'read_area':pages,'partial':partial,'ocr':False}},root,word_styles=word_styles)
+        result=document(db,{**data,'body':text,'source':{'asset':record['id'],'sha256':record['sha256'],'read_area':pages,'partial':partial,'ocr':ocr if suffix=='.pdf' else False}},root,word_styles=word_styles)
         PROGRESS[identity].update(percent=100,phase='Tamamlandı');return result
     except Exception:
         PROGRESS[identity].update(phase='İptal edildi' if event.is_set() else 'Hata');raise

@@ -712,6 +712,14 @@ def _start(database, root, srv, cmap, job, *, caller, http, sleep):
     extra = dict(job['params'])
     if job['kind'] in ('kayittan',) or job['voice_asset']:
         if 'audio' in cap['fields'] and job['voice_asset']:
+            if _too_big(root, job['voice_asset']):  # D14(d): elle yükleme yerine istasyon küçültür
+                import music_room
+                with database() as db:
+                    db.execute('BEGIN IMMEDIATE')
+                    music_room.shrink_for_suno(db, job)
+                _update(database, job['id'], state='kucultuluyor', seen=0,
+                        note='Ses kaydı 20 MB’tan büyük; bilgisayar açılınca istasyon küçültecek, sonra Suno’ya kendim yükleyeceğim.')
+                return None
             try:
                 extra['audio'] = _asset_b64(database, root, job, job['voice_asset'])
             except ValueError as exc:
@@ -924,6 +932,14 @@ def _music_follow(database, identity, saved):
         pass
 
 
+SUNO_UPLOAD_LIMIT = 20 * 1024 * 1024
+
+
+def _too_big(root, asset_id):
+    path = root / asset_id
+    return path.is_file() and path.stat().st_size > SUNO_UPLOAD_LIMIT
+
+
 def _asset_b64(database, root, job, asset_id):
     import base64
     with database() as db:
@@ -931,7 +947,7 @@ def _asset_b64(database, root, job, asset_id):
     if not row:
         raise ValueError('Ses kaydı bulunamadı.')
     path = root / asset_id
-    if not path.is_file() or path.stat().st_size > 20 * 1024 * 1024:
+    if not path.is_file() or path.stat().st_size > SUNO_UPLOAD_LIMIT:
         raise ValueError('Ses kaydı 20 MB’tan büyük; Suno’ya elle yükle.')
     return base64.b64encode(path.read_bytes()).decode('ascii')
 

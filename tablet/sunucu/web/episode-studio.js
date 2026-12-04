@@ -576,15 +576,19 @@ function episodePromotionProductionPane(work,container,options){
      const when=projectInput(studioFutureLocal(),'datetime-local'),rights=projectChoice([['Kendi eserim','Kendi eserim'],['İzinli','Paylaşım iznim var']],'Kaynak ve türev paylaşım hakkı');
      publish.append(studioField('Tanıtım takvimi başlangıcı (cihazın saat dilimi)',when),studioField('Tanıtım kaynak ve türev hakkı',rights));
      for(const platform of scope.contract.platforms){const target=companyDetails(platform);const box=projectInput('','checkbox');
-      const modes={YouTube:[['manual','Dosyalı elle teslim']],X:[['manual','Elle teslim'],['live','X herkese açık gönderi']],Instagram:[['manual','Elle teslim'],['instagram_reel','Instagram Reels']],TikTok:[['manual','Elle teslim'],['tiktok_draft','TikTok gelen kutusu']]};
+      // D14(a): YouTube tanıtım kesiti bölümün kullandığı yoldan (Shorts gizli yükleme) gider; elle devir yalnız seçilirse.
+      const modes={YouTube:[['youtube_private','YouTube Shorts gizli yükleme'],['manual','Dosyalı elle teslim']],X:[['manual','Elle teslim'],['live','X herkese açık gönderi']],Instagram:[['manual','Elle teslim'],['instagram_reel','Instagram Reels']],TikTok:[['manual','Elle teslim'],['tiktok_draft','TikTok gelen kutusu']]};
       const mode=studioSelect(modes[platform]);const account=projectInput();const sync=()=>{account.readOnly=mode.value!=='manual';account.value=releases.accounts.social[mode.value]?.id||releases.accounts[platform]||'';};sync();mode.onchange=sync;
-      target.append(studioField(platform+' tanıtımı bu karara dahil',box),studioField(platform+' tanıtım işlem türü',mode),studioField(platform+' tanıtım hesabı',account));chosen.push({platform,box,mode,account});publish.append(target);
+      target.append(studioField(platform+' tanıtımı bu karara dahil',box),studioField(platform+' tanıtım işlem türü',mode),studioField(platform+' tanıtım hesabı',account));
+      const row={platform,box,mode,account};
+      if(platform==='YouTube'){row.children=projectInput('','checkbox');row.synthetic=projectInput('','checkbox');const flags=element('div');flags.append(studioField('YouTube tanıtımı çocuklar için yapıldı',row.children),studioField('YouTube tanıtımında gerçekçi sentetik/değiştirilmiş içerik var',row.synthetic));const show=()=>{flags.hidden=mode.value!=='youtube_private';};show();mode.addEventListener('change',show);target.append(flags);}
+      chosen.push(row);publish.append(target);
      }
      const quote=element('div');let version=0;
      for(const name of ['input','change'])publish.addEventListener(name,()=>{editing.add(run.run);version++;quote.replaceChildren();});
      publish.append(studioButton('Gerçek tanıtım yayın hedeflerini gör',async()=>{
       editing.add(run.run);const ticket=++version;const preview=await call('publish_preview',{run:run.run,anchor:new Date(when.value).toISOString(),rights:rights.value,
-       targets:chosen.filter(row=>row.box.checked).map(row=>({platform:row.platform,mode:row.mode.value,account:row.account.value}))});
+       targets:chosen.filter(row=>row.box.checked).map(row=>({platform:row.platform,mode:row.mode.value,account:row.account.value,...(row.mode.value==='youtube_private'?{for_children:row.children.checked,synthetic:row.synthetic.checked}:{})}))});
       if(ticket!==version||!quote.isConnected)return;quote.replaceChildren(element('p',preview.notice));
       for(const item of preview.entries){const detail=companyDetails(item.entry.platform+' · '+item.language+' · '+new Date(item.entry.due).toLocaleString());detail.open=true;detail.append(element('p',item.entry.account),element('p',item.entry.body));if(item.media)detail.append(projectDownload(item.media));quote.append(detail);}
       quote.append(studioButton('Bu tanıtım metni ve dosyalarını tek kararla planla',async()=>{if(ticket!==version)throw new Error('Yayın kapsamı değişti.');await call('publish_approve',{preview:preview.id,approval:preview.approval,confirmed:true});editing.delete(run.run);signature='';await update();}));

@@ -315,7 +315,9 @@ def brief(db, models, price_verified):
     if models is not None:
         for role in ROLES:
             chosen = pick(role, models)
-            if chosen and not price_verified(chosen):
+            offered = db.execute("SELECT 1 FROM sqlite_master WHERE name='model_notices'").fetchone() and db.execute(
+                "SELECT 1 FROM model_notices WHERE kind='price_offer' AND model=? AND state='open'", (chosen,)).fetchone()
+            if chosen and not price_verified(chosen) and not offered:
                 lines.append({'kind': 'price', 'model': chosen,
                               'text': f'Yeni model: {chosen} ({ROLE_LABELS[role]}) · fiyatı doğrulanmadı; '
                                       'ailesinin en pahalı fiyatıyla sayılıyor.'})
@@ -328,6 +330,9 @@ def brief(db, models, price_verified):
                 count = len(json.loads(row['payload']).get('operations', []))
                 lines.append({'kind': 'migrated', 'id': row['id'], 'model': row['model'],
                               'text': f"Model kapandı: {row['model']} → {row['replacement']} · {count} bekleyen iş taşındı."})
+            elif row['kind'] == 'price_offer':  # D14(c): resmî sayfadaki fiyat farklı/yeni → Kaydedeyim mi?
+                import price_watch
+                lines.append({'kind': 'price_offer', 'id': row['id'], 'model': row['model'], 'text': price_watch.line(row)})
             elif row['kind'] == 'gone':
                 lines.append({'kind': 'gone', 'id': row['id'], 'model': row['model'],
                               'text': f"Model yanıt vermedi (yok): {row['model']} → {row['replacement']} kullanılıyor."})

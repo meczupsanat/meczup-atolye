@@ -1,4 +1,5 @@
 'use strict';
+let acceptanceGithub = null;  // D14(f)
 // S16 — uygulama içi kabul sihirbazı.
 // Kayan, engellemeyen küçük bir panel: sahip Atölye'de gezinirken adım ekranda kalır
 // ("şuna bas → bunu gördün mü? Evet / Hayır / Not"). Sürüm, cihaz, zaman ve Atölye'nin kendi
@@ -225,6 +226,7 @@ async function acceptanceResults(host, session) {
     api('/api/kabul', {action: 'report', session}),
     api('/api/kabul', {action: 'drafts', session})
   ]);
+  acceptanceGithub = await api('/api/github-taslak').catch(() => ({connected: false}));
   const c = progress.counts;
   host.append(element('p', c.yes + ' evet · ' + c.no + ' hayır · ' + c.skip + ' atlandı · ' + c.later + ' sonraya · '
     + progress.total + ' adım', 'acceptance-meta'));
@@ -250,6 +252,12 @@ async function acceptanceResults(host, session) {
       }));
     } else {
       actions.append(studioButton('Yeniden kopyala', () => acceptanceCopy('# ' + item.title + '\n\n' + item.body, row)));
+    }
+    if (acceptanceGithub?.connected && item.state !== 'dismissed') {  // D14(f): tek dokunuş = sahibin onayı
+      actions.append(studioButton('GitHub’a gönder', async () => {
+        const sent = await api('/api/github-taslak', {action: 'send', kind: 'kabul', step: item.step, session});
+        row.querySelector('span').textContent = ' · GitHub #' + sent.number;
+      }));
     }
     if (item.state !== 'dismissed') {
       actions.append(studioButton('Kapat', async () => {

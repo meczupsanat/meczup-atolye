@@ -32,6 +32,7 @@ function phoneBriefTurn() {
   const list = element('ul', '', 'phone-brief-lines');
   for (const line of brief.lines || []) list.append(element('li', line));
   for (const notice of brief.model_notices || []) {
+    if (notice.kind === 'price_offer') continue;  // D14(c): fiyat kaydı ana cihazda karar verilir
     const item = element('li', notice.text + ' ');
     const action = notice.kind === 'migrated' ? 'undo' : 'seen';
     item.append(studioButton(action === 'undo' ? 'Geri al' : 'Tamam', async () => {

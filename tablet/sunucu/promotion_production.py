@@ -416,7 +416,7 @@ def publication_preview(db,data,root,secret,accounts):
     if 'languages' in data:payload['request']['languages']=data['languages']
     db.execute('INSERT OR REPLACE INTO personal_run_previews VALUES(?,?,?)',(key,episodes.canonical(payload),studio.stamp()))
     return {**payload,'approval':runtime.signature(secret,payload),
-        'notice':'Listelenen gerçek metin/dosya, dil, hesap, zaman ve işlem türleri tek yayın kararına dahildir. X/Instagram herkese açık gönderi oluşturabilir; TikTok gelen kutusuna teslimdir; YouTube elle dosyalı devirdir. Olay veya üretim izni bu yayın kararının yerine geçmez.'}
+        'notice':'Listelenen gerçek metin/dosya, dil, hesap, zaman ve işlem türleri tek yayın kararına dahildir. X/Instagram herkese açık gönderi oluşturabilir; TikTok gelen kutusuna teslimdir; YouTube kesiti bölümün yolundan Shorts olarak gizli yüklenir (Dosyalı elle teslim seçilirse elle devir). Olay veya üretim izni bu yayın kararının yerine geçmez.'}
 
 
 def publication_approve(db,data,root,secret,accounts):
