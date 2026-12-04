@@ -30,6 +30,7 @@ function flowRequestCard(request, refresh, {showWork = false} = {}) {
   const card = element('article', '', 'flow-card');
   card.dataset.flowRequest = request.id;
   card.setAttribute('aria-label', request.headline);
+  card.append(element('span', 'Görsel ve Kurgu → Meczup', 'flow-card-from'));
   card.append(element('strong', request.headline, 'flow-card-head'));
   if (showWork && request.work_title) card.append(element('span', request.work_title, 'flow-card-work'));
   const lines = (request.checks && request.checks.lines) || [];

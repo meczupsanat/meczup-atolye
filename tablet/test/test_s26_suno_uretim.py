@@ -136,7 +136,7 @@ def http_ok(method, url, body=b'', headers=None, *, max_bytes=0, timeout=0):
     return 200, {'content-type': 'audio/mpeg'}, MP3
 
 
-class SunoFlowTests(unittest.TestCase):
+class SunoBase(unittest.TestCase):
     def setUp(self):
         self.fx = fixtures.WorkflowOperationsTest('test_concurrent_retries_claim_only_one_execution')
         self.fx.setUp()
@@ -169,6 +169,8 @@ class SunoFlowTests(unittest.TestCase):
         with atolye.database() as db:
             return suno_music._row(db, identity)
 
+
+class SunoFlowTests(SunoBase):
     def test_generates_without_approval_then_owner_listens_and_downloads_only_chosen(self):
         self.connect()
         job = self.job()
@@ -361,7 +363,7 @@ STAGE = ('Aranjman planı hazır.\n'
          'Önerilen söz: (bunu kullanma) gece ve yol')
 
 
-class LyricsVocalTests(SunoFlowTests):
+class LyricsVocalTests(SunoBase):
     def upload(self, name, content):
         return self.fx.asset(name, content)
 
@@ -439,3 +441,30 @@ class LyricsVocalTests(SunoFlowTests):
         parsed = suno_music.parse_stage('SUNO → işlem: bölüm değiştir · kaynak: Eşik.mp3 · aralık: 0:45-1:10\n'
                                         'SUNO → işlem: yeniden aranje · tarz: string quartet')
         self.assertEqual([(p['kind'], p['params']) for p in parsed], [('bolum', {'start': 45.0, 'end': 70.0}), ('cover', {})])
+
+
+class ChainVoiceTests(SunoBase):
+    """Silsileyle haber: dikkat isteyen an Meczup sohbetine Meczup'un ağzından, odasıyla, bir kez düşer."""
+
+    def test_attention_reaches_meczup_chat_once_with_room(self):
+        import chain_voice
+        self.connect()
+        job = self.job()
+        self.run_jobs(FakeSuno(status_rounds=1))
+        chat = self.fx.api('/api/meczup-sohbet')
+        notices = [t for t in chat['turns'] if t['mode'] == 'bildirim']
+        self.assertEqual(len(notices), 1)
+        self.assertEqual(notices[0]['message'], '')
+        self.assertTrue(notices[0]['answer'].startswith('Müzik Atölyesi bildirdi · '))
+        self.assertIn('2 sürüm üretti; dinleyip beğendiğini seçmeni bekliyorum. Kararın Bugün’deki kartta', notices[0]['answer'])
+        with atolye.database() as db:
+            self.assertEqual(chain_voice.sync(db), 0)  # aynı haber ikinci kez yazılmaz
+        # sahibin kendi seçimi haber üretmez
+        suno_music.choose(atolye.database, atolye.asset_root(), job['id'], 'c1', caller=FakeSuno(), http=http_ok)
+        with atolye.database() as db:
+            self.assertEqual(chain_voice.sync(db), 0)
+        # model geçmişinde bildirim boş "Sen" satırı üretmez, Meczup'un sözü olarak durur
+        import meczup_dialogue
+        with atolye.database() as db:
+            turns = meczup_dialogue._turns(db)
+        self.assertEqual(turns[-1]['message'], '')

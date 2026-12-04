@@ -1,0 +1,108 @@
+"""Silsileyle haber (4 Aralık 2026 kullanıcı kararı): dikkat isteyen her an sana ajan → oda → Meczup yoluyla ulaşır.
+
+Bugün'deki kart karar yeridir (düğmeler orada). Aynı haber Meczup sohbetine Meczup'un ağzından, işin hangi odadan
+geldiğiyle birlikte tek mesaj olarak düşer; her durum için bir kez (aynı anahtar ikinci kez yazılmaz). Cevabı karttaki
+düğmeyle ya da Meczup'a yazarak verirsin. Yalnız son üç günün dikkat isteyen kayıtlarına bakılır (eski veriyle sel olmaz).
+"""
+import hashlib
+
+import workspace_tools as studio
+
+ROOMS = {'Müzisyen': 'Müzik Atölyesi', 'Kurgu': 'Görsel ve Kurgu'}
+WINDOW_DAYS = 3
+
+
+def _has(db, table):
+    return bool(db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone())
+
+
+def post(db, key, text):
+    """Meczup sohbetine bildirim turu (sahip mesajı yok). Aynı anahtar bir kez."""
+    request_id = 'bildirim:' + hashlib.sha256(key.encode()).hexdigest()[:40]
+    if db.execute('SELECT 1 FROM meczup_conversation WHERE request_id=?', (request_id,)).fetchone():
+        return False
+    db.execute('INSERT INTO meczup_conversation VALUES(?,?,?,?,?,?,?,?,?)',
+               (studio.identifier(), request_id, '', text[:2000], 'bildirim', '', 0, '', studio.stamp()))
+    return True
+
+
+def line(room, work_title, message, ask=True, agent=''):
+    who = ROOMS.get(room, room) + (f' ({agent})' if agent else '')
+    tail = ' Kararın Bugün’deki kartta; bana yazarak da söyleyebilirsin.' if ask else ''
+    return f'{who} bildirdi · {work_title}: {message}{tail}'
+
+
+def _since():
+    from datetime import datetime, timedelta, timezone
+    return (datetime.now(timezone.utc) - timedelta(days=WINDOW_DAYS)).isoformat(timespec='microseconds')
+
+
+def _suno(db, titles, since):
+    import json
+    posted = 0
+    for row in db.execute("SELECT * FROM suno_jobs WHERE seen=0 AND updated>=? AND state IN "
+                          "('onay','soru','elle','secim','hata','baglanti','tamam') ORDER BY updated", (since,)).fetchall():
+        note = row['note'] or ''
+        state = row['state']
+        title = row['title'] or titles.get(row['work'], '')
+        if state == 'tamam' and note.startswith(('Sürüm ', 'Suno’dan getirdiğin')):
+            continue  # sahibin kendi seçimi/eklemesi: haber gerekmez
+        message = {
+            'secim': f'Suno’da “{title}” için {len(json.loads(row["remote"] or "{}").get("clips") or []) or "birkaç"} sürüm üretti; dinleyip beğendiğini seçmeni bekliyorum.',
+            'onay': f'{note} Onayını bekliyorum.',
+            'soru': note,
+            'elle': f'“{title}” işini Suno’da senin yapman gerekiyor: {note}',
+            'hata': f'“{title}” Suno işi durdu: {note}',
+            'baglanti': f'“{title}” için Suno bağlantısı gerekiyor; bağlarsan kendim üretirim.',
+            'tamam': note,
+        }[state]
+        if post(db, f"suno:{row['id']}:{state}:{row['reason']}",
+                line('Müzisyen', titles.get(row['work'], ''), message, ask=state != 'tamam')):
+            posted += 1
+    return posted
+
+
+def _music(db, titles, since):
+    posted = 0
+    for row in db.execute("SELECT * FROM music_ops WHERE seen=0 AND updated>=? AND state IN ('tamam','hata','soru')",
+                          (since,)).fetchall():
+        message = {'tamam': f"{row['label']} bitti; dosya eserde. Beğenmezsen kartta Geri al var.",
+                   'hata': row['note'], 'soru': row['note']}[row['state']]
+        if post(db, f"miks:{row['id']}:{row['state']}",
+                line('Müzisyen', titles.get(row['work'], ''), message, ask=row['state'] != 'tamam', agent='Ses Prodüktörü')):
+            posted += 1
+    return posted
+
+
+def _flow(db, titles, since):
+    posted = 0
+    if _has(db, 'flow_requests'):
+        for row in db.execute("SELECT * FROM flow_requests WHERE state IN ('bekliyor','uyumsuz') AND updated>=?",
+                              (since,)).fetchall():
+            what = (f"{row['label']} Flow’da üretilecek; istem, biçim ve süre hazır. Klibi getirince sahnesine kendim yerleştiririm."
+                    if row['state'] == 'bekliyor' else
+                    f"{row['label']} için gelen klibin yönü tutmuyor; yerleştireyim mi, çıkarayım mı?")
+            if post(db, f"flow:{row['id']}:{row['state']}", line('Kurgu', titles.get(row['work'], ''), what)):
+                posted += 1
+    if _has(db, 'flow_sound'):
+        for row in db.execute("SELECT * FROM flow_sound WHERE seen=0 AND updated>=? AND state IN ('yenilendi','efekt-bekliyor','sorunlu')",
+                              (since,)).fetchall():
+            if post(db, f"flowses:{row['request']}:{row['state']}",
+                    line('Kurgu', titles.get(row['work'], ''), row['note'], ask=row['state'] != 'yenilendi')):
+                posted += 1
+    return posted
+
+
+def sync(db):
+    """Dikkat isteyen yeni anları Meczup sohbetine taşır. Döner: yazılan mesaj sayısı."""
+    if not _has(db, 'meczup_conversation'):
+        return 0
+    titles = {r['id']: r['title'] for r in db.execute('SELECT id,title FROM works')}
+    since = _since()
+    posted = 0
+    if _has(db, 'suno_jobs'):
+        posted += _suno(db, titles, since)
+    if _has(db, 'music_ops'):
+        posted += _music(db, titles, since)
+    posted += _flow(db, titles, since)
+    return posted

@@ -60,6 +60,15 @@ finally:fx.doCleanups()
   const pick=byTitle('İç Çöküş');
   assert.equal(await pick.getByRole('link',{name:'Sürüm 2’i Suno’da dinle'}).getAttribute('href'),'https://suno.com/song/c2');
   assert.deepEqual(await pick.locator('button').allTextContents(),['Sürüm 1’i indir','Sürüm 2’i indir','Şimdilik değil']);
+  // Silsileyle haber: kart hangi odadan Meczup üzerinden geldiğini söyler; aynı haber Meczup sohbetinde bir kez.
+  assert.equal(await brake.locator('.flow-card-from').textContent(),'Müzik Atölyesi → Meczup');
+  const chat=await page.evaluate(async()=>{
+   const r=await fetch('/api/meczup-sohbet',{headers:{Authorization:'Bearer '+sessionStorage.getItem('meczup-code')}});
+   return (await r.json()).turns.filter(t=>t.mode==='bildirim').map(t=>t.answer);
+  });
+  assert.equal(chat.length,3,JSON.stringify(chat));
+  assert.ok(chat.every(t=>t.startsWith('Müzik Atölyesi bildirdi · ')));
+  assert.ok(chat.some(t=>/dinleyip beğendiğini seçmeni bekliyorum/.test(t)));
   const heights=await page.locator('.suno-card button').evaluateAll(els=>els.map(e=>Math.round(e.getBoundingClientRect().height)));
   assert.ok(heights.every(h=>h>=48),'48 px: '+heights);
   await brake.getByRole('button',{name:'Bu ay devam et',exact:true}).click();

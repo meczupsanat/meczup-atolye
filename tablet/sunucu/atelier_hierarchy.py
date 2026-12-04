@@ -1676,6 +1676,13 @@ def auto_supervise_stage(db, root, run_row, position, job_row, delivery_version,
         except (ValueError, sqlite3.Error) as exc:
             tool_bridge_notes.append(f'Flow sahne istekleri açılamadı: {exc}')
 
+    if tool_bridge_notes:
+        try:
+            import chain_voice  # silsileyle haber: açılan Suno/Flow işleri Meczup sohbetine de düşer
+            chain_voice.sync(db)
+        except sqlite3.Error:
+            pass
+
     if not is_final:
         # Cross-room handoff ALWAYS escalates authority to Meczup (K1)
         if contract.get('supervisor') != 'Meczup':

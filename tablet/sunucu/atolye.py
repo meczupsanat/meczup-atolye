@@ -127,6 +127,7 @@ import cinecode_studio
 import flow_requests
 import flow_sound
 import suno_music
+import chain_voice
 import music_room
 import elevenlabs
 import youtube_extras
@@ -1207,6 +1208,7 @@ def kick_suno():
             pass
         finally:
             SUNO.release()
+            voice_sync()
     threading.Thread(target=run, daemon=True, name='suno').start()
 
 
@@ -1229,7 +1231,17 @@ def kick_music():
             pass
         finally:
             MUSIC.release()
+            voice_sync()
     threading.Thread(target=run, daemon=True, name='muzik-odasi').start()
+
+
+def voice_sync():
+    """Silsileyle haber: dikkat isteyen yeni anlar Meczup sohbetine (bir kez)."""
+    try:
+        with database() as db:
+            chain_voice.sync(db)
+    except sqlite3.Error:
+        pass
 
 
 def suno_poll_due():
@@ -1284,6 +1296,7 @@ def kick_flow_sound(retry_effects=False):
             pass
         finally:
             FLOW_SOUND.release()
+            voice_sync()
     threading.Thread(target=run, daemon=True, name='flow-ses').start()
 
 
@@ -1971,6 +1984,7 @@ class Handler(BaseHTTPRequestHandler):
                 return {'notes': company_ops.desk_notes(db)}
             if path == '/api/bugun':
                 threading.Timer(0.1, suno_poll_due).start()
+                chain_voice.sync(db)
                 return {**today_queue(db, studio.field(query, 'work', 32, False), bool(API_KEY)),
                         'brief': desk_overview.daily_brief(db)}
             if path == '/api/ajan-gorevi':
@@ -2023,6 +2037,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/api/meczup-sohbet-durum':
                 return meczup_dialogue.status(db,studio.field(query,'request_id',32))
             if path == '/api/meczup-sohbet':
+                chain_voice.sync(db)
                 return {**meczup_dialogue.listing(db), 'gemini':bool(API_KEY),
                         'chat_context':meczup_routing.context_state(db,studio.field(query,'focus',32,False)),
                         'gemini_remembered':GEMINI_REMEMBERED, 'free_limit_active':model_usage.free_limit_active(db),

@@ -16,6 +16,7 @@ async function sunoCopy(text) {
 function sunoCard(job, refresh, {showWork = false} = {}) {
   const card = element('article', '', 'flow-card suno-card');
   card.dataset.sunoJob = job.id;
+  card.append(element('span', 'Müzik Atölyesi → Meczup', 'flow-card-from'));
   card.append(element('strong', 'Suno · ' + job.kind_label + (job.title ? ' · ' + job.title : ''), 'flow-card-head'));
   if (showWork && job.work_title) card.append(element('span', job.work_title, 'flow-card-work'));
   card.append(element('p', job.state_label + (job.note ? ' · ' + job.note : ''), 'flow-card-note'));
@@ -64,6 +65,7 @@ function sunoCard(job, refresh, {showWork = false} = {}) {
 
 function musicOpCard(op, refresh, {showWork = false} = {}) {
   const card = element('article', '', 'flow-card suno-card music-op-card');
+  card.append(element('span', 'Müzik Atölyesi (Ses Prodüktörü) → Meczup', 'flow-card-from'));
   card.append(element('strong', 'Müzik odası · ' + op.label, 'flow-card-head'));
   if (showWork && op.work_title) card.append(element('span', op.work_title, 'flow-card-work'));
   card.append(element('p', op.state_label + (op.note ? ' · ' + op.note : ''), 'flow-card-note'));

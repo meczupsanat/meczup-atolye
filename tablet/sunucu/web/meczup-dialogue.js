@@ -24,7 +24,7 @@ function meczupConversationTaskDraft(turns) {
   if (!Array.isArray(turns) || !turns.length) {
     throw new Error('Önce Meczup’la konuş veya doğrudan yeni talimat ver.');
   }
-  const excerpt = turns.slice(-6).map(turn =>
+  const excerpt = turns.filter(turn => turn.mode !== 'bildirim').slice(-6).map(turn =>
     'Sen: ' + String(turn.message || '').slice(0,1400) +
     '\nMeczup: ' + String(turn.answer || '').slice(0,1400)).join('\n\n');
   return ('Meczup ile kararlaştırılan görev taslağı. Kapsamı, eseri ve ilgili odayı ' +
@@ -244,6 +244,8 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
   transcript.hidden = !state.turns.length;
   panel.closest('.chat-frame')?.classList.toggle('is-empty', !state.turns.length);
   for (const turn of state.turns) {
+    // Silsileyle haber: oda → Meczup → sen. Sahip mesajı yok; yalnız Meczup konuşur.
+    if (turn.mode === 'bildirim') { renderTurn('Meczup · bildirim', turn.answer, turn.id, 'answer').classList.add('is-notice'); continue; }
     renderTurn('Sen',turn.message,turn.id,'message');
     const answer = renderTurn('Meczup'+(turn.mode==='local'&&!turn.launch?' · yerel kayıt':''),turn.answer,turn.id,'answer');
     if (turn.launch) answer.append(meczupLaunchCard(turn.id, turn.launch, library.works, refreshChat));
