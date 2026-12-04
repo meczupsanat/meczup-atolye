@@ -32,7 +32,7 @@ Bu klasör **her kaynak/cihaz sürümüne ait doğrulanabilir geçmişi** saklar
 
 - **Ayrı dalda, henüz imzasız ve kurulu olmayan aday:** [0.65-test.1 · Ajan becerileri](0.65-test.1.md), [taslak PR #19](https://github.com/meczupsanat/meczup-atolye/pull/19). **Main'de değil.**
 - **Kullanıcının MatePad'de açtığı son gerçek sürüm:** [0.64-test.1 — imzalı kurulum, MatePad açılışı ve önceki kayıtlar korundu](0.64-test.1.md).
-- **Önceki 0.63 ve daha eski sürümler:** PR #1–#9, `docs/DURUM_RAPORU.md` ve `docs/GUNCEL_DURUM_064.md` tarihsel referanstır. Bu eski sürümler için tüm ayrıntıyı tek tek yeniden oluşturulmuş sürüm manifesti varmış gibi sunma.
+- **Önceki 0.63 ve daha eski sürümler:** PR #1–#9, `docs/arsiv/DURUM_RAPORU.md` ve `docs/arsiv/GUNCEL_DURUM_064.md` tarihsel referanstır. Bu eski sürümler için tüm ayrıntıyı tek tek yeniden oluşturulmuş sürüm manifesti varmış gibi sunma.
 
 **Yeni sürümde:** `SABLON.md` kopyasıyla `<version>.md` aç. `project-state.json` yalnız **güncel** kaydı gösterir. `AGENTS.md` ve `docs/00_BASLA.md` genel kaldığı için sürüm numarasıyla eskimez.
 

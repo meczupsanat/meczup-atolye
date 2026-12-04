@@ -31,7 +31,7 @@ içerik için takvim olayı → ilgili öneri → görev/taslak → kullanıcı 
 Bu iki yeni zincir bu teslimde uygulanmadı. Canlı al-sat, kesintisiz servis, Claude,
 GPT ve ihtiyaca göre MCP sonraki aşamalardır.
 
-[Durum, kanıt ve öncelikler](docs/DURUM_RAPORU.md) · [Kurtarma kılavuzu](tablet/URETIM_DOGRULAMA.md)
+[Durum, kanıt ve öncelikler](DURUM_RAPORU.md) · [Kurtarma kılavuzu](../../tablet/URETIM_DOGRULAMA.md)
 
 
 ## 15 Kasım 2026 — fırsattan kampanyaya
@@ -52,7 +52,7 @@ Düzenli kaynak takibi, telefondan ekip onayı ve finansın resmî olay → kayn
 analiz → kalıcı bildirim akışı sonraki sıradadır. Atölye açıkken yerel takip
 kararı korunur. Gerçek reklam/emir/yayın ve kesintisiz servis bu turun dışındadır.
 
-[Uygulanan akış ve deneme sırası](tablet/FIRSATTAN_KAMPANYAYA.md).
+[Uygulanan akış ve deneme sırası](../../tablet/FIRSATTAN_KAMPANYAYA.md).
 
 
 ## Görsel ve Kurgu uzmanlaşma pilotu
@@ -73,7 +73,7 @@ Pilot normal görev, ekip kartı ve sohbet akışlarına bağlıdır; yeni medya
 henüz yoktur; sıradaki öncelik budur. Finans bildirimi, kaynak rutinleri ve diğer
 oda uzmanlıkları mevcut yol haritasında kalır. Bu turda yeni APK hazırlanmaz.
 
-[Kullanım, kabul testi ve MatePad kontrolü](tablet/AJAN_UZMANLASMA.md).
+[Kullanım, kabul testi ve MatePad kontrolü](../../tablet/AJAN_UZMANLASMA.md).
 
 
 ## Telefon ekip teslimi ve uygulamalı kurgu değerlendirmesi
@@ -95,4 +95,4 @@ Doğru girdi/sürüm, gerekçeli karar ve gerçek teknik kontrol kanıtı aranı
 Tercih/kapsam testleri kurgu becerisi puanına sayılmaz. Üç görev planlandı;
 gerekli örnek kayıt ve bağımsız referanslarla henüz çalıştırılıp puanlanmadı.
 
-[Telefon akışı](tablet/TELEFONDAN_EKIP_ONAYI.md) · [Uygulamalı değerlendirme kaydı](tablet/VIDEO_KURGU_YETKINLIK.md).
+[Telefon akışı](../../tablet/TELEFONDAN_EKIP_ONAYI.md) · [Uygulamalı değerlendirme kaydı](../../tablet/VIDEO_KURGU_YETKINLIK.md).

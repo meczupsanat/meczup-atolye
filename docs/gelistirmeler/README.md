@@ -92,4 +92,4 @@ Test verisi gerçek eserle karıştırılmaz.
 - [GEL-005 — 11 sayfalık açık iş dökümü / Rehber + Esin Atlası + Gelişim, 0.66 adayı](GEL-005-rehber-esin-karar-066.md) — [eksik işler matrisi](GEL-005-ACIK_ISLER_MATRISI.md), [11 sayfalık kaynak metin](GEL-005-KULLANICI-DOKUMU-2026-11-18.md); *(tarihsel numara çakışması: [GEL-005-gorev-zinciri-guvencesi.md](GEL-005-gorev-zinciri-guvencesi.md) ayrı dal taslağıdır).*
 - [GEL-004 — Ajan beceri kataloğu ve kontrollü talimat/skill sürümleri](GEL-004-agent-skills.md) (**0.65-test.1 aday dalında kodlandı**; *(tarihsel numara çakışması: [GEL-004-sohbet-talimat-derleyici.md](GEL-004-sohbet-talimat-derleyici.md) ayrı dal taslağıdır)*).
 - [GEL-003 — Ticari ilk sohbet ve kullanıcıya özgü Atölye pilotu](GEL-003-ticari-karsilama-pilotu.md) (**ürün keşfi**).
-- Codex'in mevcut sistem ve genel öncelik dosyaları: [Güncel durum](../GUNCEL_DURUM_064.md), [Codex devir](../CODEX_DEVIR.md), [Toplu plan](../TOPLU_GELISTIRME_PLANI.md).
+- Codex'in mevcut sistem ve genel öncelik dosyaları: [Güncel durum](../arsiv/GUNCEL_DURUM_064.md), [Codex devir](../arsiv/CODEX_DEVIR.md), [Toplu plan](../TOPLU_GELISTIRME_PLANI.md).

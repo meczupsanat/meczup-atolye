@@ -30,7 +30,8 @@
       "migration_083": "PASS tablet/test/migrate_083.py: 0.83-test.4 (310dfd6) -> current, rows/schema/files preserved",
       "son_hal_2026_12_03": "S13, S3+S4, S5+S6, S23+S24 (otomatik), S1+S2+S18 tamam (docs/SON_HAL.md 7. bölüm). Son ölçüm: 694/695 Python (1 test yalnız tzdata eksik ortamda), 26/26 tarayıcı, 0.83-test.4 -> güncel geçiş PASS (223 tablo).",
       "son_hal_2026_12_04_suno": "S26 Suno MCP ile müzik (docs/SON_HAL.md 6v: Suno-a..f; denemeler indirilmez, seçilen sürüm indirilir; dikkat isteyen anlar silsileyle Meczup sohbetine de düşer) tamam; canlı Suno bağlantısı kabulde. Son ölçüm: 876/877 Python (1 test yalnız tzdata eksik ortamda), 34/34 tarayıcı, 0.83-test.4 -> güncel geçiş PASS (249 tablo).",
-      "son_hal_2026_12_04_s16": "S16 kabul sihirbazı (docs/SON_HAL.md 6ab) tamam. Son ölçüm: 919/920 Python (1 test yalnız tzdata eksik ortamda), 39/39 tarayıcı, 0.83-test.4 -> güncel geçiş PASS (257 tablo); CrashLog.java plain javac ile derlendi (Android APK CI'da)."
+      "son_hal_2026_12_04_s16": "S16 kabul sihirbazı (docs/SON_HAL.md 6ab) tamam. Son ölçüm: 919/920 Python (1 test yalnız tzdata eksik ortamda), 39/39 tarayıcı, 0.83-test.4 -> güncel geçiş PASS (257 tablo); CrashLog.java plain javac ile derlendi (Android APK CI'da).",
+      "son_hal_2026_12_04_s22": "S22 GitHub düzeni (docs/SON_HAL.md 6ac): 33 PR kapatıldı, 39 dal archive/ altına kopyalandı ve commit eşitliği doğrulandı; açık PR'lar #49 (→ main), #17, #25, #26."
     },
     "user_device_acceptance": {
       "installed_and_opened": false,
@@ -54,7 +55,7 @@
     "developments_index": "docs/gelistirmeler/README.md",
     "decisions": "docs/KARAR_GUNLUGU.md",
     "security": "docs/GUVENLIK_VE_DOSYA_HARITASI.md",
-    "previous_handoff": "docs/CODEX_DEVIR.md",
+    "previous_handoff": "docs/arsiv/CODEX_DEVIR.md",
     "historical_full_handoff": "docs/arsiv/Meczup_Sanat_ve_Atolye_Ayrintili_Devir_2026-11-16.md",
     "founding_philosophy": "docs/KURULUS_FELSEFESI.md",
     "inspiration_2026_11_17": "docs/urun/ESIN_KAYNAKLARI_2026-11-17.md",
@@ -109,7 +110,7 @@
     "gel025_living_automation": "docs/gelistirmeler/GEL-025-yasayan-otomasyon-085.md",
     "final_scope": "docs/SON_HAL.md"
   },
-  "next_action": "docs/SON_HAL.md 7. tablo: 10. madde S16 uygulama içi kabul sihirbazı tamam (6ab: 107 adım, Bugün kartı + kayan panel, rapor ve onaylı GitHub hata taslakları, Android yerel çökme kaydı); sıradaki 11. madde S22 GitHub düzeni (kapatılacak PR listesi kapatmadan önce kullanıcıya bir kez gösterilir). Liste kapanınca tek imzalı kurulum + tek toplu MatePad/telefon kabulü (uygulama içi kabul sihirbazıyla, S17 Eşik Bölüm 2 dahil), sonra main birleştirmesi. Ara APK yok (K16). Ticari kod yok.",
+  "next_action": "docs/SON_HAL.md 7. tablo: S1–S27 kodda kapandı (10. madde S16 kabul sihirbazı 6ab, 11. madde S22 GitHub düzeni 6ac: 33 PR kapatıldı, #49 tek zincir olarak main'e bakıyor, #17/#25/#26 açık). Sıradaki: #49 dalından imzasız APK (CI) → kullanıcı yerel .p12 ile imzalar → yedek → kurulum → uygulama içi kabul sihirbazıyla (Yönetim → Kabul sihirbazı) tek toplu MatePad/telefon kabulü, S17 Eşik Bölüm 2 dahil → düzeltmeler → main birleştirmesi. Ara APK yok (K16). Ticari kod yok. Eski dal adlarının silinmesi (archive/ kopyaları var) yetkili bir oturumda: komut SON_HAL 6ac.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,
@@ -518,5 +519,6 @@
         "status": "open_reported_issue_not_fixed"
       }
     ]
-  }
+  },
+  "prior_draft_pr": null
 }

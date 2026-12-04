@@ -1,11 +1,11 @@
 # Meczup Atölye — kapsam ve doğrulama raporu
 
-**22 Kasım 2026 · Kişisel 0.82** — [İmzalı aday, toplu testler ve tek cihaz kabulü](surumler/0.82-test.1.md). [Taslak PR #45](https://github.com/meczupsanat/meczup-atolye/pull/45). Aşağıdaki tarihli kayıtlar önceki sürümlere aittir.
+**22 Kasım 2026 · Kişisel 0.82** — [İmzalı aday, toplu testler ve tek cihaz kabulü](../surumler/0.82-test.1.md). [Taslak PR #45](https://github.com/meczupsanat/meczup-atolye/pull/45). Aşağıdaki tarihli kayıtlar önceki sürümlere aittir.
 
 ## 16 Kasım 2026 — toplu geliştirme teslimi / 0.63-test.1
 
 Ana plan, kullanıcının dosyasıyla byte düzeyinde aynı
-[TOPLU_GELISTIRME_PLANI.md](TOPLU_GELISTIRME_PLANI.md). Uyumlu taban PR #7 /
+[TOPLU_GELISTIRME_PLANI.md](../TOPLU_GELISTIRME_PLANI.md). Uyumlu taban PR #7 /
 `1808d156e70d592c37eed2fe40b432a91ebffcdb`; PR #1–#6 bu zincirde bulunur.
 Yeni ortak dal `codex/toplu-gelistirme`. Son kontrolde önceki yedi PR açık ve
 birleşmemiştir; baş commit'leri değiştirilmedi. `main` güncellenmedi.
@@ -23,8 +23,8 @@ eşleştirmesi gerekir. Mevcut kurulum kaldırılmamalı, önce ZIP yedeği alı
 
 Tablodaki bütün kod/test dayanakları yukarıdaki ortak kanıt commit'ine aittir.
 “Çalışıyor” yerel otomatik kanıttır; yeni adayda fiziksel veya canlı kabul
-yapıldığı anlamına gelmez. Günlük adımlar [kullanım kılavuzunda](../tablet/TOPLU_KULLANIM.md),
-birlikte yapılacak kısa kontrol [MatePad listesinde](../tablet/MATEPAD_TOPLU_KABUL.md).
+yapıldığı anlamına gelmez. Günlük adımlar [kullanım kılavuzunda](../../tablet/TOPLU_KULLANIM.md),
+birlikte yapılacak kısa kontrol [MatePad listesinde](../../tablet/MATEPAD_TOPLU_KABUL.md).
 
 | Aşama / kabul | Durum, sonuç ve kullanıcı etkisi | Dosya / test kanıtı | Fiziksel veya canlı bağımlılık |
 | --- | --- | --- | --- |
@@ -302,7 +302,7 @@ emir, yayın veya özel eser aktarımı yapılmadı.
 Öncelikli kalanlar: bağımsız insan kaydıyla kalite puanı; kullanıcının ayrı
 paylaşım/maliyet onayıyla gerçek konuşma tanıma; gerçek video görüntüsüyle
 çoklu kamera/senkron kurgu. Finans ve proaktif takip önceki yol haritasında.
-Cihaz adımları: [kısa kontrol](../tablet/MATEPAD_TEST.md).
+Cihaz adımları: [kısa kontrol](../../tablet/MATEPAD_TEST.md).
 
 
 ## Güncel ek — KURGU-01 yerel ses denemesi
@@ -354,7 +354,7 @@ eski metin kayıtları, yöntem sürümü ve ZIP taşıma ayrıca sınanır.
    global sürümü ayrıca dondurur; bu, genel yöntemin anlamsal üretimde uygulandığı
    anlamına gelmez. KURGU-02/03 ve finans/proaktif takip ayrı yol haritasında.
 
-Ayrıntı ve yeniden üretim: [KURGU-01 kılavuzu](../tablet/VIDEO_KURGU_YETKINLIK.md).
+Ayrıntı ve yeniden üretim: [KURGU-01 kılavuzu](../../tablet/VIDEO_KURGU_YETKINLIK.md).
 
 İnceleme tarihi: **15 Kasım 2026**. Taban: `main`, `2725c96293a5f14033eadcdcb2a39a419f7fe629`.
 İlk inceleme: [PR #1](https://github.com/meczupsanat/meczup-atolye/pull/1), `59dbaeb`. PR #2: [`codex/esik-firsat-kampanya`](https://github.com/meczupsanat/meczup-atolye/pull/2), kaynak `6cb7f5f`. PR #3 pilotu: [`codex/kurgu-uzmanlasma`](https://github.com/meczupsanat/meczup-atolye/pull/3), `9d48524`. Güncel geliştirme: [`codex/telefon-ekip-onayi`](https://github.com/meczupsanat/meczup-atolye/tree/codex/telefon-ekip-onayi), ayrı `6a6da24` tabanı; PR #1/#2/#3 açık ve değiştirilmemiştir.
@@ -385,7 +385,7 @@ Kullanıcının v44 cihaz deneyimleri ile v55 APK derleme/imza eşleşmesi bildi
 | Aynı Lyria HTTP isteği tekrar gelirse iki üretim ve iki kullanım oluşuyordu. | Kalıcı istek kimliği ve onay kaydıyla aynı istek mevcut durumu/çıktıyı döndürür. Belirsiz sonuç otomatik tekrarlanmaz. | `test_music_preview_consent_fingerprint_and_replay`, `test_concurrent_music_replay_does_not_generate_twice`, `test_ambiguous_music_outcome_is_not_automatically_retried` |
 | Hazır dosya veritabanına kayıtlanamamışsa ZIP onu sessizce atlayabilirdi. | Dosya korunur; açılışta veya kullanıcı eylemiyle kayıt kurtarılır. Kurtarma tamamlanmadan eksik ZIP üretilmez. | `test_music_local_failure_recovery_backup_and_restart_never_reproduce` ve üretim sonucu yedek testi |
 
-Uygulama ayrıntıları: [üretim sonucu yaşam döngüsü](../tablet/sunucu/production_results.py), [Lyria istekleri](../tablet/sunucu/music_generation.py), [HTTP bağlantısı](../tablet/sunucu/atolye.py), [kullanım/doğrulama kılavuzu](../tablet/URETIM_DOGRULAMA.md).
+Uygulama ayrıntıları: [üretim sonucu yaşam döngüsü](../../tablet/sunucu/production_results.py), [Lyria istekleri](../../tablet/sunucu/music_generation.py), [HTTP bağlantısı](../../tablet/sunucu/atolye.py), [kullanım/doğrulama kılavuzu](../../tablet/URETIM_DOGRULAMA.md).
 
 ## Genel durum
 
@@ -498,7 +498,7 @@ Bir webhook gelmediğinde Atölye yalnız kendi logundan o alarmın hiç oluşma
 
 **Paylaşılabilir kaynak:** yalnız GitHub commit ağacından ZIP alınmalı. Kişisel yedek, çalışma klasörü veya `veri`/`sunucu/Meczup` dizini kaynak paketine eklenmemeli. `.gitignore` bilinen veri dizinlerini, veritabanlarını, hesap ortam dosyalarını ve imza dosyalarını dışlar. Bu teslim GitHub'a yalnız açıkça seçilen kaynak/test/kılavuz dosyalarını gönderdi. Geliştirici için Python, başlatıcılar ve Android derleme bağımlılıkları kılavuzlarda bulunur.
 
-**Kurulum paketi:** kaynak ZIP'i APK değildir. Mevcut APK bağlantısının farklı hesaplardan erişimi ayrıca kontrol edilmeli. Son incelemede tam JDK 17, Gradle 8.9 ve Android SDK 35 kurularak imzasız release derlendi. Paket kimliği ve sürümü `aapt`, imzasızlığı `apksigner` ile kontrol edildi. Kullanıcının kararıyla imzalama ayrı yapılacak; sertifika eşleşmesi burada doğrulanmadı. [Cihaz sırası](../tablet/DOGRULAMA.md) ve [kurulum kılavuzları](atolye/README.md) izlenmeli.
+**Kurulum paketi:** kaynak ZIP'i APK değildir. Mevcut APK bağlantısının farklı hesaplardan erişimi ayrıca kontrol edilmeli. Son incelemede tam JDK 17, Gradle 8.9 ve Android SDK 35 kurularak imzasız release derlendi. Paket kimliği ve sürümü `aapt`, imzasızlığı `apksigner` ile kontrol edildi. Kullanıcının kararıyla imzalama ayrı yapılacak; sertifika eşleşmesi burada doğrulanmadı. [Cihaz sırası](../../tablet/DOGRULAMA.md) ve [kurulum kılavuzları](../atolye/README.md) izlenmeli.
 
 ## Yeniden üretilebilir test komutları
 
@@ -533,7 +533,7 @@ Resmî erişim araştırması: [Lyria ve fiyatlandırma](https://aistudio.google
 
 Ücretli sohbet/öneri/görev tekrarları için `paid_requests` eklendi; görev alımı atomik hale getirildi. Android/POSIX dosya yeniden adlandırması dizin eşitlemesiyle kalıcılaştırılır. Eski sürüm onayı ve bekleyen sonucun yeni teslimi değiştirmesi yeni regresyon testinde reddedilir. Tarayıcı testi, taşıma hatası sonrası görev formunun aynı istek kimliğini koruduğunu da doğrular.
 
-PR #1 teslimindeki imzasız APK kodu 56, adı `0.56-test.1`, paket kimliği `sanat.meczup.atolye`. İmzalama ayrı teslim kararıydı. Kullanıcı bu sürümün MatePad’de açıldığını ve telefonun bağlandığını doğruladı; Eşik/Lyria cihaz testleri bekliyor. Yeni dalın cihaz listesi: [Fırsattan kampanyaya](../tablet/FIRSATTAN_KAMPANYAYA.md).
+PR #1 teslimindeki imzasız APK kodu 56, adı `0.56-test.1`, paket kimliği `sanat.meczup.atolye`. İmzalama ayrı teslim kararıydı. Kullanıcı bu sürümün MatePad’de açıldığını ve telefonun bağlandığını doğruladı; Eşik/Lyria cihaz testleri bekliyor. Yeni dalın cihaz listesi: [Fırsattan kampanyaya](../../tablet/FIRSATTAN_KAMPANYAYA.md).
 
 
 ## 15 Kasım: Eşik kampanya geliştirmesi
@@ -576,7 +576,7 @@ rapor, `KARARLAR.md` ve `tablet/FIRSATTAN_KAMPANYAYA.md`.
 | `paper_portfolio`, `workspace_tools.backtest` | Yol haritası: finans verileri, karşı tez, strateji sürümü, ayrı kayma ve broker deneme hesabı henüz yok. | Resmî olay → kayıt/bildirim, sonra veri/strateji/test; canlı robot daha sonra. |
 | `production`, `music_generation` | Doğrulama gerekiyor: sağlayıcı sözleşmesi, gerçek maliyet mutabakatı ve Eşik/Lyria cihaz senaryoları bekliyor. | Gerçek hesap ve cihaz için ayrı doğrulama; bu turda harcama yok. |
 
-[Akış, API kullanımı ve MatePad deneme sırası](../tablet/FIRSATTAN_KAMPANYAYA.md).
+[Akış, API kullanımı ve MatePad deneme sırası](../../tablet/FIRSATTAN_KAMPANYAYA.md).
 Kullanıcının **0.56-test.1 MatePad açılışı ve telefon paneli bağlantısı** doğrulandı;
 Eşik/Lyria akışı ve bu yeni dal henüz cihazda doğrulanmadı. Android sürümü bu turda
 değiştirilmedi, yeni APK derlenmedi.
@@ -603,7 +603,7 @@ uygulanmadı. Mevcut `company_methods`, `memory`, sohbet önizleme imzası,
 | 5. Finans strateji / sanal işlem | Kısmen var | `workspace_tools.backtest`, `paper_portfolio`, `test_finance_backtest_and_paper_trade_persist_without_broker`: CSV tarihsel deneme ve yerel sanal portföy. Strateji sürüm deposu, ayrı kayma, broker deneme hesabı, karşı tez ve sürekli canlı yürütücü yok. Canlı emir bu simülasyonun devamı gibi etkinleştirilemez. |
 | 5. Muhasebe | Kısmen var | `work_reporting.payments/ledger`: üretim/kampanya/model giderleri, ödeme ve yerel belge bağı, para birimlerini ayıran rapor/CSV; `test_work_reporting`. Banka/fiş otomatik eşleştirme ve hesap mutabakatı yok; belgeyi kullanıcı bağlar. |
 | 6. Dağıtım / taşınabilirlik | Kısmen var | Android yerel sunuculu APK ve kişisel ZIP var; Windows/macOS/Linux kaynak + Python ister. Android/iOS/HarmonyOS telefon tarayıcı panelidir. iOS/HarmonyOS yerel sunucu paketi, hazır masaüstü Python paketi ve mağaza yayını yok. Paylaşılabilir kaynak, kişisel yedek ve kurulum dosyası ayrıdır; `.gitignore` sır/anahtar/veriyi dışlar. |
-| Cihaz senaryoları | Cihazda doğrulanmalı | Kullanıcı 0.57-test.1'i sorunsuz kullandı; hiçbir senaryo sırf bu nedenle geçmiş sayılmadı. Yeni pilot ve eski Eşik/Lyria adımları [kısa kontrolle](../tablet/AJAN_UZMANLASMA.md) ayrı kaydedilmeli. |
+| Cihaz senaryoları | Cihazda doğrulanmalı | Kullanıcı 0.57-test.1'i sorunsuz kullandı; hiçbir senaryo sırf bu nedenle geçmiş sayılmadı. Yeni pilot ve eski Eşik/Lyria adımları [kısa kontrolle](../../tablet/AJAN_UZMANLASMA.md) ayrı kaydedilmeli. |
 
 PR #3 teslim anında telefon ekip onayı **tamamlanmamıştı**. Ayrı telefon dalındaki güncel durum son bölümde kayıtlıdır; aşağıdaki paragraf önceki değerlendirme kaydıdır.
 Önerilen sınır: yalnız eşleştirilmiş oturumun bekleyen ekip kartı, doğru
@@ -611,7 +611,7 @@ PR #3 teslim anında telefon ekip onayı **tamamlanmamıştı**. Ayrı telefon d
 Genel ekip düzenleme/ücretli çalışma/yayın uçları açılmamalı. Güncel test,
 telefonun ham bağlamı görmeden bağlamlı ücretli görevi tekrar göndermesini de
 engeller; yeni gönderim için ana cihazda inceleme ister. Ayrıntı ve kabul
-senaryoları [pilot kılavuzunda](../tablet/AJAN_UZMANLASMA.md).
+senaryoları [pilot kılavuzunda](../../tablet/AJAN_UZMANLASMA.md).
 
 Kritik sınırlar: kurallar izin vermez; onaylı bir metin modeli gerçek video
 render/altyazı aracı değildir. Konu eşleştirmesi seçili konu anahtarıyla yapılır,
@@ -649,7 +649,7 @@ paket/sürüm, ZIP CRC/hizalama, imzasızlık ve veri/test klasörü dışlamas�
 Bu APK **yalnız PR #3 pilotudur**, sonradan geliştirilen telefon özelliğini içermez.
 Telefon dalı `codex/telefon-ekip-onayi` bu commit'ten açıldı; yeni kaynak ayrıca
 çalıştırılmalı/paketlenmelidir. Genel cihaz kullanımı her kabul senaryosunun
-geçtiği anlamına gelmez. [Dört pilot kontrolü](../tablet/MATEPAD_TEST.md).
+geçtiği anlamına gelmez. [Dört pilot kontrolü](../../tablet/MATEPAD_TEST.md).
 
 **Çalışıyor (yerel test):** eşleştirilmiş telefon bekleyen ekip sürümünü, notu,
 kabul koşullarını, kaynak/denetim kaydını, sürüme bağlı dosyaları görür; onay veya
@@ -673,11 +673,11 @@ geri konunca geçti. Gerçek kredi/üretim/emir/reklam/yayın yapılmadı.
 
 **Cihazda doğrulanmalı:** yeni dalın gerçek MatePad sunucusu + telefon tarayıcı
 üzerindeki dosya seçimi/medya oynatma, ağ kesintisi ve eşleştirme iptali.
-[Akış ve kısa kontrol](../tablet/TELEFONDAN_EKIP_ONAYI.md). Bağımsız denetim ve
+[Akış ve kısa kontrol](../../tablet/TELEFONDAN_EKIP_ONAYI.md). Bağımsız denetim ve
 kampanya planı onayı telefondaki ekip kararına dönüştürülmedi; ilgili eksik
 onay varsa ana cihazda tamamlanır. Telefon üretim veya yayın yetkisi kazanmaz.
 
-**Sonraki geliştirme kaydı:** [Video Kurgucusu uygulamalı değerlendirme](../tablet/VIDEO_KURGU_YETKINLIK.md).
+**Sonraki geliştirme kaydı:** [Video Kurgucusu uygulamalı değerlendirme](../../tablet/VIDEO_KURGU_YETKINLIK.md).
 KURGU-01 Eşik'in onaylı ses kesitinden gerekçeli sahne planı; KURGU-02 örnek
 kayıttan zamanlanmış altyazı; KURGU-03 İz ve Gölge için üç konuşmacılı kaba kurgu.
 Doğru girdi, gerekçeli kurgu ve teknik ölçüm ayrı değerlendirilecek. Üçü de

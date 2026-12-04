@@ -35,7 +35,7 @@ ITEMS = [
 ("PR-2-9","GitHub","Eski üst üste duran PR #2–#9 tarihsel değişiklik değerlendirmesi","needs_review","P1","https://github.com/meczupsanat/meczup-atolye/pulls","Mevcut main ile fark, öncül dal ilişkisi ve gereken arşivleme; toplu merge yok."),
 ("PR-17","Araştırma","Esin Atlası araştırma kaynaklarının yöntem / lisans incelemesi","research_only","P1","https://github.com/meczupsanat/meczup-atolye/pull/17","Kaynak sayısı gerçek tarama sayısı değildir; doğrulanmamış video korunmalı."),
 ("PR-19","Beceriler","0.65 skills taslağının bağımsız Codex ve cihaz değerlendirmesi","source_candidate_065","P1","https://github.com/meczupsanat/meczup-atolye/pull/19","163 Python, Node ve unsigned build; gerçek MatePad/JavaScript davranışı ayrı."),
-("DEVIR","Koordinasyon","Araçlar arasında görev/bağlam/eksik/test devri paketi","partial","P1","docs/CODEX_DEVIR.md","İş kimliği, kaynak, yöntem, blokaj ve sonraki adım tek görünümde aktarılmalı."),
+("DEVIR","Koordinasyon","Araçlar arasında görev/bağlam/eksik/test devri paketi","partial","P1","docs/arsiv/CODEX_DEVIR.md","İş kimliği, kaynak, yöntem, blokaj ve sonraki adım tek görünümde aktarılmalı."),
 ("HATA-HAFIZA","Koordinasyon","Önceki başarısız denemelerden kullanıcı denetimli öğrenme","partial","P2","docs/TOPLU_GELISTIRME_PLANI.md","Başarısızlık nedeni, geçerlilik süresi ve önleyici kararlar göreve bağlanmalı."),
 ("ESIK","Yaratıcı kalite","Eşik gerçek master, güfte senkronu ve final yayın paketi","device_pending","P0","docs/gelistirmeler/GEL-001-064-gercek-kabul.md","Kaynak izinli gerçek ses ve dinleyerek doğrulanan çıktı; gerçek yayın yok."),
 ("IZ-GOLGE","Yaratıcı kalite","İz ve Gölge üç uzak ses, animasyon ve yayın bölümü","partial","P1","docs/PROJE_PUSULASI.md","A/B/C gerçek ses izinleri, video sahne ve ortak paket kabulü."),
@@ -44,14 +44,14 @@ ITEMS = [
 ("SES-ASR","Medya","Gerçek ses içerik analizi, Türkçe döküm ve güfte hizalama","partial","P2","tablet/VIDEO_KURGU_YETKINLIK.md","PCM ölçümü dinleme değildir; model/izin/maliyet/kalite testi ayrı."),
 ("OCR","Kitap","Taranmış PDF OCR ve tam kitap son mizanpajı","not_implemented","P2","docs/TOPLU_GELISTIRME_PLANI.md","Gerçek tarama, Türkçe metin karşılaştırma, format koruma."),
 ("UZAK-EKIP","İşbirliği","A/B/C ekibinin farklı ağdan güvenli ortak çalışma/devir","partial","P2","docs/TOPLU_GELISTIRME_PLANI.md","Bugün ZIP; uzaktan paylaşım için ayrı kimlik/izin/son kullanma."),
-("YAYIN-API","Yayın","YouTube/Instagram/TikTok/X gerçek hesap, yayın ve mutabakat","live_unverified","P2","docs/DURUM_RAPORU.md","Gerçek yayın yok; sağlayıcı kapsamı ve kullanıcı izni gerekir."),
+("YAYIN-API","Yayın","YouTube/Instagram/TikTok/X gerçek hesap, yayın ve mutabakat","live_unverified","P2","docs/arsiv/DURUM_RAPORU.md","Gerçek yayın yok; sağlayıcı kapsamı ve kullanıcı izni gerekir."),
 ("FLOW-SUNO","Üretim","Suno/Flow gerçek üretim ve kredi/sonuç mutabakatı","manual_path","P2","tablet/URETIM_DOGRULAMA.md","Suno: resmî MCP ile Atölye kendisi üretir (6v; kredi freni, sonuç indirme) — canlı bağlantı kabulde. Flow: API yok; istem kartı + klibi getir (S26)."),
 ("FIRSAT","Otomasyon","Yarışma, çağrı, özel gün ve fırsatların düzenli kaynak takibi","partial","P2","docs/TOPLU_GELISTIRME_PLANI.md","Resmî kaynak ve uygunluk/güncellik; tekrar uyarı üretmeme."),
 ("BULTEN","Otomasyon","ChatGPT fırsat bülteniyle Atölye'nin çift kayıtsız içe alması","not_implemented","P2","docs/TOPLU_GELISTIRME_PLANI.md","Kullanıcı izinli dışa/içe aktarım; iki ayrı uygulama otomatik birleşmez."),
 ("YOUTUBE-OLCUM","Analiz","YouTube ölçümünden kaynaklı yeni yaratıcı deneme önerisi","partial","P2","docs/TOPLU_GELISTIRME_PLANI.md","Ölçüm dönemi, içerik sürümü ve kullanıcı kararı."),
 ("FINANS","Finans","TCMB/EVDS/KAP/SEC kaynakları ve sürümlü strateji araştırması","partial","P3","docs/TOPLU_GELISTIRME_PLANI.md","Veri lisansı ve zaman damgası; gerçek emir yok."),
 ("KASA","Finans","Canlı broker/24 saat robot ve gerçek emir yürütme","deferred","P3","docs/TOPLU_GELISTIRME_PLANI.md","Bu sürümde kodlama yok; güvenli simülasyon ve ayrı karar gerektirir."),
-("MASAUSTU","Taşınabilirlik","Windows/macOS/Linux kolay kurulum/bağımlılık paketi","partial","P3","docs/DURUM_RAPORU.md","Mevcut Python başlatıcı, gerçek dağıtım paketi değildir."),
+("MASAUSTU","Taşınabilirlik","Windows/macOS/Linux kolay kurulum/bağımlılık paketi","partial","P3","docs/arsiv/DURUM_RAPORU.md","Mevcut Python başlatıcı, gerçek dağıtım paketi değildir."),
 ("TICARI","Ticari (belge)","Kişiye özel ticari Atölye, hesap/ödeme/çok kullanıcı","deferred","P3","docs/gelistirmeler/GEL-003-ticari-karsilama-pilotu.md","Yalnız etki günlüğü; kodlama ve müşteri pilotu izni yok.")
 ]
 
