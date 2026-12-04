@@ -315,6 +315,28 @@ Bu görüşmede kullanıcıyla netleşen ve maddelerde kısaltılmış ayrıntı
 - **Kabulde bakılacak (S16'ya):** (1) Google hesabı yeniden bağlanınca Drive'da "Meczup Atölye Yedek" klasörü ve ilk gece dosyaları; bilgisayarda Drive uygulamasıyla eşitlenmesi. (2) Hücresel veride / şarjsızken yedek alınmaması, ikisi sağlanınca alınması. (3) İkinci gece yalnız küçük yükleme. (4) Bir geceyi ZIP'e çevirip **boş bir hedefe** "yedekten aktar" ile doğrulamak (mevcut veriye değil). (5) Parola satırının görünmesi; tablet içi seçilince uyarı. (6) İlk gece süresi (gözlem a).
 - **Kodda:** `nightly_backup.py` (yeni), `yedekle.snapshot_database` (ortak anlık görüntü), `atolye` (`backup_worker`, `backup_cycle`, `drive_token_fn`, `gece_yedegi_islem`, `/api/gece-yedegi`), `android_atolye` (yürütücü), `social_accounts` (`drive.file`), `desk_overview.daily_brief`, `web/yedek.js` + `calisma.js` (Yönetim), `AndroidManifest.xml`. Yeni tablolar: `nightly_backup`, `nightly_backup_files`. Testler: `test_s7_gece_yedegi.py` (8; Drive taklidiyle kaldığı yerden yükleme dahil), `yedek_browser.cjs`.
 
+### 6r-ön. S8 MP4 — kod incelemesi: var / eksik (4 Aralık 2026)
+**Var:**
+1. **Tablette kayıt** (`web/cinecode-player.js`, 2.5D stüdyo): `MediaRecorder` + `canvas.captureStream` + WAV sesi. Biçim listesinde MP4 (`video/mp4;codecs=avc1,mp4a.40.2`) var **ama WebM'den sonra**; WebM destekleyen her cihazda (Android WebView dahil) MP4 hiç denenmiyor. Yani "kod zaten MP4 deniyor" pratikte doğru değil. Chromium MP4 kaydını (H.264 + AAC) 126 sürümünde açtı; MatePad'in WebView sürümü ve H.264 donanım kodlayıcısı cihazda sınanacak.
+2. **Sunucu arşivi** (`cinecode_studio.save_rendered_webm`): MP4'ü de kabul ediyor (`ftyp` denetimi) ama `rendered_webm_asset` sütununa yazıyor ve bildirim her durumda "WebM" diyor; kayıtta video + ses izi doğrulanmıyor (yalnız dosya imzası).
+3. **FFmpeg MP4** (`cinecode_studio.render_mp4`): sahnelerden zoompan + concat + loudnorm, atomik `.part`. Yalnız FFmpeg olan cihazda (masaüstü Atölye); tablette düğme gizli. **Oynatıcının geçiş ve atmosfer efektlerini uygulamaz** → tablette jüriden geçen görüntüden farklı bir film çıkar.
+4. **KURGU-04** (`kurgu-webm.js` + `kurgu_webm_archive`): onaylı WAV kesitlerinden imzalı kanıtlı WebM; bilerek yalnız WebM ("nihai film değil").
+5. **Uzak araç** (`remote_tools` + `uzak_arac.py`): tek işlemlik, 1–24 saatlik, elle verilen anahtarla bilgisayarda `render_video`, `audio_convert`, `ocr`, `local_transcription`, `audio_analysis`; 64 KB parçalı indirme/yükleme, SHA doğrulama, kira + nabız, çıktı "remote_untrusted" bekleyen teslim. Telefon portundan (tablette `0.0.0.0:8766`, Tailscale `100.x`) erişilebilir; HTTP yalnız localhost'a izinli.
+6. **Saf Python doğrulama** (`media_container_probe`): MP4 / WebM / WAV / MP3; FFprobe olmayan tablette çıktı denetimi için hazır.
+7. **Flow klipleri:** esere 256 MB'a kadar MP4 eklenebiliyor; 2.5D sahne planı `flow_clip` olarak kullanıyor (128 MB). Bu parça zaten var.
+8. **Yayın MP4 istiyor:** YouTube özel yükleme ve TikTok taslağı yalnız `.mp4` dosyasını listeliyor, Instagram Reels MP4. Tablette WebM kalan video bugün Atölye'den yayınlanamıyor.
+9. **Tailscale:** telefon uzak adresi ayarı (`phone_remote_url`, `100.x` ya da `*.ts.net`) var.
+
+**Eksik:**
+- (a) Kayıtta MP4 önceliği; kaydedilen biçimin kartta görünmesi; MP4 ise `rendered_mp4_asset`; video + ses izinin doğrulanması.
+- (b) **Kuyruk:** bilgisayar kapalıyken bekleyen iş yok; uzak araç izni 1–24 saatte düşüyor ve işi "engelli" yapıyor.
+- (c) **Eşleştirme:** her iş için elle izin + anahtar kopyalama + "aktarımı onayla" kutusu; kalıcı, geri çekilebilir istasyon kaydı yok.
+- (d) WebM → MP4 iş türü yok (uzak araç yalnız zincir adımları).
+- (e) Mac / Windows başlatıcısı ve oturum açılınca kendiliğinden çalışma yok; FFmpeg yoksa ne yapılacağı söylenmiyor.
+- (f) Zincir planlayıcısı yalnız **bu cihazda** kullanılabilen araçları görüyor (`personal_runtime` istemi); FFmpeg olmayan tablette `render_video` hiç planlanmıyor.
+- (g) Paralel zincirde (7d) uzak araç çalışma düzeyinde kira alıyor (`remote_waiting`); o sürede aynı zincirin bağımsız odaları da duruyor.
+- (h) Tablet `100.x` adresini kendisi bilmiyor; telefon uzak adresi girilmemişse istasyona verilecek adres yok.
+
 ## 7. Önerilen kodlama sırası ve durum
 Sıra, riskli temelden görünür katmana doğrudur. Her madde ayrı commit; testler + `scripts/check_project_memory.py` geçmeden sonraki maddeye geçilmez.
 
