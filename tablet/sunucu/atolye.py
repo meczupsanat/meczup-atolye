@@ -89,6 +89,7 @@ import room_files
 import work_reporting
 import google_reports
 import paper_portfolio
+import finance_desk
 import opportunities
 import opportunity_campaigns
 import agent_specialization
@@ -241,7 +242,8 @@ STUDIO_POST.update(('/api/orkestra-islem','/api/trend-radar-islem','/api/ogrenme
 STUDIO_POST.update(('/api/dokum-onizle','/api/dokum-calistir','/api/dokum-kurtar','/api/saglayici-kontrol'))
 STUDIO_GET.update(('/api/hiyerarsi','/api/atolye-klasorler'))
 STUDIO_POST.update(('/api/hiyerarsi-islem','/api/cinecode-webm','/api/model-bildirim','/api/flow-istek','/api/flow-ses','/api/suno','/api/muzik-odasi'))
-STUDIO_GET.update(('/api/flow-istek','/api/suno'))
+STUDIO_GET.update(('/api/flow-istek','/api/suno','/api/finans-masasi'))
+STUDIO_POST.add('/api/finans-masasi')
 STUDIO_GET.update(('/api/guven','/api/oda-karnesi','/api/hafiza-katmanlari','/api/sosyal-hesaplar','/api/otonomi-kurallari','/api/karakter-akisi','/api/yorum-otomasyon','/api/dublaj','/api/telefon-uzak'))
 STUDIO_POST.update(('/api/guven','/api/hafiza-katmanlari','/api/sosyal-hesaplar','/api/otonomi-kurallari','/api/karakter-akisi','/api/yorum-otomasyon','/api/dublaj','/api/telefon-uzak'))
 PHONE_TEAM_READ = {'/api/telefon-teslimler','/api/telefon-teslim','/api/telefon-teslim-dosya'}
@@ -260,6 +262,7 @@ PHONE_CHAT_ACTIONS = {
     '/api/flow-istek': {'undo', 'force', 'cancel', 'attach', 'dismiss'},
     '/api/flow-ses': {'undo', 'seen', 'continue_month', 'dismiss_offer'},
     '/api/model-bildirim': {'undo', 'seen'},
+    '/api/finans-masasi': {'seen', 'undo', 'withdraw'},  # S10: rapor kartı (Tamam, Geri al) ve öngörü geri çekme
     '/api/eser-dosya': None,  # yalnız Flow kartındaki "Klibi getir" (flow_request), en çok 128 MB
 }
 PHONE_CHAT_POST = set(PHONE_CHAT_ACTIONS)
@@ -294,6 +297,7 @@ ASSETS = {
     '/cinecode-player.js': ('cinecode-player.js', 'text/javascript; charset=utf-8'),
     '/flow.js': ('flow.js', 'text/javascript; charset=utf-8'),
     '/suno.js': ('suno.js', 'text/javascript; charset=utf-8'),
+    '/finans.js': ('finans.js', 'text/javascript; charset=utf-8'),
     '/episode-studio.js': ('episode-studio.js', 'text/javascript; charset=utf-8'),
     '/automation-studio.js': ('automation-studio.js', 'text/javascript; charset=utf-8'),
     '/hafiza.js': ('hafiza.js', 'text/javascript; charset=utf-8'),
@@ -461,6 +465,7 @@ def initialize():
         flow_sound.DATA_DIR = DB.parent
         suno_music.initialize(db)
         music_room.initialize(db)
+        finance_desk.initialize(db)
         youtube_extras.initialize(db)
         growth_studio.initialize(db)
         atelier_hierarchy.initialize(db)
@@ -1897,7 +1902,7 @@ class Handler(BaseHTTPRequestHandler):
                 flow=brief.get('flow') or {}
                 room_cards=(len(flow.get('requests') or [])+len(flow.get('unmatched') or [])+len(flow.get('sound') or [])
                             +(1 if flow.get('offer') else 0)+(1 if flow.get('brake') else 0)
-                            +len(brief.get('suno') or [])+len(brief.get('music') or []))
+                            +len(brief.get('suno') or [])+len(brief.get('music') or [])+(1 if brief.get('finance') else 0))
                 live=desk_overview.live_status(db)
                 try:gateways=model_gateway.listing(db)
                 except Exception:gateways=[]
@@ -1961,6 +1966,9 @@ class Handler(BaseHTTPRequestHandler):
                         'flow_unmatched':flow_requests.unmatched(db,work)}
             if path=='/api/suno':
                 return suno_music.status(db,studio.field(query,'work',32,False) or None)
+            if path=='/api/finans-masasi':
+                report_id=studio.field(query,'report',32,False)
+                return finance_desk.report(db,report_id) if report_id else finance_desk.overview(db)
             if path=='/api/flow-istek':
                 work=studio.field(query,'work',32,False)
                 return {'requests':flow_requests.listing(db,work or None),'unmatched':flow_requests.unmatched(db,work or None)}
@@ -3195,6 +3203,18 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError('Geçerli bir Suno işlemi seç.')
             kick_suno()
             return result
+        if path == '/api/finans-masasi':
+            action = studio.field(data, 'action', 24)
+            with database() as db:
+                db.execute('BEGIN IMMEDIATE')
+                finance_desk.initialize(db)
+                if action == 'seen':
+                    return finance_desk.seen(db, studio.field(data, 'id', 32))
+                if action == 'undo':
+                    return finance_desk.undo_report(db, studio.field(data, 'id', 32))
+                if action == 'withdraw':
+                    return finance_desk.withdraw(db, studio.field(data, 'id', 32))
+            raise ValueError('Geçerli bir finans masası işlemi seç.')
         if path == '/api/muzik-odasi':
             action = studio.field(data, 'action', 24)
             with database() as db:
@@ -4670,6 +4690,32 @@ def backup_cycle(force=False):
                                 version=build_info.VERSION, force=force)
 
 
+def finance_model_call():
+    """S10: günlük piyasa özeti ücretsiz katmanda (oda kuralı: Hydrogen, yoksa Flash)."""
+    if not API_KEY:
+        return None, ''
+    model = free_agent_model() or resolve_live_gemini_tier('standard')
+    return (lambda prompt: ask_gemini(model, prompt, subject='finance-daily', purpose='Finans günlük piyasa özeti')), model
+
+
+def finance_cycle(force=False):
+    call, model = finance_model_call()
+    return finance_desk.cycle(database, model_call=call, model_name=model, force=force)
+
+
+def finance_worker(stop=None):
+    """S10: günde bir kez (yerel 08:00 sonrası ilk döngü) veri çek, sonuçlandır, raporu yaz."""
+    stop = stop if stop is not None else threading.Event()
+    if stop.wait(45):
+        return
+    while not stop.is_set():
+        try:
+            finance_cycle()
+        except (sqlite3.Error, OSError, ValueError, RuntimeError) as exc:
+            print('Finans masası: ' + str(exc)[:300], file=sys.stderr)
+        stop.wait(600)
+
+
 def backup_worker(stop=None):
     """S7: her gece şifreli yedek (Wi-Fi + şarj); 5 dakikada bir zamanı ve koşulları denetler."""
     stop = stop if stop is not None else threading.Event()
@@ -5136,6 +5182,7 @@ def main():
     threading.Thread(target=research_worker, daemon=True).start()
     threading.Thread(target=reporting_worker, daemon=True).start()
     threading.Thread(target=backup_worker, daemon=True).start()
+    threading.Thread(target=finance_worker, daemon=True).start()
     # S25-b: bağımsız odalar aynı anda çalışsın diye birden çok yürütücü (aşama kirasıyla çakışmaz).
     for _ in range(PERSONAL_WORKERS):
         threading.Thread(target=personal_worker, daemon=True).start()

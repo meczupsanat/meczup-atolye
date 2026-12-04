@@ -737,7 +737,14 @@ def scorecard(db, *, days=30):
         room['approval_rate'] = round(room['approved'] / room['decided'], 3) if room['decided'] else None
         room['clean_rate'] = round(room['clean'] / room['decided'], 3) if room['decided'] else None
         room['cost_usd'] = round(room['micros'] / 1_000_000, 4)
+    forecast = None
+    try:
+        import finance_desk  # S10: Finans isabet karnesi aynı defterden (domain forecast)
+        forecast = finance_desk.ledger_summary(db)
+    except Exception:
+        forecast = None
     return {'days': days, 'agents': agents, 'rooms': sorted(rooms.values(), key=lambda r: r['room']),
+            'forecast': forecast,
             'note': 'Maliyet, işe bağlı kayıtlı model çağrılarından hesaplanır; süre oluşturmadan sahibin kararına kadardır.'}
 
 

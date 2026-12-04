@@ -383,6 +383,11 @@ def chat_context(db, data, root, load_methods=None):
                         if include_personal and include_memory else None)
     layered = work_context.layers(db, work=work, room=room, agent=agent, query=message) if include_memory else None
     work_title = work_row(db, work)['title'] if work else 'Genel Atölye (esersiz sohbet)'
+    market = None
+    if room == 'finance':
+        import finance_desk  # S10: kayıtlı piyasa verisi + karne + öngörü satırı kuralı (önizlemeyle aynı kalır)
+        market = finance_desk.chat_context(db)
+        finance_rule = finance_desk.chat_rule()
     prompt = (
         'Türkçe yanıt ver. Önerini hazırlarken yeni mesajla ilgili Karar, Yöntem ve Ajan notu '
         'kayıtlarındaki çalışma tercihlerini ve onaylı ajan yöntemlerini uygula. '
@@ -392,6 +397,7 @@ def chat_context(db, data, root, load_methods=None):
         'İşlem yapma, yalnızca tartış. İlgili olan ajanlar konuşsun, kısa ve gerekçeli katkı versin. '
         'Birebir sohbette yalnızca seçili ajan konuşsun. Bir bilgiye dayandığında kayıt numarasını [1] biçiminde yaz. '
         'Çelişen kayıt veya eksik kanıt varsa belirt. Dosyayı tamamen okuduğunu varsayma. '
+        + (finance_rule if market is not None else '') +
         'Yanıt yalnızca [{"agent":"...","text":"..."}] biçiminde JSON olsun.\n'
         + json.dumps({
             'eser': work_title,
@@ -405,7 +411,8 @@ def chat_context(db, data, root, load_methods=None):
             'seçilen_dosya_kesitleri': text_assets, 'yeni_mesaj': message,
             **({'hafıza_katmanları': layered} if layered else {}),
             **({'seçilen_beceriler': selected_skills} if selected_skills else {}),
-            **({'meczup_onayli_kisisel_ilkeler': personal_context} if personal_context else {})
+            **({'meczup_onayli_kisisel_ilkeler': personal_context} if personal_context else {}),
+            **({'piyasa_masasi': market} if market else {})
         }, ensure_ascii=False, indent=1)
     )
     counts = {'memory_count': len(relevant), 'history_count': len(history), 'asset_count': len(text_assets),
@@ -458,6 +465,10 @@ def save_turn(db, context, answers):
                (turn, work, room, agent, message, json.dumps(answers), json.dumps(refs), stamp()))
     import scope_brake
     scope_brake.capture_answers(db, answers, source='Oda sohbeti', work=work, room=room)  # S21
+    if room == 'finance':
+        import finance_desk  # S10: öngörü/öneri satırları tarihli kayda (0 token)
+        for answer in answers:
+            finance_desk.capture(db, answer.get('text', ''), source='sohbet', origin=turn, agent=answer.get('agent') or 'Makro Analist')
     import agent_skills
     agent_skills.record_conversation(db, turn, work, room, agent, context[6].get('skills', []))
     import agent_specialization

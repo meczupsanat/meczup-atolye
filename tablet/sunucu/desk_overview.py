@@ -225,9 +225,15 @@ def daily_brief(db, now=None):
         lines.insert(0, f'Suno’da dinleyip seçmeni bekleyen {picking} şarkı var.')
     if flow['requests']:
         lines.insert(0, f"Flow’da üretilecek {len(flow['requests'])} sahne var; istemler kartlarda hazır.")
+    try:
+        import finance_desk  # S10: günlük piyasa özeti kartı (Finans → Meczup)
+        finance = finance_desk.brief(db)
+    except Exception:
+        finance = None
     if not lines:
         lines.append('Bugün sakin: yürüyen iş, bekleyen onay ya da yaklaşan yayın yok.')
     return {'greeting': _greeting(now), 'lines': lines[:6], 'model_notices': notices[:3], 'flow': flow, 'suno': suno, 'music': music,
+            'finance': finance,
             'hint': 'Meczup’a bir iş yazdığında burada yürüyen işler ve onayların görünür.'}
 
 

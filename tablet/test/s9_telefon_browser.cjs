@@ -56,6 +56,8 @@ finally:f.doCleanups()
    .filter(n=>n.offsetParent&&n.getBoundingClientRect().width>0&&n.getBoundingClientRect().height<47.5)
    .map(n=>(n.textContent||n.getAttribute('aria-label')||n.tagName).trim().slice(0,30)+':'+Math.round(n.getBoundingClientRect().height)));
   // Altta yalnız iki sekme; eski Hızlı Talimat / yönlendirme / Yeni talimat formu yok.
+  // Yük altında "Bağlı" yazısı özetten önce gelebilir: Onay sayısı boyanana kadar bekle.
+  await page.waitForFunction(()=>document.getElementById('phone-count')?.textContent==='4');
   assert.deepEqual((await page.locator('.phone-tabs button').allTextContents()).map(t=>t.replace(/\s+/g,' ').trim()),['Meczup','Onay 4']);
   for(const gone of [/Hızlı Talimat/,/Yönlendirme/,/Eşik örneği/,/Yerel demo/,/Yeni talimat/]) assert.equal(await page.getByText(gone).filter({visible:true}).count(),0,String(gone));
   // Üstte tek satır: canlı durum + model durumu.

@@ -153,6 +153,19 @@ def _packages(db, titles, since):
     return posted
 
 
+def _finance(db, since):
+    """S10: günlük piyasa özeti — Makro Analist → Finans → Meczup → sen; her rapor için bir kez."""
+    if not _has(db, 'finance_reports'):
+        return 0
+    posted = 0
+    for row in db.execute("SELECT id,headline,day FROM finance_reports WHERE state='hazir' AND seen=0 AND created>=?",
+                          (since,)).fetchall():
+        message = f"Günlük piyasa özeti hazır ({row['day']}): {row['headline']}"
+        if post(db, f"finans:{row['id']}", line('finance', 'Piyasa', message, ask=False, agent='Makro Analist')):
+            posted += 1
+    return posted
+
+
 def sync(db):
     """Dikkat isteyen yeni anları Meczup sohbetine taşır. Döner: yazılan mesaj sayısı."""
     if not _has(db, 'meczup_conversation'):
@@ -168,4 +181,5 @@ def sync(db):
     posted += _deliveries(db, titles, since)
     posted += _publications(db, titles, since)
     posted += _packages(db, titles, since)
+    posted += _finance(db, since)
     return posted

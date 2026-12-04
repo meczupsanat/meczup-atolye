@@ -1078,7 +1078,9 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   settingsBody.append(memory, publicResearchTools(writeMemory, memoForm));
   if (scope.work && room === 'finance') settingsBody.append(paperPortfolioControls(scope.work), strategyTools(scope, assets, state.tests));
   if (['finance','analysis'].includes(room)) settingsBody.append(researchTools(writeMemory, memoForm));
-  panel.append(header, agentsBar, transcript, tools.draft, tools.strip, send.form);
+  const financeHost = room === 'finance' && typeof financeDesk === 'function' ? element('details', '', 'finance-desk') : null;
+  if (financeHost) void financeDesk(financeHost);  // S10: piyasa masası sohbetin üstünde
+  panel.append(header, agentsBar, ...(financeHost ? [financeHost] : []), transcript, tools.draft, tools.strip, send.form);
   updateMode();
   transcript.scrollTop = transcript.scrollHeight;
 
@@ -1994,7 +1996,7 @@ function todayBrief(brief, quiet) {
   }
   const flowWaiting = (brief?.flow?.requests || []).length + (brief?.flow?.unmatched || []).length
     + (brief?.flow?.sound || []).length + (brief?.flow?.offer ? 1 : 0) + (brief?.flow?.brake ? 1 : 0)
-    + (brief?.suno || []).length + (brief?.music || []).length;
+    + (brief?.suno || []).length + (brief?.music || []).length + (brief?.finance ? 1 : 0);
   if (quiet && !flowWaiting) list.append(element('li', 'Bekleyen onay, takılan ya da sıradaki iş yok.'));
   box.append(list);
   // S26: "Flow'da üret" görev kartları (istem, biçim, süre, ses) ve sahnesi sorulan klipler.
@@ -2003,6 +2005,8 @@ function todayBrief(brief, quiet) {
   // 6v: Suno kartları (kredi freni/onay, Suno'da elle, soru, tamam + Geri al).
   const sunoCards = typeof sunoSection === 'function' ? sunoSection(brief?.suno, () => refreshToday(true), {showWork:true}, brief?.music) : null;
   if (sunoCards) box.append(sunoCards);
+  // S10: günlük piyasa özeti (Finans → Meczup); Tamam / Geri al.
+  if (brief?.finance && typeof financeCard === 'function') box.append(financeCard(brief.finance, () => refreshToday(true)));
   if (quiet && !flowWaiting && brief?.hint) box.append(element('p', brief.hint, 'today-brief-hint'));
   return box;
 }

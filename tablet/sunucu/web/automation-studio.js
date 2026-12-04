@@ -1290,6 +1290,9 @@ function renderScorecardSection() {
     if (!wrap.isConnected) return;
     summary.textContent = 'S18 · Oda karnesi · ' + data.rooms.length + ' oda · ' + data.agents.length + ' ajan';
     host.replaceChildren();
+    // S10: Finans isabet karnesi aynı defterden (öngörü hit/miss); dönemden bağımsız toplam.
+    const forecastLine = data.forecast ? element('p', 'Finans · ' + data.forecast.line, 'sub scorecard-forecast') : null;
+    if (forecastLine) host.append(forecastLine);
     if (!data.agents.length) {
       host.append(element('p', 'Bu dönemde karara bağlanan iş yok. Onayladığın, düzelttiğin ya da reddettiğin her iş burada sayılır.', 'sub'));
       return;

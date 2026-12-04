@@ -150,6 +150,7 @@ function phoneApprovalItems(data) {
   for (const item of flow.sound || []) add(item.updated, flowSoundLine(item, again));
   if (flow.offer) add('', flowOfferCard(flow.offer, again));
   if (flow.brake) add('', flowBrakeLine(again));
+  if (brief.finance && typeof financeCard === 'function') add(brief.finance.updated, financeCard(brief.finance, again, {phone: true}));
 
   for (const post of data.character_posts || []) {
     add(post.created, phoneApprovalCard('Sosyal Medya → Meczup',
@@ -252,7 +253,7 @@ async function refreshUnifiedPhoneView(force = false) {
     phoneSummary = data;
     paintPhoneStatus(data);
     const sig = JSON.stringify([data.hierarchy_approvals?.map(c => [c.id, c.updated, c.meczup_read?.line]),
-      data.team_deliveries, data.publications, data.brief?.suno, data.brief?.music, data.brief?.flow,
+      data.team_deliveries, data.publications, data.brief?.suno, data.brief?.music, data.brief?.flow, data.brief?.finance?.id,
       data.character_posts, data.comments, data.research_pitches, data.specialist_suggestions,
       data.skill_growth_candidates, data.trust_suggestions]);
     if (force || (sig !== phoneApprovalsSig && !host.contains(document.activeElement))) {
