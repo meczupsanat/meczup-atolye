@@ -363,6 +363,34 @@ Bu görüşmede kullanıcıyla netleşen ve maddelerde kısaltılmış ayrıntı
 - **Bulgu (S27'ye):** Dublaj `gemini-2.5-flash-preview-tts` kullanıyor; Gemini 2.5 modelleri kapanıyor/kapandı. Kodda ayrıca `gemini-2.0-*`, `gemini-2.5-*`, `gemini-3-*-preview`, `gemini-3.1-*-preview` ve `-latest` takma adları geçiyor (ilk tarama).
 - **Sıra:** S27, sonra S26, sonra S9 (7. tablo 8b).
 
+### 6t-ön. S27 model güncelliği — kod incelemesi ve resmî kaynak: var / eksik (4 Aralık 2026)
+**Resmî kaynak (4 Aralık'ta okundu: ai.google.dev `models`, `deprecations`, `pricing`, `models/gemini-3.8-flash-tts`, müzik belgesi):**
+- **Kapandı:** `gemini-2.0-flash(-001)`, `gemini-2.0-flash-lite(-001)` (1 Haziran 2026 → 3.6 Flash / 3.1 Flash-Lite); `gemini-3-pro-preview` (9 Mart 2026 → 3.1 Pro Preview); `gemini-3.1-flash-lite-preview` (25 Mayıs 2026 → `gemini-3.1-flash-lite`); `gemini-2.5-flash-lite-preview-*` (31 Mart 2026). **Dublajdaki `gemini-2.5-flash-preview-tts` 17 Kasım 2026'da kapandı** → dublaj bugün çalışmıyor; karşılığı `gemini-3.8-flash-tts` / `gemini-3.8-flash-lite-tts` (kararlı, 22 Eylül 2026).
+- **Yönlendiriliyor:** `gemini-3.5-flash` → 3.6 Flash, `gemini-3.7-flash` → 3.8 Flash. `gemini-3-flash-preview` kapanış tarihsiz, önerilen karşılık 3.6 Flash. `gemini-2.5-pro/flash/flash-lite` resmî tabloda tarihsiz (bir üçüncü taraf kaynak 2.5 Pro'nun 1 Aralık'tan beri 3.8 Flash'a yönlendirildiğini söylüyor; resmî sayfada yok). `-latest` takma adları Google'ca habersiz (2 hafta önceden e-postayla) değiştiriliyor.
+- **Güncel kararlılar:** Flash `gemini-3.8-flash` (2 Eylül; 0,75/3,75 $ 31 Aralık'a kadar, 1 Ocak 2027'den 1,50/7,50 $), Flash-Lite `gemini-3.5-flash-lite` (21 Temmuz), TTS `gemini-3.8-flash-tts` (0,50 $ girdi / 9 $ ses çıktısı, 1M; ücretsiz katman var ama forumlarda günlük ~10 istekle sınırlı bildiriliyor) ve `gemini-3.8-flash-lite-tts` (0,50 / 6 $), müzik `lyria-3.5` (3 Eylül; tam şarkı ~2 dk, 0,08 $/şarkı, ücretsiz katman yok). **Pro adlı kararlı model yok:** tek Pro `gemini-3.1-pro-preview` (önizleme, 2/12 $, ücretsiz yok).
+- **Gemini 4 ailesi Pro/Flash/Lite adı taşımıyor:** Argon (13 Ekim, "verimli öncü akıl yürütme", 4/20 $ 1 Aralık'tan beri), Carbon (10 Kasım, "en güçlü akıl yürütme", 4/20 $), Neon (18 Kasım, 3/15 $), Hydrogen (12 Kasım, 1,50/7,50 $, ücretsiz katmanı olan tek Gemini 4; Google'ın ölçümünde Argon'a yakın). Yani rol, adından çıkarılamıyor.
+- **3.8 TTS şeması değişti:** çıktı varsayılan olarak RIFF başlıklı WAV (eskiden başlıksız PCM; bugünkü kod PCM'i WAV'a sarıyor → çift başlık olur); üslup (fısıltı vb.) `speech_metadata.style`'a, anlık olaylar metin içinde açılı ayraçla (`<breath>`, `<sigh>`, `<laugh>`, `<cough>`, `<short pause>`); Türkçe dahil 130+ dil.
+
+**Kodda var:**
+1. Canlı katalog: `fetch_gemini_catalog` + `gemini-katalog.json` önbelleği; yalnız `gemini-*` ve `generateContent` destekleyen sohbet modelleri tutuluyor (TTS, Lyria, görüntü elenir).
+2. Kademe çözücü `resolve_live_gemini_tier` (Pro/Flash/Lite), ama **önce sabit aday listesi** (`gemini-3.1-pro-preview, 3-pro-preview, 2.5-pro, pro-latest, 2.5-flash, 2.0-flash` …): katalogda 2.5 durdukça 3.8 Flash ve 3.5 Flash-Lite hiç seçilmiyor; sabit listede yoksa ad sıralaması (`sorted()[-1]`, sürüm numarası değil) ve yalnız fiyatı bilinen.
+3. Katalog yoksa yedek sabit: `2.5-pro / 2.5-flash / 2.5-flash-lite`; `gemini_model_options` aynı eski adaylarla; `MODELS` takma adları (`hafif` 3.5 Flash-Lite, `kapsamli` 3.8 Flash) zaten güncel.
+4. Fiyat defteri `model_usage.RATES`: 2.0/2.5/3-preview/`-latest` satırları duruyor; `rate_for` adı tanımadığı yeni aileyi (ör. `gemini-4-*`, `gemini-5-*`) **fiyatsız** sayıyor → `is_priced` yanlış → model hiç seçilmiyor ya da "tarifesi kayıtlı değil" hatası.
+5. 404/429 geçişi yalnız Hydrogen'de (`ask_gemini` → Flash). Öteki modellerde 404 doğrudan hata.
+6. Sabit kimlikler: `orchestra_ops.MODEL_TIERS` (3.5 Flash-Lite / 3.8 Flash / 3.1 Pro Preview / 4 Argon), `media_review.MODEL` (3.8 Flash), `dubbing_studio.GEMINI_TTS_MODEL` (**kapanmış** 2.5 TTS), `music_generation.MODEL` (`lyria-3-clip-preview`, 30 sn, 0,04 $), `web/project-center.js` varsayılan `gemini-2.5-flash`, `atolye._paid_only_model` ("pro" adı → ücretli anahtar).
+7. Kayıtlı seçimler: sahibin modeli iş başına (`model_choice`) seçiliyor, ayrı ayar tablosu yok; kalıcı model kimliği **bekleyen** işlerde duruyor: `personal_tool_operations` argümanları (+ `tariff_fingerprint`), `hierarchy_chains` aşamaları, müzik/medya önizlemeleri.
+
+**Eksik (S27'de yapılacak):**
+- (a) Rol başına seçim (Pro, Flash, Flash-Lite, TTS, müzik) **canlı listeden en yeni kararlı**, sürüm numarasıyla (3.10 > 3.8); önizleme yalnız kararlısı yoksa; sabit liste yalnız katalog yoksa yedek. Katalog TTS ve Lyria'yı da tutmalı (rol ayrı kovada).
+- (b) Fiyatı bilinmeyen model: ailesinin (Pro/Flash/Lite/TTS/müzik, Gemini 4) en pahalı bilinen fiyatıyla deftere; Bugün'de tek satır "yeni model: X · fiyatı doğrulanmadı". Kod fiyatın kaynak ve tarihini tutar.
+- (c) Her Gemini çağrısında 404 → aynı rolün bir sonraki modeline kendiliğinden geçiş, tek satır kayıt (Hydrogen yedeği genelleşir).
+- (d) Bekleyen işlerde kapanan model → rolün yeni modeli; bildirim + tek dokunuşla geri al; tarife parmak izi yenilenir.
+- (e) Eski kimliklerin koddan kaldırılması (2.0, 2.5, 3-preview, 3.1-flash-lite-preview, `-latest`, 2.5 TTS); testlerdeki eski kimlikler güncel ya da sahte adlarla.
+- (f) Dublaj 3.8 TTS şemasına: WAV başlığını tanı (çift sarma yok), üslup `speech_metadata`.
+- **Rol eşlemesi için ilke:** adında `pro` / `flash-lite` / `flash` / `tts` / `lyria` geçen yeni sürümler kendiliğinden rolüne girer. Gemini 4 gibi adı rol söylemeyen aileler için kodda tek satırlık "aile → rol" tablosu; tabloda olmayan yeni ad (ör. `gemini-4-xenon`) seçeneklerde görünür ama role kendiliğinden atanmaz, Bugün'de "yeni model: X · rolü belirsiz" satırı çıkar (yanlış role sessizce pahalı model atamamak için).
+
+**Kullanıcı kararı gereken (uygulamadan önce soruldu):** (1) Meczup/Pro rolü Gemini 4'e mi geçsin (hangisi), yoksa 3.1 Pro Preview'da mı kalsın? (2) Müzik rolü `lyria-3.5`'e (kararlı, tam şarkı, 0,08 $) mı geçsin, yoksa 30 sn'lik taslak için `lyria-3-clip-preview` (0,04 $) mı kalsın?
+
 ## 7. Önerilen kodlama sırası ve durum
 Sıra, riskli temelden görünür katmana doğrudur. Her madde ayrı commit; testler + `scripts/check_project_memory.py` geçmeden sonraki maddeye geçilmez.
 
