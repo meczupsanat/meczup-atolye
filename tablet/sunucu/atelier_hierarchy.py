@@ -783,6 +783,9 @@ def _specialist_prompt(db, work, stage, goal_text, stage_index, total_stages, re
     if room == 'Kurgu':
         import flow_requests  # S26: Flow'da üretilecek sahneler ayrı satırla (yerelde ayrıştırılır, 0 token)
         envelope['flow_sahne_istegi'] = flow_requests.STAGE_RULE
+    if room == 'Müzisyen':
+        import suno_music  # 6v: Suno'da üretilecek müzik ayrı satırla; söz sahipten birebir (Atölye ekler)
+        envelope['suno_istegi'] = suno_music.STAGE_RULE
     if agent_step:
         chain_agents = list(stage.get('agents') or [agent])
         envelope.pop('oda_ici_ajan_zinciri', None)
@@ -1640,13 +1643,20 @@ def auto_supervise_stage(db, root, run_row, position, job_row, delivery_version,
     # Real tool bridges: wire Kurgu -> 2.5D scene spec and Music -> Suno MCP brief automatically
     tool_bridge_notes = []
     if room == 'Müzisyen':
+        # 6v: Müzisyen teslimindeki SUNO satırları → Atölye Suno'da kendisi üretir (onay beklemez, %80 kredi freni;
+        # söz sahipten birebir, vokal 6u kuralıyla). Yürütme arka planda, veritabanı işlemi dışında.
         try:
-            import mcp_tools
-            suno_srv = next((s for s in mcp_tools.listing(db) if 'suno' in (s.get('name', '') + s.get('endpoint', '')).lower()), None)
-            if suno_srv:
-                tool_bridge_notes.append(f"Suno MCP hazır ({suno_srv['name']}): Katman 3 onayınla doğrudan üretim başlatılabilir.")
-        except Exception:
-            pass
+            import suno_music
+            chain = db.execute('SELECT created FROM hierarchy_chains WHERE run=?', (run_id,)).fetchone()
+            since = suno_music._ago_from(chain['created'], 15 * 60) if chain else ''
+            opened = suno_music.from_stage(db, root, work_id, job_row['id'], stage_text,
+                                           goal=contract.get('goal', ''), since=since)
+            if opened:
+                asks = sum(1 for j in opened if j['state'] == 'soru')
+                tool_bridge_notes.append(f"Suno’da {len(opened)} müzik işi açıldı"
+                                         + (f'; {asks} iş için tek satırlık sorum Bugün’de.' if asks else '; Atölye kendisi üretiyor.'))
+        except (ValueError, sqlite3.Error) as exc:
+            tool_bridge_notes.append(f'Suno işi açılamadı: {exc}')
     if room == 'Kurgu':
         # S26: Kurgu teslimindeki FLOW satırları → "Flow'da üret" kartları; sahne planı yoksa boyalı kareler +
         # Flow yuvalarıyla kendiliğinden kurulur (eski köprü var olmayan bir tabloya bakıyordu, hiç çalışmıyordu).

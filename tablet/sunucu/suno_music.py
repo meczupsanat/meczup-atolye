@@ -403,6 +403,14 @@ def read_credits(database, srv, cmap, caller, force=False):
     return found or snap
 
 
+def _ago_from(stamp, seconds):
+    from datetime import datetime, timedelta
+    try:
+        return (datetime.fromisoformat(stamp) - timedelta(seconds=seconds)).isoformat(timespec='microseconds')
+    except ValueError:
+        return ''
+
+
 def _ago(seconds):
     from datetime import datetime, timedelta, timezone
     return (datetime.now(timezone.utc) - timedelta(seconds=seconds)).isoformat(timespec='microseconds')
@@ -708,6 +716,10 @@ def _start(database, root, srv, cmap, job, *, caller, http, sleep):
             extra['song'] = _song_id_for(db, job['source_asset'])
         if not extra['song']:
             return _manual(database, job, 'kaynak şarkının Suno kimliği bilinmiyor (Atölye’de üretilmemiş)')
+    import hashlib
+    if job['lyrics'] and hashlib.sha256(job['lyrics'].encode()).hexdigest() != job['lyrics_sha']:
+        _update(database, job['id'], state='hata', seen=0, note='Söz kayıttan sonra değişmiş görünüyor; birebirlik için göndermedim.')
+        return None
     try:
         args = _coerce(tool, build_arguments(job, cap, extra))
         mcp_tools.validate(tool['inputSchema'], args)
@@ -846,6 +858,282 @@ def _song_id_for(db, asset_id):
     return ''
 
 
+# ---------------------------------------------------------------- söz (sahipten, birebir) ve vokal (6u kararı)
+
+LYRICS_HEAD = re.compile(r'^\s*(söz|sözler|soz|sozler|güfte|gufte|lyrics?)\s*[:：]\s?(.*)$', re.IGNORECASE)
+OTHER_HEAD = re.compile(r'^\s*(tarz|stil|style|başlık|baslik|title|not|notlar|vokal|vocal|kaynak|işlem|islem|süre|sure)\s*[:：]', re.IGNORECASE)
+LYRICS_FILE = re.compile(r'(söz|soz|güfte|gufte|lyric)', re.IGNORECASE)
+AUDIO_FILE = ('.wav', '.mp3', '.m4a', '.aac', '.ogg', '.oga', '.opus', '.flac')
+GENERATED_HINT = re.compile(r'suno|tts|dublaj|flow|miks|mix|master|seslendirme|ritim', re.IGNORECASE)
+SAMPLE_HINT = re.compile(r'kayıt|kayit|vokal|ses[\s_-]*örne|ses[\s_-]*ornek|voice|sample|demo|sesim', re.IGNORECASE)
+
+
+def _trim_blank(lines):
+    while lines and not lines[0].strip():
+        lines.pop(0)
+    while lines and not lines[-1].strip():
+        lines.pop()
+    return '\n'.join(lines)
+
+
+def lyrics_from_text(text):
+    """Talimattaki söz: 'Söz:' başlığından sonraki satırlar (başka bir başlığa kadar) ya da ``` bloğu.
+    İç satırlar birebir korunur; yalnız baştaki/sondaki boş satırlar atılır."""
+    lines = str(text or '').replace('\r\n', '\n').replace('\r', '\n').split('\n')
+    for idx, line in enumerate(lines):
+        m = LYRICS_HEAD.match(line)
+        if not m:
+            continue
+        body = [m.group(2)] if m.group(2).strip() else []
+        for nxt in lines[idx + 1:]:
+            if OTHER_HEAD.match(nxt) or nxt.strip().startswith('```'):
+                break
+            body.append(nxt)
+        found = _trim_blank(body)
+        if found.strip():
+            return found
+    fence = re.search(r'```[^\n]*\n(.*?)\n```', str(text or ''), re.S)
+    if fence and fence.group(1).strip():
+        return _trim_blank(fence.group(1).split('\n'))
+    return ''
+
+
+def owner_lyrics(db, root, work, goal):
+    """Sahibin sözü: önce talimat, sonra eserdeki en yeni söz dosyası (.txt/.md). Model sözü hiç kullanılmaz."""
+    found = lyrics_from_text(goal)
+    if found:
+        return found, 'talimat'
+    for row in db.execute('SELECT id,name,size FROM assets WHERE work=? AND url IS NULL ORDER BY created DESC LIMIT 60', (work,)):
+        name = str(row['name'])
+        if LYRICS_FILE.search(name) and name.lower().endswith(('.txt', '.md')) and 0 < int(row['size'] or 0) <= 64 * 1024:
+            try:
+                raw = (root / row['id']).read_bytes().decode('utf-8-sig')
+            except (OSError, UnicodeDecodeError):
+                continue
+            text = _trim_blank(raw.replace('\r\n', '\n').replace('\r', '\n').split('\n'))
+            if text.strip():
+                return text, f'dosya: {name}'
+    return '', ''
+
+
+def _generated_ids(db):
+    ids = set()
+    for row in db.execute('SELECT assets FROM suno_jobs'):
+        for entry in json.loads(row['assets'] or '[]'):
+            if isinstance(entry, dict) and not entry.get('owner'):
+                ids.add(entry.get('asset'))
+    return ids
+
+
+def ready_recordings(db, work):
+    """Atölye'de hazır kayıtlar: bu eserin ses dosyaları + başka eserlerde adı kayıt/vokal/ses örneği olanlar
+    (Suno/TTS/Flow çıktıları hariç). En yeni önce, en çok 3."""
+    generated = _generated_ids(db)
+    out = []
+    for row in db.execute('SELECT a.id,a.name,a.work,a.created,w.title FROM assets a JOIN works w ON w.id=a.work '
+                          'WHERE a.url IS NULL ORDER BY a.created DESC LIMIT 400'):
+        name = str(row['name'])
+        if not name.lower().endswith(AUDIO_FILE) or row['id'] in generated or GENERATED_HINT.search(name):
+            continue
+        if row['work'] == work or SAMPLE_HINT.search(name):
+            out.append({'asset': row['id'], 'name': name, 'work': row['work'], 'work_title': row['title'], 'created': row['created']})
+    return out[:3]
+
+
+VOCAL_WORDS = {
+    'enstrumantal': r'enstr[üu]mantal|s[öo]zs[üu]z|vokals[ıi]z|instrumental',
+    'suno': r'vokali?\s*suno|suno\s*(s[öo]ylesin|seslendirsin|vokal)|suno.?nun\s*sesi',
+    'kendi': r'kendi\s*ses|sesimle|sesimi|kayd[ıi]m|kayd[ıi]m[ıi]|benim\s*sesim',
+}
+
+
+def decide_vocal(db, work, goal, stage_vocal, since=''):
+    """6u kararı: kayıt verildiyse o; hazır kayıt varsa ve belirtilmediyse sor; yoksa vokali Suno üretir.
+    Döner: (vocal, voice_asset, options) — options doluysa soru sorulur."""
+    low = str(goal or '').lower()
+    stage = str(stage_vocal or '').lower()
+    if stage.startswith('enstr') or re.search(VOCAL_WORDS['enstrumantal'], low):
+        return 'enstrumantal', '', []
+    recordings = ready_recordings(db, work)
+    named = [r for r in recordings if r['name'].lower() in low]
+    attached = [r for r in recordings if r['work'] == work and since and r['created'] >= since]
+    if named or attached:
+        return 'kendi', (named or attached)[0]['asset'], []
+    if re.search(VOCAL_WORDS['suno'], low) or stage == 'suno':
+        return 'suno', '', []
+    wants_own = re.search(VOCAL_WORDS['kendi'], low) or stage == 'kendi'
+    if recordings:
+        options = [{'id': r['asset'], 'label': f"Kaydım: {r['name'][:40]}"} for r in recordings]
+        options.append({'id': 'suno', 'label': 'Vokali Suno üretsin'})
+        return 'sor', '', options
+    if wants_own:
+        return 'sor', '', [{'id': 'suno', 'label': 'Vokali Suno üretsin'}, {'id': 'bekle', 'label': 'Kaydımı ekleyeceğim'}]
+    return 'suno', '', []
+
+
+# ---------------------------------------------------------------- Müzisyen teslimi → Suno işi
+
+STAGE_LINE = re.compile(r'^\s*[-*•]?\s*SUNO\s*(?:→|->|:)\s*(.+)$', re.IGNORECASE | re.MULTILINE)
+KINDS = (('bölüm', 'bolum'), ('bolum', 'bolum'), ('replace', 'bolum'), ('stem', 'stem'), ('uzat', 'uzat'),
+         ('extend', 'uzat'), ('cover', 'cover'), ('yeniden aranj', 'cover'), ('aranj', 'cover'), ('remix', 'cover'),
+         ('kayıttan', 'kayittan'), ('kayittan', 'kayittan'), ('ses kayd', 'kayittan'), ('üret', 'uret'),
+         ('uret', 'uret'), ('generate', 'uret'))
+
+STAGE_RULE = ('Suno’da üretilecek ya da işlenecek müzik varsa teslimine her biri için ayrı bir satır yaz: '
+              "'SUNO → işlem: <üret | uzat | cover | yeniden aranje | stem | bölüm değiştir | kayıttan> · başlık: <şarkı adı> · "
+              "tarz: <Suno tarz istemi, İngilizce, en çok 200 karakter: tür, tempo, enstrümanlar, vokal rengi> · "
+              "vokal: <suno | kendi | enstrümantal | belirtilmedi> · kaynak: <eserdeki şarkı dosyası (uzat/cover/stem/bölüm için)> · "
+              "aralık: <0:45-1:10 (bölüm değiştir/uzat için)>'. Söz YAZMA ve değiştirme: Suno’ya yalnız sahibin sözü birebir gider, "
+              'Atölye onu kendisi ekler. Atölye bu satırla Suno’da kendisi üretir (onay beklemez, kredi freniyle).')
+
+
+def _seconds(text):
+    m = re.fullmatch(r'(?:(\d{1,2}):)?(\d{1,2}(?:[.,]\d+)?)', text.strip())
+    if not m:
+        return None
+    return round(int(m.group(1) or 0) * 60 + float(m.group(2).replace(',', '.')), 2)
+
+
+def parse_stage(text):
+    out = []
+    for match in STAGE_LINE.finditer(str(text or '')):
+        fields = {}
+        for part in re.split(r'\s*[·|]\s*', match.group(1)):
+            if ':' in part:
+                key, value = part.split(':', 1)
+                fields[key.strip().lower()] = value.strip()
+        op = fields.get('işlem') or fields.get('islem') or 'üret'
+        kind = next((k for word, k in KINDS if word in op.lower()), 'uret')
+        span = re.split(r'\s*[-–]\s*', fields.get('aralık') or fields.get('aralik') or '')
+        params = {}
+        if len(span) == 2 and _seconds(span[0]) is not None and _seconds(span[1]) is not None:
+            params = {'start': _seconds(span[0]), 'end': _seconds(span[1])}
+        elif span and span[0] and _seconds(span[0]) is not None and kind == 'uzat':
+            params = {'start': _seconds(span[0])}
+        out.append({'kind': kind, 'title': (fields.get('başlık') or fields.get('baslik') or '')[:120],
+                    'style': (fields.get('tarz') or fields.get('stil') or '')[:1000],
+                    'vocal': (fields.get('vokal') or '').lower(), 'source': fields.get('kaynak') or '', 'params': params})
+    return out[:4]
+
+
+def _source_asset(db, work, name):
+    rows = db.execute('SELECT id,name FROM assets WHERE work=? AND url IS NULL ORDER BY created DESC LIMIT 200', (work,)).fetchall()
+    audio = [r for r in rows if str(r['name']).lower().endswith(AUDIO_FILE)]
+    if name:
+        hit = next((r for r in audio if r['name'].lower() == name.lower()), None) or next(
+            (r for r in audio if name.lower() in r['name'].lower()), None)
+        if hit:
+            return hit['id']
+    generated = _generated_ids(db)
+    return next((r['id'] for r in audio if r['id'] in generated), '')
+
+
+def from_stage(db, root, work, job, text, goal='', since=''):
+    """Müzisyen teslimindeki SUNO satırlarından iş açar (aynı teslim için bir kez). Söz sahipten birebir;
+    vokal 6u kuralıyla. Yürütme arka planda (``run_pending``)."""
+    rows = parse_stage(text)
+    if not rows or db.execute('SELECT 1 FROM suno_jobs WHERE job=? LIMIT 1', (job,)).fetchone():
+        return []
+    title = studio.work_row(db, work)['title']
+    created = []
+    for r in rows:
+        state, reason, note, params = 'bekliyor', '', '', dict(r['params'])
+        lyrics, source = ('', '')
+        vocal, voice, options = ('enstrumantal', '', []) if r['kind'] == 'stem' else decide_vocal(db, work, goal, r['vocal'], since)
+        needs_lyrics = r['kind'] in ('uret', 'kayittan', 'cover') and vocal != 'enstrumantal'
+        if needs_lyrics or r['kind'] in ('uzat', 'bolum'):
+            lyrics, source = owner_lyrics(db, root, work, goal)
+        kind = 'kayittan' if (vocal == 'kendi' and r['kind'] == 'uret') else r['kind']
+        source_asset = ''
+        if kind in ('uzat', 'cover', 'stem', 'bolum'):
+            source_asset = _source_asset(db, work, r['source'])
+            if not source_asset:
+                state, reason = 'soru', 'kaynak'
+                note = 'Hangi şarkıyla çalışayım? Şarkı dosyasını esere ekle (adında şarkının adı geçsin); gelince kendiliğinden sürerim.'
+        if vocal == 'sor' and state == 'bekliyor':
+            state, reason = 'soru', 'vokal'
+            params['options'] = options
+            note = 'Vokal için hazır kaydın var: hangisini kullanayım, yoksa vokali Suno mu üretsin?'
+            vocal = ''
+        if needs_lyrics and not lyrics and state == 'bekliyor':
+            state, reason = 'soru', 'soz'
+            params['options'] = [{'id': 'enstrumantal', 'label': 'Enstrümantal üret'}]
+            note = ('Sözleri bekliyorum: talimata “Söz:” başlığıyla yaz ya da söz dosyası (.txt) ekle; gelince '
+                    'kendiliğinden üretirim. Sözü ben yazmam.')
+        created.append(create(db, work=work, kind=kind, job=job, title=r['title'] or title, style=r['style'],
+                              lyrics=lyrics, lyrics_source=source, vocal=vocal, voice_asset=voice,
+                              source_asset=source_asset, params=params, state=state, reason=reason, note=note))
+    return created
+
+
+def answer(db, root, identity, choice):
+    """Tek satırlık sorunun cevabı: kayıt seçimi / Suno vokali / enstrümantal / bekle."""
+    job = _row(db, identity)
+    if job['state'] != 'soru':
+        raise ValueError('Bu Suno işi soru beklemiyor.')
+    params = {k: v for k, v in job['params'].items() if k != 'options'}
+    fields = {'state': 'bekliyor', 'reason': '', 'note': ''}
+    if choice == 'suno':
+        fields['vocal'] = 'suno'
+    elif choice == 'enstrumantal':
+        fields['vocal'] = 'enstrumantal'
+    elif choice == 'bekle':
+        return {'ok': True, 'notice': 'Kaydını eserine eklediğinde soruyu yeniden göreceksin.'}
+    elif re.fullmatch(r'[0-9a-f]{32}', str(choice or '')) and any(o.get('id') == choice for o in job['params'].get('options', [])):
+        fields.update({'vocal': 'kendi', 'voice_asset': choice})
+        if job['kind'] == 'uret':
+            fields['kind'] = 'kayittan'
+    else:
+        raise ValueError('Seçeneklerden birini seç.')
+    vocal = fields.get('vocal', job['vocal'])
+    if job['kind'] in ('uret', 'kayittan', 'cover') and vocal != 'enstrumantal' and not job['lyrics']:
+        goal = ''
+        lyrics, source = owner_lyrics(db, root, job['work'], goal)
+        if not lyrics:
+            fields.update({'state': 'soru', 'reason': 'soz', 'note': 'Sözleri bekliyorum: talimata “Söz:” başlığıyla yaz ya da söz dosyası (.txt) ekle.'})
+            params['options'] = [{'id': 'enstrumantal', 'label': 'Enstrümantal üret'}]
+        else:
+            import hashlib
+            fields.update({'lyrics': lyrics, 'lyrics_source': source, 'lyrics_sha': hashlib.sha256(lyrics.encode()).hexdigest()})
+    fields['params'] = json.dumps(params, ensure_ascii=False)
+    fields['updated'] = studio.stamp()
+    db.execute(f"UPDATE suno_jobs SET {','.join(k + '=?' for k in fields)} WHERE id=?", (*fields.values(), identity))
+    return {'ok': True, 'notice': 'Tamam; Suno’da sürüyorum.' if fields['state'] == 'bekliyor' else fields['note']}
+
+
+def on_new_asset(db, root, work, asset, name):
+    """Esere yeni dosya: söz dosyası sözü bekleyen işi sürdürür; kaynak şarkı bekleyeni bağlar; "Suno'da elle"
+    işinin sonucu (adında şarkı adı ya da 'suno' geçen ses) o işe bağlanır. Belirsizse dokunmaz."""
+    import hashlib
+    low = str(name).lower()
+    touched = []
+    if LYRICS_FILE.search(name) and low.endswith(('.txt', '.md')):
+        lyrics, source = owner_lyrics(db, root, work, '')
+        if lyrics:
+            for row in db.execute("SELECT id FROM suno_jobs WHERE work=? AND state='soru' AND reason='soz'", (work,)).fetchall():
+                db.execute("UPDATE suno_jobs SET state='bekliyor',reason='',note='',lyrics=?,lyrics_source=?,lyrics_sha=?,params='{}',updated=? WHERE id=?",
+                           (lyrics, source, hashlib.sha256(lyrics.encode()).hexdigest(), studio.stamp(), row['id']))
+                touched.append(row['id'])
+        return touched
+    if not low.endswith(AUDIO_FILE):
+        return touched
+    for row in db.execute("SELECT * FROM suno_jobs WHERE work=? AND state='soru' AND reason='kaynak'", (work,)).fetchall():
+        job = item(row)
+        if job['title'].lower() in low or 'suno' in low:
+            db.execute("UPDATE suno_jobs SET state='bekliyor',reason='',note='',source_asset=?,updated=? WHERE id=?",
+                       (asset, studio.stamp(), job['id']))
+            touched.append(job['id'])
+    waiting = [item(r) for r in db.execute("SELECT * FROM suno_jobs WHERE work=? AND state='elle' ORDER BY created", (work,))]
+    matched = [j for j in waiting if (j['title'] and j['title'].lower() in low) or 'suno' in low]
+    if len(matched) == 1 or (len(waiting) == 1 and matched):
+        job = matched[0]
+        db.execute("UPDATE suno_jobs SET state='tamam',seen=0,assets=?,note=?,updated=? WHERE id=?",
+                   (json.dumps([{'asset': asset, 'name': name, 'owner': True}], ensure_ascii=False),
+                    f'Suno’dan getirdiğin “{name}” bu işe bağlandı.', studio.stamp(), job['id']))
+        touched.append(job['id'])
+    return touched
+
+
 # ---------------------------------------------------------------- sahip eylemleri
 
 def approve(db, identity):
@@ -878,7 +1166,11 @@ def undo(db, root, identity):
     job = _row(db, identity)
     if job['state'] != 'tamam':
         raise ValueError('Geri alınacak Suno çıktısı yok.')
-    removed = remove_assets(db, root, job['assets'])
+    if job['assets'] and all(a.get('owner') for a in job['assets']):
+        db.execute("UPDATE suno_jobs SET state='elle',seen=0,assets='[]',note=?,updated=? WHERE id=?",
+                   ('Bağlantı geri alındı; dosyan eserde duruyor.', studio.stamp(), identity))
+        return {'ok': True, 'notice': 'Dosyanın bu işe bağlantısı geri alındı (dosya eserde duruyor).'}
+    removed = remove_assets(db, root, [a for a in job['assets'] if not a.get('owner')])
     db.execute("UPDATE suno_jobs SET state='geri-alindi',seen=1,note=?,updated=? WHERE id=?",
                (f'{removed} Suno dosyası eserden kaldırıldı (kredi geri gelmez; şarkı Suno kitaplığında kalır).',
                 studio.stamp(), identity))

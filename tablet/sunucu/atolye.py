@@ -1107,6 +1107,18 @@ def hydrogen_paid_ok():
     return a is not None and b is not None and a >= b
 
 
+def suno_attach(work, asset, name):
+    """6v: esere gelen söz dosyası / şarkı, bekleyen Suno işini sürdürür ya da elle görevin sonucuna bağlanır."""
+    try:
+        with database() as db:
+            db.execute('BEGIN IMMEDIATE')
+            touched = suno_music.on_new_asset(db, asset_root(), work, asset, name)
+    except (ValueError, OSError, sqlite3.Error):
+        return
+    if touched:
+        kick_suno()
+
+
 def flow_placement(work, asset, name, request_id=''):
     """S26: karttan yüklenen klip o sahneye; başka yoldan gelen video tek eşleşmede kendiliğinden yerleşir.
     Yerleşme hatası yüklemeyi bozmaz (dosya eserde kalır, kart açık kalır)."""
@@ -1203,6 +1215,18 @@ def suno_poll_due():
             kick_suno()
     except sqlite3.Error:
         pass
+
+
+SUNO_TICK = [0.0]
+
+
+def suno_tick():
+    """Zincirden açılan Suno işi beklemesin: en çok 10 sn'de bir bekleyen iş var mı diye bakar."""
+    now = time.monotonic()
+    if now - SUNO_TICK[0] < 10:
+        return
+    SUNO_TICK[0] = now
+    suno_poll_due()
 
 
 def mcp_connect(data):
@@ -2128,6 +2152,7 @@ class Handler(BaseHTTPRequestHandler):
         except (OSError, sqlite3.Error, ValueError):
             target.unlink(missing_ok=True)
             raise
+        suno_attach(work, asset, name)
         return {'id': asset, **flow_placement(work, asset, name, query.get('flow_request') or '')}
 
     def run_model_review(self, path, data):
@@ -3056,6 +3081,8 @@ class Handler(BaseHTTPRequestHandler):
                     result = suno_music.undo(db, asset_root(), identity)
                 elif action == 'seen':
                     result = suno_music.seen(db, identity)
+                elif action == 'answer':
+                    result = suno_music.answer(db, asset_root(), identity, studio.field(data, 'choice', 40))
                 elif action == 'monthly':
                     result = suno_music.set_monthly(db, data.get('value'))
                 elif action == 'dismiss_studio':
@@ -4579,6 +4606,7 @@ def personal_worker(stop=None):
             final_read_cycle()
         except (sqlite3.Error,OSError,ValueError,RuntimeError) as exc:
             print('Meczup son paket okuması: '+str(exc)[:400],file=sys.stderr)
+        suno_tick()
         stop.wait(1)
 
 

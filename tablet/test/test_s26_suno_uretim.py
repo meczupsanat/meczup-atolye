@@ -282,3 +282,96 @@ class SunoFlowTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+GOAL = ('Eşik’in şarkısını Suno’da üret.\n'
+        'Söz:\n'
+        'Zamanın sonsuzluğunu ararken\n'
+        '  bir eşikte durdum,   \n'
+        '\n'
+        'kapı aralıktı.\n'
+        'Tarz: akustik')
+LYRICS = 'Zamanın sonsuzluğunu ararken\n  bir eşikte durdum,   \n\nkapı aralıktı.'
+STAGE = ('Aranjman planı hazır.\n'
+         'SUNO → işlem: üret · başlık: Eşik · tarz: slow acoustic guitar, soft piano, warm male baritone · vokal: belirtilmedi\n'
+         'Önerilen söz: (bunu kullanma) gece ve yol')
+
+
+class LyricsVocalTests(SunoFlowTests):
+    def upload(self, name, content):
+        return self.fx.asset(name, content)
+
+    def open_stage(self, goal=GOAL, stage=STAGE, since=''):
+        with atolye.database() as db:
+            return suno_music.from_stage(db, atolye.asset_root(), self.work, 'b' * 32, stage, goal=goal, since=since)
+
+    def test_lyrics_are_owner_text_verbatim_never_model_text(self):
+        self.assertEqual(suno_music.lyrics_from_text(GOAL), LYRICS)
+        self.assertEqual(suno_music.lyrics_from_text('yap\n```\nbir\n  iki\n```'), 'bir\n  iki')
+        self.assertEqual(suno_music.lyrics_from_text('Söz yok, yalnız tarz: folk'), '')
+        self.connect()
+        opened = self.open_stage()
+        self.assertEqual(len(opened), 1)
+        self.assertEqual((opened[0]['state'], opened[0]['vocal'], opened[0]['lyrics_source']), ('bekliyor', 'suno', 'talimat'))
+        self.assertEqual(self.open_stage(), [])  # aynı teslim için bir kez
+        fake = FakeSuno()
+        self.run_jobs(fake)
+        sent = next(c for c in fake.calls if c[0] == 'create_song')[1]
+        self.assertEqual(sent['lyrics'], LYRICS)
+        self.assertNotIn('gece ve yol', json.dumps(sent, ensure_ascii=False))
+        self.assertEqual(sent['style'], 'slow acoustic guitar, soft piano, warm male baritone')
+        with atolye.database() as db:
+            db.execute("UPDATE suno_jobs SET lyrics=lyrics||'x',state='bekliyor' WHERE id=?", (opened[0]['id'],))
+        self.run_jobs(FakeSuno())
+        self.assertIn('birebir', self.state(opened[0]['id'])['note'])
+
+    def test_missing_lyrics_asks_then_lyrics_file_resumes(self):
+        self.connect()
+        opened = self.open_stage(goal='Eşik’in şarkısını üret.')
+        self.assertEqual((opened[0]['state'], opened[0]['reason']), ('soru', 'soz'))
+        self.assertIn('Sözü ben yazmam', opened[0]['note'])
+        self.upload('Eşik söz.txt', ('\ufeff' + LYRICS + '\n').encode())
+        row = self.state(opened[0]['id'])
+        self.assertEqual((row['state'], row['lyrics'], row['lyrics_source']), ('bekliyor', LYRICS, 'dosya: Eşik söz.txt'))
+
+    def test_vocal_rule_recording_given_ask_if_ready_else_suno(self):
+        self.connect()
+        with atolye.database() as db:
+            self.assertEqual(suno_music.decide_vocal(db, self.work, GOAL, '')[0], 'suno')
+            self.assertEqual(suno_music.decide_vocal(db, self.work, 'enstrümantal olsun', '')[0], 'enstrumantal')
+        rec = self.upload('ses örneği.m4a', b'\x00\x00\x00\x18ftypM4A ' + b'\x00' * 400)
+        with atolye.database() as db:
+            vocal, voice, options = suno_music.decide_vocal(db, self.work, GOAL, '')
+            self.assertEqual((vocal, [o['id'] for o in options]), ('sor', [rec, 'suno']))
+            self.assertEqual(suno_music.decide_vocal(db, self.work, GOAL + '\nvokali Suno söylesin', '')[0], 'suno')
+            self.assertEqual(suno_music.decide_vocal(db, self.work, 'ses örneği.m4a ile söyle', '')[:2], ('kendi', rec))
+            self.assertEqual(suno_music.decide_vocal(db, self.work, GOAL, '', since='2000-01-01')[:2], ('kendi', rec))
+        opened = self.open_stage()
+        self.assertEqual((opened[0]['state'], opened[0]['reason']), ('soru', 'vokal'))
+        self.assertEqual(opened[0]['lyrics'], LYRICS)
+        # cevap: kaydım → kayıttan başla; araç yalnız genel URL alıyor → Suno'da elle (gerekçesiyle)
+        self.fx.api('/api/suno', {'action': 'answer', 'id': opened[0]['id'], 'choice': rec})
+        row = self.state(opened[0]['id'])
+        self.assertEqual((row['state'], row['kind'], row['vocal'], row['voice_asset']), ('bekliyor', 'kayittan', 'kendi', rec))
+        self.run_jobs(FakeSuno())
+        row = self.state(opened[0]['id'])
+        self.assertEqual(row['state'], 'elle')
+        self.assertIn('eşlenemedi', row['note'])
+        # elle görevin sonucu esere gelince işe bağlanır; Geri al yalnız bağı çözer, dosya kalır
+        song = self.upload('Eşik (Suno).mp3', MP3)
+        row = self.state(opened[0]['id'])
+        self.assertEqual((row['state'], row['assets'][0]['asset'], row['assets'][0]['owner']), ('tamam', song, True))
+        self.fx.api('/api/suno', {'action': 'undo', 'id': opened[0]['id']})
+        self.assertEqual(self.state(opened[0]['id'])['state'], 'elle')
+        self.assertTrue((atolye.asset_root() / song).exists())
+
+    def test_stage_rule_reaches_musician_prompt_and_forbids_writing_lyrics(self):
+        import atelier_hierarchy
+        with atolye.database() as db:
+            prompt = atelier_hierarchy._specialist_prompt(db, self.work, {'room': 'Müzisyen', 'agent': 'Müzisyen', 'title': 'Müzik',
+                                                                          'focus': 'aranje'}, 'şarkıyı üret', 0, 1, root=atolye.asset_root())
+        self.assertIn('SUNO →', prompt)
+        self.assertIn('Söz YAZMA', prompt)
+        parsed = suno_music.parse_stage('SUNO → işlem: bölüm değiştir · kaynak: Eşik.mp3 · aralık: 0:45-1:10\n'
+                                        'SUNO → işlem: yeniden aranje · tarz: string quartet')
+        self.assertEqual([(p['kind'], p['params']) for p in parsed], [('bolum', {'start': 45.0, 'end': 70.0}), ('cover', {})])
