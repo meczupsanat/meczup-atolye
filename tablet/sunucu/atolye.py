@@ -1173,8 +1173,10 @@ def flow_media_review(prompt, raw, mime, work=''):
     return ask_gemini(meczup_chat_model(), prompt, work=work, purpose='Flow ses incelemesi', media_parts=[part])
 
 
-def flow_tts(text, style=''):
-    return dubbing_studio.synthesize(API_KEY, text, dubbing_studio.DEFAULT_VOICES.get('tr', 'Orus'), style)[0]
+def flow_tts(text, style='', work=''):
+    # S11 / 6t-a: Flow insan sesleri de model defterine (bütçe + %99 ücretsiz fren).
+    return dubbing_studio.synthesize(API_KEY, text, dubbing_studio.DEFAULT_VOICES.get('tr', 'Orus'), style,
+                                     database=database, work=work, purpose='Flow insan sesi (TTS)')[0]
 
 
 def flow_sfx(text, seconds, allow_over_brake=False):
@@ -2744,8 +2746,11 @@ class Handler(BaseHTTPRequestHandler):
                     return community_sync.decide_comment(db,DB.parent,data,send_live=bool(data.get('send_live',False)))
             raise ValueError('Geçerli bir yorum otomasyonu işlemi seç.')
         if path=='/api/dublaj':
-            with database() as db:
-                return dubbing_studio.generate_dub_track(db,asset_root(),data,api_key=API_KEY)
+            if data.get('action')=='setting':  # S11: proje başına dublaj ayarı (tek dokunuş, varsayılana dönebilir)
+                with database() as db:
+                    db.execute('BEGIN IMMEDIATE')
+                    return dubbing_studio.set_setting(db,studio.field(data,'work',32),data.get('enabled'))
+            return dubbing_studio.generate_dub_track(database,asset_root(),data,api_key=API_KEY)
         if path=='/api/telefon-uzak':
             raw_url=studio.field(data,'remote_url',300,False).strip()
             normalized=''

@@ -135,6 +135,11 @@ def save_plan(db, data, root):
     dubbing = data.get('dubbing_languages', [])
     if not isinstance(dubbing, list) or any(not isinstance(value, str) for value in dubbing) or len(dubbing) != len(set(dubbing)) or any(value not in languages or value == original for value in dubbing):
         raise ValueError('Dublaj dillerini seçili hedef dillerden belirle.')
+    if dubbing:
+        import dubbing_studio  # S11: dublaj proje ayarına bağlı
+        state = dubbing_studio.setting(db, work)
+        if not state['enabled']:
+            raise ValueError('Bu eserde dublaj kapalı (' + state['line'] + '); dublaj dili seçilemez.')
     sources = data.get('sources', {})
     if not isinstance(sources, dict) or set(sources) - set(ROLES) or not sources.get('master'):
         raise ValueError('En az gerçek kaynak master dosyasını seç.')

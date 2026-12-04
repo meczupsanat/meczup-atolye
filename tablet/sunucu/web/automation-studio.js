@@ -1120,36 +1120,39 @@ function renderWorkAutomationCards(work, refresh) {
     }
     permBody.replaceChildren(permForm.form, undo);
 
-    const rec = dubRes.recommended || {};
-    const stratLabel = rec.strategy === 'dub_and_subtitle'
-      ? 'Önerilen strateji: Global Sesli Dublaj + Çok Dilli Altyazı (İz ve Gölge / sohbet-inceleme)'
-      : 'Önerilen strateji: Saf Türkçe Özgün Ses & Tipografi + Çok Dilli Altyazı (Şiir / Şarkı — otomatik mekanik dublaj kapalı)';
-    dubBody.replaceChildren(
-      element('strong', stratLabel),
-      element('p', rec.reason || '', 'sub')
-    );
-    const langSel = studioSelect([['en', 'İngilizce (en)'], ['es', 'İspanyolca (es)'], ['de', 'Almanca (de)'], ['fr', 'Fransızca (fr)'], ['ar', 'Arapça (ar)']]);
-    const voiceSel = studioSelect([['Orus', 'Orus (Sakin / Derin)'], ['Kore', 'Kore (Dengeli)'], ['Puck', 'Puck (Canlı)'], ['Fenrir', 'Fenrir (Tok)']]);
-    const dubText = studioControl('textarea', {rows: 3, maxLength: 4000, placeholder: 'Dublajı üretilecek çevrilmiş konuşma metnini gir…', required: true});
-    const dubForm = studioForm('Global dublaj ses kaydı üret (WAV)', async () => {
-      const res = await api('/api/dublaj', {
-        work: work.id, language: langSel.value, voice_name: voiceSel.value,
-        text: dubText.value.trim(), strategy: rec.strategy || 'dub_and_subtitle'
-      });
-      dubText.value = '';
-      notify('Dublaj kaydı üretildi ve eser dosyalarına eklendi.');
+    // S11: dublaj proje başına seçilebilir ayar (varsayılan: İz ve Gölge açık; Eşik / Ses ve Yankı kapalı).
+    const dubSetting = dubRes.setting || {};
+    const changeDub = async enabled => {
+      const r = await api('/api/dublaj', {action: 'setting', work: work.id, enabled});
+      notify(r.notice);
       if (refresh) await refresh();
-    });
-    dubForm.form.append(
-      studioField('Hedef dil', langSel),
-      studioField('Ses karakteri', voiceSel),
-      studioField('Dublaj metni', dubText),
-      dubForm.action
+    };
+    const dubControls = element('div', '', 'studio-actions');
+    dubControls.append(studioButton(dubSetting.enabled ? 'Dublajı kapat' : 'Dublajı aç', () => changeDub(!dubSetting.enabled)));
+    if (dubSetting.origin === 'sahip') dubControls.append(studioButton('Varsayılana dön', () => changeDub(dubSetting.default)));
+    dubBody.replaceChildren(
+      element('strong', dubSetting.line || ''),
+      element('p', dubSetting.reason || '', 'sub'),
+      element('p', (dubRes.recommended || {}).reason || '', 'sub'),
+      dubControls
     );
-    dubBody.append(dubForm.form);
+    if (dubSetting.enabled) {
+      const langSel = studioSelect([['en', 'İngilizce (en)'], ['es', 'İspanyolca (es)'], ['de', 'Almanca (de)'], ['fr', 'Fransızca (fr)'], ['ar', 'Arapça (ar)']]);
+      const voiceSel = studioSelect([['Orus', 'Orus (Sakin / Derin)'], ['Kore', 'Kore (Dengeli)'], ['Puck', 'Puck (Canlı)'], ['Fenrir', 'Fenrir (Tok)']]);
+      const dubText = studioControl('textarea', {rows: 3, maxLength: 4000, placeholder: 'Dublajı üretilecek çevrilmiş konuşma metnini gir…', required: true});
+      const dubForm = studioForm('Global dublaj ses kaydı üret (WAV)', async () => {
+        await api('/api/dublaj', {work: work.id, language: langSel.value, voice_name: voiceSel.value, text: dubText.value.trim()});
+        dubText.value = '';
+        notify('Dublaj kaydı üretildi ve eser dosyalarına eklendi (model defterine yazıldı).');
+        if (refresh) await refresh();
+      });
+      dubForm.form.append(studioField('Hedef dil', langSel), studioField('Ses karakteri', voiceSel),
+        studioField('Dublaj metni', dubText), dubForm.action);
+      dubBody.append(dubForm.form);
+    }
     for (const d of dubRes.dubs || []) {
       const row = element('div', '', 'studio-actions-row');
-      row.append(element('small', d.language.toUpperCase() + ' · ' + d.voice_name + ' · ' + d.state + (d.duration_ms ? ' · ' + (d.duration_ms / 1000).toFixed(1) + ' sn' : '')));
+      row.append(element('small', d.language.toUpperCase() + ' · ' + d.voice_name + ' · ' + d.state + (d.duration_ms ? ' · ' + (d.duration_ms / 1000).toFixed(1) + ' sn' : '') + (d.model ? ' · ' + d.model : '')));
       if (d.asset_id) row.append(studioButton('WAV indir', () => downloadWorkAsset(d.asset_id, 'dublaj-' + d.language + '.wav')));
       dubBody.append(row);
     }

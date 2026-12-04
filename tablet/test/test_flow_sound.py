@@ -102,7 +102,7 @@ class FlowSoundFlowTests(unittest.TestCase):
                                 binary=clip_bytes(320, 180, 4))
         self.tts_calls, self.sfx_calls = [], []
 
-    def tts(self, text, style=''):
+    def tts(self, text, style='', work=''):
         self.tts_calls.append((text, style))
         return tiny_wav()
 

@@ -138,7 +138,7 @@ def apply_fixes(database, root, req, issues, *, tts, sfx, data_dir=None, only_sf
         seconds = (issue['end_ms'] - issue['start_ms']) / 1000.0
         try:
             if issue['kind'] == 'voice':
-                wav = tts(issue['tts_text'], issue.get('style', ''))
+                wav = tts(issue['tts_text'], issue.get('style', ''), work=req['work'])
                 label = 'İnsan sesi (Gemini TTS): ' + (issue['what'] or issue['tts_text'])[:80]
             else:
                 wav, _ = sfx(issue['sfx'], seconds, allow)

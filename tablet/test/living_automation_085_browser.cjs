@@ -251,7 +251,13 @@ finally:
     await pad.getByRole('button', {name: 'Eser ayarını elle kaydet', exact: true}).click();
 
     await pad.getByText('K11 · Global Dil Stratejisi ve Sesli Dublaj Stüdyosu', {exact: true}).click();
-    await pad.getByText(/Önerilen strateji:/).waitFor();
+    // S11: proje başına dublaj ayarı. Eser ayarı kaydı kartları yeniden çizebilir (kapalı gelir): açık tut ve içeriği bekle.
+    await pad.waitForFunction(() => {
+      const card = [...document.querySelectorAll('details')].find(d => d.querySelector('summary')?.textContent === 'K11 · Global Dil Stratejisi ve Sesli Dublaj Stüdyosu');
+      if (card && !card.open) card.open = true;
+      return card && /Dublaj (açık|kapalı) · /.test(card.textContent) && card.querySelector('button');
+    });
+    await pad.getByRole('button', {name: /^Dublajı (aç|kapat)$/}).waitFor();
 
     // Verify K5 FFmpeg-free calm tablet wording & hidden FFmpeg button + zero Cinecode brand text
     await pad.locator('details[data-episode] > summary').click();

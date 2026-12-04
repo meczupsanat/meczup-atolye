@@ -118,6 +118,9 @@ class EpisodePackageTests(unittest.TestCase):
         self.assertFalse(any(row['stale'] for row in rows if row['content']['language']=='tr'))
 
     def test_dubbing_is_explicit_separate_from_song_and_preserves_source(self):
+        # S11: fikstür eseri "Eşik" — dublaj varsayılan kapalı; sahip bu eserde açınca plan dublaj dili alır.
+        self.assertIn('dublaj kapalı',self.fx.rejected('/api/bolum-islem',{'work':self.work,'action':'plan','request_id':identity(),**{**self.plan_data,'version':1,'dubbing_languages':['en']}}))
+        self.fx.api('/api/dublaj',{'action':'setting','work':self.work,'enabled':True})
         self.act('plan',**{**self.plan_data,'version':1,'dubbing_languages':['en']})
         self.ready();self.assertFalse(self.state()['ready'])
         dub=self.fx.asset('en-spoken.wav',wav(1.8))
