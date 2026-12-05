@@ -320,6 +320,9 @@ function meczupWatch(version, panel, input) {
     if (!panel.isConnected) { clearInterval(meczupChatWatch); meczupChatWatch = null; return; }
     if (document.hidden || busy || panel.closest('[hidden]')) return;
     if (document.activeElement === input && input.value.trim()) return;
+    // M3b-T: sahibin önünde açık önizleme ya da süren gönderim varken yeniden çizme (önizleme bellekte;
+    // silinirse "Bu içeriği modele gönder" kaybolur). Gönderilince/vazgeçilince sohbet zaten yenilenir.
+    if (panel.querySelector('.chat-review:not([hidden])') || panel.querySelector('.chat-status')?.textContent) return;
     busy = true;
     try {
       const next = await api('/api/meczup-sohbet-surum');

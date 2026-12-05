@@ -1,6 +1,6 @@
 // Real daily UI -> frozen run -> worker files -> one pending delivery, no providers.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const {spawn}=require('node:child_process'),readline=require('node:readline');const {chromium}=require('playwright');
+const {spawn}=require('node:child_process'),readline=require('node:readline');const {chromium}=require('playwright');const {waitForPageState}=require('./browser_wait.cjs');
 (async()=>{
  const server=spawn('python3',['-u','-c',`
 import json,signal,sys,threading
@@ -14,6 +14,10 @@ def worker():
 thread=threading.Thread(target=worker,daemon=True);thread.start()
 def close(*args):raise SystemExit()
 signal.signal(signal.SIGTERM,close)
+def notice(*args):
+ import chain_voice
+ with atolye.database() as db:chain_voice.post(db,'m3b-t','Müzik Atölyesi bildirdi · deneme teslimi geldi.')
+signal.signal(signal.SIGUSR1,notice)
 try:
  fx.asset('ornek.txt',b'Fixture source. No original artwork.')
  fx.api('/api/proje-islem',{'work':fx.work,'action':'profile','request_id':'b'*32,'preferences':'Sakin ve anlaşılır vokal; kaynak master korunacak.','kind':'Video','series':'Sentetik bölüm'})
@@ -22,7 +26,7 @@ try:
   model_usage.save_budget(db,{'work':'','micros':1000000})
  model_gateway.request=lambda *args:{'output':[{'type':'message','content':[{'type':'output_text','text':'Ücretsiz taklit sağlayıcıyla Meczup sohbet yanıtı.'}]}],'usage':{'input_tokens':10,'output_tokens':10}}
  print(json.dumps({'url':fx.address,'token':atolye.TOKEN,'work':fx.work}),flush=True)
- signal.pause()
+ while True:signal.pause()
 finally:stop.set();thread.join(2);fx.doCleanups()
 `],{cwd:path.resolve(__dirname,'..'),stdio:['ignore','pipe','pipe']});
  let browser,stderr='';server.stderr.on('data',s=>stderr+=s);
@@ -63,6 +67,13 @@ finally:stop.set();thread.join(2);fx.doCleanups()
  assert.equal(await page.locator('#chat-dock-slot').getByLabel('Model',{exact:true}).isEnabled(),true);
  await page.locator('#chat-dock-slot').getByLabel('Meczup’a sohbet mesajı',{exact:true}).fill('Merhaba Meczup, sohbet edelim.');
  await page.getByRole('button',{name:'Gönder',exact:true}).click();
+ // M3b-T: önizleme açıkken sohbet başka yerden değişirse (telefon mesajı, bildirim) açık sohbet yeniden çizilip
+ // önizlemeyi silmemeli. Bildirim modele giden geçmişe girmez, onay geçerli kalır. Bildirimi burada kesin yazıp bir yoklama turu (4 sn) bekliyoruz; eskiden düğme DOM'dan düşüyordu.
+ await page.getByRole('button',{name:'Bu içeriği modele gönder',exact:true}).waitFor();
+ server.kill('SIGUSR1');
+ await waitForPageState(page,async()=>(await api('/api/meczup-sohbet')).turns.some(t=>t.answer.includes('deneme teslimi geldi')));
+ await page.waitForTimeout(4500);
+ assert.equal(await page.getByRole('button',{name:'Bu içeriği modele gönder',exact:true}).count(),1);
  await page.getByRole('button',{name:'Bu içeriği modele gönder',exact:true}).click();
  await page.getByText('Ücretsiz taklit sağlayıcıyla Meczup sohbet yanıtı.',{exact:true}).waitFor();
  assert.equal((await page.evaluate(w=>api('/api/ekip?work='+w),info.work)).jobs.length,1);
