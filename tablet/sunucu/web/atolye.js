@@ -179,7 +179,9 @@ function button(label, action) {
   return node;
 }
 
-async function decision(task, action, node, feedback = '', consent = false, after = null) {
+// M3-soru (2): ücretsiz katmanda (0 $) çağrı onayı sorulmaz; sunucu ücretli model ya da kitap metni görürse
+// `consent_required` döner ve onay kutusu yalnız o zaman açılır.
+async function decision(task, action, node, feedback = '', consent = false, after = null, onConsent = null) {
   node.disabled = true;
   try {
     await api('/api/karar', {id: task.id, action, feedback, consent});
@@ -187,14 +189,21 @@ async function decision(task, action, node, feedback = '', consent = false, afte
     await refresh();
     if (after) await after();
   } catch (error) {
+    if (error.data?.consent_required && onConsent) onConsent();
     notify(error.message, true);
   } finally {
     node.disabled = false;
   }
 }
 
-function revision(task, action, target, after = null) {
+function revision(task, action, target, after = null, needConsent = false) {
   if (target.querySelector('.revision')) return;
+  if (action === 'retry' && !needConsent) {
+    // Yeniden denemenin ara adımı yok: ücretsizse doğrudan sıraya girer.
+    const node = target.querySelector('button') || target;
+    decision(task, action, node, '', false, after, () => revision(task, action, target, after, true));
+    return;
+  }
   const box = element('div', '', 'revision');
   const textarea = element('textarea');
   if (action === 'revise') {
@@ -205,22 +214,24 @@ function revision(task, action, target, after = null) {
     box.append(textarea);
   }
   const check = element('input');
+  const consentLabel = element('label');
+  consentLabel.hidden = !needConsent;
   if (task.mode === 'gemini') {
     check.type = 'checkbox';
-    const label = element('label');
-    label.append(check, document.createTextNode(' Önceki talimatın ve varsa bu düzeltme metninin Gemini’ye gönderilmesine izin veriyorum.'));
-    box.append(label);
+    consentLabel.append(check, document.createTextNode(' Ücretli model: önceki talimatın ve varsa bu düzeltme metninin Gemini’ye gönderilmesine izin veriyorum.'));
+    box.append(consentLabel);
   }
   box.append(button('Yeni çalışmayı başlat', event => {
     if (action === 'revise' && !textarea.value.trim()) {
       notify('Düzeltme talimatı yaz.', true);
       return;
     }
-    if (task.mode === 'gemini' && !check.checked) {
-      notify('Gönderim iznini işaretle.', true);
+    if (task.mode === 'gemini' && !consentLabel.hidden && !check.checked) {
+      notify('Ücretli çağrı için gönderim iznini işaretle.', true);
       return;
     }
-    decision(task, action, event.currentTarget, textarea.value.trim(), check.checked, after);
+    decision(task, action, event.currentTarget, textarea.value.trim(), check.checked, after,
+      () => { consentLabel.hidden = false; check.focus(); });
   }));
   target.append(box);
   if (action === 'revise') textarea.focus();
@@ -475,6 +486,7 @@ byId('login').addEventListener('submit', async event => {
 
 byId('mode').addEventListener('change', () => {
   byId('consent').checked = false;
+  byId('consent-label').hidden = true;  // M3-soru (2): yalnız ücretli çağrıda sunucu isteyince açılır
   byId('consent-area').hidden = byId('mode').value !== 'gemini';
 });
 let deskReturnFocus = null;
@@ -647,7 +659,7 @@ roomReviewControl.type='checkbox';
 roomReviewControl.id='task-room-review';
 const roomReviewLabel=document.createElement('label');
 roomReviewLabel.append(roomReviewControl,document.createTextNode(
-  ' Her ajan teslimini ayrıca oda Gemini modeliyle değerlendir (ek API çağrısı ve maliyet).'));
+  ' Her ajan teslimini ayrıca oda Gemini modeliyle değerlendir (ek API çağrısı; ücretsiz katmanda 0 $).'));
 if(!isPhone)byId('consent-area').append(roomReviewLabel);
 let taskSkillsSequence = 0;
 const selectedTaskSkills = () => [...byId('task-skill-items').querySelectorAll('input[type="checkbox"]:checked')]
@@ -706,8 +718,8 @@ byId('task-form').addEventListener('submit', async event => {
   const form = event.currentTarget;
   const submit = form.querySelector('[type=submit]');
   const mode = byId('mode').value;
-  if (mode === 'gemini' && !byId('consent').checked) {
-    notify('Gemini’ye metin gönderimi için onay ver.', true);
+  if (mode === 'gemini' && !byId('consent-label').hidden && !byId('consent').checked) {
+    notify('Ücretli çağrı için Gemini’ye gönderim onayını işaretle.', true);
     return;
   }
   submit.disabled = true;
@@ -724,6 +736,12 @@ byId('task-form').addEventListener('submit', async event => {
     if (pendingTaskRequest?.fingerprint !== fingerprint) pendingTaskRequest = {fingerprint, id:newRequestId()};
     if ((payload.include_context || payload.room_review) && pendingTaskContext?.fingerprint !== fingerprint) {
       const review = await api('/api/gorev-onizle', {...payload, request_id:pendingTaskRequest.id});
+      if (!payload.include_context && review.free) {
+        // Yalnız ücretsiz oda denetimi (0 $): gösterilecek eser bağlamı yok, ara adım yok.
+        pendingTaskContext = {fingerprint, approval:review.approval};
+        setTimeout(() => form.requestSubmit());
+        return;
+      }
       const preview = byId('task-context-preview');
       preview.hidden = false;
       const confirm = button(payload.room_review ? 'Planı ve ek oda Gemini denetimini onayla' : 'Bu bağlamla görevi aç', () => {
@@ -748,6 +766,7 @@ byId('task-form').addEventListener('submit', async event => {
     form.reset();
     setTaskTarget('');
     byId('consent-area').hidden = true;
+    byId('consent-label').hidden = true;
     if (isPhone) setPhoneTab('status');
     else showComposer(false);
     notify(payload.route === 'meczup' ? 'Meczup görevi aldı.' :
@@ -755,6 +774,7 @@ byId('task-form').addEventListener('submit', async event => {
     await refresh();
   } catch (error) {
     if (error.status === 400 || error.status === 409) pendingTaskContext = null;
+    if (error.data?.consent_required) { byId('consent-label').hidden = false; byId('consent').focus(); }
     notify(error.message, true);
   } finally {
     submit.disabled = false;

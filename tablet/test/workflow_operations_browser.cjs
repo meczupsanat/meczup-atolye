@@ -141,7 +141,7 @@ const {chromium} = require('playwright');
       document.querySelector('main').innerHTML = `<form id="task-form">
         <input id="title" value="Deneme"><textarea id="brief">Yerel deneme</textarea>
         <select id="mode"><option value="gemini">Gemini</option></select>
-        <label><input id="consent" type="checkbox" checked>Onay</label>
+        <label id="consent-label"><input id="consent" type="checkbox" checked>Onay</label>
         <div id="consent-area"></div><select id="task-work"><option value="work">Eşik</option></select>
         <section id="task-skills" hidden><div id="task-skill-items"></div></section>
         <button type="submit">Talimatı gönder</button></form>`;

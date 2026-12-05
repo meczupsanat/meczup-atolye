@@ -2980,7 +2980,7 @@ async function autonomousGoalPanel(work, refresh) {
         if (step.status === 'assigned' && item.state === 'running' &&
             handoff && ['produce_draft','revise_draft','review_draft'].includes(handoff.next_action)) {
           const models = Object.entries(work.reviewModels || {});
-          const modelPanel = companyDetails('Gemini ile tek taslak üret · ayrı onay gerekir');
+          const modelPanel = companyDetails('Gemini ile tek taslak üret');
           if (!models.length) {
             modelPanel.append(element('p', 'Kullanılabilir tarifeli Gemini modeli bulunamadı.'));
           } else {
@@ -2990,20 +2990,23 @@ async function autonomousGoalPanel(work, refresh) {
             const required = studioControl('textarea', {rows:2,maxLength:2000,
               placeholder:'Zorunlu ifadeler (her satıra bir)'});
             const previewArea = element('section');
-            const run = studioForm('Gemini metnini ve maliyet kapsamını önizle', async () => {
+            // M3-soru (2): ücretsiz katmanda (0 $) önizleme ara adımı yok; ücretli modelde ayrı onay kalır.
+            const run = studioForm('Taslağı üret', async () => {
               const phrases = required.value.split('\n').map(line => line.trim()).filter(Boolean);
               const payload = {work:work.id,id:item.id,position:step.position,model:model.value,
                 request_id:newRequestId(),min_chars:Number(minChars.value),required_phrases:phrases};
               const preview = await api('/api/otonom-hedef', {...payload,action:'preview_model_draft'});
+              const execute = async () => {
+                const response = await api('/api/otonom-hedef', {...payload,
+                  action:'run_model_draft',approval:preview.approval,confirm:!preview.free});
+                notify(response.kind === 'draft_reviewed' ? 'Taslak ve metin kontrolü kaydedildi.' :
+                  'Mevcut adımın durumu kontrol edildi.');
+                await refresh();
+              };
+              if (preview.free) return execute();
               previewArea.replaceChildren(element('p',preview.model+' · '+preview.cost),
                 element('p',preview.scope),element('pre',preview.prompt,'studio-preview'),
-                studioButton('Bu metinle tek Gemini çağrısını onayla', async () => {
-                  const response = await api('/api/otonom-hedef', {...payload,
-                    action:'run_model_draft',approval:preview.approval,confirm:true});
-                  notify(response.kind === 'draft_reviewed' ? 'Taslak ve metin kontrolü kaydedildi.' :
-                    'Mevcut adımın durumu kontrol edildi.');
-                  await refresh();
-                }));
+                studioButton('Ücretli çağrıyı onayla', execute));
             });
             for (const control of [model,minChars,required])
               control.addEventListener('input', () => previewArea.replaceChildren());
@@ -3757,16 +3760,15 @@ function modelPreviewRunner(title, versions, models, payload, endpoint, refresh)
   };
   method?.addEventListener('change', clear);
   model.addEventListener('change', clear);
-  const preview = studioForm('Gönderilecek içeriği önizle', async () => {
+  // M3-soru (2): ücretsiz katmanda (0 $) tek dokunuş: önizleme gösterilmeden çalışır.
+  // Ücretli modelde içerik gösterilir ve ayrı onay istenir.
+  const preview = studioForm('Çalıştır', async () => {
     clear();
     const expectedRevision = revision;
     const selection = payload(model.value, method?.value);
     const result = await api(endpoint + '-onizle', selection);
     if (revision !== expectedRevision) return;
-    const prompt = element('pre', result.prompt);
-    prompt.style.whiteSpace = 'pre-wrap';
-    prompt.style.overflowWrap = 'anywhere';
-    const run = studioButton('Onayla ve Gemini’ye gönder', async () => {
+    const execute = async () => {
       if (method) method.disabled = true;
       model.disabled = preview.action.disabled = true;
       try {
@@ -3777,8 +3779,13 @@ function modelPreviewRunner(title, versions, models, payload, endpoint, refresh)
         model.disabled = preview.action.disabled = false;
         clear();
       }
-    });
-    review.append(element('p', result.model), prompt, run);
+    };
+    if (result.free) return execute();
+    const prompt = element('pre', result.prompt);
+    prompt.style.whiteSpace = 'pre-wrap';
+    prompt.style.overflowWrap = 'anywhere';
+    const run = studioButton('Ücretli çağrıyı onayla ve Gemini’ye gönder', execute);
+    review.append(element('p', result.model + ' · ücretli'), prompt, run);
     review.hidden = false;
   });
   if (method) preview.form.append(studioField('Yöntem sürümü', method));
@@ -3943,19 +3950,29 @@ async function showProduction(project, seed = {}, selectedId = '') {
   if (gemini) {
     const model = element('select');
     fillGeminiPicker(model, data.models, data.priced_models, seed.model);
+    // M3-soru (2): ücretsiz katmanda (0 $) onay kutusu yok; sunucu ücretli model görürse kutu o zaman açılır.
     const consent = studioControl('input', {type:'checkbox'});
+    const consentField = studioField('Seçilen model ücretli (maliyeti bu ekranda bilinmiyor): briefi araç önerisi için Gemini’ye göndermeyi onaylıyorum.', consent);
+    consentField.hidden = true;
+    model.addEventListener('change', () => { consentField.hidden = true; consent.checked = false; });
     let pendingSuggestion;
     const suggest = studioButton('Ajandan araç önerisi al', async () => {
-      if (!consent.checked || !brief.value.trim()) throw new Error('Briefi yazıp Gemini’ye gönderim iznini işaretle.');
+      if (!brief.value.trim()) throw new Error('Önce üretim briefini yaz.');
+      if (!consentField.hidden && !consent.checked) throw new Error('Ücretli çağrı için gönderim iznini işaretle.');
       if (!model.value) throw new Error('Kullanılabilir bir Gemini modeli seç.');
       const draft = {title:title.value, brief:brief.value, room:room.value, agent:agent.value, kind:kind.value, model:model.value};
-      const fingerprint = JSON.stringify(draft);
+      const fingerprint = JSON.stringify(draft) + consent.checked;
       if (pendingSuggestion?.fingerprint !== fingerprint) pendingSuggestion = {fingerprint, id:newRequestId()};
-      const result = await api('/api/uretim-oneri', {work:work.id, ...draft, consent:true, request_id:pendingSuggestion.id});
+      let result;
+      try {
+        result = await api('/api/uretim-oneri', {work:work.id, ...draft, consent:consent.checked, request_id:pendingSuggestion.id});
+      } catch (error) {
+        if (error.data?.consent_required) { consentField.hidden = false; consent.focus(); }
+        throw error;
+      }
       if (panel.isConnected && byId('desk-dialog').open) await showProduction(project, {...draft, options:result.options, preparedBy:result.prepared_by});
     });
-    draft.append(studioField('Gemini modeli', model), element('p', 'Araç önerisi çağrısının API maliyeti bu ekranda bilinmiyor.'),
-      studioField('Yukarıdaki briefi araç önerisi için Gemini’ye gönder; maliyet durumunu onaylıyorum.', consent), suggest);
+    draft.append(studioField('Gemini modeli', model), consentField, suggest);
   }
   panel.append(draft);
   const {jobs} = data.quotes.some(quote => quote.state === 'Elle üretim onaylandı' || quote.result?.state !== 'Tamamlandı')

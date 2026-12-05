@@ -1256,6 +1256,33 @@ def free_agent_model():
     return model_usage.HYDROGEN
 
 
+class PaidConsentRequired(ValueError):
+    """M3-soru (2): çağrı ücretsiz katmanda değil (ücretli model ya da kitap metni); sahibin onayı gerekir.
+    Arayüz `consent_required` görünce onay kutusunu yalnız o zaman açar."""
+
+    def __init__(self, message):
+        super().__init__(message)
+        self.payload = {'consent_required': True}
+
+
+def free_tier_call(model, work=''):
+    """M3-soru (2): bu tek çağrı ücretsiz katmanda mı gider (0 $)? Ücretsiz anahtar + Gemini 4 Hydrogen ve eser
+    kitap metni taşımıyor (taşıyorsa metin yalnız ücretli kanaldan gider). Ücretli çağrıda onay kalır."""
+    hyd = free_agent_model()
+    if not hyd or model != hyd:
+        return False
+    try:
+        return gemini_key_for(model, work) == API_KEY
+    except RuntimeError:
+        return False
+
+
+def free_tier_calls(models, work=''):
+    """Bir işin bütün model adımları ücretsiz katmanda mı? Boş liste ücretsiz sayılmaz (karar verilemez)."""
+    models = [m for m in models if m]
+    return bool(models) and all(free_tier_call(m, work) for m in models)
+
+
 def hydrogen_fallback_model():
     """Hydrogen'in ücretsiz kotası bitince: ücretli Flash Hydrogen'den ucuzsa Flash."""
     return resolve_live_gemini_tier('standard')
@@ -2614,7 +2641,9 @@ class Handler(BaseHTTPRequestHandler):
             purpose = 'teslim-denetimi' if editorial else 'ajan-degerlendirme'
             signature = studio.preview_signature(TOKEN, (purpose, request_id, identity, version, prompt), model)
             if preview:
-                return {'request_id': request_id, 'prompt': prompt, 'model': model, 'approval': signature}
+                # M3-soru (2): ücretsiz katmanda arayüz önizlemeyi göstermeden çalıştırır (tek dokunuş).
+                return {'request_id': request_id, 'prompt': prompt, 'model': model, 'approval': signature,
+                        'free': free_tier_call(model, work)}
             if not hmac.compare_digest(studio.field(data, 'approval', 64), signature):
                 raise ValueError('İçerik değişti. Tekrar önizle ve onayla.')
             run = (delivery_review.reserve_suggestion(db, request_id, identity, version, model, prompt)
@@ -3361,8 +3390,9 @@ class Handler(BaseHTTPRequestHandler):
                 if path=='/api/gorsel-referans':return scene_registry.reference(db,data,asset_root())
                 return scene_registry.recipe(db,data,asset_root())
         if path == '/api/otonom-hedef' and data.get('action') == 'run_model_draft':
-            if data.get('confirm') is not True:
-                raise ValueError('Ücretli model çağrısı için açık onay gerekli.')
+            if data.get('confirm') is not True and not (
+                    API_KEY and free_tier_call(gemini_model(data), studio.field(data, 'work', 32, False))):
+                raise PaidConsentRequired('Ücretli model çağrısı için açık onay gerekli.')
             approval = studio.field(data, 'approval', 64)
             def run_approved():
                 if not API_KEY:
@@ -3928,10 +3958,12 @@ class Handler(BaseHTTPRequestHandler):
         if path == '/api/muzik-uret':
             return music_generation.generate(database, asset_root(), data, API_KEY, TOKEN)
         if path == '/api/uretim-oneri':
-            if data.get('consent') is not True:
-                raise ValueError('Üretim briefini Gemini’ye göndermeyi onayla.')
+            model = gemini_model(data, 'hafif')
+            free = free_tier_call(model, studio.field(data, 'work', 32, False))  # M3-soru (2)
+            if not free and data.get('consent') is not True:
+                raise PaidConsentRequired('Seçilen model ücretli; üretim briefini Gemini’ye göndermeyi onayla.')
             return paid_requests.run(database, data, 'Üretim önerisi',
-                lambda: production.suggest(database, ask_gemini, gemini_model(data, 'hafif'), data))
+                lambda: production.suggest(database, ask_gemini, model, data, free=free))
         if path == '/api/oda-dosyalari':
             with database() as db:
                 db.execute('BEGIN IMMEDIATE')
@@ -4042,12 +4074,15 @@ class Handler(BaseHTTPRequestHandler):
                 request_id = studio.field(data, 'request_id', 32, False) or studio.identifier()
                 preview_data = {**data, 'request_id': request_id}
                 bundle = agent_specialization.task_bundle(db, preview_data, roles, work, asset_root())
+                models = task_context_models(preview_data, roles)
+                free = data['mode'] == 'gemini' and free_tier_calls(models.values(), work)
                 return {'request_id': request_id, 'contexts': bundle, 'roles': roles,
                         'routing': [{'room':room_for_role(role), 'agent':role} for role in roles],
                         'room_review_steps': len(roles) if data.get('room_review') is True else 0,
-                        'models': task_context_models(preview_data,roles),
+                        'models': models, 'free': free,
                         'approval': task_context_signature(preview_data, roles, bundle),
-                        'cost': 'Maliyet bilinmiyor; mevcut API bütçesi uygulanır.' if data['mode'] == 'gemini' else 'Yerel demo; kredi kullanılmaz.'}
+                        'cost': ('Yerel demo; kredi kullanılmaz.' if data['mode'] != 'gemini' else
+                                 'Ücretsiz katman (0 $).' if free else 'Maliyet bilinmiyor; mevcut API bütçesi uygulanır.')}
             if path == '/api/masa-notlari':
                 return company_ops.change_desk_note(db, data)
             if path == '/api/oda-yanit-kaydet':
@@ -4093,7 +4128,10 @@ class Handler(BaseHTTPRequestHandler):
                 if action == 'preview_model_draft':
                     if not API_KEY:
                         raise ValueError('Gemini bağlantısı kurulmamış.')
-                    return integrated_production.model_preview(db, data, gemini_model(data), TOKEN)
+                    model = gemini_model(data)
+                    shown = integrated_production.model_preview(db, data, model, TOKEN)
+                    free = free_tier_call(model, shown['work'])  # M3-soru (2): ücretsizde tek dokunuş
+                    return {**shown, 'free': free, **({'cost': 'Ücretsiz katman (0 $).'} if free else {})}
                 if action == 'save_local_draft':
                     purpose = 'Otonom yerel taslak'
                     saved = paid_requests.begin(db, data, purpose)
@@ -4687,8 +4725,6 @@ class Handler(BaseHTTPRequestHandler):
                     mode = data.get('mode')
                     if mode not in ('demo', 'gemini'):
                         raise ValueError('Görev çalışma biçimini seç.')
-                    if mode == 'gemini' and data.get('consent') is not True:
-                        raise ValueError('Bu görevin metnini Gemini’ye göndermek için onay gerekli.')
                     if mode == 'gemini' or data.get('request_id'):
                         saved = paid_requests.begin(db, data, 'Ajan görevi')
                         if saved is not None:
@@ -4726,8 +4762,14 @@ class Handler(BaseHTTPRequestHandler):
                     roles = task_roles(title, brief, assigned_role=assigned_role,
                                        allowed_rooms=task_rooms(db,work))
                     room_review=task_room_review_requested(data)
+                    # M3-soru (2): ücretsiz katmanda (0 $) çağrı onayı yok; ücretli modelde ya da kitap metninde kalır.
+                    free = mode == 'gemini' and free_tier_calls(task_context_models(data, roles).values(), work)
+                    if mode == 'gemini' and not free and data.get('consent') is not True:
+                        raise PaidConsentRequired('Bu görev ücretli model kullanıyor (ya da eser metni ücretli kanaldan '
+                                                  'gidiyor); Gemini’ye göndermek için onay gerekli.')
                     bundle = agent_specialization.task_bundle(db, data, roles, work, asset_root())
-                    if data.get('include_context') is True or room_review or data.get('context_approval'):
+                    if (data.get('include_context') is True or (room_review and not free)
+                            or data.get('context_approval')):
                         approval = studio.field(data, 'context_approval', 64)
                         if not hmac.compare_digest(approval, task_context_signature(data, roles, bundle)):
                             raise ValueError('Ajan bağlamı değişti. Yeniden önizle ve onayla.')
@@ -4753,8 +4795,9 @@ class Handler(BaseHTTPRequestHandler):
                         if (task['mode'] == 'gemini' and (self.phone_only or getattr(self,'phone_session',False))
                                 and agent_specialization.snapshots(db, 'task', task_id)):
                             raise ValueError('Bu görevin kayıtlı ajan bağlamını ana cihazda inceleyerek yeniden başlat.')
-                        if task['mode'] == 'gemini' and data.get('consent') is not True:
-                            raise ValueError('Yeni çalışma için Gemini gönderim onayı gerekli.')
+                        if task['mode'] == 'gemini' and data.get('consent') is not True and not free_tier_calls(
+                                json.loads(task['models'] or '{}').values(), task['work']):
+                            raise PaidConsentRequired('Yeni çalışma ücretli model kullanıyor; Gemini gönderim onayı gerekli.')
                         feedback = clean(data, 'feedback', 1200) if action == 'revise' else task['feedback']
                         state = 'Düzeltmeye gönderildi' if action == 'revise' else 'Yeniden başlatıldı'
                         db.execute('UPDATE tasks SET state=? WHERE id=?', (state, task_id))

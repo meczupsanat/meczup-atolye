@@ -101,8 +101,8 @@ def option(data, kind):
                 checked=checked, quota=quota, unit=unit, total=unit * count if unit is not None else None)
 
 
-def suggest(database, ask, model, data):
-    if data.get('consent') is not True:
+def suggest(database, ask, model, data, free=False):
+    if not free and data.get('consent') is not True:
         raise ValueError('Üretim briefini Gemini’ye göndermeyi onayla.')
     with database() as db:
         work, room, agent = studio.scope(db, data)

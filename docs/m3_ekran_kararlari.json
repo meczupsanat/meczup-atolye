@@ -179,10 +179,15 @@
   },
   {
    "dosya": "*",
-   "etiket": "Gemini’ye gönder|Gemini'ye gönder|Gemini çağrısını onayla|Gemini denetimini onayla|Bu hedefi Gemini",
-   "karar": "sonraki",
-   "madde": "M3-soru",
-   "gerekce": "Tek model çağrısı için açık onay. Ücretsiz katmanda (0 $) bu onay İ1'e aykırı; ücretli çağrıda ve kişisel eser metninde kalmalı. Sahibe soruldu."
+   "etiket": "^Ücretli çağrıyı onayla|Gemini denetimini onayla / Bu bağlamla görevi aç",
+   "karar": "karar",
+   "gerekce": "M3-soru (2): Yalnız ücretli çağrıda (ücretli model, ücretli oda denetimi) ya da eser bağlamı ve kitap metni giderken görünür: harcama ve eser metni sahibin yargısı. Ücretsiz katmanda (0 $) görünmez; arayüz önizlemesiz çalıştırır, sunucu onay istemez (free_tier_call)."
+  },
+  {
+   "dosya": "calisma.js",
+   "etiket": "^Gemini’ye gönder$",
+   "karar": "istek",
+   "gerekce": "M3-soru (2): Oda sohbetinde yalnız sahibin kendisinin açtığı \"Göndermeden önce bağlamı ayrı önizle\" ayarıyla görünür (varsayılan kapalı; mesaj doğrudan gider). Sahibin istediği önizleme."
   },
   {
    "dosya": "*",
