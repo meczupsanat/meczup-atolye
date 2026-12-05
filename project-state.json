@@ -9,38 +9,29 @@
     "version_code": 89,
     "application_id": "sanat.meczup.atolye",
     "status": "unsigned_candidate",
-    "acceptance_level": "automated_python_browser_migration_ci_apk_verified_son_hal_8_in_progress",
+    "acceptance_level": "automated_python_browser_migration_ci_verified_son_hal_8_D13_D1_remaining",
     "base_source_commit": "2d0c86d246ea0dd96fd65df5d291a71807966dcc",
     "source_application_commit": null,
     "branch": "docs/son-hal-plani-20261203",
     "release_record": "docs/surumler/0.86-test.1.md",
-    "open_acceptance": "docs/gelistirmeler/GEL-025-yasayan-otomasyon-085.md",
+    "open_acceptance": "docs/SON_HAL.md",
     "signed_package": {
       "sha256": null,
       "stored_in_repository": false
     },
     "tests": {
-      "python": "PASS 655/655 across 82 modules on 0.85-test.1 (external providers mocked; incl. Tasarı Active Radar -> Meczup noise filter & multi-room routing -> immediate room deep dive, 1/3/5h per-room periods + multi-room instant scan, Meczup/Room/Agent natural-language chat control, single-click skill activation, cross-work carryover of approved skills & research_insight lessons to brand-new works, on-demand live task web grounding, Radar İz Defteri, 0-token routing 99% period reset, JSON reviewer, K4 budget/full-text privacy, Kurgu 9:16 Reels MP4/SVG, 4-step pipeline trace, independent research pitches, opportunity capture, AI post revision, YouTube multi-account/.webm, zero external inspiration names)",
-      "browser": "PASS 23/23 real Chromium/Chrome Playwright scenarios on 0.85-test.1 (including living_automation_085_browser.cjs: live top status bar oda/ajan/iş/onay, zero extra dock/settings buttons, live catalog tier hints, Tasarı Active Radar + 10-room 1/3/5h period selectors + multi-room instant scan + Radar İz Defteri + free research model status, Bugün & Phone approvals, Diyanet 2026-2027 calendar, clean model selector, zero external inspiration names)",
-      "android_release": "PASS javac 17 (Android 35 SDK + AndroidX + Chaquopy); official unsigned APK built via GitHub Actions android-unsigned.yml",
-      "physical_and_creative": "awaiting_single_batch_matepad_and_phone_acceptance_on_085_test_1",
-      "source_validation": "PASS scripts/check_project_memory.py + scripts/check_personal_coverage.py + node --check + py_compile",
-      "legacy_064_migration": "PASS actual 0.64 source (0ceb0d018fae18cf555b9bcf6f79beab583ce8c6) -> 0.85-test.1",
-      "rerun_2026_12_03": "654/655 Python geçti; 1 test yalnız tzdata eksik ortamda düşüyor. 0.83-test.4 -> 0.85 şema yükseltmesi: 210/210 tablo ve tüm sütunlar eşleşti.",
-      "migration_083": "PASS tablet/test/migrate_083.py: 0.83-test.4 (310dfd6) -> current, rows/schema/files preserved",
-      "son_hal_2026_12_03": "S13, S3+S4, S5+S6, S23+S24 (otomatik), S1+S2+S18 tamam (docs/SON_HAL.md 7. bölüm). Son ölçüm: 694/695 Python (1 test yalnız tzdata eksik ortamda), 26/26 tarayıcı, 0.83-test.4 -> güncel geçiş PASS (223 tablo).",
-      "son_hal_2026_12_04_suno": "S26 Suno MCP ile müzik (docs/SON_HAL.md 6v: Suno-a..f; denemeler indirilmez, seçilen sürüm indirilir; dikkat isteyen anlar silsileyle Meczup sohbetine de düşer) tamam; canlı Suno bağlantısı kabulde. Son ölçüm: 876/877 Python (1 test yalnız tzdata eksik ortamda), 34/34 tarayıcı, 0.83-test.4 -> güncel geçiş PASS (249 tablo).",
-      "son_hal_2026_12_04_s16": "S16 kabul sihirbazı (docs/SON_HAL.md 6ab) tamam. Son ölçüm: 919/920 Python (1 test yalnız tzdata eksik ortamda), 39/39 tarayıcı, 0.83-test.4 -> güncel geçiş PASS (257 tablo); CrashLog.java plain javac ile derlendi (Android APK CI'da).",
-      "son_hal_2026_12_04_s22": "S22 GitHub düzeni (docs/SON_HAL.md 6ac): 33 PR kapatıldı, 39 dal archive/ altına kopyalandı ve commit eşitliği doğrulandı; açık PR'lar #49 (→ main), #17, #25, #26.",
-      "review_2026_12_05": "Kurulum öncesi bağımsız inceleme (31ccb27): Python 919/920 yerelde (1 tzdata ortam testi), CI 920/920; tarayıcı 39/39 (kurgu_media tam koşuda bir kez düştü, tek başına 2/2); 0.83-test.4 ve 0.83-test.1 (bee4ebb) -> güncel geçiş PASS (257 tablo); sır taraması 995 commit temiz. CI'da tarayıcı/0.83 geçişi bu dalda koşmuyor, imzasız APK en son 2 Aralık efba0d6. Kararlar ve düzeltmeler docs/SON_HAL.md 8. bölüm (S28–S31, D1–D16); bitmeden APK ve kurulum yok.",
-      "son_hal_8_2026_12_05": "SON_HAL 8e: D2, D3, D4+S31, D6, D7+D8, S28, S29, D5, D10, D14, D15 tamam, S30 tablosu çıkarıldı (her biri ayrı commit). Son ölçüm (3a0d989): Python 968/969 yerelde (1 test yalnız tzdata eksik ortamda); D10 commit'inde CI imzasız APK derlendi, tarayıcı adımında bilinen living_automation_085 düştü (D12). Sıradaki: D11 → D12 → D9+D16 → D13 (sahibe liste) → D1."
+      "python": "PASS 987/988 yerelde (tek düşen test_episode_feedback timezone_fallback yalnız tzdata olmayan ortamda; CI tam koşuyor) — 4529e1c",
+      "browser": "PASS 39/39 gerçek Chrome + Playwright tam koşu (iki kez art arda, D12 sonrası) — c3a749c; living_automation_085 S30 paneliyle 044a591",
+      "migration": "PASS 0.64 ve 0.83 (test.4 310dfd6, test.1 bee4ebb) → güncel; 268 tablo; D11 ilk açılış işleri (D4, S31, S6, S24, S23, 6e, S27)",
+      "android": "İmzasız APK her push’ta CI’da (android-unsigned.yml); kurulacak APK D1’de son commit’ten",
+      "source_checks": "check_project_memory (D9 eskime denetimi dahil), check_personal_coverage, node --check"
     },
     "user_device_acceptance": {
       "installed_and_opened": false,
       "full_functional_acceptance": false
     },
     "prior_draft_pr": 47,
-    "last_verified_source_commit": "191a065",
+    "last_verified_source_commit": "4529e1c",
     "installed_on_device": {
       "version": "0.83 (test numarası cihazda doğrulanacak)",
       "reported_by": "kullanıcı",
@@ -103,7 +94,7 @@
     "gel019_release_candidate": "docs/surumler/0.80-test.1.md",
     "latest_comprehensive_audit": "docs/incelemeler/2026-11-21-kapsamli-proje-incelemesi.md",
     "audit_development": "docs/gelistirmeler/GEL-021-kapsamli-inceleme-ve-meczup-akisi.md",
-    "active_development": "docs/gelistirmeler/GEL-025-yasayan-otomasyon-085.md",
+    "active_development": "docs/SON_HAL.md",
     "personal_coverage": "docs/gelistirmeler/GEL-022-kapsam-esleme.md",
     "publication_lifecycle_gaps": "docs/gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md",
     "global_multilingual_publication": "docs/gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md",
@@ -112,7 +103,7 @@
     "gel025_living_automation": "docs/gelistirmeler/GEL-025-yasayan-otomasyon-085.md",
     "final_scope": "docs/SON_HAL.md"
   },
-  "next_action": "docs/SON_HAL.md 8d/8e: sıradaki D10 (S19 ses yedek yolu: WebView kaydı + Gemini ücretsiz katmanla yazıya çevirme; RECORD_AUDIO izni), sonra D14 → D15 → S30 (servis tablosu sahibe bir kez) → D11 → D12 → D9+D16 → D13 (açık PR listesi sahibe bir kez) → D1 (son commit'ten imzasız APK) → Termux'ta termux_guncelle.sh ile imza → kurulum → S29 sihirbazıyla kabul + S17. Ara APK kurulmaz (K16).",
+  "next_action": "docs/SON_HAL.md 8d/8e: D11, D12, S30 bağlantıları (1–7), D9 + D16 tamam. Sıradaki: D13 (açık PR'lar #17, #25, #26 — liste sahibe bir kez gösterildi, karara göre al/arşivle) → D1 (son commit'ten imzasız APK, aapt) → Termux'ta termux_guncelle.sh ile imza → kurulum → S29 sihirbazıyla kabul (s30-baglantilar dahil) + S17. Ara APK kurulmaz (K16).",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,

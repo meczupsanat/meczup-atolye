@@ -1,5 +1,11 @@
 # Güncel iş yönü ve sıradaki tek adım
 
+## 5 Aralık 2026 · 0.86-test.1 son hal (kod 89) — güncel
+
+[SON_HAL](SON_HAL.md) 8e ve [0.86-test.1 kaydı](surumler/0.86-test.1.md). Dal `docs/son-hal-plani-20261203` (PR #49).
+- **Sıradaki tek adım:** D13 (açık PR'lar #17, #25, #26 kararı) → D1 imzasız APK (son commit) → imza (Termux, D5) → kurulum → S29 kabul + S17 (Eşik Bölüm 2 gerçek iş).
+- **Kurulumdan sonra (sahibin kararı):** S30-9 GitHub dal/PR izni ve onaylanan geliştirme önerilerinin periyodik güncellemesi; Telif Takip Ajanı (`K3`) ayrı GEL adayı.
+
 ## 2 Aralık 2026 · GEL-025 / 0.85-test.1 Yaşayan Otomasyon (kod 88)
 
 [GEL-025](gelistirmeler/GEL-025-yasayan-otomasyon-085.md), [ADR-024](KARAR_GUNLUGU.md) ve [0.85-test.1 kaydı](surumler/0.85-test.1.md) güncel kaynak/test ayrımını tutar. Aşama 1 (`K1–K17`), Aşama 2 planındaki tüm 6 faz, kapatılan 7 otomasyon boşluğu, **Tasarı Aktif Radarı → Meczup Çoklu Oda Dağıtımı → Anlık Derin Tarama**, **1/3/5 saatlik oda periyotları + konuşarak yönetim (Meczup/Oda/Ajan)**, **tek tık beceri aktivasyonu + yeni eserlere taşınan uzmanlık**, **görev anı canlı web araması** ve **Radar İz Defteri** **`0.85-test.1` (`versionCode 88`)** adayında tamamlandı: bir kez bağla kalıcı kalsın (`remember=True`, 1-tık OAuth2 PKCE, otomatik yenileme + Meta 60 günlük uzatma, Android oto-başlangıç + `BootReceiver`, telefon HTTP kalıcılığı), üst başlıkta `Atölye` karşısında canlı durum şeridi (`oda · ajan · iş · onay`), K1 hibrit oda/Meczup yönetimi, K4 3-katmanlı otonomi/bütçe/doğrudan Gemini Pro sohbet + tek yayın-takvim onayı + eser başı şiir izni & K13 Mühürlü Kitap Kalkanı, K5 FFmpeg’siz sade MatePad, K6 0-token yerel model yönlendirme + yerel Ollama (`local_openai`), K9 Tasarı Aktif Radarı + 10 odada `1/3/5 saat` açık web araştırması + ücretsiz model önceliği + 4 adımlı `Uzman Oda → Meczup → Tasarı & Kurgu → Sosyal Medya` tek onay hattı + 2026–2027 Diyanet dinî/resmî/kültürel/toplumsal takvim + canlı yorum otomasyonu + YouTube çoklu hesap/`.webm`, K10 çoklu sosyal hesap/oda eşlemesi, K11 global dil/Gemini TTS WAV dublaj, K12 `1..8` konuşmacılı (solo Meczup dahil) kurgu ve K14 ev dışından Tailscale/HTTPS telefon yönetimi. Sistem belirli eser adlarına kilitlenmeden mevcut ve gelecek tüm eserlerle çalışır. **Ticari kod yok (`K15`); kullanıcıya açık dış esin adı sıfır.**

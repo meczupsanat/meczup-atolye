@@ -42,3 +42,18 @@ Kural (K17): her bağlantı bir kez kurulur, kalıcıdır, gizli kasada durur; g
 
 ## D. Sahibin kararı (5 Aralık 2026, 10:11)
 "Önerdiklerin ile devam edelim": **1–6 eklenecek** (Gmail taslak + onaylı gönderim, Drive/Docs okuma, Google Takvim, Facebook Sayfası, Threads, TCMB EVDS); **7–8 gerekçeli elle** (dağıtım paketi Atölye'de hazırlanır, yükleme sahipte; Flow elle); **9 kurulumdan sonraya**. Uygulama sırası SON_HAL 8d'de: D11 → D12 → **S30 bağlantıları** → D9 + D16 → D13 → D1. Her bağlantı K17 (bir kez kur, kalıcı, gizli kasada), gönderim/yayın S2 (onaylı); 1–3 mevcut Google bağlantısına ek kapsam (yeniden onay bir kez), 4–5 mevcut Meta bağlantısına ek izin, 6 için EVDS ücretsiz hesap + API anahtarı (BIST 100 serisi bağlanınca `finance_desk`'e eklenir). 7 için dağıtım paketi (WAV, kapak, künye, söz) Müzisyen odasının çıktısı olarak eklenir.
+
+## E. Uygulama (5 Aralık 2026, PR #49 · SON_HAL 8e S30-1…7)
+| # | Durum | Nerede |
+| --- | --- | --- |
+| 1 Gmail | **Kodlandı** — taslak Gmail'de, gönderim yalnız sahibin "Gönder"iyle (K4 kaydı) | `dis_servisler.py` · Bağlantılar → Dış servisler |
+| 2 Drive/Docs | **Kodlandı** — ara + esere al; metni olmayan eserde ilk metin sürümü | aynı panel |
+| 3 Takvim | **Kodlandı** — daha dar izin: `calendar.app.created` + `calendar.events.readonly`; "Meczup" takvimi + günlük özet satırı | yayın işçisi, saatte bir |
+| 4 Facebook Sayfası | **Kodlandı** — Instagram'a onaylanan paylaşım aynı kararla Sayfa'ya | `pages_manage_posts` |
+| 5 Threads | **Kodlandı** — ayrı OAuth; X'e onaylanan metin aynı kararla; 500 karakter üstü gitmez | `social_accounts` + `dis_servisler` |
+| 6 TCMB EVDS | **Kodlandı** — BIST 100; anahtar `key` başlığında, kaydetmeden önce bir kez denenir | `finance_desk` |
+| 7 Dağıtım | **Gerekçeli elle** — Atölye paketi hazırlar (ses, kapak, künye, söz), yükleme sahipte | Müzisyen odası çıktısı |
+| 8 Flow | **Elle kalır** (API yok) | S26 |
+| 9 GitHub dal/PR | **Kurulumdan sonra** | sahibin kararı |
+
+Kabulde: S29 adımı `s30-baglantilar` (izinleri bir kez genişlet, Threads'i bağla, EVDS "Kaydet ve dene"; bir hafta sonra Google bağlantısı hâlâ çalışıyor mu — C).

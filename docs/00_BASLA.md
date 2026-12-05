@@ -1,8 +1,12 @@
 # Meczup Atölye — her araç için tek başlangıç noktası
 
-## 1 Aralık 2026 · GEL-025 / 0.85-test.1 Yaşayan Otomasyon geliştirmesi
+## 5 Aralık 2026 · 0.86-test.1 son hal kurulum adayı (güncel)
 
-Aktif dal `feature/GEL-025-yasayan-otomasyon-085`, [GEL-025](gelistirmeler/GEL-025-yasayan-otomasyon-085.md), [ADR-024](KARAR_GUNLUGU.md) ve [0.85-test.1 sürüm kaydı](surumler/0.85-test.1.md) güncel kaynaktır. Kullanıcının onayladığı `K1–K17` kararlarının tamamı kodlandı: bir kez bağla kalıcı kalsın (`remember=True`, 1-tık OAuth2 PKCE, otomatik yenileme + Meta 60 günlük uzatma, Android otomatik başlangıç + `BootReceiver`, telefon HTTP kalıcılığı), K1 hibrit oda/Meczup denetimi, K4 3-katmanlı otonomi/bütçe/doğrudan Gemini Pro sohbet + tek yayın-takvim onayı + K13 Mühürlü Kitap Kalkanı, K5 FFmpeg’siz sade MatePad, K6 yerel Ollama, K9 yaşayan Meczup + 10 özel gün + 3+ uzman önerisi + canlı yorumlar, K10 çoklu sosyal hesap/oda eşlemesi, K11 global dil/Gemini TTS WAV dublaj, K12 `1..8` konuşmacılı (solo dahil) kurgu ve K14 ev dışından telefon yönetimi. Ticari Atölye kapsam dışı (`K15`); yalnız etki günlüğüne işlenir. İmzalı APK kurulumu, gerçek MatePad + telefon ve canlı hesap kabulü tek toplu oturuma bırakılır (`K16`).
+Aktif dal `docs/son-hal-plani-20261203`, PR #49 → `main`. Güncel sürüm **0.86-test.1** (kod 89, imzalanmadı) — [sürüm kaydı](surumler/0.86-test.1.md). Tek kaynak [SON_HAL](SON_HAL.md): kararlar 3 ve 8b, uygulama durumu ve devir notu **8e**; dış servisler [S30](S30_DIS_SERVISLER.md); kararların özeti [ADR-025](KARAR_GUNLUGU.md). S1–S31 ve D2–D16 kodlandı; sıradaki: D13 (açık PR'lar) → D1 (son commit'ten imzasız APK) → Termux'ta imza → kurulum → uygulama içi kabul sihirbazı (S29) + S17 gerçek iş. Aşağıdaki GEL-025 ve daha eski bölümler tarihseldir.
+
+## 1 Aralık 2026 · GEL-025 / 0.85-test.1 Yaşayan Otomasyon geliştirmesi (tarihsel)
+
+O dönemin dalı `feature/GEL-025-yasayan-otomasyon-085`, [GEL-025](gelistirmeler/GEL-025-yasayan-otomasyon-085.md), [ADR-024](KARAR_GUNLUGU.md) ve [0.85-test.1 sürüm kaydı](surumler/0.85-test.1.md) güncel kaynaktır. Kullanıcının onayladığı `K1–K17` kararlarının tamamı kodlandı: bir kez bağla kalıcı kalsın (`remember=True`, 1-tık OAuth2 PKCE, otomatik yenileme + Meta 60 günlük uzatma, Android otomatik başlangıç + `BootReceiver`, telefon HTTP kalıcılığı), K1 hibrit oda/Meczup denetimi, K4 3-katmanlı otonomi/bütçe/doğrudan Gemini Pro sohbet + tek yayın-takvim onayı + K13 Mühürlü Kitap Kalkanı, K5 FFmpeg’siz sade MatePad, K6 yerel Ollama, K9 yaşayan Meczup + 10 özel gün + 3+ uzman önerisi + canlı yorumlar, K10 çoklu sosyal hesap/oda eşlemesi, K11 global dil/Gemini TTS WAV dublaj, K12 `1..8` konuşmacılı (solo dahil) kurgu ve K14 ev dışından telefon yönetimi. Ticari Atölye kapsam dışı (`K15`); yalnız etki günlüğüne işlenir. İmzalı APK kurulumu, gerçek MatePad + telefon ve canlı hesap kabulü tek toplu oturuma bırakılır (`K16`).
 
 ## 25 Kasım 2026 · GEL-024 / 0.84-test.1 Yaşayan Atölye geliştirmesi
 
@@ -10,7 +14,7 @@ Aktif dal `feature/GEL-025-yasayan-otomasyon-085`, [GEL-025](gelistirmeler/GEL-0
 
 ## 23 Kasım 2026 · GEL-023 / 0.83 geliştirmesi
 
-Aktif dal `feature/GEL-023-global-atolye-083`, taslak PR #46. Önce [güncel kısa devam kaydını](gelistirmeler/GEL-023-DURUM.md), sonra [0.83 kanıtını](surumler/0.83-test.1.md) oku. Sohbet/sade masa, çok dilli üretim-paket-yayın-ölçüm ve uzun çeviri/seçili düzeltme kodlandı. Bölüm olayları mevcut kampanya ve oda işlerine kaynak girdisi olarak bağlandı. Son doğrulanan kod `571e2e4`: **578 Python / 20 Chromium başarılı**. Sıradaki iş bu girdileri önizlenmiş kapsam/maliyetle özgün tanıtım üretimine, tek toplu incelemeye ve mevcut yayın kararına bağlamaktır. Diğer kişisel açıklar kısa kayıtta; Ticari Atölye kapsam dışı. Yeni APK/Android/imza veya gerçek hesap/cihaz/yaratıcı kabul yok. Önceki imzalı 0.82 kaydı korunur.
+O dönemin dalı `feature/GEL-023-global-atolye-083`, taslak PR #46. Önce [güncel kısa devam kaydını](gelistirmeler/GEL-023-DURUM.md), sonra [0.83 kanıtını](surumler/0.83-test.1.md) oku. Sohbet/sade masa, çok dilli üretim-paket-yayın-ölçüm ve uzun çeviri/seçili düzeltme kodlandı. Bölüm olayları mevcut kampanya ve oda işlerine kaynak girdisi olarak bağlandı. Son doğrulanan kod `571e2e4`: **578 Python / 20 Chromium başarılı**. Sıradaki iş bu girdileri önizlenmiş kapsam/maliyetle özgün tanıtım üretimine, tek toplu incelemeye ve mevcut yayın kararına bağlamaktır. Diğer kişisel açıklar kısa kayıtta; Ticari Atölye kapsam dışı. Yeni APK/Android/imza veya gerçek hesap/cihaz/yaratıcı kabul yok. Önceki imzalı 0.82 kaydı korunur.
 
 ## 22 Kasım 2026 · Açık kişisel yayın döngüsü
 
