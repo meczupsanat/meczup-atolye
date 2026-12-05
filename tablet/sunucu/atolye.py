@@ -1112,18 +1112,41 @@ class GeminiHTTPError(RuntimeError):
         self.code = code
 
 
+class GeminiTimeout(RuntimeError):
+    """Gemini süresi içinde cevap vermedi (sağlayıcı isteği işlemiş olabilir)."""
+
+
+def gemini_timeout(model, action):
+    """Modele göre bekleme süresi (sn): düşünen Pro/Danışman uzun, sayım kısa, gerisi orta."""
+    if action == 'countTokens':
+        return 20
+    role = model_catalog.role_of(model)
+    return 150 if role in ('pro', 'pro_backup', 'advisor') else 90
+
+
 def gemini_request(model, action, payload, key):
     req = urllib.request.Request(
         f'{GEMINI_MODELS_URL}/{model}:{action}',
         data=json.dumps(payload).encode(), headers={'Content-Type': 'application/json', 'x-goog-api-key': key})
+    limit = gemini_timeout(model, action)
     try:
-        with urllib.request.urlopen(req, timeout=45) as response:
+        with urllib.request.urlopen(req, timeout=limit) as response:
             return json.load(response)
     except urllib.error.HTTPError as exc:
-        hint = 'Kota veya hız sınırı.' if exc.code == 429 else 'Anahtar, proje ve model erişimini denetle.'
+        hint = {429: 'Ücretsiz kota ya da hız sınırı doldu; biraz sonra yeniden dene.',
+                404: 'Bu model bu anahtarla kullanılamıyor.',
+                403: 'Anahtarın bu modele izni yok.',
+                400: 'Gemini isteği kabul etmedi (anahtar ya da istek biçimi).'}.get(
+                    exc.code, 'Anahtar, proje ve model erişimini denetle.')
         raise GeminiHTTPError(exc.code, f'Gemini HTTP {exc.code}. {hint}') from None
+    except (TimeoutError, socket.timeout):
+        raise GeminiTimeout(f'Gemini {limit} saniye içinde cevap vermedi (zaman aşımı).') from None
+    except urllib.error.URLError as exc:
+        if isinstance(getattr(exc, 'reason', None), (TimeoutError, socket.timeout)):
+            raise GeminiTimeout(f'Gemini {limit} saniye içinde cevap vermedi (zaman aşımı).') from None
+        raise RuntimeError('Gemini\'ye ulaşılamadı (ağ bağlantısı yok ya da kesildi).') from None
     except (OSError, ValueError):
-        raise RuntimeError('Gemini bağlantısı tamamlanamadı.') from None
+        raise RuntimeError('Gemini bağlantısı tamamlanamadı (ağ ya da okunamayan cevap).') from None
 
 
 def _paid_only_model(model):
@@ -1574,6 +1597,7 @@ def _ask_gemini_routed(model, prompt, work='', subject='', purpose='Gemini', *, 
 
 
 GEMINI_OUTPUT = threading.local()
+MECZUP_CHAT_OUTPUT = 8192
 
 
 @contextmanager
@@ -1599,7 +1623,9 @@ def _ask_gemini_once(model, prompt, work='', subject='', purpose='Gemini', *, re
         cap = model_usage.budget(db, work)
     if required_cap is not None and cap != required_cap:
         raise ValueError('Onaylanan model bütçesi değişti. Yeniden önizle.')
-    if cap != 0 and model_usage.is_priced(model):
+    if free_tier:
+        maximum = 0  # ücretsiz katman: ücret doğmaz, sayım için ayrı bir gidiş-dönüş yapılmaz
+    elif cap != 0 and model_usage.is_priced(model):
         try:
             counted = gemini_request(model, 'countTokens', {'contents': contents}, key)
             if isinstance(counted, dict):
@@ -1642,7 +1668,12 @@ def _ask_gemini_once(model, prompt, work='', subject='', purpose='Gemini', *, re
         answer = ''.join(part.get('text', '') for part in parts if not part.get('thought')).strip()
         if answer:
             return answer
-        raise RuntimeError('Gemini kullanılabilir bir metin döndürmedi.')
+        finish = str((candidates[0] if candidates else {}).get('finishReason') or '')
+        if finish == 'MAX_TOKENS':
+            raise RuntimeError('Gemini cevabı yazmadan sınıra takıldı (düşünmeye ayrılan pay doldu).')
+        if finish in ('SAFETY', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'RECITATION'):
+            raise RuntimeError('Gemini bu mesaja güvenlik süzgeci nedeniyle cevap vermedi.')
+        raise RuntimeError('Gemini boş cevap döndürdü.')
 
 
 def demo_note(role):
@@ -3717,7 +3748,8 @@ class Handler(BaseHTTPRequestHandler):
                         and intent['reason'].startswith('Ayar:'):
                     answer = meczup_intent.ask_first_reply()
                 elif mode=='gemini':
-                    answer=ask_gemini(model,claim['context']['prompt'],subject=claim['request_id'],purpose='Meczup serbest sohbet')
+                    with gemini_output_limit(MECZUP_CHAT_OUTPUT):  # düşünme + cevap; 1600'de Hydrogen cevapsız kalabiliyordu
+                        answer=ask_gemini(model,claim['context']['prompt'],subject=claim['request_id'],purpose='Meczup serbest sohbet')
                 elif mode=='gateway':
                     answer=model_gateway.call(database,gateway['id'],claim['context']['prompt'],
                         subject=claim['request_id'],expected_version=gateway['version'])
@@ -3742,12 +3774,20 @@ class Handler(BaseHTTPRequestHandler):
                     if intent and intent['kind'] != 'chat':
                         done['launch'] = meczup_intent.for_turns(db, [done['id']]).get(done['id'])
                     return done
-            except Exception:
+            except Exception as exc:
                 # A network timeout or server failure is NOT proof that the
                 # provider did not charge. Never transparently repeat it.
+                # Reddedilen (HTTP) ya da boş dönen istek kesin başarısızdır: nedeniyle kaydedilir,
+                # "yarım kalan" listesine düşmez; zaman aşımı ve ağ kopması belirsiz kalır.
+                definite = isinstance(exc, (GeminiHTTPError, ValueError)) or (
+                    isinstance(exc, RuntimeError) and not isinstance(exc, GeminiTimeout)
+                    and str(exc).startswith(('Gemini cevabı', 'Gemini bu mesaja', 'Gemini boş')))
+                # Yalnız Atölye'nin kendi Gemini hata cümleleri kaydedilir; başka istisna metni saklanmaz.
+                known = isinstance(exc, (GeminiHTTPError, GeminiTimeout)) or str(exc).startswith('Gemini')
                 with database() as db:
                     db.execute('BEGIN IMMEDIATE')
-                    meczup_dialogue.mark_uncertain(db,claim['request_id'])
+                    meczup_dialogue.mark_uncertain(db,claim['request_id'],reason=str(exc)[:300] if known else '',
+                                                   failed=definite and known)
                 raise
         if path in ('/api/sohbet-onizle', '/api/sohbet'):
             if path == '/api/sohbet' and data.get('mode') == 'gemini':

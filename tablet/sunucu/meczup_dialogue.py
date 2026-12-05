@@ -270,6 +270,8 @@ def claim(db,data,secret,model,root=None,env=None):
                 raise ValueError('Sohbet isteği tamamlandı işaretli ama yanıt kaydı eksik; yeniden ücretlendirilmedi.')
             return {'existing':{'id':saved['id'],'reply':saved['reply'],
                                 'created_task':False,'replayed':True}}
+        if old['state']=='failed':
+            raise ValueError('Bu istek tamamlanamadı ('+(old['error'] or 'model reddetti')[:200]+'); mesajı yeniden gönder.')
         raise ValueError('Bu sohbet isteği '+('hâlen işleniyor' if old['state']=='pending' else
             'sonucu belirsiz')+'; aynı kimlikle yeni model çağrısı yapılmadı. Durumunu kontrol et.')
     ctx=context(db,data,root,{**(env or {}),'model':model})
@@ -320,11 +322,19 @@ def status(db, request_id):
         'İstek sonucu belirsiz; yeniden ücretlendirme otomatik yapılmaz.'}
 
 
-def mark_uncertain(db,request_id):
+def mark_uncertain(db,request_id,reason='',failed=False):
+    """İstek tamamlanamadı. ``failed``: sağlayıcı reddetti ya da boş döndü (kesin; listeye düşmez).
+    Değilse (zaman aşımı, ağ) sonucu belirsizdir; aynı istek kendiliğinden yeniden gönderilmez."""
+    why=str(reason or '').strip()
+    if failed:
+        db.execute("""UPDATE meczup_conversation_requests SET state='failed',error=?
+            WHERE request_id=? AND state='pending'""",(why or 'Model isteği reddetti.',request_id))
+        return
     db.execute("""UPDATE meczup_conversation_requests
-        SET state='uncertain',
-            error='Model yanıtı güvenle kaydedilemedi. Dış hizmet çağrılmış olabilir; aynı istek otomatik yeniden başlatılmadı.'
-        WHERE request_id=? AND state='pending'""",(request_id,))
+        SET state='uncertain',error=?
+        WHERE request_id=? AND state='pending'""",
+        ((why+' · ' if why else 'Model yanıtı güvenle kaydedilemedi; dış hizmet çağrılmış olabilir. ')
+         +'Aynı istek otomatik yeniden gönderilmedi.',request_id))
 
 
 def complete(db,claim,answer):

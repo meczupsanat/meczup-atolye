@@ -77,10 +77,11 @@ class HydrogenTest(unittest.TestCase):
             self.assertEqual(atolye.choose_zero_token_stage_model('publishing', 'x', 'metin')['model'], HYD)
 
     def test_free_key_call_is_recorded_at_zero(self):
-        with patch.object(atolye, 'gemini_request', side_effect=[{'totalTokens': 1000}, answer()]) as req:
+        # Ücretsiz katmanda ayrı token sayımı yok (tek gidiş-dönüş; ücret 0).
+        with patch.object(atolye, 'gemini_request', side_effect=[answer()]) as req:
             self.assertEqual(atolye.ask_gemini(HYD, 'İstem', self.work), 'Taslak')
-        self.assertEqual([c.args[0] for c in req.call_args_list], [HYD, HYD])
-        self.assertEqual([c.args[3] for c in req.call_args_list], ['free-key', 'free-key'])
+        self.assertEqual([(c.args[0], c.args[1]) for c in req.call_args_list], [(HYD, 'generateContent')])
+        self.assertEqual([c.args[3] for c in req.call_args_list], ['free-key'])
         row = self.rows()[-1]
         self.assertEqual((row['model'], row['state'], row['micros']), (HYD, 'Tamamlandı', 0))
         self.assertIn('Ücretsiz', row['note'])
@@ -88,9 +89,9 @@ class HydrogenTest(unittest.TestCase):
     def test_quota_exhausted_falls_back_to_cheaper_flash(self):
         quota = atolye.GeminiHTTPError(429, 'Gemini HTTP 429. Kota veya hız sınırı.')
         with patch.object(atolye, 'gemini_request',
-                          side_effect=[{'totalTokens': 1000}, quota, {'totalTokens': 1000}, answer('Flash')]) as req:
+                          side_effect=[quota, {'totalTokens': 1000}, answer('Flash')]) as req:
             self.assertEqual(atolye.ask_gemini(HYD, 'İstem', self.work), 'Flash')
-        self.assertEqual([c.args[0] for c in req.call_args_list], [HYD, HYD, self.flash, self.flash])
+        self.assertEqual([c.args[0] for c in req.call_args_list], [HYD, self.flash, self.flash])
         first, second = self.rows()
         # Reddedilen istek ücretsiz ve "belirsiz" kalmaz; Flash gerçek tarifesiyle yazılır.
         self.assertEqual((first['model'], first['state'], first['micros']), (HYD, 'Tamamlandı', 0))
@@ -100,14 +101,13 @@ class HydrogenTest(unittest.TestCase):
 
     def test_missing_model_falls_back_other_errors_raise(self):
         with patch.object(atolye, 'gemini_request',
-                          side_effect=[{'totalTokens': 1}, atolye.GeminiHTTPError(404, 'yok'),
-                                       {'totalTokens': 1}, answer('Flash')]):
+                          side_effect=[atolye.GeminiHTTPError(404, 'yok'), {'totalTokens': 1}, answer('Flash')]):
             self.assertEqual(atolye.ask_gemini(HYD, 'İstem', self.work), 'Flash')
         with patch.object(atolye, 'gemini_request',
-                          side_effect=[{'totalTokens': 1}, atolye.GeminiHTTPError(403, 'anahtar')]) as req:
+                          side_effect=[atolye.GeminiHTTPError(403, 'anahtar')]) as req:
             with self.assertRaises(RuntimeError):
                 atolye.ask_gemini(HYD, 'İstem', self.work)
-        self.assertEqual(len(req.call_args_list), 2)
+        self.assertEqual(len(req.call_args_list), 1)
 
     def test_never_goes_to_paid_key(self):
         # Ücretsiz anahtar yok, yalnız ücretli: Hydrogen'in ücretlisi yerine Flash.
@@ -128,7 +128,7 @@ class HydrogenTest(unittest.TestCase):
         with atolye.database() as db:
             db.execute('INSERT OR REPLACE INTO orchestra_free_limits VALUES (?,?,?,?,?,?)',
                        ('gemini_free', 'Gemini ücretsiz', 'daily', 2, 1, studio.stamp()))
-        with patch.object(atolye, 'gemini_request', side_effect=[{'totalTokens': 1}]):
+        with patch.object(atolye, 'gemini_request', side_effect=[]):
             with self.assertRaisesRegex(RuntimeError, '%99'):
                 atolye.ask_gemini(HYD, 'İstem', self.work)
 
