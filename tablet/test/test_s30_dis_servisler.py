@@ -149,3 +149,78 @@ class GmailTests(Base):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class DriveTests(unittest.TestCase):
+    """Gerçek sunucu kurulumu (fikstür) + sahte Google HTTP."""
+
+    def setUp(self):
+        import json as _json
+        from unittest.mock import patch
+        import atolye
+        import test_workflow_operations as fixtures
+        self.atolye = atolye
+        self.fx = fixtures.WorkflowOperationsTest('test_concurrent_retries_claim_only_one_execution')
+        self.fx.setUp()
+        self.addCleanup(self.fx.doCleanups)
+        with atolye.database() as db:
+            db.execute('UPDATE works SET rooms=? WHERE id=?', (_json.dumps(list(studio.ROOMS)), self.fx.work))
+            social_accounts.save_account(db, atolye.DB.parent, provider='youtube', account_id='UC1', label='Meczup',
+                                         access_token='tok', refresh_token='r', client_id='cid', expires_in=3600,
+                                         scopes='https://www.googleapis.com/auth/drive.readonly')
+        self.calls = []
+        self.docx = b'PK\x03\x04 docx yerine sahte bayt'
+
+        def call(method, url, token='', body=None, *, raw=False, **kw):
+            self.calls.append((method, url))
+            if '?q=' in url:
+                return {'files': [
+                    {'id': 'doc_000000001', 'name': 'Öbür kitap — Bölüm 1', 'mimeType': ds.DOC_MIME},
+                    {'id': 'bad id', 'name': 'x', 'mimeType': 'text/plain'},
+                    {'id': 'img_00000001', 'name': 'kapak.png', 'mimeType': 'image/png'}]}
+            if 'fields=' in url and '/files/doc_000000001' in url:
+                return {'id': 'doc_000000001', 'name': 'Öbür kitap — Bölüm 1', 'mimeType': ds.DOC_MIME}
+            if 'fields=' in url and '/files/txt_00000001' in url:
+                return {'id': 'txt_00000001', 'name': 'notlar.txt', 'mimeType': 'text/plain', 'size': '40'}
+            if 'fields=' in url and '/files/big_00000001' in url:
+                return {'id': 'big_00000001', 'name': 'büyük.pdf', 'mimeType': 'application/pdf', 'size': str(17 * 2**20)}
+            if '/export?' in url:
+                return self.docx
+            if url.endswith('?alt=media'):
+                return 'Birinci not.\nİkinci not — ğüşıöç.'.encode()
+            return {}
+        patcher = patch.object(ds, 'http', call)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_search_filters_and_escapes(self):
+        files = self.atolye.dis_servisler_action({'action': 'drive_search', 'text': "Öbür'kitap"})['files']
+        self.assertEqual([f['id'] for f in files], ['doc_000000001'])
+        self.assertEqual(files[0]['type'], '.docx')
+        url = self.calls[0][1]
+        self.assertIn("name+contains+%27%C3%96b%C3%BCr%5C%27kitap%27", url)
+        self.assertIn('trashed%3Dfalse', url)
+
+    def test_import_text_becomes_first_version_then_only_file(self):
+        first = self.atolye.dis_servisler_action({'action': 'drive_import', 'work': self.fx.work, 'file': 'txt_00000001'})
+        self.assertTrue(first['auto_import'])
+        self.assertTrue(first.get('imported'), first)
+        with self.atolye.database() as db:
+            body = db.execute('SELECT body FROM document_versions WHERE work=?', (self.fx.work,)).fetchone()[0]
+            self.assertIn('İkinci not', body)
+        second = self.atolye.dis_servisler_action({'action': 'drive_import', 'work': self.fx.work, 'file': 'txt_00000001'})
+        self.assertFalse(second['auto_import'])  # metin varken yalnız dosya olarak eklenir, sürüm ezilmez
+        with self.atolye.database() as db:
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM document_versions WHERE work=?', (self.fx.work,)).fetchone()[0], 1)
+            names = [r[0] for r in db.execute('SELECT name FROM assets WHERE work=?', (self.fx.work,))]
+        self.assertEqual(names.count('notlar.txt'), 2)
+
+    def test_google_doc_is_exported_as_docx_and_limits(self):
+        self.atolye.dis_servisler_action({'action': 'drive_import', 'work': self.fx.work, 'file': 'txt_00000001'})
+        saved = self.atolye.dis_servisler_action({'action': 'drive_import', 'work': self.fx.work, 'file': 'doc_000000001'})
+        self.assertEqual((saved['name'], saved['auto_import']), ('Öbür kitap — Bölüm 1.docx', False))
+        self.assertTrue(any('/export?mimeType=application%2Fvnd.openxmlformats' in u for _, u in self.calls))
+        with self.assertRaisesRegex(ValueError, '16 MB'):
+            self.atolye.dis_servisler_action({'action': 'drive_import', 'work': self.fx.work, 'file': 'big_00000001'})
+        with self.assertRaisesRegex(ValueError, 'kimliği'):
+            self.atolye.dis_servisler_action({'action': 'drive_import', 'work': self.fx.work, 'file': '../x'})

@@ -1350,6 +1350,25 @@ def dis_servisler_action(data):
                                         confirmed=data.get('confirmed') is True)
     if action == 'gmail_discard':
         return dis_servisler.gmail_discard(database, DB.parent, studio.field(data, 'id', 32))
+    if action == 'drive_search':
+        return {'files': dis_servisler.drive_search(database, DB.parent, studio.field(data, 'text', 120, False))}
+    if action == 'drive_import':
+        saved = dis_servisler.drive_import(database, DB.parent, asset_root(), studio.field(data, 'work', 32),
+                                           studio.field(data, 'file', 128))
+        if saved['auto_import']:
+            # Eserin henüz metni yoksa ilk metin sürümü olarak kendiliğinden içe aktarılır (taranmış PDF: D14b).
+            request = {'work': saved['work'], 'asset': saved['asset'], 'request_id': studio.identifier(),
+                       'version': 0, 'title': saved['title'], 'author': 'Drive içe aktarma'}
+            try:
+                scanned_pdf_text(request)
+                with database() as db:
+                    db.execute('BEGIN IMMEDIATE')
+                    project_center.import_document(db, request, asset_root())
+                saved['imported'] = True
+            except (ValueError, OSError) as exc:
+                saved['imported'] = False
+                saved['note'] = 'Dosya esere eklendi; metne çevrilemedi: ' + str(exc)[:200]
+        return saved
     raise ValueError('Geçerli bir dış servis işlemi seç.')
 
 

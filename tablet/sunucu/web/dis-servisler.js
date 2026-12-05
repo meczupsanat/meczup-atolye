@@ -27,6 +27,7 @@ function renderS30Section() {
     }
     host.append(google);
     host.append(renderS30Gmail(data, load));
+    host.append(renderS30Drive(data));
   };
   load().catch(err => host.replaceChildren(element('p', err.message, 'studio-error')));
   return wrap;
@@ -69,5 +70,32 @@ function renderS30Gmail(data, reload) {
   f.form.append(studioField('Alıcı', to), studioField('Konu', subject), studioField('Metin', body), f.action);
   form.append(f.form);
   box.append(form);
+  return box;
+}
+
+function renderS30Drive(data) {
+  const box = element('div', '', 'studio-record s30-drive');
+  box.append(element('strong', "Drive/Docs'tan içe al (Yazı Atölyesi)"),
+    element('p', 'Docs, DOCX, PDF ve metin dosyaları esere eklenir; eserin henüz metni yoksa ilk metin sürümü olur.', 'sub'));
+  const text = studioControl('input', {maxLength: 120, placeholder: 'Dosya adında ara (boş: son değişenler)'});
+  const work = studioSelect((data.works || []).map(w => [w.id, w.title]));
+  const list = element('div', '', 'studio-list');
+  const f = studioForm("Drive'da ara", async () => {
+    const res = await api('/api/dis-servisler', {action: 'drive_search', text: text.value.trim()});
+    list.replaceChildren();
+    if (!res.files.length) list.append(element('p', 'Uygun dosya bulunamadı.', 'sub'));
+    for (const file of res.files) {
+      const row = element('div', '', 'studio-actions-row');
+      row.dataset.driveFile = file.id;
+      row.append(element('span', file.name + ' · ' + file.type), studioButton('Esere al', async () => {
+        if (!work.value) throw new Error('Önce bir eser seç.');
+        const saved = await api('/api/dis-servisler', {action: 'drive_import', work: work.value, file: file.id});
+        notify(saved.imported ? saved.name + ' esere alındı ve ilk metin sürümü oldu.' : (saved.note || saved.name + ' esere eklendi.'));
+      }));
+      list.append(row);
+    }
+  });
+  f.form.append(studioField('Eser', work), studioField('Ara', text), f.action);
+  box.append(f.form, list);
   return box;
 }

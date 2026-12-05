@@ -6,7 +6,7 @@ Ayrıntılı tablo: ``docs/S30_DIS_SERVISLER.md``. Kurallar:
 - 1–3 mevcut Google bağlantısına ek kapsamdır; eski bağlantıda iz yoksa "Google izinlerini genişlet" bir kez.
 - Ağ çağrıları veritabanı işleminin dışında yapılır; burada yalnız saf yardımcılar ve kayıt işleri vardır.
 
-Bölümler: ortak (izin denetimi, durum) · 1 Gmail taslak + onaylı gönderim.
+Bölümler: ortak (izin denetimi, durum) · 1 Gmail taslak + onaylı gönderim · 2 Drive/Docs okuma ve içe alma.
 """
 import base64
 import json
@@ -25,7 +25,15 @@ GOOGLE = 'youtube'  # Google bağlantısı YouTube sağlayıcısının kaydında
 SCOPE = 'https://www.googleapis.com/auth/'
 NEEDS = {
     'gmail': (SCOPE + 'gmail.compose', 'Gmail taslak ve onaylı gönderim'),
+    'drive': (SCOPE + 'drive.readonly', "Drive/Docs'tan okuma ve içe alma"),
 }
+DRIVE = 'https://www.googleapis.com/drive/v3/files'
+DOC_MIME = 'application/vnd.google-apps.document'
+DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+# İçe alınabilenler: Google Docs (DOCX olarak dışa aktarılır, şiir biçimi korunur), DOCX, PDF, düz metin/Markdown.
+DRIVE_TYPES = {DOC_MIME: '.docx', DOCX_MIME: '.docx', 'application/pdf': '.pdf', 'text/plain': '.txt',
+               'text/markdown': '.md'}
+DRIVE_LIMIT = 16 * 1024 * 1024
 GMAIL = 'https://gmail.googleapis.com/gmail/v1/users/me/'
 
 
@@ -120,8 +128,9 @@ def status(db):
     drafts = [dict(r) for r in db.execute(
         "SELECT id,to_addr,subject,body,state,note,created,updated FROM gmail_drafts "
         "WHERE state IN ('taslak','hata') ORDER BY created DESC LIMIT 20")]
+    works = [{'id': r[0], 'title': r[1]} for r in db.execute('SELECT id,title FROM works ORDER BY created DESC LIMIT 80')]
     return {'google': google[0] if google else '', 'google_extend': bool(google) and any(
-        r['state'] == 'izin' for r in rows), 'services': rows, 'gmail_drafts': drafts}
+        r['state'] == 'izin' for r in rows), 'services': rows, 'gmail_drafts': drafts, 'works': works}
 
 
 # ------------------------------------------------------------------ 1 · Gmail taslak + onaylı gönderim
@@ -161,8 +170,9 @@ def gmail_prepare(db, data):
     return identity
 
 
-def gmail_push(database, folder, identity, *, call=http):
+def gmail_push(database, folder, identity, *, call=None):
     """Gmail'de taslak oluşturur. Gönderim yok; sahip karttan "Gönder" der."""
+    call = call or http
     with database() as db:
         row = db.execute('SELECT * FROM gmail_drafts WHERE id=?', (identity,)).fetchone()
         if not row or row['state'] != 'yaziliyor':
@@ -187,8 +197,9 @@ def gmail_push(database, folder, identity, *, call=http):
     return {'id': identity, 'state': state, 'note': note}
 
 
-def gmail_send(database, folder, identity, *, confirmed=False, call=http):
+def gmail_send(database, folder, identity, *, confirmed=False, call=None):
     """S2: gönderim her zaman sahibin açık onayıyla. Gmail'deki taslak olduğu gibi gönderilir."""
+    call = call or http
     if confirmed is not True:
         raise ValueError('E-posta göndermek için açık onay gerekli.')
     with database() as db:
@@ -204,7 +215,8 @@ def gmail_send(database, folder, identity, *, confirmed=False, call=http):
     return {'id': identity, 'state': 'gonderildi'}
 
 
-def gmail_discard(database, folder, identity, *, call=http):
+def gmail_discard(database, folder, identity, *, call=None):
+    call = call or http
     with database() as db:
         row = db.execute('SELECT * FROM gmail_drafts WHERE id=?', (identity,)).fetchone()
         if not row or row['state'] not in ('taslak', 'hata', 'yaziliyor'):
@@ -224,3 +236,54 @@ def _audit(db, kind, work, detail):
     if db.execute("SELECT 1 FROM sqlite_master WHERE name='autonomy_audit_log'").fetchone():
         db.execute('INSERT INTO autonomy_audit_log VALUES(?,?,?,?,?,?,?)',
                    (studio.identifier(), kind, 3, 'owner_approved', work or '', detail[:400], studio.stamp()))
+
+
+# ------------------------------------------------------------------ 2 · Drive/Docs okuma ve içe alma
+
+def drive_search(database, folder, text='', *, call=None):
+    """Ada göre arar (çöp kutusu hariç), yalnız içe alınabilen türler. Boş arama: son değişenler."""
+    call = call or http
+    text = str(text or '').strip()[:120]
+    mimes = ' or '.join(f"mimeType='{m}'" for m in DRIVE_TYPES)
+    q = f'trashed=false and ({mimes})'
+    if text:
+        q += " and name contains '" + text.replace('\\', '').replace("'", "\\'") + "'"
+    with database() as db:
+        token = google_token(db, folder, 'drive')
+    params = urlencode({'q': q, 'pageSize': 25, 'orderBy': 'modifiedTime desc',
+                        'fields': 'files(id,name,mimeType,modifiedTime,size)'})
+    files = call('GET', DRIVE + '?' + params, token).get('files', [])
+    return [{'id': f['id'], 'name': f.get('name', '')[:200], 'type': DRIVE_TYPES.get(f.get('mimeType'), ''),
+             'modified': f.get('modifiedTime', ''), 'bytes': int(f.get('size') or 0)}
+            for f in files if f.get('mimeType') in DRIVE_TYPES and re.fullmatch(r'[A-Za-z0-9_-]{8,128}', f.get('id', ''))]
+
+
+def drive_import(database, folder, root, work, file_id, *, call=None):
+    """Dosyayı indirir ve esere ekler (Yazı Atölyesi taslakları). Döner: kayıt + içe aktarmaya uygunluk."""
+    call = call or http
+    import project_center
+    if not re.fullmatch(r'[A-Za-z0-9_-]{8,128}', str(file_id or '')):
+        raise ValueError('Drive dosya kimliği geçersiz.')
+    with database() as db:
+        studio.work_row(db, work)
+        token = google_token(db, folder, 'drive')
+    meta = call('GET', f'{DRIVE}/{file_id}?' + urlencode({'fields': 'id,name,mimeType,size'}), token)
+    mime = meta.get('mimeType')
+    if mime not in DRIVE_TYPES:
+        raise ValueError('Bu dosya türü içe alınamıyor (Docs, DOCX, PDF, metin).')
+    if int(meta.get('size') or 0) > DRIVE_LIMIT:
+        raise ValueError('Dosya 16 MB sınırını aşıyor.')
+    if mime == DOC_MIME:
+        content = call('GET', f'{DRIVE}/{file_id}/export?' + urlencode({'mimeType': DOCX_MIME}), token,
+                       raw=True, limit=DRIVE_LIMIT)
+    else:
+        content = call('GET', f'{DRIVE}/{file_id}?alt=media', token, raw=True, limit=DRIVE_LIMIT)
+    stem = re.sub(r'[\\/:*?"<>|\x00-\x1f]', ' ', str(meta.get('name') or 'Drive belgesi')).strip()[:100] or 'Drive belgesi'
+    suffix = DRIVE_TYPES[mime]
+    name = stem if stem.lower().endswith(suffix) else stem + suffix
+    with database() as db:
+        db.execute('BEGIN IMMEDIATE')
+        saved = project_center.save_file(db, root, work, name, content, room='Redaktör', agent='Editör')
+        has_text = bool(db.execute('SELECT 1 FROM document_versions WHERE work=?', (work,)).fetchone())
+    return {**saved, 'work': work, 'title': stem.removesuffix(suffix)[:120] or 'Drive belgesi',
+            'auto_import': not has_text}
