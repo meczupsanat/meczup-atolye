@@ -100,3 +100,22 @@ def stop_tablet(timeout=15):
         for thread in workers + listeners:
             thread.join(max(0, deadline - monotonic()))
         return not any(thread.is_alive() for thread in workers + listeners)
+
+
+def owner_notice(visible=False):
+    """M15: Android servisi 30 sn'de bir çağırır. Döner: JSON metni (bkz. ``owner_waiting.notice``).
+
+    Sunucu çalışmıyorsa ya da okuma düşerse sessiz boş cevap; bildirim hiçbir zaman işi durdurmaz."""
+    import json
+    import owner_waiting
+    with _lock:
+        running = _runtime is not None and not _runtime[2].is_set()
+    if not running:
+        return json.dumps({'show': False, 'clear': False, 'count': 0})
+    try:
+        with atolye.database() as db:
+            db.execute('BEGIN IMMEDIATE')
+            result = owner_waiting.notice(db, visible=bool(visible))
+    except Exception:
+        result = {'show': False, 'clear': False, 'count': 0}
+    return json.dumps(result, ensure_ascii=False)

@@ -665,6 +665,9 @@ body:not(.phone) .chat-header > div:first-child { touch-action: none; user-selec
   overflow-wrap: anywhere;
 }
 .today-item:hover { border-color: var(--gold); }
+/* M15: bildirimden gelinen satır */
+#today-grid li.is-target > .today-item { border-color: var(--gold); box-shadow: 0 0 0 2px #e8ba7655; }
+#today-grid li .work-choice { margin-top: 6px; }
 .today-context, .today-meta { font-size: .86rem; }
 .today-meta { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .today-empty { margin: .55rem 0 0; }
@@ -2396,3 +2399,6 @@ body.phone .phone-chat-host .chat-settings > summary { min-height: 48px; display
 .acceptance-steps button { min-height: 44px; text-align: left; background: transparent; border: 0; color: var(--text); }
 .acceptance-drafts { list-style: none; padding: 0; }
 .acceptance-drafts pre { white-space: pre-wrap; font-size: .82rem; }
+/* M15: telefonda tek seferlik bildirim izni satırı */
+.phone-notice-offer { margin: 0 0 .55rem; font-size: .9rem; color: var(--muted, #b9b2a6); }
+.phone-notice-offer button { margin-left: .35rem; }

@@ -127,6 +127,29 @@ function phoneApprovalItems(data) {
     }, 'is-package', 'paket:' + ch.id));
   }
 
+  // M15: sohbette sorulan ve cevap bekleyen işler ("İş olarak başlatayım mı?" / "Hangi eser için?").
+  // Sohbette cevaplanırsa buradan, burada cevaplanırsa sohbetten kalkar (aynı kayıt).
+  for (const q of data.owner_questions || []) {
+    add(q.created, phoneApprovalCard(q.from + ' → Sen', q.title, q.question + ' · ' + q.when, body => {
+      body.append(element('p', q.goal || q.title, 'phone-approval-text'));
+      if (q.work_title) body.append(element('p', 'Eser: ' + q.work_title, 'sub'));
+      const row = element('div', '', 'flow-card-actions');
+      row.append(...todayOfferActions({kind: 'chat_offer', id: q.id, work: q.work, choice: q.choice}, body,
+        async () => { await refreshUnifiedPhoneView(true); refresh(); }));
+      body.append(row);
+    }, 'is-question', 'soru:' + q.id));
+  }
+
+  // Duran iş (kendiliğinden yeniden denenmeyecek): neden + Yeniden dene / Geri al.
+  for (const st of data.stopped_decisions || []) {
+    add(st.created, phoneApprovalCard('Meczup', [st.work_title, st.title].filter(Boolean).join(' · '),
+      'Durdu · ' + (st.reason || 'nedeni kaydedilmedi'), body => {
+        body.append(phoneRow(
+          studioButton('Yeniden dene', () => phoneDecide('/api/hiyerarsi-islem', {action: 'stopped_retry', run: st.id}, 'İş yeniden denenecek.')),
+          studioButton('Geri al', () => phoneDecide('/api/hiyerarsi-islem', {action: 'chain_undo', run: st.id}))));
+      }, 'is-stopped', 'durdu:' + st.id));
+  }
+
   for (const item of data.team_deliveries || []) {
     add(item.created, phoneApprovalCard(phoneRoomName(item.room) + (item.agent ? ' (' + item.agent + ')' : '') + ' → Meczup',
       [item.work_title, item.title].filter(Boolean).join(' · '), 'Ekip teslimi · v' + item.version, body => {
@@ -249,7 +272,45 @@ function paintPhoneStatus(data) {
   if (count) count.textContent = String(total);
   const tab = document.querySelector('[data-phone-tab="approvals"]');
   if (tab) tab.setAttribute('aria-label', 'Onay · ' + total + ' bekliyor');
+  phoneTitle(total);
+  phoneKnownKeys = new Set([...phoneKnownKeys, ...(data.decision_keys || [])]);
 }
+
+// M15: telefonda sekme başlığında bekleyen sayı; sayfa arka plandayken dakikada bir hafif yoklama ve
+// (güvenli bağlantıda, izin verildiyse) tarayıcı bildirimi. Bilgi amaçlı haber bildirim olmaz.
+const PHONE_BASE_TITLE = document.title || 'Meczup Atölye';
+let phoneKnownKeys = new Set();
+function phoneTitle(total) {
+  document.title = (total > 0 ? '(' + total + ') ' : '') + PHONE_BASE_TITLE;
+}
+const phoneCanNotify = () => isPhone && window.isSecureContext && typeof window.Notification === 'function';
+function phoneNoticeOffer() {
+  if (!phoneCanNotify() || Notification.permission !== 'default') return null;
+  // Tarayıcı izni yalnız dokunuşla istenebilir: Onay listesinin başında tek satır, karar verilince kalkar.
+  const line = element('p', 'Sayfa arka plandayken kararını bekleyen yeni bir şey olunca haber vereyim mi? ', 'phone-notice-offer');
+  line.id = 'phone-notice-offer';
+  line.append(studioButton('Bildirimleri aç', async () => {
+    await Notification.requestPermission();
+    line.remove();
+  }));
+  return line;
+}
+async function phoneBackgroundPoll() {
+  if (!isPhone || !connected || !token || !document.hidden) return;
+  try {
+    const data = await api('/api/sahip-bekleyen');
+    phoneTitle(Number(data.count || 0) + Number(window.phonePendingTasks || 0));
+    const fresh = (data.keys || []).filter(key => !phoneKnownKeys.has(key));
+    for (const key of data.keys || []) phoneKnownKeys.add(key);
+    if (!fresh.length || !phoneCanNotify() || Notification.permission !== 'granted') return;
+    const note = new Notification('Kararını bekleyen ' + (data.count > 1 ? data.count + ' şey var' : 'bir şey var'),
+      {body: data.first || '', tag: 'meczup-kararlar', renotify: true});
+    note.onclick = () => { window.focus(); setPhoneTab('approvals'); note.close(); };
+  } catch (_error) {
+    // Bağlantı yoksa sessiz; görünür olunca normal yenileme sürer.
+  }
+}
+if (isPhone) setInterval(phoneBackgroundPoll, 60000);
 
 // atolye.js her yenilemede çağırır; telefon özeti en çok 6 sn'de bir çekilir (force: hemen).
 async function refreshUnifiedPhoneView(force = false) {
@@ -268,14 +329,15 @@ async function refreshUnifiedPhoneView(force = false) {
     const sig = JSON.stringify([data.hierarchy_approvals?.map(c => [c.id, c.updated, c.meczup_read?.line]),
       data.team_deliveries, data.publications, data.brief?.suno, data.brief?.music, data.brief?.flow, data.brief?.finance?.id,
       data.character_posts, data.comments, data.research_pitches, data.specialist_suggestions,
-      data.skill_growth_candidates, data.trust_suggestions]);
+      data.skill_growth_candidates, data.trust_suggestions, data.owner_questions, data.stopped_decisions]);
     if (force || (sig !== phoneApprovalsSig && !host.contains(document.activeElement))) {
       phoneApprovalsSig = sig;
       // Arka plan yenilemesi açık kartı kapatmaz.
       const opened = new Set([...host.querySelectorAll('details[data-phone-card][open]')].map(node => node.dataset.phoneCard));
       const cards = phoneApprovalItems(data);
       for (const card of cards) if (card.dataset?.phoneCard && opened.has(card.dataset.phoneCard)) card.open = true;
-      host.replaceChildren(...(cards.length ? cards :
+      const offer = phoneNoticeOffer();
+      host.replaceChildren(...(offer ? [offer] : []), ...(cards.length ? cards :
         [element('p', 'Onayını bekleyen bir şey yok. Odalardan gelen her karar burada ve Meczup sohbetinde görünür.', 'phone-empty')]));
     }
     // Meczup sohbeti: ilk açılışta ve yeni tur/bildirim gelince (yazarken bölünmez).

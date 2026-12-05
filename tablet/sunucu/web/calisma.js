@@ -1939,6 +1939,8 @@ async function showGoogleReports() {
 }
 
 async function openTodayItem(item) {
+  // M15: sohbet sorusu ve plan bekleyen iş sohbette doğar; dokununca sohbet açılır (karar satırdaki düğmelerde).
+  if ((item.kind === 'chat_offer' || item.kind === 'plan_wait') && typeof showMeczupChat === 'function') return showMeczupChat('', true);
   if (item.kind === 'publication') return showPublication({}, item.id);
   if (item.kind === 'character_post' && typeof openTodayCharacterPost === 'function') return openTodayCharacterPost(item.id);
   if (item.kind === 'comment' && typeof openTodayComment === 'function') return openTodayComment(item.id);
@@ -2060,10 +2062,13 @@ function renderToday(data) {
         team:'Ekip', agent:'Ajan', publication:'Yayın', production:'Üretim',
         hierarchy:'Meczup Paketi', character_post:'Otomatik Paylaşım',
         comment:'Yorum Yanıtı', specialist_suggestion:'Uzman Önerisi',
-        research_pitch:'Bağımsız Araştırma Önerisi', skill_growth:'Beceri Gelişimi', trust_suggestion:'Güven Önerisi'
+        research_pitch:'Bağımsız Araştırma Önerisi', skill_growth:'Beceri Gelişimi', trust_suggestion:'Güven Önerisi',
+        chat_offer:'Sohbet sorusu', plan_wait:'Meczup'
       }[item.kind] || item.kind;
       const detail = item.kind === 'team' ? roomNames[item.detail] || item.detail : item.detail;
-      const due = item.due && (item.kind === 'team'
+      const key = todayItemKey(item);
+      if (key) row.dataset.key = key;
+      const due = item.when || item.due && (item.kind === 'team'
         ? new Intl.DateTimeFormat('tr-TR', {dateStyle:'medium', timeZone:'UTC'}).format(new Date(item.due))
         : studioDate(item.due));
       control.append(element('span', [item.work_title, kind].filter(Boolean).join(' · '), 'today-context'),
@@ -2073,6 +2078,13 @@ function renderToday(data) {
       // Duran Meczup işi: neden satırda; tek dokunuşla yeniden dene.
       if (item.kind === 'hierarchy' && item.lane === 'blocked') row.append(studioButton('Yeniden dene', async () => {
         await api('/api/hiyerarsi-islem', {action: 'stopped_retry', run: item.id});
+        refreshToday(true);
+      }));
+      // M15: sohbetteki soru burada da cevaplanır; sohbet satırı kendiliğinden kapanır (aynı kayıt).
+      if (item.kind === 'chat_offer') row.append(...todayOfferActions(item, row));
+      if (item.kind === 'plan_wait') row.append(studioButton('Geri al', async () => {
+        const result = await api('/api/hiyerarsi-islem', {action: 'plan_wait_cancel', id: item.id});
+        if (result.message) notify(result.message);
         refreshToday(true);
       }));
       list.append(row);
@@ -2089,6 +2101,57 @@ function renderToday(data) {
   }
   grid.replaceChildren(...lanes);
 }
+
+// M15: Bugün satırının bildirim anahtarı (owner_waiting.decisions ile aynı önekler).
+function todayItemKey(item) {
+  if (item.kind === 'hierarchy') return (item.lane === 'blocked' ? 'durdu:' : 'paket:') + item.id;
+  const prefix = {chat_offer:'soru', character_post:'paylasim', comment:'yorum', publication:'yayin', trust_suggestion:'guven',
+    specialist_suggestion:'uzman', research_pitch:'arastirma', skill_growth:'beceri'}[item.kind];
+  return prefix ? prefix + ':' + item.id : '';
+}
+
+// M15: "İş olarak başlatayım mı?" / "Hangi eser için?" — Başlat (ya da eser seçimi) · Sohbet olarak kalsın.
+function todayOfferActions(item, row, after = () => refreshToday(true)) {
+  const start = async (extra = {}) => {
+    let result;
+    try {
+      result = await api('/api/hiyerarsi-islem', {action: 'chat_launch', turn: item.id, ...extra});
+    } catch (error) {
+      if (!error.data?.work_choice) throw error;
+      row.querySelector('.work-choice')?.remove();
+      row.append(workChoiceLine(error.data.work_choice, start, 'chat-select-ask work-choice'));
+      return;
+    }
+    if (result.message) notify(result.message);
+    await after();
+  };
+  const stay = studioButton('Sohbet olarak kalsın', async () => {
+    await api('/api/hiyerarsi-islem', {action: 'chat_dismiss', turn: item.id});
+    await after();
+  });
+  if (item.choice) return [workChoiceLine(item.choice, start, 'chat-select-ask work-choice'), stay];
+  return [studioButton('Başlat', () => start({work: item.work || ''})), stay];
+}
+
+// M15: Android bildirimine dokununca (TabletActivity) Bugün açılır, ilgili bölüm genişler, satıra gidilir.
+window.atolyeOpen = async function atolyeOpen(target, key = '') {
+  if (target !== 'onay') return;
+  if (isPhone) { if (typeof setPhoneTab === 'function') setPhoneTab('approvals'); return; }
+  if (typeof deskDialog !== 'undefined' && deskDialog?.open) deskDialog.close();
+  const laneKey = String(key).startsWith('durdu:') ? 'blocked' : 'approval';
+  todayOpenLanes.add(laneKey);
+  todayExpanded.add(laneKey);
+  const toggle = byId('open-today');
+  if (toggle && toggle.getAttribute('aria-expanded') !== 'true') toggle.click();
+  await refreshToday(true);
+  const row = key && [...byId('today-grid').querySelectorAll('li[data-key]')].find(node => node.dataset.key === key);
+  if (!row) return;
+  const lane = row.closest('details');
+  if (lane) lane.open = true;
+  row.classList.add('is-target');
+  row.scrollIntoView({block: 'center'});
+  row.querySelector('button')?.focus({preventScroll: true});
+};
 
 function laneFocus(key) {
   byId('today-grid').querySelector('[data-today-lane="' + key + '"] > button')?.focus({preventScroll:true});

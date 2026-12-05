@@ -52,6 +52,7 @@ import dis_servisler
 import schedule_watch
 import device_power
 import owner_touch
+import owner_waiting
 import voice_transcribe
 import price_watch
 import github_issues
@@ -265,7 +266,7 @@ STUDIO_GET.update(('/api/dis-servisler','/api/guven','/api/oda-karnesi','/api/ha
 STUDIO_POST.update(('/api/dis-servisler','/api/guven','/api/hafiza-katmanlari','/api/sosyal-hesaplar','/api/otonomi-kurallari','/api/karakter-akisi','/api/yorum-otomasyon','/api/dublaj','/api/telefon-uzak'))
 PHONE_TEAM_READ = {'/api/telefon-teslimler','/api/telefon-teslim','/api/telefon-teslim-dosya'}
 PHONE_TEAM_POST = {'/api/telefon-teslim-karar'}
-PHONE_UNIFIED_READ = {'/api/telefon-ozet'}
+PHONE_UNIFIED_READ = {'/api/telefon-ozet','/api/sahip-bekleyen'}  # M15: sekme başlığı sayısı
 PHONE_UNIFIED_POST = {'/api/telefon-karar','/api/telefon-talimat','/api/hata-kaydi','/api/sahip-dokunusu'}
 # S9 (telefon): telefonun tek yüzeyi Meczup sohbeti + Onay. Masadaki bileşenler aynen kullanılır; telefon oturumu
 # yalnız sohbet işlemlerine ve kart kararlarına ulaşır (ayar, bağlantı, anahtar, indirme ana cihazda kalır).
@@ -273,7 +274,8 @@ PHONE_CHAT_READ = {'/api/meczup-sohbet', '/api/meczup-sohbet-durum', '/api/meczu
 PHONE_CHAT_ACTIONS = {
     '/api/meczup-sohbet': None, '/api/meczup-sohbet-onizle': None,
     '/api/hiyerarsi-islem': {'chat_launch', 'chat_undo', 'chat_dismiss', 'chat_context', 'chat_convert', 'stopped_retry',
-                             'chat_compile', 'chat_ask_first', 'chat_suggestion_dismiss', 'chain_undo'},
+                             'chat_compile', 'chat_ask_first', 'chat_suggestion_dismiss', 'chain_undo',
+                             'plan_wait_cancel'},
     '/api/suno': {'approve', 'cancel', 'answer', 'seen', 'choose', 'undo'},
     '/api/muzik-odasi': {'undo', 'seen'},
     '/api/flow-istek': {'undo', 'force', 'cancel', 'attach', 'dismiss'},
@@ -1998,7 +2000,15 @@ def today_queue(db, work='', gemini=False):
         ORDER BY CASE lane WHEN 'approval' THEN 0 WHEN 'blocked' THEN 1 WHEN 'next' THEN 2 ELSE 3 END,
                  due IS NULL, due, created DESC, kind, id
     """, {'work':work, 'gemini':gemini, 'instant':instant}))
-    return {'items':queue, 'works':studio.rows(db.execute('SELECT id,title FROM works ORDER BY title'))}
+    # M15: sohbette kalan sorular Onay'a da düşer; plan bekleyen iş "Kuyrukta ve yürüyen" altında (karar istemez).
+    asked=[{'kind':'chat_offer','id':q['id'],'work':q['work'],'work_title':q['work_title'],'title':q['title'],
+            'status':q['question'],'detail':q['from'],'due':None,'created':q['created'],'lane':'approval',
+            'when':q['when'],**({'choice':q['choice']} if q.get('choice') else {})}
+           for q in owner_waiting.chat_questions(db,work)]
+    waits=[{'kind':'plan_wait','id':w['id'],'work':w['work'],'work_title':w['work_title'],'title':w['title'],
+            'status':'Plan bekliyor','detail':(w['note']+' · ' if w['note'] else '')+'modele ulaşınca kendim başlatacağım',
+            'due':None,'created':w['created'],'lane':'running'} for w in owner_waiting.plan_waits(db,work)]
+    return {'items':asked+queue+waits, 'works':studio.rows(db.execute('SELECT id,title FROM works ORDER BY title'))}
 
 
 def task_details(db, identity):
@@ -2148,6 +2158,11 @@ class Handler(BaseHTTPRequestHandler):
                     platform=studio.field(query,'platform',32,False))
             if path=='/api/dublaj':
                 return dubbing_studio.listing(db,studio.field(query,'work',32))
+            if path=='/api/sahip-bekleyen':
+                # M15: telefonun sekme başlığı ve gizliyken seyrek yoklama (0 token). Görünürken sahip "bakıyor" sayılır.
+                if query.get('gorunur')=='1':
+                    owner_waiting.phone_present()
+                return owner_waiting.count(db)
             if path=='/api/telefon-uzak':
                 paired=bool(db.execute('SELECT 1 FROM phone_session LIMIT 1').fetchone())
                 return {'lan':PHONE_LAN_URL,'remote':PHONE_REMOTE_URL,'paired':paired}
@@ -2179,8 +2194,13 @@ class Handler(BaseHTTPRequestHandler):
                 live=desk_overview.live_status(db)
                 try:gateways=model_gateway.listing(db)
                 except Exception:gateways=[]
+                # M15: sohbetteki sorular ve sahibin kararını bekleyen duran işler de Onay'da.
+                owner_questions=owner_waiting.chat_questions(db)
+                stopped_list=owner_waiting.stopped_decisions(db)
+                owner_waiting.phone_present()  # telefon bu özeti yalnız sayfa görünürken çeker
                 approvals_total=(len(pending_chains)+len(pending_posts)+len(comments_list)+len(pubs)+len(pending_suggestions)
-                                 +len(pending_pitches)+len(pending_skills)+len(trust_suggestions)+len(team_items)+room_cards)
+                                 +len(pending_pitches)+len(pending_skills)+len(trust_suggestions)+len(team_items)+room_cards
+                                 +len(owner_questions)+len(stopped_list))
                 chat_last=db.execute('SELECT MAX(created) FROM meczup_conversation').fetchone()[0] \
                     if db.execute("SELECT 1 FROM sqlite_master WHERE name='meczup_conversation'").fetchone() else ''
                 return {
@@ -2190,6 +2210,10 @@ class Handler(BaseHTTPRequestHandler):
                     'live':{'label':desk_overview.live_label(live),'busy':bool(live['jobs'] or live['active_rooms'])},
                     'model':desk_overview.model_status(db,gemini=bool(API_KEY),gemini_paid=bool(API_KEY_PAID),gateways=gateways),
                     'hierarchy_approvals':pending_chains,
+                    'owner_questions':owner_questions,
+                    'stopped_decisions':stopped_list,
+                    'plan_waits':owner_waiting.plan_waits(db),
+                    'decision_keys':owner_waiting.count(db)['keys'],
                     'active_chains':active_chains,
                     'character_posts':pending_posts,
                     'specialist_suggestions':pending_suggestions,
@@ -2720,6 +2744,12 @@ class Handler(BaseHTTPRequestHandler):
                 with database() as db:
                     db.execute('BEGIN IMMEDIATE')
                     return meczup_intent.dismiss(db,turn)
+            if action=='plan_wait_cancel':  # M15: plan bekleyen iş Bugün'den iptal (sohbet turu yoksa da)
+                with database() as db:
+                    db.execute('BEGIN IMMEDIATE')
+                    out=owner_waiting.cancel_wait(db,studio.field(data,'id',32))
+                    out.pop('restore',None)
+                    return out
             if action=='stopped_retry':  # duran işi sahip yeniden dener (Bugün / telefon)
                 with database() as db:
                     db.execute('BEGIN IMMEDIATE')

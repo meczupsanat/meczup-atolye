@@ -64,6 +64,8 @@ public final class TabletActivity extends ComponentActivity {
     private Button importButton;
     private WebView panel;
     private Uri localPage;
+    /** M15: bildirime dokunulunca açılacak Onay satırının anahtarı (sayfa yüklenince iletilir). */
+    private String pendingOpen;
     private String adminCode;
     private SaveRequest pendingSave;
     private ValueCallback<Uri[]> pendingFiles;
@@ -182,7 +184,10 @@ public final class TabletActivity extends ComponentActivity {
         panel.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView view, String url) {
-                if (isLocal(Uri.parse(url))) renderDeviceControls();
+                if (isLocal(Uri.parse(url))) {
+                    renderDeviceControls();
+                    deliverOpenRequest();
+                }
             }
 
             @Override
@@ -251,6 +256,42 @@ public final class TabletActivity extends ComponentActivity {
         root.addView(panel, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
         showWaiting("Meczup Atölye · Sunucu hazır olduğunda çalışma ekranı açılır.");
+        takeOpenRequest(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        takeOpenRequest(intent);
+        deliverOpenRequest();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        WorkshopService.panelVisible = true;
+    }
+
+    @Override
+    protected void onPause() {
+        WorkshopService.panelVisible = false;
+        super.onPause();
+    }
+
+    private void takeOpenRequest(Intent intent) {
+        if (intent == null || !WorkshopService.OPEN_DECISIONS.equals(intent.getStringExtra(WorkshopService.OPEN_TARGET))) return;
+        String key = intent.getStringExtra(WorkshopService.OPEN_KEY);
+        pendingOpen = key == null ? "" : key;
+        intent.removeExtra(WorkshopService.OPEN_TARGET);
+    }
+
+    /** M15: Bugün açılır, "Onay bekliyor" bölümü genişler, bildirimdeki satıra gidilir. */
+    private void deliverOpenRequest() {
+        if (pendingOpen == null || localPage == null) return;
+        String key = pendingOpen;
+        pendingOpen = null;
+        panel.evaluateJavascript("window.atolyeOpen && window.atolyeOpen('onay'," + JSONObject.quote(key) + ")", null);
     }
 
     @Override
