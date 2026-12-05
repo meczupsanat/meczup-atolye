@@ -58,8 +58,9 @@ class HydrogenTest(unittest.TestCase):
         with patch.object(atolye, 'current_budget_level', return_value='ok'):
             room = atolye.choose_zero_token_stage_model('Müzisyen', 'Müzisyen', 'beste', route='meczup')
         self.assertEqual((room['tier'], room['model']), ('standard', HYD))
-        self.assertEqual(atolye.choose_zero_token_stage_model('Müzisyen', 'Müzisyen', 'beste', explicit_model='pro')['tier'],
-                         'strong')
+        with patch.object(atolye, 'API_KEY_PAID', 'paid'):  # Pro yalnız ücretli anahtarla
+            self.assertEqual(atolye.choose_zero_token_stage_model('Müzisyen', 'Müzisyen', 'beste', explicit_model='pro')['tier'],
+                             'strong')
         self.assertEqual(atolye.choose_zero_token_stage_model('x', 'y', 'z', explicit_model='flash')['model'], self.flash)
         # Oda denetimi (ajanı Pro olsa da) ücretsiz katmanda Hydrogen.
         self.assertEqual(atolye.choose_zero_token_stage_model('Müzisyen', '', 'oda denetimi',

@@ -91,6 +91,7 @@ import editorial_records
 import music_generation
 import model_catalog
 import model_learning
+import stopped_runs
 import model_usage
 import paid_requests
 import production
@@ -271,7 +272,7 @@ PHONE_UNIFIED_POST = {'/api/telefon-karar','/api/telefon-talimat','/api/hata-kay
 PHONE_CHAT_READ = {'/api/meczup-sohbet', '/api/meczup-sohbet-durum', '/api/meczup-sohbet-surum'}
 PHONE_CHAT_ACTIONS = {
     '/api/meczup-sohbet': None, '/api/meczup-sohbet-onizle': None,
-    '/api/hiyerarsi-islem': {'chat_launch', 'chat_undo', 'chat_dismiss', 'chat_context', 'chat_convert',
+    '/api/hiyerarsi-islem': {'chat_launch', 'chat_undo', 'chat_dismiss', 'chat_context', 'chat_convert', 'stopped_retry',
                              'chat_compile', 'chat_ask_first', 'chat_suggestion_dismiss', 'chain_undo'},
     '/api/suno': {'approve', 'cancel', 'answer', 'seen', 'choose', 'undo'},
     '/api/muzik-odasi': {'undo', 'seen'},
@@ -486,6 +487,7 @@ def initialize():
         scene_registry.initialize(db)
         learning_loop.initialize(db)
         model_learning.initialize(db)
+        stopped_runs.initialize(db)
         model_gateway.initialize(db)
         orchestra_ops.initialize(db)
         orchestra_lifecycle.initialize(db)
@@ -953,6 +955,11 @@ def choose_zero_token_stage_model(room='', agent='', text='', *, explicit_model=
         low_c = chosen.lower()
         if low_c in ('pro', 'strong', 'kapsamli_pro'):
             m = resolve_live_gemini_tier('strong')
+            if model_catalog.paid_only(m) and not API_KEY_PAID:
+                # Pro ücretsiz anahtarla çalışmaz (cihazda iş sessizce durdu): ücretsiz modelle yürür ve söylenir.
+                free = free_agent_model() or resolve_live_gemini_tier('standard')
+                return {'provider': 'gemini', 'model': free, 'tier': 'standard', 'tokens_for_routing': 0,
+                        'reason': 'Pro seçildi ama ücretli anahtar yok; ücretsiz modelle yürüyor.'}
             return {'provider': 'gemini', 'model': m, 'tier': 'strong', 'reason': 'Kullanıcı seçimi (Gemini Pro)', 'tokens_for_routing': 0}
         if low_c in ('flash', 'standard'):
             m = resolve_live_gemini_tier('standard')
@@ -1942,13 +1949,18 @@ def today_queue(db, work='', gemini=False):
             SELECT 'hierarchy', c.run, c.work,
                    COALESCE(NULLIF(substr(g.goal, 1, 90), ''), w2.title || ' · Meczup Paketi'),
                    CASE WHEN c.state IN ('awaiting_owner_approval','awaiting_owner')
-                        THEN 'Son onay bekliyor' ELSE 'Odalar çalışıyor' END,
-                   c.supervisor, NULL, c.updated,
+                        THEN 'Son onay bekliyor'
+                        WHEN pr.state='blocked' THEN 'Durdu' ELSE 'Odalar çalışıyor' END,
+                   CASE WHEN pr.state='blocked' AND c.state='running'
+                        THEN COALESCE(NULLIF(sr.reason,''), substr(pr.error,1,140)) ELSE c.supervisor END,
+                   NULL, c.updated,
                    CASE WHEN c.state IN ('awaiting_owner_approval','awaiting_owner')
-                        THEN 'approval' ELSE 'running' END
+                        THEN 'approval' WHEN pr.state='blocked' THEN 'blocked' ELSE 'running' END
             FROM hierarchy_chains c
             LEFT JOIN autonomous_goals g ON g.id=c.goal
             LEFT JOIN works w2 ON w2.id=c.work
+            LEFT JOIN personal_runs pr ON pr.id=c.run
+            LEFT JOIN stopped_runs sr ON sr.run=c.run
             WHERE c.state IN ('awaiting_owner_approval','awaiting_owner','running')
             UNION ALL
             SELECT 'character_post', id, '', title,
@@ -2708,6 +2720,12 @@ class Handler(BaseHTTPRequestHandler):
                 with database() as db:
                     db.execute('BEGIN IMMEDIATE')
                     return meczup_intent.dismiss(db,turn)
+            if action=='stopped_retry':  # duran işi sahip yeniden dener (Bugün / telefon)
+                with database() as db:
+                    db.execute('BEGIN IMMEDIATE')
+                    out=stopped_runs.owner_retry(db,studio.field(data,'run',32))
+                WAKE.set()
+                return out
             if action=='chat_undo':
                 turn=studio.field(data,'turn',64)
                 with database() as db:
@@ -5150,6 +5168,12 @@ def personal_worker(stop=None):
             plan_wait_cycle()
         except (sqlite3.Error,OSError,ValueError,RuntimeError) as exc:
             print('Meczup bekleyen planlar: '+str(exc)[:400],file=sys.stderr)
+        try:  # duran iş sessiz kalmaz: haber + işlenmemiş istekte kendiliğinden yeniden deneme
+            with database() as db:
+                db.execute('BEGIN IMMEDIATE')
+                stopped_runs.cycle(db)
+        except (sqlite3.Error,OSError,ValueError,RuntimeError) as exc:
+            print('Duran işler: '+str(exc)[:400],file=sys.stderr)
         suno_tick()
         stop.wait(1)
 

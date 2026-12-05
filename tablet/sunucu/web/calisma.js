@@ -2070,6 +2070,11 @@ function renderToday(data) {
         element('strong', item.title),
         element('span', [item.status, detail, due].filter(Boolean).join(' · '), 'today-meta'));
       row.append(control);
+      // Duran Meczup işi: neden satırda; tek dokunuşla yeniden dene.
+      if (item.kind === 'hierarchy' && item.lane === 'blocked') row.append(studioButton('Yeniden dene', async () => {
+        await api('/api/hiyerarsi-islem', {action: 'stopped_retry', run: item.id});
+        refreshToday(true);
+      }));
       list.append(row);
     }
     if (items.length) lane.append(list);

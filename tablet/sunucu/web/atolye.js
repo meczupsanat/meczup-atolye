@@ -925,7 +925,9 @@ function paintRoomBadges(roomState, meczupApprovals = 0) {
 
 function initializeGraph() {
   for (const key of outerRooms) {
-    const node = button('', () => selectRoom(key === selectedRoom ? 'Meczup' : key));
+    // Açık odaya yeniden dokunmak odayı kapatmaz (cihazda düğmeler görünmeden genel görünüme dönüyordu);
+    // genel görünüme Meczup, "← Tüm odalar", boş alan ya da Esc döndürür.
+    const node = button('', () => selectRoom(key));
     node.className = 'graph-node graph-room';
     node.dataset.graphRoom = key;
     node.setAttribute('aria-label', rooms[key].name);
@@ -957,6 +959,8 @@ function selectRoom(key, moveFocus = false) {
   closeAgent();
   paintGraph(key, roomAgents(key));
   if (moveFocus) (roomButtons.get(previous) || byId('graph-nodes').querySelector('button'))?.focus({preventScroll:true});
+  // Oda açılınca "Odaya görev ver / Odayla konuş" satırı görünür alana gelsin (bölüm kaydırılmışsa gizli kalıyordu).
+  if (key !== 'Meczup') document.querySelector('.panel.map > .section-head')?.scrollIntoView({block:'nearest'});
   render();
 }
 

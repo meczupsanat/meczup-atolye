@@ -90,6 +90,10 @@ function meczupLaunchCard(turn, launch, works = [], refreshChat = () => showMecz
       box.append(element('span', (launch.intent === 'convert' ? 'Talimat çalışıyor · ' : 'İş başladı · ') +
         (launch.summary || 'Meczup yönetiminde'), 'chat-launch-text'),
         element('span', launch.progress.text, 'chat-launch-now'), act('Geri al', 'chat_undo'));
+    } else if (phase === 'blocked') {
+      // Duran iş: neden satırda; tek dokunuşla yeniden dene ya da geri al (telefonda da).
+      box.append(element('span', launch.progress.text, 'chat-launch-text'),
+        act('Yeniden dene', 'stopped_retry', {run: launch.run}), act('Geri al', 'chat_undo'));
     } else {
       box.append(element('span', launch.progress.text, 'chat-launch-text'));
     }

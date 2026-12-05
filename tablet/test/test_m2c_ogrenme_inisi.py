@@ -16,6 +16,7 @@
 """
 import json
 import unittest
+from unittest.mock import patch
 from datetime import datetime, timedelta, timezone
 
 import atelier_hierarchy
@@ -269,8 +270,9 @@ class ProStaysWithMeczup(unittest.TestCase):
             pick = atolye.choose_zero_token_stage_model(room, agent, text, route='meczup', budget_level='ok')
             self.assertNotEqual(pick['tier'], 'strong', (room, pick))
         self.assertEqual(atolye.choose_zero_token_stage_model('Meczup', 'Meczup', 'plan')['tier'], 'strong')
-        self.assertEqual(atolye.choose_zero_token_stage_model('Müzisyen', 'Müzisyen', 'beste', explicit_model='pro')['tier'],
-                         'strong')
+        with patch.object(atolye, 'API_KEY_PAID', 'paid'):  # elle Pro yalnız ücretli anahtarla
+            self.assertEqual(atolye.choose_zero_token_stage_model('Müzisyen', 'Müzisyen', 'beste', explicit_model='pro')['tier'],
+                             'strong')
 
     def test_sensitive_topics_reach_meczups_final_read(self):
         self.assertEqual(meczup_final_read.sensitive_topics("Eşik Bölüm 2'yi üret", 'partisyon ve bölümünde dinleyici'), [])

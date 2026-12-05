@@ -1464,7 +1464,7 @@ def launch_chain(database, root, data, *, api_key='', default_gemini_model='', m
                 create = not work_id
             if create and not work_id:
                 w_title = (studio.field(data, 'create_work_title', 110, False)
-                           or goal_text.splitlines()[0][:70] or 'Yeni Çalışma')
+                           or meczup_routing.new_work_title(goal_text))
                 w_kind = (studio.field(data, 'create_work_kind', 40, False)
                           or meczup_routing.new_work_kind(goal_text, work_choice))
                 work_id = studio.identifier()

@@ -249,8 +249,12 @@ class Gel025PersistentAndMultiAccountTests(unittest.TestCase):
                                                             route=route, budget_level=level)
                 self.assertEqual((pick['tokens_for_routing'], pick['tier'], pick['model']), (0, 'standard', 'gemini-3.8-flash'))
                 self.assertNotIn('Meczup izni', pick['reason'])
-            owner_pick = atolye.choose_zero_token_stage_model('Müzisyen', 'Müzisyen', 'Güfte', explicit_model='pro', budget_level='warn')
+            with patch.object(atolye, 'API_KEY_PAID', 'AIza-paid-test'):  # elle Pro yalnız ücretli anahtarla
+                owner_pick = atolye.choose_zero_token_stage_model('Müzisyen', 'Müzisyen', 'Güfte', explicit_model='pro', budget_level='warn')
             self.assertEqual(owner_pick['model'], 'gemini-3.1-pro-preview')
+            free_pick = atolye.choose_zero_token_stage_model('Müzisyen', 'Müzisyen', 'Güfte', explicit_model='pro')
+            self.assertNotEqual(free_pick['model'], 'gemini-3.1-pro-preview')
+            self.assertIn('ücretli anahtar yok', free_pick['reason'])
             meczup_tight = atolye.choose_zero_token_stage_model('Meczup', 'Meczup', 'Plan', budget_level='warn')
             self.assertEqual(meczup_tight['model'], 'gemini-3.1-pro-preview')
 

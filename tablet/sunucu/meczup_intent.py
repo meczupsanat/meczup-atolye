@@ -318,8 +318,13 @@ def progress(db, run):
         return {'phase': 'awaiting', 'text': f'Son paket hazır · {who} onayını bekliyor · kararın Bugün’de'}
     if state == 'approved':
         return {'phase': 'approved', 'text': 'Onayladın · teslimler esere işlendi'}
-    if state == 'blocked':
-        return {'phase': 'blocked', 'text': 'Durdu · nedeni Bugün’de'}
+    if state == 'blocked' or pr['state'] == 'blocked':
+        reason = ''
+        if has('stopped_runs'):
+            sr = db.execute('SELECT reason,state,next_try FROM stopped_runs WHERE run=?', (run,)).fetchone()
+            if sr:
+                reason = sr['reason'] + (' · kendim yeniden deneyeceğim' if sr['state'] == 'waiting' else '')
+        return {'phase': 'blocked', 'text': 'Durdu · ' + (reason or 'nedeni Bugün’de')}
     if pr['state'] in ('stopped', 'cancelled', 'failed'):
         return {'phase': 'stopped', 'text': 'Durduruldu'}
     current = next((r for r in rows if r['status'] != 'completed'), None)

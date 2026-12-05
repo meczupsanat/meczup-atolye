@@ -498,6 +498,25 @@ _KIND_HINTS = (
 )
 
 
+_IMPERATIVE_TAIL = re.compile(
+    r'(?:\s+(?:bana|lütfen|lutfen|hemen|şimdi|simdi))*\s+(?:yaz|hazırla|hazirla|üret|uret|yap|çıkar|cikar|oluştur|olustur|'
+    r'çiz|ciz|bestele|araştır|arastir|incele|çevir|cevir|düzenle|duzenle|kur|planla|başlat|baslat|tasarla|derle|'
+    r'özetle|ozetle|ver|getir|bul|topla)(?:ın|in|un|ün|ınız|iniz)?(?:\s+(?:bana|lütfen|lutfen))*\s*[.!]*$',
+    re.IGNORECASE)
+
+
+def new_work_title(goal):
+    """Yeni eserin adı talimatın kendisi olmasın: "antropoloji üzerine kısa bir yazı yaz" → "Antropoloji üzerine
+    kısa bir yazı" (sondaki emir fiili ve nezaket sözcükleri atılır, baş harf büyür; 0 token)."""
+    line = ' '.join(((goal or '').strip().splitlines() or [''])[0].split())
+    title = _IMPERATIVE_TAIL.sub('', line).strip(' .,:;!-') or line
+    if not title:
+        return 'Yeni Çalışma'
+    first = 'İ' if title[0] == 'i' else 'I' if title[0] == 'ı' else title[0].upper()
+    title = first + title[1:]
+    return title[:70].rstrip()
+
+
 def new_work_kind(goal, choice=''):
     if choice == 'research':
         return 'Araştırma'

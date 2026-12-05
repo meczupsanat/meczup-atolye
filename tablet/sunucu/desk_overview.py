@@ -31,12 +31,20 @@ def live_status(db, tasks=()):
         linked = {r[0] for r in db.execute(
             "SELECT s.job FROM autonomous_goal_steps s JOIN personal_runs r ON r.goal=s.goal "
             "WHERE s.job IS NOT NULL AND r.state IN ('running','queued','awaiting_review')")}
+        # Duran koşunun oda işi "çalışıyor" sayılmaz (cihazda "1 iş çalışıyor" yanılgısı).
+        stopped_jobs = {r[0] for r in db.execute(
+            "SELECT s.job FROM autonomous_goal_steps s JOIN personal_runs r ON r.goal=s.goal "
+            "WHERE s.job IS NOT NULL AND r.state='blocked'")}
+    else:
+        stopped_jobs = set()
     loose_jobs = 0
     for row in db.execute('SELECT id,room,agent,state FROM company_jobs WHERE state IN (?,?,?,?)',
                           RUNNING_JOB_STATES + ('Onay bekliyor',)):
         bucket = rooms.setdefault(row['room'], {'running': 0, 'approvals': 0})
         if row['state'] == 'Onay bekliyor':
             bucket['approvals'] += 1
+            continue
+        if row['id'] in stopped_jobs:
             continue
         bucket['running'] += 1
         if row['agent']:
@@ -70,7 +78,9 @@ def live_status(db, tasks=()):
         "SELECT COUNT(*) FROM hierarchy_chains WHERE state IN ('awaiting_owner_approval','awaiting_owner')"
     ).fetchone()[0] if _has(db, 'hierarchy_chains') else 0
     active_rooms = sorted(k for k, v in rooms.items() if v['running'])
-    return {'rooms': rooms, 'active_rooms': active_rooms, 'agents': len(agents),
+    stopped = db.execute("SELECT COUNT(*) FROM personal_runs WHERE state='blocked'").fetchone()[0] \
+        if _has(db, 'personal_runs') else 0
+    return {'rooms': rooms, 'active_rooms': active_rooms, 'agents': len(agents), 'stopped': stopped,
             'jobs': runs + loose_jobs + running_tasks, 'meczup_approvals': meczup_approvals,
             'room_count': len(studio.ROOMS)}
 
@@ -82,6 +92,8 @@ def live_label(status, approvals=0):
                 f"{max(status['jobs'], 1 if status['active_rooms'] else 0)} iş çalışıyor")
     else:
         text = f"Sakin · {status['room_count']} oda hazır"
+    if status.get('stopped'):
+        text += f" · {status['stopped']} iş durdu"
     if approvals:
         text += f' · {approvals} onay'
     return text
