@@ -116,11 +116,10 @@ const {chromium} = require('playwright');
           {id:'subtitle', name:'Altyazı', mode:'manual', state:'Bekliyor', attempt:0}]}];
       document.querySelector('main').replaceChildren(productionCard(quote, {id:'work'}, jobs));
     });
-    await page.getByLabel('Sonucun bağlanacağı ekip görevi', {exact:true}).selectOption('job');
-    const operation = page.getByLabel('Sonucun bağlanacağı işlem', {exact:true});
-    assert.deepEqual(await operation.locator('option').allTextContents(), ['İşlem seç', 'Kurgu · deneme 2']);
-    await operation.selectOption('edit');
-    await page.getByLabel('Harcanan toplam kredi', {exact:true}).fill('10');
+    // M3b-3: tek aday görev ve tek bekleyen işlem Atölye'nin bildiğinden seçilir; seçim kutusu yok, kredi tahminle dolu.
+    await page.getByText('Sonuç bağlanacak: Kurgu ve altyazı · Kurgu', {exact:true}).waitFor();
+    assert.equal(await page.getByLabel('Sonucun bağlanacağı ekip görevi', {exact:true}).count(), 0);
+    assert.equal(await page.getByLabel('Harcanan toplam kredi', {exact:true}).inputValue(), '10');
     await page.getByLabel('Sonuç dosyası (birden fazla çıktı için ZIP)', {exact:true}).setInputFiles({
       name:'esik.mp4', mimeType:'video/mp4', buffer:Buffer.from('local-video-fixture')});
     await page.getByRole('button', {name:'Üretim sonucunu kaydet', exact:true}).click();

@@ -1597,12 +1597,11 @@ async function showPublication(draft = {}, selectedId = '', connections = false)
     panel.append(renderLivingAutomationSection(() => showPublication(draft, selected, connections)));
   }
 
+  const reconcileDrafts = new Map();  // 10 sn'lik yenileme yapıştırılan bağlantıyı silmesin
   const renderList = data => {
     const entries = isPhone ? data.entries.filter(item => ['Onay bekliyor','Bağlantı bekliyor'].includes(item.status)) : data.entries;
     const openHistories = new Set([...list.querySelectorAll('details[data-publication-history][open]')]
       .map(history => history.dataset.publicationHistory));
-    const openReconciliations = new Set([...list.querySelectorAll('details[data-publication-reconcile][open]')]
-      .map(form => form.dataset.publicationReconcile));
     const cards = entries.map(item => {
       const card = element('article', '', 'studio-record');
       const privateUpload = item.mode === 'youtube_private';
@@ -1669,29 +1668,24 @@ async function showPublication(draft = {}, selectedId = '', connections = false)
       if (['Onay bekliyor','Planlandı','Elle yayın bekliyor','Bağlantı bekliyor','Yeniden sırada'].includes(item.status) ||
           (item.mode === 'instagram_reel' && item.status === 'Platform işliyor')) actions.append(studioButton('İptal et', () => act('cancel')));
       if (!isPhone && ['Teslim durumu belirsiz', 'YouTube yüklemesi doğrulanmadı'].includes(item.status)) {
-        const reconcile = companyDetails('Platform kontrolünü kaydet');
+        // M3b-3: dört alanlı form (sonuç seçimi, bağlantı, not, onay kutusu) yerine iki dokunuş.
+        // Dokunuşun kendisi sahibin teyidi; not Atölye'nin kaydı. Bağlantı yalnız "Buldum"da (TikTok taslağında isteğe bağlı).
+        const reconcile = element('div', '', 'studio-row');
         reconcile.dataset.publicationReconcile = item.id;
-        reconcile.open = selectedId === item.id || openReconciliations.has(item.id);
-        const link = studioControl('input', {type:'url', required:item.mode !== 'tiktok_draft'});
-        const note = studioControl('textarea', {required:true, maxLength:700, rows:2});
-        const outcome = studioSelect([['', 'Kontrol sonucunu seç'], ['found', 'Gönderiyi buldum'],
-          ['not_found', 'Gönderiyi bulamadım']]);
-        outcome.required = true;
-        const confirmed = studioControl('input', {type:'checkbox', required:true});
-        outcome.addEventListener('change', () => {
-          link.disabled = outcome.value === 'not_found';
-          link.required = !link.disabled && item.mode !== 'tiktok_draft';
-          confirmed.checked = false;
-        });
-        const verify = studioForm('Kontrolü kaydet', async () => {
-          await api('/api/yayin-karar', {id:item.id, action:'reconcile', outcome:outcome.value,
-            url:link.disabled ? '' : link.value, note:note.value, confirmed:confirmed.checked});
+        const link = studioControl('input', {type:'url', placeholder:'Gönderi bağlantısı'});
+        link.setAttribute('aria-label', 'Platform bağlantısı');
+        link.value = reconcileDrafts.get(item.id) || '';
+        link.addEventListener('input', () => reconcileDrafts.set(item.id, link.value));
+        const settle = async outcome => {
+          if (outcome === 'found' && item.mode !== 'tiktok_draft' && !link.value.trim())
+            throw new Error('Bulduğun gönderinin bağlantısını yapıştır.');
+          await api('/api/yayin-karar', {id:item.id, action:'reconcile', outcome,
+            url:outcome === 'found' ? link.value.trim() : '', confirmed:true,
+            note:outcome === 'found' ? 'Sahip gönderiyi platformda buldu.' : 'Sahip gönderiyi platformda bulamadı.'});
           renderList(await api(publicationPath));
-        });
-        reconcile.append(element('p', 'Gönderiyi veya gelen kutusunu platformda kontrol et.'));
-        verify.form.append(studioField('Kontrol sonucu', outcome), studioField('Platform bağlantısı', link),
-          studioField('Kontrol notu', note), studioField('Doğru hesabı kontrol ettim.', confirmed), verify.action);
-        reconcile.append(verify.form);
+        };
+        reconcile.append(element('p', 'Platformun cevabı belirsiz; gönderiyi ' + item.platform + ' hesabında kontrol et.'),
+          link, studioButton('Buldum', () => settle('found')), studioButton('Bulamadım', () => settle('not_found')));
         actions.append(reconcile);
       }
       if (!isPhone && ['Platformda bulunamadı', 'Yayın saati geçti', 'Onay süresi doldu'].includes(item.status)) {
@@ -2809,19 +2803,8 @@ function modelUsageControls(data) {
     if (item.input_tokens !== null) card.append(element('p',
       item.input_tokens + ' giriş / ' + item.output_tokens + ' çıkış tokenı (düşünme dahil)'));
     if (item.note) card.append(element('p', item.note));
-    if (item.state === 'Belirsiz') {
-      const details = companyDetails('Sağlayıcı kullanımını teyit et');
-      const actual = studioControl('input', {type:'number', min:0, max:20000000, step:'0.000001', required:true});
-      const note = studioControl('input', {maxLength:300, required:true});
-      const confirm = studioForm('Teyidi kaydet', async () => {
-        await api('/api/model-kullanim-teyit', {id:item.id, micros:Math.round(Number(actual.value)*1000000), note:note.value});
-        await showManagement();
-      });
-      confirm.form.append(studioField('Sağlayıcıdaki tutar (USD)', actual),
-        studioField('Teyit notu', note), confirm.action);
-      details.append(confirm.form);
-      card.append(details);
-    }
+    // M3b-3: elle "Teyidi kaydet" kalktı; belirsiz kayıt 24 saat sonra ayrılan üst sınırla kendiliğinden kapanır.
+    if (item.state === 'Belirsiz') card.append(element('p', 'Sağlayıcı kullanımı okunamadı; 24 saat içinde ayrılan üst sınırla kapanır.'));
     panel.append(card);
   }
   return panel;
@@ -3565,17 +3548,29 @@ function productionCredits(value, currency) {
 }
 
 function productionTargetControls(jobs, quote, initial = {}) {
+  // M3b-3: sonucun bağlanacağı görev ve işlem Atölye'nin bildiğinden seçilir: odası ve ajanı tutan tek açık
+  // görev ve onda sonuç bekleyen tek işlem varsa ona bağlanır, seçim kutusu açılmaz. Birden çok aday varsa
+  // (nadir) eski seçim kutuları görünür; aday yoksa dosya yalnız esere kaydedilir.
   const section = element('div');
   const matching = jobs.filter(job => ['Açık','Düzeltme istendi'].includes(job.state) &&
     job.room === quote.room && (!quote.agent || job.agent === quote.agent));
+  const waiting = item => (item.operations || []).filter(op => op.mode === 'manual' && op.state === 'Sonuç bekleniyor');
+  const result = (selected, step) => ({job:selected?.id || '', job_version:selected?.versions[0]?.version || 0,
+    operation:step?.id || '', operation_attempt:step?.attempt ?? ''});
+  const only = matching.length === 1 ? matching[0] : null;
+  if (!matching.length || (only && waiting(only).length <= 1 && (!(only.operations || []).length || waiting(only).length))) {
+    const step = only ? waiting(only)[0] : null;
+    section.append(element('p', only ? 'Sonuç bağlanacak: ' + only.title + (step ? ' · ' + step.name : '') :
+      'Dosya esere kaydedilir.'));
+    return {section, read: () => result(only, step)};
+  }
   const job = studioSelect([['','Yalnız dosyayı sakla'], ...matching.map(item => [item.id,item.title])]);
   const operation = studioSelect([]);
   const field = studioField('Sonucun bağlanacağı işlem', operation);
   const update = () => {
     const selected = matching.find(item => item.id === job.value);
     const operations = selected?.operations || [];
-    operation.replaceChildren(new Option('İşlem seç', ''), ...operations
-      .filter(item => item.mode === 'manual' && item.state === 'Sonuç bekleniyor')
+    operation.replaceChildren(new Option('İşlem seç', ''), ...waiting(selected || {})
       .map(item => new Option(item.name + ' · deneme ' + item.attempt, item.id)));
     field.hidden = !operations.length;
     operation.required = Boolean(operations.length);
@@ -3584,14 +3579,12 @@ function productionTargetControls(jobs, quote, initial = {}) {
   job.addEventListener('change', update);
   update();
   if ([...operation.options].some(item => item.value === initial.operation)) operation.value = initial.operation;
-  section.append(studioField('Sonucun bağlanacağı ekip görevi', job), field,
-    element('p', 'İşlemli görevde yalnız seçilen işlem tamamlanır. Teslimi tüm işlemler bitince ayrıca onaya sun.'));
+  section.append(studioField('Sonucun bağlanacağı ekip görevi', job), field);
   return {section, read: () => {
     const selected = matching.find(item => item.id === job.value);
     const step = selected?.operations?.find(item => item.id === operation.value);
     if (selected?.operations?.length && !step) throw new Error('Sonuç bekleyen dış araç işlemini seç.');
-    return {job:job.value, job_version:selected?.versions[0]?.version || 0,
-      operation:step?.id || '', operation_attempt:step?.attempt ?? ''};
+    return result(selected, step);
   }};
 }
 
@@ -3637,7 +3630,9 @@ function productionCard(quote, project, jobs) {
     card.append(studioLink(option.provider + ' ekranını aç', pages[option.provider]));
     const file = studioControl('input', {type:'file', required:true,
       accept:(quote.kind === 'Video' ? 'video/*' : 'image/*') + ',.zip'});
-    const actual = studioControl('input', {type:'number', min:0, max:20000000, step:'0.001', required:true, value:option.quota ? '0' : ''});
+    // M3b-3: harcanan kredi teklifteki tahminle dolu gelir; farklıysa düzeltilir.
+    const actual = studioControl('input', {type:'number', min:0, max:20000000, step:'0.001', required:true,
+      value:option.quota ? '0' : option.total === null ? '' : String(option.total / 1000)});
     const target = productionTargetControls(jobs, quote);
     const save = studioForm('Üretim sonucunu kaydet', async () => {
       const picked = file.files[0];

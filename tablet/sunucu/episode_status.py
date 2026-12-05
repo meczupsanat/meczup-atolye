@@ -11,7 +11,7 @@ import workspace_tools as studio
 def costs(db, work):
     studio.work_row(db, work)
     rows=[dict(row) for row in db.execute('SELECT * FROM model_usage WHERE work=?', (work,))]
-    spent=sum(row['micros'] or 0 for row in rows if row['state'] in ('Tamamlandı','Elle teyit edildi'))
+    spent=sum(row['micros'] or 0 for row in rows if row['state'] in ('Tamamlandı','Elle teyit edildi','Üst sınırla kapandı'))
     held=sum(row['micros'] or 0 for row in rows if row['state'] in ('Çalışıyor','Belirsiz'))
     unknown=sum(row['micros'] is None for row in rows if row['state']!='Bütçe bekliyor')
     planned=0

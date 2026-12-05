@@ -897,16 +897,7 @@ function cinecodePane(work,localFiles,container){
     }
     juryBox.append(revCard);
    }
-   const jReviewer=projectInput('Bağımsız Görsel Jüri'),jScore=projectInput('7','number');
-   const jAns=Object.fromEntries((data.jury_questions||[]).map(q=>{const inp=projectInput();inp.placeholder='örn. 00:02 · gözlem notu';juryBox.append(studioField(q.question,inp));return [q.id,inp];}));
-   const jFix=projectInput();jFix.placeholder='örn. 00:03.5 · Yakınlaşma hızını artır';
-   juryBox.append(studioField('Jüri adı',jReviewer),studioField('Dürüst puan (1–10)',jScore),studioField('Öncelikli düzeltme önerisi (isteğe bağlı)',jFix),
-    studioButton('Jüri değerlendirmesini kaydet',async()=>{
-     const answers=Object.fromEntries(Object.entries(jAns).map(([k,inp])=>[k,{timecode:'00:00',note:(inp.value||'İncelendi.').trim()}]));
-     const fixes=jFix.value.trim()?[{timecode:'00:00',change:jFix.value.trim(),impact:'kalite'}]:[];
-     await api('/api/cinecode-islem',{work:work.id,action:'jury_review',storyboard:board.id,reviewer:jReviewer.value,score:Number(jScore.value),answers,fixes});
-     notify('Görsel jüri kaydı eklendi.');await load(board.id);
-    }));
+   // M3b-3: elle jüri formu (ad, puan, 6 cevap, düzeltme) kalktı; jüriyi yukarıdaki otomatik düğme çalıştırır.
    card.append(juryBox);
    area.append(card);
   }
@@ -976,13 +967,8 @@ function growthPane(work,localFiles,container){
     studioButton('Yanıtı onayla (otomatik göndermez)',async()=>{await api('/api/seri-buyume-islem',{action:'decide_reply',work:work.id,id:c.id,decision:'approve',confirmed:true});await load('comments');}));
    comBox.append(item);
   }
-  const cPlat=studioSelect([['YouTube','YouTube'],['Instagram','Instagram'],['X','X'],['TikTok','TikTok']]);
-  const cRef=projectInput(),cAuthor=projectInput(),cBody=projectInput();
-  comBox.append(studioField('Platform',cPlat),studioField('Gönderi',cRef),studioField('Yorumcu',cAuthor),studioField('Yorum metni',cBody),
-   studioButton('Yorumu dosyaya ekle',async()=>{
-    await api('/api/seri-buyume-islem',{action:'record_comment',work:work.id,platform:cPlat.value,post_ref:cRef.value,author:cAuthor.value,body:cBody.value});
-    await load('comments');
-   }));
+  // M3b-3 (sahip, 01:10): elle yorum girme formu kalktı. YouTube, X ve Instagram yorumları canlı yorum işçisiyle
+  // kendiliğinden gelir ve Meczup yanıt taslağı yazar (community_sync); bu listedeki eski kayıtlar okunur kalır.
   area.append(comBox);
 
   // 4. Budget-guarded ad proposal

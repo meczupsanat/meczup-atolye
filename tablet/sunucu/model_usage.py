@@ -1,7 +1,7 @@
 """Local model usage ledger, in millionths of a US dollar."""
 
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 
@@ -183,20 +183,22 @@ def reserve(database, work, subject, purpose, model, maximum, *, required_cap=No
     now_str = now_iso or studio.stamp()
     with database() as db:
         db.execute('BEGIN IMMEDIATE')
+        settle_uncertain(db)  # M3b-3: 24 saati geçen belirsiz kayıt elle teyit beklemeden kapanır
         cap = budget(db, work)
         if required_cap is not None and cap != required_cap:
             reason = 'Onaylanan model bütçesi değişti. Yeniden önizle.'
         elif cap is not None:
             spent, unknown = db.execute("""
-                SELECT COALESCE(SUM(micros),0), COUNT(*)-COUNT(micros)
+                SELECT COALESCE(SUM(micros),0),
+                       COALESCE(SUM(CASE WHEN micros IS NULL AND state!=? THEN 1 ELSE 0 END),0)
                 FROM model_usage WHERE work=? AND state!='Bütçe bekliyor'
-            """, (work,)).fetchone()
+            """, (SETTLED, work)).fetchone()
             if cap == 0:
                 reason = 'Model bütçesi sıfır. Yönetim’den sınırı kontrol et.'
             elif maximum is None:
                 reason = 'Bu model isteğinin üst maliyeti hesaplanamadı.'
             elif unknown:
-                reason = 'Tutarı belirsiz model kullanımı var. Yönetim’den sağlayıcı kaydını kontrol et.'
+                reason = 'Tutarı belirsiz model kullanımı var; en geç 24 saatte kendiliğinden kapanır.'
             elif maximum > cap - spent:
                 reason = 'Model bütçesi bu istek için yetersiz. Yönetim’den sınırı kontrol et.'
         # K4 Layer 2: Enforce monthly and per-work spending caps from autonomy_settings when no explicit model_budgets cap overrides
@@ -272,11 +274,34 @@ def reconcile(db, data):
     return {'ok': True}
 
 
+SETTLED = 'Üst sınırla kapandı'
+SETTLE_AFTER_HOURS = 24
+
+
+def settle_uncertain(db, now=None):
+    """M3b-3 (sahip, 21:35): "Teyidi kaydet" elle formu yerine Atölye'nin kendi kaydı.
+
+    Sağlayıcı kullanımı okunamayan (Belirsiz) çağrı 24 saat sonra çağrıdan önce ayrılan üst sınırla
+    kapanır: tutar harcanmış sayılır (bütçe tarafında ihtiyatlı; ayrılan tutar zaten bütçeden düşülmüştü).
+    Tutarı bilinmeyen (micros NULL) kayıt da kapanır, tutar boş kalır; böyle kayıt yalnız bütçe sınırı yokken
+    oluşabilir (sınır varken üst maliyeti hesaplanamayan çağrı hiç başlamaz), kapandıktan sonra bütçeyi kilitlemez."""
+    now = now or datetime.now(timezone.utc)
+    cutoff = (now - timedelta(hours=SETTLE_AFTER_HOURS)).isoformat(timespec='microseconds')
+    return db.execute(
+        "UPDATE model_usage SET state=?, note=? WHERE state='Belirsiz' AND created<=?",
+        (SETTLED, 'Sağlayıcı kullanımı okunamadı; 24 saat sonra çağrıdan önce ayrılan üst sınır harcanmış sayıldı.',
+         cutoff)).rowcount
+
+
+SPENT_STATES = ('Tamamlandı', 'Elle teyit edildi', SETTLED)
+
+
 def management(db):
+    settle_uncertain(db)
     return {
         'model_budgets': studio.rows(db.execute("""
             SELECT scopes.work, w.title, b.limit_micros,
-                   COALESCE(SUM(CASE WHEN u.state IN ('Tamamlandı','Elle teyit edildi') THEN u.micros END),0) AS used,
+                   COALESCE(SUM(CASE WHEN u.state IN ('Tamamlandı','Elle teyit edildi','Üst sınırla kapandı') THEN u.micros END),0) AS used,
                    COALESCE(SUM(CASE WHEN u.state IN ('Çalışıyor','Belirsiz') THEN u.micros END),0) AS held
             FROM (SELECT '' AS work UNION SELECT id FROM works) scopes
             LEFT JOIN works w ON w.id=scopes.work

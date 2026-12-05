@@ -29,6 +29,12 @@
    "gerekce": "Açılır pencere (İ3). Atölye araçlarının hepsi tek pencerede (desk-dialog) açılıyor; ajan balonu ve sohbet çerçevesi sürüklenen pencere. Sayfa içi panele dönecek (yeni madde M17)."
   },
   {
+   "dosya": "calisma.js",
+   "etiket": "^(Buldum|Bulamadım)$",
+   "karar": "karar",
+   "gerekce": "M3b-3: platform cevabı belirsiz yayında sahibin gözü (platform API'si teslimi doğrulamadı). Eski dört alanlı form (sonuç, bağlantı, not, onay kutusu) yerine iki dokunuş; dokunuş teyit, not Atölye'nin kaydı."
+  },
+  {
    "dosya": "index.html",
    "tür": "form",
    "etiket": "^#login$",
@@ -469,6 +475,26 @@
    "dosya": "calisma.js",
    "etiket": "Karşılaştırma sonucunu kaydet",
    "gerekce": "M3b-2: başka araçta üretilen yanıtı elle yazma. Koşular Atölye'nin kendi çalıştırmasıyla kaydedilir; sahip yalnız sonucu değerlendirir."
+  },
+  {
+   "dosya": "calisma.js",
+   "etiket": "Kontrolü kaydet",
+   "gerekce": "M3b-3: dört alanlı platform kontrol formu; yerine 'Buldum / Bulamadım' iki dokunuşu (seyreltme)."
+  },
+  {
+   "dosya": "calisma.js",
+   "etiket": "Teyidi kaydet",
+   "gerekce": "M3b-3: model kullanımının sağlayıcı tutarını elle girme. Belirsiz kayıt 24 saat sonra çağrıdan önce ayrılan üst sınırla kendiliğinden kapanır (model_usage.settle_uncertain); tutarı bilinmeyen kapanmış kayıt bütçeyi kilitlemez."
+  },
+  {
+   "dosya": "episode-studio.js",
+   "etiket": "Jüri değerlendirmesini kaydet",
+   "gerekce": "M3b-3: elle görsel jüri formu (ad, puan, 6 cevap, düzeltme). Aynı jüriyi 'Otomatik 6 Soruluk Görsel Jüri' düğmesi çalıştırır; jüri düzeltmelerini seçmek karar olarak kalır."
+  },
+  {
+   "dosya": "episode-studio.js",
+   "etiket": "Yorumu dosyaya ekle",
+   "gerekce": "M3b-3 (sahip, 01:10 'Kalksın'): yorumu elle kopyalayıp ayrı listeye yazma; oradan çıkan yanıt da gönderilmiyordu. YouTube, X ve Instagram yorumları canlı yorum işçisiyle kendiliğinden gelir, Meczup yanıt taslağı yazar (community_sync). TikTok yorumları API'den alınamıyor."
   }
  ],
  "tavan": [
@@ -479,6 +505,10 @@
   {
    "adım": "M3b-2",
    "sayı": 727
+  },
+  {
+   "adım": "M3b-3",
+   "sayı": 725
   }
  ]
 }

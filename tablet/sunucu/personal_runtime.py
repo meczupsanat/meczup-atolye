@@ -849,7 +849,7 @@ def goal_cost(db,goal):
     work=goals.get(db,goal)['work']
     cap=db.execute('SELECT limit_micros FROM model_budgets WHERE work=?',(work,)).fetchone()
     return {'external_calls':sum(r['state']!='Bütçe bekliyor' for r in records),
-        'spent_micros':sum(r['micros'] or 0 for r in records if r['state'] in ('Tamamlandı','Elle teyit edildi')),
+        'spent_micros':sum(r['micros'] or 0 for r in records if r['state'] in ('Tamamlandı','Elle teyit edildi','Üst sınırla kapandı')),
         'held_micros':sum(r['micros'] or 0 for r in records if r['state'] in ('Çalışıyor','Belirsiz')),
         'uncertain':sum(r['state']=='Belirsiz' for r in records),
         'work_budget_micros':cap[0] if cap else None,'currency':'USD','records':records}
