@@ -1256,6 +1256,12 @@ def free_agent_model():
     return model_usage.HYDROGEN
 
 
+def jury_review_model():
+    """M20: otomatik görsel jüri bir oda işi (Kurgu); odalar Pro'ya kendiliğinden çıkmaz (M2c-b).
+    Ücretsiz katmanda Gemini 4 Hydrogen, yoksa Flash; kota dolunca Flash'a geçişi çağrı yolu yapar."""
+    return free_agent_model() or resolve_live_gemini_tier('standard')
+
+
 class PaidConsentRequired(ValueError):
     """M3-soru (2): çağrı ücretsiz katmanda değil (ücretli model ya da kitap metni); sahibin onayı gerekir.
     Arayüz `consent_required` görünce onay kutusunu yalnız o zaman açar."""
@@ -3326,7 +3332,10 @@ class Handler(BaseHTTPRequestHandler):
                 if action=='jury_review':return cinecode_studio.record_jury_review(db,data)
                 if action=='ai_jury':
                     work_id=studio.field(data,'work',32)
-                    ai_fn=(lambda prompt:ask_gemini(resolve_live_gemini_tier('strong'),prompt,work=work_id,purpose='6 Soruluk Görsel Jüri')) if (API_KEY and data.get('use_ai') is True) else None
+                    # M20 (M2c-b: Pro yalnız Meczup'ta): jüri Kurgu odasının işi; ücretsiz katmanda Hydrogen (0 $),
+                    # Hydrogen kotası dolunca _ask_gemini_routed kendisi Flash'a geçer. Pro'ya hiç gitmez.
+                    jury_model=jury_review_model()
+                    ai_fn=(lambda prompt:ask_gemini(jury_model,prompt,work=work_id,purpose='6 Soruluk Görsel Jüri')) if (API_KEY and data.get('use_ai') is True) else None
                     return cinecode_studio.auto_ai_jury_review(db,asset_root(),data,model_call=ai_fn)
                 if action=='select_jury_fixes':return cinecode_studio.select_jury_fixes(db,data)
             raise ValueError('Geçerli bir 2.5D sahne işlemi seç.')
