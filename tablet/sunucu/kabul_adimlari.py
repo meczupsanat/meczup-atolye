@@ -30,6 +30,7 @@ GROUPS = {
     'S24': 'S24 Seri bağı',
     'KM': 'Kitap metni kuralları (6e)',
     'S27': 'S27 Model güncelliği',
+    'S30': 'S30 Dış servis bağlantıları',
     'S3': 'S3 Model düzeni',
     'S4': 'S4 Bütçe',
     'K17': 'K17 Bir kez bağla, kalıcı kalsın',
@@ -124,6 +125,11 @@ STEPS = [
     {'id': 'k17-oauth', 'group': 'K17', 'device': 'tablet', 'source': 'K17',
      'do': 'Bir sosyal hesabı tek dokunuşla bağla (tarayıcıda giriş → Atölye’ye dönüş).',
      'see': 'Dönüşte hesap bağlı; ertesi gün de bağlı kalıyor.'},
+    {'id': 's30-baglantilar', 'group': 'S30', 'device': 'tablet', 'source': 'S30 (8b, 8e)',
+     'do': 'Yönetim → Bağlantılar → Dış servisler: “Google izinlerini genişlet” ve “Meta izinlerini genişlet” (birer kez), '
+           'Tek tıkla OAuth’tan Threads’i bağla, EVDS anahtarını “Kaydet ve dene”.',
+     'see': 'Gmail, Drive ve Takvim satırları “Hazır”; Instagram → Facebook ve X → Threads “açık”; EVDS son gün değeriyle '
+            '“Bağlı”; bir hafta sonra Google bağlantısı hâlâ çalışıyor (OAuth “Test” durumu 7 günde düşürür).'},
 
     # ------------------------------------------------------------------ Ana ekran
     {'id': 'ekran-bakis', 'group': 'EK', 'device': 'tablet+phone', 'source': 'S29 (8b)',
