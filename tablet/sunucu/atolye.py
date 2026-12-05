@@ -1353,6 +1353,8 @@ def dis_servisler_action(data):
     if action == 'mirror':
         with database() as db:
             return dis_servisler.set_mirror(db, studio.field(data, 'target', 16), data.get('on') is True)
+    if action == 'dist_package':
+        return dis_servisler.distribution_package(database, asset_root(), studio.field(data, 'work', 32))
     if action == 'evds_save':
         return dis_servisler.evds_save(DB.parent, data)
     if action == 'evds_forget':

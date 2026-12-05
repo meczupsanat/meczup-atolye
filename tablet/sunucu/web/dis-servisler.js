@@ -31,6 +31,7 @@ function renderS30Section() {
     host.append(renderS30Calendar(data, load));
     host.append(renderS30Mirrors(data, load));
     host.append(renderS30Evds(data, load));
+    host.append(renderS30Distribution(data));
   };
   load().catch(err => host.replaceChildren(element('p', err.message, 'studio-error')));
   return wrap;
@@ -165,5 +166,21 @@ function renderS30Evds(data, reload) {
     await api('/api/dis-servisler', {action: 'evds_forget'});
     await reload();
   }));
+  return box;
+}
+
+function renderS30Distribution(data) {
+  const box = element('div', '', 'studio-record s30-dist');
+  box.append(element('strong', 'Müzik dağıtım paketi (Spotify, Apple Music…)'),
+    element('p', 'Herkese açık yükleme API\'si yok; Atölye ses (WAV), kapak, künye ve sözü tek pakette hazırlar, yükleme dağıtımcıda sende. Google Flow da elle kalır.', 'sub'));
+  const work = studioSelect((data.works || []).map(w => [w.id, w.title]));
+  const out = element('div', '', 'studio-message');
+  const f = studioForm('Dağıtım paketini hazırla', async () => {
+    const res = await api('/api/dis-servisler', {action: 'dist_package', work: work.value});
+    out.replaceChildren(element('p', res.name + ' esere eklendi · ' + res.files.length + ' dosya'),
+      ...res.missing.map(n => element('p', '• ' + n, 'sub')));
+  });
+  f.form.append(studioField('Eser', work), f.action, out);
+  box.append(f.form);
   return box;
 }

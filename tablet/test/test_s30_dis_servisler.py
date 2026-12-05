@@ -431,3 +431,67 @@ class EvdsTests(Base):
             self.assertEqual(ds.status(db, self.folder)['evds']['series'], 'TP.MK.F.BILESIK')
         ds.evds_forget(self.folder)
         self.assertIsNone(ds.evds_config(self.folder))
+
+
+class DistributionTests(unittest.TestCase):
+    def setUp(self):
+        import io
+        import json as _json
+        import atolye
+        import project_center
+        import test_workflow_operations as fixtures
+        from PIL import Image
+        self.atolye, self.pc = atolye, project_center
+        self.fx = fixtures.WorkflowOperationsTest('test_concurrent_retries_claim_only_one_execution')
+        self.fx.setUp()
+        self.addCleanup(self.fx.doCleanups)
+        img = io.BytesIO()
+        Image.new('RGB', (1000, 1000), (20, 30, 40)).save(img, 'PNG')
+        self.png = img.getvalue()
+        with atolye.database() as db:
+            db.execute('UPDATE works SET rooms=? WHERE id=?', (_json.dumps(list(studio.ROOMS)), self.fx.work))
+
+    def save(self, name, data):
+        with self.atolye.database() as db:
+            return self.pc.save_file(db, self.atolye.asset_root(), self.fx.work, name, data, room='Müzisyen', agent='Müzisyen')
+
+    def package(self):
+        import io
+        import zipfile
+        res = self.atolye.dis_servisler_action({'action': 'dist_package', 'work': self.fx.work})
+        with self.atolye.database() as db:
+            data = self.pc.asset(db, self.atolye.asset_root(), self.fx.work, res['asset'])
+        with zipfile.ZipFile(io.BytesIO((self.atolye.asset_root() / data['id']).read_bytes())) as zf:
+            return res, {n: zf.read(n) for n in zf.namelist()}
+
+    def test_lossless_audio_cover_check_and_card(self):
+        import json as _json
+        with self.assertRaisesRegex(ValueError, 'ses dosyası yok'):
+            self.atolye.dis_servisler_action({'action': 'dist_package', 'work': self.fx.work})
+        self.save('eşik-final.wav', b'RIFF....WAVEfmt ')
+        self.save('kapak.png', self.png)
+        self.save('eşik-söz.txt', 'Zamanın sonsuzluğunu ararken\nbir eşikte durdum.'.encode())
+        res, files = self.package()
+        self.assertEqual(sorted(files), ['00-kunye.json', '00-kunye.txt', '01-ses.wav', '02-kapak.png', '03-soz.txt'])
+        self.assertEqual(files['01-ses.wav'], b'RIFF....WAVEfmt ')
+        meta = _json.loads(files['00-kunye.json'])
+        self.assertEqual((meta['sanatci'], meta['yapay_zeka'], meta['isrc']), ('Meczup', False, ''))
+        self.assertIn('Kapak 1000×1000', ' '.join(res['missing']))
+        self.assertIn('bir eşikte durdum', files['03-soz.txt'].decode())
+        with self.atolye.database() as db:
+            note = db.execute("SELECT answer FROM meczup_conversation WHERE mode='bildirim' ORDER BY rowid DESC").fetchone()[0]
+            room = db.execute('SELECT room FROM room_files WHERE asset=?', (res['asset'],)).fetchone()[0]
+        self.assertIn('Müzik Atölyesi bildirdi', note)
+        self.assertIn('Yükleme sende', note)
+        self.assertEqual(room, 'Müzisyen')
+        _, again = self.package()  # paket kendini yeniden pakete koymaz
+        self.assertNotIn('dağıtım paketi', ' '.join(again))
+
+    def test_lossy_audio_without_ffmpeg_is_flagged(self):
+        from unittest.mock import patch
+        self.save('suno.mp3', b'ID3 sahte mp3')
+        with patch.object(ds, '_to_wav', lambda path: None):
+            res, files = self.package()
+        self.assertIn('01-ses.mp3', files)
+        self.assertTrue(any('WAV yok' in n for n in res['missing']))
+        self.assertTrue(any('Kapak yok' in n for n in res['missing']))

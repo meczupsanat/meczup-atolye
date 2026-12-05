@@ -6,11 +6,12 @@ Ayrıntılı tablo: ``docs/S30_DIS_SERVISLER.md``. Kurallar:
 - 1–3 mevcut Google bağlantısına ek kapsamdır; eski bağlantıda iz yoksa "Google izinlerini genişlet" bir kez.
 - Ağ çağrıları veritabanı işleminin dışında yapılır; burada yalnız saf yardımcılar ve kayıt işleri vardır.
 
-Bölümler: ortak (izin denetimi, durum) · 1 Gmail taslak + onaylı gönderim · 2 Drive/Docs okuma ve içe alma · 3 Google Takvim · 4 Facebook Sayfası (aynı kararla) · 5 Threads · 6 TCMB EVDS.
+Bölümler: ortak (izin denetimi, durum) · 1 Gmail taslak + onaylı gönderim · 2 Drive/Docs okuma ve içe alma · 3 Google Takvim · 4 Facebook Sayfası (aynı kararla) · 5 Threads · 6 TCMB EVDS · 7 dağıtım paketi (yükleme elle).
 """
 import base64
 import json
 import re
+from pathlib import Path
 from email.message import EmailMessage
 from email.utils import parseaddr
 from urllib.error import HTTPError
@@ -613,3 +614,116 @@ def evds_forget(folder):
     import secret_store
     secret_store.remove_secret(folder, 'evds')
     return {'connected': False}
+
+
+# ------------------------------------------------------------------ 7 · Dağıtım paketi (S30: gerekçeli elle)
+# Spotify / Apple Music'e herkese açık yükleme API'si yok; yüklemeyi sahip dağıtımcıda yapar. Atölye paketi hazırlar.
+
+AUDIO = ('.wav', '.flac', '.aiff', '.mp3', '.m4a', '.aac', '.ogg', '.opus')
+LOSSLESS = ('.wav', '.flac', '.aiff')
+IMAGES = ('.png', '.jpg', '.jpeg')
+
+
+def _latest(db, work, suffixes, exclude=()):
+    for row in db.execute('SELECT id,name,created FROM assets WHERE work=? ORDER BY created DESC, rowid DESC', (work,)):
+        lowered = row['name'].lower()
+        if lowered.endswith(suffixes) and not any(x in lowered for x in exclude):
+            return dict(row)
+    return None
+
+
+def _to_wav(path, *, run=None):
+    """FFmpeg'li cihazda (bilgisayar istasyonu, masaüstü) kayıpsız WAV 44,1 kHz / 16 bit; yoksa None."""
+    import shutil
+    import subprocess
+    import tempfile
+    if not shutil.which('ffmpeg'):
+        return None
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / 'ses.wav'
+        (run or subprocess.run)(['ffmpeg', '-v', 'error', '-y', '-i', str(path), '-ar', '44100', '-sample_fmt', 's16',
+                                 str(out)], check=True, capture_output=True, timeout=300)
+        return out.read_bytes()
+
+
+def distribution_package(database, root, work, *, now=None):
+    """Müzisyen odasının çıktısı: ses (WAV tercih), kapak, künye (JSON + metin), söz → eserde tek ZIP.
+    Eksikler pakette ve sonuçta açıkça yazılır; hiçbir şey yüklenmez."""
+    import io
+    import zipfile
+    from datetime import datetime, timezone
+    import project_center
+    now = now or datetime.now(timezone.utc)
+    with database() as db:
+        row = studio.work_row(db, work)
+        audio = _latest(db, work, AUDIO, exclude=('dağıtım paketi',))
+        cover = _latest(db, work, IMAGES)
+        text = db.execute('SELECT body FROM document_versions WHERE work=? ORDER BY version DESC LIMIT 1', (work,)).fetchone()
+        lyric_file = _latest(db, work, ('.txt', '.md'))
+        ai = bool(db.execute("SELECT 1 FROM sqlite_master WHERE name='suno_jobs'").fetchone() and db.execute(
+            "SELECT 1 FROM suno_jobs WHERE work=? AND state IN ('secim','tamam')", (work,)).fetchone())
+    if not audio:
+        raise ValueError('Eserde ses dosyası yok; önce müziği üret ya da yükle.')
+    title = row['title']
+    notes, files = [], {}
+    audio_path = root / audio['id']
+    suffix = Path(audio['name']).suffix.lower()
+    if suffix in LOSSLESS:
+        files['01-ses' + suffix] = audio_path.read_bytes()
+    else:
+        try:
+            wav = _to_wav(audio_path)
+        except Exception:
+            wav = None
+        if wav:
+            files['01-ses.wav'] = wav
+            notes.append(f"Ses {suffix} kaynaktan WAV 44,1 kHz / 16 bit'e çevrildi (kayıplı kaynaktan; kalite artmaz).")
+        else:
+            files['01-ses' + suffix] = audio_path.read_bytes()
+            notes.append(f'WAV yok: ses {suffix}. Dağıtımcılar WAV/FLAC ister — bilgisayar açıkken paketi yeniden hazırla '
+                         '(FFmpeg ile WAV) ya da Suno\'dan WAV indir.')
+    if cover:
+        data = (root / cover['id']).read_bytes()
+        files['02-kapak' + Path(cover['name']).suffix.lower()] = data
+        try:
+            from PIL import Image
+            with Image.open(io.BytesIO(data)) as img:
+                w, h = img.size
+            if w != h or w < 3000:
+                notes.append(f'Kapak {w}×{h}: dağıtımcılar kare ve en az 3000×3000 ister.')
+        except Exception:
+            notes.append('Kapak ölçüsü okunamadı; kare ve en az 3000×3000 olmalı.')
+    else:
+        notes.append('Kapak yok: kare, en az 3000×3000 bir görsel ekle.')
+    lyrics = ''
+    if text and text[0].strip():
+        lyrics = text[0]
+    elif lyric_file:
+        lyrics = (root / lyric_file['id']).read_bytes().decode('utf-8', errors='replace')
+    if lyrics:
+        files['03-soz.txt'] = lyrics.encode('utf-8')
+    else:
+        notes.append('Söz yok (enstrümantalse sorun değil).')
+    meta = {'baslik': title, 'sanatci': 'Meczup', 'dil': 'tr', 'tur': row['kind'], 'soz_yazari': 'Meczup',
+            'besteci': 'Meczup' + (' (Suno ile yapay zekâ destekli üretim)' if ai else ''),
+            'yapay_zeka': ai, 'acik_icerik': False, 'isrc': '', 'upc': '', 'yayin_tarihi': '',
+            'hazirlandi': now.isoformat(), 'dosyalar': sorted(files), 'eksikler': notes,
+            'not': 'ISRC/UPC dağıtımcı verir. Yükleme sende: Spotify/Apple Music için herkese açık yükleme API\'si yok.'}
+    files['00-kunye.json'] = json.dumps(meta, ensure_ascii=False, indent=2).encode('utf-8')
+    files['00-kunye.txt'] = '\n'.join([f'Başlık: {title}', 'Sanatçı: Meczup', f"Besteci: {meta['besteci']}",
+                                       'Söz yazarı: Meczup', 'Dil: Türkçe',
+                                       f"Yapay zekâ beyanı: {'evet (Suno)' if ai else 'hayır'}", '', 'Eksikler:',
+                                       *(['- ' + n for n in notes] or ['- yok'])]).encode('utf-8')
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, 'w', zipfile.ZIP_DEFLATED) as zf:
+        for name in sorted(files):
+            zf.writestr(name, files[name])
+    name = f'{title[:80]} · dağıtım paketi.zip'
+    with database() as db:
+        db.execute('BEGIN IMMEDIATE')
+        saved = project_center.save_file(db, root, work, name, buffer.getvalue(), room='Müzisyen', agent='Müzisyen')
+        import chain_voice
+        chain_voice.post(db, 'dagitim:' + saved['asset'], chain_voice.line(
+            'Müzisyen', title, 'dağıtım paketi hazır (ses, kapak, künye, söz)'
+            + (f' · {len(notes)} eksik' if notes else '') + '. Yükleme sende.', ask=False))
+    return {**saved, 'files': sorted(files), 'missing': notes, 'ai': ai}

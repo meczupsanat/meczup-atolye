@@ -202,6 +202,13 @@ finally:
     await addDetails.getByRole('button', {name: 'Hesabı kalıcı olarak ekle', exact: true}).click();
     await pad.getByText(/Meczup Müzik X/).waitFor();
     await pad.getByText(/Kalıcı \(Şifreli Kasa\)/).waitFor();
+    // S30: dış servisler paneli Bağlantılar'da (Google bağlı değil → izin satırları "bağlı değil").
+    await pad.getByRole('heading', {name: 'Dış servisler (S30)', exact: true}).waitFor();
+    const s30 = pad.locator('#desk-content .s30-panel');
+    for (const part of ['[data-s30-service="gmail"]', '[data-s30-service="drive"]', '[data-s30-service="calendar"]',
+      '.s30-gmail', '.s30-drive', '.s30-calendar', '[data-mirror="facebook"]', '[data-mirror="threads"]', '.s30-evds', '.s30-dist'])
+      await s30.locator(part).first().waitFor();
+    assert.match(await s30.locator('[data-s30-service="gmail"]').innerText(), /Google hesabı bağlı değil/);
     await pad.locator('#desk-close').click();
 
     // 1C. Full Religious/Official/Social Calendar + Tasarı Active Radar + 10-Room 1/3/5h Open Research + Radar İz Defteri
