@@ -556,11 +556,13 @@ def parse_lines(text):
     return out
 
 
-def record_forecasts(db, items, *, source, origin, agent, limit):
+def record_forecasts(db, items, *, source, origin, agent, limit, now=None):
     """Ayrıştırılmış satırları kayda geçirir. Taban: kayıtlı serinin son değeri. Döner: kaydedilenler."""
     saved = []
-    now = studio.stamp()
-    today = local_now().date().isoformat()
+    stamp = studio.stamp()
+    # Ufkun başladığı gün döngünün saatinden (`cycle(now=…)`); gerçek saat okunursa İstanbul'da gece yarısından
+    # sonra (UTC 21:00–24:00) vade bir gün kayıyordu.
+    today = local_now(now).date().isoformat()
     for item in items[:limit]:
         points = series(db, item['instrument'], 1)
         if not points:
@@ -568,7 +570,7 @@ def record_forecasts(db, items, *, source, origin, agent, limit):
         base_day, base = points[-1]
         dupe = db.execute("SELECT 1 FROM finance_forecasts WHERE instrument=? AND horizon=? AND kind=? AND source=? "
                           "AND substr(created,1,10)=substr(?,1,10) AND state!='withdrawn'",
-                          (item['instrument'], item['horizon'], item['kind'], source, now)).fetchone()
+                          (item['instrument'], item['horizon'], item['kind'], source, stamp)).fetchone()
         if dupe:
             continue
         band = band_for(item['instrument'], item['horizon'], item.get('band_override'))
@@ -579,7 +581,7 @@ def record_forecasts(db, items, *, source, origin, agent, limit):
         db.execute('INSERT INTO finance_forecasts VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,NULL,NULL,NULL,NULL,NULL,?,NULL)',
                    (identity, item['kind'], source, origin, agent, item['instrument'], item['direction'],
                     item['horizon'], band, item['confidence'], item['rationale'], item['line'],
-                    base_day, base, due, 'open', now))
+                    base_day, base, due, 'open', stamp))
         saved.append({**item, 'id': identity, 'baseline_day': base_day, 'baseline': base, 'due': due, 'band': band,
                       'today': today})
     return saved
@@ -833,7 +835,7 @@ def cycle(database, *, fetch=None, model_call=None, model_name='', now=None, for
                    (identity, day, headline, body, json.dumps(items, ensure_ascii=False),
                     json.dumps(gundem, ensure_ascii=False), used, note, 'hazir', stamp, stamp))
         saved = record_forecasts(db, parse_lines(body), source='rapor', origin=identity, agent=AGENT,
-                                 limit=MAX_REPORT_FORECASTS) if used else []
+                                 limit=MAX_REPORT_FORECASTS, now=now) if used else []
         _set_meta(db, 'last_failure', '')
         _set_meta(db, 'last_error', '')
         import chain_voice
