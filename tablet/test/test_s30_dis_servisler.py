@@ -286,3 +286,76 @@ class CalendarTests(Base):
         gone = ds.calendar_sync(self.database, self.folder, call=self.calendar_call(), now=self.now, force=True)
         self.assertEqual(gone['removed'], 1)
         self.assertEqual(self.calls[-2][0], 'DELETE')
+
+
+class MirrorTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.root = self.folder / 'eserler'
+        self.root.mkdir()
+        with self.database() as db:
+            db.execute("INSERT INTO works(id,title,kind,rooms,created) VALUES('w1','Eşik','Video','[]',?)", (studio.stamp(),))
+            db.execute("INSERT INTO assets VALUES('a1','w1','eşik-reels.mp4',4,NULL,?)", (studio.stamp(),))
+            for pid, plat in (('p1', 'Instagram'), ('p2', 'YouTube')):
+                db.execute("INSERT INTO publication(id,platform,account,title,body,work,asset,due,status,created,mode) "
+                           "VALUES(?,?,'Meczup','Eşik','Bir eşikte durdum.','w1','a1','2026-12-05T10:00:00+00:00',"
+                           "'Gönderiliyor',?,'instagram_reel')", (pid, plat, studio.stamp()))
+        (self.root / 'a1').write_bytes(b'MP4!')
+
+    def meta(self, scopes):
+        with self.database() as db:
+            social_accounts.save_account(db, self.folder, provider='instagram', account_id='ig1', label='meczup',
+                                         page_id='pg1', access_token='user', client_id='app', client_secret='s',
+                                         expires_in=60 * 86400, scopes=scopes)
+
+    def finish(self, pid, status='Reels yayımlandı'):
+        with self.database() as db:
+            db.execute("UPDATE publication SET status=? WHERE id=?", (status, pid))
+            return ds.on_published(db, pid)
+
+    def test_instagram_reel_goes_to_page_with_same_decision(self):
+        self.meta('instagram_basic,pages_show_list')  # izin yok → kuyruk yok
+        self.assertIsNone(self.finish('p1'))
+        with self.database() as db:
+            self.assertTrue(ds.status(db)['meta_extend'])
+            db.execute("UPDATE publication SET status='Gönderiliyor' WHERE id='p1'")
+        self.meta('instagram_basic,pages_show_list,pages_manage_posts')
+        self.assertEqual(self.finish('p1'), 'facebook')
+        self.assertIsNone(self.finish('p2', 'Yayımlandı'))  # YouTube'un ikinci yeri yok
+        with self.database() as db:
+            self.assertIsNone(ds.on_published(db, 'p1'))  # aynı yayın iki kez kuyruğa girmez
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM meta_mirror').fetchone()[0], 1)
+
+        def call(method, url, token='', body=None, headers=None, **kw):
+            self.calls.append((method, url, token, body, headers))
+            if url.startswith(ds.GRAPH + 'pg1?'):
+                return {'access_token': 'page-token'}
+            return {'id': 'vid9'}
+        done = ds.run_mirrors(self.database, self.folder, self.root, call=call)
+        self.assertEqual(done[0]['state'], 'tamam', done)
+        method, url, token, body, headers = self.calls[1]
+        self.assertEqual((method, url, token), ('POST', ds.GRAPH_VIDEO + 'pg1/videos', 'page-token'))
+        self.assertIn(b'name="description"\r\n\r\nBir e\xc5\x9fikte durdum.', body)
+        self.assertIn(b'MP4!', body)
+        self.assertTrue(headers['Content-Type'].startswith('multipart/form-data; boundary='))
+        self.assertEqual(ds.run_mirrors(self.database, self.folder, self.root, call=call), [])
+
+    def test_toggle_off_and_failure_is_told_once(self):
+        self.meta('pages_manage_posts')
+        with self.database() as db:
+            ds.set_mirror(db, 'facebook', False)
+        self.assertIsNone(self.finish('p1'))
+        with self.database() as db:
+            ds.set_mirror(db, 'facebook', True)
+            db.execute("UPDATE publication SET status='Gönderiliyor' WHERE id='p1'")
+        self.finish('p1')
+
+        def broken(method, url, token='', body=None, **kw):
+            raise ds.ServiceError('Servis HTTP 500 döndü.')
+        done = ds.run_mirrors(self.database, self.folder, self.root, call=broken)
+        self.assertEqual(done[0]['state'], 'hata')
+        with self.database() as db:
+            notes = [r[0] for r in db.execute("SELECT answer FROM meczup_conversation WHERE mode='bildirim'")]
+            self.assertEqual(len(notes), 1)
+            self.assertIn('Facebook Sayfası paylaşımı gitmedi', notes[0])
+            self.assertEqual(ds.status(db)['mirror_recent'][0]['state'], 'hata')

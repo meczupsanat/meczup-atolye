@@ -29,6 +29,7 @@ function renderS30Section() {
     host.append(renderS30Gmail(data, load));
     host.append(renderS30Drive(data));
     host.append(renderS30Calendar(data, load));
+    host.append(renderS30Mirrors(data, load));
   };
   load().catch(err => host.replaceChildren(element('p', err.message, 'studio-error')));
   return wrap;
@@ -114,5 +115,30 @@ function renderS30Calendar(data, reload) {
     notify(res.skipped ? 'Takvim izni yok; önce Google izinlerini genişlet.' : 'Takvim eşitlendi: ' + res.written + ' yazıldı, ' + res.removed + ' kaldırıldı.');
     await reload();
   }));
+  return box;
+}
+
+function renderS30Mirrors(data, reload) {
+  const box = element('div', '', 'studio-record s30-mirrors');
+  box.append(element('strong', 'Aynı kararla ikinci yer'),
+    element('p', 'Onayladığın paylaşım yayımlanınca bağlı ikinci yere de gider; ayrıca onay istemez. Kapatabilirsin.', 'sub'));
+  const sources = {facebook: 'Instagram', threads: 'X'};
+  for (const [target, m] of Object.entries(data.mirrors || {})) {
+    const row = element('div', '', 'studio-actions-row');
+    row.dataset.mirror = target;
+    row.append(element('span', sources[target] + ' → ' + m.label + ' · ' + (m.ready ? (m.on ? 'açık' : 'kapalı') : 'bağlı değil')));
+    if (m.ready) row.append(studioButton(m.on ? 'Kapat' : 'Aç', async () => {
+      await api('/api/dis-servisler', {action: 'mirror', target, on: !m.on});
+      await reload();
+    }));
+    box.append(row);
+  }
+  if (data.meta_extend) box.append(studioButton('Meta izinlerini genişlet (Facebook Sayfası, bir kez)', async () => {
+    const started = await api('/api/dis-servisler', {action: 'extend', provider: 'instagram'});
+    window.open(started.authorize_url, '_blank', 'noopener');
+  }));
+  for (const r of data.mirror_recent || []) {
+    box.append(element('p', (r.state === 'tamam' ? '✓ ' : r.state === 'hata' ? '⚠ ' : '… ') + (data.mirrors?.[r.target]?.label || r.target) + ' · ' + r.title + (r.result ? ' · ' + r.result : ''), r.state === 'hata' ? 'studio-error' : 'sub'));
+  }
   return box;
 }

@@ -1350,6 +1350,9 @@ def dis_servisler_action(data):
                                         confirmed=data.get('confirmed') is True)
     if action == 'gmail_discard':
         return dis_servisler.gmail_discard(database, DB.parent, studio.field(data, 'id', 32))
+    if action == 'mirror':
+        with database() as db:
+            return dis_servisler.set_mirror(db, studio.field(data, 'target', 16), data.get('on') is True)
     if action == 'calendar_sync':
         result = dis_servisler.calendar_sync(database, DB.parent, force=True)
         with database() as db:
@@ -5278,8 +5281,10 @@ def check_social_publication(entry):
 
 
 def finish_publication(db, identity, status, result):
-    db.execute("UPDATE publication SET status=?,result=? WHERE id=? "
-               "AND status IN ('Gönderiliyor','Durum sorgulanıyor')", (status, result, identity))
+    changed = db.execute("UPDATE publication SET status=?,result=? WHERE id=? "
+                         "AND status IN ('Gönderiliyor','Durum sorgulanıyor')", (status, result, identity)).rowcount
+    if changed:
+        dis_servisler.on_published(db, identity)  # S30-4/5: aynı kararla ikinci yer (yalnız kuyruk, ağ yok)
 
 
 def reschedule_social_check(db, entry, exc):
@@ -5394,6 +5399,7 @@ def publication_worker_cycle():
     try:
         publication_tick()
         calendar_tick()
+        dis_servisler.run_mirrors(database, DB.parent, asset_root())
     except sqlite3.Error:
         error = 'Takvim veritabanı işlemi tamamlanamadı.'
     except Exception as exc:

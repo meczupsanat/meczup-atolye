@@ -6,7 +6,7 @@ Ayrıntılı tablo: ``docs/S30_DIS_SERVISLER.md``. Kurallar:
 - 1–3 mevcut Google bağlantısına ek kapsamdır; eski bağlantıda iz yoksa "Google izinlerini genişlet" bir kez.
 - Ağ çağrıları veritabanı işleminin dışında yapılır; burada yalnız saf yardımcılar ve kayıt işleri vardır.
 
-Bölümler: ortak (izin denetimi, durum) · 1 Gmail taslak + onaylı gönderim · 2 Drive/Docs okuma ve içe alma · 3 Google Takvim.
+Bölümler: ortak (izin denetimi, durum) · 1 Gmail taslak + onaylı gönderim · 2 Drive/Docs okuma ve içe alma · 3 Google Takvim · 4 Facebook Sayfası (aynı kararla) · 5 Threads.
 """
 import base64
 import json
@@ -32,6 +32,13 @@ NEEDS = {
 CALENDAR = 'https://www.googleapis.com/calendar/v3/'
 CALENDAR_EVERY_MIN = 60
 CALENDAR_STATES = ('Onaylandı', 'Planlandı', 'Onay bekliyor')
+GRAPH = 'https://graph.facebook.com/v24.0/'
+GRAPH_VIDEO = 'https://graph-video.facebook.com/v24.0/'
+PUBLISHED = ('Yayımlandı', 'Reels yayımlandı')
+# Aynı kararla ikinci yer (S30-4/5): kaynak platform → hedef. Sahip kaynağı onayladığında hedef de onaylıdır.
+MIRRORS = {'Instagram': 'facebook'}
+MIRROR_LABEL = {'facebook': 'Facebook Sayfası', 'threads': 'Threads'}
+FB_MEDIA_LIMIT = 200 * 1024 * 1024
 DRIVE = 'https://www.googleapis.com/drive/v3/files'
 DOC_MIME = 'application/vnd.google-apps.document'
 DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
@@ -57,6 +64,9 @@ def initialize(db):
       CREATE TABLE IF NOT EXISTS service_state(key TEXT PRIMARY KEY, value TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS calendar_links(publication TEXT PRIMARY KEY, event TEXT NOT NULL,
         signature TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS meta_mirror(id TEXT PRIMARY KEY, publication TEXT NOT NULL, target TEXT NOT NULL,
+        state TEXT NOT NULL, result TEXT NOT NULL DEFAULT '', created TEXT NOT NULL, updated TEXT NOT NULL,
+        UNIQUE(publication, target));
       CREATE TABLE IF NOT EXISTS calendar_upcoming(id TEXT PRIMARY KEY, start TEXT NOT NULL, summary TEXT NOT NULL,
         all_day INTEGER NOT NULL);
     ''')
@@ -139,11 +149,18 @@ def status(db):
         "SELECT id,to_addr,subject,body,state,note,created,updated FROM gmail_drafts "
         "WHERE state IN ('taslak','hata') ORDER BY created DESC LIMIT 20")]
     works = [{'id': r[0], 'title': r[1]} for r in db.execute('SELECT id,title FROM works ORDER BY created DESC LIMIT 80')]
+    mirrors = {t: {'label': MIRROR_LABEL[t], 'on': mirror_enabled(db, t), 'ready': _target_ready(db, t)}
+               for t in MIRROR_LABEL}
+    recent = [dict(r) for r in db.execute(
+        "SELECT m.target,m.state,m.result,m.updated,p.title FROM meta_mirror m JOIN publication p ON p.id=m.publication "
+        "ORDER BY m.updated DESC LIMIT 8")]
     calendar = {'id': _get_state(db, 'calendar_id'), 'last': _get_state(db, 'calendar_last'),
                 'error': _get_state(db, 'calendar_error'), 'brief': calendar_brief(db)}
     return {'google': google[0] if google else '', 'google_extend': bool(google) and any(
         r['state'] == 'izin' for r in rows), 'services': rows, 'gmail_drafts': drafts, 'works': works,
-            'calendar': calendar}
+            'calendar': calendar, 'mirrors': mirrors, 'mirror_recent': recent,
+            'meta_extend': bool(db.execute("SELECT 1 FROM social_accounts WHERE provider='instagram' AND connected=1")
+                                .fetchone()) and 'pages_manage_posts' not in social_accounts.granted_scopes(db, 'instagram')}
 
 
 # ------------------------------------------------------------------ 1 · Gmail taslak + onaylı gönderim
@@ -407,3 +424,116 @@ def calendar_brief(db, now=None):
     first = rows[0]
     more = f' (+{len(rows) - 1} etkinlik daha)' if len(rows) > 1 else ''
     return f"Takvimde: {first['summary']} · {first['start'][:16].replace('T', ' ')}{more}."
+
+
+# ------------------------------------------------------------------ 4 · Facebook Sayfası (aynı kararla)
+
+def mirror_enabled(db, target):
+    """Varsayılan açık: bağlantıyı kurmak tercihin kendisidir; panelden kapatılabilir."""
+    return _get_state(db, 'mirror_' + target, '1') == '1'
+
+
+def set_mirror(db, target, on):
+    if target not in MIRROR_LABEL:
+        raise ValueError('Aynı kararla paylaşım hedefini seç.')
+    _set_state(db, 'mirror_' + target, '1' if on else '0')
+    return {'target': target, 'on': bool(on)}
+
+
+def _target_ready(db, target):
+    if target == 'facebook':
+        row = db.execute("SELECT page_id FROM social_accounts WHERE provider='instagram' AND connected=1 "
+                         "ORDER BY is_primary DESC, updated DESC LIMIT 1").fetchone()
+        return bool(row and row[0]) and 'pages_manage_posts' in social_accounts.granted_scopes(db, 'instagram')
+    return bool(db.execute("SELECT 1 FROM social_accounts WHERE provider='threads' AND connected=1").fetchone())
+
+
+def on_published(db, publication):
+    """Yayın sonuçlandığında (aynı işlemde): hedef açık ve bağlıysa ikinci yer kuyruğa girer. Ağ çağrısı yok."""
+    row = db.execute('SELECT platform,status FROM publication WHERE id=?', (publication,)).fetchone()
+    if not row or row['status'] not in PUBLISHED:
+        return None
+    target = MIRRORS.get(row['platform'])
+    if not target or not mirror_enabled(db, target) or not _target_ready(db, target):
+        return None
+    now = studio.stamp()
+    added = db.execute("INSERT OR IGNORE INTO meta_mirror VALUES(?,?,?,'bekliyor','',?,?)",
+                       (studio.identifier(), publication, target, now, now)).rowcount
+    return target if added else None
+
+
+def _facebook_page(db, folder, call):
+    row = db.execute("SELECT account_id,page_id FROM social_accounts WHERE provider='instagram' AND connected=1 "
+                     "ORDER BY is_primary DESC, updated DESC LIMIT 1").fetchone()
+    user_token, _ = social_accounts.get_valid_token(db, folder, 'instagram', row['account_id'])
+    return row['page_id'], user_token
+
+
+def _multipart(fields, file_field, name, content, mime):
+    boundary = 'meczup' + studio.identifier()
+    out = bytearray()
+    for key, value in fields.items():
+        out += f'--{boundary}\r\nContent-Disposition: form-data; name="{key}"\r\n\r\n{value}\r\n'.encode()
+    out += (f'--{boundary}\r\nContent-Disposition: form-data; name="{file_field}"; filename="{name}"\r\n'
+            f'Content-Type: {mime}\r\n\r\n').encode() + content + f'\r\n--{boundary}--\r\n'.encode()
+    return bytes(out), 'multipart/form-data; boundary=' + boundary
+
+
+def facebook_post(page, page_token, message, media=None, *, call=None):
+    """Metin → /feed, görsel → /photos, video → /videos (çok parçalı tek yükleme, ≤ 200 MB)."""
+    call = call or http
+    if not media:
+        return call('POST', GRAPH + page + '/feed', page_token, {'message': message}, form=True)
+    name, content = media
+    suffix = name.rsplit('.', 1)[-1].lower()
+    if len(content) > FB_MEDIA_LIMIT:
+        raise ServiceError('Medya 200 MB sınırını aşıyor.')
+    if suffix in ('mp4', 'mov', 'webm'):
+        body, ctype = _multipart({'description': message}, 'source', name, content, 'video/' + ('quicktime' if suffix == 'mov' else suffix))
+        return call('POST', GRAPH_VIDEO + page + '/videos', page_token, body, headers={'Content-Type': ctype})
+    if suffix in ('jpg', 'jpeg', 'png'):
+        body, ctype = _multipart({'caption': message}, 'source', name, content, 'image/' + ('jpeg' if suffix == 'jpg' else suffix))
+        return call('POST', GRAPH + page + '/photos', page_token, body, headers={'Content-Type': ctype})
+    return call('POST', GRAPH + page + '/feed', page_token, {'message': message}, form=True)
+
+
+def run_mirrors(database, folder, root, *, call=None, limit=2):
+    """Yayın işçisinden: bekleyen ikinci yer paylaşımları (ağ çağrısı işlem dışında, kayıt başına bir deneme)."""
+    call = call or http
+    with database() as db:
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE name='meta_mirror'").fetchone():
+            return []
+        rows = [dict(r) for r in db.execute(
+            "SELECT m.id,m.target,p.title,p.body,p.asset,p.platform,p.work FROM meta_mirror m "
+            "JOIN publication p ON p.id=m.publication WHERE m.state='bekliyor' ORDER BY m.created LIMIT ?", (limit,))]
+    done = []
+    for row in rows:
+        message = (row['body'] or row['title'] or '').strip()
+        try:
+            if row['target'] == 'facebook':
+                with database() as db:
+                    page, user_token = _facebook_page(db, folder, call)
+                    media = None
+                    if row['asset']:
+                        asset = db.execute('SELECT name FROM assets WHERE id=?', (row['asset'],)).fetchone()
+                        if asset:
+                            media = (asset['name'], (root / row['asset']).read_bytes())
+                page_token = str(call('GET', GRAPH + page + '?' + urlencode({'fields': 'access_token'}),
+                                      user_token).get('access_token') or '')
+                if not page_token:
+                    raise ConnectionRequired('Facebook Sayfası belirteci alınamadı; Meta izinlerini genişlet.')
+                result = facebook_post(page, page_token, message, media, call=call)
+                state, note = 'tamam', 'Facebook gönderi kimliği · ' + str(result.get('post_id') or result.get('id') or '')[:80]
+            else:
+                raise ServiceError('Bu hedef henüz desteklenmiyor.')
+        except (ServiceError, ConnectionRequired, ValueError, OSError) as exc:
+            state, note = 'hata', str(exc)[:300]
+        with database() as db:
+            db.execute('UPDATE meta_mirror SET state=?,result=?,updated=? WHERE id=?',
+                       (state, note, studio.stamp(), row['id']))
+            if state == 'hata':
+                import chain_voice
+                chain_voice.post(db, 'mirror-hata:' + row['id'], chain_voice.line(
+                    'social', row['title'][:60], f"{MIRROR_LABEL[row['target']]} paylaşımı gitmedi: {note}", ask=False))
+        done.append({'id': row['id'], 'target': row['target'], 'state': state, 'note': note})
+    return done
