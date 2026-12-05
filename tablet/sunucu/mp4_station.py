@@ -660,7 +660,7 @@ def brief_line(db):
         return ''
     who = stations(db)
     tail = f"(son görülme: {_ago(who[0]['last_seen'])})" if who else '(eşli bilgisayar yok)'
-    return f'MP4 istasyonu: {old} iş bir günden uzun süredir bilgisayarı bekliyor {tail}: Yönetim → MP4 istasyonu.'
+    return f'MP4 istasyonu: {old} iş bir günden uzun süredir bilgisayarı bekliyor {tail}: Ayarlar → Kurallar ve kurulum → MP4 istasyonu.'
 
 
 def tailscale_ip():

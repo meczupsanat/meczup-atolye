@@ -65,7 +65,7 @@
   },
   {
    "dosya": "index.html",
-   "etiket": "^(Görevler|Eserler|Esin Atlası|Yayın takvimi|Meczup’un Hafızası|Bugün|Ayarlar|Onay \\d+|Onaylar|Meczup|Tümü|Notlar|İş Akışı|Meczup’la konuş|Ekip akışları|Google raporları|Yönetim ve bütçe|Haftalık plan|Gündem ve Fırsatlar|Model ve platform bağlantıları|Eser muhasebesi|Kampanyalar|Performans|← Tüm odalar|Tüm tarihler|Sohbet et|Odayla konuş)( #.*)?$",
+   "etiket": "^(Görevler|Eserler|Esin Atlası|Yayın takvimi|Meczup’un Hafızası|Bugün|Ayarlar|Onay \\d+|Onaylar|Meczup|Tümü|Notlar|İş Akışı|Meczup’la konuş|Ekip akışları|Google raporları|Yönetim ve bütçe|Yönetim|Kurallar ve kurulum|Haftalık plan|Gündem ve Fırsatlar|Model ve platform bağlantıları|Eser muhasebesi|Kampanyalar|Performans|← Tüm odalar|Tüm tarihler|Sohbet et|Odayla konuş)( #.*)?$",
    "karar": "gezinme",
    "gerekce": "Bölüm açma, geri dönme, sekme. İş yapmaz; kalır. (Eser içindekiler M11'de sadeleşir, pencereler M17'de sayfa içine iner.)"
   },
@@ -535,6 +535,51 @@
    "dosya": "episode-studio.js",
    "etiket": "Bu yerel olay hazırlığını başlat",
    "gerekce": "M3b-4: önizle → başlat ara adımı. Önizleme yalnız bilgi veriyordu (maliyet 0, dışarıya etkisi yok, eser metni gitmiyor); tek dokunuşa indi."
+  },
+  {
+   "dosya": "automation-studio.js",
+   "etiket": "Radar konularını kaydet",
+   "gerekce": "M3b-5b: ayrı kaydet düğmesi. Radar açık/kapalı ve sıklık zaten değişince kaydoluyordu; konular da alan bırakılınca (Enter) kendiliğinden kaydedilir. Bölüm artık Ayarlar → Kurallar ve kurulum'da."
+  },
+  {
+   "dosya": "automation-studio.js",
+   "etiket": "Konuları kaydet",
+   "gerekce": "M3b-5b: her odanın ayrı 'Konuları kaydet' düğmesi. Açık/kapalı ve periyot zaten değişince kaydoluyordu; konular da alan bırakılınca kendiliğinden kaydedilir."
+  },
+  {
+   "dosya": "calisma.js",
+   "etiket": "Günlük takibi aç",
+   "gerekce": "M3b-5b (kural 6: aynı işin iki adımı): Performans'ta 'sorgula ve kaydet' + 'Günlük takibi aç' tek adım oldu ('Bu videoyu esere bağla ve takip et'): ilk ölçüm alınır, video her gün kendiliğinden ölçülür (work_reporting.tracking_cycle). 'Takibi durdur' geri al olarak kalır."
+  },
+  {
+   "dosya": "calisma.js",
+   "etiket": "Son 28 günü sorgula ve kaydet",
+   "gerekce": "M3b-5b: yerine tek adım 'Bu videoyu esere bağla ve takip et' (ilk ölçüm + günlük takip birlikte). Atölye dışında yüklenmiş bir videoyu esere bağlamanın tek yolu olduğu için tümden kaldırılmadı (gri değil, birleşti)."
+  },
+  {
+   "dosya": "calisma.js",
+   "etiket": "Son 28 günü sorgula",
+   "gerekce": "M3b-5b (kural 2): Yönetim'deki kanal düzeyindeki elle sorgu. Bölüm açılınca kanalın son 28 günü kendiliğinden okunur (salt okuma, 0 token); takipteki videolar zaten her gün kendiliğinden çekiliyor."
+  },
+  {
+   "dosya": "project-center.js",
+   "etiket": "Bu WAV için 1 saatlik Döküm paylaşımını onayla",
+   "gerekce": "M3b-5b (kural 6: aynı işin dört adımı: paylaşım onayı + önizle + onay kutusu + başlat): tek karar 'Bu WAV’ı Google’a gönder ve dökümü başlat (1 çağrı)'. Kapsam ve maliyet düğmenin üstünde yazılı; sunucudaki kilitler (paylaşım kaydı, imzalı önizleme, confirmed) aynen; paylaşım 'Paylaşım kararını iptal et' ile geri alınır."
+  },
+  {
+   "dosya": "project-center.js",
+   "etiket": "Araç, kapsam ve maliyeti önizle",
+   "gerekce": "M3b-5b: döküm tek karara indi; önizleme tek dokunuşun içinde alınır ve sonuçla birlikte gösterilir (araç · model · maliyet notu)."
+  },
+  {
+   "dosya": "project-center.js",
+   "etiket": "Onaylı döküm çağrısını başlat",
+   "gerekce": "M3b-5b: döküm tek karara indi (yukarıdaki satır)."
+  },
+  {
+   "dosya": "episode-studio.js",
+   "etiket": "Ücretsiz %99 sınırını kaydet",
+   "gerekce": "M3b-5b (kural 7): genel bir ayar her eserin bölüm ekranındaydı; Ayarlar → Kurallar ve kurulum'a taşındı (calisma.js freeLimitControls). Bölüm ekranında yalnız durum kalır."
   }
  ],
  "tavan": [
@@ -553,6 +598,10 @@
   {
    "adım": "M3b-4",
    "sayı": 722
+  },
+  {
+   "adım": "M3b-5b",
+   "sayı": 717
   }
  ]
 }

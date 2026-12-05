@@ -117,7 +117,7 @@ STEPS = [
      'do': 'Atölye’yi tamamen kapat (son uygulamalardan kaydır), tableti yeniden başlat, Atölye’yi aç.',
      'see': 'Atölye kendiliğinden ayakta; anahtarlar ve bağlantılar yeniden sorulmadı.', 'evidence': 'keys'},
     {'id': 's4-butce', 'group': 'S4', 'device': 'tablet', 'source': 'S4',
-     'do': 'Ayarlar → Yönetim ve bütçe: aylık tavana bak.',
+     'do': 'Ayarlar → Kurallar ve kurulum: aylık tavana bak.',
      'see': 'Tavan 10 $, %80 uyarısı ve bu ayın harcaması görünüyor.', 'evidence': 'budget'},
     {'id': 'k10-hesap', 'group': 'K10', 'device': 'tablet', 'source': 'K10',
      'do': 'Yayın takvimi → sosyal hesaplar: bir platforma ikinci hesabı bağla ve bir odaya eşle.',
@@ -137,7 +137,7 @@ STEPS = [
      'see': 'Ekranlar düzgün: yazılar okunuyor, düğmeler yerinde, telefonda taşma yok.'},
     {'id': 'k7-acilis', 'group': 'K7', 'device': 'tablet', 'source': 'K7',
      'do': 'Ana ekrana bak: ortada Meczup, çevresinde 10 oda, altta sohbet.',
-     'see': 'Ana araç çubuğunda fazladan düğme yok; ayarlar Yönetim ve bütçe içinde.'},
+     'see': 'Ana araç çubuğunda fazladan düğme yok; ayarlar Ayarlar → Kurallar ve kurulum içinde.'},
     {'id': 's12-ust', 'group': 'S12', 'device': 'tablet', 'source': '5a S12 (3)',
      'do': 'Hiçbir iş yürümüyorken üst çubuğu oku; sonra bir iş başlatıp yeniden oku.',
      'see': 'Önce “Sakin · 10 oda hazır”, iş yürürken “N oda · N ajan · 1 iş çalışıyor”; yanında model durumu. Dokununca bağlantılar açılıyor.'},
@@ -226,7 +226,7 @@ STEPS = [
      'do': 'Bir odaya doğrudan iş ver; sonra “Meczup’a devret”e bas.',
      'see': 'Doğrudan iş oda → bana döndü, Meczup bilgi kopyası aldı; devirle denetim Meczup’a geçti.'},
     {'id': 'k6-otomatik', 'group': 'K6', 'device': 'tablet', 'source': 'K6, 6q-H',
-     'do': 'Ayarlar → Yönetim ve bütçe → model kullanım listesine bak.', 'evidence': 'model_usage',
+     'do': 'Ayarlar → Kurallar ve kurulum → Model bütçesi ve kullanım listesine bak.', 'evidence': 'model_usage',
      'see': 'Ajan/denetim satırları gemini-4-hydrogen · 0 $; “Flash (Hydrogen kotası doldu)” satırı seyrek.'},
     {'id': 's14-orkestra', 'group': 'S14', 'device': 'tablet', 'source': '5a S14 (1, 2)',
      'do': 'Zincir kartında “Orkestra (0 token): …” satırını ve son paketin ilk 5 satırını oku.',
@@ -267,7 +267,7 @@ STEPS = [
      'do': 'Yaşayan Meczup panelinde günlük notu ve özel gün takvimini aç.',
      'see': 'Günlük not taslağı en son konuşulan eserle ilgili; yaklaşan özel günler doğru.'},
     {'id': 'k4-katman', 'group': 'K4', 'device': 'tablet', 'source': 'K4',
-     'do': 'Ayarlar → Yönetim ve bütçe’de otonomi katmanlarını oku.',
+     'do': 'Ayarlar → Kurallar ve kurulum’da otonomi katmanlarını oku.',
      'see': 'Üç katman ve eser başı tavanlar anlaşılır; değişiklik kaydediliyor.'},
 
     # ------------------------------------------------------------------ Kitap
@@ -418,7 +418,7 @@ STEPS = [
 
     # ------------------------------------------------------------------ Gece yedeği (ertesi gün)
     {'id': 's7-hedef', 'group': 'S7', 'device': 'tablet', 'source': '6q (1, 5)',
-     'do': 'Yönetim → Gece yedeği: Google hesabını yeniden bağla, hedefi Drive bırak; parola satırına bak. Hedefi bir an “tablet içi” yapıp geri al.',
+     'do': 'Ayarlar → Kurallar ve kurulum → Gece yedeği: Google hesabını yeniden bağla, hedefi Drive bırak; parola satırına bak. Hedefi bir an “tablet içi” yapıp geri al.',
      'see': 'Parola satırı görünüyor; tablet içi seçilince uyarı çıkıyor.', 'evidence': 'backup'},
     {'id': 's7-ilk', 'group': 'S7', 'device': 'tablet', 'source': '6q (1, 2, 6)', 'later': 'ertesi gün',
      'do': 'Ertesi gün Drive’da “Meczup Atölye Yedek” klasörüne ve Gece yedeği durumuna bak.', 'evidence': 'backup',

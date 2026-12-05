@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {spawn} = require('node:child_process');
 const readline = require('node:readline');
-const {chromium} = require('playwright');
+const {chromium} = require('playwright');const {waitForPageState}=require('./browser_wait.cjs');
 
 (async () => {
   const fixture = spawn('python3', ['-u', '-c', `
@@ -164,9 +164,9 @@ finally:
     await pad.getByRole('button', {name: '✅ Onayla ve Odada Başlat', exact: true}).click();
     await pad.waitForFunction(() => !document.getElementById('desk-dialog')?.open);
 
-    // 1A. K4 + K14 Autonomy & Remote Phone settings folded cleanly inside existing Ayarlar -> Yönetim ve bütçe
+    // 1A. K4 + K14 kuralları ve uzak telefon adresi Ayarlar → Kurallar ve kurulum'da (M3b-5b)
     await pad.locator('#open-settings').click();
-    await pad.locator('#desk-settings:not([inert]) #open-management').click();
+    await pad.locator('#desk-settings:not([inert]) #open-setup').click();
     await pad.getByRole('heading', {name: /K4 · 3 Katmanlı Otonomi ve Bütçe Kuralları/}).waitFor();
     await pad.getByLabel('Aylık ücretli model üst sınırı (USD · aşarsa onayın istenir)').fill('7.50');
     const [k4Resp] = await Promise.all([
@@ -211,8 +211,17 @@ finally:
     assert.match(await s30.locator('[data-s30-service="gmail"]').innerText(), /Google hesabı bağlı değil/);
     await pad.locator('#desk-close').click();
 
-    // 1C. Full Religious/Official/Social Calendar + Tasarı Active Radar + 10-Room 1/3/5h Open Research + Radar İz Defteri
+    // 1C-0. M3b-5b: Yayın takviminde yalnız akış kalır; kurulum (radar, oda araştırması, RSS, özel günler) Ayarlar'da.
     await pad.evaluate(() => showPublication());
+    const flowSection = pad.locator('#desk-content details.living-automation-section');
+    await flowSection.locator('> summary').click();
+    await flowSection.getByText(/Otomatik Paylaşım Taslakları/).first().waitFor();
+    assert.equal(await flowSection.getByText(/Tasarı Aktif Radarı|Özel Günler, Dinî/).count(), 0);
+    assert.equal(await pad.getByLabel('Platform', {exact: true}).count(), 1);
+    await pad.locator('#desk-close').click();
+
+    // 1C. Full Religious/Official/Social Calendar + Tasarı Active Radar + 10-Room 1/3/5h Open Research + Radar İz Defteri
+    await pad.evaluate(() => showSetup());
     const autoSection = pad.locator('#desk-content details.living-automation-section');
     await autoSection.locator('> summary').click();
     await autoSection.getByText(/Ramazan Bayramı/).first().waitFor();
@@ -227,10 +236,18 @@ finally:
     const musicPeriodSel = autoSection.getByLabel('Müzik Atölyesi tarama periyodu');
     await musicPeriodSel.waitFor();
     await musicPeriodSel.selectOption('1');
+    // M3b-5b: konular ayrı "kaydet" düğmesi olmadan, alan bırakılınca kaydedilir.
+    assert.equal(await autoSection.getByRole('button', {name: /^(Konuları kaydet|Radar konularını kaydet)$/}).count(), 0);
+    const [topicResp] = await Promise.all([
+      pad.waitForResponse(r => r.url().includes('/api/karakter-akisi') && r.request().method() === 'POST'),
+      autoSection.getByLabel('Müzik Atölyesi araştırma konuları').fill('beste ve aranje').then(() =>
+        autoSection.getByLabel('Müzik Atölyesi araştırma konuları').press('Enter'))
+    ]);
+    assert.equal(topicResp.status(), 200);
+    await waitForPageState(pad, async () => (await api('/api/karakter-akisi')).room_research.some(r => r.queries === 'beste ve aranje'));
     const autoText = await autoSection.innerText();
     assert.ok(!/\bRues\b/i.test(autoText), 'No Rues brand in automation section');
     assert.ok(!/günde 2–3 oda|nöbetleşe/i.test(autoText), 'No misleading rotation text in automation section');
-    assert.equal(await pad.getByLabel('Platform', {exact: true}).count(), 1);
     await pad.locator('#desk-close').click();
 
     // 1C-2. Direct Room/Agent Model Selector (0-token 'auto', zero external brand labels!) inside Meczup Studio

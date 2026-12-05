@@ -145,7 +145,7 @@ def daily_brief(db, now=None):
         row = db.execute('SELECT last_ok, last_error FROM nightly_backup WHERE id=1').fetchone()
         if row and (not row['last_ok'] or row['last_ok'] < (now - timedelta(days=3)).isoformat()):
             lines.append('Gece yedeği ' + ('henüz alınmadı' if not row['last_ok'] else '3 günden uzun süredir alınmadı')
-                         + (f" ({row['last_error']})" if row['last_error'] else '') + ': Yönetim → Gece yedeği.')
+                         + (f" ({row['last_error']})" if row['last_error'] else '') + ': Ayarlar → Kurallar ve kurulum → Gece yedeği.')
     notices = []
     try:
         # S27: yeni modelin fiyatı doğrulanmadı / rolü belirsiz (tek satır); kapanan model taşındı (geri al).

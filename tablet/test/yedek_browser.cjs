@@ -1,4 +1,4 @@
-// S7 gece yedeği: Yönetim'de hedef (Drive varsayılan, tablet içi uyarıyla), bir kez parola, durum satırı
+// S7 gece yedeği: Ayarlar → Kurallar ve kurulum'da (M3b-5b) hedef (Drive varsayılan, tablet içi uyarıyla), bir kez parola, durum satırı
 // ve bir geceyi indirilebilir ZIP'e çevirme. "Şimdi yedekle" düğmesi yok (kendiliğinden).
 const assert=require('node:assert/strict'),path=require('node:path');
 const {spawn}=require('node:child_process'),readline=require('node:readline');const {chromium}=require('playwright');
@@ -29,7 +29,7 @@ finally:fx.doCleanups()
   await page.addInitScript(token=>sessionStorage.setItem('meczup-code',token),info.token);await page.goto(info.url);
   await page.waitForFunction(()=>document.getElementById('connection').textContent==='Bağlı');
   await page.locator('#open-settings').click();
-  await page.locator('#desk-settings:not([inert]) #open-management').click();
+  await page.locator('#desk-settings:not([inert]) #open-setup').click();
   await page.locator('summary').filter({hasText:/^Gece yedeği$/}).click();
   await page.getByText('Gece yedeği için bir kez yedek parolası belirle.').waitFor();
   await page.locator('summary').filter({hasText:/^Gece yedeği · dikkat$/}).waitFor();

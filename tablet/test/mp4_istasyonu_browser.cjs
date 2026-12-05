@@ -1,4 +1,4 @@
-// S8 MP4 istasyonu: Yönetim'de durum satırı, bir kez eşleme kodu (adresle), eşli bilgisayar ve kuyrukta
+// S8 MP4 istasyonu: Ayarlar → Kurallar ve kurulum'da (M3b-5b) durum satırı, bir kez eşleme kodu (adresle), eşli bilgisayar ve kuyrukta
 // tek dokunuşla "Geri al". İş kendiliğinden sıraya girer; "şimdi işle" düğmesi yok.
 const assert=require('node:assert/strict'),path=require('node:path');
 const {spawn}=require('node:child_process'),readline=require('node:readline');const {chromium}=require('playwright');
@@ -40,7 +40,7 @@ finally:fx.doCleanups()
   await page.addInitScript(token=>sessionStorage.setItem('meczup-code',token),info.token);await page.goto(info.url);
   await page.waitForFunction(()=>document.getElementById('connection').textContent==='Bağlı');
   await page.locator('#open-settings').click();
-  await page.locator('#desk-settings:not([inert]) #open-management').click();
+  await page.locator('#desk-settings:not([inert]) #open-setup').click();
   const summary=page.locator('summary').filter({hasText:/^MP4 istasyonu/});
   await summary.click();
   await page.getByText(/^Eşli bilgisayar yok · 1 iş bekliyor\./).waitFor();

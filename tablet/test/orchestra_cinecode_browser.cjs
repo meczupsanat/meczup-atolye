@@ -117,14 +117,13 @@ finally:fx.doCleanups()
   // 1. Smart Next Step card + Quick-jump pill -> Orchestra 99% free-tier limit UI + one-click DEVIR handoff
   await section.locator('.next-step-card').waitFor();
   await section.locator('.quick-pills').getByRole('button',{name:'Orkestra & DEVIR',exact:true}).click();
+  // M3b-5b: %99 freni genel ayar; elle sınır Ayarlar → Kurallar ve kurulum'da (m3b_kurulum_browser). Bölüm ekranında yalnız durum.
+  await page.evaluate(()=>api('/api/orkestra-islem',{action:'free_limit',resource:'gemini_free',label:'Gemini Ücretsiz',limit_units:100,used_units:0}));
+  await section.getByRole('button',{name:'Orkestra & DEVIR',exact:true}).click();
   await section.getByText('Ücretsiz kaynak %99 freni',{exact:true}).click();
-  await section.getByLabel('Kaynak kimliği',{exact:true}).fill('gemini_free');
-  await section.getByLabel('Kaynak adı',{exact:true}).fill('Gemini Ücretsiz');
-  await section.getByLabel('Ücretsiz toplam sınır',{exact:true}).fill('100');
-  const savedLimit=page.waitForResponse(r=>r.url().endsWith('/api/orkestra-islem')&&r.request().postDataJSON().action==='free_limit');
-  await section.getByRole('button',{name:'Ücretsiz %99 sınırını kaydet',exact:true}).click();
-  assert.equal((await savedLimit).status(),200);
   await section.getByText(/Gemini Ücretsiz.*0\/99/).waitFor();
+  assert.equal(await section.getByRole('button',{name:'Ücretsiz %99 sınırını kaydet',exact:true}).count(),0);
+  await section.getByText(/Kurallar ve kurulum/).first().waitFor();
   // S14: otomatik orkestra kayıtları panelde yalnız inceleme için görünür.
   await section.getByText(/^Otomatik orkestra kayıtları \(\d+\)$/).waitFor();
   await section.getByText('Kısa devir özeti (DEVİR)',{exact:true}).click();

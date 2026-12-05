@@ -64,7 +64,8 @@ finally:fx.doCleanups()
   assert.match(await page.locator('#notice').textContent(),/“X · Özel gün” için onay yeniden sende/);
   const data=await page.evaluate(()=>api('/api/guven'));
   assert.equal(data.units.find(u=>u.unit==='ozel_gun|X').state,'ask');
-  // 3. S18 scorecard: the special-day agent shows its decisions.
+  // 3. S18 scorecard: the special-day agent shows its decisions (M3b-5b: rapor, Yönetim'de).
+  await page.evaluate(()=>showManagement());
   const card=page.locator('details.scorecard-section');
   await card.locator('summary').first().click();
   const table=card.locator('table.scorecard-table');await table.waitFor();

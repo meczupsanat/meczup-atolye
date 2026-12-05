@@ -102,7 +102,7 @@ function renderAutonomySettingsSection(onReload) {
       k4Form.action
     );
     k4Card.append(k4Form.form);
-    host.append(k4Card, renderTrustSection(), renderScorecardSection());
+    host.append(k4Card, renderTrustSection());  // M3b-5b: oda karnesi rapor; Yönetim'de
 
     // --- K14 Ev Dışından Telefon Erişimi (Tailscale / HTTPS) ---
     const remoteCard = element('article', '', 'studio-record');
@@ -153,9 +153,9 @@ function renderAutonomySettingsSection(onReload) {
   return wrap;
 }
 
+// M3b-5b: kurallar tek yerde (Ayarlar → Kurallar ve kurulum); eski giriş oraya açılır.
 async function showAutonomySettings() {
-  const panel = studioSection('Otomasyon, Onay ve Uzak Telefon (K4 · K14)');
-  panel.append(renderAutonomySettingsSection());
+  await showSetup();
 }
 
 function renderMultiSocialSection(reload) {
@@ -290,7 +290,10 @@ function renderMultiSocialSection(reload) {
   return wrap;
 }
 
-function renderLivingAutomationSection(onReload) {
+// M3b-5b: part='setup' yalnız bir kez kurulanlar (radar, oda araştırma konuları, RSS, özel günler) → Ayarlar → Kurallar ve kurulum;
+// part='flow' yalnız akış (araştırma önerileri, uzman önerileri, paylaşım taslakları, yorumlar) → Yayın takvimi.
+function renderLivingAutomationSection(onReload, part = 'all') {
+  const setup = part !== 'flow', flow = part !== 'setup';
   const details = element('details', '', 'studio-record living-automation-section');
   const summary = element('summary', 'Otomatik Akış · Takvim, Gündem Araştırması ve Canlı Yorumlar');
   const host = element('div', '', 'studio-list');
@@ -316,9 +319,12 @@ function renderLivingAutomationSection(onReload) {
     const activeRoomsResearch = roomResearch.filter(r => r.enabled).length;
     const totalLessonsLearned = roomResearch.reduce((acc, r) => acc + Number(r.lessons_count || 0), 0);
     const totalPendingBadge = pendingPosts.length + pendingComments + pendingPitches.length;
-    summary.textContent =
-      'Otomatik Akış · Takvim (' + allDays.length + '), Tasarı Radarı & 10 Oda Araştırması (' + activeRoomsResearch + ' aktif) ve Yorumlar' +
-      (totalPendingBadge > 0 ? ' · ' + totalPendingBadge + ' onay bekliyor' : '');
+    summary.textContent = part === 'setup'
+      ? 'Gündem kaynakları ve takvim · Tasarı radarı, ' + activeRoomsResearch + ' oda araştırması, ' + allDays.length + ' özel gün'
+      : part === 'flow'
+        ? 'Otomatik Akış · araştırma önerileri, paylaşım taslakları ve yorumlar' + (totalPendingBadge > 0 ? ' · ' + totalPendingBadge + ' onay bekliyor' : '')
+        : 'Otomatik Akış · Takvim (' + allDays.length + '), Tasarı Radarı & 10 Oda Araştırması (' + activeRoomsResearch + ' aktif) ve Yorumlar' +
+          (totalPendingBadge > 0 ? ' · ' + totalPendingBadge + ' onay bekliyor' : '');
 
     host.replaceChildren(
       element('p',
@@ -375,7 +381,10 @@ function renderLivingAutomationSection(onReload) {
     const radarQRow = element('div', '', 'studio-actions-row');
     const radarQInput = studioControl('input', {value: radarCfg.queries || '', maxLength: 260, placeholder: 'Tasarı aktif radarı geniş arama konuları'});
     radarQInput.style.flex = '1';
-    radarQRow.append(radarQInput, studioButton('Radar konularını kaydet', saveRadarQuick));
+    // M3b-5b: ayrı "kaydet" düğmesi yok; alan bırakılınca (ya da Enter) kendiliğinden kaydedilir.
+    radarQInput.setAttribute('aria-label', 'Tasarı radarı arama konuları');
+    radarQInput.addEventListener('change', () => studioAction(radarQInput, saveRadarQuick));
+    radarQRow.append(radarQInput);
     radarBox.append(
       radarHead,
       element('p', 'Tasarı Odası belirlenen aralıkla geniş tarama yapar; yeni bir gelişme yakalayınca Meczup’a verir, Meczup ilgili bir veya birden fazla odayı anında o konu üzerine detaylı araştırmaya çıkarır.', 'sub'),
@@ -448,18 +457,18 @@ function renderLivingAutomationSection(onReload) {
       const qRow = element('div', '', 'studio-actions-row');
       const qInput = studioControl('input', {value: rr.queries || '', maxLength: 240, placeholder: 'Açık web araştırma konuları (istediğin gibi düzenle)'});
       qInput.style.flex = '1';
-      qRow.append(
-        qInput,
-        studioButton('Konuları kaydet', async () => {
-          await api('/api/karakter-akisi', {
-            action: 'room_research_save', room: rr.room,
-            queries: qInput.value.trim(), enabled: chk.checked,
-            interval_hours: Number(periodSel.value) || 3
-          });
-          notify((roomNames[rr.room] || rr.room) + ' araştırma konuları kaydedildi.');
-          await load();
-        })
-      );
+      // M3b-5b: ayrı "Konuları kaydet" düğmesi yok; alan bırakılınca kendiliğinden kaydedilir.
+      qInput.setAttribute('aria-label', (roomNames[rr.room] || rr.room) + ' araştırma konuları');
+      qInput.addEventListener('change', () => studioAction(qInput, async () => {
+        await api('/api/karakter-akisi', {
+          action: 'room_research_save', room: rr.room,
+          queries: qInput.value.trim(), enabled: chk.checked,
+          interval_hours: Number(periodSel.value) || 3
+        });
+        notify((roomNames[rr.room] || rr.room) + ' araştırma konuları kaydedildi.');
+        await load();
+      }));
+      qRow.append(qInput);
       rRow.append(headRow, qRow);
       agendaCard.append(rRow);
     }
@@ -527,7 +536,9 @@ function renderLivingAutomationSection(onReload) {
     rssBox.append(fForm.form);
     agendaCard.append(rssBox);
 
-    for (const pitch of pendingPitches.slice(0, 10)) {
+    const pitchHost = part === 'flow' ? element('article', '', 'studio-record') : agendaCard;
+    if (part === 'flow') pitchHost.append(element('h3', 'Ajanların bağımsız araştırma önerileri'));
+    for (const pitch of (flow ? pendingPitches : []).slice(0, 10)) {
       const pCard = element('article', '', 'studio-record');
       pCard.append(
         element('strong', pitch.title + ' · ' + (roomNames[pitch.room] || pitch.room) + ' / ' + pitch.agent),
@@ -558,9 +569,10 @@ function renderLivingAutomationSection(onReload) {
         })
       );
       pCard.append(pRow);
-      agendaCard.append(pCard);
+      pitchHost.append(pCard);
     }
-    host.append(agendaCard);
+    if (setup) host.append(agendaCard);
+    else if (pendingPitches.length) host.append(pitchHost);
 
     // 2. Special Days, Religious/Official Holidays & Social Calendar
     const daysCard = element('details', '', 'studio-record');
@@ -583,11 +595,11 @@ function renderLivingAutomationSection(onReload) {
     });
     dForm.form.append(studioField('Özel gün tarihi (AA-GG veya YYYY-AA-GG)', dDate), studioField('Özel gün başlığı', dTitle), studioField('Özel gün kategorisi', dCat), dForm.action);
     daysCard.append(dForm.form);
-    host.append(daysCard);
+    if (setup) host.append(daysCard);
 
     // 3. Specialist Suggestions (3+ recurring domain rule)
     const proposals = (charData.specialist_suggestions || []).filter(s => s.state === 'proposed');
-    if (proposals.length) {
+    if (flow && proposals.length) {
       const sugCard = element('article', '', 'studio-record');
       sugCard.append(element('h3', 'Meczup’un Yeni Uzman Ajan Önerileri (3+ Tekrar)'));
       for (const s of proposals) {
@@ -673,7 +685,7 @@ function renderLivingAutomationSection(onReload) {
       }
       postsCard.append(item);
     }
-    host.append(postsCard);
+    if (flow) host.append(postsCard);
 
     // 5. Live Comments Automation
     const commCard = element('details', '', 'studio-record');
@@ -716,7 +728,7 @@ function renderLivingAutomationSection(onReload) {
       }
       commCard.append(item);
     }
-    host.append(commCard);
+    if (flow) host.append(commCard);
 
     // 6. Optional manual topic trigger (tucked inside collapsible details, never primary UI)
     const manualBox = element('details', '', 'studio-record');
@@ -744,7 +756,7 @@ function renderLivingAutomationSection(onReload) {
       genForm.action
     );
     manualBox.append(genForm.form);
-    host.append(manualBox);
+    if (flow) host.append(manualBox);
   };
 
   load().catch(err => host.replaceChildren(element('p', err.message, 'studio-error')));
@@ -1093,7 +1105,7 @@ function renderWorkAutomationCards(work, refresh) {
 
 // S9: telefon görünümü (Meczup sohbeti + Onay) telefon.js içinde; masadaki bileşenleri kullanır.
 
-// K7: No extra top-level dock or settings buttons — autonomy lives inside Yönetim ve bütçe,
+// K7: No extra top-level dock or settings buttons — autonomy lives inside Ayarlar → Kurallar ve kurulum (M3b-5b),
 // calendar/agenda/comments live inside Yayın takvimi, and pending automatic approvals land directly in Bugün -> Onay bekliyor.
 
 // S1 + S2: güven birimleri (tür × platform), her zaman onay listesi, kalıp yorumlar,

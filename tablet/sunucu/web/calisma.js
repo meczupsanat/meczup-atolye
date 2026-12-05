@@ -1593,7 +1593,7 @@ async function showPublication(draft = {}, selectedId = '', connections = false)
   }
   panel.append(element('h3', 'Gönderiler'), list);
   if (!isPhone && !connections && typeof renderLivingAutomationSection === 'function') {
-    panel.append(renderLivingAutomationSection(() => showPublication(draft, selected, connections)));
+    panel.append(renderLivingAutomationSection(() => showPublication(draft, selected, connections), 'flow'));
   }
 
   const reconcileDrafts = new Map();  // 10 sn'lik yenileme yapıştırılan bağlantıyı silmesin
@@ -2179,6 +2179,7 @@ if (!isPhone) {
   byId('open-connections').addEventListener('click', () => studioAction(byId('open-connections'), () => showPublication({}, '', true)));
   byId('open-google-reports').addEventListener('click', () => studioAction(byId('open-google-reports'), showGoogleReports));
   byId('open-management').addEventListener('click', () => studioAction(byId('open-management'), showManagement));
+  byId('open-setup')?.addEventListener('click', () => studioAction(byId('open-setup'), showSetup));
   byId('open-works').addEventListener('click', () => studioAction(byId('open-works'), showWorks));
   byId('open-publication').addEventListener('click', () => studioAction(byId('open-publication'), () => showPublication()));
   byId('room-chat').addEventListener('click', () => studioAction(byId('room-chat'), () => showConversation(selectedRoom)));
@@ -2761,14 +2762,14 @@ async function showCompany(project, assets, selectedJob = '') {
   const money = companyDetails('Proje bütçesi');
   const format = cents => new Intl.NumberFormat('tr-TR', {style:'currency', currency:'TRY'}).format(cents / 100);
   money.append(element('p', format(status.spent) + ' gider · ' + (status.budget === null ? 'Bütçe girilmedi' : format(status.budget) + ' bütçe')));
-  // M3b-2: elle gider/bütçe formu kalktı; ödemeler ve gelirler eserin Muhasebe'sinde, model harcaması Yönetim'de kendiliğinden.
+  // M3b-2: elle gider/bütçe formu kalktı; ödemeler ve gelirler eserin Muhasebe'sinde, model harcaması Ayarlar → Kurallar ve kurulum'da kendiliğinden.
   const audit = companyDetails('İşlem geçmişi');
   for (const item of status.events) audit.append(element('p', studioDate(item.created) + ' · ' + item.action + ' · ' + item.note));
   panel.append(method, evaluationControls(work, status.evaluations, status.evaluation_models, refresh, status.jobs), money,
     editorialControls(work, status, refresh), audit);
 }
 
-function modelUsageControls(data) {
+function modelUsageControls(data, reload = showSetup) {
   const panel = companyDetails('Model bütçesi ve kullanım');
   const usd = micros => micros === null ? 'Tutar belirsiz' :
     new Intl.NumberFormat('tr-TR', {style:'currency', currency:'USD', maximumFractionDigits:6}).format(micros / 1000000);
@@ -2786,13 +2787,13 @@ function modelUsageControls(data) {
   showBalance();
   const budget = studioForm('Model bütçesini kaydet', async () => {
     await api('/api/model-butce', {work:selected.value, micros:Math.round(Number(amount.value)*1000000)});
-    await showManagement();
+    await reload();
   });
   budget.form.append(studioField('Eser veya genel görev', selected), balance,
     studioField('Model bütçesi (USD)', amount), budget.action);
   const remove = studioButton('Model sınırını kaldır', async () => {
     await api('/api/model-butce', {work:selected.value, remove:true});
-    await showManagement();
+    await reload();
   });
   panel.append(budget.form, remove);
   for (const item of data.model_usage) {
@@ -2832,12 +2833,15 @@ async function showWorkAnalysis(id) {
   else {
     const url = studioControl('input', {type:'url', required:true, maxLength:2000,
       value:data.reports[0] ? 'https://www.youtube.com/watch?v=' + data.reports[0].video : ''});
-    const fetchReport = studioForm('Son 28 günü sorgula ve kaydet', async () => {
+    // M3b-5b: "sorgula ve kaydet" + ayrı "Günlük takibi aç" aynı işin iki adımıydı; artık tek adım: ilk ölçüm
+    // alınır, video her gün kendiliğinden ölçülür (tracking_cycle). İstemezsen aşağıdan "Takibi durdur".
+    const fetchReport = studioForm('Bu videoyu esere bağla ve takip et', async () => {
       await api('/api/youtube-analiz', {account:data.account.id, work:work.id, video_url:url.value});
+      await api('/api/youtube-takip', {work:work.id, account:data.account.id, video_url:url.value, enabled:true});
       await showWorkAnalysis(work.id);
     });
     fetchReport.form.append(studioField('YouTube video bağlantısı', url), fetchReport.action);
-    panel.append(element('p', 'Bağlı kanal · ' + data.account.title), fetchReport.form);
+    panel.append(element('p', 'Bağlı kanal · ' + data.account.title + ' · takipteki videolar her gün kendiliğinden ölçülür; Atölye’den yayımlanan bölümler zaten ölçülüyor.'), fetchReport.form);
   }
 
   if (data.tracking.length) {
@@ -2859,20 +2863,11 @@ async function showWorkAnalysis(id) {
   }
 
   if (!data.reports.length) panel.append(element('p', 'Bu esere ait kayıtlı YouTube ölçümü yok.'));
-  const offeredTracking = new Set(data.tracking.map(item => item.account + '/' + item.video));
   for (const report of data.reports) {
     const card = element('article', '', 'studio-record');
     const url = 'https://www.youtube.com/watch?v=' + report.video;
     const period = report.start + ' – ' + report.end;
     card.append(studioLink(report.title, url), element('p', period + ' · Son sorgu ' + studioDate(report.checked)));
-    const target = report.account + '/' + report.video;
-    if (report.account === data.account?.id && !offeredTracking.has(target)) {
-      offeredTracking.add(target);
-      card.append(studioButton('Günlük takibi aç', async () => {
-        await api('/api/youtube-takip', {work:work.id, account:report.account, video_url:url, enabled:true});
-        await showWorkAnalysis(work.id);
-      }));
-    }
     const metrics = report.metrics;
     if (!metrics) {
       card.append(element('p', 'YouTube bu dönem için veri döndürmedi.'));
@@ -3074,7 +3069,7 @@ async function showManagement() {
   if (data.gemini_waiting) interrupted.append(element('p',
     data.gemini_waiting + ' görev Gemini oturumu açılınca devam edecek.'));
   interrupted.open ||= data.gemini_waiting > 0;
-  panel.append(interrupted, modelUsageControls(data));
+  panel.append(interrupted);
   const deadlines = companyDetails('Görev tarihleri');
   deadlines.open = data.deadlines.length > 0;
   if (!data.deadlines.length) deadlines.append(element('p', 'Tarih verilmiş açık görev yok.'));
@@ -3107,36 +3102,80 @@ async function showManagement() {
   }
   publications.append(studioButton('Yayın takvimine git', () => showPublication()));
   panel.append(deadlines, publications);
-  const analytics = companyDetails('YouTube performansı');
+  const analytics = companyDetails('YouTube performansı · son 28 gün');
   if (!data.youtube) analytics.append(element('p', 'Yayın takviminde YouTube kanalını bağla.'));
   else {
+    // M3b-5b: "Son 28 günü sorgula" düğmesi yok; bölüm açılınca kanal özeti kendiliğinden okunur (salt okuma, 0 token).
     const report = element('div');
-    analytics.append(studioButton('Son 28 günü sorgula', async () => {
-      const result = await api('/api/youtube-analiz', {account:data.youtube.id});
-      const metrics = result.metrics;
-      report.replaceChildren(element('p', result.account.title + ' · ' + result.start + ' – ' + result.end));
-      report.append(element('p', metrics ?
-        metrics.views + ' görüntülenme · ' + metrics.estimatedMinutesWatched + ' dakika izlenme · ' +
-        metrics.subscribersGained + ' kazanılan, ' + metrics.subscribersLost + ' kaybedilen abone' :
-        'YouTube bu aralık için veri döndürmedi.'));
-    }), report);
+    report.append(element('p', 'Açınca kanalın son 28 günü okunur.', 'sub'));
+    let loaded = false;
+    analytics.addEventListener('toggle', () => {
+      if (!analytics.open || loaded) return;
+      loaded = true;
+      report.replaceChildren(element('p', 'YouTube okunuyor…', 'sub'));
+      api('/api/youtube-analiz', {account:data.youtube.id}).then(result => {
+        const metrics = result.metrics;
+        report.replaceChildren(element('p', result.account.title + ' · ' + result.start + ' – ' + result.end));
+        report.append(element('p', metrics ?
+          metrics.views + ' görüntülenme · ' + metrics.estimatedMinutesWatched + ' dakika izlenme · ' +
+          metrics.subscribersGained + ' kazanılan, ' + metrics.subscribersLost + ' kaybedilen abone' :
+          'YouTube bu aralık için veri döndürmedi.'));
+      }, error => { loaded = false; report.replaceChildren(element('p', error.message, 'studio-error')); });
+    });
+    analytics.append(report);
   }
   panel.append(analytics);
   if (typeof renderMemorySection === 'function') {
     panel.append(renderMemorySection());
   }
-  if (typeof renderAutonomySettingsSection === 'function') {
-    panel.append(renderAutonomySettingsSection(() => showManagement()));
-  }
+  // M3b-5b: otonomi/bütçe kuralları, güven, kalıp, eşik, model bütçesi, gece yedeği ve MP4 istasyonu
+  // bir kez kurulan şeyler: Ayarlar → Kurallar ve kurulum (showSetup). Yönetim yalnız olup biteni gösterir.
+  panel.append(element('p', 'Kurallar, bütçe, gündem kaynakları, yedek ve MP4 istasyonu: Ayarlar → Kurallar ve kurulum.', 'sub'));
+  if (typeof renderScorecardSection === 'function') panel.append(renderScorecardSection());
   // S21 + S20: kapsam freni kutusu ve otomatik hata kaydı
   if (typeof renderNextRoundSection === 'function') panel.append(renderNextRoundSection());
   if (typeof renderErrorLogSection === 'function') panel.append(renderErrorLogSection());
   // S16: kabul sihirbazı (rapor ve GitHub hata taslakları burada da)
   if (typeof renderAcceptanceSection === 'function') panel.append(renderAcceptanceSection());
+}
+
+// M3b-5b (karar kuralı 7: bir kez kurulan → Ayarlar): kuralları, bütçeyi, gündem kaynaklarını ve takvimi,
+// cihaz kurulumlarını tek yerde toplar. Çalışma ekranlarında (Yönetim, Yayın takvimi, bölüm) kurulum formu kalmaz.
+async function showSetup() {
+  const data = await api('/api/yonetim');
+  const panel = studioSection('Kurallar ve kurulum');
+  panel.append(element('p', 'Bir kez kurulup arada değiştirilen şeyler. İşlerin kendisi Bugün’de, Yönetim’de ve eserlerde.', 'sub'));
+  if (typeof renderAutonomySettingsSection === 'function') panel.append(renderAutonomySettingsSection(() => showSetup()));
+  panel.append(modelUsageControls(data, showSetup));
+  panel.append(freeLimitControls());
+  if (typeof renderLivingAutomationSection === 'function') panel.append(renderLivingAutomationSection(() => showSetup(), 'setup'));
   // S7: gece yedeği (kendiliğinden; burada yalnız hedef, parola, durum ve geri getirme)
   if (typeof renderNightlyBackupSection === 'function') panel.append(renderNightlyBackupSection());
   // S8: MP4 istasyonu (eşli bilgisayar; iş kendiliğinden sıraya girer)
   if (typeof renderMp4StationSection === 'function') panel.append(renderMp4StationSection());
+}
+
+// M3b-5b: ücretsiz kaynak %99 freni eskiden her eserin bölüm ekranındaydı (genel bir ayar). Gemini için kendiliğinden
+// kurulur; burada yalnız başka bir ücretsiz kaynağa elle sınır eklenir.
+function freeLimitControls() {
+  const box = companyDetails('Ücretsiz kaynak %99 freni');
+  const list = element('div');
+  const res = studioControl('input', {required:true, maxLength:80});
+  const lbl = studioControl('input', {required:true, maxLength:120});
+  const cap = studioControl('input', {type:'number', min:1, value:'1000', required:true});
+  const load = async () => {
+    const data = await api('/api/orkestra');
+    list.replaceChildren(...(data.free_limits || []).map(lim => element('p',
+      lim.label + ' (' + lim.period + '): ' + lim.used_units + '/' + lim.hard_ceiling_99 + ' (üst sınır ' + lim.limit_units + ')')));
+  };
+  const form = studioForm('Ücretsiz %99 sınırını kaydet', async () => {
+    await api('/api/orkestra-islem', {action:'free_limit', resource:res.value, label:lbl.value, limit_units:Number(cap.value), used_units:0});
+    await load();
+  });
+  form.form.append(studioField('Kaynak kimliği', res), studioField('Kaynak adı', lbl), studioField('Ücretsiz toplam sınır', cap), form.action);
+  box.append(element('p', 'Gemini bağlanınca ücretsiz kota için %99 freni kendiliğinden kurulur.', 'sub'), list, form.form);
+  box.addEventListener('toggle', () => { if (box.open) load().catch(error => list.replaceChildren(element('p', error.message, 'studio-error'))); });
+  return box;
 }
 
 function deliveryReviewControls(job, version, refresh) {

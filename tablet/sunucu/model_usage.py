@@ -194,13 +194,13 @@ def reserve(database, work, subject, purpose, model, maximum, *, required_cap=No
                 FROM model_usage WHERE work=? AND state!='Bütçe bekliyor'
             """, (SETTLED, work)).fetchone()
             if cap == 0:
-                reason = 'Model bütçesi sıfır. Yönetim’den sınırı kontrol et.'
+                reason = 'Model bütçesi sıfır. Ayarlar → Kurallar ve kurulum’dan sınırı kontrol et.'
             elif maximum is None:
                 reason = 'Bu model isteğinin üst maliyeti hesaplanamadı.'
             elif unknown:
                 reason = 'Tutarı belirsiz model kullanımı var; en geç 24 saatte kendiliğinden kapanır.'
             elif maximum > cap - spent:
-                reason = 'Model bütçesi bu istek için yetersiz. Yönetim’den sınırı kontrol et.'
+                reason = 'Model bütçesi bu istek için yetersiz. Ayarlar → Kurallar ve kurulum’dan sınırı kontrol et.'
         # K4 Layer 2: Enforce monthly and per-work spending caps from autonomy_settings when no explicit model_budgets cap overrides
         if not reason and cap is None and db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='autonomy_settings'").fetchone():
             k4 = db.execute('SELECT * FROM autonomy_settings WHERE id=1').fetchone()

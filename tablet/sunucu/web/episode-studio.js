@@ -616,11 +616,8 @@ function orchestraPane(work,container){
   area.append(tiers);
   const limits=companyDetails('Ücretsiz kaynak %99 freni');limits.dataset.ork='limits';limits.open=open.has('limits');
   for(const lim of data.free_limits||[])limits.append(element('p',lim.label+' ('+lim.period+'): '+lim.used_units+'/'+lim.hard_ceiling_99+' (üst sınır '+lim.limit_units+')'));
-  const res=projectInput();const lbl=projectInput();const cap=projectInput('1000','number');
-  limits.append(
-   element('p','Gemini bağlanınca ücretsiz kota için %99 freni kendiliğinden kurulur.','sub'),
-   studioField('Kaynak kimliği',res),studioField('Kaynak adı',lbl),studioField('Ücretsiz toplam sınır',cap),
-   studioButton('Ücretsiz %99 sınırını kaydet',async()=>{await api('/api/orkestra-islem',{action:'free_limit',resource:res.value,label:lbl.value,limit_units:Number(cap.value),used_units:0});await load('limits');}));
+  // M3b-5b: genel ayar; elle sınır ekleme Ayarlar → Kurallar ve kurulum'a taşındı (burada yalnız durum).
+  limits.append(element('p','Gemini bağlanınca ücretsiz kota için %99 freni kendiliğinden kurulur; başka bir kaynağa sınır Ayarlar → Kurallar ve kurulum’da.','sub'));
   area.append(limits);
   const reviews=companyDetails('Bağımsız denetçi kararları ('+(data.reviews||[]).length+')');reviews.dataset.ork='reviews';reviews.open=open.has('reviews');
   for(const r of data.reviews||[])reviews.append(element('p',r.karar+' · tur '+r.round+' · '+r.reviewer+' ('+r.environment+'/'+r.risk+') · engel: '+r.engeller.length+(r.escalate_to_owner?' · Sahibe iletildi':'')));

@@ -56,7 +56,7 @@ finally:fx.doCleanups()
   assert.ok(touch.categories.duzeltme>=1,'Geri al → düzeltme');
   assert.ok(touch.categories.gezinme>=1,'özet açma → gezinme');
   assert.ok(touch.categories.elle>=1 || touch.categories.onay>=1 || touch.categories.diger>=1);
-  await page.evaluate(()=>showAutonomySettings());
+  await page.evaluate(()=>showManagement());  // M3b-5b: oda karnesi rapor, Yönetim'de
   const card=page.locator('details.scorecard-section');
   await card.locator('summary').first().click();
   await card.locator('.scorecard-touch-line').filter({hasText:/^Sahip dokunuşu: \d+/}).waitFor();
