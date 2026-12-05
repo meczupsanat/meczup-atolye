@@ -86,7 +86,7 @@ Dünden ders
 ÖNGÖRÜ → varlık: BTC · yön: aşağı · ufuk: 7 gün · güven: orta · gerekçe: RSI aşırı alımda
 ÖNERİ → varlık: Altın · tutum: artır · ufuk: 1 ay · güven: düşük · gerekçe: reel faiz zirveye yakın
 - ÖNGÖRÜ -> varlık: ABD 10 yıllık · yön: yatay · ufuk: yarın · güven: yüksek · gerekçe: veri takvimi boş
-ÖNGÖRÜ → varlık: BIST100 · yön: yukarı · ufuk: 7 gün · gerekçe: listede yok, atlanmalı
+ÖNGÖRÜ → varlık: TSLA · yön: yukarı · ufuk: 7 gün · gerekçe: listede yok, atlanmalı
 """
 
 
@@ -174,7 +174,7 @@ class CycleTests(DbBase):
         self.setup_prompts()
         result = self.run_cycle()
         self.assertTrue(result['ok'])
-        self.assertEqual(result['forecasts'], 3)  # BIST100 listede yok
+        self.assertEqual(result['forecasts'], 3)  # TSLA listede yok
         prompt = self.prompts[0]
         self.assertIn('Al-sat emri verme', prompt)
         self.assertIn('"anahtar":"USDTRY"', prompt)
@@ -348,7 +348,7 @@ class ChatTests(DbBase):
             brief = desk_overview.daily_brief(db)
             self.assertEqual(brief['finance']['headline'], 'Sakin gün')
             view = fd.overview(db)
-            self.assertEqual(len(view['snapshot']), len(fd.INSTRUMENTS))
+            self.assertEqual(len(view['snapshot']), len([i for i in fd.INSTRUMENTS if i[3] != 'evds']))  # EVDS anahtarsız çekilmez
             self.assertIn('Al-sat yok', view['scope'])
             usd = next(s for s in view['snapshot'] if s['key'] == 'USDTRY')
             self.assertGreater(usd['w1'], 0)

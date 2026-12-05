@@ -1353,6 +1353,10 @@ def dis_servisler_action(data):
     if action == 'mirror':
         with database() as db:
             return dis_servisler.set_mirror(db, studio.field(data, 'target', 16), data.get('on') is True)
+    if action == 'evds_save':
+        return dis_servisler.evds_save(DB.parent, data)
+    if action == 'evds_forget':
+        return dis_servisler.evds_forget(DB.parent)
     if action == 'calendar_sync':
         result = dis_servisler.calendar_sync(database, DB.parent, force=True)
         with database() as db:
@@ -2018,7 +2022,7 @@ class Handler(BaseHTTPRequestHandler):
                     'work_permission':autonomy_policy.work_permission(db,work) if work else None,
                 }
             if path=='/api/dis-servisler':
-                return dis_servisler.status(db)
+                return dis_servisler.status(db, DB.parent)
             if path=='/api/sosyal-hesaplar':
                 provider=studio.field(query,'provider',32,False)
                 room=studio.field(query,'room',32,False)
@@ -4916,7 +4920,8 @@ def finance_model_call():
 
 def finance_cycle(force=False):
     call, model = finance_model_call()
-    return finance_desk.cycle(database, model_call=call, model_name=model, force=force)
+    return finance_desk.cycle(database, model_call=call, model_name=model, force=force,
+                              evds=dis_servisler.evds_config(DB.parent))  # S30-6
 
 
 def finance_worker(stop=None):

@@ -6,7 +6,7 @@ Ayrıntılı tablo: ``docs/S30_DIS_SERVISLER.md``. Kurallar:
 - 1–3 mevcut Google bağlantısına ek kapsamdır; eski bağlantıda iz yoksa "Google izinlerini genişlet" bir kez.
 - Ağ çağrıları veritabanı işleminin dışında yapılır; burada yalnız saf yardımcılar ve kayıt işleri vardır.
 
-Bölümler: ortak (izin denetimi, durum) · 1 Gmail taslak + onaylı gönderim · 2 Drive/Docs okuma ve içe alma · 3 Google Takvim · 4 Facebook Sayfası (aynı kararla) · 5 Threads.
+Bölümler: ortak (izin denetimi, durum) · 1 Gmail taslak + onaylı gönderim · 2 Drive/Docs okuma ve içe alma · 3 Google Takvim · 4 Facebook Sayfası (aynı kararla) · 5 Threads · 6 TCMB EVDS.
 """
 import base64
 import json
@@ -139,7 +139,7 @@ def extend_start(db, folder, provider, redirect_uri=''):
     return social_accounts.oauth_start_platform(data)
 
 
-def status(db):
+def status(db, folder=None):
     google = db.execute("SELECT label FROM social_accounts WHERE provider=? AND connected=1 "
                         "ORDER BY is_primary DESC, updated DESC LIMIT 1", (GOOGLE,)).fetchone()
     granted = social_accounts.granted_scopes(db, GOOGLE)
@@ -156,11 +156,16 @@ def status(db):
     recent = [dict(r) for r in db.execute(
         "SELECT m.target,m.state,m.result,m.updated,p.title FROM meta_mirror m JOIN publication p ON p.id=m.publication "
         "ORDER BY m.updated DESC LIMIT 8")]
+    evds = evds_config(folder) if folder else None
+    evds_error = db.execute("SELECT value FROM finance_meta WHERE key='evds_error'").fetchone() if db.execute(
+        "SELECT 1 FROM sqlite_master WHERE name='finance_meta'").fetchone() else None
     calendar = {'id': _get_state(db, 'calendar_id'), 'last': _get_state(db, 'calendar_last'),
                 'error': _get_state(db, 'calendar_error'), 'brief': calendar_brief(db)}
     return {'google': google[0] if google else '', 'google_extend': bool(google) and any(
         r['state'] == 'izin' for r in rows), 'services': rows, 'gmail_drafts': drafts, 'works': works,
-            'calendar': calendar, 'mirrors': mirrors, 'mirror_recent': recent,
+            'calendar': calendar, 'evds': {'connected': bool(evds), 'series': (evds or {}).get('series', ''),
+                                           'error': evds_error[0] if evds_error else ''},
+            'mirrors': mirrors, 'mirror_recent': recent,
             'meta_extend': bool(db.execute("SELECT 1 FROM social_accounts WHERE provider='instagram' AND connected=1")
                                 .fetchone()) and 'pages_manage_posts' not in social_accounts.granted_scopes(db, 'instagram')}
 
@@ -570,3 +575,41 @@ def threads_publish(uid, token, text, *, call=None):
     if not re.fullmatch(r'[0-9]{1,40}', creation):
         raise ServiceError('Threads kapsayıcısı oluşmadı.')
     return call('POST', THREADS + uid + '/threads_publish', token, {'creation_id': creation}, form=True)
+
+
+# ------------------------------------------------------------------ 6 · TCMB EVDS (BIST 100)
+
+def evds_config(folder):
+    import secret_store
+    saved = secret_store.get_secret(folder, 'evds')
+    return saved if isinstance(saved, dict) and saved.get('key') else None
+
+
+def evds_save(folder, data, *, fetch=None):
+    """Anahtarı (ve isteğe bağlı seri kodunu) kasaya yazar ve bir kez dener; deneme başarısızsa yazmaz."""
+    import finance_desk
+    import secret_store
+    from datetime import datetime, timezone
+    key = studio.field(data, 'key', 80)
+    if not re.fullmatch(r'[A-Za-z0-9]{6,80}', key):
+        raise ValueError('EVDS API anahtarını EVDS → Profilim sayfasından olduğu gibi yapıştır.')
+    series = studio.field(data, 'series', 40, False) or finance_desk.EVDS_DEFAULT_SERIES
+    if not re.fullmatch(r'[A-Z0-9_]{1,12}(\.[A-Z0-9_]{1,16}){1,5}', series):
+        raise ValueError('EVDS seri kodu biçimi: TP.MK.F.BILESIK gibi.')
+    today = datetime.now(timezone.utc).date()
+    try:
+        raw = (fetch or finance_desk.http_get)(finance_desk.evds_url(series, today), headers={'key': key})
+        points = finance_desk.parse_evds(raw, series)
+    except Exception as exc:
+        raise ServiceError(f'EVDS denemesi başarısız ({type(exc).__name__}); anahtarı ve seri kodunu denetle.') from None
+    if not points:
+        raise ServiceError(f'EVDS yanıt verdi ama {series} serisi boş; EVDS\'de BIST 100 kapanış serisinin kodunu gir.')
+    secret_store.put_secret(folder, 'evds', {'key': key, 'series': series})
+    last = max(points)
+    return {'connected': True, 'series': series, 'points': len(points), 'last_day': last, 'last': points[last]}
+
+
+def evds_forget(folder):
+    import secret_store
+    secret_store.remove_secret(folder, 'evds')
+    return {'connected': False}

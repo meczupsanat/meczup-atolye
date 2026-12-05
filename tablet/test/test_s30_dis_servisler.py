@@ -389,3 +389,45 @@ class ThreadsTests(MirrorTests):
         with self.database() as db:
             failed = db.execute("SELECT result FROM meta_mirror WHERE state='hata'").fetchone()[0]
         self.assertIn('Kesmedim', failed)
+
+
+class EvdsTests(Base):
+    RAW = (b'{"totalCount":3,"items":[{"Tarih":"03-12-2026","TP_MK_F_BILESIK":"10210.5","UNIXTIME":{"$numberLong":"1"}},'
+           b'{"Tarih":"04-12-2026","TP_MK_F_BILESIK":"10302.25"},{"Tarih":"05-12-2026","TP_MK_F_BILESIK":null}]}')
+
+    def test_series_is_fetched_only_with_key_and_key_goes_in_header(self):
+        import finance_desk as fd
+        seen = []
+
+        def fetch(url, headers=None):
+            seen.append((url, headers))
+            if 'evds' in url:
+                return self.RAW
+            raise OSError('ağ yok')
+        data, errors = fd.fetch_all(fetch)
+        self.assertNotIn('BIST100', data)
+        self.assertNotIn('BIST100', errors)  # anahtar yokken hata da sayılmaz
+        self.assertFalse(any('evds' in u for u, _ in seen))
+        seen.clear()
+        data, errors = fd.fetch_all(fetch, evds={'key': 'AbC123xyz', 'series': 'TP.MK.F.BILESIK'})
+        self.assertEqual(data['BIST100'], {'2026-12-03': 10210.5, '2026-12-04': 10302.25})
+        url, headers = next((u, h) for u, h in seen if 'evds' in u)
+        self.assertEqual(headers, {'key': 'AbC123xyz'})
+        self.assertNotIn('AbC123xyz', url)
+        self.assertIn('series=TP.MK.F.BILESIK&startDate=', url)
+        self.assertEqual(fd.resolve_instrument('BIST 100'), 'BIST100')
+
+    def test_save_tries_once_and_keeps_only_working_key(self):
+        import secret_store
+        with self.assertRaisesRegex(ValueError, 'Profilim'):
+            ds.evds_save(self.folder, {'key': 'kötü anahtar!'})
+        with self.assertRaisesRegex(ds.ServiceError, 'boş'):
+            ds.evds_save(self.folder, {'key': 'AbC123xyz', 'series': 'TP.YOK.SERI'},
+                         fetch=lambda url, headers=None: self.RAW)
+        self.assertIsNone(secret_store.get_secret(self.folder, 'evds'))
+        res = ds.evds_save(self.folder, {'key': 'AbC123xyz'}, fetch=lambda url, headers=None: self.RAW)
+        self.assertEqual((res['last_day'], res['last'], res['series']), ('2026-12-04', 10302.25, 'TP.MK.F.BILESIK'))
+        with self.database() as db:
+            self.assertEqual(ds.status(db, self.folder)['evds']['series'], 'TP.MK.F.BILESIK')
+        ds.evds_forget(self.folder)
+        self.assertIsNone(ds.evds_config(self.folder))

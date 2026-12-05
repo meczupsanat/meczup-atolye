@@ -52,7 +52,11 @@ INSTRUMENTS = (
     ('EURUSD', 'EUR/USD', 'doviz', 'ecb', 'USD'),
     # D15: 0 maliyet, türetilmiş — PAXG (ons $) × USD/TRY ÷ 31,1034768 (bir ons gram). Kuyumcu/banka makası yok.
     ('GRAMALTIN', 'Gram altın (TL, PAXG × USD/TRY)', 'emtia', 'derived', 'ALTIN*USDTRY/31.1034768'),
+    # S30-6: TCMB EVDS (ücretsiz hesap + kişisel API anahtarı). Anahtar yoksa hiç çekilmez; seri kodu panelden değişir.
+    ('BIST100', 'BIST 100 endeksi', 'endeks', 'evds', 'TP.MK.F.BILESIK'),
 )
+EVDS_URL = 'https://evds2.tcmb.gov.tr/service/evds/'
+EVDS_DEFAULT_SERIES = 'TP.MK.F.BILESIK'
 TROY_OUNCE_GRAMS = 31.1034768
 BY_KEY = {row[0]: row for row in INSTRUMENTS}
 SOURCES = {
@@ -60,12 +64,13 @@ SOURCES = {
     'fred': 'FRED · St. Louis Fed (grafik CSV, ücretsiz)',
     'ecb': 'Avrupa Merkez Bankası referans kurları (ücretsiz)',
     'derived': 'Atölye hesabı (kayıtlı serilerden, 0 maliyet)',
+    'evds': 'TCMB EVDS (ücretsiz hesap + kişisel API anahtarı)',
 }
 # D15 araştırması (5 Aralık 2026): BIST 100 için anahtarsız ücretsiz resmî günlük kaynak yok. TCMB EVDS ücretsiz hesap +
 # kişisel API anahtarıyla açılıyor (26 Ekim 2026'dan beri resmî EVDS-MCP de var); Borsa İstanbul'un veri API'si (Verda)
 # kurumsal kullanıcı başvurusu istiyor. EVDS bağlantısı S30 envanterinde aday; bağlanınca seri buraya eklenir.
-UNAVAILABLE = ('BIST 100 ve tek tek hisseler: anahtarsız ücretsiz resmî kaynak yok; TCMB EVDS (ücretsiz hesap + API '
-               'anahtarı) bağlanınca eklenecek. Şimdilik CSV ile Finans odasında denenebilir.')
+UNAVAILABLE = ('Tek tek hisseler: ücretsiz resmî kaynak yok (Borsa İstanbul veri API\'si kurumsal başvuru istiyor); '
+               'şimdilik CSV ile Finans odasında denenebilir. BIST 100: TCMB EVDS anahtarı girilince günlük gelir.')
 # Yatay bant (7 günlük taban; faizde yüzde puan, diğerlerinde yüzde). Ufukla √(gün/7) ölçeklenir.
 BANDS = {'kripto': 3.0, 'emtia': 2.0, 'endeks': 1.5, 'oynaklik': 6.0, 'doviz': 0.75, 'faiz': 0.10}
 ALIASES = {
@@ -82,6 +87,7 @@ ALIASES = {
     'USDTRY': ('usdtry', 'usd/try', 'dolar/tl', 'dolar-tl', 'dolar tl', 'usd/tl', 'usdtl'),
     'EURTRY': ('eurtry', 'eur/try', 'euro/tl', 'euro tl', 'eur/tl', 'eurtl'),
     'EURUSD': ('eurusd', 'eur/usd', 'parite', 'euro/dolar'),
+    'BIST100': ('bist100', 'bist 100', 'bist', 'xu100', 'borsa istanbul', 'borsa'),
     'GRAMALTIN': ('gramaltin', 'gram altin', 'gram altın', 'altin tl', 'altın tl', 'gram altin tl', 'gau/try', 'gautry'),
 }
 DIRECTIONS = {'up': 'yukarı', 'down': 'aşağı', 'flat': 'yatay'}
@@ -196,9 +202,9 @@ def fmt_change(key, value):
 
 # ------------------------------------------------------------------ veri çekme (ağ, işlem dışında)
 
-def http_get(url, limit=4 * 1024 * 1024):
+def http_get(url, limit=4 * 1024 * 1024, headers=None):
     from oauth_refresh import NoRedirect
-    request = Request(url, headers={'User-Agent': 'MeczupAtolye/1.0 (+finans masasi)', 'Accept': '*/*'})
+    request = Request(url, headers={'User-Agent': 'MeczupAtolye/1.0 (+finans masasi)', 'Accept': '*/*', **(headers or {})})
     with build_opener(NoRedirect()).open(request, timeout=20) as response:
         raw = response.read(limit + 1)
     if len(raw) > limit:
@@ -259,13 +265,49 @@ def parse_ecb(raw):
     return series
 
 
-def fetch_all(fetch=None, today=None):
-    """Bütün araçların serileri. Döner: ({anahtar: {gün: değer}}, {kaynak: hata})."""
+def parse_evds(raw, code):
+    """EVDS JSON: {'items': [{'Tarih': 'gg-aa-yyyy', '<KOD_noktalar_alt_çizgi>': '9876.5' | null}]}."""
+    field = code.replace('.', '_')
+    out = {}
+    for item in json.loads(raw).get('items') or []:
+        day = str(item.get('Tarih') or '')
+        match = re.fullmatch(r'(\d{2})-(\d{2})-(\d{4})', day)
+        if not match or item.get(field) in (None, ''):
+            continue
+        try:
+            value = float(str(item[field]).replace(',', '.'))
+        except ValueError:
+            continue
+        if _finite(value):
+            out[f'{match[3]}-{match[2]}-{match[1]}'] = value
+    return out
+
+
+def evds_url(code, today):
+    start = (today - timedelta(days=420)).strftime('%d-%m-%Y')
+    return f"{EVDS_URL}series={code}&startDate={start}&endDate={today.strftime('%d-%m-%Y')}&type=json"
+
+
+def fetch_all(fetch=None, today=None, evds=None):
+    """Bütün araçların serileri. Döner: ({anahtar: {gün: değer}}, {kaynak: hata}).
+
+    ``evds``: {'key': kişisel anahtar, 'series': seri kodu} — yoksa EVDS araçları hiç çekilmez (hata da sayılmaz)."""
     fetch = fetch or http_get
     today = today or datetime.now(timezone.utc).date()
     data, errors = {}, {}
     start = (today - timedelta(days=420)).isoformat()
     for key, _, _, source, ident in INSTRUMENTS:
+        if source == 'evds':
+            if not evds or not evds.get('key'):
+                continue
+            code = evds.get('series') or ident
+            try:  # 2024'ten beri anahtar URL'de değil, "key" başlığında
+                data[key] = parse_evds(fetch(evds_url(code, today), headers={'key': evds['key']}), code)
+                if not data[key]:
+                    errors[key] = 'seri boş (kodu denetle: ' + code + ')'
+            except Exception as exc:
+                errors[key] = type(exc).__name__
+            continue
         if source == 'ecb':
             continue
         try:
@@ -744,7 +786,7 @@ def due(db, now=None):
     return day
 
 
-def cycle(database, *, fetch=None, model_call=None, model_name='', now=None, force=False):
+def cycle(database, *, fetch=None, model_call=None, model_name='', now=None, force=False, evds=None):
     """Günde bir kez: veri çek → sonuçlandır → rapor yaz → öngörüleri kaydet → silsileyle haber."""
     with database() as db:
         initialize(db)
@@ -752,7 +794,9 @@ def cycle(database, *, fetch=None, model_call=None, model_name='', now=None, for
         if not day:
             return None
     utc_today = (now or datetime.now(timezone.utc)).date()
-    data, errors = fetch_all(fetch, utc_today)
+    data, errors = fetch_all(fetch, utc_today, evds)
+    with database() as db:
+        _set_meta(db, 'evds_error', errors.get('BIST100', '') if evds else '')
     with database() as db:
         db.execute('BEGIN IMMEDIATE')
         if not data:

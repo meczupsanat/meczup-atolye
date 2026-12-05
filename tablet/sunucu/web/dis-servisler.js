@@ -30,6 +30,7 @@ function renderS30Section() {
     host.append(renderS30Drive(data));
     host.append(renderS30Calendar(data, load));
     host.append(renderS30Mirrors(data, load));
+    host.append(renderS30Evds(data, load));
   };
   load().catch(err => host.replaceChildren(element('p', err.message, 'studio-error')));
   return wrap;
@@ -141,5 +142,28 @@ function renderS30Mirrors(data, reload) {
   for (const r of data.mirror_recent || []) {
     box.append(element('p', (r.state === 'tamam' ? '✓ ' : r.state === 'hata' ? '⚠ ' : '… ') + (data.mirrors?.[r.target]?.label || r.target) + ' · ' + r.title + (r.result ? ' · ' + r.result : ''), r.state === 'hata' ? 'studio-error' : 'sub'));
   }
+  return box;
+}
+
+function renderS30Evds(data, reload) {
+  const box = element('div', '', 'studio-record s30-evds');
+  const e = data.evds || {};
+  box.append(element('strong', 'TCMB EVDS · BIST 100 (Finans)'),
+    element('p', e.connected ? 'Bağlı · seri ' + e.series + ' · her sabah finans özetiyle çekilir.' : 'EVDS\'de ücretsiz hesap aç (evds3.tcmb.gov.tr → Benim Sayfam), Profilim\'den API anahtarını kopyala.', 'sub'));
+  if (e.error) box.append(element('p', 'Son çekim: ' + e.error, 'studio-error'));
+  const key = studioControl('input', {type: 'password', maxLength: 80, placeholder: 'EVDS API anahtarı'});
+  const series = studioControl('input', {maxLength: 40, placeholder: e.series || 'TP.MK.F.BILESIK'});
+  const f = studioForm(e.connected ? 'Anahtarı değiştir ve dene' : 'Kaydet ve dene', async () => {
+    const res = await api('/api/dis-servisler', {action: 'evds_save', key: key.value.trim(), series: series.value.trim()});
+    key.value = '';
+    notify('EVDS bağlandı: ' + res.series + ' · son gün ' + res.last_day + ' · ' + res.last);
+    await reload();
+  });
+  f.form.append(studioField('API anahtarı', key), studioField('Seri kodu (boş: BIST 100 kapanış)', series), f.action);
+  box.append(f.form);
+  if (e.connected) box.append(studioButton('EVDS bağlantısını kaldır', async () => {
+    await api('/api/dis-servisler', {action: 'evds_forget'});
+    await reload();
+  }));
   return box;
 }

@@ -38,7 +38,7 @@ finally:fx.doCleanups()
   const body=await card.locator('.finance-report-body').textContent();
   assert.match(body,/Teknik görünüm/);
   assert.doesNotMatch(body,/BAŞLIK/);  // başlık kartın başında
-  // Ham satırlar yerine yalnız kayda geçenler (listede olmayan BIST100 görünmez).
+  // Ham satırlar yerine yalnız kayda geçenler (listede olmayan TSLA ve anahtarsız BIST100 görünmez).
   assert.equal(await card.locator('.finance-report-lines li').count(),3);
   assert.equal(await card.locator('.finance-report-lines li').first().textContent(),'Öngörü · Bitcoin (BTC/USD) · aşağı · 7 gün · güven orta · RSI aşırı alımda');
   assert.doesNotMatch(body,/BIST100|ÖNGÖRÜ →/);
