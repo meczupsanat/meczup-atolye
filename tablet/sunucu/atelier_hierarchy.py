@@ -535,6 +535,16 @@ def plan_rooms(db, work_row, goal_text, route='meczup', target_room='', target_a
     explicit_tpl = TEMPLATE_ALIASES.get(template, template)
     full = meczup_routing.wants_full_process(goal_text)
     plan = {'mode': 'selected', 'template': '', 'why': ''}
+    # M3-soru (3): Meczup yolunda sahibin adıyla verdiği oda/sıra/dışlama kural planında da bağlayıcı
+    # (model planı ``owner_path.enforce`` ile zaten uydurulmuş gelir). Ekranda seçilen oda/şablon sahibin
+    # ayrı seçimidir; ona dokunulmaz.
+    path = None
+    if (route == 'meczup' and not model_plan and not (isinstance(rooms, (list, tuple)) and rooms)
+            and explicit_tpl not in PIPELINE_TEMPLATES):
+        import owner_path
+        path = owner_path.extract(goal_text, names)
+        if path and path['rooms']:
+            full = False  # sahip odaları kendisi saydı: tam şablon açılmaz
 
     if route in ('room', 'agent') and target_room in studio.ROOMS and not full and explicit_tpl not in PIPELINE_TEMPLATES:
         ag = target_agent if (target_agent and target_agent in studio.ROOMS[target_room]) else ''
@@ -561,7 +571,9 @@ def plan_rooms(db, work_row, goal_text, route='meczup', target_room='', target_a
                              'reused': bool(model_plan.get('reused')), 'note': model_plan.get('note', ''),
                              'learned': int(model_plan.get('learned') or 0),
                              'skipped': [list(x) for x in model_plan.get('skipped', [])],
-                             'summary': model_plan.get('summary', '')})
+                             'summary': model_plan.get('summary', ''),
+                             'owner_path': bool(model_plan.get('owner_path')),
+                             'suggestion': model_plan.get('suggestion', '')})
     elif explicit_tpl in PIPELINE_TEMPLATES or full:
         tpl = explicit_tpl if explicit_tpl in PIPELINE_TEMPLATES else _template_for_full(goal_text, work_row, db)
         base = [dict(s) for s in PIPELINE_TEMPLATES[tpl]['stages']]
@@ -570,6 +582,9 @@ def plan_rooms(db, work_row, goal_text, route='meczup', target_room='', target_a
         first = target_room if (route in ('room', 'agent') and target_room in keys) else ''
         order = meczup_routing.ordered(keys, waits, first=first)
         stages = [next(s for s in base if s['room'] == r) for r in order]
+        if path and path['excluded']:
+            stages = [s for s in stages if s['room'] not in path['excluded']] or stages
+            waits = {r: [n for n in v if n not in path['excluded']] for r, v in waits.items()}
         if first and target_agent and target_agent in studio.ROOMS[first]:
             stages[order.index(first)]['agent'] = target_agent
         stages = meczup_routing.apply_waits(stages, waits)
@@ -578,13 +593,27 @@ def plan_rooms(db, work_row, goal_text, route='meczup', target_room='', target_a
     else:
         if isinstance(rooms, (list, tuple)) and rooms:
             picked = [(r, 'seçtiğin oda') for r in dict.fromkeys(str(x) for x in rooms) if r in studio.ROOMS]
+        elif path and path['rooms']:
+            found = dict(meczup_routing.detect_rooms(goal_text, names))
+            picked = [(r, found.get(r) or 'senin yolun') for r in path['rooms']]
         else:
             picked = meczup_routing.detect_rooms(goal_text, names)
+        if path:
+            picked = [(r, why) for r, why in picked if r not in path['excluded']]
         if not picked:
-            picked = [('Tasarı', 'oda işareti yok; önce Tasarı planlar')]
+            fallback = next((r for r in ('Tasarı', *meczup_routing.CANONICAL)
+                             if not path or r not in path['excluded']), 'Tasarı')
+            picked = [(fallback, 'oda işareti yok; önce Tasarı planlar' if fallback == 'Tasarı' else 'oda işareti yok')]
         keys = [r for r, _ in picked][:6]
         reasons = dict(picked)
-        waits = meczup_routing.dependencies(keys, goal_text, names)
+        waits = {r: [] for r in keys}
+        for room, needs in ((path or {}).get('waits') or {}).items():  # sahibin sırası önce
+            for need in needs:
+                if room in waits and need in waits:
+                    meczup_routing._add_wait(waits, room, need)
+        for room, needs in meczup_routing.dependencies(keys, goal_text, names).items():
+            for need in needs:  # kural beklemeleri: sahibin sırasını bozan (döngü) düşer
+                meczup_routing._add_wait(waits, room, need)
         order = meczup_routing.ordered(keys, waits)
         stages = []
         for r_key in order:
@@ -598,6 +627,14 @@ def plan_rooms(db, work_row, goal_text, route='meczup', target_room='', target_a
         plan['line'] = meczup_planner.line(stages, model_plan, room_files.ROOM_NAMES)
     else:
         plan['line'] = meczup_routing.plan_line(plan, room_files.ROOM_NAMES)
+        if path:
+            plan['owner_path'] = True
+            if path['rooms'] and plan['mode'] == 'selected':
+                plan['line'] = plan['line'].replace('Seçilen odalar:', 'Senin yolun:', 1)
+            if path['excluded']:
+                import owner_path
+                plan['line'] += ' · Açılmayan: ' + ', '.join(
+                    f"{room_files.ROOM_NAMES.get(r, r)} ({owner_path.EXCLUDED_WHY})" for r in path['excluded'])
     return plan
 
 
@@ -1360,6 +1397,17 @@ def dependents(stages, position):
     return sorted(out)
 
 
+def _owner_fit(found, path):
+    """Öğrenilmiş ya da onaylı planı sahibin yoluna uydurur; uymuyorsa (hepsi dışlanmış) kullanılmaz."""
+    if not found or not path:
+        return found
+    import owner_path
+    try:
+        return owner_path.enforce(found, path)
+    except ValueError:
+        return None
+
+
 def _meczup_model_plan(database, planner, data, goal_text, *, work_id, work_choice, focus, wait_id=''):
     """M2b: Meczup yolunda süreci model kurar — ağ çağrısı yazma kilidinin DIŞINDA yapılır.
 
@@ -1368,6 +1416,7 @@ def _meczup_model_plan(database, planner, data, goal_text, *, work_id, work_choi
     ulaşılamazsa şablon açılmaz: aynı işin onaylı planı varsa o, yoksa iş beklemeye alınır
     (``PlanWaiting``). Gemini hiç bağlı değilse (yerel kip) bu yol çalışmaz, kural planı kalır."""
     import meczup_planner
+    import owner_path
     picked = None
     with database() as db:
         planned = work_id
@@ -1386,15 +1435,25 @@ def _meczup_model_plan(database, planner, data, goal_text, *, work_id, work_choi
                                            env={**(planner.get('env') or {}), 'new_kind': new_kind})
         # M2c: aynı türden işler aynı planla düzeltmesiz onaylandıysa modele sorulmaz (0 token). Sohbette
         # model elle seçildiyse sahip modeli istemiştir: öğrenilmiş plan kullanılmaz.
-        learned = None if planner.get('chosen') else meczup_planner.learned_plan(db, work_row, goal_text)
+        # M3-soru (3): sahibin adıyla verdiği oda/sıra/dışlama bağlayıcıdır. Oda adı verdiyse öğrenilmiş plan
+        # kullanılmaz (yolu sahip çizdi); yalnız dışlama varsa öğrenilmiş plan ona uydurulur.
+        path = owner_path.extract(goal_text, [work_row['title']] if work_row else ())
+        learned = None
+        if not planner.get('chosen') and not (path and path['rooms']):
+            learned = _owner_fit(meczup_planner.learned_plan(db, work_row, goal_text), path)
     if learned:
         return learned, picked
     try:
-        return meczup_planner.plan(material, planner.get('models') or [], planner['ask']), picked
+        return meczup_planner.plan(material, planner.get('models') or [], planner['ask'], path=path), picked
     except meczup_planner.PlanUnavailable as exc:
         note = exc.note
+    own = owner_path.from_path(path)
+    if own:
+        # Sahip odaları adıyla verdi: plan sahibin kararıdır, tahmin değil → beklemeden başlar (0 token).
+        own['note'] = note + ' · senin yolunla başlattım'
+        return own, picked
     with database() as db:
-        reused = meczup_planner.similar_approved(db, work_row, goal_text)
+        reused = _owner_fit(meczup_planner.similar_approved(db, work_row, goal_text), path)
     if reused:
         reused['note'] = note + ' · bu işin onaylı planını kullandım'
         return reused, picked

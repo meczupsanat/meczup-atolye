@@ -14,6 +14,9 @@ olur" gibi öneri cümleleri.
     satırla "İş olarak başlatayım mı?" diye sorar; "evet" ya da satırdaki "Başlat"
     başlatır, cevap verilmezse hiçbir şey olmaz.
   - **chat**: geri kalan her şey (selam, soru, fikir). Hiçbir iş açılmaz.
+* M3-soru (3): emirden sonra gelen **yol cümlecikleri** ("…'yi üret: önce Yazı Atölyesi, sonra Müzik
+  Atölyesi; Sosyal Medya açılmasın") emri örtmez; ayıklanıp emre bakılır. Yol tek başına (emirsiz,
+  "Yazı Atölyesi yazsın") yine iş başlatmaz.
 * Başlatılan her iş sohbet turuna bağlanır; "Geri al" zinciri durdurur ve **yanlış anlama**
   olarak kaydedilir. Kendiliğinden başlatılan işlerde yanlışlar sıklaşırsa Meczup "Emir
   kipinde de önce sor" ayarını açmayı önerir.
@@ -76,6 +79,19 @@ def _is_question(sentence):
     return '?' in sentence or bool(re.search(r'\b(mi|mu|misin|musun|miyiz|muyuz)\s*[.!…]*\s*$', sentence))
 
 
+def _path_clause(clause):
+    import owner_path
+    return not _is_question(clause) and owner_path.extract(clause) is not None
+
+
+def _without_path_tail(sentence):
+    """Cümlenin sonundaki yol cümleciklerini ayıklar (yalnız emir aramak için)."""
+    parts = [p for p in re.split(r'\s*[,;:]\s*', sentence) if p.strip()]
+    while len(parts) > 1 and _path_clause(parts[-1]):
+        parts.pop()
+    return ', '.join(parts)
+
+
 def classify(message, works=(), focus_work='', *, ask_first=False, context_work='', auto_pick=True, new_work=False):
     """Mesajın niyeti: {'kind': instruction|ask|chat, 'work': id|'', 'reason': str}.
 
@@ -88,7 +104,8 @@ def classify(message, works=(), focus_work='', *, ask_first=False, context_work=
     sentences = [work_context.folded(s) for s in _sentences(text)] or [folded]
     last = sentences[-1]
     asking = _is_question(last)
-    imperative = len(folded.split()) >= 2 and any(_END.search(s) and not _is_question(s) for s in sentences)
+    imperative = len(folded.split()) >= 2 and any(_END.search(_without_path_tail(s)) and not _is_question(s)
+                                                  for s in sentences)
     polite = bool(_POLITE.search(folded) or _POLITE_SPLIT.search(folded))
     soft = any(_SOFT_END.search(s) and not _is_question(s) for s in sentences)
     want = bool(_WANT.search(last) and (WORK_NOUNS.search(folded) or _STEM_ANYWHERE.search(folded)))
