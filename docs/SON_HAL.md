@@ -746,5 +746,6 @@ D2 → D3 → D4 + S31 → D6 → D7 + D8 → S28 → S29 (S28 ve D4'ten sonra; 
 | M12 · Sohbet (kutu boşalsın, Markdown, telefonda dosya, onay kartında ne/kimden/neden, telefon ayar düzeni, "yarım kalan" tek satır) | Bekliyor |
 | M13 · Performans (olay tabanlı yoklama, `streamGenerateContent`, arka plan geri çekilsin, bölümler açılınca yüklensin, ilk kelime ≤ 2 sn) | Bekliyor |
 | M14 · Termux/CI (`unsigned-sha256.txt` öneki, betik yolu, 7 günlük saklama) | Bekliyor |
+| M16 · Telefon uygulaması (sahip, 18:14: "telefonu da app yapacağız") — telefon tarayıcı yerine Android uygulaması; tarayıcı kapalıyken bildirim sorunu böylece kalkar. M15'in kaynağı hazır: `owner_waiting.decisions` / `/api/sahip-bekleyen` (anahtar listesi, sayı, ilk satır) uygulamanın bildirimini besler; tablet tarafındaki bildirim kuralı (aynı şey bir kez, bakarken görülen bildirilmez, bekleyen kalmayınca kalkar) aynen geçer | Bekliyor — sırası sahibin |
 | Açık | `episode_translation_browser.cjs` sağlamlaştır · S31 metni/kod uyuşmazlığı (sahibe tek satır) · 4 eski dal (sahip siler) · cihazda doğrulanacaklar (Google/Meta izin, Threads, EVDS, OAuth "Test") · imza parolası hatırlatıldı | Bekliyor |
 | Kapanış | Sürüm yükselt (`0.86-test.2`), CI yeşil, imza + kurulum, S29 sihirbazı, S17 Eşik Bölüm 2 gerçek iş | Bekliyor |
