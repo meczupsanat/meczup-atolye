@@ -862,7 +862,7 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   const memoryCheck = studioControl('input', {type:'checkbox', checked:chatDrafts.get(draftKey)?.include_memory ?? true});
   const historyCheck = studioControl('input', {type:'checkbox', checked:chatDrafts.get(draftKey)?.include_history ?? true});
   const personalCheck = studioControl('input', {type:'checkbox', checked:chatDrafts.get(draftKey)?.include_personal_context ?? true});
-  const previewBeforeSend = studioControl('input', {type:'checkbox', checked:chatDrafts.get(draftKey)?.previewBeforeSend ?? false});
+  const previewBeforeSend = {get checked() { return ownerPref('baglam-onizle'); }};  // M3b-5: Ayarlar'dan
   const checkboxLabel = (text, control) => {
     const label = element('label', '', 'chat-checkbox');
     label.append(control, document.createTextNode(text));
@@ -870,8 +870,7 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   };
   context.append(checkboxLabel('Hafıza kayıtlarını ve ajan yöntemini ekle', memoryCheck),
     checkboxLabel('Son sohbet mesajlarını ekle', historyCheck),
-    checkboxLabel('Meczup’un onaylı kişisel çalışma ilkelerini ekle', personalCheck),
-    checkboxLabel('Göndermeden önce bağlamı ayrı önizle', previewBeforeSend));
+    checkboxLabel('Meczup’un onaylı kişisel çalışma ilkelerini ekle', personalCheck));
   const skillChecks = [];
   for (const skill of skillCatalog.skills.filter(item => item.enabled)) {
     const check = studioControl('input',{type:'checkbox',value:skill.id});
@@ -908,7 +907,7 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   const rememberDraft = () => chatDrafts.set(draftKey, {message:message.value, mode:mode.value,
     model:model.value, skill_ids:chosenSkills(),
     include_memory:memoryCheck.checked, include_history:historyCheck.checked,
-    include_personal_context:personalCheck.checked, previewBeforeSend:previewBeforeSend.checked});
+    include_personal_context:personalCheck.checked});
   let reviewVersion = 0;
   let excludedMemory = [];
   const clearReview = () => {

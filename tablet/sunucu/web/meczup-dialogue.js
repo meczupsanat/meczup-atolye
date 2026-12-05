@@ -475,7 +475,7 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
   mode.addEventListener('change',fillChatModel);fillChatModel();
   if (meczupChatSettings.model && [...model.options].some(option => option.value === meczupChatSettings.model)) model.value = meczupChatSettings.model;
   const shared=studioControl('input',{type:'checkbox',checked:meczupChatSettings.shared ?? true});
-  const previewBeforeSend=studioControl('input',{type:'checkbox',checked:meczupChatSettings.previewBeforeSend ?? false});
+  const previewBeforeSend={get checked(){return ownerPref('baglam-onizle');}};  // M3b-5: Ayarlar'dan
   const message=studioControl('textarea',{rows:2,maxLength:4000,required:true,
     value:seed || meczupChatDraft,placeholder:isPhone?'Meczup’la konuş veya bir iş ver…':'Meczup’la konuş veya bir iş ver… (Ctrl+Enter ile gönder)'});
   message.setAttribute('aria-label','Meczup’a sohbet mesajı');
@@ -484,10 +484,8 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
   consentDetails.append(element('summary','Model ve paylaşılacak bağlam ayarları'));
   const shareLabel=element('label');
   shareLabel.append(shared,document.createTextNode(' Mevcut eser, güncel karar ve görev özetimi de dahil et'));
-  const previewLabel=element('label');
-  previewLabel.append(previewBeforeSend,document.createTextNode(' Göndermeden önce bağlamı ayrı önizle'));
   consentDetails.append(studioField('Sohbet kipi',mode),
-    studioField('Model',model),modelCost,shareLabel,previewLabel);
+    studioField('Model',model),modelCost,shareLabel);
   const preview=element('section','', 'chat-review');
   preview.hidden=true;
   const status=element('p','', 'chat-status');status.setAttribute('role','status');
@@ -561,11 +559,11 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
   const edit=()=>{
     meczupChatDraft=message.value;
     Object.assign(meczupChatSettings, {
-      mode:mode.value, model:model.value, shared:shared.checked, previewBeforeSend:previewBeforeSend.checked
+      mode:mode.value, model:model.value, shared:shared.checked
     });
     clearReview();
   };
-  for(const e of [message,mode,model,shared,previewBeforeSend])
+  for(const e of [message,mode,model,shared])
     e.addEventListener('input',edit);
   mode.addEventListener('change',()=>{model.disabled=mode.value==='local';clearReview()});
   model.disabled=mode.value==='local';

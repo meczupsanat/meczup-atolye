@@ -106,8 +106,12 @@ class OptionalRoomReviewTest(unittest.TestCase):
     def test_ui_exposes_opt_in_and_real_cost(self):
         with urlopen(Request(self.fx.address+'/atolye.js'),timeout=5) as response:
             js=response.read().decode()
-        self.assertIn('task-room-review',js)
+        # M3b-5: açık tercih artık Ayarlar → Sohbet ve görev'de (cihazda saklanır); varsayılan kapalı.
+        self.assertIn("ownerPref('oda-degerlendirme')",js)
+        self.assertIn("return localStorage.getItem('meczup-ayar-' + key) === '1'",js)
         self.assertIn('room_review:mode===',js)
+        with urlopen(Request(self.fx.address+'/'),timeout=5) as response:
+            self.assertIn('id="setting-room-review"',response.read().decode())
         self.assertIn('ek ücretli oda Gemini',js)
 
 

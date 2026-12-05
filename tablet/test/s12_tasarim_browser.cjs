@@ -71,7 +71,14 @@ finally:fx.doCleanups()
   assert.equal(await chat.locator('.chat-launch.is-launched').count(),2);
   // Ayarlar → "Emir kipinde de önce sor": açıkken açık emir de yalnız sorulur.
   await page.locator('#open-settings').click();
-  await page.locator('#desk-settings:not([inert]) summary').filter({hasText:'Meczup sohbeti'}).click();
+  await page.locator('#desk-settings:not([inert]) summary').filter({hasText:'Sohbet ve görev'}).click();
+  // M3b-5: bağlam önizlemesi ve oda değerlendirmesi formlarda değil, burada; varsayılan kapalı, cihazda kalıcı.
+  for(const label of ['Göndermeden önce bağlamı ayrı önizle','Ajan teslimlerini ayrıca oda modeliyle değerlendir'])
+    assert.equal(await page.getByLabel(label,{exact:true}).isChecked(),false);
+  assert.equal(await chat.getByText('Göndermeden önce bağlamı ayrı önizle').count(),0);
+  await page.getByLabel('Göndermeden önce bağlamı ayrı önizle',{exact:true}).check();
+  assert.equal(await page.evaluate(()=>ownerPref('baglam-onizle')),true);
+  await page.getByLabel('Göndermeden önce bağlamı ayrı önizle',{exact:true}).uncheck();
   await page.getByLabel('Emir kipinde de önce sor').check();
   await page.getByText('Meczup artık emir kipinde de önce soracak.').waitFor();
   await page.locator('#open-settings').click();

@@ -653,14 +653,21 @@ byId('desk-dialog').addEventListener('close', () => deskReturnFocus?.focus({prev
 
 let pendingTaskRequest;
 let pendingTaskContext;
-// Extra charged Gemini reviewers are never enabled without explicit owner opt-in.
-const roomReviewControl=document.createElement('input');
-roomReviewControl.type='checkbox';
-roomReviewControl.id='task-room-review';
-const roomReviewLabel=document.createElement('label');
-roomReviewLabel.append(roomReviewControl,document.createTextNode(
-  ' Her ajan teslimini ayrıca oda Gemini modeliyle değerlendir (ek API çağrısı; ücretsiz katmanda 0 $).'));
-if(!isPhone)byId('consent-area').append(roomReviewLabel);
+// M3b-5: kurulum tercihleri tek yerde (Ayarlar → Sohbet ve görev); sohbet ve görev formları buradan okur,
+// her formda ayrı onay kutusu yok. Ek oda değerlendirmesi sahibin açık tercihi olmadan hiç açılmaz.
+function ownerPref(key) {
+  try { return localStorage.getItem('meczup-ayar-' + key) === '1'; } catch { return false; }
+}
+for (const [id, key] of [['setting-context-preview', 'baglam-onizle'], ['setting-room-review', 'oda-degerlendirme']]) {
+  const box = byId(id);
+  if (!box) continue;
+  box.checked = ownerPref(key);
+  box.addEventListener('change', () => {
+    try { localStorage.setItem('meczup-ayar-' + key, box.checked ? '1' : '0'); }
+    catch { notify('Ayar bu cihazda saklanamadı.', true); }
+  });
+}
+const roomReviewControl = {get checked() { return ownerPref('oda-degerlendirme'); }};
 let taskSkillsSequence = 0;
 const selectedTaskSkills = () => [...byId('task-skill-items').querySelectorAll('input[type="checkbox"]:checked')]
   .map(control => control.value);
