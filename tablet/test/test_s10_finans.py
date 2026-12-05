@@ -287,6 +287,19 @@ class CycleTests(DbBase):
             card = fd.scorecard(db)
             self.assertEqual((card['withdrawn'], card['open']), (3, 0))
 
+    def test_horizon_counts_from_today_when_last_data_is_older(self):
+        # Hafta sonu: son FRED verisi Cuma; "yarın" öngörüsü bugün vadeli doğmamalı, geri çekilebilmeli.
+        friday = (fd.local_now().date() - timedelta(days=3)).isoformat()
+        with self.database() as db:
+            db.execute('BEGIN IMMEDIATE')
+            db.execute("INSERT INTO finance_series VALUES('ABD10Y',?,4.2,'fred',?)", (friday, studio.stamp()))
+            saved = fd.record_forecasts(db, [{'kind': 'öngörü', 'instrument': 'ABD10Y', 'direction': 'flat', 'horizon': 1,
+                                              'confidence': 'yüksek', 'rationale': 'takvim boş', 'line': 'x'}],
+                                        source='test', origin='t', agent='Makro Analist', limit=5)
+            self.assertEqual(saved[0]['baseline_day'], friday)
+            self.assertEqual(saved[0]['due'], (fd.local_now().date() + timedelta(days=1)).isoformat())
+            self.assertIn('geri çekildi', fd.withdraw(db, saved[0]['id'])['notice'])
+
 
 class ChatTests(DbBase):
     def setUp(self):

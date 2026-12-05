@@ -530,7 +530,9 @@ def record_forecasts(db, items, *, source, origin, agent, limit):
         if dupe:
             continue
         band = band_for(item['instrument'], item['horizon'], item.get('band_override'))
-        due = (date.fromisoformat(base_day) + timedelta(days=item['horizon'])).isoformat()
+        # Ufuk öngörünün yapıldığı günden sayılır: hafta sonu/tatilde son veri eski olsa da "yarın" bugün vadeli
+        # doğmaz (taban yine son kayıtlı değer; sonuç vadeden sonraki ilk veriyle).
+        due = (max(date.fromisoformat(base_day), date.fromisoformat(today)) + timedelta(days=item['horizon'])).isoformat()
         identity = studio.identifier()
         db.execute('INSERT INTO finance_forecasts VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,NULL,NULL,NULL,NULL,NULL,?,NULL)',
                    (identity, item['kind'], source, origin, agent, item['instrument'], item['direction'],
