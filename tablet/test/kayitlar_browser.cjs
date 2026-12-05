@@ -1,6 +1,6 @@
 // S21 Sonraki tur kutusu + S20 otomatik hata kaydı (Yönetim'de görünür, tek dokunuşla karar).
 const assert=require('node:assert/strict'),path=require('node:path');
-const {spawn}=require('node:child_process'),readline=require('node:readline');const {chromium}=require('playwright');
+const {spawn}=require('node:child_process'),readline=require('node:readline');const {chromium}=require('playwright');const {waitForPageState}=require('./browser_wait.cjs');
 (async()=>{
  const fixture=spawn('python3',['-u','-c',`
 import json,signal,sys
@@ -30,7 +30,7 @@ finally:fx.doCleanups()
   await page.locator('#desk-settings:not([inert]) #open-management').click();
   await page.getByText(/^Sonraki tur · özellik önerileri/).waitFor();
   await page.evaluate(()=>setTimeout(()=>{throw new TypeError('Deneme hatası "Gizli eser adı"');},0));
-  await page.waitForFunction(async()=>(await api('/api/hata-kaydi')).items.length===1);
+  await waitForPageState(page,async()=>(await api('/api/hata-kaydi')).items.length===1);
   const log=await page.evaluate(()=>api('/api/hata-kaydi'));
   const item=log.items[0];
   assert.equal(item.origin,'web');assert.equal(item.screen,'Yönetim');
@@ -48,10 +48,10 @@ finally:fx.doCleanups()
   await page.locator('summary').filter({hasText:/^Hata kaydı/}).click();
   await page.getByText(/^Hata kaydı · 1 yeni/).waitFor();
   await page.getByRole('button',{name:'Hata taslağı'}).click();
-  await page.waitForFunction(async()=>(await api('/api/hata-kaydi')).items[0].state==='drafted');
+  await waitForPageState(page,async()=>(await api('/api/hata-kaydi')).items[0].state==='drafted');
   // S28: dokunuşlar sayılır (düğme adı saklanmaz), oda karnesinde "Sahip dokunuşu" satırı görünür.
   await page.evaluate(()=>flushOwnerTouches(false));
-  await page.waitForFunction(async()=>(await api('/api/sahip-dokunusu')).total>=4);
+  await waitForPageState(page,async()=>(await api('/api/sahip-dokunusu')).total>=4);
   const touch=await page.evaluate(()=>api('/api/sahip-dokunusu'));
   assert.ok(touch.categories.duzeltme>=1,'Geri al → düzeltme');
   assert.ok(touch.categories.gezinme>=1,'özet açma → gezinme');

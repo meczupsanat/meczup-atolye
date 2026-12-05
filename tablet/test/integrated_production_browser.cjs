@@ -9,6 +9,7 @@ const {spawn} = require('node:child_process');
 const readline = require('node:readline');
 const path = require('node:path');
 const {chromium} = require('playwright');
+const {waitForPageState} = require('./browser_wait.cjs');
 
 (async () => {
   const fixture = spawn('python3', ['-u', '-c', `
@@ -82,7 +83,9 @@ finally:fx.doCleanups()
     // Sahip taslağı düzeltip çalıştırır; süreci Meczup kurar (burada model yok → kural planı).
     await draft.fill('Örnek ses seçimini kaydet ve görsel ekip için sonraki sahne planını hazırla.');
     await actions.getByRole('button',{name:'Çalıştır',exact:true}).click();
-    await page.waitForFunction(async work => (await api('/api/ekip?work='+work)).jobs.length > 0, info.work);
+    // M3-T: waitForFunction bir async koşulun Promise'ini "doğru" sayar ve beklemeden geçer; "Çalıştır"ın
+    // isteği bitmeden iş sayısı 0 okunuyordu. Koşul gerçekten doğru olana kadar yoklanır.
+    await waitForPageState(page, async work => (await api('/api/ekip?work='+work)).jobs.length > 0, info.work);
     const opened = await status();
     assert.equal(opened.jobs.length, 1);
     assert.equal(opened.jobs[0].room, 'Kurgu');
