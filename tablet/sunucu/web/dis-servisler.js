@@ -28,6 +28,7 @@ function renderS30Section() {
     host.append(google);
     host.append(renderS30Gmail(data, load));
     host.append(renderS30Drive(data));
+    host.append(renderS30Calendar(data, load));
   };
   load().catch(err => host.replaceChildren(element('p', err.message, 'studio-error')));
   return wrap;
@@ -97,5 +98,21 @@ function renderS30Drive(data) {
   });
   f.form.append(studioField('Eser', work), studioField('Ara', text), f.action);
   box.append(f.form, list);
+  return box;
+}
+
+function renderS30Calendar(data, reload) {
+  const box = element('div', '', 'studio-record s30-calendar');
+  const cal = data.calendar || {};
+  box.append(element('strong', 'Google Takvim · "Meczup" takvimi'),
+    element('p', 'Planlı yayınlar Atölye\'nin kendi takvimine yazılır; takvimlerindeki etkinlikler Meczup\'un günlük özetine girer. Saatte bir kendiliğinden.', 'sub'),
+    element('p', cal.brief || 'Önümüzdeki 14 günde etkinlik yok ya da henüz eşitlenmedi.', 'sub'));
+  if (cal.last) box.append(element('p', 'Son eşitleme: ' + cal.last.slice(0, 16).replace('T', ' '), 'sub'));
+  if (cal.error) box.append(element('p', cal.error, 'studio-error'));
+  box.append(studioButton('Takvimi şimdi eşitle', async () => {
+    const res = await api('/api/dis-servisler', {action: 'calendar_sync'});
+    notify(res.skipped ? 'Takvim izni yok; önce Google izinlerini genişlet.' : 'Takvim eşitlendi: ' + res.written + ' yazıldı, ' + res.removed + ' kaldırıldı.');
+    await reload();
+  }));
   return box;
 }

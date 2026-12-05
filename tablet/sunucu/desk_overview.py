@@ -167,6 +167,13 @@ def daily_brief(db, now=None):
             when = 'Bugün' if day['days_left'] == 0 else ('Yarın' if day['days_left'] == 1 else f"{day['days_left']} gün sonra")
             more = f' (+{len(upcoming) - 1} özel gün bu hafta)' if len(upcoming) > 1 else ''
             lines.append(f"{when}: {day['title']}{more}.")
+    try:  # S30-3: Google Takvim'deki bir sonraki etkinlik (önbellekten, 0 token)
+        import dis_servisler
+        line = dis_servisler.calendar_brief(db, now)
+        if line:
+            lines.append(line)
+    except Exception:
+        pass
     publication = db.execute(
         "SELECT title,platform,due FROM publication WHERE status IN ('Onaylandı','Planlandı','Onay bekliyor') "
         "AND due>? ORDER BY due LIMIT 1", (stamp,)).fetchone() if _has(db, 'publication') else None

@@ -224,3 +224,65 @@ class DriveTests(unittest.TestCase):
             self.atolye.dis_servisler_action({'action': 'drive_import', 'work': self.fx.work, 'file': 'big_00000001'})
         with self.assertRaisesRegex(ValueError, 'kimliği'):
             self.atolye.dis_servisler_action({'action': 'drive_import', 'work': self.fx.work, 'file': '../x'})
+
+
+class CalendarTests(Base):
+    def setUp(self):
+        super().setUp()
+        from datetime import datetime, timedelta, timezone
+        import desk_overview
+        self.desk = desk_overview
+        self.now = datetime(2026, 12, 5, 9, 0, tzinfo=timezone.utc)
+        self.due = (self.now + timedelta(days=2)).isoformat()
+        with self.database() as db:
+            db.execute("INSERT INTO publication(id,platform,account,title,body,work,asset,due,status,created,mode) "
+                       "VALUES('p1','YouTube','Meczup','Eşik · Bölüm 2','',NULL,NULL,?,'Planlandı',?,'youtube_private')",
+                       (self.due, self.now.isoformat()))
+        self.events = {}
+
+    def calendar_call(self):
+        def call(method, url, token='', body=None, **kw):
+            self.calls.append((method, url, body))
+            if url.endswith('/calendars') and method == 'POST':
+                return {'id': 'meczup@group.calendar.google.com'}
+            if method == 'POST' and url.endswith('/events'):
+                return {'id': 'ev1'}
+            if method == 'PATCH':
+                return {'id': 'ev1'}
+            if method == 'GET' and '/calendars/primary/events?' in url:
+                return {'items': [{'id': 'g1', 'summary': 'Dünya Şiir Günü provası',
+                                   'start': {'dateTime': '2026-12-06T18:00:00+03:00'}},
+                                  {'id': 'g2', 'status': 'cancelled', 'summary': 'x', 'start': {'date': '2026-12-07'}}]}
+            return {}
+        return call
+
+    def test_needs_both_scopes_then_creates_own_calendar_and_syncs(self):
+        self.google('openid https://www.googleapis.com/auth/calendar.app.created')
+        self.assertIsNone(ds.calendar_sync(self.database, self.folder, call=self.calendar_call(), now=self.now))
+        self.assertEqual(self.calls, [])  # okuma izni de yokken hiç çağrı yok
+        self.google('https://www.googleapis.com/auth/calendar.app.created '
+                    'https://www.googleapis.com/auth/calendar.events.readonly')
+        result = ds.calendar_sync(self.database, self.folder, call=self.calendar_call(), now=self.now)
+        self.assertEqual((result['written'], result['removed'], result['calendar']),
+                         (1, 0, 'meczup@group.calendar.google.com'))
+        self.assertEqual(self.calls[0][2]['summary'], 'Meczup')
+        self.assertIn('/calendars/meczup%40group.calendar.google.com/events', self.calls[1][1])
+        self.assertEqual(self.calls[1][2]['summary'], 'Yayın · YouTube · Eşik · Bölüm 2')
+        with self.database() as db:
+            self.assertIn('Takvimde: Dünya Şiir Günü provası · 2026-12-06 18:00', ds.calendar_brief(db, self.now))
+            self.assertIn('Dünya Şiir Günü provası', '\n'.join(self.desk.daily_brief(db, self.now)['lines']))
+        # bir saat dolmadan yeniden çalışmaz; zorla çalışınca değişmeyen yayın yeniden yazılmaz
+        self.calls.clear()
+        self.assertIsNone(ds.calendar_sync(self.database, self.folder, call=self.calendar_call(), now=self.now))
+        again = ds.calendar_sync(self.database, self.folder, call=self.calendar_call(), now=self.now, force=True)
+        self.assertEqual((again['written'], again['removed']), (0, 0))
+        # yayın saati değişir → PATCH; iptal edilir → DELETE
+        with self.database() as db:
+            db.execute("UPDATE publication SET title='Eşik · Bölüm 2 (yeni)' WHERE id='p1'")
+        ds.calendar_sync(self.database, self.folder, call=self.calendar_call(), now=self.now, force=True)
+        self.assertIn('PATCH', [c[0] for c in self.calls])
+        with self.database() as db:
+            db.execute("UPDATE publication SET status='İptal edildi' WHERE id='p1'")
+        gone = ds.calendar_sync(self.database, self.folder, call=self.calendar_call(), now=self.now, force=True)
+        self.assertEqual(gone['removed'], 1)
+        self.assertEqual(self.calls[-2][0], 'DELETE')

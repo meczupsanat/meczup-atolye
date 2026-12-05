@@ -6,7 +6,7 @@ Ayrıntılı tablo: ``docs/S30_DIS_SERVISLER.md``. Kurallar:
 - 1–3 mevcut Google bağlantısına ek kapsamdır; eski bağlantıda iz yoksa "Google izinlerini genişlet" bir kez.
 - Ağ çağrıları veritabanı işleminin dışında yapılır; burada yalnız saf yardımcılar ve kayıt işleri vardır.
 
-Bölümler: ortak (izin denetimi, durum) · 1 Gmail taslak + onaylı gönderim · 2 Drive/Docs okuma ve içe alma.
+Bölümler: ortak (izin denetimi, durum) · 1 Gmail taslak + onaylı gönderim · 2 Drive/Docs okuma ve içe alma · 3 Google Takvim.
 """
 import base64
 import json
@@ -26,7 +26,12 @@ SCOPE = 'https://www.googleapis.com/auth/'
 NEEDS = {
     'gmail': (SCOPE + 'gmail.compose', 'Gmail taslak ve onaylı gönderim'),
     'drive': (SCOPE + 'drive.readonly', "Drive/Docs'tan okuma ve içe alma"),
+    'calendar': (SCOPE + 'calendar.app.created', 'Atölye\'nin "Meczup" takvimi (yayın ve teslim tarihleri)'),
+    'calendar_read': (SCOPE + 'calendar.events.readonly', 'Takvimlerini okuma (özel gün ve gündem)'),
 }
+CALENDAR = 'https://www.googleapis.com/calendar/v3/'
+CALENDAR_EVERY_MIN = 60
+CALENDAR_STATES = ('Onaylandı', 'Planlandı', 'Onay bekliyor')
 DRIVE = 'https://www.googleapis.com/drive/v3/files'
 DOC_MIME = 'application/vnd.google-apps.document'
 DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
@@ -49,6 +54,11 @@ def initialize(db):
         work TEXT NOT NULL DEFAULT '', state TEXT NOT NULL, note TEXT NOT NULL DEFAULT '',
         created TEXT NOT NULL, updated TEXT NOT NULL);
       CREATE INDEX IF NOT EXISTS gmail_drafts_state ON gmail_drafts(state, created);
+      CREATE TABLE IF NOT EXISTS service_state(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS calendar_links(publication TEXT PRIMARY KEY, event TEXT NOT NULL,
+        signature TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS calendar_upcoming(id TEXT PRIMARY KEY, start TEXT NOT NULL, summary TEXT NOT NULL,
+        all_day INTEGER NOT NULL);
     ''')
 
 
@@ -129,8 +139,11 @@ def status(db):
         "SELECT id,to_addr,subject,body,state,note,created,updated FROM gmail_drafts "
         "WHERE state IN ('taslak','hata') ORDER BY created DESC LIMIT 20")]
     works = [{'id': r[0], 'title': r[1]} for r in db.execute('SELECT id,title FROM works ORDER BY created DESC LIMIT 80')]
+    calendar = {'id': _get_state(db, 'calendar_id'), 'last': _get_state(db, 'calendar_last'),
+                'error': _get_state(db, 'calendar_error'), 'brief': calendar_brief(db)}
     return {'google': google[0] if google else '', 'google_extend': bool(google) and any(
-        r['state'] == 'izin' for r in rows), 'services': rows, 'gmail_drafts': drafts, 'works': works}
+        r['state'] == 'izin' for r in rows), 'services': rows, 'gmail_drafts': drafts, 'works': works,
+            'calendar': calendar}
 
 
 # ------------------------------------------------------------------ 1 · Gmail taslak + onaylı gönderim
@@ -287,3 +300,110 @@ def drive_import(database, folder, root, work, file_id, *, call=None):
         has_text = bool(db.execute('SELECT 1 FROM document_versions WHERE work=?', (work,)).fetchone())
     return {**saved, 'work': work, 'title': stem.removesuffix(suffix)[:120] or 'Drive belgesi',
             'auto_import': not has_text}
+
+
+# ------------------------------------------------------------------ 3 · Google Takvim
+
+def _get_state(db, key, default=''):
+    row = db.execute('SELECT value FROM service_state WHERE key=?', (key,)).fetchone()
+    return row[0] if row else default
+
+
+def _set_state(db, key, value):
+    db.execute('INSERT INTO service_state VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value', (key, value))
+
+
+def _calendar_wanted(db, now):
+    """Planlı yayınlar (60 gün) → {yayın: (imza, etkinlik gövdesi)}."""
+    from datetime import datetime, timedelta
+    horizon = (now + timedelta(days=60)).isoformat()
+    out = {}
+    for r in db.execute("SELECT id,platform,title,due,status FROM publication WHERE status IN (?,?,?) AND due>? AND due<?",
+                        (*CALENDAR_STATES, now.isoformat(), horizon)):
+        start = datetime.fromisoformat(r['due'])
+        body = {'summary': f"Yayın · {r['platform']} · {r['title']}"[:250],
+                'description': f"Meczup Atölye yayın takvimi · durum: {r['status']}",
+                'start': {'dateTime': start.isoformat()}, 'end': {'dateTime': (start + timedelta(minutes=15)).isoformat()}}
+        out[r['id']] = (json.dumps(body, sort_keys=True, ensure_ascii=False), body)
+    return out
+
+
+def calendar_sync(database, folder, *, call=None, now=None, force=False):
+    """Saatte bir (ya da elle): Atölye'nin "Meczup" takvimini kurar, planlı yayınları oraya yazar/günceller/siler,
+    önümüzdeki 14 günün takvim etkinliklerini (okuma) Meczup'un günlük özeti için önbelleğe alır."""
+    from datetime import datetime, timedelta, timezone
+    call = call or http
+    now = now or datetime.now(timezone.utc)
+    with database() as db:
+        if not force:
+            last = _get_state(db, 'calendar_last')
+            if last and datetime.fromisoformat(last) > now - timedelta(minutes=CALENDAR_EVERY_MIN):
+                return None
+        if missing(db, 'calendar') or missing(db, 'calendar_read'):
+            return None
+        token = google_token(db, folder, 'calendar')
+        own = _get_state(db, 'calendar_id')
+        wanted = _calendar_wanted(db, now)
+        links = {r[0]: (r[1], r[2]) for r in db.execute('SELECT publication,event,signature FROM calendar_links')}
+        _set_state(db, 'calendar_last', now.isoformat())
+    if not own:
+        own = str(call('POST', CALENDAR + 'calendars', token,
+                       {'summary': 'Meczup', 'description': 'Meczup Atölye: yayın ve teslim tarihleri',
+                        'timeZone': 'Europe/Istanbul'}).get('id') or '')
+        if not own:
+            raise ServiceError('Meczup takvimi oluşturulamadı.')
+        with database() as db:
+            _set_state(db, 'calendar_id', own)
+    base = CALENDAR + 'calendars/' + own.replace('@', '%40') + '/events'
+    written, removed = 0, 0
+    for pub, (signature, body) in wanted.items():
+        link = links.get(pub)
+        if link and link[1] == signature:
+            continue
+        if link:
+            event = call('PATCH', base + '/' + link[0], token, body)
+        else:
+            event = call('POST', base, token, body)
+        with database() as db:
+            db.execute('INSERT INTO calendar_links VALUES(?,?,?) ON CONFLICT(publication) DO UPDATE SET '
+                       'event=excluded.event,signature=excluded.signature', (pub, str(event.get('id') or (link[0] if link else '')), signature))
+        written += 1
+    for pub, (event, _) in links.items():
+        if pub in wanted:
+            continue
+        try:
+            call('DELETE', base + '/' + event, token, raw=True)
+        except ServiceError:
+            pass
+        with database() as db:
+            db.execute('DELETE FROM calendar_links WHERE publication=?', (pub,))
+        removed += 1
+    params = urlencode({'timeMin': now.isoformat(), 'timeMax': (now + timedelta(days=14)).isoformat(),
+                        'singleEvents': 'true', 'orderBy': 'startTime', 'maxResults': 20})
+    items = call('GET', CALENDAR + 'calendars/primary/events?' + params, token).get('items', [])
+    with database() as db:
+        _set_state(db, 'calendar_error', '')
+        db.execute('DELETE FROM calendar_upcoming')
+        for item in items:
+            start = item.get('start') or {}
+            when = start.get('dateTime') or start.get('date') or ''
+            if item.get('id') and when and item.get('status') != 'cancelled':
+                db.execute('INSERT OR REPLACE INTO calendar_upcoming VALUES(?,?,?,?)',
+                           (str(item['id'])[:200], when, str(item.get('summary') or '(başlıksız)')[:200],
+                            int('date' in start and 'dateTime' not in start)))
+    return {'written': written, 'removed': removed, 'upcoming': len(items), 'calendar': own}
+
+
+def calendar_brief(db, now=None):
+    """Meczup'un günlük özetine tek satır: takvimdeki bir sonraki etkinlik (0 token, önbellekten)."""
+    from datetime import datetime, timezone
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='calendar_upcoming'").fetchone():
+        return ''
+    now = now or datetime.now(timezone.utc)
+    rows = db.execute('SELECT start,summary FROM calendar_upcoming WHERE start>=? ORDER BY start LIMIT 3',
+                      (now.date().isoformat(),)).fetchall()
+    if not rows:
+        return ''
+    first = rows[0]
+    more = f' (+{len(rows) - 1} etkinlik daha)' if len(rows) > 1 else ''
+    return f"Takvimde: {first['summary']} · {first['start'][:16].replace('T', ' ')}{more}."

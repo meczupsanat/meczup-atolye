@@ -1350,6 +1350,11 @@ def dis_servisler_action(data):
                                         confirmed=data.get('confirmed') is True)
     if action == 'gmail_discard':
         return dis_servisler.gmail_discard(database, DB.parent, studio.field(data, 'id', 32))
+    if action == 'calendar_sync':
+        result = dis_servisler.calendar_sync(database, DB.parent, force=True)
+        with database() as db:
+            dis_servisler._set_state(db, 'calendar_error', '')
+        return result or {'skipped': True}
     if action == 'drive_search':
         return {'files': dis_servisler.drive_search(database, DB.parent, studio.field(data, 'text', 120, False))}
     if action == 'drive_import':
@@ -5367,11 +5372,28 @@ def publication_worker_status():
         return publication_health.copy()
 
 
+def calendar_tick():
+    """S30-3: saatte bir Google Takvim eşitlemesi (izin yoksa hiçbir şey yapmaz); hata yayın işçisini durdurmaz."""
+    try:
+        dis_servisler.calendar_sync(database, DB.parent)
+        error = ''
+    except Exception as exc:
+        error = str(exc)[:200] or type(exc).__name__
+    else:
+        return
+    try:
+        with database() as db:
+            dis_servisler._set_state(db, 'calendar_error', error)
+    except sqlite3.Error:
+        pass
+
+
 def publication_worker_cycle():
     with publication_health_lock:
         publication_health['started_at'] = studio.stamp()
     try:
         publication_tick()
+        calendar_tick()
     except sqlite3.Error:
         error = 'Takvim veritabanı işlemi tamamlanamadı.'
     except Exception as exc:
