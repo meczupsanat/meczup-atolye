@@ -133,6 +133,7 @@ function renderS30Mirrors(data, reload) {
     }));
     box.append(row);
   }
+  if (!data.mirrors?.threads?.ready) box.append(element('p', 'Threads: yukarıdaki "Tek tıkla OAuth" formundan Threads\'i seç; Threads uygulama kimliği ve sırrı bir kez girilir.', 'sub'));
   if (data.meta_extend) box.append(studioButton('Meta izinlerini genişlet (Facebook Sayfası, bir kez)', async () => {
     const started = await api('/api/dis-servisler', {action: 'extend', provider: 'instagram'});
     window.open(started.authorize_url, '_blank', 'noopener');

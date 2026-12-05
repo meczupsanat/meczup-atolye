@@ -359,3 +359,33 @@ class MirrorTests(Base):
             self.assertEqual(len(notes), 1)
             self.assertIn('Facebook Sayfası paylaşımı gitmedi', notes[0])
             self.assertEqual(ds.status(db)['mirror_recent'][0]['state'], 'hata')
+
+
+class ThreadsTests(MirrorTests):
+    def test_instagram_reel_goes_to_page_with_same_decision(self):
+        pass  # MirrorTests'te sınandı
+
+    def test_toggle_off_and_failure_is_told_once(self):
+        pass
+
+    def test_x_text_goes_to_threads_and_long_text_is_not_cut(self):
+        with self.database() as db:
+            social_accounts.save_account(db, self.folder, provider='threads', account_id='1789', label='@meczup',
+                                         access_token='th', expires_in=60 * 86400)
+            db.execute("UPDATE publication SET platform='X', asset=NULL, body='Kısa bir dize.' WHERE id='p1'")
+            db.execute("UPDATE publication SET platform='X', asset=NULL, body=? WHERE id='p2'", ('ş' * 501,))
+            self.assertTrue(ds.status(db)['mirrors']['threads']['ready'])
+        self.assertEqual(self.finish('p1', 'Yayımlandı'), 'threads')
+        self.assertEqual(self.finish('p2', 'Yayımlandı'), 'threads')
+
+        def call(method, url, token='', body=None, **kw):
+            self.calls.append((method, url, token, body))
+            return {'id': '555'} if url.endswith('/threads') else {'id': '777'}
+        done = {d['state'] for d in ds.run_mirrors(self.database, self.folder, self.root, call=call)}
+        self.assertEqual(done, {'tamam', 'hata'})
+        self.assertEqual([c[1] for c in self.calls], [ds.THREADS + '1789/threads', ds.THREADS + '1789/threads_publish'])
+        self.assertEqual(self.calls[0][3], {'media_type': 'TEXT', 'text': 'Kısa bir dize.'})
+        self.assertEqual(self.calls[1][3], {'creation_id': '555'})
+        with self.database() as db:
+            failed = db.execute("SELECT result FROM meta_mirror WHERE state='hata'").fetchone()[0]
+        self.assertIn('Kesmedim', failed)

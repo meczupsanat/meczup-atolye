@@ -36,7 +36,9 @@ GRAPH = 'https://graph.facebook.com/v24.0/'
 GRAPH_VIDEO = 'https://graph-video.facebook.com/v24.0/'
 PUBLISHED = ('Yayımlandı', 'Reels yayımlandı')
 # Aynı kararla ikinci yer (S30-4/5): kaynak platform → hedef. Sahip kaynağı onayladığında hedef de onaylıdır.
-MIRRORS = {'Instagram': 'facebook'}
+MIRRORS = {'Instagram': 'facebook', 'X': 'threads'}
+THREADS = 'https://graph.threads.net/v1.0/'
+THREADS_LIMIT = 500
 MIRROR_LABEL = {'facebook': 'Facebook Sayfası', 'threads': 'Threads'}
 FB_MEDIA_LIMIT = 200 * 1024 * 1024
 DRIVE = 'https://www.googleapis.com/drive/v3/files'
@@ -525,7 +527,10 @@ def run_mirrors(database, folder, root, *, call=None, limit=2):
                 result = facebook_post(page, page_token, message, media, call=call)
                 state, note = 'tamam', 'Facebook gönderi kimliği · ' + str(result.get('post_id') or result.get('id') or '')[:80]
             else:
-                raise ServiceError('Bu hedef henüz desteklenmiyor.')
+                with database() as db:
+                    uid, token = threads_token(db, folder)
+                result = threads_publish(uid, token, message, call=call)
+                state, note = 'tamam', 'Threads gönderi kimliği · ' + str(result.get('id') or '')[:80]
         except (ServiceError, ConnectionRequired, ValueError, OSError) as exc:
             state, note = 'hata', str(exc)[:300]
         with database() as db:
@@ -537,3 +542,31 @@ def run_mirrors(database, folder, root, *, call=None, limit=2):
                     'social', row['title'][:60], f"{MIRROR_LABEL[row['target']]} paylaşımı gitmedi: {note}", ask=False))
         done.append({'id': row['id'], 'target': row['target'], 'state': state, 'note': note})
     return done
+
+
+# ------------------------------------------------------------------ 5 · Threads (aynı kararla, metin)
+
+def threads_token(db, folder):
+    row = db.execute("SELECT account_id FROM social_accounts WHERE provider='threads' AND connected=1 "
+                     "ORDER BY is_primary DESC, updated DESC LIMIT 1").fetchone()
+    if not row:
+        raise ConnectionRequired('Threads hesabı bağlı değil.')
+    token, _ = social_accounts.get_valid_token(db, folder, 'threads', row[0])
+    return row[0], token
+
+
+def threads_publish(uid, token, text, *, call=None):
+    """X'e onaylanan metin Threads'e: önce kapsayıcı, sonra yayın. 500 karakteri aşan metin kesilmez, gitmez."""
+    call = call or http
+    text = str(text or '').strip()
+    if not text:
+        raise ServiceError('Threads için metin boş.')
+    if len(text) > THREADS_LIMIT:
+        raise ServiceError(f"Metin {len(text)} karakter; Threads sınırı {THREADS_LIMIT}. Kesmedim, Threads'e gitmedi.")
+    if not re.fullmatch(r'[0-9]{1,32}', str(uid)):
+        raise ServiceError('Threads hesap kimliği geçersiz.')
+    container = call('POST', THREADS + uid + '/threads', token, {'media_type': 'TEXT', 'text': text}, form=True)
+    creation = str(container.get('id') or '')
+    if not re.fullmatch(r'[0-9]{1,40}', creation):
+        raise ServiceError('Threads kapsayıcısı oluşmadı.')
+    return call('POST', THREADS + uid + '/threads_publish', token, {'creation_id': creation}, form=True)
