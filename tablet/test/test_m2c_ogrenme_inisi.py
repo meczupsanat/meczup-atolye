@@ -142,6 +142,17 @@ class LearningDescends(unittest.TestCase):
                               (room, '', model_learning.REVIEW)).fetchone()[0]
         self.assertGreaterEqual(hold, model_learning.DESCEND_AFTER + model_learning.UNDO_HOLD)
 
+    def test_owner_manual_model_is_never_stepped_down(self):
+        for _ in range(model_learning.DESCEND_AFTER):
+            self.round()
+        manual = atelier_hierarchy.launch_chain(atolye.database, atolye.asset_root(),
+                                                {'goal': GOAL, 'route': 'meczup', 'work': self.work, 'model': 'pro'},
+                                                api_key='test-key', default_gemini_model=PRO, model_resolver=resolver)
+        agents = [a for a in self.ops(manual['run']) if a.get('_agent_step')]
+        self.assertTrue(agents)
+        self.assertTrue(all(a['model'] == PRO for a in agents))
+        self.assertTrue(all(a['_learning']['tier'] == 'manual' for a in agents))
+
     def test_corrections_on_lower_level_step_back(self):
         with atolye.database() as db:
             db.execute("INSERT INTO learning_levels VALUES('Redaktör','','denetim',2,0,0,0,'')")

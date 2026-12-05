@@ -1244,7 +1244,9 @@ def stage_operations(db, root, work_id, st, goal_text, idx, total, ctx, *, revis
     ops = []
     # M2c: öğrenme basamağı (0 token) — onaylı tekrar biriktiyse Pro işi ücretsiz modele, oda denetimi
     # kural denetimine iner; basamak yoksa olağan seçim aynen kalır.
-    learned = model_learning.stage_plan(db, st, goal_text, agents, picked['tier'])
+    # Sahibin elle seçtiği model öğrenmeyle değişmez (ne iner ne iniş sayılır).
+    manual = str(ctx.get('explicit_model') or '').strip().lower() not in ('', 'auto', 'otomatik')
+    learned = model_learning.stage_plan(db, st, goal_text, agents, 'manual' if manual else picked['tier'])
     if provider_cfg is not None:
         if provider_cfg['kind'] == 'gateway':
             st['model'] = provider_cfg['gateway']['model']
@@ -1272,7 +1274,8 @@ def stage_operations(db, root, work_id, st, goal_text, idx, total, ctx, *, revis
             args.update({'_creative_preferences': pref, '_stage_meta': st, '_agent_step': step,
                          'chain_previous': k > 0,
                          '_learning': {'kind': info['kind'], 'level': info['level'], 'room': st['room'],
-                                       'tier': 'standard' if agent_cfg is not provider_cfg else picked['tier']}})
+                                       'tier': 'standard' if agent_cfg is not provider_cfg
+                                       else ('manual' if manual else picked['tier'])}})
             ops.append({'tool': 'model_draft', 'args': args})
         if ops and learned['review_local']:
             # Oda denetimi öğrenilmiş: bu aşamada modelsiz, kural denetimiyle (Bugün'de tek satır, Geri al).
