@@ -74,6 +74,21 @@ def listing(db):
                  ORDER BY created DESC LIMIT 12""")]}
 
 
+def version(db):
+    """M2: sohbetin değişip değişmediğini söyleyen kısa damga (açık sohbet yalnız değişince yeniden çizilir).
+
+    Turlar, sohbetten başlayan işlerin durumu ve canlı ilerlemesi damgaya girer; 0 token."""
+    import meczup_intent
+    last=db.execute('SELECT COUNT(*),COALESCE(MAX(created),\'\') FROM meczup_conversation').fetchone()
+    parts=[last[0],last[1]]
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='meczup_chat_launches'").fetchone():
+        turns=[r[0] for r in db.execute("""SELECT id FROM meczup_conversation
+           ORDER BY created DESC,id DESC LIMIT ?""",(MAX_TURNS,))]
+        for turn,item in sorted(meczup_intent.for_turns(db,turns).items()):
+            parts.append([turn,item['state'],(item.get('progress') or {}).get('text','')])
+    return hashlib.sha256(json.dumps(parts,ensure_ascii=False).encode()).hexdigest()[:16]
+
+
 def plan_options(db):
     """Read-only selectable Meczup plans. Nothing here goes to Gemini by default."""
     items=[dict(row) for row in db.execute("""

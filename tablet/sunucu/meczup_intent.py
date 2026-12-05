@@ -262,6 +262,9 @@ def for_turns(db, turn_ids):
     rows = db.execute(f'SELECT turn,intent,state,work,run,summary,reason,conversation FROM meczup_chat_launches '
                       f'WHERE turn IN ({marks})', tuple(turn_ids)).fetchall()
     result = {r['turn']: {**dict(r), 'label': STATE_LABELS.get(r['state'], r['state'])} for r in rows}
+    for item in result.values():
+        if item['run'] and item['state'] == 'launched':
+            item['progress'] = progress(db, item['run'])
     choice = None
     for item in result.values():
         # Eseri belirsiz soru: tek satır "son eser · başka eser · yeni eser / araştırma".
@@ -273,11 +276,58 @@ def for_turns(db, turn_ids):
     return result
 
 
+ROOM_LABELS = {
+    'Müzisyen': 'Müzik Atölyesi', 'Redaktör': 'Yazı Atölyesi', 'Kurgu': 'Görsel ve Kurgu',
+    'Tasarı': 'Tasarı Odası', 'analysis': 'Analiz Masası', 'finance': 'Finans',
+    'social': 'Sosyal Medya', 'marketing': 'Pazarlama', 'mail': 'İş Birlikleri', 'ledger': 'Muhasebe',
+}
+
+
+def progress(db, run):
+    """M2: sohbetten başlayan işin canlı durumu (0 token): sohbet satırı bununla güncellenir.
+
+    phase: running · awaiting (son paket sahipte) · approved · revising · blocked · stopped."""
+    def has(table):
+        return bool(db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone())
+    if not has('hierarchy_chains') or not has('personal_runs'):
+        return None
+    chain = db.execute('SELECT state,revision_round,supervisor FROM hierarchy_chains WHERE run=?', (run,)).fetchone()
+    pr = db.execute('SELECT goal,state FROM personal_runs WHERE id=?', (run,)).fetchone()
+    if not chain or not pr:
+        return None
+    rows = []
+    if has('autonomous_goal_steps'):
+        rows = db.execute('SELECT room,agent,status FROM autonomous_goal_steps WHERE goal=? ORDER BY position',
+                          (pr['goal'],)).fetchall()
+    done = sum(1 for r in rows if r['status'] == 'completed')
+    total = len(rows)
+    state = chain['state']
+    if state in ('awaiting_owner_approval', 'awaiting_owner'):
+        direct = chain['supervisor'] and chain['supervisor'] != 'Meczup'
+        who = ROOM_LABELS.get(chain['supervisor'], chain['supervisor']) if direct else 'Meczup'
+        return {'phase': 'awaiting', 'text': f'Son paket hazır · {who} onayını bekliyor · kararın Bugün’de'}
+    if state == 'approved':
+        return {'phase': 'approved', 'text': 'Onayladın · teslimler esere işlendi'}
+    if state == 'blocked':
+        return {'phase': 'blocked', 'text': 'Durdu · nedeni Bugün’de'}
+    if pr['state'] in ('stopped', 'cancelled', 'failed'):
+        return {'phase': 'stopped', 'text': 'Durduruldu'}
+    current = next((r for r in rows if r['status'] != 'completed'), None)
+    where = (ROOM_LABELS.get(current['room'], current['room']) + (f" ({current['agent']})" if current['agent'] else '')
+             if current else 'Meczup son paketi topluyor')
+    step = f' · {done}/{total} aşama' if total else ''
+    if (chain['revision_round'] or 1) > 1:  # tur 1 ilk çalışmadır; 2+ sahibin düzeltmesi
+        return {'phase': 'revising', 'text': f"Düzeltme turu {chain['revision_round'] - 1} · {where}{step}"}
+    return {'phase': 'running', 'text': f'Çalışıyor · {where}{step}'}
+
+
 def stage_summary(stages, names):
     return ' → '.join(names.get(s['room'], s['room']) for s in stages)
 
 
 def launched_reply(work_title, summary, why=''):
+    # Sohbette tek satırlık özet: odalar ve sıra; kim kimi bekler ayrıntısı iş satırında ve kartta.
+    summary = str(summary or '').split(' · ')[0]
     eser = f'{work_title} ({why})' if why else work_title
     return (f'Tamam, işi başlattım. Eser: {eser}. {summary}. Teslimleri ben denetleyip '
             'son onay paketini sana getireceğim. Yanlış anladıysam “Geri al”a dokun.')

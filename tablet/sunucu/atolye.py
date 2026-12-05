@@ -220,7 +220,7 @@ STUDIO_GET.add('/api/mp4-istasyonu')
 STUDIO_POST.add('/api/mp4-istasyonu')
 STUDIO_POST.update(('/api/sonraki-tur','/api/hata-kaydi-karar','/api/kabul'))
 STUDIO_GET.add('/api/ajan-becerileri')
-STUDIO_GET.update(('/api/rehber-durum','/api/esin-atlasi','/api/gelisim-kayitlari','/api/meczup-sohbet','/api/meczup-sohbet-durum','/api/meczup-sohbet-planlar','/api/meczup-planlar','/api/meczup-plan-rapor'))
+STUDIO_GET.update(('/api/rehber-durum','/api/esin-atlasi','/api/gelisim-kayitlari','/api/meczup-sohbet','/api/meczup-sohbet-durum','/api/meczup-sohbet-surum','/api/meczup-sohbet-planlar','/api/meczup-planlar','/api/meczup-plan-rapor'))
 STUDIO_POST.add('/api/ajan-beceri-karar')
 STUDIO_POST.update(('/api/ajan-beceri-oner', '/api/ajan-beceri-onay'))
 STUDIO_POST.update(('/api/meczup-kisisel-profil','/api/esin-kaynak', '/api/esin-fikir', '/api/esin-karar','/api/gelisim-notu'))
@@ -266,7 +266,7 @@ PHONE_UNIFIED_READ = {'/api/telefon-ozet'}
 PHONE_UNIFIED_POST = {'/api/telefon-karar','/api/telefon-talimat','/api/hata-kaydi','/api/sahip-dokunusu'}
 # S9 (telefon): telefonun tek yüzeyi Meczup sohbeti + Onay. Masadaki bileşenler aynen kullanılır; telefon oturumu
 # yalnız sohbet işlemlerine ve kart kararlarına ulaşır (ayar, bağlantı, anahtar, indirme ana cihazda kalır).
-PHONE_CHAT_READ = {'/api/meczup-sohbet', '/api/meczup-sohbet-durum'}
+PHONE_CHAT_READ = {'/api/meczup-sohbet', '/api/meczup-sohbet-durum', '/api/meczup-sohbet-surum'}
 PHONE_CHAT_ACTIONS = {
     '/api/meczup-sohbet': None, '/api/meczup-sohbet-onizle': None,
     '/api/hiyerarsi-islem': {'chat_launch', 'chat_undo', 'chat_dismiss', 'chat_context', 'chat_convert',
@@ -2310,11 +2310,14 @@ class Handler(BaseHTTPRequestHandler):
                 return meczup_plan_report.listing(db,query)
             if path == '/api/meczup-sohbet-planlar':
                 return meczup_dialogue.plan_options(db)
+            if path == '/api/meczup-sohbet-surum':
+                chain_voice.sync(db)  # M2: yeni haber varsa sohbete düşsün, damga değişsin
+                return {'version': meczup_dialogue.version(db)}
             if path == '/api/meczup-sohbet-durum':
                 return meczup_dialogue.status(db,studio.field(query,'request_id',32))
             if path == '/api/meczup-sohbet':
                 chain_voice.sync(db)
-                return {**meczup_dialogue.listing(db), 'gemini':bool(API_KEY),
+                return {**meczup_dialogue.listing(db), 'version':meczup_dialogue.version(db), 'gemini':bool(API_KEY),
                         'chat_context':meczup_routing.context_state(db,studio.field(query,'focus',32,False)),
                         'gemini_remembered':GEMINI_REMEMBERED, 'free_limit_active':model_usage.free_limit_active(db),
                         'default_model':'auto' if API_KEY else '',

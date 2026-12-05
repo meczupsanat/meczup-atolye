@@ -9,6 +9,7 @@ S9 (4 Aralık kullanıcı kararı): eski onay türleri de aynı sesle gelir — 
 ve Meczup'un son onay paketi.
 """
 import hashlib
+import re
 
 import workspace_tools as studio
 
@@ -111,9 +112,12 @@ def _deliveries(db, titles, since):
     posted = 0
     if not (_has(db, 'company_jobs') and _has(db, 'company_deliveries')):
         return 0
+    chained = _chain_jobs(db)
     for row in db.execute("SELECT j.id,j.work,j.room,j.agent,j.title,MAX(d.version) AS version,MAX(d.created) AS created "
                           "FROM company_jobs j JOIN company_deliveries d ON d.job=j.id WHERE j.state='Onay bekliyor' "
                           "GROUP BY j.id HAVING MAX(d.created)>=?", (since,)).fetchall():
+        if row['id'] in chained:
+            continue
         message = f"“{row['title']}” teslimi geldi (v{row['version']}); onayını bekliyor."
         if post(db, f"teslim:{row['id']}:{row['version']}",
                 line(row['room'], titles.get(row['work'], ''), message, agent=row['agent'])):
@@ -135,6 +139,26 @@ def _publications(db, titles, since):
     return posted
 
 
+def _goal_text(db, goal_id):
+    """Zincirin hedef kimliği → sahibin talimat metni (ekrana ham kimlik çıkmaz)."""
+    row = None
+    if _has(db, 'autonomous_goals'):
+        row = db.execute('SELECT goal FROM autonomous_goals WHERE id=?', (goal_id,)).fetchone()
+    raw = str(row[0] if row else goal_id or '')
+    if not row and re.fullmatch(r'[0-9a-f]{32}', raw):
+        raw = ''  # kaydı bulunamayan kimlik ekrana çıkmaz
+    text = ' '.join(raw.split())
+    return (text[:80] + ('…' if len(text) > 80 else '')) if text else 'iş'
+
+
+def _chain_jobs(db):
+    """Bir zincirin aşaması olan ekip işleri: teslimleri sahibe son paketle gelir, ayrıca haber olmaz."""
+    if not (_has(db, 'hierarchy_chains') and _has(db, 'personal_runs') and _has(db, 'autonomous_goal_steps')):
+        return set()
+    return {r[0] for r in db.execute("""SELECT s.job FROM autonomous_goal_steps s
+        JOIN personal_runs r ON r.goal=s.goal JOIN hierarchy_chains c ON c.run=r.id WHERE s.job IS NOT NULL""")}
+
+
 def _packages(db, titles, since):
     """Meczup'un son onay paketi: Meczup'un kendi sözüyle, her tur için bir kez."""
     posted = 0
@@ -142,13 +166,26 @@ def _packages(db, titles, since):
         return 0
     for row in db.execute("SELECT run,work,goal,revision_round,supervisor FROM hierarchy_chains "
                           "WHERE state IN ('awaiting_owner_approval','awaiting_owner') AND updated>=?", (since,)).fetchall():
-        goal = ' '.join(str(row['goal'] or '').split())
-        goal = goal[:80] + ('…' if len(goal) > 80 else '')
+        goal = _goal_text(db, row['goal'])
         direct = row['supervisor'] and row['supervisor'] != 'Meczup'
         room = row['supervisor'] if direct else ''
         message = (f"“{goal}” teslimi hazır; onayını bekliyor." if direct else
                    f"“{goal}” işinin son paketini topladım; onayını bekliyorum.")
         if post(db, f"paket:{row['run']}:{row['revision_round']}", line(room, titles.get(row['work'], ''), message)):
+            posted += 1
+    return posted
+
+
+def _approved(db, titles, since):
+    """M2: sahip son paketi onaylayınca sonuç aynı sohbete bir kez döner (karar istemez)."""
+    posted = 0
+    if not _has(db, 'hierarchy_chains'):
+        return 0
+    for row in db.execute("SELECT run,work,goal,revision_round FROM hierarchy_chains "
+                          "WHERE state='approved' AND updated>=?", (since,)).fetchall():
+        goal = _goal_text(db, row['goal'])
+        if post(db, f"onaylandi:{row['run']}:{row['revision_round']}",
+                line('', titles.get(row['work'], ''), f"“{goal}” onaylandı; teslimler esere işlendi.", ask=False)):
             posted += 1
     return posted
 
@@ -181,5 +218,6 @@ def sync(db):
     posted += _deliveries(db, titles, since)
     posted += _publications(db, titles, since)
     posted += _packages(db, titles, since)
+    posted += _approved(db, titles, since)
     posted += _finance(db, since)
     return posted

@@ -149,8 +149,13 @@ def _strip_names(folded, names=()):
     return folded
 
 
+# M2 (5 Aralık): "Eşik Bölüm 2'yi üret" bir bölümün tamamını üretmektir → bütün süreç (şablon eserin serisinden).
+_EPISODE = re.compile(r"\bbolum(?:\s*\d+\S*|u|unu)\s+(uret|hazirla|tamamla|cikar)\w*")
+
+
 def wants_full_process(goal_text):
-    return bool(_FULL.search(work_context.folded(goal_text or '')))
+    folded = work_context.folded(goal_text or '')
+    return bool(_FULL.search(folded) or _EPISODE.search(folded))
 
 
 def detect_rooms(goal_text, names=()):

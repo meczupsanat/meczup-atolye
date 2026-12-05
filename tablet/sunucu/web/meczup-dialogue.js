@@ -81,7 +81,19 @@ function meczupLaunchCard(turn, launch, works = [], refreshChat = () => showMecz
     if (result.message) notify(result.message);
     await refreshChat();
   });
-  if (launch.state === 'launched') {
+  if (launch.state === 'launched' && launch.progress) {
+    // M2: işin canlı durumu aynı satırda (çalışıyor → son paket hazır → onaylandı); Geri al yalnız iş sürerken.
+    const phase = launch.progress.phase;
+    box.classList.add('is-' + phase);
+    box.dataset.phase = phase;
+    if (phase === 'running' || phase === 'revising') {
+      box.append(element('span', (launch.intent === 'convert' ? 'Talimat çalışıyor · ' : 'İş başladı · ') +
+        (launch.summary || 'Meczup yönetiminde'), 'chat-launch-text'),
+        element('span', launch.progress.text, 'chat-launch-now'), act('Geri al', 'chat_undo'));
+    } else {
+      box.append(element('span', launch.progress.text, 'chat-launch-text'));
+    }
+  } else if (launch.state === 'launched') {
     box.append(element('span', (launch.intent === 'convert' ? 'Talimat çalışıyor · ' : 'İş başladı · ') +
       (launch.summary || 'Meczup yönetiminde'), 'chat-launch-text'), act('Geri al', 'chat_undo'));
   } else if (launch.state === 'undone' || launch.state === 'dismissed') {
@@ -285,6 +297,34 @@ function meczupSuggestionLine(suggestion) {
       await refresh();
     }));
   return line;
+}
+
+// M2: açık sohbet, değişiklik damgasına bakar (4 sn, 0 token); işin durumu ya da yeni haber gelince yeniden çizilir.
+// Sahip yazarken bekler; sohbet kapalı ya da sekme gizliyken sormaz.
+let meczupChatWatch = null;
+function meczupWatch(version, panel, input) {
+  clearInterval(meczupChatWatch);
+  meczupChatWatch = null;
+  if (!version) return;
+  let busy = false;
+  meczupChatWatch = setInterval(async () => {
+    if (!panel.isConnected) { clearInterval(meczupChatWatch); meczupChatWatch = null; return; }
+    if (document.hidden || busy || panel.closest('[hidden]')) return;
+    if (document.activeElement === input && input.value.trim()) return;
+    busy = true;
+    try {
+      const next = await api('/api/meczup-sohbet-surum');
+      if (next.version && next.version !== version && panel.isConnected) {
+        clearInterval(meczupChatWatch);
+        meczupChatWatch = null;
+        await showMeczupChat('', true, false);
+      }
+    } catch (_) {
+      // bağlantı geri gelince sonraki turda yeniden denenir
+    } finally {
+      busy = false;
+    }
+  }, 4000);
 }
 
 async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true) {
@@ -585,4 +625,5 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
   panel.append(send.form);
   transcript.scrollTop=transcript.scrollHeight;
   if (!forceRefresh && autoFocus) message.focus();
+  meczupWatch(state.version, panel, message);
 }
