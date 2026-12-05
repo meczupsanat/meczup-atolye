@@ -1,6 +1,6 @@
 # S30 — Dış servis bağlantıları envanteri (5 Aralık 2026)
 
-Kaynak: kod taraması (`tablet/sunucu`), SON_HAL 8b S30 ve 8c D14/D15. Karar sahipte; bu tablo **bir kez** gösterilir.
+Kaynak: kod taraması (`tablet/sunucu`), SON_HAL 8b S30 ve 8c D14/D15. Tablo sahibe bir kez gösterildi.
 Kural (K17): her bağlantı bir kez kurulur, kalıcıdır, gizli kasada durur; gönderim/yayın/para S2 gereği onaylıdır.
 
 ## A. Bugün bağlı ya da kodlu
@@ -39,3 +39,6 @@ Kural (K17): her bağlantı bir kez kurulur, kalıcıdır, gizli kasada durur; g
 ## C. Kabulde bakılacaklar
 - Google OAuth uygulaması "Test" yayın durumundaysa yenileme belirteçleri 7 günde düşer; mevcut YouTube/Gmail/Drive bağlantısının haftalar sonra hâlâ çalıştığı S17 sırasında görülmeli (çalışmıyorsa uygulamanın "Üretimde" durumuna alınması gerekir; kişisel kullanımda doğrulama istemeyen kapsamlar tercih edildi).
 - 1–3 aynı Google bağlantısına ek kapsam olarak gelir (yeniden onay ekranı bir kez); 4–5 mevcut Meta bağlantısına ek izin.
+
+## D. Sahibin kararı (5 Aralık 2026, 10:11)
+"Önerdiklerin ile devam edelim": **1–6 eklenecek** (Gmail taslak + onaylı gönderim, Drive/Docs okuma, Google Takvim, Facebook Sayfası, Threads, TCMB EVDS); **7–8 gerekçeli elle** (dağıtım paketi Atölye'de hazırlanır, yükleme sahipte; Flow elle); **9 kurulumdan sonraya**. Uygulama sırası SON_HAL 8d'de: D11 → D12 → **S30 bağlantıları** → D9 + D16 → D13 → D1. Her bağlantı K17 (bir kez kur, kalıcı, gizli kasada), gönderim/yayın S2 (onaylı); 1–3 mevcut Google bağlantısına ek kapsam (yeniden onay bir kez), 4–5 mevcut Meta bağlantısına ek izin, 6 için EVDS ücretsiz hesap + API anahtarı (BIST 100 serisi bağlanınca `finance_desk`'e eklenir). 7 için dağıtım paketi (WAV, kapak, künye, söz) Müzisyen odasının çıktısı olarak eklenir.
