@@ -168,11 +168,11 @@ class MeczupPlanChatStatusTest(unittest.TestCase):
     def test_static_user_interface_has_separate_consent_and_local_report(self):
         with urlopen(Request(self.fx.address+'/meczup-dialogue.js'),timeout=5) as res:
             js=res.read().decode()
-        self.assertIn("'/api/meczup-sohbet-planlar'",js)
-        self.assertIn("'/api/meczup-plan-rapor'",js)
-        self.assertIn('include_plan_status:includePlan.checked',js)
-        self.assertIn("checked:false",js)
-        self.assertIn('Gemini kredisi harcamaz',js)
+        # M3-soru (1): elle plan ekranı kalktı; sohbet eski onaylı plan listesini yüklemez, plan durumu eklemez
+        # (işin durumu sohbetteki canlı iş satırında, M2). Sunucu tarafı eski planlar için yukarıda sınanır.
+        self.assertNotIn("'/api/meczup-sohbet-planlar'",js)
+        self.assertNotIn("'/api/meczup-plan-rapor'",js)
+        self.assertIn('include_plan_status:false',js)
         self.assertNotIn("api('/api/gorev'",js)
         self.assertNotIn('innerHTML',js)
 

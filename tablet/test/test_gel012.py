@@ -135,15 +135,7 @@ class GeminiPlanDraftTest(unittest.TestCase):
                {**data,'approval':preview['approval'],'consent':True})
             call.assert_not_called()
         self.assertEqual(self.counts(),(0,0,0))
-
-    def test_ui_requires_human_review_separate_from_model(self):
-        with urlopen(Request(self.fx.address+'/meczup-plan.js'),timeout=5) as response:
-            script=response.read().decode()
-        self.assertIn('/api/meczup-plan-ai-onizle',script)
-        self.assertIn('/api/meczup-plan-ai-oner',script)
-        self.assertIn('consent:true',script)
-        self.assertIn('rows.replaceChildren()',script)
-        self.assertIn('/api/meczup-plan-onay',script)
+    # M3-soru (1): elle plan ekranının arayüz testi kalktı (ekran yok; yokluğu test_gel011 sınar).
 
 
 if __name__=='__main__':

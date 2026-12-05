@@ -155,18 +155,17 @@ class MultiRoomPlanTest(unittest.TestCase):
         self.assertEqual(saved['items'][0]['plan'],created['plan'])
         self.assertEqual(saved['items'][0]['workflow']['stages'][1]['state'],'Açık')
 
-    def test_ui_requires_explicit_plan_onay_no_automatic_chat_routing(self):
-        for path,marker in (('/meczup-plan.js','/api/meczup-plan-onizle'),
-                            ('/meczup-dialogue.js','showMeczupPlan('),
-                            ('/','open-meczup-plan')):
+    def test_manual_plan_screen_and_its_entries_are_gone(self):
+        """M3-soru (1), sahip 21:35: elle plan ekranı ve girişleri kalktı; süreci Meczup kurar (M2b), özel
+        yol Meczup'a söylenir (M3-soru (3)). Sunucu API'si eski planlar için kalır (yukarıdaki testler)."""
+        from urllib.error import HTTPError
+        with self.assertRaises(HTTPError) as gone:
+            urlopen(Request(self.fx.address+'/meczup-plan.js'),timeout=5)
+        self.assertEqual(gone.exception.code,404)
+        for path,marker in (('/meczup-dialogue.js','showMeczupPlan('),('/meczup-dialogue.js','Plan olarak aç'),
+                            ('/','open-meczup-plan'),('/','meczup-plan.js'),('/personal-studio.js','open-meczup-plan')):
             with urlopen(Request(self.fx.address+path),timeout=5) as response:
-                html=response.read().decode()
-            self.assertIn(marker,html)
-        with urlopen(Request(self.fx.address+'/meczup-plan.js'),timeout=5) as response:
-            js=response.read().decode()
-        self.assertIn("'/api/meczup-plan-onay'",js)
-        self.assertIn("confirmed:true",js)
-        self.assertNotIn("eval(",js)
+                self.assertNotIn(marker,response.read().decode(),path)
 
 
 if __name__=='__main__':

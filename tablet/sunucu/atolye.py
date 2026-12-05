@@ -333,7 +333,6 @@ ASSETS = {
     '/calisma.js': ('calisma.js', 'text/javascript; charset=utf-8'),
     '/gel005.js': ('gel005.js', 'text/javascript; charset=utf-8'),
     '/meczup-dialogue.js': ('meczup-dialogue.js', 'text/javascript; charset=utf-8'),
-    '/meczup-plan.js': ('meczup-plan.js', 'text/javascript; charset=utf-8'),
     '/kurgu-webm.js': ('kurgu-webm.js', 'text/javascript; charset=utf-8'),
     '/kurgu-review.js': ('kurgu-review.js', 'text/javascript; charset=utf-8'),
     '/kurgu-captions.js': ('kurgu-captions.js', 'text/javascript; charset=utf-8'),

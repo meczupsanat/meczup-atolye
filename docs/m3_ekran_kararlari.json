@@ -144,27 +144,6 @@
    "gerekce": "Ek dosyanın modele gönderimi için açık onay (kişisel eser ücretsiz katmana gitmez kuralı). M12'de onay kartı ne/kimden/neden gösterir."
   },
   {
-   "dosya": "meczup-dialogue.js",
-   "etiket": "^Plan olarak aç$",
-   "karar": "sonraki",
-   "madde": "M3-soru",
-   "gerekce": "Eski elle plan ekranına (Meczup Planı) götürür; M2b'den sonra süreci Meczup kuruyor. Kaldırılması sahibe soruldu."
-  },
-  {
-   "dosya": "meczup-plan.js",
-   "etiket": ".",
-   "karar": "sonraki",
-   "madde": "M3-soru",
-   "gerekce": "Meczup Planı (GEL-011, odaları sahibin seçtiği elle plan): M2b'den sonra süreci Meczup kuruyor. Ekranın kalkması sahibe soruldu; cevaba göre kalkar ya da 'Diğer'e iner."
-  },
-  {
-   "dosya": "index.html",
-   "etiket": "Meczup Planı",
-   "karar": "sonraki",
-   "madde": "M3-soru",
-   "gerekce": "Meczup Planı ekranının girişi; sahibin cevabına bağlı."
-  },
-  {
    "dosya": "telefon-teslim.js",
    "etiket": "Karar sonucunu kontrol et",
    "karar": "sonraki",
@@ -335,6 +314,21 @@
    "dosya": "personal-studio.js",
    "etiket": "Durumu yenile",
    "gerekce": "Çalışan zincir 1,8 sn'de bir kendiliğinden yenileniyor."
+  },
+  {
+   "dosya": "index.html",
+   "etiket": "Meczup Planı #open-meczup-plan",
+   "gerekce": "M3-soru (1), sahip 21:35: eski elle plan ekranı kalktı; süreci Meczup kuruyor (M2b), özel yol Meczup'a söylenir (M3-soru (3))."
+  },
+  {
+   "dosya": "meczup-dialogue.js",
+   "etiket": "Plan olarak aç",
+   "gerekce": "M3-soru (1): taslağı eski elle plan ekranına aktarıyordu; taslak artık \"Talimata çevir\" ile Meczup'a gider."
+  },
+  {
+   "dosya": "meczup-dialogue.js",
+   "etiket": "Seçili planın durumunu önce yerelde göster",
+   "gerekce": "M3-soru (1): yalnız eski elle plan ekranının açtığı planları gösteriyordu; yeni plan açılmıyor. İşin durumu sohbetteki canlı iş satırında (M2)."
   }
  ]
 }

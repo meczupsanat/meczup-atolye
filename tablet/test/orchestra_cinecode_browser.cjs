@@ -106,13 +106,8 @@ finally:fx.doCleanups()
   await page.locator('#start-personal-work').click();
   await page.getByRole('heading',{name:'Meczup · Birlikte çalışalım',exact:true}).waitFor();
   await page.locator('#desk-close').click();
-  await page.getByText('Çalışma araçları',{exact:true}).click();
-  await page.locator('#open-meczup-plan').click();
-  await page.getByRole('heading',{name:'Meczup · Çok odalı çalışma planı',exact:true}).waitFor();
-  const planRoomOptions=await page.locator('.meczup-plan-stage select').first().evaluate(sel=>[...sel.options].map(o=>o.textContent));
-  assert.ok(planRoomOptions.includes('Finans'),JSON.stringify(planRoomOptions));
-  assert.equal(planRoomOptions.includes('finance'),false);
-  await page.locator('#desk-close').click();
+  // M3-soru (1): eski elle plan ekranı (Meczup Planı) kalktı; masada girişi yok.
+  assert.equal(await page.locator('#open-meczup-plan').count(),0);
 
   await page.locator('#open-works').click();await page.getByRole('button',{name:'Eşik',exact:true}).click();
   await page.getByRole('button',{name:'Meczup’la bu eseri yönet',exact:true}).waitFor();

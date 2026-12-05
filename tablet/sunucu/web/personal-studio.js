@@ -627,7 +627,7 @@ if(!isPhone){
   const details=element('details','','secondary-tools');
   details.append(element('summary','Çalışma araçları'));
   const menu=element('div','','secondary-tools-menu');
-  for(const id of ['open-guide','open-meczup-plan','open-atlas','open-development','open-publication']){
+  for(const id of ['open-guide','open-atlas','open-development','open-publication']){
     const btn=byId(id);
     if(btn){
       btn.addEventListener('click',()=>{details.open=false;});

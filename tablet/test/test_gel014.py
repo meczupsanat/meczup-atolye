@@ -124,7 +124,8 @@ class ChatRequestRecoveryTest(unittest.TestCase):
         with urlopen(Request(self.fx.address+'/meczup-dialogue.js'),timeout=5) as res:
             js=res.read().decode()
         self.assertIn('/api/meczup-sohbet-durum',js)
-        self.assertIn('checked:false',js)
+        # M3-soru (1): plan durumu paylaşımının kutusu elle plan ekranıyla kalktı; plan durumu hiç gönderilmez.
+        self.assertIn('include_plan_status:false',js)
         self.assertIn('Sonucu belirsiz',js)
         self.assertNotIn("api('/api/gorev'",js)
 

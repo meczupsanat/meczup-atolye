@@ -126,13 +126,13 @@ class MeczupReturnReportTest(unittest.TestCase):
         self.assertEqual(result['completed'],0)
         self.assertEqual(result['stages'][1]['state'],'Önceki teslimi bekliyor')
 
-    def test_ui_report_link_and_safe_api_text(self):
-        with urlopen(Request(self.fx.address+'/meczup-plan.js'),timeout=5) as response:
-            js=response.read().decode()
-        self.assertIn('/api/meczup-plan-rapor',js)
-        self.assertIn('stage.review.note',js)
-        self.assertIn('stage.agent_notes',js)
-        self.assertNotIn('innerHTML',js)
+    def test_report_ui_left_with_the_manual_plan_screen(self):
+        """M3-soru (1): rapor yalnız elle plan ekranından açılıyordu; ekran kalktı, API eski planlar için kalır."""
+        from urllib.error import HTTPError
+        with self.assertRaises(HTTPError):
+            urlopen(Request(self.fx.address+'/meczup-plan.js'),timeout=5)
+        with urlopen(Request(self.fx.address+'/meczup-dialogue.js'),timeout=5) as response:
+            self.assertNotIn('/api/meczup-plan-rapor',response.read().decode())
 
 
 if __name__=='__main__':

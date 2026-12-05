@@ -1,4 +1,8 @@
-// Real owner UI from stored chat through a reviewed, downloaded goal delivery.
+// Gerçek sahip arayüzü: kayıtlı sohbetten seçilen mesajlar → Derle → Çalıştır → Meczup zinciri kendisi
+// yürür → son paket → teslim dosyası indirilir (diskteki kayıtla aynı boyutta, boş değil).
+// M3-soru (1), sahip 5 Aralık 2026 21:35: eski elle plan ekranı ("Meczup Planı", "Plan olarak aç") kalktı;
+// süreci Meczup kurar (M2b), özel yol Meczup'a söylenir (M3-soru (3)). Zincirin hedefini Meczup'un süreli
+// yürütücüsü yürütür; sahip elle taslak yazmaz.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const {spawn} = require('node:child_process');
@@ -7,26 +11,39 @@ const path = require('node:path');
 const {chromium} = require('playwright');
 
 (async () => {
-  const server = spawn('python3', ['-u', '-c', `
-import json,signal,sys
+  const fixture = spawn('python3', ['-u', '-c', `
+import json,sys
 sys.path[:0]=['test','sunucu']
-from test_workflow_operations import WorkflowOperationsTest
-import atolye
-fixture=WorkflowOperationsTest()
-fixture.setUp()
-signal.signal(signal.SIGTERM,lambda *_:sys.exit())
+import test_workflow_operations as fixtures
+import atolye,personal_runtime
+fx=fixtures.WorkflowOperationsTest('test_concurrent_retries_claim_only_one_execution');fx.setUp()
+print(json.dumps({'url':fx.address,'token':atolye.TOKEN,'work':fx.work}),flush=True)
 try:
-    print(json.dumps({'url':fixture.address,'token':atolye.TOKEN,'work':fixture.work}),flush=True)
-    signal.pause()
-finally:
-    fixture.doCleanups()
-`], {cwd:path.resolve(__dirname, '..'),stdio:['ignore','pipe','inherit']});
-  let browser;
+ for line in sys.stdin:
+  cmd=json.loads(line)
+  if cmd['do']=='drive':
+   last=None
+   for _ in range(30):
+    last=personal_runtime.cycle(atolye.database,atolye.asset_root(),worker='integrated-browser')
+    if isinstance(last,dict) and last.get('kind') in ('idle','awaiting_owner_approval','blocked'):break
+   print(json.dumps({'kind':(last or {}).get('kind')}),flush=True)
+  elif cmd['do']=='size':
+   with atolye.database() as db:
+    row=db.execute('SELECT size FROM assets WHERE work=? AND name=?',(fx.work,cmd['name'])).fetchone()
+   print(json.dumps({'size':row[0] if row else -1}),flush=True)
+finally:fx.doCleanups()
+`], {cwd:path.resolve(__dirname, '..'), stdio:['pipe','pipe','pipe']});
+  let browser, stderr = '';
+  fixture.stderr.on('data', chunk => stderr += chunk);
+  const lines = readline.createInterface({input:fixture.stdout});
+  const queue = [], waiters = [];
+  lines.on('line', line => { const v = JSON.parse(line); waiters.length ? waiters.shift()(v) : queue.push(v); });
+  const next = () => queue.length ? Promise.resolve(queue.shift()) : new Promise((resolve, reject) => {
+    waiters.push(resolve); fixture.once('exit', code => reject(Error(code + ' ' + stderr)));
+  });
+  const send = async cmd => { fixture.stdin.write(JSON.stringify(cmd) + '\n'); return next(); };
   try {
-    const info = await new Promise((resolve, reject) => {
-      readline.createInterface({input:server.stdout}).once('line', line => resolve(JSON.parse(line)));
-      server.once('exit', code => reject(new Error('Fixture exited ' + code)));
-    });
+    const info = await next();
     browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
     const page = await browser.newPage({viewport:{width:1280,height:900},acceptDownloads:true});
     const errors = [];
@@ -37,19 +54,19 @@ finally:
     await page.goto(info.url);
     await page.waitForFunction(() => document.getElementById('connection').textContent === 'Bağlı');
     const button = name => page.getByRole('button', {name, exact:true});
+    // Eski elle plan ekranının girişi masada yok.
+    assert.equal(await page.locator('#open-meczup-plan').count(), 0);
     await page.evaluate(() => showMeczupChat());
     const msg = page.locator('#chat-dock-slot').getByLabel('Meczup’a sohbet mesajı');
-    // S12 (b): açık iş talimatı ("… yazsın") artık Meczup tarafından başlatılır; bu senaryo
-    // sohbetten parça seçip plan kurmayı sınadığı için mesajlar sohbet biçiminde.
+    // Sohbet biçimindeki mesajlar iş başlatmaz (S12 b); sahip sonra seçip talimata çevirir.
     for (const text of ['Örnek ses seçimini kaydet.', 'Görsel ekip sonraki sahne planını sonra konuşalım.']) {
       await msg.fill(text);
       await page.locator('#chat-dock-slot').getByRole('button',{name:'Gönder',exact:true}).click();
       await page.getByText(text, {exact:true}).waitFor();
     }
-    const status = () => page.evaluate(work => api('/api/ekip?work='+work),info.work);
-    assert.equal((await status()).jobs.length,0);
-    // Mesajdan talimata: Ctrl+tık ile iki mesaj seçilir, şerit "2 mesaj · Derle · Talimata çevir";
-    // Derle (model yok → parçalar sırayla) taslağı açar; geçici taslaktan "Plan olarak aç" çok odalı plana aktarır.
+    const status = () => page.evaluate(work => api('/api/ekip?work='+work), info.work);
+    assert.equal((await status()).jobs.length, 0);
+    // Ctrl+tık ile iki mesaj → "2 mesaj · Derle" → düzeltilebilir taslak.
     for (const text of ['Örnek ses seçimini kaydet.', 'Görsel ekip sonraki sahne planını sonra konuşalım.']) {
       await page.locator('.meczup-dialogue-turn').getByText(text,{exact:true}).click({modifiers:['Control']});
     }
@@ -59,80 +76,40 @@ finally:
     const draft = page.locator('.chat-compile textarea');
     await draft.waitFor();
     assert.equal(await draft.inputValue(),'Örnek ses seçimini kaydet.\n\nGörsel ekip sonraki sahne planını sonra konuşalım.');
-    assert.equal((await status()).jobs.length,0);
-    await button('Plan olarak aç').click();
-    assert.match(await page.getByLabel('Amaç / konuşmadan seçilen talimat').inputValue(), /Örnek ses[\s\S]+sahne planını/);
-    const rows = page.locator('.meczup-plan-stage');
-    for (const [i, room] of ['Müzisyen','Kurgu'].entries()) {
-      const row = rows.nth(i);
-      await row.getByLabel('İlgili oda').selectOption(room);
-      await row.getByLabel('Bu adımın adı').fill('Örnek adım '+(i+1));
-      await row.getByLabel('Ajana verilecek iş').fill('Örnek çalışma için gerekçeli bir taslak hazırla.');
-      await row.getByLabel('Teslim için kabul ölçütü').fill('Çıktı açık bir gerekçe içermeli.');
-    }
-    await button('Planı önizle · henüz görev açılmaz').click();
-    assert.equal((await status()).jobs.length,0);
-    await button('Bu planı onayla ve ilk oda işini aç').click();
-    await page.getByText('Bu eserde onaylanmış Meczup planları · 1',{exact:true}).click();
-    await button('Onaylı planı üretim takibine bağla').click();
-    const goals = page.locator('summary').filter({hasText:'Sınırlı otonom hedefler · 1'});
-    await goals.click();
-    // Plan amacı artık derlenen (düzeltilebilir) taslaktır; konuşmacı etiketleri yok.
-    const goalSummary = page.locator('summary').filter({hasText:/^Örnek ses seçimini kaydet\.\s+Görsel ekip/});
-    await goalSummary.click();
-    await button('Plan ve görev bağlantıları').click();
-    await page.getByText('Ajan → Oda → Meczup · taslak ve denetim',{exact:true}).click();
-    const content = 'Örnek somut teslim.\nAçılışta ses seçiminin gerekçesi kaydedildi.';
-    await page.getByLabel('Somut çalışma metni').fill(content);
-    const clickAndWaitForPanel = async name => {
-      const current = await page.locator('#desk-content > .studio-panel').elementHandle();
-      await button(name).click();
-      await current.waitForElementState('hidden');
-    };
-    await clickAndWaitForPanel('Yerel çalışma metnini taslak olarak kaydet');
-    assert.equal((await status()).jobs.length,1);
-    const openGoal = async () => {
-      await goals.click();
-      await goalSummary.click();
-      await button('Plan ve görev bağlantıları').click();
-      await page.getByText('Ajan → Oda → Meczup · taslak ve denetim',{exact:true}).click();
-    };
-    await openGoal();
-    await clickAndWaitForPanel('Taslağı ücretsiz metin kontrolünden geçir');
-    await openGoal();
-    await button('Teslim metnini önizle').click();
-    const lost = [];
-    await page.route('**/api/otonom-hedef', async route => {
-      if (route.request().method() === 'POST' && route.request().postDataJSON().action === 'submit_draft_delivery') {
-        lost.push(route.request().postDataJSON());
-        if (lost.length === 1) {
-          assert.equal((await route.fetch()).status(), 200);
-          return route.abort('failed');
-        }
-      }
-      await route.continue();
-    });
-    await button('Ekip denetimine gönder (açık onay)').click();
-    await button('Ekip denetimine gönder (açık onay)').click();
-    await page.waitForFunction(() => document.body.textContent.includes('1 teslim onay bekliyor'));
-    assert.equal(lost.length,2);
-    assert.deepEqual(lost[0],lost[1]);
+    assert.equal((await status()).jobs.length, 0);
+    const actions = page.locator('.chat-compile-actions');
+    assert.equal(await actions.getByRole('button',{name:'Plan olarak aç',exact:true}).count(), 0);
+    // Sahip taslağı düzeltip çalıştırır; süreci Meczup kurar (burada model yok → kural planı).
+    await draft.fill('Örnek ses seçimini kaydet ve görsel ekip için sonraki sahne planını hazırla.');
+    await actions.getByRole('button',{name:'Çalıştır',exact:true}).click();
+    await page.waitForFunction(async work => (await api('/api/ekip?work='+work)).jobs.length > 0, info.work);
+    const opened = await status();
+    assert.equal(opened.jobs.length, 1);
+    assert.equal(opened.jobs[0].room, 'Kurgu');
+    // Hedef aynı: sohbetten derlenen talimat, konuşmacı etiketi yok; yürütücüsü Meczup.
+    const goals = await page.evaluate(work => api('/api/otonom-hedef?work='+work), info.work);
+    assert.equal(goals.goals.length, 1);
+    assert.match(JSON.stringify(goals.goals[0]), /Örnek ses seçimini kaydet ve görsel ekip/);
+    // Oda çalışır, oda denetimi ve Meczup'un son paketi sahibe gelir; sahip arada hiçbir form doldurmaz.
+    assert.equal((await send({do:'drive'})).kind, 'awaiting_owner_approval');
     const state = await status();
-    assert.equal(state.jobs[0].versions.length,1);
-    assert.equal(state.jobs[0].state,'Onay bekliyor');
-    const delivery = state.jobs[0].versions[0];
+    assert.equal(state.jobs.length, 1);
+    assert.ok(state.jobs[0].versions.length >= 1, JSON.stringify(state.jobs[0]));
+    const delivery = state.jobs[0].versions[state.jobs[0].versions.length - 1];
     await page.evaluate(async ({work,job}) => {
       const {works} = await api('/api/eserler');
       const {assets} = await api('/api/eser?work='+work);
       await showCompany(works.find(item => item.id === work), assets, job);
-    }, {work:info.work,job:state.jobs[0].id});
+    }, {work:info.work, job:state.jobs[0].id});
     const downloaded = page.waitForEvent('download');
     await button(delivery.asset_name).click();
-    assert.equal(fs.readFileSync(await (await downloaded).path(),'utf8'),content);
-    assert.deepEqual(errors,[]);
-    console.log('PASS: real chat selections, explicit plan, same goal job, local review and byte-identical TXT download after lost response');
+    const bytes = fs.readFileSync(await (await downloaded).path());
+    assert.ok(bytes.length > 0);
+    assert.equal(bytes.length, (await send({do:'size', name:delivery.asset_name})).size);
+    assert.deepEqual(errors, []);
+    console.log('PASS: real chat selections, compiled draft to Meczup chain (no manual plan screen), same goal, automatic room run to final package and identical delivery download');
   } finally {
     await browser?.close();
-    server.kill('SIGTERM');
+    fixture.stdin.end(); fixture.kill('SIGTERM');
   }
 })().catch(error => { console.error(error); process.exitCode = 1; });
