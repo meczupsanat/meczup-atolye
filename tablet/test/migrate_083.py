@@ -6,6 +6,13 @@ database with that source, upgrades it with the current tree and checks that
 (2) the upgraded schema matches a fresh install table-for-table and
 column-for-column, (3) stored files are byte-identical and (4) a pending
 delivery from 0.83 can still be approved after the upgrade.
+
+D11 (SON_HAL 8c): the first-open work of the new version is checked on the same
+real 0.83 data — D4 pre-upgrade copy + upgrade record + one Meczup line, S31
+(0.83 "Karar" notes marked trial, never moved; no scorecard history), S6 start
+memory waiting for the owner, S24 automatic series link once it is loaded,
+S27 moving a pending job off a retired model (and undo), the one-time 6e
+book-text notice, and S23 still moving a *new* "Karar" note.
 """
 import hashlib
 import json
@@ -48,8 +55,23 @@ with atolye.database() as db:
     delivery_review.review(db, {'job':job,'version':1,'reviewer':'Bağımsız denetçi',
         'verdict':'Geçti','note':'İki dize kontrol edildi.'})
     task = atolye.new_task(db,'Eski görev','Üretim geçmişi','demo',work=work,assigned_role='Kurgu')
+    # D11: data the new version's first open acts on.
+    esik = studio.project(db, {'title':'Eşik','kind':'Video','rooms':['Kurgu']})
+    karar = studio.save_memory(db, {'work':work,'room':'Redaktör','kind':'Karar',
+        'note':'Kapanışta fısıltı ve pürüz yok. Deneme sürümünde verildi.'})
+    done_asset = project_center.save_file(db,atolye.asset_root(),other,'kurgu-notu.txt','Kesme notu.'.encode())['asset']
+    done = company_ops.make_job(db, {'work':other,'room':'Kurgu','agent':'Video Kurgucusu',
+        'title':'Deneme kurgusu','brief':'0.83 denemesi.','review_criteria':'Süre tutmalı.'})
+    company_ops.delivery_action(db, {'job':done,'version':0,'action':'deliver','asset':done_asset,
+        'note':'Deneme.'},atolye.asset_root())
+    delivery_review.review(db, {'job':done,'version':1,'reviewer':'Bağımsız denetçi','verdict':'Geçti','note':'Tamam.'})
+    company_ops.delivery_action(db, {'job':done,'version':1,'action':'approve'},atolye.asset_root())
+    db.execute("INSERT INTO personal_tool_operations(run,position,ordinal,tool,args,state,attempt,result,error) "
+               "VALUES('run-083',0,0,'gemini_text',?,'pending',0,'','')",
+               (json.dumps({'provider':'gemini','model':'gemini-2.5-flash','prompt':'Deneme'}),))
 files = {item.name:hashlib.sha256(item.read_bytes()).hexdigest() for item in atolye.asset_root().iterdir()}
-print(json.dumps({'work':work,'job':job,'task':task,'asset':asset,'docs':docs['files'],'files':files}))
+print(json.dumps({'work':work,'job':job,'task':task,'asset':asset,'docs':docs['files'],'files':files,
+                  'esik':esik,'karar':karar,'works':3}))
 '''
 
 FRESH = '''
@@ -62,15 +84,61 @@ print('fresh')
 '''
 
 VERIFY = '''
-import hashlib,json,sys
+import hashlib,json,sqlite3,sys
 from pathlib import Path
-import atolye, company_ops, project_center
+import atolye, autonomy_policy, company_ops, memory_seed, memory_unify, model_catalog, project_center
+import workspace_tools as studio
 atolye.DB = Path(sys.argv[1]) / 'atolye.sqlite3'
 sample = json.loads(sys.argv[2])
 for _ in range(2):
     atolye.initialize()
 with atolye.database() as db:
     assert db.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
+    # D4: one upgrade record (the second open is "same"), a consistent pre-upgrade copy, one Meczup line.
+    history = db.execute('SELECT * FROM upgrade_history').fetchall()
+    assert len(history)==1, len(history)
+    h = history[0]
+    assert h['from_version'].startswith('0.83') and h['legacy_trial']==1 and h['ok']==1, dict(h)
+    copy = atolye.DB.parent / h['copy']
+    with sqlite3.connect(copy) as old:
+        assert old.execute('SELECT COUNT(*) FROM works').fetchone()[0]==sample['works']
+        assert not old.execute("SELECT 1 FROM sqlite_master WHERE name='upgrade_history'").fetchone()
+    lines = [r[0] for r in db.execute("SELECT answer FROM meczup_conversation WHERE mode='bildirim'")
+             if 'yükseltildi' in r[0]]
+    assert len(lines)==1 and 'deneme saydım' in lines[0], lines
+    # S31: the 0.83 "Karar" note is trial — kept as a note, never a decision; no scorecard history.
+    review = db.execute('SELECT state FROM memory_legacy_reviews WHERE memory=?',(sample['karar'],)).fetchone()
+    assert review and review[0]=='trial', review
+    assert not db.execute("SELECT 1 FROM memory_decisions WHERE origin='legacy'").fetchone()
+    assert db.execute("SELECT 1 FROM memory WHERE id=?",(sample['karar'],)).fetchone()
+    assert db.execute("SELECT 1 FROM trust_meta WHERE key='backfill'").fetchone()
+    assert db.execute('SELECT COUNT(*) FROM outcome_ledger').fetchone()[0]==0
+    # S6: the start memory waits for the owner; nothing loaded on its own.
+    seed = memory_seed.state(db)
+    assert seed['state']=='pending' and len(seed['items'])==17 and not seed['loaded'], seed['state']
+    # S24: no series decision yet -> no link; after the owner loads the start memory, Eşik links itself.
+    assert not db.execute('SELECT 1 FROM memory_series_link_reviews').fetchone()
+    memory_seed.load(db, {'confirmed': True})
+    linked = memory_unify.auto_run(db)['linked']
+    assert [(l['work'], l['series']) for l in linked]==[(sample['esik'],'Ses ve Yankı')], linked
+    assert db.execute('SELECT series FROM project_profiles WHERE work=?',(sample['esik'],)).fetchone()[0]=='Ses ve Yankı'
+    assert memory_unify.auto_run(db)['linked']==[]
+    # S23 forward: a "Karar" note written after the upgrade still becomes a scoped decision.
+    studio.save_memory(db, {'work':sample['work'],'room':'Redaktör','kind':'Karar','note':'Yeni karar: kapakta altın yok.'})
+    assert memory_unify.auto_run(db)['moved']==1
+    # 6e: the book-like 0.83 work is announced once.
+    first = autonomy_policy.announce_text_policy(db)
+    assert [w['work'] for w in first]==[sample['work']], first
+    assert autonomy_policy.announce_text_policy(db)==[]
+    # S27: a pending 0.83 job on a retired model moves to the role's current model; undo restores it.
+    models = sorted({m for group in model_catalog.FALLBACK.values() for m in group})
+    notices = model_catalog.migrate_pending(db, models, lambda m: 'fp')
+    assert len(notices)==1, notices
+    args = json.loads(db.execute("SELECT args FROM personal_tool_operations WHERE run='run-083'").fetchone()[0])
+    assert args['model'] in models and model_catalog.role_of(args['model'])=='flash', args
+    model_catalog.undo(db, notices[0], lambda m: 'fp')
+    args = json.loads(db.execute("SELECT args FROM personal_tool_operations WHERE run='run-083'").fetchone()[0])
+    assert args['model']=='gemini-2.5-flash', args
     assert db.execute('SELECT title FROM tasks WHERE id=?',(sample['task'],)).fetchone()[0]=='Eski görev'
     work = project_center.hub(db,sample['work'],atolye.asset_root())
     assert work['documents'][0]['files']==sample['docs']
@@ -155,4 +223,5 @@ if __name__ == '__main__':
                         if t in upgraded and set(clean[t]) - set(upgraded[t])}
         assert not missing_tables and not missing_cols, (missing_tables, missing_cols)
         print(f'PASS: {label} -> current in-place upgrade; {seeded} seeded tables kept every row; '
-              f'schema equals fresh install ({len(clean)} tables); files unchanged; pending 0.83 delivery approved')
+              f'schema equals fresh install ({len(clean)} tables); files unchanged; pending 0.83 delivery approved; '
+              'first open (D4 copy, S31, S6, S24, S23, 6e, S27) checked')
