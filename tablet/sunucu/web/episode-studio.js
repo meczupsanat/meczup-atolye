@@ -178,20 +178,23 @@ function episodeStudio(work, hub, state, refresh, episodeStatus) {
           studioField('Bölümün kaynak metni ve zamanlama SRT’si seçilen modele gitsin',share));
         const shown=element('div');let epoch=0;
         for(const node of [roles,model,minutes,share])node.addEventListener('change',()=>{epoch++;shown.replaceChildren();});
-        body.append(studioButton('Odaların hazırlığını birlikte önizle',async()=>{
+        // M3b-4: üst tahmin 0 USD ve eser metni gitmiyorsa önizleme ara adımı yok, hazırlık doğrudan başlar.
+        body.append(studioButton('Hazırlığı başlat',async()=>{
           const ticket=++epoch;const [provider,modelId]=model.value.split('|');
           const preview=await api('/api/bolum-hazirlik-islem',{work:work.id,action:'preview',request_id:newRequestId(),
             roles:selected.filter(row=>row.box.checked).map(row=>row.id),provider:provider||'gemini',model:modelId||'',
             duration_seconds:Number(minutes.value)*60,include_episode_text:share.checked});
           if(ticket!==epoch||!shown.isConnected)return;
+          const start=async()=>{
+            if(ticket!==epoch)throw new Error('Hazırlık seçimi değişti.');
+            await api('/api/bolum-hazirlik-islem',{work:work.id,action:'start',request_id:newRequestId(),preview:preview.id,approval:preview.approval,confirmed:true});draw();
+          };
+          if(!preview.maximum_micros&&!share.checked)return start();
           shown.replaceChildren(element('p',preview.notice),element('p',preview.tasks.length+' oda/dil çalışması · toplam üst tahmin '+preview.maximum_micros/1000000+' USD'));
           for(const task of preview.tasks){const card=companyDetails(task.title);card.append(element('p',task.body.room+' → '+task.body.agent));
             for(const op of task.preview.operations){card.append(element('p',op.tool));if(op.args.prompt_snapshot)card.append(element('pre',op.args.prompt_snapshot));}
             shown.append(card);}
-          shown.append(studioButton('Bu kapsamla bütün hazırlığı başlat',async()=>{
-            if(ticket!==epoch)throw new Error('Hazırlık seçimi değişti.');
-            await api('/api/bolum-hazirlik-islem',{work:work.id,action:'start',request_id:newRequestId(),preview:preview.id,approval:preview.approval,confirmed:true});draw();
-          }));
+          shown.append(studioButton('Bu kapsamla bütün hazırlığı başlat',start));
         }),shown);
         const runList=element('div');body.append(runList);let reviewing=false;let runSignature='';
         const renderRuns=items=>{
@@ -303,13 +306,11 @@ function episodeStudio(work, hub, state, refresh, episodeStatus) {
               const resume=studioControl('input',{type:'checkbox'});const result=element('div');let revision=0;
               if(entry.youtube_originally_public)recovery.append(studioField('İzler doğrulanınca kamuya açmayı yeni kapsamla sürdür',resume));
               resume.onchange=()=>{editing.add(entry.publication);revision++;result.replaceChildren();};
-              recovery.append(element('p','Yeni video veya altyazı oluşturulmaz. Aynı ad/kimlikteki mevcut izler sınırlı olarak kontrol edilir; bulunmayan iz platformda incelenir.'),studioButton('Aynı video kontrol kapsamını gör',async()=>{
+              recovery.append(element('p','Yeni video veya altyazı oluşturulmaz. Aynı ad/kimlikteki mevcut izler sınırlı olarak kontrol edilir; bulunmayan iz platformda incelenir.'),studioButton('Aynı videoyu kontrol et',async()=>{
+                // M3b-4: kontrol yeni video ya da altyazı oluşturmaz, maliyetsiz; kapsam önizlemesi ara adımı yok.
                 editing.add(entry.publication);const version=++revision;const preview=await api('/api/bolum-yayin-islem',{work:work.id,action:'recovery_preview',request_id:newRequestId(),publication:entry.publication,resume_public:resume.checked});
-                if(version!==revision||!result.isConnected)return;result.replaceChildren(element('p',preview.notice));
-                result.append(studioButton('Bu sınırlı kontrol kapsamını başlat',async()=>{
-                  if(version!==revision)throw new Error('Kontrol seçimi değişti. Yeniden önizle.');
-                  await api('/api/bolum-yayin-islem',{work:work.id,action:'recovery_approve',request_id:newRequestId(),preview:preview.id,approval:preview.approval,confirmed:true});editing.delete(entry.publication);recordsSignature='';await refreshRecords();
-                }));
+                if(version!==revision||!result.isConnected)return;
+                await api('/api/bolum-yayin-islem',{work:work.id,action:'recovery_approve',request_id:newRequestId(),preview:preview.id,approval:preview.approval,confirmed:true});editing.delete(entry.publication);recordsSignature='';await refreshRecords();
               }),result);recovery.addEventListener('toggle',()=>{if(recovery.isConnected&&!recovery.open){editing.delete(entry.publication);recordsSignature='';refreshRecords().catch(error=>notify(error.message,true));}});card.append(recovery);
             }
             if(entry.edited_after_decision)card.append(element('p','Takvim kaydı bu karardan sonra değişti.','studio-error'));}
@@ -347,15 +348,12 @@ function episodeStudio(work, hub, state, refresh, episodeStatus) {
     }
     if(kind==='package'){
       const result=element('div');body.append(result);
-      body.append(studioButton('Dil paketini birlikte önizle',async()=>{
+      // M3b-4: yerel paket sabitleme maliyetsiz ve dışarıya gitmez; önizleme ara adımı yok, engel varsa söylenir.
+      body.append(studioButton('Dil paketini sabitle',async()=>{
         const preview=await call('preview',{});result.replaceChildren();
         for(const reason of preview.blockers||[])result.append(element('p',reason,'studio-error'));
         if(!preview.ready)return;
-        result.append(element('p',preview.notice),element('p',preview.bundle.plan.languages.join(' · ')+' · '+preview.bundle.artifacts.length+' incelenmiş çıktı'));
-        for(const item of preview.bundle.artifacts)result.append(element('p',item.slot+' · v'+item.version));
-        result.append(studioButton('Bu yerel bölüm paketini sabitle',async()=>{
-          await call('approve',{preview:preview.id,approval:preview.approval,confirmed:true});await refresh();
-        }));
+        await call('approve',{preview:preview.id,approval:preview.approval,confirmed:true});await refresh();
       }));
       for(const pack of state.packages)body.append(studioButton('Yerel paketi indir · '+pack.approved,async()=>{
         const saved=await call('export',{package:pack.id});await downloadWorkAsset(saved.asset,saved.name);
@@ -478,14 +476,12 @@ function episodePromotionPane(work,container,productionOptions){
   const days=studioControl('input',{type:'number',min:1,max:90,value:'30'});const shown=element('div');let epoch=0;
   container.append(studioField('Organik hazırlığın yayın kararı',release),studioField('Yerel olay takibi süresi (gün)',days));
   for(const node of [release,days])for(const event of ['input','change'])node.addEventListener(event,()=>{epoch++;shown.replaceChildren();});
-  container.append(studioButton('Yerel tanıtım kapsamını gör',async()=>{
+  // M3b-4: yerel organik hazırlık maliyetsiz ve dışarıya gitmez; kapsam önizlemesi ara adımı yok.
+  container.append(studioButton('Yerel tanıtım hazırlığını başlat',async()=>{
    const ticket=++epoch;const preview=await call('preview',{release:release.value,days:Number(days.value)});
    if(ticket!==epoch||!shown.isConnected)return;
-   shown.replaceChildren(element('p',preview.notice),element('p','Diller: '+preview.languages.join(' · ')+' · en çok '+preview.maximum_jobs+' mevcut oda işi · '+new Date(preview.expires).toLocaleString()+' sonuna kadar'));
-   shown.append(studioButton('Bu yerel olay hazırlığını başlat',async()=>{
-    if(ticket!==epoch)throw new Error('Olay kapsamı değişti. Yeniden önizle.');
-    await call('approve',{preview:preview.id,approval:preview.approval,confirmed:true});shown.replaceChildren(element('p','Sınırlı yerel organik hazırlık kaydedildi. Mevcut odalar ve kampanya defteri kullanılır.'));await update();
-   }));
+   await call('approve',{preview:preview.id,approval:preview.approval,confirmed:true});
+   shown.replaceChildren(element('p','Sınırlı yerel organik hazırlık kaydedildi ('+preview.languages.join(' · ')+'; en çok '+preview.maximum_jobs+' mevcut oda işi). Mevcut odalar ve kampanya defteri kullanılır.'));await update();
   }),shown);
   const records=element('div');container.append(records);let signature='',version=0;
   const render=items=>{
@@ -564,10 +560,14 @@ function episodePromotionProductionPane(work,container,options){
      for(const part of run.languages){const box=studioControl('input',{type:'checkbox',disabled:!['done','blocked'].includes(part.state)||part.corrections>=2});selected.push({language:part.language,box});revise.append(studioField('Tanıtım düzeltme dili · '+part.language,box));}
      const feedback=projectText(),quote=element('div');let version=0;
      const dirty=()=>{editing.add(run.run);version++;quote.replaceChildren();};for(const part of selected)part.box.addEventListener('change',dirty);feedback.addEventListener('input',dirty);
-     revise.append(studioField('Tanıtım düzeltme notu',feedback),studioButton('Seçili tanıtım düzeltmesini önizle',async()=>{
+     revise.append(studioField('Tanıtım düzeltme notu',feedback),studioButton('Seçili dillerde düzelt',async()=>{
+      // M3b-4: yeni çağrının üst sınırı 0 USD ise önizleme ara adımı yok; ücretliyse tutar ve onay kalır.
       editing.add(run.run);const ticket=++version;const preview=await call('revision_preview',{run:run.run,languages:selected.filter(row=>row.box.checked).map(row=>row.language),feedback:feedback.value});
-      if(ticket!==version||!quote.isConnected)return;quote.replaceChildren(element('p',preview.notice),element('p','Yeni çağrı üst sınırı '+preview.maximum_micros/1000000+' USD'));
-      quote.append(studioButton('Yalnız bu tanıtım dillerini yeniden üret',async()=>{if(ticket!==version)throw new Error('Düzeltme seçimi değişti.');await call('revise',{preview:preview.request_id,approval:preview.approval,confirmed:true});editing.delete(run.run);signature='';await update();}));
+      if(ticket!==version||!quote.isConnected)return;
+      const redo=async()=>{if(ticket!==version)throw new Error('Düzeltme seçimi değişti.');await call('revise',{preview:preview.request_id,approval:preview.approval,confirmed:true});editing.delete(run.run);signature='';await update();};
+      if(!preview.maximum_micros)return redo();
+      quote.replaceChildren(element('p',preview.notice),element('p','Yeni çağrı üst sınırı '+preview.maximum_micros/1000000+' USD'));
+      quote.append(studioButton('Yalnız bu tanıtım dillerini yeniden üret',redo));
      }),quote);revise.addEventListener('toggle',()=>{if(revise.isConnected&&!revise.open){editing.delete(run.run);signature='';update().catch(error=>notify(error.message,true));}});card.append(revise);
     }
     if(run.accepted){

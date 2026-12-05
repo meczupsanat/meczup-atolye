@@ -36,7 +36,8 @@ finally:stop.set();thread.join(2);fx.doCleanups()
   await section.getByLabel('Platform paylaşım taslakları · Sosyal Medya Odası',{exact:true}).check();
   await section.getByLabel('Hazırlık modeli',{exact:true}).selectOption('gemini|gemini-3.8-flash');
   await section.getByLabel('Bölümün kaynak metni ve zamanlama SRT’si seçilen modele gitsin',{exact:true}).check();
-  await section.getByRole('button',{name:'Odaların hazırlığını birlikte önizle',exact:true}).click();
+  // M3b-4: eser metni gidiyor ve model tarifeli → önizleme (tutar + kapsam) kalır.
+  await section.getByRole('button',{name:'Hazırlığı başlat',exact:true}).click();
   await section.getByRole('button',{name:'Bu kapsamla bütün hazırlığı başlat',exact:true}).waitFor();
   assert.equal((await page.evaluate(work=>api(queryPath('/api/bolum-hazirlik',{work})),info.work)).items.length,0);
   await section.getByRole('button',{name:'Bu kapsamla bütün hazırlığı başlat',exact:true}).click();

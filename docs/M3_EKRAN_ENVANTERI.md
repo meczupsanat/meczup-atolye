@@ -2,26 +2,26 @@
 
 Bu dosya `python3 scripts/ekran_envanteri.py --md` ile üretilir; elle düzenleme. Kararlar `docs/m3_ekran_kararlari.json` içinde; `tablet/test/test_m3_ekran_envanteri.py` her öğenin sınıflandığını ve kaldırılanların geri gelmediğini denetler.
 
-Toplam **725** öğe (düğme, form, pencere, tarayıcı onay penceresi); M3'ten bu yana **49** öğe kalktı.
+Toplam **722** öğe (düğme, form, pencere, tarayıcı onay penceresi); M3'ten bu yana **57** öğe kalktı.
 
-Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35): M3 sonu (6db7f1d) **756** → M3b-2 **727** → M3b-3 **725**.
+Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35): M3 sonu (6db7f1d) **756** → M3b-2 **727** → M3b-3 **725** → M3b-4 **722**.
 
 | Karar | Sayı | Anlamı |
 |---|---|---|
 | karar | 152 | Sahibin yargısı (onay, ret, düzeltme, yayın, harcama, silme, geri alınamaz iş). İ1'e göre ekranda kalır. |
-| istek | 168 | Sahibin kendi başlattığı iş (görev, mesaj, dosya, not, yeni eser, kendi girdiği kayıt). Kalır. |
+| istek | 170 | Sahibin kendi başlattığı iş (görev, mesaj, dosya, not, yeni eser, kendi girdiği kayıt). Kalır. |
 | vazgeç | 62 | Geri al / Tamam / Şimdilik değil / İptal: İ1'in tek dokunuşla geri alma deseni. Kalır. |
 | gezinme | 122 | Bölüm açma, geri dönme, sekme. İş yapmaz; kalır. |
 | bağlantı | 54 | Hesap, anahtar, parola, eşleştirme: kimlik bilgisi sahipte, Atölye kendisi giremez. Kalır. |
 | ayar | 27 | Sahibin kalıcı tercihi (eşik, kural, dublaj, takvim günü, tarama konusu). Kalır. |
 | çıktı | 48 | İzle, oynat, indir, kopyala: sahibin çıktıyı kendi kullanması. Kalır. |
 | sonraki | 56 | Sıradaki bir maddenin kapsamında; ne olacağı gerekçede yazılı. |
-| otomatik-adayı | 36 | Otomatiğe alınmalı ama bağlı olduğu ekran sıradaki bir maddede yeniden kuruluyor; madde numarası ve ne olacağı gerekçede. |
+| otomatik-adayı | 31 | Otomatiğe alınmalı ama bağlı olduğu ekran sıradaki bir maddede yeniden kuruluyor; madde numarası ve ne olacağı gerekçede. |
 
 | Sonraki madde | Sayı |
 |---|---|
 | M10 | 10 |
-| M11 | 35 |
+| M11 | 30 |
 | M12 | 4 |
 | M13 | 9 |
 | M17 | 6 |
@@ -82,6 +82,14 @@ Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35
 | calisma.js | Teyidi kaydet | M3b-3: model kullanımının sağlayıcı tutarını elle girme. Belirsiz kayıt 24 saat sonra çağrıdan önce ayrılan üst sınırla kendiliğinden kapanır (model_usage.settle_uncertain); tutarı bilinmeyen kapanmış kayıt bütçeyi kilitlemez. |
 | episode-studio.js | Jüri değerlendirmesini kaydet | M3b-3: elle görsel jüri formu (ad, puan, 6 cevap, düzeltme). Aynı jüriyi 'Otomatik 6 Soruluk Görsel Jüri' düğmesi çalıştırır; jüri düzeltmelerini seçmek karar olarak kalır. |
 | episode-studio.js | Yorumu dosyaya ekle | M3b-3 (sahip, 01:10 'Kalksın'): yorumu elle kopyalayıp ayrı listeye yazma; oradan çıkan yanıt da gönderilmiyordu. YouTube, X ve Instagram yorumları canlı yorum işçisiyle kendiliğinden gelir, Meczup yanıt taslağı yazar (community_sync). TikTok yorumları API'den alınamıyor. |
+| episode-studio.js | Odaların hazırlığını birlikte önizle | M3b-4: önizleme ara adımı yalnız üst tahmin 0 USD ve eser metni gitmiyorsa kalkar; ücretliyse tutar ve onay aynı düğmenin ardından görünür. Düğme artık 'Hazırlığı başlat'. |
+| episode-studio.js | Seçili tanıtım düzeltmesini önizle | M3b-4: önizleme ara adımı yalnız üst tahmin 0 USD ve eser metni gitmiyorsa kalkar; ücretliyse tutar ve onay aynı düğmenin ardından görünür. Düğme artık 'Seçili dillerde düzelt'. |
+| episode-studio.js | Aynı video kontrol kapsamını gör | M3b-4: önizle → başlat ara adımı. Önizleme yalnız bilgi veriyordu (maliyet 0, dışarıya etkisi yok, eser metni gitmiyor); tek dokunuşa indi. Kontrol yeni video ya da altyazı oluşturmaz; düğme artık 'Aynı videoyu kontrol et'. |
+| episode-studio.js | Bu sınırlı kontrol kapsamını başlat | M3b-4: önizle → başlat ara adımı. Önizleme yalnız bilgi veriyordu (maliyet 0, dışarıya etkisi yok, eser metni gitmiyor); tek dokunuşa indi. |
+| episode-studio.js | Dil paketini birlikte önizle | M3b-4: önizle → başlat ara adımı. Önizleme yalnız bilgi veriyordu (maliyet 0, dışarıya etkisi yok, eser metni gitmiyor); tek dokunuşa indi. İncelenmiş çıktıları yerel pakete sabitler; engel varsa söylenir. Düğme artık 'Dil paketini sabitle'. |
+| episode-studio.js | Bu yerel bölüm paketini sabitle | M3b-4: önizle → başlat ara adımı. Önizleme yalnız bilgi veriyordu (maliyet 0, dışarıya etkisi yok, eser metni gitmiyor); tek dokunuşa indi. |
+| episode-studio.js | Yerel tanıtım kapsamını gör | M3b-4: önizle → başlat ara adımı. Önizleme yalnız bilgi veriyordu (maliyet 0, dışarıya etkisi yok, eser metni gitmiyor); tek dokunuşa indi. Yerel organik hazırlık, mevcut oda işleri; düğme artık 'Yerel tanıtım hazırlığını başlat'. |
+| episode-studio.js | Bu yerel olay hazırlığını başlat | M3b-4: önizle → başlat ara adımı. Önizleme yalnız bilgi veriyordu (maliyet 0, dışarıya etkisi yok, eser metni gitmiyor); tek dokunuşa indi. |
 
 ## Gerekçeler
 
@@ -413,34 +421,31 @@ Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35
 | web/episode-studio.js:100 | düğme | Bu örneklerle uzman görüşünü al | istek | G26 |
 | web/episode-studio.js:144 | düğme | Tanı dosyasını indir | sonraki · M11 | G13 |
 | web/episode-studio.js:148 | düğme | Seçili geçici dosyaları temizle | karar | G30 |
-| web/episode-studio.js:181 | düğme | Odaların hazırlığını birlikte önizle | otomatik-adayı · M11 | G23 |
-| web/episode-studio.js:191 | düğme | Bu kapsamla bütün hazırlığı başlat | karar | G30 |
-| web/episode-studio.js:205 | düğme | Bütün teslimleri birlikte incele | çıktı | G27 |
-| web/episode-studio.js:217 | düğme | Bu teslimlere tek inceleme kararı ver | karar | G30 |
-| web/episode-studio.js:223 | düğme | Bu hazırlığı durdur | karar | G30 |
-| web/episode-studio.js:267 | düğme | Bölümün yayın hedeflerini birlikte önizle | otomatik-adayı · M11 | G23 |
-| web/episode-studio.js:277 | düğme | Listelenen yayın kapsamını tek kararla planla | karar | G30 |
-| web/episode-studio.js:306 | düğme | Aynı video kontrol kapsamını gör | otomatik-adayı · M11 | G23 |
-| web/episode-studio.js:309 | düğme | Bu sınırlı kontrol kapsamını başlat | karar | G30 |
-| web/episode-studio.js:316 | düğme | Yeni YouTube dil, yayın ve ölçüm işlemlerini durdur | karar | G30 |
-| web/episode-studio.js:350 | düğme | Dil paketini birlikte önizle | otomatik-adayı · M11 | G23 |
-| web/episode-studio.js:356 | düğme | Bu yerel bölüm paketini sabitle | istek | G26 |
-| web/episode-studio.js:360 | düğme | Yerel paketi indir · «…» | çıktı | G27 |
-| web/episode-studio.js:407 | düğme | Parçaları ve toplam çeviri maliyetini gör | otomatik-adayı · M11 | G23 |
-| web/episode-studio.js:414 | düğme | Bu parçalı çeviri kapsamını başlat | karar | G30 |
-| web/episode-studio.js:435 | düğme | Birleşik çeviriyi ve kanıtlarını incele | çıktı | G27 |
-| web/episode-studio.js:442 | düğme | Bu çeviriye tek inceleme kararı ver | karar | G30 |
-| web/episode-studio.js:450 | düğme | Seçili düzeltmenin yeni maliyetini gör | otomatik-adayı · M11 | G23 |
-| web/episode-studio.js:454 | düğme | Yalnız bu parça düzeltmelerini başlat | karar | G30 |
-| web/episode-studio.js:460 | düğme | Bu çeviriyi durdur | karar | G30 |
-| web/episode-studio.js:481 | düğme | Yerel tanıtım kapsamını gör | otomatik-adayı · M11 | G23 |
-| web/episode-studio.js:485 | düğme | Bu yerel olay hazırlığını başlat | karar | G30 |
-| web/episode-studio.js:497 | düğme | Yeni yerel tanıtım işlerini durdur | karar | G30 |
-| web/episode-studio.js:532 | düğme | Tanıtım üretimini ve toplam maliyeti gör | otomatik-adayı · M11 | G23 |
-| web/episode-studio.js:541 | düğme | Bu kapsamla mevcut işlerde tanıtım üret | karar | G30 |
-| web/episode-studio.js:544 | düğme | Toplu teslim incelemesine geç | gezinme | G8 |
-| web/episode-studio.js:561 | düğme | Tanıtımın toplu teslimlerini incele | çıktı | G27 |
-| web/episode-studio.js:567 | düğme | Seçili tanıtım düzeltmesini önizle | otomatik-adayı · M11 | G23 |
+| web/episode-studio.js:182 | düğme | Hazırlığı başlat | karar | G30 |
+| web/episode-studio.js:197 | düğme | Bu kapsamla bütün hazırlığı başlat | karar | G30 |
+| web/episode-studio.js:208 | düğme | Bütün teslimleri birlikte incele | çıktı | G27 |
+| web/episode-studio.js:220 | düğme | Bu teslimlere tek inceleme kararı ver | karar | G30 |
+| web/episode-studio.js:226 | düğme | Bu hazırlığı durdur | karar | G30 |
+| web/episode-studio.js:270 | düğme | Bölümün yayın hedeflerini birlikte önizle | otomatik-adayı · M11 | G23 |
+| web/episode-studio.js:280 | düğme | Listelenen yayın kapsamını tek kararla planla | karar | G30 |
+| web/episode-studio.js:309 | düğme | Aynı videoyu kontrol et | istek | G26 |
+| web/episode-studio.js:317 | düğme | Yeni YouTube dil, yayın ve ölçüm işlemlerini durdur | karar | G30 |
+| web/episode-studio.js:352 | düğme | Dil paketini sabitle | istek | G26 |
+| web/episode-studio.js:358 | düğme | Yerel paketi indir · «…» | çıktı | G27 |
+| web/episode-studio.js:405 | düğme | Parçaları ve toplam çeviri maliyetini gör | otomatik-adayı · M11 | G23 |
+| web/episode-studio.js:412 | düğme | Bu parçalı çeviri kapsamını başlat | karar | G30 |
+| web/episode-studio.js:433 | düğme | Birleşik çeviriyi ve kanıtlarını incele | çıktı | G27 |
+| web/episode-studio.js:440 | düğme | Bu çeviriye tek inceleme kararı ver | karar | G30 |
+| web/episode-studio.js:448 | düğme | Seçili düzeltmenin yeni maliyetini gör | otomatik-adayı · M11 | G23 |
+| web/episode-studio.js:452 | düğme | Yalnız bu parça düzeltmelerini başlat | karar | G30 |
+| web/episode-studio.js:458 | düğme | Bu çeviriyi durdur | karar | G30 |
+| web/episode-studio.js:480 | düğme | Yerel tanıtım hazırlığını başlat | karar | G30 |
+| web/episode-studio.js:493 | düğme | Yeni yerel tanıtım işlerini durdur | karar | G30 |
+| web/episode-studio.js:528 | düğme | Tanıtım üretimini ve toplam maliyeti gör | otomatik-adayı · M11 | G23 |
+| web/episode-studio.js:537 | düğme | Bu kapsamla mevcut işlerde tanıtım üret | karar | G30 |
+| web/episode-studio.js:540 | düğme | Toplu teslim incelemesine geç | gezinme | G8 |
+| web/episode-studio.js:557 | düğme | Tanıtımın toplu teslimlerini incele | çıktı | G27 |
+| web/episode-studio.js:563 | düğme | Seçili dillerde düzelt | istek | G26 |
 | web/episode-studio.js:570 | düğme | Yalnız bu tanıtım dillerini yeniden üret | karar | G30 |
 | web/episode-studio.js:588 | düğme | Gerçek tanıtım yayın hedeflerini gör | istek | G26 |
 | web/episode-studio.js:593 | düğme | Bu tanıtım metni ve dosyalarını tek kararla planla | karar | G30 |

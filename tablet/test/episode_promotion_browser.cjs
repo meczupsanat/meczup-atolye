@@ -34,10 +34,10 @@ finally:stop.set();thread.join(2);fx.doCleanups()
   const section=page.locator('[data-episode]');await section.locator(':scope > summary').click();
   await section.getByLabel('Bölümde düzenlenecek alan',{exact:true}).selectOption('campaign');
   await section.getByLabel('Organik hazırlığın yayın kararı',{exact:true}).selectOption(info.release);
-  await section.getByRole('button',{name:'Yerel tanıtım kapsamını gör',exact:true}).click();
-  await section.getByRole('button',{name:'Bu yerel olay hazırlığını başlat',exact:true}).waitFor();
+  // M3b-4: yerel organik hazırlık maliyetsiz; kapsam önizlemesi ara adımı yok, tek dokunuş.
   assert.equal((await page.evaluate(work=>api(queryPath('/api/bolum-tanitim',{work})),info.work)).items.length,0);
-  await section.getByRole('button',{name:'Bu yerel olay hazırlığını başlat',exact:true}).click();
+  await section.getByRole('button',{name:'Yerel tanıtım hazırlığını başlat',exact:true}).click();
+  assert.equal(await section.getByRole('button',{name:'Bu yerel olay hazırlığını başlat',exact:true}).count(),0);
   await waitForPageState(page,async work=>(await api(queryPath('/api/bolum-tanitim',{work}))).items[0]?.events.length===1,info.work);
   const state=(await page.evaluate(work=>api(queryPath('/api/bolum-tanitim',{work})),info.work)).items[0];
   const card=section.locator('[data-promotion-scope="'+state.id+'"]');await card.waitFor();await card.locator(':scope > summary').click();

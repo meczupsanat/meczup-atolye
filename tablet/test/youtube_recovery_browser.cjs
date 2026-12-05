@@ -31,12 +31,11 @@ finally:fx.doCleanups()
   const resume=section.getByLabel('İzler doğrulanınca kamuya açmayı yeni kapsamla sürdür',{exact:true});
   assert.equal(await resume.isChecked(),false);
   const before=(await page.evaluate(()=>api('/api/yayin'))).entries;
-  await section.getByRole('button',{name:'Aynı video kontrol kapsamını gör',exact:true}).click();
-  const start=section.getByRole('button',{name:'Bu sınırlı kontrol kapsamını başlat',exact:true});await start.waitFor();
-  await resume.check();await start.waitFor({state:'detached'});
-  await section.getByRole('button',{name:'Aynı video kontrol kapsamını gör',exact:true}).click();await start.waitFor();
+  // M3b-4: kontrol yeni video/altyazı oluşturmaz, maliyetsiz; kapsam önizlemesi ara adımı yok, tek dokunuş.
+  assert.equal(await section.getByRole('button',{name:'Bu sınırlı kontrol kapsamını başlat',exact:true}).count(),0);
+  await resume.check();
   const approval=page.waitForResponse(row=>row.url().endsWith('/api/bolum-yayin-islem')&&row.request().method()==='POST'&&row.request().postDataJSON().action==='recovery_approve');
-  await start.click();const accepted=await approval;assert.equal(accepted.status(),200);assert.equal((await accepted.json()).resume_public,true);
+  await section.getByRole('button',{name:'Aynı videoyu kontrol et',exact:true}).click();const accepted=await approval;assert.equal(accepted.status(),200);assert.equal((await accepted.json()).resume_public,true);
   const after=(await page.evaluate(()=>api('/api/yayin'))).entries;
   assert.equal(after.length,before.length);assert.equal(after.find(row=>row.id===info.publication).status,'Özel video yüklendi');
   const status=await page.evaluate(work=>api(queryPath('/api/bolum-yayin',{work})),info.work);

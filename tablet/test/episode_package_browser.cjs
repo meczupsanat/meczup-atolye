@@ -57,8 +57,7 @@ finally:fx.doCleanups()
    await settled();
    await waitForPageState(page,async({work,slot})=>(await api(queryPath('/api/bolum-paketi',{work}))).artifacts.find(row=>row.slot===slot)?.state==='approved',{work:info.work,slot});
   }
-  await openEditor('package');await section.getByRole('button',{name:'Dil paketini birlikte önizle',exact:true}).click();
-  await section.getByRole('button',{name:'Bu yerel bölüm paketini sabitle',exact:true}).click();
+  await openEditor('package');await section.getByRole('button',{name:'Dil paketini sabitle',exact:true}).click();  // M3b-4: tek dokunuş
   await settled();
   await waitForPageState(page,async work=>(await api(queryPath('/api/bolum-paketi',{work}))).packages.length===1,info.work);
   await openEditor('package');const downloadEvent=page.waitForEvent('download');

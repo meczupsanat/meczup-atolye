@@ -495,6 +495,46 @@
    "dosya": "episode-studio.js",
    "etiket": "Yorumu dosyaya ekle",
    "gerekce": "M3b-3 (sahip, 01:10 'Kalksın'): yorumu elle kopyalayıp ayrı listeye yazma; oradan çıkan yanıt da gönderilmiyordu. YouTube, X ve Instagram yorumları canlı yorum işçisiyle kendiliğinden gelir, Meczup yanıt taslağı yazar (community_sync). TikTok yorumları API'den alınamıyor."
+  },
+  {
+   "dosya": "episode-studio.js",
+   "etiket": "Odaların hazırlığını birlikte önizle",
+   "gerekce": "M3b-4: önizleme ara adımı yalnız üst tahmin 0 USD ve eser metni gitmiyorsa kalkar; ücretliyse tutar ve onay aynı düğmenin ardından görünür. Düğme artık 'Hazırlığı başlat'."
+  },
+  {
+   "dosya": "episode-studio.js",
+   "etiket": "Seçili tanıtım düzeltmesini önizle",
+   "gerekce": "M3b-4: önizleme ara adımı yalnız üst tahmin 0 USD ve eser metni gitmiyorsa kalkar; ücretliyse tutar ve onay aynı düğmenin ardından görünür. Düğme artık 'Seçili dillerde düzelt'."
+  },
+  {
+   "dosya": "episode-studio.js",
+   "etiket": "Aynı video kontrol kapsamını gör",
+   "gerekce": "M3b-4: önizle → başlat ara adımı. Önizleme yalnız bilgi veriyordu (maliyet 0, dışarıya etkisi yok, eser metni gitmiyor); tek dokunuşa indi. Kontrol yeni video ya da altyazı oluşturmaz; düğme artık 'Aynı videoyu kontrol et'."
+  },
+  {
+   "dosya": "episode-studio.js",
+   "etiket": "Bu sınırlı kontrol kapsamını başlat",
+   "gerekce": "M3b-4: önizle → başlat ara adımı. Önizleme yalnız bilgi veriyordu (maliyet 0, dışarıya etkisi yok, eser metni gitmiyor); tek dokunuşa indi."
+  },
+  {
+   "dosya": "episode-studio.js",
+   "etiket": "Dil paketini birlikte önizle",
+   "gerekce": "M3b-4: önizle → başlat ara adımı. Önizleme yalnız bilgi veriyordu (maliyet 0, dışarıya etkisi yok, eser metni gitmiyor); tek dokunuşa indi. İncelenmiş çıktıları yerel pakete sabitler; engel varsa söylenir. Düğme artık 'Dil paketini sabitle'."
+  },
+  {
+   "dosya": "episode-studio.js",
+   "etiket": "Bu yerel bölüm paketini sabitle",
+   "gerekce": "M3b-4: önizle → başlat ara adımı. Önizleme yalnız bilgi veriyordu (maliyet 0, dışarıya etkisi yok, eser metni gitmiyor); tek dokunuşa indi."
+  },
+  {
+   "dosya": "episode-studio.js",
+   "etiket": "Yerel tanıtım kapsamını gör",
+   "gerekce": "M3b-4: önizle → başlat ara adımı. Önizleme yalnız bilgi veriyordu (maliyet 0, dışarıya etkisi yok, eser metni gitmiyor); tek dokunuşa indi. Yerel organik hazırlık, mevcut oda işleri; düğme artık 'Yerel tanıtım hazırlığını başlat'."
+  },
+  {
+   "dosya": "episode-studio.js",
+   "etiket": "Bu yerel olay hazırlığını başlat",
+   "gerekce": "M3b-4: önizle → başlat ara adımı. Önizleme yalnız bilgi veriyordu (maliyet 0, dışarıya etkisi yok, eser metni gitmiyor); tek dokunuşa indi."
   }
  ],
  "tavan": [
@@ -509,6 +549,10 @@
   {
    "adım": "M3b-3",
    "sayı": 725
+  },
+  {
+   "adım": "M3b-4",
+   "sayı": 722
   }
  ]
 }
