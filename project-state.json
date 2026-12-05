@@ -9,7 +9,7 @@
     "version_code": 89,
     "application_id": "sanat.meczup.atolye",
     "status": "unsigned_candidate",
-    "acceptance_level": "automated_python_browser_migration_ci_verified_son_hal_8_D13_D1_remaining",
+    "acceptance_level": "automated_python_browser_migration_ci_verified_son_hal_8_complete_device_acceptance_pending",
     "base_source_commit": "2d0c86d246ea0dd96fd65df5d291a71807966dcc",
     "source_application_commit": null,
     "branch": "docs/son-hal-plani-20261203",
@@ -103,7 +103,7 @@
     "gel025_living_automation": "docs/gelistirmeler/GEL-025-yasayan-otomasyon-085.md",
     "final_scope": "docs/SON_HAL.md"
   },
-  "next_action": "docs/SON_HAL.md 8d/8e: D11, D12, S30 bağlantıları (1–7), D9 + D16 tamam. Sıradaki: D13 (açık PR'lar #17, #25, #26 — liste sahibe bir kez gösterildi, karara göre al/arşivle) → D1 (son commit'ten imzasız APK, aapt) → Termux'ta termux_guncelle.sh ile imza → kurulum → S29 sihirbazıyla kabul (s30-baglantilar dahil) + S17. Ara APK kurulmaz (K16).",
+  "next_action": "docs/SON_HAL.md 8e: D1'e kadar tamam (D13: #17/#25/#26 kapandı). Sıradaki: MatePad'de Termux'ta tablet/termux_guncelle.sh ile #49'un son başarılı CI APK'sını imzala ve kur → S29 kabul sihirbazı (s30-baglantilar dahil) + S17 (Eşik Bölüm 2) → düzeltmeler → main birleştirmesi. Ara APK kurulmaz (K16).",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,
