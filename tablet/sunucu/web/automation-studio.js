@@ -5,7 +5,8 @@ const SOCIAL_PROVIDER_LABELS = {
   youtube: 'YouTube',
   instagram: 'Instagram',
   x: 'X (Twitter)',
-  tiktok: 'TikTok'
+  tiktok: 'TikTok',
+  threads: 'Threads'
 };
 
 function renderAutonomySettingsSection(onReload) {

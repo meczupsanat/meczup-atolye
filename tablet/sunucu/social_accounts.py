@@ -45,9 +45,15 @@ OAUTH_PROVIDERS = {
             'https://www.googleapis.com/auth/yt-analytics.readonly '
             'https://www.googleapis.com/auth/gmail.readonly '
             # S7: gece yedeği — yalnız Atölye'nin oluşturduğu Drive klasörü ve dosyaları.
-            'https://www.googleapis.com/auth/drive.file'
+            'https://www.googleapis.com/auth/drive.file '
+            # S30 (5 Aralık 2026 kararı, 1–3): Gmail taslak + onaylı gönderim, Drive/Docs yalnız okuma,
+            # Atölye'nin kendi "Meczup" takvimi + takvimleri yalnız okuma. En dar kapsamlar.
+            'https://www.googleapis.com/auth/gmail.compose '
+            'https://www.googleapis.com/auth/drive.readonly '
+            'https://www.googleapis.com/auth/calendar.app.created '
+            'https://www.googleapis.com/auth/calendar.events.readonly'
         ),
-        'extra_auth': {'access_type': 'offline', 'prompt': 'consent'},
+        'extra_auth': {'access_type': 'offline', 'prompt': 'consent', 'include_granted_scopes': 'true'},
     },
     'x': {
         'platform': 'X',
@@ -62,7 +68,18 @@ OAUTH_PROVIDERS = {
         'mode': 'instagram_reel',
         'auth_url': 'https://www.facebook.com/v24.0/dialog/oauth',
         'token_url': 'https://graph.facebook.com/v24.0/oauth/access_token',
-        'scopes': 'instagram_basic,instagram_content_publish,instagram_manage_comments,pages_show_list,pages_read_engagement',
+        # S30-4: pages_manage_posts — Facebook Sayfası'na aynı kararla gönderi (aynı Meta bağlantısı).
+        'scopes': ('instagram_basic,instagram_content_publish,instagram_manage_comments,pages_show_list,'
+                   'pages_read_engagement,pages_manage_posts'),
+        'extra_auth': {},
+    },
+    # S30-5: Threads aynı Meta uygulamasının Threads kullanım alanı; yetki ayrı akışla (threads.net) verilir.
+    'threads': {
+        'platform': 'Threads',
+        'mode': 'threads_text',
+        'auth_url': 'https://threads.net/oauth/authorize',
+        'token_url': 'https://graph.threads.net/oauth/access_token',
+        'scopes': 'threads_basic,threads_content_publish',
         'extra_auth': {},
     },
     'tiktok': {
@@ -80,6 +97,7 @@ PROVIDER_BY_PLATFORM = {
     'X': 'x',
     'Instagram': 'instagram',
     'TikTok': 'tiktok',
+    'Threads': 'threads',
 }
 
 PROVIDER_BY_MODE = {
@@ -87,6 +105,7 @@ PROVIDER_BY_MODE = {
     'live': 'x',
     'instagram_reel': 'instagram',
     'tiktok_draft': 'tiktok',
+    'threads_text': 'threads',
 }
 
 
@@ -115,6 +134,16 @@ def initialize(db):
       );
       CREATE INDEX IF NOT EXISTS social_accounts_provider ON social_accounts(provider, is_primary DESC, updated DESC);
     ''')
+    if 'scopes' not in {r[1] for r in db.execute('PRAGMA table_info(social_accounts)')}:
+        # S30: sağlayıcının gerçekten verdiği izinler (eksik izin "bir kez genişlet" ile istenir).
+        db.execute("ALTER TABLE social_accounts ADD COLUMN scopes TEXT NOT NULL DEFAULT ''")
+
+
+def granted_scopes(db, provider):
+    """Ana hesabın verilmiş izinleri (boşluk/virgülle ayrık). İz yoksa (eski bağlantı) boş küme."""
+    row = db.execute('SELECT scopes FROM social_accounts WHERE provider=? AND connected=1 '
+                     'ORDER BY is_primary DESC, updated DESC LIMIT 1', (provider,)).fetchone()
+    return set(re.split(r'[\s,]+', row[0].strip())) - {''} if row and row[0] else set()
 
 
 def _pkce_challenge(verifier):
@@ -145,7 +174,7 @@ def _secret_key(provider, account_id):
 
 def save_account(db, data_dir, *, provider, account_id, label, handle='', page_id='',
                  room='', is_primary=None, access_token='', refresh_token='',
-                 client_id='', client_secret='', expires_in=0, remember=True):
+                 client_id='', client_secret='', expires_in=0, remember=True, scopes=''):
     """Upsert a multi-account record + encrypted vault secret (default remember=True)."""
     if provider not in OAUTH_PROVIDERS:
         raise ValueError('Desteklenmeyen sosyal medya sağlayıcısı.')
@@ -190,13 +219,18 @@ def save_account(db, data_dir, *, provider, account_id, label, handle='', page_i
                 (lbl, str(handle or '')[:120], str(page_id or '')[:64], room_val, primary_flag,
                  1 if remember else 0, has_refresh, exp_iso, now_iso, now_iso, rec_id),
             )
+            if scopes:
+                db.execute('UPDATE social_accounts SET scopes=? WHERE id=?', (str(scopes)[:2000], rec_id))
         else:
             rec_id = studio.identifier()
             db.execute(
-                '''INSERT INTO social_accounts VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
+                '''INSERT INTO social_accounts(id,provider,platform,mode,account_id,label,handle,page_id,room,
+                   is_primary,connected,remembered,has_refresh,token_expires_at,last_refreshed,last_error,
+                   created,updated,scopes) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
                 (rec_id, provider, meta['platform'], meta['mode'], acc_id, lbl,
                  str(handle or '')[:120], str(page_id or '')[:64], room_val, primary_flag,
-                 1, 1 if remember else 0, has_refresh, exp_iso, now_iso, '', now_iso, now_iso),
+                 1, 1 if remember else 0, has_refresh, exp_iso, now_iso, '', now_iso, now_iso,
+                 str(scopes or '')[:2000]),
             )
 
         if data_dir is not None:
@@ -327,12 +361,29 @@ def get_valid_token(db, data_dir, provider, account_id='', *, requester=None):
     if exp_str and not needs_refresh:
         try:
             exp_dt = datetime.fromisoformat(exp_str)
-            margin = timedelta(days=10) if provider == 'instagram' else timedelta(minutes=5)
+            margin = timedelta(days=10) if provider in ('instagram', 'threads') else timedelta(minutes=5)
             if datetime.now(timezone.utc) + margin >= exp_dt:
                 needs_refresh = True
         except ValueError:
             pass
 
+    if needs_refresh and provider == 'threads' and token:
+        # Threads uzun ömürlü belirteci (60 gün) süresi dolmadan kendini yeniler; istemci sırrı gerekmez.
+        url = 'https://graph.threads.net/refresh_access_token'
+        form = {'grant_type': 'th_refresh_token', 'access_token': token}
+        try:
+            res = requester(url, form, {}) if requester is not None else _http_get_json(url, params=form)
+            fresh = str((res or {}).get('access_token') or '').strip()
+            if fresh:
+                save_account(db, data_dir, provider='threads', account_id=row['account_id'], label=row['label'],
+                             handle=row['handle'], room=row['room'], is_primary=bool(row['is_primary']),
+                             access_token=fresh, client_id=client_id, client_secret=client_secret,
+                             expires_in=int((res or {}).get('expires_in') or 60 * 86400), remember=True)
+                return fresh, dict(row)
+        except Exception as exc:
+            db.execute('UPDATE social_accounts SET last_error=?,updated=? WHERE id=?',
+                       (str(exc)[:300], studio.stamp(), row['id']))
+        return token, dict(row)
     if needs_refresh:
         if provider == 'instagram' and token and client_id and client_secret:
             # Meta long-lived token exchange (extends 60 days without user interaction)
@@ -391,7 +442,7 @@ def get_valid_token(db, data_dir, provider, account_id='', *, requester=None):
                     room=row['room'], is_primary=bool(row['is_primary']),
                     access_token=fresh, refresh_token=new_refresh,
                     client_id=client_id, client_secret=client_secret,
-                    expires_in=exp_sec, remember=True,
+                    expires_in=exp_sec, remember=True, scopes=str((res or {}).get('scope') or ''),
                 )
                 return fresh, dict(row)
             except Exception as exc:
@@ -409,7 +460,8 @@ def refresh_due_accounts(database, data_dir, *, requester=None):
     refreshed = []
     with database() as db:
         rows = [dict(r) for r in db.execute(
-            "SELECT * FROM social_accounts WHERE connected=1 AND remembered=1 AND (has_refresh=1 OR provider='instagram')"
+            "SELECT * FROM social_accounts WHERE connected=1 AND remembered=1 "
+            "AND (has_refresh=1 OR provider IN ('instagram','threads'))"
         )]
     for row in rows:
         exp_str = row.get('token_expires_at') or ''
@@ -417,7 +469,7 @@ def refresh_due_accounts(database, data_dir, *, requester=None):
         if exp_str:
             try:
                 exp_dt = datetime.fromisoformat(exp_str)
-                margin = timedelta(days=10) if row['provider'] == 'instagram' else timedelta(minutes=15)
+                margin = timedelta(days=10) if row['provider'] in ('instagram', 'threads') else timedelta(minutes=15)
                 due = datetime.now(timezone.utc) + margin >= exp_dt
             except ValueError:
                 due = True
@@ -436,7 +488,7 @@ def oauth_start_platform(data):
     """Start 1-click browser OAuth2 PKCE flow for YouTube, X, Instagram, or TikTok."""
     provider = studio.field(data, 'provider', 24).lower()
     if provider not in OAUTH_PROVIDERS:
-        raise ValueError('OAuth için geçerli platform seç (youtube, x, instagram, tiktok).')
+        raise ValueError('OAuth için geçerli platform seç (youtube, x, instagram, tiktok, threads).')
     cfg = OAUTH_PROVIDERS[provider]
     client_id = studio.field(data, 'client_id', 500)
     client_secret = studio.field(data, 'client_secret', 500, False)
@@ -533,6 +585,10 @@ def _fetch_profile(provider, access_token, page_id='', profile_reader=None):
         import social_posts
         acc = social_posts.read_account(social_posts.TIKTOK, access_token)
         return {'account_id': acc['id'], 'label': acc['label'], 'handle': acc['label'], 'page_id': ''}
+    if provider == 'threads':
+        me = _http_get_json('https://graph.threads.net/v1.0/me', token=access_token, params={'fields': 'id,username'})
+        return {'account_id': str(me['id']), 'label': '@' + str(me.get('username') or me['id']),
+                'handle': '@' + str(me.get('username') or ''), 'page_id': ''}
     raise ValueError('Profil okunamadı.')
 
 
@@ -590,6 +646,17 @@ def oauth_finish_platform(db, data_dir, data, *, exchanger=None, profile_reader=
         except Exception:
             pass
 
+    if provider == 'threads' and pending['client_secret'] and exchanger is None:
+        try:  # kısa ömürlü (1 sa) → uzun ömürlü (60 gün)
+            ext = _http_get_json('https://graph.threads.net/access_token', params={
+                'grant_type': 'th_exchange_token', 'client_secret': pending['client_secret'],
+                'access_token': access_token})
+            if ext.get('access_token'):
+                access_token = str(ext['access_token']).strip()
+                expires_in = int(ext.get('expires_in') or (60 * 86400))
+        except Exception:
+            pass
+
     prof = _fetch_profile(provider, access_token, page_id=pending['page_id'], profile_reader=profile_reader)
     saved = save_account(
         db, data_dir,
@@ -606,6 +673,7 @@ def oauth_finish_platform(db, data_dir, data, *, exchanger=None, profile_reader=
         client_secret=pending['client_secret'],
         expires_in=expires_in,
         remember=pending['remember'],
+        scopes=str((token_data or {}).get('scope') or (cfg['scopes'] if provider == 'threads' else '')),
     )
     return {
         'connected': True,

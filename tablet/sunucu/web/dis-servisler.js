@@ -1,0 +1,73 @@
+// S30 — dış servis bağlantıları (Yönetim → Bağlantılar). Bir kez bağla, kalıcı; gönderim/yayın sahibin onayıyla.
+const S30_STATE_TEXT = {hazir: 'Hazır', izin: 'İzin bekliyor (bir kez genişlet)', bagli_degil: 'Google hesabı bağlı değil'};
+
+function renderS30Section() {
+  const wrap = element('section', '', 'studio-record s30-panel');
+  wrap.dataset.s30 = '1';
+  wrap.append(element('h3', 'Dış servisler (S30)'),
+    element('p', 'Her servis bir kez bağlanır ve kalıcı kalır. Gönderim ve yayın her zaman senin onayınla.', 'sub'));
+  const host = element('div', '', 'studio-list');
+  wrap.append(host);
+  const load = async () => {
+    const data = await api('/api/dis-servisler');
+    host.replaceChildren();
+    const google = element('div', '', 'studio-record');
+    google.append(element('strong', 'Google · ' + (data.google || 'bağlı değil')));
+    for (const row of data.services || []) {
+      const line = element('p', row.label + ' · ' + (S30_STATE_TEXT[row.state] || row.state), 'sub');
+      line.dataset.s30Service = row.key;
+      google.append(line);
+    }
+    if (data.google_extend) {
+      google.append(studioButton('Google izinlerini genişlet (bir kez)', async () => {
+        const started = await api('/api/dis-servisler', {action: 'extend', provider: 'youtube'});
+        window.open(started.authorize_url, '_blank', 'noopener');
+        notify('Google izin ekranı açıldı; onaylayınca yeni izinler kendiliğinden kaydedilir.');
+      }));
+    }
+    host.append(google);
+    host.append(renderS30Gmail(data, load));
+  };
+  load().catch(err => host.replaceChildren(element('p', err.message, 'studio-error')));
+  return wrap;
+}
+
+function renderS30Gmail(data, reload) {
+  const box = element('div', '', 'studio-record s30-gmail');
+  box.append(element('strong', 'Gmail taslakları (İş Birlikleri)'));
+  const drafts = data.gmail_drafts || [];
+  if (!drafts.length) box.append(element('p', 'Bekleyen taslak yok.', 'sub'));
+  for (const d of drafts) {
+    const card = element('details', '', 'studio-record');
+    card.dataset.gmailDraft = d.id;
+    card.append(element('summary', (d.state === 'hata' ? '⚠ ' : '') + d.subject + ' → ' + d.to_addr),
+      element('p', d.body.slice(0, 1200), 'sub'));
+    if (d.note) card.append(element('p', d.note, 'studio-error'));
+    const row = element('div', '', 'studio-actions-row');
+    if (d.state === 'taslak') row.append(studioButton('Gönder', async () => {
+      await api('/api/dis-servisler', {action: 'gmail_send', id: d.id, confirmed: true});
+      notify('E-posta gönderildi.');
+      await reload();
+    }));
+    row.append(studioButton('Sil', async () => {
+      await api('/api/dis-servisler', {action: 'gmail_discard', id: d.id});
+      await reload();
+    }));
+    card.append(row);
+    box.append(card);
+  }
+  const form = element('details');
+  form.append(element('summary', '+ Yeni yanıt taslağı'));
+  const to = studioControl('input', {type: 'email', required: true, maxLength: 250, placeholder: 'alici@ornek.com'});
+  const subject = studioControl('input', {required: true, maxLength: 300, placeholder: 'Konu'});
+  const body = studioControl('textarea', {required: true, maxLength: 20000, rows: 6});
+  const f = studioForm("Gmail'e taslak olarak koy", async () => {
+    const res = await api('/api/dis-servisler', {action: 'gmail_draft', to: to.value.trim(), subject: subject.value.trim(), body: body.value});
+    notify(res.state === 'taslak' ? "Taslak Gmail'de hazır; göndermeden önce buradan onay ver." : res.note);
+    await reload();
+  });
+  f.form.append(studioField('Alıcı', to), studioField('Konu', subject), studioField('Metin', body), f.action);
+  form.append(f.form);
+  box.append(form);
+  return box;
+}

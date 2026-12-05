@@ -1457,6 +1457,7 @@ async function showPublication(draft = {}, selectedId = '', connections = false)
     if (typeof renderMultiSocialSection === 'function') {
       settings.append(renderMultiSocialSection(() => showPublication(draft, '', connections)));
     }
+    if (typeof renderS30Section === 'function') settings.append(renderS30Section());  // S30
 
     if (connections) {
       panel.append(settings);

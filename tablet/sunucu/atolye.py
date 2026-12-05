@@ -48,6 +48,7 @@ import error_log
 import acceptance_wizard
 import nightly_backup
 import upgrade_guard
+import dis_servisler
 import schedule_watch
 import device_power
 import owner_touch
@@ -256,8 +257,8 @@ STUDIO_GET.update(('/api/hiyerarsi','/api/atolye-klasorler'))
 STUDIO_POST.update(('/api/hiyerarsi-islem','/api/cinecode-webm','/api/model-bildirim','/api/flow-istek','/api/flow-ses','/api/suno','/api/muzik-odasi'))
 STUDIO_GET.update(('/api/flow-istek','/api/suno','/api/finans-masasi'))
 STUDIO_POST.add('/api/finans-masasi')
-STUDIO_GET.update(('/api/guven','/api/oda-karnesi','/api/hafiza-katmanlari','/api/sosyal-hesaplar','/api/otonomi-kurallari','/api/karakter-akisi','/api/yorum-otomasyon','/api/dublaj','/api/telefon-uzak'))
-STUDIO_POST.update(('/api/guven','/api/hafiza-katmanlari','/api/sosyal-hesaplar','/api/otonomi-kurallari','/api/karakter-akisi','/api/yorum-otomasyon','/api/dublaj','/api/telefon-uzak'))
+STUDIO_GET.update(('/api/dis-servisler','/api/guven','/api/oda-karnesi','/api/hafiza-katmanlari','/api/sosyal-hesaplar','/api/otonomi-kurallari','/api/karakter-akisi','/api/yorum-otomasyon','/api/dublaj','/api/telefon-uzak'))
+STUDIO_POST.update(('/api/dis-servisler','/api/guven','/api/hafiza-katmanlari','/api/sosyal-hesaplar','/api/otonomi-kurallari','/api/karakter-akisi','/api/yorum-otomasyon','/api/dublaj','/api/telefon-uzak'))
 PHONE_TEAM_READ = {'/api/telefon-teslimler','/api/telefon-teslim','/api/telefon-teslim-dosya'}
 PHONE_TEAM_POST = {'/api/telefon-teslim-karar'}
 PHONE_UNIFIED_READ = {'/api/telefon-ozet'}
@@ -311,6 +312,7 @@ ASSETS = {
     '/suno.js': ('suno.js', 'text/javascript; charset=utf-8'),
     '/finans.js': ('finans.js', 'text/javascript; charset=utf-8'),
     '/kabul.js': ('kabul.js', 'text/javascript; charset=utf-8'),
+    '/dis-servisler.js': ('dis-servisler.js', 'text/javascript; charset=utf-8'),
     '/uc-mekan.js': ('uc-mekan.js', 'text/javascript; charset=utf-8'),  # S15: 3B mekân (ES modül)
     '/three.module.js': ('three.module.js', 'text/javascript; charset=utf-8'),  # three.js r187, gömülü (MIT)
     '/three.core.js': ('three.core.js', 'text/javascript; charset=utf-8'),
@@ -499,6 +501,7 @@ def initialize():
         upgrade_guard.initialize(db)
         schedule_watch.initialize(db)
         owner_touch.initialize(db)
+        dis_servisler.initialize(db)
         if upgrade.get('legacy_trial'):
             memory_unify.mark_trial(db)  # S31: 0.83 "Karar" notları deneme, karara taşınmaz
         memory_unify.auto_run(db)  # S23/S24: legacy decision notes + unambiguous series links
@@ -1327,6 +1330,29 @@ def suno_caller(srv, tool, args, request_id='', work=''):
     return mcp_tools.call_auto(database, asset_root(), srv['id'], tool, args, work=work, request_id=request_id)
 
 
+def dis_servisler_action(data):
+    """S30: dış servis işlemleri. Ağ çağrıları veritabanı işleminin dışında (modül içinde ayrı bağlantılar)."""
+    action = studio.field(data, 'action', 32)
+    callback = f'http://127.0.0.1:{SERVER_PORT}/oauth/callback'
+    if action == 'extend':
+        provider = studio.field(data, 'provider', 24)
+        if provider not in ('youtube', 'instagram'):
+            raise ValueError('Genişletilecek bağlantıyı seç.')
+        with database() as db:
+            return dis_servisler.extend_start(db, DB.parent, provider, callback)
+    if action == 'gmail_draft':
+        with database() as db:
+            db.execute('BEGIN IMMEDIATE')
+            identity = dis_servisler.gmail_prepare(db, data)
+        return dis_servisler.gmail_push(database, DB.parent, identity)
+    if action == 'gmail_send':
+        return dis_servisler.gmail_send(database, DB.parent, studio.field(data, 'id', 32),
+                                        confirmed=data.get('confirmed') is True)
+    if action == 'gmail_discard':
+        return dis_servisler.gmail_discard(database, DB.parent, studio.field(data, 'id', 32))
+    raise ValueError('Geçerli bir dış servis işlemi seç.')
+
+
 def kick_suno():
     """Bekleyen Suno işlerini arka planda yürütür (veritabanı işlemi dışında; onay beklemez, kredi freniyle)."""
     if not SUNO.acquire(blocking=False):
@@ -1964,6 +1990,8 @@ class Handler(BaseHTTPRequestHandler):
                     'autonomy':autonomy_policy.get_policy(db),
                     'work_permission':autonomy_policy.work_permission(db,work) if work else None,
                 }
+            if path=='/api/dis-servisler':
+                return dis_servisler.status(db)
             if path=='/api/sosyal-hesaplar':
                 provider=studio.field(query,'provider',32,False)
                 room=studio.field(query,'room',32,False)
@@ -2669,6 +2697,8 @@ class Handler(BaseHTTPRequestHandler):
                     ai_fn=(lambda prompt:ask_gemini(pro_model or resolve_live_gemini_tier('strong'),prompt,work=work_id,purpose='Eser Hikâyesi')) if (API_KEY and data.get('use_ai') is True) else None
                     return atelier_hierarchy.compile_work_story(db,asset_root(),work_id,model_call=ai_fn)
             raise ValueError('Geçerli bir hiyerarşi işlemi seç.')
+        if path=='/api/dis-servisler':
+            return dis_servisler_action(data)
         if path=='/api/sosyal-hesaplar':
             action=studio.field(data,'action',32,False) or 'save'
             if action=='oauth_start':
