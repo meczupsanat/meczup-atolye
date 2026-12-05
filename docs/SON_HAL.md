@@ -719,3 +719,4 @@ D2 → D3 → D4 + S31 → D6 → D7 + D8 → S28 → S29 (S28 ve D4'ten sonra; 
 - 8b S31'deki "başlangıç hafızası kendiliğinden yüklenir" ifadesi kodla uyuşmuyor: kod S6 kararına göre 17 kararı şeritte sahibin onayına bekletiyor (D11 testi bunu sabitliyor). Değişmesi istenirse tek satırlık karar.
 - Bu oturumun GitHub erişimi dal silmeye ve REST ile ref açmaya izin vermiyor (arşiv dalları `git push` ile açıldı); eski dal adlarını sahip siler (D13 satırı).
 - CI (D3) her push'ta tam doğrulama + imzasız APK üretiyor; kurulacak APK dalın **son** başarılı çıktısıdır (K16).
+- **Açık kusur (zamanlamaya duyarlı test):** `episode_translation_browser.cjs` CI'da `a5541c4`'ün 1. denemesinde bir kez düştü (satır 61, sahte sağlayıcı çağrı sayısı 10 ≠ 11); yerelde 6/6 ve yeniden denemede geçti. Bu oturumda değişmeyen alan; D12 yöntemiyle (anlık sayı yerine beklenen olay) sağlamlaştırılmalı. D1 sonucu PR #49 yorumunda (CI 47499267762, artifact `meczup-unsigned-build`).
