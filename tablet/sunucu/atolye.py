@@ -110,6 +110,7 @@ import meczup_plans
 import meczup_plan_report
 import kurgu_webm_archive
 import meczup_plan_ai
+import meczup_planner
 import inspiration_atlas
 import development_register
 import task_coordination
@@ -472,6 +473,7 @@ def initialize():
         acceptance_wizard.initialize(db)
         nightly_backup.initialize(db)
         meczup_intent.initialize(db)
+        meczup_planner.initialize(db)
         meczup_final_read.initialize(db)
         meczup_routing.initialize(db)
         remote_tools.initialize(db)
@@ -1048,6 +1050,37 @@ def meczup_chat_model():
     if catalog is None or model_usage.HYDROGEN in catalog:
         return model_usage.HYDROGEN
     return resolve_live_gemini_tier('standard')
+
+
+def meczup_work_models(chosen=''):
+    """Meczup'un iş anları için model sırası (M2b, sahip 5 Aralık 2026): elle seçilen model, sonra katalogdaki
+    Pro zinciri (S27 kararı: Pro → yedeği → ücretsiz Hydrogen → Flash). Model adı koda yazılmaz; katalog
+    değişince sıra kendiliğinden değişir. Danışman (Carbon/Argon) bu sırada yoktur: yalnız elle seçilir."""
+    if not (API_KEY or API_KEY_PAID):
+        return []
+    with GEMINI_CATALOG_LOCK:
+        catalog = GEMINI_CATALOG
+    chain = model_catalog.chain('pro', catalog) or model_catalog.chain('pro', None)
+    return list(dict.fromkeys([m for m in [chosen, *chain] if m]))
+
+
+def meczup_work_ask(purpose):
+    """Meczup'un iş anı çağrısı: ücretli anahtar gerektiren model anahtar yoksa çağrılmaz (ücret ve bekleme
+    yok, neden "ücretli anahtar yok"); düşünen model cevabı yazamadan bitmesin diye geniş çıktı sınırı."""
+    def ask(model, prompt, work='', subject=''):
+        if model_catalog.paid_only(model) and not API_KEY_PAID:
+            raise RuntimeError('ücretli anahtar yok')
+        with gemini_output_limit(meczup_planner.OUTPUT_TOKENS):
+            return ask_gemini(model, prompt, work=work, subject=subject, purpose=purpose)
+    return ask
+
+
+def meczup_planner_config(chosen=''):
+    """M2b: Meczup yolundaki işin odalarını ve sırasını kuracak model ayarı (launch_chain ``planner``)."""
+    ask = meczup_work_ask(meczup_planner.PURPOSE)
+    # Plana kitap metni girmez; çağrı esere değil plana yazılır (kitap kanalı kuralı metin taşıyan çağrılar içindir).
+    return {'models': meczup_work_models(chosen), 'ask': lambda model, prompt: ask(model, prompt, subject='meczup-plan'),
+            'env': meczup_env()}
 
 
 def live_default_gemini_model(prefer_pro=True):
@@ -2565,9 +2598,17 @@ class Handler(BaseHTTPRequestHandler):
         if scope['kind'] == 'room':
             payload.update({'route': 'agent' if scope['agent'] else 'room', 'room': scope['room'],
                             'agent': scope['agent']})
-        result = atelier_hierarchy.launch_chain(
-            database, asset_root(), payload, api_key=API_KEY, default_gemini_model=pro_model,
-            model_resolver=choose_zero_token_stage_model, wake_event=WAKE)
+        try:
+            result = atelier_hierarchy.launch_chain(
+                database, asset_root(), payload, api_key=API_KEY, default_gemini_model=pro_model,
+                model_resolver=choose_zero_token_stage_model, wake_event=WAKE,
+                planner=meczup_planner_config(meczup_model) if payload['route'] == 'meczup' else None)
+        except meczup_planner.PlanWaiting as wait:
+            # M2b: modele ulaşılamadı, aynı işin onaylı planı da yok → tahminle başlatılmaz, bekler.
+            with database() as db:
+                row = db.execute('SELECT title FROM works WHERE id=?', (wait.work,)).fetchone() if wait.work else None
+            return {'run': meczup_intent.WAIT_PREFIX + wait.wait_id, 'waiting': True, 'work': wait.work,
+                    'work_title': row[0] if row else 'yeni eser', 'work_why': '', 'summary': wait.note}
         with database() as db:
             title = db.execute('SELECT title FROM works WHERE id=?', (result['work'],)).fetchone()[0]
         source = result.get('work_source') or {}
@@ -2644,10 +2685,7 @@ class Handler(BaseHTTPRequestHandler):
             action=studio.field(data,'action',32)
             pro_model=(live_default_gemini_model(prefer_pro=True) if API_KEY else '')
             if action=='launch':
-                return atelier_hierarchy.launch_chain(
-                    database,asset_root(),data,
-                    api_key=API_KEY,default_gemini_model=pro_model,
-                    model_resolver=choose_zero_token_stage_model,wake_event=WAKE)
+                return meczup_launch(data,pro_model)
             if action=='escalate':
                 return atelier_hierarchy.escalate_to_meczup(
                     database,asset_root(),data,
@@ -2684,6 +2722,8 @@ class Handler(BaseHTTPRequestHandler):
                         again=self.launch_from_chat(old['goal'],old['work'],old.get('conversation') or 'meczup')
                     except (ValueError,OSError,RuntimeError):
                         continue
+                    if again.get('waiting'):
+                        continue  # bekleyen iş kendisi başlayacak; eski satır geri yüklenmez
                     with database() as db:
                         db.execute('BEGIN IMMEDIATE')
                         meczup_intent.restored(db,old,again)
@@ -2735,7 +2775,8 @@ class Handler(BaseHTTPRequestHandler):
                                        conversation=row.get('conversation') or 'meczup')
                     return {**meczup_intent.for_turns(db,[turn])[turn],
                             'message':meczup_intent.launched_reply(launched['work_title'],launched['summary'],
-                                                                   launched.get('work_why',''))}
+                                                                   launched.get('work_why',''),
+                                                                   waiting=bool(launched.get('waiting')))}
             if action=='chat_context':
                 # "Kaldığımız yer" çipi: son/başka eser, yeni eser / araştırma, serbest sohbet, Meczup seçsin.
                 with database() as db:
@@ -3092,10 +3133,7 @@ class Handler(BaseHTTPRequestHandler):
                 'request_id':studio.field(data,'request_id',64,False) or studio.identifier(),
             }
             pro_model=(live_default_gemini_model(prefer_pro=True) if API_KEY else '')
-            return atelier_hierarchy.launch_chain(
-                database,asset_root(),payload,
-                api_key=API_KEY,default_gemini_model=pro_model,
-                model_resolver=choose_zero_token_stage_model,wake_event=WAKE)
+            return meczup_launch(payload,pro_model)
         if path=='/api/orkestra-islem':
             action=studio.field(data,'action',32)
             def _live_tier_model(res):
@@ -3726,7 +3764,8 @@ class Handler(BaseHTTPRequestHandler):
                                                          work_choice=payload['work_choice'],
                                                          meczup_model=meczup_job_model)
                         answer = meczup_intent.launched_reply(launched['work_title'], launched['summary'],
-                                                              launched.get('work_why', ''))
+                                                              launched.get('work_why', ''),
+                                                              waiting=bool(launched.get('waiting')))
                     except ValueError as exc:
                         answer = (meczup_intent.which_work_reply()
                                   if isinstance(exc, meczup_routing.WorkChoiceNeeded) or 'esere' in str(exc)
@@ -3741,7 +3780,8 @@ class Handler(BaseHTTPRequestHandler):
                                                          work_choice='' if intent['work'] else 'new',
                                                          meczup_model=meczup_job_model)
                         answer = meczup_intent.launched_reply(launched['work_title'], launched['summary'],
-                                                              intent.get('work_why', '') or launched.get('work_why', ''))
+                                                              intent.get('work_why', '') or launched.get('work_why', ''),
+                                                              waiting=bool(launched.get('waiting')))
                     except (ValueError, OSError, RuntimeError) as exc:
                         answer = 'İşi başlatamadım: ' + str(exc)[:300]
                         intent = {**intent, 'kind': 'ask', 'reason': 'Başlatma hatası.'}
@@ -5102,17 +5142,80 @@ def personal_worker(stop=None):
             final_read_cycle()
         except (sqlite3.Error,OSError,ValueError,RuntimeError) as exc:
             print('Meczup son paket okuması: '+str(exc)[:400],file=sys.stderr)
+        try:
+            plan_wait_cycle()
+        except (sqlite3.Error,OSError,ValueError,RuntimeError) as exc:
+            print('Meczup bekleyen planlar: '+str(exc)[:400],file=sys.stderr)
         suno_tick()
         stop.wait(1)
 
 
 def final_read_cycle():
-    """S25-a: son onay paketini Meczup Pro ile okur; model yoksa kural denetimi kalır (tek satır)."""
-    pro=live_default_gemini_model(prefer_pro=True) if API_KEY or API_KEY_PAID else ''
-    call=(lambda prompt,work,subject,model=None:ask_gemini(model or pro,prompt,work=work,subject=subject,
-                                                            purpose='Meczup son paket okuması')) if pro else None
+    """S25-a: son onay paketini Meczup'un iş modeliyle okur (Pro zinciri). Sahip, 5 Aralık 2026: Pro'ya
+    ulaşılamazsa ücretsiz modelle okur ve bunu söyler; hiçbirine ulaşılamazsa kural denetimi kalır."""
+    models=meczup_work_models()
+    pro=models[0] if models else ''
+    ask=meczup_work_ask('Meczup son paket okuması')
+    call=(lambda prompt,work,subject,model=None:ask(model or pro,prompt,work=work,subject=subject)) if pro else None
     return meczup_final_read.process(database,asset_root(),model_call=call,model=pro,
-                                     room_names=room_files.ROOM_NAMES,model_for=meczup_final_read.owner_model)
+                                     room_names=room_files.ROOM_NAMES,model_for=meczup_final_read.owner_model,
+                                     alternates=models[1:],label=meczup_planner.model_label)
+
+
+def meczup_launch(data,pro_model):
+    """Meczup yolundan (telefon talimatı, Meczup'a ver) iş: süreci Meczup'un modeli kurar (M2b).
+    Modele ulaşılamazsa iş bekler; cevap tek satırla söyler."""
+    route=studio.field(data,'route',16,False) or 'meczup'
+    planner=meczup_planner_config(studio.field(data,'meczup_model',100,False)) if route=='meczup' else None
+    try:
+        return atelier_hierarchy.launch_chain(
+            database,asset_root(),data,
+            api_key=API_KEY,default_gemini_model=pro_model,
+            model_resolver=choose_zero_token_stage_model,wake_event=WAKE,planner=planner)
+    except meczup_planner.PlanWaiting as wait:
+        return {'waiting':True,'wait':wait.wait_id,'work':wait.work,'stages':[],
+                'room_plan':{'mode':'waiting','template':'','why':wait.note,'line':wait.note},
+                'message':wait.note}
+
+
+def plan_wait_cycle():
+    """M2b: modele ulaşılamadığı için bekleyen işler; vakti gelince yeniden planlanır. Plan kurulunca iş
+    başlar, sohbet satırı "çalışıyor"a döner ve Meczup aynı sohbette tek satırla haber verir."""
+    with database() as db:
+        rows=meczup_planner.due(db)
+    for row in rows:
+        try:
+            payload=json.loads(row['payload'])
+        except ValueError:
+            payload={}
+        goal=str(payload.get('goal') or payload.get('brief') or '')[:200]
+        try:
+            pro_model=live_default_gemini_model(prefer_pro=True) if API_KEY else ''
+            result=atelier_hierarchy.launch_chain(
+                database,asset_root(),payload,api_key=API_KEY,default_gemini_model=pro_model,
+                model_resolver=choose_zero_token_stage_model,wake_event=WAKE,
+                planner=meczup_planner_config(str(payload.get('meczup_model') or '')),wait_id=row['id'])
+        except meczup_planner.PlanWaiting:
+            continue  # bir sonraki denemeye kadar bekler (hold denemeyi kaydetti)
+        except (ValueError,RuntimeError,OSError,sqlite3.Error) as exc:
+            with database() as db:
+                db.execute('BEGIN IMMEDIATE')
+                meczup_planner.cancel(db,wait_id=row['id'])
+                db.execute("UPDATE meczup_chat_launches SET state='undone',updated=? WHERE run=?",
+                           (studio.stamp(),meczup_intent.WAIT_PREFIX+row['id']))
+                chain_voice.post(db,f"plan-baslamadi:{row['id']}",
+                                 f"Bekleyen “{goal}” işini başlatamadım: {str(exc)[:200]}. Yeniden yazarsan yeniden denerim.")
+            continue
+        with database() as db:
+            db.execute('BEGIN IMMEDIATE')
+            meczup_planner.finish(db,row['id'],result['run'])
+            line=(result.get('room_plan') or {}).get('line') or ''
+            db.execute("UPDATE meczup_chat_launches SET state='launched',run=?,work=?,summary=?,updated=? WHERE run=?",
+                       (result['run'],result['work'],line[:400],studio.stamp(),meczup_intent.WAIT_PREFIX+row['id']))
+            title=db.execute('SELECT title FROM works WHERE id=?',(result['work'],)).fetchone()
+            chain_voice.post(db,f"plan-kuruldu:{row['id']}",chain_voice.line(
+                '',title[0] if title else '',f"Modele ulaştım; “{goal}” için planı kurup işi başlattım. "
+                +meczup_intent._short_summary(line)+'.',ask=False))
 
 
 def x_account():

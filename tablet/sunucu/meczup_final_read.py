@@ -51,10 +51,13 @@ def line(item):
     if item['state'] == 'pending':
         return 'Meczup paketi okuyor (Pro)…'
     if item['state'] == 'done':
-        label = f"Pro · {item['model']}" if 'pro' in str(item['model']).lower() else item['model']
+        import meczup_planner
+        label = (f"Pro · {item['model']}" if 'pro' in str(item['model']).lower()
+                 else meczup_planner.model_label(item['model']))
+        # Sahip (5 Aralık 2026): Pro'ya ulaşılamadıysa hangi modelle okunduğu ve neden söylenir.
         return (f"Meczup okudu ({label}): "
                 + ('Hazır' if item['verdict'] == 'HAZIR' else 'Düzeltme öneriyor' if item['verdict'] == 'DUZELT'
-                   else 'Okuma tamam'))
+                   else 'Okuma tamam') + (f" · {item['note']}" if item.get('note') else ''))
     return item['note'] or RULES_ONLY
 
 
@@ -127,7 +130,8 @@ def owner_model(run_row):
         return ''
 
 
-def process(database, root, *, model_call=None, model='', room_names=None, limit=2, model_for=None):
+def process(database, root, *, model_call=None, model='', room_names=None, limit=2, model_for=None,
+            alternates=(), label=None):
     """Bekleyen okumaları yürütür. ``model_call(prompt, work, subject) -> metin`` yoksa kural denetimi."""
     room_names = room_names or {}
     done = []
@@ -157,15 +161,27 @@ def process(database, root, *, model_call=None, model='', room_names=None, limit
             chosen = (model_for(run_row) if callable(model_for) else '') or model
         state, verdict, text, note = 'rules', '', '', RULES_ONLY
         if callable(model_call) and model:
-            try:
-                subject = f"meczup-final-read:{item['run']}:r{item['revision']}"
-                answer = (model_call(prompt, work, subject) if chosen == model
-                          else model_call(prompt, work, subject, chosen))
-                verdict, text = parse(answer)
+            # Sahip (5 Aralık 2026): Pro'ya ulaşılamazsa iş modeli zincirinin sıradakiyle (ücretsiz dahil)
+            # okunur ve bu söylenir; hiçbirine ulaşılamazsa kural denetimi kalır.
+            name = label if callable(label) else (lambda m: 'Pro' if m == model else m)
+            first_reason = ''
+            subject = f"meczup-final-read:{item['run']}:r{item['revision']}"
+            for candidate in [chosen, *[m for m in alternates if m and m != chosen]]:
+                try:
+                    answer = (model_call(prompt, work, subject) if candidate == model
+                              else model_call(prompt, work, subject, candidate))
+                    verdict, text = parse(answer)
+                except Exception as exc:  # bütçe, kitap kanalı, anahtar, ağ: sıradaki model
+                    first_reason = first_reason or (re.sub(r'\s+', ' ', str(exc))[:140] or type(exc).__name__)
+                    continue
                 state, note = 'done', ''
-            except Exception as exc:  # bütçe, kitap kanalı, ağ: kural denetimi kalır
-                reason = re.sub(r'\s+', ' ', str(exc))[:140] or type(exc).__name__
-                note = f'Pro okuması yapılamadı ({reason}) · son paketi kural denetimiyle getirdim.'
+                if candidate != chosen:
+                    note = (f'{name(chosen)} okuması yapılamadı ({first_reason}) · son paketi '
+                            f'{name(candidate)} ile okudum.')
+                chosen = candidate
+                break
+            if state != 'done':
+                note = f'{name(chosen)} okuması yapılamadı ({first_reason}) · son paketi kural denetimiyle getirdim.'
         with database() as db:
             db.execute('BEGIN IMMEDIATE')
             db.execute('UPDATE meczup_package_reads SET state=?,model=?,verdict=?,text=?,note=?,updated=? '

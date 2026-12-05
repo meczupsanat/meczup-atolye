@@ -524,7 +524,8 @@ def _template_for_full(goal_text, work_row, db=None):
     return 'gufte_uctan_uca'
 
 
-def plan_rooms(db, work_row, goal_text, route='meczup', target_room='', target_agent='', template='', rooms=None):
+def plan_rooms(db, work_row, goal_text, route='meczup', target_room='', target_agent='', template='', rooms=None,
+               model_plan=None):
     """S25-a: Meczup ilgili odaları ve kim kimi bekler bilgisini seçer (0 token).
 
     Dönüş: {'mode': selected|template|direct, 'template', 'why', 'stages', 'line'}; her aşamada
@@ -540,6 +541,25 @@ def plan_rooms(db, work_row, goal_text, route='meczup', target_room='', target_a
         stage['focus'] = goal_text[:600]
         stages = meczup_routing.apply_waits([stage], {})
         plan.update(mode='direct', why='odaya doğrudan verildi')
+    elif model_plan:
+        # M2b: süreci Meczup modelle kurdu (ya da modele ulaşılamayınca aynı işin onaylı planı).
+        keys = list(model_plan['rooms'])
+        waits = {r: list(model_plan['waits'].get(r, ())) for r in keys}
+        order = meczup_routing.ordered(keys, waits)
+        stages = []
+        for r_key in order:
+            st = _room_stage(r_key, goal_text, [o for o in order if o != r_key], model_plan['agents'].get(r_key, ''))
+            st['why'] = model_plan['reasons'].get(r_key, '')
+            note = model_plan['notes'].get(r_key)
+            if note:
+                st['focus'] = (st['focus'] + " Meczup'un notu: " + note)[:1000]
+            stages.append(st)
+        stages = meczup_routing.apply_waits(stages, waits)
+        plan.update(mode='model', why=model_plan.get('note') or '',
+                    planner={'model': model_plan.get('model', ''), 'label': model_plan.get('model_label', ''),
+                             'reused': bool(model_plan.get('reused')), 'note': model_plan.get('note', ''),
+                             'skipped': [list(x) for x in model_plan.get('skipped', [])],
+                             'summary': model_plan.get('summary', '')})
     elif explicit_tpl in PIPELINE_TEMPLATES or full:
         tpl = explicit_tpl if explicit_tpl in PIPELINE_TEMPLATES else _template_for_full(goal_text, work_row, db)
         base = [dict(s) for s in PIPELINE_TEMPLATES[tpl]['stages']]
@@ -571,13 +591,18 @@ def plan_rooms(db, work_row, goal_text, route='meczup', target_room='', target_a
             stages.append(st)
         stages = meczup_routing.apply_waits(stages, waits)
     plan['stages'] = stages
-    plan['line'] = meczup_routing.plan_line(plan, room_files.ROOM_NAMES)
+    if plan['mode'] == 'model':
+        import meczup_planner
+        plan['line'] = meczup_planner.line(stages, model_plan, room_files.ROOM_NAMES)
+    else:
+        plan['line'] = meczup_routing.plan_line(plan, room_files.ROOM_NAMES)
     return plan
 
 
-def build_stages(db, work_row, goal_text, route='meczup', target_room='', target_agent='', template='', rooms=None):
+def build_stages(db, work_row, goal_text, route='meczup', target_room='', target_agent='', template='', rooms=None,
+                 model_plan=None):
     plan = plan_rooms(db, work_row, goal_text, route=route, target_room=target_room,
-                      target_agent=target_agent, template=template, rooms=rooms)
+                      target_agent=target_agent, template=template, rooms=rooms, model_plan=model_plan)
     return plan['template'], plan['stages'], plan
 
 
@@ -1310,8 +1335,52 @@ def dependents(stages, position):
     return sorted(out)
 
 
-def launch_chain(database, root, data, *, api_key='', default_gemini_model='', model_resolver=None, wake_event=None):
-    """Single-click launch of a full hierarchical pipeline from Meczup, a Room, or an Agent."""
+def _meczup_model_plan(database, planner, data, goal_text, *, work_id, work_choice, focus, wait_id=''):
+    """M2b: Meczup yolunda süreci model kurar — ağ çağrısı yazma kilidinin DIŞINDA yapılır.
+
+    Önce eser seçilir (6k sırası; belirsizse ``WorkChoiceNeeded`` olduğu gibi yükselir), sonra malzeme
+    yerel kayıttan toplanır ve ``planner['models']`` sırayla denenir. Gemini bağlı ama hiçbir modele
+    ulaşılamazsa şablon açılmaz: aynı işin onaylı planı varsa o, yoksa iş beklemeye alınır
+    (``PlanWaiting``). Gemini hiç bağlı değilse (yerel kip) bu yol çalışmaz, kural planı kalır."""
+    import meczup_planner
+    picked = None
+    with database() as db:
+        planned = work_id
+        create = bool(data.get('create_work_title')) or work_choice in ('new', 'research')
+        if not planned and not create:
+            if work_choice == 'last':
+                last = meczup_routing.last_work(db)
+                planned = last['id'] if last else ''
+                picked = {'work': planned, 'source': 'last', 'why': 'son eser'} if last else None
+            else:
+                picked = meczup_routing.choose_work(db, goal_text, focus=focus)
+                planned = picked['work']
+        work_row = dict(studio.work_row(db, planned)) if planned else None
+        new_kind = '' if work_row else meczup_routing.new_work_kind(goal_text, work_choice)
+        material = meczup_planner.material(db, work_row, goal_text,
+                                           env={**(planner.get('env') or {}), 'new_kind': new_kind})
+    try:
+        return meczup_planner.plan(material, planner.get('models') or [], planner['ask']), picked
+    except meczup_planner.PlanUnavailable as exc:
+        note = exc.note
+    with database() as db:
+        reused = meczup_planner.similar_approved(db, work_row, goal_text)
+    if reused:
+        reused['note'] = note + ' · bu işin onaylı planını kullandım'
+        return reused, picked
+    with database() as db:
+        db.execute('BEGIN IMMEDIATE')
+        identity = meczup_planner.hold(db, {**data, 'goal': goal_text}, note, work=planned, wait_id=wait_id)
+    raise meczup_planner.PlanWaiting(identity, meczup_planner.waiting_line(note), planned)
+
+
+def launch_chain(database, root, data, *, api_key='', default_gemini_model='', model_resolver=None, wake_event=None,
+                 planner=None, wait_id=''):
+    """Single-click launch of a full hierarchical pipeline from Meczup, a Room, or an Agent.
+
+    M2b: ``planner`` ({'models', 'ask', 'env'}) verilirse Meczup yolundaki işin odalarını, sırasını ve
+    ajanlarını Meczup'un modeli kurar (``_meczup_model_plan``); şablon ve kurallar yalnız ``planner``
+    verilmeyen yollarda (ör. ekranda şablon seçimi) kalır."""
     import personal_runtime
     raw_goal = data.get('goal') or data.get('brief') or data.get('instruction') or data.get('title') or ''
     goal_text = studio.field({'goal': raw_goal}, 'goal', 4000)
@@ -1337,9 +1406,20 @@ def launch_chain(database, root, data, *, api_key='', default_gemini_model='', m
     focus = studio.field(data, 'focus', 32, False)
     explicit_rooms = data.get('rooms') if (route == 'meczup' and isinstance(data.get('rooms'), list)) else None
 
+    model_plan, pre_picked = None, None
+    # Gemini hiç bağlı değilse (yerel kip, sahibin seçimi) kural planı; bağlı ama ulaşılamıyorsa iş bekler.
+    if (planner and planner.get('models') and route == 'meczup'
+            and TEMPLATE_ALIASES.get(template, template) not in PIPELINE_TEMPLATES and not explicit_rooms):
+        model_plan, pre_picked = _meczup_model_plan(database, planner, data, goal_text, work_id=work_id,
+                                                    work_choice=work_choice, focus=focus, wait_id=wait_id)
+        if pre_picked and not work_id and pre_picked.get('work'):
+            # Plan bu eser için kuruldu; yazma kilidinde aynı eser kullanılır (sohbet bağlamı arada değişse de).
+            work_id = pre_picked['work']
+
     with database() as db:
         db.execute('BEGIN IMMEDIATE')
-        work_source = {'source': 'given', 'why': ''} if work_id else None
+        work_source = (pre_picked if pre_picked and pre_picked.get('work') == work_id
+                       else {'source': 'given', 'why': ''}) if work_id else None
         if not work_id:
             # 6k: sessizce en son esere bağlama yok. Ad → sohbet bağlamı → odak → tek eser → soru.
             create = bool(data.get('create_work_title')) or work_choice in ('new', 'research')
@@ -1365,7 +1445,8 @@ def launch_chain(database, root, data, *, api_key='', default_gemini_model='', m
         work_row = dict(studio.work_row(db, work_id))
         chosen_tpl, stages, room_plan = build_stages(db, work_row, goal_text, route=route,
                                                      target_room=target_room, target_agent=target_agent,
-                                                     template=template, rooms=explicit_rooms)
+                                                     template=template, rooms=explicit_rooms,
+                                                     model_plan=model_plan)
         # Ensure rooms required by Meczup's coordinated plan are enabled on this work.
         current_rooms = json.loads(work_row['rooms'])
         needed_rooms = [s['room'] for s in stages if s['room'] not in current_rooms]
@@ -1445,7 +1526,7 @@ def launch_chain(database, root, data, *, api_key='', default_gemini_model='', m
             'meczup_model': meczup_model,
             'template': chosen_tpl,
             'stages': stages,
-            'room_plan': {k: room_plan[k] for k in ('mode', 'template', 'why', 'line')},
+            'room_plan': {k: room_plan[k] for k in ('mode', 'template', 'why', 'line', 'planner') if k in room_plan},
             'work_source': work_source,
             'creative_preferences': pref,
             'operations': contract_ops,
@@ -1510,7 +1591,7 @@ def launch_chain(database, root, data, *, api_key='', default_gemini_model='', m
     mode_label = 'gemini' if 'gemini' in used_modes else 'gateway' if 'gateway' in used_modes else 'local_specialist'
     return {'id': run_id, 'run': run_id, 'run_id': run_id, 'goal_id': goal_rec['id'], 'work': work_id, 'stages': stages,
             'mode': mode_label, 'supervisor': supervisor, 'meczup_cc': single_direct_room,
-            'room_plan': {k: room_plan[k] for k in ('mode', 'template', 'why', 'line')},
+            'room_plan': {k: room_plan[k] for k in ('mode', 'template', 'why', 'line', 'planner') if k in room_plan},
             'work_source': work_source}
 
 

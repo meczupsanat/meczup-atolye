@@ -191,7 +191,8 @@ def initialize(db):
 #         confirm ("evet" yazıldı) · convert (Talimata çevir / Derle).
 STATE_LABELS = {'launched': 'Başlatıldı', 'undone': 'Geri alındı', 'offered': 'Soruldu',
                 'dismissed': 'Sohbet olarak kaldı', 'accepted': 'Evet dedin · iş aşağıda',
-                'replaced': 'Yerine yeni talimat geçti'}
+                'replaced': 'Yerine yeni talimat geçti',
+                'waiting': 'Plan bekliyor · modele ulaşınca başlar'}
 
 
 def settings(db):
@@ -247,8 +248,17 @@ def intent_state(db):
     return {'ask_first': settings(db)['ask_first'], 'suggestion': suggestion(db)}
 
 
+WAIT_PREFIX = 'wait:'
+
+
 def link(db, turn, *, intent, state, work='', run='', summary='', goal='', reason='', conversation='meczup'):
+    """M2b: ``run`` "wait:<kimlik>" ise iş başlamadı, plan bekliyor (modele ulaşılamadı); satır "waiting"
+    olur ve bekleme sohbet turuna bağlanır (Geri al beklemeyi iptal eder, plan kurulunca satır güncellenir)."""
     now = studio.stamp()
+    if run.startswith(WAIT_PREFIX):
+        import meczup_planner
+        state = 'waiting'
+        meczup_planner.attach_turn(db, run[len(WAIT_PREFIX):], turn)
     db.execute('INSERT OR REPLACE INTO meczup_chat_launches'
                '(turn,intent,state,work,run,summary,goal,reason,created,updated,conversation) '
                'VALUES(?,?,?,?,?,?,?,?,?,?,?)',
@@ -325,11 +335,19 @@ def stage_summary(stages, names):
     return ' → '.join(names.get(s['room'], s['room']) for s in stages)
 
 
-def launched_reply(work_title, summary, why=''):
-    # Sohbette tek satırlık özet: odalar ve sıra; kim kimi bekler ayrıntısı iş satırında ve kartta.
-    summary = str(summary or '').split(' · ')[0]
+def _short_summary(summary):
+    """Sohbette tek satırlık özet: odalar ve sıra (kim kimi bekler iş satırında ve kartta). M2b: planı
+    üstteki model kuramadıysa bu da söylenir ("Pro'ya ulaşılamadı … · plan ücretsiz Hydrogen ile kuruldu")."""
+    parts = str(summary or '').split(' · ')
+    notes = [p for p in parts[1:] if 'ulaşılamadı' in p or 'onaylı planını' in p or 'ile kuruldu' in p]
+    return ' · '.join([parts[0], *notes])
+
+
+def launched_reply(work_title, summary, why='', waiting=False):
     eser = f'{work_title} ({why})' if why else work_title
-    return (f'Tamam, işi başlattım. Eser: {eser}. {summary}. Teslimleri ben denetleyip '
+    if waiting:
+        return (f'Eser: {eser}. {str(summary or "").strip()}. Bekleyeni istersen “Geri al” ile iptal et.')
+    return (f'Tamam, işi başlattım. Eser: {eser}. {_short_summary(summary)}. Teslimleri ben denetleyip '
             'son onay paketini sana getireceğim. Yanlış anladıysam “Geri al”a dokun.')
 
 
@@ -382,6 +400,13 @@ def undo(db, turn):
 
     Her "Geri al" yanlış anlama olarak kaydedilir (``meczup_intent_misreads``)."""
     row = get(db, turn)
+    if row['state'] == 'waiting':
+        import meczup_planner
+        meczup_planner.cancel(db, turn=turn, wait_id=row['run'][len(WAIT_PREFIX):])
+        now = studio.stamp()
+        db.execute("UPDATE meczup_chat_launches SET state='undone',updated=? WHERE turn=?", (now, turn))
+        return {**for_turns(db, [turn])[turn], 'message': 'Geri alındı: bekleyen iş iptal edildi, başlamayacak.',
+                'intent_state': intent_state(db), 'restore': []}
     if row['state'] != 'launched' or not row['run']:
         raise ValueError('Geri alınacak başlatılmış bir iş yok.')
     kept = stop_run(db, row['run'])
@@ -597,12 +622,14 @@ def commit_convert(db, plan, launched):
     replaced = sum(1 for row in keep.values() if row['state'] == 'launched')
     return {**for_turns(db, [anchor])[anchor], 'replaced': replaced,
             'message': converted_reply(launched['work_title'], launched['summary'], replaced,
-                                       launched.get('work_why', ''))}
+                                       launched.get('work_why', ''), waiting=bool(launched.get('waiting')))}
 
 
-def converted_reply(work_title, summary, replaced, why=''):
+def converted_reply(work_title, summary, replaced, why='', waiting=False):
     eser = f'{work_title} ({why})' if why else work_title
-    text = f'İş başladı. Eser: {eser}. {summary}.'
+    if waiting:
+        return f'Eser: {eser}. {summary}. Yanlışsa “Geri al”.'
+    text = f'İş başladı. Eser: {eser}. {_short_summary(summary)}.'
     if replaced:
         text += ' Önceki iş durdu; yerine bu geçti.'
     return text + ' Yanlışsa “Geri al”.'

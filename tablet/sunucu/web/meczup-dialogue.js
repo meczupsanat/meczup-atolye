@@ -96,6 +96,11 @@ function meczupLaunchCard(turn, launch, works = [], refreshChat = () => showMecz
   } else if (launch.state === 'launched') {
     box.append(element('span', (launch.intent === 'convert' ? 'Talimat çalışıyor · ' : 'İş başladı · ') +
       (launch.summary || 'Meczup yönetiminde'), 'chat-launch-text'), act('Geri al', 'chat_undo'));
+  } else if (launch.state === 'waiting') {
+    // M2b: modele ulaşılamadı; iş tahminle başlatılmadı, modele ulaşınca kendisi başlar. Geri al iptal eder.
+    box.classList.add('is-waiting');
+    box.append(element('span', 'Plan bekliyor · ' + (launch.summary || 'modele ulaşınca başlar'), 'chat-launch-text'),
+      act('Geri al', 'chat_undo'));
   } else if (launch.state === 'undone' || launch.state === 'dismissed') {
     box.append(element('span', launch.state === 'undone' ? 'Geri alındı' : 'Sohbet olarak kaldı', 'chat-launch-text'),
       act('Yeniden başlat', 'chat_launch', {work: launch.work || ''}));
