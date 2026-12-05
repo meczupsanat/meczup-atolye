@@ -105,6 +105,7 @@ import agent_specialization
 import agent_skills
 import guide_workspace
 import meczup_dialogue
+import meczup_self
 import meczup_plans
 import meczup_plan_report
 import kurgu_webm_archive
@@ -458,6 +459,7 @@ def initialize():
         agent_skills.initialize(db)
         guide_workspace.initialize(db)
         meczup_dialogue.initialize(db)
+        meczup_self.initialize(db)
         memory_layers.initialize(db)
         meczup_plans.initialize(db)
         kurgu_webm_archive.initialize(db)
@@ -1030,6 +1032,11 @@ def _budget_brief(db):
         return {'spent_usd': status.get('spent_usd', 0), 'cap_usd': status.get('cap_usd', 0)}
     except Exception:
         return {}
+
+
+def meczup_env():
+    """Madde 1: Meczup isteminin yetenek haritası için yerel durum (0 token)."""
+    return {'folder': DB.parent, 'gemini': bool(API_KEY)}
 
 
 def meczup_chat_model():
@@ -3621,7 +3628,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/api/meczup-sohbet-onizle':
                 if mode not in ('gemini','gateway'):raise ValueError('Yalnız gerçek model sohbeti önizlenir.')
                 with database() as db:
-                    result=meczup_dialogue.preview(db,data,TOKEN,model,asset_root())
+                    result=meczup_dialogue.preview(db,data,TOKEN,model,asset_root(),meczup_env())
                     if data.get('auto_intent') is True:
                         works=meczup_intent.works_for(db)
                         if meczup_intent.affirmation(data.get('message',''),works) and meczup_intent.pending_offer(db):
@@ -3639,7 +3646,7 @@ class Handler(BaseHTTPRequestHandler):
                     return result
             with database() as db:
                 db.execute('BEGIN IMMEDIATE')
-                claim=meczup_dialogue.claim(db,data,TOKEN,model,asset_root())
+                claim=meczup_dialogue.claim(db,data,TOKEN,model,asset_root(),meczup_env())
             if claim['existing']:
                 return claim['existing']
             try:
@@ -3710,7 +3717,7 @@ class Handler(BaseHTTPRequestHandler):
                         and intent['reason'].startswith('Ayar:'):
                     answer = meczup_intent.ask_first_reply()
                 elif mode=='gemini':
-                    answer=ask_gemini(model,claim['context']['prompt'],purpose='Meczup serbest sohbet')
+                    answer=ask_gemini(model,claim['context']['prompt'],subject=claim['request_id'],purpose='Meczup serbest sohbet')
                 elif mode=='gateway':
                     answer=model_gateway.call(database,gateway['id'],claim['context']['prompt'],
                         subject=claim['request_id'],expected_version=gateway['version'])
@@ -3719,7 +3726,7 @@ class Handler(BaseHTTPRequestHandler):
                         answer=episode_status.local_reply(db,asset_root(),data['message']) or meczup_dialogue.local_note(claim)
                 with database() as db:
                     db.execute('BEGIN IMMEDIATE')
-                    done = meczup_dialogue.complete(db,claim,answer)
+                    done = meczup_dialogue.complete(db,claim,meczup_self.humanize_times(answer))
                     if launched and offer:
                         meczup_intent.accept(db, offer['turn'])
                         meczup_intent.link(db, done['id'], intent='confirm', state='launched',
