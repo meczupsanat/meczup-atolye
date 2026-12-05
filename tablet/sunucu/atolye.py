@@ -90,6 +90,7 @@ import delivery_review
 import editorial_records
 import music_generation
 import model_catalog
+import model_learning
 import model_usage
 import paid_requests
 import production
@@ -276,7 +277,7 @@ PHONE_CHAT_ACTIONS = {
     '/api/muzik-odasi': {'undo', 'seen'},
     '/api/flow-istek': {'undo', 'force', 'cancel', 'attach', 'dismiss'},
     '/api/flow-ses': {'undo', 'seen', 'continue_month', 'dismiss_offer'},
-    '/api/model-bildirim': {'undo', 'seen'},
+    '/api/model-bildirim': {'undo', 'seen', 'add'},  # add: M2c karakter önerisini ekle
     '/api/finans-masasi': {'seen', 'undo', 'withdraw'},  # S10: rapor kartı (Tamam, Geri al) ve öngörü geri çekme
     '/api/eser-dosya': None,  # yalnız Flow kartındaki "Klibi getir" (flow_request), en çok 128 MB
 }
@@ -484,6 +485,7 @@ def initialize():
         source_research.initialize(db)
         scene_registry.initialize(db)
         learning_loop.initialize(db)
+        model_learning.initialize(db)
         model_gateway.initialize(db)
         orchestra_ops.initialize(db)
         orchestra_lifecycle.initialize(db)
@@ -1080,7 +1082,7 @@ def meczup_planner_config(chosen=''):
     ask = meczup_work_ask(meczup_planner.PURPOSE)
     # Plana kitap metni girmez; çağrı esere değil plana yazılır (kitap kanalı kuralı metin taşıyan çağrılar içindir).
     return {'models': meczup_work_models(chosen), 'ask': lambda model, prompt: ask(model, prompt, subject='meczup-plan'),
-            'env': meczup_env()}
+            'env': meczup_env(), 'chosen': chosen}
 
 
 def live_default_gemini_model(prefer_pro=True):
@@ -3538,6 +3540,12 @@ class Handler(BaseHTTPRequestHandler):
         if path == '/api/model-bildirim':
             identity = studio.field(data, 'id', 32)
             with database() as db:
+                if meczup_self.owns_character(db, identity):  # M2c: karakter önerisi (Ekle / Hayır)
+                    db.execute('BEGIN IMMEDIATE')
+                    return meczup_self.decide_character(db, identity, data.get('action') == 'add')
+                if model_learning.owns(db, identity):  # M2c: öğrenilmiş iniş satırı (Geri al / Tamam)
+                    db.execute('BEGIN IMMEDIATE')
+                    return model_learning.decide(db, identity, 'undo' if data.get('action') == 'undo' else 'seen')
                 if data.get('action') == 'undo':
                     return model_catalog.undo(db, identity, model_usage.rate_fingerprint)
                 if data.get('action') == 'accept':  # D14(c): resmî fiyatı kaydet (sahibin kararı)

@@ -1994,9 +1994,21 @@ function todayBrief(brief, quiet) {
       list.append(item);
       continue;
     }
-    const action = notice.kind === 'migrated' ? 'undo' : 'seen';
+    const action = notice.kind === 'migrated' || notice.undo ? 'undo' : 'seen';
     item.append(studioButton(action === 'undo' ? 'Geri al' : 'Tamam', async () => {
       await api('/api/model-bildirim', {id: notice.id, action});
+      item.remove();
+    }));
+    if (notice.kind === 'character') {  // M2c: karakter önerisi — Ekle / Hayır
+      item.replaceChildren(notice.text + ' ',
+        studioButton('Ekle', async () => { await api('/api/model-bildirim', {id: notice.id, action: 'add'}); item.remove(); }),
+        studioButton('Hayır', async () => { await api('/api/model-bildirim', {id: notice.id, action: 'seen'}); item.remove(); }));
+      list.append(item);
+      continue;
+    }
+    // M2c: öğrenilmiş iniş satırı — Geri al yanında Tamam (inişi kabul edip satırı kapatır).
+    if (notice.kind === 'learning' && notice.undo) item.append(studioButton('Tamam', async () => {
+      await api('/api/model-bildirim', {id: notice.id, action: 'seen'});
       item.remove();
     }));
     list.append(item);

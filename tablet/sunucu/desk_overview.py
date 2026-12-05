@@ -202,6 +202,16 @@ def daily_brief(db, now=None):
     except Exception:
         pass
     try:
+        import model_learning  # M2c: model çağrısı haftalık sayısı + öğrenilmiş iniş satırları (Geri al)
+        line = model_learning.weekly_line(db, now)
+        if line:
+            lines.append(line)
+        notices = model_learning.notices(db) + notices
+        import meczup_self  # M2c: karakter önerileri (Ekle / Hayır)
+        notices = meczup_self.character_notices(db) + notices
+    except Exception:
+        pass
+    try:
         import flow_requests  # S26: Flow'da üret görevleri ve sahnesi sorulan klipler (kart olarak)
         flow = flow_requests.brief(db)
         import flow_sound  # S26-b: ses yenilendi / efekt bekliyor satırları, ElevenLabs önerisi
@@ -244,7 +254,7 @@ def daily_brief(db, now=None):
         acceptance = None
     if not lines:
         lines.append('Bugün sakin: yürüyen iş, bekleyen onay ya da yaklaşan yayın yok.')
-    return {'acceptance': acceptance, 'greeting': _greeting(now), 'lines': lines[:6], 'model_notices': notices[:3], 'flow': flow, 'suno': suno, 'music': music,
+    return {'acceptance': acceptance, 'greeting': _greeting(now), 'lines': lines[:6], 'model_notices': notices[:4], 'flow': flow, 'suno': suno, 'music': music,
             'finance': finance,
             'hint': 'Meczup’a bir iş yazdığında burada yürüyen işler ve onayların görünür.'}
 

@@ -688,6 +688,9 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
                         db.execute('UPDATE personal_tool_operations SET generation=? WHERE run=? AND position=? AND ordinal=?',(operation['generation'],identity,position,index))
                     result['plan']=proposed
                 db.execute("UPDATE personal_tool_operations SET state='done',result=?,error='' WHERE run=? AND position=? AND ordinal=?",(json.dumps(result,ensure_ascii=False),identity,position,operation['ordinal']))
+                if args.get('_learning'):
+                    import model_learning  # M2c: oda × ajan × iş türü defteri (0 token)
+                    model_learning.note_call(db,run=run,position=position,ordinal=operation['ordinal'],args=args,result=result)
                 if args.get('_room_review'):
                     room_review_followup(db,root,run,position,operation,args,result['room_review']['verdict'],result['room_review']['notes'])
                 if result.get('room_question'):

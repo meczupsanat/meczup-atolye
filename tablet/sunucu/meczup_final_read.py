@@ -107,7 +107,9 @@ def build_prompt(db, root, run_row, chain_row, *, room_names):
             "birbiriyle tutarlı mı, (3) onaylı kararlara ya da yaratıcı anayasaya aykırı bir şey var mı, "
             "(4) sahibin karar vermesi gereken tek nokta. Görmediğin bir şeyi görmüş gibi yazma. "
             "Yanıtın ilk satırı yalnız 'KARAR: HAZIR' ya da 'KARAR: DÜZELT' olsun; sonra en çok 4 kısa madde, "
-            "toplam en çok 120 kelime, Türkçe.\n" + json.dumps(envelope, ensure_ascii=False, indent=1))
+            "toplam en çok 120 kelime, Türkçe. Teslimlerden senin karakterine (değer, üslup, bakış) kalıcı bir şey "
+            "çıkıyorsa en sona maddelere sayılmayan tek satır 'Karakter önerisi: <tek cümle>' ekleyebilirsin; "
+            "karar sahibindir.\n" + json.dumps(envelope, ensure_ascii=False, indent=1))
 
 
 def parse(answer):

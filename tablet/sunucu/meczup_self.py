@@ -78,6 +78,10 @@ def initialize(db):
     db.execute("""CREATE TABLE IF NOT EXISTS meczup_character (
         id INTEGER PRIMARY KEY CHECK(id=1), summary TEXT NOT NULL, sources TEXT NOT NULL,
         updated TEXT NOT NULL)""")
+    # M2c: sohbetten ve onaylı işlerden çıkan karakter önerileri; sahip tek satırla ekler ya da geçer.
+    db.execute("""CREATE TABLE IF NOT EXISTS meczup_character_proposals (
+        id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL UNIQUE, text TEXT NOT NULL, source TEXT NOT NULL,
+        state TEXT NOT NULL, created TEXT NOT NULL, decided TEXT NOT NULL)""")
 
 
 def tr_time(stamp):
@@ -126,7 +130,67 @@ def character(db):
     else:
         out['dayanaklardan_özet'] = ('Henüz yok. Sahip eserlerini tek tek anlatıyor; özet onlardan kurulacak. '
                                      'O zamana kadar üslup uydurma: sade, sıcak, kısa konuş; kişisel ayrıntı icat etme.')
+    if _has(db, 'meczup_character_proposals'):
+        added = [f"{r['text']} [{r['source']}]" for r in db.execute(
+            "SELECT text,source FROM meczup_character_proposals WHERE state='accepted' ORDER BY decided LIMIT 30")]
+        if added:
+            out['sahibin_onayladığı_eklemeler'] = added
     return out
+
+
+# ------------------------------------------------------------------ M2c: karakter önerileri
+
+_PROPOSAL = re.compile(r'(?im)^[\s*_>-]*karakter önerisi\s*[:：]\s*(.+?)\s*$')
+_FOLD = str.maketrans('çğıöşüÇĞİÖŞÜâîû', 'cgiosucgiosuaiu')
+
+
+def character_ideas(text):
+    out = []
+    for m in _PROPOSAL.finditer(str(text or '')):
+        idea = re.sub(r'\s+', ' ', m.group(1)).strip(' *_"“”')
+        if 8 <= len(idea) <= 300 and idea not in out:
+            out.append(idea)
+    return out[:3]
+
+
+def capture_character(db, text, *, source):
+    """Yanıtta 'Karakter önerisi: …' satırı varsa sahibe tek satırlık öneri olur (0 token); asla işi durdurmaz."""
+    try:
+        initialize(db)
+        added = []
+        for idea in character_ideas(text):
+            fp = re.sub(r'[^a-z0-9]+', ' ', idea.translate(_FOLD).casefold()).strip()
+            if db.execute('SELECT 1 FROM meczup_character_proposals WHERE fingerprint=?', (fp,)).fetchone():
+                continue
+            identity = studio.identifier()
+            db.execute("INSERT INTO meczup_character_proposals VALUES(?,?,?,?,'open',?,'')",
+                       (identity, fp, idea, str(source)[:120], studio.stamp()))
+            added.append(identity)
+        return added
+    except Exception:
+        return []
+
+
+def character_notices(db, limit=2):
+    if not _has(db, 'meczup_character_proposals'):
+        return []
+    return [{'kind': 'character', 'id': r['id'],
+             'text': f"Karakterime ekleyeyim mi: “{r['text']}” ({r['source']})"}
+            for r in db.execute("SELECT * FROM meczup_character_proposals WHERE state='open' "
+                                "ORDER BY created DESC LIMIT ?", (limit,))]
+
+
+def owns_character(db, identity):
+    return _has(db, 'meczup_character_proposals') and bool(
+        db.execute('SELECT 1 FROM meczup_character_proposals WHERE id=?', (identity,)).fetchone())
+
+
+def decide_character(db, identity, accept):
+    """Ekle → karakter bölümüne kaynağıyla girer (dayanak özeti yeniden kurulsa da kalır); Hayır → kapanır."""
+    if not db.execute("UPDATE meczup_character_proposals SET state=?,decided=? WHERE id=? AND state='open'",
+                      ('accepted' if accept else 'rejected', studio.stamp(), identity)).rowcount:
+        raise ValueError('Bu karakter önerisi artık açık değil.')
+    return {'ok': True, 'accepted': bool(accept)}
 
 
 def save_character(db, summary, sources):

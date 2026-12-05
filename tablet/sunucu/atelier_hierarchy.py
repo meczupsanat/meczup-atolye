@@ -30,6 +30,7 @@ import delivery_review
 import job_chain
 import learning_loop
 import model_gateway
+import model_learning
 import model_usage
 import orchestra_lifecycle
 import meczup_final_read
@@ -558,6 +559,7 @@ def plan_rooms(db, work_row, goal_text, route='meczup', target_room='', target_a
         plan.update(mode='model', why=model_plan.get('note') or '',
                     planner={'model': model_plan.get('model', ''), 'label': model_plan.get('model_label', ''),
                              'reused': bool(model_plan.get('reused')), 'note': model_plan.get('note', ''),
+                             'learned': int(model_plan.get('learned') or 0),
                              'skipped': [list(x) for x in model_plan.get('skipped', [])],
                              'summary': model_plan.get('summary', '')})
     elif explicit_tpl in PIPELINE_TEMPLATES or full:
@@ -1240,25 +1242,43 @@ def stage_operations(db, root, work_id, st, goal_text, idx, total, ctx, *, revis
 
     agents = list(st.get('agents') or [st['agent']])
     ops = []
+    # M2c: öğrenme basamağı (0 token) — onaylı tekrar biriktiyse Pro işi ücretsiz modele, oda denetimi
+    # kural denetimine iner; basamak yoksa olağan seçim aynen kalır.
+    learned = model_learning.stage_plan(db, st, goal_text, agents, picked['tier'])
     if provider_cfg is not None:
         if provider_cfg['kind'] == 'gateway':
             st['model'] = provider_cfg['gateway']['model']
             st['model_provider'] = provider_cfg['gateway']['provider']
+        smaller = None
+        if provider_cfg['kind'] == 'gemini' and any(i['smaller'] for i in learned['agents'].values()):
+            low = _resolve_stage_model(ctx.get('model_resolver'), st['room'], '', 'öğrenilmiş iniş',
+                                       explicit_model='room_default', default_gemini_model=stage_gemini_model)
+            if low.get('provider') == 'gemini' and model_usage.is_priced(low.get('model') or '') \
+                    and low['model'] != provider_cfg['model']:
+                smaller = low['model']
         count = len(agents)
         for k, ag in enumerate(agents):
             role = 'solo' if count == 1 else ('draft' if k == 0 else 'critique')
             step = {'agent': ag, 'index': k, 'count': count, 'role': role}
             prompt = _specialist_prompt(db, work_id, st, goal_text, idx, total, revision_note=revision_note,
                                         root=root, agent_step=step)
-            args = _model_op_args(db, work_id, st, prompt, provider_cfg=provider_cfg, inherits=inherits,
+            info = learned['agents'][ag]
+            agent_cfg = dict(provider_cfg, model=smaller) if (smaller and info['smaller']) else provider_cfg
+            args = _model_op_args(db, work_id, st, prompt, provider_cfg=agent_cfg, inherits=inherits,
                                   extra_input=32768 if k else 0)
             if args is None:
                 ops = []
                 break
             args.update({'_creative_preferences': pref, '_stage_meta': st, '_agent_step': step,
-                         'chain_previous': k > 0})
+                         'chain_previous': k > 0,
+                         '_learning': {'kind': info['kind'], 'level': info['level'], 'room': st['room'],
+                                       'tier': 'standard' if agent_cfg is not provider_cfg else picked['tier']}})
             ops.append({'tool': 'model_draft', 'args': args})
-        if ops:
+        if ops and learned['review_local']:
+            # Oda denetimi öğrenilmiş: bu aşamada modelsiz, kural denetimiyle (Bugün'de tek satır, Geri al).
+            ops[-1]['args']['_learning']['review_local'] = True
+            st['review_mode'] = 'local'
+        elif ops:
             # Oda denetimi Flash ile — ücretsiz katmanda Hydrogen (Pro yalnız S3 kuralıyla ajanlarda);
             # bütçe/kota hatası işi durdurmaz.
             review_cfg = dict(provider_cfg)
@@ -1271,7 +1291,9 @@ def stage_operations(db, root, work_id, st, goal_text, idx, total, ctx, *, revis
                                     provider_cfg=review_cfg, inherits=False, extra_input=32768)
             if review is not None:
                 review.update({'_creative_preferences': pref, '_stage_meta': st, 'chain_previous': True,
-                               '_room_review': {'room': st['room'], 'max_revisions': ROOM_REVIEW_MAX_REVISIONS}})
+                               '_room_review': {'room': st['room'], 'max_revisions': ROOM_REVIEW_MAX_REVISIONS},
+                               '_learning': {'kind': model_learning.REVIEW, 'room': st['room'], 'tier': 'standard',
+                                             'level': model_learning.level(db, st['room'], '', model_learning.REVIEW)}})
                 ops.append({'tool': 'model_draft', 'args': review})
     if not ops:
         args = {'_creative_preferences': pref, '_stage_meta': st, 'goal_text': goal_text, 'inherit_previous': inherits}
@@ -1359,6 +1381,11 @@ def _meczup_model_plan(database, planner, data, goal_text, *, work_id, work_choi
         new_kind = '' if work_row else meczup_routing.new_work_kind(goal_text, work_choice)
         material = meczup_planner.material(db, work_row, goal_text,
                                            env={**(planner.get('env') or {}), 'new_kind': new_kind})
+        # M2c: aynı türden işler aynı planla düzeltmesiz onaylandıysa modele sorulmaz (0 token). Sohbette
+        # model elle seçildiyse sahip modeli istemiştir: öğrenilmiş plan kullanılmaz.
+        learned = None if planner.get('chosen') else meczup_planner.learned_plan(db, work_row, goal_text)
+    if learned:
+        return learned, picked
     try:
         return meczup_planner.plan(material, planner.get('models') or [], planner['ask']), picked
     except meczup_planner.PlanUnavailable as exc:
@@ -2117,6 +2144,14 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
             _log_event(db, run_id, work_id, 'Sen', chain['supervisor'] or 'Meczup', 'owner_to_meczup', 'approved',
                        note or ('Son onay + tek seferde yayın planlaması tamamlandı.' if scheduled_pubs else 'Son onay verildi; tüm oda teslimleri kesinleştirildi.'))
             orchestra_lifecycle.snapshot_handoff(db, work_id, 'Zincir onaylandı')
+            model_learning.owner_decided(db, run_id, approved=True)  # M2c: onaylı tekrar → iniş
+            read = db.execute("SELECT text FROM meczup_package_reads WHERE run=? AND state='done' "
+                              "ORDER BY revision DESC LIMIT 1", (run_id,)).fetchone() if db.execute(
+                "SELECT 1 FROM sqlite_master WHERE name='meczup_package_reads'").fetchone() else None
+            if read:  # M2c: onaylı işten çıkan karakter önerisi sahibe tek satır
+                import meczup_self
+                goal_short = ' '.join(str(contract.get('goal') or '').split())[:60]
+                meczup_self.capture_character(db, read['text'], source='onaylı iş: ' + goal_short)
             return {'id': run_id, 'run': run_id, 'run_id': run_id, 'state': 'approved',
                     'work': work_id, 'scheduled_publications': scheduled_pubs}
 
@@ -2189,6 +2224,8 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
             linked = dependents(stages, restart_pos) if contract.get('parallel') else None
             rerun = [restart_pos] + (linked if linked is not None else list(range(restart_pos + 1, len(all_steps))))
             kept = [s for s in all_steps if s['position'] not in rerun]
+            # M2c: düzeltilen aşama "düzeltildi"; yeniden koşacak bağlı aşamaların eski adımları sayılmaz.
+            model_learning.owner_decided(db, run_id, approved=False, corrected=[restart_pos], superseded=rerun[1:])
             for st_row in kept:
                 if st_row['status'] == 'completed' or not st_row.get('job'):
                     continue

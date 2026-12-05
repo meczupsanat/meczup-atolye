@@ -389,6 +389,76 @@ def similar_approved(db, work_row, goal):
     return None
 
 
+LEARN_AFTER = 3  # M2c: aynı türden bu kadar iş aynı planla düzeltmesiz onaylandıysa modele sorulmaz
+
+
+def _same_works(db, work_row):
+    work = work_row['id']
+    series = work_context.folded(_series(db, work)).strip()
+    same = {work}
+    if series and _has(db, 'project_profiles'):
+        same |= {r['work'] for r in db.execute('SELECT work,series FROM project_profiles')
+                 if work_context.folded(r['series'] or '').strip() == series}
+    return same
+
+
+def _shape(stages):
+    return [(s.get('room'), s.get('agent', ''), tuple(sorted(s.get('waits_for') or []))) for s in stages]
+
+
+def learned_plan(db, work_row, goal):
+    """M2c (0 token): onaylı plan birikince benzer işte modele sormadan önceki plan.
+
+    "Benzer iş": bu eserde ya da aynı serinin eserlerinde, sayılar dışındaki kelimelerin en az üçte ikisi
+    ortak ve sayı adedi aynı (Bölüm 3'ü üret ~ Bölüm 2'yi üret). Bu türün en son ``LEARN_AFTER`` işi aynı
+    planla **düzeltmesiz** onaylanmış olmalı; arada sahibin geri aldığı ya da düzelttiği iş varsa seri
+    bozulur, plan yine modelle kurulur (onay düşerse bir basamak geri). Nedenlerdeki eski sayılar yenisiyle
+    değişir; Meczup'un işe özel notları taşınmaz."""
+    if not work_row or not (_has(db, 'hierarchy_chains') and _has(db, 'personal_runs')):
+        return None
+    numbers = _NUMBER.findall(goal or '')
+    words = _tokens(_NUMBER.sub(' ', goal or ''))
+    if not words:
+        return None
+    same = _same_works(db, work_row)
+    marks = ','.join('?' * len(same))
+    streak = []
+    for r in db.execute(f"""SELECT c.state,c.revision_round,p.contract FROM hierarchy_chains c
+            JOIN personal_runs p ON p.id=c.run WHERE c.entry_route='meczup' AND c.work IN ({marks})
+            AND c.state IN ('approved','cancelled') ORDER BY c.updated DESC LIMIT 40""", tuple(same)):
+        try:
+            contract = json.loads(r['contract'])
+        except (TypeError, ValueError):
+            continue
+        old = contract.get('goal') or ''
+        theirs = _tokens(_NUMBER.sub(' ', old))
+        if len(_NUMBER.findall(old)) != len(numbers) or not theirs:
+            continue
+        if len(words & theirs) * 3 < 2 * len(words | theirs):
+            continue
+        stages = [s for s in contract.get('stages') or [] if s.get('room') in studio.ROOMS]
+        if r['state'] != 'approved' or int(r['revision_round'] or 0) > 0 or not stages:
+            break  # geri alınan ya da düzeltilen iş öğrenme serisini bozar
+        streak.append((old, stages))
+        if len(streak) >= LEARN_AFTER:
+            break
+    if len(streak) < LEARN_AFTER or any(_shape(s) != _shape(streak[0][1]) for _, s in streak):
+        return None
+    old, stages = streak[0]
+    swap = dict(zip(_NUMBER.findall(old), numbers)) if len(_NUMBER.findall(old)) == len(numbers) else {}
+
+    def renumber(text):
+        return _NUMBER.sub(lambda m: swap.get(m.group(0), m.group(0)), text or '')
+
+    rooms = [s['room'] for s in stages]
+    return {'rooms': rooms, 'reasons': {s['room']: renumber(s.get('why', '')) for s in stages},
+            'agents': {s['room']: s.get('agent', '') if s.get('agent') in studio.ROOMS[s['room']] else ''
+                       for s in stages},
+            'notes': {}, 'waits': {s['room']: [w for w in s.get('waits_for') or [] if w in rooms] for s in stages},
+            'skipped': [], 'summary': '', 'model': '', 'model_label': 'öğrenilmiş plan', 'reused': True,
+            'learned': len(streak)}
+
+
 class PlanWaiting(RuntimeError):
     """Modele ulaşılamadı ve aynı işin onaylı planı yok: iş tahminle başlatılmaz, bekler."""
 
@@ -469,8 +539,12 @@ def waiting_line(note):
 def line(stages, model_plan, names=None):
     """Sohbetteki ve zincir kartındaki tek satır."""
     names = names or ROOM_NAMES
-    title = ('Bu işin onaylı planıyla' if model_plan.get('reused')
-             else f"Meczup planı ({model_plan.get('model_label') or 'model'})")
+    if model_plan.get('learned'):
+        title = (f"Öğrenilmiş plan (son {model_plan['learned']} benzer iş bu planla düzeltmesiz onaylandı; "
+                 "modele sorulmadı)")
+    else:
+        title = ('Bu işin onaylı planıyla' if model_plan.get('reused')
+                 else f"Meczup planı ({model_plan.get('model_label') or 'model'})")
     head = title + ': ' + ', '.join(
         names.get(s['room'], s['room']) + (f" ({s['why']})" if s.get('why') else '') for s in stages)
     parts = [head]
