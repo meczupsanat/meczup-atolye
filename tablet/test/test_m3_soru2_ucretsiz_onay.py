@@ -146,7 +146,8 @@ class UcretsizOnayTest(unittest.TestCase):
         studio_js = (WEB / 'calisma.js').read_text(encoding='utf-8')
         # Tek çağrılık önizleme ücretsizde gösterilmez.
         self.assertEqual(studio_js.count('if (result.free) return execute();'), 1)
-        self.assertEqual(studio_js.count('if (preview.free) return execute();'), 1)
+        # M3b-2: elle 'Taslağı üret' (hedef tezgâhı) kalktı; o yoldaki tek preview.free de gitti.
+        self.assertEqual(studio_js.count('if (preview.free) return execute();'), 0)
         self.assertNotIn('Gönderilecek içeriği önizle', studio_js)
         self.assertNotIn('Bu metinle tek Gemini çağrısını onayla', studio_js)
         self.assertIn('consentField.hidden = true;', studio_js)

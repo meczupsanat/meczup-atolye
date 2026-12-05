@@ -2,32 +2,32 @@
 
 Bu dosya `python3 scripts/ekran_envanteri.py --md` ile üretilir; elle düzenleme. Kararlar `docs/m3_ekran_kararlari.json` içinde; `tablet/test/test_m3_ekran_envanteri.py` her öğenin sınıflandığını ve kaldırılanların geri gelmediğini denetler.
 
-Toplam **756** öğe (düğme, form, pencere, tarayıcı onay penceresi); M3'ten bu yana **18** öğe kalktı.
+Toplam **727** öğe (düğme, form, pencere, tarayıcı onay penceresi); M3'ten bu yana **45** öğe kalktı.
 
-Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35): M3 sonu (6db7f1d) **756**.
+Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35): M3 sonu (6db7f1d) **756** → M3b-2 **727**.
 
 | Karar | Sayı | Anlamı |
 |---|---|---|
-| karar | 160 | Sahibin yargısı (onay, ret, düzeltme, yayın, harcama, silme, geri alınamaz iş). İ1'e göre ekranda kalır. |
-| istek | 186 | Sahibin kendi başlattığı iş (görev, mesaj, dosya, not, yeni eser, kendi girdiği kayıt). Kalır. |
+| karar | 151 | Sahibin yargısı (onay, ret, düzeltme, yayın, harcama, silme, geri alınamaz iş). İ1'e göre ekranda kalır. |
+| istek | 171 | Sahibin kendi başlattığı iş (görev, mesaj, dosya, not, yeni eser, kendi girdiği kayıt). Kalır. |
 | vazgeç | 62 | Geri al / Tamam / Şimdilik değil / İptal: İ1'in tek dokunuşla geri alma deseni. Kalır. |
-| gezinme | 124 | Bölüm açma, geri dönme, sekme. İş yapmaz; kalır. |
+| gezinme | 122 | Bölüm açma, geri dönme, sekme. İş yapmaz; kalır. |
 | bağlantı | 54 | Hesap, anahtar, parola, eşleştirme: kimlik bilgisi sahipte, Atölye kendisi giremez. Kalır. |
 | ayar | 27 | Sahibin kalıcı tercihi (eşik, kural, dublaj, takvim günü, tarama konusu). Kalır. |
 | çıktı | 48 | İzle, oynat, indir, kopyala: sahibin çıktıyı kendi kullanması. Kalır. |
-| sonraki | 57 | Sıradaki bir maddenin kapsamında; ne olacağı gerekçede yazılı. |
-| otomatik-adayı | 38 | Otomatiğe alınmalı ama bağlı olduğu ekran sıradaki bir maddede yeniden kuruluyor; madde numarası ve ne olacağı gerekçede. |
+| sonraki | 56 | Sıradaki bir maddenin kapsamında; ne olacağı gerekçede yazılı. |
+| otomatik-adayı | 36 | Otomatiğe alınmalı ama bağlı olduğu ekran sıradaki bir maddede yeniden kuruluyor; madde numarası ve ne olacağı gerekçede. |
 
 | Sonraki madde | Sayı |
 |---|---|
 | M10 | 10 |
-| M11 | 36 |
+| M11 | 35 |
 | M12 | 4 |
-| M13 | 10 |
+| M13 | 9 |
 | M17 | 6 |
 | M6 | 3 |
 | M7 | 21 |
-| M8 | 5 |
+| M8 | 4 |
 
 ## Kalkanlar
 
@@ -51,6 +51,33 @@ Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35
 | index.html | Meczup Planı #open-meczup-plan | M3-soru (1), sahip 21:35: eski elle plan ekranı kalktı; süreci Meczup kuruyor (M2b), özel yol Meczup'a söylenir (M3-soru (3)). |
 | meczup-dialogue.js | Plan olarak aç | M3-soru (1): taslağı eski elle plan ekranına aktarıyordu; taslak artık "Talimata çevir" ile Meczup'a gider. |
 | meczup-dialogue.js | Seçili planın durumunu önce yerelde göster | M3-soru (1): yalnız eski elle plan ekranının açtığı planları gösteriyordu; yeni plan açılmıyor. İşin durumu sohbetteki canlı iş satırında (M2). |
+| calisma.js | Zinciri başlat | M3b-2: elle görev zinciri formu (adım ekle/kaldır, şablon, zinciri başlat). Süreci Meczup kurar (M2b), özel yol Meczup'a söylenir (M3-soru (3)). |
+| calisma.js | Adım ekle | M3b-2: elle görev zinciri formu (adım ekle/kaldır, şablon, zinciri başlat). Süreci Meczup kurar (M2b), özel yol Meczup'a söylenir (M3-soru (3)). |
+| calisma.js | Adımı kaldır | M3b-2: elle görev zinciri formu (adım ekle/kaldır, şablon, zinciri başlat). Süreci Meczup kurar (M2b), özel yol Meczup'a söylenir (M3-soru (3)). |
+| calisma.js | Şablonu yükle | M3b-2: elle görev zinciri formu (adım ekle/kaldır, şablon, zinciri başlat). Süreci Meczup kurar (M2b), özel yol Meczup'a söylenir (M3-soru (3)). Bu düğmenin window.confirm'u da kalktı. |
+| calisma.js | İşlemi kaydet | M3b-2: elle işlem ekleme ve dış araç sonucunu elle kaydetme. İşlemleri Meczup'un zinciri ve bağlı araçlar (MCP) açar ve sonucu kendisi kaydeder; eski elle işlemler yalnız deneme verisinde. |
+| calisma.js | İşlem çıktısını kaydet | M3b-2: elle işlem ekleme ve dış araç sonucunu elle kaydetme. İşlemleri Meczup'un zinciri ve bağlı araçlar (MCP) açar ve sonucu kendisi kaydeder; eski elle işlemler yalnız deneme verisinde. |
+| calisma.js | İşlemi hatalı olarak kaydet | M3b-2: elle işlem ekleme ve dış araç sonucunu elle kaydetme. İşlemleri Meczup'un zinciri ve bağlı araçlar (MCP) açar ve sonucu kendisi kaydeder; eski elle işlemler yalnız deneme verisinde. |
+| calisma.js | Hedef sözleşmesi oluştur | M3b-2 (sahip, 21:35): Ekip akışındaki elle hedef tezgâhı. Hedefleri Meczup'un zinciri açar; adımları süreli yürütücü kendisi eşitler, yürütür ve kapatır (personal_runtime → integrated_production.sync). Ekranda durum, adımlar (bölüm açılınca), Başlat/Duraklat/Sürdür/İptal ve onay kararı kalır. |
+| calisma.js | Plan teslimlerini eşitle | M3b-2 (sahip, 21:35): Ekip akışındaki elle hedef tezgâhı. Hedefleri Meczup'un zinciri açar; adımları süreli yürütücü kendisi eşitler, yürütür ve kapatır (personal_runtime → integrated_production.sync). Ekranda durum, adımlar (bölüm açılınca), Başlat/Duraklat/Sürdür/İptal ve onay kararı kalır. |
+| calisma.js | Adımları kaydet | M3b-2 (sahip, 21:35): Ekip akışındaki elle hedef tezgâhı. Hedefleri Meczup'un zinciri açar; adımları süreli yürütücü kendisi eşitler, yürütür ve kapatır (personal_runtime → integrated_production.sync). Ekranda durum, adımlar (bölüm açılınca), Başlat/Duraklat/Sürdür/İptal ve onay kararı kalır. |
+| calisma.js | Görevi bağla | M3b-2 (sahip, 21:35): Ekip akışındaki elle hedef tezgâhı. Hedefleri Meczup'un zinciri açar; adımları süreli yürütücü kendisi eşitler, yürütür ve kapatır (personal_runtime → integrated_production.sync). Ekranda durum, adımlar (bölüm açılınca), Başlat/Duraklat/Sürdür/İptal ve onay kararı kalır. |
+| calisma.js | Bu adım için yeni görev aç | M3b-2 (sahip, 21:35): Ekip akışındaki elle hedef tezgâhı. Hedefleri Meczup'un zinciri açar; adımları süreli yürütücü kendisi eşitler, yürütür ve kapatır (personal_runtime → integrated_production.sync). Ekranda durum, adımlar (bölüm açılınca), Başlat/Duraklat/Sürdür/İptal ve onay kararı kalır. |
+| calisma.js | Yerel çalışma metnini taslak olarak kaydet | M3b-2 (sahip, 21:35): Ekip akışındaki elle hedef tezgâhı. Hedefleri Meczup'un zinciri açar; adımları süreli yürütücü kendisi eşitler, yürütür ve kapatır (personal_runtime → integrated_production.sync). Ekranda durum, adımlar (bölüm açılınca), Başlat/Duraklat/Sürdür/İptal ve onay kararı kalır. |
+| calisma.js | Taslağı ücretsiz metin kontrolünden geçir | M3b-2 (sahip, 21:35): Ekip akışındaki elle hedef tezgâhı. Hedefleri Meczup'un zinciri açar; adımları süreli yürütücü kendisi eşitler, yürütür ve kapatır (personal_runtime → integrated_production.sync). Ekranda durum, adımlar (bölüm açılınca), Başlat/Duraklat/Sürdür/İptal ve onay kararı kalır. |
+| calisma.js | Teslim metnini önizle | M3b-2 (sahip, 21:35): Ekip akışındaki elle hedef tezgâhı. Hedefleri Meczup'un zinciri açar; adımları süreli yürütücü kendisi eşitler, yürütür ve kapatır (personal_runtime → integrated_production.sync). Ekranda durum, adımlar (bölüm açılınca), Başlat/Duraklat/Sürdür/İptal ve onay kararı kalır. |
+| calisma.js | Ekip denetimine gönder (açık onay) | M3b-2 (sahip, 21:35): Ekip akışındaki elle hedef tezgâhı. Hedefleri Meczup'un zinciri açar; adımları süreli yürütücü kendisi eşitler, yürütür ve kapatır (personal_runtime → integrated_production.sync). Ekranda durum, adımlar (bölüm açılınca), Başlat/Duraklat/Sürdür/İptal ve onay kararı kalır. |
+| calisma.js | Taslağı üret | M3b-2 (sahip, 21:35): Ekip akışındaki elle hedef tezgâhı. Hedefleri Meczup'un zinciri açar; adımları süreli yürütücü kendisi eşitler, yürütür ve kapatır (personal_runtime → integrated_production.sync). Ekranda durum, adımlar (bölüm açılınca), Başlat/Duraklat/Sürdür/İptal ve onay kararı kalır. |
+| calisma.js | Ücretli çağrıyı onayla | M3b-2 (sahip, 21:35): Ekip akışındaki elle hedef tezgâhı. Hedefleri Meczup'un zinciri açar; adımları süreli yürütücü kendisi eşitler, yürütür ve kapatır (personal_runtime → integrated_production.sync). Ekranda durum, adımlar (bölüm açılınca), Başlat/Duraklat/Sürdür/İptal ve onay kararı kalır. |
+| calisma.js | Onaylı teslimi doğrula | M3b-2 (sahip, 21:35): Ekip akışındaki elle hedef tezgâhı. Hedefleri Meczup'un zinciri açar; adımları süreli yürütücü kendisi eşitler, yürütür ve kapatır (personal_runtime → integrated_production.sync). Ekranda durum, adımlar (bölüm açılınca), Başlat/Duraklat/Sürdür/İptal ve onay kararı kalır. |
+| calisma.js | İlerleme kaydet | M3b-2 (sahip, 21:35): Ekip akışındaki elle hedef tezgâhı. Hedefleri Meczup'un zinciri açar; adımları süreli yürütücü kendisi eşitler, yürütür ve kapatır (personal_runtime → integrated_production.sync). Ekranda durum, adımlar (bölüm açılınca), Başlat/Duraklat/Sürdür/İptal ve onay kararı kalır. |
+| calisma.js | Hedefi tamamla | M3b-2 (sahip, 21:35): Ekip akışındaki elle hedef tezgâhı. Hedefleri Meczup'un zinciri açar; adımları süreli yürütücü kendisi eşitler, yürütür ve kapatır (personal_runtime → integrated_production.sync). Ekranda durum, adımlar (bölüm açılınca), Başlat/Duraklat/Sürdür/İptal ve onay kararı kalır. |
+| calisma.js | Plan ve görev bağlantıları | M3b-2 (sahip, 21:35): Ekip akışındaki elle hedef tezgâhı. Hedefleri Meczup'un zinciri açar; adımları süreli yürütücü kendisi eşitler, yürütür ve kapatır (personal_runtime → integrated_production.sync). Ekranda durum, adımlar (bölüm açılınca), Başlat/Duraklat/Sürdür/İptal ve onay kararı kalır. |
+| calisma.js | Yöntemi kaydet | M3b-2: elle ajan yöntemi formu. Ajan yöntemi düzeltme ve onaylardan öğrenilir (M2c, ajan uzmanlaşması); kayıtlı yöntemler okunur kalır. |
+| calisma.js | İncelemeyi kaydet | M3b-2: elle hafıza incelemesi (not + sonraki tarih). Hafıza düzeltmesi Meczup'un Hafızası'nda karar; işaretli kayıtlar okunur kalır. |
+| calisma.js | Ölçümü kaydet | M3b-2: elle ölçüm formu. Platform ölçümlerini rapor işçisi takipteki videolar için kendiliğinden çeker (Performans); eski elle ölçümler okunur kalır. |
+| calisma.js | Örneği kaydet | M3b-2: elle değerlendirme örneği. Örnekler Kurgu araçlarının kendi koşularından gelir. |
+| calisma.js | Karşılaştırma sonucunu kaydet | M3b-2: başka araçta üretilen yanıtı elle yazma. Koşular Atölye'nin kendi çalıştırmasıyla kaydedilir; sahip yalnız sonucu değerlendirir. |
 
 ## Gerekçeler
 
@@ -271,109 +298,80 @@ Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35
 | web/calisma.js:2280 | düğme | Yerel müzik kaydını kurtar | istek | G25 |
 | web/calisma.js:2342 | form | Onaylı sürümü devret / Görevi aç | karar | G29 |
 | web/calisma.js:2391 | düğme | Adımı aç | gezinme | G7 |
-| web/calisma.js:2404 | form | Zinciri başlat | karar | G29 |
-| web/calisma.js:2408 | düğme | Adım ekle | istek | G25 |
-| web/calisma.js:2426 | düğme | Adımı kaldır | karar | G29 |
-| web/calisma.js:2443 | düğme | Şablonu yükle | istek | G25 |
-| web/calisma.js:2524 | form | İşlemi kaydet | istek | G25 |
-| web/calisma.js:2549 | düğme | Son başarılı dosyayı indir | çıktı | G26 |
-| web/calisma.js:2553 | düğme | İşlem çıktısını indir | çıktı | G26 |
-| web/calisma.js:2557 | düğme | Hata / Yeniden dene / İşlemi başlat | karar | G29 |
-| web/calisma.js:2572 | düğme | Bu denemeyi onayla ve başlat | karar | G29 |
-| web/calisma.js:2576 | düğme | Vazgeç | vazgeç | G30 |
-| web/calisma.js:2586 | form | İşlem çıktısını kaydet | istek | G25 |
-| web/calisma.js:2593 | form | İşlemi hatalı olarak kaydet | karar | G29 |
-| web/calisma.js:2631 | form | Kaynak ses aralığını sabitle | istek | G25 |
-| web/calisma.js:2635 | düğme | Ajan iş tanımı ve kurallar | gezinme | G7 |
-| web/calisma.js:2656 | düğme | Onaylı sesi indir | çıktı | G26 |
-| web/calisma.js:2657 | düğme | Kampanya planı ve sonuçlar | gezinme | G7 |
-| web/calisma.js:2660 | düğme | görevini aç «…» | istek | G25 |
-| web/calisma.js:2672 | düğme | Devralınan dosya | çıktı | G10 |
-| web/calisma.js:2687 | düğme | Paket dosyasını indir · «…» | çıktı | G26 |
-| web/calisma.js:2692 | düğme | Sürüm dosyasını indir | çıktı | G26 |
-| web/calisma.js:2731 | form | Sürümü onaya sun | karar | G29 |
-| web/calisma.js:2738 | düğme | Bu görev için ajan çalışması başlat | karar | G29 |
-| web/calisma.js:2754 | düğme | Üretim teklifi hazırla | karar | G29 |
-| web/calisma.js:2758 | düğme | Sohbette çalış | gezinme | G7 |
-| web/calisma.js:2767 | form | Düzeltmeye gönder | karar | G29 |
-| web/calisma.js:2769 | düğme | Bu düzeltme için kural öner | karar | G29 |
-| web/calisma.js:2783 | form | Bu sürümü onayla | karar | G29 |
-| web/calisma.js:2785 | düğme | Bu sürümü onayla | karar | G29 |
-| web/calisma.js:2791 | düğme | Yayın taslağı hazırla | karar | G29 |
-| web/calisma.js:2813 | form | Hedef sözleşmesi oluştur | karar | G29 |
-| web/calisma.js:2860 | düğme | Plan teslimlerini eşitle | otomatik-adayı · M13 | G21 |
-| web/calisma.js:2866 | form | Adımları kaydet | istek | G25 |
-| web/calisma.js:2886 | form | Görevi bağla | istek | G25 |
-| web/calisma.js:2894 | form | Bu adım için yeni görev aç | gezinme | G7 |
-| web/calisma.js:2909 | düğme | Bu ekip görevini aç | gezinme | G7 |
-| web/calisma.js:2916 | form | Yerel çalışma metnini taslak olarak kaydet | istek | G25 |
-| web/calisma.js:2937 | form | Taslağı ücretsiz metin kontrolünden geçir | istek | G25 |
-| web/calisma.js:2958 | düğme | Teslim metnini önizle | otomatik-adayı · M11 | G22 |
-| web/calisma.js:2965 | düğme | Ekip denetimine gönder (açık onay) | karar | G29 |
-| web/calisma.js:2994 | form | Taslağı üret | karar | G29 |
-| web/calisma.js:3009 | düğme | Ücretli çağrıyı onayla | karar | G23 |
-| web/calisma.js:3023 | form | Onaylı teslimi doğrula | karar | G29 |
-| web/calisma.js:3034 | form | İlerleme kaydet | istek | G25 |
-| web/calisma.js:3047 | form | Hedefi tamamla | karar | G29 |
-| web/calisma.js:3063 | düğme | Plan ve görev bağlantıları | gezinme | G7 |
-| web/calisma.js:3073 | düğme | «labels[action]» | istek | G25 |
-| web/calisma.js:3095 | düğme | Esere dön | gezinme | G7 |
-| web/calisma.js:3100 | düğme | Tüm ekip akışı | gezinme | G7 |
-| web/calisma.js:3121 | form | Yöntemi kaydet | istek | G25 |
-| web/calisma.js:3135 | form | Kaydet | istek | G25 |
-| web/calisma.js:3164 | form | Model bütçesini kaydet | ayar | G28 |
-| web/calisma.js:3170 | düğme | Model sınırını kaldır | karar | G29 |
-| web/calisma.js:3186 | form | Teyidi kaydet | karar | G29 |
-| web/calisma.js:3202 | düğme | Eserlere git | gezinme | G7 |
-| web/calisma.js:3208 | düğme | Esere dön | gezinme | G7 |
-| web/calisma.js:3219 | düğme | Yayın takviminde YouTube kanalını bağla | bağlantı | G27 |
-| web/calisma.js:3223 | form | Son 28 günü sorgula ve kaydet | istek | G25 |
-| web/calisma.js:3241 | düğme | Takibi durdur / Takibi yeniden aç | karar | G29 |
-| web/calisma.js:3259 | düğme | Günlük takibi aç | gezinme | G7 |
-| web/calisma.js:3273 | düğme | Kampanya taslağına al | istek | G25 |
-| web/calisma.js:3276 | düğme | Pazarlama ajanıyla değerlendir | karar | G29 |
-| web/calisma.js:3280 | düğme | Esere Pazarlama erişimi ekle | istek | G25 |
-| web/calisma.js:3341 | form | Takibe ekle | istek | G25 |
-| web/calisma.js:3365 | düğme | «entry.document_name» | istek | G25 |
-| web/calisma.js:3369 | form | Belgeyi güncelle | istek | G25 |
-| web/calisma.js:3376 | düğme | Gerçekleşti olarak işaretle | karar | G29 |
-| web/calisma.js:3377 | düğme | Takibi iptal et | karar | G29 |
-| web/calisma.js:3398 | form | Dönemi göster | gezinme | G7 |
-| web/calisma.js:3400 | düğme | Kampanyalar | gezinme | G7 |
-| web/calisma.js:3401 | düğme | Proje bütçesi ve gider kaydı | gezinme | G7 |
-| web/calisma.js:3406 | düğme | CSV olarak kaydet | çıktı | G26 |
-| web/calisma.js:3447 | düğme | «work.title» | istek | G25 |
-| web/calisma.js:3482 | düğme | Yönetimi yenile | otomatik-adayı · M13 | G21 |
-| web/calisma.js:3490 | düğme | «item.title» | istek | G25 |
-| web/calisma.js:3496 | düğme | Yayın takvimine git | gezinme | G7 |
-| web/calisma.js:3502 | düğme | Son 28 günü sorgula | istek | G25 |
-| web/calisma.js:3539 | form | Kaynağı teslim sürümüne ekle | istek | G25 |
-| web/calisma.js:3556 | form | Denetim sonucunu kaydet | istek | G25 |
-| web/calisma.js:3578 | form | İncelemeyi kaydet | istek | G25 |
-| web/calisma.js:3611 | form | Ölçümü kaydet | istek | G25 |
-| web/calisma.js:3632 | form | Örneği kaydet | istek | G25 |
-| web/calisma.js:3667 | düğme | Kanıtı JSON olarak indir | sonraki · M11 | G12 |
-| web/calisma.js:3674 | form | Değerlendirmeyi kaydet | istek | G25 |
-| web/calisma.js:3697 | form | Karşılaştırma sonucunu kaydet | istek | G25 |
-| web/calisma.js:3725 | form | Sesi yerelde oku ve sahne planını kaydet | istek | G25 |
-| web/calisma.js:3765 | form | Çalıştır | karar | G29 |
-| web/calisma.js:3787 | düğme | Ücretli çağrıyı onayla ve Gemini’ye gönder | karar | G23 |
-| web/calisma.js:3803 | düğme | Esere dön | gezinme | G7 |
-| web/calisma.js:3822 | form | Klasöre yerleştir | istek | G25 |
-| web/calisma.js:3829 | düğme | İndir | çıktı | G26 |
-| web/calisma.js:3841 | düğme | Esere dön | gezinme | G7 |
-| web/calisma.js:3842 | düğme | Oda ve ajan dosyaları | gezinme | G7 |
-| web/calisma.js:3860 | düğme | Araç seçeneği ekle | istek | G25 |
-| web/calisma.js:3923 | düğme | Seçeneği kaldır | karar | G29 |
-| web/calisma.js:3942 | form | Teklifi onaya sun | karar | G29 |
-| web/calisma.js:3959 | düğme | Ajandan araç önerisi al | istek | G25 |
-| web/calisma.js:3982 | düğme | Tüm teklifleri göster | gezinme | G7 |
-| web/calisma.js:4053 | form | Bu seçeneği onayla | karar | G29 |
-| web/calisma.js:4068 | form | Üretim sonucunu kaydet | karar | G29 |
-| web/calisma.js:4086 | düğme | Teklifi iptal et | karar | G29 |
-| web/calisma.js:4090 | düğme | · İndir «…» | çıktı | G26 |
-| web/calisma.js:4096 | form | Yerel kaydı ve işlem bağlantısını tamamla | istek | G25 |
-| web/calisma.js:2446 | tarayıcı penceresi | confirm | sonraki · M8 | G1 |
+| web/calisma.js:2412 | düğme | Son başarılı dosyayı indir | çıktı | G26 |
+| web/calisma.js:2416 | düğme | İşlem çıktısını indir | çıktı | G26 |
+| web/calisma.js:2420 | düğme | Hata / Yeniden dene / İşlemi başlat | karar | G29 |
+| web/calisma.js:2435 | düğme | Bu denemeyi onayla ve başlat | karar | G29 |
+| web/calisma.js:2439 | düğme | Vazgeç | vazgeç | G30 |
+| web/calisma.js:2481 | form | Kaynak ses aralığını sabitle | istek | G25 |
+| web/calisma.js:2485 | düğme | Ajan iş tanımı ve kurallar | gezinme | G7 |
+| web/calisma.js:2506 | düğme | Onaylı sesi indir | çıktı | G26 |
+| web/calisma.js:2507 | düğme | Kampanya planı ve sonuçlar | gezinme | G7 |
+| web/calisma.js:2510 | düğme | görevini aç «…» | istek | G25 |
+| web/calisma.js:2522 | düğme | Devralınan dosya | çıktı | G10 |
+| web/calisma.js:2537 | düğme | Paket dosyasını indir · «…» | çıktı | G26 |
+| web/calisma.js:2542 | düğme | Sürüm dosyasını indir | çıktı | G26 |
+| web/calisma.js:2581 | form | Sürümü onaya sun | karar | G29 |
+| web/calisma.js:2588 | düğme | Bu görev için ajan çalışması başlat | karar | G29 |
+| web/calisma.js:2604 | düğme | Üretim teklifi hazırla | karar | G29 |
+| web/calisma.js:2608 | düğme | Sohbette çalış | gezinme | G7 |
+| web/calisma.js:2617 | form | Düzeltmeye gönder | karar | G29 |
+| web/calisma.js:2619 | düğme | Bu düzeltme için kural öner | karar | G29 |
+| web/calisma.js:2633 | form | Bu sürümü onayla | karar | G29 |
+| web/calisma.js:2635 | düğme | Bu sürümü onayla | karar | G29 |
+| web/calisma.js:2641 | düğme | Yayın taslağı hazırla | karar | G29 |
+| web/calisma.js:2706 | düğme | Bu ekip görevini aç | gezinme | G7 |
+| web/calisma.js:2724 | düğme | «labels[action]» | istek | G25 |
+| web/calisma.js:2746 | düğme | Esere dön | gezinme | G7 |
+| web/calisma.js:2751 | düğme | Tüm ekip akışı | gezinme | G7 |
+| web/calisma.js:2794 | form | Model bütçesini kaydet | ayar | G28 |
+| web/calisma.js:2800 | düğme | Model sınırını kaldır | karar | G29 |
+| web/calisma.js:2816 | form | Teyidi kaydet | karar | G29 |
+| web/calisma.js:2832 | düğme | Eserlere git | gezinme | G7 |
+| web/calisma.js:2838 | düğme | Esere dön | gezinme | G7 |
+| web/calisma.js:2849 | düğme | Yayın takviminde YouTube kanalını bağla | bağlantı | G27 |
+| web/calisma.js:2853 | form | Son 28 günü sorgula ve kaydet | istek | G25 |
+| web/calisma.js:2871 | düğme | Takibi durdur / Takibi yeniden aç | karar | G29 |
+| web/calisma.js:2889 | düğme | Günlük takibi aç | gezinme | G7 |
+| web/calisma.js:2903 | düğme | Kampanya taslağına al | istek | G25 |
+| web/calisma.js:2906 | düğme | Pazarlama ajanıyla değerlendir | karar | G29 |
+| web/calisma.js:2910 | düğme | Esere Pazarlama erişimi ekle | istek | G25 |
+| web/calisma.js:2971 | form | Takibe ekle | istek | G25 |
+| web/calisma.js:2995 | düğme | «entry.document_name» | istek | G25 |
+| web/calisma.js:2999 | form | Belgeyi güncelle | istek | G25 |
+| web/calisma.js:3006 | düğme | Gerçekleşti olarak işaretle | karar | G29 |
+| web/calisma.js:3007 | düğme | Takibi iptal et | karar | G29 |
+| web/calisma.js:3028 | form | Dönemi göster | gezinme | G7 |
+| web/calisma.js:3030 | düğme | Kampanyalar | gezinme | G7 |
+| web/calisma.js:3031 | düğme | Proje bütçesi ve gider kaydı | gezinme | G7 |
+| web/calisma.js:3036 | düğme | CSV olarak kaydet | çıktı | G26 |
+| web/calisma.js:3077 | düğme | «work.title» | istek | G25 |
+| web/calisma.js:3112 | düğme | Yönetimi yenile | otomatik-adayı · M13 | G21 |
+| web/calisma.js:3120 | düğme | «item.title» | istek | G25 |
+| web/calisma.js:3126 | düğme | Yayın takvimine git | gezinme | G7 |
+| web/calisma.js:3132 | düğme | Son 28 günü sorgula | istek | G25 |
+| web/calisma.js:3169 | form | Kaynağı teslim sürümüne ekle | istek | G25 |
+| web/calisma.js:3186 | form | Denetim sonucunu kaydet | istek | G25 |
+| web/calisma.js:3253 | düğme | Kanıtı JSON olarak indir | sonraki · M11 | G12 |
+| web/calisma.js:3260 | form | Değerlendirmeyi kaydet | istek | G25 |
+| web/calisma.js:3299 | form | Sesi yerelde oku ve sahne planını kaydet | istek | G25 |
+| web/calisma.js:3339 | form | Çalıştır | karar | G29 |
+| web/calisma.js:3361 | düğme | Ücretli çağrıyı onayla ve Gemini’ye gönder | karar | G23 |
+| web/calisma.js:3377 | düğme | Esere dön | gezinme | G7 |
+| web/calisma.js:3396 | form | Klasöre yerleştir | istek | G25 |
+| web/calisma.js:3403 | düğme | İndir | çıktı | G26 |
+| web/calisma.js:3415 | düğme | Esere dön | gezinme | G7 |
+| web/calisma.js:3416 | düğme | Oda ve ajan dosyaları | gezinme | G7 |
+| web/calisma.js:3434 | düğme | Araç seçeneği ekle | istek | G25 |
+| web/calisma.js:3497 | düğme | Seçeneği kaldır | karar | G29 |
+| web/calisma.js:3516 | form | Teklifi onaya sun | karar | G29 |
+| web/calisma.js:3533 | düğme | Ajandan araç önerisi al | istek | G25 |
+| web/calisma.js:3556 | düğme | Tüm teklifleri göster | gezinme | G7 |
+| web/calisma.js:3627 | form | Bu seçeneği onayla | karar | G29 |
+| web/calisma.js:3642 | form | Üretim sonucunu kaydet | karar | G29 |
+| web/calisma.js:3660 | düğme | Teklifi iptal et | karar | G29 |
+| web/calisma.js:3664 | düğme | · İndir «…» | çıktı | G26 |
+| web/calisma.js:3670 | form | Yerel kaydı ve işlem bağlantısını tamamla | istek | G25 |
 | web/chat-workspace.js:56 | düğme | − | istek | G25 |
 | web/chat-workspace.js:67 | düğme | × | istek | G25 |
 | web/chat-workspace.js:78 | düğme | «title» | istek | G25 |

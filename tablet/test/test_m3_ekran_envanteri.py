@@ -58,9 +58,9 @@ class EkranEnvanteriTest(unittest.TestCase):
             self.assertNotIn(action, auto, action)
 
     def test_window_confirm_sayisi_artmaz(self):
-        # M8 hepsini kaldırana kadar sayı yalnız azalabilir.
+        # M8 hepsini kaldırana kadar sayı yalnız azalabilir (M3b-2: zincir formuyla biri kalktı, 5 → 4).
         confirms = [r for r in self.rows if r['tür'] == 'tarayıcı penceresi']
-        self.assertLessEqual(len(confirms), 5)
+        self.assertLessEqual(len(confirms), 4)
         self.assertTrue(all(r['madde'] == 'M8' for r in confirms))
 
     def test_sahibin_karsisina_cikan_oge_sayisi_yalniz_azalir(self):

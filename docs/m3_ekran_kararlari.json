@@ -334,12 +334,151 @@
    "dosya": "meczup-dialogue.js",
    "etiket": "Seçili planın durumunu önce yerelde göster",
    "gerekce": "M3-soru (1): yalnız eski elle plan ekranının açtığı planları gösteriyordu; yeni plan açılmıyor. İşin durumu sohbetteki canlı iş satırında (M2)."
+  },
+  {
+   "dosya": "calisma.js",
+   "etiket": "Zinciri başlat",
+   "gerekce": "M3b-2: elle görev zinciri formu (adım ekle/kaldır, şablon, zinciri başlat). Süreci Meczup kurar (M2b), özel yol Meczup'a söylenir (M3-soru (3))."
+  },
+  {
+   "dosya": "calisma.js",
+   "etiket": "Adım ekle",
+   "gerekce": "M3b-2: elle görev zinciri formu (adım ekle/kaldır, şablon, zinciri başlat). Süreci Meczup kurar (M2b), özel yol Meczup'a söylenir (M3-soru (3))."
+  },
+  {
+   "dosya": "calisma.js",
+   "etiket": "Adımı kaldır",
+   "gerekce": "M3b-2: elle görev zinciri formu (adım ekle/kaldır, şablon, zinciri başlat). Süreci Meczup kurar (M2b), özel yol Meczup'a söylenir (M3-soru (3))."
+  },
+  {
+   "dosya": "calisma.js",
+   "etiket": "Şablonu yükle",
+   "gerekce": "M3b-2: elle görev zinciri formu (adım ekle/kaldır, şablon, zinciri başlat). Süreci Meczup kurar (M2b), özel yol Meczup'a söylenir (M3-soru (3)). Bu düğmenin window.confirm'u da kalktı."
+  },
+  {
+   "dosya": "calisma.js",
+   "etiket": "İşlemi kaydet",
+   "gerekce": "M3b-2: elle işlem ekleme ve dış araç sonucunu elle kaydetme. İşlemleri Meczup'un zinciri ve bağlı araçlar (MCP) açar ve sonucu kendisi kaydeder; eski elle işlemler yalnız deneme verisinde."
+  },
+  {
+   "dosya": "calisma.js",
+   "etiket": "İşlem çıktısını kaydet",
+   "gerekce": "M3b-2: elle işlem ekleme ve dış araç sonucunu elle kaydetme. İşlemleri Meczup'un zinciri ve bağlı araçlar (MCP) açar ve sonucu kendisi kaydeder; eski elle işlemler yalnız deneme verisinde."
+  },
+  {
+   "dosya": "calisma.js",
+   "etiket": "İşlemi hatalı olarak kaydet",
+   "gerekce": "M3b-2: elle işlem ekleme ve dış araç sonucunu elle kaydetme. İşlemleri Meczup'un zinciri ve bağlı araçlar (MCP) açar ve sonucu kendisi kaydeder; eski elle işlemler yalnız deneme verisinde."
+  },
+  {
+   "dosya": "calisma.js",
+   "etiket": "Hedef sözleşmesi oluştur",
+   "gerekce": "M3b-2 (sahip, 21:35): Ekip akışındaki elle hedef tezgâhı. Hedefleri Meczup'un zinciri açar; adımları süreli yürütücü kendisi eşitler, yürütür ve kapatır (personal_runtime → integrated_production.sync). Ekranda durum, adımlar (bölüm açılınca), Başlat/Duraklat/Sürdür/İptal ve onay kararı kalır."
+  },
+  {
+   "dosya": "calisma.js",
+   "etiket": "Plan teslimlerini eşitle",
+   "gerekce": "M3b-2 (sahip, 21:35): Ekip akışındaki elle hedef tezgâhı. Hedefleri Meczup'un zinciri açar; adımları süreli yürütücü kendisi eşitler, yürütür ve kapatır (personal_runtime → integrated_production.sync). Ekranda durum, adımlar (bölüm açılınca), Başlat/Duraklat/Sürdür/İptal ve onay kararı kalır."
+  },
+  {
+   "dosya": "calisma.js",
+   "etiket": "Adımları kaydet",
+   "gerekce": "M3b-2 (sahip, 21:35): Ekip akışındaki elle hedef tezgâhı. Hedefleri Meczup'un zinciri açar; adımları süreli yürütücü kendisi eşitler, yürütür ve kapatır (personal_runtime → integrated_production.sync). Ekranda durum, adımlar (bölüm açılınca), Başlat/Duraklat/Sürdür/İptal ve onay kararı kalır."
+  },
+  {
+   "dosya": "calisma.js",
+   "etiket": "Görevi bağla",
+   "gerekce": "M3b-2 (sahip, 21:35): Ekip akışındaki elle hedef tezgâhı. Hedefleri Meczup'un zinciri açar; adımları süreli yürütücü kendisi eşitler, yürütür ve kapatır (personal_runtime → integrated_production.sync). Ekranda durum, adımlar (bölüm açılınca), Başlat/Duraklat/Sürdür/İptal ve onay kararı kalır."
+  },
+  {
+   "dosya": "calisma.js",
+   "etiket": "Bu adım için yeni görev aç",
+   "gerekce": "M3b-2 (sahip, 21:35): Ekip akışındaki elle hedef tezgâhı. Hedefleri Meczup'un zinciri açar; adımları süreli yürütücü kendisi eşitler, yürütür ve kapatır (personal_runtime → integrated_production.sync). Ekranda durum, adımlar (bölüm açılınca), Başlat/Duraklat/Sürdür/İptal ve onay kararı kalır."
+  },
+  {
+   "dosya": "calisma.js",
+   "etiket": "Yerel çalışma metnini taslak olarak kaydet",
+   "gerekce": "M3b-2 (sahip, 21:35): Ekip akışındaki elle hedef tezgâhı. Hedefleri Meczup'un zinciri açar; adımları süreli yürütücü kendisi eşitler, yürütür ve kapatır (personal_runtime → integrated_production.sync). Ekranda durum, adımlar (bölüm açılınca), Başlat/Duraklat/Sürdür/İptal ve onay kararı kalır."
+  },
+  {
+   "dosya": "calisma.js",
+   "etiket": "Taslağı ücretsiz metin kontrolünden geçir",
+   "gerekce": "M3b-2 (sahip, 21:35): Ekip akışındaki elle hedef tezgâhı. Hedefleri Meczup'un zinciri açar; adımları süreli yürütücü kendisi eşitler, yürütür ve kapatır (personal_runtime → integrated_production.sync). Ekranda durum, adımlar (bölüm açılınca), Başlat/Duraklat/Sürdür/İptal ve onay kararı kalır."
+  },
+  {
+   "dosya": "calisma.js",
+   "etiket": "Teslim metnini önizle",
+   "gerekce": "M3b-2 (sahip, 21:35): Ekip akışındaki elle hedef tezgâhı. Hedefleri Meczup'un zinciri açar; adımları süreli yürütücü kendisi eşitler, yürütür ve kapatır (personal_runtime → integrated_production.sync). Ekranda durum, adımlar (bölüm açılınca), Başlat/Duraklat/Sürdür/İptal ve onay kararı kalır."
+  },
+  {
+   "dosya": "calisma.js",
+   "etiket": "Ekip denetimine gönder (açık onay)",
+   "gerekce": "M3b-2 (sahip, 21:35): Ekip akışındaki elle hedef tezgâhı. Hedefleri Meczup'un zinciri açar; adımları süreli yürütücü kendisi eşitler, yürütür ve kapatır (personal_runtime → integrated_production.sync). Ekranda durum, adımlar (bölüm açılınca), Başlat/Duraklat/Sürdür/İptal ve onay kararı kalır."
+  },
+  {
+   "dosya": "calisma.js",
+   "etiket": "Taslağı üret",
+   "gerekce": "M3b-2 (sahip, 21:35): Ekip akışındaki elle hedef tezgâhı. Hedefleri Meczup'un zinciri açar; adımları süreli yürütücü kendisi eşitler, yürütür ve kapatır (personal_runtime → integrated_production.sync). Ekranda durum, adımlar (bölüm açılınca), Başlat/Duraklat/Sürdür/İptal ve onay kararı kalır."
+  },
+  {
+   "dosya": "calisma.js",
+   "etiket": "Ücretli çağrıyı onayla",
+   "gerekce": "M3b-2 (sahip, 21:35): Ekip akışındaki elle hedef tezgâhı. Hedefleri Meczup'un zinciri açar; adımları süreli yürütücü kendisi eşitler, yürütür ve kapatır (personal_runtime → integrated_production.sync). Ekranda durum, adımlar (bölüm açılınca), Başlat/Duraklat/Sürdür/İptal ve onay kararı kalır."
+  },
+  {
+   "dosya": "calisma.js",
+   "etiket": "Onaylı teslimi doğrula",
+   "gerekce": "M3b-2 (sahip, 21:35): Ekip akışındaki elle hedef tezgâhı. Hedefleri Meczup'un zinciri açar; adımları süreli yürütücü kendisi eşitler, yürütür ve kapatır (personal_runtime → integrated_production.sync). Ekranda durum, adımlar (bölüm açılınca), Başlat/Duraklat/Sürdür/İptal ve onay kararı kalır."
+  },
+  {
+   "dosya": "calisma.js",
+   "etiket": "İlerleme kaydet",
+   "gerekce": "M3b-2 (sahip, 21:35): Ekip akışındaki elle hedef tezgâhı. Hedefleri Meczup'un zinciri açar; adımları süreli yürütücü kendisi eşitler, yürütür ve kapatır (personal_runtime → integrated_production.sync). Ekranda durum, adımlar (bölüm açılınca), Başlat/Duraklat/Sürdür/İptal ve onay kararı kalır."
+  },
+  {
+   "dosya": "calisma.js",
+   "etiket": "Hedefi tamamla",
+   "gerekce": "M3b-2 (sahip, 21:35): Ekip akışındaki elle hedef tezgâhı. Hedefleri Meczup'un zinciri açar; adımları süreli yürütücü kendisi eşitler, yürütür ve kapatır (personal_runtime → integrated_production.sync). Ekranda durum, adımlar (bölüm açılınca), Başlat/Duraklat/Sürdür/İptal ve onay kararı kalır."
+  },
+  {
+   "dosya": "calisma.js",
+   "etiket": "Plan ve görev bağlantıları",
+   "gerekce": "M3b-2 (sahip, 21:35): Ekip akışındaki elle hedef tezgâhı. Hedefleri Meczup'un zinciri açar; adımları süreli yürütücü kendisi eşitler, yürütür ve kapatır (personal_runtime → integrated_production.sync). Ekranda durum, adımlar (bölüm açılınca), Başlat/Duraklat/Sürdür/İptal ve onay kararı kalır."
+  },
+  {
+   "dosya": "calisma.js",
+   "etiket": "Yöntemi kaydet",
+   "gerekce": "M3b-2: elle ajan yöntemi formu. Ajan yöntemi düzeltme ve onaylardan öğrenilir (M2c, ajan uzmanlaşması); kayıtlı yöntemler okunur kalır."
+  },
+  {
+   "dosya": "calisma.js",
+   "etiket": "İncelemeyi kaydet",
+   "gerekce": "M3b-2: elle hafıza incelemesi (not + sonraki tarih). Hafıza düzeltmesi Meczup'un Hafızası'nda karar; işaretli kayıtlar okunur kalır."
+  },
+  {
+   "dosya": "calisma.js",
+   "etiket": "Ölçümü kaydet",
+   "gerekce": "M3b-2: elle ölçüm formu. Platform ölçümlerini rapor işçisi takipteki videolar için kendiliğinden çeker (Performans); eski elle ölçümler okunur kalır."
+  },
+  {
+   "dosya": "calisma.js",
+   "etiket": "Örneği kaydet",
+   "gerekce": "M3b-2: elle değerlendirme örneği. Örnekler Kurgu araçlarının kendi koşularından gelir."
+  },
+  {
+   "dosya": "calisma.js",
+   "etiket": "Karşılaştırma sonucunu kaydet",
+   "gerekce": "M3b-2: başka araçta üretilen yanıtı elle yazma. Koşular Atölye'nin kendi çalıştırmasıyla kaydedilir; sahip yalnız sonucu değerlendirir."
   }
  ],
  "tavan": [
   {
    "adım": "M3 sonu (6db7f1d)",
    "sayı": 756
+  },
+  {
+   "adım": "M3b-2",
+   "sayı": 727
   }
  ]
 }

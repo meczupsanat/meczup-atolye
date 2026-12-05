@@ -25,20 +25,13 @@ class AutonomousFrontendSyntaxTest(unittest.TestCase):
         self.assertIn("autonomous_steps.link_job(db, identity, position, job_id)", server)
 
     def test_autonomous_panel_awaits_in_async_function(self):
+        # M3b-2: panel salt durum + sahibin kararları; elle adım/görev/kanıt formları kalktı
+        # (test_autonomous_ui_contract geri gelmediklerini denetler).
         source = SOURCE.read_text(encoding="utf-8")
         self.assertIn("async function autonomousGoalPanel(", source)
         self.assertNotIn("async async function", source)
-        self.assertIn("action:'checkpoint'", source)
-        self.assertIn("action:'complete'", source)
-        self.assertIn("action:'complete_step'", source)
-        self.assertIn("action:'create_step_job'", source)
-        self.assertIn("Bu adım için yeni görev aç", source)
-        self.assertIn("next.kind === 'ready_to_complete'", source)
-        self.assertIn("next.kind === 'verify_approved_delivery'", source)
-        self.assertIn("next.kind === 'assign_existing_job'", source)
-        self.assertIn(r"finishProof.value.split('\n')", source)
         self.assertIn("await autonomousGoalPanel(work, refresh)", source)
-        self.assertIn(r"checks.value.split('\n')", source)
+        self.assertNotIn("Bu adım için yeni görev aç", source)
 
 
 if __name__ == "__main__":
