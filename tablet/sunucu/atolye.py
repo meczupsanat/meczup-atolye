@@ -549,7 +549,10 @@ def initialize():
     autonomy_policy.set_paid_gemini(bool(API_KEY_PAID))
     model_gateway.restore(DB.parent)
     mcp_tools.restore(DB.parent)
-    threading.Timer(5, kick_suno).start()
+    # Açılıştan 5 sn sonra bekleyen Suno işleri. Ad ateşlemede çözülür (testte yamalanabilir) ve veritabanı
+    # bu arada değiştiyse (testler arası) hiç çalışmaz: önceki testin iş parçacığı sonrakinin verisine yazmasın.
+    started_db = DB
+    threading.Timer(5, lambda: kick_suno() if DB == started_db else None).start()
     music_generation.recover_all(database, asset_root())
     production_results.recover_all(database, asset_root())
     warning = YOUTUBE.restore(DB.parent)

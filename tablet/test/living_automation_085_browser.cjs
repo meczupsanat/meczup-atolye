@@ -307,7 +307,8 @@ finally:
     const postCard = phone.locator('#phone-unified-host [data-phone-card="paylasim:' + postId + '"]');
     await postCard.waitFor();
     await postCard.locator('summary').click();
-    await postCard.getByText('Telefon onay kutusu için örnek şiir notu').waitFor();
+    // D12: metin hem başlıkta hem gövdede geçebilir (strict mode); gövdeyi bekle.
+    await postCard.locator('.phone-approval-text', {hasText: 'Telefon onay kutusu için örnek şiir notu'}).waitFor();
     await phone.locator('#phone-unified-host').getByText(/Doğrudan oda teslimi/).waitFor();
     await postCard.getByRole('button', {name: 'Onayla', exact: true}).click();
     await phone.waitForFunction(id => !document.querySelector('[data-phone-card="paylasim:' + id + '"]'), postId);

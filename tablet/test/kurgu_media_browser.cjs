@@ -79,8 +79,12 @@ finally:fx.doCleanups()
   const played=await frame.locator('audio').evaluate(async audio=>{await audio.play();if(audio.currentTime>0)return audio.currentTime;
    return await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error('Preview did not play')),5000);audio.addEventListener('timeupdate',()=>{clearTimeout(timer);resolve(audio.currentTime);},{once:true});});});
   assert.ok(played>0);
+  // D12: C kısa bir kesit; oynatma onu geçip "pause"a düşebilir. Anlık değeri yoklamak yerine her konuşmacı
+  // değişimini (data-speaker yazımını) kaydedip C'nin çizildiği olayı bekle.
+  await page.evaluate(()=>{const canvas=document.querySelector('.kurgu-preview canvas');window.__speakers=[canvas.dataset.speaker];
+   new MutationObserver(()=>window.__speakers.push(canvas.dataset.speaker)).observe(canvas,{attributes:true,attributeFilter:['data-speaker']});});
   await frame.getByRole('button',{name:/^C ·/}).click();
-  await page.waitForFunction(()=>document.querySelector('.kurgu-preview canvas')?.dataset.speaker==='C');
+  await page.waitForFunction(()=>window.__speakers.includes('C'));
   const roughState=await api('/api/ekip?'+new URLSearchParams({work:info.rough.work}));
   const rough=roughState.evaluations.find(c=>c.title.startsWith('KURGU-03')).runs[0].media_evidence;
   assert.equal(rough.status,'Hazır');assert.equal(rough.segments.length,3);assert.equal(roughState.evaluations.length,1);
