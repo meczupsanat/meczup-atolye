@@ -198,14 +198,16 @@ def report(rows, rules):
              "Bu dosya `python3 scripts/ekran_envanteri.py --md` ile üretilir; elle düzenleme. Kararlar "
              "`docs/m3_ekran_kararlari.json` içinde; `tablet/test/test_m3_ekran_envanteri.py` her öğenin "
              "sınıflandığını ve kaldırılanların geri gelmediğini denetler.", "",
-             f"Toplam **{len(rows)}** öğe (düğme, form, pencere, tarayıcı onay penceresi); M3'te **{len(rules['kaldirilanlar'])}** düğme kalktı.", "",
+             f"Toplam **{len(rows)}** öğe (düğme, form, pencere, tarayıcı onay penceresi); M3'ten bu yana **{len(rules['kaldirilanlar'])}** öğe kalktı.", "",
+             "Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35): "
+             + " → ".join(f"{t['adım']} **{t['sayı']}**" for t in rules.get("tavan", [])) + ".", "",
              "| Karar | Sayı | Anlamı |", "|---|---|---|"]
     for key, meaning in rules["kararlar"].items():
         lines.append(f"| {key} | {by_karar.get(key, 0)} | {_cell(meaning)} |")
     lines += ["", "| Sonraki madde | Sayı |", "|---|---|"]
     for key, count in sorted(by_madde.items()):
         lines.append(f"| {key} | {count} |")
-    lines += ["", "## M3'te kalkanlar", "", "| Dosya | Düğme | Neden |", "|---|---|---|"]
+    lines += ["", "## Kalkanlar", "", "| Dosya | Öğe | Neden |", "|---|---|---|"]
     for r in rules["kaldirilanlar"]:
         lines.append(f"| {r['dosya']} | {_cell(r['etiket'])} | {_cell(r['gerekce'])} |")
     lines += ["", "## Gerekçeler", ""]

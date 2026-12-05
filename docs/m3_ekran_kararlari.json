@@ -1,5 +1,5 @@
 {
- "aciklama": "M3 · Ekran envanteri kararları. scripts/ekran_envanteri.py masa ve telefondaki her düğmeyi, formu, pencereyi ve tarayıcı onay penceresini çıkarır; her öğe aşağıdaki kurallardan ilk eşleşenle sınıflanır (dosya: tam ad ya da '*'; etiket: düzenli ifade, büyük/küçük harf duyarlı). Sınıflanmamış öğe ya da kaldırılan bir öğenin geri gelmesi tablet/test/test_m3_ekran_envanteri.py'yi düşürür.",
+ "aciklama": "M3 · Ekran envanteri kararları. scripts/ekran_envanteri.py masa ve telefondaki her düğmeyi, formu, pencereyi ve tarayıcı onay penceresini çıkarır; her öğe aşağıdaki kurallardan ilk eşleşenle sınıflanır (dosya: tam ad ya da '*'; etiket: düzenli ifade, büyük/küçük harf duyarlı). Sınıflanmamış öğe ya da kaldırılan bir öğenin geri gelmesi tablet/test/test_m3_ekran_envanteri.py'yi düşürür. 'tavan': sahibin karşısına çıkan öğe sayısının geçmişi (M3b, sahip 21:35); sayı yalnız azalabilir — test son kaydı koddaki sayıya eşit ve geçmişi artmayan ister.",
  "kararlar": {
   "karar": "Sahibin yargısı (onay, ret, düzeltme, yayın, harcama, silme, geri alınamaz iş). İ1'e göre ekranda kalır.",
   "istek": "Sahibin kendi başlattığı iş (görev, mesaj, dosya, not, yeni eser, kendi girdiği kayıt). Kalır.",
@@ -334,6 +334,12 @@
    "dosya": "meczup-dialogue.js",
    "etiket": "Seçili planın durumunu önce yerelde göster",
    "gerekce": "M3-soru (1): yalnız eski elle plan ekranının açtığı planları gösteriyordu; yeni plan açılmıyor. İşin durumu sohbetteki canlı iş satırında (M2)."
+  }
+ ],
+ "tavan": [
+  {
+   "adım": "M3 sonu (6db7f1d)",
+   "sayı": 756
   }
  ]
 }

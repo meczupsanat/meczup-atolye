@@ -63,6 +63,16 @@ class EkranEnvanteriTest(unittest.TestCase):
         self.assertLessEqual(len(confirms), 5)
         self.assertTrue(all(r['madde'] == 'M8' for r in confirms))
 
+    def test_sahibin_karsisina_cikan_oge_sayisi_yalniz_azalir(self):
+        # M3b (sahip, 21:35): her yeni öğe bir başkasının yerine gelir; sayı artarsa test düşer.
+        history = [entry['sayı'] for entry in self.rules['tavan']]
+        self.assertTrue(history, 'tavan geçmişi boş')
+        self.assertEqual(history, sorted(history, reverse=True), 'tavan geçmişi artmamalı')
+        self.assertEqual(len(set(history)), len(history), 'aynı sayı iki kez yazılmaz')
+        self.assertLessEqual(len(self.rows), history[-1], 'öğe sayısı tavanı aştı')
+        self.assertEqual(len(self.rows), history[-1],
+                         'öğe sayısı azaldı: docs/m3_ekran_kararlari.json "tavan" listesine yeni sayıyı ekle')
+
     def test_rapor_guncel(self):
         # Satır numaraları kayabilir; öğeler, kararlar ve sayılar kaymamalı.
         import re

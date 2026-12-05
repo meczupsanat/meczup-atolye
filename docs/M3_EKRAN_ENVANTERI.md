@@ -2,7 +2,9 @@
 
 Bu dosya `python3 scripts/ekran_envanteri.py --md` ile üretilir; elle düzenleme. Kararlar `docs/m3_ekran_kararlari.json` içinde; `tablet/test/test_m3_ekran_envanteri.py` her öğenin sınıflandığını ve kaldırılanların geri gelmediğini denetler.
 
-Toplam **756** öğe (düğme, form, pencere, tarayıcı onay penceresi); M3'te **18** düğme kalktı.
+Toplam **756** öğe (düğme, form, pencere, tarayıcı onay penceresi); M3'ten bu yana **18** öğe kalktı.
+
+Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35): M3 sonu (6db7f1d) **756**.
 
 | Karar | Sayı | Anlamı |
 |---|---|---|
@@ -27,9 +29,9 @@ Toplam **756** öğe (düğme, form, pencere, tarayıcı onay penceresi); M3'te 
 | M7 | 21 |
 | M8 | 5 |
 
-## M3'te kalkanlar
+## Kalkanlar
 
-| Dosya | Düğme | Neden |
+| Dosya | Öğe | Neden |
 |---|---|---|
 | index.html | Yenile #today-refresh | Bugün 5 sn'de bir kendiliğinden yenileniyor. |
 | index.html | Eşik örneği #example | Talimat kutusuna örnek metin dolduran deneme düğmesi; gerçek kullanımda işlevi yok. |
