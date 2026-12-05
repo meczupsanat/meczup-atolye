@@ -882,12 +882,40 @@ def refresh_gemini_catalog(key):
     models = fetch_gemini_catalog(key)
     with GEMINI_CATALOG_LOCK:
         if key != API_KEY:
-            raise ValueError('Gemini oturumu değişti. Model listesini yeniden güncelle.')
+            raise ValueError('Gemini oturumu değişti; model listesi bir sonraki denemede güncellenir.')
         GEMINI_CATALOG = models
         model_catalog.set_catalog(models)
     _save_gemini_catalog_cache(models)
     catalog_changed(models)
     return gemini_model_options()
+
+
+GEMINI_CATALOG_MAX_AGE = 24 * 3600   # M3: model listesi günde bir kendiliğinden güncellenir
+GEMINI_CATALOG_RETRY = 3600          # başarısız denemeden sonra en erken bir saat sonra
+_gemini_catalog_tried = 0.0
+
+
+def gemini_catalog_tick(clock=time.time):
+    """M3: "Gemini modellerini güncelle" düğmesinin yerine. Anahtar varsa ve önbellek 24 saatten
+    eskiyse model listesini çeker (ücretsiz uç; token harcamaz). Hata işçiyi durdurmaz."""
+    global _gemini_catalog_tried
+    if not API_KEY:
+        return None
+    current = clock()
+    if current - _gemini_catalog_tried < GEMINI_CATALOG_RETRY:
+        return None
+    try:
+        age = current - _gemini_catalog_cache_path().stat().st_mtime
+    except OSError:
+        age = None
+    if age is not None and age < GEMINI_CATALOG_MAX_AGE:
+        return None
+    _gemini_catalog_tried = current
+    try:
+        refresh_gemini_catalog(API_KEY)
+    except (RuntimeError, ValueError, OSError):
+        return False
+    return True
 
 
 def catalog_changed(models):
@@ -4903,6 +4931,7 @@ def research_worker(stop=None):
     stop = stop if stop is not None else threading.Event()
     first_external_scan = True
     while not stop.is_set():
+        gemini_catalog_tick()
         try:
             studio_automation.cycle(database,asset_root())
             with database() as db:

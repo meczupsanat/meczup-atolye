@@ -1,0 +1,340 @@
+{
+ "aciklama": "M3 · Ekran envanteri kararları. scripts/ekran_envanteri.py masa ve telefondaki her düğmeyi, formu, pencereyi ve tarayıcı onay penceresini çıkarır; her öğe aşağıdaki kurallardan ilk eşleşenle sınıflanır (dosya: tam ad ya da '*'; etiket: düzenli ifade, büyük/küçük harf duyarlı). Sınıflanmamış öğe ya da kaldırılan bir öğenin geri gelmesi tablet/test/test_m3_ekran_envanteri.py'yi düşürür.",
+ "kararlar": {
+  "karar": "Sahibin yargısı (onay, ret, düzeltme, yayın, harcama, silme, geri alınamaz iş). İ1'e göre ekranda kalır.",
+  "istek": "Sahibin kendi başlattığı iş (görev, mesaj, dosya, not, yeni eser, kendi girdiği kayıt). Kalır.",
+  "vazgeç": "Geri al / Tamam / Şimdilik değil / İptal: İ1'in tek dokunuşla geri alma deseni. Kalır.",
+  "gezinme": "Bölüm açma, geri dönme, sekme. İş yapmaz; kalır.",
+  "bağlantı": "Hesap, anahtar, parola, eşleştirme: kimlik bilgisi sahipte, Atölye kendisi giremez. Kalır.",
+  "ayar": "Sahibin kalıcı tercihi (eşik, kural, dublaj, takvim günü, tarama konusu). Kalır.",
+  "çıktı": "İzle, oynat, indir, kopyala: sahibin çıktıyı kendi kullanması. Kalır.",
+  "sonraki": "Sıradaki bir maddenin kapsamında; ne olacağı gerekçede yazılı.",
+  "otomatik-adayı": "Otomatiğe alınmalı ama bağlı olduğu ekran sıradaki bir maddede yeniden kuruluyor; madde numarası ve ne olacağı gerekçede."
+ },
+ "kurallar": [
+  {
+   "dosya": "*",
+   "tür": "tarayıcı penceresi",
+   "etiket": "^confirm$",
+   "karar": "sonraki",
+   "madde": "M8",
+   "gerekce": "window.confirm Android kabuğunda görünmüyor; sayfa içi onay satırına dönecek."
+  },
+  {
+   "dosya": "*",
+   "tür": "pencere",
+   "etiket": ".",
+   "karar": "sonraki",
+   "madde": "M17",
+   "gerekce": "Açılır pencere (İ3). Atölye araçlarının hepsi tek pencerede (desk-dialog) açılıyor; ajan balonu ve sohbet çerçevesi sürüklenen pencere. Sayfa içi panele dönecek (yeni madde M17)."
+  },
+  {
+   "dosya": "index.html",
+   "tür": "form",
+   "etiket": "^#login$",
+   "karar": "bağlantı",
+   "gerekce": "Cihaz kodu girişi: kimlik bilgisi sahipte."
+  },
+  {
+   "dosya": "index.html",
+   "tür": "form",
+   "etiket": "^#\\?$",
+   "karar": "sonraki",
+   "madde": "M17",
+   "gerekce": "Telefon eşleştirme penceresinin kapatma formu (açılır pencere, İ3)."
+  },
+  {
+   "dosya": "index.html",
+   "tür": "form",
+   "etiket": "^#(task-form|bottom-brief|note-form)$",
+   "karar": "istek",
+   "gerekce": "Sahibin talimat, sohbet ve not kutusu."
+  },
+  {
+   "dosya": "index.html",
+   "etiket": "^Gelişim #",
+   "karar": "sonraki",
+   "madde": "M10",
+   "gerekce": "Eski Gelişim ekranının girişi; M10'da kalkar ya da güncel duruma bağlanır."
+  },
+  {
+   "dosya": "index.html",
+   "etiket": "^(Görevler|Eserler|Esin Atlası|Yayın takvimi|Meczup’un Hafızası|Bugün|Ayarlar|Onay \\d+|Onaylar|Meczup|Tümü|Notlar|İş Akışı|Meczup’la konuş|Ekip akışları|Google raporları|Yönetim ve bütçe|Haftalık plan|Gündem ve Fırsatlar|Model ve platform bağlantıları|Eser muhasebesi|Kampanyalar|Performans|← Tüm odalar|Tüm tarihler|Sohbet et|Odayla konuş)( #.*)?$",
+   "karar": "gezinme",
+   "gerekce": "Bölüm açma, geri dönme, sekme. İş yapmaz; kalır. (Eser içindekiler M11'de sadeleşir, pencereler M17'de sayfa içine iner.)"
+  },
+  {
+   "dosya": "project-center.js",
+   "etiket": "Bu kaynağı şimdi tara",
+   "karar": "otomatik-adayı",
+   "madde": "M6",
+   "gerekce": "Kaynak, rutinler açıksa vakti gelince kendiliğinden taranıyor; rutinler kapalıyken tek yol bu. M6'da kaynak olayları tek satıra inerken rutin açık/kapalı durumu oraya taşınır ve düğme kalkar."
+  },
+  {
+   "dosya": "flow.js",
+   "etiket": "sn$",
+   "karar": "istek",
+   "gerekce": "Flow'da üretilecek sahneyi seçme (sahibin kendi Flow üretimi)."
+  },
+  {
+   "dosya": "calisma.js",
+   "etiket": "^Devralınan dosya",
+   "karar": "çıktı",
+   "gerekce": "Önceki odadan devralınan dosyayı indirme. Kalır."
+  },
+  {
+   "dosya": "calisma.js",
+   "etiket": "^Proje bütçesi ve gider kaydı$",
+   "karar": "gezinme",
+   "gerekce": "Bölüm açma, geri dönme, sekme. İş yapmaz; kalır. (Eser içindekiler M11'de sadeleşir, pencereler M17'de sayfa içine iner.)"
+  },
+  {
+   "dosya": "personal-studio.js",
+   "etiket": "^· / \\( / \\)$",
+   "karar": "istek",
+   "gerekce": "Sahibin izin verdiği MCP aracını çalıştırma formu (etiket aracın adıdır)."
+  },
+  {
+   "dosya": "*",
+   "etiket": "JSON|manifest|Tanı dosyası|kanıtını|Kanıtı|İş devri paketini indir|Devir özetini",
+   "karar": "sonraki",
+   "madde": "M11",
+   "gerekce": "Geliştirici çıktısı (kanıt, manifest, tanı, devir). Eser ekranında ana görünümden çıkıp 'Diğer'e iner."
+  },
+  {
+   "dosya": "kabul.js",
+   "etiket": ".",
+   "karar": "sonraki",
+   "madde": "M7",
+   "gerekce": "Kabul sihirbazı: M7'de kendisi başlar, deneme verisinden yargı istemez; adım düğmeleri orada sadeleşir."
+  },
+  {
+   "dosya": "gel005.js",
+   "etiket": ".",
+   "karar": "sonraki",
+   "madde": "M10",
+   "gerekce": "Eski Gelişim ekranı: M10'da kalkar ya da güncel duruma (S28 + Sonraki tur) bağlanır."
+  },
+  {
+   "dosya": "project-center.js",
+   "etiket": "^Okundu$|^Bir saat ertele$",
+   "karar": "sonraki",
+   "madde": "M6",
+   "gerekce": "'Kaynak olayı' kartları M6'da tek satıra iner."
+  },
+  {
+   "dosya": "project-center.js",
+   "etiket": "^«label»$|Güvenli yerel kuyruğu işle",
+   "karar": "otomatik-adayı",
+   "madde": "M11",
+   "gerekce": "Ham iş kuyruğu denetimi (Duraklat / Devam et / İptal et / Yeniden dene, kuyruğu elle işle): iç adım. Kuyruk arka planda işleniyor; M11'de 'Diğer'e iner, elle işleme kalkar."
+  },
+  {
+   "dosya": "meczup-dialogue.js",
+   "etiket": "durumunu kontrol et|durumunu önce yerelde göster",
+   "karar": "sonraki",
+   "madde": "M12",
+   "gerekce": "Sonucu belirsiz istek (çift ücret riski) için güvenli tekrar sorgusu; M12'de 'Yarım kalan' tek satıra ve 'yeniden dene'ye iner."
+  },
+  {
+   "dosya": "meczup-dialogue.js",
+   "etiket": "Bu içeriği modele gönder",
+   "karar": "sonraki",
+   "madde": "M12",
+   "gerekce": "Ek dosyanın modele gönderimi için açık onay (kişisel eser ücretsiz katmana gitmez kuralı). M12'de onay kartı ne/kimden/neden gösterir."
+  },
+  {
+   "dosya": "meczup-dialogue.js",
+   "etiket": "^Plan olarak aç$",
+   "karar": "sonraki",
+   "madde": "M3-soru",
+   "gerekce": "Eski elle plan ekranına (Meczup Planı) götürür; M2b'den sonra süreci Meczup kuruyor. Kaldırılması sahibe soruldu."
+  },
+  {
+   "dosya": "meczup-plan.js",
+   "etiket": ".",
+   "karar": "sonraki",
+   "madde": "M3-soru",
+   "gerekce": "Meczup Planı (GEL-011, odaları sahibin seçtiği elle plan): M2b'den sonra süreci Meczup kuruyor. Ekranın kalkması sahibe soruldu; cevaba göre kalkar ya da 'Diğer'e iner."
+  },
+  {
+   "dosya": "index.html",
+   "etiket": "Meczup Planı",
+   "karar": "sonraki",
+   "madde": "M3-soru",
+   "gerekce": "Meczup Planı ekranının girişi; sahibin cevabına bağlı."
+  },
+  {
+   "dosya": "telefon-teslim.js",
+   "etiket": "Karar sonucunu kontrol et",
+   "karar": "sonraki",
+   "madde": "M12",
+   "gerekce": "Cevabı alınamayan kararın güvenli tekrar sorgusu (çift karar riski); kendiliğinden tekrar M13 olay akışıyla gelir."
+  },
+  {
+   "dosya": "telefon-teslim.js",
+   "etiket": "Listeyi yenile",
+   "karar": "otomatik-adayı",
+   "madde": "M13",
+   "gerekce": "Telefon teslim listesi kendiliğinden yenilenmiyor; M13'te değişiklik damgasıyla kendisi yenilenir, düğme kalkar."
+  },
+  {
+   "dosya": "*",
+   "etiket": "Yönetimi yenile|Portföyü yenile|Görünümü güncelle|Metin geçmişini yeniden aç|Okuma ilerlemesini göster|Üretim durumunu kontrol et|Plan teslimlerini eşitle|Sohbeti yeniden yükle",
+   "karar": "otomatik-adayı",
+   "madde": "M13",
+   "gerekce": "Elle yenileme. Bu görünümlerin kendiliğinden yenilenen bir karşılığı henüz yok; M13'te olay tabanlı yenilemeyle düğme kalkar."
+  },
+  {
+   "dosya": "*",
+   "etiket": "Önizlemeyi kapat|Oynatıcıyı kapat|Canlı stüdyoyu kapat|^Kapat$",
+   "karar": "gezinme",
+   "gerekce": "Bölüm açma, geri dönme, sekme. İş yapmaz; kalır. (Eser içindekiler M11'de sadeleşir, pencereler M17'de sayfa içine iner.)"
+  },
+  {
+   "dosya": "*",
+   "etiket": "Önizle|önizle|maliyetini gör|maliyeti gör|kapsamını gör|kapsamını hazırla|Çalışma kapsamını gör|ön kontrol|Ön Kontrol|kontrol kapsamını gör|Araç, kapsam ve maliyeti",
+   "karar": "otomatik-adayı",
+   "madde": "M11",
+   "gerekce": "İki adımlı 'önce önizle, sonra onayla' akışının ilk adımı. Önizleme kendiliğinden gösterilip tek onaya inmeli; eser ekranı M11'de yeniden kurulurken birleşir."
+  },
+  {
+   "dosya": "*",
+   "etiket": "Gemini’ye gönder|Gemini'ye gönder|Gemini çağrısını onayla|Gemini denetimini onayla|Bu hedefi Gemini",
+   "karar": "sonraki",
+   "madde": "M3-soru",
+   "gerekce": "Tek model çağrısı için açık onay. Ücretsiz katmanda (0 $) bu onay İ1'e aykırı; ücretli çağrıda ve kişisel eser metninde kalmalı. Sahibe soruldu."
+  },
+  {
+   "dosya": "*",
+   "etiket": "^Üretim teklifleri$",
+   "karar": "gezinme",
+   "gerekce": "Bölüm açma, geri dönme, sekme. İş yapmaz; kalır. (Eser içindekiler M11'de sadeleşir, pencereler M17'de sayfa içine iner.)"
+  },
+  {
+   "dosya": "*",
+   "etiket": "^Üretim teklifine al$|gözlem kaydet$|^Oda eşlemesini kaydet$",
+   "karar": "istek",
+   "gerekce": "Sahibin kendi başlattığı iş, kendi girdiği kayıt ya da seçim. Kalır; eser ekranındakiler M11'de 'sıradaki iş / dosyalar / durum' dışında 'Diğer'e iner."
+  },
+  {
+   "dosya": "*",
+   "etiket": "İndir|indir|Kopyala|kopyala|Oynat|oynat|\\bizle$|^İzle|Başa sar|Burada oynat|Seslendir|CSV olarak kaydet|^Dosyayı incele|^Teslim v incele|^Sonucu incele|^Bütün teslimleri birlikte incele|Tanıtımın toplu teslimlerini incele|Birleşik çeviriyi ve kanıtlarını incele",
+   "karar": "çıktı",
+   "gerekce": "Sahibin çıktıyı izlemesi, indirmesi ya da kopyalaması. Kalır."
+  },
+  {
+   "dosya": "*",
+   "etiket": "^Bağla$|^Bağlan$|Bağlantıyı kaldır|bağlantısını kaldır|Bağlantıyı kopar|Gemini bağla|Model bağlantı|Gemini / Model|Suno’yu|YouTube kanalını bağla|Anahtar|anahtar|Parola|parola|hesabını doğrula|kanalını doğrula|X hesabını|Bilgisayarı eşle|Eşleşmeyi|eşleştir|QR|OAuth|izinlerini genişlet|Telefon erişimini|telefon adresini|Adresi kaydet|uzak erişimi|Hesabı kalıcı|Ana hesap yap|tek tıkla bağlan|Tek dokunuşla bağlan|Sunucuyu durdur|ZIP yedeği|ZIP hazırla|Bildirimleri aç|Model ve platform|Modeli, tarifeyi ve bağlantıyı|Mevcut yetkilerle|Bu uzak erişimi",
+   "karar": "bağlantı",
+   "gerekce": "Hesap, anahtar, parola, eşleştirme, cihaz: kimlik bilgisi ya da cihaz kararı sahipte. Kalır."
+  },
+  {
+   "dosya": "*",
+   "etiket": "Eşiği kaydet|sınırını kaydet|bütçesini kaydet|kurallarını kaydet|onularını kaydet|onuları kaydet|eşlemesini kaydet|Dublajı|tarifesini kaydet|Yaratıcı DNA|Başlangıç sanal bakiyesini|Eser ayarını|Takvime özel gün|Gündem kaynağı ekle|Kalıp ekle|Varsayılana dön|Otomatik kurala dön|Eski kalkana dön|Seçtiklerimi izin listesine|Çalışma ilkelerimi|için güven|Tüm platformlarda güven|Güven ver|Güveni geri çek|Yeniden güven|izin ver|izni kapat|Bu ay için tek seferlik aşım",
+   "karar": "ayar",
+   "gerekce": "Sahibin kalıcı tercihi: eşik, kural, bütçe sınırı, güven, izin, takvim günü, tarama konusu, dublaj. Kalır (güven/izin İ1'in 'güveniyorum dediğinde onay kalksın' kuralının anahtarıdır)."
+  },
+  {
+   "dosya": "*",
+   "etiket": "Onayla|onayla|Onay|Reddet|reddet|Düzeltme|düzeltme|Düzelt$|^Düzelt|onaya sun|Onaya sun|Onaya gönder|onaya gönder|Düzeltmeye gönder|^Evet$|^Hayır$|Sil$|^Sil|silme|temizle|Takibi iptal et|Teklifi iptal et|Kampanyayı kapat|Planı reddet|Planı duraklat|durdur|Durdur|Bağlantıyı kopar|kaldır$|Kaldır$|^Kaldır|Seçeneği kaldır|Adımı kaldır|Bu adımı kaldır|Yanıtla$|mühürle|Mühür|Gerçekleşti olarak işaretle|işaretle|teyit|Teyidi|hatalı olarak kaydet|Arşivle|Arşivden çıkar|Ekle$|^Ekle|uygula|Uygula|devret|Devret|Başlat|başlat|Çalıştır|çalıştır|üret|Üret|ÜRET|Yeniden dene|yeniden dene|Kaldığı yerden dene|yeniden sıraya al|Engeli giderdim|Yanıt taslağı hazırla|Yayın taslağı hazırla|Üretim teklifi hazırla|Pazarlama ajanıyla değerlendir|Pazarlamada değerlendir|izin ver|izni kapat|planla$|Zinciri başlat|Hedefi tamamla|Hedef sözleşmesi|yine dene|Ekip denetimine gönder|onaylı karar olarak yükle|Kapsamlı karara taşı|Yeniden geçerli yap|Yoksay|Yeniden aç|kararı ver|karar ver",
+   "karar": "karar",
+   "gerekce": "Sahibin yargısı: onay, ret, düzeltme, harcama ya da iş başlatma, silme, durdurma, yayın. İ1'e göre ekranda kalır (S28 dokunuş sayacı bunları sayar; tekrar edenler M4'te güven/otomatik önerisine döner)."
+  },
+  {
+   "dosya": "*",
+   "etiket": "Geri al|Geri çek|^Tamam$|Şimdilik|Sonraya bırak|Ertele|^Sonra$|Vazgeç|İptal|iptal et|^Bırak$|Sohbet olarak kalsın|Not olarak kalsın|Yükleme, boş başla|^Atla$|Bu yoruma atla|gerek yok|Gerek yok|Flow klibi değil|Bu ay devam et|Yalnız dosyayı bırak|^Bağlama$|Meczup seçsin|Serbest sohbet|Otomatik kurala dön|Eski kalkana dön|Varsayılana dön",
+   "karar": "vazgeç",
+   "gerekce": "Geri al / Tamam / vazgeç: İ1'in tek dokunuşla geri alma ya da 'hayır' seçeneği. Kalır."
+  },
+  {
+   "dosya": "*",
+   "etiket": "^←|dön$|Dön$|Tüm eserler|Eserlere git|Eserler$|^Eserler|aç$|Aç$|^Aç|göster|Göster|Kapat$|^Kapat|Tüm ekip akışı|Ekip akışı|Ekip akışları|Muhasebe|Performans|Kampanyalar|Üretim teklifleri|Oda ve ajan dosyaları|Oda erişimini düzenle|Rutinler|Sağlayıcı|Finans|Yayın takvimi|Yönetim ve bütçe|Haftalık plan|Google raporları|Gündem ve Fırsatlar|Esin Atlası|Görevler$|Gelişim$|Hafızası|^Meczup$|Meczup #graph-hub|Tüm odalar|Tümü$|Onaylar$|^Onay|Notlar$|İş Akışı$|Meczup’la konuş|Ayarlar|Bugün|Sohbet et|Odayla konuş|Durum kontrol ediliyor|Model durumu|Tüm tarihler|^Yayın takvimine git|git$|Yeni görev / devir|Plan ve görev bağlantıları|Kampanya planı ve sonuçlar|Günlük takibi|Ajan iş tanımı|beceri kataloğu|Görsel kimlik|Kanıtlı öğrenme|Kaynaklı ölçümlerden|Sanal portföy|İzinli dış okuma|Model bağlantılarını düzenle|Tüm platformlar|Tüm teklifleri|Tüm piyasa|Önceki yayın kaydını|Finans ve belge|Rutinler ve|Bu adıma geç|Toplu teslim incelemesine geç|Bu esere geç|^Daha az göster|Tümünü göster|^▾$|Sohbette çalış|Meczup’la bu eseri yönet|Meczup’la Sohbette|Eser Merkezini|Eser muhasebesi|Fırsat takibini|Fırsatları göreve|Telefon eşleştirme ve QR",
+   "karar": "gezinme",
+   "gerekce": "Bölüm açma, geri dönme, sekme. İş yapmaz; kalır. (Eser içindekiler M11'de sadeleşir, pencereler M17'de sayfa içine iner.)"
+  },
+  {
+   "dosya": "*",
+   "etiket": "Görev ver|görev ver|Görev aç|Bu ajana görev|Odaya görev|Yeni talimat|Talimata çevir|Derle|Seç$|Meczup’a gönder|Meczup’a sohbet mesajı|Sohbeti aç|^Gönder$|Dosya ekle|Dosyayı ekle|Dosyayı Meczup|dosyaları ekle|Seçili dosyaları|Eser ekle|İlk eseri ekle|Eseri oluştur|Eseri güncelle|Seri oluştur|Yeni eser|Son eser|Başka eser|Bir hedef üzerinde çalış|Bu kapsamla çalışmaya|Yeni çalışmayı başlat|Meczup Yönetsin|Meczup’a Devret|Uçtan uca|zincirini başlat|Bu görev için ajan çalışması|Ajandan araç önerisi|Yanıttan beceri taslağı|beceri öner|Beceri önerisine çevir|Kural önerisini|kural öner|kurala dönüştür|Karar olarak kaydet|Yeni hafıza kaydı|Yeni sürüm kaydet|Kaynak notu oluştur|Kaynağı kaydet|Yayın taslağına al|Kampanya taslağına al|Yanıtı ajan klasörüne|Üretim teklifine al|Yanıtı teslim için düzenle|Gündeme ekle|Takibe ekle|Takvime özel gün|Gündem kaynağı ekle|Kalıp ekle|Taslak oluştur|Taslağı kaydet|Kutuya ekle|Hata taslağı|GitHub’a gönder|Esere al|Drive'da ara|Gmail'e taslak|Dağıtım paketini|Kampanya brifini|Kaydı ekle|Sonucu esere bağla|Eseri aç ve Meczup|🎙|^@|Kaydet$|kaydet$|Kaydet ve|kaydet ve|Sahne|sahne|Adım ekle|Adımı aç|Oda adımı ekle|Araç seçeneği ekle|Bu adım için yeni görev|Görevi bağla|Kartı düzenle|^Düzenle$|Şablonu yükle|Şablon:|Yeni taslağa kopyala|Ölçüm kaydı ekle|İlerleme kaydet|Bu kaynağı Atlas|Bağımsız esin kartı|Geliştirme izine not|Kaynaklarda ara|Arama ifadesini|Veriyi getir|Coinbase fiyatını getir|Dönemi göster|Son 28 günü sorgula|Geçmiş veride dene|Seçili bülten|bülten dosyasını|Seçtiğim kaynağı|Seçtiklerimi izin listesine|Bu sunucunun okuma araçlarını|Bu içeriği seçili araca|Bu örneklerle uzman görüşünü|Kaynaklardan trend|Klibi getir|Klibi çıkar|^Çıkar$|Yine de yerleştir|Belgeyi güncelle|Klasöre yerleştir|Kaynağı teslim sürümüne|Kaynak ses aralığını|Sesi yerelde oku|Yerel çalışma metnini|Yerel kaydı ve işlem|Taslağı ücretsiz metin kontrolünden|Teslim metnini|Paketi|paketini|Toplu|Bu teslimlere|Bu çeviriye|Bu tanıtım|Listelenen yayın|Yalnız bu|Kalan ölçüm|Seçili|Yorumu dosyaya ekle|Jüri değerlendirmesini|Örnek karelerin|Kapak / seri|Ek sahne|Videoyu hazırla|Eserin Hikâyesini|Ses dökümü|Yaratıcı DNA|Başlangıç sanal bakiyesini|sanal işlemi|Sanal işlemi|CSV ekstreyi|ses tarifesini|Model bütçesini|Modeli, tarifeyi|Ücretli anahtarı kaydet|Yalnız bu adım için süreli|Mevcut yetkilerle|Onaylı döküm|döküm|Döküm|Yerel sonucu kurtar|kayıtlı sonucu yerelden|Yerel müzik kaydını kurtar|Doğrulanmış ZIP|Teslim paketini kaydet|Yerel hatırlatmayı|Kaynağı esere|Esere Pazarlama erişimi|Eser ayarını elle|Bu ay için tek seferlik aşım|Global dublaj|Hesap doğrulama kaydını|Kaydı onayla|Değerlendirmeyi kaydet|İncelemeyi kaydet|Kontrolü kaydet|Ölçümü kaydet|Örneği kaydet|Yöntemi kaydet|Fırsatı kaydet|Denetim sonucunu|Karşılaştırma sonucunu|Üretim sonucunu|İşlem çıktısını kaydet|İşlemi kaydet|Dosyayı kaydet|Yayın bağlantısını kaydet|YouTube’a özel yükle|Altyazıyı yerelde üret|Üç konuşmacılı|İzlediğim zaman|Seçili düzeltmenin|Değişikliği onayla|Bu seçeneği|Bu metni|Bu sürüm|Beceriyi|Yeni beceriyi|İş tanımını|Kampanya görevini|Planı önizle|Mevcut kampanya görevini|Bu ekip görevini|Oluşan Kurgu görevini|Kaynak özetiyle esere|Bu kayıt denemesini|Bu gerçek WebM|Yerelde gerçek WebM|Otomatik kurguyu|SRT sürelerini|Sesli kaba kurgu|Eserin dosyalarına|Takvime Al|Odada Başlat|Otomatik Yanıt Taslağı|Görsel Jüri|Bu yerel|Bu parçalı|Bu sınırlı|Bu kapsamla|Bu hazırlığı|Bu çeviriyi|Yeni YouTube|Yeni yerel|Bekleyen tanıtım|Reklam planını|Zamanlı yayını|Altyazı onarımını|Tek dil altyazı|Birleşik çeviriyi|Dil paketini|Gerçek tanıtım|Bölümün yayın|Odaların hazırlığını|Aynı video|Parçaları ve|Tanıtım üretimini|Tanıtımın toplu|Yerel tanıtım|Kaynak ve kodlama|Sunucuda doğrulanmış|SürüM|Sürdür|Bu WAV|paylaşım kararını|Paylaşım kararını|Yüklemeyi|Belge okumasını|Yerel kullanım ölçümünü|Seçili alanı|Radar konularını|Konuları kaydet|Oda eşlemesini|Eşiği kaydet|Otomasyon kurallarını|Uzak telefon|Dublajı|Ücretsiz %99|«directLabel»|«entry.document_name»|«item.title»|«work.title»|«roomNames|«title»|«action.label»|«option.label»|«out.name»|«note»|«labels\\[action\\]»|«label»|«lbl»|«glyph»|«boş»|^· «…»$|«…»|^−$|^×$|^↑ Yukarı$|^↓ Aşağı$|Görevi bağla|Seriye bağla|esere bağla|Bağlantıyı ekle|Sonucu esere bağla",
+   "karar": "istek",
+   "gerekce": "Sahibin kendi başlattığı iş, kendi girdiği kayıt ya da seçim. Kalır; eser ekranındakiler M11'de 'sıradaki iş / dosyalar / durum' dışında 'Diğer'e iner."
+  }
+ ],
+ "kaldirilanlar": [
+  {
+   "dosya": "index.html",
+   "etiket": "Yenile #today-refresh",
+   "gerekce": "Bugün 5 sn'de bir kendiliğinden yenileniyor."
+  },
+  {
+   "dosya": "index.html",
+   "etiket": "Eşik örneği #example",
+   "gerekce": "Talimat kutusuna örnek metin dolduran deneme düğmesi; gerçek kullanımda işlevi yok."
+  },
+  {
+   "dosya": "calisma.js",
+   "etiket": "Durumu yenile",
+   "gerekce": "Yayın listesi 10 sn'de bir kendiliğinden yenileniyor (telefonda da)."
+  },
+  {
+   "dosya": "calisma.js",
+   "etiket": "Gemini modellerini güncelle",
+   "gerekce": "Model listesi günde bir kendiliğinden güncelleniyor (gemini_catalog_tick; anahtar girilince de)."
+  },
+  {
+   "dosya": "automation-studio.js",
+   "etiket": "Bağlı hesap belirteçlerini şimdi yenile",
+   "gerekce": "Raporlama işçisi süresi dolmadan kendisi yeniliyor."
+  },
+  {
+   "dosya": "automation-studio.js",
+   "etiket": "Tasarı radarını şimdi çalıştır",
+   "gerekce": "Araştırma işçisi seçilen aralıkla kendisi çalıştırıyor."
+  },
+  {
+   "dosya": "automation-studio.js",
+   "etiket": "Seçili odaları şimdi tara",
+   "gerekce": "Odalar seçilen aralıkla kendiliğinden taranıyor (seçim kutularıyla birlikte kalktı)."
+  },
+  {
+   "dosya": "automation-studio.js",
+   "etiket": "Tüm aktif odaları şimdi tara",
+   "gerekce": "Aynı neden."
+  },
+  {
+   "dosya": "automation-studio.js",
+   "etiket": "Bu odayı tara",
+   "gerekce": "Aynı neden."
+  },
+  {
+   "dosya": "automation-studio.js",
+   "etiket": "RSS kaynaklarını şimdi tara",
+   "gerekce": "Açık RSS kaynakları vakti gelince kendiliğinden taranıyor."
+  },
+  {
+   "dosya": "automation-studio.js",
+   "etiket": "Bağlı hesaplardan yeni yorumları şimdi tara",
+   "gerekce": "Yorumlar arka planda kendiliğinden taranıyor (raporlama işçisi)."
+  },
+  {
+   "dosya": "dis-servisler.js",
+   "etiket": "Takvimi şimdi eşitle",
+   "gerekce": "Saatte bir kendiliğinden; izin verildiği an ilk eşitleme 2 sn içinde."
+  },
+  {
+   "dosya": "episode-studio.js",
+   "etiket": "Tek tık: Gemini ücretsiz %99 freni kur (1500/gün)",
+   "gerekce": "Fren Gemini bağlanınca ve ilk zincirde kendiliğinden kuruluyor."
+  },
+  {
+   "dosya": "episode-studio.js",
+   "etiket": "Hazırlık durumunu yenile",
+   "gerekce": "Hazırlık listesi 2 sn'de bir kendiliğinden yenileniyor."
+  },
+  {
+   "dosya": "personal-studio.js",
+   "etiket": "Durumu yenile",
+   "gerekce": "Çalışan zincir 1,8 sn'de bir kendiliğinden yenileniyor."
+  }
+ ]
+}

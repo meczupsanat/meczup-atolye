@@ -282,11 +282,8 @@ function renderMultiSocialSection(reload) {
     );
     addBox.append(mForm.form);
 
-    const refreshBtn = studioButton('Bağlı hesap belirteçlerini şimdi yenile', async () => {
-      const res = await api('/api/sosyal-hesaplar', {action: 'refresh_now'});
-      notify('Hesap yenileme tamamlandı (' + (res.refreshed || 0) + ' yenilendi).');
-      await load();
-    });
+    // M3: belirteçler arka planda kendiliğinden yenilenir (raporlama işçisi); elle düğme yok.
+    const refreshBtn = element('p', 'Bağlı hesapların erişimi süresi dolmadan kendiliğinden yenilenir.', 'sub');
     oauthHost.append(oauthBox, addBox, refreshBtn);
   };
   load().catch(err => listHost.replaceChildren(element('p', err.message, 'studio-error')));
@@ -373,17 +370,7 @@ function renderLivingAutomationSection(onReload) {
     );
     radarHead.append(
       radarLbl,
-      radarMinSel,
-      studioButton('Tasarı radarını şimdi çalıştır', async () => {
-        const res = await api('/api/karakter-akisi', {action: 'radar_scan_now'});
-        notify(
-          'Tasarı radarı tamamlandı: ' + (res.signals || 0) + ' sinyal, ' +
-          (res.routed || 0) + ' konu Meczup üzerinden odalara iletildi, ' +
-          ((res.deep_dives || []).length) + ' derin oda araştırması yapıldı.'
-        );
-        await load();
-        if (typeof refreshToday === 'function') refreshToday(true);
-      })
+      radarMinSel
     );
     const radarQRow = element('div', '', 'studio-actions-row');
     const radarQInput = studioControl('input', {value: radarCfg.queries || '', maxLength: 260, placeholder: 'Tasarı aktif radarı geniş arama konuları'});
@@ -417,34 +404,8 @@ function renderLivingAutomationSection(onReload) {
     }
     agendaCard.append(logBox);
 
-    // 1C. Multi-room instant scan controls (1, several, or all active rooms)
-    const selectedForInstant = new Set();
-    const scanBtnRow = element('div', '', 'studio-actions-row');
-    scanBtnRow.append(
-      studioButton('Seçili odaları şimdi tara', async () => {
-        const picked = [...selectedForInstant];
-        if (!picked.length) throw new Error('Önce taramaya çıkarmak istediğin en az bir odayı işaretle (veya doğrudan Meczup’a yaz).');
-        const res = await api('/api/karakter-akisi', {action: 'room_research_scan_now', rooms: picked});
-        notify(
-          'Seçili ' + (res.rooms_scanned || 0) + ' oda tarandı: ' +
-          (res.events || 0) + ' bulgu, ' + (res.lessons_created || 0) + ' uzmanlık dersi, ' +
-          (res.posts_created || 0) + ' yayın paketi.'
-        );
-        await load();
-        if (typeof refreshToday === 'function') refreshToday(true);
-      }),
-      studioButton('Tüm aktif odaları şimdi tara', async () => {
-        const res = await api('/api/karakter-akisi', {action: 'room_research_scan_now'});
-        notify(
-          'Açık oda araştırması tamamlandı: ' + (res.rooms_scanned || 0) + ' oda, ' +
-          (res.events || 0) + ' bulgu, ' + (res.lessons_created || 0) + ' uzmanlık dersi, ' +
-          (res.posts_created || 0) + ' yayın paketi, ' + (res.pitches_created || 0) + ' fikir önerisi.'
-        );
-        await load();
-        if (typeof refreshToday === 'function') refreshToday(true);
-      })
-    );
-    agendaCard.append(scanBtnRow);
+    // M3: odalar seçtiğin aralıkla kendiliğinden taranır; "şimdi tara" düğmeleri kalktı.
+    agendaCard.append(element('p', 'Odalar aşağıda seçtiğin aralıkla kendiliğinden taranır; yeni bulgu Meczup üzerinden ilgili odaya gider.', 'sub'));
 
     for (const rr of roomResearch) {
       const rRow = element('div', '', 'studio-record');
@@ -468,19 +429,6 @@ function renderLivingAutomationSection(onReload) {
         notify((roomNames[rr.room] || rr.room) + ' → ' + periodSel.value + ' saatte bir taramaya ayarlandı.');
         await load();
       });
-      const pickChk = studioControl('input', {type: 'checkbox', checked: false});
-      pickChk.style.width = 'auto';
-      pickChk.setAttribute('aria-label', (roomNames[rr.room] || rr.room) + ' anlık tarama için seç');
-      pickChk.addEventListener('change', () => {
-        if (pickChk.checked) selectedForInstant.add(rr.room);
-        else selectedForInstant.delete(rr.room);
-      });
-      const pickLbl = element('label', '');
-      pickLbl.style.display = 'inline-flex';
-      pickLbl.style.alignItems = 'center';
-      pickLbl.style.gap = '.3rem';
-      pickLbl.style.margin = '0';
-      pickLbl.append(pickChk, element('small', 'Seç'));
 
       const lbl = element('label', '');
       lbl.style.display = 'inline-flex';
@@ -495,14 +443,7 @@ function renderLivingAutomationSection(onReload) {
       );
       headRow.append(
         lbl,
-        periodSel,
-        pickLbl,
-        studioButton('Bu odayı tara', async () => {
-          const res = await api('/api/karakter-akisi', {action: 'room_research_scan_now', room: rr.room});
-          notify((roomNames[rr.room] || rr.room) + ' tarandı: ' + (res.events || 0) + ' bulgu, ' + (res.lessons_created || 0) + ' uzmanlık dersi.');
-          await load();
-          if (typeof refreshToday === 'function') refreshToday(true);
-        })
+        periodSel
       );
       const qRow = element('div', '', 'studio-actions-row');
       const qInput = studioControl('input', {value: rr.queries || '', maxLength: 240, placeholder: 'Açık web araştırma konuları (istediğin gibi düzenle)'});
@@ -526,13 +467,7 @@ function renderLivingAutomationSection(onReload) {
     const rssBox = element('details', '', 'studio-record');
     rssBox.append(
       element('summary', 'Ek RSS / Atom Kaynakları (isteğe bağlı · ' + agendaFeeds.filter(f => f.enabled).length + '/' + agendaFeeds.length + ' aktif · 0 token)'),
-      element('p', 'Açık oda araştırmalarına ek olarak istediğin özel RSS/Atom sitelerini de 0 tokenle bağlayabilirsin.', 'sub'),
-      studioButton('RSS kaynaklarını şimdi tara', async () => {
-        const res = await api('/api/karakter-akisi', {action: 'agenda_scan_now', include_rooms: false});
-        notify('RSS tarandı: ' + (res.events || 0) + ' haber, ' + (res.posts_created || 0) + ' paylaşım taslağı, ' + (res.pitches_created || 0) + ' bağımsız araştırma önerisi.');
-        await load();
-        if (typeof refreshToday === 'function') refreshToday(true);
-      })
+      element('p', 'Açık oda araştırmalarına ek olarak istediğin özel RSS/Atom sitelerini de 0 tokenle bağlayabilirsin; açık kaynaklar kendiliğinden taranır.', 'sub')
     );
     const AGENDA_DOMAIN_LABELS = {
       edebiyat: 'Edebiyat & Şiir',
@@ -744,12 +679,6 @@ function renderLivingAutomationSection(onReload) {
     const commCard = element('details', '', 'studio-record');
     commCard.open = pendingComments > 0;
     commCard.append(element('summary', 'Canlı Yorumlar (' + pendingComments + ' onay bekliyor · ' + (commentData.auto_replied_count || 0) + ' otomatik yanıtlandı)'));
-    commCard.append(studioButton('Bağlı hesaplardan yeni yorumları şimdi tara', async () => {
-      const res = await api('/api/yorum-otomasyon', {action: 'sync_now', send_live: true});
-      notify('Yorum taraması bitti (' + (res.added || 0) + ' yeni yorum incelendi).');
-      await load();
-      if (typeof refreshToday === 'function') refreshToday(true);
-    }));
     if (!comments.length) {
       commCard.append(element('p', 'Sosyal hesapların bağlıyken gelen yorumlar arka planda otomatik taranır; rutin övgüler K4 kuralına göre yanıtlanır, soru ve hassas yorumlar Bugün → Onay bekliyor kutuna düşer.', 'sub'));
     }

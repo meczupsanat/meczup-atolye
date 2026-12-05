@@ -41,7 +41,8 @@ finally:stop.set();thread.join(2);fx.doCleanups()
   assert.equal((await page.evaluate(work=>api(queryPath('/api/bolum-hazirlik',{work})),info.work)).items.length,0);
   await section.getByRole('button',{name:'Bu kapsamla bütün hazırlığı başlat',exact:true}).click();
   await waitForPageState(page,async work=>(await api(queryPath('/api/bolum-hazirlik',{work}))).items[0]?.ready_for_review,info.work);
-  await section.getByRole('button',{name:'Hazırlık durumunu yenile',exact:true}).click();
+  // M3: elle "yenile" düğmesi kalktı; liste 2 sn'de bir kendiliğinden yenilenir.
+  await section.locator('[data-episode-workflow][data-ready="true"]').waitFor({timeout:15000});
   const run=section.locator('[data-episode-workflow]');await run.locator(':scope > summary').click();
   await run.getByRole('button',{name:'Bütün teslimleri birlikte incele',exact:true}).click();
   await run.getByLabel('Toplu incelemeyi yapan',{exact:true}).fill('Sentetik insan incelemesi');

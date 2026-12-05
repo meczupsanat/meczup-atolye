@@ -217,7 +217,7 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null, selec
           }
           box.append(studioField('Tek onayla yayın zamanla · K4 Ek A (isteğe bağlı)',pubAtInput),revInput,btnRow);
         }else if(ch.state==='running'){
-          box.append(studioButton('Durumu yenile',draw));
+          box.append(element('p','Çalışıyor · durum kendiliğinden yenilenir.','sub'));
         }
         chainList.append(box);
       }

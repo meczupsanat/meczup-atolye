@@ -829,13 +829,6 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   if (state.gemini) mode.value = chatDrafts.get(draftKey)?.mode || 'gemini';
   fillGeminiPicker(model, state.models, state.priced_models, chatDrafts.get(draftKey)?.model);
   const modelField = studioField('Gemini modeli', model);
-  const refreshModels = studioButton('Gemini modellerini güncelle', async () => {
-    const catalog = await api('/api/gemini-modeller', {});
-    if (!model.isConnected) return;
-    fillGeminiPicker(model, catalog.models, catalog.priced_models, model.value);
-    model.dispatchEvent(new Event('input'));
-    notify(Object.keys(catalog.models).length + ' Gemini modeli listelendi.');
-  });
   const modeButton = studioButton('', () => { settings.open = !settings.open; });
   modeButton.classList.add('chat-mode');
   modeButton.setAttribute('aria-label', 'Çalışma biçimi ve model');
@@ -1001,7 +994,6 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     const remote = mode.value === 'gemini';
     modeButton.textContent = remote ? 'Gemini' : 'Yerel';
     modelField.hidden = !remote;
-    refreshModels.hidden = !remote;
     context.hidden = !remote;
   };
   for (const control of [mode, model, message, context]) {
@@ -1071,7 +1063,7 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   const entry = element('div', '', 'chat-entry');
   entry.append(message, send.action);
   send.form.append(preview, status, entry);
-  settingsBody.append(studioField('Eser', project), studioField('Çalışma biçimi', mode), modelField, refreshModels, context);
+  settingsBody.append(studioField('Eser', project), studioField('Çalışma biçimi', mode), modelField, context);
   if (!agent && data.rooms[room]) {
     settingsBody.append(element('p', 'Bir ajana seslen: ' + data.rooms[room].map(name => '@' + name).join(' · '), 'studio-message'));
   }
@@ -1733,10 +1725,9 @@ async function showPublication(draft = {}, selectedId = '', connections = false)
     list.replaceChildren(...(cards.length ? cards : [element('p', isPhone ? 'Bekleyen yayın onayı yok.' : 'Henüz yayın taslağı yok.')]));
   };
   renderList(status);
-  panel.append(studioButton('Durumu yenile', async () => renderList(await api(publicationPath))));
   clearInterval(publicationRefresh);
   publicationRefresh = setInterval(async () => {
-    if (!panel.isConnected || panel.hidden || !deskDialog.open) {
+    if (!panel.isConnected || panel.hidden || (!isPhone && !deskDialog.open)) {
       clearInterval(publicationRefresh);
       return;
     }
@@ -2190,7 +2181,6 @@ async function refreshToday(force = false) {
 if (!isPhone) {
   byId('today-date').textContent = new Intl.DateTimeFormat('tr-TR', {dateStyle:'full', timeZone:'Europe/Istanbul'}).format(new Date());
   byId('today-work').addEventListener('change', () => { todayExpanded.clear(); refreshToday(true); });
-  byId('today-refresh').addEventListener('click', () => refreshToday(true));
   byId('desk-dialog').addEventListener('close', () => refreshToday(true));
   setInterval(refreshToday, 5000);
   byId('open-connections').addEventListener('click', () => studioAction(byId('open-connections'), () => showPublication({}, '', true)));

@@ -639,12 +639,6 @@ const agentWindow = isPhone ? null : adjustableWindow(agentBubble, {
 });
 byId('desk-dialog').addEventListener('close', () => deskReturnFocus?.focus({preventScroll:true}));
 
-byId('example').addEventListener('click', () => {
-  setTaskTarget('');
-  byId('title').value = 'Eşik · Klip girişi';
-  byId('brief').value = 'Eşik’in klip girişini Müzisyen ve Kurgu ile gözden geçirin. Vokal girişinin görüntüye nasıl bağlanacağını önerin.';
-  byId('brief').focus();
-});
 let pendingTaskRequest;
 let pendingTaskContext;
 // Extra charged Gemini reviewers are never enabled without explicit owner opt-in.

@@ -193,7 +193,6 @@ function episodeStudio(work, hub, state, refresh, episodeStatus) {
             await api('/api/bolum-hazirlik-islem',{work:work.id,action:'start',request_id:newRequestId(),preview:preview.id,approval:preview.approval,confirmed:true});draw();
           }));
         }),shown);
-        body.append(studioButton('Hazırlık durumunu yenile',draw));
         const runList=element('div');body.append(runList);let reviewing=false;let runSignature='';
         const renderRuns=items=>{
         const open=new Set([...runList.querySelectorAll('[data-episode-workflow][open]')].map(node=>node.dataset.episodeWorkflow));runList.replaceChildren();
@@ -619,10 +618,7 @@ function orchestraPane(work,container){
   for(const lim of data.free_limits||[])limits.append(element('p',lim.label+' ('+lim.period+'): '+lim.used_units+'/'+lim.hard_ceiling_99+' (üst sınır '+lim.limit_units+')'));
   const res=projectInput();const lbl=projectInput();const cap=projectInput('1000','number');
   limits.append(
-   studioButton('Tek tık: Gemini ücretsiz %99 freni kur (1500/gün)',async()=>{
-    await api('/api/orkestra-islem',{action:'free_limit',resource:'gemini_free',label:'Gemini ücretsiz',period:'daily',limit_units:1500,used_units:0});
-    notify('Gemini ücretsiz %99 freni (1485/1500) etkin.');await load('limits');
-   }),
+   element('p','Gemini bağlanınca ücretsiz kota için %99 freni kendiliğinden kurulur.','sub'),
    studioField('Kaynak kimliği',res),studioField('Kaynak adı',lbl),studioField('Ücretsiz toplam sınır',cap),
    studioButton('Ücretsiz %99 sınırını kaydet',async()=>{await api('/api/orkestra-islem',{action:'free_limit',resource:res.value,label:lbl.value,limit_units:Number(cap.value),used_units:0});await load('limits');}));
   area.append(limits);

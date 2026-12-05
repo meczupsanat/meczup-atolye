@@ -112,11 +112,6 @@ function renderS30Calendar(data, reload) {
     element('p', cal.brief || 'Önümüzdeki 14 günde etkinlik yok ya da henüz eşitlenmedi.', 'sub'));
   if (cal.last) box.append(element('p', 'Son eşitleme: ' + cal.last.slice(0, 16).replace('T', ' '), 'sub'));
   if (cal.error) box.append(element('p', cal.error, 'studio-error'));
-  box.append(studioButton('Takvimi şimdi eşitle', async () => {
-    const res = await api('/api/dis-servisler', {action: 'calendar_sync'});
-    notify(res.skipped ? 'Takvim izni yok; önce Google izinlerini genişlet.' : 'Takvim eşitlendi: ' + res.written + ' yazıldı, ' + res.removed + ' kaldırıldı.');
-    await reload();
-  }));
   return box;
 }
 

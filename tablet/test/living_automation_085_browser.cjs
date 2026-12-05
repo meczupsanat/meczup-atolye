@@ -221,8 +221,9 @@ finally:
     await autoSection.getByText(/Tasarı Aktif Radarı/).first().waitFor();
     await autoSection.getByText(/Radar İz Defteri/).first().waitFor();
     await autoSection.getByText(/Ücretsiz araştırma modeli:/).first().waitFor();
-    await autoSection.getByRole('button', {name: 'Seçili odaları şimdi tara', exact: true}).waitFor();
-    await autoSection.getByRole('button', {name: 'Tüm aktif odaları şimdi tara', exact: true}).waitFor();
+    // M3: tarama arka planda kendiliğinden; "şimdi tara" düğmeleri ve seçim kutuları kalktı.
+    await autoSection.getByText(/seçtiğin aralıkla kendiliğinden taranır/).first().waitFor();
+    assert.equal(await autoSection.getByRole('button', {name: /şimdi (tara|çalıştır|yenile)|^Bu odayı tara$/}).count(), 0);
     const musicPeriodSel = autoSection.getByLabel('Müzik Atölyesi tarama periyodu');
     await musicPeriodSel.waitFor();
     await musicPeriodSel.selectOption('1');
