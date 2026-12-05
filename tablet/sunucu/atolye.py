@@ -992,18 +992,14 @@ def choose_zero_token_stage_model(room='', agent='', text='', *, explicit_model=
     else:
         tier, reason = 'standard', 'Standart üretim/araştırma/sosyal içerik için dengeli Gemini Flash atandı (0 token · otomatik kademe).'
 
-    # S3: Rooms and agents reach Pro only by the owner's explicit choice (handled above) or Meczup's
-    # permission. Meczup grants it for heavy/critical work it routes itself, never while the monthly
-    # budget is at or above the 80% warning level. Meczup's own conversation always stays on Pro.
+    # Sahip kararı (5 Aralık 2026, M2c sonrası): Pro yalnız Meczup'un kendisinde. Odalar ve ajanlar Pro'ya
+    # kendiliğinden hiç çıkmaz (eski S3 "Meczup izni" kalktı); yalnız sahibin elle seçimiyle (yukarıda). Ağır ya da
+    # hassas iş (telif, hukuk, 6 Şubat, bütçe…) odada ücretsiz modelle yapılır; o konu Meczup'un Pro ile yaptığı son
+    # paket okumasında ayrıca denetlenir (meczup_final_read.sensitive_topics).
     if tier == 'strong' and r_key != 'Meczup' and a_key != 'Meczup':
-        level = budget_level if budget_level is not None else current_budget_level()
-        if str(route or '') == 'meczup' and level not in ('warn', 'over'):
-            reason = 'Meczup izni: ' + reason
-        else:
-            tier = 'standard'
-            reason = ('Aylık bütçe uyarı düzeyinde; Meczup otomatik Pro izni vermedi, Flash ile yürür (0 token · otomatik kademe).'
-                      if level in ('warn', 'over') else
-                      'Doğrudan oda/ajan işi Flash ile yürür; Pro yalnız senin seçiminle ya da Meczup izniyle (0 token · otomatik kademe).')
+        tier = 'standard'
+        reason = ('Oda/ajan işi ücretsiz modelle yürür; Pro yalnız Meczup\'ta ya da senin seçiminle. '
+                  'Hassas konu varsa Meczup son okumada Pro ile denetler (0 token · otomatik kademe).')
 
     model = resolve_live_gemini_tier(tier)
     if tier != 'strong' and r_key != 'Meczup' and a_key != 'Meczup':

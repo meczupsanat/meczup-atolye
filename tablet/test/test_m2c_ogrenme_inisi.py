@@ -21,6 +21,7 @@ from datetime import datetime, timedelta, timezone
 import atelier_hierarchy
 import atolye
 import desk_overview
+import meczup_final_read
 import meczup_self
 import model_learning
 import test_m2b_meczup_sureci as m2b
@@ -257,6 +258,25 @@ class LearnedPlans(unittest.TestCase):
         self.assertEqual([m for m, _ in self.calls], [m2b.NEON])
         self.assertEqual(plan_with('')['learned'], 3)
         self.assertEqual(self.calls, [])
+
+class ProStaysWithMeczup(unittest.TestCase):
+    """Sahip kararı (5 Aralık, M2c sonrası): Pro yalnız Meczup'ta; odalar kendiliğinden Pro'ya çıkmaz;
+    hassas konuyu Meczup son paket okumasında ayrıca denetler."""
+
+    def test_rooms_never_reach_pro_by_themselves(self):
+        for room, agent, text in (('Müzisyen', 'Müzisyen', 'beste'), ('Kurgu', 'Görsel Yönetmen', 'telif kontrolü'),
+                                  ('Redaktör', 'Şair', '6 Şubat anma şiiri')):
+            pick = atolye.choose_zero_token_stage_model(room, agent, text, route='meczup', budget_level='ok')
+            self.assertNotEqual(pick['tier'], 'strong', (room, pick))
+        self.assertEqual(atolye.choose_zero_token_stage_model('Meczup', 'Meczup', 'plan')['tier'], 'strong')
+        self.assertEqual(atolye.choose_zero_token_stage_model('Müzisyen', 'Müzisyen', 'beste', explicit_model='pro')['tier'],
+                         'strong')
+
+    def test_sensitive_topics_reach_meczups_final_read(self):
+        self.assertEqual(meczup_final_read.sensitive_topics("Eşik Bölüm 2'yi üret", 'partisyon ve bölümünde dinleyici'), [])
+        self.assertEqual(meczup_final_read.sensitive_topics('6 Şubat anma şiiri', 'başka şairin dizesinden alıntı'),
+                         ['telif', '6 Şubat ve acı gündem'])
+
 
 class CharacterProposals(unittest.TestCase):
     def setUp(self):

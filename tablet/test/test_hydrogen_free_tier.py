@@ -53,12 +53,13 @@ class HydrogenTest(unittest.TestCase):
         pick = atolye.choose_zero_token_stage_model('publishing', 'Sosyal Medya Koordinatörü', 'paylaşım metni hazırla')
         self.assertEqual((pick['model'], pick['tier']), (HYD, 'standard'))
         self.assertIn('Hydrogen', pick['reason'])
-        # S3 aynen: Meczup Pro; Meczup izniyle Pro alan oda Pro; açık Flash seçimi Flash.
+        # Meczup Pro; odalar Meczup üzerinden gelse de Pro'ya kendiliğinden çıkmaz (sahip, 5 Aralık); açık Flash seçimi Flash.
         self.assertNotEqual(atolye.choose_zero_token_stage_model('Meczup', 'Meczup', 'x')['model'], HYD)
         with patch.object(atolye, 'current_budget_level', return_value='ok'):
-            strong = atolye.choose_zero_token_stage_model('Müzisyen', 'Müzisyen', 'beste', route='meczup')
-        self.assertEqual(strong['tier'], 'strong')
-        self.assertNotEqual(strong['model'], HYD)
+            room = atolye.choose_zero_token_stage_model('Müzisyen', 'Müzisyen', 'beste', route='meczup')
+        self.assertEqual((room['tier'], room['model']), ('standard', HYD))
+        self.assertEqual(atolye.choose_zero_token_stage_model('Müzisyen', 'Müzisyen', 'beste', explicit_model='pro')['tier'],
+                         'strong')
         self.assertEqual(atolye.choose_zero_token_stage_model('x', 'y', 'z', explicit_model='flash')['model'], self.flash)
         # Oda denetimi (ajanı Pro olsa da) ücretsiz katmanda Hydrogen.
         self.assertEqual(atolye.choose_zero_token_stage_model('Müzisyen', '', 'oda denetimi',

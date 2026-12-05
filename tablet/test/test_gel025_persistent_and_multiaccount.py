@@ -243,18 +243,12 @@ class Gel025PersistentAndMultiAccountTests(unittest.TestCase):
             self.assertEqual(meczup_pick['tokens_for_routing'], 0)
             self.assertEqual(meczup_pick['model'], 'gemini-3.1-pro-preview')
 
-            # S3: a heavy creative room reaches Pro only through Meczup's permission or the owner's choice.
-            creative_pick = atolye.choose_zero_token_stage_model('Müzisyen', 'Müzisyen', 'Güfte ve akustik gitar aranjmanı',
-                                                                 route='meczup', budget_level='ok')
-            self.assertEqual(creative_pick['tokens_for_routing'], 0)
-            self.assertEqual(creative_pick['model'], 'gemini-3.1-pro-preview')
-            self.assertIn('Meczup izni', creative_pick['reason'])
-            direct_pick = atolye.choose_zero_token_stage_model('Müzisyen', 'Müzisyen', 'Güfte ve akustik gitar aranjmanı',
-                                                               route='room', budget_level='ok')
-            self.assertEqual(direct_pick['model'], 'gemini-3.8-flash')
-            tight_pick = atolye.choose_zero_token_stage_model('Müzisyen', 'Müzisyen', 'Güfte ve akustik gitar aranjmanı',
-                                                              route='meczup', budget_level='warn')
-            self.assertEqual(tight_pick['model'], 'gemini-3.8-flash')
+            # Sahip kararı (5 Aralık): odalar/ajanlar Pro'ya kendiliğinden çıkmaz; Meczup üzerinden gelse de.
+            for route, level in (('meczup', 'ok'), ('room', 'ok'), ('meczup', 'warn')):
+                pick = atolye.choose_zero_token_stage_model('Müzisyen', 'Müzisyen', 'Güfte ve akustik gitar aranjmanı',
+                                                            route=route, budget_level=level)
+                self.assertEqual((pick['tokens_for_routing'], pick['tier'], pick['model']), (0, 'standard', 'gemini-3.8-flash'))
+                self.assertNotIn('Meczup izni', pick['reason'])
             owner_pick = atolye.choose_zero_token_stage_model('Müzisyen', 'Müzisyen', 'Güfte', explicit_model='pro', budget_level='warn')
             self.assertEqual(owner_pick['model'], 'gemini-3.1-pro-preview')
             meczup_tight = atolye.choose_zero_token_stage_model('Meczup', 'Meczup', 'Plan', budget_level='warn')
@@ -296,8 +290,9 @@ class Gel025PersistentAndMultiAccountTests(unittest.TestCase):
                     'request_id': 'req-rues-0-token-multi',
                 })
                 by_room = {s['room']: s for s in chain['stages']}
-                self.assertEqual(by_room['Müzisyen']['model'], 'gemini-3.1-pro-preview')
-                self.assertEqual(by_room['Kurgu']['model'], 'gemini-3.1-pro-preview')
+                # Sahip kararı (5 Aralık): Pro yalnız Meczup'ta; ağır yaratıcı odalar da ücretsiz/uygun modelle.
+                self.assertEqual(by_room['Müzisyen']['model'], 'gemini-3.8-flash')
+                self.assertEqual(by_room['Kurgu']['model'], 'gemini-3.8-flash')
                 self.assertEqual(by_room['social']['model'], 'gemini-3.8-flash')
                 self.assertEqual(by_room['analysis']['model'], 'gemini-3.8-flash')
                 self.assertTrue(all(s.get('routing_tokens') == 0 for s in chain['stages']))
