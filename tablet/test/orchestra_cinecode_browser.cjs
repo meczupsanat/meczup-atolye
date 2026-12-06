@@ -137,7 +137,7 @@ finally:fx.doCleanups()
   const synth=page.waitForResponse(r=>r.url().endsWith('/api/trend-radar-islem')&&r.request().postDataJSON().action==='synthesize');
   await section.getByRole('button',{name:'Kaynaklardan trend ve proje önerisi üret',exact:true}).click();
   assert.equal((await synth).status(),200);
-  const pitchSummary=section.locator('details > summary').filter({hasText:/Trend önerisi:.*pending/}).first();
+  const pitchSummary=section.locator('details > summary').filter({hasText:/Trend önerisi:.*Bekliyor/}).first();
   await pitchSummary.click();
   const decided=page.waitForResponse(r=>r.url().endsWith('/api/trend-radar-islem')&&r.request().postDataJSON().action==='decide');
   await section.getByRole('button',{name:'Onayla ve görev aç',exact:true}).first().click();

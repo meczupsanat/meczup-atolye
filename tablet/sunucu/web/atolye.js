@@ -167,9 +167,61 @@ async function api(path, body) {
   return data;
 }
 
+// M9 (İ2): ekrana giden her metin tek süzgeçten geçer. Türkçe seçiliyken ISO saat ("2026-12-06T10:15…"),
+// model kimliği ("gemini-3.1-pro-preview"), iç tür/durum anahtarı ("daily_summary", "deadline") ve iç kod
+// başlığı ("K4 · …", "(K10 · K17)") görünmez. Ekran metni taraması (m9_ekran_metni_browser.cjs) kalanı yakalar.
+const EKRAN_AY = ['Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu','Eyl','Eki','Kas','Ara'];
+const EKRAN_TR_SAAT = new Intl.DateTimeFormat('tr-TR', {timeZone:'Europe/Istanbul', year:'numeric', month:'numeric',
+  day:'numeric', hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
+// Tek başına (ya da " · " ile ayrılmış parça olarak) gelen iç anahtarların ekrandaki adı.
+const EKRAN_ANAHTAR = {
+  daily_summary:'Günlük özet', weekly_plan:'Haftalık plan', deadline:'Son başvuru hatırlatması',
+  file_check:'Dosya denetimi', delivery_notice:'Teslim haberi', reminder:'Hatırlatma',
+  pending:'Bekliyor', queued:'Kuyrukta', running:'Çalışıyor', paused:'Duraklatıldı', failed:'Başarısız',
+  done:'Tamam', completed:'Tamamlandı', cancelled:'İptal edildi', canceled:'İptal edildi', approved:'Onaylandı',
+  rejected:'Reddedildi', draft:'Taslak', ready:'Hazır', uncertain:'Sonucu belirsiz', succeeded:'Başarılı',
+  awaiting_owner:'Kararını bekliyor', awaiting_review:'Denetim bekliyor', awaiting_revision:'Düzeltme bekliyor',
+  blocked:'Durdu', planned:'Planlandı', active:'Etkin', error:'Hata',
+  delivered:'Teslim edildi', public:'Herkese açık', private:'Özel', unlisted:'Liste dışı', published:'Yayımlandı',
+};
+function ekranSaat(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  const parts = Object.fromEntries(EKRAN_TR_SAAT.formatToParts(date).map(p => [p.type, p.value]));
+  const thisYear = EKRAN_TR_SAAT.formatToParts(new Date()).find(p => p.type === 'year').value;
+  return parts.day + ' ' + EKRAN_AY[Number(parts.month) - 1] + (parts.year === thisYear ? '' : ' ' + parts.year)
+    + ' ' + parts.hour + ':' + parts.minute;
+}
+function ekranGun(value) {
+  const [year, month, day] = value.split('-').map(Number);
+  const thisYear = Number(EKRAN_TR_SAAT.formatToParts(new Date()).find(p => p.type === 'year').value);
+  return day + ' ' + EKRAN_AY[month - 1] + (year === thisYear ? '' : ' ' + year);
+}
+function ekranModel(id) {
+  const tokens = id.toLowerCase().replace(/^gemini-[\d.]+-?/, '').split('-');
+  if (tokens.includes('pro')) return 'Pro';
+  if (tokens[0] === 'flash') return tokens.includes('lite') ? 'Flash-Lite' : 'Flash';
+  if (/^[a-z]{3,20}$/.test(tokens[0]) && !['preview','latest','exp'].includes(tokens[0]))
+    return tokens[0][0].toUpperCase() + tokens[0].slice(1);
+  return 'Gemini';
+}
+function ekranMetni(value) {
+  if (typeof value !== 'string' || !value) return value;
+  let text = value
+    .replace(/\b(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?\b/g,
+      (all, day, time, zone) => ekranSaat(day + 'T' + time + (zone || (all.includes('T') ? 'Z' : '+03:00'))))
+    .replace(/(?<![\w/.-])(\d{4}-\d{2}-\d{2})(?![\w/.-])/g, (all, day) => ekranGun(day))
+    .replace(/\bgemini-[\w.-]*\d[\w.-]*/gi, id => ekranModel(id))
+    .replace(/^(?:[SKDM]\d{1,2}(?:-[a-z0-9]+)?)\s+·\s+/, '')
+    .replace(/\s*\((?:[SKDM]\d{1,2}(?:\s*·\s*[SKDM]\d{1,2})*)\)/g, '');
+  if (/(^|\s·\s)[a-z][a-z_]*(\s·\s|$)/.test(text))
+    text = text.split(' · ').map(part => EKRAN_ANAHTAR[part] || part).join(' · ');
+  return text;
+}
+
 function element(tag, value, className) {
   const node = document.createElement(tag);
-  if (value) node.textContent = value;
+  if (value) node.textContent = ekranMetni(value);
   if (className) node.className = className;
   return node;
 }

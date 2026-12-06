@@ -1,0 +1,19 @@
+// M9 (İ2): ekranda görünmemesi gereken kalıplar. Hem masa hem telefon taramasında aynı kural.
+// Özel isimler (YouTube, Gemini, Suno …) ve yerleşik kısaltmalar (API, MP4, RSS …) kalıplara takılmaz.
+const RULES=[
+ ['ISO saat',/(?<![\w/.-])\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?(?![\w/.-])/g],
+ ['iç anahtar',/(?<![\w./@:%-])[a-zçğıöşü]+(?:_[a-zçğıöşü0-9]+)+(?![\w./@-])/g],
+ ['model kimliği',/\b(?:gemini|gemma|gpt|claude|lyria|imagen|veo)-[\w.-]*\d[\w.-]*/gi],
+ ['ham kimlik',/\b(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{16,})\b/g],
+ ['iç kod başlık',/(?:^|[\s(“"])(?:S\d{1,2}|GEL-\d{3}|ADR-\d{3}|K\d{1,2}|D\d{1,2}|M\d{1,2})(?:-[a-zA-Z0-9]+)?\s*[·:]\s/g],
+ ['ham JSON',/[{[]\s*"[^"\n]{1,40}"\s*:/g],
+ ['İngilizce durum',/\b(?:pending|running|queued|failed|approved|rejected|completed|cancel(?:l)?ed|draft|deadline|daily_summary|undefined|null|NaN|true|false|ready|paused|uncertain|succeeded|error)\b/g],
+];
+function scan(text){
+ const out=[];
+ for(const line of String(text||'').split('\n')){
+  for(const [kind,rule] of RULES){rule.lastIndex=0;let m;while((m=rule.exec(line))){out.push({kind,match:m[0].trim(),line:line.trim().slice(0,160)});}}
+ }
+ return out;
+}
+module.exports={scan,RULES};

@@ -27,7 +27,7 @@ function renderAutonomySettingsSection(onReload) {
     // --- K4 3-Katmanlı Otonomi & Bütçe Kuralları ---
     const k4Card = element('article', '', 'studio-record');
     k4Card.append(
-      element('h3', 'K4 · 3 Katmanlı Otonomi ve Bütçe Kuralları'),
+      element('h3', '3 Katmanlı Otonomi ve Bütçe Kuralları'),
       element('p',
         'Katman 1 (Otomatik): İç sohbet, taslak, altyazı/çeviri taslağı, tablette 2.5D video ve %99 frenli ücretsiz çağrılar. ' +
         'Katman 2 (Limit içi otomatik): Bütçe sınırın içindeki ücretli işlemler otomatik yürür, muhasebeye işlenir; aşım olursa sorulur. ' +
@@ -107,7 +107,7 @@ function renderAutonomySettingsSection(onReload) {
     // --- K14 Ev Dışından Telefon Erişimi (Tailscale / HTTPS) ---
     const remoteCard = element('article', '', 'studio-record');
     remoteCard.append(
-      element('h3', 'K14 · Ev Dışından Telefon Erişimi'),
+      element('h3', 'Ev Dışından Telefon Erişimi'),
       element('p',
         'Tablet veya bilgisayar evde açıkken dışarıdan telefonla Atölye’yi yönetmek için Tailscale adresini ' +
         '(ör. https://matepad.tailnet.ts.net veya http://100.x.y.z:8766) bir kez kaydet; telefon eşleştirme QR kodu bu adresi otomatik üretir.',
@@ -139,7 +139,7 @@ function renderAutonomySettingsSection(onReload) {
     const hasFfmpeg = (toolsData.tools || []).some(t => t.id === 'render_video' && t.available);
     const pcCard = element('details', '', 'studio-record');
     pcCard.append(
-      element('summary', 'K5 · Cihaz Yeteneği & Bilgisayar Köprüsü (' + (hasFfmpeg ? 'Bilgisayar / FFmpeg hazır' : 'Tablet kipi · FFmpeg gerekmez') + ')'),
+      element('summary', 'Cihaz Yeteneği & Bilgisayar Köprüsü (' + (hasFfmpeg ? 'Bilgisayar / FFmpeg hazır' : 'Tablet kipi · FFmpeg gerekmez') + ')'),
       element('p',
         hasFfmpeg
           ? 'Bu cihazda FFmpeg ve masaüstü medya araçları hazır. "Videoyu hazırla" komutu yüksek kaliteli MP4 üretir.'
@@ -161,7 +161,7 @@ async function showAutonomySettings() {
 function renderMultiSocialSection(reload) {
   const wrap = element('section', '', 'studio-record multi-social-panel');
   wrap.append(
-    element('h3', 'Çoklu Hesap, Oda Eşlemesi ve Tek Tıkla Kalıcı Bağlantı (K10 · K17)'),
+    element('h3', 'Çoklu Hesap, Oda Eşlemesi ve Tek Tıkla Kalıcı Bağlantı'),
     element('p',
       'Her platformda birden fazla hesap bağlayabilirsin (ör. Ana Meczup hesabı + oda bazlı hesaplar). ' +
       'Bir kez bağladığın hesaplar sen koparana kadar şifreli kasada kalıcı kalır ve süresi yaklaştığında arka planda yenilenir.',
@@ -1011,7 +1011,7 @@ function renderWorkAutomationCards(work, refresh) {
 
   // Card 2: K11 Global Language & Dubbing Studio
   const dubCard = element('details', '', 'studio-record');
-  dubCard.append(element('summary', 'K11 · Global Dil Stratejisi ve Sesli Dublaj Stüdyosu'));
+  dubCard.append(element('summary', 'Global Dil Stratejisi ve Sesli Dublaj Stüdyosu'));
   const dubBody = element('div');
   dubCard.append(dubBody);
 
@@ -1128,14 +1128,14 @@ function trustUndoButton(kind, id, reload) {
 
 function renderTrustSection(onChange) {
   const wrap = element('details', '', 'studio-record trust-section');
-  const summary = element('summary', 'S1 · Güven ve her zaman onay');
+  const summary = element('summary', 'Güven ve her zaman onay');
   const host = element('div', '', 'studio-list');
   wrap.append(summary, host);
   const load = async () => {
     const data = await api('/api/guven');
     if (!wrap.isConnected) return;
     const trusted = data.units.filter(u => u.state === 'trusted');
-    summary.textContent = 'S1 · Güven ve her zaman onay · ' + trusted.length + ' güvenilen tür' +
+    summary.textContent = 'Güven ve her zaman onay · ' + trusted.length + ' güvenilen tür' +
       (data.suggestions.length ? ' · ' + data.suggestions.length + ' öneri bekliyor' : '');
     wrap.open = wrap.open || data.suggestions.length > 0;
     host.replaceChildren(element('p',
@@ -1185,7 +1185,7 @@ function renderTrustSection(onChange) {
     }
 
     const always = element('details', '', 'studio-record trust-always');
-    always.append(element('summary', 'S2 · Güven verilse bile her zaman sana gelenler'));
+    always.append(element('summary', 'Güven verilse bile her zaman sana gelenler'));
     const ul = element('ul');
     for (const a of data.always) ul.append(element('li', a.label + ' — ' + a.examples));
     always.append(ul, element('p', 'Denetim cihazda, sıfır token ile yapılır; şüphede sana sorar. Gerekçe kartta tek satırla görünür.', 'sub'));
@@ -1227,7 +1227,7 @@ function renderTrustSection(onChange) {
 // S18: oda/ajan karnesi — onay oranı, düzeltme, süre, maliyet.
 function renderScorecardSection() {
   const wrap = element('details', '', 'studio-record scorecard-section');
-  const summary = element('summary', 'S18 · Oda karnesi');
+  const summary = element('summary', 'Oda karnesi');
   const host = element('div', '', 'studio-list');
   const period = studioSelect([['30', 'Son 30 gün'], ['7', 'Son 7 gün'], ['90', 'Son 90 gün'], ['0', 'Tümü']]);
   wrap.append(summary, studioField('Dönem', period), host);
@@ -1237,7 +1237,7 @@ function renderScorecardSection() {
   const load = async () => {
     const data = await api(queryPath('/api/oda-karnesi', {days: period.value}));
     if (!wrap.isConnected) return;
-    summary.textContent = 'S18 · Oda karnesi · ' + data.rooms.length + ' oda · ' + data.agents.length + ' ajan';
+    summary.textContent = 'Oda karnesi · ' + data.rooms.length + ' oda · ' + data.agents.length + ' ajan';
     host.replaceChildren();
     // S10: Finans isabet karnesi aynı defterden (öngörü hit/miss); dönemden bağımsız toplam.
     const forecastLine = data.forecast ? element('p', 'Finans · ' + data.forecast.line, 'sub scorecard-forecast') : null;

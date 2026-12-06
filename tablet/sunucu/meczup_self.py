@@ -389,3 +389,19 @@ _ISO = re.compile(r'\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-
 def humanize_times(text):
     """Model cevabında kaçan ISO saatleri Türkiye saatiyle insan diline çevirir."""
     return _ISO.sub(lambda m: tr_time(m.group(0)) or m.group(0), str(text or ''))
+
+
+# M9 (İ2): istemin bölüm adları (``meczup_görevleri``, ``güncel_kararlar`` …) cevaba kaçınca insan diline döner
+# (cihazda görüldü, 5 Aralık 16:41). Dosya adı, adres ve kod bloğu dokunulmaz.
+_KEY = re.compile(r'`?(?<![\w./@:%-])([a-zçğıöşü]+(?:_[a-zçğıöşü0-9]+)+)(?![\w./@-])`?')
+_MODEL = re.compile(r'\bgemini-[\w.-]*\d[\w.-]*', re.I)
+
+
+def screen_text(text):
+    """Cevabı ekrana hazırlar: ISO saat → Türkiye saati, model kimliği → adı, iç anahtar → sözcükler."""
+    import meczup_planner
+    parts = re.split(r'(```.*?```)', humanize_times(text), flags=re.S)
+    for i in range(0, len(parts), 2):
+        part = _MODEL.sub(lambda m: meczup_planner.model_label(m.group(0)).replace('model', 'Gemini'), parts[i])
+        parts[i] = _KEY.sub(lambda m: m.group(1).replace('_', ' '), part)
+    return ''.join(parts)

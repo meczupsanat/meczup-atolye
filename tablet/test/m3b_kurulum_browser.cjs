@@ -120,7 +120,7 @@ finally:
     if (!(await page.locator('#desk-settings:not([inert])').count())) await page.locator('#open-settings').click();
     await page.locator('#desk-settings:not([inert]) #open-setup').click();
     await page.getByRole('heading', {name: 'Kurallar ve kurulum', exact: true}).waitFor();
-    await content.getByRole('heading', {name: /K4 · 3 Katmanlı Otonomi ve Bütçe Kuralları/}).waitFor();
+    await content.getByRole('heading', {name: /3 Katmanlı Otonomi ve Bütçe Kuralları/}).waitFor();
     await content.getByRole('button', {name: 'Otomasyon kurallarını kaydet', exact: true}).waitFor();
     for (const summary of [/^Model bütçesi ve kullanım/, /^Ücretsiz kaynak %99 freni/, /^Gündem kaynakları ve takvim/, /^Gece yedeği/, /^MP4 istasyonu/])
       await content.locator('summary').filter({hasText: summary}).first().waitFor();

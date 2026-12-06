@@ -52,8 +52,8 @@ def line(item):
         return 'Meczup paketi okuyor (Pro)…'
     if item['state'] == 'done':
         import meczup_planner
-        label = (f"Pro · {item['model']}" if 'pro' in str(item['model']).lower()
-                 else meczup_planner.model_label(item['model']))
+        # M9: ekranda model kimliği değil adı ("Pro", "Hydrogen").
+        label = meczup_planner.model_label(item['model'])
         # Sahip (5 Aralık 2026): Pro'ya ulaşılamadıysa hangi modelle okunduğu ve neden söylenir.
         return (f"Meczup okudu ({label}): "
                 + ('Hazır' if item['verdict'] == 'HAZIR' else 'Düzeltme öneriyor' if item['verdict'] == 'DUZELT'

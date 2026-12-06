@@ -323,7 +323,7 @@ function renderAcceptanceSection() {
     if (!wrap.isConnected) return;
     const s = data.session;
     wrap.querySelector('summary').textContent = 'Kabul sihirbazı' + (s ? ' · ' + data.progress.done + '/' + data.total : '');
-    host.replaceChildren(element('p', 'Kabul listesi, ' + data.total + ' adım (S29): Atölye doğrulayabildiğini kendisi doğrular, '
+    host.replaceChildren(element('p', 'Kabul listesi, ' + data.total + ' adım: Atölye doğrulayabildiğini kendisi doğrular, '
       + 'ekran mantığı tek bakışa iner, gerçek işte yaşananlar olunca sorulur; sana bağlantılar ve yargı kalır. '
       + 'Her cevaba sürüm, cihaz ve zaman kendiliğinden eklenir; yarım kalırsa kaldığı yerden sürer.', 'sub'));
     const actions = element('div', '', 'studio-actions');

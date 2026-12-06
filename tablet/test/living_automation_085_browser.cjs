@@ -168,7 +168,7 @@ finally:
     // 1A. K4 + K14 kuralları ve uzak telefon adresi Ayarlar → Kurallar ve kurulum'da (M3b-5b)
     await pad.locator('#open-settings').click();
     await pad.locator('#desk-settings:not([inert]) #open-setup').click();
-    await pad.getByRole('heading', {name: /K4 · 3 Katmanlı Otonomi ve Bütçe Kuralları/}).waitFor();
+    await pad.getByRole('heading', {name: /3 Katmanlı Otonomi ve Bütçe Kuralları/}).waitFor();
     await pad.getByLabel('Aylık ücretli model üst sınırı (USD · aşarsa onayın istenir)').fill('7.50');
     const [k4Resp] = await Promise.all([
       pad.waitForResponse(r => r.url().includes('/api/otonomi-kurallari') && r.request().method() === 'POST'),
@@ -204,7 +204,7 @@ finally:
     await pad.getByText(/Meczup Müzik X/).waitFor();
     await pad.getByText(/Kalıcı \(Şifreli Kasa\)/).waitFor();
     // S30: dış servisler paneli Bağlantılar'da (Google bağlı değil → izin satırları "bağlı değil").
-    await pad.getByRole('heading', {name: 'Dış servisler (S30)', exact: true}).waitFor();
+    await pad.getByRole('heading', {name: 'Dış servisler', exact: true}).waitFor();
     const s30 = pad.locator('#desk-content .s30-panel');
     for (const part of ['[data-s30-service="gmail"]', '[data-s30-service="drive"]', '[data-s30-service="calendar"]',
       '.s30-gmail', '.s30-drive', '.s30-calendar', '[data-mirror="facebook"]', '[data-mirror="threads"]', '.s30-evds', '.s30-dist'])
@@ -276,10 +276,10 @@ finally:
     await allowFullBox.check();
     await pad.getByRole('button', {name: 'Eser ayarını elle kaydet', exact: true}).click();
 
-    await pad.getByText('K11 · Global Dil Stratejisi ve Sesli Dublaj Stüdyosu', {exact: true}).click();
+    await pad.getByText('Global Dil Stratejisi ve Sesli Dublaj Stüdyosu', {exact: true}).click();
     // S11: proje başına dublaj ayarı. Eser ayarı kaydı kartları yeniden çizebilir (kapalı gelir): açık tut ve içeriği bekle.
     await pad.waitForFunction(() => {
-      const card = [...document.querySelectorAll('details')].find(d => d.querySelector('summary')?.textContent === 'K11 · Global Dil Stratejisi ve Sesli Dublaj Stüdyosu');
+      const card = [...document.querySelectorAll('details')].find(d => d.querySelector('summary')?.textContent === 'Global Dil Stratejisi ve Sesli Dublaj Stüdyosu');
       if (card && !card.open) card.open = true;
       return card && /Dublaj (açık|kapalı) · /.test(card.textContent) && card.querySelector('button');
     });

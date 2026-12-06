@@ -59,7 +59,7 @@ finally:stop.set();thread.join(2);fx.doCleanups()
   fixture.stdin.write('advance\n');
   await waitForPageState(page,async({work,release})=>(await api(queryPath('/api/bolum-yayin',{work}))).items.find(row=>row.id===release)?.entries[0].analysis?.state==='delivered',{work:info.work,release:receipt.id});
   try{
-    await card.getByText('1 günlük ölçüm · ready · 1/3 deneme',{exact:true}).waitFor();
+    await card.getByText('1 günlük ölçüm · Hazır · 1/3 deneme',{exact:true}).waitFor();
   }catch(error){
     console.error('Measurement card diagnostics',JSON.stringify({card:await card.evaluate(node=>({open:node.open,text:node.textContent})),
       state:await page.evaluate(work=>api(queryPath('/api/bolum-yayin',{work})),info.work),errors,fixture:stderr}));throw error;

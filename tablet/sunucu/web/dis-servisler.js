@@ -4,7 +4,7 @@ const S30_STATE_TEXT = {hazir: 'Hazır', izin: 'İzin bekliyor (bir kez genişle
 function renderS30Section() {
   const wrap = element('section', '', 'studio-record s30-panel');
   wrap.dataset.s30 = '1';
-  wrap.append(element('h3', 'Dış servisler (S30)'),
+  wrap.append(element('h3', 'Dış servisler'),
     element('p', 'Her servis bir kez bağlanır ve kalıcı kalır. Gönderim ve yayın her zaman senin onayınla.', 'sub'));
   const host = element('div', '', 'studio-list');
   wrap.append(host);
@@ -110,7 +110,7 @@ function renderS30Calendar(data, reload) {
   box.append(element('strong', 'Google Takvim · "Meczup" takvimi'),
     element('p', 'Planlı yayınlar Atölye\'nin kendi takvimine yazılır; takvimlerindeki etkinlikler Meczup\'un günlük özetine girer. Saatte bir kendiliğinden.', 'sub'),
     element('p', cal.brief || 'Önümüzdeki 14 günde etkinlik yok ya da henüz eşitlenmedi.', 'sub'));
-  if (cal.last) box.append(element('p', 'Son eşitleme: ' + cal.last.slice(0, 16).replace('T', ' '), 'sub'));
+  if (cal.last) box.append(element('p', 'Son eşitleme: ' + ekranSaat(cal.last), 'sub'));
   if (cal.error) box.append(element('p', cal.error, 'studio-error'));
   return box;
 }

@@ -60,7 +60,7 @@ finally:stop.set();thread.join(2);fx.doCleanups()
   await waitForPageState(page,async work=>{const row=(await api(queryPath('/api/bolum-ceviri',{work}))).items[0];return row?.state==='awaiting_review'&&row.parts[0].corrections===1;},info.work);
   const after=(await page.evaluate(work=>api(queryPath('/api/bolum-ceviri',{work})),info.work)).items[0];assert.equal((await stats()).calls,scope.parts+1);
   for(let i=1;i<after.parts.length;i++)assert.deepEqual(after.parts[i].outputs,before.parts[i].outputs);
-  await card.getByText('Parça 1 · done · ek düzeltme 1/2',{exact:true}).waitFor();
+  await card.getByText('Parça 1 · Tamam · ek düzeltme 1/2',{exact:true}).waitFor();
   const downloaded=page.waitForEvent('download');await card.getByRole('button',{name:'İndir · en-taslak.srt',exact:true}).click();
   const file=await downloaded;const text=fs.readFileSync(await file.path(),'utf8');assert.ok(text.startsWith('1\n00:00:00,000 --> 00:00:00,009\nA quieter line at the Threshold.'));
   assert.equal((text.match(/ --> /g)||[]).length,800);assert.ok(text.includes('800\n00:00:07,990 --> 00:00:07,999'));

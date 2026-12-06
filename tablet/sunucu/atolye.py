@@ -3926,7 +3926,7 @@ class Handler(BaseHTTPRequestHandler):
                         answer=episode_status.local_reply(db,asset_root(),data['message']) or meczup_dialogue.local_note(claim)
                 with database() as db:
                     db.execute('BEGIN IMMEDIATE')
-                    done = meczup_dialogue.complete(db,claim,meczup_self.humanize_times(answer))
+                    done = meczup_dialogue.complete(db,claim,meczup_self.screen_text(answer))
                     if launched and offer:
                         meczup_intent.accept(db, offer['turn'])
                         meczup_intent.link(db, done['id'], intent='confirm', state='launched',

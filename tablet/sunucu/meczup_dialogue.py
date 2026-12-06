@@ -45,6 +45,9 @@ def initialize(db):
 def listing(db):
     turns=[dict(row) for row in db.execute("""SELECT id,message,answer,mode,model,created
       FROM meczup_conversation ORDER BY created DESC,id DESC LIMIT ?""",(MAX_TURNS,))]
+    import meczup_self  # M9: eski kayıtlarda kaçmış iç anahtar ve kimlikler de ekrana insan diliyle gelir.
+    for turn in turns:
+        turn['answer'] = meczup_self.screen_text(turn['answer']) if turn['answer'] else turn['answer']
     k4_direct = False
     try:
         import autonomy_policy

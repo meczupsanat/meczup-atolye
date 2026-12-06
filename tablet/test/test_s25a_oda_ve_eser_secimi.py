@@ -226,7 +226,7 @@ class ChainAndWorkChoiceTests(unittest.TestCase):
         self.assertIn('Görsel ve Kurgu, Müzik Atölyesi teslimini bekler', seen['prompt'])
         listed = self.fx.api(f'/api/hiyerarsi?work={self.esik}')
         chain = next(c for c in listed['chains'] if c['id'] == launched['run'])
-        self.assertEqual(chain['meczup_read']['line'], 'Meczup okudu (Pro · gemini-3.1-pro-preview): Düzeltme öneriyor')
+        self.assertEqual(chain['meczup_read']['line'], 'Meczup okudu (Pro): Düzeltme öneriyor')
         self.assertIn('müzik temposuna', chain['meczup_read']['text'])
         # Model hatası (ör. bütçe) kural denetimine düşer, işi durdurmaz.
         self.fx.api('/api/hiyerarsi-islem', {'action': 'decide', 'run': launched['run'], 'decision': 'revise',
