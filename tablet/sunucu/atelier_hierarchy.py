@@ -2651,7 +2651,9 @@ def capabilities_matrix(db, data_dir, *, gemini_connected=False, youtube_account
         priorities.append({'kind': 'setup', 'title': 'Canlı düşünme için Gemini anahtarını bir kez kaydet',
                            'hint': 'Şifreli kasada saklanır; uygulama kapanıp açılsa da silinmez.'})
     if db.execute("SELECT 1 FROM sqlite_master WHERE name='studio_notices'").fetchone():
-        urgent = db.execute("SELECT title FROM studio_notices WHERE read=0 ORDER BY created DESC LIMIT 1").fetchone()
+        # M6: kaynak haberi (eski "Kaynak olayı") "yaklaşan fırsat" diye öne çıkmaz.
+        urgent = db.execute("SELECT title FROM studio_notices WHERE read=0 AND kind!='Kaynak olayı' "
+                            "ORDER BY created DESC LIMIT 1").fetchone()
         if urgent:
             priorities.append({'kind': 'deadline', 'title': urgent['title'], 'hint': 'Yaklaşan fırsat veya takvim uyarısı.'})
     if not priorities:

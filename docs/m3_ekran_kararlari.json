@@ -70,13 +70,6 @@
    "gerekce": "Bölüm açma, geri dönme, sekme. İş yapmaz; kalır. (Eser içindekiler M11'de sadeleşir, pencereler M17'de sayfa içine iner.)"
   },
   {
-   "dosya": "project-center.js",
-   "etiket": "Bu kaynağı şimdi tara",
-   "karar": "otomatik-adayı",
-   "madde": "M6",
-   "gerekce": "Kaynak, rutinler açıksa vakti gelince kendiliğinden taranıyor; rutinler kapalıyken tek yol bu. M6'da kaynak olayları tek satıra inerken rutin açık/kapalı durumu oraya taşınır ve düğme kalkar."
-  },
-  {
    "dosya": "flow.js",
    "etiket": "sn$",
    "karar": "istek",
@@ -124,9 +117,8 @@
   {
    "dosya": "project-center.js",
    "etiket": "^Okundu$|^Bir saat ertele$",
-   "karar": "sonraki",
-   "madde": "M6",
-   "gerekce": "'Kaynak olayı' kartları M6'da tek satıra iner."
+   "karar": "vazgeç",
+   "gerekce": "M6: kaynak başına 'Kaynak olayı' kartları kalktı (Bugün'de ve Rutinler'de tek satır). Okundu / Bir saat ertele yalnız sahibin kendi hatırlatmasında, son başvuru uyarısında ve rutin özetinde kalır: bildirimi kapatma ya da erteleme."
   },
   {
    "dosya": "project-center.js",
@@ -610,6 +602,11 @@
    "dosya": "telefon.js",
    "etiket": "Şimdilik değil",
    "gerekce": "M4: otomasyon önerisi kartındaki 'Hayır' ile aynı karar."
+  },
+  {
+   "dosya": "project-center.js",
+   "etiket": "Bu kaynağı şimdi tara",
+   "gerekce": "M6: rutinler açıkken kaynak yarım saatte bir kendiliğinden taranıyor (atolye.research_worker → studio_automation.scan); kartta artık açık/kapalı durumu yazıyor."
   }
  ],
  "tavan": [
@@ -636,6 +633,10 @@
   {
    "adım": "M4",
    "sayı": 714
+  },
+  {
+   "adım": "M6",
+   "sayı": 713
   }
  ]
 }

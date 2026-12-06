@@ -2427,6 +2427,7 @@ def _run_meczup_creative_pipeline(
     return {
         'keep': keep,
         'reviewed': reviewed,
+        'attempted': callable(synth_call),  # M6: model çağrısı denendi mi (okuma beklemesi için)
         'specialist_core': specialist_core,
         'meczup_note': meczup_note,
         'tasari_frame': tasari_frame,
@@ -2599,6 +2600,11 @@ def agenda_research_cycle(
                 ).fetchone()
             )
             pipe = None
+            # M6: Meczup her kaynağı bir kez okur. Süzgecin elediği kaynak önceden her turda (dakikada bir)
+            # yeniden modele gidiyordu; modele ulaşılamadıysa en erken 10 dakika sonra yeniden denenir.
+            source_event = ev['event_key'][3:] if ev['event_key'].startswith('ev:') else ''
+            if source_event and not studio_automation.needs_read(db, source_event, ref.isoformat()):
+                need_post = need_pitch = False
             if need_post or need_pitch:
                 pipe = _run_meczup_creative_pipeline(
                     db,
@@ -2610,6 +2616,9 @@ def agenda_research_cycle(
                     free_model_call=research_model_call,
                     model_call_by_tier=model_call_by_tier,
                 )
+                if source_event and pipe.get('attempted'):  # hiç model çağrılamadıysa deneme sayılmaz
+                    studio_automation.record_read(db, source_event, pipe.get('reviewed'), pipe.get('keep'),
+                                                  pipe.get('meczup_note', ''), ref.isoformat())
 
             # A) Multi-room publishing post (`Uzman Oda → Meczup → Tasarı & Kurgu → Sosyal Medya`) -> Bugün & Phone approvals
             # M5: Meczup süzgeci (model) çalışmadıysa paylaşım taslağı da bağımsız öneri de açılmaz — haber

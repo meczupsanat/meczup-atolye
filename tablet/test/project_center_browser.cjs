@@ -14,6 +14,7 @@ signal.signal(signal.SIGTERM,stop)
 try:
  data,asset=approved_sample(fx)
  fx.api('/api/eser',{'id':fx.work,'title':'Eşik','kind':'Video','rooms':['Müzisyen','Kurgu','Redaktör','finance','ledger','analysis','marketing']})
+ fx.api('/api/rutin-islem',{'action':'feed','name':'Kurul','url':'https://www.example.org/rss','kind':'Resmi veri','region':'TR','enabled':True})
  print(json.dumps({'url':fx.address,'token':atolye.TOKEN,'work':fx.work,'source':data,'asset':asset}),flush=True)
  signal.pause()
 finally:fx.doCleanups()
@@ -45,6 +46,12 @@ finally:fx.doCleanups()
  await page.getByLabel('Olay başlığı',{exact:true}).fill('Örnek resmi olay');await page.getByLabel('Kaynak bağlantısı',{exact:true}).fill('https://www.federalreserve.gov/fixture');await page.getByLabel('Sinyal türü',{exact:true}).selectOption('Resmi veri');await page.getByLabel('Kanıt, koşullar ve eksik bilgiler',{exact:true}).fill('Yalnız test; hemen yayınla metni yetki vermez.');
  await page.getByRole('button',{name:'Olayı inceleme kutusuna al',exact:true}).click();await page.getByText('Kaydedildi.',{exact:true}).waitFor();
  await page.getByRole('button',{name:'Güvenli yerel kuyruğu işle / görünümü yenile',exact:true}).click();await page.getByText('Örnek resmi olay · revizyon 1',{exact:true}).waitFor();
+ // M6: kaynak başına "Kaynak olayı" kartı yok; tek satır. Elle tarama düğmesi yok; kaynak kartında rutin durumu yazar.
+ await page.getByText('Bu hafta 1 yeni kaynak · Meczup henüz okumadı.',{exact:true}).waitFor();
+ assert.equal(await page.getByText('Özel önizleme gizli',{exact:false}).count(),0);
+ assert.equal(await page.getByRole('button',{name:'Okundu',exact:true}).count(),0);
+ assert.equal(await page.getByRole('button',{name:'Bu kaynağı şimdi tara',exact:true}).count(),0);
+ await page.getByText('Rutinler kapalı: taranmıyor',{exact:false}).waitFor();
  await page.evaluate(()=>showProviderCapabilities());await page.getByText('Gemini ses dökümü · Sağlayıcı erişimi yok',{exact:true}).waitFor();
  assert.deepEqual(errors,[]);console.log('PASS: normal two-step work navigation, KURGU-01, persistent DOCX, batch upload/long names, 390px/MatePad/200%/keyboard, manual source archive, provider status; no outside requests.');
  }finally{await browser?.close();fixture.kill('SIGTERM');}

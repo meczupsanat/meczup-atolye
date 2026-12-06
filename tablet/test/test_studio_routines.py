@@ -19,9 +19,9 @@ class StudioRoutinesTest(unittest.TestCase):
         with patch.object(auto,'fetch_feed',return_value=xml):
             self.action(action='scan',id=identity);self.action(action='scan',id=identity)
         with patch.object(auto,'fetch_feed',side_effect=OSError('test outage')):self.action(action='scan',id=identity)
-        listed=self.fx.api('/api/rutinler');self.assertEqual(len(listed['events']),1);self.assertEqual(len(listed['notices']),1);self.assertTrue(listed['feeds'][0]['last_success']);self.assertIn('outage',listed['feeds'][0]['error'])
+        listed=self.fx.api('/api/rutinler');self.assertEqual(len(listed['events']),1);self.assertEqual(listed['notices'],[]);self.assertEqual(listed['sources_line'],'Bu hafta 1 yeni kaynak · Meczup henüz okumadı.');self.assertTrue(listed['feeds'][0]['last_success']);self.assertIn('outage',listed['feeds'][0]['error'])
         with patch.object(auto,'fetch_feed',return_value=xml.replace(b'First',b'Updated')):self.action(action='scan',id=identity)
-        listed=self.fx.api('/api/rutinler');self.assertEqual(listed['events'][0]['revision'],2);self.assertEqual(len(listed['notices']),1)
+        listed=self.fx.api('/api/rutinler');self.assertEqual(listed['events'][0]['revision'],2);self.assertEqual(listed['notices'],[])  # M6: kaynak başına bildirim yok
 
     def test_clock_summary_quiet_hours_restart_cancel_and_single_file_job(self):
         self.action(action='settings',enabled=True,daily=True,weekly=True,quiet_start=22,quiet_end=8,offset_minutes=180)

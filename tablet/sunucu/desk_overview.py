@@ -214,6 +214,13 @@ def daily_brief(db, now=None):
     except Exception:
         pass
     try:
+        import studio_automation  # M6: kaynak başına kart yerine tek satır (Meczup okudu, K'si işine yarar)
+        line = studio_automation.sources_line(db, now.isoformat())
+        if line:
+            lines.append(line)
+    except Exception:
+        pass
+    try:
         import model_learning  # M2c: model çağrısı haftalık sayısı + öğrenilmiş iniş satırları (Geri al)
         line = model_learning.weekly_line(db, now)
         if line:

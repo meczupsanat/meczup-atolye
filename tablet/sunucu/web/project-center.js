@@ -271,6 +271,8 @@ function projectTranscription(work,files,act,history=[],sharingHistory=[]) {
 async function showStudioRoutines(work='') {
   const [data,works]=await Promise.all([api('/api/rutinler'),api('/api/eserler')]);const panel=studioSection('Rutinler, kaynaklar ve karar kutusu');
   const change=v=>api('/api/rutin-islem',v);panel.append(element('p',data.service+(data.muted?' · Sessiz saat: sesli/dış bildirim yok.':'')));
+  // M6: kaynak başına "Kaynak olayı" kartı (Okundu / Bir saat ertele) yerine tek satır; Meczup okur, işine yarayanı söyler.
+  if(data.sources_line)panel.append(element('p',data.sources_line,'sub'));
   const settings=companyDetails('Çalışma temposu ve mahremiyet');
   const check=v=>{const n=projectInput('','checkbox');n.checked=Boolean(v);return n;};
   projectForm(settings,'Rutin tercihlerini kaydet',{
@@ -283,7 +285,9 @@ async function showStudioRoutines(work='') {
   },v=>change({action:'feed',...v}));panel.append(feed);
   const manual=companyDetails('Bağlantı / takvim olayını elle kaydet');
   projectForm(manual,'Olayı inceleme kutusuna al',{title:projectLabel(projectInput(),'Olay başlığı'),url:projectLabel(projectInput('','url'),'Kaynak bağlantısı'),published:projectLabel(projectInput('','date'),'Kaynak / etkinlik tarihi'),kind:projectLabel(studioSelect(['Editör önerisi','Takvim','Resmi veri','Topluluk sinyali'].map(v=>[v,v])),'Sinyal türü'),body:projectLabel(projectText(),'Kanıt, koşullar ve eksik bilgiler')},v=>change({action:'manual_event',...v}));panel.append(manual);
-  for(const feed of data.feeds){const card=element('article','','studio-record');card.append(element('strong',feed.name+' · '+feed.kind),element('p','Son başarılı tarama: '+(feed.last_success||'yok')+' · '+(feed.error||'Hata yok')),studioLink('Kaynak',feed.url),studioButton('Bu kaynağı şimdi tara',async()=>{const r=await change({action:'scan',id:feed.id,work,room:'analysis'});notify(r.error||'Tarama kaydedildi.',Boolean(r.error));await showStudioRoutines(work);}));panel.append(card);}
+  // M6: kaynağı elle tarama düğmesi kalktı. Kaynak, rutinler açıkken yarım saatte bir kendiliğinden taranır; kartta durum yazar.
+  const feedState=feed=>!data.settings.enabled?'Rutinler kapalı: taranmıyor (yukarıda “Atölye açıkken yerel rutinleri çalıştır”)':!feed.enabled?'Periyodik taramaya kapalı':'Yarım saatte bir kendiliğinden taranıyor';
+  for(const feed of data.feeds){const card=element('article','','studio-record');card.append(element('strong',feed.name+' · '+feed.kind),element('p',feedState(feed)+' · son başarılı tarama: '+(feed.last_success||'yok')+' · '+(feed.error||'hata yok')),studioLink('Kaynak',feed.url));panel.append(card);}
   const workPicker=()=>{const field=projectChoice(works.works.map(w=>[w.id,w.title]));field.value=work;return field;};
   for(const event of data.events){const card=companyDetails(event.title+' · revizyon '+event.revision);card.append(element('p',event.kind+' · kaynak tarihi '+(event.published||'belirtilmedi')+' · ilk görülme '+event.seen),studioLink('Kanıt kaynağı',event.url),element('p',event.body));
     projectForm(card,'İncelenmiş kaynağı fırsata bağla',{work:projectLabel(workPicker(),'İlgili eser'),room:projectLabel(studioSelect(Object.entries(works.rooms).map(([k])=>[k,roomNames[k]])),'Sorumlu oda'),reason:projectLabel(projectText(),'Eserle uygunluk / koşul ve hak incelemesi'),proposed:projectLabel(projectText(),'Önerilen ilk iş'),due:projectLabel(projectInput('','date'),'Son tarih (varsa)')},v=>change({action:'opportunity',id:event.id,...v}));panel.append(card);}
