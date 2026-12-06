@@ -52,7 +52,8 @@ with atolye.database() as db:
     db.execute("UPDATE character_agenda_feeds SET enabled=0")
     db.execute("UPDATE character_agenda_feeds SET enabled=1 WHERE id='agenda-muzik'")
 character_engine.scan_agenda_feeds(atolye.database, force=True, fetcher=lambda _u: rss_sample, now=datetime(2026, 12, 2, 9, 0, tzinfo=timezone.utc))
-character_engine.agenda_research_cycle(atolye.database, now=datetime(2026, 12, 2, 9, 5, tzinfo=timezone.utc), root=atolye.asset_root())
+# M5: modelsiz turda taslak/öneri açılmaz; Meczup süzgeci (sahte model) çalışınca açılır.
+character_engine.agenda_research_cycle(atolye.database, model_call_by_tier=lambda _t, _p: '{"keep": true, "meczup_note": "Akustik dalga Meczup çizgisine uygun."}', now=datetime(2026, 12, 2, 9, 5, tzinfo=timezone.utc), root=atolye.asset_root())
 post = fx.api('/api/karakter-akisi', {
     'action': 'generate',
     'topic': 'Telefon onay kutusu için örnek şiir notu',

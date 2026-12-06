@@ -18,7 +18,10 @@ S28 (`owner_touch.py`) sahibin dokunuşlarını sayıyor ve haftada bir, 5+ tekr
   M2c'nin kod aracı önerileri de oraya gider (`model_learning`). Bir dokunuş grubu buradaki bir
   mekanizmanın kapsamındaysa (ör. paylaşım/yorum onayı S1 güveninin kapsamında) Sonraki tur'a yazılmaz.
 
-Hayır denen öneri 30 gün yeniden açılmaz. Öneriler yalnız sayıya dayanır; içerik okunmaz.
+M5: model bağlı değilken haber başlığından yazılmış araştırma beceri önerileri (ham HTML ya da modelsiz not kalıbı)
+tek satırla reddedilir; aynı kalıptaki ajan dersleri ve hafıza notları da kalkar. Geri al hepsini yerine koyar.
+
+Hayır denen öneri 30 gün yeniden açılmaz. Öneriler sayıya dayanır; içerik okunmaz (M5'in kalıp denetimi hariç).
 """
 from __future__ import annotations
 
@@ -59,6 +62,11 @@ REMEDIES = {
         'title': 'Sohbette “gönder” öncesi bağlam önizlemesi kalksın mı?',
         'done': 'Sohbette bağlam önizlemesi kalktı (bu cihazda); ücretli çağrıda onay yine sorulur.',
         'undone': 'Geri alındı: sohbette bağlam önizlemesi yine açık.'},
+    'bos_beceri': {
+        'kind': 'temizlik', 'apply': 'Hepsini reddet',
+        'title': 'Haber başlığından yazılmış beceri önerileri reddedilsin mi?',
+        'done': 'Haber başlığından yazılmış beceri önerileri reddedildi; boş ajan notları kaldırıldı.',
+        'undone': 'Geri alındı: o beceri önerileri yine kararını bekliyor, ajan notları yerine kondu.'},
     'guven': {
         'kind': 'guven', 'apply': 'Güven ver',
         'done': 'Güven verdin: {label} · bu türde Meczup onaylayıp takvime alıyor.',
@@ -145,13 +153,85 @@ def _blocked(db, remedy, subject, now):
     return False
 
 
-def _open(db, remedy, count, detail, subject=''):
+def _open(db, remedy, count, detail, subject='', title='', done=''):
     spec = REMEDIES[remedy]
     identity = studio.identifier()
     db.execute('INSERT INTO owner_actions(id,remedy,subject,count,state,title,detail,done,created) '
                'VALUES(?,?,?,?,?,?,?,?,?)',
-               (identity, remedy, subject, count, 'open', spec['title'], detail, spec['done'], studio.stamp()))
+               (identity, remedy, subject, count, 'open', title or spec['title'], detail, done or spec['done'],
+                studio.stamp()))
     return identity
+
+
+# ------------------------------------------------------------------ M5: modelsiz araştırma çöpü
+
+def _junk_research(db):
+    """M5: model bağlı değilken haber başlığından yazılmış araştırma beceri önerileri (bekleyen) ve aynı kalıptaki
+    ajan dersleri + hafıza notları. Yeni kod bunları üretmez; cihazda birikmiş olanlar tek satırla kapanır."""
+    import character_engine
+    cands, lessons = [], []
+    if _has(db, 'skill_growth_candidates'):
+        cands = [r['id'] for r in db.execute(
+            "SELECT id, proposed_instructions FROM skill_growth_candidates WHERE state='pending' "
+            "AND skill_id LIKE 'ozel-arastirma-%'") if character_engine.junk_research_note(r['proposed_instructions'])]
+    if _has(db, 'work_lessons'):
+        lessons = [r['id'] for r in db.execute(
+            "SELECT id, note FROM work_lessons WHERE kind='research_insight'")
+            if character_engine.junk_research_note(r['note'])]
+    return cands, lessons
+
+
+def _sweep_junk(db, now):
+    if _blocked(db, 'bos_beceri', '', now):
+        return None
+    cands, lessons = _junk_research(db)
+    if not cands:
+        return None
+    notes = f' Ajan hafızasındaki aynı kalıptan {len(lessons)} not da kalkar.' if lessons else ''
+    return _open(db, 'bos_beceri', len(cands),
+                 f'Model bağlı değilken haber başlıklarından yazılmışlar; içlerinde öğrenilmiş bir yöntem yok.{notes} '
+                 'Geri alınabilir.',
+                 title=f'Haber başlığından yazılmış {len(cands)} beceri önerisi reddedilsin mi?',
+                 done=f'{len(cands)} boş beceri önerisi reddedildi' + (f', {len(lessons)} boş ajan notu kaldırıldı.'
+                                                                     if lessons else '.'))
+
+
+def _apply_junk(db, row):
+    import json
+    cands, lessons = _junk_research(db)
+    now = studio.stamp()
+    saved = {'candidates': cands, 'lessons': [], 'memory': []}
+    for cid in cands:
+        db.execute("UPDATE skill_growth_candidates SET state='rejected', decided=? WHERE id=? AND state='pending'",
+                   (now, cid))
+    has_memory = _has(db, 'memory')
+    for lid in lessons:
+        lesson = db.execute('SELECT * FROM work_lessons WHERE id=?', (lid,)).fetchone()
+        if not lesson:
+            continue
+        saved['lessons'].append(list(lesson))
+        if has_memory:
+            for m in db.execute('SELECT * FROM memory WHERE source=?', ('lesson:' + lid,)).fetchall():
+                saved['memory'].append(list(m))
+            db.execute('DELETE FROM memory WHERE source=?', ('lesson:' + lid,))
+        db.execute('DELETE FROM work_lessons WHERE id=?', (lid,))
+    db.execute('UPDATE owner_actions SET previous=? WHERE id=?', (json.dumps(saved, ensure_ascii=False), row['id']))
+
+
+def _undo_junk(db, row):
+    import json
+    try:
+        saved = json.loads(row['previous'] or '{}')
+    except ValueError:
+        saved = {}
+    for cid in saved.get('candidates', []):
+        db.execute("UPDATE skill_growth_candidates SET state='pending', decided='' WHERE id=? AND state='rejected'",
+                   (cid,))
+    for values in saved.get('lessons', []):
+        db.execute('INSERT OR IGNORE INTO work_lessons VALUES(' + ','.join('?' * len(values)) + ')', values)
+    if _has(db, 'memory'):
+        for values in saved.get('memory', []):
+            db.execute('INSERT OR IGNORE INTO memory VALUES(' + ','.join('?' * len(values)) + ')', values)
 
 
 def _touches(db, card, category, since):
@@ -190,6 +270,10 @@ def sweep(db, now=None):
         if n >= TOUCH_THRESHOLD:
             out.append(_open(db, 'baglam_onizle', n, f'Son 7 günde {n} kez önizlemeyi görüp “gönder” dedin. '
                                                      'Ücretli çağrıda onay yine sorulur.'))
+    # M5: modelsiz yazılmış araştırma beceri önerileri tek satırla kapanır.
+    junk = _sweep_junk(db, now)
+    if junk:
+        out.append(junk)
     return out
 
 
@@ -272,6 +356,8 @@ def _apply(db, row):
         autonomy_policy.update_policy(db, {'auto_reply_routine_comments': True})
     elif remedy == 'yeniden_ucretsiz':
         _set_rule(db, 'yeniden_ucretsiz', True)
+    elif remedy == 'bos_beceri':
+        _apply_junk(db, row)
     # baglam_onizle: ayar bu cihazda; istemci uygular (client_pref), sunucu kararı kaydeder.
 
 
@@ -282,6 +368,8 @@ def _undo(db, row):
         autonomy_policy.update_policy(db, {'auto_reply_routine_comments': False})
     elif remedy == 'yeniden_ucretsiz':
         _set_rule(db, 'yeniden_ucretsiz', False)
+    elif remedy == 'bos_beceri':
+        _undo_junk(db, row)
     elif remedy == 'guven':
         import trust_system
         trust_system.revoke(db, row['subject'], reason='Sahip Bugün’den geri aldı.')

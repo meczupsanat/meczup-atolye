@@ -132,6 +132,14 @@ class Gel025LivingAgendaAndAutomationGapsTest(unittest.TestCase):
         self.assertEqual(opp_res['opportunities_created'], 1)
         opps = self.fx.api('/api/firsatlar')['items']
         self.assertTrue(any(o['url'] == 'https://example.org/festival-odul-cagrisi-2027' for o in opps))
+        # M5: model yokken Meczup süzgeci çalışmadı → kalıp paylaşım taslağı ve bağımsız öneri açılmaz.
+        self.assertEqual((opp_res['posts_created'], opp_res['pitches_created']), (0, 0))
+        opp_res = character_engine.agenda_research_cycle(
+            atolye.database,
+            model_call_by_tier=lambda tier, prompt: '{"keep":true,"meczup_note":"Çağrı Meczup çizgisine uygun."}',
+            now=datetime(2026, 12, 3, 10, 6, tzinfo=timezone.utc),
+        )
+        self.assertEqual(opp_res['pitches_created'], 1)
 
         # Approving the research pitch from Phone auto-launches a real room chain!
         pitch_id = opp_res['pitches'][0]['id']
@@ -337,13 +345,13 @@ class Gel025LivingAgendaAndAutomationGapsTest(unittest.TestCase):
             <guid>open-muzik-1</guid>
             <title>Bağımsız akustik vokal kayıtlarında oda akustiği tekniği</title>
             <link>https://example.org/oda-akustigi-vokal</link>
-            <description>Doğal oda yankısı ve tek mikrofon kaydı akustik şarkı hissini güçlendiriyor.</description>
+            <description>Doğal oda yankısı ve tek mikrofon kaydı akustik şarkı hissini güçlendiriyor (Yeni Albüm Deneyi kayıtlarına uygun).</description>
           </item>
           <item>
             <guid>open-muzik-2</guid>
             <title>Minimal gitar aranjmanlarında dinamik boşluk kullanımı</title>
             <link>https://example.org/dinamik-bosluk-aranjman</link>
-            <description>Sade vokal öncesi sessiz aralıklar dinleyici bağını artırıyor.</description>
+            <description>Sade vokal öncesi sessiz aralıklar dinleyici bağını artırıyor; &lt;a href="https://news.example/x"&gt;Yeni Albüm Deneyi&lt;/a&gt;&amp;nbsp;</description>
           </item>
         </channel></rss>""".encode('utf-8')
 
@@ -391,7 +399,15 @@ class Gel025LivingAgendaAndAutomationGapsTest(unittest.TestCase):
             mem_rows = db.execute("SELECT * FROM memory WHERE work=? AND note LIKE 'Alan araştırması uzmanlık notu:%'", (new_work,)).fetchall()
             self.assertGreaterEqual(len(mem_rows), 2)
             pending_skills = learning_loop.list_all_pending_candidates(db)
-            self.assertTrue(any(c['work'] == new_work and 'Meczup süzgeci' in c['rationale'] for c in pending_skills))
+            mine = [c for c in pending_skills if c['work'] == new_work]
+            self.assertTrue(mine)
+            # M5: ad Türkçe (iç anahtar yok), "Meczup süzgeci" iddiası yok (süzgeç çalışmadı), HTML yok.
+            self.assertTrue(all('muzik' not in c['skill_name'] and 'müzik ve beste' in c['skill_name'] for c in mine))
+            self.assertTrue(all('Meczup süzgeci' not in c['rationale'] + c['description'] for c in mine))
+            self.assertTrue(all('<a' not in c['proposed_instructions'] and '&nbsp;' not in c['proposed_instructions'] for c in mine))
+            # İlgisiz esere (fikstürdeki "Eşik") hiçbir ders bağlanmaz.
+            self.assertFalse(db.execute("SELECT 1 FROM work_lessons WHERE work=? AND kind='research_insight'",
+                                        (self.fx.work,)).fetchone())
 
         # Multi-room publishing pipeline (`Uzman Oda -> Meczup -> Tasarı ve Kurgu -> Sosyal Medya`) stored on post
         self.assertGreaterEqual(synth['posts_created'], 1)

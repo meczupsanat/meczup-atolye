@@ -185,10 +185,11 @@ class S14OrchestraLifecycleTest(unittest.TestCase):
 
     def test_radar_finding_links_to_atlas_as_unread_source_and_draft_atom(self):
         import character_engine
-        rss = b"""<rss><channel><item><guid>s14-radar-1</guid>
+        rss = """<rss><channel><item><guid>s14-radar-1</guid>
           <title>Akustik gitar kayitlarinda yeni oda mikrofonu yaklasimi</title>
           <link>https://example.org/akustik-mikrofon</link>
-          <description>Tek mikrofonla oda sesi kaydi one cikiyor.</description></item></channel></rss>"""
+          <description>Tek mikrofonla oda sesi kaydi one cikiyor; Eşik gibi kisa videolarda da kullaniliyor.</description></item></channel></rss>""".encode('utf-8')
+        # M5: bulgu yalnız adı geçen esere bağlanır (burada "Eşik").
         for _ in range(2):  # ikinci tarama aynı bulguyu çoğaltmaz
             character_engine.deep_research_for_room(atolye.database, 'Müzisyen', 'Akustik gitar kaydı',
                                                     fetcher=lambda _url: rss)

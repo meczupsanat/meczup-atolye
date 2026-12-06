@@ -1,6 +1,8 @@
 """Persistent, safe-only local routines and source event archive. No paid dispatch."""
 import hashlib
+import html as _html
 import ipaddress
+import re
 import json
 import socket
 import http.client
@@ -57,6 +59,18 @@ def enqueue(db,dedupe,kind,work,payload,when=None):
     return db.execute('SELECT id FROM studio_jobs WHERE dedupe=?',(dedupe,)).fetchone()[0]
 
 
+_TAG=re.compile(r'<[^>]*>')
+
+
+def plain_text(value):
+    """M5: RSS başlık/özetindeki HTML (Google News `<a href=…>…</a>&nbsp;<font>…`) düz metne iner.
+    Etiketler atılır, varlıklar (&amp; &nbsp; &#39;) çözülür, boşluk tekleşir. İki kez kaçırılmış metin de çözülür."""
+    text=str(value or '')
+    for _ in range(2):
+        text=_html.unescape(_TAG.sub(' ',text))
+    return ' '.join(_TAG.sub(' ',text).split())
+
+
 def parse_feed(raw):
     if len(raw)>512000 or b'<!DOCTYPE' in raw.upper():raise ValueError('Kaynak XML boyutu/biçimi desteklenmiyor.')
     try:root=ET.fromstring(raw)
@@ -72,9 +86,9 @@ def parse_feed(raw):
         if not link:
             node=item.find(atom+'link');link=node.get('href','') if node is not None else ''
         if not link.startswith('https://'):continue
-        result.append({'key':text(item,('guid',atom+'id')) or link,'title':text(item,('title',atom+'title'))[:160],
+        result.append({'key':text(item,('guid',atom+'id')) or link,'title':plain_text(text(item,('title',atom+'title')))[:160],
                        'url':link,'published':text(item,('pubDate',atom+'published',atom+'updated'))[:100],
-                       'body':text(item,('description',atom+'summary',atom+'content'))[:3000]})
+                       'body':plain_text(text(item,('description',atom+'summary',atom+'content')))[:3000]})
     return result
 
 

@@ -1268,6 +1268,64 @@ def _pick_work_for_domain(db, room):
     return works[0]
 
 
+# M5: alan anahtarları ekranda Türkçe ad olarak görünür (`gorsel_sinema` değil "sinema ve görsel sanatlar").
+DOMAIN_LABELS = {
+    'muzik': 'müzik ve beste',
+    'edebiyat': 'edebiyat ve şiir',
+    'gorsel_sinema': 'sinema ve görsel sanatlar',
+    'ekonomi_kripto': 'ekonomi ve piyasa',
+    'pazarlama_pr': 'pazarlama ve tanıtım',
+    'firsat_yarisma': 'yarışma, festival ve çağrı',
+    'isbirligi': 'iş birliği ve sponsorluk',
+    'sosyal_akis': 'sosyal medya ve topluluk',
+    'yapay_zeka_teknoloji': 'teknoloji ve yapay zekâ',
+    'siyaset_toplum': 'toplum ve gündem',
+    'telif_hukuk': 'telif ve hukuk',
+    'tarih_kultur': 'tarih ve kültür',
+    'afet_dayanisma': 'afet ve dayanışma',
+    'genel_gundem': 'genel kültür ve gündem',
+}
+
+# M5: model bağlı değilken yazılan araştırma notunun kalıbı (eski kayıtları ayırt etmek için de kullanılır).
+RESEARCH_FALLBACK_MARK = 'açık araştırmasında güncel gelişme kaydetti:'
+
+
+def domain_label(domain):
+    return DOMAIN_LABELS.get(str(domain or ''), 'genel kültür ve gündem')
+
+
+def junk_research_note(text):
+    """Modelsiz yazılmış (haber başlığı kalıbı) ya da ham HTML taşıyan araştırma notu."""
+    import re
+    text = str(text or '')
+    return RESEARCH_FALLBACK_MARK in text or bool(re.search(r'<\s*(a|font|p|br|div|span|img)\b|&nbsp;|&lt;', text, re.I))
+
+
+def related_work_for_finding(db, text):
+    """M5: bulgu yalnız gerçekten ilgili esere bağlanır — eserin adı ya da serisinin adı bulgunun başlık/özetinde
+    geçiyorsa (0 token). Tür ya da oda eşleşmesi ilgi sayılmaz (ör. sinema haberi "Senfoni"ye bağlanmaz)."""
+    import re
+    import work_context
+    folded = work_context.folded(text or '')
+    if not folded.strip():
+        return None
+    has_profiles = bool(db.execute("SELECT 1 FROM sqlite_master WHERE name='project_profiles'").fetchone())
+    best, best_len = None, 0
+    for w in db.execute('SELECT id, title, kind, rooms FROM works ORDER BY created DESC LIMIT 50').fetchall():
+        names = [w['title']]
+        if has_profiles:
+            prof = db.execute('SELECT series FROM project_profiles WHERE work=?', (w['id'],)).fetchone()
+            if prof and prof['series']:
+                names.append(prof['series'])
+        for name in names:
+            key = work_context.folded(name or '').strip()
+            if len(key) < 3:
+                continue
+            if re.search(r'(?<![a-z0-9])' + re.escape(key) + r'(?![a-z0-9])', folded) and len(key) > best_len:
+                best, best_len = dict(w), len(key)
+    return best
+
+
 def _compose_research_pitch(headline, excerpt, url, route_info, *, model_call=None):
     """Build an honest independent study/project pitch strictly separating facts from specialist proposal."""
     import hashlib
@@ -1648,12 +1706,14 @@ def deep_research_for_room(database, room, topic, *, source_url='', fetcher=None
                 now=now_iso,
             )
             saved_count = len(saved)
-        target_work = _pick_work_for_domain(db, room)
-        # Immediately specialize the receiving room's agent from its deep-dive findings!
-        if target_work and items:
+        # Odanın ajanı derin araştırma bulgularından hemen öğrenir — yalnız bulguda adı geçen esere (M5).
+        if items:
             for it in items[:2]:
                 if stop is not None and stop.is_set():
                     break
+                target_work = related_work_for_finding(db, f"{topic_clean} {it.get('title') or ''} {it.get('body') or ''}")
+                if not target_work:
+                    continue
                 sp = _specialize_agent_from_research(
                     db,
                     work_id=target_work['id'],
@@ -2184,17 +2244,26 @@ def _ensure_room_agent_for_learning(db, work_id, room, agent):
 def _specialize_agent_from_research(
     db, *, work_id, room, agent, domain, headline, excerpt, url, free_model_call=None
 ):
-    """Turn a real open-web/agenda finding into agent domain memory (`work_lessons` + `memory`)
-    and automatically propose a Meczup-filtered `skill_growth_candidates` refinement once 2+ fresh
-    research insights accumulate for that room/agent (strictly awaiting owner approval!).
+    """Gerçek bir açık araştırma bulgusunu ajanın alan hafızasına çevirir (`work_lessons` + `memory`); aynı oda/ajan
+    için modelin çıkardığı 2+ not birikince sahibin onayını bekleyen beceri gelişim adayı açar.
+
+    M5 (sahip, 5 Aralık 2026) — model yokken çöp üretme:
+    * Başlık ve özet HTML'den arınır (Google News `<a href=…>`).
+    * Yalnız ilgili esere bağlanır: çağıran `related_work_for_finding` ile bulur; eser yoksa hiçbir şey yazılmaz.
+    * Ders yalnız modelin çıkardığı not varsa yazılır; model yoksa ya da boş dönerse haber başlığı "uzmanlık"
+      sayılmaz (yalnız Esin Atlası'na kaynak olarak düşer). Beceri adayı yalnız modelin yazdığı notlardan.
     """
     import hashlib
     import learning_loop
+    import studio_automation
 
+    empty = {'lesson_created': False, 'skill_proposed': False}
+    headline = studio_automation.plain_text(headline)
+    excerpt = studio_automation.plain_text(excerpt)
     if not work_id or not headline or not url:
-        return {'lesson_created': False, 'skill_proposed': False}
+        return {**empty, 'reason': 'ilgili eser yok' if not work_id else 'kaynak eksik'}
     if not db.execute("SELECT 1 FROM sqlite_master WHERE name='work_lessons'").fetchone():
-        return {'lesson_created': False, 'skill_proposed': False}
+        return empty
 
     valid_room, valid_agent = _ensure_room_agent_for_learning(db, work_id, room, agent)
     digest = hashlib.sha256((url + '|' + headline).encode('utf-8')).hexdigest()[:12]
@@ -2204,24 +2273,27 @@ def _specialize_agent_from_research(
         (work_id, subject),
     ).fetchone()
     if already:
-        return {'lesson_created': False, 'skill_proposed': False}
+        return empty
 
-    insight_note = f"{valid_agent} açık araştırmasında güncel gelişme kaydetti: {headline[:180]}" + (
-        f" — {excerpt[:220]}" if excerpt else ''
-    )
+    ai_note = ''
     if callable(free_model_call):
         prompt = (
-            f"Sen Meczup Atölye'nin {valid_agent} uzmanısın ({valid_room} odası). "
+            f"Sen Meczup Atölye'nin {valid_agent} uzmanısın ({_room_display_name(valid_room)}). "
             "Aşağıdaki gerçek kaynaktan kendi uzmanlığını geliştirecek 1-2 cümlelik somut, tekrar kullanılabilir yöntem/gözlem çıkar "
-            "(hiçbir olgu uydurma, yalnız kaynakta olanı özetle).\n"
+            "(hiçbir olgu uydurma, yalnız kaynakta olanı özetle). Yalnız Türkçe yaz.\n"
             f"Başlık: {headline}\nÖzet: {excerpt[:500]}\nKaynak: {url}"
         )
         try:
-            ai_note = str(free_model_call(prompt) or '').strip()
-            if ai_note:
-                insight_note = ai_note[:600]
+            ai_note = studio_automation.plain_text(free_model_call(prompt) or '')[:600]
         except Exception:
-            pass
+            ai_note = ''
+
+    # ES-02 + S14: ilgili esere kaynak → taslak esin (modelden bağımsız; yalnız kaynağın kendisi).
+    import inspiration_atlas
+    inspiration_atlas.link_radar_finding(db, work_id, url=url, title=headline, excerpt=excerpt,
+                                         room=_room_display_name(valid_room), note=ai_note)
+    if not ai_note:
+        return {**empty, 'reason': 'model yok'}
 
     lesson = learning_loop.record(
         db,
@@ -2230,13 +2302,9 @@ def _specialize_agent_from_research(
         agent=valid_agent,
         subject=subject,
         kind='research_insight',
-        note=insight_note,
+        note=ai_note,
         evidence=f'{url} · {headline[:180]}',
     )
-    # ES-02 + S14: radar bulgusu Esin Atlası'na kaynak → taslak esin olarak kendiliğinden bağlanır.
-    import inspiration_atlas
-    inspiration_atlas.link_radar_finding(db, work_id, url=url, title=headline, excerpt=excerpt,
-                                         room=_room_display_name(valid_room), note=insight_note)
     if db.execute("SELECT 1 FROM sqlite_master WHERE name='character_room_research'").fetchone():
         db.execute(
             'UPDATE character_room_research SET lessons_count=lessons_count+1, updated=? WHERE room=?',
@@ -2245,18 +2313,19 @@ def _specialize_agent_from_research(
 
     skill_proposed = False
     try:
-        recent_lessons = db.execute(
+        recent_lessons = [r for r in db.execute(
             """SELECT id, note FROM work_lessons
                WHERE work=? AND room=? AND agent=? AND kind='research_insight'
-               ORDER BY created DESC LIMIT 4""",
+               ORDER BY created DESC LIMIT 8""",
             (work_id, valid_room, valid_agent),
-        ).fetchall()
+        ).fetchall() if not junk_research_note(r['note'])][:4]
         has_pending = db.execute(
             """SELECT 1 FROM skill_growth_candidates
                WHERE work=? AND room=? AND agent=? AND state='pending'""",
             (work_id, valid_room, valid_agent),
         ).fetchone()
         if len(recent_lessons) >= 2 and not has_pending:
+            label = domain_label(domain)
             summary_bullets = '\n'.join(f"- {r['note'][:220]}" for r in recent_lessons[:3])
             learning_loop.extract_skill_candidate(db, {
                 'work': work_id,
@@ -2264,13 +2333,13 @@ def _specialize_agent_from_research(
                 'agent': valid_agent,
                 'lesson': lesson['id'],
                 'skill_id': f'ozel-arastirma-{digest[:8]}',
-                'skill_name': f'{valid_agent} · Güncel Alan Uzmanlığı ({domain})',
-                'description': f'{valid_agent} alan araştırmasından çıkarılan ve Meczup süzgecinden geçen uzmanlık kuralı.',
+                'skill_name': f'{valid_agent} · güncel {label} bilgisi',
+                'description': f'{valid_agent} son alan araştırmalarından modelin çıkardığı yöntem notları.',
                 'improvement': (
-                    f'Güncel {domain} araştırmalarından öğrenilen ilkeler:\n{summary_bullets}\n'
-                    'Yeni çalışmalarda bu güncel yaklaşımları kaynak göstererek uygula.'
+                    f'Güncel {label} araştırmalarından öğrenilen ilkeler:\n{summary_bullets}\n'
+                    'Yeni çalışmalarda bu yaklaşımları kaynağını belirterek uygula.'
                 ),
-                'rationale': f'Meczup süzgeci: {valid_agent} son {len(recent_lessons)} alan araştırmasından tekrar kullanılabilir uzmanlık notu biriktirdi.',
+                'rationale': f'{valid_agent} son {len(recent_lessons)} alan araştırmasından tekrar kullanılabilir not biriktirdi.',
             })
             skill_proposed = True
     except Exception:
@@ -2335,6 +2404,7 @@ def _run_meczup_creative_pipeline(
         f"{room_label} ({agent}) bakışıyla bugünün notu. Senin gözünden bu gelişme ne anlatıyor?"
     )[:900]
     keep = True
+    reviewed = False  # M5: Meczup süzgeci gerçekten (modelle) çalıştı mı
 
     synth_call = (
         (lambda p: model_call_by_tier('standard', p))
@@ -2363,6 +2433,7 @@ def _run_meczup_creative_pipeline(
             if s != -1 and e > s:
                 parsed = json.loads(raw[s:e + 1])
                 if isinstance(parsed, dict):
+                    reviewed = True
                     keep = parsed.get('keep', True) is not False
                     if parsed.get('meczup_note'):
                         meczup_note = str(parsed['meczup_note']).strip()[:320]
@@ -2383,6 +2454,7 @@ def _run_meczup_creative_pipeline(
     ]
     return {
         'keep': keep,
+        'reviewed': reviewed,
         'specialist_core': specialist_core,
         'meczup_note': meczup_note,
         'tasari_frame': tasari_frame,
@@ -2433,6 +2505,7 @@ def agenda_research_cycle(
         return None
 
     research_model_call = free_model_call or _pick_call('cheap')
+    import studio_automation
 
     with database() as db:
         candidates = []
@@ -2446,8 +2519,9 @@ def agenda_research_cycle(
                         'event_key': 'ev:' + row['id'],
                         'feed': feed_name,
                         'origin_room': feed_name.split(':', 1)[1] if feed_name.startswith('room:') else '',
-                        'title': str(row['title']).strip(),
-                        'body': str(row['body'] or '').strip(),
+                        # M5: eski kayıtlarda RSS özeti ham HTML olabilir.
+                        'title': studio_automation.plain_text(row['title']),
+                        'body': studio_automation.plain_text(row['body']),
                         'url': str(row['url']).strip(),
                         'published': str(row['published'] or row['updated'] or today_prefix)[:10],
                     })
@@ -2513,7 +2587,8 @@ def agenda_research_cycle(
                     'used_core_triad': False,
                 }
 
-            target_work = _pick_work_for_domain(db, route_info['room'])
+            # M5: bulgu yalnız adı geçen esere bağlanır; tür/oda eşleşmesi ilgi sayılmaz.
+            target_work = related_work_for_finding(db, text_blob)
 
             # 0) Agent Specialization: record research insight into work_lessons + memory (and auto-propose skill growth at 2+ insights)
             if target_work and lessons_this_cycle < 4:
@@ -2541,13 +2616,16 @@ def agenda_research_cycle(
                 and not db.execute('SELECT 1 FROM character_posts WHERE source_evidence LIKE ?', (post_marker + '%',)).fetchone()
             )
             sig_key = 'agenda:' + hashlib.sha256((ev['event_key'] + '|' + ev['url']).encode()).hexdigest()[:24]
+            # Bağımsız öneri bir esere bağlı açılır (onayda o esere iş açar). İlgili eser yoksa eski seçici kalır;
+            # sahibe soruldu (M24). Model yoksa öneri hiç açılmaz (aşağıda `reviewed`).
+            pitch_work = target_work or _pick_work_for_domain(db, route_info['room'])
             need_pitch = (
                 has_pitches_table
-                and bool(target_work)
+                and bool(pitch_work)
                 and pitches_today < max_pitches_per_day
                 and not db.execute(
                     'SELECT 1 FROM trend_project_pitches WHERE work=? AND signal_key=?',
-                    (target_work['id'], sig_key),
+                    (pitch_work['id'], sig_key),
                 ).fetchone()
             )
             pipe = None
@@ -2564,7 +2642,9 @@ def agenda_research_cycle(
                 )
 
             # A) Multi-room publishing post (`Uzman Oda → Meczup → Tasarı & Kurgu → Sosyal Medya`) -> Bugün & Phone approvals
-            if need_post and pipe and pipe['keep']:
+            # M5: Meczup süzgeci (model) çalışmadıysa paylaşım taslağı da bağımsız öneri de açılmaz — haber
+            # başlığı kalıp metinle sahibe "Meczup süzgecinden geçti" diye gelmez.
+            if need_post and pipe and pipe['keep'] and pipe.get('reviewed'):
                 det_sens, _ = autonomy_policy.detect_sensitivity(text_blob)
                 topic_for_post = f"{ev['title']} ({ev['body'][:160]})" if ev['body'] else ev['title']
                 res = generate_post(db, {
@@ -2584,7 +2664,7 @@ def agenda_research_cycle(
                     result['posts'].extend(res['posts'])
 
             # B) Independent specialist + Tasarı & Kurgu creative/study proposal -> trend_project_pitches -> Bugün & Phone
-            if need_pitch and pipe and pipe['keep']:
+            if need_pitch and pipe and pipe['keep'] and pipe.get('reviewed'):
                 pitch = _compose_research_pitch(
                     ev['title'], ev['body'], ev['url'], route_info,
                     model_call=research_model_call,
@@ -2600,7 +2680,7 @@ def agenda_research_cycle(
                 db.execute(
                     'INSERT INTO trend_project_pitches VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                     (
-                        pid, target_work['id'], valid_room, route_info['agent'], sig_key,
+                        pid, pitch_work['id'], valid_room, route_info['agent'], sig_key,
                         pitch['title'], route_info['domain'],
                         json.dumps([ev['url']], ensure_ascii=False),
                         pitch['source_says'], enriched_commentary,
@@ -2624,7 +2704,7 @@ def agenda_research_cycle(
                 if not db.execute('SELECT 1 FROM opportunities WHERE url=?', (ev['url'],)).fetchone():
                     try:
                         import opportunities as opp_mod
-                        w_opt = _pick_work_for_domain(db, 'analysis')
+                        w_opt = target_work  # M5: yalnız adı geçen eser; yoksa eserden bağımsız fırsat
                         opp_mod.change(db, {
                             'action': 'save',
                             'title': ev['title'][:155],
