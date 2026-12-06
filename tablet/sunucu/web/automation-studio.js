@@ -857,7 +857,7 @@ async function openTodayResearchPitch(pitchId) {
   const card = element('article', '', 'studio-record');
   card.append(
     element('strong', pitch.title),
-    element('p', 'Öneren uzman: ' + (roomNames[pitch.room] || pitch.room) + ' · ' + pitch.agent + (pitch.work_title ? ' · Eser: ' + pitch.work_title : ''), 'sub'),
+    element('p', 'Öneren uzman: ' + (roomNames[pitch.room] || pitch.room) + ' · ' + pitch.agent + (pitch.work_title ? ' · Eser: ' + pitch.work_title : ' · Onaylarsan yeni bir araştırma eseri olarak açılır'), 'sub'),
     element('p', 'Kaynak ne diyor: ' + pitch.source_says),
     element('p', 'Uzman yorumu ve çalışma fikri: ' + pitch.commentary),
     element('p', 'Seçenek A (Onaylanırsa başlayacak çalışma): ' + pitch.option_a, 'sub'),

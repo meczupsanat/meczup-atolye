@@ -305,9 +305,21 @@ def get_pitch(db,pitch_id):
     return item
 
 
+def _new_research_work(db,row):
+    """M24: eserden bağımsız öneri onaylanınca açılan araştırma eseri (adı önerinin başlığından, 0 token)."""
+    import re
+    title=re.sub(r'^(Bağımsız öneri \([^)]*\)|Trend önerisi)\s*:\s*','',str(row['title'] or '')).strip()
+    title=(title or 'Bağımsız araştırma')[:70].rstrip()
+    room=row['room'] if row['room'] in studio.ROOMS else 'Tasarı'
+    identity=studio.identifier()
+    db.execute('INSERT INTO works VALUES(?,?,?,?,?)',(identity,title,'Araştırma',json.dumps([room]),studio.stamp()))
+    return identity
+
+
 def decide_pitch(db,data):
     """Owner explicitly approves, defers, or rejects a synthesized project pitch."""
-    work=studio.field(data,'work',32);studio.work_row(db,work)
+    work=studio.field(data,'work',32,False)
+    if work:studio.work_row(db,work)
     pitch_id=studio.field(data,'id',32)
     row=db.execute('SELECT * FROM trend_project_pitches WHERE id=? AND work=?',(pitch_id,work)).fetchone()
     if not row:raise ValueError('Bu eserin trend önerisini seç.')
@@ -319,6 +331,11 @@ def decide_pitch(db,data):
     if decision=='approved' and data.get('create_job') is True:
         if data.get('confirmed') is not True:
             raise ValueError('Trend önerisinden yeni oda işi açmayı açıkça onayla.')
+        if not work:
+            # M24 (sahip, 6 Aralık: seçenek b): bulgu hiçbir eserin adını taşımıyordu; onaylanınca kendi
+            # araştırma eseri açılır, iş oraya bağlanır (ilgisiz esere iş açılmaz).
+            work=_new_research_work(db,row)
+            db.execute('UPDATE trend_project_pitches SET work=? WHERE id=?',(work,pitch_id))
         if not job_id:
             import company_ops
             w_row=studio.work_row(db,work)

@@ -1240,34 +1240,6 @@ _DOMAIN_STUDY_HINTS = {
 }
 
 
-def _pick_work_for_domain(db, room):
-    works = [dict(r) for r in db.execute('SELECT id, title, kind, rooms FROM works ORDER BY created DESC LIMIT 20').fetchall()]
-    if not works:
-        return None
-    kind_pref = {
-        'Müzisyen': ('Şarkı', 'Video'),
-        'Redaktör': ('Kitap', 'Araştırma'),
-        'Kurgu': ('Video', 'Şarkı'),
-        'finance': ('Araştırma', 'Diğer'),
-        'analysis': ('Araştırma', 'Diğer'),
-    }.get(room, ())
-    for w in works:
-        try:
-            rooms = json.loads(w['rooms'] or '[]')
-        except Exception:
-            rooms = []
-        if w['kind'] in kind_pref and (not rooms or room in rooms):
-            return w
-    for w in works:
-        try:
-            rooms = json.loads(w['rooms'] or '[]')
-        except Exception:
-            rooms = []
-        if room in rooms:
-            return w
-    return works[0]
-
-
 # M5: alan anahtarları ekranda Türkçe ad olarak görünür (`gorsel_sinema` değil "sinema ve görsel sanatlar").
 DOMAIN_LABELS = {
     'muzik': 'müzik ve beste',
@@ -2616,16 +2588,14 @@ def agenda_research_cycle(
                 and not db.execute('SELECT 1 FROM character_posts WHERE source_evidence LIKE ?', (post_marker + '%',)).fetchone()
             )
             sig_key = 'agenda:' + hashlib.sha256((ev['event_key'] + '|' + ev['url']).encode()).hexdigest()[:24]
-            # Bağımsız öneri bir esere bağlı açılır (onayda o esere iş açar). İlgili eser yoksa eski seçici kalır;
-            # sahibe soruldu (M24). Model yoksa öneri hiç açılmaz (aşağıda `reviewed`).
-            pitch_work = target_work or _pick_work_for_domain(db, route_info['room'])
+            # M24 (sahip, 6 Aralık: seçenek b): bağımsız öneri yalnız adı geçen esere bağlanır; yoksa eserden
+            # bağımsız açılır, onaylanınca kendi araştırma eseri olur. Model yoksa hiç açılmaz (`reviewed`).
+            pitch_work_id = target_work['id'] if target_work else ''
             need_pitch = (
                 has_pitches_table
-                and bool(pitch_work)
                 and pitches_today < max_pitches_per_day
                 and not db.execute(
-                    'SELECT 1 FROM trend_project_pitches WHERE work=? AND signal_key=?',
-                    (pitch_work['id'], sig_key),
+                    'SELECT 1 FROM trend_project_pitches WHERE signal_key=?', (sig_key,),
                 ).fetchone()
             )
             pipe = None
@@ -2680,7 +2650,7 @@ def agenda_research_cycle(
                 db.execute(
                     'INSERT INTO trend_project_pitches VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                     (
-                        pid, pitch_work['id'], valid_room, route_info['agent'], sig_key,
+                        pid, pitch_work_id, valid_room, route_info['agent'], sig_key,
                         pitch['title'], route_info['domain'],
                         json.dumps([ev['url']], ensure_ascii=False),
                         pitch['source_says'], enriched_commentary,

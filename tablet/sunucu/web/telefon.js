@@ -213,7 +213,7 @@ function phoneApprovalItems(data) {
 
   for (const pitch of data.research_pitches || []) {
     add(pitch.created, phoneApprovalCard(phoneRoomName(pitch.room) + (pitch.agent ? ' (' + pitch.agent + ')' : '') + ' → Meczup',
-      'Araştırma önerisi · ' + pitch.title, 'Başlarsa oda çalışmaya başlar', body => {
+      'Araştırma önerisi · ' + pitch.title, pitch.work ? 'Başlarsa oda çalışmaya başlar' : 'Başlarsa yeni bir araştırma eseri açılır, oda orada çalışır', body => {
         body.append(element('p', pitch.commentary || '', 'phone-approval-text'), element('p', 'Kaynak: ' + (pitch.source_says || ''), 'sub'), phoneRow(
           studioButton('Onayla ve başlat', () => phoneDecide('/api/telefon-karar',
             {kind: 'research_pitch', id: pitch.id, decision: 'approved', launch_chain: true}, 'Araştırma başladı.')),

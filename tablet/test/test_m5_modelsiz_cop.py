@@ -61,8 +61,6 @@ class CleanText(unittest.TestCase):
 class RelatedWork(M5Base):
     def test_kind_or_room_match_is_not_relevance(self):
         with atolye.database() as db:
-            # Eski seçici sinema bulgusunu türüne bakıp bir Video esere bağlıyordu.
-            self.assertIsNotNone(character_engine._pick_work_for_domain(db, 'Kurgu'))
             self.assertIsNone(character_engine.related_work_for_finding(db, 'Kısa filmde tek plan anlatı yeniden gündemde'))
             self.assertEqual(character_engine.related_work_for_finding(db, 'Senfoni için yeni orkestra kaydı')['id'],
                              self.senfoni)
@@ -171,6 +169,62 @@ class AgendaCycle(M5Base):
             self.assertEqual(lesson['work'], self.esik)
             src = db.execute("SELECT evidence FROM inspiration_sources WHERE url LIKE 'https://news.google.com/%'").fetchone()
             self.assertEqual(src['evidence'], 'Radar özeti (RSS, okunmadı): Eşik için tek plan Sinema Dergisi')
+
+
+class UnboundPitch(M5Base):
+    """M24 (sahip, 6 Aralık: seçenek b): adı geçen eser yoksa bağımsız öneri eserden bağımsız açılır; onaylanınca
+    kendi araştırma eseri olur. İlgisiz esere ne öneri ne iş ne oda eklenir."""
+
+    TIER = staticmethod(lambda t, p: json.dumps({'keep': True, 'meczup_note': 'Uygun.', 'social_copy': 'Not.'}))
+
+    def _works(self):
+        with atolye.database() as db:
+            return {r['id']: (r['title'], r['kind'], r['rooms']) for r in db.execute('SELECT * FROM works')}
+
+    def test_unbound_pitch_opens_its_own_research_work_on_approval(self):
+        before = self._works()
+        character_engine.scan_room_open_research(atolye.database, force=True, room='Kurgu',
+                                                 fetcher=lambda _u: GOOGLE_NEWS_RSS)
+        res = character_engine.agenda_research_cycle(atolye.database, free_model_call=_fake_model,
+                                                     model_call_by_tier=self.TIER)
+        self.assertEqual(res['pitches_created'], 1)
+        pitch = res['pitches'][0]
+        self.assertEqual(pitch['work'], '')
+        phone = self.fx.api('/api/telefon-ozet')
+        self.assertTrue(any(p['id'] == pitch['id'] for p in phone['research_pitches']))
+        dec = self.fx.api('/api/telefon-karar', {'kind': 'research_pitch', 'id': pitch['id'],
+                                                 'decision': 'approved', 'launch_chain': False})
+        self.assertEqual(dec['state'], 'approved')
+        after = self._works()
+        new = set(after) - set(before)
+        self.assertEqual(len(new), 1)
+        new_id = new.pop()
+        self.assertEqual(dec['work'], new_id)
+        title, kind, rooms = after[new_id]
+        self.assertEqual(kind, 'Araştırma')
+        self.assertFalse(title.startswith('Bağımsız öneri'))
+        self.assertEqual(json.loads(rooms), [pitch['room']])  # önerinin odası
+        for wid, val in before.items():  # Eşik ve Senfoni'ye dokunulmadı (oda eklenmedi)
+            self.assertEqual(after[wid], val)
+        with atolye.database() as db:
+            job = db.execute('SELECT work FROM company_jobs WHERE id=?', (dec['job'],)).fetchone()
+            self.assertEqual(job['work'], new_id)
+
+    def test_named_work_keeps_pitch_and_unbound_can_be_deferred(self):
+        character_engine.scan_room_open_research(atolye.database, force=True, room='Kurgu',
+                                                 fetcher=lambda _u: GOOGLE_NEWS_RSS)
+        with atolye.database() as db:
+            db.execute("UPDATE source_events SET body='Senfoni için tek plan kaydı' WHERE url LIKE 'https://news.google.com/%'")
+        res = character_engine.agenda_research_cycle(atolye.database, free_model_call=_fake_model,
+                                                     model_call_by_tier=self.TIER)
+        self.assertEqual(res['pitches'][0]['work'], self.senfoni)
+        with atolye.database() as db:
+            db.execute("UPDATE trend_project_pitches SET work='' ")
+        before = self._works()
+        dec = self.fx.api('/api/trend-radar-islem', {'action': 'decide', 'work': '', 'id': res['pitches'][0]['id'],
+                                                     'decision': 'deferred'})
+        self.assertEqual((dec['state'], dec['work']), ('deferred', ''))
+        self.assertEqual(self._works(), before)
 
 
 class JunkClose(M5Base):
