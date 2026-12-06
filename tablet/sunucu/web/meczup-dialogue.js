@@ -390,6 +390,7 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
     const header=element('strong',label,'meczup-dialogue-label');
     const body=element('p',content,'meczup-dialogue-text');
     body.style.whiteSpace = 'pre-wrap';
+    if (side === 'message') body.dataset.ceviri = 'yok';  // M9-c: sahibin yazdığı çeviriye gitmez
     card.append(header, body);
     card.append(tools.message(body, {turn, side, text:content, speaker:side === 'message' ? 'Sen' : 'Meczup'}, card));
     transcript.append(card);

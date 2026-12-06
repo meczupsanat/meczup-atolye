@@ -34,6 +34,7 @@ function phoneBriefTurn() {
   for (const notice of brief.model_notices || []) {
     if (notice.kind === 'price_offer') continue;  // D14(c): fiyat kaydı ana cihazda karar verilir
     const item = element('li', notice.text + ' ');
+    item.dataset.card = s28Notice(notice.kind);  // M23
     const action = notice.kind === 'migrated' || notice.undo ? 'undo' : 'seen';
     item.append(studioButton(action === 'undo' ? 'Geri al' : 'Tamam', async () => {
       await api('/api/model-bildirim', {id: notice.id, action});
@@ -61,6 +62,8 @@ function phoneBriefTurn() {
 function phoneApprovalCard(from, title, reason, fill, className = '', key = '') {
   const card = element('details', '', 'phone-approval' + (className ? ' ' + className : ''));
   if (key) card.dataset.phoneCard = key;
+  // M23: S28 kart adı (masadaki aynı kartla aynı ad)
+  card.dataset.card = className === 'owner-action' ? 'otomasyon-onerisi' : S28_CARDS[String(key).split(':')[0]] || 'telefon-onayi';
   const summary = element('summary');
   summary.append(element('span', from, 'flow-card-from'), element('strong', title, 'phone-approval-title'));
   if (reason) summary.append(element('span', reason, 'phone-approval-reason'));

@@ -734,6 +734,7 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     const card = element('article', '', 'chat-turn');
     const question = element('p', turn.message, 'chat-question');
     question.setAttribute('aria-label', 'Sen');
+    question.dataset.ceviri = 'yok';  // M9-c: sahibin yazdığı çeviriye gitmez
     card.append(question, tools.message(question, {turn:turn.id, side:'message', text:turn.message, speaker:'Sen'}, question));
     turn.replies.forEach((reply, index) => {
       const answer = element('div', '', 'chat-answer');
@@ -1976,6 +1977,7 @@ function todayBrief(brief, quiet) {
   // S27: kapanan model kendiliğinden yenisine geçti; tek dokunuşla geri alınır.
   for (const notice of brief?.model_notices || []) {
     const item = element('li', notice.text + ' ');
+    item.dataset.card = s28Notice(notice.kind);  // M23
     if (notice.kind === 'price_offer') {  // D14(c): resmî fiyat — kaydetmek sahibin kararı
       item.append(studioButton('Kaydet', async () => { await api('/api/model-bildirim', {id: notice.id, action: 'accept'}); item.remove(); }),
         studioButton('Hayır', async () => { await api('/api/model-bildirim', {id: notice.id, action: 'seen'}); item.remove(); }));
@@ -2059,7 +2061,8 @@ function renderToday(data) {
       const detail = item.kind === 'team' ? roomNames[item.detail] || item.detail : item.detail;
       const key = todayItemKey(item);
       if (key) row.dataset.key = key;
-      if (item.kind === 'hierarchy' && item.lane === 'blocked') row.dataset.card = 'duran-is';  // M4
+      row.dataset.card = item.kind === 'hierarchy' && item.lane === 'blocked' ? 'duran-is'  // M4
+        : S28_CARDS[item.kind] || 'bugun-satiri';  // M23: her onay/elle iş satırı adıyla sayılır
       const due = item.when || item.due && (item.kind === 'team'
         ? new Intl.DateTimeFormat('tr-TR', {dateStyle:'medium', timeZone:'UTC'}).format(new Date(item.due))
         : studioDate(item.due));

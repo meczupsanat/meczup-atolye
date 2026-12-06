@@ -3,6 +3,24 @@
 // (sunucu düğme adından sınıflar; ad saklanmaz), hangi eser/oda/ajan. Yazılan metin, alan değeri ya da
 // eser içeriği gitmez. Kabul sihirbazının kendi düğmeleri sayılmaz (ölçümün kendisi).
 
+// M23: onay ve elle iş kartlarının S28 adları tek yerde (masa Bugün, telefon Onay, bildirim satırları aynı adı verir).
+// owner_touch.CARD_LABELS ekrandaki karşılıklarını tutar; yeni kart türü ikisine birden eklenir (test denetler).
+const S28_CARDS = {
+  // Bugün satırı türü (today_queue item.kind)
+  team:'oda-teslimi', agent:'ajan-teslimi', publication:'yayin-onayi', production:'uretim-teklifi',
+  hierarchy:'son-paket', character_post:'paylasim-onayi', comment:'yorum-onayi', specialist_suggestion:'uzman-onerisi',
+  research_pitch:'arastirma-onerisi', skill_growth:'beceri-onerisi', owner_action:'otomasyon-onerisi',
+  chat_offer:'sohbet-sorusu', plan_wait:'plan-bekliyor',
+  // Telefon Onay kartının anahtar öneki
+  paket:'son-paket', soru:'sohbet-sorusu', durdu:'duran-is', teslim:'oda-teslimi', yayin:'yayin-onayi',
+  paylasim:'paylasim-onayi', yorum:'yorum-onayi', arastirma:'arastirma-onerisi', uzman:'uzman-onerisi',
+  beceri:'beceri-onerisi',
+};
+// Meczup özetindeki bildirim satırı (model_notices kind)
+const S28_NOTICES = {price_offer:'fiyat-onerisi', character:'karakter-onerisi', learning:'ogrenme-inisi',
+  owner_action:'otomasyon-onerisi', migrated:'model-gecisi'};
+const s28Notice = kind => S28_NOTICES[kind] || 'model-bildirimi';
+
 const ownerTouches = [];
 let ownerTouchTimer = null;
 
@@ -44,7 +62,8 @@ document.addEventListener('click', event => {
     event.target.closest('button, summary, a, [role="tab"], [data-tab], input[type="checkbox"], input[type="radio"]');
   if (!target || !event.isTrusted || target.closest('#acceptance-dock')) return;
   const tag = target.matches('[role="tab"], [data-tab]') ? 'tab' : target.tagName.toLowerCase();
-  const label = (target.getAttribute('aria-label') || target.dataset.tab || target.textContent || target.title || '')
+  const asli = window.MeczupDil ? MeczupDil.asli : (el, name) => name ? el.getAttribute(name) : el.textContent;
+  const label = (asli(target, 'aria-label') || target.dataset.tab || asli(target) || asli(target, 'title') || '')
     .replace(/\s+/g, ' ').trim().slice(0, 60);
   const nav = !!target.closest('nav, .rail, .desk-rail, #room-graph, .phone-tabs');
   const card = ownerTouchCard(target);

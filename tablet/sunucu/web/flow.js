@@ -30,6 +30,7 @@ async function flowCopy(text) {
 function flowRequestCard(request, refresh, {showWork = false} = {}) {
   const card = element('article', '', 'flow-card');
   card.dataset.flowRequest = request.id;
+  card.dataset.card = 'flow-sahnesi';  // M23
   card.setAttribute('aria-label', request.headline);
   card.append(element('span', 'Görsel ve Kurgu → Meczup', 'flow-card-from'));
   card.append(element('strong', request.headline, 'flow-card-head'));

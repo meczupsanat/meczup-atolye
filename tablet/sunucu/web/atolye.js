@@ -171,6 +171,8 @@ async function api(path, body) {
 // model kimliği ("gemini-3.1-pro-preview"), iç tür/durum anahtarı ("daily_summary", "deadline") ve iç kod
 // başlığı ("K4 · …", "(K10 · K17)") görünmez. Ekran metni taraması (m9_ekran_metni_browser.cjs) kalanı yakalar.
 const EKRAN_AY = ['Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu','Eyl','Eki','Kas','Ara'];
+const EKRAN_AY_EN = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const ekranAy = i => (window.MeczupDil && MeczupDil.dil() === 'en' ? EKRAN_AY_EN : EKRAN_AY)[i];
 const EKRAN_TR_SAAT = new Intl.DateTimeFormat('tr-TR', {timeZone:'Europe/Istanbul', year:'numeric', month:'numeric',
   day:'numeric', hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
 // Tek başına (ya da " · " ile ayrılmış parça olarak) gelen iç anahtarların ekrandaki adı.
@@ -189,13 +191,13 @@ function ekranSaat(value) {
   if (Number.isNaN(date.getTime())) return value;
   const parts = Object.fromEntries(EKRAN_TR_SAAT.formatToParts(date).map(p => [p.type, p.value]));
   const thisYear = EKRAN_TR_SAAT.formatToParts(new Date()).find(p => p.type === 'year').value;
-  return parts.day + ' ' + EKRAN_AY[Number(parts.month) - 1] + (parts.year === thisYear ? '' : ' ' + parts.year)
+  return parts.day + ' ' + ekranAy(Number(parts.month) - 1) + (parts.year === thisYear ? '' : ' ' + parts.year)
     + ' ' + parts.hour + ':' + parts.minute;
 }
 function ekranGun(value) {
   const [year, month, day] = value.split('-').map(Number);
   const thisYear = Number(EKRAN_TR_SAAT.formatToParts(new Date()).find(p => p.type === 'year').value);
-  return day + ' ' + EKRAN_AY[month - 1] + (year === thisYear ? '' : ' ' + year);
+  return day + ' ' + ekranAy(month - 1) + (year === thisYear ? '' : ' ' + year);
 }
 function ekranModel(id) {
   // "gemini-3.1-pro-preview" → "Gemini 3.1 Pro"; "gemini-4-hydrogen" → "Gemini 4 Hydrogen" (ürün adı; kimlik değil).
@@ -458,6 +460,8 @@ async function refresh() {
     const data = await api('/api/atolye');
     const firstConnection = !connected;
     connected = true;
+    // M9-c: ekran dili sunucuda (telefon da aynı dili kullanır); farklıysa bir kez yeniden yüklenir.
+    if (window.MeczupDil) { if (data.lang) MeczupDil.uygula(data.lang); if (firstConnection) MeczupDil.baglan(api); }
     try { sessionStorage.setItem('meczup-code', token); } catch {}
     if (rememberPhone && /^[A-Za-z0-9_-]{43}$/.test(token)) {
       try { localStorage.setItem('meczup-phone-code', token); } catch {}
@@ -748,6 +752,16 @@ const agentWindow = isPhone ? null : adjustableWindow(agentBubble, {
   namespace:'ajan', minimum:{width:200, height:140}, onReset:positionAgentBubble
 });
 byId('desk-dialog').addEventListener('close', () => deskReturnFocus?.focus({preventScroll:true}));
+
+// M9-c: Ayarlar → Dil. Seçim sunucuda saklanır; telefon da aynı dili kullanır. Değişince ekran yeniden kurulur.
+for (const radio of document.querySelectorAll('input[name="ui-language"]')) {
+  radio.checked = radio.value === (window.MeczupDil ? MeczupDil.dil() : 'tr');
+  radio.addEventListener('change', async () => {
+    if (!radio.checked) return;
+    try { await api('/api/dil', {lang: radio.value}); MeczupDil.uygula(radio.value); }
+    catch { notify('Ayar kaydedilemedi.', true); }
+  });
+}
 
 let pendingTaskRequest;
 let pendingTaskContext;

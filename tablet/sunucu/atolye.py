@@ -54,6 +54,7 @@ import device_power
 import owner_actions
 import owner_touch
 import owner_waiting
+import ceviri
 import voice_transcribe
 import price_watch
 import github_issues
@@ -263,12 +264,12 @@ STUDIO_GET.update(('/api/hiyerarsi','/api/atolye-klasorler'))
 STUDIO_POST.update(('/api/hiyerarsi-islem','/api/cinecode-webm','/api/model-bildirim','/api/flow-istek','/api/flow-ses','/api/suno','/api/muzik-odasi'))
 STUDIO_GET.update(('/api/flow-istek','/api/suno','/api/finans-masasi'))
 STUDIO_POST.add('/api/finans-masasi')
-STUDIO_GET.update(('/api/dis-servisler','/api/guven','/api/oda-karnesi','/api/hafiza-katmanlari','/api/sosyal-hesaplar','/api/otonomi-kurallari','/api/karakter-akisi','/api/yorum-otomasyon','/api/dublaj','/api/telefon-uzak'))
-STUDIO_POST.update(('/api/dis-servisler','/api/guven','/api/hafiza-katmanlari','/api/sosyal-hesaplar','/api/otonomi-kurallari','/api/karakter-akisi','/api/yorum-otomasyon','/api/dublaj','/api/telefon-uzak'))
+STUDIO_GET.update(('/api/dil','/api/dis-servisler','/api/guven','/api/oda-karnesi','/api/hafiza-katmanlari','/api/sosyal-hesaplar','/api/otonomi-kurallari','/api/karakter-akisi','/api/yorum-otomasyon','/api/dublaj','/api/telefon-uzak'))
+STUDIO_POST.update(('/api/dil','/api/ceviri','/api/dis-servisler','/api/guven','/api/hafiza-katmanlari','/api/sosyal-hesaplar','/api/otonomi-kurallari','/api/karakter-akisi','/api/yorum-otomasyon','/api/dublaj','/api/telefon-uzak'))
 PHONE_TEAM_READ = {'/api/telefon-teslimler','/api/telefon-teslim','/api/telefon-teslim-dosya'}
 PHONE_TEAM_POST = {'/api/telefon-teslim-karar'}
-PHONE_UNIFIED_READ = {'/api/telefon-ozet','/api/sahip-bekleyen'}  # M15: sekme başlığı sayısı
-PHONE_UNIFIED_POST = {'/api/telefon-karar','/api/telefon-talimat','/api/hata-kaydi','/api/sahip-dokunusu'}
+PHONE_UNIFIED_READ = {'/api/telefon-ozet','/api/sahip-bekleyen','/api/dil'}  # M15: sekme başlığı sayısı
+PHONE_UNIFIED_POST = {'/api/ceviri','/api/telefon-karar','/api/telefon-talimat','/api/hata-kaydi','/api/sahip-dokunusu'}
 # S9 (telefon): telefonun tek yüzeyi Meczup sohbeti + Onay. Masadaki bileşenler aynen kullanılır; telefon oturumu
 # yalnız sohbet işlemlerine ve kart kararlarına ulaşır (ayar, bağlantı, anahtar, indirme ana cihazda kalır).
 PHONE_CHAT_READ = {'/api/meczup-sohbet', '/api/meczup-sohbet-durum', '/api/meczup-sohbet-surum'}
@@ -341,6 +342,7 @@ ASSETS = {
     '/project-center.js': ('project-center.js', 'text/javascript; charset=utf-8'),
     '/telefon-teslim.js': ('telefon-teslim.js', 'text/javascript; charset=utf-8'),
     '/telefon.js': ('telefon.js', 'text/javascript; charset=utf-8'),
+    '/dil.js': ('dil.js', 'text/javascript; charset=utf-8'),
     '/atolye.js': ('atolye.js', 'text/javascript; charset=utf-8'),
     '/telefon.webmanifest': ('telefon.webmanifest', 'application/manifest+json'),
     '/simge-192.png': ('simge-192.png', 'image/png'),
@@ -424,6 +426,7 @@ def initialize():
         marketing.initialize(db)
         company_ops.initialize(db)
         instruction_snippets.initialize(db)
+        ceviri.initialize(db)  # M9-c/M9-d: ekran dili ve çeviri önbelleği
 
         autonomous_goals.initialize(db)
         autonomous_steps.initialize(db)
@@ -1289,6 +1292,23 @@ def free_tier_calls(models, work=''):
     """Bir işin bütün model adımları ücretsiz katmanda mı? Boş liste ücretsiz sayılmaz (karar verilemez)."""
     models = [m for m in models if m]
     return bool(models) and all(free_tier_call(m, work) for m in models)
+
+
+def ui_language():
+    try:
+        with database() as db:
+            return ceviri.language(db)
+    except sqlite3.Error:
+        return ceviri.DEFAULT
+
+
+def free_translation_call():
+    """M9-c/M9-d: ekran çevirisi yalnız ücretsiz katmanda (Hydrogen + ücretsiz anahtar); ücretli kanala düşmez.
+    Ücretsiz katman yoksa None (çağrı yapılmaz, metin olduğu gibi kalır)."""
+    hyd = free_agent_model()
+    if not hyd or not free_tier_call(hyd):
+        return None
+    return lambda prompt: _ask_gemini_once(hyd, prompt, purpose='Ekran çevirisi', free_tier=True)
 
 
 def hydrogen_fallback_model():
@@ -2226,6 +2246,8 @@ class Handler(BaseHTTPRequestHandler):
                 if query.get('gorunur')=='1':
                     owner_waiting.phone_present()
                 return owner_waiting.count(db)
+            if path=='/api/dil':
+                return {'lang':ceviri.language(db),'free':free_translation_call() is not None}
             if path=='/api/telefon-uzak':
                 paired=bool(db.execute('SELECT 1 FROM phone_session LIMIT 1').fetchone())
                 return {'lan':PHONE_LAN_URL,'remote':PHONE_REMOTE_URL,'paired':paired}
@@ -3148,6 +3170,13 @@ class Handler(BaseHTTPRequestHandler):
                     db.execute('BEGIN IMMEDIATE')
                     return dubbing_studio.set_setting(db,studio.field(data,'work',32),data.get('enabled'))
             return dubbing_studio.generate_dub_track(database,asset_root(),data,api_key=API_KEY)
+        if path=='/api/dil':
+            if self.phone_only:raise PermissionError('Dil ana cihazdan seçilir.')
+            with database() as db:
+                return ceviri.set_language(db,studio.field(data,'lang',4),now())
+        if path=='/api/ceviri':
+            return ceviri.translate(database,studio.field(data,'to',4),data.get('texts'),
+                                    model_call=free_translation_call(),stamp=now())
         if path=='/api/telefon-uzak':
             raw_url=studio.field(data,'remote_url',300,False).strip()
             normalized=''
@@ -4614,6 +4643,7 @@ class Handler(BaseHTTPRequestHandler):
                              'cheap': resolve_live_gemini_tier('cheap'),
                          },
                          'phoneConnected': phone_connected, 'phoneRemoteUrl': PHONE_REMOTE_URL,
+                         'lang': ui_language(),  # M9-c: ekran dili (telefon da aynı dili kullanır)
                          'pendingPublications': pending_publications,
                          'team_deliveries':teams, 'taskWorks': works,
                          'activeRoomsCount': len(active_rooms_set),

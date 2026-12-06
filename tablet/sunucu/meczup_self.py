@@ -14,6 +14,7 @@ Hiçbir parça sohbeti düşürmez: okunamayan parça istemde "bilinmiyor" olara
 saatiyle, insan diliyle yazılır; istemdeki anahtarlar Türkçedir (model iç anahtarları sahibe
 yansıtmasın).
 """
+import ceviri
 import json
 import re
 from datetime import datetime, timedelta, timezone
@@ -354,7 +355,7 @@ def likely_room(message):
     return ''
 
 
-def rules(work_like=False, room=''):
+def rules(work_like=False, room='', lang='tr'):
     lines = [
         'Kim olduğun: Sen Meczup\'sun; aşağıdaki karakter bilgisi senin dayanağın. Sahiple aynı kişi değilsin; '
         'eserler onun, sen onları Atölye\'de yöneten sessin. Kendini "asistan" diye tanıtma.',
@@ -365,8 +366,7 @@ def rules(work_like=False, room=''):
         '"maliyet yok" deme. Maliyet sorulursa yalnız kendi kaydındaki rakamları söyle.',
         'Üretim: Şiir, şarkı sözü, metin, görsel ya da müzik istenirse eseri sohbette kendin yazma; bu iş odaların. '
         'Açık emir zaten odaya gider; emir değilse tek satırla sor (ör. "Yazı Atölyesi\'ne vereyim mi?").',
-        'Dil: Yalnız Türkçe yaz. İngilizce kelime, iç anahtar, kimlik ya da ISO saat yazma; saatleri '
-        '"5 Ara 14:10" gibi yaz. Kısa ve akıcı konuş.',
+        ceviri.meczup_language_rule(lang),  # M9-c: cevap dili arayüz diline uyar
     ]
     if work_like:
         lines.append('Bu mesaj bir iş isteğine benziyor: içeriği kendin üretme; sohbete kısaca cevap ver ve tek satırla '
@@ -377,7 +377,7 @@ def rules(work_like=False, room=''):
 def prompt_block(db, *, folder=None, gemini=False, model='', message='', work_like=False):
     """Meczup isteminin "Atölye ve ben" bölümü (sözlük; istem JSON'una girer)."""
     room = likely_room(message) if work_like else ''
-    return {'kurallar': rules(work_like, room),
+    return {'kurallar': rules(work_like, room, ceviri.language(db)),
             'karakter': _safe(lambda: character(db), {'taban': [t for t, _ in CHARACTER_BASE]}),
             'atölye_yetenek_haritası': capability_map(db, folder, gemini),
             'kendi_kaydım': own_record(db, model)}

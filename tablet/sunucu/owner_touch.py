@@ -41,8 +41,18 @@ AUTOMATABLE = ('onay', 'duzeltme', 'elle', 'baglanti', 'yeniden', 'ayar')
 # M4: önizlemesi onay sayılan kartlar (web'de data-card).
 CONFIRM_CARDS = ('baglam-onizleme',)
 # Ekranda kart adı yerine (iç anahtar görünmesin, M9) — yalnız web'de data-card ile işaretlenenler.
+# M23: bütün onay ve elle iş kartları adlı (web'de dokunus.js S28_CARDS / S28_NOTICES ile aynı adlar).
 CARD_LABELS = {'paylasim-onayi': 'paylaşım onayı', 'yorum-onayi': 'yorum yanıtı onayı', 'duran-is': 'duran iş',
-               'baglam-onizleme': 'sohbet bağlam önizlemesi'}
+               'baglam-onizleme': 'sohbet bağlam önizlemesi', 'oda-teslimi': 'oda teslimi',
+               'ajan-teslimi': 'ajan teslimi', 'yayin-onayi': 'yayın onayı', 'uretim-teklifi': 'üretim teklifi',
+               'son-paket': 'son onay paketi', 'uzman-onerisi': 'uzman önerisi',
+               'arastirma-onerisi': 'araştırma önerisi', 'beceri-onerisi': 'beceri gelişimi önerisi',
+               'otomasyon-onerisi': 'otomasyon önerisi', 'sohbet-sorusu': 'sohbet sorusu',
+               'plan-bekliyor': 'bekleyen plan', 'fiyat-onerisi': 'fiyat kaydı önerisi',
+               'karakter-onerisi': 'karakter önerisi', 'ogrenme-inisi': 'öğrenme satırı',
+               'model-gecisi': 'model geçişi', 'model-bildirimi': 'model bildirimi', 'suno-isi': 'Suno işi',
+               'muzik-odasi-isi': 'müzik odası işi', 'flow-sahnesi': 'Flow sahnesi', 'finans-raporu': 'finans raporu',
+               'bugun-satiri': 'Bugün satırı', 'telefon-onayi': 'telefon onay kartı'}
 TR = timezone(timedelta(hours=3))  # Türkiye saati (yaz saati yok)
 WEEKLY_THRESHOLD = 5     # aynı oda × kategori × kart bir haftada en az bu kadar
 MAX_PROPOSALS = 6        # haftalık toplu öneri sınırı

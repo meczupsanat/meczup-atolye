@@ -34,6 +34,7 @@ function financeCard(item, refresh, {phone = false} = {}) {
   // Bugün / telefon Onay kartı: kimden · ne · karne; Tamam ve Geri al.
   const card = element('article', '', 'flow-card finance-card');
   card.dataset.financeReport = item.id;
+  card.dataset.card = 'finans-raporu';  // M23
   card.append(element('span', 'Finans (Makro Analist) → Meczup', 'flow-card-from'));
   card.append(element('strong', 'Günlük piyasa özeti · ' + item.day + ' · ' + item.headline, 'flow-card-head'));
   card.append(element('p', (item.forecasts ? item.forecasts + ' öngörü/öneri tarihli kayda geçti · ' : '') + item.karne_line
