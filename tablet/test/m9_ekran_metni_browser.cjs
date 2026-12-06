@@ -37,10 +37,7 @@ finally:info and None
   const expandAll=async(root)=>{for(let i=0;i<4;i++){const n=await desk.evaluate(sel=>{const r=document.querySelector(sel)||document.body;
     const closed=[...r.querySelectorAll('details:not([open])')];closed.forEach(d=>d.open=true);return closed.length;},root);if(!n)break;await settle();}};
   const visibleText=root=>desk.evaluate(sel=>(document.querySelector(sel)||document.body).innerText,root);
-  // Gelişim ekranının eski geliştirme listesi (GEL-… kodları, kanıt durum anahtarları) M10'da kalkıyor ya da güncel duruma
-  // bağlanıyor; o maddeye kadar bu tek ekran taramadan muaf. M10 bu satırı silmeli.
-  const EXEMPT=new Set(['Gelişim']);
-  const collect=async(where,root)=>{if(EXEMPT.has(where))return;await expandAll(root);for(const f of scan(await visibleText(root)))findings.push({where,...f});};
+  const collect=async(where,root)=>{await expandAll(root);for(const f of scan(await visibleText(root)))findings.push({where,...f});};
   const closeDialog=async()=>{await desk.evaluate(()=>{const d=document.getElementById('desk-dialog');if(d.open)d.close();});};
   // Kabul paneli açılışta gelir; taramayı örtmesin diye küçültülür (metni yine taranır).
   await collect('Ana ekran','body');

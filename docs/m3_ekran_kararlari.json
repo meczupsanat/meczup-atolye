@@ -62,14 +62,7 @@
   },
   {
    "dosya": "index.html",
-   "etiket": "^Gelişim #",
-   "karar": "sonraki",
-   "madde": "M10",
-   "gerekce": "Eski Gelişim ekranının girişi; M10'da kalkar ya da güncel duruma bağlanır."
-  },
-  {
-   "dosya": "index.html",
-   "etiket": "^(Görevler|Eserler|Esin Atlası|Yayın takvimi|Meczup’un Hafızası|Bugün|Ayarlar|Onay \\d+|Onaylar|Meczup|Tümü|Notlar|İş Akışı|Meczup’la konuş|Ekip akışları|Google raporları|Yönetim ve bütçe|Yönetim|Kurallar ve kurulum|Haftalık plan|Gündem ve Fırsatlar|Model ve platform bağlantıları|Eser muhasebesi|Kampanyalar|Performans|← Tüm odalar|Tüm tarihler|Sohbet et|Odayla konuş)( #.*)?$",
+   "etiket": "^(Görevler|Eserler|Esin Atlası|Gelişim|Yayın takvimi|Meczup’un Hafızası|Bugün|Ayarlar|Onay \\d+|Onaylar|Meczup|Tümü|Notlar|İş Akışı|Meczup’la konuş|Ekip akışları|Google raporları|Yönetim ve bütçe|Yönetim|Kurallar ve kurulum|Haftalık plan|Gündem ve Fırsatlar|Model ve platform bağlantıları|Eser muhasebesi|Kampanyalar|Performans|← Tüm odalar|Tüm tarihler|Sohbet et|Odayla konuş)( #.*)?$",
    "karar": "gezinme",
    "gerekce": "Bölüm açma, geri dönme, sekme. İş yapmaz; kalır. (Eser içindekiler M11'de sadeleşir, pencereler M17'de sayfa içine iner.)"
   },
@@ -148,10 +141,9 @@
   },
   {
    "dosya": "gel005.js",
-   "etiket": ".",
-   "karar": "sonraki",
-   "madde": "M10",
-   "gerekce": "Eski Gelişim ekranı: M10'da kalkar ya da güncel duruma (S28 + Sonraki tur) bağlanır."
+   "etiket": "^«label»$|Tasarı paketine çevir",
+   "karar": "karar",
+   "gerekce": "Esin Atlası fikrine onay/ret kararı verme ya da Meczup onay zincirine aktarma (sahibin yargısı)."
   },
   {
    "dosya": "project-center.js",
@@ -671,6 +663,11 @@
    "dosya": "kabul.js",
    "etiket": "confirm",
    "gerekce": "M8: kabulde 'Baştan başla' window.confirm ile soruluyordu; Android kabuğu bu pencereyi göstermediği için cihazda soru hiç çıkmadan 'hayır' sayılıyordu. Yerine sayfa içi onay satırı (askInline); kabuk da onJsConfirm/onJsAlert'i yerel pencereyle karşılıyor."
+  },
+  {
+   "dosya": "gel005.js",
+   "etiket": "Geliştirme izine not ekle",
+   "gerekce": "M10: eski 18 Kasım statik geliştirme listesi ve elle not formu kalktı; Gelişim ekranı canlı model öğrenme basamaklarına, S28 sahip dokunuşu karnesine, Sonraki tur kutusuna ve Hata kaydına bağlandı."
   }
  ],
  "tavan": [
@@ -709,6 +706,10 @@
   {
    "adım": "M8",
    "sayı": 710
+  },
+  {
+   "adım": "M10",
+   "sayı": 709
   }
  ]
 }

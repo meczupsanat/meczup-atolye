@@ -56,7 +56,7 @@ const leftovers=page=>page.evaluate(()=>{
   const closeDialog=()=>desk.evaluate(()=>{const d=document.getElementById('desk-dialog');if(d.open)d.close();});
   await collect('Ana ekran');
   await desk.evaluate(()=>document.getElementById('open-today').click());await collect('Bugün');
-  for(const id of ['open-tasks','open-works','open-guide','open-atlas','open-publication']){
+  for(const id of ['open-tasks','open-works','open-guide','open-atlas','open-development','open-publication']){
    await closeDialog();await desk.evaluate(id=>document.getElementById(id).click(),id);await collect(id);
   }
   // Sohbet: sahibin mesajı çeviriye gitmez, olduğu gibi kalır.

@@ -18,7 +18,7 @@
     'Ajan teslimlerini ayrıca oda modeliyle değerlendir':'Also review agent deliveries with the room model',
     'Alt çalışma alanı':'Bottom workspace', 'Atölye':'Atölye', 'Atölye aracı':'Atölye tool',
     'Atölye araçları':'Atölye tools', 'Atölye bağlantı kodu':'Atölye connection code',
-    'Atölye bağlantıları':'Atölye connections', 'Atölye’ye bağlan':'Connect to Atölye', 'Ayarlar':'Settings',
+    'Atölye bağlantıları':'Atölye connections', 'Atölye gelişimi':'Atölye Growth', 'Atölye’ye bağlan':'Connect to Atölye', 'Ayarlar':'Settings',
     'Açık sohbetler':'Open chats',
     'Açıkken Meczup hiçbir işi kendiliğinden başlatmaz; her talimatta “İş olarak başlatayım mı?” diye sorar.':
       'When on, Meczup starts no work by itself; for every instruction it asks “Shall I start this as a job?”.',

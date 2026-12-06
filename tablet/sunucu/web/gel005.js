@@ -9,9 +9,11 @@ function auditText(text) {
 async function showGuide() {
   const data = await api('/api/rehber-durum');
   const panel = studioSection('Meczup · Benim Atölyem');
-  panel.append(auditText(data.policy), auditText(data.provenance));
+  if (typeof renderMemorySection === 'function') panel.append(renderMemorySection({untitled: true}));
+  const principlesBox = companyDetails('Çalışma ilkelerim ve atölye özeti');
+  principlesBox.append(auditText(data.policy), auditText(data.provenance));
   const stats = data.summary;
-  panel.append(element('h3','Bildiğim çalışma alanın'),
+  principlesBox.append(element('h3','Bildiğim çalışma alanın'),
     auditText(stats.work_count + ' eser · ' + stats.record_count +
       ' hafıza kaydı · ' + stats.job_count + ' uzman işi · ' +
       stats.task_count + ' Meczup görevi'));
@@ -19,20 +21,20 @@ async function showGuide() {
   if (!data.works.length) works.append(auditText('Bu cihazda henüz kayıtlı eser bulunmuyor. Yeni eser açmanı zorunlu tutmuyorum.'));
   for (const item of data.works) works.append(auditText(item.title +
       ' · ' + item.kind + ' · ' + item.rooms.map(r => (typeof roomNames !== 'undefined' && roomNames[r]) || r).join(', ')));
-  panel.append(works);
+  principlesBox.append(works);
   const remembered = companyDetails('Atölye içinde kayıtlı karar ve yöntem izleri');
   if (!data.memories.length) remembered.append(auditText('Bu cihazdaki ilgili kayıtlar henüz bulunamadı.'));
   for (const note of data.memories) remembered.append(auditText(note.kind + ' · ' +
        (data.works.find(item => item.id === note.work)?.title || 'Genel') +
        ' · ' + note.note));
-  panel.append(remembered);
+  principlesBox.append(remembered);
   const jobs = companyDetails('Uzman işleri ve açık Meczup görevleri');
   for (const task of data.jobs) jobs.append(auditText(task.title + ' · ' + task.agent + ' · ' + task.state));
   for (const task of data.pending_tasks) jobs.append(auditText(task.title + ' · Meczup · ' + task.state));
   if (!data.jobs.length && !data.pending_tasks.length) jobs.append(auditText('Kayıtlı iş yok.'));
-  panel.append(jobs);
+  principlesBox.append(jobs);
   const profile = data.current;
-  panel.append(element('h3','Benim onaylı çalışma ilkelerim · sürüm ' + profile.version),
+  principlesBox.append(element('h3','Benim onaylı çalışma ilkelerim · sürüm ' + profile.version),
     auditText('Meczup bunları tahmin etmez. Mevcut kayıtlarla karşılaştırarak gerektiğinde düzeltirsin. '
       + 'Bu ekran yeni odalar oluşturmaz, kişisel bilgilerini GitHub’a göndermez.'));
   const mission = studioControl('textarea',{rows:3,maxLength:1200,value:profile.mission,
@@ -56,8 +58,9 @@ async function showGuide() {
     studioField('Önceliklerim',priorities),
     studioField('Değişmemesi gereken sınırlar',boundaries),
     studioField('Bu metni ben onaylıyorum',confirmed),form.action);
-  panel.append(form.form, auditText('Kayıtlı eserler, odalar, görevler ve dosyalar değişmez. '
+  principlesBox.append(form.form, auditText('Kayıtlı eserler, odalar, görevler ve dosyalar değişmez. '
     + 'Harici modele kişisel profil gönderilmesi ayrıca sohbet/görev önizlemesinde seçilir.'));
+  panel.append(principlesBox);
 }
 
 async function showInspirationAtlas(selected = '') {
@@ -204,38 +207,33 @@ async function showInspirationAtlas(selected = '') {
 }
 
 async function showDevelopmentAudit() {
-  const data=await api('/api/gelisim-kayitlari');
-  const panel=studioSection('Meczup · gelişim ve eksik işler');
-  panel.append(auditText('Bu liste 18 Kasım tarihli kullanıcı dökümü ve mevcut proje kararlarından kaynaklanır. Canlı GitHub veya cihaz durumu otomatik senkronize edilmez.'));
-  panel.append(auditText('Durum dağılımı: '+Object.entries(data.summary).map(([k,v])=>k+' '+v).join(' · ')));
-  for (const warning of data.warnings) panel.append(auditText('⚠ '+warning));
-  const priority=studioSelect([['all','Bütün öncelikler'],['P0','P0'],['P1','P1'],['P2','P2'],['P3','P3']]);
-  panel.append(studioField('Önceliğe göre listele',priority));
-  const container=element('div');
-  panel.append(container);
-  const draw=()=>{
-    container.replaceChildren();
-    for (const item of data.items.filter(x=>priority.value==='all'||x.priority===priority.value)) {
-      const card=companyDetails(item.priority+' · '+item.id+' · '+item.title);
-      card.append(auditText('Alan: '+item.category+' · kod/kanıt durumu: '+item.state),
-        auditText('Sıradaki kanıt: '+item.acceptance),auditText('Kaynak: '+item.reference));
-      const text=studioControl('textarea',{rows:2,maxLength:1500,required:true});
-      const kind=studioSelect([['comment','İnceleme notu'],['blocker','Engel'],['candidate_evidence','Kanıt adayı (doğrulanmış sonuç değil)'],['review_request','Codex inceleme talebi']]);
-      const ref=studioControl('input',{maxLength:1000,placeholder:'PR, dosya, test veya cihaz referansı'});
-      const form=studioForm('Geliştirme izine not ekle',async()=>{
-        await api('/api/gelisim-notu',{item:item.id,request_id:newRequestId(),
-          kind:kind.value,note:text.value,reference:ref.value});
-        await showDevelopmentAudit();
-      });
-      form.form.append(studioField('Not türü',kind),studioField('Gerekçe/engel/sonraki işlem',text),
-        studioField('Kanıt bağlantısı (isteğe bağlı)',ref),form.action);
-      const related=data.notes.filter(n=>n.item===item.id).slice(0,6);
-      related.forEach(n=>card.append(auditText(n.kind+' · '+n.note+
-        (n.reference?' · '+n.reference:''))));
-      card.append(form.form);container.append(card);
+  const data = await api('/api/gelisim-durumu');
+  const panel = studioSection('Atölye gelişimi');
+  panel.append(element('p', data.weekly_line, 'sub'));
+  const items = Array.isArray(data.items) ? data.items : [];
+  const ladder = companyDetails('Öğrenilmiş model ve şablon basamakları' + (items.length ? ' · ' + items.length : ''));
+  if (!items.length) {
+    ladder.append(element('p',
+      'Onayladığın tekrarlı işler biriktikçe oda denetimi ve mekanik işler kendiliğinden daha hafif modele ve yerel şablona iner.',
+      'sub'));
+  } else {
+    for (const item of items) {
+      const bits = [item.how];
+      if (item.calls) bits.push(item.calls + ' adım');
+      if (item.approval_pct !== null && item.approval_pct !== undefined) bits.push('%' + item.approval_pct + ' onay');
+      if (item.local_calls) bits.push(item.local_calls + ' modelsiz');
+      const row = element('article', '', 'studio-record');
+      row.append(element('strong', item.label), element('p', bits.join(' · '), 'sub'));
+      ladder.append(row);
     }
-  };
-  priority.addEventListener('change',draw);draw();
+  }
+  for (const notice of data.notices || []) {
+    ladder.append(element('p', notice.label + ' · ' + notice.text, 'sub'));
+  }
+  panel.append(ladder);
+  if (typeof renderScorecardSection === 'function') panel.append(renderScorecardSection());
+  if (typeof renderNextRoundSection === 'function') panel.append(renderNextRoundSection());
+  if (typeof renderErrorLogSection === 'function') panel.append(renderErrorLogSection());
 }
 
 byId('open-guide').addEventListener('click',()=>studioAction(byId('open-guide'),showGuide));

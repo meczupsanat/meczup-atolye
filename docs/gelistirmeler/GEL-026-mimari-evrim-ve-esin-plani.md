@@ -1,7 +1,7 @@
 # GEL-026 — Mimari Evrim, Sıfır Gereksiz Manuel Adım, Kendi Kendini Geliştiren Hafıza ve Esin Planı
 
 **Tarih:** 6 Aralık 2026  
-**Durum:** **Planlandı — `docs/SON_HAL.md` 8f (`M10`–`M21`) tamamlandıktan hemen sonra, APK imzalama/kurulumdan önce kodlanacak (henüz kodlanmadı)**  
+**Durum:** **Planlandı — `GEL-026-A4` (`66d087e`) ve `M10` kodlanıp doğrulandı; kalan `docs/SON_HAL.md` 8f (`M11`–`M21`) tamamlandıktan hemen sonra `GEL-026-A1..A3` ve `GEL-026-B..D` APK imzalama/kurulumdan önce kodlanacak**  
 **Dal / PR:** `docs/son-hal-plani-20261203` (PR #49)  
 **Hedef:** Yalnız kişisel Meczup Atölye (`ADR-013`, `K15` uyarınca çok-kullanıcılı ticari SaaS/abonelik kodu yok; kişisel ekonomik özgürlük ve üretim hatları kişisel Atölye yeteneği olarak kodlanır).
 
@@ -61,10 +61,10 @@ Bu plan, mevcut Atölye kaynak kodunun doğrudan satır satır incelenmesi ile a
 - **A1 (Odalar Haritası Başrolde):** Ortadaki Meczup + 10 oda haritası uygulamanın en geniş ana alanı olarak korunur; haritayı daraltan kalıcı yan sütun eklenmez.
 - **A2 (Doğrudan Ajan Görevinde Sıfır-Form + Model Seçimi):** Haritada `Odaya tıkla → Ajanları gör → Ajanı seç` akışı ve doğrudan iş verirken **istediğin modeli seçme** (elle `Pro` seçimi dahil) aynen korunur. Ajandaki 6 kutulu görev formu (*başlık uydurma, çalışma biçimi, beceri kutucukları*) kaldırılıp **`Talimat + Model Seçimi`** sadeliğine indirilir (başlık, eser ve izinli beceriler içeride otomatik bağlanır).
 - **A3 (`M17` Güvenceleri):** 173 form işi yalnız Meczup'a değil, ilgili **Oda/Ajan** sohbetine de söylendiğinde çalışır. Yedekte kalan formlar ekran ortasında açık bırakılmaz, kapalı *"Elle seçenekler"* satırının altına gizlenir. Sayfa içi açılan görünümler haritanın genişliğini sıkıştırmaz.
-- **A4 (Meczup Model Ataması ve Öğrenme Merdiveni Tamiri):**
+- **A4 (Meczup Model Ataması ve Öğrenme Merdiveni Tamiri — Tamam `66d087e`):**
   - Otomatik zincirlerde `Pro` yalnız Meczup'tadır (`meczup_planner.py`, `meczup_final_read.py`); ajanlar `Pro` yakmaz.
-  - `meczup_planner.py` aşamaları dağıtırken Pro-altı 3 kademeyi (`Hydrogen/Flash` · `Flash-Lite` · `0-token yerel araç`) iş ağırlığına göre kendisi seçer ve öğrenme karnesini okur.
-  - `model_learning.py` satır 118'deki ölü `tier == 'strong'` koşulu düzeltilir: Meczup ve yaratıcı ajan işleri (`muzik`, `bolum`, `kapak`, `paylasim`, `ceviri`, `arastirma` yaratıcı kısımları) **asla** şablona/alt modele inmez; yalnız oda denetimi (`_room_review`) ve saf mekanik ajan işleri (`altyazi`, `baslik`, `ozet`, `butce`) 5 düzeltmesiz onayda `Flash-Lite`'a, 8+ onayda sabitlendiyse `0-token yerel şablona` iner; son 4 işin 2'si düzeltilirse kendiliğinden bir üst modele geri çıkar.
+  - `meczup_planner.py` aşamaları dağıtırken Pro-altı 3 kademeyi (`Hydrogen/Flash` · `Flash-Lite` · `0-token yerel araç`) iş ağırlığına göre kendisi seçer ve öğrenme karnesini okur (`test_gel026_a4_model_merdiveni.py`).
+  - `model_learning.py` ölü `tier == 'strong'` koşulu düzeltildi: Meczup ve yaratıcı ajan işleri (`muzik`, `bolum`, `kapak`, `paylasim`, `ceviri`, `arastirma`) **asla** şablona/alt modele inmez; yalnız oda denetimi ve mekanik ajan işleri (`altyazi`, `baslik`, `ozet`, `butce`) 5 düzeltmesiz onayda `Flash-Lite ile`, 8+ onayda `modelsiz yerel şablonla (0 token)`a iner; son 4 işin 2'si düzeltilirse kendiliğinden bir üst modele geri çıkar.
 
 ### `GEL-026-B` · Kendi Kendini Geliştiren Beyin ve Hafıza Evrimi
 *(Mevcut `S28` dokunuş takibini ve `M4` / `S21` öneri akışını bozmadan tamamlar)*
@@ -108,7 +108,7 @@ Bu plan, mevcut Atölye kaynak kodunun doğrudan satır satır incelenmesi ile a
 ## 5. Uygulama Sırası (Yeni Sohbette İzlenecek Kesin Sıra)
 
 1. **1. Aşama — `docs/SON_HAL.md` 8f Kapanışı:**
-   Önce `M10` (`GEL-026-A4` model merdiveni tamiriyle uyumlu) → `M11 + M25` → `M12` → `M13` → `M14` → `M17` (`GEL-026-A1..A3` güvenceleriyle) → `M18` → `M22` → `M19` → `M21` (+ `Açık` listesindeki küçük temizlikler) maddeleri sırayla, ayrı commit'ler ve yeşil testlerle tamamlanır.
+   `GEL-026-A4` (`66d087e`) ve `M10` tamamlandı; kalan maddeler `M11 + M25` → `M12` → `M13` → `M14` → `M17` (`GEL-026-A1..A3` güvenceleriyle) → `M18` → `M22` → `M19` → `M21` (+ `Açık` listesindeki küçük temizlikler) sırayla, ayrı commit'ler ve yeşil testlerle tamamlanır.
 2. **2. Aşama — `GEL-026` Kodlaması (Ara APK Kurulmadan):**
    `SON_HAL.md` 8f tamamlandığında araya kurulum sokmadan doğrudan `GEL-026-A` (kalan parça varsa) → `GEL-026-B` → `GEL-026-C` → `GEL-026-D` her biri atomik commit'ler, Python birim/entegrasyon testleri ve gerçek Chrome Playwright senaryolarıyla uygulanır.
 3. **3. Aşama — Tek Kurulum ve Gerçek Kabul (`Kapanış`):**

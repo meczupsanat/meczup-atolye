@@ -20,18 +20,18 @@
       "stored_in_repository": false
     },
     "tests": {
-      "python": "PASS 987/988 yerelde (tek düşen test_episode_feedback timezone_fallback yalnız tzdata olmayan ortamda; CI tam koşuyor) — 4529e1c",
-      "browser": "PASS 39/39 gerçek Chrome + Playwright tam koşu (iki kez art arda, D12 sonrası) — c3a749c; living_automation_085 S30 paneliyle 044a591",
+      "python": "PASS 1150/1150 yerelde (615+535; tzdata dahil sıfır hata) — M10 + GEL-026-A4 (66d087e+)",
+      "browser": "PASS 50/50 gerçek Chrome + Playwright tam koşu (run_browser.py)",
       "migration": "PASS 0.64 ve 0.83 (test.4 310dfd6, test.1 bee4ebb) → güncel; 268 tablo; D11 ilk açılış işleri (D4, S31, S6, S24, S23, 6e, S27)",
-      "android": "İmzasız APK her push’ta CI’da (android-unsigned.yml); kurulacak APK D1’de son commit’ten",
-      "source_checks": "check_project_memory (D9 eskime denetimi dahil), check_personal_coverage, node --check"
+      "android": "İmzasız APK her push’ta CI’da (android-unsigned.yml); kurulacak APK Kapanış’ta tek sürümle (K16)",
+      "source_checks": "check_project_memory (D9 eskime denetimi dahil), check_personal_coverage, node --check, ekran_envanteri (709 öğe)"
     },
     "user_device_acceptance": {
       "installed_and_opened": false,
       "full_functional_acceptance": false
     },
     "prior_draft_pr": 47,
-    "last_verified_source_commit": "7e89aa0",
+    "last_verified_source_commit": "66d087e",
     "installed_on_device": {
       "version": "0.83 (test numarası cihazda doğrulanacak)",
       "reported_by": "kullanıcı",
@@ -104,7 +104,7 @@
     "gel026_architecture_evolution": "docs/gelistirmeler/GEL-026-mimari-evrim-ve-esin-plani.md",
     "final_scope": "docs/SON_HAL.md"
   },
-  "next_action": "docs/SON_HAL.md 8f sadeleştirme turu: M1–M9 (M9-a..d, 7e89aa0) ve M15, M20, M23, M24 tamam. Sıradaki: önce SON_HAL 8f kalan maddeleri (M10 → M11 + M25 → M12 → M13 → M14 → M17 → M18 → M22 → M19 → M21) tamamlanacak; ara kurulum yapılmadan hemen ardından docs/gelistirmeler/GEL-026-mimari-evrim-ve-esin-plani.md (GEL-026-A..D) kodlanacak; her şey bittiğinde tek sürüm, CI, imza + kurulum, S29 kabul ve S17 Eşik Bölüm 2 gerçek iş.",
+  "next_action": "docs/SON_HAL.md 8f sadeleştirme turu: M1–M10, M15, M20, M23, M24 ve GEL-026-A4 (66d087e) tamam. Sıradaki: önce SON_HAL 8f kalan maddeleri (M11 + M25 → M12 → M13 → M14 → M17 → M18 → M22 → M19 → M21) tamamlanacak; ara kurulum yapılmadan hemen ardından docs/gelistirmeler/GEL-026-mimari-evrim-ve-esin-plani.md kalanları (GEL-026-A1..A3 ve B..D) kodlanacak; her şey bittiğinde tek sürüm, CI, imza + kurulum, S29 kabul ve S17 Eşik Bölüm 2 gerçek iş.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,

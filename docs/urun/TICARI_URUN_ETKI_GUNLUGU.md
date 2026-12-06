@@ -323,3 +323,9 @@ Mevcut kişisel oda/iş/teslim çalıştırıcısına kaynak ve sözlük kimlikl
 - **Başka kullanıcıya genelleştirme farkı:** Çok kiracılı kullanıcı/veri/anahtar izolasyonu, platform bazlı pazar yeri entegrasyon izinleri, abonelik/fatura ve hukuki sorumluluk sınırları ayrı analiz gerektirir.
 - **Ticari kod durumu:** YAPILMADI (`K15`, `ADR-013`, `ADR-017` uyarınca sıfır çok-kullanıcılı SaaS/abonelik kodu; planlanan 4 üretim hattı yalnız kişisel Atölye içindir).
 
+### 2026-12-06 — M10 (Gelişim ekranı) + GEL-026-A4 (Model öğrenme merdiveni)
+- **Kişisel Atölye'de gerçek değişiklik:** `GEL-026-A4` (`66d087e`) ile `model_learning.py` içindeki ölü `tier == 'strong'` koşulu tamir edildi, yaratıcı işler sabit tutulurken mekanik işler ve oda denetimi `Flash-Lite → 0-token yerel şablon` merdivenine bağlandı; `meczup_planner.py` Pro-altı kademe seçimi ve öğrenme karnesi kazandı. `M10` ile Gelişim ekranındaki eski 18 Kasım statik kayıt listesi ve elle not formu kaldırılıp canlı `/api/gelisim-durumu` öğrenme basamakları, `S28` dokunuş karnesi, Sonraki tur kutusu ve Hata kaydı tek yerde birleştirildi; `Meczup'un Hafızası` 4 katmanlı hafızayla birleşti.
+- **Ticari ürün için olası değer (hipotez):** Kullanıcının model maliyet/şablon inişini ve sistem hata/dokunuş karnesini tek sade ekranda şeffaf görmesi, gelecekte çok kullanıcılı üründe güven ve maliyet anlatımı için referans olabilir.
+- **Başka kullanıcıya genelleştirme farkı:** Başka kullanıcılarda model katman adları, yerel şablon kuralları ve gizlilik/maliyet eşikleri kiracı politikasına göre ayrılmalıdır.
+- **Ticari kod durumu:** YAPILMADI (`K15`, `ADR-013`, `ADR-017` uyarınca sıfır ticari kod; değişiklik yalnız kişisel Atölye içindir).
+
