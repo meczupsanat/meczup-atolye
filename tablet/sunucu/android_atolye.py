@@ -41,6 +41,7 @@ def _start(files_dir, port, phone_port):
                 phone = server_type(('0.0.0.0', separate_phone_port), atolye.PhoneHandler)
             atolye.DB = data_dir / 'atolye.sqlite3'
             atolye.initialize()
+            atolye.on_launch()  # M7: yeni sürümde kabul sihirbazı kendisi başlar
             lan_host = atolye.lan_ip()
             lan_port = phone.server_port if phone else admin.server_port
             atolye.STATION_PORT = lan_port  # S8: bilgisayar istasyonu Tailscale 100.x adresinden bu porta bağlanır

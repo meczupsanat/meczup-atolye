@@ -5,6 +5,7 @@ let acceptanceGithub = null;  // D14(f)
 // ("şuna bas → bunu gördün mü? Evet / Hayır / Not"). Sürüm, cihaz, zaman ve Atölye'nin kendi
 // kanıtı sunucuda eklenir. Panel yalnız açık bir kabul oturumu varken görünür; "Duraklat" gizler,
 // Bugün kartı ya da Yönetim → Kabul sihirbazı ile kaldığı yerden sürer. Telefonda yok (tablet işi).
+// M7: yeni sürümün ilk açılışında oturumu sunucu kendisi açar (Bugün'de "Başla" yok); panel açılışta gelir.
 
 const acceptanceUi = {state: null, checked: false, busy: false};
 
@@ -278,23 +279,19 @@ async function acceptanceBegin() {
   if (typeof refreshToday === 'function') refreshToday(true);
 }
 
-// ------------------------------------------------------------------ Bugün kartı
+// ------------------------------------------------------------------ Bugün kartı (yalnız duraklatılmış oturum)
 
 function acceptanceTodayCard(item, refresh) {
   const card = element('article', '', 'acceptance-card');  // .flow-card değil: Flow kartı sayımlarına girmez
   card.append(element('span', 'Atölye → sen', 'flow-card-from'));
-  const resume = item.state !== 'new';
-  card.append(element('strong', 'Kabul sihirbazı · ' + item.version + (resume ? ' · ' + item.done + '/' + item.total + ' adım' : ''), 'flow-card-head'));
-  card.append(element('p', resume
-    ? (item.ask ? item.ask + ' adım senin bakışını bekliyor.' : 'Şimdilik sana sorulacak adım yok.')
+  card.append(element('strong', 'Kabul sihirbazı · ' + item.version + ' · ' + item.done + '/' + item.total + ' adım · duraklatıldı', 'flow-card-head'));
+  card.append(element('p', (item.ask ? item.ask + ' adım senin bakışını bekliyor.' : 'Şimdilik sana sorulacak adım yok.')
       + (item.auto ? ' ' + item.auto + ' adımı Atölye kendisi doğruladı.' : '')
       + (item.watching ? ' ' + item.watching + ' adımı izliyorum; gerçek işte yaşanınca sorarım.' : '')
-      + (item.no ? ' ' + item.no + ' adımda sorun not edildi.' : '') + (item.later ? ' ' + item.later + ' adım sonraya bırakıldı.' : '')
-    : 'Yeni sürümü birlikte deneyelim: doğrulayabildiğimi kendim doğrularım, gerçek işte yaşananları olunca sorarım; '
-      + 'sana yalnız bağlantılar ve senin yargın kalır. Sürüm, cihaz ve zaman kendiliğinden eklenir.', 'flow-card-note'));
+      + (item.no ? ' ' + item.no + ' adımda sorun not edildi.' : '') + (item.later ? ' ' + item.later + ' adım sonraya bırakıldı.' : ''),
+    'flow-card-note'));
   const row = element('div', '', 'flow-card-actions');
-  row.append(studioButton(resume ? 'Sürdür' : 'Başla', async () => { await acceptanceBegin(); refresh(); }));
-  if (!resume) row.append(studioButton('Şimdilik değil', async () => { await api('/api/kabul', {action: 'dismiss'}); refresh(); }));
+  row.append(studioButton('Sürdür', async () => { await acceptanceBegin(); refresh(); }));
   card.append(row);
   return card;
 }
@@ -349,7 +346,8 @@ function renderAcceptanceSection() {
   return wrap;
 }
 
-// ------------------------------------------------------------------ açılış: yarım oturum varsa panel geri gelir
+// ------------------------------------------------------------------ açılış: açık oturum varsa panel gelir
+// (M7: yeni sürümde oturumu sunucu açılışta kendisi açar; yarım oturum kaldığı adımdan sürer)
 
 setInterval(() => {
   if (acceptanceUi.checked || isPhone || !token || !document.body.classList.contains('desk-ready')) return;

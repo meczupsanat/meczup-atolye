@@ -5737,6 +5737,17 @@ def lan_ip():
             return 'BILGISAYAR_IP_ADRESI'
 
 
+def on_launch():
+    """M7: uygulama cihazda açıldığında bir kez (``main`` ve Android ``android_atolye._start``). Yeni sürümse kabul
+    sihirbazı kendiliğinden başlar. Testlerin kurduğu sunucular bunu çağırmaz; açılış hiçbir zaman buradan düşmez."""
+    try:
+        with database() as db:
+            return acceptance_wizard.on_launch(db)
+    except Exception as exc:
+        print(f'Kabul sihirbazı açılışta başlatılamadı: {type(exc).__name__}', flush=True)
+        return None
+
+
 def main():
     global DB, PHONE_LAN_URL, PHONE_REMOTE_URL, STATION_PORT, SERVER_PORT
     parser = argparse.ArgumentParser(description=__doc__)
@@ -5758,6 +5769,7 @@ def main():
     if any(not re.fullmatch(r'gemini-[a-z0-9.\-]+', model) for model in MODELS.values()):
         parser.error('Gemini model kimliği geçersiz.')
     initialize()
+    on_launch()
     server = ThreadingHTTPServer(('0.0.0.0' if args.lan else '127.0.0.1', args.port), Handler)
     SERVER_PORT = server.server_port
     if args.lan:

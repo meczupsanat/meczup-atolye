@@ -63,23 +63,21 @@ class WizardTests(unittest.TestCase):
                                                      'ua': 'Mozilla/5.0 (Linux; Android 12; BAH4-W09 Build/HUAWEI)'},
                                           **data})
 
-    def test_today_card_offers_start_then_resume_and_can_be_hidden_for_this_version(self):
-        with atolye.database() as db:
-            self.assertEqual(wizard.brief(db)['state'], 'new')
+    def test_today_card_resumes_a_paused_session(self):
+        # M7: oturum yeni sürümün açılışında kendisi açılır (test_m7); Bugün kartı yalnız duraklatılmışsa.
         self.call(action='start')
         with atolye.database() as db:
+            self.assertIsNone(wizard.brief(db))  # açık oturum: kayan panel ekranda
+        self.call(action='pause')
+        with atolye.database() as db:
             card = wizard.brief(db)
-            self.assertEqual((card['state'], card['total']), ('open', len(kabul_adimlari.STEPS)))
+            self.assertEqual((card['state'], card['total']), ('paused', len(kabul_adimlari.STEPS)))
             # S29: Atölye doğrulayabildiğini kendisi doğruladı; kalanları izliyor, sahibe yalnız yargı kalıyor.
             self.assertGreaterEqual(card['auto'], 5)
             self.assertEqual(card['done'], card['auto'])
             self.assertGreater(card['watching'], 0)
             self.assertGreater(card['ask'], 0)
-        self.call(action='pause')
-        with atolye.database() as db:
-            self.assertEqual(wizard.brief(db)['state'], 'paused')
-            db.execute('DELETE FROM acceptance_sessions')
-        self.call(action='dismiss')
+        self.call(action='start')
         with atolye.database() as db:
             self.assertIsNone(wizard.brief(db))
 
@@ -147,8 +145,6 @@ class WizardTests(unittest.TestCase):
             # gerçek işte olay: Meczup odaları seçti → sahibe "iyi miydi?" + Meczup sohbetinde bir kez
             db.execute("INSERT INTO hierarchy_events VALUES('e1','run1','w','1','Meczup','Kurgu','meczup',"
                        "'room_selection','Kurgu + Müzisyen',?)", (studio.stamp(),))
-            # sorunlu denetim: yeni bir ekran hatası
-            error_log.record(db, origin='web', message='TypeError: y', stack='a.js:1')
             wizard.sweep_open(db, atolye.acceptance_context())
             wizard.sweep_open(db, atolye.acceptance_context())
             posts = db.execute("SELECT answer FROM meczup_conversation WHERE answer LIKE 'Kabul:%'").fetchall()
@@ -158,8 +154,13 @@ class WizardTests(unittest.TestCase):
         view = self.fx.api('/api/kabul')['current']
         self.assertTrue(view['do'].startswith('Gerçek işte oldu: Meczup odaları seçti'))
         self.assertTrue(view['see'].startswith('İyi miydi?'))
-        # yeni oturumda hata kaydı sorunlu: s20 sahibe sorun olarak gelir (geçen denetim sonradan yeniden açılmaz)
-        self.call(action='restart')
+        # yeni sürümün açılışında oturum kendisi açılır; ilk bakıştan önce bir hata düşerse s20 sahibe sorun olarak
+        # gelir (geçen denetim sonradan yeniden açılmaz; M7: oturumdan önceki — eski sürümün — hatası sayılmaz)
+        with atolye.database() as db:
+            db.execute("UPDATE acceptance_sessions SET version='0.86-test.0'")  # önceki sürümün oturumu
+        atolye.on_launch()
+        with atolye.database() as db:
+            error_log.record(db, origin='web', message='TypeError: y', stack='a.js:1')
         self.call(action='goto', step='s20-kayit')
         view = self.fx.api('/api/kabul')['current']
         self.assertEqual(view['id'], 's20-kayit')

@@ -269,7 +269,7 @@ def daily_brief(db, now=None):
     except Exception:
         finance = None
     try:
-        import acceptance_wizard  # S16: yeni sürümde "Başla", yarım oturumda "Sürdür" kartı
+        import acceptance_wizard  # S16/M7: duraklatılmış oturumda "Sürdür" kartı (yeni sürümde kendisi başlar)
         acceptance = acceptance_wizard.brief(db)
     except Exception:
         acceptance = None

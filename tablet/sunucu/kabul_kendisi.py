@@ -11,6 +11,10 @@ Her kabul adımının bir kipi var (`MODES`):
           deneme) ve yalnız onun verebileceği yargılar.
 
 Denetimler 0 token, yalnız sayı ve durum okur; eser içeriği, anahtar ya da yazılan metin girmez.
+
+M7 (6 Aralık): olaylar ve "gerçek işte olan" denetimler yalnız bu kabul oturumu açıldıktan sonraki kayıtları
+sayar (`since`). Eski sürümden kalan deneme verisi (0.83 kayıtları, telefondan yazılan bir deneme mesajı,
+eski hata kayıtları) sahipten yargı istemez, Atölye'nin kendi "Evet"ine de kanıt olmaz.
 """
 from __future__ import annotations
 
@@ -57,10 +61,17 @@ def _one(db, sql, args=()):
     return row[0] if row else None
 
 
-def _count(db, table, where='1=1', args=()):
+def _count(db, table, where='1=1', args=(), since='', col='created'):
     if not _has(db, table):
         return 0
+    if since:  # M7: yalnız oturum açıldıktan sonraki kayıtlar (ISO UTC; saniyeye kadar karşılaştırılır)
+        where, args = f'({where}) AND substr({col},1,19)>=?', (*args, since[:19])
     return _one(db, f'SELECT COUNT(*) FROM {table} WHERE {where}', args) or 0
+
+
+def _since(ctx):
+    """M7: kabul oturumunun açıldığı an; denetim oturum dışından çağrıldıysa '' (süzgeç yok)."""
+    return str((ctx or {}).get('session_started') or '')
 
 
 def _meta(db, key):
@@ -140,17 +151,19 @@ def _s4(db, ctx):
 
 
 def _k6(db, ctx):
-    if not _count(db, 'model_usage'):
+    if not _count(db, 'model_usage', since=_since(ctx)):
         return WAIT, 'Henüz model çağrısı yok.'
     import acceptance_wizard
     return OK, acceptance_wizard._ev_model_usage(db, ctx)
 
 
 def _s18(db, ctx):
-    n = _count(db, 'outcome_ledger', 'historical=0')
+    since = _since(ctx)
+    n = _count(db, 'outcome_ledger', 'historical=0', since=since)
     if not n:
         return WAIT, 'Karneye düşen karar henüz yok (S17 ile başlar).'
-    rooms = _one(db, "SELECT COUNT(DISTINCT room) FROM outcome_ledger WHERE historical=0 AND room!=''") or 0
+    rooms = _one(db, "SELECT COUNT(DISTINCT room) FROM outcome_ledger WHERE historical=0 AND room!='' "
+                     'AND substr(created,1,19)>=?', (since[:19],)) or 0
     return OK, f'Oda karnesinde {n} kayıt · {rooms} oda.'
 
 
@@ -160,16 +173,20 @@ def _su_kredi(db, ctx):
     return (WAIT if line.startswith('Suno bağlantısı kurulmadı') else OK), line
 
 
-def _fps(db):
+def _fps(db, ctx=None):
     raw = _meta(db, 'fps3d')
     try:
-        return json.loads(raw) if raw else None
+        m = json.loads(raw) if raw else None
     except ValueError:
         return None
+    since = _since(ctx)
+    if m and since and str(m.get('at') or '')[:19] < since[:19]:
+        return None  # M7: eski sürümde ölçülmüş
+    return m
 
 
 def _s15_fps(db, ctx):
-    m = _fps(db)
+    m = _fps(db, ctx)
     if not m:
         return WAIT, '3B sahne bu cihazda henüz oynatılmadı.'
     return OK, f"3B ölçüm: ort. {m['fps']:.1f} kare/sn ({m.get('device', 'cihaz')}) · " + \
@@ -177,7 +194,7 @@ def _s15_fps(db, ctx):
 
 
 def _s15_yavas(db, ctx):
-    m = _fps(db)
+    m = _fps(db, ctx)
     if not m:
         return WAIT, '3B ölçümü bekleniyor.'
     if m['fps'] >= 20:
@@ -202,22 +219,24 @@ def _s11(db, ctx):
 
 def _s10_rapor(db, ctx):
     import acceptance_wizard
-    if not _count(db, 'finance_reports'):
+    if not _count(db, 'finance_reports', since=_since(ctx)):
         return WAIT, 'İlk piyasa özeti bekleniyor (yerel 08:00 sonrası).'
     return OK, acceptance_wizard._ev_finance(db, ctx)
 
 
 def _s10_karne(db, ctx):
-    n = _count(db, 'finance_forecasts', "outcome IN ('hit','miss')") if _has(db, 'finance_forecasts') else 0
+    since = _since(ctx)
+    n = _count(db, 'finance_forecasts', "outcome IN ('hit','miss')", since=since, col='settled')
     if not n:
         return WAIT, 'Sonuçlanan öngörü henüz yok (vadesi gelince).'
-    hits = _count(db, 'finance_forecasts', "outcome='hit'")
+    hits = _count(db, 'finance_forecasts', "outcome='hit'", since=since, col='settled')
     return OK, f'Sonuçlanan {n} öngörü · {hits} isabet.'
 
 
 def _s20(db, ctx):
-    new = _count(db, 'app_errors', "state='new'")
-    total = _count(db, 'app_errors')
+    since = _since(ctx)  # M7: eski sürümün hata kayıtları bu sürümün kabulüne sorun diye gelmez
+    new = _count(db, 'app_errors', "state='new'", since=since, col='last_seen')
+    total = _count(db, 'app_errors', since=since, col='last_seen')
     return (PROBLEM if new else OK), f'Hata kaydında {total} kayıt · {new} yeni'
 
 
@@ -234,15 +253,17 @@ def _s16(db, ctx):
     return WAIT, 'Atölye bir kez kapatılıp açılınca doğrulanır.'
 
 
-def _runs(db):
+def _runs(db, ctx=None):
     if not _has(db, 'nightly_backup_runs'):
         return []
-    return [dict(r) for r in db.execute('SELECT * FROM nightly_backup_runs ORDER BY at')]
+    since = _since(ctx)[:19]  # M7: "ilk gece" bu sürümün ilk gecesi
+    return [dict(r) for r in db.execute('SELECT * FROM nightly_backup_runs WHERE substr(at,1,19)>=? ORDER BY at',
+                                        (since,))]
 
 
 def _s7_ilk(db, ctx):
     import acceptance_wizard
-    runs = _runs(db)
+    runs = _runs(db, ctx)
     row = db.execute('SELECT target,last_error FROM nightly_backup WHERE id=1').fetchone() \
         if _has(db, 'nightly_backup') else None
     if not runs:
@@ -256,7 +277,7 @@ def _s7_ilk(db, ctx):
 
 
 def _s7_ikinci(db, ctx):
-    runs = _runs(db)
+    runs = _runs(db, ctx)
     if len(runs) < 2:
         return WAIT, 'İkinci gece bekleniyor.'
     first, second = runs[0], runs[1]
@@ -302,41 +323,41 @@ def check(db, step_id, ctx=None):
 # ------------------------------------------------------------------ events (gerçek işte yaşanınca)
 
 def _hev(kind, label):
-    def detect(db):
-        n = _count(db, 'hierarchy_events', 'kind=?', (kind,))
+    def detect(db, since=''):
+        n = _count(db, 'hierarchy_events', 'kind=?', (kind,), since)
         return f'{label} ({n} kez).' if n else None
     return detect
 
 
 def _launch(intent, label, state=None):
-    def detect(db):
+    def detect(db, since=''):
         where, args = 'intent=?', [intent]
         if state:
             where += ' AND state=?'
             args.append(state)
-        n = _count(db, 'meczup_chat_launches', where, tuple(args))
+        n = _count(db, 'meczup_chat_launches', where, tuple(args), since)
         return f'{label} ({n} kez).' if n else None
     return detect
 
 
-def _rows(table, where, label, args=()):
-    def detect(db):
-        n = _count(db, table, where, args)
+def _rows(table, where, label, args=(), col='created'):
+    def detect(db, since=''):
+        n = _count(db, table, where, args, since, col)
         return f'{label} ({n}).' if n else None
     return detect
 
 
-def _parallel(db):
+def _parallel(db, since=''):
     if not _has(db, 'hierarchy_events'):
         return None
     n = _one(db, "SELECT COUNT(*) FROM (SELECT run FROM hierarchy_events WHERE kind IN ('dispatch','inter_dispatch') "
-                 'GROUP BY run HAVING COUNT(*)>=2)')
+                 'AND substr(created,1,19)>=? GROUP BY run HAVING COUNT(*)>=2)', (since[:19],))
     return f'Bir zincirde birden çok oda çalıştı ({n} zincir).' if n else None
 
 
 def _touch(device, category, label):
-    def detect(db):
-        n = _count(db, 'owner_touches', 'device=? AND category=?', (device, category))
+    def detect(db, since=''):
+        n = _count(db, 'owner_touches', 'device=? AND category=?', (device, category), since, 'at')
         return f'{label} ({n} dokunuş).' if n else None
     return detect
 
@@ -352,30 +373,32 @@ EVENTS = {
     's25-eszamanli': _parallel,
     's25-ajan': _hev('agent_selection', 'Oda ajan seçti'),
     's25-denetim': _hev('room_review', 'Oda kendi denetimini yaptı'),
-    's25-soru': lambda db: (_hev('room_question', 'Odalar arası soru soruldu')(db)
-                            or _hev('room_question_skipped', 'Odalar arası soru sınırla atlandı')(db)),
-    's25-pro': _rows('meczup_package_reads', "state!=''", 'Meczup son paketi okudu'),
+    's25-soru': lambda db, since='': (_hev('room_question', 'Odalar arası soru soruldu')(db, since)
+                                      or _hev('room_question_skipped', 'Odalar arası soru sınırla atlandı')(db, since)),
+    's25-pro': _rows('meczup_package_reads', "state!=''", 'Meczup son paketi okudu', col='updated'),
     's25-duzelt': _hev('revision_scope', 'Düzeltme yalnız bağlı aşamalarda koştu'),
     'k1-oda': _hev('k1_escalation', 'Oda işi Meczup’a devredildi'),
     's14-orkestra': _hev('orchestra_plan', 'Orkestra planı bağlandı'),
     's14-devir': _rows('orchestra_lifecycle', '1=1', 'Otomatik DEVİR/orkestra kaydı yazıldı'),
     's5-celiski': _rows('memory_checks', "conflicts NOT IN ('','[]')", 'Bir iş onaylı kararla çelişti, uyarı çıktı'),
     's1-oneri': _rows('trust_units', "state IN ('suggested','trusted') AND origin!='Kullanıcı kararı (3 Aralık)'",
-                      'Güven önerisi geldi'),
+                      'Güven önerisi geldi', col='updated'),
     's1-geri': _rows('outcome_ledger', "outcome='undone'", 'Güvenle giden bir iş geri alındı'),
     's2-kisi': _rows('character_posts', "owner_reason LIKE '%Gerçek kişi%'", 'Gerçek kişi adı geçen taslak onaya düştü'),
     's2-yorum': _rows('live_comments', "owner_reason!=''", 'Yorumlar gerekçesiyle ayrıldı'),
     's2-olumsuz': _rows('outcome_ledger', "outcome='negative'", 'Olumsuz tepki güveni geri çekti'),
     's26-kart': _rows('flow_requests', '1=1', '“Flow’da üret” kartı açıldı'),
-    's26-yerles': _rows('flow_requests', "state NOT IN ('bekliyor','uyumsuz','iptal')", 'Flow klibi sahnesine yerleşti'),
+    's26-yerles': _rows('flow_requests', "state NOT IN ('bekliyor','uyumsuz','iptal')", 'Flow klibi sahnesine yerleşti',
+                        col='updated'),
     's26-ses': _rows('flow_sound', '1=1', 'Flow klibinin sesi incelendi'),
     'su-uret': _rows('suno_jobs', "state IN ('secim','tamam')", 'Suno şarkı üretti'),
     'su-vokal': _rows('suno_jobs', "note LIKE '%vokal%' OR reason LIKE '%vokal%'", 'Vokal kuralı işledi'),
     'su-miks': _rows('music_ops', '1=1', 'Müzik odası miks işi yaptı'),
     'su-elle': _rows('suno_jobs', "state='elle' OR note LIKE '%elle%'", '“Suno’da elle” görevi açıldı'),
     's8-kayit': _rows('assets', "name LIKE '%.mp4' OR name LIKE '%.webm'", 'Tablette video kaydı esere girdi'),
-    's8-kuyruk': _rows('mp4_station_jobs', "state='done'", 'Bilgisayar istasyonu kuyruktaki işi bitirdi'),
-    's8-zincir': _rows('mp4_station_jobs', "state='done' AND kind!='music'", 'Zincirdeki video adımı istasyonda yapıldı'),
+    's8-kuyruk': _rows('mp4_station_jobs', "state='done'", 'Bilgisayar istasyonu kuyruktaki işi bitirdi', col='updated'),
+    's8-zincir': _rows('mp4_station_jobs', "state='done' AND kind!='music'", 'Zincirdeki video adımı istasyonda yapıldı',
+                       col='updated'),
     's11-uret': _rows('episode_dubs', '1=1', 'Dublaj üretildi'),
     's10-gundem': _rows('finance_reports', '1=1', 'Piyasa özeti yazıldı'),
     's10-ongoru': _rows('finance_forecasts', '1=1', 'Öngörü kayda geçti'),
@@ -385,9 +408,10 @@ EVENTS = {
 assert set(EVENTS) == set(EVENT)
 
 
-def happened(db, step_id):
+def happened(db, step_id, since=''):
+    """Olay yaşandıysa tek satır, yoksa None. M7: ``since`` verilirse yalnız o andan sonraki kayıtlar."""
     try:
-        return EVENTS[step_id](db)
+        return EVENTS[step_id](db, since)
     except Exception:
         return None
 

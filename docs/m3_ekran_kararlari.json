@@ -102,10 +102,45 @@
   },
   {
    "dosya": "kabul.js",
+   "etiket": "^(Evet|Hayır)$",
+   "karar": "karar",
+   "gerekce": "M7: kabul adımında sahibin yargısı. S29'dan beri yalnız sahipte kalan adımlar (bağlantılar, tek ekran bakışı) ve gerçek işte yaşanan olaylar sorulur; M7'den beri oturum açılmadan önceki kayıtlar (eski sürümün deneme verisi) olay sayılmaz, yargı istemez."
+  },
+  {
+   "dosya": "kabul.js",
+   "etiket": "^(Onayla ve kopyala|GitHub’a gönder)$",
+   "karar": "karar",
+   "gerekce": "M7: 'Hayır' denen adımın hata taslağı dışarı gidecek; tek dokunuş sahibin onayı (D14(f))."
+  },
+  {
+   "dosya": "kabul.js",
+   "etiket": "^(Atla|Sonra|Kapat)$",
+   "karar": "vazgeç",
+   "gerekce": "M7: Atla (bu adım bana uymuyor) / Sonra (liste sonunda yeniden gelir) / Kapat (bitiş paneli ya da hata taslağı): tek dokunuşla bırakma."
+  },
+  {
+   "dosya": "kabul.js",
+   "etiket": "^(Raporu kopyala|Yeniden kopyala)$",
+   "karar": "çıktı",
+   "gerekce": "M7: kabul raporunu ya da onaylı taslağı sahip kendisi kullanır."
+  },
+  {
+   "dosya": "kabul.js",
+   "etiket": "^(Sürdür|Sürdür / Başla|Baştan başla)$",
+   "karar": "istek",
+   "gerekce": "M7: yeni sürümün ilk açılışında oturum kendisi açılır (Bugün'deki 'Başla' kalktı). Sürdür yalnız sahibin duraklattığı oturum için (Bugün kartı yalnız o zaman çıkar; Yönetim'de de); Başla yalnız bu sürüm kabul edildikten sonra yeniden yürütmek, Baştan başla yarım oturumu kapatıp yenisini açmak için (onay penceresi M8'de)."
+  },
+  {
+   "dosya": "kabul.js",
+   "etiket": "^Şimdi sor$",
+   "karar": "istek",
+   "gerekce": "M7: izlenen adım (henüz yaşanmamış olay ya da bekleyen denetim) kendiliğinden sorulmaz; sahip isterse şimdi cevaplar — ör. kullanmayacağı bir özelliği Atla ile kapatıp kabulü bitirmek."
+  },
+  {
+   "dosya": "kabul.js",
    "etiket": ".",
-   "karar": "sonraki",
-   "madde": "M7",
-   "gerekce": "Kabul sihirbazı: M7'de kendisi başlar, deneme verisinden yargı istemez; adım düğmeleri orada sadeleşir."
+   "karar": "gezinme",
+   "gerekce": "M7: kayan panelin hapı (küçült/aç), kenar değiştir, Duraklat (erteleme: eski 'Şimdilik değil'in karşılığı), Geri ve Yönetim'deki adım listesinde adıma gitme: iş yapmaz."
   },
   {
    "dosya": "gel005.js",
@@ -607,6 +642,11 @@
    "dosya": "project-center.js",
    "etiket": "Bu kaynağı şimdi tara",
    "gerekce": "M6: rutinler açıkken kaynak yarım saatte bir kendiliğinden taranıyor (atolye.research_worker → studio_automation.scan); kartta artık açık/kapalı durumu yazıyor."
+  },
+  {
+   "dosya": "kabul.js",
+   "etiket": "Şimdilik değil",
+   "gerekce": "M7: yeni sürümün ilk açılışında kabul oturumu kendisi açılıyor (atolye.on_launch → acceptance_wizard.on_launch; Android ve masaüstü açılışı). Bugün'deki 'Başla / Şimdilik değil' kartı kalktı; ertelemek isteyen paneldeki Duraklat'ı kullanır (Bugün kartı yalnız duraklatılmış oturumda 'Sürdür')."
   }
  ],
  "tavan": [
@@ -637,6 +677,10 @@
   {
    "adım": "M6",
    "sayı": 713
+  },
+  {
+   "adım": "M7",
+   "sayı": 712
   }
  ]
 }

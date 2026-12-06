@@ -9,6 +9,10 @@ bağlanır. Yarım kalan oturum kaldığı yerden sürer; "Sonra" denen adımlar
 gelir. Bitince rapor (Markdown) ve her "Hayır" için GitHub hata taslağı üretilir; taslak sahip
 onaylayınca panoya hazırlanır — gönderim yine sahibin elindedir.
 
+M7 (6 Aralık): yeni sürümün ilk açılışında oturum kendiliğinden açılır (``on_launch``; Bugün'de "Başla"
+yok), eski sürümün yarım oturumu kapanır (silinmez). Olaylar ve "gerçek işte olan" denetimler yalnız oturum
+açıldıktan sonraki kayıtları sayar: deneme verisinden yargı istenmez.
+
 Kanıtlar yalnız sayı, ad ve durum taşır: anahtar, parola, yazılan metin ya da eser içeriği girmez.
 Sahibin notu kendi yazdığıdır; taslakta yalnız anahtar ve e-posta ayıklanır.
 """
@@ -293,7 +297,7 @@ def _sweep(db, row, ctx=None):
             elif state != kabul_kendisi.OK:
                 watching.append({'id': sid, 'mode': 'auto', 'line': line})
         else:
-            line = kabul_kendisi.happened(db, sid)
+            line = kabul_kendisi.happened(db, sid, row['started'])
             if line:
                 occurred[sid] = line
             else:
@@ -451,20 +455,44 @@ def sweep_open(db, ctx=None):
     return _sweep(db, row, ctx) if row else None
 
 
-def start(db, data=None, ctx=None, phone=False):
-    """Açık ya da duraklatılmış oturumu sürdürür; yoksa yenisini açar."""
-    data = data or {}
-    row = _session(db)
-    now = studio.stamp()
-    if row:
-        db.execute("UPDATE acceptance_sessions SET state='open', updated=? WHERE id=?", (now, row['id']))
-        return status(db, ctx)
+def _open_session(db, device):
     identity = studio.identifier()
+    now = studio.stamp()
     first = ''  # S29: ilk sunulacak adımı status() denetimlerden sonra seçer
     db.execute('INSERT INTO acceptance_sessions(id,version,version_code,device,state,current,current_since,started,updated)'
                ' VALUES(?,?,?,?,?,?,?,?,?)',
-               (identity, build_info.VERSION, build_info.VERSION_CODE, _device_label(data, phone), 'open', first,
-                now, now, now))
+               (identity, build_info.VERSION, build_info.VERSION_CODE, device, 'open', first, now, now, now))
+    return identity
+
+
+def _note_device(db, row, data, phone=False):
+    """Kendiliğinden açılan oturumun cihazı ilk dokunuşta yazılır."""
+    if row and not row['device'] and isinstance(data, dict) and (phone or isinstance(data.get('device'), dict)):
+        db.execute('UPDATE acceptance_sessions SET device=? WHERE id=?', (_device_label(data, phone), row['id']))
+
+
+def on_launch(db):
+    """M7: uygulama açılışında (cihazda) bir kez. Bu sürüm için hiç oturum yoksa yenisini kendisi açar; eski sürümün
+    yarım kalan oturumu kapanır (silinmez, raporu durur). Bu sürümün oturumu varsa (açık, duraklatılmış ya da
+    bitmiş) dokunmaz: duraklatmak sahibin kararı. Döner: açılan oturumun kimliği ya da None."""
+    if not _ready(db):
+        return None
+    if db.execute('SELECT 1 FROM acceptance_sessions WHERE version=?', (build_info.VERSION,)).fetchone():
+        return None
+    db.execute("UPDATE acceptance_sessions SET state='closed', updated=? WHERE state IN ('open','paused')",
+               (studio.stamp(),))
+    return _open_session(db, '')
+
+
+def start(db, data=None, ctx=None, phone=False):
+    """Açık ya da duraklatılmış oturumu sürdürür; yoksa (bu sürüm kabul edildikten sonra yeniden) yenisini açar."""
+    data = data or {}
+    row = _session(db)
+    if row:
+        db.execute("UPDATE acceptance_sessions SET state='open', updated=? WHERE id=?", (studio.stamp(), row['id']))
+        _note_device(db, row, data, phone)
+        return status(db, ctx)
+    _open_session(db, _device_label(data, phone))
     return status(db, ctx)
 
 
@@ -485,6 +513,7 @@ def answer(db, data, ctx=None, phone=False):
     if kind not in ANSWERS:
         raise ValueError('Cevap Evet, Hayır, Atla ya da Sonra olmalı.')
     note = _clean_note(data.get('note'))
+    _note_device(db, row, data, phone)
     step = STEP[sid]
     ev = {}
     if step.get('evidence'):
@@ -560,32 +589,21 @@ def restart(db, ctx=None, data=None):
     return start(db, data, ctx)
 
 
-def dismiss(db):
-    """Bugün kartını bu sürüm için gizler (sihirbaz Yönetim'den yine açılır)."""
-    db.execute('INSERT OR REPLACE INTO acceptance_meta VALUES(?,?)', ('dismissed', build_info.VERSION))
-    return {'dismissed': build_info.VERSION}
-
-
 def brief(db):
-    """Bugün kartı: yarım oturum varsa "Sürdür", bu sürüm hiç kabul edilmediyse "Başla"."""
+    """Bugün kartı yalnız duraklatılmış oturum için ("Sürdür"). M7: açık oturumda kayan panel zaten ekranda;
+    yeni sürümde oturum kendiliğinden açıldığı için "Başla" / "Şimdilik değil" kartı yok (erteleme = Duraklat)."""
     if not _ready(db):
         return None
     row = _session(db)
-    if row:
-        sweep = _sweep(db, row)
-        answers = _answers(db, row['id'])
-        p = _progress(answers, sweep)
-        waiting = sum(1 for sid in _presentable(sweep) if sid not in answers or answers[sid]['answer'] == 'later')
-        return {'state': row['state'], 'version': row['version'], 'done': p['done'], 'total': p['total'],
-                'no': p['counts']['no'], 'later': p['counts']['later'], 'auto': p['counts']['auto'],
-                'watching': p['counts']['watching'], 'ask': waiting}
-    if db.execute("SELECT 1 FROM acceptance_sessions WHERE state='done' AND version=?", (build_info.VERSION,)).fetchone():
+    if not row or row['state'] != 'paused':
         return None
-    hidden = db.execute("SELECT value FROM acceptance_meta WHERE key='dismissed'").fetchone()
-    if hidden and hidden['value'] == build_info.VERSION:
-        return None
-    return {'state': 'new', 'version': build_info.VERSION, 'done': 0, 'total': len(STEPS), 'no': 0, 'later': 0,
-            'auto': 0, 'watching': 0, 'ask': 0}
+    sweep = _sweep(db, row)
+    answers = _answers(db, row['id'])
+    p = _progress(answers, sweep)
+    waiting = sum(1 for sid in _presentable(sweep) if sid not in answers or answers[sid]['answer'] == 'later')
+    return {'state': row['state'], 'version': row['version'], 'done': p['done'], 'total': p['total'],
+            'no': p['counts']['no'], 'later': p['counts']['later'], 'auto': p['counts']['auto'],
+            'watching': p['counts']['watching'], 'ask': waiting}
 
 
 # ------------------------------------------------------------------ rapor ve hata taslakları
@@ -699,8 +717,6 @@ def handle(db, data, ctx=None, phone=False):
         return pause(db)
     if action == 'restart':
         return restart(db, ctx, data)
-    if action == 'dismiss':
-        return dismiss(db)
     if action == 'fps':
         return kabul_kendisi.record_fps(db, data)
     if action == 'report':
