@@ -28,7 +28,8 @@ function memorySeedCard(seed, reload) {
     reload();
   });
   const decline = studioButton('Yükleme, boş başla', async () => {
-    if (!window.confirm('Başlangıç hafızası yüklenmesin mi? Bu seçim kalıcıdır; kararları sonra elle ekleyebilirsin.')) return;
+    if (!await askInline('Başlangıç hafızası yüklenmesin mi? Bu seçim kalıcıdır; kararları sonra elle ekleyebilirsin.',
+      decline, 'Boş başla', 'Vazgeç')) return;  // M8: sayfa içi onay
     await api(MEMORY_API, {action: 'seed_decline'});
     byId('memory-seed-strip')?.remove();
     reload();

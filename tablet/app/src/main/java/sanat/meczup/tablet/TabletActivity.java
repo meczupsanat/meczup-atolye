@@ -25,6 +25,7 @@ import android.provider.Settings;
 import android.os.RemoteException;
 import android.speech.RecognizerIntent;
 import android.view.View;
+import android.webkit.JsResult;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -214,6 +215,29 @@ public final class TabletActivity extends ComponentActivity {
                 } else {
                     request.deny();
                 }
+            }
+
+            // M8: güvenlik ağı. Sayfa artık window.confirm/alert kullanmıyor (sayfa içi onay satırı); yine de biri
+            // kalırsa WebView onu sessizce "hayır" saymasın, yerel pencereyle sorulsun.
+            @Override
+            public boolean onJsAlert(WebView view, String url, String message, JsResult result) {
+                new AlertDialog.Builder(TabletActivity.this)
+                        .setMessage(message)
+                        .setPositiveButton("Tamam", (dialog, which) -> result.confirm())
+                        .setOnCancelListener(dialog -> result.cancel())
+                        .show();
+                return true;
+            }
+
+            @Override
+            public boolean onJsConfirm(WebView view, String url, String message, JsResult result) {
+                new AlertDialog.Builder(TabletActivity.this)
+                        .setMessage(message)
+                        .setPositiveButton("Evet", (dialog, which) -> result.confirm())
+                        .setNegativeButton("Vazgeç", (dialog, which) -> result.cancel())
+                        .setOnCancelListener(dialog -> result.cancel())
+                        .show();
+                return true;
             }
 
             @Override

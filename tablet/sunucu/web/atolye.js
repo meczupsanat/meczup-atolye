@@ -154,7 +154,9 @@ async function api(path, body) {
   }
   if (!response.ok && body && body.memory_ack !== true && String(data.error || '').startsWith('Hafıza uyarısı')) {
     // S5: a job conflicts with an approved decision; the owner may continue knowingly.
-    if (window.confirm(data.error + '\n\nBilerek devam edilsin mi?')) return api(path, {...body, memory_ack: true});
+    // M8: sayfa içi onay satırı (window.confirm Android kabuğunda görünmüyordu).
+    if (await askInline(data.error + '\nBilerek devam edilsin mi?', null, 'Bilerek devam et', 'Vazgeç'))
+      return api(path, {...body, memory_ack: true});
   }
   if (!response.ok) {
     const error = new Error(data.error || 'İstek tamamlanamadı.');
@@ -177,6 +179,45 @@ function button(label, action) {
   node.type = 'button';
   node.addEventListener('click', action);
   return node;
+}
+
+// M8: window.confirm yerine sayfa içi onay satırı. Android kabuğu (WebView) tarayıcı onay penceresini
+// göstermiyordu; soru sorulmadan "hayır" sayılıyordu (ör. kabulde "Baştan başla" hiç çalışmadı). Satır,
+// soran düğmenin hemen altında (bağlamsızsa ekranın altında) açılır; aynı anda tek satır olur, Esc vazgeçer.
+// Döner: Promise<boolean>.
+function askInline(question, anchor, yesLabel = 'Evet', noLabel = 'Vazgeç') {
+  document.querySelectorAll('.inline-confirm').forEach(old => old.dispatchEvent(new Event('inline-cancel')));
+  return new Promise(resolve => {
+    const row = element('div', '', 'inline-confirm');
+    row.setAttribute('role', 'alertdialog');
+    row.setAttribute('aria-label', question.split('\n').pop());
+    let settled = false;
+    const done = value => {
+      if (settled) return;
+      settled = true;
+      row.remove();
+      resolve(value);
+    };
+    const yes = button(yesLabel, () => done(true));
+    yes.className = 'inline-confirm-yes';
+    const no = button(noLabel, () => done(false));
+    no.className = 'quiet';
+    row.addEventListener('inline-cancel', () => done(false));
+    row.addEventListener('keydown', event => { if (event.key === 'Escape') done(false); });
+    const actions = element('div', '', 'inline-confirm-actions');
+    actions.append(yes, no);
+    row.append(element('p', question), actions);
+    const host = anchor && anchor.isConnected ? (anchor.closest('li, .studio-actions, .flow-card-actions') || anchor) : null;
+    if (host && host.tagName === 'LI') host.append(row);  // liste satırının içinde kalır
+    else if (host) host.after(row);
+    else {
+      row.classList.add('inline-confirm-floating');
+      // Açık bir kipli pencere (desk-dialog) varken sayfanın geri kalanı erişilemez: satır onun içine.
+      const dialogs = [...document.querySelectorAll('dialog[open]')];
+      (dialogs.pop() || document.body).append(row);
+    }
+    yes.focus();
+  });
 }
 
 // M3-soru (2): ücretsiz katmanda (0 $) çağrı onayı sorulmaz; sunucu ücretli model ya da kitap metni görürse

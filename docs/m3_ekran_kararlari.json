@@ -13,12 +13,16 @@
  },
  "kurallar": [
   {
-   "dosya": "*",
-   "tür": "tarayıcı penceresi",
-   "etiket": "^confirm$",
-   "karar": "sonraki",
-   "madde": "M8",
-   "gerekce": "window.confirm Android kabuğunda görünmüyor; sayfa içi onay satırına dönecek."
+   "dosya": "atolye.js",
+   "etiket": "^«yesLabel»$",
+   "karar": "karar",
+   "gerekce": "M8: sayfa içi onay satırının (askInline) evet düğmesi; window.confirm'ün yerini aldı (Sil, Boş başla, Bilerek devam et, Baştan başla): silme, kalıcı seçim ya da onaylı kararla çelişen işi bilerek sürdürme sahibin yargısı."
+  },
+  {
+   "dosya": "atolye.js",
+   "etiket": "^«noLabel»$",
+   "karar": "vazgeç",
+   "gerekce": "M8: sayfa içi onay satırının Vazgeç düğmesi (Esc de vazgeçer)."
   },
   {
    "dosya": "*",
@@ -647,6 +651,26 @@
    "dosya": "kabul.js",
    "etiket": "Şimdilik değil",
    "gerekce": "M7: yeni sürümün ilk açılışında kabul oturumu kendisi açılıyor (atolye.on_launch → acceptance_wizard.on_launch; Android ve masaüstü açılışı). Bugün'deki 'Başla / Şimdilik değil' kartı kalktı; ertelemek isteyen paneldeki Duraklat'ı kullanır (Bugün kartı yalnız duraklatılmış oturumda 'Sürdür')."
+  },
+  {
+   "dosya": "atolye.js",
+   "etiket": "confirm",
+   "gerekce": "M8: onaylı kararla çelişen işte 'Bilerek devam et' window.confirm ile soruluyordu; Android kabuğu bu pencereyi göstermediği için cihazda soru hiç çıkmadan 'hayır' sayılıyordu. Yerine sayfa içi onay satırı (askInline); kabuk da onJsConfirm/onJsAlert'i yerel pencereyle karşılıyor."
+  },
+  {
+   "dosya": "hafiza.js",
+   "etiket": "confirm",
+   "gerekce": "M8: başlangıç hafızasında 'Boş başla' window.confirm ile soruluyordu; Android kabuğu bu pencereyi göstermediği için cihazda soru hiç çıkmadan 'hayır' sayılıyordu. Yerine sayfa içi onay satırı (askInline); kabuk da onJsConfirm/onJsAlert'i yerel pencereyle karşılıyor."
+  },
+  {
+   "dosya": "masa.js",
+   "etiket": "confirm",
+   "gerekce": "M8: çalışma notu silme window.confirm ile soruluyordu; Android kabuğu bu pencereyi göstermediği için cihazda soru hiç çıkmadan 'hayır' sayılıyordu. Yerine sayfa içi onay satırı (askInline); kabuk da onJsConfirm/onJsAlert'i yerel pencereyle karşılıyor."
+  },
+  {
+   "dosya": "kabul.js",
+   "etiket": "confirm",
+   "gerekce": "M8: kabulde 'Baştan başla' window.confirm ile soruluyordu; Android kabuğu bu pencereyi göstermediği için cihazda soru hiç çıkmadan 'hayır' sayılıyordu. Yerine sayfa içi onay satırı (askInline); kabuk da onJsConfirm/onJsAlert'i yerel pencereyle karşılıyor."
   }
  ],
  "tavan": [
@@ -681,6 +705,10 @@
   {
    "adım": "M7",
    "sayı": 712
+  },
+  {
+   "adım": "M8",
+   "sayı": 710
   }
  ]
 }

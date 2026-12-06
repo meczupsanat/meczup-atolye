@@ -2394,3 +2394,17 @@ body.phone .phone-chat-host .chat-settings > summary { min-height: 48px; display
 /* M15: telefonda tek seferlik bildirim izni satırı */
 .phone-notice-offer { margin: 0 0 .55rem; font-size: .9rem; color: var(--muted, #b9b2a6); }
 .phone-notice-offer button { margin-left: .35rem; }
+
+/* M8: window.confirm yerine sayfa içi onay satırı (askInline) */
+.inline-confirm {
+  margin: .45rem 0; padding: .55rem .7rem; border: 1px solid var(--gold); border-radius: 12px;
+  background: #1d2833; color: var(--text);
+}
+.inline-confirm p { margin: 0 0 .45rem; white-space: pre-line; }
+.inline-confirm-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+.inline-confirm button { min-height: 48px; min-width: 48px; padding: 0 .9rem; border-radius: 12px; border: 1px solid #52616b; background: #223040; }
+.inline-confirm .inline-confirm-yes { background: #24453a; border-color: var(--mint); }
+.inline-confirm-floating {
+  position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 1200;
+  width: min(520px, calc(100% - 24px)); box-shadow: 0 10px 34px #0009;
+}

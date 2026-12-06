@@ -208,7 +208,7 @@ if (!isPhone) {
     byId('note-list').replaceChildren(...notes.map(note => {
       const row = element('li');
       const remove = studioButton('Sil', async () => {
-        if (!window.confirm('Bu çalışma notu silinsin mi?')) return;
+        if (!await askInline('Bu çalışma notu silinsin mi?', remove, 'Sil', 'Vazgeç')) return;  // M8: sayfa içi onay
         await api('/api/masa-notlari', {action:'delete', id:note.id});
         await refreshNotes();
       });

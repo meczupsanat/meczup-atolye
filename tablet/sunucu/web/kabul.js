@@ -328,12 +328,16 @@ function renderAcceptanceSection() {
       + 'Her cevaba sürüm, cihaz ve zaman kendiliğinden eklenir; yarım kalırsa kaldığı yerden sürer.', 'sub'));
     const actions = element('div', '', 'studio-actions');
     actions.append(studioButton(s ? 'Sürdür' : 'Başla', acceptanceBegin));
-    if (s) actions.append(studioButton('Baştan başla', async () => {
-      if (!window.confirm('Yarım oturum kapatılıp (silinmez) yeni bir oturum açılsın mı?')) return;
-      await acceptanceCall({action: 'restart'});
-      acceptanceRender();
-      await load();
-    }));
+    if (s) {
+      const again = studioButton('Baştan başla', async () => {
+        // M8: sayfa içi onay (Android kabuğunda window.confirm görünmediği için bu düğme cihazda hiç çalışmıyordu)
+        if (!await askInline('Yarım oturum kapatılıp (silinmez) yeni bir oturum açılsın mı?', again, 'Baştan başla', 'Vazgeç')) return;
+        await acceptanceCall({action: 'restart'});
+        acceptanceRender();
+        await load();
+      });
+      actions.append(again);
+    }
     host.append(actions);
     if (s) {
       const list = element('ol', '', 'acceptance-steps');
