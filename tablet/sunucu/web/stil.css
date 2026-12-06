@@ -2364,8 +2364,8 @@ body.phone .phone-chat-host .chat-settings > summary { min-height: 48px; display
 
 /* S16 — kabul sihirbazı: engellemeyen kayan panel (Atölye'de gezinirken adım ekranda kalır). */
 .acceptance-dock {
-  position: fixed; left: 12px; bottom: 12px; z-index: 950;
-  width: min(380px, calc(100% - 24px)); max-height: min(70vh, 560px); overflow: auto;
+  position: fixed; left: 12px; bottom: var(--acceptance-bottom, 12px); z-index: 950;  /* M7-a: alt satırın üstünde */
+  width: min(380px, calc(100% - 24px)); max-height: min(70vh, calc(100dvh - var(--acceptance-bottom, 12px) - 24px)); overflow: auto;
   color: var(--text); background: #19232e; border: 1px solid var(--gold); border-radius: 16px;
   box-shadow: 0 10px 34px #0009; padding: .7rem .8rem;
 }

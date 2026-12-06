@@ -32,6 +32,14 @@ finally:fx.doCleanups()
   // M7: yeni sürümün açılışında oturum kendisi açıldı; panel kendiliğinden gelir, Bugün'de "Başla" kartı yok.
   const dock=page.locator('#acceptance-dock');
   await dock.getByText(/^Yap: /).waitFor();
+  // M7-a: panel ve hapı alttaki çalışma satırının (sohbet/not) üstüne binmez.
+  const clear=async()=>{const d=await dock.boundingBox(),b=await page.locator('#desk-bottom').boundingBox();return d.y+d.height<=b.y+1;};
+  assert.ok(await clear(),'kabul paneli alt satırın üstüne biniyor');
+  await dock.getByRole('button',{name:'Küçült'}).click();
+  await dock.locator('.acceptance-pill').waitFor();
+  assert.ok(await clear(),'kabul hapı alt satırın üstüne biniyor');
+  await dock.locator('.acceptance-pill').click();
+  await dock.getByText(/^Yap: /).waitFor();
   await page.locator('#open-today').click();
   await page.waitForTimeout(500);
   assert.equal(await page.locator('.acceptance-card').count(),0);

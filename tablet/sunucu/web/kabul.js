@@ -37,6 +37,21 @@ async function acceptanceLoad() {
 
 // ------------------------------------------------------------------ kayan panel
 
+// M7-a: panel (ve küçük hapı) alttaki çalışma satırının (sohbet, not, akış) üstüne binmesin: satırın
+// yüksekliği değiştikçe panel onun hemen üstüne oturur.
+function acceptanceKeepAboveBottom(dock) {
+  const bottom = document.getElementById('desk-bottom');
+  const place = () => {
+    const visible = bottom && !bottom.hidden && bottom.getBoundingClientRect().height > 0;
+    const covered = visible ? Math.max(0, window.innerHeight - bottom.getBoundingClientRect().top) : 0;
+    dock.style.setProperty('--acceptance-bottom', Math.round(covered + 12) + 'px');
+  };
+  place();
+  if (bottom && typeof ResizeObserver === 'function') new ResizeObserver(place).observe(bottom);
+  if (bottom && typeof MutationObserver === 'function') new MutationObserver(place).observe(bottom, {attributes: true, attributeFilter: ['hidden']});
+  window.addEventListener('resize', place);
+}
+
 function acceptanceDock() {
   let dock = document.getElementById('acceptance-dock');
   if (!dock) {
@@ -45,6 +60,7 @@ function acceptanceDock() {
     dock.setAttribute('aria-label', 'Kabul sihirbazı');
     dock.hidden = true;
     document.body.append(dock);
+    acceptanceKeepAboveBottom(dock);
   }
   dock.classList.toggle('acceptance-right', acceptancePref('side') === 'right');
   return dock;
