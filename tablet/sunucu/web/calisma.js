@@ -16,14 +16,14 @@ function studioField(label, control) {
 
 function studioSelect(options) {
   const select = element('select');
-  for (const [value, label] of options) select.add(new Option(label, value));
+  for (const [value, label] of options) select.add(new Option(ekranMetni(label), value));
   return select;
 }
 
 function fillGeminiPicker(select, models, pricedModels, previous) {
   const options = Object.entries(models).map(([key, model]) => {
     const priced = pricedModels.includes(model);
-    const option = new Option(priced ? model : model + ' · tarife kayıtlı değil', key);
+    const option = new Option(ekranMetni(priced ? model : model + ' · tarife kayıtlı değil'), key);
     option.disabled = !priced;
     return option;
   });

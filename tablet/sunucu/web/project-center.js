@@ -116,7 +116,7 @@ async function showProjectCenter(id) {
   for(const file of hub.files) {
     const card=element('article','','studio-record');card.dataset.search=(file.name+' '+file.id+' '+JSON.stringify(file.versions)).toLocaleLowerCase('tr');
     card.append(element('strong',file.name),element('p',file.id+' · '+Math.ceil(file.size/1024)+' KB · '+file.read_status),
-      element('p',(file.versions||[]).map(v=>'Teslim v'+v.version+' · '+v.job).join(' / ')));
+      element('p',(file.versions||[]).map(v=>'Teslim v'+v.version).join(' / ')));
     if(!file.url)card.append(projectDownload(file));else card.append(studioLink('Kaynağı aç',file.url));
     if(file.sha256)card.append(element('small','SHA-256 '+file.sha256));
     if(file.role||file.rights||file.notes) {

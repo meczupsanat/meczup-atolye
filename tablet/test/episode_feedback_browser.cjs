@@ -2,6 +2,7 @@ const {waitForPageState}=require('./browser_wait.cjs');
 // One existing release decision -> bounded read-only analysis -> real report download.
 const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
 const {spawn}=require('node:child_process'),readline=require('node:readline');const {chromium}=require('playwright');
+const {assertCleanScreen}=require('./ekran_metni.cjs');
 (async()=>{
  const fixture=spawn('python3',['-u','-c',`
 import json,signal,sys,threading
@@ -71,6 +72,7 @@ finally:stop.set();thread.join(2);fx.doCleanups()
   assert.equal(jobs.filter(row=>row.agent==='Performans Analisti'&&row.state==='Onay bekliyor').length,1);
   assert.equal(await section.getByLabel('Hedef zaman (cihazın saat dilimi)',{exact:true}).inputValue(),draftTime);
   await page.setViewportSize({width:390,height:844});const box=await section.evaluate(node=>({width:node.getBoundingClientRect().width,scroll:node.scrollWidth}));assert.ok(box.scroll<=box.width+3,JSON.stringify(box));
+  await assertCleanScreen(page,'episode_feedback · page');
   assert.deepEqual(errors,[]);console.log('PASS: folded optional measurements, one release decision, controlled waiting-to-delivered update in the same open editor with next draft fields preserved, actual synthetic reports, one analysis delivery, authenticated download and narrow layout; no live accounts.');
  }finally{await browser?.close();fixture.kill('SIGTERM');}
 })().catch(error=>{console.error(error);process.exitCode=1;});

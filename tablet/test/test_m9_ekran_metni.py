@@ -64,6 +64,18 @@ class ClientFilterSourceTest(unittest.TestCase):
                 if pattern.search(line) and not line.lstrip().startswith('//')]
         self.assertEqual(hits, [])
 
+    def test_filter_drops_raw_ids_and_digests(self):
+        # M9-b: dosya kartı, teslim ve analiz işi satırlarında ham kimlik ve SHA-256 değeri ekrana gelmez.
+        source = (WEB / 'atolye.js').read_text(encoding='utf-8')
+        self.assertIn('SHA-256', source[source.index('function ekranMetni'):source.index('function element(')])
+        for path, gone in (('episode-studio.js', "release.id.slice(0,8)"), ('episode-studio.js', "' · iş '+entry.analysis.job"),
+                           ('project-center.js', "'Teslim v'+v.version+' · '+v.job")):
+            self.assertNotIn(gone, (WEB / path).read_text(encoding='utf-8'))
+
+    def test_select_option_labels_go_through_the_filter(self):
+        source = (WEB / 'calisma.js').read_text(encoding='utf-8')
+        self.assertIn('new Option(ekranMetni(label), value)', source)
+
     def test_calendar_sync_uses_turkish_time(self):
         source = (WEB / 'dis-servisler.js').read_text(encoding='utf-8')
         self.assertIn("'Son eşitleme: ' + ekranSaat(cal.last)", source)

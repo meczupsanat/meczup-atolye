@@ -4,6 +4,7 @@ const path=require('node:path');
 const {spawn}=require('node:child_process');
 const readline=require('node:readline');
 const {chromium}=require('playwright');
+const {assertCleanScreen}=require('./ekran_metni.cjs');
 
 (async()=>{
   const fixture=spawn('python',['-u','-c',`
@@ -96,6 +97,7 @@ finally:fixture.doCleanups()
     assert.equal(await page.locator('#desk-dialog').evaluate(node=>node.open),false);
     const publications=await admin('/api/yayin');assert.equal(publications.entries.length,0);
     assert.deepEqual(errors,[]);
+    await assertCleanScreen(page,'phone_deliveries · page');
     console.log('PASS: paired mobile list/file preview; live v1→v2 invalidation; lost response reuses one decision ID; one v2 handoff; revoked session hides review; no publication');
   }finally{if(browser)await browser.close();fixture.kill('SIGTERM');}
 })().catch(error=>{console.error(error);process.exitCode=1;});

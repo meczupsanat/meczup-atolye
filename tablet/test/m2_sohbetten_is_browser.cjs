@@ -4,6 +4,7 @@
 // Sahip sohbete hiç dokunmadan haberler gelir (yeniden yükleme yok).
 const assert=require('node:assert/strict'),path=require('node:path');
 const {spawn}=require('node:child_process'),readline=require('node:readline');const {chromium}=require('playwright');
+const {assertCleanScreen}=require('./ekran_metni.cjs');
 (async()=>{
  const fixture=spawn('python3',['-u','-c',`
 import json,sys
@@ -65,6 +66,7 @@ finally:fx.doCleanups()
   const text=await chat.textContent();
   assert.doesNotMatch(text,/[0-9a-f]{32}/,'ekranda ham kimlik yok');
   assert.deepEqual(pageErrors,[]);
+  await assertCleanScreen(page,'m2_sohbetten_is · page');
   console.log('m2 sohbetten iş: tamam');
  }finally{
   if(browser)await browser.close();

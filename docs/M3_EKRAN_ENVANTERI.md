@@ -153,20 +153,20 @@ Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35
 
 | Yer | Tür | Etiket | Karar | Gerekçe |
 |---|---|---|---|---|
-| web/atolye.js:253 | düğme | «yesLabel» | karar | G1 |
-| web/atolye.js:255 | düğme | «noLabel» | vazgeç | G2 |
-| web/atolye.js:317 | düğme | Yeni çalışmayı başlat | karar | G36 |
-| web/atolye.js:381 | düğme | Ekip teslimi · «…» | istek | G32 |
-| web/atolye.js:398 | düğme | Öneriyi onayla | karar | G36 |
-| web/atolye.js:399 | düğme | Düzeltme iste | karar | G36 |
-| web/atolye.js:401 | düğme | Kaldığı yerden dene | karar | G36 |
-| web/atolye.js:737 | pencere | deskDialog | sonraki · M17 | G3 |
-| web/atolye.js:741 | pencere | agentBubble | sonraki · M17 | G3 |
-| web/atolye.js:847 | düğme | Planı ve ek oda Gemini denetimini onayla / Bu bağlamla görevi aç | karar | G30 |
-| web/atolye.js:1000 | düğme | «boş» | istek | G32 |
-| web/atolye.js:1044 | düğme | «boş» | istek | G32 |
-| web/atolye.js:1109 | düğme | «boş» | istek | G32 |
-| web/atolye.js:1339 | düğme | Fırsat takibini aç | gezinme | G9 |
+| web/atolye.js:258 | düğme | «yesLabel» | karar | G1 |
+| web/atolye.js:260 | düğme | «noLabel» | vazgeç | G2 |
+| web/atolye.js:322 | düğme | Yeni çalışmayı başlat | karar | G36 |
+| web/atolye.js:386 | düğme | Ekip teslimi · «…» | istek | G32 |
+| web/atolye.js:403 | düğme | Öneriyi onayla | karar | G36 |
+| web/atolye.js:404 | düğme | Düzeltme iste | karar | G36 |
+| web/atolye.js:406 | düğme | Kaldığı yerden dene | karar | G36 |
+| web/atolye.js:742 | pencere | deskDialog | sonraki · M17 | G3 |
+| web/atolye.js:746 | pencere | agentBubble | sonraki · M17 | G3 |
+| web/atolye.js:852 | düğme | Planı ve ek oda Gemini denetimini onayla / Bu bağlamla görevi aç | karar | G30 |
+| web/atolye.js:1005 | düğme | «boş» | istek | G32 |
+| web/atolye.js:1049 | düğme | «boş» | istek | G32 |
+| web/atolye.js:1114 | düğme | «boş» | istek | G32 |
+| web/atolye.js:1344 | düğme | Fırsat takibini aç | gezinme | G9 |
 | web/automation-studio.js:56 | form | Bu ay için tek seferlik aşım onayı ver | ayar | G35 |
 | web/automation-studio.js:80 | form | Otomasyon kurallarını kaydet | ayar | G35 |
 | web/automation-studio.js:123 | form | Uzak telefon adresini kaydet | bağlantı | G34 |

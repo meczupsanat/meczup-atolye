@@ -17,3 +17,13 @@ function scan(text){
  return out;
 }
 module.exports={scan,RULES};
+// M9-b: zengin fikstürlü mevcut tarayıcı testleri akışlarının sonunda ekranı bununla tarar.
+// Katlanır bölümler açılır; bulgu varsa düşer (M9_RAPOR=1: yazdırır, düşmez).
+async function assertCleanScreen(page,where){
+ for(let i=0;i<4;i++){const n=await page.evaluate(()=>{const c=[...document.querySelectorAll('details:not([open])')];c.forEach(d=>d.open=true);return c.length;});if(!n)break;await page.waitForTimeout(300);}
+ const found=scan(await page.evaluate(()=>document.body.innerText)).map(f=>`[${where}] ${f.kind}: ${f.match} ⟨${f.line}⟩`);
+ const unique=[...new Set(found)];
+ if(process.env.M9_RAPOR==='1'){for(const f of unique)console.log(f);return;}
+ if(unique.length)throw new Error('Ekranda iç metin (M9):\n'+unique.join('\n'));
+}
+module.exports.assertCleanScreen=assertCleanScreen;

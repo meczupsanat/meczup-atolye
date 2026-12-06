@@ -3,6 +3,7 @@
 // (ekip teslimi, yayın, Suno, Flow) tek listede; Flow klibi telefondan yüklenir; her hedef ≥ 48 px.
 const assert=require('node:assert/strict'),path=require('node:path');
 const {spawn}=require('node:child_process'),readline=require('node:readline');const {chromium}=require('playwright');
+const {assertCleanScreen}=require('./ekran_metni.cjs');
 (async()=>{
  const fixture=spawn('python3',['-u','-c',`
 import json,signal,sys,os,subprocess,tempfile
@@ -116,6 +117,7 @@ finally:f.doCleanups()
   await page.getByRole('heading',{name:'Ekip teslimi · v1',exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   assert.deepEqual(pageErrors,[]);
+  await assertCleanScreen(page,'s9_telefon · page');
   console.log('PASS: S9 telefon — iki sekme, tek satır durum, sohbet (özet, bildirim, çip, Geri al), tek Onay listesi (yayın, Suno, Flow klibi, ekip teslimi), 48 px');
  }finally{if(browser)await browser.close();fixture.kill('SIGTERM');}
 })().catch(error=>{console.error(error);process.exitCode=1;});

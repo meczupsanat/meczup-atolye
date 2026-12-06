@@ -1,6 +1,7 @@
 // Real daily UI -> frozen run -> worker files -> one pending delivery, no providers.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {spawn}=require('node:child_process'),readline=require('node:readline');const {chromium}=require('playwright');const {waitForPageState}=require('./browser_wait.cjs');
+const {assertCleanScreen}=require('./ekran_metni.cjs');
 (async()=>{
  const server=spawn('python3',['-u','-c',`
 import json,signal,sys,threading
@@ -83,6 +84,7 @@ finally:stop.set();thread.join(2);fx.doCleanups()
    await showPersonalRun(runs.items[0].id,{id:work});
  },info.work);
  await page.getByText('Eser tercihleri değişti. Bu çalışma önceki tercihlere bağlı; güncel tercihlerle düzeltme veya yeni çalışma hazırlanmalı.',{exact:true}).waitFor();
+ await assertCleanScreen(page,'personal_studio · page');
  assert.deepEqual(errors,[]);console.log('PASS: simplified daily entry, no work before consent, real bounded worker, single existing job, actual JSON download, pending human review, small/MatePad layouts; no external calls.');
  }finally{await browser?.close();server.kill('SIGTERM');}
 })().catch(e=>{console.error(e);process.exitCode=1;});

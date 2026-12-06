@@ -466,7 +466,7 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
     const budget=state.budget&&state.budget.cap_usd?' · bu ay '+Number(state.budget.spent_usd||0).toLocaleString('tr-TR',{maximumFractionDigits:2})+' $ / '+state.budget.cap_usd+' $':'';
     if(model.value==='auto'){
       const auto=state.auto_models||{};
-      modelCost.textContent='Sohbet '+(auto.chat||'Hydrogen')+' (ücretsiz katman) · iş anları '+(auto.work||'Pro')+budget;
+      modelCost.textContent=ekranMetni('Sohbet '+(auto.chat||'Hydrogen')+' (ücretsiz katman) · iş anları '+(auto.work||'Pro')+budget);
       return;
     }
     const chosen=(state.models||{})[model.value]||model.value;

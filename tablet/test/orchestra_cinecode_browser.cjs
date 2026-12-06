@@ -1,6 +1,7 @@
 // Real browser test: Rues orchestra 99% brake, Trend Radar pitch approval, Painted-Frame 2.5D + HTML preview, narrow layout.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {spawn}=require('node:child_process'),readline=require('node:readline');const {chromium}=require('playwright');
+const {assertCleanScreen}=require('./ekran_metni.cjs');
 (async()=>{
  const fixture=spawn('python3',['-u','-c',`
 import json,signal,sys
@@ -205,6 +206,7 @@ finally:fx.doCleanups()
   const box=await section.evaluate(node=>({width:node.getBoundingClientRect().width,scroll:node.scrollWidth}));
   assert.ok(box.scroll<=box.width+3,JSON.stringify(box));
   assert.deepEqual(errors,[]);
+  await assertCleanScreen(page,'orchestra_cinecode · page');
   console.log('PASS: orchestra 99% brake, DEVIR handoff, trend radar, painted-frame Cinecode 2.5D, growth & interactive YouTube extras UI, and 390px narrow layout.');
  }finally{await browser?.close();fixture.kill('SIGTERM');lines.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

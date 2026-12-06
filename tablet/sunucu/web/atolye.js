@@ -198,12 +198,13 @@ function ekranGun(value) {
   return day + ' ' + EKRAN_AY[month - 1] + (year === thisYear ? '' : ' ' + year);
 }
 function ekranModel(id) {
-  const tokens = id.toLowerCase().replace(/^gemini-[\d.]+-?/, '').split('-');
-  if (tokens.includes('pro')) return 'Pro';
-  if (tokens[0] === 'flash') return tokens.includes('lite') ? 'Flash-Lite' : 'Flash';
-  if (/^[a-z]{3,20}$/.test(tokens[0]) && !['preview','latest','exp'].includes(tokens[0]))
-    return tokens[0][0].toUpperCase() + tokens[0].slice(1);
-  return 'Gemini';
+  // "gemini-3.1-pro-preview" → "Gemini 3.1 Pro"; "gemini-4-hydrogen" → "Gemini 4 Hydrogen" (ürün adı; kimlik değil).
+  const match = /^gemini-([\d.]+)-?(.*)$/i.exec(id);
+  if (!match) return 'Gemini';
+  const words = match[2].toLowerCase().split('-').filter(t => t && !/^(preview|exp|latest|\d{2,4})$/.test(t));
+  const name = words.join('-').replace('flash-lite', 'Flash-Lite').split('-')
+    .map(w => w === 'tts' ? 'TTS' : w[0].toUpperCase() + w.slice(1)).join(' ');
+  return ('Gemini ' + match[1] + ' ' + name).trim();
 }
 function ekranMetni(value) {
   if (typeof value !== 'string' || !value) return value;
@@ -214,8 +215,12 @@ function ekranMetni(value) {
     .replace(/\bgemini-[\w.-]*\d[\w.-]*/gi, id => ekranModel(id))
     .replace(/^(?:[SKDM]\d{1,2}(?:-[a-z0-9]+)?)\s+·\s+/, '')
     .replace(/\s*\((?:[SKDM]\d{1,2}(?:\s*·\s*[SKDM]\d{1,2})*)\)/g, '');
-  if (/(^|\s·\s)[a-z][a-z_]*(\s·\s|$)/.test(text))
-    text = text.split(' · ').map(part => EKRAN_ANAHTAR[part] || part).join(' · ');
+  // Ham kimlik ve özet değeri (SHA-256) ekranda değil: " · " parçası olarak gelen kimlik düşer.
+  text = text.replace(/\s*(?:(?:Paket|Kaynak|SRT|Altyazı SRT kaynağı)\s+)?SHA-256\s+[0-9a-f]{8,64}/g, '');
+  if (/(^|\s·\s)[a-z][a-z_]*(\s·\s|$)|[0-9a-f]{8}/.test(text))
+    text = text.split(' · ').map(part => EKRAN_ANAHTAR[part] || part)
+      .filter(part => !/^(?:[\p{L} ]+ )?(?=[0-9a-f]*\d)[0-9a-f]{8,64}$/u.test(part.trim()))
+      .join(' · ');
   return text;
 }
 

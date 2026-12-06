@@ -4,6 +4,7 @@
 // modelle kurulan plan sohbette söylenir. Ekranda iç anahtar, model kimliği, ham kimlik yok.
 const assert=require('node:assert/strict'),path=require('node:path');
 const {spawn}=require('node:child_process'),readline=require('node:readline');const {chromium}=require('playwright');
+const {assertCleanScreen}=require('./ekran_metni.cjs');
 (async()=>{
  const fixture=spawn('python3',['-u','-c',`
 import json,sys
@@ -68,6 +69,7 @@ finally:fx.doCleanups()
   assert.doesNotMatch(text,/[0-9a-f]{32}/,'ekranda ham kimlik yok');
   assert.doesNotMatch(text,/gemini-|\bsocial\b|gufte_uctan_uca/,'model kimliği ya da iç anahtar yok');
   assert.deepEqual(pageErrors,[]);
+  await assertCleanScreen(page,'m2b_meczup_sureci · page');
   console.log('m2b süreci Meczup kurar: tamam');
  }finally{
   if(browser)await browser.close();

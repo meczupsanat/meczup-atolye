@@ -2,6 +2,7 @@ const {waitForPageState}=require('./browser_wait.cjs');
 // Real work editor -> one bounded multi-room start -> one explicit human review.
 const assert=require('node:assert/strict'),path=require('node:path');
 const {spawn}=require('node:child_process'),readline=require('node:readline');const {chromium}=require('playwright');
+const {assertCleanScreen}=require('./ekran_metni.cjs');
 (async()=>{
  const fixture=spawn('python3',['-u','-c',`
 import json,signal,sys,threading
@@ -59,6 +60,7 @@ finally:stop.set();thread.join(2);fx.doCleanups()
   assert.equal(state.artifacts.length,6);assert.ok(state.artifacts.every(row=>row.state==='approved'),JSON.stringify(state.artifacts.map(row=>({slot:row.slot,state:row.state,review:row.review,reasons:row.reasons}))));
   assert.equal(state.packages.length,0);assert.equal((await page.evaluate(()=>api('/api/yayin'))).entries.length,0);
   await page.setViewportSize({width:390,height:844});const box=await section.evaluate(node=>({width:node.getBoundingClientRect().width,scroll:node.scrollWidth}));assert.ok(box.scroll<=box.width+3,JSON.stringify(box));
+  await assertCleanScreen(page,'episode_workflow · page');
   assert.deepEqual(errors,[]);console.log('PASS: one bounded multi-room preparation decision, real existing workers/files, no premature jobs before consent, one explicit batch human review, no package/publish authority.');
  }finally{await browser?.close();fixture.kill('SIGTERM');}
 })().catch(error=>{console.error(error);process.exitCode=1;});

@@ -292,11 +292,11 @@ function episodeStudio(work, hub, state, refresh, episodeStatus) {
         const next=JSON.stringify(items);if(editing.size||next===recordsSignature)return;recordsSignature=next;
         const open=new Set([...records.querySelectorAll('[data-release-id][open]')].map(node=>node.dataset.releaseId));
         const recoveries=new Set([...records.querySelectorAll('[data-recovery-publication][open]')].map(node=>node.dataset.recoveryPublication));records.replaceChildren();
-        for(const release of items){const card=companyDetails('Yayın kararı · '+release.id.slice(0,8));card.dataset.releaseId=release.id;card.open=open.has(release.id);
+        for(const release of items){const card=companyDetails('Yayın kararı · '+studioDate(release.created));card.dataset.releaseId=release.id;card.open=open.has(release.id);
           if(sourceErrors.get(release.id))card.append(element('p',sourceErrors.get(release.id),'studio-error'));
           for(const entry of release.entries){card.append(element('p',entry.platform+' · '+entry.status+(entry.result?' · '+entry.result:'')));
             if(entry.youtube_visibility)card.append(element('p','YouTube görünürlük · '+entry.youtube_visibility.state+(entry.youtube_visibility.error?' · '+entry.youtube_visibility.error:'')));
-            if(entry.analysis){card.append(element('p','Analiz odası · '+entry.analysis.state+' · iş '+entry.analysis.job));
+            if(entry.analysis){card.append(element('p','Analiz odası · '+entry.analysis.state));
               for(const period of entry.analysis.periods)card.append(element('p',period.days+' günlük ölçüm · '+period.state+' · '+period.attempts+'/3 deneme'+(period.error?' · '+period.error:'')));
               if(entry.analysis.report)card.append(projectDownload({asset:entry.analysis.report,name:'bolum-yayin-olcum-raporu.json'}));}
             for(const track of entry.youtube_language_tracks||[])card.append(element('p',track.language+' altyazı · '+track.state+(track.error?' · '+track.error:'')));
@@ -472,7 +472,7 @@ function episodePromotionPane(work,container,productionOptions){
  container.append(element('p','Kayıtlı bölüm kararından yerel organik plan, doğrulanmış YouTube kamuya yayını sonrası sosyal hazırlık ve ölçüm sonrası pazarlama değerlendirmesi oluşur. Mevcut oda işlerine kaynak dosyası eklenir; uzman üretimi henüz yapılmış sayılmaz. Paylaşım, model çağrısı, reklam harcaması veya yorum gönderimi başlatılmaz.'));
  Promise.all([api(queryPath('/api/bolum-yayin',{work:work.id,state_only:1})),api(queryPath('/api/bolum-tanitim',{work:work.id}))]).then(([releases,initial])=>{
   if(!container.isConnected)return;
-  const release=projectChoice(releases.items.map(row=>[row.id,'Yayın kararı · '+row.id.slice(0,8)]));
+  const release=projectChoice(releases.items.map(row=>[row.id,'Yayın kararı · '+studioDate(row.created)]));
   const days=studioControl('input',{type:'number',min:1,max:90,value:'30'});const shown=element('div');let epoch=0;
   container.append(studioField('Organik hazırlığın yayın kararı',release),studioField('Yerel olay takibi süresi (gün)',days));
   for(const node of [release,days])for(const event of ['input','change'])node.addEventListener(event,()=>{epoch++;shown.replaceChildren();});

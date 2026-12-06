@@ -3,6 +3,7 @@
 // ilgili satıra gidilir. Telefonda sekme başlığında bekleyen sayı.
 const assert=require('node:assert/strict'),path=require('node:path');
 const {spawn}=require('node:child_process'),readline=require('node:readline');const {chromium}=require('playwright');
+const {assertCleanScreen}=require('./ekran_metni.cjs');
 (async()=>{
  const fixture=spawn('python3',['-u','-c',`
 import json,signal,sys
@@ -76,6 +77,7 @@ finally:f.doCleanups()
   await chat.locator('.chat-launch.is-launched, .chat-launch.is-running').first().waitFor({timeout:12000});
   assert.equal(await chat.locator('.chat-launch.is-offered').count(),0);
   assert.deepEqual(pageErrors,[]);
+  await assertCleanScreen(desk,'m15_sahip_bekleyen · desk');await assertCleanScreen(phone,'m15_sahip_bekleyen · phone');
   console.log('M15 sahibi bekleyenler browser: PASS');
  }finally{if(browser)await browser.close();fixture.kill('SIGTERM');}
 })().catch(error=>{console.error(error);process.exit(1);});

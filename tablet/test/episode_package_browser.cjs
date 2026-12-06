@@ -3,6 +3,7 @@ const {waitForPageState}=require('./browser_wait.cjs');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {spawn}=require('node:child_process'),readline=require('node:readline');
 const {chromium}=require('playwright');
+const {assertCleanScreen}=require('./ekran_metni.cjs');
 (async()=>{
  const fixture=spawn('python3',['-u','-c',`
 import json,signal,sys
@@ -90,6 +91,7 @@ finally:fx.doCleanups()
   const publication=(await page.evaluate(()=>api('/api/yayin'))).entries[0];
   assert.equal(publication.mode,'manual');assert.ok(publication.body.includes('[tr]')&&publication.body.includes('[en]'));
   if(process.env.MECZUP_082_ARTIFACT_DIR){fs.mkdirSync(process.env.MECZUP_082_ARTIFACT_DIR,{recursive:true});await page.screenshot({path:path.join(process.env.MECZUP_082_ARTIFACT_DIR,'episode-package.png'),fullPage:true});}
+  await assertCleanScreen(page,'episode_package · page');
   assert.deepEqual(errors,[]);console.log('PASS: real two-language work editor, independent artifact reviews, frozen local package and actual ZIP download, small/tablet layouts and exact bilingual manual release batch; no external provider calls.');
  }finally{await browser?.close();fixture.kill('SIGTERM');}
 })().catch(error=>{console.error(error);process.exitCode=1;});

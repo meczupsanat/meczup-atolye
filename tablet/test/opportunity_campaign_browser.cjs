@@ -18,6 +18,7 @@ const {chromium} = require('playwright');
       function element(tag,text='',className='') { const node=document.createElement(tag);node.textContent=text;node.className=className;return node; }
       function button(text,fn) {const node=element('button',text);node.type='button';node.addEventListener('click',fn);return node;}
       function notify(text) {byId('notice').textContent=text;}
+      function ekranMetni(text) {return text;}
       function openDesk() {}
       function newRequestId() {return Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');}
       let requests=[],opened=[],refreshed=0,created=false;
