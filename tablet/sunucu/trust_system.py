@@ -362,6 +362,13 @@ def grant(db, data):
         raise ValueError('Bu tür her zaman senin onayına gelir.')
     scope = data.get('scope') or 'platform'
     now = studio.stamp()
+    if row['state'] == 'suggested':  # M4: öneriden verilen güven Bugün'de "Geri al" satırı olur
+        import owner_actions
+        if scope == 'all':
+            owner_actions.trust_granted(db, unit_key(row['content_type'], ALL_PLATFORMS),
+                                        unit_label(row['content_type'], ALL_PLATFORMS))
+        else:
+            owner_actions.trust_granted(db, key, row['label'])
     if scope == 'all':
         star = _ensure_unit(db, row['content_type'], ALL_PLATFORMS)
         db.execute("UPDATE trust_units SET state='trusted',origin='Sen',granted_at=?,revoke_reason='',updated=? "

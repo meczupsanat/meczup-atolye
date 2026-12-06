@@ -203,7 +203,7 @@ def daily_brief(db, now=None):
     if _has(db, 'next_round_ideas'):
         fresh = db.execute("SELECT COUNT(*) FROM next_round_ideas WHERE state='new'").fetchone()[0]
         if fresh:
-            lines.append(f'Sonraki tur kutusunda {fresh} yeni öneri.')
+            lines.append(f'Sonraki tur kutusunda {fresh} yeni öneri (kod gerektirir).')
     try:
         import autonomy_policy
         budget = autonomy_policy.budget_status(db)
@@ -219,6 +219,8 @@ def daily_brief(db, now=None):
         if line:
             lines.append(line)
         notices = model_learning.notices(db) + notices
+        import owner_actions  # M4: uygulanan otomasyon önerisi (Geri al / Tamam)
+        notices = owner_actions.notices(db) + notices
         import meczup_self  # M2c: karakter önerileri (Ekle / Hayır)
         notices = meczup_self.character_notices(db) + notices
     except Exception:
@@ -266,6 +268,13 @@ def daily_brief(db, now=None):
         acceptance = None
     if not lines:
         lines.append('Bugün sakin: yürüyen iş, bekleyen onay ya da yaklaşan yayın yok.')
+    try:
+        import owner_touch  # M4: en üstte "Bugünkü dokunuş N (dün M)" (S28 ölçüsü)
+        line = owner_touch.daily_line(db, now)
+        if line:
+            lines.insert(0, line)
+    except Exception:
+        pass
     return {'acceptance': acceptance, 'greeting': _greeting(now), 'lines': lines[:6], 'model_notices': notices[:4], 'flow': flow, 'suno': suno, 'music': music,
             'finance': finance,
             'hint': 'Meczup’a bir iş yazdığında burada yürüyen işler ve onayların görünür.'}

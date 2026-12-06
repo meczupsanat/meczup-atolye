@@ -1,4 +1,4 @@
-// S1 + S2 + S18: güven önerisi Bugün'de, tek dokunuşla güven, Meczup onayıyla giden işi geri alma,
+// S1 + S2 + S18 (+ M4): güven önerisi Bugün'de, tek dokunuşla güven (pencere yok, Geri al satırı), Meczup onayıyla giden işi geri alma,
 // her zaman onay gerekçesinin tek satırı ve oda karnesi.
 const assert=require('node:assert/strict'),path=require('node:path');
 const {spawn}=require('node:child_process'),readline=require('node:readline');const {chromium}=require('playwright');
@@ -39,16 +39,22 @@ finally:fx.doCleanups()
   await lane.locator('button.today-item').first().waitFor();
   const grief=lane.locator('button.today-item').filter({hasText:'6 Şubat anması'});
   assert.match(await grief.textContent(),/Her zaman onay: Acı gündem/);
-  const suggestion=lane.locator('button.today-item').filter({hasText:'Güven Önerisi'});
+  // M4: güven önerisi tek dokunuşlu otomasyon önerisi (açılır pencere yok); uygulanınca özette Geri al satırı.
+  const row=lane.locator('li').filter({hasText:'Otomasyon önerisi'});
+  const suggestion=row.locator('button.today-item');
   assert.match(await suggestion.textContent(),/X · Özel gün · güvenmek ister misin\?/);
   assert.match(await suggestion.textContent(),/5 taslak düzeltmeden onaylandı/);
+  assert.match(await suggestion.textContent(),/Her zaman onay gerekenler yine sana gelir/);
   if(shots)await page.screenshot({path:shots+'/1-bugun-guven-onerisi.png'});
   await suggestion.click();
-  await page.getByRole('heading',{name:/Güven önerisi · X · Özel gün/}).waitFor();
-  assert.match(await page.locator('.trust-suggestion').textContent(),/Acı gündem/);
-  if(shots)await page.screenshot({path:shots+'/2-guven-karti.png'});
-  await page.getByRole('button',{name:'Yalnız X için güven',exact:true}).click();
-  await page.waitForFunction(()=>/artık Meczup onayıyla ilerler/.test(document.getElementById('notice').textContent));
+  assert.equal(await page.locator('#desk-dialog[open]').count(),0);
+  await row.getByRole('button',{name:'Güven ver',exact:true}).click();
+  const applied=page.locator('.today-brief li').filter({hasText:'Güven verdin: X · Özel gün'});
+  await applied.waitFor();
+  assert.equal(await applied.getByRole('button',{name:'Geri al',exact:true}).count(),1);
+  assert.equal(await applied.getByRole('button',{name:'Tamam',exact:true}).count(),1);
+  assert.equal(await lane.locator('li').filter({hasText:'Otomasyon önerisi'}).count(),0);
+  if(shots)await page.screenshot({path:shots+'/2-guven-verildi.png'});
   // 2. The next special-day post goes by itself; the management card lists it with one-tap undo.
   const auto=await page.evaluate(()=>api('/api/karakter-akisi',{action:'generate',topic:'21 Mart Dünya Şiir Günü',platform:'x',source_kind:'ozel_gun',body:'Şiir hep yanımızda.'}));
   assert.equal(auto.post.state,'meczup_approved');assert.equal(auto.post.auto_by_trust,1);

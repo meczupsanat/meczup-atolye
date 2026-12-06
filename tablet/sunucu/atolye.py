@@ -51,6 +51,7 @@ import upgrade_guard
 import dis_servisler
 import schedule_watch
 import device_power
+import owner_actions
 import owner_touch
 import owner_waiting
 import voice_transcribe
@@ -510,6 +511,7 @@ def initialize():
         upgrade_guard.initialize(db)
         schedule_watch.initialize(db)
         owner_touch.initialize(db)
+        owner_actions.initialize(db)  # M4: tek dokunuşlu otomasyon önerileri
         dis_servisler.initialize(db)
         if upgrade.get('legacy_trial'):
             memory_unify.mark_trial(db)  # S31: 0.83 "Karar" notları deneme, karara taşınmaz
@@ -2038,10 +2040,6 @@ def today_queue(db, work='', gemini=False):
                    NULL, created, 'approval'
             FROM live_comments WHERE state='pending_approval'
             UNION ALL
-            SELECT 'trust_suggestion', unit, '', label || ' · güvenmek ister misin?', 'Güven önerisi',
-                   clean_streak || ' taslak düzeltmeden onaylandı', NULL, updated, 'approval'
-            FROM trust_units WHERE state='suggested'
-            UNION ALL
             SELECT 'specialist_suggestion', id, '',
                    'Yeni uzman önerisi: ' || suggested_agent,
                    'Öneri onay bekliyor', domain || ' (' || count || ' kez)', NULL, updated, 'approval'
@@ -2068,7 +2066,12 @@ def today_queue(db, work='', gemini=False):
     waits=[{'kind':'plan_wait','id':w['id'],'work':w['work'],'work_title':w['work_title'],'title':w['title'],
             'status':'Plan bekliyor','detail':(w['note']+' · ' if w['note'] else '')+'modele ulaşınca kendim başlatacağım',
             'due':None,'created':w['created'],'lane':'running'} for w in owner_waiting.plan_waits(db,work)]
-    return {'items':asked+queue+waits, 'works':studio.rows(db.execute('SELECT id,title FROM works ORDER BY title'))}
+    # M4: kod gerektirmeyen otomasyon önerileri (güven ver, onayı kaldır, Meczup yapsın) tek dokunuşla.
+    actions=[{'kind':'owner_action','id':a['key'],'work':'','work_title':'','title':a['title'],'status':'Otomasyon önerisi',
+              'detail':a['detail'],'due':None,'created':a['created'],'lane':'approval','apply_label':a['apply_label'],
+              **({'client_pref':a['client_pref'],'client_value':a['client_value']} if a.get('client_pref') else {})}
+             for a in owner_actions.pending(db,'tablet')] if not work else []
+    return {'items':asked+actions+queue+waits, 'works':studio.rows(db.execute('SELECT id,title FROM works ORDER BY title'))}
 
 
 def task_details(db, identity):
@@ -2236,7 +2239,7 @@ class Handler(BaseHTTPRequestHandler):
                 pending_pitches=source_research.list_all_pending_pitches(db,limit=25)
                 pending_skills=learning_loop.list_all_pending_candidates(db,limit=20)
                 comments_list=community_sync.listing(db,state='pending_approval').get('comments',[])
-                trust_suggestions=trust_system.overview(db)['suggestions']
+                owner_action_list=owner_actions.pending(db,'phone')  # M4: güven önerileri dahil
                 pubs=studio.rows(db.execute(
                     "SELECT id,work,mode,account,platform,title,body,due,status,created FROM publication WHERE status='Onay bekliyor' ORDER BY due LIMIT 30"
                 ))
@@ -2259,7 +2262,7 @@ class Handler(BaseHTTPRequestHandler):
                 stopped_list=owner_waiting.stopped_decisions(db)
                 owner_waiting.phone_present()  # telefon bu özeti yalnız sayfa görünürken çeker
                 approvals_total=(len(pending_chains)+len(pending_posts)+len(comments_list)+len(pubs)+len(pending_suggestions)
-                                 +len(pending_pitches)+len(pending_skills)+len(trust_suggestions)+len(team_items)+room_cards
+                                 +len(pending_pitches)+len(pending_skills)+len(owner_action_list)+len(team_items)+room_cards
                                  +len(owner_questions)+len(stopped_list))
                 chat_last=db.execute('SELECT MAX(created) FROM meczup_conversation').fetchone()[0] \
                     if db.execute("SELECT 1 FROM sqlite_master WHERE name='meczup_conversation'").fetchone() else ''
@@ -2280,7 +2283,7 @@ class Handler(BaseHTTPRequestHandler):
                     'research_pitches':pending_pitches,
                     'skill_growth_candidates':pending_skills,
                     'comments':comments_list,
-                    'trust_suggestions':trust_suggestions,
+                    'owner_actions':owner_action_list,
                     'publications':pubs,
                     'works':works_list,
                     'rooms':list(studio.ROOMS.keys()),
@@ -3216,13 +3219,14 @@ class Handler(BaseHTTPRequestHandler):
                     cand=db.execute('SELECT work FROM skill_growth_candidates WHERE id=?',(studio.field(data,'id',32),)).fetchone()
                     if not cand:raise ValueError('Beceri önerisi bulunamadı.')
                     return learning_loop.decide_skill_growth(db,{'work':cand['work'],'id':data.get('id'),'decision':dec_val,'confirmed':True})
-                if kind=='trust_suggestion':
+                if kind in ('trust_suggestion','owner_action'):  # M4: tek kaynak owner_actions
                     dec_val=studio.field(data,'decision',24)
-                    unit={'unit':studio.field(data,'id',80)}
-                    if dec_val in ('approve','grant'):return trust_system.grant(db,{**unit,'scope':'platform'})
-                    if dec_val=='grant_all':return trust_system.grant(db,{**unit,'scope':'all'})
-                    if dec_val in ('reject','decline','defer'):return trust_system.decline(db,unit)
-                    raise ValueError('Güven önerisi için karar seç.')
+                    key=studio.field(data,'id',120)
+                    if kind=='trust_suggestion' and not key.startswith('guven:'):key='guven:'+key
+                    if dec_val=='grant_all':return trust_system.grant(db,{'unit':key[6:],'scope':'all'})
+                    action='apply' if dec_val in ('approve','grant','apply') else 'decline' if dec_val in ('reject','decline','defer') else ''
+                    if not action:raise ValueError('Otomasyon önerisi için karar seç.')
+                    return owner_actions.decide(db,key,action)
             raise ValueError('Geçerli bir telefon onay türü seç.')
         if path=='/api/telefon-talimat':
             goal=studio.field(data,'goal',4000,False) or studio.field(data,'instruction',4000)
@@ -3648,8 +3652,11 @@ class Handler(BaseHTTPRequestHandler):
                 return result
             raise ValueError('Geçerli bir Flow ses işlemi seç.')
         if path == '/api/model-bildirim':
-            identity = studio.field(data, 'id', 32)
+            identity = studio.field(data, 'id', 120)
             with database() as db:
+                if owner_actions.owns(db, identity):  # M4: otomasyon önerisi (uygula / Hayır / Geri al / Tamam)
+                    db.execute('BEGIN IMMEDIATE')
+                    return owner_actions.decide(db, identity, str(data.get('action') or 'seen'))
                 if meczup_self.owns_character(db, identity):  # M2c: karakter önerisi (Ekle / Hayır)
                     db.execute('BEGIN IMMEDIATE')
                     return meczup_self.decide_character(db, identity, data.get('action') == 'add')
@@ -5186,6 +5193,8 @@ def schedule_tick(now=None):
             acceptance_wizard.sweep_open(db, acceptance_context())  # S29: gerçek işte yaşanan kabul olayları
         price_watch_tick(now)  # D14(c): resmî fiyat sayfası (0 token)
         # S28: haftada bir, tekrarlı elle adımlar için toplu otomasyon önerisi (Flash-Lite, bütçe içinde)
+        with database() as db:
+            owner_actions.sweep(db, now)  # M4: kod gerektirmeyen öneriler Bugün'e (0 token, her tur)
         lite = resolve_live_gemini_tier('lite') if API_KEY else ''
         owner_touch.weekly(database, now=now, model_name=lite, room_labels=dict(chain_voice.ROOMS),
                            model_call=(lambda prompt: ask_gemini(lite, prompt, subject='owner-touch',

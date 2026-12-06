@@ -490,6 +490,7 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
   consentDetails.append(studioField('Sohbet kipi',mode),
     studioField('Model',model),modelCost,shareLabel);
   const preview=element('section','', 'chat-review');
+  preview.dataset.card='baglam-onizleme';  // M4: S28 dokunuşu (önizlemede "gönder" bir onaydır)
   preview.hidden=true;
   const status=element('p','', 'chat-status');status.setAttribute('role','status');
   const refresh=async submitted=>{

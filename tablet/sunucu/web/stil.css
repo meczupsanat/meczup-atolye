@@ -2020,7 +2020,7 @@ body.phone #phone-unified-host .studio-actions-row {
 .trust-unit.trust-suggested{border-left:3px solid #c9a227}
 .trust-reason{border-left:3px solid #c9a227;padding-left:.5rem;color:#e8d9b5}
 .trust-auto-item{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
-.trust-unit button,.trust-auto-item button,.trust-suggestion button,.trust-patterns button{min-height:48px}
+.trust-unit button,.trust-auto-item button,.owner-action button,.trust-patterns button{min-height:48px}
 .scorecard-scroll{overflow-x:auto}
 .scorecard-table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 .scorecard-table th,.scorecard-table td{padding:.45rem .6rem;text-align:right;border-bottom:1px solid rgba(255,255,255,.08);white-space:nowrap}

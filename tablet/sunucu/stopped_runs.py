@@ -7,7 +7,8 @@ telefona hiçbir şey gelmiyordu. Burada (0 token):
 * İsteğin modelde **işlenmediği** kesin olan geçici nedenle (kota/hız sınırı, HTTP 429/503) duran iş 10 dakika
   sonra kendiliğinden yeniden denenir, en çok 3 kez; sohbete tek satır ("durdu: … · 10 dakika sonra kendim yeniden
   deneyeceğim"). Zaman aşımı ve ağ kopmasında istek işlenmiş olabilir (çift ücret riski): kendiliğinden denenmez,
-  karar sahibin.
+  karar sahibin. M4: sahip Bugün'deki öneriyle "Meczup denesin" dediyse ve ücretli anahtar yoksa (her çağrı
+  ücretsiz katmanda, çift ücret olamaz) bunlar da aynı kuralla kendiliğinden denenir.
 * Geçici değilse ya da denemeler bittiyse sohbete tek satır ve Bugün'de "İşlem gerekiyor" altında satır;
   sahip Bugün'den yeniden dener ya da geri alır.
 """
@@ -16,6 +17,7 @@ from __future__ import annotations
 import re
 from datetime import datetime, timedelta, timezone
 
+import owner_actions
 import workspace_tools as studio
 
 RETRY_MINUTES = 10
@@ -80,7 +82,8 @@ def cycle(db, now=None):
         if saved and saved['state'] == 'gave_up':
             continue
         tries = saved['tries'] if saved else 0
-        if transient(row['error']) and tries < MAX_TRIES:
+        # M4: sahip "Meczup denesin" dediyse ve ücretli anahtar yoksa (çift ücret olamaz) zaman aşımı da geçici.
+        if (transient(row['error']) or owner_actions.retry_free_allowed(db, row['error'])) and tries < MAX_TRIES:
             if not saved or saved['state'] == 'resumed':
                 nxt = (now + timedelta(minutes=RETRY_MINUTES)).isoformat(timespec='microseconds')
                 db.execute('INSERT INTO stopped_runs VALUES(?,?,?,?,?,?) ON CONFLICT(run) DO UPDATE SET '
@@ -114,10 +117,12 @@ def cycle(db, now=None):
 
 
 def owner_retry(db, run):
-    """Sahip Bugün'den "Yeniden dene": denemeler sıfırlanır, iş sürer."""
+    """Sahip Bugün'den "Yeniden dene": denemeler sıfırlanır, iş sürer. M4: zaman aşımında sayılır (öneri)."""
     initialize(db)
-    if not db.execute("SELECT 1 FROM personal_runs WHERE id=? AND state='blocked'", (run,)).fetchone():
+    blocked = db.execute("SELECT error FROM personal_runs WHERE id=? AND state='blocked'", (run,)).fetchone()
+    if not blocked:
         raise ValueError('Bu iş durmuş değil.')
+    owner_actions.note_owner_retry(db, blocked['error'])
     _clear_requests(db, run)
     db.execute("UPDATE personal_tool_operations SET state='pending',error='',attempt=0 WHERE run=? AND state='blocked'",
                (run,))

@@ -892,6 +892,7 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   }
 
   const preview = element('section', '', 'chat-review');
+  preview.dataset.card = 'baglam-onizleme';  // M4: S28 dokunuşu (önizlemede "gönder" bir onaydır)
   preview.hidden = true;
   const status = element('p', '', 'chat-status');
   status.setAttribute('role', 'status');
@@ -1931,7 +1932,8 @@ async function openTodayItem(item) {
   if (item.kind === 'specialist_suggestion' && typeof openTodaySpecialistSuggestion === 'function') return openTodaySpecialistSuggestion(item.id);
   if (item.kind === 'research_pitch' && typeof openTodayResearchPitch === 'function') return openTodayResearchPitch(item.id);
   if (item.kind === 'skill_growth' && typeof openTodaySkillGrowth === 'function') return openTodaySkillGrowth(item.id);
-  if (item.kind === 'trust_suggestion' && typeof openTodayTrustSuggestion === 'function') return openTodayTrustSuggestion(item.id);
+  // M4: otomasyon önerisi açılır pencere istemez; karar satırdaki düğmelerde.
+  if (item.kind === 'owner_action') return;
   if (item.kind === 'hierarchy' && typeof showPersonalStudio === 'function') return showPersonalStudio(item.work || '');
   if (item.kind === 'agent') {
     const task = await api(queryPath('/api/ajan-gorevi', {id:item.id}));
@@ -1982,7 +1984,12 @@ function todayBrief(brief, quiet) {
     }
     const action = notice.kind === 'migrated' || notice.undo ? 'undo' : 'seen';
     item.append(studioButton(action === 'undo' ? 'Geri al' : 'Tamam', async () => {
-      await api('/api/model-bildirim', {id: notice.id, action});
+      const result = await api('/api/model-bildirim', {id: notice.id, action});
+      // M4: bu cihazdaki ayarı değiştiren öneri geri alınınca ayar da eski haline döner.
+      if (action === 'undo' && notice.client_pref) {
+        try { localStorage.setItem('meczup-ayar-' + notice.client_pref, notice.client_value); } catch {}
+      }
+      if (result?.text) notify(result.text);
       item.remove();
     }));
     if (notice.kind === 'character') {  // M2c: karakter önerisi — Ekle / Hayır
@@ -1992,8 +1999,8 @@ function todayBrief(brief, quiet) {
       list.append(item);
       continue;
     }
-    // M2c: öğrenilmiş iniş satırı — Geri al yanında Tamam (inişi kabul edip satırı kapatır).
-    if (notice.kind === 'learning' && notice.undo) item.append(studioButton('Tamam', async () => {
+    // M2c: öğrenilmiş iniş satırı (M4: uygulanan otomasyon önerisi de) — Geri al yanında Tamam (satırı kapatır).
+    if ((notice.kind === 'learning' || notice.kind === 'owner_action') && notice.undo) item.append(studioButton('Tamam', async () => {
       await api('/api/model-bildirim', {id: notice.id, action: 'seen'});
       item.remove();
     }));
@@ -2046,12 +2053,13 @@ function renderToday(data) {
         team:'Ekip', agent:'Ajan', publication:'Yayın', production:'Üretim',
         hierarchy:'Meczup Paketi', character_post:'Otomatik Paylaşım',
         comment:'Yorum Yanıtı', specialist_suggestion:'Uzman Önerisi',
-        research_pitch:'Bağımsız Araştırma Önerisi', skill_growth:'Beceri Gelişimi', trust_suggestion:'Güven Önerisi',
+        research_pitch:'Bağımsız Araştırma Önerisi', skill_growth:'Beceri Gelişimi', owner_action:'Otomasyon önerisi',
         chat_offer:'Sohbet sorusu', plan_wait:'Meczup'
       }[item.kind] || item.kind;
       const detail = item.kind === 'team' ? roomNames[item.detail] || item.detail : item.detail;
       const key = todayItemKey(item);
       if (key) row.dataset.key = key;
+      if (item.kind === 'hierarchy' && item.lane === 'blocked') row.dataset.card = 'duran-is';  // M4
       const due = item.when || item.due && (item.kind === 'team'
         ? new Intl.DateTimeFormat('tr-TR', {dateStyle:'medium', timeZone:'UTC'}).format(new Date(item.due))
         : studioDate(item.due));
@@ -2066,6 +2074,8 @@ function renderToday(data) {
       }));
       // M15: sohbetteki soru burada da cevaplanır; sohbet satırı kendiliğinden kapanır (aynı kayıt).
       if (item.kind === 'chat_offer') row.append(...todayOfferActions(item, row));
+      // M4: kod gerektirmeyen otomasyon önerisi (güven ver, onayı kaldır, Meczup yapsın) — tek dokunuş.
+      if (item.kind === 'owner_action') row.append(...todayOwnerActions(item));
       if (item.kind === 'plan_wait') row.append(studioButton('Geri al', async () => {
         const result = await api('/api/hiyerarsi-islem', {action: 'plan_wait_cancel', id: item.id});
         if (result.message) notify(result.message);
@@ -2089,9 +2099,22 @@ function renderToday(data) {
 // M15: Bugün satırının bildirim anahtarı (owner_waiting.decisions ile aynı önekler).
 function todayItemKey(item) {
   if (item.kind === 'hierarchy') return (item.lane === 'blocked' ? 'durdu:' : 'paket:') + item.id;
-  const prefix = {chat_offer:'soru', character_post:'paylasim', comment:'yorum', publication:'yayin', trust_suggestion:'guven',
+  if (item.kind === 'owner_action') return item.id;  // "guven:<birim>" ya da "oto:<kimlik>"
+  const prefix = {chat_offer:'soru', character_post:'paylasim', comment:'yorum', publication:'yayin',
     specialist_suggestion:'uzman', research_pitch:'arastirma', skill_growth:'beceri'}[item.kind];
   return prefix ? prefix + ':' + item.id : '';
+}
+
+// M4: otomasyon önerisi — uygula (bu cihazdaki ayar istemcide değişir) · Hayır. Uygulanınca özette Geri al satırı.
+function todayOwnerActions(item, after = () => refreshToday(true)) {
+  const decide = action => async () => {
+    if (action === 'apply' && item.client_pref) {
+      try { localStorage.setItem('meczup-ayar-' + item.client_pref, item.client_value); } catch {}
+    }
+    await api('/api/model-bildirim', {id: item.id, action});
+    await after();
+  };
+  return [studioButton(item.apply_label || 'Uygula', decide('apply')), studioButton('Hayır', decide('decline'))];
 }
 
 // M15: "İş olarak başlatayım mı?" / "Hangi eser için?" — Başlat (ya da eser seçimi) · Sohbet olarak kalsın.

@@ -76,12 +76,18 @@ class TrustLifecycleTests(TrustFixture):
         unit = self.unit('ozel_gun|X')
         self.assertEqual((unit['state'], unit['clean_streak'], unit['corrected_total']), ('suggested', 5, 1))
         today = self.fx.api('/api/bugun')['items']
-        suggestion = next(i for i in today if i['kind'] == 'trust_suggestion')
-        self.assertEqual(suggestion['id'], 'ozel_gun|X')
+        # M4: güven önerisi Bugün'de tek dokunuşlu otomasyon önerisi (telefonda aynı kaynak).
+        suggestion = next(i for i in today if i['kind'] == 'owner_action')
+        self.assertEqual((suggestion['id'], suggestion['apply_label']), ('guven:ozel_gun|X', 'Güven ver'))
         self.assertIn('güvenmek ister misin', suggestion['title'])
-        self.assertTrue(self.fx.api('/api/telefon-ozet')['trust_suggestions'])
-        # Owner opens trust; the next special-day post goes by itself, scheduled.
-        self.trust({'action': 'grant', 'unit': 'ozel_gun|X'})
+        self.assertEqual(self.fx.api('/api/telefon-ozet')['owner_actions'][0]['key'], 'guven:ozel_gun|X')
+        # Owner opens trust with one touch; the next special-day post goes by itself, scheduled.
+        self.fx.api('/api/model-bildirim', {'id': 'guven:ozel_gun|X', 'action': 'apply'})
+        after = self.fx.api('/api/bugun')
+        self.assertFalse([i for i in after['items'] if i['kind'] == 'owner_action'])
+        notice = next(n for n in after['brief']['model_notices'] if n['kind'] == 'owner_action')
+        self.assertTrue(notice['undo'])
+        self.assertIn('Güven verdin: X · Özel gün', notice['text'])
         auto = self.post('Dünya Şiir Günü kutlu olsun 7')
         self.assertEqual((auto['state'], auto['auto_by_trust'], auto['trust_unit']), ('meczup_approved', 1, 'ozel_gun|X'))
         with atolye.database() as db:

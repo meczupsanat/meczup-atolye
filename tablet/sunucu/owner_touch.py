@@ -10,6 +10,10 @@ eşiğini aşan elle adımlar için toplu öneri yazılır (Flash-Lite, bütçe 
 Meczup tekrarları ayıklar, öneriler S21 "Sonraki tur" kutusuna düşer; karar sahipte.
 
 S17'deki gerçek iş ilk ölçümdür: "amacımıza ne kadar yakınız?" sorusunun sayısal cevabı `progress()`.
+
+M4 (6 Aralık 2026): döngü kapandı. Mekanizması kodda olan öneri (güven ver, onayı kaldır, bir adımı Meczup
+yapsın) `owner_actions` ile Bugün'de tek dokunuş + Geri al; haftalık yol yalnız kod gerektirenleri Sonraki
+tur'a yazar. Bugün'ün başında "Bugünkü dokunuş N (dün M)" (`daily_line`; gezinme sayılmaz).
 """
 from __future__ import annotations
 
@@ -34,6 +38,12 @@ VERBS = {'onay': 'elle onaylandı', 'duzeltme': 'elle düzeltildi ya da geri al�
          'baglanti': 'bağlantı elle kuruldu', 'yeniden': 'elle yeniden denendi', 'ayar': 'ayar elle değiştirildi'}
 # Otomatiğe dönebilecek türler (gezinme ve talimat sahibin kendi işidir; öneri konusu olmaz).
 AUTOMATABLE = ('onay', 'duzeltme', 'elle', 'baglanti', 'yeniden', 'ayar')
+# M4: önizlemesi onay sayılan kartlar (web'de data-card).
+CONFIRM_CARDS = ('baglam-onizleme',)
+# Ekranda kart adı yerine (iç anahtar görünmesin, M9) — yalnız web'de data-card ile işaretlenenler.
+CARD_LABELS = {'paylasim-onayi': 'paylaşım onayı', 'yorum-onayi': 'yorum yanıtı onayı', 'duran-is': 'duran iş',
+               'baglam-onizleme': 'sohbet bağlam önizlemesi'}
+TR = timezone(timedelta(hours=3))  # Türkiye saati (yaz saati yok)
 WEEKLY_THRESHOLD = 5     # aynı oda × kategori × kart bir haftada en az bu kadar
 MAX_PROPOSALS = 6        # haftalık toplu öneri sınırı
 BATCH_LIMIT = 200
@@ -55,14 +65,15 @@ def _fold(text):
     return re.sub(r'\s+', ' ', str(text or '').translate(_FOLD).lower()).strip()
 
 
-def classify(label, *, tag='', nav=False):
+def classify(label, *, tag='', nav=False, card=''):
     """Düğme metni + öğe türü → kategori. Metin saklanmaz."""
     if nav or tag in ('summary', 'tab'):
         return 'gezinme'
     folded = _fold(label)
     for category, pattern in _RULES:
         if re.search(pattern, folded):
-            return category
+            # M4: bağlam önizlemesindeki "gönder" bir onaydır (talimat sahibin önceki mesajıydı).
+            return 'onay' if category == 'talimat' and card in CONFIRM_CARDS else category
     if tag == 'a':
         return 'gezinme'
     return 'diger'
@@ -99,7 +110,8 @@ def record(db, data, *, device='tablet'):
     for item in items[:BATCH_LIMIT]:
         if not isinstance(item, dict):
             continue
-        category = classify(item.get('label', ''), tag=_clip(item.get('tag'), 12), nav=bool(item.get('nav')))
+        category = classify(item.get('label', ''), tag=_clip(item.get('tag'), 12), nav=bool(item.get('nav')),
+                            card=_clip(item.get('card'), 40))
         protected = int(category == 'onay' and str(item.get('reason') or '').startswith('Her zaman onay'))
         at = now
         try:
@@ -158,6 +170,27 @@ def summary(db, days=30, work=''):
             'rooms': sorted(rooms.values(), key=lambda r: -r['total']), 'line': line}
 
 
+def daily(db, now=None):
+    """M4: bugün ve dün (Türkiye saatiyle) sahibin iş dokunuşu; gezinme sayılmaz (S28 `work_touches`)."""
+    if not _ready(db):
+        return {'today': 0, 'yesterday': 0}
+    now = now or datetime.now(timezone.utc)
+    start = now.astimezone(TR).replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
+    prev = start - timedelta(days=1)
+    sql = "SELECT COUNT(*) FROM owner_touches WHERE category!='gezinme' AND at>=? AND at<?"
+    iso = lambda t: t.isoformat(timespec='seconds')
+    return {'today': db.execute(sql, (iso(start), iso(now + timedelta(seconds=1)))).fetchone()[0],
+            'yesterday': db.execute(sql, (iso(prev), iso(start))).fetchone()[0]}
+
+
+def daily_line(db, now=None):
+    """Bugün'ün başındaki satır: "Bugünkü dokunuş N (dün M)." Hiç kayıt yoksa boş."""
+    d = daily(db, now)
+    if not (d['today'] or d['yesterday']):
+        return ''
+    return f"Bugünkü dokunuş {d['today']} (dün {d['yesterday']})."
+
+
 def progress(db, work):
     """S17 ilk ölçüm: bir işte sahip kaç kez, ne için dokundu; korunan dışında kalanlar otomasyon payı."""
     s = summary(db, 0, work)
@@ -192,7 +225,8 @@ def _already(db, room, category, card):
 
 
 def _local_text(room_label, item):
-    where = f"“{item['card']}” kartında" if item['card'] else 'aynı ekranda'
+    label = CARD_LABELS.get(item['card'])
+    where = f'{label} kartında' if label else 'aynı ekranda'
     return (f"Sonraki tur önerisi: {room_label} — {where} {item['n']} kez {VERBS[item['category']]}; "
             "bu adım otomatiğe dönebilir mi?")
 
@@ -213,7 +247,11 @@ def weekly(database, *, now=None, model_call=None, model_name='', room_labels=No
             return []
         db.execute("INSERT INTO owner_touch_meta VALUES('week',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
                    (week,))
-        items = [c for c in candidates(db, now) if not _already(db, c['room'], c['category'], c['card'])][:MAX_PROPOSALS]
+        # M4: mekanizması kodda olan grup (güven, rutin yorum, Meczup yeniden dener, önizleme ayarı) Bugün'de tek
+        # dokunuşla önerilir (owner_actions.sweep); Sonraki tur'a yalnız kod gerektirenler düşer.
+        import owner_actions
+        items = [c for c in candidates(db, now) if not owner_actions.covers(c['card'])
+                 and not _already(db, c['room'], c['category'], c['card'])][:MAX_PROPOSALS]
     if not items:
         return []
     labels = room_labels or {}
@@ -221,10 +259,12 @@ def weekly(database, *, now=None, model_call=None, model_name='', room_labels=No
     used = ''
     if model_call:
         prompt = ('Atölye sahibinin geçen hafta elle yaptığı tekrarlı adımlar aşağıda (yalnız sayılar). Her satır için '
-                  'ilgili oda/ajanın ağzından, tek cümlelik, gerekçeli bir otomasyon önerisi yaz. "Her zaman onay" '
+                  'ilgili oda/ajanın ağzından, tek cümlelik, gerekçeli bir otomasyon önerisi yaz; bunlar Atölye\'de kod '
+                  'değişikliği gerektirir (sonraki tur). Kart ya da iç anahtar adı yazma. "Her zaman onay" '
                   'gerektiren işler (para, ana eser yayını, gerçek kişi, telif, acı gündem, siyasi/dinî, yazışma, hesap, '
                   'söz/fiyat, mühürlü kitap) listede yok; onları önerme. Biçim: her satır "N: öneri".\n' +
-                  '\n'.join(f"{i + 1}: oda={labels.get(c['room'], c['room'] or 'genel')}, kart={c['card'] or '-'}, "
+                  '\n'.join(f"{i + 1}: oda={labels.get(c['room'], c['room'] or 'genel')}, "
+                            f"kart={CARD_LABELS.get(c['card'], 'ekrandaki bir kart')}, "
                             f"tür={CATEGORIES[c['category']]}, sayı={c['n']}" for i, c in enumerate(items)))
         try:
             answer = str(model_call(prompt) or '')

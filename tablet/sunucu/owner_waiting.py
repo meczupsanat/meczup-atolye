@@ -170,7 +170,6 @@ def decisions(db):
         ('character_posts', "state='pending_approval'", 'paylasim', 'Sosyal Medya', "'Paylaşım: ' || title"),
         ('live_comments', "state='pending_approval'", 'yorum', 'Sosyal Medya', "'Yorum yanıtı: ' || substr(body,1,60)"),
         ('publication', "status='Onay bekliyor'", 'yayin', 'Sosyal Medya', "'Yayın: ' || title"),
-        ('trust_units', "state='suggested'", 'guven', 'Meczup', "'Güven önerisi: ' || label"),
         ('specialist_suggestions', "state='proposed'", 'uzman', 'Meczup', "'Uzman önerisi: ' || suggested_agent"),
         ('trend_project_pitches', "state='pending'", 'arastirma', 'Meczup', "'Araştırma önerisi: ' || title"),
         ('skill_growth_candidates', "state='pending'", 'beceri', 'Meczup', "'Beceri önerisi: ' || skill_name"),
@@ -179,12 +178,18 @@ def decisions(db):
     for table, where, prefix, source, title in simple:
         if not _has(db, table):
             continue
-        key_column = 'unit' if table == 'trust_units' else 'id'
+        key_column = 'id'
         try:
             for row in db.execute(f'SELECT {key_column} AS k, {title} AS t FROM {table} WHERE {where} LIMIT 30'):
                 add(f"{prefix}:{row['k']}", source, row['t'])
         except Exception:
             continue  # eski şema: o tür sayılmaz, bildirim düşmez
+    try:  # M4: otomasyon önerileri (güven önerileri dahil; anahtar "guven:<birim>" ya da "oto:<kimlik>")
+        import owner_actions
+        for item in owner_actions.pending(db, 'tablet'):
+            add(item['key'], item['from'], 'Otomasyon önerisi: ' + item['title'])
+    except Exception:
+        pass
     try:
         import suno_music
         for job in suno_music.brief(db):

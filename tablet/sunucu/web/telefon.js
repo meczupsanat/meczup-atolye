@@ -46,8 +46,8 @@ function phoneBriefTurn() {
       list.append(item);
       continue;
     }
-    // M2c: öğrenilmiş iniş satırı — Geri al yanında Tamam (inişi kabul edip satırı kapatır).
-    if (notice.kind === 'learning' && notice.undo) item.append(studioButton('Tamam', async () => {
+    // M2c: öğrenilmiş iniş satırı (M4: uygulanan otomasyon önerisi de) — Geri al yanında Tamam.
+    if ((notice.kind === 'learning' || notice.kind === 'owner_action') && notice.undo) item.append(studioButton('Tamam', async () => {
       await api('/api/model-bildirim', {id: notice.id, action: 'seen'});
       item.remove();
     }));
@@ -240,14 +240,14 @@ function phoneApprovalItems(data) {
       }, '', 'beceri:' + cand.id));
   }
 
-  for (const t of data.trust_suggestions || []) {
-    add(t.updated, phoneApprovalCard('Meczup', 'Güven önerisi · ' + t.label,
-      t.clean_streak + ' taslağı düzeltmeden onayladın', body => {
-        body.append(element('p', 'Güvenirsen Meczup bu türü onaylar; tek dokunuşla geri alınır.', 'sub'), phoneRow(
-          studioButton('Güven ver', () => phoneDecide('/api/telefon-karar', {kind: 'trust_suggestion', id: t.unit, decision: 'grant'},
-            t.label + ' artık Meczup onayıyla ilerler.')),
-          studioButton('Şimdilik değil', () => phoneDecide('/api/telefon-karar', {kind: 'trust_suggestion', id: t.unit, decision: 'decline'}))));
-      }, 'trust-suggestion', 'guven:' + t.unit));
+  // M4: otomasyon önerileri (güven ver, onayı kaldır, Meczup yapsın) — masadaki Bugün satırıyla aynı kaynak.
+  for (const a of data.owner_actions || []) {
+    add(a.created, phoneApprovalCard(a.from || 'Meczup', a.title, 'Otomasyon önerisi', body => {
+      body.append(element('p', a.detail || '', 'sub'), phoneRow(
+        studioButton(a.apply_label || 'Uygula', () => phoneDecide('/api/telefon-karar', {kind: 'owner_action', id: a.key, decision: 'apply'},
+          'Uygulandı; Bugün’de tek dokunuşla geri alabilirsin.')),
+        studioButton('Hayır', () => phoneDecide('/api/telefon-karar', {kind: 'owner_action', id: a.key, decision: 'decline'}))));
+    }, 'owner-action', a.key));
   }
   // Tek liste, en yenisi üstte (zamanı olmayan kart sona).
   items.sort((a, b) => (b.when > a.when) - (b.when < a.when));
@@ -329,7 +329,7 @@ async function refreshUnifiedPhoneView(force = false) {
     const sig = JSON.stringify([data.hierarchy_approvals?.map(c => [c.id, c.updated, c.meczup_read?.line]),
       data.team_deliveries, data.publications, data.brief?.suno, data.brief?.music, data.brief?.flow, data.brief?.finance?.id,
       data.character_posts, data.comments, data.research_pitches, data.specialist_suggestions,
-      data.skill_growth_candidates, data.trust_suggestions, data.owner_questions, data.stopped_decisions]);
+      data.skill_growth_candidates, data.owner_actions, data.owner_questions, data.stopped_decisions]);
     if (force || (sig !== phoneApprovalsSig && !host.contains(document.activeElement))) {
       phoneApprovalsSig = sig;
       // Arka plan yenilemesi açık kartı kapatmaz.

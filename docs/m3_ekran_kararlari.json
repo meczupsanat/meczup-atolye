@@ -580,6 +580,36 @@
    "dosya": "episode-studio.js",
    "etiket": "Ücretsiz %99 sınırını kaydet",
    "gerekce": "M3b-5b (kural 7): genel bir ayar her eserin bölüm ekranındaydı; Ayarlar → Kurallar ve kurulum'a taşındı (calisma.js freeLimitControls). Bölüm ekranında yalnız durum kalır."
+  },
+  {
+   "dosya": "automation-studio.js",
+   "etiket": "Yalnız … için güven",
+   "gerekce": "M4 (kural 6 + İ3): güven önerisi Bugün'de 'Kararını bekleyenler' altında tek dokunuşlu satır oldu (Güven ver / Hayır, uygulanınca özette Geri al). Açılır pencere (desk-dialog) kalktı; tüm platformlara genişletme Ayarlar → Kurallar ve kurulum'da kaldı."
+  },
+  {
+   "dosya": "automation-studio.js",
+   "etiket": "Şimdilik onay bende kalsın",
+   "gerekce": "M4 (kural 6 + İ3): güven önerisi Bugün'de 'Kararını bekleyenler' altında tek dokunuşlu satır oldu (Güven ver / Hayır, uygulanınca özette Geri al). Açılır pencere (desk-dialog) kalktı; tüm platformlara genişletme Ayarlar → Kurallar ve kurulum'da kaldı."
+  },
+  {
+   "dosya": "automation-studio.js",
+   "etiket": "Güven ver",
+   "gerekce": "M4 (kural 6): aynı güven kararı hem Bugün'de hem Ayarlar'daydı; karar Bugün'de tek dokunuş (owner_actions). Ayarlar'da durum 'kararın Bugün'de' ve tüm platformlara genişletme kaldı ('Tüm platformlar' düğmesinin adı 'Tüm platformlarda güven' oldu; pencere içindeki aynı adlı düğme kalktı)."
+  },
+  {
+   "dosya": "automation-studio.js",
+   "etiket": "Şimdilik değil",
+   "gerekce": "M4 (kural 6): Bugün'deki 'Hayır' ile aynı karar."
+  },
+  {
+   "dosya": "telefon.js",
+   "etiket": "Güven ver",
+   "gerekce": "M4: telefonda güven önerisi de otomasyon önerisi kartında (owner_actions tek kaynak; düğme adı sunucudan: 'Güven ver')."
+  },
+  {
+   "dosya": "telefon.js",
+   "etiket": "Şimdilik değil",
+   "gerekce": "M4: otomasyon önerisi kartındaki 'Hayır' ile aynı karar."
   }
  ],
  "tavan": [
@@ -602,6 +632,10 @@
   {
    "adım": "M3b-5b",
    "sayı": 717
+  },
+  {
+   "adım": "M4",
+   "sayı": 714
   }
  ]
 }

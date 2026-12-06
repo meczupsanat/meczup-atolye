@@ -637,6 +637,7 @@ function renderLivingAutomationSection(onReload, part = 'all') {
     }
     for (const p of posts.slice(0, 15)) {
       const item = element('article', '', 'studio-record');
+      if (p.state === 'pending_approval') item.dataset.card = 'paylasim-onayi';  // M4: S28 dokunuşu → güven (S1)
       const triadNote = p.used_core_triad ? ' · Çekirdek Üçlü (Gündem Editörü + Araştırmacı + Yazar)' : '';
       const sensBadge = p.sensitivity !== 'normal' ? ' · Hassas (' + p.sensitivity + ')' : '';
       const stateTr = ({pending_approval: 'Onay bekliyor', approved: 'Onaylandı', meczup_approved: 'Meczup onaylı', rejected: 'Reddedildi'})[p.state] || p.state;
@@ -696,6 +697,7 @@ function renderLivingAutomationSection(onReload, part = 'all') {
     }
     for (const c of comments.slice(0, 15)) {
       const item = element('article', '', 'studio-record');
+      if (c.state === 'pending_approval') item.dataset.card = 'yorum-onayi';  // M4: S28 dokunuşu → güven / rutin yorum
       item.append(
         element('strong', (SOCIAL_PROVIDER_LABELS[c.platform] || c.platform) + ' · ' + (c.author || 'İzleyici') + ' · ' + c.category + ' · ' + c.state),
         element('p', 'Yorum: ' + c.body),
@@ -771,6 +773,7 @@ async function openTodayCharacterPost(postId) {
   const triadNote = post.used_core_triad ? ' · Çekirdek Üçlü (Gündem Editörü + Araştırmacı + Yazar)' : '';
   const sensBadge = post.sensitivity !== 'normal' ? ' · Hassas (' + post.sensitivity + ')' : '';
   const card = element('article', '', 'studio-record');
+  card.dataset.card = 'paylasim-onayi';  // M4
   card.append(
     element('strong', post.title),
     element('p', 'Hazırlayan: ' + post.agent + triadNote + sensBadge, 'sub')
@@ -936,6 +939,7 @@ async function openTodayComment(commentId) {
   if (!c) throw new Error('Yorum kaydı bulunamadı veya zaten yanıtlandı.');
   const panel = studioSection('Yorum Yanıtı Onayı · ' + (SOCIAL_PROVIDER_LABELS[c.platform] || c.platform));
   const card = element('article', '', 'studio-record');
+  card.dataset.card = 'yorum-onayi';  // M4
   card.append(
     element('strong', (c.author || 'İzleyici') + ' · ' + c.category + (c.sensitivity !== 'normal' ? ' · ' + c.sensitivity : '')),
     element('p', 'Yorum: ' + c.body)
@@ -1149,10 +1153,10 @@ function renderTrustSection(onChange) {
       row.append(element('strong', u.label), element('span', ' · ' + TRUST_STATE_LABELS[u.state] + ' · ' + meta, 'sub'));
       const actions = element('div', '', 'studio-actions');
       if (u.state === 'suggested') {
+        // M4: "Güven ver / Hayır" Bugün'de tek dokunuş (kararını bekleyenler); burada yalnız tüm platformlara genişletme.
+        row.append(element('span', ' · kararın Bugün’de', 'sub'));
         actions.append(
-          studioButton('Güven ver', async () => { await api('/api/guven', {action: 'grant', unit: u.unit}); await load(); onChange?.(); }),
-          studioButton('Tüm platformlar', async () => { await api('/api/guven', {action: 'grant', unit: u.unit, scope: 'all'}); await load(); onChange?.(); }),
-          studioButton('Şimdilik değil', async () => { await api('/api/guven', {action: 'decline', unit: u.unit}); await load(); onChange?.(); }));
+          studioButton('Tüm platformlarda güven', async () => { await api('/api/guven', {action: 'grant', unit: u.unit, scope: 'all'}); await load(); onChange?.(); }));
       } else if (u.state === 'trusted' || u.effective) {
         actions.append(studioButton('Güveni geri çek', async () => {
           await api('/api/guven', {action: 'revoke', unit: u.unit});
@@ -1283,36 +1287,4 @@ function renderScorecardSection() {
   period.addEventListener('change', () => load().catch(err => notify(err.message, true)));
   load().catch(err => host.replaceChildren(element('p', err.message, 'studio-error')));
   return wrap;
-}
-
-async function openTodayTrustSuggestion(unit) {
-  const s = await api(queryPath('/api/guven', {unit}));
-  const panel = studioSection('Güven önerisi · ' + s.label);
-  const card = element('article', '', 'studio-record trust-suggestion');
-  card.append(
-    element('strong', s.label + ' · güvenmek ister misin?'),
-    element('p', 'Bu türde son ' + s.clean_streak + ' taslağı düzeltmeden onayladın. Güvenirsen Meczup bu türü onaylayıp ' +
-      'takvime alır; her işi tek dokunuşla geri alabilir, güveni istediğin an geri çekebilirsin. Olumsuz tepki gelirse onay sana döner.'),
-    element('p', 'Güvensen bile sana gelmeye devam edenler: ' + s.always.join(' · ') + '.', 'sub'));
-  const row = element('div', '', 'studio-actions-row');
-  const done = async message => {
-    notify(message);
-    await refreshToday(true);
-    if (deskDialog.open) deskDialog.close();
-  };
-  row.append(
-    studioButton('Yalnız ' + s.platform_label + ' için güven', async () => {
-      await api('/api/guven', {action: 'grant', unit: s.unit});
-      await done(s.label + ' artık Meczup onayıyla ilerler.');
-    }),
-    studioButton('Tüm platformlarda güven', async () => {
-      await api('/api/guven', {action: 'grant', unit: s.unit, scope: 'all'});
-      await done('Tüm platformlar · ' + s.type_label + ' artık Meczup onayıyla ilerler.');
-    }),
-    studioButton('Şimdilik onay bende kalsın', async () => {
-      await api('/api/guven', {action: 'decline', unit: s.unit});
-      await done('Onay sende kaldı; yeni bir düzeltmesiz dizi dolunca yeniden sorulur.');
-    }));
-  card.append(row);
-  panel.append(card);
 }

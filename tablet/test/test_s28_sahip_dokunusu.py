@@ -94,7 +94,9 @@ class LedgerTests(unittest.TestCase):
         self.assertEqual(owner_touch.weekly(self.database, now=MONDAY - timedelta(hours=2)), [])
         out = owner_touch.weekly(self.database, now=MONDAY, room_labels={'Müzisyen': 'Müzik Atölyesi'})
         self.assertEqual(len(out), 1)
-        self.assertIn('“suno-card” kartında 5 kez elle yapıldı', out[0]['text'])
+        # M4/M9: iç kart anahtarı ekrana çıkmaz.
+        self.assertIn('aynı ekranda 5 kez elle yapıldı', out[0]['text'])
+        self.assertNotIn('suno-card', out[0]['text'])
 
 
 class ApiTests(unittest.TestCase):
