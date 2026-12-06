@@ -103,7 +103,7 @@
     "gel025_living_automation": "docs/gelistirmeler/GEL-025-yasayan-otomasyon-085.md",
     "final_scope": "docs/SON_HAL.md"
   },
-  "next_action": "docs/SON_HAL.md 8f sadeleştirme turu: M1–M3, M15, M3-soru (1)(2)(3), M3-T, M3-T2, M3b, M3b-T, M20, M4 (S28 döngüsü, b3d39d0) M5 (model yokken çöp üretme, f38ab24) M24 (eserden bağımsız öneri onayda kendi araştırma eserini açar, a62c09a) M6 (kaynak olayları tek satır, Meczup her kaynağı bir kez okur, 25a6be1) ve M7 (kabul sihirbazı yeni sürümün açılışında kendisi başlar, deneme verisinden yargı istemez, 1d0a2d6) tamam (her biri ayrı commit). Sıradaki: M8 → M9 (+ M23) → M10 → M11 → M12 → M13 → M14 → M17 → M18 → M22 → M19 → M21 → Kapanış (sahip: öneriyle devam). Kapanışta 0.86-test.2, CI, imza + kurulum, S29, S17. Ara APK kurulmaz (K16).",
+  "next_action": "docs/SON_HAL.md 8f sadeleştirme turu: M1–M3, M15, M3-soru (1)(2)(3), M3-T, M3-T2, M3b, M3b-T, M20, M4 (S28 döngüsü, b3d39d0) M5 (model yokken çöp üretme, f38ab24) M24 (eserden bağımsız öneri onayda kendi araştırma eserini açar, a62c09a) M6 (kaynak olayları tek satır, Meczup her kaynağı bir kez okur, 25a6be1) M7 (kabul sihirbazı yeni sürümün açılışında kendisi başlar, deneme verisinden yargı istemez, 1d0a2d6), M7-a (kabul paneli alt satırın üstüne binmez, 7291d2a) ve M8 (window.confirm kalmadı: sayfa içi onay satırı + Android onJsConfirm/onJsAlert, 55dc4a7) tamam (her biri ayrı commit). Sıradaki: M9 (+ M23) → M10 → M11 → M12 → M13 → M14 → M17 → M18 → M22 → M19 → M21 → Kapanış (sahip: öneriyle devam). Kapanışta 0.86-test.2, CI, imza + kurulum, S29, S17. Ara APK kurulmaz (K16).",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,
