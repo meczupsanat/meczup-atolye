@@ -72,6 +72,7 @@ Test verisi gerçek eserle karıştırılmaz.
 ```
 
 ## Öncelikli doğrulama
+- [GEL-026 — Mimari evrim, sıfır gereksiz manuel adım, kendi kendini geliştiren hafıza ve esin planı](GEL-026-mimari-evrim-ve-esin-plani.md) — **Planlandı (6 Aralık 2026)**; SON_HAL 8f (M10–M21) bittikten hemen sonra, ara APK kurulmadan kodlanacak.
 - [GEL-019 — son üç sesli kurguya insanın uyarladığı SRT'yi gerçek WebM görüntü karelerine işle](GEL-019-kurgu07-insan-srt-gercek-webm-kare-080.md) — 0.80 ayrı kaynak adayı; otomatik konuşma tanıma ve ses/metin garantisi yok, kaynak SRT ayrı SHA ile esere bağlanır.
 - [GEL-018 — kaynak bütünlüğü doğrulanmış gerçek WebM'yi Eser Merkezi'nde izle, zaman kodlu yorumla ve açık onayla Kurgu odasına gönder](GEL-018-webm-yerel-izleme-zaman-kodlu-yorum-079.md) — 0.79 bağımsız taslak, mevcut proje yorum motorunu yeniden kullanır.
 - [GEL-017 — KURGU-04 gerçek WebM çıktısını kalıcı eser/oda taslaklarına kaynak SHA-256 iziyle kaydetme](GEL-017-webm-eser-arsivi-kaynak-izi-078.md) — 0.78 ayrı dal; WebM doğrulaması, ZIP yedeği, insan teslim/onay ayrımı ve gerçek Android kabulü açık.

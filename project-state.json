@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "project": "Meczup Atölye",
-  "updated_at": "2026-12-05",
+  "updated_at": "2026-12-06",
   "stable_branch": "main",
   "entry_point": "docs/00_BASLA.md",
   "current": {
@@ -31,7 +31,7 @@
       "full_functional_acceptance": false
     },
     "prior_draft_pr": 47,
-    "last_verified_source_commit": "4529e1c",
+    "last_verified_source_commit": "7e89aa0",
     "installed_on_device": {
       "version": "0.83 (test numarası cihazda doğrulanacak)",
       "reported_by": "kullanıcı",
@@ -101,9 +101,10 @@
     "gel023_current_checkpoint": "docs/gelistirmeler/GEL-023-DURUM.md",
     "gel024_living_atelier": "docs/gelistirmeler/GEL-024-yasayan-atolye-084.md",
     "gel025_living_automation": "docs/gelistirmeler/GEL-025-yasayan-otomasyon-085.md",
+    "gel026_architecture_evolution": "docs/gelistirmeler/GEL-026-mimari-evrim-ve-esin-plani.md",
     "final_scope": "docs/SON_HAL.md"
   },
-  "next_action": "docs/SON_HAL.md 8f sadeleştirme turu: M1–M3, M15, M3-soru (1)(2)(3), M3-T, M3-T2, M3b, M3b-T, M20, M4 (S28 döngüsü, b3d39d0) M5 (model yokken çöp üretme, f38ab24) M24 (eserden bağımsız öneri onayda kendi araştırma eserini açar, a62c09a) M6 (kaynak olayları tek satır, Meczup her kaynağı bir kez okur, 25a6be1) M7 (kabul sihirbazı yeni sürümün açılışında kendisi başlar, deneme verisinden yargı istemez, 1d0a2d6), M7-a (kabul paneli alt satırın üstüne binmez, 7291d2a), M8 (window.confirm kalmadı: sayfa içi onay satırı + Android onJsConfirm/onJsAlert, 55dc4a7) M9-a (ekran süzgeci + ekran metni tarama testi; ISO saat, model kimliği, iç anahtar, iç kod başlık, ham JSON ekrandan kalktı, 48a61cd) ve M9-b (tarama 10 zengin akışa yayıldı; ham kimlik ve SHA-256 ekrandan kalktı) tamam (her biri ayrı commit). Sıradaki: M9-c (Ayarlar'da Türkçe/English) → M9-d (gelen İngilizce içerik çevrilir) → M23 → M10 → M11 → M12 → M13 → M14 → M17 → M18 → M22 → M19 → M21 → Kapanış (sahip: öneriyle devam). Kapanışta 0.86-test.2, CI, imza + kurulum, S29, S17. Ara APK kurulmaz (K16).",
+  "next_action": "docs/SON_HAL.md 8f sadeleştirme turu: M1–M9 (M9-a..d, 7e89aa0) ve M15, M20, M23, M24 tamam. Sıradaki: önce SON_HAL 8f kalan maddeleri (M10 → M11 + M25 → M12 → M13 → M14 → M17 → M18 → M22 → M19 → M21) tamamlanacak; ara kurulum yapılmadan hemen ardından docs/gelistirmeler/GEL-026-mimari-evrim-ve-esin-plani.md (GEL-026-A..D) kodlanacak; her şey bittiğinde tek sürüm, CI, imza + kurulum, S29 kabul ve S17 Eşik Bölüm 2 gerçek iş.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,

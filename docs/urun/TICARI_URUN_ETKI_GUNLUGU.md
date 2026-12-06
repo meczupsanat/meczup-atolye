@@ -316,3 +316,10 @@ Mevcut kişisel oda/iş/teslim çalıştırıcısına kaynak ve sözlük kimlikl
 - **Ticari ürün için olası değer (hipotez):** Sürüm başına "kullanıcı kabul oturumu" ve otomatik kanıtlı hata taslağı, destek yükünü azaltan bir ürün özelliği olabilir.
 - **Başka kullanıcıya genelleştirme farkı:** Adım listesi bu kanalın eserlerine (Eşik, İz ve Gölge) ve cihaz düzenine (MatePad + telefon + istasyon) göre yazıldı; genel üründe adımlar kullanıcının kurulumundan üretilmeli.
 - **Ticari kod durumu:** YAPILMADI (`K15`, `ADR-017`).
+
+### 2026-12-06 — GEL-026 planlaması: kendi kendini geliştiren hafıza, esin mekanizmaları ve kişisel üretim hatları
+- **Kişisel Atölye'de planlanan değişiklik (henüz kodlanmadı):** `SON_HAL.md` 8f (`M10`–`M21`) kapanışından hemen sonra ara kurulum yapılmadan uygulanmak üzere `GEL-026` belgelendi: düzenleme `diff`lerinden kural + altın örnek çıkarma, 5-iş karne kapısı ve otomatik geri çekme, gece uykusu öğrenmesi (`nightly_backup`), klasör başı `DURUM.md` özeti, etiketli kütüphane ve başarısız istem kara listesi, sahne kilidi (`Keep + Split`), ön-klişe yıkma + 0-token yayın öncesi teknik denetim (`Safe-Zone`, Türkçe karakter, kontrast) ile kişisel ekonomik bağımsızlık için 4 kişisel üretim yeteneği (dijital ürün/PDF paketi, çoklu konsept/niş hesap üslubu, zamanlı Gmail bülteni ve sektör/şikayet analizi → İş Birlikleri teklif taslağı).
+- **Ticari ürün için olası değer (hipotez):** Düzenleme farklarından kendi becerisini güncelleyen hafıza mimarisi, yayın öncesi otomatik güvenli-alan denetimi ve 4 hazır üretim şablonu ileride başka yaratıcı/girişimci kullanıcılara sunulabilecek yüksek değerli şablon adaylarıdır.
+- **Başka kullanıcıya genelleştirme farkı:** Çok kiracılı kullanıcı/veri/anahtar izolasyonu, platform bazlı pazar yeri entegrasyon izinleri, abonelik/fatura ve hukuki sorumluluk sınırları ayrı analiz gerektirir.
+- **Ticari kod durumu:** YAPILMADI (`K15`, `ADR-013`, `ADR-017` uyarınca sıfır çok-kullanıcılı SaaS/abonelik kodu; planlanan 4 üretim hattı yalnız kişisel Atölye içindir).
+
