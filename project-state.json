@@ -103,7 +103,7 @@
     "gel025_living_automation": "docs/gelistirmeler/GEL-025-yasayan-otomasyon-085.md",
     "final_scope": "docs/SON_HAL.md"
   },
-  "next_action": "docs/SON_HAL.md 8f sadeleştirme turu: M1–M3, M15, M3-soru (1)(2)(3), M3-T, M3-T2, M3b, M3b-T, M20, M4 (S28 döngüsü, b3d39d0) ve M5 (model yokken çöp üretme, f38ab24) tamam (her biri ayrı commit). Sıradaki: M6 → M7 → M8 → M9 → M10 → M11 → M12 → M13 → M14 → M17 → M18 → Kapanış; M19, M21, M22, M23 sırası ve M24 (M5'te bulundu, gri: ilgili eseri olmayan bağımsız öneri) sahibe soruldu. Kapanışta 0.86-test.2, CI, imza + kurulum, S29, S17. Ara APK kurulmaz (K16).",
+  "next_action": "docs/SON_HAL.md 8f sadeleştirme turu: M1–M3, M15, M3-soru (1)(2)(3), M3-T, M3-T2, M3b, M3b-T, M20, M4 (S28 döngüsü, b3d39d0) M5 (model yokken çöp üretme, f38ab24) ve M24 (eserden bağımsız öneri onayda kendi araştırma eserini açar, a62c09a) tamam (her biri ayrı commit). Sıradaki: M6 → M7 → M8 → M9 → M10 → M11 → M12 → M13 → M14 → M17 → M18 → Kapanış; M19, M21, M22, M23 sırası sahibe soruldu. Kapanışta 0.86-test.2, CI, imza + kurulum, S29, S17. Ara APK kurulmaz (K16).",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,
