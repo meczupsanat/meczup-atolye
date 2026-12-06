@@ -56,8 +56,10 @@ finally:stop.set();thread.join(2);fx.doCleanups()
   const reviseQuote=page.waitForResponse(row=>row.url().endsWith('/api/bolum-ceviri-islem')&&row.request().postDataJSON().action==='revision_preview');
   await card.getByRole('button',{name:'Seçili düzeltmenin yeni maliyetini gör',exact:true}).click();const quoted=await reviseQuote;assert.equal(quoted.status(),200);assert.equal((await quoted.json()).operations.length,1);
   assert.equal((await stats()).calls,scope.parts);
+  const reviseStart=page.waitForResponse(row=>row.url().endsWith('/api/bolum-ceviri-islem')&&row.request().postDataJSON().action==='revise');
   await card.getByRole('button',{name:'Yalnız bu parça düzeltmelerini başlat',exact:true}).click();
-  await waitForPageState(page,async work=>{const row=(await api(queryPath('/api/bolum-ceviri',{work}))).items[0];return row?.state==='awaiting_review'&&row.parts[0].corrections===1;},info.work);
+  assert.equal((await reviseStart).status(),200);
+  await waitForPageState(page,async work=>{const row=(await api(queryPath('/api/bolum-ceviri',{work}))).items[0];return row?.state==='awaiting_review'&&row.parts[0].corrections===1&&row.parts.every(p=>p.state==='done')&&row.operations.every(o=>o.state==='done');},info.work);
   const after=(await page.evaluate(work=>api(queryPath('/api/bolum-ceviri',{work})),info.work)).items[0];assert.equal((await stats()).calls,scope.parts+1);
   for(let i=1;i<after.parts.length;i++)assert.deepEqual(after.parts[i].outputs,before.parts[i].outputs);
   await card.getByText('Parça 1 · Tamam · ek düzeltme 1/2',{exact:true}).waitFor();

@@ -118,15 +118,20 @@ def level(db, room, agent, kind):
 
 
 def stage_plan(db, stage, goal_text, agents, tier):
-    """Aşamanın öğrenme kararı (0 token): her ajan için tür/basamak, küçük modele inilecek mi; oda
-    denetimi yerel mi. ``tier``: Meczup/oda kuralının seçtiği kademe (strong/standard/cheap/…)."""
+    """Aşamanın öğrenme kararı (0 token): her ajan için tür/basamak, küçük modele/yerel şablona inilecek mi;
+    oda denetimi yerel mi. ``tier``: Meczup/oda kuralının seçtiği kademe (strong/standard/cheap/manual/…)."""
     room = stage.get('room', '')
     key, label, mechanical = kind_of(room, goal_text)
-    out = {'agents': {}, 'review_local': level(db, room, '', REVIEW) >= 2}
+    manual = tier == 'manual'
+    is_mech_agent = mechanical and key != REVIEW
+    out = {'agents': {}, 'review_local': (not manual) and level(db, room, '', REVIEW) >= 2}
     for agent in agents:
         lvl = level(db, room, agent, key)
-        out['agents'][agent] = {'kind': key, 'label': label, 'mechanical': mechanical, 'level': lvl,
-                                'smaller': lvl >= 1 and tier == 'strong'}
+        out['agents'][agent] = {
+            'kind': key, 'label': label, 'mechanical': mechanical, 'level': lvl,
+            'smaller': (not manual) and is_mech_agent and lvl == 1 and tier in ('strong', 'standard'),
+            'local_template': (not manual) and is_mech_agent and lvl >= 2,
+        }
     return out
 
 
@@ -169,6 +174,25 @@ def note_call(db, *, run, position, ordinal, args, result):
         # Oda denetimi bu aşamada modelsiz (2. basamak): kural denetimi. Sonucu sahibin kararından.
         _insert(db, run=run_id, position=position, ordinal=ordinal + 1000, work=work, room=room, agent='',
                 kind=REVIEW, step='review', model='', tier='local', lvl=2)
+
+
+def note_local_stage(db, *, run, position, ordinal, args, info):
+    """Öğrenilmiş yerel şablon / 0-token yerel araç aşamasını deftere işler (4 işte 2 düzeltmede geri çıkabilsin)."""
+    if not isinstance(info, dict) or not _has(db, 'learning_calls'):
+        return
+    meta = args.get('_stage_meta') or {}
+    room = meta.get('room') or info.get('room') or ''
+    kind = str(info.get('kind') or '')
+    if not room or not kind or not _mechanical(kind) or kind == REVIEW:
+        return
+    agents = list(info.get('agents') or []) or [meta.get('agent') or '']
+    count = len(agents)
+    for k, ag in enumerate(agents):
+        if not ag:
+            continue
+        role = 'solo' if count == 1 else ('draft' if k == 0 else 'critique')
+        _insert(db, run=run['id'], position=position, ordinal=ordinal + k, work=run['work'], room=room,
+                agent=ag, kind=kind, step=role, model='', tier='local', lvl=max(2, level(db, room, ag, kind)))
 
 
 def _keys(db, run_id, position=None):
@@ -228,11 +252,23 @@ def _save(db, s):
 
 
 def _next_level(kind, current, recent):
-    """Bir alt basamak; yoksa None. 1. basamak yalnız Pro ile yapılan işte anlamlı (ücretsiz model zaten 0 $)."""
+    """Bir alt basamak; yoksa None. Yaratıcı işler asla inmez."""
     if kind in LOCAL:
         return 2 if current < 2 else None
-    if current == 0 and recent and all(r['tier'] == 'strong' for r in recent[:DESCEND_AFTER]):
-        return 1
+    if not _mechanical(kind):
+        return None
+    if current == 0:
+        first5 = recent[:DESCEND_AFTER]
+        if len(first5) >= DESCEND_AFTER and any(r['tier'] in ('strong', 'standard') for r in first5):
+            return 1
+        if len(recent) >= CODE_AFTER and all(r['outcome'] == 'approved' for r in recent[:CODE_AFTER]) \
+                and all(r['tier'] == 'cheap' for r in first5):
+            return 2
+        return None
+    if current == 1:
+        if len(recent) >= CODE_AFTER and all(r['outcome'] == 'approved' for r in recent[:CODE_AFTER]):
+            return 2
+        return None
     return None
 
 
@@ -248,10 +284,10 @@ def _who(room, agent, kind):
 
 def _how(kind, lvl):
     if lvl == 0:
-        return 'olağan modelle (Pro izni Meczup kuralıyla)' if kind != REVIEW else 'odanın modeliyle'
+        return 'odanın modeliyle' if kind == REVIEW else 'olağan modelle'
     if lvl == 1:
-        return 'Pro yerine ücretsiz modelle'
-    return 'modelsiz, kural denetimiyle (0 token)'
+        return 'Flash-Lite ile'
+    return 'modelsiz, kural denetimiyle (0 token)' if kind == REVIEW else 'modelsiz yerel şablonla (0 token)'
 
 
 def _notice(db, s, change, from_level, to_level, text):
@@ -272,10 +308,10 @@ def evaluate(db, keys):
             window = at_level[:STEP_BACK_WINDOW]
             bad = sum(1 for r in window if r['outcome'] == 'corrected')
             if bad >= STEP_BACK_CORRECTED:
-                back = int(s['previous']) if int(s['previous']) < cur else cur - 1
+                back = 0 if kind in LOCAL else max(0, cur - 1)
                 text = (f"Geri döndüm: {who} işinde son {len(window)} teslimin {bad}'si düzeltildi; "
                         f"yeniden {_how(kind, back)} yapılıyor.")
-                s.update(level=back, previous=back,
+                s.update(level=back, previous=max(0, back - 1),
                          hold_until=sum(1 for r in _outcomes(db, room, agent, kind) if r['outcome'] == 'approved') + UNDO_HOLD)
                 _save(db, s)
                 _notice(db, s, 'up', cur, back, text)
@@ -294,6 +330,11 @@ def evaluate(db, keys):
             if kind == REVIEW:
                 text = (f"Öğrendim: {who} son {DESCEND_AFTER} işte hep \"geçti\" dedi, sen de onayladın; "
                         f"artık {_how(kind, nxt)} yapılıyor.")
+            elif nxt == 2:
+                text = (f"Öğrendim: {who} işinde son {CODE_AFTER} teslim düzeltmesiz onaylandı; "
+                        f"artık {_how(kind, nxt)} yapılıyor.")
+                if not s['code_proposed']:
+                    s['code_proposed'] = 1
             else:
                 text = (f"Öğrendim: {who} işinde son {DESCEND_AFTER} teslim düzeltmesiz onaylandı; "
                         f"artık {_how(kind, nxt)} yapılıyor.")
@@ -302,7 +343,7 @@ def evaluate(db, keys):
             _notice(db, s, 'down', cur, nxt, text)
             out.append(text)
             continue
-        if nxt is None and _mechanical(kind) and kind not in LOCAL and not s['code_proposed']:
+        if nxt is None and _mechanical(kind) and kind not in LOCAL and not s['code_proposed'] and cur == 0:
             good = sum(1 for r in at_level[:CODE_AFTER] if r['outcome'] == 'approved')
             if good >= CODE_AFTER:
                 import scope_brake
@@ -398,4 +439,69 @@ def overview(db):
                      'onay_oranı': round((r['ok'] or 0) / decided, 2) if decided else None,
                      'modelsiz': r['local'] or 0, 'nasıl': _how(r['kind'], lvl)})
     return rows
+
+
+def planner_summary(db):
+    """Meczup planlayıcısı için aktif öğrenilmiş basamaklar (0 token)."""
+    if not _has(db, 'learning_levels'):
+        return []
+    import room_files
+    rows = []
+    for r in db.execute('SELECT room,agent,kind,level FROM learning_levels WHERE level>0 ORDER BY changed DESC LIMIT 30'):
+        rows.append({
+            'oda': room_files.ROOM_NAMES.get(r['room'], r['room']),
+            'oda_anahtarı': r['room'],
+            'ajan': r['agent'] or 'oda denetimi',
+            'iş': _label(r['kind']),
+            'basamak': int(r['level']),
+            'durum': _how(r['kind'], int(r['level'])),
+        })
+    return rows
+
+
+def status_summary(db, now=None):
+    """M10 Gelişim ekranı için öğrenme özeti (insan Türkçesi; iç anahtar ve model kimliği yok)."""
+    items = []
+    seen = set()
+    if _has(db, 'learning_calls'):
+        for r in db.execute("""SELECT room,agent,kind,COUNT(*) AS n,
+                SUM(outcome='approved') AS ok, SUM(outcome='corrected') AS bad, SUM(model='') AS local
+                FROM learning_calls GROUP BY room,agent,kind ORDER BY n DESC LIMIT 40"""):
+            key = (r['room'], r['agent'], r['kind'])
+            seen.add(key)
+            decided = (r['ok'] or 0) + (r['bad'] or 0)
+            lvl = level(db, r['room'], r['agent'], r['kind'])
+            items.append({
+                'label': _who(r['room'], r['agent'], r['kind']),
+                'how': _how(r['kind'], lvl),
+                'level': lvl,
+                'calls': int(r['n'] or 0),
+                'approval_pct': round((r['ok'] or 0) * 100 / decided) if decided else None,
+                'local_calls': int(r['local'] or 0),
+            })
+    if _has(db, 'learning_levels'):
+        for r in db.execute('SELECT room,agent,kind,level FROM learning_levels WHERE level>0 ORDER BY changed DESC LIMIT 30'):
+            key = (r['room'], r['agent'], r['kind'])
+            if key in seen:
+                continue
+            lvl = int(r['level'])
+            items.append({
+                'label': _who(r['room'], r['agent'], r['kind']),
+                'how': _how(r['kind'], lvl),
+                'level': lvl,
+                'calls': 0,
+                'approval_pct': None,
+                'local_calls': 0,
+            })
+    recent_notices = []
+    if _has(db, 'learning_notices'):
+        for r in db.execute("SELECT text,change,state FROM learning_notices WHERE state IN ('open','seen') ORDER BY created DESC LIMIT 10"):
+            kind_label = {'down': 'İndi', 'up': 'Geri çıktı', 'code': 'Kod önerisi'}.get(r['change'], 'Bilgi')
+            recent_notices.append({'label': kind_label, 'text': r['text']})
+    return {
+        'weekly_line': weekly_line(db, now) or 'Bu hafta henüz kayıtlı model çağrısı yok.',
+        'items': items,
+        'notices': recent_notices,
+    }
+
 

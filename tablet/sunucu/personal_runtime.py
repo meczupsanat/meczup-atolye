@@ -739,6 +739,9 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
                 )
                 saved=project_center.save_file(db,root,run['work'],f"oda-uzman-teslimi-{position+1}.md",synth_md.encode('utf-8'),room,agent)
                 result={'outputs':[saved],'summary':synth_md[:400]}
+                if args.get('_learning_local'):
+                    import model_learning
+                    model_learning.note_local_stage(db,run=run,position=position,ordinal=operation['ordinal'],args=args,info=args['_learning_local'])
             else:result=tools.execute(db,root,run['work'],operation['tool'],args,room=room,agent=agent)
             result['creative_preferences']=args.get('_creative_preferences')
             tools.check_control()

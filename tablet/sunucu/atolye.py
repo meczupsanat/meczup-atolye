@@ -1001,6 +1001,10 @@ def choose_zero_token_stage_model(room='', agent='', text='', *, explicit_model=
         if low_c in ('lite', 'cheap', 'flash-lite'):
             m = resolve_live_gemini_tier('cheap')
             return {'provider': 'gemini', 'model': m, 'tier': 'cheap', 'reason': 'Kullanıcı seçimi (Gemini Flash-Lite)', 'tokens_for_routing': 0}
+        if low_c == 'learned_lite':
+            m = resolve_live_gemini_tier('cheap')
+            return {'provider': 'gemini', 'model': m, 'tier': 'cheap',
+                    'reason': 'Öğrenilmiş basamak (Gemini Flash-Lite).', 'tokens_for_routing': 0}
         if low_c == 'room_default':
             # Oda denetimi (ajanı Pro izinli olsa da): ücretsiz katmanda Hydrogen, yoksa Flash.
             hyd = free_agent_model()

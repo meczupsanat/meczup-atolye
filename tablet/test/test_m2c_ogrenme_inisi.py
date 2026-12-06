@@ -108,7 +108,7 @@ class LearningDescends(unittest.TestCase):
         review = next(n for n in notices if n['kind'] == model_learning.REVIEW)
         self.assertIn('artık modelsiz, kural denetimiyle (0 token) yapılıyor', review['text'])
         agent = next(n for n in notices if n['kind'] == 'baslik')
-        self.assertIn('Pro yerine ücretsiz modelle', agent['text'])
+        self.assertIn('Flash-Lite ile', agent['text'])
         # Ekranda model kimliği ve iç tür anahtarı yok.
         for n in notices:
             self.assertNotIn('gemini-', n['text'])
@@ -167,19 +167,26 @@ class LearningDescends(unittest.TestCase):
         self.assertTrue(out and out[0].startswith('Geri döndüm: Yazı Atölyesi denetimi'))
         self.assertIn('yeniden odanın modeliyle yapılıyor', out[0])
 
-    def test_mechanical_without_local_step_proposes_code_tool_once(self):
+    def test_mechanical_descends_to_flash_lite_then_zero_token_local_template(self):
         with atolye.database() as db:
-            for i in range(model_learning.CODE_AFTER):
+            for i in range(model_learning.DESCEND_AFTER):
                 db.execute("INSERT INTO learning_calls VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                            (f'c{i}', '2026-12-05T10:00:00+00:00', f'r{i}', 0, 0, self.work, 'Kurgu', 'Altyazıcı',
                             'altyazi', 'solo', FREE, 'standard', 0, 'approved', f'2026-12-05T10:{i:02d}:00+00:00'))
             first = model_learning.evaluate(db, [('Kurgu', 'Altyazıcı', 'altyazi')])
+            self.assertEqual(model_learning.level(db, 'Kurgu', 'Altyazıcı', 'altyazi'), 1)
+            for i in range(model_learning.CODE_AFTER):
+                db.execute("INSERT INTO learning_calls VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                           (f'd{i}', '2026-12-05T11:00:00+00:00', f'r2_{i}', 0, 0, self.work, 'Kurgu', 'Altyazıcı',
+                            'altyazi', 'solo', 'gemini-3.5-flash-lite', 'cheap', 1, 'approved', f'2026-12-05T11:{i:02d}:00+00:00'))
             second = model_learning.evaluate(db, [('Kurgu', 'Altyazıcı', 'altyazi')])
-            ideas = db.execute('SELECT * FROM next_round_ideas').fetchall()
+            third = model_learning.evaluate(db, [('Kurgu', 'Altyazıcı', 'altyazi')])
+            self.assertEqual(model_learning.level(db, 'Kurgu', 'Altyazıcı', 'altyazi'), 2)
         self.assertEqual(len(first), 1)
-        self.assertIn('kod aracı önerisi Sonraki tur kutusuna yazıldı', first[0])
-        self.assertEqual(second, [])
-        self.assertEqual(len(ideas), 1)
+        self.assertIn('Flash-Lite ile', first[0])
+        self.assertEqual(len(second), 1)
+        self.assertIn('modelsiz yerel şablonla (0 token)', second[0])
+        self.assertEqual(third, [])
 
     def test_weekly_count_uses_turkey_week(self):
         now = datetime(2026, 12, 7, 6, 0, tzinfo=timezone.utc)  # Pazartesi 09:00 TR

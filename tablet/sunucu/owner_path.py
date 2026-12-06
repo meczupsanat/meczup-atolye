@@ -275,6 +275,7 @@ def enforce(result, path):
     reasons = {r: model_reasons.get(r) or 'senin yolun' for r in rooms}
     agents = {r: (result.get('agents') or {}).get(r, '') for r in rooms}
     notes = {r: v for r, v in (result.get('notes') or {}).items() if r in rooms}
+    tiers = {r: v for r, v in (result.get('tiers') or {}).items() if r in rooms}
     skipped = [(r, EXCLUDED_WHY) for r in path['excluded']]
     skipped += [(k, why) for k, why in result.get('skipped') or [] if k not in excluded and k not in rooms]
     suggestion = result.get('suggestion') or ''
@@ -286,7 +287,7 @@ def enforce(result, path):
     else:
         suggestion = ''
     return {**result, 'rooms': rooms, 'waits': waits, 'reasons': reasons, 'agents': agents, 'notes': notes,
-            'skipped': skipped[:4], 'suggestion': suggestion[:160], 'owner_path': True,
+            'tiers': tiers, 'skipped': skipped[:4], 'suggestion': suggestion[:160], 'owner_path': True,
             'owner_rooms': bool(path['rooms'])}
 
 

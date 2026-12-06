@@ -561,6 +561,9 @@ def plan_rooms(db, work_row, goal_text, route='meczup', target_room='', target_a
         for r_key in order:
             st = _room_stage(r_key, goal_text, [o for o in order if o != r_key], model_plan['agents'].get(r_key, ''))
             st['why'] = model_plan['reasons'].get(r_key, '')
+            planned_tier = (model_plan.get('tiers') or {}).get(r_key, '')
+            if planned_tier:
+                st['planned_tier'] = planned_tier
             note = model_plan['notes'].get(r_key)
             if note:
                 st['focus'] = (st['focus'] + " Meczup'un notu: " + note)[:1000]
@@ -1245,9 +1248,15 @@ def stage_operations(db, root, work_id, st, goal_text, idx, total, ctx, *, revis
     stage_signal = st.get('focus') or goal_text
     if ctx.get('global_sensitive') and stage_signal is not goal_text:
         stage_signal = stage_signal + ' [hassas-telif]'
+    manual = str(ctx.get('explicit_model') or '').strip().lower() not in ('', 'auto', 'otomatik')
+    stage_kind, _, stage_mech = model_learning.kind_of(st['room'], goal_text)
+    planned_tier = '' if manual else str(st.get('planned_tier') or '')
+    if planned_tier == 'local' and (not stage_mech or stage_kind == model_learning.REVIEW):
+        planned_tier = 'standard'
+    stage_explicit = 'lite' if planned_tier == 'cheap' else ctx.get('explicit_model', '')
     picked = _resolve_stage_model(
         ctx.get('model_resolver'), st['room'], st['agent'], stage_signal + ('\n' + revision_note if revision_note else ''),
-        explicit_model=ctx.get('explicit_model', ''), default_gemini_model=ctx.get('default_gemini_model', ''),
+        explicit_model=stage_explicit, default_gemini_model=ctx.get('default_gemini_model', ''),
         route=ctx.get('route', 'meczup'),
     )
     st['model'] = picked['model']
@@ -1279,19 +1288,26 @@ def stage_operations(db, root, work_id, st, goal_text, idx, total, ctx, *, revis
 
     agents = list(st.get('agents') or [st['agent']])
     ops = []
-    # M2c: öğrenme basamağı (0 token) — onaylı tekrar biriktiyse Pro işi ücretsiz modele, oda denetimi
-    # kural denetimine iner; basamak yoksa olağan seçim aynen kalır.
+    # M2c / GEL-026-A4: öğrenme basamağı (0 token) — onaylı tekrar biriktiyse mekanik işler Flash-Lite'a,
+    # sonra 0-token yerel şablona, oda denetimi kural denetimine iner; yaratıcı işler asla inmez.
     # Sahibin elle seçtiği model öğrenmeyle değişmez (ne iner ne iniş sayılır).
-    manual = str(ctx.get('explicit_model') or '').strip().lower() not in ('', 'auto', 'otomatik')
     learned = model_learning.stage_plan(db, st, goal_text, agents, 'manual' if manual else picked['tier'])
-    if provider_cfg is not None:
+    use_local_learning = (not manual) and (
+        planned_tier == 'local'
+        or (bool(agents) and all(i['local_template'] for i in learned['agents'].values()))
+    )
+    if provider_cfg is not None and not use_local_learning:
         if provider_cfg['kind'] == 'gateway':
             st['model'] = provider_cfg['gateway']['model']
             st['model_provider'] = provider_cfg['gateway']['provider']
         smaller = None
         if provider_cfg['kind'] == 'gemini' and any(i['smaller'] for i in learned['agents'].values()):
             low = _resolve_stage_model(ctx.get('model_resolver'), st['room'], '', 'öğrenilmiş iniş',
-                                       explicit_model='room_default', default_gemini_model=stage_gemini_model)
+                                       explicit_model='learned_lite', default_gemini_model=stage_gemini_model)
+            if not (low.get('provider') == 'gemini' and model_usage.is_priced(low.get('model') or '')
+                    and low['model'] != provider_cfg['model']):
+                low = _resolve_stage_model(ctx.get('model_resolver'), st['room'], '', 'öğrenilmiş iniş',
+                                           explicit_model='room_default', default_gemini_model=stage_gemini_model)
             if low.get('provider') == 'gemini' and model_usage.is_priced(low.get('model') or '') \
                     and low['model'] != provider_cfg['model']:
                 smaller = low['model']
@@ -1302,7 +1318,8 @@ def stage_operations(db, root, work_id, st, goal_text, idx, total, ctx, *, revis
             prompt = _specialist_prompt(db, work_id, st, goal_text, idx, total, revision_note=revision_note,
                                         root=root, agent_step=step)
             info = learned['agents'][ag]
-            agent_cfg = dict(provider_cfg, model=smaller) if (smaller and info['smaller']) else provider_cfg
+            stepped = bool(smaller and info['smaller'])
+            agent_cfg = dict(provider_cfg, model=smaller) if stepped else provider_cfg
             args = _model_op_args(db, work_id, st, prompt, provider_cfg=agent_cfg, inherits=inherits,
                                   extra_input=32768 if k else 0)
             if args is None:
@@ -1311,8 +1328,7 @@ def stage_operations(db, root, work_id, st, goal_text, idx, total, ctx, *, revis
             args.update({'_creative_preferences': pref, '_stage_meta': st, '_agent_step': step,
                          'chain_previous': k > 0,
                          '_learning': {'kind': info['kind'], 'level': info['level'], 'room': st['room'],
-                                       'tier': 'standard' if agent_cfg is not provider_cfg
-                                       else ('manual' if manual else picked['tier'])}})
+                                       'tier': 'cheap' if stepped else ('manual' if manual else picked['tier'])}})
             ops.append({'tool': 'model_draft', 'args': args})
         if ops and learned['review_local']:
             # Oda denetimi öğrenilmiş: bu aşamada modelsiz, kural denetimiyle (Bugün'de tek satır, Geri al).
@@ -1339,6 +1355,13 @@ def stage_operations(db, root, work_id, st, goal_text, idx, total, ctx, *, revis
         args = {'_creative_preferences': pref, '_stage_meta': st, 'goal_text': goal_text, 'inherit_previous': inherits}
         if revision_note:
             args['revision_note'] = revision_note
+        if use_local_learning and stage_mech and stage_kind != model_learning.REVIEW:
+            args['_learning_local'] = {'room': st['room'], 'agents': agents, 'kind': stage_kind}
+            st['model'] = ''
+            st['model_tier'] = 'local'
+            st['model_reason'] = ('Öğrenilmiş yerel şablon (0 token).'
+                                  if any(i['local_template'] for i in learned['agents'].values())
+                                  else 'Meczup yerel araç seçimi (0 token).')
         ops = [{'tool': 'specialist_synthesis', 'args': args}]
         st['agent_mode'] = 'local'
     else:
