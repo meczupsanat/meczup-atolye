@@ -141,7 +141,9 @@ function episodeStudio(work, hub, state, refresh, episodeStatus) {
         if(!body.isConnected||editor.value!==kind)return;
         body.replaceChildren(element('p',report.application.version+' · '+report.application.id),element('p',report.notice));
         for(const tool of report.tools)body.append(element('p',tool.tool+' · '+(tool.present?(tool.version||'kurulu'):'bu cihazda yok')));
-        body.append(studioButton('Tanı dosyasını indir',async()=>{const saved=await api('/api/tani-islem',{work:work.id,action:'export',request_id:newRequestId()});await downloadWorkAsset(saved.asset,saved.name);}));
+        const dev=companyDetails('Diğer · tanı dosyası');
+        dev.append(studioButton('Tanı dosyasını indir',async()=>{const saved=await api('/api/tani-islem',{work:work.id,action:'export',request_id:newRequestId()});await downloadWorkAsset(saved.asset,saved.name);}));
+        body.append(dev);
         const choices=[];
         for(const file of report.temporary_files){const box=studioControl('input',{type:'checkbox',disabled:!file.eligible});
           body.append(studioField(file.id.slice(0,8)+' · '+file.bytes+' bayt · '+file.reason,box));choices.push({box,file});}
@@ -1068,21 +1070,18 @@ function growthPane(work,localFiles,container){
      }),rpHost);
     ytBox.append(rpBox);
    }
-   // 5d. Measurement resume after cancel / restore
-   if(resumePubs.length){
-    const rsBox=companyDetails('Durmuş/iptal edilmiş ölçümü sürdür');
-    const rsPub=studioSelect(resumePubs.map(p=>[p.id,p.video+' · kalan dönemler: '+p.resumable_periods.join(', ')+' gün']));
-    const rsHost=element('div');
-    rsBox.append(studioField('Ölçümü sürdürülecek yayın',rsPub),
-     studioButton('Kalan ölçüm dönemlerini önizle',async()=>{
-      const prev=await api('/api/youtube-ek-islem',{action:'preview_feedback_resume',request_id:newRequestId(),work:work.id,publication:rsPub.value});
-      rsHost.replaceChildren(element('p',prev.notice),studioButton('Kalan ölçüm dönemlerini sürdür',async()=>{
+    // 5d. Measurement resume after cancel / restore (M11/M3b-4: maliyetsiz, dış yayın yok → tek dokunuş)
+    if(resumePubs.length){
+     const rsBox=companyDetails('Durmuş/iptal edilmiş ölçümü sürdür');
+     const rsPub=studioSelect(resumePubs.map(p=>[p.id,p.video+' · kalan dönemler: '+p.resumable_periods.join(', ')+' gün']));
+     rsBox.append(studioField('Ölçümü sürdürülecek yayın',rsPub),
+      studioButton('Kalan ölçüm dönemlerini sürdür',async()=>{
+       const prev=await api('/api/youtube-ek-islem',{action:'preview_feedback_resume',request_id:newRequestId(),work:work.id,publication:rsPub.value});
        await api('/api/youtube-ek-islem',{action:'approve_feedback_resume',work:work.id,preview:prev.id,approval:prev.approval,confirmed:true});
        notify('Kalan YouTube ölçüm dönemleri yeniden başlatıldı.');await load('yt');
       }));
-     }),rsHost);
-    ytBox.append(rsBox);
-   }
+     ytBox.append(rsBox);
+    }
   }
   for(const s of yt.schedules||[])ytBox.append(element('p','Zamanlı yayın · '+s.video+' → '+s.publish_at+' ('+s.state+')'));
   for(const x of yt.extras||[])ytBox.append(element('p','Kapak/seri · '+x.video+' · kapak='+(x.thumbnail_asset?'evet':'hayır')+' · liste='+(x.playlist_id||'-')+' ('+x.state+')'));

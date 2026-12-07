@@ -1,7 +1,7 @@
 # GEL-026 — Mimari Evrim, Sıfır Gereksiz Manuel Adım, Kendi Kendini Geliştiren Hafıza ve Esin Planı
 
 **Tarih:** 6 Aralık 2026  
-**Durum:** **Planlandı — `GEL-026-A4` (`66d087e`) ve `M10` kodlanıp doğrulandı; kalan `docs/SON_HAL.md` 8f (`M11`–`M21`) tamamlandıktan hemen sonra `GEL-026-A1..A3` ve `GEL-026-B..D` APK imzalama/kurulumdan önce kodlanacak**  
+**Durum:** **Planlandı — `GEL-026-A4` (`66d087e`), `M10` (`6aad311`) ve `M11 + M25` kodlanıp doğrulandı; kalan `docs/SON_HAL.md` 8f (`M12`–`M21`) tamamlandıktan hemen sonra `GEL-026-A1..A3` ve `GEL-026-B..D` APK imzalama/kurulumdan önce kodlanacak**  
 **Dal / PR:** `docs/son-hal-plani-20261203` (PR #49)  
 **Hedef:** Yalnız kişisel Meczup Atölye (`ADR-013`, `K15` uyarınca çok-kullanıcılı ticari SaaS/abonelik kodu yok; kişisel ekonomik özgürlük ve üretim hatları kişisel Atölye yeteneği olarak kodlanır).
 
@@ -108,7 +108,7 @@ Bu plan, mevcut Atölye kaynak kodunun doğrudan satır satır incelenmesi ile a
 ## 5. Uygulama Sırası (Yeni Sohbette İzlenecek Kesin Sıra)
 
 1. **1. Aşama — `docs/SON_HAL.md` 8f Kapanışı:**
-   `GEL-026-A4` (`66d087e`) ve `M10` tamamlandı; kalan maddeler `M11 + M25` → `M12` → `M13` → `M14` → `M17` (`GEL-026-A1..A3` güvenceleriyle) → `M18` → `M22` → `M19` → `M21` (+ `Açık` listesindeki küçük temizlikler) sırayla, ayrı commit'ler ve yeşil testlerle tamamlanır.
+   `GEL-026-A4` (`66d087e`), `M10` (`6aad311`) ve `M11 + M25` tamamlandı; kalan maddeler `M12` → `M13` → `M14` → `M17` (`GEL-026-A1..A3` güvenceleriyle) → `M18` → `M22` → `M19` → `M21` (+ `Açık` listesindeki küçük temizlikler) sırayla, ayrı commit'ler ve yeşil testlerle tamamlanır.
 2. **2. Aşama — `GEL-026` Kodlaması (Ara APK Kurulmadan):**
    `SON_HAL.md` 8f tamamlandığında araya kurulum sokmadan doğrudan `GEL-026-A` (kalan parça varsa) → `GEL-026-B` → `GEL-026-C` → `GEL-026-D` her biri atomik commit'ler, Python birim/entegrasyon testleri ve gerçek Chrome Playwright senaryolarıyla uygulanır.
 3. **3. Aşama — Tek Kurulum ve Gerçek Kabul (`Kapanış`):**

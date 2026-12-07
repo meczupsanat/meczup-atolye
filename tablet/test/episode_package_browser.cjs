@@ -27,6 +27,7 @@ finally:fx.doCleanups()
   await page.addInitScript(token=>sessionStorage.setItem('meczup-code',token),info.token);
   await page.goto(info.url);await page.waitForFunction(()=>document.getElementById('connection').textContent==='Bağlı');
   await page.locator('#open-works').click();await page.getByRole('button',{name:'Eşik',exact:true}).click();
+  await page.locator('details[data-work-other] > summary').click();
   const section=page.locator('[data-episode]');
   async function openEditor(kind){
    if(!(await section.evaluate(node=>node.open)))await section.locator(':scope > summary').click();
@@ -73,6 +74,7 @@ finally:fx.doCleanups()
   await section.getByText('Eser model bütçesi belirlenmedi.',{exact:true}).waitFor();
   await openEditor('diagnostics');
   const diagnosisEvent=page.waitForEvent('download');
+  await section.getByText('Diğer · tanı dosyası',{exact:true}).click();
   await section.getByRole('button',{name:'Tanı dosyasını indir',exact:true}).click();
   const diagnosisDownload=await diagnosisEvent;const diagnosisText=fs.readFileSync(await diagnosisDownload.path(),'utf8');
   const expectedVersion=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../../project-state.json'),'utf8')).current.version;

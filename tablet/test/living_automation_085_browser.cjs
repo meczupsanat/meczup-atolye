@@ -269,15 +269,12 @@ finally:
       await route.fulfill({response: resp, json: body});
     });
     await pad.evaluate(w => showProjectCenter(w), info.work);
-    await pad.locator('#desk-content button[data-tab="studio"]').click();
+    await pad.locator('details[data-work-other] > summary').click();
     await pad.getByText('Kitap metni · Yapay zekâ erişimi ve yayın koruması', {exact: true}).waitFor();
     await pad.getByText('Kitap metni · Yapay zekâ erişimi ve yayın koruması', {exact: true}).click();
     const allowFullBox = pad.getByLabel('Tam metin yapay zekâya gönderilebilir');
     await allowFullBox.check();
     await pad.getByRole('button', {name: 'Eser ayarını elle kaydet', exact: true}).click();
-
-    await pad.getByText('Global Dil Stratejisi ve Sesli Dublaj Stüdyosu', {exact: true}).click();
-    // S11: proje başına dublaj ayarı. Eser ayarı kaydı kartları yeniden çizebilir (kapalı gelir): açık tut ve içeriği bekle.
     await pad.waitForFunction(() => {
       const card = [...document.querySelectorAll('details')].find(d => d.querySelector('summary')?.textContent === 'Global Dil Stratejisi ve Sesli Dublaj Stüdyosu');
       if (card && !card.open) card.open = true;

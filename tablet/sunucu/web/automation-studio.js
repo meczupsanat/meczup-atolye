@@ -1034,7 +1034,7 @@ function renderWorkAutomationCards(work, refresh) {
         max_public_excerpt_lines: Number(maxLines.value) || 8
       });
       notify('Eser ayarı elle kaydedildi; otomatik kural bu eserde artık uygulanmaz.');
-      if (refresh) refresh();
+      if (refresh) await refresh();
     });
     const status = element('p', '', 'sub');
     const source = wp.source === 'manual' ? 'Elle ayarlandı' : 'Otomatik';
@@ -1054,14 +1054,14 @@ function renderWorkAutomationCards(work, refresh) {
       undo.append(studioButton('Eski kalkana dön (tam metin kapalı)', async () => {
         await api('/api/otonomi-kurallari', {action: 'text_policy_revert', work: work.id});
         notify('Bu eserde tam metin yeniden kapalı; elle ayar olarak saklandı.');
-        if (refresh) refresh();
+        if (refresh) await refresh();
       }));
     }
     if (wp.source === 'manual') {
       undo.append(studioButton('Otomatik kurala dön', async () => {
         await api('/api/otonomi-kurallari', {action: 'text_policy_auto', work: work.id});
         notify('Eser otomatik kitap kuralına döndü.');
-        if (refresh) refresh();
+        if (refresh) await refresh();
       }));
     }
     permBody.replaceChildren(permForm.form, undo);

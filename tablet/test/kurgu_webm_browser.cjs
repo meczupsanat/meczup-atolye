@@ -61,6 +61,7 @@ finally:fx.doCleanups()
     return result;
   };
   await page.evaluate(work=>showWork(work),info.work);
+  await page.locator('details[data-work-other] > summary').click();
   await page.getByRole('button',{name:'Ekip akışı',exact:true}).click();
   await page.getByText('Ajan değerlendirmeleri',{exact:true}).click();
   await page.getByText('KURGU-03 · İz ve Gölge · üç konuşmacı · Video Kurgucusu',{exact:true}).click();
@@ -111,6 +112,7 @@ finally:fx.doCleanups()
     {codec_type:'audio',codec_name:'Opus'}],decoded_duration_s:duration,
     decoded_pcm_samples:samples,decoded_audio_rms:rms,
     decoded_png_bytes:frameDecode.stdout.length};
+  await frame.locator('summary',{hasText:'Diğer · teknik kanıt'}).last().click();
   const manifestDownload=page.waitForEvent('download');
   await frame.getByRole('button',{name:'Kaynak ve kodlama manifestini JSON indir'}).click();
   const provenance=await manifestDownload;
@@ -251,6 +253,7 @@ finally:fx.doCleanups()
   const subtitleSha=require('node:crypto').createHash('sha256')
     .update(Buffer.from(srtText,'utf8')).digest('hex');
   await page.evaluate(work=>showWork(work),info.work);
+  await page.locator('details[data-work-other] > summary').click();
   await page.getByRole('button',{name:'Ekip akışı',exact:true}).click();
   await page.getByText('Ajan değerlendirmeleri',{exact:true}).click();
   await page.getByText('KURGU-03 · İz ve Gölge · üç konuşmacı · Video Kurgucusu',{exact:true}).click();
@@ -303,6 +306,7 @@ finally:fx.doCleanups()
   for(let k=0;k<captionAudio.stdout.length;k+=2)
     captionEnergy+=Math.abs(captionAudio.stdout.readInt16LE(k));
   assert.ok(captionEnergy>40000,'SRT burned WebM must retain audible source PCM');
+  await captionFrame.locator('summary',{hasText:'Diğer · teknik kanıt'}).last().click();
   const subManifestDownload=page.waitForEvent('download');
   await captionFrame.getByRole('button',{name:'Kaynak ve kodlama manifestini JSON indir'}).click();
   const captionManifest=JSON.parse(fs.readFileSync(

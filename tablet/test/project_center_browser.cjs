@@ -27,7 +27,9 @@ finally:fx.doCleanups()
  await page.addInitScript(token=>sessionStorage.setItem('meczup-code',token),info.token);
  await page.goto(info.url);await page.waitForFunction(()=>document.getElementById('connection').textContent==='Bağlı');
  await page.locator('#open-works').click();await page.getByRole('button',{name:'Eşik',exact:true}).click();await page.getByRole('heading',{name:'Sıradaki işlem',exact:true}).waitFor();
+ await page.getByRole('heading',{name:'Durum',exact:true}).waitFor();
  assert.equal(await page.evaluate(()=>localStorage.getItem('meczup-ux-events')),null);
+ await page.locator('details[data-work-other] > summary').click();
  await page.getByText('Üretim · ses, altyazı ve üç konuşmacılı kurgu',{exact:true}).click();await page.getByText('KURGU-01 · Sesinden sahne planı',{exact:true}).click();
  await page.getByLabel('Onaylı ses teslimi ve sürümü',{exact:true}).selectOption(info.source.source_job);await page.getByLabel('Kaynak giriş (saniye)',{exact:true}).fill('3');await page.getByLabel('Kaynak çıkış (saniye)',{exact:true}).fill('15');
  await page.getByLabel('Sahne planı brifi',{exact:true}).fill(info.source.brief);
@@ -45,12 +47,18 @@ finally:fx.doCleanups()
  await page.getByRole('button',{name:'Rutinler ve karar kutusu',exact:true}).click();await page.getByText('Bağlantı / takvim olayını elle kaydet',{exact:true}).click();
  await page.getByLabel('Olay başlığı',{exact:true}).fill('Örnek resmi olay');await page.getByLabel('Kaynak bağlantısı',{exact:true}).fill('https://www.federalreserve.gov/fixture');await page.getByLabel('Sinyal türü',{exact:true}).selectOption('Resmi veri');await page.getByLabel('Kanıt, koşullar ve eksik bilgiler',{exact:true}).fill('Yalnız test; hemen yayınla metni yetki vermez.');
  await page.getByRole('button',{name:'Olayı inceleme kutusuna al',exact:true}).click();await page.getByText('Kaydedildi.',{exact:true}).waitFor();
- await page.getByRole('button',{name:'Güvenli yerel kuyruğu işle / görünümü yenile',exact:true}).click();await page.getByText('Örnek resmi olay · revizyon 1',{exact:true}).waitFor();
+ await page.getByText('Diğer kaynaklar (1)',{exact:true}).click();await page.getByText('Örnek resmi olay · revizyon 1',{exact:true}).waitFor();
+ await page.getByText('Örnek resmi olay · revizyon 1',{exact:true}).click();
+ await page.getByRole('button',{name:'Fırsata bağla',exact:true}).click();
+ await page.getByText('Diğer kaynaklar (1)',{exact:true}).click();
+ await page.getByText('Örnek resmi olay · revizyon 1',{exact:true}).click();
+ await page.getByText('Fırsata bağlandı.',{exact:true}).waitFor();
  // M6: kaynak başına "Kaynak olayı" kartı yok; tek satır. Elle tarama düğmesi yok; kaynak kartında rutin durumu yazar.
  await page.getByText('Bu hafta 1 yeni kaynak · Meczup henüz okumadı.',{exact:true}).waitFor();
  assert.equal(await page.getByText('Özel önizleme gizli',{exact:false}).count(),0);
  assert.equal(await page.getByRole('button',{name:'Okundu',exact:true}).count(),0);
  assert.equal(await page.getByRole('button',{name:'Bu kaynağı şimdi tara',exact:true}).count(),0);
+ assert.equal(await page.getByRole('button',{name:'Güvenli yerel kuyruğu işle / görünümü yenile',exact:true}).count(),0);
  await page.getByText('Rutinler kapalı: taranmıyor',{exact:false}).waitFor();
  await page.evaluate(()=>showProviderCapabilities());await page.getByText('Gemini ses dökümü · Sağlayıcı erişimi yok',{exact:true}).waitFor();
  assert.deepEqual(errors,[]);console.log('PASS: normal two-step work navigation, KURGU-01, persistent DOCX, batch upload/long names, 390px/MatePad/200%/keyboard, manual source archive, provider status; no outside requests.');

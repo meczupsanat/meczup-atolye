@@ -185,6 +185,15 @@ async function showWorks(edit = null) {
   fieldset.append(element('legend', 'Erişecek odalar (türe göre otomatik seçilir)'), checks);
   form.append(studioField('Eser adı', title), studioField('Tür', kind), fieldset, action);
   create.append(form);
+  if (edit) {
+    const delBtn = studioButton('Eseri sil', async () => {
+      if (!await askInline('“' + edit.title + '” eserini silmek istiyor musun? (Tek dokunuşla Bugün’den geri alınabilir)', delBtn, 'Sil', 'Vazgeç')) return;
+      await api('/api/eser', {id: edit.id, action: 'delete'});
+      notify('“' + edit.title + '” eseri kaldırıldı; Bugün’den geri alabilirsin.');
+      await showWorks();
+    });
+    create.append(delBtn);
+  }
   panel.append(create);
   const search = studioControl('input', {type:'search', placeholder:'Eser ara'});
   search.setAttribute('aria-label','Eser ara');
@@ -3296,9 +3305,10 @@ function evaluationControls(work, cases, models, refresh, jobs = [], includeCont
         raw.style.overflowWrap = 'anywhere';
         const measurements = companyDetails('Ölçüm günlüğü ve kullanılan iş tanımı');
         measurements.append(raw);
-        proof.append(measurements);
-        proof.append(studioButton('Kanıtı JSON olarak indir', () =>
+        const devProof = companyDetails('Diğer · geliştirici kanıtı');
+        devProof.append(measurements, studioButton('Kanıtı JSON olarak indir', () =>
           downloadBlob(new Blob([JSON.stringify(report, null, 2)], {type:'application/json'}), 'KURGU-01-' + run.id + '.json')));
+        proof.append(devProof);
         result.append(proof);
       }
       if (run.verdict === 'Değerlendirme bekliyor') {

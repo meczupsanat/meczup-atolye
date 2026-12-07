@@ -41,7 +41,7 @@ def summary(db, work, root=None):
     record=studio.work_row(db,work)
     contract=episodes.plan(db,work)
     state=episodes.listing(db,work,root) if root is not None else None
-    jobs=[dict(row) for row in db.execute('SELECT id,room,agent,state FROM company_jobs WHERE work=? ORDER BY created DESC,id DESC LIMIT 100', (work,))]
+    jobs=[dict(row) for row in db.execute('SELECT id,title,room,agent,state FROM company_jobs WHERE work=? ORDER BY created DESC,id DESC LIMIT 100', (work,))]
     publications=[dict(row) for row in db.execute('SELECT id,platform,status,result FROM publication WHERE work=? ORDER BY created DESC LIMIT 100', (work,))]
     analysis=[dict(row) for row in db.execute('SELECT publication,state,job,report FROM episode_feedback WHERE work=? ORDER BY rowid DESC LIMIT 100',(work,))]
     # Preserve literal platform states; upload/private/inbox is never public.
@@ -55,7 +55,7 @@ def summary(db, work, root=None):
         JOIN personal_tool_operations o ON o.run=r.id JOIN autonomous_goal_steps s ON s.goal=r.goal AND s.position=o.position
         JOIN company_jobs j ON j.id=s.job WHERE r.work=? AND r.owner!='' AND r.lease_until>? AND o.state='running' ''',(work,studio.stamp()))]
     if blockers:next_step=blockers[0]
-    elif pending:next_step='Güncel teslimi incele: '+pending[0]['id']
+    elif pending:next_step='Güncel teslimi incele · '+(pending[0]['title'] or 'ekip teslimi')
     elif ready:next_step='Dil paketini önizle veya mevcut yayın kaydını kontrol et.'
     else:next_step='Bölüm kaynak ve dil planını belirle.'
     language_counts={tag:{'approved':0,'stale':0,'review_required':0} for tag in (contract or {}).get('languages',[])}
@@ -64,7 +64,7 @@ def summary(db, work, root=None):
     message=record['title']+' · '+(', '.join((contract or {}).get('languages',[])) or 'dil planı yok')+'. '
     if state:message+=str(sum(row['state']=='approved' for row in state['artifacts']))+' güncel incelenmiş çıktı; '+str(sum(row['stale'] for row in state['artifacts']))+' güncelliğini kaybetmiş çıktı. '
     message+=str(len(open_jobs))+' açık ekip işi, '+str(len(pending))+' teslim inceleme bekliyor. '
-    if executing:message+='Araç yürütücüsü: '+', '.join(row['agent']+' · '+row['tool'] for row in executing)+'. '
+    if executing:message+='Araç yürütücüsü: '+', '.join(dict.fromkeys(row['agent'] for row in executing))+'. '
     message+='Yayın kayıtları: '+(', '.join(name+' '+str(count) for name,count in counts.items()) if counts else 'henüz yok')+'. '
     if analysis:message+='Yayın ölçümü: '+str(sum(row['state'] in ('waiting_public','collecting') for row in analysis))+' bekleyen, '+str(sum(row['state']=='delivered' for row in analysis))+' analiz teslimi (insan kabulü ayrıca gerekli). '
     message+='Sıradaki adım: '+next_step

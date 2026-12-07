@@ -30,7 +30,7 @@ finally:stop.set();thread.join(2);fx.doCleanups()
   await page.route('**/*',route=>new URL(route.request().url()).origin===info.url?route.continue():route.abort());
   await page.addInitScript(token=>sessionStorage.setItem('meczup-code',token),info.token);await page.goto(info.url);
   await page.waitForFunction(()=>document.getElementById('connection').textContent==='Bağlı');
-  await page.locator('#open-works').click();await page.getByRole('button',{name:'Eşik',exact:true}).click();
+  await page.locator('#open-works').click();await page.getByRole('button',{name:'Eşik',exact:true}).click();await page.locator('details[data-work-other] > summary').click();
   const section=page.locator('[data-episode]');await section.locator(':scope > summary').click();
   await section.getByLabel('Bölümde düzenlenecek alan',{exact:true}).selectOption('workflow');
   await section.getByLabel('Dil ve altyazı hazırlığı · Yazı Atölyesi',{exact:true}).check();

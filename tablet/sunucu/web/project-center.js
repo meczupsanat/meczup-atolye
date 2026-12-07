@@ -68,12 +68,12 @@ function projectForm(section,label,fields,handler) {
 }
 function projectLabel(control,label) {control.dataset.label=label;return control;}
 
-async function showProjectCenter(id) {
+async function showProjectCenter(id, keepOtherOpen=false) {
   projectUX('eser-merkezi-açıldı');
   const [hub,list,team,webmArchive,episode,episodeStatus]=await Promise.all([api(queryPath('/api/proje-merkez',{work:id})),api('/api/eserler'),api(queryPath('/api/ekip',{work:id})),api(queryPath('/api/kurgu-webm-arsiv',{work:id})),api(queryPath('/api/bolum-paketi',{work:id})),api(queryPath('/api/bolum-durum',{work:id}))]);
   const work={...list.works.find(w=>w.id===id),companyRooms:list.rooms,reviewModels:team.evaluation_models};
   const panel=studioSection(work.title+' · Eser merkezi');panel.dataset.project=id;
-  const refresh=async()=>{const top=byId('desk-content').scrollTop;await showProjectCenter(id);byId('desk-content').scrollTop=top;};
+  const refresh=async()=>{const top=byId('desk-content').scrollTop;const otherOpen=Boolean(panel.querySelector('details[data-work-other]')?.open);await showProjectCenter(id,otherOpen);byId('desk-content').scrollTop=top;};
   const act=(action,values,request_id)=>api('/api/proje-islem',{work:id,action,...values,request_id:request_id||newRequestId()});
   const primaryNav=element('div','','work-nav-primary');
   const meczupLead=studioButton('Meczup’la bu eseri yönet',async()=>{
@@ -81,36 +81,30 @@ async function showProjectCenter(id) {
     await showMeczupChat(work.title+' ('+work.kind+') eseri için sıradaki adımları, ilgili odaları ve ajanları birlikte planlayalım.');
   });
   meczupLead.classList.replace('quiet','primary');
-  const chainLead=studioButton('⚡ Uçtan uca zincir & onay paketi',()=>showPersonalStudio(id));
-  primaryNav.append(meczupLead,chainLead,studioButton('Ekip akışı',()=>showCompany(work,hub.files)),
-    studioButton('Rutinler ve karar kutusu',()=>showStudioRoutines(id)),studioButton('Tüm eserler',()=>showWorks()));
-  const moreNav=companyDetails('Diğer eser ekranları');moreNav.classList.add('work-more-nav');
-  const moreGrid=element('div','','work-more-grid');
-  moreGrid.append(studioButton('Oda erişimini düzenle',()=>showWorks(work)),
-    studioButton('Kampanyalar ve çıkarımlar',()=>showCampaigns({work:id})),
-    studioButton('Üretim teklifleri',()=>showProduction(work)),studioButton('Oda ve ajan dosyaları',()=>showRoomFiles(work)),
-    studioButton('Performans',()=>showWorkAnalysis(id)),studioButton('Muhasebe',()=>showWorkLedger(id)),
-    studioButton('Sağlayıcılar ve biçimler',showProviderCapabilities));
-  moreNav.append(moreGrid);
-  const tabBar=element('div','','quick-pills work-section-tabs');
-  panel.append(primaryNav,moreNav,tabBar);
-  const next=element('article','','studio-record');next.dataset.workTab='studio';next.append(element('h3','Sıradaki işlem'),element('p',hub.next.action));
+  primaryNav.append(meczupLead,studioButton('Tüm eserler',()=>showWorks()));
+  panel.append(primaryNav);
+
+  // 1. Sıradaki işlem
+  const next=element('article','','studio-record');next.append(element('h3','Sıradaki işlem'),element('p',hub.next.action));
   if(hub.next.job){const job=team.jobs.find(j=>j.id===hub.next.job);if(job){const card=companyJobCard(job,work,hub.files,refresh);card.open=true;next.append(card);}}
-  else next.append(studioButton('Yeni görev / devir',()=>showCompany(work,hub.files)));
-  next.append(element('p',hub.usage.length?hub.usage.map(u=>u.subject+' · tahmin '+(u.estimate||'bilinmiyor')+' · teyit '+(u.confirmed||'bekliyor')+' '+u.currency).join('\n'):'Bütçe: bu eserde teyitli kullanım kaydı yok.'));
   panel.append(next);
-  const epNode=episodeStudio(work,hub,episode,refresh,episodeStatus);epNode.dataset.workTab='studio';
-  panel.append(epNode);
-  if(typeof renderWorkAutomationCards==='function'){
-    panel.append(renderWorkAutomationCards(work,refresh));
-  }
-  const production=companyDetails('Üretim · ses, altyazı ve üç konuşmacılı kurgu');production.dataset.workTab='studio';
-  if(work.rooms.includes('Kurgu'))production.append(kurguAudioControls(work,team.jobs,refresh),kurguSubtitleControls(work,team.jobs,refresh),kurguRoughcutControls(work,team.jobs,refresh,hub.files));
-  else production.append(element('p','Kurgu üretimi için eser oda erişimini düzenle.'));
-  if(work.rooms.includes('Müzisyen'))production.append(musicDraftControls(work));
-  // Results remain the same evaluations, with read evidence and independent review.
-  production.append(evaluationControls(work,team.evaluations||[],team.evaluation_models,refresh,team.jobs,false));panel.append(production);
-  const files=companyDetails('Dosyalar, sürümler ve zaman kodlu notlar');files.open=true;files.dataset.workTab='files';
+
+  // 2. Durum
+  const statusCard=element('article','','studio-record');
+  statusCard.append(element('h3','Durum'));
+  const seriesLabel=hub.profile.series||episode.plan?.series||'';
+  const roomsLabel=work.rooms.map(r=>roomNames[r]||r).join(', ');
+  statusCard.append(element('p',[work.kind,seriesLabel].filter(Boolean).join(' · ')+(roomsLabel?' · Odalar: '+roomsLabel:'')));
+  statusCard.append(element('p',episodeStatus?.message||(episode.plan?episode.plan.languages.join(' · ')+' · '+episode.plan.title:'Henüz bölüm planı kaydedilmedi.')));
+  const costLine=episodeStatus?.cost
+    ? ('Model kullanımı · '+(episodeStatus.cost.spent_micros/1000000)+' USD'
+       +(episodeStatus.cost.budget_micros===null?' · eser bütçesi belirlenmedi':' / bütçe '+(episodeStatus.cost.budget_micros/1000000)+' USD'))
+    : (hub.usage.length?hub.usage.map(u=>u.subject+' · tahmin '+(u.estimate||'bilinmiyor')+' · teyit '+(u.confirmed||'bekliyor')+' '+u.currency).join('\n'):'Bütçe: bu eserde teyitli kullanım kaydı yok.');
+  statusCard.append(element('p',costLine,'sub'));
+  panel.append(statusCard);
+
+  // 3. Dosyalar
+  const files=companyDetails('Dosyalar, sürümler ve zaman kodlu notlar');files.open=true;
   const search=projectInput();search.setAttribute('aria-label','Dosya ara');search.placeholder='Dosya, kimlik veya teslim sürümü ara';files.append(search);
   const fileList=element('div');
   for(const file of hub.files) {
@@ -141,23 +135,40 @@ async function showProjectCenter(id) {
     status.textContent=done+' dosya kaydedildi.';await refresh();
   });
   files.append(upload,add,studioButton('Yüklemeyi iptal et',()=>{controller?.abort();status.textContent='Aktif yükleme iptal edildi. Önceki tamamlanan dosyalar korundu.';}),status);
-  files.addEventListener('dragover',e=>e.preventDefault());files.addEventListener('drop',e=>{e.preventDefault();upload.files=e.dataTransfer.files;status.textContent=upload.files.length+' dosya seçildi.';});
   const local=hub.files.filter(f=>!f.url),options=local.map(f=>[f.id,f.name]);
   files.append(kurguArchiveReview(work,webmArchive.items,hub.comments));
-  const fileAdvanced=companyDetails('Gelişmiş dosya araçları (zaman kodlu yorum, hak etiketi, karşılaştırma)');
-  const comment=companyDetails('Zaman kodlu yorum → görev');
-  projectForm(comment,'Yorumu kaydet',{
-    asset:projectLabel(projectChoice(options),'Yorum dosyası'),at_ms:projectLabel(projectInput('0','number'),'Zaman kodu (ms)'),note:projectLabel(projectText(),'Yorum'),
-    make_task:projectLabel(projectInput('','checkbox'),'Yorumu göreve çevir'),room:projectLabel(studioSelect(work.rooms.map(r=>[r,roomNames[r]])),'Sorumlu oda')
-  },(values,request)=>act('comment',values,request));
-  for(const note of hub.comments)comment.append(element('p',note.note+' · '+note.at_ms+' ms · '+note.digest));
-  const labels=companyDetails('Dosya rolü ve kullanım hakkı');
-  projectForm(labels,'Dosya bilgisini kaydet',{asset:projectLabel(projectChoice(options),'Sınıflandırılacak dosya'),role:projectLabel(studioSelect(['Kaynak','Taslak','Teslim','Altyazı','Kapak'].map(v=>[v,v])),'Dosya rolü'),rights:projectLabel(studioSelect(['Kontrol gerekiyor','Kendi eserim','İzinli','İzinli örnek'].map(v=>[v,v])),'Hak durumu'),note:projectLabel(projectText(),'Kaynak / konuşmacı izni / yapay medya açıklaması')},(v,r)=>act('label',v,r));
-  const compare=companyDetails('İki metin dosyasını karşılaştır');
-  projectForm(compare,'Sürüm farkını göster',{left:projectLabel(projectChoice(options),'Önceki metin'),right:projectLabel(projectChoice(options),'Yeni metin')},(v,r)=>act('compare',v,r));
-  fileAdvanced.append(comment,labels,compare);
-  files.append(fileAdvanced);
+  files.addEventListener('dragover',e=>e.preventDefault());files.addEventListener('drop',e=>{e.preventDefault();upload.files=e.dataTransfer.files;status.textContent=upload.files.length+' dosya seçildi.';});
   panel.append(files);
+
+  // 4. Diğer (ikincil ekranlar, bölüm stüdyosu, üretim, belgeler, 3-katmanlı klasörler ve gelişmiş araçlar)
+  const other=companyDetails('Diğer');other.dataset.workOther='true';other.open=Boolean(keepOtherOpen);
+  const moreGrid=element('div','','work-more-grid');
+  moreGrid.append(
+    studioButton('⚡ Uçtan uca zincir & onay paketi',()=>showPersonalStudio(id)),
+    studioButton('Ekip akışı',()=>showCompany(work,hub.files)),
+    studioButton('Rutinler ve karar kutusu',()=>showStudioRoutines(id)),
+    studioButton('Oda erişimini düzenle',()=>showWorks(work)),
+    studioButton('Kampanyalar ve çıkarımlar',()=>showCampaigns({work:id})),
+    studioButton('Üretim teklifleri',()=>showProduction(work)),
+    studioButton('Oda ve ajan dosyaları',()=>showRoomFiles(work)),
+    studioButton('Performans',()=>showWorkAnalysis(id)),
+    studioButton('Muhasebe',()=>showWorkLedger(id)),
+    studioButton('Sağlayıcılar ve biçimler',showProviderCapabilities)
+  );
+  other.append(moreGrid);
+  const epNode=episodeStudio(work,hub,episode,refresh,episodeStatus);epNode.dataset.workTab='studio';
+  other.append(epNode);
+  if(typeof renderWorkAutomationCards==='function'){
+    other.append(renderWorkAutomationCards(work,refresh));
+  }
+  const production=companyDetails('Üretim · ses, altyazı ve üç konuşmacılı kurgu');production.dataset.workTab='studio';
+  if(work.rooms.includes('Kurgu'))production.append(kurguAudioControls(work,team.jobs,refresh),kurguSubtitleControls(work,team.jobs,refresh),kurguRoughcutControls(work,team.jobs,refresh,hub.files));
+  else production.append(element('p','Kurgu üretimi için eser oda erişimini düzenle.'));
+  if(work.rooms.includes('Müzisyen'))production.append(musicDraftControls(work));
+  // Results remain the same evaluations, with read evidence and independent review.
+  production.append(evaluationControls(work,team.evaluations||[],team.evaluation_models,refresh,team.jobs,false));
+  other.append(production);
+  if(work.rooms.includes('Redaktör')){const docSec=projectDocuments(work,hub,act,refresh);docSec.dataset.workTab='files';other.append(docSec);}
   const folderTree=companyDetails('3-Katmanlı Klasör Düzeni (Meczup Havuzu → Odalar → Ajan Klasörleri)');folderTree.dataset.workTab='folders';
   const folderHost=element('div','','studio-list');
   const loadFolderTree=async()=>{
@@ -179,8 +190,20 @@ async function showProjectCenter(id) {
   };
   folderTree.addEventListener('toggle',()=>{if(folderTree.open&&!folderHost.children.length)loadFolderTree().catch(err=>notify(err.message,true));});
   folderTree.append(folderHost);
-  panel.append(folderTree);
-  if(work.rooms.includes('Redaktör')){const docSec=projectDocuments(work,hub,act,refresh);docSec.dataset.workTab='files';panel.append(docSec);}
+  other.append(folderTree);
+  const fileAdvanced=companyDetails('Gelişmiş dosya araçları (zaman kodlu yorum, hak etiketi, karşılaştırma)');
+  const comment=companyDetails('Zaman kodlu yorum → görev');
+  projectForm(comment,'Yorumu kaydet',{
+    asset:projectLabel(projectChoice(options),'Yorum dosyası'),at_ms:projectLabel(projectInput('0','number'),'Zaman kodu (ms)'),note:projectLabel(projectText(),'Yorum'),
+    make_task:projectLabel(projectInput('','checkbox'),'Yorumu göreve çevir'),room:projectLabel(studioSelect(work.rooms.map(r=>[r,roomNames[r]])),'Sorumlu oda')
+  },(values,request)=>act('comment',values,request));
+  for(const note of hub.comments)comment.append(element('p',note.note+' · '+note.at_ms+' ms · '+note.digest));
+  const labels=companyDetails('Dosya rolü ve kullanım hakkı');
+  projectForm(labels,'Dosya bilgisini kaydet',{asset:projectLabel(projectChoice(options),'Sınıflandırılacak dosya'),role:projectLabel(studioSelect(['Kaynak','Taslak','Teslim','Altyazı','Kapak'].map(v=>[v,v])),'Dosya rolü'),rights:projectLabel(studioSelect(['Kontrol gerekiyor','Kendi eserim','İzinli','İzinli örnek'].map(v=>[v,v])),'Hak durumu'),note:projectLabel(projectText(),'Kaynak / konuşmacı izni / yapay medya açıklaması')},(v,r)=>act('label',v,r));
+  const compare=companyDetails('İki metin dosyasını karşılaştır');
+  projectForm(compare,'Sürüm farkını göster',{left:projectLabel(projectChoice(options),'Önceki metin'),right:projectLabel(projectChoice(options),'Yeni metin')},(v,r)=>act('compare',v,r));
+  fileAdvanced.append(comment,labels,compare);
+  other.append(fileAdvanced);
   const advanced=companyDetails('Gelişmiş / Manuel araçlar (ölçüm, paketleme, yedek, tercihler, döküm, sahne)');advanced.dataset.workTab='advanced';
   const measurements=companyDetails('Ölçülen yayın sonucu → sonraki deneme');
   if(!hub.measurements.length)measurements.append(element('p','Kayıtlı kanal ölçümü yok. Performans ekranından yetkili YouTube hesabını bağla veya kampanya sonucuna veri erişilemiyor notu ekle. Öneri, ölçülmüş veri sayılmaz.'));
@@ -205,19 +228,8 @@ async function showProjectCenter(id) {
     projectForm(scenes,'Sahne kartını yerel dosyaya kaydet',{asset:projectLabel(projectChoice(options),'Sahne kaynak dosyası'),start_ms:projectLabel(projectInput('0','number'),'Sahne kaynak giriş (ms)'),end_ms:projectLabel(projectInput('3000','number'),'Sahne kaynak çıkış (ms)'),speaker:projectLabel(projectInput(),'Konuşmacı / bölüm'),reference:projectLabel(projectText(),'Görsel referans ve kaynak hakkı'),prompt:projectLabel(projectText(),'Gölge / figür / animasyon önerisi'),variant:projectLabel(projectInput(),'Varyant / önceki kart kimliği'),notes:projectLabel(projectText(),'Kesme ve ritim gerekçesi'),review:projectLabel(projectText(),'Anlaşılabilirlik, geçiş, kaynak ve görsel tutarlılık incelemesi')},(v,r)=>act('scene',v,r));advanced.append(scenes);
   }
   if(work.rooms.includes('finance')||work.rooms.includes('ledger'))advanced.append(studioButton('Finans ve belge denetimi',()=>showFinanceAudit(work,local)));
-  const tabDefs=[['all','Tümü'],['studio','Stüdyo & Üretim'],['files','Dosyalar & Metin'],['folders','3-Katmanlı Klasörler'],['advanced','Gelişmiş']];
-  const applyWorkTab=mode=>{
-    for(const btn of tabBar.querySelectorAll('button'))btn.setAttribute('aria-pressed',String(btn.dataset.tab===mode));
-    for(const sec of panel.querySelectorAll('[data-work-tab]')){
-      sec.hidden=mode!=='all'&&sec.dataset.workTab!==mode;
-      if(mode==='folders'&&sec===folderTree){folderTree.open=true;if(!folderHost.children.length)loadFolderTree().catch(err=>notify(err.message,true));}
-      if(mode==='advanced'&&sec===advanced)advanced.open=true;
-    }
-  };
-  for(const [key,label] of tabDefs){
-    const btn=studioButton(label,()=>applyWorkTab(key));btn.dataset.tab=key;btn.setAttribute('aria-pressed',String(key==='all'));tabBar.append(btn);
-  }
-  panel.append(advanced,studioButton('Görünümü güncelle',refresh));
+  other.append(advanced);
+  panel.append(other,studioButton('Görünümü güncelle',refresh));
 }
 
 function projectDocuments(work,hub,act,refresh) {
@@ -291,9 +303,12 @@ function projectTranscription(work,files,act,history=[],sharingHistory=[]) {
   return section;
 }
 
-async function showStudioRoutines(work='') {
+async function showStudioRoutines(work='',savedMsg='') {
   const [data,works]=await Promise.all([api('/api/rutinler'),api('/api/eserler')]);const panel=studioSection('Rutinler, kaynaklar ve karar kutusu');
-  const change=v=>api('/api/rutin-islem',v);panel.append(element('p',data.service+(data.muted?' · Sessiz saat: sesli/dış bildirim yok.':'')));
+  if(savedMsg){const s=element('p',savedMsg);s.setAttribute('role','status');panel.append(s);}
+  const change=v=>api('/api/rutin-islem',v);
+  const saveAndRefresh=async v=>{const res=await change(v);setTimeout(()=>{if(panel.isConnected)showStudioRoutines(work,'Kaydedildi.').catch(()=>{});},0);return res;};
+  panel.append(element('p',data.service+(data.muted?' · Sessiz saat: sesli/dış bildirim yok.':'')));
   // M6: kaynak başına "Kaynak olayı" kartı (Okundu / Bir saat ertele) yerine tek satır; Meczup okur, işine yarayanı söyler.
   if(data.sources_line)panel.append(element('p',data.sources_line,'sub'));
   const settings=companyDetails('Çalışma temposu ve mahremiyet');
@@ -301,25 +316,47 @@ async function showStudioRoutines(work='') {
   projectForm(settings,'Rutin tercihlerini kaydet',{
     enabled:projectLabel(check(data.settings.enabled),'Atölye açıkken yerel rutinleri çalıştır'),daily:projectLabel(check(data.settings.daily),'Günlük özet'),weekly:projectLabel(check(data.settings.weekly),'Haftalık iş yükü'),
     hide_private:projectLabel(check(data.settings.hide_private),'Kişisel önizlemeyi gizle'),quiet_start:projectLabel(projectInput(String(data.settings.quiet_start),'number'),'Sessiz saat başlangıcı'),quiet_end:projectLabel(projectInput(String(data.settings.quiet_end),'number'),'Sessiz saat bitişi'),offset_minutes:projectLabel(projectInput(String(data.settings.offset_minutes),'number'),'UTC farkı dakika (Türkiye 180)'),focus_start:projectLabel(projectInput(String(data.settings.focus_start),'number'),'Odak başlangıcı'),focus_end:projectLabel(projectInput(String(data.settings.focus_end),'number'),'Odak bitişi')
-  },v=>change({action:'settings',...v}));panel.append(settings);
+  },v=>saveAndRefresh({action:'settings',...v}));panel.append(settings);
   const feed=companyDetails('RSS / Atom kaynağı ekle');
   projectForm(feed,'Kaynağı kaydet',{
     name:projectLabel(projectInput(),'Kaynak adı'),url:projectLabel(projectInput('','url'),'HTTPS RSS / Atom adresi'),kind:projectLabel(studioSelect(['Resmi veri','Eğilim','Kendi kanal ölçümü','Topluluk sinyali','Editör önerisi','Takvim'].map(v=>[v,v])),'Kaynağın gerçekten verdiği sinyal'),region:projectLabel(projectInput('TR'),'Bölge'),enabled:projectLabel(check(false),'Periyodik taramaya izin ver')
-  },v=>change({action:'feed',...v}));panel.append(feed);
+  },v=>saveAndRefresh({action:'feed',...v}));panel.append(feed);
   const manual=companyDetails('Bağlantı / takvim olayını elle kaydet');
-  projectForm(manual,'Olayı inceleme kutusuna al',{title:projectLabel(projectInput(),'Olay başlığı'),url:projectLabel(projectInput('','url'),'Kaynak bağlantısı'),published:projectLabel(projectInput('','date'),'Kaynak / etkinlik tarihi'),kind:projectLabel(studioSelect(['Editör önerisi','Takvim','Resmi veri','Topluluk sinyali'].map(v=>[v,v])),'Sinyal türü'),body:projectLabel(projectText(),'Kanıt, koşullar ve eksik bilgiler')},v=>change({action:'manual_event',...v}));panel.append(manual);
+  projectForm(manual,'Olayı inceleme kutusuna al',{title:projectLabel(projectInput(),'Olay başlığı'),url:projectLabel(projectInput('','url'),'Kaynak bağlantısı'),published:projectLabel(projectInput('','date'),'Kaynak / etkinlik tarihi'),kind:projectLabel(studioSelect(['Editör önerisi','Takvim','Resmi veri','Topluluk sinyali'].map(v=>[v,v])),'Sinyal türü'),body:projectLabel(projectText(),'Kanıt, koşullar ve eksik bilgiler')},v=>saveAndRefresh({action:'manual_event',...v}));panel.append(manual);
   // M6: kaynağı elle tarama düğmesi kalktı. Kaynak, rutinler açıkken yarım saatte bir kendiliğinden taranır; kartta durum yazar.
   const feedState=feed=>!data.settings.enabled?'Rutinler kapalı: taranmıyor (yukarıda “Atölye açıkken yerel rutinleri çalıştır”)':!feed.enabled?'Periyodik taramaya kapalı':'Yarım saatte bir kendiliğinden taranıyor';
-  for(const feed of data.feeds){const card=element('article','','studio-record');card.append(element('strong',feed.name+' · '+feed.kind),element('p',feedState(feed)+' · son başarılı tarama: '+(feed.last_success||'yok')+' · '+(feed.error||'hata yok')),studioLink('Kaynak',feed.url));panel.append(card);}
+  for(const feed of data.feeds){const card=element('article','','studio-record');card.append(element('strong',feed.name+' · '+feed.kind),element('p',feedState(feed)+' · son başarılı tarama: '+(feed.last_success?studioDate(feed.last_success):'yok')+' · '+(feed.error||'hata yok')),studioLink('Kaynak',feed.url));panel.append(card);}
   const workPicker=()=>{const field=projectChoice(works.works.map(w=>[w.id,w.title]));field.value=work;return field;};
-  for(const event of data.events){const card=companyDetails(event.title+' · revizyon '+event.revision);card.append(element('p',event.kind+' · kaynak tarihi '+(event.published||'belirtilmedi')+' · ilk görülme '+event.seen),studioLink('Kanıt kaynağı',event.url),element('p',event.body));
-    projectForm(card,'İncelenmiş kaynağı fırsata bağla',{work:projectLabel(workPicker(),'İlgili eser'),room:projectLabel(studioSelect(Object.entries(works.rooms).map(([k])=>[k,roomNames[k]])),'Sorumlu oda'),reason:projectLabel(projectText(),'Eserle uygunluk / koşul ve hak incelemesi'),proposed:projectLabel(projectText(),'Önerilen ilk iş'),due:projectLabel(projectInput('','date'),'Son tarih (varsa)')},v=>change({action:'opportunity',id:event.id,...v}));panel.append(card);}
+  // M25: üstte Meczup'un "işine yarar" dedikleri, tek dokunuş "Fırsata bağla"; diğerleri kapalı "Diğer kaynaklar (N)" altında.
+  const renderEventCard=event=>{
+    const card=companyDetails(event.title+' · revizyon '+event.revision);
+    card.append(element('p',event.kind+' · kaynak tarihi '+(event.published||'belirtilmedi')+' · ilk görülme '+event.seen),studioLink('Kanıt kaynağı',event.url));
+    if(event.meczup_note)card.append(element('p','Meczup okuması: '+event.meczup_note,'sub'));
+    if(event.body)card.append(element('p',event.body));
+    if(event.opportunity)card.append(element('p','Fırsata bağlandı.','sub'));
+    else{
+      const picker=workPicker();
+      card.append(studioField('İlgili eser',picker),studioButton('Fırsata bağla',async()=>{
+        if(!picker.value)throw new Error('Önce ilgili eseri seç.');
+        await change({action:'opportunity',id:event.id,work:picker.value});
+        await showStudioRoutines(work,'Kaydedildi.');
+      }));
+    }
+    return card;
+  };
+  const usefulEvents=data.events.filter(e=>e.useful),otherEvents=data.events.filter(e=>!e.useful);
+  for(const event of usefulEvents)panel.append(renderEventCard(event));
+  if(otherEvents.length){const otherBox=companyDetails('Diğer kaynaklar ('+otherEvents.length+')');for(const event of otherEvents)otherBox.append(renderEventCard(event));panel.append(otherBox);}
   panel.append(studioButton('Fırsatları göreve / kampanyaya çevir',()=>showOpportunities()));
   const reminder=companyDetails('Kişisel / eser hatırlatması');
-  projectForm(reminder,'Yerel hatırlatmayı kaydet',{work:projectLabel(workPicker(),'Eser (kişisel için boş)'),when:projectLabel(projectInput('','datetime-local'),'Kontrol zamanı'),note:projectLabel(projectText(),'Hatırlatma')},(v,r)=>change({action:'enqueue',kind:'deadline',dedupe:'reminder:'+r,work:v.work,when:new Date(v.when).toISOString(),payload:{title:'Hatırlatma',note:v.note}}));panel.append(reminder);
-  for(const notice of data.notices){const card=element('article','','studio-record');card.append(element('strong',notice.kind),element('p',data.settings.hide_private?'Özel önizleme gizli; ilgili eserden incele.':notice.title+' · '+notice.body));if(notice.work)card.append(studioButton('İlgili eseri ve kararı aç',()=>showWork(notice.work)));card.append(studioButton('Okundu',async()=>{await change({action:'notice',id:notice.id,read:true});card.remove();}),studioButton('Bir saat ertele',async()=>{await change({action:'notice',id:notice.id,snooze_until:new Date(Date.now()+3600000).toISOString()});card.remove();}));panel.append(card);}
-  for(const job of data.jobs){const card=companyDetails(job.kind+' · '+job.state);card.append(element('p','Deneme '+job.attempt+'/'+job.max_attempts+' · sonraki '+job.next_run+' · '+job.owner),projectJson({...JSON.parse(job.payload||'{}'),error:job.error}));for(const [command,label] of [['pause','Duraklat'],['resume','Devam et'],['cancel','İptal et'],['retry','Güvenli adımı yeniden dene']])card.append(studioButton(label,async()=>{await change({action:'job',id:job.id,command});await showStudioRoutines(work);}));panel.append(card);}
-  panel.append(studioButton('Güvenli yerel kuyruğu işle / görünümü yenile',async()=>{await change({action:'cycle'});await showStudioRoutines(work);}));
+  projectForm(reminder,'Yerel hatırlatmayı kaydet',{work:projectLabel(workPicker(),'Eser (kişisel için boş)'),when:projectLabel(projectInput('','datetime-local'),'Kontrol zamanı'),note:projectLabel(projectText(),'Hatırlatma')},(v,r)=>saveAndRefresh({action:'enqueue',kind:'deadline',dedupe:'reminder:'+r,work:v.work,when:new Date(v.when).toISOString(),payload:{title:'Hatırlatma',note:v.note}}));panel.append(reminder);
+  const noticeLabels={deadline:'Son başvuru hatırlatması',daily_summary:'Günlük özet',weekly_plan:'Haftalık plan',delivery_notice:'Teslim haberi',file_check:'Dosya denetimi',reminder:'Hatırlatma'};
+  for(const notice of data.notices){const card=element('article','','studio-record');card.append(element('strong',noticeLabels[notice.kind]||notice.kind),element('p',data.settings.hide_private?'Özel önizleme gizli; ilgili eserden incele.':notice.title+' · '+notice.body));if(notice.work)card.append(studioButton('İlgili eseri ve kararı aç',()=>showWork(notice.work)));card.append(studioButton('Okundu',async()=>{await change({action:'notice',id:notice.id,read:true});card.remove();}),studioButton('Bir saat ertele',async()=>{await change({action:'notice',id:notice.id,snooze_until:new Date(Date.now()+3600000).toISOString()});card.remove();}));panel.append(card);}
+  if(data.jobs.length){
+    const jobsBox=companyDetails('Diğer · yerel kuyruk ('+data.jobs.length+')');
+    for(const job of data.jobs){const card=companyDetails(job.kind+' · '+job.state);card.append(element('p','Deneme '+job.attempt+'/'+job.max_attempts+' · sonraki '+job.next_run+' · '+job.owner),projectJson({...JSON.parse(job.payload||'{}'),error:job.error}));for(const [command,label] of [['pause','Duraklat'],['resume','Devam et'],['cancel','İptal et'],['retry','Güvenli adımı yeniden dene']])card.append(studioButton(label,async()=>{await change({action:'job',id:job.id,command});await showStudioRoutines(work);}));jobsBox.append(card);}
+    panel.append(jobsBox);
+  }
 }
 
 async function showProviderCapabilities() {

@@ -92,10 +92,9 @@
   },
   {
    "dosya": "*",
-   "etiket": "JSON|manifest|Tanı dosyası|kanıtını|Kanıtı|İş devri paketini indir|Devir özetini",
-   "karar": "sonraki",
-   "madde": "M11",
-   "gerekce": "Geliştirici çıktısı (kanıt, manifest, tanı, devir). Eser ekranında ana görünümden çıkıp 'Diğer'e iner."
+   "etiket": "JSON|manifest|Tanı dosyası|kanıtını|Kanıtı|İş devri paketini indir|Devir özetini kopyala",
+   "karar": "çıktı",
+   "gerekce": "M11: Geliştirici/teknik kanıt çıktıları ana görünümden çıkıp 'Diğer' altına indi; sahibin isteyince indirdiği ya da kopyaladığı çıktı."
   },
   {
    "dosya": "kabul.js",
@@ -153,10 +152,17 @@
   },
   {
    "dosya": "project-center.js",
-   "etiket": "^«label»$|Güvenli yerel kuyruğu işle",
-   "karar": "otomatik-adayı",
-   "madde": "M11",
-   "gerekce": "Ham iş kuyruğu denetimi (Duraklat / Devam et / İptal et / Yeniden dene, kuyruğu elle işle): iç adım. Kuyruk arka planda işleniyor; M11'de 'Diğer'e iner, elle işleme kalkar."
+   "tür": "form",
+   "etiket": "^«label»$",
+   "karar": "istek",
+   "gerekce": "M11: Eser ve Rutinler ekranlarındaki formlar ('Diğer' altında); sahibin kendi girdiği kayıt ya da iş."
+  },
+  {
+   "dosya": "project-center.js",
+   "tür": "düğme",
+   "etiket": "^«label»$",
+   "karar": "karar",
+   "gerekce": "M11: Rutinler 'Diğer · yerel kuyruk' altındaki kuyruk denetimleri (Duraklat / Devam et / İptal et / Güvenli adımı yeniden dene)."
   },
   {
    "dosya": "meczup-dialogue.js",
@@ -201,10 +207,9 @@
   },
   {
    "dosya": "*",
-   "etiket": "Önizle|önizle|maliyetini gör|maliyeti gör|kapsamını gör|kapsamını hazırla|Çalışma kapsamını gör|ön kontrol|Ön Kontrol|kontrol kapsamını gör|Araç, kapsam ve maliyeti",
-   "karar": "otomatik-adayı",
-   "madde": "M11",
-   "gerekce": "İki adımlı 'önce önizle, sonra onayla' akışının ilk adımı. Önizleme kendiliğinden gösterilip tek onaya inmeli; eser ekranı M11'de yeniden kurulurken birleşir."
+   "etiket": "^(?!.*indir$)(?:.*(?:Önizle|önizle|maliyetini gör|maliyeti gör|kapsamını gör|kapsamını hazırla|Çalışma kapsamını gör|ön kontrol|Ön Kontrol|kontrol kapsamını gör|Araç, kapsam ve maliyeti))",
+   "karar": "istek",
+   "gerekce": "M11 / M3-soru (2) / M3b-4: Maliyetsiz ara önizlemeler tek dokunuşa indi; kalanlar ücretli çağrı, dış yayın ya da eser metni kapsamını gösteren önizlemeler ile yerel oynatma/kolaj kontrolleridir (Eser ekranında 'Diğer' altında)."
   },
   {
    "dosya": "*",
@@ -250,7 +255,7 @@
   },
   {
    "dosya": "*",
-   "etiket": "Onayla|onayla|Onay|Reddet|reddet|Düzeltme|düzeltme|Düzelt$|^Düzelt|onaya sun|Onaya sun|Onaya gönder|onaya gönder|Düzeltmeye gönder|^Evet$|^Hayır$|Sil$|^Sil|silme|temizle|Takibi iptal et|Teklifi iptal et|Kampanyayı kapat|Planı reddet|Planı duraklat|durdur|Durdur|Bağlantıyı kopar|kaldır$|Kaldır$|^Kaldır|Seçeneği kaldır|Adımı kaldır|Bu adımı kaldır|Yanıtla$|mühürle|Mühür|Gerçekleşti olarak işaretle|işaretle|teyit|Teyidi|hatalı olarak kaydet|Arşivle|Arşivden çıkar|Ekle$|^Ekle|uygula|Uygula|devret|Devret|Başlat|başlat|Çalıştır|çalıştır|üret|Üret|ÜRET|Yeniden dene|yeniden dene|Kaldığı yerden dene|yeniden sıraya al|Engeli giderdim|Yanıt taslağı hazırla|Yayın taslağı hazırla|Üretim teklifi hazırla|Pazarlama ajanıyla değerlendir|Pazarlamada değerlendir|izin ver|izni kapat|planla$|Zinciri başlat|Hedefi tamamla|Hedef sözleşmesi|yine dene|Ekip denetimine gönder|onaylı karar olarak yükle|Kapsamlı karara taşı|Yeniden geçerli yap|Yoksay|Yeniden aç|kararı ver|karar ver",
+   "etiket": "Onayla|onayla|Onay|Reddet|reddet|Düzeltme|düzeltme|Düzelt$|^Düzelt|onaya sun|Onaya sun|Onaya gönder|onaya gönder|Düzeltmeye gönder|^Evet$|^Hayır$|Sil$|^Sil|silme|temizle|Takibi iptal et|Teklifi iptal et|Kampanyayı kapat|Planı reddet|Planı duraklat|durdur|Durdur|Bağlantıyı kopar|kaldır$|Kaldır$|^Kaldır|Seçeneği kaldır|Adımı kaldır|Bu adımı kaldır|Yanıtla$|mühürle|Mühür|Gerçekleşti olarak işaretle|işaretle|teyit|Teyidi|hatalı olarak kaydet|Arşivle|Arşivden çıkar|Ekle$|^Ekle|uygula|Uygula|devret|Devret|Başlat|başlat|Çalıştır|çalıştır|üret|Üret|ÜRET|Yeniden dene|yeniden dene|Kaldığı yerden dene|yeniden sıraya al|Engeli giderdim|Yanıt taslağı hazırla|Yayın taslağı hazırla|Üretim teklifi hazırla|Pazarlama ajanıyla değerlendir|Pazarlamada değerlendir|izin ver|izni kapat|planla$|Zinciri başlat|Hedefi tamamla|Hedef sözleşmesi|yine dene|Ekip denetimine gönder|onaylı karar olarak yükle|Kapsamlı karara taşı|Yeniden geçerli yap|Yoksay|Yeniden aç|kararı ver|karar ver|Eseri sil$|^Fırsata bağla$",
    "karar": "karar",
    "gerekce": "Sahibin yargısı: onay, ret, düzeltme, harcama ya da iş başlatma, silme, durdurma, yayın. İ1'e göre ekranda kalır (S28 dokunuş sayacı bunları sayar; tekrar edenler M4'te güven/otomatik önerisine döner)."
   },
@@ -268,7 +273,7 @@
   },
   {
    "dosya": "*",
-   "etiket": "Görev ver|görev ver|Görev aç|Bu ajana görev|Odaya görev|Yeni talimat|Talimata çevir|Derle|Seç$|Meczup’a gönder|Meczup’a sohbet mesajı|Sohbeti aç|^Gönder$|Dosya ekle|Dosyayı ekle|Dosyayı Meczup|dosyaları ekle|Seçili dosyaları|Eser ekle|İlk eseri ekle|Eseri oluştur|Eseri güncelle|Seri oluştur|Yeni eser|Son eser|Başka eser|Bir hedef üzerinde çalış|Bu kapsamla çalışmaya|Yeni çalışmayı başlat|Meczup Yönetsin|Meczup’a Devret|Uçtan uca|zincirini başlat|Bu görev için ajan çalışması|Ajandan araç önerisi|Yanıttan beceri taslağı|beceri öner|Beceri önerisine çevir|Kural önerisini|kural öner|kurala dönüştür|Karar olarak kaydet|Yeni hafıza kaydı|Yeni sürüm kaydet|Kaynak notu oluştur|Kaynağı kaydet|Yayın taslağına al|Kampanya taslağına al|Yanıtı ajan klasörüne|Üretim teklifine al|Yanıtı teslim için düzenle|Gündeme ekle|Takibe ekle|Takvime özel gün|Gündem kaynağı ekle|Kalıp ekle|Taslak oluştur|Taslağı kaydet|Kutuya ekle|Hata taslağı|GitHub’a gönder|Esere al|Drive'da ara|Gmail'e taslak|Dağıtım paketini|Kampanya brifini|Kaydı ekle|Sonucu esere bağla|Eseri aç ve Meczup|🎙|^@|Kaydet$|kaydet$|Kaydet ve|kaydet ve|Sahne|sahne|Adım ekle|Adımı aç|Oda adımı ekle|Araç seçeneği ekle|Bu adım için yeni görev|Görevi bağla|Kartı düzenle|^Düzenle$|Şablonu yükle|Şablon:|Yeni taslağa kopyala|Ölçüm kaydı ekle|İlerleme kaydet|Bu kaynağı Atlas|Bağımsız esin kartı|Geliştirme izine not|Kaynaklarda ara|Arama ifadesini|Veriyi getir|Coinbase fiyatını getir|Dönemi göster|Son 28 günü sorgula|Geçmiş veride dene|Seçili bülten|bülten dosyasını|Seçtiğim kaynağı|Seçtiklerimi izin listesine|Bu sunucunun okuma araçlarını|Bu içeriği seçili araca|Bu örneklerle uzman görüşünü|Kaynaklardan trend|Klibi getir|Klibi çıkar|^Çıkar$|Yine de yerleştir|Belgeyi güncelle|Klasöre yerleştir|Kaynağı teslim sürümüne|Kaynak ses aralığını|Sesi yerelde oku|Yerel çalışma metnini|Yerel kaydı ve işlem|Taslağı ücretsiz metin kontrolünden|Teslim metnini|Paketi|paketini|Toplu|Bu teslimlere|Bu çeviriye|Bu tanıtım|Listelenen yayın|Yalnız bu|Kalan ölçüm|Seçili|Yorumu dosyaya ekle|Jüri değerlendirmesini|Örnek karelerin|Kapak / seri|Ek sahne|Videoyu hazırla|Eserin Hikâyesini|Ses dökümü|Yaratıcı DNA|Başlangıç sanal bakiyesini|sanal işlemi|Sanal işlemi|CSV ekstreyi|ses tarifesini|Model bütçesini|Modeli, tarifeyi|Ücretli anahtarı kaydet|Yalnız bu adım için süreli|Mevcut yetkilerle|Onaylı döküm|döküm|Döküm|Yerel sonucu kurtar|kayıtlı sonucu yerelden|Yerel müzik kaydını kurtar|Doğrulanmış ZIP|Teslim paketini kaydet|Yerel hatırlatmayı|Kaynağı esere|Esere Pazarlama erişimi|Eser ayarını elle|Bu ay için tek seferlik aşım|Global dublaj|Hesap doğrulama kaydını|Kaydı onayla|Değerlendirmeyi kaydet|İncelemeyi kaydet|Kontrolü kaydet|Ölçümü kaydet|Örneği kaydet|Yöntemi kaydet|Fırsatı kaydet|Denetim sonucunu|Karşılaştırma sonucunu|Üretim sonucunu|İşlem çıktısını kaydet|İşlemi kaydet|Dosyayı kaydet|Yayın bağlantısını kaydet|YouTube’a özel yükle|Altyazıyı yerelde üret|Üç konuşmacılı|İzlediğim zaman|Seçili düzeltmenin|Değişikliği onayla|Bu seçeneği|Bu metni|Bu sürüm|Beceriyi|Yeni beceriyi|İş tanımını|Kampanya görevini|Planı önizle|Mevcut kampanya görevini|Bu ekip görevini|Oluşan Kurgu görevini|Kaynak özetiyle esere|Bu kayıt denemesini|Bu gerçek WebM|Yerelde gerçek WebM|Otomatik kurguyu|SRT sürelerini|Sesli kaba kurgu|Eserin dosyalarına|Takvime Al|Odada Başlat|Otomatik Yanıt Taslağı|Görsel Jüri|Bu yerel|Bu parçalı|Bu sınırlı|Bu kapsamla|Bu hazırlığı|Bu çeviriyi|Yeni YouTube|Yeni yerel|Bekleyen tanıtım|Reklam planını|Zamanlı yayını|Altyazı onarımını|Tek dil altyazı|Birleşik çeviriyi|Dil paketini|Gerçek tanıtım|Bölümün yayın|Odaların hazırlığını|Aynı video|Parçaları ve|Tanıtım üretimini|Tanıtımın toplu|Yerel tanıtım|Kaynak ve kodlama|Sunucuda doğrulanmış|SürüM|Sürdür|Bu WAV|paylaşım kararını|Paylaşım kararını|Yüklemeyi|Belge okumasını|Yerel kullanım ölçümünü|Seçili alanı|Radar konularını|Konuları kaydet|Oda eşlemesini|Eşiği kaydet|Otomasyon kurallarını|Uzak telefon|Dublajı|Ücretsiz %99|«directLabel»|«entry.document_name»|«item.title»|«work.title»|«roomNames|«title»|«action.label»|«option.label»|«out.name»|«note»|«labels\\[action\\]»|«label»|«lbl»|«glyph»|«boş»|^· «…»$|«…»|^−$|^×$|^↑ Yukarı$|^↓ Aşağı$|Görevi bağla|Seriye bağla|esere bağla|Bağlantıyı ekle|Sonucu esere bağla",
+   "etiket": "Görev ver|görev ver|Görev aç|Bu ajana görev|Odaya görev|Yeni talimat|Talimata çevir|Derle|Seç$|Meczup’a gönder|Meczup’a sohbet mesajı|Sohbeti aç|^Gönder$|Dosya ekle|Dosyayı ekle|Dosyayı Meczup|dosyaları ekle|Seçili dosyaları|Eser ekle|İlk eseri ekle|Eseri oluştur|Eseri güncelle|Seri oluştur|Yeni eser|Son eser|Başka eser|Bir hedef üzerinde çalış|Bu kapsamla çalışmaya|Yeni çalışmayı başlat|Meczup Yönetsin|Meczup’a Devret|Uçtan uca|zincirini başlat|Bu görev için ajan çalışması|Ajandan araç önerisi|Yanıttan beceri taslağı|beceri öner|Beceri önerisine çevir|Kural önerisini|kural öner|kurala dönüştür|Karar olarak kaydet|Yeni hafıza kaydı|Yeni sürüm kaydet|Kaynak notu oluştur|Kaynağı kaydet|Yayın taslağına al|Kampanya taslağına al|Yanıtı ajan klasörüne|Üretim teklifine al|Yanıtı teslim için düzenle|Gündeme ekle|Takibe ekle|Takvime özel gün|Gündem kaynağı ekle|Kalıp ekle|Taslak oluştur|Taslağı kaydet|Kutuya ekle|Hata taslağı|GitHub’a gönder|Esere al|Drive'da ara|Gmail'e taslak|Dağıtım paketini|Kampanya brifini|Kaydı ekle|Sonucu esere bağla|Eseri aç ve Meczup|🎙|^@|Kaydet$|kaydet$|Kaydet ve|kaydet ve|Sahne|sahne|Adım ekle|Adımı aç|Oda adımı ekle|Araç seçeneği ekle|Bu adım için yeni görev|Görevi bağla|Kartı düzenle|^Düzenle$|Şablonu yükle|Şablon:|Yeni taslağa kopyala|Ölçüm kaydı ekle|İlerleme kaydet|Bu kaynağı Atlas|Bağımsız esin kartı|Geliştirme izine not|Kaynaklarda ara|Arama ifadesini|Veriyi getir|Coinbase fiyatını getir|Dönemi göster|Son 28 günü sorgula|Geçmiş veride dene|Seçili bülten|bülten dosyasını|Seçtiğim kaynağı|Seçtiklerimi izin listesine|Bu sunucunun okuma araçlarını|Bu içeriği seçili araca|Bu örneklerle uzman görüşünü|Kaynaklardan trend|Klibi getir|Klibi çıkar|^Çıkar$|Yine de yerleştir|Belgeyi güncelle|Klasöre yerleştir|Kaynağı teslim sürümüne|Kaynak ses aralığını|Sesi yerelde oku|Yerel çalışma metnini|Yerel kaydı ve işlem|Taslağı ücretsiz metin kontrolünden|Teslim metnini|Paketi|paketini|Toplu|Bu teslimlere|Bu çeviriye|Bu tanıtım|Listelenen yayın|Yalnız bu|Kalan ölçüm|Seçili|Yorumu dosyaya ekle|Jüri değerlendirmesini|Örnek karelerin|Kapak / seri|Ek sahne|Videoyu hazırla|Eserin Hikâyesini|Ses dökümü|Yaratıcı DNA|Başlangıç sanal bakiyesini|sanal işlemi|Sanal işlemi|CSV ekstreyi|ses tarifesini|Model bütçesini|Modeli, tarifeyi|Ücretli anahtarı kaydet|Yalnız bu adım için süreli|Mevcut yetkilerle|Onaylı döküm|döküm|Döküm|Yerel sonucu kurtar|kayıtlı sonucu yerelden|Yerel müzik kaydını kurtar|Doğrulanmış ZIP|Teslim paketini kaydet|Yerel hatırlatmayı|Kaynağı esere|Esere Pazarlama erişimi|Eser ayarını elle|Bu ay için tek seferlik aşım|Global dublaj|Hesap doğrulama kaydını|Kaydı onayla|Değerlendirmeyi kaydet|İncelemeyi kaydet|Kontrolü kaydet|Ölçümü kaydet|Örneği kaydet|Yöntemi kaydet|Fırsatı kaydet|Denetim sonucunu|Karşılaştırma sonucunu|Üretim sonucunu|İşlem çıktısını kaydet|İşlemi kaydet|Dosyayı kaydet|Yayın bağlantısını kaydet|YouTube’a özel yükle|Altyazıyı yerelde üret|Üç konuşmacılı|İzlediğim zaman|Seçili düzeltmenin|Değişikliği onayla|Bu seçeneği|Bu metni|Bu sürüm|Beceriyi|Yeni beceriyi|İş tanımını|Kampanya görevini|Planı önizle|Mevcut kampanya görevini|Bu ekip görevini|Oluşan Kurgu görevini|Kaynak özetiyle esere|Bu kayıt denemesini|Bu gerçek WebM|Yerelde gerçek WebM|Otomatik kurguyu|SRT sürelerini|Sesli kaba kurgu|Eserin dosyalarına|Takvime Al|Odada Başlat|Otomatik Yanıt Taslağı|Görsel Jüri|Bu yerel|Bu parçalı|Bu sınırlı|Bu kapsamla|Bu hazırlığı|Bu çeviriyi|Yeni YouTube|Yeni yerel|Bekleyen tanıtım|Reklam planını|Zamanlı yayını|Altyazı onarımını|Tek dil altyazı|Birleşik çeviriyi|Dil paketini|Gerçek tanıtım|Bölümün yayın|Odaların hazırlığını|Aynı video|Parçaları ve|Tanıtım üretimini|Tanıtımın toplu|Yerel tanıtım|Kaynak ve kodlama|Sunucuda doğrulanmış|SürüM|Sürdür|Bu WAV|paylaşım kararını|Paylaşım kararını|Yüklemeyi|Belge okumasını|Yerel kullanım ölçümünü|Seçili alanı|Radar konularını|Konuları kaydet|Oda eşlemesini|Eşiği kaydet|Otomasyon kurallarını|Uzak telefon|Dublajı|Ücretsiz %99|«directLabel»|«entry.document_name»|«item.title»|«work.title»|«roomNames|«title»|«action.label»|«option.label»|«out.name»|«note»|«labels\\[action\\]»|«label»|«lbl»|«glyph»|«boş»|^· «…»$|«…»|^−$|^×$|^↑ Yukarı$|^↓ Aşağı$|Görevi bağla|Seriye bağla|esere bağla|Bağlantıyı ekle|Sonucu esere bağla|Devir özetini şimdi yenile",
    "karar": "istek",
    "gerekce": "Sahibin kendi başlattığı iş, kendi girdiği kayıt ya da seçim. Kalır; eser ekranındakiler M11'de 'sıradaki iş / dosyalar / durum' dışında 'Diğer'e iner."
   }
@@ -668,6 +673,21 @@
    "dosya": "gel005.js",
    "etiket": "Geliştirme izine not ekle",
    "gerekce": "M10: eski 18 Kasım statik geliştirme listesi ve elle not formu kalktı; Gelişim ekranı canlı model öğrenme basamaklarına, S28 sahip dokunuşu karnesine, Sonraki tur kutusuna ve Hata kaydına bağlandı."
+  },
+  {
+   "dosya": "project-center.js",
+   "etiket": "İncelenmiş kaynağı fırsata bağla",
+   "gerekce": "M25: fırsat bağlantısı doğrudan yararlı kaynağın üzerindeki tek dokunuşlu 'Fırsata bağla' düğmesine indirildi."
+  },
+  {
+   "dosya": "project-center.js",
+   "etiket": "Güvenli yerel kuyruğu işle / görünümü yenile",
+   "gerekce": "M25: teknik kuyruk düğmesi yerine tek otomatik akış ve 'Diğer · yerel kuyruk' katmanı kullanılıyor."
+  },
+  {
+   "dosya": "episode-studio.js",
+   "etiket": "Kalan ölçüm dönemlerini önizle",
+   "gerekce": "M11: iki aşamalı önizle+sürdür düğmesi tek dokunuşlu 'Kalan ölçüm dönemlerini sürdür' düğmesinde birleşti."
   }
  ],
  "tavan": [
@@ -710,6 +730,10 @@
   {
    "adım": "M10",
    "sayı": 709
+  },
+  {
+   "adım": "M11+M25",
+   "sayı": 707
   }
  ]
 }

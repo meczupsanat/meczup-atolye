@@ -329,3 +329,9 @@ Mevcut kişisel oda/iş/teslim çalıştırıcısına kaynak ve sözlük kimlikl
 - **Başka kullanıcıya genelleştirme farkı:** Başka kullanıcılarda model katman adları, yerel şablon kuralları ve gizlilik/maliyet eşikleri kiracı politikasına göre ayrılmalıdır.
 - **Ticari kod durumu:** YAPILMADI (`K15`, `ADR-013`, `ADR-017` uyarınca sıfır ticari kod; değişiklik yalnız kişisel Atölye içindir).
 
+### 2026-12-06 — M11 (Eserler ekranı) + M25 (Rutinler kaynak süzgeci)
+- **Kişisel Atölye'de gerçek değişiklik:** Eser merkezi 4 öğeye (`Sıradaki işlem`, `Durum`, `Dosyalar`, kapalı `Diğer`) sadeleşti; teknik JSON/tanı indirmeleri kapalı katmanlara taşındı; `Eseri sil` ve ≥3 günlük boş eserler (`Senfoni` örneği) için Bugün/Telefon'da tek dokunuşla geri alınabilen `Sil` / `Geri al` (`owner_actions.bos_eser`) eklendi. Rutinler'de Meczup'un yararlı bulduğu kaynaklar üste, diğerleri kapalı `Diğer kaynaklar (N)` altına alındı; fırsat bağlantısı Meczup notuyla tek dokunuşa indirildi; bildirim başlıkları ve son tarama tarihi Türkçeleşti.
+- **Ticari ürün için olası değer (hipotez):** Kalabalık eser/kaynak listelerinin tek katmanlı önceliklendirme ve geri alınabilir otomatik temizlik önerileriyle sadeleşmesi, gelecekte çok kullanıcılı üründe bilişsel yükü azaltan tasarım deseni olarak kullanılabilir.
+- **Başka kullanıcıya genelleştirme farkı:** Korunan eser listesi (`Eşik`, `Tecrit`, `İz ve Gölge`, `Ses ve Yankı`) ve 3 günlük boş-eser eşiği bu Atölye'nin eser adlarına ve çalışma ritmine göre belirlendi; başka kullanıcılarda eser yaşam döngüsü kuralları ayrışmalıdır.
+- **Ticari kod durumu:** YAPILMADI (`K15`, `ADR-013`, `ADR-017` uyarınca sıfır ticari kod; değişiklik yalnız kişisel Atölye içindir).
+

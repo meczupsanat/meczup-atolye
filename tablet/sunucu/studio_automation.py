@@ -223,7 +223,15 @@ def change(db,data):
     if action=='opportunity':
         event=db.execute('SELECT * FROM source_events WHERE id=?',(studio.field(data,'id',32),)).fetchone()
         if not event:raise ValueError('Kaynak olayı bulunamadı.')
-        work=studio.field(data,'work',32);room=studio.field(data,'room',40);studio.scope(db,{'work':work,'room':room})
+        work=studio.field(data,'work',32);wrow=studio.work_row(db,work);allowed=json.loads(wrow['rooms'])
+        room=studio.field(data,'room',40,False)
+        if room:studio.scope(db,{'work':work,'room':room})
+        else:room='analysis' if 'analysis' in allowed else (event['room'] if event['room'] in allowed else allowed[0])
+        read_row=db.execute('SELECT * FROM source_event_reads WHERE event=?',(event['id'],)).fetchone()
+        reason=studio.field(data,'reason',700,False) or (
+            f"Meczup okuması: {read_row['note']}" if read_row and read_row['note']
+            else f"{event['kind']} kaynağından seçildi: {event['title'][:140]}")
+        proposed=studio.field(data,'proposed',700,False) or f"Kaynağı {wrow['title']} eseri için incele ve uygun ilk adımı çıkar."
         try:source_date=datetime.fromisoformat(event['published'].replace('Z','+00:00')).date().isoformat()
         except ValueError:
             try:source_date=parsedate_to_datetime(event['published']).date().isoformat()
@@ -234,7 +242,7 @@ def change(db,data):
             if existing:db.execute('UPDATE opportunities SET title=?,url=? WHERE id=?',(event['title'],event['url'],existing['id']))
         scope=event['kind']+' · '+(event['published'] if source_date else 'Kaynak tarihi bilinmiyor; ilk görülme '+event['seen'])
         payload={'action':'save','title':event['title'],'url':event['url'],'checked':studio.stamp()[:10],'source_date':source_date or event['seen'][:10],'due':studio.field(data,'due',10,False),'note':event['body'][:1550]+(' [Kesit; asıl kaynağı incele.]' if len(event['body'])>1550 else ''),'work':work,'room':room,
-                 'reason':studio.field(data,'reason',700),'proposed':studio.field(data,'proposed',700),'signal_scope':scope}
+                 'reason':reason,'proposed':proposed,'signal_scope':scope}
         opportunities.change(db,payload);identity=db.execute('SELECT id FROM opportunities WHERE title=? AND url=?',(event['title'],event['url'])).fetchone()[0]
         db.execute('UPDATE source_events SET opportunity=?,work=?,room=? WHERE id=?',(identity,work,room,event['id']))
         db.execute('UPDATE studio_notices SET work=? WHERE event=?',(work,event['id']))
@@ -303,8 +311,16 @@ def sources_line(db,now=None):
 
 def listing(db,now=None):
     now=instant(now);settings=dict(db.execute('SELECT * FROM studio_settings WHERE id=1').fetchone())
+    events=studio.rows(db.execute(
+        'SELECT e.*, COALESCE(r.reviewed,0) AS reviewed, COALESCE(r.keep,0) AS useful, '
+        "COALESCE(r.note,'') AS meczup_note FROM source_events e "
+        'LEFT JOIN source_event_reads r ON r.event=e.id '
+        'ORDER BY COALESCE(r.keep,0) DESC, e.updated DESC LIMIT 100'))
+    for ev in events:
+        ev['reviewed']=bool(ev['reviewed'])
+        ev['useful']=bool(ev['reviewed'] and ev['useful'])
     return {'settings':settings,'muted':muted(db,now),'service':'Yerel sunucu/Android hizmeti çalıştığı sürece; OS saat garantisi yok.',
             'sources_line':sources_line(db,now),
-            'feeds':studio.rows(db.execute('SELECT * FROM source_feeds')),'events':studio.rows(db.execute('SELECT * FROM source_events ORDER BY updated DESC LIMIT 100')),
+            'feeds':studio.rows(db.execute('SELECT * FROM source_feeds')),'events':events,
             'jobs':studio.rows(db.execute('SELECT * FROM studio_jobs ORDER BY created DESC LIMIT 100')),
             'notices':studio.rows(db.execute('SELECT * FROM studio_notices WHERE read=0 AND snooze_until<=? AND kind!=? ORDER BY created DESC LIMIT 100',(now,SOURCE_NOTICE)))}

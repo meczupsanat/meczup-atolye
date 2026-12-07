@@ -64,8 +64,10 @@ function kurguMediaResult(run, work) {
     }));
   }
   const measurements = companyDetails('Kaynak sürümleri, okuma ve ölçüm günlüğü');
-  const raw=element('pre',JSON.stringify(report,null,2));raw.style.whiteSpace='pre-wrap';raw.style.overflowWrap='anywhere';measurements.append(raw);panel.append(measurements);
-  panel.append(studioButton(report.task + ' kanıtını JSON indir', () => downloadBlob(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}),report.task+'-'+run.id+'.json')));
+  const raw=element('pre',JSON.stringify(report,null,2));raw.style.whiteSpace='pre-wrap';raw.style.overflowWrap='anywhere';measurements.append(raw);
+  const dev=companyDetails('Diğer · teknik kanıt');
+  dev.append(measurements,studioButton(report.task + ' kanıtını JSON indir', () => downloadBlob(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}),report.task+'-'+run.id+'.json')));
+  panel.append(dev);
   return panel;
 }
 
@@ -221,9 +223,9 @@ async function kurguPreview(report,panel,sourceRun,workId) {
               element('p','Bağımsız video/ses incelemesi bekleniyor. Bu yalnız bir taslak dosyasıdır.'),
               studioButton('Eserdeki WebM dosyasını indir',()=>
                 downloadWorkAsset(saved.asset,saved.manifest.video.name)),
-              studioButton('Sunucuda doğrulanmış kaynak manifestini indir',()=>
+              (()=>{const dev=companyDetails('Diğer · teknik kanıt');dev.append(studioButton('Sunucuda doğrulanmış kaynak manifestini indir',()=>
                 downloadBlob(new Blob([JSON.stringify(saved.manifest,null,2)],
-                  {type:'application/json'}),'KURGU-05-kayit-kaniti.json')),
+                  {type:'application/json'}),'KURGU-05-kayit-kaniti.json')));return dev;})(),
               studioButton('Eserin dosyalarına git',()=>showWork(workId)));
             exportStatus.textContent='WebM yerel esere bağlandı. Oda teslimi, insan onayı veya yayın başlatılmadı.';
           });
@@ -250,9 +252,9 @@ async function kurguPreview(report,panel,sourceRun,workId) {
         downloads.replaceChildren(
           studioButton('Gerçek WebM video dosyasını indir',()=>
             downloadBlob(encoded.blob,namedWebm.name)),
-          studioButton('Kaynak ve kodlama manifestini JSON indir',()=>
+          (()=>{const dev=companyDetails('Diğer · teknik kanıt');dev.append(studioButton('Kaynak ve kodlama manifestini JSON indir',()=>
             downloadBlob(new Blob([JSON.stringify(manifest,null,2)],
-              {type:'application/json'}),'KURGU-04-yerel-webm-kanit.json')),
+              {type:'application/json'}),'KURGU-04-yerel-webm-kanit.json')));return dev;})(),
           archiveAction,archival,
           element('p','WebM hazır: '+(encoded.bytes/1024/1024).toFixed(2)+
             ' MB'+(burned?' · '+burned.cues.length+' gerçek kare üstü SRT altyazı':' · altyazısız')+
@@ -272,13 +274,15 @@ async function kurguPreview(report,panel,sourceRun,workId) {
   if(savedList.length){
     const past=companyDetails('Bu kurgudan esere bağlanan WebM taslakları · '+savedList.length);
     for(const saved of savedList){
+      const dev=companyDetails('Diğer · teknik kanıt');
+      dev.append(studioButton('Kayıt kanıtını JSON indir',()=>
+        downloadBlob(new Blob([JSON.stringify(saved.manifest,null,2)],
+          {type:'application/json'}),'KURGU-05-kayit-kaniti.json')));
       past.append(element('p',saved.created+' · '+saved.manifest.video.name+
         ' · '+saved.bytes+' bayt · insan incelemesi bekliyor'),
         studioButton('Kaydedilmiş WebM dosyasını indir',()=>
           downloadWorkAsset(saved.asset,saved.manifest.video.name)),
-        studioButton('Kayıt kanıtını JSON indir',()=>
-          downloadBlob(new Blob([JSON.stringify(saved.manifest,null,2)],
-            {type:'application/json'}),'KURGU-05-kayit-kaniti.json')));
+        dev);
     }
     exportPanel.append(past);
   }

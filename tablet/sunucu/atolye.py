@@ -4336,6 +4336,8 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/api/ekip-butce':
                 return company_ops.budget(db, data)
             if path == '/api/eser':
+                if data.get('action') == 'delete':
+                    return owner_actions.delete_by_owner(db, studio.field(data, 'id', 32))
                 return {'id': studio.project(db, data)}
             if path == '/api/kampanya':
                 return {'id': marketing.save(db, data)}

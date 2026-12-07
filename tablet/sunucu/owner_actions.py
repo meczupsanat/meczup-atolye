@@ -25,6 +25,7 @@ Hayır denen öneri 30 gün yeniden açılmaz. Öneriler sayıya dayanır; içer
 """
 from __future__ import annotations
 
+import json
 import re
 from datetime import datetime, timedelta, timezone
 
@@ -71,7 +72,15 @@ REMEDIES = {
         'kind': 'guven', 'apply': 'Güven ver',
         'done': 'Güven verdin: {label} · bu türde Meczup onaylayıp takvime alıyor.',
         'undone': 'Geri alındı: {label} yine senin onayına geliyor.'},
+    'bos_eser': {
+        'kind': 'temizlik', 'apply': 'Sil',
+        'title': 'Boş duran eser silinsin mi?',
+        'done': '“{label}” eseri kaldırıldı.',
+        'undone': 'Geri alındı: “{label}” eseri Eserler listesine geri kondu.'},
 }
+
+EMPTY_WORK_DAYS = 3
+PROTECTED_TITLES = {'eşik', 'esik', 'tecrit', 'iz ve gölge', 'iz ve golge', 'ses ve yankı', 'ses ve yanki'}
 
 _UNCERTAIN = re.compile(r'cevap vermedi|zaman aşımı|ulaşılamadı|bağlantısı tamamlanamadı', re.IGNORECASE)
 
@@ -234,6 +243,153 @@ def _undo_junk(db, row):
             db.execute('INSERT OR IGNORE INTO memory VALUES(' + ','.join('?' * len(values)) + ')', values)
 
 
+# ------------------------------------------------------------------ M11: boş duran eser ("Senfoni") önerisi ve geri alınabilir silme
+
+def _count(db, table, where, params):
+    if not _has(db, table):
+        return 0
+    return db.execute(f'SELECT COUNT(*) FROM {table} WHERE {where}', params).fetchone()[0]
+
+
+def work_is_empty(db, work_id, *, allow_urls=False):
+    """M11: dosya, metin sürümü, teslim, yayın, çalışan iş, alt eser veya bağlı hesap kaydı yoksa boş."""
+    asset_where = 'work=? AND url IS NULL' if allow_urls else 'work=?'
+    if _count(db, 'assets', asset_where, (work_id,)):
+        return False
+    for table, where in (
+        ('document_versions', 'work=?'),
+        ('episode_releases', 'work=?'),
+        ('personal_runs', "work=? AND state IN ('running','awaiting_approval','awaiting_review','completed')" if allow_urls else 'work=?'),
+        ('project_profiles', 'parent=?'),
+        ('campaigns', 'work=?'),
+        ('work_payments', 'work=?'),
+        ('paper_trades', 'work=?'),
+        ('youtube_measurements', 'work=?'),
+        ('youtube_tracking', 'work=?'),
+    ):
+        if _count(db, table, where, (work_id,)):
+            return False
+    if _has(db, 'company_deliveries') and _has(db, 'company_jobs'):
+        n = db.execute('SELECT COUNT(*) FROM company_deliveries WHERE job IN (SELECT id FROM company_jobs WHERE work=?)',
+                       (work_id,)).fetchone()[0]
+        if n:
+            return False
+    return True
+
+
+def _work_created_before(created, cutoff_dt):
+    try:
+        dt = datetime.fromisoformat(str(created or '').replace('Z', '+00:00'))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt <= cutoff_dt
+    except ValueError:
+        return str(created or '')[:19] <= _iso(cutoff_dt)[:19]
+
+
+_EMPTY_WORK_ROWS = ('project_profiles', 'project_profile_versions', 'work_series_items', 'company_jobs',
+                    'work_lessons', 'skill_growth_candidates', 'inspiration_sources', 'assets')
+_EMPTY_WORK_UNLINK = ('trend_project_pitches', 'opportunities')
+
+
+def delete_work_reversible(db, work_id):
+    row = db.execute('SELECT * FROM works WHERE id=?', (work_id,)).fetchone()
+    if not row:
+        return None
+    saved = {'work_id': work_id, 'title': row['title'], 'work': list(row), 'rows': {}, 'unlink': {}}
+    for table in _EMPTY_WORK_UNLINK:
+        if _has(db, table):
+            ids = [r[0] for r in db.execute(f'SELECT id FROM {table} WHERE work=?', (work_id,)).fetchall()]
+            if ids:
+                saved['unlink'][table] = ids
+                db.execute(f"UPDATE {table} SET work='' WHERE work=?", (work_id,))
+    for table in _EMPTY_WORK_ROWS:
+        if _has(db, table):
+            rows = db.execute(f'SELECT * FROM {table} WHERE work=?', (work_id,)).fetchall()
+            if rows:
+                saved['rows'][table] = [list(r) for r in rows]
+                db.execute(f'DELETE FROM {table} WHERE work=?', (work_id,))
+    db.execute('DELETE FROM works WHERE id=?', (work_id,))
+    return saved
+
+
+def restore_deleted_work(db, saved):
+    if not saved or not saved.get('work'):
+        return ''
+    work_vals = saved['work']
+    db.execute('INSERT OR IGNORE INTO works VALUES(' + ','.join('?' * len(work_vals)) + ')', work_vals)
+    for table, rows in (saved.get('rows') or {}).items():
+        if _has(db, table):
+            for vals in rows:
+                db.execute(f'INSERT OR IGNORE INTO {table} VALUES(' + ','.join('?' * len(vals)) + ')', vals)
+    work_id = saved.get('work_id') or work_vals[0]
+    for table, ids in (saved.get('unlink') or {}).items():
+        if _has(db, table):
+            for rid in ids:
+                db.execute(f'UPDATE {table} SET work=? WHERE id=?', (work_id, rid))
+    return saved.get('title') or ''
+
+
+def delete_by_owner(db, work_id):
+    """M11: sahip Eserler ekranından boş eseri siler; Bugün'den tek dokunuşla geri alınabilir."""
+    _ready(db)
+    row = studio.work_row(db, work_id)
+    if not work_is_empty(db, work_id, allow_urls=True):
+        raise ValueError('Dosyası, çalışan işi ya da yayın kaydı olan eser doğrudan silinmez; önce dosyaları/yayını kontrol et.')
+    saved = delete_work_reversible(db, work_id)
+    now = studio.stamp()
+    db.execute("UPDATE owner_actions SET state='seen',decided=? WHERE remedy='bos_eser' AND subject=? AND state='open'",
+               (now, work_id))
+    action_id = studio.identifier()
+    done_text = REMEDIES['bos_eser']['done'].format(label=row['title'])
+    db.execute('INSERT INTO owner_actions(id,remedy,subject,count,state,title,detail,done,previous,created,decided) '
+               'VALUES(?,?,?,?,?,?,?,?,?,?,?)',
+               (action_id, 'bos_eser', work_id, 1, 'applied', row['title'], '', done_text,
+                json.dumps(saved, ensure_ascii=False), now, now))
+    return {'ok': True, 'id': 'oto:' + action_id, 'done': done_text}
+
+
+def _sweep_empty_works(db, now):
+    if not _has(db, 'works'):
+        return []
+    cutoff = now - timedelta(days=EMPTY_WORK_DAYS)
+    opened = []
+    for w in db.execute('SELECT * FROM works ORDER BY created, id').fetchall():
+        title_cf = str(w['title'] or '').strip().casefold()
+        if title_cf in PROTECTED_TITLES:
+            continue
+        if not _work_created_before(w['created'], cutoff):
+            continue
+        if _blocked(db, 'bos_eser', w['id'], now):
+            continue
+        if not work_is_empty(db, w['id']):
+            continue
+        opened.append(_open(
+            db, 'bos_eser', 1,
+            'İçinde dosya, metin sürümü, teslim ya da yayın kaydı yok; silersen Eserler listesinden kalkar. Tek dokunuşla geri alınabilir.',
+            subject=w['id'],
+            title=f'Boş duran “{w["title"]}” eseri silinsin mi?',
+            done=f'“{w["title"]}” eseri kaldırıldı.',
+        ))
+    return opened
+
+
+def _apply_empty_work(db, row):
+    import json
+    saved = delete_work_reversible(db, row['subject'])
+    if saved is not None:
+        db.execute('UPDATE owner_actions SET previous=? WHERE id=?', (json.dumps(saved, ensure_ascii=False), row['id']))
+
+
+def _undo_empty_work(db, row):
+    import json
+    try:
+        saved = json.loads(row['previous'] or '{}')
+    except ValueError:
+        saved = {}
+    return restore_deleted_work(db, saved) or row['title']
+
+
 def _touches(db, card, category, since):
     if not _has(db, 'owner_touches'):
         return 0
@@ -274,6 +430,8 @@ def sweep(db, now=None):
     junk = _sweep_junk(db, now)
     if junk:
         out.append(junk)
+    # M11: en az 3 gündür boş duran korumalı olmayan eserler ("Senfoni") tek satırla silme önerisi alır.
+    out.extend(_sweep_empty_works(db, now))
     return out
 
 
@@ -358,6 +516,8 @@ def _apply(db, row):
         _set_rule(db, 'yeniden_ucretsiz', True)
     elif remedy == 'bos_beceri':
         _apply_junk(db, row)
+    elif remedy == 'bos_eser':
+        _apply_empty_work(db, row)
     # baglam_onizle: ayar bu cihazda; istemci uygular (client_pref), sunucu kararı kaydeder.
 
 
@@ -370,9 +530,12 @@ def _undo(db, row):
         _set_rule(db, 'yeniden_ucretsiz', False)
     elif remedy == 'bos_beceri':
         _undo_junk(db, row)
+    elif remedy == 'bos_eser':
+        return _undo_empty_work(db, row)
     elif remedy == 'guven':
         import trust_system
         trust_system.revoke(db, row['subject'], reason='Sahip Bugün’den geri aldı.')
+    return None
 
 
 def decide(db, key, action):
@@ -403,9 +566,10 @@ def decide(db, key, action):
     if action == 'undo':
         if row['state'] not in ('applied', 'seen'):
             raise ValueError('Bu satır geri alınamaz.')
-        _undo(db, row)
+        restored = _undo(db, row)
+        label = restored if isinstance(restored, str) and restored else row['title']
         db.execute("UPDATE owner_actions SET state='undone',decided=? WHERE id=?", (now, row['id']))
-        return {'ok': True, 'undone': True, 'text': spec.get('undone', 'Geri alındı.').format(label=row['title'])}
+        return {'ok': True, 'undone': True, 'text': spec.get('undone', 'Geri alındı.').format(label=label)}
     if action == 'seen':
         db.execute("UPDATE owner_actions SET state='seen' WHERE id=? AND state='applied'", (row['id'],))
         return {'ok': True}

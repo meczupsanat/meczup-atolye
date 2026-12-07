@@ -112,6 +112,7 @@ finally:fx.doCleanups()
 
   await page.locator('#open-works').click();await page.getByRole('button',{name:'Eşik',exact:true}).click();
   await page.getByRole('button',{name:'Meczup’la bu eseri yönet',exact:true}).waitFor();
+  await page.locator('details[data-work-other] > summary').click();
   await page.getByText(/Gelişmiş \/ Manuel araçlar/).waitFor();
   const section=page.locator('[data-episode]');await section.locator(':scope > summary').click();
 

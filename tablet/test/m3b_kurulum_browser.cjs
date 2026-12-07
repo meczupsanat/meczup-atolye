@@ -74,6 +74,7 @@ finally:
 
     // 1. Döküm: tek karar, tek sağlayıcı çağrısı.
     await page.evaluate(work => showProjectCenter(work), info.work);
+    await content.locator('details[data-work-other] > summary').click();
     const dokum = content.locator('details', {hasText: 'İsteğe bağlı Türkçe otomatik döküm'}).last();
     await content.locator('details[data-work-tab="advanced"] > summary').click();
     await dokum.locator('> summary').click();

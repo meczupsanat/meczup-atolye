@@ -54,6 +54,7 @@ finally:
     await page.waitForFunction(()=>document.getElementById('connection').textContent==='Bağlı');
     const open=async()=>{
       await page.evaluate(async work=>{await showWork(work);},info.data.work);
+      await page.locator('details[data-work-other] > summary').click();
       await page.getByRole('button',{name:'Ekip akışı',exact:true}).click();
       await page.getByText('Ajan değerlendirmeleri',{exact:true}).click();
     };
@@ -77,6 +78,7 @@ finally:
     await page.getByText('KURGU-01 · esik-ornek-v2.wav · Video Kurgucusu',{exact:true}).click();
     await page.getByText(/Değerlendirme bekliyor · KURGU-01/).click();
     await page.getByText('Ses okuma kanıtı ve sahne zaman çizelgesi',{exact:true}).click();
+    await page.getByText('Diğer · geliştirici kanıtı',{exact:true}).click();
     const download=page.waitForEvent('download');await page.getByRole('button',{name:'Kanıtı JSON olarak indir',exact:true}).click();
     const downloaded=await download;assert.equal((await downloaded.failure()),null);
     const evidence=JSON.parse(fs.readFileSync(await downloaded.path(),'utf8'));

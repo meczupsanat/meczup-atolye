@@ -33,7 +33,7 @@ finally:fx.doCleanups()
   const api=async(url,data)=>{const response=await page.request.fetch(info.url+url,{method:data?'POST':'GET',headers:{Authorization:'Bearer '+info.token},...(data?{data}:{})});
    const result=await response.json();assert.equal(response.ok(),true,JSON.stringify(result));return result;};
   await page.goto(info.url);await page.waitForFunction(()=>document.getElementById('connection').textContent==='Bağlı');
-  const open=async(work=info.data.work)=>{await page.evaluate(work=>showWork(work),work);await page.getByRole('button',{name:'Ekip akışı',exact:true}).click();await page.getByText('Ajan değerlendirmeleri',{exact:true}).click();};
+  const open=async(work=info.data.work)=>{await page.evaluate(work=>showWork(work),work);await page.locator('details[data-work-other] > summary').click();await page.getByRole('button',{name:'Ekip akışı',exact:true}).click();await page.getByText('Ajan değerlendirmeleri',{exact:true}).click();};
   await open();await page.getByText('KURGU-02 · Zamanlanmış altyazı',{exact:true}).click();
   await page.getByLabel('Altyazı için onaylı WAV',{exact:true}).selectOption(info.data.source.job);
   await page.getByLabel('Döküm TXT dosyası',{exact:true}).setInputFiles({name:'dokum.txt',mimeType:'text/plain',buffer:Buffer.from(info.data.transcript)});
