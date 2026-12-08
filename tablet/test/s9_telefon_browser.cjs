@@ -74,7 +74,8 @@ finally:f.doCleanups()
   assert.ok(notices.some(t=>/Sosyal Medya bildirdi · Eşik: “Eşik · tanıtım” X için hazır/.test(t)),notices.join('\n'));
   assert.ok(notices.every(t=>!/Bugün’deki/.test(t)));
   await page.locator('#phone-chat-host .chat-context-chip').waitFor();
-  assert.equal(await page.locator('#phone-chat-host').getByRole('button',{name:'Dosya ekle'}).count(),0);
+  // M12 (sahip, 5 Aralık): telefonda da sohbete dosya eklenir (📎; sohbetin eserine girer).
+  assert.equal(await page.locator('#phone-chat-host').getByRole('button',{name:'Dosya ekle'}).count(),1);
   await page.locator('#phone-chat-host .chat-settings summary').click();
   assert.equal(await page.locator('#phone-chat-host .chat-settings').getByText('Model',{exact:true}).count(),1);
   await page.locator('#phone-chat-host .chat-settings summary').click();

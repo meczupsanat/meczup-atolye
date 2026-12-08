@@ -243,7 +243,9 @@ class NightlyBackupTest(unittest.TestCase):
             self.assertEqual(kabul_kendisi.check(db, 's7-ilk')[0], 'ok')
             self.assertEqual(kabul_kendisi.check(db, 's7-ikinci')[0], 'ok')
             self.assertEqual(kabul_kendisi.check(db, 's7-zip')[0], 'ok')
-            st = nb.status(db, self.data)
+            # Saat sabit: test günü T0'dan 3 günden uzaksa yedek "eski" sayılıyordu (8 Aralık'ta düştü).
+            with patch.object(nb, '_now', lambda: T0 + timedelta(days=1)):
+                st = nb.status(db, self.data)
         self.assertEqual((st['target'], st['level']), ('tablet', 'ok'))
         self.assertIn('cihaz kaybına', st['warning'])
         self.assertIn('ayrıca', st['password_line'])

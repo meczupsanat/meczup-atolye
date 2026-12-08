@@ -126,7 +126,8 @@ class ChatRequestRecoveryTest(unittest.TestCase):
         self.assertIn('/api/meczup-sohbet-durum',js)
         # M3-soru (1): plan durumu paylaşımının kutusu elle plan ekranıyla kalktı; plan durumu hiç gönderilmez.
         self.assertIn('include_plan_status:false',js)
-        self.assertIn('Sonucu belirsiz',js)
+        # M12: belirsiz istekler tek satır "Yarım kalan N istek" (durum kendiliğinden yoklanır, Yeniden dene / Bırak).
+        self.assertIn("'Yarım kalan '",js)
         self.assertNotIn("api('/api/gorev'",js)
 
 

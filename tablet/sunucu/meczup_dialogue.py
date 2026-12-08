@@ -35,6 +35,8 @@ def initialize(db):
     cols={row['name'] for row in db.execute('PRAGMA table_info(meczup_conversation_requests)')}
     if 'error' not in cols:
         db.execute("ALTER TABLE meczup_conversation_requests ADD COLUMN error TEXT NOT NULL DEFAULT ''")
+    if 'message' not in cols:  # M12: "yarım kalan" tek satırdan yeniden denemek için sahibin mesajı
+        db.execute("ALTER TABLE meczup_conversation_requests ADD COLUMN message TEXT NOT NULL DEFAULT ''")
     # A process restart may have happened AFTER the paid API was charged
     # but BEFORE we could store a reply. Never retry it invisibly.
     db.execute("""UPDATE meczup_conversation_requests
@@ -72,9 +74,18 @@ def listing(db):
             "policy":"Sohbet kendiliğinden görev açmaz; yalnız 2. kişi emir kipindeki bir iş talimatını (ya da Talimata çevir) Meczup başlatır ve tek dokunuşla geri alınır; talimata benzeyen öneri ve ricalarda önce sorar. K4 Katman 1 açıkken bağlı modelle doğrudan konuşulabilir; istersen önizleme kipi her zaman açıktır.",
             "local_only":"Yerel kip metni ve kayıtları saklar; yapay zekâ yanıtı veya bir uzman işi üretmez.",
             "unresolved_requests":[dict(row) for row in db.execute(
-              """SELECT request_id,state,created FROM meczup_conversation_requests
+              """SELECT request_id,state,created,message,error FROM meczup_conversation_requests
                  WHERE state IN ('pending','uncertain')
                  ORDER BY created DESC LIMIT 12""")]}
+
+
+def dismiss_unresolved(db, request_ids):
+    """M12: "Yarım kalan" satırında Bırak — sonucu belirsiz istekler kapanır (yeniden gönderilmez, ücret doğmaz)."""
+    ids = [r for r in (request_ids or []) if isinstance(r, str) and re.fullmatch('[a-f0-9]{32}', r)][:12]
+    for identity in ids:
+        db.execute("UPDATE meczup_conversation_requests SET state='dismissed' WHERE request_id=? AND state='uncertain'",
+                   (identity,))
+    return {'dismissed': len(ids)}
 
 
 def version(db):
@@ -311,9 +322,9 @@ def claim(db,data,secret,model,root=None,env=None):
             if not hmac.compare_digest(approval,signature(secret,ctx,model,req)):
                 raise ValueError('Gönderilecek içerik değişti; yeniden önizle ve onayla.')
     db.execute('''INSERT INTO meczup_conversation_requests
-                  (request_id,digest,state,turn,created)
-                  VALUES(?,?,?,?,?)''',
-               (req,digest,'pending',None,studio.stamp()))
+                  (request_id,digest,state,turn,created,message)
+                  VALUES(?,?,?,?,?,?)''',
+               (req,digest,'pending',None,studio.stamp(),message))
     return {'existing':None,'context':ctx,'request_id':req,'model':model,'mode':mode}
 
 
@@ -378,6 +389,19 @@ def complete(db,claim,answer):
     import finance_desk
     finance_desk.capture(db,text,source='meczup',origin=identity,agent='Meczup')  # S10: öngörüler karneye
     return {'id':identity,'reply':text,'created_task':False}
+
+
+def attach_turn(db, work_title, names, detected):
+    """M12: sohbetten (telefondan da) eklenen dosya sohbete tek tur olarak düşer: hangi esere girdi, Meczup ne
+    tanıdı. Model çağrısı yok (0 token); ne yapılacağını sahip bir sonraki mesajda söyler."""
+    message = '📎 ' + ', '.join(names)[:900]
+    lines = [str(x) for x in (detected or [])][:6]
+    answer = ('Dosya “' + work_title + '” eserine eklendi.' + (' Tanıdığım: ' + '; '.join(lines) + '.' if lines else '')
+              + ' Ne yapmamı istersin?')
+    identity = studio.identifier()
+    db.execute('INSERT INTO meczup_conversation VALUES(?,?,?,?,?,?,?,?,?)',
+               (identity, studio.identifier(), message, answer[:12000], 'local', 'Yerel', 0, '', studio.stamp()))
+    return {'id': identity, 'reply': answer}
 
 
 def local_note(claim):

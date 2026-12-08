@@ -8,19 +8,19 @@ Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35
 
 | Karar | Sayı | Anlamı |
 |---|---|---|
-| karar | 165 | Sahibin yargısı (onay, ret, düzeltme, yayın, harcama, silme, geri alınamaz iş). İ1'e göre ekranda kalır. |
+| karar | 166 | Sahibin yargısı (onay, ret, düzeltme, yayın, harcama, silme, geri alınamaz iş). İ1'e göre ekranda kalır. |
 | istek | 193 | Sahibin kendi başlattığı iş (görev, mesaj, dosya, not, yeni eser, kendi girdiği kayıt). Kalır. |
-| vazgeç | 66 | Geri al / Tamam / Şimdilik değil / İptal: İ1'in tek dokunuşla geri alma deseni. Kalır. |
+| vazgeç | 67 | Geri al / Tamam / Şimdilik değil / İptal: İ1'in tek dokunuşla geri alma deseni. Kalır. |
 | gezinme | 128 | Bölüm açma, geri dönme, sekme. İş yapmaz; kalır. |
 | bağlantı | 54 | Hesap, anahtar, parola, eşleştirme: kimlik bilgisi sahipte, Atölye kendisi giremez. Kalır. |
 | ayar | 23 | Sahibin kalıcı tercihi (eşik, kural, dublaj, takvim günü, tarama konusu). Kalır. |
 | çıktı | 59 | İzle, oynat, indir, kopyala: sahibin çıktıyı kendi kullanması. Kalır. |
-| sonraki | 10 | Sıradaki bir maddenin kapsamında; ne olacağı gerekçede yazılı. |
+| sonraki | 8 | Sıradaki bir maddenin kapsamında; ne olacağı gerekçede yazılı. |
 | otomatik-adayı | 9 | Otomatiğe alınmalı ama bağlı olduğu ekran sıradaki bir maddede yeniden kuruluyor; madde numarası ve ne olacağı gerekçede. |
 
 | Sonraki madde | Sayı |
 |---|---|
-| M12 | 4 |
+| M12 | 2 |
 | M13 | 9 |
 | M17 | 6 |
 
@@ -624,24 +624,24 @@ Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35
 | web/masa.js:199 | düğme | Eser ekle | istek | G32 |
 | web/masa.js:200 | düğme | «work.title» | istek | G32 |
 | web/masa.js:210 | düğme | Sil | karar | G36 |
-| web/meczup-dialogue.js:78 | düğme | «label» | istek | G32 |
-| web/meczup-dialogue.js:119 | düğme | Başlat | karar | G36 |
-| web/meczup-dialogue.js:138 | düğme | 🎙 | istek | G32 |
-| web/meczup-dialogue.js:240 | düğme | ◉ «…» | istek | G32 |
-| web/meczup-dialogue.js:252 | düğme | Son eser () «…» | istek | G32 |
-| web/meczup-dialogue.js:257 | düğme | Bu esere geç | gezinme | G8 |
-| web/meczup-dialogue.js:259 | düğme | Yeni eser / araştırma | istek | G32 |
-| web/meczup-dialogue.js:260 | düğme | Serbest sohbet | vazgeç | G37 |
-| web/meczup-dialogue.js:261 | düğme | Meczup seçsin | vazgeç | G37 |
-| web/meczup-dialogue.js:299 | düğme | Aç | gezinme | G8 |
-| web/meczup-dialogue.js:304 | düğme | Şimdilik değil | vazgeç | G37 |
-| web/meczup-dialogue.js:356 | düğme | Sohbeti yeniden yükle | otomatik-adayı · M13 | G28 |
-| web/meczup-dialogue.js:438 | düğme | Bu isteğin durumunu kontrol et | sonraki · M12 | G24 |
-| web/meczup-dialogue.js:503 | form | Meczup’a sohbet mesajı gönder | istek | G32 |
-| web/meczup-dialogue.js:546 | düğme | Bu içeriği modele gönder | sonraki · M12 | G25 |
-| web/meczup-dialogue.js:552 | düğme | Bu gönderimin durumunu kontrol et | sonraki · M12 | G24 |
-| web/meczup-dialogue.js:553 | düğme | Sohbete dön | gezinme | G8 |
-| web/meczup-dialogue.js:581 | düğme | Dosya ekle | istek | G32 |
+| web/meczup-dialogue.js:128 | düğme | «label» | istek | G32 |
+| web/meczup-dialogue.js:169 | düğme | Başlat | karar | G36 |
+| web/meczup-dialogue.js:188 | düğme | 🎙 | istek | G32 |
+| web/meczup-dialogue.js:290 | düğme | ◉ «…» | istek | G32 |
+| web/meczup-dialogue.js:302 | düğme | Son eser () «…» | istek | G32 |
+| web/meczup-dialogue.js:307 | düğme | Bu esere geç | gezinme | G8 |
+| web/meczup-dialogue.js:309 | düğme | Yeni eser / araştırma | istek | G32 |
+| web/meczup-dialogue.js:310 | düğme | Serbest sohbet | vazgeç | G37 |
+| web/meczup-dialogue.js:311 | düğme | Meczup seçsin | vazgeç | G37 |
+| web/meczup-dialogue.js:349 | düğme | Aç | gezinme | G8 |
+| web/meczup-dialogue.js:354 | düğme | Şimdilik değil | vazgeç | G37 |
+| web/meczup-dialogue.js:406 | düğme | Sohbeti yeniden yükle | otomatik-adayı · M13 | G28 |
+| web/meczup-dialogue.js:473 | düğme | Yeniden dene | karar | G36 |
+| web/meczup-dialogue.js:476 | düğme | Bırak | vazgeç | G37 |
+| web/meczup-dialogue.js:554 | form | Meczup’a sohbet mesajı gönder | istek | G32 |
+| web/meczup-dialogue.js:601 | düğme | Bu içeriği modele gönder | sonraki · M12 | G25 |
+| web/meczup-dialogue.js:608 | düğme | Sohbete dön | gezinme | G8 |
+| web/meczup-dialogue.js:658 | düğme | Dosya ekle | istek | G32 |
 | web/pazarlama.js:32 | form | Kampanya brifini kaydet | istek | G32 |
 | web/pazarlama.js:56 | form | Sonucu esere bağla | istek | G32 |
 | web/pazarlama.js:80 | düğme | Eserlere git | gezinme | G8 |

@@ -59,6 +59,56 @@ function chosenTextFrom(node, fallback) {
 }
 
 // S12 (b): Meczup'un sohbetten başlattığı ya da sorduğu iş, turun altında tek satır + tek dokunuş.
+// M12: Meczup cevabı için küçük, güvenli Markdown (HTML dizesi yok; yalnız metin düğümü ve sabit etiketler).
+// Desteklenen: **kalın**, *italik* / _italik_, `kod`, ```kod bloğu```, # başlık, - / * / • liste, 1. sıralı liste,
+// [bağlantı](https://…). Başka her şey düz metin kalır.
+function meczupInline(text) {
+  const out = document.createDocumentFragment();
+  const re = /(`[^`\n]+`)|(\*\*[^*\n]+\*\*|__[^_\n]+__)|(\*[^*\s][^*\n]*\*|_[^_\s][^_\n]*_)|\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)/g;
+  let at = 0, m;
+  while ((m = re.exec(text))) {
+    if (m.index > at) out.append(document.createTextNode(text.slice(at, m.index)));
+    if (m[1]) out.append(element('code', m[1].slice(1, -1)));
+    else if (m[2]) { const b = document.createElement('strong'); b.append(meczupInline(m[2].slice(2, -2))); out.append(b); }
+    else if (m[3]) { const i = document.createElement('em'); i.append(meczupInline(m[3].slice(1, -1))); out.append(i); }
+    else { const a = element('a', m[4]); a.href = m[5]; a.target = '_blank'; a.rel = 'noopener noreferrer'; out.append(a); }
+    at = re.lastIndex;
+  }
+  if (at < text.length) out.append(document.createTextNode(text.slice(at)));
+  return out;
+}
+function meczupMarkdown(text) {
+  const box = element('div', '', 'meczup-dialogue-text meczup-md');
+  const lines = String(text || '').split('\n');
+  let para = [], list = null;
+  const flush = () => {
+    if (para.length) { const p = document.createElement('p'); para.forEach((line, n) => { if (n) p.append(document.createElement('br')); p.append(meczupInline(line)); }); box.append(p); para = []; }
+  };
+  for (let n = 0; n < lines.length; n++) {
+    const line = lines[n];
+    if (/^\s*```/.test(line)) {
+      flush(); list = null;
+      const code = [];
+      for (n++; n < lines.length && !/^\s*```/.test(lines[n]); n++) code.push(lines[n]);
+      box.append(element('pre', code.join('\n')));
+      continue;
+    }
+    const head = line.match(/^\s{0,3}#{1,4}\s+(.*)$/);
+    const bullet = line.match(/^\s*[-*•]\s+(.*)$/);
+    const number = line.match(/^\s*\d+[.)]\s+(.*)$/);
+    if (head) { flush(); list = null; const h = element('p', '', 'meczup-md-head'); const b = document.createElement('strong'); b.append(meczupInline(head[1])); h.append(b); box.append(h); }
+    else if (bullet || number) {
+      flush();
+      const tag = bullet ? 'UL' : 'OL';
+      if (!list || list.tagName !== tag) { list = document.createElement(tag.toLowerCase()); box.append(list); }
+      const li = document.createElement('li'); li.append(meczupInline((bullet || number)[1])); list.append(li);
+    } else if (!line.trim()) { flush(); list = null; }
+    else { list = null; para.push(line); }
+  }
+  flush();
+  return box;
+}
+
 function meczupLaunchCard(turn, launch, works = [], refreshChat = () => showMeczupChat('', true, false)) {
   const box = element('div', '', 'chat-launch is-' + launch.state);
   const start = async (extra = {}) => {
@@ -388,9 +438,9 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
   const renderTurn = (label, content, turn, side) => {
     const card = element('article','', 'meczup-dialogue-turn ' + (side === 'message' ? 'is-user' : 'is-assistant'));
     const header=element('strong',label,'meczup-dialogue-label');
-    const body=element('p',content,'meczup-dialogue-text');
-    body.style.whiteSpace = 'pre-wrap';
-    if (side === 'message') body.dataset.ceviri = 'yok';  // M9-c: sahibin yazdığı çeviriye gitmez
+    // M12: Meczup'un cevabı Markdown'la (kalın, italik, kod, liste, başlık, bağlantı); sahibin mesajı olduğu gibi.
+    const body=side === 'message' ? element('p',content,'meczup-dialogue-text') : meczupMarkdown(content);
+    if (side === 'message') { body.style.whiteSpace = 'pre-wrap'; body.dataset.ceviri = 'yok'; }  // M9-c
     card.append(header, body);
     card.append(tools.message(body, {turn, side, text:content, speaker:side === 'message' ? 'Sen' : 'Meczup'}, card));
     transcript.append(card);
@@ -414,31 +464,23 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
   if (state.intent_state?.suggestion) panel.append(meczupSuggestionLine(state.intent_state.suggestion));
   panel.append(tools.draft, tools.strip);
   if (meczupSavedParts.length) tools.setParts(meczupSavedParts);
-  const checkRequest=async requestId=>{
-    const result=await api(queryPath('/api/meczup-sohbet-durum',{request_id:requestId}));
-    if(result.status==='done') {
-      notify('Önceki Meczup yanıtı kayıtlı. Sohbet yeniden gösteriliyor.');
-      await showMeczupChat('', true);
-    } else if(result.status==='pending') {
-      notify('İstek hâlâ işleniyor. Aynı ücretli istek yeniden başlatılmadı.');
-    } else if(result.status==='uncertain') {
-      notify('İstek sonucu belirsiz. Yeniden ücretlendirme otomatik yapılmayacak.',true);
-    } else {
-      notify(result.message||'Sohbet isteği bulunamadı.',true);
-    }
-  };
+  // M12: yarım kalan istekler tek satır — kaç tane, Yeniden dene (son mesajı yeni istekle gönderir), Bırak.
+  // Durum kendiliğinden yoklanır (0 token): sonuçlanan istek satırdan düşer.
   if (state.unresolved_requests?.length) {
-    const pending=element('details');
-    pending.append(element('summary','Yarım kalan / sonucu belirsiz Meczup istekleri · '+
-      state.unresolved_requests.length));
-    for(const row of state.unresolved_requests) {
-      const item=element('div','','studio-record');
-      item.append(element('p',(row.state==='pending'?'İşleniyor':'Sonucu belirsiz')+
-        ' · '+row.request_id.slice(-8)+' · '+row.created),
-        studioButton('Bu isteğin durumunu kontrol et',()=>checkRequest(row.request_id)));
-      pending.append(item);
-    }
-    panel.append(pending);
+    const rows=state.unresolved_requests, last=rows.find(r=>r.message)||rows[0];
+    const line=element('p','Yarım kalan '+rows.length+' istek'+(last.message?' · son: “'+last.message.slice(0,60)+'”':''),'chat-unresolved');
+    line.dataset.card='yarim-kalan';
+    if(last.message)line.append(studioButton('Yeniden dene',async()=>{
+      await api('/api/meczup-sohbet-birak',{request_ids:rows.filter(r=>r.state!=='pending').map(r=>r.request_id)});
+      message.value=last.message;send.form.requestSubmit();}));
+    line.append(studioButton('Bırak',async()=>{
+      await api('/api/meczup-sohbet-birak',{request_ids:rows.map(r=>r.request_id)});line.remove();}));
+    panel.append(line);
+    if(rows.some(r=>r.state==='pending'))setTimeout(async()=>{
+      for(const r of rows.filter(r=>r.state==='pending')){
+        try{const s=await api(queryPath('/api/meczup-sohbet-durum',{request_id:r.request_id}));
+          if(s.status==='done'&&line.isConnected){await refreshChat();return;}}catch{}
+      }},4000);
   }
 
   const mode=studioSelect([...(state.gemini?[['gemini','Gemini · gerçek serbest sohbet']]:[]),
@@ -488,8 +530,9 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
   consentDetails.append(element('summary','Model ve paylaşılacak bağlam ayarları'));
   const shareLabel=element('label');
   shareLabel.append(shared,document.createTextNode(' Mevcut eser, güncel karar ve görev özetimi de dahil et'));
-  consentDetails.append(studioField('Sohbet kipi',mode),
-    studioField('Model',model),modelCost,shareLabel);
+  const settingsBody=element('div','','chat-settings-body');
+  settingsBody.append(studioField('Sohbet kipi',mode),studioField('Model',model),modelCost,shareLabel);
+  consentDetails.append(settingsBody);
   const preview=element('section','', 'chat-review');
   preview.dataset.card='baglam-onizleme';  // M4: S28 dokunuşu (önizlemede "gönder" bir onaydır)
   preview.hidden=true;
@@ -500,6 +543,14 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
   };
   let reviewVersion=0;
   const clearReview=()=>{reviewVersion++;preview.hidden=true;preview.replaceChildren()};
+  // M12: gönderince kutu hemen boşalır, mesaj sohbette hemen görünür (cevap gelince yerine gerçeği oturur);
+  // gönderilemezse mesaj kutuya geri döner.
+  let echo=null;
+  const showEcho=typed=>{echo?.remove();echo=element('article','','meczup-dialogue-turn is-user is-pending');
+    const text=element('p',typed,'meczup-dialogue-text');text.style.whiteSpace='pre-wrap';text.dataset.ceviri='yok';
+    echo.append(element('strong','Sen','meczup-dialogue-label'),text);transcript.hidden=false;transcript.append(echo);
+    transcript.scrollTop=transcript.scrollHeight;};
+  const restore=typed=>{echo?.remove();echo=null;if(!message.value.trim())message.value=typed;meczupChatDraft=typed;};
   const send=studioForm('Meczup’a sohbet mesajı gönder',async()=>{
     const typed=message.value.trim();
     if(!typed)return;
@@ -508,6 +559,10 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
       notify('Düzenlenebilir talimat taslağı açıldı.');
       return;
     }
+    message.value='';showEcho(typed);
+    try{await sendTyped(typed);}catch(error){restore(typed);throw error;}
+  });
+  async function sendTyped(typed){
     meczupChatDraft=typed;
     const payload={mode:mode.value,model:model.value,message:typed,
       include_shared:shared.checked,include_plan_status:false,
@@ -549,18 +604,24 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
       try{await api('/api/meczup-sohbet',{...payload,approval:review.approval,consent:true});await refresh(typed)}
       finally{status.textContent='';sendNow.disabled=false}
     });
-    const check=studioButton('Bu gönderimin durumunu kontrol et',()=>checkRequest(payload.request_id));
-    const cancel=studioButton('Sohbete dön',()=>{clearReview();message.focus()});
-    preview.replaceChildren(element('strong','Bu bir SOHBET; görev veya talimat oluşturulmaz.'),
+    // M12: sonucu belirsiz kalan gönderim "Yarım kalan" satırına düşer (durumu kendiliğinden yoklanır).
+    const cancel=studioButton('Sohbete dön',()=>{clearReview();restore(typed);message.focus()});
+    // M12: onay kartı önce ne, kimden kime, neden onay istendiğini söyler.
+    preview.replaceChildren(element('strong','Onay: mesajın ve bağlamı modele gidecek'),
+      element('p','Ne: “'+typed.slice(0,120)+(typed.length>120?'…':'')+'” + '+review.history_count+' önceki tur'+
+        (review.shared_summary?' + eser/hafıza özeti':'')),
+      element('p','Kimden kime: Sen → Meczup → '+review.model),
+      element('p','Neden soruluyor: '+(previewBeforeSend.checked?'Ayarlar’da “göndermeden önce bağlamı önizle” açık.':'bu gönderim onay istiyor.')+
+        ' Bu bir sohbet; görev veya talimat oluşturulmaz.'),
       element('p',review.model+' · '+review.history_count+' önceki tur · '+
         (review.shared_summary?'Ortak eser/hafıza özeti dahil':'Ortak çalışma kayıtları dahil değil')),
       element('p',review.plan_summary?
         'Onaylı plan durumu eklenecek: '+review.plan_summary.plan+
         ' · '+review.plan_summary.aşama+'/'+review.plan_summary.toplam+' denetimli aşama':
         'Onaylı plan durumları paylaşılmayacak.'),
-      element('p',review.cost),details,sendNow,check,cancel);
+      element('p',review.cost),details,sendNow,cancel);
     preview.hidden=false;
-  });
+  }
   const edit=()=>{
     meczupChatDraft=message.value;
     Object.assign(meczupChatSettings, {
@@ -578,18 +639,37 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
     }
   });
   // S12 (b): yalnız "Dosya ekle" ve "Gönder"; niyeti Meczup anlar (meczup_intent, 0 token).
-  const attachBtn = studioButton('Dosya ekle', () => byId('bottom-file')?.click());
+  // M12: telefonda da dosya eklenir — sohbetin eserine (yoksa son çalışılan esere) girer, Meczup ne tanıdığını
+  // sohbete tek tur olarak yazar (0 token). Masada geniş "dosya bırak" ekranı da yerinde.
+  const chatFile = studioControl('input', {type:'file', multiple:true});
+  chatFile.hidden = true;
+  chatFile.addEventListener('change', () => studioAction(attachBtn, async () => {
+    const work = state.chat_context?.work || window.activeFocusWork || '';
+    for (const file of [...chatFile.files]) {
+      if (!file.size || file.size > 128 * 1024 * 1024) throw new Error('Dosya 1 bayt ile 128 MB arasında olmalı.');
+      const response = await fetch(queryPath('/api/eser-dosya', {work, name:file.name, chat_attach:'1', request_id:newRequestId()}), {
+        method:'POST', headers:{Authorization:'Bearer ' + token, 'Content-Type':'application/octet-stream'}, body:file});
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error);
+    }
+    chatFile.value = '';
+    await refreshChat();
+  }));
+  const attachBtn = studioButton('Dosya ekle', () => isPhone ? chatFile.click() : byId('bottom-file')?.click());
+  if (isPhone) { attachBtn.textContent = '📎'; attachBtn.setAttribute('aria-label', 'Dosya ekle'); }
   attachBtn.classList.add('chat-attach');
   consentDetails.classList.add('chat-settings');
   consentDetails.firstElementChild.textContent = 'Sohbet ayarları';
+  // M12: telefonda ayarlar yazma satırında tek ⚙ düğmesi; açılınca satırın üstünde küçük bir katman (sohbeti itmez).
+  if (isPhone) { consentDetails.firstElementChild.textContent = '⚙'; consentDetails.firstElementChild.setAttribute('aria-label', 'Sohbet ayarları'); }
 
   send.form.classList.add('chat-composer');
   const entry = element('div', '', 'chat-entry-row');
   const chip = meczupContextChip(state.chat_context, send.form, entry, refreshChat);
-  // S9: telefonda "Dosya ekle" yok (dosya ana cihazda eklenir; Flow klibi Onay'daki karttan gelir).
   const voice = meczupVoiceButton(message);  // S19
-  entry.append(...(isPhone ? [] : [attachBtn]), ...(chip ? [chip] : []), message, ...(voice ? [voice] : []), send.action);
-  send.form.append(status, preview, entry, consentDetails);
+  entry.append(attachBtn, ...(chip ? [chip] : []), message, ...(voice ? [voice] : []),
+    ...(isPhone ? [consentDetails] : []), send.action);
+  send.form.append(status, preview, entry, chatFile, ...(isPhone ? [] : [consentDetails]));
   send.action.textContent = 'Gönder';
   send.action.classList.add('chat-send');
   panel.append(send.form);

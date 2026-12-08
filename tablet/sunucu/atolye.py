@@ -230,7 +230,7 @@ STUDIO_GET.update(('/api/rehber-durum','/api/esin-atlasi','/api/gelisim-kayitlar
 STUDIO_POST.add('/api/ajan-beceri-karar')
 STUDIO_POST.update(('/api/ajan-beceri-oner', '/api/ajan-beceri-onay'))
 STUDIO_POST.update(('/api/meczup-kisisel-profil','/api/esin-kaynak', '/api/esin-fikir', '/api/esin-karar','/api/gelisim-notu'))
-STUDIO_POST.update(('/api/meczup-sohbet-onizle','/api/meczup-sohbet','/api/meczup-plan-onizle','/api/meczup-plan-onay',
+STUDIO_POST.update(('/api/meczup-sohbet-birak','/api/meczup-sohbet-onizle','/api/meczup-sohbet','/api/meczup-plan-onizle','/api/meczup-plan-onay',
                     '/api/meczup-plan-ai-onizle','/api/meczup-plan-ai-oner'))
 STUDIO_POST.update(('/api/muzik-onizle', '/api/muzik-kurtar', '/api/uretim-sonuc-bagla'))
 STUDIO_POST.update(('/api/firsat-gorev', '/api/kampanya-brief', '/api/kampanya-sonuc'))
@@ -274,7 +274,7 @@ PHONE_UNIFIED_POST = {'/api/ceviri','/api/telefon-karar','/api/telefon-talimat',
 # yalnız sohbet işlemlerine ve kart kararlarına ulaşır (ayar, bağlantı, anahtar, indirme ana cihazda kalır).
 PHONE_CHAT_READ = {'/api/meczup-sohbet', '/api/meczup-sohbet-durum', '/api/meczup-sohbet-surum'}
 PHONE_CHAT_ACTIONS = {
-    '/api/meczup-sohbet': None, '/api/meczup-sohbet-onizle': None,
+    '/api/meczup-sohbet': None, '/api/meczup-sohbet-onizle': None, '/api/meczup-sohbet-birak': None,
     '/api/hiyerarsi-islem': {'chat_launch', 'chat_undo', 'chat_dismiss', 'chat_context', 'chat_convert', 'stopped_retry',
                              'chat_compile', 'chat_ask_first', 'chat_suggestion_dismiss', 'chain_undo',
                              'plan_wait_cancel'},
@@ -284,7 +284,7 @@ PHONE_CHAT_ACTIONS = {
     '/api/flow-ses': {'undo', 'seen', 'continue_month', 'dismiss_offer'},
     '/api/model-bildirim': {'undo', 'seen', 'add'},  # add: M2c karakter önerisini ekle
     '/api/finans-masasi': {'seen', 'undo', 'withdraw'},  # S10: rapor kartı (Tamam, Geri al) ve öngörü geri çekme
-    '/api/eser-dosya': None,  # yalnız Flow kartındaki "Klibi getir" (flow_request), en çok 128 MB
+    '/api/eser-dosya': None,  # Flow kartındaki "Klibi getir" ya da M12 sohbet dosyası (chat_attach), en çok 128 MB
 }
 PHONE_CHAT_POST = set(PHONE_CHAT_ACTIONS)
 PHONE_FLOW_CLIP_MAX = 128 * 1024 * 1024
@@ -2582,6 +2582,24 @@ class Handler(BaseHTTPRequestHandler):
                 return {'assets': studio.rows(db.execute('SELECT * FROM assets WHERE work=? ORDER BY created DESC', (work,)))}
             raise ValueError('Bilinmeyen çalışma isteği.')
 
+    def chat_attach_target(self, query):
+        """M12: sohbetten eklenen dosyanın eseri — sohbetin eseri (son 3 saatin bağlamı), yoksa son çalışılan eser.
+        Telefondan da gelir (en çok 128 MB); teklif/iş/operasyon kimliği taşıyamaz."""
+        if query.get('quote') or query.get('job') or query.get('operation') or query.get('flow_request'):
+            raise PermissionError('Sohbet dosyası yalnız esere eklenir.')
+        size = int(self.headers.get('Content-Length', '0') or 0)
+        if getattr(self, 'phone_session', False) and not 0 < size <= PHONE_FLOW_CLIP_MAX:
+            raise ValueError('Telefondan eklenen dosya 1 bayt ile 128 MB arasında olmalı.')
+        with database() as db:
+            works = meczup_routing.works_for(db)
+            ids = {w['id'] for w in works}
+            if query.get('work') not in ids:
+                found = (meczup_routing.conversation_work(db, works=works) or {}).get('work')
+                chosen = found if found in ids else (meczup_routing.last_work(db, works) or {}).get('id')
+                if not chosen:
+                    raise ValueError('Önce bir eser aç; dosya bir esere eklenir.')
+                query['work'] = chosen
+
     def phone_flow_clip(self, query):
         """S9: telefondan yalnız açık bir Flow isteğinin klibi gelir (doğrudan tablete; bulut yok, ücret yok)."""
         request_id = str(query.get('flow_request') or '')
@@ -3843,6 +3861,9 @@ class Handler(BaseHTTPRequestHandler):
                 with database() as db:
                     return meczup_plan_ai.preview(db,data,TOKEN,model)
             return meczup_plan_ai.propose(database,data,TOKEN,model,ask_gemini,paid_requests.run)
+        if path=='/api/meczup-sohbet-birak':  # M12: yarım kalan istekleri bırak (yeniden gönderilmez)
+            with database() as db:
+                return meczup_dialogue.dismiss_unresolved(db,data.get('request_ids'))
         if path in ('/api/meczup-sohbet-onizle', '/api/meczup-sohbet'):
             mode=studio.field(data,'mode',10)
             chosen_model=studio.field(data,'model',100,False)
@@ -4707,9 +4728,18 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 if path == '/api/eser-dosya':
                     upload_query = dict(parse_qsl(request.query, keep_blank_values=True))
-                    if getattr(self, 'phone_session', False):
+                    chat_attach = upload_query.get('chat_attach') == '1'  # M12: sohbetten dosya (telefon da)
+                    if chat_attach:
+                        self.chat_attach_target(upload_query)
+                    elif getattr(self, 'phone_session', False):
                         self.phone_flow_clip(upload_query)
                     result = self.save_asset(upload_query)
+                    if chat_attach:
+                        with database() as db:
+                            work = studio.work_row(db, upload_query['work'])
+                            seen = atelier_hierarchy.inspect_uploaded_files(db, asset_root(), work['id'], [result['id']])
+                            result['chat'] = meczup_dialogue.attach_turn(db, work['title'], [upload_query['name']],
+                                                                         seen.get('detected'))
                 elif path == '/api/ses-yazi':
                     if getattr(self, 'phone_session', False) or self.client_address[0] not in ('127.0.0.1', '::1'):
                         raise ValueError('Sesle yazma bu yoldan yalnız tablette çalışır.')

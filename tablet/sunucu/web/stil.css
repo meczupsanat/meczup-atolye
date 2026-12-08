@@ -2408,3 +2408,25 @@ body.phone .phone-chat-host .chat-settings > summary { min-height: 48px; display
   position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 1200;
   width: min(520px, calc(100% - 24px)); box-shadow: 0 10px 34px #0009;
 }
+
+/* M12: telefonda sohbet ayarları yazma satırında ⚙; açılınca satırın üstünde katman, sohbet itilmez. */
+body.phone .chat-panel .chat-composer { position: relative; overflow: visible; }
+body.phone .chat-entry-row > details.chat-settings { flex: 0 0 auto; margin: 0; }
+body.phone .chat-entry-row > details.chat-settings > summary {
+  list-style: none; display: inline-flex; align-items: center; justify-content: center;
+  min-width: 48px; min-height: 48px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer;
+}
+body.phone .chat-entry-row > details.chat-settings > summary::-webkit-details-marker { display: none; }
+body.phone .chat-entry-row > details.chat-settings[open] > .chat-settings-body {
+  position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); z-index: 5; padding: .75rem;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.45);
+}
+.chat-unresolved { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; color: var(--muted); font-size: .85rem; margin: .3rem 0; }
+.meczup-dialogue-turn.is-pending { opacity: .75; }
+.meczup-md p { margin: 0 0 .45rem; }
+.meczup-md p:last-child { margin-bottom: 0; }
+.meczup-md ul, .meczup-md ol { margin: .2rem 0 .45rem 1.2rem; padding: 0; }
+.meczup-md code { font-family: ui-monospace, monospace; font-size: .9em; background: rgba(255,255,255,.07); padding: 0 .25em; border-radius: 4px; }
+.meczup-md pre { white-space: pre-wrap; font-size: .85rem; background: rgba(0,0,0,.25); padding: .5rem; border-radius: 8px; }
+.meczup-md a { color: var(--gold); }
+body .chat-settings-body > label { display: flex; gap: .5rem; align-items: flex-start; }
