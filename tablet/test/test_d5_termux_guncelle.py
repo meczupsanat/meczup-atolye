@@ -107,6 +107,8 @@ class TermuxUpdateTests(unittest.TestCase):
         full = {**os.environ, 'PATH': f'{self.bin}:{os.environ["PATH"]}', 'FAKE_CERT': self.cert,
                 'OPENED': str(self.tmp / 'opened.txt'), 'MECZUP_KEYSTORE_PATH': str(self.ks),
                 'MECZUP_KEYSTORE_PASSWORD': 'parola-deneme', 'MECZUP_OUT_DIR': str(self.out), 'HOME': str(self.tmp)}
+        full.pop('ANDROID_SDK_ROOT', None)  # CI'daki gerçek SDK araçları sahte APK'yı açamaz (run_script gibi)
+        full.pop('ANDROID_HOME', None)
         r = subprocess.run(['bash', str(alone / 'termux_guncelle.sh'), str(self.ci)], env=full,
                            capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
