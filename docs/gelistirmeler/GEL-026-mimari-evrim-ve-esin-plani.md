@@ -113,3 +113,15 @@ Bu plan, mevcut Atölye kaynak kodunun doğrudan satır satır incelenmesi ile a
    `SON_HAL.md` 8f tamamlandığında araya kurulum sokmadan doğrudan `GEL-026-A` (kalan parça varsa) → `GEL-026-B` → `GEL-026-C` → `GEL-026-D` her biri atomik commit'ler, Python birim/entegrasyon testleri ve gerçek Chrome Playwright senaryolarıyla uygulanır.
 3. **3. Aşama — Tek Kurulum ve Gerçek Kabul (`Kapanış`):**
    Hem `SON_HAL.md` hem `GEL-026` eksiksiz tamamlanıp tam CI yeşil geçtiğinde tek sürüm yükseltme (`surum_yukselt.py`) → CI'dan imzasız APK → Termux `.p12` imza + kurulum → `S29` uygulama içi kabul sihirbazı → `S17` Eşik Bölüm 2 (*O Tek Virane*) gerçek üretim kabulü → `main` birleştirmesi.
+
+---
+
+## 6. Sahip kararları (8 Aralık 2026)
+
+1. **Kurulum her şey bitince:** SON_HAL 8f kalanı + GEL-026-A..D tamamlanmadan ara kurulum yok (`K16` aynen).
+2. **Öğrenen yetenekler soğuk başlar:** B1–B4, D2 (aykırı başarı, yorum madenciliği) ilk kurulumdan sonra gerçek veri görür. Temkinli başlarlar (önce kayıt + öneri, ölçüt birikince devreye girer); eşikler ilk gerçek kullanımdan sonra bir kez ayarlanır.
+3. **Cihazda doğrulanacaklar Kapanış kabulünün ilk adımıdır** (SON_HAL 8f "Açık" satırı): bulunan sorun kendi yerinde düzeltilir.
+4. **İyileştirme önerileri önce sahibe söylenir**, listeye sahip onaylarsa numarayla girer (§1.2 bu şekilde okunur). Yön: manuel olan her şey azami düzeyde otomatiğe.
+5. **D1-2 çoklu konsept/niş hesap** çok sonraki iş; şimdilik yalnız temel. Not: X'in yapay etkileşim/hesap manipülasyonu kuralları — her hesabın kendi kimliği ve kuralı olur, paylaşım sahip ya da Meczup onayında kalır.
+6. **Aynı dalda aynı anda tek oturum** çalışır; her oturum başında `git fetch`.
+7. **M17 inceleme listesi A3'ü kapsar:** 173 öğenin her biri için "Meczup'a mı, ilgili oda/ajan sohbetine mi söylenir" sütunu da tutulur.
