@@ -1739,8 +1739,9 @@ async function showOpportunities() {
     studioField('Meczup’a uygunluk gerekçesi', reason), studioField('Önerilen iş', proposed),
     studioField('Sinyalin kapsamı ve erişim sınırı', scope),
     studioField('Kaynağı kontrol ettiğin tarih', checked), studioField('Başvuru koşulları ve not', note), radarExtra, save.action);
-  const create = companyDetails('Fırsat ekle veya güncelle');
-  create.append(save.form);
+  // M17-c6: radar ve oda taramaları yarışma/festival çağrılarını fırsat defterine kendisi işler (GEL-025 K9).
+  const create = companyDetails('Elle seçenekler · fırsatı kendin ekle ya da düzelt');
+  create.append(element('p', 'Radar ve oda taramaları yarışma ve çağrıları buraya kendiliğinden işler.', 'sub'), save.form);
   panel.append(create);
   if (!items.length) panel.append(element('p', 'Kayıtlı fırsat yok.'));
   const priorityLabels = {acil:'Acil', incelemeye_deger:'İncelemeye değer', bekle:'Bekle'};
@@ -2897,19 +2898,26 @@ async function showWorkAnalysis(id) {
         ' dakika izlenme · +' + metrics.subscribersGained + ' / −' + metrics.subscribersLost + ' abone';
       const source = 'YouTube Analytics · ' + report.title + ' · ' + period + '\n' + summary + '\n' + url;
       card.append(element('p', summary));
-      if (work.rooms.includes('marketing')) {
-        card.append(studioButton('Kampanya taslağına al', () => showCampaigns({
+      {
+        // M17-c6: Pazarlama erişimi yoksa iş verilince kendisi açılır (Meczup işe göre oda açtığı gibi).
+        card.append(studioButton('Kampanya taslağına al', async () => { await ensureWorkRoom(work, 'marketing'); return showCampaigns({
           work:work.id, title:(work.title + ' · YouTube tanıtımı').slice(0,120), channel:'YouTube',
           url, plan:source
-        })), studioButton('Pazarlama ajanıyla değerlendir', () => showConversation(
+        }); }), studioButton('Pazarlama ajanıyla değerlendir', async () => { await ensureWorkRoom(work, 'marketing'); return showConversation(
           'marketing', 'Kampanya Stratejisti', work.id, null,
-          'Bu ölçüme dayanarak hedef, başarı ölçütü ve bütçe üst sınırı içeren bir kampanya taslağı öner.\n' + source)));
-      } else {
-        card.append(studioButton('Esere Pazarlama erişimi ekle', () => showWorks(work)));
+          'Bu ölçüme dayanarak hedef, başarı ölçütü ve bütçe üst sınırı içeren bir kampanya taslağı öner.\n' + source); }));
       }
     }
     panel.append(card);
   }
+}
+
+// M17-c6: bir iş bir odaya gidiyorsa ve eserde o oda kapalıysa erişim kendisi açılır (yerel kayıt, harcama yok).
+async function ensureWorkRoom(work, room) {
+  if (work.rooms.includes(room)) return;
+  const rooms = [...work.rooms, room];
+  await api('/api/eser', {id:work.id, title:work.title, kind:work.kind, rooms});
+  work.rooms = rooms;
 }
 
 function ledgerAmount(amount, currency, scale) {

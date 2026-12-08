@@ -92,12 +92,15 @@ function renderNextRoundSection() {
       await load();
     });
     add.form.append(studioField('Yeni fikir', own), add.action);
+    // M17-c6: kutu konuşmalardan ve teslimlerden kendisi dolar (S21 scope_brake); kendi fikrini eklemek sahibin seçimi.
+    const elle = companyDetails('Elle seçenekler · kendi fikrini ekle');
+    elle.append(add.form);
     const copy = studioButton('Listeyi metin olarak kopyala', async () => {
       const {markdown} = await api('/api/sonraki-tur?format=md');
       try { await navigator.clipboard.writeText(markdown); notify('Liste panoya kopyalandı.'); }
       catch { host.append(element('pre', markdown)); }
     });
-    host.append(list, add.form, copy);
+    host.append(list, elle, copy);
   };
   wrap.addEventListener('toggle', () => { if (wrap.open) load().catch(err => host.replaceChildren(element('p', err.message, 'studio-error'))); });
   load().catch(() => {});
@@ -123,13 +126,15 @@ function renderErrorLogSection() {
         element('p', item.origin_label + ' · ' + (item.screen || '—') + ' · ' + item.version + ' · ' +
           item.count + ' kez · son ' + studioDate(item.last_seen) + ' · ' + item.state_label, 'sub'));
       const actions = element('div', '', 'studio-actions');
-      actions.append(studioButton('Hata taslağı', async () => {
-        const draft = await api('/api/hata-kaydi-karar', {action: 'draft', id: item.id});
-        const text = '# ' + draft.title + '\n\n' + draft.body;
-        try { await navigator.clipboard.writeText(text); notify('GitHub hata taslağı panoya kopyalandı.'); }
-        catch { card.append(element('pre', text)); }
-        await load();
-      }));
+      // M17-c6: taslak düğmesi kalktı; bölüm açılınca özel içeriği ayıklanmış taslak kendisi yazılır (yerel, 0 token).
+      const draftBox = companyDetails('GitHub hata taslağı');
+      draftBox.addEventListener('toggle', () => {
+        if (!draftBox.open || draftBox.querySelector('pre')) return;
+        api('/api/hata-kaydi-karar', {action: 'draft', id: item.id})
+          .then(draft => draftBox.append(element('pre', '# ' + draft.title + '\n\n' + draft.body)))
+          .catch(err => draftBox.append(element('p', err.message, 'studio-error')));
+      });
+      card.append(draftBox);
       // D14(f): GitHub bağlıysa taslak tek dokunuşla Issues'a (bu dokunuş sahibin onayı).
       if (github.connected) actions.append(studioButton('GitHub’a gönder', async () => {
         const sent = await api('/api/github-taslak', {action: 'send', kind: 'hata', id: item.id});

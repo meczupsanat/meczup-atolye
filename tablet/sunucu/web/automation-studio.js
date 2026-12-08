@@ -193,14 +193,16 @@ function renderMultiSocialSection(reload) {
         );
         const roomSel = studioSelect([['', 'Ana Meczup (Genel)'], ...(data.rooms || []).map(r => [r, roomNames[r] || r])]);
         roomSel.value = acc.room || '';
+        roomSel.setAttribute('aria-label', acc.label + ' · oda eşlemesi');
+        // M17-c6: kaydet düğmesi kalktı; oda seçimi değişince kendisi kaydedilir.
+        roomSel.addEventListener('change', () => studioAction(roomSel, async () => {
+          await api('/api/sosyal-hesaplar', {action: 'bind', id: acc.id, room: roomSel.value});
+          notify('Hesap oda eşlemesi güncellendi.');
+          await load();
+        }));
         const row = element('div', '', 'studio-actions-row');
         row.append(
           roomSel,
-          studioButton('Oda eşlemesini kaydet', async () => {
-            await api('/api/sosyal-hesaplar', {action: 'bind', id: acc.id, room: roomSel.value});
-            notify('Hesap oda eşlemesi güncellendi.');
-            await load();
-          }),
           studioButton('Ana hesap yap', async () => {
             await api('/api/sosyal-hesaplar', {action: 'bind', id: acc.id, is_primary: true});
             notify(acc.label + ' ana hesap yapıldı.');
@@ -734,7 +736,8 @@ function renderLivingAutomationSection(onReload, part = 'all') {
 
     // 6. Optional manual topic trigger (tucked inside collapsible details, never primary UI)
     const manualBox = element('details', '', 'studio-record');
-    manualBox.append(element('summary', 'İsteğe bağlı: Belirli bir konu için anlık taslak üret'));
+    // M17-c6: gündem ve rutin yorumlar için taslaklar kendiliğinden yazılır; belirli bir konu sahibin seçimi.
+    manualBox.append(element('summary', 'Elle seçenekler · belirli bir konu için taslak'));
     const topic = studioControl('input', {required: true, maxLength: 300, placeholder: 'Örn. Yeni beste ipucu, edebiyat sözü, gündem notu…'});
     const plat = studioSelect([['x', 'X (Twitter)'], ['instagram', 'Instagram'], ['youtube', 'YouTube Topluluk / Shorts'], ['tiktok', 'TikTok']]);
     const fmt = studioSelect([['', 'Otomatik biçim'], ['kisa_fikir', 'Kısa fikir'], ['tartisma', 'Tartışma'], ['anket', 'Anket'], ['uzun_yazi', 'Uzun yazı']]);

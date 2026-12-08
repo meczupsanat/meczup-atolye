@@ -44,10 +44,11 @@ finally:fx.doCleanups()
   await row.getByText(/Sonraki turda · Meczup/).waitFor();
   await row.getByRole('button',{name:'Geri al'}).click();
   await row.getByText(/Yeni · Meczup/).waitFor();
-  // S20 kartı: taslak tek dokunuşla hazırlanır.
+  // S20 kartı / M17-c6: taslak düğmesi yok; bölüm açılınca taslak kendisi yazılır.
   await page.locator('summary').filter({hasText:/^Hata kaydı/}).click();
   await page.getByText(/^Hata kaydı · 1 yeni/).waitFor();
-  await page.getByRole('button',{name:'Hata taslağı'}).click();
+  await page.locator('summary').filter({hasText:/^GitHub hata taslağı$/}).click();
+  await page.locator('details pre').filter({hasText:/^# /}).waitFor();
   await waitForPageState(page,async()=>(await api('/api/hata-kaydi')).items[0].state==='drafted');
   // S28: dokunuşlar sayılır (düğme adı saklanmaz), oda karnesinde "Sahip dokunuşu" satırı görünür.
   await page.evaluate(()=>flushOwnerTouches(false));

@@ -219,7 +219,8 @@ function memorySeriesCard(series, reload) {
     row.append(element('strong', work.title), element('p', '⚠ Seri kararları bu esere ulaşmıyor.', 'memory-warning'));
     const choice = studioSelect(series.series.map(name => [name, name]));
     choice.setAttribute('aria-label', work.title + ' için seri');
-    const actions = element('div', '', 'studio-actions');
+    // M17-c6: adı seriyi taşıyan eser kendisi bağlanır (memory_unify.auto_link); adı geçmeyen eseri bağlamak sahibin seçimi.
+    const actions = companyDetails('Elle seçenekler · seriye bağla');
     actions.append(choice, studioButton('Seriye bağla', async () => {
       await api(MEMORY_API, {action: 'series_link', work: work.work, series: choice.value, confirmed: true});
       reload();
@@ -306,7 +307,10 @@ function memoryAgendaBlock(data, reload) {
     reload();
   });
   form.form.append(studioField('Başlık', title), studioField('Not', note), studioField('Kaç gün geçerli', days), form.action);
-  block.append(list, form.form);
+  // M17-c6: gündem ve özel günler kendiliğinden izlenir (GEL-025 K9); kendi gündem kaydını eklemek sahibin seçimi.
+  const elle = companyDetails('Elle seçenekler · gündeme kendin ekle');
+  elle.append(form.form);
+  block.append(list, elle);
   return block;
 }
 

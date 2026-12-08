@@ -26,6 +26,11 @@ büyür (M17-c1, c2 …); kalkan düğme geri gelmez.
   (`delivery_review.auto_claims`); ses aralığı seçilmezse ses bütünüyle kullanılır (bölüm seçmek Elle'de);
   üretimde sahne planı film tahtasında sesten kendisi çıkar (KURGU-01 denemesi Elle'de); 6 kare kolaj ve SRT
   süre denetimi kendiliğinden; çok dosyalı paket sahibin dosyalarıyla Elle'de, roller dosya türünden dolar.
+* c6 · kayıt/hafıza: hesap–oda eşlemesi seçim değişince kendisi kaydedilir; Pazarlama erişimi iş verilince
+  kendisi açılır (`ensureWorkRoom`); hata taslağı bölüm açılınca kendisi yazılır. Kendiliğinden olanların elle
+  karşılıkları "Elle seçenekler" altında: seriye bağla (adı seriyi taşıyan eser `memory_unify.auto_link` ile
+  kendisi bağlanır), gündeme kendin ekle (K9 gündem), kendi fikrini ekle (S21 kutu kendisi dolar), fırsatı kendin
+  ekle (radar fırsatları kendisi işler), belirli bir konu için taslak (gündem taslakları kendisi yazılır).
 """
 import unittest
 from pathlib import Path
@@ -46,11 +51,13 @@ class GoneButtons(unittest.TestCase):
                               'Reklam planını önizle (harcama yapmaz)', 'Zamanlı yayını önizle (publishAt)',
                               'Kapak / seri değişikliğini önizle', 'Altyazı onarımını önizle',
                               'Dil paketini sabitle'),
-        'calisma.js': ('Coinbase fiyatını getir', 'Yerel müzik kaydını kurtar', 'Yerel kaydı ve işlem bağlantısını tamamla',
+        'calisma.js': ('Esere Pazarlama erişimi ekle', 'Coinbase fiyatını getir', 'Yerel müzik kaydını kurtar', 'Yerel kaydı ve işlem bağlantısını tamamla',
                        "writeMemory(null, '', item.title + '\\n' + item.date, 'Kaynak')", "companyDetails('Klasörü değiştir')"),
         'project-center.js': ('Yerel sonucu kurtar', 'Bu kayıtlı sonucu yerelden kurtar'),
         'cinecode-player.js': ('6 Kare Ön Kontrol Kolajı',),
         'kurgu.js': ('SRT sürelerini denetle ve ilk altyazıyı önizle',),
+        'automation-studio.js': ('Oda eşlemesini kaydet',),
+        'kayitlar.js': ("studioButton('Hata taslağı'",),
     }
 
     def test_manual_buttons_do_not_come_back(self):
@@ -232,6 +239,34 @@ class FilesAndSourcesPlaceThemselves(unittest.TestCase):
         self.assertIn("checkCaptions().catch(", source('kurgu.js'))
         lineage = (WEB.parent / 'delivery_lineage.py').read_text(encoding='utf-8')
         self.assertIn('if not clip or data.get', lineage)  # aralık yoksa koruma yok: ses bütünüyle kullanılır
+
+
+
+class RecordsAndMemoryCarryThemselves(unittest.TestCase):
+    """c6: kayıt/hafıza öğeleri."""
+
+    def test_automatic_paths_exist_in_code(self):
+        server = WEB.parent
+        self.assertIn('def auto_link(db):', (server / 'memory_unify.py').read_text(encoding='utf-8'))
+        self.assertIn("'room': 'analysis',", (server / 'character_engine.py').read_text(encoding='utf-8'))  # fırsat yakalama
+        self.assertIn('scope_brake.capture(', (server / 'company_ops.py').read_text(encoding='utf-8'))  # S21 kutu
+
+    def test_choices_save_and_rooms_open_by_themselves(self):
+        auto = source('automation-studio.js')
+        self.assertIn("roomSel.addEventListener('change', () => studioAction(roomSel, async () => {", auto)
+        calisma = source('calisma.js')
+        self.assertIn('async function ensureWorkRoom(work, room) {', calisma)
+        self.assertEqual(calisma.count("await ensureWorkRoom(work, 'marketing')"), 2)
+        kayit = source('kayitlar.js')
+        self.assertIn("companyDetails('GitHub hata taslağı')", kayit)
+        self.assertIn("api('/api/hata-kaydi-karar', {action: 'draft', id: item.id})", kayit)
+
+    def test_manual_counterparts_live_under_elle(self):
+        for name, label in (('hafiza.js', 'Elle seçenekler · seriye bağla'), ('hafiza.js', 'Elle seçenekler · gündeme kendin ekle'),
+                            ('kayitlar.js', 'Elle seçenekler · kendi fikrini ekle'),
+                            ('calisma.js', 'Elle seçenekler · fırsatı kendin ekle ya da düzelt'),
+                            ('automation-studio.js', 'Elle seçenekler · belirli bir konu için taslak')):
+            self.assertIn(label, source(name), name)
 
 
 if __name__ == '__main__':
