@@ -208,6 +208,44 @@ def _to_room(db, run, key, text):
     return True
 
 
+def say(db, conversation, key, text):
+    """M18: Meczup'un tek satırı işin verildiği sohbete (bir kez, 0 token). Döner: tur kimliği ('' yazılmadıysa)."""
+    import meczup_intent
+    marker = 'bildirim:' + hashlib.sha256(key.encode()).hexdigest()[:40]
+    if not conversation or conversation == 'meczup':
+        return marker if _has(db, 'meczup_conversation') and post(db, key, text) else ''
+    try:
+        scope = meczup_intent.parse_conversation(conversation)
+    except ValueError:
+        return ''
+    if not _has(db, 'conversation') or db.execute('SELECT 1 FROM conversation WHERE id=?', (marker[:64],)).fetchone():
+        return ''
+    speaker = scope['agent'] or 'Meczup'
+    db.execute('INSERT INTO conversation VALUES (?,?,?,?,?,?,?,?)',
+               (marker[:64], scope['work'], scope['room'], scope['agent'], '',
+                json.dumps([{'agent': speaker, 'text': text[:2000]}], ensure_ascii=False), '[]', studio.stamp()))
+    return marker[:64]
+
+
+def latest_turn(db, conversation):
+    """Sohbetin son turunun kimliği (Meczup sohbetinde istek kimliği)."""
+    import meczup_intent
+    if not conversation or conversation == 'meczup':
+        if not _has(db, 'meczup_conversation'):
+            return ''
+        row = db.execute('SELECT request_id FROM meczup_conversation ORDER BY created DESC, rowid DESC LIMIT 1').fetchone()
+        return row[0] if row else ''
+    try:
+        scope = meczup_intent.parse_conversation(conversation)
+    except ValueError:
+        return ''
+    if not _has(db, 'conversation'):
+        return ''
+    row = db.execute('SELECT id FROM conversation WHERE work=? AND room=? AND agent=? ORDER BY created DESC, rowid DESC '
+                     'LIMIT 1', (scope['work'], scope['room'], scope['agent'])).fetchone()
+    return row[0] if row else ''
+
+
 def _approved(db, titles, since):
     """M2: sahip son paketi onaylayınca sonuç aynı sohbete bir kez döner (karar istemez)."""
     posted = 0

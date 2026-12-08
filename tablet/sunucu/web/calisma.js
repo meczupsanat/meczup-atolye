@@ -1894,7 +1894,7 @@ async function showGoogleReports() {
 
 async function openTodayItem(item) {
   // M15: sohbet sorusu ve plan bekleyen iş sohbette doğar; dokununca sohbet açılır (karar satırdaki düğmelerde).
-  if ((item.kind === 'chat_offer' || item.kind === 'plan_wait') && typeof showMeczupChat === 'function') return showMeczupChat('', true);
+  if ((item.kind === 'chat_offer' || item.kind === 'plan_wait' || item.kind === 'owner_need') && typeof showMeczupChat === 'function') return showMeczupChat('', true);
   if (item.kind === 'publication') return showPublication({}, item.id);
   if (item.kind === 'character_post' && typeof openTodayCharacterPost === 'function') return openTodayCharacterPost(item.id);
   if (item.kind === 'comment' && typeof openTodayComment === 'function') return openTodayComment(item.id);
@@ -2024,7 +2024,7 @@ function renderToday(data) {
         hierarchy:'Meczup Paketi', character_post:'Otomatik Paylaşım',
         comment:'Yorum Yanıtı', specialist_suggestion:'Uzman Önerisi',
         research_pitch:'Bağımsız Araştırma Önerisi', skill_growth:'Beceri Gelişimi', owner_action:'Otomasyon önerisi',
-        chat_offer:'Sohbet sorusu', plan_wait:'Meczup'
+        chat_offer:'Sohbet sorusu', plan_wait:'Meczup', owner_need:'Meczup soruyor'
       }[item.kind] || item.kind;
       const detail = item.kind === 'team' ? roomNames[item.detail] || item.detail : item.detail;
       const key = todayItemKey(item);
@@ -2045,6 +2045,8 @@ function renderToday(data) {
       }));
       // M15: sohbetteki soru burada da cevaplanır; sohbet satırı kendiliğinden kapanır (aynı kayıt).
       if (item.kind === 'chat_offer') row.append(...todayOfferActions(item, row));
+      // M18: ajanın sahipten istediği malzeme/onay ya da Meczup'un oda önerisi — sohbetteki sorunun aynısı.
+      if (item.kind === 'owner_need') row.append(...todayOwnerActions(item));
       // M4: kod gerektirmeyen otomasyon önerisi (güven ver, onayı kaldır, Meczup yapsın) — tek dokunuş.
       if (item.kind === 'owner_action') row.append(...todayOwnerActions(item));
       if (item.kind === 'plan_wait') row.append(studioButton('Geri al', async () => {
@@ -2071,21 +2073,33 @@ function renderToday(data) {
 function todayItemKey(item) {
   if (item.kind === 'hierarchy') return (item.lane === 'blocked' ? 'durdu:' : 'paket:') + item.id;
   if (item.kind === 'owner_action') return item.id;  // "guven:<birim>" ya da "oto:<kimlik>"
-  const prefix = {chat_offer:'soru', character_post:'paylasim', comment:'yorum', publication:'yayin',
+  const prefix = {chat_offer:'soru', owner_need:'ihtiyac', character_post:'paylasim', comment:'yorum', publication:'yayin',
     specialist_suggestion:'uzman', research_pitch:'arastirma', skill_growth:'beceri'}[item.kind];
   return prefix ? prefix + ':' + item.id : '';
 }
 
 // M4: otomasyon önerisi — uygula (bu cihazdaki ayar istemcide değişir) · Hayır. Uygulanınca özette Geri al satırı.
 function todayOwnerActions(item, after = () => refreshToday(true)) {
+  // M18: ajanın sahipten istediği malzeme/onay (cevap kutusu) ya da Meczup'un oda önerisi — aynı iki dokunuş;
+  // "Hayır" ihtiyaçta "gerek yok, varsayımla sürdür", öneride "ekleme" demektir. Sohbette cevaplanırsa buradan kalkar.
+  const input = item.needs_answer ? studioControl('input', {maxLength: 1500, placeholder: 'Cevabın'}) : null;
+  if (input) input.setAttribute('aria-label', 'Cevabın');
   const decide = action => async () => {
+    if (item.kind === 'owner_need') {
+      if (action === 'apply' && input && !input.value.trim()) return input.focus();
+      const result = await api('/api/hiyerarsi-islem', {action: 'need_reply', id: item.id,
+        decision: action === 'apply' ? (input ? 'answer' : 'add') : 'decline', answer: input ? input.value.trim() : ''});
+      if (result.message) notify(result.message);
+      return after();
+    }
     if (action === 'apply' && item.client_pref) {
       try { localStorage.setItem('meczup-ayar-' + item.client_pref, item.client_value); } catch {}
     }
     await api('/api/model-bildirim', {id: item.id, action});
     await after();
   };
-  return [studioButton(item.apply_label || 'Uygula', decide('apply')), studioButton('Hayır', decide('decline'))];
+  return [...(input ? [input] : []), studioButton(item.apply_label || 'Uygula', decide('apply')),
+    studioButton('Hayır', decide('decline'))];
 }
 
 // M15: "İş olarak başlatayım mı?" / "Hangi eser için?" — Başlat (ya da eser seçimi) · Sohbet olarak kalsın.

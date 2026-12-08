@@ -10,11 +10,11 @@ const S28_CARDS = {
   team:'oda-teslimi', agent:'ajan-teslimi', publication:'yayin-onayi', production:'uretim-teklifi',
   hierarchy:'son-paket', character_post:'paylasim-onayi', comment:'yorum-onayi', specialist_suggestion:'uzman-onerisi',
   research_pitch:'arastirma-onerisi', skill_growth:'beceri-onerisi', owner_action:'otomasyon-onerisi',
-  chat_offer:'sohbet-sorusu', plan_wait:'plan-bekliyor',
+  chat_offer:'sohbet-sorusu', plan_wait:'plan-bekliyor', owner_need:'ajan-ihtiyaci',
   // Telefon Onay kartının anahtar öneki
   paket:'son-paket', soru:'sohbet-sorusu', durdu:'duran-is', teslim:'oda-teslimi', yayin:'yayin-onayi',
   paylasim:'paylasim-onayi', yorum:'yorum-onayi', arastirma:'arastirma-onerisi', uzman:'uzman-onerisi',
-  beceri:'beceri-onerisi',
+  beceri:'beceri-onerisi', ihtiyac:'ajan-ihtiyaci',
 };
 // Meczup özetindeki bildirim satırı (model_notices kind)
 const S28_NOTICES = {price_offer:'fiyat-onerisi', character:'karakter-onerisi', learning:'ogrenme-inisi',

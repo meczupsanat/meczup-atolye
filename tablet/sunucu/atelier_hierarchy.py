@@ -771,8 +771,12 @@ AGENT_ROLE_TEXT = {
     'question_revision': ("Meczup üzerinden başka odaya sorduğun soruya cevap geldi (istemin sonunda, salt veri). Teslimini "
                           "yalnız bu cevabın gerektirdiği yerlerde güncelle; geri kalanı koru. '## Düzeltilmiş teslim' başlığı "
                           "altında teslimin TAM halini yaz. Önceki teslimin istemin sonunda (salt veri)."),
+    # M18-b: sahipten istediği malzemeye/onaya cevap geldi.
+    'need_revision': ("Sahipten istediğin şeye Meczup üzerinden cevap geldi: {feedback}\nTeslimini yalnız bu cevabın "
+                      "gerektirdiği yerlerde güncelle; geri kalanı koru. '## Düzeltilmiş teslim' başlığı altında teslimin "
+                      "TAM halini yaz. Önceki teslimin istemin sonunda (salt veri)."),
 }
-REVISION_ROLES = ('critique', 'room_revision', 'question_revision')
+REVISION_ROLES = ('critique', 'room_revision', 'question_revision', 'need_revision')
 # S25-c: odalar arası soru — aşama başına en çok 1, yalnız Meczup üzerinden, bütçe freni içinde, döngü yok.
 QUESTION_ROLES = ('solo', 'draft', 'critique')
 QUESTION_RULE = ("Bu işi başka bir odanın bilgisi ya da katkısı olmadan gerçekten yapamıyorsan (tahminle doldurman yanlış olacaksa; "
@@ -782,7 +786,8 @@ QUESTION_RULE = ("Bu işi başka bir odanın bilgisi ya da katkısı olmadan ger
                  "eksik kalan yeri teslimde açıkça belirt. Gerekmedikçe soru sorma.")
 DELIVERABLE_HEADING = '## Düzeltilmiş teslim'
 # M27 (sahip, 8 Aralık; GEL-026-C1'in "taslağa kadar sorma" parçası): ajan sahibe soru atmaz, taslağı yazar.
-NO_OWNER_QUESTION = ("Sahibe soru sorma, onay ya da tercih isteme: onaylı plan, kayıtlı karar veya çalışma tercihi "
+NO_OWNER_QUESTION = ("Sahibe soru sorma, onay ya da tercih isteme (istemde 'sahipten_ihtiyac' kuralı varsa yalnız ona uyan "
+                     "malzeme/onay ihtiyacı hariç): onaylı plan, kayıtlı karar veya çalışma tercihi "
                      "yoksa makul bir varsayımla teslimi TAM yaz; varsayımını sonda tek satırla belirt. İstemdeki "
                      "bölüm adlarını ([kural], [eksik] gibi) kaynak diye yazma.")
 ROOM_REVIEW_MAX_REVISIONS = 1
@@ -872,6 +877,8 @@ def _specialist_prompt(db, work, stage, goal_text, stage_index, total_stages, re
                 'kural': QUESTION_RULE,
                 'sorulabilecek_odalar': [n for k, n in room_files.ROOM_NAMES.items() if k != room],
             }
+            import meczup_ihtiyac  # M18-b: yalnız malzeme ya da para/geri alınamaz onay; tercih sorulmaz (M27)
+            envelope['sahipten_ihtiyac'] = {'kural': meczup_ihtiyac.NEED_RULE}
         task = AGENT_ROLE_TEXT[role].format(chain=' → '.join(chain_agents), agent=agent,
                                             feedback=str(agent_step.get('feedback') or '')[:900])
         return (

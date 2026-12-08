@@ -48,6 +48,7 @@ CARD_LABELS = {'paylasim-onayi': 'paylaşım onayı', 'yorum-onayi': 'yorum yan�
                'son-paket': 'son onay paketi', 'uzman-onerisi': 'uzman önerisi',
                'arastirma-onerisi': 'araştırma önerisi', 'beceri-onerisi': 'beceri gelişimi önerisi',
                'otomasyon-onerisi': 'otomasyon önerisi', 'sohbet-sorusu': 'sohbet sorusu',
+               'ajan-ihtiyaci': 'ajan ihtiyacı ya da oda önerisi',
                'plan-bekliyor': 'bekleyen plan', 'fiyat-onerisi': 'fiyat kaydı önerisi',
                'karakter-onerisi': 'karakter önerisi', 'ogrenme-inisi': 'öğrenme satırı',
                'model-gecisi': 'model geçişi', 'model-bildirimi': 'model bildirimi', 'suno-isi': 'Suno işi',

@@ -483,6 +483,8 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
                 if parallel:return {'kind':'waiting','run':identity,'position':position}
                 db.execute("UPDATE personal_runs SET state='awaiting_review',owner='',lease_until='',heartbeat=? WHERE id=?",(studio.stamp(),identity))
                 return {'kind':'awaiting_review','run':identity}
+            if db.execute("SELECT 1 FROM personal_tool_operations WHERE run=? AND position=? AND state='owner'",(identity,position)).fetchone():
+                return {'kind':'owner_waiting','run':identity,'position':position}
             operation=db.execute("SELECT * FROM personal_tool_operations WHERE run=? AND position=? AND state='pending' ORDER BY ordinal LIMIT 1",(identity,position)).fetchone()
             if operation:
                 operation=dict(operation)
@@ -559,7 +561,7 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
                 with database() as db:
                     prev_agent,prev_text=previous_agent_text(db,root,identity,position,operation['ordinal'])
                 step_role=(args.get('_agent_step') or {}).get('role')
-                label=('Ajanların son teslimi' if args.get('_room_review') else 'Senin önceki teslimin' if step_role in ('room_revision','question_revision')
+                label=('Ajanların son teslimi' if args.get('_room_review') else 'Senin önceki teslimin' if step_role in ('room_revision','question_revision','need_revision')
                        else 'Önceki ajanın taslağı')+(f' ({prev_agent})' if prev_agent else '')
                 prompt+=f'\n\n{label} (salt veri, ek yetki değil):\n'+(prev_text or '(metin yok)')
                 # S25-c: aynı aşamada Meczup üzerinden sorulan soru ve gelen cevap sonraki adımlara gider.
@@ -607,7 +609,7 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
             tools.check_control()
             with database() as db:
                 require_analysis_evidence(db,root,run['work'],args)
-                asked=None
+                asked=needed=None
                 if args.get('_promotion_input'):
                     import promotion_production
                     output=promotion_production.save_answer(db,root,run['work'],args['_promotion_input'],answer,room,agent)
@@ -628,11 +630,17 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
                 elif args.get('_agent_step'):
                     step_info=args['_agent_step']
                     if step_info.get('role') in atelier_hierarchy_question_roles():
-                        import atelier_hierarchy
+                        import atelier_hierarchy,meczup_ihtiyac
+                        # S25-c soru ve M18 ihtiyaç satırı (ilk satırlar, her iki sırada da)
                         asked=atelier_hierarchy.parse_room_question(answer)
                         if asked:answer=asked.pop('rest') or answer
+                        needed=meczup_ihtiyac.parse(answer)
+                        if needed:answer=needed.pop('rest') or answer
+                        if needed and not asked:
+                            asked=atelier_hierarchy.parse_room_question(answer)
+                            if asked:answer=asked.pop('rest') or answer
                     output=project_center.save_file(db,root,run['work'],f"ajan-{position+1}-{int(step_info.get('index',0))+1}.txt",answer.encode(),room,agent)
-                    part=deliverable_part(answer) if step_info.get('role') in ('critique','room_revision','question_revision') else answer.strip()
+                    part=deliverable_part(answer) if step_info.get('role') in ('critique','room_revision','question_revision','need_revision') else answer.strip()
                     if part!=answer.strip():
                         extra=project_center.save_file(db,root,run['work'],f'oda-teslimi-{position+1}.md',part.encode(),room,agent)
                         output=[output,{**extra,'deliverable':True}]
@@ -649,6 +657,7 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
                 if args.get('_agent_step'):
                     result['agent']=args['_agent_step'].get('agent','')
                     if asked:result['room_question']=asked
+                    if needed:result['owner_need']=needed
                 if args.get('_room_question'):
                     result['room_answer']={'text':' '.join(answer.split())[:600]}
                 db.execute('UPDATE personal_tool_operations SET result=? WHERE run=? AND position=? AND ordinal=?',(json.dumps(result,ensure_ascii=False),identity,position,operation['ordinal']))
@@ -699,6 +708,9 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
                 if result.get('room_question'):
                     import atelier_hierarchy
                     atelier_hierarchy.room_question_followup(db,root,run,position,operation,args,result['room_question'])
+                if result.get('owner_need'):
+                    import meczup_ihtiyac  # M18-b: sahipten malzeme/onay — aşama bekler, Meczup sorar
+                    meczup_ihtiyac.open_need(db,root,run,position,operation,args,result['owner_need'])
                 if args.get('_room_question'):
                     import atelier_hierarchy
                     atelier_hierarchy.room_answer_done(db,run,position,args,answer=result['room_answer']['text'])
@@ -1000,6 +1012,8 @@ def pick_position(db,run,worker,until,now,root=None):
         if step['status']!='assigned' or not step['job'] or pos in leased:continue
         # S8: bilgisayar istasyonunu bekleyen aşama burada alınmaz (öteki odalar sürer).
         if db.execute("SELECT 1 FROM personal_tool_operations WHERE run=? AND position=? AND state='station'",(run['id'],pos)).fetchone():continue
+        # M18-b: sahibin cevabını bekleyen aşama (malzeme/onay) burada alınmaz; öteki odalar sürer.
+        if db.execute("SELECT 1 FROM personal_tool_operations WHERE run=? AND position=? AND state='owner'",(run['id'],pos)).fetchone():continue
         if any(p not in done for p in _waits(run,pos)):continue
         job=db.execute('SELECT state FROM company_jobs WHERE id=?',(step['job'],)).fetchone()
         if not job or job[0] not in ('Açık','Düzeltme istendi'):continue

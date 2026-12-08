@@ -143,6 +143,17 @@ function phoneApprovalItems(data) {
     }, 'is-question', 'soru:' + q.id));
   }
 
+  // M18: ajanın sahipten istediği malzeme/onay ve Meczup'un oda önerisi (sohbette cevaplanırsa buradan kalkar).
+  for (const n of data.owner_needs || []) {
+    add(n.created, phoneApprovalCard(n.from + ' → Sen', n.title, n.question + ' · ' + n.goal, body => {
+      if (n.work_title) body.append(element('p', 'Eser: ' + n.work_title, 'sub'));
+      const row = element('div', '', 'flow-card-actions');
+      row.append(...todayOwnerActions({kind: 'owner_need', id: n.id, apply_label: n.apply_label, needs_answer: n.needs_answer},
+        async () => { await refreshUnifiedPhoneView(true); refresh(); }));
+      body.append(row);
+    }, 'is-question', 'ihtiyac:' + n.id));
+  }
+
   // Duran iş (kendiliğinden yeniden denenmeyecek): neden + Yeniden dene / Geri al.
   for (const st of data.stopped_decisions || []) {
     add(st.created, phoneApprovalCard('Meczup', [st.work_title, st.title].filter(Boolean).join(' · '),

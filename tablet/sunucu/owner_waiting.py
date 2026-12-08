@@ -157,6 +157,12 @@ def decisions(db):
 
     for item in chat_questions(db):
         add('soru:' + item['id'], item['from'], item['question'] + ' ' + item['title'])
+    try:  # M18: ajanın ihtiyacı ve Meczup'un oda önerisi
+        import meczup_ihtiyac
+        for item in meczup_ihtiyac.items(db):
+            add('ihtiyac:' + item['id'], item['from'], item['title'])
+    except Exception:
+        pass
     for item in stopped_decisions(db):
         add('durdu:' + item['id'], 'Meczup', 'Durdu: ' + item['title'])
     if _has(db, 'hierarchy_chains'):

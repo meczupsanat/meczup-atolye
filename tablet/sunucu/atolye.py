@@ -158,6 +158,7 @@ import social_accounts
 import autonomy_policy
 import character_engine
 import sohbet_eylem
+import meczup_ihtiyac
 import community_sync
 import dubbing_studio
 from youtube_test import PrivateTest, UploadOutcomeUnknown, video_id
@@ -543,6 +544,7 @@ def initialize():
         nightly_backup.initialize(db)
         meczup_intent.initialize(db)
         sohbet_eylem.initialize(db)
+        meczup_ihtiyac.initialize(db)
         meczup_planner.initialize(db)
         meczup_final_read.initialize(db)
         meczup_routing.initialize(db)
@@ -1376,6 +1378,32 @@ def acceptance_context():
         catalog = GEMINI_CATALOG
     return {'keys': {'free': bool(API_KEY), 'paid': bool(API_KEY_PAID), 'catalog': catalog is not None},
             'asset_root': str(asset_root())}
+
+
+def need_reply(message, conversation):
+    """M18: Meczup'un sorduğu ihtiyaç / oda önerisi sohbetin son turuysa sahibin doğal cevabı (0 token)."""
+    try:
+        return meczup_ihtiyac.reply(database, asset_root(), message, conversation, wake=WAKE, add_room=need_add_room)
+    except ValueError as exc:
+        return str(exc)
+
+
+def need_add_room(need_id):
+    """M18-c: "evet" — önerilen oda çalışan zincire eklenir."""
+    return meczup_ihtiyac.add_room(database, asset_root(), need_id, api_key=API_KEY,
+                                   default_gemini_model=(live_default_gemini_model(prefer_pro=True) if API_KEY else ''),
+                                   model_resolver=choose_zero_token_stage_model, wake=WAKE)
+
+
+def need_decide(need_id, decision, answer=''):
+    """Bugün / telefon: answer (cevap) · decline (varsayımla sürdür / ekleme) · add (öneriyi kabul)."""
+    if decision == 'answer':
+        return meczup_ihtiyac.answer(database, asset_root(), need_id, answer, wake=WAKE, via='Bugün')
+    if decision == 'decline':
+        return meczup_ihtiyac.decline(database, need_id, wake=WAKE, via='Bugün')
+    if decision == 'add':
+        return need_add_room(need_id)
+    raise ValueError('Geçersiz karar.')
 
 
 def free_agent_model():
@@ -2307,6 +2335,11 @@ def today_queue(db, work='', gemini=False):
             'status':q['question'],'detail':q['from'],'due':None,'created':q['created'],'lane':'approval',
             'when':q['when'],**({'choice':q['choice']} if q.get('choice') else {})}
            for q in owner_waiting.chat_questions(db,work)]
+    # M18: ajanın sahipten istediği malzeme/onay ve Meczup'un oda önerisi (sohbetteki sorunun aynısı).
+    needs=[{'kind':'owner_need','id':n['id'],'work':n['work'],'work_title':n['work_title'],'title':n['title'],
+            'status':n['question'],'detail':n['from']+' · '+n['goal'],'due':None,'created':n['created'],'lane':'approval',
+            'need_kind':n['need_kind'],'apply_label':n['apply_label'],'needs_answer':n['needs_answer']}
+           for n in meczup_ihtiyac.items(db,work)]
     waits=[{'kind':'plan_wait','id':w['id'],'work':w['work'],'work_title':w['work_title'],'title':w['title'],
             'status':'Plan bekliyor','detail':(w['note']+' · ' if w['note'] else '')+'modele ulaşınca kendim başlatacağım',
             'due':None,'created':w['created'],'lane':'running'} for w in owner_waiting.plan_waits(db,work)]
@@ -2315,7 +2348,7 @@ def today_queue(db, work='', gemini=False):
               'detail':a['detail'],'due':None,'created':a['created'],'lane':'approval','apply_label':a['apply_label'],
               **({'client_pref':a['client_pref'],'client_value':a['client_value']} if a.get('client_pref') else {})}
              for a in owner_actions.pending(db,'tablet')] if not work else []
-    return {'items':asked+actions+queue+waits, 'works':studio.rows(db.execute('SELECT id,title FROM works ORDER BY title'))}
+    return {'items':asked+needs+actions+queue+waits, 'works':studio.rows(db.execute('SELECT id,title FROM works ORDER BY title'))}
 
 
 def task_details(db, identity):
@@ -2543,11 +2576,12 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception:gateways=[]
                 # M15: sohbetteki sorular ve sahibin kararını bekleyen duran işler de Onay'da.
                 owner_questions=owner_waiting.chat_questions(db)
+                owner_needs=meczup_ihtiyac.items(db)  # M18
                 stopped_list=owner_waiting.stopped_decisions(db)
                 owner_waiting.phone_present()  # telefon bu özeti yalnız sayfa görünürken çeker
                 approvals_total=(len(pending_chains)+len(pending_posts)+len(comments_list)+len(pubs)+len(pending_suggestions)
                                  +len(pending_pitches)+len(pending_skills)+len(owner_action_list)+len(team_items)+room_cards
-                                 +len(owner_questions)+len(stopped_list))
+                                 +len(owner_questions)+len(stopped_list)+len(owner_needs))
                 chat_last=db.execute('SELECT MAX(created) FROM meczup_conversation').fetchone()[0] \
                     if db.execute("SELECT 1 FROM sqlite_master WHERE name='meczup_conversation'").fetchone() else ''
                 return {
@@ -2558,6 +2592,7 @@ class Handler(BaseHTTPRequestHandler):
                     'model':desk_overview.model_status(db,gemini=bool(API_KEY),gemini_paid=bool(API_KEY_PAID),gateways=gateways),
                     'hierarchy_approvals':pending_chains,
                     'owner_questions':owner_questions,
+                    'owner_needs':owner_needs,
                     'stopped_decisions':stopped_list,
                     'plan_waits':owner_waiting.plan_waits(db),
                     'decision_keys':owner_waiting.count(db)['keys'],
@@ -2852,6 +2887,10 @@ class Handler(BaseHTTPRequestHandler):
         with database() as db:
             works = meczup_routing.works_for(db)
             ids = {w['id'] for w in works}
+            if query.get('work') not in ids:  # M18: ajan malzeme bekliyorsa dosya o esere
+                asked = [n for n in meczup_ihtiyac.waiting(db, conversation='meczup') if n['kind'] == 'need']
+                if asked and asked[0]['work'] in ids:
+                    query['work'] = asked[0]['work']
             if query.get('work') not in ids:
                 found = (meczup_routing.conversation_work(db, works=works) or {}).get('work')
                 chosen = found if found in ids else (meczup_routing.last_work(db, works) or {}).get('id')
@@ -3136,6 +3175,8 @@ class Handler(BaseHTTPRequestHandler):
         if not preview and not cmd_reply:  # M17-d2: kayıt sorusuna / seçime kısa cevap (0 token)
             cmd_reply = sohbet_eylem.pending_reply(database, data.get('message', ''), chat_key, work=context[0] or '',
                                                    room=context[1] or '', agent=context[2] or '', root=asset_root())
+        if not preview and not cmd_reply:  # M18: işin bu sohbetten verildiyse ihtiyaca / öneriye cevap
+            cmd_reply = need_reply(data.get('message', ''), chat_key)
         result_act = None
         if not cmd_reply:  # M26: oda sohbetine gelen sonuca doğal dille cevap
             with database() as db:
@@ -3279,6 +3320,9 @@ class Handler(BaseHTTPRequestHandler):
             pro_model=(live_default_gemini_model(prefer_pro=True) if API_KEY else '')
             if action=='launch':
                 return meczup_launch(data,pro_model)
+            if action=='need_reply':  # M18: Bugün / telefon — ihtiyaca cevap, varsayımla sürdür, öneriyi ekle/ekleme
+                return {'message':need_decide(studio.field(data,'id',32),studio.field(data,'decision',12),
+                                               str(data.get('answer') or ''))}
             if action=='escalate':
                 return atelier_hierarchy.escalate_to_meczup(
                     database,asset_root(),data,
@@ -4376,6 +4420,8 @@ class Handler(BaseHTTPRequestHandler):
                         bound_work = meczup_routing.chat_binding(db)['context_work']
                     cmd_reply = sohbet_eylem.pending_reply(database, data.get('message', ''), 'meczup',
                                                            work=bound_work, root=asset_root())
+                if not cmd_reply:  # M18: Meczup'un ajan adına sorduğu ihtiyaca / oda önerisine doğal cevap (0 token)
+                    cmd_reply = need_reply(data.get('message', ''), 'meczup')
                 intent = None
                 offer = None
                 result_act = None
@@ -5229,8 +5275,11 @@ class Handler(BaseHTTPRequestHandler):
                         with database() as db:
                             work = studio.work_row(db, upload_query['work'])
                             seen = atelier_hierarchy.inspect_uploaded_files(db, asset_root(), work['id'], [result['id']])
+                        handed = meczup_ihtiyac.answer_file(database, asset_root(), work['id'], [upload_query['name']],
+                                                            wake=WAKE)  # M18: istenen malzeme ajana gider
+                        with database() as db:
                             result['chat'] = meczup_dialogue.attach_turn(db, work['title'], [upload_query['name']],
-                                                                         seen.get('detected'))
+                                                                         seen.get('detected'), answer=handed)
                 elif path == '/api/ses-yazi':
                     if getattr(self, 'phone_session', False) or self.client_address[0] not in ('127.0.0.1', '::1'):
                         raise ValueError('Sesle yazma bu yoldan yalnız tablette çalışır.')
