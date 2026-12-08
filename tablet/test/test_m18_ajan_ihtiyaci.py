@@ -5,12 +5,17 @@ tek odalık işin denetimi Meczup'a geçer, önceki adımlar kapanmaz, katkı so
 "Meczup'a devret" düğmesi yok.
 (b) Ajan sahipten malzeme ya da para/geri alınamaz onay isterse (İHTİYAÇ → Sahip) aşama bekler, Meczup işin
 verildiği sohbete tek satır sorar + Bugün'e düşer; doğal cevap / dosya ajana gider, "hayır" varsayımla sürdürür.
+(c) Meczup'un "…'yu da ekleyeyim mi?" önerisi sohbet + Bugün'de; "evet" odayı çalışan zincire ekler (önceki
+adımlar kapanmaz; sahip sıra vermediyse aynı anda).
 """
 import json
 import pathlib
 import unittest
+from unittest import mock
 
+import atelier_hierarchy
 import atolye
+import owner_path
 import chain_voice
 import meczup_ihtiyac
 import owner_waiting
@@ -173,8 +178,70 @@ class OwnerNeed(s25c.RoomQuestions):
         self.assertIsNone(meczup_ihtiyac.parse('Taslak\nİHTİYAÇ → Sahip: ikinci satır'))
 
 
+
+OFFER = "Kapak için Görsel ve Kurgu'yu da ekleyeyim mi?"
+
+
+class RoomOffer(s25c.RoomQuestions):
+    def launch_with_offer(self, goal='Eşik için açıklama yaz'):
+        plan = {'rooms': ['Redaktör'], 'waits': {'Redaktör': []}, 'agents': {}, 'reasons': {'Redaktör': 'açıklama'},
+                'notes': {}, 'tiers': {}, 'skipped': [], 'suggestion': OFFER, 'suggest_rooms': ['Kurgu'],
+                'model': 'gemini-3.8-flash', 'model_label': 'Meczup', 'owner_path': True, 'owner_rooms': True}
+        with mock.patch.object(atelier_hierarchy, '_meczup_model_plan', return_value=(plan, None)):
+            return atelier_hierarchy.launch_chain(atolye.database, atolye.asset_root(),
+                                                  {'goal': goal, 'route': 'meczup', 'work': self.work},
+                                                  api_key='test-key', default_gemini_model='gemini-3.8-flash',
+                                                  planner={'models': ['gemini-3.8-flash']})
+
+    def test_enforce_keeps_the_dropped_room_as_structured_offer(self):
+        path = owner_path.extract('Eşik için yalnız Yazı Atölyesi açıklama yazsın')
+        result = owner_path.enforce({'rooms': ['Redaktör', 'Kurgu'], 'waits': {}, 'reasons': {'Kurgu': 'kapak'}},
+                                    path)
+        self.assertEqual(result['suggest_rooms'], ['Kurgu'])
+        self.assertIn('ekleyeyim mi?', result['suggestion'])
+
+    def test_yes_adds_room_to_running_chain_and_today_shows_offer(self):
+        launched = self.launch_with_offer()
+        run = launched['run']
+        self.assertIn(OFFER, launched['room_plan']['line'])
+        with atolye.database() as db:
+            items = meczup_ihtiyac.items(db)
+            self.assertEqual([(i['need_kind'], i['apply_label']) for i in items], [('room_offer', 'Ekle')])
+            # Sohbetten başlamayan iş: öneri Meczup sohbetine de tek satır düşer.
+            import memory_layers
+            self.assertEqual(meczup_ihtiyac.post_offers(db, now=memory_layers.now() + memory_layers.timedelta(minutes=1)), 1)
+        self.assertIn(OFFER, self.rows("SELECT answer FROM meczup_conversation WHERE mode='bildirim' "
+                                       "ORDER BY created DESC LIMIT 1")[0]['answer'])
+        reply = meczup_ihtiyac.reply(atolye.database, atolye.asset_root(), 'evet', 'meczup',
+                                     add_room=lambda need: meczup_ihtiyac.add_room(
+                                         atolye.database, atolye.asset_root(), need, api_key='test-key',
+                                         default_gemini_model='gemini-3.8-flash'))
+        self.assertEqual(reply, "Tamam, Görsel ve Kurgu'yu da ekledim; ötekilerle aynı anda çalışıyor.")
+        steps_ = self.rows('SELECT s.position,s.room,s.status FROM autonomous_goal_steps s JOIN personal_runs r '
+                           'ON r.goal=s.goal WHERE r.id=? ORDER BY s.position', run)
+        self.assertEqual([s['room'] for s in steps_], ['Redaktör', 'Kurgu'])
+        self.assertEqual(steps_[0]['status'], 'assigned')  # önceki adım kapanmadı
+        self.assertEqual(self.ops(run, 1)[0]['a']['_agent_step']['role'], 'draft')
+        self.assertEqual(drive(s25c.AskingModel())['kind'], 'awaiting_owner_approval')
+        self.assertEqual(len(self.chain(run)['owner_package']['deliverables']), 2)
+        self.assertEqual(len(self.events(run, 'room_added')), 1)
+        with atolye.database() as db:
+            self.assertEqual(meczup_ihtiyac.items(db), [])
+
+    def test_no_keeps_chain_and_owner_order_makes_room_wait(self):
+        launched = self.launch_with_offer('Eşik için önce Yazı Atölyesi açıklama yazsın, sonra Sosyal Medya paylaşsın')
+        with atolye.database() as db:
+            offer = meczup_ihtiyac.items(db)[0]['id']
+        self.assertEqual(meczup_ihtiyac.decline(atolye.database, offer), 'Tamam, eklemiyorum.')
+        launched = self.launch_with_offer('Eşik için önce Yazı Atölyesi açıklama yazsın, sonra Sosyal Medya paylaşsın')
+        with atolye.database() as db:
+            offer = meczup_ihtiyac.items(db)[0]['id']
+        result = self.fx.api('/api/hiyerarsi-islem', {'action': 'need_reply', 'id': offer, 'decision': 'add'})
+        self.assertIn('Yazı Atölyesi bitince başlıyor', result['message'])
+
+
 # S25-c testleri kendi dosyasında koşar; burada yalnız M18 testleri.
-for _cls in (K1JoinsOutsideRoom, OwnerNeed):
+for _cls in (K1JoinsOutsideRoom, OwnerNeed, RoomOffer):
     for _name in [n for n in dir(s25c.RoomQuestions) if n.startswith('test_')]:
         if _name not in _cls.__dict__:
             setattr(_cls, _name, None)

@@ -576,7 +576,8 @@ def plan_rooms(db, work_row, goal_text, route='meczup', target_room='', target_a
                              'skipped': [list(x) for x in model_plan.get('skipped', [])],
                              'summary': model_plan.get('summary', ''),
                              'owner_path': bool(model_plan.get('owner_path')),
-                             'suggestion': model_plan.get('suggestion', '')})
+                             'suggestion': model_plan.get('suggestion', ''),
+                             'suggest_rooms': list(model_plan.get('suggest_rooms') or [])})
     elif explicit_tpl in PIPELINE_TEMPLATES or full:
         tpl = explicit_tpl if explicit_tpl in PIPELINE_TEMPLATES else _template_for_full(goal_text, work_row, db)
         base = [dict(s) for s in PIPELINE_TEMPLATES[tpl]['stages']]
@@ -1744,6 +1745,11 @@ def launch_chain(database, root, data, *, api_key='', default_gemini_model='', m
                        'room_to_agent', 'intra_dispatch', (st.get('agent_line') or '') + ' · ' + st['focus'][:300])
         _log_event(db, run_id, work_id, 'Meczup', 'Meczup', 'meczup_internal', 'orchestra_plan',
                    orchestra_lifecycle.plan_line(stages, room_files.ROOM_NAMES)[:900])
+        planner_info = room_plan.get('planner') or {}
+        if planner_info.get('suggestion'):
+            import meczup_ihtiyac  # M18-c: "…'yu da ekleyeyim mi?" sohbet + Bugün'de; "evet" odayı zincire ekler
+            meczup_ihtiyac.open_offer(db, run_id, work_id, planner_info['suggestion'],
+                                      planner_info.get('suggest_rooms') or [], [s['room'] for s in stages])
 
     if wake_event is not None:
         wake_event.set()
@@ -2031,6 +2037,71 @@ def auto_supervise_stage(db, root, run_row, position, job_row, delivery_version,
     except sqlite3.Error:
         pass
     return {'kind': 'awaiting_owner_approval', 'run': run_id, 'direct_room_return': is_direct_single}
+
+
+def add_stage(db, root, run_id, room, reason, *, api_key='', default_gemini_model='', model_resolver=None):
+    """M18-c: çalışan (eş zamanlı) zincire bir oda eklenir — önceki adımlar kapanmaz. Sahip sıra verdiyse yeni oda
+    sıranın sonunu (kimsenin beklemediği aşamaları) bekler, vermediyse ötekilerle aynı anda çalışır.
+    Döner: {'position', 'waits': [oda adı]}. Çağıran ``BEGIN IMMEDIATE`` içinde çağırır."""
+    import owner_path
+    import personal_runtime
+    run = db.execute('SELECT * FROM personal_runs WHERE id=?', (run_id,)).fetchone()
+    chain = db.execute('SELECT * FROM hierarchy_chains WHERE run=?', (run_id,)).fetchone()
+    if not run or not chain or chain['state'] != 'running':
+        raise ValueError('İş o arada bitti; oda eklenmedi.')
+    if room not in studio.ROOMS:
+        raise ValueError('Geçerli bir oda seç.')
+    run = dict(run)
+    contract = json.loads(run['contract'])
+    if not contract.get('parallel'):
+        raise ValueError('Bu eski zincire oda eklenemiyor.')
+    stages = list(contract.get('stages') or [])
+    if any(s.get('room') == room for s in stages):
+        raise ValueError(f"{room_files.ROOM_NAMES[room]} zaten bu işte.")
+    goal_text = contract.get('goal', '')
+    work_id = run['work']
+    names = [r[0] for r in db.execute('SELECT title FROM works')]
+    path = owner_path.extract(goal_text, names)
+    ordered = bool(path and any(path['waits'].values()))
+    waited = {p for s in stages for p in (s.get('waits_positions') or [])}
+    waits = [i for i in range(len(stages)) if i not in waited] if ordered else []
+    position = len(steps.list_steps(db, run['goal']))
+    stage = _room_stage(room, goal_text, [s['room'] for s in stages])
+    stage['why'] = reason[:120] if reason else 'Meczup önerdi, sen ekledin'
+    stage['waits_for'] = [stages[i]['room'] for i in waits]
+    stage['waits_positions'] = waits
+    select_stage_agents([stage], goal_text, route='meczup')
+    ctx = _stage_ctx(db, work_id, api_key=api_key, default_gemini_model=default_gemini_model,
+                     model_resolver=model_resolver, explicit_model=contract.get('explicit_model', ''), route='meczup',
+                     goal_text=goal_text)
+    ops = stage_operations(db, root, work_id, stage, goal_text, position, position + 1, ctx)
+    stages.append(stage)
+    contract['stages'] = stages
+    contract['agent_line'] = _agents_line(stages)
+    contract['supervisor'] = 'Meczup'
+    contract['meczup_cc'] = False
+    row = dict(studio.work_row(db, work_id))
+    rooms = json.loads(row['rooms'])
+    if room not in rooms:
+        rooms.append(room)
+        db.execute('UPDATE works SET rooms=? WHERE id=?', (json.dumps(rooms), work_id))
+    db.execute('INSERT INTO autonomous_goal_steps(goal,position,title,room,agent,status,job,evidence) VALUES(?,?,?,?,?,?,?,?)',
+               (run['goal'], position, stage['title'][:120], room, stage['agent'], 'pending', None, '[]'))
+    for k, op in enumerate(ops):
+        ordinal = op_ordinal(position, k)
+        contract['operations'].append({'position': position, 'ordinal': ordinal, 'tool': op['tool'], 'args': op['args']})
+        db.execute("INSERT INTO personal_tool_operations VALUES(?,?,?,?,?,'pending',0,'','','1')",
+                   (run_id, position, ordinal, op['tool'], json.dumps(op['args'], ensure_ascii=False, sort_keys=True)))
+    db.execute("UPDATE personal_runs SET contract=?,state='running',heartbeat=? WHERE id=?",
+               (json.dumps(contract, ensure_ascii=False), studio.stamp(), run_id))
+    db.execute("UPDATE hierarchy_chains SET supervisor='Meczup',updated=? WHERE run=?", (studio.stamp(), run_id))
+    personal_runtime.open_ready_stages(db, root, {**run, 'contract': json.dumps(contract, ensure_ascii=False)})
+    label = room_files.ROOM_NAMES[room]
+    after = ', '.join(room_files.ROOM_NAMES[stages[i]['room']] for i in waits)
+    _log_event(db, run_id, work_id, 'Meczup', label, 'meczup_to_room', 'room_added',
+               f"{label} işe eklendi ({stage['why']}) · " + (f"{after} bitince başlar" if waits else 'ötekilerle aynı anda')
+               + f" · Model (0 token): {stage.get('model') or 'yerel'}")
+    return {'position': position, 'waits': [room_files.ROOM_NAMES[stages[i]['room']] for i in waits]}
 
 
 def escalate_to_meczup(database, root, data, *, api_key='', default_gemini_model='', model_resolver=None, wake_event=None):

@@ -288,6 +288,7 @@ def enforce(result, path):
         suggestion = ''
     return {**result, 'rooms': rooms, 'waits': waits, 'reasons': reasons, 'agents': agents, 'notes': notes,
             'tiers': tiers, 'skipped': skipped[:4], 'suggestion': suggestion[:160], 'owner_path': True,
+            'suggest_rooms': [r for r in dropped if r not in excluded][:2] if suggestion else [],
             'owner_rooms': bool(path['rooms'])}
 
 

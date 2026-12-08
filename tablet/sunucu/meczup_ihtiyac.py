@@ -247,9 +247,17 @@ def decline(database, need_id, *, wake=None, via='sohbet'):
 
 
 def _addressed(db, need):
-    """Sahibin bu mesajı bu kayda mı cevap: Meczup'un sorusu sohbetin son turu."""
+    """Sahibin bu mesajı bu kayda mı cevap: Meczup'un sorusu sohbetin son turu. Oda önerisinde soru, işi başlatan
+    sohbet turunun plan satırındadır ("…'yu da ekleyeyim mi?")."""
     import chain_voice
-    return bool(need['notice']) and chain_voice.latest_turn(db, need['conversation']) == need['notice']
+    if need['notice'] and chain_voice.latest_turn(db, need['conversation']) == need['notice']:
+        return True
+    if need['kind'] != 'room_offer' or not _has(db, 'meczup_chat_launches') or not _has(db, 'meczup_conversation'):
+        return False
+    link = db.execute('SELECT turn FROM meczup_chat_launches WHERE run=? ORDER BY updated DESC LIMIT 1',
+                      (need['run'],)).fetchone()
+    latest = db.execute('SELECT id FROM meczup_conversation ORDER BY created DESC, rowid DESC LIMIT 1').fetchone()
+    return bool(link and latest and link[0] == latest[0])
 
 
 def reply(database, root, message, conversation, *, wake=None, add_room=None):
@@ -305,3 +313,83 @@ def items(db, work=''):
                     'apply_label': 'Cevabı gönder' if need['kind'] == 'need' else 'Ekle',
                     'needs_answer': need['kind'] == 'need'})
     return out
+
+
+# ------------------------------------------------------------------ (c) oda önerisi (M18)
+
+OFFER_DELAY_SECONDS = 30
+
+
+def _rooms_of(need):
+    return [r for r in str(need['room'] or '').split(',') if r]
+
+
+def open_offer(db, run_id, work, suggestion, rooms, chain_rooms):
+    """Plan satırındaki "…'yu da ekleyeyim mi?" önerisi kayda geçer (Bugün + sohbet). Döner: kimlik ya da None."""
+    import owner_path
+    initialize(db)
+    rooms = [r for r in rooms if r in ROOM_NAMES]
+    if not rooms:
+        rooms = (owner_path.extract(suggestion) or {}).get('rooms') or []
+    rooms = [r for r in dict.fromkeys(rooms) if r not in chain_rooms][:2]
+    if not rooms:
+        return None
+    now = studio.stamp()
+    offer_id = studio.identifier()
+    db.execute("INSERT INTO run_needs(id,kind,run,work,room,text,conversation,state,created,updated) "
+               "VALUES(?,'room_offer',?,?,?,?,'meczup','waiting',?,?)",
+               (offer_id, run_id, work, ','.join(rooms), ' '.join(str(suggestion).split())[:200], now, now))
+    return offer_id
+
+
+def post_offers(db, now=None):
+    """Sohbetten başlamayan iş (telefon talimatı, Bugün) için öneri Meczup sohbetine tek satır düşer (0 token).
+    Sohbetten başlayan işte soru zaten başlatma turunun plan satırında."""
+    if not _has(db, 'run_needs'):
+        return 0
+    import memory_layers
+    limit = memory_layers.stamp((now or memory_layers.now()) - memory_layers.timedelta(seconds=OFFER_DELAY_SECONDS))
+    posted = 0
+    for need in [dict(r) for r in db.execute("SELECT * FROM run_needs WHERE kind='room_offer' AND state='waiting' "
+                                             "AND notice='' AND created<=?", (limit,))]:
+        if not _live(db, need):
+            continue
+        linked = _has(db, 'meczup_chat_launches') and db.execute(
+            'SELECT 1 FROM meczup_chat_launches WHERE run=?', (need['run'],)).fetchone()
+        if linked:
+            db.execute("UPDATE run_needs SET notice='sohbet' WHERE id=?", (need['id'],))
+            continue
+        if _ask(db, need['id'], need['run'], need['conversation'], f"“{_goal(db, need['run'])}” için: {need['text']}"):
+            posted += 1
+    return posted
+
+
+def add_room(database, root, need_id, *, api_key='', default_gemini_model='', model_resolver=None, wake=None):
+    """“evet / ekle”: önerilen oda çalışan zincire eklenir (önceki adımlar kapanmaz)."""
+    import atelier_hierarchy
+    import owner_path
+    with database() as db:
+        db.execute('BEGIN IMMEDIATE')
+        initialize(db)
+        need = db.execute("SELECT * FROM run_needs WHERE id=? AND kind='room_offer'", (need_id,)).fetchone()
+        if not need or need['state'] != 'waiting':
+            raise ValueError('Bu öneri artık beklemiyor.')
+        need = dict(need)
+        if not _live(db, need):
+            _finish(db, need, 'expired')
+            raise ValueError('İş o arada bitti; oda eklenmedi.')
+        added, waits = [], []
+        for room in _rooms_of(need):
+            result = atelier_hierarchy.add_stage(db, root, need['run'], room, need['text'], api_key=api_key,
+                                                 default_gemini_model=default_gemini_model, model_resolver=model_resolver)
+            added.append(_label(room))
+            waits = result['waits'] or waits
+        _finish(db, need, 'added')
+        _event(db, need['run'], need['work'], 'Sen', 'Meczup', 'owner_to_meczup', 'room_offer_answer',
+               f"Öneri: {', '.join(added)} eklendi.")
+    if wake is not None:
+        wake.set()
+    acc = owner_path.accusative(added[-1])
+    names = ' ve '.join(added[:-1] + [acc])
+    tail = f"{', '.join(waits)} bitince başlıyor." if waits else 'ötekilerle aynı anda çalışıyor.'
+    return f"Tamam, {names} {owner_path._also(acc)} ekledim; {tail}"

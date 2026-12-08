@@ -11,6 +11,7 @@ ve Meczup'un son onay paketi.
 import hashlib
 import json
 import re
+import sqlite3
 
 import workspace_tools as studio
 
@@ -293,4 +294,9 @@ def sync(db):
     posted += _packages(db, titles, since)
     posted += _approved(db, titles, since)
     posted += _finance(db, since)
+    try:
+        import meczup_ihtiyac  # M18-c: sohbetten başlamayan işin oda önerisi sohbete tek satır
+        posted += meczup_ihtiyac.post_offers(db)
+    except sqlite3.Error:
+        pass
     return posted
