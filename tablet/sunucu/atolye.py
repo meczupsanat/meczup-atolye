@@ -5468,6 +5468,37 @@ def research_worker(stop=None):
         stop.wait(30)
 
 
+KENDILIGINDEN_DENENDI = set()
+
+
+def kendiliginden_kurtar():
+    """M17-c4 (sahip, 8 Aralık; M26 ilkesi: takılan işi Meczup kendisi kurtarır): dosyası diske inmiş ama kaydı
+    tamamlanmamış müzik, döküm ve elle üretim sonuçları çalışırken de kendiliğinden kaydedilir. Yeni çağrı
+    yapılmaz, yalnız yerel dosya kayda bağlanır. Her kayıt süreç başına bir kez denenir; başarısız kurtarma her
+    turda veritabanına yazıp ekranı yenilemesin. Sonucu bir işe bağlamak sahibin seçimi gerektiriyorsa elde kalır."""
+    root = asset_root()
+    with database() as db:
+        music = [row['id'] for row in db.execute("SELECT id FROM music_requests WHERE state IN ('Kayıt bekliyor','Belirsiz')")]
+        media = [(row['id'], row['raw_asset']) for row in db.execute(
+            "SELECT id,raw_asset FROM audio_adapter_requests WHERE state NOT IN ('Tamamlandı','Çalışıyor')")]
+        results = [(row['quote'], row['asset']) for row in db.execute(
+            "SELECT quote,asset FROM production_results WHERE state='Kayıt bekliyor' OR (state='Bağlantı bekliyor' AND linked=1)")]
+    tried = []
+    for key, run in ([('muzik:' + identity, lambda identity=identity: music_generation.recover(database, root, identity)) for identity in music] +
+                     [('dokum:' + identity, lambda identity=identity: media_adapters.recover(database, root, identity))
+                      for identity, raw in media if raw and (root / raw).is_file()] +
+                     [('uretim:' + quote, lambda quote=quote: production_results.recover(database, root, quote))
+                      for quote, asset in results if (root / asset).is_file()]):
+        if key in KENDILIGINDEN_DENENDI:
+            continue
+        KENDILIGINDEN_DENENDI.add(key)
+        try:
+            run();tried.append(key)
+        except (OSError, sqlite3.Error, ValueError, KeyError):
+            pass
+    return tried
+
+
 def reporting_worker(stop=None):
     stop = stop if stop is not None else threading.Event()
     while not stop.is_set():
@@ -5485,6 +5516,7 @@ def reporting_worker(stop=None):
             # M17-c3: sağlayıcıda takılan gizli video/dil işlemi bir kez kendiliğinden kurtarılır (yeni POST yok).
             with database() as db:
                 db.execute('BEGIN IMMEDIATE');youtube_recovery.automatic(db,asset_root());youtube_extras.automatic_feedback_resume(db)
+            kendiliginden_kurtar()  # M17-c4
             episode_feedback.cycle(database,asset_root(),YOUTUBE,stop)
         except (sqlite3.Error,ValueError,OSError,RuntimeError) as exc:
             print('Raporlama/dil aktarımı döngüsü ertelendi: '+type(exc).__name__, file=sys.stderr)

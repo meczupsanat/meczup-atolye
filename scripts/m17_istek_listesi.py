@@ -83,6 +83,7 @@ RULES = [
     ("calisma.js", r"Klasöre yerleştir", "Dosyayı oda/ajan klasörüne taşır", EVET, M, "“Bu dosya Kurgu'nun kaynaklarına” denir; çoğu zaman kendiliğinden."),
     ("calisma.js", r"Araç seçeneği ekle|Ajandan araç önerisi al", "Ajana üretim aracı ekler / araç önerisi ister", EVET, "Ajan sohbeti", "Ajanın kendi araç önerisi sohbetten."),
     ("calisma.js", r"Yerel kaydı ve işlem bağlantısını tamamla", "Uzak araç sonucunu yerel kayda bağlar", HAYIR, "—", "Teknik kurtarma; Meczup kendisi yapmalı (otomatik adayı)."),
+    ("calisma.js", r"Sonucu seçilen işe bağla", "Kaydı kendiliğinden tamamlanan elle üretim sonucunu seçilen işe bağlar", KISMEN, M, "Kayıt kendiliğinden (M17-c4); hangi işe bağlanacağı sahibin seçimi, “bu sonucu Kurgu işine bağla” denebilir."),
     # --- atolye.js / masa / index
     ("atolye.js", r"Ekip teslimi", "Görevden ekip teslimini açar", HAYIR, "—", "Gezinme."),
     ("atolye.js", r"«boş»", "Odaya / ajana dokunma, haritada seçim", HAYIR, "—", "Gezinme (oda haritası)."),

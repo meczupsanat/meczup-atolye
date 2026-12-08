@@ -328,9 +328,9 @@ function projectTranscription(work,files,act,history=[],sharingHistory=[]) {
       preview=await api('/api/dokum-onizle',{work:work.id,asset:asset.value,model:model.value,sharing:sharing.id,request_id:request,language:'Türkçe'});
       const response=await api('/api/dokum-calistir',{...preview,confirmed:true,asset:asset.value,model:model.value,sharing:sharing.id});
       output.replaceChildren(element('p','Döküm tamamlandı · 1 model çağrısı · '+preview.cost_note,'sub'),projectJson(response));for(const f of response.outputs)output.append(projectDownload(f));}),
-    studioButton('Yerel sonucu kurtar (yeni çağrı yapmaz)',async()=>{output.replaceChildren(projectJson(await api('/api/dokum-kurtar',{request_id:request})));}),
     studioButton('Paylaşım kararını iptal et',async()=>{if(sharing)await act('share',{revoke:sharing.id});sharing=null;output.textContent='Paylaşım kararı iptal edildi.';}),output);
-  for(const entry of history){const card=companyDetails('Kayıtlı döküm · '+entry.state);card.append(element('p',entry.model+' · '+entry.created+' · '+entry.error),studioButton('Bu kayıtlı sonucu yerelden kurtar',async()=>{const result=await api('/api/dokum-kurtar',{request_id:entry.id});card.append(projectJson(result));for(const file of result.outputs)card.append(projectDownload(file));}));if(entry.result)for(const file of JSON.parse(entry.result).outputs||[])card.append(projectDownload(file));section.append(card);}
+  // M17-c4: yarıda kalan döküm diske indiyse işçi döngüsünde kendiliğinden kaydedilir; elle kurtarma düğmesi yok.
+  for(const entry of history){const card=companyDetails('Kayıtlı döküm · '+entry.state);card.append(element('p',entry.model+' · '+entry.created+' · '+entry.error),(entry.state!=='Tamamlandı'&&entry.state!=='Çalışıyor'?element('p','Diske inmiş sonuç kendiliğinden kaydedilir; yeni çağrı yapılmaz.','studio-message'):''));if(entry.result)for(const file of JSON.parse(entry.result).outputs||[])card.append(projectDownload(file));section.append(card);}
   for(const entry of sharingHistory.filter(item=>!item.revoked)){const card=element('p',entry.purpose+' · '+entry.expires);card.append(studioButton('Bu paylaşım kararını iptal et',async()=>{await act('share',{revoke:entry.id});card.remove();}));section.append(card);}
   return section;
 }

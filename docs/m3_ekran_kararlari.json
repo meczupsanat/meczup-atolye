@@ -13,6 +13,12 @@
  },
  "kurallar": [
   {
+   "dosya": "calisma.js",
+   "etiket": "^Sonucu seçilen işe bağla$",
+   "karar": "istek",
+   "gerekce": "M17-c4: diske inmiş elle üretim sonucu kendiliğinden kaydedilir; bir işe bağlı değilse hangi işe bağlanacağı sahibin seçimidir, kapalı 'Elle seçenekler' altında kalır."
+  },
+  {
    "dosya": "atolye.js",
    "etiket": "^«yesLabel»$",
    "karar": "karar",
@@ -803,6 +809,10 @@
   {
    "adım": "M17-c3",
    "sayı": 675
+  },
+  {
+   "adım": "M17-c4",
+   "sayı": 672
   }
  ]
 }

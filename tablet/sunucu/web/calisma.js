@@ -2265,10 +2265,8 @@ function musicRequestCard(request, refresh) {
       try { await api(queryPath('/api/muzik-istek', {id:request.id})); clearInterval(watch); await refresh(); } catch {}
     }, 30000);
   }
-  if (request.recoverable && (request.error || !request.asset)) card.append(studioButton('Yerel müzik kaydını kurtar', async () => {
-    await api('/api/muzik-kurtar', {id:request.id});
-    await refresh();
-  }));
+  // M17-c4: diske inmiş müzik kaydı işçi döngüsünde kendiliğinden kurtarılır (yeni çağrı yok); elle düğme yok.
+  if (request.recoverable && (request.error || !request.asset)) card.append(element('p', 'Kayıt kendiliğinden tamamlanıyor; yeni çağrı yapılmaz.', 'studio-message'));
   return card;
 }
 
@@ -3727,17 +3725,20 @@ function productionCard(quote, project, jobs) {
   }
   if (quote.result && quote.result.state !== 'Tamamlandı') {
     card.append(element('p', quote.result.state + ' · ' + quote.result.error));
-    if (quote.result.state !== 'Alınıyor' && quote.result.state !== 'Yükleme kesildi') {
+    // M17-c4: dosyası inmiş sonuç kendiliğinden kaydedilir; yalnız bir işe bağlanmamışsa (sahibin seçimi) elle kalır.
+    if (quote.result.state !== 'Alınıyor' && quote.result.state !== 'Yükleme kesildi' && !quote.result.linked) {
       const target = productionTargetControls(jobs, quote, quote.result);
-      const recover = studioForm('Yerel kaydı ve işlem bağlantısını tamamla', async () => {
+      const elle = companyDetails('Elle seçenekler · sonucu bir işe bağla');
+      const recover = studioForm('Sonucu seçilen işe bağla', async () => {
         const payload = {id:quote.id, ...(quote.result.linked ? {} : target.read())};
         const result = await api('/api/uretim-sonuc-bagla', payload);
         if (result.error) notify(result.error, true);
         await showProduction(project);
       });
-      if (!quote.result.linked) recover.form.append(target.section);
+      recover.form.append(target.section);
       recover.form.append(recover.action);
-      card.append(recover.form);
+      elle.append(recover.form);
+      card.append(elle);
     }
   }
   return card;

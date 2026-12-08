@@ -15,6 +15,10 @@ büyür (M17-c1, c2 …); kalkan düğme geri gelmez.
   işçi döngüsünde bir kez kendiliğinden kurtarılır (yeni POST yok), yedekten dönüşte duraklayan ölçüm (yalnız
   okuma) kendiliğinden sürer. Kasıtlı duruş (sahibin "durdur"u, yedekten dönüşteki dış yazma duraklatması) ve
   ikinci takılma kararı çiğnenmesin diye "Elle seçenekler" satırında kalır.
+* c4 · kurtarma düğmeleri (M26 ilkesi): "Yerel müzik kaydını kurtar", "Yerel sonucu kurtar", "Bu kayıtlı sonucu
+  yerelden kurtar" ve "Yerel kaydı ve işlem bağlantısını tamamla": diske inmiş müzik, döküm ve elle üretim sonucu
+  raporlama işçisinde kendiliğinden kaydedilir (yeni çağrı yok, her kayıt süreç başına bir kez). Sonucu bir işe
+  bağlamak sahibin seçimiyse "Elle seçenekler · sonucu bir işe bağla" altında kalır.
 """
 import unittest
 from pathlib import Path
@@ -35,7 +39,8 @@ class GoneButtons(unittest.TestCase):
                               'Reklam planını önizle (harcama yapmaz)', 'Zamanlı yayını önizle (publishAt)',
                               'Kapak / seri değişikliğini önizle', 'Altyazı onarımını önizle',
                               'Dil paketini sabitle'),
-        'calisma.js': ('Coinbase fiyatını getir',),
+        'calisma.js': ('Coinbase fiyatını getir', 'Yerel müzik kaydını kurtar', 'Yerel kaydı ve işlem bağlantısını tamamla'),
+        'project-center.js': ('Yerel sonucu kurtar', 'Bu kayıtlı sonucu yerelden kurtar'),
     }
 
     def test_manual_buttons_do_not_come_back(self):
@@ -114,6 +119,16 @@ class StuckWorkRecoversItself(unittest.TestCase):
     def test_package_freezes_on_last_review(self):
         package = (WEB.parent / 'episode_package.py').read_text(encoding='utf-8')
         self.assertIn('frozen = freeze_when_ready(db, work, root)', package)
+
+
+class LocalResultsRecoverThemselves(unittest.TestCase):
+    def test_worker_calls_self_recovery(self):
+        server = (WEB.parent / 'atolye.py').read_text(encoding='utf-8')
+        self.assertIn('kendiliginden_kurtar()  # M17-c4', server)
+        self.assertIn('KENDILIGINDEN_DENENDI.add(key)', server)
+
+    def test_binding_choice_stays_under_elle(self):
+        self.assertIn("companyDetails('Elle seçenekler · sonucu bir işe bağla')", source('calisma.js'))
 
 
 if __name__ == '__main__':
