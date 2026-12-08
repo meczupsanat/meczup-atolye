@@ -3705,7 +3705,11 @@ class Handler(BaseHTTPRequestHandler):
                     result=cinecode_studio.create_storyboard(db,asset_root(),data);kick_flow_polish();return result
                 if action=='update_scenes':
                     result=cinecode_studio.update_scenes(db,asset_root(),data);kick_flow_polish();return result
-                if action=='approve_style_frames':return cinecode_studio.approve_style_frames(db,data)
+                if action=='approve_style_frames':
+                    # M17-c2: tarz kilidi onaylanınca 2.5D HTML önizleme kendiliğinden üretilir (yerel, sıfır kredi).
+                    board=cinecode_studio.approve_style_frames(db,data)
+                    try:return cinecode_studio.build_film_html(db,asset_root(),board['work'],board['id'])['storyboard']
+                    except (ValueError,OSError) as error:return {**board,'preview_error':str(error)}
                 if action=='player_spec':
                     return cinecode_studio.storyboard_player_spec(
                         db,asset_root(),studio.field(data,'work',32),studio.field(data,'storyboard',32))

@@ -41,7 +41,6 @@ finally:stop.set();thread.join(2);fx.doCleanups()
   await section.getByLabel('Çeviri modeli',{exact:true}).selectOption('gemini|gemini-3.8-flash');
   await section.getByLabel('Gösterilen kaynak parçaları seçili modele aktarılsın',{exact:true}).check();
   const quoteResponse=page.waitForResponse(row=>row.url().endsWith('/api/bolum-ceviri-islem')&&row.request().postDataJSON().action==='preview');
-  await section.getByRole('button',{name:'Parçaları ve toplam çeviri maliyetini gör',exact:true}).click();
   const quote=await quoteResponse;assert.equal(quote.status(),200);const scope=await quote.json();assert.ok(scope.parts>1);assert.ok(scope.maximum_micros>0);
   assert.equal((await stats()).calls,0);assert.equal((await page.evaluate(work=>api(queryPath('/api/bolum-ceviri',{work})),info.work)).items.length,0);
   const start=page.waitForResponse(row=>row.url().endsWith('/api/bolum-ceviri-islem')&&row.request().postDataJSON().action==='start');
@@ -54,7 +53,7 @@ finally:stop.set();thread.join(2);fx.doCleanups()
   await card.getByRole('checkbox',{name:'Parça 1 düzeltmeye dahil',exact:true}).check();
   await card.getByLabel('Seçili parçalar için düzeltme notu',{exact:true}).fill('İlk parçayı daha sakin çevir, Threshold adını ve kaynak zamanlarını koru.');
   const reviseQuote=page.waitForResponse(row=>row.url().endsWith('/api/bolum-ceviri-islem')&&row.request().postDataJSON().action==='revision_preview');
-  await card.getByRole('button',{name:'Seçili düzeltmenin yeni maliyetini gör',exact:true}).click();const quoted=await reviseQuote;assert.equal(quoted.status(),200);assert.equal((await quoted.json()).operations.length,1);
+  const quoted=await reviseQuote;assert.equal(quoted.status(),200);assert.equal((await quoted.json()).operations.length,1);
   assert.equal((await stats()).calls,scope.parts);
   const reviseStart=page.waitForResponse(row=>row.url().endsWith('/api/bolum-ceviri-islem')&&row.request().postDataJSON().action==='revise');
   await card.getByRole('button',{name:'Yalnız bu parça düzeltmelerini başlat',exact:true}).click();

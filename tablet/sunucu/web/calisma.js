@@ -41,6 +41,25 @@ function studioButton(label, handler) {
   return control;
 }
 
+// M17-c2 (sahip, 8 Aralık 2026): önizleme ve maliyet sonucun yanında kendiliğinden yazılır. Önizlemeler yerel
+// ve maliyetsizdir (dışarıya çağrı, harcama yok); seçim değişince kısa beklemeden sonra kendisi yenilenir,
+// kapalı bölümdeyse bölüm açılınca çalışır. Ücretli ya da geri alınamaz adım önizlemenin altındaki tek onaydadır.
+function kendiligindenOnizle(alan, onizle, {bekle = 500, hazir = () => true} = {}) {
+  let zaman = null, sira = 0;
+  const yenile = () => {
+    clearTimeout(zaman);
+    zaman = setTimeout(async () => {
+      if (!alan.isConnected || !hazir()) return;
+      const kapali = alan.closest('details:not([open])');
+      if (kapali) { kapali.addEventListener('toggle', yenile, {once: true}); return; }
+      const bu = ++sira;
+      try { await onizle(); }
+      catch (error) { if (bu === sira && alan.isConnected) alan.replaceChildren(element('p', error.message, 'studio-message')); }
+    }, bekle);
+  };
+  return yenile;
+}
+
 // S25-a (6k): eser çıkarılamayınca tek satır soru — "son eser · başka eser · yeni eser / araştırma".
 // done({work}) ya da done({work_choice:'last'|'new'}) ile çağrılır; sessizce bir esere bağlanmaz.
 function workChoiceLine(choice, done, className = 'chat-select-ask work-choice') {

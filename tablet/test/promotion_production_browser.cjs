@@ -33,6 +33,7 @@ finally:stop.set();thread.join(2);fx.doCleanups()
   await page.locator('#open-works').click();await page.getByRole('button',{name:'Eşik',exact:true}).click();await page.locator('details[data-work-other] > summary').click();
   const section=page.locator('[data-episode]');await section.locator(':scope > summary').click();
   await section.getByLabel('Bölümde düzenlenecek alan',{exact:true}).selectOption('campaign');
+  const previews=[];page.on('response',row=>{if(row.url().endsWith('/api/bolum-tanitim-islem')&&row.request().postDataJSON()?.action==='production_preview')previews.push(row);});
   await section.getByText('Ajan üretimi, kesit ve yayın',{exact:true}).click();
   await section.locator('[data-promotion-job="'+info.job+'"]').check();
   await section.getByLabel('Tanıtım üretim modeli',{exact:true}).selectOption('gemini|gemini-3.8-flash');
@@ -40,9 +41,9 @@ finally:stop.set();thread.join(2);fx.doCleanups()
   await section.getByLabel('Tanıtım kesiti başlangıcı (saniye)',{exact:true}).fill('0.1');
   await section.getByLabel('Tanıtım kesiti bitişi (saniye)',{exact:true}).fill('1.1');
   await section.getByLabel('Onaylı tanıtım girdileri ve seçili kesit altyazısı gösterilen modele gitsin',{exact:true}).check();
-  const quoted=page.waitForResponse(row=>row.url().endsWith('/api/bolum-tanitim-islem')&&row.request().postDataJSON().action==='production_preview');
-  await section.getByRole('button',{name:'Tanıtım üretimini ve toplam maliyeti gör',exact:true}).click();
-  const response=await quoted;const scope=await response.json();assert.equal(response.status(),200,JSON.stringify(scope));
+  // M17-c2: önizleme seçim değişince kendisi gelir; ekrandaki onay düğmesi son önizlemeye aittir.
+  await section.getByRole('button',{name:'Bu kapsamla mevcut işlerde tanıtım üret',exact:true}).waitFor();
+  const response=previews.at(-1);const scope=await response.json();assert.equal(response.status(),200,JSON.stringify(scope));
   assert.equal((await stats()).calls,0);assert.equal(scope.tasks.length,1);assert.ok(scope.maximum_micros>0);
   assert.equal((await page.evaluate(work=>api(queryPath('/api/ekip',{work})),info.work)).jobs.length,1);
   await section.getByRole('button',{name:'Bu kapsamla mevcut işlerde tanıtım üret',exact:true}).click();
@@ -80,7 +81,6 @@ finally:stop.set();thread.join(2);fx.doCleanups()
   await card.getByLabel('Tanıtım kaynak ve türev hakkı',{exact:true}).selectOption('Kendi eserim');
   await card.locator('summary').filter({hasText:/^X$/}).click();
   await card.getByLabel('X tanıtımı bu karara dahil',{exact:true}).check();await card.getByLabel('X tanıtım hesabı',{exact:true}).fill('fixture-X');
-  await card.getByRole('button',{name:'Gerçek tanıtım yayın hedeflerini gör',exact:true}).click();
   await card.getByRole('button',{name:'Bu tanıtım metni ve dosyalarını tek kararla planla',exact:true}).waitFor();
   assert.equal((await page.evaluate(()=>api('/api/yayin'))).entries.length,1);
   const planned=page.waitForResponse(row=>row.url().endsWith('/api/bolum-tanitim-islem')&&row.request().postDataJSON().action==='publish_approve');

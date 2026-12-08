@@ -6,6 +6,10 @@ büyür (M17-c1, c2 …); kalkan düğme geri gelmez.
 * c1 · "Devir özetini şimdi yenile": özet zincir olaylarıyla zaten yenileniyordu; bölüm açılınca güncel özet
   yerel kayıtlardan (0 token) kendiliğinden gelir, yalnız "kopyala" kalır.
 * c1 · "Coinbase fiyatını getir": fiyat sanal portföy bölümü açılınca ve parite değişince kendisi gelir.
+* c2 · önizleme ve maliyet düğmeleri (10): önizlemeler yerel ve maliyetsiz (dışarıya çağrı, harcama yok —
+  sunucuda yalnız veritabanı okur); seçim değişince `kendiligindenOnizle` kendisi yazar, kapalı bölümde açılınca
+  çalışır. Ücretli ya da geri alınamaz adım önizlemenin altındaki tek onay düğmesinde kalır. 2.5D HTML önizleme
+  tarz onayında sunucuda kendisi üretilir, sahne değişip düştüyse ekran açılınca yenilenir.
 """
 import unittest
 from pathlib import Path
@@ -19,7 +23,12 @@ def source(name):
 
 class GoneButtons(unittest.TestCase):
     GONE = {
-        'episode-studio.js': ('Devir özetini şimdi yenile',),
+        'episode-studio.js': ('Devir özetini şimdi yenile',
+                              'Bölümün yayın hedeflerini birlikte önizle', 'Parçaları ve toplam çeviri maliyetini gör',
+                              'Seçili düzeltmenin yeni maliyetini gör', 'Tanıtım üretimini ve toplam maliyeti gör',
+                              'Gerçek tanıtım yayın hedeflerini gör', '2.5D HTML önizleme üret (sıfır kredi)',
+                              'Reklam planını önizle (harcama yapmaz)', 'Zamanlı yayını önizle (publishAt)',
+                              'Kapak / seri değişikliğini önizle', 'Altyazı onarımını önizle'),
         'calisma.js': ('Coinbase fiyatını getir',),
     }
 
@@ -39,6 +48,47 @@ class GoneButtons(unittest.TestCase):
         text = source('calisma.js')
         self.assertIn("symbol.addEventListener('change', () => void quote());", text)
         self.assertIn("section.addEventListener('toggle', () => { if (section.open) void quote(); });", text)
+
+
+class PreviewsComeByThemselves(unittest.TestCase):
+    """c2: her önizleme yeri kendiliğinden çalışır; onay düğmeleri yerinde kalır."""
+    APPROVALS = ('Listelenen yayın kapsamını tek kararla planla', 'Bu parçalı çeviri kapsamını başlat',
+                 'Yalnız bu parça düzeltmelerini başlat', 'Bu kapsamla mevcut işlerde tanıtım üret',
+                 'Bu tanıtım metni ve dosyalarını tek kararla planla', 'Sınırlı reklam planını mühürle (harcama yapmaz)',
+                 'Zamanlı yayını onayla ve uygula', 'Kapak / seri işlemini onayla ve uygula',
+                 'Tek dil altyazı onarımını uygula')
+
+    def test_helper_waits_for_closed_section_and_debounces(self):
+        text = source('calisma.js')
+        self.assertIn('function kendiligindenOnizle(alan, onizle, {bekle = 500, hazir = () => true} = {})', text)
+        self.assertIn("alan.closest('details:not([open])')", text)
+        self.assertIn("kapali.addEventListener('toggle', yenile, {once: true})", text)
+
+    def test_every_preview_site_uses_helper_and_keeps_its_approval(self):
+        text = source('episode-studio.js')
+        self.assertGreaterEqual(text.count('kendiligindenOnizle('), 9)
+        for label in self.APPROVALS:
+            self.assertIn(label, text, label)
+
+    def test_previews_are_local_only(self):
+        import ast, re
+        root = WEB.parent
+        targets = {'episode_release.py': ['preview'], 'episode_translation.py': ['preview', 'revision_preview'],
+                   'promotion_production.py': ['preview', 'revision_preview', 'publication_preview'],
+                   'youtube_extras.py': ['preview_schedule', 'preview_extras', 'preview_caption_repair']}
+        for name, functions in targets.items():
+            src = (root / name).read_text(encoding='utf-8')
+            for node in ast.walk(ast.parse(src)):
+                if isinstance(node, ast.FunctionDef) and node.name in functions:
+                    body = ast.get_source_segment(src, node)
+                    self.assertFalse(re.search(r'urlopen|requests\.|http\.client|ask_gemini|upload', body), name + ':' + node.name)
+
+    def test_25d_preview_built_on_style_approval(self):
+        server = (WEB.parent / 'atolye.py').read_text(encoding='utf-8')
+        self.assertIn("board=cinecode_studio.approve_style_frames(db,data)", server)
+        self.assertIn("cinecode_studio.build_film_html(db,asset_root(),board['work'],board['id'])", server)
+        text = source('episode-studio.js')
+        self.assertIn('cinecodeOnizlemeIstendi', text)
 
 
 if __name__ == '__main__':

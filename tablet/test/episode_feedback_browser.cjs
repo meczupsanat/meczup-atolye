@@ -46,7 +46,6 @@ finally:stop.set();thread.join(2);fx.doCleanups()
   await section.getByLabel('YouTube son görünürlük kararı',{exact:true}).selectOption('public');
   assert.equal(await section.getByLabel('YouTube ölçümü: ilk 1 takvim günü',{exact:true}).isChecked(),false);
   await section.getByLabel('YouTube ölçümü: ilk 1 takvim günü',{exact:true}).check();
-  await section.getByRole('button',{name:'Bölümün yayın hedeflerini birlikte önizle',exact:true}).click();
   await section.getByRole('button',{name:'Listelenen yayın kapsamını tek kararla planla',exact:true}).waitFor();
   const before=await page.evaluate(work=>api(queryPath('/api/bolum-yayin',{work})),info.work);
   assert.ok(before.items.every(row=>row.entries.every(entry=>entry.analysis===null)));

@@ -35,7 +35,6 @@ finally:guard.stop();fx.doCleanups()
   assert.equal(await section.getByLabel('Instagram hedef hesap',{exact:true}).inputValue(),'12345');
   assert.equal(await section.getByLabel('Instagram dosya sürümü',{exact:true}).inputValue(),info.video);
   const before=(await page.evaluate(()=>api('/api/yayin'))).entries.length;
-  await section.getByRole('button',{name:'Bölümün yayın hedeflerini birlikte önizle',exact:true}).click();
   await section.getByRole('button',{name:'Listelenen yayın kapsamını tek kararla planla',exact:true}).waitFor();
   await section.getByText('Seçilen yerel MP4 Meta hesabına aktarılır; hazır olduğunda bu hesapta Reels yayımlanır.',{exact:true}).waitFor();
   assert.equal((await page.evaluate(()=>api('/api/yayin'))).entries.length,before);

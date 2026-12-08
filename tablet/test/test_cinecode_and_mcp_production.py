@@ -97,6 +97,10 @@ class CinecodeAndMcpProductionTests(unittest.TestCase):
             'frame_indices': [0, 1], 'confirmed': True, 'note': 'Kömür siyahı ve amber ışık dokusu uygun.'
         })
         self.assertTrue(approved['style_frames_approved'])
+        # M17-c2: tarz onayıyla 2.5D önizleme kendiliğinden üretilir (yerel, sıfır kredi).
+        self.assertTrue(approved['preview_html_asset'])
+        auto_html = (atolye.asset_root() / approved['preview_html_asset']).read_text(encoding='utf-8')
+        self.assertIn('<canvas id="stage"', auto_html)
 
         # Deterministic self-contained HTML preview (zero video API credit, zero external CDN, XSS-safe JSON).
         html_out = self.fx.api('/api/cinecode-islem', {

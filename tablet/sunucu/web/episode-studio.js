@@ -267,8 +267,10 @@ function episodeStudio(work, hub, state, refresh, episodeStatus) {
           selected.push({platform,box,mode,asset,account});connected.append(card);
         }
         const shown=element('div');let epoch=0;
-        for(const event of ['input','change'])connected.addEventListener(event,event=>{if(event.target.closest('[data-release-records]'))return;epoch++;shown.replaceChildren();});
-        connected.append(studioButton('Bölümün yayın hedeflerini birlikte önizle',async()=>{
+        // M17-c2: yalnız 'input' — metin kutusundan onaya geçerken gelen geç 'change' önizlemeyi düşürmesin.
+        connected.addEventListener('input',event=>{if(event.target.closest('[data-release-records]'))return;epoch++;shown.replaceChildren();otomatik();});
+        // M17-c2: yayın hedeflerinin önizlemesi seçim değişince kendisi yazılır; karar yine tek onayda.
+        const onizle=async()=>{
           const ticket=++epoch;const preview=await api('/api/bolum-yayin-islem',{work:work.id,action:'preview',request_id:newRequestId(),package:pack.value,
             entries:selected.filter(row=>row.box.checked).map(row=>({platform:row.platform,mode:row.mode.value,account:row.account.value,asset:row.asset.value,due:new Date(when.value).toISOString(),
               ...(row.mode.value==='youtube_private'?{for_children:children.checked,synthetic:synthetic.checked,youtube_visibility:visibility.value,analysis_periods:measurements.filter(item=>item.box.checked).map(item=>item.days)}:{})}))});
@@ -285,7 +287,7 @@ function episodeStudio(work, hub, state, refresh, episodeStatus) {
             for(const entry of saved.entries)shown.append(element('p',entry.platform+' · '+entry.status+' · '+entry.effect));
             sourceErrors.set(saved.id,saved.source_error||'');await refreshRecords();
           }));
-        }),shown);
+        };connected.append(shown);const otomatik=kendiligindenOnizle(shown,onizle,{hazir:()=>selected.some(row=>row.box.checked)});
         const records=element('div');records.dataset.releaseRecords='true';connected.append(records);
         const sourceErrors=new Map();const editing=new Set();let recordsSignature='',readVersion=0;
         const renderRecords=items=>{
@@ -402,8 +404,9 @@ function episodeTranslationPane(work,contract,container){
     const share=studioControl('input',{type:'checkbox'});const shown=element('div');let epoch=0;
     container.append(studioField('Çeviri kaynağı',role),studioField('Çevirinin hedef dili',language),studioField('Çeviri modeli',model),
       studioField('Çeviri çalışma süresi (dakika)',minutes),studioField('Gösterilen kaynak parçaları seçili modele aktarılsın',share));
-    for(const field of [role,language,model,minutes,share])for(const event of ['input','change'])field.addEventListener(event,()=>{epoch++;shown.replaceChildren();});
-    container.append(studioButton('Parçaları ve toplam çeviri maliyetini gör',async()=>{
+    for(const field of [role,language,model,minutes,share])field.addEventListener('input',()=>{epoch++;shown.replaceChildren();otomatik();});
+    // M17-c2: parçalar ve toplam maliyet seçim değişince kendisi yazılır; başlatma yine tek onayda.
+    const onizle=async()=>{
       const ticket=++epoch;const [provider,modelId]=model.value.split('|');
       const preview=await call('preview',{role:role.value,language:language.value,provider,model:modelId||'',share_source:share.checked,duration_seconds:Number(minutes.value)*60});
       if(ticket!==epoch||!shown.isConnected)return;
@@ -414,7 +417,7 @@ function episodeTranslationPane(work,contract,container){
         if(ticket!==epoch)throw new Error('Çeviri seçimi değişti. Yeniden önizle.');
         await call('start',{preview:preview.id,approval:preview.approval,confirmed:true});shown.replaceChildren(element('p','Parçalı çeviri mevcut yazı atölyesinde başladı.'));await updateRuns();
       }));
-    }),shown);
+    };container.append(shown);const otomatik=kendiligindenOnizle(shown,onizle,{hazir:()=>!!(role.value&&language.value&&model.value)});otomatik();
     const runs=element('div');container.append(runs);let editing=false,signature='';
     const render=items=>{
       const next=JSON.stringify(items.map(run=>({id:run.id,state:run.state,error:run.error,goal:run.goal_state,artifact:run.artifact,accepted:run.accepted,parts:run.parts,deliveries:run.deliveries})));
@@ -445,8 +448,9 @@ function episodeTranslationPane(work,contract,container){
         }
         if(canRevise){const feedback=projectText();const review=element('div');let version=0;
           revision.append(studioField('Seçili parçalar için düzeltme notu',feedback));
-          const invalidate=()=>{editing=true;version++;review.replaceChildren();};feedback.addEventListener('input',invalidate);for(const choice of choices)choice.box.addEventListener('change',invalidate);
-          revision.append(studioButton('Seçili düzeltmenin yeni maliyetini gör',async()=>{
+          const invalidate=()=>{editing=true;version++;review.replaceChildren();otomatik();};feedback.addEventListener('input',invalidate);for(const choice of choices)choice.box.addEventListener('change',invalidate);
+          // M17-c2: seçili düzeltmenin yeni maliyeti seçim değişince kendisi yazılır.
+          const onizle=async()=>{
             editing=true;const ticket=++version;const preview=await call('revision_preview',{run:run.id,parts:choices.filter(row=>row.box.checked).map(row=>row.index),feedback:feedback.value});
             if(ticket!==version||!review.isConnected)return;
             review.replaceChildren(element('p',preview.operations.length+' yeni çağrı · üst sınır '+(preview.maximum_micros/1000000)+' USD · önceki kapsamda bekleyen üst sınır '+(preview.still_pending_maximum_micros/1000000)+' USD'),element('p',preview.notice));
@@ -454,7 +458,7 @@ function episodeTranslationPane(work,contract,container){
               if(ticket!==version)throw new Error('Düzeltme seçimi değişti. Yeniden önizle.');
               await call('revise',{preview:preview.request_id,approval:preview.approval,confirmed:true});editing=false;signature='';await updateRuns();
             }));
-          }),review);card.append(revision);
+          };revision.append(review);const otomatik=kendiligindenOnizle(review,onizle,{bekle:800,hazir:()=>choices.some(row=>row.box.checked)&&!!feedback.value.trim()});card.append(revision);
         }
         if(!run.accepted&&!['completed','cancelled','expired'].includes(run.goal_state))card.append(studioButton('Bu çeviriyi durdur',async()=>{await call('cancel',{run:run.id,confirmed:true});editing=false;signature='';await updateRuns();}));
         runs.append(card);
@@ -524,9 +528,10 @@ function episodePromotionProductionPane(work,container,options){
    studioField('İsteğe bağlı tanıtım kaynak MP4',clip),studioField('Tanıtım kesiti başlangıcı (saniye)',begin),studioField('Tanıtım kesiti bitişi (saniye)',end),
    studioField('Onaylı tanıtım girdileri ve seçili kesit altyazısı gösterilen modele gitsin',share));
   const shown=element('div');let epoch=0,previewOpen=false;
-  const invalidate=()=>{epoch++;previewOpen=false;shown.replaceChildren();};
-  for(const node of [jobs,languages,model,clip,begin,end,minutes,share])for(const event of ['input','change'])node.addEventListener(event,invalidate);
-  container.append(studioButton('Tanıtım üretimini ve toplam maliyeti gör',async()=>{
+  const invalidate=()=>{epoch++;previewOpen=false;shown.replaceChildren();otomatik();};
+  for(const node of [jobs,languages,model,clip,begin,end,minutes,share])node.addEventListener('input',invalidate);
+  // M17-c2: tanıtım üretiminin kapsamı ve toplam maliyeti seçim değişince kendisi yazılır; üretim yine tek onayda.
+  const onizle=async()=>{
    const ticket=++epoch;const [provider,modelId]=model.value.split('|');
    const preview=await call('production_preview',{jobs:[...jobChoices].filter(([id,node])=>node.checked&&!node.disabled).map(([id])=>id),
     languages:tags.filter(row=>row.box.checked).map(row=>row.language),provider,model:modelId||'',share_dossier:share.checked,duration_seconds:Number(minutes.value)*60,
@@ -540,7 +545,8 @@ function episodePromotionProductionPane(work,container,options){
     await call('production_start',{preview:preview.id,approval:preview.approval,confirmed:true});previewOpen=false;shown.replaceChildren(element('p','Mevcut oda işlerinde üretim başladı.'));
     shown.append(studioButton('Toplu teslim incelemesine geç',options.openReview));await update();
    }));
-  }),shown);
+  };container.append(shown);
+  const otomatik=kendiligindenOnizle(shown,onizle,{hazir:()=>!!model.value&&[...jobChoices.values()].some(node=>node.checked&&!node.disabled)&&tags.some(row=>row.box.checked)});
   const records=element('div');container.append(records);const editing=new Set();let signature='',readVersion=0;
   const render=items=>{
    for(const scope of items)for(const event of scope.events){
@@ -585,14 +591,15 @@ function episodePromotionProductionPane(work,container,options){
       chosen.push(row);publish.append(target);
      }
      const quote=element('div');let version=0;
-     for(const name of ['input','change'])publish.addEventListener(name,()=>{editing.add(run.run);version++;quote.replaceChildren();});
-     publish.append(studioButton('Gerçek tanıtım yayın hedeflerini gör',async()=>{
+     publish.addEventListener('input',()=>{editing.add(run.run);version++;quote.replaceChildren();otomatik();});
+     // M17-c2: gerçek yayın hedefleri seçim değişince kendisi yazılır; planlama yine tek onayda.
+     const onizle=async()=>{
       editing.add(run.run);const ticket=++version;const preview=await call('publish_preview',{run:run.run,anchor:new Date(when.value).toISOString(),rights:rights.value,
        targets:chosen.filter(row=>row.box.checked).map(row=>({platform:row.platform,mode:row.mode.value,account:row.account.value,...(row.mode.value==='youtube_private'?{for_children:row.children.checked,synthetic:row.synthetic.checked}:{})}))});
       if(ticket!==version||!quote.isConnected)return;quote.replaceChildren(element('p',preview.notice));
       for(const item of preview.entries){const detail=companyDetails(item.entry.platform+' · '+item.language+' · '+new Date(item.entry.due).toLocaleString());detail.open=true;detail.append(element('p',item.entry.account),element('p',item.entry.body));if(item.media)detail.append(projectDownload(item.media));quote.append(detail);}
       quote.append(studioButton('Bu tanıtım metni ve dosyalarını tek kararla planla',async()=>{if(ticket!==version)throw new Error('Yayın kapsamı değişti.');await call('publish_approve',{preview:preview.id,approval:preview.approval,confirmed:true});editing.delete(run.run);signature='';await update();}));
-     }),quote);publish.addEventListener('toggle',()=>{if(publish.isConnected&&!publish.open){editing.delete(run.run);signature='';update().catch(error=>notify(error.message,true));}});card.append(publish);
+     };publish.append(quote);const otomatik=kendiligindenOnizle(quote,onizle,{hazir:()=>chosen.some(row=>row.box.checked)});publish.addEventListener('toggle',()=>{if(publish.isConnected&&!publish.open){editing.delete(run.run);signature='';update().catch(error=>notify(error.message,true));}});card.append(publish);
     }
     for(const entry of run.publications)card.append(element('p',entry.platform+' · '+entry.status+' · '+new Date(entry.due).toLocaleString()));
     if(run.publications.some(row=>['Planlandı','Onay bekliyor','Bağlantı bekliyor','Yeniden sırada','Elle yayın bekliyor'].includes(row.status)))card.append(studioButton('Bekleyen tanıtım yayınlarını durdur',async()=>{await call('publish_cancel',{run:run.run,confirmed:true});editing.delete(run.run);signature='';await update();}));
@@ -693,6 +700,8 @@ function growthStateTr(st){
   approved_plan:'Onaylı plan',paused:'Duraklatıldı',cancelled:'İptal edildi'})[st]||st;
 }
 
+// M17-c2: aynı plan sürümü için 2.5D önizleme bir kez istenir (yeniden çizimde tekrar istenmez).
+const cinecodeOnizlemeIstendi=new Set();
 function cinecodePane(work,localFiles,container){
  container.append(element('p','Boyalı kare + 2.5D Sahne motoru: sıfır video kredisiyle mevcut karelerinizi ve Flow kliplerinizi şarkı vuruşuna ve ses zarfına (amber ışık nefesi) kilitli hareketli sahneye çevirir. Tam üretim öncesi 2 kare onayı, 6 kare ön kontrol kolajı ve 6 soruluk bağımsız görsel jüri bulunur.'));
  const area=element('div');container.append(area);
@@ -780,11 +789,13 @@ function cinecodePane(work,localFiles,container){
     ));
    }
    if(board.style_frames_approved){
-    actionRow.append(
-     studioButton('2.5D HTML önizleme üret (sıfır kredi)',async()=>{
-      const res=await api('/api/cinecode-islem',{work:work.id,action:'preview_html',storyboard:board.id});notify(res.notice);await load(board.id);
-     })
-    );
+    // M17-c2: 2.5D önizleme tarz onayında kendiliğinden üretilir; sahne değişip önizleme düştüyse burada kendisi yenilenir.
+    const previewKey=board.id+':'+board.version;
+    if(!board.preview_html_asset&&!cinecodeOnizlemeIstendi.has(previewKey)){
+     cinecodeOnizlemeIstendi.add(previewKey);
+     api('/api/cinecode-islem',{work:work.id,action:'preview_html',storyboard:board.id}).then(()=>load(board.id))
+      .catch(error=>{const p=element('p',error.message,'studio-message');actionRow.append(p);});
+    }
     if(data.ffmpeg_available){
      actionRow.append(
       studioButton('Videoyu hazırla · Atomik MP4 (Bilgisayar FFmpeg)',async()=>{
@@ -989,8 +1000,9 @@ function growthPane(work,localFiles,container){
    const aRights=studioControl('input',{type:'checkbox'});const adPreviewHost=element('div');
    adBox.append(studioField('Platform',aPlat),studioField('Reklam hesabı',aAcc),studioField('Bütçe tavanı',aCap),studioField('Para birimi',aCur),
     studioField('Süre (gün)',aDays),studioField('Durdurma kuralı',aStop),studioField('Hedef kitle',aAud),studioField('Kreatif dosyası',aFile),
-    studioField('Kreatif kullanım hakkım var',aRights),
-    studioButton('Reklam planını önizle (harcama yapmaz)',async()=>{
+    studioField('Kreatif kullanım hakkım var',aRights),adPreviewHost);
+   // M17-c2: reklam planı önizlemesi (harcama yapmaz) seçim değişince kendisi yazılır; mühür yine tek onayda.
+   const adOtomatik=kendiligindenOnizle(adPreviewHost,async()=>{
      const prev=await api('/api/seri-buyume-islem',{action:'preview_ad',request_id:newRequestId(),work:work.id,platform:aPlat.value,account:aAcc.value,
       currency:aCur.value,budget_cap:Number(aCap.value),duration_days:Number(aDays.value),stop_loss_rule:aStop.value,target_audience:aAud.value,
       creative_asset:aFile.value,rights_confirmed:aRights.checked});
@@ -998,7 +1010,8 @@ function growthPane(work,localFiles,container){
       await api('/api/seri-buyume-islem',{action:'approve_ad',work:work.id,preview:prev.id,approval:prev.approval,confirmed:true});
       adPreviewHost.replaceChildren();await load('ads');
      }));
-    }),adPreviewHost);
+    },{bekle:800,hazir:()=>aRights.checked&&!!aFile.value});
+   for(const node of [aPlat,aAcc,aCap,aCur,aDays,aStop,aAud,aFile,aRights])node.addEventListener('input',()=>{adPreviewHost.replaceChildren();adOtomatik();});
   }
   area.append(adBox);
 
@@ -1022,15 +1035,17 @@ function growthPane(work,localFiles,container){
     const scPub=studioSelect(schedPubs.map(p=>[p.id,p.video+' · '+p.account+' ('+p.status+')']));
     const scWhen=projectInput(studioFutureLocal(60),'datetime-local');
     const scHost=element('div');
-    scBox.append(studioField('Özel yüklü YouTube videosu',scPub),studioField('Yayın açılış zamanı (cihaz saat dilimi)',scWhen),
-     studioButton('Zamanlı yayını önizle (publishAt)',async()=>{
+    scBox.append(studioField('Özel yüklü YouTube videosu',scPub),studioField('Yayın açılış zamanı (cihaz saat dilimi)',scWhen),scHost);
+    // M17-c2: zamanlı yayın önizlemesi bölüm açılınca ve seçim değişince kendisi yazılır; uygulama tek onayda.
+    const scOtomatik=kendiligindenOnizle(scHost,async()=>{
       const iso=new Date(scWhen.value).toISOString();
       const prev=await api('/api/youtube-ek-islem',{action:'preview_schedule',request_id:newRequestId(),work:work.id,publication:scPub.value,publish_at:iso});
       scHost.replaceChildren(element('p',prev.notice),studioButton('Zamanlı yayını onayla ve uygula',async()=>{
        await api('/api/youtube-ek-islem',{action:'apply_schedule',work:work.id,preview:prev.id,approval:prev.approval,confirmed:true});
        notify('YouTube zamanlı yayın (publishAt) kaydedildi.');await load('yt');
       }));
-     }),scHost);
+     },{hazir:()=>!!(scPub.value&&scWhen.value)});
+    for(const node of [scPub,scWhen])node.addEventListener('change',()=>{scHost.replaceChildren();scOtomatik();});scOtomatik();
     ytBox.append(scBox);
    }
    // 5b. Thumbnail <=2MB & Playlist PL...
@@ -1039,15 +1054,17 @@ function growthPane(work,localFiles,container){
    const exThumb=projectChoice(thumbFiles.map(f=>[f.id,f.name]),'Küçük resim seç (isteğe bağlı, PNG/JPG ≤2 MB)');
    const exList=projectInput('');exList.placeholder='PL... (isteğe bağlı oynatma listesi kimliği)';
    const exHost=element('div');
-   exBox.append(studioField('YouTube videosu',exPub),studioField('Küçük resim dosyası',exThumb),studioField('Oynatma listesi kimliği (PL...)',exList),
-    studioButton('Kapak / seri değişikliğini önizle',async()=>{
+   exBox.append(studioField('YouTube videosu',exPub),studioField('Küçük resim dosyası',exThumb),studioField('Oynatma listesi kimliği (PL...)',exList),exHost);
+   // M17-c2: kapak / seri değişikliğinin önizlemesi seçim değişince kendisi yazılır; uygulama tek onayda.
+   const exOtomatik=kendiligindenOnizle(exHost,async()=>{
      const prev=await api('/api/youtube-ek-islem',{action:'preview_extras',request_id:newRequestId(),work:work.id,publication:exPub.value,
       thumbnail_asset:exThumb.value,playlist_id:exList.value.trim()});
      exHost.replaceChildren(element('p',prev.notice),studioButton('Kapak / seri işlemini onayla ve uygula',async()=>{
       await api('/api/youtube-ek-islem',{action:'apply_extras',work:work.id,preview:prev.id,approval:prev.approval,confirmed:true});
       notify('YouTube kapak/seri işlemi tamamlandı.');await load('yt');
      }));
-    }),exHost);
+    },{bekle:800,hazir:()=>!!(exPub.value&&(exThumb.value||exList.value.trim()))});
+   for(const node of [exPub,exThumb,exList])node.addEventListener('input',()=>{exHost.replaceChildren();exOtomatik();});
    ytBox.append(exBox);
    // 5c. Single-language SRT repair
    if(repairPubs.length&&srtFiles.length){
@@ -1061,15 +1078,17 @@ function growthPane(work,localFiles,container){
     fillLangs();rpPub.addEventListener('change',fillLangs);
     const rpSrt=studioSelect(srtFiles.map(f=>[f.id,f.name]));
     const rpHost=element('div');
-    rpBox.append(studioField('YouTube videosu',rpPub),studioField('Onarılacak dil',rpLang),studioField('İncelenmiş yeni .srt dosyası',rpSrt),
-     studioButton('Altyazı onarımını önizle',async()=>{
+    rpBox.append(studioField('YouTube videosu',rpPub),studioField('Onarılacak dil',rpLang),studioField('İncelenmiş yeni .srt dosyası',rpSrt),rpHost);
+    // M17-c2: altyazı onarımının önizlemesi bölüm açılınca ve seçim değişince kendisi yazılır; uygulama tek onayda.
+    const rpOtomatik=kendiligindenOnizle(rpHost,async()=>{
       const prev=await api('/api/youtube-ek-islem',{action:'preview_caption_repair',request_id:newRequestId(),work:work.id,
        publication:rpPub.value,language:rpLang.value,asset:rpSrt.value});
       rpHost.replaceChildren(element('p',prev.notice),studioButton('Tek dil altyazı onarımını uygula',async()=>{
        await api('/api/youtube-ek-islem',{action:'apply_caption_repair',work:work.id,preview:prev.id,approval:prev.approval,confirmed:true});
        notify('Altyazı onarımı uygulandı.');await load('yt');
       }));
-     }),rpHost);
+     },{hazir:()=>!!(rpPub.value&&rpLang.value&&rpSrt.value)});
+    for(const node of [rpPub,rpLang,rpSrt])node.addEventListener('change',()=>{rpHost.replaceChildren();rpOtomatik();});rpOtomatik();
     ytBox.append(rpBox);
    }
     // 5d. Measurement resume after cancel / restore (M11/M3b-4: maliyetsiz, dış yayın yok → tek dokunuş)

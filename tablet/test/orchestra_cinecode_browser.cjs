@@ -162,9 +162,9 @@ finally:fx.doCleanups()
   const approved=page.waitForResponse(r=>r.url().endsWith('/api/cinecode-islem')&&r.request().postDataJSON().action==='approve_style_frames');
   await section.getByRole('button',{name:'Örnek karelerin tarzını onayla',exact:true}).click();
   assert.equal((await approved).status(),200);
-  const built=page.waitForResponse(r=>r.url().endsWith('/api/cinecode-islem')&&r.request().postDataJSON().action==='preview_html');
-  await section.getByRole('button',{name:'2.5D HTML önizleme üret (sıfır kredi)',exact:true}).click();
-  assert.equal((await built).status(),200);
+  // M17-c2: tarz onayıyla 2.5D önizleme kendiliğinden üretilir; elle "üret" düğmesi yok.
+  assert.equal(await section.getByRole('button',{name:'2.5D HTML önizleme üret (sıfır kredi)',exact:true}).count(),0);
+  await section.getByRole('button',{name:'2.5D HTML önizlemeyi indir',exact:true}).waitFor();
   const downloaded=page.waitForEvent('download');
   await section.getByRole('button',{name:'2.5D HTML önizlemeyi indir',exact:true}).click();
   const htmlText=fs.readFileSync(await (await downloaded).path(),'utf8');
@@ -192,16 +192,16 @@ finally:fx.doCleanups()
 
   // 4b. Interactive YouTube Extras UI (auto-populated private video -> preview publishAt & thumbnail/playlist)
   await section.getByText(/YouTube zamanlı yayın \(publishAt\), kapak\/seri/).click();
-  await section.getByText('Zamanlı yayın ayarla (publishAt)',{exact:true}).click();
+  // M17-c2: bölüm açılınca zamanlı yayın önizlemesi kendisi gelir.
   const prevSched=page.waitForResponse(r=>r.url().endsWith('/api/youtube-ek-islem')&&r.request().postDataJSON().action==='preview_schedule');
-  await section.getByRole('button',{name:'Zamanlı yayını önizle (publishAt)',exact:true}).click();
+  await section.getByText('Zamanlı yayın ayarla (publishAt)',{exact:true}).click();
   assert.equal((await prevSched).status(),200);
   await section.getByText(/vidUi083Tst.*publishAt/).waitFor();
   await section.getByText('Kapak görseli (≤2 MB) ve seri oynatma listesi (PL...)',{exact:true}).click();
+  // M17-c2: seçim bitince kapak / seri önizlemesi kendisi gelir (son seçimin önizlemesi beklenir).
+  const prevExtras=page.waitForResponse(r=>r.url().endsWith('/api/youtube-ek-islem')&&r.request().postDataJSON().action==='preview_extras'&&r.request().postDataJSON().playlist_id==='PLMeczupEsikSeries01');
   await section.getByLabel('Küçük resim dosyası',{exact:true}).selectOption(info.frame1);
   await section.getByLabel('Oynatma listesi kimliği (PL...)',{exact:true}).fill('PLMeczupEsikSeries01');
-  const prevExtras=page.waitForResponse(r=>r.url().endsWith('/api/youtube-ek-islem')&&r.request().postDataJSON().action==='preview_extras');
-  await section.getByRole('button',{name:'Kapak / seri değişikliğini önizle',exact:true}).click();
   assert.equal((await prevExtras).status(),200);
   await section.getByText(/küçük resim.*oynatma listesi/i).waitFor();
 

@@ -85,7 +85,6 @@ finally:fx.doCleanups()
   await section.locator('summary').filter({hasText:/^YouTube$/}).click();
   await section.getByLabel('YouTube bu karara dahil',{exact:true}).check();
   await section.getByLabel('YouTube hedef hesap',{exact:true}).fill('sentetik-kanal');
-  await section.getByRole('button',{name:'Bölümün yayın hedeflerini birlikte önizle',exact:true}).click();
   await section.getByRole('button',{name:'Listelenen yayın kapsamını tek kararla planla',exact:true}).waitFor();
   assert.equal((await page.evaluate(()=>api('/api/yayin'))).entries.length,0);
   await section.getByRole('button',{name:'Listelenen yayın kapsamını tek kararla planla',exact:true}).click();
