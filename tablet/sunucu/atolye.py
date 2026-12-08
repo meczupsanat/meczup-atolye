@@ -542,6 +542,7 @@ def initialize():
         acceptance_wizard.initialize(db)
         nightly_backup.initialize(db)
         meczup_intent.initialize(db)
+        sohbet_eylem.initialize(db)
         meczup_planner.initialize(db)
         meczup_final_read.initialize(db)
         meczup_routing.initialize(db)
@@ -3040,6 +3041,12 @@ class Handler(BaseHTTPRequestHandler):
             with database() as db:
                 cmd_reply = sohbet_eylem.handle(db, data.get('message', ''), work=context[0] or '',
                                                 room=context[1] or '', agent=context[2] or '', root=asset_root())
+        chat_key = meczup_intent.room_key(context[0] or '', context[1] or '', context[2] or '')
+        if not preview and not cmd_reply:  # M17-d2: kayıt sorusuna kısa cevap (0 token)
+            with database() as db:
+                db.execute('BEGIN IMMEDIATE')
+                cmd_reply = sohbet_eylem.pending_reply(db, data.get('message', ''), chat_key, work=context[0] or '',
+                                                       room=context[1] or '', agent=context[2] or '')
         result_act = None
         if not cmd_reply:  # M26: oda sohbetine gelen sonuca doğal dille cevap
             with database() as db:
@@ -3085,12 +3092,25 @@ class Handler(BaseHTTPRequestHandler):
                 answers = studio.local_replies(context[4], context[5])
         else:
             raise ValueError('Sohbet çalışma biçimini seç.')
+        modelled = not (cmd_reply or result_act or status) and any(
+            sohbet_eylem.TAG.search(str(a.get('text') or '')) for a in answers)
         # M27 (+M9-a): istem etiketi ([kural]), ISO saat, model kimliği ve iç anahtar ekrana çıkmaz.
-        answers = [{**a, 'text': meczup_self.screen_text(a['text'])} for a in answers]
         with database() as db:
-            if launched:
+            if launched or modelled:
                 db.execute('BEGIN IMMEDIATE')
+            actions = []
+            if modelled:  # M17-d2: doğal cümleden kayıt; onay satırı son yanıta eklenir (aynı çağrı)
+                cleaned = []
+                for a in answers:
+                    text, found = sohbet_eylem.from_reply(db, a['text'], conversation=chat_key, work=context[0] or '',
+                                                          room=context[1] or '', agent=context[2] or '')
+                    actions += found
+                    if text:
+                        cleaned.append({**a, 'text': text})
+                answers = cleaned or [{'agent': speaker, 'text': 'Tamam.'}]
+            answers = [{**a, 'text': meczup_self.screen_text(a['text'])} for a in answers]
             turn = studio.save_turn(db, context, answers)
+            sohbet_eylem.remember(db, chat_key, turn, actions, room=context[1] or '', agent=context[2] or '')
             if launched:
                 meczup_intent.link(db, turn, intent='instruction', state='launched', work=launched['work'],
                                    run=launched['run'], summary=launched['summary'], goal=launch_goal,
@@ -4261,6 +4281,12 @@ class Handler(BaseHTTPRequestHandler):
                         cmd_reply = sohbet_eylem.handle(db, data.get('message', ''),
                                                         work=meczup_routing.chat_binding(db)['context_work'],
                                                         root=asset_root())
+                if not cmd_reply:  # M17-d2: kayıt sorusuna "evet / hayır / eser adı / geri al" (0 token)
+                    with database() as db:
+                        db.execute('BEGIN IMMEDIATE')
+                        cmd_reply = sohbet_eylem.pending_reply(
+                            db, data.get('message', ''), 'meczup',
+                            work=meczup_routing.chat_binding(db)['context_work'])
                 intent = None
                 offer = None
                 result_act = None
@@ -4295,6 +4321,7 @@ class Handler(BaseHTTPRequestHandler):
                                     intent = {'kind': 'instruction', 'reason': 'Sahip konuşmayı işe çevirdi.',
                                               'work': bind['context_work'] if not bind['free'] else ''}
                 launched = None
+                model_answered = False
                 if cmd_reply:
                     answer = cmd_reply
                 elif result_act:
@@ -4340,15 +4367,23 @@ class Handler(BaseHTTPRequestHandler):
                 elif mode=='gemini':
                     with gemini_output_limit(MECZUP_CHAT_OUTPUT):  # düşünme + cevap; 1600'de Hydrogen cevapsız kalabiliyordu
                         answer=ask_gemini(model,claim['context']['prompt'],subject=claim['request_id'],purpose='Meczup serbest sohbet')
+                    model_answered = True
                 elif mode=='gateway':
                     answer=model_gateway.call(database,gateway['id'],claim['context']['prompt'],
                         subject=claim['request_id'],expected_version=gateway['version'])
+                    model_answered = True
                 else:
                     with database() as db:
                         answer=episode_status.local_reply(db,asset_root(),data['message']) or meczup_dialogue.local_note(claim)
                 with database() as db:
                     db.execute('BEGIN IMMEDIATE')
+                    actions = []
+                    if model_answered and isinstance(answer, str):  # M17-d2: doğal cümleden kayıt (aynı çağrı)
+                        answer, actions = sohbet_eylem.from_reply(
+                            db, answer, conversation='meczup',
+                            work=meczup_routing.chat_binding(db)['context_work'])
                     done = meczup_dialogue.complete(db,claim,meczup_self.screen_text(answer))
+                    sohbet_eylem.remember(db, 'meczup', done['id'], actions)
                     if launched and offer:
                         meczup_intent.accept(db, offer['turn'])
                         meczup_intent.link(db, done['id'], intent='confirm', state='launched',

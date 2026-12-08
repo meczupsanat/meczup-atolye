@@ -301,6 +301,11 @@ def choose_roles(room, agent, message):
     return mentions or list(ROOMS[room])
 
 
+def _action_rule():
+    import sohbet_eylem  # M17-d2: doğal cümleden kayıt; JSON'da gizli satır son ajanın text alanının sonunda
+    return sohbet_eylem.prompt_rule() + ' (JSON yanıtta gizli satırı son ajanın text alanının sonuna yaz.) '
+
+
 def chat_context(db, data, root, load_methods=None):
     work, room, agent = chat_scope(db, data)
     message = field(data, 'message', 4000)
@@ -401,7 +406,8 @@ def chat_context(db, data, root, load_methods=None):
         'İlgili olan ajanlar konuşsun, kısa ve gerekçeli katkı versin. '
         'Birebir sohbette yalnızca seçili ajan konuşsun. Bir bilgiye dayandığında kayıt numarasını [1] biçiminde yaz. '
         'Çelişen kayıt veya eksik kanıt varsa belirt. Dosyayı tamamen okuduğunu varsayma. '
-        + (finance_rule if market is not None else '') +
+        + (finance_rule if market is not None else '')
+        + _action_rule() +
         'Yanıt yalnızca [{"agent":"...","text":"..."}] biçiminde JSON olsun.\n'
         + json.dumps({
             'eser': work_title,

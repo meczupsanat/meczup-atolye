@@ -63,11 +63,11 @@ class ChatActions(unittest.TestCase):
     def test_room_chat_commands_write_real_records(self):
         self.assertIn('Masaya not', self.room('not al: Kurgu sesi kontrol edilecek'))
         self.assertEqual(self.rows('SELECT text FROM desk_notes')[-1]['text'], 'Kurgu sesi kontrol edilecek')
-        self.assertIn('Karar kaydedildi (Eşik)', self.room('karar: Eşik videolarında altyazı beyaz olsun'))
+        self.assertIn('Eşik kararlarına ekledim', self.room('karar: Eşik videolarında altyazı beyaz olsun'))
         self.assertTrue(self.rows("SELECT 1 FROM memory_decisions WHERE scope_key=? AND state='active'", self.fx.work))
         self.assertIn('Görsel ve Kurgu hafızasına', self.room('kaynak: https://ornek.org/isik Işık notu'))
         self.assertTrue(self.rows("SELECT 1 FROM memory WHERE kind='Kaynak' AND url='https://ornek.org/isik'"))
-        self.assertIn('Bağlantı esere eklendi', self.room('bağlantı ekle: https://ornek.org/klip Klip'))
+        self.assertIn('Bağlantıyı Eşik eserine ekledim', self.room('bağlantı ekle: https://ornek.org/klip Klip'))
         self.assertTrue(self.rows('SELECT 1 FROM assets WHERE work=? AND url=?', self.fx.work, 'https://ornek.org/klip'))
         self.assertIn('Esin Atlası', self.room('esin atlasına ekle: https://youtu.be/abc Işık'))
         self.assertEqual(self.rows('SELECT kind,access_state FROM inspiration_sources')[0],
@@ -77,7 +77,7 @@ class ChatActions(unittest.TestCase):
         self.assertEqual((agenda['title'], agenda['note']), ('Festival haftası', 'afiş'))
         self.assertIn('Sonraki tur', self.room('fikir: Kurgu önizlemesi telefonda da açılsın'))
         self.assertIn('Hata kaydına', self.room('hata kaydı: Önizleme sesi gecikiyor'))
-        self.assertIn('Pazarlama bu esere açıldı', self.room('Pazarlama odasını aç'))
+        self.assertIn('Pazarlama Eşik eserine açıldı', self.room('Pazarlama odasını aç'))
         rooms = json.loads(self.rows('SELECT rooms FROM works WHERE id=?', self.fx.work)[0]['rooms'])
         self.assertIn('marketing', rooms)
         self.assertIn('zaten açık', self.room('oda aç: Pazarlama'))
