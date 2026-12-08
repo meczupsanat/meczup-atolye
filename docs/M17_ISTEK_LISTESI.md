@@ -148,26 +148,26 @@ Söylenebilenlerin (Evet + Kısmen) gideceği yer: Meczup 56 · Oda sohbeti 46 �
 | 129 | personal-studio.js:17 | Eseri aç ve Meczup’la devam et | Eseri açar / ilk eseri ekler | — | Evet | Meczup | Söylenebilir. |
 | 130 | personal-studio.js:28 | İlk eseri ekle | Eseri açar / ilk eseri ekler | — | Evet | Meczup | Söylenebilir. |
 | 131 | personal-studio.js:99 | 🚀 Başla, Meczup Yönetsin (Oda & Ajan Zinciri) | Zinciri başlatır / kapsamı gösterir / hikâyeyi derler | — | Evet | Meczup | Sohbetteki emir aynı zinciri başlatır (M2). |
-| 132 | personal-studio.js:248 | 📖 İlk Harften Son Notaya: Eserin Hikâyesini Derle | Zinciri başlatır / kapsamı gösterir / hikâyeyi derler | — | Evet | Meczup | Sohbetteki emir aynı zinciri başlatır (M2). |
-| 133 | personal-studio.js:363 | Çalışma kapsamını gör | Zinciri başlatır / kapsamı gösterir / hikâyeyi derler | — | Evet | Meczup | Sohbetteki emir aynı zinciri başlatır (M2). |
-| 134 | personal-studio.js:381 | Bu kapsamla çalışmaya başla | Zinciri başlatır / kapsamı gösterir / hikâyeyi derler | — | Evet | Meczup | Sohbetteki emir aynı zinciri başlatır (M2). |
-| 135 | personal-studio.js:426 | · «…» | Koşu listesinde koşuyu açar / eylem | — | Hayır | — | Gezinme. |
-| 136 | personal-studio.js:433 | Seçili bülten kayıtlarını içe aktar | Bülten / kaynak dosyasını içe aktarır | — | Kısmen | Meczup | Dosya sahipten; içe aktarmayı Meczup yapar. |
-| 137 | personal-studio.js:462 | «out.name» | Çıktı dosyasını indirir | — | Sınıf yanlış | — | Çıktı sınıfına alınmalı. |
-| 138 | personal-studio.js:469 | Düzeltme kapsamını hazırla | Zinciri başlatır / kapsamı gösterir / hikâyeyi derler | — | Evet | Meczup | Sohbetteki emir aynı zinciri başlatır (M2). |
-| 139 | personal-studio.js:483 | «label» | Koşu listesinde koşuyu açar / eylem | — | Hayır | — | Gezinme. |
-| 140 | personal-studio.js:500 | Seçtiğim kaynağı içe aktar | Bülten / kaynak dosyasını içe aktarır | — | Kısmen | Meczup | Dosya sahipten; içe aktarmayı Meczup yapar. |
-| 141 | personal-studio.js:508 | Seçili bülten dosyasını aktar | Bülten / kaynak dosyasını içe aktarır | — | Kısmen | Meczup | Dosya sahipten; içe aktarmayı Meczup yapar. |
-| 142 | personal-studio.js:521 | Bu görsel kimliği ve referansı kaydet | Görsel kimlik / sahne tarifi kaydeder | — | Evet | Oda sohbeti: Görsel ve Kurgu | Kurgu odasına söylenir. |
-| 143 | personal-studio.js:539 | Sahne tarifini kaydet | Görsel kimlik / sahne tarifi kaydeder | — | Evet | Oda sohbeti: Görsel ve Kurgu | Kurgu odasına söylenir. |
-| 144 | personal-studio.js:677 | · «…» | Koşu listesinde koşuyu açar / eylem | — | Hayır | — | Gezinme. |
-| 145 | personal-studio.js:744 | İncelenmek üzere beceri öner | Ajana beceri önerir | Evet — Ajan kendi becerisini kendiliğinden önerir (GEL-026-B). | Evet | Ajan sohbeti | Ajan kendi becerisini önerir. |
-| 146 | personal-studio.js:762 | · / ( / ) | Koşu listesinde koşuyu açar / eylem | — | Hayır | — | Gezinme. |
-| 147 | personal-studio.js:767 | Bu içeriği seçili araca gönder | İçeriği MCP aracına gönderir / şablon seçer | — | Evet | Meczup | “Suno'da üret” gibi söylenir; araç Meczup seçer. |
-| 148 | personal-studio.js:768 | «out.name» | Çıktı dosyasını indirir | — | Sınıf yanlış | — | Çıktı sınıfına alınmalı. |
-| 149 | personal-studio.js:790 | Şablon: «…» | İçeriği MCP aracına gönderir / şablon seçer | — | Evet | Meczup | “Suno'da üret” gibi söylenir; araç Meczup seçer. |
-| 150 | personal-studio.js:845 | Bu sanal işlemi kaydet | Sanal işlem / ekstre karşılaştırma | — | Kısmen | Oda sohbeti: Finans | İşlem söylenebilir; ekstre dosyası sahipten. |
-| 151 | personal-studio.js:847 | CSV ekstreyi kayıtlarla karşılaştır | Sanal işlem / ekstre karşılaştırma | — | Kısmen | Oda sohbeti: Finans | İşlem söylenebilir; ekstre dosyası sahipten. |
+| 132 | personal-studio.js:242 | 📖 İlk Harften Son Notaya: Eserin Hikâyesini Derle | Zinciri başlatır / kapsamı gösterir / hikâyeyi derler | — | Evet | Meczup | Sohbetteki emir aynı zinciri başlatır (M2). |
+| 133 | personal-studio.js:357 | Çalışma kapsamını gör | Zinciri başlatır / kapsamı gösterir / hikâyeyi derler | — | Evet | Meczup | Sohbetteki emir aynı zinciri başlatır (M2). |
+| 134 | personal-studio.js:375 | Bu kapsamla çalışmaya başla | Zinciri başlatır / kapsamı gösterir / hikâyeyi derler | — | Evet | Meczup | Sohbetteki emir aynı zinciri başlatır (M2). |
+| 135 | personal-studio.js:420 | · «…» | Koşu listesinde koşuyu açar / eylem | — | Hayır | — | Gezinme. |
+| 136 | personal-studio.js:427 | Seçili bülten kayıtlarını içe aktar | Bülten / kaynak dosyasını içe aktarır | — | Kısmen | Meczup | Dosya sahipten; içe aktarmayı Meczup yapar. |
+| 137 | personal-studio.js:456 | «out.name» | Çıktı dosyasını indirir | — | Sınıf yanlış | — | Çıktı sınıfına alınmalı. |
+| 138 | personal-studio.js:463 | Düzeltme kapsamını hazırla | Zinciri başlatır / kapsamı gösterir / hikâyeyi derler | — | Evet | Meczup | Sohbetteki emir aynı zinciri başlatır (M2). |
+| 139 | personal-studio.js:477 | «label» | Koşu listesinde koşuyu açar / eylem | — | Hayır | — | Gezinme. |
+| 140 | personal-studio.js:494 | Seçtiğim kaynağı içe aktar | Bülten / kaynak dosyasını içe aktarır | — | Kısmen | Meczup | Dosya sahipten; içe aktarmayı Meczup yapar. |
+| 141 | personal-studio.js:502 | Seçili bülten dosyasını aktar | Bülten / kaynak dosyasını içe aktarır | — | Kısmen | Meczup | Dosya sahipten; içe aktarmayı Meczup yapar. |
+| 142 | personal-studio.js:515 | Bu görsel kimliği ve referansı kaydet | Görsel kimlik / sahne tarifi kaydeder | — | Evet | Oda sohbeti: Görsel ve Kurgu | Kurgu odasına söylenir. |
+| 143 | personal-studio.js:533 | Sahne tarifini kaydet | Görsel kimlik / sahne tarifi kaydeder | — | Evet | Oda sohbeti: Görsel ve Kurgu | Kurgu odasına söylenir. |
+| 144 | personal-studio.js:671 | · «…» | Koşu listesinde koşuyu açar / eylem | — | Hayır | — | Gezinme. |
+| 145 | personal-studio.js:738 | İncelenmek üzere beceri öner | Ajana beceri önerir | Evet — Ajan kendi becerisini kendiliğinden önerir (GEL-026-B). | Evet | Ajan sohbeti | Ajan kendi becerisini önerir. |
+| 146 | personal-studio.js:756 | · / ( / ) | Koşu listesinde koşuyu açar / eylem | — | Hayır | — | Gezinme. |
+| 147 | personal-studio.js:761 | Bu içeriği seçili araca gönder | İçeriği MCP aracına gönderir / şablon seçer | — | Evet | Meczup | “Suno'da üret” gibi söylenir; araç Meczup seçer. |
+| 148 | personal-studio.js:762 | «out.name» | Çıktı dosyasını indirir | — | Sınıf yanlış | — | Çıktı sınıfına alınmalı. |
+| 149 | personal-studio.js:784 | Şablon: «…» | İçeriği MCP aracına gönderir / şablon seçer | — | Evet | Meczup | “Suno'da üret” gibi söylenir; araç Meczup seçer. |
+| 150 | personal-studio.js:839 | Bu sanal işlemi kaydet | Sanal işlem / ekstre karşılaştırma | — | Kısmen | Oda sohbeti: Finans | İşlem söylenebilir; ekstre dosyası sahipten. |
+| 151 | personal-studio.js:841 | CSV ekstreyi kayıtlarla karşılaştır | Sanal işlem / ekstre karşılaştırma | — | Kısmen | Oda sohbeti: Finans | İşlem söylenebilir; ekstre dosyası sahipten. |
 | 152 | project-center.js:55 | «label» | Eser merkezi form yardımcısı (projectForm) | — | Hayır | — | Envanter yapıtı: yardımcı işlev. |
 | 153 | project-center.js:135 | Seçili dosyaları ekle | Esere toplu dosya ekler | — | Hayır | — | Dosyayı yalnız sahip seçer. |
 | 154 | project-center.js:234 | Teslim paketini kaydet | Çok dosyalı teslim paketi kurar | Evet — Yapıldı (M17-c5): ajan teslimi tek dosya, paket gerekmez; sahibin dosyalarıyla paket Elle’de, roller dosya türünden kendisi dolar. | Evet | Ajan sohbeti | Paketi teslim eden ajan kurar. |

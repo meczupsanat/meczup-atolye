@@ -2,13 +2,13 @@
 
 Bu dosya `python3 scripts/ekran_envanteri.py --md` ile üretilir; elle düzenleme. Kararlar `docs/m3_ekran_kararlari.json` içinde; `tablet/test/test_m3_ekran_envanteri.py` her öğenin sınıflandığını ve kaldırılanların geri gelmediğini denetler.
 
-Toplam **666** öğe (düğme, form, pencere, tarayıcı onay penceresi); M3'ten bu yana **91** öğe kalktı.
+Toplam **665** öğe (düğme, form, pencere, tarayıcı onay penceresi); M3'ten bu yana **91** öğe kalktı.
 
-Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35): M3 sonu (6db7f1d) **756** → M3b-2 **727** → M3b-3 **725** → M3b-4 **722** → M3b-5b **717** → M4 **714** → M6 **713** → M7 **712** → M8 **710** → M10 **709** → M11+M25 **707** → M13 **698** → M17-a **690** → M17-b **688** → M17-c1 **686** → M17-c2 **676** → M17-c3 **675** → M17-c4 **672** → M17-c5 **669** → M17-c6 **666**.
+Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35): M3 sonu (6db7f1d) **756** → M3b-2 **727** → M3b-3 **725** → M3b-4 **722** → M3b-5b **717** → M4 **714** → M6 **713** → M7 **712** → M8 **710** → M10 **709** → M11+M25 **707** → M13 **698** → M17-a **690** → M17-b **688** → M17-c1 **686** → M17-c2 **676** → M17-c3 **675** → M17-c4 **672** → M17-c5 **669** → M17-c6 **666** → M18-a **665**.
 
 | Karar | Sayı | Anlamı |
 |---|---|---|
-| karar | 164 | Sahibin yargısı (onay, ret, düzeltme, yayın, harcama, silme, geri alınamaz iş). İ1'e göre ekranda kalır. |
+| karar | 163 | Sahibin yargısı (onay, ret, düzeltme, yayın, harcama, silme, geri alınamaz iş). İ1'e göre ekranda kalır. |
 | istek | 164 | Sahibin kendi başlattığı iş (görev, mesaj, dosya, not, yeni eser, kendi girdiği kayıt). Kalır. |
 | vazgeç | 67 | Geri al / Tamam / Şimdilik değil / İptal: İ1'in tek dokunuşla geri alma deseni. Kalır. |
 | gezinme | 127 | Bölüm açma, geri dönme, sekme. İş yapmaz; kalır. |
@@ -640,55 +640,54 @@ Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35
 | web/personal-studio.js:175 | düğme | İndir: «…» | çıktı | G34 |
 | web/personal-studio.js:195 | düğme | ✅ Paketi Onayla (Meczup Mührü) | karar | G37 |
 | web/personal-studio.js:203 | düğme | ↩ Düzeltme İste (İlgili Odaya Gönder) | karar | G37 |
-| web/personal-studio.js:212 | düğme | ⬆️ Meczup’a Devret (Çok Odalı) | karar | G37 |
-| web/personal-studio.js:244 | düğme | Yaratıcı DNA kuralını kaydet | ayar | G36 |
-| web/personal-studio.js:248 | düğme | 📖 İlk Harften Son Notaya: Eserin Hikâyesini Derle | istek | G33 |
-| web/personal-studio.js:345 | düğme | Gemini / Model bağlantısını kur | bağlantı | G35 |
-| web/personal-studio.js:363 | form | Çalışma kapsamını gör | istek | G30 |
-| web/personal-studio.js:381 | düğme | Bu kapsamla çalışmaya başla | istek | G33 |
-| web/personal-studio.js:426 | düğme | · «…» | istek | G33 |
-| web/personal-studio.js:429 | düğme | İş devri paketini indir | çıktı | G13 |
-| web/personal-studio.js:433 | düğme | Seçili bülten kayıtlarını içe aktar | istek | G33 |
-| web/personal-studio.js:434 | düğme | Görsel kimlik ve sahne reçeteleri | gezinme | G9 |
-| web/personal-studio.js:435 | düğme | Kaynaklı ölçümlerden deney önerileri | gezinme | G9 |
-| web/personal-studio.js:436 | düğme | Kanıtlı öğrenme ve beceri önerileri | gezinme | G9 |
-| web/personal-studio.js:437 | düğme | İzinli dış okuma araçları | gezinme | G9 |
-| web/personal-studio.js:438 | düğme | Sanal portföy ve ekstre mutabakatı | gezinme | G9 |
-| web/personal-studio.js:462 | düğme | «out.name» | istek | G33 |
-| web/personal-studio.js:465 | düğme | Sonucu incele · teslim v «…» | çıktı | G34 |
-| web/personal-studio.js:469 | düğme | Düzeltme kapsamını hazırla | istek | G30 |
-| web/personal-studio.js:470 | düğme | Engeli giderdim · kaldığı yerden dene | karar | G37 |
-| web/personal-studio.js:477 | düğme | Geri al | vazgeç | G38 |
-| web/personal-studio.js:483 | düğme | «label» | istek | G33 |
-| web/personal-studio.js:500 | form | Seçtiğim kaynağı içe aktar | istek | G33 |
-| web/personal-studio.js:508 | form | Seçili bülten dosyasını aktar | istek | G33 |
-| web/personal-studio.js:521 | form | Bu görsel kimliği ve referansı kaydet | istek | G33 |
-| web/personal-studio.js:539 | form | Sahne tarifini kaydet | istek | G33 |
-| web/personal-studio.js:576 | form | Modeli, tarifeyi ve bağlantıyı kaydet | bağlantı | G35 |
-| web/personal-studio.js:647 | düğme | Model bağlantılarını düzenle | bağlantı | G35 |
-| web/personal-studio.js:647 | düğme | Ses dökümü tarifesini kaydet | ayar | G36 |
-| web/personal-studio.js:677 | düğme | · «…» | istek | G33 |
-| web/personal-studio.js:690 | form | Mevcut yetkilerle çalışmaya devam et | bağlantı | G35 |
-| web/personal-studio.js:699 | düğme | Bu uzak erişimi iptal et | bağlantı | G35 |
-| web/personal-studio.js:707 | form | Yalnız bu adım için süreli anahtar oluştur | bağlantı | G35 |
-| web/personal-studio.js:711 | düğme | Anahtarı kopyala | çıktı | G34 |
-| web/personal-studio.js:712 | düğme | Anahtarı aktardım | bağlantı | G35 |
-| web/personal-studio.js:736 | düğme | Beceri önerisine çevir (Onayla) | karar | G37 |
-| web/personal-studio.js:737 | düğme | Adayı reddet | karar | G37 |
-| web/personal-studio.js:744 | form | İncelenmek üzere beceri öner | istek | G33 |
-| web/personal-studio.js:754 | form | Kontrol ettiğim ses tarifesini kaydet | ayar | G36 |
-| web/personal-studio.js:762 | form | · / ( / ) | istek | G12 |
-| web/personal-studio.js:767 | düğme | Bu içeriği seçili araca gönder | istek | G33 |
-| web/personal-studio.js:768 | düğme | «out.name» | istek | G33 |
-| web/personal-studio.js:790 | düğme | Şablon: «…» | istek | G33 |
-| web/personal-studio.js:795 | düğme | Tek dokunuşla bağlan: «…» | bağlantı | G35 |
-| web/personal-studio.js:799 | form | Bu sunucunun okuma araçlarını göster | gezinme | G9 |
-| web/personal-studio.js:805 | düğme | Seçtiklerimi izin listesine kaydet | ayar | G36 |
-| web/personal-studio.js:817 | form | OAuth PKCE bağlantısı oluştur | bağlantı | G35 |
-| web/personal-studio.js:820 | form | OAuth girişini tamamla | bağlantı | G35 |
-| web/personal-studio.js:843 | form | Başlangıç sanal bakiyesini belirle | ayar | G36 |
-| web/personal-studio.js:845 | form | Bu sanal işlemi kaydet | istek | G33 |
-| web/personal-studio.js:847 | form | CSV ekstreyi kayıtlarla karşılaştır | istek | G33 |
+| web/personal-studio.js:238 | düğme | Yaratıcı DNA kuralını kaydet | ayar | G36 |
+| web/personal-studio.js:242 | düğme | 📖 İlk Harften Son Notaya: Eserin Hikâyesini Derle | istek | G33 |
+| web/personal-studio.js:339 | düğme | Gemini / Model bağlantısını kur | bağlantı | G35 |
+| web/personal-studio.js:357 | form | Çalışma kapsamını gör | istek | G30 |
+| web/personal-studio.js:375 | düğme | Bu kapsamla çalışmaya başla | istek | G33 |
+| web/personal-studio.js:420 | düğme | · «…» | istek | G33 |
+| web/personal-studio.js:423 | düğme | İş devri paketini indir | çıktı | G13 |
+| web/personal-studio.js:427 | düğme | Seçili bülten kayıtlarını içe aktar | istek | G33 |
+| web/personal-studio.js:428 | düğme | Görsel kimlik ve sahne reçeteleri | gezinme | G9 |
+| web/personal-studio.js:429 | düğme | Kaynaklı ölçümlerden deney önerileri | gezinme | G9 |
+| web/personal-studio.js:430 | düğme | Kanıtlı öğrenme ve beceri önerileri | gezinme | G9 |
+| web/personal-studio.js:431 | düğme | İzinli dış okuma araçları | gezinme | G9 |
+| web/personal-studio.js:432 | düğme | Sanal portföy ve ekstre mutabakatı | gezinme | G9 |
+| web/personal-studio.js:456 | düğme | «out.name» | istek | G33 |
+| web/personal-studio.js:459 | düğme | Sonucu incele · teslim v «…» | çıktı | G34 |
+| web/personal-studio.js:463 | düğme | Düzeltme kapsamını hazırla | istek | G30 |
+| web/personal-studio.js:464 | düğme | Engeli giderdim · kaldığı yerden dene | karar | G37 |
+| web/personal-studio.js:471 | düğme | Geri al | vazgeç | G38 |
+| web/personal-studio.js:477 | düğme | «label» | istek | G33 |
+| web/personal-studio.js:494 | form | Seçtiğim kaynağı içe aktar | istek | G33 |
+| web/personal-studio.js:502 | form | Seçili bülten dosyasını aktar | istek | G33 |
+| web/personal-studio.js:515 | form | Bu görsel kimliği ve referansı kaydet | istek | G33 |
+| web/personal-studio.js:533 | form | Sahne tarifini kaydet | istek | G33 |
+| web/personal-studio.js:570 | form | Modeli, tarifeyi ve bağlantıyı kaydet | bağlantı | G35 |
+| web/personal-studio.js:641 | düğme | Model bağlantılarını düzenle | bağlantı | G35 |
+| web/personal-studio.js:641 | düğme | Ses dökümü tarifesini kaydet | ayar | G36 |
+| web/personal-studio.js:671 | düğme | · «…» | istek | G33 |
+| web/personal-studio.js:684 | form | Mevcut yetkilerle çalışmaya devam et | bağlantı | G35 |
+| web/personal-studio.js:693 | düğme | Bu uzak erişimi iptal et | bağlantı | G35 |
+| web/personal-studio.js:701 | form | Yalnız bu adım için süreli anahtar oluştur | bağlantı | G35 |
+| web/personal-studio.js:705 | düğme | Anahtarı kopyala | çıktı | G34 |
+| web/personal-studio.js:706 | düğme | Anahtarı aktardım | bağlantı | G35 |
+| web/personal-studio.js:730 | düğme | Beceri önerisine çevir (Onayla) | karar | G37 |
+| web/personal-studio.js:731 | düğme | Adayı reddet | karar | G37 |
+| web/personal-studio.js:738 | form | İncelenmek üzere beceri öner | istek | G33 |
+| web/personal-studio.js:748 | form | Kontrol ettiğim ses tarifesini kaydet | ayar | G36 |
+| web/personal-studio.js:756 | form | · / ( / ) | istek | G12 |
+| web/personal-studio.js:761 | düğme | Bu içeriği seçili araca gönder | istek | G33 |
+| web/personal-studio.js:762 | düğme | «out.name» | istek | G33 |
+| web/personal-studio.js:784 | düğme | Şablon: «…» | istek | G33 |
+| web/personal-studio.js:789 | düğme | Tek dokunuşla bağlan: «…» | bağlantı | G35 |
+| web/personal-studio.js:793 | form | Bu sunucunun okuma araçlarını göster | gezinme | G9 |
+| web/personal-studio.js:799 | düğme | Seçtiklerimi izin listesine kaydet | ayar | G36 |
+| web/personal-studio.js:811 | form | OAuth PKCE bağlantısı oluştur | bağlantı | G35 |
+| web/personal-studio.js:814 | form | OAuth girişini tamamla | bağlantı | G35 |
+| web/personal-studio.js:837 | form | Başlangıç sanal bakiyesini belirle | ayar | G36 |
+| web/personal-studio.js:839 | form | Bu sanal işlemi kaydet | istek | G33 |
+| web/personal-studio.js:841 | form | CSV ekstreyi kayıtlarla karşılaştır | istek | G33 |
 | web/project-center.js:43 | düğme | İndir · «…» | çıktı | G34 |
 | web/project-center.js:55 | form | «label» | istek | G23 |
 | web/project-center.js:79 | düğme | Meczup’la bu eseri yönet | gezinme | G9 |

@@ -208,13 +208,7 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null, selec
               await draw();
             })
           );
-          if(isDirectRoom){
-            btnRow.append(studioButton('⬆️ Meczup’a Devret (Çok Odalı)',async()=>{
-              await api('/api/hiyerarsi-islem',{action:'escalate',work:work.id,chain:ch.id,note:'Başka odaya devir gerektiği için Meczup yönetimine alındı.'});
-              notify('İş Meczup yönetimine devredildi.');
-              await draw();
-            }));
-          }
+          // M18-a: K1 devri elle değil — oda başka bir odaya ihtiyaç duyunca Meczup kendisi devralır.
           box.append(studioField('Tek onayla yayın zamanla · K4 Ek A (isteğe bağlı)',pubAtInput),revInput,btnRow);
         }else if(ch.state==='running'){
           box.append(element('p','Çalışıyor · durum kendiliğinden yenilenir.','sub'));
