@@ -358,35 +358,39 @@ function meczupSuggestionLine(suggestion) {
   return line;
 }
 
-// M2: açık sohbet, değişiklik damgasına bakar (4 sn, 0 token); işin durumu ya da yeni haber gelince yeniden çizilir.
+// M2: açık sohbet, değişiklik damgasına bakar (M13: olayla, 0 token); işin durumu ya da yeni haber gelince yeniden çizilir.
 // Sahip yazarken bekler; sohbet kapalı ya da sekme gizliyken sormaz.
 let meczupChatWatch = null;
 function meczupWatch(version, panel, input) {
-  clearInterval(meczupChatWatch);
+  meczupChatWatch?.durdur();
   meczupChatWatch = null;
   if (!version) return;
   let busy = false;
-  meczupChatWatch = setInterval(async () => {
-    if (!panel.isConnected) { clearInterval(meczupChatWatch); meczupChatWatch = null; return; }
+  // M13: 4 sn yoklama yerine olay — sunucuda bir şey değişince damgaya bakılır (yedek 30 sn).
+  const handle = degisinceCalistir(async () => {
     if (document.hidden || busy || panel.closest('[hidden]')) return;
-    if (document.activeElement === input && input.value.trim()) return;
+    const typing = document.activeElement === input && input.value.trim();
     // M3b-T: sahibin önünde açık önizleme ya da süren gönderim varken yeniden çizme (önizleme bellekte;
     // silinirse "Bu içeriği modele gönder" kaybolur). Gönderilince/vazgeçilince sohbet zaten yenilenir.
-    if (panel.querySelector('.chat-review:not([hidden])') || panel.querySelector('.chat-status')?.textContent) return;
+    if (typing || panel.querySelector('.chat-review:not([hidden])') || panel.querySelector('.chat-status')?.textContent) {
+      setTimeout(() => handle.simdi(), 3000);  // sahip bitirince yeniden bakılır
+      return;
+    }
     busy = true;
     try {
       const next = await api('/api/meczup-sohbet-surum');
       if (next.version && next.version !== version && panel.isConnected) {
-        clearInterval(meczupChatWatch);
+        handle.durdur();
         meczupChatWatch = null;
         await showMeczupChat('', true, false);
       }
     } catch (_) {
-      // bağlantı geri gelince sonraki turda yeniden denenir
+      // bağlantı geri gelince sonraki olayda yeniden denenir
     } finally {
       busy = false;
     }
-  }, 4000);
+  }, {canli: () => panel.isConnected});
+  meczupChatWatch = handle;
 }
 
 async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true) {
@@ -402,8 +406,11 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
     ]);
     [state, library] = loaded;
   } catch (error) {
-    if (panel.isConnected) panel.append(element('p', error.message, 'studio-error'),
-      studioButton('Sohbeti yeniden yükle', () => showMeczupChat(seed, true)));
+    if (panel.isConnected) {
+      // M13: "Sohbeti yeniden yükle" yerine bağlantı gelince kendiliğinden yeniden yüklenir.
+      panel.append(element('p', error.message + ' · Bağlantı gelince kendiliğinden yeniden yüklenir.', 'studio-error'));
+      const again = degisinceCalistir(() => { again.durdur(); return showMeczupChat(seed, true); }, {yedek: 5000, dugum: panel});
+    }
     return;
   }
   if (!panel.isConnected) return;
@@ -579,7 +586,16 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
     // K4 Layer 1: Direct natural chat for Gemini without HMAC preview ceremony unless user explicitly enables preview
     if(payload.mode==='gemini' && !previewBeforeSend.checked && state.k4_direct_enabled !== false){
       status.textContent='Meczup yanıtlıyor…';
-      try{await api('/api/meczup-sohbet',{...payload,k4_direct:true});await refresh(typed)}
+      // M13: cevap akışı — Meczup yazarken ilk kelimeler sohbette görünür; bitince kaydı yerine oturur.
+      let live=null,liveText=null,soFar='';
+      const onDelta=part=>{
+        if(!live){live=element('article','','meczup-dialogue-turn is-meczup is-pending');
+          liveText=element('p','','meczup-dialogue-text');liveText.style.whiteSpace='pre-wrap';
+          live.append(element('strong','Meczup','meczup-dialogue-label'),liveText);transcript.append(live);}
+        soFar+=part;liveText.textContent=ekranMetni(soFar);transcript.scrollTop=transcript.scrollHeight;
+      };
+      try{await apiAkis('/api/meczup-sohbet',{...payload,k4_direct:true},onDelta);status.textContent='';await refresh(typed)}
+      catch(error){live?.remove();throw error}
       finally{status.textContent=''}
       return;
     }

@@ -540,8 +540,12 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     (agent && scope.work) ? api(queryPath('/api/ajan-becerileri',scope)) : Promise.resolve({skills:[]})
   ]);
   } catch (error) {
-    if (panel.isConnected) panel.append(element('p', error.message, 'studio-error'),
-      studioButton('Sohbeti yeniden yükle', () => showConversation(room, agent, scope.work, job, seed, true)));
+    if (panel.isConnected) {
+      // M13: "Sohbeti yeniden yükle" düğmesi yerine bağlantı gelince kendiliğinden yeniden yüklenir.
+      panel.append(element('p', error.message + ' · Bağlantı gelince kendiliğinden yeniden yüklenir.', 'studio-error'));
+      const again = degisinceCalistir(() => { again.durdur(); return showConversation(room, agent, scope.work, job, seed, true); },
+        {yedek: 5000, dugum: panel});
+    }
     return;
   }
   if (!panel.isConnected) return;
@@ -1126,7 +1130,8 @@ function paperPortfolioControls(work) {
   order.form.append(studioField('USD paritesi', symbol), quote, price,
     studioField('İşlem', side), studioField('Adet', quantity), order.action);
   section.append(element('p', '10.000 USD sanal başlangıç bakiyesi. İşlem anındaki alış ve satış fiyatlarıyla simüle edilir.'),
-    studioButton('Portföyü yenile', refresh), book, order.form);
+    book, order.form);
+  degisinceCalistir(refresh, {dugum: section});  // M13: "Portföyü yenile" yerine olayla
   return section;
 }
 
@@ -1730,15 +1735,12 @@ async function showPublication(draft = {}, selectedId = '', connections = false)
     list.replaceChildren(...(cards.length ? cards : [element('p', isPhone ? 'Bekleyen yayın onayı yok.' : 'Henüz yayın taslağı yok.')]));
   };
   renderList(status);
-  clearInterval(publicationRefresh);
-  publicationRefresh = setInterval(async () => {
-    if (!panel.isConnected || panel.hidden || (!isPhone && !deskDialog.open)) {
-      clearInterval(publicationRefresh);
-      return;
-    }
+  publicationRefresh?.durdur();
+  // M13: 10 sn yoklama yerine olay (yayın durumu değişince; yedek 30 sn).
+  publicationRefresh = degisinceCalistir(async () => {
     if (list.contains(document.activeElement) || list.querySelector('input:checked, details[data-publication-reconcile][open]')) return;
     try { renderList(await api(publicationPath)); } catch {}
-  }, 10000);
+  }, {canli: () => panel.isConnected && !panel.hidden && (isPhone || deskDialog.open)});
 }
 
 async function showOpportunities() {
@@ -2211,7 +2213,7 @@ if (!isPhone) {
   byId('today-date').textContent = new Intl.DateTimeFormat('tr-TR', {dateStyle:'full', timeZone:'Europe/Istanbul'}).format(new Date());
   byId('today-work').addEventListener('change', () => { todayExpanded.clear(); refreshToday(true); });
   byId('desk-dialog').addEventListener('close', () => refreshToday(true));
-  setInterval(refreshToday, 5000);
+  degisinceCalistir(refreshToday);  // M13: 5 sn yoklama yerine olay
   byId('open-connections').addEventListener('click', () => studioAction(byId('open-connections'), () => showPublication({}, '', true)));
   byId('open-google-reports').addEventListener('click', () => studioAction(byId('open-google-reports'), showGoogleReports));
   byId('open-management').addEventListener('click', () => studioAction(byId('open-management'), showManagement));
@@ -2303,10 +2305,14 @@ function musicRequestCard(request, refresh) {
   if (request.state === 'Belirsiz') card.append(element('p',
     'Yeni üretimden önce sağlayıcıdaki kullanımı kontrol et. Durum sorgulama ve yerel kurtarma yeni üretim başlatmaz.'));
   if (request.asset) card.append(studioButton('Müzik çıktısını indir', () => downloadWorkAsset(request.asset, request.name)));
-  card.append(studioButton('Üretim durumunu kontrol et', async () => {
-    await api(queryPath('/api/muzik-istek', {id:request.id}));
-    await refresh();
-  }));
+  if (!request.asset && !request.error) {
+    // M13: "Üretim durumunu kontrol et" yerine kart açıkken yarım dakikada bir kendiliğinden sorulur.
+    const watch = setInterval(async () => {
+      if (!card.isConnected) { clearInterval(watch); return; }
+      if (document.hidden) return;
+      try { await api(queryPath('/api/muzik-istek', {id:request.id})); clearInterval(watch); await refresh(); } catch {}
+    }, 30000);
+  }
   if (request.recoverable && (request.error || !request.asset)) card.append(studioButton('Yerel müzik kaydını kurtar', async () => {
     await api('/api/muzik-kurtar', {id:request.id});
     await refresh();
@@ -3122,7 +3128,17 @@ async function showManagement() {
   if (worker.last_success) health.append(element('p', 'Son başarılı kontrol · ' + studioDate(worker.last_success)));
   if (worker.last_error_at) health.append(element('p',
     'Son işçi hatası · ' + studioDate(worker.last_error_at) + ' · ' + worker.last_error));
-  health.append(studioButton('Yönetimi yenile', () => showManagement()));
+  // M13: "Yönetimi yenile" yerine olayla (sahip bir alana yazarken beklenir).
+  const manage = degisinceCalistir(() => {
+    // Sahip bir alana yazıyor ya da bir bölümü açmışsa yeniden çizilmez (açtığı yer kapanmasın); sonra bakılır.
+    const view = publications.closest('dialog, section') || publications;
+    const active = document.activeElement;
+    if ((active && view.contains(active) && active.matches('input, textarea, select')) || view.querySelector('details[open]')) {
+      setTimeout(() => manage.simdi(), 5000); return;
+    }
+    manage.durdur();
+    return showManagement();
+  }, {dugum: health, yedek: 60000});
   publications.append(health);
   if (!data.publications.length) publications.append(element('p', 'İşlem bekleyen yayın yok.'));
   if (data.publication_attention) publications.append(element('p',

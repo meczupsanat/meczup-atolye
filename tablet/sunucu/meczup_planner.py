@@ -540,6 +540,21 @@ def hold(db, payload, note, *, work='', wait_id=''):
     return identity
 
 
+def defer(db, payload, *, work='', note='Meczup işi planlıyor · birazdan başlar'):
+    """M13: sohbetten verilen iş model planını beklemeden kabul edilir; plan arka planda hemen kurulur (sohbet
+    cevabı bir model çağrısı kadar beklemez). ``tries=0``: modele ulaşılamadığı için bekleyen işten ayrılır (o
+    zaman plan kurulunca ayrıca haber verilmez; iş satırı kendiliğinden "çalışıyor"a döner)."""
+    initialize(db)
+    now = studio.stamp()
+    identity = studio.identifier()
+    clean = {k: v for k, v in payload.items() if isinstance(v, (str, int, float, bool, list))}
+    if work:
+        clean['work'] = work
+    db.execute('INSERT INTO meczup_plan_waits VALUES(?,?,?,?,?,?,?,?,?,?,?)',
+               (identity, json.dumps(clean, ensure_ascii=False), work, '', note[:300], 'waiting', 0, now, '', now, now))
+    return identity
+
+
 def attach_turn(db, wait_id, turn):
     initialize(db)
     db.execute('UPDATE meczup_plan_waits SET turn=? WHERE id=?', (turn, wait_id))

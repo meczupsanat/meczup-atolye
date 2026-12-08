@@ -237,8 +237,7 @@ function episodeStudio(work, hub, state, refresh, episodeStatus) {
             if(!runList.isConnected||editor.value!==kind)return;const next=JSON.stringify(latest.items);
             if(next!==runSignature){runSignature=next;renderRuns(latest.items);}}}
           catch(error){if(runList.isConnected)runList.title=error.message;}
-          if(runList.isConnected)setTimeout(poll,2000);
-        };setTimeout(poll,2000);
+        };degisinceCalistir(poll,{canli:()=>runList.isConnected&&editor.value===kind});  // M13: olayla
       }).catch(error=>{body.append(element('p',error.message,'studio-error'));});return;
     }
     if(kind==='release'){
@@ -322,7 +321,7 @@ function episodeStudio(work, hub, state, refresh, episodeStatus) {
         };
         async function refreshRecords(){const version=++readVersion;const fresh=await api(queryPath('/api/bolum-yayin',{work:work.id,state_only:1}));if(version===readVersion&&records.isConnected)renderRecords(fresh.items);}
         renderRecords(overview.items);
-        const poll=async()=>{if(!records.isConnected)return;try{await refreshRecords();}catch(error){if(records.isConnected)notify(error.message,true);}if(records.isConnected)setTimeout(poll,2000);};setTimeout(poll,2000);
+        const poll=async()=>{if(!records.isConnected)return;try{await refreshRecords();}catch(error){if(records.isConnected)notify(error.message,true);}};degisinceCalistir(poll,{canli:()=>records.isConnected});  // M13: olayla
       }).catch(error=>connected.append(element('p',error.message,'studio-error')));return;
     }
     if(kind==='glossary'){
@@ -463,7 +462,7 @@ function episodeTranslationPane(work,contract,container){
     };
     async function updateRuns(){if(!container.isConnected)return;const current=await api(queryPath('/api/bolum-ceviri',{work:work.id}));if(container.isConnected)render(current.items);}
     render(initial.items);
-    const poll=async()=>{if(!container.isConnected)return;try{await updateRuns();}catch(error){if(container.isConnected)notify(error.message,true);}if(container.isConnected)setTimeout(poll,2000);};setTimeout(poll,2000);
+    const poll=async()=>{if(!container.isConnected)return;try{await updateRuns();}catch(error){if(container.isConnected)notify(error.message,true);}};degisinceCalistir(poll,{canli:()=>container.isConnected});  // M13: olayla
   }).catch(error=>{if(container.isConnected)container.append(element('p',error.message,'studio-error'));});
 }
 
@@ -499,7 +498,7 @@ function episodePromotionPane(work,container,productionOptions){
   async function update(){const ticket=++version;const state=await api(queryPath('/api/bolum-tanitim',{work:work.id}));if(records.isConnected&&ticket===version)render(state.items);}
   render(initial.items);
   if(productionOptions){const production=companyDetails('Ajan üretimi, kesit ve yayın');container.append(production);production.addEventListener('toggle',()=>{if(production.open&&!production.dataset.initialized){production.dataset.initialized='true';episodePromotionProductionPane(work,production,productionOptions);}});}
-  const poll=async()=>{if(!records.isConnected)return;try{await update();}catch(error){if(records.isConnected)notify(error.message,true);}if(records.isConnected)setTimeout(poll,2000);};setTimeout(poll,2000);
+  const poll=async()=>{if(!records.isConnected)return;try{await update();}catch(error){if(records.isConnected)notify(error.message,true);}};degisinceCalistir(poll,{canli:()=>records.isConnected});  // M13: olayla
  }).catch(error=>{if(container.isConnected)container.append(element('p',error.message,'studio-error'));});
 }
 
@@ -602,7 +601,7 @@ function episodePromotionProductionPane(work,container,options){
   };
   async function update(){const ticket=++readVersion;const latest=await api(queryPath('/api/bolum-tanitim',{work:work.id}));if(records.isConnected&&ticket===readVersion)render(latest.items);}
   render(initial.items);
-  const poll=async()=>{if(!records.isConnected)return;try{if(container.open!==false)await update();}catch(error){if(records.isConnected)records.title=error.message;}if(records.isConnected)setTimeout(poll,2000);};setTimeout(poll,2000);
+  const poll=async()=>{if(!records.isConnected)return;try{if(container.open!==false)await update();}catch(error){if(records.isConnected)records.title=error.message;}};degisinceCalistir(poll,{canli:()=>records.isConnected});  // M13: olayla
  }).catch(error=>{if(container.isConnected)container.append(element('p',error.message,'studio-error'));});
 }
 

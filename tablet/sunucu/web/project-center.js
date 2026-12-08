@@ -84,10 +84,12 @@ async function showProjectCenter(id, keepOtherOpen=false) {
   primaryNav.append(meczupLead,studioButton('Tüm eserler',()=>showWorks()));
   panel.append(primaryNav);
 
+  // M13: "Sıradaki işlem" ve "Durum" kartları olayla (bir şey değişince) yerinde yenilenir; sayfanın geri kalanı
+  // (açık bölümler, yazılan alanlar) yerinde kalır. Eski "Görünümü güncelle" düğmesi kalktı.
+  const topCards=(hub,team,episode,episodeStatus)=>{
   // 1. Sıradaki işlem
   const next=element('article','','studio-record');next.append(element('h3','Sıradaki işlem'),element('p',hub.next.action));
   if(hub.next.job){const job=team.jobs.find(j=>j.id===hub.next.job);if(job){const card=companyJobCard(job,work,hub.files,refresh);card.open=true;next.append(card);}}
-  panel.append(next);
 
   // 2. Durum
   const statusCard=element('article','','studio-record');
@@ -101,7 +103,9 @@ async function showProjectCenter(id, keepOtherOpen=false) {
        +(episodeStatus.cost.budget_micros===null?' · eser bütçesi belirlenmedi':' / bütçe '+(episodeStatus.cost.budget_micros/1000000)+' USD'))
     : (hub.usage.length?hub.usage.map(u=>u.subject+' · tahmin '+(u.estimate||'bilinmiyor')+' · teyit '+(u.confirmed||'bekliyor')+' '+u.currency).join('\n'):'Bütçe: bu eserde teyitli kullanım kaydı yok.');
   statusCard.append(element('p',costLine,'sub'));
-  panel.append(statusCard);
+  return [next,statusCard];};
+  let [next,statusCard]=topCards(hub,team,episode,episodeStatus);
+  panel.append(next,statusCard);
 
   // 3. Dosyalar
   const files=companyDetails('Dosyalar, sürümler ve zaman kodlu notlar');files.open=true;
@@ -156,6 +160,10 @@ async function showProjectCenter(id, keepOtherOpen=false) {
     studioButton('Sağlayıcılar ve biçimler',showProviderCapabilities)
   );
   other.append(moreGrid);
+  // M13: "Diğer" bölümünün ağır içeriği (bölüm stüdyosu, üretim, belgeler, klasörler, gelişmiş araçlar) yalnız
+  // açılınca kurulur; kapalıyken ne çizilir ne kendi istekleri/yenilemeleri çalışır.
+  let otherFilled=false;
+  const fillOther=()=>{if(otherFilled)return;otherFilled=true;
   const epNode=episodeStudio(work,hub,episode,refresh,episodeStatus);epNode.dataset.workTab='studio';
   other.append(epNode);
   if(typeof renderWorkAutomationCards==='function'){
@@ -229,7 +237,15 @@ async function showProjectCenter(id, keepOtherOpen=false) {
   }
   if(work.rooms.includes('finance')||work.rooms.includes('ledger'))advanced.append(studioButton('Finans ve belge denetimi',()=>showFinanceAudit(work,local)));
   other.append(advanced);
-  panel.append(other,studioButton('Görünümü güncelle',refresh));
+  };
+  if(other.open)fillOther();else other.addEventListener('toggle',()=>{if(other.open)fillOther();});
+  panel.append(other);
+  degisinceCalistir(async()=>{
+    const [h,t,e,es]=await Promise.all([api(queryPath('/api/proje-merkez',{work:id})),api(queryPath('/api/ekip',{work:id})),
+      api(queryPath('/api/bolum-paketi',{work:id})),api(queryPath('/api/bolum-durum',{work:id}))]);
+    if(!panel.isConnected||next.contains(document.activeElement))return;
+    const [n2,s2]=topCards(h,t,e,es);next.replaceWith(n2);statusCard.replaceWith(s2);next=n2;statusCard=s2;
+  },{dugum:panel,enAz:4000});
 }
 
 function projectDocuments(work,hub,act,refresh) {
@@ -250,13 +266,23 @@ function projectDocuments(work,hub,act,refresh) {
   const form=projectForm(importing,'Seçili alanı oku ve sürüm oluştur',{
     asset:projectLabel(projectChoice(hub.files.filter(f=>/\.(txt|md|docx|pdf)$/i.test(f.name)).map(f=>[f.id,f.name])),'İçe alınacak belge'),
     title:projectLabel(projectInput(work.title),'İçe alınan metin başlığı'),author:projectLabel(projectInput('Yazar'),'Hazırlayan'),page_start:projectLabel(projectInput('1','number'),'PDF ilk sayfa'),page_end:projectLabel(projectInput('1','number'),'PDF son sayfa')
-  },async(v,r)=>{importRequest=r;return act('import_document',{...v,version:latest?.version||0},r);});
-  importing.append(studioButton('Okuma ilerlemesini göster',async()=>{if(!importRequest)throw new Error('Önce okuma başlat.');form.result.replaceChildren(projectJson(await api(queryPath('/api/proje-durum',{work:work.id,id:importRequest}))));}),
-    studioButton('Belge okumasını iptal et',()=>api('/api/proje-islem',{work:work.id,action:'cancel_document',request_id:importRequest})));
+  },async(v,r)=>{importRequest=r;
+    // M13: "Okuma ilerlemesini göster" yerine okuma sürerken ilerleme kendiliğinden görünür.
+    const watch=setInterval(async()=>{if(!importing.isConnected){clearInterval(watch);return;}
+      try{const p=await api(queryPath('/api/proje-durum',{work:work.id,id:r}));
+        if(p.phase&&importing.isConnected)form.result.replaceChildren(element('p',p.phase+' · %'+(p.percent||0)));
+        if(!p.phase||p.phase!=='Okunuyor')clearInterval(watch);}catch{clearInterval(watch);}},1500);
+    return act('import_document',{...v,version:latest?.version||0},r);});
+  importing.append(studioButton('Belge okumasını iptal et',()=>api('/api/proje-islem',{work:work.id,action:'cancel_document',request_id:importRequest})));
   section.append(importing);
   if(latest)projectForm(section,'Redaksiyonu ayrıca onayla',{reviewer:projectLabel(projectInput(),'Bağımsız inceleyici'),note:projectLabel(projectText(),'Üslup / edebî kalite incelemesi'),rights:projectLabel(projectText(),'Alıntı kaynağı ve hak incelemesi')},(v,r)=>act('document',{...v,version:latest.version,approve:true},r));
-  for(const doc of hub.documents){const item=companyDetails('Metin v'+doc.version+' · '+doc.state);item.append(element('p',doc.author+' · '+doc.created),projectJson(doc.source),element('pre',doc.body));for(const file of doc.files)item.append(projectDownload(file));if(doc.review)item.append(projectJson(JSON.parse(doc.review)));section.append(item);}
-  section.append(studioButton('Metin geçmişini yeniden aç',refresh));return section;
+  // M13: "Metin geçmişini yeniden aç" yerine bölüm açıkken metin geçmişi olayla yerinde yenilenir.
+  const history=element('div');
+  const drawHistory=docs=>{history.replaceChildren();for(const doc of docs){const item=companyDetails('Metin v'+doc.version+' · '+doc.state);item.append(element('p',doc.author+' · '+doc.created),projectJson(doc.source),element('pre',doc.body));for(const file of doc.files)item.append(projectDownload(file));if(doc.review)item.append(projectJson(JSON.parse(doc.review)));history.append(item);}};
+  drawHistory(hub.documents);section.append(history);
+  degisinceCalistir(async()=>{if(!section.open)return;const fresh=await api(queryPath('/api/proje-merkez',{work:work.id}));
+    if(history.isConnected&&!history.contains(document.activeElement))drawHistory(fresh.documents);},{dugum:section,enAz:4000});
+  return section;
 }
 
 function projectPackaging(work,hub,act) {

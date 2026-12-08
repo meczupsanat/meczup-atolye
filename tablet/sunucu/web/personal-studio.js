@@ -684,7 +684,7 @@ if(!isPhone){
     finally{pending=false;}
   };
   window.refreshPersonalHome=refresh;
-  setInterval(refresh,5000);refresh();
+  degisinceCalistir(refresh);refresh();  // M13: 5 sn yoklama yerine olay
 }
 
 function personalStateLabel(value){return ({running:'Çalışıyor',done:'Dosya hazır',pending:'Sırada',blocked:'Engel var',awaiting_review:'İnceleme bekliyor',awaiting_revision:'Düzeltme bekliyor',completed:'Tamamlandı',remote_waiting:'Uzak araç bekleniyor',expired:'Süre doldu'})[value]||value;}

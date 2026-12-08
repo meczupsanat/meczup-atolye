@@ -292,6 +292,13 @@ def for_turns(db, turn_ids):
     for item in result.values():
         if item['run'] and item['state'] == 'launched':
             item['progress'] = progress(db, item['run'])
+        elif item['state'] == 'waiting' and item['run'].startswith(WAIT_PREFIX):
+            import meczup_planner  # M13: arka planda hemen kurulan plan "bekliyor" değil, "planlıyor"
+            wait = meczup_planner.get_wait(db, item['run'][len(WAIT_PREFIX):])
+            if wait and not wait['tries']:
+                item['label'] = 'Meczup planlıyor · birazdan başlar'
+                item['summary'] = ''
+                item['deferred'] = True
     choice = None
     for item in result.values():
         # Eseri belirsiz soru: tek satır "son eser · başka eser · yeni eser / araştırma".
@@ -372,8 +379,10 @@ def _short_summary(summary):
     return ' · '.join([parts[0], *notes])
 
 
-def launched_reply(work_title, summary, why='', waiting=False):
+def launched_reply(work_title, summary, why='', waiting=False, deferred=False):
     eser = f'{work_title} ({why})' if why else work_title
+    if deferred:  # M13: plan arka planda kuruluyor; M26: ara rapor yok, sonuç buraya gelir
+        return f'Tamam, başlıyorum. Eser: {eser}. Sonucu buraya getireceğim.'
     if waiting:
         return (f'Eser: {eser}. {str(summary or "").strip()}. Bekleyeni istersen “Geri al” ile iptal et.')
     return (f'Tamam, işi başlattım. Eser: {eser}. {_short_summary(summary)}. Teslimleri ben denetleyip '

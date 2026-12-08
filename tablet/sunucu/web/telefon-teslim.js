@@ -43,8 +43,9 @@ async function showPhoneTeamList() {
   const {items} = await api('/api/telefon-teslimler');
   const panel = studioSection('Bekleyen ekip teslimleri');
   phoneTeamView = {kind:'list',panel,urls:[]};
-  panel.append(element('p','Ekip teslimi, ajan görevi ve yayın onayından ayrı bir karardır.'),
-    studioButton('Listeyi yenile',showPhoneTeamList));
+  panel.append(element('p','Ekip teslimi, ajan görevi ve yayın onayından ayrı bir karardır.'));
+  // M13: "Listeyi yenile" yerine liste açıkken olayla kendisi yenilenir.
+  const live = degisinceCalistir(() => { live.durdur(); return showPhoneTeamList(); }, {dugum: panel});
   if (!items.length) panel.append(element('p','Bekleyen ekip teslimi yok.'));
   for (const item of items) {
     const card = element('article','','studio-record');

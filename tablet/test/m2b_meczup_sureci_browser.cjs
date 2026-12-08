@@ -22,6 +22,7 @@ def ask(model,prompt):
  if isinstance(answer,Exception):raise answer
  return answer
 atolye.meczup_planner_config=lambda chosen='':{'models':['gemini-3.1-pro','gemini-4-hydrogen'],'ask':ask,'env':{}}
+atolye.CHAT_PLAN_IN_BACKGROUND=False  # planın kendisi sınanıyor (M13 arka plan yolu test_m13_performans'ta)
 print(json.dumps({'url':fx.address,'token':atolye.TOKEN,'work':fx.work}),flush=True)
 try:
  for line in sys.stdin:

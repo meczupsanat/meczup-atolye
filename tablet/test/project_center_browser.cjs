@@ -37,7 +37,8 @@ finally:fx.doCleanups()
  await page.waitForFunction(()=>document.body.textContent.includes('KURGU-01 · esik-ornek-v2.wav'));
  const docs=page.locator('details').filter({has:page.locator(':scope > summary',{hasText:'Meczup · metin, redaksiyon ve belge'})});await docs.locator(':scope > summary').click();
  await docs.getByLabel('Düzenlenebilir metin',{exact:true}).fill('Örnek bölüm.\nSürüme bağlı cümle.');await docs.getByRole('button',{name:'Yeni metin sürümünü kaydet',exact:true}).click();await docs.getByText('Kaydedildi.',{exact:true}).waitFor();
- await docs.getByRole('button',{name:'Metin geçmişini yeniden aç',exact:true}).click();await page.getByText('Meczup · metin, redaksiyon ve belge',{exact:true}).click();await page.getByText('Metin v1 · Düzenleme',{exact:true}).click();
+ // M13: düğme yok; metin geçmişi bölüm açıkken olayla yerinde yenilenir (açık bölüm kapanmaz).
+ await docs.getByText('Metin v1 · Düzenleme',{exact:true}).click();
  await page.getByRole('button',{name:'İndir · metin-v1.docx',exact:true}).first().waitFor();
  const upload=page.getByLabel('Toplu dosya seç',{exact:true});const longName='uzun-eser-dosyası-'.repeat(7)+'.txt';await upload.setInputFiles([{name:longName,mimeType:'text/plain',buffer:Buffer.from('Yerel örnek metin.')},{name:'ikinci.txt',mimeType:'text/plain',buffer:Buffer.from('İkinci örnek.')}]);await page.getByRole('button',{name:'Seçili dosyaları ekle',exact:true}).click();await page.getByText(longName,{exact:true}).first().waitFor();
  await page.getByLabel('Dosya ara',{exact:true}).fill(longName);assert.equal(await page.locator('.studio-record:visible strong').filter({hasText:longName}).count(),1);

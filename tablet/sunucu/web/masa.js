@@ -191,7 +191,7 @@ if (!isPhone) {
       flowSnapshot = '';
     } finally { flowRequest = false; }
   }
-  setInterval(refreshBottomFlow, 5000);
+  degisinceCalistir(refreshBottomFlow);  // M13: 5 sn yoklama yerine olay
   deskDialog.addEventListener('close', refreshBottomFlow);
   byId('open-workflows').addEventListener('click', event => studioAction(event.currentTarget, async () => {
     const {works} = await api('/api/eserler');

@@ -229,7 +229,7 @@ STUDIO_GET.add('/api/mp4-istasyonu')
 STUDIO_POST.add('/api/mp4-istasyonu')
 STUDIO_POST.update(('/api/sonraki-tur','/api/hata-kaydi-karar','/api/kabul'))
 STUDIO_GET.add('/api/ajan-becerileri')
-STUDIO_GET.update(('/api/rehber-durum','/api/esin-atlasi','/api/gelisim-kayitlari','/api/gelisim-durumu','/api/meczup-sohbet','/api/meczup-sohbet-durum','/api/meczup-sohbet-surum','/api/meczup-sohbet-planlar','/api/meczup-planlar','/api/meczup-plan-rapor'))
+STUDIO_GET.update(('/api/olaylar','/api/rehber-durum','/api/esin-atlasi','/api/gelisim-kayitlari','/api/gelisim-durumu','/api/meczup-sohbet','/api/meczup-sohbet-durum','/api/meczup-sohbet-surum','/api/meczup-sohbet-planlar','/api/meczup-planlar','/api/meczup-plan-rapor'))
 STUDIO_POST.add('/api/ajan-beceri-karar')
 STUDIO_POST.update(('/api/ajan-beceri-oner', '/api/ajan-beceri-onay'))
 STUDIO_POST.update(('/api/meczup-kisisel-profil','/api/esin-kaynak', '/api/esin-fikir', '/api/esin-karar','/api/gelisim-notu'))
@@ -275,7 +275,7 @@ PHONE_UNIFIED_READ = {'/api/telefon-ozet','/api/sahip-bekleyen','/api/dil'}  # M
 PHONE_UNIFIED_POST = {'/api/ceviri','/api/telefon-karar','/api/telefon-talimat','/api/hata-kaydi','/api/sahip-dokunusu'}
 # S9 (telefon): telefonun tek yüzeyi Meczup sohbeti + Onay. Masadaki bileşenler aynen kullanılır; telefon oturumu
 # yalnız sohbet işlemlerine ve kart kararlarına ulaşır (ayar, bağlantı, anahtar, indirme ana cihazda kalır).
-PHONE_CHAT_READ = {'/api/meczup-sohbet', '/api/meczup-sohbet-durum', '/api/meczup-sohbet-surum'}
+PHONE_CHAT_READ = {'/api/meczup-sohbet', '/api/meczup-sohbet-durum', '/api/meczup-sohbet-surum', '/api/olaylar'}
 PHONE_CHAT_ACTIONS = {
     '/api/meczup-sohbet': None, '/api/meczup-sohbet-onizle': None, '/api/meczup-sohbet-birak': None,
     '/api/hiyerarsi-islem': {'chat_launch', 'chat_undo', 'chat_dismiss', 'chat_context', 'chat_convert', 'stopped_retry',
@@ -379,6 +379,61 @@ def now():
     return datetime.now(timezone.utc).isoformat()
 
 
+# M13: yoklama yerine olay. Her yazan bağlantı kapanırken (işlem onaylandıysa) sayaç bir artar; açık ekranlar
+# /api/olaylar ile bekler ve yalnız bir şey değişince yenilenir (boşta hiç istek yok).
+CHANGES = 0
+CHANGES_COND = threading.Condition()
+
+
+def bump_changes():
+    global CHANGES
+    with CHANGES_COND:
+        CHANGES += 1
+        CHANGES_COND.notify_all()
+
+
+def wait_changes(since, timeout=25.0):
+    """Sayaç ``since``'ten büyük olunca (ya da süre dolunca) döner: güncel sayaç."""
+    deadline = time.monotonic() + max(0.0, min(float(timeout), 55.0))
+    with CHANGES_COND:
+        while CHANGES <= since:
+            left = deadline - time.monotonic()
+            if left <= 0:
+                break
+            CHANGES_COND.wait(left)
+        return CHANGES
+
+
+# M13: sohbetten verilen işin planı arka planda kurulur (cevap bir model çağrısı kadar beklemez).
+CHAT_PLAN_IN_BACKGROUND = True
+
+# M13: arka plan sohbette geri çekilir — sahip Meczup'la ya da odayla konuşurken arka plan işçileri yeni bir
+# tur başlatmaz (SQLite kilidi ve işlemci sohbete kalır); sohbet bitince kaldıkları yerden sürer.
+CHAT_BUSY = 0
+CHAT_LOCK = threading.Lock()
+
+
+@contextmanager
+def chat_priority():
+    global CHAT_BUSY
+    with CHAT_LOCK:
+        CHAT_BUSY += 1
+    try:
+        yield
+    finally:
+        with CHAT_LOCK:
+            CHAT_BUSY -= 1
+
+
+def yield_to_chat(stop=None, limit=45.0):
+    """Sohbet sürerken bekler (en çok ``limit`` sn; sohbet takılırsa iş sonsuza kadar durmaz)."""
+    deadline = time.monotonic() + limit
+    while CHAT_BUSY > 0 and time.monotonic() < deadline:
+        if stop is not None and stop.is_set():
+            return
+        time.sleep(0.2)
+
+
 @contextmanager
 def database():
     connection = sqlite3.connect(DB, timeout=10)
@@ -388,7 +443,10 @@ def database():
         with connection:
             yield connection
     finally:
+        changed = connection.total_changes
         connection.close()
+        if changed:
+            bump_changes()
 
 
 INTERRUPTED_TASK = 'Sunucu görev sırasında kapandı. Görevi yeniden başlatabilirsin.'
@@ -1237,6 +1295,60 @@ def gemini_request(model, action, payload, key):
         raise RuntimeError('Gemini bağlantısı tamamlanamadı: cevap gelirken bağlantı koptu (ağ).') from None
 
 
+def gemini_stream_request(model, payload, key, on_text):
+    """M13: cevap akışı (``streamGenerateContent?alt=sse``). Gelen her metin parçası ``on_text``'e gider (düşünce
+    parçaları hariç); sonunda ``generateContent`` ile aynı biçimde birleşik cevap döner (muhasebe aynı kalır)."""
+    req = urllib.request.Request(
+        f'{GEMINI_MODELS_URL}/{model}:streamGenerateContent?alt=sse',
+        data=json.dumps(payload).encode(), headers={'Content-Type': 'application/json', 'x-goog-api-key': key})
+    limit = gemini_timeout(model, 'generateContent')
+    texts, usage, finish, thought_parts = [], {}, '', 0
+    try:
+        with urllib.request.urlopen(req, timeout=limit) as response:
+            for raw in response:
+                line = raw.decode('utf-8', 'replace').strip()
+                if not line.startswith('data:'):
+                    continue
+                chunk = json.loads(line[5:].strip() or '{}')
+                usage = chunk.get('usageMetadata') or usage
+                candidates = chunk.get('candidates') or []
+                if candidates:
+                    finish = candidates[0].get('finishReason') or finish
+                    for part in candidates[0].get('content', {}).get('parts', []) or []:
+                        if part.get('thought'):
+                            thought_parts += 1
+                            continue
+                        text = part.get('text') or ''
+                        if text:
+                            texts.append(text)
+                            try:
+                                on_text(text)
+                            except OSError:
+                                pass  # izleyen sayfa kapandı; cevap yine tamamlanıp kaydedilir
+    except urllib.error.HTTPError as exc:
+        hint = {429: 'Ücretsiz kota ya da hız sınırı doldu; biraz sonra yeniden dene.',
+                404: 'Bu model bu anahtarla kullanılamıyor.', 403: 'Anahtarın bu modele izni yok.',
+                400: 'Gemini isteği kabul etmedi (anahtar ya da istek biçimi).'}.get(
+                    exc.code, 'Anahtar, proje ve model erişimini denetle.')
+        raise GeminiHTTPError(exc.code, f'Gemini HTTP {exc.code}. {hint}') from None
+    except (TimeoutError, socket.timeout):
+        raise GeminiTimeout(f'Gemini {limit} saniye içinde cevap vermedi (zaman aşımı).') from None
+    except urllib.error.URLError as exc:
+        if isinstance(getattr(exc, 'reason', None), (TimeoutError, socket.timeout)):
+            raise GeminiTimeout(f'Gemini {limit} saniye içinde cevap vermedi (zaman aşımı).') from None
+        raise RuntimeError('Gemini\'ye ulaşılamadı (ağ bağlantısı yok ya da kesildi).') from None
+    except (ConnectionError, http.client.HTTPException, ssl.SSLError, OSError):
+        raise RuntimeError('Gemini bağlantısı tamamlanamadı: cevap gelirken bağlantı koptu (ağ).') from None
+    except ValueError:
+        raise RuntimeError('Gemini bağlantısı tamamlanamadı: cevap okunamadı (bozuk ya da yarım cevap).') from None
+    return {'usageMetadata': usage,
+            'candidates': [{'content': {'parts': [{'text': ''.join(texts)}]}, 'finishReason': finish}]}
+
+
+# M13: bu iş parçacığında bir akış izleyicisi varsa Gemini cevabı parça parça ona da gider.
+GEMINI_STREAM = threading.local()
+
+
 def _paid_only_model(model):
     """Ücretsiz katmanı olmayan roller (Meczup/Pro, Danışman): önce ücretli anahtar."""
     return model_catalog.paid_only(model)
@@ -1779,9 +1891,11 @@ def _ask_gemini_once(model, prompt, work='', subject='', purpose='Gemini', *, re
         raise ValueError('Gerçek medya token rezervasyonu önizlemedeki sınırı aşıyor veya doğrulanamadı.')
     with model_usage.reserve(database, work, subject, purpose, model, maximum, required_cap=required_cap) as identity:
         try:
-            data = gemini_request(model, 'generateContent', {
-                'contents': contents, 'generationConfig': {'maxOutputTokens': getattr(GEMINI_OUTPUT, 'limit', None) or model_usage.OUTPUT_LIMIT}
-            }, key)
+            body = {'contents': contents,
+                    'generationConfig': {'maxOutputTokens': getattr(GEMINI_OUTPUT, 'limit', None) or model_usage.OUTPUT_LIMIT}}
+            sink = getattr(GEMINI_STREAM, 'sink', None)
+            data = (gemini_stream_request(model, body, key, sink) if sink
+                    else gemini_request(model, 'generateContent', body, key))
         except GeminiHTTPError as exc:
             if exc.code in (404, 429):
                 # Reddedilen istek işlenmedi, ücret doğmaz; "belirsiz" bırakılırsa bütçeli eseri boşuna kilitler.
@@ -1985,6 +2099,7 @@ def worker(stop=None):
         WAKE.wait(timeout=1)
         WAKE.clear()
         while not stop.is_set():
+            yield_to_chat(stop)  # M13
             with database() as db:
                 db.execute('BEGIN IMMEDIATE')
                 task = db.execute(
@@ -2157,6 +2272,36 @@ class Handler(BaseHTTPRequestHandler):
     def reply(self, status, data):
         self.respond(status, json.dumps(data, ensure_ascii=False).encode())
 
+    def stream_reply(self, run):
+        """M13: cevap akışı. Satır satır JSON: {"delta": "..."} parçaları, sonda {"done": sonuç} ya da {"error": …}.
+        Model cevabı gelirken ilk kelime ekranda görünür; kayıt ve muhasebe normal yoldakiyle aynıdır."""
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/x-ndjson; charset=utf-8')
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.send_header('Connection', 'close')
+        self.end_headers()
+        self.close_connection = True
+        lock = threading.Lock()
+
+        def emit(obj):
+            line = (json.dumps(obj, ensure_ascii=False) + '\n').encode()
+            with lock:
+                self.wfile.write(line)
+                self.wfile.flush()
+        GEMINI_STREAM.sink = lambda text: emit({'delta': text})
+        try:
+            emit({'done': run()})
+        except (ValueError, RuntimeError, OSError, sqlite3.Error, KeyError) as exc:
+            message = str(exc) if isinstance(exc, (ValueError, RuntimeError)) else 'Yerel işlem tamamlanamadı.'
+            extra = getattr(exc, 'payload', None)
+            try:
+                emit({'error': message, **(extra if isinstance(extra, dict) else {})})
+            except OSError:
+                pass
+        finally:
+            GEMINI_STREAM.sink = None
+
     def authorized(self, *, phone=False, local=False):
         self.phone_session = False
         self.phone_digest = None
@@ -2176,6 +2321,14 @@ class Handler(BaseHTTPRequestHandler):
         return False
 
     def get_workspace(self, path, query):
+        if path=='/api/olaylar':  # M13: bir şey değişene kadar bekler (uzun yoklama; veritabanı açılmaz)
+            try:
+                since = int(query.get('since') or -1)
+            except ValueError:
+                since = -1
+            if since < 0 or since > CHANGES:  # ilk istek ya da sunucu yeniden başladı: hemen güncel sayaç
+                return {'version': CHANGES}
+            return {'version': wait_changes(since, float(query.get('wait') or 25))}
         if path=='/api/proje-durum':
             progress=project_center.PROGRESS.get(query.get('id'),{})
             return {k:v for k,v in progress.items() if k!='event'}
@@ -2737,7 +2890,8 @@ class Handler(BaseHTTPRequestHandler):
                       if editorial else agent_evaluation.finish(db, request_id, identity, version, model, answer, elapsed))
             return {'id': result}
 
-    def launch_from_chat(self, goal, work, conversation='meczup', focus='', work_choice='', meczup_model=''):
+    def launch_from_chat(self, goal, work, conversation='meczup', focus='', work_choice='', meczup_model='',
+                         background=False):
         """S12 (b): sohbetten niyeti anlaşılan ya da talimata çevrilen işi başlatır.
 
         Meczup sohbeti Meczup yönetiminde zincir açar; oda/ajan sohbeti o odaya (ajana) gider.
@@ -2756,11 +2910,28 @@ class Handler(BaseHTTPRequestHandler):
         if scope['kind'] == 'room':
             payload.update({'route': 'agent' if scope['agent'] else 'room', 'room': scope['room'],
                             'agent': scope['agent']})
+        planner = meczup_planner_config(meczup_model) if payload['route'] == 'meczup' else None
+        if background and planner and planner.get('models'):
+            # M13: cevap model planını beklemez; eser şimdi (0 token) seçilir, plan arka planda hemen kurulur.
+            with database() as db:
+                db.execute('BEGIN IMMEDIATE')
+                why = ''
+                if not work and work_choice not in ('new', 'research', 'last'):
+                    picked = meczup_routing.choose_work(db, goal, focus=focus)  # belirsizse tek satır soru
+                    work, why = picked['work'], picked.get('why', '') if picked.get('source') != 'given' else ''
+                    if not work:
+                        payload['work_choice'] = 'new'
+                payload['work'] = work
+                wait_id = meczup_planner.defer(db, payload, work=work)
+                row = db.execute('SELECT title FROM works WHERE id=?', (work,)).fetchone() if work else None
+            WAKE.set()
+            return {'run': meczup_intent.WAIT_PREFIX + wait_id, 'waiting': True, 'deferred': True, 'work': work,
+                    'work_title': row[0] if row else ('yeni araştırma' if work_choice == 'research' else 'yeni eser'),
+                    'work_why': why, 'summary': 'Meczup işi planlıyor · birazdan başlar'}
         try:
             result = atelier_hierarchy.launch_chain(
                 database, asset_root(), payload, api_key=API_KEY, default_gemini_model=pro_model,
-                model_resolver=choose_zero_token_stage_model, wake_event=WAKE,
-                planner=meczup_planner_config(meczup_model) if payload['route'] == 'meczup' else None)
+                model_resolver=choose_zero_token_stage_model, wake_event=WAKE, planner=planner)
         except meczup_planner.PlanWaiting as wait:
             # M2b: modele ulaşılamadı, aynı işin onaylı planı da yok → tahminle başlatılmaz, bekler.
             with database() as db:
@@ -4046,10 +4217,12 @@ class Handler(BaseHTTPRequestHandler):
                             payload = meczup_intent.relaunch_payload(db, offer['turn'], intent['work'])
                         launched = self.launch_from_chat(payload['brief'], payload['work'],
                                                          work_choice=payload['work_choice'],
-                                                         meczup_model=meczup_job_model)
+                                                         meczup_model=meczup_job_model,
+                                                         background=CHAT_PLAN_IN_BACKGROUND)
                         answer = meczup_intent.launched_reply(launched['work_title'], launched['summary'],
                                                               launched.get('work_why', ''),
-                                                              waiting=bool(launched.get('waiting')))
+                                                              waiting=bool(launched.get('waiting')),
+                                                              deferred=bool(launched.get('deferred')))
                     except ValueError as exc:
                         answer = (meczup_intent.which_work_reply()
                                   if isinstance(exc, meczup_routing.WorkChoiceNeeded) or 'esere' in str(exc)
@@ -4062,10 +4235,12 @@ class Handler(BaseHTTPRequestHandler):
                     try:
                         launched = self.launch_from_chat(meczup_intent.goal_from(data.get('message')), intent['work'],
                                                          work_choice='' if intent['work'] else 'new',
-                                                         meczup_model=meczup_job_model)
+                                                         meczup_model=meczup_job_model,
+                                                         background=CHAT_PLAN_IN_BACKGROUND)
                         answer = meczup_intent.launched_reply(launched['work_title'], launched['summary'],
                                                               intent.get('work_why', '') or launched.get('work_why', ''),
-                                                              waiting=bool(launched.get('waiting')))
+                                                              waiting=bool(launched.get('waiting')),
+                                                              deferred=bool(launched.get('deferred')))
                     except (ValueError, OSError, RuntimeError) as exc:
                         answer = 'İşi başlatamadım: ' + str(exc)[:300]
                         intent = {**intent, 'kind': 'ask', 'reason': 'Başlatma hatası.'}
@@ -4889,7 +5064,15 @@ class Handler(BaseHTTPRequestHandler):
                             and self.client_address[0] not in ('127.0.0.1', '::1')):
                         self.reply(403, {'error': 'Platform teyidini ana cihazda kaydet.'})
                         return
-                    result = self.post_workspace(path, data)
+                    if path == '/api/meczup-sohbet' and data.get('stream') is True:
+                        with chat_priority():  # M13: cevap akışı (ilk kelime model yazarken gelir)
+                            self.stream_reply(lambda: self.post_workspace(path, data))
+                        return
+                    if path in ('/api/meczup-sohbet', '/api/sohbet'):
+                        with chat_priority():  # M13: arka plan sohbette geri çekilir
+                            result = self.post_workspace(path, data)
+                    else:
+                        result = self.post_workspace(path, data)
                 self.reply(200, result)
             except (ValueError, RuntimeError, OSError, sqlite3.Error, KeyError) as exc:
                 self.workspace_error(exc)
@@ -5160,6 +5343,7 @@ def research_worker(stop=None):
     stop = stop if stop is not None else threading.Event()
     first_external_scan = True
     while not stop.is_set():
+        yield_to_chat(stop)  # M13
         gemini_catalog_tick()
         try:
             studio_automation.cycle(database,asset_root())
@@ -5213,6 +5397,7 @@ def research_worker(stop=None):
 def reporting_worker(stop=None):
     stop = stop if stop is not None else threading.Event()
     while not stop.is_set():
+        yield_to_chat(stop)  # M13
         try:
             social_accounts.refresh_due_accounts(database, DB.parent)
         except (sqlite3.Error, ValueError, OSError, RuntimeError) as exc:
@@ -5332,6 +5517,7 @@ def finance_worker(stop=None):
     if stop.wait(45):
         return
     while not stop.is_set():
+        yield_to_chat(stop)  # M13
         try:
             finance_cycle()
         except (sqlite3.Error, OSError, ValueError, RuntimeError) as exc:
@@ -5441,6 +5627,7 @@ def personal_worker(stop=None):
         for _ in range(24):
             if stop.is_set():
                 break
+            yield_to_chat(stop)  # M13: sahip sohbet ederken yeni tur başlamaz
             try:
                 step=personal_runtime.cycle(database,asset_root(),worker=identity,stop=stop,
                     model_call=lambda model,prompt,work,subject,cap,maximum:ask_gemini(model,prompt,work=work,
@@ -5531,6 +5718,8 @@ def plan_wait_cycle():
             db.execute("UPDATE meczup_chat_launches SET state='launched',run=?,work=?,summary=?,updated=? WHERE run=?",
                        (result['run'],result['work'],line[:400],studio.stamp(),meczup_intent.WAIT_PREFIX+row['id']))
             title=db.execute('SELECT title FROM works WHERE id=?',(result['work'],)).fetchone()
+            if not row['tries']:
+                continue  # M13: plan arka planda hemen kuruldu; ayrı haber yok (iş satırı "çalışıyor"a döner)
             chain_voice.post(db,f"plan-kuruldu:{row['id']}",chain_voice.line(
                 '',title[0] if title else '',f"Modele ulaştım; “{goal}” için planı kurup işi başlattım. "
                 +meczup_intent._short_summary(line)+'.',ask=False))

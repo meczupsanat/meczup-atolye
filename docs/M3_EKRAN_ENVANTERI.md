@@ -2,9 +2,9 @@
 
 Bu dosya `python3 scripts/ekran_envanteri.py --md` ile üretilir; elle düzenleme. Kararlar `docs/m3_ekran_kararlari.json` içinde; `tablet/test/test_m3_ekran_envanteri.py` her öğenin sınıflandığını ve kaldırılanların geri gelmediğini denetler.
 
-Toplam **707** öğe (düğme, form, pencere, tarayıcı onay penceresi); M3'ten bu yana **82** öğe kalktı.
+Toplam **698** öğe (düğme, form, pencere, tarayıcı onay penceresi); M3'ten bu yana **91** öğe kalktı.
 
-Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35): M3 sonu (6db7f1d) **756** → M3b-2 **727** → M3b-3 **725** → M3b-4 **722** → M3b-5b **717** → M4 **714** → M6 **713** → M7 **712** → M8 **710** → M10 **709** → M11+M25 **707**.
+Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35): M3 sonu (6db7f1d) **756** → M3b-2 **727** → M3b-3 **725** → M3b-4 **722** → M3b-5b **717** → M4 **714** → M6 **713** → M7 **712** → M8 **710** → M10 **709** → M11+M25 **707** → M13 **698**.
 
 | Karar | Sayı | Anlamı |
 |---|---|---|
@@ -16,12 +16,11 @@ Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35
 | ayar | 23 | Sahibin kalıcı tercihi (eşik, kural, dublaj, takvim günü, tarama konusu). Kalır. |
 | çıktı | 59 | İzle, oynat, indir, kopyala: sahibin çıktıyı kendi kullanması. Kalır. |
 | sonraki | 8 | Sıradaki bir maddenin kapsamında; ne olacağı gerekçede yazılı. |
-| otomatik-adayı | 9 | Otomatiğe alınmalı ama bağlı olduğu ekran sıradaki bir maddede yeniden kuruluyor; madde numarası ve ne olacağı gerekçede. |
+| otomatik-adayı | 0 | Otomatiğe alınmalı ama bağlı olduğu ekran sıradaki bir maddede yeniden kuruluyor; madde numarası ve ne olacağı gerekçede. |
 
 | Sonraki madde | Sayı |
 |---|---|
 | M12 | 2 |
-| M13 | 9 |
 | M17 | 6 |
 
 ## Kalkanlar
@@ -110,6 +109,15 @@ Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35
 | project-center.js | İncelenmiş kaynağı fırsata bağla | M25: fırsat bağlantısı doğrudan yararlı kaynağın üzerindeki tek dokunuşlu 'Fırsata bağla' düğmesine indirildi. |
 | project-center.js | Güvenli yerel kuyruğu işle / görünümü yenile | M25: teknik kuyruk düğmesi yerine tek otomatik akış ve 'Diğer · yerel kuyruk' katmanı kullanılıyor. |
 | episode-studio.js | Kalan ölçüm dönemlerini önizle | M11: iki aşamalı önizle+sürdür düğmesi tek dokunuşlu 'Kalan ölçüm dönemlerini sürdür' düğmesinde birleşti. |
+| calisma.js | Sohbeti yeniden yükle | M13: oda sohbeti yüklenemeyince bağlantı gelince kendiliğinden yeniden yüklenir (olay + 5 sn yedek). |
+| calisma.js | Portföyü yenile | M13: sanal portföy olayla (veritabanı değişince) kendisi yenilenir. |
+| calisma.js | Üretim durumunu kontrol et | M13: bekleyen müzik üretimi kart açıkken yarım dakikada bir kendiliğinden sorulur. |
+| calisma.js | Yönetimi yenile | M13: yönetim görünümü olayla yenilenir (sahip bir alana yazarken beklenir). |
+| meczup-dialogue.js | Sohbeti yeniden yükle | M13: Meczup sohbeti yüklenemeyince bağlantı gelince kendiliğinden yeniden yüklenir. |
+| project-center.js | Görünümü güncelle | M13: "Sıradaki işlem" ve "Durum" kartları olayla yerinde yenilenir; açık bölümler ve yazılan alanlar yerinde kalır. |
+| project-center.js | Okuma ilerlemesini göster | M13: belge okuması sürerken ilerleme kendiliğinden görünür. |
+| project-center.js | Metin geçmişini yeniden aç | M13: metin geçmişi bölüm açıkken olayla yerinde yenilenir. |
+| telefon-teslim.js | Listeyi yenile | M13: telefondaki ekip teslimi listesi açıkken olayla kendisi yenilenir. |
 
 ## Gerekçeler
 
@@ -155,20 +163,20 @@ Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35
 
 | Yer | Tür | Etiket | Karar | Gerekçe |
 |---|---|---|---|---|
-| web/atolye.js:260 | düğme | «yesLabel» | karar | G1 |
-| web/atolye.js:262 | düğme | «noLabel» | vazgeç | G2 |
-| web/atolye.js:324 | düğme | Yeni çalışmayı başlat | karar | G36 |
-| web/atolye.js:388 | düğme | Ekip teslimi · «…» | istek | G32 |
-| web/atolye.js:405 | düğme | Öneriyi onayla | karar | G36 |
-| web/atolye.js:406 | düğme | Düzeltme iste | karar | G36 |
-| web/atolye.js:408 | düğme | Kaldığı yerden dene | karar | G36 |
-| web/atolye.js:746 | pencere | deskDialog | sonraki · M17 | G3 |
-| web/atolye.js:750 | pencere | agentBubble | sonraki · M17 | G3 |
-| web/atolye.js:866 | düğme | Planı ve ek oda Gemini denetimini onayla / Bu bağlamla görevi aç | karar | G30 |
-| web/atolye.js:1019 | düğme | «boş» | istek | G32 |
-| web/atolye.js:1063 | düğme | «boş» | istek | G32 |
-| web/atolye.js:1128 | düğme | «boş» | istek | G32 |
-| web/atolye.js:1358 | düğme | Fırsat takibini aç | gezinme | G8 |
+| web/atolye.js:352 | düğme | «yesLabel» | karar | G1 |
+| web/atolye.js:354 | düğme | «noLabel» | vazgeç | G2 |
+| web/atolye.js:416 | düğme | Yeni çalışmayı başlat | karar | G36 |
+| web/atolye.js:480 | düğme | Ekip teslimi · «…» | istek | G32 |
+| web/atolye.js:497 | düğme | Öneriyi onayla | karar | G36 |
+| web/atolye.js:498 | düğme | Düzeltme iste | karar | G36 |
+| web/atolye.js:500 | düğme | Kaldığı yerden dene | karar | G36 |
+| web/atolye.js:838 | pencere | deskDialog | sonraki · M17 | G3 |
+| web/atolye.js:842 | pencere | agentBubble | sonraki · M17 | G3 |
+| web/atolye.js:958 | düğme | Planı ve ek oda Gemini denetimini onayla / Bu bağlamla görevi aç | karar | G30 |
+| web/atolye.js:1111 | düğme | «boş» | istek | G32 |
+| web/atolye.js:1155 | düğme | «boş» | istek | G32 |
+| web/atolye.js:1220 | düğme | «boş» | istek | G32 |
+| web/atolye.js:1450 | düğme | Fırsat takibini aç | gezinme | G8 |
 | web/automation-studio.js:56 | form | Bu ay için tek seferlik aşım onayı ver | ayar | G35 |
 | web/automation-studio.js:80 | form | Otomasyon kurallarını kaydet | ayar | G35 |
 | web/automation-studio.js:123 | form | Uzak telefon adresini kaydet | bağlantı | G34 |
@@ -247,166 +255,162 @@ Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35
 | web/calisma.js:457 | form | Bu eser için izni kapat / Bu eser için izin ver | ayar | G35 |
 | web/calisma.js:476 | form | Yeni beceriyi onaya sun | karar | G36 |
 | web/calisma.js:497 | form | Beceriyi onayla ve bu eserde etkinleştir | karar | G36 |
-| web/calisma.js:544 | düğme | Sohbeti yeniden yükle | otomatik-adayı · M13 | G28 |
-| web/calisma.js:557 | düğme | Ajan iş tanımı ve kurallar | gezinme | G8 |
-| web/calisma.js:559 | düğme | Ajanın beceri kataloğu ve izinleri | gezinme | G8 |
-| web/calisma.js:562 | düğme | Görev ver | istek | G32 |
-| web/calisma.js:604 | form | Kaydı onayla | karar | G36 |
-| web/calisma.js:625 | düğme | Yeni hafıza kaydı | istek | G32 |
-| web/calisma.js:625 | düğme | Karar olarak kaydet | istek | G32 |
-| web/calisma.js:630 | düğme | Yeni sürüm kaydet | istek | G32 |
-| web/calisma.js:777 | düğme | Düzeltmeyi kurala dönüştür | karar | G36 |
-| web/calisma.js:779 | düğme | Yanıttan beceri taslağı çıkar | istek | G32 |
-| web/calisma.js:782 | düğme | Karar olarak kaydet | istek | G32 |
-| web/calisma.js:786 | düğme | Yayın taslağına al | istek | G32 |
-| web/calisma.js:789 | düğme | Kampanya taslağına al | istek | G32 |
-| web/calisma.js:793 | düğme | Yanıtı ajan klasörüne kaydet | istek | G32 |
-| web/calisma.js:796 | form | Dosyayı kaydet | istek | G32 |
-| web/calisma.js:806 | düğme | Üretim teklifine al | istek | G32 |
-| web/calisma.js:809 | düğme | Yanıtı teslim için düzenle | istek | G32 |
-| web/calisma.js:812 | form | Bu metni onaya sun | karar | G36 |
-| web/calisma.js:842 | düğme | «boş» | istek | G32 |
-| web/calisma.js:847 | düğme | Gemini bağla | bağlantı | G34 |
-| web/calisma.js:855 | düğme | @ «…» | istek | G32 |
-| web/calisma.js:945 | form | Gönder | istek | G32 |
-| web/calisma.js:972 | düğme | Çıkar | istek | G32 |
-| web/calisma.js:985 | düğme | Gemini’ye gönder | istek | G31 |
-| web/calisma.js:991 | düğme | Vazgeç | vazgeç | G37 |
-| web/calisma.js:1036 | düğme | «directLabel» | istek | G32 |
-| web/calisma.js:1110 | düğme | Coinbase fiyatını getir | istek | G32 |
-| web/calisma.js:1116 | form | Sanal işlemi kaydet | istek | G32 |
-| web/calisma.js:1128 | düğme | Portföyü yenile | otomatik-adayı · M13 | G28 |
-| web/calisma.js:1151 | form | Geçmiş veride dene | istek | G32 |
-| web/calisma.js:1175 | form | Arama ifadesini Crossref’e gönder | istek | G32 |
-| web/calisma.js:1180 | düğme | Kaynak notu oluştur | istek | G32 |
-| web/calisma.js:1202 | düğme | Kaynak notu oluştur | istek | G32 |
-| web/calisma.js:1223 | düğme | Tüm piyasa ve rutin kaynaklarını yönet | gezinme | G8 |
-| web/calisma.js:1269 | form | YouTube kanalını doğrula | bağlantı | G34 |
-| web/calisma.js:1282 | düğme | YouTube bağlantısını kaldır | bağlantı | G34 |
-| web/calisma.js:1297 | form | YouTube’a özel yükle | istek | G32 |
-| web/calisma.js:1348 | form | hesabını doğrula «…» | bağlantı | G34 |
-| web/calisma.js:1364 | düğme | Bağlantıyı kaldır | bağlantı | G34 |
-| web/calisma.js:1387 | düğme | Tüm yayınlara dön | gezinme | G8 |
-| web/calisma.js:1388 | düğme | Yönetime dön | gezinme | G8 |
-| web/calisma.js:1397 | form | Gemini anahtarını kaydet ve etkinleştir | bağlantı | G34 |
-| web/calisma.js:1414 | form | Ücretli anahtarı kaydet | bağlantı | G34 |
-| web/calisma.js:1427 | düğme | Ücretli anahtarı kaldır | bağlantı | G34 |
-| web/calisma.js:1434 | düğme | Kayıtlı Gemini anahtarını kaldır | bağlantı | G34 |
-| web/calisma.js:1443 | form | X hesabını doğrula | bağlantı | G34 |
-| web/calisma.js:1451 | düğme | X bağlantısını kaldır | bağlantı | G34 |
-| web/calisma.js:1568 | form | Onaya gönder | karar | G36 |
-| web/calisma.js:1626 | düğme | Önceki yayın kaydını aç | gezinme | G8 |
-| web/calisma.js:1657 | düğme | Zamanlanan özel yüklemeyi onayla / Reels’in Instagram’da yayımlanmasını onayla / Videonun TikTok gelen kutusuna gönderilmesini onayla / Bu gönderinin otomatik yayınını onayla / Bu taslağı onayla | karar | G36 |
-| web/calisma.js:1667 | düğme | Düzenle | istek | G32 |
-| web/calisma.js:1672 | düğme | İşlemi yeniden sıraya al | karar | G36 |
-| web/calisma.js:1679 | düğme | İptal et | vazgeç | G37 |
-| web/calisma.js:1698 | düğme | Buldum | karar | G4 |
-| web/calisma.js:1698 | düğme | Bulamadım | karar | G4 |
-| web/calisma.js:1702 | düğme | Yeni taslağa kopyala | çıktı | G33 |
-| web/calisma.js:1712 | form | Yayın bağlantısını kaydet | istek | G32 |
-| web/calisma.js:1723 | düğme | Yeni taslak üretimini durdur | karar | G36 |
-| web/calisma.js:1765 | form | Fırsatı kaydet | istek | G32 |
-| web/calisma.js:1812 | düğme | Kartı düzenle | istek | G32 |
-| web/calisma.js:1822 | düğme | Görev aç | gezinme | G8 |
-| web/calisma.js:1825 | düğme | Mevcut kampanya görevini aç | gezinme | G8 |
-| web/calisma.js:1826 | düğme | Arşivden çıkar / Arşivle | karar | G36 |
-| web/calisma.js:1863 | form | Kampanya görevini aç | gezinme | G8 |
-| web/calisma.js:1905 | form | Veriyi getir | istek | G32 |
-| web/calisma.js:1922 | düğme | Yanıt taslağı hazırla / Pazarlamada değerlendir | karar | G36 |
-| web/calisma.js:1991 | düğme | Kaydet | istek | G32 |
-| web/calisma.js:1992 | düğme | Hayır | karar | G36 |
-| web/calisma.js:1997 | düğme | Geri al / Tamam | vazgeç | G37 |
-| web/calisma.js:2008 | düğme | Ekle | karar | G36 |
-| web/calisma.js:2009 | düğme | Hayır | karar | G36 |
-| web/calisma.js:2014 | düğme | Tamam | vazgeç | G37 |
-| web/calisma.js:2061 | düğme | «boş» | istek | G32 |
-| web/calisma.js:2083 | düğme | Yeniden dene | karar | G36 |
-| web/calisma.js:2091 | düğme | Geri al | vazgeç | G37 |
-| web/calisma.js:2099 | düğme | Daha az göster / Tümünü göster | gezinme | G8 |
-| web/calisma.js:2129 | düğme | Uygula | karar | G36 |
-| web/calisma.js:2129 | düğme | Hayır | karar | G36 |
-| web/calisma.js:2147 | düğme | Sohbet olarak kalsın | vazgeç | G37 |
-| web/calisma.js:2152 | düğme | Başlat | karar | G36 |
-| web/calisma.js:2268 | düğme | Bağlantıyı kaldır | bağlantı | G34 |
-| web/calisma.js:2270 | düğme | Suno’yu yeniden bağla / Suno’yu bağla | bağlantı | G34 |
-| web/calisma.js:2282 | düğme | Suno briefini indir | çıktı | G33 |
-| web/calisma.js:2304 | düğme | Müzik çıktısını indir | çıktı | G33 |
-| web/calisma.js:2305 | düğme | Üretim durumunu kontrol et | otomatik-adayı · M13 | G28 |
-| web/calisma.js:2309 | düğme | Yerel müzik kaydını kurtar | istek | G32 |
-| web/calisma.js:2371 | form | Onaylı sürümü devret / Görevi aç | karar | G36 |
-| web/calisma.js:2420 | düğme | Adımı aç | gezinme | G8 |
-| web/calisma.js:2441 | düğme | Son başarılı dosyayı indir | çıktı | G33 |
-| web/calisma.js:2445 | düğme | İşlem çıktısını indir | çıktı | G33 |
-| web/calisma.js:2449 | düğme | Hata / Yeniden dene / İşlemi başlat | karar | G36 |
-| web/calisma.js:2464 | düğme | Bu denemeyi onayla ve başlat | karar | G36 |
-| web/calisma.js:2468 | düğme | Vazgeç | vazgeç | G37 |
-| web/calisma.js:2510 | form | Kaynak ses aralığını sabitle | istek | G32 |
-| web/calisma.js:2514 | düğme | Ajan iş tanımı ve kurallar | gezinme | G8 |
-| web/calisma.js:2535 | düğme | Onaylı sesi indir | çıktı | G33 |
-| web/calisma.js:2536 | düğme | Kampanya planı ve sonuçlar | gezinme | G8 |
-| web/calisma.js:2539 | düğme | görevini aç «…» | istek | G32 |
-| web/calisma.js:2551 | düğme | Devralınan dosya | çıktı | G10 |
-| web/calisma.js:2566 | düğme | Paket dosyasını indir · «…» | çıktı | G33 |
-| web/calisma.js:2571 | düğme | Sürüm dosyasını indir | çıktı | G33 |
-| web/calisma.js:2610 | form | Sürümü onaya sun | karar | G36 |
-| web/calisma.js:2617 | düğme | Bu görev için ajan çalışması başlat | karar | G36 |
-| web/calisma.js:2633 | düğme | Üretim teklifi hazırla | karar | G36 |
-| web/calisma.js:2637 | düğme | Sohbette çalış | gezinme | G8 |
-| web/calisma.js:2646 | form | Düzeltmeye gönder | karar | G36 |
-| web/calisma.js:2648 | düğme | Bu düzeltme için kural öner | karar | G36 |
-| web/calisma.js:2662 | form | Bu sürümü onayla | karar | G36 |
-| web/calisma.js:2664 | düğme | Bu sürümü onayla | karar | G36 |
-| web/calisma.js:2670 | düğme | Yayın taslağı hazırla | karar | G36 |
-| web/calisma.js:2735 | düğme | Bu ekip görevini aç | gezinme | G8 |
-| web/calisma.js:2753 | düğme | «labels[action]» | istek | G32 |
-| web/calisma.js:2775 | düğme | Esere dön | gezinme | G8 |
-| web/calisma.js:2780 | düğme | Tüm ekip akışı | gezinme | G8 |
-| web/calisma.js:2823 | form | Model bütçesini kaydet | ayar | G35 |
-| web/calisma.js:2829 | düğme | Model sınırını kaldır | karar | G36 |
-| web/calisma.js:2850 | düğme | Eserlere git | gezinme | G8 |
-| web/calisma.js:2856 | düğme | Esere dön | gezinme | G8 |
-| web/calisma.js:2867 | düğme | Yayın takviminde YouTube kanalını bağla | bağlantı | G34 |
-| web/calisma.js:2873 | form | Bu videoyu esere bağla ve takip et | istek | G32 |
-| web/calisma.js:2892 | düğme | Takibi durdur / Takibi yeniden aç | karar | G36 |
-| web/calisma.js:2915 | düğme | Kampanya taslağına al | istek | G32 |
-| web/calisma.js:2918 | düğme | Pazarlama ajanıyla değerlendir | karar | G36 |
-| web/calisma.js:2922 | düğme | Esere Pazarlama erişimi ekle | istek | G32 |
-| web/calisma.js:2983 | form | Takibe ekle | istek | G32 |
-| web/calisma.js:3007 | düğme | «entry.document_name» | istek | G32 |
-| web/calisma.js:3011 | form | Belgeyi güncelle | istek | G32 |
-| web/calisma.js:3018 | düğme | Gerçekleşti olarak işaretle | karar | G36 |
-| web/calisma.js:3019 | düğme | Takibi iptal et | karar | G36 |
-| web/calisma.js:3040 | form | Dönemi göster | gezinme | G8 |
-| web/calisma.js:3042 | düğme | Kampanyalar | gezinme | G8 |
-| web/calisma.js:3043 | düğme | Proje bütçesi ve gider kaydı | gezinme | G8 |
-| web/calisma.js:3048 | düğme | CSV olarak kaydet | çıktı | G33 |
-| web/calisma.js:3089 | düğme | «work.title» | istek | G32 |
-| web/calisma.js:3124 | düğme | Yönetimi yenile | otomatik-adayı · M13 | G28 |
-| web/calisma.js:3132 | düğme | «item.title» | istek | G32 |
-| web/calisma.js:3138 | düğme | Yayın takvimine git | gezinme | G8 |
-| web/calisma.js:3206 | form | Ücretsiz %99 sınırını kaydet | ayar | G35 |
-| web/calisma.js:3225 | form | Kaynağı teslim sürümüne ekle | istek | G32 |
-| web/calisma.js:3242 | form | Denetim sonucunu kaydet | istek | G32 |
-| web/calisma.js:3309 | düğme | Kanıtı JSON olarak indir | çıktı | G12 |
-| web/calisma.js:3317 | form | Değerlendirmeyi kaydet | istek | G32 |
-| web/calisma.js:3356 | form | Sesi yerelde oku ve sahne planını kaydet | istek | G32 |
-| web/calisma.js:3396 | form | Çalıştır | karar | G36 |
-| web/calisma.js:3418 | düğme | Ücretli çağrıyı onayla ve Gemini’ye gönder | karar | G30 |
-| web/calisma.js:3434 | düğme | Esere dön | gezinme | G8 |
-| web/calisma.js:3453 | form | Klasöre yerleştir | istek | G32 |
-| web/calisma.js:3460 | düğme | İndir | çıktı | G33 |
-| web/calisma.js:3472 | düğme | Esere dön | gezinme | G8 |
-| web/calisma.js:3473 | düğme | Oda ve ajan dosyaları | gezinme | G8 |
-| web/calisma.js:3491 | düğme | Araç seçeneği ekle | istek | G32 |
-| web/calisma.js:3554 | düğme | Seçeneği kaldır | karar | G36 |
-| web/calisma.js:3573 | form | Teklifi onaya sun | karar | G36 |
-| web/calisma.js:3590 | düğme | Ajandan araç önerisi al | istek | G32 |
-| web/calisma.js:3613 | düğme | Tüm teklifleri göster | gezinme | G8 |
-| web/calisma.js:3694 | form | Bu seçeneği onayla | karar | G36 |
-| web/calisma.js:3711 | form | Üretim sonucunu kaydet | karar | G36 |
-| web/calisma.js:3729 | düğme | Teklifi iptal et | karar | G36 |
-| web/calisma.js:3733 | düğme | · İndir «…» | çıktı | G33 |
-| web/calisma.js:3739 | form | Yerel kaydı ve işlem bağlantısını tamamla | istek | G32 |
+| web/calisma.js:561 | düğme | Ajan iş tanımı ve kurallar | gezinme | G8 |
+| web/calisma.js:563 | düğme | Ajanın beceri kataloğu ve izinleri | gezinme | G8 |
+| web/calisma.js:566 | düğme | Görev ver | istek | G32 |
+| web/calisma.js:608 | form | Kaydı onayla | karar | G36 |
+| web/calisma.js:629 | düğme | Yeni hafıza kaydı | istek | G32 |
+| web/calisma.js:629 | düğme | Karar olarak kaydet | istek | G32 |
+| web/calisma.js:634 | düğme | Yeni sürüm kaydet | istek | G32 |
+| web/calisma.js:781 | düğme | Düzeltmeyi kurala dönüştür | karar | G36 |
+| web/calisma.js:783 | düğme | Yanıttan beceri taslağı çıkar | istek | G32 |
+| web/calisma.js:786 | düğme | Karar olarak kaydet | istek | G32 |
+| web/calisma.js:790 | düğme | Yayın taslağına al | istek | G32 |
+| web/calisma.js:793 | düğme | Kampanya taslağına al | istek | G32 |
+| web/calisma.js:797 | düğme | Yanıtı ajan klasörüne kaydet | istek | G32 |
+| web/calisma.js:800 | form | Dosyayı kaydet | istek | G32 |
+| web/calisma.js:810 | düğme | Üretim teklifine al | istek | G32 |
+| web/calisma.js:813 | düğme | Yanıtı teslim için düzenle | istek | G32 |
+| web/calisma.js:816 | form | Bu metni onaya sun | karar | G36 |
+| web/calisma.js:847 | düğme | «boş» | istek | G32 |
+| web/calisma.js:852 | düğme | Gemini bağla | bağlantı | G34 |
+| web/calisma.js:860 | düğme | @ «…» | istek | G32 |
+| web/calisma.js:950 | form | Gönder | istek | G32 |
+| web/calisma.js:977 | düğme | Çıkar | istek | G32 |
+| web/calisma.js:990 | düğme | Gemini’ye gönder | istek | G31 |
+| web/calisma.js:996 | düğme | Vazgeç | vazgeç | G37 |
+| web/calisma.js:1041 | düğme | «directLabel» | istek | G32 |
+| web/calisma.js:1115 | düğme | Coinbase fiyatını getir | istek | G32 |
+| web/calisma.js:1121 | form | Sanal işlemi kaydet | istek | G32 |
+| web/calisma.js:1157 | form | Geçmiş veride dene | istek | G32 |
+| web/calisma.js:1181 | form | Arama ifadesini Crossref’e gönder | istek | G32 |
+| web/calisma.js:1186 | düğme | Kaynak notu oluştur | istek | G32 |
+| web/calisma.js:1208 | düğme | Kaynak notu oluştur | istek | G32 |
+| web/calisma.js:1229 | düğme | Tüm piyasa ve rutin kaynaklarını yönet | gezinme | G8 |
+| web/calisma.js:1275 | form | YouTube kanalını doğrula | bağlantı | G34 |
+| web/calisma.js:1288 | düğme | YouTube bağlantısını kaldır | bağlantı | G34 |
+| web/calisma.js:1303 | form | YouTube’a özel yükle | istek | G32 |
+| web/calisma.js:1354 | form | hesabını doğrula «…» | bağlantı | G34 |
+| web/calisma.js:1370 | düğme | Bağlantıyı kaldır | bağlantı | G34 |
+| web/calisma.js:1393 | düğme | Tüm yayınlara dön | gezinme | G8 |
+| web/calisma.js:1394 | düğme | Yönetime dön | gezinme | G8 |
+| web/calisma.js:1403 | form | Gemini anahtarını kaydet ve etkinleştir | bağlantı | G34 |
+| web/calisma.js:1420 | form | Ücretli anahtarı kaydet | bağlantı | G34 |
+| web/calisma.js:1433 | düğme | Ücretli anahtarı kaldır | bağlantı | G34 |
+| web/calisma.js:1440 | düğme | Kayıtlı Gemini anahtarını kaldır | bağlantı | G34 |
+| web/calisma.js:1449 | form | X hesabını doğrula | bağlantı | G34 |
+| web/calisma.js:1457 | düğme | X bağlantısını kaldır | bağlantı | G34 |
+| web/calisma.js:1574 | form | Onaya gönder | karar | G36 |
+| web/calisma.js:1632 | düğme | Önceki yayın kaydını aç | gezinme | G8 |
+| web/calisma.js:1663 | düğme | Zamanlanan özel yüklemeyi onayla / Reels’in Instagram’da yayımlanmasını onayla / Videonun TikTok gelen kutusuna gönderilmesini onayla / Bu gönderinin otomatik yayınını onayla / Bu taslağı onayla | karar | G36 |
+| web/calisma.js:1673 | düğme | Düzenle | istek | G32 |
+| web/calisma.js:1678 | düğme | İşlemi yeniden sıraya al | karar | G36 |
+| web/calisma.js:1685 | düğme | İptal et | vazgeç | G37 |
+| web/calisma.js:1704 | düğme | Buldum | karar | G4 |
+| web/calisma.js:1704 | düğme | Bulamadım | karar | G4 |
+| web/calisma.js:1708 | düğme | Yeni taslağa kopyala | çıktı | G33 |
+| web/calisma.js:1718 | form | Yayın bağlantısını kaydet | istek | G32 |
+| web/calisma.js:1729 | düğme | Yeni taslak üretimini durdur | karar | G36 |
+| web/calisma.js:1768 | form | Fırsatı kaydet | istek | G32 |
+| web/calisma.js:1815 | düğme | Kartı düzenle | istek | G32 |
+| web/calisma.js:1825 | düğme | Görev aç | gezinme | G8 |
+| web/calisma.js:1828 | düğme | Mevcut kampanya görevini aç | gezinme | G8 |
+| web/calisma.js:1829 | düğme | Arşivden çıkar / Arşivle | karar | G36 |
+| web/calisma.js:1866 | form | Kampanya görevini aç | gezinme | G8 |
+| web/calisma.js:1908 | form | Veriyi getir | istek | G32 |
+| web/calisma.js:1925 | düğme | Yanıt taslağı hazırla / Pazarlamada değerlendir | karar | G36 |
+| web/calisma.js:1994 | düğme | Kaydet | istek | G32 |
+| web/calisma.js:1995 | düğme | Hayır | karar | G36 |
+| web/calisma.js:2000 | düğme | Geri al / Tamam | vazgeç | G37 |
+| web/calisma.js:2011 | düğme | Ekle | karar | G36 |
+| web/calisma.js:2012 | düğme | Hayır | karar | G36 |
+| web/calisma.js:2017 | düğme | Tamam | vazgeç | G37 |
+| web/calisma.js:2064 | düğme | «boş» | istek | G32 |
+| web/calisma.js:2086 | düğme | Yeniden dene | karar | G36 |
+| web/calisma.js:2094 | düğme | Geri al | vazgeç | G37 |
+| web/calisma.js:2102 | düğme | Daha az göster / Tümünü göster | gezinme | G8 |
+| web/calisma.js:2132 | düğme | Uygula | karar | G36 |
+| web/calisma.js:2132 | düğme | Hayır | karar | G36 |
+| web/calisma.js:2150 | düğme | Sohbet olarak kalsın | vazgeç | G37 |
+| web/calisma.js:2155 | düğme | Başlat | karar | G36 |
+| web/calisma.js:2271 | düğme | Bağlantıyı kaldır | bağlantı | G34 |
+| web/calisma.js:2273 | düğme | Suno’yu yeniden bağla / Suno’yu bağla | bağlantı | G34 |
+| web/calisma.js:2285 | düğme | Suno briefini indir | çıktı | G33 |
+| web/calisma.js:2307 | düğme | Müzik çıktısını indir | çıktı | G33 |
+| web/calisma.js:2316 | düğme | Yerel müzik kaydını kurtar | istek | G32 |
+| web/calisma.js:2378 | form | Onaylı sürümü devret / Görevi aç | karar | G36 |
+| web/calisma.js:2427 | düğme | Adımı aç | gezinme | G8 |
+| web/calisma.js:2448 | düğme | Son başarılı dosyayı indir | çıktı | G33 |
+| web/calisma.js:2452 | düğme | İşlem çıktısını indir | çıktı | G33 |
+| web/calisma.js:2456 | düğme | Hata / Yeniden dene / İşlemi başlat | karar | G36 |
+| web/calisma.js:2471 | düğme | Bu denemeyi onayla ve başlat | karar | G36 |
+| web/calisma.js:2475 | düğme | Vazgeç | vazgeç | G37 |
+| web/calisma.js:2517 | form | Kaynak ses aralığını sabitle | istek | G32 |
+| web/calisma.js:2521 | düğme | Ajan iş tanımı ve kurallar | gezinme | G8 |
+| web/calisma.js:2542 | düğme | Onaylı sesi indir | çıktı | G33 |
+| web/calisma.js:2543 | düğme | Kampanya planı ve sonuçlar | gezinme | G8 |
+| web/calisma.js:2546 | düğme | görevini aç «…» | istek | G32 |
+| web/calisma.js:2558 | düğme | Devralınan dosya | çıktı | G10 |
+| web/calisma.js:2573 | düğme | Paket dosyasını indir · «…» | çıktı | G33 |
+| web/calisma.js:2578 | düğme | Sürüm dosyasını indir | çıktı | G33 |
+| web/calisma.js:2617 | form | Sürümü onaya sun | karar | G36 |
+| web/calisma.js:2624 | düğme | Bu görev için ajan çalışması başlat | karar | G36 |
+| web/calisma.js:2640 | düğme | Üretim teklifi hazırla | karar | G36 |
+| web/calisma.js:2644 | düğme | Sohbette çalış | gezinme | G8 |
+| web/calisma.js:2653 | form | Düzeltmeye gönder | karar | G36 |
+| web/calisma.js:2655 | düğme | Bu düzeltme için kural öner | karar | G36 |
+| web/calisma.js:2669 | form | Bu sürümü onayla | karar | G36 |
+| web/calisma.js:2671 | düğme | Bu sürümü onayla | karar | G36 |
+| web/calisma.js:2677 | düğme | Yayın taslağı hazırla | karar | G36 |
+| web/calisma.js:2742 | düğme | Bu ekip görevini aç | gezinme | G8 |
+| web/calisma.js:2760 | düğme | «labels[action]» | istek | G32 |
+| web/calisma.js:2782 | düğme | Esere dön | gezinme | G8 |
+| web/calisma.js:2787 | düğme | Tüm ekip akışı | gezinme | G8 |
+| web/calisma.js:2830 | form | Model bütçesini kaydet | ayar | G35 |
+| web/calisma.js:2836 | düğme | Model sınırını kaldır | karar | G36 |
+| web/calisma.js:2857 | düğme | Eserlere git | gezinme | G8 |
+| web/calisma.js:2863 | düğme | Esere dön | gezinme | G8 |
+| web/calisma.js:2874 | düğme | Yayın takviminde YouTube kanalını bağla | bağlantı | G34 |
+| web/calisma.js:2880 | form | Bu videoyu esere bağla ve takip et | istek | G32 |
+| web/calisma.js:2899 | düğme | Takibi durdur / Takibi yeniden aç | karar | G36 |
+| web/calisma.js:2922 | düğme | Kampanya taslağına al | istek | G32 |
+| web/calisma.js:2925 | düğme | Pazarlama ajanıyla değerlendir | karar | G36 |
+| web/calisma.js:2929 | düğme | Esere Pazarlama erişimi ekle | istek | G32 |
+| web/calisma.js:2990 | form | Takibe ekle | istek | G32 |
+| web/calisma.js:3014 | düğme | «entry.document_name» | istek | G32 |
+| web/calisma.js:3018 | form | Belgeyi güncelle | istek | G32 |
+| web/calisma.js:3025 | düğme | Gerçekleşti olarak işaretle | karar | G36 |
+| web/calisma.js:3026 | düğme | Takibi iptal et | karar | G36 |
+| web/calisma.js:3047 | form | Dönemi göster | gezinme | G8 |
+| web/calisma.js:3049 | düğme | Kampanyalar | gezinme | G8 |
+| web/calisma.js:3050 | düğme | Proje bütçesi ve gider kaydı | gezinme | G8 |
+| web/calisma.js:3055 | düğme | CSV olarak kaydet | çıktı | G33 |
+| web/calisma.js:3096 | düğme | «work.title» | istek | G32 |
+| web/calisma.js:3149 | düğme | «item.title» | istek | G32 |
+| web/calisma.js:3155 | düğme | Yayın takvimine git | gezinme | G8 |
+| web/calisma.js:3223 | form | Ücretsiz %99 sınırını kaydet | ayar | G35 |
+| web/calisma.js:3242 | form | Kaynağı teslim sürümüne ekle | istek | G32 |
+| web/calisma.js:3259 | form | Denetim sonucunu kaydet | istek | G32 |
+| web/calisma.js:3326 | düğme | Kanıtı JSON olarak indir | çıktı | G12 |
+| web/calisma.js:3334 | form | Değerlendirmeyi kaydet | istek | G32 |
+| web/calisma.js:3373 | form | Sesi yerelde oku ve sahne planını kaydet | istek | G32 |
+| web/calisma.js:3413 | form | Çalıştır | karar | G36 |
+| web/calisma.js:3435 | düğme | Ücretli çağrıyı onayla ve Gemini’ye gönder | karar | G30 |
+| web/calisma.js:3451 | düğme | Esere dön | gezinme | G8 |
+| web/calisma.js:3470 | form | Klasöre yerleştir | istek | G32 |
+| web/calisma.js:3477 | düğme | İndir | çıktı | G33 |
+| web/calisma.js:3489 | düğme | Esere dön | gezinme | G8 |
+| web/calisma.js:3490 | düğme | Oda ve ajan dosyaları | gezinme | G8 |
+| web/calisma.js:3508 | düğme | Araç seçeneği ekle | istek | G32 |
+| web/calisma.js:3571 | düğme | Seçeneği kaldır | karar | G36 |
+| web/calisma.js:3590 | form | Teklifi onaya sun | karar | G36 |
+| web/calisma.js:3607 | düğme | Ajandan araç önerisi al | istek | G32 |
+| web/calisma.js:3630 | düğme | Tüm teklifleri göster | gezinme | G8 |
+| web/calisma.js:3711 | form | Bu seçeneği onayla | karar | G36 |
+| web/calisma.js:3728 | form | Üretim sonucunu kaydet | karar | G36 |
+| web/calisma.js:3746 | düğme | Teklifi iptal et | karar | G36 |
+| web/calisma.js:3750 | düğme | · İndir «…» | çıktı | G33 |
+| web/calisma.js:3756 | form | Yerel kaydı ve işlem bağlantısını tamamla | istek | G32 |
 | web/chat-workspace.js:56 | düğme | − | istek | G32 |
 | web/chat-workspace.js:67 | düğme | × | istek | G32 |
 | web/chat-workspace.js:78 | düğme | «title» | istek | G32 |
@@ -448,70 +452,70 @@ Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35
 | web/episode-studio.js:210 | düğme | Bütün teslimleri birlikte incele | çıktı | G33 |
 | web/episode-studio.js:222 | düğme | Bu teslimlere tek inceleme kararı ver | karar | G36 |
 | web/episode-studio.js:228 | düğme | Bu hazırlığı durdur | karar | G36 |
-| web/episode-studio.js:272 | düğme | Bölümün yayın hedeflerini birlikte önizle | istek | G29 |
-| web/episode-studio.js:282 | düğme | Listelenen yayın kapsamını tek kararla planla | karar | G36 |
-| web/episode-studio.js:311 | düğme | Aynı videoyu kontrol et | istek | G32 |
-| web/episode-studio.js:319 | düğme | Yeni YouTube dil, yayın ve ölçüm işlemlerini durdur | karar | G36 |
-| web/episode-studio.js:354 | düğme | Dil paketini sabitle | istek | G32 |
-| web/episode-studio.js:360 | düğme | Yerel paketi indir · «…» | çıktı | G33 |
-| web/episode-studio.js:407 | düğme | Parçaları ve toplam çeviri maliyetini gör | istek | G29 |
-| web/episode-studio.js:414 | düğme | Bu parçalı çeviri kapsamını başlat | karar | G36 |
-| web/episode-studio.js:435 | düğme | Birleşik çeviriyi ve kanıtlarını incele | çıktı | G33 |
-| web/episode-studio.js:442 | düğme | Bu çeviriye tek inceleme kararı ver | karar | G36 |
-| web/episode-studio.js:450 | düğme | Seçili düzeltmenin yeni maliyetini gör | istek | G29 |
-| web/episode-studio.js:454 | düğme | Yalnız bu parça düzeltmelerini başlat | karar | G36 |
-| web/episode-studio.js:460 | düğme | Bu çeviriyi durdur | karar | G36 |
-| web/episode-studio.js:482 | düğme | Yerel tanıtım hazırlığını başlat | karar | G36 |
-| web/episode-studio.js:495 | düğme | Yeni yerel tanıtım işlerini durdur | karar | G36 |
-| web/episode-studio.js:530 | düğme | Tanıtım üretimini ve toplam maliyeti gör | istek | G29 |
-| web/episode-studio.js:539 | düğme | Bu kapsamla mevcut işlerde tanıtım üret | karar | G36 |
-| web/episode-studio.js:542 | düğme | Toplu teslim incelemesine geç | gezinme | G8 |
-| web/episode-studio.js:559 | düğme | Tanıtımın toplu teslimlerini incele | çıktı | G33 |
-| web/episode-studio.js:565 | düğme | Seçili dillerde düzelt | istek | G32 |
-| web/episode-studio.js:572 | düğme | Yalnız bu tanıtım dillerini yeniden üret | karar | G36 |
-| web/episode-studio.js:590 | düğme | Gerçek tanıtım yayın hedeflerini gör | istek | G32 |
-| web/episode-studio.js:595 | düğme | Bu tanıtım metni ve dosyalarını tek kararla planla | karar | G36 |
-| web/episode-studio.js:599 | düğme | Bekleyen tanıtım yayınlarını durdur | karar | G36 |
-| web/episode-studio.js:643 | düğme | Devir özetini şimdi yenile | istek | G32 |
-| web/episode-studio.js:647 | düğme | Devir özetini kopyala | çıktı | G12 |
-| web/episode-studio.js:663 | düğme | Kaynaklardan trend ve proje önerisi üret | karar | G36 |
-| web/episode-studio.js:674 | düğme | Onayla ve görev aç | karar | G36 |
-| web/episode-studio.js:675 | düğme | Sonraya bırak | vazgeç | G37 |
-| web/episode-studio.js:676 | düğme | Reddet | karar | G36 |
-| web/episode-studio.js:718 | düğme | + Ek sahne / Flow klibi ekle | istek | G32 |
-| web/episode-studio.js:738 | düğme | Kaldır | karar | G36 |
-| web/episode-studio.js:747 | düğme | 2.5D sahne planını oluştur | istek | G32 |
-| web/episode-studio.js:768 | düğme | Örnek karelerin tarzını onayla | karar | G36 |
-| web/episode-studio.js:775 | düğme | 🎬 Canlı Sahne Stüdyosu & Sesli Video Üret / 🎬 Videoyu hazırla (Tablette 2.5D Sesli) | karar | G36 |
-| web/episode-studio.js:782 | düğme | 2.5D HTML önizleme üret (sıfır kredi) | istek | G29 |
-| web/episode-studio.js:788 | düğme | Videoyu hazırla · Atomik MP4 (Bilgisayar FFmpeg) | istek | G32 |
-| web/episode-studio.js:795 | düğme | Üretilen Sesli WebM Videoyu İndir | çıktı | G33 |
-| web/episode-studio.js:798 | düğme | Üretilen MP4 dosyasını indir | çıktı | G33 |
-| web/episode-studio.js:810 | düğme | Burada oynat (2.5D) | çıktı | G33 |
-| web/episode-studio.js:816 | düğme | Önizlemeyi kapat | gezinme | G8 |
-| web/episode-studio.js:818 | düğme | 2.5D HTML önizlemeyi indir | çıktı | G33 |
-| web/episode-studio.js:831 | düğme | ↑ Yukarı | istek | G32 |
-| web/episode-studio.js:832 | düğme | ↓ Aşağı | istek | G32 |
-| web/episode-studio.js:833 | düğme | Sahneyi sil | istek | G32 |
-| web/episode-studio.js:857 | düğme | + Yeni sahne ekle | istek | G32 |
-| web/episode-studio.js:861 | düğme | Sahne değişikliklerini kaydet | istek | G32 |
-| web/episode-studio.js:873 | düğme | 🤖 Otomatik 6 Soruluk Görsel Jüri Çalıştır | karar | G36 |
-| web/episode-studio.js:892 | düğme | Seçili jüri düzeltmelerini işaretle | karar | G36 |
-| web/episode-studio.js:927 | düğme | Seri oluştur ve eseri bağla | istek | G32 |
-| web/episode-studio.js:944 | düğme | Ölçüm kaydı ekle | istek | G32 |
-| web/episode-studio.js:960 | düğme | 🤖 Otomatik Yanıt Taslağı Üret | karar | G36 |
-| web/episode-studio.js:964 | düğme | Taslağı kaydet | istek | G32 |
-| web/episode-studio.js:966 | düğme | Yanıtı onayla (otomatik göndermez) | karar | G36 |
-| web/episode-studio.js:979 | düğme | Planı duraklat | karar | G36 |
-| web/episode-studio.js:991 | düğme | Reklam planını önizle (harcama yapmaz) | istek | G29 |
-| web/episode-studio.js:995 | düğme | Sınırlı reklam planını mühürle (harcama yapmaz) | karar | G36 |
-| web/episode-studio.js:1024 | düğme | Zamanlı yayını önizle (publishAt) | istek | G29 |
-| web/episode-studio.js:1027 | düğme | Zamanlı yayını onayla ve uygula | karar | G36 |
-| web/episode-studio.js:1041 | düğme | Kapak / seri değişikliğini önizle | istek | G29 |
-| web/episode-studio.js:1044 | düğme | Kapak / seri işlemini onayla ve uygula | karar | G36 |
-| web/episode-studio.js:1063 | düğme | Altyazı onarımını önizle | istek | G29 |
-| web/episode-studio.js:1066 | düğme | Tek dil altyazı onarımını uygula | karar | G36 |
-| web/episode-studio.js:1078 | düğme | Kalan ölçüm dönemlerini sürdür | istek | G32 |
+| web/episode-studio.js:271 | düğme | Bölümün yayın hedeflerini birlikte önizle | istek | G29 |
+| web/episode-studio.js:281 | düğme | Listelenen yayın kapsamını tek kararla planla | karar | G36 |
+| web/episode-studio.js:310 | düğme | Aynı videoyu kontrol et | istek | G32 |
+| web/episode-studio.js:318 | düğme | Yeni YouTube dil, yayın ve ölçüm işlemlerini durdur | karar | G36 |
+| web/episode-studio.js:353 | düğme | Dil paketini sabitle | istek | G32 |
+| web/episode-studio.js:359 | düğme | Yerel paketi indir · «…» | çıktı | G33 |
+| web/episode-studio.js:406 | düğme | Parçaları ve toplam çeviri maliyetini gör | istek | G29 |
+| web/episode-studio.js:413 | düğme | Bu parçalı çeviri kapsamını başlat | karar | G36 |
+| web/episode-studio.js:434 | düğme | Birleşik çeviriyi ve kanıtlarını incele | çıktı | G33 |
+| web/episode-studio.js:441 | düğme | Bu çeviriye tek inceleme kararı ver | karar | G36 |
+| web/episode-studio.js:449 | düğme | Seçili düzeltmenin yeni maliyetini gör | istek | G29 |
+| web/episode-studio.js:453 | düğme | Yalnız bu parça düzeltmelerini başlat | karar | G36 |
+| web/episode-studio.js:459 | düğme | Bu çeviriyi durdur | karar | G36 |
+| web/episode-studio.js:481 | düğme | Yerel tanıtım hazırlığını başlat | karar | G36 |
+| web/episode-studio.js:494 | düğme | Yeni yerel tanıtım işlerini durdur | karar | G36 |
+| web/episode-studio.js:529 | düğme | Tanıtım üretimini ve toplam maliyeti gör | istek | G29 |
+| web/episode-studio.js:538 | düğme | Bu kapsamla mevcut işlerde tanıtım üret | karar | G36 |
+| web/episode-studio.js:541 | düğme | Toplu teslim incelemesine geç | gezinme | G8 |
+| web/episode-studio.js:558 | düğme | Tanıtımın toplu teslimlerini incele | çıktı | G33 |
+| web/episode-studio.js:564 | düğme | Seçili dillerde düzelt | istek | G32 |
+| web/episode-studio.js:571 | düğme | Yalnız bu tanıtım dillerini yeniden üret | karar | G36 |
+| web/episode-studio.js:589 | düğme | Gerçek tanıtım yayın hedeflerini gör | istek | G32 |
+| web/episode-studio.js:594 | düğme | Bu tanıtım metni ve dosyalarını tek kararla planla | karar | G36 |
+| web/episode-studio.js:598 | düğme | Bekleyen tanıtım yayınlarını durdur | karar | G36 |
+| web/episode-studio.js:642 | düğme | Devir özetini şimdi yenile | istek | G32 |
+| web/episode-studio.js:646 | düğme | Devir özetini kopyala | çıktı | G12 |
+| web/episode-studio.js:662 | düğme | Kaynaklardan trend ve proje önerisi üret | karar | G36 |
+| web/episode-studio.js:673 | düğme | Onayla ve görev aç | karar | G36 |
+| web/episode-studio.js:674 | düğme | Sonraya bırak | vazgeç | G37 |
+| web/episode-studio.js:675 | düğme | Reddet | karar | G36 |
+| web/episode-studio.js:717 | düğme | + Ek sahne / Flow klibi ekle | istek | G32 |
+| web/episode-studio.js:737 | düğme | Kaldır | karar | G36 |
+| web/episode-studio.js:746 | düğme | 2.5D sahne planını oluştur | istek | G32 |
+| web/episode-studio.js:767 | düğme | Örnek karelerin tarzını onayla | karar | G36 |
+| web/episode-studio.js:774 | düğme | 🎬 Canlı Sahne Stüdyosu & Sesli Video Üret / 🎬 Videoyu hazırla (Tablette 2.5D Sesli) | karar | G36 |
+| web/episode-studio.js:781 | düğme | 2.5D HTML önizleme üret (sıfır kredi) | istek | G29 |
+| web/episode-studio.js:787 | düğme | Videoyu hazırla · Atomik MP4 (Bilgisayar FFmpeg) | istek | G32 |
+| web/episode-studio.js:794 | düğme | Üretilen Sesli WebM Videoyu İndir | çıktı | G33 |
+| web/episode-studio.js:797 | düğme | Üretilen MP4 dosyasını indir | çıktı | G33 |
+| web/episode-studio.js:809 | düğme | Burada oynat (2.5D) | çıktı | G33 |
+| web/episode-studio.js:815 | düğme | Önizlemeyi kapat | gezinme | G8 |
+| web/episode-studio.js:817 | düğme | 2.5D HTML önizlemeyi indir | çıktı | G33 |
+| web/episode-studio.js:830 | düğme | ↑ Yukarı | istek | G32 |
+| web/episode-studio.js:831 | düğme | ↓ Aşağı | istek | G32 |
+| web/episode-studio.js:832 | düğme | Sahneyi sil | istek | G32 |
+| web/episode-studio.js:856 | düğme | + Yeni sahne ekle | istek | G32 |
+| web/episode-studio.js:860 | düğme | Sahne değişikliklerini kaydet | istek | G32 |
+| web/episode-studio.js:872 | düğme | 🤖 Otomatik 6 Soruluk Görsel Jüri Çalıştır | karar | G36 |
+| web/episode-studio.js:891 | düğme | Seçili jüri düzeltmelerini işaretle | karar | G36 |
+| web/episode-studio.js:926 | düğme | Seri oluştur ve eseri bağla | istek | G32 |
+| web/episode-studio.js:943 | düğme | Ölçüm kaydı ekle | istek | G32 |
+| web/episode-studio.js:959 | düğme | 🤖 Otomatik Yanıt Taslağı Üret | karar | G36 |
+| web/episode-studio.js:963 | düğme | Taslağı kaydet | istek | G32 |
+| web/episode-studio.js:965 | düğme | Yanıtı onayla (otomatik göndermez) | karar | G36 |
+| web/episode-studio.js:978 | düğme | Planı duraklat | karar | G36 |
+| web/episode-studio.js:990 | düğme | Reklam planını önizle (harcama yapmaz) | istek | G29 |
+| web/episode-studio.js:994 | düğme | Sınırlı reklam planını mühürle (harcama yapmaz) | karar | G36 |
+| web/episode-studio.js:1023 | düğme | Zamanlı yayını önizle (publishAt) | istek | G29 |
+| web/episode-studio.js:1026 | düğme | Zamanlı yayını onayla ve uygula | karar | G36 |
+| web/episode-studio.js:1040 | düğme | Kapak / seri değişikliğini önizle | istek | G29 |
+| web/episode-studio.js:1043 | düğme | Kapak / seri işlemini onayla ve uygula | karar | G36 |
+| web/episode-studio.js:1062 | düğme | Altyazı onarımını önizle | istek | G29 |
+| web/episode-studio.js:1065 | düğme | Tek dil altyazı onarımını uygula | karar | G36 |
+| web/episode-studio.js:1077 | düğme | Kalan ölçüm dönemlerini sürdür | istek | G32 |
 | web/finans.js:48 | düğme | Finans masası | gezinme | G8 |
 | web/finans.js:50 | düğme | Tamam | vazgeç | G37 |
 | web/finans.js:51 | düğme | Geri al | vazgeç | G37 |
@@ -635,13 +639,12 @@ Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35
 | web/meczup-dialogue.js:311 | düğme | Meczup seçsin | vazgeç | G37 |
 | web/meczup-dialogue.js:349 | düğme | Aç | gezinme | G8 |
 | web/meczup-dialogue.js:354 | düğme | Şimdilik değil | vazgeç | G37 |
-| web/meczup-dialogue.js:406 | düğme | Sohbeti yeniden yükle | otomatik-adayı · M13 | G28 |
-| web/meczup-dialogue.js:473 | düğme | Yeniden dene | karar | G36 |
-| web/meczup-dialogue.js:476 | düğme | Bırak | vazgeç | G37 |
-| web/meczup-dialogue.js:554 | form | Meczup’a sohbet mesajı gönder | istek | G32 |
-| web/meczup-dialogue.js:601 | düğme | Bu içeriği modele gönder | sonraki · M12 | G25 |
-| web/meczup-dialogue.js:608 | düğme | Sohbete dön | gezinme | G8 |
-| web/meczup-dialogue.js:658 | düğme | Dosya ekle | istek | G32 |
+| web/meczup-dialogue.js:480 | düğme | Yeniden dene | karar | G36 |
+| web/meczup-dialogue.js:483 | düğme | Bırak | vazgeç | G37 |
+| web/meczup-dialogue.js:561 | form | Meczup’a sohbet mesajı gönder | istek | G32 |
+| web/meczup-dialogue.js:617 | düğme | Bu içeriği modele gönder | sonraki · M12 | G25 |
+| web/meczup-dialogue.js:624 | düğme | Sohbete dön | gezinme | G8 |
+| web/meczup-dialogue.js:674 | düğme | Dosya ekle | istek | G32 |
 | web/pazarlama.js:32 | form | Kampanya brifini kaydet | istek | G32 |
 | web/pazarlama.js:56 | form | Sonucu esere bağla | istek | G32 |
 | web/pazarlama.js:80 | düğme | Eserlere git | gezinme | G8 |
@@ -712,42 +715,39 @@ Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35
 | web/project-center.js:55 | form | «label» | istek | G22 |
 | web/project-center.js:79 | düğme | Meczup’la bu eseri yönet | gezinme | G8 |
 | web/project-center.js:84 | düğme | Tüm eserler | gezinme | G8 |
-| web/project-center.js:131 | düğme | Seçili dosyaları ekle | istek | G32 |
-| web/project-center.js:137 | düğme | Yüklemeyi iptal et | vazgeç | G37 |
-| web/project-center.js:147 | düğme | ⚡ Uçtan uca zincir & onay paketi | istek | G32 |
-| web/project-center.js:148 | düğme | Ekip akışı | gezinme | G8 |
-| web/project-center.js:149 | düğme | Rutinler ve karar kutusu | gezinme | G8 |
-| web/project-center.js:150 | düğme | Oda erişimini düzenle | gezinme | G8 |
-| web/project-center.js:151 | düğme | Kampanyalar ve çıkarımlar | gezinme | G8 |
-| web/project-center.js:152 | düğme | Üretim teklifleri | gezinme | G8 |
-| web/project-center.js:153 | düğme | Oda ve ajan dosyaları | gezinme | G8 |
-| web/project-center.js:154 | düğme | Performans | gezinme | G8 |
-| web/project-center.js:155 | düğme | Muhasebe | gezinme | G8 |
-| web/project-center.js:156 | düğme | Sağlayıcılar ve biçimler | gezinme | G8 |
-| web/project-center.js:189 | düğme | Oda ve ajan dosyalarını ayrıntılı aç | gezinme | G8 |
-| web/project-center.js:216 | düğme | Teslim paketini kaydet | istek | G32 |
-| web/project-center.js:230 | düğme | Finans ve belge denetimi | gezinme | G8 |
-| web/project-center.js:232 | düğme | Görünümü güncelle | otomatik-adayı · M13 | G28 |
-| web/project-center.js:237 | düğme | ✍ Yazı Atölyesi (Şair & Redaktör) zincirini başlat | karar | G36 |
-| web/project-center.js:254 | düğme | Okuma ilerlemesini göster | otomatik-adayı · M13 | G28 |
-| web/project-center.js:255 | düğme | Belge okumasını iptal et | vazgeç | G37 |
-| web/project-center.js:259 | düğme | Metin geçmişini yeniden aç | otomatik-adayı · M13 | G28 |
-| web/project-center.js:278 | düğme | Doğrulanmış ZIP’i geçici indirmeye aç | çıktı | G33 |
-| web/project-center.js:293 | düğme | Bu WAV’ı Google’a gönder ve dökümü başlat (1 çağrı) | karar | G36 |
-| web/project-center.js:299 | düğme | Yerel sonucu kurtar (yeni çağrı yapmaz) | istek | G32 |
-| web/project-center.js:300 | düğme | Paylaşım kararını iptal et | vazgeç | G37 |
-| web/project-center.js:301 | düğme | Bu kayıtlı sonucu yerelden kurtar | istek | G32 |
-| web/project-center.js:302 | düğme | Bu paylaşım kararını iptal et | vazgeç | G37 |
-| web/project-center.js:339 | düğme | Fırsata bağla | karar | G36 |
-| web/project-center.js:350 | düğme | Fırsatları göreve / kampanyaya çevir | gezinme | G8 |
-| web/project-center.js:354 | düğme | İlgili eseri ve kararı aç | gezinme | G8 |
-| web/project-center.js:354 | düğme | Okundu | vazgeç | G21 |
-| web/project-center.js:354 | düğme | Bir saat ertele | vazgeç | G21 |
-| web/project-center.js:357 | düğme | «label» | karar | G23 |
-| web/project-center.js:367 | düğme | Yerel kullanım ölçümünü sil | istek | G32 |
-| web/project-center.js:372 | düğme | Esere dön | gezinme | G8 |
-| web/project-center.js:393 | düğme | Rutinler ve kaynaklar | gezinme | G8 |
-| web/project-center.js:394 | düğme | Sağlayıcı durumları | gezinme | G8 |
+| web/project-center.js:135 | düğme | Seçili dosyaları ekle | istek | G32 |
+| web/project-center.js:141 | düğme | Yüklemeyi iptal et | vazgeç | G37 |
+| web/project-center.js:151 | düğme | ⚡ Uçtan uca zincir & onay paketi | istek | G32 |
+| web/project-center.js:152 | düğme | Ekip akışı | gezinme | G8 |
+| web/project-center.js:153 | düğme | Rutinler ve karar kutusu | gezinme | G8 |
+| web/project-center.js:154 | düğme | Oda erişimini düzenle | gezinme | G8 |
+| web/project-center.js:155 | düğme | Kampanyalar ve çıkarımlar | gezinme | G8 |
+| web/project-center.js:156 | düğme | Üretim teklifleri | gezinme | G8 |
+| web/project-center.js:157 | düğme | Oda ve ajan dosyaları | gezinme | G8 |
+| web/project-center.js:158 | düğme | Performans | gezinme | G8 |
+| web/project-center.js:159 | düğme | Muhasebe | gezinme | G8 |
+| web/project-center.js:160 | düğme | Sağlayıcılar ve biçimler | gezinme | G8 |
+| web/project-center.js:197 | düğme | Oda ve ajan dosyalarını ayrıntılı aç | gezinme | G8 |
+| web/project-center.js:224 | düğme | Teslim paketini kaydet | istek | G32 |
+| web/project-center.js:238 | düğme | Finans ve belge denetimi | gezinme | G8 |
+| web/project-center.js:253 | düğme | ✍ Yazı Atölyesi (Şair & Redaktör) zincirini başlat | karar | G36 |
+| web/project-center.js:276 | düğme | Belge okumasını iptal et | vazgeç | G37 |
+| web/project-center.js:304 | düğme | Doğrulanmış ZIP’i geçici indirmeye aç | çıktı | G33 |
+| web/project-center.js:319 | düğme | Bu WAV’ı Google’a gönder ve dökümü başlat (1 çağrı) | karar | G36 |
+| web/project-center.js:325 | düğme | Yerel sonucu kurtar (yeni çağrı yapmaz) | istek | G32 |
+| web/project-center.js:326 | düğme | Paylaşım kararını iptal et | vazgeç | G37 |
+| web/project-center.js:327 | düğme | Bu kayıtlı sonucu yerelden kurtar | istek | G32 |
+| web/project-center.js:328 | düğme | Bu paylaşım kararını iptal et | vazgeç | G37 |
+| web/project-center.js:365 | düğme | Fırsata bağla | karar | G36 |
+| web/project-center.js:376 | düğme | Fırsatları göreve / kampanyaya çevir | gezinme | G8 |
+| web/project-center.js:380 | düğme | İlgili eseri ve kararı aç | gezinme | G8 |
+| web/project-center.js:380 | düğme | Okundu | vazgeç | G21 |
+| web/project-center.js:380 | düğme | Bir saat ertele | vazgeç | G21 |
+| web/project-center.js:383 | düğme | «label» | karar | G23 |
+| web/project-center.js:393 | düğme | Yerel kullanım ölçümünü sil | istek | G32 |
+| web/project-center.js:398 | düğme | Esere dön | gezinme | G8 |
+| web/project-center.js:419 | düğme | Rutinler ve kaynaklar | gezinme | G8 |
+| web/project-center.js:420 | düğme | Sağlayıcı durumları | gezinme | G8 |
 | web/suno.js:26 | düğme | Bu ay devam et / Onayla ve üret | karar | G36 |
 | web/suno.js:28 | düğme | İptal | vazgeç | G37 |
 | web/suno.js:31 | düğme | «option.label» | istek | G32 |
@@ -768,15 +768,14 @@ Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35
 | web/suno.js:101 | düğme | Bağlantıyı kaldır | bağlantı | G34 |
 | web/suno.js:105 | düğme | Suno’yu yeniden bağla / Suno’yu bağla | bağlantı | G34 |
 | web/suno.js:120 | düğme | Şimdilik değil | vazgeç | G37 |
-| web/telefon-teslim.js:47 | düğme | Listeyi yenile | otomatik-adayı · M13 | G27 |
-| web/telefon-teslim.js:53 | düğme | Teslim v incele «…» | çıktı | G33 |
-| web/telefon-teslim.js:67 | düğme | Teslim listesine dön | gezinme | G8 |
-| web/telefon-teslim.js:68 | düğme | Güncel teslimi yeniden aç | gezinme | G8 |
-| web/telefon-teslim.js:113 | düğme | Dosyayı incele · «…» | çıktı | G33 |
-| web/telefon-teslim.js:137 | düğme | İndir · «…» | çıktı | G33 |
-| web/telefon-teslim.js:167 | düğme | Karar sonucunu kontrol et | sonraki · M12 | G26 |
-| web/telefon-teslim.js:174 | form | İncelediğim v teslimini onayla «…» | karar | G36 |
-| web/telefon-teslim.js:183 | form | Bu sürüm için düzeltme iste | karar | G36 |
+| web/telefon-teslim.js:54 | düğme | Teslim v incele «…» | çıktı | G33 |
+| web/telefon-teslim.js:68 | düğme | Teslim listesine dön | gezinme | G8 |
+| web/telefon-teslim.js:69 | düğme | Güncel teslimi yeniden aç | gezinme | G8 |
+| web/telefon-teslim.js:114 | düğme | Dosyayı incele · «…» | çıktı | G33 |
+| web/telefon-teslim.js:138 | düğme | İndir · «…» | çıktı | G33 |
+| web/telefon-teslim.js:168 | düğme | Karar sonucunu kontrol et | sonraki · M12 | G26 |
+| web/telefon-teslim.js:175 | form | İncelediğim v teslimini onayla «…» | karar | G36 |
+| web/telefon-teslim.js:184 | form | Bu sürüm için düzeltme iste | karar | G36 |
 | web/telefon.js:39 | düğme | Geri al / Tamam | vazgeç | G37 |
 | web/telefon.js:45 | düğme | Ekle | karar | G36 |
 | web/telefon.js:46 | düğme | Hayır | karar | G36 |

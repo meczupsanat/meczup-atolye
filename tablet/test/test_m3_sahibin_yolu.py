@@ -82,6 +82,11 @@ class OwnerPathBinds(unittest.TestCase):
             'models': list(self.models), 'ask': self.ask, 'env': {'folder': None, 'gemini': True}})
         config.start()
         self.addCleanup(config.stop)
+        # Bu takım planın kendisini sınar: sohbet cevabında eşzamanlı (M13'te sohbet planı arka planda kurar;
+        # arka plan yolu test_m13_performans'ta).
+        sync = patch.object(atolye, 'CHAT_PLAN_IN_BACKGROUND', False)
+        sync.start()
+        self.addCleanup(sync.stop)
 
     def ask(self, model, prompt):
         self.calls.append((model, prompt))

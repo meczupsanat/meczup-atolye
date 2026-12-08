@@ -232,6 +232,92 @@ function ekranMetni(value) {
   return text;
 }
 
+// M13: cevap akışı. Sunucu satır satır JSON gönderir ({delta} parçaları, sonda {done} ya da {error}); her parça
+// geldikçe onDelta çağrılır, sonuç döner. Eski sunucu düz JSON dönerse o kullanılır.
+async function apiAkis(path, body, onDelta) {
+  const headers = {Authorization: 'Bearer ' + token, 'Content-Type': 'application/json'};
+  if (isPhone) headers['X-Meczup-Device'] = 'phone';
+  const response = await fetch(path, {method: 'POST', headers, body: JSON.stringify({...body, stream: true})});
+  if (!/ndjson/.test(response.headers.get('Content-Type') || '') || !response.body) {
+    const data = await response.json();
+    if (!response.ok) { const error = new Error(data.error || 'İstek tamamlanamadı.'); error.data = data; throw error; }
+    return data;
+  }
+  const reader = response.body.getReader(), decoder = new TextDecoder();
+  let buffer = '', result = null;
+  const line = text => {
+    if (!text.trim()) return;
+    const item = JSON.parse(text);
+    if (item.delta) onDelta(item.delta);
+    else if (item.done) result = item.done;
+    else if (item.error) { const error = new Error(item.error); error.data = item; throw error; }
+  };
+  for (;;) {
+    const {value, done} = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, {stream: true});
+    let at;
+    while ((at = buffer.indexOf('\n')) >= 0) { line(buffer.slice(0, at)); buffer = buffer.slice(at + 1); }
+  }
+  line(buffer);
+  if (!result) throw new Error('Cevap yarıda kesildi; “Yarım kalan” satırından yeniden dene.');
+  return result;
+}
+
+// M13: yoklama yerine olay. Sunucu bir şey değişene kadar bekler (/api/olaylar, uzun yoklama); değişince kayıtlı
+// yenileyiciler çalışır (en sık 1,5 sn'de bir; sekme gizliyken bekler, görünür olunca bir kez). Boşta istek yok;
+// olay hattı koparsa yedek aralık (varsayılan 30 sn) sürer.
+const degisimDinleyicileri = new Set();
+let olaySurumu = -1, olayHatti = false;
+async function olayDongusu() {
+  if (olayHatti) return;
+  olayHatti = true;
+  let hata = 0;
+  while (true) {
+    if (!token) { await new Promise(r => setTimeout(r, 1000)); continue; }
+    try {
+      const sonuc = await api('/api/olaylar?since=' + olaySurumu + '&wait=25');
+      const yeni = Number(sonuc.version);
+      if (olaySurumu >= 0 && yeni !== olaySurumu) degisimDinleyicileri.forEach(dinle => dinle());
+      olaySurumu = yeni;
+      hata = 0;
+    } catch {
+      hata = Math.min(hata + 1, 5);
+      await new Promise(r => setTimeout(r, 1000 * 2 ** hata));
+    }
+  }
+}
+function degisinceCalistir(yenile, {yedek = 30000, enAz = 1500, canli = null, dugum = null} = {}) {
+  let son = 0, zamanlayici = null, gizliKaldi = false, durdu = false, goruldu = false;
+  // dugum: bu öğe bir kez sayfaya girip sonra çıkınca durur (henüz eklenmemişken durmaz).
+  if (!canli) canli = dugum ? () => (dugum.isConnected ? (goruldu = true) : !goruldu) : () => true;
+  const durdur = () => {
+    durdu = true;
+    degisimDinleyicileri.delete(calistir);
+    clearInterval(yedekAralik);
+    clearTimeout(zamanlayici);
+    document.removeEventListener('visibilitychange', gorununce);
+  };
+  function calistir() {
+    if (durdu) return;
+    if (!canli()) { durdur(); return; }
+    if (document.hidden) { gizliKaldi = true; return; }
+    const kalan = son + enAz - Date.now();
+    if (kalan > 0) {
+      if (!zamanlayici) zamanlayici = setTimeout(() => { zamanlayici = null; calistir(); }, kalan);
+      return;
+    }
+    son = Date.now();
+    Promise.resolve().then(yenile).catch(() => {});
+  }
+  function gorununce() { if (!document.hidden && gizliKaldi) { gizliKaldi = false; calistir(); } }
+  degisimDinleyicileri.add(calistir);
+  document.addEventListener('visibilitychange', gorununce);
+  const yedekAralik = setInterval(calistir, yedek);
+  void olayDongusu();
+  return {durdur, simdi: calistir};
+}
+
 function element(tag, value, className) {
   const node = document.createElement(tag);
   if (value) node.textContent = ekranMetni(value);
@@ -1498,5 +1584,6 @@ for (const control of document.querySelectorAll('[data-phone-tab]')) {
 }
 if (document.readyState === 'complete') refresh();
 else document.addEventListener('DOMContentLoaded', () => refresh(), {once: true});
-setInterval(() => { if (!document.hidden) refresh(); }, 2000);
+// M13: 2 sn yoklama yerine olay; bağlantı durumu için seyrek yedek yoklama.
+degisinceCalistir(refresh, {yedek: 10000});
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });

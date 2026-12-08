@@ -83,7 +83,7 @@ finally:fixture.doCleanups()
     assert.equal(result.jobs.find(job=>job.parent===info.job).parent_version,2);
     const child=result.jobs.find(job=>job.parent===info.job);
     await admin('/api/ekip-teslim',{job:child.id,version:0,action:'deliver',asset,note:'Sosyal Medya deneme taslağı; yayın yapılmaz.'});
-    await page.getByRole('button',{name:'Listeyi yenile',exact:true}).click();
+    // M13: "Listeyi yenile" yok; liste açıkken yeni teslim olayla kendiliğinden gelir.
     await page.locator('#desk-dialog').getByRole('button',{name:'Teslim v1 incele',exact:true}).click();
     // Revoke during list navigation, after the old view reference was cleared:
     // the still-visible dialog must be hidden even in this narrow async gap.

@@ -688,6 +688,51 @@
    "dosya": "episode-studio.js",
    "etiket": "Kalan ölçüm dönemlerini önizle",
    "gerekce": "M11: iki aşamalı önizle+sürdür düğmesi tek dokunuşlu 'Kalan ölçüm dönemlerini sürdür' düğmesinde birleşti."
+  },
+  {
+   "dosya": "calisma.js",
+   "etiket": "Sohbeti yeniden yükle",
+   "gerekce": "M13: oda sohbeti yüklenemeyince bağlantı gelince kendiliğinden yeniden yüklenir (olay + 5 sn yedek)."
+  },
+  {
+   "dosya": "calisma.js",
+   "etiket": "Portföyü yenile",
+   "gerekce": "M13: sanal portföy olayla (veritabanı değişince) kendisi yenilenir."
+  },
+  {
+   "dosya": "calisma.js",
+   "etiket": "Üretim durumunu kontrol et",
+   "gerekce": "M13: bekleyen müzik üretimi kart açıkken yarım dakikada bir kendiliğinden sorulur."
+  },
+  {
+   "dosya": "calisma.js",
+   "etiket": "Yönetimi yenile",
+   "gerekce": "M13: yönetim görünümü olayla yenilenir (sahip bir alana yazarken beklenir)."
+  },
+  {
+   "dosya": "meczup-dialogue.js",
+   "etiket": "Sohbeti yeniden yükle",
+   "gerekce": "M13: Meczup sohbeti yüklenemeyince bağlantı gelince kendiliğinden yeniden yüklenir."
+  },
+  {
+   "dosya": "project-center.js",
+   "etiket": "Görünümü güncelle",
+   "gerekce": "M13: \"Sıradaki işlem\" ve \"Durum\" kartları olayla yerinde yenilenir; açık bölümler ve yazılan alanlar yerinde kalır."
+  },
+  {
+   "dosya": "project-center.js",
+   "etiket": "Okuma ilerlemesini göster",
+   "gerekce": "M13: belge okuması sürerken ilerleme kendiliğinden görünür."
+  },
+  {
+   "dosya": "project-center.js",
+   "etiket": "Metin geçmişini yeniden aç",
+   "gerekce": "M13: metin geçmişi bölüm açıkken olayla yerinde yenilenir."
+  },
+  {
+   "dosya": "telefon-teslim.js",
+   "etiket": "Listeyi yenile",
+   "gerekce": "M13: telefondaki ekip teslimi listesi açıkken olayla kendisi yenilenir."
   }
  ],
  "tavan": [
@@ -734,6 +779,10 @@
   {
    "adım": "M11+M25",
    "sayı": 707
+  },
+  {
+   "adım": "M13",
+   "sayı": 698
   }
  ]
 }
