@@ -58,9 +58,10 @@ finally:stop.set();thread.join(2);fx.doCleanups()
   await waitForPageState(page,async work=>(await api(queryPath('/api/bolum-paketi',{work}))).ready,info.work);
   const state=await page.evaluate(work=>api(queryPath('/api/bolum-paketi',{work})),info.work);
   assert.equal(state.artifacts.length,6);assert.ok(state.artifacts.every(row=>row.state==='approved'),JSON.stringify(state.artifacts.map(row=>({slot:row.slot,state:row.state,review:row.review,reasons:row.reasons}))));
-  assert.equal(state.packages.length,0);assert.equal((await page.evaluate(()=>api('/api/yayin'))).entries.length,0);
+  // M17-c3: toplu kabulle yerel dil paketi bir kez kendiliğinden sabitlenir; yayın yetkisi yok.
+  assert.equal(state.packages.length,1);assert.equal((await page.evaluate(()=>api('/api/yayin'))).entries.length,0);
   await page.setViewportSize({width:390,height:844});const box=await section.evaluate(node=>({width:node.getBoundingClientRect().width,scroll:node.scrollWidth}));assert.ok(box.scroll<=box.width+3,JSON.stringify(box));
   await assertCleanScreen(page,'episode_workflow · page');
-  assert.deepEqual(errors,[]);console.log('PASS: one bounded multi-room preparation decision, real existing workers/files, no premature jobs before consent, one explicit batch human review, no package/publish authority.');
+  assert.deepEqual(errors,[]);console.log('PASS: one bounded multi-room preparation decision, real existing workers/files, no premature jobs before consent, one explicit batch human review, one local package frozen by itself, no publish authority.');
  }finally{await browser?.close();fixture.kill('SIGTERM');}
 })().catch(error=>{console.error(error);process.exitCode=1;});

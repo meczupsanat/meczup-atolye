@@ -30,6 +30,49 @@ def allows_public(db, publication):
     return json.loads(row[0])['resume_public'] if row else True
 
 
+DELIBERATE = ('paused', 'cancelled', 'cancelled_uncertain')
+
+
+def _states(db, publication):
+    return {row[0] for table in ('episode_youtube_tracks', 'episode_youtube_visibility')
+            for row in db.execute(f'SELECT state FROM {table} WHERE publication=?', (publication,))}
+
+
+def manual_needed(db, publication):
+    """M17-c3: elle kurtarma yalnız kasıtlı duruşta (yedekten dönüş duraklatması, sahibin "durdur"u) ya da
+    kendiliğinden kurtarma bir kez denenip yine takıldıysa gerekir; ilk takılmayı işçi kendisi kurtarır."""
+    if not eligible(db, publication):
+        return False
+    return bool(_states(db, publication) & set(DELIBERATE)) or bool(
+        db.execute('SELECT 1 FROM episode_youtube_recoveries WHERE publication=?', (publication,)).fetchone())
+
+
+def automatic(db, root):
+    """M17-c3 (sahip, 8 Aralık: takılan işi Meczup kendisi kurtarır): sağlayıcıda takılan (blocked) gizli
+    video/dil işlemi bir kez kendiliğinden aynı videoda yeniden kontrol edilir. Yeni video ya da altyazı POST
+    edilmez; özgün karar kamuya açmaksa o karar sürer (izler doğrulanmadan kamuya açılmaz). Kasıtlı duruşa
+    (yedekten dönüş, sahibin durdurması) dokunulmaz; ikinci takılmada elle seçenek görünür."""
+    done = []
+    for row in db.execute("SELECT id,work FROM publication WHERE mode='youtube_private' AND status='Özel video yüklendi'").fetchall():
+        publication, work = row[0], row[1]
+        states = _states(db, publication)
+        if 'blocked' not in states or states & set(DELIBERATE):
+            continue
+        if db.execute('SELECT 1 FROM episode_youtube_recoveries WHERE publication=?', (publication,)).fetchone():
+            continue
+        if db.execute('SELECT 1 FROM episode_youtube_revocations WHERE publication=?', (publication,)).fetchone():
+            continue
+        grant = languages.publication_grant(db, publication) or {}
+        try:
+            payload = normalized(db, {'work': work, 'publication': publication,
+                                      'resume_public': grant.get('visibility') == 'public'}, root)
+        except ValueError:
+            continue
+        payload['id'] = studio.identifier()
+        done.append(_apply(db, payload))
+    return done
+
+
 def eligible(db, publication):
     return bool(db.execute("SELECT 1 FROM episode_youtube_tracks WHERE publication=? AND state IN ('blocked','paused','cancelled','cancelled_uncertain')", (publication,)).fetchone() or
                 db.execute("SELECT 1 FROM episode_youtube_visibility WHERE publication=? AND state IN ('blocked','paused','cancelled','cancelled_uncertain')", (publication,)).fetchone())
@@ -93,6 +136,10 @@ def approve(db, data, root, secret):
         return {'id': payload['id'], 'publication': payload['publication'], 'replayed': True}
     if normalized(db, payload, root) != {key: value for key, value in payload.items() if key != 'id'}:
         raise ValueError('Dil/görünürlük durumu veya kaynak kapsamı değişti; yeniden önizle.')
+    return _apply(db, payload)
+
+
+def _apply(db, payload):
     publication = payload['publication']
     db.execute('INSERT INTO episode_youtube_recoveries VALUES(?,?,?,?)', (payload['id'], publication, episodes.canonical(payload), studio.stamp()))
     db.execute('DELETE FROM episode_youtube_revocations WHERE publication=?', (publication,))

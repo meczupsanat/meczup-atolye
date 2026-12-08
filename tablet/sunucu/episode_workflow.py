@@ -264,7 +264,8 @@ def accept(db,data,root,secret):
             delivery_review.review(db,{'job':delivery['job'],'version':delivery['version'],'reviewer':reviewer,'note':note,'verdict':'Geçti'})
         company_ops.delivery_action(db,{'job':delivery['job'],'version':delivery['version'],'action':'approve'},root)
     for artifact in shown['artifacts']:
-        episodes.review(db,{'work':shown['work'],'artifact':artifact['id'],'reviewer':reviewer,'note':note,'verdict':'approved'},root)
+        episodes.review(db,{'work':shown['work'],'artifact':artifact['id'],'reviewer':reviewer,'note':note,'verdict':'approved','_defer_freeze':True},root)
+    episodes.freeze_when_ready(db,shown['work'],root)  # M17-c3: toplu kabulde paket bir kez, en sonda sabitlenir.
     db.execute('INSERT INTO episode_workflow_decisions VALUES(?,?,?,?,?)',(shown['workflow'],shown['fingerprint'],reviewer,note,studio.stamp()))
     company_ops.event(db,shown['work'],shown['workflow'],'Toplu hazırlık incelendi',str(len(shown['tasks']))+' oda teslimi ve '+str(len(shown['artifacts']))+' dil çıktısı; yayın yapılmadı.')
     return status(db,root,shown['workflow'])

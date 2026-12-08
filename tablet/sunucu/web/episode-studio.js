@@ -304,7 +304,9 @@ function episodeStudio(work, hub, state, refresh, episodeStatus) {
               if(entry.analysis.report)card.append(projectDownload({asset:entry.analysis.report,name:'bolum-yayin-olcum-raporu.json'}));}
             for(const track of entry.youtube_language_tracks||[])card.append(element('p',track.language+' altyazı · '+track.state+(track.error?' · '+track.error:'')));
             if(entry.youtube_recovery_available){
-              const recovery=companyDetails('Aynı videodaki durmuş işlemi incele');
+              // M17-c3: takılan işlem kendiliğinden bir kez kurtarılır; bu kapalı satır yalnız kasıtlı duruşta (yedekten dönüş,
+              // "durdur") ya da ikinci takılmada görünür.
+              const recovery=companyDetails('Elle seçenekler · durdurulan işlemi aynı videoda yeniden kontrol et');
               recovery.dataset.recoveryPublication=entry.publication;recovery.open=recoveries.has(entry.publication);
               const resume=studioControl('input',{type:'checkbox'});const result=element('div');let revision=0;
               if(entry.youtube_originally_public)recovery.append(studioField('İzler doğrulanınca kamuya açmayı yeni kapsamla sürdür',resume));
@@ -350,14 +352,11 @@ function episodeStudio(work, hub, state, refresh, episodeStatus) {
       }return;
     }
     if(kind==='package'){
-      const result=element('div');body.append(result);
-      // M3b-4: yerel paket sabitleme maliyetsiz ve dışarıya gitmez; önizleme ara adımı yok, engel varsa söylenir.
-      body.append(studioButton('Dil paketini sabitle',async()=>{
-        const preview=await call('preview',{});result.replaceChildren();
-        for(const reason of preview.blockers||[])result.append(element('p',reason,'studio-error'));
-        if(!preview.ready)return;
-        await call('approve',{preview:preview.id,approval:preview.approval,confirmed:true});await refresh();
-      }));
+      // M17-c3: son dil çıktısı da onaylanınca yerel paket kendiliğinden sabitlenir (maliyetsiz, dışarıya gitmez);
+      // burada yalnız ne beklendiği görünür.
+      if(state.ready&&!state.packages.length)body.append(element('p','Paket hazır; ilk onaylı incelemeyle kendiliğinden sabitlenir.','studio-message'));
+      else if(!state.ready){body.append(element('p','Bütün dil çıktıları incelenince paket kendiliğinden sabitlenir. Bekleyenler:','studio-message'));
+        for(const reason of state.blockers||[])body.append(element('p',reason,'studio-error'));}
       for(const pack of state.packages)body.append(studioButton('Yerel paketi indir · '+pack.approved,async()=>{
         const saved=await call('export',{package:pack.id});await downloadWorkAsset(saved.asset,saved.name);
       }));return;
@@ -1093,7 +1092,8 @@ function growthPane(work,localFiles,container){
    }
     // 5d. Measurement resume after cancel / restore (M11/M3b-4: maliyetsiz, dış yayın yok → tek dokunuş)
     if(resumePubs.length){
-     const rsBox=companyDetails('Durmuş/iptal edilmiş ölçümü sürdür');
+     // M17-c3: yedekten dönüşte duraklayan ölçüm kendisi sürer; bu kapalı satır yalnız senin durdurduğun ölçüm içindir.
+     const rsBox=companyDetails('Elle seçenekler · durdurduğun ölçümü sürdür');
      const rsPub=studioSelect(resumePubs.map(p=>[p.id,p.video+' · kalan dönemler: '+p.resumable_periods.join(', ')+' gün']));
      rsBox.append(studioField('Ölçümü sürdürülecek yayın',rsPub),
       studioButton('Kalan ölçüm dönemlerini sürdür',async()=>{

@@ -8,6 +8,8 @@ sys.path[:0]=['test','sunucu']
 from test_youtube_recovery import YouTubeRecoveryTests
 import atolye
 fx=YouTubeRecoveryTests();fx.setUp()
+# M17-c3: ilk takılmayı işçi kendisi kurtarır; elle yol kasıtlı duruşta (yedekten dönüş duraklatması) görünür.
+with atolye.database() as db:db.execute("UPDATE episode_youtube_visibility SET state='paused'")
 signal.signal(signal.SIGTERM,lambda *_:sys.exit())
 try:
  print(json.dumps({'url':fx.fx.fx.address,'token':atolye.TOKEN,'work':fx.work,'publication':fx.publication}),flush=True)
@@ -27,7 +29,7 @@ finally:fx.doCleanups()
   const section=page.locator('[data-episode]');await section.locator(':scope > summary').click();
   await section.getByLabel('Bölümde düzenlenecek alan',{exact:true}).selectOption('release');
   const summary=section.locator('summary').filter({hasText:/^Yayın kararı · /});await summary.click();
-  await section.locator('summary').filter({hasText:/^Aynı videodaki durmuş işlemi incele$/}).click();
+  await section.locator('summary').filter({hasText:/^Elle seçenekler · durdurulan işlemi aynı videoda yeniden kontrol et$/}).click();
   const resume=section.getByLabel('İzler doğrulanınca kamuya açmayı yeni kapsamla sürdür',{exact:true});
   assert.equal(await resume.isChecked(),false);
   const before=(await page.evaluate(()=>api('/api/yayin'))).entries;

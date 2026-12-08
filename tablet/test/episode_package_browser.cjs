@@ -59,8 +59,8 @@ finally:fx.doCleanups()
    await settled();
    await waitForPageState(page,async({work,slot})=>(await api(queryPath('/api/bolum-paketi',{work}))).artifacts.find(row=>row.slot===slot)?.state==='approved',{work:info.work,slot});
   }
-  await openEditor('package');await section.getByRole('button',{name:'Dil paketini sabitle',exact:true}).click();  // M3b-4: tek dokunuş
-  await settled();
+  // M17-c3: son inceleme onaylanınca paket kendiliğinden sabitlenir; elle "sabitle" düğmesi yok.
+  await openEditor('package');assert.equal(await section.getByRole('button',{name:'Dil paketini sabitle',exact:true}).count(),0);
   await waitForPageState(page,async work=>(await api(queryPath('/api/bolum-paketi',{work}))).packages.length===1,info.work);
   await openEditor('package');const downloadEvent=page.waitForEvent('download');
   await section.getByRole('button',{name:/Yerel paketi indir/}).click();

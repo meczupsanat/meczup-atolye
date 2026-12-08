@@ -5482,6 +5482,9 @@ def reporting_worker(stop=None):
             work_reporting.tracking_cycle(database, YOUTUBE, stop)
             youtube_languages.cycle(database,asset_root(),YOUTUBE,stop)
             youtube_visibility.cycle(database,asset_root(),YOUTUBE,stop)
+            # M17-c3: sağlayıcıda takılan gizli video/dil işlemi bir kez kendiliğinden kurtarılır (yeni POST yok).
+            with database() as db:
+                db.execute('BEGIN IMMEDIATE');youtube_recovery.automatic(db,asset_root());youtube_extras.automatic_feedback_resume(db)
             episode_feedback.cycle(database,asset_root(),YOUTUBE,stop)
         except (sqlite3.Error,ValueError,OSError,RuntimeError) as exc:
             print('Raporlama/dil aktarımı döngüsü ertelendi: '+type(exc).__name__, file=sys.stderr)

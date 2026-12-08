@@ -2,14 +2,14 @@
 
 Bu dosya `python3 scripts/ekran_envanteri.py --md` ile üretilir; elle düzenleme. Kararlar `docs/m3_ekran_kararlari.json` içinde; `tablet/test/test_m3_ekran_envanteri.py` her öğenin sınıflandığını ve kaldırılanların geri gelmediğini denetler.
 
-Toplam **676** öğe (düğme, form, pencere, tarayıcı onay penceresi); M3'ten bu yana **91** öğe kalktı.
+Toplam **675** öğe (düğme, form, pencere, tarayıcı onay penceresi); M3'ten bu yana **91** öğe kalktı.
 
-Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35): M3 sonu (6db7f1d) **756** → M3b-2 **727** → M3b-3 **725** → M3b-4 **722** → M3b-5b **717** → M4 **714** → M6 **713** → M7 **712** → M8 **710** → M10 **709** → M11+M25 **707** → M13 **698** → M17-a **690** → M17-b **688** → M17-c1 **686** → M17-c2 **676**.
+Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35): M3 sonu (6db7f1d) **756** → M3b-2 **727** → M3b-3 **725** → M3b-4 **722** → M3b-5b **717** → M4 **714** → M6 **713** → M7 **712** → M8 **710** → M10 **709** → M11+M25 **707** → M13 **698** → M17-a **690** → M17-b **688** → M17-c1 **686** → M17-c2 **676** → M17-c3 **675**.
 
 | Karar | Sayı | Anlamı |
 |---|---|---|
 | karar | 164 | Sahibin yargısı (onay, ret, düzeltme, yayın, harcama, silme, geri alınamaz iş). İ1'e göre ekranda kalır. |
-| istek | 174 | Sahibin kendi başlattığı iş (görev, mesaj, dosya, not, yeni eser, kendi girdiği kayıt). Kalır. |
+| istek | 173 | Sahibin kendi başlattığı iş (görev, mesaj, dosya, not, yeni eser, kendi girdiği kayıt). Kalır. |
 | vazgeç | 67 | Geri al / Tamam / Şimdilik değil / İptal: İ1'in tek dokunuşla geri alma deseni. Kalır. |
 | gezinme | 127 | Bölüm açma, geri dönme, sekme. İş yapmaz; kalır. |
 | bağlantı | 54 | Hesap, anahtar, parola, eşleştirme: kimlik bilgisi sahipte, Atölye kendisi giremez. Kalır. |
@@ -449,57 +449,56 @@ Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35
 | web/episode-studio.js:222 | düğme | Bu teslimlere tek inceleme kararı ver | karar | G36 |
 | web/episode-studio.js:228 | düğme | Bu hazırlığı durdur | karar | G36 |
 | web/episode-studio.js:283 | düğme | Listelenen yayın kapsamını tek kararla planla | karar | G36 |
-| web/episode-studio.js:312 | düğme | Aynı videoyu kontrol et | istek | G32 |
-| web/episode-studio.js:320 | düğme | Yeni YouTube dil, yayın ve ölçüm işlemlerini durdur | karar | G36 |
-| web/episode-studio.js:355 | düğme | Dil paketini sabitle | istek | G32 |
-| web/episode-studio.js:361 | düğme | Yerel paketi indir · «…» | çıktı | G33 |
-| web/episode-studio.js:416 | düğme | Bu parçalı çeviri kapsamını başlat | karar | G36 |
-| web/episode-studio.js:437 | düğme | Birleşik çeviriyi ve kanıtlarını incele | çıktı | G33 |
-| web/episode-studio.js:444 | düğme | Bu çeviriye tek inceleme kararı ver | karar | G36 |
-| web/episode-studio.js:457 | düğme | Yalnız bu parça düzeltmelerini başlat | karar | G36 |
-| web/episode-studio.js:463 | düğme | Bu çeviriyi durdur | karar | G36 |
-| web/episode-studio.js:485 | düğme | Yerel tanıtım hazırlığını başlat | karar | G36 |
-| web/episode-studio.js:498 | düğme | Yeni yerel tanıtım işlerini durdur | karar | G36 |
-| web/episode-studio.js:543 | düğme | Bu kapsamla mevcut işlerde tanıtım üret | karar | G36 |
-| web/episode-studio.js:546 | düğme | Toplu teslim incelemesine geç | gezinme | G8 |
-| web/episode-studio.js:564 | düğme | Tanıtımın toplu teslimlerini incele | çıktı | G33 |
-| web/episode-studio.js:570 | düğme | Seçili dillerde düzelt | istek | G32 |
-| web/episode-studio.js:577 | düğme | Yalnız bu tanıtım dillerini yeniden üret | karar | G36 |
-| web/episode-studio.js:601 | düğme | Bu tanıtım metni ve dosyalarını tek kararla planla | karar | G36 |
-| web/episode-studio.js:605 | düğme | Bekleyen tanıtım yayınlarını durdur | karar | G36 |
-| web/episode-studio.js:656 | düğme | Devir özetini kopyala | çıktı | G12 |
-| web/episode-studio.js:672 | düğme | Kaynaklardan trend ve proje önerisi üret | karar | G36 |
-| web/episode-studio.js:683 | düğme | Onayla ve görev aç | karar | G36 |
-| web/episode-studio.js:684 | düğme | Sonraya bırak | vazgeç | G37 |
-| web/episode-studio.js:685 | düğme | Reddet | karar | G36 |
-| web/episode-studio.js:729 | düğme | + Ek sahne / Flow klibi ekle | istek | G32 |
-| web/episode-studio.js:749 | düğme | Kaldır | karar | G36 |
-| web/episode-studio.js:758 | düğme | 2.5D sahne planını oluştur | istek | G32 |
-| web/episode-studio.js:779 | düğme | Örnek karelerin tarzını onayla | karar | G36 |
-| web/episode-studio.js:786 | düğme | 🎬 Canlı Sahne Stüdyosu & Sesli Video Üret / 🎬 Videoyu hazırla (Tablette 2.5D Sesli) | karar | G36 |
-| web/episode-studio.js:801 | düğme | Videoyu hazırla · Atomik MP4 (Bilgisayar FFmpeg) | istek | G32 |
-| web/episode-studio.js:808 | düğme | Üretilen Sesli WebM Videoyu İndir | çıktı | G33 |
-| web/episode-studio.js:811 | düğme | Üretilen MP4 dosyasını indir | çıktı | G33 |
-| web/episode-studio.js:823 | düğme | Burada oynat (2.5D) | çıktı | G33 |
-| web/episode-studio.js:829 | düğme | Önizlemeyi kapat | gezinme | G8 |
-| web/episode-studio.js:831 | düğme | 2.5D HTML önizlemeyi indir | çıktı | G33 |
-| web/episode-studio.js:844 | düğme | ↑ Yukarı | istek | G32 |
-| web/episode-studio.js:845 | düğme | ↓ Aşağı | istek | G32 |
-| web/episode-studio.js:846 | düğme | Sahneyi sil | istek | G32 |
-| web/episode-studio.js:870 | düğme | + Yeni sahne ekle | istek | G32 |
-| web/episode-studio.js:874 | düğme | Sahne değişikliklerini kaydet | istek | G32 |
-| web/episode-studio.js:886 | düğme | 🤖 Otomatik 6 Soruluk Görsel Jüri Çalıştır | karar | G36 |
-| web/episode-studio.js:905 | düğme | Seçili jüri düzeltmelerini işaretle | karar | G36 |
-| web/episode-studio.js:940 | düğme | Seri oluştur ve eseri bağla | istek | G32 |
-| web/episode-studio.js:957 | düğme | Ölçüm kaydı ekle | istek | G32 |
-| web/episode-studio.js:973 | düğme | 🤖 Otomatik Yanıt Taslağı Üret | karar | G36 |
-| web/episode-studio.js:977 | düğme | Taslağı kaydet | istek | G32 |
-| web/episode-studio.js:979 | düğme | Yanıtı onayla (otomatik göndermez) | karar | G36 |
-| web/episode-studio.js:992 | düğme | Planı duraklat | karar | G36 |
-| web/episode-studio.js:1009 | düğme | Sınırlı reklam planını mühürle (harcama yapmaz) | karar | G36 |
-| web/episode-studio.js:1043 | düğme | Zamanlı yayını onayla ve uygula | karar | G36 |
-| web/episode-studio.js:1062 | düğme | Kapak / seri işlemini onayla ve uygula | karar | G36 |
-| web/episode-studio.js:1086 | düğme | Tek dil altyazı onarımını uygula | karar | G36 |
+| web/episode-studio.js:314 | düğme | Aynı videoyu kontrol et | istek | G32 |
+| web/episode-studio.js:322 | düğme | Yeni YouTube dil, yayın ve ölçüm işlemlerini durdur | karar | G36 |
+| web/episode-studio.js:360 | düğme | Yerel paketi indir · «…» | çıktı | G33 |
+| web/episode-studio.js:415 | düğme | Bu parçalı çeviri kapsamını başlat | karar | G36 |
+| web/episode-studio.js:436 | düğme | Birleşik çeviriyi ve kanıtlarını incele | çıktı | G33 |
+| web/episode-studio.js:443 | düğme | Bu çeviriye tek inceleme kararı ver | karar | G36 |
+| web/episode-studio.js:456 | düğme | Yalnız bu parça düzeltmelerini başlat | karar | G36 |
+| web/episode-studio.js:462 | düğme | Bu çeviriyi durdur | karar | G36 |
+| web/episode-studio.js:484 | düğme | Yerel tanıtım hazırlığını başlat | karar | G36 |
+| web/episode-studio.js:497 | düğme | Yeni yerel tanıtım işlerini durdur | karar | G36 |
+| web/episode-studio.js:542 | düğme | Bu kapsamla mevcut işlerde tanıtım üret | karar | G36 |
+| web/episode-studio.js:545 | düğme | Toplu teslim incelemesine geç | gezinme | G8 |
+| web/episode-studio.js:563 | düğme | Tanıtımın toplu teslimlerini incele | çıktı | G33 |
+| web/episode-studio.js:569 | düğme | Seçili dillerde düzelt | istek | G32 |
+| web/episode-studio.js:576 | düğme | Yalnız bu tanıtım dillerini yeniden üret | karar | G36 |
+| web/episode-studio.js:600 | düğme | Bu tanıtım metni ve dosyalarını tek kararla planla | karar | G36 |
+| web/episode-studio.js:604 | düğme | Bekleyen tanıtım yayınlarını durdur | karar | G36 |
+| web/episode-studio.js:655 | düğme | Devir özetini kopyala | çıktı | G12 |
+| web/episode-studio.js:671 | düğme | Kaynaklardan trend ve proje önerisi üret | karar | G36 |
+| web/episode-studio.js:682 | düğme | Onayla ve görev aç | karar | G36 |
+| web/episode-studio.js:683 | düğme | Sonraya bırak | vazgeç | G37 |
+| web/episode-studio.js:684 | düğme | Reddet | karar | G36 |
+| web/episode-studio.js:728 | düğme | + Ek sahne / Flow klibi ekle | istek | G32 |
+| web/episode-studio.js:748 | düğme | Kaldır | karar | G36 |
+| web/episode-studio.js:757 | düğme | 2.5D sahne planını oluştur | istek | G32 |
+| web/episode-studio.js:778 | düğme | Örnek karelerin tarzını onayla | karar | G36 |
+| web/episode-studio.js:785 | düğme | 🎬 Canlı Sahne Stüdyosu & Sesli Video Üret / 🎬 Videoyu hazırla (Tablette 2.5D Sesli) | karar | G36 |
+| web/episode-studio.js:800 | düğme | Videoyu hazırla · Atomik MP4 (Bilgisayar FFmpeg) | istek | G32 |
+| web/episode-studio.js:807 | düğme | Üretilen Sesli WebM Videoyu İndir | çıktı | G33 |
+| web/episode-studio.js:810 | düğme | Üretilen MP4 dosyasını indir | çıktı | G33 |
+| web/episode-studio.js:822 | düğme | Burada oynat (2.5D) | çıktı | G33 |
+| web/episode-studio.js:828 | düğme | Önizlemeyi kapat | gezinme | G8 |
+| web/episode-studio.js:830 | düğme | 2.5D HTML önizlemeyi indir | çıktı | G33 |
+| web/episode-studio.js:843 | düğme | ↑ Yukarı | istek | G32 |
+| web/episode-studio.js:844 | düğme | ↓ Aşağı | istek | G32 |
+| web/episode-studio.js:845 | düğme | Sahneyi sil | istek | G32 |
+| web/episode-studio.js:869 | düğme | + Yeni sahne ekle | istek | G32 |
+| web/episode-studio.js:873 | düğme | Sahne değişikliklerini kaydet | istek | G32 |
+| web/episode-studio.js:885 | düğme | 🤖 Otomatik 6 Soruluk Görsel Jüri Çalıştır | karar | G36 |
+| web/episode-studio.js:904 | düğme | Seçili jüri düzeltmelerini işaretle | karar | G36 |
+| web/episode-studio.js:939 | düğme | Seri oluştur ve eseri bağla | istek | G32 |
+| web/episode-studio.js:956 | düğme | Ölçüm kaydı ekle | istek | G32 |
+| web/episode-studio.js:972 | düğme | 🤖 Otomatik Yanıt Taslağı Üret | karar | G36 |
+| web/episode-studio.js:976 | düğme | Taslağı kaydet | istek | G32 |
+| web/episode-studio.js:978 | düğme | Yanıtı onayla (otomatik göndermez) | karar | G36 |
+| web/episode-studio.js:991 | düğme | Planı duraklat | karar | G36 |
+| web/episode-studio.js:1008 | düğme | Sınırlı reklam planını mühürle (harcama yapmaz) | karar | G36 |
+| web/episode-studio.js:1042 | düğme | Zamanlı yayını onayla ve uygula | karar | G36 |
+| web/episode-studio.js:1061 | düğme | Kapak / seri işlemini onayla ve uygula | karar | G36 |
+| web/episode-studio.js:1085 | düğme | Tek dil altyazı onarımını uygula | karar | G36 |
 | web/episode-studio.js:1099 | düğme | Kalan ölçüm dönemlerini sürdür | istek | G32 |
 | web/finans.js:48 | düğme | Finans masası | gezinme | G8 |
 | web/finans.js:50 | düğme | Tamam | vazgeç | G37 |

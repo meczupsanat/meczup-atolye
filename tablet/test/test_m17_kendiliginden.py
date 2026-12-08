@@ -10,6 +10,11 @@ büyür (M17-c1, c2 …); kalkan düğme geri gelmez.
   sunucuda yalnız veritabanı okur); seçim değişince `kendiligindenOnizle` kendisi yazar, kapalı bölümde açılınca
   çalışır. Ücretli ya da geri alınamaz adım önizlemenin altındaki tek onay düğmesinde kalır. 2.5D HTML önizleme
   tarz onayında sunucuda kendisi üretilir, sahne değişip düştüyse ekran açılınca yenilenir.
+* c3 · "Dil paketini sabitle": son dil çıktısı da onaylanınca paket kendiliğinden sabitlenir (yerel, maliyetsiz).
+* c3 · "Aynı videoyu kontrol et" ve "Kalan ölçüm dönemlerini sürdür": takılan (blocked) gizli video/dil işlemi
+  işçi döngüsünde bir kez kendiliğinden kurtarılır (yeni POST yok), yedekten dönüşte duraklayan ölçüm (yalnız
+  okuma) kendiliğinden sürer. Kasıtlı duruş (sahibin "durdur"u, yedekten dönüşteki dış yazma duraklatması) ve
+  ikinci takılma kararı çiğnenmesin diye "Elle seçenekler" satırında kalır.
 """
 import unittest
 from pathlib import Path
@@ -28,7 +33,8 @@ class GoneButtons(unittest.TestCase):
                               'Seçili düzeltmenin yeni maliyetini gör', 'Tanıtım üretimini ve toplam maliyeti gör',
                               'Gerçek tanıtım yayın hedeflerini gör', '2.5D HTML önizleme üret (sıfır kredi)',
                               'Reklam planını önizle (harcama yapmaz)', 'Zamanlı yayını önizle (publishAt)',
-                              'Kapak / seri değişikliğini önizle', 'Altyazı onarımını önizle'),
+                              'Kapak / seri değişikliğini önizle', 'Altyazı onarımını önizle',
+                              'Dil paketini sabitle'),
         'calisma.js': ('Coinbase fiyatını getir',),
     }
 
@@ -89,6 +95,25 @@ class PreviewsComeByThemselves(unittest.TestCase):
         self.assertIn("cinecode_studio.build_film_html(db,asset_root(),board['work'],board['id'])", server)
         text = source('episode-studio.js')
         self.assertIn('cinecodeOnizlemeIstendi', text)
+
+
+class StuckWorkRecoversItself(unittest.TestCase):
+    """c3: takılan iş kendisi kurtarılır; kasıtlı duruş Elle seçeneklerde kalır."""
+
+    def test_worker_runs_recovery_and_measurement_resume(self):
+        server = (WEB.parent / 'atolye.py').read_text(encoding='utf-8')
+        self.assertIn('youtube_recovery.automatic(db,asset_root());youtube_extras.automatic_feedback_resume(db)', server)
+
+    def test_manual_rows_live_under_elle_secenekler(self):
+        text = source('episode-studio.js')
+        self.assertIn("companyDetails('Elle seçenekler · durdurulan işlemi aynı videoda yeniden kontrol et')", text)
+        self.assertIn("companyDetails('Elle seçenekler · durdurduğun ölçümü sürdür')", text)
+        release = (WEB.parent / 'episode_release.py').read_text(encoding='utf-8')
+        self.assertIn('youtube_recovery.manual_needed(db,', release)
+
+    def test_package_freezes_on_last_review(self):
+        package = (WEB.parent / 'episode_package.py').read_text(encoding='utf-8')
+        self.assertIn('frozen = freeze_when_ready(db, work, root)', package)
 
 
 if __name__ == '__main__':

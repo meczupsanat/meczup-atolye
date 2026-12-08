@@ -338,7 +338,24 @@ def review(db, data, root):
     count = db.execute('SELECT COUNT(*) FROM episode_artifact_reviews WHERE artifact=?', (row['id'],)).fetchone()[0]
     db.execute('INSERT INTO episode_artifact_reviews VALUES(?,?,?,?,?,?,?)',
                (row['id'], count + 1, checked['fingerprint'], reviewer, verdict, note, studio.stamp()))
-    return {'artifact':row['id'], 'verdict':verdict, 'review_version':count + 1}
+    result = {'artifact':row['id'], 'verdict':verdict, 'review_version':count + 1}
+    if verdict == 'approved' and data.get('_defer_freeze') is not True:  # toplu kabul en sonda bir kez sabitler
+        frozen = freeze_when_ready(db, work, root)
+        if frozen: result['package'] = frozen
+    return result
+
+
+def freeze_when_ready(db, work, root):
+    """M17-c3 (sahip, 8 Aralık): son dil çıktısı da onaylanınca yerel paket kendiliğinden sabitlenir. Yerel ve
+    maliyetsizdir; yayın ya da ücretli üretim başlatmaz. Aynı içerik ikinci kez sabitlenmez."""
+    if not listing(db, work, root)['ready']:
+        return None
+    content = bundle_content(db, work, root); sha = digest(content)
+    same = db.execute('SELECT id FROM episode_packages WHERE work=? AND sha256=?', (work, sha)).fetchone()
+    if same: return same['id']
+    identity = studio.identifier()
+    db.execute('INSERT INTO episode_packages VALUES(?,?,?,?,?)', (identity, work, canonical(content), sha, studio.stamp()))
+    return identity
 
 
 def listing(db, work, root):
@@ -403,8 +420,12 @@ def approve(db, data, root, secret):
         raise ValueError('Bölüm paketi önizlemeden sonra değişti.')
     old = db.execute('SELECT sha256 FROM episode_packages WHERE id=?', (identity,)).fetchone()
     if old and old['sha256'] != prepared['sha256']: raise ValueError('Bölüm paket kimliği farklı içerikle kullanıldı.')
-    db.execute('INSERT OR IGNORE INTO episode_packages VALUES(?,?,?,?,?)',
-               (identity, work, canonical(prepared['bundle']), prepared['sha256'], studio.stamp()))
+    # M17-c3: aynı içerik son incelemeyle kendiliğinden sabitlendiyse o paket döner; ikinci kopya yazılmaz.
+    same = db.execute('SELECT id FROM episode_packages WHERE work=? AND sha256=? AND id!=?', (work, prepared['sha256'], identity)).fetchone()
+    if same and not old: identity = same['id']
+    if not same or old:
+        db.execute('INSERT OR IGNORE INTO episode_packages VALUES(?,?,?,?,?)',
+                   (identity, work, canonical(prepared['bundle']), prepared['sha256'], studio.stamp()))
     return {'package':identity, 'sha256':prepared['sha256'], 'state':'prepared_approved', 'external_effect':False}
 
 

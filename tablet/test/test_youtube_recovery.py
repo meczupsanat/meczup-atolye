@@ -95,3 +95,44 @@ class YouTubeRecoveryTests(unittest.TestCase):
         self.assertEqual(self.vis.tick()['kind'],'idle')
         with atolye.database() as db:self.assertFalse(youtube_visibility.cancelled(db,self.publication))
 
+
+
+class AutomaticRecoveryTests(YouTubeRecoveryTests):
+    """M17-c3: takılan gizli video/dil işlemi bir kez kendiliğinden kurtarılır; kasıtlı duruşa dokunulmaz."""
+
+    def automatic(self):
+        with atolye.database() as db:
+            return youtube_recovery.automatic(db, atolye.asset_root())
+
+    def manual(self):
+        with atolye.database() as db:
+            return youtube_recovery.manual_needed(db, self.publication)
+
+    def test_blocked_recovers_once_then_manual_option_appears(self):
+        self.assertFalse(self.manual())
+        done = self.automatic()
+        self.assertEqual([row['publication'] for row in done], [self.publication])
+        with atolye.database() as db:
+            grant = youtube_languages.publication_grant(db, self.publication)
+            state = db.execute('SELECT state FROM episode_youtube_visibility WHERE publication=?', (self.publication,)).fetchone()[0]
+            uploads = db.execute("SELECT COUNT(*) FROM publication WHERE work=?", (self.work,)).fetchone()[0]
+        self.assertEqual(done[0]['resume_public'], grant.get('visibility') == 'public')
+        self.assertEqual(state, 'pending' if done[0]['resume_public'] else 'paused')
+        self.assertEqual(self.automatic(), [])
+        with atolye.database() as db:
+            db.execute("UPDATE episode_youtube_visibility SET state='blocked'")
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM publication WHERE work=?", (self.work,)).fetchone()[0], uploads)
+        self.assertEqual(self.automatic(), [])
+        self.assertTrue(self.manual())
+
+    def test_deliberate_stop_is_not_resumed_by_itself(self):
+        for state in ('paused', 'cancelled', 'cancelled_uncertain'):
+            with atolye.database() as db:
+                db.execute('UPDATE episode_youtube_visibility SET state=?', (state,))
+            self.assertEqual(self.automatic(), [], state)
+            self.assertTrue(self.manual(), state)
+
+    def test_revoked_publication_is_left_alone(self):
+        with atolye.database() as db:
+            db.execute('INSERT OR IGNORE INTO episode_youtube_revocations VALUES(?,?)', (self.publication, '2026-12-08T00:00:00+00:00'))
+        self.assertEqual(self.automatic(), [])

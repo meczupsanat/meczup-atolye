@@ -343,6 +343,28 @@ def approve_feedback_resume(db, data, secret):
                     (payload['publication'], payload['work'])).fetchone()
     if not fb or fb['state'] not in ('paused', 'cancelled'):
         raise ValueError('Ölçüm durumu önizlemeden sonra değişti.')
+    return _resume_feedback(db, payload, fb, 'Ölçüm kapsamı yeni kararla sürdürüldü')
+
+
+def automatic_feedback_resume(db):
+    """M17-c3 (sahip, 8 Aralık): yedekten dönüşte duraklatılan ölçüm kendiliğinden sürer. Ölçüm yalnız okuma
+    yapar (dışarıya yazma, harcama yok) ve özgün karar ölçmekti; sahibin "durdur" dediği (cancelled) ölçüm
+    kendiliğinden sürmez, "Elle seçenekler" altında kalır."""
+    done = []
+    for fb in db.execute("SELECT * FROM episode_feedback WHERE state='paused'").fetchall():
+        pub = db.execute('SELECT status FROM publication WHERE id=? AND work=?', (fb['publication'], fb['work'])).fetchone()
+        proof = db.execute("SELECT video FROM episode_youtube_visibility WHERE publication=? AND state='public'", (fb['publication'],)).fetchone()
+        remaining = [r['days'] for r in db.execute(
+            "SELECT days FROM episode_feedback_checks WHERE publication=? AND state!='ready' ORDER BY days", (fb['publication'],))]
+        if not pub or pub['status'] != 'Yayımlandı' or not proof or not remaining:
+            continue
+        payload = {'id': studio.identifier(), 'work': fb['work'], 'publication': fb['publication'], 'video': proof['video'],
+                   'periods': remaining, 'previous_state': 'paused'}
+        done.append(_resume_feedback(db, payload, fb, 'Ölçüm yedekten dönüşten sonra kendiliğinden sürdü'))
+    return done
+
+
+def _resume_feedback(db, payload, fb, title):
     observed = fb['observed_public'] or studio.stamp()
     for days in payload['periods']:
         _, _, due = youtube_analytics.window(observed, days)
@@ -353,8 +375,7 @@ def approve_feedback_resume(db, data, secret):
     now = studio.stamp()
     db.execute('INSERT INTO episode_feedback_resumes VALUES(?,?,?,?,?)',
                (payload['id'], payload['publication'], payload['work'], json.dumps(payload['periods']), now))
-    company_ops.event(db, payload['work'], payload['publication'], 'Ölçüm kapsamı yeni kararla sürdürüldü',
-                      f"Kalan dönemler: {payload['periods']}")
+    company_ops.event(db, payload['work'], payload['publication'], title, f"Kalan dönemler: {payload['periods']}")
     return {'id': payload['id'], 'publication': payload['publication'], 'periods': payload['periods'], 'state': 'collecting'}
 
 
@@ -384,7 +405,8 @@ def status(db, work):
             (pub['id'], work),
         ).fetchone()
         resumable = []
-        if fb and fb['state'] in ('paused', 'cancelled') and pub['status'] == 'Yayımlandı':
+        # M17-c3: duraklatılan (yedekten dönüş) ölçüm kendiliğinden sürer; elle yalnız sahibin durdurduğu kalır.
+        if fb and fb['state'] == 'cancelled' and pub['status'] == 'Yayımlandı':
             resumable = [
                 r['days'] for r in db.execute(
                     "SELECT days FROM episode_feedback_checks WHERE publication=? AND state!='ready' ORDER BY days",

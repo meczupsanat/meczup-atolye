@@ -251,6 +251,20 @@ class YoutubeExtrasAndGrowthTests(unittest.TestCase):
             states = dict(db.execute('SELECT days, state FROM episode_feedback_checks WHERE publication=?', (pub_id,)).fetchall())
         self.assertEqual(states, {1: 'ready', 3: 'pending', 7: 'pending'})
 
+        # M17-c3: yedekten dönüşte duraklayan ölçüm kendiliğinden sürer; sahibin durdurduğu sürmez.
+        import youtube_extras
+        with atolye.database() as db:
+            db.execute("UPDATE episode_feedback SET state='paused' WHERE publication=?", (pub_id,))
+            db.execute("UPDATE episode_feedback_checks SET state='paused' WHERE publication=? AND days=7", (pub_id,))
+            self.assertEqual([row['periods'] for row in youtube_extras.automatic_feedback_resume(db)], [[3, 7]])
+            self.assertEqual(db.execute('SELECT state FROM episode_feedback WHERE publication=?', (pub_id,)).fetchone()[0], 'collecting')
+            self.assertEqual(youtube_extras.automatic_feedback_resume(db), [])
+            db.execute("UPDATE episode_feedback SET state='cancelled' WHERE publication=?", (pub_id,))
+            self.assertEqual(youtube_extras.automatic_feedback_resume(db), [])
+            listed = youtube_extras.status(db, self.work)
+        resumable = [row for row in listed['eligible_publications'] if row['id'] == pub_id][0]['resumable_periods']
+        self.assertTrue(resumable)
+
     def test_cross_work_series_learning_multi_platform_metrics_comments_and_ad_guard(self):
         work2 = self.fx.api('/api/eser', {
             'title': 'Eşik · Bölüm 2', 'kind': 'Şarkı',

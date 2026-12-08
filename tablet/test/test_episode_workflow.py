@@ -72,7 +72,8 @@ class EpisodeWorkflowTests(unittest.TestCase):
         with atolye.database() as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM personal_runs WHERE state='completed'").fetchone()[0],9)
             self.assertEqual(db.execute('SELECT COUNT(*) FROM publication').fetchone()[0],0)
-            self.assertEqual(db.execute('SELECT COUNT(*) FROM episode_packages').fetchone()[0],0)
+            # M17-c3: toplu kabulde yerel dil paketi bir kez kendiliğinden sabitlenir (yayın yok).
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM episode_packages').fetchone()[0],1)
         self.assertEqual(len(self.calls),7)
 
     def test_source_change_before_queued_call_and_duplicate_scope_blocked(self):
