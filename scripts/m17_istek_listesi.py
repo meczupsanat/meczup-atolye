@@ -160,6 +160,37 @@ RULES = [
 ]
 
 
+# GEL-026 §1.2 "Sıfır Gereksiz Manuel Adım Yasası" (Gemini planı 9c07983; sahip, 8 Aralık: "önce otomasyon, olmuyorsa
+# Elle seçenekler"): para harcamayan, S2 her zaman onayında olmayan, sanatsal/hukuki son yargı istemeyen ve dış API
+# imkânsızlığı taşımayan işlem elle kalmaz. Burada söylenmeden, kendiliğinden olabilecekler (ilk eşleşen):
+AUTO = [
+    ("calisma.js", r"Klasöre yerleştir", "Dosya yüklenince türüne ve işe göre ilgili oda/ajan klasörüne kendisi yerleşir."),
+    ("calisma.js", r"Kaynak notu oluştur", "Araştırmada bulunan kaynak, işe yararsa nota kendisi döner (M6 okuma gibi)."),
+    ("calisma.js", r"Yerel müzik kaydını kurtar|Yerel kaydı ve işlem bağlantısını tamamla", "Takılan işi Meczup kendisi kurtarır (M26 ilkesi)."),
+    ("project-center.js", r"kurtar", "Takılan dökümü Meczup kendisi kurtarır (M26 ilkesi)."),
+    ("episode-studio.js", r"Aynı videoyu kontrol et|Devir özetini şimdi yenile|Kalan ölçüm dönemlerini sürdür", "Vakti gelince ya da değişince kendisi yapılır."),
+    ("calisma.js", r"Veriyi getir|Bu videoyu esere bağla ve takip et|Takibe ekle", "Atölye'den yayımlanan her video esere bağlanır, ölçümü kendiliğinden çekilir (M21)."),
+    ("calisma.js", r"Coinbase fiyatını getir", "Finans masası fiyatı zaten kendisi çeker; ekranda güncel fiyat durur."),
+    ("calisma.js", r"Esere Pazarlama erişimi ekle", "Meczup işe göre odayı kendisi açar (M2b'de var)."),
+    ("automation-studio.js", r"Oda eşlemesini kaydet", "Meczup kaynağı okurken ilgili odayı kendisi seçer."),
+    ("calisma.js", r"Kaynağı teslim sürümüne ekle|Kaynak ses aralığını sabitle", "Teslimde kullanılan kaynak ve ses aralığı kendiliğinden bağlanır."),
+    ("project-center.js", r"Teslim paketini kaydet", "Teslim gelince paket (ana çıktı, ekler, haklar) kendisi kurulur."),
+    ("episode-studio.js", r"önizle|maliyet\w* gör|hedeflerini gör", "Önizleme ve maliyet sonucun yanında kendiliğinden yazılır; ücret varsa onay kartı gelir."),
+    ("episode-studio.js", r"Dil paketini sabitle", "Sonucu onayladığında dil paketi kendiliğinden dondurulur."),
+    ("cinecode-player.js", r"Kolaj", "Kurgu zincirinde ön kontrol kolajı kendiliğinden üretilir."),
+    ("calisma.js", r"Sesi yerelde oku ve sahne planını kaydet", "Ses dosyası esere girince sahne planı kendiliğinden çıkar."),
+    ("kurgu.js", r"SRT sürelerini denetle", "Altyazı her teslimde kendiliğinden denetlenir."),
+    ("calisma.js", r"Kural önerisini hazırla|Yanıttan beceri taslağı çıkar|Ajandan araç önerisi al", "Düzeltmelerinden kural/beceri/araç önerisi kendiliğinden çıkar (GEL-026-B)."),
+    ("personal-studio.js", r"beceri öner", "Ajan kendi becerisini kendiliğinden önerir (GEL-026-B)."),
+    ("kayitlar.js", r"Kutuya ekle|Hata taslağı", "Hata kaydı ve Sonraki tur kutusu kendiliğinden dolar (S20/S21 var)."),
+    ("hafiza.js", r"Seriye bağla", "Eser serinin adıyla anılınca kendiliğinden bağlanır."),
+    ("pazarlama.js", r"Sonucu esere bağla", "Kampanya sonucunu Meczup yazar, sen yalnız onaylarsın (M22)."),
+    ("episode-studio.js", r"Ölçüm kaydı ekle", "Ölçüm bağlı hesaptan kendiliğinden çekilir (M21); API'siz rakam sende."),
+    ("calisma.js", r"Yayın bağlantısını kaydet", "Atölye'den yayımlanan içeriğin bağlantısı kendiliğinden kaydedilir."),
+    ("automation-studio.js", r"Taslak oluştur", "Rutin yorumlara yanıt taslağı kendiliğinden yazılır (karar sende)."),
+]
+
+
 def classify():
     rows = [r for r in env.classify(env.inventory()) if r["karar"] == "istek"]
     compiled = [(f, re.compile(p), rest) for f, p, *rest in RULES]
@@ -170,7 +201,8 @@ def classify():
         if hit is None:
             missing.append(r)
             continue
-        out.append({**r, "ne": hit[0], "soyle": hit[1], "kime": hit[2], "neden": hit[3]})
+        auto = next((why for f, p, why in AUTO if f in ("*", name) and re.search(p, r["etiket"])), "")
+        out.append({**r, "ne": hit[0], "soyle": hit[1], "kime": hit[2], "neden": hit[3], "oto": auto})
     return out, missing
 
 
@@ -202,12 +234,39 @@ def report(rows):
         "Söylenebilenlerin (Evet + Kısmen) gideceği yer: "
         + " · ".join(f"{k} {v}" for k, v in whom.most_common()) + ".",
         "",
-        "| # | Dosya:satır | Öğe | Ne başlatıyor | Söylenerek | Kime | Neden |",
-        "| --- | --- | --- | --- | --- | --- | --- |",
+        "**Önce otomasyon (GEL-026 §1.2, sahip 8 Aralık):** para harcamayan, her zaman onay listesinde olmayan, "
+        "sanatsal/hukuki son yargı istemeyen ve dış API'si olan işlem elle kalmaz. Bu ölçüyle "
+        f"**{sum(1 for r in rows if r['oto'])} öğe söylemeye bile gerek kalmadan kendiliğinden** olabilir "
+        "(\"Kendiliğinden\" sütunu). Geri kalan \"Evet/Kısmen\" öğeler senin isteğinle başlayan işlerdir (ne "
+        "istediğini sen söylersin); onların formları da kapalı \"Elle seçenekler\" altına iner.",
+        "",
+        "| # | Dosya:satır | Öğe | Ne başlatıyor | Kendiliğinden | Söylenerek | Kime | Neden |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for i, r in enumerate(rows, 1):
         lines.append(f"| {i} | {r['dosya'].removeprefix('web/')}:{r['satır']} | {cell(r['etiket'])} | {cell(r['ne'])} | "
-                     f"{r['soyle']} | {cell(r['kime'])} | {cell(r['neden'])} |")
+                     f"{cell(('Evet — ' + r['oto']) if r['oto'] else '—')} | {r['soyle']} | {cell(r['kime'])} | {cell(r['neden'])} |")
+    lines += [
+        "",
+        "## Ek · Eser ekranındaki \"Diğer\" (sahip, 8 Aralık: \"bir birini doğuran pencere/düğme/form\")",
+        "",
+        "Bunlar envanterde \"gezinme\" (iş başlatmıyor, başka ekran açıyor); M17'ye öneri olarak eklendi, **senin onayınla** "
+        "kodlanır. Hedef: eser tek sayfa, ayrı ekran açılmaz, en çok bir katman katlanır; eserden bir işe en çok 2 dokunuş.",
+        "",
+        "| Diğer'deki ekran | Ne olur (önce otomasyon) |",
+        "| --- | --- |",
+        "| ⚡ Uçtan uca zincir & onay paketi | Kalkar: işin durumu sohbet satırında, sonuç sohbete gelir (M26). |",
+        "| Ekip akışı | Eser sayfasında küçük \"Son işler\" bölümü (çalışan / sonucu gelen); ayrıntı Meczup'a sorulur. |",
+        "| Rutinler ve karar kutusu | Kalkar: rutinler kendiliğinden çalışıyor, kararlar zaten Bugün'de. Ayar \"Elle seçenekler\"de. |",
+        "| Oda erişimini düzenle | Kalkar: Meczup işe göre odayı kendisi açıyor; istersen \"Pazarlama'yı aç\" dersin. |",
+        "| Kampanyalar ve çıkarımlar | Sonucu Meczup yazar (M22); sayfada tek satır \"son kampanya: …\". |",
+        "| Üretim teklifleri | Bekleyen teklif varsa Bugün'de karar; ekran kalkar. |",
+        "| Oda ve ajan dosyaları | Dosyalar bölümü yeter; klasöre yerleştirme kendiliğinden. Ayrıntı \"Elle seçenekler\"de. |",
+        "| Performans | Ölçüm kendiliğinden çekilir (M21); sayfada tek satır özet, Meczup haftalık söyler. |",
+        "| Muhasebe | Sayfada tek satır (bu ay gelir/gider); girişler sohbetten ya da belgeyle. |",
+        "| Sağlayıcılar ve biçimler | Eserle ilgisi yok: Ayarlar'a taşınır. |",
+        "| Bölüm stüdyosu, üretim, belgeler, klasörler, gelişmiş araçlar | Otomatik olanlar (yukarıdaki \"Kendiliğinden\" sütunu) kalkar; kalanlar tek kapalı \"Elle seçenekler\" altında. |",
+    ]
     return "\n".join(lines) + "\n"
 
 
