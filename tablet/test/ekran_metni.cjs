@@ -7,6 +7,7 @@ const RULES=[
  ['ham kimlik',/\b(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{16,})\b/g],
  ['iç kod başlık',/(?:^|[\s(“"])(?:S\d{1,2}|GEL-\d{3}|ADR-\d{3}|K\d{1,2}|D\d{1,2}|M\d{1,2})(?:-[a-zA-Z0-9]+)?\s*[·:]\s/g],
  ['ham JSON',/[{[]\s*"[^"\n]{1,40}"\s*:/g],
+ ['istem etiketi',/\[(?:kural|kurallar|kararlar|dersler|eksik|çelişkiler|gündem|hafıza|ajanlar)(?:\s*[,;][^\]]*)?\]/g],  // M27
  ['İngilizce durum',/\b(?:pending|running|queued|failed|approved|rejected|completed|cancel(?:l)?ed|draft|deadline|daily_summary|undefined|null|NaN|true|false|ready|paused|uncertain|succeeded|error)\b/g],
 ];
 function scan(text){

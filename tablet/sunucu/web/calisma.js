@@ -837,7 +837,8 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   const mode = studioSelect([...(state.gemini ? [['gemini','Gemini ile sohbet']] : []), ['local','Yerel hafıza okuması']]);
   const model = element('select');
   if (state.gemini) mode.value = chatDrafts.get(draftKey)?.mode || 'gemini';
-  fillGeminiPicker(model, state.models, state.priced_models, chatDrafts.get(draftKey)?.model);
+  // M27: seçim yoksa ücretsiz katman modeli (Hydrogen, 0 $) — ücretli model yalnız sahip seçerse.
+  fillGeminiPicker(model, state.models, state.priced_models, chatDrafts.get(draftKey)?.model || state.free_model);
   const modelField = studioField('Gemini modeli', model);
   const modeButton = studioButton('', () => { settings.open = !settings.open; });
   modeButton.classList.add('chat-mode');

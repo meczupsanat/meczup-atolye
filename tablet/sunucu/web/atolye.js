@@ -208,6 +208,10 @@ function ekranModel(id) {
     .map(w => w === 'tts' ? 'TTS' : w[0].toUpperCase() + w.slice(1)).join(' ');
   return ('Gemini ' + match[1] + ' ' + name).trim();
 }
+const EKRAN_ETIKET = new RegExp('[ \\t]?\\[(?:kural|kurallar|karar|kararlar|ders|dersler|gündem|gundem|çelişkiler|celiskiler|eksik|'
+  + 'hafıza|hafiza|ajanlar|uzmanlaşma|karakter|policy|kapsam|[a-zçğıöşü]+(?:_[a-zçğıöşü0-9]+)+)'
+  + '(?:\\s*[,;]\\s*(?:\\d+|[a-zçğıöşü_]+))*\\]', 'g');
+
 function ekranMetni(value) {
   if (typeof value !== 'string' || !value) return value;
   let text = value
@@ -219,6 +223,8 @@ function ekranMetni(value) {
     .replace(/\s*\((?:[SKDM]\d{1,2}(?:\s*·\s*[SKDM]\d{1,2})*)\)/g, '');
   // Ham kimlik ve özet değeri (SHA-256) ekranda değil: " · " parçası olarak gelen kimlik düşer.
   text = text.replace(/\s*(?:(?:Paket|Kaynak|SRT|Altyazı SRT kaynağı)\s+)?SHA-256\s+[0-9a-f]{8,64}/g, '');
+  // M27: model cevabına kaçan istem bölüm etiketi ("… paylaşın [kural]") ekranda değil; [1] ve [Nakarat] kalır.
+  if (text.includes('[')) text = text.replace(EKRAN_ETIKET, '');
   if (/(^|\s·\s)[a-z][a-z_]*(\s·\s|$)|[0-9a-f]{8}/.test(text))
     text = text.split(' · ').map(part => EKRAN_ANAHTAR[part] || part)
       .filter(part => !/^(?:[\p{L} ]+ )?(?=[0-9a-f]*\d)[0-9a-f]{8,64}$/u.test(part.trim()))

@@ -2572,7 +2572,8 @@ class Handler(BaseHTTPRequestHandler):
                 return {'memory': studio.list_memory(db, work, room, agent), 'tests':tests,
                         'turns': turns, 'launches': meczup_intent.for_turns(db, [t['id'] for t in turns]),
                         'conversation_key': meczup_intent.room_key(work, room, agent), 'gemini': bool(API_KEY),
-                        'models': gemini_model_options(), 'priced_models': priced_gemini_models()}
+                        'models': gemini_model_options(), 'priced_models': priced_gemini_models(),
+                        'free_model': free_agent_model() or ''}
             work = studio.field(query, 'work', 32)
             studio.work_row(db, work)
             if path == '/api/sanal-portfoy':
@@ -2834,7 +2835,10 @@ class Handler(BaseHTTPRequestHandler):
         with database() as db:
             context = studio.chat_context(db, data, asset_root(), company_ops.methods)
         mode = data.get('mode')
-        model = gemini_model(data, 'hafif') if mode == 'gemini' else ''
+        # M27: "Otomatik" (seçim yok) oda sohbeti ücretsiz katmanda (Hydrogen, 0 $); yoksa eski varsayılan.
+        auto = str(data.get('model') or '').lower() in ('', 'auto', 'otomatik')
+        free = free_agent_model() if auto else None
+        model = (free if free and free_tier_call(free, context[0]) else gemini_model(data, 'hafif')) if mode == 'gemini' else ''
         if preview:
             identity = studio.identifier()
             return {**context[6], 'prompt': context[-1], 'model': model, 'request_id': identity,
@@ -2859,9 +2863,13 @@ class Handler(BaseHTTPRequestHandler):
             with database() as db:
                 result_act = self.result_reply_action(
                     db, data.get('message', ''), f'room:{context[0] or ""}:{context[1] or ""}:{context[2] or ""}')
-        if cmd_reply or result_act:
-            speaker = context[2] or (context[4][0] if context[4] else context[1] or 'Meczup')
-            answers = [{'agent': speaker, 'text': cmd_reply or self.apply_result_reply(result_act)}]
+        status = None
+        if not cmd_reply and not result_act:  # M27: işin durumu sorulursa cevap kayıttan (0 token)
+            with database() as db:
+                status = chain_keeper.room_status(db, context[0], context[1], data.get('message', ''))
+        speaker = context[2] or (context[4][0] if context[4] else context[1] or 'Meczup')
+        if cmd_reply or result_act or status:
+            answers = [{'agent': speaker, 'text': cmd_reply or status or self.apply_result_reply(result_act)}]
         elif mode == 'gemini':
             approval = studio.field(data, 'approval', 64)
             identity = studio.field(data, 'request_id', 32)
@@ -2869,9 +2877,24 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError('Gönderilecek bağlam değişti. Yeniden önizle ve onayla.')
             answers = studio.parse_replies(ask_gemini(model, context[-1], context[0], purpose='Sohbet'), context[4])
         elif mode == 'local':
-            answers = studio.local_replies(context[4], context[5])
+            # M27: cevap model gerektiriyorsa ve ücretsiz katman varsa (0 $, onay gerekmez) ücretsiz modele çıkılır;
+            # yoksa ya da ulaşılamazsa kayıtlı bağlam (eski yerel okuma) tek satır nedenle.
+            free = free_agent_model()
+            answers = None
+            if free and free_tier_call(free, context[0]):
+                try:
+                    answers = studio.parse_replies(ask_gemini(free, context[-1], context[0], purpose='Sohbet (ücretsiz)'),
+                                                   context[4])
+                except (RuntimeError, OSError, ValueError) as exc:
+                    answers = studio.local_replies(context[4], context[5])
+                    answers[0] = {**answers[0], 'text': 'Ücretsiz modele ulaşılamadı (' + str(exc)[:120].rstrip('.') +
+                                  '); kayıtlı bağlam:\n\n' + answers[0]['text']}
+            if answers is None:
+                answers = studio.local_replies(context[4], context[5])
         else:
             raise ValueError('Sohbet çalışma biçimini seç.')
+        # M27 (+M9-a): istem etiketi ([kural]), ISO saat, model kimliği ve iç anahtar ekrana çıkmaz.
+        answers = [{**a, 'text': meczup_self.screen_text(a['text'])} for a in answers]
         with database() as db:
             turn = studio.save_turn(db, context, answers)
         return {'id': turn}

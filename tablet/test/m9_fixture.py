@@ -37,5 +37,6 @@ def seed():
                    "VALUES(?,?,?,?,?,?,0,'',?)",
                    (atolye.studio.identifier(), atolye.studio.identifier(), 'Elinde neler var?',
                     'meczup_görevleri listesinde iki iş var; güncel_kararlar da gemini-3.1-pro-preview ile '
-                    + now + ' tarihinde okundu.', 'gemini', 'gemini-3.1-pro-preview', now))
+                    + now + ' tarihinde okundu. Çalışma tercihlerini paylaş [kural].', 'gemini',
+                    'gemini-3.1-pro-preview', now))  # M27: istem etiketi de kaçıyordu (cihaz 7 Aralık)
     return {'phone': f.address, 'admin': fx.address, 'code': f.code, 'token': atolye.TOKEN, 'works': ['Eşik']}

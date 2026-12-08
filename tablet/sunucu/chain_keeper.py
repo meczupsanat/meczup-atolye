@@ -107,7 +107,8 @@ def _clean(text):
         if line.lstrip().startswith(('{"', '[{', '{\'')):
             continue
         lines.append(re.sub(r'\b[0-9a-f]{24,}\b', '', line))
-    return re.sub(r'\n{3,}', '\n\n', '\n'.join(lines)).strip()
+    import meczup_self
+    return re.sub(r'\n{3,}', '\n\n', meczup_self.strip_labels('\n'.join(lines))).strip()
 
 
 def _cut(text, limit):
@@ -351,3 +352,41 @@ def delegated(db, days=14, limit=8):
         out.append(f"“{goal}” · {title} · {where} · {meczup_self.tr_time(row['updated'])}")
     return out
 
+
+# ------------------------------------------------------------------ M27: oda sohbetinde durum (0 token)
+
+_STATUS = re.compile(r'ne durumda|nerede|ne oldu|bitti mi|hazır mı|hazir mi|nasıl gidiyor|nasil gidiyor|durum ne|'
+                     r'durumu ne|ne aşamada|ne asamada|ilerledi mi|başladın mı|basladin mi|yazdın mı|yazdin mi')
+
+
+def room_status(db, work, room, message):
+    """Oda/ajan sohbetinde işin durumu sorulursa cevap veritabanından (model yok). Soru değilse ya da odada iş
+    yoksa None."""
+    import chain_voice
+    import meczup_intent
+    if not _STATUS.search(_fold(message)) or not (_has(db, 'hierarchy_chains') and _has(db, 'autonomous_goal_steps')):
+        return None
+    since = _iso(datetime.now(timezone.utc) - timedelta(days=14))
+    sql = """SELECT DISTINCT c.run,c.goal,c.state,c.revision_round FROM hierarchy_chains c JOIN personal_runs r ON r.id=c.run
+        JOIN autonomous_goal_steps s ON s.goal=r.goal WHERE s.room=? AND (c.updated>=? OR c.state IN ({}))""".format(
+        ','.join('?' * len(LIVE)))
+    args = [room, since, *LIVE]
+    if work:
+        sql += ' AND c.work=?'
+        args.append(work)
+    rows = db.execute(sql + ' ORDER BY c.updated DESC LIMIT 4', args).fetchall()
+    if not rows:
+        return None
+    lines = []
+    for row in rows:
+        goal = chain_voice._goal_text(db, row['goal'])
+        if row['state'] == 'approved':
+            where = 'bitti, onayladın'
+        elif row['state'] in ('removed', 'cancelled'):
+            where = 'kaldırıldı'
+        elif row['state'] in AWAITING and result(db, row['run'], row['revision_round']):
+            where = 'sonuç Meczup sohbetinde'
+        else:
+            where = ((meczup_intent.progress(db, row['run']) or {}).get('text') or row['state'])
+        lines.append(f'“{goal}”: {where}.')
+    return '\n'.join(lines)

@@ -407,10 +407,28 @@ _KEY = re.compile(r'`?(?<![\w./@:%-])([a-zçğıöşü]+(?:_[a-zçğıöşü0-9]
 _MODEL = re.compile(r'\bgemini-[\w.-]*\d[\w.-]*', re.I)
 
 
+# M27: model cevabına istemin bölüm etiketi kaynak gibi kaçıyor ("çalışma tercihlerinizi paylaşın [kural]", cihaz
+# 7 Aralık). Bilinen istem etiketleri ve alt çizgili iç anahtarlar köşeli parantezle gelince silinir; şarkı sözü
+# etiketleri ([Nakarat], [Verse]) ve kayıt numaraları ([1]) dokunulmaz.
+PROMPT_LABELS = ('kural', 'kurallar', 'karar', 'kararlar', 'ders', 'dersler', 'gündem', 'gundem', 'çelişkiler',
+                 'celiskiler', 'eksik', 'hafıza', 'hafiza', 'ajanlar', 'uzmanlaşma', 'karakter', 'policy', 'kapsam')
+_LABEL = re.compile(r'[ \t]?\[(?:' + '|'.join(PROMPT_LABELS) +
+                    r'|[a-zçğıöşü]+(?:_[a-zçğıöşü0-9]+)+)(?:\s*[,;]\s*(?:\d+|[a-zçğıöşü_]+))*\]')
+
+
+def strip_labels(text):
+    """İstem bölüm etiketleri ekrana çıkmaz (kod bloğu dışında)."""
+    parts = re.split(r'(```.*?```)', str(text or ''), flags=re.S)
+    for i in range(0, len(parts), 2):
+        parts[i] = _LABEL.sub('', parts[i])
+    return ''.join(parts)
+
+
 def screen_text(text):
-    """Cevabı ekrana hazırlar: ISO saat → Türkiye saati, model kimliği → adı, iç anahtar → sözcükler."""
+    """Cevabı ekrana hazırlar: ISO saat → Türkiye saati, model kimliği → adı, iç anahtar → sözcükler, istem
+    etiketi ([kural]) → yok."""
     import meczup_planner
-    parts = re.split(r'(```.*?```)', humanize_times(text), flags=re.S)
+    parts = re.split(r'(```.*?```)', humanize_times(strip_labels(text)), flags=re.S)
     for i in range(0, len(parts), 2):
         part = _MODEL.sub(lambda m: meczup_planner.model_label(m.group(0)).replace('model', 'Gemini'), parts[i])
         parts[i] = _KEY.sub(lambda m: m.group(1).replace('_', ' '), part)
