@@ -144,11 +144,18 @@ async function showProjectCenter(id, keepOtherOpen=false) {
   files.addEventListener('dragover',e=>e.preventDefault());files.addEventListener('drop',e=>{e.preventDefault();upload.files=e.dataTransfer.files;status.textContent=upload.files.length+' dosya seçildi.';});
   panel.append(files);
 
-  // 4. Diğer (ikincil ekranlar, bölüm stüdyosu, üretim, belgeler, 3-katmanlı klasörler ve gelişmiş araçlar)
-  const other=companyDetails('Diğer');other.dataset.workOther='true';other.open=Boolean(keepOtherOpen);
+  // 4. M17 (sahip, 8 Aralık): eser tek sayfa, ayrı ekran doğuran düğme yığını yok; bir işe en çok 2 dokunuş.
+  // Otomatik olanlar kendiliğinden yürür (zincirin durumu ve sonucu sohbete gelir, M26); kalan ayrıntı tek
+  // kapalı "Elle seçenekler" altında. Sağlayıcı durumları eserle ilgili değil: Ayarlar'da.
+  const recent=element('section','','work-recent');recent.dataset.workRecent='true';
+  recent.append(element('h3','Son işler'));
+  const jobs=[...team.jobs].sort((x,y)=>String(y.updated||y.created||'').localeCompare(String(x.updated||x.created||''))).slice(0,4);
+  if(!jobs.length)recent.append(element('p','Bu eserde henüz iş yok. Meczup’a ya da ilgili odanın sohbetine yazman yeter.','sub'));
+  for(const job of jobs)recent.append(element('p',job.title+' · '+(roomNames[job.room]||job.room)+' · '+job.state));
+  panel.append(recent);
+  const other=elleSecenekler();other.dataset.workOther='true';other.open=Boolean(keepOtherOpen);
   const moreGrid=element('div','','work-more-grid');
   moreGrid.append(
-    studioButton('⚡ Uçtan uca zincir & onay paketi',()=>showPersonalStudio(id)),
     studioButton('Ekip akışı',()=>showCompany(work,hub.files)),
     studioButton('Rutinler ve karar kutusu',()=>showStudioRoutines(id)),
     studioButton('Oda erişimini düzenle',()=>showWorks(work)),
@@ -156,8 +163,7 @@ async function showProjectCenter(id, keepOtherOpen=false) {
     studioButton('Üretim teklifleri',()=>showProduction(work)),
     studioButton('Oda ve ajan dosyaları',()=>showRoomFiles(work)),
     studioButton('Performans',()=>showWorkAnalysis(id)),
-    studioButton('Muhasebe',()=>showWorkLedger(id)),
-    studioButton('Sağlayıcılar ve biçimler',showProviderCapabilities)
+    studioButton('Muhasebe',()=>showWorkLedger(id))
   );
   other.append(moreGrid);
   // M13: "Diğer" bölümünün ağır içeriği (bölüm stüdyosu, üretim, belgeler, klasörler, gelişmiş araçlar) yalnız
@@ -420,6 +426,9 @@ document.addEventListener('DOMContentLoaded',()=>{
     const providersBtn=studioButton('Sağlayıcı durumları',()=>{if(details)details.open=false;showProviderCapabilities();});
     routinesBtn.id='open-routines';
     providersBtn.id='open-providers';
-    menu.append(routinesBtn,providersBtn);
+    menu.append(routinesBtn);
+    // M17: sağlayıcılar ve biçimler eserle ilgili değil, Ayarlar'da (eser ekranındaki "Diğer"den taşındı).
+    const settingsHome=byId('open-management');
+    if(settingsHome)settingsHome.after(providersBtn);else menu.append(providersBtn);
   }
 });

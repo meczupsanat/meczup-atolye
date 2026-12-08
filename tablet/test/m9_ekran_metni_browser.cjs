@@ -7,7 +7,7 @@ const {spawn}=require('node:child_process'),readline=require('node:readline');co
 const {scan}=require('./ekran_metni.cjs');
 const REPORT=process.env.M9_RAPOR==='1';
 // Eser ekranından açılan, yalnız gösteren görünümler (işlem başlatmaz).
-const WORK_VIEWS=['Rutinler ve karar kutusu','Ekip akışı','Kampanyalar ve çıkarımlar','Üretim teklifleri','Oda ve ajan dosyaları','Performans','Muhasebe','Uçtan uca zincir'];
+const WORK_VIEWS=['Rutinler ve karar kutusu','Ekip akışı','Kampanyalar ve çıkarımlar','Üretim teklifleri','Oda ve ajan dosyaları','Performans','Muhasebe'];  // M17: "Uçtan uca zincir" kalktı (durum ve sonuç sohbette)
 (async()=>{
  const fixture=spawn('python3',['-u','-c',`
 import json,signal,sys

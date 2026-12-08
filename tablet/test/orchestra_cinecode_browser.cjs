@@ -43,7 +43,7 @@ finally:fx.doCleanups()
   await page.getByText('Çalışma araçları',{exact:true}).click();
   assert.equal(await page.locator('#open-atlas').isVisible(),true);
   assert.equal(await page.locator('#open-routines').isVisible(),true);
-  assert.equal(await page.locator('#open-providers').isVisible(),true);
+  assert.equal(await page.locator('#right-rail #open-providers').count(),1);  // M17: Ayarlar'da
   const afterGraph=await page.locator('#room-graph').boundingBox();
   assert.ok(Math.abs(beforeGraph.y-afterGraph.y)<=1&&Math.abs(beforeGraph.height-afterGraph.height)<=1,JSON.stringify({beforeGraph,afterGraph}));
   await page.getByText('Çalışma araçları',{exact:true}).click();

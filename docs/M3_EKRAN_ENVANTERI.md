@@ -2,16 +2,16 @@
 
 Bu dosya `python3 scripts/ekran_envanteri.py --md` ile üretilir; elle düzenleme. Kararlar `docs/m3_ekran_kararlari.json` içinde; `tablet/test/test_m3_ekran_envanteri.py` her öğenin sınıflandığını ve kaldırılanların geri gelmediğini denetler.
 
-Toplam **690** öğe (düğme, form, pencere, tarayıcı onay penceresi); M3'ten bu yana **91** öğe kalktı.
+Toplam **688** öğe (düğme, form, pencere, tarayıcı onay penceresi); M3'ten bu yana **91** öğe kalktı.
 
-Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35): M3 sonu (6db7f1d) **756** → M3b-2 **727** → M3b-3 **725** → M3b-4 **722** → M3b-5b **717** → M4 **714** → M6 **713** → M7 **712** → M8 **710** → M10 **709** → M11+M25 **707** → M13 **698** → M17-a **690**.
+Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35): M3 sonu (6db7f1d) **756** → M3b-2 **727** → M3b-3 **725** → M3b-4 **722** → M3b-5b **717** → M4 **714** → M6 **713** → M7 **712** → M8 **710** → M10 **709** → M11+M25 **707** → M13 **698** → M17-a **690** → M17-b **688**.
 
 | Karar | Sayı | Anlamı |
 |---|---|---|
 | karar | 164 | Sahibin yargısı (onay, ret, düzeltme, yayın, harcama, silme, geri alınamaz iş). İ1'e göre ekranda kalır. |
-| istek | 187 | Sahibin kendi başlattığı iş (görev, mesaj, dosya, not, yeni eser, kendi girdiği kayıt). Kalır. |
+| istek | 186 | Sahibin kendi başlattığı iş (görev, mesaj, dosya, not, yeni eser, kendi girdiği kayıt). Kalır. |
 | vazgeç | 67 | Geri al / Tamam / Şimdilik değil / İptal: İ1'in tek dokunuşla geri alma deseni. Kalır. |
-| gezinme | 128 | Bölüm açma, geri dönme, sekme. İş yapmaz; kalır. |
+| gezinme | 127 | Bölüm açma, geri dönme, sekme. İş yapmaz; kalır. |
 | bağlantı | 54 | Hesap, anahtar, parola, eşleştirme: kimlik bilgisi sahipte, Atölye kendisi giremez. Kalır. |
 | ayar | 23 | Sahibin kalıcı tercihi (eşik, kural, dublaj, takvim günü, tarama konusu). Kalır. |
 | çıktı | 59 | İzle, oynat, indir, kopyala: sahibin çıktıyı kendi kullanması. Kalır. |
@@ -714,37 +714,35 @@ Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35
 | web/project-center.js:84 | düğme | Tüm eserler | gezinme | G8 |
 | web/project-center.js:135 | düğme | Seçili dosyaları ekle | istek | G32 |
 | web/project-center.js:141 | düğme | Yüklemeyi iptal et | vazgeç | G37 |
-| web/project-center.js:151 | düğme | ⚡ Uçtan uca zincir & onay paketi | istek | G32 |
-| web/project-center.js:152 | düğme | Ekip akışı | gezinme | G8 |
-| web/project-center.js:153 | düğme | Rutinler ve karar kutusu | gezinme | G8 |
-| web/project-center.js:154 | düğme | Oda erişimini düzenle | gezinme | G8 |
-| web/project-center.js:155 | düğme | Kampanyalar ve çıkarımlar | gezinme | G8 |
-| web/project-center.js:156 | düğme | Üretim teklifleri | gezinme | G8 |
-| web/project-center.js:157 | düğme | Oda ve ajan dosyaları | gezinme | G8 |
-| web/project-center.js:158 | düğme | Performans | gezinme | G8 |
-| web/project-center.js:159 | düğme | Muhasebe | gezinme | G8 |
-| web/project-center.js:160 | düğme | Sağlayıcılar ve biçimler | gezinme | G8 |
-| web/project-center.js:197 | düğme | Oda ve ajan dosyalarını ayrıntılı aç | gezinme | G8 |
-| web/project-center.js:224 | düğme | Teslim paketini kaydet | istek | G32 |
-| web/project-center.js:238 | düğme | Finans ve belge denetimi | gezinme | G8 |
-| web/project-center.js:253 | düğme | ✍ Yazı Atölyesi (Şair & Redaktör) zincirini başlat | karar | G36 |
-| web/project-center.js:276 | düğme | Belge okumasını iptal et | vazgeç | G37 |
-| web/project-center.js:304 | düğme | Doğrulanmış ZIP’i geçici indirmeye aç | çıktı | G33 |
-| web/project-center.js:319 | düğme | Bu WAV’ı Google’a gönder ve dökümü başlat (1 çağrı) | karar | G36 |
-| web/project-center.js:325 | düğme | Yerel sonucu kurtar (yeni çağrı yapmaz) | istek | G32 |
-| web/project-center.js:326 | düğme | Paylaşım kararını iptal et | vazgeç | G37 |
-| web/project-center.js:327 | düğme | Bu kayıtlı sonucu yerelden kurtar | istek | G32 |
-| web/project-center.js:328 | düğme | Bu paylaşım kararını iptal et | vazgeç | G37 |
-| web/project-center.js:365 | düğme | Fırsata bağla | karar | G36 |
-| web/project-center.js:376 | düğme | Fırsatları göreve / kampanyaya çevir | gezinme | G8 |
-| web/project-center.js:380 | düğme | İlgili eseri ve kararı aç | gezinme | G8 |
-| web/project-center.js:380 | düğme | Okundu | vazgeç | G21 |
-| web/project-center.js:380 | düğme | Bir saat ertele | vazgeç | G21 |
-| web/project-center.js:383 | düğme | «label» | karar | G23 |
-| web/project-center.js:393 | düğme | Yerel kullanım ölçümünü sil | istek | G32 |
-| web/project-center.js:398 | düğme | Esere dön | gezinme | G8 |
-| web/project-center.js:419 | düğme | Rutinler ve kaynaklar | gezinme | G8 |
-| web/project-center.js:420 | düğme | Sağlayıcı durumları | gezinme | G8 |
+| web/project-center.js:159 | düğme | Ekip akışı | gezinme | G8 |
+| web/project-center.js:160 | düğme | Rutinler ve karar kutusu | gezinme | G8 |
+| web/project-center.js:161 | düğme | Oda erişimini düzenle | gezinme | G8 |
+| web/project-center.js:162 | düğme | Kampanyalar ve çıkarımlar | gezinme | G8 |
+| web/project-center.js:163 | düğme | Üretim teklifleri | gezinme | G8 |
+| web/project-center.js:164 | düğme | Oda ve ajan dosyaları | gezinme | G8 |
+| web/project-center.js:165 | düğme | Performans | gezinme | G8 |
+| web/project-center.js:166 | düğme | Muhasebe | gezinme | G8 |
+| web/project-center.js:203 | düğme | Oda ve ajan dosyalarını ayrıntılı aç | gezinme | G8 |
+| web/project-center.js:230 | düğme | Teslim paketini kaydet | istek | G32 |
+| web/project-center.js:244 | düğme | Finans ve belge denetimi | gezinme | G8 |
+| web/project-center.js:259 | düğme | ✍ Yazı Atölyesi (Şair & Redaktör) zincirini başlat | karar | G36 |
+| web/project-center.js:282 | düğme | Belge okumasını iptal et | vazgeç | G37 |
+| web/project-center.js:310 | düğme | Doğrulanmış ZIP’i geçici indirmeye aç | çıktı | G33 |
+| web/project-center.js:325 | düğme | Bu WAV’ı Google’a gönder ve dökümü başlat (1 çağrı) | karar | G36 |
+| web/project-center.js:331 | düğme | Yerel sonucu kurtar (yeni çağrı yapmaz) | istek | G32 |
+| web/project-center.js:332 | düğme | Paylaşım kararını iptal et | vazgeç | G37 |
+| web/project-center.js:333 | düğme | Bu kayıtlı sonucu yerelden kurtar | istek | G32 |
+| web/project-center.js:334 | düğme | Bu paylaşım kararını iptal et | vazgeç | G37 |
+| web/project-center.js:371 | düğme | Fırsata bağla | karar | G36 |
+| web/project-center.js:382 | düğme | Fırsatları göreve / kampanyaya çevir | gezinme | G8 |
+| web/project-center.js:386 | düğme | İlgili eseri ve kararı aç | gezinme | G8 |
+| web/project-center.js:386 | düğme | Okundu | vazgeç | G21 |
+| web/project-center.js:386 | düğme | Bir saat ertele | vazgeç | G21 |
+| web/project-center.js:389 | düğme | «label» | karar | G23 |
+| web/project-center.js:399 | düğme | Yerel kullanım ölçümünü sil | istek | G32 |
+| web/project-center.js:404 | düğme | Esere dön | gezinme | G8 |
+| web/project-center.js:425 | düğme | Rutinler ve kaynaklar | gezinme | G8 |
+| web/project-center.js:426 | düğme | Sağlayıcı durumları | gezinme | G8 |
 | web/suno.js:26 | düğme | Bu ay devam et / Onayla ve üret | karar | G36 |
 | web/suno.js:28 | düğme | İptal | vazgeç | G37 |
 | web/suno.js:31 | düğme | «option.label» | istek | G32 |

@@ -2,16 +2,16 @@
 
 Bu dosya `python3 scripts/m17_istek_listesi.py` ile üretilir; elle düzenleme. Öğeler güncel koddan (`scripts/ekran_envanteri.py`, "istek" sınıfı), karar satırları betikteki kurallardan.
 
-**Toplam 187 öğe.** (M17 yazıldığında 173 idi; M4–M13 arası sınıflama ve yeni öğelerle bugün 187.) Sütunlar: ne başlatıyor · söylenerek yapılabilir mi · kime söylenir (Meczup'a mı, ilgili oda/ajan sohbetine mi) · neden.
+**Toplam 186 öğe.** (M17 yazıldığında 173 idi; M4–M13 arası sınıflama ve yeni öğelerle bugün 186.) Sütunlar: ne başlatıyor · söylenerek yapılabilir mi · kime söylenir (Meczup'a mı, ilgili oda/ajan sohbetine mi) · neden.
 
 | Söylenerek | Sayı | Anlamı |
 | --- | --- | --- |
-| Evet | 115 | Sohbette söylenince aynı iş olur; form/düğme "Elle seçenekler" altına iner. |
+| Evet | 114 | Sohbette söylenince aynı iş olur; form/düğme "Elle seçenekler" altına iner. |
 | Kısmen | 20 | Söylenebilir ama bir parça sahipte kalır (dosya, tutar, karar). |
 | Hayır | 45 | Söylemenin kendisi, dosya seçimi ya da gezinme; söylenecek iş değil. |
 | Sınıf yanlış | 7 | "İstek" değil: karar ya da çıktı sınıfına alınmalı (envanter düzeltmesi). |
 
-Söylenebilenlerin (Evet + Kısmen) gideceği yer: Meczup 72 · Oda sohbeti 51 · Ajan sohbeti 12.
+Söylenebilenlerin (Evet + Kısmen) gideceği yer: Meczup 71 · Oda sohbeti 51 · Ajan sohbeti 12.
 
 **Önce otomasyon (GEL-026 §1.2, sahip 8 Aralık):** para harcamayan, her zaman onay listesinde olmayan, sanatsal/hukuki son yargı istemeyen ve dış API'si olan işlem elle kalmaz. Bu ölçüyle **46 öğe söylemeye bile gerek kalmadan kendiliğinden** olabilir ("Kendiliğinden" sütunu). Geri kalan "Evet/Kısmen" öğeler senin isteğinle başlayan işlerdir (ne istediğini sen söylersin); onların formları da kapalı "Elle seçenekler" altına iner.
 
@@ -190,20 +190,19 @@ Söylenebilenlerin (Evet + Kısmen) gideceği yer: Meczup 72 · Oda sohbeti 51 �
 | 171 | personal-studio.js:847 | CSV ekstreyi kayıtlarla karşılaştır | Sanal işlem / ekstre karşılaştırma | — | Kısmen | Oda sohbeti: Finans | İşlem söylenebilir; ekstre dosyası sahipten. |
 | 172 | project-center.js:55 | «label» | Eser merkezi form yardımcısı (projectForm) | — | Hayır | — | Envanter yapıtı: yardımcı işlev. |
 | 173 | project-center.js:135 | Seçili dosyaları ekle | Esere toplu dosya ekler | — | Hayır | — | Dosyayı yalnız sahip seçer. |
-| 174 | project-center.js:151 | ⚡ Uçtan uca zincir & onay paketi | Uçtan uca zinciri açar | — | Evet | Meczup | Sohbetteki emir aynı. |
-| 175 | project-center.js:224 | Teslim paketini kaydet | Çok dosyalı teslim paketi kurar | Evet — Teslim gelince paket (ana çıktı, ekler, haklar) kendisi kurulur. | Evet | Ajan sohbeti | Paketi teslim eden ajan kurar. |
-| 176 | project-center.js:325 | Yerel sonucu kurtar (yeni çağrı yapmaz) | Yarım kalan döküm sonucunu yerelden kurtarır | Evet — Takılan dökümü Meczup kendisi kurtarır (M26 ilkesi). | Evet | Meczup | Takılan işi Meczup kendisi kurtarmalı (M26 ilkesi). |
-| 177 | project-center.js:327 | Bu kayıtlı sonucu yerelden kurtar | Yarım kalan döküm sonucunu yerelden kurtarır | Evet — Takılan dökümü Meczup kendisi kurtarır (M26 ilkesi). | Evet | Meczup | Takılan işi Meczup kendisi kurtarmalı (M26 ilkesi). |
-| 178 | project-center.js:393 | Yerel kullanım ölçümünü sil | Yerel ölçüm kaydını siler | — | Sınıf yanlış | — | Karar sınıfına alınmalı (silme). |
-| 179 | suno.js:31 | «option.label» | Suno sorusuna cevap verir | — | Evet | Oda sohbeti: Müzik Atölyesi | Cevap sohbette verilebilir. |
-| 180 | suno.js:59 | «out.name» | Suno çıktısını indirir | — | Sınıf yanlış | — | Çıktı sınıfına alınmalı. |
-| 181 | suno.js:77 | «out.name» | Suno çıktısını indirir | — | Sınıf yanlış | — | Çıktı sınıfına alınmalı. |
-| 182 | index.html:111 | Bir hedef üzerinde çalış #start-personal-work | Hedef / talimat formu açar | — | Evet | Meczup | Meczup sohbetine yazmak aynı işi yapar; form yedekte. |
-| 183 | index.html:199 | Dosya ekle #bottom-file | Alt satırdan dosya ekler | — | Hayır | — | Dosyayı yalnız sahip seçer. |
-| 184 | index.html:202 | Yeni talimat #toggle-composer | Hedef / talimat formu açar | — | Evet | Meczup | Meczup sohbetine yazmak aynı işi yapar; form yedekte. |
-| 185 | index.html:211 | Kaydet | Masa notunu kaydeder | — | Evet | Meczup | “Not al: …” denir. |
-| 186 | index.html:198 | #bottom-brief | Hedef / talimat formu açar | — | Evet | Meczup | Meczup sohbetine yazmak aynı işi yapar; form yedekte. |
-| 187 | index.html:209 | #note-form | Masa notunu kaydeder | — | Evet | Meczup | “Not al: …” denir. |
+| 174 | project-center.js:230 | Teslim paketini kaydet | Çok dosyalı teslim paketi kurar | Evet — Teslim gelince paket (ana çıktı, ekler, haklar) kendisi kurulur. | Evet | Ajan sohbeti | Paketi teslim eden ajan kurar. |
+| 175 | project-center.js:331 | Yerel sonucu kurtar (yeni çağrı yapmaz) | Yarım kalan döküm sonucunu yerelden kurtarır | Evet — Takılan dökümü Meczup kendisi kurtarır (M26 ilkesi). | Evet | Meczup | Takılan işi Meczup kendisi kurtarmalı (M26 ilkesi). |
+| 176 | project-center.js:333 | Bu kayıtlı sonucu yerelden kurtar | Yarım kalan döküm sonucunu yerelden kurtarır | Evet — Takılan dökümü Meczup kendisi kurtarır (M26 ilkesi). | Evet | Meczup | Takılan işi Meczup kendisi kurtarmalı (M26 ilkesi). |
+| 177 | project-center.js:399 | Yerel kullanım ölçümünü sil | Yerel ölçüm kaydını siler | — | Sınıf yanlış | — | Karar sınıfına alınmalı (silme). |
+| 178 | suno.js:31 | «option.label» | Suno sorusuna cevap verir | — | Evet | Oda sohbeti: Müzik Atölyesi | Cevap sohbette verilebilir. |
+| 179 | suno.js:59 | «out.name» | Suno çıktısını indirir | — | Sınıf yanlış | — | Çıktı sınıfına alınmalı. |
+| 180 | suno.js:77 | «out.name» | Suno çıktısını indirir | — | Sınıf yanlış | — | Çıktı sınıfına alınmalı. |
+| 181 | index.html:111 | Bir hedef üzerinde çalış #start-personal-work | Hedef / talimat formu açar | — | Evet | Meczup | Meczup sohbetine yazmak aynı işi yapar; form yedekte. |
+| 182 | index.html:199 | Dosya ekle #bottom-file | Alt satırdan dosya ekler | — | Hayır | — | Dosyayı yalnız sahip seçer. |
+| 183 | index.html:202 | Yeni talimat #toggle-composer | Hedef / talimat formu açar | — | Evet | Meczup | Meczup sohbetine yazmak aynı işi yapar; form yedekte. |
+| 184 | index.html:211 | Kaydet | Masa notunu kaydeder | — | Evet | Meczup | “Not al: …” denir. |
+| 185 | index.html:198 | #bottom-brief | Hedef / talimat formu açar | — | Evet | Meczup | Meczup sohbetine yazmak aynı işi yapar; form yedekte. |
+| 186 | index.html:209 | #note-form | Masa notunu kaydeder | — | Evet | Meczup | “Not al: …” denir. |
 
 ## Ek · Eser ekranındaki "Diğer" (sahip, 8 Aralık: "bir birini doğuran pencere/düğme/form")
 
