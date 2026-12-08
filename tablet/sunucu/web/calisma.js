@@ -1036,11 +1036,20 @@ function paperPortfolioControls(work) {
   const symbol = studioControl('input', {value:'BTC-USD', required:true, maxLength:20});
   const side = studioSelect([['Alış','Alış'], ['Satış','Satış']]);
   const quantity = studioControl('input', {inputMode:'decimal', required:true, maxLength:20});
-  const quote = studioButton('Coinbase fiyatını getir', async () => {
-    const result = await api('/api/piyasa-fiyati', {symbol:symbol.value});
-    price.textContent = [result.symbol, 'Son fiyat ' + result.price, 'Alış ' + result.ask, 'Satış ' + result.bid,
-      studioDate(result.observed), result.fresh ? '' : 'Son işlem fiyatı eski'].filter(Boolean).join(' · ');
-  });
+  // M17 (kendiliğinden): fiyat elle "getir" düğmesiyle değil; bölüm açılınca ve parite değişince kendisi gelir.
+  let quoteVersion = 0;
+  const quote = async () => {
+    const version = ++quoteVersion;
+    if (!symbol.value.trim()) return;
+    try {
+      const result = await api('/api/piyasa-fiyati', {symbol:symbol.value});
+      if (version !== quoteVersion) return;
+      price.textContent = [result.symbol, 'Son fiyat ' + result.price, 'Alış ' + result.ask, 'Satış ' + result.bid,
+        studioDate(result.observed), result.fresh ? '' : 'Son işlem fiyatı eski'].filter(Boolean).join(' · ');
+    } catch (error) { if (version === quoteVersion) price.textContent = 'Fiyat alınamadı: ' + error.message; }
+  };
+  symbol.addEventListener('change', () => void quote());
+  section.addEventListener('toggle', () => { if (section.open) void quote(); });
   let id = '';
   const order = studioForm('Sanal işlemi kaydet', async () => {
     if (!id) id = Array.from(crypto.getRandomValues(new Uint8Array(16)),
@@ -1051,7 +1060,7 @@ function paperPortfolioControls(work) {
     await refresh();
   });
   for (const control of [symbol, side, quantity]) control.addEventListener('input', () => { id = ''; });
-  order.form.append(studioField('USD paritesi', symbol), quote, price,
+  order.form.append(studioField('USD paritesi', symbol), price,
     studioField('İşlem', side), studioField('Adet', quantity), order.action);
   section.append(element('p', '10.000 USD sanal başlangıç bakiyesi. İşlem anındaki alış ve satış fiyatlarıyla simüle edilir.'),
     book, order.form);

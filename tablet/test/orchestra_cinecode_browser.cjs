@@ -130,10 +130,11 @@ finally:fx.doCleanups()
   await section.getByText(/Kurallar ve kurulum/).first().waitFor();
   // S14: otomatik orkestra kayıtları panelde yalnız inceleme için görünür.
   await section.getByText(/^Otomatik orkestra kayıtları \(\d+\)$/).waitFor();
-  await section.getByText('Kısa devir özeti (DEVİR)',{exact:true}).click();
+  // M17: elle "şimdi yenile" yok; bölüm açılınca güncel özet kendiliğinden gelir.
   const devirResp=page.waitForResponse(r=>r.url().includes('/api/devir-ozeti'));
-  await section.getByRole('button',{name:'Devir özetini şimdi yenile',exact:true}).click();
+  await section.getByText('Kısa devir özeti (DEVİR)',{exact:true}).click();
   assert.equal((await devirResp).status(),200);
+  assert.equal(await section.getByRole('button',{name:'Devir özetini şimdi yenile',exact:true}).count(),0);
   await section.getByText(/DEVİR ÖZETİ · Eşik/).waitFor();
 
   // 2. Trend Radar synthesize -> explicit owner approval -> real job

@@ -639,7 +639,10 @@ function orchestraPane(work,container){
   if(life.handoff)devirHost.append(element('p','Son otomatik özet: '+life.handoff.reason+' · '+new Date(life.handoff.generated_at).toLocaleString(),'sub'),element('pre',life.handoff.markdown,'studio-preview'));
   devir.append(
    element('p','Zincir son onaya geldiğinde, onaylandığında ya da durduğunda kendiliğinden yenilenir; aktif iş, açık engel, geçerli kararlar ve sıradaki adım yalnız yerel kayıtlardan derlenir.'),
-   studioButton('Devir özetini şimdi yenile',async()=>{
+   devirHost
+  );
+  // M17 (kendiliğinden): elle "şimdi yenile" yok — bölüm açılınca güncel özet yerel kayıtlardan derlenir (0 token).
+  const showBrief=async()=>{
     const brief=await api(queryPath('/api/devir-ozeti',{work:work.id}));
     if(!devirHost.isConnected)return;
     const pre=element('pre',brief.markdown,'studio-preview');
@@ -648,9 +651,9 @@ function orchestraPane(work,container){
      else notify('Pano erişimi yok; metni yukarıdan seçip kopyalayabilirsin.');
     });
     devirHost.replaceChildren(pre,copyBtn);
-   }),
-   devirHost
-  );
+  };
+  devir.addEventListener('toggle',()=>{if(devir.open)showBrief().catch(error=>notify(error.message,true));});
+  if(devir.open)showBrief().catch(error=>notify(error.message,true));
   area.append(devir);
  };
  load().catch(error=>{if(area.isConnected)area.append(element('p',error.message,'studio-error'));});
