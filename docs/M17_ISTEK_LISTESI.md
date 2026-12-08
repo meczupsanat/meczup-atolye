@@ -25,17 +25,17 @@ Söylenebilenlerin (Evet + Kısmen) gideceği yer: Meczup 56 · Oda sohbeti 46 �
 | 6 | calisma.js:39 | «label» | Ortak düğme yardımcısı (studioButton) | — | Hayır | — | Envanter yapıtı: yardımcı işlevin kendisi, ekranda tek öğe değil. |
 | 7 | calisma.js:72 | Son eser () «…» | Eser belirsizken tek satır soru: son eser / yeni eser | — | Evet | Meczup | Cevap sohbette eser adıyla verilebilir. |
 | 8 | calisma.js:80 | Yeni eser / araştırma | Eser belirsizken tek satır soru: son eser / yeni eser | — | Evet | Meczup | Cevap sohbette eser adıyla verilebilir. |
-| 9 | calisma.js:167 | Eseri güncelle / Eseri oluştur | Eser kartını oluşturur / adını-türünü-odalarını değiştirir | — | Evet | Meczup | “Tecrit adında video eseri aç, Kurgu ve Müzik olsun” denebilir; form yedekte kalır. |
+| 9 | calisma.js:167 | Eseri güncelle / Eseri oluştur | Eser kartını oluşturur / adını-türünü-odalarını değiştirir | — | Evet | Meczup | Yapıldı (M17-d2): doğal cümleyle söylenir, Meczup ya da oda kendisi yapar (kalıp yok). “Tecrit adında video eseri aç, Kurgu ve Müzik olsun” denebilir; form yedekte kalır. |
 | 10 | calisma.js:238 | «boş» | Sohbet çalışma biçimi düğmesi / eser kartı açma / Bugün satırı açma | — | Hayır | — | Gezinme ya da ayar menüsü (gezinme sınıfına alınmalı). |
 | 11 | calisma.js:308 | Dosyayı ekle | Esere dosya ekler | — | Hayır | — | Dosyayı yalnız sahip seçebilir; sohbette 📎 aynı işi yapar. |
 | 12 | calisma.js:316 | Bağlantıyı ekle | Esere dış bağlantı (URL) ekler | — | Evet | Meczup | Bağlantı mesajla verilir: “şu videoyu Eşik'e ekle”. |
 | 13 | calisma.js:322 | «roomNames[room]» | Eser kartından oda sohbetini açar | — | Hayır | — | Gezinme. |
 | 14 | calisma.js:448 | Kural önerisini hazırla | Kurgu ajanı için kural önerisi hazırlar | Evet — Düzeltmelerinden kural/beceri/araç önerisi kendiliğinden çıkar (GEL-026-B). | Evet | Ajan sohbeti: Görsel ve Kurgu (ilgili ajan) | Ajanın kendi yöntemi; ajan sohbetinde “bunu kural yap” denir. |
-| 15 | calisma.js:634 | Yeni hafıza kaydı | Hafızaya not / karar / sürüm yazar | — | Evet | Meczup | “Bunu karar olarak kaydet” denebilir; karar yine sahibin. |
-| 16 | calisma.js:634 | Karar olarak kaydet | Hafızaya not / karar / sürüm yazar | — | Evet | Meczup | “Bunu karar olarak kaydet” denebilir; karar yine sahibin. |
-| 17 | calisma.js:639 | Yeni sürüm kaydet | Hafızaya not / karar / sürüm yazar | — | Evet | Meczup | “Bunu karar olarak kaydet” denebilir; karar yine sahibin. |
+| 15 | calisma.js:634 | Yeni hafıza kaydı | Hafızaya not / karar / sürüm yazar | — | Evet | Meczup | Yapıldı (M17-d2): doğal cümleyle söylenir, Meczup ya da oda kendisi yapar (kalıp yok). “Bunu karar olarak kaydet” denebilir; karar yine sahibin. |
+| 16 | calisma.js:634 | Karar olarak kaydet | Hafızaya not / karar / sürüm yazar | — | Evet | Meczup | Yapıldı (M17-d2): doğal cümleyle söylenir, Meczup ya da oda kendisi yapar (kalıp yok). “Bunu karar olarak kaydet” denebilir; karar yine sahibin. |
+| 17 | calisma.js:639 | Yeni sürüm kaydet | Hafızaya not / karar / sürüm yazar | — | Evet | Meczup | Yapıldı (M17-d2): doğal cümleyle söylenir, Meczup ya da oda kendisi yapar (kalıp yok). “Bunu karar olarak kaydet” denebilir; karar yine sahibin. |
 | 18 | calisma.js:775 | Yanıttan beceri taslağı çıkar | Ajan cevabından beceri taslağı çıkarır | Evet — Düzeltmelerinden kural/beceri/araç önerisi kendiliğinden çıkar (GEL-026-B). | Evet | Ajan sohbeti | “Bu yöntemi beceri yap” ajan sohbetinde denir. |
-| 19 | calisma.js:778 | Karar olarak kaydet | Hafızaya not / karar / sürüm yazar | — | Evet | Meczup | “Bunu karar olarak kaydet” denebilir; karar yine sahibin. |
+| 19 | calisma.js:778 | Karar olarak kaydet | Hafızaya not / karar / sürüm yazar | — | Evet | Meczup | Yapıldı (M17-d2): doğal cümleyle söylenir, Meczup ya da oda kendisi yapar (kalıp yok). “Bunu karar olarak kaydet” denebilir; karar yine sahibin. |
 | 20 | calisma.js:782 | Yayın taslağına al | Cevabı yayın taslağına aktarır | — | Evet | Oda sohbeti: Sosyal Medya | “Bunu X için taslak yap” Sosyal Medya sohbetinde. |
 | 21 | calisma.js:785 | Kampanya taslağına al | Cevabı kampanya taslağına aktarır | — | Evet | Oda sohbeti: Pazarlama | Pazarlama odasının işi. |
 | 22 | calisma.js:789 | Yanıtı ajan klasörüne kaydet | Ajan cevabını ajan klasörüne dosya olarak kaydeder | — | Evet | Ajan sohbeti | “Bunu taslaklarına kaydet” denebilir. |
@@ -47,7 +47,7 @@ Söylenebilenlerin (Evet + Kısmen) gideceği yer: Meczup 56 · Oda sohbeti 46 �
 | 28 | calisma.js:946 | Gönder | Oda/ajan sohbetine mesaj gönderir | — | Hayır | — | Söylemenin kendisi. |
 | 29 | calisma.js:966 | Çıkar | Önizlemeden bir hafıza kaydını çıkarır | — | Hayır | — | Ücretli gönderim önizlemesinin parçası (yalnız sahip seçerse görünür). |
 | 30 | calisma.js:979 | Gemini’ye gönder | Önizlenen bağlamı modele gönderir | — | Hayır | — | Yalnız sahip “önizle” ayarını açtıysa; varsayılanda yok (M3-soru 2). |
-| 31 | calisma.js:1079 | Sanal işlemi kaydet | Sanal portföyde al/sat kaydı | — | Kısmen | Oda sohbeti: Finans | Sanal işlem söylenebilir; tutar ve yön sahibin kararı (al-sat şimdilik sanal). |
+| 31 | calisma.js:1079 | Sanal işlemi kaydet | Sanal portföyde al/sat kaydı | — | Kısmen | Oda sohbeti: Finans | Yapıldı (M17-d2): doğal cümleyle söylenir, Meczup ya da oda kendisi yapar (kalıp yok). Sanal işlem söylenebilir; tutar ve yön sahibin kararı (al-sat şimdilik sanal). |
 | 32 | calisma.js:1115 | Geçmiş veride dene | Stratejiyi geçmiş veride sınar | — | Evet | Oda sohbeti: Finans | “Bu stratejiyi son 1 yılda dene” denir. |
 | 33 | calisma.js:1139 | Arama ifadesini Crossref’e gönder | Akademik kaynak araması | — | Evet | Oda sohbeti: Tasarı | Araştırma Tasarı Odası'nın işi. |
 | 34 | calisma.js:1144 | Kaynak notu oluştur | Bulunan kaynaktan not oluşturur | Evet — Yapıldı (M17-c5): Fed/gündem kaynaklarını Meczup kendisi okur (ders + Esin Atlası); sahibin kendi akademik aramasındaki seçim tek dokunuşla nota döner. | Evet | Oda sohbeti: Tasarı | “Şu kaynağı nota al” denir. |
@@ -76,7 +76,7 @@ Söylenebilenlerin (Evet + Kısmen) gideceği yer: Meczup 56 · Oda sohbeti 46 �
 | 57 | calisma.js:3464 | Klasöre yerleştir | Dosyayı oda/ajan klasörüne taşır | Evet — Yapıldı (M17-c5): yüklenen dosya türüne ve eserin odalarına göre kendisi yerleşir; değiştirmek “Elle seçenekler · klasörü değiştir”. | Evet | Meczup | “Bu dosya Kurgu'nun kaynaklarına” denir; çoğu zaman kendiliğinden. |
 | 58 | calisma.js:3503 | Araç seçeneği ekle | Ajana üretim aracı ekler / araç önerisi ister | — | Evet | Ajan sohbeti | Ajanın kendi araç önerisi sohbetten. |
 | 59 | calisma.js:3602 | Ajandan araç önerisi al | Ajana üretim aracı ekler / araç önerisi ister | Evet — Düzeltmelerinden kural/beceri/araç önerisi kendiliğinden çıkar (GEL-026-B). | Evet | Ajan sohbeti | Ajanın kendi araç önerisi sohbetten. |
-| 60 | calisma.js:3753 | Sonucu seçilen işe bağla | Kaydı kendiliğinden tamamlanan elle üretim sonucunu seçilen işe bağlar | — | Kısmen | Meczup | Kayıt kendiliğinden (M17-c4); hangi işe bağlanacağı sahibin seçimi, “bu sonucu Kurgu işine bağla” denebilir. |
+| 60 | calisma.js:3753 | Sonucu seçilen işe bağla | Kaydı kendiliğinden tamamlanan elle üretim sonucunu seçilen işe bağlar | — | Kısmen | Meczup | Yapıldı (M17-d2): doğal cümleyle söylenir, Meczup ya da oda kendisi yapar (kalıp yok). Kayıt kendiliğinden (M17-c4); hangi işe bağlanacağı sahibin seçimi, “bu sonucu Kurgu işine bağla” denebilir. |
 | 61 | chat-workspace.js:56 | − | Sohbet penceresini küçültür / kapatır | — | Hayır | — | Pencere denetimi; iş başlatmaz (gezinme sınıfına alınmalı). |
 | 62 | chat-workspace.js:67 | × | Sohbet penceresini küçültür / kapatır | — | Hayır | — | Pencere denetimi; iş başlatmaz (gezinme sınıfına alınmalı). |
 | 63 | chat-workspace.js:78 | «title» | Açık sohbet sekmesine geçer | — | Hayır | — | Gezinme; iş başlatmaz. |
@@ -87,21 +87,21 @@ Söylenebilenlerin (Evet + Kısmen) gideceği yer: Meczup 56 · Oda sohbeti 46 �
 | 68 | chat-workspace.js:485 | Talimata çevir | Seçilen mesajları talimata çevirip işi başlatır | — | Evet | Meczup | Zaten sohbetin içinde; “şu üç mesajı iş yap” diye söylenebilir (M17-A3). |
 | 69 | dis-servisler.js:52 | Gönder | Gmail taslağını gönderir | — | Hayır | — | Dışa gönderim: karar sınıfına alınmalı (yalnız sahip onayıyla). |
 | 70 | dis-servisler.js:69 | Gmail'e taslak olarak koy | Gmail'e taslak koyar | — | Evet | Oda sohbeti: İş Birlikleri | Taslak yazımı odanın işi; gönderim sahipte. |
-| 71 | dis-servisler.js:87 | Drive'da ara | Drive'da dosya arar / esere alır | — | Evet | Meczup | “Drive'da Eşik notlarını bul, esere ekle” denir. |
-| 72 | dis-servisler.js:94 | Esere al | Drive'da dosya arar / esere alır | — | Evet | Meczup | “Drive'da Eşik notlarını bul, esere ekle” denir. |
+| 71 | dis-servisler.js:87 | Drive'da ara | Drive'da dosya arar / esere alır | — | Evet | Meczup | Yapıldı (M17-d2): doğal cümleyle söylenir, Meczup ya da oda kendisi yapar (kalıp yok). “Drive'da Eşik notlarını bul, esere ekle” denir. |
+| 72 | dis-servisler.js:94 | Esere al | Drive'da dosya arar / esere alır | — | Evet | Meczup | Yapıldı (M17-d2): doğal cümleyle söylenir, Meczup ya da oda kendisi yapar (kalıp yok). “Drive'da Eşik notlarını bul, esere ekle” denir. |
 | 73 | dis-servisler.js:173 | Dağıtım paketini hazırla | Müzik dağıtım paketini hazırlar | — | Evet | Oda sohbeti: Müzik Atölyesi | Müzik odasının işi. |
 | 74 | episode-studio.js:43 | «lbl» | Bölüm stüdyosunda bölüme atlar | — | Hayır | — | Gezinme. |
 | 75 | episode-studio.js:100 | Bu örneklerle uzman görüşünü al | Örneklerle uzman görüşü ister | — | Evet | Ajan sohbeti | İlgili ajana sorulur. |
 | 76 | episode-studio.js:314 | Aynı videoyu kontrol et | Yüklenen videonun aynı olup olmadığını denetler | Evet — Vakti gelince ya da değişince kendisi yapılır. | Evet | Meczup | Denetim kendiliğinden olmalı (otomatik adayı). |
 | 77 | episode-studio.js:569 | Seçili dillerde düzelt | Seçili dillerde çeviri düzeltmesi başlatır | — | Evet | Oda sohbeti: Yazı Atölyesi | “İngilizce altyazıda şu satırı düzelt” denir. |
-| 78 | episode-studio.js:728 | + Ek sahne / Flow klibi ekle | Sahne listesini düzenler (ekle, sil, sırala) | — | Evet | Oda sohbeti: Görsel ve Kurgu | “3. sahneyi sona al, gece sahnesi ekle” denir; liste yedekte. |
+| 78 | episode-studio.js:728 | + Ek sahne / Flow klibi ekle | Sahne listesini düzenler (ekle, sil, sırala) | — | Evet | Oda sohbeti: Görsel ve Kurgu | Yapıldı (M17-d2): doğal cümleyle söylenir, Meczup ya da oda kendisi yapar (kalıp yok). “3. sahneyi sona al, gece sahnesi ekle” denir; liste yedekte. |
 | 79 | episode-studio.js:757 | 2.5D sahne planını oluştur | 2.5D sahne planı / önizleme üretir | — | Evet | Oda sohbeti: Görsel ve Kurgu | Kurgu odasının işi. |
 | 80 | episode-studio.js:800 | Videoyu hazırla · Atomik MP4 (Bilgisayar FFmpeg) | MP4 üretimini başlatır (bilgisayar istasyonu) | — | Evet | Meczup | “Bölüm 2 videosunu hazırla” denir; istasyonu Meczup seçer. |
-| 81 | episode-studio.js:843 | ↑ Yukarı | Sahne listesini düzenler (ekle, sil, sırala) | — | Evet | Oda sohbeti: Görsel ve Kurgu | “3. sahneyi sona al, gece sahnesi ekle” denir; liste yedekte. |
-| 82 | episode-studio.js:844 | ↓ Aşağı | Sahne listesini düzenler (ekle, sil, sırala) | — | Evet | Oda sohbeti: Görsel ve Kurgu | “3. sahneyi sona al, gece sahnesi ekle” denir; liste yedekte. |
-| 83 | episode-studio.js:845 | Sahneyi sil | Sahne listesini düzenler (ekle, sil, sırala) | — | Evet | Oda sohbeti: Görsel ve Kurgu | “3. sahneyi sona al, gece sahnesi ekle” denir; liste yedekte. |
-| 84 | episode-studio.js:869 | + Yeni sahne ekle | Sahne listesini düzenler (ekle, sil, sırala) | — | Evet | Oda sohbeti: Görsel ve Kurgu | “3. sahneyi sona al, gece sahnesi ekle” denir; liste yedekte. |
-| 85 | episode-studio.js:873 | Sahne değişikliklerini kaydet | Sahne listesini düzenler (ekle, sil, sırala) | — | Evet | Oda sohbeti: Görsel ve Kurgu | “3. sahneyi sona al, gece sahnesi ekle” denir; liste yedekte. |
+| 81 | episode-studio.js:843 | ↑ Yukarı | Sahne listesini düzenler (ekle, sil, sırala) | — | Evet | Oda sohbeti: Görsel ve Kurgu | Yapıldı (M17-d2): doğal cümleyle söylenir, Meczup ya da oda kendisi yapar (kalıp yok). “3. sahneyi sona al, gece sahnesi ekle” denir; liste yedekte. |
+| 82 | episode-studio.js:844 | ↓ Aşağı | Sahne listesini düzenler (ekle, sil, sırala) | — | Evet | Oda sohbeti: Görsel ve Kurgu | Yapıldı (M17-d2): doğal cümleyle söylenir, Meczup ya da oda kendisi yapar (kalıp yok). “3. sahneyi sona al, gece sahnesi ekle” denir; liste yedekte. |
+| 83 | episode-studio.js:845 | Sahneyi sil | Sahne listesini düzenler (ekle, sil, sırala) | — | Evet | Oda sohbeti: Görsel ve Kurgu | Yapıldı (M17-d2): doğal cümleyle söylenir, Meczup ya da oda kendisi yapar (kalıp yok). “3. sahneyi sona al, gece sahnesi ekle” denir; liste yedekte. |
+| 84 | episode-studio.js:869 | + Yeni sahne ekle | Sahne listesini düzenler (ekle, sil, sırala) | — | Evet | Oda sohbeti: Görsel ve Kurgu | Yapıldı (M17-d2): doğal cümleyle söylenir, Meczup ya da oda kendisi yapar (kalıp yok). “3. sahneyi sona al, gece sahnesi ekle” denir; liste yedekte. |
+| 85 | episode-studio.js:873 | Sahne değişikliklerini kaydet | Sahne listesini düzenler (ekle, sil, sırala) | — | Evet | Oda sohbeti: Görsel ve Kurgu | Yapıldı (M17-d2): doğal cümleyle söylenir, Meczup ya da oda kendisi yapar (kalıp yok). “3. sahneyi sona al, gece sahnesi ekle” denir; liste yedekte. |
 | 86 | episode-studio.js:939 | Seri oluştur ve eseri bağla | Seri açar ve eseri bağlar | — | Evet | Meczup | “Eşik'i Ses ve Yankı serisine bağla” denir. |
 | 87 | episode-studio.js:956 | Ölçüm kaydı ekle | Elle ölçüm kaydı girer | Evet — Ölçüm bağlı hesaptan kendiliğinden çekilir (M21); API'siz rakam sende. | Kısmen | Oda sohbeti: Analiz Masası | Ölçüm bağlı hesaptan çekilince form kalkar (M21); o zamana kadar rakam sahipten. |
 | 88 | episode-studio.js:976 | Taslağı kaydet | Bölüm metin taslağını kaydeder | — | Evet | Oda sohbeti: Yazı Atölyesi | Taslağı oda yazar; sahip düzeltmeyi söyler. |
@@ -114,16 +114,16 @@ Söylenebilenlerin (Evet + Kısmen) gideceği yer: Meczup 56 · Oda sohbeti 46 �
 | 95 | gel005.js:108 | Bu kaynağı Atlas’a kaydet | Kaynağı / esin kartını Atlas'a kaydeder | — | Evet | Meczup | “Bunu esin atlasına ekle” denir. |
 | 96 | gel005.js:130 | Kaynağı kaydet | Kaynağı / esin kartını Atlas'a kaydeder | — | Evet | Meczup | “Bunu esin atlasına ekle” denir. |
 | 97 | gel005.js:151 | Bağımsız esin kartını oluştur | Kaynağı / esin kartını Atlas'a kaydeder | — | Evet | Meczup | “Bunu esin atlasına ekle” denir. |
-| 98 | hafiza.js:224 | Seriye bağla | Hafıza kaydını seriye / gündeme bağlar | Evet — Yapıldı (M17-c6): adı seriyi taşıyan eser kendisi bağlanır (auto_link); adı geçmeyeni bağlamak Elle’de. | Evet | Meczup | Söylenebilir. |
-| 99 | hafiza.js:305 | Gündeme ekle | Hafıza kaydını seriye / gündeme bağlar | Evet — Yapıldı (M17-c6): gündem ve özel günler kendiliğinden izlenir (K9); kendi gündem kaydın Elle’de. | Evet | Meczup | Söylenebilir. |
+| 98 | hafiza.js:224 | Seriye bağla | Hafıza kaydını seriye / gündeme bağlar | Evet — Yapıldı (M17-c6): adı seriyi taşıyan eser kendisi bağlanır (auto_link); adı geçmeyeni bağlamak Elle’de. | Evet | Meczup | Yapıldı (M17-d2): doğal cümleyle söylenir, Meczup ya da oda kendisi yapar (kalıp yok). Söylenebilir. |
+| 99 | hafiza.js:305 | Gündeme ekle | Hafıza kaydını seriye / gündeme bağlar | Evet — Yapıldı (M17-c6): gündem ve özel günler kendiliğinden izlenir (K9); kendi gündem kaydın Elle’de. | Evet | Meczup | Yapıldı (M17-d2): doğal cümleyle söylenir, Meczup ya da oda kendisi yapar (kalıp yok). Söylenebilir. |
 | 100 | hafiza.js:382 | «label» | Hafıza şeridindeki hızlı eylemler | — | Kısmen | Meczup | Kayıt ekleme söylenebilir; silme/ayar sahipte. |
 | 101 | kabul.js:216 | Şimdi sor | Kabul sihirbazını sürdürür / yeniden başlatır | — | Hayır | — | Kabul, sahibin kendi denetimi (vazgeç/ayar sınıfına yakın). |
 | 102 | kabul.js:310 | Sürdür | Kabul sihirbazını sürdürür / yeniden başlatır | — | Hayır | — | Kabul, sahibin kendi denetimi (vazgeç/ayar sınıfına yakın). |
 | 103 | kabul.js:330 | Sürdür / Başla | Kabul sihirbazını sürdürür / yeniden başlatır | — | Hayır | — | Kabul, sahibin kendi denetimi (vazgeç/ayar sınıfına yakın). |
 | 104 | kabul.js:332 | Baştan başla | Kabul sihirbazını sürdürür / yeniden başlatır | — | Hayır | — | Kabul, sahibin kendi denetimi (vazgeç/ayar sınıfına yakın). |
 | 105 | kayitlar.js:76 | «note» | Hata/öneri kaydında karar eylemleri | — | Sınıf yanlış | — | Karar sınıfına alınmalı. |
-| 106 | kayitlar.js:89 | Kutuya ekle | Sonraki tur kutusuna / GitHub'a hata kaydı | Evet — Yapıldı (M17-c6): kutu kendisi dolar, kendi fikrin Elle’de; hata taslağı bölüm açılınca kendisi yazılır. | Evet | Meczup | “Bunu hata olarak kaydet / GitHub'a gönder” denir; dışa gönderim onayla. |
-| 107 | kayitlar.js:139 | GitHub’a gönder | Sonraki tur kutusuna / GitHub'a hata kaydı | — | Evet | Meczup | “Bunu hata olarak kaydet / GitHub'a gönder” denir; dışa gönderim onayla. |
+| 106 | kayitlar.js:89 | Kutuya ekle | Sonraki tur kutusuna / GitHub'a hata kaydı | Evet — Yapıldı (M17-c6): kutu kendisi dolar, kendi fikrin Elle’de; hata taslağı bölüm açılınca kendisi yazılır. | Evet | Meczup | Yapıldı (M17-d2): doğal cümleyle söylenir, Meczup ya da oda kendisi yapar (kalıp yok). “Bunu hata olarak kaydet / GitHub'a gönder” denir; dışa gönderim onayla. |
+| 107 | kayitlar.js:139 | GitHub’a gönder | Sonraki tur kutusuna / GitHub'a hata kaydı | — | Evet | Meczup | Yapıldı (M17-d2): doğal cümleyle söylenir, Meczup ya da oda kendisi yapar (kalıp yok). “Bunu hata olarak kaydet / GitHub'a gönder” denir; dışa gönderim onayla. |
 | 108 | kurgu-review.js:99 | İzlediğim zaman koduna gözlem kaydet | İzlenen zaman koduna gözlem notu | — | Evet | Oda sohbeti: Görsel ve Kurgu | “1:20'de ışık sert” denir; zamanı oynatıcıdan sahip verir. |
 | 109 | kurgu.js:62 | Sesli kaba kurgu önizlemesini aç | Kaba kurgu / altyazı denetimi / WebM üretimi | — | Evet | Oda sohbeti: Görsel ve Kurgu | Kurgu odasının işi; önizleme sonucu sohbete gelir (M26). |
 | 110 | kurgu.js:91 | ·  sn «…» | Kaba kurguda konuşmacı bölümüne atlar | — | Hayır | — | Oynatıcıda gezinme (çıktı sınıfına alınmalı). |
@@ -133,7 +133,7 @@ Söylenebilenlerin (Evet + Kısmen) gideceği yer: Meczup 56 · Oda sohbeti 46 �
 | 114 | masa.js:119 | 🎬 «…» | Masadaki öneriden üretim / zincir başlatır | — | Evet | Meczup | Öneri zaten Meczup'tan; “evet, başlat” denir. |
 | 115 | masa.js:126 | 🚀 «…» | Masadaki öneriden üretim / zincir başlatır | — | Evet | Meczup | Öneri zaten Meczup'tan; “evet, başlat” denir. |
 | 116 | masa.js:185 | · «…» | Alt akıştaki işi açar | — | Hayır | — | Gezinme. |
-| 117 | masa.js:198 | Eser ekle | Yeni eser açar | — | Evet | Meczup | “Yeni eser aç: …” denir. |
+| 117 | masa.js:198 | Eser ekle | Yeni eser açar | — | Evet | Meczup | Yapıldı (M17-d2): doğal cümleyle söylenir, Meczup ya da oda kendisi yapar (kalıp yok). “Yeni eser aç: …” denir. |
 | 118 | masa.js:199 | «work.title» | Eser seçer | — | Hayır | — | Gezinme. |
 | 119 | meczup-dialogue.js:116 | «label» | Sohbet satırındaki iş düğmeleri (Başlat, Geri al, Yeniden dene…) | — | Evet | Meczup | M26 ile doğal cevap: “başlat”, “geri al”, “yeniden dene”. |
 | 120 | meczup-dialogue.js:176 | 🎙 | Sesle mesaj (konuşmayı yazıya çevirir) | — | Hayır | — | Söylemenin sesli yolu. |

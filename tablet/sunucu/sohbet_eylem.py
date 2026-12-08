@@ -13,6 +13,7 @@ Türler: not (masa notu) · karar (eser ya da oda kararı, hemen geçerli) · ka
 Atlası) · bağlantı (esere) · esin (Esin Atlası; Tasarı kapalıysa açılır) · seri · gündem (N gün) · fikir (Sonraki
 tur) · hata (hata kaydı) · oda (esere oda açar).
 """
+import json
 import re
 
 import workspace_tools as studio
@@ -242,6 +243,8 @@ def handle(db, message, *, work='', room='', agent='', root=None):
 # (istemde kısa kural + yanıtın sonunda gizli satır); ayrı model çağrısı yoktur. Gizli satır ekrana çıkmaz.
 
 KINDS = {
+    'drive': 'drive', 'sahne': 'scenes', 'sanal işlem': 'trade', 'sanal': 'trade', 'eser': 'work',
+    'sonuç': 'result', 'sonuc': 'result',
     'karar': 'decision', 'not': 'note', 'kaynak': 'source', 'bağlantı': 'link', 'baglanti': 'link',
     'esin': 'atlas', 'gündem': 'agenda', 'gundem': 'agenda', 'fikir': 'idea', 'hata': 'error',
     'oda': 'room', 'seri': 'series',
@@ -250,12 +253,16 @@ TAG = re.compile(r'[⟦\[]{1,2}\s*(kaydet|sor)\s*\|([^⟧\]\n]{0,2100})[⟧\]]{1
 PENDING_HOURS = 12
 
 PROMPT_RULE = (
-    'Kayıt (gizli satır): Sahibin YENİ MESAJI Atölye’ye kalıcı kaydedilecek bir şey söylüyorsa — bir eserin ya da '
-    'odanın kararı (ör. “<eser>’de dublaj olmasın”), masaya not, kaynak ya da bağlantı, esin, süreli gündem, Atölye için '
-    'sonraki tur fikri, hata bildirimi, esere oda açma, seriye bağlama — kaydı sen yaparsın: yanıtın en sonuna her kayıt '
-    'için ayrı bir satır ekle: ⟦kaydet|tür|eser adı|içerik⟧. Türler: karar, not, kaynak, bağlantı, esin, gündem, '
-    'fikir, hata, oda, seri. Eser adı bilinmiyorsa boş bırak. İçerik sahibin sözünün kısa, açık hâlidir (bağlantıda '
-    'önce https adresi; gündemde süre varsa sonda “(N gün)”; odada oda adı; seride seri adı). Sahip yalnız soruyor, '
+    'Kayıt (gizli satır): Sahibin YENİ MESAJI Atölye’ye kaydedilecek ya da Atölye’de yapılacak küçük bir iş söylüyorsa '
+    '— bir eserin ya da odanın kararı (ör. “<eser>’de dublaj olmasın”), masaya not, kaynak ya da bağlantı, esin, süreli '
+    'gündem, Atölye için sonraki tur fikri, hata bildirimi, esere oda açma, seriye bağlama, eser açma/güncelleme, sahne '
+    'listesini düzenleme, Drive’dan esere dosya alma, sanal portföy işlemi, son üretim sonucunu bir işe bağlama — '
+    'bunu sen yaparsın: yanıtın en sonuna her biri için ayrı bir satır ekle: ⟦kaydet|tür|eser adı|içerik⟧. Türler: '
+    'karar, not, kaynak, bağlantı, esin, gündem, fikir, hata, oda, seri, eser, sahne, drive, sanal işlem, sonuç. Eser '
+    'adı bilinmiyorsa boş bırak. İçerik sahibin sözünün kısa, açık hâlidir (bağlantıda önce https adresi; gündemde süre '
+    'varsa sonda “(N gün)”; odada oda adı; seride seri adı; eserde “ad=…; tür=Video|Şarkı|Kitap|Araştırma|Diğer; '
+    'odalar=Kurgu, Müzik”; sahnede “sil 3; taşı 3 son; ekle 2: tarif” gibi sıra numaralı adımlar; drive’da aranacak '
+    'dosya adı; sanal işlemde “al BTC 0.01” ya da “sat ETH 2”; sonuçta bağlanacak işin ya da odanın adı). Sahip yalnız soruyor, '
     'tartışıyor ya da fikir yokluyorsa kaydetme. Kayıt mı değil mi emin değilsen kaydetme; ⟦sor|tür|eser adı|içerik⟧ '
     'satırı ekle ve yanıtın son cümlesi tek satırlık soru olsun (ör. “Bunu <eser> kararı olarak ekleyeyim mi?”). '
     'Gizli satırı açıklama, sahibe kayıt biçimi öğretme, kaydettiğini ayrıca yazma (onay satırını Atölye ekler).'
@@ -312,39 +319,155 @@ def parse_tags(text):
     return clean, found
 
 
-def from_reply(db, text, *, conversation, work='', room='', agent=''):
-    """Model yanıtındaki gizli kayıt satırlarını uygular → (ekrana gidecek metin, bekleyen sorular).
+EXTERNAL = ('drive', 'trade', 'result')  # dış servis ya da kendi işlemini açan işler: ``HOOKS`` ile
+HOOKS = {}  # atolye.py doldurur: drive_search(text) · drive_import(work, file) · trade(work, side, symbol, qty) ·
+#             result_link(work, room, agent, hint) → (cevap, bekleyen|None)
+
+
+def _scene_ops(board_scenes, content):
+    """"sil 3; taşı 3 son; ekle 2: gece sokağı" → yeni sahne listesi (sahibin sözünden; model yazar)."""
+    import copy
+    scenes = copy.deepcopy(board_scenes)
+    for raw in re.split(r'\s*;\s*', str(content or '')):
+        low = tr_lower(raw).strip()
+        if not low:
+            continue
+        match = re.match(r'^sil\s+(\d+)$', low)
+        if match:
+            index = int(match.group(1)) - 1
+            if not 0 <= index < len(scenes):
+                raise ValueError(f'{index + 1}. sahne yok.')
+            scenes.pop(index)
+            continue
+        match = re.match(r'^taşı\s+(\d+)\s+(\d+|son|başa|baş)$', low)
+        if match:
+            index = int(match.group(1)) - 1
+            if not 0 <= index < len(scenes):
+                raise ValueError(f'{index + 1}. sahne yok.')
+            scene = scenes.pop(index)
+            where = match.group(2)
+            to = len(scenes) if where == 'son' else 0 if where in ('başa', 'baş') else int(where) - 1
+            scenes.insert(max(0, min(len(scenes), to)), scene)
+            continue
+        match = re.match(r'^ekle(?:\s+(\d+|son|başa|baş))?\s*:\s*(.+)$', raw.strip(), re.I | re.S)
+        if match:
+            where = tr_lower(match.group(1) or 'son')
+            to = len(scenes) if where == 'son' else 0 if where in ('başa', 'baş') else int(where)
+            scenes.insert(max(0, min(len(scenes), to)),
+                          {'asset': '', 'source_kind': 'flow_pending', 'duration_ms': 4000, 'camera': 'slow_breathe',
+                           'atmosphere': 'amber_lamp', 'transition': 'crossfade', 'lyric': '', 'show_caption': False,
+                           'description': match.group(2).strip()[:600], 'audio': False, 'audio_note': ''})
+            continue
+        raise ValueError('Sahne değişikliğini anlayamadım.')
+    return scenes
+
+
+def _work_fields(content):
+    out = {}
+    for part in re.split(r'\s*;\s*', str(content or '')):
+        if '=' in part:
+            key, value = part.split('=', 1)
+            out[tr_lower(key).strip()] = value.strip()
+    return out
+
+
+WORK_KINDS = {'kitap': 'Kitap', 'şarkı': 'Şarkı', 'sarki': 'Şarkı', 'video': 'Video', 'araştırma': 'Araştırma',
+              'arastirma': 'Araştırma', 'diğer': 'Diğer', 'diger': 'Diğer'}
+
+
+def _run_more(db, kind, rest, *, work, name='', room='', agent='', root=None):
+    """d2b yerel işleri: sahne listesi, eser aç/güncelle → (cevap, geri alma, eksik)."""
+    import json
+    if kind == 'scenes':
+        import cinecode_studio
+        if not work:
+            return NEEDS_WORK, None, 'work'
+        boards = cinecode_studio.list_storyboards(db, work)
+        if not boards:
+            return 'Bu eserde henüz sahne planı yok; plan çıkınca sahneleri istediğin gibi düzenlerim.', None, ''
+        board = boards[0]
+        old = board['scenes']
+        cinecode_studio.update_scenes(db, root, {'work': work, 'storyboard': board['id'],
+                                                 'scenes': _scene_ops(old, rest)})
+        return (f'{_work_title(db, work)} sahne listesini güncelledim.',
+                _undo_row('scenes', work=work, board=board['id'], scenes=old), '')
+    if kind == 'work':
+        fields = _work_fields(rest)
+        title = (fields.get('ad') or name or '').strip()[:110]
+        target = _resolve_work(db, title, '') if title else work
+        rooms = [room_key(r) for r in re.split(r'\s*,\s*|\s+ve\s+', fields.get('odalar', '')) if r.strip()]
+        rooms = [r for r in rooms if r]
+        kind_name = WORK_KINDS.get(tr_lower(fields.get('tür', '')).strip())
+        if target:
+            row = studio.work_row(db, target)
+            old_rooms = json.loads(row['rooms'])
+            studio.project(db, {'id': target, 'title': row['title'], 'kind': kind_name or row['kind'],
+                                'rooms': list(dict.fromkeys([*old_rooms, *rooms]))})
+            return (f'{row["title"]} eserini güncelledim.',
+                    _undo_row('work_update', work=target, work_kind=row['kind'], rooms=old_rooms), '')
+        if not title:
+            return 'Yeni eserin adı ne olsun?', None, ''
+        created = studio.project(db, {'title': title, 'kind': kind_name or 'Diğer', 'rooms': rooms or ['Tasarı']})
+        return f'{title} eserini açtım.', _undo_row('work_new', work=created), ''
+    return None, None, ''
+
+
+def _apply(database, kind, content, *, work, name='', room='', agent='', root=None):
+    """Tek eylem (kendi işlemiyle) → (cevap, geri alma, eksik, bekleyen|None)."""
+    if kind in EXTERNAL:
+        if not work and kind != 'result':
+            return NEEDS_WORK, None, 'work', None
+        hook = HOOKS.get(kind)
+        if not hook:
+            return 'Bunu şu an yapamıyorum (bağlantı yok).', None, '', None
+        reply, waiting = hook(work=work, content=content, room=room, agent=agent)
+        return reply, None, '', waiting
+    with database() as db:
+        db.execute('BEGIN IMMEDIATE')
+        if kind in ('scenes', 'work'):
+            reply, undo, missing = _run_more(db, kind, content, work=work, name=name, room=room, agent=agent, root=root)
+        else:
+            reply, undo, missing = _run(db, kind, content, work=work, room=room, agent=agent)
+    return reply, undo, missing, None
+
+
+def from_reply(database, text, *, conversation, work='', room='', agent='', root=None):
+    """Model yanıtındaki gizli kayıt satırlarını uygular → (ekrana gidecek metin, bekleyen/yapılan kayıtlar).
 
     ``kaydet`` hemen uygulanır ve onayı metnin sonuna tek satır eklenir; ``sor`` sorusu modelin cümlesinde
     kalır, kayıt bir sonraki “evet”e kadar bekler (``remember``). Eser adı tanınmazsa ya da eksikse Meczup
-    hangi eser olduğunu tek satırla sorar. Hiçbir durumda yeni model çağrısı yapılmaz."""
+    hangi eser olduğunu tek satırla sorar. Hiçbir durumda yeni model çağrısı yapılmaz. Her eylem kendi
+    veritabanı işlemini açar (Drive gibi dış işler işlem dışında kalsın diye)."""
     clean, tags = parse_tags(text)
     if not tags:
         return clean, []
-    initialize(db)
     lines, pending = [], []
     for mode, kind, name, content in tags[:4]:
-        target = _resolve_work(db, name, work)
-        if name and not target:
+        with database() as db:
+            initialize(db)
+            target = _resolve_work(db, name, work)
+        if name and not target and kind != 'work':
             pending.append({'kind': kind, 'work': '', 'content': content, 'state': 'needs_work'})
             lines.append(f'“{name[:60]}” adında bir eser bulamadım; hangi esere ekleyeyim?')
             continue
         if mode == 'sor':
-            pending.append({'kind': kind, 'work': target, 'content': content, 'state': 'asked'})
+            pending.append({'kind': kind, 'work': target, 'content': content, 'state': 'asked', 'name': name})
             continue
         try:
-            reply, undo, missing = _run(db, kind, content, work=target, room=room, agent=agent)
-        except ValueError as exc:
-            lines.append('Kaydedemedim: ' + str(exc)[:200])
+            reply, undo, missing, waiting = _apply(database, kind, content, work=target, name=name, room=room,
+                                                   agent=agent, root=root)
+        except (ValueError, OSError, RuntimeError) as exc:
+            lines.append('Yapamadım: ' + str(exc)[:200])
             continue
         if missing == 'work':
             pending.append({'kind': kind, 'work': '', 'content': content, 'state': 'needs_work'})
-            lines.append(reply)
-            continue
+        elif waiting:
+            pending.append({'kind': kind, 'work': target, 'content': json.dumps(waiting, ensure_ascii=False),
+                            'state': 'choose'})
+        elif reply:
+            pending.append({'kind': kind, 'work': target, 'content': content, 'state': 'done', 'undo': undo})
         if reply:
             lines.append(reply)
-            pending.append({'kind': kind, 'work': target, 'content': content, 'state': 'done',
-                            'undo': undo})
     if lines:
         clean = (clean + '\n\n' if clean else '') + '\n'.join(dict.fromkeys(lines))
     return clean, pending
@@ -374,7 +497,7 @@ def _latest_turn(db, conversation):
     return row[0] if row else ''
 
 
-def _undo(db, undo):
+def _undo(db, undo, root=None):
     kind = undo.get('kind')
     if kind == 'decision':
         import memory_layers
@@ -399,69 +522,119 @@ def _undo(db, undo):
         row = studio.work_row(db, undo['work'])
         rooms = [r for r in json.loads(row['rooms']) if r != undo['key']]
         studio.project(db, {'id': undo['work'], 'title': row['title'], 'kind': row['kind'], 'rooms': rooms})
+    elif kind == 'scenes':
+        import cinecode_studio
+        cinecode_studio.update_scenes(db, root, {'work': undo['work'], 'storyboard': undo['board'],
+                                                 'scenes': undo['scenes']})
+    elif kind == 'work_update':
+        row = studio.work_row(db, undo['work'])
+        studio.project(db, {'id': undo['work'], 'title': row['title'], 'kind': undo['work_kind'], 'rooms': undo['rooms']})
+    elif kind == 'work_new':
+        if db.execute('SELECT 1 FROM assets WHERE work=?', (undo['work'],)).fetchone():
+            return False  # içine bir şey girmiş eser sohbetten silinmez
+        db.execute('DELETE FROM works WHERE id=?', (undo['work'],))
     else:
         return False
     return True
 
 
-def pending_reply(db, message, conversation, *, work='', room='', agent=''):
-    """Bir önceki turdaki kayıt sorusuna / kaydına sahibin kısa cevabı (0 token) → tek satır ya da None.
+CHOICE_WORDS = {'birinci': 1, 'ilk': 1, 'ilki': 1, 'ikinci': 2, 'ikincisi': 2, 'üçüncü': 3, 'üçüncüsü': 3,
+                'dördüncü': 4, 'beşinci': 5, 'sonuncu': -1, 'sonuncusu': -1}
+
+
+def _pick(message, options):
+    """"2", "ikincisi", ya da adın bir parçası → seçenek; anlaşılmazsa None."""
+    low = tr_lower(message).strip(' .!')
+    match = re.match(r'^(\d{1,2})\b', low)
+    index = int(match.group(1)) if match else next((v for k, v in CHOICE_WORDS.items() if low.startswith(k)), 0)
+    if index:
+        index = len(options) if index == -1 else index
+        return options[index - 1] if 0 < index <= len(options) else None
+    hits = [o for o in options if len(low) >= 3 and low in tr_lower(o.get('name', ''))]
+    return hits[0] if len(hits) == 1 else None
+
+
+def pending_reply(database, message, conversation, *, work='', room='', agent='', root=None):
+    """Bir önceki turdaki kayıt sorusuna / seçimine / kaydına sahibin kısa cevabı (0 token) → tek satır ya da None.
 
     “evet” → bekleyen kayıt yapılır · “hayır” → yapılmaz · eser adı → eseri sorulan kayıt o esere yapılır ·
-    “geri al / karar değil” → az önce yapılan kayıt geri alınır. Başka her şey sohbete gider (model düzeltmeyi
-    yeni gizli satırla yapar)."""
-    import json
-    initialize(db)
-    latest = _latest_turn(db, conversation)
-    if not latest:
-        return None
-    rows = db.execute("SELECT * FROM chat_actions WHERE conversation=? AND turn=? AND state IN ('asked','needs_work','done') "
-                      'ORDER BY created', (conversation, latest)).fetchall()
-    if not rows:
-        return None
-    import memory_layers
-    if rows[-1]['created'] < memory_layers.stamp(memory_layers.now() - memory_layers.timedelta(hours=PENDING_HOURS)):
+    “2” / “ikincisi” / adın parçası → sorulan seçenek (Drive dosyası, bağlanacak iş) · “geri al / karar değil”
+    → az önce yapılan kayıt geri alınır. Başka her şey sohbete gider (model düzeltmeyi yeni gizli satırla yapar)."""
+    with database() as db:
+        initialize(db)
+        latest = _latest_turn(db, conversation)
+        rows = [dict(r) for r in db.execute(
+            "SELECT * FROM chat_actions WHERE conversation=? AND turn=? AND state IN ('asked','needs_work','done',"
+            "'choose') ORDER BY created", (conversation, latest))] if latest else []
+        import memory_layers
+        limit = memory_layers.stamp(memory_layers.now() - memory_layers.timedelta(hours=PENDING_HOURS))
+    if not rows or rows[-1]['created'] < limit:
         return None
     low = tr_lower(str(message or '')).strip()
     if not low or len(low) > 200:
         return None
-    asked = [r for r in rows if r['state'] == 'asked']
-    needs = [r for r in rows if r['state'] == 'needs_work']
-    done = [r for r in rows if r['state'] == 'done']
+    by = {state: [r for r in rows if r['state'] == state] for state in ('asked', 'needs_work', 'done', 'choose')}
     out = []
-    if needs:
-        target = _resolve_work(db, message, '')
-        if target:
-            for row in needs:
-                reply, undo, _missing = _run(db, row['kind'], row['content'], work=target, room=row['room'],
-                                             agent=row['agent'])
-                db.execute("UPDATE chat_actions SET state=?,work=?,undo=? WHERE id=?",
-                           ('done' if reply else 'dropped', target, json.dumps(undo or {}), row['id']))
-                out.append(reply or 'Bunu kaydedemedim.')
-            return '\n'.join(out)
-    if asked and _AFFIRM.match(low):
-        for row in asked:
-            reply, undo, missing = _run(db, row['kind'], row['content'], work=row['work'] or work,
-                                        room=row['room'], agent=row['agent'])
-            if missing == 'work':
-                db.execute("UPDATE chat_actions SET state='needs_work' WHERE id=?", (row['id'],))
-            else:
-                db.execute("UPDATE chat_actions SET state=?,undo=? WHERE id=?",
-                           ('done' if reply else 'dropped', json.dumps(undo or {}), row['id']))
-            out.append(reply or 'Bunu kaydedemedim.')
-        return '\n'.join(out)
-    if (asked or needs) and _DENY.match(low):
-        db.executemany("UPDATE chat_actions SET state='dropped' WHERE id=?", [(r['id'],) for r in asked + needs])
-        return 'Tamam, kaydetmedim.'
-    if done and _UNDO.match(low):
-        undone = 0
-        for row in done:
+
+    def mark(row, state, **extra):
+        with database() as db:
+            db.execute('BEGIN IMMEDIATE')
+            db.execute('UPDATE chat_actions SET state=?,work=?,undo=? WHERE id=?',
+                       (state, extra.get('work', row['work']), json.dumps(extra.get('undo') or {}), row['id']))
+
+    def run(row, target):
+        try:
+            reply, undo, missing, waiting = _apply(database, row['kind'], row['content'], work=target,
+                                                   room=row['room'], agent=row['agent'], root=root)
+        except (ValueError, OSError, RuntimeError) as exc:
+            mark(row, 'dropped')
+            return 'Yapamadım: ' + str(exc)[:200]
+        if waiting:
+            with database() as db:
+                db.execute('BEGIN IMMEDIATE')
+                db.execute("UPDATE chat_actions SET state='choose',work=?,content=? WHERE id=?",
+                           (target, json.dumps(waiting, ensure_ascii=False), row['id']))
+        else:
+            mark(row, 'needs_work' if missing == 'work' else 'done' if reply else 'dropped', work=target, undo=undo)
+        return reply or 'Bunu yapamadım.'
+
+    if by['choose']:
+        row = by['choose'][-1]
+        waiting = json.loads(row['content'])
+        chosen = _pick(message, waiting.get('options') or [])
+        if chosen:
+            hook = HOOKS.get(waiting.get('then', ''))
             try:
-                ok = _undo(db, json.loads(row['undo'] or '{}'))
+                reply = hook(work=row['work'], choice=chosen, room=row['room'], agent=row['agent']) if hook else ''
+            except (ValueError, OSError, RuntimeError) as exc:
+                reply = 'Yapamadım: ' + str(exc)[:200]
+            mark(row, 'done' if reply and not reply.startswith('Yapamadım') else 'dropped')
+            return reply or 'Bunu yapamadım.'
+        if _DENY.match(low):
+            mark(row, 'dropped')
+            return 'Tamam, almadım.'
+    if by['needs_work']:
+        with database() as db:
+            target = _resolve_work(db, message, '')
+        if target:
+            return '\n'.join(run(row, target) for row in by['needs_work'])
+    if by['asked'] and _AFFIRM.match(low):
+        return '\n'.join(run(row, row['work'] or work) for row in by['asked'])
+    if (by['asked'] or by['needs_work']) and _DENY.match(low):
+        for row in by['asked'] + by['needs_work']:
+            mark(row, 'dropped')
+        return 'Tamam, kaydetmedim.'
+    if by['done'] and _UNDO.match(low):
+        undone = 0
+        for row in by['done']:
+            try:
+                with database() as db:
+                    db.execute('BEGIN IMMEDIATE')
+                    ok = _undo(db, json.loads(row['undo'] or '{}'), root=root)
             except ValueError:
                 ok = False
             if ok:
                 undone += 1
-                db.execute("UPDATE chat_actions SET state='undone' WHERE id=?", (row['id'],))
+                mark(row, 'undone', undo=json.loads(row['undo'] or '{}'))
         return 'Tamam, geri aldım.' if undone else None
     return None

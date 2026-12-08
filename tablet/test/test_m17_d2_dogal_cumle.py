@@ -135,3 +135,51 @@ class RoomUnderstands(Fixture):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class MoreJobsSameWay(Fixture):
+    """M17-d2b: eser aç/güncelle, sahne listesi, Drive'dan esere al, sanal işlem, sonucu işe bağla — aynı yol."""
+
+    def test_open_and_update_a_work_from_a_sentence(self):
+        self.answers = ['Açıyorum.\n⟦kaydet|eser|Tecrit|ad=Tecrit; tür=Video; odalar=Kurgu, Müzik⟧']
+        self.assertIn('Tecrit eserini açtım', self.meczup('Tecrit adında video eseri aç, Kurgu ve Müzik olsun'))
+        with atolye.database() as db:
+            row = db.execute("SELECT kind,rooms FROM works WHERE title='Tecrit'").fetchone()
+        self.assertEqual((row['kind'], json.loads(row['rooms'])), ('Video', ['Kurgu', 'Müzisyen']))
+        self.answers = ['Tamam.\n⟦kaydet|eser|Tecrit|odalar=Pazarlama⟧']
+        self.assertIn('Tecrit eserini güncelledim', self.meczup('Tecrit’e Pazarlama da açılsın'))
+        self.assertEqual(self.meczup('geri al'), 'Tamam, geri aldım.')
+        with atolye.database() as db:
+            self.assertNotIn('marketing', db.execute("SELECT rooms FROM works WHERE title='Tecrit'").fetchone()[0])
+        self.assertEqual(len(self.calls), 2)
+
+    def test_scene_steps(self):
+        scenes = [{'description': str(i)} for i in range(1, 5)]
+        out = sohbet_eylem._scene_ops(scenes, 'taşı 3 son; sil 1; ekle 1: gece sokağı')
+        self.assertEqual([s['description'] for s in out], ['2', 'gece sokağı', '4', '3'])
+        self.assertEqual(out[1]['source_kind'], 'flow_pending')
+        with self.assertRaises(ValueError):
+            sohbet_eylem._scene_ops(scenes, '9. sahneyi uçur')
+
+    def test_drive_one_match_is_taken_many_are_asked(self):
+        files = [{'id': 'aaaaaaaa1', 'name': 'Eşik notları.docx'}, {'id': 'bbbbbbbb2', 'name': 'Eşik taslak.pdf'}]
+        taken = []
+        with patch.object(atolye.dis_servisler, 'drive_search', return_value=files), \
+                patch.object(atolye, 'drive_import_work', side_effect=lambda w, f: taken.append(f) or {'imported': True}):
+            self.answers = ['Bakıyorum.\n⟦kaydet|drive|Eşik|Eşik⟧']
+            reply = self.meczup('Drive’dan Eşik dosyalarını esere al')
+            self.assertIn('2 dosya buldum: 1) Eşik notları.docx · 2) Eşik taslak.pdf', reply)
+            self.assertIn('ilk metin sürümü oldu', self.meczup('ikincisi'))
+        self.assertEqual(taken, ['bbbbbbbb2'])
+        self.assertEqual(len(self.calls), 1)
+
+    def test_virtual_trade(self):
+        seen = []
+        with patch.object(atolye.paper_portfolio, 'trade', side_effect=lambda db, data: seen.append(data) or {}):
+            self.answers = ['Kaydediyorum.\n⟦kaydet|sanal işlem|Eşik|al BTC 0.01⟧']
+            self.assertIn('Sanal portföye kaydettim: 0.01 BTC-USD alış', self.meczup('0.01 BTC sanal al'))
+        self.assertEqual((seen[0]['symbol'], seen[0]['side'], seen[0]['quantity']), ('BTC-USD', 'Alış', '0.01'))
+
+    def test_result_link_without_open_result_says_so(self):
+        self.answers = ['Bakıyorum.\n⟦kaydet|sonuç|Eşik|Kurgu⟧']
+        self.assertIn('bağlanmayı bekleyen üretim sonucu yok', self.meczup('bu sonucu Kurgu işine bağla'))

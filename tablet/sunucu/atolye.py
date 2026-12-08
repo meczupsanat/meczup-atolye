@@ -1649,23 +1649,114 @@ def dis_servisler_action(data):
     if action == 'drive_search':
         return {'files': dis_servisler.drive_search(database, DB.parent, studio.field(data, 'text', 120, False))}
     if action == 'drive_import':
-        saved = dis_servisler.drive_import(database, DB.parent, asset_root(), studio.field(data, 'work', 32),
-                                           studio.field(data, 'file', 128))
-        if saved['auto_import']:
-            # Eserin henüz metni yoksa ilk metin sürümü olarak kendiliğinden içe aktarılır (taranmış PDF: D14b).
-            request = {'work': saved['work'], 'asset': saved['asset'], 'request_id': studio.identifier(),
-                       'version': 0, 'title': saved['title'], 'author': 'Drive içe aktarma'}
-            try:
-                scanned_pdf_text(request)
-                with database() as db:
-                    db.execute('BEGIN IMMEDIATE')
-                    project_center.import_document(db, request, asset_root())
-                saved['imported'] = True
-            except (ValueError, OSError) as exc:
-                saved['imported'] = False
-                saved['note'] = 'Dosya esere eklendi; metne çevrilemedi: ' + str(exc)[:200]
-        return saved
+        return drive_import_work(studio.field(data, 'work', 32), studio.field(data, 'file', 128))
     raise ValueError('Geçerli bir dış servis işlemi seç.')
+
+
+def drive_import_work(work, file_id):
+    """Drive dosyasını esere alır; eserin henüz metni yoksa ilk metin sürümü olur (form ve sohbet aynı yol)."""
+    saved = dis_servisler.drive_import(database, DB.parent, asset_root(), work, file_id)
+    if saved['auto_import']:
+        # Eserin henüz metni yoksa ilk metin sürümü olarak kendiliğinden içe aktarılır (taranmış PDF: D14b).
+        request = {'work': saved['work'], 'asset': saved['asset'], 'request_id': studio.identifier(),
+                   'version': 0, 'title': saved['title'], 'author': 'Drive içe aktarma'}
+        try:
+            scanned_pdf_text(request)
+            with database() as db:
+                db.execute('BEGIN IMMEDIATE')
+                project_center.import_document(db, request, asset_root())
+            saved['imported'] = True
+        except (ValueError, OSError) as exc:
+            saved['imported'] = False
+            saved['note'] = 'Dosya esere eklendi; metne çevrilemedi: ' + str(exc)[:200]
+    return saved
+
+
+# M17-d2b: sohbetten söylenen dış işler (Meczup ve oda/ajan sohbeti; model çağrısı yok, anlama sohbet çağrısında).
+def _chat_drive_take(work, file):
+    saved = drive_import_work(work, file['id'])
+    with database() as db:
+        title = studio.work_row(db, work)['title']
+    tail = ' ve ilk metin sürümü oldu' if saved.get('imported') else ''
+    return f'“{file["name"]}” Drive’dan {title} eserine alındı{tail}.' + (
+        ' ' + saved['note'] if saved.get('note') else '')
+
+
+def chat_drive(work, content, room='', agent=''):
+    files = dis_servisler.drive_search(database, DB.parent, str(content or '')[:120])
+    if not files:
+        return f'Drive’da “{str(content)[:80]}” ile eşleşen dosya bulamadım.', None
+    exact = [f for f in files if sohbet_eylem.tr_lower(f['name']).rsplit('.', 1)[0] ==
+             sohbet_eylem.tr_lower(str(content)).strip()]
+    if len(files) == 1 or len(exact) == 1:
+        return _chat_drive_take(work, (exact or files)[0]), None
+    options = [{'id': f['id'], 'name': f['name']} for f in files[:5]]
+    listing = ' · '.join(f'{i}) {o["name"]}' for i, o in enumerate(options, 1))
+    return f'Drive’da {len(files)} dosya buldum: {listing}. Hangisini alayım?', {'then': 'drive_pick',
+                                                                               'options': options}
+
+
+def chat_drive_pick(work, choice, room='', agent=''):
+    return _chat_drive_take(work, choice)
+
+
+def chat_trade(work, content, room='', agent=''):
+    match = re.match(r'^\s*(al|alış|sat|satış)\s+([A-Za-z0-9]{2,12}(?:-USD)?)\s+([0-9]+(?:[.,][0-9]+)?)\s*$',
+                     str(content or ''), re.I)
+    if not match:
+        raise ValueError('Sanal işlemin yönünü, paritesini ve adedini anlayamadım.')
+    side = 'Alış' if match.group(1).lower().startswith('al') else 'Satış'
+    symbol = match.group(2).upper()
+    symbol = symbol if symbol.endswith('-USD') else symbol + '-USD'
+    paper_portfolio.trade(database, {'work': work, 'symbol': symbol, 'side': side, 'quantity': match.group(3),
+                                     'id': studio.identifier()})
+    return f'Sanal portföye kaydettim: {match.group(3)} {symbol} {side.lower()}.', None
+
+
+def _chat_result_link(quote, job):
+    with database() as db:
+        version = db.execute('SELECT max(version) FROM company_deliveries WHERE job=?', (job['id'],)).fetchone()[0] or 0
+    production_results.recover(database, asset_root(), quote,
+                               {'job': job['id'], 'version': version, 'operation': '', 'attempt': None})
+    return f'Sonucu “{job["name"]}” işine bağladım.'
+
+
+def chat_result(work, content, room='', agent=''):
+    with database() as db:
+        row = db.execute("""SELECT r.quote, q.work, q.room, q.agent FROM production_results r
+            JOIN production_quotes q ON q.id=r.quote WHERE r.linked=0 AND r.state NOT IN ('Alınıyor','Tamamlandı')
+            AND (?='' OR q.work=?) ORDER BY r.created DESC LIMIT 1""", (work, work)).fetchone()
+        if not row:
+            return 'Bir işe bağlanmayı bekleyen üretim sonucu yok.', None
+        jobs = [{'id': j['id'], 'name': j['title']} for j in db.execute(
+            'SELECT id,title FROM company_jobs WHERE work=? AND room=? AND (?="" OR agent=?) ORDER BY created DESC '
+            'LIMIT 12', (row['work'], row['room'], row['agent'], row['agent']))]
+    hint = sohbet_eylem.tr_lower(str(content or '')).strip()
+    named = [j for j in jobs if hint and (hint in sohbet_eylem.tr_lower(j['name']) or
+                                          sohbet_eylem.room_key(hint) == row['room'])]
+    pool = named or jobs
+    if not pool:
+        return 'Bu sonucun bağlanabileceği bir iş yok.', None
+    if len(pool) == 1:
+        return _chat_result_link(row['quote'], pool[0]), None
+    options = pool[:5]
+    listing = ' · '.join(f'{i}) {o["name"]}' for i, o in enumerate(options, 1))
+    return f'Sonucu hangi işe bağlayayım? {listing}', {'then': 'result_pick', 'quote': row['quote'],
+                                                       'options': options}
+
+
+def chat_result_pick(work, choice, room='', agent=''):
+    with database() as db:
+        row = db.execute("""SELECT r.quote FROM production_results r JOIN company_jobs j ON j.id=?
+            JOIN production_quotes q ON q.id=r.quote AND q.work=j.work AND q.room=j.room
+            WHERE r.linked=0 ORDER BY r.created DESC LIMIT 1""", (choice['id'],)).fetchone()
+    if not row:
+        raise ValueError('Bağlanacak sonuç artık açık değil.')
+    return _chat_result_link(row['quote'], choice)
+
+
+sohbet_eylem.HOOKS.update(drive=chat_drive, drive_pick=chat_drive_pick, trade=chat_trade, result=chat_result,
+                          result_pick=chat_result_pick)
 
 
 def kick_suno():
@@ -3042,11 +3133,9 @@ class Handler(BaseHTTPRequestHandler):
                 cmd_reply = sohbet_eylem.handle(db, data.get('message', ''), work=context[0] or '',
                                                 room=context[1] or '', agent=context[2] or '', root=asset_root())
         chat_key = meczup_intent.room_key(context[0] or '', context[1] or '', context[2] or '')
-        if not preview and not cmd_reply:  # M17-d2: kayıt sorusuna kısa cevap (0 token)
-            with database() as db:
-                db.execute('BEGIN IMMEDIATE')
-                cmd_reply = sohbet_eylem.pending_reply(db, data.get('message', ''), chat_key, work=context[0] or '',
-                                                       room=context[1] or '', agent=context[2] or '')
+        if not preview and not cmd_reply:  # M17-d2: kayıt sorusuna / seçime kısa cevap (0 token)
+            cmd_reply = sohbet_eylem.pending_reply(database, data.get('message', ''), chat_key, work=context[0] or '',
+                                                   room=context[1] or '', agent=context[2] or '', root=asset_root())
         result_act = None
         if not cmd_reply:  # M26: oda sohbetine gelen sonuca doğal dille cevap
             with database() as db:
@@ -3095,19 +3184,20 @@ class Handler(BaseHTTPRequestHandler):
         modelled = not (cmd_reply or result_act or status) and any(
             sohbet_eylem.TAG.search(str(a.get('text') or '')) for a in answers)
         # M27 (+M9-a): istem etiketi ([kural]), ISO saat, model kimliği ve iç anahtar ekrana çıkmaz.
+        actions = []
+        if modelled:  # M17-d2: doğal cümleden kayıt; onay satırı son yanıta eklenir (aynı çağrı)
+            cleaned = []
+            for a in answers:
+                text, found = sohbet_eylem.from_reply(database, a['text'], conversation=chat_key,
+                                                      work=context[0] or '', room=context[1] or '',
+                                                      agent=context[2] or '', root=asset_root())
+                actions += found
+                if text:
+                    cleaned.append({**a, 'text': text})
+            answers = cleaned or [{'agent': speaker, 'text': 'Tamam.'}]
         with database() as db:
-            if launched or modelled:
+            if launched:
                 db.execute('BEGIN IMMEDIATE')
-            actions = []
-            if modelled:  # M17-d2: doğal cümleden kayıt; onay satırı son yanıta eklenir (aynı çağrı)
-                cleaned = []
-                for a in answers:
-                    text, found = sohbet_eylem.from_reply(db, a['text'], conversation=chat_key, work=context[0] or '',
-                                                          room=context[1] or '', agent=context[2] or '')
-                    actions += found
-                    if text:
-                        cleaned.append({**a, 'text': text})
-                answers = cleaned or [{'agent': speaker, 'text': 'Tamam.'}]
             answers = [{**a, 'text': meczup_self.screen_text(a['text'])} for a in answers]
             turn = studio.save_turn(db, context, answers)
             sohbet_eylem.remember(db, chat_key, turn, actions, room=context[1] or '', agent=context[2] or '')
@@ -4281,12 +4371,11 @@ class Handler(BaseHTTPRequestHandler):
                         cmd_reply = sohbet_eylem.handle(db, data.get('message', ''),
                                                         work=meczup_routing.chat_binding(db)['context_work'],
                                                         root=asset_root())
-                if not cmd_reply:  # M17-d2: kayıt sorusuna "evet / hayır / eser adı / geri al" (0 token)
+                if not cmd_reply:  # M17-d2: kayıt sorusuna "evet / hayır / eser adı / seçim / geri al" (0 token)
                     with database() as db:
-                        db.execute('BEGIN IMMEDIATE')
-                        cmd_reply = sohbet_eylem.pending_reply(
-                            db, data.get('message', ''), 'meczup',
-                            work=meczup_routing.chat_binding(db)['context_work'])
+                        bound_work = meczup_routing.chat_binding(db)['context_work']
+                    cmd_reply = sohbet_eylem.pending_reply(database, data.get('message', ''), 'meczup',
+                                                           work=bound_work, root=asset_root())
                 intent = None
                 offer = None
                 result_act = None
@@ -4375,13 +4464,14 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     with database() as db:
                         answer=episode_status.local_reply(db,asset_root(),data['message']) or meczup_dialogue.local_note(claim)
+                actions = []
+                if model_answered and isinstance(answer, str):  # M17-d2: doğal cümleden kayıt (aynı çağrı)
+                    with database() as db:
+                        bound_work = meczup_routing.chat_binding(db)['context_work']
+                    answer, actions = sohbet_eylem.from_reply(database, answer, conversation='meczup',
+                                                              work=bound_work, root=asset_root())
                 with database() as db:
                     db.execute('BEGIN IMMEDIATE')
-                    actions = []
-                    if model_answered and isinstance(answer, str):  # M17-d2: doğal cümleden kayıt (aynı çağrı)
-                        answer, actions = sohbet_eylem.from_reply(
-                            db, answer, conversation='meczup',
-                            work=meczup_routing.chat_binding(db)['context_work'])
                     done = meczup_dialogue.complete(db,claim,meczup_self.screen_text(answer))
                     sohbet_eylem.remember(db, 'meczup', done['id'], actions)
                     if launched and offer:
