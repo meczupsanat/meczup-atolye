@@ -118,12 +118,9 @@ finally:fixture.doCleanups()
     await page.unroute('**/api/sohbet');
     await music.getByLabel('Mesaj',{exact:true}).fill('Bunu talimat olarak al.');
     await music.getByRole('button',{name:'Gönder',exact:true}).click();
-    await page.locator('#brief').waitFor();
-    assert.match(await page.locator('#brief').inputValue(),/Önceki sohbet kaydı/);
-    assert.equal(await page.locator('#task-work').inputValue(),info.work);
-    assert.match(await page.locator('#target-agent-name').innerText(),/Müzisyen/);
-    assert.equal((await page.evaluate(() => api('/api/atolye'))).tasks.length,0);
-    await page.locator('#desk-close').click();
+    // M17 (GEL-026-A3): taslak formu yok; son konuşma doğrudan bu ajana iş olur, cevap aynı sohbete gelir.
+    await music.getByText(/Tamam, işi başlattım\. Eser: /).waitFor();
+    assert.equal(await page.locator('#brief').count(),0);
 
     // Reopening an active chat brings the same draft forward.
     await page.evaluate(work => showConversation('Kurgu','Video Kurgucusu',work),info.work);

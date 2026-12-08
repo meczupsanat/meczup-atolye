@@ -5,7 +5,7 @@ let meczupChatDraft = '';
 const meczupChatSettings = {};
 let meczupSavedParts = [];
 
-// An explicit affirmative phrase opens a DRAFT, never a task or paid call.
+// M17: sunucu (meczup_intent.explicit_convert) aynı kalıpla son konuşmayı doğrudan işe çevirir; bu ikiz kalıbı testte korur.
 function meczupExplicitTaskCommand(value) {
   const message = String(value || '').trim().toLocaleLowerCase('tr-TR')
     .replace(/\s+/g,' ').replace(/[.!?…]+$/u,'').trim();
@@ -36,18 +36,6 @@ if (typeof module !== 'undefined') {
   module.exports = {meczupExplicitTaskCommand, meczupConversationTaskDraft};
 }
 
-function meczupTaskDraft(text) {
-  const chosen = String(text || '').trim().slice(0, 4000);
-  if (!chosen) throw new Error('Talimatlaştırılacak metni veya cümleyi seç.');
-  // No /api/gorev call here. Existing task form remains the approval gate.
-  setTaskTarget('');
-  byId('task-work').value = '';
-  byId('title').value = chosen.split('\n')[0].slice(0, 90);
-  byId('brief').value = chosen;
-  byId('task-context-preview').hidden = true;
-  showComposer(true);
-  byId('brief').focus();
-}
 
 function chosenTextFrom(node, fallback) {
   const selection = window.getSelection();
@@ -561,11 +549,6 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
   const send=studioForm('Meczup’a sohbet mesajı gönder',async()=>{
     const typed=message.value.trim();
     if(!typed)return;
-    if (!isPhone && meczupExplicitTaskCommand(typed)) {
-      meczupTaskDraft(meczupConversationTaskDraft(state.turns));
-      notify('Düzenlenebilir talimat taslağı açıldı.');
-      return;
-    }
     message.value='';showEcho(typed);
     try{await sendTyped(typed);}catch(error){restore(typed);throw error;}
   });

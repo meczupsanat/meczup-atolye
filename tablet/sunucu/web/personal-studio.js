@@ -605,10 +605,6 @@ if(!isPhone){
         todayWork.value=window.activeFocusWork;
         todayWork.dispatchEvent(new Event('change'));
       }
-      const taskWork=byId('task-work');
-      if(taskWork&&[...taskWork.options].some(o=>o.value===window.activeFocusWork)){
-        taskWork.value=window.activeFocusWork;
-      }
     });
   }
   if(livePill){

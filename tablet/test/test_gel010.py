@@ -109,10 +109,13 @@ class OptionalRoomReviewTest(unittest.TestCase):
         # M3b-5: açık tercih artık Ayarlar → Sohbet ve görev'de (cihazda saklanır); varsayılan kapalı.
         self.assertIn("ownerPref('oda-degerlendirme')",js)
         self.assertIn("return localStorage.getItem('meczup-ayar-' + key) === '1'",js)
-        self.assertIn('room_review:mode===',js)
         with urlopen(Request(self.fx.address+'/'),timeout=5) as response:
             self.assertIn('id="setting-room-review"',response.read().decode())
-        self.assertIn('ek ücretli oda Gemini',js)
+        # M17: görev formu kalktı; tercih ekip işinden başlatılan ajan çalışmasına geçer, ücretliyse tek soru.
+        with urlopen(Request(self.fx.address+'/calisma.js'),timeout=5) as response:
+            studio=response.read().decode()
+        self.assertIn("room_review:Boolean(window.geminiConnected && ownerPref('oda-degerlendirme'))",studio)
+        self.assertIn('Ek ücretli oda Gemini denetimi de yapılacak.',studio)
 
 
 if __name__=='__main__':

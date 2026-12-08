@@ -80,22 +80,15 @@ if (pairing) {
   token = pairing[1];
   history.replaceState(null, '', location.pathname);
 }
-let taskWorksSignature = '';
 let tasks = [], filter = 'all', signature = '', connected = false, refreshing = false;
 let activeRoomJobs = 0, activeRuns = 0;
 let selectedRoom = 'Meczup';
-let taskTarget = '';
-let taskRoom = '';
-let taskCompanyJob = '';
-let taskRevisionOf = '';
 let phoneTab = 'meczup';
 let refreshAgain = false;
 let visibleNotice;
 if (isPhone) {
   // S9 (6h + 6k): telefonun tek yüzeyi Meczup sohbeti; altta yalnız "Meczup" ve "Onay N".
   // Üstte canlı durum + model durumu tek satır. Eski Hızlı Talimat / yönlendirme / Yeni talimat formu yok.
-  byId('task-context').checked = false;
-  byId('task-context-label').hidden = true;
   document.body.classList.add('phone');
   filter = 'pending';
   byId('heading').textContent = 'Meczup';
@@ -108,7 +101,7 @@ if (isPhone) {
 } else {
   byId('desk-dock').hidden = false;
   byId('desk-bottom').hidden = false;
-  for (const panel of document.querySelectorAll('.compose, #room-resource, #queue')) {
+  for (const panel of document.querySelectorAll('#room-resource, #queue')) {
     panel.hidden = true;
     byId('desk-content').append(panel);
   }
@@ -576,25 +569,9 @@ async function refresh() {
       // S9: üst satır, Onay listesi ve Meczup sohbeti telefon.js'te (masadaki bileşenlerle).
       if (typeof refreshUnifiedPhoneView === 'function') refreshUnifiedPhoneView(firstConnection);
     }
-    byId('mode-row').hidden = isPhone && !data.gemini;
-    byId('demo-label').hidden = !isPhone || data.gemini;
-    byId('gemini-option').disabled = !data.gemini;
-    byId('gemini-option').textContent = data.gemini ? 'Gemini · canlı görev' : 'Gemini · anahtar bekleniyor';
-    byId('model-info').textContent = 'İzinli modeller: ' + Object.values(data.models).join(' / ');
-    if (data.liveTiers && typeof data.liveTiers === 'object') {
-      window.liveModelTiers = data.liveTiers;
-      updateModelTierHint();
-    }
+    window.geminiConnected = Boolean(data.gemini);
     const works = data.taskWorks || [];
-    const workSignature = JSON.stringify(works);
-    if (workSignature !== taskWorksSignature) {
-      taskWorksSignature = workSignature;
-      const select = byId('task-work');
-      const selected = select.value;
-      select.replaceChildren(new Option('Genel görev', ''), ...works.map(work => new Option(work.title, work.id)));
-      select.value = works.some(work => work.id === selected) ? selected : '';
-      select.hidden = byId('task-work-label').hidden = isPhone;
-    }
+    if (data.liveTiers && typeof data.liveTiers === 'object') window.liveModelTiers = data.liveTiers;
     const nextRoomJobs = Number(data.activeRoomJobs || 0);
     const nextRuns = Number(data.activeRuns || 0);
     const liveChanged = nextRoomJobs !== activeRoomJobs || nextRuns !== activeRuns;
@@ -678,11 +655,6 @@ byId('login').addEventListener('submit', async event => {
   }
 });
 
-byId('mode').addEventListener('change', () => {
-  byId('consent').checked = false;
-  byId('consent-label').hidden = true;  // M3-soru (2): yalnız ücretli çağrıda sunucu isteyince açılır
-  byId('consent-area').hidden = byId('mode').value !== 'gemini';
-});
 let deskReturnFocus = null;
 function openDesk(panel, label) {
   const dialog = byId('desk-dialog');
@@ -701,14 +673,10 @@ function openDesk(panel, label) {
     else dialog.show();
   }
 }
-function showComposer(show) {
-  byId('task-form').hidden = !show;
-  if (show) openDesk(document.querySelector('.compose'), 'Yeni talimat');
-  else byId('desk-dialog').close();
-}
+// M17 (GEL-026-A2): ayrı görev formu yok. "Yeni talimat" Meczup sohbetini açar; oda ve ajana iş kendi
+// sohbetinde emir kipiyle verilir (tek kutu + köşede model).
 byId('toggle-composer').addEventListener('click', () => {
-  showComposer(true);
-  byId('title').focus();
+  if (typeof showMeczupChat === 'function') showMeczupChat('');
 });
 const deskDialog = byId('desk-dialog');
 deskDialog.addEventListener('pointerdown', () => {
@@ -855,8 +823,6 @@ for (const radio of document.querySelectorAll('input[name="ui-language"]')) {
   });
 }
 
-let pendingTaskRequest;
-let pendingTaskContext;
 // M3b-5: kurulum tercihleri tek yerde (Ayarlar → Sohbet ve görev); sohbet ve görev formları buradan okur,
 // her formda ayrı onay kutusu yok. Ek oda değerlendirmesi sahibin açık tercihi olmadan hiç açılmaz.
 function ownerPref(key) {
@@ -872,125 +838,6 @@ for (const [id, key] of [['setting-context-preview', 'baglam-onizle'], ['setting
   });
 }
 const roomReviewControl = {get checked() { return ownerPref('oda-degerlendirme'); }};
-let taskSkillsSequence = 0;
-const selectedTaskSkills = () => [...byId('task-skill-items').querySelectorAll('input[type="checkbox"]:checked')]
-  .map(control => control.value);
-async function refreshTaskSkills() {
-  const version = ++taskSkillsSequence;
-  const panel = byId('task-skills'), items = byId('task-skill-items');
-  panel.hidden = true; items.replaceChildren();
-  if (isPhone || !taskTarget || !byId('task-work').value) return;
-  const agent = {'Kurgu':'Video Kurgucusu','Tasarı':'Proje Yürütücüsü'}[taskTarget] || taskTarget;
-  const room = Object.keys(rooms).find(key => roomAgents(key).includes(agent));
-  if (!room) return;
-  try {
-    const data = await api('/api/ajan-becerileri?' + new URLSearchParams({
-      work:byId('task-work').value,room,agent
-    }));
-    if (version !== taskSkillsSequence) return;
-    const available = data.skills.filter(skill => skill.enabled);
-    for (const skill of available) {
-      const input = document.createElement('input');
-      input.type = 'checkbox'; input.value = skill.id;
-      const label = element('label');
-      label.append(input, document.createTextNode(' ' + skill.name + ' · v' + skill.version));
-      items.append(label);
-    }
-    panel.hidden = !available.length;
-  } catch (_error) {
-    // A project may not permit this room. Do not show a skill outside its scope.
-    if (version === taskSkillsSequence) panel.hidden = true;
-  }
-}
-const STRONG_TIER_RE = /(güvenlik|guvenlik|para|bütçe|butce|harcama|yetki|silme|veri kaybı|görsel yön|gorsel yon|sanat yön|sanat yon|sahne süreklili|klip yönetmen|yayın onayı|canlı yayın|finans|sözleşme|telif)/i;
-const CHEAP_TIER_RE = /(özet|ozet|sınıfla|sinifla|biçim|bicim|liste|yazım|yazim|imla|etiket|tara|tarama|kısalt|kisalt|format|başlık listesi)/i;
-function updateModelTierHint() {
-  const hint = byId('model-tier-hint');
-  if (!hint) return;
-  const text = ((byId('title')?.value || '') + ' ' + (byId('brief')?.value || '')).trim();
-  if (!text) { hint.hidden = true; hint.textContent = ''; return; }
-  const tiers = window.liveModelTiers || {};
-  const mStrong = tiers.strong || 'Gemini Pro';
-  const mStandard = tiers.standard || 'Gemini Flash';
-  const mCheap = tiers.cheap || 'Gemini Flash-Lite';
-  let label = 'Orta / Varsayılan · ' + mStandard + ' (normal üretim, metin, plan)';
-  if (STRONG_TIER_RE.test(text)) label = 'Güçlü / Kritik · ' + mStrong + ' (görsel yön, bütçe, yetki veya güvenlik)';
-  else if (text.length <= 280 && CHEAP_TIER_RE.test(text)) label = 'Ucuz / Mekanik · ' + mCheap + ' (özet, liste, biçimlendirme)';
-  hint.textContent = 'Önerilen kademe: ' + label;
-  hint.hidden = false;
-}
-byId('title')?.addEventListener('input', updateModelTierHint);
-byId('brief')?.addEventListener('input', updateModelTierHint);
-byId('task-work').addEventListener('change', refreshTaskSkills);
-byId('task-form').addEventListener('reset', () => { ++taskSkillsSequence; byId('task-skills').hidden = true;
-  byId('task-skill-items').replaceChildren(); const hint = byId('model-tier-hint'); if (hint) { hint.hidden = true; hint.textContent = ''; } });
-byId('task-form').addEventListener('submit', async event => {
-  event.preventDefault();
-  const form = event.currentTarget;
-  const submit = form.querySelector('[type=submit]');
-  const mode = byId('mode').value;
-  if (mode === 'gemini' && !byId('consent-label').hidden && !byId('consent').checked) {
-    notify('Ücretli çağrı için Gemini’ye gönderim onayını işaretle.', true);
-    return;
-  }
-  submit.disabled = true;
-  try {
-    const payload = {title:byId('title').value, brief:byId('brief').value, mode, consent:byId('consent').checked,
-      assigned_role:taskTarget, work:byId('task-work').value,
-      room_review:mode==='gemini'&&!isPhone&&roomReviewControl.checked,
-      route:taskTarget ? 'agent' : taskRoom ? 'room' : 'meczup', room:taskRoom, company_job:taskCompanyJob,
-      include_context:Boolean(!isPhone && byId('task-work').value && byId('task-context')?.checked),
-      skill_ids:!isPhone && byId('task-context')?.checked ? selectedTaskSkills() : [],
-      include_personal_context:!!(!isPhone && byId('task-context')?.checked && byId('task-personal')?.checked)};
-    if (typeof taskRevisionOf === 'string' && taskRevisionOf) payload.revision_of = taskRevisionOf;
-    const fingerprint = JSON.stringify(payload);
-    if (pendingTaskRequest?.fingerprint !== fingerprint) pendingTaskRequest = {fingerprint, id:newRequestId()};
-    if ((payload.include_context || payload.room_review) && pendingTaskContext?.fingerprint !== fingerprint) {
-      const review = await api('/api/gorev-onizle', {...payload, request_id:pendingTaskRequest.id});
-      if (!payload.include_context && review.free) {
-        // Yalnız ücretsiz oda denetimi (0 $): gösterilecek eser bağlamı yok, ara adım yok.
-        pendingTaskContext = {fingerprint, approval:review.approval};
-        setTimeout(() => form.requestSubmit());
-        return;
-      }
-      const preview = byId('task-context-preview');
-      preview.hidden = false;
-      const confirm = button(payload.room_review ? 'Planı ve ek oda Gemini denetimini onayla' : 'Bu bağlamla görevi aç', () => {
-        pendingTaskContext = {fingerprint, approval:review.approval};
-        form.requestSubmit();
-      });
-      preview.replaceChildren(element('p', review.cost),
-        element('p', 'Yönlendirme: ' + (review.routing || []).map(target => target.room + ' → ' + target.agent).join(' / ')),
-        ...(payload.room_review ? [element('p',review.room_review_steps +
-          ' adet ek ücretli oda Gemini çağrısı yapılacak. Gerçek ses/video/dosya incelemesi değildir.')] : []),
-        element('p', Object.entries(review.models || {}).map(([role,model]) => role + ' · ' + model).join(' / ')),
-        specializationSummary(review.contexts),
-        ...(payload.revision_of ? [element('p','Önceki ajan taslağı korunarak yeni bağlamla düzeltme çalışması açılacak.')] : []),
-        element('p', 'Gösterilen iş tanımı ve kayıtlar görev metniyle birlikte kullanılacak. Gemini seçiliyse dış servise gönderilir. Tercihler harcama veya yayın onayı vermez.'), confirm);
-      return;
-    }
-    await api('/api/gorev', {...payload, request_id:pendingTaskRequest.id,
-      ...((payload.include_context || payload.room_review) ? {context_approval:pendingTaskContext.approval} : {})});
-    pendingTaskRequest = null;
-    pendingTaskContext = null;
-    if (byId('task-context-preview')) byId('task-context-preview').hidden = true;
-    form.reset();
-    setTaskTarget('');
-    byId('consent-area').hidden = true;
-    byId('consent-label').hidden = true;
-    if (isPhone) setPhoneTab('status');
-    else showComposer(false);
-    notify(payload.route === 'meczup' ? 'Meczup görevi aldı.' :
-      payload.route === 'room' ? 'Görev doğrudan odaya iletildi.' : 'Görev doğrudan ajana iletildi.');
-    await refresh();
-  } catch (error) {
-    if (error.status === 400 || error.status === 409) pendingTaskContext = null;
-    if (error.data?.consent_required) { byId('consent-label').hidden = false; byId('consent').focus(); }
-    notify(error.message, true);
-  } finally {
-    submit.disabled = false;
-  }
-});
 
 const graphWidth = 720;
 let graphHeight = 460;
@@ -1174,7 +1021,6 @@ function selectRoom(key, moveFocus = false) {
   const mapPanel = document.querySelector('.panel.map');
   if (mapPanel) mapPanel.classList.toggle('is-overview', key === 'Meczup');
   byId('room-chat').hidden = key === 'Meczup';
-  byId('assign-room').hidden = key === 'Meczup';
   byId('room-marketing').hidden = key !== 'marketing';
   byId('room-analysis').hidden = key !== 'analysis';
   byId('room-ledger').hidden = key !== 'ledger';
@@ -1283,14 +1129,6 @@ function selectAgent(name, selected) {
   byId('agent-name').textContent = name;
   byId('agent-history').open = false;
   byId('agent-date').value = '';
-  const canAssign = activeAgents.has(name);
-  const assign = byId('assign-agent');
-  assign.hidden = !canAssign;
-  assign.onclick = () => {
-    setTaskTarget(agentTaskRole(name), name);
-    showComposer(true);
-    byId('title').focus();
-  };
   const bubble = byId('agent-detail');
   agentWindow?.use(JSON.stringify([selectedRoom, name]), true);
   bubble.hidden = false;
@@ -1298,24 +1136,7 @@ function selectAgent(name, selected) {
 }
 window.addEventListener('resize', positionAgentBubble);
 
-function setTaskTarget(role, label = '') {
-  taskTarget = role;
-  taskRoom = '';
-  taskCompanyJob = '';
-  taskRevisionOf = '';
-  byId('target-agent').hidden = !role;
-  byId('target-agent-name').textContent = label;
-  void refreshTaskSkills();
-}
-byId('clear-agent').addEventListener('click', () => setTaskTarget(''));
-byId('assign-room').addEventListener('click', () => {
-  setTaskTarget('');
-  taskRoom = selectedRoom;
-  byId('target-agent').hidden = false;
-  byId('target-agent-name').textContent = rooms[selectedRoom].name + ' · oda ajanı seçecek';
-  void refreshTaskSkills();
-  showComposer(true);
-});
+// M17 (GEL-026-A2): ajana iş ajan sohbetinde verilir ("Sohbet et"); ayrı görev formu ve hedef seçimi yok.
 
 const weeklyTemplate = [
   [

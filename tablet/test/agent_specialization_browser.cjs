@@ -69,42 +69,37 @@ finally: fixture.doCleanups()
     await page.getByRole('button',{name:'Değişikliği onayla',exact:true}).click();
     await page.waitForFunction(()=>!document.body.textContent.includes('Kural değişikliği · onay bekliyor'));
 
+    // M17 (GEL-026-A2): görev formu yok; aynı sunucu kapısı (önizle → bağlam imzası → görev) doğrudan sınanır.
+    const payload=(work,route='agent')=>({title:'Kısa video',brief:'Video için sahne planı hazırla.',mode:'demo',
+      assigned_role:route==='agent'?'Kurgu':'',route,room:'',work,include_context:true,skill_ids:[],
+      include_personal_context:false,room_review:false,request_id:Math.random().toString(16).slice(2).padEnd(32,'0')});
     const compose=async(work,route='agent')=>{
-      await page.evaluate(({work,route})=>{
-        setTaskTarget(route==='agent'?'Kurgu':'','Video Kurgucusu');
-        byId('task-work').value=work;showComposer(true);
-      },{work,route});
-      await page.locator('#title').fill('Kısa video');
-      await page.locator('#brief').fill('Video için sahne planı hazırla.');
-      await page.locator('#mode').selectOption('demo');
-      await page.locator('#task-context').check();
-      await page.getByRole('button',{name:'Meczup’a gönder',exact:true}).click();
-      await page.getByRole('button',{name:'Bu bağlamla görevi aç',exact:true}).waitFor();
+      const body=payload(work,route);
+      const review=await api('/api/gorev-onizle',body);
+      return {body,approval:review.approval};
     };
-    await compose(info.work);
+    const send=async({body,approval})=>{
+      const response=await page.request.fetch(info.url+'/api/gorev',{method:'POST',
+        headers:{Authorization:'Bearer '+info.token},data:{...body,context_approval:approval}});
+      return {status:response.status(),data:await response.json()};
+    };
+    const first=await compose(info.work);
     assert.equal((await api('/api/atolye')).tasks.length,0);
-    // A changed record after preview must reject the old confirmation and
-    // return the ordinary form to preview mode, rather than silently sending it.
+    // Önizlemeden sonra değişen kayıt eski onayı reddeder; sessizce gönderilmez.
     const change=await api('/api/ajan-uzmanlasma-oner',{work:info.work,room:'Kurgu',agent:'Video Kurgucusu',kind:'rule',scope:'work',
       topic:'opening',feedback:'Önizleme sonrası yerel düzeltme.',note:'Yeni onaylanan Eşik açılışı.'});
     await api('/api/ajan-uzmanlasma-onay',{id:change.id,kind:'rule',confirmed:true});
-    await page.getByRole('button',{name:'Bu bağlamla görevi aç',exact:true}).click();
-    await page.getByText('Ajan bağlamı değişti. Yeniden önizle ve onayla.',{exact:true}).waitFor();
+    const stale=await send(first);
+    assert.equal(stale.data.error,'Ajan bağlamı değişti. Yeniden önizle ve onayla.');
     assert.equal((await api('/api/atolye')).tasks.length,0);
-    await page.getByRole('button',{name:'Meczup’a gönder',exact:true}).click();
-    await page.getByRole('button',{name:'Bu bağlamla görevi aç',exact:true}).click();
-    await page.getByText('Görev doğrudan ajana iletildi.',{exact:true}).waitFor();
+    assert.equal((await send(await compose(info.work))).status,200);
     const direct=(await api('/api/atolye')).tasks[0].contexts[0];
     assert.equal(direct.method.version,2);
     assert.equal(direct.effective_rules.find(r=>r.topic==='opening').note,'Yeni onaylanan Eşik açılışı.');
-    await compose(info.work,'meczup');
-    await page.getByRole('button',{name:'Bu bağlamla görevi aç',exact:true}).click();
-    await page.getByText('Meczup görevi aldı.',{exact:true}).waitFor();
+    assert.equal((await send(await compose(info.work,'meczup'))).status,200);
     const general=(await api('/api/atolye')).tasks[0].contexts[0];
     assert.deepEqual(general.effective_rules,direct.effective_rules);
-    await compose(info.other);
-    await page.getByRole('button',{name:'Bu bağlamla görevi aç',exact:true}).click();
-    await page.getByText('Görev doğrudan ajana iletildi.',{exact:true}).waitFor();
+    assert.equal((await send(await compose(info.other))).status,200);
     const other=(await api('/api/atolye')).tasks[0].contexts[0];
     assert.deepEqual(other.effective_rules.map(r=>r.topic),['subtitles']);
     assert.deepEqual(errors,[]);

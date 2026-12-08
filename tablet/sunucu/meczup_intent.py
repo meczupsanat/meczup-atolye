@@ -717,5 +717,34 @@ def goal_from(message):
     return str(message or '').strip()[:4000]
 
 
+# M17 (GEL-026-A3): "bunu görev olarak al", "konuştuklarımızı talimata çevir", "bu konuşmadan görev çıkar".
+# Eskiden düzenlenecek bir görev formu açıyordu; şimdi son konuşmadan iş doğrudan başlar (iş → sonuç).
+_CONVERT_SUBJECT = (r'(?:bunu|bu konusmayi|konustuklarimizi|konustugumuz konuyu|konusup kararlastirdigimiz seyi|'
+                    r'kararlastirdigimizi|kararlastirdigimiz seyi|anlastigimiz konuyu|uzerinde anlastigimiz konuyu)')
+_CONVERT = re.compile(r'^(?:' + _CONVERT_SUBJECT + r'\s+(?:bir\s+)?(?:talimat|gorev|is)\s+olarak\s+(?:al|kaydet|hazirla|baslat)'
+                      r'|' + _CONVERT_SUBJECT + r'\s+(?:goreve|talimata|ise)\s+(?:donustur|cevir)'
+                      r'|bu konusmadan\s+(?:bir\s+)?(?:talimat|gorev|is)\s+(?:cikar|hazirla|baslat))$')
+
+
+def explicit_convert(message):
+    """Sahip son konuşmanın işe dönüşmesini açıkça istedi mi? (0 token)"""
+    folded = re.sub(r'[.!?…]+$', '', work_context.folded(str(message or '')).strip()).strip()
+    return bool(folded) and len(folded) <= 120 and bool(_CONVERT.match(re.sub(r'\s+', ' ', folded)))
+
+
+def conversation_goal(turns, limit=6):
+    """Son turlardan işin talimatı (eski taslak metninin sırası; sahibin sözü önce)."""
+    parts = []
+    for turn in list(turns)[-limit:]:
+        said = str(turn.get('message') or '').strip()
+        answer = str(turn.get('answer') or '').strip()
+        if said and not explicit_convert(said):
+            parts.append('Sen: ' + said[:1400])
+        if answer:
+            parts.append(str(turn.get('speaker') or 'Cevap') + ': ' + answer[:1400])
+    text = '\n'.join(parts).strip()
+    return ('Konuşmada kararlaştırılan iş:\n' + text[-3900:])[:4000] if text else ''
+
+
 def summary_json(stages):
     return json.dumps([s['room'] for s in stages])

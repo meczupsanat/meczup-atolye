@@ -130,43 +130,8 @@ const {chromium} = require('playwright');
     assert.equal(query.get('operation_attempt'), '2');
     assert.equal(query.get('job'), 'job');
 
-    // Execute the real task-form handler: a failed transport must keep the paid
-    // request ID for the next submit, rather than queueing a second task.
-    const taskSource = fs.readFileSync(path.resolve(__dirname, '../sunucu/web/atolye.js'), 'utf8');
-    const helper = taskSource.match(/function newRequestId\(\) \{[\s\S]*?\n\}/)[0];
-    const taskHandler = taskSource.slice(taskSource.indexOf('let pendingTaskRequest;'), taskSource.indexOf('const graphWidth'));
-    await page.evaluate(() => {
-      requests = []; refreshed = 0;
-      document.querySelector('main').innerHTML = `<form id="task-form">
-        <input id="title" value="Deneme"><textarea id="brief">Yerel deneme</textarea>
-        <select id="mode"><option value="gemini">Gemini</option></select>
-        <label id="consent-label"><input id="consent" type="checkbox" checked>Onay</label>
-        <div id="consent-area"></div><select id="task-work"><option value="work">Eşik</option></select>
-        <section id="task-skills" hidden><div id="task-skill-items"></div></section>
-        <button type="submit">Talimatı gönder</button></form>`;
-      api = async (url, body) => {
-        requests.push({url, body});
-        if (requests.length === 1) throw new Error('Yerel taşıma hatası');
-        return {id:'task'};
-      };
-      window.taskTarget = 'Müzisyen';
-      window.taskRoom = '';
-      window.taskCompanyJob = '';
-      window.setTaskTarget = () => {};
-      window.setPhoneTab = () => {};
-      window.refresh = async () => { refreshed++; };
-    });
-    await page.addScriptTag({content:helper + '\n' + taskHandler});
-    await page.getByRole('button', {name:'Talimatı gönder', exact:true}).click();
-    await page.getByText('Yerel taşıma hatası', {exact:true}).waitFor();
-    await page.getByRole('button', {name:'Talimatı gönder', exact:true}).click();
-    await page.waitForFunction(() => refreshed === 1);
-    const paidSubmits = await page.evaluate(() => requests);
-    assert.equal(paidSubmits.length, 2);
-    assert.match(paidSubmits[0].body.request_id, /^[a-f0-9]{32}$/);
-    assert.deepEqual(paidSubmits[0].body, paidSubmits[1].body);
     assert.deepEqual(errors, []);
-    console.log('PASS: operation retry/consent; Lyria cost/preview/consent; production operation/attempt; paid task ID retained after transport failure');
+    console.log('PASS: operation retry/consent; Lyria cost/preview/consent; production operation/attempt');
   } finally {
     await browser.close();
   }

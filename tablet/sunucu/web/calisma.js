@@ -563,24 +563,10 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   if (scope.work && agent) settingsBody.append(studioButton('Ajanın beceri kataloğu ve izinleri', () =>
     showAgentSkills(activeWork, room, agent, job)));
   settings.append(settingsLabel, settingsBody);
-  const assignDirect = studioButton('Görev ver', () => {
-    if (agent && typeof agentTaskRole === 'function') {
-      setTaskTarget(agentTaskRole(agent), agent);
-    } else {
-      setTaskTarget('');
-      taskRoom = room;
-      byId('target-agent').hidden = false;
-      byId('target-agent-name').textContent = roomNames[room] + ' · oda ajanı seçecek';
-      void refreshTaskSkills();
-    }
-    if (scope.work) byId('task-work').value = scope.work;
-    showComposer(true);
-    byId('title')?.focus();
-  });
   const header = element('header', '', 'chat-header');
   const identity = element('div');
   identity.append(heading, subtitle);
-  header.append(identity, assignDirect, settings);
+  header.append(identity, settings);
 
   const transcript = element('div', '', 'studio-transcript chat-transcript');
   transcript.setAttribute('role', 'log');
@@ -729,19 +715,6 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
       tools.setParts(selectedParts.map(part => ({turn:part.id, side:part.speaker === 'Sen' ? 'message' : 'answer', text:part.text})));
     } finally { applyingSaved = false; }
   };
-  const draftInstruction = text => {
-    setTaskTarget(agent ? agentTaskRole(agent) : '', agent);
-    if (!agent) {
-      taskRoom = room;
-      byId('target-agent').hidden = false;
-      byId('target-agent-name').textContent = roomNames[room] + ' · oda ajanı seçecek';
-    }
-    byId('task-work').value = scope.work;
-    byId('title').value = text.split('\n')[0].slice(0,90);
-    byId('brief').value = text.slice(0,4000);
-    byId('task-context-preview').hidden = true;
-    showComposer(true);
-  };
   const currentWorkObj = () => works.find(work => work.id === scope.work) || null;
   for (const turn of state.turns) {
     const card = element('article', '', 'chat-turn');
@@ -833,7 +806,7 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   if (selectedParts.length) updateSelectionStatus();
 
   const message = studioControl('textarea', {
-    required:true, rows:2, maxLength:4000, placeholder:'Mesaj yaz…',
+    required:true, rows:2, maxLength:4000, placeholder:'Yaz ya da iş ver (“hazırla”, “yaz”…)',
     value:chatDrafts.get(draftKey)?.message ?? seed
   });
   message.setAttribute('aria-label', 'Mesaj');
@@ -843,6 +816,10 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   if (state.gemini) mode.value = chatDrafts.get(draftKey)?.mode || 'gemini';
   // M27: seçim yoksa ücretsiz katman modeli (Hydrogen, 0 $) — ücretli model yalnız sahip seçerse.
   fillGeminiPicker(model, state.models, state.priced_models, chatDrafts.get(draftKey)?.model || state.free_model);
+  // M17 (GEL-026-A2): tek kutu + köşede model. "Otomatik": sohbet ücretsiz katmanda, emirle verilen iş
+  // işe göre 0 token model seçimiyle; elle seçilen model (Pro dahil) hem sohbete hem işe geçer.
+  model.prepend(new Option('Otomatik', 'auto'));
+  if (!chatDrafts.get(draftKey)?.model || chatDrafts.get(draftKey)?.model === 'auto') model.value = 'auto';
   const modelField = studioField('Gemini modeli', model);
   const modeButton = studioButton('', () => { settings.open = !settings.open; });
   modeButton.classList.add('chat-mode');
@@ -950,13 +927,6 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   const send = studioForm('Gönder', async () => {
     const payload = input();
     if (!payload.message.trim()) return;
-    if (meczupExplicitTaskCommand(payload.message)) {
-      const turns = state.turns.map(turn => ({
-        message:turn.message, answer:turn.replies.map(reply => reply.agent + ': ' + reply.text).join('\n')
-      }));
-      draftInstruction(meczupConversationTaskDraft(turns));
-      return;
-    }
     rememberDraft();
     if (payload.mode === 'local') return post(payload);
     if (!payload.model) throw new Error('Kullanılabilir bir Gemini modeli seç.');
@@ -1007,7 +977,9 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   });
   const updateMode = () => {
     const remote = mode.value === 'gemini';
-    modeButton.textContent = remote ? 'Gemini' : 'Yerel';
+    const picked = model.selectedOptions[0];
+    modeButton.textContent = !remote ? 'Yerel' : model.value === 'auto' ? 'Otomatik'
+      : String(picked?.textContent || model.value).replace(/^gemini-/i, '').split(' · ')[0];
     modelField.hidden = !remote;
     context.hidden = !remote;
   };
@@ -1019,6 +991,7 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     });
   }
   mode.addEventListener('change', updateMode);
+  model.addEventListener('change', updateMode);
   message.addEventListener('keydown', event => {
     if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.isComposing && !send.action.disabled && !send.action.hidden) {
       event.preventDefault();
@@ -1026,55 +999,6 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     }
   });
   send.form.classList.add('chat-composer');
-  if (!isPhone) {
-    const roomChatActions = element('div', '', 'meczup-action-bar');
-    const directModel = studioSelect([
-      ['auto', 'Model: Otomatik (0 token)'],
-      ['pro', 'Model: Gemini Pro (En güçlü)'],
-      ['flash', 'Model: Gemini Flash (Dengeli)'],
-      ['lite', 'Model: Gemini Flash-Lite (En düşük token)']
-    ]);
-    directModel.setAttribute('aria-label', 'Doğrudan görev modeli');
-    const directLabel = agent
-      ? '⚡ ' + agent + ' görev olarak alsın (Meczup bilgide)'
-      : '⚡ ' + (roomNames[room] || room) + ' görev olarak alsın (Meczup bilgide)';
-    const directBtn = studioButton(directLabel, async () => {
-      const typed = message.value.trim();
-      const recent = (state.turns || []).slice(-4).map(t => 'Sen: ' + t.message).join('\n');
-      const brief = typed || recent;
-      if (!brief) throw new Error('Önce bu ' + (agent ? 'uzmana' : 'odaya') + ' verilecek görevi yaz.');
-      const send = extra => api('/api/hiyerarsi-islem', {
-        action: 'launch', request_id: newRequestId(),
-        work: scope.work || '', focus: window.activeFocusWork || '',
-        route: agent ? 'agent' : 'room',
-        room, ...(agent ? {agent} : {}),
-        model_choice: directModel.value,
-        title: brief.split('\n')[0].slice(0, 90), brief, ...extra
-      });
-      let launched;
-      try {
-        launched = await send({});
-      } catch (error) {
-        if (!error.data?.work_choice) throw error;
-        // S25-a: eser belirsiz — tek satır soru (son eser · başka eser · yeni eser / araştırma).
-        roomChatActions.querySelector('.work-choice')?.remove();
-        roomChatActions.append(workChoiceLine(error.data.work_choice, async picked => {
-          const again = await send(picked);
-          roomChatActions.querySelector('.work-choice')?.remove();
-          if (typed) { message.value = ''; rememberDraft(); }
-          notify('Görev başlatıldı: ' + ((again.room_plan || {}).line || ''));
-          if (typeof showPersonalStudio === 'function') await showPersonalStudio(again.work);
-        }));
-        return;
-      }
-      if (typed) { message.value = ''; rememberDraft(); }
-      notify('Görev başlatıldı: ' + (launched.stages || []).map(s => (roomNames[s.room] || s.room) + ' (' + s.agent + (s.model ? ' · ' + s.model : '') + ')').join(' → '));
-      if (typeof showPersonalStudio === 'function') await showPersonalStudio(launched.work);
-    });
-    directBtn.classList.add('meczup-action-primary');
-    roomChatActions.append(directBtn, directModel);
-    send.form.append(roomChatActions);
-  }
   const entry = element('div', '', 'chat-entry');
   entry.append(message, send.action);
   send.form.append(preview, status, entry);
@@ -2320,6 +2244,16 @@ function musicRequestCard(request, refresh) {
   return card;
 }
 
+// M17 (GEL-026-A3): sohbetle ya da kendiliğinden yapılabilen işlerin yedek formları ekran ortasında açık
+// durmaz; tek kapalı "Elle seçenekler" satırının altına iner (açılınca da haritayı daraltmaz).
+function elleSecenekler(...children) {
+  const details = companyDetails('Elle seçenekler');
+  details.classList.add('elle-secenekler');
+  details.dataset.elle = 'true';
+  details.append(...children);
+  return details;
+}
+
 function companyDetails(label) {
   const details = element('details');
   details.append(element('summary', label));
@@ -2621,19 +2555,33 @@ function companyJobCard(job, work, assets, refresh) {
         ...(confirmClip ? {source_clip:job.source_clip,confirmed_source_clip:confirmClip.checked} : {})});
     });
     const confirmClip = job.room==='Kurgu' && job.source_clip ? studioControl('input',{type:'checkbox',required:true}) : null;
-    card.append(studioButton('Bu görev için ajan çalışması başlat', () => {
-      setTaskTarget(agentTaskRole(job.agent), job.agent);
-      taskCompanyJob = job.id;
-      taskRevisionOf = (job.agent_tasks || []).find(task => task.state === 'Onay bekliyor')?.id || '';
-      byId('task-work').value = work.id;
-      byId('title').value = job.title.slice(0,90);
+    // M17 (GEL-026-A2): görev formu yok — ekip işinin brifi aynen ajana gider, sonuç bu işe döner.
+    const startAgent = studioButton('Ajan çalışmasını başlat', async () => {
       const campaign = job.campaign;
       const selected = campaign?.brief ? '\nSeçilen kampanya brifi: ' + JSON.stringify(campaign.brief) : '';
       const instruction = job.brief + selected + (job.source ? '\nDevralınan teslim v' + job.parent_version + ': ' + job.source.note : '');
       if (instruction.length > 4000) throw new Error('Birleşik brif 4000 karakteri aşıyor. Kaynakları ve kampanya brifini kısaltıp yeniden başlat.');
-      byId('brief').value = instruction;
-      showComposer(true);
-    }));
+      const payload = {title:job.title.slice(0,90), brief:instruction, mode:window.geminiConnected ? 'gemini' : 'demo',
+        assigned_role:agentTaskRole(job.agent), work:work.id, route:'agent', room:'', company_job:job.id,
+        include_context:true, skill_ids:[], include_personal_context:false,
+        room_review:Boolean(window.geminiConnected && ownerPref('oda-degerlendirme')),
+        revision_of:(job.agent_tasks || []).find(task => task.state === 'Onay bekliyor')?.id || '',
+        request_id:newRequestId()};
+      const send = async extra => {
+        const review = await api('/api/gorev-onizle', {...payload, ...extra});
+        return api('/api/gorev', {...payload, ...extra, context_approval:review.approval});
+      };
+      try { await send({}); }
+      catch (error) {
+        if (!error.data?.consent_required) throw error;
+        const extra = payload.room_review ? ' Ek ücretli oda Gemini denetimi de yapılacak.' : '';
+        if (!await askInline('Bu ajan çalışması ücretli model kullanıyor.' + extra + ' Gönderilsin mi?', startAgent, 'Gönder')) return;
+        await send({consent:true});
+      }
+      notify('Ajan çalışması başladı; sonuç bu işe gelecek.');
+      await refresh();
+    });
+    card.append(startAgent);
     delivery.form.append(studioField('Teslim notu', note), studioField('Teslim dosyası', asset), delivery.action);
     if(confirmClip)delivery.form.insertBefore(studioField('Kurgu çıktısının bu ses sürümü ve aralığıyla üretildiğini doğruluyorum',confirmClip),delivery.action);
     if (sources.length) delivery.form.insertBefore(studioField('Teslimin üretildiği ajan çalışması',source),delivery.action);

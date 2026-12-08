@@ -51,7 +51,7 @@
     'Odayla konuş':'Talk to the room', 'Onay':'Approval', 'Onaylar':'Approvals',
     'Onaylı ajan yöntemini, gerekiyorsa becerileri ve ilgili kuralları önizleyerek ekle':'Add the approved agent method, skills if needed and related rules, with a preview',
     'Onayını bekleyenler':'Awaiting your approval', 'Pencereyi kapat':'Close window', 'Performans':'Performance',
-    'Sohbet et':'Chat', 'Sohbet ve görev':'Chat and tasks', 'Sohbeti aç':'Open chat',
+    'Sohbet et':'Chat', 'Sohbet et · iş ver':'Chat · give work', 'Sohbet ve görev':'Chat and tasks', 'Sohbeti aç':'Open chat',
     'Sunucu ve yedekleme':'Server and backup', 'Sunucu çalışıyor':'Server running', 'Sunucuyu durdur':'Stop server',
     'Talimat':'Instruction', 'Telefon bağlantısı':'Phone connection', 'Telefon bağlı değil':'Phone not connected',
     'Telefon bağlı':'Phone connected', 'Telefon erişimini kaldır':'Remove phone access', 'Telefon paneli':'Phone panel',

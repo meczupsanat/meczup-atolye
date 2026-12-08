@@ -70,8 +70,8 @@ class PromptLabelsDoNotLeak(Fixture):
                 patch.object(atolye, 'ask_gemini', return_value=LEAK):
             review = self.fx.api('/api/sohbet-onizle', {'work': self.fx.work, 'room': 'Müzisyen',
                                                          'agent': 'Müzisyen', 'mode': 'gemini',
-                                                         'model': 'hafif', 'message': 'yazıyı yaz'})
-            text = self.room('yazıyı yaz', mode='gemini', model='hafif', approval=review['approval'],
+                                                         'model': 'hafif', 'message': 'yazı hakkında ne düşünüyorsun?'})
+            text = self.room('yazı hakkında ne düşünüyorsun?', mode='gemini', model='hafif', approval=review['approval'],
                              request_id=review['request_id'])
         self.assertNotIn('[kural]', text)
         self.assertNotIn('eser_hafızası', text)
@@ -93,7 +93,7 @@ class AutoModeUsesFreeModel(Fixture):
             return LEAK
         with patch.object(atolye, 'free_agent_model', return_value='gemini-4-hydrogen'), \
                 patch.object(atolye, 'free_tier_call', return_value=True), patch.object(atolye, 'ask_gemini', free):
-            text = self.room('antropoloji üzerine kısa bir yazı yaz')
+            text = self.room('antropoloji üzerine kısa bir yazı nasıl olur?')  # M17: emir iş olur; burada sohbet
         self.assertEqual(calls, [('gemini-4-hydrogen', 'Sohbet (ücretsiz)')])
         self.assertIn('varsayımla yazdım', text)
 

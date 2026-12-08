@@ -138,12 +138,13 @@ class UcretsizOnayTest(unittest.TestCase):
     # --- arayüz ---------------------------------------------------------------------------------
     def test_arayuz_onay_kutusunu_yalniz_ucretlide_acar(self):
         html = (WEB / 'index.html').read_text(encoding='utf-8')
-        self.assertIn('<label id="consent-label" hidden>', html)
+        self.assertNotIn('id="consent-label"', html)  # M17: görev formu yok
         desk = (WEB / 'atolye.js').read_text(encoding='utf-8')
         self.assertNotIn("notify('Gemini’ye metin gönderimi için onay ver.'", desk)
-        self.assertEqual(desk.count('error.data?.consent_required'), 2)
-        self.assertIn("if (!payload.include_context && review.free)", desk)
+        self.assertEqual(desk.count('error.data?.consent_required'), 1)
         studio_js = (WEB / 'calisma.js').read_text(encoding='utf-8')
+        # M17: ekip işinden ajan çalışması — ücretsizse soru yok, ücretliyse sunucu isteyince tek satır soru.
+        self.assertIn("if (!error.data?.consent_required) throw error;", studio_js)
         # Tek çağrılık önizleme ücretsizde gösterilmez.
         self.assertEqual(studio_js.count('if (result.free) return execute();'), 1)
         # M3b-2: elle 'Taslağı üret' (hedef tezgâhı) kalktı; o yoldaki tek preview.free de gitti.

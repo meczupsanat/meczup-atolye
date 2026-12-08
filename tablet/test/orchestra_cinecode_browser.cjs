@@ -68,11 +68,13 @@ finally:fx.doCleanups()
   assert.ok(bottomBox&&bottomBox.height>=resizedDock.height,JSON.stringify({resizedDock,bottomBox}));
   for(let i=0;i<6;i++) await page.keyboard.press('ArrowDown');
 
-  // Verify workless room/agent chat opens cleanly without 'Bu odaya erişim verilmiş bir eser ekle' wall + has Görev ver
+  // Verify workless room/agent chat opens cleanly without 'Bu odaya erişim verilmiş bir eser ekle' wall.
+  // M17 (GEL-026-A2): ayrı "Görev ver" yok; tek kutu + köşede model ("Otomatik").
   await page.evaluate(()=>showConversation('Tasarı','Proje Yürütücüsü',''));
   const agentDialog=page.getByRole('dialog',{name:'Proje Yürütücüsü sohbeti',exact:true});
   await agentDialog.waitFor();
-  assert.equal(await agentDialog.getByRole('button',{name:'Görev ver',exact:true}).isVisible(),true);
+  assert.equal(await agentDialog.getByRole('button',{name:'Görev ver',exact:true}).count(),0);
+  assert.equal(await agentDialog.getByLabel('Mesaj',{exact:true}).isVisible(),true);
   await agentDialog.getByRole('button',{name:'Proje Yürütücüsü sohbetini kapat',exact:true}).click();
 
   await page.evaluate(work=>showConversation('Tasarı','',work),info.work);

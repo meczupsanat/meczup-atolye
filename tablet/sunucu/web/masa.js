@@ -65,7 +65,6 @@ if (!isPhone) {
     meczupChatDraft = brief;
     studioAction(byId('bottom-brief').querySelector('[type="submit"]'), () => showMeczupChat(brief));
   });
-  byId('task-form').addEventListener('reset', () => { byId('quick-brief').value = ''; });
 
   byId('bottom-file').addEventListener('click', event => studioAction(event.currentTarget, async () => {
     const {works} = await api('/api/eserler');

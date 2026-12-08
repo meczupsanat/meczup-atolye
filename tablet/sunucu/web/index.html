@@ -113,7 +113,7 @@
     </section>
     <div class="overview" id="overview">
    <section class="panel map" aria-labelledby="map-title">
-    <div class="section-head"><h2 id="map-title">Çalışma odaları</h2><button id="back-to-rooms" class="quiet graph-back" type="button" hidden>← Tüm odalar</button><button id="assign-room" class="quiet" type="button" hidden>Odaya görev ver</button><button id="room-chat" class="quiet" type="button" hidden>Odayla konuş</button><button id="room-marketing" class="quiet" type="button" hidden>Kampanyalar</button><button id="room-analysis" class="quiet" type="button" hidden>Performans</button><button id="room-ledger" class="quiet" type="button" hidden>Eser muhasebesi</button><span class="live-total" id="active">0 etkin görev</span></div>
+    <div class="section-head"><h2 id="map-title">Çalışma odaları</h2><button id="back-to-rooms" class="quiet graph-back" type="button" hidden>← Tüm odalar</button><button id="room-chat" class="quiet" type="button" hidden>Odayla konuş</button><button id="room-marketing" class="quiet" type="button" hidden>Kampanyalar</button><button id="room-analysis" class="quiet" type="button" hidden>Performans</button><button id="room-ledger" class="quiet" type="button" hidden>Eser muhasebesi</button><span class="live-total" id="active">0 etkin görev</span></div>
     <div id="room-graph" class="room-graph" aria-label="Atölye bağlantıları">
      <svg id="graph-links" viewBox="0 0 720 460" preserveAspectRatio="none" aria-hidden="true"></svg>
      <button id="graph-hub" class="graph-node graph-hub" type="button" aria-label="Meczup"><span class="graph-signature" aria-hidden="true">Meczup</span></button>
@@ -132,8 +132,7 @@
        <button class="quiet" id="agent-clear-date" type="button" hidden>Tüm tarihler</button>
        <div id="agent-history-list"></div>
       </details>
-      <button class="quiet agent-assign" id="assign-agent" type="button" hidden>Bu ajana görev ver</button>
-      <button class="quiet agent-assign" id="agent-chat" type="button">Sohbet et</button>
+      <button class="quiet agent-assign" id="agent-chat" type="button">Sohbet et · iş ver</button>
       </div>
      </aside>
     </div>
@@ -143,30 +142,6 @@
     <div class="section-head"><h2 id="resource-title"></h2></div>
     <p id="resource-status"></p>
     <div id="resource-items"></div>
-   </section>
-   <section class="panel compose" aria-labelledby="compose-title">
-    <div class="section-head"><h2 id="compose-title">Yeni talimat</h2></div>
-    <form id="task-form" hidden>
-     <div id="target-agent" class="target-agent" hidden><span id="target-agent-name"></span><button class="quiet" id="clear-agent" type="button">Kaldır</button></div>
-     <label for="title">Başlık</label><input id="title" maxlength="90" required placeholder="Örn. Eşik · Klip girişi">
-     <label for="brief">Talimat</label><textarea id="brief" rows="5" maxlength="4000" required placeholder="Ne yapılmasını istiyorsun?"></textarea>
-     <p id="model-tier-hint" class="model-hint" hidden></p>
-     <div id="mode-row"><label for="mode">Çalışma biçimi</label><select id="mode"><option value="demo">Yerel demo · örnek ajan yanıtları</option><option id="gemini-option" value="gemini" disabled>Gemini · anahtar bekleniyor</option></select></div>
-     <p id="demo-label" class="sub" hidden>Yerel demo</p>
-     <label id="task-work-label" for="task-work">Eser</label><select id="task-work"><option value="">Genel görev</option></select>
-     <label id="task-context-label"><input id="task-context" type="checkbox" checked> Onaylı ajan yöntemini, gerekiyorsa becerileri ve ilgili kuralları önizleyerek ekle</label>
-     <label id="task-personal-label"><input id="task-personal" type="checkbox"> Meczup'un onaylı kişisel çalışma ilkelerini de önizleyerek ekle</label>
-     <details id="task-skills" hidden><summary>Bu göreve izinli beceri ekle</summary>
-       <p class="sub">Yalnız seçili eser ve ajanın önceden onaylanmış becerileri. Yerel demo, beceriyi gerçek modelle çalıştırmaz.</p>
-       <div id="task-skill-items"></div>
-     </details>
-     <section id="task-context-preview" hidden></section>
-     <div id="consent-area" class="consent" hidden>
-      <p id="model-info"></p>
-      <label id="consent-label" hidden><input id="consent" type="checkbox"> Bu görev ücretli model kullanıyor (maliyeti önceden bilinmiyor; kayıtlı bütçe sınırları uygulanır): başlığın, talimatın ve ajan notlarının Gemini’ye gönderilmesini onaylıyorum.</label>
-     </div>
-     <button class="primary submit" type="submit">Meczup’a gönder</button>
-    </form>
    </section>
    </div>
   </div>

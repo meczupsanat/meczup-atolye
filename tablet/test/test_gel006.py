@@ -172,14 +172,14 @@ class MeczupDialogueTest(unittest.TestCase):
         self.assertIn('Yeni talimat',page)
         with urlopen(Request(self.fx.address+'/masa.js'),timeout=5) as response:
             source=response.read().decode()
-        block=source[source.index("byId('bottom-brief').addEventListener('submit'"):
-                     source.index("byId('task-form').addEventListener('reset'")]
+        block=source[source.index("byId('bottom-brief').addEventListener('submit'"):]
+        block=block[:block.index('});')+3]
         self.assertIn('showMeczupChat(brief)',block)
         self.assertNotIn('showComposer(true)',block)
         with urlopen(Request(self.fx.address+'/meczup-dialogue.js'),timeout=5) as response:
             chat=response.read().decode()
         self.assertIn('chosenTextFrom',chat)
-        self.assertIn('meczupTaskDraft',chat)
+        self.assertNotIn('meczupTaskDraft',chat)  # M17: taslak formu yok, iş sunucuda başlar
         self.assertNotIn("api('/api/gorev'",chat)
 
     def test_owner_only_and_backup_preserves_chat(self):

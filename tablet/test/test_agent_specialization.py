@@ -55,7 +55,7 @@ class AgentSpecializationTest(unittest.TestCase):
                                     'brief':'Onaylı girdiyle sahne planı hazırla.'})['id']
 
     def chat(self, work=None, job='', mode='local', **extra):
-        data={**self.scope,'work':work or self.work,'job':job,'message':'Video taslağı hazırla.',
+        data={**self.scope,'work':work or self.work,'job':job,'message':'Video taslağı için ne önerirsin?',  # M17: emir kipi doğrudan iş olur; burada sohbet
               'mode':mode,'include_memory':True,'include_history':False,**extra}
         return data
 

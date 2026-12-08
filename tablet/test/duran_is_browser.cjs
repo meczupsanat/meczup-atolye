@@ -55,7 +55,7 @@ finally:fx.doCleanups()
   await tasari.click();await tasari.click();
   assert.equal(await page.locator('#map-title').textContent(),'Tasarı Odası');
   assert.ok(await page.locator('#room-chat').isVisible());
-  assert.ok(await page.locator('#assign-room').isVisible());
+  assert.equal(await page.locator('#assign-room').count(),0);  // M17: iş oda sohbetinde verilir
   await page.locator('#back-to-rooms').click();
   assert.equal(await page.locator('#map-title').textContent(),'Çalışma odaları');
   assert.deepEqual(pageErrors,[]);
