@@ -105,7 +105,7 @@ def _submit_prepared(db,preview,version,root):
     try:
         result=company_ops.delivery_action(db,{
             "job":preview["job"],"version":preview["company_version"],
-            "action":"deliver","note":note,"asset":asset or ""},root)
+            "action":"deliver","note":note,"asset":asset or ""},root,auto=True)  # c5: ajan teslimi aralığı kendisi doğrular
     except Exception:
         if target is not None:
             target.unlink(missing_ok=True)

@@ -50,7 +50,7 @@ class DeliveryBridgeTests(unittest.TestCase):
             result=bridge.submit(self.db,"g1",0,v,Path("."),authorized=True)
             deliver.assert_called_once_with(self.db,{
                 "job":"j1","version":0,"action":"deliver",
-                "note":"Eşik için kaynak ve zaman bilgileri bulunan storyboard taslağı.","asset":""},Path("."))
+                "note":"Eşik için kaynak ve zaman bilgileri bulunan storyboard taslağı.","asset":""},Path("."),auto=True)
             self.assertEqual(result["kind"],"company_delivery_pending_review")
             self.assertEqual(result["sha256"],preview["sha256"])
 
@@ -111,7 +111,7 @@ class DeliveryBridgeTests(unittest.TestCase):
 
     def test_failed_company_gate_rolls_back_partial_database_writes(self):
         v=self.draft("Eşik"+"c"*3000)
-        def partial_write(db,data,root):
+        def partial_write(db,data,root,**_):
             db.execute("INSERT INTO company_deliveries VALUES (?,?,?)",
                        ("j1",1,"partial"))
             raise ValueError("gate failed after write")

@@ -520,13 +520,15 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
                         'creative_preferences':[json.loads(r['args']).get('_creative_preferences') for r in operations],
                         'artistic_acceptance':'pending','external_actions':False}
                 result=project_center.save_file(db,root,run['work'],'meczup-calisma-sonucu.json',json.dumps(report,ensure_ascii=False,indent=2).encode(),job['room'],job['agent'])
-                current=company_ops.latest_delivery(db,job['id'])
-                company_ops.delivery_action(db,{'job':job['id'],'version':current['version'] if current else 0,
-                    'action':'deliver','asset':result['asset'],'note':'Yerel çalışma tamamlandı. Dosyalar ve kaynak özetleri ekte, insan incelemesi bekliyor.'},root)
-                delivery=company_ops.latest_delivery(db,job['id'])
                 chunked=db.execute('SELECT 1 FROM episode_translation_runs WHERE run=?',(identity,)).fetchone() or db.execute('SELECT 1 FROM promotion_production_runs WHERE run=?',(identity,)).fetchone()
                 outputs={out['asset']:out for original,operation in zip(operations,report['operations']) if not chunked or not (json.loads(original['args']).get('_translation_part') or json.loads(original['args']).get('_promotion_input')) for out in operation.get('outputs',[])}
                 if len(outputs)>31:raise ValueError('Bir teslimde en çok 31 araç dosyası olabilir; hedefi aşamalara böl.')
+                current=company_ops.latest_delivery(db,job['id'])
+                # c5 kusuru: sahip ses aralığını sabitlediyse teslimi Atölye kendisi doğrular (auto).
+                company_ops.delivery_action(db,{'job':job['id'],'version':current['version'] if current else 0,
+                    'action':'deliver','asset':result['asset'],'note':'Yerel çalışma tamamlandı. Dosyalar ve kaynak özetleri ekte, insan incelemesi bekliyor.'},root,
+                    auto=True,outputs=[a for a,o in outputs.items() if o.get('role')!='Kaynak'])
+                delivery=company_ops.latest_delivery(db,job['id'])
                 project_center.bundle_save(db,{'job':job['id'],'version':delivery['version'],'files':[
                     {'asset':result['asset'],'role':'Ana çıktı','rights':'Kontrol gerekiyor'},
                     *[{'asset':identity,'role':out['role'] if out.get('role') in ('Kaynak','Ek','Altyazı','Kapak') else 'Altyazı' if out['name'].endswith('.srt') else 'Ek','rights':'Kontrol gerekiyor'} for identity,out in outputs.items()]]},root)

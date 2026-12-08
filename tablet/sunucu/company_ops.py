@@ -298,14 +298,15 @@ def latest_delivery(db, job):
                       (job,)).fetchone()
 
 
-def delivery_action(db, data, root):
+def delivery_action(db, data, root, auto=False, outputs=()):
+    """``auto``/``outputs``: teslimi Atölye'nin kendisi (ajan çalışması) veriyor; yalnız sunucu kodu geçirir."""
     identity = studio.field(data, 'job', 32)
     job = db.execute('SELECT * FROM company_jobs WHERE id=?', (identity,)).fetchone()
     if not job:
         raise ValueError('Ekip görevi bulunamadı.')
     work = job['work']
     studio.scope(db, dict(job))
-    delivery_lineage.guard(db,job,data,root)
+    delivery_lineage.guard(db,job,data,root,auto=auto,outputs=outputs)
     # Campaigns pin their own approved audio as well as the immediate parent.
     import opportunity_campaigns
     opportunity_campaigns.guard_delivery(db, job, data, root)
@@ -334,7 +335,8 @@ def delivery_action(db, data, root):
         version += 1
         db.execute('INSERT INTO company_deliveries VALUES (?,?,?,?,?,?)',
                    (identity, version, note, asset or None, digest, studio.stamp()))
-        delivery_lineage.record(db,identity,version,asset,digest)
+        delivery_lineage.record(db,identity,version,asset,digest,
+                                [o for o in outputs if o != asset] if auto else ())
         delivery_review.auto_claims(db, identity, version)  # M17-c5: kampanya kaynağı teslime kendisi bağlanır
         import scope_brake
         scope_brake.capture(db, note, source='Oda teslimi', work=work, room=job['room'], agent=job['agent'])  # S21
