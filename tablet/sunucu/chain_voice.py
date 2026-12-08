@@ -9,6 +9,7 @@ S9 (4 Aralık kullanıcı kararı): eski onay türleri de aynı sesle gelir — 
 ve Meczup'un son onay paketi.
 """
 import hashlib
+import json
 import re
 
 import workspace_tools as studio
@@ -25,13 +26,13 @@ def _has(db, table):
     return bool(db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone())
 
 
-def post(db, key, text):
-    """Meczup sohbetine bildirim turu (sahip mesajı yok). Aynı anahtar bir kez."""
+def post(db, key, text, limit=2000):
+    """Meczup sohbetine bildirim turu (sahip mesajı yok). Aynı anahtar bir kez. M26: sonuç metni daha uzun olabilir."""
     request_id = 'bildirim:' + hashlib.sha256(key.encode()).hexdigest()[:40]
     if db.execute('SELECT 1 FROM meczup_conversation WHERE request_id=?', (request_id,)).fetchone():
         return False
     db.execute('INSERT INTO meczup_conversation VALUES(?,?,?,?,?,?,?,?,?)',
-               (studio.identifier(), request_id, '', text[:2000], 'bildirim', '', 0, '', studio.stamp()))
+               (studio.identifier(), request_id, '', text[:limit], 'bildirim', '', 0, '', studio.stamp()))
     return True
 
 
@@ -160,20 +161,51 @@ def _chain_jobs(db):
 
 
 def _packages(db, titles, since):
-    """Meczup'un son onay paketi: Meczup'un kendi sözüyle, her tur için bir kez."""
+    """Meczup'un son paketi. M26 (sahip, 8 Aralık): sohbete kayıt ya da "kararın kartta" satırı değil, sonucun
+    kendisi gelir (yazının / dosyanın kendisi); sahip doğal dille cevap verir (düzelt / paylaş / teşekkürler /
+    sil). Sonuç işin verildiği sohbete düşer: oda sohbetinden verilen iş o oda sohbetine de. Her tur bir kez."""
+    import chain_keeper
     posted = 0
     if not _has(db, 'hierarchy_chains'):
         return 0
     for row in db.execute("SELECT run,work,goal,revision_round,supervisor FROM hierarchy_chains "
                           "WHERE state IN ('awaiting_owner_approval','awaiting_owner') AND updated>=?", (since,)).fetchall():
         goal = _goal_text(db, row['goal'])
+        found = chain_keeper.result(db, row['run'], row['revision_round'])
+        text = chain_keeper.result_message(found)
+        key = f"paket:{row['run']}:{row['revision_round']}"
+        if text:
+            if post(db, key, text, limit=chain_keeper.RESULT_LIMIT + 1500):
+                posted += 1
+                _to_room(db, row['run'], key, text)
+            continue
         direct = row['supervisor'] and row['supervisor'] != 'Meczup'
         room = row['supervisor'] if direct else ''
-        message = (f"“{goal}” teslimi hazır; onayını bekliyor." if direct else
-                   f"“{goal}” işinin son paketini topladım; onayını bekliyorum.")
-        if post(db, f"paket:{row['run']}:{row['revision_round']}", line(room, titles.get(row['work'], ''), message)):
+        message = f"“{goal}” hazır; eserde."
+        if post(db, key, line(room, titles.get(row['work'], ''), message, ask=False)):
             posted += 1
     return posted
+
+
+def _to_room(db, run, key, text):
+    """İş bir oda sohbetinden verildiyse sonuç o sohbete de düşer (bir kez)."""
+    import chain_keeper
+    import meczup_intent
+    conversation = chain_keeper.conversation_of(db, run)
+    if conversation == 'meczup' or not _has(db, 'conversation'):
+        return False
+    try:
+        scope = meczup_intent.parse_conversation(conversation)
+    except ValueError:
+        return False
+    marker = 'bildirim:' + hashlib.sha256(key.encode()).hexdigest()[:40]
+    if db.execute('SELECT 1 FROM conversation WHERE id=?', (marker[:64],)).fetchone():
+        return False
+    speaker = scope['agent'] or ROOMS.get(scope['room'], scope['room'])
+    db.execute('INSERT INTO conversation VALUES (?,?,?,?,?,?,?,?)',
+               (marker[:64], scope['work'], scope['room'], scope['agent'], '',
+                json.dumps([{'agent': speaker, 'text': text[:6000]}], ensure_ascii=False), '[]', studio.stamp()))
+    return True
 
 
 def _approved(db, titles, since):
@@ -181,8 +213,11 @@ def _approved(db, titles, since):
     posted = 0
     if not _has(db, 'hierarchy_chains'):
         return 0
+    import chain_keeper
     for row in db.execute("SELECT run,work,goal,revision_round FROM hierarchy_chains "
                           "WHERE state='approved' AND updated>=?", (since,)).fetchall():
+        if chain_keeper.decided_in_chat(db, row['run'], row['revision_round']):
+            continue  # M26: sahip sohbette cevap verdi; Meczup'un cevabı o turda
         goal = _goal_text(db, row['goal'])
         if post(db, f"onaylandi:{row['run']}:{row['revision_round']}",
                 line('', titles.get(row['work'], ''), f"“{goal}” onaylandı; teslimler esere işlendi.", ask=False)):

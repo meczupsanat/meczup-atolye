@@ -1,6 +1,6 @@
 // Cihazda görüldü: duran iş "çalışıyor" görünüyordu ve Tasarı odasına dokununca düğmeler çıkmadan genel görünüme
 // dönülüyordu. Burada: üst çubuk "1 iş durdu", Bugün'de "İşlem gerekiyor" altında neden + Yeniden dene; sohbet
-// satırında Durdu + Yeniden dene + Geri al; açık odaya yeniden dokunmak odayı kapatmaz, oda düğmeleri görünür.
+// satırında Durdu + Yeniden dene + Geri al (M26: denemeyle düzelmeyen neden; geçici olan sessizce yeniden denenir); açık odaya yeniden dokunmak odayı kapatmaz, oda düğmeleri görünür.
 const assert=require('node:assert/strict'),path=require('node:path');
 const {spawn}=require('node:child_process'),readline=require('node:readline');const {chromium}=require('playwright');
 (async()=>{
@@ -13,7 +13,7 @@ fx=fixtures.WorkflowOperationsTest('test_concurrent_retries_claim_only_one_execu
 r=fx.api('/api/meczup-sohbet',{'mode':'local','message':'antropoloji üzerine kısa bir yazı yaz','include_shared':False,
   'include_plan_status':False,'auto_intent':True,'request_id':atolye.studio.identifier()})
 with atolye.database() as db:
-  db.execute("UPDATE personal_runs SET state='blocked',error='Gemini 90 saniye içinde cevap vermedi.' WHERE id=?",(r['launch']['run'],))
+  db.execute("UPDATE personal_runs SET state='blocked',error='Gemini HTTP 403. Anahtarın bu modele izni yok.' WHERE id=?",(r['launch']['run'],))
   db.execute("UPDATE personal_tool_operations SET state='blocked' WHERE run=?",(r['launch']['run'],))
 with atolye.database() as db:
   db.execute('BEGIN IMMEDIATE');stopped_runs.cycle(db)
@@ -38,7 +38,7 @@ finally:fx.doCleanups()
   const chat=page.getByRole('dialog',{name:'Meczup sohbeti',exact:true});
   const launch=chat.locator('.is-blocked').first();
   await launch.waitFor();
-  assert.match(await launch.textContent(),/Durdu · Gemini 90 saniye içinde cevap vermedi/);
+  assert.match(await launch.textContent(),/Durdu · Gemini HTTP 403\. Anahtarın bu modele izni yok/);
   assert.deepEqual(await launch.locator('button').evaluateAll(b=>b.map(x=>x.textContent.trim())),['Yeniden dene','Geri al']);
   // Bugün: İşlem gerekiyor altında neden + Yeniden dene.
   await page.locator('#open-today').click();
@@ -46,7 +46,7 @@ finally:fx.doCleanups()
   await lane.waitFor();
   await lane.locator('summary').click();
   const row=lane.locator('li',{hasText:'antropoloji üzerine kısa bir yazı yaz'});
-  assert.match(await row.textContent(),/Durdu · Gemini 90 saniye içinde cevap vermedi/);
+  assert.match(await row.textContent(),/Durdu · Gemini HTTP 403\. Anahtarın bu modele izni yok/);
   await row.getByRole('button',{name:'Yeniden dene',exact:true}).click();
   await page.waitForFunction(()=>!/iş durdu/.test(document.getElementById('atelier-live-status').textContent));
   await page.locator('#open-today').click();

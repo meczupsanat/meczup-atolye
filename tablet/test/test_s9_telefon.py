@@ -147,10 +147,11 @@ class ChainVoiceS9Tests(PhoneBase):
                        "VALUES(?,?,?,?,?,?,?,?)", (run, self.work, 'Eşik için klip girişi hazırla', 'meczup', 'Meczup',
                                                    'awaiting_owner_approval', studio.stamp(), studio.stamp()))
             chain_voice.sync(db)
-        notes = [n for n in self.notices() if 'son paketini' in n]
+        # M26: sonucun metni yoksa (kayıt dışı eski zincir) tek satır; "kararın kartta" yok.
+        notes = [n for n in self.notices() if 'klip girişi' in n]
         self.assertEqual(len(notes), 1)
         self.assertNotIn('bildirdi', notes[0])
-        self.assertIn('“Eşik için klip girişi hazırla” işinin son paketini topladım; onayını bekliyorum.', notes[0])
+        self.assertEqual('Eşik: “Eşik için klip girişi hazırla” hazır; eserde.', notes[0])
 
     def test_notices_stay_out_of_model_history_offer_and_context(self):
         tecrit = self.fx.api('/api/eser', {'title': 'Tecrit', 'kind': 'Video', 'rooms': ['Kurgu']})['id']

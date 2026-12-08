@@ -10,6 +10,8 @@ import secrets
 import shutil
 import xml.etree.ElementTree as ET
 import socket
+import ssl
+import http.client
 import sqlite3
 import sys
 import tempfile
@@ -95,6 +97,7 @@ import music_generation
 import model_catalog
 import model_learning
 import stopped_runs
+import chain_keeper
 import model_usage
 import paid_requests
 import production
@@ -493,6 +496,7 @@ def initialize():
         learning_loop.initialize(db)
         model_learning.initialize(db)
         stopped_runs.initialize(db)
+        chain_keeper.initialize(db)
         model_gateway.initialize(db)
         orchestra_ops.initialize(db)
         orchestra_lifecycle.initialize(db)
@@ -1220,9 +1224,17 @@ def gemini_request(model, action, payload, key):
     except urllib.error.URLError as exc:
         if isinstance(getattr(exc, 'reason', None), (TimeoutError, socket.timeout)):
             raise GeminiTimeout(f'Gemini {limit} saniye içinde cevap vermedi (zaman aşımı).') from None
+        reason = getattr(exc, 'reason', None)
+        if isinstance(reason, ssl.SSLError):
+            # M26: "bağlantı tamamlanamadı" yerine neden (ağ / kota / anahtar / güvenli bağlantı).
+            raise RuntimeError('Gemini\'ye ulaşılamadı: güvenli bağlantı kurulamadı (cihaz saati ya da ağ).') from None
         raise RuntimeError('Gemini\'ye ulaşılamadı (ağ bağlantısı yok ya da kesildi).') from None
-    except (OSError, ValueError):
-        raise RuntimeError('Gemini bağlantısı tamamlanamadı (ağ ya da okunamayan cevap).') from None
+    except (ConnectionError, http.client.HTTPException, ssl.SSLError):
+        raise RuntimeError('Gemini bağlantısı tamamlanamadı: cevap gelirken bağlantı koptu (ağ).') from None
+    except ValueError:
+        raise RuntimeError('Gemini bağlantısı tamamlanamadı: cevap okunamadı (bozuk ya da yarım cevap).') from None
+    except OSError:
+        raise RuntimeError('Gemini bağlantısı tamamlanamadı: cevap gelirken bağlantı koptu (ağ).') from None
 
 
 def _paid_only_model(model):
@@ -2762,6 +2774,62 @@ class Handler(BaseHTTPRequestHandler):
                 'summary': (result.get('room_plan') or {}).get('line')
                            or meczup_intent.stage_summary(result['stages'], room_files.ROOM_NAMES)}
 
+    def result_reply_action(self, db, message, conversation):
+        """M26: mesaj, sohbete gelmiş bir sonuca verilen cevap mı? (0 token, kuralla)"""
+        read = chain_keeper.read(message)
+        if not read:
+            return None
+        kind, extra = read
+        if kind == 'undo':
+            run = chain_keeper.last_removal(db, conversation)
+            return {'kind': 'undo', 'run': run} if run else None
+        found = chain_keeper.pending(db, conversation)
+        if not found:
+            return None
+        return {'kind': kind, 'extra': extra, 'message': message, **found}
+
+    def apply_result_reply(self, act):
+        """M26: sahibin cevabını uygular; Meczup tek satırla söyler. Sonraki sonuç yine aynı sohbete gelir."""
+        kind, run = act['kind'], act['run']
+        try:
+            if kind in ('undo', 'delete'):
+                with database() as db:
+                    db.execute('BEGIN IMMEDIATE')
+                    if kind == 'undo':
+                        chain_keeper.restore(db, run)
+                        return 'Geri getirdim.'
+                    chain_keeper.remove(db, run)
+                    chain_keeper.mark_decided(db, run, act['round'], via='silindi')
+                    return 'Sildim. İstersen “geri al” de.'
+            pro_model = live_default_gemini_model(prefer_pro=True) if API_KEY else ''
+            data = {'action': 'decide', 'run': run, 'chain': run, 'confirmed': True}
+            if kind == 'revise':
+                data.update(decision='revise', note=str(act['extra'] or act['message'])[:2000])
+            else:
+                data.update(decision='approve')
+                if kind == 'share':
+                    data.update(schedule_publications=True, publish_at=studio.stamp())
+                    if act['extra']:
+                        data['platforms'] = act['extra']
+            if kind != 'revise':  # "onaylandı" haberi ayrıca gelmesin (cevap bu turda)
+                with database() as db:
+                    db.execute('BEGIN IMMEDIATE')
+                    chain_keeper.mark_decided(db, run, act['round'])
+            adv_fn = (lambda prompt: ask_gemini(resolve_live_gemini_tier('strong'), prompt,
+                                                purpose='Sınırlı Danışman')) if API_KEY else None
+            out = atelier_hierarchy.decide_owner_package(
+                database, asset_root(), data, api_key=API_KEY, default_gemini_model=pro_model,
+                model_resolver=choose_zero_token_stage_model, advisor_call=adv_fn, wake_event=WAKE)
+        except (ValueError, OSError, RuntimeError) as exc:
+            return 'Olmadı: ' + str(exc)[:300]
+        if kind == 'revise':
+            return 'Tamam, düzeltiyorum.'
+        if kind == 'share':
+            plats = [p['platform'] for p in out.get('scheduled_publications') or []]
+            return 'Paylaşıma verdim' + (': ' + ', '.join(plats) if plats else '') + '.'
+        thanks = re.search(r'teşekkür|tesekkur|sağ ?ol|sag ?ol|eline|ellerine|eyvallah', str(act['message']).casefold())
+        return 'Rica ederim.' if thanks else 'Tamam, kapattım.'
+
     def conversation(self, data, preview=False):
         with database() as db:
             context = studio.chat_context(db, data, asset_root(), company_ops.methods)
@@ -2786,9 +2854,14 @@ class Handler(BaseHTTPRequestHandler):
                 model_call_by_tier=tier_fn,
                 root=asset_root(),
             )
-        if cmd_reply:
+        result_act = None
+        if not cmd_reply:  # M26: oda sohbetine gelen sonuca doğal dille cevap
+            with database() as db:
+                result_act = self.result_reply_action(
+                    db, data.get('message', ''), f'room:{context[0] or ""}:{context[1] or ""}:{context[2] or ""}')
+        if cmd_reply or result_act:
             speaker = context[2] or (context[4][0] if context[4] else context[1] or 'Meczup')
-            answers = [(speaker, cmd_reply)]
+            answers = [{'agent': speaker, 'text': cmd_reply or self.apply_result_reply(result_act)}]
         elif mode == 'gemini':
             approval = studio.field(data, 'approval', 64)
             identity = studio.field(data, 'request_id', 32)
@@ -3916,7 +3989,12 @@ class Handler(BaseHTTPRequestHandler):
                 )
                 intent = None
                 offer = None
+                result_act = None
                 if data.get('auto_intent') is True and not cmd_reply:
+                    # M26: sohbete gelen sonuca doğal dille cevap (düzelt / paylaş / teşekkürler / sil / geri al).
+                    with database() as db:
+                        result_act = self.result_reply_action(db, data.get('message', ''), 'meczup')
+                if data.get('auto_intent') is True and not cmd_reply and not result_act:
                     with database() as db:
                         works = meczup_intent.works_for(db)
                         agreed = meczup_intent.affirmation(data.get('message', ''), works)
@@ -3937,6 +4015,8 @@ class Handler(BaseHTTPRequestHandler):
                 launched = None
                 if cmd_reply:
                     answer = cmd_reply
+                elif result_act:
+                    answer = self.apply_result_reply(result_act)
                 elif offer:
                     try:
                         with database() as db:

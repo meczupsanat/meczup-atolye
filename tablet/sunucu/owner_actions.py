@@ -13,7 +13,8 @@ S28 (`owner_touch.py`) sahibin dokunuşlarını sayıyor ve haftada bir, 5+ tekr
       diyorsun → bu cihazdaki ayar (`meczup-ayar-baglam-onizle`) kapanır.
     - **Bir adımı Meczup yapsın**: ücretli anahtar yokken (her çağrı ücretsiz katmanda, çift ücret
       olamaz) zaman aşımı ya da ağ kopmasıyla duran işi sen yeniden deniyorsun → `stopped_runs` bu
-      durumda da kendisi yeniden dener (en çok 3 kez, 10 dakika arayla).
+      durumda da kendisi yeniden dener (en çok 5 kez, artan arayla). M26: bu artık varsayılan; öneri yalnız
+      sahip kuralı kapattıysa ve yine elle deniyorsa açılır.
 * Kod gerektirenler (eşleşen mekanizma yok) S28'in haftalık yolundan "Sonraki tur" kutusuna düşer;
   M2c'nin kod aracı önerileri de oraya gider (`model_learning`). Bir dokunuş grubu buradaki bir
   mekanizmanın kapsamındaysa (ör. paylaşım/yorum onayı S1 güveninin kapsamında) Sonraki tur'a yazılmaz.
@@ -82,7 +83,7 @@ REMEDIES = {
 EMPTY_WORK_DAYS = 3
 PROTECTED_TITLES = {'eşik', 'esik', 'tecrit', 'iz ve gölge', 'iz ve golge', 'ses ve yankı', 'ses ve yanki'}
 
-_UNCERTAIN = re.compile(r'cevap vermedi|zaman aşımı|ulaşılamadı|bağlantısı tamamlanamadı', re.IGNORECASE)
+_UNCERTAIN = re.compile(r'cevap vermedi|zaman aşımı|ulaşılamadı|bağlantısı tamamlanamadı|koptu', re.IGNORECASE)
 
 
 def _has(db, table):
@@ -135,9 +136,19 @@ def _paid_key():
     return autonomy_policy.paid_gemini_ready()
 
 
+def rule_off(db, key):
+    """Sahip bu kuralı açıkça kapattı mı (Geri al / Ayarlar)? Hiç karar verilmediyse kapalı sayılmaz."""
+    if not _has(db, 'owner_rules'):
+        return False
+    row = db.execute('SELECT value FROM owner_rules WHERE key=?', (key,)).fetchone()
+    return bool(row and row[0] == '0')
+
+
 def retry_free_allowed(db, reason):
-    """stopped_runs: sahip "Meczup denesin" dediyse ve ücretli anahtar yoksa belirsiz durmayı da yeniden dene."""
-    return uncertain(reason) and rule_on(db, 'yeniden_ucretsiz') and not _paid_key()
+    """stopped_runs: ücretli anahtar yoksa (her çağrı ücretsiz katmanda, çift ücret olamaz) Meczup takılan işi
+    kendisi yeniden dener. M26 (sahip, 8 Aralık): bu artık varsayılan; M4'teki "3 kez elle denedin" önerisi
+    beklenmez. Sahip kuralı açıkça kapattıysa (eski M4 satırında Geri al) denemez."""
+    return not _paid_key() and not rule_off(db, 'yeniden_ucretsiz')
 
 
 def note_owner_retry(db, reason):
@@ -413,13 +424,14 @@ def sweep(db, now=None):
             out.append(_open(db, 'yorum_rutin', n, f'Son 7 günde {n} rutin yanıtı sen onayladın; otomatik yanıt kapalı. '
                                                    'Soru, hassas ve her zaman onay gerekenler yine sana gelir.'))
     # Bir adımı Meczup yapsın: ücretli anahtar yokken zaman aşımıyla duran işi sahip elle yeniden deniyor.
-    if not rule_on(db, 'yeniden_ucretsiz') and not _paid_key() and not _blocked(db, 'yeniden_ucretsiz', '', now):
+    # M26: ücretsiz katmanda yeniden deneme varsayılan; öneri yalnız sahip kuralı kapatmışsa ve yine elle deniyorsa.
+    if rule_off(db, 'yeniden_ucretsiz') and not _paid_key() and not _blocked(db, 'yeniden_ucretsiz', '', now):
         n = db.execute("SELECT COUNT(*) FROM owner_action_events WHERE remedy='yeniden_ucretsiz' AND at>=?",
                        (_iso(now - timedelta(days=RETRY_DAYS)),)).fetchone()[0]
         if n >= RETRY_THRESHOLD:
             out.append(_open(db, 'yeniden_ucretsiz', n, f'Son 14 günde {n} kez zaman aşımıyla duran işi sen yeniden '
-                                                        'denedin. Ücretli anahtar yok, çift ücret olmaz; en çok 3 kez, '
-                                                        '10 dakika arayla.'))
+                                                        'denedin. Ücretli anahtar yok, çift ücret olmaz; en çok 5 kez, '
+                                                        'artan arayla.'))
     # Onayı kaldır (bu cihaz): bağlam önizlemesinde hep "gönder".
     if not _blocked(db, 'baglam_onizle', '', now):
         n = _touches(db, 'baglam-onizleme', 'onay', week)

@@ -338,7 +338,10 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
     now=studio.stamp();until=(datetime.now(timezone.utc)+timedelta(minutes=15)).isoformat()
     with database() as db:
         db.execute('BEGIN IMMEDIATE')
-        db.execute("UPDATE autonomous_goals SET state='expired' WHERE state IN ('running','planned','paused','awaiting_approval') AND deadline<=?",(now,))
+        import chain_keeper
+        # M26: Meczup zincirinin hedefi süreyle sessizce kapanmaz (iş sürdükçe chain_keeper süreyi uzatır).
+        live_sql,live_args=chain_keeper.live_goal_filter(db)
+        db.execute("UPDATE autonomous_goals SET state='expired' WHERE state IN ('running','planned','paused','awaiting_approval') AND deadline<=?"+live_sql,(now,*live_args))
         db.execute("UPDATE personal_runs SET state='cancelled',owner='',lease_until='' WHERE goal IN (SELECT id FROM autonomous_goals WHERE state='cancelled')")
         db.execute("UPDATE personal_runs SET state='expired' WHERE goal IN (SELECT id FROM autonomous_goals WHERE state='expired')",())
         db.execute("UPDATE personal_tool_operations SET state='pending' WHERE state='running' AND run IN (SELECT id FROM personal_runs WHERE lease_until<=?)",(now,))

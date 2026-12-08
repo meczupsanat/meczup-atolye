@@ -129,16 +129,19 @@ class OwnerWaitingTests(unittest.TestCase):
         return launched
 
     def test_stopped_work_needing_owner_is_a_phone_decision_but_auto_retry_is_not(self):
-        run = self.stop('Gemini 90 saniye içinde cevap vermedi.')
+        # M26: ücretsiz katmanda zaman aşımı da kendiliğinden denenir; sahibe kalan, denemeyle düzelmeyen neden.
+        run = self.stop('Gemini HTTP 403. Anahtarın bu modele izni yok.')
         phone = self.fx.api('/api/telefon-ozet')
         self.assertEqual([s['id'] for s in phone['stopped_decisions']], [run])
-        self.assertIn('90 saniye', phone['stopped_decisions'][0]['reason'])
+        self.assertIn('izni yok', phone['stopped_decisions'][0]['reason'])
         self.assertIn('durdu:' + run, phone['decision_keys'])
         self.fx.api('/api/hiyerarsi-islem', {'action': 'chain_undo', 'run': run})
         self.assertEqual(self.fx.api('/api/telefon-ozet')['stopped_decisions'], [])
 
     def test_quota_stop_retried_by_itself_is_not_a_decision(self):
         self.stop('Gemini HTTP 429. Ücretsiz kota ya da hız sınırı doldu.')
+        self.assertEqual(self.fx.api('/api/telefon-ozet')['stopped_decisions'], [])
+        self.stop('Gemini 90 saniye içinde cevap vermedi.')  # M26: ücretsiz katmanda bu da kendiliğinden
         self.assertEqual(self.fx.api('/api/telefon-ozet')['stopped_decisions'], [])
 
     def test_notification_once_when_away_never_while_looking_and_cleared_when_done(self):

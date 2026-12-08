@@ -329,7 +329,12 @@ def progress(db, run):
     done = sum(1 for r in rows if r['status'] == 'completed')
     total = len(rows)
     state = chain['state']
+    if state == 'removed':
+        return {'phase': 'stopped', 'text': 'Silindi · “geri al” dersen geri gelir'}
     if state in ('awaiting_owner_approval', 'awaiting_owner'):
+        import chain_keeper
+        if chain_keeper.result(db, run, chain['revision_round']):  # M26: sonucun kendisi sohbette
+            return {'phase': 'awaiting', 'text': 'Sonuç sohbette · “düzelt”, “paylaş”, “teşekkürler” ya da “sil” de'}
         direct = chain['supervisor'] and chain['supervisor'] != 'Meczup'
         who = ROOM_LABELS.get(chain['supervisor'], chain['supervisor']) if direct else 'Meczup'
         return {'phase': 'awaiting', 'text': f'Son paket hazır · {who} onayını bekliyor · kararın Bugün’de'}
@@ -340,7 +345,9 @@ def progress(db, run):
         if has('stopped_runs'):
             sr = db.execute('SELECT reason,state,next_try FROM stopped_runs WHERE run=?', (run,)).fetchone()
             if sr:
-                reason = sr['reason'] + (' · kendim yeniden deneyeceğim' if sr['state'] == 'waiting' else '')
+                if sr['state'] == 'waiting':  # M26: sessiz yeniden deneme; ara haber yok, satırda görünür
+                    return {'phase': 'blocked', 'text': 'Takıldı · ' + sr['reason'] + ' · kendim yeniden deniyorum'}
+                reason = sr['reason']
         return {'phase': 'blocked', 'text': 'Durdu · ' + (reason or 'nedeni Bugün’de')}
     if pr['state'] in ('stopped', 'cancelled', 'failed'):
         return {'phase': 'stopped', 'text': 'Durduruldu'}

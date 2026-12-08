@@ -744,7 +744,7 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     const question = element('p', turn.message, 'chat-question');
     question.setAttribute('aria-label', 'Sen');
     question.dataset.ceviri = 'yok';  // M9-c: sahibin yazdığı çeviriye gitmez
-    card.append(question, tools.message(question, {turn:turn.id, side:'message', text:turn.message, speaker:'Sen'}, question));
+    if (turn.message) card.append(question, tools.message(question, {turn:turn.id, side:'message', text:turn.message, speaker:'Sen'}, question));
     turn.replies.forEach((reply, index) => {
       const answer = element('div', '', 'chat-answer');
       if (!agent) answer.append(element('strong', reply.agent));

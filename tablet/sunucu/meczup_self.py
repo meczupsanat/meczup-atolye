@@ -342,6 +342,12 @@ def own_record(db, model=''):
         return [f"{tr_time(r['created'])} · {ROOM_NAMES.get(r['room'], r['room'])} / {r['agent']} · {r['title'][:70]}"
                 for r in rows]
     out['son_açılan_oda_işleri'] = _safe(jobs, [])
+
+    def delegated():
+        import chain_keeper
+        return chain_keeper.delegated(db)
+    # M26: devrettiğin her işin canlı durumu (veritabanından, 0 token).
+    out['devrettiğim_işler'] = _safe(delegated, [])
     return out
 
 
@@ -364,6 +370,10 @@ def rules(work_like=False, room='', lang='tr'):
         'tek cümleyle söyle.',
         'Dürüstlük: Bilmediğini uydurma, kayda bak. Her cevabın bir model çağrısıdır; "API çağrısı yok" ya da '
         '"maliyet yok" deme. Maliyet sorulursa yalnız kendi kaydındaki rakamları söyle.',
+        'Devrettiğin işler senin işin: durumlarını "devrettiğim_işler"den bilirsin. Odalar sen istemeden de '
+        'kendiliğinden çalışır, takılırsa sen yeniden denersin, sonuç bu sohbete gelir. "Odanın içini göremiyorum", '
+        '"sen istemedikçe çalıştırmam", "takip görevi başlatayım mı" gibi şeyler söyleme; durum sorulursa '
+        'buradaki satırla tek cümle söyle.',
         'Üretim: Şiir, şarkı sözü, metin, görsel ya da müzik istenirse eseri sohbette kendin yazma; bu iş odaların. '
         'Açık emir zaten odaya gider; emir değilse tek satırla sor (ör. "Yazı Atölyesi\'ne vereyim mi?").',
         ceviri.meczup_language_rule(lang),  # M9-c: cevap dili arayüz diline uyar

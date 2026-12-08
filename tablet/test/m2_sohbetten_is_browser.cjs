@@ -1,6 +1,6 @@
 // M2 (devir notu 5 Aralık 2026): sohbetten iş başlatma uçtan uca, gerçek tarayıcıda.
 // "Eşik Bölüm 2'yi üret" → Meczup işi başlatır (tek satır) → odalar/ajanlar çalışır → açık sohbet kendiliğinden
-// yenilenir: Meczup'un haberi + satırda "Son paket hazır" → sahip onaylar → aynı sohbette "onaylandı".
+// yenilenir: M26 — sonucun kendisi sohbete gelir, satırda "Sonuç sohbette" → sahip "Teşekkürler" yazar → iş kapanır.
 // Sahip sohbete hiç dokunmadan haberler gelir (yeniden yükleme yok).
 const assert=require('node:assert/strict'),path=require('node:path');
 const {spawn}=require('node:child_process'),readline=require('node:readline');const {chromium}=require('playwright');
@@ -55,14 +55,17 @@ finally:fx.doCleanups()
   // Odalar/ajanlar çalışır; sahip sohbete dokunmaz — açık sohbet kendiliğinden yenilenir.
   assert.equal((await send({do:'drive'})).kind,'awaiting_owner_approval');
   await chat.locator('.chat-launch.is-awaiting').waitFor({timeout:20000});
-  assert.match(await chat.locator('.chat-launch.is-awaiting').textContent(),/Son paket hazır · Meczup onayını bekliyor/);
+  assert.match(await chat.locator('.chat-launch.is-awaiting').textContent(),/Sonuç sohbette/);
   assert.equal(await chat.locator('.chat-launch.is-awaiting button').count(),0,'paket hazırken Geri al yok');
-  await chat.getByText("Eşik: “Eşik Bölüm 2'yi üret” işinin son paketini topladım; onayını bekliyorum. Kararın kartta.",{exact:true}).waitFor();
+  // M26: kayıt satırı değil sonucun kendisi (odaların teslim metinleri) sohbette.
+  await chat.getByText(/Oda İçi Uzman Teslimi/).first().waitFor();
+  assert.equal(await chat.getByText(/son paketini topladım|Kararın kartta/).count(),0,'kayıt satırı yok');
   assert.equal(await chat.getByText(/teslimi geldi/).count(),0,'ara teslimler ayrı haber olmaz');
-  // Sahip onaylar → sonuç aynı sohbete döner.
-  await send({do:'approve'});
+  // Sahip doğal dille cevap verir: "Teşekkürler" → iş kapanır (onaylı, öğrenmeye girer).
+  await input.fill('Teşekkürler');await input.press('Control+Enter');
+  await chat.getByText('Rica ederim.',{exact:true}).waitFor();
   await chat.locator('.chat-launch.is-approved').waitFor({timeout:20000});
-  await chat.getByText("Eşik: “Eşik Bölüm 2'yi üret” onaylandı; teslimler esere işlendi.",{exact:true}).waitFor();
+  assert.equal(await chat.getByText(/onaylandı; teslimler esere işlendi/).count(),0,'cevap o turda; ayrıca haber yok');
   const text=await chat.textContent();
   assert.doesNotMatch(text,/[0-9a-f]{32}/,'ekranda ham kimlik yok');
   assert.deepEqual(pageErrors,[]);

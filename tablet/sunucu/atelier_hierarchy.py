@@ -1975,6 +1975,8 @@ def auto_supervise_stage(db, root, run_row, position, job_row, delivery_version,
                (final_summary[:3500], studio.stamp(), run_id))
     db.execute("UPDATE personal_runs SET state='awaiting_review',owner='',lease_until='',heartbeat=? WHERE id=?",
                (studio.stamp(), run_id))
+    import chain_keeper  # M26: sohbete kayıt değil sonucun kendisi gider
+    chain_keeper.capture(db, root, run_id, int(chain_row['revision_round']) if chain_row else 1)
     orchestra_lifecycle.snapshot_handoff(db, work_id, 'Son onay paketi hazır')
     try:
         import chain_voice  # S9: son paket de silsileyle haber olarak Meczup sohbetine düşer (0 token)
@@ -2131,6 +2133,8 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
 
     with database() as db:
         db.execute('BEGIN IMMEDIATE')
+        import chain_keeper
+        chain_keeper.keep_alive(db, run=run_id)  # M26: ertesi gün verilen karar süre dolumuna takılmaz
         run = db.execute('SELECT * FROM personal_runs WHERE id=?', (run_id,)).fetchone()
         chain = db.execute('SELECT * FROM hierarchy_chains WHERE run=?', (run_id,)).fetchone()
         if not run or not chain:

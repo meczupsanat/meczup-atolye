@@ -157,9 +157,16 @@ class EndToEnd(unittest.TestCase):
     def test_owner_retries_become_meczup_retry_with_undo(self):
         autonomy_policy.set_paid_gemini(False)
         self.addCleanup(autonomy_policy.set_paid_gemini, False)
-        for i in range(3):
+        # M26 (sahip, 8 Aralık): ücretli anahtar yokken takılan işi Meczup varsayılan olarak kendisi yeniden dener.
+        run = self.launch('antropoloji üzerine kısa bir yazı yaz 0')
+        self.assertIn(('waiting', run), self.stopped())
+        # Sahip kuralı açıkça kapattıysa (eski M4 satırında Geri al) karar yine sahibin; elle denemeye
+        # devam ederse öneri yeniden gelir.
+        with atolye.database() as db:
+            owner_actions._set_rule(db, 'yeniden_ucretsiz', False)
+        for i in range(1, 4):
             run = self.launch(f'antropoloji üzerine kısa bir yazı yaz {i}')
-            self.assertIn(('gave_up', run), self.stopped())  # zaman aşımı: karar sahibin
+            self.assertIn(('gave_up', run), self.stopped())
             self.fx.api('/api/hiyerarsi-islem', {'action': 'stopped_retry', 'run': run})
             for _ in range(6):
                 out = personal_runtime.cycle(atolye.database, atolye.asset_root(), worker='w', model_call=self.model)
@@ -182,7 +189,6 @@ class EndToEnd(unittest.TestCase):
         brief = self.fx.api('/api/bugun')['brief']
         notice = next(n for n in brief['model_notices'] if n['kind'] == 'owner_action')
         self.assertIn('Meczup kendisi yeniden deniyor', notice['text'])
-        # Artık zaman aşımıyla duran iş kendiliğinden yeniden denenir (ücretli anahtar yok → çift ücret olamaz).
         run = self.launch('antropoloji üzerine kısa bir yazı yaz 9')
         self.assertIn(('waiting', run), self.stopped())
         # Ücretli anahtar varken belirsiz durma yine sahibin kararı.
@@ -194,6 +200,7 @@ class EndToEnd(unittest.TestCase):
         self.fx.api('/api/model-bildirim', {'id': notice['id'], 'action': 'undo'})
         with atolye.database() as db:
             self.assertFalse(owner_actions.rule_on(db, 'yeniden_ucretsiz'))
+            self.assertTrue(owner_actions.rule_off(db, 'yeniden_ucretsiz'))
 
     def test_today_starts_with_touch_line_and_next_round_is_code(self):
         self.fx.api('/api/sahip-dokunusu', {'touches': [{'label': 'Onayla', 'screen': 'Bugün'}] * 3})

@@ -35,10 +35,10 @@ class StoppedWorkIsVisible(unittest.TestCase):
         self.addCleanup(_reset_atolye_globals)
         self.addCleanup(self.fx.doCleanups)
         self.error = QUOTA
-        self.fail = True
+        self.failing = True
 
     def model(self, *args):
-        if self.fail:
+        if self.failing:
             raise RuntimeError(self.error)
         return 'Antropoloji üzerine kısa yazı: insanın anlam arayışı…'
 
@@ -63,9 +63,7 @@ class StoppedWorkIsVisible(unittest.TestCase):
     def test_quota_stop_is_told_shown_and_retried_by_itself(self):
         run = self.launch()
         self.assertEqual(self.sweep(), [('waiting', run)])
-        notes = self.chat()
-        self.assertTrue(any('işi durdu: Gemini HTTP 429. Ücretsiz kota ya da hız sınırı doldu · 10 dakika sonra '
-                            'kendim yeniden deneyeceğim.' in n for n in notes), notes)
+        self.assertEqual(self.chat(), [])  # M26: kendiliğinden yeniden deneme sessizdir (ara haber yok)
         with atolye.database() as db:
             items = atolye.today_queue(db, '', True)['items']
             status = desk_overview.live_status(db)
@@ -76,12 +74,12 @@ class StoppedWorkIsVisible(unittest.TestCase):
         self.assertEqual(status['stopped'], 1)
         self.assertNotIn('iş çalışıyor', desk_overview.live_label(status))
         self.assertIn('1 iş durdu', desk_overview.live_label(status))
-        self.assertTrue(line.startswith('Durdu · Gemini HTTP 429') and line.endswith('kendim yeniden deneyeceğim'))
+        self.assertTrue(line.startswith('Takıldı · Gemini HTTP 429') and line.endswith('kendim yeniden deniyorum'))
         # Vakti gelmeden denenmez; vakti gelince iş sürer ve biter.
         self.assertEqual(self.sweep(), [])
         later = datetime.now(timezone.utc) + timedelta(minutes=11)
         self.assertEqual(self.sweep(later), [('retried', run)])
-        self.fail = False
+        self.failing = False
         for _ in range(6):
             out = personal_runtime.cycle(atolye.database, atolye.asset_root(), worker='w', model_call=self.model)
             if out.get('kind') in ('awaiting_owner_approval', 'idle'):
@@ -90,14 +88,18 @@ class StoppedWorkIsVisible(unittest.TestCase):
             self.assertEqual(db.execute('SELECT state FROM hierarchy_chains WHERE run=?', (run,)).fetchone()[0],
                              'awaiting_owner_approval')
 
-    def test_timeout_is_not_retried_by_itself_owner_retries(self):
+    def test_timeout_with_paid_key_is_not_retried_by_itself_owner_retries(self):
+        # Ücretli anahtar varken zaman aşımında istek işlenmiş olabilir (çift ücret): karar sahibin.
+        # Ücretsiz katmanda M26 ile kendiliğinden denenir (test_m26_is_sonuc).
+        paid = patch.object(stopped_runs.owner_actions, '_paid_key', return_value=True)
+        paid.start()
+        self.addCleanup(paid.stop)
         self.error = TIMEOUT
         run = self.launch()
         self.assertEqual(self.sweep(), [('gave_up', run)])
-        self.assertTrue(any('işi durdu: Gemini 90 saniye içinde cevap vermedi. Bugün’de “İşlem gerekiyor” altında: '
-                            'yeniden dene ya da geri al.' in n for n in self.chat()))
+        self.assertTrue(any('işini bitiremedim: Gemini 90 saniye içinde cevap vermedi.' in n for n in self.chat()))
         self.assertEqual(self.sweep(), [])  # bir kez söylenir
-        self.fail = False
+        self.failing = False
         out = self.fx.api('/api/hiyerarsi-islem', {'action': 'stopped_retry', 'run': run})
         self.assertTrue(out['ok'])
         for _ in range(6):

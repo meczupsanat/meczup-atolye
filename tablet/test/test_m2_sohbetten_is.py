@@ -75,13 +75,16 @@ class ChatToRoomsAndBackTests(unittest.TestCase):
         self.assertNotEqual(self.fx.api('/api/meczup-sohbet-surum')['version'], version)
         second = self.chat()
         notices = [t['answer'] for t in second['turns'] if t['mode'] == 'bildirim']
-        # Tek haber: odaların ara teslimleri ayrıca gelmez (Meczup'a gider); talimatın kendisi yazılır, kimlik değil.
-        self.assertEqual(notices, ["Eşik: “Eşik Bölüm 2'yi üret” işinin son paketini topladım; onayını bekliyorum. "
-                                   'Kararın kartta.'], notices)
+        # Tek haber: odaların ara teslimleri ayrıca gelmez (Meczup'a gider). M26: haber kayıt değil, sonucun
+        # kendisi (her odanın teslim metni, oda adıyla); "kararın kartta" yok, ham kimlik yok.
+        self.assertEqual(len(notices), 1, notices)
+        self.assertTrue(all(f'**{name}**' in notices[0] for name in
+                            {atolye.room_files.ROOM_NAMES[r] for r in rooms}), notices[0][:300])
+        self.assertNotIn('Kararın kartta', notices[0])
         self.assertFalse(any(re.search(r'[0-9a-f]{32}', t['answer']) for t in second['turns']))
         awaiting = self.launch_line(second, turn)['progress']
         self.assertEqual(awaiting['phase'], 'awaiting')
-        self.assertIn('Son paket hazır', awaiting['text'])
+        self.assertIn('Sonuç sohbette', awaiting['text'])
 
         # Sahip onaylar → sonuç aynı sohbete bir kez döner, satır "Onayladın".
         self.fx.api('/api/hiyerarsi-islem', {'action': 'decide', 'work': self.fx.work, 'chain': run,
