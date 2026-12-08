@@ -157,6 +157,7 @@ import atelier_hierarchy
 import social_accounts
 import autonomy_policy
 import character_engine
+import sohbet_eylem
 import community_sync
 import dubbing_studio
 from youtube_test import PrivateTest, UploadOutcomeUnknown, video_id
@@ -3035,6 +3036,10 @@ class Handler(BaseHTTPRequestHandler):
                 model_call_by_tier=tier_fn,
                 root=asset_root(),
             )
+        if not preview and not cmd_reply:  # M17-d: form işi sohbetten (0 token komut)
+            with database() as db:
+                cmd_reply = sohbet_eylem.handle(db, data.get('message', ''), work=context[0] or '',
+                                                room=context[1] or '', agent=context[2] or '', root=asset_root())
         result_act = None
         if not cmd_reply:  # M26: oda sohbetine gelen sonuca doğal dille cevap
             with database() as db:
@@ -4251,6 +4256,11 @@ class Handler(BaseHTTPRequestHandler):
                     model_call_by_tier=tier_fn,
                     root=asset_root(),
                 )
+                if not cmd_reply:  # M17-d: form işi Meczup'a söylenerek (0 token komut, bağlam eseri)
+                    with database() as db:
+                        cmd_reply = sohbet_eylem.handle(db, data.get('message', ''),
+                                                        work=meczup_routing.chat_binding(db)['context_work'],
+                                                        root=asset_root())
                 intent = None
                 offer = None
                 result_act = None
