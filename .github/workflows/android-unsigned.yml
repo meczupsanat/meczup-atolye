@@ -63,7 +63,8 @@ jobs:
           "$tools/aapt" dump badging "$target" > delivery/android-badging.txt
           cp "$tools/lib/apksigner.jar" delivery/apksigner.jar
           cp tablet/imzala_test_apk.sh tablet/termux_guncelle.sh delivery/  # D5: Termux'ta tek komut
-          sha256sum "$target" > delivery/unsigned-sha256.txt
+          # M14: dosya adı öneksiz (indirilen klasörde "sha256sum -c" doğrudan çalışsın; eskiden "delivery/" önekliydi)
+          (cd delivery && sha256sum "$(basename "$target")" > unsigned-sha256.txt)
           printf '%s\n' "SOURCE_COMMIT=$GITHUB_SHA" "VERSION=$version" "PACKAGE_IS_UNSIGNED=true" "NO_SECRETS_IN_CI=true" > delivery/build-record.txt
           echo "Unsigned build prepared. This APK cannot update an installed signed application."
       - name: Upload unsigned APK and offline signing tool
@@ -71,5 +72,7 @@ jobs:
         with:
           name: meczup-unsigned-build
           path: delivery/
-          retention-days: 7
+          # M14: kurulum çıktısı 30 gün saklanır (7 gün Termux'ta "çıktı yok" diye düşüyordu; betik süresi
+          # dolmuşsa koşuyu kendisi yeniden başlatır)
+          retention-days: 30
           if-no-files-found: error

@@ -36,8 +36,18 @@ if [[ -z "$src" ]]; then
                --limit 1 --json databaseId --jq '.[0].databaseId')"
         [[ "$run" =~ ^[0-9]+$ ]] || fail "$BRANCH dalında başarılı CI koşusu bulunamadı."
     fi
+    # M14: CI çıktısının saklama süresi (30 gün; eskiden 7) dolduysa koşu yeniden başlatılır ve beklenir.
+    expired="$(gh api "repos/$REPO/actions/runs/$run/artifacts" \
+               --jq ".artifacts[] | select(.name==\"$ARTIFACT\") | .expired" 2>/dev/null | head -1 || true)"
+    if [[ "$expired" != "false" ]]; then
+        say "Koşu $run'in kurulum çıktısının saklama süresi dolmuş; koşuyu yeniden başlatıyorum (~15 dk)…"
+        gh run rerun "$run" --repo "$REPO" >/dev/null || fail "Koşu $run yeniden başlatılamadı (gh yetkisi?)."
+        sleep 10
+        gh run watch "$run" --repo "$REPO" --exit-status >/dev/null || fail "Yeniden başlatılan koşu $run başarısız bitti."
+    fi
     say "CI koşusu $run indiriliyor…"
-    gh run download "$run" --repo "$REPO" --name "$ARTIFACT" --dir "$work/ci"
+    gh run download "$run" --repo "$REPO" --name "$ARTIFACT" --dir "$work/ci" \
+        || fail "Koşu $run'in kurulum çıktısı indirilemedi (saklama süresi ya da gh yetkisi)."
     src="$work/ci"
 elif [[ -f "$src" ]]; then
     command -v unzip >/dev/null 2>&1 || fail 'unzip yok: pkg install unzip'
@@ -51,7 +61,11 @@ fi
 cd "$src"
 apk="$(ls Meczup_Atolye_*_aligned-unsigned.apk 2>/dev/null | head -1)"
 [[ -n "$apk" && -f unsigned-sha256.txt && -f build-record.txt ]] || fail 'Çıktıda APK, unsigned-sha256.txt ya da build-record.txt eksik.'
-sha256sum -c unsigned-sha256.txt >/dev/null 2>&1 || fail 'İmzasız APK SHA-256 CI kaydıyla uyuşmuyor; dosya bozuk ya da değişmiş.'
+# M14: kayıttaki yol öneki (eski CI'da "delivery/…") önemsizdir; yalnız SHA değeri karşılaştırılır.
+expected="$(awk 'NR==1{print $1}' unsigned-sha256.txt)"
+actual="$(sha256sum "$apk" | awk '{print $1}')"
+[[ "$expected" =~ ^[0-9a-f]{64}$ && "$actual" == "$expected" ]] \
+    || fail 'İmzasız APK SHA-256 CI kaydıyla uyuşmuyor; dosya bozuk ya da değişmiş.'
 version="$(sed -n 's/^VERSION=//p' build-record.txt)"
 commit="$(sed -n 's/^SOURCE_COMMIT=//p' build-record.txt)"
 grep -qx 'PACKAGE_IS_UNSIGNED=true' build-record.txt || fail 'build-record imzasız paket demiyor.'
@@ -67,7 +81,13 @@ out_dir="${MECZUP_OUT_DIR:-$HOME/storage/downloads}"
 [[ -d "$out_dir" ]] || out_dir="$HOME"
 signed="$out_dir/Meczup_Atolye_${version}_imzali.apk"
 [[ ! -e "$signed" ]] || mv -f "$signed" "$signed.eski"
-MECZUP_EXPECTED_VERSION_CODE="$code" bash "$here/imzala_test_apk.sh" "$src/$apk" "$signed"
+# M14: imza betiği bu betiğin yanında ya da CI çıktısının içinde (betik tek başına indirildiyse) aranır.
+signer=""
+for candidate in "$here/imzala_test_apk.sh" "$src/imzala_test_apk.sh"; do
+    [[ -f "$candidate" ]] && { signer="$candidate"; break; }
+done
+[[ -n "$signer" ]] || fail 'imzala_test_apk.sh bulunamadı (bu betiğin yanında ya da CI çıktısında olmalı).'
+MECZUP_EXPECTED_VERSION_CODE="$code" bash "$signer" "$src/$apk" "$signed"
 
 # 4) Kurulum ekranı (Android'in "Güncelle" onayı sende)
 if command -v termux-open >/dev/null 2>&1; then

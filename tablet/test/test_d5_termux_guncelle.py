@@ -91,5 +91,55 @@ class TermuxUpdateTests(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
 
 
+    # ---- M14 (sahip, 8 Aralık sırası): önek, betik yolu, saklama süresi
+    def test_m14_old_prefixed_sha_record_still_verifies(self):
+        apk = next(self.ci.glob('*.apk'))
+        (self.ci / 'unsigned-sha256.txt').write_text(
+            hashlib.sha256(apk.read_bytes()).hexdigest() + '  delivery/' + apk.name + '\n')
+        r = self.run_script(str(self.ci))
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_m14_script_alone_finds_the_signer_inside_the_ci_output(self):
+        alone = self.tmp / 'yalniz'
+        alone.mkdir()
+        shutil.copy(TABLET / 'termux_guncelle.sh', alone / 'termux_guncelle.sh')
+        shutil.copy(TABLET / 'imzala_test_apk.sh', self.ci / 'imzala_test_apk.sh')
+        full = {**os.environ, 'PATH': f'{self.bin}:{os.environ["PATH"]}', 'FAKE_CERT': self.cert,
+                'OPENED': str(self.tmp / 'opened.txt'), 'MECZUP_KEYSTORE_PATH': str(self.ks),
+                'MECZUP_KEYSTORE_PASSWORD': 'parola-deneme', 'MECZUP_OUT_DIR': str(self.out), 'HOME': str(self.tmp)}
+        r = subprocess.run(['bash', str(alone / 'termux_guncelle.sh'), str(self.ci)], env=full,
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        (self.ci / 'imzala_test_apk.sh').unlink()
+        r = subprocess.run(['bash', str(alone / 'termux_guncelle.sh'), str(self.ci)], env=full,
+                           capture_output=True, text=True, timeout=60)
+        self.assertIn('imzala_test_apk.sh bulunamadı', r.stderr)
+
+    def test_m14_expired_artifact_reruns_the_run_then_downloads(self):
+        log = self.tmp / 'gh.log'
+        ci = self.ci
+        _exe(self.bin / 'gh', f"""echo "$@" >> {log}
+case "$1 $2" in
+  "run list") echo 4242 ;;
+  "api repos/meczupsanat/meczup-atolye/actions/runs/4242/artifacts") echo true ;;
+  "run rerun"|"run watch") exit 0 ;;
+  "run download") dir=""; prev=""; for a in "$@"; do [[ $prev == --dir ]] && dir=$a; prev=$a; done; mkdir -p "$dir"; cp {ci}/* "$dir"/ ;;
+esac
+""")
+        _exe(self.bin / 'sleep', 'exit 0\n')
+        r = self.run_script()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('saklama süresi dolmuş; koşuyu yeniden başlatıyorum', r.stderr)
+        calls = log.read_text()
+        self.assertIn('run rerun 4242', calls)
+        self.assertLess(calls.index('run watch 4242'), calls.index('run download 4242'))
+
+    def test_m14_ci_writes_sha_without_prefix_and_keeps_30_days(self):
+        yml = (TABLET.parent / '.github' / 'workflows' / 'android-unsigned.yml').read_text()
+        self.assertIn('(cd delivery && sha256sum "$(basename "$target")" > unsigned-sha256.txt)', yml)
+        self.assertNotIn('sha256sum "$target" > delivery/unsigned-sha256.txt', yml)
+        block = yml[yml.index('name: meczup-unsigned-build'):]
+        self.assertIn('retention-days: 30', block[:400])
+
 if __name__ == '__main__':
     unittest.main()
