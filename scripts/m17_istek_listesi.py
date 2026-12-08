@@ -187,6 +187,8 @@ AUTO = [
     ("pazarlama.js", r"Sonucu esere bağla", "Kampanya sonucunu Meczup yazar, sen yalnız onaylarsın (M22)."),
     ("episode-studio.js", r"Ölçüm kaydı ekle", "Ölçüm bağlı hesaptan kendiliğinden çekilir (M21); API'siz rakam sende."),
     ("calisma.js", r"Yayın bağlantısını kaydet", "Atölye'den yayımlanan içeriğin bağlantısı kendiliğinden kaydedilir."),
+    ("calisma.js", r"Fırsatı kaydet", "Tasarı radarı ve oda taramaları yarışma/festival çağrısını fırsat defterine kendisi işler (GEL-025 K9)."),
+    ("hafiza.js", r"Gündeme ekle", "Gündem ve özel günler kendiliğinden izlenir (GEL-025 K9)."),
     ("automation-studio.js", r"Taslak oluştur", "Rutin yorumlara yanıt taslağı kendiliğinden yazılır (karar sende)."),
 ]
 

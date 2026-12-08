@@ -13,7 +13,7 @@ Bu dosya `python3 scripts/m17_istek_listesi.py` ile üretilir; elle düzenleme. 
 
 Söylenebilenlerin (Evet + Kısmen) gideceği yer: Meczup 73 · Oda sohbeti 51 · Ajan sohbeti 12 · Oda ya da ajan sohbeti 4.
 
-**Önce otomasyon (GEL-026 §1.2, sahip 8 Aralık):** para harcamayan, her zaman onay listesinde olmayan, sanatsal/hukuki son yargı istemeyen ve dış API'si olan işlem elle kalmaz. Bu ölçüyle **44 öğe söylemeye bile gerek kalmadan kendiliğinden** olabilir ("Kendiliğinden" sütunu). Geri kalan "Evet/Kısmen" öğeler senin isteğinle başlayan işlerdir (ne istediğini sen söylersin); onların formları da kapalı "Elle seçenekler" altına iner.
+**Önce otomasyon (GEL-026 §1.2, sahip 8 Aralık):** para harcamayan, her zaman onay listesinde olmayan, sanatsal/hukuki son yargı istemeyen ve dış API'si olan işlem elle kalmaz. Bu ölçüyle **46 öğe söylemeye bile gerek kalmadan kendiliğinden** olabilir ("Kendiliğinden" sütunu). Geri kalan "Evet/Kısmen" öğeler senin isteğinle başlayan işlerdir (ne istediğini sen söylersin); onların formları da kapalı "Elle seçenekler" altına iner.
 
 | # | Dosya:satır | Öğe | Ne başlatıyor | Kendiliğinden | Söylenerek | Kime | Neden |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -59,7 +59,7 @@ Söylenebilenlerin (Evet + Kısmen) gideceği yer: Meczup 73 · Oda sohbeti 51 �
 | 40 | calisma.js:1303 | YouTube’a özel yükle | Videoyu YouTube'a özel olarak yükler | — | Kısmen | Oda sohbeti: Sosyal Medya | Söylenebilir; yükleme dışa dönük işlem, onay kartı yine gelir. |
 | 41 | calisma.js:1673 | Düzenle | Yayın / kart taslağını düzenleme ekranını açar | — | Evet | Oda sohbeti: Sosyal Medya | “Açıklamayı kısalt” denir; ekran yedekte. |
 | 42 | calisma.js:1718 | Yayın bağlantısını kaydet | Yayımlanmış içeriğin bağlantısını kaydeder | Evet — Atölye'den yayımlanan içeriğin bağlantısı kendiliğinden kaydedilir. | Evet | Meczup | Bağlantı mesajla verilir. |
-| 43 | calisma.js:1768 | Fırsatı kaydet | Fırsat / yarışma kaydı açar | — | Evet | Oda sohbeti: Analiz Masası | Fırsat takibi Analiz Masası'nın işi. |
+| 43 | calisma.js:1768 | Fırsatı kaydet | Fırsat / yarışma kaydı açar | Evet — Tasarı radarı ve oda taramaları yarışma/festival çağrısını fırsat defterine kendisi işler (GEL-025 K9). | Evet | Oda sohbeti: Analiz Masası | Fırsat takibi Analiz Masası'nın işi. |
 | 44 | calisma.js:1815 | Kartı düzenle | Yayın / kart taslağını düzenleme ekranını açar | — | Evet | Oda sohbeti: Sosyal Medya | “Açıklamayı kısalt” denir; ekran yedekte. |
 | 45 | calisma.js:1908 | Veriyi getir | Ölçüm verisini çeker | Evet — Atölye'den yayımlanan her video esere bağlanır, ölçümü kendiliğinden çekilir (M21). | Evet | Oda sohbeti: Analiz Masası | Ölçüm bağlı hesaptan çekilir (M21). |
 | 46 | calisma.js:1994 | Kaydet | Model bildirimini kabul eder | — | Sınıf yanlış | — | Karar sınıfına alınmalı (bildirime evet). |
@@ -135,7 +135,7 @@ Söylenebilenlerin (Evet + Kısmen) gideceği yer: Meczup 73 · Oda sohbeti 51 �
 | 116 | gel005.js:130 | Kaynağı kaydet | Kaynağı / esin kartını Atlas'a kaydeder | — | Evet | Meczup | “Bunu esin atlasına ekle” denir. |
 | 117 | gel005.js:151 | Bağımsız esin kartını oluştur | Kaynağı / esin kartını Atlas'a kaydeder | — | Evet | Meczup | “Bunu esin atlasına ekle” denir. |
 | 118 | hafiza.js:223 | Seriye bağla | Hafıza kaydını seriye / gündeme bağlar | Evet — Eser serinin adıyla anılınca kendiliğinden bağlanır. | Evet | Meczup | Söylenebilir. |
-| 119 | hafiza.js:304 | Gündeme ekle | Hafıza kaydını seriye / gündeme bağlar | — | Evet | Meczup | Söylenebilir. |
+| 119 | hafiza.js:304 | Gündeme ekle | Hafıza kaydını seriye / gündeme bağlar | Evet — Gündem ve özel günler kendiliğinden izlenir (GEL-025 K9). | Evet | Meczup | Söylenebilir. |
 | 120 | hafiza.js:378 | «label» | Hafıza şeridindeki hızlı eylemler | — | Kısmen | Meczup | Kayıt ekleme söylenebilir; silme/ayar sahipte. |
 | 121 | kabul.js:216 | Şimdi sor | Kabul sihirbazını sürdürür / yeniden başlatır | — | Hayır | — | Kabul, sahibin kendi denetimi (vazgeç/ayar sınıfına yakın). |
 | 122 | kabul.js:310 | Sürdür | Kabul sihirbazını sürdürür / yeniden başlatır | — | Hayır | — | Kabul, sahibin kendi denetimi (vazgeç/ayar sınıfına yakın). |
