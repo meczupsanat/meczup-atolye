@@ -99,6 +99,61 @@ def stage_pool_asset(db, root, work, identity, name):
     return _atomic_copy(root / identity, target)
 
 
+# M17-c5: yüklenen dosyanın türüne göre aday odalar (sırayla; eserde açık olan ilk oda seçilir).
+AUTO_ROOMS = (
+    (('.wav', '.mp3', '.m4a', '.aac', '.ogg', '.flac'), ('Müzisyen', 'Kurgu')),
+    (('.mp4', '.webm', '.mov', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg', '.srt', '.vtt'), ('Kurgu',)),
+    (('.txt', '.md', '.docx', '.doc', '.odt', '.rtf', '.pdf'), ('Redaktör', 'Tasarı')),
+    (('.csv', '.xlsx', '.xls', '.json'), ('analysis', 'finance')),
+)
+
+
+def auto_room(name, rooms):
+    lowered = str(name or '').lower()
+    for suffixes, candidates in AUTO_ROOMS:
+        if lowered.endswith(suffixes):
+            return next((room for room in candidates if room in rooms), '')
+    return ''
+
+
+def auto_place(db, root, work, identity, name):
+    """M17-c5 (sahip, 8 Aralık: "Klasöre yerleştir" kendiliğinden): yüklenen dosya türüne ve eserin açık
+    odalarına göre o odanın ortak `Kaynaklar` klasörüne kendisi yerleşir (0 token, model yok). Daha önce
+    yerleşmiş dosyaya dokunmaz; uygun oda yoksa havuzda kalır. Başka klasöre almak sahibin seçimidir."""
+    if not re.fullmatch(r'[0-9a-f]{32}', str(identity or '')):
+        return None
+    if db.execute('SELECT 1 FROM room_files WHERE asset=?', (identity,)).fetchone():
+        return None
+    row = db.execute('SELECT rooms FROM works WHERE id=?', (work,)).fetchone()
+    if not row:
+        return None
+    room = auto_room(name, json.loads(row['rooms']))
+    if not room:
+        return None
+    assigned = (room, '', 'Kaynaklar')
+    target = materialize(root, identity, name, assigned)
+    db.execute('INSERT INTO room_files VALUES (?,?,?,?)', (identity, *assigned))
+    return target
+
+
+def take_over(db, root, identity, assigned):
+    """M17-c5: kendiliğinden yerleşmiş (oda ortak `Kaynaklar`) ya da yerleşmemiş dosyayı ajanın kendi klasörüne alır;
+    sahibin ya da ajanın seçtiği yere dokunmaz."""
+    row = db.execute('SELECT a.name,f.room,f.agent,f.kind FROM assets a LEFT JOIN room_files f ON f.asset=a.id '
+                     'WHERE a.id=? AND a.url IS NULL', (identity,)).fetchone()
+    if not row or (row['room'] and (row['agent'] or row['kind'] != 'Kaynaklar')):
+        return None
+    old = filename(root, identity, row['name'], (row['room'], row['agent'], row['kind'])) if row['room'] else None
+    db.execute('INSERT OR REPLACE INTO room_files VALUES (?,?,?,?)', (identity, *assigned))
+    try:
+        target = materialize(root, identity, row['name'], assigned)
+        if old and old != target:
+            old.unlink(missing_ok=True)
+    except OSError:
+        target = None  # rebuild() açılışta kopyayı yeniden kurar
+    return target
+
+
 def stage_for_room(db, root, work, room, asset_ids=None):
     """Pull shared pool files into `Odalar/<Oda>/Oda ortak/Kaynaklar` when Meczup dispatches to a room."""
     if room not in ROOM_NAMES or not work:

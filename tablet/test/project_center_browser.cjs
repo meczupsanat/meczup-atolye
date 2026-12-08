@@ -30,7 +30,7 @@ finally:fx.doCleanups()
  await page.getByRole('heading',{name:'Durum',exact:true}).waitFor();
  assert.equal(await page.evaluate(()=>localStorage.getItem('meczup-ux-events')),null);
  await page.locator('details[data-work-other] > summary').click();
- await page.getByText('Üretim · ses, altyazı ve üç konuşmacılı kurgu',{exact:true}).click();await page.getByText('KURGU-01 · Sesinden sahne planı',{exact:true}).click();
+ await page.getByText('Üretim · ses, altyazı ve üç konuşmacılı kurgu',{exact:true}).click();await page.getByText('KURGU-01 · Sesinden sahne planı',{exact:true}).click();await page.getByText('Elle seçenekler · ajan deneme okuması',{exact:true}).click();
  await page.getByLabel('Onaylı ses teslimi ve sürümü',{exact:true}).selectOption(info.source.source_job);await page.getByLabel('Kaynak giriş (saniye)',{exact:true}).fill('3');await page.getByLabel('Kaynak çıkış (saniye)',{exact:true}).fill('15');
  await page.getByLabel('Sahne planı brifi',{exact:true}).fill(info.source.brief);
  await page.getByRole('button',{name:'Sesi yerelde oku ve sahne planını kaydet',exact:true}).click();

@@ -335,6 +335,7 @@ def delivery_action(db, data, root):
         db.execute('INSERT INTO company_deliveries VALUES (?,?,?,?,?,?)',
                    (identity, version, note, asset or None, digest, studio.stamp()))
         delivery_lineage.record(db,identity,version,asset,digest)
+        delivery_review.auto_claims(db, identity, version)  # M17-c5: kampanya kaynağı teslime kendisi bağlanır
         import scope_brake
         scope_brake.capture(db, note, source='Oda teslimi', work=work, room=job['room'], agent=job['agent'])  # S21
         import agent_specialization

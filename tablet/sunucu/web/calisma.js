@@ -1025,9 +1025,15 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   if (!agent && data.rooms[room]) {
     settingsBody.append(element('p', 'Bir ajana seslen: ' + data.rooms[room].map(name => '@' + name).join(' · '), 'studio-message'));
   }
-  settingsBody.append(memory, publicResearchTools(writeMemory, memoForm));
+  // M17-c5: sahibin kendi aramasında seçtiği künye form açmadan tek dokunuşla nota döner.
+  const saveSource = async (note, url) => {
+    await api('/api/hafiza', {...scope, kind:'Kaynak', note, url, supersedes:'', source:''});
+    notify('Kaynak notu kaydedildi.');
+    if (chatWorkspace.has(windowKey)) await showConversation(room, agent, scope.work, job, '', true);
+  };
+  settingsBody.append(memory, publicResearchTools(saveSource));
   if (scope.work && room === 'finance') settingsBody.append(paperPortfolioControls(scope.work), strategyTools(scope, assets, state.tests));
-  if (['finance','analysis'].includes(room)) settingsBody.append(researchTools(writeMemory, memoForm));
+  if (['finance','analysis'].includes(room)) settingsBody.append(researchTools());
   const financeHost = room === 'finance' && typeof financeDesk === 'function' ? element('details', '', 'finance-desk') : null;
   if (financeHost) void financeDesk(financeHost);  // S10: piyasa masası sohbetin üstünde
   panel.append(header, agentsBar, ...(financeHost ? [financeHost] : []), transcript, tools.draft, tools.strip, send.form);
@@ -1125,7 +1131,7 @@ function strategyTools(scope, assets, tests) {
   return section;
 }
 
-function publicResearchTools(writeMemory, memoForm) {
+function publicResearchTools(saveSource) {
   const section = element('details');
   section.append(element('summary', 'Açık akademik kaynak ara'));
   const results = element('div', '', 'studio-list');
@@ -1135,10 +1141,8 @@ function publicResearchTools(writeMemory, memoForm) {
     results.replaceChildren(...response.items.map(item => {
       const card = element('article', '', 'studio-record');
       const info = [item.date, item.journal].filter(Boolean).join(' · ');
-      card.append(studioLink(item.title, item.url), element('p', info), studioButton('Kaynak notu oluştur', () => {
-        writeMemory(null, '', item.title + (info ? '\n' + info : ''), 'Kaynak');
-        memoForm.querySelector('input[type=url]').value = item.url;
-      }));
+      card.append(studioLink(item.title, item.url), element('p', info), studioButton('Kaynak notu oluştur', () =>
+        saveSource(item.title + (info ? '\n' + info : ''), item.url)));
       return card;
     }));
     if (!response.items.length) results.append(element('p', 'Bu ifadeyle eşleşen künye bulunamadı.'));
@@ -1148,19 +1152,18 @@ function publicResearchTools(writeMemory, memoForm) {
   return section;
 }
 
-function researchTools(writeMemory, memoForm) {
+function researchTools() {
   const section = element('details');
-  section.append(element('summary', 'Otomatik piyasa ve makro takibi'));
+  section.append(element('summary', 'Otomatik piyasa ve makro takibi'),
+    // M17-c5: duyuruları Meczup gündem döngüsünde kendisi okur; esere yarayan oda dersine ve Esin Atlası'na düşer.
+    element('p', 'Meczup bu duyuruları kendisi okur; esere yarayanlar oda dersine ve Esin Atlası’na kendiliğinden düşer.', 'sub'));
   const results = element('div', '', 'studio-list');
   const enabled = studioControl('input', {type:'checkbox'});
   const renderFeed = status => {
     enabled.checked = Boolean(status.enabled);
     const cards = (status.items || []).map(item => {
       const record = element('article', '', 'studio-record');
-      record.append(studioLink(item.title, item.url), element('p', item.date), studioButton('Kaynak notu oluştur', () => {
-        writeMemory(null, '', item.title + '\n' + item.date, 'Kaynak');
-        memoForm.querySelector('input[type=url]').value = item.url;
-      }));
+      record.append(studioLink(item.title, item.url), element('p', item.date));
       return record;
     });
     if (status.checked) cards.unshift(element('p', 'Son otomatik kontrol · ' + studioDate(status.checked)));
@@ -2476,7 +2479,9 @@ function companyJobCard(job, work, assets, refresh) {
   if(needsClip && job.state==='Açık' && !job.versions.length){
     const clip=sourceClipFields({id:job.parent,versions:[{...job.source,version:job.parent_version}]}),bind=studioForm('Kaynak ses aralığını sabitle',async()=>{
       await api('/api/ekip-ses-araligi',{job:job.id,source_clip:clip.read()});await refresh();});
-    bind.form.append(clip.panel,bind.action);card.append(bind.form);
+    // M17-c5: aralık seçilmezse onaylı ses bütünüyle kullanılır (koruma yalnız sabit aralıkta); bir bölüm seçmek sahibin tercihi.
+    const elle=companyDetails('Elle seçenekler · sesin yalnız bir bölümünü kullan');
+    bind.form.append(clip.panel,bind.action);elle.append(element('p','Seçmezsen onaylı ses bütünüyle kullanılır.','sub'),bind.form);card.append(elle);
   }
   if (job.room === 'Kurgu' && job.agent) card.append(studioButton('Ajan iş tanımı ve kurallar', () =>
     showAgentSpecialization(work, job.agent, job.id)));
@@ -3237,7 +3242,10 @@ function deliveryReviewControls(job, version, refresh) {
   });
   review.form.append(studioField('Denetçi adı', reviewer), studioField('Sonuç', verdict),
     ...Object.values(checks).map(field => studioField(field.label,field.input)), studioField('Denetim bulguları', note), review.action);
-  tools.append(save.form, review.form);
+  // M17-c5: kampanya işinde fırsat kaynağı teslimde kendisi bağlanır (delivery_review.auto_claims); başka kaynak eklemek sahibin seçimi.
+  const extra = companyDetails('Elle seçenekler · başka kaynak ekle');
+  extra.append(save.form);
+  tools.append(extra, review.form);
   return tools;
 }
 
@@ -3357,7 +3365,11 @@ function kurguAudioControls(work, jobs, refresh) {
   });
   form.form.append(studioField('Onaylı ses teslimi ve sürümü', source), studioField('Kaynak giriş (saniye)', start),
     studioField('Kaynak çıkış (saniye)', end), studioField('Sahne planı brifi', brief), form.action);
-  section.append(form.form);
+  // M17-c5: üretimde sahne planı film tahtasında onaylı sesten kendisi çıkar (cinecode_studio.beat_grid, yerel);
+  // KURGU-01 yalnız ajanın değerlendirme denemesi, sahibin seçimi.
+  const elle = companyDetails('Elle seçenekler · ajan deneme okuması');
+  elle.append(form.form);
+  section.append(element('p', 'Üretimde sahne planı onaylı sesten kendiliğinden çıkar.', 'sub'), elle);
   return section;
 }
 
@@ -3446,7 +3458,8 @@ async function showRoomFiles(project) {
       await showRoomFiles(project);
     });
     move.form.append(studioField('Oda', room), studioField('Ajan', agent), studioField('Dosya türü', kind), move.action);
-    const organize = companyDetails('Klasörü değiştir');
+    // M17-c5: yüklenen dosya türüne ve eserin odalarına göre kendisi yerleşir (room_files.auto_place); değiştirmek sahibin seçimi.
+    const organize = companyDetails('Elle seçenekler · klasörü değiştir');
     organize.append(move.form);
     card.append(element('strong', file.name), studioButton('İndir', () => downloadWorkAsset(file.id, file.name)), organize);
     groups.get(path).append(card);

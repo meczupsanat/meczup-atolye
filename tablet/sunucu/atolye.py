@@ -2834,6 +2834,10 @@ class Handler(BaseHTTPRequestHandler):
                     room_files.stage_pool_asset(db, root, work, asset, name)
                 except OSError:
                     pass
+                try:
+                    room_files.auto_place(db, root, work, asset, name)  # M17-c5: türüne göre oda klasörüne
+                except (OSError, ValueError):
+                    pass
         except (OSError, sqlite3.Error, ValueError):
             target.unlink(missing_ok=True)
             raise

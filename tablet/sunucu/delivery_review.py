@@ -109,6 +109,36 @@ def add_claim(db, data):
     return {'id': identity}
 
 
+def auto_claims(db, job, version):
+    """M17-c5 (sahip, 8 Aralık: "Kaynağı teslim sürümüne ekle" kendiliğinden): kampanya işinin sabit fırsat
+    kaynağı (adres, kaynak tarihi, açılıp kontrol edildiği tarih, kesit) teslimde kendisi bağlanır. Yeni çağrı
+    yok; kaynak kartındaki bilgi aynen taşınır. Eksik bilgi varsa bağlanmaz (elle eklenir). Başka kaynak
+    eklemek sahibin seçimidir ("Elle seçenekler · başka kaynak ekle")."""
+    import opportunity_campaigns
+    context = opportunity_campaigns.job_context(db, job)
+    if not context:
+        return []
+    source = context['snapshot'].get('source') or {}
+    url, checked = str(source.get('url') or ''), str(source.get('checked') or '')[:10]
+    excerpt = str(source.get('note') or source.get('reason') or '')[:4000]
+    if not url.startswith('https://') or not checked or not excerpt:
+        return []
+    if db.execute('SELECT 1 FROM delivery_claims WHERE job=? AND version=? AND source_url=?',
+                  (job, version, url)).fetchone():
+        return []
+    try:
+        checked = date.fromisoformat(checked).isoformat()
+        published = str(source.get('source_date') or '')[:10]
+        published = date.fromisoformat(published).isoformat() if published else ''
+    except ValueError:
+        return []
+    identity = studio.identifier()
+    db.execute('INSERT INTO delivery_claims VALUES (?,?,?,?,?,?,?,?,?,?)',
+               (identity, job, version, 'Olgu', ('Fırsat kaynağı: ' + str(source.get('title') or url))[:800],
+                url[:2000], published, checked, excerpt, studio.stamp()))
+    return [identity]
+
+
 def quote_matches(claim):
     return normalized(claim['claim']) in normalized(claim['excerpt'])
 

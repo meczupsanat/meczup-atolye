@@ -224,8 +224,8 @@ def bind(db,root,data,secret):
        record['video']['sha256'],record['video']['bytes'],
        json.dumps(manifest,ensure_ascii=False,sort_keys=True),manifest['archived_at']))
     # Room-file mapping makes the draft visible to Kurgu without auto-delivery.
-    db.execute('INSERT OR IGNORE INTO room_files VALUES (?,?,?,?)',
-      (record['video']['asset'],'Kurgu','Video Kurgucusu','Taslaklar'))
+    import room_files
+    room_files.take_over(db,root,record['video']['asset'],('Kurgu','Video Kurgucusu','Taslaklar'))
     return {'request_id':request_id,'asset':record['video']['asset'],
             'manifest':manifest,'replayed':False}
 

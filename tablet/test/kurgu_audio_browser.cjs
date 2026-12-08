@@ -60,6 +60,7 @@ finally:
     };
     await open();
     await page.getByText('KURGU-01 · Sesinden sahne planı',{exact:true}).click();
+    await page.getByText('Elle seçenekler · ajan deneme okuması',{exact:true}).click();
     await page.getByLabel('Onaylı ses teslimi ve sürümü',{exact:true}).selectOption(info.data.source_job);
     await page.getByLabel('Kaynak giriş (saniye)',{exact:true}).fill('3');
     await page.getByLabel('Kaynak çıkış (saniye)',{exact:true}).fill('15');

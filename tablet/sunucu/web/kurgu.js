@@ -117,11 +117,8 @@ async function kurguPreview(report,panel,sourceRun,workId) {
     captionStatus.textContent='SRT/metin veya tercih değişti. Altyazı kullanacaksan dosyayı yeniden kontrol et.';
     draw();
   };
-  for(const input of [captionFile,captionUse,captionConsent])
-    input.addEventListener('change',clearCaptions);
-  const checkCaptions=studioButton('SRT sürelerini denetle ve ilk altyazıyı önizle',async()=>{
-    if(!captionUse.checked||!captionConsent.checked)
-      throw new Error('Altyazı kullanma ve son KURGU-03 sesli kurgusuna göre doğrulama kutularını seç.');
+  // M17-c5: SRT dosyası seçilip iki kutu işaretlenince süreler kendiliğinden denetlenir, ilk altyazı önizlenir (yerel).
+  const checkCaptions=async()=>{
     const source=captionFile.files[0];
     const loaded=await kurguLoadHumanSrt(source,report.timeline.duration_ms);
     if(!box.isConnected)throw new Error('Önizleme penceresi kapandı.');
@@ -132,11 +129,18 @@ async function kurguPreview(report,panel,sourceRun,workId) {
     captionStatus.textContent=loaded.cues.length+' SRT satırı, '+loaded.bytes+
       ' UTF-8 bayt · SHA-256 '+loaded.sha256+
       '. Yalnız zaman aralığı biçimi kontrol edildi; sesle gerçek uyumunu insan gözlemi doğrular.';
-  });
+  };
+  for(const input of [captionFile,captionUse,captionConsent])
+    input.addEventListener('change',()=>{
+      clearCaptions();
+      if(!captionFile.files[0]||!captionUse.checked||!captionConsent.checked)return;
+      captionStatus.textContent='SRT süreleri denetleniyor…';
+      checkCaptions().catch(error=>{validatedSrt=null;captionStatus.textContent=error.message;});
+    });
   captions.append(studioField('Son üç konuşmacılı kurgunun zamanlarına uyarladığım SRT',captionFile),
     studioField('Bu SRT metnini gerçek WebM görüntüsüne işle',captionUse),
     studioField('Metin ve zamanları son sesli kurguyu dinleyerek doğruladım',captionConsent),
-    checkCaptions,captionStatus);
+    captionStatus);
   exportPanel.append(captions);
   if (!kurguWebmAvailable(canvas)) {
     exportPanel.append(element('p',

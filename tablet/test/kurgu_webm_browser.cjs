@@ -268,7 +268,7 @@ finally:fx.doCleanups()
       buffer:Buffer.from(srtText,'utf8')});
   await captionFrame.getByLabel('Bu SRT metnini gerçek WebM görüntüsüne işle').check();
   await captionFrame.getByLabel('Metin ve zamanları son sesli kurguyu dinleyerek doğruladım').check();
-  await captionFrame.getByRole('button',{name:'SRT sürelerini denetle ve ilk altyazıyı önizle'}).click();
+  // M17-c5: iki kutu işaretlenince SRT kendiliğinden denetlenir.
   await captionFrame.getByText(/UTF-8 bayt · SHA-256/).waitFor();
   await captionFrame.getByRole('button',{name:'Yerelde gerçek WebM video kaydet · 320×180'}).click();
   await captionFrame.getByRole('button',{name:'Gerçek WebM video dosyasını indir'}).waitFor({timeout:30000});

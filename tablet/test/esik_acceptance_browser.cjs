@@ -26,6 +26,7 @@ finally:fx.doCleanups()
   const admin=async(url,data)=>{const r=await desktop.request.fetch(info.admin+url,{method:data?'POST':'GET',headers:{Authorization:'Bearer '+info.token},...(data?{data}:{})});const value=await r.json();assert.equal(r.ok(),true,JSON.stringify(value));return value;};
   const openEdit=async()=>{await desktop.evaluate(async ({work,job})=>{const list=await api('/api/eserler');const project=list.works.find(w=>w.id===work);const data=await api('/api/eser?work='+work);await showCompany(project,data.assets,job);},{work:info.work,job:info.job});};
   await desktop.goto(info.admin);await desktop.waitForFunction(()=>document.getElementById('connection').textContent==='Bağlı');await openEdit();
+  await desktop.getByText('Elle seçenekler · sesin yalnız bir bölümünü kullan',{exact:true}).click();
   await desktop.getByLabel('Kaynak ses giriş (saniye)',{exact:true}).fill('3');await desktop.getByLabel('Kaynak ses çıkış (saniye)',{exact:true}).fill('15');
   await desktop.getByRole('button',{name:'Kaynak ses aralığını sabitle',exact:true}).click();
   await desktop.getByText(/Sabit ses girdisi · esik-ses-v2.wav · v2 · 3–15 saniye/).waitFor();

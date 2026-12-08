@@ -222,11 +222,15 @@ async function showProjectCenter(id, keepOtherOpen=false) {
   const measurements=companyDetails('Ölçülen yayın sonucu → sonraki deneme');
   if(!hub.measurements.length)measurements.append(element('p','Kayıtlı kanal ölçümü yok. Performans ekranından yetkili YouTube hesabını bağla veya kampanya sonucuna veri erişilemiyor notu ekle. Öneri, ölçülmüş veri sayılmaz.'));
   for(const measurement of hub.measurements){const card=companyDetails(measurement.title+' · '+measurement.start+'–'+measurement.end);card.append(projectJson(measurement.metrics));projectForm(card,'Bu ölçümden yeni deneme fırsatı aç',{reason:projectLabel(projectText(),'Verinin sınırı ve neden ilgili olduğu'),proposed:projectLabel(projectText(),'Hipotez / önerilen yeni deneme')},(v,r)=>act('measurement_opportunity',{...v,account:measurement.account,video:measurement.video,start:measurement.start,end:measurement.end},r));measurements.append(card);}
-  const bundle=companyDetails('Çok dosyalı teslim · ana çıktı, ekler ve haklar');
+  // M17-c5: ajan teslimi tek dosyadır, paket gerekmez; sahibin eklediği dosyalarla paket kurmak onun seçimi.
+  // Roller dosya türünden kendiliğinden dolar (ana çıktı, altyazı, kapak, kaynak ses).
+  const bundle=companyDetails('Elle seçenekler · çok dosyalı teslim paketi');
   const pending=team.jobs.filter(j=>j.state==='Onay bekliyor'&&j.versions[0]);
   const bundleJob=projectChoice(pending.map(j=>[j.id,j.title+' · v'+j.versions[0].version]));const selections=projectFiles(local);
   const bundleRoles=new Map(),bundleRights=new Map();
-  for(const file of local){const role=studioSelect(['Ek','Ana çıktı','Kaynak','Altyazı','Kapak'].map(v=>[v,v]));const right=studioSelect(['Kontrol gerekiyor','Kendi eserim','İzinli','İzinli örnek'].map(v=>[v,v]));bundleRoles.set(file.id,role);bundleRights.set(file.id,right);selections.box.append(studioField(file.name+' · rol',role),studioField(file.name+' · hak',right));}
+  const mainAssets=new Set(pending.map(j=>j.versions[0].asset).filter(Boolean));
+  const guessRole=file=>mainAssets.has(file.id)?'Ana çıktı':/\.(srt|vtt)$/i.test(file.name)?'Altyazı':/\.(png|jpe?g|webp|gif)$/i.test(file.name)?'Kapak':/\.(wav|mp3|m4a|aac|ogg|flac)$/i.test(file.name)?'Kaynak':'Ek';
+  for(const file of local){const role=studioSelect(['Ek','Ana çıktı','Kaynak','Altyazı','Kapak'].map(v=>[v,v]));role.value=guessRole(file);const right=studioSelect(['Kontrol gerekiyor','Kendi eserim','İzinli','İzinli örnek'].map(v=>[v,v]));bundleRoles.set(file.id,role);bundleRights.set(file.id,right);selections.box.append(studioField(file.name+' · rol',role),studioField(file.name+' · hak',right));}
   bundle.append(studioField('Paketlenecek bekleyen teslim',bundleJob),selections.box,studioButton('Teslim paketini kaydet',async()=>{
     const job=pending.find(j=>j.id===bundleJob.value);if(!job)throw new Error('Güncel bekleyen teslimi seç.');
     await act('bundle',{job:job.id,version:job.versions[0].version,files:selections.selected().map(asset=>({asset,role:bundleRoles.get(asset).value,rights:bundleRights.get(asset).value}))});

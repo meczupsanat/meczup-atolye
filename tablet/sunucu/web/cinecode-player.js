@@ -385,8 +385,9 @@ async function mountCinecodeLiveStudio(work, board, host, onUpdated) {
     });
 
     const sheetHost = element('div', '', 'cinecode-contact-sheet');
-    const sheetBtn = studioButton('6 Kare Ön Kontrol Kolajı', () => {
-      sheetHost.replaceChildren();
+    // M17-c5: 6 karelik ön kontrol kolajı oynatıcı açılınca kendisi çizilir (yerel, maliyetsiz).
+    const drawContactSheet = () => {
+      sheetHost.replaceChildren(element('strong', '6 kare ön kontrol'));
       const ratios = [0.02, 0.2, 0.4, 0.6, 0.8, 0.94];
       for (const r of ratios) {
         const ms = Math.min(spec.total_ms - 10, Math.max(0, Math.round(spec.total_ms * r)));
@@ -407,7 +408,7 @@ async function mountCinecodeLiveStudio(work, board, host, onUpdated) {
         sheetHost.append(cell);
       }
       syncDraw(elapsed);
-    });
+    };
 
     const recStatus = element('p', '', 'sub');
     const recBtn = studioButton('🎬 Tablette Sesli Video Üret', async () => {
@@ -539,7 +540,7 @@ async function mountCinecodeLiveStudio(work, board, host, onUpdated) {
       recStatus.textContent = spec.flow_pending + ' Flow sahnesi bekleniyor; video klipler gelince üretilir.';
     }
     const controls = element('div', '', 'cinecode-controls');
-    controls.append(playBtn, rewindBtn, scrub, clock, envBadge, sheetBtn, recBtn, closeBtn);
+    controls.append(playBtn, rewindBtn, scrub, clock, envBadge, recBtn, closeBtn);
     wrap.append(canvas, controls);
     for (const w of [...mediaWarnings, ...spaceNotes]) wrap.append(element('p', w, 'sub'));
     wrap.append(perfLine);
@@ -547,6 +548,7 @@ async function mountCinecodeLiveStudio(work, board, host, onUpdated) {
     wrap.append(recStatus, sheetHost);
     host.append(wrap);
     syncDraw(0);
+    try { drawContactSheet(); } catch (_e) { sheetHost.replaceChildren(); }
     rafId = requestAnimationFrame(tick);
   } catch (err) {
     cleanup();
