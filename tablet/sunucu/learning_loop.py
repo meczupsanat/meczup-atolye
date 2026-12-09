@@ -130,8 +130,17 @@ def decide_skill_growth(db,data):
         # Single-click activation: owner already explicitly confirmed above, so activate immediately!
         activated=agent_skills.approve_proposal(db,{'id':proposal_id,'confirmed':True})
         # GEL-026-B2: kapsam mirası — B1 kuralı kendi çıkarılan kapsamıyla, öteki beceriler oda geneli.
-        rule=db.execute('SELECT scope FROM edit_rules WHERE candidate=?',(candidate_id,)).fetchone() if row['lesson_id'].startswith('diff:') else None
+        cluster=row['lesson_id'].split(':')[1] if row['lesson_id'].startswith('diff:') else ''
+        rule=db.execute('SELECT scope FROM edit_rules WHERE cluster=?',(cluster,)).fetchone() if cluster else None
         agent_skills.set_scope(db,work,row['room'],row['agent'],row['skill_id'],rule['scope'] if rule else 'oda')
+        if cluster:  # GEL-026-B4: gece önerilen yeni sürüm onaylandı — önceki sürüm ve kapısı yerini bırakır
+            olds=[r['id'] for r in db.execute("SELECT id FROM skill_growth_candidates WHERE work=? AND room=? AND agent=? "
+                  "AND skill_id=? AND state='approved' AND id!=?",(work,row['room'],row['agent'],row['skill_id'],candidate_id))]
+            for old_id in olds:
+                db.execute("UPDATE skill_growth_candidates SET state='superseded' WHERE id=?",(old_id,))
+                if _gates_ready(db):
+                    db.execute("UPDATE skill_gates SET state='yerine_gecti',decided=? WHERE candidate=? AND state='olcum'",(studio.stamp(),old_id))
+            db.execute('UPDATE edit_rules SET candidate=? WHERE cluster=?',(candidate_id,cluster))
     db.execute('UPDATE skill_growth_candidates SET state=?,proposal_id=?,decided=? WHERE id=?',
         (decision,proposal_id,studio.stamp(),candidate_id))
     out=dict(db.execute('SELECT * FROM skill_growth_candidates WHERE id=?',(candidate_id,)).fetchone())
@@ -427,7 +436,8 @@ def _refresh(db, cluster):
                 name, _shorten(rule.split('\n')[0], 280), instructions[:3500],
                 f'{len(rows)} benzer düzeltmenden çıkarıldı; onaylarsan kalıcı ajan kuralı olur.',
                 'pending', '', now, ''))
-    db.execute('INSERT INTO edit_rules VALUES(?,?,?,?,?,?,?,?,?,?,?)',
+    db.execute('INSERT INTO edit_rules(cluster,candidate,room,agent,work,rule,example,members,created,updated,scope) '
+               'VALUES(?,?,?,?,?,?,?,?,?,?,?)',
                (cluster, identity, room, agent, work, rule, example, len(rows), now, now, scope))
     return {'cluster': cluster, 'candidate': identity, 'members': len(rows), 'scope': scope}
 

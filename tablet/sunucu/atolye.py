@@ -590,6 +590,8 @@ def initialize():
         schedule_watch.initialize(db)
         owner_touch.initialize(db)
         owner_actions.initialize(db)  # M4: tek dokunuşlu otomasyon önerileri
+        import gece_ogrenme
+        gece_ogrenme.initialize(db)  # GEL-026-B4: gece öğrenmesi
         dis_servisler.initialize(db)
         if upgrade.get('legacy_trial'):
             memory_unify.mark_trial(db)  # S31: 0.83 "Karar" notları deneme, karara taşınmaz
@@ -5878,6 +5880,14 @@ def backup_cycle(force=False):
                                 version=build_info.VERSION, force=force)
 
 
+def night_learning_cycle(force=False):
+    """GEL-026-B4: gece öğrenmesi (01–06, Wi-Fi + şarj). Damıtma yalnız ücretsiz modelle; yoksa yerel kural kalır."""
+    import gece_ogrenme
+    model = free_agent_model()
+    call = (lambda prompt: ask_gemini(model, prompt, subject='gece-ogrenme', purpose='Gece öğrenmesi')) if model else None
+    return gece_ogrenme.cycle(database, model_call=call, conditions=nightly_backup.android_conditions, force=force)
+
+
 def finance_model_call():
     """S10: günlük piyasa özeti ücretsiz katmanda (oda kuralı: Hydrogen, yoksa Flash)."""
     if not API_KEY:
@@ -5917,6 +5927,10 @@ def backup_worker(stop=None):
             nightly_backup.restore_test(database, DB.parent, drive_token=drive_token_fn())  # S29: bir kez
         except (sqlite3.Error, OSError, ValueError, RuntimeError) as exc:
             print('Gece yedeği: ' + str(exc)[:300], file=sys.stderr)
+        try:
+            night_learning_cycle()  # GEL-026-B4: ağır öğrenme gündüz değil gece
+        except (sqlite3.Error, OSError, ValueError, RuntimeError) as exc:
+            print('Gece öğrenmesi: ' + str(exc)[:300], file=sys.stderr)
         schedule_tick()
         stop.wait(300)
 

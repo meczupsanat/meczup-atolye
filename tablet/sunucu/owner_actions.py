@@ -81,6 +81,10 @@ REMEDIES = {
         'kind': 'ogrenme', 'apply': 'Geri getir',
         'done': 'Kural geri çekildi: {label} — {detail}; düzeltmeyi azaltmadı.',
         'undone': 'Geri alındı: “{label}” yeniden etkin.'},
+    'gece': {  # GEL-026-B4: gece öğrenmesinin sabah satırı; geri al o gece emekliye ayrılan notları döndürür
+        'kind': 'ogrenme', 'apply': 'Tamam', 'done': '{label}',
+        'undone': 'Geri alındı: gece kalıcı kurala katılan notlar yerine kondu.'},
+    'gece_bilgi': {'kind': 'ogrenme', 'apply': 'Tamam', 'done': '{label}', 'undo': False, 'undone': ''},
     'bos_eser': {
         'kind': 'temizlik', 'apply': 'Sil',
         'title': 'Boş duran eser silinsin mi?',
@@ -493,7 +497,7 @@ def notices(db, limit=3):
     out = []
     for r in db.execute("SELECT * FROM owner_actions WHERE state='applied' ORDER BY decided DESC LIMIT ?", (limit,)):
         spec = REMEDIES.get(r['remedy'], {})
-        item = {'kind': 'owner_action', 'id': 'oto:' + r['id'], 'text': r['done'], 'undo': True}
+        item = {'kind': 'owner_action', 'id': 'oto:' + r['id'], 'text': r['done'], 'undo': spec.get('undo', True)}
         if spec.get('client_pref'):
             item.update(client_pref=spec['client_pref'], client_value=spec['undo_value'])
         out.append(item)
@@ -549,6 +553,15 @@ def skill_withdrawn(db, candidate_id, label, detail):
                 REMEDIES['beceri_geri']['done'].format(label=label, detail=detail), now, now))
 
 
+def night_learned(db, night, text, *, undo):
+    """GEL-026-B4: gece öğrenmesi oldu — sabah Bugün özetinde tek satır."""
+    _ready(db)
+    now = studio.stamp()
+    remedy = 'gece' if undo else 'gece_bilgi'
+    db.execute('INSERT INTO owner_actions(id,remedy,subject,count,state,title,detail,done,created,decided) '
+               'VALUES(?,?,?,?,?,?,?,?,?,?)', (studio.identifier(), remedy, night, 0, 'applied', text, '', text, now, now))
+
+
 def _apply(db, row):
     remedy = row['remedy']
     if remedy == 'yorum_rutin':
@@ -582,6 +595,9 @@ def _undo(db, row):
         learning_loop.withdraw_skill(db, row['subject'], reason='Sahip Bugün’den geri aldı.')
         if learning_loop._gates_ready(db):
             db.execute("UPDATE skill_gates SET state='sahip',decided=? WHERE candidate=?", (studio.stamp(), row['subject']))
+    elif remedy == 'gece':
+        import gece_ogrenme
+        gece_ogrenme.restore(db, row['subject'])
     elif remedy == 'beceri_geri':
         import learning_loop
         learning_loop.restore_skill(db, row['subject'])
