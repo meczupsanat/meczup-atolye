@@ -406,11 +406,11 @@ Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35
 | web/chat-workspace.js:484 | düğme | Derle | istek | G33 |
 | web/chat-workspace.js:485 | düğme | Talimata çevir | istek | G33 |
 | web/chat-workspace.js:487 | düğme | Bırak | vazgeç | G38 |
-| web/cinecode-player.js:296 | düğme | 3B’yi yine dene | karar | G37 |
-| web/cinecode-player.js:352 | düğme | ▶ Sesli Oynat / Duraklat | çıktı | G34 |
-| web/cinecode-player.js:373 | düğme | ⏮ Başa sar | çıktı | G34 |
-| web/cinecode-player.js:414 | düğme | 🎬 Tablette Sesli Video Üret | karar | G37 |
-| web/cinecode-player.js:533 | düğme | Canlı stüdyoyu kapat | gezinme | G9 |
+| web/cinecode-player.js:299 | düğme | 3B’yi yine dene | karar | G37 |
+| web/cinecode-player.js:355 | düğme | ▶ Sesli Oynat / Duraklat | çıktı | G34 |
+| web/cinecode-player.js:376 | düğme | ⏮ Başa sar | çıktı | G34 |
+| web/cinecode-player.js:417 | düğme | 🎬 Tablette Sesli Video Üret | karar | G37 |
+| web/cinecode-player.js:536 | düğme | Canlı stüdyoyu kapat | gezinme | G9 |
 | web/dis-servisler.js:22 | düğme | Google izinlerini genişlet (bir kez) | bağlantı | G35 |
 | web/dis-servisler.js:52 | düğme | Gönder | istek | G33 |
 | web/dis-servisler.js:57 | düğme | Sil | karar | G37 |

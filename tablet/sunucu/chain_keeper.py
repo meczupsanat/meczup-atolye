@@ -144,7 +144,9 @@ def capture(db, root, run_id, round_no):
         body, picked = toplu_karar.split(personal_runtime.deliverable_part(personal_runtime.stage_text(root, outs)))
         import keep_split  # GEL-026-C2: teşhis satırı sahibe gitmez
         import usta  # GEL-026-C3: KLİŞE/YIKIM satırları sonraki odaya ve Meczup'a gider, sahibe gitmez
-        body, cover_lines = kapak.split(kaynak_dunya.strip(usta.strip(keep_split.strip_diagnosis(body)[0])))
+        import production_quality  # GEL-026-C5: VURGU satırı ölçüm içindir, sahibe gitmez
+        body, cover_lines = kapak.split(production_quality.strip_marks(
+            kaynak_dunya.strip(usta.strip(keep_split.strip_diagnosis(body)[0]))))
         body = _clean(body)
         covers.extend(cover_lines)
         for text in picked:

@@ -550,6 +550,11 @@ def _mime_for_name(name):
     return 'image/jpeg'
 
 
+def _caption(aspect):
+    import production_quality  # döngüsel içe aktarmayı önlemek için işlev içinde
+    return production_quality.caption_layout(aspect)
+
+
 def storyboard_player_spec(db, root, work, storyboard_id):
     """Return a clean JSON player spec for MatePad's in-app Canvas + WebAudio + Flow <video> + .webm recorder."""
     board = get_storyboard(db, work, storyboard_id)
@@ -599,6 +604,7 @@ def storyboard_player_spec(db, root, work, storyboard_id):
         'work': work,
         'title': board['title'],
         'aspect': board['aspect'],
+        'caption': _caption(board['aspect']),  # GEL-026-C5: 9:16 güvenli alan
         'width': dims[0],
         'height': dims[1],
         'fps': board['fps'],
@@ -699,6 +705,7 @@ def build_film_html(db, root, work, storyboard_id, *, room='Kurgu', agent='Video
             'total_ms': total_ms, 'audio_uri': audio_uri,
             'envelope': grid.get('envelope') or [], 'envelope_hop_ms': grid.get('envelope_hop_ms') or 50,
             'scenes': embedded_scenes,
+            'caption': _caption(board['aspect']),  # GEL-026-C5: 9:16 güvenli alan
         }, ensure_ascii=False)
         .replace('</', '<\\/')
         .replace('\u2028', '\\u2028')
@@ -798,9 +805,10 @@ function drawScene(s,m,t,alpha,ms){{
  vig.addColorStop(0,'rgba(0,0,0,0)');vig.addColorStop(1,'rgba(4,7,14,'+(0.52-0.08*env).toFixed(3)+')');
  ctx.fillStyle=vig;ctx.fillRect(0,0,canvas.width,canvas.height);
  if(s.lyric){{
-  ctx.fillStyle='rgba(8,12,22,0.62)';ctx.fillRect(canvas.width*0.08,canvas.height*0.84,canvas.width*0.84,canvas.height*0.10);
-  ctx.fillStyle='#f7ebd2';ctx.font=Math.round(canvas.height*0.038)+'px Georgia,serif';ctx.textAlign='center';
-  ctx.fillText(s.lyric,canvas.width/2,canvas.height*0.905,canvas.width*0.80);
+  const C=FILM.caption,B=C.box;
+  ctx.fillStyle='rgba(8,12,22,0.62)';ctx.fillRect(canvas.width*B[0],canvas.height*B[1],canvas.width*(B[2]-B[0]),canvas.height*(B[3]-B[1]));
+  ctx.fillStyle='#f7ebd2';ctx.font=Math.round(canvas.height*C.size)+'px Georgia,serif';ctx.textAlign='center';
+  ctx.fillText(s.lyric,canvas.width*(B[0]+B[2])/2,canvas.height*C.baseline,canvas.width*C.max_width);
  }}
  ctx.restore();
 }}

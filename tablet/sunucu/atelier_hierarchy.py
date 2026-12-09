@@ -44,6 +44,7 @@ import secret_store
 import toplu_karar
 import usta
 import kaynak_dunya
+import production_quality
 import kapak
 import workspace_tools as studio
 
@@ -890,6 +891,7 @@ def _specialist_prompt(db, work, stage, goal_text, stage_index, total_stages, re
     if room == 'Kurgu':
         import flow_requests  # S26: Flow'da üretilecek sahneler ayrı satırla (yerelde ayrıştırılır, 0 token)
         envelope['flow_sahne_istegi'] = flow_requests.STAGE_RULE
+        envelope['vurgu_karesi'] = production_quality.EMPHASIS_RULE  # GEL-026-C5: yayın öncesi ölçülür
     if room == 'Müzisyen':
         import suno_music  # 6v: Suno'da üretilecek müzik ayrı satırla; söz sahipten birebir (Atölye ekler)
         import music_room  # 6v: aranje/miksaj (FFmpeg Atölye/istasyonda, kalanı Suno'ya)

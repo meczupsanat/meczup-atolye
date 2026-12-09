@@ -114,12 +114,15 @@ function drawCinecodeScene(ctx, canvas, spec, scene, mediaEl, localT, alpha, ms)
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   if (scene.lyric) {
-    ctx.fillStyle = 'rgba(8,12,22,0.64)';
-    ctx.fillRect(canvas.width * 0.08, canvas.height * 0.84, canvas.width * 0.84, canvas.height * 0.10);
+    // GEL-026-C5: altyazı yeri sunucudan (9:16'da platform yazılarının üstünde, güvenli alanda).
+    const cap = spec.caption || {box: [0.08, 0.84, 0.92, 0.94], baseline: 0.905, max_width: 0.80, size: 0.038};
+    const [x0, y0, x1, y1] = cap.box;
+    ctx.fillStyle = 'rgba(8,12,22,0.62)';
+    ctx.fillRect(canvas.width * x0, canvas.height * y0, canvas.width * (x1 - x0), canvas.height * (y1 - y0));
     ctx.fillStyle = '#f7ebd2';
-    ctx.font = Math.round(canvas.height * 0.038) + 'px Georgia,serif';
+    ctx.font = Math.round(canvas.height * cap.size) + 'px Georgia,serif';
     ctx.textAlign = 'center';
-    ctx.fillText(scene.lyric, canvas.width / 2, canvas.height * 0.905, canvas.width * 0.80);
+    ctx.fillText(scene.lyric, canvas.width * (x0 + x1) / 2, canvas.height * cap.baseline, canvas.width * cap.max_width);
   }
   ctx.restore();
   return env;

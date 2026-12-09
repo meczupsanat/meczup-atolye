@@ -517,6 +517,11 @@ def _compose_multi_platform_posts(topic, platform_formats, route_info, *, model_
     return out
 
 
+# GEL-026-C5: 9:16 kartın alt satırı platform yazılarının (alttan %20) üstünde kalır.
+CARD_FOOT_LINE = 1440
+CARD_FOOT_TEXT = 1496
+
+
 def _build_meczup_card_svg(title, body, platform):
     """Build a dignified 1080x1920 (9:16) Meczup charcoal-and-amber vertical SVG card (0 tokens)."""
     title_lines = textwrap.wrap(' '.join(str(title or '').split()), width=24)[:3] or ['Meczup Sanat']
@@ -554,8 +559,8 @@ def _build_meczup_card_svg(title, body, platform):
         f'  <text x="110" y="346" fill="#e2a452" font-family="DejaVu Sans, sans-serif" font-size="28" letter-spacing="5">MECZUP SANAT · {xml_escape(str(platform).upper())}</text>\n'
         f'  {t_svg}\n'
         f'  {b_svg}\n'
-        '  <line x1="110" y1="1685" x2="970" y2="1685" stroke="#e2a452" stroke-opacity="0.3" stroke-width="2"/>\n'
-        '  <text x="110" y="1748" fill="#9fb0c7" font-family="DejaVu Sans, sans-serif" font-size="28">Meczup Atölye · Kurgu 9:16 Dikey Kart</text>\n'
+        f'  <line x1="110" y1="{CARD_FOOT_LINE}" x2="970" y2="{CARD_FOOT_LINE}" stroke="#e2a452" stroke-opacity="0.3" stroke-width="2"/>\n'
+        f'  <text x="110" y="{CARD_FOOT_TEXT}" fill="#9fb0c7" font-family="DejaVu Sans, sans-serif" font-size="28">Meczup Atölye · Kurgu 9:16 Dikey Kart</text>\n'
         '</svg>\n'
     )
 
@@ -574,8 +579,17 @@ def _render_card_frame_for_ffmpeg(tmp_dir, title, body, platform):
             draw.rectangle((0, y, 1080, y + 4), fill=(r, g, b))
         draw.rounded_rectangle((74, 74, 1006, 1846), radius=28, outline=(226, 164, 82), width=3)
         draw.rectangle((110, 390, 250, 397), fill=(226, 164, 82))
-        font_bold = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
-        font_reg = '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'
+        # GEL-026-C5: Türkçe harfleri kapsayan ilk yazı tipi (cihazda DejaVu yoksa Android sistem yazısı ya da
+        # Atölye'nin kendi Cormorant'ı); hiçbiri yoksa varsayılan — kırık ğ/ş/ı olmasın.
+        import production_quality
+        here = Path(__file__).resolve().parent / 'web' / 'cormorant.ttf'
+        text_all = f"{title} {body} {platform}"
+        font_bold = production_quality.turkish_font(
+            ('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', '/system/fonts/Roboto-Bold.ttf',
+             '/system/fonts/NotoSans-Bold.ttf', str(here)), text_all)
+        font_reg = production_quality.turkish_font(
+            ('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', '/system/fonts/Roboto-Regular.ttf',
+             '/system/fonts/NotoSans-Regular.ttf', str(here)), text_all)
         try:
             f_tag = ImageFont.truetype(font_bold, 28)
             f_title = ImageFont.truetype(font_bold, 54)
@@ -592,8 +606,8 @@ def _render_card_frame_for_ffmpeg(tmp_dir, title, body, platform):
         for ln in textwrap.wrap(' '.join(str(body or '').split())[:420], width=34)[:10]:
             draw.text((110, y_cur), ln, fill=(214, 220, 230), font=f_body)
             y_cur += 56
-        draw.line((110, 1685, 970, 1685), fill=(120, 96, 62), width=2)
-        draw.text((110, 1720), 'Meczup Atölye · Kurgu 9:16 Reels', fill=(159, 176, 199), font=f_foot)
+        draw.line((110, CARD_FOOT_LINE, 970, CARD_FOOT_LINE), fill=(120, 96, 62), width=2)  # GEL-026-C5: güvenli alan
+        draw.text((110, CARD_FOOT_TEXT - 22), 'Meczup Atölye · Kurgu 9:16 Reels', fill=(159, 176, 199), font=f_foot)
         frame_path = Path(tmp_dir) / 'frame.png'
         img.save(frame_path, format='PNG')
         return frame_path
