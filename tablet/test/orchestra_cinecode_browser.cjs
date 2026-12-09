@@ -182,12 +182,14 @@ finally:fx.doCleanups()
   const linked=page.waitForResponse(r=>r.url().endsWith('/api/seri-buyume-islem')&&r.request().postDataJSON().action==='link_series');
   await section.getByRole('button',{name:'Seri oluştur ve eseri bağla',exact:true}).click();
   assert.equal((await linked).status(),200);
+  // M21-c: elle ölçüm formu yok; ölçümü Atölye bağlı hesaptan kendisi yazar (aynı kayıt). Kayıt arka planda düşer, liste gösterir.
   await section.getByText(/Çoklu platform ölçümleri/).click();
-  await section.getByLabel('Gönderi bağlantısı / kimliği',{exact:true}).fill('https://www.instagram.com/reel/AbCdEf123/');
-  await section.getByLabel('İzlenme (boş = veri yok)',{exact:true}).fill('840');
-  const metricSaved=page.waitForResponse(r=>r.url().endsWith('/api/seri-buyume-islem')&&r.request().postDataJSON().action==='record_metrics');
-  await section.getByRole('button',{name:'Ölçüm kaydı ekle',exact:true}).click();
-  assert.equal((await metricSaved).status(),200);
+  assert.equal(await section.getByRole('button',{name:'Ölçüm kaydı ekle',exact:true}).count(),0);
+  await page.evaluate(work=>api('/api/seri-buyume-islem',{action:'record_metrics',work,platform:'Instagram',account:'@meczupsanat',
+   post_ref:'https://www.instagram.com/reel/AbCdEf123/',period_days:7,views:840,likes:null}),info.work);
+  await section.getByLabel('Bölümde düzenlenecek alan',{exact:true}).selectOption('trend_radar');
+  await section.getByLabel('Bölümde düzenlenecek alan',{exact:true}).selectOption('growth');
+  await section.getByText(/Çoklu platform ölçümleri \(1\)/).click();
   await section.getByText(/Instagram.*840.*veri yok/).waitFor();
 
   // 4b. Interactive YouTube Extras UI (auto-populated private video -> preview publishAt & thumbnail/playlist)

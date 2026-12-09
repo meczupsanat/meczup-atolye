@@ -949,15 +949,9 @@ function growthPane(work,localFiles,container){
   for(const m of data.platform_metrics||[]){
    metBox.append(element('p',m.platform+' ('+m.period_days+' gün) · izlenme: '+(m.metrics.views??'veri yok')+' · beğeni: '+(m.metrics.likes??'veri yok')+' · '+m.audience_language_note));
   }
-  const mPlat=studioSelect([['Instagram','Instagram'],['X','X'],['TikTok','TikTok'],['YouTube','YouTube']]);
-  const mAcc=projectInput('@meczupsanat'),mRef=projectInput(),mDays=projectInput('7','number'),mViews=projectInput('','number'),mLikes=projectInput('','number');
-  metBox.append(studioField('Platform',mPlat),studioField('Hesap',mAcc),studioField('Gönderi bağlantısı / kimliği',mRef),
-   studioField('Dönem (gün)',mDays),studioField('İzlenme (boş = veri yok)',mViews),studioField('Beğeni (boş = veri yok)',mLikes),
-   studioButton('Ölçüm kaydı ekle',async()=>{
-    await api('/api/seri-buyume-islem',{action:'record_metrics',work:work.id,platform:mPlat.value,account:mAcc.value,post_ref:mRef.value,
-     period_days:Number(mDays.value)||7,views:mViews.value===''?null:Number(mViews.value),likes:mLikes.value===''?null:Number(mLikes.value)});
-    notify('Platform ölçümü kaydedildi.');await load('metrics');
-   }));
+  // M21-c: elle "Ölçüm kaydı ekle" formu kalktı; Instagram/X/TikTok ölçümünü Atölye bağlı hesaptan 1. ve 7. günde
+  // kendisi çeker (social_metrics), kayıt aynı seri öğrenmesini besler.
+  if(!(data.platform_metrics||[]).length)metBox.append(element('p','Yayımlanan gönderilerin ölçümü 1. ve 7. günde bağlı hesaptan kendiliğinden gelir.'));
   area.append(metBox);
 
   // 3. Community comments & approved drafts

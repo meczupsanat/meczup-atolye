@@ -161,6 +161,7 @@ import sohbet_eylem
 import meczup_ihtiyac
 import kampanya_sonuc
 import once_sonra
+import social_metrics
 import community_sync
 import dubbing_studio
 from youtube_test import PrivateTest, UploadOutcomeUnknown, video_id
@@ -549,6 +550,7 @@ def initialize():
         meczup_ihtiyac.initialize(db)
         kampanya_sonuc.initialize(db)  # M22
         once_sonra.initialize(db)  # M19
+        social_metrics.initialize(db)  # M21-c
         meczup_planner.initialize(db)
         meczup_final_read.initialize(db)
         meczup_routing.initialize(db)
@@ -5740,6 +5742,7 @@ def reporting_worker(stop=None):
             work_reporting.tracking_cycle(database, YOUTUBE, stop)
             kampanya_sonuc.cycle(database, YOUTUBE, stop)  # M22: kampanya sonucunu Meczup yazar, sahip onaylar
             once_sonra.cycle(database, YOUTUBE, stop)  # M19: kapak/başlık/açıklama değişince önce/sonra tek satır
+            social_metrics.cycle(database, asset_root(), SOCIAL_METRICS, stop)  # M21-c: Instagram/X/TikTok ölçümü bağlı hesaptan
             youtube_languages.cycle(database,asset_root(),YOUTUBE,stop)
             youtube_visibility.cycle(database,asset_root(),YOUTUBE,stop)
             # M17-c3: sağlayıcıda takılan gizli video/dil işlemi bir kez kendiliğinden kurtarılır (yeni POST yok).
@@ -6145,6 +6148,43 @@ def _resolve_multi_social_token(provider, account_id):
             return tok or ''
         except (ValueError, RuntimeError):
             return ''
+
+
+def social_metric_token(platform, account):
+    """M21-c: ölçüm okuması için belirteç ve hesap kimliği (yalnız okuma). Önce gönderinin hesabı, yoksa bağlı ana hesap."""
+    if platform in ('Instagram', 'TikTok'):
+        mode = social_posts.INSTAGRAM if platform == 'Instagram' else social_posts.TIKTOK
+        legacy = SOCIAL.accounts().get(mode)
+        if legacy:
+            try:
+                return SOCIAL.verified_token(mode, legacy['id']), legacy['id']
+            except (ConnectionRequired, ValueError, OSError):
+                pass
+    if platform == 'X':
+        global X_TOKEN
+        with X_LOCK:
+            if X_ACCOUNT:
+                try:
+                    def save_renewal():
+                        X_FILE.remember(X_ACCOUNT, '', grant=X_GRANT)
+                    token, user = verified_access(X_TOKEN, X_GRANT, read_x_account,
+                                                  on_refresh=save_renewal if X_REMEMBERED else None)
+                    X_TOKEN = token
+                    return token, user['id']
+                except (ConnectionRequired, ValueError, OSError, KeyError):
+                    pass
+    provider = social_accounts.PROVIDER_BY_PLATFORM[platform]
+    with database() as db:
+        for identity in dict.fromkeys((account or '', '')):
+            try:
+                token, row = social_accounts.get_valid_token(db, DB.parent, provider, identity)
+                return token, row['account_id']
+            except ConnectionRequired:
+                continue
+    raise ConnectionRequired(platform + ' hesabı bağlı değil.')
+
+
+SOCIAL_METRICS = social_metrics.Reader(social_metric_token)
 
 
 def send_publication(entry):

@@ -2,14 +2,14 @@
 
 Bu dosya `python3 scripts/ekran_envanteri.py --md` ile üretilir; elle düzenleme. Kararlar `docs/m3_ekran_kararlari.json` içinde; `tablet/test/test_m3_ekran_envanteri.py` her öğenin sınıflandığını ve kaldırılanların geri gelmediğini denetler.
 
-Toplam **653** öğe (düğme, form, pencere, tarayıcı onay penceresi); M3'ten bu yana **91** öğe kalktı.
+Toplam **652** öğe (düğme, form, pencere, tarayıcı onay penceresi); M3'ten bu yana **91** öğe kalktı.
 
-Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35): M3 sonu (6db7f1d) **756** → M3b-2 **727** → M3b-3 **725** → M3b-4 **722** → M3b-5b **717** → M4 **714** → M6 **713** → M7 **712** → M8 **710** → M10 **709** → M11+M25 **707** → M13 **698** → M17-a **690** → M17-b **688** → M17-c1 **686** → M17-c2 **676** → M17-c3 **675** → M17-c4 **672** → M17-c5 **669** → M17-c6 **666** → M18-a **665** → M17-e1 **653**.
+Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35): M3 sonu (6db7f1d) **756** → M3b-2 **727** → M3b-3 **725** → M3b-4 **722** → M3b-5b **717** → M4 **714** → M6 **713** → M7 **712** → M8 **710** → M10 **709** → M11+M25 **707** → M13 **698** → M17-a **690** → M17-b **688** → M17-c1 **686** → M17-c2 **676** → M17-c3 **675** → M17-c4 **672** → M17-c5 **669** → M17-c6 **666** → M18-a **665** → M17-e1 **653** → M21-c **652**.
 
 | Karar | Sayı | Anlamı |
 |---|---|---|
 | karar | 163 | Sahibin yargısı (onay, ret, düzeltme, yayın, harcama, silme, geri alınamaz iş). İ1'e göre ekranda kalır. |
-| istek | 161 | Sahibin kendi başlattığı iş (görev, mesaj, dosya, not, yeni eser, kendi girdiği kayıt). Kalır. |
+| istek | 160 | Sahibin kendi başlattığı iş (görev, mesaj, dosya, not, yeni eser, kendi girdiği kayıt). Kalır. |
 | vazgeç | 67 | Geri al / Tamam / Şimdilik değil / İptal: İ1'in tek dokunuşla geri alma deseni. Kalır. |
 | gezinme | 119 | Bölüm açma, geri dönme, sekme. İş yapmaz; kalır. |
 | bağlantı | 54 | Hesap, anahtar, parola, eşleştirme: kimlik bilgisi sahipte, Atölye kendisi giremez. Kalır. |
@@ -474,16 +474,15 @@ Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35
 | web/episode-studio.js:885 | düğme | 🤖 Otomatik 6 Soruluk Görsel Jüri Çalıştır | karar | G37 |
 | web/episode-studio.js:904 | düğme | Seçili jüri düzeltmelerini işaretle | karar | G37 |
 | web/episode-studio.js:939 | düğme | Seri oluştur ve eseri bağla | istek | G33 |
-| web/episode-studio.js:956 | düğme | Ölçüm kaydı ekle | istek | G33 |
-| web/episode-studio.js:972 | düğme | 🤖 Otomatik Yanıt Taslağı Üret | karar | G37 |
-| web/episode-studio.js:976 | düğme | Taslağı kaydet | istek | G33 |
-| web/episode-studio.js:978 | düğme | Yanıtı onayla (otomatik göndermez) | karar | G37 |
-| web/episode-studio.js:991 | düğme | Planı duraklat | karar | G37 |
-| web/episode-studio.js:1008 | düğme | Sınırlı reklam planını mühürle (harcama yapmaz) | karar | G37 |
-| web/episode-studio.js:1042 | düğme | Zamanlı yayını onayla ve uygula | karar | G37 |
-| web/episode-studio.js:1061 | düğme | Kapak / seri işlemini onayla ve uygula | karar | G37 |
-| web/episode-studio.js:1085 | düğme | Tek dil altyazı onarımını uygula | karar | G37 |
-| web/episode-studio.js:1099 | düğme | Kalan ölçüm dönemlerini sürdür | istek | G33 |
+| web/episode-studio.js:966 | düğme | 🤖 Otomatik Yanıt Taslağı Üret | karar | G37 |
+| web/episode-studio.js:970 | düğme | Taslağı kaydet | istek | G33 |
+| web/episode-studio.js:972 | düğme | Yanıtı onayla (otomatik göndermez) | karar | G37 |
+| web/episode-studio.js:985 | düğme | Planı duraklat | karar | G37 |
+| web/episode-studio.js:1002 | düğme | Sınırlı reklam planını mühürle (harcama yapmaz) | karar | G37 |
+| web/episode-studio.js:1036 | düğme | Zamanlı yayını onayla ve uygula | karar | G37 |
+| web/episode-studio.js:1055 | düğme | Kapak / seri işlemini onayla ve uygula | karar | G37 |
+| web/episode-studio.js:1079 | düğme | Tek dil altyazı onarımını uygula | karar | G37 |
+| web/episode-studio.js:1093 | düğme | Kalan ölçüm dönemlerini sürdür | istek | G33 |
 | web/finans.js:48 | düğme | Finans masası | gezinme | G9 |
 | web/finans.js:50 | düğme | Tamam | vazgeç | G38 |
 | web/finans.js:51 | düğme | Geri al | vazgeç | G38 |

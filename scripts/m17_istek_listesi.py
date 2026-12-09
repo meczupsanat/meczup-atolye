@@ -107,7 +107,7 @@ RULES = [
     ("episode-studio.js", r"2\.5D sahne planını oluştur|2\.5D HTML önizleme", "2.5D sahne planı / önizleme üretir", EVET, "Oda sohbeti: Görsel ve Kurgu", "Kurgu odasının işi."),
     ("episode-studio.js", r"Videoyu hazırla", "MP4 üretimini başlatır (bilgisayar istasyonu)", EVET, M, "“Bölüm 2 videosunu hazırla” denir; istasyonu Meczup seçer."),
     ("episode-studio.js", r"Seri oluştur", "Seri açar ve eseri bağlar", EVET, M, "“Eşik'i Ses ve Yankı serisine bağla” denir."),
-    ("episode-studio.js", r"Ölçüm kaydı ekle", "Elle ölçüm kaydı girer", KISMEN, "Oda sohbeti: Analiz Masası", "Ölçüm bağlı hesaptan çekilince form kalkar (M21); o zamana kadar rakam sahipten."),
+    ("episode-studio.js", r"Ölçüm kaydı ekle", "Elle ölçüm kaydı girer", EVET, "Oda sohbeti: Analiz Masası", "Yapıldı (M21-c): Instagram/X/TikTok ölçümü 1. ve 7. günde bağlı hesaptan kendiliğinden çekilir (Atölye'den ya da elle paylaşılan gönderi); form kalktı."),
     ("episode-studio.js", r"Taslağı kaydet", "Bölüm metin taslağını kaydeder", EVET, "Oda sohbeti: Yazı Atölyesi", "Taslağı oda yazar; sahip düzeltmeyi söyler."),
     ("episode-studio.js", r"Kalan ölçüm dönemlerini sürdür", "Kalan ölçüm dönemlerini sürdürür", EVET, M, "Kendiliğinden olmalı (otomatik adayı)."),
     # --- flow
@@ -188,7 +188,7 @@ AUTO = [
     ("kayitlar.js", r"Kutuya ekle|Hata taslağı", "Yapıldı (M17-c6): kutu kendisi dolar, kendi fikrin Elle’de; hata taslağı bölüm açılınca kendisi yazılır."),
     ("hafiza.js", r"Seriye bağla", "Yapıldı (M17-c6): adı seriyi taşıyan eser kendisi bağlanır (auto_link); adı geçmeyeni bağlamak Elle’de."),
     ("pazarlama.js", r"Sonucu esere bağla", "Yapıldı (M22): kampanya sonucunu Meczup yazar, sen yalnız onaylarsın."),
-    ("episode-studio.js", r"Ölçüm kaydı ekle", "Ölçüm bağlı hesaptan kendiliğinden çekilir (M21); API'siz rakam sende."),
+    ("episode-studio.js", r"Ölçüm kaydı ekle", "Yapıldı (M21-c): ölçüm bağlı hesaptan kendiliğinden çekilir; form kalktı."),
     ("calisma.js", r"Yayın bağlantısını kaydet", "Yapıldı (M21-b): API'li yayının bağlantısı kendiliğinden kaydedilir; elle yayında Meczup sorar."),
     ("calisma.js", r"Fırsatı kaydet", "Yapıldı (M17-c6): radar ve oda taramaları çağrıları kendisi işler (GEL-025 K9); kendin eklemek/düzeltmek Elle’de."),
     ("hafiza.js", r"Gündeme ekle", "Yapıldı (M17-c6): gündem ve özel günler kendiliğinden izlenir (K9); kendi gündem kaydın Elle’de."),

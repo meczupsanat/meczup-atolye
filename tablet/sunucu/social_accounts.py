@@ -70,7 +70,9 @@ OAUTH_PROVIDERS = {
         'token_url': 'https://graph.facebook.com/v24.0/oauth/access_token',
         # S30-4: pages_manage_posts — Facebook Sayfası'na aynı kararla gönderi (aynı Meta bağlantısı).
         'scopes': ('instagram_basic,instagram_content_publish,instagram_manage_comments,pages_show_list,'
-                   'pages_read_engagement,pages_manage_posts'),
+                   'pages_read_engagement,pages_manage_posts,'
+                   # M21-c: Reels izlenme/paylaşım/kaydetme ölçümü (yalnız okuma).
+                   'instagram_manage_insights'),
         'extra_auth': {},
     },
     # S30-5: Threads aynı Meta uygulamasının Threads kullanım alanı; yetki ayrı akışla (threads.net) verilir.
@@ -87,7 +89,8 @@ OAUTH_PROVIDERS = {
         'mode': 'tiktok_draft',
         'auth_url': 'https://www.tiktok.com/v2/auth/authorize/',
         'token_url': 'https://open.tiktokapis.com/v2/oauth/token/',
-        'scopes': 'user.info.basic,video.upload',
+        # M21-c: video.list — paylaşılan videonun izlenme/beğeni/yorum/paylaşım ölçümü (yalnız okuma).
+        'scopes': 'user.info.basic,video.upload,video.list',
         'extra_auth': {},
     },
 }
