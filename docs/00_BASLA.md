@@ -1,6 +1,10 @@
 # Meczup Atölye — her araç için tek başlangıç noktası
 
-## 5 Aralık 2026 · 0.86-test.1 son hal kurulum adayı (güncel)
+## 9 Aralık 2026 · 0.86-test.2 Kapanış adayı (güncel)
+
+Aktif dal `docs/son-hal-plani-20261203`, PR #49 → `main`. Güncel sürüm **0.86-test.2** (kod 90, imzalanmadı) — [sürüm kaydı](surumler/0.86-test.2.md). Tek kaynak [SON_HAL](SON_HAL.md) **8f** (sadeleştirme turu M1–M29) ve [GEL-026](gelistirmeler/GEL-026-mimari-evrim-ve-esin-plani.md) A..D — hepsi tamam (D4 `a0365e7`). Sıradaki: PR #49 CI yeşil → imzasız APK → MatePad'de Termux imza + kurulum (sahip) → S29 kabul sihirbazı → S17 Eşik Bölüm 2 gerçek iş → `main`; depo sonra yeniden Private. Aşağıdaki 0.86-test.1 ve daha eski bölümler tarihseldir.
+
+## 5 Aralık 2026 · 0.86-test.1 son hal kurulum adayı
 
 Aktif dal `docs/son-hal-plani-20261203`, PR #49 → `main`. Güncel sürüm **0.86-test.1** (kod 89, imzalanmadı) — [sürüm kaydı](surumler/0.86-test.1.md). Tek kaynak [SON_HAL](SON_HAL.md): kararlar 3 ve 8b, uygulama durumu ve devir notu **8e**; dış servisler [S30](S30_DIS_SERVISLER.md); kararların özeti [ADR-025](KARAR_GUNLUGU.md). S1–S31 ve D2–D16 kodlandı; sıradaki: D13 (açık PR'lar) → D1 (son commit'ten imzasız APK) → Termux'ta imza → kurulum → uygulama içi kabul sihirbazı (S29) + S17 gerçek iş. Aşağıdaki GEL-025 ve daha eski bölümler tarihseldir.
 

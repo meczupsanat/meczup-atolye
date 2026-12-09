@@ -1,19 +1,19 @@
 {
   "schema_version": 1,
   "project": "Meczup Atölye",
-  "updated_at": "2026-12-06",
+  "updated_at": "2026-12-09",
   "stable_branch": "main",
   "entry_point": "docs/00_BASLA.md",
   "current": {
-    "version": "0.86-test.1",
-    "version_code": 89,
+    "version": "0.86-test.2",
+    "version_code": 90,
     "application_id": "sanat.meczup.atolye",
     "status": "unsigned_candidate",
     "acceptance_level": "automated_python_browser_migration_ci_verified_son_hal_8_complete_device_acceptance_pending",
-    "base_source_commit": "2d0c86d246ea0dd96fd65df5d291a71807966dcc",
+    "base_source_commit": "a0365e7996c4b398c42e7bcf2ff9475e28c11aef",
     "source_application_commit": null,
     "branch": "docs/son-hal-plani-20261203",
-    "release_record": "docs/surumler/0.86-test.1.md",
+    "release_record": "docs/surumler/0.86-test.2.md",
     "open_acceptance": "docs/SON_HAL.md",
     "signed_package": {
       "sha256": null,
@@ -104,7 +104,7 @@
     "gel026_architecture_evolution": "docs/gelistirmeler/GEL-026-mimari-evrim-ve-esin-plani.md",
     "final_scope": "docs/SON_HAL.md"
   },
-  "next_action": "docs/SON_HAL.md 8f sadeleştirme turu: M1–M11, M15, M20, M23, M24, M25 ve GEL-026-A4 (66d087e) tamam. Sıradaki: önce SON_HAL 8f kalan maddeleri (M12 → M13 → M14 → M17 → M18 → M22 → M19 → M21) tamamlanacak; ara kurulum yapılmadan hemen ardından docs/gelistirmeler/GEL-026-mimari-evrim-ve-esin-plani.md kalanları (GEL-026-A1..A3 ve B..D) kodlanacak; her şey bittiğinde tek sürüm, CI, imza + kurulum, S29 kabul ve S17 Eşik Bölüm 2 gerçek iş.",
+  "next_action": "0.86-test.2 Kapanış: SON_HAL 8f ve GEL-026-A..D tamam (D4 a0365e7). Sıradaki tek iş: PR #49 CI yeşil → imzasız APK'yı CI'dan indir → MatePad'de Termux .p12 imza + kurulum (sahip) → S29 kabul sihirbazı → S17 Eşik Bölüm 2 gerçek iş → main birleştirmesi; sonra depo yeniden Private.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,

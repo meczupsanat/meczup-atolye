@@ -1,6 +1,10 @@
 # Güncel iş yönü ve sıradaki tek adım
 
-## 5 Aralık 2026 · 0.86-test.1 son hal (kod 89) — güncel
+## 9 Aralık 2026 · 0.86-test.2 Kapanış adayı (kod 90) — güncel
+
+[SON_HAL](SON_HAL.md) 8f ve GEL-026 A..D tamam; [0.86-test.2 kaydı](surumler/0.86-test.2.md). Dal `docs/son-hal-plani-20261203` (PR #49). Sırada: CI → imzasız APK → imza + kurulum (sahip) → S29 → S17 → `main`.
+
+## 5 Aralık 2026 · 0.86-test.1 son hal (kod 89)
 
 [SON_HAL](SON_HAL.md) 8e ve [0.86-test.1 kaydı](surumler/0.86-test.1.md). Dal `docs/son-hal-plani-20261203` (PR #49).
 - **Sıradaki tek adım:** D13 (açık PR'lar #17, #25, #26 kararı) → D1 imzasız APK (son commit) → imza (Termux, D5) → kurulum → S29 kabul + S17 (Eşik Bölüm 2 gerçek iş).
