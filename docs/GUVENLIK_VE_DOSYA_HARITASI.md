@@ -16,6 +16,7 @@
 | Küçük sentetik medya ve test fikstürleri | **Evet, izinli ise** | İçerik türü ve üretildiği sürüm açıkça belirtilir |
 
 ## Bilinçli uygulama sınırları
+- **Depo görünürlüğü (geçici, SON_HAL 8f Dİ-3):** 9 Aralık 2026'dan PR #49'un `main`e birleşmesine dek depo herkese açık (Actions kotası). Bu süre boyunca depoya yalnız kod ve plan belgesi girer: şiir/şarkı metni, eser dosyası, kişisel iletişim bilgisi, anahtar ya da veritabanı **girmez** (zaten kural). Birleşmeden hemen sonra sahip depoyu **Private** yapar; `project-state.json` `governance.repository_visibility` o gün `private` olur.
 - `tablet/app` Android uygulaması ve `tablet/sunucu` Python iş akışlarının kaynağıdır. `tablet/sunucu/Meczup`, masaüstü `veri/` ve `*.sqlite3` çalışma verisi **depo dışındadır**.
 - `.gitignore` en az `*.p12`, `*.jks`, `*.keystore`, `*.apk`, `*.aab`, `*.sqlite3`, `.env*`, `veri/` ve yerel anahtar/çıktı dizinlerini dışarıda tutmalıdır. **.gitignore güvenlik duvarı değildir**; geçmiş commit/PR ve artefakt kontrolleri ayrıca gerekir.
 - İş akışları sadece `permissions: contents: read` gibi asgari yetki almalı; imza sırrı/depolama parolası CI'a aktarılmaz. Güvenilmeyen PR kaynaklarına ayrıcalıklı token verilmez.

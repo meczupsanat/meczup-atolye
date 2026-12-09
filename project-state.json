@@ -113,7 +113,9 @@
     "commercial_scope": "documentation_only_until_new_explicit_user_decision",
     "merge_policy": "independent_branch_PR_tests_and_relevant_user_device_acceptance_before_merge",
     "note": "GitHub Free: main.protected=false; do not confuse documented PR/CI workflow with enforced GitHub protection; paid plan not required for continued development.",
-    "cost_policy": "no_GitHub_Pro_purchase_now_keep_repo_private"
+    "cost_policy": "no_GitHub_Pro_purchase_now_keep_repo_private",
+    "repository_visibility": "public_temporary",
+    "repository_visibility_note": "Temporarily public since 2026-12-09 19:27 (owner decision: private-repo GitHub Actions minutes exhausted, public repos have unlimited Actions). History scanned: no keys, passwords, signing files, databases or artworks. Owner makes the repo Private again at closing, right after PR #49 is merged to main (SON_HAL 8f Dİ-3)."
   },
   "installed_verified_release": {
     "version": "0.64-test.1",
