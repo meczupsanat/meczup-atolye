@@ -93,6 +93,11 @@ def initialize(db):
         );
         CREATE INDEX IF NOT EXISTS agent_skill_proposals_scope
           ON agent_skill_proposals(work,room,agent,created);
+        CREATE TABLE IF NOT EXISTS agent_skill_scopes (
+            work TEXT NOT NULL, room TEXT NOT NULL, agent TEXT NOT NULL, skill TEXT NOT NULL,
+            scope TEXT NOT NULL, series TEXT NOT NULL, updated TEXT NOT NULL,
+            PRIMARY KEY(work,room,agent,skill)
+        );
         CREATE TABLE IF NOT EXISTS agent_skill_versions (
             work TEXT NOT NULL, room TEXT NOT NULL, agent TEXT NOT NULL,
             skill TEXT NOT NULL, version INTEGER NOT NULL,
@@ -135,10 +140,63 @@ def eligible(db, work, room, agent):
             (skill["room"],skill["agent"]) == (room,agent)]
 
 
+# GEL-026-B2: beceri kapsam mirası. Onaylı özel beceri (B1 kuralı dahil) üç kapsamdan birinde geçerlidir:
+# "eser" yalnız kazanıldığı eserde (bu esere/kapağa özel düzeltme), "seri" aynı serinin bütün eserlerinde,
+# "oda" o oda × ajanın bütün eserlerinde (kalıcı oda kuralı). Kaydı olmayan eski beceriler "oda" sayılır
+# (önceki davranış: onaylı uzmanlık yeni eserlere taşınır).
+SCOPES = {'eser': 'yalnız bu eser', 'seri': 'bu seri', 'oda': 'oda geneli'}
+
+
+def series_of(db, work):
+    """Eserin serisi: kendisinde ya da üst eserlerinde ilk dolu seri adı ('' yoksa)."""
+    if not work or not db.execute("SELECT 1 FROM sqlite_master WHERE name='project_profiles'").fetchone():
+        return ''
+    seen, current = set(), work
+    while current and current not in seen:
+        seen.add(current)
+        row = db.execute('SELECT parent, series FROM project_profiles WHERE work=?', (current,)).fetchone()
+        if not row:
+            return ''
+        if row['series']:
+            return row['series']
+        current = row['parent']
+    return ''
+
+
+def set_scope(db, work, room, agent, skill, scope):
+    if scope not in SCOPES:
+        raise ValueError('Beceri kapsamı eser, seri ya da oda olmalı.')
+    series = series_of(db, work) if scope == 'seri' else ''
+    if scope == 'seri' and not series:
+        scope = 'eser'  # serisi olmayan eserde "seri" yalnız o eserdir
+    db.execute("""INSERT INTO agent_skill_scopes VALUES(?,?,?,?,?,?,?) ON CONFLICT(work,room,agent,skill)
+        DO UPDATE SET scope=excluded.scope, series=excluded.series, updated=excluded.updated""",
+        (work, room, agent, skill, scope, series, studio.stamp()))
+    return {'scope': scope, 'series': series}
+
+
+def scope_of(db, work, room, agent, skill):
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='agent_skill_scopes'").fetchone():
+        return {'scope': 'oda', 'series': ''}
+    row = db.execute('SELECT scope, series FROM agent_skill_scopes WHERE work=? AND room=? AND agent=? AND skill=?',
+                     (work, room, agent, skill)).fetchone()
+    return {'scope': row['scope'], 'series': row['series']} if row else {'scope': 'oda', 'series': ''}
+
+
+def applies_to(db, source_work, room, agent, skill, target_work):
+    """Kazanıldığı eserdeki beceri hedef esere taşınır mı (kapsam mirası)."""
+    sc = scope_of(db, source_work, room, agent, skill)
+    if sc['scope'] == 'oda' or source_work == target_work:
+        return True
+    if sc['scope'] == 'seri':
+        return bool(target_work) and series_of(db, target_work) == sc['series']
+    return False
+
+
 def active_room_skills(db, room, agent, *, prefer_work=''):
-    """Return bundled + owner-approved active custom skills for (room, agent) across all works.
+    """Return bundled + owner-approved active custom skills for (room, agent) whose scope reaches prefer_work.
     Preserves per-work isolation on legacy /api/sohbet while ensuring approved agent expertise
-    carries automatically into brand-new works in the living atelier."""
+    carries automatically into brand-new works in the living atelier (GEL-026-B2: eser / seri / oda)."""
     packaged = [definition(identity) for identity in sorted(BUNDLED)
                 if (definition(identity)["room"], definition(identity)["agent"]) == (room, agent)]
     if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='agent_skill_versions'").fetchone():
@@ -157,7 +215,11 @@ def active_room_skills(db, room, agent, *, prefer_work=''):
         sid = row["skill"]
         if sid in by_skill:
             continue
+        if prefer_work and not applies_to(db, row["work"], room, agent, sid, prefer_work):
+            continue
+        scope = scope_of(db, row["work"], room, agent, sid)
         by_skill[sid] = {
+            "scope": scope["scope"], "series": scope["series"],
             "id": sid, "name": row["name"], "room": room, "agent": agent,
             "description": row["description"], "instructions": row["instructions"],
             "version": str(row["version"]), "tools": [], "permission": "instruction_only",

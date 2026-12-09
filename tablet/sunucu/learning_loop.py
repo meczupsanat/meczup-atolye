@@ -26,8 +26,10 @@ def initialize(db):
       CREATE TABLE IF NOT EXISTS edit_rules(
         cluster TEXT PRIMARY KEY,candidate TEXT NOT NULL,room TEXT NOT NULL,agent TEXT NOT NULL,
         work TEXT NOT NULL,rule TEXT NOT NULL,example TEXT NOT NULL,members INTEGER NOT NULL,
-        created TEXT NOT NULL,updated TEXT NOT NULL);
+        created TEXT NOT NULL,updated TEXT NOT NULL,scope TEXT NOT NULL DEFAULT 'oda');
     ''')
+    if 'scope' not in {r[1] for r in db.execute('PRAGMA table_info(edit_rules)')}:
+        db.execute("ALTER TABLE edit_rules ADD COLUMN scope TEXT NOT NULL DEFAULT 'oda'")
 
 
 def record(db,*,work,room,agent,subject,kind,note,evidence):
@@ -121,6 +123,9 @@ def decide_skill_growth(db,data):
             proposal_id=created['id']
         # Single-click activation: owner already explicitly confirmed above, so activate immediately!
         activated=agent_skills.approve_proposal(db,{'id':proposal_id,'confirmed':True})
+        # GEL-026-B2: kapsam mirası — B1 kuralı kendi çıkarılan kapsamıyla, öteki beceriler oda geneli.
+        rule=db.execute('SELECT scope FROM edit_rules WHERE candidate=?',(candidate_id,)).fetchone() if row['lesson_id'].startswith('diff:') else None
+        agent_skills.set_scope(db,work,row['room'],row['agent'],row['skill_id'],rule['scope'] if rule else 'oda')
     db.execute('UPDATE skill_growth_candidates SET state=?,proposal_id=?,decided=? WHERE id=?',
         (decision,proposal_id,studio.stamp(),candidate_id))
     out=dict(db.execute('SELECT * FROM skill_growth_candidates WHERE id=?',(candidate_id,)).fetchone())
@@ -336,6 +341,37 @@ def rule_from(rows):
     return head or 'Düzeltme kuralı', '\n'.join(lines), example
 
 
+_ONLY_HERE = _re.compile(r'\b(?:bu|sadece bu|yalniz bu|yalnizca bu)\s+(?:eser|bolum|kapak|sarki|video|klip|siir|metin|'
+                         r'parca|gorsel|paylasim)\w*|\b(?:buna|bu esere|bu bolume) ozel\b|\byalniz(?:ca)? burada\b')
+
+
+def scope_for(db, rows):
+    """GEL-026-B2: kuralın kapsamı — "eser" (bu esere/kapağa özel düzeltme), "seri" ya da "oda" (kalıcı oda kuralı)."""
+    import agent_skills
+    works = sorted({r['work'] for r in rows if r['work']})
+    text = ' '.join(_fold(r['note']) for r in rows)
+    series = {agent_skills.series_of(db, w) for w in works}
+    one_series = next(iter(series)) if len(series) == 1 else ''
+    if one_series and (_re.search(r'\bseri\w*', text) or _fold(one_series) in text):
+        return 'seri'
+    if len(works) == 1:
+        title = db.execute('SELECT title FROM works WHERE id=?', (works[0],)).fetchone()
+        if _ONLY_HERE.search(text) or (title and len(title[0]) >= 3 and _fold(title[0]) in text):
+            return 'eser'
+    return 'oda'
+
+
+def _room_work(db, room):
+    """Esersiz düzeltmelerin oda geneli kuralı için o odanın açık olduğu en yeni eser (beceri bir esere yazılır)."""
+    for row in db.execute('SELECT id, rooms FROM works ORDER BY created DESC LIMIT 200'):
+        try:
+            if room in json.loads(row['rooms']):
+                return row['id']
+        except (TypeError, ValueError):
+            continue
+    return ''
+
+
 def _refresh(db, cluster):
     rows = [dict(r) for r in db.execute('SELECT * FROM edit_diffs WHERE cluster=? ORDER BY created', (cluster,))]
     if len(rows) < DIFF_NEED:
@@ -343,6 +379,18 @@ def _refresh(db, cluster):
     room, agent = rows[-1]['room'], rows[-1]['agent']
     work = next((r['work'] for r in reversed(rows) if r['work']), '')
     head, rule, example = rule_from(rows)
+    import agent_skills
+    scope = scope_for(db, rows)
+    if not work and scope == 'oda':
+        work = _room_work(db, room)
+    reach = {'oda': 'Kapsam: oda geneli — bu ajanın bütün eserlerinde uygulanır.',
+             'seri': 'Kapsam: bu seri — ' + (agent_skills.series_of(db, work) or '') + ' serisinin eserlerinde uygulanır.',
+             'eser': 'Kapsam: yalnız bu eser — başka eserlere taşınmaz.'}[scope]
+    if scope == 'eser':
+        title = db.execute('SELECT title FROM works WHERE id=?', (work,)).fetchone() if work else None
+        reach = 'Kapsam: yalnız ' + (title[0] if title else 'bu eser') + ' — başka eserlere taşınmaz.'
+    rule = rule + '\n' + reach
+    name = _shorten(agent + ': ' + head, 100 - len(agent_skills.SCOPES[scope]) - 3) + ' (' + agent_skills.SCOPES[scope] + ')'
     instructions = (rule + ('\n\nAltın örnek (sahibin onayladığı hâl):\n' + example if example else '')
                     + f'\n\nDayanak: {len(rows)} benzer düzeltme (' + rows[0]['created'][:10] + ' – '
                     + rows[-1]['created'][:10] + ').')
@@ -352,12 +400,12 @@ def _refresh(db, cluster):
     known = db.execute('SELECT * FROM edit_rules WHERE cluster=?', (cluster,)).fetchone()
     if known:
         cand = db.execute('SELECT * FROM skill_growth_candidates WHERE id=?', (known['candidate'],)).fetchone()
-        db.execute('UPDATE edit_rules SET rule=?,example=?,members=?,updated=? WHERE cluster=?',
-                   (rule, example, len(rows), now, cluster))
+        db.execute('UPDATE edit_rules SET rule=?,example=?,members=?,updated=?,scope=? WHERE cluster=?',
+                   (rule, example, len(rows), now, scope, cluster))
         if cand and cand['state'] == 'pending' and not cand['proposal_id']:
             db.execute('UPDATE skill_growth_candidates SET skill_name=?,description=?,proposed_instructions=?,rationale=? '
                        'WHERE id=?',
-                       (_shorten(agent + ': ' + head, 100), _shorten(rule.split('\n')[0], 280), instructions[:3500],
+                       (name, _shorten(rule.split('\n')[0], 280), instructions[:3500],
                         f'{len(rows)} benzer düzeltmenden çıkarıldı; onaylarsan kalıcı ajan kuralı olur.', cand['id']))
         return {'cluster': cluster, 'candidate': known['candidate'], 'members': len(rows), 'updated': True}
     if not work:
@@ -369,12 +417,12 @@ def _refresh(db, cluster):
     identity = studio.identifier()
     db.execute('INSERT INTO skill_growth_candidates VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                (identity, work, room, agent, 'diff:' + cluster, 'ozel-kural-' + cluster[:12],
-                _shorten(agent + ': ' + head, 100), _shorten(rule.split('\n')[0], 280), instructions[:3500],
+                name, _shorten(rule.split('\n')[0], 280), instructions[:3500],
                 f'{len(rows)} benzer düzeltmenden çıkarıldı; onaylarsan kalıcı ajan kuralı olur.',
                 'pending', '', now, ''))
-    db.execute('INSERT INTO edit_rules VALUES(?,?,?,?,?,?,?,?,?,?)',
-               (cluster, identity, room, agent, work, rule, example, len(rows), now, now))
-    return {'cluster': cluster, 'candidate': identity, 'members': len(rows)}
+    db.execute('INSERT INTO edit_rules VALUES(?,?,?,?,?,?,?,?,?,?,?)',
+               (cluster, identity, room, agent, work, rule, example, len(rows), now, now, scope))
+    return {'cluster': cluster, 'candidate': identity, 'members': len(rows), 'scope': scope}
 
 
 def withdraw_skill(db, candidate_id, reason=''):
