@@ -151,6 +151,9 @@ def _live(db, need):
     """Kayıt hâlâ cevap bekliyor mu (zincir çalışıyor, bekleyen adım yerinde)."""
     if need['state'] != 'waiting':
         return False
+    if need['kind'] == 'campaign_result':  # M22: zincire değil kampanyaya bağlı
+        import kampanya_sonuc
+        return kampanya_sonuc.live(db, need)
     chain = db.execute('SELECT state FROM hierarchy_chains WHERE run=?', (need['run'],)).fetchone()
     if not chain or chain['state'] != 'running':
         return False
@@ -219,8 +222,18 @@ def answer(database, root, need_id, text, *, wake=None, via='sohbet'):
     return f"Tamam, ilettim; {label} teslimini buna göre güncelliyor."
 
 
+def kind_of(database, need_id):
+    with database() as db:
+        initialize(db)
+        row = db.execute('SELECT kind FROM run_needs WHERE id=?', (need_id,)).fetchone()
+    return row[0] if row else ''
+
+
 def decline(database, need_id, *, wake=None, via='sohbet'):
     """“hayır / gerek yok”: güncelleme adımı düşer, ajanın varsayımlı teslimi sürer."""
+    if kind_of(database, need_id) == 'campaign_result':  # M22
+        import kampanya_sonuc
+        return kampanya_sonuc.decline(database, need_id, via=via)
     with database() as db:
         db.execute('BEGIN IMMEDIATE')
         initialize(db)
@@ -273,6 +286,9 @@ def reply(database, root, message, conversation, *, wake=None, add_room=None):
         need = next((n for n in waiting(db, conversation=conversation) if _addressed(db, n)), None)
     if not need:
         return None
+    if need['kind'] == 'campaign_result':  # M22: onay · kendi cümlesiyle düzeltme · hayır · tutar
+        import kampanya_sonuc
+        return kampanya_sonuc.reply(database, need['id'], text)
     if need['kind'] == 'room_offer':
         if _DENY.match(low):
             return decline(database, need['id'], wake=wake)
@@ -305,6 +321,13 @@ def items(db, work=''):
     titles = {r['id']: r['title'] for r in db.execute('SELECT id,title FROM works')} if _has(db, 'works') else {}
     for need in waiting(db, work=work):
         label = _label(need['room'])
+        if need['kind'] == 'campaign_result':  # M22: Meczup'un yazdığı kampanya sonucu
+            out.append({'kind': 'owner_need', 'id': need['id'], 'need_kind': need['kind'], 'work': need['work'],
+                        'work_title': titles.get(need['work'], ''), 'title': need['text'][:160],
+                        'from': label + (f" ({need['agent']})" if need['agent'] else ''),
+                        'question': 'Meczup sonucu yazdı', 'created': need['created'], 'goal': 'Kampanya sonucu',
+                        'apply_label': 'Onayla', 'needs_answer': False, 'optional_answer': True})
+            continue
         out.append({'kind': 'owner_need', 'id': need['id'], 'need_kind': need['kind'], 'work': need['work'],
                     'work_title': titles.get(need['work'], ''), 'title': need['text'][:160],
                     'from': label + (f" ({need['agent']})" if need['agent'] else ''),

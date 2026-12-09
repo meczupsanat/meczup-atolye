@@ -131,7 +131,7 @@ RULES = [
     ("masa.js", r"«work\.title»", "Eser seçer", HAYIR, "—", "Gezinme."),
     # --- pazarlama
     ("pazarlama.js", r"Kampanya brifini kaydet", "Kampanya brifi yazar", EVET, "Oda sohbeti: Pazarlama", "Pazarlama odasının işi."),
-    ("pazarlama.js", r"Sonucu esere bağla|Kaydı ekle", "Kampanya sonucunu / harcamayı kaydeder", KISMEN, M, "Sonucu Meczup yazar (M22); API'siz tutar (reklam harcaması) sahipten."),
+    ("pazarlama.js", r"Sonucu esere bağla|Kaydı ekle", "Kampanya sonucunu / harcamayı kaydeder", KISMEN, M, "Yapıldı (M22): sonucu ve çıkarımı Meczup YouTube ölçümünden yazar, sen Bugün'de ya da sohbette onaylarsın; harcama/gelir sohbette söylenir ya da Meczup sorarken ister; form kapalı “Elle seçenekler” altında."),
     # --- kişisel stüdyo
     ("personal-studio.js", r"Eseri aç ve Meczup’la devam et|İlk eseri ekle", "Eseri açar / ilk eseri ekler", EVET, M, "Yapıldı (M17-e): form kapalı “Elle seçenekler” altında. Söylenebilir."),
     ("personal-studio.js", r"Başla, Meczup Yönetsin|Hikâyesini Derle|Bu kapsamla çalışmaya başla|Çalışma kapsamını gör|Düzeltme kapsamını hazırla", "Zinciri başlatır / kapsamı gösterir / hikâyeyi derler", EVET, M, "Yapıldı (M17-e): form kapalı “Elle seçenekler” altında. Sohbetteki emir aynı zinciri başlatır (M2)."),
@@ -185,7 +185,7 @@ AUTO = [
     ("personal-studio.js", r"beceri öner", "Ajan kendi becerisini kendiliğinden önerir (GEL-026-B)."),
     ("kayitlar.js", r"Kutuya ekle|Hata taslağı", "Yapıldı (M17-c6): kutu kendisi dolar, kendi fikrin Elle’de; hata taslağı bölüm açılınca kendisi yazılır."),
     ("hafiza.js", r"Seriye bağla", "Yapıldı (M17-c6): adı seriyi taşıyan eser kendisi bağlanır (auto_link); adı geçmeyeni bağlamak Elle’de."),
-    ("pazarlama.js", r"Sonucu esere bağla", "Kampanya sonucunu Meczup yazar, sen yalnız onaylarsın (M22)."),
+    ("pazarlama.js", r"Sonucu esere bağla", "Yapıldı (M22): kampanya sonucunu Meczup yazar, sen yalnız onaylarsın."),
     ("episode-studio.js", r"Ölçüm kaydı ekle", "Ölçüm bağlı hesaptan kendiliğinden çekilir (M21); API'siz rakam sende."),
     ("calisma.js", r"Yayın bağlantısını kaydet", "Atölye'den yayımlanan içeriğin bağlantısı kendiliğinden kaydedilir."),
     ("calisma.js", r"Fırsatı kaydet", "Yapıldı (M17-c6): radar ve oda taramaları çağrıları kendisi işler (GEL-025 K9); kendin eklemek/düzeltmek Elle’de."),

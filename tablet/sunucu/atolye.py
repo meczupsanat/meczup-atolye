@@ -159,6 +159,7 @@ import autonomy_policy
 import character_engine
 import sohbet_eylem
 import meczup_ihtiyac
+import kampanya_sonuc
 import community_sync
 import dubbing_studio
 from youtube_test import PrivateTest, UploadOutcomeUnknown, video_id
@@ -545,6 +546,7 @@ def initialize():
         meczup_intent.initialize(db)
         sohbet_eylem.initialize(db)
         meczup_ihtiyac.initialize(db)
+        kampanya_sonuc.initialize(db)  # M22
         meczup_planner.initialize(db)
         meczup_final_read.initialize(db)
         meczup_routing.initialize(db)
@@ -1397,6 +1399,10 @@ def need_add_room(need_id):
 
 def need_decide(need_id, decision, answer=''):
     """Bugün / telefon: answer (cevap) · decline (varsayımla sürdür / ekleme) · add (öneriyi kabul)."""
+    if meczup_ihtiyac.kind_of(database, need_id) == 'campaign_result':  # M22: Onayla · düzeltme · Hayır
+        if decision == 'decline':
+            return kampanya_sonuc.decline(database, need_id, via='Bugün')
+        return kampanya_sonuc.reply(database, need_id, answer if decision == 'answer' else '', via='Bugün')
     if decision == 'answer':
         return meczup_ihtiyac.answer(database, asset_root(), need_id, answer, wake=WAKE, via='Bugün')
     if decision == 'decline':
@@ -2338,7 +2344,8 @@ def today_queue(db, work='', gemini=False):
     # M18: ajanın sahipten istediği malzeme/onay ve Meczup'un oda önerisi (sohbetteki sorunun aynısı).
     needs=[{'kind':'owner_need','id':n['id'],'work':n['work'],'work_title':n['work_title'],'title':n['title'],
             'status':n['question'],'detail':n['from']+' · '+n['goal'],'due':None,'created':n['created'],'lane':'approval',
-            'need_kind':n['need_kind'],'apply_label':n['apply_label'],'needs_answer':n['needs_answer']}
+            'need_kind':n['need_kind'],'apply_label':n['apply_label'],'needs_answer':n['needs_answer'],
+            'optional_answer':n.get('optional_answer',False)}
            for n in meczup_ihtiyac.items(db,work)]
     waits=[{'kind':'plan_wait','id':w['id'],'work':w['work'],'work_title':w['work_title'],'title':w['title'],
             'status':'Plan bekliyor','detail':(w['note']+' · ' if w['note'] else '')+'modele ulaşınca kendim başlatacağım',
@@ -5699,6 +5706,7 @@ def reporting_worker(stop=None):
             break
         try:
             work_reporting.tracking_cycle(database, YOUTUBE, stop)
+            kampanya_sonuc.cycle(database, YOUTUBE, stop)  # M22: kampanya sonucunu Meczup yazar, sahip onaylar
             youtube_languages.cycle(database,asset_root(),YOUTUBE,stop)
             youtube_visibility.cycle(database,asset_root(),YOUTUBE,stop)
             # M17-c3: sağlayıcıda takılan gizli video/dil işlemi bir kez kendiliğinden kurtarılır (yeni POST yok).

@@ -2035,13 +2035,16 @@ function todayItemKey(item) {
 function todayOwnerActions(item, after = () => refreshToday(true)) {
   // M18: ajanın sahipten istediği malzeme/onay (cevap kutusu) ya da Meczup'un oda önerisi — aynı iki dokunuş;
   // "Hayır" ihtiyaçta "gerek yok, varsayımla sürdür", öneride "ekleme" demektir. Sohbette cevaplanırsa buradan kalkar.
-  const input = item.needs_answer ? studioControl('input', {maxLength: 1500, placeholder: 'Cevabın'}) : null;
-  if (input) input.setAttribute('aria-label', 'Cevabın');
+  // M22: Meczup'un yazdığı kampanya sonucunda kutu isteğe bağlı — boşsa Onayla, doluysa düzeltme ya da tutar.
+  const label = item.optional_answer ? 'Düzeltmen (isteğe bağlı)' : 'Cevabın';
+  const input = (item.needs_answer || item.optional_answer) ? studioControl('input', {maxLength: 1500, placeholder: label}) : null;
+  if (input) input.setAttribute('aria-label', label);
   const decide = action => async () => {
     if (item.kind === 'owner_need') {
-      if (action === 'apply' && input && !input.value.trim()) return input.focus();
+      const text = input ? input.value.trim() : '';
+      if (action === 'apply' && item.needs_answer && !text) return input.focus();
       const result = await api('/api/hiyerarsi-islem', {action: 'need_reply', id: item.id,
-        decision: action === 'apply' ? (input ? 'answer' : 'add') : 'decline', answer: input ? input.value.trim() : ''});
+        decision: action === 'apply' ? (text ? 'answer' : 'add') : 'decline', answer: text});
       if (result.message) notify(result.message);
       return after();
     }
