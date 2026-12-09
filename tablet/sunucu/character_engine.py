@@ -872,6 +872,10 @@ def decide_post(db, data, *, model_call=None, root=None):
         final_body = edited_body or row_d['body']
         edited = bool(edited_body) and edited_body.strip() != row_d['body'].strip()
         _ledger('edited' if edited else ('fixed' if row_d.get('revision_note') else 'clean'))
+        if edited:  # GEL-026-B1: sahibin onay öncesi düzenlemesi (önce → sonra) öğrenme kaydına
+            import learning_loop
+            learning_loop.capture(db, work=row_d.get('work', ''), room=row_d['room'], agent=row_d['agent'],
+                                  source='Paylaşım düzenlemesi', before=row_d['body'], after=final_body)
         pub_id = row_d['publication_id'] or _schedule_publication(
             db, row_d['platform'], row_d['account_id'], row_d['title'], final_body,
             scheduled_for or row_d['scheduled_for'],
@@ -903,8 +907,13 @@ def decide_post(db, data, *, model_call=None, root=None):
                     revised = ai_out[:3800]
             except Exception:
                 revised = ''
+        rewritten = bool(revised)
         if not revised:
             revised = f"{row_d['body']}\n\n[Düzeltme notu uygulandı: {note}]"[:3800]
+        import learning_loop  # GEL-026-B1: düzeltme notu + (yeniden yazıldıysa) önce → sonra
+        learning_loop.capture(db, work=row_d.get('work', ''), room=row_d['room'], agent=row_d['agent'],
+                              source='Paylaşım düzeltmesi', before=row_d['body'],
+                              after=revised if rewritten else '', note=note)
         new_media_id = row_d.get('media_asset_id', '')
         new_media_kind = row_d.get('media_kind', '')
         if root is not None and row_d['platform'] in VIDEO_PLATFORMS:

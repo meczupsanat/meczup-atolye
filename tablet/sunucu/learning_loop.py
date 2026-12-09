@@ -17,6 +17,16 @@ def initialize(db):
         created TEXT NOT NULL,decided TEXT NOT NULL,
         UNIQUE(work,lesson_id,skill_id));
       CREATE INDEX IF NOT EXISTS skill_growth_scope ON skill_growth_candidates(work,room,agent,state);
+      CREATE TABLE IF NOT EXISTS edit_diffs(
+        id TEXT PRIMARY KEY,work TEXT NOT NULL,room TEXT NOT NULL,agent TEXT NOT NULL,
+        job TEXT NOT NULL,source TEXT NOT NULL,note TEXT NOT NULL,before TEXT NOT NULL,
+        after TEXT NOT NULL,lesson TEXT NOT NULL,cluster TEXT NOT NULL,created TEXT NOT NULL);
+      CREATE INDEX IF NOT EXISTS edit_diffs_scope ON edit_diffs(room,agent,cluster,created);
+      CREATE INDEX IF NOT EXISTS edit_diffs_job ON edit_diffs(job,after);
+      CREATE TABLE IF NOT EXISTS edit_rules(
+        cluster TEXT PRIMARY KEY,candidate TEXT NOT NULL,room TEXT NOT NULL,agent TEXT NOT NULL,
+        work TEXT NOT NULL,rule TEXT NOT NULL,example TEXT NOT NULL,members INTEGER NOT NULL,
+        created TEXT NOT NULL,updated TEXT NOT NULL);
     ''')
 
 
@@ -117,6 +127,8 @@ def decide_skill_growth(db,data):
     if activated:
         out['activated']=True
         out['skill_version']=activated.get('version')
+        import owner_actions  # GEL-026-B1: özette "Yeni kural etkin · Geri al"
+        owner_actions.skill_activated(db,candidate_id,row['skill_name'])
     return out
 
 
@@ -152,3 +164,237 @@ def list_room_lessons(db,work,room,limit=8):
 
 
 
+
+
+# ------------------------------------------------------------------ GEL-026-B1: düzenleme farkından öğrenme
+# Sahibin düzeltmesi (not + önce → sonra) ya da onaylamadan önce kendi yaptığı düzenleme `edit_diffs`'e yazılır
+# (0 token). Aynı oda × ajanda birbirine benzeyen 3 düzeltme biriktiğinde soyut tavsiye değil somut kural ve bir
+# altın örnek (önce → sonra) çıkar; Bugün'de/telefonda "Beceri gelişimi" satırı olarak tek dokunuşla onaylanır,
+# onaylanınca ajan becerisi olur (agent_skills; zincir istemine girer), özette "Geri al" kalır.
+# §6.2 soğuk başlangıç: yalnız kayıt + öneri; kendiliğinden hiçbir şey etkinleşmez. Eşikler ilk gerçek kullanımdan
+# sonra bir kez ayarlanır.
+import re as _re
+from datetime import datetime as _dt, timedelta as _td, timezone as _tz
+
+DIFF_NEED = 3            # benzer düzeltme sayısı
+DIFF_WINDOW_DAYS = 90    # ancak bu kadar yeni düzeltmeler birlikte sayılır
+DIFF_MIN_SHARED = 2      # iki düzeltmenin ortak öz sayısı
+DIFF_MIN_OVERLAP = 0.4   # ortak öz / küçük kümenin büyüklüğü
+_STOP = {
+    'bir', 'bu', 'su', 'şu', 'o', 've', 'ile', 'icin', 'için', 'da', 'de', 'daha', 'cok', 'çok', 'gibi', 'ama',
+    'olsun', 'olarak', 'olan', 'yap', 'yaz', 'lutfen', 'lütfen', 'biraz', 'her', 'hep', 'sadece', 'yalniz', 'yalnız',
+    'kullanici', 'kullanıcı', 'duzeltme', 'düzeltme', 'talebi', 'metin', 'metni', 'burada', 'olmasin', 'olmasın',
+    'ise', 'icinde', 'içinde', 'kadar', 'sonra', 'once', 'önce', 'tum', 'tüm', 'yeniden', 'tekrar',
+}
+
+
+def _fold(text):
+    import work_context
+    return work_context.folded(text)
+
+
+def _words(text):
+    return [w for w in _re.findall(r'[a-z0-9]{3,}', _fold(text)) if w not in {_fold(s) for s in _STOP}]
+
+
+def _stem(word):
+    return word if word.isdigit() else word[:5]
+
+
+def _signals(before, after):
+    """Önce → sonra farkının sözsüz izleri: kısaldı/uzadı, çıkarılan ve eklenen sözcükler."""
+    out = set()
+    if not before or not after:
+        return out
+    b, a = len(before.strip()), len(after.strip())
+    if b and a <= b * 0.8:
+        out.add('~kisalt')
+    elif b and a >= b * 1.25:
+        out.add('~uzat')
+    bw, aw = set(_words(before)), set(_words(after))
+    out |= {'-' + _stem(w) for w in bw - aw}
+    out |= {'+' + _stem(w) for w in aw - bw}
+    return out
+
+
+def _features(row):
+    return {_stem(w) for w in _words(row['note'])} | _signals(row['before'], row['after'])
+
+
+def _similar(f1, f2):
+    shared = f1 & f2
+    small = min(len(f1), len(f2))
+    return bool(small) and len(shared) >= min(DIFF_MIN_SHARED, small) and len(shared) / small >= DIFF_MIN_OVERLAP
+
+
+def _ready(db):
+    return bool(db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='edit_diffs'").fetchone())
+
+
+def capture(db, *, work, room, agent, source, before='', after='', note='', job='', lesson=''):
+    """Bir düzeltmeyi (ya da onay öncesi düzenlemeyi) kaydeder; benzerleri 3'e ulaştıysa kural önerisi açar."""
+    if not _ready(db):
+        return None
+    before, after, note = str(before or '')[:4000], str(after or '')[:4000], str(note or '')[:1000]
+    if not room or not agent or not (note.strip() or (before.strip() and after.strip() and before.strip() != after.strip())):
+        return None
+    identity = studio.identifier()
+    db.execute('INSERT INTO edit_diffs VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',
+               (identity, work or '', room, agent, job or '', source, note, before, after, lesson or '', '', studio.stamp()))
+    return _consider(db, identity)
+
+
+def fill_after(db, job, after):
+    """Düzeltmeden sonra aynı işin yeni teslimi geldi: açık düzeltmenin "sonra"sı dolar."""
+    if not job or not str(after or '').strip() or not _ready(db):
+        return None
+    row = db.execute("SELECT id FROM edit_diffs WHERE job=? AND after='' ORDER BY created DESC LIMIT 1", (job,)).fetchone()
+    if not row:
+        return None
+    db.execute('UPDATE edit_diffs SET after=? WHERE id=?', (str(after)[:4000], row['id']))
+    return _consider(db, row['id'])
+
+
+def _consider(db, identity):
+    row = db.execute('SELECT * FROM edit_diffs WHERE id=?', (identity,)).fetchone()
+    mine = _features(row)
+    if not mine:
+        return None
+    since = (_dt.now(_tz.utc) - _td(days=DIFF_WINDOW_DAYS)).isoformat(timespec='seconds')
+    others = [r for r in db.execute('SELECT * FROM edit_diffs WHERE room=? AND agent=? AND id!=? AND created>=? '
+                                    'ORDER BY created DESC LIMIT 200', (row['room'], row['agent'], identity, since))]
+    alike = [r for r in others if _similar(mine, _features(r))]
+    # Zaten bir kurala bağlanmış benzer düzeltme varsa bu da ona katılır (öneri bekliyorsa sayısı ve örneği tazelenir).
+    joined = next((r['cluster'] for r in alike if r['cluster']), '')
+    if joined:
+        db.execute('UPDATE edit_diffs SET cluster=? WHERE id=?', (joined, identity))
+        return _refresh(db, joined)
+    free = [r for r in alike if not r['cluster']]
+    if len(free) + 1 < DIFF_NEED:
+        return None
+    cluster = studio.identifier()
+    for r in [row, *free]:
+        db.execute('UPDATE edit_diffs SET cluster=? WHERE id=?', (cluster, r['id']))
+    return _refresh(db, cluster)
+
+
+def _surface(rows, stem):
+    for r in rows:
+        for w in _re.findall(r'\w{3,}', r['note'] + ' ' + r['before'] + ' ' + r['after']):
+            if _stem(_fold(w)) == stem:
+                return w
+    return stem
+
+
+def _shorten(text, size):
+    text = ' '.join(str(text).split())
+    return text if len(text) <= size else text[:size - 1].rstrip() + '…'
+
+
+def rule_from(rows):
+    """Benzer düzeltmelerden somut kural + altın örnek (0 token). Döner: (kısa başlık, kural metni, örnek)."""
+    feats = [_features(r) for r in rows]
+    noted = [i for i, r in enumerate(rows) if r['note'].strip()]
+    # Temsilci not: ötekilerle en çok öz paylaşan (eşitlikte en yeni) — sahibin kendi cümlesi, kutbu korunur.
+    rep = max(noted, key=lambda i: (sum(len(feats[i] & f) for j, f in enumerate(feats) if j != i), rows[i]['created'])) \
+        if noted else None
+    lines = []
+    head = ''
+    if rep is not None:
+        head = _shorten(_re.sub(r'^Kullanıcı düzeltme talebi:\s*', '', rows[rep]['note']).strip(), 90)
+        lines.append('Kural: ' + head.rstrip('.') + '.')
+    count = len(rows)
+    short = sum('~kisalt' in f for f in feats)
+    longer = sum('~uzat' in f for f in feats)
+    if short >= 2:
+        ratios = [len(r['after']) / len(r['before']) for r in rows if r['before'] and r['after']]
+        cut = round(100 * (1 - sum(ratios) / len(ratios))) if ratios else 0
+        lines.append(f'Metni kısa tut: düzeltilen {short} işte metin ortalama %{max(cut, 0)} kısaldı.')
+        head = head or 'Metni kısa tut'
+    elif longer >= 2:
+        lines.append(f'Metni kısa kesme: düzeltilen {longer} işte metin uzatıldı.')
+        head = head or 'Metni kısa kesme'
+    common = {}
+    for f in feats:
+        for x in f:
+            if x[:1] in '+-':
+                common[x] = common.get(x, 0) + 1
+    dropped = [_surface(rows, x[1:]) for x, n in sorted(common.items()) if x[0] == '-' and n >= 2][:6]
+    added = [_surface(rows, x[1:]) for x, n in sorted(common.items()) if x[0] == '+' and n >= 2][:6]
+    if dropped:
+        lines.append('Şunları kullanma: ' + ', '.join(dropped) + '.')
+        head = head or ('Kullanma: ' + ', '.join(dropped[:3]))
+    if added:
+        lines.append('Şunları ekle: ' + ', '.join(added) + '.')
+        head = head or ('Ekle: ' + ', '.join(added[:3]))
+    others = [_shorten(r['note'], 160) for i, r in enumerate(rows) if i != rep and r['note'].strip()][:3]
+    if others:
+        lines.append('Aynı yöndeki öteki düzeltmeler: ' + ' · '.join('“' + o + '”' for o in others))
+    full = [r for r in rows if r['before'].strip() and r['after'].strip()]
+    gold = max(full, key=lambda r: r['created']) if full else None
+    example = ('Önce: ' + _shorten(gold['before'], 600) + '\nSonra: ' + _shorten(gold['after'], 600)) if gold else ''
+    return head or 'Düzeltme kuralı', '\n'.join(lines), example
+
+
+def _refresh(db, cluster):
+    rows = [dict(r) for r in db.execute('SELECT * FROM edit_diffs WHERE cluster=? ORDER BY created', (cluster,))]
+    if len(rows) < DIFF_NEED:
+        return None
+    room, agent = rows[-1]['room'], rows[-1]['agent']
+    work = next((r['work'] for r in reversed(rows) if r['work']), '')
+    head, rule, example = rule_from(rows)
+    instructions = (rule + ('\n\nAltın örnek (sahibin onayladığı hâl):\n' + example if example else '')
+                    + f'\n\nDayanak: {len(rows)} benzer düzeltme (' + rows[0]['created'][:10] + ' – '
+                    + rows[-1]['created'][:10] + ').')
+    if len(instructions) < 60:
+        instructions += '\nBu kuralı her teslimde uygula; uymayan teslimi göndermeden düzelt.'
+    now = studio.stamp()
+    known = db.execute('SELECT * FROM edit_rules WHERE cluster=?', (cluster,)).fetchone()
+    if known:
+        cand = db.execute('SELECT * FROM skill_growth_candidates WHERE id=?', (known['candidate'],)).fetchone()
+        db.execute('UPDATE edit_rules SET rule=?,example=?,members=?,updated=? WHERE cluster=?',
+                   (rule, example, len(rows), now, cluster))
+        if cand and cand['state'] == 'pending' and not cand['proposal_id']:
+            db.execute('UPDATE skill_growth_candidates SET skill_name=?,description=?,proposed_instructions=?,rationale=? '
+                       'WHERE id=?',
+                       (_shorten(agent + ': ' + head, 100), _shorten(rule.split('\n')[0], 280), instructions[:3500],
+                        f'{len(rows)} benzer düzeltmenden çıkarıldı; onaylarsan kalıcı ajan kuralı olur.', cand['id']))
+        return {'cluster': cluster, 'candidate': known['candidate'], 'members': len(rows), 'updated': True}
+    if not work:
+        return {'cluster': cluster, 'candidate': '', 'members': len(rows), 'waiting': 'eser'}
+    try:
+        studio.scope(db, {'work': work, 'room': room, 'agent': agent})
+    except ValueError:
+        return {'cluster': cluster, 'candidate': '', 'members': len(rows), 'waiting': 'erişim'}
+    identity = studio.identifier()
+    db.execute('INSERT INTO skill_growth_candidates VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+               (identity, work, room, agent, 'diff:' + cluster, 'ozel-kural-' + cluster[:12],
+                _shorten(agent + ': ' + head, 100), _shorten(rule.split('\n')[0], 280), instructions[:3500],
+                f'{len(rows)} benzer düzeltmenden çıkarıldı; onaylarsan kalıcı ajan kuralı olur.',
+                'pending', '', now, ''))
+    db.execute('INSERT INTO edit_rules VALUES(?,?,?,?,?,?,?,?,?,?)',
+               (cluster, identity, room, agent, work, rule, example, len(rows), now, now))
+    return {'cluster': cluster, 'candidate': identity, 'members': len(rows)}
+
+
+def withdraw_skill(db, candidate_id, reason=''):
+    """Onaylanmış beceriyi (B1 kuralı dahil) kapatır; Bugün'deki "Geri al" ve B3 geri çekmesi buradan geçer."""
+    row = db.execute('SELECT * FROM skill_growth_candidates WHERE id=?', (candidate_id,)).fetchone()
+    if not row or row['state'] != 'approved':
+        raise ValueError('Bu beceri etkin değil.')
+    db.execute('UPDATE agent_skill_bindings SET enabled=0,updated=? WHERE work=? AND room=? AND agent=? AND skill=?',
+               (studio.stamp(), row['work'], row['room'], row['agent'], row['skill_id']))
+    db.execute("INSERT INTO agent_skill_events VALUES(?,?,?,?,?,'',0,?)",
+               (studio.identifier(), row['work'], row['room'], row['agent'], row['skill_id'], studio.stamp()))
+    db.execute("UPDATE skill_growth_candidates SET state='withdrawn',decided=? WHERE id=?", (studio.stamp(), candidate_id))
+    return {'id': candidate_id, 'state': 'withdrawn', 'reason': reason}
+
+
+def restore_skill(db, candidate_id):
+    row = db.execute('SELECT * FROM skill_growth_candidates WHERE id=?', (candidate_id,)).fetchone()
+    if not row or row['state'] != 'withdrawn':
+        raise ValueError('Bu beceri geri getirilemez.')
+    db.execute('UPDATE agent_skill_bindings SET enabled=1,updated=? WHERE work=? AND room=? AND agent=? AND skill=?',
+               (studio.stamp(), row['work'], row['room'], row['agent'], row['skill_id']))
+    db.execute("UPDATE skill_growth_candidates SET state='approved',decided=? WHERE id=?", (studio.stamp(), candidate_id))
+    return {'id': candidate_id, 'state': 'approved'}

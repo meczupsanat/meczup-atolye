@@ -57,6 +57,8 @@ finally: fixture.doCleanups()
     assert.equal((await state()).method.version,2);
 
     await page.getByText('Düzeltmeden kural öner',{exact:true}).click();
+    // GEL-026-B1: kural benzer düzeltmelerden kendiliğinden önerilir; elle yazmak kapalı "Elle seçenekler"de.
+    await page.locator('details:has(> summary:text-is("Düzeltmeden kural öner")) .elle-secenekler > summary').click();
     await page.getByLabel('Kullanıcının düzeltmesi / gerekçesi',{exact:true}).fill('Açılış biraz daha sade olsun.');
     await page.getByLabel('Kural konusu',{exact:true}).selectOption('opening');
     await page.getByLabel('Geçerli olacağı kapsam',{exact:true}).selectOption('work');

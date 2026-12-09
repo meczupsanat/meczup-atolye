@@ -73,6 +73,10 @@ REMEDIES = {
         'kind': 'guven', 'apply': 'Güven ver',
         'done': 'Güven verdin: {label} · bu türde Meczup onaylayıp takvime alıyor.',
         'undone': 'Geri alındı: {label} yine senin onayına geliyor.'},
+    'beceri': {  # GEL-026-B1: onaylanan beceri/kural özette tek satır; geri al kapatır
+        'kind': 'ogrenme', 'apply': 'Onayla',
+        'done': 'Yeni kural etkin: {label} · ajan bundan sonra buna uyuyor.',
+        'undone': 'Geri alındı: “{label}” artık uygulanmıyor.'},
     'bos_eser': {
         'kind': 'temizlik', 'apply': 'Sil',
         'title': 'Boş duran eser silinsin mi?',
@@ -519,6 +523,16 @@ def trust_granted(db, unit, label):
                (studio.identifier(), 'guven', unit, 0, 'applied', label, '', spec['done'].format(label=label), now, now))
 
 
+def skill_activated(db, candidate_id, label):
+    """learning_loop.decide_skill_growth onayladı: özette "Yeni kural etkin · Geri al" satırı."""
+    _ready(db)
+    now = studio.stamp()
+    db.execute('INSERT INTO owner_actions(id,remedy,subject,count,state,title,detail,done,created,decided) '
+               'VALUES(?,?,?,?,?,?,?,?,?,?)',
+               (studio.identifier(), 'beceri', candidate_id, 0, 'applied', label, '',
+                REMEDIES['beceri']['done'].format(label=label), now, now))
+
+
 def _apply(db, row):
     remedy = row['remedy']
     if remedy == 'yorum_rutin':
@@ -547,6 +561,9 @@ def _undo(db, row):
     elif remedy == 'guven':
         import trust_system
         trust_system.revoke(db, row['subject'], reason='Sahip Bugün’den geri aldı.')
+    elif remedy == 'beceri':
+        import learning_loop
+        learning_loop.withdraw_skill(db, row['subject'], reason='Sahip Bugün’den geri aldı.')
     return None
 
 

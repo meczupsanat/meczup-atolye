@@ -745,7 +745,7 @@ async function showWorkLessons(work,rooms){
       const name=studioControl('input',{required:true,maxLength:100});const instructions=studioControl('textarea',{required:true,minLength:60,maxLength:2800,rows:4});
       const form=studioForm('İncelenmek üzere beceri öner',async()=>{
         await api('/api/ogrenme-beceri-oner',{work:work.id,room,agent,lesson:lesson.id,skill_id:'ozel-ders-'+newRequestId().slice(0,12),name:name.value,description:lesson.note.slice(0,280),instructions:instructions.value});notify('Öneri kaydedildi. Ajan becerilerinden incelenip onaylanmadan etkinleşmez.');
-      });form.form.append(studioField('Beceri adı',name),studioField('Bu kanıttan çıkarılan uygulanabilir yöntem',instructions),form.action);item.append(form.form);content.append(item);
+      });form.form.append(studioField('Beceri adı',name),studioField('Bu kanıttan çıkarılan uygulanabilir yöntem',instructions),form.action);item.append(elleSecenekler(form.form));content.append(item);// GEL-026-B1: öneri benzer düzeltmelerden kendiliğinden çıkar
     }
   };scope.addEventListener('change',()=>studioAction(scope,draw));await draw();
 }

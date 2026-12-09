@@ -187,7 +187,7 @@ class Gel025LivingAgendaAndAutomationGapsTest(unittest.TestCase):
         self.assertEqual(revised['body'], 'Teknoloji hızlanırken insan sesi sade kalmalı.')
         self.assertNotEqual(revised['media_asset_id'], old_media)
 
-    def test_3_auto_skill_growth_after_two_revisions_surfaces_in_bugun_and_phone(self):
+    def test_3_auto_skill_growth_after_three_similar_revisions_surfaces_in_bugun_and_phone(self):
         launched = self.fx.api('/api/hiyerarsi-islem', {
             'action': 'launch', 'work': self.fx.work, 'route': 'room', 'room': 'Redaktör',
             'title': 'Dize Sadelestirme', 'instruction': 'Kısa şiirsel not hazırla.',
@@ -197,20 +197,17 @@ class Gel025LivingAgendaAndAutomationGapsTest(unittest.TestCase):
             st = personal_runtime.cycle(atolye.database, atolye.asset_root(), worker='sg-1')
             if isinstance(st, dict) and st.get('kind') in ('idle', 'awaiting_owner_approval'):
                 break
-        # Revision 1
-        self.fx.api('/api/hiyerarsi-islem', {
-            'action': 'decide', 'work': self.fx.work, 'chain': launched['id'],
-            'decision': 'revise', 'feedback': 'Giriş cümlesi daha sakin olsun.', 'request_id': 'req-sg-r1',
-        })
-        for _ in range(8):
-            st = personal_runtime.cycle(atolye.database, atolye.asset_root(), worker='sg-2')
-            if isinstance(st, dict) and st.get('kind') in ('idle', 'awaiting_owner_approval'):
-                break
-        # Revision 2 -> automatically proposes a pending skill_growth_candidate (awaits explicit owner approval!)
-        self.fx.api('/api/hiyerarsi-islem', {
-            'action': 'decide', 'work': self.fx.work, 'chain': launched['id'],
-            'decision': 'revise', 'feedback': 'Slogan kullanma, yalnız yalın Türkçe yaz.', 'request_id': 'req-sg-r2',
-        })
+        # GEL-026-B1: three similar revisions -> a concrete rule proposal (awaits explicit owner approval!)
+        for i, feedback in enumerate(('Slogan kullanma, yalın Türkçe yaz.', 'Slogan yok; yalın ve sakin Türkçe yaz.',
+                                      'Yine slogan var, kullanma; yalın Türkçe yaz.'), 1):
+            self.fx.api('/api/hiyerarsi-islem', {
+                'action': 'decide', 'work': self.fx.work, 'chain': launched['id'],
+                'decision': 'revise', 'feedback': feedback, 'request_id': f'req-sg-r{i}',
+            })
+            for _ in range(8):
+                st = personal_runtime.cycle(atolye.database, atolye.asset_root(), worker=f'sg-{i + 1}')
+                if isinstance(st, dict) and st.get('kind') in ('idle', 'awaiting_owner_approval'):
+                    break
         bugun = self.fx.api('/api/bugun')
         sg_items = [i for i in bugun['items'] if i['kind'] == 'skill_growth']
         self.assertGreaterEqual(len(sg_items), 1)

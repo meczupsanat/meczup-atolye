@@ -519,37 +519,26 @@ def job_checks(db, job):
 
 # ------------------------------------------------------- corrections → lessons
 
-def lesson_from_correction(db, *, work, room, agent, subject, note, evidence):
-    """Owner correction → lesson; from the 2nd correction a skill proposal (owner approves)."""
+def lesson_from_correction(db, *, work, room, agent, subject, note, evidence, job='', before='', source='Düzeltme'):
+    """Owner correction → lesson + GEL-026-B1 düzeltme farkı. Benzer 3 düzeltmede somut kural önerisi (sahip onaylar).
+
+    Eski davranış (2. düzeltmede notları birleştiren soyut beceri adayı) B1 ile kalktı: öneri ancak birbirine
+    benzeyen düzeltmelerden ve sahibin onayladığı hâlden (altın örnek) çıkar."""
     import learning_loop
     lesson = learning_loop.record(db, work=work, room=room, agent=agent, subject=subject,
                                   kind='human_feedback', note='Kullanıcı düzeltme talebi: ' + str(note)[:400],
                                   evidence=evidence)
-    count = db.execute("SELECT COUNT(*) FROM work_lessons WHERE work=? AND room=? AND agent=? AND kind='human_feedback'",
-                       (work, room, agent)).fetchone()[0]
+    if job and not before:
+        row = db.execute('SELECT note FROM company_deliveries WHERE job=? ORDER BY version DESC LIMIT 1',
+                         (job,)).fetchone() if db.execute(
+            "SELECT 1 FROM sqlite_master WHERE name='company_deliveries'").fetchone() else None
+        before = row['note'] if row else ''
+    made = learning_loop.capture(db, work=work, room=room, agent=agent, source=source, before=before,
+                                 note=note, job=job, lesson=lesson['id'])
     candidate = None
-    skill_id = 'ozel-' + work_context.folded(room)[:12] + '-geribildirim'
-    pending = db.execute("SELECT * FROM skill_growth_candidates WHERE work=? AND room=? AND agent=? "
-                         "AND skill_id=? AND state='pending' AND proposal_id=''",
-                         (work, room, agent, skill_id)).fetchone() if count >= 2 else None
-    if pending:
-        # One pending proposal per agent rule: later corrections are merged into it.
-        merged = (pending['proposed_instructions'] + '\n- ' + str(note)[:400])[-3500:]
-        db.execute('UPDATE skill_growth_candidates SET proposed_instructions=?, rationale=? WHERE id=?',
-                   (merged, str(count) + ' düzeltme notundan derlendi; onaylarsan kalıcı ajan becerisine eklenir.',
-                    pending['id']))
-        candidate = {**dict(pending), 'proposed_instructions': merged, 'merged': True}
-    elif count >= 2:
-        try:
-            candidate = learning_loop.extract_skill_candidate(db, {
-                'work': work, 'room': room, 'agent': agent, 'lesson': lesson['id'],
-                'skill_id': skill_id,
-                'skill_name': agent + ' · Kullanıcı Düzeltme Kuralı',
-                'description': agent + ' için ' + str(count) + ' düzeltme notundan derlenen kalıcı çalışma kuralı.',
-                'improvement': 'Kullanıcı düzeltmelerinden çıkarılan öncelikli yönlendirme: ' + str(note)[:600],
-                'rationale': str(count) + '. kez düzeltme alındı; onaylarsan kalıcı ajan becerisine eklenir.'})
-        except ValueError:
-            candidate = None
+    if made and made.get('candidate'):
+        found = db.execute('SELECT * FROM skill_growth_candidates WHERE id=?', (made['candidate'],)).fetchone()
+        candidate = {**dict(found), 'merged': bool(made.get('updated'))} if found else None
     return {'lesson': lesson, 'skill_candidate': candidate}
 
 

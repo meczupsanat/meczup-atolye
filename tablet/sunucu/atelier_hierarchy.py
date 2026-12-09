@@ -2468,6 +2468,7 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
                                 db, work=work_id, room=j_cur['room'], agent=j_cur['agent'],
                                 subject=f"{st_row['job']}:rev{new_round}", note=note,
                                 evidence=f"revision:{run_id}:r{new_round}",
+                                job=st_row['job'], source='Meczup paketi düzeltmesi',  # GEL-026-B1
                             )
                             room_files.sync_agent_methods(db, root, work_id, j_cur['room'], j_cur['agent'])
                 db.execute("UPDATE autonomous_goal_steps SET status=? WHERE goal=? AND position=?",

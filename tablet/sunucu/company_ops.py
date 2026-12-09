@@ -342,6 +342,8 @@ def delivery_action(db, data, root, auto=False, outputs=()):
         delivery_lineage.record(db,identity,version,asset,digest,
                                 [o for o in outputs if o != asset] if auto else ())
         delivery_review.auto_claims(db, identity, version)  # M17-c5: kampanya kaynağı teslime kendisi bağlanır
+        import learning_loop
+        learning_loop.fill_after(db, identity, note)  # GEL-026-B1: düzeltmeden sonraki teslim "sonra" olur
         import scope_brake
         scope_brake.capture(db, note, source='Oda teslimi', work=work, room=job['room'], agent=job['agent'])  # S21
         import agent_specialization
@@ -383,7 +385,8 @@ def delivery_action(db, data, root, auto=False, outputs=()):
                 import memory_layers
                 memory_layers.lesson_from_correction(
                     db, work=work, room=job['room'], agent=job['agent'], subject=f'{identity}:v{version}',
-                    note=correction, evidence=f'company_job:{identity}:v{version}')
+                    note=correction, evidence=f'company_job:{identity}:v{version}',
+                    job=identity, before=current['note'] or '', source='Oda teslimi düzeltmesi')  # GEL-026-B1
     elif action == 'handoff' and (job['state'] == 'Onaylandı' or (
             job['state']=='Devredildi' and job['room']=='Müzisyen' and data.get('source_clip') is not None and data.get('request_id'))):
         project_center.verify_bundle(db,root,identity,version)

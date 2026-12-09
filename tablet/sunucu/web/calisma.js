@@ -405,7 +405,8 @@ async function showAgentSpecialization(work, agent = 'Video Kurgucusu', job = ''
   });
   save.form.append(studioField('Kullanıcının düzeltmesi / gerekçesi',source),studioField('Kural konusu',topic),
     studioField('Geçerli olacağı kapsam',level),studioField('Yeniden kullanılacak önerilen kural',note),save.action);
-  correction.append(save.form);panel.append(correction);
+  // GEL-026-B1: benzer düzeltmelerden kural kendiliğinden önerilir (Bugün); bu form yalnız elle yazmak için.
+  correction.append(elleSecenekler(save.form));panel.append(correction);
   for (const rule of state.rules) panel.append(element('p','Etkin · '+ruleScopeNames[rule.scope]+' · '+ruleTopicNames[rule.topic]+' · '+rule.note));
   for (const item of state.rule_proposals) panel.append(specializationApproval(item,'rule',refresh));
 }
@@ -2018,6 +2019,8 @@ function renderToday(data) {
       if (item.kind === 'owner_need') row.append(...todayOwnerActions(item));
       // M4: kod gerektirmeyen otomasyon önerisi (güven ver, onayı kaldır, Meczup yapsın) — tek dokunuş.
       if (item.kind === 'owner_action') row.append(...todayOwnerActions(item));
+      // GEL-026-B1: düzeltmelerinden çıkan kural / beceri önerisi satırda tek dokunuş (ayrıntı satıra dokununca).
+      if (item.kind === 'skill_growth') row.append(...todayOwnerActions({...item, apply_label: 'Onayla'}));
       if (item.kind === 'plan_wait') row.append(studioButton('Geri al', async () => {
         const result = await api('/api/hiyerarsi-islem', {action: 'plan_wait_cancel', id: item.id});
         if (result.message) notify(result.message);
@@ -2056,6 +2059,10 @@ function todayOwnerActions(item, after = () => refreshToday(true)) {
   const input = (item.needs_answer || item.optional_answer) ? studioControl('input', {maxLength: 1500, placeholder: label}) : null;
   if (input) input.setAttribute('aria-label', label);
   const decide = action => async () => {
+    if (item.kind === 'skill_growth') {
+      await api('/api/telefon-karar', {kind: 'skill_growth', id: item.id, decision: action === 'apply' ? 'approved' : 'rejected'});
+      return after();
+    }
     if (item.kind === 'owner_need') {
       const text = input ? input.value.trim() : '';
       if (action === 'apply' && item.needs_answer && !text) return input.focus();
@@ -3598,12 +3605,22 @@ async function showProduction(project, seed = {}, selectedId = '') {
       try {
         result = await api('/api/uretim-oneri', {work:work.id, ...draft, consent:consent.checked, request_id:pendingSuggestion.id});
       } catch (error) {
-        if (error.data?.consent_required) { consentField.hidden = false; consent.focus(); }
+        if (error.data?.consent_required) {
+          consentField.hidden = false;
+          const elle = consentField.closest('details');
+          if (elle) elle.open = true;
+          consent.focus();
+        }
         throw error;
       }
       if (panel.isConnected && byId('desk-dialog').open) await showProduction(project, {...draft, options:result.options, preparedBy:result.prepared_by});
     });
-    draft.append(studioField('Gemini modeli', model), consentField, suggest);
+    draft.append(elleSecenekler(studioField('Gemini modeli', model), consentField, suggest));
+    // GEL-026-B1 (M17): brief hazır geldiyse (sohbet ya da ekip işinden) ajanın araç önerisi kendiliğinden alınır;
+    // ücretli modelde onay kutusu açılır, düğme Elle seçeneklerinde kalır.
+    if (seed.brief && !seed.options && model.value) {
+      suggest.click();
+    }
   }
   panel.append(draft);
   const {jobs} = data.quotes.some(quote => quote.state === 'Elle üretim onaylandı' || quote.result?.state !== 'Tamamlandı')

@@ -208,25 +208,23 @@ class MemoryLayersTests(MemoryFixture):
             self.assertTrue(memory_layers.job_checks(db, job)[0]['decisions'])
 
     # ----------------------------------------------- corrections → lessons
-    def test_owner_correction_becomes_lesson_and_second_one_a_skill_proposal(self):
+    def test_owner_correction_becomes_lesson_and_three_similar_a_skill_proposal(self):
+        # GEL-026-B1: öneri sayıdan değil benzerlikten çıkar (eskiden 2. düzeltmede notlar birleşiyordu).
         with atolye.database() as db:
             job = company_ops.make_job(db, {'work': self.esik, 'room': 'Redaktör', 'agent': 'Editör',
                                             'title': 'Altyazı', 'brief': 'TR altyazı taslağı.'})
-            first = memory_layers.lesson_from_correction(db, work=self.esik, room='Redaktör', agent='Editör',
-                                                         subject=job + ':v1', note='Satır başına 42 karakteri aşma.',
-                                                         evidence='company_job:' + job + ':v1')
-            self.assertIsNone(first['skill_candidate'])
-            second = memory_layers.lesson_from_correction(db, work=self.esik, room='Redaktör', agent='Editör',
-                                                          subject=job + ':v2', note='Noktalama sonda kalsın.',
-                                                          evidence='company_job:' + job + ':v2')
-            self.assertEqual(second['skill_candidate']['state'], 'pending')
-            third = memory_layers.lesson_from_correction(db, work=self.esik, room='Redaktör', agent='Editör',
-                                                         subject=job + ':v3', note='İsimleri kısaltma.',
-                                                         evidence='company_job:' + job + ':v3')
-            self.assertTrue(third['skill_candidate']['merged'])
+            notes = ('Satır başına 42 karakteri aşma.', 'Noktalama sonda kalsın.', 'İsimleri kısaltma.',
+                     'Satırlar 42 karakteri geçmesin.', '42 karakter sınırını aşma, satırı böl.')
+            got = [memory_layers.lesson_from_correction(db, work=self.esik, room='Redaktör', agent='Editör',
+                                                        subject=f'{job}:v{i}', note=note,
+                                                        evidence=f'company_job:{job}:v{i}', job=job)
+                   for i, note in enumerate(notes, 1)]
+            self.assertEqual([g['skill_candidate'] for g in got[:4]], [None] * 4)
+            self.assertEqual(got[4]['skill_candidate']['state'], 'pending')
             pending = db.execute("SELECT proposed_instructions FROM skill_growth_candidates WHERE state='pending'").fetchall()
             self.assertEqual(len(pending), 1)
-            self.assertIn('İsimleri kısaltma.', pending[0][0])
+            self.assertIn('42 karakter', pending[0][0])
+            self.assertNotIn('İsimleri kısaltma', pending[0][0])
             found = memory_layers.recall(db, work=self.esik, room='Redaktör', agent='Editör', query='altyazı satırı')
         self.assertTrue(any('42 karakter' in r['note'] for r in found['lessons']))
 
