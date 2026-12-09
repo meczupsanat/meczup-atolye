@@ -73,7 +73,8 @@ def plain_text(value):
     text=str(value or '')
     for _ in range(2):
         text=_html.unescape(_TAG.sub(' ',text))
-    return ' '.join(_TAG.sub(' ',text).split())
+    import canary  # GEL-026-D3: dış metin iç satırları (gizli kayıt, İHTİYAÇ, E-POSTA…) tetikleyemez
+    return canary.neutralize(' '.join(_TAG.sub(' ',text).split()))
 
 
 def parse_feed(raw):

@@ -46,6 +46,12 @@ def is_offer(goal):
     return any(w in low for w in OFFER) and (any(w in low for w in SCAN) or 'iş birliği' in low or 'is birligi' in low)
 
 
+def clean(text):
+    """Dış metin (yorum) → tek satır, iç satırları tetiklemeyen biçim (GEL-026-D3 CANARY)."""
+    import canary
+    return canary.neutralize(' '.join(str(text or '').split()))
+
+
 def audience(db, limit=12):
     """Kendi kitlemizin yorumlarından şikâyet ve istekler (0 token, yalnız okuma)."""
     if not _has(db, 'live_comments'):
@@ -56,7 +62,7 @@ def audience(db, limit=12):
     for row in db.execute('SELECT platform,body FROM live_comments ORDER BY created DESC LIMIT 400'):
         body = ' '.join(str(row['body']).split())
         if len(body) >= 12 and any(c in _fold(body) for c in cues):
-            out.append({'platform': row['platform'], 'yorum': body[:200]})
+            out.append({'platform': row['platform'], 'yorum': clean(body)[:200]})
             if len(out) >= limit:
                 break
     return out

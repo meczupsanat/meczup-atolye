@@ -97,10 +97,16 @@ class _Counter(dict):
         return sorted(self.items(), key=lambda kv: (-kv[1], kv[0]))
 
 
+def quote(text, limit=140):
+    """Yorum alıntısı: tek satır, iç satırları tetiklemeyen biçim (GEL-026-D3 CANARY)."""
+    import canary
+    return canary.neutralize(' '.join(str(text or '').split())[:limit])
+
+
 def _pitch(db, cl, key):
     import source_research
     source_research.initialize(db)
-    quotes = ['“' + ' '.join(i['body'].split())[:140] + '”' for i in cl['items'][:4]]
+    quotes = ['“' + quote(i['body']) + '”' for i in cl['items'][:4]]
     topic = ' '.join(cl['stems'][:3]) or 'aynı konu'
     title = f"Yorumlardan: {cl['people']} kişi aynı şeyi {KIND_LABEL[cl['kind']]} ({topic}…)"
     pid = studio.identifier()
@@ -138,7 +144,7 @@ def cycle(database, now=None, force=False):
             if cl['people'] < MIN_PEOPLE or len(cl['stems']) < 2:
                 continue
             key = 'yorum:' + cl['kind'] + ':' + '-'.join(sorted(cl['stems'][:2]))
-            sample = ' | '.join(' '.join(i['body'].split())[:120] for i in cl['items'][:3])
+            sample = ' | '.join(quote(i['body'], 120) for i in cl['items'][:3])
             old = db.execute('SELECT pitch FROM yorum_kumeleri WHERE key=?', (key,)).fetchone()
             pitch = old['pitch'] if old else _pitch(db, cl, key)
             new += 0 if old else 1

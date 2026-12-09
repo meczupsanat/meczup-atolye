@@ -105,6 +105,7 @@ import eposta_teslim
 import zamanli_is
 import aykiri_basari
 import yorum_madenciligi
+import canary
 import kaynak_dunya
 import model_usage
 import paid_requests
@@ -5889,6 +5890,7 @@ def reporting_worker(stop=None):
             vade.cycle(database, stop)  # M29: ödeme/tahsilat vadesi yaklaşınca/geçince tek satır
             aykiri_basari.cycle(database, YOUTUBE, stop)  # GEL-026-D2: Esin kaynaklarında kanal ortancasına göre sıçrama
             yorum_madenciligi.cycle(database)  # GEL-026-D2: yorumlarda tekrar eden soru/itiraz/talep → öneri
+            canary.nightly(database)  # GEL-026-D3: günde bir kez güvenlik öz-testi (dış metin iç satırları tetikleyemez)
             google_reports.refresh(database, DB.parent)  # M21-d: Google raporları bağlı hesaptan (günde en çok bir kez)
             youtube_languages.cycle(database,asset_root(),YOUTUBE,stop)
             youtube_visibility.cycle(database,asset_root(),YOUTUBE,stop)

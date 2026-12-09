@@ -885,8 +885,10 @@ def _specialist_prompt(db, work, stage, goal_text, stage_index, total_stages, re
     if 'waits_for' in stage:
         envelope['bekledigi_odalar'] = ([room_files.ROOM_NAMES.get(r, r) for r in stage['waits_for']]
                                         or 'Yok: bu oda başka odanın teslimini beklemeden çalışır.')
-    if live_web_brief:
-        envelope['anlik_guncel_web_arastirmasi'] = live_web_brief
+    if live_web_brief:  # GEL-026-D3: dış metin iç satırları tetikleyemez (CANARY)
+        import canary
+        envelope['anlik_guncel_web_arastirmasi'] = (canary.neutralize(live_web_brief) if isinstance(live_web_brief, str)
+                                                    else live_web_brief)
     if not full_text_allowed:
         envelope['tam_metin_gizlilik_kalkani'] = (
             'Tam metin koruması aktif (eser ayarı): Bu eserin tam şiir/DOCX/metin içeriği '

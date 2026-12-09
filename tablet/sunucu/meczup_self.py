@@ -298,7 +298,7 @@ def _production(db):
         'satılabilir dijital ürün (PDF rehber / planlayıcı): Tasarı uzun kuyruk nişi seçer, Yazı tam metni yazar, '
         'Pazarlama mağaza başlığı/etiket/açıklamasını yazar; Atölye PDF\'i ve mağaza paketini (ZIP) kendisi '
         'hazırlar, mağazaya yükleme sahipte · zamanlı iş: talimatta "her pazartesi / her sabah" varsa iş o vakitte '
-        'kendiliğinden yinelenir, sonuç aynı sohbete gelir ("durdur" deyince kapanır) · e-postayla giden teslim '
+        'kendiliğinden yinelenir, sonuç aynı sohbete gelir ("şimdi bir dene" deyince vaktini beklemeden bir sayı, "durdur" deyince kapanır) · e-postayla giden teslim '
         '(bülten, teklif): Gmail taslağı her alıcıya ayrı, alıcı yoksa Meczup sorar, gönderim sahibin "gönder"iyle · '
         'sektör/şikâyet taraması → kanıtlı iş birliği teklifi (her iddia KANIT satırına dayanır)')
     out['Akıllı keşif'] = ('Esin Atlası\'ndaki YouTube kanallarında kanalın ortancasına göre sıçrayan video ve '

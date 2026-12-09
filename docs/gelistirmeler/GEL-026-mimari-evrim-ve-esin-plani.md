@@ -97,7 +97,7 @@ Bu plan, mevcut Atölye kaynak kodunun doğrudan satır satır incelenmesi ile a
   - `source_research.py`: Ham izlenme yerine kanal ortancasına göre 5x–10x sıçrama yakalayan *Aykırı Başarı (`Outlier`)* tespiti.
   - `community_sync.py`: Yorumlardaki soru, itiraz ve talepleri kümeleyip `Tasarı`ya kanıtlı yeni bölüm/ürün önerisi açma.
   - `episode_package.py`: Tek bölümden X dizisi (flood), alıntı kartı ve kısa kesit paketi türetme + ChatGPT/Gemini/Perplexity aramalarında Meczup Sanat'ın doğru kaynak gösterilmesi için yapısal **AEO/GEO** künye alanı.
-- **D3 (Finans Sebep-Sonuç Bülteni + Rutin "Şimdi Dene" + `CANARY` Güvenlik Öz-Testi):**
+- **D3 (Finans Sebep-Sonuç Bülteni + Rutin "Şimdi Dene" + `CANARY` Güvenlik Öz-Testi) — Tamam (9 Aralık; SON_HAL 8f "GEL-026-D3"; Nikkei + gece → sabah zinciri + yerel oynaklık uyarısı; "şimdi dene" düğme değil doğal dil (zamanlı iş; rutinlerde K9 sohbeti zaten var); `canary.py` giriş noktalarında etkisizleştirme + günlük öz-test):**
   - `finance_desk.py`: Sabah özetinde kuru fiyat listesi yerine gece Asya/ABD kapanışının sabah BIST/altın açılışına **sebep-sonuç yansıması ve oynaklık (volatilite) uyarısı**.
   - `studio_automation.py`: Zamanlanmış her rutinde pazartesiyi/saati beklemeden tek tıkla **"Şimdi Deneme Koşusu Yap"** düğmesi.
   - `test_anti_hallucination_and_handoff.py`: Dışarıdan gelen yorum, RSS, e-posta veya belge metinlerinin Meczup hafızasını ve araç çağrılarını zehirleyemediğini doğrulayan `CANARY` öz-testi.

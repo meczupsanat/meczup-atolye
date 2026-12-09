@@ -58,7 +58,7 @@ finally:fx.doCleanups()
   await desk.waitFor();
   await desk.locator('summary').first().click();
   await desk.locator('.finance-table').waitFor();
-  assert.equal(await desk.locator('.finance-table tr').count(),15);  // başlık + 14 araç (D15: gram altın)
+  assert.equal(await desk.locator('.finance-table tr').count(),16);  // başlık + 15 araç (D15: gram altın; GEL-026-D3: Nikkei)
   assert.match(await desk.textContent(),/Al-sat yok/);
   const openBox=desk.locator('details',{hasText:'Açık öngörüler (3)'});
   await openBox.locator('summary').click();

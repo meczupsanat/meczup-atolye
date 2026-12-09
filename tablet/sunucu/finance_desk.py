@@ -43,6 +43,8 @@ INSTRUMENTS = (
     ('BRENT', 'Brent petrol ($/varil)', 'emtia', 'fred', 'DCOILBRENTEU'),
     ('SP500', 'S&P 500', 'endeks', 'fred', 'SP500'),
     ('NASDAQ', 'Nasdaq Bileşik', 'endeks', 'fred', 'NASDAQCOM'),
+    # GEL-026-D3: gece zincirinin Asya ayağı (FRED, ücretsiz; Tokyo kapanışı İstanbul sabahından önce)
+    ('NIKKEI', 'Nikkei 225 (Tokyo)', 'endeks', 'fred', 'NIKKEI225'),
     ('VIX', 'VIX (oynaklık endeksi)', 'oynaklik', 'fred', 'VIXCLS'),
     ('ABD10Y', 'ABD 10 yıllık faiz (%)', 'faiz', 'fred', 'DGS10'),
     ('FED', 'Fed etkin faiz (%)', 'faiz', 'fred', 'DFF'),
@@ -416,13 +418,17 @@ def summary(db, key):
 
     sma20, sma50 = _sma(values, 20), _sma(values, 50)
     year = [v for d, v in points if d >= (last_date - timedelta(days=365)).isoformat()]
-    vol = None
+    vol = vol5 = None
     if not is_rate(key) and len(values) >= 21:
         rets = [math.log(b / a) for a, b in zip(values[-21:-1], values[-20:]) if a > 0 and b > 0]
+        year_days = 365 if klass == 'kripto' else 252
+
+        def realized(part):
+            mean = sum(part) / len(part)
+            return round(math.sqrt(sum((r - mean) ** 2 for r in part) / (len(part) - 1)) * math.sqrt(year_days) * 100, 1)
         if len(rets) >= 10:
-            mean = sum(rets) / len(rets)
-            sd = math.sqrt(sum((r - mean) ** 2 for r in rets) / (len(rets) - 1))
-            vol = round(sd * math.sqrt(365 if klass == 'kripto' else 252) * 100, 1)
+            vol = realized(rets)
+            vol5 = realized(rets[-5:])  # GEL-026-D3: son 5 günün oynaklığı (uyarı için 20 günlükle kıyas)
     trend = 'kararsız'
     if sma20 is not None and sma50 is not None:
         if last > sma20 > sma50:
@@ -434,7 +440,7 @@ def summary(db, key):
         'd1': back(1), 'w1': back(7), 'm1': back(30),
         'sma20': round(sma20, 4) if sma20 is not None else None,
         'sma50': round(sma50, 4) if sma50 is not None else None,
-        'rsi14': _rsi(values[-120:]), 'vol20': vol, 'trend': trend,
+        'rsi14': _rsi(values[-120:]), 'vol20': vol, 'vol5': vol5, 'trend': trend,
         'hi52': max(year) if len(year) >= 120 else None, 'lo52': min(year) if len(year) >= 120 else None,
         'points': len(points),
     }
@@ -731,12 +737,48 @@ def _recent_results(db, limit=6):
     return out
 
 
+NIGHT = ('NIKKEI', 'SP500', 'NASDAQ', 'VIX', 'ABD10Y', 'DOLAR', 'BRENT')
+MORNING = ('BIST100', 'GRAMALTIN', 'USDTRY', 'ALTIN', 'BTC')
+VIX_ALERT = 25.0
+
+
+def night_chain(items):
+    """GEL-026-D3: gece (Asya + ABD kapanışı) → sabah (BIST, gram altın, kur) için son günlük hareketler (0 token)."""
+    by = {i['key']: i for i in items}
+
+    def pick(keys):
+        return [{'varlik': by[k]['label'], 'gun': by[k]['day'], 'degisim_1g': fmt_change(k, by[k]['d1'])}
+                for k in keys if k in by and by[k]['d1'] is not None]
+    return {'gece': pick(NIGHT), 'sabah': pick(MORNING)}
+
+
+def vol_alerts(items, limit=4):
+    """GEL-026-D3: oynaklık uyarıları (0 token): son 5 günün oynaklığı 20 günlüğün ≥1,5 katı, dünkü hareket olağan
+    günlük bandın ≥2 katı ya da VIX ≥ 25."""
+    out = []
+    for i in items:
+        if i['key'] == 'VIX' and i['last'] >= VIX_ALERT:
+            out.append(f"VIX {fmt(i['last'], 1)}: piyasada korku yüksek, sert hareket olasılığı artmış.")
+            continue
+        if is_rate(i['key']):
+            continue
+        if i.get('vol5') and i.get('vol20') and i['vol5'] >= 1.5 * i['vol20']:
+            out.append(f"{i['label']}: son 5 günün oynaklığı 20 günlüğün {fmt(i['vol5'] / i['vol20'], 1)} katı.")
+        elif i['d1'] is not None and abs(i['d1']) >= 2 * band_for(i['key'], 1):
+            out.append(f"{i['label']}: dünkü hareket ({fmt_change(i['key'], i['d1'])}) olağan günlük bandın iki katını "
+                       f"aştı.")
+    return out[:limit]
+
+
 def report_prompt(day, items, gundem, card, results, open_items):
     return (
         "Sen Meczup Atölye'nin Finans odasındaki Makro Analist'sin. Sahibine bugünün PİYASA ÖZETİNİ Türkçe yaz. "
-        "Amaç sahibin ekonomiyi ve finansal araçları bütün halinde anlaması ve kendini geliştirmesi. "
+        "Amaç sahibin ekonomiyi ve finansal araçları bütün halinde anlaması ve kendini geliştirmesi; kuru fiyat "
+        "listesi değil, sebep-sonuç. "
         "Biçim: ilk satır 'BAŞLIK: <tek cümle>'. Sonra şu bölümler, her biri 2–4 cümle: "
-        "'Gündem ve sebep-sonuç', 'Temel görünüm', 'Teknik görünüm', 'Dünden ders'. Toplam en çok 350 kelime. "
+        "'Gece → sabah' (gece_zinciri: Asya ve ABD kapanışının sabah BIST, gram altın ve kura nasıl yansıyacağı; "
+        "oynaklik_uyarilari varsa bu bölümün İLK cümlesi uyarı olsun), "
+        "'Gündem ve sebep-sonuç', 'Temel görünüm', 'Teknik görünüm', 'Dünden ders'. Toplam en çok 380 kelime. "
         "Sebep-sonuç zinciri kur (ör. faiz beklentisi → dolar → altın). Teknik görünümde SMA20/50, RSI14 ve eğilimi "
         "kullan. 'Dünden ders' bölümünde sonuçlanan öngörülerden (varsa) neyin tuttuğunu/tutmadığını ve nedenini yaz. "
         "En sonda en çok 6 öngörü/öneri satırı.\n" + RULE + "\n"
@@ -745,6 +787,7 @@ def report_prompt(day, items, gundem, card, results, open_items):
                       'karne': {'sonuclanan': card['settled'], 'isabet': card['rate'], 'temel_cizgi': card['naive_rate'],
                                 'ufuga_gore': card['by_horizon']},
                       'son_sonuclar': results, 'acik_ongoruler': open_items,
+                      'gece_zinciri': night_chain(items), 'oynaklik_uyarilari': vol_alerts(items),
                       'bulunmayan': UNAVAILABLE}, ensure_ascii=False, separators=(',', ':'))
     )
 
@@ -752,6 +795,7 @@ def report_prompt(day, items, gundem, card, results, open_items):
 def local_body(items):
     """Model yokken: yalnız sayılar ve yerel teknik okuma (öngörü yok)."""
     lines = ['Model bağlı değil: bugün yalnız sayılar ve teknik göstergeler (öngörü yazılmadı).']
+    lines += ['Oynaklık uyarısı: ' + a for a in vol_alerts(items)]  # GEL-026-D3: modelsiz de ilk sırada
     for i in items:
         rsi = f" · RSI {fmt(i['rsi14'], 0)}" if i['rsi14'] is not None else ''
         lines.append(f"{i['label']}: {fmt(i['last'], 4 if i['last'] < 10 else 2)} · 1g {fmt_change(i['key'], i['d1'])} · "

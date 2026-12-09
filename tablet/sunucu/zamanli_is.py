@@ -25,7 +25,8 @@ DEFAULT_HOUR = 9
 _STOP = re.compile(r'\b(?:durdur\w*|birak\w*|iptal\w*|kapat\w*|sonlandir\w*|artik (?:\w+ ){0,2}(?:hazirlama\w*|'
                    r'gonderme\w*|yapma\w*|gelmesin|istemiyorum|olmasin))')
 _SKIP = {'her', 'bir', 've', 'ile', 'icin', 'bu', 'su', 'artik', 'lutfen', 'hafta', 'gun', 'sabah', 'aksam', 'saat',
-         'hazirla', 'yap', 'gonder', 'durdur', 'birak', 'iptal', 'kapat', 'listeme', 'listeye', 'bana', 'beni'}
+         'hazirla', 'yap', 'gonder', 'durdur', 'birak', 'iptal', 'kapat', 'listeme', 'listeye', 'bana', 'beni',
+         'simdi', 'dene', 'deneme', 'calistir', 'beklemeden', 'sayi', 'sayisini', 'sayisi'}
 
 
 def _has(db, table):
@@ -168,39 +169,44 @@ def _resolve_work(db, row):
     return ''
 
 
-def cycle(db, now=None):
-    """Vakti gelen zamanlı işler Meczup işi olarak yeniden açılır (plan arka planda; sonuç aynı sohbete). Döner: sayı."""
+def _launch(db, row, now, *, advance=True):
+    """Zamanlı işin bir sayısını Meczup işi olarak açar (plan arka planda; sonuç aynı sohbete)."""
     import meczup_intent
     import meczup_planner
+    rule = json.loads(row['rule'])
+    work = _resolve_work(db, row)
+    number = row['count'] + 1
+    brief = (row['goal'] + f'\n\nZamanlı iş: {number}. sayı ({describe(rule)}). Önceki sayıları tekrar etme; '
+             'bugünün güncel olanını yaz.')
+    payload = {'action': 'launch', 'route': 'meczup', 'work': work, 'brief': brief,
+               'title': row['goal'].splitlines()[0][:90], 'request_id': studio.identifier(),
+               'work_choice': '' if work else 'new'}
+    try:
+        scope = meczup_intent.parse_conversation(row['conversation'])
+    except ValueError:
+        scope = {'kind': 'meczup'}
+    if scope['kind'] == 'room':
+        payload.update({'route': 'agent' if scope['agent'] else 'room', 'room': scope['room'],
+                        'agent': scope['agent']})
+    meczup_intent.initialize(db)
+    wait_id = meczup_planner.defer(db, payload, work=work)
+    meczup_intent.link(db, 'zamanli:' + wait_id, intent='instruction', state='waiting', work=work,
+                       run=meczup_intent.WAIT_PREFIX + wait_id, goal=row['goal'], reason='Zamanlı iş',
+                       conversation=row['conversation'])
+    db.execute('UPDATE zamanli_isler SET next_run=?,count=?,last_run=?,updated=? WHERE id=?',
+               (next_time(rule, now) if advance else row['next_run'], number, meczup_intent.WAIT_PREFIX + wait_id,
+                now.isoformat(), row['id']))
+
+
+def cycle(db, now=None):
+    """Vakti gelen zamanlı işler Meczup işi olarak yeniden açılır (plan arka planda; sonuç aynı sohbete). Döner: sayı."""
     if not _has(db, 'zamanli_isler'):
         return 0
     now = now or datetime.now(timezone.utc)
     started = 0
     for row in db.execute("SELECT * FROM zamanli_isler WHERE state='acik' AND next_run<=? ORDER BY next_run LIMIT 3",
                           (now.isoformat(),)).fetchall():
-        row = dict(row)
-        rule = json.loads(row['rule'])
-        work = _resolve_work(db, row)
-        number = row['count'] + 1
-        brief = (row['goal'] + f'\n\nZamanlı iş: {number}. sayı ({describe(rule)}). Önceki sayıları tekrar etme; '
-                 'bugünün güncel olanını yaz.')
-        payload = {'action': 'launch', 'route': 'meczup', 'work': work, 'brief': brief,
-                   'title': row['goal'].splitlines()[0][:90], 'request_id': studio.identifier(),
-                   'work_choice': '' if work else 'new'}
-        try:
-            scope = meczup_intent.parse_conversation(row['conversation'])
-        except ValueError:
-            scope = {'kind': 'meczup'}
-        if scope['kind'] == 'room':
-            payload.update({'route': 'agent' if scope['agent'] else 'room', 'room': scope['room'],
-                            'agent': scope['agent']})
-        meczup_intent.initialize(db)
-        wait_id = meczup_planner.defer(db, payload, work=work)
-        meczup_intent.link(db, 'zamanli:' + wait_id, intent='instruction', state='waiting', work=work,
-                           run=meczup_intent.WAIT_PREFIX + wait_id, goal=row['goal'], reason='Zamanlı iş',
-                           conversation=row['conversation'])
-        db.execute('UPDATE zamanli_isler SET next_run=?,count=?,last_run=?,updated=? WHERE id=?',
-                   (next_time(rule, now), number, meczup_intent.WAIT_PREFIX + wait_id, now.isoformat(), row['id']))
+        _launch(db, dict(row), now)
         started += 1
     return started
 
@@ -215,10 +221,16 @@ def _stem(word):
     return word[:5]
 
 
+_NOW = re.compile(r'\bsimdi\b.*\b(?:dene\w*|hazirla\w*|calistir\w*|bir sayi\w*|gonder\w*|yap\w*)'
+                  r'|\b(?:dene\w*|hazirla\w*|calistir\w*)\b.*\bsimdi\b|\bbeklemeden\b')
+
+
 def reply(db, message, conversation='meczup'):
-    """"Bülteni durdur / artık hazırlama": eşleşen zamanlı iş kapanır (0 token). Döner: tek satır ya da None."""
+    """"Bülteni durdur / artık hazırlama": eşleşen zamanlı iş kapanır; "bülteni şimdi bir dene": vaktini beklemeden
+    bir sayı açılır, sıradaki vakit değişmez (GEL-026-D3 "şimdi dene"). 0 token. Döner: tek satır ya da None."""
     low = _fold(message)
-    if not low or low.endswith('?') or len(low) > 300 or not _STOP.search(low):
+    now_run = bool(_NOW.search(low)) and not _STOP.search(low)
+    if not low or low.endswith('?') or len(low) > 300 or not (_STOP.search(low) or now_run):
         return None
     rows = active(db, conversation) or active(db)
     if not rows:
@@ -227,16 +239,24 @@ def reply(db, message, conversation='meczup'):
     scored = [(len(said & {_stem(w) for w in _words(r['goal'])}), r) for r in rows]
     best = max(s for s, _ in scored)
     hits = [r for s, r in scored if s == best]
+    if now_run:  # "şimdi" yalnız sözün tamamı o zamanlı işi anlatıyorsa (yeni talimat ona karışmasın)
+        hits = [r for r in hits if said and said <= {_stem(w) for w in _words(r['goal'])}]
+        if not hits or best == 0:
+            return None
     if best == 0:
         if not re.search(r'\b(?:zamanli|her hafta|her gun|rutin|tekrar eden|yinelenen)', low) or len(rows) != 1:
             return None
         hits = rows
     if len(hits) > 1:
         names = ', '.join('“' + ' '.join(r['goal'].split()[:6]) + '…”' for r in hits[:3])
-        return f'Hangisini durdurayım: {names}?'
+        return f"Hangisini {'şimdi hazırlayayım' if now_run else 'durdurayım'}: {names}?"
     row = hits[0]
-    db.execute("UPDATE zamanli_isler SET state='durdu',updated=? WHERE id=?", (studio.stamp(), row['id']))
     rule = json.loads(row['rule'])
+    if now_run:
+        _launch(db, row, datetime.now(timezone.utc), advance=False)
+        return (f"Tamam, bir sayısını şimdi hazırlıyorum; sonucu buraya getiririm. Sıradaki yine "
+                f"{describe(rule)}.")
+    db.execute("UPDATE zamanli_isler SET state='durdu',updated=? WHERE id=?", (studio.stamp(), row['id']))
     words = row['goal'].split()
     short = ' '.join(words[:14]) + ('…' if len(words) > 14 else '')
     return f"Tamam, “{short}” artık {describe(rule)} kendiliğinden gelmeyecek."
