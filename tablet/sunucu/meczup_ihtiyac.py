@@ -24,6 +24,13 @@ ROOM_NAMES = {
     'social': 'Sosyal Medya', 'marketing': 'Pazarlama', 'mail': 'İş Birlikleri', 'ledger': 'Muhasebe',
 }
 REPLY_DAYS = 7
+# M22 / M21-b: zincire değil başka bir kayda bağlı sorular — kendi modülleri live/decline/reply verir.
+OTHER = {'campaign_result': 'kampanya_sonuc', 'publication_link': 'elle_yayin'}
+
+
+def _other(kind):
+    import importlib
+    return importlib.import_module(OTHER[kind]) if kind in OTHER else None
 NEED_RULE = ("Teslimi tamamlamak için sahipten gerçekten bir MALZEME (ses kaydı, görsel, dosya, yalnız onun bildiği gerçek "
              "bir bilgi) ya da para harcayacak / geri alınamaz bir adım için ONAY gerekiyorsa, yanıtının İLK satırına yalnız "
              "'İHTİYAÇ → Sahip: <tek kısa istek>' yaz. Meczup sahibe sorar; cevap gelince teslimini güncellersin. Satırdan "
@@ -151,9 +158,8 @@ def _live(db, need):
     """Kayıt hâlâ cevap bekliyor mu (zincir çalışıyor, bekleyen adım yerinde)."""
     if need['state'] != 'waiting':
         return False
-    if need['kind'] == 'campaign_result':  # M22: zincire değil kampanyaya bağlı
-        import kampanya_sonuc
-        return kampanya_sonuc.live(db, need)
+    if need['kind'] in OTHER:  # M22 / M21-b: zincire değil kampanyaya / gönderiye bağlı
+        return _other(need['kind']).live(db, need)
     chain = db.execute('SELECT state FROM hierarchy_chains WHERE run=?', (need['run'],)).fetchone()
     if not chain or chain['state'] != 'running':
         return False
@@ -231,9 +237,9 @@ def kind_of(database, need_id):
 
 def decline(database, need_id, *, wake=None, via='sohbet'):
     """“hayır / gerek yok”: güncelleme adımı düşer, ajanın varsayımlı teslimi sürer."""
-    if kind_of(database, need_id) == 'campaign_result':  # M22
-        import kampanya_sonuc
-        return kampanya_sonuc.decline(database, need_id, via=via)
+    other = _other(kind_of(database, need_id))  # M22 / M21-b
+    if other:
+        return other.decline(database, need_id, via=via)
     with database() as db:
         db.execute('BEGIN IMMEDIATE')
         initialize(db)
@@ -273,7 +279,7 @@ def _addressed(db, need):
     return bool(link and latest and link[0] == latest[0])
 
 
-def reply(database, root, message, conversation, *, wake=None, add_room=None):
+def reply(database, root, message, conversation, *, wake=None, add_room=None, youtube=None):
     """Sohbette sahibin cevabı (0 token) → tek satır ya da None (sohbet olağan akar).
 
     Yalnız Meczup'un sorusu sohbetin son turuysa yakalanır; soru cümlesi (?) yakalanmaz."""
@@ -286,9 +292,8 @@ def reply(database, root, message, conversation, *, wake=None, add_room=None):
         need = next((n for n in waiting(db, conversation=conversation) if _addressed(db, n)), None)
     if not need:
         return None
-    if need['kind'] == 'campaign_result':  # M22: onay · kendi cümlesiyle düzeltme · hayır · tutar
-        import kampanya_sonuc
-        return kampanya_sonuc.reply(database, need['id'], text)
+    if need['kind'] in OTHER:  # M22: onay · düzeltme · hayır · tutar — M21-b: gönderinin bağlantısı
+        return _other(need['kind']).reply(database, need['id'], text, **({'youtube': youtube} if youtube else {}))
     if need['kind'] == 'room_offer':
         if _DENY.match(low):
             return decline(database, need['id'], wake=wake)
@@ -327,6 +332,12 @@ def items(db, work=''):
                         'from': label + (f" ({need['agent']})" if need['agent'] else ''),
                         'question': 'Meczup sonucu yazdı', 'created': need['created'], 'goal': 'Kampanya sonucu',
                         'apply_label': 'Onayla', 'needs_answer': False, 'optional_answer': True})
+            continue
+        if need['kind'] == 'publication_link':  # M21-b: elle yayımlanan gönderinin bağlantısı
+            out.append({'kind': 'owner_need', 'id': need['id'], 'need_kind': need['kind'], 'work': need['work'],
+                        'work_title': titles.get(need['work'], ''), 'title': need['text'][:160], 'from': 'Meczup',
+                        'question': 'Senden istiyor', 'created': need['created'], 'goal': 'Elle yayın',
+                        'apply_label': 'Bağlantıyı kaydet', 'needs_answer': True})
             continue
         out.append({'kind': 'owner_need', 'id': need['id'], 'need_kind': need['kind'], 'work': need['work'],
                     'work_title': titles.get(need['work'], ''), 'title': need['text'][:160],

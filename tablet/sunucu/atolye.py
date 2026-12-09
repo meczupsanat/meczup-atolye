@@ -1387,7 +1387,8 @@ def acceptance_context():
 def need_reply(message, conversation):
     """M18: Meczup'un sorduğu ihtiyaç / oda önerisi sohbetin son turuysa sahibin doğal cevabı (0 token)."""
     try:
-        return meczup_ihtiyac.reply(database, asset_root(), message, conversation, wake=WAKE, add_room=need_add_room)
+        return meczup_ihtiyac.reply(database, asset_root(), message, conversation, wake=WAKE, add_room=need_add_room,
+                                    youtube=YOUTUBE)
     except ValueError as exc:
         return str(exc)
 
@@ -1401,10 +1402,11 @@ def need_add_room(need_id):
 
 def need_decide(need_id, decision, answer=''):
     """Bugün / telefon: answer (cevap) · decline (varsayımla sürdür / ekleme) · add (öneriyi kabul)."""
-    if meczup_ihtiyac.kind_of(database, need_id) == 'campaign_result':  # M22: Onayla · düzeltme · Hayır
+    other = meczup_ihtiyac._other(meczup_ihtiyac.kind_of(database, need_id))  # M22 kampanya · M21-b bağlantı
+    if other:
         if decision == 'decline':
-            return kampanya_sonuc.decline(database, need_id, via='Bugün')
-        return kampanya_sonuc.reply(database, need_id, answer if decision == 'answer' else '', via='Bugün')
+            return other.decline(database, need_id, via='Bugün')
+        return other.reply(database, need_id, answer if decision == 'answer' else '', via='Bugün', youtube=YOUTUBE)
     if decision == 'answer':
         return meczup_ihtiyac.answer(database, asset_root(), need_id, answer, wake=WAKE, via='Bugün')
     if decision == 'decline':

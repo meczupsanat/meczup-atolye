@@ -410,7 +410,7 @@ def decline(database, need_id, *, via='sohbet'):
     return f'Tamam, “{name}” sonucunu esere bağlamadım.'
 
 
-def reply(database, need_id, text, *, via='sohbet'):
+def reply(database, need_id, text, *, via='sohbet', youtube=None):
     """Sohbette ya da Bugün'de sahibin doğal cevabı → tek satır (0 token)."""
     raw = ' '.join(str(text or '').split())
     low = fold(raw)

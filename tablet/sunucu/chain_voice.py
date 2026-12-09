@@ -297,6 +297,8 @@ def sync(db):
     try:
         import meczup_ihtiyac  # M18-c: sohbetten başlamayan işin oda önerisi sohbete tek satır
         posted += meczup_ihtiyac.post_offers(db)
+        import elle_yayin  # M21-b: elle yayınlanan gönderinin bağlantısını Meczup sorar
+        posted += elle_yayin.post_asks(db)
     except sqlite3.Error:
         pass
     return posted

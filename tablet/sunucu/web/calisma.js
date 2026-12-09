@@ -1625,7 +1625,8 @@ async function showPublication(draft = {}, selectedId = '', connections = false)
         const link = studioControl('input', {type:'url', required:true});
         const record = studioForm('Yayın bağlantısını kaydet', () => act('record', link.value));
         record.form.append(studioField('Yayımlanan gönderi bağlantısı', link), record.action);
-        actions.append(record.form);
+        // M21-b: bağlantıyı Meczup sohbette ve Bugün'de sorar (elle_yayin); form yalnız kapalı Elle'de.
+        actions.append(element('p', 'Meczup bağlantıyı soruyor (Bugün ve sohbette).'), elleSecenekler(record.form));
       }
       card.append(actions);
       return card;

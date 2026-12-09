@@ -65,7 +65,7 @@ RULES = [
     # --- yayın
     ("calisma.js", r"YouTube’a özel yükle", "Videoyu YouTube'a özel olarak yükler", KISMEN, "Oda sohbeti: Sosyal Medya", "Söylenebilir; yükleme dışa dönük işlem, onay kartı yine gelir."),
     ("calisma.js", r"^Düzenle$|Kartı düzenle", "Yayın / kart taslağını düzenleme ekranını açar", EVET, "Oda sohbeti: Sosyal Medya", "“Açıklamayı kısalt” denir; ekran yedekte."),
-    ("calisma.js", r"Yayın bağlantısını kaydet", "Yayımlanmış içeriğin bağlantısını kaydeder", EVET, M, "Bağlantı mesajla verilir."),
+    ("calisma.js", r"Yayın bağlantısını kaydet", "Yayımlanmış içeriğin bağlantısını kaydeder", EVET, M, "Yapıldı (M21-b): Meczup bağlantıyı sohbette ve Bugün'de sorar, cevaptaki bağlantı kaydedilir (YouTube ise takibe de girer); form kapalı “Elle seçenekler” altında."),
     ("calisma.js", r"Fırsatı kaydet", "Fırsat / yarışma kaydı açar", EVET, "Oda sohbeti: Analiz Masası", "Fırsat takibi Analiz Masası'nın işi."),
     ("calisma.js", r"Veriyi getir", "Ölçüm verisini çeker", EVET, "Oda sohbeti: Analiz Masası", "Ölçüm bağlı hesaptan çekilir (M21)."),
     ("calisma.js", r"^Kaydet$", "Model bildirimini kabul eder", YANLIS, "—", "Karar sınıfına alınmalı (bildirime evet)."),
@@ -189,7 +189,7 @@ AUTO = [
     ("hafiza.js", r"Seriye bağla", "Yapıldı (M17-c6): adı seriyi taşıyan eser kendisi bağlanır (auto_link); adı geçmeyeni bağlamak Elle’de."),
     ("pazarlama.js", r"Sonucu esere bağla", "Yapıldı (M22): kampanya sonucunu Meczup yazar, sen yalnız onaylarsın."),
     ("episode-studio.js", r"Ölçüm kaydı ekle", "Ölçüm bağlı hesaptan kendiliğinden çekilir (M21); API'siz rakam sende."),
-    ("calisma.js", r"Yayın bağlantısını kaydet", "Atölye'den yayımlanan içeriğin bağlantısı kendiliğinden kaydedilir."),
+    ("calisma.js", r"Yayın bağlantısını kaydet", "Yapıldı (M21-b): API'li yayının bağlantısı kendiliğinden kaydedilir; elle yayında Meczup sorar."),
     ("calisma.js", r"Fırsatı kaydet", "Yapıldı (M17-c6): radar ve oda taramaları çağrıları kendisi işler (GEL-025 K9); kendin eklemek/düzeltmek Elle’de."),
     ("hafiza.js", r"Gündeme ekle", "Yapıldı (M17-c6): gündem ve özel günler kendiliğinden izlenir (K9); kendi gündem kaydın Elle’de."),
     ("automation-studio.js", r"Taslak oluştur", "Yapıldı (M17-c6): gündem ve rutin yorum taslakları kendisi yazılır; belirli bir konu Elle’de."),
