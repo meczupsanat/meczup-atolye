@@ -551,6 +551,7 @@ def initialize():
         kampanya_sonuc.initialize(db)  # M22
         once_sonra.initialize(db)  # M19
         social_metrics.initialize(db)  # M21-c
+        google_reports.initialize(db)  # M21-d
         meczup_planner.initialize(db)
         meczup_final_read.initialize(db)
         meczup_routing.initialize(db)
@@ -1822,6 +1823,20 @@ def chat_video(work, content, room='', agent=''):
     return f'“{report.get("title") or video}” videosunu {title} eserine bağladım; her gün kendim ölçüyorum{tail}.', None
 
 
+def chat_report(work='', content='', room='', agent=''):
+    """M21-d: sohbette "Search Console raporunu getir" → bağlı Google hesabından getirilir, özeti sohbete yazılır."""
+    service = google_reports.service_from(content) or 'search'
+    google_reports.refresh(database, DB.parent, only=service, force=True)
+    with database() as db:
+        found = google_reports.latest(db)
+    text = google_reports.summary(found['items'], service)
+    if text:
+        return text, None
+    note = next((w['note'] for w in found['waiting'] if w['service'] == service), '')
+    return f'{google_reports.SERVICES[service]} raporunu getiremedim: {note.rstrip(".") or "bilinmeyen neden"}.', None
+
+
+sohbet_eylem.HOOKS.update(report=chat_report)
 sohbet_eylem.HOOKS.update(drive=chat_drive, drive_pick=chat_drive_pick, trade=chat_trade, result=chat_result,
                           result_pick=chat_result_pick, video=chat_video)
 
@@ -4071,19 +4086,39 @@ class Handler(BaseHTTPRequestHandler):
         if path == '/api/sanal-islem':
             return paper_portfolio.trade(database, data)
         if path == '/api/google-rapor':
+            if data.get('action') == 'latest':  # M21-d: bağlı hesaptan; bayatsa yenilenir, belirteç istenmez
+                google_reports.refresh(database, DB.parent)
+                with database() as db:
+                    return google_reports.latest(db)
             fallback_tok = ''
             if not studio.field(data, 'token', 2000, False):
+                need = 'gmail_read' if data.get('service') == 'gmail' else data.get('service')
                 with database() as db:
-                    try:
-                        tok, _ = social_accounts.get_valid_token(db, DB.parent, 'youtube')
-                        fallback_tok = tok or ''
-                    except (ValueError, RuntimeError):
+                    try:  # M21-d: önce izni verilmiş bağlı Google hesabı
+                        if need in dis_servisler.NEEDS:
+                            fallback_tok = dis_servisler.google_token(db, DB.parent, need)
+                    except (ConnectionRequired, ValueError, RuntimeError):
                         fallback_tok = ''
+                    if not fallback_tok:
+                        try:
+                            tok, _ = social_accounts.get_valid_token(db, DB.parent, 'youtube')
+                            fallback_tok = tok or ''
+                        except (ValueError, RuntimeError):
+                            fallback_tok = ''
                 if not fallback_tok:
                     with YOUTUBE._lock:
                         fallback_tok = YOUTUBE._token or ''
+            if data.get('service') == 'ads' and not studio.field(data, 'developer_token', 100, False):
+                saved_ads = google_reports.ads_config(DB.parent)  # M21-d: bir kez verilen geliştirici belirteci
+                if saved_ads:
+                    data = {**data, 'developer_token': saved_ads['developer_token'],
+                            'target': data.get('target') or saved_ads['customer'],
+                            'manager': data.get('manager') or saved_ads.get('manager', '')}
             try:
-                return google_reports.run(data, fallback_token=fallback_tok)
+                report = google_reports.run(data, fallback_token=fallback_tok)
+                if data.get('service') == 'ads':
+                    google_reports.ads_remember(DB.parent, data)
+                return report
             except (KeyError, IndexError, TypeError):
                 raise RuntimeError('Google raporunun biçimi okunamadı.') from None
         if path == '/api/telefon-eslestir':
@@ -5743,6 +5778,7 @@ def reporting_worker(stop=None):
             kampanya_sonuc.cycle(database, YOUTUBE, stop)  # M22: kampanya sonucunu Meczup yazar, sahip onaylar
             once_sonra.cycle(database, YOUTUBE, stop)  # M19: kapak/başlık/açıklama değişince önce/sonra tek satır
             social_metrics.cycle(database, asset_root(), SOCIAL_METRICS, stop)  # M21-c: Instagram/X/TikTok ölçümü bağlı hesaptan
+            google_reports.refresh(database, DB.parent)  # M21-d: Google raporları bağlı hesaptan (günde en çok bir kez)
             youtube_languages.cycle(database,asset_root(),YOUTUBE,stop)
             youtube_visibility.cycle(database,asset_root(),YOUTUBE,stop)
             # M17-c3: sağlayıcıda takılan gizli video/dil işlemi bir kez kendiliğinden kurtarılır (yeni POST yok).

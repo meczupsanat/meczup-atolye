@@ -244,7 +244,7 @@ def handle(db, message, *, work='', room='', agent='', root=None):
 
 KINDS = {
     'drive': 'drive', 'sahne': 'scenes', 'sanal işlem': 'trade', 'sanal': 'trade', 'eser': 'work',
-    'sonuç': 'result', 'sonuc': 'result', 'kampanya': 'campaign', 'video': 'video',
+    'sonuç': 'result', 'sonuc': 'result', 'kampanya': 'campaign', 'video': 'video', 'rapor': 'report',
     'karar': 'decision', 'not': 'note', 'kaynak': 'source', 'bağlantı': 'link', 'baglanti': 'link',
     'esin': 'atlas', 'gündem': 'agenda', 'gundem': 'agenda', 'fikir': 'idea', 'hata': 'error',
     'oda': 'room', 'seri': 'series',
@@ -257,15 +257,16 @@ PROMPT_RULE = (
     '— bir eserin ya da odanın kararı (ör. “<eser>’de dublaj olmasın”), masaya not, kaynak ya da bağlantı, esin, süreli '
     'gündem, Atölye için sonraki tur fikri, hata bildirimi, esere oda açma, seriye bağlama, eser açma/güncelleme, sahne '
     'listesini düzenleme, Drive’dan esere dosya alma, sanal portföy işlemi, son üretim sonucunu bir işe bağlama, '
-    'kampanyaya yapılan harcama ya da gelen gelir, bir YouTube videosunu esere bağlayıp takip etme — '
+    'kampanyaya yapılan harcama ya da gelen gelir, bir YouTube videosunu esere bağlayıp takip etme, Google raporu '
+    '(Search Console, AdSense, Google Ads, Gmail gelen kutusu) getirme — '
     'bunu sen yaparsın: yanıtın en sonuna her biri için ayrı bir satır ekle: ⟦kaydet|tür|eser adı|içerik⟧. Türler: '
     'karar, not, kaynak, bağlantı, esin, gündem, fikir, hata, oda, seri, eser, sahne, drive, sanal işlem, sonuç, '
-    'kampanya, video. Eser '
+    'kampanya, video, rapor. Eser '
     'adı bilinmiyorsa boş bırak. İçerik sahibin sözünün kısa, açık hâlidir (bağlantıda önce https adresi; gündemde süre '
     'varsa sonda “(N gün)”; odada oda adı; seride seri adı; eserde “ad=…; tür=Video|Şarkı|Kitap|Araştırma|Diğer; '
     'odalar=Kurgu, Müzik”; sahnede “sil 3; taşı 3 son; ekle 2: tarif” gibi sıra numaralı adımlar; drive’da aranacak '
     'dosya adı; sanal işlemde “al BTC 0.01” ya da “sat ETH 2”; sonuçta bağlanacak işin ya da odanın adı; kampanyada “harcama 150 TL” ya da “gelir 300 TL”, '
-    'kampanya adı biliniyorsa sonda; videoda video adresi, takibi bırakmak için başına “durdur”). '
+    'kampanya adı biliniyorsa sonda; videoda video adresi, takibi bırakmak için başına “durdur”; raporda hizmetin adı). '
     'Sahip yalnız soruyor, '
     'tartışıyor ya da fikir yokluyorsa kaydetme. Kayıt mı değil mi emin değilsen kaydetme; ⟦sor|tür|eser adı|içerik⟧ '
     'satırı ekle ve yanıtın son cümlesi tek satırlık soru olsun (ör. “Bunu <eser> kararı olarak ekleyeyim mi?”). '
@@ -323,7 +324,7 @@ def parse_tags(text):
     return clean, found
 
 
-EXTERNAL = ('drive', 'trade', 'result', 'video')  # dış servis ya da kendi işlemini açan işler: ``HOOKS`` ile
+EXTERNAL = ('drive', 'trade', 'result', 'video', 'report')  # dış servis ya da kendi işlemini açan işler: ``HOOKS`` ile
 HOOKS = {}  # atolye.py doldurur: drive_search(text) · drive_import(work, file) · trade(work, side, symbol, qty) ·
 #             result_link(work, room, agent, hint) → (cevap, bekleyen|None)
 
@@ -425,7 +426,7 @@ def _run_more(db, kind, rest, *, work, name='', room='', agent='', root=None):
 def _apply(database, kind, content, *, work, name='', room='', agent='', root=None):
     """Tek eylem (kendi işlemiyle) → (cevap, geri alma, eksik, bekleyen|None)."""
     if kind in EXTERNAL:
-        if not work and kind != 'result':
+        if not work and kind not in ('result', 'report'):
             return NEEDS_WORK, None, 'work', None
         hook = HOOKS.get(kind)
         if not hook:

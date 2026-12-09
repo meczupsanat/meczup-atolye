@@ -26,6 +26,11 @@ GOOGLE = 'youtube'  # Google bağlantısı YouTube sağlayıcısının kaydında
 SCOPE = 'https://www.googleapis.com/auth/'
 NEEDS = {
     'gmail': (SCOPE + 'gmail.compose', 'Gmail taslak ve onaylı gönderim'),
+    # M21-d: Google raporları bağlı hesaptan (yalnız okuma).
+    'gmail_read': (SCOPE + 'gmail.readonly', 'Gmail gelen kutusunu okuma'),
+    'search': (SCOPE + 'webmasters.readonly', 'Search Console raporları (yalnız okuma)'),
+    'adsense': (SCOPE + 'adsense.readonly', 'AdSense raporları (yalnız okuma)'),
+    'ads': (SCOPE + 'adwords', 'Google Ads raporları (yalnız okuma sorgusu)'),
     'drive': (SCOPE + 'drive.readonly', "Drive/Docs'tan okuma ve içe alma"),
     'calendar': (SCOPE + 'calendar.app.created', 'Atölye\'nin "Meczup" takvimi (yayın ve teslim tarihleri)'),
     'calendar_read': (SCOPE + 'calendar.events.readonly', 'Takvimlerini okuma (özel gün ve gündem)'),

@@ -51,7 +51,11 @@ OAUTH_PROVIDERS = {
             'https://www.googleapis.com/auth/gmail.compose '
             'https://www.googleapis.com/auth/drive.readonly '
             'https://www.googleapis.com/auth/calendar.app.created '
-            'https://www.googleapis.com/auth/calendar.events.readonly'
+            'https://www.googleapis.com/auth/calendar.events.readonly '
+            # M21-d: Google raporları bağlı hesaptan (Search Console, AdSense yalnız okuma; Ads API kapsamı tektir).
+            'https://www.googleapis.com/auth/webmasters.readonly '
+            'https://www.googleapis.com/auth/adsense.readonly '
+            'https://www.googleapis.com/auth/adwords'
         ),
         'extra_auth': {'access_type': 'offline', 'prompt': 'consent', 'include_granted_scopes': 'true'},
     },

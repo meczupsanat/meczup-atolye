@@ -1789,16 +1789,50 @@ async function opportunityTaskControls(entry, library) {
 }
 
 async function showGoogleReports() {
+  // M21-d: raporlar bağlı Google hesabından kendiliğinden gelir (mülk/hesap API'den bulunur, günde bir yenilenir);
+  // belirteç istenmez. Belirli bir sorgu kapalı "Elle seçenekler" altında.
   const {works} = await api('/api/eserler');
   const panel = studioSection('Google raporları');
+  const agents = {gmail:'Gelen Kutusu Sorumlusu', adsense:'AdSense ve Gelir Uzmanı', search:'SEO ve GEO Uzmanı', ads:'Reklam ve Bütçe Uzmanı'};
+  const showReport = (host, selected, report) => {
+    if (!report.rows.length) host.append(element('p', 'Bu sorgu için kayıt dönmedi.'));
+    const room = selected === 'gmail' ? 'mail' : 'marketing';
+    const available = works.filter(work => work.rooms.includes(room));
+    const workSelect = studioSelect(available.map(work => [work.id, work.title]));
+    if (available.length && report.rows.length) host.append(studioField('Eser', workSelect));
+    for (const row of report.rows) {
+      const record = element('article', '', 'studio-record');
+      const detail = row.map((value,index) => report.headers[index] + ' · ' + value).join('\n');
+      for (const line of detail.split('\n')) record.append(element('p', line));
+      if (available.length) record.append(studioButton(selected === 'gmail' ? 'Yanıt taslağı hazırla' : 'Pazarlamada değerlendir',
+        () => showConversation(room, agents[selected], workSelect.value, null,
+          (selected === 'gmail' ? 'Bu ileti önizlemesinden yanıt taslağı hazırla. ' : 'Bu rapor satırını değerlendir. ') +
+          '\n' + report.period + '\n' + detail)));
+      host.append(record);
+    }
+  };
+  const auto = element('div');
+  auto.append(element('p', 'Bağlı Google hesabından getiriliyor…'));
+  panel.append(auto);
+  api('/api/google-rapor', {action:'latest'}).then(found => {
+    if (!auto.isConnected) return;
+    auto.replaceChildren();
+    for (const item of found.items) {
+      const box = companyDetails(item.label + (item.target ? ' · ' + item.target : '') + ' · ' + item.period);
+      showReport(box, item.service, item);
+      auto.append(box);
+    }
+    for (const wait of found.waiting) auto.append(element('p', wait.label + ' · ' + wait.note));
+    if (!found.items.length && !found.waiting.length) auto.append(element('p', 'Henüz rapor yok.'));
+  }).catch(error => { if (auto.isConnected) auto.replaceChildren(element('p', error.message, 'studio-error')); });
+
   const service = studioSelect([['search','Search Console'], ['ads','Google Ads'],
     ['adsense','AdSense'], ['gmail','Gmail gelen kutusu']]);
   const target = studioControl('input', {maxLength:600});
-  const token = studioControl('input', {type:'password', autocomplete:'off', required:true, maxLength:2000});
   const developer = studioControl('input', {type:'password', autocomplete:'off', maxLength:100});
   const manager = studioControl('input', {maxLength:14});
   const targetField = studioField('Mülk, hesap veya arama', target);
-  const developerField = studioField('Geliştirici belirteci', developer);
+  const developerField = studioField('Geliştirici belirteci (bir kez; saklanır)', developer);
   const managerField = studioField('Yönetici müşteri kimliği (isteğe bağlı)', manager);
   const output = element('div');
   const descriptions = {search:'Mülk adresi, örn. sc-domain:ornek.com',
@@ -1806,44 +1840,25 @@ async function showGoogleReports() {
     gmail:'Gelen kutusu araması, örn. newer_than:7d'};
   const update = () => {
     output.replaceChildren();
-    target.value = token.value = developer.value = manager.value = '';
+    target.value = developer.value = manager.value = '';
     targetField.firstElementChild.textContent = descriptions[service.value];
     target.setAttribute('aria-label', descriptions[service.value]);
-    target.required = service.value !== 'gmail';
+    target.required = service.value === 'search' || service.value === 'adsense';
     developerField.hidden = managerField.hidden = service.value !== 'ads';
-    developer.required = service.value === 'ads';
   };
   service.addEventListener('change', update);
   update();
   const form = studioForm('Veriyi getir', async () => {
     const selected = service.value;
-    const payload = {service:selected, target:target.value, token:token.value,
-      developer_token:developer.value, manager:manager.value};
-    token.value = developer.value = '';
+    const payload = {service:selected, target:target.value, developer_token:developer.value, manager:manager.value};
+    developer.value = '';
     const report = await api('/api/google-rapor', payload);
     if (!output.isConnected || selected !== service.value) return;
     output.replaceChildren(element('p', report.period));
-    if (!report.rows.length) output.append(element('p', 'Bu sorgu için kayıt dönmedi.'));
-    const room = selected === 'gmail' ? 'mail' : 'marketing';
-    const available = works.filter(work => work.rooms.includes(room));
-    const workSelect = studioSelect(available.map(work => [work.id, work.title]));
-    if (available.length && report.rows.length) output.append(studioField('Eser', workSelect));
-    for (const row of report.rows) {
-      const record = element('article', '', 'studio-record');
-      const detail = row.map((value,index) => report.headers[index] + ' · ' + value).join('\n');
-      for (const line of detail.split('\n')) record.append(element('p', line));
-      if (available.length) record.append(studioButton(selected === 'gmail' ? 'Yanıt taslağı hazırla' : 'Pazarlamada değerlendir',
-        () => showConversation(room, selected === 'gmail' ? 'Gelen Kutusu Sorumlusu' :
-          selected === 'adsense' ? 'AdSense ve Gelir Uzmanı' : selected === 'search' ? 'SEO ve GEO Uzmanı' :
-          'Reklam ve Bütçe Uzmanı', workSelect.value, null,
-          (selected === 'gmail' ? 'Bu ileti önizlemesinden yanıt taslağı hazırla. ' : 'Bu rapor satırını değerlendir. ') +
-          '\n' + report.period + '\n' + detail)));
-      output.append(record);
-    }
+    showReport(output, selected, report);
   });
-  form.form.append(studioField('Google hizmeti', service), targetField,
-    studioField('Google OAuth erişim belirteci', token), developerField, managerField, form.action);
-  panel.append(form.form, output);
+  form.form.append(studioField('Google hizmeti', service), targetField, developerField, managerField, form.action);
+  panel.append(elleSecenekler(form.form, output));
 }
 
 async function openTodayItem(item) {
