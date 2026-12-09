@@ -532,6 +532,9 @@ def record(db, *, domain, subject_kind, subject_id, outcome, unit='', room='', a
     db.execute('INSERT INTO outcome_ledger VALUES(?,?,?,?,?,?,?,?,?,?,?,0,?)',
                (studio.identifier(), domain, subject_kind, str(subject_id)[:64], unit, room or '', agent or '',
                 outcome, minutes, int(micros or 0), str(note)[:300], studio.stamp()))
+    if room and agent and outcome in ('clean', 'edited', 'fixed', 'rejected'):
+        import learning_loop  # GEL-026-B3: etkin kuralların 5-iş karne kapısı
+        learning_loop.gate_tick(db, room, agent)
     if not unit or not eligible:
         return None
     content_type, _, platform = unit.partition('|')

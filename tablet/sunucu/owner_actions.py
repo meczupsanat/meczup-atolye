@@ -77,6 +77,10 @@ REMEDIES = {
         'kind': 'ogrenme', 'apply': 'Onayla',
         'done': 'Yeni kural etkin: {label} · ajan bundan sonra buna uyuyor.',
         'undone': 'Geri alındı: “{label}” artık uygulanmıyor.'},
+    'beceri_geri': {  # GEL-026-B3: karne kapısı kuralı geri çekti; geri al kuralı yeniden açar
+        'kind': 'ogrenme', 'apply': 'Geri getir',
+        'done': 'Kural geri çekildi: {label} — {detail}; düzeltmeyi azaltmadı.',
+        'undone': 'Geri alındı: “{label}” yeniden etkin.'},
     'bos_eser': {
         'kind': 'temizlik', 'apply': 'Sil',
         'title': 'Boş duran eser silinsin mi?',
@@ -533,6 +537,18 @@ def skill_activated(db, candidate_id, label):
                 REMEDIES['beceri']['done'].format(label=label), now, now))
 
 
+def skill_withdrawn(db, candidate_id, label, detail):
+    """GEL-026-B3: karne kapısı kuralı geri çekti — özette tek satır; "Geri al" kuralı yeniden açar."""
+    _ready(db)
+    now = studio.stamp()
+    db.execute("UPDATE owner_actions SET state='seen',decided=? WHERE remedy='beceri' AND subject=? AND state='applied'",
+               (now, candidate_id))
+    db.execute('INSERT INTO owner_actions(id,remedy,subject,count,state,title,detail,done,created,decided) '
+               'VALUES(?,?,?,?,?,?,?,?,?,?)',
+               (studio.identifier(), 'beceri_geri', candidate_id, 0, 'applied', label, detail,
+                REMEDIES['beceri_geri']['done'].format(label=label, detail=detail), now, now))
+
+
 def _apply(db, row):
     remedy = row['remedy']
     if remedy == 'yorum_rutin':
@@ -564,6 +580,11 @@ def _undo(db, row):
     elif remedy == 'beceri':
         import learning_loop
         learning_loop.withdraw_skill(db, row['subject'], reason='Sahip Bugün’den geri aldı.')
+        if learning_loop._gates_ready(db):
+            db.execute("UPDATE skill_gates SET state='sahip',decided=? WHERE candidate=?", (studio.stamp(), row['subject']))
+    elif remedy == 'beceri_geri':
+        import learning_loop
+        learning_loop.restore_skill(db, row['subject'])
     return None
 
 

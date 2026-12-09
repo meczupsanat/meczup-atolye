@@ -2470,6 +2470,13 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
                                 evidence=f"revision:{run_id}:r{new_round}",
                                 job=st_row['job'], source='Meczup paketi düzeltmesi',  # GEL-026-B1
                             )
+                            # GEL-026-B3: zincirde düzeltilen aşama da ölçüm defterine "düzeltildi" yazılır (önceden
+                            # yalnız oda teslimi düzeltmesi yazılıyordu; sonraki onay "ilk denemede" sanılıyordu).
+                            if db.execute("SELECT 1 FROM sqlite_master WHERE name='outcome_ledger'").fetchone():
+                                import trust_system
+                                full = db.execute('SELECT * FROM company_jobs WHERE id=?', (st_row['job'],)).fetchone()
+                                last = company_ops.latest_delivery(db, st_row['job'])
+                                trust_system.record_job(db, full, 'revise', last['version'] if last else 0)
                             room_files.sync_agent_methods(db, root, work_id, j_cur['room'], j_cur['agent'])
                 db.execute("UPDATE autonomous_goal_steps SET status=? WHERE goal=? AND position=?",
                            ('assigned' if st_row.get('job') else 'pending', run['goal'], pos))

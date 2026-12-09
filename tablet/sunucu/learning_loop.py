@@ -28,6 +28,12 @@ def initialize(db):
         work TEXT NOT NULL,rule TEXT NOT NULL,example TEXT NOT NULL,members INTEGER NOT NULL,
         created TEXT NOT NULL,updated TEXT NOT NULL,scope TEXT NOT NULL DEFAULT 'oda');
     ''')
+    db.execute('''CREATE TABLE IF NOT EXISTS skill_gates(
+        candidate TEXT PRIMARY KEY,work TEXT NOT NULL,room TEXT NOT NULL,agent TEXT NOT NULL,scope TEXT NOT NULL,
+        activated TEXT NOT NULL,base_ok INTEGER NOT NULL,base_n INTEGER NOT NULL,state TEXT NOT NULL,
+        after_ok INTEGER NOT NULL DEFAULT 0,after_n INTEGER NOT NULL DEFAULT 0,decided TEXT NOT NULL DEFAULT '',
+        note TEXT NOT NULL DEFAULT '')''')
+    db.execute("CREATE INDEX IF NOT EXISTS skill_gates_open ON skill_gates(room,agent,state)")
     if 'scope' not in {r[1] for r in db.execute('PRAGMA table_info(edit_rules)')}:
         db.execute("ALTER TABLE edit_rules ADD COLUMN scope TEXT NOT NULL DEFAULT 'oda'")
 
@@ -134,6 +140,7 @@ def decide_skill_growth(db,data):
         out['skill_version']=activated.get('version')
         import owner_actions  # GEL-026-B1: özette "Yeni kural etkin · Geri al"
         owner_actions.skill_activated(db,candidate_id,row['skill_name'])
+        gate_open(db,candidate_id)  # GEL-026-B3: sonraki 5 iş ölçülür
     return out
 
 
@@ -445,4 +452,109 @@ def restore_skill(db, candidate_id):
     db.execute('UPDATE agent_skill_bindings SET enabled=1,updated=? WHERE work=? AND room=? AND agent=? AND skill=?',
                (studio.stamp(), row['work'], row['room'], row['agent'], row['skill_id']))
     db.execute("UPDATE skill_growth_candidates SET state='approved',decided=? WHERE id=?", (studio.stamp(), candidate_id))
+    if _gates_ready(db):  # sahip geri getirdi: karar onun, kapı kapanır
+        db.execute("UPDATE skill_gates SET state='sahip',decided=? WHERE candidate=?", (studio.stamp(), candidate_id))
     return {'id': candidate_id, 'state': 'approved'}
+
+
+
+# ------------------------------------------------------------------ GEL-026-B3: 5-iş karne kapısı
+# Etkinleşen her kural/beceri sonraki GATE_JOBS işte ölçülür (S18 ölçüm defteri `outcome_ledger`, 0 token):
+# ilk denemede onay oranı etkinleşmeden önceki son işlere göre artmadıysa kural kendiliğinden geri çekilir ve
+# Bugün özetinde tek satır söylenir ("Geri al" kuralı yeniden açar). Arttıysa sessizce kalıcı olur.
+GATE_JOBS = 5          # sonraki iş sayısı
+GATE_BASE = 10         # karşılaştırma için önceki en çok iş sayısı
+_DECISIVE = ('clean', 'edited', 'fixed', 'revised', 'rejected')
+_FINAL = ('clean', 'edited', 'fixed', 'rejected')
+
+
+def _gates_ready(db):
+    return bool(db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='skill_gates'").fetchone()) and \
+        bool(db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='outcome_ledger'").fetchone())
+
+
+def _subject_work(db, kind, sid):
+    table = {'company_job': 'company_jobs', 'character_post': 'character_posts'}.get(kind)
+    if not table or not db.execute("SELECT 1 FROM sqlite_master WHERE name=?", (table,)).fetchone():
+        return ''
+    row = db.execute(f'SELECT work FROM {table} WHERE id=?', (sid,)).fetchone()
+    return (row['work'] or '') if row else ''
+
+
+def _subjects(db, room, agent, *, work='', scope='oda'):
+    """Oda × ajanın karara bağlanmış işleri, ilk kaydın zamanına göre: [(zaman, ilk denemede onay mı)]."""
+    first, final = {}, set()
+    for r in db.execute("SELECT subject_kind,subject_id,outcome,created FROM outcome_ledger WHERE room=? AND agent=? "
+                        "AND historical=0 AND subject_kind IN ('company_job','character_post') ORDER BY created,rowid",
+                        (room, agent)):
+        if r['outcome'] not in _DECISIVE:
+            continue
+        key = (r['subject_kind'], r['subject_id'])
+        first.setdefault(key, (r['created'], r['outcome'] == 'clean'))
+        if r['outcome'] in _FINAL:
+            final.add(key)
+    out = []
+    for key, (at, ok) in first.items():
+        if key not in final:
+            continue
+        if scope != 'oda':
+            sw = _subject_work(db, *key)
+            if scope == 'eser' and sw != work:
+                continue
+            if scope == 'seri':
+                import agent_skills
+                if agent_skills.series_of(db, sw) != agent_skills.series_of(db, work):
+                    continue
+        out.append((at, ok))
+    return sorted(out)
+
+
+def gate_open(db, candidate_id):
+    """Onaylanan beceri için karne kapısını açar (önceki işlerin ilk denemede onay oranı taban olur)."""
+    if not _gates_ready(db):
+        return None
+    row = db.execute('SELECT * FROM skill_growth_candidates WHERE id=?', (candidate_id,)).fetchone()
+    if not row:
+        return None
+    import agent_skills
+    scope = agent_skills.scope_of(db, row['work'], row['room'], row['agent'], row['skill_id'])['scope']
+    now = studio.stamp()
+    before = [ok for at, ok in _subjects(db, row['room'], row['agent'], work=row['work'], scope=scope) if at < now][-GATE_BASE:]
+    db.execute("INSERT OR REPLACE INTO skill_gates(candidate,work,room,agent,scope,activated,base_ok,base_n,state) "
+               "VALUES(?,?,?,?,?,?,?,?,'olcum')",
+               (candidate_id, row['work'], row['room'], row['agent'], scope, now, sum(before), len(before)))
+    return {'candidate': candidate_id, 'base_ok': sum(before), 'base_n': len(before)}
+
+
+def _pct(ok, n):
+    return round(100 * ok / n) if n else 0
+
+
+def gate_tick(db, room, agent):
+    """Ölçüm defterine karar düştükçe açık kapıları tartar. Döner: geri çekilen aday kimlikleri."""
+    if not room or not agent or not _gates_ready(db):
+        return []
+    withdrawn = []
+    for g in db.execute("SELECT * FROM skill_gates WHERE room=? AND agent=? AND state='olcum'", (room, agent)).fetchall():
+        after = [ok for at, ok in _subjects(db, room, agent, work=g['work'], scope=g['scope'])
+                 if at >= g['activated']][:GATE_JOBS]
+        db.execute('UPDATE skill_gates SET after_ok=?,after_n=? WHERE candidate=?', (sum(after), len(after), g['candidate']))
+        if len(after) < GATE_JOBS:
+            continue
+        base_rate = g['base_ok'] / g['base_n'] if g['base_n'] else 0.0
+        rate = sum(after) / len(after)
+        line = (f"sonraki {len(after)} işte ilk denemede onay %{_pct(sum(after), len(after))} "
+                f"(önceki {g['base_n']} işte %{_pct(g['base_ok'], g['base_n'])})")
+        if rate > base_rate or rate == 1.0:
+            db.execute("UPDATE skill_gates SET state='kalici',decided=?,note=? WHERE candidate=?",
+                       (studio.stamp(), line, g['candidate']))
+            continue
+        cand = db.execute('SELECT * FROM skill_growth_candidates WHERE id=?', (g['candidate'],)).fetchone()
+        if cand and cand['state'] == 'approved':
+            withdraw_skill(db, g['candidate'], reason='Karne kapısı: ' + line)
+            import owner_actions
+            owner_actions.skill_withdrawn(db, g['candidate'], cand['skill_name'], line)
+        db.execute("UPDATE skill_gates SET state='geri_cekildi',decided=?,note=? WHERE candidate=?",
+                   (studio.stamp(), line, g['candidate']))
+        withdrawn.append(g['candidate'])
+    return withdrawn
