@@ -2,7 +2,8 @@
 
 ## 9 Aralık 2026 · 0.86-test.2 Kapanış adayı (kod 90) — güncel
 
-[SON_HAL](SON_HAL.md) 8f ve GEL-026 A..D tamam; [0.86-test.2 kaydı](surumler/0.86-test.2.md). Dal `docs/son-hal-plani-20261203` (PR #49). Sırada: CI → imzasız APK → imza + kurulum (sahip) → S29 → S17 → `main`.
+[SON_HAL](SON_HAL.md) 8f ve GEL-026 A..D tamam; [0.86-test.2 kaydı](surumler/0.86-test.2.md). Dal `docs/son-hal-plani-20261203` (PR #49). Sırada: CI → imzasız APK → imza + kurulum (sahip) → S29 → S17 (ölçüt: Eşik Bölüm 2 **yayında**) → `main`.
+- **Özellik dondurma (sahip, 10 Aralık; SON_HAL 8f Dİ-2):** kurulumdan sonra Eşik Bölüm 2 yayınlanana dek yeni özellik yok, yalnız düzeltme. M16, S30-9, K3 ve Dİ-5 (ruff + black, `main` birleştirmesinden sonra ayrı PR) bu yayından sonra.
 
 ## 5 Aralık 2026 · 0.86-test.1 son hal (kod 89)
 
