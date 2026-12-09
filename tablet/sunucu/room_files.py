@@ -242,6 +242,7 @@ def stage_for_agent(db, root, work, room, agent, asset_ids=None):
                     dst = folder(root, room, agent, 'Kaynaklar') / sub.name / item.name
                     if _atomic_copy(item, dst):
                         copied.append(str(dst))
+    refresh_status(db, root, work, room)  # GEL-026-B5: işe başlarken eser ve oda DURUM.md tazelenir
     return copied
 
 
@@ -287,6 +288,9 @@ def ensure_full_tree(db, root, work=''):
                 folder(root, room, agent, kind).mkdir(parents=True, exist_ok=True)
         for agent in agents:
             sync_agent_methods(db, root, work, room, agent)
+        refresh_status(db, root, '', room)  # GEL-026-B5
+    if work:
+        refresh_status(db, root, work, '')
 
 
 def tree_summary(db, root, work=''):
@@ -400,3 +404,116 @@ def save_reply(db, root, data):
         (root / identity).unlink(missing_ok=True)
         raise
     return {'id': identity}
+
+
+# ------------------------------------------------------------------ GEL-026-B5: klasör başı DURUM.md
+# Her eser havuzu (`Meczup Havuzu/<Eser>/DURUM.md`) ve her oda (`Odalar/<Oda>/DURUM.md`) başında ≤40 satırlık
+# canlı özet: burada ne var, son kararlar, duran / sıradaki iş, etkin kurallar. Ajan işe başlarken yenilenir
+# (stage_for_agent) ve zincir istemine `durum_karti` olarak girer; uzun geçmiş yerine önce bu okunur. 0 token.
+STATUS_LINES = 40
+OPEN_STATES = ('Açık', 'Düzeltme istendi', 'Onay bekliyor')
+
+
+def _write_text(target, text):
+    payload = text.encode('utf-8')
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if target.is_file() and target.read_bytes() == payload:
+        return target
+    with NamedTemporaryFile(dir=target.parent, delete=False, mode='wb') as stage:
+        tmp = Path(stage.name)
+        try:
+            stage.write(payload)
+            stage.close()
+            tmp.replace(target)
+        finally:
+            tmp.unlink(missing_ok=True)
+    return target
+
+
+def _short(text, size=110):
+    text = ' '.join(str(text or '').split())
+    return text if len(text) <= size else text[:size - 1].rstrip() + '…'
+
+
+def _has(db, table):
+    return bool(db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone())
+
+
+def _jobs_lines(db, where, args, label_room):
+    if not _has(db, 'company_jobs'):
+        return []
+    marks = {'Açık': 'çalışıyor', 'Düzeltme istendi': 'düzeltiliyor', 'Onay bekliyor': 'onayını bekliyor'}
+    rows = db.execute('SELECT j.*, w.title AS work_title FROM company_jobs j LEFT JOIN works w ON w.id=j.work '
+                      f"WHERE {where} AND j.state IN ('Açık','Düzeltme istendi','Onay bekliyor') "
+                      'ORDER BY j.created DESC LIMIT 6', args).fetchall()
+    return [f"- {_short(r['title'], 70)} · " + (ROOM_NAMES.get(r['room'], r['room']) if label_room else (r['work_title'] or ''))
+            + f" · {r['agent'] or 'oda'} · {marks[r['state']]}" for r in rows]
+
+
+def status_text(db, work=None, room=None):
+    """Eser ya da oda için ≤40 satırlık DURUM metni (yalnız Atölye kaydından)."""
+    lines = []
+    if work:
+        w = studio.work_row(db, work)
+        import agent_skills
+        series = agent_skills.series_of(db, work)
+        lines += [f"# {w['title']} · DURUM", f"Tür: {w['kind']}" + (f" · Seri: {series}" if series else ''),
+                  'Odalar: ' + ', '.join(ROOM_NAMES.get(r, r) for r in json.loads(w['rooms'])), '', '## Burada ne var']
+        files = db.execute('SELECT name, created FROM assets WHERE work=? AND url IS NULL ORDER BY created DESC',
+                           (work,)).fetchall()
+        lines.append(f"{len(files)} dosya" + (' · son: ' + ', '.join(_short(f['name'], 40) for f in files[:4]) if files else ''))
+        import memory_layers
+        found = memory_layers.recall(db, work=work, room='', query='')
+        if found['decisions']:
+            lines += ['', '## Son kararlar'] + [f"- {_short(d['title'], 60)}: {_short(d['note'], 90)}"
+                                                for d in found['decisions'][:4]]
+        jobs = _jobs_lines(db, 'j.work=?', (work,), True)
+        lines += ['', '## Duran / sıradaki iş'] + (jobs or ['- Açık iş yok.'])
+        if _has(db, 'company_deliveries'):
+            last = db.execute('SELECT d.note, d.created, j.title, j.room FROM company_deliveries d JOIN company_jobs j '
+                              'ON j.id=d.job WHERE j.work=? ORDER BY d.created DESC LIMIT 1', (work,)).fetchone()
+            if last:
+                lines += ['', '## Son teslim', f"- {ROOM_NAMES.get(last['room'], last['room'])} · {_short(last['title'], 50)}: "
+                          + _short(last['note'], 120)]
+    else:
+        lines += [f"# {ROOM_NAMES[room]} · DURUM", 'Ajanlar: ' + ', '.join(studio.ROOMS[room]), '', '## Açık işler']
+        lines += _jobs_lines(db, 'j.room=?', (room,), False) or ['- Açık iş yok.']
+        if _has(db, 'skill_growth_candidates'):
+            import agent_skills
+            rules = db.execute("SELECT * FROM skill_growth_candidates WHERE room=? AND state='approved' "
+                               'ORDER BY decided DESC LIMIT 6', (room,)).fetchall()
+            if rules:
+                lines += ['', '## Etkin kurallar ve beceriler']
+                for r in rules:
+                    sc = agent_skills.scope_of(db, r['work'], r['room'], r['agent'], r['skill_id'])['scope']
+                    lines.append(f"- {_short(r['skill_name'], 90)} · {agent_skills.SCOPES[sc]}")
+            waiting = db.execute("SELECT COUNT(*) FROM skill_growth_candidates WHERE room=? AND state='pending'",
+                                 (room,)).fetchone()[0]
+            if waiting:
+                lines.append(f"- {waiting} kural/beceri önerisi sahibin onayını bekliyor.")
+    lines = [l for l in lines][:STATUS_LINES]
+    return '\n'.join(lines).rstrip() + '\n'
+
+
+def write_status(db, root, work=None, room=None):
+    if work:
+        w = studio.work_row(db, work)
+        return _write_text(pool_folder(root, w['title']) / 'DURUM.md', status_text(db, work=work))
+    if room in ROOM_NAMES:
+        return _write_text(root.parent / 'Odalar' / ROOM_NAMES[room] / 'DURUM.md', status_text(db, room=room))
+    return None
+
+
+def refresh_status(db, root, work='', room=''):
+    """Ajan işe başlarken: eserin ve odanın DURUM.md'si tazelenir; döner: istemde okunacak kart."""
+    card = {}
+    try:
+        if work:
+            write_status(db, root, work=work)
+            card['eser'] = status_text(db, work=work)
+        if room in ROOM_NAMES:
+            write_status(db, root, room=room)
+            card['oda'] = status_text(db, room=room)
+    except (OSError, ValueError):
+        pass
+    return card

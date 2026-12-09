@@ -823,11 +823,15 @@ def _specialist_prompt(db, work, stage, goal_text, stage_index, total_stages, re
     source_excerpts = extract_pool_source_excerpts(db, root, work) if full_text_allowed else []
     trend_signals = extract_inspiration_and_trends(db, work)
     lessons = learning_loop.list_room_lessons(db, work, room, limit=8)
+    # GEL-026-B5: eserin ve odanın ≤40 satırlık DURUM kartı (burada ne var, son karar, duran/sıradaki iş).
+    durum = {k: v for k, v in room_files.refresh_status(db, root, work, room).items()} if root is not None else {
+        'eser': room_files.status_text(db, work=work), 'oda': room_files.status_text(db, room=room)}
     live_web_brief = character_engine.live_task_research_brief(db, room, agent, goal_text, stage['focus'])
     envelope = {
         'hiyerarsi': 'Kullanıcı -> Meczup -> Oda -> Ajan -> Oda -> Meczup -> Kullanıcı',
         'denetleyen_ust_akil': 'Meczup',
         'oda': room_files.ROOM_NAMES[room],
+        'durum_karti': durum,
         'sorumlu_bas_uzman': agent,
         'oda_ici_ajan_zinciri': intra,
         'oda_ici_uzman_yontemleri': intra_methods,
