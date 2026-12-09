@@ -14,6 +14,12 @@
 - **Etiket `v<version>`:** Sonunda `main` üzerinde karşılığı belirlenmiş kaynak revizyonunun değiştirilmeyen işareti. Etiket **sadece kod ve belgelerin revizyonunu** gösterir; imzalı APK'nın nerede olduğu manifestte yazılır.
 - **`archive/` dalları:** Eski tabanı muhafaza. Daha önceki tarihsel PR'lar tekrar uygulanmaz.
 
+## Sürüm başına bir PR (sahip kararı 10 Aralık 2026; dış inceleme Dİ-1, SON_HAL 8f)
+- **Neden:** 0.64 → 0.86-test.2 arası ~22 sürüm tek PR'da (#49, `main`den 980 commit önde) birikti; bu kadar büyük bir PR incelenemez ve sorunda geri dönüş noktası haftalarca geride kalır. PR #49 bu birikimin **son istisnasıdır**; kurulum + S29 + S17 kabulünden sonra `main`e birleştirilir.
+- **Kural (0.87'den itibaren):** Bir PR = bir sürüm. Bir sürüm en fazla **bir GEL** ya da **bir SON_HAL turu** taşır. Dal o sürüm için `main`den açılır, sürüm yükseltmesi (`scripts/surum_yukselt.py`) aynı PR'da yapılır.
+- PR, o sürümün CI'ı yeşil ve **cihaz kabulü** tamamlanınca `main`e birleştirilir (Kapı 5); sonraki sürümün dalı birleşmiş `main`den açılır. Bir PR'da iki sürüm birikmez; kabul beklerken başlayan iş, yeni sürüm adıyla ayrı dalda bekler.
+- Sahibin "tek seferde kur" ilkesi değişmez: kurulum sürüm başına bir kezdir; küçük PR ara kurulum anlamına gelmez.
+
 Önerilen sürüm: Android `versionName=0.65-test.1`, `versionCode=65` gibi. **Her yeni dağıtım sürüm kodu kurulu sürümden büyük olmalı.** Aynı test sürümünü yeniden derleme ihtiyacında dosya SHA'sını ve yapı kaynağını ayır; test alanından canlı sürüm sözü vermeden önce sürüm politikasını kontrol et.
 
 ## Kabul sihirbazı kuralı (S16, kullanıcı kararı 4 Aralık 2026)

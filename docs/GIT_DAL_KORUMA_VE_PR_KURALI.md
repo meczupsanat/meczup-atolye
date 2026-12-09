@@ -14,6 +14,7 @@
 
 ## GitHub Free'de şimdi uygulanacak güvenlik düzeni
 - Depo **özel kalır**; herkese açık yapılmaz, Pro satın alma şartı aranmaz.
+- **Sürüm başına bir PR** (sahip, 10 Aralık 2026): 0.87'den itibaren bir PR yalnız bir sürüm (en fazla bir GEL ya da bir SON_HAL turu) taşır; ayrıntı [protokol](SURUM_VE_DEVIR_PROTOKOLU.md) "Sürüm başına bir PR". PR #49 son istisnadır.
 - **Bütün değişiklikler ayrı dal + PR**. Kuralın gerçekten uygulanmasını insan/araç disiplini sağlar; GitHub'ın doğrudan push/force push engeli **yoktur**.
 - Her PR'ın güncel commit'inde en az **`Version / docs / secrets guard`** ve **`Python unit and regression suite`** kontrollerini incele. Android ve kullanıcı-verisi etkisi varsa ilgili ilave test/kabul olmadan merge yok.
 - `main` için geri dönüş SHA'sı ve uygun **archive/snapshot dalı** korunur. Bu da GitHub tarafından değiştirilemez biçimde kilitlenmiş sayılmaz; silme/force push davranışından bütün dal ve ref'lerde kaçınılır.
