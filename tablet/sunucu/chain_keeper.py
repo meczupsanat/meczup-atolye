@@ -183,6 +183,10 @@ def capture(db, root, run_id, round_no):
     if derived:
         text = (text + '\n\n' if text else '') + derived['line']
         files = [*files, *[f for f in derived['files'] if f not in files]]
+        import istasyon_isleri  # GEL-026-D4: kesitlerin 9:16 videosu PC istasyonunda (video varsa hemen kuyruğa)
+        clip_line = istasyon_isleri.dikey(db, root, run['work']) if _has(db, 'mp4_station_jobs') else ''
+        if clip_line:
+            text += ' ' + clip_line
     db.execute('INSERT INTO chain_results(run,round,text,files,created,choices) VALUES(?,?,?,?,?,?) '
                'ON CONFLICT(run,round) DO UPDATE SET text=excluded.text,files=excluded.files,created=excluded.created,'
                'choices=excluded.choices',

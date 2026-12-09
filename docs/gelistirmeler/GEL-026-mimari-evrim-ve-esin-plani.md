@@ -101,7 +101,7 @@ Bu plan, mevcut Atölye kaynak kodunun doğrudan satır satır incelenmesi ile a
   - `finance_desk.py`: Sabah özetinde kuru fiyat listesi yerine gece Asya/ABD kapanışının sabah BIST/altın açılışına **sebep-sonuç yansıması ve oynaklık (volatilite) uyarısı**.
   - `studio_automation.py`: Zamanlanmış her rutinde pazartesiyi/saati beklemeden tek tıkla **"Şimdi Deneme Koşusu Yap"** düğmesi.
   - `test_anti_hallucination_and_handoff.py`: Dışarıdan gelen yorum, RSS, e-posta veya belge metinlerinin Meczup hafızasını ve araç çağrılarını zehirleyemediğini doğrulayan `CANARY` öz-testi.
-- **D4 (`S8` PC İstasyonu Genişlemesi):** `mp4_station.py` üzerinde tableti hiç yormadan bilgisayarda çalışan 3 yeni görev türü: (1) uzun yatay videodan otomatik 9:16 dikey Shorts kesimi, (2) *İz ve Gölge* konuşma arası ölü boşluk sıkılaştırma ve (3) isteğe bağlı yerel ücretsiz `ComfyUI (FLUX.1 / LTX-2 / Wan 2.2)` görsel/video üretim kuyruğu.
+- **D4 (`S8` PC İstasyonu Genişlemesi) — Tamam (9 Aralık; SON_HAL 8f "GEL-026-D4"; bilgisayarda `istasyon_araclari.py` (`dikey_kesit`, `bosluk_sikilastir`, `comfyui_gorsel`), tablette `istasyon_isleri.py` kendiliğinden kuyruk; kayıt içi kesme yalnız sahibin "evet"iyle, ComfyUI yalnız kapak "üretilecek kare"sinde):** `mp4_station.py` üzerinde tableti hiç yormadan bilgisayarda çalışan 3 yeni görev türü: (1) uzun yatay videodan otomatik 9:16 dikey Shorts kesimi, (2) *İz ve Gölge* konuşma arası ölü boşluk sıkılaştırma ve (3) isteğe bağlı yerel ücretsiz `ComfyUI (FLUX.1 / LTX-2 / Wan 2.2)` görsel/video üretim kuyruğu.
 
 ---
 

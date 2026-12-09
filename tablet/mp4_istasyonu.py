@@ -103,8 +103,10 @@ def log(message):
 def capabilities():
     whisper = os.environ.get('MECZUP_WHISPER_MODEL', '')
     ffmpeg = bool(shutil.which('ffmpeg') and shutil.which('ffprobe'))
+    import istasyon_araclari  # GEL-026-D4: yerel ComfyUI açıksa yetenek (isteğe bağlı; yalnız 127.0.0.1)
     return {'ffmpeg': ffmpeg, 'tesseract': bool(shutil.which('tesseract')),
-            'whisper': bool(ffmpeg and shutil.which('whisper-cli') and whisper and Path(whisper).is_file())}
+            'whisper': bool(ffmpeg and shutil.which('whisper-cli') and whisper and Path(whisper).is_file()),
+            'comfyui': istasyon_araclari.comfyui_ready()}
 
 
 def check_address(url):

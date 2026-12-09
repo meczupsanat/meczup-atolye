@@ -217,6 +217,9 @@ def book(db,root,work,args,room,agent):
 
 def execute(db,root,work,tool,args,*,room='Tasarı',agent='Araştırmacı'):
     studio.scope(db,{'work':work,'room':room,'agent':agent})
+    import istasyon_araclari  # GEL-026-D4: yalnız bilgisayar istasyonunun araçları (planlayıcı listesinde yok)
+    if tool in istasyon_araclari.NAMES and isinstance(args,dict):
+        return istasyon_araclari.execute(db,root,work,tool,args,room,agent)
     if tool not in NAMES or not isinstance(args,dict):raise ValueError('Kayıtlı bir yerel araç seç.')
     project_center.require_preferences(db,work,args.get('_creative_preferences'))
     if '_episode_plan_sha256' in args:

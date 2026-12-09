@@ -27,6 +27,10 @@ TOOL_NEEDS = {
     'ocr': ('tesseract',),
     'local_transcription': ('ffmpeg', 'whisper'),
     'music_process': ('ffmpeg',),
+    # GEL-026-D4: yalnız istasyonun araçları (istasyon_isleri kuyruğa koyar)
+    'dikey_kesit': ('ffmpeg',),
+    'bosluk_sikilastir': ('ffmpeg',),
+    'comfyui_gorsel': ('comfyui',),
 }
 BOARD_NEEDS = ('ffmpeg',)
 CHUNK = 512 * 1024
@@ -138,7 +142,7 @@ def pair(db, data):
 
 def _capabilities(value):
     value = value if isinstance(value, dict) else {}
-    return {k: bool(value.get(k)) for k in ('ffmpeg', 'tesseract', 'whisper')}
+    return {k: bool(value.get(k)) for k in ('ffmpeg', 'tesseract', 'whisper', 'comfyui')}
 
 
 def authenticate(db, token):
@@ -275,6 +279,9 @@ def _valid(db, job):
         if board['rendered_mp4_asset']:
             return 'Bu sahne planının MP4’ü zaten var.'
         return ''
+    if job['kind'] == 'd4':
+        import istasyon_isleri
+        return istasyon_isleri.valid(db, job, spec)
     if job['kind'] == 'music':
         row = db.execute('SELECT state,station_job FROM music_ops WHERE id=?', (spec['op'],)).fetchone()
         return '' if row and row['state'] == 'istasyon' and row['station_job'] == job['id'] else 'Müzik işi artık istasyonu beklemiyor.'
@@ -457,6 +464,9 @@ def request(db, root, token, data):
 def _fail(db, job, message):
     db.execute("UPDATE mp4_station_jobs SET state='failed',error=?,claim='',lease_until='',updated=? WHERE id=?",
                (message[:700], studio.stamp(), job['id']))
+    if job['kind'] == 'd4':
+        import istasyon_isleri
+        istasyon_isleri.failed(db, job, json.loads(job['spec']), message)
     if job['kind'] == 'music':
         import music_room
         music_room.failed(db, json.loads(job['spec'])['op'], 'Bilgisayar istasyonu: ' + message)
@@ -521,6 +531,9 @@ def _finish(db, root, station, job, spec, chosen):
         db.execute('UPDATE cinecode_storyboards SET rendered_mp4_asset=?,updated=? WHERE id=? AND version=?',
                    (asset, studio.stamp(), spec['board']['id'], spec['board']['version']))
         result['notice'] = f"MP4 bilgisayarda ({station['name']}) sahnelerden üretildi. Sanatsal kabul insan incelemesi bekler."
+    elif job['kind'] == 'd4':
+        import istasyon_isleri
+        result['notice'] = istasyon_isleri.finish(db, root, job, spec, adopted, station['name'])
     elif job['kind'] == 'music':
         import music_room
         music_room.finish(db, spec['op'], adopted, where=f"bilgisayar istasyonu ({station['name']})")
@@ -558,6 +571,9 @@ def undo(db, data):
     spec = json.loads(job['spec'])
     if job['state'] in ('queued', 'claimed'):
         _cancel(db, job, 'Sahip geri aldı.')
+        if job['kind'] == 'd4':
+            import istasyon_isleri
+            istasyon_isleri.undone(db, job, spec)
         if job['kind'] == 'music':
             db.execute("UPDATE music_ops SET state='iptal',seen=1,note='Geri alındı.',updated=? WHERE id=?",
                        (studio.stamp(), spec['op']))

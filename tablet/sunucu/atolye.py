@@ -106,6 +106,7 @@ import zamanli_is
 import aykiri_basari
 import yorum_madenciligi
 import canary
+import istasyon_isleri  # GEL-026-D4
 import kaynak_dunya
 import model_usage
 import paid_requests
@@ -1429,7 +1430,7 @@ def need_decide(need_id, decision, answer=''):
     if other:
         if decision == 'decline':
             return other.decline(database, need_id, via='Bugün')
-        extra = {'root': asset_root()} if meczup_ihtiyac.kind_of(database, need_id) == 'cover_choice' else {}
+        extra = {'root': asset_root()} if meczup_ihtiyac.kind_of(database, need_id) in ('cover_choice', 'inner_silence') else {}
         return other.reply(database, need_id, answer if decision == 'answer' else '', via='Bugün', youtube=YOUTUBE,
                            **extra)
     if decision == 'answer':
@@ -5891,6 +5892,8 @@ def reporting_worker(stop=None):
             aykiri_basari.cycle(database, YOUTUBE, stop)  # GEL-026-D2: Esin kaynaklarında kanal ortancasına göre sıçrama
             yorum_madenciligi.cycle(database)  # GEL-026-D2: yorumlarda tekrar eden soru/itiraz/talep → öneri
             canary.nightly(database)  # GEL-026-D3: günde bir kez güvenlik öz-testi (dış metin iç satırları tetikleyemez)
+            with database() as db:  # GEL-026-D4: dikey kesit / kayıtlar arası boşluk / ComfyUI kapak karesi istasyona
+                db.execute('BEGIN IMMEDIATE');istasyon_isleri.cycle(db, asset_root())
             google_reports.refresh(database, DB.parent)  # M21-d: Google raporları bağlı hesaptan (günde en çok bir kez)
             youtube_languages.cycle(database,asset_root(),YOUTUBE,stop)
             youtube_visibility.cycle(database,asset_root(),YOUTUBE,stop)

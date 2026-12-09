@@ -27,7 +27,8 @@ REPLY_DAYS = 7
 # M22 / M21-b: zincire değil başka bir kayda bağlı sorular — kendi modülleri live/decline/reply verir.
 OTHER = {'campaign_result': 'kampanya_sonuc', 'publication_link': 'elle_yayin',
          'cover_choice': 'kapak',  # GEL-026-C4: kapak son seçimi
-         'mail_recipients': 'eposta_teslim'}  # GEL-026-D1: e-postanın alıcıları
+         'mail_recipients': 'eposta_teslim',  # GEL-026-D1: e-postanın alıcıları
+         'inner_silence': 'istasyon_isleri'}  # GEL-026-D4: kayıt içi uzun sessizlik kısaltılsın mı
 
 
 def _other(kind):
@@ -300,7 +301,7 @@ def reply(database, root, message, conversation, *, wake=None, add_room=None, yo
         return None
     if need['kind'] in OTHER:  # M22: onay · düzeltme · hayır · tutar — M21-b: gönderinin bağlantısı
         extra = {'youtube': youtube} if youtube else {}
-        if need['kind'] == 'cover_choice':
+        if need['kind'] in ('cover_choice', 'inner_silence'):
             extra['root'] = root
         return _other(need['kind']).reply(database, need['id'], text, **extra)
     if need['kind'] == 'room_offer':
@@ -353,6 +354,12 @@ def items(db, work=''):
                         'work_title': titles.get(need['work'], ''), 'title': need['text'][:160], 'from': 'Meczup',
                         'question': 'Meczup soruyor', 'created': need['created'], 'goal': _goal(db, need['run']),
                         'apply_label': 'Adresleri kaydet', 'needs_answer': True})
+            continue
+        if need['kind'] == 'inner_silence':  # GEL-026-D4: kaydın içine yalnız sahibin "evet"iyle dokunulur
+            out.append({'kind': 'owner_need', 'id': need['id'], 'need_kind': need['kind'], 'work': need['work'],
+                        'work_title': titles.get(need['work'], ''), 'title': need['text'][:160], 'from': 'Meczup',
+                        'question': 'Meczup soruyor', 'created': need['created'], 'goal': 'Kayıt içi sessizlik',
+                        'apply_label': 'Kısalt', 'needs_answer': False})
             continue
         out.append({'kind': 'owner_need', 'id': need['id'], 'need_kind': need['kind'], 'work': need['work'],
                     'work_title': titles.get(need['work'], ''), 'title': need['text'][:160],
