@@ -521,8 +521,10 @@ def from_stage(db, root, work, job, text):
     rows = parse_stage_lines(text)
     if not rows:
         return []
-    if db.execute("SELECT 1 FROM flow_requests WHERE job=? AND source='kurgu' LIMIT 1", (job,)).fetchone():
-        return []
+    olds = db.execute("SELECT * FROM flow_requests WHERE job=? AND source='kurgu' AND state!='iptal' ORDER BY created",
+                      (job,)).fetchall()
+    if olds:  # GEL-026-C2: düzeltilmiş teslim — yalnız değişen sahne (Keep + Split)
+        return _split(db, root, work, job, rows, olds)
     import cinecode_studio
     latest = db.execute('SELECT id FROM cinecode_storyboards WHERE work=? ORDER BY updated DESC LIMIT 1', (work,)).fetchone()
     board = cinecode_studio.get_storyboard(db, work, latest['id']) if latest else None
@@ -558,6 +560,52 @@ def from_stage(db, root, work, job, text):
         cinecode_studio.create_storyboard(db, root, {
             'work': work, 'title': f'{title} · 2.5D + Flow', 'aspect': aspect, 'audio_asset': wav,
             'snap_to_bars': False, 'scenes': scenes})
+    return [item(_row(db, r['id'])) for r in created]
+
+
+def _split(db, root, work, job, rows, olds):
+    """GEL-026-C2: aynı kalan sahneye dokunulmaz (yerleşmiş klip ve tarz onayı kalır); değişen sahne için yeni istek
+    açılır ve yalnız o sahne yeniden "Flow'da üretilecek" olur; yeni sahne eklenir. Üretilmemiş eski istek iptal."""
+    import cinecode_studio
+    import keep_split
+    import kutuphane
+    by_label = {}
+    for row in olds:
+        by_label[row['label']] = dict(row)  # aynı etiketin en yenisi
+    latest = db.execute('SELECT id FROM cinecode_storyboards WHERE work=? ORDER BY updated DESC LIMIT 1', (work,)).fetchone()
+    board = cinecode_studio.get_storyboard(db, work, latest['id']) if latest else None
+    scenes = [dict(s) for s in board['scenes']] if board else []
+    touched, created = [], []
+    for r in rows:
+        old = by_label.get(r['label']) if r['label'] else None
+        if old and keep_split.flow_same(old, r):
+            continue  # Keep
+        kutuphane.lookup(db, work, 'flow', r['prompt'] or r['description'], 'flow:' + job)
+        aspect = board['aspect'] if board else (old['aspect'] if old else r['aspect'] or '16:9')
+        req = create(db, work=work, label=r['label'] or f'Sahne {len(scenes) + 1}', description=r['description'],
+                     aspect=aspect, scene_ms=r['scene_ms'], audio=r['audio'], audio_note=r['audio_note'],
+                     source='kurgu', job=job, prompt=r['prompt'], storyboard=board['id'] if board else '')
+        created.append(req)
+        if old:
+            if old['state'] == 'yerlesti':
+                kutuphane.flow_outcome(db, item(_row(db, old['id'])), 'ret',
+                                       reason='Sahip düzeltmesiyle sahne yeniden istendi', asset=old['asset'])
+            db.execute("UPDATE flow_requests SET state='iptal',updated=? WHERE id=?", (studio.stamp(), old['id']))
+        slot = {'source_kind': 'flow_pending', 'flow_request': req['id'], 'duration_ms': r['scene_ms'],
+                'description': r['description'][:500], 'audio': r['audio'], 'audio_note': r['audio_note'],
+                'camera': 'still_hold', 'transition': 'crossfade', 'atmosphere': 'none'}
+        idx = next((i for i, s in enumerate(scenes) if old and s.get('flow_request') == old['id']), None)
+        if idx is None:
+            idx = _position(r['label'], len(scenes))
+            scenes.insert(idx, slot)
+            touched = [t + 1 if t >= idx else t for t in touched]
+        else:
+            keep = {k: scenes[idx][k] for k in ('camera', 'transition', 'atmosphere', 'start_ms', 'end_ms')
+                    if k in scenes[idx]}
+            scenes[idx] = {**slot, **keep}
+        touched.append(idx)
+    if board and created:
+        cinecode_studio.replace_scenes(db, root, board, scenes, touched=sorted(set(touched)))
     return [item(_row(db, r['id'])) for r in created]
 
 

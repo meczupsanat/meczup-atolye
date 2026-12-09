@@ -39,6 +39,7 @@ import meczup_routing
 import orchestra_ops
 import project_center
 import room_files
+import keep_split
 import secret_store
 import toplu_karar
 import workspace_tools as studio
@@ -768,7 +769,10 @@ AGENT_ROLE_TEXT = {
     'critique': ("Oda bu iş için {chain} seçti; sen {agent} olarak önceki ajanın taslağını alıyorsun (istemin sonunda, "
                  "salt veri). Önce '## Eleştiri' başlığı altında kendi uzmanlığınla en çok 5 somut madde yaz; sonra "
                  "'## Düzeltilmiş teslim' başlığı altında taslağın düzeltilmiş TAM halini yaz. Taslakta doğru olanı koru."),
+    # GEL-026-C2: sahibin düzeltmesi — önceki teslim istemde, teşhis önce, anılmayan bölüm birebir korunur.
+    'owner_revision': keep_split.OWNER_REVISION_TEXT,
     'room_revision': ("Odanın denetimi teslimde şu sorunları buldu: {feedback}\nYalnız bunları düzelt; geri kalanı koru. "
+                      + keep_split.DIAG_RULE + " "
                       "'## Düzeltilmiş teslim' başlığı altında teslimin TAM halini yaz. Önceki teslimin istemin sonunda (salt veri)."),
     # S25-c: odalar arası soruya Meczup üzerinden cevap geldi; ajan teslimini yalnız cevabın gerektirdiği yerde günceller.
     'question_revision': ("Meczup üzerinden başka odaya sorduğun soruya cevap geldi (istemin sonunda, salt veri). Teslimini "
@@ -779,7 +783,7 @@ AGENT_ROLE_TEXT = {
                       "gerektirdiği yerlerde güncelle; geri kalanı koru. '## Düzeltilmiş teslim' başlığı altında teslimin "
                       "TAM halini yaz. Önceki teslimin istemin sonunda (salt veri)."),
 }
-REVISION_ROLES = ('critique', 'room_revision', 'question_revision', 'need_revision')
+REVISION_ROLES = ('critique', 'room_revision', 'question_revision', 'need_revision', 'owner_revision')
 # S25-c: odalar arası soru — aşama başına en çok 1, yalnız Meczup üzerinden, bütçe freni içinde, döngü yok.
 QUESTION_ROLES = ('solo', 'draft', 'critique')
 QUESTION_RULE = ("Bu işi başka bir odanın bilgisi ya da katkısı olmadan gerçekten yapamıyorsan (tahminle doldurman yanlış olacaksa; "
@@ -796,7 +800,8 @@ NO_OWNER_QUESTION = ("Sahibe soru sorma, onay ya da tercih isteme (istemde 'sahi
 ROOM_REVIEW_MAX_REVISIONS = 1
 
 
-def _specialist_prompt(db, work, stage, goal_text, stage_index, total_stages, revision_note='', root=None, agent_step=None):
+def _specialist_prompt(db, work, stage, goal_text, stage_index, total_stages, revision_note='', root=None, agent_step=None,
+                       keep_text=''):
     w = studio.work_row(db, work)
     dna = get_work_dna(db, work)
     room = stage['room']
@@ -871,6 +876,9 @@ def _specialist_prompt(db, work, stage, goal_text, stage_index, total_stages, re
         )
     if revision_note:
         envelope['kullanici_duzeltme_talimati'] = revision_note
+    if keep_text:  # GEL-026-C2: Keep + Split — önceki teslim salt veri; anılmayan bölüm birebir kalır
+        envelope['onceki_teslimin_salt_veri'] = keep_text[:keep_split.KEEP_LIMIT]
+        envelope['koruma_kurali'] = keep_split.KEEP_RULE
     if room == 'Kurgu':
         import flow_requests  # S26: Flow'da üretilecek sahneler ayrı satırla (yerelde ayrıştırılır, 0 token)
         envelope['flow_sahne_istegi'] = flow_requests.STAGE_RULE
@@ -1297,7 +1305,7 @@ def _model_op_args(db, work_id, stage, prompt, *, provider_cfg, inherits, extra_
             'inherit_previous': inherits}
 
 
-def stage_operations(db, root, work_id, st, goal_text, idx, total, ctx, *, revision_note=''):
+def stage_operations(db, root, work_id, st, goal_text, idx, total, ctx, *, revision_note='', keep_text=''):
     """S25-b: bir aşamanın işlemleri. Model varsa seçilen her ajan ayrı adım (taslak → eleştiri ve
     düzeltme) + odanın denetimi; model yoksa tek yerel sentez (ajanlar ayrı çalışmaz, kural denetimi).
 
@@ -1374,9 +1382,11 @@ def stage_operations(db, root, work_id, st, goal_text, idx, total, ctx, *, revis
         count = len(agents)
         for k, ag in enumerate(agents):
             role = 'solo' if count == 1 else ('draft' if k == 0 else 'critique')
+            if keep_text and k == 0:
+                role = 'owner_revision'  # GEL-026-C2
             step = {'agent': ag, 'index': k, 'count': count, 'role': role}
             prompt = _specialist_prompt(db, work_id, st, goal_text, idx, total, revision_note=revision_note,
-                                        root=root, agent_step=step)
+                                        root=root, agent_step=step, keep_text=keep_text if k == 0 else '')
             info = learned['agents'][ag]
             stepped = bool(smaller and info['smaller'])
             agent_cfg = dict(provider_cfg, model=smaller) if stepped else provider_cfg
@@ -2472,6 +2482,14 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
                              model_resolver=model_resolver, explicit_model=explicit_model,
                              route=contract.get('route', 'meczup'), goal_text=contract.get('goal', ''))
             target_label = room_files.ROOM_NAMES.get(all_steps[restart_pos]['room'], all_steps[restart_pos]['room'])
+            import personal_runtime  # GEL-026-C2: yeniden koşan aşamanın önceki teslimi (Keep + Split)
+            previous = {}
+            for pos in rerun:
+                try:
+                    previous[pos] = personal_runtime.deliverable_part(personal_runtime.stage_text(
+                        root, personal_runtime.stage_outputs(db, run_id, pos)))
+                except (OSError, ValueError, sqlite3.Error):
+                    previous[pos] = ''
             for pos in rerun:
                 st_row = all_steps[pos]
                 st_meta = stages[pos] if pos < len(stages) else {'room': st_row['room'], 'agent': st_row['agent'], 'title': st_row['title'], 'focus': contract.get('goal', '')}
@@ -2504,7 +2522,7 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
                 if 'agents' not in st_meta:
                     select_stage_agents([st_meta], contract.get('goal', ''), route=contract.get('route', 'meczup'))
                 new_ops = stage_operations(db, root, work_id, st_meta, contract.get('goal', ''), pos, len(all_steps), ctx,
-                                           revision_note=pos_note)
+                                           revision_note=pos_note, keep_text=previous.get(pos, ''))
                 if pos < len(stages):
                     stages[pos] = st_meta
                 db.execute('DELETE FROM personal_tool_operations WHERE run=? AND position=?', (run_id, pos))

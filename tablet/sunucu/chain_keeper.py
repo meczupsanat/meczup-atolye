@@ -140,7 +140,8 @@ def capture(db, root, run_id, round_no):
         outs = personal_runtime.stage_outputs(db, run_id, pos)
         room = stages[pos]['room'] if pos < len(stages) else ''
         body, picked = toplu_karar.split(personal_runtime.deliverable_part(personal_runtime.stage_text(root, outs)))
-        body = _clean(body)
+        import keep_split  # GEL-026-C2: teşhis satırı sahibe gitmez
+        body = _clean(keep_split.strip_diagnosis(body)[0])
         for text in picked:
             if len(choices) < toplu_karar.MAX_TOTAL and text not in [c['text'] for c in choices]:
                 choices.append({'room': room, 'room_label': room_files.ROOM_NAMES.get(room, room), 'text': text})

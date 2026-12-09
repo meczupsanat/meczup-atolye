@@ -1148,8 +1148,22 @@ def from_stage(db, root, work, job, text, goal='', since=''):
     """Müzisyen teslimindeki SUNO satırlarından iş açar (aynı teslim için bir kez). Söz sahipten birebir;
     vokal 6u kuralıyla. Yürütme arka planda (``run_pending``)."""
     rows = parse_stage(text)
-    if not rows or db.execute('SELECT 1 FROM suno_jobs WHERE job=? LIMIT 1', (job,)).fetchone():
+    if not rows:
         return []
+    olds = [dict(r) for r in db.execute("SELECT * FROM suno_jobs WHERE job=? ORDER BY created", (job,))]
+    if olds:  # GEL-026-C2: düzeltilmiş teslim — yalnız değişen şarkı yeni iş açar (aynısı yeniden üretilmez)
+        import keep_split
+        for o in olds:
+            try:
+                o['params'] = json.loads(o['params'] or '{}')
+            except ValueError:
+                o['params'] = {}
+        rows, stale = keep_split.suno_plan(rows, olds)
+        for identity in stale:
+            db.execute("UPDATE suno_jobs SET state='iptal',seen=1,note='Düzeltmeyle yenisi açıldı.',updated=? WHERE id=?",
+                       (studio.stamp(), identity))
+        if not rows:
+            return []
     title = studio.work_row(db, work)['title']
     created = []
     for r in rows:

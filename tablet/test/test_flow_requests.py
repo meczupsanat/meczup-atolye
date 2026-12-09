@@ -227,8 +227,9 @@ class FlowRequestFlowTests(unittest.TestCase):
         with atolye.database() as db:
             opened = flow_requests.from_stage(db, atolye.asset_root(), self.work, 'a' * 32,
                                               'FLOW → Sahne 2 · 8 sn · dikey · ses: nefes · istem: A silhouette breathes in the dark')
+            # GEL-026-C2: aynı teslim ikinci kez işlenirse sahne aynı kalır (Keep); değişen sahne ayrı testte.
             again = flow_requests.from_stage(db, atolye.asset_root(), self.work, 'a' * 32,
-                                             'FLOW → Sahne 2 · 8 sn · dikey · istem: tekrar')
+                                             'FLOW → Sahne 2 · 8 sn · dikey · ses: nefes · istem: A silhouette breathes in the dark')
             board = cinecode_studio.get_storyboard(db, self.work, opened[0]['storyboard'])
         self.assertEqual(again, [])
         self.assertEqual(len(opened), 1)

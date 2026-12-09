@@ -642,7 +642,16 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
                             asked=atelier_hierarchy.parse_room_question(answer)
                             if asked:answer=asked.pop('rest') or answer
                     output=project_center.save_file(db,root,run['work'],f"ajan-{position+1}-{int(step_info.get('index',0))+1}.txt",answer.encode(),room,agent)
-                    part=deliverable_part(answer) if step_info.get('role') in ('critique','room_revision','question_revision','need_revision') else answer.strip()
+                    part=deliverable_part(answer) if step_info.get('role') in ('critique','room_revision','question_revision','need_revision','owner_revision') else answer.strip()
+                    if step_info.get('role') in ('room_revision','owner_revision'):
+                        # GEL-026-C2: teşhis önce; satır teslimden ayrılır, zincir kaydına düşer (sahibe gitmez).
+                        import keep_split
+                        part=keep_split.strip_diagnosis(part)[0]
+                        diagnosis=keep_split.strip_diagnosis(answer)[1]
+                        if diagnosis and db.execute("SELECT 1 FROM hierarchy_chains WHERE run=?",(identity,)).fetchone():
+                            import atelier_hierarchy
+                            atelier_hierarchy._log_event(db,identity,run['work'],step_info.get('agent') or agent,'Meczup',
+                                'agent_to_meczup','diagnosis',f"Teşhis ({step_info.get('role')=='owner_revision' and 'sahip düzeltmesi' or 'oda denetimi'}): {diagnosis}")
                     if part!=answer.strip():
                         extra=project_center.save_file(db,root,run['work'],f'oda-teslimi-{position+1}.md',part.encode(),room,agent)
                         output=[output,{**extra,'deliverable':True}]
