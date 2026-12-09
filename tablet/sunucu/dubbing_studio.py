@@ -64,6 +64,9 @@ def initialize(db):
       CREATE INDEX IF NOT EXISTS episode_dubs_work ON episode_dubs(work, created DESC);
       CREATE TABLE IF NOT EXISTS work_dubbing(
         work TEXT PRIMARY KEY, enabled INTEGER NOT NULL, updated TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS ses_kimligi(
+        scope TEXT NOT NULL, language TEXT NOT NULL, voice TEXT NOT NULL, work TEXT NOT NULL, dub TEXT NOT NULL,
+        created TEXT NOT NULL, PRIMARY KEY(scope, language));
     ''')
     if 'model' not in {r[1] for r in db.execute('PRAGMA table_info(episode_dubs)')}:
         db.execute("ALTER TABLE episode_dubs ADD COLUMN model TEXT NOT NULL DEFAULT ''")
@@ -134,6 +137,48 @@ def recommended_strategy(db, work):
         'label': 'Saf Özgün Ses/Görsel + Çok Dilli Altyazı (Şiir/Şarkı)',
         'reason': 'Bu eserde dublaj kapalı: özgün Türkçe ses ve görseldeki dize korunur; anlam özenli altyazıyla taşınır.',
     }
+
+
+# ------------------------------------------------------------------ GEL-026-C4: onaylı ses kimliği
+
+def identity_scope(db, work):
+    """Ses kimliğinin kapsamı: eserin serisi (aynı seride bütün bölümler) yoksa eserin kendisi."""
+    import agent_skills
+    series = agent_skills.series_of(db, work)
+    return ('seri:' + _folded(series)) if series else ('eser:' + work)
+
+
+def identity(db, work, language):
+    """Onaylı ses kimliği (ses adı) ya da ''."""
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='ses_kimligi'").fetchone():
+        return ''
+    row = db.execute('SELECT voice FROM ses_kimligi WHERE scope=? AND language=?',
+                     (identity_scope(db, work), str(language or '')[:2].lower())).fetchone()
+    return row['voice'] if row else ''
+
+
+def freeze_identity(db, work):
+    """Eserin işi onaylanınca her dilin son dublaj sesi kimlik olur (kapsamda kimlik yoksa; 0 token).
+    Döner: [(dil, ses)] yeni kilitlenenler."""
+    initialize(db)
+    scope = identity_scope(db, work)
+    out = []
+    for row in db.execute("SELECT language, voice_name, id FROM episode_dubs WHERE work=? AND state='ready' "
+                          "ORDER BY created DESC", (work,)).fetchall():
+        lang = str(row['language'])[:2].lower()
+        if any(lang == o[0] for o in out):
+            continue
+        if db.execute('INSERT OR IGNORE INTO ses_kimligi VALUES(?,?,?,?,?,?)',
+                      (scope, lang, row['voice_name'], work, row['id'], studio.stamp())).rowcount:
+            out.append((lang, row['voice_name']))
+    return out
+
+
+def identities(db, work):
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='ses_kimligi'").fetchone():
+        return {}
+    return {r['language']: r['voice'] for r in db.execute('SELECT language, voice FROM ses_kimligi WHERE scope=?',
+                                                         (identity_scope(db, work),))}
 
 
 def _pcm_to_wav_bytes(pcm_bytes, sample_rate=24000, channels=1, sampwidth=2):
@@ -240,6 +285,9 @@ def generate_dub_track(database, root, data, *, api_key='', tts_requester=None):
     voice = studio.field(data, 'voice_name', 40, False) or DEFAULT_VOICES.get(language[:2], 'Orus')
     with database() as db:
         state = setting(db, work)
+        locked = identity(db, work, language)  # GEL-026-C4: onaylı ses kimliği korunur
+    if locked:
+        voice = locked
     if not state['enabled']:
         raise ValueError('Bu eserde dublaj kapalı (proje ayarı: ' + state['line'] + '). '
                          'Açmak istersen K11 kartındaki “Dublajı aç”.')
@@ -256,7 +304,11 @@ def generate_dub_track(database, root, data, *, api_key='', tts_requester=None):
         raise RuntimeError('Üretilen dublaj ses dosyası geçersiz.')
     with database() as db:
         db.execute('BEGIN IMMEDIATE')
-        return _save_dub(db, root, work, language, script, voice, wav_bytes, duration_ms, used_model)
+        out = _save_dub(db, root, work, language, script, voice, wav_bytes, duration_ms, used_model)
+    out['ses_kimligi'] = locked
+    out['notice'] = (f'Dublaj üretildi; onaylı ses kimliği korundu: {locked}.' if locked else
+                     f'Dublaj üretildi ({voice}); iş onaylanınca bu ses bu dilin kimliği olur.')
+    return out
 
 
 def _save_dub(db, root, work, language, script, voice, wav_bytes, duration_ms, used_model):
@@ -298,4 +350,5 @@ def listing(db, work):
         'setting': setting(db, work),
         'recommended': recommended_strategy(db, work),
         'dubs': rows,
+        'ses_kimligi': identities(db, work),
     }

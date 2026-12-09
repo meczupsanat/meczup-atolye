@@ -1090,11 +1090,16 @@ function renderWorkAutomationCards(work, refresh) {
       const voiceSel = studioSelect([['Orus', 'Orus (Sakin / Derin)'], ['Kore', 'Kore (Dengeli)'], ['Puck', 'Puck (Canlı)'], ['Fenrir', 'Fenrir (Tok)']]);
       const dubText = studioControl('textarea', {rows: 3, maxLength: 4000, placeholder: 'Dublajı üretilecek çevrilmiş konuşma metnini gir…', required: true});
       const dubForm = studioForm('Global dublaj ses kaydı üret (WAV)', async () => {
-        await api('/api/dublaj', {work: work.id, language: langSel.value, voice_name: voiceSel.value, text: dubText.value.trim()});
+        const made = await api('/api/dublaj', {work: work.id, language: langSel.value, voice_name: voiceSel.value, text: dubText.value.trim()});
         dubText.value = '';
-        notify('Dublaj kaydı üretildi ve eser dosyalarına eklendi (model defterine yazıldı).');
+        notify(made.notice || 'Dublaj kaydı üretildi ve eser dosyalarına eklendi.');
         if (refresh) await refresh();
       });
+      // GEL-026-C4: dilin onaylı ses kimliği varsa o ses seçili gelir (üretimde de o korunur).
+      const kimlik = dubRes.ses_kimligi || {};
+      const syncVoice = () => { if (kimlik[langSel.value]) voiceSel.value = kimlik[langSel.value]; };
+      langSel.addEventListener('change', syncVoice);
+      syncVoice();
       dubForm.form.append(studioField('Hedef dil', langSel), studioField('Ses karakteri', voiceSel),
         studioField('Dublaj metni', dubText), dubForm.action);
       dubBody.append(dubForm.form);

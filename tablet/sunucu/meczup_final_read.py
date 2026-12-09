@@ -281,6 +281,8 @@ def build_prompt(db, root, run_row, chain_row, *, room_names, check=None):
     except Exception:
         decisions = []
     deliveries = _package_text(db, root, run_row['id'])
+    import kaynak_dunya  # GEL-026-C4: boş süs, sahibin kaydına işlem, kaynak dünyasız sahne (yerel ipucu)
+    izler = kaynak_dunya.traces(db, work, deliveries)
     for item in deliveries:
         item['oda'] = room_names.get(item['oda'], item['oda'])
     envelope = {
@@ -302,6 +304,8 @@ def build_prompt(db, root, run_row, chain_row, *, room_names, check=None):
                                                        for p in check['prompts']]
         if check['local']:
             envelope['yerel_on_kontrol'] = [i['neden'] for i in check['local']]
+    if izler:
+        envelope['yerel_teknik_izler'] = izler
     rule = ''
     if check['items']:
         rule = ("(6) 'anayasa_kontrol_listesi'ndeki her maddeyi teslimlerle ve 'uretim_istemleri_salt_veri'deki "
@@ -315,7 +319,7 @@ def build_prompt(db, root, run_row, chain_row, *, room_names, check=None):
             "(4) sahibin karar vermesi gereken tek nokta, (5) 'hassas_konular' varsa her birine ayrıca bak "
             "(telifte alıntı/örnekleme/izin, hukukta sözleşme ve kişisel veri, acı gündemde üslup, gerçek kişide "
             "rıza); sorun ya da belirsizlik görürsen KARAR: DÜZELT de ve neyin sahibin kararı olduğunu yaz. " + rule
-            + usta.INITIATIVE_RULE +
+            + (kaynak_dunya.READ_RULE if izler else '') + usta.INITIATIVE_RULE +
             "Görmediğin bir şeyi görmüş gibi yazma. "
             "Yanıtın ilk satırı yalnız 'KARAR: HAZIR' ya da 'KARAR: DÜZELT' olsun; sonra en çok 4 kısa madde, "
             "toplam en çok 120 kelime, Türkçe. Teslimlerden senin karakterine (değer, üslup, bakış) kalıcı bir şey "

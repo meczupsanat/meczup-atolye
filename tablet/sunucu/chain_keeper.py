@@ -124,7 +124,7 @@ def capture(db, root, run_id, round_no):
     import personal_runtime
     import room_files
     initialize(db)
-    run = db.execute('SELECT goal,contract FROM personal_runs WHERE id=?', (run_id,)).fetchone()
+    run = db.execute('SELECT goal,contract,work FROM personal_runs WHERE id=?', (run_id,)).fetchone()
     if not run:
         return None
     try:
@@ -135,14 +135,18 @@ def capture(db, root, run_id, round_no):
                                           (run['goal'],))] if _has(db, 'autonomous_goal_steps') else []
     import toplu_karar  # GEL-026-C1: ★ ara kararlar gövdeden ayrılır, sonucun altında tek liste olur
     toplu_karar.initialize(db)
-    texts, files, choices = [], [], []
+    texts, files, choices, covers = [], [], [], []
+    import kapak  # GEL-026-C4: KAPAK satırları sonuçtan ayrılır; Meczup adayları ayrıca sorar
+    import kaynak_dunya  # GEL-026-C4: KAYNAK DÜNYA satırı sonraki odaya ve Meczup'a gider, sahibe gitmez
     for pos in positions:
         outs = personal_runtime.stage_outputs(db, run_id, pos)
         room = stages[pos]['room'] if pos < len(stages) else ''
         body, picked = toplu_karar.split(personal_runtime.deliverable_part(personal_runtime.stage_text(root, outs)))
         import keep_split  # GEL-026-C2: teşhis satırı sahibe gitmez
         import usta  # GEL-026-C3: KLİŞE/YIKIM satırları sonraki odaya ve Meczup'a gider, sahibe gitmez
-        body = _clean(usta.strip(keep_split.strip_diagnosis(body)[0]))
+        body, cover_lines = kapak.split(kaynak_dunya.strip(usta.strip(keep_split.strip_diagnosis(body)[0])))
+        body = _clean(body)
+        covers.extend(cover_lines)
         for text in picked:
             if len(choices) < toplu_karar.MAX_TOTAL and text not in [c['text'] for c in choices]:
                 choices.append({'room': room, 'room_label': room_files.ROOM_NAMES.get(room, room), 'text': text})
@@ -162,6 +166,8 @@ def capture(db, root, run_id, round_no):
                'choices=excluded.choices',
                (run_id, int(round_no or 1), text, json.dumps(files, ensure_ascii=False), studio.stamp(),
                 json.dumps(choices, ensure_ascii=False)))
+    if covers or kapak.candidates(db, run_id, round_no):
+        kapak.save(db, run_id, round_no, run['work'], covers)
     return {'text': text, 'files': files, 'choices': choices}
 
 

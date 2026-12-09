@@ -25,7 +25,8 @@ ROOM_NAMES = {
 }
 REPLY_DAYS = 7
 # M22 / M21-b: zincire değil başka bir kayda bağlı sorular — kendi modülleri live/decline/reply verir.
-OTHER = {'campaign_result': 'kampanya_sonuc', 'publication_link': 'elle_yayin'}
+OTHER = {'campaign_result': 'kampanya_sonuc', 'publication_link': 'elle_yayin',
+         'cover_choice': 'kapak'}  # GEL-026-C4: kapak son seçimi
 
 
 def _other(kind):
@@ -289,11 +290,18 @@ def reply(database, root, message, conversation, *, wake=None, add_room=None, yo
         return None
     with database() as db:
         initialize(db)
-        need = next((n for n in waiting(db, conversation=conversation) if _addressed(db, n)), None)
+        open_needs = waiting(db, conversation=conversation)
+        need = next((n for n in open_needs if _addressed(db, n)), None)
+        if not need:  # GEL-026-C4: soru son söz değilken de açıkça ona verilen cevap (ör. "kapak 2")
+            need = next((n for n in open_needs if n['kind'] in OTHER and hasattr(_other(n['kind']), 'explicit')
+                         and _other(n['kind']).explicit(text)), None)
     if not need:
         return None
     if need['kind'] in OTHER:  # M22: onay · düzeltme · hayır · tutar — M21-b: gönderinin bağlantısı
-        return _other(need['kind']).reply(database, need['id'], text, **({'youtube': youtube} if youtube else {}))
+        extra = {'youtube': youtube} if youtube else {}
+        if need['kind'] == 'cover_choice':
+            extra['root'] = root
+        return _other(need['kind']).reply(database, need['id'], text, **extra)
     if need['kind'] == 'room_offer':
         if _DENY.match(low):
             return decline(database, need['id'], wake=wake)

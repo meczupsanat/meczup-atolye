@@ -99,6 +99,8 @@ import model_learning
 import stopped_runs
 import chain_keeper
 import usta
+import kapak
+import kaynak_dunya
 import model_usage
 import paid_requests
 import production
@@ -571,6 +573,8 @@ def initialize():
         stopped_runs.initialize(db)
         chain_keeper.initialize(db)
         usta.initialize(db)
+        kapak.initialize(db)
+        kaynak_dunya.initialize(db)
         model_gateway.initialize(db)
         orchestra_ops.initialize(db)
         orchestra_lifecycle.initialize(db)
@@ -1419,7 +1423,9 @@ def need_decide(need_id, decision, answer=''):
     if other:
         if decision == 'decline':
             return other.decline(database, need_id, via='Bugün')
-        return other.reply(database, need_id, answer if decision == 'answer' else '', via='Bugün', youtube=YOUTUBE)
+        extra = {'root': asset_root()} if meczup_ihtiyac.kind_of(database, need_id) == 'cover_choice' else {}
+        return other.reply(database, need_id, answer if decision == 'answer' else '', via='Bugün', youtube=YOUTUBE,
+                           **extra)
     if decision == 'answer':
         return meczup_ihtiyac.answer(database, asset_root(), need_id, answer, wake=WAKE, via='Bugün')
     if decision == 'decline':
@@ -1521,6 +1527,17 @@ def suno_attach(work, asset, name):
         kick_suno()
     if mixed:
         kick_music()
+
+
+def apply_cover(work, publication=None):
+    """GEL-026-C4: sahibin seçtiği kapak eserin yüklenmiş YouTube videosuna takılır (API birimi; para yok).
+    Hata yayını bozmaz; kapak_uygulama kaydında tek satır kalır."""
+    try:
+        with database() as db:
+            db.execute('BEGIN IMMEDIATE')
+            return kapak.apply(db, asset_root(), YOUTUBE, work, only=publication)
+    except (OSError, sqlite3.Error, ValueError):
+        return []
 
 
 def flow_placement(work, asset, name, request_id=''):
@@ -3064,9 +3081,13 @@ class Handler(BaseHTTPRequestHandler):
                     room_files.auto_place(db, root, work, asset, name)  # M17-c5: türüne göre oda klasörüne
                 except (OSError, ValueError):
                     pass
+                kaynak_dunya.mark_owner(db, work, asset, name)  # GEL-026-C4: sahibin kendi dosyası (kaydı korunur)
+                cover_ready = kapak.on_image(db, work, asset, name)  # GEL-026-C4: beklenen kapak karesi geldi
         except (OSError, sqlite3.Error, ValueError):
             target.unlink(missing_ok=True)
             raise
+        if cover_ready:
+            threading.Thread(target=apply_cover, args=(work,), daemon=True).start()
         suno_attach(work, asset, name)
         return {'id': asset, **flow_placement(work, asset, name, query.get('flow_request') or '')}
 
@@ -3238,6 +3259,8 @@ class Handler(BaseHTTPRequestHandler):
         saved = int(out.get('choices_saved') or 0)  # GEL-026-C1: yolda seçilenler eserin kararı oldu
         tail = f' Yolda seçtiğim {saved} kararı eserin kararlarına ekledim.' if saved else ''
         if kind == 'share':
+            with database() as db:  # GEL-026-C4: kapak seçimi bekleniyorsa tek cümle
+                tail += kapak.share_note(db, out.get('work') or '', plats)
             return 'Paylaşıma verdim' + (': ' + ', '.join(plats) if plats else '') + '.' + tail
         return ('Rica ederim.' if thanks else 'Tamam, kapattım.') + tail
 
@@ -6500,6 +6523,8 @@ def publication_tick():
         status, result = send_publication(entry)
         with database() as db:
             finish_publication(db, entry['id'], status, result)
+        if status == 'Özel video yüklendi':  # GEL-026-C4: seçilen kapak videoya takılır
+            apply_cover(entry['work'] or '', entry['id'])
         return
     try:
         if check:

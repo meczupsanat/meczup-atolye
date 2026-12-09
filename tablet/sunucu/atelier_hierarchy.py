@@ -43,6 +43,8 @@ import keep_split
 import secret_store
 import toplu_karar
 import usta
+import kaynak_dunya
+import kapak
 import workspace_tools as studio
 
 
@@ -859,6 +861,9 @@ def _specialist_prompt(db, work, stage, goal_text, stage_index, total_stages, re
         envelope['bolum_recetesi'] = recete
     # GEL-026-C3: yaratıcı odada önce klişeyi yaz sonra yık (ilk yazan) / denetle (eleştiren) + seri defteri
     envelope.update(usta.prompt_part(db, work, room, (agent_step or {}).get('role') or ('solo' if agent_step else '')))
+    # GEL-026-C4: kaynak dünya (İz ve Gölge), boş süs yasağı, sahibin kaydına dokunma; yayın paketinde kapak adayları
+    envelope.update(kaynak_dunya.prompt_part(db, work, room, (agent_step or {}).get('role') or ''))
+    envelope.update(kapak.prompt_part(db, work, room))
     kutup = kutuphane.card(db, work, room)  # GEL-026-B6: önce kütüphanede ara; reddedilen istemi tekrarlama
     if kutup:
         envelope['kutuphane'] = kutup
@@ -2384,6 +2389,11 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
             ledger = usta.freeze(db, root, run_id, work_id, contract)  # GEL-026-C3: seri defteri + klişe sayımı
             if usta.count_line(ledger):
                 _log_event(db, run_id, work_id, 'Meczup', 'Meczup', 'meczup_internal', 'cliche_ledger', usta.count_line(ledger))
+            import dubbing_studio  # GEL-026-C4: onaylı işin dublaj sesi dilin ses kimliği olur (kapsamda yoksa)
+            locked = dubbing_studio.freeze_identity(db, work_id)
+            if locked:
+                _log_event(db, run_id, work_id, 'Meczup', 'Meczup', 'meczup_internal', 'voice_identity',
+                           'Ses kimliği: ' + ', '.join(f'{lang} → {voice}' for lang, voice in locked))
             read = db.execute("SELECT text FROM meczup_package_reads WHERE run=? AND state='done' "
                               "ORDER BY revision DESC LIMIT 1", (run_id,)).fetchone() if db.execute(
                 "SELECT 1 FROM sqlite_master WHERE name='meczup_package_reads'").fetchone() else None

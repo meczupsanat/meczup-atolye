@@ -218,14 +218,14 @@ Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35
 | web/automation-studio.js:1080 | düğme | Dublajı kapat / Dublajı aç | ayar | G36 |
 | web/automation-studio.js:1081 | düğme | Varsayılana dön | ayar | G36 |
 | web/automation-studio.js:1092 | form | Global dublaj ses kaydı üret (WAV) | karar | G37 |
-| web/automation-studio.js:1105 | düğme | WAV indir | çıktı | G34 |
-| web/automation-studio.js:1124 | düğme | Geri al | vazgeç | G38 |
-| web/automation-studio.js:1162 | düğme | Tüm platformlarda güven | ayar | G36 |
-| web/automation-studio.js:1164 | düğme | Güveni geri çek | ayar | G36 |
-| web/automation-studio.js:1170 | düğme | Yeniden güven | ayar | G36 |
-| web/automation-studio.js:1201 | düğme | Kaldır | karar | G37 |
-| web/automation-studio.js:1208 | form | Kalıp ekle | ayar | G36 |
-| web/automation-studio.js:1218 | form | Eşiği kaydet | ayar | G36 |
+| web/automation-studio.js:1110 | düğme | WAV indir | çıktı | G34 |
+| web/automation-studio.js:1129 | düğme | Geri al | vazgeç | G38 |
+| web/automation-studio.js:1167 | düğme | Tüm platformlarda güven | ayar | G36 |
+| web/automation-studio.js:1169 | düğme | Güveni geri çek | ayar | G36 |
+| web/automation-studio.js:1175 | düğme | Yeniden güven | ayar | G36 |
+| web/automation-studio.js:1206 | düğme | Kaldır | karar | G37 |
+| web/automation-studio.js:1213 | form | Kalıp ekle | ayar | G36 |
+| web/automation-studio.js:1223 | form | Eşiği kaydet | ayar | G36 |
 | web/calisma.js:39 | düğme | «label» | istek | G33 |
 | web/calisma.js:72 | düğme | Son eser () «…» | istek | G33 |
 | web/calisma.js:78 | düğme | Başka eser · Başlat | karar | G37 |

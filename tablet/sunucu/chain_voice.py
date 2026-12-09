@@ -182,6 +182,9 @@ def _packages(db, titles, since):
             import usta  # GEL-026-C3: sonuçtan sonra Meczup'un usta gözü (okuma bittiyse, bir kez)
             if usta.offer(db, row['run'], row['revision_round']):
                 posted += 1
+            import kapak  # GEL-026-C4: kapak adayları varsa son seçimi Meczup sorar (Bugün'e de düşer)
+            if kapak.ask(db, row['run'], row['revision_round']):
+                posted += 1
             continue
         direct = row['supervisor'] and row['supervisor'] != 'Meczup'
         room = row['supervisor'] if direct else ''
