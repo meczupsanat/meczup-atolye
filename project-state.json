@@ -104,7 +104,7 @@
     "gel026_architecture_evolution": "docs/gelistirmeler/GEL-026-mimari-evrim-ve-esin-plani.md",
     "final_scope": "docs/SON_HAL.md"
   },
-  "next_action": "0.86-test.2 Kapanış: SON_HAL 8f ve GEL-026-A..D tamam (D4 a0365e7). Dış inceleme Dİ-1..Dİ-4 tamam (SON_HAL 8f; PR #49 tam CI yeşil, koşu 48411277003). Sıradaki tek iş: PR #49 CI yeşil → imzasız APK'yı CI'dan indir → MatePad'de Termux .p12 imza + kurulum (sahip) → S29 kabul sihirbazı → S17 Eşik Bölüm 2 gerçek iş (ölçüt: bölüm yayında; o güne dek yeni özellik yok, yalnız düzeltme — SON_HAL 8f Dİ-2) → main birleştirmesi; sonra depo yeniden Private.",
+  "next_action": "0.86-test.2 Kapanış: SON_HAL 8f ve GEL-026-A..D tamam (D4 a0365e7). Dış inceleme Dİ-1..Dİ-4 tamam (SON_HAL 8f; PR #49 tam CI yeşil, son koşu 48420916208 @9f9b441). Sıradaki tek iş: PR #49 CI yeşil → imzasız APK'yı CI'dan indir → MatePad'de Termux .p12 imza + kurulum (sahip) → S29 kabul sihirbazı → S17 Eşik Bölüm 2 gerçek iş (ölçüt: bölüm yayında; o güne dek yeni özellik yok, yalnız düzeltme — SON_HAL 8f Dİ-2) → main birleştirmesi; sonra depo yeniden Private.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,
