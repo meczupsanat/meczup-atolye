@@ -1791,8 +1791,35 @@ def chat_result_pick(work, choice, room='', agent=''):
     return _chat_result_link(row['quote'], choice)
 
 
+def chat_video(work, content, room='', agent=''):
+    """M21: sohbette verilen YouTube videosu esere bağlanır ve günlük takibe girer (yalnız okuma).
+    İçerik "durdur …" ile başlarsa takip kapanır."""
+    text = str(content or '')
+    found = re.search(r'https://\S+', text)
+    try:
+        video = video_id(found.group(0).rstrip('.,);')) if found else ''
+    except ValueError:
+        video = ''
+    if not video and re.fullmatch(r'[A-Za-z0-9_-]{11}', text.strip()):
+        video = text.strip()
+    if not video:
+        return 'Videonun YouTube bağlantısını bulamadım.', None
+    with database() as db:
+        title = studio.work_row(db, work)['title']
+    if re.match(r'\s*(durdur|bırak|birak|takibi (kapat|durdur|bırak))', sohbet_eylem.tr_lower(text)):
+        account = YOUTUBE.account()
+        with database() as db:
+            db.execute('BEGIN IMMEDIATE')
+            work_reporting.set_tracking(db, work, (account or {}).get('id', ''), video, False)
+        return f'{title} eserindeki videonun günlük takibini durdurdum.', None
+    report = work_reporting.link_and_track(database, YOUTUBE, work, video)
+    views = (report.get('metrics') or {}).get('views')
+    tail = f' (son 28 gün: {views:,} izlenme)'.replace(',', '.') if isinstance(views, int) else ''
+    return f'“{report.get("title") or video}” videosunu {title} eserine bağladım; her gün kendim ölçüyorum{tail}.', None
+
+
 sohbet_eylem.HOOKS.update(drive=chat_drive, drive_pick=chat_drive_pick, trade=chat_trade, result=chat_result,
-                          result_pick=chat_result_pick)
+                          result_pick=chat_result_pick, video=chat_video)
 
 
 def kick_suno():
@@ -5707,6 +5734,7 @@ def reporting_worker(stop=None):
         if stop.is_set():
             break
         try:
+            work_reporting.auto_track(database, YOUTUBE, stop)  # M21: Atölye'den yayımlanan video kendiliğinden takipte
             work_reporting.tracking_cycle(database, YOUTUBE, stop)
             kampanya_sonuc.cycle(database, YOUTUBE, stop)  # M22: kampanya sonucunu Meczup yazar, sahip onaylar
             once_sonra.cycle(database, YOUTUBE, stop)  # M19: kapak/başlık/açıklama değişince önce/sonra tek satır

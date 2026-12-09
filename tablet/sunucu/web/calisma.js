@@ -2832,7 +2832,10 @@ async function showWorkAnalysis(id) {
       await showWorkAnalysis(work.id);
     });
     fetchReport.form.append(studioField('YouTube video bağlantısı', url), fetchReport.action);
-    panel.append(element('p', 'Bağlı kanal · ' + data.account.title + ' · takipteki videolar her gün kendiliğinden ölçülür; Atölye’den yayımlanan bölümler zaten ölçülüyor.'), fetchReport.form);
+    // M21: Atölye'den yayımlanan videolar kendiliğinden esere bağlanır ve takibe girer (work_reporting.auto_track);
+    // başka bir videoyu bağlamak sohbette de olur (d2 türü video). Form yalnız kapalı Elle'de.
+    panel.append(element('p', 'Bağlı kanal · ' + data.account.title + ' · Atölye’den yayımlanan videolar kendiliğinden esere bağlanır ve her gün ölçülür.'),
+      elleSecenekler(fetchReport.form));
   }
 
   if (data.tracking.length) {

@@ -6,14 +6,14 @@ Bu dosya `python3 scripts/m17_istek_listesi.py` ile üretilir; elle düzenleme. 
 
 | Söylenerek | Sayı | Anlamı |
 | --- | --- | --- |
-| Evet | 93 | Sohbette söylenince aynı iş olur; form/düğme "Elle seçenekler" altına iner. |
-| Kısmen | 20 | Söylenebilir ama bir parça sahipte kalır (dosya, tutar, karar). |
+| Evet | 92 | Sohbette söylenince aynı iş olur; form/düğme "Elle seçenekler" altına iner. |
+| Kısmen | 21 | Söylenebilir ama bir parça sahipte kalır (dosya, tutar, karar). |
 | Hayır | 41 | Söylemenin kendisi, dosya seçimi ya da gezinme; söylenecek iş değil. |
 | Sınıf yanlış | 7 | "İstek" değil: karar ya da çıktı sınıfına alınmalı (envanter düzeltmesi). |
 
-Söylenebilenlerin (Evet + Kısmen) gideceği yer: Meczup 55 · Oda sohbeti 46 · Ajan sohbeti 12.
+Söylenebilenlerin (Evet + Kısmen) gideceği yer: Meczup 56 · Oda sohbeti 45 · Ajan sohbeti 12.
 
-**Önce otomasyon (GEL-026 §1.2, sahip 8 Aralık):** para harcamayan, her zaman onay listesinde olmayan, sanatsal/hukuki son yargı istemeyen ve dış API'si olan işlem elle kalmaz. Bu ölçüyle **23 öğe söylemeye bile gerek kalmadan kendiliğinden** olabilir ("Kendiliğinden" sütunu). Geri kalan "Evet/Kısmen" öğeler senin isteğinle başlayan işlerdir (ne istediğini sen söylersin); onların formları da kapalı "Elle seçenekler" altına iner.
+**Önce otomasyon (GEL-026 §1.2, sahip 8 Aralık):** para harcamayan, her zaman onay listesinde olmayan, sanatsal/hukuki son yargı istemeyen ve dış API'si olan işlem elle kalmaz. Bu ölçüyle **22 öğe söylemeye bile gerek kalmadan kendiliğinden** olabilir ("Kendiliğinden" sütunu). Geri kalan "Evet/Kısmen" öğeler senin isteğinle başlayan işlerdir (ne istediğini sen söylersin); onların formları da kapalı "Elle seçenekler" altına iner.
 
 | # | Dosya:satır | Öğe | Ne başlatıyor | Kendiliğinden | Söylenerek | Kime | Neden |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -53,27 +53,27 @@ Söylenebilenlerin (Evet + Kısmen) gideceği yer: Meczup 55 · Oda sohbeti 46 �
 | 34 | calisma.js:1626 | Yayın bağlantısını kaydet | Yayımlanmış içeriğin bağlantısını kaydeder | Evet — Atölye'den yayımlanan içeriğin bağlantısı kendiliğinden kaydedilir. | Evet | Meczup | Bağlantı mesajla verilir. |
 | 35 | calisma.js:1676 | Fırsatı kaydet | Fırsat / yarışma kaydı açar | Evet — Yapıldı (M17-c6): radar ve oda taramaları çağrıları kendisi işler (GEL-025 K9); kendin eklemek/düzeltmek Elle’de. | Evet | Oda sohbeti: Analiz Masası | Fırsat takibi Analiz Masası'nın işi. |
 | 36 | calisma.js:1724 | Kartı düzenle | Yayın / kart taslağını düzenleme ekranını açar | — | Evet | Oda sohbeti: Sosyal Medya | “Açıklamayı kısalt” denir; ekran yedekte. |
-| 37 | calisma.js:1817 | Veriyi getir | Ölçüm verisini çeker | Evet — Atölye'den yayımlanan her video esere bağlanır, ölçümü kendiliğinden çekilir (M21). | Evet | Oda sohbeti: Analiz Masası | Ölçüm bağlı hesaptan çekilir (M21). |
+| 37 | calisma.js:1817 | Veriyi getir | Ölçüm verisini çeker | Evet — Google raporları (Search Console, Ads, AdSense, Gmail) bağlı hesaptan kendiliğinden (M21 sonrası). | Evet | Oda sohbeti: Analiz Masası | Ölçüm bağlı hesaptan çekilir (M21). |
 | 38 | calisma.js:1903 | Kaydet | Model bildirimini kabul eder | — | Sınıf yanlış | — | Karar sınıfına alınmalı (bildirime evet). |
 | 39 | calisma.js:1973 | «boş» | Sohbet çalışma biçimi düğmesi / eser kartı açma / Bugün satırı açma | — | Hayır | — | Gezinme ya da ayar menüsü (gezinme sınıfına alınmalı). |
 | 40 | calisma.js:2451 | Kaynak ses aralığını sabitle | Kurgu için kaynak ses aralığını sabitler | Evet — Yapıldı (M17-c5): kampanya işinin fırsat kaynağı teslime kendisi bağlanır; aralık seçilmezse ses bütünüyle kullanılır. Başka kaynak ya da bölüm seçmek Elle’de. | Evet | Oda sohbeti: Görsel ve Kurgu | “Vokal 0:12–1:40 arası” denir. |
 | 41 | calisma.js:2482 | görevini aç «…» | Destek görevinin ekip işini açar | — | Hayır | — | Gezinme. |
 | 42 | calisma.js:2710 | «labels[action]» | Açık işte teslim / düzelt / onayla eylemleri | — | Kısmen | Ajan sohbeti | Teslim ve düzeltme söylenebilir; onay karar sınıfında kalmalı. |
-| 43 | calisma.js:2829 | Bu videoyu esere bağla ve takip et | Videoyu esere bağlar, ölçüm takibine alır | Evet — Atölye'den yayımlanan her video esere bağlanır, ölçümü kendiliğinden çekilir (M21). | Evet | Oda sohbeti: Analiz Masası | “Şu videoyu Eşik'e bağla, takip et” denir. |
-| 44 | calisma.js:2872 | Kampanya taslağına al | Cevabı kampanya taslağına aktarır | — | Evet | Oda sohbeti: Pazarlama | Pazarlama odasının işi. |
-| 45 | calisma.js:2946 | Takibe ekle | Videoyu esere bağlar, ölçüm takibine alır | Evet — Atölye'den yayımlanan her video esere bağlanır, ölçümü kendiliğinden çekilir (M21). | Evet | Oda sohbeti: Analiz Masası | “Şu videoyu Eşik'e bağla, takip et” denir. |
-| 46 | calisma.js:2970 | «entry.document_name» | Muhasebe belgesini açar / günceller | — | Kısmen | Oda sohbeti: Muhasebe | Güncelleme söylenebilir; belge dosyası sahipten gelir. |
-| 47 | calisma.js:2974 | Belgeyi güncelle | Muhasebe belgesini açar / günceller | — | Kısmen | Oda sohbeti: Muhasebe | Güncelleme söylenebilir; belge dosyası sahipten gelir. |
-| 48 | calisma.js:3052 | «work.title» | Listeden eseri / yayını açar | — | Hayır | — | Gezinme. |
-| 49 | calisma.js:3105 | «item.title» | Listeden eseri / yayını açar | — | Hayır | — | Gezinme. |
-| 50 | calisma.js:3198 | Kaynağı teslim sürümüne ekle | Kaynak dosyayı teslim sürümüne bağlar | Evet — Yapıldı (M17-c5): kampanya işinin fırsat kaynağı teslime kendisi bağlanır; aralık seçilmezse ses bütünüyle kullanılır. Başka kaynak ya da bölüm seçmek Elle’de. | Evet | Ajan sohbeti | Teslimi hazırlayan ajanın işi. |
-| 51 | calisma.js:3215 | Denetim sonucunu kaydet | Elle denetim / değerlendirme sonucu yazar | — | Kısmen | Oda sohbeti (ilgili oda) | Oda denetimi kendiliğinden; sahibin kendi değerlendirmesi söylenebilir. |
-| 52 | calisma.js:3293 | Değerlendirmeyi kaydet | Elle denetim / değerlendirme sonucu yazar | — | Kısmen | Oda sohbeti (ilgili oda) | Oda denetimi kendiliğinden; sahibin kendi değerlendirmesi söylenebilir. |
-| 53 | calisma.js:3332 | Sesi yerelde oku ve sahne planını kaydet | Sesten sahne planı çıkarır | Evet — Yapıldı (M17-c5): üretimde sahne planı film tahtasında sesten kendisi çıkar; KURGU-01 ajan denemesi Elle’de. | Evet | Oda sohbeti: Görsel ve Kurgu | Kurgu odasının işi; “sesten sahne planı çıkar”. |
-| 54 | calisma.js:3433 | Klasöre yerleştir | Dosyayı oda/ajan klasörüne taşır | Evet — Yapıldı (M17-c5): yüklenen dosya türüne ve eserin odalarına göre kendisi yerleşir; değiştirmek “Elle seçenekler · klasörü değiştir”. | Evet | Meczup | “Bu dosya Kurgu'nun kaynaklarına” denir; çoğu zaman kendiliğinden. |
-| 55 | calisma.js:3472 | Araç seçeneği ekle | Ajana üretim aracı ekler / araç önerisi ister | — | Evet | Ajan sohbeti | Ajanın kendi araç önerisi sohbetten. |
-| 56 | calisma.js:3571 | Ajandan araç önerisi al | Ajana üretim aracı ekler / araç önerisi ister | Evet — Düzeltmelerinden kural/beceri/araç önerisi kendiliğinden çıkar (GEL-026-B). | Evet | Ajan sohbeti | Ajanın kendi araç önerisi sohbetten. |
-| 57 | calisma.js:3722 | Sonucu seçilen işe bağla | Kaydı kendiliğinden tamamlanan elle üretim sonucunu seçilen işe bağlar | — | Kısmen | Meczup | Yapıldı (M17-d2): doğal cümleyle söylenir, Meczup ya da oda kendisi yapar (kalıp yok). Kayıt kendiliğinden (M17-c4); hangi işe bağlanacağı sahibin seçimi, “bu sonucu Kurgu işine bağla” denebilir. |
+| 43 | calisma.js:2829 | Bu videoyu esere bağla ve takip et | Videoyu esere bağlar, ölçüm takibine alır | Evet — Yapıldı (M21-a): Atölye'den yayımlanan her video esere bağlanır, ölçümü kendiliğinden çekilir. | Evet | Oda sohbeti: Analiz Masası | Yapıldı (M21-a): Atölye'den yayımlanan video kendiliğinden esere bağlanır ve takibe girer; başka video sohbette verilince bağlanır; form kapalı “Elle seçenekler” altında. |
+| 44 | calisma.js:2875 | Kampanya taslağına al | Cevabı kampanya taslağına aktarır | — | Evet | Oda sohbeti: Pazarlama | Pazarlama odasının işi. |
+| 45 | calisma.js:2949 | Takibe ekle | Ödeme / tahsilat vadesini takibe ekler (eser muhasebesi; video değil) | — | Kısmen | Meczup | M21 listesine yanlış yazılmıştı: ödeme/tahsilat formu, kapalı “Yeni ödeme veya tahsilat” altında; API'siz tutar sahipten. |
+| 46 | calisma.js:2973 | «entry.document_name» | Muhasebe belgesini açar / günceller | — | Kısmen | Oda sohbeti: Muhasebe | Güncelleme söylenebilir; belge dosyası sahipten gelir. |
+| 47 | calisma.js:2977 | Belgeyi güncelle | Muhasebe belgesini açar / günceller | — | Kısmen | Oda sohbeti: Muhasebe | Güncelleme söylenebilir; belge dosyası sahipten gelir. |
+| 48 | calisma.js:3055 | «work.title» | Listeden eseri / yayını açar | — | Hayır | — | Gezinme. |
+| 49 | calisma.js:3108 | «item.title» | Listeden eseri / yayını açar | — | Hayır | — | Gezinme. |
+| 50 | calisma.js:3201 | Kaynağı teslim sürümüne ekle | Kaynak dosyayı teslim sürümüne bağlar | Evet — Yapıldı (M17-c5): kampanya işinin fırsat kaynağı teslime kendisi bağlanır; aralık seçilmezse ses bütünüyle kullanılır. Başka kaynak ya da bölüm seçmek Elle’de. | Evet | Ajan sohbeti | Teslimi hazırlayan ajanın işi. |
+| 51 | calisma.js:3218 | Denetim sonucunu kaydet | Elle denetim / değerlendirme sonucu yazar | — | Kısmen | Oda sohbeti (ilgili oda) | Oda denetimi kendiliğinden; sahibin kendi değerlendirmesi söylenebilir. |
+| 52 | calisma.js:3296 | Değerlendirmeyi kaydet | Elle denetim / değerlendirme sonucu yazar | — | Kısmen | Oda sohbeti (ilgili oda) | Oda denetimi kendiliğinden; sahibin kendi değerlendirmesi söylenebilir. |
+| 53 | calisma.js:3335 | Sesi yerelde oku ve sahne planını kaydet | Sesten sahne planı çıkarır | Evet — Yapıldı (M17-c5): üretimde sahne planı film tahtasında sesten kendisi çıkar; KURGU-01 ajan denemesi Elle’de. | Evet | Oda sohbeti: Görsel ve Kurgu | Kurgu odasının işi; “sesten sahne planı çıkar”. |
+| 54 | calisma.js:3436 | Klasöre yerleştir | Dosyayı oda/ajan klasörüne taşır | Evet — Yapıldı (M17-c5): yüklenen dosya türüne ve eserin odalarına göre kendisi yerleşir; değiştirmek “Elle seçenekler · klasörü değiştir”. | Evet | Meczup | “Bu dosya Kurgu'nun kaynaklarına” denir; çoğu zaman kendiliğinden. |
+| 55 | calisma.js:3475 | Araç seçeneği ekle | Ajana üretim aracı ekler / araç önerisi ister | — | Evet | Ajan sohbeti | Ajanın kendi araç önerisi sohbetten. |
+| 56 | calisma.js:3574 | Ajandan araç önerisi al | Ajana üretim aracı ekler / araç önerisi ister | Evet — Düzeltmelerinden kural/beceri/araç önerisi kendiliğinden çıkar (GEL-026-B). | Evet | Ajan sohbeti | Ajanın kendi araç önerisi sohbetten. |
+| 57 | calisma.js:3725 | Sonucu seçilen işe bağla | Kaydı kendiliğinden tamamlanan elle üretim sonucunu seçilen işe bağlar | — | Kısmen | Meczup | Yapıldı (M17-d2): doğal cümleyle söylenir, Meczup ya da oda kendisi yapar (kalıp yok). Kayıt kendiliğinden (M17-c4); hangi işe bağlanacağı sahibin seçimi, “bu sonucu Kurgu işine bağla” denebilir. |
 | 58 | chat-workspace.js:56 | − | Sohbet penceresini küçültür / kapatır | — | Hayır | — | Pencere denetimi; iş başlatmaz (gezinme sınıfına alınmalı). |
 | 59 | chat-workspace.js:67 | × | Sohbet penceresini küçültür / kapatır | — | Hayır | — | Pencere denetimi; iş başlatmaz (gezinme sınıfına alınmalı). |
 | 60 | chat-workspace.js:78 | «title» | Açık sohbet sekmesine geçer | — | Hayır | — | Gezinme; iş başlatmaz. |

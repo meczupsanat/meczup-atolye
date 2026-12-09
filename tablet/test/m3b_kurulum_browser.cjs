@@ -95,6 +95,10 @@ finally:
     // 2. Performans: tek adımda esere bağla + günlük takip.
     await page.evaluate(work => showWorkAnalysis(work), info.work);
     assert.equal(await content.getByRole('button', {name: /^Son 28 günü sorgula/}).count(), 0);
+    // M21: Atölye dışında yüklenmiş videoyu bağlamak yalnız kapalı "Elle seçenekler"de (kendi yayınları kendiliğinden).
+    const elle = content.locator('details.elle-secenekler').filter({has: page.getByLabel('YouTube video bağlantısı', {exact: true})});
+    assert.equal(await elle.evaluate(d => d.open), false);
+    await elle.locator('summary').click();
     await content.getByLabel('YouTube video bağlantısı', {exact: true}).fill('https://www.youtube.com/watch?v=abcdefghijk');
     await content.getByRole('button', {name: 'Bu videoyu esere bağla ve takip et', exact: true}).click();
     await waitForPageState(page, async work => {

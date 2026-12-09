@@ -244,7 +244,7 @@ def handle(db, message, *, work='', room='', agent='', root=None):
 
 KINDS = {
     'drive': 'drive', 'sahne': 'scenes', 'sanal işlem': 'trade', 'sanal': 'trade', 'eser': 'work',
-    'sonuç': 'result', 'sonuc': 'result', 'kampanya': 'campaign',
+    'sonuç': 'result', 'sonuc': 'result', 'kampanya': 'campaign', 'video': 'video',
     'karar': 'decision', 'not': 'note', 'kaynak': 'source', 'bağlantı': 'link', 'baglanti': 'link',
     'esin': 'atlas', 'gündem': 'agenda', 'gundem': 'agenda', 'fikir': 'idea', 'hata': 'error',
     'oda': 'room', 'seri': 'series',
@@ -257,15 +257,16 @@ PROMPT_RULE = (
     '— bir eserin ya da odanın kararı (ör. “<eser>’de dublaj olmasın”), masaya not, kaynak ya da bağlantı, esin, süreli '
     'gündem, Atölye için sonraki tur fikri, hata bildirimi, esere oda açma, seriye bağlama, eser açma/güncelleme, sahne '
     'listesini düzenleme, Drive’dan esere dosya alma, sanal portföy işlemi, son üretim sonucunu bir işe bağlama, '
-    'kampanyaya yapılan harcama ya da gelen gelir — '
+    'kampanyaya yapılan harcama ya da gelen gelir, bir YouTube videosunu esere bağlayıp takip etme — '
     'bunu sen yaparsın: yanıtın en sonuna her biri için ayrı bir satır ekle: ⟦kaydet|tür|eser adı|içerik⟧. Türler: '
     'karar, not, kaynak, bağlantı, esin, gündem, fikir, hata, oda, seri, eser, sahne, drive, sanal işlem, sonuç, '
-    'kampanya. Eser '
+    'kampanya, video. Eser '
     'adı bilinmiyorsa boş bırak. İçerik sahibin sözünün kısa, açık hâlidir (bağlantıda önce https adresi; gündemde süre '
     'varsa sonda “(N gün)”; odada oda adı; seride seri adı; eserde “ad=…; tür=Video|Şarkı|Kitap|Araştırma|Diğer; '
     'odalar=Kurgu, Müzik”; sahnede “sil 3; taşı 3 son; ekle 2: tarif” gibi sıra numaralı adımlar; drive’da aranacak '
     'dosya adı; sanal işlemde “al BTC 0.01” ya da “sat ETH 2”; sonuçta bağlanacak işin ya da odanın adı; kampanyada “harcama 150 TL” ya da “gelir 300 TL”, '
-    'kampanya adı biliniyorsa sonda). Sahip yalnız soruyor, '
+    'kampanya adı biliniyorsa sonda; videoda video adresi, takibi bırakmak için başına “durdur”). '
+    'Sahip yalnız soruyor, '
     'tartışıyor ya da fikir yokluyorsa kaydetme. Kayıt mı değil mi emin değilsen kaydetme; ⟦sor|tür|eser adı|içerik⟧ '
     'satırı ekle ve yanıtın son cümlesi tek satırlık soru olsun (ör. “Bunu <eser> kararı olarak ekleyeyim mi?”). '
     'Gizli satırı açıklama, sahibe kayıt biçimi öğretme, kaydettiğini ayrıca yazma (onay satırını Atölye ekler).'
@@ -322,7 +323,7 @@ def parse_tags(text):
     return clean, found
 
 
-EXTERNAL = ('drive', 'trade', 'result')  # dış servis ya da kendi işlemini açan işler: ``HOOKS`` ile
+EXTERNAL = ('drive', 'trade', 'result', 'video')  # dış servis ya da kendi işlemini açan işler: ``HOOKS`` ile
 HOOKS = {}  # atolye.py doldurur: drive_search(text) · drive_import(work, file) · trade(work, side, symbol, qty) ·
 #             result_link(work, room, agent, hint) → (cevap, bekleyen|None)
 
