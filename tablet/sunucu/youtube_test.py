@@ -164,6 +164,18 @@ class PrivateTest:
         import youtube_analytics
         return youtube_analytics.collect(self, request, account_id, video, start, end)
 
+    def thumbnail_digest(self, url):
+        """M19: kapak değişimini görmek için küçük resmin özeti (yalnız *.ytimg.com, belirteçsiz, ≤256 KB)."""
+        import hashlib
+        parts = urlsplit(str(url or ''))
+        if parts.scheme != 'https' or not (parts.hostname or '').endswith('.ytimg.com'):
+            raise ValueError('Küçük resim adresi YouTube görsel sunucusunda değil.')
+        with build_opener(NoRedirect()).open(Request(url), timeout=15) as response:
+            raw = response.read(256 * 1024 + 1)
+        if not raw or len(raw) > 256 * 1024:
+            raise ValueError('Küçük resim boyutu doğrulanamadı.')
+        return hashlib.sha256(raw).hexdigest()
+
     def episode_metadata(self, account_id, video):
         if not re.fullmatch(r'[A-Za-z0-9_-]{11}',video):raise ValueError('Video kimliği geçersiz.')
         token,_=self._access(account_id)

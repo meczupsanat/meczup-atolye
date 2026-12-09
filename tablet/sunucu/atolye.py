@@ -160,6 +160,7 @@ import character_engine
 import sohbet_eylem
 import meczup_ihtiyac
 import kampanya_sonuc
+import once_sonra
 import community_sync
 import dubbing_studio
 from youtube_test import PrivateTest, UploadOutcomeUnknown, video_id
@@ -547,6 +548,7 @@ def initialize():
         sohbet_eylem.initialize(db)
         meczup_ihtiyac.initialize(db)
         kampanya_sonuc.initialize(db)  # M22
+        once_sonra.initialize(db)  # M19
         meczup_planner.initialize(db)
         meczup_final_read.initialize(db)
         meczup_routing.initialize(db)
@@ -5707,6 +5709,7 @@ def reporting_worker(stop=None):
         try:
             work_reporting.tracking_cycle(database, YOUTUBE, stop)
             kampanya_sonuc.cycle(database, YOUTUBE, stop)  # M22: kampanya sonucunu Meczup yazar, sahip onaylar
+            once_sonra.cycle(database, YOUTUBE, stop)  # M19: kapak/başlık/açıklama değişince önce/sonra tek satır
             youtube_languages.cycle(database,asset_root(),YOUTUBE,stop)
             youtube_visibility.cycle(database,asset_root(),YOUTUBE,stop)
             # M17-c3: sağlayıcıda takılan gizli video/dil işlemi bir kez kendiliğinden kurtarılır (yeni POST yok).
