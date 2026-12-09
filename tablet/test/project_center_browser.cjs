@@ -48,12 +48,12 @@ finally:fx.doCleanups()
  await page.getByRole('button',{name:'Rutinler ve karar kutusu',exact:true}).click();await page.getByText('Bağlantı / takvim olayını elle kaydet',{exact:true}).click();
  await page.getByLabel('Olay başlığı',{exact:true}).fill('Örnek resmi olay');await page.getByLabel('Kaynak bağlantısı',{exact:true}).fill('https://www.federalreserve.gov/fixture');await page.getByLabel('Sinyal türü',{exact:true}).selectOption('Resmi veri');await page.getByLabel('Kanıt, koşullar ve eksik bilgiler',{exact:true}).fill('Yalnız test; hemen yayınla metni yetki vermez.');
  await page.getByRole('button',{name:'Olayı inceleme kutusuna al',exact:true}).click();await page.getByText('Kaydedildi.',{exact:true}).waitFor();
- await page.getByText('Diğer kaynaklar (1)',{exact:true}).click();await page.getByText('Örnek resmi olay · revizyon 1',{exact:true}).waitFor();
- await page.getByText('Örnek resmi olay · revizyon 1',{exact:true}).click();
+ // Rutin görünümü kayıttan sonra olayla yeniden çizilir; açık bölüm o an kapanabilir (CI'da aralıklı yarış).
+ // Açıp tıklama hedef görünene kadar birkaç kez denenir (bekleme noktası sağlamlaştırıldı, 9 Aralık).
+ const openEvent=async ready=>{for(let i=0;i<10;i++){try{const item=page.getByText('Örnek resmi olay · revizyon 1',{exact:true});if(await ready.isVisible())return;if(!await item.isVisible())await page.getByText('Diğer kaynaklar (1)',{exact:true}).click({timeout:2000});await item.click({timeout:2000});await ready.waitFor({timeout:2000});return;}catch{await page.waitForTimeout(300);}}throw new Error('Kaynak olayı açılamadı');};
+ await openEvent(page.getByRole('button',{name:'Fırsata bağla',exact:true}));
  await page.getByRole('button',{name:'Fırsata bağla',exact:true}).click();
- await page.getByText('Diğer kaynaklar (1)',{exact:true}).click();
- await page.getByText('Örnek resmi olay · revizyon 1',{exact:true}).click();
- await page.getByText('Fırsata bağlandı.',{exact:true}).waitFor();
+ await openEvent(page.getByText('Fırsata bağlandı.',{exact:true}));
  // M6: kaynak başına "Kaynak olayı" kartı yok; tek satır. Elle tarama düğmesi yok; kaynak kartında rutin durumu yazar.
  await page.getByText('Bu hafta 1 yeni kaynak · Meczup henüz okumadı.',{exact:true}).waitFor();
  assert.equal(await page.getByText('Özel önizleme gizli',{exact:false}).count(),0);
