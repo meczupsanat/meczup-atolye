@@ -33,6 +33,7 @@ WORK_STEMS = (
     'hazirla', 'yaz', 'uret', 'olustur', 'cikar', 'duzenle', 'kurgula', 'tasarla', 'planla',
     'bestele', 'cevir', 'ozetle', 'derle', 'yap', 'arastir', 'incele', 'ciz', 'seslendir',
     'tamamla', 'gelistir', 'toparla', 'hazirlat', 'yazdir', 'kurgulat', 'cikart',
+    'gonder',  # GEL-026-D1: "bülteni hazırla, listeme gönder" (gönderim yine sahibin onayıyla, S2)
 )
 _STEMS = '(' + '|'.join(WORK_STEMS) + ')'
 # 2. kişi emir: yalın kök, -(y)In, -(y)InIz, -sana/-sene (aksansız, ünlü uyumu kabaca).

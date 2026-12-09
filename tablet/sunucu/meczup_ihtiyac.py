@@ -26,7 +26,8 @@ ROOM_NAMES = {
 REPLY_DAYS = 7
 # M22 / M21-b: zincire değil başka bir kayda bağlı sorular — kendi modülleri live/decline/reply verir.
 OTHER = {'campaign_result': 'kampanya_sonuc', 'publication_link': 'elle_yayin',
-         'cover_choice': 'kapak'}  # GEL-026-C4: kapak son seçimi
+         'cover_choice': 'kapak',  # GEL-026-C4: kapak son seçimi
+         'mail_recipients': 'eposta_teslim'}  # GEL-026-D1: e-postanın alıcıları
 
 
 def _other(kind):
@@ -346,6 +347,12 @@ def items(db, work=''):
                         'work_title': titles.get(need['work'], ''), 'title': need['text'][:160], 'from': 'Meczup',
                         'question': 'Senden istiyor', 'created': need['created'], 'goal': 'Elle yayın',
                         'apply_label': 'Bağlantıyı kaydet', 'needs_answer': True})
+            continue
+        if need['kind'] == 'mail_recipients':  # GEL-026-D1: e-postanın alıcıları (adres yazılır)
+            out.append({'kind': 'owner_need', 'id': need['id'], 'need_kind': need['kind'], 'work': need['work'],
+                        'work_title': titles.get(need['work'], ''), 'title': need['text'][:160], 'from': 'Meczup',
+                        'question': 'Meczup soruyor', 'created': need['created'], 'goal': _goal(db, need['run']),
+                        'apply_label': 'Adresleri kaydet', 'needs_answer': True})
             continue
         out.append({'kind': 'owner_need', 'id': need['id'], 'need_kind': need['kind'], 'work': need['work'],
                     'work_title': titles.get(need['work'], ''), 'title': need['text'][:160],

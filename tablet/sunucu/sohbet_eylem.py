@@ -127,6 +127,11 @@ def _run(db, kind, rest, *, work='', room='', agent=''):
     Cevaplar doğal cümledir; sahibe kalıp, ekran ya da elle yol gösterilmez (sahip, 9 Aralık 2026)."""
     title = _work_title(db, work) if work else ''
 
+    if kind == 'account':  # GEL-026-D1: "X'teki spor hesabım esprili konuşsun" — hesabın kimliği (eserden bağımsız)
+        import hesap_kimligi
+        reply, undo = hesap_kimligi.from_chat(db, rest)
+        return reply, undo, ''
+
     if kind == 'note':
         import company_ops
         company_ops.change_desk_note(db, {'action': 'save', 'text': rest[:1000]})
@@ -248,6 +253,7 @@ KINDS = {
     'karar': 'decision', 'not': 'note', 'kaynak': 'source', 'bağlantı': 'link', 'baglanti': 'link',
     'esin': 'atlas', 'gündem': 'agenda', 'gundem': 'agenda', 'fikir': 'idea', 'hata': 'error',
     'oda': 'room', 'seri': 'series', 'referans': 'reference', 'ödeme': 'payment', 'odeme': 'payment', 'tahsilat': 'payment', 'vade': 'payment',
+    'hesap': 'account',  # GEL-026-D1: sosyal hesabın kimliği (D1-2 temeli)
 }
 TAG = re.compile(r'[⟦\[]{1,2}\s*(kaydet|sor)\s*\|([^⟧\]\n]{0,2100})[⟧\]]{1,2}', re.I)
 PENDING_HOURS = 12
@@ -260,10 +266,10 @@ PROMPT_RULE = (
     'kampanyaya yapılan harcama ya da gelen gelir, birinin ödeyeceği ya da bizim ödeyeceğimiz bir tutar (vade), bir YouTube videosunu esere bağlayıp takip etme, Google raporu '
     '(Search Console, AdSense, Google Ads, Gmail gelen kutusu) getirme, başkasının beğendiği bir videosunu ya da '
     'görselini (bağlantı ya da az önce eklediği dosya) örnek göstermesi (“şunun kurgusu çok iyi”, “buna benzer olsun”; '
-    'kendi videosu değil) — '
+    'kendi videosu değil), bir sosyal hesabının kimliği ya da üslubu (“X’teki spor hesabım kısa ve esprili konuşsun”) — '
     'bunu sen yaparsın: yanıtın en sonuna her biri için ayrı bir satır ekle: ⟦kaydet|tür|eser adı|içerik⟧. Türler: '
     'karar, not, kaynak, bağlantı, esin, gündem, fikir, hata, oda, seri, eser, sahne, drive, sanal işlem, sonuç, '
-    'kampanya, ödeme, video, rapor, referans. Eser '
+    'kampanya, ödeme, video, rapor, referans, hesap. Eser '
     'adı bilinmiyorsa boş bırak. İçerik sahibin sözünün kısa, açık hâlidir (bağlantıda önce https adresi; gündemde süre '
     'varsa sonda “(N gün)”; odada oda adı; seride seri adı; eserde “ad=…; tür=Video|Şarkı|Kitap|Araştırma|Diğer; '
     'odalar=Kurgu, Müzik”; sahnede “sil 3; taşı 3 son; ekle 2: tarif” gibi sıra numaralı adımlar; drive’da aranacak '
@@ -271,7 +277,7 @@ PROMPT_RULE = (
     'kampanya adı biliniyorsa sonda; ödemede “Tahsilat ya da Ödeme; karşı taraf; tutar para birimi; YYYY-AA-GG” '
     '(Tahsilat: bize ödenecek; Ödeme: bizim ödeyeceğimiz; kapandıysa başına “ödendi”, tutar ya da tarih '
     'söylenmediyse boş bırak); videoda video adresi, takibi bırakmak için başına “durdur”; raporda hizmetin adı; referansta varsa önce https '
-    'adresi, ardından sahibin neyi beğendiği). '
+    'adresi, ardından sahibin neyi beğendiği; hesapta “<platform ya da hesap adı>: <nasıl konuşacağı>”). '
     'Sahip yalnız soruyor, '
     'tartışıyor ya da fikir yokluyorsa kaydetme. Kayıt mı değil mi emin değilsen kaydetme; ⟦sor|tür|eser adı|içerik⟧ '
     'satırı ekle ve yanıtın son cümlesi tek satırlık soru olsun (ör. “Bunu <eser> kararı olarak ekleyeyim mi?”). '
@@ -567,6 +573,9 @@ def _undo(db, undo, root=None):
         studio.project(db, {'id': undo['work'], 'title': row['title'], 'kind': undo['work_kind'], 'rooms': undo['rooms']})
     elif kind == 'campaign_event':
         db.execute('DELETE FROM campaign_events WHERE id=?', (undo['id'],))
+    elif kind == 'account':  # GEL-026-D1: hesap kimliği eski hâline
+        import hesap_kimligi
+        hesap_kimligi.undo(db, undo)
     elif kind == 'payment':  # M29: "geri al" kaydı siler
         db.execute('DELETE FROM work_payments WHERE id=?', (undo['id'],))
     elif kind == 'payment_settle':

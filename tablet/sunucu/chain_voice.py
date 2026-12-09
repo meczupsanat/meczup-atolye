@@ -185,6 +185,9 @@ def _packages(db, titles, since):
             import kapak  # GEL-026-C4: kapak adayları varsa son seçimi Meczup sorar (Bugün'e de düşer)
             if kapak.ask(db, row['run'], row['revision_round']):
                 posted += 1
+            import eposta_teslim  # GEL-026-D1: alıcısı olmayan e-postada Meczup kimlere gideceğini sorar
+            if eposta_teslim.ask(db, row['run'], row['revision_round']):
+                posted += 1
             continue
         direct = row['supervisor'] and row['supervisor'] != 'Meczup'
         room = row['supervisor'] if direct else ''

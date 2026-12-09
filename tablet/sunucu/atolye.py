@@ -100,6 +100,9 @@ import stopped_runs
 import chain_keeper
 import usta
 import kapak
+import dijital_urun
+import eposta_teslim
+import zamanli_is
 import kaynak_dunya
 import model_usage
 import paid_requests
@@ -3178,6 +3181,7 @@ class Handler(BaseHTTPRequestHandler):
                 wait_id = meczup_planner.defer(db, payload, work=work)
                 row = db.execute('SELECT title FROM works WHERE id=?', (work,)).fetchone() if work else None
             WAKE.set()
+            self.repeat_note(goal, work, conversation, meczup_intent.WAIT_PREFIX + wait_id)
             return {'run': meczup_intent.WAIT_PREFIX + wait_id, 'waiting': True, 'deferred': True, 'work': work,
                     'work_title': row[0] if row else ('yeni araştırma' if work_choice == 'research' else 'yeni eser'),
                     'work_why': why, 'summary': 'Meczup işi planlıyor · birazdan başlar'}
@@ -3193,11 +3197,23 @@ class Handler(BaseHTTPRequestHandler):
                     'work_title': row[0] if row else 'yeni eser', 'work_why': '', 'summary': wait.note}
         with database() as db:
             title = db.execute('SELECT title FROM works WHERE id=?', (result['work'],)).fetchone()[0]
+        self.repeat_note(goal, result['work'], conversation, result['run'])
         source = result.get('work_source') or {}
         return {'run': result['run'], 'work': result['work'], 'work_title': title,
                 'work_why': source.get('why', '') if source.get('source') not in ('given', None) else '',
                 'summary': (result.get('room_plan') or {}).get('line')
                            or meczup_intent.stage_summary(result['stages'], room_files.ROOM_NAMES)}
+
+    def repeat_note(self, goal, work, conversation, run):
+        """GEL-026-D1: talimatta "her pazartesi / her sabah" varsa iş zamanlı olur; Meczup tek satırla söyler."""
+        try:
+            with database() as db:
+                db.execute('BEGIN IMMEDIATE')
+                line = zamanli_is.capture(db, goal, work, conversation, run)
+                if line:
+                    chain_voice.say(db, conversation, 'zamanli:' + run, line)
+        except (sqlite3.Error, ValueError) as exc:
+            print('Zamanlı iş kaydı: ' + str(exc)[:300], file=sys.stderr)
 
     def result_reply_action(self, db, message, conversation):
         """M26: mesaj, sohbete gelmiş bir sonuca verilen cevap mı? (0 token, kuralla)"""
@@ -3237,7 +3253,9 @@ class Handler(BaseHTTPRequestHandler):
                     data['room'] = act['room']
             else:
                 data.update(decision='approve')
-                if kind == 'share':
+                with database() as db:  # GEL-026-D1: e-posta sonucunda "gönder/paylaş" = e-posta; platform adı yoksa yayın açılmaz
+                    mail_only = kind == 'share' and not act['extra'] and bool(eposta_teslim.delivery(db, run, act['round']))
+                if kind == 'share' and not mail_only:
                     data.update(schedule_publications=True, publish_at=studio.stamp())
                     if act['extra']:
                         data['platforms'] = act['extra']
@@ -3261,7 +3279,11 @@ class Handler(BaseHTTPRequestHandler):
         if kind == 'share':
             with database() as db:  # GEL-026-C4: kapak seçimi bekleniyorsa tek cümle
                 tail += kapak.share_note(db, out.get('work') or '', plats)
-            return 'Paylaşıma verdim' + (': ' + ', '.join(plats) if plats else '') + '.' + tail
+                tail += dijital_urun.share_note(db, out.get('work') or '')  # GEL-026-D1: yükleme sahipte
+            mail = eposta_teslim.send(database, DB.parent, run, act['round'])  # GEL-026-D1: S2 onayı = "paylaş/gönder"
+            if mail and not plats:  # yalnız e-posta: "paylaşıma verdim" denmez, gönderimin kendisi söylenir
+                return mail.strip() + tail
+            return 'Paylaşıma verdim' + (': ' + ', '.join(plats) if plats else '') + '.' + tail + mail
         return ('Rica ederim.' if thanks else 'Tamam, kapattım.') + tail
 
     def conversation(self, data, preview=False):
@@ -3301,6 +3323,10 @@ class Handler(BaseHTTPRequestHandler):
                                                    room=context[1] or '', agent=context[2] or '', root=asset_root())
         if not preview and not cmd_reply:  # M18: işin bu sohbetten verildiyse ihtiyaca / öneriye cevap
             cmd_reply = need_reply(data.get('message', ''), chat_key)
+        if not preview and not cmd_reply:  # GEL-026-D1: "bülteni durdur" — zamanlı iş kapanır (0 token)
+            with database() as db:
+                db.execute('BEGIN IMMEDIATE')
+                cmd_reply = zamanli_is.reply(db, data.get('message', ''), chat_key)
         result_act = None
         if not cmd_reply:  # M26: oda sohbetine gelen sonuca doğal dille cevap
             with database() as db:
@@ -4566,6 +4592,10 @@ class Handler(BaseHTTPRequestHandler):
                                                            work=bound_work, root=asset_root())
                 if not cmd_reply:  # M18: Meczup'un ajan adına sorduğu ihtiyaca / oda önerisine doğal cevap (0 token)
                     cmd_reply = need_reply(data.get('message', ''), 'meczup')
+                if not cmd_reply:  # GEL-026-D1: "bülteni durdur" — zamanlı iş kapanır (0 token)
+                    with database() as db:
+                        db.execute('BEGIN IMMEDIATE')
+                        cmd_reply = zamanli_is.reply(db, data.get('message', ''), 'meczup')
                 intent = None
                 offer = None
                 result_act = None
@@ -6108,6 +6138,12 @@ def personal_worker(stop=None):
             final_read_cycle()
         except (sqlite3.Error,OSError,ValueError,RuntimeError) as exc:
             print('Meczup son paket okuması: '+str(exc)[:400],file=sys.stderr)
+        try:  # GEL-026-D1: vakti gelen zamanlı iş (her pazartesi bülten…) Meczup işi olarak yeniden açılır
+            with database() as db:
+                db.execute('BEGIN IMMEDIATE')
+                zamanli_is.cycle(db)
+        except (sqlite3.Error,OSError,ValueError,RuntimeError) as exc:
+            print('Zamanlı işler: '+str(exc)[:400],file=sys.stderr)
         try:
             plan_wait_cycle()
         except (sqlite3.Error,OSError,ValueError,RuntimeError) as exc:

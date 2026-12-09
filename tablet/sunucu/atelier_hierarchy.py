@@ -46,6 +46,10 @@ import usta
 import kaynak_dunya
 import production_quality
 import kapak
+import dijital_urun
+import eposta_teslim
+import teklif
+import hesap_kimligi
 import workspace_tools as studio
 
 
@@ -865,6 +869,10 @@ def _specialist_prompt(db, work, stage, goal_text, stage_index, total_stages, re
     # GEL-026-C4: kaynak dünya (İz ve Gölge), boş süs yasağı, sahibin kaydına dokunma; yayın paketinde kapak adayları
     envelope.update(kaynak_dunya.prompt_part(db, work, room, (agent_step or {}).get('role') or ''))
     envelope.update(kapak.prompt_part(db, work, room))
+    envelope.update(dijital_urun.prompt_part(goal_text, room))  # GEL-026-D1: niş, ürün metni, mağaza satırları
+    envelope.update(eposta_teslim.prompt_part(goal_text, room, stage_index == total_stages - 1))  # D1: e-posta teslimi
+    envelope.update(teklif.prompt_part(db, goal_text, room))  # GEL-026-D1: kanıtlı iş birliği teklifi
+    envelope.update(hesap_kimligi.prompt_part(db, room))  # GEL-026-D1: hesap kimliği + X özgünlük kuralı
     kutup = kutuphane.card(db, work, room)  # GEL-026-B6: önce kütüphanede ara; reddedilen istemi tekrarlama
     if kutup:
         envelope['kutuphane'] = kutup

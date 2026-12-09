@@ -213,7 +213,7 @@ def gmail_prepare(db, data):
     return identity
 
 
-def gmail_push(database, folder, identity, *, call=None):
+def gmail_push(database, folder, identity, *, call=None, quiet=False):
     """Gmail'de taslak oluşturur. Gönderim yok; sahip karttan "Gönder" der."""
     call = call or http
     with database() as db:
@@ -232,7 +232,7 @@ def gmail_push(database, folder, identity, *, call=None):
     with database() as db:
         db.execute('UPDATE gmail_drafts SET state=?,draft_id=?,note=?,updated=? WHERE id=?',
                    (state, draft, note, studio.stamp(), identity))
-        if state == 'taslak':
+        if state == 'taslak' and not quiet:  # GEL-026-D1: onaylı gönderimin taslağı ayrıca haber olmaz
             import chain_voice
             chain_voice.post(db, 'gmail-taslak:' + identity, chain_voice.line(
                 row['room'], 'Gmail', f"“{row['subject'][:80]}” yanıt taslağı Gmail'de hazır ({row['to_addr']}). "

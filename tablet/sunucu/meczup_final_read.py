@@ -285,7 +285,14 @@ def build_prompt(db, root, run_row, chain_row, *, room_names, check=None):
     izler = kaynak_dunya.traces(db, work, deliveries)
     import production_quality  # GEL-026-C5: yayın öncesi teknik kontrol (0 token)
     teknik = production_quality.prepublish(db, work, deliveries)['findings']
-    izler = (izler + teknik)[:8]
+    import dijital_urun  # GEL-026-D1: niş / mağaza satırı eksik (yerel ipucu)
+    urun = dijital_urun.traces(contract.get('goal', ''), deliveries)
+    import teklif  # GEL-026-D1: kanıtsız teklif (yerel ipucu)
+    kanit = teklif.traces(contract.get('goal', ''), deliveries)
+    import hesap_kimligi  # GEL-026-D1: X/Threads metninde bot izi (yerel ipucu)
+    xiz = hesap_kimligi.traces(deliveries)
+    urun = urun + kanit + xiz
+    izler = (izler + teknik + urun)[:8]
     for item in deliveries:
         item['oda'] = room_names.get(item['oda'], item['oda'])
     envelope = {
@@ -323,6 +330,8 @@ def build_prompt(db, root, run_row, chain_row, *, room_names, check=None):
             "(telifte alıntı/örnekleme/izin, hukukta sözleşme ve kişisel veri, acı gündemde üslup, gerçek kişide "
             "rıza); sorun ya da belirsizlik görürsen KARAR: DÜZELT de ve neyin sahibin kararı olduğunu yaz. " + rule
             + (kaynak_dunya.READ_RULE if izler else '') + (production_quality.READ_RULE if teknik else '')
+            + (dijital_urun.READ_RULE if len(urun) > len(kanit) + len(xiz) else '') + (teklif.READ_RULE if kanit else '')
+            + (hesap_kimligi.READ_RULE if xiz else '')
             + usta.INITIATIVE_RULE +
             "Görmediğin bir şeyi görmüş gibi yazma. "
             "Yanıtın ilk satırı yalnız 'KARAR: HAZIR' ya da 'KARAR: DÜZELT' olsun; sonra en çok 4 kısa madde, "

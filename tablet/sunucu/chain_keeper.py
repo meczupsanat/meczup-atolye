@@ -128,14 +128,16 @@ def capture(db, root, run_id, round_no):
     if not run:
         return None
     try:
-        stages = json.loads(run['contract']).get('stages') or []
+        contract = json.loads(run['contract'])
     except ValueError:
-        stages = []
+        contract = {}
+    stages = contract.get('stages') or []
+    goal_text = str(contract.get('goal') or '')
     positions = [r[0] for r in db.execute('SELECT position FROM autonomous_goal_steps WHERE goal=? ORDER BY position',
                                           (run['goal'],))] if _has(db, 'autonomous_goal_steps') else []
     import toplu_karar  # GEL-026-C1: ★ ara kararlar gövdeden ayrılır, sonucun altında tek liste olur
     toplu_karar.initialize(db)
-    texts, files, choices, covers = [], [], [], []
+    texts, files, choices, covers, raw_texts = [], [], [], [], []
     import kapak  # GEL-026-C4: KAPAK satırları sonuçtan ayrılır; Meczup adayları ayrıca sorar
     import kaynak_dunya  # GEL-026-C4: KAYNAK DÜNYA satırı sonraki odaya ve Meczup'a gider, sahibe gitmez
     for pos in positions:
@@ -145,8 +147,11 @@ def capture(db, root, run_id, round_no):
         import keep_split  # GEL-026-C2: teşhis satırı sahibe gitmez
         import usta  # GEL-026-C3: KLİŞE/YIKIM satırları sonraki odaya ve Meczup'a gider, sahibe gitmez
         import production_quality  # GEL-026-C5: VURGU satırı ölçüm içindir, sahibe gitmez
-        body, cover_lines = kapak.split(production_quality.strip_marks(
-            kaynak_dunya.strip(usta.strip(keep_split.strip_diagnosis(body)[0]))))
+        import dijital_urun  # GEL-026-D1: niş / ürün adı / mağaza satırları pakete gider, sahibe giden metne değil
+        raw_texts.append((room, body))
+        import eposta_teslim  # GEL-026-D1: E-POSTA satırları e-posta kaydına gider
+        body, cover_lines = kapak.split(production_quality.strip_marks(eposta_teslim.strip(dijital_urun.strip(
+            kaynak_dunya.strip(usta.strip(keep_split.strip_diagnosis(body)[0]))))))
         body = _clean(body)
         covers.extend(cover_lines)
         for text in picked:
@@ -163,6 +168,15 @@ def capture(db, root, run_id, round_no):
     else:  # her odanın teslimi görünsün: pay eşit bölünür, fazlası eserde
         share = max(600, RESULT_LIMIT // len(texts))
         text = '\n\n'.join(f'**{label}**\n\n{_cut(body, share)}' for label, body in texts)
+    import dijital_urun  # GEL-026-D1: Yazı teslimi PDF'e, mağaza paketi ZIP'e (0 token); sonuca tek satır
+    product = dijital_urun.package(db, root, run['work'], goal_text, raw_texts)
+    if product:
+        text = (text + '\n\n' if text else '') + product['line']
+        files = [*files, *[f for f in product['files'] if f not in files]]
+    import eposta_teslim  # GEL-026-D1: teslim e-postaysa kaydedilir; alıcı yoksa Meczup ayrıca sorar
+    mail_line = eposta_teslim.save(db, run_id, round_no, run['work'], goal_text, raw_texts)
+    if mail_line:
+        text = (text + '\n\n' if text else '') + mail_line
     db.execute('INSERT INTO chain_results(run,round,text,files,created,choices) VALUES(?,?,?,?,?,?) '
                'ON CONFLICT(run,round) DO UPDATE SET text=excluded.text,files=excluded.files,created=excluded.created,'
                'choices=excluded.choices',
@@ -214,7 +228,7 @@ def _fold(text):
 _REVISE = re.compile(r'düzelt|duzelt|değiştir|degistir|kısalt|kisalt|uzat|sadeleştir|sadelestir|yeniden yaz|baştan|bastan|'
                      r'olmamış|olmamis|yerine|ekle|çıkar|cikar|daha (kısa|kisa|uzun|sade|net|akıcı|akici|güçlü|guclu|iyi)|'
                      r'şurayı|surayi|burayı|burayi|\bolsun\b|beğenmedim|begenmedim|tekrar yaz|bir daha yaz')
-_SHARE = re.compile(r'\bpaylaş(?!ma)\w*|\bpaylas(?!ma)\w*|\byayınla\w*|\byayinla\w*')
+_SHARE = re.compile(r'\bpaylaş(?!ma)\w*|\bpaylas(?!ma)\w*|\byayınla\w*|\byayinla\w*|\bgönder(?!me)\w*|\bgonder(?!me)\w*')
 _DELETE = re.compile(r'^(bunu |onu |şunu |sunu |hepsini |bu işi |bu yazıyı |bu yaziyi )?(sil|silin|siliver|kaldır|kaldir|'
                      r'çöpe at|cope at)(iver|in|elim|ebilirsin)?( lütfen| lutfen)?[.!]*$')
 _THANKS = re.compile(r'teşekkür|tesekkur|sağ ?ol|sag ?ol|eline sağlık|eline saglik|ellerine sağlık|ellerine saglik|'
