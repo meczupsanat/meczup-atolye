@@ -132,7 +132,10 @@ def decide_skill_growth(db,data):
         # GEL-026-B2: kapsam mirası — B1 kuralı kendi çıkarılan kapsamıyla, öteki beceriler oda geneli.
         cluster=row['lesson_id'].split(':')[1] if row['lesson_id'].startswith('diff:') else ''
         rule=db.execute('SELECT scope FROM edit_rules WHERE cluster=?',(cluster,)).fetchone() if cluster else None
-        agent_skills.set_scope(db,work,row['room'],row['agent'],row['skill_id'],rule['scope'] if rule else 'oda')
+        ref=row['lesson_id'][4:] if row['lesson_id'].startswith('ref:') else ''  # GEL-026-B7: referans tekniği
+        import referans
+        agent_skills.set_scope(db,work,row['room'],row['agent'],row['skill_id'],
+                               rule['scope'] if rule else referans.scope_of(db,ref) if ref else 'oda')
         if cluster:  # GEL-026-B4: gece önerilen yeni sürüm onaylandı — önceki sürüm ve kapısı yerini bırakır
             olds=[r['id'] for r in db.execute("SELECT id FROM skill_growth_candidates WHERE work=? AND room=? AND agent=? "
                   "AND skill_id=? AND state='approved' AND id!=?",(work,row['room'],row['agent'],row['skill_id'],candidate_id))]
@@ -143,6 +146,9 @@ def decide_skill_growth(db,data):
             db.execute('UPDATE edit_rules SET candidate=? WHERE cluster=?',(candidate_id,cluster))
     db.execute('UPDATE skill_growth_candidates SET state=?,proposal_id=?,decided=? WHERE id=?',
         (decision,proposal_id,studio.stamp(),candidate_id))
+    if row['lesson_id'].startswith('ref:'):  # GEL-026-B7: alınan kural olur, alınmayan bir daha önerilmez
+        import referans
+        referans.on_decision(db,row['lesson_id'][4:],decision)
     out=dict(db.execute('SELECT * FROM skill_growth_candidates WHERE id=?',(candidate_id,)).fetchone())
     if activated:
         out['activated']=True

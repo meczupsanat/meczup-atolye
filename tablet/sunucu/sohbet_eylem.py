@@ -11,7 +11,7 @@
 
 Türler: not (masa notu) · karar (eser ya da oda kararı, hemen geçerli) · kaynak (oda hafızası; odasızsa Esin
 Atlası) · bağlantı (esere) · esin (Esin Atlası; Tasarı kapalıysa açılır) · seri · gündem (N gün) · fikir (Sonraki
-tur) · hata (hata kaydı) · oda (esere oda açar).
+tur) · hata (hata kaydı) · oda (esere oda açar) · referans (GEL-026-B7: beğenilen videodan/görselden teknik; ``referans.py``).
 """
 import json
 import re
@@ -247,7 +247,7 @@ KINDS = {
     'sonuç': 'result', 'sonuc': 'result', 'kampanya': 'campaign', 'video': 'video', 'rapor': 'report',
     'karar': 'decision', 'not': 'note', 'kaynak': 'source', 'bağlantı': 'link', 'baglanti': 'link',
     'esin': 'atlas', 'gündem': 'agenda', 'gundem': 'agenda', 'fikir': 'idea', 'hata': 'error',
-    'oda': 'room', 'seri': 'series', 'ödeme': 'payment', 'odeme': 'payment', 'tahsilat': 'payment', 'vade': 'payment',
+    'oda': 'room', 'seri': 'series', 'referans': 'reference', 'ödeme': 'payment', 'odeme': 'payment', 'tahsilat': 'payment', 'vade': 'payment',
 }
 TAG = re.compile(r'[⟦\[]{1,2}\s*(kaydet|sor)\s*\|([^⟧\]\n]{0,2100})[⟧\]]{1,2}', re.I)
 PENDING_HOURS = 12
@@ -258,17 +258,20 @@ PROMPT_RULE = (
     'gündem, Atölye için sonraki tur fikri, hata bildirimi, esere oda açma, seriye bağlama, eser açma/güncelleme, sahne '
     'listesini düzenleme, Drive’dan esere dosya alma, sanal portföy işlemi, son üretim sonucunu bir işe bağlama, '
     'kampanyaya yapılan harcama ya da gelen gelir, birinin ödeyeceği ya da bizim ödeyeceğimiz bir tutar (vade), bir YouTube videosunu esere bağlayıp takip etme, Google raporu '
-    '(Search Console, AdSense, Google Ads, Gmail gelen kutusu) getirme — '
+    '(Search Console, AdSense, Google Ads, Gmail gelen kutusu) getirme, başkasının beğendiği bir videosunu ya da '
+    'görselini (bağlantı ya da az önce eklediği dosya) örnek göstermesi (“şunun kurgusu çok iyi”, “buna benzer olsun”; '
+    'kendi videosu değil) — '
     'bunu sen yaparsın: yanıtın en sonuna her biri için ayrı bir satır ekle: ⟦kaydet|tür|eser adı|içerik⟧. Türler: '
     'karar, not, kaynak, bağlantı, esin, gündem, fikir, hata, oda, seri, eser, sahne, drive, sanal işlem, sonuç, '
-    'kampanya, ödeme, video, rapor. Eser '
+    'kampanya, ödeme, video, rapor, referans. Eser '
     'adı bilinmiyorsa boş bırak. İçerik sahibin sözünün kısa, açık hâlidir (bağlantıda önce https adresi; gündemde süre '
     'varsa sonda “(N gün)”; odada oda adı; seride seri adı; eserde “ad=…; tür=Video|Şarkı|Kitap|Araştırma|Diğer; '
     'odalar=Kurgu, Müzik”; sahnede “sil 3; taşı 3 son; ekle 2: tarif” gibi sıra numaralı adımlar; drive’da aranacak '
     'dosya adı; sanal işlemde “al BTC 0.01” ya da “sat ETH 2”; sonuçta bağlanacak işin ya da odanın adı; kampanyada “harcama 150 TL” ya da “gelir 300 TL”, '
     'kampanya adı biliniyorsa sonda; ödemede “Tahsilat ya da Ödeme; karşı taraf; tutar para birimi; YYYY-AA-GG” '
     '(Tahsilat: bize ödenecek; Ödeme: bizim ödeyeceğimiz; kapandıysa başına “ödendi”, tutar ya da tarih '
-    'söylenmediyse boş bırak); videoda video adresi, takibi bırakmak için başına “durdur”; raporda hizmetin adı). '
+    'söylenmediyse boş bırak); videoda video adresi, takibi bırakmak için başına “durdur”; raporda hizmetin adı; referansta varsa önce https '
+    'adresi, ardından sahibin neyi beğendiği). '
     'Sahip yalnız soruyor, '
     'tartışıyor ya da fikir yokluyorsa kaydetme. Kayıt mı değil mi emin değilsen kaydetme; ⟦sor|tür|eser adı|içerik⟧ '
     'satırı ekle ve yanıtın son cümlesi tek satırlık soru olsun (ör. “Bunu <eser> kararı olarak ekleyeyim mi?”). '
@@ -431,8 +434,17 @@ def _run_more(db, kind, rest, *, work, name='', room='', agent='', root=None):
     return None, None, ''
 
 
-def _apply(database, kind, content, *, work, name='', room='', agent='', root=None):
+def _apply(database, kind, content, *, work, name='', room='', agent='', root=None, conversation='meczup'):
     """Tek eylem (kendi işlemiyle) → (cevap, geri alma, eksik, bekleyen|None)."""
+    if kind == 'reference':  # GEL-026-B7: kayıt 0 token; inceleme arka planda (HOOKS['reference_kick'])
+        import referans
+        with database() as db:
+            db.execute('BEGIN IMMEDIATE')
+            reply, ref, missing = referans.capture(db, work=work, content=content, room=room, agent=agent,
+                                                   conversation=conversation)
+        if ref and HOOKS.get('reference_kick'):
+            HOOKS['reference_kick']()
+        return reply, None, missing, None
     if kind in EXTERNAL:
         if not work and kind not in ('result', 'report'):
             return NEEDS_WORK, None, 'work', None
@@ -474,7 +486,7 @@ def from_reply(database, text, *, conversation, work='', room='', agent='', root
             continue
         try:
             reply, undo, missing, waiting = _apply(database, kind, content, work=target, name=name, room=room,
-                                                   agent=agent, root=root)
+                                                   agent=agent, root=root, conversation=conversation)
         except (ValueError, OSError, RuntimeError) as exc:
             lines.append('Yapamadım: ' + str(exc)[:200])
             continue
@@ -504,16 +516,21 @@ def remember(db, conversation, turn, items, *, room='', agent=''):
                     item['content'][:2100], item['state'], json.dumps(item.get('undo') or {}), studio.stamp()))
 
 
-def _latest_turn(db, conversation):
+def _latest_turns(db, conversation, count=1):
     if conversation == 'meczup':
-        row = db.execute('SELECT id FROM meczup_conversation ORDER BY created DESC, rowid DESC LIMIT 1').fetchone()
+        rows = db.execute('SELECT id FROM meczup_conversation ORDER BY created DESC, rowid DESC LIMIT ?', (count,))
     else:
         parts = conversation.split(':', 3)
         if len(parts) != 4:
-            return ''
-        row = db.execute('SELECT id FROM conversation WHERE work=? AND room=? AND agent=? '
-                         'ORDER BY created DESC, rowid DESC LIMIT 1', tuple(parts[1:])).fetchone()
-    return row[0] if row else ''
+            return []
+        rows = db.execute('SELECT id FROM conversation WHERE work=? AND room=? AND agent=? '
+                          'ORDER BY created DESC, rowid DESC LIMIT ?', (*parts[1:], count))
+    return [r[0] for r in rows]
+
+
+def _latest_turn(db, conversation):
+    turns = _latest_turns(db, conversation)
+    return turns[0] if turns else ''
 
 
 def _undo(db, undo, root=None):
@@ -591,6 +608,11 @@ def pending_reply(database, message, conversation, *, work='', room='', agent=''
         rows = [dict(r) for r in db.execute(
             "SELECT * FROM chat_actions WHERE conversation=? AND turn=? AND state IN ('asked','needs_work','done',"
             "'choose') ORDER BY created", (conversation, latest))] if latest else []
+        # GEL-026-B7: referans sorusu arka planda gelir; Meczup'un o sıradaki cevabı ondan sonra düşebilir
+        rows += [dict(r) for r in db.execute(
+            "SELECT * FROM chat_actions WHERE conversation=? AND kind='refkarar' AND state='asked' AND turn IN "
+            "(" + ','.join('?' * len(_latest_turns(db, conversation, 2))) + ") AND turn<>? ORDER BY created",
+            (conversation, *_latest_turns(db, conversation, 2), latest))] if latest else []
         import memory_layers
         limit = memory_layers.stamp(memory_layers.now() - memory_layers.timedelta(hours=PENDING_HOURS))
     if not rows or rows[-1]['created'] < limit:
@@ -610,7 +632,8 @@ def pending_reply(database, message, conversation, *, work='', room='', agent=''
     def run(row, target):
         try:
             reply, undo, missing, waiting = _apply(database, row['kind'], row['content'], work=target,
-                                                   room=row['room'], agent=row['agent'], root=root)
+                                                   room=row['room'], agent=row['agent'], root=root,
+                                                   conversation=conversation)
         except (ValueError, OSError, RuntimeError) as exc:
             mark(row, 'dropped')
             return 'Yapamadım: ' + str(exc)[:200]
@@ -623,6 +646,19 @@ def pending_reply(database, message, conversation, *, work='', room='', agent=''
             mark(row, 'needs_work' if missing == 'work' else 'done' if reply else 'dropped', work=target, undo=undo)
         return reply or 'Bunu yapamadım.'
 
+    asked_refs = [r for r in by['asked'] if r['kind'] == 'refkarar']
+    if asked_refs:  # GEL-026-B7: referans teknikleri — "evet" hepsi, "hayır" hiçbiri, "1 ve 3" yalnız seçilenler
+        import referans
+        chosen = referans.pick(message)
+        if chosen is not None or _AFFIRM.match(low) or _DENY.match(low):
+            replies = []
+            for row in asked_refs:
+                with database() as db:
+                    db.execute('BEGIN IMMEDIATE')
+                    replies.append(referans.decide(db, json.loads(row['content'])['ids'],
+                                                   approve=bool(_AFFIRM.match(low)), chosen=chosen))
+                mark(row, 'done')
+            return '\n'.join(dict.fromkeys(replies))
     if by['choose']:
         row = by['choose'][-1]
         waiting = json.loads(row['content'])

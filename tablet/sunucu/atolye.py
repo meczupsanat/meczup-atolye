@@ -159,6 +159,7 @@ import autonomy_policy
 import character_engine
 import sohbet_eylem
 import meczup_ihtiyac
+import referans
 import kampanya_sonuc
 import once_sonra
 import social_metrics
@@ -594,6 +595,7 @@ def initialize():
         gece_ogrenme.initialize(db)  # GEL-026-B4: gece öğrenmesi
         import kutuphane
         kutuphane.initialize(db)  # GEL-026-B6: etiketli kütüphane + başarısız istem kara listesi
+        referans.initialize(db)  # GEL-026-B7: referanstan teknik (alınan kural olur, alınmayan not düşer)
         dis_servisler.initialize(db)
         if upgrade.get('legacy_trial'):
             memory_unify.mark_trial(db)  # S31: 0.83 "Karar" notları deneme, karara taşınmaz
@@ -1842,7 +1844,30 @@ def chat_report(work='', content='', room='', agent=''):
     return f'{google_reports.SERVICES[service]} raporunu getiremedim: {note.rstrip(".") or "bilinmeyen neden"}.', None
 
 
-sohbet_eylem.HOOKS.update(report=chat_report)
+REFERENCE = threading.Lock()
+
+
+def reference_model(prompt, parts, work=''):
+    """GEL-026-B7: referans incelemesi — ücretsiz katman (Meczup sohbet modeli), görsel/video satır içi."""
+    return ask_gemini(meczup_chat_model(), prompt, work=work, purpose='Referans tekniği', media_parts=parts)
+
+
+def kick_reference():
+    """Bekleyen referansları arka planda inceler (veritabanı işlemi dışında); sonuç verildiği sohbete gelir."""
+    if not API_KEY or not REFERENCE.acquire(blocking=False):
+        return
+
+    def run():
+        try:
+            referans.analyze(database, asset_root(), reference_model)
+        except Exception:
+            pass
+        finally:
+            REFERENCE.release()
+    threading.Thread(target=run, daemon=True, name='referans').start()
+
+
+sohbet_eylem.HOOKS.update(report=chat_report, reference_kick=lambda: kick_reference())
 sohbet_eylem.HOOKS.update(drive=chat_drive, drive_pick=chat_drive_pick, trade=chat_trade, result=chat_result,
                           result_pick=chat_result_pick, video=chat_video)
 
@@ -1903,6 +1928,12 @@ def suno_poll_due():
                              (suno_music._ago(60),)).fetchone()
         if row:
             kick_suno()
+        with database() as db:  # GEL-026-B7: yarım kalan referans incelemesini Meczup kendisi yeniden dener
+            again = db.execute("SELECT 1 FROM sqlite_master WHERE name='referanslar'").fetchone() and db.execute(
+                "SELECT 1 FROM referanslar WHERE state='bekliyor' OR (state='hata' AND attempts<? AND updated<?) LIMIT 1",
+                (referans.ATTEMPTS, suno_music._ago(600))).fetchone()
+        if again:
+            kick_reference()
         with database() as db:
             mix = db.execute("SELECT 1 FROM music_ops WHERE state='sirada' LIMIT 1").fetchone()
         if mix:
@@ -5358,6 +5389,12 @@ class Handler(BaseHTTPRequestHandler):
                             seen = atelier_hierarchy.inspect_uploaded_files(db, asset_root(), work['id'], [result['id']])
                         handed = meczup_ihtiyac.answer_file(database, asset_root(), work['id'], [upload_query['name']],
                                                             wake=WAKE)  # M18: istenen malzeme ajana gider
+                        if not handed:  # GEL-026-B7: Meczup referansın dosyasını istediyse bu odur
+                            with database() as db:
+                                db.execute('BEGIN IMMEDIATE')
+                                handed = referans.answer_file(db, work['id'], result['id'])
+                            if handed:
+                                kick_reference()
                         with database() as db:
                             result['chat'] = meczup_dialogue.attach_turn(db, work['title'], [upload_query['name']],
                                                                          seen.get('detected'), answer=handed)
