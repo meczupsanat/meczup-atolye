@@ -62,7 +62,7 @@ function renderS30Gmail(data, reload) {
     box.append(card);
   }
   const form = element('details');
-  form.append(element('summary', '+ Yeni yanıt taslağı'));
+  form.append(element('summary', 'Elle seçenekler · yeni yanıt taslağı'));
   const to = studioControl('input', {type: 'email', required: true, maxLength: 250, placeholder: 'alici@ornek.com'});
   const subject = studioControl('input', {required: true, maxLength: 300, placeholder: 'Konu'});
   const body = studioControl('textarea', {required: true, maxLength: 20000, rows: 6});
@@ -176,6 +176,7 @@ function renderS30Distribution(data) {
       ...res.missing.map(n => element('p', '• ' + n, 'sub')));
   });
   f.form.append(studioField('Eser', work), f.action, out);
-  box.append(f.form);
+  // M17-e: yedek form ekranın ortasında durmaz; tek kapalı "Elle seçenekler" altında.
+  box.append(elleSecenekler(f.form));
   return box;
 }

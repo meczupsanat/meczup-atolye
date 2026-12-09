@@ -43,6 +43,11 @@ finally:stop.set();thread.join(2);fx.doCleanups()
  await page.getByText('Çalışma araçları',{exact:true}).click();
  if(process.env.MECZUP_082_ARTIFACT_DIR){fs.mkdirSync(process.env.MECZUP_082_ARTIFACT_DIR,{recursive:true});await page.screenshot({path:path.join(process.env.MECZUP_082_ARTIFACT_DIR,'personal-home.png'),fullPage:true});}
  await page.locator('#start-personal-work').click();
+ // M17-e: başlatma formları ekranın ortasında açık durmaz; tek kapalı "Elle seçenekler" altında.
+ await page.getByRole('heading',{name:/Yaşayan Atölye/}).waitFor();
+ assert.equal(await page.getByLabel('Hedef',{exact:true}).isVisible(),false);
+ assert.equal(await page.getByRole('button',{name:/Başla, Meczup Yönetsin/}).isVisible(),false);
+ await page.locator('.studio-panel .elle-secenekler > summary').click();
  await page.getByLabel('Hedef',{exact:true}).fill('Örnek dosyaları denetle ve tek iş devri hazırla.');
  await page.getByLabel('Çalışma',{exact:true}).selectOption('inventory');
  await page.getByRole('button',{name:'Çalışma kapsamını gör',exact:true}).click();

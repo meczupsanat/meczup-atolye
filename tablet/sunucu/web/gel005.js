@@ -120,7 +120,9 @@ async function showInspirationAtlas(selected = '') {
   discover.append(auditText('Arama yalnız verdiğin terimi kamuya açık Crossref hizmetine gönderir. '+
     'Özel eserler, oda kayıtları ve diğer Atölye dosyaları gönderilmez.'),
     searchForm.form,matches);
-  panel.append(discover);
+  // M17-e: kaynak arama ve elle kayıt formları tek kapalı "Elle seçenekler" altında; okunan kaynaklar
+  // (Fed/gündem) Meczup'un döngüsünde kendiliğinden atlasa düşer (M17-c5).
+  const elle=elleSecenekler(discover);
 
   const sourceTitle=studioControl('input',{maxLength:180,required:true});
   const url=studioControl('input',{type:'url',required:true,maxLength:1500,placeholder:'https://...'});
@@ -138,7 +140,7 @@ async function showInspirationAtlas(selected = '') {
     studioField('Gerçekten neye erişildi?',access),
     studioField('Gördüğüm somut içerik/kanıt (erişilmediyse boş)',sourceEvidence),createSource.action);
   const sourceSection = companyDetails('Yeni kaynak kaydet');
-  sourceSection.append(createSource.form);panel.append(sourceSection);
+  sourceSection.append(createSource.form);elle.append(sourceSection);
   const ideaSection=companyDetails('Kaynağın içinden bağımsız fikir çıkar');
   if (data.sources.length) {
     const pickSource=studioSelect(data.sources.map(s=>[s.id,s.title+' · '+s.access_state]));
@@ -162,7 +164,8 @@ async function showInspirationAtlas(selected = '') {
       studioField('Ölçülebilir küçük deney önerisi',experiment),form.action);
     ideaSection.append(form.form);
   } else ideaSection.append(auditText('Önce bir kaynak ekle.'));
-  panel.append(ideaSection,element('h3','Kaynaklar ('+data.sources.length+')'));
+  elle.append(ideaSection);
+  panel.append(elle,element('h3','Kaynaklar ('+data.sources.length+')'));
   for (const source of data.sources) {
     const details=companyDetails(source.title+' · '+source.access_state);
     details.append(studioLink('Kaynağı aç',source.url),

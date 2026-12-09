@@ -253,6 +253,8 @@ finally:
 
     // 1C-2. Direct Room/Agent Model Selector (0-token 'auto', zero external brand labels!) inside Meczup Studio
     await pad.evaluate(w => showPersonalStudio(w), info.work);
+    // M17-e: başlatma formu tek kapalı "Elle seçenekler" altında.
+    await pad.locator('.studio-panel .elle-secenekler > summary').click();
     await pad.getByLabel('Yönetim ve devir yolu').selectOption('room');
     const roomModelSel = pad.getByLabel('Oda / ajan modeli');
     await roomModelSel.waitFor();

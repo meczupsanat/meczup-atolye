@@ -150,7 +150,7 @@ async function showProjectCenter(id, keepOtherOpen=false) {
   const recent=element('section','','work-recent');recent.dataset.workRecent='true';
   recent.append(element('h3','Son işler'));
   const jobs=[...team.jobs].sort((x,y)=>String(y.updated||y.created||'').localeCompare(String(x.updated||x.created||''))).slice(0,4);
-  if(!jobs.length)recent.append(element('p','Bu eserde henüz iş yok. Meczup’a ya da ilgili odanın sohbetine yazman yeter.','sub'));
+  if(!jobs.length)recent.append(element('p','Bu eserde henüz iş yok.','sub'));
   for(const job of jobs)recent.append(element('p',job.title+' · '+(roomNames[job.room]||job.room)+' · '+job.state));
   panel.append(recent);
   const other=elleSecenekler();other.dataset.workOther='true';other.open=Boolean(keepOtherOpen);

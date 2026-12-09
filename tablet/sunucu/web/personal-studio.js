@@ -23,9 +23,12 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null, selec
     return quickForm;
   };
   if(!library.works.length){
-    panel.append(element('p','Önce bu çalışmanın bağlanacağı eseri tek adımda aç (odalar türüne göre otomatik seçilir):', 'studio-message'));
-    quickCreate(panel);
-    panel.append(studioButton('İlk eseri ekle',showWorks));
+    // M17-e: yedek form ekranın ortasında durmaz; tek kapalı "Elle seçenekler" altında.
+    panel.append(element('p','Henüz eser yok.', 'studio-message'));
+    const elle=elleSecenekler();
+    quickCreate(elle);
+    elle.append(studioButton('İlk eseri ekle',showWorks));
+    panel.append(elle);
     return;
   }
   // S25-a (6k): sessizce en son esere açılmaz. Seçilen → odak → tek eser; değilse tek satır soru.
@@ -56,13 +59,17 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null, selec
       api(queryPath('/api/hiyerarsi',{work:work.id}))
     ]);
     content.replaceChildren();
+    // M17-e: iş Meczup'a (ya da oda/ajan sohbetine) verilir; bu ekran yalnız durumu gösterir. Eski başlatma
+    // formları, Yaratıcı DNA, tek araçlı çalışma kapsamı ve gelişmiş araçlar tek kapalı "Elle seçenekler" altında.
+    const elle=elleSecenekler();
+    elle.open=Boolean(revision||selectedGoalId);
 
     // === 1. UNIFIED BEN <-> MECZUP <-> ODA <-> AJAN LIVING HIERARCHY ===
     const hierCard=element('section','','studio-record hierarchy-card');
     hierCard.append(
-      element('h3','Yaşayan Atölye · Ben ↔ Meczup ↔ Oda ↔ Ajan'),
-      element('p','Talimatını doğrudan Meczup’a (veya Meczup denetiminde bir odaya/ajana) ver: ortak havuzdaki dosyalar ilgili odalara ve ajan klasörlerine aktarılır, odalar arası devri Meczup yönetir ve tamamlanan iş tek onay paketi olarak sana döner.','sub')
+      element('h3','Yaşayan Atölye · Ben ↔ Meczup ↔ Oda ↔ Ajan')
     );
+    if(!(hier.chains||[]).length)hierCard.append(element('p','Şu an çalışan iş yok.','sub'));
     const chainBrief=studioControl('textarea',{rows:2,maxLength:4000,value:seed||'',placeholder:'Örn: Bu güfteyi bestele, 2.5D görsel sahne planla, tanıtım ve yayın takvimini hazırla…'});
     const chainRoute=studioSelect([
       ['meczup','Meczup yönetsin (ilgili tüm odalar ve ajanlar uçtan uca)'],
@@ -113,7 +120,7 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null, selec
       await draw();
     });
     chainForm.form.append(studioField('Meczup’a tek cümlelik talimat',chainBrief),studioField('Yönetim ve devir yolu',chainRoute),routingHint,routeExtra,chainForm.action);
-    hierCard.append(chainForm.form);
+    elle.append(chainForm.form);
 
     // Active & awaiting-approval Meczup chains
     const chains=hier.chains||[];
@@ -246,7 +253,7 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null, selec
       })
     );
     dnaDetails.append(studioField('Seri / Yaratıcı DNA profili',dnaSel),studioField('Ek kurallar',dnaCustom),dnaRow);
-    hierCard.append(dnaDetails);
+    elle.append(dnaDetails);
     content.append(hierCard);
 
     // === 2. BOUNDED LOCAL / SINGLE-TOOL STUDIO ===
@@ -413,7 +420,7 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null, selec
     preset.addEventListener('change',drawFields);
     form.form.append(...(revision?[]:[studioField('Mevcut plana bağla (isteğe bağlı)',existingGoal)]),studioField('Hedef',goal),studioField('Çalışma',preset),
       studioField('Süre sınırı (dakika)',minutes),fields,form.action);
-    content.append(form.form,preview);
+    elle.append(form.form,preview);
     drawFields();
     if(runs.items.length){
       content.append(element('h3','Bu eserdeki çalışmalar'));
@@ -430,7 +437,8 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null, selec
       studioButton('Kanıtlı öğrenme ve beceri önerileri',()=>showWorkLessons(work,library.rooms)),
       studioButton('İzinli dış okuma araçları',()=>showMcpTools(work)),
       ...(work.rooms.includes('finance')?[studioButton('Sanal portföy ve ekstre mutabakatı',()=>showPaperAccount(work))]:[]));
-    content.append(advanced);
+    elle.append(advanced);
+    content.append(elle);
   };
   picker.addEventListener('change',()=>studioAction(picker,draw));await draw();
 }

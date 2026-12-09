@@ -278,53 +278,6 @@ async function showWork(id) {
   return showProjectCenter(id);
 }
 
-async function showWorkLegacy(id) {
-  const data = await api('/api/eserler');
-  const work = data.works.find(item => item.id === id);
-  if (!work) throw new Error('Eser bulunamadı.');
-  const {assets} = await api(queryPath('/api/eser', {work:id}));
-  const music = await api(queryPath('/api/muzik-istek', {work:id}));
-  const panel = studioSection(work.title);
-  for (const request of music.items.filter(item => item.state !== 'Önizlendi')) {
-    panel.append(musicRequestCard(request, () => showWork(id)));
-  }
-  panel.append(studioButton('Tüm eserler', () => showWorks()), studioButton('Oda erişimini düzenle', () => showWorks(work)),
-    studioButton('Ekip akışı', () => showCompany(work, assets)),
-    studioButton('Kampanyalar ve çıkarımlar', () => showCampaigns({work:work.id})),
-    studioButton('Üretim teklifleri', () => showProduction(work)),
-    studioButton('Oda ve ajan dosyaları', () => showRoomFiles(work)),
-    studioButton('Performans', () => showWorkAnalysis(work.id)),
-    studioButton('Muhasebe', () => showWorkLedger(work.id)),
-    element('p', work.kind + ' · ' + work.rooms.map(room => roomNames[room]).join(', ')));
-  const files = element('div', '', 'studio-list');
-  for (const asset of assets) {
-    const item = element('article', '', 'studio-record');
-    item.append(asset.url ? studioLink(asset.name, asset.url) : element('strong', asset.name),
-      element('p', asset.url ? 'Bağlantı' : Math.max(1, Math.ceil(asset.size / 1024)) + ' KB · Yerel dosya'));
-    if (!asset.url) item.append(studioButton('İndir', () => downloadWorkAsset(asset.id, asset.name)));
-    files.append(item);
-  }
-  const file = studioControl('input', {type:'file', required:true});
-  const upload = studioForm('Dosyayı ekle', async () => {
-    const picked = file.files[0];
-    await uploadWorkAsset(id, picked);
-    await showWork(id);
-  });
-  upload.form.append(studioField('Cihazdan dosya seç', file), upload.action);
-  const name = studioControl('input', {required:true, maxLength:200});
-  const url = studioControl('input', {type:'url', required:true, maxLength:2000, placeholder:'https://…'});
-  const attach = studioForm('Bağlantıyı ekle', async () => {
-    await api('/api/eser-baglanti', {work:id, name:name.value, url:url.value});
-    await showWork(id);
-  });
-  attach.form.append(studioField('Bağlantı adı', name), studioField('HTTPS adresi', url), attach.action);
-  const actions = element('div', '', 'studio-row');
-  for (const room of work.rooms) actions.append(studioButton(roomNames[room], () => showConversation(room, '', id)));
-  panel.append(element('h3', 'Dosyalar ve bağlantılar'), files, upload.form, attach.form);
-  if (work.rooms.includes('Müzisyen')) panel.append(musicDraftControls(work));
-  panel.append(element('h3', 'Oda sohbetleri'), actions);
-}
-
 function memoryEntry(item) {
   const card = element('article', '', 'studio-record');
   card.dataset.old = String(Boolean(item.old));
@@ -1428,7 +1381,7 @@ async function showPublication(draft = {}, selectedId = '', connections = false)
     }
     const editor = element('details');
     editor.open = Boolean(draft.title);
-    editor.append(element('summary', draft.id ? 'Yayın taslağını düzelt' : 'Yeni yayın taslağı'));
+    editor.append(element('summary', draft.id ? 'Yayın taslağını düzelt' : 'Elle seçenekler · yeni yayın taslağı'));
     const platform = studioSelect(status.platforms.map(value => [value, value]));
     const mode = studioSelect(Object.entries(publicationModes));
     const account = studioControl('input', {required:true, maxLength:100, placeholder:'Kanal veya hesap adı'});
@@ -2694,7 +2647,7 @@ async function autonomousGoalPanel(work, refresh) {
   // (personal_runtime → integrated_production.sync). Burada durum ve sahibin kararları kalır.
   const result = await api(queryPath('/api/otonom-hedef', {work:work.id}));
   const section = companyDetails('Meczup’un yürüttüğü hedefler · ' + result.goals.length);
-  if (!result.goals.length) section.append(element('p', 'Yürüyen hedef yok. Yeni iş için Meczup’a söyle.'));
+  if (!result.goals.length) section.append(element('p', 'Yürüyen hedef yok.'));
   const nextLabels = {closed:'Hedef kapandı', expired:'Süre doldu',
     approval_required:'Ayrı işlem onayı gerekiyor', paused:'Duraklatıldı',
     plan_required:'Meczup planı bekleniyor', ready_to_start:'Başlatılmaya hazır',
@@ -2782,8 +2735,7 @@ async function showCompany(project, assets, selectedJob = '') {
     return;
   }
   // M3b-2: "Yeni ekip görevi" ve elle zincir formu kalktı; işi Meczup kurar (M2b), özel yol Meczup'a söylenir.
-  panel.append(element('p', 'Yeni iş için Meczup’a söyle; odaları ve sırayı o kurar.'),
-    await autonomousGoalPanel(work, refresh));
+  panel.append(await autonomousGoalPanel(work, refresh));
   for (const plan of status.workflows) {
     panel.append(workflowProgress(plan, id => showCompany(project, assets, id)));
   }
