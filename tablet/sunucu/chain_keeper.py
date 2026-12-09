@@ -133,11 +133,17 @@ def capture(db, root, run_id, round_no):
         stages = []
     positions = [r[0] for r in db.execute('SELECT position FROM autonomous_goal_steps WHERE goal=? ORDER BY position',
                                           (run['goal'],))] if _has(db, 'autonomous_goal_steps') else []
-    texts, files = [], []
+    import toplu_karar  # GEL-026-C1: ★ ara kararlar gövdeden ayrılır, sonucun altında tek liste olur
+    toplu_karar.initialize(db)
+    texts, files, choices = [], [], []
     for pos in positions:
         outs = personal_runtime.stage_outputs(db, run_id, pos)
-        body = _clean(personal_runtime.deliverable_part(personal_runtime.stage_text(root, outs)))
         room = stages[pos]['room'] if pos < len(stages) else ''
+        body, picked = toplu_karar.split(personal_runtime.deliverable_part(personal_runtime.stage_text(root, outs)))
+        body = _clean(body)
+        for text in picked:
+            if len(choices) < toplu_karar.MAX_TOTAL and text not in [c['text'] for c in choices]:
+                choices.append({'room': room, 'room_label': room_files.ROOM_NAMES.get(room, room), 'text': text})
         if body:
             texts.append((room_files.ROOM_NAMES.get(room, room), body))
         for out in outs:
@@ -149,19 +155,24 @@ def capture(db, root, run_id, round_no):
     else:  # her odanın teslimi görünsün: pay eşit bölünür, fazlası eserde
         share = max(600, RESULT_LIMIT // len(texts))
         text = '\n\n'.join(f'**{label}**\n\n{_cut(body, share)}' for label, body in texts)
-    db.execute('INSERT INTO chain_results(run,round,text,files,created) VALUES(?,?,?,?,?) '
-               'ON CONFLICT(run,round) DO UPDATE SET text=excluded.text,files=excluded.files,created=excluded.created',
-               (run_id, int(round_no or 1), text, json.dumps(files, ensure_ascii=False), studio.stamp()))
-    return {'text': text, 'files': files}
+    db.execute('INSERT INTO chain_results(run,round,text,files,created,choices) VALUES(?,?,?,?,?,?) '
+               'ON CONFLICT(run,round) DO UPDATE SET text=excluded.text,files=excluded.files,created=excluded.created,'
+               'choices=excluded.choices',
+               (run_id, int(round_no or 1), text, json.dumps(files, ensure_ascii=False), studio.stamp(),
+                json.dumps(choices, ensure_ascii=False)))
+    return {'text': text, 'files': files, 'choices': choices}
 
 
 def result(db, run_id, round_no):
     if not _has(db, 'chain_results'):
         return None
-    row = db.execute('SELECT text,files FROM chain_results WHERE run=? AND round=?', (run_id, int(round_no or 1))).fetchone()
+    import toplu_karar
+    toplu_karar.initialize(db)
+    row = db.execute('SELECT text,files,choices FROM chain_results WHERE run=? AND round=?',
+                     (run_id, int(round_no or 1))).fetchone()
     if not row:
         return None
-    return {'text': row['text'], 'files': json.loads(row['files'] or '[]')}
+    return {'text': row['text'], 'files': json.loads(row['files'] or '[]'), 'choices': json.loads(row['choices'] or '[]')}
 
 
 def result_message(found):
@@ -172,6 +183,9 @@ def result_message(found):
     if found['files']:
         names = ', '.join(found['files'][:8]) + (f' (+{len(found["files"]) - 8})' if len(found['files']) > 8 else '')
         text = (text + '\n\n' if text else '') + f'Dosyalar eserde: {names}'
+    if found.get('choices'):  # GEL-026-C1: Toplu Karar Paketi — yolda seçilenler tek listede
+        import toplu_karar
+        text = (text + '\n\n' if text else '') + toplu_karar.block(found['choices'])
     return text
 
 

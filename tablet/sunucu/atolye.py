@@ -3226,11 +3226,13 @@ class Handler(BaseHTTPRequestHandler):
             return 'Olmadı: ' + str(exc)[:300]
         if kind == 'revise':
             return 'Tamam, düzeltiyorum.'
-        if kind == 'share':
-            plats = [p['platform'] for p in out.get('scheduled_publications') or []]
-            return 'Paylaşıma verdim' + (': ' + ', '.join(plats) if plats else '') + '.'
+        plats = [p['platform'] for p in out.get('scheduled_publications') or []]
         thanks = re.search(r'teşekkür|tesekkur|sağ ?ol|sag ?ol|eline|ellerine|eyvallah', str(act['message']).casefold())
-        return 'Rica ederim.' if thanks else 'Tamam, kapattım.'
+        saved = int(out.get('choices_saved') or 0)  # GEL-026-C1: yolda seçilenler eserin kararı oldu
+        tail = f' Yolda seçtiğim {saved} kararı eserin kararlarına ekledim.' if saved else ''
+        if kind == 'share':
+            return 'Paylaşıma verdim' + (': ' + ', '.join(plats) if plats else '') + '.' + tail
+        return ('Rica ederim.' if thanks else 'Tamam, kapattım.') + tail
 
     def conversation(self, data, preview=False):
         with database() as db:

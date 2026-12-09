@@ -40,6 +40,7 @@ import orchestra_ops
 import project_center
 import room_files
 import secret_store
+import toplu_karar
 import workspace_tools as studio
 
 
@@ -790,7 +791,7 @@ DELIVERABLE_HEADING = '## Düzeltilmiş teslim'
 # M27 (sahip, 8 Aralık; GEL-026-C1'in "taslağa kadar sorma" parçası): ajan sahibe soru atmaz, taslağı yazar.
 NO_OWNER_QUESTION = ("Sahibe soru sorma, onay ya da tercih isteme (istemde 'sahipten_ihtiyac' kuralı varsa yalnız ona uyan "
                      "malzeme/onay ihtiyacı hariç): onaylı plan, kayıtlı karar veya çalışma tercihi "
-                     "yoksa makul bir varsayımla teslimi TAM yaz; varsayımını sonda tek satırla belirt. İstemdeki "
+                     "yoksa makul bir varsayımla teslimi TAM yaz. " + toplu_karar.STAR_RULE + " İstemdeki "
                      "bölüm adlarını ([kural], [eksik] gibi) kaynak diye yazma.")
 ROOM_REVIEW_MAX_REVISIONS = 1
 
@@ -847,6 +848,9 @@ def _specialist_prompt(db, work, stage, goal_text, stage_index, total_stages, re
         'esin_atlasi_trend_ve_firsat_sinyalleri': trend_signals,
         'onceki_ogrenilen_dersler': lessons,
     }
+    recete = toplu_karar.room_card(db, work, room)  # GEL-026-C1: serinin son onaylı bölümünde bu odanın payı
+    if recete:
+        envelope['bolum_recetesi'] = recete
     kutup = kutuphane.card(db, work, room)  # GEL-026-B6: önce kütüphanede ara; reddedilen istemi tekrarlama
     if kutup:
         envelope['kutuphane'] = kutup
@@ -2360,6 +2364,10 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
                        note or ('Son onay + tek seferde yayın planlaması tamamlandı.' if scheduled_pubs else 'Son onay verildi; tüm oda teslimleri kesinleştirildi.'))
             orchestra_lifecycle.snapshot_handoff(db, work_id, 'Zincir onaylandı')
             model_learning.owner_decided(db, run_id, approved=True)  # M2c: onaylı tekrar → iniş
+            # GEL-026-C1: Toplu Karar Paketi kabul edildi (ara kararlar eserin kararı) + Bölüm Reçetesi donar.
+            round_no = int(chain['revision_round'] or 1)
+            choices_saved = toplu_karar.accept(db, run_id, round_no, work_id)
+            toplu_karar.freeze(db, run_id, work_id, contract, round_no)
             read = db.execute("SELECT text FROM meczup_package_reads WHERE run=? AND state='done' "
                               "ORDER BY revision DESC LIMIT 1", (run_id,)).fetchone() if db.execute(
                 "SELECT 1 FROM sqlite_master WHERE name='meczup_package_reads'").fetchone() else None
@@ -2368,11 +2376,15 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
                 goal_short = ' '.join(str(contract.get('goal') or '').split())[:60]
                 meczup_self.capture_character(db, read['text'], source='onaylı iş: ' + goal_short)
             return {'id': run_id, 'run': run_id, 'run_id': run_id, 'state': 'approved',
-                    'work': work_id, 'scheduled_publications': scheduled_pubs}
+                    'work': work_id, 'scheduled_publications': scheduled_pubs, 'choices_saved': choices_saved}
 
         if decision == 'revise':
             if not note.strip():
                 raise ValueError('Nasıl bir düzeltme istediğini kısaca yaz.')
+            # GEL-026-C1: "2'yi değiştir" → andığı ara kararın metni nota, odası düzeltmenin başladığı yere.
+            note, choice_room = toplu_karar.expand(db, run_id, int(chain['revision_round'] or 1), note)
+            if choice_room and not target_room:
+                target_room = choice_room
             # Determine which stage to restart from (explicit room, keyword match, or last stage)
             stages = contract.get('stages') or []
             restart_pos = len(all_steps) - 1
