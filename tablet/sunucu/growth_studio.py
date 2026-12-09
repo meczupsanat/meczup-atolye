@@ -185,7 +185,12 @@ def series_insights(db, root, series_id):
 
 
 def series_context_for_work(db, root, work):
-    """Return SHA-verified cross-episode series observations for analysis previews."""
+    """Return SHA-verified cross-episode series observations for analysis previews.
+
+    GEL-026-C3: eserin serisinin önceki bölümlerindeki açılış/kamera/geçiş/kapanış defteri (``usta.ledger``) her
+    girdiye ``defter`` olarak eklenir; ölçüm yoksa yalnız defterli tek girdi döner (analist hangi sahne dilinin
+    hangi ölçümle geldiğini görür)."""
+    import usta
     rows = db.execute('SELECT series FROM work_series_items WHERE work=?', (work,)).fetchall()
     out = []
     for r in rows:
@@ -197,6 +202,15 @@ def series_context_for_work(db, root, work):
                 'summary': info['summary'],
                 'measurements': info['verified_measurements'][:12],
             })
+    defter = usta.ledger(db, work)
+    if defter:
+        import agent_skills
+        for item in out:
+            item['defter'] = defter
+        if not out:
+            out.append({'series_id': '', 'series_title': agent_skills.series_of(db, work),
+                        'summary': {'episode_count': len(defter) + 1, 'verified_point_count': 0, 'average_views': None},
+                        'measurements': [], 'defter': defter})
     return out
 
 

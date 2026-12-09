@@ -42,6 +42,7 @@ import room_files
 import keep_split
 import secret_store
 import toplu_karar
+import usta
 import workspace_tools as studio
 
 
@@ -856,6 +857,8 @@ def _specialist_prompt(db, work, stage, goal_text, stage_index, total_stages, re
     recete = toplu_karar.room_card(db, work, room)  # GEL-026-C1: serinin son onaylı bölümünde bu odanın payı
     if recete:
         envelope['bolum_recetesi'] = recete
+    # GEL-026-C3: yaratıcı odada önce klişeyi yaz sonra yık (ilk yazan) / denetle (eleştiren) + seri defteri
+    envelope.update(usta.prompt_part(db, work, room, (agent_step or {}).get('role') or ('solo' if agent_step else '')))
     kutup = kutuphane.card(db, work, room)  # GEL-026-B6: önce kütüphanede ara; reddedilen istemi tekrarlama
     if kutup:
         envelope['kutuphane'] = kutup
@@ -2378,6 +2381,9 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
             round_no = int(chain['revision_round'] or 1)
             choices_saved = toplu_karar.accept(db, run_id, round_no, work_id)
             toplu_karar.freeze(db, run_id, work_id, contract, round_no)
+            ledger = usta.freeze(db, root, run_id, work_id, contract)  # GEL-026-C3: seri defteri + klişe sayımı
+            if usta.count_line(ledger):
+                _log_event(db, run_id, work_id, 'Meczup', 'Meczup', 'meczup_internal', 'cliche_ledger', usta.count_line(ledger))
             read = db.execute("SELECT text FROM meczup_package_reads WHERE run=? AND state='done' "
                               "ORDER BY revision DESC LIMIT 1", (run_id,)).fetchone() if db.execute(
                 "SELECT 1 FROM sqlite_master WHERE name='meczup_package_reads'").fetchone() else None

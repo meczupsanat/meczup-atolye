@@ -15,6 +15,7 @@ olarak alır; her maddeyi teslimlerle ve bu işten açılan İngilizce Suno/Flow
 import json
 import re
 
+import usta
 import workspace_tools as studio
 
 RULES_ONLY = 'Model bağlı değil · son paketi kural denetimiyle getirdim (Pro okuması yok).'
@@ -32,6 +33,9 @@ def initialize(db):
     if 'constitution' not in {r[1] for r in db.execute('PRAGMA table_info(meczup_package_reads)')}:
         # GEL-026-B8: çapraz dilli anayasa kontrolü sonucu (JSON: madde sayısı, çelişkiler, kaynak)
         db.execute("ALTER TABLE meczup_package_reads ADD COLUMN constitution TEXT NOT NULL DEFAULT ''")
+    if 'initiative' not in {r[1] for r in db.execute('PRAGMA table_info(meczup_package_reads)')}:
+        # GEL-026-C3: usta inisiyatifi (JSON: gözden kaçan eksik, cesur yol)
+        db.execute("ALTER TABLE meczup_package_reads ADD COLUMN initiative TEXT NOT NULL DEFAULT ''")
 
 
 def queue(db, run, revision):
@@ -310,7 +314,8 @@ def build_prompt(db, root, run_row, chain_row, *, room_names, check=None):
             "birbiriyle tutarlı mı, (3) onaylı kararlara ya da yaratıcı anayasaya aykırı bir şey var mı, "
             "(4) sahibin karar vermesi gereken tek nokta, (5) 'hassas_konular' varsa her birine ayrıca bak "
             "(telifte alıntı/örnekleme/izin, hukukta sözleşme ve kişisel veri, acı gündemde üslup, gerçek kişide "
-            "rıza); sorun ya da belirsizlik görürsen KARAR: DÜZELT de ve neyin sahibin kararı olduğunu yaz. " + rule +
+            "rıza); sorun ya da belirsizlik görürsen KARAR: DÜZELT de ve neyin sahibin kararı olduğunu yaz. " + rule
+            + usta.INITIATIVE_RULE +
             "Görmediğin bir şeyi görmüş gibi yazma. "
             "Yanıtın ilk satırı yalnız 'KARAR: HAZIR' ya da 'KARAR: DÜZELT' olsun; sonra en çok 4 kısa madde, "
             "toplam en çok 120 kelime, Türkçe. Teslimlerden senin karakterine (değer, üslup, bakış) kalıcı bir şey "
@@ -369,6 +374,7 @@ def process(database, root, *, model_call=None, model='', room_names=None, limit
             work = run_row['work']
             chosen = (model_for(run_row) if callable(model_for) else '') or model
         state, verdict, text, note = 'rules', '', '', RULES_ONLY
+        offered = {}
         if callable(model_call) and model:
             # Sahip (5 Aralık 2026): Pro'ya ulaşılamazsa iş modeli zincirinin sıradakiyle (ücretsiz dahil)
             # okunur ve bu söylenir; hiçbirine ulaşılamazsa kural denetimi kalır.
@@ -379,6 +385,7 @@ def process(database, root, *, model_call=None, model='', room_names=None, limit
                 try:
                     answer = (model_call(prompt, work, subject) if candidate == model
                               else model_call(prompt, work, subject, candidate))
+                    answer, offered = usta.split_initiative(answer)  # GEL-026-C3: kelime sınırından önce ayrılır
                     verdict, text = parse(answer)
                 except Exception as exc:  # bütçe, kitap kanalı, anahtar, ağ: sıradaki model
                     first_reason = first_reason or (re.sub(r'\s+', ' ', str(exc))[:140] or type(exc).__name__)
@@ -399,9 +406,11 @@ def process(database, root, *, model_call=None, model='', room_names=None, limit
                                    'prompts': len(check['prompts'])}, ensure_ascii=False) if check['items'] else ''
         with database() as db:
             db.execute('BEGIN IMMEDIATE')
+            initialize(db)
             db.execute('UPDATE meczup_package_reads SET state=?,model=?,verdict=?,text=?,note=?,constitution=?,'
-                       'updated=? WHERE run=? AND revision=?',
-                       (state, chosen if state == 'done' else '', verdict, text, note, constitution, studio.stamp(),
+                       'initiative=?,updated=? WHERE run=? AND revision=?',
+                       (state, chosen if state == 'done' else '', verdict, text, note, constitution,
+                        json.dumps(offered, ensure_ascii=False) if offered and state == 'done' else '', studio.stamp(),
                         item['run'], item['revision']))
             import atelier_hierarchy
             atelier_hierarchy._log_event(

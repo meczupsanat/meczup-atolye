@@ -98,6 +98,7 @@ import model_catalog
 import model_learning
 import stopped_runs
 import chain_keeper
+import usta
 import model_usage
 import paid_requests
 import production
@@ -569,6 +570,7 @@ def initialize():
         model_learning.initialize(db)
         stopped_runs.initialize(db)
         chain_keeper.initialize(db)
+        usta.initialize(db)
         model_gateway.initialize(db)
         orchestra_ops.initialize(db)
         orchestra_lifecycle.initialize(db)
@@ -3178,6 +3180,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def result_reply_action(self, db, message, conversation):
         """M26: mesaj, sohbete gelmiş bir sonuca verilen cevap mı? (0 token, kuralla)"""
+        found = chain_keeper.pending(db, conversation)
+        bold = usta.reply(db, found, message, conversation)  # GEL-026-C3: Meczup'un önerdiği yola "dene"
+        if bold:
+            return {**bold, 'message': message, **found}
         read = chain_keeper.read(message)
         if not read:
             return None
@@ -3185,7 +3191,6 @@ class Handler(BaseHTTPRequestHandler):
         if kind == 'undo':
             run = chain_keeper.last_removal(db, conversation)
             return {'kind': 'undo', 'run': run} if run else None
-        found = chain_keeper.pending(db, conversation)
         if not found:
             return None
         return {'kind': kind, 'extra': extra, 'message': message, **found}
@@ -3207,6 +3212,8 @@ class Handler(BaseHTTPRequestHandler):
             data = {'action': 'decide', 'run': run, 'chain': run, 'confirmed': True}
             if kind == 'revise':
                 data.update(decision='revise', note=str(act['extra'] or act['message'])[:2000])
+                if act.get('room'):
+                    data['room'] = act['room']
             else:
                 data.update(decision='approve')
                 if kind == 'share':
