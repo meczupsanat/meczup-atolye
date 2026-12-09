@@ -15,6 +15,14 @@ yazmaz, hiçbir şey seçmez. Raporlama işçisi (0 token, yalnız okuma):
   7 günde günlük izlenme %58 arttı (önceki 7 gün ort. 12 → 19)."). Satır eserin Analiz odasına kanıtlı çalışma
   gözlemi olarak da yazılır (oda açıksa). Ölçüm üç denemede alınamazsa tek satır neden.
 Karar istemez; Bugün'e düşmez.
+
+M28 · Instagram/X/TikTok'ta da aynı (sahip, 9 Aralık 13:29). M21-c'nin izlediği gönderiler (Atölye'den ya da M21-b ile
+elle paylaşılıp bağlantısı verilen) bağlı hesaptan günde bir kez okunur: metnin ve kapağın özeti ile o anki toplamlar
+(``social_metrics.Reader.look``). Metin ya da kapak değişince değişiklik kaydı açılır (``social_changes``). Bu üç
+platform gönderi başına geriye dönük günlük kırılım vermez; karşılaştırma toplamların farkıyla kurulur: önceki dönem,
+son değişmemiş okumadan geriye en çok 7 gün içindeki en eski toplam (M21-c ölçümü, günlük okuma ya da yayım anının
+sıfırı) ile o okuma arası; sonraki dönem, değişikliğin fark edildiği andaki toplam ile 7 gün sonra yapılan ek okumanın
+farkı. Satırda bu açıkça söylenir. Aynı tek satır + Analiz odasına kanıtlı gözlem.
 """
 from __future__ import annotations
 
@@ -180,18 +188,20 @@ def _average(report):
     return sum(r.get('views', 0) for r in rows) / len(rows), len(rows)
 
 
-def _kinds_text(kinds):
-    names = [k for k in KIND_ORDER if k in kinds]
+def _kinds_text(kinds, order=KIND_ORDER):
+    names = [k for k in order if k in kinds]
     return ' ve '.join(names) if names else 'görünüm'
 
 
-def compare_line(title, kinds, before, after, before_days):
+def compare_line(title, kinds, before, after, before_days, *, where='videosunda', metric='izlenme', note='',
+                 order=KIND_ORDER):
     """Tek satır: «…» videosunda kapak değişikliğinden sonraki 7 günde günlük izlenme %58 arttı (önceki 7 gün ort. 12 → 19)."""
-    what = _kinds_text(kinds)
-    head = f'«{title[:70]}» videosunda {what} değişikliğinden sonraki {WINDOW_DAYS} günde günlük izlenme'
-    tail = f'(önceki {before_days} gün ort. {before:.0f} → {after:.0f})'
+    what = _kinds_text(kinds, order)
+    head = f'«{title[:70]}» {where} {what} değişikliğinden sonraki {WINDOW_DAYS} günde günlük {metric}'
+    extra = f'; {note}' if note else ''
+    tail = f'(önceki {before_days} gün ort. {before:.0f} → {after:.0f}{extra})'
     if before <= 0:
-        return f'{head} ortalaması {after:.0f}; önceki {before_days} günde izlenme yoktu.'
+        return f'{head} ortalaması {after:.0f}; önceki {before_days} günde {metric} yoktu{extra}.'
     pct = round((after - before) * 100 / before)
     if abs(pct) < 3:
         return f'{head} neredeyse değişmedi {tail}.'
@@ -214,10 +224,10 @@ def _say(db, key, line):
         chain_voice.post(db, key, line)
 
 
-def _lesson(db, change, line, evidence):
+def _lesson(db, change, line, evidence, agents=(('analysis', 'Performans Analisti'), ('social', 'YouTube'))):
     import learning_loop
     rooms = json.loads(studio.work_row(db, change['work'])['rooms'])
-    for room, agent in (('analysis', 'Performans Analisti'), ('social', 'YouTube')):
+    for room, agent in agents:
         if room in rooms:
             try:
                 learning_loop.record(db, work=change['work'], room=room, agent=agent, subject='once-sonra:' + change['id'],
@@ -302,3 +312,207 @@ def cycle(database, youtube, stop=None, now=None):
             lines.append(line)
     return lines
 
+
+
+# ------------------------------------------------------------------ M28 · Instagram/X/TikTok
+
+SOCIAL_KINDS = ('kapak', 'metin')
+SOCIAL_WATCH_DAYS = 90
+SOCIAL_METRICS = (('views', 'izlenme'), ('likes', 'beğeni'), ('comments', 'yorum'))
+SOCIAL_NOTE = 'platform günlük kırılım vermediği için toplamların farkından'
+SOCIAL_AGENTS = (('analysis', 'Performans Analisti'), ('social', 'Sosyal Medya Koordinatörü'))
+WHERE = {'Instagram': 'Instagram gönderisinde', 'X': 'X gönderisinde', 'TikTok': 'TikTok videosunda'}
+
+
+def initialize_social(db):
+    import social_metrics
+    social_metrics.initialize(db)
+    db.executescript("""
+        CREATE TABLE IF NOT EXISTS social_fingerprints(
+            publication TEXT PRIMARY KEY, text_sha TEXT NOT NULL, cover_sha TEXT NOT NULL, checked TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS social_changes(
+            id TEXT PRIMARY KEY, publication TEXT NOT NULL, work TEXT NOT NULL, platform TEXT NOT NULL,
+            account TEXT NOT NULL, ref TEXT NOT NULL, title TEXT NOT NULL, kinds TEXT NOT NULL,
+            before_a TEXT NOT NULL, before_b TEXT NOT NULL, after_a TEXT NOT NULL, after_due TEXT NOT NULL,
+            state TEXT NOT NULL, failures INTEGER NOT NULL DEFAULT 0, result TEXT NOT NULL DEFAULT '',
+            line TEXT NOT NULL DEFAULT '', error TEXT NOT NULL DEFAULT '', created TEXT NOT NULL, updated TEXT NOT NULL);
+        CREATE INDEX IF NOT EXISTS social_changes_open ON social_changes(state, after_due);
+    """)
+
+
+def social_watched(db, now):
+    """M21-c'nin okuyabildiği (kimliği çözülmüş) son 90 günün eserli gönderileri."""
+    since = (now - timedelta(days=SOCIAL_WATCH_DAYS)).isoformat()
+    return studio.rows(db.execute("""
+        SELECT s.publication,s.work,s.platform,s.account,s.ref,s.title,s.published,f.checked FROM social_metric_posts s
+        LEFT JOIN social_fingerprints f ON f.publication=s.publication
+        WHERE s.kind='id' AND s.ref!='' AND s.state IN ('active','done') AND s.published>=?
+        ORDER BY COALESCE(f.checked,'')""", (since,)))
+
+
+def _point(at, metrics):
+    return {'at': at if isinstance(at, str) else at.isoformat(timespec='microseconds'), 'metrics': metrics}
+
+
+def _before_start(db, post, prev_checked):
+    """Önceki dönemin başı: son değişmemiş okumadan geriye en çok 7 gün içindeki en eski toplam."""
+    floor = _parse(prev_checked) - timedelta(days=WINDOW_DAYS)
+    published = _parse(post['published'])
+    if published >= floor:  # yayım anında toplamlar sıfırdır
+        return _point(published, {k: 0 for k, _ in SOCIAL_METRICS})
+    row = db.execute('SELECT read_at,metrics FROM social_post_reads WHERE publication=? AND read_at>=? '
+                     'ORDER BY read_at LIMIT 1', (post['publication'], floor.isoformat(timespec='microseconds'))).fetchone()
+    return _point(row['read_at'], json.loads(row['metrics'])) if row else None
+
+
+def observe_social(db, post, look, now):
+    """Okunan hâli tabanla karşılaştırır; metin/kapak değiştiyse değişiklik kaydı açar ya da açık olanla birleştirir."""
+    import social_metrics
+    initialize_social(db)
+    stamp = now.isoformat(timespec='microseconds')
+    metrics = look['metrics']
+    prev = db.execute('SELECT * FROM social_fingerprints WHERE publication=?', (post['publication'],)).fetchone()
+    prev_read = None
+    if prev:
+        prev_read = db.execute('SELECT metrics FROM social_post_reads WHERE publication=? AND read_at=?',
+                               (post['publication'], prev['checked'])).fetchone()
+    social_metrics.note_reading(db, post['publication'], metrics, now)
+    if not prev:
+        db.execute('INSERT INTO social_fingerprints VALUES(?,?,?,?)',
+                   (post['publication'], look['text_sha'], look['cover_sha'], stamp))
+        return None
+    kinds = []
+    if look['cover_sha'] and prev['cover_sha'] and look['cover_sha'] != prev['cover_sha']:
+        kinds.append('kapak')
+    if look['text_sha'] != prev['text_sha']:
+        kinds.append('metin')
+    db.execute('UPDATE social_fingerprints SET text_sha=?,cover_sha=?,checked=? WHERE publication=?',
+               (look['text_sha'], look['cover_sha'] or prev['cover_sha'], stamp, post['publication']))
+    if not kinds or (now - _parse(prev['checked'])).days > MAX_GAP_DAYS:
+        return None  # değişiklik yok ya da cihaz uzun süre kapalıydı (değişikliğin anı belirsiz)
+    after_due = (now + timedelta(days=WINDOW_DAYS)).isoformat(timespec='microseconds')
+    open_row = db.execute("SELECT * FROM social_changes WHERE publication=? AND state='waiting'",
+                          (post['publication'],)).fetchone()
+    if open_row:  # sonraki dönemde yeni değişiklik: birleşir, önceki dönem aynı kalır
+        merged = [k for k in SOCIAL_KINDS if k in set(json.loads(open_row['kinds'])) | set(kinds)]
+        db.execute('UPDATE social_changes SET kinds=?,after_a=?,after_due=?,updated=? WHERE id=?',
+                   (json.dumps(merged, ensure_ascii=False), json.dumps(_point(now, metrics)), after_due, stamp,
+                    open_row['id']))
+        return open_row['id']
+    if not prev_read:
+        return None
+    start = _before_start(db, post, prev['checked'])
+    end = _point(prev['checked'], json.loads(prev_read['metrics']))
+    if not start or (_parse(end['at']) - _parse(start['at'])) < timedelta(days=MIN_BEFORE_DAYS):
+        return None  # önceki dönem karşılaştırmaya yetmez
+    identity = studio.identifier()
+    db.execute("INSERT INTO social_changes(id,publication,work,platform,account,ref,title,kinds,before_a,before_b,after_a,"
+               "after_due,state,created,updated) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,'waiting',?,?)",
+               (identity, post['publication'], post['work'], post['platform'], post['account'], post['ref'], post['title'],
+                json.dumps(kinds, ensure_ascii=False), json.dumps(start), json.dumps(end),
+                json.dumps(_point(now, metrics)), after_due, stamp, stamp))
+    return identity
+
+
+def _rate(a, b, key):
+    first, last = a['metrics'].get(key), b['metrics'].get(key)
+    days = (_parse(b['at']) - _parse(a['at'])).total_seconds() / 86400
+    if first is None or last is None or days <= 0:
+        return None, days
+    return max(last - first, 0) / days, days
+
+
+def social_compare(change, now_point):
+    """İki dönemin günlük ortalaması, ilk ortak ölçüte göre (izlenme → beğeni → yorum). Döner: (satır, kanıt)."""
+    before_a, before_b = json.loads(change['before_a']), json.loads(change['before_b'])
+    after_a = json.loads(change['after_a'])
+    kinds = json.loads(change['kinds'])
+    for key, word in SOCIAL_METRICS:
+        before, b_days = _rate(before_a, before_b, key)
+        after, a_days = _rate(after_a, now_point, key)
+        if before is None or after is None:
+            continue
+        line = compare_line(change['title'], kinds, before, after, round(b_days), where=WHERE[change['platform']],
+                            metric=word, note=SOCIAL_NOTE, order=SOCIAL_KINDS)
+        evidence = {'platform': change['platform'], 'post': change['ref'], 'kinds': kinds, 'metric': key,
+                    'method': 'toplam farkı', 'before': {'from': before_a, 'to': before_b, 'daily': round(before, 2)},
+                    'after': {'from': after_a, 'to': now_point, 'daily': round(after, 2)}}
+        return line, evidence
+    raise ValueError('platform iki dönemde de ortak bir sayı (izlenme, beğeni ya da yorum) vermedi')
+
+
+def social_ready(db, now):
+    if not _has(db, 'social_changes'):
+        return []
+    retry = now - timedelta(hours=RETRY_HOURS)
+    rows = studio.rows(db.execute("SELECT * FROM social_changes WHERE state='waiting' AND after_due<=? "
+                                  "ORDER BY after_due LIMIT 20", (now.isoformat(timespec='microseconds'),)))
+    return [r for r in rows if not r['failures'] or _parse(r['updated']) <= retry][:3]
+
+
+def measure_social(database, reader, change, now):
+    """7 gün sonra ek okuma yapar (yalnız okuma), satırı yazar. Döner: satır ya da ''."""
+    stamp = now.isoformat(timespec='microseconds')
+    try:
+        look = reader.look(change['platform'], change['account'], change['ref'])
+        point = _point(now, look['metrics'])
+        line, evidence = social_compare(change, point)
+    except Exception as exc:  # ağ, yetki, eksik veri: yeniden dener, üçüncüde tek satır neden
+        import social_metrics
+        error = social_metrics._reason(exc)[:240]
+        with database() as db:
+            db.execute('BEGIN IMMEDIATE')
+            failures = change['failures'] + 1
+            if failures < MAX_FAILURES:
+                db.execute('UPDATE social_changes SET failures=?,error=?,updated=? WHERE id=? AND state=?',
+                           (failures, error, stamp, change['id'], 'waiting'))
+                return ''
+            line = (f'«{change["title"][:70]}» {WHERE[change["platform"]]} '
+                    f'{_kinds_text(json.loads(change["kinds"]), SOCIAL_KINDS)} değişikliğinin önce/sonra '
+                    f'karşılaştırmasını kuramadım: {error.rstrip(".")}.')
+            db.execute("UPDATE social_changes SET state='failed',failures=?,error=?,line=?,updated=? WHERE id=?",
+                       (failures, error, line, stamp, change['id']))
+            _say(db, 'once-sonra:' + change['id'], line)
+            return line
+    with database() as db:
+        db.execute('BEGIN IMMEDIATE')
+        import social_metrics
+        social_metrics.note_reading(db, change['publication'], look['metrics'], now)
+        done = db.execute("UPDATE social_changes SET state='done',result=?,line=?,updated=? WHERE id=? AND state='waiting'",
+                          (json.dumps(evidence, ensure_ascii=False), line, stamp, change['id'])).rowcount
+        if not done:
+            return ''
+        _say(db, 'once-sonra:' + change['id'], line)
+        _lesson(db, change, line, evidence, SOCIAL_AGENTS)
+    return line
+
+
+def social_cycle(database, reader, stop=None, now=None):
+    """Raporlama işçisi turu (M28): okur, fark eder, 7 günü dolan karşılaştırmaları ölçüp söyler."""
+    if reader is None:
+        return []
+    now = now or datetime.now(timezone.utc)
+    limit = now - timedelta(hours=CHECK_HOURS)
+    with database() as db:
+        initialize_social(db)
+        due = [p for p in social_watched(db, now) if not p['checked'] or _parse(p['checked']) <= limit][:PER_CYCLE]
+    for post in due:
+        if stop is not None and stop.is_set():
+            return []
+        try:
+            look = reader.look(post['platform'], post['account'], post['ref'])
+        except Exception:  # okunamadı: sonraki tur yeniden (ölçüm hatasını M21-c söyler)
+            continue
+        with database() as db:
+            db.execute('BEGIN IMMEDIATE')
+            observe_social(db, post, look, now)
+    lines = []
+    with database() as db:
+        waiting = social_ready(db, now)
+    for change in waiting:
+        if stop is not None and stop.is_set():
+            break
+        line = measure_social(database, reader, change, now)
+        if line:
+            lines.append(line)
+    return lines

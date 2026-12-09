@@ -551,6 +551,7 @@ def initialize():
         kampanya_sonuc.initialize(db)  # M22
         once_sonra.initialize(db)  # M19
         social_metrics.initialize(db)  # M21-c
+        once_sonra.initialize_social(db)  # M28
         google_reports.initialize(db)  # M21-d
         meczup_planner.initialize(db)
         meczup_final_read.initialize(db)
@@ -5778,6 +5779,7 @@ def reporting_worker(stop=None):
             kampanya_sonuc.cycle(database, YOUTUBE, stop)  # M22: kampanya sonucunu Meczup yazar, sahip onaylar
             once_sonra.cycle(database, YOUTUBE, stop)  # M19: kapak/başlık/açıklama değişince önce/sonra tek satır
             social_metrics.cycle(database, asset_root(), SOCIAL_METRICS, stop)  # M21-c: Instagram/X/TikTok ölçümü bağlı hesaptan
+            once_sonra.social_cycle(database, SOCIAL_METRICS, stop)  # M28: metin/kapak değişince önce/sonra tek satır
             google_reports.refresh(database, DB.parent)  # M21-d: Google raporları bağlı hesaptan (günde en çok bir kez)
             youtube_languages.cycle(database,asset_root(),YOUTUBE,stop)
             youtube_visibility.cycle(database,asset_root(),YOUTUBE,stop)

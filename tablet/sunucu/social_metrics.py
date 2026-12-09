@@ -33,6 +33,9 @@ MAX_TRIES = 3
 RETRY_HOURS = 6
 MATCH_DAYS = 7
 PER_CYCLE = 5
+COVER_HOSTS = ('.cdninstagram.com', '.fbcdn.net', '.tiktokcdn.com', '.tiktokcdn-us.com', '.tiktokcdn-eu.com',
+               '.ibyteimg.com')
+COVER_BYTES = 4 * 1024 * 1024
 
 
 def initialize(db):
@@ -47,7 +50,20 @@ def initialize(db):
             tries INTEGER NOT NULL DEFAULT 0, snapshot TEXT NOT NULL DEFAULT '', error TEXT NOT NULL DEFAULT '',
             PRIMARY KEY(publication, days));
         CREATE INDEX IF NOT EXISTS social_metric_checks_due ON social_metric_checks(state, due);
+        CREATE TABLE IF NOT EXISTS social_post_reads(
+            publication TEXT NOT NULL, read_at TEXT NOT NULL, metrics TEXT NOT NULL,
+            PRIMARY KEY(publication, read_at));
     """)
+
+
+METRIC_KEYS = ('views', 'likes', 'comments', 'shares', 'saves')
+
+
+def note_reading(db, publication, metrics, now):
+    """M28: gönderinin o anki toplamları (M21-c ölçümü ya da günlük okuma); önce/sonra karşılaştırması bunlardan kurulur."""
+    db.execute('INSERT OR REPLACE INTO social_post_reads(publication,read_at,metrics) VALUES(?,?,?)',
+               (publication, now.isoformat(timespec='microseconds'),
+                json.dumps({k: metrics.get(k) for k in METRIC_KEYS}, ensure_ascii=False)))
 
 
 def _parse(stamp):
@@ -167,7 +183,7 @@ def _resolve(db, post, reader, now):
     return found
 
 
-def _record(db, root, post, days, metrics):
+def _record(db, root, post, days, metrics, now=None):
     import growth_studio
     saved = growth_studio.record_platform_metrics(db, root, {
         'work': post['work'], 'platform': post['platform'], 'account': post['account'] or post['platform'],
@@ -176,6 +192,7 @@ def _record(db, root, post, days, metrics):
     })
     db.execute("UPDATE social_metric_checks SET state='ready',snapshot=?,error='' WHERE publication=? AND days=?",
                (saved['id'], post['publication'], days))
+    note_reading(db, post['publication'], metrics, now or datetime.now(timezone.utc))
     if not db.execute("SELECT 1 FROM social_metric_checks WHERE publication=? AND state='pending'",
                       (post['publication'],)).fetchone():
         db.execute("UPDATE social_metric_posts SET state='done' WHERE publication=?", (post['publication'],))
@@ -218,7 +235,7 @@ def cycle(database, root, reader, stop=None, now=None):
                 _fail(db, item, _reason(exc), now, item['days'])
             continue
         with database() as db:
-            _record(db, root, item, item['days'], metrics)
+            _record(db, root, item, item['days'], metrics, now)
         written += 1
     return written
 
@@ -249,19 +266,53 @@ class Reader:
         self.token_for = token_for
 
     def read(self, platform, account, ref):
+        return self._fetch(platform, account, ref)[0]
+
+    def look(self, platform, account, ref):
+        """M28: toplamlar + gönderinin metni ve kapağının özeti (yalnız okuma). Kapak okunamazsa özet boş kalır."""
+        import hashlib
+        metrics, text, cover = self._fetch(platform, account, ref, True)
+        digest = ''
+        if cover:
+            try:
+                digest = self.cover_digest(cover)
+            except Exception:  # görsel sunucusu: kapak bu tur karşılaştırılmaz
+                digest = ''
+        return {'metrics': metrics, 'text_sha': hashlib.sha256(str(text or '').encode()).hexdigest(),
+                'cover_sha': digest}
+
+    def cover_digest(self, url):
+        """Kapak görselinin özeti: yalnız platformun görsel sunucusu, belirteçsiz, yönlendirmesiz, ≤4 MB."""
+        import hashlib
+        from urllib.request import Request, build_opener
+        from urllib.parse import urlsplit
+        from oauth_refresh import NoRedirect
+        parts = urlsplit(str(url or ''))
+        host = parts.hostname or ''
+        if parts.scheme != 'https' or not host.endswith(COVER_HOSTS):
+            raise ValueError('Kapak adresi platformun görsel sunucusunda değil.')
+        with build_opener(NoRedirect()).open(Request(url), timeout=15) as response:
+            raw = response.read(COVER_BYTES + 1)
+        if not raw or len(raw) > COVER_BYTES:
+            raise ValueError('Kapak boyutu doğrulanamadı.')
+        return hashlib.sha256(raw).hexdigest()
+
+    def _fetch(self, platform, account, ref, extra=False):
         import social_posts
         token, owner = self.token_for(platform, account)
         if platform == 'X':
+            fields = 'public_metrics,text' if extra else 'public_metrics'
             data = social_posts.api_json('https://api.x.com/2/tweets/' + ref + '?' +
-                                         urlencode({'tweet.fields': 'public_metrics'}), token)['data']
+                                         urlencode({'tweet.fields': fields}), token)['data']
             pm = data.get('public_metrics') or {}
             shares = [_count(pm.get('retweet_count')), _count(pm.get('quote_count'))]
-            return {'views': _count(pm.get('impression_count')), 'likes': _count(pm.get('like_count')),
-                    'comments': _count(pm.get('reply_count')),
-                    'shares': None if None in shares else sum(shares), 'saves': _count(pm.get('bookmark_count'))}
+            return ({'views': _count(pm.get('impression_count')), 'likes': _count(pm.get('like_count')),
+                     'comments': _count(pm.get('reply_count')),
+                     'shares': None if None in shares else sum(shares), 'saves': _count(pm.get('bookmark_count'))},
+                    str(data.get('text') or ''), '')
         if platform == 'Instagram':
-            media = social_posts.api_json(social_posts.META + ref + '?' +
-                                          urlencode({'fields': 'like_count,comments_count'}), token)
+            fields = 'like_count,comments_count' + (',caption,media_type,thumbnail_url,media_url' if extra else '')
+            media = social_posts.api_json(social_posts.META + ref + '?' + urlencode({'fields': fields}), token)
             out = {'views': None, 'likes': _count(media.get('like_count')),
                    'comments': _count(media.get('comments_count')), 'shares': None, 'saves': None}
             try:  # içgörü izni (instagram_manage_insights) yoksa izlenme/paylaşım/kaydetme "veri yok" kalır
@@ -274,16 +325,21 @@ class Reader:
                         out[key] = _count(values[0].get('value'))
             except HTTPError:
                 pass
-            return out
+            cover = media.get('thumbnail_url') or (media.get('media_url') if media.get('media_type') == 'IMAGE' else '')
+            return out, str(media.get('caption') or ''), str(cover or '')
         if platform == 'TikTok':
             fields = 'id,view_count,like_count,comment_count,share_count'
+            if extra:
+                fields += ',title,video_description,cover_image_url'
             data = social_posts.tiktok('video/query/?fields=' + fields, token, {'filters': {'video_ids': [ref]}})
             videos = data.get('videos') or []
             if not videos:
                 raise ValueError('video TikTok hesabında bulunamadı')
             v = videos[0]
-            return {'views': _count(v.get('view_count')), 'likes': _count(v.get('like_count')),
-                    'comments': _count(v.get('comment_count')), 'shares': _count(v.get('share_count')), 'saves': None}
+            text = '\n'.join(str(v.get(k) or '') for k in ('title', 'video_description'))
+            return ({'views': _count(v.get('view_count')), 'likes': _count(v.get('like_count')),
+                     'comments': _count(v.get('comment_count')), 'shares': _count(v.get('share_count')), 'saves': None},
+                    text, str(v.get('cover_image_url') or ''))
         raise ValueError('desteklenmeyen platform')
 
     def find_instagram(self, account, shortcode):
