@@ -150,8 +150,9 @@ def capture(db, root, run_id, round_no):
         import dijital_urun  # GEL-026-D1: niş / ürün adı / mağaza satırları pakete gider, sahibe giden metne değil
         raw_texts.append((room, body))
         import eposta_teslim  # GEL-026-D1: E-POSTA satırları e-posta kaydına gider
-        body, cover_lines = kapak.split(production_quality.strip_marks(eposta_teslim.strip(dijital_urun.strip(
-            kaynak_dunya.strip(usta.strip(keep_split.strip_diagnosis(body)[0]))))))
+        import turev  # GEL-026-D2: X DİZİSİ / ALINTI KARTI / KESİT satırları türev kaydına gider
+        body, cover_lines = kapak.split(production_quality.strip_marks(turev.strip(eposta_teslim.strip(dijital_urun.strip(
+            kaynak_dunya.strip(usta.strip(keep_split.strip_diagnosis(body)[0])))))))
         body = _clean(body)
         covers.extend(cover_lines)
         for text in picked:
@@ -177,6 +178,11 @@ def capture(db, root, run_id, round_no):
     mail_line = eposta_teslim.save(db, run_id, round_no, run['work'], goal_text, raw_texts)
     if mail_line:
         text = (text + '\n\n' if text else '') + mail_line
+    import turev  # GEL-026-D2: tek bölümden türevler + künye (eserde; sonuca tek satır)
+    derived = turev.save(db, root, run_id, round_no, run['work'], goal_text, raw_texts)
+    if derived:
+        text = (text + '\n\n' if text else '') + derived['line']
+        files = [*files, *[f for f in derived['files'] if f not in files]]
     db.execute('INSERT INTO chain_results(run,round,text,files,created,choices) VALUES(?,?,?,?,?,?) '
                'ON CONFLICT(run,round) DO UPDATE SET text=excluded.text,files=excluded.files,created=excluded.created,'
                'choices=excluded.choices',

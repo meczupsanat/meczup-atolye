@@ -50,6 +50,7 @@ import dijital_urun
 import eposta_teslim
 import teklif
 import hesap_kimligi
+import turev
 import workspace_tools as studio
 
 
@@ -731,6 +732,10 @@ def extract_pool_source_excerpts(db, root, work, max_total_chars=14000):
 def extract_inspiration_and_trends(db, work):
     """Pull verified Esin Atlası, Trend Radarı, and Opportunity signals for specialist & Tasarı synthesis."""
     signals = {'esin_kaynaklari': [], 'esin_atomlari': [], 'firsat_ve_yarismalar': [], 'trend_tasarilari': []}
+    import aykiri_basari  # GEL-026-D2: kanal ortancasına göre sıçrayan videolar (salt veri)
+    aykiri = aykiri_basari.recent(db, work)
+    if aykiri:
+        signals['aykiri_basarilar'] = aykiri
     if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='inspiration_sources'").fetchone():
         signals['esin_kaynaklari'] = [
             dict(r) for r in db.execute(
@@ -873,6 +878,7 @@ def _specialist_prompt(db, work, stage, goal_text, stage_index, total_stages, re
     envelope.update(eposta_teslim.prompt_part(goal_text, room, stage_index == total_stages - 1))  # D1: e-posta teslimi
     envelope.update(teklif.prompt_part(db, goal_text, room))  # GEL-026-D1: kanıtlı iş birliği teklifi
     envelope.update(hesap_kimligi.prompt_part(db, room))  # GEL-026-D1: hesap kimliği + X özgünlük kuralı
+    envelope.update(turev.prompt_part(db, goal_text, room, work))  # GEL-026-D2: türevler + AEO/GEO künyesi
     kutup = kutuphane.card(db, work, room)  # GEL-026-B6: önce kütüphanede ara; reddedilen istemi tekrarlama
     if kutup:
         envelope['kutuphane'] = kutup

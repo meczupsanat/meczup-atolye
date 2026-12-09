@@ -186,6 +186,15 @@ class PrivateTest:
             raise ValueError('Video onaylanan YouTube kanalına ait değil.')
         return items[0]
 
+    def public_read(self, account_id, resource, params):
+        """GEL-026-D2: herkese açık veriyi bağlı kanalın okuma izniyle okur (yalnız GET; channels / playlistItems /
+        videos). Yazma yok, başka kanala dokunma yok."""
+        if resource not in ('channels', 'playlistItems', 'videos'):
+            raise ValueError('Desteklenmeyen okuma.')
+        token, _ = self._access(account_id)
+        with request(API + '/youtube/v3/' + resource + '?' + urlencode(params), token) as response:
+            return json.loads(response.read(1024 * 1024 + 1))
+
     def language_tracks(self, account_id, video):
         # Access checks bind every operation to the approved channel.
         self.episode_metadata(account_id,video);token,_=self._access(account_id)

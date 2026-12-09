@@ -103,6 +103,8 @@ import kapak
 import dijital_urun
 import eposta_teslim
 import zamanli_is
+import aykiri_basari
+import yorum_madenciligi
 import kaynak_dunya
 import model_usage
 import paid_requests
@@ -5885,6 +5887,8 @@ def reporting_worker(stop=None):
             social_metrics.cycle(database, asset_root(), SOCIAL_METRICS, stop)  # M21-c: Instagram/X/TikTok ölçümü bağlı hesaptan
             once_sonra.social_cycle(database, SOCIAL_METRICS, stop)  # M28: metin/kapak değişince önce/sonra tek satır
             vade.cycle(database, stop)  # M29: ödeme/tahsilat vadesi yaklaşınca/geçince tek satır
+            aykiri_basari.cycle(database, YOUTUBE, stop)  # GEL-026-D2: Esin kaynaklarında kanal ortancasına göre sıçrama
+            yorum_madenciligi.cycle(database)  # GEL-026-D2: yorumlarda tekrar eden soru/itiraz/talep → öneri
             google_reports.refresh(database, DB.parent)  # M21-d: Google raporları bağlı hesaptan (günde en çok bir kez)
             youtube_languages.cycle(database,asset_root(),YOUTUBE,stop)
             youtube_visibility.cycle(database,asset_root(),YOUTUBE,stop)

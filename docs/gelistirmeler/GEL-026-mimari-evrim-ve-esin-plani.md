@@ -93,7 +93,7 @@ Bu plan, mevcut Atölye kaynak kodunun doğrudan satır satır incelenmesi ile a
   2. **`K10` Çoklu Konsept / Niş Hesap Yönetimi + X Özgünlük Kalkanı (`Sosyal Medya`):** Ayrı konsept hesapların (kültür, gündem, spor, finans vb.) kendi bağımsız ses/üslup kurallarıyla yönetimi ve yapay/otomatik bot kalıbından koruma.
   3. **Zamanlanmış Profesyonel Bülten Hattı (`Finans/Analiz` + `Gmail S30-1`):** Haftalık/günlük sebep-sonuç bülteninin e-posta formatında onaylı/zamanlı gönderimi.
   4. **Sektör / Şikayet Analizi → İş Birliği Teklif Taslağı (`Analiz` + `İş Birlikleri`):** Pazar boşluklarını ve şikayetleri tarayıp kanıtlı, kişiselleştirilmiş teklif taslağı hazırlama.
-- **D2 (Aykırı Başarı, Yorum Madenciliği, Çoklu İçerik Türetme, AEO/GEO):**
+- **D2 (Aykırı Başarı, Yorum Madenciliği, Çoklu İçerik Türetme, AEO/GEO) — Tamam (9 Aralık; SON_HAL 8f "GEL-026-D2"; ayrı modüller `aykiri_basari.py` (Esin kaynaklarındaki YouTube kanalları, ortancanın ≥5 katı), `yorum_madenciligi.py` (≥3 kişilik soru/itiraz/talep kümesi), `turev.py` (X dizisi, alıntı kartı, kesit + künye/JSON-LD); §6.2: kayıt + Bugün önerisi):**
   - `source_research.py`: Ham izlenme yerine kanal ortancasına göre 5x–10x sıçrama yakalayan *Aykırı Başarı (`Outlier`)* tespiti.
   - `community_sync.py`: Yorumlardaki soru, itiraz ve talepleri kümeleyip `Tasarı`ya kanıtlı yeni bölüm/ürün önerisi açma.
   - `episode_package.py`: Tek bölümden X dizisi (flood), alıntı kartı ve kısa kesit paketi türetme + ChatGPT/Gemini/Perplexity aramalarında Meczup Sanat'ın doğru kaynak gösterilmesi için yapısal **AEO/GEO** künye alanı.

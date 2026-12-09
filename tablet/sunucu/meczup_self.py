@@ -301,6 +301,10 @@ def _production(db):
         'kendiliğinden yinelenir, sonuç aynı sohbete gelir ("durdur" deyince kapanır) · e-postayla giden teslim '
         '(bülten, teklif): Gmail taslağı her alıcıya ayrı, alıcı yoksa Meczup sorar, gönderim sahibin "gönder"iyle · '
         'sektör/şikâyet taraması → kanıtlı iş birliği teklifi (her iddia KANIT satırına dayanır)')
+    out['Akıllı keşif'] = ('Esin Atlası\'ndaki YouTube kanallarında kanalın ortancasına göre sıçrayan video ve '
+                           'yorumlarda tekrar eden soru/itiraz/talep Bugün\'e öneri olarak gelir (önce kayıt + öneri); '
+                           'bölüm yayın paketinde X dizisi, alıntı kartı, kısa kesit türevleri ve YouTube açıklamasına '
+                           'yapay zekâ aramaları için künye')
     out['Dosyalar'] = 'Drive\'dan Docs/PDF/metin esere alınır (izin varsa); eserler cihazda, GitHub\'a girmez'
     return out
 
