@@ -17,6 +17,7 @@ import time
 from urllib.parse import urlsplit, urljoin
 
 import workspace_tools as studio
+import kutuphane
 
 PRESET = 'suno_official'
 ROOM, AGENT = 'Müzisyen', 'Müzisyen'
@@ -560,6 +561,7 @@ def save_clips(database, root, job, payloads):
         for idx, (raw, ext) in enumerate(payloads[:MAX_CLIPS], 1):
             name = f"{_safe_title(job['title'])} · Suno {LABELS[job['kind']]} {idx}{ext}"
             out = project_center.save_file(db, root, job['work'], name, raw, room=ROOM, agent=AGENT)
+            kutuphane.safe_tag(db, out['asset'], name=name, room=ROOM, agent=AGENT, text=job['style'], source='suno')
             saved.append({'asset': out['asset'], 'name': name, 'bytes': out['bytes']})
     return saved
 
@@ -735,6 +737,12 @@ def _start(database, root, srv, cmap, job, *, caller, http, sleep):
     if job['lyrics'] and hashlib.sha256(job['lyrics'].encode()).hexdigest() != job['lyrics_sha']:
         _update(database, job['id'], state='hata', seen=0, note='Söz kayıttan sonra değişmiş görünüyor; birebirlik için göndermedim.')
         return None
+    with database() as db:  # GEL-026-B6: reddedilmiş aynı denemeye ikinci kez kredi harcanmaz
+        refused = kutuphane.blocked(db, 'suno', kutuphane.suno_fp(job))
+    if refused:
+        _update(database, job['id'], state='hata', seen=0,
+                note=f"Bu istem daha önce reddedildi ({refused['reason'] or 'beğenilmedi'}); aynı denemeye kredi harcamadım.")
+        return None
     try:
         args = _coerce(tool, build_arguments(job, cap, extra))
         mcp_tools.validate(tool['inputSchema'], args)
@@ -908,6 +916,8 @@ def choose(database, root, identity, clip_id, *, caller, http=None):
     with database() as db:
         db.execute('BEGIN IMMEDIATE')
         out = project_center.save_file(db, root, job['work'], name, raw, room=ROOM, agent=AGENT)
+        kutuphane.safe_tag(db, out['asset'], name=name, room=ROOM, agent=AGENT, text=job['style'], source='suno')
+        kutuphane.suno_outcome(db, job, 'basarili', asset=out['asset'])  # GEL-026-B6: sahip bu sürümü seçti
         entry = {'asset': out['asset'], 'name': name, 'bytes': out['bytes'], 'clip': clip_id}
         assets = _row(db, identity)['assets'] + [entry]
         used = _get(db, 'downloads:' + _month(), []) or []
@@ -1166,6 +1176,8 @@ def from_stage(db, root, work, job, text, goal='', since=''):
             params['options'] = [{'id': 'enstrumantal', 'label': 'Enstrümantal üret'}]
             note = ('Sözleri bekliyorum: talimata “Söz:” başlığıyla yaz ya da söz dosyası (.txt) ekle; gelince '
                     'kendiliğinden üretirim. Sözü ben yazmam.')
+        if kind == 'uret':  # GEL-026-B6: önce kütüphanede ara (soğuk başlangıç: yalnız kayıt)
+            kutuphane.lookup(db, work, 'suno', r['style'] or r['title'] or title, 'suno:' + job)
         created.append(create(db, work=work, kind=kind, job=job, title=r['title'] or title, style=r['style'],
                               lyrics=lyrics, lyrics_source=source, vocal=vocal, voice_asset=voice,
                               source_asset=source_asset, params=params, state=state, reason=reason, note=note))
@@ -1285,6 +1297,7 @@ def undo(db, root, identity):
                    (f'{removed} dosya eserden kaldırıldı; sürümler Suno’da duruyor, istersen başkasını indir.',
                     studio.stamp(), identity))
         return {'ok': True, 'notice': f'{removed} Suno dosyası eserden kaldırıldı; sürümler Suno’da duruyor.'}
+    kutuphane.suno_outcome(db, job, 'ret', reason='Sahip geri aldı')  # GEL-026-B6: aynı denemeye kredi harcanmaz
     db.execute("UPDATE suno_jobs SET state='geri-alindi',seen=1,note=?,updated=? WHERE id=?",
                (f'{removed} Suno dosyası eserden kaldırıldı (kredi geri gelmez; şarkı Suno kitaplığında kalır).',
                 studio.stamp(), identity))

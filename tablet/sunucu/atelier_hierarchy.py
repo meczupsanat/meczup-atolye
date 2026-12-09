@@ -28,6 +28,7 @@ import autonomous_steps as steps
 import company_ops
 import delivery_review
 import job_chain
+import kutuphane
 import learning_loop
 import model_gateway
 import model_learning
@@ -846,6 +847,9 @@ def _specialist_prompt(db, work, stage, goal_text, stage_index, total_stages, re
         'esin_atlasi_trend_ve_firsat_sinyalleri': trend_signals,
         'onceki_ogrenilen_dersler': lessons,
     }
+    kutup = kutuphane.card(db, work, room)  # GEL-026-B6: önce kütüphanede ara; reddedilen istemi tekrarlama
+    if kutup:
+        envelope['kutuphane'] = kutup
     if 'waits_for' in stage:
         envelope['bekledigi_odalar'] = ([room_files.ROOM_NAMES.get(r, r) for r in stage['waits_for']]
                                         or 'Yok: bu oda başka odanın teslimini beklemeden çalışır.')

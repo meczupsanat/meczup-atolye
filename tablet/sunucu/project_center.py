@@ -68,6 +68,8 @@ def save_file(db,root,work,name,content,room='Kurgu',agent='Video Kurgucusu'):
             db.execute('INSERT INTO room_files VALUES (?,?,?,?)',(identity,room,agent,'Taslaklar'))
             room_files.materialize(root,identity,name,(room,agent,'Taslaklar'))
     except Exception:path.unlink(missing_ok=True);raise
+    import kutuphane
+    kutuphane.safe_tag(db,identity,name=name,room=room,agent=agent,work=work)  # GEL-026-B6: 4 eksenli etiket
     return {'asset':identity,'name':name,'sha256':hashlib.sha256(content).hexdigest(),'bytes':len(content)}
 
 

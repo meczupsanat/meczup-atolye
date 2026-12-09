@@ -344,6 +344,9 @@ def attach(db, root, identity, asset_id, *, force=False):
     state = 'yerlesti' if placed else 'geldi'
     db.execute('UPDATE flow_requests SET state=?,asset=?,checks=?,updated=? WHERE id=?',
                (state, asset_id, json.dumps(checks, ensure_ascii=False), studio.stamp(), identity))
+    import kutuphane  # GEL-026-B6: klip istemiyle etiketlenir (işlev sahne, duygu istemden)
+    kutuphane.safe_tag(db, asset_id, room='Kurgu', agent='Video Kurgucusu', text='flow sahne ' + req['prompt'],
+                       source='flow')
     if placed:
         import flow_sound  # S26-b: sesi istenen klibi Atölye dinler (arka planda, işlem dışında)
         flow_sound.queue(db, item(_row(db, identity)))
@@ -393,6 +396,8 @@ def detach(db, root, identity):
                 scenes[idx].setdefault('description', req['description'])
                 scenes[idx]['audio'] = req['audio']
                 cinecode_studio.replace_scenes(db, root, board, scenes, touched=[idx])
+    import kutuphane  # GEL-026-B6: sahibin çıkardığı klip → istem + neden tek satır; dosya 7 gün sonra gece kalkar
+    kutuphane.flow_outcome(db, req, 'ret', reason='Klip sahneden çıkarıldı', asset=req['asset'])
     db.execute("UPDATE flow_requests SET state='bekliyor',asset='',checks='{}',updated=? WHERE id=?",
                (studio.stamp(), identity))
     return {'request': item(_row(db, identity)), 'notice': f"{req['label']}: klip sahneden çıkarıldı; Flow isteği yeniden açık."}
@@ -531,7 +536,9 @@ def from_stage(db, root, work, job, text):
         scenes = [{'asset': r['id'], 'source_kind': 'painted_frame', 'duration_ms': 4000, 'camera': 'slow_breathe',
                    'atmosphere': 'amber_lamp'} for r in images]
     created = []
+    import kutuphane
     for r in rows:
+        kutuphane.lookup(db, work, 'flow', r['prompt'] or r['description'], 'flow:' + job)  # GEL-026-B6: önce ara
         pos = _position(r['label'], len(scenes))
         req = create(db, work=work, label=r['label'] or f'Sahne {pos + 1}', description=r['description'],
                      aspect=aspect, scene_ms=r['scene_ms'], audio=r['audio'], audio_note=r['audio_note'],

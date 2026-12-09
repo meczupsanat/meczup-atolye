@@ -150,7 +150,7 @@ def restore(db, night):
 
 # ------------------------------------------------------------------ döngü
 
-def cycle(database, *, model_call=None, conditions=None, now=None, local_hour=None, force=False):
+def cycle(database, *, model_call=None, conditions=None, now=None, local_hour=None, force=False, root=None):
     """Gece bir kez. Döner: {'kind': 'not_due'|'waiting'|'done', ...}."""
     import nightly_backup
     now = now or datetime.now(timezone.utc)
@@ -166,11 +166,14 @@ def cycle(database, *, model_call=None, conditions=None, now=None, local_hour=No
         distilled = _distill(db, model_call)
         evolved = _evolve(db)
         pruned = _prune(db, night)
-        summary = {'distilled': distilled, 'evolved': evolved, 'pruned': pruned}
+        import kutuphane  # GEL-026-B6: reddedilen üretimin ağır dosyası 7 gün sonra kalkar; istem + neden kalır
+        files = kutuphane.prune(db, root, now)
+        summary = {'distilled': distilled, 'evolved': evolved, 'pruned': pruned, 'files': files}
         db.execute('INSERT OR REPLACE INTO night_learning_runs VALUES(?,?,?)', (night, studio.stamp(), json.dumps(summary)))
         parts = ([f'{distilled} kural önerisi damıtıldı'] if distilled else []) + \
                 ([f'{evolved} kuralın yeni sürümü önerildi'] if evolved else []) + \
-                ([f'{pruned} eski not kalıcı kurala katıldı'] if pruned else [])
+                ([f'{pruned} eski not kalıcı kurala katıldı'] if pruned else []) + \
+                ([f'{files} reddedilen üretim dosyası kaldırıldı (istemi ve nedeni kayıtlı)'] if files else [])
         if parts:
             import owner_actions
             owner_actions.night_learned(db, night, 'Gece öğrenmesi: ' + ' · '.join(parts) + '.', undo=bool(pruned))

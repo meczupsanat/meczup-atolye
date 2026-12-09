@@ -592,6 +592,8 @@ def initialize():
         owner_actions.initialize(db)  # M4: tek dokunuşlu otomasyon önerileri
         import gece_ogrenme
         gece_ogrenme.initialize(db)  # GEL-026-B4: gece öğrenmesi
+        import kutuphane
+        kutuphane.initialize(db)  # GEL-026-B6: etiketli kütüphane + başarısız istem kara listesi
         dis_servisler.initialize(db)
         if upgrade.get('legacy_trial'):
             memory_unify.mark_trial(db)  # S31: 0.83 "Karar" notları deneme, karara taşınmaz
@@ -5885,7 +5887,8 @@ def night_learning_cycle(force=False):
     import gece_ogrenme
     model = free_agent_model()
     call = (lambda prompt: ask_gemini(model, prompt, subject='gece-ogrenme', purpose='Gece öğrenmesi')) if model else None
-    return gece_ogrenme.cycle(database, model_call=call, conditions=nightly_backup.android_conditions, force=force)
+    return gece_ogrenme.cycle(database, model_call=call, conditions=nightly_backup.android_conditions, force=force,
+                              root=asset_root())
 
 
 def finance_model_call():
