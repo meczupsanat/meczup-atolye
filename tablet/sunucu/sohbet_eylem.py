@@ -247,7 +247,7 @@ KINDS = {
     'sonuç': 'result', 'sonuc': 'result', 'kampanya': 'campaign', 'video': 'video', 'rapor': 'report',
     'karar': 'decision', 'not': 'note', 'kaynak': 'source', 'bağlantı': 'link', 'baglanti': 'link',
     'esin': 'atlas', 'gündem': 'agenda', 'gundem': 'agenda', 'fikir': 'idea', 'hata': 'error',
-    'oda': 'room', 'seri': 'series',
+    'oda': 'room', 'seri': 'series', 'ödeme': 'payment', 'odeme': 'payment', 'tahsilat': 'payment', 'vade': 'payment',
 }
 TAG = re.compile(r'[⟦\[]{1,2}\s*(kaydet|sor)\s*\|([^⟧\]\n]{0,2100})[⟧\]]{1,2}', re.I)
 PENDING_HOURS = 12
@@ -257,16 +257,18 @@ PROMPT_RULE = (
     '— bir eserin ya da odanın kararı (ör. “<eser>’de dublaj olmasın”), masaya not, kaynak ya da bağlantı, esin, süreli '
     'gündem, Atölye için sonraki tur fikri, hata bildirimi, esere oda açma, seriye bağlama, eser açma/güncelleme, sahne '
     'listesini düzenleme, Drive’dan esere dosya alma, sanal portföy işlemi, son üretim sonucunu bir işe bağlama, '
-    'kampanyaya yapılan harcama ya da gelen gelir, bir YouTube videosunu esere bağlayıp takip etme, Google raporu '
+    'kampanyaya yapılan harcama ya da gelen gelir, birinin ödeyeceği ya da bizim ödeyeceğimiz bir tutar (vade), bir YouTube videosunu esere bağlayıp takip etme, Google raporu '
     '(Search Console, AdSense, Google Ads, Gmail gelen kutusu) getirme — '
     'bunu sen yaparsın: yanıtın en sonuna her biri için ayrı bir satır ekle: ⟦kaydet|tür|eser adı|içerik⟧. Türler: '
     'karar, not, kaynak, bağlantı, esin, gündem, fikir, hata, oda, seri, eser, sahne, drive, sanal işlem, sonuç, '
-    'kampanya, video, rapor. Eser '
+    'kampanya, ödeme, video, rapor. Eser '
     'adı bilinmiyorsa boş bırak. İçerik sahibin sözünün kısa, açık hâlidir (bağlantıda önce https adresi; gündemde süre '
     'varsa sonda “(N gün)”; odada oda adı; seride seri adı; eserde “ad=…; tür=Video|Şarkı|Kitap|Araştırma|Diğer; '
     'odalar=Kurgu, Müzik”; sahnede “sil 3; taşı 3 son; ekle 2: tarif” gibi sıra numaralı adımlar; drive’da aranacak '
     'dosya adı; sanal işlemde “al BTC 0.01” ya da “sat ETH 2”; sonuçta bağlanacak işin ya da odanın adı; kampanyada “harcama 150 TL” ya da “gelir 300 TL”, '
-    'kampanya adı biliniyorsa sonda; videoda video adresi, takibi bırakmak için başına “durdur”; raporda hizmetin adı). '
+    'kampanya adı biliniyorsa sonda; ödemede “Tahsilat ya da Ödeme; karşı taraf; tutar para birimi; YYYY-AA-GG” '
+    '(Tahsilat: bize ödenecek; Ödeme: bizim ödeyeceğimiz; kapandıysa başına “ödendi”, tutar ya da tarih '
+    'söylenmediyse boş bırak); videoda video adresi, takibi bırakmak için başına “durdur”; raporda hizmetin adı). '
     'Sahip yalnız soruyor, '
     'tartışıyor ya da fikir yokluyorsa kaydetme. Kayıt mı değil mi emin değilsen kaydetme; ⟦sor|tür|eser adı|içerik⟧ '
     'satırı ekle ve yanıtın son cümlesi tek satırlık soru olsun (ör. “Bunu <eser> kararı olarak ekleyeyim mi?”). '
@@ -402,6 +404,12 @@ def _run_more(db, kind, rest, *, work, name='', room='', agent='', root=None):
             return NEEDS_WORK, None, 'work'
         reply, undo = kampanya_sonuc.record_amount(db, work, rest)
         return reply, undo, ''
+    if kind == 'payment':  # M29: ödeme/tahsilat vadesi sahibin sözünden (yalnız kayıt)
+        import vade
+        if not work:
+            return NEEDS_WORK, None, 'work'
+        reply, undo = vade.from_chat(db, work, rest)
+        return reply, undo, ''
     if kind == 'work':
         fields = _work_fields(rest)
         title = (fields.get('ad') or name or '').strip()[:110]
@@ -435,7 +443,7 @@ def _apply(database, kind, content, *, work, name='', room='', agent='', root=No
         return reply, None, '', waiting
     with database() as db:
         db.execute('BEGIN IMMEDIATE')
-        if kind in ('scenes', 'work', 'campaign'):
+        if kind in ('scenes', 'work', 'campaign', 'payment'):
             reply, undo, missing = _run_more(db, kind, content, work=work, name=name, room=room, agent=agent, root=root)
         else:
             reply, undo, missing = _run(db, kind, content, work=work, room=room, agent=agent)
@@ -542,6 +550,10 @@ def _undo(db, undo, root=None):
         studio.project(db, {'id': undo['work'], 'title': row['title'], 'kind': undo['work_kind'], 'rooms': undo['rooms']})
     elif kind == 'campaign_event':
         db.execute('DELETE FROM campaign_events WHERE id=?', (undo['id'],))
+    elif kind == 'payment':  # M29: "geri al" kaydı siler
+        db.execute('DELETE FROM work_payments WHERE id=?', (undo['id'],))
+    elif kind == 'payment_settle':
+        db.execute('UPDATE work_payments SET settled=NULL WHERE id=?', (undo['id'],))
     elif kind == 'work_new':
         if db.execute('SELECT 1 FROM assets WHERE work=?', (undo['work'],)).fetchone():
             return False  # içine bir şey girmiş eser sohbetten silinmez

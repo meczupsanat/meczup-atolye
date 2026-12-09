@@ -326,6 +326,10 @@ def delivery_action(db, data, root, auto=False, outputs=()):
         workflow_operations.require_complete(db, identity)
         note = studio.field(data, 'note', 3000)
         asset = studio.field(data, 'asset', 32, False)
+        import vade  # M29: İş Birlikleri / Pazarlama ajanı anlaşmadaki vadeyi kendisi kaydeder; gizli satır nottan silinir
+        note = vade.from_delivery(db, job, note, root=root,
+                                  asset=asset if asset and db.execute('SELECT 1 FROM assets WHERE id=? AND work=? AND url IS NULL',
+                                                                      (asset, work)).fetchone() else None) or note
         digest = None
         if asset:
             row = db.execute('SELECT id, url FROM assets WHERE id=? AND work=?', (asset, work)).fetchone()

@@ -74,7 +74,7 @@ RULES = [
     ("calisma.js", r"görevini aç", "Destek görevinin ekip işini açar", HAYIR, "—", "Gezinme."),
     ("calisma.js", r"labels\[action\]", "Açık işte teslim / düzelt / onayla eylemleri", KISMEN, "Ajan sohbeti", "Teslim ve düzeltme söylenebilir; onay karar sınıfında kalmalı."),
     ("calisma.js", r"Bu videoyu esere bağla ve takip et", "Videoyu esere bağlar, ölçüm takibine alır", EVET, "Oda sohbeti: Analiz Masası", "Yapıldı (M21-a): Atölye'den yayımlanan video kendiliğinden esere bağlanır ve takibe girer; başka video sohbette verilince bağlanır; form kapalı “Elle seçenekler” altında."),
-    ("calisma.js", r"Takibe ekle", "Ödeme / tahsilat vadesini takibe ekler (eser muhasebesi; video değil)", KISMEN, M, "M21 listesine yanlış yazılmıştı: ödeme/tahsilat formu, kapalı “Yeni ödeme veya tahsilat” altında; API'siz tutar sahipten."),
+    ("calisma.js", r"Takibe ekle", "Ödeme / tahsilat vadesini takibe ekler (eser muhasebesi; video değil)", EVET, M, "Yapıldı (M29): İş Birlikleri ve Pazarlama ajanları anlaşma/teklif/faturadaki vadeyi kendileri kaydeder; sahip sohbette söyleyince Meczup kaydeder (eksikse tek satır sorar, “geri al” siler); vade yaklaşınca/geçince tek satır hatırlatma; form kapalı “Elle seçenekler” altında."),
     ("calisma.js", r"Esere Pazarlama erişimi ekle", "Esere Pazarlama odasını açar", EVET, M, "Oda erişimini Meczup açar (işe göre kendisi de açıyor)."),
     ("calisma.js", r"«entry\.document_name»|Belgeyi güncelle", "Muhasebe belgesini açar / günceller", KISMEN, "Oda sohbeti: Muhasebe", "Güncelleme söylenebilir; belge dosyası sahipten gelir."),
     ("calisma.js", r"«work\.title»|«item\.title»", "Listeden eseri / yayını açar", HAYIR, "—", "Gezinme."),

@@ -6,8 +6,8 @@ Bu dosya `python3 scripts/m17_istek_listesi.py` ile üretilir; elle düzenleme. 
 
 | Söylenerek | Sayı | Anlamı |
 | --- | --- | --- |
-| Evet | 92 | Sohbette söylenince aynı iş olur; form/düğme "Elle seçenekler" altına iner. |
-| Kısmen | 20 | Söylenebilir ama bir parça sahipte kalır (dosya, tutar, karar). |
+| Evet | 93 | Sohbette söylenince aynı iş olur; form/düğme "Elle seçenekler" altına iner. |
+| Kısmen | 19 | Söylenebilir ama bir parça sahipte kalır (dosya, tutar, karar). |
 | Hayır | 41 | Söylemenin kendisi, dosya seçimi ya da gezinme; söylenecek iş değil. |
 | Sınıf yanlış | 7 | "İstek" değil: karar ya da çıktı sınıfına alınmalı (envanter düzeltmesi). |
 
@@ -61,7 +61,7 @@ Söylenebilenlerin (Evet + Kısmen) gideceği yer: Meczup 57 · Oda sohbeti 43 �
 | 42 | calisma.js:2726 | «labels[action]» | Açık işte teslim / düzelt / onayla eylemleri | — | Kısmen | Ajan sohbeti | Teslim ve düzeltme söylenebilir; onay karar sınıfında kalmalı. |
 | 43 | calisma.js:2845 | Bu videoyu esere bağla ve takip et | Videoyu esere bağlar, ölçüm takibine alır | Evet — Yapıldı (M21-a): Atölye'den yayımlanan her video esere bağlanır, ölçümü kendiliğinden çekilir. | Evet | Oda sohbeti: Analiz Masası | Yapıldı (M21-a): Atölye'den yayımlanan video kendiliğinden esere bağlanır ve takibe girer; başka video sohbette verilince bağlanır; form kapalı “Elle seçenekler” altında. |
 | 44 | calisma.js:2891 | Kampanya taslağına al | Cevabı kampanya taslağına aktarır | — | Evet | Oda sohbeti: Pazarlama | Pazarlama odasının işi. |
-| 45 | calisma.js:2965 | Takibe ekle | Ödeme / tahsilat vadesini takibe ekler (eser muhasebesi; video değil) | — | Kısmen | Meczup | M21 listesine yanlış yazılmıştı: ödeme/tahsilat formu, kapalı “Yeni ödeme veya tahsilat” altında; API'siz tutar sahipten. |
+| 45 | calisma.js:2965 | Takibe ekle | Ödeme / tahsilat vadesini takibe ekler (eser muhasebesi; video değil) | — | Evet | Meczup | Yapıldı (M29): İş Birlikleri ve Pazarlama ajanları anlaşma/teklif/faturadaki vadeyi kendileri kaydeder; sahip sohbette söyleyince Meczup kaydeder (eksikse tek satır sorar, “geri al” siler); vade yaklaşınca/geçince tek satır hatırlatma; form kapalı “Elle seçenekler” altında. |
 | 46 | calisma.js:2989 | «entry.document_name» | Muhasebe belgesini açar / günceller | — | Kısmen | Oda sohbeti: Muhasebe | Güncelleme söylenebilir; belge dosyası sahipten gelir. |
 | 47 | calisma.js:2993 | Belgeyi güncelle | Muhasebe belgesini açar / günceller | — | Kısmen | Oda sohbeti: Muhasebe | Güncelleme söylenebilir; belge dosyası sahipten gelir. |
 | 48 | calisma.js:3071 | «work.title» | Listeden eseri / yayını açar | — | Hayır | — | Gezinme. |

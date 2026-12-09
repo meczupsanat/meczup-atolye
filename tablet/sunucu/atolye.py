@@ -162,6 +162,7 @@ import meczup_ihtiyac
 import kampanya_sonuc
 import once_sonra
 import social_metrics
+import vade
 import community_sync
 import dubbing_studio
 from youtube_test import PrivateTest, UploadOutcomeUnknown, video_id
@@ -5780,6 +5781,7 @@ def reporting_worker(stop=None):
             once_sonra.cycle(database, YOUTUBE, stop)  # M19: kapak/başlık/açıklama değişince önce/sonra tek satır
             social_metrics.cycle(database, asset_root(), SOCIAL_METRICS, stop)  # M21-c: Instagram/X/TikTok ölçümü bağlı hesaptan
             once_sonra.social_cycle(database, SOCIAL_METRICS, stop)  # M28: metin/kapak değişince önce/sonra tek satır
+            vade.cycle(database, stop)  # M29: ödeme/tahsilat vadesi yaklaşınca/geçince tek satır
             google_reports.refresh(database, DB.parent)  # M21-d: Google raporları bağlı hesaptan (günde en çok bir kez)
             youtube_languages.cycle(database,asset_root(),YOUTUBE,stop)
             youtube_visibility.cycle(database,asset_root(),YOUTUBE,stop)
