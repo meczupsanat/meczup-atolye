@@ -81,3 +81,40 @@ jobs:
   android:
     name: İmzasız Android APK
     uses: ./.github/workflows/android-unsigned.yml
+
+  surum-etiketi:
+    # SON_HAL 8f Dİ-4: main'e birleşen sürüm, tam doğrulama ve imzasız APK yeşilse kendiliğinden
+    # v<sürüm> etiketi + GitHub sürüm sayfası alır (APK yüklenmez; yalnız not, commit, imzasız SHA-256).
+    # Etiket zaten varsa hiçbir şey yapmaz. Yazma izni yalnız bu işte ve yalnız main push'unda.
+    name: Sürüm etiketi ve sayfası (main)
+    needs: [validation, android]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: İmzasız APK yapıtı (SHA-256 için)
+        uses: actions/download-artifact@v4
+        with:
+          name: meczup-unsigned-build
+          path: delivery/
+      - name: Etiket ve sürüm sayfası
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          read -r tag pre < <(python3 scripts/surum_etiketi.py --commit "$GITHUB_SHA" --yapit delivery --cikti /tmp/surum-notu.md; echo)
+          test -n "$tag"
+          if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+             gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" >/dev/null 2>&1; then
+            echo "$tag zaten var; dokunulmadı."
+            exit 0
+          fi
+          flags=()
+          if [ "${pre:-}" = "on-surum" ]; then flags+=(--prerelease); fi
+          gh release create "$tag" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Meczup Atölye ${tag#v}" --notes-file /tmp/surum-notu.md "${flags[@]}"
+          echo "$tag açıldı ($GITHUB_SHA)."
