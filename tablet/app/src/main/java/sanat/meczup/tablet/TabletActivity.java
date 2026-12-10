@@ -6,6 +6,8 @@ import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.ServiceConnection;
+import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
@@ -18,8 +20,13 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.os.Message;
 import android.os.Messenger;
+import android.os.PowerManager;
+import android.provider.Settings;
 import android.os.RemoteException;
+import android.speech.RecognizerIntent;
 import android.view.View;
+import android.webkit.JsResult;
+import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -33,6 +40,7 @@ import android.widget.TextView;
 import androidx.activity.ComponentActivity;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.webkit.JavaScriptReplyProxy;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
 
@@ -46,6 +54,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
 import java.util.Locale;
@@ -56,6 +65,8 @@ public final class TabletActivity extends ComponentActivity {
     private Button importButton;
     private WebView panel;
     private Uri localPage;
+    /** M15: bildirime dokunulunca açılacak Onay satırının anahtarı (sayfa yüklenince iletilir). */
+    private String pendingOpen;
     private String adminCode;
     private SaveRequest pendingSave;
     private ValueCallback<Uri[]> pendingFiles;
@@ -64,6 +75,8 @@ public final class TabletActivity extends ComponentActivity {
     private boolean exporting;
     private boolean backupPickerOpen;
     private boolean stopRequested;
+    private boolean autoStartAttempted;
+    private boolean userStopped;
     private String exportMessage = "";
 
     private final Messenger inbox = new Messenger(new Handler(Looper.getMainLooper(), this::receive));
@@ -82,6 +95,33 @@ public final class TabletActivity extends ComponentActivity {
                     Uri destination = result.getData().getData();
                     new Thread(() -> saveDocument(request, destination), "atolye-save").start();
                 }
+            });
+    // S19: sesle talimat — Android'in yerel ses tanıma ekranı (ücretsiz); metin sohbetin yazma satırına döner.
+    private JavaScriptReplyProxy voiceReply;
+    private final ActivityResultLauncher<Intent> voicePicker = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(), result -> {
+                JavaScriptReplyProxy reply = voiceReply;
+                voiceReply = null;
+                if (reply == null) return;
+                String text = "";
+                if (result.getResultCode() == RESULT_OK && result.getData() != null) {
+                    ArrayList<String> matches = result.getData().getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+                    if (matches != null && !matches.isEmpty() && matches.get(0) != null) text = matches.get(0);
+                }
+                if (text.length() > 4000) text = text.substring(0, 4000);
+                try {
+                    reply.postMessage(new JSONObject().put("text", text).toString());
+                } catch (JSONException | IllegalStateException ignored) {
+                    // sayfa değiştiyse cevap düşer
+                }
+            });
+    // D10: tanıma ekranı yoksa mikrofon izni (WebView kaydı için çalışma zamanı izni); sonuç sayfaya döner.
+    private JavaScriptReplyProxy micReply;
+    private final ActivityResultLauncher<String> micPermission = registerForActivityResult(
+            new ActivityResultContracts.RequestPermission(), granted -> {
+                JavaScriptReplyProxy reply = micReply;
+                micReply = null;
+                if (reply != null) replyMic(reply, Boolean.TRUE.equals(granted));
             });
     private final ActivityResultLauncher<Intent> filePicker = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(), result -> {
@@ -106,16 +146,22 @@ public final class TabletActivity extends ComponentActivity {
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
+        CrashLog.install(new java.io.File(getFilesDir(), "Meczup"));  // S16/S20: yerel çökmeler hata kaydına
+        float dp = getResources().getDisplayMetrics().density;
+        int pad = Math.round(20 * dp);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Color.rgb(17, 25, 34));
-        getWindow().setStatusBarColor(Color.rgb(17, 25, 34));
-        getWindow().setNavigationBarColor(Color.rgb(17, 25, 34));
+        root.setBackgroundColor(Color.rgb(16, 24, 33));
+        getWindow().setStatusBarColor(Color.rgb(16, 24, 33));
+        getWindow().setNavigationBarColor(Color.rgb(16, 24, 33));
         status = new TextView(this);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        status.setTextSize(15f);
+        status.setPadding(pad, Math.round(18 * dp), pad, Math.round(12 * dp));
         start = new Button(this);
         start.setText("Atölye’yi başlat");
         start.setOnClickListener(view -> {
+            userStopped = false;
             if (Build.VERSION.SDK_INT >= 33
                     && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                 permission.launch(Manifest.permission.POST_NOTIFICATIONS);
@@ -130,13 +176,19 @@ public final class TabletActivity extends ComponentActivity {
         WebSettings settings = panel.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
+        settings.setMediaPlaybackRequiresUserGesture(false);
+        settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        panel.clearCache(true);
         panel.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView view, String url) {
-                if (isLocal(Uri.parse(url))) renderDeviceControls();
+                if (isLocal(Uri.parse(url))) {
+                    renderDeviceControls();
+                    deliverOpenRequest();
+                }
             }
 
             @Override
@@ -156,6 +208,39 @@ public final class TabletActivity extends ComponentActivity {
         });
         panel.setWebChromeClient(new WebChromeClient() {
             @Override
+            public void onPermissionRequest(PermissionRequest request) {
+                Uri origin = request.getOrigin();
+                if (origin != null && isLocal(origin)) {
+                    request.grant(request.getResources());
+                } else {
+                    request.deny();
+                }
+            }
+
+            // M8: güvenlik ağı. Sayfa artık window.confirm/alert kullanmıyor (sayfa içi onay satırı); yine de biri
+            // kalırsa WebView onu sessizce "hayır" saymasın, yerel pencereyle sorulsun.
+            @Override
+            public boolean onJsAlert(WebView view, String url, String message, JsResult result) {
+                new AlertDialog.Builder(TabletActivity.this)
+                        .setMessage(message)
+                        .setPositiveButton("Tamam", (dialog, which) -> result.confirm())
+                        .setOnCancelListener(dialog -> result.cancel())
+                        .show();
+                return true;
+            }
+
+            @Override
+            public boolean onJsConfirm(WebView view, String url, String message, JsResult result) {
+                new AlertDialog.Builder(TabletActivity.this)
+                        .setMessage(message)
+                        .setPositiveButton("Evet", (dialog, which) -> result.confirm())
+                        .setNegativeButton("Vazgeç", (dialog, which) -> result.cancel())
+                        .setOnCancelListener(dialog -> result.cancel())
+                        .show();
+                return true;
+            }
+
+            @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (pendingFiles != null) pendingFiles.onReceiveValue(null);
                 pendingFiles = callback;
@@ -168,18 +253,69 @@ public final class TabletActivity extends ComponentActivity {
                 return true;
             }
         });
-        for (Button control : new Button[]{start, importButton}) {
-            control.setAllCaps(false);
-            control.setTextColor(Color.rgb(244, 239, 229));
-            control.setBackgroundTintList(ColorStateList.valueOf(Color.rgb(38, 52, 65)));
-        }
+        android.graphics.drawable.GradientDrawable primaryBg = new android.graphics.drawable.GradientDrawable();
+        primaryBg.setColor(Color.rgb(232, 186, 118));
+        primaryBg.setCornerRadius(12 * dp);
+        primaryBg.setStroke(Math.max(1, Math.round(dp)), Color.rgb(246, 220, 176));
+        start.setAllCaps(false);
+        start.setTextColor(Color.rgb(36, 23, 12));
+        start.setBackground(primaryBg);
+        start.setPadding(pad, Math.round(12 * dp), pad, Math.round(12 * dp));
+
+        android.graphics.drawable.GradientDrawable secondaryBg = new android.graphics.drawable.GradientDrawable();
+        secondaryBg.setColor(Color.rgb(36, 50, 63));
+        secondaryBg.setCornerRadius(12 * dp);
+        secondaryBg.setStroke(Math.max(1, Math.round(dp)), Color.rgb(92, 112, 128));
+        importButton.setAllCaps(false);
+        importButton.setTextColor(Color.rgb(244, 239, 229));
+        importButton.setBackground(secondaryBg);
+        importButton.setPadding(pad, Math.round(12 * dp), pad, Math.round(12 * dp));
+
         status.setTextColor(Color.rgb(244, 239, 229));
+        LinearLayout.LayoutParams btnParams = new LinearLayout.LayoutParams(-1, -2);
+        btnParams.setMargins(pad, Math.round(6 * dp), pad, Math.round(6 * dp));
         root.addView(status);
-        root.addView(start);
-        root.addView(importButton);
+        root.addView(start, btnParams);
+        root.addView(importButton, btnParams);
         root.addView(panel, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
-        showWaiting("Atölye sunucusu hazır olduğunda çalışma ekranı açılır.");
+        showWaiting("Meczup Atölye · Sunucu hazır olduğunda çalışma ekranı açılır.");
+        takeOpenRequest(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        takeOpenRequest(intent);
+        deliverOpenRequest();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        WorkshopService.panelVisible = true;
+    }
+
+    @Override
+    protected void onPause() {
+        WorkshopService.panelVisible = false;
+        super.onPause();
+    }
+
+    private void takeOpenRequest(Intent intent) {
+        if (intent == null || !WorkshopService.OPEN_DECISIONS.equals(intent.getStringExtra(WorkshopService.OPEN_TARGET))) return;
+        String key = intent.getStringExtra(WorkshopService.OPEN_KEY);
+        pendingOpen = key == null ? "" : key;
+        intent.removeExtra(WorkshopService.OPEN_TARGET);
+    }
+
+    /** M15: Bugün açılır, "Onay bekliyor" bölümü genişler, bildirimdeki satıra gidilir. */
+    private void deliverOpenRequest() {
+        if (pendingOpen == null || localPage == null) return;
+        String key = pendingOpen;
+        pendingOpen = null;
+        panel.evaluateJavascript("window.atolyeOpen && window.atolyeOpen('onay'," + JSONObject.quote(key) + ")", null);
     }
 
     @Override
@@ -296,6 +432,7 @@ public final class TabletActivity extends ComponentActivity {
             }
             status.setVisibility(View.GONE);
             start.setVisibility(View.GONE);
+            requestBatteryExemptionOnce();
             showExportState(values.getString("export", ""));
             importButton.setVisibility(View.GONE);
             panel.setVisibility(View.VISIBLE);
@@ -309,13 +446,47 @@ public final class TabletActivity extends ComponentActivity {
                 case "importing": showWaiting("Yedek aktarılıyor…"); break;
                 case "imported": showWaiting("Yedek aktarıldı. Atölye’yi başlatabilirsin."); break;
                 case "import_error": showWaiting("Yedek aktarılamadı. Geçerli bir Atölye ZIP’i ve boş uygulama verisi gerekir."); break;
-                default: showWaiting("Atölye sunucusu duruyor.");
+                default:
+                    if (!autoStartAttempted && !userStopped
+                            && (Build.VERSION.SDK_INT < 33
+                            || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)) {
+                        autoStartAttempted = true;
+                        startWorkshop();
+                    } else {
+                        showWaiting("Atölye sunucusu duruyor.");
+                    }
             }
             boolean busy = "starting".equals(state) || "importing".equals(state) || "stopping".equals(state);
             start.setEnabled(!busy);
             importButton.setEnabled(!busy);
         }
         return true;
+    }
+
+    /** D7: her yeni sürümün ilk açılışında, muaf değilse bir kez pil iyileştirmesi muafiyeti ister. */
+    private void requestBatteryExemptionOnce() {
+        PowerManager power = (PowerManager) getSystemService(POWER_SERVICE);
+        if (power == null || power.isIgnoringBatteryOptimizations(getPackageName())) return;
+        long version = 0;
+        try {
+            PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
+            version = Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
+        } catch (PackageManager.NameNotFoundException ignored) {
+            // sürüm okunamazsa bir kez sorulur
+        }
+        SharedPreferences prefs = getSharedPreferences("atolye-cihaz", MODE_PRIVATE);
+        if (prefs.getLong("pil_muafiyeti_soruldu", -1) == version) return;
+        prefs.edit().putLong("pil_muafiyeti_soruldu", version).apply();
+        try {
+            startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    Uri.parse("package:" + getPackageName())));
+        } catch (ActivityNotFoundException | SecurityException first) {
+            try {
+                startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+            } catch (ActivityNotFoundException | SecurityException ignored) {
+                // cihaz bu ekranı vermiyor; sihirbaz durumu gösterir
+            }
+        }
     }
 
     private boolean isLocal(Uri destination) {
@@ -369,11 +540,13 @@ public final class TabletActivity extends ComponentActivity {
                     .setPositiveButton("Sunucuyu durdur", (dialog, choice) -> {
                         if (localPage == null || exporting || backupPickerOpen || stopRequested) return;
                         stopRequested = true;
+                        userStopped = true;
                         renderDeviceControls();
                         try {
                             startService(new Intent(this, WorkshopService.class).setAction(WorkshopService.STOP));
                         } catch (IllegalStateException | SecurityException failure) {
                             stopRequested = false;
+                            userStopped = false;
                             exportMessage = "Durdurma isteği gönderilemedi.";
                             renderDeviceControls();
                         }
@@ -389,11 +562,72 @@ public final class TabletActivity extends ComponentActivity {
                 (view, message, source, isMainFrame, reply) -> {
                     if (isMainFrame && isLocal(source)) requestSave(message.getData());
                 });
+        // S19: köprü yalnız cihazda bir ses tanıma ekranı varsa kurulur; yoksa sohbette düğme hiç görünmez.
+        WebViewCompat.removeWebMessageListener(panel, "AtolyeVoice");
+        WebViewCompat.removeWebMessageListener(panel, "AtolyeMic");
+        if (!getPackageManager().queryIntentActivities(voiceIntent(), 0).isEmpty()) {
+            WebViewCompat.addWebMessageListener(panel, "AtolyeVoice", Collections.singleton(origin),
+                    (view, message, source, isMainFrame, reply) -> {
+                        if (isMainFrame && isLocal(source) && "listen".equals(message.getData())) requestVoice(reply);
+                    });
+        } else {
+            // D10: yedek yol — sayfa sesi kendisi kaydeder, Gemini ücretsiz katmanıyla yazıya çevrilir.
+            WebViewCompat.addWebMessageListener(panel, "AtolyeMic", Collections.singleton(origin),
+                    (view, message, source, isMainFrame, reply) -> {
+                        if (isMainFrame && isLocal(source) && "permit".equals(message.getData())) requestMic(reply);
+                    });
+        }
         WebViewCompat.removeWebMessageListener(panel, "AtolyeDevice");
         WebViewCompat.addWebMessageListener(panel, "AtolyeDevice", Collections.singleton(origin),
                 (view, message, source, isMainFrame, reply) -> {
                     if (isMainFrame && isLocal(source)) requestDeviceAction(message.getData());
                 });
+    }
+
+    private static Intent voiceIntent() {
+        return new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "tr-TR")
+                .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+                .putExtra(RecognizerIntent.EXTRA_PROMPT, "Meczup’a söyle");
+    }
+
+    private void requestMic(JavaScriptReplyProxy reply) {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            replyMic(reply, true);
+            return;
+        }
+        if (micReply != null) return;
+        micReply = reply;
+        try {
+            micPermission.launch(Manifest.permission.RECORD_AUDIO);
+        } catch (IllegalStateException failure) {
+            micReply = null;
+            replyMic(reply, false);
+        }
+    }
+
+    private static void replyMic(JavaScriptReplyProxy reply, boolean granted) {
+        try {
+            reply.postMessage(granted ? "{\"granted\":true}" : "{\"granted\":false}");
+        } catch (IllegalStateException ignored) {
+            // sayfa kapandı
+        }
+    }
+
+    private void requestVoice(JavaScriptReplyProxy reply) {
+        if (voiceReply != null) return;
+        voiceReply = reply;
+        try {
+            voicePicker.launch(voiceIntent());
+        } catch (ActivityNotFoundException | IllegalStateException failure) {
+            voiceReply = null;
+            try {
+                reply.postMessage("{\"error\":\"Bu cihazda ses tanıma bulunamadı; klavyenin mikrofonunu kullanabilirsin.\"}");
+            } catch (IllegalStateException ignored) {
+                // sayfa kapandı
+            }
+        }
     }
 
     private void requestSave(String data) {

@@ -41,8 +41,10 @@ def _start(files_dir, port, phone_port):
                 phone = server_type(('0.0.0.0', separate_phone_port), atolye.PhoneHandler)
             atolye.DB = data_dir / 'atolye.sqlite3'
             atolye.initialize()
+            atolye.on_launch()  # M7: yeni sürümde kabul sihirbazı kendisi başlar
             lan_host = atolye.lan_ip()
             lan_port = phone.server_port if phone else admin.server_port
+            atolye.STATION_PORT = lan_port  # S8: bilgisayar istasyonu Tailscale 100.x adresinden bu porta bağlanır
             atolye.PHONE_LAN_URL = (f'http://{lan_host}:{lan_port}/telefon'
                                     if lan_host != 'BILGISAYAR_IP_ADRESI' else '')
         except Exception:
@@ -55,7 +57,8 @@ def _start(files_dir, port, phone_port):
         servers = [admin, phone] if phone else [admin]
         workers = [threading.Thread(target=target, args=(stop,), daemon=True)
                    for target in (atolye.worker, atolye.publication_worker,
-                                  atolye.research_worker, atolye.reporting_worker)]
+                                  atolye.research_worker, atolye.reporting_worker, atolye.personal_worker,
+                                  atolye.backup_worker)]
         for server in servers:
             threading.Thread(target=server.serve_forever, daemon=True).start()
         for worker in workers:
@@ -98,3 +101,22 @@ def stop_tablet(timeout=15):
         for thread in workers + listeners:
             thread.join(max(0, deadline - monotonic()))
         return not any(thread.is_alive() for thread in workers + listeners)
+
+
+def owner_notice(visible=False):
+    """M15: Android servisi 30 sn'de bir çağırır. Döner: JSON metni (bkz. ``owner_waiting.notice``).
+
+    Sunucu çalışmıyorsa ya da okuma düşerse sessiz boş cevap; bildirim hiçbir zaman işi durdurmaz."""
+    import json
+    import owner_waiting
+    with _lock:
+        running = _runtime is not None and not _runtime[2].is_set()
+    if not running:
+        return json.dumps({'show': False, 'clear': False, 'count': 0})
+    try:
+        with atolye.database() as db:
+            db.execute('BEGIN IMMEDIATE')
+            result = owner_waiting.notice(db, visible=bool(visible))
+    except Exception:
+        result = {'show': False, 'clear': False, 'count': 0}
+    return json.dumps(result, ensure_ascii=False)

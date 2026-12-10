@@ -10,19 +10,45 @@
 <link rel="apple-touch-icon" href="/simge-192.png">
 <link rel="stylesheet" href="/stil.css">
 <script src="/telefon-qr.js" defer></script>
+<script src="/dil.js" defer></script>
 <script src="/atolye.js" defer></script>
+<script src="/kayitlar.js" defer></script>
+<script src="/dokunus.js" defer></script>
+<script src="/yedek.js" defer></script>
+<script src="/istasyon.js" defer></script>
+ <script src="/chat-workspace.js" defer></script>
  <script src="/calisma.js" defer></script>
+ <script src="/gel005.js" defer></script>
+   <script src="/meczup-dialogue.js" defer></script>
+ <script src="/kurgu-captions.js" defer></script>
+ <script src="/kurgu-webm.js" defer></script>
  <script src="/kurgu.js" defer></script>
+ <script src="/kurgu-review.js" defer></script>
  <script src="/project-center.js" defer></script>
 <script src="/telefon-teslim.js" defer></script>
 <script src="/pazarlama.js" defer></script>
 <script src="/masa.js" defer></script>
+<script src="/personal-studio.js" defer></script>
+ <script src="/cinecode-player.js" defer></script>
+ <script src="/flow.js" defer></script>
+ <script src="/suno.js" defer></script>
+ <script src="/finans.js" defer></script>
+ <script src="/episode-studio.js" defer></script>
+ <script src="/automation-studio.js" defer></script>
+ <script src="/telefon.js" defer></script>
+ <script src="/hafiza.js" defer></script>
+ <script src="/kabul.js" defer></script>
+<script src="/dis-servisler.js" defer></script>
 <title>Meczup Atölye</title>
 </head>
 <body>
 <header class="top">
  <a class="brand" href="/"><img src="/simge-192.png" alt="" width="44" height="44"><span>Atölye</span></a>
-
+ <div class="top-status-bar" id="top-status-bar" hidden>
+  <select id="active-work-focus" class="top-work-select" aria-label="Odaklanılan eser"><option value="">Odak: Tüm eserler</option></select>
+  <button type="button" class="quiet top-live-pill" id="atelier-live-status" title="Şu an çalışan odalar, ajanlar ve işler; dokununca ayrıntı">Durum kontrol ediliyor…</button>
+  <button type="button" class="quiet top-model-pill" id="model-status" title="Bağlı model ve bütçe durumu">Model durumu…</button>
+ </div>
 </header>
 <main>
  <section class="intro"><h1 id="heading">Atölye</h1><span class="connection" id="connection">Bağlantı bekleniyor</span></section>
@@ -34,35 +60,37 @@
  <p id="notice" role="status" hidden></p>
  <dialog id="phone-pairing" class="panel" aria-labelledby="phone-pairing-title">
   <h2 id="phone-pairing-title">Telefonu eşleştir</h2>
-  <p>Yeni kod oluşturduğunda önceki telefon bağlantısı iptal edilir.</p>
-  <button class="primary" id="create-phone-pairing" type="button">Yeni telefon kodu oluştur</button>
-  <button id="revoke-phone-pairing" type="button">Telefon erişimini kaldır</button>
+  <p class="pairing-lead">Telefonun kamerasıyla QR kodu okut; bağlantı kendiliğinden kurulur.</p>
   <p id="phone-pairing-status" role="status"></p>
   <div id="phone-pairing-result"></div>
-  <form method="dialog"><button>Kapat</button></form>
+  <button class="primary" id="create-phone-pairing" type="button">Yeni QR oluştur</button>
+  <details class="pairing-more">
+   <summary>Ev dışından erişim (isteğe bağlı)</summary>
+   <label for="phone-remote-url">Uzak telefon adresi (Tailscale / HTTPS)</label>
+   <div class="login-row"><input id="phone-remote-url" type="url" placeholder="https://cihaz.tailnet.ts.net veya http://100.x.y.z:8766" maxlength="280"><button class="quiet" id="save-phone-remote" type="button">Adresi kaydet</button></div>
+  </details>
+  <div class="pairing-foot">
+   <button class="quiet" id="revoke-phone-pairing" type="button">Telefon erişimini kaldır</button>
+   <form method="dialog"><button>Kapat</button></form>
+  </div>
  </dialog>
  <div id="workspace" hidden>
+  <p id="phone-status-line" class="phone-status-line" role="status" hidden><span id="phone-live">Durum kontrol ediliyor…</span><span id="phone-model"></span></p>
+  <section id="phone-chat-host" class="phone-chat-host" aria-label="Meczup sohbeti" hidden></section>
+  <section id="phone-unified-host" class="studio-list phone-approvals" aria-label="Onayını bekleyenler" hidden></section>
   <nav class="phone-tabs" aria-label="Telefon paneli" hidden>
-   <button type="button" data-phone-tab="instruction" aria-pressed="true">Talimat</button>
-   <button type="button" data-phone-tab="status" aria-pressed="false">Durum</button>
+   <button type="button" data-phone-tab="meczup" aria-pressed="true">Meczup</button>
    <button type="button" data-phone-tab="approvals" aria-pressed="false">Onay <span id="phone-count">0</span></button>
-   <button type="button" id="phone-publication">Yayın onayı <span id="phone-publication-count">0</span></button>
-   <button type="button" id="phone-team">Ekip teslimi <span id="phone-team-count">0</span></button>
   </nav>
-  <section id="phone-today" class="panel" aria-labelledby="phone-today-title" hidden>
-   <h2 id="phone-today-title">Bugün</h2>
-   <p id="phone-today-summary"></p>
-  </section>
   <div class="desk-frame">
    <aside class="desk-rail" id="left-rail">
-    <button class="rail-toggle" id="open-today" type="button" aria-controls="today" aria-expanded="false" aria-label="Bugün" data-tip="Bugün"><span aria-hidden="true">▤</span></button>
+    <button class="rail-toggle" id="open-today" type="button" aria-controls="today" aria-expanded="false" aria-label="Bugün" data-tip="Bugün"><span class="rail-icon" aria-hidden="true">☀</span><span class="rail-caption" aria-hidden="true">Bugün</span></button>
   <section class="today" id="today" aria-labelledby="today-title" inert>
    <div class="today-header">
     <div><h1 id="today-title">Bugün</h1><p id="today-date"></p></div>
     <div class="today-actions">
      <label for="today-work">Eser</label>
      <select id="today-work"><option value="">Tüm eserler</option></select>
-     <button class="quiet" id="today-refresh" type="button">Yenile</button>
     </div>
    </div>
    <p id="today-status" role="status"></p>
@@ -71,13 +99,21 @@
    </aside>
    <div class="desk-stage">
     <nav id="desk-dock" class="desk-dock" aria-label="Atölye araçları" hidden>
+
      <button class="quiet" id="open-tasks" type="button" aria-haspopup="dialog">Görevler</button>
      <button class="quiet" id="open-works" type="button">Eserler</button>
+     <button class="quiet" id="open-guide" type="button">Meczup’un Hafızası</button>
+     <button class="quiet" id="open-atlas" type="button">Esin Atlası</button>
+     <button class="quiet" id="open-development" type="button">Gelişim</button>
      <button class="quiet" id="open-publication" type="button">Yayın takvimi</button>
     </nav>
+    <section id="personal-home" class="panel personal-home" aria-label="Devam eden çalışmalar" hidden>
+     <div class="section-head"><h2>Bugünkü çalışmalar</h2><button type="button" id="start-personal-work" class="quiet">Bir hedef üzerinde çalış</button></div>
+     <p id="personal-home-status" role="status"></p><div id="personal-home-items" class="studio-list"></div>
+    </section>
     <div class="overview" id="overview">
    <section class="panel map" aria-labelledby="map-title">
-    <div class="section-head"><h2 id="map-title">Çalışma odaları</h2><button id="back-to-rooms" class="quiet graph-back" type="button" hidden>← Tüm odalar</button><button id="assign-room" class="quiet" type="button" hidden>Odaya görev ver</button><button id="room-chat" class="quiet" type="button" hidden>Odayla konuş</button><button id="room-marketing" class="quiet" type="button" hidden>Kampanyalar</button><button id="room-analysis" class="quiet" type="button" hidden>Performans</button><button id="room-ledger" class="quiet" type="button" hidden>Eser muhasebesi</button><span class="live-total" id="active">0 etkin görev</span></div>
+    <div class="section-head"><h2 id="map-title">Çalışma odaları</h2><button id="back-to-rooms" class="quiet graph-back" type="button" hidden>← Tüm odalar</button><button id="room-chat" class="quiet" type="button" hidden>Odayla konuş</button><button id="room-marketing" class="quiet" type="button" hidden>Kampanyalar</button><button id="room-analysis" class="quiet" type="button" hidden>Performans</button><button id="room-ledger" class="quiet" type="button" hidden>Eser muhasebesi</button><span class="live-total" id="active">0 etkin görev</span></div>
     <div id="room-graph" class="room-graph" aria-label="Atölye bağlantıları">
      <svg id="graph-links" viewBox="0 0 720 460" preserveAspectRatio="none" aria-hidden="true"></svg>
      <button id="graph-hub" class="graph-node graph-hub" type="button" aria-label="Meczup"><span class="graph-signature" aria-hidden="true">Meczup</span></button>
@@ -96,8 +132,7 @@
        <button class="quiet" id="agent-clear-date" type="button" hidden>Tüm tarihler</button>
        <div id="agent-history-list"></div>
       </details>
-      <button class="quiet agent-assign" id="assign-agent" type="button" hidden>Bu ajana görev ver</button>
-      <button class="quiet agent-assign" id="agent-chat" type="button">Sohbet et</button>
+      <button class="quiet agent-assign" id="agent-chat" type="button">Sohbet et · iş ver</button>
       </div>
      </aside>
     </div>
@@ -108,37 +143,33 @@
     <p id="resource-status"></p>
     <div id="resource-items"></div>
    </section>
-   <section class="panel compose" aria-labelledby="compose-title">
-    <div class="section-head"><h2 id="compose-title">Yeni talimat</h2></div>
-    <form id="task-form" hidden>
-     <button id="example" type="button" class="quiet">Eşik örneği</button>
-     <div id="target-agent" class="target-agent" hidden><span id="target-agent-name"></span><button class="quiet" id="clear-agent" type="button">Kaldır</button></div>
-     <label for="title">Başlık</label><input id="title" maxlength="90" required placeholder="Örn. Eşik · Klip girişi">
-     <label for="brief">Talimat</label><textarea id="brief" rows="5" maxlength="4000" required placeholder="Ne yapılmasını istiyorsun?"></textarea>
-     <div id="mode-row"><label for="mode">Çalışma biçimi</label><select id="mode"><option value="demo">Yerel demo · örnek ajan yanıtları</option><option id="gemini-option" value="gemini" disabled>Gemini · anahtar bekleniyor</option></select></div>
-     <p id="demo-label" class="sub" hidden>Yerel demo</p>
-     <label id="task-work-label" for="task-work">Eser</label><select id="task-work"><option value="">Genel görev</option></select>
-     <label id="task-context-label"><input id="task-context" type="checkbox" checked> Görsel ve Kurgu için onaylı iş tanımı ve ilgili kuralları önizleyerek ekle</label>
-     <section id="task-context-preview" hidden></section>
-     <div id="consent-area" class="consent" hidden>
-      <p id="model-info"></p>
-      <p>Bu görevin API maliyeti önceden bilinmiyor; kayıtlı bütçe sınırları uygulanır.</p>
-      <label><input id="consent" type="checkbox"> Bu başlığın, talimatın ve bu görevde üretilen ajan notlarının Gemini’ye gönderilmesini ve gösterilen maliyet durumunu onaylıyorum.</label>
-     </div>
-     <button class="primary submit" type="submit">Meczup’a gönder</button>
-    </form>
-   </section>
    </div>
   </div>
    </div>
    <aside class="desk-rail desk-rail-right" id="right-rail">
-    <button class="rail-toggle" id="open-settings" type="button" aria-controls="desk-settings" aria-expanded="false" aria-label="Ayarlar" data-tip="Ayarlar"><span aria-hidden="true">⚙</span></button>
+    <button class="rail-toggle" id="open-settings" type="button" aria-controls="desk-settings" aria-expanded="false" aria-label="Ayarlar" data-tip="Ayarlar"><span class="rail-icon" aria-hidden="true">⚙</span><span class="rail-caption" aria-hidden="true">Ayarlar</span></button>
     <section id="desk-settings" class="rail-content" inert>
      <h2>Ayarlar</h2>
      <details class="desk-setting">
       <summary>Telefon bağlantısı</summary>
       <p id="phone-connection-state" role="status">Telefon bağlı değil</p>
       <button class="quiet" id="pair-phone" type="button" aria-haspopup="dialog">Telefonu eşleştir</button>
+     </details>
+     <details class="desk-setting">
+      <summary>Sohbet ve görev</summary>
+      <label class="setting-toggle"><input type="checkbox" id="meczup-ask-first"> Emir kipinde de önce sor</label>
+      <p>Açıkken Meczup hiçbir işi kendiliğinden başlatmaz; her talimatta “İş olarak başlatayım mı?” diye sorar.</p>
+      <label class="setting-toggle"><input type="checkbox" id="setting-context-preview"> Göndermeden önce bağlamı ayrı önizle</label>
+      <label class="setting-toggle"><input type="checkbox" id="setting-room-review"> Ajan teslimlerini ayrıca oda modeliyle değerlendir</label>
+      <p>Oda değerlendirmesi her teslimde ek bir model çağrısı yapar; ücretsiz katmanda 0 $. İkisi de bu cihazda saklanır.</p>
+     </details>
+     <details class="desk-setting">
+      <summary>Dil</summary>
+      <fieldset class="setting-language" id="setting-language"><legend>Ekran dili</legend>
+       <label class="setting-toggle"><input type="radio" name="ui-language" value="tr"> Türkçe</label>
+       <label class="setting-toggle"><input type="radio" name="ui-language" value="en"> English</label>
+      </fieldset>
+      <p>Türkçe seçiliyken dışarıdan gelen İngilizce içerik Türkçeye çevrilir (aslı için çift tıkla). English seçilince ekran İngilizceye geçer; Atölye çevirileri ücretsiz katmanda bir kez yapıp saklar.</p>
      </details>
      <details class="desk-setting" id="device-controls" hidden>
       <summary>Sunucu ve yedekleme</summary>
@@ -149,7 +180,8 @@
      </details>
      <button class="quiet" id="open-connections" type="button">Model ve platform bağlantıları</button>
      <button class="quiet" id="open-google-reports" type="button">Google raporları</button>
-     <button class="quiet" id="open-management" type="button">Yönetim ve bütçe</button>
+     <button class="quiet" id="open-setup" type="button">Kurallar ve kurulum</button>
+     <button class="quiet" id="open-management" type="button">Yönetim</button>
      <button class="quiet" id="open-weekly" type="button">Haftalık plan</button>
      <button class="quiet" id="open-bulletin" type="button">Gündem ve Fırsatlar</button>
     </section>
@@ -161,10 +193,12 @@
     <button class="quiet" type="button" data-desk-tab="flow" aria-pressed="false">İş Akışı</button>
     <button class="quiet" type="button" data-desk-tab="notes" aria-pressed="false">Notlar</button>
    </nav>
+   <div id="chat-session-tabs" aria-label="Açık sohbetler"></div>
+   <div id="chat-dock-slot"></div>
    <form id="bottom-brief" class="bottom-row">
     <button type="button" class="quiet" id="bottom-file">Dosya ekle</button>
-    <input id="quick-brief" aria-label="Meczup’a talimat" placeholder="Meczup’a ne yapmak istediğini yaz" maxlength="4000" required>
-    <button class="primary" type="submit">Devam</button>
+    <input id="quick-brief" aria-label="Meczup’a sohbet mesajı" placeholder="Meczup’la konuş… Merhaba demek görev başlatmaz." maxlength="4000" required>
+    <button class="primary" type="submit">Sohbeti aç</button>
     <button class="quiet" id="toggle-composer" type="button">Yeni talimat</button>
    </form>
    <section id="bottom-flow" class="bottom-row" hidden>

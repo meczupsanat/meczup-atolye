@@ -1,6 +1,8 @@
 """Persistent, safe-only local routines and source event archive. No paid dispatch."""
 import hashlib
+import html as _html
 import ipaddress
+import re
 import json
 import socket
 import http.client
@@ -14,6 +16,8 @@ import workspace_tools as studio
 import opportunities
 
 SAFE={'file_check','delivery_notice','deadline','daily_summary','weekly_plan'}
+SOURCE_NOTICE='Kaynak olayı'  # M6: eski kaynak başına bildirim türü (artık yazılmaz)
+READ_RETRY=timedelta(minutes=10)  # M6: modele ulaşılamadıysa aynı kaynak en erken 10 dakika sonra yeniden okunur
 
 
 def initialize(db):
@@ -24,7 +28,10 @@ def initialize(db):
       CREATE TABLE IF NOT EXISTS source_events(id TEXT PRIMARY KEY,feed TEXT NOT NULL,event_key TEXT NOT NULL,revision INTEGER NOT NULL,published TEXT NOT NULL,seen TEXT NOT NULL,updated TEXT NOT NULL,title TEXT NOT NULL,url TEXT NOT NULL,body TEXT NOT NULL,kind TEXT NOT NULL,work TEXT NOT NULL,room TEXT NOT NULL,opportunity TEXT,source_hash TEXT NOT NULL,UNIQUE(feed,event_key));
       CREATE TABLE IF NOT EXISTS studio_jobs(id TEXT PRIMARY KEY,dedupe TEXT NOT NULL UNIQUE,kind TEXT NOT NULL,work TEXT NOT NULL,payload TEXT NOT NULL,state TEXT NOT NULL,attempt INTEGER NOT NULL,max_attempts INTEGER NOT NULL,next_run TEXT NOT NULL,owner TEXT NOT NULL,error TEXT NOT NULL,result TEXT NOT NULL,created TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS studio_notices(id TEXT PRIMARY KEY,dedupe TEXT NOT NULL UNIQUE,work TEXT NOT NULL,event TEXT NOT NULL,kind TEXT NOT NULL,title TEXT NOT NULL,body TEXT NOT NULL,created TEXT NOT NULL,snooze_until TEXT NOT NULL,read INTEGER NOT NULL,private INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS source_event_reads(event TEXT PRIMARY KEY,tried TEXT NOT NULL,reviewed INTEGER NOT NULL,keep INTEGER NOT NULL,note TEXT NOT NULL);
     ''')
+    # M6: kaynak başına "Kaynak olayı" bildirimi artık yazılmıyor (kaynaklar tek satırda özetlenir); birikmişler kapanır.
+    db.execute('UPDATE studio_notices SET read=1 WHERE kind=? AND read=0',(SOURCE_NOTICE,))
     db.execute("UPDATE studio_jobs SET state='Kuyrukta',error='Kesinti sonrası güvenli adımdan devam edilecek.' WHERE state='Çalışıyor'")
     columns={row[1] for row in db.execute('PRAGMA table_info(studio_settings)')}
     for name,default in (('focus_start',9),('focus_end',12)):
@@ -57,6 +64,19 @@ def enqueue(db,dedupe,kind,work,payload,when=None):
     return db.execute('SELECT id FROM studio_jobs WHERE dedupe=?',(dedupe,)).fetchone()[0]
 
 
+_TAG=re.compile(r'<[^>]*>')
+
+
+def plain_text(value):
+    """M5: RSS başlık/özetindeki HTML (Google News `<a href=…>…</a>&nbsp;<font>…`) düz metne iner.
+    Etiketler atılır, varlıklar (&amp; &nbsp; &#39;) çözülür, boşluk tekleşir. İki kez kaçırılmış metin de çözülür."""
+    text=str(value or '')
+    for _ in range(2):
+        text=_html.unescape(_TAG.sub(' ',text))
+    import canary  # GEL-026-D3: dış metin iç satırları (gizli kayıt, İHTİYAÇ, E-POSTA…) tetikleyemez
+    return canary.neutralize(' '.join(_TAG.sub(' ',text).split()))
+
+
 def parse_feed(raw):
     if len(raw)>512000 or b'<!DOCTYPE' in raw.upper():raise ValueError('Kaynak XML boyutu/biçimi desteklenmiyor.')
     try:root=ET.fromstring(raw)
@@ -72,9 +92,9 @@ def parse_feed(raw):
         if not link:
             node=item.find(atom+'link');link=node.get('href','') if node is not None else ''
         if not link.startswith('https://'):continue
-        result.append({'key':text(item,('guid',atom+'id')) or link,'title':text(item,('title',atom+'title'))[:160],
+        result.append({'key':text(item,('guid',atom+'id')) or link,'title':plain_text(text(item,('title',atom+'title')))[:160],
                        'url':link,'published':text(item,('pubDate',atom+'published',atom+'updated'))[:100],
-                       'body':text(item,('description',atom+'summary',atom+'content'))[:3000]})
+                       'body':plain_text(text(item,('description',atom+'summary',atom+'content')))[:3000]})
     return result
 
 
@@ -110,7 +130,7 @@ def ingest(db,feed,items,work='',room='analysis',now=None):
         identity=old['id'] if old else studio.identifier();revision=old['revision']+(old['source_hash']!=digest) if old else 1
         db.execute('INSERT INTO source_events VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(feed,event_key) DO UPDATE SET revision=excluded.revision,updated=excluded.updated,title=excluded.title,url=excluded.url,body=excluded.body,published=excluded.published,source_hash=excluded.source_hash',
                    (identity,feed['id'],key,revision,published,old['seen'] if old else now,now,title,url,body,feed['kind'],work,room,old['opportunity'] if old else None,digest))
-        notice(db,'event:'+identity,work,identity,'Kaynak olayı',title,body,now);saved.append(identity)
+        saved.append(identity)  # M6: kaynak başına bildirim yok; Bugün'de tek satır (`sources_line`)
     return saved
 
 
@@ -136,6 +156,8 @@ def execute_job(db,job,root,now):
     if kind in ('daily_summary','weekly_plan'):
         count=db.execute("SELECT COUNT(*) FROM company_jobs WHERE state IN ('Açık','Onay bekliyor','Düzeltme istendi')").fetchone()[0]
         text=f'{count} açık/karar bekleyen ekip işi. Önce bekleyen teslimleri incele; yeni taahhüt eklenmedi.'
+        queue=studio.rows(db.execute("SELECT j.title,j.state,j.due,w.title AS work_title FROM company_jobs j JOIN works w ON w.id=j.work WHERE j.state IN ('Açık','Onay bekliyor','Düzeltme istendi') ORDER BY CASE j.state WHEN 'Onay bekliyor' THEN 0 WHEN 'Düzeltme istendi' THEN 1 ELSE 2 END,j.due IS NULL,j.due LIMIT 8"))
+        if queue:text+='\n'+'\n'.join((r['work_title']+' · '+r['title']+' · '+r['state']+(' · '+r['due'] if r['due'] else '')) for r in queue)
     else:text=str(payload.get('note','Güncel teslimi ve sonraki işlemi incele.'))[:2000]
     identity=notice(db,job['dedupe'],work,payload.get('event',''),kind,payload.get('title',kind),text,now)
     return {'notice':identity,'muted':muted(db,now),'effect':'Yalnız uygulama içi kayıt'}
@@ -149,6 +171,13 @@ def cycle(database,root,now=None):
         date=datetime.fromisoformat(now);local=date.astimezone(timezone(timedelta(minutes=settings['offset_minutes'])))
         if settings['daily'] and local.hour>=8:enqueue(db,'summary:'+local.date().isoformat(),'daily_summary','',{},now)
         if settings['weekly'] and local.hour>=8:enqueue(db,'weekly:'+str(local.isocalendar()[:2]),'weekly_plan','',{},now)
+        for opp in opportunities.upcoming_alerts(db,local.date().isoformat()):
+            days_left=opp['days_left']
+            label='Son gün!' if days_left==0 else f'{days_left} gün kaldı'
+            enqueue(db,f"opp-due:{opp['id']}:{days_left}d",'deadline',opp['work'] or '',{
+                'title':f"Son başvuru ({label}): {opp['title'][:110]}",
+                'note':' · '.join(p for p in (f"Son tarih: {opp['due']}",opp['ai_policy'] and f"AI: {opp['ai_policy']}",opp['fee'] and f"Ücret: {opp['fee']}",opp['url']) if p),
+            },now)
         rows=studio.rows(db.execute("SELECT * FROM studio_jobs WHERE state='Kuyrukta' AND next_run<=? ORDER BY next_run LIMIT 10",(now,)))
         for job in rows:
             db.execute("UPDATE studio_jobs SET state='Çalışıyor',attempt=attempt+1 WHERE id=? AND state='Kuyrukta'",(job['id'],))
@@ -195,7 +224,15 @@ def change(db,data):
     if action=='opportunity':
         event=db.execute('SELECT * FROM source_events WHERE id=?',(studio.field(data,'id',32),)).fetchone()
         if not event:raise ValueError('Kaynak olayı bulunamadı.')
-        work=studio.field(data,'work',32);room=studio.field(data,'room',40);studio.scope(db,{'work':work,'room':room})
+        work=studio.field(data,'work',32);wrow=studio.work_row(db,work);allowed=json.loads(wrow['rooms'])
+        room=studio.field(data,'room',40,False)
+        if room:studio.scope(db,{'work':work,'room':room})
+        else:room='analysis' if 'analysis' in allowed else (event['room'] if event['room'] in allowed else allowed[0])
+        read_row=db.execute('SELECT * FROM source_event_reads WHERE event=?',(event['id'],)).fetchone()
+        reason=studio.field(data,'reason',700,False) or (
+            f"Meczup okuması: {read_row['note']}" if read_row and read_row['note']
+            else f"{event['kind']} kaynağından seçildi: {event['title'][:140]}")
+        proposed=studio.field(data,'proposed',700,False) or f"Kaynağı {wrow['title']} eseri için incele ve uygun ilk adımı çıkar."
         try:source_date=datetime.fromisoformat(event['published'].replace('Z','+00:00')).date().isoformat()
         except ValueError:
             try:source_date=parsedate_to_datetime(event['published']).date().isoformat()
@@ -206,7 +243,7 @@ def change(db,data):
             if existing:db.execute('UPDATE opportunities SET title=?,url=? WHERE id=?',(event['title'],event['url'],existing['id']))
         scope=event['kind']+' · '+(event['published'] if source_date else 'Kaynak tarihi bilinmiyor; ilk görülme '+event['seen'])
         payload={'action':'save','title':event['title'],'url':event['url'],'checked':studio.stamp()[:10],'source_date':source_date or event['seen'][:10],'due':studio.field(data,'due',10,False),'note':event['body'][:1550]+(' [Kesit; asıl kaynağı incele.]' if len(event['body'])>1550 else ''),'work':work,'room':room,
-                 'reason':studio.field(data,'reason',700),'proposed':studio.field(data,'proposed',700),'signal_scope':scope}
+                 'reason':reason,'proposed':proposed,'signal_scope':scope}
         opportunities.change(db,payload);identity=db.execute('SELECT id FROM opportunities WHERE title=? AND url=?',(event['title'],event['url'])).fetchone()[0]
         db.execute('UPDATE source_events SET opportunity=?,work=?,room=? WHERE id=?',(identity,work,room,event['id']))
         db.execute('UPDATE studio_notices SET work=? WHERE event=?',(work,event['id']))
@@ -214,9 +251,77 @@ def change(db,data):
     raise ValueError('Otomasyon işlemini seç.')
 
 
+def needs_read(db,event,now=None):
+    """M6: Meczup bu kaynağı okumalı mı? Okuduysa (model cevap verdi) bir daha okumaz; modele ulaşılamadıysa
+    10 dakika bekler (M2b plan beklemesiyle aynı aralık). Önceden süzgecin elediği kaynak her turda (dakikada bir) yeniden modele gidiyordu."""
+    row=db.execute('SELECT * FROM source_event_reads WHERE event=?',(event,)).fetchone()
+    if not row:return True
+    if row['reviewed']:return False
+    return datetime.fromisoformat(row['tried'])+READ_RETRY<=datetime.fromisoformat(instant(now))
+
+
+def record_read(db,event,reviewed,keep,note='',now=None):
+    """M6: Meczup'un kaynak okuması. reviewed: model gerçekten cevap verdi; keep: Meczup işine yarar dedi."""
+    db.execute('INSERT INTO source_event_reads VALUES(?,?,?,?,?) ON CONFLICT(event) DO UPDATE SET tried=excluded.tried,'
+               'reviewed=MAX(reviewed,excluded.reviewed),keep=CASE WHEN reviewed=1 THEN keep ELSE excluded.keep END,'
+               'note=CASE WHEN reviewed=1 THEN note ELSE excluded.note END',
+               (event,instant(now),int(bool(reviewed)),int(bool(reviewed and keep)),str(note or '')[:320]))
+
+
+_UNITS={1:'bir',2:'iki',3:'üç',4:'dört',5:'beş',6:'altı',7:'yedi',8:'sekiz',9:'dokuz'}
+_TENS={1:'on',2:'yirmi',3:'otuz',4:'kırk',5:'elli',6:'altmış',7:'yetmiş',8:'seksen',9:'doksan'}
+
+
+def _last_word(n):
+    if n==0:return 'sıfır'
+    if n%10:return _UNITS[n%10]
+    if n%100:return _TENS[n%100//10]
+    if n%1000:return 'yüz'
+    if n%1000000:return 'bin'
+    return 'milyon'
+
+
+def number_with(n,accusative=False):
+    """M6: sayıya iyelik eki (3'ü, 6'sı), istenirse belirtme eki de (3'ünü, 6'sını); ünlü uyumuyla."""
+    word=_last_word(n);vowel=next(c for c in reversed(word) if c in 'aıoueiöü')
+    v={'a':'ı','ı':'ı','o':'u','u':'u','e':'i','i':'i','ö':'ü','ü':'ü'}[vowel]
+    suffix=('s' if word[-1] in 'aıoueiöü' else '')+v+('n'+v if accusative else '')
+    return f"{n}'{suffix}"
+
+
+def source_counts(db,now=None):
+    """M6: bu hafta (Türkiye saatiyle Pazartesi başlar) gelen kaynak, Meczup'un okuduğu ve işine yarar dediği."""
+    import model_learning
+    start=model_learning._week_start(datetime.fromisoformat(instant(now))).isoformat(timespec='microseconds')
+    row=db.execute('SELECT COUNT(*) AS n,SUM(COALESCE(r.reviewed,0)) AS rd,SUM(COALESCE(r.keep,0)) AS k FROM source_events e '
+                   'LEFT JOIN source_event_reads r ON r.event=e.id WHERE e.seen>=?',(start,)).fetchone()
+    return {'new':row['n'] or 0,'read':row['rd'] or 0,'useful':row['k'] or 0}
+
+
+def sources_line(db,now=None):
+    """M6: kaynak başına kart yerine tek satır. Hiç kaynak yoksa boş."""
+    c=source_counts(db,now)
+    if not c['new']:return ''
+    head=f"Bu hafta {c['new']} yeni kaynak"
+    if not c['read']:return head+' · Meczup henüz okumadı.'
+    read='hepsini' if c['read']==c['new'] else number_with(c['read'],True)
+    useful=('hiçbiri işine yaramıyor' if not c['useful'] else
+            ('hepsi işine yarar' if c['useful']==c['read'] else number_with(c['useful'])+' işine yarar'))
+    return f"{head} · Meczup {read} okudu, {useful}."
+
+
 def listing(db,now=None):
     now=instant(now);settings=dict(db.execute('SELECT * FROM studio_settings WHERE id=1').fetchone())
+    events=studio.rows(db.execute(
+        'SELECT e.*, COALESCE(r.reviewed,0) AS reviewed, COALESCE(r.keep,0) AS useful, '
+        "COALESCE(r.note,'') AS meczup_note FROM source_events e "
+        'LEFT JOIN source_event_reads r ON r.event=e.id '
+        'ORDER BY COALESCE(r.keep,0) DESC, e.updated DESC LIMIT 100'))
+    for ev in events:
+        ev['reviewed']=bool(ev['reviewed'])
+        ev['useful']=bool(ev['reviewed'] and ev['useful'])
     return {'settings':settings,'muted':muted(db,now),'service':'Yerel sunucu/Android hizmeti çalıştığı sürece; OS saat garantisi yok.',
-            'feeds':studio.rows(db.execute('SELECT * FROM source_feeds')),'events':studio.rows(db.execute('SELECT * FROM source_events ORDER BY updated DESC LIMIT 100')),
+            'sources_line':sources_line(db,now),
+            'feeds':studio.rows(db.execute('SELECT * FROM source_feeds')),'events':events,
             'jobs':studio.rows(db.execute('SELECT * FROM studio_jobs ORDER BY created DESC LIMIT 100')),
-            'notices':studio.rows(db.execute('SELECT * FROM studio_notices WHERE read=0 AND snooze_until<=? ORDER BY created DESC LIMIT 100',(now,)))}
+            'notices':studio.rows(db.execute('SELECT * FROM studio_notices WHERE read=0 AND snooze_until<=? AND kind!=? ORDER BY created DESC LIMIT 100',(now,SOURCE_NOTICE)))}

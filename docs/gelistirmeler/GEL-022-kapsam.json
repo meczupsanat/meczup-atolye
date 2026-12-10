@@ -1,0 +1,2350 @@
+{
+  "schema": 1,
+  "source_commit": "165158c4ab552d276dad83272658c1f5f2ff74ac",
+  "groups": [
+    {
+      "id": "hafiza",
+      "requirement": "İlgili eski karar, kişisel ilke, yöntem ve onaylı beceri",
+      "sources": [
+        "docs/arsiv/KARARLAR.md",
+        "docs/gelistirmeler/GEL-004-agent-skills.md",
+        "docs/gelistirmeler/GEL-021-kapsamli-inceleme-ve-meczup-akisi.md"
+      ],
+      "code": [
+        "tablet/sunucu/work_context.py",
+        "tablet/sunucu/autonomous_model_bridge.py",
+        "tablet/sunucu/meczup_dialogue.py"
+      ],
+      "tests": [
+        "tablet/test/test_gel022.py",
+        "tablet/test/test_agent_skills.py"
+      ],
+      "validation": "bulk_regression_passed; physical_acceptance_pending"
+    },
+    {
+      "id": "motor",
+      "requirement": "Süreli Meczup → oda → ajan → dosya → tek insan teslimi",
+      "sources": [
+        "docs/arsiv/KARARLAR.md",
+        "docs/gelistirmeler/GEL-020-birlesik-uretim-ve-064-gecisi.md"
+      ],
+      "code": [
+        "tablet/sunucu/personal_runtime.py",
+        "tablet/sunucu/atolye.py",
+        "tablet/sunucu/autonomous_steps.py"
+      ],
+      "tests": [
+        "tablet/test/test_gel022.py",
+        "tablet/test/integrated_production_browser.cjs"
+      ],
+      "validation": "bulk_regression_passed; physical_acceptance_pending"
+    },
+    {
+      "id": "kalite",
+      "requirement": "Metin, zaman, kaynak, codec, hata dersi ve kullanıcı denetimli beceri",
+      "sources": [
+        "docs/TOPLU_GELISTIRME_PLANI.md",
+        "docs/gelistirmeler/GEL-004-agent-skills.md"
+      ],
+      "code": [
+        "tablet/sunucu/production_quality.py",
+        "tablet/sunucu/learning_loop.py",
+        "tablet/sunucu/delivery_review.py"
+      ],
+      "tests": [
+        "tablet/test/test_gel022.py",
+        "tablet/test/test_autonomous_draft_reviews.py"
+      ],
+      "validation": "bulk_regression_passed; physical_acceptance_pending"
+    },
+    {
+      "id": "sohbet",
+      "requirement": "Sohbet talimat değildir; seçili kesit, doğrudan oda/ajan ve eski onay ret",
+      "sources": [
+        "docs/gelistirmeler/GEL-006-serbest-meczup-sohbeti-hiyerarsi-067.md"
+      ],
+      "code": [
+        "tablet/sunucu/instruction_snippets.py",
+        "tablet/sunucu/meczup_plans.py",
+        "tablet/sunucu/phone_deliveries.py"
+      ],
+      "tests": [
+        "tablet/test/test_instruction_snippets.py",
+        "tablet/test/test_phone_deliveries.py",
+        "tablet/test/integrated_production_browser.cjs"
+      ],
+      "validation": "bulk_regression_passed; physical_acceptance_pending"
+    },
+    {
+      "id": "gunluk",
+      "requirement": "Sade ana giriş, hedef/işler, gerektiğinde araçlar, Bugün ve karar kutusu",
+      "sources": [
+        "docs/TOPLU_GELISTIRME_PLANI.md"
+      ],
+      "code": [
+        "tablet/sunucu/web/personal-studio.js",
+        "tablet/sunucu/web/masa.js",
+        "tablet/sunucu/studio_automation.py"
+      ],
+      "tests": [
+        "tablet/test/personal_studio_browser.cjs",
+        "tablet/test/project_center_browser.cjs"
+      ],
+      "validation": "bulk_regression_passed; physical_acceptance_pending"
+    },
+    {
+      "id": "kaynak",
+      "requirement": "Görülen içerik, SHA/konum, gözlem/benzerlik; videoyu izlemiş saymama",
+      "sources": [
+        "docs/urun/ESIN_ATLASI_ILK_TARAMA_2026-11-18.md",
+        "docs/gelistirmeler/GEL-009-esin-atlasi-kaynak-kesfi-070.md"
+      ],
+      "code": [
+        "tablet/sunucu/source_research.py",
+        "tablet/sunucu/inspiration_atlas.py",
+        "tablet/sunucu/studio_automation.py"
+      ],
+      "tests": [
+        "tablet/test/test_gel022.py",
+        "tablet/test/test_gel009.py"
+      ],
+      "validation": "bulk_regression_passed; physical_acceptance_pending"
+    },
+    {
+      "id": "bulten",
+      "requirement": "Seçili dış bülteni tekrarsız alma, kaynak rutini ve ölçümden hipotez",
+      "sources": [
+        "docs/TOPLU_GELISTIRME_PLANI.md"
+      ],
+      "code": [
+        "tablet/sunucu/source_research.py",
+        "tablet/sunucu/work_reporting.py",
+        "tablet/sunucu/opportunities.py"
+      ],
+      "tests": [
+        "tablet/test/test_gel022.py",
+        "tablet/test/test_gel022.py"
+      ],
+      "validation": "bulk_regression_passed; physical_acceptance_pending"
+    },
+    {
+      "id": "ses",
+      "requirement": "Gerçek PCM analiz/dönüşüm, isteğe bağlı ASR, mevcut insan dökümü hizalama",
+      "sources": [
+        "tablet/VIDEO_KURGU_YETKINLIK.md",
+        "docs/TOPLU_GELISTIRME_PLANI.md"
+      ],
+      "code": [
+        "tablet/sunucu/local_studio_tools.py",
+        "tablet/sunucu/media_adapters.py",
+        "tablet/sunucu/kurgu_subtitles.py"
+      ],
+      "tests": [
+        "tablet/test/test_gel022.py",
+        "tablet/test/test_media_adapters.py",
+        "tablet/test/kurgu_media_browser.cjs"
+      ],
+      "validation": "bulk_regression_passed; local_whisper_and_real_turkish_audio_pending"
+    },
+    {
+      "id": "video",
+      "requirement": "Mevcut WebM + sahne görselleri/ses/insan SRT’siyle uzun MP4 ve reçete",
+      "sources": [
+        "docs/TOPLU_GELISTIRME_PLANI.md",
+        "tablet/VIDEO_KURGU_YETKINLIK.md"
+      ],
+      "code": [
+        "tablet/sunucu/local_studio_tools.py",
+        "tablet/sunucu/scene_registry.py",
+        "tablet/sunucu/kurgu_webm_archive.py"
+      ],
+      "tests": [
+        "tablet/test/test_gel022.py",
+        "tablet/test/kurgu_webm_browser.cjs"
+      ],
+      "validation": "bulk_regression_passed; real_creative_review_pending"
+    },
+    {
+      "id": "kitap",
+      "requirement": "Mühürlü asıl değişmeden metin sürümü, italik/dize, A5 prova ve OCR",
+      "sources": [
+        "docs/PROJE_PUSULASI.md",
+        "docs/TOPLU_GELISTIRME_PLANI.md"
+      ],
+      "code": [
+        "tablet/sunucu/local_studio_tools.py",
+        "tablet/sunucu/document_word.py",
+        "tablet/sunucu/project_center.py"
+      ],
+      "tests": [
+        "tablet/test/test_gel022.py",
+        "tablet/test/test_project_center.py"
+      ],
+      "validation": "bulk_regression_passed; real_turkish_ocr_and_layout_review_pending"
+    },
+    {
+      "id": "saglayici",
+      "requirement": "Gemini, kayıtlı OpenAI/Claude, bütçeli ses, seçili MCP okuma",
+      "sources": [
+        "docs/arsiv/KARARLAR.md",
+        "docs/gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md"
+      ],
+      "code": [
+        "tablet/sunucu/model_gateway.py",
+        "tablet/sunucu/mcp_tools.py",
+        "tablet/sunucu/model_usage.py",
+        "tablet/sunucu/paid_requests.py"
+      ],
+      "tests": [
+        "tablet/test/test_gel022.py",
+        "tablet/test/test_model_usage.py"
+      ],
+      "validation": "bulk_regression_passed; mocked_providers_only"
+    },
+    {
+      "id": "uretim-yayin",
+      "requirement": "Suno/Flow dış üretim/maliyet, Lyria, platform taslak/API/hesap ve paket",
+      "sources": [
+        "docs/TOPLU_GELISTIRME_PLANI.md",
+        "tablet/URETIM_DOGRULAMA.md"
+      ],
+      "code": [
+        "tablet/sunucu/production.py",
+        "tablet/sunucu/production_results.py",
+        "tablet/sunucu/music_generation.py",
+        "tablet/sunucu/social_posts.py"
+      ],
+      "tests": [
+        "tablet/test/test_gel022.py",
+        "tablet/test/test_gel022.py",
+        "tablet/test/test_workflow_operations.py"
+      ],
+      "validation": "bulk_regression_passed; external_accounts_pending"
+    },
+    {
+      "id": "uzak",
+      "requirement": "A/B/C dosya devri, süreli dar uzak araç, HTTPS, iptal ve insan teslimi",
+      "sources": [
+        "docs/TOPLU_GELISTIRME_PLANI.md",
+        "docs/gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md"
+      ],
+      "code": [
+        "tablet/sunucu/remote_tools.py",
+        "tablet/uzak_arac.py",
+        "tablet/sunucu/project_center.py"
+      ],
+      "tests": [
+        "tablet/test/test_gel022.py",
+        "tablet/test/test_project_center.py"
+      ],
+      "validation": "bulk_regression_passed; physical_network_pending"
+    },
+    {
+      "id": "finans",
+      "requirement": "Kaynaklı analiz, tarihsel test, sanal emir ve ekstre; gerçek emir ayrı karar",
+      "sources": [
+        "docs/TOPLU_GELISTIRME_PLANI.md",
+        "docs/arsiv/KARARLAR.md"
+      ],
+      "code": [
+        "tablet/sunucu/finance_audit.py",
+        "tablet/sunucu/paper_broker.py",
+        "tablet/sunucu/paper_portfolio.py"
+      ],
+      "tests": [
+        "tablet/test/test_gel022.py",
+        "tablet/test/test_finance_audit.py"
+      ],
+      "validation": "bulk_regression_passed; simulated_only"
+    },
+    {
+      "id": "yedek",
+      "requirement": "Eski veri, doğrulanmış şifreli akış, boş hedef restore ve sır/izin temizliği",
+      "sources": [
+        "docs/TOPLU_GELISTIRME_PLANI.md"
+      ],
+      "code": [
+        "tablet/sunucu/archive_stream.py",
+        "tablet/sunucu/backup_archive.py",
+        "tablet/sunucu/yedekle.py"
+      ],
+      "tests": [
+        "tablet/test/test_gel022.py",
+        "tablet/test/test_backup_archive.py",
+        "tablet/test/migrate_064.py"
+      ],
+      "validation": "bulk_regression_passed; physical_acceptance_pending"
+    },
+    {
+      "id": "masaustu",
+      "requirement": "Windows/macOS/Linux Python ortamı ve taşınabilir başlatıcı",
+      "sources": [
+        "docs/arsiv/DURUM_RAPORU.md"
+      ],
+      "code": [
+        "tablet/kurulum.py",
+        "tablet/kurulum.cmd",
+        "tablet/kurulum.sh",
+        "tablet/baslat.cmd",
+        "tablet/baslat.sh"
+      ],
+      "tests": [
+        "tablet/test/test_gel022.py"
+      ],
+      "validation": "bulk_regression_passed; windows_and_macos_device_acceptance_pending"
+    }
+  ],
+  "registered_items": [
+    {
+      "id": "GEL-001",
+      "title": "0.64 Eşik, telefon, DOCX, ZIP ve yedek gerçek kabulü",
+      "disposition": "physical_or_creative_acceptance",
+      "reference": "docs/gelistirmeler/GEL-001-064-gercek-kabul.md"
+    },
+    {
+      "id": "GEL-006",
+      "title": "Meczup serbest sohbet, açık talimat ve oda/ajan hiyerarşisi",
+      "disposition": "existing_or_historical_source",
+      "reference": "docs/gelistirmeler/GEL-020-birlesik-uretim-ve-064-gecisi.md"
+    },
+    {
+      "id": "GEL-007",
+      "title": "Oda yetkisine uygun merkezî görev ve doğru yeniden deneme rotası",
+      "disposition": "existing_or_historical_source",
+      "reference": "docs/gelistirmeler/GEL-020-birlesik-uretim-ve-064-gecisi.md"
+    },
+    {
+      "id": "GEL-008",
+      "title": "Ajan tesliminin otomatik ön kontrol ve kaynak özeti",
+      "disposition": "existing_or_historical_source",
+      "reference": "docs/gelistirmeler/GEL-020-birlesik-uretim-ve-064-gecisi.md"
+    },
+    {
+      "id": "GEL-009",
+      "title": "Esin Atlası Crossref künye araması",
+      "disposition": "existing_or_historical_source",
+      "reference": "docs/gelistirmeler/GEL-020-birlesik-uretim-ve-064-gecisi.md"
+    },
+    {
+      "id": "GEL-010",
+      "title": "İsteğe bağlı ücretli ikinci Gemini oda metin denetimi",
+      "disposition": "existing_or_historical_source",
+      "reference": "docs/gelistirmeler/GEL-020-birlesik-uretim-ve-064-gecisi.md"
+    },
+    {
+      "id": "GEL-011",
+      "title": "Meczup planının oda/ajanlara açık onayla sıralı devri",
+      "disposition": "existing_or_historical_source",
+      "reference": "docs/gelistirmeler/GEL-020-birlesik-uretim-ve-064-gecisi.md"
+    },
+    {
+      "id": "GEL-012",
+      "title": "Gemini’den isteğe bağlı plan önerisi ve ayrı insan plan onayı",
+      "disposition": "existing_or_historical_source",
+      "reference": "docs/gelistirmeler/GEL-020-birlesik-uretim-ve-064-gecisi.md"
+    },
+    {
+      "id": "GEL-013",
+      "title": "Oda/ajan/teslim/insan incelemesi sonuçlarını Meczup üzerinden kullanıcıya döndürme",
+      "disposition": "existing_or_historical_source",
+      "reference": "docs/gelistirmeler/GEL-020-birlesik-uretim-ve-064-gecisi.md"
+    },
+    {
+      "id": "GEL-014",
+      "title": "Meczup serbest sohbette sonuç belirsizken ek ücret önleme ve tam yanıt kurtarma",
+      "disposition": "existing_or_historical_source",
+      "reference": "docs/gelistirmeler/GEL-020-birlesik-uretim-ve-064-gecisi.md"
+    },
+    {
+      "id": "GEL-015",
+      "title": "Meczup sohbetinde seçili odalı planın güncel durumunu açık onaylı model bağlamına ekleme",
+      "disposition": "existing_or_historical_source",
+      "reference": "docs/gelistirmeler/GEL-020-birlesik-uretim-ve-064-gecisi.md"
+    },
+    {
+      "id": "GEL-016",
+      "title": "KURGU-03 onaylı ses kurgusunu cihazda gerçek WebM konuşmacı kartlı video olarak kodla",
+      "disposition": "existing_or_historical_source",
+      "reference": "docs/gelistirmeler/GEL-020-birlesik-uretim-ve-064-gecisi.md"
+    },
+    {
+      "id": "GEL-019",
+      "title": "Son üç insan sesli kaba kurgu zamanına göre insanın doğruladığı SRT'yi gerçek WebM Canvas karelerine yak ve ayrıca SHA kaynak iziyle eserde sakla",
+      "disposition": "existing_or_historical_source",
+      "reference": "docs/gelistirmeler/GEL-020-birlesik-uretim-ve-064-gecisi.md"
+    },
+    {
+      "id": "GEL-018",
+      "title": "Kayıtlı gerçek WebM'yi yerelde oynat ve izlenen saniyeye kaynak SHA'lı not veya açık onaylı Kurgu oda işi oluştur",
+      "disposition": "existing_or_historical_source",
+      "reference": "docs/gelistirmeler/GEL-020-birlesik-uretim-ve-064-gecisi.md"
+    },
+    {
+      "id": "GEL-017",
+      "title": "KURGU-04 gerçek WebM'yi onaylı ses kaynak izi ve ayrı insan onayıyla kalıcı eser taslağına bağlama",
+      "disposition": "existing_or_historical_source",
+      "reference": "docs/gelistirmeler/GEL-020-birlesik-uretim-ve-064-gecisi.md"
+    },
+    {
+      "id": "GEL-002",
+      "title": "Mevcut Meczup'un eser/hafıza/görev yansıması ve onaylı kişisel ilkeler; ticari onboarding yok",
+      "disposition": "existing_or_historical_source",
+      "reference": "docs/gelistirmeler/GEL-020-birlesik-uretim-ve-064-gecisi.md"
+    },
+    {
+      "id": "GEL-004",
+      "title": "SKILL.md, izin, sürümlü yöntem ve beceri kataloğu",
+      "disposition": "existing_or_historical_source",
+      "reference": "docs/gelistirmeler/GEL-020-birlesik-uretim-ve-064-gecisi.md"
+    },
+    {
+      "id": "GEL-004-C",
+      "title": "Yetkili araç/komut bağlama, sağlayıcı/kota ve sandbox",
+      "disposition": "implemented_source_bulk_regression_passed",
+      "reference": "docs/gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md"
+    },
+    {
+      "id": "GEL-004-D",
+      "title": "Görev kalitesinden beceri seçimi ve geri beslemeyle gelişim",
+      "disposition": "implemented_source_bulk_regression_passed",
+      "reference": "docs/gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md"
+    },
+    {
+      "id": "GEL-005-ATLAS",
+      "title": "Kaynaklardan atomik esin, kanıt, karşılaştırma ve karar",
+      "disposition": "existing_or_historical_source",
+      "reference": "docs/gelistirmeler/GEL-020-birlesik-uretim-ve-064-gecisi.md"
+    },
+    {
+      "id": "GEL-005-MATRIX",
+      "title": "Karar, geliştirme, test, cihaz kabulü ve belge tutarlılığı",
+      "disposition": "existing_or_historical_source",
+      "reference": "docs/gelistirmeler/GEL-005-rehber-esin-karar-066.md"
+    },
+    {
+      "id": "VERSIYON-065",
+      "title": "0.65 Rehber ile 0.65 skills isim/kapsam çakışması",
+      "disposition": "existing_or_historical_source",
+      "reference": "docs/gelistirmeler/GEL-020-birlesik-uretim-ve-064-gecisi.md"
+    },
+    {
+      "id": "PR-2-9",
+      "title": "Eski üst üste duran PR #2–#9 tarihsel değişiklik değerlendirmesi",
+      "disposition": "existing_or_historical_source",
+      "reference": "docs/incelemeler/2026-11-21-kapsamli-proje-incelemesi.md"
+    },
+    {
+      "id": "PR-17",
+      "title": "Esin Atlası araştırma kaynaklarının yöntem / lisans incelemesi",
+      "disposition": "existing_or_historical_source",
+      "reference": "https://github.com/meczupsanat/meczup-atolye/pull/17"
+    },
+    {
+      "id": "PR-19",
+      "title": "0.65 skills taslağının bağımsız Codex ve cihaz değerlendirmesi",
+      "disposition": "existing_or_historical_source",
+      "reference": "https://github.com/meczupsanat/meczup-atolye/pull/19"
+    },
+    {
+      "id": "DEVIR",
+      "title": "Araçlar arasında görev/bağlam/eksik/test devri paketi",
+      "disposition": "implemented_source_bulk_regression_passed",
+      "reference": "docs/gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md"
+    },
+    {
+      "id": "HATA-HAFIZA",
+      "title": "Önceki başarısız denemelerden kullanıcı denetimli öğrenme",
+      "disposition": "implemented_source_bulk_regression_passed",
+      "reference": "docs/gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md"
+    },
+    {
+      "id": "ESIK",
+      "title": "Eşik gerçek master, güfte senkronu ve final yayın paketi",
+      "disposition": "physical_or_creative_acceptance",
+      "reference": "docs/gelistirmeler/GEL-001-064-gercek-kabul.md"
+    },
+    {
+      "id": "IZ-GOLGE",
+      "title": "İz ve Gölge üç uzak ses, animasyon ve yayın bölümü",
+      "disposition": "physical_or_creative_acceptance",
+      "reference": "docs/PROJE_PUSULASI.md"
+    },
+    {
+      "id": "MEZCUP-KITAP",
+      "title": "Meczup 60 şiir, metin biçimi, son mizanpaj ve kitap",
+      "disposition": "physical_or_creative_acceptance",
+      "reference": "docs/PROJE_PUSULASI.md"
+    },
+    {
+      "id": "RENDER",
+      "title": "Gerçek video/animasyon renderı ve tekrar üretilebilir reçete",
+      "disposition": "implemented_source_bulk_regression_passed",
+      "reference": "docs/gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md"
+    },
+    {
+      "id": "SES-ASR",
+      "title": "Gerçek ses içerik analizi, Türkçe döküm ve güfte hizalama",
+      "disposition": "implemented_source_bulk_regression_passed",
+      "reference": "docs/gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md"
+    },
+    {
+      "id": "OCR",
+      "title": "Taranmış PDF OCR ve tam kitap son mizanpajı",
+      "disposition": "implemented_source_bulk_regression_passed",
+      "reference": "docs/gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md"
+    },
+    {
+      "id": "UZAK-EKIP",
+      "title": "A/B/C ekibinin farklı ağdan güvenli ortak çalışma/devir",
+      "disposition": "implemented_source_bulk_regression_passed",
+      "reference": "docs/gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md"
+    },
+    {
+      "id": "YAYIN-API",
+      "title": "YouTube/Instagram/TikTok/X gerçek hesap, yayın ve mutabakat",
+      "disposition": "existing_or_historical_source",
+      "reference": "docs/arsiv/DURUM_RAPORU.md"
+    },
+    {
+      "id": "FLOW-SUNO",
+      "title": "Suno/Flow gerçek üretim ve kredi/sonuç mutabakatı",
+      "disposition": "existing_or_historical_source",
+      "reference": "tablet/URETIM_DOGRULAMA.md"
+    },
+    {
+      "id": "FIRSAT",
+      "title": "Yarışma, çağrı, özel gün ve fırsatların düzenli kaynak takibi",
+      "disposition": "implemented_source_bulk_regression_passed",
+      "reference": "docs/gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md"
+    },
+    {
+      "id": "BULTEN",
+      "title": "ChatGPT fırsat bülteniyle Atölye'nin çift kayıtsız içe alması",
+      "disposition": "implemented_source_bulk_regression_passed",
+      "reference": "docs/gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md"
+    },
+    {
+      "id": "YOUTUBE-OLCUM",
+      "title": "YouTube ölçümünden kaynaklı yeni yaratıcı deneme önerisi",
+      "disposition": "implemented_source_bulk_regression_passed",
+      "reference": "docs/gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md"
+    },
+    {
+      "id": "FINANS",
+      "title": "TCMB/EVDS/KAP/SEC kaynakları ve sürümlü strateji araştırması",
+      "disposition": "implemented_source_bulk_regression_passed",
+      "reference": "docs/gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md"
+    },
+    {
+      "id": "KASA",
+      "title": "Canlı broker/24 saat robot ve gerçek emir yürütme",
+      "disposition": "live_action_separate_authority",
+      "reference": "docs/TOPLU_GELISTIRME_PLANI.md"
+    },
+    {
+      "id": "MASAUSTU",
+      "title": "Windows/macOS/Linux kolay kurulum/bağımlılık paketi",
+      "disposition": "implemented_source_bulk_regression_passed",
+      "reference": "docs/gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md"
+    },
+    {
+      "id": "TICARI",
+      "title": "Kişiye özel ticari Atölye, hesap/ödeme/çok kullanıcı",
+      "disposition": "commercial_excluded",
+      "reference": "docs/gelistirmeler/GEL-003-ticari-karsilama-pilotu.md"
+    },
+    {
+      "id": "GEL-020",
+      "title": "Tek üretim ve sürümlü onay zinciri",
+      "disposition": "existing_or_historical_source",
+      "reference": "docs/gelistirmeler/GEL-020-birlesik-uretim-ve-064-gecisi.md"
+    },
+    {
+      "id": "GEL-021",
+      "title": "Kaynak, amaç ve tarihsel fikir denetimi",
+      "disposition": "existing_or_historical_source",
+      "reference": "docs/incelemeler/2026-11-21-kapsamli-proje-incelemesi.md"
+    },
+    {
+      "id": "GEL-022",
+      "title": "Ticari kapsam dışındaki toplu geliştirme",
+      "disposition": "implemented_source_bulk_regression_passed",
+      "reference": "docs/gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md"
+    },
+    {
+      "id": "GEL-023",
+      "title": "Orkestra yönetimi, Cinecode 2.5D, MCP OAuth, YouTube ekleri, seri büyüme ve modern arayüz",
+      "disposition": "implemented_source_candidate_083",
+      "reference": "docs/gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md"
+    },
+    {
+      "id": "GEL-024",
+      "title": "Şifreli kasa, Ben-Meczup-Oda-Ajan canlı zinciri, 3-katmanlı klasörler, FFmpeg-siz 2.5D sesli WebM ve MatePad UX 2.0",
+      "disposition": "implemented_source_candidate_084",
+      "reference": "docs/gelistirmeler/GEL-024-yasayan-atolye-084.md"
+    },
+    {
+      "id": "GEL-025",
+      "title": "K1-K17 kalıcı bağlantılar, 3-katmanlı K4 onay/bütçe, çoklu sosyal hesap/OAuth, yaşayan Meczup + canlı yorumlar, K11/K12 global dublaj/tek kişi kurgu ve K14 ev dışından telefon",
+      "disposition": "implemented_source_candidate_085",
+      "reference": "docs/gelistirmeler/GEL-025-yasayan-otomasyon-085.md"
+    }
+  ],
+  "historical_statements": [
+    {
+      "source": ".github/pull_request_template.md",
+      "line": 28,
+      "text": "- Koruma durumu: GitHub ayarında aktif olarak teyit edildi mi? **[ ] Evet [ ] Hayır — Henüz kilit yok**"
+    },
+    {
+      "source": "AGENTS.md",
+      "line": 7,
+      "text": "2. `project-state.json` — o anki sürüm, kaynak, kabul düzeyi, sonraki iş ve sabit dosya yolları."
+    },
+    {
+      "source": "AGENTS.md",
+      "line": 9,
+      "text": "4. `project-state.json.current.release_record` — güncel sürümün kanıtı ve eksikleri."
+    },
+    {
+      "source": "AGENTS.md",
+      "line": 34,
+      "text": "**Hiçbir zaman:** Kullanıcıya tüm proje tarihini baştan anlattırma; yalnız GitHub'da ve erişilebilir özel varlıklarda gerçekten eksik olan kritik bilgiyi iste."
+    },
+    {
+      "source": "CLAUDE.md",
+      "line": 13,
+      "text": "**Çalışma kapanışında** commit/PR, testler, açık kusur, kabul düzeyi ve tek sonraki adımı **GitHub dosyalarında** güncelle. Başka bir asistana geçişte aynı belgeler geçerli kalmalı."
+    },
+    {
+      "source": "CONTRIBUTING.md",
+      "line": 19,
+      "text": "PR açıklaması: **Neden**, **hangi GEL/sürüm**, **değişen dosyalar**, **nasıl test edildi**, **hangi gerçek cihaz/hesap kabulü eksik**, **geri dönüş / veri etkisi** ve **ticari ürün etki günlüğü kaydı** alanlarını içersin. Sadece “yaptım” mesajıyla iş kapanmaz."
+    },
+    {
+      "source": "docs/arsiv/KARARLAR.md",
+      "line": 13,
+      "text": "## Açık işler"
+    },
+    {
+      "source": "docs/arsiv/KARARLAR.md",
+      "line": 32,
+      "text": "GPT ve ihtiyaca göre MCP sonraki aşamalardır."
+    },
+    {
+      "source": "docs/arsiv/KARARLAR.md",
+      "line": 40,
+      "text": "Eşik ve Lyria cihaz sınamaları bekliyor. Yeni dalın tabanı PR #1 `59dbaeb`;"
+    },
+    {
+      "source": "docs/arsiv/KARARLAR.md",
+      "line": 49,
+      "text": "onaylamaz. Sonuç ve çıkarım esere bağlı saklanıp sonraki brifte seçilebilir."
+    },
+    {
+      "source": "docs/arsiv/KARARLAR.md",
+      "line": 52,
+      "text": "analiz → kalıcı bildirim akışı sonraki sıradadır. Atölye açıkken yerel takip"
+    },
+    {
+      "source": "docs/arsiv/KARARLAR.md",
+      "line": 73,
+      "text": "henüz yoktur; sıradaki öncelik budur. Finans bildirimi, kaynak rutinleri ve diğer"
+    },
+    {
+      "source": "docs/arsiv/KARARLAR.md",
+      "line": 92,
+      "text": "Sonraki iş Video Kurgucusu için uygulamalı KURGU-01 Eşik sahne planı,"
+    },
+    {
+      "source": "docs/arsiv/KARARLAR.md",
+      "line": 96,
+      "text": "gerekli örnek kayıt ve bağımsız referanslarla henüz çalıştırılıp puanlanmadı."
+    },
+    {
+      "source": "README.md",
+      "line": 11,
+      "text": "5. [Rehberli ticari Atölye vizyonu](docs/urun/TICARI_ATOLYE_VIZYONU.md) · [Sohbetten çıkan esin kaynakları](docs/urun/ESIN_KAYNAKLARI_2026-11-17.md) · [0.65 için GEL-002](docs/gelistirmeler/GEL-002-065-rehber-oda-taslagi.md) (**planlandı; kodlanmadı**)"
+    },
+    {
+      "source": "README.md",
+      "line": 30,
+      "text": "**17 Kasım 2026 başlangıç kaydı:** 0.64-test.1 özgün sertifikayla imzalı APK olarak MatePad'e kurulmuş; kullanıcı açılışın sorunsuz ve önceki eser/görev/dosya/kayıtların yerinde olduğunu bildirmiştir. Tüm modüllerin fiziksel kabulü henüz tamamlanmamıştır. [0.64 tarihsel sürüm kaydı](docs/surumler/0.64-test.1.md)."
+    },
+    {
+      "source": "docs/00_BASLA.md",
+      "line": 11,
+      "text": "2. Önce [kuruluş felsefesini](KURULUS_FELSEFESI.md), sonra [projenin kimliği ve hedeflerini](PROJE_PUSULASI.md) ve [mimari haritayı](MIMARI_HARITASI.md) oku. Böylece bu uygulamanın neden var olduğunu, ne yaptığını ve neyi henüz yapmadığını ayırt et."
+    },
+    {
+      "source": "docs/00_BASLA.md",
+      "line": 12,
+      "text": "3. `project-state.json` içindeki `current.release_record` dosyasını ve [sürüm kayıtlarını](surumler/README.md) aç. Bu sürümün kodu, testleri, imzası, kurulumu ve eksikleri ayrı kanıtlardır."
+    },
+    {
+      "source": "docs/00_BASLA.md",
+      "line": 16,
+      "text": "7. Çalışma sonunda kaynak commit'ini, PR'ı, test sonuçlarını, açık engelleri ve **bir sonraki somut adımı** GitHub'a yaz. Sadece sohbet içinde bırakma."
+    },
+    {
+      "source": "docs/00_BASLA.md",
+      "line": 25,
+      "text": "- **Özel eserlerin aslı, imza ve parolalar:** depoda bulunmaz; eksik girdiler olarak dürüstçe belirtilir."
+    },
+    {
+      "source": "docs/00_BASLA.md",
+      "line": 36,
+      "text": "## 18 Kasım 2026 — kullanıcının Word eksik işler dökümü ve yeni 0.66 kişisel aday"
+    },
+    {
+      "source": "docs/00_BASLA.md",
+      "line": 37,
+      "text": "11 sayfalık **kullanıcı eksik işler dökümü** [tam metin arşivi](gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md) ve sekiz başlık korunarak [GEL-005 matrisi](gelistirmeler/GEL-005-ACIK_ISLER_MATRISI.md) ve [GEL-005 geliştirme kaydına](gelistirmeler/GEL-005-rehber-esin-karar-066.md) aktarıldı; belge dosyasının kendisi özel depoya eklenmedi. Sürüm adının karışmasını önlemek için: **0.64 kurulu imzalı**, **0.65-test.1 skills yalnız önceki kaynak adayı (PR #19)**, **0.66-test.1 Rehber/Esin/Gelişim + önceki skills yeni ayrı dal** `feature/GEL-005-rehber-esin-karar-066`. İmzalı ve MatePad'de kabul edilmiş yeni APK **yok**; mevcut `main` değişmedi. Codex bağımsız denetimi/cihaz kabulü olmadan merge yok."
+    },
+    {
+      "source": "docs/00_BASLA.md",
+      "line": 40,
+      "text": "Kullanıcının açık kararıyla [GEL-004](gelistirmeler/GEL-004-agent-skills.md) ayrı dalda kodlandı: `feature/GEL-004-agent-skills-katalog`, [taslak PR #19](https://github.com/meczupsanat/meczup-atolye/pull/19). Paketlenmiş ve kullanıcı tarafından önerilip onaylanan **instruction-only skills**, kapsamlı izin, sürüm, sohbet/görev önizleme ve bağlam kaydı bu adayın konusudur. [0.65-test.1 kaynak/derleme adayı](surumler/0.65-test.1.md) **imzalanmış veya MatePad'de kabul edilmiş sürüm değildir**. `main` ve MatePad'in son doğrulanmış imzalı sürümü **0.64-test.1** olarak korunur; GEL-001 açık kalır. Önce tasarlanan GEL-002 rehber hâlâ ayrı/uygulanmamış iştir. Codex kotası yenilendiğinde **bağımsız inceleme, karşılaştırma ve eksiklerin aynı taslak PR'da giderilmesi** istenir; kullanıcı kabulü olmadan merge yok."
+    },
+    {
+      "source": "docs/00_BASLA.md",
+      "line": 50,
+      "text": "## Bir sonraki araca verilecek kısa talimat"
+    },
+    {
+      "source": "docs/00_BASLA.md",
+      "line": 51,
+      "text": "> GitHub `meczupsanat/meczup-atolye` deposunun `main` dalını aç. `docs/00_BASLA.md` ve `project-state.json` ile başla; gösterdikleri güncel sürüm kaydı, yol haritası, geliştirme dosyası, mimari ve güvenlik belgelerini oku. Daha eski sohbetleri temel kaynak sayma. Önce mevcut çalışan kodu ve kanıtı doğrula. Çalıştığın işi ayrı dal/PR'da ilerlet ve tüm değişiklik, test sonucu, sınır ve sonraki adımı GitHub'a kaydet. İmza anahtarını, özel eserleri, kullanıcı veritabanlarını veya parolaları depoya yükleme. Bana gereksiz adımları tek tek yaptırma; cihaz/sanat kabulünü toplu planla."
+    },
+    {
+      "source": "docs/arsiv/CODEX_DEVIR.md",
+      "line": 12,
+      "text": "5. Eksik iş için [bağımsız GEL kaydı](gelistirmeler/README.md) oluştur/ilerlet; [sürüm/devir protokolünü](SURUM_VE_DEVIR_PROTOKOLU.md) izle."
+    },
+    {
+      "source": "docs/arsiv/CODEX_DEVIR.md",
+      "line": 13,
+      "text": "6. Kodda ve/veya kaynak kabulünde ilerledikten sonra GitHub'da özetin yanı sıra **kanıtlı ayrıntıyı** da bırak: sürüm/commit, çıktılar, geçen/geçmeyen/çalışmayan testler, açık risk, bir sonraki tek iş."
+    },
+    {
+      "source": "docs/arsiv/CODEX_DEVIR.md",
+      "line": 35,
+      "text": "Dal: `feature/GEL-011-meczup-plan-onay-ve-oda-akisi-072`; PR sırası **#19 → #21 → #23 → #24 → #27 → #28 → #29 → GEL-011**. Meczup'un sohbetten yalnız **seçili metni** plan taslağına taşıması, oda/ajan/erişim kapsamı, HMAC plan önizlemesi, tekil istek kimliği ve tekrar gönderim, insan teslim denetimi/onayı, sonraki odanın doğru seçilmesi, eski SQLite ve Android WebView regresyonu bağımsız kontrol edilmeli. Plan otomatik Gemini planlaması, harici araç kullanımı veya medya üretimi değildir. Test SHA'sı ayrı kaydedilir; gerçek MatePad/Eşik kabulü ve kullanıcı onayı olmadan main merge yok."
+    },
+    {
+      "source": "docs/arsiv/CODEX_DEVIR.md",
+      "line": 41,
+      "text": "Temel sıra: PR #19 → #21 → #23 → #24 → #27 → #28 → #29 → #30 → #31 → GEL-013. Bu dalda önceki planın gerçek `company_jobs`/teslim/review/ajan çalışma izleri ve sıradaki kullanıcı kararı Meczup'a dönüyor. Denetçi: yetkisiz eser erişimi; gerçek onay yokken 'tamamlandı' sayılmaması; başka planın bilgisi; eski SQLite ve dosya başlıkları; dönen metinlerde HTML/XSS; kullanıcı onayını/yayını atlamama; sahte model/gerçek medya iddiaları; test SHA ve Android/MatePad kabulü. İmzalı APK, gerçek cihaz veya main merge henüz yapılmadı."
+    },
+    {
+      "source": "docs/arsiv/CODEX_DEVIR.md",
+      "line": 47,
+      "text": "**Denetim zinciri:** PR #19 → #21 → #23 → #24 → #27 → #28 → #29 → #30 → #31 → #32 → #33 → GEL-015. Normal sohbet modeli, kullanıcı açıkça **tek onaylı planı** seçip kutuyu işaretlerse ilgili eserin oda/ajan/teslim/bağımsız insan denetimi **sınırlı gerçek durumunu** ayrı HMAC-gönderim önizlemesine ekler; not, dosya, özel ajan talimatları ve harici medya otomatik gönderilmez. Salt yerel statü görüntüleme ücretli değildir. İzin kapalıyken mevcut sohbet geçmişi/geri oynatma davranışı korunur; iş ve yayın emirleri **asla otomatik açılmaz**. Codex: iş/plan kapsamı, prompt sızıntısı, onay eskimesi, yeniden ücretlendirme, gerçek review/doğruluk, WebView, SQLite yedek ve fiziksel MatePad regresyonunu kontrol et. Tam kaynak SHA ve CI kanıtı ayrıca eklenecek, Codex/cihaz/main merge henüz yok."
+    },
+    {
+      "source": "docs/arsiv/CODEX_DEVIR.md",
+      "line": 56,
+      "text": "**Yığılı sıra:** PR #19 → #21 → #23 → #24 → #27 → #28 → #29 → #30 → #31 → #32 → #33 → #34 → #35 → #36 → GEL-018. 0.78 gerçek WebM/Opus video taslağını ve A/B/C ses kaynağı SHA özetlerini yerel esere eklemişti. Eser Merkezi'nde oynatma ve izlenen anın düzeltme notu eksikti. 0.79 `GET /api/kurgu-webm-kontrol` ile kaydedilen video ve A/B/C son onaylı WAV'ı yeniden SHA-256 kontrol ediyor, `web/kurgu-review.js` ile yerel Blob HTMLVideoElement açıyor. Başarılı oynatma sonrası kullanıcı gördüğü/duyduğu saniye için SHA-256 sabitli zaman kodlu not kaydedebiliyor. **İş açma kutusu varsayılan kapalı**; işaretlenirse mevcut `project_center.comment` → `company_ops.make_job` Kurgu odası yolu kullanılıyor (Meczup adına otomatik karar değil, doğrudan kullanıcının oda görevi). `paid_requests` mevcut proje idempotent isteğini kullanır; yanıt kaybında tek not ve tek iş. Proje yorum motorundaki 64MB sınırı yalnız doğrulanmış arşiv WebM için 128MB'ye yükseldi; diğerleri eski sınır. Dosya değişimi, kaynak WAV revizyonu, zaman aralığı aşımı ve yanlış esere bağlama engellenir. Video oynatma API veya hash kontrolü **insan sanatsal kalite onayı, teslim denetimi, yayın/MP4 veya gerçek MatePad kabulü değildir**. Test: `test_gel018.py` ve genişletilmiş gerçek Chromium/FFmpeg `kurgu_webm_browser.cjs`; Codex karar önceliği Android WebView codec/Blob bellek, async cleanup, gösterge ile gerçek ses bağlantısı, kaynak değişiminde not kaydı, zaman sonu, kayıp yanıt idempotensi. `main`/imzalı 0.64/özel sanat dos"
+    },
+    {
+      "source": "docs/arsiv/CODEX_DEVIR.md",
+      "line": 59,
+      "text": "**Zincir:** PR #19→#21→#23→#24→#27→#28→#29→#30→#31→#32→#33→#34→#35→#36→#37→GEL-019. GEL-018 (0.79) gerçek kaydedilmiş WebM'yi yerelde oynatır ve zaman kodlu Kurgu yorumu/görevi açar. Eksik: insanın kontrol ettiği metnin gerçek video karelerinde yer alması. KURGU-02 tekil WAV zaman çizelgesi KURGU-03 A/B/C montaj zamanına otomatik eşit sayılmaz. GEL-019 `web/kurgu-captions.js` ile son MIX zamanına uyarlanmış en çok 16 KB SRT (1–100, 1–2 satır, 42 karakter/satır, sıralı, çakışmasız) ayrı iki kullanıcı kutusuyla alır; şeffaf/örtü HTML değil, **MediaRecorder'ın gerçek VP8 görüntü karelerinin Canvas'ına doğrudan yazdırır**, eski Opus WAV korunur. `kurgu_captions.py` aynı sınırları sunucuda tekrar denetler. Ayrı isteğe bağlı dosya arşivleme 2. onayında gerçek SRT'yi eser dosyası olarak yükler; `kurgu_webm_archive` KURGU-03 WAV/A-B-C son onaylı sürümler + video + SRT SHA-256 ve sıralı süreleri HMAC kaydına ekler; replay başka SRT'yle değiştirilemez. Kaydedilen video incelemesi SRT'yi yeniden SHA'lar. Önceki altyazısız WebM/oynatma/zaman kodlu not ve isteğe bağlı tek Kurgu işi geriye dönük korunur. `test_gel019.py`, `kurgu_webm_browser.cjs` bağımsız FFmpeg ile gerçek yazılı kare piksel farkı ve sessiz olmayan Opus sesini doğrular. **Önemli dürüstlük:** Metin/ses semantiği veya milisaniye düzeltme doğruluğu yazılımdan çıkarılamaz; kullanıcı metni gerçek sesleri dinleyerek düzeltmelidir. Test fikstürü sentetiktir. Codex özellikle Android WebView UTF-8/Türkçe yazı tipleri, videonun ilk "
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 29,
+      "text": "| 0 — ortak iz / sürüm / onay | Çalışıyor. Eser–görev–işlem–kaynak aralığı–dosya/sürüm–denetim–karar–yayın taslağı eski kayıtlarla birlikte açılır. Yeni çok dosyalı teslim ana çıktı/ek/kaynak/altyazı/kapak ve hakları özetle sabitler. Paket değişince eski telefon incelemesi geçersizdir. Bağımsız denetimi biten sürüme yeni ek sokulamaz; yeni sürüm gerekir. Eksik ek/hak kontrolüyle onaylı yayın paketi oluşturulmaz. | `project_center.py`, `company_ops.py`, `delivery_review.py`, `phone_deliveries.py`; `test_project_center` **10**, eski telefon/Eşik regresyonları | Yeni çok dosyalı ekranın cihaz kabulü bekliyor. Eski 0.59 telefon kanıtı korunur. |"
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 30,
+      "text": "| 0 — yedek / taşıma | Çalışıyor. Sürümlü manifest, tüm dosyalar için SHA-256, SQLite bütünlüğü, alan tahmini, prova ve boş hedefe atomik kurulum. Eski ZIP açılır. AES-256-GCM/PBKDF2 özel yedek, yanlış parola/bozulma reddi. Sırlar ve eşleştirme dışarıda; geri yükleme dış işleri durdurur, paylaşım kararlarını iptal eder. Yerel ücretli ham sonuç kurtarılmadan eksik yedek alınmaz. | `archive_crypto.py`, `backup_archive.py`, `yedekle.py`, `local_exports.py`, Android import köprüsü; `test_archive_safety` **6** + `test_backup_archive` **2**, medya kurtarma testleri | Desktop standart crypto ve şifreli roundtrip geçti. Android Java Cipher/parola seçicisi ve boş test cihazına geri yükleme cihazda doğrulanmalı. |"
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 38,
+      "text": "| 3 — yerel otomasyon / tempo | Çalışıyor. Dosya ve teslim tetikleri, yaklaşan teslim/kişisel hatırlatma, günlük/haftalık özet; kalıcı güvenli kuyruk, tekilleştirme, sınırlı backoff, duraklat/devam/iptal. Kesintide güvenli adım devam eder. Sessiz saat, odak saati, gizli önizleme, ertele ve esere bağlantı var. Başlangıçta kapalı, yeni taahhüt veya dış yan etki yok. | `studio_automation.py`, `atolye.research_worker`, normal Rutinler ekranı; `test_studio_routines` **4** | Android servisinin OS uyku/ağ davranışı cihazda doğrulanmalı. Kapalı cihazda/uzakta 24 saat ve kesin saat garantisi yok; ayrı yürütücü sonraki aşama. |"
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 40,
+      "text": "| 4 — ölçüm → sonraki deneme | Çalışıyor; canlı veri erişimi ayrı. Kayıtlı kendi kanal ölçümü kanıtıyla ayrı hipotez/yeni deneme fırsatı; kampanya sonuç/çıkarımı sonraki brifte kaynak. Olmayan tutunma/CTR üretilmez. | `project_center.measurement_opportunity`, `work_reporting.py`, mevcut kampanya sonuçları; `test_project_center`, kampanya regresyonları | Yetkili kendi kanal hesabı ve Analytics kapsamı/ölçümleri kullanıcıda doğrulanmalı. |"
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 50,
+      "text": "bağlantı denetiminde bulunan Gemini anahtar argümanı eksikliği düzeltildi;"
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 112,
+      "text": "1. **İlk sonraki iş: gerçek Eşik kabulü.** Kullanıcının MatePad'indeki onaylı"
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 162,
+      "text": "  toplu doğrulama ve tek APK derlemesi sonraki teslim kontrolüdür."
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 201,
+      "text": "   onayında, elle devirde veya henüz teslimsiz eski açık Kurgu görevinde"
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 229,
+      "text": "formunda yanıt kaybına rağmen tek **Onay bekliyor** taslak. Gerçek yayın yok."
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 242,
+      "text": "uyumu burada doğrulanmadı. Yeni 0.62 fiziksel cihaz kabulü henüz yapılmadı."
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 244,
+      "text": "### İlk sonraki iş ve kısa cihaz kontrolü"
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 246,
+      "text": "**İlk sonraki iş gerçek Eşik dosyalarıyla cihazda uçtan uca kabul.** Gerçek"
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 258,
+      "text": "   karşılaştır. **Yayın onayı verme**; taslak Onay bekliyor kalsın."
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 262,
+      "text": "Bu sonraki iki iş ve kurgu kalitesi geçmiş sayılmaz. Finans/proaktif takip ve"
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 315,
+      "text": "yansıdı. Bu üç davranış için önceki “cihaz testi bekliyor” kaydı kapandı."
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 338,
+      "text": "Bozuk/eksik/değişmiş ses, yanlış sürüm/eser, onay ve oda erişimi, kare sınırları,"
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 347,
+      "text": "2. **Sıkıştırılmış ses eksik:** yerel okuyucu MP3/AAC/24-bit WAV çözmez;"
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 360,
+      "text": "Bu teslim, mevcut İş Akışı yamasını kayda alır; ücretli çıktının kaybolması, Eşik'in sonuç yükleme bağlantısı ve Lyria'da aynı isteğin iki üretime dönüşmesi sorunlarını düzeltir. 15 Kasım ekinde fırsat kartından Eşik kampanyası, ekip devri ve esere bağlı sonuç/çıkarım zinciri eklendi. Finans ve düzenli trend taraması sonraki aşamada. İlk takip sürümü, karar gereği Atölye açıkken yerel sunucuda çalışacak; kalıcı uygulama içi kartlar kullanacak."
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 362,
+      "text": "Kullanıcı imzalı **0.57-test.1** paketini MatePad’de kurup sorunsuz kullandığını bildirdi. Bu genel kullanım bildirimi tek tek Eşik/Lyria/kampanya veya yeni pilot senaryolarının geçtiği anlamına gelmez. PR #3 pilotu için ayrı `6a6da24` build kaynağından 58 / 0.58-test.1 imzasız APK hazırlandı. Sonraki telefon kodu bu APK’ya dahil değildir. Güncel yerel sonuç: **83/83 Python testi ve dört Chromium betiği**; ayrıntı son telefon teslimi bölümündedir."
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 366,
+      "text": "- **Çalışıyor:** belirtilen yerel işlem sonucu veritabanına/dosyaya kaydediliyor ve ilgili sonraki adıma aktarılıyor; aşağıdaki testlerle doğrulanıyor."
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 368,
+      "text": "- **Eksik:** istenen davranışın kodu/bağlantısı yok."
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 384,
+      "text": "| Hazır dosya veritabanına kayıtlanamamışsa ZIP onu sessizce atlayabilirdi. | Dosya korunur; açılışta veya kullanıcı eylemiyle kayıt kurtarılır. Kurtarma tamamlanmadan eksik ZIP üretilmez. | `test_music_local_failure_recovery_backup_and_restart_never_reproduce` ve üretim sonucu yedek testi |"
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 390,
+      "text": "| Başlık | Durum | Gerçek davranış, eksik ve dayanak |"
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 393,
+      "text": "| Görev → teslim → denetim → onay → devir | Çalışıyor | `company_ops`, `delivery_review`: teslim sürümü, kaynak ebeveyn sürümü ve dosya özeti saklanır. Ölçütlü teslim denetimden geçmeden onaylanamaz. İki Eşik testi doğru dosyayı sonraki odaya aktarır. |"
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 399,
+      "text": "| Dosyanın eser, görev ve sürüm izi | Kısmen var | Eser `assets.work`, teslim `company_deliveries`, işlem ve üretim sonucu tablolarında ilişki var. Genel dosya listesinde bütün bağlantıların tek görünümü ve çok dosyalı teslim paketi henüz yok. |"
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 400,
+      "text": "| Hafızanın sonraki işe bağlam olması | Çalışıyor | Kurgu için görev > eser > ajan çözümü, görünür tercih farkı ve sabit görev/teslim bağlamı eklendi. Dosya kimliği/özeti/teslim sürümü de kayıtlı; `test_agent_specialization`.  `workspace_tools.chat_context/save_turn`: tercih, yöntem, seçili kesit ve sohbet geçmişi; önizleme imzası bağlama bağlı. `test_capability_records.test_private_context_must_match_preview_before_model_call` değişmiş bağlamı reddeder ve referansları kaydeder. |"
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 410,
+      "text": "| Yayından öğrenme | Kısmen var | `work_reporting`: bağlı YouTube kanalından ölçüm ve isteğe bağlı günlük takip; ölçüm kaydı aynı dönem için güncellenir. Sonucun otomatik kampanya/içerik önerisine dönüşmesi eksik. `test_work_reporting`. |"
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 412,
+      "text": "| Proaktif fırsat önerileri | Kısmen var | `opportunities`: kaynak, tarih, son tarih, not, arşiv ve `(başlık,url)` güncellemesi var. `test_capability_records` kaydı doğrular. 15 Kasım: eser, oda, uygunluk, öneri, sinyal kapsamı ve tekil kampanya görevi bağlantısı eklendi. `test_opportunity_campaigns` (11 test), `opportunity_campaign_browser.cjs`. Düzenli kaynak tarayıcıları eksik. |"
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 422,
+      "text": "Ortak temel: kayıtlı tüm roller metin görevi alabilir; eser/oda/ajan sohbetinde seçili metin, hafıza ve önceki konuşmayı kullanabilir. Ekip teslimini kullanıcı veya kayda geçirilen bağımsız denetçi değerlendirir. Denetçinin farklı adı olması gerçek uzman bağımsızlığına dair otomatik kimlik doğrulaması değildir. Aşağıdaki zincirlerin bütünü henüz otomatik değildir."
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 424,
+      "text": "| Oda ve mevcut uzmanlıklar | Kullanılan girdi → kayıtlı çıktı → denetim/devir | Durum ve eksik |"
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 430,
+      "text": "| Analiz: Performans Analisti, Gündem Editörü, Fırsat Takipçisi | YouTube ölçümleri veya seçili rapor satırı → yorum/metin ve ölçüm kaydı → kullanıcı → sonraki öneri elle | Kısmen var. Karşılaştırmalı kalite testi, kanal dışı trend bağlayıcıları ve otomatik öğrenme döngüsü eksik. |"
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 431,
+      "text": "| Sosyal Medya: Yayıncı, Koordinatör, YouTube, Instagram, TikTok, X | Onaylı teslim → metin/takvim taslağı → ayrı yayın onayı → durum/geçmiş | Kısmen var. Gerçek hesap testleri ve yorum ayıklama/yanıt döngüsü bekliyor. |"
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 439,
+      "text": "**Kısmen var:** CSV geriye dönük test iki hareketli ortalama, sonraki bar açılışı, tek maliyet girdisi, azami düşüş ve isteğe bağlı %30 doğrulama bölümü kullanır. Ayrı fiyat kayması, pozisyon boyutlandırma kuralı, farklı piyasa dönemi etiketleri ve sürümlü strateji deposu yok. Sonuç SQLite'a kaydolur; yeni finans kayıt testi bunu yeniden okur."
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 445,
+      "text": "| ABD makro | Mevcut Fed resmî RSS ile duyuru kaydı. Sonraki dilimde olay arşivi, ilgili varlıklar ve kaynaklı senaryo kartı. Duyuru özeti otomatik yatırım tavsiyesi sayılmayacak. | Kısmen var |"
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 447,
+      "text": "| Türkiye makro, döviz, faiz | TCMB resmî açıklamaları ve EVDS aday kaynak. EVDS hesabı/API anahtarı, seri kimlikleri ve güncel servis sözleşmesi doğrulanmadan aktif bağlantı sayılmaz. | Eksik |"
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 448,
+      "text": "| ECB ve Avrupa makro | Resmî RSS aday kaynak; mevcut kodda adaptör yok. | Eksik |"
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 450,
+      "text": "| Değerli metaller, diğer döviz ve faiz verileri | Sağlayıcı, gecikme, lisans ve seri kapsamı doğrulanmalı; hazır adaptör yok. | Eksik |"
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 451,
+      "text": "| TradingView / Investing | Atölye'de adaptör yok. TradingView alarm alımı ve broker emir yürütme ayrı entegrasyonlar olacak. Investing erişim biçimi/sağlayıcı sözleşmesi ayrıca seçilmeli. | Eksik |"
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 452,
+      "text": "| Pine Script, strateji sürümleri ve sağlayıcı deneme hesabı | Kod/sürüm kaydı, gerçekçi test motoru ve hesap mutabakatından sonra. Mevcut yerel simülasyon sağlayıcı deneme hesabı olarak gösterilmeyecek. | Eksik |"
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 455,
+      "text": "Bir webhook gelmediğinde Atölye yalnız kendi logundan o alarmın hiç oluşmadığını anlayamaz. Sonraki tasarım alınan alarm kimliğini, son teslim zamanını ve beklenen kaynak durumunu izleyecek; TradingView alarm günlüğüyle kontrol adımı sunacak. Resmî belge üç saniyelik yanıt sınırını ve teslimatın bazen başarısız olabileceğini bildiriyor. Yeniden gönderimler tekilleştirilecek. [TradingView](https://www.tradingview.com/support/solutions/43000529348-how-to-configure-webhook-alerts/) · [yeniden gönderim](https://www.tradingview.com/support/solutions/43000735201/)"
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 460,
+      "text": "- **Eksik:** odaların takip kaynakları, tetikleme koşulları, bildirim eşiği, sorumlu oda ve son tarih hatırlatmaları. Aynı gelişmenin farklı başlıklarla tekrar bildirilmesini önleyen ortak kaynak kimliği yok."
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 461,
+      "text": "- **Kısmen var:** YouTube'un bağlı kanala ait performans ölçümleri. **Eksik:** YouTube trend bağlayıcısı. `mostPopular` müzik, film ve oyun listeleriyle sınırlı; genel Türkiye, edebiyat veya Reels trendi gibi sunulmayacak. [YouTube resmî kapsamı](https://developers.google.com/youtube/data/guides/implementation/videos)"
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 463,
+      "text": "- İlk proaktif içerik dilimi için kullanıcı tarafından girilmiş özel gün/takvim verisi seçilecek; kaynak, tarih, Meczup'a uygunluk gerekçesi, proje ve sorumlu oda kalıcı kartta tutulacak. Karttan kampanya görevi ve onay zinciri bu dalda uygulandı; düzenli takip henüz uygulanmadı."
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 467,
+      "text": "| Öncelik | Eksik ve kullanıcıya etkisi | Dayanak ve sonraki bağımlılık |"
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 474,
+      "text": "| Kısmen giderildi | Fırsat → Eşik kampanyası/görev/taslak/çıkarım tamamlandı. Düzenli kaynak taraması olmadığı için yeni fırsatları kullanıcı giriyor. | `opportunities`, `opportunity_campaigns`, kaynaklı kartların tekilleştirilmesi; sonraki dilimde yerel zamanlayıcı ve kaynak adaptörleri. |"
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 476,
+      "text": "| P3 | Finans araştırması veri sağlayıcıları, temel analiz, strateji sürümleri, fiyat kayması ve deneme hesabı entegrasyonu eksik. | `paper_portfolio`, `workspace_tools.backtest`; makro olay kaydı → veri katmanı → senaryo → sürümlü test → sağlayıcı deneme hesabı sırası. |"
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 486,
+      "text": "| Android tablet | Chaquopy ile Python sunucusu ve WebView; APK kılavuzu kişisel ChatGPT Kitaplığı bağlantısı veriyor. | Doğrulama gerekiyor. PR #1 için kod 56 / `0.56-test.1` imzasız release APK derlendi. Yeni kampanya dalı henüz paketlenmedi. v55 üzerine kurulumdan önce mevcut anahtarla ayrıca imzalanmalı; kullanıcı açılışı doğruladı. Eşik/Lyria ve yeni kampanya dalının cihaz testi bekliyor. |"
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 489,
+      "text": "| Android/iPhone/HarmonyOS telefon | Aynı ağda eşleştirilmiş tarayıcı paneli; ayrı telefon APK'sı yok. | Doğrulama gerekiyor. Gerçek tarayıcı, yeni eşleştirme ve oturum iptali kontrolü bekliyor. |"
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 534,
+      "text": "PR #1 teslimindeki imzasız APK kodu 56, adı `0.56-test.1`, paket kimliği `sanat.meczup.atolye`. İmzalama ayrı teslim kararıydı. Kullanıcı bu sürümün MatePad’de açıldığını ve telefonun bağlandığını doğruladı; Eşik/Lyria cihaz testleri bekliyor. Yeni dalın cihaz listesi: [Fırsattan kampanyaya](../tablet/FIRSATTAN_KAMPANYAYA.md)."
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 545,
+      "text": "Sonuç/çıkarım aynı esere bağlı kalır ve sonraki brifte seçilebilir; veri yokluğu"
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 566,
+      "text": "| Konum | Durum / etki | Sonraki adım |"
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 568,
+      "text": "| `atolye.PhoneHandler/workspace_access` | Eksik: telefon eşleşir fakat ekip denetimi/teslim onayı ana cihaz ister. | Görev/yayın onayından ayrı, sürüme bağlı telefon ekip onayı. |"
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 574,
+      "text": "| `paper_portfolio`, `workspace_tools.backtest` | Yol haritası: finans verileri, karşı tez, strateji sürümü, ayrı kayma ve broker deneme hesabı henüz yok. | Resmî olay → kayıt/bildirim, sonra veri/strateji/test; canlı robot daha sonra. |"
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 575,
+      "text": "| `production`, `music_generation` | Doğrulama gerekiyor: sağlayıcı sözleşmesi, gerçek maliyet mutabakatı ve Eşik/Lyria cihaz senaryoları bekliyor. | Gerçek hesap ve cihaz için ayrı doğrulama; bu turda harcama yok. |"
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 579,
+      "text": "Eşik/Lyria akışı ve bu yeni dal henüz cihazda doğrulanmadı. Android sürümü bu turda"
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 675,
+      "text": "kampanya planı onayı telefondaki ekip kararına dönüştürülmedi; ilgili eksik"
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 678,
+      "text": "**Sonraki geliştirme kaydı:** [Video Kurgucusu uygulamalı değerlendirme](../tablet/VIDEO_KURGU_YETKINLIK.md)."
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 682,
+      "text": "planlandı/henüz sınanmadı. PR #3 tercih testleri ve bu turdaki sahte medya"
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 683,
+      "text": "baytları beceri sınavı sayılmadı. `agent_evaluation` henüz global iş tanımı"
+    },
+    {
+      "source": "docs/arsiv/DURUM_RAPORU.md",
+      "line": 684,
+      "text": "sürümünü seçemediği için bu referans ve medya/ölçüm kanıtı modeli sonraki işte"
+    },
+    {
+      "source": "docs/GIT_DAL_KORUMA_VE_PR_KURALI.md",
+      "line": 61,
+      "text": "- Sonraki açık riskler:"
+    },
+    {
+      "source": "docs/arsiv/GUNCEL_DURUM_064.md",
+      "line": 37,
+      "text": "2. **“Her şey yerinde en ufak bir eksik yok”** — önceki eserlerin, dosyaların, görevlerin ve kayıtların yerinde olduğu bildirildi."
+    },
+    {
+      "source": "docs/arsiv/GUNCEL_DURUM_064.md",
+      "line": 40,
+      "text": "**Henüz kabul edilmeyen:** Bütün modüller, şifreli yedek geri yükleme, telefon sürüm onayı, gerçek Eşik ses+görsel zinciri, gerçek kitap/ekip teslimleri, canlı platform erişimi veya yayın kalitesi."
+    },
+    {
+      "source": "docs/arsiv/GUNCEL_DURUM_064.md",
+      "line": 54,
+      "text": "- CI derleme: `.github/workflows/build-064.yml` (yalnız `build/064-test1-secure` dalına push veya elle tetiklenir; daha sonraki sürüme uyarlamadan doğrudan kullanma)."
+    },
+    {
+      "source": "docs/GUVENLIK_VE_DOSYA_HARITASI.md",
+      "line": 26,
+      "text": "## Yeni ortamda ne eksik olabilir?"
+    },
+    {
+      "source": "docs/KARAR_GUNLUGU.md",
+      "line": 56,
+      "text": "**Durum:** Kullanıcının açıkça belirttiği ürün ilkesi; yazılım uygulaması bekliyor.  "
+    },
+    {
+      "source": "docs/KARAR_GUNLUGU.md",
+      "line": 59,
+      "text": "**Ticari statü:** Kullanıcının konuşmadan çıkan ürün fikri; pazar başarısı veya abonelik geliri henüz doğrulanmış değildir. **GEL-003** ayrı ticari pilot.  "
+    },
+    {
+      "source": "docs/KARAR_GUNLUGU.md",
+      "line": 68,
+      "text": "**Sınır:** Mevcut sohbetin eser+oda kapsamlı oluşu ile “tüm Atölye'yi tanıyan otomatik rehber” aynı başarı kanıtı değildir; eksik olanı testle ayır. ADR-010'daki rehber = Meczup koordinasyonu ilkesi korunur, uygulama kapsamı netleşir."
+    },
+    {
+      "source": "docs/KARAR_GUNLUGU.md",
+      "line": 71,
+      "text": "**Durum:** Kullanıcının kesin çalışma tercihi; teknik kural henüz GitHub'da etkinleştirilmedi.  "
+    },
+    {
+      "source": "docs/KARAR_GUNLUGU.md",
+      "line": 77,
+      "text": "**Karar:** Şimdiki ve sonraki kodlamalar **yalnız kişisel Meczup Atölye** için. Ticari sürümün tasarımı ve ürün vizyonu korunur; **her yenilikte** ticari etki günlüğü güncellenir. Ticari kod, çok kullanıcılı altyapı, reklam, ödeme, lisans veya ayrı pilot **şimdilik geliştirilmez**. İleride ayrı pazar/teknik/hukuk/maliyet analizi ve kullanıcının yeni açık kararıyla yeniden değerlendirilir.  "
+    },
+    {
+      "source": "docs/KARAR_GUNLUGU.md",
+      "line": 88,
+      "text": "**Durum:** Kullanıcı tarafından geliştirmeye alınması açıkça istendi, ayrı dalda uygulandı; Codex incelemesi, unsigned build ve gerçek cihaz kabulü bekliyor.  "
+    },
+    {
+      "source": "docs/KARAR_GUNLUGU.md",
+      "line": 99,
+      "text": "**Birleştirme:** Codex önce PR #19 → #21 → #23 bağımsız incelemeye alır; kullanıcı açıkça onaylayana kadar `main` değiştirilmez. Mevcut kurulu 0.64 bu hatayı göstermeye devam eder; yeni kod cihazda henüz yoktur."
+    },
+    {
+      "source": "docs/KARAR_GUNLUGU.md",
+      "line": 106,
+      "text": "**Kişisel Meczup'un anlamı:** Kullanıcının onaylı amaçlarını/tercihlerini ve Atölye'nin **zaten yerel olarak bildiği** eser, görev, hafıza ve kararları bir araya getiren, görev koordinasyonunu yapan çalışma yansımasıdır; ikinci ajan veya insanın kendisi gibi davranan kişilik değildir. Yanlış veya eksik kayıtlar açıkça belirtilir. Sohbetler/özel dosyalar ChatGPT'den ya da GitHub'dan kendiliğinden gelmez; yetkili ve kullanıcı onaylı aktarım gerekir."
+    },
+    {
+      "source": "docs/KARAR_GUNLUGU.md",
+      "line": 112,
+      "text": "## ADR-016 — 2026-11-18 — Word eksik işler dökümü, birleşik 0.66 adayı ve kanıtlı gelişim kaydı"
+    },
+    {
+      "source": "docs/KARAR_GUNLUGU.md",
+      "line": 114,
+      "text": "**Kullanıcı kararı:** Kendi 11 sayfalık Word analizindeki eksikleri kalıcı GitHub kaydına geçir ve uygulanabilirlerini yeni ayrı dalda geliştir. Orijinal Word dosyası depoya taşınmadı; [GEL-005 matrisi](gelistirmeler/GEL-005-ACIK_ISLER_MATRISI.md) içerikteki 8 bölümü takip eder.  "
+    },
+    {
+      "source": "docs/KARAR_GUNLUGU.md",
+      "line": 115,
+      "text": "**Sürüm:** 0.64 `main` kurulu imzalı kalır. Önceki 0.65-test.1 beceri PR #19 birleşmez. `feature/GEL-005-rehber-esin-karar-066` bu dalın üzerine kurulu 0.66-test.1 **kaynak/imzasız adaydır**. Daha önce GEL-002'ye 0.65 denmiş olması tarihsel kayıt olarak görünür; birleşme kararı sonraki Codex+insan kabulünde.  "
+    },
+    {
+      "source": "docs/KARAR_GUNLUGU.md",
+      "line": 117,
+      "text": "**Açık işler:** 0.64 GEL-001 gerçek eser/yedek/telefon kabulü, 0.66 fiziksel cihaz, eski PR #2–#9 fark incelemesi, harici sağlayıcı/medya/OCR/ekip/finans/ticari ayrı kapsam.  "
+    },
+    {
+      "source": "docs/KARAR_GUNLUGU.md",
+      "line": 121,
+      "text": "**Kullanıcının kararı:** Codex 21 Kasım 2026 Cumartesi gününe kadar kullanılamıyor. O zamana kadar mümkün olan eksikler ve geliştirmeler **ayrı geliştirme dalında** kod, test ve devir kaydıyla hazırlanacak. Codex açıldığında tüm adaylar bağımsız biçimde analiz ve denetimden geçirilecek; hatalar düzeltilerek main'e birleştirme hedeflenecek."
+    },
+    {
+      "source": "docs/KARAR_GUNLUGU.md",
+      "line": 135,
+      "text": "İlgili sonraki iş:"
+    },
+    {
+      "source": "docs/KURULUS_FELSEFESI.md",
+      "line": 46,
+      "text": "- **Eleştirmek:** Fikir teknik olarak gerçekçi değilse gerekçesiyle söylemek; şüpheleri, alternatifleri ve henüz bilinmeyenleri açıkça ayırmak."
+    },
+    {
+      "source": "docs/KURULUS_FELSEFESI.md",
+      "line": 51,
+      "text": "- **Devretmek:** Öğrenilenleri ve hataları GitHub'da, sonraki aracın anlayabileceği biçimde bırakmak."
+    },
+    {
+      "source": "docs/KURULUS_FELSEFESI.md",
+      "line": 65,
+      "text": "7. **Karar:** Devam et / değiştir / durdur / arşivle. “Arşivle” başarısızlığı gizlemek değil, sonraki fırsat için öğrenmeyi korumaktır."
+    },
+    {
+      "source": "docs/KURULUS_FELSEFESI.md",
+      "line": 66,
+      "text": "8. **Kalıcı hafıza:** Sonuç, gerekçeler, dosya/commit, maliyet, testler, açık risk ve sonraki adım GitHub'a veya yetkili özel çalışma alanına kaydedilir."
+    },
+    {
+      "source": "docs/KURULUS_FELSEFESI.md",
+      "line": 94,
+      "text": "| Zaman ve odak | Aynı işin önceki ve sonraki tamamlanma süresi; kaç elle adım azaldı |"
+    },
+    {
+      "source": "docs/KURULUS_FELSEFESI.md",
+      "line": 102,
+      "text": "İyi niyet ve çok sayıda fikir tek başına başarı göstergesi değildir. Ama sonuç vermeyen bir deney de iyi kayıt tutulursa sonraki doğru kararın sermayesi olabilir."
+    },
+    {
+      "source": "docs/PROJE_PUSULASI.md",
+      "line": 16,
+      "text": "- Proje taslağında her bölüm için 10 şiir izi, toplam 60 kısa içerik potansiyeli, altı ana bölüm ve bir bütün film kurgusu düşünülmüştür. Gerçek yayın takvimi ve kapsamı henüz otomatik kesinleşmez."
+    },
+    {
+      "source": "docs/SURUM_VE_DEVIR_PROTOKOLU.md",
+      "line": 3,
+      "text": "**Hedef:** 0.64, 0.65 ... 0.84 ve sonrasında herhangi bir araç sadece özel GitHub deposunu okuyarak **amaç, kaynak, karar, uygulanan özellik, açık iş, test ve riskleri** bulabilsin. Sohbet geçmişi kritik kaynak olmaktan çıkar."
+    },
+    {
+      "source": "docs/SURUM_VE_DEVIR_PROTOKOLU.md",
+      "line": 11,
+      "text": "- **`main`:** Kullanıcının son kez cihazda açtığı/geri dönüşü planlanmış, **dağıtım için referans kabul edilen** kaynak. Yeni geliştirme burada doğrudan deney olarak yapılmaz. Bazı işlevleri henüz kabul edilmemiş olabilir; bu durum açık belirtilir."
+    },
+    {
+      "source": "docs/SURUM_VE_DEVIR_PROTOKOLU.md",
+      "line": 38,
+      "text": "- Bir sonraki GEL dosyası / kullanıcı bekleyen karar."
+    },
+    {
+      "source": "docs/SURUM_VE_DEVIR_PROTOKOLU.md",
+      "line": 44,
+      "text": "- **Derleme başarısızsa:** hangi aşama ve hata, yeniden üretim, sonraki adım yazılır."
+    },
+    {
+      "source": "docs/TOPLU_GELISTIRME_PLANI.md",
+      "line": 5,
+      "text": "Bu metni tek geliştirme talimatı olarak al. Güncel dalı ve önceden verilen Eşik görevini kontrol et. Yapılmış ve testle kanıtlanmış işi yeniden yazmadan bu planın tamamına bağla. Aşağıdaki aşamaları ortak bir geliştirme dalında bağımlılık sırasıyla tamamla. Küçük kod değişikliklerinde otomatik testleri çalıştır ve ilerlemeyi rapora yaz. Bir aşamanın testi geçtiğinde sıradakine devam et. Bir hesap veya cihaz erişimi eksikse etkilenen işi test verisi ve varsa elle çalışan yol ile tamamla, canlı doğrulamayı açıkça kaydet ve bağımsız aşamalara devam et."
+    },
+    {
+      "source": "docs/TOPLU_GELISTIRME_PLANI.md",
+      "line": 19,
+      "text": "| P1 | `opportunities` ve `opportunity_campaigns` karttan kampanyaya bağlanıyor. `atolye.research_worker/feed_watch` Fed akışının son listesini saklıyor. `work_reporting` YouTube rapor temelini taşıyor. | Sürekli tekil olay arşivi, kaynak durumu, günlük özet ve ölçümden yeni deneme üretme döngüsü eksik. |"
+    },
+    {
+      "source": "docs/TOPLU_GELISTIRME_PLANI.md",
+      "line": 33,
+      "text": "- Koyu lacivert, amber ve Meczup imzasını koru. Cormorant'ı başlıkta, okunaklı metin ailesini form ve uzun metinde kullan. Türkçe tutarlı işlem fiilleri, görünür odak, kontrast, dokunma alanı, ekran okuyucu, klavye, büyütme, Safe Area ve dar ekranı sınayan ortak bileşenler kullan. Yükleniyor, boş, çevrimdışı, kısmen tamamlandı ve kurtarılabilir hata durumları kullanıcının yapabileceği bir sonraki işi göstersin."
+    },
+    {
+      "source": "docs/TOPLU_GELISTIRME_PLANI.md",
+      "line": 35,
+      "text": "- KURGU-03 planını önce okuyup A/B/C'yi eşsiz ve onaylı dosya özetiyle eşleştir. Dosya adı ve konuşmacı etiketi görünür olsun. Eşleşme belirsizse seçimi açık bırak. Eksik/yanlış kaynak için hangi konuşmacının hangi dosyayı beklediğini üretimden önce göster. Sunucu denetimi devam etsin. Aynı dosyadan kazara iki kaynak seçimi ve ters A/C ekran testine girsin."
+    },
+    {
+      "source": "docs/TOPLU_GELISTIRME_PLANI.md",
+      "line": 58,
+      "text": "- Olay veya zaman → koşul → işlem → sonuç şeklinde tekrar kullanılabilir akışlar. En az dosya geldiğinde teknik kontrol, sürüm gönderildiğinde karar bildirimi, yaklaşan teslim, günlük özet ve haftalık plan hazır olsun. Kayıt her adımın girdisini, durumunu, sahibini, sonraki denemeyi ve hatasını açıklasın. Kalıcı kuyruk, aynı işin tek kaydı, sınırlı yeniden deneme, duraklat/devam, iptal ve tek adımı yeniden çalıştırma. Açılışta kaçan işleri tekilleştirerek toparla. Yeniden denemede yalnız güvenli işlemler otomatik çalışsın."
+    },
+    {
+      "source": "docs/TOPLU_GELISTIRME_PLANI.md",
+      "line": 59,
+      "text": "- Ajanlar ve odalar mevcut görev zincirine bağlansın. Uzmanlık talimatı, iş/yöntem sürümü, kullanılan dosyalar, dış çağrı kapsamı ve sonuç taslağı kullanıcıya görünsün. Ajan metni görevle ilgili taslak ve önerileri doldurabilsin. Gerçek çıktı ve yazarlık/kalite kararı için kanıt ve kullanıcı denetimi kullan. Uygunluk, arama kapsamı, veri eksikliği ve dış kaynak belirsizliği belirtilsin."
+    },
+    {
+      "source": "docs/TOPLU_GELISTIRME_PLANI.md",
+      "line": 67,
+      "text": "- Fırsatı inceleme kutusuna al → kaynağı ve koşulları kontrol et → esere bağla → göreve veya kampanyaya çevir → takvime ekle → ölçüm al → yeni deneme öner. Telif, ücret ve uygunluk bilinmiyorsa sorumluyu, eksik bilgiyi ve son kontrolü göster. Kaynağın sağladığı sinyali açık adlandır. Eğilim, resmi liste, kendi kanal ölçümü, sosyal topluluk sinyali ve editör önerisi farklı veri türleridir."
+    },
+    {
+      "source": "docs/TOPLU_GELISTIRME_PLANI.md",
+      "line": 69,
+      "text": "- YouTube ölçümünü mümkünse eserin ve kampanyanın yayın kimliğine bağla. Mevcut izlenme/süre kaydına izin varsa izleyici tutunması, gösterim ve tıklama gibi ölçümleri kapsama göre ekle. Veri ile öneriyi ayır. Hipotez → varyant → ölçüm dönemi → sonuç → editörün sonraki kararı birlikte saklansın. Topluluk yorumu incelemesi, iş birliği teklifi ve Gmail başlığı için kanıtlı taslak oluşturulabilir. İnsanlara otomatik mesaj gönderme."
+    },
+    {
+      "source": "docs/TOPLU_GELISTIRME_PLANI.md",
+      "line": 77,
+      "text": "## 6. Canlı çalışmaya geçiş koşulları ve sonraki yetenekler"
+    },
+    {
+      "source": "docs/YOL_HARITASI.md",
+      "line": 5,
+      "text": "Kullanıcı artan elle işlem yükü üzerine amaç, güncel uygulama ve ayrı dallardaki fikirlerin birlikte incelenmesini istedi. [GEL-021 raporu](incelemeler/2026-11-21-kapsamli-proje-incelemesi.md) bu denetimin güncel sonucudur. Önerilen geliştirme yönü Eşik'in kısa bir hedefinde ortak hafıza/beceri bağlamı, sınırlı yürütücü, kalite ve günlük akışı bütünleştirmektir. Bu öneri henüz uygulanmadı. Mevcut 0.81 cihaz/telefon/yaratıcı kabulü açık kalır."
+    },
+    {
+      "source": "docs/YOL_HARITASI.md",
+      "line": 22,
+      "text": "- **Henüz tamamlanmadı:** gerçek uçtan uca özellik, telefon, yedek geri yükleme ve sanatsal/gerçek hesap kabulü."
+    },
+    {
+      "source": "docs/YOL_HARITASI.md",
+      "line": 30,
+      "text": "Kullanıcının Word dökümüne dayanarak [eksik işler matrisi](gelistirmeler/GEL-005-ACIK_ISLER_MATRISI.md) oluşturuldu ve [GEL-005](gelistirmeler/GEL-005-rehber-esin-karar-066.md) kişisel yeni kaynak adayı `feature/GEL-005-rehber-esin-karar-066` üzerinde geliştirildi. **Mevcut Meczup'a eser/hafıza temelli kişisel çalışma yansıması**, **Tasarı'ya kanıtlı Esin Atlası**, **karar/gelişim izleme** eklendi; 0.65 beceri kataloğunun üst dalı. `main` 0.64 korunur. Beceri araç yürütme, gerçek render/ASR, geniş sürekli tarama, ticari hesap ve canlı finans işlevleri **bu adayda tamamlanmadı**. 0.65 eski Rehber belge adının 0.66 kaynak adayına taşınması geçmiş planı silmez; Codex denetimi ve kullanıcı kabulü gerekir."
+    },
+    {
+      "source": "docs/YOL_HARITASI.md",
+      "line": 36,
+      "text": "- **Codex zamanı:** Kullanım hakkı açılana kadar kullanıcıya görev taşıtma; açılınca PR'ı bağımsız denetle, eksikleri aynı dalda düzelt, gerekli testlerden ve kullanıcı kararından önce merge yapma."
+    },
+    {
+      "source": "docs/YOL_HARITASI.md",
+      "line": 37,
+      "text": "- **Ayrım:** Önceden 0.65 için planlanan `GEL-002` kişisel Rehber burada **henüz uygulanmadı**; sürüm planı ve birleştirme sırası incelemede netleştirilmeli. `GEL-001` 0.64 gerçek cihaz/eser kabulü **P0 olmaya devam ediyor**."
+    },
+    {
+      "source": "docs/YOL_HARITASI.md",
+      "line": 48,
+      "text": "| **P1** | Eşik'in gerçek sahne/güfte/sesle hizalı kısa tesliminden nelerin eksik olduğu; final video render/kurgu kararı | Yeni GEL aç; gerçek master/izin ve cihaz koşullarını ayır |"
+    },
+    {
+      "source": "docs/YOL_HARITASI.md",
+      "line": 52,
+      "text": "| **Gelecek / KODLAMA YOK** | Ticari Atölye: yeni kullanıcının ilk sohbeti ve kişisel oda tasarımı yalnız belgelenir; analiz ve kodlama için ileride yeni açık karar gerekir | GEL-003; ticari etki günlüğü, henüz pazar deneyi yok |"
+    },
+    {
+      "source": "docs/YOL_HARITASI.md",
+      "line": 63,
+      "text": "İşin izini yalnız sohbet mesajında tutma. Açık görünen, henüz onaylanmamış bir fikri bitmiş özellik diye taşıma."
+    },
+    {
+      "source": "docs/arsiv/Meczup_Sanat_ve_Atolye_Ayrintili_Devir_2026-11-16.md",
+      "line": 39,
+      "text": "| **Güfte havuzu** | Önceki görüşmelerde yaklaşık 50 güfte bildirildi | Dosya bazında sayım, revizyon ve yayımlanma durumu henüz toplu doğrulanmadı. Mühürlü kitabın 60 şiiri, yaklaşık güfte sayısı ve altı özgün pilot eseri ayrı kayıtlardır. |"
+    },
+    {
+      "source": "docs/arsiv/Meczup_Sanat_ve_Atolye_Ayrintili_Devir_2026-11-16.md",
+      "line": 70,
+      "text": "İç Çöküş, kişinin kendine verdiği ifade ve vicdanıyla hesaplaşmasıdır. Eski defter, kendi eksik bıraktığı seçim ve tek kadeh gibi ayrıntılar sorumluluğu somutlaştırır. İç pranga, utanç ve kendini affedememe güfte hattını oluşturur. Söyleyiş ölçülü ve anlaşılır kalır. Yavaş gitar, hafif piyano, anlatıcı köprü ve aynı sesin ölçülü yankısı yeterli bir iskelet. Hatırlanan önceki güfte brifinde eser bazen adı olmadan tarif edilmişti. Bu belgede tematik ilişki gösteriliyor, ilgili metin ve master eşlemesi son dosya üzerinden doğrulanır. [İç Çöküş bölüm senaryosu](https://chatgpt.com/library?file_id=libfile_f62bf7754ca48191bee494125ac4a738&account_id=personal)"
+    },
+    {
+      "source": "docs/arsiv/Meczup_Sanat_ve_Atolye_Ayrintili_Devir_2026-11-16.md",
+      "line": 118,
+      "text": "İlk prototip izometrik HTML, merkezde Meczup ve çevresinde odalar, akış çizgileri, yerel tarayıcı verisi ve taşınabilir JSON üzerinden şekillendi. İlk Gemini başlangıç metni ve radar kılavuzu modelle konuşma düzenini denedi. Bunlar tasarım ve işleyiş geçmişi. Güncel native Android uygulaması farklı depolama, servis, eşleştirme ve yedekleme düzenine sahip. Arayüzde merkez Meczup, eserler, görevler, yayın takvimi, çalışma odaları, iş akışı, notlar ve Ayarlar kullanıcının gördüğü temel girişler. Renk ve estetik kararı koyu lacivert yüzeyler, sıcak altın vurgular ve okunur atölye kimliği. Günlük kullanımın önceliği aynı ekrandan mevcut esere, açık işe, sonraki adıma ve bekleyen karara erişmek."
+    },
+    {
+      "source": "docs/arsiv/Meczup_Sanat_ve_Atolye_Ayrintili_Devir_2026-11-16.md",
+      "line": 132,
+      "text": "| Oda veya masa | İş | Örnek teslim ve sonraki durak |"
+    },
+    {
+      "source": "docs/arsiv/Meczup_Sanat_ve_Atolye_Ayrintili_Devir_2026-11-16.md",
+      "line": 138,
+      "text": "| **Tasarı Odası** | Proje Yürütücüsü ve Araştırmacı. İşin amacı, kaynaklar, süre, açık kararlar ve bir sonraki adım | Yarışma şartnamesi, sanatçı kaynak dosyası, araştırma özeti, önceliklendirilmiş görev. |"
+    },
+    {
+      "source": "docs/arsiv/Meczup_Sanat_ve_Atolye_Ayrintili_Devir_2026-11-16.md",
+      "line": 156,
+      "text": "7. **Devret veya yayın taslağı hazırla.** Onaylı girdiyi bir sonraki ekip kullanabilir. Yayın taslağı, ekip tesliminden ayrı bir işlem. Yayın çıkışı kaynak, hak, dosya ve kullanıcının yayın kararına bağlanır."
+    },
+    {
+      "source": "docs/arsiv/Meczup_Sanat_ve_Atolye_Ayrintili_Devir_2026-11-16.md",
+      "line": 182,
+      "text": "Onaylı ses, Müslüm’ün veya başka güvenilir incelemenin doğruladığı döküm ve varsa bağımsız zaman referansı alınır. Beklenen format her konuşma aralığı için ayrı paragraf. Yerel yöntem sesi enerji üzerinden bölümler ve metni hizalar. SRT ve VTT üretir, kaynak sürümleri ve zaman ölçümünü gösterir. Önceki MatePad örneğinde altyazılar **00:00:00,660–00:00:03,180** ve **00:00:04,460–00:00:07,800** olarak göründü. İki çıktı düğmesi de görüldü. Otomatik konuşma tanıma (ASR), söylenmeyeni ekleme, kelime/doğruluk garantisi veya bağımsız dinleme bunun parçası sayılmaz. 0.63 paketi altyazıyı doğru onaylı kesite ve aynı göreve bağlayan Eşik uygulamasını genişletti. Bağımsız referans verildiğinde ölçülen farkın veya eksik referansın kaydı önemlidir."
+    },
+    {
+      "source": "docs/arsiv/Meczup_Sanat_ve_Atolye_Ayrintili_Devir_2026-11-16.md",
+      "line": 204,
+      "text": "Muhasebe projeye bağlı gider, bütçe, belge ve maliyet görünümü içindir. Aynı fatura ya da olayın birden fazla sayılması engellenir. Finans tarafının kaynağı ve tarih damgası belli piyasa verisi, karşı tez, güncellik, geçmiş veri denemesi ve sanal portföy üzerine kurulduğu raporlandı. Fed/TCMB/EVDS gibi kaynak kanalları, tarihli CSV ve bazı piyasa akışları için hazırlık ve denemeler var. Bağlantıların gerçek hesapla ve güncel veriyle çalıştığı durum kaynak bazında yeniden tutulur. Strateji denemesinde dönem ve sürüm sabitlenir, komisyon/kayma hesaba katılır, ayrı zaman diliminde doğrulama yapılır. Emir vermek, banka/komisyoncu bağlamak ve kesintisiz piyasa takibi daha sonraki aşamalar. BIST, kur, maden, kripto, TradingView veya Investing uyarıları gibi planlanan kanallara erişim koşulları kendi iş maddelerinde doğrulanır. Canlı finans işi için kaynak, izin ve risk testi gerekir."
+    },
+    {
+      "source": "docs/arsiv/Meczup_Sanat_ve_Atolye_Ayrintili_Devir_2026-11-16.md",
+      "line": 235,
+      "text": "| Son cihaz bildirimi | Müslüm “atölye çalışıyor sorun yok” dedi. Bu, çalıştığına dair doğrudan kullanıcı bildirimi. Ayrıntılı 0.63 kabul maddelerinin her biri için sonuç henüz bu bildirimde yer almıyor. |"
+    },
+    {
+      "source": "docs/arsiv/Meczup_Sanat_ve_Atolye_Ayrintili_Devir_2026-11-16.md",
+      "line": 246,
+      "text": "- **Ekran mesajlarının yorumu.** “Değerlendirme bekliyor” tamamlanmış bir teknik üretime iliştirilen açık kalite kararı olabilir. “Geçmedi” boş bir yeni formun varsayılan alanıysa kaydedilmiş sonuç sayılmaz. “Planın dosya özetleri … uyuşmuyor” seçilen A/B/C kaynak özetlerinin plana uymadığını bildirir. “Failed to fetch” çıkarsa ekranda çıktı kalmış olabilir. İşlem kaydı, yerel bağlantı ve sonucun kaydedilip kaydedilmediği görülmeden üretimi tekrar başlatma. Kaydedilmiş yeni sonuç, Ajan değerlendirmeleri içinde üretim formunun aşağısında açılan sonuç kartındadır."
+    },
+    {
+      "source": "docs/arsiv/Meczup_Sanat_ve_Atolye_Ayrintili_Devir_2026-11-16.md",
+      "line": 259,
+      "text": "| 6 · Tekilleştirme ve yedek | Aynı örnek olayın yeniden gelişi ve deneme yedeği | Olay bir kez kaydedilir, parola ve yedek doğrulaması çalışır. Sonraki kabulde kontrollü geri yükleme ve aynı işe devam ayrıca gösterilir. |"
+    },
+    {
+      "source": "docs/arsiv/Meczup_Sanat_ve_Atolye_Ayrintili_Devir_2026-11-16.md",
+      "line": 278,
+      "text": "| Gündelik çalışma | Öncelik, odak, erteleme, sessiz rutin ve anlaşılır kısa brif. Küçük işlerde kişiyi arayüzde dolaştırmadan sonraki adımı gösterme | Kaç açık işin tamamlandığı, kaç gereksiz uyarının oluştuğu ve cihazda harcanan süre. |"
+    },
+    {
+      "source": "docs/arsiv/Meczup_Sanat_ve_Atolye_Ayrintili_Devir_2026-11-16.md",
+      "line": 280,
+      "text": "| Daha sonraki bağlantılar | Gerekli hizmetler için kimlik, yetki, veri koşulu, maliyet, hata ve kapatma yolu. Canlı yayın ve piyasa işleri ayrıca | Her bağlantı bağımsız gerçek test, deneme ortamlarına öncelik, dış eylem için kullanıcı kararı. |"
+    },
+    {
+      "source": "docs/arsiv/Meczup_Sanat_ve_Atolye_Ayrintili_Devir_2026-11-16.md",
+      "line": 298,
+      "text": "Yeni sohbete bu belgeyi ekle. Çalışmanın başında ilgili eser dosyasını veya teknik ana kaydı aç. Kitap yorumu için mühürlü metin, sahne kararı için ilgili senaryo, uygulama için depo ve durum raporu esas. Bu dosya geçmişi ve kararları birleştirir. Bir düzeltilmiş senaryo, sonraki sürüm veya değiştirilmiş kabul kararı geldiğinde tarih ve kaynakla güncellenir. Sorulan konuda görünür kanıt yeterliyse kullanıcıdan hayat hikâyesini, ana hedefi veya geçmiş adımları yeniden istemeye gerek yok."
+    },
+    {
+      "source": "docs/arsiv/Meczup_Sanat_ve_Atolye_Ayrintili_Devir_2026-11-16.md",
+      "line": 302,
+      "text": "> Bu belge Meczup Sanat ve Meczup Atölye’nin devir dosyası. Müslüm Kesici benim. Önce belgeyi ve iş için gerekli bağlantılı kaynakları oku. Meczup kitabı, Ses ve Yankı, İz ve Gölge ve Atölye arasındaki ilişkiyi koru. 0.63-test.1 MatePad’de çalışıyor. Otomatik test, önceki örnek cihaz testi ve gerçek eser kabulünün kanıtlarını ayrı kullan. İlk gerçek üretim Eşik, ardından İz ve Gölge’nin gerçek sesleri ve Meczup kitabından yazı pilotu. Teknik işte tek yazılı plan ve tek aday akışıyla ilerle. Geliştirme ve otomatik testleri sıraya koy. Yaptıklarını, geçen ve açık kalan işleri sürüm/commit ve kanıtla tek raporda ver. Fiziksel cihaz veya sanat değerlendirmesi gereken kontrolleri benimle toplu biçimde yap. Harici dosya aktarımı, harcama, gönderim veya yayın kararlarımı bana bırak. Sonraki isteğime bu bağlamla yanıt ver."
+    },
+    {
+      "source": "docs/arsiv/Meczup_Sanat_ve_Atolye_Ayrintili_Devir_2026-11-16.md",
+      "line": 310,
+      "text": "5. Açık PR ve karar durumu, bilinen kusur ve hata sonrası nasıl doğrulanacağı. Yeni sohbette kaldığı yerden devam edecek kişi için tek sonraki iş."
+    },
+    {
+      "source": "docs/arsiv/Meczup_Sanat_ve_Atolye_Ayrintili_Devir_2026-11-16.md",
+      "line": 468,
+      "text": "| 51 | Eksik Olanlar |"
+    },
+    {
+      "source": "docs/arsiv/Meczup_Sanat_ve_Atolye_Ayrintili_Devir_2026-11-16.md",
+      "line": 486,
+      "text": "| Açık işe dönmek | **Eserler → eser adı**. Eser merkezindeki sıradaki ekip işi, bekleyen karar, dosya ve sürüm ilişkilerine bak. **Bugün** ekip kartı karar ekranına doğrudan götürebilir. |"
+    },
+    {
+      "source": "docs/arsiv/Meczup_Sanat_ve_Atolye_Ayrintili_Devir_2026-11-16.md",
+      "line": 499,
+      "text": "**Varlık arşivinde Eşik.** Çalışma kayıtlarında v1 ve ayrıntılı v2 senaryo, karakter rehberi, demo ve kısa klip denemeleri, oda ve sahne referansları, ayrı önizleme kareleri, montajın v3/v8 ve v4’ün farklı kadraj/akış varyantları bulunuyor. Dosya adında “Final” geçen bir montaj, onaylı yayın master’ı olarak işaretlenmeden önce oynatılır ve güncel senaryoyla karşılaştırılır. Planı sürdürecek kişi önce mevcut varlıkları tarar, kullanım hakkı ve durum kaydını tamamlar, eksik plânları listeler, ardından aynı sahneyi tekrar üretmeye karar verir."
+    },
+    {
+      "source": "docs/atolye/android.md",
+      "line": 3,
+      "text": "**Güncel sürümü bu belgeden tahmin etme.** Depo kökündeki [project-state.json](../../project-state.json) dosyasının `current.version`, `current.release_record` ve `current.signed_package` alanlarını aç. Kurulumun hangi sürüm olduğu, imzalı APK'nin hash'i, gerçek cihaz kabulü ve eksikler sürüm kaydında tutulur."
+    },
+    {
+      "source": "docs/atolye/harmonyos.md",
+      "line": 3,
+      "text": "HarmonyOS için yerel Atölye paketi henüz yayımlanmadı. Cihazın Android APK kurulumunu destekliyorsa [Android tablet kılavuzundaki v55 APK’yı](android.md) kullanabilirsin. Uyumluluğu kendi cihazında doğrula."
+    },
+    {
+      "source": "docs/atolye/ipados.md",
+      "line": 3,
+      "text": "iPadOS için Atölye sunucusunu çalıştıran bir paket henüz yayımlanmadı. Ana uygulamayı desteklenen bir Android tablette veya bilgisayarda çalıştırabilirsin. iPad’de tarayıcıdan eşleştirilmiş paneli denemek için [telefon paneli kılavuzuna](../telefon/ios.md) bak. iPadOS cihaz testi bekliyor."
+    },
+    {
+      "source": "docs/atolye/linux.md",
+      "line": 8,
+      "text": "Linux için hazır kurulum paketi henüz yayımlanmadı."
+    },
+    {
+      "source": "docs/atolye/macos.md",
+      "line": 8,
+      "text": "macOS için `.dmg` kurulum paketi henüz yayımlanmadı."
+    },
+    {
+      "source": "docs/atolye/windows.md",
+      "line": 8,
+      "text": "Windows için `.exe` kurulum paketi henüz yayımlanmadı."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-001-064-gercek-kabul.md",
+      "line": 14,
+      "text": "- Kullanıcı MatePad'de açılışın sorunsuz ve önceki eser/görev/dosyaların eksiksiz olduğunu bildirdi."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-001-064-gercek-kabul.md",
+      "line": 16,
+      "text": "- Cihazda yeni 0.64 için gerçek Eşik, telefon v1/v2, gerçek DOCX şiir ve şifreli geri yükleme **henüz ayrı ayrı kabul edilmedi**."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-001-064-gercek-kabul.md",
+      "line": 81,
+      "text": "- A–F tek oturumluk tam kabul henüz yapılmadı."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-002-065-rehber-oda-taslagi.md",
+      "line": 4,
+      "text": "**Durum:** **Teknik plan hazır — kodlanmadı / test edilmedi / APK üretilmedi**  "
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-002-065-rehber-oda-taslagi.md",
+      "line": 21,
+      "text": "- Kullanıcının hedeflerinden çıkardığı **onay bekleyen Atölye-çapında oda profili** ve **ilk tanışma/kişiselleştirme** henüz ayrı uçtan uca davranış olarak doğrulanmış değildir."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-002-065-rehber-oda-taslagi.md",
+      "line": 24,
+      "text": "**Uygulamaya başlamadan önce zorunlu ilk iş:** Codex mevcut Meczup'un görev atama, onay kartı, Tasarı'ya yönlendirme, sohbet/hafıza ve oda düzenleme akışlarını **birim + API + gerçek UI ile envanterleyip kısa ölçüm** çıkarsın. Eksikliği kanıtlanmayan davranışı tekrar yazmasın; değişikliği mümkün olduğunca UI ve küçük bir kayıt/öneri katmanıyla sınırlasın."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-002-065-rehber-oda-taslagi.md",
+      "line": 43,
+      "text": "**Mevcut olan:** Meczup görev/oda yönlendirmesi, Tasarı fikir/planlama rolleri, eser-oda sohbet ve hafızası, ayrı onaylar. **Eksik/ayrıca doğrulanacak:** İlk tanışmadan Atölye-çapında sürümlü oda düzeni taslağı çıkarma, rehberin kullanıcının tüm çalışmalarına erişimini izinli ve anlaşılır yapma, eski kullanıcıya isteğe bağlı kişiselleştirme ekranı. Mevcut işlevleri tekrar kodlama."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-002-065-rehber-oda-taslagi.md",
+      "line": 110,
+      "text": "Codex **önce mevcut Meczup/Tasarı yeteneklerinin uçtan uca envanterini çıkarıp eksikliği testle doğrulayacak; mevcut görev ve fikir-işleme akışını yeniden yazmayacak**. Ardından bu dosyayı, `docs/urun/ESIN_KAYNAKLARI_2026-11-17.md`, `docs/urun/TICARI_ATOLYE_VIZYONU.md`, `project-state.json`, `AGENTS.md` ve gerçek yukarıdaki kaynakları okuyacak. **GEL-001'in canlı cihaz kabulünü tamamlanmış varsaymadan**, ayrı `feature/GEL-002-rehber` dalında önce test + kalıcı teklif/sürüm verisi + zararsız onaylı oda taslağı çekirdeğini kodlayacak. İlk aşamada sıfırdan ticari hesap/abonelik sistemi kurmayacak. Çalışma tamamlanınca PR/test/cihaz gereksinimini buraya kaydedecek."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-004-agent-skills.md",
+      "line": 4,
+      "text": "**Statü:** **Ayrı dalda kodlandı; CI ve Codex incelemesi bekliyor; MatePad kabulü yok**  "
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-004-agent-skills.md",
+      "line": 36,
+      "text": "3. **Kullanıcının tanımladığı yeni beceri taslakları:** `agent_skill_proposals` ve `agent_skill_versions`. Yalnız `ozel-...` kimlikli, **instruction-only** talimatlar. Taslak hiçbir işi değiştirmez. Mevcut sürümle farkı UI'de gösterilir, onay verilince yeni değişmez sürüm + yalnız ilgili eserde izinli kayıt oluşur. Aynı eski sürüme dayanmış ikinci taslak `stale` olur. Sonraki düzeltme yeni sürümdür; geçmiş çıktılar değişmez."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-004-agent-skills.md",
+      "line": 56,
+      "text": "- **Gerçek cihaz:** Android WebView içinde beceri kartı, aç-kapat, sohbet/görev önizlemesi, eski eserlerin korunması, yedek/geri yükleme, arayüz ve paket sürümü **henüz kullanıcı tarafından kabul edilmedi**."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-004-agent-skills.md",
+      "line": 58,
+      "text": "- **Ticari ürün:** Kodlanmadı; yalnız belge."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-004-agent-skills.md",
+      "line": 65,
+      "text": "4. Node sözdizimi, Python testleri ve Android unsigned build al; eksikleri **aynı taslak PR dalında** düzelt, etkilerini belgeye ekle. Android WebView ve MatePad davranışını kullanıcı gerçek cihazda kabul etmedikçe tamamlandı yazma."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-004-agent-skills.md",
+      "line": 66,
+      "text": "5. `GEL-002` rehber gereksinimiyle birleşme/ayrışma ve sürüm numaralandırma kararını not et; eksik rehber çalışmasını beceri sürümünde yapılmış gibi gösterme."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-004-sohbet-talimat-derleyici.md",
+      "line": 3,
+      "text": "Durum: Planlandı — kodlanmadı"
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-004-sohbet-talimat-derleyici.md",
+      "line": 14,
+      "text": "Bu dosya tasarımdır; henüz kod veya test teslimi değildir."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-004-sohbet-talimat-derleyici.md",
+      "line": 38,
+      "text": "- Ayrı kullanıcı/Meczup turlarından 5, 10, 18, 25 ve sonraki mesajın kısmi seçimi; yeniden sıralama; çift seçim; boş seçim."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-ACIK_ISLER_MATRISI.md",
+      "line": 1,
+      "text": "# GEL-005 — Kullanıcının 11 sayfalık eksik işler dökümü: kaynaklı durum matrisi"
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-ACIK_ISLER_MATRISI.md",
+      "line": 5,
+      "text": "| Döküm bölümü | Karar/eksik grup | Bugünkü doğru kabul seviyesi | İlgili kayıt |"
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-ACIK_ISLER_MATRISI.md",
+      "line": 15,
+      "text": "| 2B | Kitap / OCR / mizanpaj | **Kısmi / sonraki iş** | MEZCUP-KITAP, OCR |"
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-ACIK_ISLER_MATRISI.md",
+      "line": 16,
+      "text": "| 2B | Video final render ve sesin anlamlı analizi | **Kodlanmadı / kısmi PCM** | RENDER, SES-ASR |"
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md",
+      "line": 1,
+      "text": "# GEL-005 — Kullanıcının 11 sayfalık eksik işler dökümü (metin arşivi)"
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md",
+      "line": 29,
+      "text": "                           tamamlanmadı."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md",
+      "line": 34,
+      "text": "                           Henüz kodlanmadı.                                          Yüksek"
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md",
+      "line": 43,
+      "text": "alınması                   değerlendiren bir sistem henüz oluşturulmadı."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md",
+      "line": 51,
+      "text": "                           beceri seçimi henüz tamamlanmadı."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md",
+      "line": 82,
+      "text": "        Konu             Bugünkü durum                          Eksik kalan"
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md",
+      "line": 108,
+      "text": "zekâ araçlarına                                 sürümü, engel ve sonraki adımı içeren"
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md",
+      "line": 125,
+      "text": "davranışın uçtan uca çalıştığını doğrulayan bir özellik henüz yok."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md",
+      "line": 127,
+      "text": "B. Gerçek sanatsal üretimde eksik kalanlar"
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md",
+      "line": 184,
+      "text": "                                   kaynak keşfi henüz tamamlanmadı."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md",
+      "line": 198,
+      "text": "                                   sağlayan bağlantı tamamlanmadı."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md",
+      "line": 208,
+      "text": "yarışmalar ve açık çağrılar        kapsamlı otomatik takip eksik."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md",
+      "line": 240,
+      "text": "        Konu                           Eksik veya açık kalan davranış"
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md",
+      "line": 244,
+      "text": "                     uygun beceriyi güvenilir biçimde kendisinin seçmesi henüz"
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md",
+      "line": 246,
+      "text": "                     tamamlanmadı."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md",
+      "line": 276,
+      "text": "deneyimi             kullanım kolaylığı henüz değerlendirilmedi."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md",
+      "line": 290,
+      "text": "Şu an bu zincirin parçaları var; bütününün çalıştığı henüz kanıtlanmadı."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md",
+      "line": 310,
+      "text": "Atlası henüz yok."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md",
+      "line": 317,
+      "text": "saklayan, tekrarları eşleştiren ve eski kararlarla karşılaştıran sistem henüz oluşturulmadı."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md",
+      "line": 339,
+      "text": "Issue #16 — Kişisel             Açık; kod bekliyor"
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md",
+      "line": 355,
+      "text": "adayı                           inceleme bekliyor"
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md",
+      "line": 361,
+      "text": "Bazı özellikler daha sonraki kaynak kopyaları üzerinden bugünkü main içine zaten alınmış"
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md",
+      "line": 370,
+      "text": "Codex'in sonraki incelemesinde, mevcut main koduyla karşılaştırılıp hangilerinin yalnız"
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md",
+      "line": 371,
+      "text": "tarihsel kayıt olarak kaldığı, hangilerinin gerçekten eksik değişiklik içerdiği belirlenmeli."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md",
+      "line": 375,
+      "text": "0.65 adayındaki project-state.json ve bazı sürüm belgeleri, testleri hâlâ bekliyor şeklinde"
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md",
+      "line": 385,
+      "text": "Bir sonraki yapay zekâ aracı eski belgeyi okur, başarılı testi göremez ve aynı işi yeniden"
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md",
+      "line": 432,
+      "text": "ileriye bırakıldığını da ayırt etmek gerekiyor. Bunları eksik diye hemen kodlamaya"
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md",
+      "line": 441,
+      "text": "7. Bence asıl eksik olan şey: Kararların uygulanma"
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md",
+      "line": 470,
+      "text": "Bence bugün tespit ettiğimiz en önemli yapısal eksik bu."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md",
+      "line": 487,
+      "text": "8. Bundan sonraki en doğru çalışma sırası"
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md",
+      "line": 505,
+      "text": "                                              Beceri kodunun güvenliğini, eksik"
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md",
+      "line": 513,
+      "text": "        tamamlamak                            henüz kodlanmadı"
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md",
+      "line": 546,
+      "text": "Birincisi: Kararlaştırdığımız kişisel Rehber hâlâ kodlanmadı. Hatta hazırlanan dalı kontrol"
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md",
+      "line": 548,
+      "text": "geliştirme için ayrılmış, ama henüz kod eklenmemiş."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md",
+      "line": 550,
+      "text": "İkincisi: Yeni beceri sistemi önemli bir temel oluşturdu; fakat henüz ajanların görevden görev"
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md",
+      "line": 563,
+      "text": "yansımaması ve beceri sisteminin henüz gerçek araç yetenekleriyle bütünleşmemesi,"
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md",
+      "line": 567,
+      "text": "dokunmadım. Önce eksiklerimizi doğru tespit ettim."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-gorev-zinciri-guvencesi.md",
+      "line": 3,
+      "text": "Durum: Planlandı — kodlanmadı"
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-gorev-zinciri-guvencesi.md",
+      "line": 15,
+      "text": "Bunların tüm uçtan uca davranışı henüz doğrulanmadı; yapılmış iş yeniden yazılmamalı."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-gorev-zinciri-guvencesi.md",
+      "line": 22,
+      "text": "5. Görev ekranı 'Kimde bekliyor?', 'Sıradaki işlem', 'Engel' ve 'Son onaylanan sürüm' bilgilerini gösterir."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-gorev-zinciri-guvencesi.md",
+      "line": 29,
+      "text": "B. Eksik geçişleri ve yetki kontrollerini geriye uyumlu olarak ekle; canlı veriyi değiştirme."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-gorev-zinciri-guvencesi.md",
+      "line": 38,
+      "text": "- Eksik oda teslimi, reddetme, yeniden atama, iptal, yeniden deneme."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-rehber-esin-karar-066.md",
+      "line": 3,
+      "text": "**Kullanıcı talebi:** 18 Kasım 2026 tarihinde 11 sayfalık Word dökümüne alınan önceki eksik işler denetimini GitHub'da kaybetmeden saklamak ve uygulanabilir eksikleri **yeni sürümde, ayrı dalda kodlamak**. Bu belge kişisel kullanıcı dökümünün geliştirme karşılığıdır; **orijinal Word dosyası GitHub'a kopyalanmadı**. Bölüm başlıkları ve içerik korunarak ayrı işlere ayrıldı."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-rehber-esin-karar-066.md",
+      "line": 9,
+      "text": "**Sürüm stratejisi:** 0.65-test.1 önceki beceri taslağı olarak kalır. 0.66-test.1 yalnız bu dalda **beceri + Rehber + Esin Atlası + gelişim kayıtlarını** bütünleştiren yeni adaydır. Önce planlanan `GEL-002 / 0.65` kapsamını bu şekilde 0.66'da uygulama kararı, henüz tek fiziksel teslim veya main'e merge anlamına gelmez; Codex sürüm farkını ayrıca denetler."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-rehber-esin-karar-066.md",
+      "line": 16,
+      "text": "### 1) Geride kalan dört ana açık iş / sürüm çakışması"
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-rehber-esin-karar-066.md",
+      "line": 23,
+      "text": "| GEL-004 skills devamı | PR #19: talimat becerisi, izin ve sürüm kod adayı | 0.66 miras alır; gerçek araç yürütme, auto-skill, kalite kıyas, güvenilmeyen kod kurma **ayrı eksikler** |"
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-rehber-esin-karar-066.md",
+      "line": 28,
+      "text": "**A. Koordinasyon:** Görev/ajan seçimini gerçek yetenek/proje durumuna bağlama, bir ajanın çıktısından sonraki uzmana güvenli iş taslağı, hata hafızası ve standart farklı araçlara devir. **Bu adayda** yalnız açık kayıtların ve engellerin bir arada izlenmesi; otomatik görev/harici araç başlatma **yok**."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-rehber-esin-karar-066.md",
+      "line": 40,
+      "text": "`Tasarı / Araştırmacı` mevcut odasını ve eser kapsamını kullanır. Kaynak türü + URL + erişim statüsü + kullanıcının gerçekten gördüğü kesit; aynı kaynaktan birden fazla `observation/idea/locator/risk/proposed_test` atomu; aynı kaynak+konum+fikir tekrarı engeli; farklı kaynakta aynı esin algılandığında otomatik birleştirme **yok**; `draft → reviewed → experiment_proposed → approved_for_experiment/rejected`. Kayıtlı karar kod açma, para harcama veya yayın değildir. İlgili ilk araştırma [PR #17](https://github.com/meczupsanat/meczup-atolye/pull/17) ayrı dalda kalır. Verilen `https://www.youtube.com/watch?v=4LWglS1Wkqk` içeriği **henüz doğrulanmadı**."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-rehber-esin-karar-066.md",
+      "line": 44,
+      "text": "PR #2–#9'da üst üste dallanmış tarihsel geliştirmeler var; **açık PR, kod eksik anlamına gelmez**. Codex farkları incelemeden toplu merge yok. `GEL-002` eski dalı, `GEL-004` PR #19 ve Esin Atlası PR #17 ayrı; bu dal önceki 0.65 becerilerini temel alır. `project-state.json` 0.64 kurulu sürümü ayrıca tutar; 0.65 imzasız önceki kaynak ve 0.66 imzasız yeni kaynak ayrı gösterilir. Python/Node/CI ve gerçek cihaz kanıtları ayrı seviyelerdedir."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-rehber-esin-karar-066.md",
+      "line": 46,
+      "text": "### 6) Uzun vadeli açık işler"
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-005-rehber-esin-karar-066.md",
+      "line": 82,
+      "text": "**Son doğrulama özeti:** [175 Python regresyonu, Node ve belge/gizli dosya kontrolü başarılı](https://github.com/meczupsanat/meczup-atolye/actions/runs/44209960633), kaynak `087bd06521403a0e434eb5dc41cd851397cac676`. [Android 0.66-test.1 imzasız derleme başarılı](https://github.com/meczupsanat/meczup-atolye/actions/runs/44209395142), kaynak `02b618df7c3dd37e270767f366a5b318d73bbc48`; daha sonraki değişiklikler yeni kaynak üzerinde yeniden CI'ya tabidir. Fiziksel cihaz ve imzalı güncelleme hâlâ **YOK**."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-006-otonom-uretim-motoru.md",
+      "line": 3,
+      "text": "Durum: Gereksinim ve mimari tasarımı — uygulama kodu henüz yok"
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-006-otonom-uretim-motoru.md",
+      "line": 18,
+      "text": "- Süre bitiminde: tamamlanan çıktılar, kaynak ve sürüm bağlantıları, karşılaşılan sorunlar, ölçülen kalite, harcanan kaynak, eksik kalanlar, önerilen sonraki karar. “Çalıştım” iddiası kanıt olmadan başarı sayılmaz."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-006-otonom-uretim-motoru.md",
+      "line": 22,
+      "text": "2. **Meczup orkestratörü:** görev grafı, bağımlılıklar, öncelikler, oda atamaları, ajan alt işleri, teslim doğrulama, yeniden planlama. Varsayılan yol kullanıcı→Meczup→oda→ajan→oda→Meczup→kullanıcı. Doğrudan oda/ajan istisnası açık işaretlenir."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-006-otonom-uretim-motoru.md",
+      "line": 33,
+      "text": "- Girdi: onaylı güfte, ses master'ı, sahne/figür tercihleri, dosya hakları; eksik gerçek dosya varsa göster."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-006-otonom-uretim-motoru.md",
+      "line": 37,
+      "text": "- Meczup: onay gerektiren kritik kararları toplar, nihai önizleme ve eksik listesini kullanıcıya sunar."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-006-otonom-uretim-motoru.md",
+      "line": 51,
+      "text": "- İki saatlik limit dolduğunda yeni iş başlatılmaz; açık iş güvenli durur, rapor dürüstçe tamamlanan/kalan ayrımı yapar."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-006-otonom-uretim-motoru.md",
+      "line": 68,
+      "text": "Bu kayıt **tam ve kalıcı ürün yönü ile uygulama sözleşmesidir**, çalışan otonom motor değildir. Kod, test, APK ve gerçek Eşik kabulü sonraki ayrı commitlerde kanıtlanacaktır. Main'e doğrudan yazılmaz; test ve kullanıcı kabulü olmadan birleştirilmez."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-006-otonom-uretim-motoru.md",
+      "line": 76,
+      "text": "- Henüz yapılmayan: gerçek ajan yürütücüsü, kalıcı worker/lease, araştırma ve kalite döngüsü, ayrı dış işlem onayı, gerçek Eşik dosyalarıyla cihaz kabulü ve imzalı yeni APK. Tamamlandı denemez."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-006-otonom-uretim-motoru.md",
+      "line": 80,
+      "text": "- PR #39 (GEL-004) seçilmiş sohbet parçalarından **yalnız görev taslağı** hazırlar; bu taslağın hedef sözleşmesine dönüştürülmesi henüz entegrasyon testinden geçmedi."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-006-otonom-uretim-motoru.md",
+      "line": 88,
+      "text": "- Bu **bir yürütücü değildir**: lease alan işlem için henüz model çağrısı, araştırma, üretim, otomatik oda/ajan görevlendirmesi veya dosya teslimi başlatılmaz. Dış eylemler hâlâ yasak."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-006-serbest-meczup-sohbeti-hiyerarsi-067.md",
+      "line": 30,
+      "text": "- Bu dalda henüz otomatik test veya Android derleme kesin başarı olarak yazılmaz: yalnız ilgili commit ve CI koşusuna bağlanan kanıt geçerlidir."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-006-serbest-meczup-sohbeti-hiyerarsi-067.md",
+      "line": 38,
+      "text": "**Android:** [0.67-test.1 imzasız APK / zipalign / aapt paket-sürüm doğrulaması başarılı](https://github.com/meczupsanat/meczup-atolye/actions/runs/44309989218); artefakt `meczup-067-meczup-chat-candidate-unsigned`. Her iki başarı **aynı kod SHA** `4924dd681c271b954cb0e6e4ed667f99a593a42a` için geçerlidir. Bu belgeyi güncelleyen sonraki dokümantasyon commit'i ayrı SHA'dır; APK/cihaz kabulü karıştırılamaz. **İMZALANMADI, fiziksel MatePad gerçek UI kabulü yapılmadı.**"
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-006-serbest-meczup-sohbeti-hiyerarsi-067.md",
+      "line": 43,
+      "text": "**Henüz kanıtlanmayan:** gerçek MatePad WebView serbest sohbet deneyimi, canlı Gemini'de gerçek doğal yanıt kalitesi, kullanıcı tarafından talimatlaştırma ve gerçek eser/oda/ajan teslim kabulü. APK **imzalanmadı/kurulmadı**. Bu adayın Codex denetimi ve `main` birleşmesi yalnız kullanıcı kararından sonra yapılır."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-008-oda-teslimleri-ve-kabul-069.md",
+      "line": 9,
+      "text": "**Dürüst sınır:** Bu oda raporu **otomatik iz/kapsam kontrolüdür**; ayrı oda AI çağrısı, gerçek dosya doğrulaması, sanat kalitesi onayı veya otomatik yayın DEĞİLDİR. Dış ücretli servis/özel dosya kullanımı ayrıca izin gerektirir. Gerçek bağımsız oda çalışma ve öğrenme döngüsü sonraki geliştirmenin konusudur."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-008-oda-teslimleri-ve-kabul-069.md",
+      "line": 11,
+      "text": "**Kanıt:** Başarılı CI ve Android sonuçları ilgili SHA ile eklenecek; **henüz imzalı APK, cihaz kabulü ve Codex denetimi yok**. Sıra PR #19 → #21 → #23 → #24 → GEL-008; main'e dokunma."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-008-oda-teslimleri-ve-kabul-069.md",
+      "line": 16,
+      "text": "- Gerçek cihaz, gerçek içerik/oda yürütmesi ve Codex denetimi **geçmedi; henüz çalıştırılmadı**."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-010-oda-ai-denetimi-onayli-071.md",
+      "line": 11,
+      "text": "**Kabul ve kanıt:** CI, derleme, model gerçek yanıtı, Android ve kullanıcı kabulü ayrı delille doğrulanır. Bu kayıt bir kaynak adayıdır; **imzalı APK, MatePad, gerçek maliyet/yanıt testi ve Codex bağımsız denetimi henüz YOK**. PR zinciri #19 → #21 → #23 → #24 → #27 → #28 → GEL-010."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-010-oda-ai-denetimi-onayli-071.md",
+      "line": 14,
+      "text": "Kaynak SHA `3077cb70c277aa59a3a0d9c65a61529f23524b80`: [210/210 Python, JS ve proje koruma testi](https://github.com/meczupsanat/meczup-atolye/actions/runs/44365469322) BAŞARILI; [imzasız 0.71 Android build](https://github.com/meczupsanat/meczup-atolye/actions/runs/44365409984) BAŞARILI (artefakt `meczup-071-room-ai-review-candidate-unsigned`). Gerçek Gemini cevap kalitesi, ücret, MatePad ve yaratıcı eser kabulü **henüz doğrulanmadı**. Bağımsız Codex incelemesi bekliyor."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-011-meczup-plan-onayli-oda-akisi-072.md",
+      "line": 6,
+      "text": "Meczup serbest sohbet ediyor ve görev yönlendirebiliyor; Atölye'de `/api/ekip-akisi` ile 2–8 odalı, teslim ve onay gerektiren gerçek sıralı iş akışı zaten var. Ancak sohbetten bir fikri **Meczup üzerinden onaylı bir oda planına dönüştüren** bağlantı eksikti. Her konuşma görev sayılamaz."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-011-meczup-plan-onayli-oda-akisi-072.md",
+      "line": 11,
+      "text": "- Var olan `company_ops.create_workflow` ve teslim/bağımsız inceleme/onay/devretme mantığı **yeniden kullanılır**; ikinci odaya ancak birinci teslim onaylanınca geçilir. Sonraki oda seçimi yanlış anahtar kelime tahminiyle bozulmaz ve eser yetkisi korunur."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-011-meczup-plan-onayli-oda-akisi-072.md",
+      "line": 13,
+      "text": "- `tablet/test/test_gel011.py`: Gerçek HTTP+SQLite; yanlış imza, erişim, idempotency, önceki teslim denetim koşulu, sonraki oda ve Meczup yolunun korunması; dış sağlayıcı çağrısı kapalı."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-011-meczup-plan-onayli-oda-akisi-072.md",
+      "line": 19,
+      "text": "Kaynak SHA ve CI/Android kanıtı başarılı koşudan sonra eklenecek. Gerçek MatePad, Eşik ve yedek geri yükleme kabulü, canlı sağlayıcı ve Codex incelemesi henüz YOK. İnceleme sırası PR #19 → #21 → #23 → #24 → #27 → #28 → #29 → GEL-011; kullanıcı onayı olmadan main merge yok."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-012-gemini-meczup-plan-onerisi-073.md",
+      "line": 12,
+      "text": "`tablet/sunucu/web/meczup-plan.js`: Opsiyonel model bölümü; ilk önizleme kredi harcamaz, sonraki açık onay maliyet oluşturabilir. Yanıt otomatik yayın/araç/model çalışma başlatmaz."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-012-gemini-meczup-plan-onerisi-073.md",
+      "line": 15,
+      "text": "`tablet/test/test_gel012.py`: API preview/onay/red, özel bağlam sınırlaması, gerçek model çağrısı mock, idempotency, bozuk model JSON'u ve yanlış oda çıktısı, değişen oda yetkisi, ayrı insan onay kapısı. Canlı Gemini yanıt kalitesi, gerçek faturalanan ücret ve MatePad/WebView henüz test edilmeden doğrulanmış sayılamaz. Otomatik model önerisi **kaynak incelemesi veya eserin üretimi değildir**."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-013-meczup-oda-teslim-geribildirim-074.md",
+      "line": 9,
+      "text": "- `tablet/sunucu/meczup_plan_report.py`: Yalnız **kullanıcı tarafından açılmış Meczup planının** kayıtlı ekip işleri, oda/ajan atanması, bağlı ajan taslakları, teslim sürümü/notu/kaynak dosya kimliği/özet değeri, son bağımsız denetim `reviewer/verdict/note`, ret/düzeltme/bekleyen onay ve sıradaki kullanıcı kararı sunucuda **sadece oku** akışıyla toplanır. Tamamlandı demek için her aşamada `Devredildi` veya `Onaylandı` ve güncel teslimde `Geçti` insan denetimi şarttır. İşlem yalnız mevcut SQLite kaydını okur; dosya içeriği açılmaz, harici API çağrılmaz, ücret/yayın/görev tetiklenmez. Yetkisi kaldırılan oda geçmişte görünür ama sonraki eylem erişim uyarısı verir. Özet `fingerprint` ile durum farklılığı gösterilebilir."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-013-meczup-oda-teslim-geribildirim-074.md",
+      "line": 12,
+      "text": "- `tablet/test/test_gel013.py`: gerçek HTTP/SQLite; ilk iş, onaysız teslim, ayrı denetim ve insan onayı, sonraki oda devir, son karar, başka eser erişim ret, izin iptali, modellik/yayın olmaması."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-013-meczup-oda-teslim-geribildirim-074.md",
+      "line": 15,
+      "text": "Meczup'un burada yaptığı **yerel kayıt temelli özetlemedir**; ikinci bağımsız model kontrolü, gerçek ses/video oynatıp inceleme, garanti edilen yaratıcı kalite, son sanat onayı veya otomatik yayın değildir. Ajanın henüz **onaylanmamış** metni gerçek onaylı teslim sayılmaz. Harici medya/ASR/LLM üretimi bu özellik değildir. Kullanıcı gerçek dosyayı ayrıca görür/dinler; yayını ayrı onaylar. Ticari onboarding değildir (ADR-017)."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-013-meczup-oda-teslim-geribildirim-074.md",
+      "line": 17,
+      "text": "## Kanıt ve açık işler"
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-013-meczup-oda-teslim-geribildirim-074.md",
+      "line": 18,
+      "text": "Tam kaynak SHA ve Python/JS/Android CI kanıtı yalnız başarılı koşu sonrasında eklenir. Canlı cihaz, gerçek Eşik/İz ve Gölge, yeni imzalı APK ve bağımsız Codex incelemesi **henüz yapılmadı**. Codex sırası: #19 → #21 → #23 → #24 → #27 → #28 → #29 → #30 → #31 → GEL-013. Main yalnız gerekli bağımsız inceleme ve kullanıcının onayından sonra."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-015-meczup-sohbet-gercek-plan-durumu-076.md",
+      "line": 10,
+      "text": "- `meczup_dialogue.approved_plan_snapshot`: Yalnız kullanıcının **tek bir seçtiği** esere bağlı onaylı planın mevcut `meczup_plan_report.listing` durumundan sınırlı veri çıkarır: eser/plan başlığı, oda/ajan, adım başlığı, durum, teslim sürümü, güncel insan denetimi kararı, tamamlanan adım sayısı ve sonraki kullanıcı kararı. **Ham teslim/ajan notu, özel eser, dosya adı, SHA, dosya baytı, dış adres, maliyet bilgisi ve başka eserlerin kayıtları bu özel blokta yer almaz.**"
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-015-meczup-sohbet-gercek-plan-durumu-076.md",
+      "line": 16,
+      "text": "Bu **gerçek veriye dayanan plan-durumu sohbet bağlamıdır**, özerk medya analizi/AI ajan yürütme değildir. Meczup yanıtı gerçek ses/video izlediğini iddia etmemelidir. Plan durumu modeli ücretli Gemini isteğiyle ancak **kullanıcının ayrı sohbet onayı** sonrası paylaşılır; yerel görüntüleme ücretsizdir. Oda devri, görev planı, yayın ve harici araçlar yine ayrı insan onayı ister. Canlı Gemini kalite/ücret, fiziksel MatePad/Eşik, imza ve Codex kabulü henüz yapılmadı. Ticari onboarding kodlanmadı (ADR-017)."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-016-kurgu03-yerel-webm-video-077.md",
+      "line": 11,
+      "text": "- `tablet/sunucu/web/kurgu-webm.js` — MediaRecorder WebM codec kontrolü, `canvas.captureStream(24)`, kaynak WAV için `AudioContext.createMediaElementSource` → `MediaStreamDestination`, **tek video + tek ses akışı**, 128 MB/125 s sınırları. Ekran gizlenince, pencereden çıkınca, hata veya iptalde dosya verilmez; kaynak mikrofonu açılmaz. Kayıt sırasında orijinal WAV yalnız oynatılır, silinmez. Kodlayıcı eksikse **sahte video üretilmez**."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-017-webm-eser-arsivi-kaynak-izi-078.md",
+      "line": 24,
+      "text": "**SHA:** `52e38490ebf78067fb3a6f445c50e977ec912918`. [253/253 Python/JS/proje kontrolleri BAŞARILI](https://github.com/meczupsanat/meczup-atolye/actions/runs/44421065829); [imzasız Android 0.78 derleme BAŞARILI](https://github.com/meczupsanat/meczup-atolye/actions/runs/44421065777); [**gerçek Chromium WebM video+Opus ses, bağımsız FFmpeg görüntü/PCM, kimlik doğrulamalı yükleme, SHA-256 dosya birebir geri indirme ve kayıp cevap idempotent arşiv testi BAŞARILI**](https://github.com/meczupsanat/meczup-atolye/actions/runs/44421065726). Sentetik/izinli örnek kullanıldı; gerçek A/B/C kişi kayıtları, gerçek Eşik ve fiziksel MatePad olmadığı için gerçek sanatsal/kullanıcı kabulü ayrı bekler. Sunucu akış işaretlerini okur, **Codec çözümü Chromium CI'da** yapılır. Artefaktlar: `meczup-078-kurgu05-webm-archive-candidate-unsigned`, `kurgu05-078-chromium-real-webm-archive-proof`. Sonraki kayıt commit'leri dokümantasyon odaklıdır, test edilen uygulama kaynak SHA'sı yukarıdadır."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-018-webm-yerel-izleme-zaman-kodlu-yorum-079.md",
+      "line": 12,
+      "text": "- `project_center.comment`: yalnız `kurgu_webm_archive` içinde bulunduğu kesinleşen kaydedilmiş WebM için mevcut 64 MB metin/diğer dosya sınırını 128 MB'ye çıkarır. Bütünlüğü ve KURGU-03 kaynağının güncel onaylı sürümünü kontrol eder; videonun sonundan sonraki notu, yanlış eser bağını, yanlış Kurgu odasına yönlendirmeyi ve `make_task` alanındaki bool olmayan değerleri reddeder. Normal eser yorumları eski davranışını korur. `paid_requests.begin` içindeki mevcut idempotent `request_id` mekanizması, bilinçli kayıp ilk yanıttan sonra ikinci istekte tekrar iş açılmasını önler."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-019-kurgu07-insan-srt-gercek-webm-kare-080.md",
+      "line": 23,
+      "text": "**Kaynak SHA:** `6c57bef2c9fc828bc80cbd9614a474afda730138`. [272/272 Python, JS, güvenlik/proje guard BAŞARILI](https://github.com/meczupsanat/meczup-atolye/actions/runs/44520106155); [**gerçek Chromium + FFmpeg: iki gerçek WebM VP8+Opus dosyası, alt kare bölgesinde anlamlı piksel farkı/siyah altyazı arka planı ve işitilebilir PCM, ayrı insan SRT SHA yükleme + imzalı eser bağı + byte-identical geri indirme BAŞARILI**](https://github.com/meczupsanat/meczup-atolye/actions/runs/44520106053); [Android 0.80 **imzasız** release BAŞARILI](https://github.com/meczupsanat/meczup-atolye/actions/runs/44520105907). Test kanıt artefaktları `kurgu07-080-chromium-real-webm-captions-proof`, `meczup-080-kurgu07-webm-captions-candidate-unsigned` (7 günlük CI saklama politikası). Video/altyazı sözcüklerinin gerçek insana ait sesle uyumu hâlâ **insan denetimi** gerektirir; kullanılan kayıtlar sentetik ve izinlidir. Fiziksel MatePad, Eşik, 3 insan ses, ayrı Codex, imzalı kurulum, MP4 ve `main` birleştirme **yapılmadı**. Kanıttan sonraki commit'ler yalnız doküman ve proje durum kaydıdır."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-020-birlesik-uretim-ve-064-gecisi.md",
+      "line": 17,
+      "text": "  açık kararıyla başlar. Onaylı ilk görevin sonraki işi yalnız onaylı devir açar."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-020-birlesik-uretim-ve-064-gecisi.md",
+      "line": 24,
+      "text": "- İşlerin ilerlemesi onaylı teslim kayıtlarından okunur. Hedefin sonraki adımı"
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-020-birlesik-uretim-ve-064-gecisi.md",
+      "line": 50,
+      "text": "yaratıcı kabul bekliyor."
+    },
+    {
+      "source": "docs/gelistirmeler/GEL-020-birlesik-uretim-ve-064-gecisi.md",
+      "line": 52,
+      "text": "## Bir sonraki tek iş"
+    },
+    {
+      "source": "docs/gelistirmeler/README.md",
+      "line": 54,
+      "text": "## Açık işler ve sıradaki tek adım"
+    },
+    {
+      "source": "docs/gelistirmeler/README.md",
+      "line": 71,
+      "text": "- [GEL-008 — Görevlerde izlenebilir oda teslimi, otomatik ön kontrol ve kabul ayrımı](GEL-008-oda-teslimleri-ve-kabul-069.md) — 0.69 aday; gerçek oda bağımsız AI denetimi ve cihaz kabulü henüz YOK."
+    },
+    {
+      "source": "docs/gelistirmeler/README.md",
+      "line": 72,
+      "text": "- [GEL-007 — Görev yönlendirmede oda yetkisi, doğrudan görev yeniden denemesi](GEL-007-gorev-yonlendirme-yeniden-deneme-068.md) — 0.68-test.1 ayrı dal kaynak adayı; CI, Codex, gerçek cihaz ve main birleşmesi bekliyor."
+    },
+    {
+      "source": "docs/gelistirmeler/README.md",
+      "line": 73,
+      "text": "- [GEL-001 — 0.64 gerçek Eşik ve telefon kabulü](GEL-001-064-gercek-kabul.md) (**P0, henüz açık**)."
+    },
+    {
+      "source": "docs/gelistirmeler/README.md",
+      "line": 76,
+      "text": "- [GEL-005 — 11 sayfalık açık iş dökümü / Rehber + Esin Atlası + Gelişim, 0.66 adayı](GEL-005-rehber-esin-karar-066.md) — [eksik işler matrisi](GEL-005-ACIK_ISLER_MATRISI.md), [11 sayfalık kaynak metin](GEL-005-KULLANICI-DOKUMU-2026-11-18.md), ayrı dalda kaynak/test adayı; cihaz/Codex/merge açık."
+    },
+    {
+      "source": "docs/gelistirmeler/README.md",
+      "line": 77,
+      "text": "- [GEL-004 — Ajan beceri kataloğu ve kontrollü talimat/skill sürümleri](GEL-004-agent-skills.md) (**0.65-test.1 aday dalında kodlandı; imzalı APK ve Codex bağımsız incelemesi bekliyor; ana dalla birleştirilmedi**)."
+    },
+    {
+      "source": "docs/surumler/0.64-test.1.md",
+      "line": 4,
+      "text": "**Durum:** İmzalı, MatePad üzerinde açıldı, önceki kayıtlar kullanıcıya göre korundu; **tüm özellik kabulü henüz yapılmadı**.  "
+    },
+    {
+      "source": "docs/surumler/0.64-test.1.md",
+      "line": 22,
+      "text": "| İmzalı APK nerede? | Kullanıcıya önceki ChatGPT sohbetinde özel dosya olarak teslim edildi. **GitHub'da veya GitHub Actions artefaktında yok.** Kalıcı indirilebilir GitHub Releases varlığı henüz oluşturulmadı. |"
+    },
+    {
+      "source": "docs/surumler/0.64-test.1.md",
+      "line": 24,
+      "text": "| Eksik gerçek kabul | Telefon v1→v2, gerçek Eşik ses/altyazı/paket, gerçek kitap DOCX, İz ve Gölge ekip ZIP'i, şifreli geri yükleme ve canlı sağlayıcı/yaratıcı kalite |"
+    },
+    {
+      "source": "docs/surumler/0.64-test.1.md",
+      "line": 25,
+      "text": "| Tek sonraki iş | [GEL-001](../gelistirmeler/GEL-001-064-gercek-kabul.md) |"
+    },
+    {
+      "source": "docs/surumler/0.64-test.1.md",
+      "line": 48,
+      "text": "**Sonraki:** 0.64'ün gerçek işleri için [GEL-001](../gelistirmeler/GEL-001-064-gercek-kabul.md). Yeni bir araç yalnız bu sayfayla yetinmez; canlı iş için `project-state.json` ve güncel kaynak/dosya yolunu okur."
+    },
+    {
+      "source": "docs/surumler/0.66-test.1.md",
+      "line": 19,
+      "text": "- Kullanıcının Word dökümündeki **gelişim/karar kanıt matrisi**; her eksik kaynak/öncelik/kanıt gereksinimiyle tutulur, not eklemek otomatik tamamlandı yapmaz."
+    },
+    {
+      "source": "docs/surumler/0.66-test.1.md",
+      "line": 28,
+      "text": "- **Python / Node / proje hafızası:** [175/175 Python testi ve JavaScript/sürüm/gizli dosya kontrolleri başarılı](https://github.com/meczupsanat/meczup-atolye/actions/runs/44209960633), kaynak `087bd06521403a0e434eb5dc41cd851397cac676`. Sonraki yalnızca belge/CI değişiklikleri yeni commit olarak ayrıca denetlenir."
+    },
+    {
+      "source": "docs/surumler/0.66-test.1.md",
+      "line": 29,
+      "text": "- **Unsigned Android:** [0.66-test.1 imzasız APK derlemesi başarılı](https://github.com/meczupsanat/meczup-atolye/actions/runs/44209395142), **APK üretim commit'i** `02b618df7c3dd37e270767f366a5b318d73bbc48`. GitHub Actions artefaktı: `meczup-066-guide-atlas-candidate-unsigned` (süreli, ZIP arşivi). Yeni kaynağın daha sonraki doküman/CI commit'leri bununla aynı SHA değildir; sonuçlar böyle karıştırılmayacak. **Bu APK imzalanmadı ve MatePad'e yüklenmedi.**"
+    },
+    {
+      "source": "docs/surumler/0.67-test.1.md",
+      "line": 30,
+      "text": "- **Her iki koşunun uygulama kaynak SHA'sı:** `215d434d23d7b8602dd8ad9b1c65486f9dc43c4e`. Test sayısı bu SHA'ya aittir; daha sonraki belge commit'i farklı SHA'dır."
+    },
+    {
+      "source": "docs/surumler/0.68-test.1.md",
+      "line": 16,
+      "text": "**Hazırlık anındaki durum:** CI henüz doğrulanmamıştı; aynı gün kaynak commit'i için geçilen sonuçlar aşağıdaki doğrulama bölümünde kayıtlıdır."
+    },
+    {
+      "source": "docs/surumler/0.68-test.1.md",
+      "line": 18,
+      "text": "**Cihaz/kullanıcı kabulü:** İmzalı güncelleme yok, son gerçekten kurulu sürüm 0.64-test.1; gerçek Eşik, telefon, dosya ve yedek kabulü açık. `GEL-007` ve `GEL-001` testleri tamamlanmadan kurulmuş kabul edilmez."
+    },
+    {
+      "source": "docs/surumler/0.69-test.1.md",
+      "line": 9,
+      "text": "**Test:** henüz onaylı CI ve Android SHA kanıtı bulunmuyor; yalnız başarılı koşuya göre güncellenecek. Codex bağımsız incelemesi ve gerçek MatePad/Eşik kabulü daha sonra gereklidir."
+    },
+    {
+      "source": "docs/surumler/0.70-test.1.md",
+      "line": 9,
+      "text": "**Test ve build:** Bu kaynak kaydı yazıldığı anda CI ve Android sonucu henüz doğrulanmadı; başarılı koşunun kaynak SHA'sı ve URL'si sonradan eklenecek."
+    },
+    {
+      "source": "docs/surumler/0.70-test.1.md",
+      "line": 15,
+      "text": "- Her ikisi de aynı kaynak SHA'sından; sonraki kayıt commit'i bu kaynak testinin parçası değildir. İmzalı APK, canlı cihaz ve gerçek Crossref ağ testi, Codex review ve main merge **yok**."
+    },
+    {
+      "source": "docs/surumler/0.75-test.1.md",
+      "line": 12,
+      "text": "**CI/Python/JS/Android kanıtı:** yalnız başarılı kaynak SHA koşusundan sonra eklenecek. Gerçek Gemini istekleri, ücret/geri ödeme teyidi, fiziksel MatePad ve yaratıcı kalite kabulü henüz yapılmadı."
+    },
+    {
+      "source": "docs/surumler/0.76-test.1.md",
+      "line": 9,
+      "text": "**CI/Python/JS/Android kanıtı:** Kaynak SHA ve başarılı CI koşusundan sonra eklenir. Gerçek Gemini maliyet ve yanıt kalitesi, MatePad/Eşik, Codex ve kullanıcı kabulü henüz yapılmadı; 0.64 cihaz kurulumu korunur."
+    },
+    {
+      "source": "docs/surumler/0.78-test.1.md",
+      "line": 7,
+      "text": "Önceki KURGU-04 WebM video+ses üretiminden sonra kullanıcı isterse üretilen **gerçek yerel dosyayı** ilgili esere yükleyebilir. Yükleme kendi başına eser teslimi değildir. Bir sonraki adımda ayrı bir onayla KURGU-03 kaynak WAV/üç konuşmacı sürümü/bozulmamış video SHA-256'sı ile kalıcı taslak kaynak izi oluşturur. Kaydedilen dosya, Kurgu odası taslağı ve proje ZIP yedeklerine girer; sonraki oturumda indirilebilir. Başka eserle yanlış ilişkilendirme veya önizleme sonrası değiştirilmiş dosya reddedilir; önceki başarılı onaydan sonra bağlantı kaybı mükerrer kayıt yaratmaz."
+    },
+    {
+      "source": "docs/surumler/0.78-test.1.md",
+      "line": 11,
+      "text": "**Otomatik test/derleme kanıtı:** yalnız tamamlanan CI sonuçlarıyla eklenecek. **Fiziksel MatePad/Eşik kabulü, imzalı APK, bağımsız Codex denetimi, kullanıcı `main` merge kararı henüz yok.**"
+    },
+    {
+      "source": "docs/surumler/0.78-test.1.md",
+      "line": 18,
+      "text": "- İlk tarayıcı testindeki eksik HTTP test yardımcı fonksiyonu ve kayıp yanıttaki doğru **tekrar oynatma** mesajı beklentisi düzeltildi; bütün testler bu nihai SHA'da başarılıdır."
+    },
+    {
+      "source": "docs/surumler/0.80-test.1.md",
+      "line": 15,
+      "text": "- [272/272 Python testi, JS sözdizimi ve proje hafıza/gizlilik denetimi BAŞARILI](https://github.com/meczupsanat/meczup-atolye/actions/runs/44520106155). Önceki testler ile yeni SRT yanlış eser, eksik açık onay, zaman/çakışma, farklı SRT'ye tekrar, SHA değiştirme, ayrı arşiv ve altyazısız geri uyumluluk testleri dahil."
+    },
+    {
+      "source": "docs/surumler/0.80-test.1.md",
+      "line": 18,
+      "text": "- İlk test koşularındaki **önceki KURGU-04 sabit dosya adı ve insan ses/görüntü senkron uyarısı** testi uyumsuzlukları giderildi. Bu üç geçişin tamamı yukarıdaki **aynı kaynak SHA** içindir. Sonraki kayıtlar yalnız devir/doküman güncellemesidir."
+    },
+    {
+      "source": "docs/surumler/0.81-test.1.md",
+      "line": 9,
+      "text": "sertifika özetiyle eşleşti. MatePad kurulumu ve telefon kabulü bekliyor."
+    },
+    {
+      "source": "docs/surumler/0.81-test.1.md",
+      "line": 23,
+      "text": "| Canlı ve fiziksel kabul | Yeni adayda bekliyor. Gemini sözleşmesi taklitle sınandı. WebM ve diğer yaratıcı akışlarda izinli örnekler kullanıldı. |"
+    },
+    {
+      "source": "docs/surumler/README.md",
+      "line": 6,
+      "text": "- **0.81-test.1 imzalı entegrasyon adayı:** [Birleşik Meczup üretimi ve 0.64 veri geçişi](0.81-test.1.md). İmza ve sertifika eşleşmesi doğrulandı. MatePad, telefon ve yaratıcı kabul bekliyor."
+    },
+    {
+      "source": "docs/surumler/README.md",
+      "line": 15,
+      "text": "- **0.72-test.1 ayrı dal kaynak adayı:** [Meczup çok odalı plan ve açık onay](0.72-test.1.md). Mevcut `/api/ekip-akisi` teslim zinciri kullanılır; bu doküman yazılırken CI/Android, Codex, cihaz/gerçek eser kabulü henüz ayrı doğrulanmadı. `main` ve kurulu 0.64 değişmedi."
+    },
+    {
+      "source": "docs/surumler/README.md",
+      "line": 26,
+      "text": "- **Ayrı dalda, henüz imzasız ve kurulu olmayan aday:** [0.65-test.1 · Ajan becerileri](0.65-test.1.md), [taslak PR #19](https://github.com/meczupsanat/meczup-atolye/pull/19). **Main'de değil.**"
+    },
+    {
+      "source": "docs/surumler/README.md",
+      "line": 37,
+      "text": "- `main` sonraki sürüme ilerlerken önceki kaynak commit ve sürüm delili kaybolmaz."
+    },
+    {
+      "source": "docs/telefon/harmonyos.md",
+      "line": 5,
+      "text": "[Eşleştirme adımlarını izle](README.md). QR bağlantısını telefonun tarayıcısında aç. Tarayıcı menüsünde seçenek görünüyorsa ana ekrana ekleyebilirsin. Cihaz testi bekliyor."
+    },
+    {
+      "source": "docs/telefon/ios.md",
+      "line": 5,
+      "text": "[Eşleştirme adımlarını izle](README.md). Bağlantıyı Safari’de aç. Ana ekrana eklemek için Safari’nin paylaşım menüsünü kullan. Cihaz testi bekliyor."
+    },
+    {
+      "source": "docs/urun/ESIN_ATLASI_ILK_TARAMA_2026-11-18.md",
+      "line": 37,
+      "text": "| [PROJECTMEM](https://github.com/riponcm/projectmem) / [makale](https://arxiv.org/abs/2606.12329) | Deneme, hata, düzeltme ve kararları **eklemeli olay dizisi** olarak saklayıp sonraki araca tekrar göstermesi | “Bunu daha önce neden yapamadık?” / başarısız denemeye uyarı / kurtarma izi | **Yüksek** |"
+    },
+    {
+      "source": "docs/urun/ESIN_ATLASI_ILK_TARAMA_2026-11-18.md",
+      "line": 102,
+      "text": "| **ES-04** | Bir sahnede kullanılan görsel karakter sonraki sahnede değişmez | Tek karakter + tek oda + 3 sahnelik sahne kartı; **referans sürümü** ve önceki kare bağlantısı | Kurgu odası + eser dosya sürümü; görsel içerik/yaratıcı kontrol ayrıca |"
+    },
+    {
+      "source": "docs/urun/ESIN_ATLASI_ILK_TARAMA_2026-11-18.md",
+      "line": 141,
+      "text": "**Kullanıcı adına verilmiş bir geliştirme kararı yok; kodlanmadı; APK üretilmedi; `main`e merge edilmedi.**"
+    },
+    {
+      "source": "docs/urun/ESIN_KAYNAKLARI_2026-11-17.md",
+      "line": 11,
+      "text": "| INS-01 | Fikirleri üretmek, gerçekleştirmek ve test etmek; zaman kazanmak | Atölye fikir → araştırma → prototip → test → karar → kayıt döngüsüne hizmet eder | Fikir kimliği, sonraki adım, ölçülebilir kabul, maliyet/zaman kaydı |"
+    },
+    {
+      "source": "docs/urun/ESIN_KAYNAKLARI_2026-11-17.md",
+      "line": 26,
+      "text": "- Aynı uygulama çekirdeği kişisel kullanımda **tek çalışma alanı**, gelecekte ticari modelde **ayrı kullanıcı/tenant veri sınırları** ile çalışabilsin. Ticari kimlik/ödeme henüz mevcut kabul değildir."
+    },
+    {
+      "source": "tablet/AJAN_UZMANLASMA.md",
+      "line": 31,
+      "text": "   ajanda; **Ajanın sonraki işleri** o ajanın diğer eserlerinde de geçerlidir."
+    },
+    {
+      "source": "tablet/AJAN_UZMANLASMA.md",
+      "line": 106,
+      "text": "Bu bölüm PR #3 pilotunun durumudur. Ayrı telefon geliştirme dalında bu eksik"
+    },
+    {
+      "source": "tablet/AJAN_UZMANLASMA.md",
+      "line": 117,
+      "text": "Önerilen sonraki teslim: eşleştirilmiş oturum için bekleyen ekip kartı → tam"
+    },
+    {
+      "source": "tablet/FIRSATTAN_KAMPANYAYA.md",
+      "line": 104,
+      "text": "Bu daldan hazırlanacak bir sonraki paketle, kişisel yedeği aldıktan sonra:"
+    },
+    {
+      "source": "tablet/FIRSATTAN_KAMPANYAYA.md",
+      "line": 108,
+      "text": "- Kitle/görsel hazırlıklarını farklı sırada tamamla. Eksik hazırlık, eksik"
+    },
+    {
+      "source": "tablet/FIRSATTAN_KAMPANYAYA.md",
+      "line": 109,
+      "text": "  bağımsız denetim veya kampanya planı onayıyla sonraki teslim ilerlememeli."
+    },
+    {
+      "source": "tablet/FIRSATTAN_KAMPANYAYA.md",
+      "line": 113,
+      "text": "  cihaz testlerini ayrıca tamamla; bunlar henüz cihazda doğrulanmış sayılmıyor."
+    },
+    {
+      "source": "tablet/FIRSATTAN_KAMPANYAYA.md",
+      "line": 131,
+      "text": "otomatik medya üretimi, telefondan ekip onayı ve finans olay bildirimi sonraki"
+    },
+    {
+      "source": "tablet/IS_AKISI.md",
+      "line": 16,
+      "text": "**Yeniden dene** yalnız bu işlemi başlatır; sonraki işlemleri kendiliğinden"
+    },
+    {
+      "source": "tablet/IS_AKISI.md",
+      "line": 29,
+      "text": "altyazı dosyası işlem çıktısında ayrıca korunur. Onaylı video sonraki ekibe"
+    },
+    {
+      "source": "tablet/MATEPAD_TEST.md",
+      "line": 15,
+      "text": "   Taslak **Onay bekliyor** kalsın; yayın onayı verme, ücretli üretim/reklam başlatma."
+    },
+    {
+      "source": "tablet/OKU.md",
+      "line": 15,
+      "text": "Tablet projesi Chaquopy ile Python çalışma ortamını ve Atölye sunucusunu uygulama içine alır. **Atölye’yi başlat** düğmesi, Android bildirimli hizmetini başlatır ve yönetim ekranını uygulamanın içinde açar. Termux kurulumu gerekmez. Sunucu, ekran kapansa veya uygulama arka plana alınsa da Android hizmeti çalıştığı sürece işleyebilir. **Sunucuyu durdur** düğmesi ve bildirimdeki **Durdur** eylemi yeni iş alımını durdurur ve yürüyen işlemlerin bitmesi için en fazla 15 saniye bekler. Sonraki açılışta kesilen görev Görevler geçmişinde görünür. Teslimi belirsiz kalan gönderinin durumunu Yayın takviminden kontrol edin."
+    },
+    {
+      "source": "tablet/TELEFONDAN_EKIP_ONAYI.md",
+      "line": 30,
+      "text": "   `company_ops.delivery_action` yolunu kullanır; uygun olduğunda sonraki ekibe"
+    },
+    {
+      "source": "tablet/TELEFONDAN_EKIP_ONAYI.md",
+      "line": 99,
+      "text": "- V2'yi onayla, sonraki ekibin yalnız bir kez ve v2 ile açıldığını ana cihazdan"
+    },
+    {
+      "source": "tablet/TELEFONDAN_EKIP_ONAYI.md",
+      "line": 102,
+      "text": "  Bağımsız denetim eksikken onay verilememeli."
+    },
+    {
+      "source": "tablet/TOPLU_KULLANIM.md",
+      "line": 34,
+      "text": "  eksik eklerle onaylı yayın paketi oluşturulamaz."
+    },
+    {
+      "source": "tablet/URETIM_DOGRULAMA.md",
+      "line": 7,
+      "text": "1. Deneme eserinde Müzisyen, Kurgu ve Sosyal Medya erişimini aç. Ses seçkisini dosyasıyla teslim et, denetle ve onayla. Sonraki Kurgu görevinin doğru ses sürümünü devraldığını kontrol et."
+    },
+    {
+      "source": "tablet/URETIM_DOGRULAMA.md",
+      "line": 11,
+      "text": "5. Dosya kaydolur ve Kurgu tamamlanır. Ekip görevi henüz teslim/onay bekler duruma geçmez. Altyazı işlemini ayrı tamamla. Hata verdiyse yalnız altyazıyı yeniden dene; ses ve video dosyaları aynı kalmalı."
+    },
+    {
+      "source": "tablet/URETIM_DOGRULAMA.md",
+      "line": 28,
+      "text": "- **Kayıt bekliyor:** tam dosya var, eser/üretim veritabanı kaydı tamamlanamadı. Sunucu açılışta yerelden kurtarmayı dener. Dış sağlayıcı çağırmaz."
+    },
+    {
+      "source": "tablet/URETIM_DOGRULAMA.md",
+      "line": 29,
+      "text": "- **Bağlantı bekliyor:** dosya saklandı; görev/işlem hedefi veya oda klasörü bağlantısı başarısız. Üretim kartından **Yerel kaydı ve işlem bağlantısını tamamla** kullan. Gerekiyorsa açık, sonuç bekleyen başka hedef seç veya yalnız dosyayı sakla. Tamamlanmış bağlantı değiştirilemez."
+    },
+    {
+      "source": "tablet/URETIM_DOGRULAMA.md",
+      "line": 38,
+      "text": "Yedeğe başlamadan bekleyen kayıtları yerelden kurtar. Tam dosyası olup `assets` kaydı olmayan üretim varsa ZIP eksik hazırlanmak yerine açıklayıcı hata verir. Kurtarılan ses/video ve yeni istek tabloları mevcut ZIP biçimiyle taşınır. Hesap belirteçleri ve telefon eşleştirmesi taşınmaz. Kişisel ZIP'i kaynak kodu paketi olarak paylaşma."
+    },
+    {
+      "source": "tablet/VIDEO_KURGU_YETKINLIK.md",
+      "line": 1,
+      "text": "# Video Kurgucusu — sonraki uygulamalı değerlendirme"
+    },
+    {
+      "source": "tablet/VIDEO_KURGU_YETKINLIK.md",
+      "line": 3,
+      "text": "**Durum: KURGU-01 örnek PCM sesle uygulandı; bağımsız kurgu değerlendirmesi bekliyor."
+    },
+    {
+      "source": "tablet/VIDEO_KURGU_YETKINLIK.md",
+      "line": 4,
+      "text": "KURGU-02 döküm hizalama ve KURGU-03 sesli kaba kurgu yerel örneklerle uygulandı; bağımsız kalite incelemesi bekliyor.** PR #3'ün tercih/kapsam ve"
+    },
+    {
+      "source": "tablet/VIDEO_KURGU_YETKINLIK.md",
+      "line": 55,
+      "text": "uygulandığı iddia edilmez. İzinli görseller henüz seçilmemiştir. Bu nedenle"
+    },
+    {
+      "source": "tablet/VIDEO_KURGU_YETKINLIK.md",
+      "line": 56,
+      "text": "deneme **Değerlendirme bekliyor** olarak kalır; kendine geçer not vermez."
+    },
+    {
+      "source": "tablet/VIDEO_KURGU_YETKINLIK.md",
+      "line": 60,
+      "text": "seçki en çok 120 saniye. MP3/AAC/bozuk/eksik dosya, kayıp dosya veya özeti"
+    },
+    {
+      "source": "tablet/VIDEO_KURGU_YETKINLIK.md",
+      "line": 99,
+      "text": "üstü sapmalar uyarı verir. Sahte/eksik/sessiz/değişmiş ses çıktısız hata kaydıdır."
+    },
+    {
+      "source": "tablet/VIDEO_KURGU_YETKINLIK.md",
+      "line": 152,
+      "text": "| KURGU-01 · Eşik sesinden sahne planı | Eşik'in onaylı ses dosyası kimliği/sürümü/SHA-256'sı, seçili kaynak zaman aralığı, eser brifi; izinli örnek görseller veya açık görsel ihtiyaç listesi | Kaynak ve çıktı zaman kodlarıyla sahne tablosu. Her kesmenin/vokal geçişinin nedenini duyulan bir ana veya brief ölçütüne bağla. Girdiyi dinleyemiyorsa eksikliği bildir; dinlemiş gibi sahne gerekçesi uydurma. | Kullanılan aralığın kaynak sınırlarında kalması, süre toplamı, zaman çizelgesindeki boşluk/örtüşmelerin gerekçesi, giriş/çıkış eşleştirmesi ve dosya sürümü. Gerçek dosya okunabildiğine dair araç/ölçüm kaydı. |"
+    },
+    {
+      "source": "tablet/VIDEO_KURGU_YETKINLIK.md",
+      "line": 161,
+      "text": "   Girdi erişilemiyorsa çalışma bloke veya eksik kanıt olarak kaydedilir."
+    },
+    {
+      "source": "tablet/VIDEO_KURGU_YETKINLIK.md",
+      "line": 176,
+      "text": "## Sonraki geliştirme bağımlılıkları"
+    },
+    {
+      "source": "tablet/VIDEO_KURGU_YETKINLIK.md",
+      "line": 197,
+      "text": "Telefon ekip onayı tamamlandıktan sonraki geliştirme kaydı bu üç görevdir."
+    },
+    {
+      "source": "tablet/sunucu/skills/gufte-degerlendir/SKILL.md",
+      "line": 22,
+      "text": "Değişmeyen asıl metin + bölüm bazlı analiz + 1–3 kontrollü seçenek + test edilecek ölçüt ve eksik kanıt."
+    },
+    {
+      "source": "tablet/sunucu/skills/sahne-surekliligi/SKILL.md",
+      "line": 18,
+      "text": "4. Her sahne için 1–3 küçük düzeltme ve bunların sonraki sahnelere etkisini öner; kullanıcı onayı olmadan kaynak kareyi veya eseri değiştirme."
+    }
+  ],
+  "interpretation": "Historical keyword hits are not independent active requirements or completion claims. Curated groups and explicit acceptance boundaries above control current work.",
+  "bulk_validation": {
+    "source": "354c2e9b919c77a9e056de83013d488fb00f97b7",
+    "actions": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44951803858",
+    "python": 435,
+    "browser": 11,
+    "physical": "pending",
+    "live_providers": "not_run",
+    "creative": "pending"
+  }
+}

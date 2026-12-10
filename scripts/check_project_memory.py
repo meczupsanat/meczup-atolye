@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import ast
 import re
 import subprocess
 import sys
@@ -29,6 +30,32 @@ def file_exists(rel: str) -> bool:
 def gradle_field(contents: str, name: str) -> str | None:
     match = re.search(r"(?m)^\s*" + re.escape(name) + r"\s+['\"]?([^'\"\s]+)", contents)
     return match.group(1) if match else None
+
+
+def first_section(text: str) -> str:
+    """Başlık satırından sonraki ilk `## ` bölümü (giriş belgelerinde güncel kayıt en üstte durur)."""
+    parts = re.split(r"(?m)^## ", text, maxsplit=2)
+    return parts[1] if len(parts) > 1 else ""
+
+
+def check_staleness(state: dict, current: dict) -> None:
+    """D9 (SON_HAL 8c): giriş belgeleri PR'daki dalı ve güncel sürümü göstermiyorsa CI düşer."""
+    branch, version = current.get("branch"), current.get("version")
+    check(isinstance(branch, str) and bool(branch), "project-state current.branch is set")
+    if not (isinstance(branch, str) and isinstance(version, str)):
+        return
+    start = (ROOT / "docs/00_BASLA.md").read_text(encoding="utf-8") if file_exists("docs/00_BASLA.md") else ""
+    top = first_section(start)
+    check(branch in top and version in top, f"docs/00_BASLA.md first section names branch {branch} and version {version}")
+    stale = re.findall(r"Aktif dal `([^`]+)`", start)
+    check(all(name == branch for name in stale), f"docs/00_BASLA.md has no other 'Aktif dal' than {branch}")
+    roadmap = (ROOT / "docs/YOL_HARITASI.md").read_text(encoding="utf-8") if file_exists("docs/YOL_HARITASI.md") else ""
+    check(version in first_section(roadmap), f"docs/YOL_HARITASI.md first section names version {version}")
+    record = current.get("release_record")
+    if isinstance(record, str) and file_exists(record):
+        check(branch in (ROOT / record).read_text(encoding="utf-8"), "release record names the working branch")
+    nxt = str(state.get("next_action") or "")
+    check(bool(re.search(r"\bS[0-9]+\b|\bD[0-9]+\b|kabul|imza", nxt)), "next_action names a concrete step")
 
 
 def main() -> int:
@@ -61,6 +88,15 @@ def main() -> int:
     else:
         check(False, "tablet/app/build.gradle exists")
 
+    public_version = ROOT / 'tablet/sunucu/build_info.py'
+    if public_version.is_file():
+        constants={}
+        for node in ast.parse(public_version.read_text(encoding='utf-8')).body:
+            if isinstance(node,ast.Assign) and len(node.targets)==1 and isinstance(node.targets[0],ast.Name):
+                constants[node.targets[0].id]=ast.literal_eval(node.value)
+        check((constants.get('VERSION'),constants.get('VERSION_CODE'),constants.get('APPLICATION_ID'))==
+              (version,version_code,app_id),'diagnostic version matches Android and project-state')
+
     for name in [
         "docs/00_BASLA.md", "docs/PROJE_PUSULASI.md", "docs/MIMARI_HARITASI.md",
         "docs/SURUM_VE_DEVIR_PROTOKOLU.md", "docs/GUVENLIK_VE_DOSYA_HARITASI.md",
@@ -80,12 +116,24 @@ def main() -> int:
         check(isinstance(version_code, int) and str(version_code) in record, "release record contains version code")
         signed = current.get("signed_package", {})
         signed_sha = signed.get("sha256")
-        check(isinstance(signed_sha, str) and bool(re.fullmatch(r"[a-f0-9]{64}", signed_sha)),
-              "signed APK SHA-256 is correctly formatted")
-        check(isinstance(signed_sha, str) and signed_sha in record, "release record contains signed APK SHA-256")
-    source_sha = current.get("source_application_commit", "")
-    check(isinstance(source_sha, str) and bool(re.fullmatch(r"[a-f0-9]{40}", source_sha)), "source commit is full SHA")
+        if current.get("status") == "unsigned_candidate":
+            check(signed_sha is None, "unsigned candidate does not claim to have a signed APK")
+            check("not signed" in record.lower() or "imzalanmadı" in record.lower(),
+                  "candidate release record explicitly states unsigned status")
+        else:
+            check(isinstance(signed_sha, str) and bool(re.fullmatch(r"[a-f0-9]{64}", signed_sha)),
+                  "signed APK SHA-256 is correctly formatted")
+            check(isinstance(signed_sha, str) and signed_sha in record, "release record contains signed APK SHA-256")
+    source_sha = current.get("source_application_commit")
+    if current.get("status") == "unsigned_candidate":
+        base = current.get("base_source_commit")
+        check(source_sha is None and isinstance(base, str) and bool(re.fullmatch(r"[a-f0-9]{40}", base)),
+              "unsigned candidate has traceable base and CI determines exact source SHA")
+    else:
+        check(isinstance(source_sha, str) and bool(re.fullmatch(r"[a-f0-9]{40}", source_sha)),
+              "source commit is full SHA")
     check(file_exists(current.get("open_acceptance", "")), "next acceptance task has a file")
+    check_staleness(state, current)
     check(bool(state.get("next_action")), "one concrete next action is defined")
 
     try:

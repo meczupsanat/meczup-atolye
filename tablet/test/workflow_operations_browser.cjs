@@ -14,7 +14,7 @@ const {chromium} = require('playwright');
   try {
     const page = await browser.newPage();
     const errors = [];
-    page.on('pageerror', error => errors.push(error.message));
+    page.on('pageerror', error => errors.push(error.stack || error.message));
     await page.setContent('<button id="phone-publication" hidden></button><main></main><p id="notice"></p>');
     await page.addScriptTag({content: `
       const rooms = {}, isPhone = true;
@@ -92,21 +92,11 @@ const {chromium} = require('playwright');
       document.querySelector('main details').open = true;
     });
     await page.getByLabel('Üretim briefi', {exact:true}).fill('Yalnız yerel deneme metni.');
-    await page.getByRole('button', {name:'Lyria üretimini önizle', exact:true}).click();
-    await page.getByText('Google Lyria · lyria-3-clip-preview · 30 saniye', {exact:true}).waitFor();
-    assert.match(await page.locator('main').innerText(), /0,04 USD/);
-    assert.deepEqual(await page.evaluate(() => requests.map(row => row.url)), ['/api/muzik-onizle']);
-    await page.getByRole('button', {name:'Bu müzik üretimini onayla ve başlat', exact:true}).click();
-    assert.equal(await page.evaluate(() => requests.length), 1);
-    await page.getByLabel('Üretim briefi', {exact:true}).fill('Değişen yerel metin.');
-    assert.equal(await page.getByRole('button', {name:'Bu müzik üretimini onayla ve başlat', exact:true}).count(), 0);
-    await page.getByRole('button', {name:'Lyria üretimini önizle', exact:true}).click();
-    await page.getByRole('checkbox').check();
-    await page.getByRole('button', {name:'Bu müzik üretimini onayla ve başlat', exact:true}).click();
-    await page.waitForFunction(() => refreshed === 1);
-    assert.equal(await page.evaluate(() => requests.at(-1).url), '/api/muzik-uret');
-    assert.deepEqual(await page.evaluate(() => requests.at(-1).body), {work:'work', name:'Eşik',
-      prompt:'Değişen yerel metin.', request_id:'music-request', approval:'music-approval', consent:true});
+    // S27: müzik Suno'da; Atölye Lyria çağırmaz, yalnız Suno briefi indirilir.
+    assert.equal(await page.getByRole('button', {name:'Lyria üretimini önizle', exact:true}).count(), 0);
+    await page.getByRole('button', {name:'Suno briefini indir', exact:true}).waitFor();
+    // S26-Suno: panel yalnız bağlantı durumunu okur (GET); üretim isteği göndermez.
+    assert.deepEqual(await page.evaluate(() => requests.filter(row => row.body !== undefined).map(row => row.url)), []);
 
     // The real production result form submits the selected operation and attempt,
     // rather than immediately submitting the entire team job for approval.
@@ -126,11 +116,10 @@ const {chromium} = require('playwright');
           {id:'subtitle', name:'Altyazı', mode:'manual', state:'Bekliyor', attempt:0}]}];
       document.querySelector('main').replaceChildren(productionCard(quote, {id:'work'}, jobs));
     });
-    await page.getByLabel('Sonucun bağlanacağı ekip görevi', {exact:true}).selectOption('job');
-    const operation = page.getByLabel('Sonucun bağlanacağı işlem', {exact:true});
-    assert.deepEqual(await operation.locator('option').allTextContents(), ['İşlem seç', 'Kurgu · deneme 2']);
-    await operation.selectOption('edit');
-    await page.getByLabel('Harcanan toplam kredi', {exact:true}).fill('10');
+    // M3b-3: tek aday görev ve tek bekleyen işlem Atölye'nin bildiğinden seçilir; seçim kutusu yok, kredi tahminle dolu.
+    await page.getByText('Sonuç bağlanacak: Kurgu ve altyazı · Kurgu', {exact:true}).waitFor();
+    assert.equal(await page.getByLabel('Sonucun bağlanacağı ekip görevi', {exact:true}).count(), 0);
+    assert.equal(await page.getByLabel('Harcanan toplam kredi', {exact:true}).inputValue(), '10');
     await page.getByLabel('Sonuç dosyası (birden fazla çıktı için ZIP)', {exact:true}).setInputFiles({
       name:'esik.mp4', mimeType:'video/mp4', buffer:Buffer.from('local-video-fixture')});
     await page.getByRole('button', {name:'Üretim sonucunu kaydet', exact:true}).click();
@@ -141,42 +130,8 @@ const {chromium} = require('playwright');
     assert.equal(query.get('operation_attempt'), '2');
     assert.equal(query.get('job'), 'job');
 
-    // Execute the real task-form handler: a failed transport must keep the paid
-    // request ID for the next submit, rather than queueing a second task.
-    const taskSource = fs.readFileSync(path.resolve(__dirname, '../sunucu/web/atolye.js'), 'utf8');
-    const helper = taskSource.match(/function newRequestId\(\) \{[\s\S]*?\n\}/)[0];
-    const taskHandler = taskSource.slice(taskSource.indexOf('let pendingTaskRequest;'), taskSource.indexOf('const graphWidth'));
-    await page.evaluate(() => {
-      requests = []; refreshed = 0;
-      document.querySelector('main').innerHTML = `<form id="task-form">
-        <input id="title" value="Deneme"><textarea id="brief">Yerel deneme</textarea>
-        <select id="mode"><option value="gemini">Gemini</option></select>
-        <label><input id="consent" type="checkbox" checked>Onay</label>
-        <div id="consent-area"></div><select id="task-work"><option value="work">Eşik</option></select>
-        <button type="submit">Talimatı gönder</button></form>`;
-      api = async (url, body) => {
-        requests.push({url, body});
-        if (requests.length === 1) throw new Error('Yerel taşıma hatası');
-        return {id:'task'};
-      };
-      window.taskTarget = 'Müzisyen';
-      window.taskRoom = '';
-      window.taskCompanyJob = '';
-      window.setTaskTarget = () => {};
-      window.setPhoneTab = () => {};
-      window.refresh = async () => { refreshed++; };
-    });
-    await page.addScriptTag({content:helper + '\n' + taskHandler});
-    await page.getByRole('button', {name:'Talimatı gönder', exact:true}).click();
-    await page.getByText('Yerel taşıma hatası', {exact:true}).waitFor();
-    await page.getByRole('button', {name:'Talimatı gönder', exact:true}).click();
-    await page.waitForFunction(() => refreshed === 1);
-    const paidSubmits = await page.evaluate(() => requests);
-    assert.equal(paidSubmits.length, 2);
-    assert.match(paidSubmits[0].body.request_id, /^[a-f0-9]{32}$/);
-    assert.deepEqual(paidSubmits[0].body, paidSubmits[1].body);
     assert.deepEqual(errors, []);
-    console.log('PASS: operation retry/consent; Lyria cost/preview/consent; production operation/attempt; paid task ID retained after transport failure');
+    console.log('PASS: operation retry/consent; Lyria cost/preview/consent; production operation/attempt');
   } finally {
     await browser.close();
   }

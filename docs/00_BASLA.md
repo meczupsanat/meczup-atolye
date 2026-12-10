@@ -1,5 +1,37 @@
 # Meczup Atölye — her araç için tek başlangıç noktası
 
+## 9 Aralık 2026 · 0.86-test.2 Kapanış adayı (güncel)
+
+Aktif dal `docs/son-hal-plani-20261203`, PR #49 → `main`. Güncel sürüm **0.86-test.2** (kod 90, imzalanmadı) — [sürüm kaydı](surumler/0.86-test.2.md). Tek kaynak [SON_HAL](SON_HAL.md) **8f** (sadeleştirme turu M1–M29) ve [GEL-026](gelistirmeler/GEL-026-mimari-evrim-ve-esin-plani.md) A..D — hepsi tamam (D4 `a0365e7`). Sıradaki: PR #49 CI yeşil → imzasız APK → MatePad'de Termux imza + kurulum (sahip) → S29 kabul sihirbazı → S17 Eşik Bölüm 2 gerçek iş → `main`; depo sonra yeniden Private. Aşağıdaki 0.86-test.1 ve daha eski bölümler tarihseldir.
+
+## 5 Aralık 2026 · 0.86-test.1 son hal kurulum adayı
+
+Aktif dal `docs/son-hal-plani-20261203`, PR #49 → `main`. Güncel sürüm **0.86-test.1** (kod 89, imzalanmadı) — [sürüm kaydı](surumler/0.86-test.1.md). Tek kaynak [SON_HAL](SON_HAL.md): kararlar 3 ve 8b, uygulama durumu ve devir notu **8e**; dış servisler [S30](S30_DIS_SERVISLER.md); kararların özeti [ADR-025](KARAR_GUNLUGU.md). S1–S31 ve D2–D16 kodlandı; sıradaki: D13 (açık PR'lar) → D1 (son commit'ten imzasız APK) → Termux'ta imza → kurulum → uygulama içi kabul sihirbazı (S29) + S17 gerçek iş. Aşağıdaki GEL-025 ve daha eski bölümler tarihseldir.
+
+## 1 Aralık 2026 · GEL-025 / 0.85-test.1 Yaşayan Otomasyon geliştirmesi (tarihsel)
+
+O dönemin dalı `feature/GEL-025-yasayan-otomasyon-085`, [GEL-025](gelistirmeler/GEL-025-yasayan-otomasyon-085.md), [ADR-024](KARAR_GUNLUGU.md) ve [0.85-test.1 sürüm kaydı](surumler/0.85-test.1.md) güncel kaynaktır. Kullanıcının onayladığı `K1–K17` kararlarının tamamı kodlandı: bir kez bağla kalıcı kalsın (`remember=True`, 1-tık OAuth2 PKCE, otomatik yenileme + Meta 60 günlük uzatma, Android otomatik başlangıç + `BootReceiver`, telefon HTTP kalıcılığı), K1 hibrit oda/Meczup denetimi, K4 3-katmanlı otonomi/bütçe/doğrudan Gemini Pro sohbet + tek yayın-takvim onayı + K13 Mühürlü Kitap Kalkanı, K5 FFmpeg’siz sade MatePad, K6 yerel Ollama, K9 yaşayan Meczup + 10 özel gün + 3+ uzman önerisi + canlı yorumlar, K10 çoklu sosyal hesap/oda eşlemesi, K11 global dil/Gemini TTS WAV dublaj, K12 `1..8` konuşmacılı (solo dahil) kurgu ve K14 ev dışından telefon yönetimi. Ticari Atölye kapsam dışı (`K15`); yalnız etki günlüğüne işlenir. İmzalı APK kurulumu, gerçek MatePad + telefon ve canlı hesap kabulü tek toplu oturuma bırakılır (`K16`).
+
+## 25 Kasım 2026 · GEL-024 / 0.84-test.1 Yaşayan Atölye geliştirmesi
+
+Önceki taban dal `feature/GEL-024-yasayan-atolye-084`, [GEL-024](gelistirmeler/GEL-024-yasayan-atolye-084.md) ve [0.84-test.1 sürüm kaydı](surumler/0.84-test.1.md) (taslak PR #47). Kullanıcının `Ben ↔ Meczup ↔ Oda ↔ Ajan` canlı hiyerarşisi (oda içi devirde oda yönetimi, odalar arası devirde Meczup denetimi, tek birleşik onay paketi ve 1 cümlelik düzeltme döngüsü), kalıcı şifreli kasa (`AndroidKeyStore` / AES-256-GCM), gerçek Gemini `2.5`/`3.x` + `%99` ücretsiz kota yürütmesi, 3-katmanlı fiziksel klasör düzeni (`Meczup Havuzu → Odalar → Ajanlar`), 10 odada 36 uzman becerisi ve MatePad üzerinde FFmpeg gerektirmeyen Canlı 2.5D Sesli Video (`.webm`) Stüdyosu kodlandı. Ticari Atölye kapsam dışı. İmzalı APK kurulumu, gerçek cihaz/hesap ve sanatsal kabul ayrı tutulur.
+
+## 23 Kasım 2026 · GEL-023 / 0.83 geliştirmesi
+
+O dönemin dalı `feature/GEL-023-global-atolye-083`, taslak PR #46. Önce [güncel kısa devam kaydını](gelistirmeler/GEL-023-DURUM.md), sonra [0.83 kanıtını](surumler/0.83-test.1.md) oku. Sohbet/sade masa, çok dilli üretim-paket-yayın-ölçüm ve uzun çeviri/seçili düzeltme kodlandı. Bölüm olayları mevcut kampanya ve oda işlerine kaynak girdisi olarak bağlandı. Son doğrulanan kod `571e2e4`: **578 Python / 20 Chromium başarılı**. Sıradaki iş bu girdileri önizlenmiş kapsam/maliyetle özgün tanıtım üretimine, tek toplu incelemeye ve mevcut yayın kararına bağlamaktır. Diğer kişisel açıklar kısa kayıtta; Ticari Atölye kapsam dışı. Yeni APK/Android/imza veya gerçek hesap/cihaz/yaratıcı kabul yok. Önceki imzalı 0.82 kaydı korunur.
+
+## 22 Kasım 2026 · Açık kişisel yayın döngüsü
+
+[Eşik bölümünün çok odalı denetim, yayın, tanıtım ve öğrenme döngüsü](gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md) kullanıcı örneğiyle incelendi. 0.82 imzalı adayın testleri başarılı. Tam yayın döngüsünün eksik bağlantıları GEL-023’te kayıtlı ve geliştirme bekliyor.
+
+## 21 Kasım 2026 · Aktif çalışma: kişisel 0.82 toplu tamamlama
+
+Kullanıcı **ilk sürümden beri kaydedilen kişisel açık işlerin ticari Atölye hariç kodlanmasını ve en sonda toplu test edilmesini** onayladı. Güncel dal `feature/GEL-022-kisisel-atolye-082`, [GEL-022](gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md) ve [kapsam eşlemesi](gelistirmeler/GEL-022-kapsam-esleme.md) başlangıç noktasıdır. 0.82 imzalandı. [Sürüm kaydında](surumler/0.82-test.1.md) doğrulanmış paket, test sonuçları ve sıradaki MatePad/telefon kabulü var. Aşağıdaki 0.81 ve daha eski notlar tarihseldir; aktif talimatın yerine geçmez. Yeni sohbette kullanıcıya geçmişi yeniden anlattırma.
+
+## 21 Kasım 2026 · Güncel kapsamlı inceleme
+
+[GEL-021 raporu](incelemeler/2026-11-21-kapsamli-proje-incelemesi.md) amaçları, 0.81 kaynağını, ayrı dal fikirlerini, yeniden çalıştırılan testleri ve önerilen Meczup akışını birlikte değerlendirir. Yeni uygulama kodu veya yeni kabul edilmiş kapsam değildir. `main` 0.64 referansıdır, güncel 0.81 uygulama adayı [PR #42](https://github.com/meczupsanat/meczup-atolye/pull/42) üzerindedir. Yeni araca devrederken çalışılan dalı da belirt. Aşağıdaki tarihli eski sürüm notlarını güncel kabul sonucu sanma.
+
 **Bu dosya bir sürüme bağlı değildir.** Codex, Claude Code, ChatGPT, Gemini, bir geliştirici veya başka bir araç yalnızca bu GitHub deposuna erişerek işe başlayabilsin diye hazırlanmıştır.
 
 ## 60 saniyelik devir
@@ -22,6 +54,18 @@
 
 ## Zorunlu yeni çalışma kuralı — ana dal ve iki ürün fikri
 **Kod yalnız kişisel Meczup Atölye için yazılır.** Ticari Atölye `docs/urun/` altında düşünce/hipotez olarak güncel tutulur; ticari geliştirme **şimdilik yasak**, ayrı analiz ve kullanıcı kararı gerek. Her kişisel kod/GEL değişikliğinde [ticari etki günlüğü](urun/TICARI_URUN_ETKI_GUNLUGU.md) güncellenir. `main` için [koruma ve PR şartları](GIT_DAL_KORUMA_VE_PR_KURALI.md) okunur. GitHub Free'de özel deponun `main` dalı teknik olarak korunmuyor ve kullanıcı ücretli plana geçmiyor. **Ayrı dal + PR + yeşil kontroller + gerekiyorsa gerçek cihaz/kullanıcı kabulü** disipliniyle geliştirmeye devam edilir; bu bir teknik kilit değildir.
+
+## 18 Kasım 2026 — Meczup serbest sohbet/görev ayrımı, GEL-006
+Gerçek MatePad ekranında `Meczup'la konuş` alanının her mesajı `Yeni talimat` hâline getirdiği kanıtlandı. Kullanıcıya göre Meczup doğal sohbet etmeli; yalnız açık seçilmiş cümle/konuşma veya bilinçli doğrudan talimat görev formuna gitmeli. Emir: **Ben → Meczup → oda → ajan**, geri dönüş **ajan → oda → Meczup → Ben**; doğrudan oda/ajan yolları ayrı. [ADR-018](KARAR_GUNLUGU.md), [GEL-006](gelistirmeler/GEL-006-serbest-meczup-sohbeti-hiyerarsi-067.md), [taslak PR #23](https://github.com/meczupsanat/meczup-atolye/pull/23). **0.67-test.1 ayrı kaynak/unsigned aday**; 186 test + Android imzasız build kaynak SHA `4924dd681c271b954cb0e6e4ed667f99a593a42a` ile başarılı. **Main/kurulu 0.64 değişmedi; imzalı APK veya gerçek MatePad kabulü yok.** Codex bağımsız inceleme/merge izni kullanıcıda.
+
+## 18 Kasım 2026 — kişisel/ticari kapsam düzeltmesi (ADR-017)
+**Kullanıcının açık kararı:** Kişisel Atölye'de yeni tanışma soruları, ihtiyaçtan oda tasarlama veya ilk kurulum **yok**. Bunlar yalnız gelecekteki **ticari ürünün** fikri; ticari kodlama yapılmaz. Kişisel Meczup zaten kullanıcının mevcut eser, iş, hafıza ve kararlarını temel alan çalışma yansıması olmalıdır. `feature/GEL-005-rehber-esin-karar-066` içindeki hatalı onboarding koddan çıkarıldı; kullanıcı tarafından onaylı ilkeler yalnız açık bağlam onayıyla dış modele iletilebilir. [ADR-017](KARAR_GUNLUGU.md), [GEL-005](gelistirmeler/GEL-005-rehber-esin-karar-066.md). `main` değişmedi; yeni APK imzalanmadı veya cihazda kabul edilmedi.
+
+## 18 Kasım 2026 — kullanıcının Word eksik işler dökümü ve yeni 0.66 kişisel aday
+11 sayfalık **kullanıcı eksik işler dökümü** [tam metin arşivi](gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md) ve sekiz başlık korunarak [GEL-005 matrisi](gelistirmeler/GEL-005-ACIK_ISLER_MATRISI.md) ve [GEL-005 geliştirme kaydına](gelistirmeler/GEL-005-rehber-esin-karar-066.md) aktarıldı; belge dosyasının kendisi özel depoya eklenmedi. Sürüm adının karışmasını önlemek için: **0.64 kurulu imzalı**, **0.65-test.1 skills yalnız önceki kaynak adayı (PR #19)**, **0.66-test.1 Rehber/Esin/Gelişim + önceki skills yeni ayrı dal** `feature/GEL-005-rehber-esin-karar-066`. İmzalı ve MatePad'de kabul edilmiş yeni APK **yok**; mevcut `main` değişmedi. Codex bağımsız denetimi/cihaz kabulü olmadan merge yok.
+
+## 18 Kasım 2026 — yeni ajan beceri sürümü adayının durumu
+Kullanıcının açık kararıyla [GEL-004](gelistirmeler/GEL-004-agent-skills.md) ayrı dalda kodlandı: `feature/GEL-004-agent-skills-katalog`, [taslak PR #19](https://github.com/meczupsanat/meczup-atolye/pull/19). Paketlenmiş ve kullanıcı tarafından önerilip onaylanan **instruction-only skills**, kapsamlı izin, sürüm, sohbet/görev önizleme ve bağlam kaydı bu adayın konusudur. [0.65-test.1 kaynak/derleme adayı](surumler/0.65-test.1.md) **imzalanmış veya MatePad'de kabul edilmiş sürüm değildir**. `main` ve MatePad'in son doğrulanmış imzalı sürümü **0.64-test.1** olarak korunur; GEL-001 açık kalır. Önce tasarlanan GEL-002 rehber hâlâ ayrı/uygulanmamış iştir. Codex kotası yenilendiğinde **bağımsız inceleme, karşılaştırma ve eksiklerin aynı taslak PR'da giderilmesi** istenir; kullanıcı kabulü olmadan merge yok.
 
 ## 17 Kasım 2026 — kişisel Rehber / ticari Atölye tasarımı
 Bu sohbetten çıkan **yeni ürün kararları** için [esin haritasını](urun/ESIN_KAYNAKLARI_2026-11-17.md), [rehberli ticari vizyonu](urun/TICARI_ATOLYE_VIZYONU.md) ve [0.65 kişisel rehber geliştirme dosyasını](gelistirmeler/GEL-002-065-rehber-oda-taslagi.md) oku. Rehber, **Meczup'un koordinasyonunu da üstlenen tek kullanıcı yüzüdür**. Bunlar **gelecek sürüm planlarıdır**; 0.64'te kodlandığı iddia edilmez. Yeni bir araca devredildiğinde `project-state.json`daki güncel cihaz kabulünün ve GEL-001'in önceliğinin üzerine yazma.

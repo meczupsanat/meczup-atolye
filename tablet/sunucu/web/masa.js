@@ -48,6 +48,11 @@ if (!isPhone) {
         other.setAttribute('aria-pressed', String(other === tab));
         byId(tabPanels[other.dataset.deskTab]).hidden = other !== tab;
       }
+      byId('chat-dock-slot').hidden = tab.dataset.deskTab !== 'brief';
+      if (tab.dataset.deskTab === 'brief') {
+        if (chatWorkspace.find('meczup')) byId('bottom-brief').hidden = true;
+        else studioAction(tab, () => showMeczupChat());
+      }
       if (tab.dataset.deskTab === 'flow') refreshBottomFlow();
       if (tab.dataset.deskTab === 'notes') studioAction(tab, refreshNotes);
     });
@@ -57,31 +62,112 @@ if (!isPhone) {
     event.preventDefault();
     const brief = byId('quick-brief').value.trim();
     if (!brief) return;
-    setTaskTarget('');
-    byId('brief').value = brief;
-    byId('title').value = brief.split('\n')[0].slice(0, 90);
-    showComposer(true);
-    byId('brief').focus();
+    meczupChatDraft = brief;
+    studioAction(byId('bottom-brief').querySelector('[type="submit"]'), () => showMeczupChat(brief));
   });
-  byId('task-form').addEventListener('reset', () => { byId('quick-brief').value = ''; });
 
   byId('bottom-file').addEventListener('click', event => studioAction(event.currentTarget, async () => {
     const {works} = await api('/api/eserler');
-    const panel = studioSection('Esere dosya ekle');
-    if (!works.length) {
-      panel.append(studioButton('Eser ekle', showWorks));
-      return;
-    }
-    const work = studioSelect(works.map(item => [item.id, item.title]));
-    const file = studioControl('input', {type:'file', required:true});
-    const upload = studioForm('Dosyayı kaydet', async () => {
-      const picked = file.files[0];
-      await uploadWorkAsset(work.value, picked);
-      await showWork(work.value);
-      notify('Dosya esere eklendi.');
+    const panel = studioSection('Meczup’a dosya bırak');
+    panel.append(element('p', 'Bıraktığın dosyalar Meczup Ortak Havuzu’na alınır; Meczup dosya türünü (güfte, şarkı, boyalı kare, Flow klibi, kitap metni) tanır ve ilgili odalarla ajanları koordine eder.', 'studio-message'));
+    const work = studioSelect([['__auto__', 'Otomatik yeni eser oluştur (Meczup odaları seçsin)'], ...works.map(item => [item.id, item.title])]);
+    if (window.activeFocusWork && works.some(w => w.id === window.activeFocusWork)) work.value = window.activeFocusWork;
+    else if (works.length) work.value = works[0].id;
+    const file = studioControl('input', {type:'file', multiple:true, required:true});
+    const note = studioControl('textarea', {rows:2, maxLength:800, placeholder:'Kısaca ne yapmak istiyorsun? (örn: Güfteyi bestele, 2.5D klip planla ve yayın takvimini çıkar)'});
+    const actionHost = element('div', '', 'studio-list');
+    const inferFromFile = name => {
+      const lower = String(name || '').toLocaleLowerCase('tr');
+      if (/\.(wav|mp3|flac|m4a|ogg)$/i.test(lower)) return {kind:'Şarkı', rooms:['Müzisyen', 'Kurgu', 'Redaktör', 'Tasarı', 'social', 'marketing', 'analysis', 'ledger']};
+      if (/\.(mp4|mov|webm|mkv|png|jpg|jpeg|webp)$/i.test(lower)) return {kind:'Video', rooms:['Kurgu', 'Müzisyen', 'Redaktör', 'Tasarı', 'social', 'marketing', 'analysis', 'ledger']};
+      if (/\.(docx|txt|md|pdf|rtf)$/i.test(lower)) return {kind:'Kitap', rooms:['Redaktör', 'Müzisyen', 'Tasarı', 'Kurgu', 'marketing', 'social', 'analysis', 'mail']};
+      return {kind:'Diğer', rooms:['Tasarı', 'Redaktör', 'Kurgu', 'analysis', 'social']};
+    };
+    const upload = studioForm('Dosyayı Meczup Havuzuna Bırak', async () => {
+      const picked = [...file.files];
+      if (!picked.length) throw new Error('Önce en az bir dosya seç.');
+      let targetWorkId = work.value;
+      let targetTitle = works.find(item => item.id === targetWorkId)?.title || '';
+      if (!targetWorkId || targetWorkId === '__auto__') {
+        const first = picked[0].name;
+        const guess = inferFromFile(first);
+        targetTitle = first.replace(/\.[^.]+$/, '').slice(0, 90) || 'Yeni eser';
+        const created = await api('/api/eser', {title:targetTitle, kind:guess.kind, rooms:guess.rooms});
+        targetWorkId = created.id;
+      }
+      const assetIds = [];
+      for (const item of picked) {
+        const uploaded = await uploadWorkAsset(targetWorkId, item);
+        if (uploaded?.id) assetIds.push(uploaded.id);
+      }
+      const inspected = await api('/api/hiyerarsi-islem', {
+        action:'inspect_files', work:targetWorkId, asset_ids:assetIds
+      });
+      actionHost.replaceChildren();
+      const card = element('section', '', 'studio-record hierarchy-card');
+      card.append(
+        element('strong', 'Meczup Havuzu · ' + targetTitle + ' (' + picked.length + ' dosya tanındı)'),
+        element('p', 'Dosyalar Meczup Ortak Havuzu’na alındı; ilgili odalar ve ajanlarla tek tıkla başlatabilirsin:')
+      );
+      for (const line of inspected.detected || []) {
+        card.append(element('p', '• ' + line, 'sub'));
+      }
+      const defaultBrief = note.value.trim() || (inspected.suggestions?.[0]?.goal) || ('Eklenen dosyaları (' + picked.map(i => i.name).join(', ') + ') işle ve uçtan uca hazırla.');
+      const btns = element('div', '', 'studio-actions-row');
+      for (const sug of inspected.suggestions || []) {
+        if (sug.action === 'open_cinecode') {
+          btns.append(studioButton('🎬 ' + sug.label, async () => {
+            const latestWorks = (await api('/api/eserler')).works;
+            const wObj = latestWorks.find(w => w.id === targetWorkId);
+            if (wObj && typeof showEpisodeStudio === 'function') await showEpisodeStudio(wObj, 'cinecode');
+            else if (wObj && typeof showProjectCenter === 'function') await showProjectCenter(wObj);
+          }));
+        } else if (sug.template) {
+          btns.append(studioButton('🚀 ' + sug.label, async () => {
+            const briefText = note.value.trim() || sug.goal || defaultBrief;
+            const launched = await api('/api/hiyerarsi-islem', {
+              action:'launch', request_id:newRequestId(), work:targetWorkId,
+              template:sug.template, title:(targetTitle + ' · ' + sug.label).slice(0, 90),
+              brief:briefText, route:'meczup', asset_ids:assetIds
+            });
+            notify('Meczup zinciri başlatıldı: ' + (launched.stages || []).map(s => (roomNames[s.room] || s.room)).join(' → '));
+            await showPersonalStudio(targetWorkId);
+          }));
+        }
+      }
+      if (!(inspected.suggestions || []).some(s => s.template)) {
+        btns.append(studioButton('🚀 Meczup Yönetsin: Uçtan Uca Başlat', async () => {
+          const launched = await api('/api/hiyerarsi-islem', {
+            action:'launch', request_id:newRequestId(), work:targetWorkId,
+            title:(targetTitle + ' · ' + defaultBrief).slice(0, 90),
+            brief:defaultBrief, route:'meczup', asset_ids:assetIds
+          });
+          notify('Meczup zinciri başlatıldı: ' + (launched.stages || []).map(s => (roomNames[s.room] || s.room)).join(' → '));
+          await showPersonalStudio(targetWorkId);
+        }));
+      }
+      btns.append(
+        studioButton('💬 Meczup’la Sohbette Konuş', async () => {
+          if (deskDialog.open) deskDialog.close();
+          await showMeczupChat('Eklediğim dosya (' + targetTitle + '): ' + picked.map(i => i.name).join(', ') + '.\n' + defaultBrief);
+        }),
+        studioButton('📂 Eser Merkezini Aç', async () => {
+          const latestWorks = (await api('/api/eserler')).works;
+          const wObj = latestWorks.find(w => w.id === targetWorkId);
+          if (wObj && typeof showProjectCenter === 'function') await showProjectCenter(wObj);
+        })
+      );
+      card.append(btns);
+      actionHost.append(card);
+      notify('Dosyalar Meczup Havuzu’na alındı (' + targetTitle + ').');
     });
-    upload.form.append(studioField('Eser', work), studioField('Cihazdan dosya seç', file), upload.action);
-    panel.append(upload.form);
+    upload.form.append(
+      studioField('Cihazdan dosya seç', file),
+      studioField('Meczup’a kısa not (isteğe bağlı)', note),
+      studioField('Bağlanacak eser', work),
+      upload.action
+    );
+    panel.append(upload.form, actionHost);
   }));
 
   let flowSnapshot = '';
@@ -104,7 +190,7 @@ if (!isPhone) {
       flowSnapshot = '';
     } finally { flowRequest = false; }
   }
-  setInterval(refreshBottomFlow, 5000);
+  degisinceCalistir(refreshBottomFlow);  // M13: 5 sn yoklama yerine olay
   deskDialog.addEventListener('close', refreshBottomFlow);
   byId('open-workflows').addEventListener('click', event => studioAction(event.currentTarget, async () => {
     const {works} = await api('/api/eserler');
@@ -121,7 +207,7 @@ if (!isPhone) {
     byId('note-list').replaceChildren(...notes.map(note => {
       const row = element('li');
       const remove = studioButton('Sil', async () => {
-        if (!window.confirm('Bu çalışma notu silinsin mi?')) return;
+        if (!await askInline('Bu çalışma notu silinsin mi?', remove, 'Sil', 'Vazgeç')) return;  // M8: sayfa içi onay
         await api('/api/masa-notlari', {action:'delete', id:note.id});
         await refreshNotes();
       });

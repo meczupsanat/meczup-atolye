@@ -49,4 +49,4 @@ Güncel durum testini yerel uygun ortamda: `python3 scripts/check_project_memory
 
 [Android tablet](docs/atolye/android.md) · [Windows](docs/atolye/windows.md) · [macOS](docs/atolye/macos.md) · [Linux](docs/atolye/linux.md) · [Telefon eşleştirme](docs/telefon/README.md).
 
-Eski sürüm belgeleri (`KARARLAR.md`, `docs/DURUM_RAPORU.md`, `tablet/OKU.md` içindeki tarihsel bölümler) saklanmıştır; **güncel dağıtım durumunun yerine kullanılmaz**. Güncel sürüm için `project-state.json` ve onun işaret ettiği sürüm kaydı esas alınır.
+Eski sürüm belgeleri (`docs/arsiv/KARARLAR.md`, `docs/arsiv/DURUM_RAPORU.md`, `tablet/OKU.md` içindeki tarihsel bölümler) saklanmıştır; **güncel dağıtım durumunun yerine kullanılmaz**. Güncel sürüm için `project-state.json` ve onun işaret ettiği sürüm kaydı esas alınır.

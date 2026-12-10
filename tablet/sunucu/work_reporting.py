@@ -60,6 +60,65 @@ def set_tracking(db, work, account, video, enabled):
     ''', (work, account, video, int(enabled), studio.identifier(), next_check))
 
 
+def link_and_track(database, youtube, work, video):
+    """M21: videoyu esere bağlar — ilk ölçümü bağlı kanaldan çeker (yalnız okuma), günlük takibe alır. Döner: rapor."""
+    account = youtube.account() if youtube is not None else None
+    if not account:
+        raise ValueError('YouTube kanalı bağlı değil; bağlanınca videoyu kendim takibe alırım.')
+    report = youtube.analytics(account['id'], video)
+    with database() as db:
+        db.execute('BEGIN IMMEDIATE')
+        save_measurement(db, work, video, report)
+        set_tracking(db, work, account['id'], video, True)
+    return report
+
+
+AUTO_RETRY_HOURS = 6
+AUTO_MAX_TRIES = 5
+
+
+def auto_track(database, youtube, stop=None):
+    """M21: Atölye'den yayımlanan YouTube videoları kendiliğinden esere bağlanır ve günlük takibe girer.
+    Sahip takibi durdurduysa (kayıt var, kapalı) yeniden açılmaz. Döner: takibe alınan video sayısı."""
+    import youtube_test
+    account = youtube.account() if youtube is not None else None
+    if not account:
+        return 0
+    now = datetime.now(timezone.utc)
+    with database() as db:
+        db.execute("""CREATE TABLE IF NOT EXISTS youtube_auto_track(
+            video TEXT PRIMARY KEY, work TEXT NOT NULL, tries INTEGER NOT NULL, next_try TEXT NOT NULL, error TEXT)""")
+        rows = studio.rows(db.execute("""SELECT work,result FROM publication WHERE platform='YouTube'
+            AND status='Yayımlandı' AND work IS NOT NULL AND account=? ORDER BY created DESC LIMIT 100""", (account['id'],)))
+        attempts = {r['video']: r for r in studio.rows(db.execute('SELECT * FROM youtube_auto_track'))}
+        tracked = {r[0] for r in db.execute('SELECT video FROM youtube_tracking WHERE account=?', (account['id'],))}
+    due = []
+    for row in rows:
+        try:
+            video = youtube_test.video_id(row['result'] or '')
+        except (ValueError, TypeError):
+            continue
+        tried = attempts.get(video)
+        if not video or video in tracked or (tried and (tried['tries'] >= AUTO_MAX_TRIES
+                                                        or tried['next_try'] > now.isoformat())):
+            continue
+        if video not in {v for _, v in due}:
+            due.append((row['work'], video))
+    added = 0
+    for work, video in due[:3]:
+        if stop is not None and stop.is_set():
+            break
+        try:
+            link_and_track(database, youtube, work, video)
+            added += 1
+        except (ValueError, RuntimeError, OSError) as exc:
+            with database() as db:
+                tries = (attempts.get(video) or {}).get('tries', 0) + 1
+                db.execute('INSERT OR REPLACE INTO youtube_auto_track VALUES (?,?,?,?,?)',
+                           (video, work, tries, (now + timedelta(hours=AUTO_RETRY_HOURS)).isoformat(), str(exc)[:300]))
+    return added
+
+
 def tracking_cycle(database, youtube, stop):
     account = youtube.account()
     if not account:

@@ -1,5 +1,13 @@
 # Telefondan ekip teslimini inceleme ve karar
 
+> **Güncel telefon (0.85, S9 — 4 Aralık 2026):** Telefonda artık yalnız iki sekme var: **Meczup**
+> (masadaki sohbetin aynısı) ve **Onay N** (masadaki Bugün kartlarının aynısı, tek liste, en yenisi
+> üstte, her kart kimden geldiğini söyler). Aşağıdaki “Ekip teslimi” ve “Bugün” sekmeleri kalktı;
+> ekip teslimi artık **Onay** listesinde bir karttır, dokununca aşağıda anlatılan aynı güvenli inceleme
+> ekranı açılır (dosya, denetim, sürüm, onay/düzeltme kuralları değişmedi). Ayrıntı:
+> `docs/SON_HAL.md` 6w; cihazda deneme adımları uygulama içi kabul sihirbazında (S16, Yönetim →
+> Kabul sihirbazı) “S9 Telefon” başlığı altında.
+
 Geliştirme dalı `codex/telefon-ekip-onayi`, tabanı `6a6da24` (PR #3 `9d48524`
 ve ayrı versionCode 58 hazırlığını içerir). PR #1, #2 ve #3 değiştirilmedi veya
 birleştirilmedi.
@@ -14,8 +22,8 @@ dalın sunucusu kullanılmalı veya bu daldan ayrıca yeni APK hazırlanmalıdı
 1. Ana Atölye'de telefonu eşleştir, telefon panelini eşleştirme koduyla aç.
    Telefon ve ana Atölye aynı sunucuya bağlı olmalı. Ana cihaz kodu ayrı telefon
    portunda eşleştirme yerine geçmez.
-2. Telefonda **Ekip teslimi** sayısı ve **Bugün** özeti bekleyen ekip teslimlerini
-   gösterir. **Ekip teslimi → Teslim vN incele** ile eseri, oda/ajanı, brifi,
+2. Telefonda **Onay N** sekmesi bekleyen ekip teslimlerini öteki kartlarla birlikte
+   gösterir. Ekip teslimi kartına dokununca eseri, oda/ajanı, brifi,
    teslim notunu, kabul koşullarını, kaynakları ve bağımsız denetimi aç.
 3. **Dosyayı incele** yalnız o teslimin dosyasını, sabit devralınan girdi sürümünü
    ve tamamlanan işlem çıktılarını getirir. Dosya kimliği/özeti/boyutu ve sürümü
