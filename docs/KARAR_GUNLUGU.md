@@ -10,7 +10,7 @@
 
 ## ADR-002 — 2026-11-17 — `main` son bilinen çalışan kaynak, geliştirme ayrı PR
 **Durum:** Kabul edilmiş.  
-**Karar:** `main` 0.64-test.1 ile eşleştirildi; eski v55 `archive/main-v055-before-v064-20261117` dalında korundu. Riskli geliştirme, sürüm yükseltme ve geçişler ayrı dal/PR'da hazırlanır.  
+**Karar:** `main` 0.64-test.1 ile eşleştirildi; eski v55 `archive/main-v055-before-v064-20261117` dalında korundu (ADR-026 ile `arsiv/main-v055` etiketine taşınır). Riskli geliştirme, sürüm yükseltme ve geçişler ayrı dal/PR'da hazırlanır.  
 **Gerekçe:** Araç değiştirince eski sürümden yanlışlıkla yeniden başlamayı önlemek; cihazda çalışan uygulamanın güvenli temelini korumak.  
 **Sonuç:** Yeni kaynak `main`e geçmeden önce kanıt, yedek, test ve kullanıcı kabul düzeyi açık yazılır.
 
@@ -191,6 +191,20 @@ Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a
 **Risk ve bedeli:** Canlı servisler (Google izin genişletme, Meta/Threads OAuth dönüş adresi, EVDS seri kodu ve adresi) ancak cihazda doğrulanır (S29 `s30-baglantilar`, S30 C).
 **Etkilenen:** PR #49 (`docs/son-hal-plani-20261203`), sürüm [0.86-test.1](surumler/0.86-test.1.md).
 **İlgili sonraki iş:** D13 → D1 → imza → kurulum → S29 + S17.
+
+## ADR-026 — 2026-12-12 — Depo düzeni: tek `main`, arşiv dalları yerine etiket
+**Durum:** Öneri — sahip onaylayınca kabul (PR #49 ve bu düzen PR'ı onayla birleşir).
+**Kararı veren:** Sahip (12 Aralık 2026: "GitHub'ı toparla, her şeyi main'de birleştir, fazlalıklardan kurtulalım").
+**Bağlam / sorun:** `main` 0.65 düzeyinde (`30f0257`) kaldı; 0.66 → 0.86-test.2 işi tek PR'da (#49, 989 commit) birikti. Depoda 57 dal (44'ü `archive/`), bir taslak sürüm sayfası ve açık PR #49 vardı. 0.86-test.2 tablete temiz kuruldu (11 Aralık) ve kabul sihirbazı sürüyor. ADR-002 ve sürüm protokolü #49'u S29 + S17 kabulünden sonra birleştirmeyi öngörüyordu.
+**Karar:**
+- PR #49 kabul bitmeden **merge commit** ile `main`e alınır (squash değil): 989 commit'in geçmişi `main`de kalır, CI'daki 0.64 / 0.83 geçiş testlerinin kullandığı eski commit'ler (`0ceb0d0`, `310dfd6`, `bee4ebb`) `main`den erişilebilir olur. Sonraki PR'lar için sürüm başına bir PR ve squash kuralı (Kapı 7) aynen sürer.
+- `main` dışında kalıcı dal tutulmaz. Geri dönüş ve reddedilen iş noktaları dal yerine **`arsiv/` etiketi** olur: `arsiv/main-0.65-son` (`30f0257`), `arsiv/main-v055` (`2725c96`), `arsiv/stable-064` (`9bfc67e`), `arsiv/GEL-008-gercek-oda-denetimi` (`a64623e`), `arsiv/GEL-009-sohbetten-sozlu-talimata` (`0ffc329`), `arsiv/GEL-010-meczup-akilli-yonlendirme` (`df6e583`).
+- Commit'leri `main` geçmişinde olan `archive/…` dalları, `main`e squash ile birleşmiş eski `docs/…` ve `policy/…` dalları, `archive/` kopyası olan eski adlar ve birleşen `docs/son-hal-plani-20261203` silinir. Kapalı PR sayfaları kendi commit'lerini GitHub'da tutmaya devam eder.
+- Etiketi olmayan, içi boş taslak sürüm sayfası `v0.63-test.1-pr8` silinir.
+**Alternatifler ve nedenleri:** #49'u squash ile almak geçmişi tek commit'e indirir ve geçiş testlerinin eski commit'lerini `main`den koparır. Arşiv dallarını korumak dal listesini 57'de bırakır; etiket aynı noktayı daha sade korur.
+**Risk ve bedeli:** `main`, cihaz kabulü bitmemiş 0.86-test.2'yi tutar (kabul düzeyi sürüm kaydında açık). Dal ve etiket silme GitHub'da geri alınamaz; silmeden önce her dalın ya `main` geçmişinde ya bir `arsiv/` etiketinde ya da birleşmiş PR'da olduğu doğrulanır.
+**Etkilenen:** PR #49, `chore/depo-duzeni-20261212`, [GIT_DAL_KORUMA_VE_PR_KURALI](GIT_DAL_KORUMA_VE_PR_KURALI.md), [SURUM_VE_DEVIR_PROTOKOLU](SURUM_VE_DEVIR_PROTOKOLU.md).
+**İlgili sonraki iş:** Depo yeniden Private (sahip) → S29 kabul sihirbazına devam; bulunan sorunlar `main`den açılan ayrı `fix/` PR'larıyla.
 
 ## Yeni karar şablonu
 ```md
