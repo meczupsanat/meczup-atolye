@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "project": "Meczup Atölye",
-  "updated_at": "2026-12-09",
+  "updated_at": "2026-12-12",
   "stable_branch": "main",
   "entry_point": "docs/00_BASLA.md",
   "current": {
@@ -12,7 +12,7 @@
     "acceptance_level": "automated_python_browser_migration_ci_verified_son_hal_8_complete_device_acceptance_pending",
     "base_source_commit": "a0365e7996c4b398c42e7bcf2ff9475e28c11aef",
     "source_application_commit": null,
-    "branch": "docs/son-hal-plani-20261203",
+    "branch": "main",
     "release_record": "docs/surumler/0.86-test.2.md",
     "open_acceptance": "docs/SON_HAL.md",
     "signed_package": {
@@ -104,7 +104,7 @@
     "gel026_architecture_evolution": "docs/gelistirmeler/GEL-026-mimari-evrim-ve-esin-plani.md",
     "final_scope": "docs/SON_HAL.md"
   },
-  "next_action": "0.86-test.2 Kapanış: SON_HAL 8f ve GEL-026-A..D tamam (D4 a0365e7). Dış inceleme Dİ-1..Dİ-4 tamam (SON_HAL 8f; PR #49 tam CI yeşil, son koşu 48420916208 @9f9b441). Sıradaki tek iş: PR #49 CI yeşil → imzasız APK'yı CI'dan indir → MatePad'de Termux .p12 imza + kurulum (sahip) → S29 kabul sihirbazı → S17 Eşik Bölüm 2 gerçek iş (ölçüt: bölüm yayında; o güne dek yeni özellik yok, yalnız düzeltme — SON_HAL 8f Dİ-2) → main birleştirmesi; sonra depo yeniden Private; ardından Dİ-7, Dİ-8, Dİ-5; Eşik yayınından sonra onaylı Dİ-9 (Paylaş → Atölye), Dİ-10 (hak kapısı), Dİ-11 (sürüm başına elle adım ölçüsü).",
+  "next_action": "0.86-test.2 main'de (12 Aralık, ADR-026: PR #49 merge commit; depo tek main dalı, eski noktalar arsiv/ etiketlerinde). Sıradaki tek iş: depoyu yeniden Private yap (sahip) → S29 kabul sihirbazına devam (tablette temiz kurulum 11 Aralık) → bulunan sorunlar main'den açılan ayrı fix/ PR'larıyla, sürüm başına bir PR → S17 ölçütü sahiple yeniden netleşecek; ardından Dİ-7, Dİ-8, Dİ-5; Eşik yayınından sonra onaylı Dİ-9, Dİ-10, Dİ-11.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,

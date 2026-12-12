@@ -1,12 +1,16 @@
 # Meczup Atölye — her araç için tek başlangıç noktası
 
-## 9 Aralık 2026 · 0.86-test.2 Kapanış adayı (güncel)
+## 12 Aralık 2026 · 0.86-test.2 `main`de (güncel)
 
-Aktif dal `docs/son-hal-plani-20261203`, PR #49 → `main`. Güncel sürüm **0.86-test.2** (kod 90, imzalanmadı) — [sürüm kaydı](surumler/0.86-test.2.md). Tek kaynak [SON_HAL](SON_HAL.md) **8f** (sadeleştirme turu M1–M29) ve [GEL-026](gelistirmeler/GEL-026-mimari-evrim-ve-esin-plani.md) A..D — hepsi tamam (D4 `a0365e7`). Sıradaki: PR #49 CI yeşil → imzasız APK → MatePad'de Termux imza + kurulum (sahip) → S29 kabul sihirbazı → S17 Eşik Bölüm 2 gerçek iş → `main`; depo sonra yeniden Private. Aşağıdaki 0.86-test.1 ve daha eski bölümler tarihseldir.
+Aktif dal `main`. Güncel sürüm **0.86-test.2** (kod 90, imzalanmadı) — [sürüm kaydı](surumler/0.86-test.2.md). PR #49 merge commit ile, ardından depo düzeni PR'ı `main`e alındı ([ADR-026](KARAR_GUNLUGU.md)). `main` dışında kalıcı dal yok; eski geri dönüş ve reddedilen iş noktaları `arsiv/` etiketlerinde. Uygulama tablete temiz kuruldu (11 Aralık); S29 kabul sihirbazı sürüyor. Yeni iş `main`den açılan ayrı `fix/` veya `feature/` dalında, sürüm başına bir PR ile. Sıradaki: depo yeniden Private (sahip) → S29 kabulüne devam → bulunan sorunlar ayrı PR'larla.
+
+## 9 Aralık 2026 · 0.86-test.2 Kapanış adayı
+
+O dönemin dalı `docs/son-hal-plani-20261203`, PR #49 → `main`. Güncel sürüm **0.86-test.2** (kod 90, imzalanmadı) — [sürüm kaydı](surumler/0.86-test.2.md). Tek kaynak [SON_HAL](SON_HAL.md) **8f** (sadeleştirme turu M1–M29) ve [GEL-026](gelistirmeler/GEL-026-mimari-evrim-ve-esin-plani.md) A..D — hepsi tamam (D4 `a0365e7`). Sıradaki: PR #49 CI yeşil → imzasız APK → MatePad'de Termux imza + kurulum (sahip) → S29 kabul sihirbazı → S17 Eşik Bölüm 2 gerçek iş → `main`; depo sonra yeniden Private. Aşağıdaki 0.86-test.1 ve daha eski bölümler tarihseldir.
 
 ## 5 Aralık 2026 · 0.86-test.1 son hal kurulum adayı
 
-Aktif dal `docs/son-hal-plani-20261203`, PR #49 → `main`. Güncel sürüm **0.86-test.1** (kod 89, imzalanmadı) — [sürüm kaydı](surumler/0.86-test.1.md). Tek kaynak [SON_HAL](SON_HAL.md): kararlar 3 ve 8b, uygulama durumu ve devir notu **8e**; dış servisler [S30](S30_DIS_SERVISLER.md); kararların özeti [ADR-025](KARAR_GUNLUGU.md). S1–S31 ve D2–D16 kodlandı; sıradaki: D13 (açık PR'lar) → D1 (son commit'ten imzasız APK) → Termux'ta imza → kurulum → uygulama içi kabul sihirbazı (S29) + S17 gerçek iş. Aşağıdaki GEL-025 ve daha eski bölümler tarihseldir.
+O dönemin dalı `docs/son-hal-plani-20261203`, PR #49 → `main`. Güncel sürüm **0.86-test.1** (kod 89, imzalanmadı) — [sürüm kaydı](surumler/0.86-test.1.md). Tek kaynak [SON_HAL](SON_HAL.md): kararlar 3 ve 8b, uygulama durumu ve devir notu **8e**; dış servisler [S30](S30_DIS_SERVISLER.md); kararların özeti [ADR-025](KARAR_GUNLUGU.md). S1–S31 ve D2–D16 kodlandı; sıradaki: D13 (açık PR'lar) → D1 (son commit'ten imzasız APK) → Termux'ta imza → kurulum → uygulama içi kabul sihirbazı (S29) + S17 gerçek iş. Aşağıdaki GEL-025 ve daha eski bölümler tarihseldir.
 
 ## 1 Aralık 2026 · GEL-025 / 0.85-test.1 Yaşayan Otomasyon geliştirmesi (tarihsel)
 
