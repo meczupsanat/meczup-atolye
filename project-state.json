@@ -104,7 +104,7 @@
     "gel026_architecture_evolution": "docs/gelistirmeler/GEL-026-mimari-evrim-ve-esin-plani.md",
     "final_scope": "docs/SON_HAL.md"
   },
-  "next_action": "0.86-test.2 main'de (12 Aralık, ADR-026: PR #49 merge commit; depo tek main dalı, eski noktalar arsiv/ etiketlerinde). Sıradaki tek iş: depoyu yeniden Private yap (sahip) → S29 kabul sihirbazına devam (tablette temiz kurulum 11 Aralık) → bulunan sorunlar main'den açılan ayrı fix/ PR'larıyla, sürüm başına bir PR → S17 ölçütü sahiple yeniden netleşecek; ardından Dİ-7, Dİ-8, Dİ-5; Eşik yayınından sonra onaylı Dİ-9, Dİ-10, Dİ-11.",
+  "next_action": "0.86-test.2 main'de (12 Aralık, ADR-026: PR #49 merge commit; depo tek main dalı, eski noktalar arsiv/ etiketlerinde). Sıradaki tek iş: depoyu yeniden Private yap (sahip) → S29 kabul sihirbazına devam (tablette temiz kurulum 11 Aralık) → bulunan sorunlar main'den açılan ayrı fix/ PR'larıyla, sürüm başına bir PR → S17 ölçütü sahiple yeniden netleşecek; ardından Dİ-8, Dİ-5 (Dİ-7 depo düzeni PR'ında yapıldı); Eşik yayınından sonra onaylı Dİ-9, Dİ-10, Dİ-11.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,
