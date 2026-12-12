@@ -2,7 +2,7 @@
 
 ## 12 Aralık 2026 · 0.86-test.2 `main`de (güncel)
 
-Aktif dal `main`. Güncel sürüm **0.86-test.2** (kod 90, imzalanmadı) — [sürüm kaydı](surumler/0.86-test.2.md). PR #49 merge commit ile, ardından depo düzeni PR'ı `main`e alındı ([ADR-026](KARAR_GUNLUGU.md)). `main` dışında kalıcı dal yok; eski geri dönüş ve reddedilen iş noktaları `arsiv/` etiketlerinde. Uygulama tablete temiz kuruldu (11 Aralık); S29 kabul sihirbazı sürüyor. Yeni iş `main`den açılan ayrı `fix/` veya `feature/` dalında, sürüm başına bir PR ile. Sıradaki: depo yeniden Private (sahip) → S29 kabulüne devam → bulunan sorunlar ayrı PR'larla.
+Aktif dal `main`. Güncel sürüm **0.86-test.2** (kod 90, imzalanmadı) — [sürüm kaydı](surumler/0.86-test.2.md). PR #49 merge commit ile, ardından depo düzeni PR'ı `main`e alındı ([ADR-026](KARAR_GUNLUGU.md)). `main` dışında kalıcı dal yok; eski geri dönüş noktaları `arsiv/` etiketlerinde. Uygulama tablete temiz kuruldu (11 Aralık); S29 kabul sihirbazı sürüyor. Yeni iş `main`den açılan ayrı `fix/` veya `feature/` dalında, sürüm başına bir PR ile. Sıradaki: depo yeniden Private (sahip) → S29 kabulüne devam → bulunan sorunlar ayrı PR'larla.
 
 ## 9 Aralık 2026 · 0.86-test.2 Kapanış adayı
 
