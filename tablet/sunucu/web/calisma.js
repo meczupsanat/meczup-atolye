@@ -1444,7 +1444,7 @@ async function showPublication(draft = {}, selectedId = '', connections = false)
     }
     const editor = element('details');
     editor.open = Boolean(draft.title);
-    editor.append(element('summary', draft.id ? 'Yayın taslağını düzelt' : 'Elle seçenekler · yeni yayın taslağı'));
+    editor.append(element('summary', elleLabel(editor, draft.id ? 'Yayın taslağını düzelt' : 'Elle seçenekler · yeni yayın taslağı')));
     const platform = studioSelect(status.platforms.map(value => [value, value]));
     const mode = studioSelect(Object.entries(publicationModes));
     const account = studioControl('input', {required:true, maxLength:100, placeholder:'Kanal veya hesap adı'});
@@ -2344,9 +2344,18 @@ function elleSecenekler(...children) {
   return details;
 }
 
+// Yol haritası 13: "Elle seçenekler · X" ekranda kutu değil, küçük "elle yap · X" bağlantısı olarak durur.
+function elleLabel(details, label) {
+  if (!/^Elle seçenekler/.test(label)) return label;
+  details.classList.add('elle');
+  const rest = label.replace(/^Elle seçenekler\s*·?\s*/, '');
+  return rest ? 'elle yap · ' + rest : 'elle yap';
+}
+
 function companyDetails(label) {
   const details = element('details');
-  details.append(element('summary', label));
+  // Yol haritası 13: "Elle seçenekler" kutu değil, küçük "elle yap" bağlantısı (stil.css details.elle).
+  details.append(element('summary', elleLabel(details, label)));
   return details;
 }
 

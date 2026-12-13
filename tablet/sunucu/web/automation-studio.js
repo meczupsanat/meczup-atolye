@@ -735,9 +735,9 @@ function renderLivingAutomationSection(onReload, part = 'all') {
     if (flow) host.append(commCard);
 
     // 6. Optional manual topic trigger (tucked inside collapsible details, never primary UI)
-    const manualBox = element('details', '', 'studio-record');
+    const manualBox = element('details');
     // M17-c6: gündem ve rutin yorumlar için taslaklar kendiliğinden yazılır; belirli bir konu sahibin seçimi.
-    manualBox.append(element('summary', 'Elle seçenekler · belirli bir konu için taslak'));
+    manualBox.append(element('summary', elleLabel(manualBox, 'Elle seçenekler · belirli bir konu için taslak')));
     const topic = studioControl('input', {required: true, maxLength: 300, placeholder: 'Örn. Yeni beste ipucu, edebiyat sözü, gündem notu…'});
     const plat = studioSelect([['x', 'X (Twitter)'], ['instagram', 'Instagram'], ['youtube', 'YouTube Topluluk / Shorts'], ['tiktok', 'TikTok']]);
     const fmt = studioSelect([['', 'Otomatik biçim'], ['kisa_fikir', 'Kısa fikir'], ['tartisma', 'Tartışma'], ['anket', 'Anket'], ['uzun_yazi', 'Uzun yazı']]);
