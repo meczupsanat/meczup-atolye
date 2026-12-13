@@ -95,7 +95,30 @@ def bump(version: str, code: int | None = None, branch: str | None = None,
         cur['base_source_commit'] = base
     state['updated_at'] = day
     state_p.write_text(json.dumps(state, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
-    return {'old': [old_version, old_code], 'new': [version, code], 'record': record_rel, 'record_created': created}
+    budget = _budget_entry(root, version, day)
+    return {'old': [old_version, old_code], 'new': [version, code], 'record': record_rel, 'record_created': created,
+            'budget': budget}
+
+
+def _budget_entry(root: Path, version: str, day: str):
+    """Yol haritası 22: yeni sürüm ekran bütçesine (pencere, form) bugünkü sayıyla girer."""
+    rules_p = root / 'docs/m3_ekran_kararlari.json'
+    script = root / 'scripts/ekran_envanteri.py'
+    if not rules_p.exists() or not script.exists():
+        return None
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('ekran_envanteri_bump', script)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    counts = module.budget()
+    rules = json.loads(rules_p.read_text(encoding='utf-8'))
+    entries = rules.setdefault('butce', [])
+    if any(e.get('sürüm') == version for e in entries):
+        return None
+    entry = {'sürüm': version, **counts, 'not': f'{day} sürüm yükseltmesi.'}
+    entries.append(entry)
+    rules_p.write_text(json.dumps(rules, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
+    return entry
 
 
 def main(argv: list[str] | None = None) -> int:
