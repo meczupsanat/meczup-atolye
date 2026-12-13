@@ -1924,6 +1924,45 @@ async function showGoogleReports() {
   panel.append(elleSecenekler(form.form, output));
 }
 
+// Yol haritası 23: "Bu sürümde ne değişti". Yeni sürümün ilk açılışında Bugün'ün başında tek satır bağlantı
+// durur (açılır pencereyle araya girmez); dokununca pencere açılır ve satır kalkar. Sahibin dilinde yazılır.
+let releaseNotesWaiting = null;
+async function checkReleaseNotes() {
+  if (isPhone || (typeof arayuzTuruKipi !== 'undefined' && arayuzTuruKipi)) return null;
+  const data = await api('/api/surum-notlari').catch(() => null);
+  if (!data || !data.lines?.length) return null;
+  let seen = '';
+  try { seen = localStorage.getItem('meczup-gorulen-surum') || ''; } catch {}
+  releaseNotesWaiting = seen === data.version ? null : data;
+  byId('open-today').classList.toggle('has-release', Boolean(releaseNotesWaiting));  // Bugün düğmesinde küçük nokta
+  if (releaseNotesWaiting) refreshToday(true);
+  return releaseNotesWaiting;
+}
+
+function showReleaseNotes(data) {
+  try { localStorage.setItem('meczup-gorulen-surum', data.version); } catch {}
+  releaseNotesWaiting = null;
+  byId('open-today').classList.remove('has-release');
+  const panel = studioSection('Bu sürümde ne değişti');
+  panel.append(element('p', 'Sürüm ' + data.version + '. Bir pencere boş ya da hatalı açılırsa Hata kaydına kendiliğinden düşer.'));
+  const list = element('ul');
+  for (const line of data.lines) list.append(element('li', line));
+  panel.append(list);
+  return panel;
+}
+
+function releaseNotesLink() {
+  const data = releaseNotesWaiting;
+  const link = element('a', 'Yeni sürüm ' + data.version + ': ne değişti?', 'today-release');
+  link.href = '#';
+  link.addEventListener('click', event => {
+    event.preventDefault();
+    showReleaseNotes(data);
+    link.remove();
+  });
+  return link;
+}
+
 // Yol haritası 21: "Kuyrukta ve yürüyen" kartı göründü mü, açıldı mı (yalnız tür ve gün; 0 token).
 // Görülüp hiç açılmayan tür için Bugün'e "gelmesin mi?" önerisi düşer; karar ve duran iş kartı sayılmaz.
 const todaySeenSent = new Map();
@@ -2046,6 +2085,7 @@ function renderToday(data) {
   for (const item of data.items) groups.get(item.lane).push(item);
   const quiet = data.items.length === 0;
   const lanes = [todayBrief(data.brief, quiet)];
+  if (releaseNotesWaiting) lanes.unshift(releaseNotesLink());
   for (const [key, label, empty] of todayLanes) {
     const items = groups.get(key);
     if (!items.length) continue;

@@ -570,6 +570,7 @@ async function refresh() {
     if (!isPhone) document.body.classList.add('desk-ready');
     if (!isPhone && firstConnection) refreshToday(true);
     if (!isPhone && firstConnection && typeof maybeShowMemorySeed === 'function') maybeShowMemorySeed();
+    if (!isPhone && firstConnection && typeof checkReleaseNotes === 'function') checkReleaseNotes();  // yol haritası 23
     if (isPhone) {
       if (typeof updatePhoneTeamStatus === 'function') updatePhoneTeamStatus(data.team_deliveries || []);
       // S9: üst satır, Onay listesi ve Meczup sohbeti telefon.js'te (masadaki bileşenlerle).

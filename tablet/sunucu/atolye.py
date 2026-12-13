@@ -245,6 +245,7 @@ STUDIO_GET.update(('/api/sonraki-tur','/api/hata-kaydi','/api/kabul','/api/sahip
 STUDIO_POST.add('/api/sahip-dokunusu')  # S28
 STUDIO_POST.add('/api/arayuz-turu')  # Yol haritası 19
 STUDIO_POST.add('/api/kart-gorunum')  # Yol haritası 21
+STUDIO_GET.add('/api/surum-notlari')  # Yol haritası 23
 STUDIO_POST.add('/api/github-taslak')  # D14(f)
 STUDIO_GET.add('/api/github-taslak')
 STUDIO_POST.add('/api/ses-yazi')  # D10: tanıma ekranı olmayan tablette kaydı yazıya çevir
@@ -2911,6 +2912,10 @@ class Handler(BaseHTTPRequestHandler):
                 return {'items': music_generation.listing(db, asset_root(), work)}
             if path == '/api/masa-notlari':
                 return {'notes': company_ops.desk_notes(db)}
+            if path == '/api/surum-notlari':
+                # Yol haritası 23: "Bu sürümde ne değişti" (sahibin dilinde; ilk açılışta bir kez gösterilir)
+                notes = json.loads((ROOT / 'surum_notlari.json').read_text(encoding='utf-8'))
+                return {'version': build_info.VERSION, 'lines': notes['surumler'].get(build_info.VERSION, [])}
             if path == '/api/bugun':
                 threading.Timer(0.1, suno_poll_due).start()
                 chain_voice.sync(db)

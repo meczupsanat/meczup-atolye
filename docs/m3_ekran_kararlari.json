@@ -838,9 +838,9 @@
  "butce": [
   {
    "sürüm": "0.86-test.2",
-   "pencere": 47,
+   "pencere": 48,
    "form": 107,
-   "not": "Yol haritası 22 başlangıcı (14 Aralık 2026)."
+   "not": "Yol haritası 22 başlangıcı 47 pencere (14 Aralık 2026); +1 'Bu sürümde ne değişti' (yol haritası 23)."
   }
  ]
 }

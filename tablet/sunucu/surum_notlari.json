@@ -1,0 +1,17 @@
+{
+ "aciklama": "Yol haritası 23: sahibe görünen sürüm notları. Masa yeni sürümün ilk açılışında 'Bu sürümde ne değişti' penceresini bir kez gösterir. Satırlar sahibin dilinde yazılır: ne değişti, ona ne kazandırdı. Geliştirici ayrıntısı docs/surumler/<sürüm>.md içinde kalır.",
+ "surumler": {
+  "0.86-test.2": [
+   "Bir pencere yüklenemezse artık boş kalmıyor; nedeni pencerenin içinde tek satırla yazıyor.",
+   "“Yerel işlem tamamlanamadı” yerine asıl neden yazıyor ve hata kendiliğinden Hata kaydına düşüyor.",
+   "Kabul sihirbazında Geri ile bir önceki soruya dönebiliyorsun.",
+   "Pencereler sadeleşti: iç içe kutular kalktı, elle seçenekler küçük bir “elle yap” bağlantısına indi; hiçbiri silinmedi.",
+   "Aynı olayın satırları Bugün’de tek kartta toplanıyor; hiç açmadığın bilgi kartları için “gelmesin mi?” önerisi geliyor.",
+   "Atölye her yeni sürümde pencereleri kendisi açıp deniyor; boş ya da hatalı olanı Hata kaydına yazıyor.",
+   "Telefonun Paylaş menüsünden Meczup Atölye’ye dosya gönderebiliyorsun; eser belli değilse Meczup soruyor.",
+   "Yayından önce kaynağı bilinmeyen yazı tipi, görsel ya da ses varsa yayın duruyor ve Meczup kaynağını soruyor.",
+   "Gece yedeği geçici bir hatada kendisi yeniden deniyor; seni yalnız parola ya da izin gerekince çağırıyor.",
+   "Radar ve gündem turları daha az model çağrısı yapıyor; ses dökümünün fiyatını artık sana sormuyor."
+  ]
+ }
+}
