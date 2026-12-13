@@ -2537,7 +2537,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             emit({'done': run()})
         except (ValueError, RuntimeError, OSError, sqlite3.Error, KeyError) as exc:
-            message = str(exc) if isinstance(exc, (ValueError, RuntimeError)) else 'Yerel işlem tamamlanamadı.'
+            message = str(exc) if isinstance(exc, (ValueError, RuntimeError)) else self.local_failure(exc)
             extra = getattr(exc, 'payload', None)
             try:
                 emit({'error': message, **(extra if isinstance(extra, dict) else {})})
@@ -5143,11 +5143,21 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError('Yayın durumu değişmiş veya onay süresi geçmiş.')
             return {'ok': True}
 
+    def local_failure(self, exc):
+        """Yol haritası 1: asıl hata hata kaydına (S20) yazılır, ekrana tek satır Türkçe neden gider.
+        Kayıt açılamazsa (ör. veritabanının kendisi bozuksa) neden yine gösterilir."""
+        screen = urlsplit(getattr(self, 'path', '') or '').path
+        try:
+            with database() as db:
+                return error_log.local_failure(db, exc, screen=screen)
+        except Exception:
+            return error_log.local_failure(None, exc, screen=screen)
+
     def workspace_error(self, exc):
         if isinstance(exc,PermissionError):
             self.reply(403,{'error':str(exc)})
             return
-        message = str(exc) if isinstance(exc, (ValueError, RuntimeError)) else 'Yerel işlem tamamlanamadı.'
+        message = str(exc) if isinstance(exc, (ValueError, RuntimeError)) else self.local_failure(exc)
         extra = getattr(exc, 'payload', None)
         self.reply(400, {'error': message, **(extra if isinstance(extra, dict) else {})})
 

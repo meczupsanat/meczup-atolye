@@ -122,6 +122,51 @@ def record_exception(db, exc, *, origin='server', screen='', location=''):
                   screen=screen, location=location)
 
 
+def local_reason(exc):
+    """Yol haritası 1: genel "Yerel işlem tamamlanamadı" uyarısının yerine tek satır Türkçe neden.
+    Metin özel içerik taşımaz (yalnız hata türü ve gerekirse eksik alanın adı)."""
+    import errno
+    import sqlite3
+    if isinstance(exc, sqlite3.OperationalError):
+        text = str(exc).lower()
+        if 'locked' in text or 'busy' in text:
+            return 'Veritabanı o an başka bir işle meşguldü.'
+        if 'no such table' in text or 'no such column' in text:
+            return 'Veritabanında beklenen bir tablo ya da alan yok (sürüm geçişi eksik olabilir).'
+        if 'disk' in text or 'full' in text:
+            return 'Veritabanı diske yazamadı; cihazda yer kalmamış olabilir.'
+        return 'Veritabanı işlemi tamamlanamadı.'
+    if isinstance(exc, sqlite3.IntegrityError):
+        return 'Kayıt veritabanı kuralına takıldı; aynı kayıt zaten var olabilir.'
+    if isinstance(exc, sqlite3.Error):
+        return 'Veritabanı işlemi tamamlanamadı.'
+    if isinstance(exc, KeyError):
+        name = scrub(exc.args[0] if exc.args else '', 40).strip("'\"")
+        return f'İstekte beklenen bir bilgi eksik ({name}).' if name else 'İstekte beklenen bir bilgi eksik.'
+    if isinstance(exc, TypeError):
+        return 'İstek beklenmeyen biçimde geldi.'
+    if isinstance(exc, FileNotFoundError):
+        return 'Gerekli bir dosya bulunamadı.'
+    if isinstance(exc, (TimeoutError,)):
+        return 'Bağlantı zaman aşımına uğradı.'
+    if isinstance(exc, ConnectionError):
+        return 'Bağlantı kurulamadı ya da koptu.'
+    if isinstance(exc, OSError):
+        if getattr(exc, 'errno', None) == errno.ENOSPC:
+            return 'Cihazda yer kalmadı.'
+        if isinstance(exc, PermissionError):
+            return 'Dosyaya erişim izni yok.'
+        return 'Dosya ya da ağ işlemi tamamlanamadı.'
+    return 'Beklenmeyen bir hata oluştu.'
+
+
+def local_failure(db, exc, *, screen=''):
+    """Yakalanan yerel hatayı hata kaydına yazar ve ekrana gidecek tek satırı döndürür."""
+    reason = local_reason(exc)
+    saved = record_exception(db, exc, origin='server', screen=screen) if db is not None else None
+    return reason + (' Hata kaydına yazıldı.' if saved else '')
+
+
 def import_android_crashes(db, data_dir):
     """S16/S20: Android yerel (Java) çökmeleri. ``CrashLog`` her çökmeyi dosyaya bir blok olarak yazar
     (``---`` ile ayrılır: ilk satır zaman, ikinci satır iş parçacığı, üçüncü satır istisna, kalanı yığın);
