@@ -2220,6 +2220,7 @@ function todayOwnerActions(item, after = () => refreshToday(true)) {
     }
     await api('/api/model-bildirim', {id: item.id, action});
     await after();
+    if (action === 'apply' && item.client_open === 'sonraki-tur' && typeof openNextRound === 'function') await openNextRound();
   };
   return [...(input ? [input] : []), studioButton(item.apply_label || 'Uygula', decide('apply')),
     studioButton('Hayır', decide('decline'))];

@@ -1721,6 +1721,17 @@ def github_send(data, requester=None):
     return {**sent, 'title': draft['title']}
 
 
+def next_round_to_github(data, requester=None):
+    """Yol haritası 28: Sonraki tur önerisi sahibin dokunuşuyla GitHub Issues'a; ağ isteği işlem dışında."""
+    identity = studio.field(data, 'id', 32)
+    with database() as db:
+        draft = scope_brake.issue_draft(db, identity)
+    sent = github_issues.send(DB.parent, draft['title'], draft['body'], requester=requester)
+    with database() as db:
+        scope_brake.mark_sent(db, draft['id'], sent['url'])
+    return {**sent, 'id': draft['id']}
+
+
 def transcribe_voice(raw, content_type):
     """D10: S19'un yedek yolu — WebView kaydı Gemini ücretsiz katmanıyla (Meczup sohbet modeli) yazıya."""
     return voice_transcribe.transcribe(raw, content_type, api_key=API_KEY, model=meczup_chat_model(),
@@ -3792,6 +3803,7 @@ class Handler(BaseHTTPRequestHandler):
                         query=studio.field(data,'query',4000,False))
             raise ValueError('Geçerli bir hafıza işlemi seç.')
         if path=='/api/sonraki-tur':
+            if data.get('action')=='github':return next_round_to_github(data)  # yol haritası 28
             with database() as db:
                 if data.get('action')=='add':return scope_brake.add_manual(db,data)
                 return scope_brake.decide(db,data)

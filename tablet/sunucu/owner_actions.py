@@ -95,6 +95,11 @@ REMEDIES = {
         'title': 'Yeni sürüm {label} hazır: güncellensin mi?',
         'done': 'Güncelleme Termux’ta başladı; bitince Android “Güncelle” onayını soracak.',
         'undone': ''},
+    'oneri_paketi': {  # Yol haritası 28: ayda bir Sonraki tur paketi; seçilenler GitHub'a iş olur
+        'kind': 'paket', 'apply': 'Paketi aç', 'device': 'tablet', 'client_open': 'sonraki-tur', 'undo': False,
+        'title': 'Bu ayın Atölye önerileri hazır: {label}',
+        'done': 'Bu ayın öneri paketi açıldı; seçtiklerini GitHub’a iş olarak gönderebilirsin.',
+        'undone': ''},
     'bos_eser': {
         'kind': 'temizlik', 'apply': 'Sil',
         'title': 'Boş duran eser silinsin mi?',
@@ -466,6 +471,16 @@ def sweep(db, now=None):
         out.append(junk)
     # M11: en az 3 gündür boş duran korumalı olmayan eserler ("Senfoni") tek satırla silme önerisi alır.
     out.extend(_sweep_empty_works(db, now))
+    # Yol haritası 28: ayda bir Sonraki tur paketi (yeni ve saklanan öneriler) Bugün'e tek satır.
+    import scope_brake
+    package = scope_brake.monthly_package(db, now)
+    if package:
+        db.execute("UPDATE owner_actions SET state='superseded' WHERE remedy='oneri_paketi' AND state='open'")
+        spec = REMEDIES['oneri_paketi']
+        out.append(_open(db, 'oneri_paketi', package['count'],
+                         'Odaların ve Meczup’un Atölye’ye dair önerileri Sonraki tur kutusunda toplandı. Seçtiğin '
+                         'öneri GitHub’a iş olarak gider; gerisi kutuda kalır, hiçbiri kendiliğinden iş başlatmaz.',
+                         subject=package['id'], title=spec['title'].format(label=f"{package['count']} öneri")))
     # Yol haritası 21: 14 günün en az 7'sinde görünüp hiç açılmayan bilgi kartı türü.
     import kart_gorunum
     for kind, days in kart_gorunum.passed(db, now):
@@ -509,6 +524,8 @@ def pending(db, device='tablet'):
             item.update(client_pref=spec['client_pref'], client_value=spec['client_value'])
         if spec.get('client_device'):
             item.update(client_device=spec['client_device'], subject=r['subject'])
+        if spec.get('client_open'):
+            item['client_open'] = spec['client_open']
         out.append(item)
     return out
 
