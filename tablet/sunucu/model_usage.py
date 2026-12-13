@@ -44,6 +44,9 @@ PRICE_SOURCES = {
     'gemini-3.8-flash-lite-tts': 'https://cloud.google.com/text-to-speech/pricing',
     'gemini-3.6-flash': 'https://cloud.google.com/vertex-ai/generative-ai/pricing',
 }
+# Ses dökümü (yol haritası 4): resmî sayfa (2026-12-13 okundu) sesi çoğu modelde metinle aynı fiyatlıyor;
+# ayrı ses girdisi fiyatı yazanlar burada (1M token başına USD sentı). Sahibe tarife sorulmaz.
+AUDIO_INPUT = {'gemini-3.1-flash-lite': 50}
 # Ajanlar/oda denetimi/odalar arası soru ücretsiz katmanda bu modelle çalışır (6q-H).
 HYDROGEN = 'gemini-4-hydrogen'
 
@@ -88,6 +91,17 @@ def _family_max(model, now=None):
     # Temkinli: tanıtım fiyatı değil standart fiyat.
     rates = [RATES[m] for m in peers]
     return (max(r[0] for r in rates), max(r[1] for r in rates))
+
+
+def audio_tariff(model, now=None):
+    """Ses dökümü için bilinen tarife: ses_tarifesi tablosunun biçiminde (1M token başına milyonda bir USD)."""
+    rate = rate_for(model, now)
+    if rate is None:
+        return None
+    input_cents = max(rate[0], AUDIO_INPUT.get(model, 0))
+    return {'model': model, 'input_rate': input_cents * 10000, 'output_rate': rate[1] * 10000,
+            'source': PRICE_SOURCES.get(model, PRICING_SOURCE), 'checked': PRICING_CHECKED + 'T00:00:00+00:00',
+            'known': True}
 
 
 def rate_for(model, now=None):

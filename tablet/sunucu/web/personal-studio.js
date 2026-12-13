@@ -646,7 +646,7 @@ if(!isPhone){
   dock.append(details,goalGroup);
   byId('open-tasks').textContent='İşler';
   byId('personal-home').hidden=true;
-  const setting=element('details');setting.append(element('summary','Diğer model bağlantıları'),studioButton('Model bağlantılarını düzenle',showAlternateModels),studioButton('Ses dökümü tarifesini kaydet',showAudioTariff));byId('desk-settings').append(setting);
+  const setting=element('details');setting.append(element('summary','Diğer model bağlantıları'),studioButton('Model bağlantılarını düzenle',showAlternateModels),elleSecenekler(studioButton('Ses dökümü tarifesini kaydet',showAudioTariff)));byId('desk-settings').append(setting);
   let pending=false;
   let chatStarted=false;
   const refresh=async()=>{
@@ -750,7 +750,7 @@ async function showWorkLessons(work,rooms){
   };scope.addEventListener('change',()=>studioAction(scope,draw));await draw();
 }
 async function showAudioTariff(){
-  const panel=studioSection('Ses dökümü tarifesi');const data=await api('/api/model-baglantilari');
+  const panel=studioSection('Ses dökümü tarifesi');panel.append(element('p','Atölye ses dökümü fiyatını bildiği model fiyatından kendisi alır. Bunu yalnız resmî sayfada farklı bir ses fiyatı görürsen doldur.','sub'));const data=await api('/api/model-baglantilari');
   const model=studioSelect(Object.entries(data.gemini_models).map(([id,name])=>[name,name]));
   const input=studioControl('input',{type:'number',min:0,step:'0.000001',required:true});const output=studioControl('input',{type:'number',min:0,step:'0.000001',required:true});const source=studioControl('input',{type:'url',required:true});
   const form=studioForm('Kontrol ettiğim ses tarifesini kaydet',async()=>{

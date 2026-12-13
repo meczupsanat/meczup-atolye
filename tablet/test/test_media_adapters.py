@@ -20,6 +20,8 @@ class AudioAdapterTest(unittest.TestCase):
         source=self.fx.details(data['source']['job'])['versions'][0]['asset']
         sharing=self.fx.api('/api/proje-islem',{'action':'share','request_id':uuid.uuid4().hex,'work':self.fx.work,'purpose':'Döküm','confirmed':True,'assets':[source]})
         self.data={'work':self.fx.work,'asset':source,'model':'gemini-3.8-flash','sharing':sharing['id'],'language':'Türkçe','request_id':uuid.uuid4().hex}
+        # Bu sınıf fiyatı bilinmeyen model yolunu sınar; bilinen fiyat yolu KnownAudioTariffTest'te (yol haritası 4).
+        unknown=patch.object(model_usage,'audio_tariff',return_value=None);unknown.start();self.addCleanup(unknown.stop)
         self.provider=Mock(return_value={'candidates':[{'content':{'parts':[{'text':json.dumps({'cues':[{'start_ms':0,'end_ms':500,'text':'Yalnız örnek kayıt.'}]})}]}}]})
 
     def approved(self):
@@ -91,3 +93,52 @@ class AudioAdapterTest(unittest.TestCase):
             self.assertEqual(self.fx.api('/api/dokum-calistir',data),result)
             self.assertEqual(connector.call_count,1)
 
+
+
+class KnownAudioTariffTest(unittest.TestCase):
+    """Yol haritası 4: Atölye ses dökümü fiyatını kendisi bilir; sahibe tarife sorulmaz."""
+    approved=AudioAdapterTest.approved
+    run_audio=AudioAdapterTest.run_audio
+
+    def setUp(self):
+        self.fx=fixtures.WorkflowOperationsTest('test_concurrent_retries_claim_only_one_execution');self.fx.setUp();self.addCleanup(self.fx.doCleanups)
+        data,_=subtitle_input(self.fx)
+        source=self.fx.details(data['source']['job'])['versions'][0]['asset']
+        sharing=self.fx.api('/api/proje-islem',{'action':'share','request_id':uuid.uuid4().hex,'work':self.fx.work,'purpose':'Döküm','confirmed':True,'assets':[source]})
+        self.data={'work':self.fx.work,'asset':source,'model':'gemini-3.8-flash','sharing':sharing['id'],'language':'Türkçe','request_id':uuid.uuid4().hex}
+        def provider(model,method,payload):
+            if method=='countTokens':return {'totalTokens':1000}
+            return {'candidates':[{'content':{'parts':[{'text':json.dumps({'cues':[{'start_ms':0,'end_ms':500,'text':'Yalnız örnek kayıt.'}]})}]}}],
+                    'usageMetadata':{'promptTokenCount':1000,'candidatesTokenCount':20}}
+        self.provider=Mock(side_effect=provider)
+
+    def test_known_price_reserves_budget_without_saved_tariff(self):
+        preview=self.approved()
+        rate=model_usage.rate_for('gemini-3.8-flash')
+        self.assertEqual(preview['tariff']['input_rate'],rate[0]*10000)
+        self.assertEqual(preview['tariff']['output_rate'],rate[1]*10000)
+        self.assertEqual(preview['tariff']['source'],model_usage.PRICE_SOURCES.get('gemini-3.8-flash',model_usage.PRICING_SOURCE))
+        self.assertIn('Bilinen model fiyatı',preview['cost_note'])
+        with atolye.database() as db:self.assertEqual(db.execute('SELECT COUNT(*) FROM audio_provider_tariffs').fetchone()[0],0)
+        result=self.run_audio(preview);self.assertEqual(len(result['outputs']),2)
+        methods=[c.args[1] for c in self.provider.call_args_list];self.assertEqual(methods,['countTokens','generateContent'])
+        with atolye.database() as db:
+            state,cost=db.execute('SELECT state,micros FROM model_usage').fetchone()
+        expected=(1000*rate[0]*10000+20*rate[1]*10000+999999)//1000000
+        self.assertEqual((state,cost),('Tamamlandı',expected))
+
+    def test_stale_saved_tariff_falls_back_to_known_price_instead_of_asking(self):
+        with atolye.database() as db:
+            db.execute('INSERT INTO audio_provider_tariffs VALUES(?,?,?,?,?)',('gemini-3.8-flash',1,1,'https://example.org/eski','2000-01-01T00:00:00+00:00'))
+        preview=self.approved()
+        self.assertEqual(preview['tariff']['input_rate'],model_usage.rate_for('gemini-3.8-flash')[0]*10000)
+
+    def test_fresh_saved_tariff_still_wins(self):
+        with atolye.database() as db:
+            media.save_tariff(db,{'model':'gemini-3.8-flash','input_rate':2000000,'output_rate':9000000,'source':'https://example.org/ses','checked':model_usage._now().isoformat(),'confirmed':True})
+        preview=self.approved();self.assertEqual(preview['tariff']['input_rate'],2000000);self.assertIn('Kayıtlı ses tarifesi',preview['cost_note'])
+
+    def test_separate_audio_input_price_is_used_where_the_page_lists_one(self):
+        tariff=model_usage.audio_tariff('gemini-3.1-flash-lite')
+        self.assertEqual(tariff['input_rate'],50*10000)
+        self.assertGreater(tariff['input_rate'],model_usage.rate_for('gemini-3.1-flash-lite')[0]*10000)

@@ -51,13 +51,14 @@ def preview(db,data,root,secret):
     project_center.require_share(db,work,receipt,'Döküm',[source])
     snapshot={'work':work,'asset':source['id'],'sha256':source['sha256'],'name':source['name'],'model':model,'language':language,'request_id':request,'sharing':receipt,'duration_ms':frames*1000/rate}
     tariff=db.execute('SELECT * FROM audio_provider_tariffs WHERE model=?',(model,)).fetchone()
-    if tariff:
-        from datetime import datetime,timezone,timedelta
-        if datetime.now(timezone.utc)-datetime.fromisoformat(tariff['checked'])>timedelta(days=30):raise ValueError('Ses tarifesi bayat; yeniden kontrol et.')
-        snapshot['tariff']=dict(tariff)
+    from datetime import datetime,timezone,timedelta
+    if tariff and datetime.now(timezone.utc)-datetime.fromisoformat(tariff['checked'])>timedelta(days=30):tariff=None
+    # Yol haritası 4: elle kaydedilmiş güncel tarife yoksa (ya da bayatsa) Atölye bildiği model fiyatını kullanır; sahibe sorulmaz.
+    tariff=dict(tariff) if tariff else model_usage.audio_tariff(model)
+    if tariff:snapshot['tariff']=tariff
     signature=hmac.new(secret.encode(),json.dumps(snapshot,sort_keys=True).encode(),hashlib.sha256).hexdigest()
     return {**snapshot,'approval':signature,'tool':'Gemini generateContent / inline WAV','count':1,
-            'estimated_cost':None,'cost_note':('Kayıtlı ses tarifesi ve countTokens ile çağrı öncesi bütçe ayrılacak; gerçek kullanım/fatura ayrıca.' if tariff else 'Ses fiyatı/hesap kotası doğrulanamadı. Maliyet bilinmiyor; metin tarifesi ses tahsilatı sayılmaz.'),
+            'estimated_cost':None,'cost_note':(('Bilinen model fiyatı' if tariff.get('known') else 'Kayıtlı ses tarifesi')+' ve countTokens ile çağrı öncesi bütçe ayrılacak; gerçek kullanım/fatura ayrıca.' if tariff else 'Ses fiyatı/hesap kotası doğrulanamadı. Maliyet bilinmiyor; metin tarifesi ses tahsilatı sayılmaz.'),
             'alternative':'Ücretsiz yerel KURGU-02: kullanıcı dökümünü hizala. Özel ses gönderilmez.',
             'sharing_scope':'Yalnız seçilen WAV; hafıza veya diğer eser dosyaları gönderilmez.'}
 
