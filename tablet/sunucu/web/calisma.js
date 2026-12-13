@@ -2051,13 +2051,14 @@ function renderToday(data) {
       const row = element('li');
       const control = studioButton('', () => openTodayItem(item));
       control.className = 'today-item';
-      const kind = {
+      const kinds = {
         team:'Ekip', agent:'Ajan', publication:'Yayın', production:'Üretim',
         hierarchy:'Meczup Paketi', character_post:'Otomatik Paylaşım',
         comment:'Yorum Yanıtı', specialist_suggestion:'Uzman Önerisi',
         research_pitch:'Bağımsız Araştırma Önerisi', skill_growth:'Beceri Gelişimi', owner_action:'Otomasyon önerisi',
         chat_offer:'Sohbet sorusu', plan_wait:'Meczup', owner_need:'Meczup soruyor'
-      }[item.kind] || item.kind;
+      };
+      const kind = kinds[item.kind] || item.kind;
       const detail = item.kind === 'team' ? roomNames[item.detail] || item.detail : item.detail;
       const key = todayItemKey(item);
       if (key) row.dataset.key = key;
@@ -2069,6 +2070,9 @@ function renderToday(data) {
       control.append(element('span', [item.work_title, kind].filter(Boolean).join(' · '), 'today-context'),
         element('strong', item.title),
         element('span', [item.status, detail, due].filter(Boolean).join(' · '), 'today-meta'));
+      // Yol haritası 20: aynı olayın öteki satırları ayrı kart olmaz; bu kartın altında görünür.
+      if (item.also?.length) control.append(element('span', 'Aynı olay: ' + item.also
+        .map(other => [kinds[other.kind] || other.kind, other.status].filter(Boolean).join(' · ')).join('; '), 'today-also'));
       row.append(control);
       // Duran Meczup işi: neden satırda; tek dokunuşla yeniden dene.
       if (item.kind === 'hierarchy' && item.lane === 'blocked') row.append(studioButton('Yeniden dene', async () => {

@@ -2464,3 +2464,6 @@ details.elle > summary {
 details.elle > summary::-webkit-details-marker { display: none; }
 details.elle[open] { padding-left: .8rem; border-left: 2px solid rgba(237, 196, 134, .30); }
 details.elle[open] > summary { color: var(--text); }
+
+/* Yol haritası 20: aynı olayın öteki satırları kartın altında küçük bir satır */
+.today-item .today-also { display: block; font-size: .82em; color: var(--muted); margin-top: 2px; }

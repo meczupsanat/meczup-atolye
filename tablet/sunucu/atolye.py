@@ -49,6 +49,7 @@ import scope_brake
 import error_log
 import build_info
 import arayuz_turu  # Yol haritası 19: arayüz turu
+import tek_kart  # Yol haritası 20: aynı olay tek kartta
 import acceptance_wizard
 import nightly_backup
 import upgrade_guard
@@ -2546,7 +2547,8 @@ def today_queue(db, work='', gemini=False):
               'detail':a['detail'],'due':None,'created':a['created'],'lane':'approval','apply_label':a['apply_label'],
               **({'client_pref':a['client_pref'],'client_value':a['client_value']} if a.get('client_pref') else {})}
              for a in owner_actions.pending(db,'tablet')] if not work else []
-    return {'items':asked+needs+actions+queue+waits, 'works':studio.rows(db.execute('SELECT id,title FROM works ORDER BY title'))}
+    # Yol haritası 20: aynı olayın satırları tek kartta (kartın altında "aynı olay" satırları kalır).
+    return {'items':tek_kart.group(db,asked+needs+actions+queue+waits), 'works':studio.rows(db.execute('SELECT id,title FROM works ORDER BY title'))}
 
 
 def task_details(db, identity):
