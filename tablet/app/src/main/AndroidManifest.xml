@@ -34,6 +34,18 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Yol haritası 26 (Dİ-9): WhatsApp'tan, galeriden ya da dosya yöneticisinden "Paylaş → Meczup Atölye".
+                 Dosya doğrudan Meczup sohbetine düşer; eser belirsizse Meczup tek satırla sorar. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
         </activity-alias>
         <receiver
             android:name=".BootReceiver"

@@ -62,6 +62,7 @@ import price_watch
 import github_issues
 import meczup_intent
 import meczup_routing
+import paylasim
 import meczup_final_read
 import desk_overview
 import company_ops
@@ -1547,6 +1548,78 @@ def apply_cover(work, publication=None):
         return []
 
 
+def store_asset(root, work, name, stream, size, request_id='', flow_request=''):
+    """Dosyayı esere kaydeder (yükleme ile Paylaş → Meczup Atölye aynı yoldan; yol haritası 26)."""
+    asset = studio.identifier()
+    target = root / asset
+    digest=hashlib.sha256()
+    try:
+        with target.open('xb') as handle:
+            remaining = size
+            while remaining:
+                chunk = stream.read(min(remaining, 1024 * 1024))
+                if not chunk:
+                    raise ValueError('Dosya aktarımı yarıda kaldı.')
+                handle.write(chunk)
+                digest.update(chunk)
+                remaining -= len(chunk)
+            handle.flush();os.fsync(handle.fileno())
+        with database() as db:
+            db.execute('BEGIN IMMEDIATE')
+            if request_id:
+                old=db.execute('SELECT * FROM upload_requests WHERE id=?',(request_id,)).fetchone()
+                if old:
+                    if (old['work'],old['name'],old['size'],old['digest'])!=(work,name,size,digest.hexdigest()):raise ValueError('Bu dosya isteği başka içerikle kullanılamaz.')
+                    target.unlink(missing_ok=True);return {'id':old['asset'],'replayed':True}
+            db.execute('INSERT INTO assets VALUES (?,?,?,?,?,?)', (asset, work, name, size, None, studio.stamp()))
+            if request_id:db.execute('INSERT INTO upload_requests VALUES (?,?,?,?,?,?)',(request_id,work,name,size,digest.hexdigest(),asset))
+            studio_automation.enqueue(db,'file:'+asset,'file_check',work,{'asset':asset})
+            try:
+                room_files.stage_pool_asset(db, root, work, asset, name)
+            except OSError:
+                pass
+            try:
+                room_files.auto_place(db, root, work, asset, name)  # M17-c5: türüne göre oda klasörüne
+            except (OSError, ValueError):
+                pass
+            kaynak_dunya.mark_owner(db, work, asset, name)  # GEL-026-C4: sahibin kendi dosyası (kaydı korunur)
+            cover_ready = kapak.on_image(db, work, asset, name)  # GEL-026-C4: beklenen kapak karesi geldi
+    except (OSError, sqlite3.Error, ValueError):
+        target.unlink(missing_ok=True)
+        raise
+    if cover_ready:
+        threading.Thread(target=apply_cover, args=(work,), daemon=True).start()
+    suno_attach(work, asset, name)
+    return {'id': asset, **flow_placement(work, asset, name, flow_request)}
+
+
+def chat_attach_followup(work_id, name, asset_id):
+    """Sohbete eklenen dosyanın ardından: Meczup tanır, bekleyen ajana ya da referansa verir → (eser adı, tanınan, cevap)."""
+    with database() as db:
+        work = studio.work_row(db, work_id)
+        seen = atelier_hierarchy.inspect_uploaded_files(db, asset_root(), work['id'], [asset_id])
+    handed = meczup_ihtiyac.answer_file(database, asset_root(), work['id'], [name],
+                                        wake=WAKE)  # M18: istenen malzeme ajana gider
+    if not handed:  # GEL-026-B7: Meczup referansın dosyasını istediyse bu odur
+        with database() as db:
+            db.execute('BEGIN IMMEDIATE')
+            handed = referans.answer_file(db, work['id'], asset_id)
+        if handed:
+            kick_reference()
+    return work['title'], seen.get('detected'), handed
+
+
+def chat_share(work, content, room='', agent=''):
+    """Yol haritası 26: bekleyen paylaşım, sahibin söylediği esere girer (0 token) → (cevap, None)."""
+    root = asset_root()
+    path, name, size = paylasim.held_file(root, content)
+    with path.open('rb') as handle:
+        result = store_asset(root, work, name, handle, size)
+    paylasim.release(root, content)
+    title, seen, handed = chat_attach_followup(work, name, result['id'])
+    return meczup_dialogue.attach_text(title, seen, handed), None
+
+
 def flow_placement(work, asset, name, request_id=''):
     """S26: karttan yüklenen klip o sahneye; başka yoldan gelen video tek eşleşmede kendiliğinden yerleşir.
     Yerleşme hatası yüklemeyi bozmaz (dosya eserde kalır, kart açık kalır)."""
@@ -1895,7 +1968,7 @@ def kick_reference():
 
 sohbet_eylem.HOOKS.update(report=chat_report, reference_kick=lambda: kick_reference())
 sohbet_eylem.HOOKS.update(drive=chat_drive, drive_pick=chat_drive_pick, trade=chat_trade, result=chat_result,
-                          result_pick=chat_result_pick, video=chat_video)
+                          result_pick=chat_result_pick, video=chat_video, paylasim=chat_share)
 
 
 def kick_suno():
@@ -3034,6 +3107,27 @@ class Handler(BaseHTTPRequestHandler):
         if not row or row['work'] != query.get('work'):
             raise PermissionError('Bu Flow isteği artık klip beklemiyor; listeyi yenile.')
 
+    def hold_share(self, query):
+        """Yol haritası 26: eseri belli olmayan paylaşım bekler; Meczup tek satırla hangi esere ekleneceğini sorar."""
+        name = studio.field(query, 'name', 200)
+        if name in ('.', '..') or any(ord(c) < 32 or c in '/\\' for c in name):
+            raise ValueError('Dosya adını kontrol et.')
+        size = int(self.headers.get('Content-Length', '0'))
+        if not 0 < size <= PHONE_FLOW_CLIP_MAX:
+            raise ValueError('Paylaşılan dosya 1 bayt ile 128 MB arasında olmalı.')
+        if self.headers.get_content_type() != 'application/octet-stream':
+            raise ValueError('Dosya biçimi geçersiz.')
+        root = asset_root()
+        root.mkdir(exist_ok=True, mode=0o700)
+        if shutil.disk_usage(root).free < size + 8 * 1024 * 1024:
+            raise ValueError('Dosyayı saklamak için yeterli alan yok.')
+        self.connection.settimeout(35)
+        with database() as db:
+            db.execute('BEGIN IMMEDIATE')
+            paylasim.purge(db, root)
+            chat = paylasim.hold(db, root, name, self.rfile, size)
+        return {'held': True, 'chat': chat}
+
     def save_asset(self, query):
         name = studio.field(query, 'name', 200)
         work = studio.field(query, 'work', 32)
@@ -3055,50 +3149,10 @@ class Handler(BaseHTTPRequestHandler):
             return production_results.receive(database, root, query, self.rfile, size)
         if query.get('job') or query.get('operation'):
             raise ValueError('Görev sonucu için onaylı üretim teklifini seç.')
-        asset = studio.identifier()
-        target = root / asset
         request_id=studio.field(query,'request_id',32,False)
         if request_id and not re.fullmatch('[0-9a-f]{32}',request_id):raise ValueError('Dosya istek kimliği geçersiz.')
-        digest=hashlib.sha256()
-        try:
-            with target.open('xb') as handle:
-                remaining = size
-                self.connection.settimeout(35)
-                while remaining:
-                    chunk = self.rfile.read(min(remaining, 1024 * 1024))
-                    if not chunk:
-                        raise ValueError('Dosya aktarımı yarıda kaldı.')
-                    handle.write(chunk)
-                    digest.update(chunk)
-                    remaining -= len(chunk)
-                handle.flush();os.fsync(handle.fileno())
-            with database() as db:
-                db.execute('BEGIN IMMEDIATE')
-                if request_id:
-                    old=db.execute('SELECT * FROM upload_requests WHERE id=?',(request_id,)).fetchone()
-                    if old:
-                        if (old['work'],old['name'],old['size'],old['digest'])!=(work,name,size,digest.hexdigest()):raise ValueError('Bu dosya isteği başka içerikle kullanılamaz.')
-                        target.unlink(missing_ok=True);return {'id':old['asset'],'replayed':True}
-                db.execute('INSERT INTO assets VALUES (?,?,?,?,?,?)', (asset, work, name, size, None, studio.stamp()))
-                if request_id:db.execute('INSERT INTO upload_requests VALUES (?,?,?,?,?,?)',(request_id,work,name,size,digest.hexdigest(),asset))
-                studio_automation.enqueue(db,'file:'+asset,'file_check',work,{'asset':asset})
-                try:
-                    room_files.stage_pool_asset(db, root, work, asset, name)
-                except OSError:
-                    pass
-                try:
-                    room_files.auto_place(db, root, work, asset, name)  # M17-c5: türüne göre oda klasörüne
-                except (OSError, ValueError):
-                    pass
-                kaynak_dunya.mark_owner(db, work, asset, name)  # GEL-026-C4: sahibin kendi dosyası (kaydı korunur)
-                cover_ready = kapak.on_image(db, work, asset, name)  # GEL-026-C4: beklenen kapak karesi geldi
-        except (OSError, sqlite3.Error, ValueError):
-            target.unlink(missing_ok=True)
-            raise
-        if cover_ready:
-            threading.Thread(target=apply_cover, args=(work,), daemon=True).start()
-        suno_attach(work, asset, name)
-        return {'id': asset, **flow_placement(work, asset, name, query.get('flow_request') or '')}
+        self.connection.settimeout(35)
+        return store_asset(root, work, name, self.rfile, size, request_id, query.get('flow_request') or '')
 
     def run_model_review(self, path, data):
         if not API_KEY:
@@ -5456,26 +5510,25 @@ class Handler(BaseHTTPRequestHandler):
                 if path == '/api/eser-dosya':
                     upload_query = dict(parse_qsl(request.query, keep_blank_values=True))
                     chat_attach = upload_query.get('chat_attach') == '1'  # M12: sohbetten dosya (telefon da)
-                    if chat_attach:
-                        self.chat_attach_target(upload_query)
-                    elif getattr(self, 'phone_session', False):
-                        self.phone_flow_clip(upload_query)
-                    result = self.save_asset(upload_query)
-                    if chat_attach:
+                    shared = chat_attach and upload_query.get('share') == '1'  # yol haritası 26: Android paylaşımı
+                    if shared:
+                        upload_query['work'] = ''
                         with database() as db:
-                            work = studio.work_row(db, upload_query['work'])
-                            seen = atelier_hierarchy.inspect_uploaded_files(db, asset_root(), work['id'], [result['id']])
-                        handed = meczup_ihtiyac.answer_file(database, asset_root(), work['id'], [upload_query['name']],
-                                                            wake=WAKE)  # M18: istenen malzeme ajana gider
-                        if not handed:  # GEL-026-B7: Meczup referansın dosyasını istediyse bu odur
-                            with database() as db:
-                                db.execute('BEGIN IMMEDIATE')
-                                handed = referans.answer_file(db, work['id'], result['id'])
-                            if handed:
-                                kick_reference()
+                            upload_query['work'] = paylasim.choose_work(db, studio.field(upload_query, 'name', 200))
+                    if shared and not upload_query['work']:
+                        result = self.hold_share(upload_query)
+                    else:
+                        if chat_attach:
+                            self.chat_attach_target(upload_query)
+                        elif getattr(self, 'phone_session', False):
+                            self.phone_flow_clip(upload_query)
+                        result = self.save_asset(upload_query)
+                    if chat_attach and not result.get('held'):
+                        title, seen, handed = chat_attach_followup(upload_query['work'], upload_query['name'],
+                                                                   result['id'])
                         with database() as db:
-                            result['chat'] = meczup_dialogue.attach_turn(db, work['title'], [upload_query['name']],
-                                                                         seen.get('detected'), answer=handed)
+                            result['chat'] = meczup_dialogue.attach_turn(db, title, [upload_query['name']],
+                                                                         seen, answer=handed)
                 elif path == '/api/ses-yazi':
                     if getattr(self, 'phone_session', False) or self.client_address[0] not in ('127.0.0.1', '::1'):
                         raise ValueError('Sesle yazma bu yoldan yalnız tablette çalışır.')

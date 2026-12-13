@@ -2168,6 +2168,11 @@ function todayOfferActions(item, row, after = () => refreshToday(true)) {
 
 // M15: Android bildirimine dokununca (TabletActivity) Bugün açılır, ilgili bölüm genişler, satıra gidilir.
 window.atolyeOpen = async function atolyeOpen(target, key = '') {
+  if (target === 'meczup') {  // yol haritası 26: Android'den paylaşılan dosya Meczup sohbetine düştü
+    if (typeof deskDialog !== 'undefined' && deskDialog?.open) deskDialog.close();
+    if (typeof showMeczupChat === 'function') await showMeczupChat('', true);
+    return;
+  }
   if (target !== 'onay') return;
   if (isPhone) { if (typeof setPhoneTab === 'function') setPhoneTab('approvals'); return; }
   if (typeof deskDialog !== 'undefined' && deskDialog?.open) deskDialog.close();

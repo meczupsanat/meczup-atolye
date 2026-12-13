@@ -393,14 +393,19 @@ def complete(db,claim,answer):
     return {'id':identity,'reply':text,'created_task':False}
 
 
+def attach_text(work_title, detected, answer=None):
+    """Eklenen dosyanın tek satırlık sohbet cevabı (yol haritası 26: paylaşım sorusunun cevabında da kullanılır)."""
+    lines = [str(x) for x in (detected or [])][:6]
+    tail = (' ' + answer) if answer else ' Ne yapmamı istersin?'  # M18: istenen malzemeyse ajana gitti
+    return ('Dosya “' + work_title + '” eserine eklendi.' + (' Tanıdığım: ' + '; '.join(lines) + '.' if lines else '')
+            + tail)
+
+
 def attach_turn(db, work_title, names, detected, answer=None):
     """M12: sohbetten (telefondan da) eklenen dosya sohbete tek tur olarak düşer: hangi esere girdi, Meczup ne
     tanıdı. Model çağrısı yok (0 token); ne yapılacağını sahip bir sonraki mesajda söyler."""
     message = '📎 ' + ', '.join(names)[:900]
-    lines = [str(x) for x in (detected or [])][:6]
-    tail = (' ' + answer) if answer else ' Ne yapmamı istersin?'  # M18: istenen malzemeyse ajana gitti
-    answer = ('Dosya “' + work_title + '” eserine eklendi.' + (' Tanıdığım: ' + '; '.join(lines) + '.' if lines else '')
-              + tail)
+    answer = attach_text(work_title, detected, answer)
     identity = studio.identifier()
     db.execute('INSERT INTO meczup_conversation VALUES(?,?,?,?,?,?,?,?,?)',
                (identity, studio.identifier(), message, answer[:12000], 'local', 'Yerel', 0, '', studio.stamp()))

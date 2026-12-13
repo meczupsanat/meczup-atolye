@@ -11,7 +11,9 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.database.Cursor;
 import android.net.Uri;
+import android.provider.OpenableColumns;
 import android.widget.Toast;
 import android.os.Build;
 import android.os.Bundle;
@@ -47,11 +49,16 @@ import androidx.webkit.WebViewFeature;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URLEncoder;
+import java.security.SecureRandom;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -68,6 +75,11 @@ public final class TabletActivity extends ComponentActivity {
     /** M15: bildirime dokunulunca açılacak Onay satırının anahtarı (sayfa yüklenince iletilir). */
     private String pendingOpen;
     private String adminCode;
+    /** Yol haritası 26: "Paylaş → Meczup Atölye" ile gelen dosyalar (sunucu hazır olunca Meczup sohbetine gider). */
+    private final ArrayList<Uri> pendingShares = new ArrayList<>();
+    private static final int SHARE_LIMIT = 20;
+    private boolean openChatAfterShare;
+    private static final long SHARE_MAX_BYTES = 128L * 1024 * 1024;
     private SaveRequest pendingSave;
     private ValueCallback<Uri[]> pendingFiles;
     private Messenger server;
@@ -188,6 +200,7 @@ public final class TabletActivity extends ComponentActivity {
                 if (isLocal(Uri.parse(url))) {
                     renderDeviceControls();
                     deliverOpenRequest();
+                    deliverChatOpen();
                 }
             }
 
@@ -281,6 +294,7 @@ public final class TabletActivity extends ComponentActivity {
         setContentView(root);
         showWaiting("Meczup Atölye · Sunucu hazır olduğunda çalışma ekranı açılır.");
         takeOpenRequest(getIntent());
+        takeShare(getIntent());
     }
 
     @Override
@@ -289,6 +303,8 @@ public final class TabletActivity extends ComponentActivity {
         setIntent(intent);
         takeOpenRequest(intent);
         deliverOpenRequest();
+        takeShare(intent);
+        deliverShares();
     }
 
     @Override
@@ -308,6 +324,124 @@ public final class TabletActivity extends ComponentActivity {
         String key = intent.getStringExtra(WorkshopService.OPEN_KEY);
         pendingOpen = key == null ? "" : key;
         intent.removeExtra(WorkshopService.OPEN_TARGET);
+    }
+
+    /** Yol haritası 26: paylaşılan dosyaların adresleri alınır; niyet bir daha işlenmesin diye boşaltılır. */
+    @SuppressWarnings("deprecation")
+    private void takeShare(Intent intent) {
+        if (intent == null) return;
+        String action = intent.getAction();
+        ArrayList<Uri> found = new ArrayList<>();
+        if (Intent.ACTION_SEND.equals(action)) {
+            Uri one = intent.getParcelableExtra(Intent.EXTRA_STREAM);
+            if (one != null) found.add(one);
+        } else if (Intent.ACTION_SEND_MULTIPLE.equals(action)) {
+            ArrayList<Uri> many = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+            if (many != null) for (Uri uri : many) if (uri != null) found.add(uri);
+        } else {
+            return;
+        }
+        intent.setAction(Intent.ACTION_MAIN);
+        intent.removeExtra(Intent.EXTRA_STREAM);
+        if (found.isEmpty()) {
+            Toast.makeText(this, "Meczup Atölye'ye yalnız dosya paylaşılabilir.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        for (Uri uri : found) {
+            if (pendingShares.size() >= SHARE_LIMIT) break;
+            if ("content".equals(uri.getScheme()) || "file".equals(uri.getScheme())) pendingShares.add(uri);
+        }
+        if (localPage == null) Toast.makeText(this, "Atölye açılınca dosya Meczup sohbetine gelecek.", Toast.LENGTH_SHORT).show();
+    }
+
+    /** Paylaşılan dosyalar yerel sunucuya sohbet eki olarak gider; eseri sunucu bulur ya da Meczup sorar. */
+    private void deliverShares() {
+        if (pendingShares.isEmpty() || localPage == null || adminCode == null) return;
+        ArrayList<Uri> uris = new ArrayList<>(pendingShares);
+        pendingShares.clear();
+        Uri base = localPage;
+        String code = adminCode;
+        new Thread(() -> {
+            int sent = 0;
+            int failed = 0;
+            for (Uri uri : uris) {
+                if (uploadShare(base, code, uri)) sent++;
+                else failed++;
+            }
+            int ok = sent;
+            int bad = failed;
+            runOnUiThread(() -> {
+                if (ok > 0) {
+                    openChatAfterShare = true;
+                    deliverChatOpen();
+                }
+                String text = bad == 0 ? (ok == 1 ? "Dosya Meczup sohbetine geldi." : ok + " dosya Meczup sohbetine geldi.")
+                        : bad + " dosya alınamadı (128 MB'tan büyük ya da okunamıyor).";
+                Toast.makeText(this, text, bad == 0 ? Toast.LENGTH_SHORT : Toast.LENGTH_LONG).show();
+            });
+        }, "atolye-share").start();
+    }
+
+    /** Sayfa hazırsa Meczup sohbetini açar; değilse sayfa yüklenince yeniden denenir. */
+    private void deliverChatOpen() {
+        if (!openChatAfterShare || localPage == null) return;
+        panel.evaluateJavascript("(function(){if(!window.atolyeOpen)return false;window.atolyeOpen('meczup','');return true;})()",
+                value -> { if ("true".equals(value)) openChatAfterShare = false; });
+    }
+
+    private boolean uploadShare(Uri base, String code, Uri uri) {
+        String name = "paylasilan-dosya";
+        try (Cursor cursor = getContentResolver().query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst() && !cursor.isNull(0)) name = cursor.getString(0);
+        } catch (RuntimeException ignored) {
+            // adı okunamazsa genel ad kalır
+        }
+        if (name == null && uri.getLastPathSegment() != null) name = uri.getLastPathSegment();
+        name = (name == null ? "" : name).replaceAll("[/\\\\\\p{Cntrl}]", "_").trim();
+        if (name.isEmpty() || ".".equals(name) || "..".equals(name)) name = "paylasilan-dosya";
+        if (name.length() > 200) name = name.substring(name.length() - 200);
+        File copy = null;
+        HttpURLConnection connection = null;
+        try {
+            copy = File.createTempFile("paylasim", ".bin", getCacheDir());
+            long size = 0;
+            try (InputStream input = getContentResolver().openInputStream(uri);
+                 OutputStream output = new FileOutputStream(copy)) {
+                if (input == null) return false;
+                byte[] buffer = new byte[65536];
+                for (int count; (count = input.read(buffer)) != -1;) {
+                    size += count;
+                    if (size > SHARE_MAX_BYTES) return false;
+                    output.write(buffer, 0, count);
+                }
+            }
+            if (size == 0) return false;
+            byte[] random = new byte[16];
+            new SecureRandom().nextBytes(random);
+            StringBuilder request = new StringBuilder();
+            for (byte b : random) request.append(String.format(Locale.ROOT, "%02x", b));
+            URL url = new URL(base + "api/eser-dosya?name=" + URLEncoder.encode(name, "UTF-8")
+                    + "&chat_attach=1&share=1&request_id=" + request);
+            connection = (HttpURLConnection) url.openConnection();
+            connection.setInstanceFollowRedirects(false);
+            connection.setConnectTimeout(5000);
+            connection.setReadTimeout(60000);
+            connection.setDoOutput(true);
+            connection.setRequestMethod("POST");
+            connection.setFixedLengthStreamingMode(size);
+            connection.setRequestProperty("Authorization", "Bearer " + code);
+            connection.setRequestProperty("Content-Type", "application/octet-stream");
+            try (InputStream input = new FileInputStream(copy); OutputStream output = connection.getOutputStream()) {
+                byte[] buffer = new byte[65536];
+                for (int count; (count = input.read(buffer)) != -1;) output.write(buffer, 0, count);
+            }
+            return connection.getResponseCode() == 200;
+        } catch (IOException | SecurityException | IllegalArgumentException failure) {
+            return false;
+        } finally {
+            if (connection != null) connection.disconnect();
+            if (copy != null && !copy.delete()) copy.deleteOnExit();
+        }
     }
 
     /** M15: Bugün açılır, "Onay bekliyor" bölümü genişler, bildirimdeki satıra gidilir. */
@@ -433,6 +567,7 @@ public final class TabletActivity extends ComponentActivity {
             status.setVisibility(View.GONE);
             start.setVisibility(View.GONE);
             requestBatteryExemptionOnce();
+            deliverShares();
             showExportState(values.getString("export", ""));
             importButton.setVisibility(View.GONE);
             panel.setVisibility(View.VISIBLE);
