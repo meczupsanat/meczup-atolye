@@ -2152,7 +2152,7 @@ def _ask_gemini_once(model, prompt, work='', subject='', purpose='Gemini', *, re
             charge = 0 if free_tier else model_usage.estimate(model, input_tokens, total_output)
             if charge is not None:
                 model_usage.finish(database, identity, charge, input_tokens, total_output,
-                                   note='Ücretsiz katman (0 $).' if free_tier else '')
+                                   note=model_usage.usage_note(free_tier, usage.get('cachedContentTokenCount')))
         candidates = data.get('candidates') or []
         parts = candidates[0].get('content', {}).get('parts', []) if candidates else []
         answer = ''.join(part.get('text', '') for part in parts if not part.get('thought')).strip()

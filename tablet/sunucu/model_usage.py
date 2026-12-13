@@ -51,6 +51,15 @@ AUDIO_INPUT = {'gemini-3.1-flash-lite': 50}
 HYDROGEN = 'gemini-4-hydrogen'
 
 
+def usage_note(free_tier, cached_tokens=None):
+    """Defter notu. Yol haritası 25: Gemini'nin kendi önbelleğinden okuduğu giriş payı görünür olsun; ücret
+    temkinli kalır (önbellek indirimi düşülmeden tam giriş fiyatıyla sayılır)."""
+    parts = ['Ücretsiz katman (0 $).'] if free_tier else []
+    if type(cached_tokens) is int and cached_tokens > 0:
+        parts.append(f'Girişin {cached_tokens} tokenı önbellekten okundu.')
+    return ' '.join(parts)
+
+
 def _now():
     return datetime.now(timezone.utc)
 

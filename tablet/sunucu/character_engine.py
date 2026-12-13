@@ -1833,6 +1833,105 @@ def _meczup_filter_radar_signal(db, headline, excerpt, *, free_model_call=None):
     return {'keep': True, 'rooms': target_rooms, 'note': note}
 
 
+RADAR_BATCH_MAX = 8
+# Yol haritası 25: bir radar turu (süzgeç + derin dalış) ve bir gündem sentezi turu en çok bu kadar model
+# çağrısı yapar. Ölçüm: 20 taze kaynaklı ilk gündem turu kaynak başına 2 çağrıyla 40 çağrı yapıyordu.
+# Tavan dolunca kalan adımlar yerel kurala düşer; okunamayan kaynak sonraki turda (10 dk sonra) okunur.
+RADAR_CYCLE_MODEL_CAP = 12
+AGENDA_CYCLE_MODEL_CAP = 12
+
+
+class ModelCapReached(RuntimeError):
+    pass
+
+
+def _capped_calls(free_model_call, model_call_by_tier, cap):
+    """Aynı tur içindeki ücretsiz ve katmanlı çağrıları tek sayaçta toplar; tavan dolunca çağrı gitmez."""
+    used = {'calls': 0, 'capped': False}
+
+    def take():
+        if used['calls'] >= cap:
+            used['capped'] = True
+            raise ModelCapReached('Bu turun model çağrısı tavanı doldu; yerel kural kullanıldı.')
+        used['calls'] += 1
+
+    free = None
+    if callable(free_model_call):
+        def free(prompt):
+            take()
+            return free_model_call(prompt)
+    tier = None
+    if callable(model_call_by_tier):
+        def tier(level, prompt):
+            take()
+            return model_call_by_tier(level, prompt)
+    return free, tier, used
+
+
+def _parse_json_object(raw):
+    raw = str(raw or '').strip()
+    if raw.startswith('```'):
+        raw = raw.strip('`')
+        if raw.lower().startswith('json'):
+            raw = raw[4:].strip()
+    s, e = raw.find('{'), raw.rfind('}')
+    if s == -1 or e <= s:
+        return None
+    parsed = json.loads(raw[s:e + 1])
+    return parsed if isinstance(parsed, dict) else None
+
+
+def _meczup_filter_radar_batch(db, events, *, free_model_call=None):
+    """Yol haritası 25: radar bulgularını tek model çağrısıyla toplu okur (eskiden her bulguya bir çağrı ve
+    yalnız ilk ikisine bakılırdı). Her bulgu için {'keep','rooms','note','score'} döner; model cevap vermezse
+    ya da bir bulguyu atlarsa o bulgu yerel kuralla değerlendirilir."""
+    verdicts = [dict(_meczup_filter_radar_signal(db, ev['title'], ev['body']), score=None) for ev in events]
+    pending = [i for i, v in enumerate(verdicts) if v['keep']]
+    if not callable(free_model_call) or not pending:
+        return verdicts
+    work_list, principles = _studio_context_summary(db)
+    valid_keys = ', '.join(studio.ROOMS.keys())
+    # Değişmeyen talimat başta, değişen bulgular sonda: Gemini aynı başlangıcı kendi önbelleğinden okur.
+    lines = '\n'.join(
+        f"{n}. Başlık: {studio.clip(events[i]['title'], 160)} | Özet: {studio.clip(events[i]['body'], 280)}"
+        for n, i in enumerate(pending, 1))
+    prompt = (
+        "Sen Meczup Atölye'nin baş koordinatörüsün. Tasarı Odası radarda aşağıdaki taze gelişmeleri yakaladı. "
+        "Her biri için ayrı karar ver: sanat, kültür, üretim, fırsat, pazarlama veya finans açısından Meczup Atölye "
+        "için değerliyse en uygun 1–3 odayı seç; alakasız gürültüyse keep=false yaz.\n" + RELEVANCE_RULE + "\n"
+        f"Geçerli oda anahtarları: {valid_keys}\n"
+        f"Mevcut eserler (örnek/bağlam): {work_list}." + (f" İlkeler: {principles}." if principles else '') + "\n"
+        'YALNIZCA geçerli JSON döndür: {"items":[{"no":1,"alaka":7,"keep":true,"rooms":["Müzisyen"],'
+        '"note":"1 cümle Türkçe gerekçe"}]}\n'
+        "Bulgular:\n" + lines
+    )
+    try:
+        parsed = _parse_json_object(free_model_call(prompt))
+    except Exception:
+        return verdicts
+    answers = (parsed or {}).get('items')
+    if not isinstance(answers, list):
+        return verdicts
+    for item in answers:
+        if not isinstance(item, dict):
+            continue
+        no = item.get('no')
+        if type(no) is not int or not 1 <= no <= len(pending):
+            continue
+        i = pending[no - 1]
+        score = _relevance(item)
+        keep = bool(item.get('keep', True)) and not (score is not None and score < RELEVANCE_MIN)
+        note = studio.clip(str(item.get('note') or '').strip(), 320)
+        if not keep:
+            verdicts[i] = {'keep': False, 'rooms': [], 'score': score,
+                           'note': note or 'Meczup süzgeci: İlgisiz gündem elendi.'}
+            continue
+        rooms = [r for r in (item.get('rooms') or []) if r in studio.ROOMS]
+        verdicts[i] = {'keep': True, 'score': score, 'rooms': list(dict.fromkeys(rooms))[:3] or verdicts[i]['rooms'],
+                       'note': note or verdicts[i]['note']}
+    return verdicts
+
+
 def tasari_radar_cycle(
     database, *, force=False, fetcher=None, free_model_call=None,
     model_call_by_tier=None, now=None, root=None, max_signals=2, stop=None,
@@ -1847,6 +1946,9 @@ def tasari_radar_cycle(
     import studio_automation
     if stop is not None and stop.is_set():
         return {'ran': False, 'reason': 'stopped', 'signals': 0, 'routed': 0, 'filtered': 0, 'deep_dives': []}
+    synth_free, synth_tier = free_model_call, model_call_by_tier  # gündem sentezinin kendi tavanı var
+    free_model_call, model_call_by_tier, usage = _capped_calls(free_model_call, model_call_by_tier,
+                                                               RADAR_CYCLE_MODEL_CAP)
     ref = now or datetime.now(timezone.utc)
     now_iso = ref.astimezone(timezone.utc).isoformat(timespec='microseconds')
     with database() as db:
@@ -1896,11 +1998,21 @@ def tasari_radar_cycle(
 
     routed_count, filtered_count = 0, 0
     deep_dives = []
-    for ev in fresh_items[:max(1, int(max_signals or 2))]:
+    batch = fresh_items[:RADAR_BATCH_MAX]
+    verdicts = []
+    if batch and not (stop is not None and stop.is_set()):
+        with database() as db:
+            verdicts = _meczup_filter_radar_batch(db, batch, free_model_call=free_model_call)
+    # Toplu okumadan sonra en ilgili bulgular derin dalışa gider (puansızlar sonda); kalanlar gündem havuzunda.
+    order = sorted(range(len(verdicts)), key=lambda i: (not verdicts[i]['keep'],
+                                                         -(verdicts[i].get('score') or -1), i))
+    routed_slots = max(1, int(max_signals or 2))
+    for i in order:
+        ev, verdict = batch[i], verdicts[i]
         if stop is not None and stop.is_set():
             break
-        with database() as db:
-            verdict = _meczup_filter_radar_signal(db, ev['title'], ev['body'], free_model_call=free_model_call)
+        if verdict['keep'] and routed_count >= routed_slots:
+            continue
         if not verdict['keep']:
             filtered_count += 1
             with database() as db:
@@ -1951,8 +2063,8 @@ def tasari_radar_cycle(
     if routed_count > 0 and not (stop is not None and stop.is_set()):
         synth = agenda_research_cycle(
             database,
-            model_call_by_tier=model_call_by_tier,
-            free_model_call=free_model_call,
+            model_call_by_tier=synth_tier,
+            free_model_call=synth_free,
             now=ref,
             root=root,
         )
@@ -1963,6 +2075,8 @@ def tasari_radar_cycle(
         'filtered': filtered_count,
         'deep_dives': deep_dives,
         'error': err,
+        'model_calls': usage['calls'] + int(synth.get('model_calls') or 0),
+        'model_capped': usage['capped'] or bool(synth.get('model_capped')),
         **{k: v for k, v in synth.items() if k in ('posts_created', 'pitches_created', 'lessons_created', 'skills_proposed', 'opportunities_created')},
     }
 
@@ -2534,6 +2648,11 @@ def agenda_research_cycle(
         'pitches': [],
     }
 
+    free_model_call, model_call_by_tier, usage = _capped_calls(free_model_call, model_call_by_tier,
+                                                               AGENDA_CYCLE_MODEL_CAP)
+    result['model_calls'] = 0
+    result['model_capped'] = False
+
     def _pick_call(tier):
         if callable(model_call_by_tier):
             return lambda prompt: model_call_by_tier(tier, prompt)
@@ -2765,6 +2884,7 @@ def agenda_research_cycle(
                         result['opportunities_created'] += 1
                     except Exception:
                         pass
+    result['model_calls'], result['model_capped'] = usage['calls'], usage['capped']
     return result
 
 
