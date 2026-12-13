@@ -106,6 +106,13 @@ class TourThroughServerTests(unittest.TestCase):
                                    tour=True)['problems'], 0)
 
 
+    def test_desk_can_frame_itself_but_no_other_site_can(self):
+        # Tur çerçevesi aynı kökenden açılır; 'none' iken çerçeve hiç yüklenmiyordu.
+        with urlopen(Request(self.fx.address + '/?tur=1'), timeout=5) as r:
+            policy = r.headers['Content-Security-Policy']
+        self.assertIn("frame-ancestors 'self'", policy)
+        self.assertNotIn('frame-ancestors *', policy)
+
 class TourFrontEndTests(unittest.TestCase):
     def test_tour_script_loads_first_and_blocks_writes(self):
         html = (WEB / 'index.html').read_text(encoding='utf-8')
