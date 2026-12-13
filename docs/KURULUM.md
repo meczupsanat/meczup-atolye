@@ -11,7 +11,7 @@ Atölye bir **ana cihazda** çalışır: Android tablet ya da Windows, macOS vey
 Güncelleme MatePad'de Termux'ta tek komutla yapılır. Ayrıntılı adımlar, ilk açılış ve kabul listesi [MatePad güncelleme ve toplu kabul](../tablet/MATEPAD_TOPLU_KABUL.md) belgesindedir.
 
 1. Bir kez: `pkg install gh unzip openjdk-17`, `termux-setup-storage`, `gh auth login`.
-2. Güncelle: `gh run download -R meczupsanat/meczup-atolye -n meczup-unsigned-build -D ~/meczup`, ardından `bash ~/meczup/termux_guncelle.sh ~/meczup`. `gh` çalışmazsa tarayıcıdan indirilen `meczup-unsigned-build` ZIP'inin yolunu ver: `bash termux_guncelle.sh ~/storage/downloads/meczup-unsigned-build.zip`.
+2. Güncelle: `gh run download -R meczupsanat/meczup-atolye -n meczup-unsigned-build -D ~/meczup`, ardından `bash ~/meczup/termux_guncelle.sh ~/meczup`. `gh` çalışmazsa tarayıcıdan indirilen `meczup-unsigned-build` ZIP'inin yolunu ver: `bash termux_guncelle.sh ~/storage/downloads/meczup-unsigned-build.zip`. GitHub'a ulaşılamazsa betik İndirilenler'deki en yeni `meczup-unsigned-build*.zip` dosyasını kendisi kullanır.
 3. Betik SHA-256'yı denetler, özgün `.p12` ile imzalar, sertifikayı doğrular ve Android'in kurulum ekranını açar. Elle kalan tek şey **Güncelle**.
 
 Kurulu uygulamayı **kaldırma**; güncelleme üzerine kurulur. CI'daki imzasız APK tek başına mevcut uygulamanın üzerine kurulamaz; imzayı betik cihazdaki anahtarla atar. Anahtar ve parola cihazdan çıkmaz, GitHub'a konmaz.

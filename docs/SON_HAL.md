@@ -804,3 +804,27 @@ D2 → D3 → D4 + S31 → D6 → D7 + D8 → S28 → S29 (S28 ve D4'ten sonra; 
 - **Uygulama:** #49 merge commit ile `main`e; 3 `arsiv/` etiketi (eski main, v55, 0.64; ADR-026); geri kalan dallar ve taslak sürüm sayfası silindi; depo düzeni PR'ı (`chore/depo-duzeni-20261212`) birleşti. Dosya düzeyinde silinecek fazlalık bulunmadı: belgeler kod (`development_register.py`), kapsam eşlemesi (`GEL-022-kapsam.json`) ve denetim betikleriyle bağlı.
 - **Belgeler (sahip, 13 Aralık):** "Eğer bunlar bizim için faydalı olacaksa düzenlemeyi dahil edelim ama şuanki halleri daha doğru ya da kullanışlı ise karışmayalım"; Windows ve diğer sistemler ulaşılmaz ya da işlevsiz olmamalı. Buna göre yalnız `docs/atolye/` (7) ve `docs/telefon/` (4) sayfaları tek [KURULUM.md](KURULUM.md)'de toplandı (130 → 120 belge); her sistem kendi bölümünde, README bağlantıları bölümlere gider; başlatma dosyaları değişmedi. Eski Android (0.64 teslimi) ve HarmonyOS (v55) notları güncel yolla değişti. `GEL-022-kapsam.json` tarihsel ifadeleri taban revizyonu (`165158c`) gösterdiği için olduğu gibi kaldı. Sürüm kayıtları, `GEMINI.md`, `CONTRIBUTING.md` bilerek ayrı kaldı (sürüm betiği ve araçlar bu adları okur).
 - **Yol haritası (sahip, 13 Aralık):** temiz kurulum sonrası inceleme ve kayıtlı işler 33 maddelik tek listede ([2026-12-13 yol haritası](incelemeler/2026-12-13-yol-haritasi.md), [ADR-027](KARAR_GUNLUGU.md)). Depo düzeninin uygulanması bu listenin 16. maddesinde, düzeltmeler ve kabulden sonra.
+
+### 8h. Yol haritası A düzeltmeleri ve arka taraf işleri (13–14 Aralık 2026)
+- **Sahip (13 Aralık):** "hepsini yapacağız"; gece: "işleri sırayla testlerini de yaparak tamamlarsın"; sıra (23:40, "evet önerdiğin yoldan gidelim"): ilk 5 → 25, 29, 26, 27 → kalan düzeltmeler → 13 tasarım. Dal `fix/ilk-bes-duzeltme-20261213` (depo düzeni dalının üstünde), taslak PR #50; `main`e dokunulmadı, imza ve kurulum yok. Eşik Bölüm 2'ye bağlı değil.
+- Her madde ayrı commit, testleri yanında:
+
+| # | Durum |
+|---|---|
+| 1 | **Tamam** (`64c3c86`) — yerel işlem hatası asıl nedeniyle hata kaydına yazılır, ekranda tek satır neden. |
+| 2 | **Tamam** (`7772f82`) — kabul sihirbazında Geri sahibe sorulan bir önceki adıma döner. |
+| 3 | **Tamam** (`1766315`) — boş ya da yarım açılan pencere nedenini kendisi yazar. |
+| 4 | **Tamam** (`9d38a85`) — ses dökümü tarifesi sahibe sorulmaz; resmî fiyat sayfasındaki ses girdisi fiyatı (`model_usage.AUDIO_INPUT`). |
+| 5 | **Tamam** (`b585dc5`) — kart yazısı kelime ortasından kesilmez (`workspace_tools.clip`). |
+| 6 | **Tamam** (`3e9ebc4`) — kart sadeleşti. |
+| 7 | **Tamam** (`255a53c`) — alaka süzgeci puanlı; isim algısı ikili kelime çiftleri üretmez. |
+| 8 | **Atlandı** — "hedef üzerinde çalış" tek adım: eser yoksa çıktı nereye gider, hangi akış başlar, sahibin kararı. |
+| 9 | **Tamam** (`97cf51e`) — çelişen sayılar ve boş ilke formu. |
+| 10 | **Tamam** (`44e22a5`) — gece yedeği geçici hatada saatte bir kendisi yeniden dener; Ayarlar'a yalnız sahip gerekince (parola, bağlantı, Drive izni) yönlendirir. |
+| 11 | **Tamam** (`54ac86f`) — `termux_guncelle.sh`: imza özeti her `apksigner` biçiminde okunur; Huawei'de kurulum ekranı türsüz de denenir, açılmazsa yol yazılır; GitHub'a ulaşılamazsa İndirilenler'deki en yeni `meczup-unsigned-build*.zip`; `.p12` için iki varsayılan yol. |
+| 12 | **Atlandı** — yalnız cihazda bakılabilir. |
+| 13 | **Tamam, ilk tur** (`d2796f5`) — pencere içindeki açılır bölümler ve iç içe kartlar çerçevesiz (ince çizgi), satırlar ~70 karakter, başlık/metin/ikincil bilgi ayrı ağırlık, boşluk; "Elle seçenekler · X" ekranda küçük "elle yap · X" bağlantısı (seçenekler yerinde, silinmedi). Ekran öğesi sayısı artmadı. Görsel kontrol bulut oturumunda yapılamadı (tarayıcı yok); tabletteki kabulde bakılır. Ekran başına tek bağlantıya birleştirme yapılmadı. |
+| 25 | **Tamam** (`1b2081d`) — radar bulguları tek çağrıda (8'li) süzülür; radar ve gündem turlarında 12 model çağrısı tavanı; ilk gündem turu 40 → 12 çağrı. Açık önbellek (`cachedContents`) yapılmadı. |
+| 29 | **Tamam** (`faca66c`) — Windows, macOS ve Linux için çift tıklanan masaüstü paketi (CI `desktop-packages.yml`). Windows ve macOS'ta deneme yapılmadı. |
+| 26 | **Tamam** (`dbf6dd8`) — Android Paylaş menüsünde Meczup Atölye; dosya adı ya da bekleyen ihtiyaç eseri belirlemezse Meczup sohbette "hangi esere?" diye sorar (`paylasim.py`). |
+| 27 | **Tamam** (`5891aaa`) — yayın önizlemesinden önce hak kapısı: yazı tipi, stok sitesi adı ya da dış araçtan gelen dosyanın kaynağı bilinmiyorsa yayın durur, Meczup sohbette sorar (`hak_kapisi.py`). |
