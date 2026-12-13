@@ -104,7 +104,9 @@ Sahip; bilimsel araştırmadan ticarete ve ihracata, üretim/Ar-Ge denemelerinde
 ## 6. Kod uygulaması / PR
 
 - **Durum:** Yalnız mimari analiz, karar (`ADR-026`) ve kuruluş felsefesi (`§9`) belgelendi. **Üretim kodunda değişiklik yapılmadı.**
-- **Dal:** `docs/GEL-027-hafiza-sarayi-evrensel-mimari` (taban: `docs/son-hal-plani-20261203 @ 1f2f6e9`).
+- **Dal:** `docs/GEL-027-hafiza-sarayi-evrensel-mimari` (taban: `docs/son-hal-plani-20261203 @ 1f2f6e9`, ilk kayıt commit'i `4786b0f`).
+- **PR:** [Taslak PR #51](https://github.com/meczupsanat/meczup-atolye/pull/51) (`docs/GEL-027-hafiza-sarayi-evrensel-mimari` → `docs/son-hal-plani-20261203`).
+- **Değişen dosyalar:** `docs/KURULUS_FELSEFESI.md`, `docs/KARAR_GUNLUGU.md`, `docs/gelistirmeler/GEL-027-hafiza-sarayi-ve-evrensel-irade-mimarisi.md`, `docs/gelistirmeler/README.md`, `docs/urun/TICARI_URUN_ETKI_GUNLUGU.md`.
 
 ---
 
