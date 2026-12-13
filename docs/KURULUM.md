@@ -20,30 +20,30 @@ Kurulu uygulamayı **kaldırma**; güncelleme üzerine kurulur. CI'daki imzasız
 
 ## Windows
 
-1. [Atölye kaynak ZIP'ini indir](https://github.com/meczupsanat/meczup-atolye/archive/refs/heads/main.zip). Özel depoya erişebilen GitHub hesabınla oturum aç.
-2. ZIP'i çıkar. Python 3.10 veya üstü kurulu olmalı.
-3. ZIP'ten çıkan klasörde `tablet/baslat.cmd` dosyasını aç.
-4. Terminalin gösterdiği adresi tarayıcıda aç. Çalışma verisi `tablet/veri` klasörüne kaydedilir.
+1. GitHub'da deponun **Actions** sekmesinde son yeşil "Meczup Atölye tam doğrulama" koşusunu aç ve `meczup-masaustu-windows` paketini indir.
+2. ZIP'i çıkar ve `Meczup Atolye` klasöründeki **Meczup Atolye.cmd** dosyasına çift tıkla.
+3. Python 3.10 veya üstü yoksa pencere söyler: [python.org/downloads](https://www.python.org/downloads/) adresinden kur, kurulumda "Add python.exe to PATH" kutusunu işaretle.
+4. İlk açılışta gerekenler bir kez kurulur (internet gerekir). Atölye tarayıcıda kendiliğinden açılır ve bağlanır. Çalışma verisi paket klasöründeki `veri` klasöründe durur.
 
-Windows için `.exe` kurulum paketi henüz yayımlanmadı.
+Paket yoksa [kaynak ZIP'inden](https://github.com/meczupsanat/meczup-atolye/archive/refs/heads/main.zip) `tablet/baslat.cmd` ile de açılır. Python'u içinde taşıyan tek dosyalık `.exe` henüz yok.
 
 ## macOS
 
-1. [Atölye kaynak ZIP'ini indir](https://github.com/meczupsanat/meczup-atolye/archive/refs/heads/main.zip). Özel depoya erişebilen GitHub hesabınla oturum aç.
-2. ZIP'i çıkar. Python 3.10 veya üstü kurulu olmalı.
-3. Terminalde ZIP'ten çıkan proje klasörüne gir ve `sh tablet/baslat.sh` çalıştır.
-4. Terminalin gösterdiği adresi tarayıcıda aç. Çalışma verisi `tablet/veri` klasörüne kaydedilir.
+1. Aynı koşudan `meczup-masaustu-macos` paketini indir ve çıkar.
+2. **Meczup Atolye.command** dosyasına sağ tıkla, **Aç** de. İlk seferde macOS bilinmeyen geliştirici uyarısı verir; sonraki açılışlarda çift tık yeter.
+3. Python 3.10 veya üstü yoksa pencere söyler: [python.org/downloads](https://www.python.org/downloads/) adresinden macOS için kur.
+4. İlk açılışta gerekenler bir kez kurulur; Atölye tarayıcıda kendiliğinden açılır. Veri `veri` klasöründe durur.
 
-macOS için `.dmg` kurulum paketi henüz yayımlanmadı.
+Python'u içinde taşıyan `.dmg` henüz yok.
 
 ## Linux
 
-1. [Atölye kaynak ZIP'ini indir](https://github.com/meczupsanat/meczup-atolye/archive/refs/heads/main.zip). Özel depoya erişebilen GitHub hesabınla oturum aç.
-2. ZIP'i çıkar. Python 3.10 veya üstü kurulu olmalı.
-3. Terminalde ZIP'ten çıkan proje klasörüne gir ve `sh tablet/baslat.sh` çalıştır.
-4. Terminalin gösterdiği adresi tarayıcıda aç. Çalışma verisi `tablet/veri` klasörüne kaydedilir.
+1. Aynı koşudan `meczup-masaustu-linux` paketini indir ve çıkar.
+2. Terminalde `Meczup Atolye` klasörüne gir ve `sh "Meczup Atolye.sh"` çalıştır. İlk kurulumdan sonra uygulama menüsünde "Meczup Atölye" olarak durur.
+3. Python yoksa (Ubuntu ve benzerleri): `sudo apt install python3 python3-venv`.
+4. Atölye tarayıcıda kendiliğinden açılır. Veri `veri` klasöründe durur.
 
-Linux için hazır kurulum paketi henüz yayımlanmadı.
+Paketi yeni sürüme geçirirken eski paketin `veri` klasörünü yeni paket klasörüne taşı.
 
 Bilgisayarlar arasında ya da tabletten bilgisayara veri taşımak için: [Masaüstü başlangıcı ve veri taşıma](../tablet/OKU.md#masaüstü-başlangıcı-ve-veri-taşıma).
 

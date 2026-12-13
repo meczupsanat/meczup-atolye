@@ -6671,6 +6671,20 @@ def on_launch():
         return None
 
 
+def local_pairing_url(port):
+    """Yol haritası 29: masaüstü paketi tarayıcıyı bu adresle açar; kod adresin # kısmındadır, sunucuya
+    gitmez ve sayfa onu okuyup adres çubuğundan siler (atolye.js #baglan)."""
+    return f'http://127.0.0.1:{int(port)}/#baglan={TOKEN}'
+
+
+def open_in_browser(port):
+    import webbrowser
+    try:
+        webbrowser.open(local_pairing_url(port))
+    except Exception:
+        pass  # tarayıcı açılamazsa terminaldeki adres ve kod yeter
+
+
 def main():
     global DB, PHONE_LAN_URL, PHONE_REMOTE_URL, STATION_PORT, SERVER_PORT
     parser = argparse.ArgumentParser(description=__doc__)
@@ -6679,6 +6693,8 @@ def main():
     parser.add_argument('--data-dir', type=Path, help='Atölye verileri için ayrı dizin.')
     parser.add_argument('--phone-port', type=int, default=8766, help='Özel HTTPS vekili için yerel telefon portu.')
     parser.add_argument('--phone-url', default='', help='Tailscale Serve HTTPS adresi (https://cihaz.ag.ts.net).')
+    parser.add_argument('--tarayicida-ac', action='store_true',
+                        help='Açılınca tarayıcıda Atölye’yi bağlantı koduyla kendiliğinden aç (masaüstü paketi).')
     args = parser.parse_args()
     if args.data_dir:
         DB = args.data_dir.resolve() / 'atolye.sqlite3'
@@ -6717,6 +6733,8 @@ def main():
     if PHONE_REMOTE_URL:
         print(f'Uzak telefon  {PHONE_REMOTE_URL} · yerel vekil hedefi 127.0.0.1:{args.phone_port}', flush=True)
     print(f'Bağlantı kodu  {TOKEN}', flush=True)
+    if args.tarayicida_ac:
+        open_in_browser(server.server_port)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

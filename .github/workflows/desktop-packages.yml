@@ -1,0 +1,44 @@
+name: Masaüstü kurulum paketleri
+# Yol haritası 29: Windows, macOS ve Linux için çift tıklanan ZIP paketi. Her sistemde paket boş bir klasörde
+# açılır, kurulur ve Atölye'nin açıldığı denenir; sonra 30 gün saklanan yapıt olarak yüklenir.
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+permissions:
+  contents: read
+jobs:
+  package:
+    name: Paket (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: windows
+            runner: windows-latest
+          - target: macos
+            runner: macos-latest
+          - target: linux
+            runner: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Paketi hazırla
+        run: python scripts/masaustu_paketi.py --os ${{ matrix.target }} --cikti dist
+      - name: Paketi aç, kur ve Atölye açılıyor mu dene
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python scripts/masaustu_paketi.py --dene dist/meczup-atolye-${{ matrix.target }}.zip
+      - name: Paketi yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: meczup-masaustu-${{ matrix.target }}
+          path: dist/meczup-atolye-${{ matrix.target }}.zip
+          retention-days: 30
+          if-no-files-found: error

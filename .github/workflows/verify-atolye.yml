@@ -82,6 +82,10 @@ jobs:
     name: İmzasız Android APK
     uses: ./.github/workflows/android-unsigned.yml
 
+  masaustu:
+    name: Masaüstü kurulum paketleri
+    uses: ./.github/workflows/desktop-packages.yml
+
   surum-etiketi:
     # SON_HAL 8f Dİ-4: main'e birleşen sürüm, tam doğrulama ve imzasız APK yeşilse kendiliğinden
     # v<sürüm> etiketi + GitHub sürüm sayfası alır (APK yüklenmez; yalnız not, commit, imzasız SHA-256).
