@@ -72,6 +72,7 @@ Test verisi gerçek eserle karıştırılmaz.
 ```
 
 ## Öncelikli doğrulama
+- [GEL-027 — Yaşayan Hafıza Sarayı, çok yönlü irade çarpanı ve `0 token` yerel öğrenme/bağlam mimarisi](GEL-027-hafiza-sarayi-ve-evrensel-irade-mimarisi.md) — **Öneri / Mimari Analiz ve Evrim Planı (13 Aralık 2026, kodlanmadı)**; `0.86-test.2` kurulum ve ilk yayın kabulü (`Dİ-2`) korunduktan sonra Faz 0 kusur kalkanı ve Faz 1–2 evrensel çekirdek evrimi olarak ele alınır.
 - [GEL-026 — Mimari evrim, sıfır gereksiz manuel adım, kendi kendini geliştiren hafıza ve esin planı](GEL-026-mimari-evrim-ve-esin-plani.md) — **Planlandı (6 Aralık 2026)**; SON_HAL 8f (M10–M21) bittikten hemen sonra, ara APK kurulmadan kodlanacak.
 - [GEL-019 — son üç sesli kurguya insanın uyarladığı SRT'yi gerçek WebM görüntü karelerine işle](GEL-019-kurgu07-insan-srt-gercek-webm-kare-080.md) — 0.80 ayrı kaynak adayı; otomatik konuşma tanıma ve ses/metin garantisi yok, kaynak SRT ayrı SHA ile esere bağlanır.
 - [GEL-018 — kaynak bütünlüğü doğrulanmış gerçek WebM'yi Eser Merkezi'nde izle, zaman kodlu yorumla ve açık onayla Kurgu odasına gönder](GEL-018-webm-yerel-izleme-zaman-kodlu-yorum-079.md) — 0.79 bağımsız taslak, mevcut proje yorum motorunu yeniden kullanır.

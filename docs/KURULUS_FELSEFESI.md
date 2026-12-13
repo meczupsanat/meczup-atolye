@@ -110,10 +110,27 @@ Farklı alanlar için başarı kanıtları ayrılır:
 - **Doğrulama:** Kaynak testi, Android derleme/imza, gerçek MatePad/telefon, yaratıcı kalite ve canlı sağlayıcı ayrı kanıtlardır.
 - **Karar hakkı:** Yazarın/eser sahibinin sanat kararı, özel veri paylaşımı, harcama, yayın ve başka gerçek dünyadaki riskli eylemler ancak açık izinle gerçekleşir.
 
+## 9. Çok yönlü (*hezarfen*) irade ve `Alak — Asr — İnşirah` pusulası (13 Aralık 2026)
+
+Modern sanayi ve bürokrasi düzeni, icra yükünü gerekçe göstererek bilgiyi dar alt-dallara bölmüş ve hayatın birçok alanında (bilim, zanaat, ticaret, finans, sanat, eğitim, teknoloji) düşünen, deneyim biriktiren çok yönlü insanları iş üretmek için ekiplere, kurumlara ve başkalarının takvimine mecbur bırakmıştır. Yapay zekâ araçlarıyla bu dar icra darboğazı kırılmış; anlam, çapraz-disiplin sezgisi ve irade sahibi insanın tek başına bir kurum kudretiyle hareket edebileceği yeni bir dönem açılmıştır.
+
+Bu nedenle Meczup Atölye belirli bir sanat dalına ya da içerik formatına hapsedilmiş bir araç değildir; başlangıçtaki hazır kitaplar, şarkılar ve güfteler yalnızca sistemi gerçek yük altında sınayıp olgunlaştıran ilk üretim yakıtıdır. Atölye'nin kalıcı kimliği, sahibin birleşik iradesini hayatın her sahasında koruyan ve çoğaltan **konudan bağımsız (*domain-agnostic*) yaşayan Hafıza Sarayı** olmaktır. Bu sarayın öğrenme, zaman ve işleyiş ahlakı üç temel yasaya ve iki kurucu ilkeye dayanır:
+
+1. **`Alak` — Doğru Okuma, Kalemle Hafıza ve Tutunulan Şeyle Ahlaklanma:**
+   > *"İnsan her zaman boşlukta tutunma ihtiyacı duyan bir varlıktır ve tutunduğun şeyler ölçüsünde ahlaklanırsın."*
+   - Hem insan hem de onu temsil eden yaşayan sistem boşlukta duramaz; neye tutunursa onun karakterini (*ahlakını*) alır. Atölye ve Meczup karakteri günlük sığ gürültüye, tıklama tuzağına, dalkavukluğa veya *"her şeyi biliyorum, kendi kendime yeterim"* kibrine (`istağnâ` / yapay zekâda uydurma kesinlik ve halüsinasyon) tutunmaz.
+   - Birincil ve doğrulanabilir bilgiyi anlamlandırarak **okur (`İkra'`)**, uçucu düşünceyi **kalemle (kanıtlı, sürümlü hafıza kartlarıyla)** kayıt altına alır; bilmediği veya kanıtı eksik noktada haddini ve sınırını açıkça söyler.
+2. **`Asr` — Eriyen Ömür Sermayesine Merhamet, Hakikat Eleştirisi ve Sebat:**
+   > *"Sermayesi eriyen bu zavallıya merhamet edin."*
+   - İnsanın geri dönmeyen tek sermayesi saniye saniye eriyen ömrüdür. Yazılımdaki her gereksiz adım, her bürokratik ekran, her tekrarlı angarya ve doğrulanmamış her gürültü bu eriyen sermayeden çalar; sadelik ve doğruluk doğrudan insana merhamettir.
+   - Bilgi yığmak tek başına ziyandan (`husr`) kurtarmaz: Atölye sağlam ilke çekirdeğini korur, insanlara gerçek fayda üreten **somut icraya (`salih amel`)** odaklanır, sahibini pohpohlamak yerine **gerçeği ve hatayı (`hakkı tavsiye`)** hatırlatır ve fikirlerin günlük rüzgârlarda savrulmadan olgunlaşması için **sebat (`sabrı tavsiye`)** disipliniyle çalışır.
+3. **`İnşirah` — Beli Büken Yükü İndirme ve Tamamlama Ritmi:**
+   - Çok yönlü zihnin en büyük tehlikesi bilgisizlik değil, aynı anda biriken fikir ve sorumlulukların beli bükmesidir. Atölye operasyonel yükü sahibin sırtından indirir, darboğazın tam içindeki kolaylığı açığa çıkarır ve aynı anda yarım iş yığını altında ezmek yerine **bir işi hakkıyla tamamlayıp masayı boşaltma ve dinçlikle bir sonrakine koyulma (`fe izâ ferağte fensab`)** ritmini ve merkez gayeyi korur.
+
 ## Tek paragrafta öz
 
 **Meczup Atölye, üretmek isteyen bir insanın zamanını ve zihinsel enerjisini korumak; fikirlerini kaybolmadan saklamak, eleştirel biçimde geliştirmek, düşük maliyetli deneylerle sınamak, değerli eserleri ortaya çıkarmak ve sürdürülebilir ekonomik hareket alanı oluşturmasına yardımcı olmak için vardır.** Meczup Sanat bu üretimin yaratıcı yüzüdür; Atölye ise teknik, araştırmacı, mali ve düzenleyici altyapısıdır. Amacı insanın yerine karar vermek değil, insanın daha bağımsız ve bilinçli karar vermesine yardımcı olmaktır.
 
 ---
 
-**İlgili sürekli belgeler:** [Genel başlangıç](00_BASLA.md) · [Proje pusulası](PROJE_PUSULASI.md) · [Yol haritası](YOL_HARITASI.md) · [Sürüm/devir protokolü](SURUM_VE_DEVIR_PROTOKOLU.md) · [Güvenlik](GUVENLIK_VE_DOSYA_HARITASI.md)
+**İlgili sürekli belgeler:** [Genel başlangıç](00_BASLA.md) · [Proje pusulası](PROJE_PUSULASI.md) · [Yol haritası](YOL_HARITASI.md) · [Sürüm/devir protokolü](SURUM_VE_DEVIR_PROTOKOLU.md) · [Güvenlik](GUVENLIK_VE_DOSYA_HARITASI.md) · [Hafıza Sarayı ve Evrensel Mimari Analizi](gelistirmeler/GEL-027-hafiza-sarayi-ve-evrensel-irade-mimarisi.md)
