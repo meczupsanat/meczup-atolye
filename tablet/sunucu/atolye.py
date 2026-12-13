@@ -63,6 +63,7 @@ import github_issues
 import meczup_intent
 import meczup_routing
 import paylasim
+import hak_kapisi
 import meczup_final_read
 import desk_overview
 import company_ops
@@ -519,6 +520,7 @@ def initialize():
         episode_package.initialize(db)
         episode_workflow.initialize(db)
         episode_release.initialize(db)
+        hak_kapisi.initialize(db)
         youtube_languages.initialize(db)
         youtube_visibility.initialize(db)
         episode_feedback.initialize(db)
@@ -4828,6 +4830,8 @@ class Handler(BaseHTTPRequestHandler):
                 return studio.backtest(db, data, asset_root())
         if path == '/api/proje-islem' and data.get('action') == 'import_document':
             scanned_pdf_text(data)  # D14(b): ağ okuması işlemin dışında
+        if path == '/api/bolum-yayin-islem' and data.get('action') == 'preview':
+            hak_kapisi.gate(database, asset_root(), data)  # yol haritası 27: kaynağı bilinmeyen dış dosya yayını durdurur
         with database() as db:
             db.execute('BEGIN IMMEDIATE')
             if path=='/api/rutin-islem':return studio_automation.change(db,data)
