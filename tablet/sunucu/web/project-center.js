@@ -325,7 +325,7 @@ function projectTranscription(work,files,act,history=[],sharingHistory=[]) {
   // M3b-5b: paylaşım onayı + önizle + onay kutusu + başlat dört adımdı; aynı işin tek kararı. Kapsam ve maliyet
   // düğmenin üstünde yazılı; tek dokunuş 1 saatlik paylaşımı açar, imzalı önizlemeyi alır ve çağrıyı başlatır.
   // Sunucudaki kilitler aynen (paylaşım kaydı, imzalı önizleme, confirmed). Paylaşım aşağıdan geri alınır.
-  section.append(element('p','Tek dokunuşla: yalnız seçilen WAV 1 saatliğine Google’a açılır, 1 model çağrısı yapılır. Hafıza ve öteki dosyalar gitmez. Kayıtlı ses tarifesi yoksa maliyet bilinmiyor.','sub'));
+  section.append(element('p','Tek dokunuşla: yalnız seçilen WAV 1 saatliğine Google’a açılır, 1 model çağrısı yapılır. Hafıza ve öteki dosyalar gitmez. Üst sınır, Atölye’nin bildiği model fiyatıyla çağrıdan önce ayrılır.','sub'));
   section.append(studioButton('Bu WAV’ı Google’a gönder ve dökümü başlat (1 çağrı)',async()=>{
       if(!asset.value)throw new Error('Önce gönderilecek WAV’ı seç.');
       if(!sharing||sharedAsset!==asset.value){if(sharedAsset&&sharedAsset!==asset.value)request=newRequestId();sharing=await act('share',{assets:[asset.value],purpose:'Döküm',hours:1,confirmed:true});sharedAsset=asset.value;}
