@@ -99,7 +99,7 @@ TEXT_RULES = {
 
 GRIEF_CATEGORIES = {'anma', 'afet', 'yas'}
 
-# Gerçek kişi sezgisi: art arda iki büyük harfle başlayan sözcük (ad soyad) ya da @hesap.
+# Gerçek kişi sezgisi: art arda büyük harfle başlayan sözcükler (ad soyad) ya da @hesap.
 _NAME_WORD = re.compile(r"[A-ZÇĞİÖŞÜÂÎÛ][a-zçğıöşüâîû]+(?:['’][a-zçğıöşüâîû]+)?")
 _MENTION = re.compile(r'(?<![\w.])@[A-Za-z0-9_]{2,30}')
 COMMON_CAPS = {
@@ -133,21 +133,38 @@ def _bare(word):
     return _folded(re.split(r"['’]", word)[0])
 
 
+# Yol haritası 7: İngilizce başlıkta her sözcük büyük harfle başlar ("Imagine Dragons Team Up With Lil Baby").
+# Eskiden üst üste binen ikililer (Dragons Team, Team Up, Up With) ad sanılıyordu. Artık büyük harfli sözcük
+# dizisi bağlaç/ilgeç ve bilinen sözcüklerde bölünür; 2–3 sözcüklük parça ad soyad sayılır, daha uzun parça
+# tek bir ad öbeği olarak bir kez yazılır (paylaşım yine sana sorulur, güvenlik gevşemez).
+NAME_BREAKERS = {
+    'up', 'with', 'the', 'and', 'of', 'for', 'in', 'on', 'to', 'a', 'an', 'at', 'by', 'from', 'as',
+    'is', 'are', 'its', 'his', 'her', 'their', 'new', 'vs', 'feat', 'ft', 'after', 'over', 'into', 'about',
+    'how', 'why', 'what', 'who', 'will', 'says', 'said', 'announces', 'releases', 'release', 'reveals',
+    'de', 'da', 'ile', 'icin', 'gibi', 'daha', 'en', 'cok',
+}
+
+
 def real_person_hits(db, text):
     text = text or ''
     hits = [m.group(0) for m in _MENTION.finditer(text)]
-    allowed = set(COMMON_CAPS)
+    allowed = set(COMMON_CAPS) | NAME_BREAKERS
     for value in _titles(db):
         allowed.update(_bare(w) for w in re.findall(r"[^\s.,;:!?()\"“”«»·—–-]+", value))
-    words = list(_NAME_WORD.finditer(text))
-    for first, second in zip(words, words[1:]):
-        gap = text[first.end():second.start()]
-        if gap != ' ':
-            continue
-        a, b = _bare(first.group(0)), _bare(second.group(0))
-        if a in allowed or b in allowed or len(a) < 2 or len(b) < 2:
-            continue
-        hits.append(first.group(0) + ' ' + second.group(0))
+    runs, run, last_end = [], [], None
+    for match in _NAME_WORD.finditer(text):
+        word = _bare(match.group(0))
+        joined = last_end is not None and text[last_end:match.start()] == ' '
+        if not joined or word in allowed or len(word) < 2:
+            if len(run) >= 2:
+                runs.append(run)
+            run = []
+        if word not in allowed and len(word) >= 2:
+            run.append(match.group(0))
+        last_end = match.end()
+    if len(run) >= 2:
+        runs.append(run)
+    hits += [' '.join(r) for r in runs]
     return list(dict.fromkeys(hits))[:4]
 
 

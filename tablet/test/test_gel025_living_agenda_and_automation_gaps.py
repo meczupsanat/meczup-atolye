@@ -78,7 +78,7 @@ class Gel025LivingAgendaAndAutomationGapsTest(unittest.TestCase):
         ai_calls = []
         synth = character_engine.agenda_research_cycle(
             atolye.database,
-            model_call_by_tier=lambda tier, prompt: (ai_calls.append(tier) or '{"title":"Akustik Gece Etüdü","commentary":"Sade akustik dalgadan esinle 1 dakikalık etüt önerisi.","option_a":"Müzisyen odasında akustik eskiz başlat","option_b":"Arşivle"}'),
+            model_call_by_tier=lambda tier, prompt: (ai_calls.append(tier) or '{"alaka":8,"title":"Akustik Gece Etüdü","commentary":"Sade akustik dalgadan esinle 1 dakikalık etüt önerisi.","option_a":"Müzisyen odasında akustik eskiz başlat","option_b":"Arşivle"}'),
             now=datetime(2026, 12, 2, 10, 5, tzinfo=timezone.utc),
             root=atolye.asset_root(),
         )
@@ -136,7 +136,7 @@ class Gel025LivingAgendaAndAutomationGapsTest(unittest.TestCase):
         self.assertEqual((opp_res['posts_created'], opp_res['pitches_created']), (0, 0))
         opp_res = character_engine.agenda_research_cycle(
             atolye.database,
-            model_call_by_tier=lambda tier, prompt: '{"keep":true,"meczup_note":"Çağrı Meczup çizgisine uygun."}',
+            model_call_by_tier=lambda tier, prompt: '{"alaka":8,"keep":true,"meczup_note":"Çağrı Meczup çizgisine uygun."}',
             now=datetime(2026, 12, 3, 10, 6, tzinfo=timezone.utc),
         )
         self.assertEqual(opp_res['pitches_created'], 1)
@@ -370,6 +370,7 @@ class Gel025LivingAgendaAndAutomationGapsTest(unittest.TestCase):
         def fake_tier(tier, prompt):
             tier_calls.append(tier)
             return _json.dumps({
+                'alaka': 8,
                 'keep': True,
                 'meczup_note': 'Meczup süzgeci: Müzik Atölyesi bulgusu Meczup Sanat çizgisiyle uyumlu.',
                 'tasari_frame': 'Tasarı Odası: Sade stüdyo güncesi çerçevesi kuruldu.',

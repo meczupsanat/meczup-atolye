@@ -80,7 +80,7 @@ class ReadOnce(M5Base):
     def test_useful_source_is_counted_and_not_reread(self):
         self._scan()
         calls = []
-        tier = lambda t, p: (calls.append(p), json.dumps({'keep': True, 'meczup_note': 'Uygun.', 'social_copy': 'Not.'}))[1]
+        tier = lambda t, p: (calls.append(p), json.dumps({'alaka': 8, 'keep': True, 'meczup_note': 'Uygun.', 'social_copy': 'Not.'}))[1]
         res = character_engine.agenda_research_cycle(atolye.database, free_model_call=lambda p: 'Öz.', model_call_by_tier=tier)
         self.assertGreaterEqual(res['posts_created'], 1)
         character_engine.agenda_research_cycle(atolye.database, free_model_call=lambda p: 'Öz.', model_call_by_tier=tier)
@@ -99,7 +99,7 @@ class ReadOnce(M5Base):
         self.assertEqual(len(calls), 1)
         with atolye.database() as db:
             self.assertEqual(auto.sources_line(db, now.isoformat()), 'Bu hafta 1 yeni kaynak · Meczup henüz okumadı.')
-        tier = lambda t, p: json.dumps({'keep': True, 'meczup_note': 'Uygun.', 'social_copy': 'Not.'})
+        tier = lambda t, p: json.dumps({'alaka': 8, 'keep': True, 'meczup_note': 'Uygun.', 'social_copy': 'Not.'})
         character_engine.agenda_research_cycle(atolye.database, free_model_call=lambda p: 'Öz.', model_call_by_tier=tier,
                                                now=now + timedelta(minutes=11))
         with atolye.database() as db:
@@ -109,7 +109,7 @@ class ReadOnce(M5Base):
     def test_no_model_at_all_is_not_an_attempt(self):
         self._scan()
         character_engine.agenda_research_cycle(atolye.database)  # model hiç bağlı değil
-        tier = lambda t, p: json.dumps({'keep': True, 'meczup_note': 'Uygun.', 'social_copy': 'Not.'})
+        tier = lambda t, p: json.dumps({'alaka': 8, 'keep': True, 'meczup_note': 'Uygun.', 'social_copy': 'Not.'})
         character_engine.agenda_research_cycle(atolye.database, free_model_call=lambda p: 'Öz.', model_call_by_tier=tier)
         with atolye.database() as db:
             self.assertTrue(auto.sources_line(db).endswith('Meczup hepsini okudu, hepsi işine yarar.'))

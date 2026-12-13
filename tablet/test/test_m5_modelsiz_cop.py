@@ -145,7 +145,7 @@ class AgendaCycle(M5Base):
     def test_cycle_with_model_still_works_and_links_nothing_unrelated(self):
         character_engine.scan_room_open_research(atolye.database, force=True, room='Kurgu',
                                                  fetcher=lambda _u: GOOGLE_NEWS_RSS)
-        tier = lambda t, p: json.dumps({'keep': True, 'meczup_note': 'Uygun.', 'social_copy': 'Tek plan üzerine not.'})
+        tier = lambda t, p: json.dumps({'alaka': 8, 'keep': True, 'meczup_note': 'Uygun.', 'social_copy': 'Tek plan üzerine not.'})
         res = character_engine.agenda_research_cycle(atolye.database, free_model_call=_fake_model,
                                                      model_call_by_tier=tier)
         self.assertGreaterEqual(res['posts_created'], 1)
@@ -175,7 +175,7 @@ class UnboundPitch(M5Base):
     """M24 (sahip, 6 Aralık: seçenek b): adı geçen eser yoksa bağımsız öneri eserden bağımsız açılır; onaylanınca
     kendi araştırma eseri olur. İlgisiz esere ne öneri ne iş ne oda eklenir."""
 
-    TIER = staticmethod(lambda t, p: json.dumps({'keep': True, 'meczup_note': 'Uygun.', 'social_copy': 'Not.'}))
+    TIER = staticmethod(lambda t, p: json.dumps({'alaka': 8, 'keep': True, 'meczup_note': 'Uygun.', 'social_copy': 'Not.'}))
 
     def _works(self):
         with atolye.database() as db:

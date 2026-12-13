@@ -1751,6 +1751,28 @@ def deep_research_for_room(database, room, topic, *, source_url='', fetcher=None
     }
 
 
+# Yol haritası 7: alaka süzgeci puanlı. Model 0–10 "Meczup'un işiyle ilgili mi" puanı verir; eşiğin altı
+# sahibe hiç gelmez. Puan yoksa ya da okunamazsa kart açılmaz (model gerçekten bakmamış sayılır).
+RELEVANCE_MIN = 6
+RELEVANCE_RULE = (
+    "Önce 'alaka' alanına 0–10 tam sayı puan ver: bu gelişme Meczup Sanat'ın işiyle (şiir, müzik, görsel sanat, "
+    "kurgu/sinema, Türk-İslam kültürü ve tasavvuf, sanat üretimi, sanatçının kendi eserleri ve izleyicisi) ne kadar "
+    "ilgili? Ekonomi, siyaset, magazin, spor ya da yabancı pop haberi bu işe doğrudan dokunmuyorsa 0–3 ver; "
+    "ilgiyi zorlama, süslü gerekçe uydurma. "
+)
+
+
+def _relevance(parsed):
+    value = parsed.get('alaka')
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)) and 0 <= value <= 10:
+        return value
+    if isinstance(value, str) and value.strip().isdigit() and int(value.strip()) <= 10:
+        return int(value.strip())
+    return None
+
+
 def _meczup_filter_radar_signal(db, headline, excerpt, *, free_model_call=None):
     """Meczup evaluates a fresh Tasarı radar signal, filters irrelevant noise, and picks 1..3 relevant rooms."""
     text_blob = f"{headline} {excerpt[:400]}".strip()
@@ -1778,8 +1800,8 @@ def _meczup_filter_radar_signal(db, headline, excerpt, *, free_model_call=None):
             f"Başlık: {headline}\nÖzet: {excerpt[:350]}\n"
             f"Geçerli oda anahtarları: {valid_keys}\n"
             "Eğer bu gelişme sanat, kültür, üretim, fırsat, pazarlama veya finans açısından Meczup Atölye için değerliyse "
-            "en uygun 1–3 odayı seç; alakasız gürültüyse keep=false döndür.\n"
-            'YALNIZCA geçerli JSON döndür: {"keep":true,"rooms":["Müzisyen"],"note":"1 cümle Türkçe gerekçe"}'
+            "en uygun 1–3 odayı seç; alakasız gürültüyse keep=false döndür.\n" + RELEVANCE_RULE + "\n"
+            'YALNIZCA geçerli JSON döndür: {"alaka":7,"keep":true,"rooms":["Müzisyen"],"note":"1 cümle Türkçe gerekçe"}'
         )
         try:
             raw = str(free_model_call(prompt) or '').strip()
@@ -1792,6 +1814,9 @@ def _meczup_filter_radar_signal(db, headline, excerpt, *, free_model_call=None):
                 parsed = json.loads(raw[s:e + 1])
                 if isinstance(parsed, dict):
                     keep_val = bool(parsed.get('keep', True))
+                    score = _relevance(parsed)
+                    if score is not None and score < RELEVANCE_MIN:
+                        keep_val = False
                     if not keep_val:
                         return {
                             'keep': False,
@@ -2409,6 +2434,7 @@ def _run_meczup_creative_pipeline(
         f"{room_label} ({agent}) bakışıyla bugünün notu. Senin gözünden bu gelişme ne anlatıyor?"
     )[:900]
     keep = True
+    relevance = None
     reviewed = False  # M5: Meczup süzgeci gerçekten (modelle) çalıştı mı
 
     synth_call = (
@@ -2423,9 +2449,10 @@ def _run_meczup_creative_pipeline(
             f"{work_list}." + (f" İlkeler: {principles}." if principles else '') + "\n"
             f"Uzman Oda ({room_label} · {agent}) özü: {specialist_core}\n"
             f"Kaynak başlık: {headline}\nKaynak URL: {url}\nHedef platform: {platform}\n"
-            "Hiçbir olgu uydurma. Türkçe, doğal, samimi bir sanatçı dili kullan.\n"
+            "Hiçbir olgu uydurma. Türkçe, doğal, samimi bir sanatçı dili kullan.\n" + RELEVANCE_RULE +
+            f"Puan eşiği {RELEVANCE_MIN}; altındaysa keep=false döndür.\n"
             "YALNIZCA geçerli JSON döndür: "
-            '{"keep":true,"meczup_note":"Meczup neden seçti (1 cümle)","tasari_frame":"Tasarı yayın çerçevesi (1 cümle)",'
+            '{"alaka":7,"keep":true,"meczup_note":"Meczup neden seçti (1 cümle)","tasari_frame":"Tasarı yayın çerçevesi (1 cümle)",'
             '"kurgu_angle":"Görsel/Kurgu anlatım fikri (1 cümle)","social_copy":"Hedef platforma hazır son paylaşım metni"}'
         )
         try:
@@ -2439,7 +2466,8 @@ def _run_meczup_creative_pipeline(
                 parsed = json.loads(raw[s:e + 1])
                 if isinstance(parsed, dict):
                     reviewed = True
-                    keep = parsed.get('keep', True) is not False
+                    relevance = _relevance(parsed)
+                    keep = parsed.get('keep', True) is not False and relevance is not None and relevance >= RELEVANCE_MIN
                     if parsed.get('meczup_note'):
                         meczup_note = studio.clip(str(parsed['meczup_note']).strip(), 320)
                     if parsed.get('tasari_frame'):
@@ -2459,6 +2487,7 @@ def _run_meczup_creative_pipeline(
     ]
     return {
         'keep': keep,
+        'relevance': relevance,
         'reviewed': reviewed,
         'attempted': callable(synth_call),  # M6: model çağrısı denendi mi (okuma beklemesi için)
         'specialist_core': specialist_core,
