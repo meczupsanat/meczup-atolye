@@ -95,6 +95,10 @@ Sahip: "hepsini yapacağız." Büyüklük: küçük = bir çalışma oturumu, or
 | 32 | Telif Takip Ajanı (K3, ayrı geliştirme) |
 | 33 | Kabul sihirbazından tanıtım kipi (yalnız fikir; kişisel Atölye'de kodlanmaz) |
 
-## 5. Sıradaki adım
+## 5. Çalışma sırası (sahip, 13 Aralık 23:40)
+
+Sahip: "evet önerdiğin yoldan gidelim." İlk 5 düzeltme (1–5) bitince ekranlara dokunmayan dört yeni özellik sıraya girer: model harcaması (25), kolay kurulum paketleri (29), "Paylaş → Meczup Atölye" (26), yayın öncesi hak kapısı (27). Bunlar tasarım düzeltmesini beklemez, ama hepsi aynı haftalık kullanım sınırını paylaştığı için aynı anda değil sırayla yapılır. Kalan düzeltmeler (6–12) ve tasarım (13) bunları izler; ekran ve kart özellikleri (19–24, 28) tasarımdan sonra gelir.
+
+## 6. Sıradaki adım
 
 İlk düzeltmelere `main`den ve tabletteki uygulamadan bağımsız ayrı bir dalda başlamak sahibin "evet"ini bekliyor. Depo düzeni ("uygula") yol haritasının 16. maddesinde, düzeltmeler ve kabulden sonra yapılır.
