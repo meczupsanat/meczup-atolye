@@ -12,11 +12,15 @@
          izin yalnız o yolda ve ilk kullanımda istenir. Kayıt saklanmaz, yazıya çevrilip yazma satırına düşer. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
+    <!-- Yol haritası 24: "Güncelle" dokunuşu Termux'ta güncelleme betiğini başlatır (izin ilk dokunuşta istenir). -->
+    <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
+
     <!-- S19: sesle talimat — cihazın ses tanıma ekranı var mı diye bakabilmek için (Android 11+ paket görünürlüğü). -->
     <queries>
         <intent>
             <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
         </intent>
+        <package android:name="com.termux" />
     </queries>
 
     <application

@@ -65,6 +65,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 public final class TabletActivity extends ComponentActivity {
     private TextView status;
@@ -129,6 +130,23 @@ public final class TabletActivity extends ComponentActivity {
             });
     // D10: tanıma ekranı yoksa mikrofon izni (WebView kaydı için çalışma zamanı izni); sonuç sayfaya döner.
     private JavaScriptReplyProxy micReply;
+    // Yol haritası 24: "Güncelle" dokunuşu Termux'ta mevcut güncelleme betiğini başlatır. Atölye imzalamaz;
+    // betik CI çıktısını indirir, denetler, özgün anahtarla imzalar ve Android'in kurulum ekranını açar.
+    private static final String TERMUX = "com.termux";
+    private static final String TERMUX_RUN = "com.termux.permission.RUN_COMMAND";
+    private static final Pattern UPDATE_VERSION = Pattern.compile("[0-9A-Za-z][0-9A-Za-z.\\-]{0,31}");
+    private JavaScriptReplyProxy updateReply;
+    private String updateVersion;
+    private final ActivityResultLauncher<String> termuxPermission = registerForActivityResult(
+            new ActivityResultContracts.RequestPermission(), granted -> {
+                JavaScriptReplyProxy reply = updateReply;
+                String version = updateVersion;
+                updateReply = null;
+                updateVersion = null;
+                if (reply == null) return;
+                if (Boolean.TRUE.equals(granted)) runTermuxUpdate(reply, version);
+                else replyUpdate(reply, false, "Termux’ta komut çalıştırma izni verilmedi.");
+            });
     private final ActivityResultLauncher<String> micPermission = registerForActivityResult(
             new ActivityResultContracts.RequestPermission(), granted -> {
                 JavaScriptReplyProxy reply = micReply;
@@ -712,6 +730,11 @@ public final class TabletActivity extends ComponentActivity {
                         if (isMainFrame && isLocal(source) && "permit".equals(message.getData())) requestMic(reply);
                     });
         }
+        WebViewCompat.removeWebMessageListener(panel, "AtolyeUpdate");
+        WebViewCompat.addWebMessageListener(panel, "AtolyeUpdate", Collections.singleton(origin),
+                (view, message, source, isMainFrame, reply) -> {
+                    if (isMainFrame && isLocal(source)) requestUpdate(reply, message.getData());
+                });
         WebViewCompat.removeWebMessageListener(panel, "AtolyeDevice");
         WebViewCompat.addWebMessageListener(panel, "AtolyeDevice", Collections.singleton(origin),
                 (view, message, source, isMainFrame, reply) -> {
@@ -739,6 +762,63 @@ public final class TabletActivity extends ComponentActivity {
         } catch (IllegalStateException failure) {
             micReply = null;
             replyMic(reply, false);
+        }
+    }
+
+    private void requestUpdate(JavaScriptReplyProxy reply, String version) {
+        if (version == null || !UPDATE_VERSION.matcher(version).matches()) {
+            replyUpdate(reply, false, "Geçersiz sürüm.");
+            return;
+        }
+        try {
+            getPackageManager().getPackageInfo(TERMUX, 0);
+        } catch (PackageManager.NameNotFoundException missing) {
+            replyUpdate(reply, false, "Bu tablette Termux bulunamadı; güncelleme Termux’la yapılır.");
+            return;
+        }
+        if (checkSelfPermission(TERMUX_RUN) == PackageManager.PERMISSION_GRANTED) {
+            runTermuxUpdate(reply, version);
+            return;
+        }
+        if (updateReply != null) return;
+        updateReply = reply;
+        updateVersion = version;
+        try {
+            termuxPermission.launch(TERMUX_RUN);
+        } catch (IllegalStateException failure) {
+            updateReply = null;
+            updateVersion = null;
+            replyUpdate(reply, false, "Termux izni istenemedi.");
+        }
+    }
+
+    private void runTermuxUpdate(JavaScriptReplyProxy reply, String version) {
+        // Sürüm yukarıda sıkı biçimde denetlendi; kabuğa başka hiçbir değer girmez.
+        String script = "if [ -f ~/meczup/termux_guncelle.sh ]; then MECZUP_EXPECTED_VERSION=" + version
+                + " bash ~/meczup/termux_guncelle.sh; else echo 'Güncelleme betiği yok: ~/meczup/termux_guncelle.sh'; fi;"
+                + " echo; read -r -p 'Kapatmak için Enter.' _";
+        Intent intent = new Intent("com.termux.RUN_COMMAND")
+                .setClassName(TERMUX, "com.termux.app.RunCommandService")
+                .putExtra("com.termux.RUN_COMMAND_PATH", "/data/data/com.termux/files/usr/bin/bash")
+                .putExtra("com.termux.RUN_COMMAND_ARGUMENTS", new String[]{"-lc", script})
+                .putExtra("com.termux.RUN_COMMAND_WORKDIR", "/data/data/com.termux/files/home")
+                .putExtra("com.termux.RUN_COMMAND_BACKGROUND", false)
+                .putExtra("com.termux.RUN_COMMAND_SESSION_ACTION", "0");
+        try {
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent);
+            else startService(intent);
+            replyUpdate(reply, true, "");
+        } catch (SecurityException | IllegalStateException failure) {
+            replyUpdate(reply, false, "Termux komutu kabul etmedi.");
+        }
+    }
+
+    private static void replyUpdate(JavaScriptReplyProxy reply, boolean started, String reason) {
+        try {
+            reply.postMessage(started ? "{\"started\":true}"
+                    : "{\"started\":false,\"reason\":\"" + reason.replace("\"", "'") + "\"}");
+        } catch (IllegalStateException ignored) {
+            // sayfa kapandı
         }
     }
 

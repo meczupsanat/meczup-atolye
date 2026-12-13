@@ -90,6 +90,11 @@ REMEDIES = {
         'title': '“{label}” kartları Bugün’e gelmesin mi?',
         'done': '“{label}” kartları artık Bugün’e gelmiyor; kendi ekranında duruyor.',
         'undone': 'Geri alındı: “{label}” kartları yine Bugün’de.'},
+    'guncelleme': {  # Yol haritası 24: yeni sürüm tek dokunuşla; tablet uygulaması Termux'ta güncelleme betiğini başlatır
+        'kind': 'surum', 'apply': 'Güncelle', 'device': 'tablet', 'client_device': 'update', 'undo': False,
+        'title': 'Yeni sürüm {label} hazır: güncellensin mi?',
+        'done': 'Güncelleme Termux’ta başladı; bitince Android “Güncelle” onayını soracak.',
+        'undone': ''},
     'bos_eser': {
         'kind': 'temizlik', 'apply': 'Sil',
         'title': 'Boş duran eser silinsin mi?',
@@ -502,8 +507,22 @@ def pending(db, device='tablet'):
                 'detail': r['detail'], 'apply_label': spec['apply'], 'created': r['created']}
         if spec.get('client_pref'):
             item.update(client_pref=spec['client_pref'], client_value=spec['client_value'])
+        if spec.get('client_device'):
+            item.update(client_device=spec['client_device'], subject=r['subject'])
         out.append(item)
     return out
+
+
+def offer_update(db, version, now=None):
+    """Yol haritası 24: yeni sürüm satırı. Açık ya da 30 gün içinde "Hayır" denmiş aynı sürüm yeniden açılmaz."""
+    _ready(db)
+    now = now or datetime.now(timezone.utc)
+    if _blocked(db, 'guncelleme', version, now):
+        return None
+    spec = REMEDIES['guncelleme']
+    return _open(db, 'guncelleme', 1, 'GitHub’da doğrulamadan geçti. Termux indirir, özgün anahtarınla imzalar ve '
+                                      'Android’in kurulum ekranını açar; verilerin yerinde kalır.',
+                 subject=version, title=spec['title'].format(label=version))
 
 
 def notices(db, limit=3):
@@ -592,6 +611,7 @@ def _apply(db, row):
     elif remedy == 'kart_gizle':
         import kart_gorunum
         _set_rule(db, kart_gorunum.RULE + row['subject'], True)
+    # guncelleme: Termux'u tablet uygulaması başlatır (client_device); sunucu kararı kaydeder.
     # baglam_onizle: ayar bu cihazda; istemci uygular (client_pref), sunucu kararı kaydeder.
 
 

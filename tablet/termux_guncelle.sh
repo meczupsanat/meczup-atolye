@@ -139,3 +139,19 @@ if [[ -n "$opened" ]]; then
 else
     say "İmzalı APK hazır: $signed — Dosyalar uygulamasında İndirilenler'den aç ve “Güncelle”ye bas."
 fi
+
+# 5) Yol haritası 24: Atölye'deki "Güncelle" dokunuşu bir dahaki sefere bu betiği Termux'ta kendisi başlatsın.
+#    Betik ve imza betiği ~/meczup'a kopyalanır; Termux'un dış uygulama komutlarına izni (allow-external-apps)
+#    yoksa açılır. Komutu yalnız Termux izni verilmiş uygulama gönderebilir; Atölye bu izni ilk dokunuşta ister.
+keep="$HOME/meczup"
+mkdir -p "$keep"
+for file in "$0" "$signer"; do
+    [[ "$(cd "$(dirname "$file")" && pwd)" == "$keep" ]] || cp -f "$file" "$keep/" 2>/dev/null || true
+done
+props="$HOME/.termux/termux.properties"
+if ! grep -Eqs '^[[:space:]]*allow-external-apps[[:space:]]*=[[:space:]]*true' "$props"; then
+    mkdir -p "$HOME/.termux"
+    printf '\n# Meczup Atölye: "Güncelle" dokunuşu bu betiği başlatabilsin\nallow-external-apps = true\n' >> "$props"
+    command -v termux-reload-settings >/dev/null 2>&1 && termux-reload-settings || true
+    say 'Termux ayarı açıldı: Atölye artık güncellemeyi kendisi başlatabilir.'
+fi

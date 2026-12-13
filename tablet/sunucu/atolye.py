@@ -51,6 +51,7 @@ import build_info
 import arayuz_turu  # Yol haritası 19: arayüz turu
 import tek_kart  # Yol haritası 20: aynı olay tek kartta
 import kart_gorunum  # Yol haritası 21: görülüp geçilen kart
+import guncelleme  # Yol haritası 24: tek dokunuşla güncelleme
 import acceptance_wizard
 import nightly_backup
 import upgrade_guard
@@ -567,6 +568,7 @@ def initialize():
         error_log.initialize(db)
         arayuz_turu.initialize(db)
         kart_gorunum.initialize(db)
+        guncelleme.initialize(db)
         error_log.import_android_crashes(db, DB.parent)  # S16/S20: yerel (Java) çökmeleri
         acceptance_wizard.initialize(db)
         nightly_backup.initialize(db)
@@ -6151,6 +6153,7 @@ def schedule_tick(now=None):
             missed = schedule_watch.check(db, now=now, password_set=has_password)
             acceptance_wizard.sweep_open(db, acceptance_context())  # S29: gerçek işte yaşanan kabul olayları
         price_watch_tick(now)  # D14(c): resmî fiyat sayfası (0 token)
+        update_check_tick(now)  # Yol haritası 24: yeni sürüm varsa Bugün'e "Güncelle" satırı (0 token)
         # S28: haftada bir, tekrarlı elle adımlar için toplu otomasyon önerisi (Flash-Lite, bütçe içinde)
         with database() as db:
             owner_actions.sweep(db, now)  # M4: kod gerektirmeyen öneriler Bugün'e (0 token, her tur)
@@ -6187,6 +6190,28 @@ def price_watch_tick(now=None, fetch=None):
     except (OSError, ValueError, sqlite3.Error, urllib.error.URLError) as exc:
         print('Fiyat denetimi: ' + str(exc)[:200], file=sys.stderr)
         return []
+
+
+def update_check_tick(now=None, fetch=None, android=None):
+    """Yol haritası 24: altı saatte bir main'in son başarılı sürümüne bakar. Yalnız tablet uygulamasında;
+    ağ okuması işlem dışında, sonuç tek yazımla."""
+    if not (guncelleme.on_android() if android is None else android):
+        return None
+    try:
+        with database() as db:
+            if not guncelleme.due(db, now):
+                return None
+        error, result = '', None
+        try:
+            result = guncelleme.latest(DB.parent, fetch)
+        except (OSError, ValueError, urllib.error.URLError) as exc:
+            error = str(exc)[:200]
+        with database() as db:
+            db.execute('BEGIN IMMEDIATE')
+            return guncelleme.record(db, result, now, error)
+    except sqlite3.Error as exc:
+        print('Sürüm denetimi: ' + str(exc)[:200], file=sys.stderr)
+        return None
 
 
 def gece_yedegi_islem(data):

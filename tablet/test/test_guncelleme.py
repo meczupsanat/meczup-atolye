@@ -1,0 +1,148 @@
+"""Yol haritası 24: yeni sürüm Bugün'e tek satır gelir; "Güncelle" Termux'ta mevcut güncelleme betiğini başlatır."""
+import sqlite3
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import build_info
+import guncelleme
+import owner_actions
+
+TABLET = Path(__file__).resolve().parents[1]
+NOW = datetime(2026, 12, 14, 9, 0, tzinfo=timezone.utc)
+SHA = 'a' * 40
+
+
+def fresh_db():
+    db = sqlite3.connect(':memory:')
+    db.row_factory = sqlite3.Row
+    owner_actions.initialize(db)
+    guncelleme.initialize(db)
+    return db
+
+
+def fake_fetch(version, code, calls=None):
+    def fetch(url, token='', raw=False):
+        if calls is not None:
+            calls.append((url, token, raw))
+        if '/runs?' in url:
+            return {'workflow_runs': [{'id': 777, 'head_sha': SHA}]}
+        assert raw and f'ref={SHA}' in url, url
+        return f"# sürüm\nVERSION='{version}'\nVERSION_CODE={code}\n"
+    return fetch
+
+
+class UpdateCheckTests(unittest.TestCase):
+    def test_latest_reads_main_success_run_and_its_build_info(self):
+        calls = []
+        result = guncelleme.latest(fetch=fake_fetch('0.87-test.1', 91, calls))
+        self.assertEqual(result, {'version': '0.87-test.1', 'code': 91, 'run_id': 777})
+        self.assertIn('branch=main&status=success', calls[0][0])
+        self.assertIn('verify-atolye.yml', calls[0][0])
+        self.assertIn('tablet/sunucu/build_info.py', calls[1][0])
+
+    def test_bad_build_info_or_version_is_refused(self):
+        with self.assertRaises(ValueError):
+            guncelleme.parse_build_info("VERSION='0.87; rm -rf ~'\nVERSION_CODE=91\n")
+        with self.assertRaises(ValueError):
+            guncelleme.parse_build_info('VERSION_CODE=91\n')
+        with self.assertRaises(ValueError):
+            guncelleme.latest(fetch=lambda url, token='', raw=False: {'workflow_runs': [{'id': 1, 'head_sha': 'x'}]})
+
+    def test_newer_version_opens_one_today_row_with_update_bridge(self):
+        db = fresh_db()
+        key = guncelleme.record(db, {'version': '0.87-test.1', 'code': build_info.VERSION_CODE + 1, 'run_id': 7}, NOW)
+        self.assertTrue(key)
+        item = next(i for i in owner_actions.pending(db, 'tablet') if i['remedy'] == 'guncelleme')
+        self.assertEqual(item['title'], 'Yeni sürüm 0.87-test.1 hazır: güncellensin mi?')
+        self.assertEqual(item['apply_label'], 'Güncelle')
+        self.assertEqual((item['client_device'], item['subject']), ('update', '0.87-test.1'))
+        # Telefonda görünmez: güncelleme tablette başlar.
+        self.assertFalse([i for i in owner_actions.pending(db, 'phone') if i['remedy'] == 'guncelleme'])
+        # Aynı sürüm ikinci denetimde yeni satır açmaz.
+        self.assertIsNone(guncelleme.record(db, {'version': '0.87-test.1', 'code': build_info.VERSION_CODE + 1}, NOW))
+        self.assertEqual(guncelleme.status(db)['line'], 'Yeni sürüm 0.87-test.1 hazır.')
+
+    def test_same_or_older_version_and_errors_open_nothing(self):
+        db = fresh_db()
+        self.assertIsNone(guncelleme.record(db, {'version': build_info.VERSION, 'code': build_info.VERSION_CODE}, NOW))
+        self.assertEqual(guncelleme.status(db)['line'], 'Atölye güncel.')
+        self.assertIsNone(guncelleme.record(db, None, NOW, error='depo görünmüyor'))
+        self.assertIn('depo görünmüyor', guncelleme.status(db)['line'])
+        self.assertFalse(owner_actions.pending(db, 'tablet'))
+
+    def test_newer_release_replaces_older_open_row_and_installed_one_disappears(self):
+        db = fresh_db()
+        code = build_info.VERSION_CODE
+        guncelleme.record(db, {'version': '0.87-test.1', 'code': code + 1}, NOW)
+        guncelleme.record(db, {'version': '0.87-test.2', 'code': code + 2}, NOW + timedelta(hours=7))
+        titles = [i['title'] for i in owner_actions.pending(db, 'tablet')]
+        self.assertEqual(titles, ['Yeni sürüm 0.87-test.2 hazır: güncellensin mi?'])
+        guncelleme.record(db, {'version': build_info.VERSION, 'code': code}, NOW + timedelta(hours=14))
+        self.assertFalse(owner_actions.pending(db, 'tablet'))
+
+    def test_declined_version_waits_thirty_days(self):
+        db = fresh_db()
+        newer = {'version': '0.87-test.1', 'code': build_info.VERSION_CODE + 1}
+        key = guncelleme.record(db, newer, NOW)
+        owner_actions.decide(db, 'oto:' + key, 'decline')
+        self.assertIsNone(guncelleme.record(db, newer, NOW))
+
+    def test_apply_has_no_undo_and_says_termux_started(self):
+        db = fresh_db()
+        key = guncelleme.record(db, {'version': '0.87-test.1', 'code': build_info.VERSION_CODE + 1}, NOW)
+        owner_actions.decide(db, 'oto:' + key, 'apply')
+        notice = owner_actions.notices(db)[0]
+        self.assertFalse(notice['undo'])
+        self.assertIn('Termux', notice['text'])
+
+    def test_checks_every_six_hours(self):
+        db = fresh_db()
+        self.assertTrue(guncelleme.due(db, NOW))
+        guncelleme.record(db, None, NOW, error='x')
+        self.assertFalse(guncelleme.due(db, NOW + timedelta(hours=5)))
+        self.assertTrue(guncelleme.due(db, NOW + timedelta(hours=6)))
+
+    def test_token_only_from_github_connection_for_this_repo(self):
+        import tempfile
+        import secret_store
+        with tempfile.TemporaryDirectory() as temp:
+            self.assertEqual(guncelleme._token(temp), '')
+            secret_store.put_secret(temp, 'github_issues', {'repo': 'baska/depo', 'token': 'github_pat_' + 'x' * 30})
+            self.assertEqual(guncelleme._token(temp), '')
+            secret_store.put_secret(temp, 'github_issues', {'repo': guncelleme.REPO, 'token': 'github_pat_' + 'y' * 30})
+            self.assertEqual(guncelleme._token(temp), 'github_pat_' + 'y' * 30)
+
+
+class UpdateWiringTests(unittest.TestCase):
+    def test_tick_runs_only_on_android_and_records_result(self):
+        import atolye
+        self.assertIsNone(atolye.update_check_tick(NOW, android=False))
+        source = (TABLET / 'sunucu' / 'atolye.py').read_text(encoding='utf-8')
+        self.assertIn('update_check_tick(now)', source)
+        self.assertIn('guncelleme.initialize(db)', source)
+
+    def test_android_bridge_validates_version_and_starts_existing_termux_script(self):
+        java = (TABLET / 'app/src/main/java/sanat/meczup/tablet/TabletActivity.java').read_text(encoding='utf-8')
+        self.assertIn('"AtolyeUpdate"', java)
+        self.assertIn('com.termux.app.RunCommandService', java)
+        self.assertIn('UPDATE_VERSION.matcher(version).matches()', java)
+        self.assertIn('termux_guncelle.sh', java)
+        self.assertIn('MECZUP_EXPECTED_VERSION=', java)
+        manifest = (TABLET / 'app/src/main/AndroidManifest.xml').read_text(encoding='utf-8')
+        self.assertIn('com.termux.permission.RUN_COMMAND', manifest)
+        self.assertIn('<package android:name="com.termux" />', manifest)
+        # Java'daki sürüm deseni sunucununkiyle aynı.
+        self.assertIn('[0-9A-Za-z][0-9A-Za-z.\\\\-]{0,31}', java)
+        self.assertEqual(guncelleme.VERSION_RE.pattern, r'^[0-9A-Za-z][0-9A-Za-z.\-]{0,31}$')
+
+    def test_today_button_waits_for_termux_before_recording_the_decision(self):
+        js = (TABLET / 'sunucu' / 'web' / 'calisma.js').read_text(encoding='utf-8')
+        start = js.index("item.client_device === 'update'")
+        self.assertLess(start, js.index("await api('/api/model-bildirim'", start))
+        self.assertIn('window.AtolyeUpdate', js)
+        self.assertIn('Güncelleme yalnız tabletteki Atölye uygulamasından başlar.', js)
+
+
+if __name__ == '__main__':
+    unittest.main()

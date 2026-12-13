@@ -66,6 +66,19 @@ class TermuxUpdateTests(unittest.TestCase):
         self.assertIn('application/vnd.android.package-archive', (self.tmp / 'opened.txt').read_text())
         self.assertNotIn('parola-deneme', r.stdout + r.stderr)
 
+    def test_roadmap_24_keeps_script_copy_and_allows_atolye_to_start_it(self):
+        r = self.run_script(str(self.ci))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue((self.tmp / 'meczup' / 'termux_guncelle.sh').is_file())
+        self.assertTrue((self.tmp / 'meczup' / 'imzala_test_apk.sh').is_file())
+        props = self.tmp / '.termux' / 'termux.properties'
+        self.assertIn('allow-external-apps = true', props.read_text())
+        self.assertIn('Termux ayarı açıldı', r.stderr)
+        r = self.run_script(str(self.ci))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(props.read_text().count('allow-external-apps'), 1)
+        self.assertNotIn('Termux ayarı açıldı', r.stderr)
+
     def test_tampered_apk_wrong_certificate_and_wrong_version_stop(self):
         apk = next(self.ci.glob('*.apk'))
         original = apk.read_bytes()

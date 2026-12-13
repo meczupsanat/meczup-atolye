@@ -2173,6 +2173,23 @@ function todayItemKey(item) {
 }
 
 // M4: otomasyon önerisi — uygula (bu cihazdaki ayar istemcide değişir) · Hayır. Uygulanınca özette Geri al satırı.
+function atolyeUpdate(version) {
+  const bridge = window.AtolyeUpdate;
+  if (typeof bridge?.postMessage !== 'function') {
+    return Promise.resolve({started: false, reason: 'Güncelleme yalnız tabletteki Atölye uygulamasından başlar.'});
+  }
+  return new Promise(resolve => {
+    const timer = setTimeout(() => resolve({started: false, reason: 'Termux yanıt vermedi.'}), 120000);
+    bridge.onmessage = event => {
+      clearTimeout(timer);
+      let data = {};
+      try { data = JSON.parse(event.data); } catch {}
+      resolve({started: data.started === true, reason: String(data.reason || '')});
+    };
+    bridge.postMessage(String(version || ''));
+  });
+}
+
 function todayOwnerActions(item, after = () => refreshToday(true)) {
   // M18: ajanın sahipten istediği malzeme/onay (cevap kutusu) ya da Meczup'un oda önerisi — aynı iki dokunuş;
   // "Hayır" ihtiyaçta "gerek yok, varsayımla sürdür", öneride "ekleme" demektir. Sohbette cevaplanırsa buradan kalkar.
@@ -2195,6 +2212,11 @@ function todayOwnerActions(item, after = () => refreshToday(true)) {
     }
     if (action === 'apply' && item.client_pref) {
       try { localStorage.setItem('meczup-ayar-' + item.client_pref, item.client_value); } catch {}
+    }
+    // Yol haritası 24: "Güncelle" Termux'u tablet uygulamasından başlatır; başlamazsa satır açık kalır.
+    if (action === 'apply' && item.client_device === 'update') {
+      const started = await atolyeUpdate(item.subject);
+      if (!started.started) return notify(started.reason || 'Güncelleme başlatılamadı.', true);
     }
     await api('/api/model-bildirim', {id: item.id, action});
     await after();
