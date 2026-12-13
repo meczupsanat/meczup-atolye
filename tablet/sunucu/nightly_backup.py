@@ -434,6 +434,17 @@ def wait_reason(cond):
     return (' ve '.join(missing) + ' bekleniyor') if missing else ''
 
 
+NO_PASSWORD = 'Yedek parolası belirlenmedi.'
+# Yalnız sahibin giderebileceği nedenler: parola ya da Google/Drive bağlantısı. Gerisi (ağ, geçici dosya,
+# kota anlık hatası) geçicidir; Atölye saatte bir kendisi yeniden dener, sahibi Ayarlar'a göndermez.
+OWNER_MARKERS = ('parola', 'Bağlantılar', 'Drive izni', 'Google hesabı')
+
+
+def needs_owner(error):
+    text = (error or '').casefold()
+    return any(marker.casefold() in text for marker in OWNER_MARKERS)
+
+
 def due(state, now=None, local_hour=None):
     now = now or _now()
     hour = local_hour if local_hour is not None else datetime.now().astimezone().hour
@@ -443,6 +454,8 @@ def due(state, now=None, local_hour=None):
         return False
     if state.get('last_error') and last_try and now - last_try < timedelta(hours=1):
         return False
+    if state.get('last_error') and not needs_owner(state['last_error']):
+        return True  # geçici hata: gece beklemeden saatte bir yeniden dene (Wi-Fi + şarj yine aranır)
     return last_ok is None or NIGHT_START <= hour < NIGHT_END or now - last_ok >= timedelta(hours=36)
 
 
@@ -632,8 +645,11 @@ def status(db, data_dir, conditions=None):
     if not has_password:
         line = 'Gece yedeği için bir kez yedek parolası belirle.'
         level = 'action'
-    elif state['last_error'] and not state['last_ok']:
+    elif state['last_error'] and not state['last_ok'] and needs_owner(state['last_error']):
         line, level = 'Gece yedeği alınamadı: ' + state['last_error'], 'action'
+    elif state['last_error'] and not state['last_ok']:
+        line, level = ('İlk yedek henüz alınamadı (' + state['last_error'].rstrip('.')
+                       + '); Atölye saatte bir kendisi yeniden deniyor.'), 'waiting'
     elif state['last_wait'] and not state['last_ok']:
         line, level = 'İlk yedek: ' + state['last_wait'] + '.', 'waiting'
     elif state['last_ok']:
@@ -641,7 +657,8 @@ def status(db, data_dir, conditions=None):
         if state['last_error']:
             line += ' · son deneme: ' + state['last_error']
         stale = _now() - (_parse(state['last_ok']) or _now()) > timedelta(days=3)
-        level = 'action' if stale else 'ok'
+        retrying = bool(state['last_error']) and not needs_owner(state['last_error'])
+        level = ('waiting' if retrying else 'action') if stale else 'ok'
         if stale:
             line = '3 günden uzun süredir yedek yok. ' + line
     else:
@@ -667,6 +684,8 @@ def cycle(database, data_dir, *, drive_token=None, conditions=android_conditions
             state = settings(db)
         secret = password(data_dir)
         if not secret:
+            if state.get('last_error') != NO_PASSWORD:
+                _update(database, last_error=NO_PASSWORD, last_wait='')
             return {'kind': 'no_password'}
         if not force and not due(state, now, local_hour):
             return {'kind': 'not_due'}

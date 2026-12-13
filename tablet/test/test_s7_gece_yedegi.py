@@ -266,6 +266,35 @@ class NightlyBackupTest(unittest.TestCase):
         self.assertTrue(nb.due(last, T0 + timedelta(hours=37), 12))
         failed = {**last, 'last_error': 'x', 'last_try': (T0 + timedelta(hours=40)).isoformat()}
         self.assertFalse(nb.due(failed, T0 + timedelta(hours=40, minutes=30), 2))
+        # Yol haritası 10: geçici hata gündüz de saatte bir yeniden denenir; sahip gerektiren hata gece bekler.
+        transient = {**last, 'last_error': 'Ağ zaman aşımı', 'last_try': (T0 + timedelta(hours=21)).isoformat()}
+        self.assertFalse(nb.due(transient, T0 + timedelta(hours=21, minutes=30), 12))
+        self.assertTrue(nb.due(transient, T0 + timedelta(hours=22, minutes=5), 12))
+        owner = {**transient, 'last_error': 'Drive izni yok ya da süresi doldu: Google hesabını Bağlantılar’dan bağla.'}
+        self.assertFalse(nb.due(owner, T0 + timedelta(hours=22, minutes=5), 12))
+        self.assertTrue(nb.needs_owner(nb.NO_PASSWORD))
+        self.assertFalse(nb.needs_owner('[Errno 28] No space left on device'))
+
+    def test_brief_sends_owner_to_settings_only_when_needed(self):
+        def brief_line():
+            with atolye.database() as db:
+                return ' '.join(l for l in desk_overview.daily_brief(db)['lines'] if 'yedeği' in l)
+        nb.set_password(atolye.database, self.data, PASSWORD)
+        nb.set_target(atolye.database, 'tablet')
+        with patch.object(nb, 'tablet_folder', side_effect=OSError('Klasör geçici olarak açılamadı')):
+            self.assertEqual(nb.cycle(atolye.database, self.data, conditions={'wifi': True, 'charging': True},
+                                      now=T0, local_hour=14)['kind'], 'error')
+        line = brief_line()
+        self.assertIn('kendisi yeniden deniyor', line)
+        self.assertNotIn('Ayarlar', line)
+        with atolye.database() as db:
+            self.assertEqual(nb.status(db, self.data)['level'], 'waiting')
+        nb.set_target(atolye.database, 'drive')
+        self.assertEqual(nb.cycle(atolye.database, self.data, conditions={'wifi': True, 'charging': True},
+                                  now=T0 + timedelta(hours=2), local_hour=14)['kind'], 'error')
+        self.assertIn('Ayarlar → Kurallar ve kurulum → Gece yedeği', brief_line())
+        with atolye.database() as db:
+            self.assertEqual(nb.status(db, self.data)['level'], 'action')
 
     def test_api_and_manual_snapshot_parity(self):
         with patch.object(nb, 'tablet_folder', return_value=self.store_dir):

@@ -142,10 +142,20 @@ def daily_brief(db, now=None):
     since = (now - timedelta(days=1)).isoformat()
     if _has(db, 'nightly_backup'):
         # S7: yalnız dikkat gerektiğinde tek satır (ilk yedek yok ya da 3 günden eski).
-        row = db.execute('SELECT last_ok, last_error FROM nightly_backup WHERE id=1').fetchone()
+        row = db.execute('SELECT * FROM nightly_backup WHERE id=1').fetchone()
         if row and (not row['last_ok'] or row['last_ok'] < (now - timedelta(days=3)).isoformat()):
-            lines.append('Gece yedeği ' + ('henüz alınmadı' if not row['last_ok'] else '3 günden uzun süredir alınmadı')
-                         + (f" ({row['last_error']})" if row['last_error'] else '') + ': Ayarlar → Kurallar ve kurulum → Gece yedeği.')
+            import nightly_backup
+            head = 'Gece yedeği ' + ('henüz alınmadı' if not row['last_ok'] else '3 günden uzun süredir alınmadı')
+            error = row['last_error']
+            wait = row['last_wait'] if 'last_wait' in row.keys() else ''
+            if error and nightly_backup.needs_owner(error):
+                lines.append(head + f" ({error.rstrip('.')}): Ayarlar → Kurallar ve kurulum → Gece yedeği.")
+            elif error:
+                lines.append(head + f" ({error.rstrip('.')}); Atölye saatte bir kendisi yeniden deniyor.")
+            elif wait:
+                lines.append(head + f" ({wait}); koşullar uyunca Atölye kendisi alacak.")
+            elif row['last_ok']:
+                lines.append(head + '; Atölye bu gece kendisi yeniden deneyecek.')
     notices = []
     try:
         # S27: yeni modelin fiyatı doğrulanmadı / rolü belirsiz (tek satır); kapanan model taşındı (geri al).
