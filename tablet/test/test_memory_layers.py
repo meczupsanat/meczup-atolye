@@ -257,6 +257,17 @@ class MemoryLayersTests(MemoryFixture):
         self.assertEqual(later['summary'], '')
         self.assertEqual(later['local']['active_decisions'], 17)
 
+    def test_digest_shows_todays_decision_count_not_the_stale_snapshot(self):
+        # Yol haritası 9: özet kararlar aktarılmadan yazıldıysa "0 geçerli karar" Hafıza'daki 17 ile çelişiyordu.
+        first = memory_layers.weekly_cycle(atolye.database)
+        self.assertEqual(first['local']['active_decisions'], 0)
+        with atolye.database() as db:
+            self._seed(db)
+            latest = memory_layers.latest_digest(db)
+            guide = __import__('guide_workspace').listing(db)
+        self.assertEqual(latest['local']['active_decisions'], 17)
+        self.assertEqual(guide['summary']['decision_count'], 17)
+
     def test_api_round_trip(self):
         overview = self.fx.api('/api/hafiza-katmanlari')
         self.assertEqual(overview['seed']['state'], 'pending')

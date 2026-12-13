@@ -13,10 +13,11 @@ async function showGuide() {
   const principlesBox = companyDetails('Çalışma ilkelerim ve atölye özeti');
   principlesBox.append(auditText(data.policy), auditText(data.provenance));
   const stats = data.summary;
+  // Yol haritası 9: onaylı kararlar da sayılır, sıfır olanlar sıralanmaz.
+  const known = [[stats.work_count, 'eser'], [stats.decision_count || 0, 'geçerli karar'], [stats.record_count, 'hafıza kaydı'],
+    [stats.job_count, 'uzman işi'], [stats.task_count, 'Meczup görevi']].filter(([n]) => n).map(([n, label]) => n + ' ' + label);
   principlesBox.append(element('h3','Bildiğim çalışma alanın'),
-    auditText(stats.work_count + ' eser · ' + stats.record_count +
-      ' hafıza kaydı · ' + stats.job_count + ' uzman işi · ' +
-      stats.task_count + ' Meczup görevi'));
+    auditText(known.length ? known.join(' · ') : 'Bu cihazda henüz kayıt yok.'));
   const works = companyDetails('Mevcut eserlerin ve odaların · ' + data.works.length);
   if (!data.works.length) works.append(auditText('Bu cihazda henüz kayıtlı eser bulunmuyor. Yeni eser açmanı zorunlu tutmuyorum.'));
   for (const item of data.works) works.append(auditText(item.title +
@@ -34,7 +35,7 @@ async function showGuide() {
   if (!data.jobs.length && !data.pending_tasks.length) jobs.append(auditText('Kayıtlı iş yok.'));
   principlesBox.append(jobs);
   const profile = data.current;
-  principlesBox.append(element('h3','Benim onaylı çalışma ilkelerim · sürüm ' + profile.version),
+  principlesBox.append(element('h3','Benim onaylı çalışma ilkelerim' + (profile.version ? ' · sürüm ' + profile.version : '')),
     auditText('Meczup bunları tahmin etmez. Mevcut kayıtlarla karşılaştırarak gerektiğinde düzeltirsin. '
       + 'Bu ekran yeni odalar oluşturmaz, kişisel bilgilerini GitHub’a göndermez.'));
   const mission = studioControl('textarea',{rows:3,maxLength:1200,value:profile.mission,
@@ -58,8 +59,19 @@ async function showGuide() {
     studioField('Önceliklerim',priorities),
     studioField('Değişmemesi gereken sınırlar',boundaries),
     studioField('Bu metni ben onaylıyorum',confirmed),form.action);
-  principlesBox.append(form.form, auditText('Kayıtlı eserler, odalar, görevler ve dosyalar değişmez. '
-    + 'Harici modele kişisel profil gönderilmesi ayrıca sohbet/görev önizlemesinde seçilir.'));
+  const formNote = auditText('Kayıtlı eserler, odalar, görevler ve dosyalar değişmez. '
+    + 'Harici modele kişisel profil gönderilmesi ayrıca sohbet/görev önizlemesinde seçilir.');
+  const emptyProfile = !profile.version && ![profile.mission, profile.principles, profile.priorities, profile.boundaries].some(v => String(v || '').trim());
+  if (emptyProfile) {
+    // Yol haritası 9: boş ilke formu ekranın ortasında durmaz; Meczup onaylı kararlarla çalışır, form isteğe bağlı.
+    principlesBox.append(auditText(stats.decision_count
+      ? 'Ayrı bir ilke metni yazmadın; Meczup onayladığın ' + stats.decision_count + ' kararla çalışıyor.'
+      : 'Ayrı bir ilke metni yazmadın; Meczup kararlarını konuşmalardan öğrenip sana onaylatıyor.'));
+    const elle = elleSecenekler(form.form, formNote);
+    principlesBox.append(elle);
+  } else {
+    principlesBox.append(form.form, formNote);
+  }
   panel.append(principlesBox);
 }
 

@@ -59,7 +59,10 @@ def listing(db):
         "work_count": len(works),
         "record_count": db.execute("SELECT COUNT(*) FROM memory").fetchone()[0],
         "job_count": db.execute("SELECT COUNT(*) FROM company_jobs").fetchone()[0],
-        "task_count": db.execute("SELECT COUNT(*) FROM tasks").fetchone()[0]
+        "task_count": db.execute("SELECT COUNT(*) FROM tasks").fetchone()[0],
+        # Yol haritası 9: onaylı kararlar ayrı tabloda; "0 hafıza kaydı" yanında 17 karar çelişki gibi görünüyordu.
+        "decision_count": (db.execute("SELECT COUNT(*) FROM memory_decisions WHERE state='active'").fetchone()[0]
+                           if db.execute("SELECT 1 FROM sqlite_master WHERE name='memory_decisions'").fetchone() else 0)
     }
     return {"current": profile, "works": works, "memories": memory,
             "jobs": jobs, "pending_tasks": pending, "summary": summary,
