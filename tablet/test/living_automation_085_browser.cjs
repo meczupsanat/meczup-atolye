@@ -286,7 +286,14 @@ finally:
 
     // Verify K5 FFmpeg-free calm tablet wording & hidden FFmpeg button + zero Cinecode brand text
     await pad.locator('details[data-episode] > summary').click();
-    await pad.getByRole('button', {name: '2.5D Sahne', exact: true}).click();
+    // Bölüm bölümü açılınca durumu yükleyip kendini yeniden çizer; düğme bu sırada yer değiştirebilir.
+    // Tıklamayı, 2.5D Sahne bölmesi açılana dek yeniden dener (yeniden çizim yarışı, ürün davranışı değil).
+    await pad.waitForFunction(() => {
+      if (/Tablette Sesli Video kaydı/.test(document.getElementById('desk-content')?.innerText || '')) return true;
+      const button = [...document.querySelectorAll('[data-episode] button')].find(node => node.textContent === '2.5D Sahne' && !node.disabled);
+      if (button) button.click();
+      return false;
+    }, null, {timeout: 25000, polling: 700});
     await pad.getByText(/Tablette Sesli Video kaydı \(MP4, cihaz desteklemiyorsa WebM\) FFmpeg gerekmeden doğrudan çalışır/).waitFor();
     assert.equal(await pad.getByRole('button', {name: /Atomik MP4/}).count(), 0);
     const epText = await pad.locator('#desk-content').innerText();
