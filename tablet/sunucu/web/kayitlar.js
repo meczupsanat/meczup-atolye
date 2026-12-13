@@ -27,7 +27,7 @@ document.addEventListener('click', event => {
 
 function reportAtelierError(message, stack, source) {
   try {
-    if (!token) return;
+    if (!token || (typeof arayuzTuruKipi !== 'undefined' && arayuzTuruKipi)) return;  // turda hatayı tur kendisi toplar
     const key = String(message).slice(0, 160);
     const now = Date.now();
     const recent = [...atelierErrorSeen.values()].filter(t => now - t < 60000).length;

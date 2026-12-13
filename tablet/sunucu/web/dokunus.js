@@ -48,6 +48,7 @@ function ownerTouchCard(target) {
 
 function flushOwnerTouches(keepalive) {
   if (ownerTouchTimer) { clearTimeout(ownerTouchTimer); ownerTouchTimer = null; }
+  if (typeof arayuzTuruKipi !== 'undefined' && arayuzTuruKipi) { ownerTouches.length = 0; return; }  // tur dokunuşu sahibinki değil
   if (!ownerTouches.length || typeof token === 'undefined' || !token) return;
   const now = Date.now();
   const batch = ownerTouches.splice(0, 200).map(item => ({...item, ago_ms: now - item.at, at: undefined}));

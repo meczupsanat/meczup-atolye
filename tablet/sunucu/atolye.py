@@ -47,6 +47,8 @@ import workspace_tools as studio
 import marketing
 import scope_brake
 import error_log
+import build_info
+import arayuz_turu  # Yol haritası 19: arayüz turu
 import acceptance_wizard
 import nightly_backup
 import upgrade_guard
@@ -239,6 +241,7 @@ STUDIO_POST.add('/api/meczup-talimat-derle')
 STUDIO_GET.add('/api/ajan-uzmanlasma')
 STUDIO_GET.update(('/api/sonraki-tur','/api/hata-kaydi','/api/kabul','/api/sahip-dokunusu'))
 STUDIO_POST.add('/api/sahip-dokunusu')  # S28
+STUDIO_POST.add('/api/arayuz-turu')  # Yol haritası 19
 STUDIO_POST.add('/api/github-taslak')  # D14(f)
 STUDIO_GET.add('/api/github-taslak')
 STUDIO_POST.add('/api/ses-yazi')  # D10: tanıma ekranı olmayan tablette kaydı yazıya çevir
@@ -343,6 +346,7 @@ ASSETS = {
     '/finans.js': ('finans.js', 'text/javascript; charset=utf-8'),
     '/kabul.js': ('kabul.js', 'text/javascript; charset=utf-8'),
     '/dis-servisler.js': ('dis-servisler.js', 'text/javascript; charset=utf-8'),
+    '/arayuz-turu.js': ('arayuz-turu.js', 'text/javascript; charset=utf-8'),  # Yol haritası 19
     '/uc-mekan.js': ('uc-mekan.js', 'text/javascript; charset=utf-8'),  # S15: 3B mekân (ES modül)
     '/three.module.js': ('three.module.js', 'text/javascript; charset=utf-8'),  # three.js r187, gömülü (MIT)
     '/three.core.js': ('three.core.js', 'text/javascript; charset=utf-8'),
@@ -557,6 +561,7 @@ def initialize():
         development_register.initialize(db)
         scope_brake.initialize(db)
         error_log.initialize(db)
+        arayuz_turu.initialize(db)
         error_log.import_android_crashes(db, DB.parent)  # S16/S20: yerel (Java) çökmeleri
         acceptance_wizard.initialize(db)
         nightly_backup.initialize(db)
@@ -3507,6 +3512,9 @@ class Handler(BaseHTTPRequestHandler):
     def post_workspace(self, path, data):
         global API_KEY, GEMINI_REMEMBERED, GEMINI_CATALOG, X_TOKEN, X_ACCOUNT, X_GRANT, X_REMEMBERED, last_phone_seen, PHONE_REMOTE_URL
         global API_KEY_PAID, GEMINI_PAID_REMEMBERED
+        if self.headers.get('X-Meczup-Tur')=='1' and path!='/api/arayuz-turu':
+            # Yol haritası 19: arayüz turu hiçbir şeyi kaydetmez, göndermez, başlatmaz.
+            raise PermissionError('Arayüz turunda kayıt yapılmaz.')
         if path in ('/api/medya-denetim-onizle','/api/medya-denetim'):
             if not API_KEY:raise ValueError('Medya denetimi için Gemini bağlantısını ana cihazda kur.')
             if path.endswith('-onizle'):
@@ -3780,6 +3788,10 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/api/sahip-dokunusu':
             with database() as db:  # S28: yalnız sayı; 0 token
                 return owner_touch.record(db,data,device='phone' if getattr(self,'phone_session',False) else 'tablet')
+        if path=='/api/arayuz-turu':
+            # Yol haritası 19: masa her sürümde bir kez pencereleri kendisi açar; sorunlar Hata kaydına düşer.
+            with database() as db:
+                return arayuz_turu.record(db,data)
         if path=='/api/hata-kaydi-karar':
             with database() as db:
                 return error_log.decide(db,data)
@@ -5471,7 +5483,8 @@ class Handler(BaseHTTPRequestHandler):
                          'pendingSkillGrowth': pending_skill_growth,
                          'pendingTrustSuggestions': pending_trust,
                          'connectedSocialCount': connected_social,
-                         'liveStatus': live_status, 'modelStatus': model_state})
+                         'liveStatus': live_status, 'modelStatus': model_state,
+                         'appVersion': build_info.VERSION})
 
     def do_POST(self):
         request = urlsplit(self.path)
