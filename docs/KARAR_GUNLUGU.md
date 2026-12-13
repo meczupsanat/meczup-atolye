@@ -206,6 +206,21 @@ Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a
 **Etkilenen:** PR #49, `chore/depo-duzeni-20261212`, [GIT_DAL_KORUMA_VE_PR_KURALI](GIT_DAL_KORUMA_VE_PR_KURALI.md), [SURUM_VE_DEVIR_PROTOKOLU](SURUM_VE_DEVIR_PROTOKOLU.md).
 **İlgili sonraki iş:** Depo yeniden Private (sahip) → S29 kabul sihirbazına devam; bulunan sorunlar `main`den açılan ayrı `fix/` PR'larıyla.
 
+## ADR-027 — 2026-12-13 — Tek yol haritası; Eşik Bölüm 2 bağı kalktı; elle seçenekler saklanır
+**Durum:** Kabul (sahip, 13 Aralık 2026, konuşarak).
+**Kararı veren:** Sahip ("hepsini yapacağız"; "eşik bölüm 2 yı sen onu karıştırma"; elle seçenekler için "Bu daha mantıklı bence"; "kolay kurulum paketleri ihtiyaç ama onları dışarıda bırakmamak lazım").
+**Bağlam / sorun:** 0.86-test.2 tablete temiz kurulduktan sonra (11 Aralık) hata yutan genel uyarılar, boş pencereler, yarım cümleler, alakasız kartlar ve yorucu ekran düzeni görüldü. Eski kayıtlar (Dİ-2) yeni özellikleri Eşik Bölüm 2 yayınına bağlıyordu.
+**Karar:**
+- Temiz kurulum incelemesi ve depoda önceden kayıtlı işler 33 maddelik tek yol haritasında birleşir: A düzeltmeler (1–13), B kapanış ve `main` (14–18), C yeni özellikler (19–29), D ileriye (30–33). Ayrıntı [2026-12-13 yol haritası](incelemeler/2026-12-13-yol-haritasi.md).
+- Yol haritası Eşik Bölüm 2 yayınına bağlanmaz; Dİ-2'deki "Eşik yayınına kadar yeni özellik yok" dondurması bu iş için kalkar. Sahip Eşik sürecini bu iş bitince kendisi yürütüp sonucunu paylaşacak.
+- "Elle seçenekler" silinmez; tasarım düzeltmesinde her ekranda tek küçük "elle yap" bağlantısının arkasına saklanır. Haftalık otomasyon önerisi elle yapılanları saymayı sürdürür; formların tamamen kalkması bu önerilere göre zamanla olur.
+- Telefon uygulaması (M16), Telif Takip Ajanı (K3) ve tanıtım kipi sona kalır; masaüstü kolay kurulum paketleri yeni özellikler arasına girer.
+- ADR-026 depo düzeni yol haritasının 16. maddesinde, düzeltmeler ve kabulden sonra uygulanır.
+**Alternatifler ve nedenleri:** Elle formları tamamen kaldırmak, otomasyon önerisinin öğreneceği elle adımları ve elle yapılması gereken işleri ortadan kaldırırdı. Formları olduğu gibi bırakmak ekran kalabalığını sürdürürdü.
+**Risk ve bedeli:** Tek sıra uzun; her adımda yeni APK kurulumu sahibin. "Tamam" ölçütü: o ekranda hata, boş pencere ya da yarım cümle kalmaması.
+**Etkilenen:** [YOL_HARITASI](YOL_HARITASI.md), [SON_HAL](SON_HAL.md) Dİ-2, `project-state.json` `next_action`.
+**İlgili sonraki iş:** İlk düzeltmeler (1–5) ayrı dalda, sahibin "evet"iyle.
+
 ## Yeni karar şablonu
 ```md
 ## ADR-0XX — YYYY-AA-GG — Başlık
