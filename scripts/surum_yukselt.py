@@ -78,7 +78,11 @@ def bump(version: str, code: int | None = None, branch: str | None = None,
             f'{day} · `{cur["application_id"]}` · sürüm kodu **{code}** · önceki: `{old_version}` (kod {old_code})'
             + (f' · dal `{branch}`' if branch else '') + '\n\n'
             '**İmzalanmadı (not signed).** Kaynak adayı; imzasız APK CI\'da derlenir, imza cihazda.\n\n'
-            '## Değişenler\n- \n\n## Doğrulama\n- Python: \n- Tarayıcı: \n- 0.64 / 0.83 geçişi: \n'
+            '## Değişenler\n- \n'
+            # Dİ-11: sürüm başına tek ölçü — S28 sahip dokunuşu karnesinden (S17 ölçümü taban).
+            '- Elle adım (Dİ-11): önceki sürümde günde ortalama … otomatiğe dönebilecek dokunuş → bu sürümde …; '
+            'kalkan elle adımlar: … (kaynak: Yönetim → Sahip dokunuşu karnesi, korunan onaylar sayılmaz)\n\n'
+            '## Doğrulama\n- Python: \n- Tarayıcı: \n- 0.64 / 0.83 geçişi: \n'
             '- İmzasız APK (CI) ve SHA-256: \n\n## Devir\n- Sıradaki tek iş: \n',
             encoding='utf-8')
         created = True
