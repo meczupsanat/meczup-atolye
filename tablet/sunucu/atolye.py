@@ -50,6 +50,7 @@ import error_log
 import build_info
 import arayuz_turu  # Yol haritası 19: arayüz turu
 import tek_kart  # Yol haritası 20: aynı olay tek kartta
+import kart_gorunum  # Yol haritası 21: görülüp geçilen kart
 import acceptance_wizard
 import nightly_backup
 import upgrade_guard
@@ -243,6 +244,7 @@ STUDIO_GET.add('/api/ajan-uzmanlasma')
 STUDIO_GET.update(('/api/sonraki-tur','/api/hata-kaydi','/api/kabul','/api/sahip-dokunusu'))
 STUDIO_POST.add('/api/sahip-dokunusu')  # S28
 STUDIO_POST.add('/api/arayuz-turu')  # Yol haritası 19
+STUDIO_POST.add('/api/kart-gorunum')  # Yol haritası 21
 STUDIO_POST.add('/api/github-taslak')  # D14(f)
 STUDIO_GET.add('/api/github-taslak')
 STUDIO_POST.add('/api/ses-yazi')  # D10: tanıma ekranı olmayan tablette kaydı yazıya çevir
@@ -563,6 +565,7 @@ def initialize():
         scope_brake.initialize(db)
         error_log.initialize(db)
         arayuz_turu.initialize(db)
+        kart_gorunum.initialize(db)
         error_log.import_android_crashes(db, DB.parent)  # S16/S20: yerel (Java) çökmeleri
         acceptance_wizard.initialize(db)
         nightly_backup.initialize(db)
@@ -2548,7 +2551,8 @@ def today_queue(db, work='', gemini=False):
               **({'client_pref':a['client_pref'],'client_value':a['client_value']} if a.get('client_pref') else {})}
              for a in owner_actions.pending(db,'tablet')] if not work else []
     # Yol haritası 20: aynı olayın satırları tek kartta (kartın altında "aynı olay" satırları kalır).
-    return {'items':tek_kart.group(db,asked+needs+actions+queue+waits), 'works':studio.rows(db.execute('SELECT id,title FROM works ORDER BY title'))}
+    # Yol haritası 21: sahibin "gelmesin" dediği bilgi kartı türü düşer (karar ve duran iş kartı hiç düşmez).
+    return {'items':kart_gorunum.filter_items(db,tek_kart.group(db,asked+needs+actions+queue+waits)), 'works':studio.rows(db.execute('SELECT id,title FROM works ORDER BY title'))}
 
 
 def task_details(db, identity):
@@ -3790,6 +3794,9 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/api/sahip-dokunusu':
             with database() as db:  # S28: yalnız sayı; 0 token
                 return owner_touch.record(db,data,device='phone' if getattr(self,'phone_session',False) else 'tablet')
+        if path=='/api/kart-gorunum':
+            with database() as db:  # Yol haritası 21: yalnız kart türü ve gün; 0 token
+                return kart_gorunum.record(db,data)
         if path=='/api/arayuz-turu':
             # Yol haritası 19: masa her sürümde bir kez pencereleri kendisi açar; sorunlar Hata kaydına düşer.
             with database() as db:

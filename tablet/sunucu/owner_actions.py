@@ -85,6 +85,11 @@ REMEDIES = {
         'kind': 'ogrenme', 'apply': 'Tamam', 'done': '{label}',
         'undone': 'Geri alındı: gece kalıcı kurala katılan notlar yerine kondu.'},
     'gece_bilgi': {'kind': 'ogrenme', 'apply': 'Tamam', 'done': '{label}', 'undo': False, 'undone': ''},
+    'kart_gizle': {  # Yol haritası 21: görülüp hiç açılmayan bilgi kartı Bugün'e gelmesin
+        'kind': 'sadelik', 'apply': 'Gelmesin',
+        'title': '“{label}” kartları Bugün’e gelmesin mi?',
+        'done': '“{label}” kartları artık Bugün’e gelmiyor; kendi ekranında duruyor.',
+        'undone': 'Geri alındı: “{label}” kartları yine Bugün’de.'},
     'bos_eser': {
         'kind': 'temizlik', 'apply': 'Sil',
         'title': 'Boş duran eser silinsin mi?',
@@ -456,6 +461,17 @@ def sweep(db, now=None):
         out.append(junk)
     # M11: en az 3 gündür boş duran korumalı olmayan eserler ("Senfoni") tek satırla silme önerisi alır.
     out.extend(_sweep_empty_works(db, now))
+    # Yol haritası 21: 14 günün en az 7'sinde görünüp hiç açılmayan bilgi kartı türü.
+    import kart_gorunum
+    for kind, days in kart_gorunum.passed(db, now):
+        if rule_on(db, kart_gorunum.RULE + kind) or _blocked(db, 'kart_gizle', kind, now):
+            continue
+        label = kart_gorunum.KINDS[kind]
+        spec = REMEDIES['kart_gizle']
+        out.append(_open(db, 'kart_gizle', days,
+                         f'Son 14 günün {days} gününde Bugün’de gördün, hiç açmadın. Kartlar kendi ekranında durur; '
+                         'onay bekleyen ve işlem gereken kartlar hiçbir zaman gizlenmez.',
+                         subject=kind, title=spec['title'].format(label=label), done=spec['done'].format(label=label)))
     return out
 
 
@@ -573,6 +589,9 @@ def _apply(db, row):
         _apply_junk(db, row)
     elif remedy == 'bos_eser':
         _apply_empty_work(db, row)
+    elif remedy == 'kart_gizle':
+        import kart_gorunum
+        _set_rule(db, kart_gorunum.RULE + row['subject'], True)
     # baglam_onizle: ayar bu cihazda; istemci uygular (client_pref), sunucu kararı kaydeder.
 
 
@@ -587,6 +606,10 @@ def _undo(db, row):
         _undo_junk(db, row)
     elif remedy == 'bos_eser':
         return _undo_empty_work(db, row)
+    elif remedy == 'kart_gizle':
+        import kart_gorunum
+        _set_rule(db, kart_gorunum.RULE + row['subject'], False)
+        return kart_gorunum.KINDS.get(row['subject'], row['subject'])
     elif remedy == 'guven':
         import trust_system
         trust_system.revoke(db, row['subject'], reason='Sahip Bugün’den geri aldı.')

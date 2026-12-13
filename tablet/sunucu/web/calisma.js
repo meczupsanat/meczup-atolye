@@ -1924,7 +1924,20 @@ async function showGoogleReports() {
   panel.append(elleSecenekler(form.form, output));
 }
 
+// Yol haritası 21: "Kuyrukta ve yürüyen" kartı göründü mü, açıldı mı (yalnız tür ve gün; 0 token).
+// Görülüp hiç açılmayan tür için Bugün'e "gelmesin mi?" önerisi düşer; karar ve duran iş kartı sayılmaz.
+const todaySeenSent = new Map();
+function todayReportSeen(items) {
+  if (isPhone) return;
+  const now = Date.now();
+  const fresh = [...new Set(items.map(item => item.kind))].filter(kind => now - (todaySeenSent.get(kind) || 0) > 600000);
+  if (!fresh.length) return;
+  for (const kind of fresh) todaySeenSent.set(kind, now);
+  api('/api/kart-gorunum', {seen: fresh}).catch(() => {});
+}
+
 async function openTodayItem(item) {
+  if (item.lane === 'running' && !isPhone) api('/api/kart-gorunum', {opened: item.kind}).catch(() => {});
   // M15: sohbet sorusu ve plan bekleyen iş sohbette doğar; dokununca sohbet açılır (karar satırdaki düğmelerde).
   if ((item.kind === 'chat_offer' || item.kind === 'plan_wait' || item.kind === 'owner_need') && typeof showMeczupChat === 'function') return showMeczupChat('', true);
   if (item.kind === 'publication') return showPublication({}, item.id);
@@ -2038,16 +2051,19 @@ function renderToday(data) {
     if (!items.length) continue;
     const lane = element('details', '', 'today-lane');
     lane.open = todayOpenLanes.has(key) && items.length > 0;
+    const shown = todayExpanded.has(key) ? items : items.slice(0, 5);
     lane.addEventListener('toggle', () => {
       if (lane.open) todayOpenLanes.add(key);
       else todayOpenLanes.delete(key);
+      if (lane.open && key === 'running') todayReportSeen(shown);
     });
+    if (lane.open && key === 'running') todayReportSeen(shown);
     const heading = element('summary', '', 'today-lane-head');
     heading.append(element('span', label), element('span', String(items.length)));
     lane.append(heading);
     if (!items.length) lane.append(element('p', empty, 'today-empty'));
     const list = element('ul');
-    for (const item of todayExpanded.has(key) ? items : items.slice(0, 5)) {
+    for (const item of shown) {
       const row = element('li');
       const control = studioButton('', () => openTodayItem(item));
       control.className = 'today-item';
