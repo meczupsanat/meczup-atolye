@@ -150,6 +150,26 @@ def init(db):
         db.execute('ALTER TABLE publication_social ADD COLUMN check_failures INTEGER NOT NULL DEFAULT 0')
 
 
+_SENTENCE_END = re.compile(r'[.!?…](?=\s|$)')
+
+
+def clip(text, limit):
+    """Yol haritası 5: sınır gerekiyorsa kelime ortasından değil cümle (yoksa kelime) sonundan keser, '…' ekler."""
+    text = str(text or '')
+    if len(text) <= limit:
+        return text
+    text = ' '.join(text.split())
+    if len(text) <= limit:
+        return text
+    room = text[:max(limit - 2, 1)]
+    ends = [m.end() for m in _SENTENCE_END.finditer(room)]
+    if ends and ends[-1] >= limit // 2:
+        return room[:ends[-1]] + ' …'
+    space = room.rfind(' ')
+    cut = room[:space] if space >= limit // 2 else room
+    return cut.rstrip(' ,;:-–—') + '…'
+
+
 def field(data, key, limit, required=True):
     value = data.get(key, '')
     if not isinstance(value, str) or len(value) > limit or (required and not value.strip()):

@@ -1786,13 +1786,13 @@ def _meczup_filter_radar_signal(db, headline, excerpt, *, free_model_call=None):
                         return {
                             'keep': False,
                             'rooms': [],
-                            'note': str(parsed.get('note') or 'Meczup süzgeci: İlgisiz gündem elendi.').strip()[:320],
+                            'note': studio.clip(str(parsed.get('note') or 'Meczup süzgeci: İlgisiz gündem elendi.').strip(), 320),
                         }
                     llm_rooms = [r for r in (parsed.get('rooms') or []) if r in studio.ROOMS]
                     if llm_rooms:
                         target_rooms = list(dict.fromkeys(llm_rooms))[:3]
                     if parsed.get('note'):
-                        note = str(parsed['note']).strip()[:320]
+                        note = studio.clip(str(parsed['note']).strip(), 320)
         except Exception:
             pass
     return {'keep': True, 'rooms': target_rooms, 'note': note}
@@ -2431,20 +2431,20 @@ def _run_meczup_creative_pipeline(
                     reviewed = True
                     keep = parsed.get('keep', True) is not False
                     if parsed.get('meczup_note'):
-                        meczup_note = str(parsed['meczup_note']).strip()[:320]
+                        meczup_note = studio.clip(str(parsed['meczup_note']).strip(), 320)
                     if parsed.get('tasari_frame'):
-                        tasari_frame = str(parsed['tasari_frame']).strip()[:320]
+                        tasari_frame = studio.clip(str(parsed['tasari_frame']).strip(), 320)
                     if parsed.get('kurgu_angle'):
-                        kurgu_angle = str(parsed['kurgu_angle']).strip()[:320]
+                        kurgu_angle = studio.clip(str(parsed['kurgu_angle']).strip(), 320)
                     if parsed.get('social_copy'):
                         social_copy = str(parsed['social_copy']).strip()[:1800]
         except Exception:
             pass
 
     trace = [
-        {'step': 1, 'room': room_label, 'agent': agent, 'role': 'Alan Araştırması ve İçerik Özü', 'note': specialist_core[:240]},
+        {'step': 1, 'room': room_label, 'agent': agent, 'role': 'Alan Araştırması ve İçerik Özü', 'note': studio.clip(specialist_core, 240)},
         {'step': 2, 'room': 'Meczup', 'agent': 'Meczup', 'role': 'Süzgeç ve Odalar Arası Yönlendirme', 'note': meczup_note},
-        {'step': 3, 'room': 'Tasarı ve Kurgu', 'agent': 'Proje Yürütücüsü + Görsel Yönetmen', 'role': 'Yayına Hazırlık ve Görsel Çerçeve', 'note': f'{tasari_frame} · {kurgu_angle}'[:360]},
+        {'step': 3, 'room': 'Tasarı ve Kurgu', 'agent': 'Proje Yürütücüsü + Görsel Yönetmen', 'role': 'Yayına Hazırlık ve Görsel Çerçeve', 'note': studio.clip(f'{tasari_frame} · {kurgu_angle}', 360)},
         {'step': 4, 'room': 'Sosyal Medya', 'agent': 'Sosyal Medya Koordinatörü', 'role': f'{platform} Platform Uyarlaması', 'note': f'{platform} formatı, dil ve tek onay paketi hazırlandı.'},
     ]
     return {
@@ -2648,10 +2648,10 @@ def agenda_research_cycle(
             # başlığı kalıp metinle sahibe "Meczup süzgecinden geçti" diye gelmez.
             if need_post and pipe and pipe['keep'] and pipe.get('reviewed'):
                 det_sens, _ = autonomy_policy.detect_sensitivity(text_blob)
-                topic_for_post = f"{ev['title']} ({ev['body'][:160]})" if ev['body'] else ev['title']
+                topic_for_post = f"{ev['title']} ({studio.clip(ev['body'], 160)})" if ev['body'] else ev['title']
                 res = generate_post(db, {
                     'topic': topic_for_post[:390],
-                    'title': ev['title'][:108],
+                    'title': studio.clip(ev['title'], 108),
                     'body': pipe['social_copy'],
                     'platform': default_plat,
                     'source_kind': 'gundem_otomatik',
