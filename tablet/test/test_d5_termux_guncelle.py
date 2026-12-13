@@ -143,5 +143,49 @@ esac
         block = yml[yml.index('name: meczup-unsigned-build'):]
         self.assertIn('retention-days: 30', block[:400])
 
+    # ---- Yol haritası 11 (13 Aralık): parmak izi biçimleri, Huawei'de açma, GitHub'a ulaşılamayınca ZIP
+    def test_r11_fingerprint_formats_are_read(self):
+        spaced = ' '.join(self.cert[i:i + 2].upper() for i in range(0, 64, 2))
+        for line in (f'Signer (minSdkVersion=24, maxSdkVersion=2147483647) certificate SHA-256 digest: {self.cert}',
+                     f'Signer #1 certificate SHA-256 digest: {spaced}\r',
+                     'Signer #1 certificate SHA-256 digest: ' + ':'.join(self.cert[i:i + 2] for i in range(0, 64, 2))):
+            _exe(self.bin / 'apksigner', 'if [[ $1 == sign ]]; then out=""; prev=""; for a in "$@"; do [[ $prev == --out ]] && out=$a; prev=$a; done; '
+                                         f'cp "${{@: -1}}" "$out"; else echo "Verifies"; printf \'%s\\n\' "{line}"; fi\n')
+            for old in self.out.glob('*'):
+                old.unlink()
+            r = self.run_script(str(self.ci))
+            self.assertEqual(r.returncode, 0, line + '\n' + r.stderr)
+        _exe(self.bin / 'apksigner', 'if [[ $1 == sign ]]; then out=""; prev=""; for a in "$@"; do [[ $prev == --out ]] && out=$a; prev=$a; done; '
+                                     'cp "${@: -1}" "$out"; else echo "Verifies"; fi\n')
+        r = self.run_script(str(self.ci))
+        self.assertIn('sertifika özeti okunamadı', r.stderr)
+
+    def test_r11_installer_falls_back_without_type_and_then_prints_the_path(self):
+        _exe(self.bin / 'termux-open', '[[ $1 == --content-type ]] && exit 1; echo "$@" > "$OPENED"\n')
+        r = self.run_script(str(self.ci))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn('--content-type', (self.tmp / 'opened.txt').read_text())
+        _exe(self.bin / 'termux-open', 'exit 1\n')
+        for old in self.out.glob('*'):
+            old.unlink()
+        r = self.run_script(str(self.ci))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('İmzalı APK hazır', r.stderr)
+
+    def test_r11_unreachable_github_uses_the_downloaded_zip_and_backup_key(self):
+        downloads = self.tmp / 'storage' / 'downloads'
+        downloads.mkdir(parents=True)
+        shutil.make_archive(str(downloads / 'meczup-unsigned-build (1)'), 'zip', self.ci)
+        key = downloads / 'Meczup_Atolye_Imza_Yedegi.p12'
+        key.write_bytes(b'anahtar')
+        _exe(self.bin / 'gh', 'exit 1\n')
+        r = self.run_script(MECZUP_KEYSTORE_PATH='')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('meczup-unsigned-build (1).zip kullanılıyor', r.stderr)
+        (downloads / 'meczup-unsigned-build (1).zip').unlink()
+        r = self.run_script(MECZUP_KEYSTORE_PATH='')
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn('https://github.com/meczupsanat/meczup-atolye/actions/workflows/verify-atolye.yml', r.stderr)
+
 if __name__ == '__main__':
     unittest.main()
