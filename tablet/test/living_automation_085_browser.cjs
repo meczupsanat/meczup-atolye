@@ -285,13 +285,18 @@ finally:
     await pad.getByRole('button', {name: /^Dublajı (aç|kapat)$/}).waitFor();
 
     // Verify K5 FFmpeg-free calm tablet wording & hidden FFmpeg button + zero Cinecode brand text
-    await pad.locator('details[data-episode] > summary').click();
-    // Bölüm bölümü açılınca durumu yükleyip kendini yeniden çizer; düğme bu sırada yer değiştirebilir.
-    // Tıklamayı, 2.5D Sahne bölmesi açılana dek yeniden dener (yeniden çizim yarışı, ürün davranışı değil).
+    // Eser ayarı kaydedilince Eser Merkezi yeniden çizilir; bölüm bölümü kapalı yeni bir düğüm olarak gelebilir.
+    // Bölüm açık tutulur, alan 2.5D Sahne değilse düğmeye bir kez basılır (yeniden çizim yarışı, ürün davranışı değil).
     await pad.waitForFunction(() => {
-      if (/Tablette Sesli Video kaydı/.test(document.getElementById('desk-content')?.innerText || '')) return true;
-      const button = [...document.querySelectorAll('[data-episode] button')].find(node => node.textContent === '2.5D Sahne' && !node.disabled);
-      if (button) button.click();
+      const section = document.querySelector('details[data-episode]');
+      if (!section) return false;
+      for (let node = section; node; node = node.parentElement && node.parentElement.closest('details')) if (!node.open) node.open = true;
+      if (/Tablette Sesli Video kaydı/.test(section.textContent)) return true;
+      const editor = [...section.querySelectorAll('select')].find(node => [...node.options].some(option => option.value === 'cinecode'));
+      if (editor && editor.value !== 'cinecode') {
+        const button = [...section.querySelectorAll('button')].find(node => node.textContent === '2.5D Sahne' && !node.disabled);
+        if (button) button.click();
+      }
       return false;
     }, null, {timeout: 25000, polling: 700});
     await pad.getByText(/Tablette Sesli Video kaydı \(MP4, cihaz desteklemiyorsa WebM\) FFmpeg gerekmeden doğrudan çalışır/).waitFor();
