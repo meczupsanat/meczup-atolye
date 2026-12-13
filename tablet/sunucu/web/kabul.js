@@ -182,7 +182,20 @@ function acceptanceRender(finished) {
   const no = button('Hayır', send('no'));
   no.className = 'acceptance-no';
   actions.append(yes, no, button('Atla', send('skip')), button('Sonra', send('later')),
-    button('Geri', async () => { await acceptanceCall({action: 'back'}); acceptanceRender(); }));
+    button('Geri', async () => {
+      // Yol haritası 2: Geri de diğer düğmeler gibi meşgul kilidi ve hata bildirimiyle çalışır.
+      if (acceptanceUi.busy) return;
+      acceptanceUi.busy = true;
+      try {
+        const data = await acceptanceCall({action: 'back'});
+        if (data && data.at_start) notify('Bu ilk sorulan adım; daha geriye gidilecek adım yok.');
+        acceptanceRender();
+      } catch (err) {
+        notify(err.message, true);
+      } finally {
+        acceptanceUi.busy = false;
+      }
+    }));
   dock.replaceChildren(head, bar, body, actions);
 }
 

@@ -570,8 +570,20 @@ def back(db, ctx=None):
     row = _session(db)
     if not row:
         raise ValueError('Açık bir kabul oturumu yok.')
-    idx = ORDER.index(row['current']) if row['current'] in STEP else len(ORDER)
-    return goto(db, {'step': ORDER[max(0, idx - 1)]}, ctx)
+    # Yol haritası 2: Geri, sahibe sorulabilen bir önceki adıma gider. Eskiden 110 adımlık tam listede
+    # bir önceki adımı seçiyordu; o adım Atölye'nin kendi yaptığı bir adımsa status() onu atlayıp yine
+    # bulunduğun adıma dönüyordu (Geri çalışmıyor gibi görünüyordu).
+    sweep = _sweep(db, row, ctx)
+    allowed = _presentable(sweep)
+    answers = _answers(db, row['id'])
+    current = row['current'] if row['current'] in allowed else _next_step(answers, row['current'] or None, allowed)
+    idx = ORDER.index(current) if current in STEP else len(ORDER)
+    previous = next((sid for sid in reversed(ORDER[:idx]) if sid in allowed), '')
+    if not previous:
+        out = status(db, ctx)
+        out['at_start'] = True  # ilk sorulan adımdasın; geri gidilecek adım yok
+        return out
+    return goto(db, {'step': previous}, ctx)
 
 
 def pause(db):
