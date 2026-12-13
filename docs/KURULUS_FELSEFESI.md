@@ -114,7 +114,7 @@ Farklı alanlar için başarı kanıtları ayrılır:
 
 Modern sanayi ve bürokrasi düzeni, icra yükünü gerekçe göstererek bilgiyi dar alt-dallara bölmüş ve hayatın birçok alanında (bilim, zanaat, ticaret, finans, sanat, eğitim, teknoloji) düşünen, deneyim biriktiren çok yönlü insanları iş üretmek için ekiplere, kurumlara ve başkalarının takvimine mecbur bırakmıştır. Yapay zekâ araçlarıyla bu dar icra darboğazı kırılmış; anlam, çapraz-disiplin sezgisi ve irade sahibi insanın tek başına bir kurum kudretiyle hareket edebileceği yeni bir dönem açılmıştır.
 
-Bu nedenle Meczup Atölye belirli bir sanat dalına ya da içerik formatına hapsedilmiş bir araç değildir; başlangıçtaki hazır kitaplar, şarkılar ve güfteler yalnızca sistemi gerçek yük altında sınayıp olgunlaştıran ilk üretim yakıtıdır. Atölye'nin kalıcı kimliği, sahibin birleşik iradesini hayatın her sahasında koruyan ve çoğaltan **konudan bağımsız (*domain-agnostic*) yaşayan Hafıza Sarayı** olmaktır. Bu sarayın öğrenme, zaman ve işleyiş ahlakı üç temel yasaya ve iki kurucu ilkeye dayanır:
+Bu nedenle Meczup Atölye belirli bir sanat dalına ya da içerik formatına hapsedilmiş bir araç değildir; başlangıçtaki hazır kitaplar, şarkılar ve güfteler yalnızca sistemi gerçek yük altında sınayıp olgunlaştıran ilk üretim yakıtıdır. Atölye'nin kalıcı kimliği, sahibin birleşik iradesini hayatın her sahasında koruyan ve çoğaltan **konudan bağımsız (*domain-agnostic*) yaşayan Hafıza Sarayı** olmaktır. Bu sarayın öğrenme, zaman, denge ve işleyiş ahlakı şu kurucu ilkelere dayanır:
 
 1. **`Alak` — Doğru Okuma, Kalemle Hafıza ve Tutunulan Şeyle Ahlaklanma:**
    > *"İnsan her zaman boşlukta tutunma ihtiyacı duyan bir varlıktır ve tutunduğun şeyler ölçüsünde ahlaklanırsın."*
@@ -126,6 +126,8 @@ Bu nedenle Meczup Atölye belirli bir sanat dalına ya da içerik formatına hap
    - Bilgi yığmak tek başına ziyandan (`husr`) kurtarmaz: Atölye sağlam ilke çekirdeğini korur, insanlara gerçek fayda üreten **somut icraya (`salih amel`)** odaklanır, sahibini pohpohlamak yerine **gerçeği ve hatayı (`hakkı tavsiye`)** hatırlatır ve fikirlerin günlük rüzgârlarda savrulmadan olgunlaşması için **sebat (`sabrı tavsiye`)** disipliniyle çalışır.
 3. **`İnşirah` — Beli Büken Yükü İndirme ve Tamamlama Ritmi:**
    - Çok yönlü zihnin en büyük tehlikesi bilgisizlik değil, aynı anda biriken fikir ve sorumlulukların beli bükmesidir. Atölye operasyonel yükü sahibin sırtından indirir, darboğazın tam içindeki kolaylığı açığa çıkarır ve aynı anda yarım iş yığını altında ezmek yerine **bir işi hakkıyla tamamlayıp masayı boşaltma ve dinçlikle bir sonrakine koyulma (`fe izâ ferağte fensab`)** ritmini ve merkez gayeyi korur.
+4. **`Mîzân` — Ölçü ve Kanıt Sorumluluğu:**
+   - Doğrulanmamış bilginin ardına düşmeme ve değerlendirmede, hesapta, tartıda ölçüyü aşmama ilkesi tüm araştırma, eleştiri ve hesap araçlarının denetim mührüdür.
 
 ## Tek paragrafta öz
 
