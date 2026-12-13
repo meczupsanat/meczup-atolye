@@ -104,7 +104,7 @@
     "gel026_architecture_evolution": "docs/gelistirmeler/GEL-026-mimari-evrim-ve-esin-plani.md",
     "final_scope": "docs/SON_HAL.md"
   },
-  "next_action": "Yol haritası A düzeltmeleri ve 25, 29, 26, 27 dal fix/ilk-bes-duzeltme-20261213 (taslak PR #50) üzerinde tamam (SON_HAL 8h; 8 sahibin kararı, 12 cihazda). Sıradaki: CI yeşil → bu daldan yeni APK, imza ve kurulum (sahip) → S29 kabul sihirbazına devam, 13 tasarımına tablette bakış → main güncellemesi (ADR-026) ve depo yeniden Private (sahip) → Dİ-8, Dİ-5, Dİ-11, GitHub bağlantısı → yeni özellikler 19–24, 28. Eşik Bölüm 2 yayınına bağlı değil.",
+  "next_action": "Yol haritası A düzeltmeleri, arka taraf (25, 29, 26, 27) ve yeni özellikler 19–24, 28 dal fix/ilk-bes-duzeltme-20261213 (taslak PR #50) üzerinde tamam (SON_HAL 8h; 8 sahibin kararı, 12 cihazda). Sahip (14 Aralık): \"Her şey bitmeden kurulum yapmayalım\" — kurulum hepsi bitince tek sefer. Sıradaki: kendiliğinden işler Dİ-8, Dİ-11 → CI yeşil → bu daldan yeni APK, imza ve kurulum (sahip) → S29 kabul sihirbazına devam, 13 tasarımına ve 24 güncellemesine tablette bakış → main güncellemesi (ADR-026) ve depo yeniden Private (sahip) → Dİ-5, GitHub bağlantısı. Eşik Bölüm 2 yayınına bağlı değil.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,

@@ -343,3 +343,7 @@ Mevcut kişisel oda/iş/teslim çalıştırıcısına kaynak ve sözlük kimlikl
 ### 2026-12-14 — Yol haritası A düzeltmeleri, 25, 29, 26, 27 (SON_HAL 8h)
 - **Kişisel Atölye'de gerçek değişiklik:** hata kaydı, sihirbazda Geri, boş pencere nedeni, ses tarifesi, metin kesme, kart sadeleştirme, alaka süzgeci, sayı tutarlılığı, gece yedeği yeniden denemesi, Termux betiği, tasarım düzeni; model çağrısı tavanı, masaüstü paketi, Paylaş menüsü, yayın öncesi hak kapısı.
 - **Ticari kod durumu:** Ticari etkisi yok; ticari kod YAPILMADI.
+
+### 2026-12-14 — Yol haritası 19–24, 28 (SON_HAL 8h)
+- **Kişisel Atölye'de gerçek değişiklik:** arayüz turu, aynı olay tek kart, görülüp geçilen kart önerisi, ekran bütçesi, "Bu sürümde ne değişti", Termux ile tek dokunuşla güncelleme, aylık öneri paketi → GitHub işi.
+- **Ticari kod durumu:** Ticari etkisi yok; ticari kod YAPILMADI.
