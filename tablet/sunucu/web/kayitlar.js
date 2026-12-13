@@ -98,9 +98,9 @@ function renderNextRoundSection() {
     const elle = companyDetails('Elle seçenekler · kendi fikrini ekle');
     elle.append(add.form);
     const copy = studioButton('Listeyi metin olarak kopyala', async () => {
-      const {markdown} = await api('/api/sonraki-tur?format=md');
-      try { await navigator.clipboard.writeText(markdown); notify('Liste panoya kopyalandı.'); }
-      catch { host.append(element('pre', markdown)); }
+      const {text} = await api('/api/sonraki-tur?format=text');
+      try { await navigator.clipboard.writeText(text); notify('Liste panoya kopyalandı.'); }
+      catch { host.append(element('pre', text)); }
     });
     host.append(list, elle, copy);
   };

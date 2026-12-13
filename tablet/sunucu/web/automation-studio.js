@@ -544,7 +544,7 @@ function renderLivingAutomationSection(onReload, part = 'all') {
       const pCard = element('article', '', 'studio-record');
       pCard.append(
         element('strong', pitch.title + ' · ' + (roomNames[pitch.room] || pitch.room) + ' / ' + pitch.agent),
-        element('p', 'Kaynak ne diyor: ' + pitch.source_says, 'sub'),
+        element('p', 'Kaynak ne diyor: ' + studioSourceText(pitch.source_says), 'sub'),
         element('p', 'Ajanın bağımsız önerisi: ' + pitch.commentary),
         element('p', 'Onaylanırsa başlayacak çalışma: ' + pitch.option_a, 'sub')
       );
@@ -782,12 +782,11 @@ async function openTodayCharacterPost(postId) {
     element('p', 'Hazırlayan: ' + post.agent + triadNote + sensBadge, 'sub')
   );
   if (post.owner_reason) card.append(element('p', post.owner_reason, 'sub trust-reason'));
-  if (post.source_evidence && post.source_evidence.includes('https://')) {
-    card.append(element('p', 'Kaynak dayanağı: ' + post.source_evidence, 'sub'));
-  }
+  const evidenceUrls = studioSourceUrls(post.source_evidence);
+  if (evidenceUrls.length) card.append(studioSourceLine('Kaynak', evidenceUrls));
+  if (post.revision_note) card.append(element('p', 'Düzeltme isteğin: ' + post.revision_note, 'sub'));
   if (Array.isArray(post.pipeline_trace) && post.pipeline_trace.length) {
     const trail = element('details', '', 'studio-record');
-    trail.open = true;
     const summarySteps = post.pipeline_trace.map(st => (st.step || '') + '. ' + (st.room || '')).join(' → ');
     trail.append(element('summary', 'Atölye Akışı: ' + summarySteps));
     for (const st of post.pipeline_trace) {
@@ -805,7 +804,7 @@ async function openTodayCharacterPost(postId) {
       studioButton(isMp4 ? 'Reels MP4 indir' : '9:16 Meczup Kartını indir', () => downloadWorkAsset(post.media_asset_id, fname))
     );
   }
-  const bodyEdit = studioControl('textarea', {rows: 6, maxLength: 3800, value: post.body || ''});
+  const bodyEdit = studioControl('textarea', {rows: 6, maxLength: 3800, value: studioWithoutInternalNote(post.body)});
   const sched = studioControl('input', {type: 'datetime-local'});
   if (post.scheduled_for) {
     const dt = new Date(post.scheduled_for);
@@ -829,11 +828,13 @@ async function openTodayCharacterPost(postId) {
     studioButton('↩ Düzeltme İste', async () => {
       if (!revNote.value.trim()) throw new Error('Nasıl bir düzeltme istediğini yaz.');
       const changed = bodyEdit.value.trim() !== (post.body || '').trim();
-      await api('/api/karakter-akisi', {
+      const revised = await api('/api/karakter-akisi', {
         action: 'decide', id: post.id, decision: 'revise', note: revNote.value.trim(),
         ...(changed ? {body: bodyEdit.value.trim()} : {})
       });
-      notify('Düzeltme uygulandı.');
+      notify(revised && revised.rewritten === false
+        ? 'Düzeltme notun kaydedildi; metin bu kez kendiliğinden yeniden yazılamadı.'
+        : 'Düzeltme uygulandı.');
       await openTodayCharacterPost(post.id);
     }),
     studioButton('✕ Reddet', async () => {
@@ -861,14 +862,13 @@ async function openTodayResearchPitch(pitchId) {
   card.append(
     element('strong', pitch.title),
     element('p', 'Öneren uzman: ' + (roomNames[pitch.room] || pitch.room) + ' · ' + pitch.agent + (pitch.work_title ? ' · Eser: ' + pitch.work_title : ' · Onaylarsan yeni bir araştırma eseri olarak açılır'), 'sub'),
-    element('p', 'Kaynak ne diyor: ' + pitch.source_says),
+    element('p', 'Kaynak ne diyor: ' + studioSourceText(pitch.source_says)),
     element('p', 'Uzman yorumu ve çalışma fikri: ' + pitch.commentary),
     element('p', 'Seçenek A (Onaylanırsa başlayacak çalışma): ' + pitch.option_a, 'sub'),
     element('p', 'Seçenek B: ' + pitch.option_b, 'sub')
   );
-  for (const u of pitch.source_urls || []) {
-    if (String(u).startsWith('https://')) card.append(studioLink('Kaynağı aç: ' + u, u));
-  }
+  const pitchUrls = (pitch.source_urls || []).filter(u => String(u).startsWith('https://'));
+  if (pitchUrls.length) card.append(studioSourceLine('Kaynak', pitchUrls));
   const noteInput = studioControl('input', {maxLength: 500, placeholder: 'Not veya yönlendirme (isteğe bağlı)'});
   const row = element('div', '', 'studio-actions-row');
   row.append(

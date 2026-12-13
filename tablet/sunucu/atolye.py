@@ -2899,6 +2899,8 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/api/sonraki-tur':
                 if query.get('format') == 'md':
                     return scope_brake.markdown(db)
+                if query.get('format') == 'text':
+                    return scope_brake.plain(db)
                 return scope_brake.listing(db, studio.field(query, 'state', 16, False))
             if path == '/api/hata-kaydi':
                 return error_log.listing(db, query.get('all') == '1')

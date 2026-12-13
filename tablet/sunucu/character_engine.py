@@ -923,7 +923,8 @@ def decide_post(db, data, *, model_call=None, root=None):
                 revised = ''
         rewritten = bool(revised)
         if not revised:
-            revised = f"{row_d['body']}\n\n[Düzeltme notu uygulandı: {note}]"[:3800]
+            # Yol haritası 6: iç not paylaşım metnine eklenmez (onaylanırsa yayımlanırdı); not revision_note'ta kalır.
+            revised = row_d['body']
         import learning_loop  # GEL-026-B1: düzeltme notu + (yeniden yazıldıysa) önce → sonra
         learning_loop.capture(db, work=row_d.get('work', ''), room=row_d['room'], agent=row_d['agent'],
                               source='Paylaşım düzeltmesi', before=row_d['body'],
@@ -942,7 +943,7 @@ def decide_post(db, data, *, model_call=None, root=None):
             (revised, note, new_media_id, new_media_kind, now_iso, pid),
         )
         _ledger('revised')
-        return dict(db.execute('SELECT * FROM character_posts WHERE id=?', (pid,)).fetchone())
+        return {**dict(db.execute('SELECT * FROM character_posts WHERE id=?', (pid,)).fetchone()), 'rewritten': rewritten}
 
     if decision == 'reject':
         db.execute("UPDATE character_posts SET state='rejected',revision_note=?,updated=? WHERE id=?",
@@ -1330,11 +1331,20 @@ def _compose_research_pitch(headline, excerpt, url, route_info, *, model_call=No
         domain,
         ('Bağımsız gündem araştırması ve içerik çalışması', 'Kaynakları inceleyip dar kapsamlı bir araştırma ve deneme taslağı başlat.'),
     )
-    source_says = f"{headline}" + (f" — {excerpt[:500]}" if excerpt else '')
-    if url:
-        source_says += f" (Kaynak: {url})"
-    title = f"Bağımsız öneri ({agent}): {headline[:82]}"
-    commentary = f"{agent} kendi ilgi alanında bu gündemi yakaladı: {default_title_tail}. Onaylarsan doğrudan {route_info['room']} odasında araştırma ve taslak çalışması başlatılır."
+    # Yol haritası 6: özet başlığı tekrar ediyorsa iki kez yazılmaz; adres kartta ayrı, kısa bağlantı olarak durur.
+    import room_files
+    import work_context
+    import re as _re
+    head_key = _re.sub(r'[^a-z0-9]', '', work_context.folded(headline or ''))
+    body_key = _re.sub(r'[^a-z0-9]', '', work_context.folded(excerpt or ''))
+    if body_key and (body_key == head_key or head_key.startswith(body_key)):
+        excerpt = ''
+    elif headline and excerpt.startswith(headline):
+        excerpt = excerpt[len(headline):].lstrip(' -—–:·.')
+    source_says = f"{headline}" + (f" — {studio.clip(excerpt, 500)}" if excerpt else '')
+    title = f"Bağımsız öneri ({agent}): {studio.clip(headline, 82)}"
+    room_name = room_files.ROOM_NAMES.get(route_info['room'], route_info['room'])
+    commentary = f"{agent} kendi ilgi alanında bu gündemi yakaladı: {default_title_tail}. Onaylarsan doğrudan {room_name} odasında araştırma ve taslak çalışması başlatılır."
     opt_a = default_opt_a
     opt_b = 'Şimdilik arşivde beklet; benzer ikinci bir gündem sinyali gelince yeniden değerlendir.'
 
@@ -1357,7 +1367,7 @@ def _compose_research_pitch(headline, excerpt, url, route_info, *, model_call=No
                 parsed = json.loads(raw[s:e + 1])
                 if isinstance(parsed, dict):
                     if parsed.get('title'):
-                        title = f"Bağımsız öneri ({agent}): {str(parsed['title']).strip()[:82]}"
+                        title = f"Bağımsız öneri ({agent}): {studio.clip(str(parsed['title']).strip(), 82)}"
                     if parsed.get('commentary'):
                         commentary = str(parsed['commentary']).strip()[:1200]
                     if parsed.get('option_a'):

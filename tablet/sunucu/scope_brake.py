@@ -183,3 +183,20 @@ def markdown(db):
             lines.append(f"- {i['text']} _({origin}; {i['seen']} kez)_")
         lines.append('')
     return {'markdown': '\n'.join(lines).strip() + '\n'}
+
+
+def plain(db):
+    """Yol haritası 6: "Listeyi kopyala" için işaretlemesiz düz metin (GitHub'a yapıştırma için markdown() kalır)."""
+    import room_files
+    data = listing(db)
+    lines = ['Sonraki tur · Atölye kutusu (' + studio.stamp()[:10] + ')', '']
+    for state in ('promoted', 'kept', 'new'):
+        rows = [i for i in data['items'] if i['state'] == state]
+        if not rows:
+            continue
+        lines.append(STATE_LABELS[state])
+        for i in rows:
+            origin = ' · '.join(x for x in (i['source'], room_files.ROOM_NAMES.get(i['room'], i['room']), i['agent'], i['work_title']) if x)
+            lines.append(f"• {i['text']} ({origin}; {i['seen']} kez)")
+        lines.append('')
+    return {'text': '\n'.join(lines).strip() + '\n'}

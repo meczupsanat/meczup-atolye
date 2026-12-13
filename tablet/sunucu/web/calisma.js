@@ -169,6 +169,44 @@ function queryPath(path, params) {
   return path + '?' + new URLSearchParams(params);
 }
 
+// Yol haritası 6: kaynak adresi kartta uzun ham adres değil, dokunulabilir kısa ad (ör. news.google.com).
+function studioSourceLink(url) {
+  let parsed;
+  try { parsed = new URL(String(url)); } catch { return element('span', String(url || '')); }
+  return studioLink(parsed.hostname.replace(/^www\./, ''), parsed.href);
+}
+
+function studioSourceUrls(text) {
+  return [...new Set(String(text || '').match(/https:\/\/[^\s)<>"']+/g) || [])];
+}
+
+// Eski kayıtlardaki "(Kaynak: https://…)" ekini ve "X — X" tekrarını gösterirken ayıklar.
+function studioSourceText(text) {
+  let out = String(text || '').replace(/\s*\(Kaynak: https?:\/\/[^)]*\)/g, '').trim();
+  const parts = out.split(' — ');
+  if (parts.length === 2) {
+    const key = value => value.toLocaleLowerCase('tr').replace(/[^\p{L}\p{N}]/gu, '');
+    const [head, body] = parts.map(key);
+    if (body && (body === head || head.startsWith(body))) out = parts[0].trim();
+  }
+  return out;
+}
+
+function studioSourceLine(label, urls) {
+  const line = element('p', '', 'sub');
+  line.append(document.createTextNode(label + ': '));
+  urls.forEach((url, index) => {
+    if (index) line.append(document.createTextNode(' · '));
+    line.append(studioSourceLink(url));
+  });
+  return line;
+}
+
+// "[Düzeltme notu uygulandı: …]" iç notu paylaşım metninde görünmez (eski kayıtlarda kalmış olabilir).
+function studioWithoutInternalNote(text) {
+  return String(text || '').replace(/\s*\[Düzeltme notu uygulandı:[^\]]*\]/g, '').trim();
+}
+
 function studioLink(label, url) {
   const parsed = new URL(url);
   if (parsed.protocol !== 'https:') return element('span', label);
