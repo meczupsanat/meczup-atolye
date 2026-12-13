@@ -81,10 +81,33 @@ function workChoiceLine(choice, done, className = 'chat-select-ask work-choice')
   return line;
 }
 
+// Yol haritası 3: pencere açılıp verisi gelmezse boş ya da yarım kalmasın. İşlem sırasında yeni açılan
+// pencere hata verirse nedeni pencerenin kendisinde tek satır olarak yazılır (kısa bildirim kaybolup gidiyordu).
+function studioOpenPanel() {
+  const host = typeof byId === 'function' ? byId('desk-content') : null;
+  return host ? host.querySelector('.studio-panel') : null;
+}
+
+function studioPanelFailed(before, error, {onlyEmpty = false, withinMs = 0} = {}) {
+  const panel = studioOpenPanel();
+  if (!panel || panel === before || panel.querySelector('.studio-load-failed')) return false;
+  if (withinMs && Date.now() - Number(panel.dataset.openedAt || 0) > withinMs) return false;
+  const content = [...panel.children].filter(node => node.tagName !== 'H2' && !node.classList.contains('studio-back-btn'));
+  if (onlyEmpty && content.length) return false;
+  const reason = String((error && error.message) || error || '').trim() || 'Atölye bir cevap alamadı.';
+  const line = element('p', (content.length ? 'Bu pencerenin bir kısmı yüklenemedi: ' : 'Bu pencere yüklenemedi: ') + reason,
+    'studio-message studio-load-failed');
+  line.setAttribute('role', 'alert');
+  const heading = panel.querySelector('h2');
+  if (heading) heading.after(line); else panel.prepend(line);
+  return true;
+}
+
 async function studioAction(control, handler) {
   control.disabled = true;
+  const before = studioOpenPanel();
   try { await handler(); }
-  catch (error) { notify(error.message, true); }
+  catch (error) { if (!studioPanelFailed(before, error)) notify(error.message, true); }
   finally { control.disabled = control.dataset.keepDisabled === 'true'; }
 }
 
@@ -123,6 +146,7 @@ function studioSection(title, style = 'wide') {
   const panel = element('section', '', 'panel studio-panel');
   panel.dataset.dialogStyle = style;
   panel.dataset.panelTitle = title;
+  panel.dataset.openedAt = String(Date.now());
   if (studioPanelStack.length) {
     const prevEntry = studioPanelStack[studioPanelStack.length - 1];
     const backBtn = studioButton('← ' + prevEntry.title, () => {

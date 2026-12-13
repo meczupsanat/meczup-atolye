@@ -49,6 +49,8 @@ window.addEventListener('error', event => {
 });
 window.addEventListener('unhandledrejection', event => {
   const reason = event.reason || {};
+  // Yol haritası 3: az önce açılan pencere boş kaldıysa nedeni pencerede yazsın.
+  if (typeof studioPanelFailed === 'function') studioPanelFailed(null, reason, {onlyEmpty: true, withinMs: 20000});
   // Kullanıcıya gösterilen doğrulama iletileri (4xx) hata değildir.
   if (reason.status && reason.status < 500) return;
   reportAtelierError(reason.message || String(reason), reason.stack, 'promise');
