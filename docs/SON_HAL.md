@@ -156,7 +156,7 @@ Bu görüşmede kullanıcıyla netleşen ve maddelerde kısaltılmış ayrıntı
 - **Kodda:** `autonomy_policy` (`text_scope`, `work_permission`, `text_protected`, `announce_text_policy`, `revert_text_policy`), `atolye.gemini_key_for` + `/api/gemini-oturum` `slot: paid`, `model_gateway.call` kanal koruması, `atelier_hierarchy` (kanal seçimi, `document_versions`, anayasa), `trust_system` / `orchestra_lifecycle` sadeleşmesi, `memory_seed` #16, arayüz (`automation-studio.js` kartı, `calisma.js` ikinci anahtar, `hafiza.js` bildirimi). Test: `test_kitap_metni_kurallari.py` (11).
 - **Bilinçli bırakılan:**
   - `siir-redaksiyon` becerisinin metni hâlâ "mühürlü / yarışma" diyor. Metni değiştirmek beceri özetini (sha256) değiştirir ve cihazdaki bağlı beceri sessizce devre dışı kalır. S16'da sürüm artırıp yeniden onayla değiştirilecek.
-  - Seri bağı olmayan eserin yaratıcı anayasası hâlâ varsayılan olarak Ses ve Yankı (cihazda Eşik'in bağı yoksa kurallar kaybolmasın diye). S24 bağları kabulde doğrulanınca varsayılan "nötr" yapılabilir.
+  - Seri bağı olmayan eserin yaratıcı anayasası hâlâ varsayılan olarak Ses ve Yankı (cihazda Eşik'in bağı yoksa kurallar kaybolmasın diye). S24 bağları kabulde doğrulanınca varsayılan "nötr" yapılabilir. **15 Aralık (39):** yalnız sanat dışı işler "Genel"e geçti; sanat türündeki ve seri kararında adı geçen eser (bağı kurulmamış Eşik dahil) Ses ve Yankı'da kalır.
 - **Kullanıcıyla paylaşılan gözlemler (değerlendirme bekliyor):** Kod gemini-4 ailesini (carbon / neon / hydrogen) tanımıyor; gemini-4-argon 15 Aralık 2026'da kapanıp carbon'a yönleniyor. gemini-4-hydrogen'in ücretsiz katmanı var ve 1M token fiyatı (girdi 1,50 $, çıktı 7,50 $) 3.1 Pro'dan (2 $ / 12 $, ücretsiz katman yok) düşük; Meczup için denenebilir (S3 notu). `opportunities.py` testlerde kapanmayan veritabanı bağlantısı uyarısı veriyor.
 
 ### 6f. S21 + S20 oturumundan gözlemler (3 Aralık 2026)
@@ -807,6 +807,7 @@ D2 → D3 → D4 + S31 → D6 → D7 + D8 → S28 → S29 (S28 ve D4'ten sonra; 
 
 ### 8h. Yol haritası A düzeltmeleri ve arka taraf işleri (13–14 Aralık 2026)
 - **Sahip (14 Aralık, Hafıza Sarayı incelemesi sonrası):** "5 düzeltme … yapalım tabi kurulum öncesi" → A-Ek 34–38, aynı dal.
+- **Sahip (15 Aralık, GEL-027 görüşü sonrası):** "Ses ve Yankı yapışması" düzeltmesine "Yap" → 39, aynı dal; GEL-027'nin kalanı kurulumdan sonra.
 - **Sahip (13 Aralık):** "hepsini yapacağız"; gece: "işleri sırayla testlerini de yaparak tamamlarsın"; sıra (23:40, "evet önerdiğin yoldan gidelim"): ilk 5 → 25, 29, 26, 27 → kalan düzeltmeler → 13 tasarım. Dal `fix/ilk-bes-duzeltme-20261213` (depo düzeni dalının üstünde), taslak PR #50; `main`e dokunulmadı, imza ve kurulum yok. Eşik Bölüm 2'ye bağlı değil.
 - Her madde ayrı commit, testleri yanında:
 
@@ -841,3 +842,4 @@ D2 → D3 → D4 + S31 → D6 → D7 + D8 → S28 → S29 (S28 ve D4'ten sonra; 
 | 36 | **Tamam** (`5d0237b`) — havuzdaki PDF (≤32 MB, ilk 40 sayfa) ve okunan kaynak PDF'i metin katmanıyla ajana ulaşır (`project_center.pdf_text`); taranmış PDF'te açık neden. Trend sentezinde kaynak başına 500 harf yerine 12.000 harflik toplam bütçe paylaşılır. |
 | 37 | **Tamam** (`6b389fc`) — onaylı uzman çoklu oda yönlendirmesinde de korunur; tek yollu akışla aynı sonucu verir. |
 | 38 | **Tamam** (`6ccf4c6`) — satış/mağaza sözü (satılabilir, satılık, Etsy, Gumroad, Shopier) ancak iş belge türü bir ürünse (rehber, PDF, kontrol listesi…) PDF ürün kurallarını açar. |
+| 39 | **Tamam** (`780be31`) — seri bağı olmayan Araştırma/Diğer işe "Genel" anayasa (sahne/vokal kuralı yok); Şarkı, Video, adı sanat bildiren ve seri kararında adı geçen eser Ses ve Yankı'yı korur. Tek eser, odak ya da son sohbet; başka türden ve ortak kelimesi olmayan talimatı eski esere bağlamaz, yeni iş açar ("bu / devam / bölüm" sözü ya da ortak kelime varsa eski davranış). |

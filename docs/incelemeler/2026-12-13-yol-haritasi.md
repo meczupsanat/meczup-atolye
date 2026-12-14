@@ -71,6 +71,7 @@ Sahip (14 Aralık): "5 düzeltme nedir bunlar eğer yapılmalıysa yapalım tabi
 | 36 | Havuzdaki ve okunan kaynaktaki PDF'in metni ajana ulaşsın; trend sentezi kaynak başına 500 harfte kesilmesin | Küçük |
 | 37 | Sahibin onayladığı uzman çoklu oda yönlendirmesinde odanın ilk ajanıyla ezilmesin | Küçük |
 | 38 | "Satılabilir / Etsy / Gumroad" sözü tek başına işi PDF ürününe çevirmesin | Küçük |
+| 39 | Sanat dışı yeni işe Ses ve Yankı sahne/vokal kuralı yapışmasın ("Genel" anayasa); tek eser ya da son sohbet, açıkça başka konudaki işi eski esere bağlamasın (GEL-027 C-Ek 1, sahip 15 Aralık: "Yap") | Küçük |
 
 ### B. Kapanış: sürümü `main`e almak
 
@@ -111,7 +112,7 @@ Sahip (14 Aralık): "5 düzeltme nedir bunlar eğer yapılmalıysa yapalım tabi
 
 Sahip: "evet önerdiğin yoldan gidelim." İlk 5 düzeltme (1–5) bitince ekranlara dokunmayan dört yeni özellik sıraya girer: model harcaması (25), kolay kurulum paketleri (29), "Paylaş → Meczup Atölye" (26), yayın öncesi hak kapısı (27). Bunlar tasarım düzeltmesini beklemez, ama hepsi aynı haftalık kullanım sınırını paylaştığı için aynı anda değil sırayla yapılır. Kalan düzeltmeler (6–12) ve tasarım (13) bunları izler; ekran ve kart özellikleri (19–24, 28) tasarımdan sonra gelir.
 
-İnceleme sonrası (14 Aralık): A-Ek (34–38) PR #50 dalında yapıldı. Aynı incelemenin önerdiği büyük işler (yaşayan iş sınıfları, yerel bilgi kasası, açık veri kapıları, tablo birleştirme) sahip ayrıca karar verince C ve D'ye eklenir.
+İnceleme sonrası (14 Aralık): A-Ek (34–38) PR #50 dalında yapıldı; 15 Aralık'ta sahibin onayıyla C-Ek'in ilk parçası da 39 olarak eklendi. Aynı incelemenin önerdiği büyük işler (yaşayan iş sınıfları, yerel bilgi kasası, açık veri kapıları, tablo birleştirme) sahip ayrıca karar verince C ve D'ye eklenir.
 
 ## 6. Sıradaki adım
 
