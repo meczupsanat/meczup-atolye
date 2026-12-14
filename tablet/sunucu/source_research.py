@@ -61,7 +61,13 @@ def read_source(db,work,url,*,confirmed=False,fetcher=None):
         raise ValueError('Video izlenmiş sayılmaz. İzinli transkript dosyasını veya erişilebilir metin kaynağını ekle.')
     raw=(fetcher or studio_automation.fetch_feed)(url)
     if not isinstance(raw,bytes) or len(raw)>512000:raise ValueError('Kaynak okuma sınırı aşıldı.')
-    text=raw.decode('utf-8',errors='replace')
+    if raw[:1024].lstrip().startswith(b'%PDF'):
+        # Yol haritası 36: PDF baytlarını bozuk metin diye kaydetme; metin katmanını oku.
+        import project_center
+        text=project_center.pdf_text(raw,max_chars=48000)
+        if len(text.strip())<30:raise ValueError('PDF’te okunabilir metin katmanı yok (taranmış olabilir).')
+    else:
+        text=raw.decode('utf-8',errors='replace')
     if '<html' in text[:3000].lower() or '<!doctype' in text[:3000].lower():
         parser=PlainText();parser.feed(text);text=''.join(parser.parts)
     text='\n'.join(' '.join(line.split()) for line in text.splitlines() if line.strip())[:48000]
@@ -171,6 +177,14 @@ def _collect_signal_docs(db,work):
     return docs
 
 
+TREND_TEXT_BUDGET=12000  # yol haritası 36: belge başına 500 harf yerine toplam bütçe paylaştırılır
+
+
+def _text_share(docs):
+    """İlk 10 kaynağın her birine düşen metin payı: az kaynakta daha çok, en az 1200 harf."""
+    return max(1200,TREND_TEXT_BUDGET//max(1,min(10,len(docs))))
+
+
 def synthesize_trends(db,work,*,room='Tasarı',agent='Araştırmacı',limit=6,model_call=None):
     """Synthesize multi-source trend signals into owner-reviewed Tasarı project/experiment pitches."""
     studio.scope(db,{'work':work,'room':room,'agent':agent})
@@ -188,7 +202,7 @@ def synthesize_trends(db,work,*,room='Tasarı',agent='Araştırmacı',limit=6,mo
                 '{"pitches":[{"title":"başlık","theme":"tema","urls":["url"],'
                 '"source_says":"Kaynakta gerçekten yazan olgu","commentary":"Uzman yorumu ve neden uygun olduğu",'
                 '"option_a":"Önerilen en küçük anlamlı deney","option_b":"Alternatif / bekleme seçeneği"}]}\n'
-                + json.dumps([{'url':d['url'],'title':d['title'][:120],'text':d['text'][:500]} for d in docs[:10]], ensure_ascii=False)
+                + json.dumps([{'url':d['url'],'title':d['title'][:120],'text':d['text'][:_text_share(docs)]} for d in docs[:10]], ensure_ascii=False)
             )
             raw_ans=model_call(prompt)
             cleaned=str(raw_ans or '').strip().removeprefix('```json').removesuffix('```').strip()

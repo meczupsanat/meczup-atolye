@@ -723,6 +723,9 @@ def extract_pool_source_excerpts(db, root, work, max_total_chars=14000):
                     text = ''
             elif low.endswith('.docx') and r['size'] <= 8 * 1024 * 1024:
                 text = _read_docx_text(fpath, max_chars=budget)
+            elif low.endswith('.pdf') and r['size'] <= 32 * 1024 * 1024:
+                # Yol haritası 36: havuzdaki PDF metni de ajana ulaşır (önceden hiç okunmuyordu).
+                text = project_center.pdf_text(fpath, max_chars=budget)
             if text.strip():
                 excerpts.append({'kaynak': name, 'icerik': text.strip()})
                 used += len(text)
