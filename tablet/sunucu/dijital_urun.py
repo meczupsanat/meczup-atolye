@@ -23,8 +23,10 @@ import zipfile
 import workspace_tools as studio
 
 STRONG = ('dijital ürün', 'dijital urun', 'e-kitap', 'ekitap', 'e kitap', 'planlayıcı', 'planlayici', 'çalışma kitabı',
-          'calisma kitabi', 'şablon paketi', 'sablon paketi', 'satılabilir', 'satilabilir', 'satılık', 'satilik',
-          'mağazada sat', 'magazada sat', 'gumroad', 'etsy', 'shopier')
+          'calisma kitabi', 'şablon paketi', 'sablon paketi')
+# Yol haritası 38: satış/mağaza sözü tek başına PDF ürünü demek değildir ("şarkıyı satılabilir yap", "Etsy'de
+# baskı sat"); ancak işin kendisi belge türü bir ürünse (rehber, PDF, kontrol listesi...) ürün kuralları açılır.
+SALE = ('satılabilir', 'satilabilir', 'satılık', 'satilik', 'mağazada sat', 'magazada sat', 'gumroad', 'etsy', 'shopier')
 WEAK = ('rehber', 'kılavuz', 'kilavuz', 'pdf', 'kontrol listesi')
 MAKE = re.compile(r'\b(?:hazırla|hazirla|yaz|üret|uret|oluştur|olustur|tasarla|çıkar|cikar)')
 READ = re.compile(r'\b(?:oku|özetle|ozetle|incele|aktar|çevir|cevir|ekle|yükle|yukle)')
@@ -58,13 +60,18 @@ def _fold(text):
 
 
 def is_product(goal):
-    """Satılabilir dijital ürün işi mi (0 token): güçlü söz yeter; "rehber / PDF" gibi zayıf söz ancak üretme fiiliyle
+    """Satılabilir dijital ürün işi mi (0 token): güçlü söz yeter; satış sözü ancak belge türü bir ürünle; "rehber / PDF" gibi zayıf söz ancak üretme fiiliyle
     ve okuma/özetleme işi değilse ("bu PDF'i özetle" ürün değil)."""
     low = _fold(goal)
-    if any(re.search(r'(?<!\w)' + re.escape(w), low) for w in STRONG):
+    def has(words):
+        return any(re.search(r'(?<!\w)' + re.escape(w), low) for w in words)
+    if has(STRONG):
         return True
-    return bool(any(re.search(r'(?<!\w)' + re.escape(w), low) for w in WEAK) and MAKE.search(low)
-                and not READ.search(low))
+    if not has(WEAK):
+        return False
+    if has(SALE):
+        return bool(MAKE.search(low) or not READ.search(low))
+    return bool(MAKE.search(low) and not READ.search(low))
 
 
 def prompt_part(goal, room):

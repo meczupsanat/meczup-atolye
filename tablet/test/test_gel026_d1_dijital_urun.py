@@ -66,6 +66,13 @@ class D1aTest(Fixture):
         self.assertTrue(dijital_urun.is_product('yeni başlayanlar için bir planlayıcı'))
         self.assertFalse(dijital_urun.is_product("bu PDF'i özetle"))
         self.assertFalse(dijital_urun.is_product('antropoloji üzerine kısa bir yazı yaz'))
+        # Yol haritası 38: satış sözü tek başına PDF ürün kurallarını açmaz.
+        for goal in ('bu şarkıyı satılabilir bir sürüme getir', "Etsy'de satılık baskı için kapak tasarla",
+                     'kısa filmi Gumroad üzerinden satılabilir yap', 'mağazada sat diye bir afiş üret'):
+            self.assertFalse(dijital_urun.is_product(goal), goal)
+            self.assertEqual(dijital_urun.prompt_part(goal, 'Redaktör'), {}, goal)
+        for goal in ("Etsy'de satılık bir kontrol listesi", 'Gumroad için e-kitap', 'satılabilir PDF rehber hazırla'):
+            self.assertTrue(dijital_urun.is_product(goal), goal)
         self.assertEqual(dijital_urun.prompt_part(GOAL, 'Tasarı'), {'dijital_urun_nis': dijital_urun.NICHE_RULE})
         self.assertEqual(dijital_urun.prompt_part(GOAL, 'Redaktör'), {'dijital_urun_metni': dijital_urun.TEXT_RULE})
         self.assertEqual(dijital_urun.prompt_part(GOAL, 'marketing'), {'dijital_urun_magaza': dijital_urun.STORE_RULE})
