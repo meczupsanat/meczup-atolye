@@ -77,6 +77,15 @@ CREATIVE_DNA = {
             ('neon', 'Parlak neon ışık Ses ve Yankı yağlı boya/amber lamba dokusuna aykırı.'),
         ),
     },
+    'genel': {
+        'id': 'genel',
+        'label': 'Genel · Serbest başlangıç (seri kuralı yok)',
+        'rules': (
+            'Bu iş bir sanat serisine bağlı değil: Ses ve Yankı, İz ve Gölge ya da kitap kuralları uygulanmaz; '
+            'sahibin bu iş için verdiği kararlar ve kaynak dayanağı esastır.',
+        ),
+        'forbidden_terms': (),
+    },
     'iz_ve_golge': {
         'id': 'iz_ve_golge',
         'label': 'İz ve Gölge · Üç Konuşmacı ve Kaynak Doğruluk Anayasası',
@@ -217,7 +226,7 @@ PIPELINE_TEMPLATES = {
     },
     'arastirma_tasari': {
         'title': 'Esin ve Trend Taraması -> Tasarı Paketi -> Meczup Onay Sunumu',
-        'dna': 'ses_ve_yanki',
+        'dna': '',  # araştırma şablonu esere seri anayasası yazmaz; eserin kendi bağı belirler
         'stages': (
             {
                 'room': 'analysis',
@@ -294,7 +303,30 @@ def infer_dna_id(work_row, db=None):
         return 'muhurlu_kitap'
     if any(k in names for k in ('iz ve golge', 'manco', 'kimseye etmem')):
         return 'iz_ve_golge'
-    return 'ses_ve_yanki'
+    if any(k in names for k in autonomy_policy.BOOK_SERIES_KEYS) or _art_work(work_row, title, db):
+        return 'ses_ve_yanki'
+    # GEL-027 C-Ek 1 (sahibin onayı, 15 Aralık 2026): sanat dışı yeni işe (araştırma, piyasa özeti,
+    # teklif…) sahne/vokal kuralı yapışmaz. Sanat türündeki ya da seri kararında adı geçen eser
+    # (ör. bağı henüz kurulmamış Eşik) eski varsayılanı korur.
+    return 'genel'
+
+
+ART_WORK_KINDS = ('Şarkı', 'Video')
+_ART_TITLE_KEYS = ('siir', 'sarki', 'guft', 'beste', 'klip', 'album', 'vokal', 'muzik')
+
+
+def _art_work(work_row, folded_title, db=None):
+    if work_row['kind'] in ART_WORK_KINDS or any(k in folded_title for k in _ART_TITLE_KEYS):
+        return True
+    if db is None:
+        return False
+    try:
+        import memory_unify
+        series = {autonomy_policy._fold(c['series']) for c in memory_unify._candidates(db)
+                  if c['work'] == work_row['id']}
+    except Exception:
+        return False
+    return any(k in name for name in series for k in autonomy_policy.BOOK_SERIES_KEYS)
 
 
 def get_work_dna(db, work):
@@ -307,6 +339,7 @@ def get_work_dna(db, work):
     return {
         'work': work,
         'dna_id': dna_id,
+        'profile_key': dna_id,
         'label': spec['label'],
         'rules': list(spec['rules']) + ([custom] if custom.strip() else []),
         'protect_unpublished': protect,
@@ -317,7 +350,7 @@ def get_work_dna(db, work):
 def save_work_dna(db, data):
     work = studio.field(data, 'work', 32)
     studio.work_row(db, work)
-    dna_id = studio.field(data, 'dna_id', 32, False) or studio.field(data, 'profile_key', 32, False) or 'ses_ve_yanki'
+    dna_id = studio.field(data, 'dna_id', 32, False) or studio.field(data, 'profile_key', 32, False) or 'genel'
     if dna_id not in CREATIVE_DNA:
         raise ValueError('Geçerli yaratıcı DNA şablonunu seç.')
     protect = 1 if data.get('protect_unpublished', dna_id == 'muhurlu_kitap') else 0
@@ -533,7 +566,8 @@ def _template_for_full(goal_text, work_row, db=None):
         return chosen
     if work_row:
         dna = infer_dna_id(work_row, db)
-        return {'muhurlu_kitap': 'siir_kitap', 'iz_ve_golge': 'iz_ve_golge'}.get(dna, 'gufte_uctan_uca')
+        return {'muhurlu_kitap': 'siir_kitap', 'iz_ve_golge': 'iz_ve_golge',
+                'genel': 'arastirma_tasari'}.get(dna, 'gufte_uctan_uca')
     return 'gufte_uctan_uca'
 
 

@@ -489,17 +489,84 @@ def choose_work(db, goal, *, focus='', context=True, now=None):
     if manual and manual['mode'] == 'free':
         # Serbest sohbet: hiçbir esere kendiliğinden bağlanmaz (tek eser olsa da sorar).
         raise WorkChoiceNeeded(choice_payload(db, works))
+    by_id = {w['id']: w for w in works}
     if context:
         found = conversation_work(db, now=now, works=works)
-        if found:
+        if found and not topic_break(db, folded, by_id[found['work']], recent=recent_text(db, now)):
             return {'work': found['work'], 'source': 'conversation', 'why': found['why']}
-    if focus and any(w['id'] == focus for w in works):
+    if focus and focus in by_id and not topic_break(db, folded, by_id[focus]):
         return {'work': focus, 'source': 'focus', 'why': 'odak eser'}
-    if len(works) == 1:
+    if len(works) == 1 and not topic_break(db, folded, works[0]):
         return {'work': works[0]['id'], 'source': 'single', 'why': 'tek eser'}
     if not works:
         return {'work': '', 'source': 'new', 'why': 'henüz eser yok'}
     return {'work': '', 'source': 'new', 'why': NAMED_WHY}
+
+
+# ---- Konu kopuşu (GEL-027 C-Ek 1, sahibin onayı 15 Aralık 2026) ---------------------------------
+# "Tek eser var" ya da "az önce Eşik konuşuldu" diye ilgisiz bir iş eski esere yamanmaz. Kopuş yalnız
+# açık işaretle sayılır (0 token): talimatta eserin adı yok, "bu / devam / bölüm" gibi süreklilik sözü
+# yok, talimatın türü eserin türüyle uyuşmuyor (sanat ↔ araştırma) ve talimat eserin adı, serisi,
+# son konuşma ya da son işiyle hiçbir anlamlı kelime paylaşmıyor. Kuşkuda eski davranış (esere bağla).
+
+_ART_KINDS = frozenset(('Video', 'Şarkı', 'Kitap'))
+_CONTINUE = re.compile(
+    r'\b(bu|bunu|bunun|buna|bunda|bundan|bunlari|su|sunu|sunun|suna|onu|onun|ona|ondan|ayni|devam|'
+    r'devami|kaldigimiz|onceki|sonraki|bolum\w*|sahne\w*|eser\w*)\b')
+_BREAK_MIN_TERMS = 2
+
+
+def goal_kind(folded_goal):
+    for kind, pattern in _KIND_HINTS:
+        if pattern.search(folded_goal):
+            return kind
+    return ''
+
+
+def _stems(text):
+    return {t[:5] for t in work_context.terms(text) if not t.startswith('@') and len(t) >= 4}
+
+
+def recent_text(db, now=None):
+    """Bağlam penceresindeki son Meczup sohbet turları (soru + cevap), konu kopuşu sınaması için."""
+    if not _table(db, 'meczup_conversation'):
+        return ''
+    now = now or datetime.now(timezone.utc)
+    parts = []
+    for row in db.execute("SELECT message,answer,created FROM meczup_conversation WHERE mode!='bildirim' "
+                          'ORDER BY created DESC,id DESC LIMIT ?', (CONTEXT_TURNS,)):
+        when = _parse(row['created'])
+        if when and now - when <= CONTEXT_WINDOW:
+            parts.append(f"{row['message']} {row['answer']}")
+    return ' '.join(parts)
+
+
+def topic_break(db, folded_goal, work, recent=''):
+    """Talimat bu eserden açıkça kopuyor mu? (sanat dışı iş sanat eserine ya da tersi; 0 token)"""
+    if not work or not folded_goal or _CONTINUE.search(folded_goal):
+        return False
+    wanted = goal_kind(folded_goal)
+    kind = work.get('kind') or ''
+    if not wanted or kind not in _ART_KINDS | {'Araştırma'} or wanted == kind:
+        return False
+    if wanted in _ART_KINDS and kind in _ART_KINDS:
+        return False
+    goal_stems = _stems(folded_goal)
+    if len(goal_stems) < _BREAK_MIN_TERMS:
+        return False
+    context = [work.get('title') or '', recent]
+    try:
+        import memory_layers
+        names, _ = memory_layers.work_lineage(db, work['id'])
+        context.extend(names)
+    except Exception:
+        pass
+    if _table(db, 'hierarchy_chains'):
+        row = db.execute('SELECT goal FROM hierarchy_chains WHERE work=? ORDER BY updated DESC LIMIT 1',
+                         (work['id'],)).fetchone()
+        if row:
+            context.append(row['goal'])
+    return not (goal_stems & _stems(' '.join(context)))
 
 
 _KIND_HINTS = (

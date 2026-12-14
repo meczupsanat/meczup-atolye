@@ -238,7 +238,7 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null, selec
     const dnaDetails=element('details');
     dnaDetails.append(element('summary','Yaratıcı DNA Kalkanı & Eserin Hikâyesi'));
     const dnaPresets=hier.dna_presets||{};
-    const dnaSel=studioSelect([['','Özel kalkan yok'],...Object.entries(dnaPresets).map(([k,v])=>[k,v.label])]);
+    const dnaSel=studioSelect(Object.entries(dnaPresets).map(([k,v])=>[k,v.label]));
     if(hier.dna?.profile_key)dnaSel.value=hier.dna.profile_key;
     const dnaCustom=studioControl('input',{value:hier.dna?.custom_rules||'',placeholder:'Ek yaratıcı kurallar (isteğe bağlı)',maxLength:600});
     const dnaRow=element('div','','studio-actions-row');
