@@ -57,8 +57,20 @@ Sahip: "hepsini yapacağız." Büyüklük: küçük = bir çalışma oturumu, or
 | 9 | Çelişen sayılar ve boş ilke formları | Küçük |
 | 10 | Gece yedeği alınmayınca kendisi yeniden denesin | Küçük |
 | 11 | Termux güncelleme betiği: imza parmak izi okuma, Huawei'de dosya açma, GitHub bağlantısı | Küçük |
-| 12 | Cihazda doğrulanacaklar: etiketsiz mavi kutucuk, Redaktör bağlam paneli, "Senfoni" eserinin kaynağı | Küçük |
+| 12 | Cihazda doğrulanacaklar: etiketsiz mavi kutucuk, Redaktör bağlam paneli, "Senfoni" eserinin kaynağı; ekran kapalıyken uzun işin durup durmadığı (WakeLock, 14 Aralık incelemesi; manifestte izin yok, cihaz kanıtı yok); sunucu durdurulunca ekranın yeniden açılıp açılmadığı | Küçük |
 | 13 | Tasarım düzeni (şart): kutu içinde kutu yok, dar satır, hiyerarşi, boşluk; "Elle seçenekler" tek küçük "elle yap" bağlantısına iner | Büyük |
+
+### A-Ek. Hafıza Sarayı incelemesinden gelen düzeltmeler (14 Aralık)
+
+Sahip (14 Aralık): "5 düzeltme nedir bunlar eğer yapılmalıysa yapalım tabi kurulum öncesi". Kaynak: Taslak PR #51 (GEL-027) notundaki iddiaların kodda doğrulananları. Kurulumu değiştirmez, ekrana yeni pencere eklemez.
+
+| # | Ne | Büyüklük |
+|---|---|---|
+| 34 | Temiz kurulumda yedekten geri yükleme: ilk açılışın kurduğu boş veri klasörü yedeğe engel olmasın (kenara alınır); hata olunca asıl Türkçe neden ekranda; sahip durdurunca Atölye kendiliğinden yeniden başlamasın | Küçük |
+| 35 | Gece öğrenmesi model çağrısını veritabanı yazma kilidi açıkken yapmasın | Küçük |
+| 36 | Havuzdaki ve okunan kaynaktaki PDF'in metni ajana ulaşsın; trend sentezi kaynak başına 500 harfte kesilmesin | Küçük |
+| 37 | Sahibin onayladığı uzman çoklu oda yönlendirmesinde odanın ilk ajanıyla ezilmesin | Küçük |
+| 38 | "Satılabilir / Etsy / Gumroad" sözü tek başına işi PDF ürününe çevirmesin | Küçük |
 
 ### B. Kapanış: sürümü `main`e almak
 
@@ -98,6 +110,8 @@ Sahip: "hepsini yapacağız." Büyüklük: küçük = bir çalışma oturumu, or
 ## 5. Çalışma sırası (sahip, 13 Aralık 23:40)
 
 Sahip: "evet önerdiğin yoldan gidelim." İlk 5 düzeltme (1–5) bitince ekranlara dokunmayan dört yeni özellik sıraya girer: model harcaması (25), kolay kurulum paketleri (29), "Paylaş → Meczup Atölye" (26), yayın öncesi hak kapısı (27). Bunlar tasarım düzeltmesini beklemez, ama hepsi aynı haftalık kullanım sınırını paylaştığı için aynı anda değil sırayla yapılır. Kalan düzeltmeler (6–12) ve tasarım (13) bunları izler; ekran ve kart özellikleri (19–24, 28) tasarımdan sonra gelir.
+
+İnceleme sonrası (14 Aralık): A-Ek (34–38) PR #50 dalında yapıldı. Aynı incelemenin önerdiği büyük işler (yaşayan iş sınıfları, yerel bilgi kasası, açık veri kapıları, tablo birleştirme) sahip ayrıca karar verince C ve D'ye eklenir.
 
 ## 6. Sıradaki adım
 
