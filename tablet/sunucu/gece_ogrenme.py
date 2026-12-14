@@ -62,25 +62,57 @@ def _distill_prompt(rule, rows):
             + json.dumps({'yerel_kural': rule, 'düzeltme_notları': notes, 'önce_sonra': pairs}, ensure_ascii=False))
 
 
-def _distill(db, model_call):
-    if model_call is None:
-        return 0
-    done = 0
+def _distill_plan(db):
+    """Damıtılacak kuralları kısa bir okumayla toplar; model çağrısı burada yapılmaz."""
+    plan = []
     for er in db.execute("SELECT e.* FROM edit_rules e JOIN skill_growth_candidates c ON c.id=e.candidate "
                          "WHERE c.state='pending' AND c.proposal_id='' AND e.distilled='' LIMIT 10").fetchall():
         rows = [dict(r) for r in db.execute('SELECT * FROM edit_diffs WHERE cluster=? ORDER BY created', (er['cluster'],))]
+        plan.append((dict(er), rows))
+    return plan
+
+
+def _distill_ask(plan, model_call):
+    """Ağ çağrıları: hiçbir veritabanı bağlantısı ve yazma kilidi açıkken yapılmaz (yol haritası 35)."""
+    answers = []
+    for er, rows in plan:
         try:
             text = ' '.join(str(model_call(_distill_prompt(er['rule'], rows)) or '').split())[:400]
         except Exception:  # model düşerse yerel kural kalır
             text = ''
-        if len(text) < 12:
+        if len(text) >= 12:
+            answers.append((er, text))
+    return answers
+
+
+def _distill_apply(db, answers):
+    """Yanıtları kısa bir yazmayla işler; bu arada sahip karar verdiyse o kural atlanır."""
+    done = 0
+    for er, text in answers:
+        cand = db.execute("SELECT c.proposed_instructions FROM skill_growth_candidates c JOIN edit_rules e "
+                          "ON e.candidate=c.id WHERE c.id=? AND e.cluster=? AND c.state='pending' "
+                          "AND c.proposal_id='' AND e.distilled=''", (er['candidate'], er['cluster'])).fetchone()
+        if cand is None:
             continue
-        cand = db.execute('SELECT proposed_instructions FROM skill_growth_candidates WHERE id=?', (er['candidate'],)).fetchone()
         db.execute('UPDATE skill_growth_candidates SET proposed_instructions=?,description=? WHERE id=?',
                    (('Damıtılmış kural: ' + text + '\n\n' + cand['proposed_instructions'])[:3500], text[:280], er['candidate']))
         db.execute('UPDATE edit_rules SET distilled=? WHERE cluster=?', (text, er['cluster']))
         done += 1
     return done
+
+
+def _distill(database, model_call):
+    if model_call is None:
+        return 0
+    with database() as db:
+        plan = _distill_plan(db)
+    if not plan:
+        return 0
+    answers = _distill_ask(plan, model_call)
+    if not answers:
+        return 0
+    with database() as db:
+        return _distill_apply(db, answers)
 
 
 # ------------------------------------------------------------------ 2. beceri evrimi
@@ -162,8 +194,8 @@ def cycle(database, *, model_call=None, conditions=None, now=None, local_hour=No
     if reason:
         return {'kind': 'waiting', 'reason': reason}
     night = _night_of(now)
+    distilled = _distill(database, model_call)
     with database() as db:
-        distilled = _distill(db, model_call)
         evolved = _evolve(db)
         pruned = _prune(db, night)
         import kutuphane  # GEL-026-B6: reddedilen üretimin ağır dosyası 7 gün sonra kalkar; istem + neden kalır
