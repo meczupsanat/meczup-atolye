@@ -535,6 +535,19 @@ def auto_named(db, works):
                                      tuple(works))}
 
 
+def marker_names(db):
+    """Oda seçiminde silinecek eser adları. Atölye'nin talimattan verdiği ad ("kapak hazırla" → "Kapak")
+    işin kendisini anlatır; ad diye silinirse iş işaretsiz kalır (yol haritası 8). Sahip adı değiştirince
+    ad sayılır."""
+    if db is None:
+        return []
+    if not _table(db, 'meczup_auto_named'):
+        return [r[0] for r in db.execute('SELECT title FROM works')]
+    return [r[0] for r in db.execute(
+        'SELECT w.title FROM works w LEFT JOIN meczup_auto_named a ON a.work=w.id AND a.renamed=0 '
+        'WHERE a.work IS NULL')]
+
+
 def rename_work(db, work, title):
     """Sahip Atölye'nin verdiği adı tek dokunuşla değiştirir; türe ve odalara dokunulmaz."""
     title = ' '.join(str(title or '').split())[:110]

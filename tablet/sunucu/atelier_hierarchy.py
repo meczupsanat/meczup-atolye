@@ -543,7 +543,7 @@ def plan_rooms(db, work_row, goal_text, route='meczup', target_room='', target_a
 
     Dönüş: {'mode': selected|template|direct, 'template', 'why', 'stages', 'line'}; her aşamada
     ``waits_for`` (oda) ve ``waits_positions`` (sıra). Tam şablon yalnız açık istekle açılır."""
-    names = [r[0] for r in db.execute('SELECT title FROM works')] if db is not None else []
+    names = meczup_routing.marker_names(db)
     explicit_tpl = TEMPLATE_ALIASES.get(template, template)
     full = meczup_routing.wants_full_process(goal_text)
     plan = {'mode': 'selected', 'template': '', 'why': ''}
@@ -2113,7 +2113,7 @@ def add_stage(db, root, run_id, room, reason, *, api_key='', default_gemini_mode
         raise ValueError(f"{room_files.ROOM_NAMES[room]} zaten bu işte.")
     goal_text = contract.get('goal', '')
     work_id = run['work']
-    names = [r[0] for r in db.execute('SELECT title FROM works')]
+    names = meczup_routing.marker_names(db)
     path = owner_path.extract(goal_text, names)
     ordered = bool(path and any(path['waits'].values()))
     waited = {p for s in stages for p in (s.get('waits_positions') or [])}

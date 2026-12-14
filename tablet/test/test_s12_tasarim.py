@@ -182,6 +182,12 @@ class ChatLaunchTests(unittest.TestCase):
         with self.assertRaises(Exception):
             self.fx.api('/api/hiyerarsi-islem', {'action': 'chat_rename', 'turn': named['id'], 'title': '  '})
 
+    def test_name_atolye_gives_does_not_hide_the_room_signal(self):
+        # Atölye'nin talimattan verdiği ad ("Kapak") ad sayılıp silinmez; oda yine işten seçilir.
+        self.fx.api('/api/eser', {'title': 'Tecrit', 'kind': 'Video', 'rooms': ['Kurgu', 'Tasarı']})
+        cover = self.say('kapak hazırla')['launch']
+        self.assertEqual((cover['work_title'], cover['summary']), ('Kapak', 'Seçilen odalar: Görsel ve Kurgu (kapak)'))
+
     def test_ambiguous_request_is_offered_then_dismissed_or_started(self):
         self.fx.api('/api/eser', {'title': 'Tecrit', 'kind': 'Video', 'rooms': ['Kurgu', 'Tasarı']})
         before = self.runs()
