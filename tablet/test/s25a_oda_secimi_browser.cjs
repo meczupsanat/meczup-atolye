@@ -27,17 +27,18 @@ finally:fx.doCleanups()
   await page.waitForFunction(()=>document.getElementById('connection').textContent==='Bağlı');
   const chat=page.getByRole('dialog',{name:'Meczup sohbeti',exact:true});
   const input=chat.locator('textarea[data-chat-input]');await input.waitFor();
-  // Eseri belirsiz emir: sessizce en son esere bağlanmaz; tek satır soru.
+  // Yol haritası 8: eseri belirsiz emir son esere bağlanmaz ve sorulmaz; Atölye yeni esere kendisi ad verir.
   await input.fill('kapak hazırla');await input.press('Control+Enter');
-  const offered=chat.locator('.chat-launch.is-offered');await offered.waitFor();
-  const ask=offered.locator('.work-choice');await ask.waitFor();
-  assert.match(await ask.textContent(),/Hangi eser için\?/);
-  const askButtons=await ask.locator('button').evaluateAll(els=>els.map(e=>[e.textContent.trim(),Math.round(e.getBoundingClientRect().height)]));
-  assert.deepEqual(askButtons.map(b=>b[0]),['Son eser (Tecrit)','Başka eser · Başlat','Yeni eser / araştırma']);
-  assert.ok(askButtons.every(b=>b[1]>=48),'48 px: '+JSON.stringify(askButtons));
-  await ask.getByRole('button',{name:'Son eser (Tecrit)',exact:true}).click();
   const first=chat.locator('.chat-launch.is-launched');await first.waitFor();
   assert.match(await first.textContent(),/Seçilen odalar: Görsel ve Kurgu \(kapak\)/);
+  await chat.getByText(/Bu işe “Kapak” adını verdim; Eserler penceresinde görebilirsin\./).waitFor();
+  const nameField=first.getByRole('textbox',{name:'Eserin adı',exact:true});
+  assert.equal(await nameField.inputValue(),'Kapak');
+  const rename=first.getByRole('button',{name:'Adını değiştir',exact:true});
+  assert.ok((await rename.boundingBox()).height>=48);
+  await nameField.fill('Tecrit kapağı');await rename.click();
+  await chat.locator('.chat-launch-name').waitFor({state:'detached'});
+  assert.ok(await page.evaluate(async()=>(await api('/api/eserler')).works.some(w=>w.title==='Tecrit kapağı')));
   // Meczup yalnız gereken odaları seçer ve kim kimi bekler bilgisini yazar.
   await input.fill('Eşik Bölüm 2 için klip hazırla, açıklamasını da yaz');await input.press('Control+Enter');
   await page.waitForFunction(()=>document.querySelectorAll('.meczup-dialogue .chat-launch.is-launched').length===2);

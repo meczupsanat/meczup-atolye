@@ -1648,7 +1648,12 @@ def launch_chain(database, root, data, *, api_key='', default_gemini_model='', m
                 work_id = studio.identifier()
                 db.execute('INSERT INTO works VALUES(?,?,?,?,?)',
                            (work_id, w_title, w_kind, json.dumps(list(studio.ROOMS)), studio.stamp()))
-                work_source = {'source': 'new', 'why': 'yeni ' + ('araştırma' if w_kind == 'Araştırma' else 'eser')}
+                if studio.field(data, 'create_work_title', 110, False):
+                    work_source = {'source': 'new', 'why': 'yeni ' + ('araştırma' if w_kind == 'Araştırma' else 'eser')}
+                else:
+                    # Yol haritası 8: adı talimattan Atölye verdi; sahibe söylenir, tek dokunuşla değişir.
+                    meczup_routing.mark_auto_named(db, work_id)
+                    work_source = {'source': 'new', 'why': meczup_routing.NAMED_WHY}
                 meczup_routing.adopt_new_work(db, work_id)
         work_row = dict(studio.work_row(db, work_id))
         chosen_tpl, stages, room_plan = build_stages(db, work_row, goal_text, route=route,

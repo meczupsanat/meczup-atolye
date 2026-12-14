@@ -150,12 +150,23 @@ function meczupLaunchCard(turn, launch, works = [], refreshChat = () => showMecz
     box.append(element('span', launch.label, 'chat-launch-text'));
   } else if (launch.state === 'offered') {
     // Cevap verilmezse hiçbir şey olmaz; "evet" yazmak ya da "Başlat" başlatır.
+    // Yol haritası 8: eser belirsizken de "Başlat" var (işe adını Atölye verir); eser satırı elle seçenek.
     box.append(element('span', 'İş olarak başlatayım mı?', 'chat-launch-text'));
+    box.append(studioButton('Başlat', () => start({work:launch.work || ''})));
     if (!launch.work && launch.choice) {
       box.append(workChoiceLine(launch.choice, start, 'chat-select-ask work-choice'));
-    } else {
-      box.append(studioButton('Başlat', () => start({work:launch.work || ''})));
     }
+  }
+  if (launch.auto_named && launch.work && launch.state !== 'undone') {
+    // Yol haritası 8: işe adını Atölye verdi; ad satırda görünür ve tek dokunuşla değişir.
+    const name = element('div', '', 'chat-launch-name');
+    const field = element('input');
+    field.value = launch.work_title || '';
+    field.maxLength = 110;
+    field.setAttribute('aria-label', 'Eserin adı');
+    name.append(element('span', 'Eser adını Atölye verdi:', 'sub'), field,
+      act('Adını değiştir', 'chat_rename', {get title() { return field.value; }}));
+    box.append(name);
   }
   return box;
 }

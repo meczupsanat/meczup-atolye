@@ -44,7 +44,8 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null, selec
     const work=library.works.find(w=>w.id===picker.value);
     if(!work){
       const choice=library.work_choice||{works:library.works.map(w=>({id:w.id,title:w.title})),last:library.works[0]?{id:library.works[0].id,title:library.works[0].title}:null};
-      content.replaceChildren(workChoiceLine(choice,async picked=>{
+      // Yol haritası 8: hedef eser seçmeden de verilir; Meczup sohbetinde işe adını Atölye koyar.
+      content.replaceChildren(element('p','Eser seçmeden de olur: hedefini Meczup sohbetine yaz, işe adını ben veririm.','sub'),workChoiceLine(choice,async picked=>{
         if(picked.work){picker.value=picked.work;await draw();return;}
         content.replaceChildren(element('p','Yeni eser ya da araştırma: adını ve türünü seç.','studio-message'));
         quickCreate(content);

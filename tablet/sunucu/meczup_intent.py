@@ -134,8 +134,8 @@ def classify(message, works=(), focus_work='', *, ask_first=False, context_work=
         result['work'] = matched['id']
         result['work_why'] = 'talimatta adı geçiyor'
     elif new_work:
-        result['work'] = ''  # "Yeni eser / araştırma" seçili: ilk talimat eseri açar
-        result['work_why'] = 'yeni eser'
+        result['work'] = ''  # "Yeni eser / araştırma" seçili: ilk talimat eseri açar, adını Atölye verir
+        result['work_why'] = meczup_routing.NAMED_WHY
     elif not auto_pick:
         # Serbest sohbet: eser adı geçmeyen talimat hiçbir esere kendiliğinden bağlanmaz.
         if kind == 'instruction':
@@ -151,10 +151,10 @@ def classify(message, works=(), focus_work='', *, ask_first=False, context_work=
         result['work'] = works[0]['id']
     elif not works:
         result['work'] = ''  # launch_chain yeni eser açar
-    elif kind == 'instruction':
-        kind = 'ask'
-        result['reason'] = 'Hangi esere ait olduğu çıkarılamadı.'
-        result['needs_work'] = True
+    else:
+        # Yol haritası 8: eser belirsiz → sorulmaz; Atölye yeni eser açıp ona kendisi ad verir.
+        result['work'] = ''
+        result['work_why'] = meczup_routing.NAMED_WHY
     if kind == 'instruction' and ask_first:
         kind = 'ask'
         result['reason'] = 'Ayar: emir kipinde de önce sor.'
@@ -300,6 +300,16 @@ def for_turns(db, turn_ids):
                 item['label'] = 'Meczup planlıyor · birazdan başlar'
                 item['summary'] = ''
                 item['deferred'] = True
+    named = meczup_routing.auto_named(db, [item['work'] for item in result.values()])
+    titles = {}
+    for item in result.values():
+        if item['work'] in named:
+            # Yol haritası 8: adı Atölye verdi; satırda gösterilir ve tek dokunuşla değişir.
+            if item['work'] not in titles:
+                row = db.execute('SELECT title FROM works WHERE id=?', (item['work'],)).fetchone()
+                titles[item['work']] = row[0] if row else ''
+            item['work_title'] = titles[item['work']]
+            item['auto_named'] = bool(titles[item['work']])
     choice = None
     for item in result.values():
         # Eseri belirsiz soru: tek satır "son eser · başka eser · yeni eser / araştırma".
@@ -380,7 +390,21 @@ def _short_summary(summary):
     return ' · '.join([parts[0], *notes])
 
 
+def named_note(work_title):
+    """Yol haritası 8: Atölye'nin verdiği ad, nerede görüleceği ve nasıl değişeceği (tek cümle)."""
+    return (f'Bu işe “{work_title}” adını verdim; Eserler penceresinde görebilirsin. '
+            'Adı uymadıysa bu satırdan değiştir.')
+
+
 def launched_reply(work_title, summary, why='', waiting=False, deferred=False):
+    if why == meczup_routing.NAMED_WHY:
+        note = named_note(work_title)
+        if deferred:
+            return f'Tamam, başlıyorum. {note} Sonucu buraya getireceğim.'
+        if waiting:
+            return f'{note} {str(summary or "").strip()}. Bekleyeni istersen “Geri al” ile iptal et.'
+        return (f'Tamam, işi başlattım. {note} {_short_summary(summary)}. Teslimleri ben denetleyip '
+                'son onay paketini sana getireceğim. Yanlış anladıysam “Geri al”a dokun.')
     eser = f'{work_title} ({why})' if why else work_title
     if deferred:  # M13: plan arka planda kuruluyor; M26: ara rapor yok, sonuç buraya gelir
         return f'Tamam, başlıyorum. Eser: {eser}. Sonucu buraya getireceğim.'
@@ -391,8 +415,8 @@ def launched_reply(work_title, summary, why='', waiting=False, deferred=False):
 
 
 def ask_reply():
-    return ('Bunu iş olarak başlatabilirim ama hangi esere ait olduğunu çıkaramadım. '
-            'Satırdan seç: son eser, başka eser ya da yeni eser / araştırma; istersen sohbet olarak kalsın.')
+    return ('Bunu iş olarak başlatabilirim. “Başlat”a dokunursan işe adını ben veririm; '
+            'istersen satırdan bir eser seç ya da sohbet olarak kalsın.')
 
 
 def ask_first_reply():
@@ -694,15 +718,13 @@ def relaunch_payload(db, turn, work='', work_choice=''):
     elif manual and manual['mode'] == 'new':
         choice = 'new'
     elif manual and manual['mode'] == 'free':
-        raise meczup_routing.WorkChoiceNeeded(meczup_routing.choice_payload(db))
+        choice = 'new'  # serbest sohbette sahip "Başlat" dedi: eski esere bağlanmaz, Atölye ad verir
     if not target and not choice:
         works = works_for(db)
         if len(works) == 1:
             target = works[0]['id']
-        elif works:
-            raise meczup_routing.WorkChoiceNeeded(meczup_routing.choice_payload(db, works))
         else:
-            choice = 'new'
+            choice = 'new'  # yol haritası 8: belirsizse Atölye yeni esere kendisi ad verir
     if target:
         studio.work_row(db, target)
     return {'action': 'launch', 'route': 'meczup', 'work': target, 'brief': row['goal'],
@@ -711,7 +733,7 @@ def relaunch_payload(db, turn, work='', work_choice=''):
 
 
 def works_for(db):
-    return [dict(r) for r in db.execute('SELECT id,title FROM works ORDER BY created DESC')]
+    return meczup_routing.works_for(db)
 
 
 def goal_from(message):

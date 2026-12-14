@@ -347,3 +347,7 @@ Mevcut kişisel oda/iş/teslim çalıştırıcısına kaynak ve sözlük kimlikl
 ### 2026-12-14 — Yol haritası 19–24, 28 (SON_HAL 8h)
 - **Kişisel Atölye'de gerçek değişiklik:** arayüz turu, aynı olay tek kart, görülüp geçilen kart önerisi, ekran bütçesi, "Bu sürümde ne değişti", Termux ile tek dokunuşla güncelleme, aylık öneri paketi → GitHub işi.
 - **Ticari kod durumu:** Ticari etkisi yok; ticari kod YAPILMADI.
+
+### 2026-12-14 — Yol haritası 8: eser belirsizse Atölye işe ad verir (SON_HAL 8h)
+- Kişisel Atölye'de sohbetten verilen işte eser belirsizse yeni eser açılır, adını talimattan Atölye verir, sahibe söylenir ve ad satırdan değişir.
+- Ticari ürün etkisi: yok (kod değişikliği yalnız kişisel Atölye'de).

@@ -2056,6 +2056,8 @@ body:not(.phone) .chat-frame.is-docked .chat-composer { max-height: none; }
   margin-top: .4rem; padding-top: .4rem; border-top: 1px dashed rgba(237, 196, 134, .3);
 }
 .chat-launch-text { font-size: .86rem; color: #f3dcb6; margin-right: auto; }
+.chat-launch-name { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; width: 100%; }
+.chat-launch-name input { flex: 1 1 12rem; min-height: 48px; }  /* yol haritası 8: Atölye'nin verdiği ad */
 .chat-launch.is-undone .chat-launch-text, .chat-launch.is-dismissed .chat-launch-text { color: var(--muted); }
 .chat-launch button, .chat-launch select { min-height: 48px; font-size: .86rem; padding: .3rem .8rem; width: auto; }
 

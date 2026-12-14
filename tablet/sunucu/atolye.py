@@ -306,6 +306,7 @@ PHONE_CHAT_READ = {'/api/meczup-sohbet', '/api/meczup-sohbet-durum', '/api/meczu
 PHONE_CHAT_ACTIONS = {
     '/api/meczup-sohbet': None, '/api/meczup-sohbet-onizle': None, '/api/meczup-sohbet-birak': None,
     '/api/hiyerarsi-islem': {'chat_launch', 'chat_undo', 'chat_dismiss', 'chat_context', 'chat_convert', 'stopped_retry',
+                             'chat_rename',
                              'chat_compile', 'chat_ask_first', 'chat_suggestion_dismiss', 'chain_undo',
                              'plan_wait_cancel'},
     '/api/suno': {'approve', 'cancel', 'answer', 'seen', 'choose', 'undo'},
@@ -3274,8 +3275,10 @@ class Handler(BaseHTTPRequestHandler):
                 row = db.execute('SELECT title FROM works WHERE id=?', (work,)).fetchone() if work else None
             WAKE.set()
             self.repeat_note(goal, work, conversation, meczup_intent.WAIT_PREFIX + wait_id)
+            if not row:  # yol haritası 8: eser planla birlikte açılır; adı talimattan, şimdiden söylenir
+                why = meczup_routing.NAMED_WHY
             return {'run': meczup_intent.WAIT_PREFIX + wait_id, 'waiting': True, 'deferred': True, 'work': work,
-                    'work_title': row[0] if row else ('yeni araştırma' if work_choice == 'research' else 'yeni eser'),
+                    'work_title': row[0] if row else meczup_routing.new_work_title(goal),
                     'work_why': why, 'summary': 'Meczup işi planlıyor · birazdan başlar'}
         try:
             result = atelier_hierarchy.launch_chain(
@@ -3604,6 +3607,15 @@ class Handler(BaseHTTPRequestHandler):
                     out=stopped_runs.owner_retry(db,studio.field(data,'run',32))
                 WAKE.set()
                 return out
+            if action=='chat_rename':  # yol haritası 8: Atölye'nin verdiği eser adını sahip değiştirir
+                turn=studio.field(data,'turn',64)
+                with database() as db:
+                    db.execute('BEGIN IMMEDIATE')
+                    row=db.execute('SELECT work FROM meczup_chat_launches WHERE turn=?',(turn,)).fetchone()
+                    if not row or not row[0]:
+                        raise ValueError('Bu satırın bir eseri yok.')
+                    title=meczup_routing.rename_work(db,row[0],data.get('title'))
+                return {'work':row[0],'title':title,'message':'Eserin adı artık “'+title+'”.'}
             if action=='chat_undo':
                 turn=studio.field(data,'turn',64)
                 with database() as db:
