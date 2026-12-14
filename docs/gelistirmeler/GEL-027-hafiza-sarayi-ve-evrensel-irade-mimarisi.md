@@ -36,7 +36,7 @@ Meczup Atölye belirli bir sanat serisini ya da tek tip medya formatını üretm
 
 ## 2. `0.86-test.2 @ 1f2f6e9` Tam Kaynak Denetimi (Dosya ve Satır Kanıtları)
 
-`tablet/sunucu/` altındaki **178 Python modülü (64.907 satır)**, **328 kalıcı SQLite tablo tanımı**, `tablet/sunucu/web/` altındaki **31 özel JS dosyası (16.207 satır)** ve Android Java katmanı doğrudan incelendiğinde tespit edilen bulgular:
+`tablet/sunucu/` altındaki **178 Python modülü (64.907 satır)**, **328 SQLite tablo tanımı**, `tablet/sunucu/web/` altındaki **31 özel JS dosyası (16.207 satır)** ve Android Java katmanı doğrudan incelendiğinde tespit edilen bulgular:
 
 ### 2.1. Acil Çalışma Zamanı Kusurları (Faz 0 Kapsamı)
 1. **HarmonyOS / Android (`SDK < 33`) Temiz Kurulumda Yedek Geri Yükleme Kilitlenmesi (Catch-22):**
@@ -200,7 +200,7 @@ flowchart LR
 ### 7.1. Birikmiş Mimari Katmanların Eklemeli Konsolidasyon Matrisi
 | Birikmiş Katman | `0.86-test.2` Mevcut Durum | Sıfır-Regresyonlu Sadeleştirme Hedefi |
 | :--- | :--- | :--- |
-| **Tek Dosyada Dev Sunucu** | `atolye.py` **6.721 satır**, açılışta 125+ modül importu, 200+ `/api/...` yolu | Modüler rota kayıt defteri; mevcut tüm API uçlarının birebir korunması. |
+| **Tek Dosyada Dev Sunucu** | `atolye.py` **6.720 satır**, açılışta 125+ modül importu, 200+ `/api/...` yolu | Modüler rota kayıt defteri; mevcut tüm API uçlarının birebir korunması. |
 | **4 Kuşak İş Motoru (42 Tablo)** | `tasks` · `company_jobs` · `autonomous_goals` / `studio_jobs` · `personal_runs` / `hierarchy_chains` | Tek yürütme omurgası (`hierarchy_chains + personal_runs`); eski tablolar geçiş/okuma uyumluluğunda korunur. |
 | **5 Hafıza/Kural Katmanı (43 Tablo)** | `memory` · `memory_decisions` · `agent_specialization` · `agent_skills` + `edit_rules` · `work_creative_dna` | `Alak` ve `Asr` motorlarıyla çalışan birleşik kapsamlı (`self → domain → work → room`) Hafıza Grafı. |
 | **3 RSS/Radar + 4 Bütçe Defteri** | `feed_watch` + `source_feeds` + `character_agenda_feeds` (25 tablo); 4 ayrı bütçe/maliyet mekanizması (12 tablo) | Tek Birincil Bilgi/Radar Hattı ve tek Birleşik Maliyet/Kota Kapısı. |
@@ -213,6 +213,11 @@ flowchart LR
 | **Faz 0 · Acil Çalışma Zamanı Kusur Kalkanı** | `0.86-test.2` kurulumu ve ilk hazır kitap/şarkı/güfte üretimleri sırasında (*yeni özellik eklemeden, yalnız sağlamlaştırma*) | 1) Android `SDK < 33` boş DB yedek geri yükleme kilidini ve hata mesajı gizlenmesini düzelt (`TabletActivity.java`, `WorkshopService.java`, `backup_archive.py`).<br>2) `gece_ogrenme.py` içindeki dış model ağ çağrılarını SQLite yazma kilidinin dışına çıkar.<br>3) `WorkshopService.java` aktif zincir/gece işlerine süre sınırlı `PARTIAL_WAKE_LOCK` ekle.<br>4) `extract_pool_source_excerpts` ve `source_research.read_source` içine kurulu `pypdf` okuma köprüsünü bağla. |
 | **Faz 1 · Yaşayan Hafıza Sarayı ve Proje Dekoru İzolasyonu** | İlk gerçek üretim kabulü tamamlanıp `PR #49` `main`'e birleştikten hemen sonraki tur (`Dİ-1` sürüm başına tek PR) | 1) Tek merkez Meczup korunarak sanat serisine özgü sahne/görsel ve A5 e-kitap varsayımlarını çekirdekten proje rafına çek (`atelier_hierarchy.py`, `workspace_tools.py`, `dijital_urun.py`, `meczup_self.py`).<br>2) `character_engine.py:373` ve `atolye.js:60-63` engelini kaldırıp onaylanan yeni uzmanların haritada/veritabanında canlı çalışmasını sağla.<br>3) `meczup_planner.py` sohbet/dosya özeti aktarımını, `self`/`domain` hafıza kapsamlarını, tek kopyalı `room_files.py` referansını, eserler-üstü mesleki hafızayı ve 10 odada *"önce kasana bak"* kuralını devreye al. |
 | **Faz 2 · `Alak — Asr — İnşirah` Motorları ve 5 Evrensel İcra Aracı** | Takip eden sürümlü PR turları (1436 Python + 50 tarayıcı testi her adımda yeşil kalarak) | 1) `alak_engine.py`, `asr_engine.py` (`%65` dokunulmaz sahip kota rezervi + kalıcı FTS5 + yarı-ömür yaşlandırması) ve `insirah_engine.py` modüllerini kodla.<br>2) `0 USD` birincil açık veri kapılarını, kısıtlı Python hesaplama kum havuzunu, kodsuz dinamik kayıt defterini ve 4 evreli evrensel yakalama akışını bağla.<br>3) Birikmiş tekrarlı rota ve tabloları veri kaybı olmadan kademeli sadeleştir. |
+
+### 7.3. Güvenlik, Çevrimdışı Çalışma ve Kayıpsız Göç Garantileri
+1. **İzole Hesaplama Kum Havuzu ve *Prompt-Injection* Kalkanı:** Yerel Python hesaplama aracı kabuk (`shell`), ağ ve dosya sistemi dışına çıkamayan kısıtlı kum havuzu olarak çalışır; dış web/belge metinleri hiçbir zaman sistem talimatı olarak yorumlanmaz, daima **güvenilmeyen veri** olarak işlenir.
+2. **Model Kapalıyken (`0 Token` / Çevrimdışı) Çalışma Kabulü:** Bulut model bağlantısı kapalı veya kotasız olduğunda bile Hafıza Sarayı (kayıtlı ilkeler, geçmiş kararlar, kalıcı FTS5 belge arama, `YONTEM.md` kontrol listeleri ve yerel Python hesaplayıcıları) kesintisiz çalışmaya devam eder.
+3. **Kayıpsız Şema ve Veri Koruması:** Şema konsolidasyonunda mevcut kullanıcı tabloları ve kayıtları silinmez (`CREATE TABLE IF NOT EXISTS`, geriye dönük okuma uyumluluğu ve kayıpsız göç garantisi korunur).
 
 ---
 
