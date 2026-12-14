@@ -359,17 +359,33 @@ def route_topic_to_specialists(topic, db=None, max_rooms=3):
         hits = sum(1 for k in kws if _kw_match(low, k))
         if hits > 0 and s_room not in seen_rooms:
             seen_rooms.add(s_room)
-            resolved_agent = s_agent
+            accepted = None
             if db is not None:
                 try:
-                    acc = db.execute(
-                        "SELECT suggested_agent FROM specialist_suggestions WHERE domain=? AND state='accepted'",
+                    accepted = db.execute(
+                        "SELECT suggested_room, suggested_agent FROM specialist_suggestions "
+                        "WHERE domain=? AND state='accepted'",
                         (dom,),
                     ).fetchone()
-                    if acc:
-                        resolved_agent = acc['suggested_agent']
                 except Exception:
-                    pass
+                    accepted = None
+            if accepted and (accepted['suggested_agent'] or '').strip():
+                # Yol haritası 37: sahibin onayladığı uzman tek yollu akıştaki gibi korunur; odanın
+                # ilk ajanıyla değiştirilmez.
+                room = accepted['suggested_room'] if accepted['suggested_room'] in studio.ROOMS else s_room
+                seen_rooms.add(room)
+                agent = accepted['suggested_agent']
+                scored.append((hits, {
+                    'domain': dom,
+                    'room': room,
+                    'agent': agent,
+                    'dedicated': True,
+                    'used_core_triad': False,
+                    'collaborators': [agent],
+                    'note': f'{agent} (onaylı uzman) kendi alanında inceledi.',
+                }))
+                continue
+            resolved_agent = s_agent
             if resolved_agent not in studio.ROOMS.get(s_room, ()):
                 resolved_agent = studio.ROOMS.get(s_room, ('Gündem Editörü',))[0]
             scored.append((hits, {
