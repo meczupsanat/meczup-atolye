@@ -192,6 +192,7 @@ public final class TabletActivity extends ComponentActivity {
         start.setText("Atölye’yi başlat");
         start.setOnClickListener(view -> {
             userStopped = false;
+            rememberUserStop(false);
             if (Build.VERSION.SDK_INT >= 33
                     && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                 permission.launch(Manifest.permission.POST_NOTIFICATIONS);
@@ -598,9 +599,15 @@ public final class TabletActivity extends ComponentActivity {
                 case "stopping": showWaiting("Atölye durduruluyor…"); break;
                 case "importing": showWaiting("Yedek aktarılıyor…"); break;
                 case "imported": showWaiting("Yedek aktarıldı. Atölye’yi başlatabilirsin."); break;
-                case "import_error": showWaiting("Yedek aktarılamadı. Geçerli bir Atölye ZIP’i ve boş uygulama verisi gerekir."); break;
+                case "import_error": {
+                    String why = values.getString("importError", "");
+                    showWaiting(why.isEmpty()
+                            ? "Yedek aktarılamadı. Geçerli bir Atölye ZIP’i ve boş uygulama verisi gerekir."
+                            : "Yedek aktarılamadı: " + why);
+                    break;
+                }
                 default:
-                    if (!autoStartAttempted && !userStopped
+                    if (!autoStartAttempted && !userStopped && !stoppedByUser()
                             && (Build.VERSION.SDK_INT < 33
                             || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)) {
                         autoStartAttempted = true;
@@ -614,6 +621,18 @@ public final class TabletActivity extends ComponentActivity {
             importButton.setEnabled(!busy);
         }
         return true;
+    }
+
+    /**
+     * Sunucu durdurulunca işlem kapanıp ekran yeniden açılabilir; kullanıcının durdurma kararı
+     * hatırlanmazsa Atölye kendiliğinden yeniden başlar ve temiz kurulumda yedek aktarımına sıra gelmez.
+     */
+    private boolean stoppedByUser() {
+        return getSharedPreferences("atolye-cihaz", MODE_PRIVATE).getBoolean("kullanici_durdurdu", false);
+    }
+
+    private void rememberUserStop(boolean stopped) {
+        getSharedPreferences("atolye-cihaz", MODE_PRIVATE).edit().putBoolean("kullanici_durdurdu", stopped).apply();
     }
 
     /** D7: her yeni sürümün ilk açılışında, muaf değilse bir kez pil iyileştirmesi muafiyeti ister. */
@@ -694,12 +713,14 @@ public final class TabletActivity extends ComponentActivity {
                         if (localPage == null || exporting || backupPickerOpen || stopRequested) return;
                         stopRequested = true;
                         userStopped = true;
+                        rememberUserStop(true);
                         renderDeviceControls();
                         try {
                             startService(new Intent(this, WorkshopService.class).setAction(WorkshopService.STOP));
                         } catch (IllegalStateException | SecurityException failure) {
                             stopRequested = false;
                             userStopped = false;
+                            rememberUserStop(false);
                             exportMessage = "Durdurma isteği gönderilemedi.";
                             renderDeviceControls();
                         }

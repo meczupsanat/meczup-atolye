@@ -64,6 +64,7 @@ public final class WorkshopService extends Service {
     private String state = "idle";
     private String exportState = "";
     private String startupError = "";
+    private String importError = "";
     private String adminUrl;
     private String adminCode;
 
@@ -87,6 +88,7 @@ public final class WorkshopService extends Service {
         values.putString("code", adminCode);
         values.putString("export", exportState);
         values.putString("startupError", startupError);
+        values.putString("importError", importError);
         Message message = Message.obtain(null, STATE);
         message.setData(values);
         try {
@@ -163,6 +165,7 @@ public final class WorkshopService extends Service {
                 return START_NOT_STICKY;
             }
             state = "importing";
+            importError = "";
             notifyState();
             String archivePassword = intent.getStringExtra("archivePassword");
             intent.removeExtra("archivePassword");
@@ -237,6 +240,7 @@ public final class WorkshopService extends Service {
     private void importBackup(Uri uri, String password) {
         File archive = null;
         boolean imported = false;
+        String reason = "";
         try {
             archive = File.createTempFile("atolye-aktarim-", ".zip", getCacheDir());
             try (InputStream input = getContentResolver().openInputStream(uri);
@@ -254,18 +258,31 @@ public final class WorkshopService extends Service {
             Python.getInstance().getModule("backup_archive").callAttr("import_private_archive",
                     archive.getAbsolutePath(), new File(getFilesDir(), "Meczup").getAbsolutePath(), password);
             imported = true;
-        } catch (Exception | LinkageError ignored) {
-            // Keep the original data and report a generic error without exposing file details.
+        } catch (Exception | LinkageError failure) {
+            // Keep the original data. Only Atölye's own Turkish ValueError text reaches the screen;
+            // other failures stay generic so file details are never exposed.
+            reason = importReason(failure);
         } finally {
             if (archive != null) archive.delete();
         }
         String result = imported ? "imported" : "import_error";
+        String why = reason;
         main.post(() -> {
+            importError = why;
             state = result;
             notifyState();
             stopForeground(STOP_FOREGROUND_REMOVE);
             stopSelf();
         });
+    }
+
+    /** Python'un kendi ValueError iletisini (Türkçe, dosya yolu içermez) tek satır olarak verir. */
+    static String importReason(Throwable failure) {
+        String detail = failure == null ? null : failure.getMessage();
+        if (detail == null) return "";
+        java.util.regex.Matcher match = java.util.regex.Pattern
+                .compile("^(?:[A-Za-z_.]*\\.)?ValueError: ([^\\n/\\\\]{1,200})").matcher(detail);
+        return match.find() ? match.group(1).trim() : "";
     }
 
     private void exportBackup(Uri uri) {
