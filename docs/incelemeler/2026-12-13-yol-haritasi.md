@@ -62,7 +62,7 @@ Sahip: "hepsini yapacağız." Büyüklük: küçük = bir çalışma oturumu, or
 
 ### A-Ek. Hafıza Sarayı incelemesinden gelen düzeltmeler (14 Aralık)
 
-Sahip (14 Aralık): "5 düzeltme nedir bunlar eğer yapılmalıysa yapalım tabi kurulum öncesi". Kaynak: Taslak PR #51 (GEL-027) notundaki iddiaların kodda doğrulananları. Kurulumu değiştirmez, ekrana yeni pencere eklemez.
+Sahip (14 Aralık): "5 düzeltme nedir bunlar eğer yapılmalıysa yapalım tabi kurulum öncesi". Kaynak: [GEL-027](../gelistirmeler/GEL-027-hafiza-sarayi-ve-evrensel-irade-mimarisi.md) (Taslak PR #51, bu dala birleştirildi) notundaki iddiaların kodda doğrulananları. Kurulumu değiştirmez, ekrana yeni pencere eklemez.
 
 | # | Ne | Büyüklük |
 |---|---|---|
