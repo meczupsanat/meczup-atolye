@@ -71,7 +71,9 @@ class KitapMetniKurallariTests(unittest.TestCase):
     def test_creative_dna_is_book_only_for_the_book(self):
         with atolye.database() as db:
             self.assertEqual(atelier_hierarchy.get_work_dna(db, self.book)['dna_id'], 'muhurlu_kitap')
-            self.assertEqual(atelier_hierarchy.get_work_dna(db, self.siir_notlari)['dna_id'], 'ses_ve_yanki')
+            # 15 Aralık 2026 (sahip): seri anayasası yalnız açık seri bağıyla; bağsız eser 'genel'.
+            self.assertEqual(atelier_hierarchy.get_work_dna(db, self.siir_notlari)['dna_id'], 'genel')
+            self.assertEqual(atelier_hierarchy.get_work_dna(db, self.esik)['dna_id'], 'ses_ve_yanki')
             self.assertNotIn('Mühürlü', atelier_hierarchy.get_work_dna(db, self.book)['label'])
 
     def test_manual_setting_is_never_overridden(self):

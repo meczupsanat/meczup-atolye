@@ -3022,6 +3022,7 @@ class Handler(BaseHTTPRequestHandler):
                 return model_learning.status_summary(db)
             if path == '/api/eserler':
                 return {'works': studio.list_works(db), 'rooms': studio.ROOMS, 'gemini': bool(API_KEY),
+                        'series_names': memory_unify.series_names(db),
                         'cards': desk_overview.work_cards(db, asset_root()),
                         'work_choice': meczup_routing.choice_payload(db),
                         'gemini_paid': bool(API_KEY_PAID), 'gemini_paid_remembered': GEMINI_PAID_REMEMBERED}
@@ -5187,7 +5188,13 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/api/eser':
                 if data.get('action') == 'delete':
                     return owner_actions.delete_by_owner(db, studio.field(data, 'id', 32))
-                return {'id': studio.project(db, data)}
+                work_id = studio.project(db, data)
+                series = studio.field(data, 'series', 120, False)
+                if series:  # sahip eseri oluştururken seriyi seçti: açık bağ (Hafıza → Seri bağları'ndan kaldırılır)
+                    memory_unify.link_series(db, {'work': work_id, 'series': series, 'confirmed': True})
+                elif not data.get('id'):
+                    memory_unify.auto_run(db)  # seri kararı yeni eseri adıyla anıyorsa bağ hemen kurulur
+                return {'id': work_id}
             if path == '/api/kampanya':
                 return {'id': marketing.save(db, data)}
             if path == '/api/kampanya-karar':

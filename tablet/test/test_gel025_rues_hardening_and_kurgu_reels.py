@@ -68,6 +68,9 @@ class Gel025RuesHardeningAndKurguReelsTest(unittest.TestCase):
             self.assertEqual(row['used_units'], 1)
 
     def test_2_rues_independent_json_reviewer_writes_onay_and_duzelt_on_dna_violation(self):
+        # Cihazda Eşik, seri kararı #6'da adıyla geçtiği için Ses ve Yankı'ya bağlı (S24); burada da öyle.
+        with atolye.database() as db:
+            atolye.project_center.profile(db, {'work': self.fx.work, 'series': 'Ses ve Yankı'})
         # 1. Clean run -> ONAY row in orchestra_reviews
         launched = self.fx.api('/api/hiyerarsi-islem', {
             'action': 'launch',

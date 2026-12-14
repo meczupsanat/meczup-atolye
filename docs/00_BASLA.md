@@ -1,6 +1,10 @@
 # Meczup Atölye — her araç için tek başlangıç noktası
 
-## 12 Aralık 2026 · 0.86-test.2 `main`de (güncel)
+## 15 Aralık 2026 · Gerçek durum: `main` hâlâ 0.64, çalışma PR #50 dalında (güncel)
+
+`main` henüz birleştirilmedi; orada eski **0.64-test.1** duruyor. Güncel çalışma dalı `fix/ilk-bes-duzeltme-20261213` ([taslak PR #50](https://github.com/meczupsanat/meczup-atolye/pull/50)). Bu dal 0.86-test.2'yi, depo düzeni hazırlığını, 13–15 Aralık yol haritası düzeltmelerini ve PR #51'in GEL-027 belgelerini taşır ([yol haritası](incelemeler/2026-12-13-yol-haritasi.md), [GEL-027](gelistirmeler/GEL-027-hafiza-sarayi-ve-evrensel-irade-mimarisi.md)). Tablette 11 Aralık temiz kurulumuyla 0.86-test.2 var. `main`e birleştirme ve depo düzeni sahibin "uygula" kararını bekler; sahibin kuralı: her şey bitmeden yeni kurulum yok. Aşağıdaki 12 Aralık bölümü birleştirme **sonrası** planlanan durumu anlatır, bugünkü `main` değildir.
+
+## 12 Aralık 2026 · 0.86-test.2 `main`de (birleştirme sonrası planlanan durum)
 
 Aktif dal `main`. Güncel sürüm **0.86-test.2** (kod 90, imzalanmadı) — [sürüm kaydı](surumler/0.86-test.2.md). PR #49 merge commit ile, ardından depo düzeni PR'ı `main`e alındı ([ADR-026](KARAR_GUNLUGU.md)). `main` dışında kalıcı dal yok; eski geri dönüş noktaları `arsiv/` etiketlerinde. Uygulama tablete temiz kuruldu (11 Aralık); S29 kabul sihirbazı sürüyor. Yeni iş `main`den açılan ayrı `fix/` veya `feature/` dalında, sürüm başına bir PR ile. Sıradaki: depo yeniden Private (sahip) → S29 kabulüne devam → bulunan sorunlar ayrı PR'larla.
 

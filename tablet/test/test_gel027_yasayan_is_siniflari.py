@@ -1,8 +1,10 @@
 """GEL-027 C-Ek 1 (sahibin onayı, 15 Aralık 2026): yaşayan iş sınıfları ve konu kopuşu.
 
-1. Sanat dışı yeni işe (araştırma, piyasa özeti…) Ses ve Yankı sahne/vokal anayasası yapışmaz;
-   'genel' serbest başlangıç alır. Sanat türündeki eser ve seri kararında adı geçen eser eski
-   varsayılanı korur; sahibin elle seçtiği anayasa hiç ezilmez ve tek dokunuşla değişir.
+1. Seri anayasası türden ya da başlık kelimesinden değil, seriye aitlikten gelir ("şablonlara
+   sıkıştırma atölyeyi", "tahminle de yürüsün"): Atölye aitliği seri bağından ya da seri kararının
+   eseri adıyla anmasından kendisi bulur ve bağı kurar. Yalnız kavram benzerliği bağ kurmaz, sorulur.
+   Bulamazsa sahip oluştururken seçer ya da sonradan bağlar. Başka her iş 'genel' ile başlar;
+   sahibin elle seçtiği anayasa hiç ezilmez.
 2. "Tek eser var" ya da "az önce Eşik konuşuldu" diye ilgisiz iş eski esere yamanmaz; süreklilik
    sözü ("bu", "devam", "bölüm") ya da ortak kelime varsa eski davranış sürer.
 """
@@ -49,20 +51,38 @@ class GenelAnayasaTests(_Base):
             audit = atelier_hierarchy.audit_text_against_dna(db, finans, 'Piyasada fısıltı gazetesi etkisi')
         self.assertFalse(audit.get('violations'))
 
-    def test_art_works_keep_the_old_default(self):
-        self.assertEqual(self.dna(self.mk('Yeni klip', 'Video'))['dna_id'], 'ses_ve_yanki')
-        self.assertEqual(self.dna(self.mk('Gece şarkısı', 'Şarkı'))['dna_id'], 'ses_ve_yanki')
-        self.assertEqual(self.dna(self.mk('Şiir notları', 'Diğer'))['dna_id'], 'ses_ve_yanki')
+    def test_kind_or_title_alone_never_brings_series_rules(self):
+        # Seri dışı yeni bir şarkı, klip, şiir ya da başka bir kitap da seri kurallarını almaz.
+        for title, kind in (('Yeni klip', 'Video'), ('Gece şarkısı', 'Şarkı'), ('Şiir notları', 'Diğer'),
+                            ('Başka bir kitap', 'Kitap'), ('Barış Manço', 'Video')):
+            self.assertEqual(self.dna(self.mk(title, kind))['dna_id'], 'genel', title)
         self.assertEqual(self.dna(self.mk('Meczup — Bir Asıldan Arta Kalan', 'Kitap'))['dna_id'], 'muhurlu_kitap')
 
-    def test_series_link_decides_even_for_research(self):
+    def test_series_link_decides_for_any_kind(self):
         arastirma = self.mk('Kaynak dosyası', 'Araştırma')
+        klip = self.mk('Yeni klip', 'Video')
         with atolye.database() as db:
             project_center.profile(db, {'work': arastirma, 'series': 'Ses ve Yankı'})
+            project_center.profile(db, {'work': klip, 'series': 'İz ve Gölge'})
         self.assertEqual(self.dna(arastirma)['dna_id'], 'ses_ve_yanki')
+        self.assertEqual(self.dna(klip)['dna_id'], 'iz_ve_golge')
+
+    def test_series_chosen_at_creation(self):
+        import memory_layers
+        with atolye.database() as db:
+            memory_layers.add_decision(db, {'scope_kind': 'series', 'scope_key': 'Ses ve Yankı', 'confirmed': True,
+                                            'title': 'Görsel dünya', 'note': 'Amber lamba ve siluet.'})
+        self.assertIn('Ses ve Yankı', self.fx.api('/api/eserler')['series_names'])
+        work = self.fx.api('/api/eser', {'title': 'İç Çöküş', 'kind': 'Şarkı', 'rooms': ['Müzisyen'],
+                                         'series': 'Ses ve Yankı'})['id']
+        self.assertEqual(self.dna(work)['dna_id'], 'ses_ve_yanki')
+        plain = self.fx.api('/api/eser', {'title': 'Başka şarkı', 'kind': 'Şarkı', 'rooms': ['Müzisyen']})['id']
+        self.assertEqual(self.dna(plain)['dna_id'], 'genel')
 
     def test_owner_choice_wins_and_empty_choice_means_general(self):
         klip = self.mk('Yeni klip', 'Video')
+        with atolye.database() as db:
+            project_center.profile(db, {'work': klip, 'series': 'Ses ve Yankı'})
         finans = self.mk('Haftalık piyasa özeti', 'Araştırma')
         with atolye.database() as db:
             atelier_hierarchy.save_work_dna(db, {'work': finans, 'dna_id': 'ses_ve_yanki'})
@@ -70,12 +90,14 @@ class GenelAnayasaTests(_Base):
         self.assertEqual(self.dna(finans)['dna_id'], 'ses_ve_yanki')   # elle seçim ezilmez
         self.assertEqual(self.dna(klip)['dna_id'], 'genel')            # "kalkan yok" artık Ses ve Yankı yazmaz
 
-    def test_research_template_writes_no_series_constitution(self):
+    def test_general_work_is_not_squeezed_into_a_template(self):
         self.assertFalse(atelier_hierarchy.PIPELINE_TEMPLATES['arastirma_tasari']['dna'])
         finans = self.mk('Haftalık piyasa özeti', 'Araştırma')
         with atolye.database() as db:
             row = dict(studio.work_row(db, finans))
-            self.assertEqual(atelier_hierarchy._template_for_full('tüm süreci yürüt', row, db), 'arastirma_tasari')
+            self.assertEqual(atelier_hierarchy._template_for_full('tüm süreci yürüt', row, db), '')
+            plan = atelier_hierarchy.plan_rooms(db, row, 'Faiz verilerini uçtan uca yayına kadar hazırla')
+        self.assertNotEqual(plan['mode'], 'template')
 
     def test_ui_no_longer_offers_a_choice_that_saved_ses_ve_yanki(self):
         from pathlib import Path
@@ -136,6 +158,50 @@ class KonuKopusuTests(_Base):
     def test_short_goal_is_never_judged_a_break(self):
         esik = self.only_work('Eşik', 'Video')
         self.assertEqual(self.choose('araştır')['work'], esik)
+
+class SeriAitligiTahminiTests(_Base):
+    def decide(self, series, title, note):
+        import memory_layers
+        with atolye.database() as db:
+            memory_layers.add_decision(db, {'scope_kind': 'series', 'scope_key': series, 'confirmed': True,
+                                            'title': title, 'note': note})
+
+    def series_of(self, work):
+        with atolye.database() as db:
+            row = db.execute('SELECT series FROM project_profiles WHERE work=?', (work,)).fetchone()
+        return (row['series'] if row else '') or ''
+
+    def test_work_named_in_a_series_decision_is_inferred_and_linked(self):
+        self.decide('Ses ve Yankı', 'Bölüm omurgası', 'Eşik, Tecrit, Kalan Ses bu serinin bölümleridir.')
+        work = self.mk('Kalan Ses', 'Diğer')  # tür ne olursa olsun adı seriye bağlıyor
+        self.assertEqual(self.dna(work)['dna_id'], 'ses_ve_yanki')
+        self.assertEqual(self.series_of(work), 'Ses ve Yankı')  # bağ oluşturulur oluşturulmaz kuruldu
+
+    def test_concept_overlap_alone_asks_instead_of_linking(self):
+        import memory_unify
+        self.decide('Ses ve Yankı', 'Görsel dünya', 'Yüzü görünmeyen siluet, amber lamba, lacivert oda.')
+        work = self.mk('Siluet ve amber lamba denemesi', 'Video')
+        self.assertEqual(self.dna(work)['dna_id'], 'genel')
+        self.assertEqual(self.series_of(work), '')
+        with atolye.database() as db:
+            asked = [s for s in memory_unify.series_suggestions(db) if s['work'] == work]
+        self.assertEqual([s['series'] for s in asked], ['Ses ve Yankı'])
+        # Tek ortak kelime soru bile doğurmaz.
+        other = self.mk('Lamba tamiri', 'Araştırma')
+        with atolye.database() as db:
+            self.assertFalse([s for s in memory_unify.series_suggestions(db) if s['work'] == other])
+
+    def test_owner_answer_to_the_question_links_and_undo_holds(self):
+        import memory_unify
+        self.decide('Ses ve Yankı', 'Görsel dünya', 'Yüzü görünmeyen siluet, amber lamba, lacivert oda.')
+        work = self.mk('Siluet ve amber lamba denemesi', 'Video')
+        with atolye.database() as db:
+            memory_unify.link_series(db, {'work': work, 'series': 'Ses ve Yankı', 'confirmed': True})
+        self.assertEqual(self.dna(work)['dna_id'], 'ses_ve_yanki')
+        with atolye.database() as db:
+            memory_unify.unlink_series(db, {'work': work})
+            memory_unify.auto_run(db)
+        self.assertEqual(self.dna(work)['dna_id'], 'genel')  # geri alınan bağ kendiliğinden dönmez
 
 
 if __name__ == '__main__':

@@ -228,7 +228,7 @@ async function showWorks(edit = null) {
   create.append(element('summary', edit ? 'Eser ve oda erişimini düzenle' : 'Yeni eser'));
   const {form, action} = studioForm(edit ? 'Eseri güncelle' : 'Eseri oluştur', async () => {
     const id = await api('/api/eser', {
-      id:edit?.id || '', title: title.value, kind: kind.value,
+      id:edit?.id || '', title: title.value, kind: kind.value, series: series?.value || '',
       rooms: [...checks.querySelectorAll('input:checked')].map(control => control.value)
     });
     await showWork(id.id);
@@ -264,7 +264,12 @@ async function showWorks(edit = null) {
     });
   }
   fieldset.append(element('legend', 'Erişecek odalar (türe göre otomatik seçilir)'), checks);
-  form.append(studioField('Eser adı', title), studioField('Tür', kind), fieldset, action);
+  // Seri bağı açık seçimdir (sahibin kararı, 15 Aralık 2026): seri kuralları yalnız bağlanan esere uygulanır.
+  // Sonradan Hafıza → Seri bağları'ndan bağlanır ya da kaldırılır.
+  const series = !edit && (data.series_names || []).length
+    ? studioSelect([['', 'Seriye bağlı değil'], ...data.series_names.map(name => [name, name])]) : null;
+  form.append(studioField('Eser adı', title), studioField('Tür', kind),
+    ...(series ? [studioField('Seri', series)] : []), fieldset, action);
   create.append(form);
   if (edit) {
     const delBtn = studioButton('Eseri sil', async () => {

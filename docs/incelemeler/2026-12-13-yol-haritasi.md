@@ -72,6 +72,7 @@ Sahip (14 Aralık): "5 düzeltme nedir bunlar eğer yapılmalıysa yapalım tabi
 | 37 | Sahibin onayladığı uzman çoklu oda yönlendirmesinde odanın ilk ajanıyla ezilmesin | Küçük |
 | 38 | "Satılabilir / Etsy / Gumroad" sözü tek başına işi PDF ürününe çevirmesin | Küçük |
 | 39 | Sanat dışı yeni işe Ses ve Yankı sahne/vokal kuralı yapışmasın ("Genel" anayasa); tek eser ya da son sohbet, açıkça başka konudaki işi eski esere bağlamasın (GEL-027 C-Ek 1, sahip 15 Aralık: "Yap") | Küçük |
+| 40 | Seri aitliği türden/başlık kelimesinden değil, seriye aitlikten (sahip 15 Aralık: "şablonlara sıkıştırma atölyeyi", "tahminle de yürüsün"): seri bağı ya da seri kararının eseri adıyla anması → bağ kendiliğinden; yalnız kavram benzerliği → Atölye sorar; yeni eser formunda isteğe bağlı seri seçimi; 39'daki tür/kelime kuralı kaldırıldı. Başla belgesine gerçek `main` durumu yazıldı | Küçük |
 
 ### B. Kapanış: sürümü `main`e almak
 

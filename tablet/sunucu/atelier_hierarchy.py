@@ -288,9 +288,15 @@ def initialize(db):
 
 
 def infer_dna_id(work_row, db=None):
-    """Kitap anayasası yalnız kitabın kendisine (ad: "… Bir Asıldan Arta Kalan"); seri bağı
-    (S24) varsa seri belirler. Eski sürüm adında "kitap"/"şiir" geçen her eseri kitap sayıyordu."""
+    """Seri anayasası türden ya da başlıktaki kelimeden değil, eserin seriye aitliğinden gelir
+    (sahip, 15 Aralık 2026: "şablonlara sıkıştırma atölyeyi", "tahminle de yürüsün"). Atölye aitliği
+    kendisi bulur: eser profilindeki seri bağı / üst eser ya da seri kararının eseri adıyla anması.
+    Bulamazsa sahip eseri oluştururken seçer, Atölye sorar (kavram benzerliği: Hafıza → Seri
+    bağları) ya da sahip sonradan bağlar. Kitap anayasası yalnız kitabın kendisine. Başka her iş,
+    türü ne olursa olsun, "Genel" ile başlar."""
     title = autonomy_policy._fold(work_row['title'])
+    if any(k in title for k in autonomy_policy.BOOK_TITLE_KEYS):
+        return 'muhurlu_kitap'
     lineage = set()
     if db is not None:
         try:
@@ -298,35 +304,20 @@ def infer_dna_id(work_row, db=None):
             lineage, _ = memory_layers.work_lineage(db, work_row['id'])
         except Exception:
             lineage = set()
-    names = ' | '.join(sorted(lineage)) + ' | ' + title
-    if any(k in title for k in autonomy_policy.BOOK_TITLE_KEYS) or autonomy_policy._fold(work_row['kind']) == 'kitap':
-        return 'muhurlu_kitap'
-    if any(k in names for k in ('iz ve golge', 'manco', 'kimseye etmem')):
+    lineage = {n for n in lineage if n != work_row['id']} | {title}
+    if db is not None:
+        try:  # seri kararı eseri adıyla, kesin biçimde anıyor (bağ açılışta yazılır; tek dokunuşla kaldırılır)
+            import memory_unify
+            named = memory_unify.name_series(db, work_row['id'])
+        except Exception:
+            named = ''
+        if named:
+            lineage.add(autonomy_policy._fold(named))
+    if any('iz ve golge' in n for n in lineage):
         return 'iz_ve_golge'
-    if any(k in names for k in autonomy_policy.BOOK_SERIES_KEYS) or _art_work(work_row, title, db):
+    if any(k in n for n in lineage for k in autonomy_policy.BOOK_SERIES_KEYS):
         return 'ses_ve_yanki'
-    # GEL-027 C-Ek 1 (sahibin onayı, 15 Aralık 2026): sanat dışı yeni işe (araştırma, piyasa özeti,
-    # teklif…) sahne/vokal kuralı yapışmaz. Sanat türündeki ya da seri kararında adı geçen eser
-    # (ör. bağı henüz kurulmamış Eşik) eski varsayılanı korur.
     return 'genel'
-
-
-ART_WORK_KINDS = ('Şarkı', 'Video')
-_ART_TITLE_KEYS = ('siir', 'sarki', 'guft', 'beste', 'klip', 'album', 'vokal', 'muzik')
-
-
-def _art_work(work_row, folded_title, db=None):
-    if work_row['kind'] in ART_WORK_KINDS or any(k in folded_title for k in _ART_TITLE_KEYS):
-        return True
-    if db is None:
-        return False
-    try:
-        import memory_unify
-        series = {autonomy_policy._fold(c['series']) for c in memory_unify._candidates(db)
-                  if c['work'] == work_row['id']}
-    except Exception:
-        return False
-    return any(k in name for name in series for k in autonomy_policy.BOOK_SERIES_KEYS)
 
 
 def get_work_dna(db, work):
@@ -565,9 +556,10 @@ def _template_for_full(goal_text, work_row, db=None):
     if chosen:
         return chosen
     if work_row:
-        dna = infer_dna_id(work_row, db)
+        dna = get_work_dna(db, work_row['id'])['dna_id'] if db is not None else infer_dna_id(work_row)
+        # Genel işte hazır şablon yok: odaları iş belirler (sahibin kararı, 15 Aralık 2026).
         return {'muhurlu_kitap': 'siir_kitap', 'iz_ve_golge': 'iz_ve_golge',
-                'genel': 'arastirma_tasari'}.get(dna, 'gufte_uctan_uca')
+                'ses_ve_yanki': 'gufte_uctan_uca'}.get(dna, '')
     return 'gufte_uctan_uca'
 
 
@@ -624,7 +616,7 @@ def plan_rooms(db, work_row, goal_text, route='meczup', target_room='', target_a
                              'owner_path': bool(model_plan.get('owner_path')),
                              'suggestion': model_plan.get('suggestion', ''),
                              'suggest_rooms': list(model_plan.get('suggest_rooms') or [])})
-    elif explicit_tpl in PIPELINE_TEMPLATES or full:
+    elif explicit_tpl in PIPELINE_TEMPLATES or (full and _template_for_full(goal_text, work_row, db)):
         tpl = explicit_tpl if explicit_tpl in PIPELINE_TEMPLATES else _template_for_full(goal_text, work_row, db)
         base = [dict(s) for s in PIPELINE_TEMPLATES[tpl]['stages']]
         keys = [s['room'] for s in base]
