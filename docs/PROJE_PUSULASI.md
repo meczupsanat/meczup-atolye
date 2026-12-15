@@ -1,12 +1,19 @@
-# Meczup Sanat ve Meczup Atölye — kalıcı ürün pusulası
+# Meczup Atölye — kalıcı ürün pusulası
 
 > **Sürümden bağımsız misyon belgesi.** Ürün yönü burada korunur. Güncel uygulanan özellikler ve başarı kanıtları için `project-state.json`, ilgili sürüm kaydı ve kaynak koduna bak.
+
+## Meczup Atölye nedir?
+Hayatın her alanındaki işleri sürdürülebilir biçimde otomatikleştiren kişisel bir sistem: yazı, müzik, video, araştırma, sosyal medya, finans takibi, iş birlikleri ve gündelik işler. Sahibi işi söyler; Meczup onu anlar, ilgili odalara ve ajanlara dağıtır, sonucu getirir.
+
+**Neden sanatla başladı?** Amaç bir sanat uygulaması yapmak değildi. Elde gerçek ve bitmeyi bekleyen işler vardı: 60 şiirlik Meczup kitabı (**Meczup — Bir Asıldan Arta Kalan**), ondan doğan altı şarkı (**Ses ve Yankı / Eşik**) ve **İz ve Gölge** serisi. Atölye'nin her yeteneği (oda ve ajan düzeni, onay, üretim, yayın, ölçüm) uydurma örneklerle değil, bu gerçek işlerle sınandı. Belgelerde ve kodda sanat hatlarının öne çıkması bundandır. Bu hatlar Atölye'nin sınırı değil, ilk sınama alanıdır. Finans, sosyal medya, araştırma ve gündelik işler aynı düzenle yürür.
 
 ## Kuruluş gerekçesi
 Meczup Atölye'nin ekonomik bağımsızlık, zaman kazanma, eleştirel fikir sınama ve toplumsal fayda hedeflerini bir arada açıklayan [kalıcı kuruluş felsefesi](KURULUS_FELSEFESI.md) bu ürün pusulasıyla birlikte okunmalıdır. Bu genel hedefler, her sürümde ürünün ölçülebilir kabulünü ayrı ayrı doğrulama zorunluluğunu değiştirmez.
 
-## Yaratıcı amaç
-Meczup Sanat, kullanıcı tarafından yazılan şiir ve güftelerin, besteleme ve ses çalışmalarının, sanatsal araştırmanın ve görsel hikâyelerin dinleyiciye ulaştığı üretim kimliğidir. Son ürünün yanında **ilk düşünceden son notaya geçen üretim kararlarını görünür kılmak** önemli bir amaçtır. Yapay zekâ veya haricî üretim aracı, eser sahibi ve yaratıcı seçimlerin yerini almış gibi sunulmaz; hangi işin kimin tarafından yapıldığı kayda bağlanır.
+## İlk iş hatları: Atölye'nin sınandığı gerçek işler
+Bu bölümden "Tam tarihsel bağlam"a kadar olan kısım Atölye'nin ilk sınama alanını anlatır: yaratıcı amaç, çok dilli yayın ve üç üretim hattı. Atölye'nin kapsamını bunlarla sınırlı okuma.
+
+**Yaratıcı amaç.** Meczup Sanat, kullanıcı tarafından yazılan şiir ve güftelerin, besteleme ve ses çalışmalarının, sanatsal araştırmanın ve görsel hikâyelerin dinleyiciye ulaştığı üretim kimliğidir. Son ürünün yanında **ilk düşünceden son notaya geçen üretim kararlarını görünür kılmak** önemli bir amaçtır. Yapay zekâ veya haricî üretim aracı, eser sahibi ve yaratıcı seçimlerin yerini almış gibi sunulmaz; hangi işin kimin tarafından yapıldığı kayda bağlanır.
 
 ## Global ve çok dilli yayın amacı
 
