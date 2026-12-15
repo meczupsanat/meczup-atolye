@@ -1,6 +1,10 @@
 # Güncel iş yönü ve sıradaki tek adım
 
-## 13 Aralık 2026 · 0.86-test.2 tek yol haritası — güncel
+## 15 Aralık 2026 · 0.86-test.2 `main`de (kod 90) — güncel
+
+Sahibin "Uygula" kararıyla (15 Aralık) #49, depo düzeni dalı (#52) ve #50 merge commit ile `main`e alındı; `main` ucu `40f2d2a`, 1580 Python testi geçti. Eski dalların silinmesi ve `arsiv/` etiketleri henüz yapılmadı ([ADR-026](KARAR_GUNLUGU.md)). Sırada: depoyu Private yapmak ve GitHub anahtarı (sahip) → her şey bitince tek sefer kurulum ve S29 kabulü → yol haritasının kalanı ([2026-12-13 yol haritası](incelemeler/2026-12-13-yol-haritasi.md)).
+
+## 13 Aralık 2026 · 0.86-test.2 tek yol haritası
 
 Temiz kurulum sonrası inceleme ve önceden kayıtlı işler tek listede: [2026-12-13 yol haritası](incelemeler/2026-12-13-yol-haritasi.md), karar [ADR-027](KARAR_GUNLUGU.md). Sahip (13 Aralık): "hepsini yapacağız"; Eşik Bölüm 2'ye bağlanmaz. Sırada: A düzeltmeler 1–13 (ayrı dal, sahibin "evet"iyle; tasarım düzeltmesi şart, elle seçenekler küçük bir bağlantıya saklanır) → yeni APK ve S29 kabulü → `main` güncellemesi ([ADR-026](KARAR_GUNLUGU.md) planı) ve depo yeniden Private → Dİ-8, Dİ-5, Dİ-11, GitHub bağlantısı → yeni özellikler 19–29 → ileriye 30–33.
 
