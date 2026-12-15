@@ -6075,6 +6075,15 @@ def reporting_worker(stop=None):
 PERSONAL_WORKERS = 3
 
 
+def background_workers():
+    """L1: masaüstü ve Android başlatıcısının ortak arka plan iş listesi (tek kaynak).
+
+    Her öğe ``stop`` olayıyla çağrılır. S25-b: bağımsız odalar aynı anda çalışsın diye
+    ``PERSONAL_WORKERS`` kadar yürütücü (aşama kirasıyla çakışmaz)."""
+    return [worker, publication_worker, research_worker, reporting_worker, backup_worker,
+            finance_worker] + [personal_worker] * PERSONAL_WORKERS
+
+
 def drive_token_fn():
     """S7: Drive hedefi için Google (YouTube) hesabının erişim belirteci; hesap yoksa None."""
     with database() as db:
@@ -6859,15 +6868,9 @@ def main():
     if PHONE_REMOTE_URL:
         phone_server = ThreadingHTTPServer(('127.0.0.1', args.phone_port), PhoneHandler)
         threading.Thread(target=phone_server.serve_forever, daemon=True).start()
-    threading.Thread(target=worker, daemon=True).start()
-    threading.Thread(target=publication_worker, daemon=True).start()
-    threading.Thread(target=research_worker, daemon=True).start()
-    threading.Thread(target=reporting_worker, daemon=True).start()
-    threading.Thread(target=backup_worker, daemon=True).start()
-    threading.Thread(target=finance_worker, daemon=True).start()
-    # S25-b: bağımsız odalar aynı anda çalışsın diye birden çok yürütücü (aşama kirasıyla çakışmaz).
-    for _ in range(PERSONAL_WORKERS):
-        threading.Thread(target=personal_worker, daemon=True).start()
+    stop = threading.Event()
+    for target in background_workers():
+        threading.Thread(target=target, args=(stop,), daemon=True).start()
     print(f'Atölye   http://127.0.0.1:{args.port}', flush=True)
     if args.lan:
         print(f'Telefon  {PHONE_LAN_URL}', flush=True)
