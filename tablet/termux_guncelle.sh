@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Meczup Atölye güncellemesi — MatePad'de Termux'tan tek komut (SON_HAL 8c D5).
 #
-#   bash termux_guncelle.sh                 # gh ile main'in son başarılı CI çıktısını indirir (Dİ-7)
+#   bash termux_guncelle.sh                 # gh ile main'in son başarılı CI çıktısını indirir (Dİ-7);
+#                                           # gh yoksa ya da GitHub'a bağlanamazsa İndirilenler'deki en yeni
+#                                           # meczup-unsigned-build*.zip kullanılır (yol haritası 11)
 #   bash termux_guncelle.sh <çıktı.zip|klasör>   # tarayıcıdan indirilen "meczup-unsigned-build" ZIP'i
 #
 # Yaptıkları: CI çıktısını indirir → SHA-256'yı denetler → (beklenen sürüm verildiyse) sürümü denetler →
@@ -11,14 +13,22 @@
 # Bir kez: pkg install gh unzip openjdk-17 (isteğe bağlı: aapt apksigner) ; termux-setup-storage ; gh auth login
 # Betik CI çıktısının içinde de gelir: gh run download <koşu> -R meczupsanat/meczup-atolye -n meczup-unsigned-build
 #   -D ~/meczup && bash ~/meczup/termux_guncelle.sh ~/meczup
-# Ortam (isteğe bağlı): MECZUP_KEYSTORE_PATH (varsayılan ~/storage/shared/Meczup/meczup.p12),
+# Ortam (isteğe bağlı): MECZUP_KEYSTORE_PATH (varsayılan ~/storage/shared/Meczup/meczup.p12; yoksa
+#   ~/storage/downloads/Meczup_Atolye_Imza_Yedegi.p12),
 #   MECZUP_KEY_ALIAS (depoda tek anahtar varsa gerekmez), MECZUP_EXPECTED_VERSION (ör. 0.86-test.1), MECZUP_BRANCH, MECZUP_RUN_ID
 set -euo pipefail
 REPO="meczupsanat/meczup-atolye"
 ARTIFACT="meczup-unsigned-build"
 BRANCH="${MECZUP_BRANCH:-main}"
 export MECZUP_EXPECTED_CERT_SHA256="${MECZUP_EXPECTED_CERT_SHA256:-d21fa92de8bf719fa9337bdcd92f1fc4acc66e03d01640918256b51973dfa29d}"
-export MECZUP_KEYSTORE_PATH="${MECZUP_KEYSTORE_PATH:-$HOME/storage/shared/Meczup/meczup.p12}"
+if [[ -z "${MECZUP_KEYSTORE_PATH:-}" ]]; then  # yol haritası 11: yedek dosyası İndirilenler'de de olur
+    MECZUP_KEYSTORE_PATH="$HOME/storage/shared/Meczup/meczup.p12"
+    for candidate in "$MECZUP_KEYSTORE_PATH" "$HOME/storage/downloads/Meczup_Atolye_Imza_Yedegi.p12"; do
+        [[ -f "$candidate" ]] && { MECZUP_KEYSTORE_PATH="$candidate"; break; }
+    done
+fi
+export MECZUP_KEYSTORE_PATH
+ACTIONS_URL="https://github.com/$REPO/actions/workflows/verify-atolye.yml?query=branch%3A$BRANCH+is%3Asuccess"
 here="$(cd "$(dirname "$0")" && pwd)"
 work="$(mktemp -d "${TMPDIR:-/tmp}/meczup-guncelle.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
@@ -26,18 +36,36 @@ trap 'rm -rf "$work"' EXIT
 say() { printf '· %s\n' "$*" >&2; }
 fail() { printf 'DURDU: %s\n' "$*" >&2; exit 1; }
 
+downloaded_zip() {  # İndirilenler'deki en yeni CI ZIP'i (Chrome "(1)" ekini de tanır)
+    local dir="$HOME/storage/downloads"
+    [[ -d "$dir" ]] || return 0
+    ls -t "$dir"/meczup-unsigned-build*.zip 2>/dev/null | head -1 || true
+}
+limited() {  # tabletten GitHub bağlantısı kopabiliyor: gh çağrısı sonsuza dek beklemesin
+    if command -v timeout >/dev/null 2>&1; then timeout "${MECZUP_GH_TIMEOUT:-90}" "$@"; else "$@"; fi
+}
+
 # 1) CI çıktısı
 src="${1:-}"
 if [[ -z "$src" ]]; then
-    command -v gh >/dev/null 2>&1 || fail 'gh yok: pkg install gh ; gh auth login — ya da indirdiğin ZIP yolunu ver.'
     run="${MECZUP_RUN_ID:-}"
-    if [[ -z "$run" ]]; then
-        run="$(gh run list --repo "$REPO" --branch "$BRANCH" --workflow verify-atolye.yml --status success \
-               --limit 1 --json databaseId --jq '.[0].databaseId')"
-        [[ "$run" =~ ^[0-9]+$ ]] || fail "$BRANCH dalında başarılı CI koşusu bulunamadı."
+    if command -v gh >/dev/null 2>&1 && [[ -z "$run" ]]; then
+        run="$(limited gh run list --repo "$REPO" --branch "$BRANCH" --workflow verify-atolye.yml --status success \
+               --limit 1 --json databaseId --jq '.[0].databaseId' 2>/dev/null || true)"
     fi
+    if ! command -v gh >/dev/null 2>&1 || ! [[ "$run" =~ ^[0-9]+$ ]]; then
+        zip="$(downloaded_zip)"
+        if [[ -n "$zip" ]]; then
+            say "GitHub'a buradan ulaşılamadı; İndirilenler'deki $(basename "$zip") kullanılıyor."
+            src="$zip"
+        else
+            fail "GitHub'a buradan ulaşılamadı ve İndirilenler'de meczup-unsigned-build ZIP'i yok. Chrome'da $ACTIONS_URL adresinde son yeşil koşudan meczup-unsigned-build'i indir, betik onu kendisi bulur."
+        fi
+    fi
+fi
+if [[ -z "$src" ]]; then
     # M14: CI çıktısının saklama süresi (30 gün; eskiden 7) dolduysa koşu yeniden başlatılır ve beklenir.
-    expired="$(gh api "repos/$REPO/actions/runs/$run/artifacts" \
+    expired="$(limited gh api "repos/$REPO/actions/runs/$run/artifacts" \
                --jq ".artifacts[] | select(.name==\"$ARTIFACT\") | .expired" 2>/dev/null | head -1 || true)"
     if [[ "$expired" != "false" ]]; then
         say "Koşu $run'in kurulum çıktısının saklama süresi dolmuş; koşuyu yeniden başlatıyorum (~15 dk)…"
@@ -46,10 +74,17 @@ if [[ -z "$src" ]]; then
         gh run watch "$run" --repo "$REPO" --exit-status >/dev/null || fail "Yeniden başlatılan koşu $run başarısız bitti."
     fi
     say "CI koşusu $run indiriliyor…"
-    gh run download "$run" --repo "$REPO" --name "$ARTIFACT" --dir "$work/ci" \
-        || fail "Koşu $run'in kurulum çıktısı indirilemedi (saklama süresi ya da gh yetkisi)."
-    src="$work/ci"
-elif [[ -f "$src" ]]; then
+    if ! limited gh run download "$run" --repo "$REPO" --name "$ARTIFACT" --dir "$work/ci"; then
+        zip="$(downloaded_zip)"
+        [[ -n "$zip" ]] || fail "Koşu $run'in kurulum çıktısı indirilemedi. Chrome'da $ACTIONS_URL adresinden meczup-unsigned-build'i indir, betik onu kendisi bulur."
+        say "İndirme yarıda kaldı; İndirilenler'deki $(basename "$zip") kullanılıyor."
+        rm -rf "$work/ci"
+        src="$zip"
+    else
+        src="$work/ci"
+    fi
+fi
+if [[ -f "$src" ]]; then
     command -v unzip >/dev/null 2>&1 || fail 'unzip yok: pkg install unzip'
     unzip -q "$src" -d "$work/ci"
     src="$work/ci"
@@ -90,9 +125,33 @@ done
 MECZUP_EXPECTED_VERSION_CODE="$code" bash "$signer" "$src/$apk" "$signed"
 
 # 4) Kurulum ekranı (Android'in "Güncelle" onayı sende)
+# Yol haritası 11: Huawei'de türü verilen açma bazen reddedilir; türsüz bir kez daha denenir, ikisi de olmazsa yol söylenir.
+opened=""
 if command -v termux-open >/dev/null 2>&1; then
-    termux-open --content-type application/vnd.android.package-archive "$signed"
+    if termux-open --content-type application/vnd.android.package-archive "$signed" 2>/dev/null \
+            || termux-open "$signed" 2>/dev/null; then
+        opened=1
+    fi
+fi
+if [[ -n "$opened" ]]; then
     say 'Kurulum ekranı açıldı: “Güncelle”ye bas. Kaldırma yok; veriler yerinde kalır, yeni sürüm ilk açılışta kendi kopyasını alır.'
+    say "Ekran gelmediyse aynı dosya burada: $signed"
 else
-    say "İmzalı APK: $signed — dosya yöneticisinden aç ve “Güncelle”ye bas."
+    say "İmzalı APK hazır: $signed — Dosyalar uygulamasında İndirilenler'den aç ve “Güncelle”ye bas."
+fi
+
+# 5) Yol haritası 24: Atölye'deki "Güncelle" dokunuşu bir dahaki sefere bu betiği Termux'ta kendisi başlatsın.
+#    Betik ve imza betiği ~/meczup'a kopyalanır; Termux'un dış uygulama komutlarına izni (allow-external-apps)
+#    yoksa açılır. Komutu yalnız Termux izni verilmiş uygulama gönderebilir; Atölye bu izni ilk dokunuşta ister.
+keep="$HOME/meczup"
+mkdir -p "$keep"
+for file in "$0" "$signer"; do
+    [[ "$(cd "$(dirname "$file")" && pwd)" == "$keep" ]] || cp -f "$file" "$keep/" 2>/dev/null || true
+done
+props="$HOME/.termux/termux.properties"
+if ! grep -Eqs '^[[:space:]]*allow-external-apps[[:space:]]*=[[:space:]]*true' "$props"; then
+    mkdir -p "$HOME/.termux"
+    printf '\n# Meczup Atölye: "Güncelle" dokunuşu bu betiği başlatabilsin\nallow-external-apps = true\n' >> "$props"
+    command -v termux-reload-settings >/dev/null 2>&1 && termux-reload-settings || true
+    say 'Termux ayarı açıldı: Atölye artık güncellemeyi kendisi başlatabilir.'
 fi

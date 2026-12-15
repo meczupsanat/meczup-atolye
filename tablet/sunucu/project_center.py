@@ -204,6 +204,27 @@ def pdf_text_layer(path, start, end, progress=lambda p: None):
     return parts
 
 
+def pdf_text(source, max_chars=6000, max_pages=40):
+    """PDF'in metin katmanı (yol haritası 36): dosya yolu ya da bayt alır, çıkmazsa boş döner.
+    Taranmış (yalnız görüntü) PDF'te metin katmanı yoktur; o durumda da boş döner."""
+    try:
+        from pypdf import PdfReader
+        reader = PdfReader(io.BytesIO(source) if isinstance(source, (bytes, bytearray)) else source)
+        if reader.is_encrypted:
+            return ''
+        parts, used = [], 0
+        for page in reader.pages[:max_pages]:
+            text = ' '.join((page.extract_text() or '').split())
+            if text:
+                parts.append(text)
+                used += len(text) + 1
+            if used >= max_chars:
+                break
+        return '\n'.join(parts)[:max_chars]
+    except Exception:
+        return ''
+
+
 def pdf_chunks(path, start, end):
     """Seçili aralığın 20'şer sayfalık alt PDF'leri (Gemini'ye satır içi gider)."""
     from pypdf import PdfReader, PdfWriter

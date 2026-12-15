@@ -2,7 +2,7 @@
 """M3 — Ekran envanteri: sahibe görünen her denetimi (düğme, form, pencere, tarayıcı onayı) çıkarır.
 
 Kaynak: tablet/sunucu/web altındaki JS ve index.html. Çıktı: dosya, satır, tür, etiket.
-Kullanım: python3 scripts/ekran_envanteri.py [--json]
+Kullanım: python3 scripts/ekran_envanteri.py [--json | --md | --butce]
 """
 from __future__ import annotations
 
@@ -151,6 +151,20 @@ def inventory():
     return items
 
 
+def budget(items=None):
+    """Yol haritası 22: ekran bütçesi. Sahibin açtığı pencere (studioSection çağrısı, ayarlanabilir pencere,
+    <dialog>) ve form sayısı; her sürümde `butce` listesine yazılır, önceki sürümü gerekçesiz aşamaz."""
+    items = items if items is not None else inventory()
+    sections = 0
+    for path in sorted(WEB.glob("*.js")):
+        if path.name in SKIP:
+            continue
+        text = path.read_text(encoding="utf-8")
+        sections += len(re.findall(r"(?<![\w.$])studioSection\(", text)) - len(re.findall(r"function studioSection\(", text))
+    return {"pencere": sections + sum(1 for i in items if i["tür"] == "pencere"),
+            "form": sum(1 for i in items if i["tür"] == "form")}
+
+
 KARARLAR = ROOT / "docs" / "m3_ekran_kararlari.json"
 RAPOR = ROOT / "docs" / "M3_EKRAN_ENVANTERI.md"
 
@@ -201,6 +215,9 @@ def report(rows, rules):
              f"Toplam **{len(rows)}** öğe (düğme, form, pencere, tarayıcı onay penceresi); M3'ten bu yana **{len(rules['kaldirilanlar'])}** öğe kalktı.", "",
              "Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35): "
              + " → ".join(f"{t['adım']} **{t['sayı']}**" for t in rules.get("tavan", [])) + ".", "",
+             "Ekran bütçesi, sürüm başına (yol haritası 22; önceki sürümü gerekçesiz aşamaz): "
+             + " → ".join(f"{b['sürüm']} **{b['pencere']}** pencere, **{b['form']}** form"
+                          for b in rules.get("butce", [])) + ".", "",
              "| Karar | Sayı | Anlamı |", "|---|---|---|"]
     for key, meaning in rules["kararlar"].items():
         lines.append(f"| {key} | {by_karar.get(key, 0)} | {_cell(meaning)} |")
@@ -237,6 +254,10 @@ def main(argv):
             return 1
         RAPOR.write_text(report(rows, rules), encoding="utf-8")
         print(f"{RAPOR.relative_to(ROOT)} yazıldı ({len(rows)} öğe)")
+        return 0
+    if "--butce" in argv:
+        counts = budget(items)
+        print(f"{counts['pencere']} pencere, {counts['form']} form")
         return 0
     if "--json" in argv:
         json.dump(items, sys.stdout, ensure_ascii=False, indent=1)

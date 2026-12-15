@@ -324,9 +324,13 @@ function memoryDigestBlock(digest) {
   const local = digest.local;
   block.append(element('p', digest.period_start.slice(0, 10) + ' – ' + digest.period_end.slice(0, 10), 'sub'));
   if (digest.summary) block.append(element('p', digest.summary));
-  block.append(element('p', local.active_decisions + ' geçerli karar · ' + local.new_decisions.length + ' yeni · ' +
-    local.lesson_count + ' ders · ' + local.conflict_warnings + ' çelişki uyarısı · ' +
-    local.pending_proposals + ' bekleyen öneri', 'sub'));
+  // Yol haritası 9: sıfırlar sıralanmaz; yalnız olan sayılar yazılır.
+  const weekParts = [[local.new_decisions.length, 'yeni karar'], [local.lesson_count, 'ders'],
+    [local.conflict_warnings, 'çelişki uyarısı']].filter(([n]) => n).map(([n, label]) => n + ' ' + label);
+  const nowParts = [[local.active_decisions, 'geçerli karar'], [local.pending_proposals, 'bekleyen öneri']]
+    .filter(([n]) => n).map(([n, label]) => n + ' ' + label);
+  block.append(element('p', (weekParts.length ? 'Bu dönem: ' + weekParts.join(' · ') : 'Bu dönemde yeni karar, ders ya da çelişki yok.')
+    + (nowParts.length ? ' Şu an ' + nowParts.join(' · ') + '.' : ''), 'sub'));
   return block;
 }
 

@@ -53,7 +53,7 @@ with atolye.database() as db:
     db.execute("UPDATE character_agenda_feeds SET enabled=1 WHERE id='agenda-muzik'")
 character_engine.scan_agenda_feeds(atolye.database, force=True, fetcher=lambda _u: rss_sample, now=datetime(2026, 12, 2, 9, 0, tzinfo=timezone.utc))
 # M5: modelsiz turda taslak/öneri açılmaz; Meczup süzgeci (sahte model) çalışınca açılır.
-character_engine.agenda_research_cycle(atolye.database, model_call_by_tier=lambda _t, _p: '{"keep": true, "meczup_note": "Akustik dalga Meczup çizgisine uygun."}', now=datetime(2026, 12, 2, 9, 5, tzinfo=timezone.utc), root=atolye.asset_root())
+character_engine.agenda_research_cycle(atolye.database, model_call_by_tier=lambda _t, _p: '{"alaka": 8, "keep": true, "meczup_note": "Akustik dalga Meczup çizgisine uygun."}', now=datetime(2026, 12, 2, 9, 5, tzinfo=timezone.utc), root=atolye.asset_root())
 post = fx.api('/api/karakter-akisi', {
     'action': 'generate',
     'topic': 'Telefon onay kutusu için örnek şiir notu',
@@ -285,8 +285,20 @@ finally:
     await pad.getByRole('button', {name: /^Dublajı (aç|kapat)$/}).waitFor();
 
     // Verify K5 FFmpeg-free calm tablet wording & hidden FFmpeg button + zero Cinecode brand text
-    await pad.locator('details[data-episode] > summary').click();
-    await pad.getByRole('button', {name: '2.5D Sahne', exact: true}).click();
+    // Eser ayarı kaydedilince Eser Merkezi yeniden çizilir; bölüm bölümü kapalı yeni bir düğüm olarak gelebilir.
+    // Bölüm açık tutulur, alan 2.5D Sahne değilse düğmeye bir kez basılır (yeniden çizim yarışı, ürün davranışı değil).
+    await pad.waitForFunction(() => {
+      const section = document.querySelector('details[data-episode]');
+      if (!section) return false;
+      for (let node = section; node; node = node.parentElement && node.parentElement.closest('details')) if (!node.open) node.open = true;
+      if (/Tablette Sesli Video kaydı/.test(section.textContent)) return true;
+      const editor = [...section.querySelectorAll('select')].find(node => [...node.options].some(option => option.value === 'cinecode'));
+      if (editor && editor.value !== 'cinecode') {
+        const button = [...section.querySelectorAll('button')].find(node => node.textContent === '2.5D Sahne' && !node.disabled);
+        if (button) button.click();
+      }
+      return false;
+    }, null, {timeout: 25000, polling: 700});
     await pad.getByText(/Tablette Sesli Video kaydı \(MP4, cihaz desteklemiyorsa WebM\) FFmpeg gerekmeden doğrudan çalışır/).waitFor();
     assert.equal(await pad.getByRole('button', {name: /Atomik MP4/}).count(), 0);
     const epText = await pad.locator('#desk-content').innerText();

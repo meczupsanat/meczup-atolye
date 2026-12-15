@@ -72,6 +72,43 @@ class EkranEnvanteriTest(unittest.TestCase):
         self.assertEqual(len(self.rows), history[-1],
                          'öğe sayısı azaldı: docs/m3_ekran_kararlari.json "tavan" listesine yeni sayıyı ekle')
 
+    def test_ekran_butcesi_surum_basina(self):
+        # Yol haritası 22: her sürümün pencere ve form sayısı yazılı; önceki sürümü gerekçesiz aşamaz.
+        sys.path.insert(0, str(ROOT / 'tablet' / 'sunucu'))
+        import build_info
+        entries = self.rules.get('butce', [])
+        self.assertTrue(entries, 'ekran bütçesi boş')
+        self.assertEqual(len({e['sürüm'] for e in entries}), len(entries), 'bir sürüm bir kez yazılır')
+        current = envanter.budget(self.items)
+        last = entries[-1]
+        self.assertEqual(last['sürüm'], build_info.VERSION,
+                         'yeni sürüm: docs/m3_ekran_kararlari.json "butce" listesine bu sürümün sayısını ekle')
+        self.assertEqual({k: last[k] for k in ('pencere', 'form')}, current,
+                         'pencere ya da form sayısı değişti: "butce" listesindeki son kaydı güncelle')
+        for before, after in zip(entries, entries[1:]):
+            for key in ('pencere', 'form'):
+                if after[key] > before[key]:
+                    self.assertTrue(after.get('gerekce', '').strip(),
+                                    f"{after['sürüm']}: {key} sayısı arttı ({before[key]} → {after[key]}); gerekçe yaz")
+
+    def test_surum_yukseltmesi_butceye_yeni_kayit_ekler(self):
+        import json
+        import shutil
+        sys.path.insert(0, str(ROOT / 'scripts'))
+        import surum_yukselt
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'docs').mkdir()
+            (root / 'scripts').mkdir()
+            shutil.copy(envanter.KARARLAR, root / 'docs' / 'm3_ekran_kararlari.json')
+            shutil.copy(ROOT / 'scripts' / 'ekran_envanteri.py', root / 'scripts' / 'ekran_envanteri.py')
+            (root / 'tablet').symlink_to(ROOT / 'tablet')
+            entry = surum_yukselt._budget_entry(root, '9.9-test.1', '2026-12-14')
+            self.assertEqual({k: entry[k] for k in ('pencere', 'form')}, envanter.budget(self.items))
+            self.assertIsNone(surum_yukselt._budget_entry(root, '9.9-test.1', '2026-12-14'))
+            saved = json.loads((root / 'docs' / 'm3_ekran_kararlari.json').read_text(encoding='utf-8'))
+            self.assertEqual(saved['butce'][-1]['sürüm'], '9.9-test.1')
+
     def test_rapor_guncel(self):
         # Satır numaraları kayabilir; öğeler, kararlar ve sayılar kaymamalı.
         import re

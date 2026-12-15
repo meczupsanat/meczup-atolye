@@ -126,6 +126,11 @@ function newRequestId() {
 async function api(path, body) {
   const options = {headers: {Authorization: 'Bearer ' + token}};
   if (isPhone) options.headers['X-Meczup-Device'] = 'phone';
+  if (typeof arayuzTuruKipi !== 'undefined' && arayuzTuruKipi) {
+    // Yol haritası 19: tur pencereleri yalnız okur; kayıt isteği hiç gönderilmez.
+    options.headers['X-Meczup-Tur'] = '1';
+    if (body) throw new Error(ARAYUZ_TURU_ENGEL);
+  }
   if (body) {
     options.method = 'POST';
     options.headers['Content-Type'] = 'application/json';
@@ -228,6 +233,7 @@ function ekranMetni(value) {
 // M13: cevap akışı. Sunucu satır satır JSON gönderir ({delta} parçaları, sonda {done} ya da {error}); her parça
 // geldikçe onDelta çağrılır, sonuç döner. Eski sunucu düz JSON dönerse o kullanılır.
 async function apiAkis(path, body, onDelta) {
+  if (typeof arayuzTuruKipi !== 'undefined' && arayuzTuruKipi) throw new Error(ARAYUZ_TURU_ENGEL);
   const headers = {Authorization: 'Bearer ' + token, 'Content-Type': 'application/json'};
   if (isPhone) headers['X-Meczup-Device'] = 'phone';
   const response = await fetch(path, {method: 'POST', headers, body: JSON.stringify({...body, stream: true})});
@@ -564,6 +570,7 @@ async function refresh() {
     if (!isPhone) document.body.classList.add('desk-ready');
     if (!isPhone && firstConnection) refreshToday(true);
     if (!isPhone && firstConnection && typeof maybeShowMemorySeed === 'function') maybeShowMemorySeed();
+    if (!isPhone && firstConnection && typeof checkReleaseNotes === 'function') checkReleaseNotes();  // yol haritası 23
     if (isPhone) {
       if (typeof updatePhoneTeamStatus === 'function') updatePhoneTeamStatus(data.team_deliveries || []);
       // S9: üst satır, Onay listesi ve Meczup sohbeti telefon.js'te (masadaki bileşenlerle).

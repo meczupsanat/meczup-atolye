@@ -29,7 +29,7 @@ finally:fx.doCleanups()
   const section=page.locator('[data-episode]');await section.locator(':scope > summary').click();
   await section.getByLabel('Bölümde düzenlenecek alan',{exact:true}).selectOption('release');
   const summary=section.locator('summary').filter({hasText:/^Yayın kararı · /});await summary.click();
-  await section.locator('summary').filter({hasText:/^Elle seçenekler · durdurulan işlemi aynı videoda yeniden kontrol et$/}).click();
+  await section.locator('summary').filter({hasText:/^elle yap · durdurulan işlemi aynı videoda yeniden kontrol et$/}).click();
   const resume=section.getByLabel('İzler doğrulanınca kamuya açmayı yeni kapsamla sürdür',{exact:true});
   assert.equal(await resume.isChecked(),false);
   const before=(await page.evaluate(()=>api('/api/yayin'))).entries;

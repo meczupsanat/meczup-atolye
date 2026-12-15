@@ -359,17 +359,33 @@ def route_topic_to_specialists(topic, db=None, max_rooms=3):
         hits = sum(1 for k in kws if _kw_match(low, k))
         if hits > 0 and s_room not in seen_rooms:
             seen_rooms.add(s_room)
-            resolved_agent = s_agent
+            accepted = None
             if db is not None:
                 try:
-                    acc = db.execute(
-                        "SELECT suggested_agent FROM specialist_suggestions WHERE domain=? AND state='accepted'",
+                    accepted = db.execute(
+                        "SELECT suggested_room, suggested_agent FROM specialist_suggestions "
+                        "WHERE domain=? AND state='accepted'",
                         (dom,),
                     ).fetchone()
-                    if acc:
-                        resolved_agent = acc['suggested_agent']
                 except Exception:
-                    pass
+                    accepted = None
+            if accepted and (accepted['suggested_agent'] or '').strip():
+                # Yol haritası 37: sahibin onayladığı uzman tek yollu akıştaki gibi korunur; odanın
+                # ilk ajanıyla değiştirilmez.
+                room = accepted['suggested_room'] if accepted['suggested_room'] in studio.ROOMS else s_room
+                seen_rooms.add(room)
+                agent = accepted['suggested_agent']
+                scored.append((hits, {
+                    'domain': dom,
+                    'room': room,
+                    'agent': agent,
+                    'dedicated': True,
+                    'used_core_triad': False,
+                    'collaborators': [agent],
+                    'note': f'{agent} (onaylı uzman) kendi alanında inceledi.',
+                }))
+                continue
+            resolved_agent = s_agent
             if resolved_agent not in studio.ROOMS.get(s_room, ()):
                 resolved_agent = studio.ROOMS.get(s_room, ('Gündem Editörü',))[0]
             scored.append((hits, {
@@ -923,7 +939,8 @@ def decide_post(db, data, *, model_call=None, root=None):
                 revised = ''
         rewritten = bool(revised)
         if not revised:
-            revised = f"{row_d['body']}\n\n[Düzeltme notu uygulandı: {note}]"[:3800]
+            # Yol haritası 6: iç not paylaşım metnine eklenmez (onaylanırsa yayımlanırdı); not revision_note'ta kalır.
+            revised = row_d['body']
         import learning_loop  # GEL-026-B1: düzeltme notu + (yeniden yazıldıysa) önce → sonra
         learning_loop.capture(db, work=row_d.get('work', ''), room=row_d['room'], agent=row_d['agent'],
                               source='Paylaşım düzeltmesi', before=row_d['body'],
@@ -942,7 +959,7 @@ def decide_post(db, data, *, model_call=None, root=None):
             (revised, note, new_media_id, new_media_kind, now_iso, pid),
         )
         _ledger('revised')
-        return dict(db.execute('SELECT * FROM character_posts WHERE id=?', (pid,)).fetchone())
+        return {**dict(db.execute('SELECT * FROM character_posts WHERE id=?', (pid,)).fetchone()), 'rewritten': rewritten}
 
     if decision == 'reject':
         db.execute("UPDATE character_posts SET state='rejected',revision_note=?,updated=? WHERE id=?",
@@ -1330,11 +1347,20 @@ def _compose_research_pitch(headline, excerpt, url, route_info, *, model_call=No
         domain,
         ('Bağımsız gündem araştırması ve içerik çalışması', 'Kaynakları inceleyip dar kapsamlı bir araştırma ve deneme taslağı başlat.'),
     )
-    source_says = f"{headline}" + (f" — {excerpt[:500]}" if excerpt else '')
-    if url:
-        source_says += f" (Kaynak: {url})"
-    title = f"Bağımsız öneri ({agent}): {headline[:82]}"
-    commentary = f"{agent} kendi ilgi alanında bu gündemi yakaladı: {default_title_tail}. Onaylarsan doğrudan {route_info['room']} odasında araştırma ve taslak çalışması başlatılır."
+    # Yol haritası 6: özet başlığı tekrar ediyorsa iki kez yazılmaz; adres kartta ayrı, kısa bağlantı olarak durur.
+    import room_files
+    import work_context
+    import re as _re
+    head_key = _re.sub(r'[^a-z0-9]', '', work_context.folded(headline or ''))
+    body_key = _re.sub(r'[^a-z0-9]', '', work_context.folded(excerpt or ''))
+    if body_key and (body_key == head_key or head_key.startswith(body_key)):
+        excerpt = ''
+    elif headline and excerpt.startswith(headline):
+        excerpt = excerpt[len(headline):].lstrip(' -—–:·.')
+    source_says = f"{headline}" + (f" — {studio.clip(excerpt, 500)}" if excerpt else '')
+    title = f"Bağımsız öneri ({agent}): {studio.clip(headline, 82)}"
+    room_name = room_files.ROOM_NAMES.get(route_info['room'], route_info['room'])
+    commentary = f"{agent} kendi ilgi alanında bu gündemi yakaladı: {default_title_tail}. Onaylarsan doğrudan {room_name} odasında araştırma ve taslak çalışması başlatılır."
     opt_a = default_opt_a
     opt_b = 'Şimdilik arşivde beklet; benzer ikinci bir gündem sinyali gelince yeniden değerlendir.'
 
@@ -1357,7 +1383,7 @@ def _compose_research_pitch(headline, excerpt, url, route_info, *, model_call=No
                 parsed = json.loads(raw[s:e + 1])
                 if isinstance(parsed, dict):
                     if parsed.get('title'):
-                        title = f"Bağımsız öneri ({agent}): {str(parsed['title']).strip()[:82]}"
+                        title = f"Bağımsız öneri ({agent}): {studio.clip(str(parsed['title']).strip(), 82)}"
                     if parsed.get('commentary'):
                         commentary = str(parsed['commentary']).strip()[:1200]
                     if parsed.get('option_a'):
@@ -1741,6 +1767,28 @@ def deep_research_for_room(database, room, topic, *, source_url='', fetcher=None
     }
 
 
+# Yol haritası 7: alaka süzgeci puanlı. Model 0–10 "Meczup'un işiyle ilgili mi" puanı verir; eşiğin altı
+# sahibe hiç gelmez. Puan yoksa ya da okunamazsa kart açılmaz (model gerçekten bakmamış sayılır).
+RELEVANCE_MIN = 6
+RELEVANCE_RULE = (
+    "Önce 'alaka' alanına 0–10 tam sayı puan ver: bu gelişme Meczup Sanat'ın işiyle (şiir, müzik, görsel sanat, "
+    "kurgu/sinema, Türk-İslam kültürü ve tasavvuf, sanat üretimi, sanatçının kendi eserleri ve izleyicisi) ne kadar "
+    "ilgili? Ekonomi, siyaset, magazin, spor ya da yabancı pop haberi bu işe doğrudan dokunmuyorsa 0–3 ver; "
+    "ilgiyi zorlama, süslü gerekçe uydurma. "
+)
+
+
+def _relevance(parsed):
+    value = parsed.get('alaka')
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)) and 0 <= value <= 10:
+        return value
+    if isinstance(value, str) and value.strip().isdigit() and int(value.strip()) <= 10:
+        return int(value.strip())
+    return None
+
+
 def _meczup_filter_radar_signal(db, headline, excerpt, *, free_model_call=None):
     """Meczup evaluates a fresh Tasarı radar signal, filters irrelevant noise, and picks 1..3 relevant rooms."""
     text_blob = f"{headline} {excerpt[:400]}".strip()
@@ -1768,8 +1816,8 @@ def _meczup_filter_radar_signal(db, headline, excerpt, *, free_model_call=None):
             f"Başlık: {headline}\nÖzet: {excerpt[:350]}\n"
             f"Geçerli oda anahtarları: {valid_keys}\n"
             "Eğer bu gelişme sanat, kültür, üretim, fırsat, pazarlama veya finans açısından Meczup Atölye için değerliyse "
-            "en uygun 1–3 odayı seç; alakasız gürültüyse keep=false döndür.\n"
-            'YALNIZCA geçerli JSON döndür: {"keep":true,"rooms":["Müzisyen"],"note":"1 cümle Türkçe gerekçe"}'
+            "en uygun 1–3 odayı seç; alakasız gürültüyse keep=false döndür.\n" + RELEVANCE_RULE + "\n"
+            'YALNIZCA geçerli JSON döndür: {"alaka":7,"keep":true,"rooms":["Müzisyen"],"note":"1 cümle Türkçe gerekçe"}'
         )
         try:
             raw = str(free_model_call(prompt) or '').strip()
@@ -1782,20 +1830,122 @@ def _meczup_filter_radar_signal(db, headline, excerpt, *, free_model_call=None):
                 parsed = json.loads(raw[s:e + 1])
                 if isinstance(parsed, dict):
                     keep_val = bool(parsed.get('keep', True))
+                    score = _relevance(parsed)
+                    if score is not None and score < RELEVANCE_MIN:
+                        keep_val = False
                     if not keep_val:
                         return {
                             'keep': False,
                             'rooms': [],
-                            'note': str(parsed.get('note') or 'Meczup süzgeci: İlgisiz gündem elendi.').strip()[:320],
+                            'note': studio.clip(str(parsed.get('note') or 'Meczup süzgeci: İlgisiz gündem elendi.').strip(), 320),
                         }
                     llm_rooms = [r for r in (parsed.get('rooms') or []) if r in studio.ROOMS]
                     if llm_rooms:
                         target_rooms = list(dict.fromkeys(llm_rooms))[:3]
                     if parsed.get('note'):
-                        note = str(parsed['note']).strip()[:320]
+                        note = studio.clip(str(parsed['note']).strip(), 320)
         except Exception:
             pass
     return {'keep': True, 'rooms': target_rooms, 'note': note}
+
+
+RADAR_BATCH_MAX = 8
+# Yol haritası 25: bir radar turu (süzgeç + derin dalış) ve bir gündem sentezi turu en çok bu kadar model
+# çağrısı yapar. Ölçüm: 20 taze kaynaklı ilk gündem turu kaynak başına 2 çağrıyla 40 çağrı yapıyordu.
+# Tavan dolunca kalan adımlar yerel kurala düşer; okunamayan kaynak sonraki turda (10 dk sonra) okunur.
+RADAR_CYCLE_MODEL_CAP = 12
+AGENDA_CYCLE_MODEL_CAP = 12
+
+
+class ModelCapReached(RuntimeError):
+    pass
+
+
+def _capped_calls(free_model_call, model_call_by_tier, cap):
+    """Aynı tur içindeki ücretsiz ve katmanlı çağrıları tek sayaçta toplar; tavan dolunca çağrı gitmez."""
+    used = {'calls': 0, 'capped': False}
+
+    def take():
+        if used['calls'] >= cap:
+            used['capped'] = True
+            raise ModelCapReached('Bu turun model çağrısı tavanı doldu; yerel kural kullanıldı.')
+        used['calls'] += 1
+
+    free = None
+    if callable(free_model_call):
+        def free(prompt):
+            take()
+            return free_model_call(prompt)
+    tier = None
+    if callable(model_call_by_tier):
+        def tier(level, prompt):
+            take()
+            return model_call_by_tier(level, prompt)
+    return free, tier, used
+
+
+def _parse_json_object(raw):
+    raw = str(raw or '').strip()
+    if raw.startswith('```'):
+        raw = raw.strip('`')
+        if raw.lower().startswith('json'):
+            raw = raw[4:].strip()
+    s, e = raw.find('{'), raw.rfind('}')
+    if s == -1 or e <= s:
+        return None
+    parsed = json.loads(raw[s:e + 1])
+    return parsed if isinstance(parsed, dict) else None
+
+
+def _meczup_filter_radar_batch(db, events, *, free_model_call=None):
+    """Yol haritası 25: radar bulgularını tek model çağrısıyla toplu okur (eskiden her bulguya bir çağrı ve
+    yalnız ilk ikisine bakılırdı). Her bulgu için {'keep','rooms','note','score'} döner; model cevap vermezse
+    ya da bir bulguyu atlarsa o bulgu yerel kuralla değerlendirilir."""
+    verdicts = [dict(_meczup_filter_radar_signal(db, ev['title'], ev['body']), score=None) for ev in events]
+    pending = [i for i, v in enumerate(verdicts) if v['keep']]
+    if not callable(free_model_call) or not pending:
+        return verdicts
+    work_list, principles = _studio_context_summary(db)
+    valid_keys = ', '.join(studio.ROOMS.keys())
+    # Değişmeyen talimat başta, değişen bulgular sonda: Gemini aynı başlangıcı kendi önbelleğinden okur.
+    lines = '\n'.join(
+        f"{n}. Başlık: {studio.clip(events[i]['title'], 160)} | Özet: {studio.clip(events[i]['body'], 280)}"
+        for n, i in enumerate(pending, 1))
+    prompt = (
+        "Sen Meczup Atölye'nin baş koordinatörüsün. Tasarı Odası radarda aşağıdaki taze gelişmeleri yakaladı. "
+        "Her biri için ayrı karar ver: sanat, kültür, üretim, fırsat, pazarlama veya finans açısından Meczup Atölye "
+        "için değerliyse en uygun 1–3 odayı seç; alakasız gürültüyse keep=false yaz.\n" + RELEVANCE_RULE + "\n"
+        f"Geçerli oda anahtarları: {valid_keys}\n"
+        f"Mevcut eserler (örnek/bağlam): {work_list}." + (f" İlkeler: {principles}." if principles else '') + "\n"
+        'YALNIZCA geçerli JSON döndür: {"items":[{"no":1,"alaka":7,"keep":true,"rooms":["Müzisyen"],'
+        '"note":"1 cümle Türkçe gerekçe"}]}\n'
+        "Bulgular:\n" + lines
+    )
+    try:
+        parsed = _parse_json_object(free_model_call(prompt))
+    except Exception:
+        return verdicts
+    answers = (parsed or {}).get('items')
+    if not isinstance(answers, list):
+        return verdicts
+    for item in answers:
+        if not isinstance(item, dict):
+            continue
+        no = item.get('no')
+        if type(no) is not int or not 1 <= no <= len(pending):
+            continue
+        i = pending[no - 1]
+        score = _relevance(item)
+        keep = bool(item.get('keep', True)) and not (score is not None and score < RELEVANCE_MIN)
+        note = studio.clip(str(item.get('note') or '').strip(), 320)
+        if not keep:
+            verdicts[i] = {'keep': False, 'rooms': [], 'score': score,
+                           'note': note or 'Meczup süzgeci: İlgisiz gündem elendi.'}
+            continue
+        rooms = [r for r in (item.get('rooms') or []) if r in studio.ROOMS]
+        verdicts[i] = {'keep': True, 'score': score, 'rooms': list(dict.fromkeys(rooms))[:3] or verdicts[i]['rooms'],
+                       'note': note or verdicts[i]['note']}
+    return verdicts
 
 
 def tasari_radar_cycle(
@@ -1812,6 +1962,9 @@ def tasari_radar_cycle(
     import studio_automation
     if stop is not None and stop.is_set():
         return {'ran': False, 'reason': 'stopped', 'signals': 0, 'routed': 0, 'filtered': 0, 'deep_dives': []}
+    synth_free, synth_tier = free_model_call, model_call_by_tier  # gündem sentezinin kendi tavanı var
+    free_model_call, model_call_by_tier, usage = _capped_calls(free_model_call, model_call_by_tier,
+                                                               RADAR_CYCLE_MODEL_CAP)
     ref = now or datetime.now(timezone.utc)
     now_iso = ref.astimezone(timezone.utc).isoformat(timespec='microseconds')
     with database() as db:
@@ -1861,11 +2014,21 @@ def tasari_radar_cycle(
 
     routed_count, filtered_count = 0, 0
     deep_dives = []
-    for ev in fresh_items[:max(1, int(max_signals or 2))]:
+    batch = fresh_items[:RADAR_BATCH_MAX]
+    verdicts = []
+    if batch and not (stop is not None and stop.is_set()):
+        with database() as db:
+            verdicts = _meczup_filter_radar_batch(db, batch, free_model_call=free_model_call)
+    # Toplu okumadan sonra en ilgili bulgular derin dalışa gider (puansızlar sonda); kalanlar gündem havuzunda.
+    order = sorted(range(len(verdicts)), key=lambda i: (not verdicts[i]['keep'],
+                                                         -(verdicts[i].get('score') or -1), i))
+    routed_slots = max(1, int(max_signals or 2))
+    for i in order:
+        ev, verdict = batch[i], verdicts[i]
         if stop is not None and stop.is_set():
             break
-        with database() as db:
-            verdict = _meczup_filter_radar_signal(db, ev['title'], ev['body'], free_model_call=free_model_call)
+        if verdict['keep'] and routed_count >= routed_slots:
+            continue
         if not verdict['keep']:
             filtered_count += 1
             with database() as db:
@@ -1916,8 +2079,8 @@ def tasari_radar_cycle(
     if routed_count > 0 and not (stop is not None and stop.is_set()):
         synth = agenda_research_cycle(
             database,
-            model_call_by_tier=model_call_by_tier,
-            free_model_call=free_model_call,
+            model_call_by_tier=synth_tier,
+            free_model_call=synth_free,
             now=ref,
             root=root,
         )
@@ -1928,6 +2091,8 @@ def tasari_radar_cycle(
         'filtered': filtered_count,
         'deep_dives': deep_dives,
         'error': err,
+        'model_calls': usage['calls'] + int(synth.get('model_calls') or 0),
+        'model_capped': usage['capped'] or bool(synth.get('model_capped')),
         **{k: v for k, v in synth.items() if k in ('posts_created', 'pitches_created', 'lessons_created', 'skills_proposed', 'opportunities_created')},
     }
 
@@ -2399,6 +2564,7 @@ def _run_meczup_creative_pipeline(
         f"{room_label} ({agent}) bakışıyla bugünün notu. Senin gözünden bu gelişme ne anlatıyor?"
     )[:900]
     keep = True
+    relevance = None
     reviewed = False  # M5: Meczup süzgeci gerçekten (modelle) çalıştı mı
 
     synth_call = (
@@ -2413,9 +2579,10 @@ def _run_meczup_creative_pipeline(
             f"{work_list}." + (f" İlkeler: {principles}." if principles else '') + "\n"
             f"Uzman Oda ({room_label} · {agent}) özü: {specialist_core}\n"
             f"Kaynak başlık: {headline}\nKaynak URL: {url}\nHedef platform: {platform}\n"
-            "Hiçbir olgu uydurma. Türkçe, doğal, samimi bir sanatçı dili kullan.\n"
+            "Hiçbir olgu uydurma. Türkçe, doğal, samimi bir sanatçı dili kullan.\n" + RELEVANCE_RULE +
+            f"Puan eşiği {RELEVANCE_MIN}; altındaysa keep=false döndür.\n"
             "YALNIZCA geçerli JSON döndür: "
-            '{"keep":true,"meczup_note":"Meczup neden seçti (1 cümle)","tasari_frame":"Tasarı yayın çerçevesi (1 cümle)",'
+            '{"alaka":7,"keep":true,"meczup_note":"Meczup neden seçti (1 cümle)","tasari_frame":"Tasarı yayın çerçevesi (1 cümle)",'
             '"kurgu_angle":"Görsel/Kurgu anlatım fikri (1 cümle)","social_copy":"Hedef platforma hazır son paylaşım metni"}'
         )
         try:
@@ -2429,26 +2596,28 @@ def _run_meczup_creative_pipeline(
                 parsed = json.loads(raw[s:e + 1])
                 if isinstance(parsed, dict):
                     reviewed = True
-                    keep = parsed.get('keep', True) is not False
+                    relevance = _relevance(parsed)
+                    keep = parsed.get('keep', True) is not False and relevance is not None and relevance >= RELEVANCE_MIN
                     if parsed.get('meczup_note'):
-                        meczup_note = str(parsed['meczup_note']).strip()[:320]
+                        meczup_note = studio.clip(str(parsed['meczup_note']).strip(), 320)
                     if parsed.get('tasari_frame'):
-                        tasari_frame = str(parsed['tasari_frame']).strip()[:320]
+                        tasari_frame = studio.clip(str(parsed['tasari_frame']).strip(), 320)
                     if parsed.get('kurgu_angle'):
-                        kurgu_angle = str(parsed['kurgu_angle']).strip()[:320]
+                        kurgu_angle = studio.clip(str(parsed['kurgu_angle']).strip(), 320)
                     if parsed.get('social_copy'):
                         social_copy = str(parsed['social_copy']).strip()[:1800]
         except Exception:
             pass
 
     trace = [
-        {'step': 1, 'room': room_label, 'agent': agent, 'role': 'Alan Araştırması ve İçerik Özü', 'note': specialist_core[:240]},
+        {'step': 1, 'room': room_label, 'agent': agent, 'role': 'Alan Araştırması ve İçerik Özü', 'note': studio.clip(specialist_core, 240)},
         {'step': 2, 'room': 'Meczup', 'agent': 'Meczup', 'role': 'Süzgeç ve Odalar Arası Yönlendirme', 'note': meczup_note},
-        {'step': 3, 'room': 'Tasarı ve Kurgu', 'agent': 'Proje Yürütücüsü + Görsel Yönetmen', 'role': 'Yayına Hazırlık ve Görsel Çerçeve', 'note': f'{tasari_frame} · {kurgu_angle}'[:360]},
+        {'step': 3, 'room': 'Tasarı ve Kurgu', 'agent': 'Proje Yürütücüsü + Görsel Yönetmen', 'role': 'Yayına Hazırlık ve Görsel Çerçeve', 'note': studio.clip(f'{tasari_frame} · {kurgu_angle}', 360)},
         {'step': 4, 'room': 'Sosyal Medya', 'agent': 'Sosyal Medya Koordinatörü', 'role': f'{platform} Platform Uyarlaması', 'note': f'{platform} formatı, dil ve tek onay paketi hazırlandı.'},
     ]
     return {
         'keep': keep,
+        'relevance': relevance,
         'reviewed': reviewed,
         'attempted': callable(synth_call),  # M6: model çağrısı denendi mi (okuma beklemesi için)
         'specialist_core': specialist_core,
@@ -2494,6 +2663,11 @@ def agenda_research_cycle(
         'posts': [],
         'pitches': [],
     }
+
+    free_model_call, model_call_by_tier, usage = _capped_calls(free_model_call, model_call_by_tier,
+                                                               AGENDA_CYCLE_MODEL_CAP)
+    result['model_calls'] = 0
+    result['model_capped'] = False
 
     def _pick_call(tier):
         if callable(model_call_by_tier):
@@ -2648,10 +2822,10 @@ def agenda_research_cycle(
             # başlığı kalıp metinle sahibe "Meczup süzgecinden geçti" diye gelmez.
             if need_post and pipe and pipe['keep'] and pipe.get('reviewed'):
                 det_sens, _ = autonomy_policy.detect_sensitivity(text_blob)
-                topic_for_post = f"{ev['title']} ({ev['body'][:160]})" if ev['body'] else ev['title']
+                topic_for_post = f"{ev['title']} ({studio.clip(ev['body'], 160)})" if ev['body'] else ev['title']
                 res = generate_post(db, {
                     'topic': topic_for_post[:390],
-                    'title': ev['title'][:108],
+                    'title': studio.clip(ev['title'], 108),
                     'body': pipe['social_copy'],
                     'platform': default_plat,
                     'source_kind': 'gundem_otomatik',
@@ -2726,6 +2900,7 @@ def agenda_research_cycle(
                         result['opportunities_created'] += 1
                     except Exception:
                         pass
+    result['model_calls'], result['model_capped'] = usage['calls'], usage['capped']
     return result
 
 

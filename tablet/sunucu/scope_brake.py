@@ -14,9 +14,14 @@ yalnız kullanıcı kararıyla değişir.
   "Son hal için önerildi" diye işaretleyebilir; bu yalnız karar kaydıdır, belge ve
   son hal listesi GitHub'da sahibin onayıyla güncellenir. Her karar tek dokunuşla
   geri alınır.
+* Yol haritası 28: ayda bir, yeni ve saklanan öneriler tek pakette toplanır; Bugün'e tek satır gelir
+  ("Bu ayın Atölye önerileri"). Sahip pakette seçtiğini "GitHub'a iş olarak gönder" ile Issues'a yollar
+  (D14f'nin sınırlı belirteci; dokunuş sahibin onayıdır). Gönderilen önerinin iş adresi satırında durur.
+  Esere ve kişiye dair ayrıntı (eser adı, ajan) iş metnine girmez.
 """
 import hashlib
 import re
+from datetime import datetime, timedelta, timezone
 
 import work_context
 import workspace_tools as studio
@@ -54,7 +59,12 @@ def initialize(db):
         previous_state TEXT NOT NULL DEFAULT ''
       );
       CREATE INDEX IF NOT EXISTS next_round_ideas_state ON next_round_ideas(state, last_seen);
+      CREATE TABLE IF NOT EXISTS next_round_packages(id TEXT PRIMARY KEY, created TEXT NOT NULL, count INTEGER NOT NULL);
     ''')
+    columns = {r[1] for r in db.execute('PRAGMA table_info(next_round_ideas)')}
+    for name in ('package', 'issue_url'):
+        if name not in columns:
+            db.execute(f"ALTER TABLE next_round_ideas ADD COLUMN {name} TEXT NOT NULL DEFAULT ''")
 
 
 def _ready(db):
@@ -133,8 +143,10 @@ def listing(db, state=''):
         counts[r[0]] = r[1]
     for item in items:
         item['state_label'] = STATE_LABELS.get(item['state'], item['state'])
-    return {'items': items, 'counts': counts, 'labels': STATE_LABELS,
-            'note': 'Son hal listesi yalnız senin kararınla değişir; buradaki öneriler iş başlatmaz.'}
+    package = current_package(db) or {}
+    return {'items': items, 'counts': counts, 'labels': STATE_LABELS, 'package': package.get('id', ''),
+            'note': 'Son hal listesi yalnız senin kararınla değişir; buradaki öneriler iş başlatmaz. '
+                    'Seçtiğini GitHub’a iş olarak gönderebilirsin.'}
 
 
 def decide(db, data):
@@ -154,6 +166,70 @@ def decide(db, data):
     db.execute('UPDATE next_round_ideas SET state=?, previous_state=?, decided=? WHERE id=?',
                (target, row['state'], studio.stamp(), identity))
     return {'id': identity, 'state': target}
+
+
+PACKAGE_DAYS = 30
+
+
+def _iso(dt):
+    return dt.astimezone(timezone.utc).isoformat(timespec='seconds')
+
+
+def current_package(db):
+    if not _ready(db):
+        return None
+    initialize(db)
+    row = db.execute('SELECT * FROM next_round_packages ORDER BY created DESC LIMIT 1').fetchone()
+    return dict(row) if row else None
+
+
+def monthly_package(db, now=None):
+    """Yol haritası 28: son paketten 30 gün geçtiyse paketsiz yeni/saklanan önerileri tek pakete toplar.
+    Döner: {'id', 'count'} ya da None (öneri yoksa paket açılmaz, bekleyen öneri gelince açılır)."""
+    if not _ready(db):
+        return None
+    initialize(db)
+    now = now or datetime.now(timezone.utc)
+    last = current_package(db)
+    if last:
+        try:
+            if now - datetime.fromisoformat(last['created']) < timedelta(days=PACKAGE_DAYS):
+                return None
+        except ValueError:
+            pass
+    rows = [r['id'] for r in db.execute("SELECT id FROM next_round_ideas WHERE state IN ('new','kept') "
+                                        "AND package='' AND issue_url='' ORDER BY last_seen DESC LIMIT 50")]
+    if not rows:
+        return None
+    identity = studio.identifier()
+    db.execute('INSERT INTO next_round_packages(id,created,count) VALUES(?,?,?)', (identity, _iso(now), len(rows)))
+    db.executemany('UPDATE next_round_ideas SET package=? WHERE id=?', [(identity, i) for i in rows])
+    return {'id': identity, 'count': len(rows)}
+
+
+def issue_draft(db, identity):
+    """GitHub işi metni: öneri, kaynağı, oda ve kaç kez geldiği. Eser adı ve ajan adı girmez (depo açık olabilir)."""
+    import room_files
+    row = db.execute('SELECT * FROM next_round_ideas WHERE id=?', (str(identity or '')[:32],)).fetchone()
+    if not row:
+        raise ValueError('Öneri bulunamadı.')
+    if row['issue_url']:
+        raise ValueError('Bu öneri zaten GitHub’da: ' + row['issue_url'])
+    text = ' '.join(row['text'].split())
+    title = 'Sonraki tur: ' + (text if len(text) <= 90 else text[:89].rstrip() + '…')
+    origin = ' · '.join(x for x in (row['source'], room_files.ROOM_NAMES.get(row['room'], row['room'])) if x)
+    body = '\n'.join([text, '', f'Kaynak: {origin or "Atölye"} · {row["seen"]} kez geldi.',
+                       'Atölye’nin Sonraki tur kutusundan, sahibin seçimiyle (yol haritası 28).'])
+    return {'id': row['id'], 'title': title, 'body': body}
+
+
+def mark_sent(db, identity, url):
+    row = db.execute('SELECT state FROM next_round_ideas WHERE id=?', (identity,)).fetchone()
+    if not row:
+        raise ValueError('Öneri bulunamadı.')
+    db.execute("UPDATE next_round_ideas SET issue_url=?, state='promoted', previous_state=?, decided=? WHERE id=?",
+               (url, row['state'], studio.stamp(), identity))
+    return {'id': identity, 'state': 'promoted', 'issue_url': url}
 
 
 def add_manual(db, data):
@@ -183,3 +259,20 @@ def markdown(db):
             lines.append(f"- {i['text']} _({origin}; {i['seen']} kez)_")
         lines.append('')
     return {'markdown': '\n'.join(lines).strip() + '\n'}
+
+
+def plain(db):
+    """Yol haritası 6: "Listeyi kopyala" için işaretlemesiz düz metin (GitHub'a yapıştırma için markdown() kalır)."""
+    import room_files
+    data = listing(db)
+    lines = ['Sonraki tur · Atölye kutusu (' + studio.stamp()[:10] + ')', '']
+    for state in ('promoted', 'kept', 'new'):
+        rows = [i for i in data['items'] if i['state'] == state]
+        if not rows:
+            continue
+        lines.append(STATE_LABELS[state])
+        for i in rows:
+            origin = ' · '.join(x for x in (i['source'], room_files.ROOM_NAMES.get(i['room'], i['room']), i['agent'], i['work_title']) if x)
+            lines.append(f"• {i['text']} ({origin}; {i['seen']} kez)")
+        lines.append('')
+    return {'text': '\n'.join(lines).strip() + '\n'}

@@ -44,7 +44,8 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null, selec
     const work=library.works.find(w=>w.id===picker.value);
     if(!work){
       const choice=library.work_choice||{works:library.works.map(w=>({id:w.id,title:w.title})),last:library.works[0]?{id:library.works[0].id,title:library.works[0].title}:null};
-      content.replaceChildren(workChoiceLine(choice,async picked=>{
+      // Yol haritası 8: hedef eser seçmeden de verilir; Meczup sohbetinde işe adını Atölye koyar.
+      content.replaceChildren(element('p','Eser seçmeden de olur: hedefini Meczup sohbetine yaz, işe adını ben veririm.','sub'),workChoiceLine(choice,async picked=>{
         if(picked.work){picker.value=picked.work;await draw();return;}
         content.replaceChildren(element('p','Yeni eser ya da araştırma: adını ve türünü seç.','studio-message'));
         quickCreate(content);
@@ -237,7 +238,7 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null, selec
     const dnaDetails=element('details');
     dnaDetails.append(element('summary','Yaratıcı DNA Kalkanı & Eserin Hikâyesi'));
     const dnaPresets=hier.dna_presets||{};
-    const dnaSel=studioSelect([['','Özel kalkan yok'],...Object.entries(dnaPresets).map(([k,v])=>[k,v.label])]);
+    const dnaSel=studioSelect(Object.entries(dnaPresets).map(([k,v])=>[k,v.label]));
     if(hier.dna?.profile_key)dnaSel.value=hier.dna.profile_key;
     const dnaCustom=studioControl('input',{value:hier.dna?.custom_rules||'',placeholder:'Ek yaratıcı kurallar (isteğe bağlı)',maxLength:600});
     const dnaRow=element('div','','studio-actions-row');
@@ -646,7 +647,7 @@ if(!isPhone){
   dock.append(details,goalGroup);
   byId('open-tasks').textContent='İşler';
   byId('personal-home').hidden=true;
-  const setting=element('details');setting.append(element('summary','Diğer model bağlantıları'),studioButton('Model bağlantılarını düzenle',showAlternateModels),studioButton('Ses dökümü tarifesini kaydet',showAudioTariff));byId('desk-settings').append(setting);
+  const setting=element('details');setting.append(element('summary','Diğer model bağlantıları'),studioButton('Model bağlantılarını düzenle',showAlternateModels),elleSecenekler(studioButton('Ses dökümü tarifesini kaydet',showAudioTariff)));byId('desk-settings').append(setting);
   let pending=false;
   let chatStarted=false;
   const refresh=async()=>{
@@ -750,7 +751,7 @@ async function showWorkLessons(work,rooms){
   };scope.addEventListener('change',()=>studioAction(scope,draw));await draw();
 }
 async function showAudioTariff(){
-  const panel=studioSection('Ses dökümü tarifesi');const data=await api('/api/model-baglantilari');
+  const panel=studioSection('Ses dökümü tarifesi');panel.append(element('p','Atölye ses dökümü fiyatını bildiği model fiyatından kendisi alır. Bunu yalnız resmî sayfada farklı bir ses fiyatı görürsen doldur.','sub'));const data=await api('/api/model-baglantilari');
   const model=studioSelect(Object.entries(data.gemini_models).map(([id,name])=>[name,name]));
   const input=studioControl('input',{type:'number',min:0,step:'0.000001',required:true});const output=studioControl('input',{type:'number',min:0,step:'0.000001',required:true});const source=studioControl('input',{type:'url',required:true});
   const form=studioForm('Kontrol ettiğim ses tarifesini kaydet',async()=>{

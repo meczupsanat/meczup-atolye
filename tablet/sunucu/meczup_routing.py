@@ -351,7 +351,12 @@ class WorkChoiceNeeded(ValueError):
 
 
 def works_for(db):
-    return [dict(r) for r in db.execute('SELECT id,title,kind FROM works ORDER BY created DESC')]
+    if not _table(db, 'meczup_auto_named'):
+        return [dict(r) for r in db.execute('SELECT id,title,kind FROM works ORDER BY created DESC')]
+    # ``auto``: adını Atölye verdi (yol haritası 8); ad eşleşmesinde sahibin verdiği ad önce gelir.
+    return [dict(r) for r in db.execute(
+        'SELECT w.id,w.title,w.kind,(a.work IS NOT NULL) AS auto FROM works w '
+        'LEFT JOIN meczup_auto_named a ON a.work=w.id AND a.renamed=0 ORDER BY w.created DESC')]
 
 
 def match_work(folded_message, works):
@@ -361,7 +366,8 @@ def match_work(folded_message, works):
         if len(title) < 3:
             continue
         if re.search(r'(?<![a-z0-9])' + re.escape(title) + r'(?![a-z0-9])', folded_message):
-            if best is None or len(title) > len(work_context.folded(best['title'])):
+            rank = (not work.get('auto'), len(title))  # sahibin verdiği ad, Atölye'ninkinden önce
+            if best is None or rank > (not best.get('auto'), len(work_context.folded(best['title']))):
                 best = work
     return best
 
@@ -373,7 +379,9 @@ def _named(folded, works):
         title = work_context.folded(work['title']).strip()
         if len(title) >= 3 and re.search(r'(?<![a-z0-9])' + re.escape(title) + r'(?![a-z0-9])', folded):
             hits.append((title, work))
-    return [w for t, w in hits if not any(t != other and t in other for other, _ in hits)]
+    kept = [w for t, w in hits if not any(t != other and t in other for other, _ in hits)]
+    owners = [w for w in kept if not w.get('auto')]
+    return owners or kept  # "Eşik için kapak" → Eşik; Atölye'nin verdiği "Kapak" adı araya girmez
 
 
 def _parse(ts):
@@ -460,7 +468,11 @@ def choose_work(db, goal, *, focus='', context=True, now=None):
     """Eser seçimi: ad → sohbet bağlamı → odak → tek eser → (eser yoksa yeni) → soru.
 
     Dönüş {'work': id|'', 'source': named|conversation|focus|single|new, 'why': str}; belirsizse
-    ``WorkChoiceNeeded``. Boş ``work`` "yeni eser aç" demektir (hiç eser yokken)."""
+    ``WorkChoiceNeeded``. Boş ``work`` "yeni eser aç" demektir (hiç eser yokken).
+
+    Yol haritası 8 (sahibin kararı, 14 Aralık 2026): eser belirsizse artık sorulmaz ve son esere de
+    bağlanmaz; Atölye yeni bir eser açıp ona işe göre kendisi ad verir (``NAMED_WHY``), sahibe adını ve
+    nerede göreceğini söyler, ad tek dokunuşla değişir. Serbest sohbet (sahibin elle seçimi) yine sorar."""
     works = works_for(db)
     folded = work_context.folded(goal or '')
     named = _named(folded, works)
@@ -477,17 +489,84 @@ def choose_work(db, goal, *, focus='', context=True, now=None):
     if manual and manual['mode'] == 'free':
         # Serbest sohbet: hiçbir esere kendiliğinden bağlanmaz (tek eser olsa da sorar).
         raise WorkChoiceNeeded(choice_payload(db, works))
+    by_id = {w['id']: w for w in works}
     if context:
         found = conversation_work(db, now=now, works=works)
-        if found:
+        if found and not topic_break(db, folded, by_id[found['work']], recent=recent_text(db, now)):
             return {'work': found['work'], 'source': 'conversation', 'why': found['why']}
-    if focus and any(w['id'] == focus for w in works):
+    if focus and focus in by_id and not topic_break(db, folded, by_id[focus]):
         return {'work': focus, 'source': 'focus', 'why': 'odak eser'}
-    if len(works) == 1:
+    if len(works) == 1 and not topic_break(db, folded, works[0]):
         return {'work': works[0]['id'], 'source': 'single', 'why': 'tek eser'}
     if not works:
         return {'work': '', 'source': 'new', 'why': 'henüz eser yok'}
-    raise WorkChoiceNeeded(choice_payload(db, works))
+    return {'work': '', 'source': 'new', 'why': NAMED_WHY}
+
+
+# ---- Konu kopuşu (GEL-027 C-Ek 1, sahibin onayı 15 Aralık 2026) ---------------------------------
+# "Tek eser var" ya da "az önce Eşik konuşuldu" diye ilgisiz bir iş eski esere yamanmaz. Kopuş yalnız
+# açık işaretle sayılır (0 token): talimatta eserin adı yok, "bu / devam / bölüm" gibi süreklilik sözü
+# yok, talimatın türü eserin türüyle uyuşmuyor (sanat ↔ araştırma) ve talimat eserin adı, serisi,
+# son konuşma ya da son işiyle hiçbir anlamlı kelime paylaşmıyor. Kuşkuda eski davranış (esere bağla).
+
+_ART_KINDS = frozenset(('Video', 'Şarkı', 'Kitap'))
+_CONTINUE = re.compile(
+    r'\b(bu|bunu|bunun|buna|bunda|bundan|bunlari|su|sunu|sunun|suna|onu|onun|ona|ondan|ayni|devam|'
+    r'devami|kaldigimiz|onceki|sonraki|bolum\w*|sahne\w*|eser\w*)\b')
+_BREAK_MIN_TERMS = 2
+
+
+def goal_kind(folded_goal):
+    for kind, pattern in _KIND_HINTS:
+        if pattern.search(folded_goal):
+            return kind
+    return ''
+
+
+def _stems(text):
+    return {t[:5] for t in work_context.terms(text) if not t.startswith('@') and len(t) >= 4}
+
+
+def recent_text(db, now=None):
+    """Bağlam penceresindeki son Meczup sohbet turları (soru + cevap), konu kopuşu sınaması için."""
+    if not _table(db, 'meczup_conversation'):
+        return ''
+    now = now or datetime.now(timezone.utc)
+    parts = []
+    for row in db.execute("SELECT message,answer,created FROM meczup_conversation WHERE mode!='bildirim' "
+                          'ORDER BY created DESC,id DESC LIMIT ?', (CONTEXT_TURNS,)):
+        when = _parse(row['created'])
+        if when and now - when <= CONTEXT_WINDOW:
+            parts.append(f"{row['message']} {row['answer']}")
+    return ' '.join(parts)
+
+
+def topic_break(db, folded_goal, work, recent=''):
+    """Talimat bu eserden açıkça kopuyor mu? (sanat dışı iş sanat eserine ya da tersi; 0 token)"""
+    if not work or not folded_goal or _CONTINUE.search(folded_goal):
+        return False
+    wanted = goal_kind(folded_goal)
+    kind = work.get('kind') or ''
+    if not wanted or kind not in _ART_KINDS | {'Araştırma'} or wanted == kind:
+        return False
+    if wanted in _ART_KINDS and kind in _ART_KINDS:
+        return False
+    goal_stems = _stems(folded_goal)
+    if len(goal_stems) < _BREAK_MIN_TERMS:
+        return False
+    context = [work.get('title') or '', recent]
+    try:
+        import memory_layers
+        names, _ = memory_layers.work_lineage(db, work['id'])
+        context.extend(names)
+    except Exception:
+        pass
+    if _table(db, 'hierarchy_chains'):
+        row = db.execute('SELECT goal FROM hierarchy_chains WHERE work=? ORDER BY updated DESC LIMIT 1',
+                         (work['id'],)).fetchone()
+        if row:
+            context.append(row['goal'])
+    return not (goal_stems & _stems(' '.join(context)))
 
 
 _KIND_HINTS = (
@@ -503,6 +582,48 @@ _IMPERATIVE_TAIL = re.compile(
     r'çiz|ciz|bestele|araştır|arastir|incele|çevir|cevir|düzenle|duzenle|kur|planla|başlat|baslat|tasarla|derle|'
     r'özetle|ozetle|ver|getir|bul|topla)(?:ın|in|un|ün|ınız|iniz)?(?:\s+(?:bana|lütfen|lutfen))*\s*[.!]*$',
     re.IGNORECASE)
+
+
+NAMED_WHY = 'adını Atölye verdi'
+
+
+def mark_auto_named(db, work):
+    """Yol haritası 8: adı talimattan Atölye'nin verdiği eser; sahip adı değiştirene kadar işaretli kalır."""
+    db.execute('INSERT OR IGNORE INTO meczup_auto_named(work,created) VALUES(?,?)', (work, studio.stamp()))
+
+
+def auto_named(db, works):
+    """Verilen eserlerden adı hâlâ Atölye'nin verdiği (sahibin değiştirmediği) olanlar."""
+    works = [w for w in dict.fromkeys(works) if w]
+    if not works or not _table(db, 'meczup_auto_named'):
+        return set()
+    marks = ','.join('?' * len(works))
+    return {r[0] for r in db.execute(f'SELECT work FROM meczup_auto_named WHERE renamed=0 AND work IN ({marks})',
+                                     tuple(works))}
+
+
+def marker_names(db):
+    """Oda seçiminde silinecek eser adları. Atölye'nin talimattan verdiği ad ("kapak hazırla" → "Kapak")
+    işin kendisini anlatır; ad diye silinirse iş işaretsiz kalır (yol haritası 8). Sahip adı değiştirince
+    ad sayılır."""
+    if db is None:
+        return []
+    if not _table(db, 'meczup_auto_named'):
+        return [r[0] for r in db.execute('SELECT title FROM works')]
+    return [r[0] for r in db.execute(
+        'SELECT w.title FROM works w LEFT JOIN meczup_auto_named a ON a.work=w.id AND a.renamed=0 '
+        'WHERE a.work IS NULL')]
+
+
+def rename_work(db, work, title):
+    """Sahip Atölye'nin verdiği adı tek dokunuşla değiştirir; türe ve odalara dokunulmaz."""
+    title = ' '.join(str(title or '').split())[:110]
+    if not title:
+        raise ValueError('Yeni adı yaz.')
+    studio.work_row(db, work)
+    db.execute('UPDATE works SET title=? WHERE id=?', (title, work))
+    db.execute('UPDATE meczup_auto_named SET renamed=1 WHERE work=?', (work,))
+    return title
 
 
 def new_work_title(goal):
@@ -545,6 +666,8 @@ def initialize(db):
         id INTEGER PRIMARY KEY CHECK(id=1), mode TEXT NOT NULL DEFAULT 'auto',
         work TEXT NOT NULL DEFAULT '', set_at TEXT NOT NULL DEFAULT '');
       CREATE TABLE IF NOT EXISTS meczup_free_turns(turn TEXT PRIMARY KEY, created TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS meczup_auto_named(
+        work TEXT PRIMARY KEY, created TEXT NOT NULL, renamed INTEGER NOT NULL DEFAULT 0);
     ''')
 
 

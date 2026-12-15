@@ -339,3 +339,26 @@ Mevcut kişisel oda/iş/teslim çalıştırıcısına kaynak ve sözlük kimlikl
 ### 2026-12-12 — ADR-026 depo düzeni (tek `main`, arşiv etiketleri)
 - **Kişisel Atölye'de gerçek değişiklik:** Kod değişmedi; yalnız GitHub düzeni ve devir belgeleri (PR #49 `main`e, eski dallar `arsiv/` etiketlerine).
 - **Ticari kod durumu:** Ticari etkisi yok; ticari kod YAPILMADI.
+
+### 2026-12-14 — Yol haritası A düzeltmeleri, 25, 29, 26, 27 (SON_HAL 8h)
+- **Kişisel Atölye'de gerçek değişiklik:** hata kaydı, sihirbazda Geri, boş pencere nedeni, ses tarifesi, metin kesme, kart sadeleştirme, alaka süzgeci, sayı tutarlılığı, gece yedeği yeniden denemesi, Termux betiği, tasarım düzeni; model çağrısı tavanı, masaüstü paketi, Paylaş menüsü, yayın öncesi hak kapısı.
+- **Ticari kod durumu:** Ticari etkisi yok; ticari kod YAPILMADI.
+
+### 2026-12-14 — Yol haritası 19–24, 28 (SON_HAL 8h)
+- **Kişisel Atölye'de gerçek değişiklik:** arayüz turu, aynı olay tek kart, görülüp geçilen kart önerisi, ekran bütçesi, "Bu sürümde ne değişti", Termux ile tek dokunuşla güncelleme, aylık öneri paketi → GitHub işi.
+- **Ticari kod durumu:** Ticari etkisi yok; ticari kod YAPILMADI.
+
+### 2026-12-14 — Yol haritası 8: eser belirsizse Atölye işe ad verir (SON_HAL 8h)
+- Kişisel Atölye'de sohbetten verilen işte eser belirsizse yeni eser açılır, adını talimattan Atölye verir, sahibe söylenir ve ad satırdan değişir.
+- Ticari ürün etkisi: yok (kod değişikliği yalnız kişisel Atölye'de).
+
+### 2026-12-14 — Yol haritası A-Ek 34–38 (SON_HAL 8h)
+- **Kişisel Atölye'de gerçek değişiklik:** temiz kurulumda yedekten geri yükleme ve gerçek hata nedeni, gece öğrenmesinde model çağrısı kilit dışında, PDF kaynakları ajana ulaşır, onaylı uzman çoklu yolda korunur, satış sözü tek başına PDF ürün kuralı açmaz.
+- **Ticari kod durumu:** Ticari etkisi yok; ticari kod YAPILMADI.
+
+### 2026-12-13/14 — GEL-027 (v2) ve ADR-028: Yaşayan Hafıza Sarayı, kendiliğinden belirginleşen iş sınıfları ve `0 token` yerel bilgi / kural mimarisi
+- **Kişisel Atölye'de planlanan mimari yön (yalnız belge/tasarım, henüz kodlanmadı):** `PR #49` ve `PR #50` (`335583e`) üzerinde doğrulanan 5 çalışma zamanı düzeltmesi (`A-Ek`), sabit şablonlar yerine işin kendi amacı/verisiyle doğup belirginleştiğinde yerleşen yaşayan iş sınıfları, kalıcı `SQLite FTS5` yerel bilgi kasası, 10 odada *"önce kendi kasana bak"* yerel önceliği, `0 token / 0 $` açık veri kapıları (`Wikipedia/Wikidata`, `OpenAlex`, `Crossref`, `arXiv`) ve doğrudan ölçülebilir `Alak — Asr — İnşirah` yerel kuralları (`C-Ek`) ile ileri aşama şema konsolidasyonu (`D`) `GEL-027` v2, `ADR-028` ve `Kuruluş Felsefesi §9` altında belgelendi.
+- **Ticari ürün için olası değer (hipotez):** Sabit sektör şablonları veya büyük gömülü veri paketleri yerine, kullanıcının işleri olgunlaştıkça kendi sınıf hafızasını ve yerel `FTS5` bilgi kasasını büyüten düşük API maliyetli mimari, ileride farklı disiplinlerden üreticilerin kendi kişisel çalışma ortamlarını kurabilmesi için güçlü bir tasarım hipotezidir.
+- **Başka kullanıcıya genelleştirme farkı:** Çok kullanıcılı veri/hesap yalıtımı, kiracı bazlı hesaplama güvenliği, abonelik/kota faturalandırması ve kurumsal uyumluluk ayrı analiz ve açık yeni kullanıcı kararı gerektirir.
+- **Ticari kod durumu:** YAPILMADI (`K15`, `ADR-013`, `ADR-017` uyarınca sıfır ticari kod; yalnız kişisel Atölye mimari analizi ve uygulama planı belgelendi).
+

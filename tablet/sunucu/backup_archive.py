@@ -6,6 +6,7 @@ import json
 import re
 import shutil
 import sqlite3
+import time
 from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -72,10 +73,43 @@ def stage_archive(source, output):
             raise ValueError('Yedek ZIP dosyası çok büyük.')
 
 
+# Temiz kurulumda Atölye ilk açılışta kendi boş veritabanını kurar (otomatik başlatma).
+# Bu tablolarda tek satır ya da eser/havuz klasöründe tek dosya varsa kullanıcının verisi var sayılır.
+USER_TABLES = ('works', 'tasks', 'assets', 'conversation', 'meczup_conversation', 'memory',
+               'desk_notes', 'sahip_dosyalari', 'publication', 'campaigns', 'referanslar', 'owner_rules')
+USER_FOLDERS = ('eser-dosyalari', 'Meczup Havuzu')
+
+
+def untouched_install(target):
+    """Hedef yalnız ilk açılışın kurduğu boş Atölye mi? Emin olunamazsa False (koruma sürer)."""
+    target = Path(target)
+    if not target.is_dir() or target.is_symlink():
+        return False
+    for folder in USER_FOLDERS:
+        path = target / folder
+        if path.exists() and (not path.is_dir() or any(path.iterdir())):
+            return False
+    database = target / DATABASE
+    if not database.exists():
+        return True
+    try:
+        with closing(sqlite3.connect(database.as_uri() + '?mode=ro', uri=True)) as db:
+            tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            for table in USER_TABLES:
+                if table in tables and db.execute(f'SELECT 1 FROM "{table}" LIMIT 1').fetchone():
+                    return False
+    except sqlite3.Error:
+        return False
+    return True
+
+
 def import_archive(archive_path, destination):
     target = Path(destination).resolve()
+    aside = None
     if target.exists():
-        raise ValueError('Uygulamada kayıt var. Yedek mevcut verilerin üzerine aktarılamaz.')
+        if not untouched_install(target):
+            raise ValueError('Uygulamada kayıt var. Yedek mevcut verilerin üzerine aktarılamaz.')
+        aside = _aside_path(target)
     target.parent.mkdir(parents=True,exist_ok=True)
     with TemporaryDirectory(prefix='.atolye-aktarim-', dir=target.parent) as temp:
         stage = Path(temp)
@@ -98,7 +132,26 @@ def import_archive(archive_path, destination):
                     shutil.copyfileobj(data, out)
         _validate_snapshot(stage, names)
         pause_external(stage/DATABASE)
-        backup(stage, target)
+        if aside is not None:
+            # Boş ilk kurulum silinmez, kenara alınır; aktarım yarıda kalırsa geri konur.
+            if not untouched_install(target):
+                raise ValueError('Uygulamada kayıt var. Yedek mevcut verilerin üzerine aktarılamaz.')
+            target.rename(aside)
+        try:
+            backup(stage, target)
+        except BaseException:
+            if aside is not None and not target.exists():
+                aside.rename(target)
+            raise
+
+
+def _aside_path(target):
+    stamp = time.strftime('%Y%m%d-%H%M%S')
+    for index in range(100):
+        candidate = target.with_name(f'{target.name}.ilk-kurulum-{stamp}' + (f'-{index}' if index else ''))
+        if not candidate.exists():
+            return candidate
+    raise ValueError('Boş ilk kurulum kenara alınamadı.')
 
 
 def _validate_snapshot(stage, names):

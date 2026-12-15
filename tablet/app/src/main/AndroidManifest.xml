@@ -12,11 +12,15 @@
          izin yalnız o yolda ve ilk kullanımda istenir. Kayıt saklanmaz, yazıya çevrilip yazma satırına düşer. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
+    <!-- Yol haritası 24: "Güncelle" dokunuşu Termux'ta güncelleme betiğini başlatır (izin ilk dokunuşta istenir). -->
+    <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
+
     <!-- S19: sesle talimat — cihazın ses tanıma ekranı var mı diye bakabilmek için (Android 11+ paket görünürlüğü). -->
     <queries>
         <intent>
             <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
         </intent>
+        <package android:name="com.termux" />
     </queries>
 
     <application
@@ -33,6 +37,18 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Yol haritası 26 (Dİ-9): WhatsApp'tan, galeriden ya da dosya yöneticisinden "Paylaş → Meczup Atölye".
+                 Dosya doğrudan Meczup sohbetine düşer; eser belirsizse Meczup tek satırla sorar. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
             </intent-filter>
         </activity-alias>
         <receiver

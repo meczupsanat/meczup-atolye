@@ -33,6 +33,9 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y ffmpeg tesseract-ocr tesseract-ocr-eng tesseract-ocr-tur poppler-utils fonts-dejavu-core
           python3 -m pip install -r tablet/requirements.txt Pillow==12.0.0
+      - name: PR boyut freni (Dİ-8, yalnız uyarı)
+        if: github.event_name == 'pull_request'
+        run: python3 scripts/pr_boyut.py origin/main "${{ github.event.pull_request.head.sha }}"
       - name: Source, version, personal scope and JavaScript checks
         run: |
           python3 scripts/check_project_memory.py
@@ -81,6 +84,10 @@ jobs:
   android:
     name: İmzasız Android APK
     uses: ./.github/workflows/android-unsigned.yml
+
+  masaustu:
+    name: Masaüstü kurulum paketleri
+    uses: ./.github/workflows/desktop-packages.yml
 
   surum-etiketi:
     # SON_HAL 8f Dİ-4: main'e birleşen sürüm, tam doğrulama ve imzasız APK yeşilse kendiliğinden

@@ -56,8 +56,12 @@ export MECZUP_KEY_PASSWORD="${MECZUP_KEY_PASSWORD:-$MECZUP_KEYSTORE_PASSWORD}"
     --ks-pass env:MECZUP_KEYSTORE_PASSWORD --key-pass env:MECZUP_KEY_PASSWORD \
     --out "$stage/signed.apk" "$stage/aligned.apk"
 "${apksigner_cmd[@]}" verify --verbose --print-certs "$stage/signed.apk" > "$stage/verify.txt"
-actual="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$stage/verify.txt" | tr '[:upper:]' '[:lower:]')"
-[[ "$actual" == "$expected" ]] || { echo 'Sertifika kurulu APK ile eşleşmedi.' >&2; exit 1; }
+# Yol haritası 11: apksigner sürümleri satırı farklı yazar ("Signer #1 …", "Signer (minSdkVersion=…) …", iki
+# nokta ya da boşluklu onaltılık, Windows satır sonu). İlk imzacının özeti biçimden bağımsız okunur.
+actual="$(tr -d '\r' < "$stage/verify.txt" | grep -i '^Signer[^:]*certificate SHA-256 digest:' | grep -vi 'stamp' | head -1 \
+          | sed 's/^[^:]*digest:[[:space:]]*//' | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]' || true)"
+[[ "$actual" =~ ^[0-9a-f]{64}$ ]] || { echo 'İmzalı APK sertifika özeti okunamadı (apksigner çıktısı beklenmedik).' >&2; exit 1; }
+[[ "$actual" == "$expected" ]] || { echo "Sertifika kurulu APK ile eşleşmedi (okunan: $actual)." >&2; exit 1; }
 version_code="${MECZUP_EXPECTED_VERSION_CODE:-}"
 if [[ -z "$version_code" && -f "$(dirname "$0")/app/build.gradle" ]]; then
     version_code="$(sed -nE 's/^[[:space:]]*versionCode ([0-9]+)[[:space:]]*$/\1/p' "$(dirname "$0")/app/build.gradle")"

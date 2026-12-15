@@ -609,6 +609,12 @@ def latest_digest(db):
         return None
     item = dict(row)
     item['local'] = json.loads(item['local'])
+    # Yol haritası 9: "geçerli karar" ve "bekleyen öneri" dönemin değil bugünün sayısıdır; özet yazıldığı
+    # günden kalan sayı (ör. kararlar sonradan aktarıldıysa 0) Hafıza'daki gerçek sayıyla çelişmesin.
+    item['local']['active_decisions'] = db.execute(
+        "SELECT COUNT(*) FROM memory_decisions WHERE state='active'").fetchone()[0]
+    item['local']['pending_proposals'] = db.execute(
+        "SELECT COUNT(*) FROM memory_decisions WHERE state='proposed'").fetchone()[0]
     return item
 
 

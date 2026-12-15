@@ -11,7 +11,7 @@ Atölye bir **ana cihazda** çalışır: Android tablet ya da Windows, macOS vey
 Güncelleme MatePad'de Termux'ta tek komutla yapılır. Ayrıntılı adımlar, ilk açılış ve kabul listesi [MatePad güncelleme ve toplu kabul](../tablet/MATEPAD_TOPLU_KABUL.md) belgesindedir.
 
 1. Bir kez: `pkg install gh unzip openjdk-17`, `termux-setup-storage`, `gh auth login`.
-2. Güncelle: `gh run download -R meczupsanat/meczup-atolye -n meczup-unsigned-build -D ~/meczup`, ardından `bash ~/meczup/termux_guncelle.sh ~/meczup`. `gh` çalışmazsa tarayıcıdan indirilen `meczup-unsigned-build` ZIP'inin yolunu ver: `bash termux_guncelle.sh ~/storage/downloads/meczup-unsigned-build.zip`.
+2. Güncelle: `gh run download -R meczupsanat/meczup-atolye -n meczup-unsigned-build -D ~/meczup`, ardından `bash ~/meczup/termux_guncelle.sh ~/meczup`. `gh` çalışmazsa tarayıcıdan indirilen `meczup-unsigned-build` ZIP'inin yolunu ver: `bash termux_guncelle.sh ~/storage/downloads/meczup-unsigned-build.zip`. GitHub'a ulaşılamazsa betik İndirilenler'deki en yeni `meczup-unsigned-build*.zip` dosyasını kendisi kullanır.
 3. Betik SHA-256'yı denetler, özgün `.p12` ile imzalar, sertifikayı doğrular ve Android'in kurulum ekranını açar. Elle kalan tek şey **Güncelle**.
 
 Kurulu uygulamayı **kaldırma**; güncelleme üzerine kurulur. CI'daki imzasız APK tek başına mevcut uygulamanın üzerine kurulamaz; imzayı betik cihazdaki anahtarla atar. Anahtar ve parola cihazdan çıkmaz, GitHub'a konmaz.
@@ -20,30 +20,30 @@ Kurulu uygulamayı **kaldırma**; güncelleme üzerine kurulur. CI'daki imzasız
 
 ## Windows
 
-1. [Atölye kaynak ZIP'ini indir](https://github.com/meczupsanat/meczup-atolye/archive/refs/heads/main.zip). Özel depoya erişebilen GitHub hesabınla oturum aç.
-2. ZIP'i çıkar. Python 3.10 veya üstü kurulu olmalı.
-3. ZIP'ten çıkan klasörde `tablet/baslat.cmd` dosyasını aç.
-4. Terminalin gösterdiği adresi tarayıcıda aç. Çalışma verisi `tablet/veri` klasörüne kaydedilir.
+1. GitHub'da deponun **Actions** sekmesinde son yeşil "Meczup Atölye tam doğrulama" koşusunu aç ve `meczup-masaustu-windows` paketini indir.
+2. ZIP'i çıkar ve `Meczup Atolye` klasöründeki **Meczup Atolye.cmd** dosyasına çift tıkla.
+3. Python 3.10 veya üstü yoksa pencere söyler: [python.org/downloads](https://www.python.org/downloads/) adresinden kur, kurulumda "Add python.exe to PATH" kutusunu işaretle.
+4. İlk açılışta gerekenler bir kez kurulur (internet gerekir). Atölye tarayıcıda kendiliğinden açılır ve bağlanır. Çalışma verisi paket klasöründeki `veri` klasöründe durur.
 
-Windows için `.exe` kurulum paketi henüz yayımlanmadı.
+Paket yoksa [kaynak ZIP'inden](https://github.com/meczupsanat/meczup-atolye/archive/refs/heads/main.zip) `tablet/baslat.cmd` ile de açılır. Python'u içinde taşıyan tek dosyalık `.exe` henüz yok.
 
 ## macOS
 
-1. [Atölye kaynak ZIP'ini indir](https://github.com/meczupsanat/meczup-atolye/archive/refs/heads/main.zip). Özel depoya erişebilen GitHub hesabınla oturum aç.
-2. ZIP'i çıkar. Python 3.10 veya üstü kurulu olmalı.
-3. Terminalde ZIP'ten çıkan proje klasörüne gir ve `sh tablet/baslat.sh` çalıştır.
-4. Terminalin gösterdiği adresi tarayıcıda aç. Çalışma verisi `tablet/veri` klasörüne kaydedilir.
+1. Aynı koşudan `meczup-masaustu-macos` paketini indir ve çıkar.
+2. **Meczup Atolye.command** dosyasına sağ tıkla, **Aç** de. İlk seferde macOS bilinmeyen geliştirici uyarısı verir; sonraki açılışlarda çift tık yeter.
+3. Python 3.10 veya üstü yoksa pencere söyler: [python.org/downloads](https://www.python.org/downloads/) adresinden macOS için kur.
+4. İlk açılışta gerekenler bir kez kurulur; Atölye tarayıcıda kendiliğinden açılır. Veri `veri` klasöründe durur.
 
-macOS için `.dmg` kurulum paketi henüz yayımlanmadı.
+Python'u içinde taşıyan `.dmg` henüz yok.
 
 ## Linux
 
-1. [Atölye kaynak ZIP'ini indir](https://github.com/meczupsanat/meczup-atolye/archive/refs/heads/main.zip). Özel depoya erişebilen GitHub hesabınla oturum aç.
-2. ZIP'i çıkar. Python 3.10 veya üstü kurulu olmalı.
-3. Terminalde ZIP'ten çıkan proje klasörüne gir ve `sh tablet/baslat.sh` çalıştır.
-4. Terminalin gösterdiği adresi tarayıcıda aç. Çalışma verisi `tablet/veri` klasörüne kaydedilir.
+1. Aynı koşudan `meczup-masaustu-linux` paketini indir ve çıkar.
+2. Terminalde `Meczup Atolye` klasörüne gir ve `sh "Meczup Atolye.sh"` çalıştır. İlk kurulumdan sonra uygulama menüsünde "Meczup Atölye" olarak durur.
+3. Python yoksa (Ubuntu ve benzerleri): `sudo apt install python3 python3-venv`.
+4. Atölye tarayıcıda kendiliğinden açılır. Veri `veri` klasöründe durur.
 
-Linux için hazır kurulum paketi henüz yayımlanmadı.
+Paketi yeni sürüme geçirirken eski paketin `veri` klasörünü yeni paket klasörüne taşı.
 
 Bilgisayarlar arasında ya da tabletten bilgisayara veri taşımak için: [Masaüstü başlangıcı ve veri taşıma](../tablet/OKU.md#masaüstü-başlangıcı-ve-veri-taşıma).
 

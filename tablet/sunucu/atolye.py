@@ -47,6 +47,11 @@ import workspace_tools as studio
 import marketing
 import scope_brake
 import error_log
+import build_info
+import arayuz_turu  # Yol haritası 19: arayüz turu
+import tek_kart  # Yol haritası 20: aynı olay tek kartta
+import kart_gorunum  # Yol haritası 21: görülüp geçilen kart
+import guncelleme  # Yol haritası 24: tek dokunuşla güncelleme
 import acceptance_wizard
 import nightly_backup
 import upgrade_guard
@@ -62,6 +67,8 @@ import price_watch
 import github_issues
 import meczup_intent
 import meczup_routing
+import paylasim
+import hak_kapisi
 import meczup_final_read
 import desk_overview
 import company_ops
@@ -237,6 +244,9 @@ STUDIO_POST.add('/api/meczup-talimat-derle')
 STUDIO_GET.add('/api/ajan-uzmanlasma')
 STUDIO_GET.update(('/api/sonraki-tur','/api/hata-kaydi','/api/kabul','/api/sahip-dokunusu'))
 STUDIO_POST.add('/api/sahip-dokunusu')  # S28
+STUDIO_POST.add('/api/arayuz-turu')  # Yol haritası 19
+STUDIO_POST.add('/api/kart-gorunum')  # Yol haritası 21
+STUDIO_GET.add('/api/surum-notlari')  # Yol haritası 23
 STUDIO_POST.add('/api/github-taslak')  # D14(f)
 STUDIO_GET.add('/api/github-taslak')
 STUDIO_POST.add('/api/ses-yazi')  # D10: tanıma ekranı olmayan tablette kaydı yazıya çevir
@@ -296,6 +306,7 @@ PHONE_CHAT_READ = {'/api/meczup-sohbet', '/api/meczup-sohbet-durum', '/api/meczu
 PHONE_CHAT_ACTIONS = {
     '/api/meczup-sohbet': None, '/api/meczup-sohbet-onizle': None, '/api/meczup-sohbet-birak': None,
     '/api/hiyerarsi-islem': {'chat_launch', 'chat_undo', 'chat_dismiss', 'chat_context', 'chat_convert', 'stopped_retry',
+                             'chat_rename',
                              'chat_compile', 'chat_ask_first', 'chat_suggestion_dismiss', 'chain_undo',
                              'plan_wait_cancel'},
     '/api/suno': {'approve', 'cancel', 'answer', 'seen', 'choose', 'undo'},
@@ -341,6 +352,7 @@ ASSETS = {
     '/finans.js': ('finans.js', 'text/javascript; charset=utf-8'),
     '/kabul.js': ('kabul.js', 'text/javascript; charset=utf-8'),
     '/dis-servisler.js': ('dis-servisler.js', 'text/javascript; charset=utf-8'),
+    '/arayuz-turu.js': ('arayuz-turu.js', 'text/javascript; charset=utf-8'),  # Yol haritası 19
     '/uc-mekan.js': ('uc-mekan.js', 'text/javascript; charset=utf-8'),  # S15: 3B mekân (ES modül)
     '/three.module.js': ('three.module.js', 'text/javascript; charset=utf-8'),  # three.js r187, gömülü (MIT)
     '/three.core.js': ('three.core.js', 'text/javascript; charset=utf-8'),
@@ -518,6 +530,7 @@ def initialize():
         episode_package.initialize(db)
         episode_workflow.initialize(db)
         episode_release.initialize(db)
+        hak_kapisi.initialize(db)
         youtube_languages.initialize(db)
         youtube_visibility.initialize(db)
         episode_feedback.initialize(db)
@@ -554,6 +567,9 @@ def initialize():
         development_register.initialize(db)
         scope_brake.initialize(db)
         error_log.initialize(db)
+        arayuz_turu.initialize(db)
+        kart_gorunum.initialize(db)
+        guncelleme.initialize(db)
         error_log.import_android_crashes(db, DB.parent)  # S16/S20: yerel (Java) çökmeleri
         acceptance_wizard.initialize(db)
         nightly_backup.initialize(db)
@@ -1547,6 +1563,78 @@ def apply_cover(work, publication=None):
         return []
 
 
+def store_asset(root, work, name, stream, size, request_id='', flow_request=''):
+    """Dosyayı esere kaydeder (yükleme ile Paylaş → Meczup Atölye aynı yoldan; yol haritası 26)."""
+    asset = studio.identifier()
+    target = root / asset
+    digest=hashlib.sha256()
+    try:
+        with target.open('xb') as handle:
+            remaining = size
+            while remaining:
+                chunk = stream.read(min(remaining, 1024 * 1024))
+                if not chunk:
+                    raise ValueError('Dosya aktarımı yarıda kaldı.')
+                handle.write(chunk)
+                digest.update(chunk)
+                remaining -= len(chunk)
+            handle.flush();os.fsync(handle.fileno())
+        with database() as db:
+            db.execute('BEGIN IMMEDIATE')
+            if request_id:
+                old=db.execute('SELECT * FROM upload_requests WHERE id=?',(request_id,)).fetchone()
+                if old:
+                    if (old['work'],old['name'],old['size'],old['digest'])!=(work,name,size,digest.hexdigest()):raise ValueError('Bu dosya isteği başka içerikle kullanılamaz.')
+                    target.unlink(missing_ok=True);return {'id':old['asset'],'replayed':True}
+            db.execute('INSERT INTO assets VALUES (?,?,?,?,?,?)', (asset, work, name, size, None, studio.stamp()))
+            if request_id:db.execute('INSERT INTO upload_requests VALUES (?,?,?,?,?,?)',(request_id,work,name,size,digest.hexdigest(),asset))
+            studio_automation.enqueue(db,'file:'+asset,'file_check',work,{'asset':asset})
+            try:
+                room_files.stage_pool_asset(db, root, work, asset, name)
+            except OSError:
+                pass
+            try:
+                room_files.auto_place(db, root, work, asset, name)  # M17-c5: türüne göre oda klasörüne
+            except (OSError, ValueError):
+                pass
+            kaynak_dunya.mark_owner(db, work, asset, name)  # GEL-026-C4: sahibin kendi dosyası (kaydı korunur)
+            cover_ready = kapak.on_image(db, work, asset, name)  # GEL-026-C4: beklenen kapak karesi geldi
+    except (OSError, sqlite3.Error, ValueError):
+        target.unlink(missing_ok=True)
+        raise
+    if cover_ready:
+        threading.Thread(target=apply_cover, args=(work,), daemon=True).start()
+    suno_attach(work, asset, name)
+    return {'id': asset, **flow_placement(work, asset, name, flow_request)}
+
+
+def chat_attach_followup(work_id, name, asset_id):
+    """Sohbete eklenen dosyanın ardından: Meczup tanır, bekleyen ajana ya da referansa verir → (eser adı, tanınan, cevap)."""
+    with database() as db:
+        work = studio.work_row(db, work_id)
+        seen = atelier_hierarchy.inspect_uploaded_files(db, asset_root(), work['id'], [asset_id])
+    handed = meczup_ihtiyac.answer_file(database, asset_root(), work['id'], [name],
+                                        wake=WAKE)  # M18: istenen malzeme ajana gider
+    if not handed:  # GEL-026-B7: Meczup referansın dosyasını istediyse bu odur
+        with database() as db:
+            db.execute('BEGIN IMMEDIATE')
+            handed = referans.answer_file(db, work['id'], asset_id)
+        if handed:
+            kick_reference()
+    return work['title'], seen.get('detected'), handed
+
+
+def chat_share(work, content, room='', agent=''):
+    """Yol haritası 26: bekleyen paylaşım, sahibin söylediği esere girer (0 token) → (cevap, None)."""
+    root = asset_root()
+    path, name, size = paylasim.held_file(root, content)
+    with path.open('rb') as handle:
+        result = store_asset(root, work, name, handle, size)
+    paylasim.release(root, content)
+    title, seen, handed = chat_attach_followup(work, name, result['id'])
+    return meczup_dialogue.attach_text(title, seen, handed), None
+
+
 def flow_placement(work, asset, name, request_id=''):
     """S26: karttan yüklenen klip o sahneye; başka yoldan gelen video tek eşleşmede kendiliğinden yerleşir.
     Yerleşme hatası yüklemeyi bozmaz (dosya eserde kalır, kart açık kalır)."""
@@ -1632,6 +1720,17 @@ def github_send(data, requester=None):
         with database() as db:
             acceptance_wizard.decide_draft(db, {'session': listed['session'], 'step': step, 'action': 'draft_approve'})
     return {**sent, 'title': draft['title']}
+
+
+def next_round_to_github(data, requester=None):
+    """Yol haritası 28: Sonraki tur önerisi sahibin dokunuşuyla GitHub Issues'a; ağ isteği işlem dışında."""
+    identity = studio.field(data, 'id', 32)
+    with database() as db:
+        draft = scope_brake.issue_draft(db, identity)
+    sent = github_issues.send(DB.parent, draft['title'], draft['body'], requester=requester)
+    with database() as db:
+        scope_brake.mark_sent(db, draft['id'], sent['url'])
+    return {**sent, 'id': draft['id']}
 
 
 def transcribe_voice(raw, content_type):
@@ -1895,7 +1994,7 @@ def kick_reference():
 
 sohbet_eylem.HOOKS.update(report=chat_report, reference_kick=lambda: kick_reference())
 sohbet_eylem.HOOKS.update(drive=chat_drive, drive_pick=chat_drive_pick, trade=chat_trade, result=chat_result,
-                          result_pick=chat_result_pick, video=chat_video)
+                          result_pick=chat_result_pick, video=chat_video, paylasim=chat_share)
 
 
 def kick_suno():
@@ -2152,7 +2251,7 @@ def _ask_gemini_once(model, prompt, work='', subject='', purpose='Gemini', *, re
             charge = 0 if free_tier else model_usage.estimate(model, input_tokens, total_output)
             if charge is not None:
                 model_usage.finish(database, identity, charge, input_tokens, total_output,
-                                   note='Ücretsiz katman (0 $).' if free_tier else '')
+                                   note=model_usage.usage_note(free_tier, usage.get('cachedContentTokenCount')))
         candidates = data.get('candidates') or []
         parts = candidates[0].get('content', {}).get('parts', []) if candidates else []
         answer = ''.join(part.get('text', '') for part in parts if not part.get('thought')).strip()
@@ -2466,7 +2565,9 @@ def today_queue(db, work='', gemini=False):
               'detail':a['detail'],'due':None,'created':a['created'],'lane':'approval','apply_label':a['apply_label'],
               **({'client_pref':a['client_pref'],'client_value':a['client_value']} if a.get('client_pref') else {})}
              for a in owner_actions.pending(db,'tablet')] if not work else []
-    return {'items':asked+needs+actions+queue+waits, 'works':studio.rows(db.execute('SELECT id,title FROM works ORDER BY title'))}
+    # Yol haritası 20: aynı olayın satırları tek kartta (kartın altında "aynı olay" satırları kalır).
+    # Yol haritası 21: sahibin "gelmesin" dediği bilgi kartı türü düşer (karar ve duran iş kartı hiç düşmez).
+    return {'items':kart_gorunum.filter_items(db,tek_kart.group(db,asked+needs+actions+queue+waits)), 'works':studio.rows(db.execute('SELECT id,title FROM works ORDER BY title'))}
 
 
 def task_details(db, identity):
@@ -2509,7 +2610,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Cache-Control', 'no-store')
         self.send_header('Referrer-Policy', 'no-referrer')
         self.send_header('X-Content-Type-Options', 'nosniff')
-        self.send_header('Content-Security-Policy', "default-src 'self'; img-src 'self' blob:; media-src 'self' blob:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
+        # Yol haritası 19: arayüz turu masayı kendi kökeninden açılan çerçevede açar; başka site çerçeveleyemez.
+        self.send_header('Content-Security-Policy', "default-src 'self'; img-src 'self' blob:; media-src 'self' blob:; base-uri 'none'; frame-ancestors 'self'; form-action 'self'")
         self.end_headers()
         self.wfile.write(content)
 
@@ -2537,7 +2639,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             emit({'done': run()})
         except (ValueError, RuntimeError, OSError, sqlite3.Error, KeyError) as exc:
-            message = str(exc) if isinstance(exc, (ValueError, RuntimeError)) else 'Yerel işlem tamamlanamadı.'
+            message = str(exc) if isinstance(exc, (ValueError, RuntimeError)) else self.local_failure(exc)
             extra = getattr(exc, 'payload', None)
             try:
                 emit({'error': message, **(extra if isinstance(extra, dict) else {})})
@@ -2825,6 +2927,10 @@ class Handler(BaseHTTPRequestHandler):
                 return {'items': music_generation.listing(db, asset_root(), work)}
             if path == '/api/masa-notlari':
                 return {'notes': company_ops.desk_notes(db)}
+            if path == '/api/surum-notlari':
+                # Yol haritası 23: "Bu sürümde ne değişti" (sahibin dilinde; ilk açılışta bir kez gösterilir)
+                notes = json.loads((ROOT / 'surum_notlari.json').read_text(encoding='utf-8'))
+                return {'version': build_info.VERSION, 'lines': notes['surumler'].get(build_info.VERSION, [])}
             if path == '/api/bugun':
                 threading.Timer(0.1, suno_poll_due).start()
                 chain_voice.sync(db)
@@ -2899,6 +3005,8 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/api/sonraki-tur':
                 if query.get('format') == 'md':
                     return scope_brake.markdown(db)
+                if query.get('format') == 'text':
+                    return scope_brake.plain(db)
                 return scope_brake.listing(db, studio.field(query, 'state', 16, False))
             if path == '/api/hata-kaydi':
                 return error_log.listing(db, query.get('all') == '1')
@@ -2914,6 +3022,7 @@ class Handler(BaseHTTPRequestHandler):
                 return model_learning.status_summary(db)
             if path == '/api/eserler':
                 return {'works': studio.list_works(db), 'rooms': studio.ROOMS, 'gemini': bool(API_KEY),
+                        'series_names': memory_unify.series_names(db),
                         'cards': desk_overview.work_cards(db, asset_root()),
                         'work_choice': meczup_routing.choice_payload(db),
                         'gemini_paid': bool(API_KEY_PAID), 'gemini_paid_remembered': GEMINI_PAID_REMEMBERED}
@@ -3032,6 +3141,27 @@ class Handler(BaseHTTPRequestHandler):
         if not row or row['work'] != query.get('work'):
             raise PermissionError('Bu Flow isteği artık klip beklemiyor; listeyi yenile.')
 
+    def hold_share(self, query):
+        """Yol haritası 26: eseri belli olmayan paylaşım bekler; Meczup tek satırla hangi esere ekleneceğini sorar."""
+        name = studio.field(query, 'name', 200)
+        if name in ('.', '..') or any(ord(c) < 32 or c in '/\\' for c in name):
+            raise ValueError('Dosya adını kontrol et.')
+        size = int(self.headers.get('Content-Length', '0'))
+        if not 0 < size <= PHONE_FLOW_CLIP_MAX:
+            raise ValueError('Paylaşılan dosya 1 bayt ile 128 MB arasında olmalı.')
+        if self.headers.get_content_type() != 'application/octet-stream':
+            raise ValueError('Dosya biçimi geçersiz.')
+        root = asset_root()
+        root.mkdir(exist_ok=True, mode=0o700)
+        if shutil.disk_usage(root).free < size + 8 * 1024 * 1024:
+            raise ValueError('Dosyayı saklamak için yeterli alan yok.')
+        self.connection.settimeout(35)
+        with database() as db:
+            db.execute('BEGIN IMMEDIATE')
+            paylasim.purge(db, root)
+            chat = paylasim.hold(db, root, name, self.rfile, size)
+        return {'held': True, 'chat': chat}
+
     def save_asset(self, query):
         name = studio.field(query, 'name', 200)
         work = studio.field(query, 'work', 32)
@@ -3053,50 +3183,10 @@ class Handler(BaseHTTPRequestHandler):
             return production_results.receive(database, root, query, self.rfile, size)
         if query.get('job') or query.get('operation'):
             raise ValueError('Görev sonucu için onaylı üretim teklifini seç.')
-        asset = studio.identifier()
-        target = root / asset
         request_id=studio.field(query,'request_id',32,False)
         if request_id and not re.fullmatch('[0-9a-f]{32}',request_id):raise ValueError('Dosya istek kimliği geçersiz.')
-        digest=hashlib.sha256()
-        try:
-            with target.open('xb') as handle:
-                remaining = size
-                self.connection.settimeout(35)
-                while remaining:
-                    chunk = self.rfile.read(min(remaining, 1024 * 1024))
-                    if not chunk:
-                        raise ValueError('Dosya aktarımı yarıda kaldı.')
-                    handle.write(chunk)
-                    digest.update(chunk)
-                    remaining -= len(chunk)
-                handle.flush();os.fsync(handle.fileno())
-            with database() as db:
-                db.execute('BEGIN IMMEDIATE')
-                if request_id:
-                    old=db.execute('SELECT * FROM upload_requests WHERE id=?',(request_id,)).fetchone()
-                    if old:
-                        if (old['work'],old['name'],old['size'],old['digest'])!=(work,name,size,digest.hexdigest()):raise ValueError('Bu dosya isteği başka içerikle kullanılamaz.')
-                        target.unlink(missing_ok=True);return {'id':old['asset'],'replayed':True}
-                db.execute('INSERT INTO assets VALUES (?,?,?,?,?,?)', (asset, work, name, size, None, studio.stamp()))
-                if request_id:db.execute('INSERT INTO upload_requests VALUES (?,?,?,?,?,?)',(request_id,work,name,size,digest.hexdigest(),asset))
-                studio_automation.enqueue(db,'file:'+asset,'file_check',work,{'asset':asset})
-                try:
-                    room_files.stage_pool_asset(db, root, work, asset, name)
-                except OSError:
-                    pass
-                try:
-                    room_files.auto_place(db, root, work, asset, name)  # M17-c5: türüne göre oda klasörüne
-                except (OSError, ValueError):
-                    pass
-                kaynak_dunya.mark_owner(db, work, asset, name)  # GEL-026-C4: sahibin kendi dosyası (kaydı korunur)
-                cover_ready = kapak.on_image(db, work, asset, name)  # GEL-026-C4: beklenen kapak karesi geldi
-        except (OSError, sqlite3.Error, ValueError):
-            target.unlink(missing_ok=True)
-            raise
-        if cover_ready:
-            threading.Thread(target=apply_cover, args=(work,), daemon=True).start()
-        suno_attach(work, asset, name)
-        return {'id': asset, **flow_placement(work, asset, name, query.get('flow_request') or '')}
+        self.connection.settimeout(35)
+        return store_asset(root, work, name, self.rfile, size, request_id, query.get('flow_request') or '')
 
     def run_model_review(self, path, data):
         if not API_KEY:
@@ -3186,8 +3276,10 @@ class Handler(BaseHTTPRequestHandler):
                 row = db.execute('SELECT title FROM works WHERE id=?', (work,)).fetchone() if work else None
             WAKE.set()
             self.repeat_note(goal, work, conversation, meczup_intent.WAIT_PREFIX + wait_id)
+            if not row:  # yol haritası 8: eser planla birlikte açılır; adı talimattan, şimdiden söylenir
+                why = meczup_routing.NAMED_WHY
             return {'run': meczup_intent.WAIT_PREFIX + wait_id, 'waiting': True, 'deferred': True, 'work': work,
-                    'work_title': row[0] if row else ('yeni araştırma' if work_choice == 'research' else 'yeni eser'),
+                    'work_title': row[0] if row else meczup_routing.new_work_title(goal),
                     'work_why': why, 'summary': 'Meczup işi planlıyor · birazdan başlar'}
         try:
             result = atelier_hierarchy.launch_chain(
@@ -3449,6 +3541,9 @@ class Handler(BaseHTTPRequestHandler):
     def post_workspace(self, path, data):
         global API_KEY, GEMINI_REMEMBERED, GEMINI_CATALOG, X_TOKEN, X_ACCOUNT, X_GRANT, X_REMEMBERED, last_phone_seen, PHONE_REMOTE_URL
         global API_KEY_PAID, GEMINI_PAID_REMEMBERED
+        if self.headers.get('X-Meczup-Tur')=='1' and path!='/api/arayuz-turu':
+            # Yol haritası 19: arayüz turu hiçbir şeyi kaydetmez, göndermez, başlatmaz.
+            raise PermissionError('Arayüz turunda kayıt yapılmaz.')
         if path in ('/api/medya-denetim-onizle','/api/medya-denetim'):
             if not API_KEY:raise ValueError('Medya denetimi için Gemini bağlantısını ana cihazda kur.')
             if path.endswith('-onizle'):
@@ -3513,6 +3608,15 @@ class Handler(BaseHTTPRequestHandler):
                     out=stopped_runs.owner_retry(db,studio.field(data,'run',32))
                 WAKE.set()
                 return out
+            if action=='chat_rename':  # yol haritası 8: Atölye'nin verdiği eser adını sahip değiştirir
+                turn=studio.field(data,'turn',64)
+                with database() as db:
+                    db.execute('BEGIN IMMEDIATE')
+                    row=db.execute('SELECT work FROM meczup_chat_launches WHERE turn=?',(turn,)).fetchone()
+                    if not row or not row[0]:
+                        raise ValueError('Bu satırın bir eseri yok.')
+                    title=meczup_routing.rename_work(db,row[0],data.get('title'))
+                return {'work':row[0],'title':title,'message':'Eserin adı artık “'+title+'”.'}
             if action=='chat_undo':
                 turn=studio.field(data,'turn',64)
                 with database() as db:
@@ -3713,6 +3817,7 @@ class Handler(BaseHTTPRequestHandler):
                         query=studio.field(data,'query',4000,False))
             raise ValueError('Geçerli bir hafıza işlemi seç.')
         if path=='/api/sonraki-tur':
+            if data.get('action')=='github':return next_round_to_github(data)  # yol haritası 28
             with database() as db:
                 if data.get('action')=='add':return scope_brake.add_manual(db,data)
                 return scope_brake.decide(db,data)
@@ -3722,6 +3827,13 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/api/sahip-dokunusu':
             with database() as db:  # S28: yalnız sayı; 0 token
                 return owner_touch.record(db,data,device='phone' if getattr(self,'phone_session',False) else 'tablet')
+        if path=='/api/kart-gorunum':
+            with database() as db:  # Yol haritası 21: yalnız kart türü ve gün; 0 token
+                return kart_gorunum.record(db,data)
+        if path=='/api/arayuz-turu':
+            # Yol haritası 19: masa her sürümde bir kez pencereleri kendisi açar; sorunlar Hata kaydına düşer.
+            with database() as db:
+                return arayuz_turu.record(db,data)
         if path=='/api/hata-kaydi-karar':
             with database() as db:
                 return error_log.decide(db,data)
@@ -4772,6 +4884,8 @@ class Handler(BaseHTTPRequestHandler):
                 return studio.backtest(db, data, asset_root())
         if path == '/api/proje-islem' and data.get('action') == 'import_document':
             scanned_pdf_text(data)  # D14(b): ağ okuması işlemin dışında
+        if path == '/api/bolum-yayin-islem' and data.get('action') == 'preview':
+            hak_kapisi.gate(database, asset_root(), data)  # yol haritası 27: kaynağı bilinmeyen dış dosya yayını durdurur
         with database() as db:
             db.execute('BEGIN IMMEDIATE')
             if path=='/api/rutin-islem':return studio_automation.change(db,data)
@@ -5074,7 +5188,13 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/api/eser':
                 if data.get('action') == 'delete':
                     return owner_actions.delete_by_owner(db, studio.field(data, 'id', 32))
-                return {'id': studio.project(db, data)}
+                work_id = studio.project(db, data)
+                series = studio.field(data, 'series', 120, False)
+                if series:  # sahip eseri oluştururken seriyi seçti: açık bağ (Hafıza → Seri bağları'ndan kaldırılır)
+                    memory_unify.link_series(db, {'work': work_id, 'series': series, 'confirmed': True})
+                elif not data.get('id'):
+                    memory_unify.auto_run(db)  # seri kararı yeni eseri adıyla anıyorsa bağ hemen kurulur
+                return {'id': work_id}
             if path == '/api/kampanya':
                 return {'id': marketing.save(db, data)}
             if path == '/api/kampanya-karar':
@@ -5143,11 +5263,21 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError('Yayın durumu değişmiş veya onay süresi geçmiş.')
             return {'ok': True}
 
+    def local_failure(self, exc):
+        """Yol haritası 1: asıl hata hata kaydına (S20) yazılır, ekrana tek satır Türkçe neden gider.
+        Kayıt açılamazsa (ör. veritabanının kendisi bozuksa) neden yine gösterilir."""
+        screen = urlsplit(getattr(self, 'path', '') or '').path
+        try:
+            with database() as db:
+                return error_log.local_failure(db, exc, screen=screen)
+        except Exception:
+            return error_log.local_failure(None, exc, screen=screen)
+
     def workspace_error(self, exc):
         if isinstance(exc,PermissionError):
             self.reply(403,{'error':str(exc)})
             return
-        message = str(exc) if isinstance(exc, (ValueError, RuntimeError)) else 'Yerel işlem tamamlanamadı.'
+        message = str(exc) if isinstance(exc, (ValueError, RuntimeError)) else self.local_failure(exc)
         extra = getattr(exc, 'payload', None)
         self.reply(400, {'error': message, **(extra if isinstance(extra, dict) else {})})
 
@@ -5401,7 +5531,8 @@ class Handler(BaseHTTPRequestHandler):
                          'pendingSkillGrowth': pending_skill_growth,
                          'pendingTrustSuggestions': pending_trust,
                          'connectedSocialCount': connected_social,
-                         'liveStatus': live_status, 'modelStatus': model_state})
+                         'liveStatus': live_status, 'modelStatus': model_state,
+                         'appVersion': build_info.VERSION})
 
     def do_POST(self):
         request = urlsplit(self.path)
@@ -5444,26 +5575,25 @@ class Handler(BaseHTTPRequestHandler):
                 if path == '/api/eser-dosya':
                     upload_query = dict(parse_qsl(request.query, keep_blank_values=True))
                     chat_attach = upload_query.get('chat_attach') == '1'  # M12: sohbetten dosya (telefon da)
-                    if chat_attach:
-                        self.chat_attach_target(upload_query)
-                    elif getattr(self, 'phone_session', False):
-                        self.phone_flow_clip(upload_query)
-                    result = self.save_asset(upload_query)
-                    if chat_attach:
+                    shared = chat_attach and upload_query.get('share') == '1'  # yol haritası 26: Android paylaşımı
+                    if shared:
+                        upload_query['work'] = ''
                         with database() as db:
-                            work = studio.work_row(db, upload_query['work'])
-                            seen = atelier_hierarchy.inspect_uploaded_files(db, asset_root(), work['id'], [result['id']])
-                        handed = meczup_ihtiyac.answer_file(database, asset_root(), work['id'], [upload_query['name']],
-                                                            wake=WAKE)  # M18: istenen malzeme ajana gider
-                        if not handed:  # GEL-026-B7: Meczup referansın dosyasını istediyse bu odur
-                            with database() as db:
-                                db.execute('BEGIN IMMEDIATE')
-                                handed = referans.answer_file(db, work['id'], result['id'])
-                            if handed:
-                                kick_reference()
+                            upload_query['work'] = paylasim.choose_work(db, studio.field(upload_query, 'name', 200))
+                    if shared and not upload_query['work']:
+                        result = self.hold_share(upload_query)
+                    else:
+                        if chat_attach:
+                            self.chat_attach_target(upload_query)
+                        elif getattr(self, 'phone_session', False):
+                            self.phone_flow_clip(upload_query)
+                        result = self.save_asset(upload_query)
+                    if chat_attach and not result.get('held'):
+                        title, seen, handed = chat_attach_followup(upload_query['work'], upload_query['name'],
+                                                                   result['id'])
                         with database() as db:
-                            result['chat'] = meczup_dialogue.attach_turn(db, work['title'], [upload_query['name']],
-                                                                         seen.get('detected'), answer=handed)
+                            result['chat'] = meczup_dialogue.attach_turn(db, title, [upload_query['name']],
+                                                                         seen, answer=handed)
                 elif path == '/api/ses-yazi':
                     if getattr(self, 'phone_session', False) or self.client_address[0] not in ('127.0.0.1', '::1'):
                         raise ValueError('Sesle yazma bu yoldan yalnız tablette çalışır.')
@@ -6055,6 +6185,7 @@ def schedule_tick(now=None):
             missed = schedule_watch.check(db, now=now, password_set=has_password)
             acceptance_wizard.sweep_open(db, acceptance_context())  # S29: gerçek işte yaşanan kabul olayları
         price_watch_tick(now)  # D14(c): resmî fiyat sayfası (0 token)
+        update_check_tick(now)  # Yol haritası 24: yeni sürüm varsa Bugün'e "Güncelle" satırı (0 token)
         # S28: haftada bir, tekrarlı elle adımlar için toplu otomasyon önerisi (Flash-Lite, bütçe içinde)
         with database() as db:
             owner_actions.sweep(db, now)  # M4: kod gerektirmeyen öneriler Bugün'e (0 token, her tur)
@@ -6091,6 +6222,28 @@ def price_watch_tick(now=None, fetch=None):
     except (OSError, ValueError, sqlite3.Error, urllib.error.URLError) as exc:
         print('Fiyat denetimi: ' + str(exc)[:200], file=sys.stderr)
         return []
+
+
+def update_check_tick(now=None, fetch=None, android=None):
+    """Yol haritası 24: altı saatte bir main'in son başarılı sürümüne bakar. Yalnız tablet uygulamasında;
+    ağ okuması işlem dışında, sonuç tek yazımla."""
+    if not (guncelleme.on_android() if android is None else android):
+        return None
+    try:
+        with database() as db:
+            if not guncelleme.due(db, now):
+                return None
+        error, result = '', None
+        try:
+            result = guncelleme.latest(DB.parent, fetch)
+        except (OSError, ValueError, urllib.error.URLError) as exc:
+            error = str(exc)[:200]
+        with database() as db:
+            db.execute('BEGIN IMMEDIATE')
+            return guncelleme.record(db, result, now, error)
+    except sqlite3.Error as exc:
+        print('Sürüm denetimi: ' + str(exc)[:200], file=sys.stderr)
+        return None
 
 
 def gece_yedegi_islem(data):
@@ -6659,6 +6812,20 @@ def on_launch():
         return None
 
 
+def local_pairing_url(port):
+    """Yol haritası 29: masaüstü paketi tarayıcıyı bu adresle açar; kod adresin # kısmındadır, sunucuya
+    gitmez ve sayfa onu okuyup adres çubuğundan siler (atolye.js #baglan)."""
+    return f'http://127.0.0.1:{int(port)}/#baglan={TOKEN}'
+
+
+def open_in_browser(port):
+    import webbrowser
+    try:
+        webbrowser.open(local_pairing_url(port))
+    except Exception:
+        pass  # tarayıcı açılamazsa terminaldeki adres ve kod yeter
+
+
 def main():
     global DB, PHONE_LAN_URL, PHONE_REMOTE_URL, STATION_PORT, SERVER_PORT
     parser = argparse.ArgumentParser(description=__doc__)
@@ -6667,6 +6834,8 @@ def main():
     parser.add_argument('--data-dir', type=Path, help='Atölye verileri için ayrı dizin.')
     parser.add_argument('--phone-port', type=int, default=8766, help='Özel HTTPS vekili için yerel telefon portu.')
     parser.add_argument('--phone-url', default='', help='Tailscale Serve HTTPS adresi (https://cihaz.ag.ts.net).')
+    parser.add_argument('--tarayicida-ac', action='store_true',
+                        help='Açılınca tarayıcıda Atölye’yi bağlantı koduyla kendiliğinden aç (masaüstü paketi).')
     args = parser.parse_args()
     if args.data_dir:
         DB = args.data_dir.resolve() / 'atolye.sqlite3'
@@ -6705,6 +6874,8 @@ def main():
     if PHONE_REMOTE_URL:
         print(f'Uzak telefon  {PHONE_REMOTE_URL} · yerel vekil hedefi 127.0.0.1:{args.phone_port}', flush=True)
     print(f'Bağlantı kodu  {TOKEN}', flush=True)
+    if args.tarayicida_ac:
+        open_in_browser(server.server_port)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

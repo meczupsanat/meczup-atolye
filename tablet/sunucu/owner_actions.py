@@ -85,6 +85,21 @@ REMEDIES = {
         'kind': 'ogrenme', 'apply': 'Tamam', 'done': '{label}',
         'undone': 'Geri alındı: gece kalıcı kurala katılan notlar yerine kondu.'},
     'gece_bilgi': {'kind': 'ogrenme', 'apply': 'Tamam', 'done': '{label}', 'undo': False, 'undone': ''},
+    'kart_gizle': {  # Yol haritası 21: görülüp hiç açılmayan bilgi kartı Bugün'e gelmesin
+        'kind': 'sadelik', 'apply': 'Gelmesin',
+        'title': '“{label}” kartları Bugün’e gelmesin mi?',
+        'done': '“{label}” kartları artık Bugün’e gelmiyor; kendi ekranında duruyor.',
+        'undone': 'Geri alındı: “{label}” kartları yine Bugün’de.'},
+    'guncelleme': {  # Yol haritası 24: yeni sürüm tek dokunuşla; tablet uygulaması Termux'ta güncelleme betiğini başlatır
+        'kind': 'surum', 'apply': 'Güncelle', 'device': 'tablet', 'client_device': 'update', 'undo': False,
+        'title': 'Yeni sürüm {label} hazır: güncellensin mi?',
+        'done': 'Güncelleme Termux’ta başladı; bitince Android “Güncelle” onayını soracak.',
+        'undone': ''},
+    'oneri_paketi': {  # Yol haritası 28: ayda bir Sonraki tur paketi; seçilenler GitHub'a iş olur
+        'kind': 'paket', 'apply': 'Paketi aç', 'device': 'tablet', 'client_open': 'sonraki-tur', 'undo': False,
+        'title': 'Bu ayın Atölye önerileri hazır: {label}',
+        'done': 'Bu ayın öneri paketi açıldı; seçtiklerini GitHub’a iş olarak gönderebilirsin.',
+        'undone': ''},
     'bos_eser': {
         'kind': 'temizlik', 'apply': 'Sil',
         'title': 'Boş duran eser silinsin mi?',
@@ -456,6 +471,27 @@ def sweep(db, now=None):
         out.append(junk)
     # M11: en az 3 gündür boş duran korumalı olmayan eserler ("Senfoni") tek satırla silme önerisi alır.
     out.extend(_sweep_empty_works(db, now))
+    # Yol haritası 28: ayda bir Sonraki tur paketi (yeni ve saklanan öneriler) Bugün'e tek satır.
+    import scope_brake
+    package = scope_brake.monthly_package(db, now)
+    if package:
+        db.execute("UPDATE owner_actions SET state='superseded' WHERE remedy='oneri_paketi' AND state='open'")
+        spec = REMEDIES['oneri_paketi']
+        out.append(_open(db, 'oneri_paketi', package['count'],
+                         'Odaların ve Meczup’un Atölye’ye dair önerileri Sonraki tur kutusunda toplandı. Seçtiğin '
+                         'öneri GitHub’a iş olarak gider; gerisi kutuda kalır, hiçbiri kendiliğinden iş başlatmaz.',
+                         subject=package['id'], title=spec['title'].format(label=f"{package['count']} öneri")))
+    # Yol haritası 21: 14 günün en az 7'sinde görünüp hiç açılmayan bilgi kartı türü.
+    import kart_gorunum
+    for kind, days in kart_gorunum.passed(db, now):
+        if rule_on(db, kart_gorunum.RULE + kind) or _blocked(db, 'kart_gizle', kind, now):
+            continue
+        label = kart_gorunum.KINDS[kind]
+        spec = REMEDIES['kart_gizle']
+        out.append(_open(db, 'kart_gizle', days,
+                         f'Son 14 günün {days} gününde Bugün’de gördün, hiç açmadın. Kartlar kendi ekranında durur; '
+                         'onay bekleyen ve işlem gereken kartlar hiçbir zaman gizlenmez.',
+                         subject=kind, title=spec['title'].format(label=label), done=spec['done'].format(label=label)))
     return out
 
 
@@ -486,8 +522,24 @@ def pending(db, device='tablet'):
                 'detail': r['detail'], 'apply_label': spec['apply'], 'created': r['created']}
         if spec.get('client_pref'):
             item.update(client_pref=spec['client_pref'], client_value=spec['client_value'])
+        if spec.get('client_device'):
+            item.update(client_device=spec['client_device'], subject=r['subject'])
+        if spec.get('client_open'):
+            item['client_open'] = spec['client_open']
         out.append(item)
     return out
+
+
+def offer_update(db, version, now=None):
+    """Yol haritası 24: yeni sürüm satırı. Açık ya da 30 gün içinde "Hayır" denmiş aynı sürüm yeniden açılmaz."""
+    _ready(db)
+    now = now or datetime.now(timezone.utc)
+    if _blocked(db, 'guncelleme', version, now):
+        return None
+    spec = REMEDIES['guncelleme']
+    return _open(db, 'guncelleme', 1, 'GitHub’da doğrulamadan geçti. Termux indirir, özgün anahtarınla imzalar ve '
+                                      'Android’in kurulum ekranını açar; verilerin yerinde kalır.',
+                 subject=version, title=spec['title'].format(label=version))
 
 
 def notices(db, limit=3):
@@ -573,6 +625,10 @@ def _apply(db, row):
         _apply_junk(db, row)
     elif remedy == 'bos_eser':
         _apply_empty_work(db, row)
+    elif remedy == 'kart_gizle':
+        import kart_gorunum
+        _set_rule(db, kart_gorunum.RULE + row['subject'], True)
+    # guncelleme: Termux'u tablet uygulaması başlatır (client_device); sunucu kararı kaydeder.
     # baglam_onizle: ayar bu cihazda; istemci uygular (client_pref), sunucu kararı kaydeder.
 
 
@@ -587,6 +643,10 @@ def _undo(db, row):
         _undo_junk(db, row)
     elif remedy == 'bos_eser':
         return _undo_empty_work(db, row)
+    elif remedy == 'kart_gizle':
+        import kart_gorunum
+        _set_rule(db, kart_gorunum.RULE + row['subject'], False)
+        return kart_gorunum.KINDS.get(row['subject'], row['subject'])
     elif remedy == 'guven':
         import trust_system
         trust_system.revoke(db, row['subject'], reason='Sahip Bugün’den geri aldı.')

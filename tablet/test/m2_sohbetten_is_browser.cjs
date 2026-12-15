@@ -12,6 +12,9 @@ sys.path[:0]=['test','sunucu']
 import test_workflow_operations as fixtures
 import atolye,personal_runtime
 fx=fixtures.WorkflowOperationsTest('test_concurrent_retries_claim_only_one_execution');fx.setUp()
+# Cihazda Eşik seri kararı #6'da adıyla geçtiği için Ses ve Yankı'ya bağlı (S24); burada da öyle.
+with atolye.database() as db:
+ atolye.project_center.profile(db,{'work':fx.work,'series':'Ses ve Yankı'})
 print(json.dumps({'url':fx.address,'token':atolye.TOKEN,'work':fx.work}),flush=True)
 try:
  for line in sys.stdin:

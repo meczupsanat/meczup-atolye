@@ -77,6 +77,15 @@ CREATIVE_DNA = {
             ('neon', 'Parlak neon ışık Ses ve Yankı yağlı boya/amber lamba dokusuna aykırı.'),
         ),
     },
+    'genel': {
+        'id': 'genel',
+        'label': 'Genel · Serbest başlangıç (seri kuralı yok)',
+        'rules': (
+            'Bu iş bir sanat serisine bağlı değil: Ses ve Yankı, İz ve Gölge ya da kitap kuralları uygulanmaz; '
+            'sahibin bu iş için verdiği kararlar ve kaynak dayanağı esastır.',
+        ),
+        'forbidden_terms': (),
+    },
     'iz_ve_golge': {
         'id': 'iz_ve_golge',
         'label': 'İz ve Gölge · Üç Konuşmacı ve Kaynak Doğruluk Anayasası',
@@ -217,7 +226,7 @@ PIPELINE_TEMPLATES = {
     },
     'arastirma_tasari': {
         'title': 'Esin ve Trend Taraması -> Tasarı Paketi -> Meczup Onay Sunumu',
-        'dna': 'ses_ve_yanki',
+        'dna': '',  # araştırma şablonu esere seri anayasası yazmaz; eserin kendi bağı belirler
         'stages': (
             {
                 'room': 'analysis',
@@ -279,9 +288,15 @@ def initialize(db):
 
 
 def infer_dna_id(work_row, db=None):
-    """Kitap anayasası yalnız kitabın kendisine (ad: "… Bir Asıldan Arta Kalan"); seri bağı
-    (S24) varsa seri belirler. Eski sürüm adında "kitap"/"şiir" geçen her eseri kitap sayıyordu."""
+    """Seri anayasası türden ya da başlıktaki kelimeden değil, eserin seriye aitliğinden gelir
+    (sahip, 15 Aralık 2026: "şablonlara sıkıştırma atölyeyi", "tahminle de yürüsün"). Atölye aitliği
+    kendisi bulur: eser profilindeki seri bağı / üst eser ya da seri kararının eseri adıyla anması.
+    Bulamazsa sahip eseri oluştururken seçer, Atölye sorar (kavram benzerliği: Hafıza → Seri
+    bağları) ya da sahip sonradan bağlar. Kitap anayasası yalnız kitabın kendisine. Başka her iş,
+    türü ne olursa olsun, "Genel" ile başlar."""
     title = autonomy_policy._fold(work_row['title'])
+    if any(k in title for k in autonomy_policy.BOOK_TITLE_KEYS):
+        return 'muhurlu_kitap'
     lineage = set()
     if db is not None:
         try:
@@ -289,12 +304,20 @@ def infer_dna_id(work_row, db=None):
             lineage, _ = memory_layers.work_lineage(db, work_row['id'])
         except Exception:
             lineage = set()
-    names = ' | '.join(sorted(lineage)) + ' | ' + title
-    if any(k in title for k in autonomy_policy.BOOK_TITLE_KEYS) or autonomy_policy._fold(work_row['kind']) == 'kitap':
-        return 'muhurlu_kitap'
-    if any(k in names for k in ('iz ve golge', 'manco', 'kimseye etmem')):
+    lineage = {n for n in lineage if n != work_row['id']} | {title}
+    if db is not None:
+        try:  # seri kararı eseri adıyla, kesin biçimde anıyor (bağ açılışta yazılır; tek dokunuşla kaldırılır)
+            import memory_unify
+            named = memory_unify.name_series(db, work_row['id'])
+        except Exception:
+            named = ''
+        if named:
+            lineage.add(autonomy_policy._fold(named))
+    if any('iz ve golge' in n for n in lineage):
         return 'iz_ve_golge'
-    return 'ses_ve_yanki'
+    if any(k in n for n in lineage for k in autonomy_policy.BOOK_SERIES_KEYS):
+        return 'ses_ve_yanki'
+    return 'genel'
 
 
 def get_work_dna(db, work):
@@ -307,6 +330,7 @@ def get_work_dna(db, work):
     return {
         'work': work,
         'dna_id': dna_id,
+        'profile_key': dna_id,
         'label': spec['label'],
         'rules': list(spec['rules']) + ([custom] if custom.strip() else []),
         'protect_unpublished': protect,
@@ -317,7 +341,7 @@ def get_work_dna(db, work):
 def save_work_dna(db, data):
     work = studio.field(data, 'work', 32)
     studio.work_row(db, work)
-    dna_id = studio.field(data, 'dna_id', 32, False) or studio.field(data, 'profile_key', 32, False) or 'ses_ve_yanki'
+    dna_id = studio.field(data, 'dna_id', 32, False) or studio.field(data, 'profile_key', 32, False) or 'genel'
     if dna_id not in CREATIVE_DNA:
         raise ValueError('Geçerli yaratıcı DNA şablonunu seç.')
     protect = 1 if data.get('protect_unpublished', dna_id == 'muhurlu_kitap') else 0
@@ -532,8 +556,10 @@ def _template_for_full(goal_text, work_row, db=None):
     if chosen:
         return chosen
     if work_row:
-        dna = infer_dna_id(work_row, db)
-        return {'muhurlu_kitap': 'siir_kitap', 'iz_ve_golge': 'iz_ve_golge'}.get(dna, 'gufte_uctan_uca')
+        dna = get_work_dna(db, work_row['id'])['dna_id'] if db is not None else infer_dna_id(work_row)
+        # Genel işte hazır şablon yok: odaları iş belirler (sahibin kararı, 15 Aralık 2026).
+        return {'muhurlu_kitap': 'siir_kitap', 'iz_ve_golge': 'iz_ve_golge',
+                'ses_ve_yanki': 'gufte_uctan_uca'}.get(dna, '')
     return 'gufte_uctan_uca'
 
 
@@ -543,7 +569,7 @@ def plan_rooms(db, work_row, goal_text, route='meczup', target_room='', target_a
 
     Dönüş: {'mode': selected|template|direct, 'template', 'why', 'stages', 'line'}; her aşamada
     ``waits_for`` (oda) ve ``waits_positions`` (sıra). Tam şablon yalnız açık istekle açılır."""
-    names = [r[0] for r in db.execute('SELECT title FROM works')] if db is not None else []
+    names = meczup_routing.marker_names(db)
     explicit_tpl = TEMPLATE_ALIASES.get(template, template)
     full = meczup_routing.wants_full_process(goal_text)
     plan = {'mode': 'selected', 'template': '', 'why': ''}
@@ -590,7 +616,7 @@ def plan_rooms(db, work_row, goal_text, route='meczup', target_room='', target_a
                              'owner_path': bool(model_plan.get('owner_path')),
                              'suggestion': model_plan.get('suggestion', ''),
                              'suggest_rooms': list(model_plan.get('suggest_rooms') or [])})
-    elif explicit_tpl in PIPELINE_TEMPLATES or full:
+    elif explicit_tpl in PIPELINE_TEMPLATES or (full and _template_for_full(goal_text, work_row, db)):
         tpl = explicit_tpl if explicit_tpl in PIPELINE_TEMPLATES else _template_for_full(goal_text, work_row, db)
         base = [dict(s) for s in PIPELINE_TEMPLATES[tpl]['stages']]
         keys = [s['room'] for s in base]
@@ -723,6 +749,9 @@ def extract_pool_source_excerpts(db, root, work, max_total_chars=14000):
                     text = ''
             elif low.endswith('.docx') and r['size'] <= 8 * 1024 * 1024:
                 text = _read_docx_text(fpath, max_chars=budget)
+            elif low.endswith('.pdf') and r['size'] <= 32 * 1024 * 1024:
+                # Yol haritası 36: havuzdaki PDF metni de ajana ulaşır (önceden hiç okunmuyordu).
+                text = project_center.pdf_text(fpath, max_chars=budget)
             if text.strip():
                 excerpts.append({'kaynak': name, 'icerik': text.strip()})
                 used += len(text)
@@ -1648,7 +1677,12 @@ def launch_chain(database, root, data, *, api_key='', default_gemini_model='', m
                 work_id = studio.identifier()
                 db.execute('INSERT INTO works VALUES(?,?,?,?,?)',
                            (work_id, w_title, w_kind, json.dumps(list(studio.ROOMS)), studio.stamp()))
-                work_source = {'source': 'new', 'why': 'yeni ' + ('araştırma' if w_kind == 'Araştırma' else 'eser')}
+                if studio.field(data, 'create_work_title', 110, False):
+                    work_source = {'source': 'new', 'why': 'yeni ' + ('araştırma' if w_kind == 'Araştırma' else 'eser')}
+                else:
+                    # Yol haritası 8: adı talimattan Atölye verdi; sahibe söylenir, tek dokunuşla değişir.
+                    meczup_routing.mark_auto_named(db, work_id)
+                    work_source = {'source': 'new', 'why': meczup_routing.NAMED_WHY}
                 meczup_routing.adopt_new_work(db, work_id)
         work_row = dict(studio.work_row(db, work_id))
         chosen_tpl, stages, room_plan = build_stages(db, work_row, goal_text, route=route,
@@ -2108,7 +2142,7 @@ def add_stage(db, root, run_id, room, reason, *, api_key='', default_gemini_mode
         raise ValueError(f"{room_files.ROOM_NAMES[room]} zaten bu işte.")
     goal_text = contract.get('goal', '')
     work_id = run['work']
-    names = [r[0] for r in db.execute('SELECT title FROM works')]
+    names = meczup_routing.marker_names(db)
     path = owner_path.extract(goal_text, names)
     ordered = bool(path and any(path['waits'].values()))
     waited = {p for s in stages for p in (s.get('waits_positions') or [])}

@@ -62,7 +62,7 @@ function renderS30Gmail(data, reload) {
     box.append(card);
   }
   const form = element('details');
-  form.append(element('summary', 'Elle seçenekler · yeni yanıt taslağı'));
+  form.append(element('summary', elleLabel(form, 'Elle seçenekler · yeni yanıt taslağı')));
   const to = studioControl('input', {type: 'email', required: true, maxLength: 250, placeholder: 'alici@ornek.com'});
   const subject = studioControl('input', {required: true, maxLength: 300, placeholder: 'Konu'});
   const body = studioControl('textarea', {required: true, maxLength: 20000, rows: 6});

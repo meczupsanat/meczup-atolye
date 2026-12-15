@@ -440,9 +440,9 @@ def status(db, ctx=None):
                       'device': row['device'], 'stale_version': row['version'] != build_info.VERSION}
     out['progress'] = _progress(answers, sweep)
     out['current'] = _step_view(db, current, ctx, answers.get(current), sweep) if current else None
-    out['watching'] = [{**w, 'group': kabul_adimlari.GROUPS[STEP[w['id']]['group']], 'do': STEP[w['id']]['do'][:90]}
+    out['watching'] = [{**w, 'group': kabul_adimlari.GROUPS[STEP[w['id']]['group']], 'do': studio.clip(STEP[w['id']]['do'], 90)}
                        for w in sweep['watching']]
-    out['steps'] = [{'id': s['id'], 'group': s['group'], 'do': s['do'][:90], 'mode': kabul_kendisi.mode_of(s['id']),
+    out['steps'] = [{'id': s['id'], 'group': s['group'], 'do': studio.clip(s['do'], 90), 'mode': kabul_kendisi.mode_of(s['id']),
                      'answer': answers.get(s['id'], {}).get('answer')} for s in STEPS]
     return out
 
@@ -570,8 +570,20 @@ def back(db, ctx=None):
     row = _session(db)
     if not row:
         raise ValueError('Açık bir kabul oturumu yok.')
-    idx = ORDER.index(row['current']) if row['current'] in STEP else len(ORDER)
-    return goto(db, {'step': ORDER[max(0, idx - 1)]}, ctx)
+    # Yol haritası 2: Geri, sahibe sorulabilen bir önceki adıma gider. Eskiden 110 adımlık tam listede
+    # bir önceki adımı seçiyordu; o adım Atölye'nin kendi yaptığı bir adımsa status() onu atlayıp yine
+    # bulunduğun adıma dönüyordu (Geri çalışmıyor gibi görünüyordu).
+    sweep = _sweep(db, row, ctx)
+    allowed = _presentable(sweep)
+    answers = _answers(db, row['id'])
+    current = row['current'] if row['current'] in allowed else _next_step(answers, row['current'] or None, allowed)
+    idx = ORDER.index(current) if current in STEP else len(ORDER)
+    previous = next((sid for sid in reversed(ORDER[:idx]) if sid in allowed), '')
+    if not previous:
+        out = status(db, ctx)
+        out['at_start'] = True  # ilk sorulan adımdasın; geri gidilecek adım yok
+        return out
+    return goto(db, {'step': previous}, ctx)
 
 
 def pause(db):

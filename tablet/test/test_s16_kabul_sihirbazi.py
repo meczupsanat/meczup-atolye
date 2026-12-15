@@ -105,6 +105,26 @@ class WizardTests(unittest.TestCase):
         self.assertEqual((row['version'], row['answer'], row['note']), (build_info.VERSION, 'yes', 'Şerit tamam'))
         self.assertTrue(row['answered'].startswith('20'))
 
+    def test_back_returns_to_the_previous_step_that_was_asked(self):
+        # Yol haritası 2: Geri, aradaki Atölye'nin kendi yaptığı adımları atlayıp sana sorulan bir önceki
+        # adıma gider; eskiden aynı adıma geri dönüyordu.
+        state = self.call(action='start')
+        first = state['current']['id']
+        self.assertTrue(self.call(action='back').get('at_start'))
+        self.assertEqual(self.fx.api('/api/kabul')['current']['id'], first)
+        visited = [first]
+        for _ in range(4):
+            state = self.call(action='answer', step=state['current']['id'], answer='skip')
+            visited.append(state['current']['id'])
+        order = [s['id'] for s in kabul_adimlari.STEPS]
+        between = order[order.index(visited[-2]) + 1:order.index(visited[-1])]
+        for back_to in reversed(visited[:-1]):
+            state = self.call(action='back')
+            self.assertEqual(state['current']['id'], back_to)
+            self.assertFalse(state.get('at_start'))
+        self.assertTrue(self.call(action='back').get('at_start'))
+        self.assertTrue(all(kabul_kendisi.mode_of(sid) != 'owner' for sid in between))
+
     def test_later_steps_come_back_at_the_end_and_session_finishes(self):
         state = self.call(action='start')
         later = state['current']['id']

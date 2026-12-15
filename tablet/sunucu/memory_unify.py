@@ -216,6 +216,15 @@ def _series_decisions(db):
         "SELECT * FROM memory_decisions WHERE state='active' AND scope_kind='series' ORDER BY created")]
 
 
+def series_names(db):
+    """Seri kararı olan seriler (eser oluştururken seçilecek liste)."""
+    names = []
+    for d in _series_decisions(db):
+        if d['scope_key'] not in names:
+            names.append(d['scope_key'])
+    return names
+
+
 def unlinked_works(db):
     """Works that no series decision can reach (no parent, no series in the profile)."""
     keys = {_folded(d['scope_key']) for d in _series_decisions(db)}
@@ -258,14 +267,57 @@ def _candidates(db):
             if _phrase_in(title, text) or _phrase_in(key, title):
                 entry = found.setdefault((work['work'], key), {
                     'work': work['work'], 'title': work['title'], 'series': series, 'because': []})
+                entry['concept'] = False
                 if decision['title'] not in entry['because']:
                     entry['because'].append(decision['title'])
+    # GEL-027 §3.1 (sahip, 15 Aralık 2026): adı geçmeyen ama serinin kavramlarıyla örtüşen eser
+    # kendiliğinden bağlanmaz, yalnız sorulur ("ses", "gece" gibi tek kelime yetmez).
+    for work in unlinked_works(db):
+        stems = _concept_stems(db, work['work'], work['title'])
+        if len(stems) < CONCEPT_MIN_SHARED:
+            continue
+        for decision in decisions:
+            series = decision['scope_key']
+            key = _folded(series)
+            if (work['work'], key) in found or reviewed.get((work['work'], key)) == 'declined':
+                continue
+            shared = stems & _stems_of(decision['title'] + ' ' + decision['note'])
+            if len(shared) >= CONCEPT_MIN_SHARED:
+                found[(work['work'], key)] = {'work': work['work'], 'title': work['title'], 'series': series,
+                                              'because': [decision['title']], 'concept': True}
     return list(found.values())
+
+
+CONCEPT_MIN_SHARED = 2
+
+
+def _stems_of(text):
+    return {t[:5] for t in work_context.terms(text) if not t.startswith('@') and len(t) >= 5}
+
+
+def _concept_stems(db, work, title):
+    """Eserin kendi sözleri: adı ve profil tercihleri (0 token)."""
+    text = title or ''
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='project_profiles'").fetchone():
+        row = db.execute('SELECT preferences FROM project_profiles WHERE work=?', (work,)).fetchone()
+        if row:
+            text += ' ' + (row['preferences'] or '')
+    return _stems_of(text)
+
+
+def name_series(db, work):
+    """Seri kararı bu eseri adıyla, tek seriye ve kesin biçimde anıyorsa o seri (bağ henüz yazılmadan)."""
+    for item in _unambiguous(_candidates(db)):
+        if item['work'] == work:
+            return item['series']
+    return ''
 
 
 def _unambiguous(candidates):
     per_work = {}
     for item in candidates:
+        if item.get('concept'):
+            continue  # kavram benzerliği tek başına bağ kurmaz, sorulur
         per_work.setdefault(item['work'], []).append(item)
     sure = []
     for items in per_work.values():

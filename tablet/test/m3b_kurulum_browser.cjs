@@ -25,6 +25,8 @@ subtitle_input(fx)
 calls = []
 cues = json.dumps({'cues': [{'start_ms': 0, 'end_ms': 500, 'text': 'Yalnız örnek kayıt.'}]})
 def fake_gemini(model, action, payload, key):
+    # countTokens ücretsiz bütçe ölçümü (yol haritası 4: bilinen model fiyatı); yalnız asıl çağrı sayılır.
+    if action == 'countTokens': return {'totalTokens': 1200}
     calls.append(model)
     return {'candidates': [{'content': {'parts': [{'text': cues}]}}]}
 atolye.API_KEY = 'fake-account-key'
@@ -81,7 +83,7 @@ finally:
     for (const old of ['Bu WAV için 1 saatlik Döküm paylaşımını onayla', 'Araç, kapsam ve maliyeti önizle', 'Onaylı döküm çağrısını başlat'])
       assert.equal(await dokum.getByRole('button', {name: old, exact: true}).count(), 0, old);
     assert.equal(await dokum.locator('input[type="checkbox"]').count(), 0, 'ayrı onay kutusu yok');
-    await dokum.getByText(/maliyet bilinmiyor/).first().waitFor();
+    await dokum.getByText(/bildiği model fiyatıyla/).first().waitFor();
     assert.equal(await providerCalls(), 0);
     await dokum.getByLabel('Paylaşılacak WAV (en çok 8 MB)', {exact: true}).selectOption({label: 'altyazi-konusma.wav'});
     await dokum.getByRole('button', {name: 'Bu WAV’ı Google’a gönder ve dökümü başlat (1 çağrı)', exact: true}).click();

@@ -67,6 +67,44 @@ class B4NightTest(unittest.TestCase):
         self.assertEqual(row['state'], 'pending')                         # kendiliğinden etkinleşmez
         self.assertIn('Gece öğrenmesi: 1 kural önerisi damıtıldı.', notes)
 
+    def test_model_call_runs_without_holding_the_database_lock(self):
+        # Yol haritası 35: ağ çağrısı sürerken başka bir iş veritabanına yazabilmeli.
+        import sqlite3
+        cand = self.three()
+        writable = []
+
+        def model(prompt):
+            other = sqlite3.connect(atolye.DB, timeout=0)
+            try:
+                other.execute('BEGIN IMMEDIATE'); other.execute('ROLLBACK'); writable.append(True)
+            except sqlite3.OperationalError:
+                writable.append(False)
+            finally:
+                other.close()
+            return self.model(prompt)
+
+        got = self.run_night(model=model)
+        self.assertEqual(got['distilled'], 1)
+        self.assertEqual(writable, [True])
+        with atolye.database() as db:
+            row = db.execute('SELECT proposed_instructions FROM skill_growth_candidates WHERE id=?', (cand,)).fetchone()
+        self.assertTrue(row['proposed_instructions'].startswith('Damıtılmış kural: '))
+
+    def test_owner_decision_during_model_call_is_not_overwritten(self):
+        cand = self.three()
+
+        def model(prompt):
+            with atolye.database() as db:
+                db.execute("UPDATE skill_growth_candidates SET state='rejected' WHERE id=?", (cand,))
+            return self.model(prompt)
+
+        got = self.run_night(model=model)
+        self.assertEqual(got['distilled'], 0)
+        with atolye.database() as db:
+            row = db.execute('SELECT proposed_instructions,state FROM skill_growth_candidates WHERE id=?', (cand,)).fetchone()
+        self.assertEqual(row['state'], 'rejected')
+        self.assertFalse(row['proposed_instructions'].startswith('Damıtılmış kural: '))
+
     def test_without_free_model_nothing_is_called_and_no_line(self):
         self.three()
         got = self.run_night(model=None)

@@ -81,10 +81,33 @@ function workChoiceLine(choice, done, className = 'chat-select-ask work-choice')
   return line;
 }
 
+// Yol haritası 3: pencere açılıp verisi gelmezse boş ya da yarım kalmasın. İşlem sırasında yeni açılan
+// pencere hata verirse nedeni pencerenin kendisinde tek satır olarak yazılır (kısa bildirim kaybolup gidiyordu).
+function studioOpenPanel() {
+  const host = typeof byId === 'function' ? byId('desk-content') : null;
+  return host ? host.querySelector('.studio-panel') : null;
+}
+
+function studioPanelFailed(before, error, {onlyEmpty = false, withinMs = 0} = {}) {
+  const panel = studioOpenPanel();
+  if (!panel || panel === before || panel.querySelector('.studio-load-failed')) return false;
+  if (withinMs && Date.now() - Number(panel.dataset.openedAt || 0) > withinMs) return false;
+  const content = [...panel.children].filter(node => node.tagName !== 'H2' && !node.classList.contains('studio-back-btn'));
+  if (onlyEmpty && content.length) return false;
+  const reason = String((error && error.message) || error || '').trim() || 'Atölye bir cevap alamadı.';
+  const line = element('p', (content.length ? 'Bu pencerenin bir kısmı yüklenemedi: ' : 'Bu pencere yüklenemedi: ') + reason,
+    'studio-message studio-load-failed');
+  line.setAttribute('role', 'alert');
+  const heading = panel.querySelector('h2');
+  if (heading) heading.after(line); else panel.prepend(line);
+  return true;
+}
+
 async function studioAction(control, handler) {
   control.disabled = true;
+  const before = studioOpenPanel();
   try { await handler(); }
-  catch (error) { notify(error.message, true); }
+  catch (error) { if (!studioPanelFailed(before, error)) notify(error.message, true); }
   finally { control.disabled = control.dataset.keepDisabled === 'true'; }
 }
 
@@ -123,6 +146,7 @@ function studioSection(title, style = 'wide') {
   const panel = element('section', '', 'panel studio-panel');
   panel.dataset.dialogStyle = style;
   panel.dataset.panelTitle = title;
+  panel.dataset.openedAt = String(Date.now());
   if (studioPanelStack.length) {
     const prevEntry = studioPanelStack[studioPanelStack.length - 1];
     const backBtn = studioButton('← ' + prevEntry.title, () => {
@@ -143,6 +167,44 @@ function studioSection(title, style = 'wide') {
 
 function queryPath(path, params) {
   return path + '?' + new URLSearchParams(params);
+}
+
+// Yol haritası 6: kaynak adresi kartta uzun ham adres değil, dokunulabilir kısa ad (ör. news.google.com).
+function studioSourceLink(url) {
+  let parsed;
+  try { parsed = new URL(String(url)); } catch { return element('span', String(url || '')); }
+  return studioLink(parsed.hostname.replace(/^www\./, ''), parsed.href);
+}
+
+function studioSourceUrls(text) {
+  return [...new Set(String(text || '').match(/https:\/\/[^\s)<>"']+/g) || [])];
+}
+
+// Eski kayıtlardaki "(Kaynak: https://…)" ekini ve "X — X" tekrarını gösterirken ayıklar.
+function studioSourceText(text) {
+  let out = String(text || '').replace(/\s*\(Kaynak: https?:\/\/[^)]*\)/g, '').trim();
+  const parts = out.split(' — ');
+  if (parts.length === 2) {
+    const key = value => value.toLocaleLowerCase('tr').replace(/[^\p{L}\p{N}]/gu, '');
+    const [head, body] = parts.map(key);
+    if (body && (body === head || head.startsWith(body))) out = parts[0].trim();
+  }
+  return out;
+}
+
+function studioSourceLine(label, urls) {
+  const line = element('p', '', 'sub');
+  line.append(document.createTextNode(label + ': '));
+  urls.forEach((url, index) => {
+    if (index) line.append(document.createTextNode(' · '));
+    line.append(studioSourceLink(url));
+  });
+  return line;
+}
+
+// "[Düzeltme notu uygulandı: …]" iç notu paylaşım metninde görünmez (eski kayıtlarda kalmış olabilir).
+function studioWithoutInternalNote(text) {
+  return String(text || '').replace(/\s*\[Düzeltme notu uygulandı:[^\]]*\]/g, '').trim();
 }
 
 function studioLink(label, url) {
@@ -166,7 +228,7 @@ async function showWorks(edit = null) {
   create.append(element('summary', edit ? 'Eser ve oda erişimini düzenle' : 'Yeni eser'));
   const {form, action} = studioForm(edit ? 'Eseri güncelle' : 'Eseri oluştur', async () => {
     const id = await api('/api/eser', {
-      id:edit?.id || '', title: title.value, kind: kind.value,
+      id:edit?.id || '', title: title.value, kind: kind.value, series: series?.value || '',
       rooms: [...checks.querySelectorAll('input:checked')].map(control => control.value)
     });
     await showWork(id.id);
@@ -202,7 +264,12 @@ async function showWorks(edit = null) {
     });
   }
   fieldset.append(element('legend', 'Erişecek odalar (türe göre otomatik seçilir)'), checks);
-  form.append(studioField('Eser adı', title), studioField('Tür', kind), fieldset, action);
+  // Seri bağı açık seçimdir (sahibin kararı, 15 Aralık 2026): seri kuralları yalnız bağlanan esere uygulanır.
+  // Sonradan Hafıza → Seri bağları'ndan bağlanır ya da kaldırılır.
+  const series = !edit && (data.series_names || []).length
+    ? studioSelect([['', 'Seriye bağlı değil'], ...data.series_names.map(name => [name, name])]) : null;
+  form.append(studioField('Eser adı', title), studioField('Tür', kind),
+    ...(series ? [studioField('Seri', series)] : []), fieldset, action);
   create.append(form);
   if (edit) {
     const delBtn = studioButton('Eseri sil', async () => {
@@ -1382,7 +1449,7 @@ async function showPublication(draft = {}, selectedId = '', connections = false)
     }
     const editor = element('details');
     editor.open = Boolean(draft.title);
-    editor.append(element('summary', draft.id ? 'Yayın taslağını düzelt' : 'Elle seçenekler · yeni yayın taslağı'));
+    editor.append(element('summary', elleLabel(editor, draft.id ? 'Yayın taslağını düzelt' : 'Elle seçenekler · yeni yayın taslağı')));
     const platform = studioSelect(status.platforms.map(value => [value, value]));
     const mode = studioSelect(Object.entries(publicationModes));
     const account = studioControl('input', {required:true, maxLength:100, placeholder:'Kanal veya hesap adı'});
@@ -1862,7 +1929,59 @@ async function showGoogleReports() {
   panel.append(elleSecenekler(form.form, output));
 }
 
+// Yol haritası 23: "Bu sürümde ne değişti". Yeni sürümün ilk açılışında Bugün'ün başında tek satır bağlantı
+// durur (açılır pencereyle araya girmez); dokununca pencere açılır ve satır kalkar. Sahibin dilinde yazılır.
+let releaseNotesWaiting = null;
+async function checkReleaseNotes() {
+  if (isPhone || (typeof arayuzTuruKipi !== 'undefined' && arayuzTuruKipi)) return null;
+  const data = await api('/api/surum-notlari').catch(() => null);
+  if (!data || !data.lines?.length) return null;
+  let seen = '';
+  try { seen = localStorage.getItem('meczup-gorulen-surum') || ''; } catch {}
+  releaseNotesWaiting = seen === data.version ? null : data;
+  byId('open-today').classList.toggle('has-release', Boolean(releaseNotesWaiting));  // Bugün düğmesinde küçük nokta
+  if (releaseNotesWaiting) refreshToday(true);
+  return releaseNotesWaiting;
+}
+
+function showReleaseNotes(data) {
+  try { localStorage.setItem('meczup-gorulen-surum', data.version); } catch {}
+  releaseNotesWaiting = null;
+  byId('open-today').classList.remove('has-release');
+  const panel = studioSection('Bu sürümde ne değişti');
+  panel.append(element('p', 'Sürüm ' + data.version + '. Bir pencere boş ya da hatalı açılırsa Hata kaydına kendiliğinden düşer.'));
+  const list = element('ul');
+  for (const line of data.lines) list.append(element('li', line));
+  panel.append(list);
+  return panel;
+}
+
+function releaseNotesLink() {
+  const data = releaseNotesWaiting;
+  const link = element('a', 'Yeni sürüm ' + data.version + ': ne değişti?', 'today-release');
+  link.href = '#';
+  link.addEventListener('click', event => {
+    event.preventDefault();
+    showReleaseNotes(data);
+    link.remove();
+  });
+  return link;
+}
+
+// Yol haritası 21: "Kuyrukta ve yürüyen" kartı göründü mü, açıldı mı (yalnız tür ve gün; 0 token).
+// Görülüp hiç açılmayan tür için Bugün'e "gelmesin mi?" önerisi düşer; karar ve duran iş kartı sayılmaz.
+const todaySeenSent = new Map();
+function todayReportSeen(items) {
+  if (isPhone) return;
+  const now = Date.now();
+  const fresh = [...new Set(items.map(item => item.kind))].filter(kind => now - (todaySeenSent.get(kind) || 0) > 600000);
+  if (!fresh.length) return;
+  for (const kind of fresh) todaySeenSent.set(kind, now);
+  api('/api/kart-gorunum', {seen: fresh}).catch(() => {});
+}
+
 async function openTodayItem(item) {
+  if (item.lane === 'running' && !isPhone) api('/api/kart-gorunum', {opened: item.kind}).catch(() => {});
   // M15: sohbet sorusu ve plan bekleyen iş sohbette doğar; dokununca sohbet açılır (karar satırdaki düğmelerde).
   if ((item.kind === 'chat_offer' || item.kind === 'plan_wait' || item.kind === 'owner_need') && typeof showMeczupChat === 'function') return showMeczupChat('', true);
   if (item.kind === 'publication') return showPublication({}, item.id);
@@ -1971,31 +2090,36 @@ function renderToday(data) {
   for (const item of data.items) groups.get(item.lane).push(item);
   const quiet = data.items.length === 0;
   const lanes = [todayBrief(data.brief, quiet)];
+  if (releaseNotesWaiting) lanes.unshift(releaseNotesLink());
   for (const [key, label, empty] of todayLanes) {
     const items = groups.get(key);
     if (!items.length) continue;
     const lane = element('details', '', 'today-lane');
     lane.open = todayOpenLanes.has(key) && items.length > 0;
+    const shown = todayExpanded.has(key) ? items : items.slice(0, 5);
     lane.addEventListener('toggle', () => {
       if (lane.open) todayOpenLanes.add(key);
       else todayOpenLanes.delete(key);
+      if (lane.open && key === 'running') todayReportSeen(shown);
     });
+    if (lane.open && key === 'running') todayReportSeen(shown);
     const heading = element('summary', '', 'today-lane-head');
     heading.append(element('span', label), element('span', String(items.length)));
     lane.append(heading);
     if (!items.length) lane.append(element('p', empty, 'today-empty'));
     const list = element('ul');
-    for (const item of todayExpanded.has(key) ? items : items.slice(0, 5)) {
+    for (const item of shown) {
       const row = element('li');
       const control = studioButton('', () => openTodayItem(item));
       control.className = 'today-item';
-      const kind = {
+      const kinds = {
         team:'Ekip', agent:'Ajan', publication:'Yayın', production:'Üretim',
         hierarchy:'Meczup Paketi', character_post:'Otomatik Paylaşım',
         comment:'Yorum Yanıtı', specialist_suggestion:'Uzman Önerisi',
         research_pitch:'Bağımsız Araştırma Önerisi', skill_growth:'Beceri Gelişimi', owner_action:'Otomasyon önerisi',
         chat_offer:'Sohbet sorusu', plan_wait:'Meczup', owner_need:'Meczup soruyor'
-      }[item.kind] || item.kind;
+      };
+      const kind = kinds[item.kind] || item.kind;
       const detail = item.kind === 'team' ? roomNames[item.detail] || item.detail : item.detail;
       const key = todayItemKey(item);
       if (key) row.dataset.key = key;
@@ -2007,6 +2131,9 @@ function renderToday(data) {
       control.append(element('span', [item.work_title, kind].filter(Boolean).join(' · '), 'today-context'),
         element('strong', item.title),
         element('span', [item.status, detail, due].filter(Boolean).join(' · '), 'today-meta'));
+      // Yol haritası 20: aynı olayın öteki satırları ayrı kart olmaz; bu kartın altında görünür.
+      if (item.also?.length) control.append(element('span', 'Aynı olay: ' + item.also
+        .map(other => [kinds[other.kind] || other.kind, other.status].filter(Boolean).join(' · ')).join('; '), 'today-also'));
       row.append(control);
       // Duran Meczup işi: neden satırda; tek dokunuşla yeniden dene.
       if (item.kind === 'hierarchy' && item.lane === 'blocked') row.append(studioButton('Yeniden dene', async () => {
@@ -2051,6 +2178,23 @@ function todayItemKey(item) {
 }
 
 // M4: otomasyon önerisi — uygula (bu cihazdaki ayar istemcide değişir) · Hayır. Uygulanınca özette Geri al satırı.
+function atolyeUpdate(version) {
+  const bridge = window.AtolyeUpdate;
+  if (typeof bridge?.postMessage !== 'function') {
+    return Promise.resolve({started: false, reason: 'Güncelleme yalnız tabletteki Atölye uygulamasından başlar.'});
+  }
+  return new Promise(resolve => {
+    const timer = setTimeout(() => resolve({started: false, reason: 'Termux yanıt vermedi.'}), 120000);
+    bridge.onmessage = event => {
+      clearTimeout(timer);
+      let data = {};
+      try { data = JSON.parse(event.data); } catch {}
+      resolve({started: data.started === true, reason: String(data.reason || '')});
+    };
+    bridge.postMessage(String(version || ''));
+  });
+}
+
 function todayOwnerActions(item, after = () => refreshToday(true)) {
   // M18: ajanın sahipten istediği malzeme/onay (cevap kutusu) ya da Meczup'un oda önerisi — aynı iki dokunuş;
   // "Hayır" ihtiyaçta "gerek yok, varsayımla sürdür", öneride "ekleme" demektir. Sohbette cevaplanırsa buradan kalkar.
@@ -2074,8 +2218,14 @@ function todayOwnerActions(item, after = () => refreshToday(true)) {
     if (action === 'apply' && item.client_pref) {
       try { localStorage.setItem('meczup-ayar-' + item.client_pref, item.client_value); } catch {}
     }
+    // Yol haritası 24: "Güncelle" Termux'u tablet uygulamasından başlatır; başlamazsa satır açık kalır.
+    if (action === 'apply' && item.client_device === 'update') {
+      const started = await atolyeUpdate(item.subject);
+      if (!started.started) return notify(started.reason || 'Güncelleme başlatılamadı.', true);
+    }
     await api('/api/model-bildirim', {id: item.id, action});
     await after();
+    if (action === 'apply' && item.client_open === 'sonraki-tur' && typeof openNextRound === 'function') await openNextRound();
   };
   return [...(input ? [input] : []), studioButton(item.apply_label || 'Uygula', decide('apply')),
     studioButton('Hayır', decide('decline'))];
@@ -2106,6 +2256,11 @@ function todayOfferActions(item, row, after = () => refreshToday(true)) {
 
 // M15: Android bildirimine dokununca (TabletActivity) Bugün açılır, ilgili bölüm genişler, satıra gidilir.
 window.atolyeOpen = async function atolyeOpen(target, key = '') {
+  if (target === 'meczup') {  // yol haritası 26: Android'den paylaşılan dosya Meczup sohbetine düştü
+    if (typeof deskDialog !== 'undefined' && deskDialog?.open) deskDialog.close();
+    if (typeof showMeczupChat === 'function') await showMeczupChat('', true);
+    return;
+  }
   if (target !== 'onay') return;
   if (isPhone) { if (typeof setPhoneTab === 'function') setPhoneTab('approvals'); return; }
   if (typeof deskDialog !== 'undefined' && deskDialog?.open) deskDialog.close();
@@ -2277,9 +2432,18 @@ function elleSecenekler(...children) {
   return details;
 }
 
+// Yol haritası 13: "Elle seçenekler · X" ekranda kutu değil, küçük "elle yap · X" bağlantısı olarak durur.
+function elleLabel(details, label) {
+  if (!/^Elle seçenekler/.test(label)) return label;
+  details.classList.add('elle');
+  const rest = label.replace(/^Elle seçenekler\s*·?\s*/, '');
+  return rest ? 'elle yap · ' + rest : 'elle yap';
+}
+
 function companyDetails(label) {
   const details = element('details');
-  details.append(element('summary', label));
+  // Yol haritası 13: "Elle seçenekler" kutu değil, küçük "elle yap" bağlantısı (stil.css details.elle).
+  details.append(element('summary', elleLabel(details, label)));
   return details;
 }
 

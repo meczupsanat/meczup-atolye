@@ -335,7 +335,7 @@ def parse_tags(text):
     return clean, found
 
 
-EXTERNAL = ('drive', 'trade', 'result', 'video', 'report')  # dış servis ya da kendi işlemini açan işler: ``HOOKS`` ile
+EXTERNAL = ('drive', 'trade', 'result', 'video', 'report', 'paylasim')  # dış servis ya da kendi işlemini açan işler: ``HOOKS`` ile
 HOOKS = {}  # atolye.py doldurur: drive_search(text) · drive_import(work, file) · trade(work, side, symbol, qty) ·
 #             result_link(work, room, agent, hint) → (cevap, bekleyen|None)
 

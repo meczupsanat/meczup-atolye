@@ -57,8 +57,22 @@ Sahip: "hepsini yapacağız." Büyüklük: küçük = bir çalışma oturumu, or
 | 9 | Çelişen sayılar ve boş ilke formları | Küçük |
 | 10 | Gece yedeği alınmayınca kendisi yeniden denesin | Küçük |
 | 11 | Termux güncelleme betiği: imza parmak izi okuma, Huawei'de dosya açma, GitHub bağlantısı | Küçük |
-| 12 | Cihazda doğrulanacaklar: etiketsiz mavi kutucuk, Redaktör bağlam paneli, "Senfoni" eserinin kaynağı | Küçük |
+| 12 | Cihazda doğrulanacaklar: etiketsiz mavi kutucuk, Redaktör bağlam paneli, "Senfoni" eserinin kaynağı; ekran kapalıyken uzun işin durup durmadığı (WakeLock, 14 Aralık incelemesi; manifestte izin yok, cihaz kanıtı yok); sunucu durdurulunca ekranın yeniden açılıp açılmadığı | Küçük |
 | 13 | Tasarım düzeni (şart): kutu içinde kutu yok, dar satır, hiyerarşi, boşluk; "Elle seçenekler" tek küçük "elle yap" bağlantısına iner | Büyük |
+
+### A-Ek. Hafıza Sarayı incelemesinden gelen düzeltmeler (14 Aralık)
+
+Sahip (14 Aralık): "5 düzeltme nedir bunlar eğer yapılmalıysa yapalım tabi kurulum öncesi". Kaynak: [GEL-027](../gelistirmeler/GEL-027-hafiza-sarayi-ve-evrensel-irade-mimarisi.md) (Taslak PR #51, bu dala birleştirildi) notundaki iddiaların kodda doğrulananları. Kurulumu değiştirmez, ekrana yeni pencere eklemez.
+
+| # | Ne | Büyüklük |
+|---|---|---|
+| 34 | Temiz kurulumda yedekten geri yükleme: ilk açılışın kurduğu boş veri klasörü yedeğe engel olmasın (kenara alınır); hata olunca asıl Türkçe neden ekranda; sahip durdurunca Atölye kendiliğinden yeniden başlamasın | Küçük |
+| 35 | Gece öğrenmesi model çağrısını veritabanı yazma kilidi açıkken yapmasın | Küçük |
+| 36 | Havuzdaki ve okunan kaynaktaki PDF'in metni ajana ulaşsın; trend sentezi kaynak başına 500 harfte kesilmesin | Küçük |
+| 37 | Sahibin onayladığı uzman çoklu oda yönlendirmesinde odanın ilk ajanıyla ezilmesin | Küçük |
+| 38 | "Satılabilir / Etsy / Gumroad" sözü tek başına işi PDF ürününe çevirmesin | Küçük |
+| 39 | Sanat dışı yeni işe Ses ve Yankı sahne/vokal kuralı yapışmasın ("Genel" anayasa); tek eser ya da son sohbet, açıkça başka konudaki işi eski esere bağlamasın (GEL-027 C-Ek 1, sahip 15 Aralık: "Yap") | Küçük |
+| 40 | Seri aitliği türden/başlık kelimesinden değil, seriye aitlikten (sahip 15 Aralık: "şablonlara sıkıştırma atölyeyi", "tahminle de yürüsün"): seri bağı ya da seri kararının eseri adıyla anması → bağ kendiliğinden; yalnız kavram benzerliği → Atölye sorar; yeni eser formunda isteğe bağlı seri seçimi; 39'daki tür/kelime kuralı kaldırıldı. Başla belgesine gerçek `main` durumu yazıldı | Küçük |
 
 ### B. Kapanış: sürümü `main`e almak
 
@@ -98,6 +112,8 @@ Sahip: "hepsini yapacağız." Büyüklük: küçük = bir çalışma oturumu, or
 ## 5. Çalışma sırası (sahip, 13 Aralık 23:40)
 
 Sahip: "evet önerdiğin yoldan gidelim." İlk 5 düzeltme (1–5) bitince ekranlara dokunmayan dört yeni özellik sıraya girer: model harcaması (25), kolay kurulum paketleri (29), "Paylaş → Meczup Atölye" (26), yayın öncesi hak kapısı (27). Bunlar tasarım düzeltmesini beklemez, ama hepsi aynı haftalık kullanım sınırını paylaştığı için aynı anda değil sırayla yapılır. Kalan düzeltmeler (6–12) ve tasarım (13) bunları izler; ekran ve kart özellikleri (19–24, 28) tasarımdan sonra gelir.
+
+İnceleme sonrası (14 Aralık): A-Ek (34–38) PR #50 dalında yapıldı; 15 Aralık'ta sahibin onayıyla C-Ek'in ilk parçası da 39 olarak eklendi. Aynı incelemenin önerdiği büyük işler (yaşayan iş sınıfları, yerel bilgi kasası, açık veri kapıları, tablo birleştirme) sahip ayrıca karar verince C ve D'ye eklenir.
 
 ## 6. Sıradaki adım
 

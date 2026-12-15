@@ -28,7 +28,8 @@ REPLY_DAYS = 7
 OTHER = {'campaign_result': 'kampanya_sonuc', 'publication_link': 'elle_yayin',
          'cover_choice': 'kapak',  # GEL-026-C4: kapak son seçimi
          'mail_recipients': 'eposta_teslim',  # GEL-026-D1: e-postanın alıcıları
-         'inner_silence': 'istasyon_isleri'}  # GEL-026-D4: kayıt içi uzun sessizlik kısaltılsın mı
+         'inner_silence': 'istasyon_isleri',  # GEL-026-D4: kayıt içi uzun sessizlik kısaltılsın mı
+         'release_rights': 'hak_kapisi'}  # yol haritası 27: yayından önce dış dosyanın kaynağı ve lisansı
 
 
 def _other(kind):
@@ -354,6 +355,12 @@ def items(db, work=''):
                         'work_title': titles.get(need['work'], ''), 'title': need['text'][:160], 'from': 'Meczup',
                         'question': 'Meczup soruyor', 'created': need['created'], 'goal': _goal(db, need['run']),
                         'apply_label': 'Adresleri kaydet', 'needs_answer': True})
+            continue
+        if need['kind'] == 'release_rights':  # yol haritası 27: yayın öncesi hak kapısı
+            out.append({'kind': 'owner_need', 'id': need['id'], 'need_kind': need['kind'], 'work': need['work'],
+                        'work_title': titles.get(need['work'], ''), 'title': need['text'][:160], 'from': 'Meczup',
+                        'question': 'Meczup soruyor', 'created': need['created'], 'goal': 'Yayın öncesi kaynak',
+                        'apply_label': 'Kaynağı kaydet', 'needs_answer': True})
             continue
         if need['kind'] == 'inner_silence':  # GEL-026-D4: kaydın içine yalnız sahibin "evet"iyle dokunulur
             out.append({'kind': 'owner_need', 'id': need['id'], 'need_kind': need['kind'], 'work': need['work'],

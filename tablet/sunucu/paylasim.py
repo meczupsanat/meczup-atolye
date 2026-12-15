@@ -1,0 +1,136 @@
+"""Yol haritası 26 · Dİ-9 · Android "Paylaş → Meczup Atölye" (13 Aralık 2026).
+
+WhatsApp'tan, galeriden ya da dosya yöneticisinden paylaşılan dosya doğrudan Meczup sohbetine düşer. Eser şu sırayla
+bulunur: ajanın beklediği malzeme → son saatlerin sohbet eseri → dosya adında geçen eser adı. Hiçbiri yoksa dosya
+sessizce son esere bağlanmaz: bir kenarda bekler ve Meczup tek satırla “Hangi esere ekleyeyim?” diye sorar. Sahibin
+cevabı (eser adı) ``sohbet_eylem.pending_reply`` ile 0 token sonuçlanır; dosya o anda esere girer.
+"""
+import json
+import shutil
+import time
+from datetime import datetime
+
+import meczup_ihtiyac
+import meczup_routing
+import sohbet_eylem
+import work_context
+import workspace_tools as studio
+
+FOLDER = 'paylasim-bekleyen'
+GROUP_SECONDS = 300  # art arda paylaşılan dosyalar tek soruda toplanır
+KEEP_SECONDS = 2 * sohbet_eylem.PENDING_HOURS * 3600
+
+
+def choose_work(db, name):
+    """Paylaşılan dosyanın eseri ya da '' (belirsiz). Son çalışılan esere sessizce düşülmez."""
+    works = meczup_routing.works_for(db)
+    ids = {w['id'] for w in works}
+    asked = [n for n in meczup_ihtiyac.waiting(db, conversation='meczup') if n['kind'] == 'need']
+    if asked and asked[0]['work'] in ids:
+        return asked[0]['work']
+    found = (meczup_routing.conversation_work(db, works=works) or {}).get('work')
+    if found in ids:
+        return found
+    hit = meczup_routing.match_work(work_context.folded(name), works)
+    return hit['id'] if hit else ''
+
+
+def _held_dir(root):
+    return root / FOLDER
+
+
+def purge(db, root, now=None):
+    """Cevabı gelmeyen ya da reddedilen bekleyen paylaşımlar süre dolunca silinir."""
+    folder = _held_dir(root)
+    if not folder.is_dir():
+        return 0
+    sohbet_eylem.initialize(db)
+    live = set()
+    for row in db.execute("SELECT content FROM chat_actions WHERE kind='paylasim' AND state='needs_work'"):
+        try:
+            live.add(json.loads(row['content'])['held'])
+        except (ValueError, KeyError, TypeError):
+            continue
+    now = time.time() if now is None else now
+    removed = 0
+    for item in folder.iterdir():
+        if item.name in live and now - item.stat().st_mtime < KEEP_SECONDS:
+            continue
+        shutil.rmtree(item, ignore_errors=True)
+        removed += 1
+    return removed
+
+
+def hold(db, root, name, stream, size):
+    """Belirsiz paylaşım: dosyayı bekletir, Meczup sohbetine tek satırlık soruyu yazar → sohbet satırı."""
+    sohbet_eylem.initialize(db)
+    held = studio.identifier()
+    folder = _held_dir(root) / held
+    folder.mkdir(parents=True, mode=0o700)
+    target = folder / 'dosya'
+    try:
+        with target.open('xb') as handle:
+            remaining = size
+            while remaining:
+                chunk = stream.read(min(remaining, 1024 * 1024))
+                if not chunk:
+                    raise ValueError('Dosya aktarımı yarıda kaldı.')
+                handle.write(chunk)
+                remaining -= len(chunk)
+    except (OSError, ValueError):
+        shutil.rmtree(folder, ignore_errors=True)
+        raise
+    stamp = studio.stamp()
+    turn = _open_question(db, stamp)
+    names = [name]
+    if turn:
+        names = [json.loads(r['content'])['name'] for r in db.execute(
+            "SELECT content FROM chat_actions WHERE conversation='meczup' AND turn=? AND kind='paylasim' "
+            "AND state='needs_work' ORDER BY created", (turn,))] + [name]
+        db.execute('UPDATE meczup_conversation SET message=? WHERE id=?', ('📎 ' + ', '.join(names)[:900], turn))
+        reply = _question(len(names))
+    else:
+        turn = studio.identifier()
+        reply = _question(1)
+        db.execute('INSERT INTO meczup_conversation VALUES(?,?,?,?,?,?,?,?,?)',
+                   (turn, studio.identifier(), '📎 ' + name[:900], reply, 'local', 'Yerel', 0, '', stamp))
+    db.execute('INSERT INTO chat_actions VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+               (studio.identifier(), 'meczup', turn, 'paylasim', '', '', '',
+                json.dumps({'held': held, 'name': name, 'size': size}, ensure_ascii=False), 'needs_work', '{}', stamp))
+    if len(names) > 1:
+        db.execute('UPDATE meczup_conversation SET answer=? WHERE id=?', (reply, turn))
+    return {'id': turn, 'reply': reply, 'held': True}
+
+
+def _question(count):
+    return ('Paylaştığın ' + (f'{count} dosyayı' if count > 1 else 'dosyayı') + ' hangi esere ekleyeyim? '
+            'Adını söylemen yeter.')
+
+
+def _open_question(db, stamp):
+    """Son Meczup turu birkaç dakika içindeki açık paylaşım sorusuysa onun kimliği (dosyalar tek soruda toplanır)."""
+    row = db.execute('SELECT id, created FROM meczup_conversation ORDER BY created DESC, rowid DESC LIMIT 1').fetchone()
+    if not row:
+        return ''
+    asked = db.execute("SELECT 1 FROM chat_actions WHERE conversation='meczup' AND turn=? AND kind='paylasim' "
+                       "AND state='needs_work'", (row['id'],)).fetchone()
+    if not asked:
+        return ''
+    try:
+        gap = (datetime.fromisoformat(stamp) - datetime.fromisoformat(row['created'])).total_seconds()
+    except (ValueError, TypeError):
+        return ''
+    return row['id'] if 0 <= gap <= GROUP_SECONDS else ''
+
+
+def held_file(root, content):
+    """Bekleyen paylaşımın (yol, ad, boyut)'u; dosya yoksa ValueError."""
+    data = json.loads(content)
+    path = _held_dir(root) / str(data['held']) / 'dosya'
+    if not str(data['held']).isalnum() or not path.is_file():
+        raise ValueError('Paylaşılan dosya artık bekleyenler arasında yok; yeniden paylaş.')
+    return path, str(data['name']), path.stat().st_size
+
+
+def release(root, content):
+    shutil.rmtree(_held_dir(root) / str(json.loads(content)['held']), ignore_errors=True)

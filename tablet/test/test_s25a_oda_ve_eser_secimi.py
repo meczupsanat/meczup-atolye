@@ -132,18 +132,21 @@ class ChainAndWorkChoiceTests(unittest.TestCase):
         with atolye.database() as db:
             return db.execute('SELECT COUNT(*) FROM hierarchy_chains').fetchone()[0]
 
-    def test_ambiguous_work_is_asked_never_silently_latest(self):
+    def test_ambiguous_work_gets_its_own_named_work_never_silently_latest(self):
+        # Yol haritası 8 (sahibin kararı): eser belirsizse sorulmaz, son esere de bağlanmaz;
+        # Atölye yeni eser açar ve adını talimattan kendisi verir.
         before = self.chains()
-        body = self.rejected(goal='kapak hazırla')
-        self.assertEqual(self.chains(), before)
-        choice = body['work_choice']
-        self.assertTrue(body['error'].startswith('Hangi eser için? · son eser'))
-        self.assertIn('yeni eser / araştırma', body['error'])
-        self.assertEqual({w['id'] for w in choice['works']}, {self.esik, self.tecrit})
-        # "son eser" en son iş yürütülen eserdir (zincir yoksa en son açılan).
-        self.assertEqual(choice['last']['id'], self.tecrit)
+        named = self.launch(goal='kapak hazırla')
+        self.assertEqual(self.chains(), before + 1)
+        self.assertNotIn(named['work'], {self.esik, self.tecrit})
+        self.assertEqual(named['work_source'], {'source': 'new', 'why': atolye.meczup_routing.NAMED_WHY})
+        with atolye.database() as db:
+            self.assertEqual(db.execute('SELECT title FROM works WHERE id=?', (named['work'],)).fetchone()[0], 'Kapak')
+            self.assertEqual(atolye.meczup_routing.auto_named(db, [named['work'], self.esik]), {named['work']})
+            # "son eser" seçeneği elle yine var; en son iş yürütülen eserdir.
+            self.assertEqual(atolye.meczup_routing.choice_payload(db)['last']['id'], named['work'])
         last = self.launch(goal='kapak hazırla', work_choice='last')
-        self.assertEqual((last['work'], last['work_source']['source']), (self.tecrit, 'last'))
+        self.assertEqual((last['work'], last['work_source']['source']), (named['work'], 'last'))
         research = self.launch(goal='Yeni bir yarışma için kaynak araştır', work_choice='research')
         with atolye.database() as db:
             kind = db.execute('SELECT kind FROM works WHERE id=?', (research['work'],)).fetchone()[0]
@@ -251,7 +254,8 @@ class ChainAndWorkChoiceTests(unittest.TestCase):
             self.fx.api('/api/hiyerarsi-islem', {'action': 'chain_undo', 'run': launched['run']})
 
     def test_chat_offer_carries_one_line_choice_and_last_choice_starts(self):
-        reply = self.fx.api('/api/meczup-sohbet', {'mode': 'local', 'message': 'kapak hazırla',
+        # Soru kipindeki rica sorulur; eser satırı elle seçenek olarak kalır.
+        reply = self.fx.api('/api/meczup-sohbet', {'mode': 'local', 'message': 'kapak hazırlar mısın',
                                                    'include_shared': False, 'include_plan_status': False,
                                                    'auto_intent': True, 'request_id': studio.identifier()})
         self.assertEqual(reply['launch']['state'], 'offered')
@@ -262,9 +266,8 @@ class ChainAndWorkChoiceTests(unittest.TestCase):
         self.assertIn('Seçilen odalar: Görsel ve Kurgu (kapak)', started['summary'])
 
     def test_phone_instruction_never_binds_latest_silently(self):
-        with self.assertRaises(HTTPError) as raised:
-            self.fx.api('/api/telefon-talimat', {'goal': 'kapak hazırla', 'route': 'meczup'})
-        self.assertIn('work_choice', json.load(raised.exception))
+        fresh = self.fx.api('/api/telefon-talimat', {'goal': 'kapak hazırla', 'route': 'meczup'})
+        self.assertNotIn(fresh['work'], {self.esik, self.tecrit})  # yol haritası 8: kendi adıyla yeni eser
         named = self.fx.api('/api/telefon-talimat', {'goal': 'Eşik için kapak hazırla', 'route': 'meczup'})
         self.assertEqual(named['work'], self.esik)
 
@@ -294,7 +297,7 @@ class ContextChipTests(unittest.TestCase):
         self.say('Eşik üzerine bir beyin fırtınası yapalım mı, ne dersin?')
         offered = self.say('kapak hazırla')  # tek eser var ama serbest sohbette sorulur
         self.assertEqual(offered['launch']['state'], 'offered')
-        self.assertIn('hangi esere', offered['reply'])
+        self.assertIn('adını ben veririm', offered['reply'])
         named = self.say('Eşik için kapak hazırla')  # adı geçen eser yine başlar
         self.assertEqual((named['launch']['state'], named['launch']['work']), ('launched', self.esik))
         with atolye.database() as db:

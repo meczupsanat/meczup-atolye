@@ -40,8 +40,10 @@ class IntentTests(unittest.TestCase):
             self.assertEqual(self.kind(text), 'chat', text)
 
     def test_unknown_work_and_ask_first_setting(self):
+        # Yol haritası 8: eser belirsizse sorulmaz; iş yeni esere başlar, adını Atölye verir.
         unknown = meczup_intent.classify('klip girişi hazırla', WORKS)
-        self.assertEqual((unknown['kind'], unknown.get('needs_work')), ('ask', True))
+        self.assertEqual((unknown['kind'], unknown['work'], unknown['work_why']),
+                         ('instruction', '', meczup_intent.meczup_routing.NAMED_WHY))
         # Odaklanılan eser ya da tek eser varsa sorulmaz.
         self.assertEqual(self.kind('klip girişi hazırla', WORKS, focus='a'), 'instruction')
         self.assertEqual(self.kind('klip girişi hazırla', WORKS[:1]), 'instruction')
@@ -158,15 +160,40 @@ class ChatLaunchTests(unittest.TestCase):
         self.fx.api('/api/hiyerarsi-islem', {'action': 'chat_ask_first', 'enabled': False})
         self.assertEqual(self.fx.api('/api/meczup-sohbet')['intent_state']['ask_first'], False)
 
+    def test_unclear_work_starts_under_a_name_atolye_gives_and_owner_can_rename(self):
+        # Yol haritası 8 (sahibin kararı, 14 Aralık): eser belirsizse iş başlar, adını Atölye verir,
+        # sahibe adı ve nerede göreceği söylenir; ad satırdan tek dokunuşla değişir.
+        tecrit = self.fx.api('/api/eser', {'title': 'Tecrit', 'kind': 'Video', 'rooms': ['Kurgu', 'Tasarı']})['id']
+        before = self.runs()
+        named = self.say('klip girişi hazırla')  # iki eser var, hangisi belli değil
+        line = named['launch']
+        self.assertEqual(line['state'], 'launched')
+        self.assertNotIn(line['work'], {tecrit, self.fx.work})
+        self.assertEqual((line['work_title'], line['auto_named']), ('Klip girişi', True))
+        self.assertIn('Bu işe “Klip girişi” adını verdim; Eserler penceresinde görebilirsin.', named['reply'])
+        self.assertEqual(self.runs(), before + 1)
+        renamed = self.fx.api('/api/hiyerarsi-islem', {'action': 'chat_rename', 'turn': named['id'],
+                                                      'title': '  Eşik giriş klibi '})
+        self.assertEqual(renamed['title'], 'Eşik giriş klibi')
+        with atolye.database() as db:
+            row = db.execute('SELECT title,kind FROM works WHERE id=?', (line['work'],)).fetchone()
+            self.assertEqual(tuple(row), ('Eşik giriş klibi', 'Video'))
+            self.assertFalse(meczup_intent.for_turns(db, [named['id']])[named['id']].get('auto_named'))
+        with self.assertRaises(Exception):
+            self.fx.api('/api/hiyerarsi-islem', {'action': 'chat_rename', 'turn': named['id'], 'title': '  '})
+
+    def test_name_atolye_gives_does_not_hide_the_room_signal(self):
+        # Atölye'nin talimattan verdiği ad ("Kapak") ad sayılıp silinmez; oda yine işten seçilir.
+        self.fx.api('/api/eser', {'title': 'Tecrit', 'kind': 'Video', 'rooms': ['Kurgu', 'Tasarı']})
+        cover = self.say('kapak hazırla')['launch']
+        self.assertEqual((cover['work_title'], cover['summary']), ('Kapak', 'Seçilen odalar: Görsel ve Kurgu (kapak)'))
+
     def test_ambiguous_request_is_offered_then_dismissed_or_started(self):
         self.fx.api('/api/eser', {'title': 'Tecrit', 'kind': 'Video', 'rooms': ['Kurgu', 'Tasarı']})
         before = self.runs()
-        offered = self.say('klip girişi hazırla')  # iki eser var, hangisi belli değil
+        offered = self.say('klip girişi hazırlar mısın')  # rica: sorulur
         self.assertEqual(offered['launch']['state'], 'offered')
-        self.assertIn('hangi esere', offered['reply'])
         self.assertEqual(self.runs(), before)
-        with self.assertRaises(Exception):
-            self.fx.api('/api/hiyerarsi-islem', {'action': 'chat_launch', 'turn': offered['id']})
         polite = self.say('Bir şarkı yazabilir misin?')
         self.assertEqual(polite['launch']['state'], 'offered')
         kept = self.fx.api('/api/hiyerarsi-islem', {'action': 'chat_dismiss', 'turn': polite['id']})

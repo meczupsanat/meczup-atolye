@@ -362,6 +362,7 @@ body:not(.phone) .studio-sidebar { display: none; }
 .studio-record p { margin: .35rem 0; white-space: pre-wrap; }
 .studio-row { display: flex; flex-wrap: wrap; gap: .45rem; align-items: center; margin: .5rem 0; }
 .studio-message { color: var(--muted); }
+.studio-load-failed { color: inherit; border-left: 3px solid var(--warn, #c9963b); padding: .4rem .7rem; }
 .studio-error { color: #ffb9aa; }
 .studio-transcript { max-height: min(44vh, 400px); overflow: auto; overscroll-behavior: contain; margin: .6rem 0; }
 .studio-preview { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 35vh; overflow: auto; padding: .65rem; background: #121c26; border-radius: 12px; }
@@ -2055,6 +2056,8 @@ body:not(.phone) .chat-frame.is-docked .chat-composer { max-height: none; }
   margin-top: .4rem; padding-top: .4rem; border-top: 1px dashed rgba(237, 196, 134, .3);
 }
 .chat-launch-text { font-size: .86rem; color: #f3dcb6; margin-right: auto; }
+.chat-launch-name { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; width: 100%; }
+.chat-launch-name input { flex: 1 1 12rem; min-height: 48px; }  /* yol haritası 8: Atölye'nin verdiği ad */
 .chat-launch.is-undone .chat-launch-text, .chat-launch.is-dismissed .chat-launch-text { color: var(--muted); }
 .chat-launch button, .chat-launch select { min-height: 48px; font-size: .86rem; padding: .3rem .8rem; width: auto; }
 
@@ -2430,3 +2433,43 @@ body.phone .chat-entry-row > details.chat-settings[open] > .chat-settings-body {
 .meczup-md pre { white-space: pre-wrap; font-size: .85rem; background: rgba(0,0,0,.25); padding: .5rem; border-radius: 8px; }
 .meczup-md a { color: var(--gold); }
 body .chat-settings-body > label { display: flex; gap: .5rem; align-items: flex-start; }
+
+/* Yol haritası 13: tasarım düzeni. Kutu içinde kutu yok (pencerenin içindeki açılır bölümler ve
+   kartın içindeki kart çerçevesiz, ince bir çizgiyle ayrılır), satırlar ~70 karakterde kırılır,
+   başlık / metin / ikincil bilgi ayrı ağırlıkta, arada boşluk. "Elle seçenekler" kutu değil,
+   küçük bir "elle yap" bağlantısı gibi durur; içindeki seçenekler aynen yerinde. */
+.studio-panel details {
+  border: 0; border-bottom: 1px solid rgba(102, 124, 140, .22); border-radius: 0;
+  background: none; box-shadow: none; padding: .6rem .1rem; margin: 0;
+}
+.studio-panel details[open] { border-color: rgba(102, 124, 140, .22); box-shadow: none; padding-bottom: .9rem; }
+.studio-panel details details, .studio-record details, .studio-record .studio-record,
+.task .task, details .studio-record, details .task, .studio-record .model-hint, details .model-hint {
+  border: 0; border-left: 2px solid rgba(102, 124, 140, .30); border-radius: 0;
+  background: none; box-shadow: none; padding: .2rem 0 .2rem .8rem; margin: .5rem 0;
+}
+.studio-panel p, .studio-panel li, .studio-record p, .desk-setting p, .task p { max-width: 70ch; }
+.studio-panel p { line-height: 1.6; margin: .4rem 0 .75rem; }
+.studio-panel h2 { margin: 0 0 .75rem; }
+.studio-panel h3 { margin: 1.2rem 0 .45rem; font-size: 1.25rem; }
+.studio-panel details > summary { padding: .3rem .1rem; }
+.studio-panel .studio-message, .studio-panel .sub, .studio-panel small { color: var(--muted); font-size: .88rem; }
+.studio-panel .studio-row { gap: .6rem; margin: .7rem 0; }
+.studio-panel details.elle, details.elle {
+  border: 0; background: none; box-shadow: none; border-radius: 0; padding: 0; margin: 1rem 0 .3rem;
+}
+details.elle > summary {
+  list-style: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 .1rem;
+  font-weight: 500; font-size: .86rem; color: var(--muted);
+  text-decoration: underline; text-decoration-color: rgba(184, 196, 204, .45); text-underline-offset: 3px;
+}
+details.elle > summary::-webkit-details-marker { display: none; }
+details.elle[open] { padding-left: .8rem; border-left: 2px solid rgba(237, 196, 134, .30); }
+details.elle[open] > summary { color: var(--text); }
+
+/* Yol haritası 20: aynı olayın öteki satırları kartın altında küçük bir satır */
+.today-item .today-also { display: block; font-size: .82em; color: var(--muted); margin-top: 2px; }
+
+/* Yol haritası 23: yeni sürümün tek satırlık bağlantısı Bugün'ün başında */
+.today-release { display: inline-block; margin: 0 0 8px; color: var(--muted); text-decoration: underline; min-height: 44px; line-height: 44px; }
+#open-today.has-release .rail-icon { box-shadow: 0 0 0 3px #e2b57a77; border-radius: 50%; }

@@ -42,6 +42,9 @@ class ChatToRoomsAndBackTests(unittest.TestCase):
         return next(t for t in listed['turns'] if t['id'] == turn)['launch']
 
     def test_instruction_runs_through_rooms_and_result_returns_to_the_same_chat(self):
+        # Cihazda Eşik, seri kararı #6'da adıyla geçtiği için Ses ve Yankı'ya bağlı (S24); burada da öyle.
+        with atolye.database() as db:
+            atolye.project_center.profile(db, {'work': self.fx.work, 'series': 'Ses ve Yankı'})
         reply = self.say("Eşik Bölüm 2'yi üret")
         self.assertEqual(reply['launch']['state'], 'launched')
         self.assertIn('Eşik', reply['reply'])

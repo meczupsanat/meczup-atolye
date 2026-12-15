@@ -27,7 +27,7 @@ document.addEventListener('click', event => {
 
 function reportAtelierError(message, stack, source) {
   try {
-    if (!token) return;
+    if (!token || (typeof arayuzTuruKipi !== 'undefined' && arayuzTuruKipi)) return;  // turda hatayı tur kendisi toplar
     const key = String(message).slice(0, 160);
     const now = Date.now();
     const recent = [...atelierErrorSeen.values()].filter(t => now - t < 60000).length;
@@ -49,6 +49,8 @@ window.addEventListener('error', event => {
 });
 window.addEventListener('unhandledrejection', event => {
   const reason = event.reason || {};
+  // Yol haritası 3: az önce açılan pencere boş kaldıysa nedeni pencerede yazsın.
+  if (typeof studioPanelFailed === 'function') studioPanelFailed(null, reason, {onlyEmpty: true, withinMs: 20000});
   // Kullanıcıya gösterilen doğrulama iletileri (4xx) hata değildir.
   if (reason.status && reason.status < 500) return;
   reportAtelierError(reason.message || String(reason), reason.stack, 'promise');
@@ -56,12 +58,24 @@ window.addEventListener('unhandledrejection', event => {
 
 // ------------------------------------------------------------------ S21
 
+// Yol haritası 28: Bugün'deki "Paketi aç" Yönetim'i açar ve Sonraki tur kutusuna götürür.
+async function openNextRound() {
+  if (typeof showManagement === 'function') await showManagement();
+  const box = [...document.querySelectorAll('details')]
+    .find(node => node.querySelector('summary')?.textContent.startsWith('Sonraki tur'));
+  if (!box) return null;
+  box.open = true;
+  box.scrollIntoView({block: 'start'});
+  return box;
+}
+
 function renderNextRoundSection() {
   const wrap = companyDetails('Sonraki tur · özellik önerileri');
   const host = element('div', '', 'studio-list');
   wrap.append(host);
   const load = async () => {
-    const data = await api('/api/sonraki-tur');
+    const [data, github] = await Promise.all([api('/api/sonraki-tur'),
+      api('/api/github-taslak').catch(() => ({connected: false}))]);
     if (!wrap.isConnected) return;
     const fresh = data.counts.new || 0;
     wrap.querySelector('summary').textContent = 'Sonraki tur · özellik önerileri' + (fresh ? ' · ' + fresh + ' yeni' : '');
@@ -70,13 +84,17 @@ function renderNextRoundSection() {
     for (const item of data.items.filter(i => i.state !== 'dismissed')) {
       const row = element('li', '', 'studio-record');
       const origin = [item.source, item.room, item.agent, item.work_title].filter(Boolean).join(' · ');
+      // Yol haritası 28: ayın paketindeki öneri ve GitHub'a giden iş satırında görünür.
+      const packaged = data.package && item.package === data.package ? 'Bu ayın paketinde · ' : '';
+      const issue = item.issue_url ? ' · GitHub’da iş: ' + item.issue_url.replace('https://github.com/', '') : '';
       row.append(element('p', item.text),
-        element('p', item.state_label + ' · ' + origin + (item.seen > 1 ? ' · ' + item.seen + ' kez' : ''), 'sub'));
+        element('p', packaged + item.state_label + ' · ' + origin + (item.seen > 1 ? ' · ' + item.seen + ' kez' : '') + issue, 'sub'));
       const actions = element('div', '', 'studio-actions');
       const decide = (action, note) => studioButton(note, async () => {
         await api('/api/sonraki-tur', {action, id: item.id});
         await load();
       });
+      if (github.connected && !item.issue_url) actions.append(decide('github', 'GitHub’a iş olarak gönder'));
       if (item.state === 'new') actions.append(decide('keep', 'Sonraki tura sakla'));
       if (item.state !== 'promoted') actions.append(decide('promote', 'Son hal için öner'));
       actions.append(decide('dismiss', 'Kapat'));
@@ -96,9 +114,9 @@ function renderNextRoundSection() {
     const elle = companyDetails('Elle seçenekler · kendi fikrini ekle');
     elle.append(add.form);
     const copy = studioButton('Listeyi metin olarak kopyala', async () => {
-      const {markdown} = await api('/api/sonraki-tur?format=md');
-      try { await navigator.clipboard.writeText(markdown); notify('Liste panoya kopyalandı.'); }
-      catch { host.append(element('pre', markdown)); }
+      const {text} = await api('/api/sonraki-tur?format=text');
+      try { await navigator.clipboard.writeText(text); notify('Liste panoya kopyalandı.'); }
+      catch { host.append(element('pre', text)); }
     });
     host.append(list, elle, copy);
   };

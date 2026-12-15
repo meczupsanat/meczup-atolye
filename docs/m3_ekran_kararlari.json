@@ -1,5 +1,5 @@
 {
- "aciklama": "M3 · Ekran envanteri kararları. scripts/ekran_envanteri.py masa ve telefondaki her düğmeyi, formu, pencereyi ve tarayıcı onay penceresini çıkarır; her öğe aşağıdaki kurallardan ilk eşleşenle sınıflanır (dosya: tam ad ya da '*'; etiket: düzenli ifade, büyük/küçük harf duyarlı). Sınıflanmamış öğe ya da kaldırılan bir öğenin geri gelmesi tablet/test/test_m3_ekran_envanteri.py'yi düşürür. 'tavan': sahibin karşısına çıkan öğe sayısının geçmişi (M3b, sahip 21:35); sayı yalnız azalabilir — test son kaydı koddaki sayıya eşit ve geçmişi artmayan ister.",
+ "aciklama": "M3 · Ekran envanteri kararları. scripts/ekran_envanteri.py masa ve telefondaki her düğmeyi, formu, pencereyi ve tarayıcı onay penceresini çıkarır; her öğe aşağıdaki kurallardan ilk eşleşenle sınıflanır (dosya: tam ad ya da '*'; etiket: düzenli ifade, büyük/küçük harf duyarlı). Sınıflanmamış öğe ya da kaldırılan bir öğenin geri gelmesi tablet/test/test_m3_ekran_envanteri.py'yi düşürür. 'tavan': sahibin karşısına çıkan öğe sayısının geçmişi (M3b, sahip 21:35); sayı yalnız azalabilir — test son kaydı koddaki sayıya eşit ve geçmişi artmayan ister. 'butce' (yol haritası 22): sürüm başına pencere ve form sayısı; son kayıt koddaki sayıya eşit olmalı, bir sürüm önceki sürümü ancak 'gerekce' yazılarak aşabilir.",
  "kararlar": {
   "karar": "Sahibin yargısı (onay, ret, düzeltme, yayın, harcama, silme, geri alınamaz iş). İ1'e göre ekranda kalır.",
   "istek": "Sahibin kendi başlattığı iş (görev, mesaj, dosya, not, yeni eser, kendi girdiği kayıt). Kalır.",
@@ -833,6 +833,14 @@
   {
    "adım": "M21-c",
    "sayı": 652
+  }
+ ],
+ "butce": [
+  {
+   "sürüm": "0.86-test.2",
+   "pencere": 48,
+   "form": 107,
+   "not": "Yol haritası 22 başlangıcı 47 pencere (14 Aralık 2026); +1 'Bu sürümde ne değişti' (yol haritası 23)."
   }
  ]
 }
