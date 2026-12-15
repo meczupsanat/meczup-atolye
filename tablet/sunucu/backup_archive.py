@@ -133,22 +133,64 @@ def pause_external(database):
         tables={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         db.execute("UPDATE publication SET status='Onay bekliyor', approved=NULL WHERE status IN ('Planlandı','Yeniden sırada','Gönderiliyor','Platform işliyor','Durum sorgulanıyor')")
         for table,query in (
+            ('local_resource_leases','DELETE FROM local_resource_leases'),
+            ('episode_youtube_visibility',"UPDATE episode_youtube_visibility SET state='paused',lease='',expires='',error='Yedekten dönüşte görünürlük işlemi duraklatıldı; güncel karar gerekli.' WHERE state!='public'"),
+            ('episode_promotion_scopes',"UPDATE episode_promotion_scopes SET state='paused',error='Yedekten dönüşte yerel olay takibi duraklatıldı; yeni kapsam gerekli.' WHERE state='active'"),
+            ('episode_feedback',"UPDATE episode_feedback SET state='paused' WHERE state NOT IN ('delivered','cancelled')"),
+            ('episode_feedback_checks',"UPDATE episode_feedback_checks SET state='paused',lease='',expires='',error='Yedekten dönüşte ölçüm okumaları duraklatıldı; güncel kapsam kararı gerekli.' WHERE state IN ('pending','retry','reading')"),
+            ('episode_youtube_tracks',"UPDATE episode_youtube_tracks SET state='paused',lease='',expires='',error='Yedekten dönüşte dış altyazı aktarımı duraklatıldı; yeni kapsam kararı gerekli.' WHERE state!='ready'"),
+            ('autonomous_goals',"UPDATE autonomous_goals SET state='paused' WHERE state IN ('running','awaiting_approval')"),
+            ('personal_tool_operations',"UPDATE personal_tool_operations SET state='pending' WHERE state='station'"),
+            ('personal_runs',"UPDATE personal_runs SET state='blocked',owner='',lease_until='',error='Yedekten geri alındı; kapsamı inceleyip sürdür.' WHERE state NOT IN ('completed','cancelled','expired')"),
             ('publication_routine','UPDATE publication_routine SET active=0'),
             ('youtube_tracking','UPDATE youtube_tracking SET enabled=0'),
             ('feed_watch','UPDATE feed_watch SET enabled=0'),
             ('source_feeds','UPDATE source_feeds SET enabled=0'),
             ('sharing_receipts','UPDATE sharing_receipts SET revoked=1'),
             ('studio_settings','UPDATE studio_settings SET enabled=0'),
-            ('studio_jobs',"UPDATE studio_jobs SET state='Duraklatıldı' WHERE state IN ('Kuyrukta','Çalışıyor')")):
+            ('studio_jobs',"UPDATE studio_jobs SET state='Duraklatıldı' WHERE state IN ('Kuyrukta','Çalışıyor')"),
+            # S8: yedekten dönüşte bilgisayar istasyonu yarım işi yeniden alır; zincir adımları yeniden yönlenir.
+            ('mp4_station_jobs',"UPDATE mp4_station_jobs SET state=CASE WHEN kind='tool' THEN 'cancelled' ELSE 'queued' END,station='',claim='',lease_until='',error=CASE WHEN kind='tool' THEN 'Yedekten geri alındı.' ELSE error END WHERE state IN ('queued','claimed')"),
+            ('mp4_station_uploads','DELETE FROM mp4_station_uploads')):
             if table in tables:db.execute(query)
+        if 'mcp_tool_servers' in tables:
+            cols={r[1] for r in db.execute('PRAGMA table_info(mcp_tool_servers)')}
+            if 'allow_production' in cols:
+                db.execute('UPDATE mcp_tool_servers SET allow_production=0 WHERE allow_production=1')
+        if 'mcp_tool_runs' in tables:
+            db.execute("UPDATE mcp_tool_runs SET state='cancelled',error='Yedekten dönüşte bekleyen dış araç çağrısı iptal edildi.' WHERE state='awaiting_approval'")
+        if 'ad_proposals' in tables:
+            db.execute("UPDATE ad_proposals SET state='paused' WHERE state='approved_plan'")
+        for preview_table in ('episode_youtube_extra_previews', 'ad_proposal_previews'):
+            if preview_table in tables:
+                db.execute(f'DELETE FROM {preview_table}')
+
+
+def readable_archive(source, root, password):
+    import archive_crypto
+    import archive_stream
+
+    with source.open('rb') as stream:
+        header = stream.read(32)
+    clear = root / 'clear.zip'
+    if header.startswith(archive_stream.MAGIC):
+        archive_stream.decrypt_file(source, clear, password)
+        return clear
+    if header.startswith(archive_crypto.MAGIC):
+        limit = 128 * 1024 * 1024 + 128
+        with source.open('rb') as stream:
+            if source.stat().st_size > limit:
+                raise ValueError('Şifreli arşiv boyut sınırı aşıldı.')
+            content = stream.read(limit + 1)
+        clear.write_bytes(archive_crypto.decrypt(content, password))
+        return clear
+    return source
 
 
 def inspect_archive(path,password=None):
     with TemporaryDirectory(prefix='meczup-prova-') as temp:
-        root=Path(temp);archive=Path(path)
-        if password is not None:
-            from archive_crypto import decrypt
-            clear=root/'clear.zip';clear.write_bytes(decrypt(archive.read_bytes(),password));archive=clear
+        root = Path(temp)
+        archive = readable_archive(Path(path), root, password)
         with ZipFile(archive) as zipped:
             size=sum(m.file_size for m in zipped.infolist())
             legacy=MANIFEST not in zipped.namelist()
@@ -158,14 +200,10 @@ def inspect_archive(path,password=None):
 
 def import_private_archive(path,destination,password=''):
     """Native/desktop entry point; password is never persisted or logged."""
-    source=Path(path)
-    with source.open('rb') as stream:header=stream.read(32)
-    from archive_crypto import MAGIC,decrypt
-    if not header.startswith(MAGIC):return import_archive(source,destination)
-    if source.stat().st_size>128*1024*1024+128:raise ValueError('Şifreli arşiv boyut sınırı aşıldı.')
     with TemporaryDirectory(prefix='meczup-coz-') as temp:
-        clear=Path(temp)/'backup.zip';clear.write_bytes(decrypt(source.read_bytes(),password))
-        return import_archive(clear,destination)
+        archive = readable_archive(Path(path), Path(temp), password)
+        return import_archive(archive, destination)
+
 
 
 if __name__ == '__main__':
@@ -176,8 +214,10 @@ if __name__ == '__main__':
     args = parser.parse_args()
     if args.restore:
         from archive_crypto import MAGIC
+        import archive_stream
         from getpass import getpass
-        with Path(args.source).open('rb') as stream:encrypted=stream.read(32).startswith(MAGIC)
+        with Path(args.source).open('rb') as stream:header=stream.read(32)
+        encrypted=header.startswith(MAGIC) or header.startswith(archive_stream.MAGIC)
         import_private_archive(args.source,args.output,getpass('Yedek parolası: ') if encrypted else '')
         print('Boş hedefe aktarım tamamlandı; dış işler duraklatıldı.')
     else:

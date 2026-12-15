@@ -1,25 +1,124 @@
 """Local model usage ledger, in millionths of a US dollar."""
 
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+import hashlib
+import json
 
 import workspace_tools as studio
 
 
-# Standard paid text rates. Integer units are tenths of a USD per million tokens.
+# S27: Güncel ücretli tarifeler, 1M token başına **USD sentı** (ör. 30 = 0,30 $). Kaynak ve tarih aşağıda.
+# Eski kimlikler (Gemini 2.0/2.5, kapanan önizlemeler, -latest takma adları) kaldırıldı; listede olmayan
+# yeni bir model ailesinin (rolünün) en pahalı bilinen fiyatıyla sayılır ve Bugün'de bildirilir.
 RATES = {
-    'gemini-3.5-flash-lite': (3, 25),
-    'gemini-3.8-flash': (15, 75),
-    'gemini-3.1-pro-preview': (20, 120),
-    'gemini-3.1-pro-preview-customtools': (20, 120),
-    'gemini-4-argon': (40, 200),
+    'gemini-3.5-flash-lite': (30, 250),
+    'gemini-3.1-flash-lite': (25, 150),
+    'gemini-3.8-flash': (150, 750),
+    'gemini-3.6-flash': (150, 750),
+    'gemini-3.1-pro-preview': (200, 1200),
+    # Gemini 4 (GA: Argon 13 Ekim, Carbon 10 Kasım, Hydrogen 12 Kasım, Neon 18 Kasım 2026).
+    'gemini-4-neon': (300, 1500),
+    'gemini-4-argon': (400, 2000),
+    'gemini-4-carbon': (400, 2000),
+    # Ücretli 1,50 $ / 7,50 $; ücretsiz katmanda hız sınırıyla 0 $ (6q-H).
+    'gemini-4-hydrogen': (150, 750),
+    # TTS: metin girdisi / ses çıktısı. Cloud TTS sayfası 1 Ocak 2027'den iki katını yazıyor (temkinli).
+    'gemini-3.8-flash-tts': (100, 1800),
+    'gemini-3.8-flash-lite-tts': (100, 1200),
 }
+# Tanıtım fiyatları: (bitiş, tarife). Bitişten sonra RATES geçerli.
+PROMOTIONS = {
+    'gemini-3.8-flash': ('2027-01-01', (75, 375)),
+    'gemini-3.6-flash': ('2027-01-01', (75, 375)),
+    'gemini-3.8-flash-tts': ('2027-01-01', (50, 900)),
+    'gemini-3.8-flash-lite-tts': ('2027-01-01', (50, 600)),
+}
+LONG_CONTEXT = {'gemini-3.1-pro-preview': (200_000, (400, 1800))}
 LYRIA_CLIP = 40_000
 OUTPUT_LIMIT = 1600
+PRICING_SOURCE='https://ai.google.dev/gemini-api/docs/pricing/'
+PRICING_CHECKED='2026-12-04'
+PRICE_SOURCES = {
+    'gemini-3.8-flash-tts': 'https://cloud.google.com/text-to-speech/pricing',
+    'gemini-3.8-flash-lite-tts': 'https://cloud.google.com/text-to-speech/pricing',
+    'gemini-3.6-flash': 'https://cloud.google.com/vertex-ai/generative-ai/pricing',
+}
+# Ajanlar/oda denetimi/odalar arası soru ücretsiz katmanda bu modelle çalışır (6q-H).
+HYDROGEN = 'gemini-4-hydrogen'
+
+
+def _now():
+    return datetime.now(timezone.utc)
+
+
+# D14(c): sahibin onayladığı resmî fiyatlar (price_watch → Bugün "Kaydedeyim mi?" → Kaydet). RATES'in üstüne biner.
+OVERRIDES = {}
+
+
+def load_overrides(db):
+    OVERRIDES.clear()
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='model_price_overrides'").fetchone():
+        for row in db.execute('SELECT model,input_cents,output_cents FROM model_price_overrides'):
+            OVERRIDES[row[0]] = (row[1], row[2])
+    return dict(OVERRIDES)
+
+
+def _known(model, now=None):
+    if model in OVERRIDES:
+        return OVERRIDES[model]
+    if model not in RATES:
+        return None
+    promo = PROMOTIONS.get(model)
+    if promo and (now or _now()) < datetime.fromisoformat(promo[0]).replace(tzinfo=timezone.utc):
+        return promo[1]
+    return RATES[model]
+
+
+def _family_max(model, now=None):
+    import model_catalog
+    role = model_catalog.role_of(model)
+    if role is None:
+        return None
+    tts = role in ('tts', 'tts_lite')
+    peers = [m for m in RATES if (model_catalog.role_of(m) == role) or
+             (role == 'unknown' and model_catalog.role_of(m) not in ('tts', 'tts_lite'))]
+    if not peers:
+        peers = [m for m in RATES if (model_catalog.role_of(m) in ('tts', 'tts_lite')) == tts]
+    # Temkinli: tanıtım fiyatı değil standart fiyat.
+    rates = [RATES[m] for m in peers]
+    return (max(r[0] for r in rates), max(r[1] for r in rates))
+
+
+def rate_for(model, now=None):
+    """Bilinen modelin güncel tarifesi; bilinmeyen Gemini modeli için ailesinin en pahalısı (temkinli)."""
+    if not isinstance(model, str) or not model:
+        return None
+    return _known(model, now) or _family_max(model, now)
+
+
+def is_priced(model):
+    return rate_for(model) is not None
+
+
+def price_verified(model):
+    """Fiyatı kaynağıyla doğrulanmış mı (RATES'te)? Değilse Bugün'de "fiyatı doğrulanmadı"."""
+    return model in RATES or model in OVERRIDES
+
+
+def free_limit_active(db, resource='gemini_free'):
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='orchestra_free_limits'").fetchone():
+        return False
+    row = db.execute('SELECT limit_units FROM orchestra_free_limits WHERE resource=?', (resource,)).fetchone()
+    return bool(row and row[0] > 0)
 
 
 def initialize(db):
     db.executescript("""
+        CREATE TABLE IF NOT EXISTS model_price_overrides (
+            model TEXT PRIMARY KEY, input_cents REAL NOT NULL, output_cents REAL NOT NULL,
+            source TEXT NOT NULL, approved TEXT NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS model_budgets (
             work TEXT PRIMARY KEY, limit_micros INTEGER NOT NULL
         );
@@ -33,17 +132,23 @@ def initialize(db):
     """)
     db.execute("UPDATE model_usage SET state='Belirsiz', note=? WHERE state='Çalışıyor'",
                ('Atölye çağrı sırasında kapandı. Sağlayıcıdaki kullanımı kontrol et.',))
+    load_overrides(db)
 
 
 def estimate(model, input_tokens, output_tokens):
-    rates = RATES.get(model)
+    rates = rate_for(model)
     if not rates or any(type(n) is not int or not 0 <= n <= 10_000_000 for n in (input_tokens, output_tokens)):
         return None
-    if model.startswith('gemini-3.1-pro-preview') and input_tokens > 200_000:
-        rates = (40, 180)
-    if model == 'gemini-4-argon' and datetime.now(timezone.utc) < datetime(2026, 12, 1, tzinfo=timezone.utc):
-        rates = (20, 100)
-    return (input_tokens * rates[0] + output_tokens * rates[1] + 9) // 10
+    long = LONG_CONTEXT.get(model)
+    if long and input_tokens > long[0]:
+        rates = long[1]
+    return (input_tokens * rates[0] + output_tokens * rates[1] + 99) // 100
+
+
+def rate_fingerprint(model):
+    values={'model':model,'input_million':estimate(model,1000000,0),
+            'output_million':estimate(model,0,1000000),'output_limit':OUTPUT_LIMIT}
+    return hashlib.sha256(json.dumps(values,sort_keys=True).encode()).hexdigest()
 
 
 def budget(db, work):
@@ -71,25 +176,73 @@ def record(db, identity, work, subject, purpose, model, state, micros, note=''):
 
 
 @contextmanager
-def reserve(database, work, subject, purpose, model, maximum):
+def reserve(database, work, subject, purpose, model, maximum, *, required_cap=None, free_resource=None, now_iso=None):
+    import math
     identity = studio.identifier()
     reason = ''
+    now_str = now_iso or studio.stamp()
     with database() as db:
         db.execute('BEGIN IMMEDIATE')
+        settle_uncertain(db)  # M3b-3: 24 saati geçen belirsiz kayıt elle teyit beklemeden kapanır
         cap = budget(db, work)
-        if cap is not None:
+        if required_cap is not None and cap != required_cap:
+            reason = 'Onaylanan model bütçesi değişti. Yeniden önizle.'
+        elif cap is not None:
             spent, unknown = db.execute("""
-                SELECT COALESCE(SUM(micros),0), COUNT(*)-COUNT(micros)
+                SELECT COALESCE(SUM(micros),0),
+                       COALESCE(SUM(CASE WHEN micros IS NULL AND state!=? THEN 1 ELSE 0 END),0)
                 FROM model_usage WHERE work=? AND state!='Bütçe bekliyor'
-            """, (work,)).fetchone()
+            """, (SETTLED, work)).fetchone()
             if cap == 0:
-                reason = 'Model bütçesi sıfır. Yönetim’den sınırı kontrol et.'
+                reason = 'Model bütçesi sıfır. Ayarlar → Kurallar ve kurulum’dan sınırı kontrol et.'
             elif maximum is None:
                 reason = 'Bu model isteğinin üst maliyeti hesaplanamadı.'
             elif unknown:
-                reason = 'Tutarı belirsiz model kullanımı var. Yönetim’den sağlayıcı kaydını kontrol et.'
+                reason = 'Tutarı belirsiz model kullanımı var; en geç 24 saatte kendiliğinden kapanır.'
             elif maximum > cap - spent:
-                reason = 'Model bütçesi bu istek için yetersiz. Yönetim’den sınırı kontrol et.'
+                reason = 'Model bütçesi bu istek için yetersiz. Ayarlar → Kurallar ve kurulum’dan sınırı kontrol et.'
+        # K4 Layer 2: Enforce monthly and per-work spending caps from autonomy_settings when no explicit model_budgets cap overrides
+        if not reason and cap is None and db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='autonomy_settings'").fetchone():
+            k4 = db.execute('SELECT * FROM autonomy_settings WHERE id=1').fetchone()
+            if k4:
+                k4 = dict(k4)
+                m_cap = int(k4['layer2_monthly_cap_micros'] or 0)
+                if m_cap > 0 and k4.get('overage_month') == now_str[:7]:
+                    m_cap += max(0, int(k4.get('overage_extra_micros') or 0))  # S4 one-time owner overage
+                w_cap = int(k4['layer2_work_cap_micros'] or 0)
+                est = maximum if (type(maximum) is int and maximum > 0) else 0
+                if m_cap > 0:
+                    month_spent = db.execute(
+                        "SELECT COALESCE(SUM(micros),0) FROM model_usage WHERE created LIKE ? AND state NOT IN ('Bütçe bekliyor','cancelled')",
+                        (now_str[:7] + '%',),
+                    ).fetchone()[0]
+                    if (est > 0 and month_spent + est > m_cap) or (month_spent >= m_cap and month_spent > 0):
+                        reason = f"K4 aylık ücretli model üst sınırı (${m_cap / 1_000_000:.2f}) aşılıyor; sahip onayı gerekir."
+                if not reason and work and w_cap > 0:
+                    work_spent = db.execute(
+                        "SELECT COALESCE(SUM(micros),0) FROM model_usage WHERE work=? AND state NOT IN ('Bütçe bekliyor','cancelled')",
+                        (work,),
+                    ).fetchone()[0]
+                    if (est > 0 and work_spent + est > w_cap) or (work_spent >= w_cap and work_spent > 0):
+                        reason = f"K4 eser başı ücretli model üst sınırı (${w_cap / 1_000_000:.2f}) aşılıyor; sahip onayı gerekir."
+        tracked = free_resource if free_resource is not None else ('gemini_free' if str(model or '').startswith('gemini-') else '')
+        if not reason and tracked and db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='orchestra_free_limits'").fetchone():
+            lim = db.execute('SELECT label, period, limit_units, used_units, updated FROM orchestra_free_limits WHERE resource=?', (tracked,)).fetchone()
+            if lim:
+                period = str(lim['period'] or 'daily').strip().lower()
+                prev_u = str(lim['updated'] or '')
+                reset = (
+                    (period == 'daily' and prev_u[:10] and prev_u[:10] != now_str[:10])
+                    or (period == 'monthly' and prev_u[:7] and prev_u[:7] != now_str[:7])
+                    or (period == 'hourly' and prev_u[:13] and prev_u[:13] != now_str[:13])
+                )
+                used = 0 if reset else int(lim['used_units'])
+                ceiling = max(1, math.floor(lim['limit_units'] * 0.99))
+                if used + 1 > ceiling:
+                    reason = f"{lim['label']} ücretsiz sınırının %99 tavanına ({ceiling}/{lim['limit_units']}) ulaşıldı; ücretliye taşmadan durduruldu."
+                else:
+                    db.execute('UPDATE orchestra_free_limits SET used_units=?, updated=? WHERE resource=?',
+                               (used + 1, now_str, tracked))
         record(db, identity, work, subject, purpose, model,
                'Bütçe bekliyor' if reason else 'Çalışıyor', maximum, reason)
     if reason:
@@ -102,11 +255,11 @@ def reserve(database, work, subject, purpose, model, maximum):
                        ('Sağlayıcı kullanım bilgisi alınamadı. Tekrar denemeden önce kontrol et.', identity))
 
 
-def finish(database, identity, micros, input_tokens=None, output_tokens=None):
+def finish(database, identity, micros, input_tokens=None, output_tokens=None, note=''):
     with database() as db:
         db.execute("""UPDATE model_usage SET state='Tamamlandı', micros=?, input_tokens=?,
-                      output_tokens=?, note='' WHERE id=? AND state='Çalışıyor'""",
-                   (micros, input_tokens, output_tokens, identity))
+                      output_tokens=?, note=? WHERE id=? AND state='Çalışıyor'""",
+                   (micros, input_tokens, output_tokens, note, identity))
 
 
 def reconcile(db, data):
@@ -121,11 +274,34 @@ def reconcile(db, data):
     return {'ok': True}
 
 
+SETTLED = 'Üst sınırla kapandı'
+SETTLE_AFTER_HOURS = 24
+
+
+def settle_uncertain(db, now=None):
+    """M3b-3 (sahip, 21:35): "Teyidi kaydet" elle formu yerine Atölye'nin kendi kaydı.
+
+    Sağlayıcı kullanımı okunamayan (Belirsiz) çağrı 24 saat sonra çağrıdan önce ayrılan üst sınırla
+    kapanır: tutar harcanmış sayılır (bütçe tarafında ihtiyatlı; ayrılan tutar zaten bütçeden düşülmüştü).
+    Tutarı bilinmeyen (micros NULL) kayıt da kapanır, tutar boş kalır; böyle kayıt yalnız bütçe sınırı yokken
+    oluşabilir (sınır varken üst maliyeti hesaplanamayan çağrı hiç başlamaz), kapandıktan sonra bütçeyi kilitlemez."""
+    now = now or datetime.now(timezone.utc)
+    cutoff = (now - timedelta(hours=SETTLE_AFTER_HOURS)).isoformat(timespec='microseconds')
+    return db.execute(
+        "UPDATE model_usage SET state=?, note=? WHERE state='Belirsiz' AND created<=?",
+        (SETTLED, 'Sağlayıcı kullanımı okunamadı; 24 saat sonra çağrıdan önce ayrılan üst sınır harcanmış sayıldı.',
+         cutoff)).rowcount
+
+
+SPENT_STATES = ('Tamamlandı', 'Elle teyit edildi', SETTLED)
+
+
 def management(db):
+    settle_uncertain(db)
     return {
         'model_budgets': studio.rows(db.execute("""
             SELECT scopes.work, w.title, b.limit_micros,
-                   COALESCE(SUM(CASE WHEN u.state IN ('Tamamlandı','Elle teyit edildi') THEN u.micros END),0) AS used,
+                   COALESCE(SUM(CASE WHEN u.state IN ('Tamamlandı','Elle teyit edildi','Üst sınırla kapandı') THEN u.micros END),0) AS used,
                    COALESCE(SUM(CASE WHEN u.state IN ('Çalışıyor','Belirsiz') THEN u.micros END),0) AS held
             FROM (SELECT '' AS work UNION SELECT id FROM works) scopes
             LEFT JOIN works w ON w.id=scopes.work

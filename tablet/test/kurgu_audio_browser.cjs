@@ -54,11 +54,13 @@ finally:
     await page.waitForFunction(()=>document.getElementById('connection').textContent==='Bağlı');
     const open=async()=>{
       await page.evaluate(async work=>{await showWork(work);},info.data.work);
+      await page.locator('details[data-work-other] > summary').click();
       await page.getByRole('button',{name:'Ekip akışı',exact:true}).click();
       await page.getByText('Ajan değerlendirmeleri',{exact:true}).click();
     };
     await open();
     await page.getByText('KURGU-01 · Sesinden sahne planı',{exact:true}).click();
+    await page.getByText('Elle seçenekler · ajan deneme okuması',{exact:true}).click();
     await page.getByLabel('Onaylı ses teslimi ve sürümü',{exact:true}).selectOption(info.data.source_job);
     await page.getByLabel('Kaynak giriş (saniye)',{exact:true}).fill('3');
     await page.getByLabel('Kaynak çıkış (saniye)',{exact:true}).fill('15');
@@ -77,6 +79,7 @@ finally:
     await page.getByText('KURGU-01 · esik-ornek-v2.wav · Video Kurgucusu',{exact:true}).click();
     await page.getByText(/Değerlendirme bekliyor · KURGU-01/).click();
     await page.getByText('Ses okuma kanıtı ve sahne zaman çizelgesi',{exact:true}).click();
+    await page.getByText('Diğer · geliştirici kanıtı',{exact:true}).click();
     const download=page.waitForEvent('download');await page.getByRole('button',{name:'Kanıtı JSON olarak indir',exact:true}).click();
     const downloaded=await download;assert.equal((await downloaded.failure()),null);
     const evidence=JSON.parse(fs.readFileSync(await downloaded.path(),'utf8'));

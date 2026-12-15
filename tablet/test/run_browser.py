@@ -19,5 +19,6 @@ for script in sorted(Path(__file__).parent.glob('*browser.cjs')):
     (args.logs/(script.stem+'.log')).write_text(output,encoding='utf-8')
     results.append({'script':script.name,'exit_code':code})
     print(('PASS' if code==0 else 'FAIL')+' '+script.name,flush=True)
+    if code:print(output,flush=True)
 (args.logs/'results.json').write_text(json.dumps(results,indent=2)+'\n')
 sys.exit(any(result['exit_code'] for result in results))

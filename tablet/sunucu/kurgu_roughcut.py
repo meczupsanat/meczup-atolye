@@ -41,7 +41,8 @@ audio.addEventListener('timeupdate',draw);audio.addEventListener('seeked',draw);
 def plan_validate(plan, sources):
     if not isinstance(plan,dict) or type(plan.get('schema')) is not int or plan['schema']!=1:raise ValueError('Şema 1 kaba kurgu planı gerekli.')
     segments=plan.get('segments');references=plan.get('reference')
-    if not isinstance(segments,list) or not 3<=len(segments)<=30:raise ValueError('3–30 kurgu kesiti gerekli.')
+    min_segs=1 if len(sources)<3 else 3
+    if not isinstance(segments,list) or not min_segs<=len(segments)<=30:raise ValueError(f'{min_segs}–30 kurgu kesiti gerekli.')
     if not isinstance(references,list) or len(references)!=len(segments):raise ValueError('Her kesit için ayrı referans eşleme satırı gerekli.')
     if plan.get('source_sha256')!={speaker:s['source']['sha256'] for speaker,s in sources.items()}:
         raise ValueError('Planın dosya özetleri seçilen konuşmacı sürümleriyle uyuşmuyor.')
@@ -57,7 +58,7 @@ def plan_validate(plan, sources):
         gap=segment.get('gap_ms',0)
         if type(gap) is not int or not 0<=gap<=2000:raise ValueError('Planlı duraklama 0–2000 ms olabilir.')
         if segment.get('overlap_ms',0)!=0:raise ValueError('Bu sürüm üst üste konuşma karıştırmaz; sıralı ses kurgusu kullan.')
-    if {s['speaker'] for s in segments}!=set(sources):raise ValueError('Üç konuşmacının her biri planda bulunmalı.')
+    if {s['speaker'] for s in segments}!=set(sources):raise ValueError('Seçilen konuşmacıların her biri planda bulunmalı.')
     return segments,references
 
 
@@ -75,20 +76,92 @@ def fade(block,rate,channels):
     return values.tobytes(),peak
 
 
+def build_auto_plan(sources, root, *, trim_silences=True, gap_ms=250):
+    """Automatically build a validated schema-1 flexible speaker roughcut plan (1..8 speakers, K12)."""
+    segments = []
+    references = []
+    source_sha256 = {speaker: s['source']['sha256'] for speaker, s in sources.items()}
+    order = list(sources.keys())
+    for idx, speaker in enumerate(order):
+        src = sources[speaker]['source']
+        content, rate, channels, frames = media.pcm(media.read(src, root))
+        spans, _ = speech_spans(content, rate, channels)
+        total_ms = max(20, int(frames * 1000 / max(rate, 1)))
+        if trim_silences and spans:
+            chosen = spans[:max(3, 6 // max(1, len(order)))]
+            for s_idx, (f_start, f_end) in enumerate(chosen):
+                start_ms = max(0, int(f_start * 1000 / rate))
+                end_ms = min(total_ms, max(start_ms + 20, int(f_end * 1000 / rate)))
+                seg = {
+                    'speaker': speaker,
+                    'start_ms': start_ms,
+                    'end_ms': end_ms,
+                    'gap_ms': gap_ms if (segments and s_idx == 0) else (120 if s_idx > 0 else 0),
+                    'reason': f'Konuşmacı {speaker} otomatik konuşma aralığı #{s_idx + 1} (sessizlik kırpıldı)',
+                }
+                segments.append(seg)
+                references.append({'speaker': speaker, 'start_ms': start_ms, 'end_ms': end_ms})
+        else:
+            end_ms = min(total_ms, 35000)
+            seg = {
+                'speaker': speaker,
+                'start_ms': 0,
+                'end_ms': end_ms,
+                'gap_ms': gap_ms if idx > 0 else 0,
+                'reason': f'Konuşmacı {speaker} tam sıralı konuşma bloğu',
+            }
+            segments.append(seg)
+            references.append({'speaker': speaker, 'start_ms': 0, 'end_ms': end_ms})
+    return {
+        'schema': 1,
+        'source_sha256': source_sha256,
+        'segments': segments[:30],
+        'reference': references[:30],
+    }
+
+
+def _resolve_speaker_source(db, work, spec, root):
+    if spec.get('job') is not None:
+        return media.approved(db, work, spec)
+    import project_center
+    rec = project_center.asset(db, root, work, str(spec.get('asset') or ''), 64 * 1024 * 1024)
+    return {
+        'job': f"pool:{rec['id']}",
+        'version': 1,
+        'asset': rec['id'],
+        'name': rec['name'],
+        'sha256': rec['sha256'],
+        'size': rec['size'],
+    }
+
+
 def run(db,data,root):
     work,fingerprint,old=media.scope(db,data,'KURGU-03')
     if old:return old
     specifications=data.get('sources')
-    if not isinstance(specifications,list) or len(specifications)!=3:raise ValueError('Üç onaylı konuşmacı kaydı seç.')
+    if not isinstance(specifications,list) or not 1<=len(specifications)<=8:
+        raise ValueError('En az 1, en çok 8 onaylı konuşmacı kaydı seç (tek kişi Meczup veya çoklu karakter).')
     sources={}
     for spec in specifications:
-        if not isinstance(spec,dict) or spec.get('speaker') not in ('A','B','C') or spec['speaker'] in sources:
-            raise ValueError('A, B ve C konuşmacı eşlemesini tekil seç.')
-        sources[spec['speaker']]={'source':media.approved(db,work,spec)}
-    if len({s['source']['asset'] for s in sources.values()})!=3:raise ValueError('Üç ayrı konuşmacı dosyası seç.')
-    segments,references=plan_validate(data.get('plan'),sources)
-    report={'task':'KURGU-03','engine':ENGINE,'title':'İz ve Gölge · üç konuşmacı',
-            'input_summary':'A/B/C onaylı ses kayıtları; referanslı kaynak ve çıktı çizelgesi.',
+        sp_name = str(spec.get('speaker') or '').strip() if isinstance(spec, dict) else ''
+        if not sp_name or len(sp_name) > 40 or sp_name in sources:
+            raise ValueError('Her konuşmacı veya karakter için tekil bir ad seç (ör. Meczup veya A, B, C).')
+        sources[sp_name]={'source':_resolve_speaker_source(db,work,spec,root)}
+    if len({s['source']['asset'] for s in sources.values()})!=len(sources):
+        raise ValueError('Her konuşmacı için ayrı bir ses dosyası seç.')
+    raw_plan = data.get('plan')
+    if raw_plan is None and data.get('auto_plan') is True:
+        raw_plan = build_auto_plan(
+            sources, root,
+            trim_silences=bool(data.get('trim_silences', True)),
+            gap_ms=int(data.get('gap_ms', 250)) if type(data.get('gap_ms', 250)) is int else 250,
+        )
+    segments,references=plan_validate(raw_plan,sources)
+    speaker_desc = ', '.join(sources.keys())
+    title_label = ('İz ve Gölge · üç konuşmacı' if set(sources.keys()) == {'A', 'B', 'C'}
+                   else f'İz ve Gölge · {len(sources)} konuşmacı ({speaker_desc})')
+    report={'task':'KURGU-03','engine':ENGINE,'title':title_label,
+            'input_summary':f'{speaker_desc} onaylı ses kayıtları; referanslı kaynak ve çıktı çizelgesi.',
             'status':'Hata','limitations':LIMITATION,'sources':{k:v['source'] for k,v in sources.items()},'segments':[],'measurements':{}}
     outputs=[]
     try:

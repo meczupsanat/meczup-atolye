@@ -126,10 +126,13 @@ async function showCampaigns(draft = {}) {
     if (entry.partner) card.append(element('p', 'İş birliği · ' + entry.partner));
     if (entry.url) card.append(studioLink('Kaynağı aç', entry.url));
     if (entry.plan) card.append(element('p', entry.plan));
+    const manual = [];
     if (entry.opportunity) {
       card.append(studioButton('Kampanya ekip akışını aç', () => openOpportunityJob({work:entry.work,job:entry.opportunity.job}, library)));
       if (entry.opportunity.brief) card.append(campaignBriefSummary(entry.opportunity.brief));
-      card.append(campaignResultForm(entry, () => showCampaigns({work:entry.work})));
+      // M22: sonucu ve çıkarımı Meczup ölçümden yazar, sahip Bugün'de ya da sohbette onaylar; form yalnız Elle'de.
+      if (entry.result_state) card.append(element('p', entry.result_state, 'studio-message'));
+      if (!entry.learnings.length) manual.push(campaignResultForm(entry, () => showCampaigns({work:entry.work})));
       for (const item of entry.learnings) card.append(element('p', 'Esere bağlı çıkarım · ' + item.content.lesson),
         element('p', item.content.available ? 'Gerçekleşen · ' + item.content.value : 'Veri alınamadı · ' + item.content.limitation),
         element('p', item.content.observed + ' · ' + item.content.metric + ' · hedef ' + item.content.target));
@@ -148,8 +151,7 @@ async function showCampaigns(draft = {}) {
         studioButton('Planı reddet', () => perform('reject')));
     }
     if (entry.status === 'Plan onaylandı') {
-      const log = element('details');
-      log.append(element('summary','Harcama, gelir veya sonuç kaydet'));
+      const log = companyDetails('Harcama, gelir veya sonuç kaydet');
       const kind = studioSelect([['spend','Harcama'],['revenue','Gelir'],['result','Sonuç']]);
       const note = studioControl('textarea', {rows:2,required:true,maxLength:1000});
       const amount = studioControl('input', {inputMode:'decimal',maxLength:18,required:true});
@@ -161,10 +163,12 @@ async function showCampaigns(draft = {}) {
       const record = studioForm('Kaydı ekle', () => perform(kind.value,{note:note.value,amount:amount.value}));
       record.form.append(studioField('Kayıt türü', kind), studioField('Açıklama veya ölçüm sonucu',note), amountField, record.action);
       log.append(record.form);
-      card.append(log);
+      manual.push(log);
       actions.append(studioButton('Kampanyayı kapat', () => perform('close')));
     }
     if (actions.children.length) card.append(actions);
+    // M22: harcama/gelir sohbette söylenir ya da Meczup sonucu sorarken ister; elle kayıt tek kapalı kutuda.
+    if (manual.length) card.append(elleSecenekler(...manual));
     const history = element('details');
     history.append(element('summary', 'Kampanya geçmişi'));
     for (const item of entry.events) {

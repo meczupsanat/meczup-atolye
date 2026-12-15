@@ -1,27 +1,30 @@
-# Tek aday · kısa fiziksel kabul
+# MatePad'de güncelleme ve tek toplu kabul (0.86 ve sonrası)
 
-Önce ZIP yedeği al. Aday imzasızsa kurulu sürümün anahtarıyla imzalanıp sertifika
-özeti eşleşmeden güncelleme olarak kurma; uygulamayı kaldırma. Testlerde örnek
-dosyaları kullan, ücretli çağrı ve gerçek yayın başlatma.
+_5 Aralık 2026 (SON_HAL 8c D5, D4, S29). Önceki 16 Kasım sürümünün yerine._
 
-1. **Eserler → Eşik:** eski kayıtları ve sıradaki işi aç. Örnek dosyaları toplu
-   ekle; arama/uzun ad, yatay ekran ve yeniden açılışta kayıtları kontrol et.
-2. **Eşik zinciri:** onaylı ses v2/03–15 sn → sahne planı, aynı göreve bağlı
-   altyazı ve video önizlemesi. Teslime SRT/VTT ekle. Telefonda dosyayı aç;
-   yeni teslim gelince eski kararı reddetsin, güncel onay tek kez tablete yansısın.
-   Ayrı onaysız yayın taslağından doğru sürüm/eklerle yerel paket indir.
-3. **İz ve Gölge:** önce kurgu planını seç; A/B/C doğru dolsun. A/C'yi değiştirince
-   gönderimden önce uyarı gelsin. Doğru seçimle sesli önizleme/döküm/altyazı ve
-   bölüm paketini aç. Gerçek üç kayıt ve yaratıcı kalite ayrı kabul olarak kaydedilsin.
-4. **Meczup:** örnek TXT/DOCX veya PDF'nin seçili sayfasını al; iki metin sürümü,
-   fark, ayrı redaksiyon notu, DOCX/HTML ve yeniden açılışta kaynak kanıtını incele.
-5. **Rutinler:** örnek bağlantıyı iki kez kaydet, tek olay/fırsat/görev açılsın.
-   Sessiz saat/gizli önizleme ve erteleme çalışsın. Resmî örnek olaydan karşı tezli
-   finans kaydı ve tekrar belge uyarısını kontrol et; yeni taahhüt/emir oluşmasın.
-6. **Taşıma:** parolalı deneme yedeğini doğrula; yanlış parola reddedilsin. Boş
-   test hedefinde geri yükleme ve yeniden eşleştirme ayrı denenir. Ücretli dökümde
-   yalnız kapsam/maliyet önizlemesine bak; üretimi başlatma.
+## 1. Güncelleme — Termux'ta tek komut
+Bir kez: `pkg install gh unzip openjdk-17` (isteğe bağlı `aapt apksigner`), `termux-setup-storage`, `gh auth login`.
 
-İlk sıradaki gerçek kabul Eşik'in cihazdaki onaylı dosyalarıdır. Sonra İz ve
-Gölge'de üç gerçek konuşmacı ve Meczup'ta gerçek bir yazı işi gelir. Teknik cihaz
-sonucu ile kurgu/edebî kalite ve canlı hesap doğrulaması ayrı kaydedilir.
+```
+gh run download -R meczupsanat/meczup-atolye -n meczup-unsigned-build -D ~/meczup   # son başarılı CI koşusu
+bash ~/meczup/termux_guncelle.sh ~/meczup
+```
+Betik CI çıktısının SHA-256'sını ve paket kimliğini denetler, özgün `.p12` ile imzalar (parola ekrana yazılmadan
+sorulur, dosyaya yazılmaz), sertifikayı `d21fa92d…a29d` ile doğrular ve Android'in kurulum ekranını açar.
+**Elle kalan tek şey "Güncelle".** Uygulamayı kaldırma. İmza deposu varsayılan `~/storage/shared/Meczup/meczup.p12`;
+başka yerdeyse `MECZUP_KEYSTORE_PATH=… bash …`. Beklenen sürümü sabitlemek için `MECZUP_EXPECTED_VERSION=0.86-test.1`.
+`gh` yoksa tarayıcıdan indirilen `meczup-unsigned-build` ZIP'inin yolunu ver: `bash termux_guncelle.sh ~/storage/downloads/meczup-unsigned-build.zip`.
+
+## 2. Yedek
+Elle yedek yok. Yeni sürüm ilk açılışta, şema yükseltmesinden önce veritabanını kendi alanına kopyalar (D4) ve
+Meczup sohbette söyler; ilk gece şifreli yedek Drive'a gider. Eser dosyalarına yükseltme dokunmaz.
+
+## 3. İlk açılış
+Pil iyileştirmesi sorusuna "İzin ver" (D7). Huawei'de bir kez: Ayarlar → Pil → Uygulama başlatma → Meczup Atölye →
+"Elle yönet" (üçü açık).
+
+## 4. Kabul — uygulama içinde
+Bugün'deki "Kabul sihirbazı" kartından başla. Atölye doğrulayabildiğini kendisi doğrular, ekran mantığı tek
+bakışa iner, gerçek işte (S17: Eşik Bölüm 2) yaşananları olunca "iyi miydi?" diye sorar. Sana bağlantılar
+(anahtarlar, hesaplar, QR, bilgisayar eşleştirmesi, ev dışı deneme) ve yargı kalır. Rapor ve her "Hayır" için
+hata taslağı Yönetim → Kabul sihirbazı'nda.

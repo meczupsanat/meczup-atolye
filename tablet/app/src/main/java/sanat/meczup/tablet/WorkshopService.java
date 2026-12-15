@@ -10,10 +10,12 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.HandlerThread;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.Message;
 import android.os.Messenger;
+import android.os.PowerManager;
 import android.os.Process;
 import android.os.RemoteException;
 import android.provider.DocumentsContract;
@@ -21,6 +23,8 @@ import android.provider.DocumentsContract;
 import com.chaquo.python.PyObject;
 import com.chaquo.python.Python;
 import com.chaquo.python.android.AndroidPlatform;
+
+import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -42,6 +46,17 @@ public final class WorkshopService extends Service {
     private static final int NOTIFICATION = 1;
     private static final String CHANNEL = "workshop";
     private static final String RESTART = "restartAfterInterruption";
+    // M15: sahibin kararını bekleyen yeni bir şey olunca ayrı kanalda bildirim (dokununca Onay açılır).
+    static final String OPEN_TARGET = "hedef";
+    static final String OPEN_KEY = "anahtar";
+    static final String OPEN_DECISIONS = "onay";
+    private static final int DECISION_NOTIFICATION = 2;
+    private static final String DECISION_CHANNEL = "kararlar";
+    private static final long NOTICE_MS = 30000;
+    /** Uygulama önde mi (TabletActivity onResume/onPause). Önde ve ekran açıkken bildirim gelmez. */
+    static volatile boolean panelVisible = false;
+    private HandlerThread noticeThread;
+    private volatile Handler noticeHandler;
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final List<Messenger> observers = new ArrayList<>();
@@ -93,6 +108,7 @@ public final class WorkshopService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int id) {
+        CrashLog.install(new File(getFilesDir(), "Meczup"));  // S16/S20: yerel çökmeler hata kaydına
         var settings = getSharedPreferences(CHANNEL, MODE_PRIVATE);
         if (intent == null && !settings.getBoolean(RESTART, false)) {
             stopSelf();
@@ -172,6 +188,7 @@ public final class WorkshopService extends Service {
     }
 
     private void finishStop() {
+        stopNotices();
         stopForeground(STOP_FOREGROUND_REMOVE);
         stopSelf();
         // Give the next launch a fresh Python runtime, including its session key.
@@ -194,6 +211,7 @@ public final class WorkshopService extends Service {
                 state = "running";
                 updateNotification();
                 notifyState();
+                startNotices();
             });
         } catch (Exception | LinkageError failure) {
             String reason = step + " / " + failure.getClass().getSimpleName();
@@ -278,6 +296,68 @@ public final class WorkshopService extends Service {
             exportState = result;
             notifyState();
         });
+    }
+
+    private void startNotices() {
+        if (noticeThread != null) return;
+        noticeThread = new HandlerThread("atolye-kararlar");
+        noticeThread.start();
+        noticeHandler = new Handler(noticeThread.getLooper());
+        noticeHandler.postDelayed(this::pollNotice, NOTICE_MS);
+    }
+
+    private void stopNotices() {
+        if (noticeThread == null) return;
+        noticeHandler.removeCallbacksAndMessages(null);
+        noticeThread.quitSafely();
+        noticeThread = null;
+        noticeHandler = null;
+    }
+
+    /** 30 sn'de bir: yeni karar bekleyen şey varsa ve sahip uygulamaya bakmıyorsa bildirim (0 token, yerel). */
+    private void pollNotice() {
+        Handler handler = noticeHandler;
+        if (handler == null || !"running".equals(state)) return;
+        try {
+            PowerManager power = (PowerManager) getSystemService(POWER_SERVICE);
+            boolean visible = panelVisible && power != null && power.isInteractive();
+            String raw = Python.getInstance().getModule("android_atolye")
+                    .callAttr("owner_notice", visible).toString();
+            JSONObject notice = new JSONObject(raw);
+            NotificationManager manager = getSystemService(NotificationManager.class);
+            if (notice.optBoolean("show")) {
+                manager.notify(DECISION_NOTIFICATION, decisionNotification(
+                        notice.optString("title", "Kararını bekleyen bir şey var"),
+                        notice.optString("text", ""), notice.optString("key", ""), notice.optInt("count", 1)));
+            } else if (notice.optBoolean("clear")) {
+                manager.cancel(DECISION_NOTIFICATION);
+            }
+        } catch (Exception | LinkageError ignored) {
+            // Bildirim yardımcıdır; okunamazsa bir sonraki turda yeniden denenir.
+        }
+        if (noticeHandler == handler) handler.postDelayed(this::pollNotice, NOTICE_MS);
+    }
+
+    private Notification decisionNotification(String title, String text, String key, int count) {
+        NotificationManager manager = getSystemService(NotificationManager.class);
+        Notification.Builder builder;
+        if (Build.VERSION.SDK_INT >= 26) {
+            manager.createNotificationChannel(new NotificationChannel(
+                    DECISION_CHANNEL, "Kararını bekleyenler", NotificationManager.IMPORTANCE_DEFAULT));
+            builder = new Notification.Builder(this, DECISION_CHANNEL);
+        } else {
+            builder = new Notification.Builder(this);
+        }
+        Intent target = new Intent(this, TabletActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra(OPEN_TARGET, OPEN_DECISIONS).putExtra(OPEN_KEY, key);
+        PendingIntent open = PendingIntent.getActivity(this, 2, target,
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        builder.setSmallIcon(android.R.drawable.stat_notify_chat)
+                .setContentTitle(title).setContentText(text)
+                .setStyle(new Notification.BigTextStyle().bigText(text))
+                .setContentIntent(open).setAutoCancel(true).setNumber(Math.max(1, count));
+        return builder.build();
     }
 
     private void updateNotification() {

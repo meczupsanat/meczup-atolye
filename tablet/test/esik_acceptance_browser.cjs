@@ -19,13 +19,14 @@ finally:fx.doCleanups()
  let stderr='',browser;fixture.stderr.on('data',b=>{stderr+=b;});
  try{
   const info=await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error(stderr)),15000);readline.createInterface({input:fixture.stdout}).once('line',line=>{clearTimeout(timer);resolve(JSON.parse(line));});fixture.once('exit',code=>{clearTimeout(timer);reject(new Error('Fixture '+code+': '+stderr));});});
-  browser=await chromium.launch({executablePath:'/usr/bin/chromium',headless:true,args:['--no-sandbox']});
+  browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',headless:true,args:['--no-sandbox']});
   const desktop=await browser.newPage({viewport:{width:1280,height:900}}),phone=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
   const errors=[];for(const page of [desktop,phone]){page.setDefaultTimeout(12000);page.on('pageerror',e=>errors.push(e.message));await page.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());}
   await desktop.addInitScript(token=>sessionStorage.setItem('meczup-code',token),info.token);
   const admin=async(url,data)=>{const r=await desktop.request.fetch(info.admin+url,{method:data?'POST':'GET',headers:{Authorization:'Bearer '+info.token},...(data?{data}:{})});const value=await r.json();assert.equal(r.ok(),true,JSON.stringify(value));return value;};
   const openEdit=async()=>{await desktop.evaluate(async ({work,job})=>{const list=await api('/api/eserler');const project=list.works.find(w=>w.id===work);const data=await api('/api/eser?work='+work);await showCompany(project,data.assets,job);},{work:info.work,job:info.job});};
   await desktop.goto(info.admin);await desktop.waitForFunction(()=>document.getElementById('connection').textContent==='Bağlı');await openEdit();
+  await desktop.getByText('Elle seçenekler · sesin yalnız bir bölümünü kullan',{exact:true}).click();
   await desktop.getByLabel('Kaynak ses giriş (saniye)',{exact:true}).fill('3');await desktop.getByLabel('Kaynak ses çıkış (saniye)',{exact:true}).fill('15');
   await desktop.getByRole('button',{name:'Kaynak ses aralığını sabitle',exact:true}).click();
   await desktop.getByText(/Sabit ses girdisi · esik-ses-v2.wav · v2 · 3–15 saniye/).waitFor();
@@ -33,7 +34,7 @@ finally:fx.doCleanups()
   assert.equal(pinned.pcm_read.frames_read,192000);
   const deliver=async asset=>{await desktop.getByLabel('Teslim notu',{exact:true}).fill('Deneme kurgu; ses v2 / 03–15 saniye.');await desktop.getByLabel('Teslim dosyası',{exact:true}).selectOption(asset);await desktop.getByLabel('Kurgu çıktısının bu ses sürümü ve aralığıyla üretildiğini doğruluyorum',{exact:true}).check();await desktop.getByRole('button',{name:'Sürümü onaya sun',exact:true}).click();await desktop.getByText(/Eşik kısa video · Onay bekliyor/).waitFor();};
   await deliver(info.video1);await admin('/api/ekip-denetim',{job:info.job,version:1,reviewer:'Bağımsız örnek denetçi',verdict:'Geçti',note:'Video/temel ses sürümü ve aralığı deneme dosyalarıyla doğrulandı.'});
-  await phone.goto(info.phone+'/telefon#baglan='+info.code);await phone.waitForFunction(()=>document.getElementById('connection').textContent==='Bağlı');await phone.getByRole('button',{name:/^Ekip teslimi/}).click();await phone.getByRole('button',{name:'Teslim v1 incele',exact:true}).click();
+  await phone.goto(info.phone+'/telefon#baglan='+info.code);await phone.waitForFunction(()=>document.getElementById('connection').textContent==='Bağlı');await phone.locator('[data-phone-tab="approvals"]').click();await phone.locator('.phone-approval',{hasText:'Ekip teslimi · v1'}).locator('summary').click();await phone.getByRole('button',{name:'Teslim v1 incele',exact:true}).click();
   await phone.getByRole('button',{name:'Dosyayı incele · esik-kurgu-v1.mp4',exact:true}).click();await phone.waitForFunction(()=>document.querySelector('.phone-delivery-preview video')?.readyState>=1);
   const old=await phone.evaluate(()=>phoneTeamView.detail);assert.equal(old.source_lineage.source_clip.asset,info.audio);
   await admin('/api/ekip-teslim',{job:info.job,version:1,action:'revise',note:'Yeni sürüm v2.'});await openEdit();await deliver(info.video2);

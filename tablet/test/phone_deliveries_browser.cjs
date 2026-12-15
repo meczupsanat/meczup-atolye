@@ -4,6 +4,7 @@ const path=require('node:path');
 const {spawn}=require('node:child_process');
 const readline=require('node:readline');
 const {chromium}=require('playwright');
+const {assertCleanScreen}=require('./ekran_metni.cjs');
 
 (async()=>{
   const fixture=spawn('python',['-u','-c',`
@@ -37,7 +38,9 @@ finally:fixture.doCleanups()
     };
     await page.goto(info.phone+'/telefon#baglan='+info.code);
     await page.waitForFunction(()=>document.getElementById('connection').textContent==='Bağlı',null,{timeout:10000});
-    await page.getByRole('button',{name:/^Ekip teslimi/}).click();
+    // S9: ekip teslimi Onay listesinde bir kart; dokununca "Teslim v1 incele".
+    await page.locator('[data-phone-tab="approvals"]').click();
+    await page.locator('.phone-approval',{hasText:'Ekip teslimi · v1'}).locator('summary').click();
     await page.getByRole('button',{name:'Teslim v1 incele',exact:true}).click();
     await page.getByRole('heading',{name:'Ekip teslimi · v1',exact:true}).waitFor();
     await page.getByRole('button',{name:'Dosyayı incele · esik-v1.txt',exact:true}).click();
@@ -80,8 +83,8 @@ finally:fixture.doCleanups()
     assert.equal(result.jobs.find(job=>job.parent===info.job).parent_version,2);
     const child=result.jobs.find(job=>job.parent===info.job);
     await admin('/api/ekip-teslim',{job:child.id,version:0,action:'deliver',asset,note:'Sosyal Medya deneme taslağı; yayın yapılmaz.'});
-    await page.getByRole('button',{name:'Listeyi yenile',exact:true}).click();
-    await page.getByRole('button',{name:'Teslim v1 incele',exact:true}).click();
+    // M13: "Listeyi yenile" yok; liste açıkken yeni teslim olayla kendiliğinden gelir.
+    await page.locator('#desk-dialog').getByRole('button',{name:'Teslim v1 incele',exact:true}).click();
     // Revoke during list navigation, after the old view reference was cleared:
     // the still-visible dialog must be hidden even in this narrow async gap.
     let revoked=false;
@@ -94,6 +97,7 @@ finally:fixture.doCleanups()
     assert.equal(await page.locator('#desk-dialog').evaluate(node=>node.open),false);
     const publications=await admin('/api/yayin');assert.equal(publications.entries.length,0);
     assert.deepEqual(errors,[]);
+    await assertCleanScreen(page,'phone_deliveries · page');
     console.log('PASS: paired mobile list/file preview; live v1→v2 invalidation; lost response reuses one decision ID; one v2 handoff; revoked session hides review; no publication');
   }finally{if(browser)await browser.close();fixture.kill('SIGTERM');}
 })().catch(error=>{console.error(error);process.exitCode=1;});

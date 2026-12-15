@@ -131,6 +131,8 @@ def listing(db):
         import opportunity_campaigns
         link = db.execute('SELECT job FROM opportunity_campaigns WHERE campaign=?', (record['id'],)).fetchone()
         record['opportunity'] = opportunity_campaigns.job_context(db, link[0]) if link else None
+        import kampanya_sonuc
+        record['result_state'] = kampanya_sonuc.card_state(db, record['id'])  # M22
         record['learnings'] = [item for item in opportunity_campaigns.work_context(db, record['work'])['learnings']
                                if item['campaign'] == record['id']] if link else []
     return {'entries': records, 'areas': AREAS}

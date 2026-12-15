@@ -12,8 +12,8 @@ android {
         applicationId 'sanat.meczup.atolye'
         minSdk 24
         targetSdk 34
-        versionCode 64
-        versionName '0.64-test.1'
+        versionCode 90
+        versionName '0.86-test.2'
         ndk { abiFilters 'arm64-v8a', 'x86_64' }
     }
     compileOptions {
@@ -26,7 +26,10 @@ chaquopy {
     defaultConfig {
         version = '3.12'
         buildPython 'python3'
-        pip { install 'pypdf==6.21.4' }
+        pip {
+            install 'pypdf==6.21.4'
+            install 'tzdata==2026.6'
+        }
     }
     sourceSets {
         getByName('main') {

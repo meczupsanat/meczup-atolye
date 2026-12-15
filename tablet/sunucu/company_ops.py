@@ -6,6 +6,7 @@ from datetime import date
 import agent_evaluation
 import delivery_review
 import delivery_lineage
+import job_chain
 import project_center
 import editorial_records
 import workspace_tools as studio
@@ -62,6 +63,7 @@ def initialize(db):
 
 
     delivery_lineage.initialize(db)
+    job_chain.initialize(db)
 
 
 def desk_notes(db):
@@ -87,21 +89,106 @@ def event(db, work, subject, action, note=''):
                (work, subject, action, note, studio.stamp()))
 
 
+ROOM_AGENT_SIGNALS = {
+    'Tasarı': (('Araştırmacı', ('araştır', 'kaynak', 'literatür', 'incele', 'doğrula', 'trend')),),
+    'Kurgu': (
+        ('Ressam', ('ressam', 'yağlı boya', 'tablo', 'boyama', 'illüstrasyon', 'görsel tarz')),
+        ('Görsel Yönetmen', ('görsel yönetmen', 'kompozisyon', 'ışık', 'renk paleti', 'atmosfer', 'sahne tasar')),
+    ),
+    'Müzisyen': (
+        ('Aranjör', ('aranje', 'enstrüman', 'düzenleme', 'akor', 'armoni')),
+        ('Ses Prodüktörü', ('miks', 'master', 'prodüktör', 'lufs', 'eq', 'kayıt seviye')),
+        ('Müzik Yayıncısı', ('müzik yayıncı', 'distrokid', 'spotify', 'isrc', 'telif')),
+    ),
+    'Redaktör': (
+        ('Şair', ('şiir', 'dize', 'mısra', 'kafiye')),
+        ('Mizanpajcı', ('mizanpaj', 'baskı', 'sayfa düzeni', 'kapak ölçüsü', 'pdf baskı')),
+        ('Editör', ('editör', 'akış', 'bölüm kurgusu')),
+        ('Yazar', ('yazar', 'hikâye', 'hikaye', 'roman', 'deneme', 'senaryo')),
+        ('Kitap Yayıncısı', ('kitap yayıncı', 'isbn', 'yayınevi', 'baskı adedi')),
+    ),
+    'finance': (
+        ('Strateji Araştırmacısı', ('strateji', 'backtest', 'tarihsel sınama', 'portföy', 'csv', 'sanal işlem')),
+        ('Makro Analist', ('fed', 'tcmb', 'faiz', 'enflasyon', 'makro', 'ekonomi', 'kur', 'döviz', 'piyasa')),
+    ),
+    'analysis': (
+        ('Gündem Editörü', ('gündem', 'trend', 'haber', 'akım')),
+        ('Performans Analisti', ('performans', 'izlenme', 'erişim', 'analitik', 'ölçüm', 'rapor')),
+        ('Fırsat Takipçisi', ('yarışma', 'fırsat', 'ödül', 'festival', 'çağrı', 'başvuru')),
+    ),
+    'marketing': (
+        ('SEO ve GEO Uzmanı', ('seo', 'geo', 'anahtar kelime', 'arama')),
+        ('ASO ve Mobil Reklam Uzmanı', ('aso', 'uygulama mağaza', 'mobil reklam')),
+        ('Reklam ve Bütçe Uzmanı', ('reklam', 'bütçe', 'cpc', 'cpm')),
+        ('AdSense ve Gelir Uzmanı', ('adsense', 'gelir', 'monetizasyon')),
+        ('Tanıtım İş Birlikleri Uzmanı', ('iş birliği', 'ortak tanıtım', 'çapraz tanıtım')),
+    ),
+    'social': (
+        ('YouTube', ('youtube', 'shorts')),
+        ('Instagram', ('instagram', 'reels')),
+        ('TikTok', ('tiktok',)),
+        ('X', (' x ', 'twitter', 'tweet')),
+        ('Sosyal Medya Yayıncısı', ('yayınla', 'paylaşım metni', 'başlık hazırla')),
+    ),
+    'mail': (
+        ('Sponsorluk Sorumlusu', ('sponsor', 'teklif')),
+        ('İş Birliği Sorumlusu', ('iş birliği', 'ortaklık', 'davet')),
+    ),
+}
+
+
+def pick_room_agent(room, text=''):
+    searchable = ' ' + str(text or '').lower().replace('i\u0307', 'i') + ' '
+    allowed = studio.ROOMS.get(room, ())
+    for agent, terms in ROOM_AGENT_SIGNALS.get(room, ()):
+        if agent in allowed and any(term in searchable for term in terms):
+            return agent
+    preferred = {'Kurgu': 'Video Kurgucusu', 'Tasarı': 'Proje Yürütücüsü',
+                 'marketing': 'Kampanya Stratejisti', 'analysis': 'Fırsat Takipçisi'}
+    return preferred.get(room, allowed[0])
+
+
 def assignment(db, data):
     """Resolve the three entry paths before writing the common team record."""
     route = data.get('route') or ('agent' if data.get('agent') else 'room')
     if route not in ('meczup', 'room', 'agent'):
         raise ValueError('Görevi Meczup’a, odaya veya ajana ver.')
     selected = dict(data)
-    if route == 'meczup':
+    text = (str(data.get('title') or '') + ' ' + str(data.get('brief') or '')).casefold()
+    if route == 'meczup' and selected.get('explicit_room') is True:
+        # Only a user-approved multi-room plan uses this mode. The room and
+        # agent are still checked against the work by studio.scope below.
+        allowed = json.loads(studio.work_row(db, studio.field(data, 'work', 32))['rooms'])
+        if studio.field(data, 'room', 30) not in allowed:
+            raise ValueError('Onaylı planın odasına bu eserde erişim bulunmuyor.')
+    elif route == 'meczup':
         allowed = json.loads(studio.work_row(db, studio.field(data, 'work', 32))['rooms'])
         text = (studio.field(data, 'title', 120) + ' ' + studio.field(data, 'brief', 4000)).casefold()
-        signals = [('Kurgu', ('video', 'kurgu', 'görsel')), ('Müzisyen', ('ses', 'müzik', 'vokal')),
-                   ('marketing', ('kampanya', 'pazarlama', 'reklam')), ('analysis', ('analiz', 'fırsat')),
-                   ('Redaktör', ('metin', 'şiir', 'kitap')), ('finance', ('finans', 'piyasa'))]
-        selected['room'] = next((room for room, words in signals
-                                 if room in allowed and any(word in text for word in words)),
-                                'Tasarı' if 'Tasarı' in allowed else next(iter(allowed), ''))
+        signals = [('Kurgu', ('video', 'kurgu', 'görsel', 'klip', 'çekim')),
+                   ('Müzisyen', ('ses', 'müzik', 'vokal', 'şarkı', 'güfte', 'beste')),
+                   ('marketing', ('kampanya', 'pazarlama', 'reklam', 'seo')),
+                   ('analysis', ('analiz', 'fırsat', 'performans')),
+                   ('Redaktör', ('metin', 'şiir', 'kitap', 'redak')),
+                   ('finance', ('finans', 'piyasa', 'borsa', 'tcmb', 'faiz', 'enflasyon', 'makro')),
+                   ('social', ('sosyal medya', 'instagram', 'tiktok', 'youtube')),
+                   ('mail', ('e-posta', 'e posta', 'sponsorluk', 'iş birliği')),
+                   ('ledger', ('muhasebe', 'gider kaydı', 'gelir kaydı', 'fatura'))]
+        mentions = [room for room, words in signals if any(word in text for word in words)]
+        if len(mentions) > 1:
+            raise ValueError('Talimat birden fazla odayı ilgilendiriyor: ' +
+                             ', '.join(mentions) +
+                             '. İşi odalara ayır veya açık bir ekip akışı oluştur.')
+        if mentions and mentions[0] not in allowed:
+            raise ValueError('Talimatın gerektirdiği ' + mentions[0] +
+                             ' odasına bu eserde erişim yok. Oda yetkisini aç.')
+        if mentions:
+            selected['room'] = mentions[0]
+        elif 'Tasarı' in allowed:
+            selected['room'] = 'Tasarı'
+        elif len(allowed) == 1:
+            selected['room'] = allowed[0]
+        else:
+            raise ValueError('Talimatın odası belirsiz. Doğrudan bir oda seç.')
         selected['agent'] = ''
     elif route == 'room':
         selected['agent'] = ''
@@ -109,13 +196,11 @@ def assignment(db, data):
         raise ValueError('Doğrudan görev vereceğin ajanı seç.')
     work, room, agent = studio.scope(db, selected)
     if not agent:
-        preferred = {'Kurgu': 'Video Kurgucusu', 'Tasarı': 'Proje Yürütücüsü',
-                     'marketing': 'Kampanya Stratejisti', 'analysis': 'Fırsat Takipçisi'}
-        agent = preferred.get(room, studio.ROOMS[room][0])
+        agent = pick_room_agent(room, text)
     return work, room, agent, route
 
 
-def make_job(db, data, parent=None, parent_version=None):
+def make_job(db, data, parent=None, parent_version=None, *, interactive=False):
     work, room, agent, route = assignment(db, data)
     title = studio.field(data, 'title', 120)
     brief = studio.field(data, 'brief', 4000)
@@ -123,17 +208,35 @@ def make_job(db, data, parent=None, parent_version=None):
     if due:
         due = date.fromisoformat(due).isoformat()
     identity = studio.identifier()
+    # S5: recall scoped decisions/lessons locally (0 token) before the job starts.
+    found = None
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='memory_decisions'").fetchone():
+        import memory_layers
+        acknowledged = data.get('memory_ack') is True
+        found = memory_layers.recall(db, work=work, room=room, agent=agent, query=title + '\n' + brief)
+        if found['conflicts'] and interactive and not acknowledged:
+            raise ValueError(memory_layers.conflict_message(found))
     db.execute('INSERT INTO company_jobs VALUES (?,?,?,?,?,?,?,?,?,?,?)',
                (identity, work, room, agent, title, brief, due or None, 'Açık', parent,
                 parent_version, studio.stamp()))
+    if found is not None:
+        memory_layers.preflight(db, work=work, room=room, agent=agent, text=title + '\n' + brief,
+                                subject=identity, acknowledged=data.get('memory_ack') is True)
+        if found['conflicts']:
+            event(db, work, identity, 'Hafıza uyarısı',
+                  '; '.join(c['title'] + ': ' + c['forbidden'] for c in found['conflicts'])[:400])
     delivery_review.configure(db, identity, data)
     db.execute('INSERT INTO company_assignments VALUES (?,?,?)',
                (identity, route, studio.field(data, 'origin', 180, False) or ('Ekip devri' if parent else 'Kullanıcı talimatı')))
+    job_chain.dispatch(db, identity, route=route, room=room, agent=agent)
     event(db, work, identity, 'Ekip görevi açıldı', title)
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='orchestra_lifecycle'").fetchone():
+        import orchestra_lifecycle
+        orchestra_lifecycle.plan_job(db, identity)  # S14: risk + E×R + önerilen kademe (0 token)
     return identity
 
 
-def create_workflow(db, data):
+def create_workflow(db, data, *, meczup=False):
     work = studio.field(data, 'work', 32)
     title = studio.field(data, 'title', 120)
     stages = data.get('stages')
@@ -150,10 +253,14 @@ def create_workflow(db, data):
         normalized.append({'room':room, 'agent':agent, 'title':studio.field(stage, 'title', 120),
                            'brief':studio.field(stage, 'brief', 3000), 'due':due,
                            'review_criteria':studio.field(stage, 'review_criteria', 1200, False)})
+        if meczup:
+            normalized[-1].update(route='meczup', explicit_room=True,
+                                  origin='Meczup · kullanıcı onaylı çok odalı plan')
     plan = studio.identifier()
     db.execute('INSERT INTO company_workflows VALUES (?,?,?,?)',
                (plan, work, title, json.dumps(normalized, ensure_ascii=False)))
-    job = make_job(db, {**normalized[0], 'work':work})
+    job = make_job(db, {**normalized[0], 'work':work, 'memory_ack': data.get('memory_ack') is True},
+                   interactive=True)
     db.execute('INSERT INTO company_job_steps VALUES (?,?,?)', (job, plan, 0))
     return {'id': job, 'plan': plan}
 
@@ -191,14 +298,15 @@ def latest_delivery(db, job):
                       (job,)).fetchone()
 
 
-def delivery_action(db, data, root):
+def delivery_action(db, data, root, auto=False, outputs=()):
+    """``auto``/``outputs``: teslimi Atölye'nin kendisi (ajan çalışması) veriyor; yalnız sunucu kodu geçirir."""
     identity = studio.field(data, 'job', 32)
     job = db.execute('SELECT * FROM company_jobs WHERE id=?', (identity,)).fetchone()
     if not job:
         raise ValueError('Ekip görevi bulunamadı.')
     work = job['work']
     studio.scope(db, dict(job))
-    delivery_lineage.guard(db,job,data,root)
+    delivery_lineage.guard(db,job,data,root,auto=auto,outputs=outputs)
     # Campaigns pin their own approved audio as well as the immediate parent.
     import opportunity_campaigns
     opportunity_campaigns.guard_delivery(db, job, data, root)
@@ -218,6 +326,10 @@ def delivery_action(db, data, root):
         workflow_operations.require_complete(db, identity)
         note = studio.field(data, 'note', 3000)
         asset = studio.field(data, 'asset', 32, False)
+        import vade  # M29: İş Birlikleri / Pazarlama ajanı anlaşmadaki vadeyi kendisi kaydeder; gizli satır nottan silinir
+        note = vade.from_delivery(db, job, note, root=root,
+                                  asset=asset if asset and db.execute('SELECT 1 FROM assets WHERE id=? AND work=? AND url IS NULL',
+                                                                      (asset, work)).fetchone() else None) or note
         digest = None
         if asset:
             row = db.execute('SELECT id, url FROM assets WHERE id=? AND work=?', (asset, work)).fetchone()
@@ -227,7 +339,13 @@ def delivery_action(db, data, root):
         version += 1
         db.execute('INSERT INTO company_deliveries VALUES (?,?,?,?,?,?)',
                    (identity, version, note, asset or None, digest, studio.stamp()))
-        delivery_lineage.record(db,identity,version,asset,digest)
+        delivery_lineage.record(db,identity,version,asset,digest,
+                                [o for o in outputs if o != asset] if auto else ())
+        delivery_review.auto_claims(db, identity, version)  # M17-c5: kampanya kaynağı teslime kendisi bağlanır
+        import learning_loop
+        learning_loop.fill_after(db, identity, note)  # GEL-026-B1: düzeltmeden sonraki teslim "sonra" olur
+        import scope_brake
+        scope_brake.capture(db, note, source='Oda teslimi', work=work, room=job['room'], agent=job['agent'])  # S21
         import agent_specialization
         agent_specialization.bind_delivery(db, identity, version, data)
         state = 'Onay bekliyor'
@@ -235,6 +353,12 @@ def delivery_action(db, data, root):
         studio_automation.enqueue(db,'delivery:'+identity+':'+str(version),'delivery_notice',work,
                                   {'event':identity,'title':'Teslim incelemesi bekliyor','note':job['title']+' · v'+str(version)})
         event_note = f'Sürüm {version}'
+        if db.execute("SELECT 1 FROM sqlite_master WHERE name='orchestra_lifecycle'").fetchone():
+            import orchestra_lifecycle
+            # S14: zincir dışı oda teslimi de E×R hücresi + bağımsız JSON denetçiden geçer (0 token).
+            checked = orchestra_lifecycle.review_standalone_delivery(db, root, job, version, note)
+            if checked:
+                event_note += ' · Denetim ' + checked['review']['karar'] + ' (' + checked['cell']['environment'] + '×' + checked['cell']['risk'] + ')'
     elif action in ('approve', 'revise') and job['state'] == 'Onay bekliyor':
         if action == 'approve':
             project_center.verify_bundle(db,root,identity,version)
@@ -255,9 +379,17 @@ def delivery_action(db, data, root):
             state = 'Devredildi'
         event_note = f'Sürüm {version}'
         if action == 'revise':
-            event_note += ' · ' + studio.field(data, 'note', 3000)
+            correction = studio.field(data, 'note', 3000)
+            event_note += ' · ' + correction
+            if db.execute("SELECT 1 FROM sqlite_master WHERE name='work_lessons'").fetchone():
+                import memory_layers
+                memory_layers.lesson_from_correction(
+                    db, work=work, room=job['room'], agent=job['agent'], subject=f'{identity}:v{version}',
+                    note=correction, evidence=f'company_job:{identity}:v{version}',
+                    job=identity, before=current['note'] or '', source='Oda teslimi düzeltmesi')  # GEL-026-B1
     elif action == 'handoff' and (job['state'] == 'Onaylandı' or (
             job['state']=='Devredildi' and job['room']=='Müzisyen' and data.get('source_clip') is not None and data.get('request_id'))):
+        project_center.verify_bundle(db,root,identity,version)
         if current['asset'] and file_digest(root / current['asset']) != current['digest']:
             raise ValueError('Onaylanan dosyanın içeriği değişmiş. Devir durduruldu.')
         child = make_job(db, {**data, 'work': work}, identity, version)
@@ -271,6 +403,18 @@ def delivery_action(db, data, root):
     if new_child:
         delivery_lineage.inherit(db,new_child,identity,version,data,root)
     event(db, work, identity, state, event_note)
+    if action in ('approve', 'revise'):
+        import kutuphane  # GEL-026-B6: işten açılan Suno/Flow üretimi başarılı ya da (not onu kastediyorsa) reddedildi
+        kutuphane.on_delivery(db, identity, action == 'approve', correction if action == 'revise' else '')
+    if action in ('approve', 'revise') and db.execute("SELECT 1 FROM sqlite_master WHERE name='outcome_ledger'").fetchone():
+        import trust_system
+        trust_system.record_job(db, job, action, version)  # S18 oda karnesi
+    if action == 'approve' and state in ('Onaylandı', 'Devredildi'):
+        if not job_chain.history(db, identity):
+            # A job from an older database never recorded dispatch receipts.
+            job_chain.recover_assignment(db, job)
+        job_chain.report(db, identity, room=job['room'], agent=job['agent'],
+                         note=current['note'], approved=True, version=version)
     return {'id': identity, 'version': version}
 
 
@@ -330,6 +474,7 @@ def overview(db, query):
     else:
         jobs = studio.rows(db.execute('SELECT * FROM company_jobs WHERE work=? ORDER BY created DESC LIMIT 100', (work,)))
     for job in jobs:
+        job['chain'] = job_chain.history(db, job['id'])
         job['source_clip'] = delivery_lineage.job_clip(db,job['id'])
         job['versions'] = studio.rows(db.execute(
             'SELECT d.*, a.name AS asset_name FROM company_deliveries d LEFT JOIN assets a ON d.asset=a.id '
@@ -387,6 +532,8 @@ def file_digest(path):
 
 
 def publication_source(db, data, root):
+    import episode_package
+    episode_package.asset_package(db,root,data.get('work'),data.get('asset'))
     previous = studio.field(data, 'id', 32, False)
     source = previous or studio.field(data, 'copy_source', 32, False)
     existing = db.execute('SELECT company_job, company_version FROM company_publications WHERE publication=?',

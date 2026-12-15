@@ -1,4 +1,4 @@
-# GEL-002 — 0.65 adayı: kişisel Rehber, ihtiyaç çıkarımı, sürümlü oda taslağı
+> **ÖNEMLİ — 18 Kasım 2026 kullanıcı düzeltmesi / TARİHSEL PLAN:** Bu belgedeki **kişisel ilk tanışma, soru-cevap onboarding ve ihtiyaçtan oda oluşturma** kısmı artık kişisel Atölye'nin gereksinimi **değildir**. Kullanıcı bunların **yalnız ilerideki ticari ürün** için düşünüldüğünü açıkça belirtti. Güncel kişisel geliştirme: [ADR-017](../KARAR_GUNLUGU.md) ve [GEL-005](GEL-005-rehber-esin-karar-066.md). Aşağıdaki tarihsel metin korunur ama kişisel kodlamada uygulanmaz.\n\n# GEL-002 — 0.65 adayı: kişisel Rehber, ihtiyaç çıkarımı, sürümlü oda taslağı
 
 **Tarih:** 17 Kasım 2026  
 **Durum:** **Teknik plan hazır — kodlanmadı / test edilmedi / APK üretilmedi**  

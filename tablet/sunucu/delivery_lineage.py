@@ -106,10 +106,25 @@ def bind_existing(db,data,root):
     return {'id':job['id'],'source_clip':job_clip(db,job['id'])}
 
 
-def guard(db,job,data,root):
+def guard(db,job,data,root,auto=False,outputs=()):
+    """``auto``: teslimi sahip değil Atölye'nin kendisi (ajan çalışması) veriyor. c5 kusuru (sahip, 9 Aralık): sahip
+    ses aralığını sabitlediyse ajanın teslimi aralığı kendisi doğrular — sabit ses dosyası ve sürümü yerinde
+    (``validate``), teslim ve çıktılarından hiçbiri sesin kendisi değil ve başka bir ses aralığına bağlı değil.
+    Ajanın ana teslimi rapor/metin olabilir; video çıktısı varsa bağ ona da yazılır."""
     clip=job_clip(db,job['id'])
     if not clip or data.get('action') not in ('deliver','approve','handoff'):return
     validate(db,clip,root)
+    if data['action']=='deliver' and auto and job['room']=='Kurgu':
+        if data.get('source_clip') not in (None,clip):
+            raise ValueError('Ajan teslimi sabit ses aralığından farklı bir aralık bildiriyor.')
+        for asset in [studio.field(data,'asset',32,False),*outputs]:
+            if not asset:continue
+            if asset==clip['asset']:
+                raise ValueError('Kurgu teslimi sabit sesin kendisi olamaz; sesten ayrı çıktı gerekir.')
+            previous=db.execute('SELECT content FROM asset_source_clips WHERE asset=?',(asset,)).fetchone()
+            if previous and json.loads(previous[0])!=clip:
+                raise ValueError('Bu çıktı farklı ses sürümü/aralığına bağlı; yanlış çıktı devredilemez.')
+        return
     if data['action']=='deliver':
         asset=studio.field(data,'asset',32)
         if job['room']=='Kurgu':
@@ -132,10 +147,11 @@ def guard(db,job,data,root):
             raise ValueError('Kurgu tesliminin kaynak/sürüm bağı eksik veya uyuşmuyor.')
 
 
-def record(db,job,version,asset,digest):
+def record(db,job,version,asset,digest,outputs=()):
     clip=job_clip(db,job)
     if not clip:return
-    db.execute('INSERT OR IGNORE INTO asset_source_clips VALUES (?,?)',(asset,json.dumps(clip,ensure_ascii=False,sort_keys=True)))
+    for item in [asset,*outputs]:
+        if item:db.execute('INSERT OR IGNORE INTO asset_source_clips VALUES (?,?)',(item,json.dumps(clip,ensure_ascii=False,sort_keys=True)))
     evidence={'source_clip':clip,'asset':asset,'digest':digest,'job':job,'version':version,
               'verification':'Kaynak bağı ve dosya özeti kaydedildi; gerçek görüntü/ses uyumu bağımsız denetim gerektirir.'}
     db.execute('INSERT INTO delivery_source_clips VALUES (?,?,?)',(job,version,json.dumps(evidence,ensure_ascii=False)))

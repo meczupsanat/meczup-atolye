@@ -84,6 +84,114 @@
 **Sınır:** İş akışı kuralı GitHub'ın teknik write/force push korumasının yerini tam olarak tutmaz; çalışan kaynak ve yedek güvenliğine özen gösterilir.  
 **Kanıt / prosedür:** [GitHub Free'de çalışma standardı](GIT_DAL_KORUMA_VE_PR_KURALI.md).
 
+## ADR-015 — 2026-11-18 — Ajan yeteneklerini çoğalt, ajanları kopyalama; kullanıcı onaylı beceri sürümleri
+**Durum:** Kullanıcı tarafından geliştirmeye alınması açıkça istendi, ayrı dalda uygulandı; Codex incelemesi, unsigned build ve gerçek cihaz kabulü bekliyor.  
+**Karar:** Mevcut Meczup/Tasarı, oda/ajan kimliği, prompt/yöntem, hafıza ve uzmanlaşma altyapısı korunur. `SKILL.md` tarzı **beceriler**, ihtiyaçta seçilen, iş akışı talimatlarıdır; varsayılan olarak açılmaz. Paketli beceriler ve esere/ajana özel kullanıcı önerisi→fark→onay→sürüm zinciri vardır. Eski görev/konuşma snapshot'u değişmez.  
+**Sınır:** Beceri talimatı **çalıştırılabilir kod, ağ/araç yetkisi, para harcama, yayın veya kimlik bilgisi erişimi değildir**. Harici kaynaklar güvenilir sistem talimatı sayılamaz. Dış skill kurma/otomatik çalıştırma ayrı güvenlik denetimi ve izin gerektirir.  
+**Kişisel öncelik:** `GEL-004` [taslak PR #19](https://github.com/meczupsanat/meczup-atolye/pull/19) ve 0.65-test.1 kaynak adayı; `GEL-001` P0 ve `GEL-002` kişisel rehber ayrı.  
+**Birleştirme:** Kod ana dalda değil; Codex erişimi açıldığında bağımsız inceleme ve düzeltme, sonra kullanıcı kararı; teknik GitHub branch protection hâlen yok.
+
+## ADR-018 — 2026-11-18 — Meczup serbest sohbeti emir değildir; oda/ajan hiyerarşisi
+**Kullanıcı kanıtı ve kararı:** MatePad'de Meczup'la konuş alanına yazılan “merhaba” otomatik `Yeni talimat` formuna girip Gemini Tasarı ajanına görev olarak yönlendiriliyordu. Bu bir UX/mimari hatadır. **Sohbet ile talimat ayrı eylemdir**; kullanıcı dilerse seçilen cümleyi, kararlaştırılan konuyu veya doğrudan yeni talimatı düzenleyerek onaylayabilir, aksi hâlde görev açılmaz.
+**Emir:** Ben → Meczup → Oda → Ajan; **geri bildirim:** Ajan → Oda → Meczup → Ben. **Doğrudan yol:** Ben → Oda/Ajan → ilgili oda/ajan teslimi → Ben; Meczup yalnız ortak iz defterinde bilgi sahibi olur, ara yürütme/ek model çağrısı yapmaz. Meczup ortak kararları, odalar eser/oda kayıtlarını, ajanlar oda kapsamında kendi yöntem ve çıktısını tutar. Mevcut odalar ve ajanlar yeniden yaratılmaz.
+**Kod:** GEL-006 `feature/GEL-006-serbest-sohbet-gorev-hiyerarsi-067`, PR #23. Serbest sohbet ayrı yerel kayıt/izinli Gemini önizlemesi; açık seçili metinden düzenlenebilir talimat; olaylarda oda katmanı. Ticari tanışma/oda oluşturma (ADR-017) kişisel sürüme geri dönmez.
+**Kanıt:** [186 Python testi ve JS/proje kayıt kontrolleri](https://github.com/meczupsanat/meczup-atolye/actions/runs/44309998581), [aynı kaynak SHA'sından imzasız Android APK](https://github.com/meczupsanat/meczup-atolye/actions/runs/44309989218) başarılı; kaynak `4924dd681c271b954cb0e6e4ed667f99a593a42a`. **İmzalı APK, MatePad kullanıcı kabulü ve main merge yok.**
+**Birleştirme:** Codex önce PR #19 → #21 → #23 bağımsız incelemeye alır; kullanıcı açıkça onaylayana kadar `main` değiştirilmez. Mevcut kurulu 0.64 bu hatayı göstermeye devam eder; yeni kod cihazda henüz yoktur.
+
+## ADR-017 — 2026-11-18 — Ticari tanışma/oda kurma kişisel Atölye'den kesin ayrıldı
+**Kullanıcının açık düzeltmesi:** “tanışma ve buna göre odaları vs oluşturma meselesi ticari sürüm için düşündüğümüz şeyler. Burada yaptığımız kendi ürünümüz ikisini karıştırma.”
+
+**Bağlayıcı karar:** Kişisel Meczup Atölye zaten kurulmuştur; kullanıcıyı üç soruyla yeniden tanıma, ihtiyaçtan oda taslağı oluşturma, ilk kurulum ve yeni kullanıcı onboarding'i bu sürümde **OLMAYACAK**. Bunlar yalnız `docs/urun/TICARI_ATOLYE_VIZYONU.md` ve `GEL-003` içinde geleceğe yönelik **ticari tasarımdır; ticari kodlama izni yok**.
+
+**Kişisel Meczup'un anlamı:** Kullanıcının onaylı amaçlarını/tercihlerini ve Atölye'nin **zaten yerel olarak bildiği** eser, görev, hafıza ve kararları bir araya getiren, görev koordinasyonunu yapan çalışma yansımasıdır; ikinci ajan veya insanın kendisi gibi davranan kişilik değildir. Yanlış veya eksik kayıtlar açıkça belirtilir. Sohbetler/özel dosyalar ChatGPT'den ya da GitHub'dan kendiliğinden gelmez; yetkili ve kullanıcı onaylı aktarım gerekir.
+
+**Düzeltme kodu:** `guide_workspace.py` ticari anket, oda önerisi ve taslak API'lerini kaldırdı. Kişisel görünüm `GET /api/rehber-durum` ile yerel `works`, `memory`, `company_jobs`, `tasks` kayıtlarını gösterir; `POST /api/meczup-kisisel-profil` yalnız kullanıcıca doğrulanan amaç, ilkeler, öncelikler ve sınırları sürümlü saklar. Harici modelde kullanımı yalnız seçili sohbet/görev **önizlemesi + açık onay** ile mümkündür. Oda/eser/izin/publishing değişmez.
+
+**Önceki ADR-010, ADR-011, GEL-002 ve 0.66 ilk taslaklardaki kişisel tanışma/oda önerisi ifadeleri tarihsel öneridir; bu kullanıcı kararı kişisel sürüm bakımından onları geçersiz kılar.** [GEL-005](gelistirmeler/GEL-005-rehber-esin-karar-066.md). `main`e merge yok, Codex bağımsız denetimi sürüyor.
+
+## ADR-016 — 2026-11-18 — Word eksik işler dökümü, birleşik 0.66 adayı ve kanıtlı gelişim kaydı
+**Tarihsel kapsam notu, 21 Kasım incelemesi:** Aşağıdaki ilk taslaktaki kişisel oda sürümü/önerisi ifadesi ADR-017 tarafından kişisel ürün bakımından geçersiz kılınmıştır. Güncel kişisel davranış onaylı ilkeler ve mevcut eser/iş/hafıza görünümüdür. Yeni kapsam için [GEL-021 kaynak incelemesine](incelemeler/2026-11-21-kapsamli-proje-incelemesi.md) bak.
+**Kullanıcı kararı:** Kendi 11 sayfalık Word analizindeki eksikleri kalıcı GitHub kaydına geçir ve uygulanabilirlerini yeni ayrı dalda geliştir. Orijinal Word dosyası depoya taşınmadı; [GEL-005 matrisi](gelistirmeler/GEL-005-ACIK_ISLER_MATRISI.md) içerikteki 8 bölümü takip eder.  
+**Sürüm:** 0.64 `main` kurulu imzalı kalır. Önceki 0.65-test.1 beceri PR #19 birleşmez. `feature/GEL-005-rehber-esin-karar-066` bu dalın üzerine kurulu 0.66-test.1 **kaynak/imzasız adaydır**. Daha önce GEL-002'ye 0.65 denmiş olması tarihsel kayıt olarak görünür; birleşme kararı sonraki Codex+insan kabulünde.  
+**Kodlanan sınır:** Meczup'un isteğe bağlı kişisel Rehber profili ve oda sürümü; Tasarı/Araştırmacı atomik kaynak/esin kayıtları; gelişim/karar kanıt defteri. **Hiçbir beceri yeni araç kullanma hakkı veya canlı üretim yetkisi kazanmadı.**  
+**Açık işler:** 0.64 GEL-001 gerçek eser/yedek/telefon kabulü, 0.66 fiziksel cihaz, eski PR #2–#9 fark incelemesi, harici sağlayıcı/medya/OCR/ekip/finans/ticari ayrı kapsam.  
+**Birleştirme:** main'e doğrudan push ve otomatik merge yok. İmzalı APK/parola/özel eser GitHub'a girmez. Codex bağımsız test/güvenlik ve sürüm kapsamı incelemesi kullanıcı onayı olmadan birleşmeye yol açmaz.
+
+## ADR-019 — 2026-11-18 — Codex erişimi açılana kadar izole hazırlık, ardından bağımsız inceleme
+**Kullanıcının kararı:** Codex 21 Kasım 2026 Cumartesi gününe kadar kullanılamıyor. O zamana kadar mümkün olan eksikler ve geliştirmeler **ayrı geliştirme dalında** kod, test ve devir kaydıyla hazırlanacak. Codex açıldığında tüm adaylar bağımsız biçimde analiz ve denetimden geçirilecek; hatalar düzeltilerek main'e birleştirme hedeflenecek.
+**Güvenlik/teslim sınırı:** Bu karar sınırsız API çağrısı, para harcama, gerçek yayın, canlı işlem, uygulama imzası veya kurulu cihaz verilerinin değiştirilmesi izni değildir. Main'e doğrudan push yok; PR zinciri #19 → #21 → #23 → GEL-007. Codex sonucunu ve CI/kullanıcı kabulünü görmeden otomatik merge yok. Kullanıcı gerçek cihazla ilgili gereken kabulü yapar.
+**GEL-007:** Oda kapsamına aykırı merkezî görev atamalarını ve tekrar denemede bozulan doğrudan rota kaydını onarır. Kişisel/ticari ürün sınırı ADR-017 korunur. Diğer 29 kayıt, kaynak ve dış bağımlılık durumuna göre ayrı iş kalır.
+
+## ADR-020 — 2026-11-21 — Kişisel açık işleri tek kaynak dalında tamamla, sonra toplu doğrula
+
+Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a alınan kişisel eksik ve fikirleri ticari Atölye hariç kodlama kararını verdi. Aktif kaynak [GEL-022](gelistirmeler/GEL-022-kisisel-atolye-toplu-tamamlama.md) ve kapsam eşlemesidir. Ayrı dal/tek aday, mevcut ekip işi, sınırlı araç/yetki, kalıcı önizleme, gerçek dosya kanıtı ve tek insan teslimi kullanılır. Hesap, eser kalitesi ve cihaz kabulü taklit testle kapatılmaz. Canlı broker/ticari tanışma/hesap/ödeme kodu bu kararla açılmaz. Toplu test/cihaz kabulü öncesi main merge yok.
+
+## ADR-021 — 2026-11-23 — Rues Orkestrası, Boyalı Kare + 2.5D Sahne Motoru ve Genel Üretim MCP’si
+- **Durum:** Kabul edilmiş mimari karar; `feature/GEL-023-global-atolye-083` dalında kodlandı ve otomatik testlerle doğrulandı. Fiziksel cihaz, canlı hesap ve yaratıcı kalite kabulü ayrıca beklenir.
+- **Kararı veren:** Kullanıcı + ajan ortak mimari kararı (23 Kasım 2026 esin kaynakları incelemesi: RuesCommunity Orkestrası, Cinecode, Otopilot, Hermes Agent, Agents-Radar, Suno Resmî MCP).
+- **Bağlam / sorun:**
+  1. Kişisel bilgisayar olmadan MatePad merkezli çalışmada pahalı video API’leri (Veo/Omni) ve ağır yerel GPU modelleri (ComfyUI/FLUX/LTX-2/Wan2.2) bütçe veya donanım açısından uygun değil.
+  2. Mevcut yağlı boya karakter/mekân karelerini (Meczup silueti, oda, masa, sokak) bozmadan ve sıfır video kredisiyle hareketlendirme ihtiyacı.
+  3. Ajanların uydurmadan araştırması, ucuz/orta/güçlü model katmanıyla krediyi koruması, bağımsız JSON denetçiyle kendi işini onaylamaması, trendlerden proje teklifi üretmesi ve her işten sonra onaylı uzmanlaşma biriktirmesi.
+  4. Tek bir sağlayıcıya kilitlenmeden Suno Pro (resmî MCP) ve ileride Higgsfield vb. üretim platformlarını aynı standart MCP kapısından ilgili odaya/ajana bağlayabilme.
+- **Karar:**
+  1. `orchestra_ops.py`: 3 kademeli model yönlendirme + sınırlı Danışman (en çok 8 satır soru, 120 kelime yanıt, iş başına 2 / oturum başına 6), `E1–E3 × R1–R3` doğrulama matrisi, ücretsiz kaynaklarda %99 sert freni, bağımsız JSON denetçi (`ONAY`/`DUZELT`, dört komşu kontrolü) ve 5 satırlık özet rapor.
+  2. `source_research.py` + `learning_loop.py` + `work_context.py`: *"Kaynak ne diyor / Benim yorumum"* ayrımlı dürüst araştırmacı, çoklu kaynaktan trend/proje önerisi sentezi (onay olmadan görev açmaz), iş sonrası beceri gelişim adayları (onay olmadan etkinleşmez) ve SQLite FTS5 destekli kapsamlı hafıza araması.
+  3. `cinecode_studio.py`: Gerçek 16-bit PCM WAV ritim ızgarası (`beat_grid`), mevcut yağlı boya kareleri için 2.5D kamera/ışık/şiir motoru, tam üretim öncesi **2 kare ön onayı**, MatePad WebView’de oynayan deterministik `film.html`, Otopilot tarzı `.part` atomik FFmpeg MP4 (−14/−16 LUFS) ve 6 soruluk bağımsız görsel jüri.
+  4. `mcp_tools.py`: OAuth PKCE (yalnız bellekte belirteç), oda/ajan kapsamı, resmî Suno MCP ve genel görsel/video MCP şablonları, açık onaylı üretim araçları ve dönen medyanın esere otomatik sürümlü dosya olarak aktarımı.
+- **Sınır:** Kişisel Atölye kapsamındadır; ticari kodlama yok. Canlı Suno/Higgsfield/YouTube/MatePad kabulü ayrı tutulur.
+
+## ADR-022 — 2026-11-23 — Canlı %99 Model Freni, Hibrit 2.5D + Flow Oynatıcı, YouTube Yaşam Döngüsü, Seri Öğrenmesi ve Android Ağ Sertleştirmesi
+- **Durum:** Kabul edilmiş mimari karar; `feature/GEL-023-global-atolye-083` dalında kodlandı. Fiziksel cihaz, canlı hesaplar ve yaratıcı kalite kabulü toplu oturumda yapılır.
+- **Kararı veren:** Kullanıcı (*"kalan ne varsa yap, kendi önerilerini de kodlayabilirsin"*) + ajan mimari uygulaması.
+- **Karar:**
+  1. `model_usage.reserve()` canlı Gemini çağrılarından hemen önce `orchestra_free_limits` %99 sert frenini aynı `BEGIN IMMEDIATE` işleminde uygular.
+  2. `cinecode_studio.py` + `episode-studio.js`: Mevcut 2.5D boyalı karelerin yanına elle üretilmiş Flow MP4/WebM kliplerinin hibrit sahne olarak eklenmesi (`update_scenes` sürüm artırıp 2 kare onayını sıfırlar), MatePad içinde yalıtılmış `<iframe sandbox="allow-scripts">` anında 2.5D oynatıcı ve 6 soruluk görsel jüri formu.
+  3. `youtube_extras.py` + `youtube_test.py`: Ön yüklemeli zamanlı yayın (`publishAt`), küçük resim (`<= 2 MB` JPEG/PNG) + yineleme korumalı oynatma listesi (`playlistItems`), başarısız/durmuş tek dilin yeni incelenmiş SRT ile onarımı ve kesinti/yedek sonrası ölçümün kalan dönemlerden sürdürülmesi.
+  4. `growth_studio.py` + `episode_promotion.py` + `promotion_production.py`: Çapraz eser seri bağlantısı ve SHA-doğrulanmış seri öğrenmesi (`Performans Analisti` bağlamına bağlanır), çoklu platform ölçüm ve canlı olay adaptörleri (X/Instagram/YouTube Shorts), onaylı topluluk yanıt taslakları (otomatik göndermez) ve harcamasız bütçe tavanlı reklam planı (yedek dönüşünde duraklatılır).
+  5. `tablet/app/src/main/res/xml/network_security_config.xml` + `AndroidManifest.xml`: Uygulama genelinde açık HTTP kaldırılıp yalnız `127.0.0.1` ve `localhost` ile sınırlandırıldı.
+- **Sınır:** Yalnız kişisel Meczup Atölye; ticari kodlama yok.
+
+## ADR-023 — 2026-11-24 — Yaşayan Hiyerarşik Atölye (`Ben ↔ Meczup ↔ Oda ↔ Ajan`), Üç Katmanlı Klasör Havuzu, Keystore Kasa ve Sesli 2.5D WebM
+- **Durum:** Kabul edilmiş mimari karar; `feature/GEL-024-yasayan-atolye-084` (`0.84-test.1`) dalında uygulanıyor.
+- **Kararı veren:** Kullanıcı (24 Kasım 2026 bütünsel işleyiş tanımı) + uçtan uca denetim bulguları.
+- **Bağlam / sorun:**
+  1. 0.65–0.83 arasında eklenen modüller (`room_files`, `job_chain`, `meczup_plans`, `personal_runtime`, `cinecode_studio`, `orchestra_ops`, `source_research`) birbirinden kopuk formlar hâlinde kaldığı için kullanıcı her adımı elle tetiklemek zorunda kalıyordu.
+  2. Gemini/OpenAI/Anthropic/MCP anahtarları yalnız RAM’de tutulduğundan uygulama kapanınca sıfırlanıyor; Cinecode 2.5D tablette sessiz çalışıyor, Flow kliplerini oynatmıyor ve sesli video dosyası üretmiyordu.
+- **Karar:**
+  1. **Tek Hiyerarşi (`atelier_hierarchy.py`):** İş Meczup’a da verilse doğrudan Odaya/Ajana da verilse Meczup süreci denetler. Ajanlar arası devri Oda, odalar arası devri Meczup yönetir; ara odalarda bürokratik insan formu beklenmez, çıktılar `Ajan → Oda → Meczup → Ben` hattından tek onay paketine gelir; revizyon talebi aynı hattı tersten izler.
+  2. **Üç Katmanlı Klasör Otomasyonu (`room_files.py`):** Tüm kaynaklar Meczup ortak havuzunda tutulur; odalar ortak havuzdan alır (`Odalar/<Oda>/Oda ortak/Kaynaklar`), ajanlar kendi klasörlerini (`Kaynaklar`, `Taslaklar`, `Teslimler`, `Yöntemler`) otomatik düzenler.
+  3. **Şifreli Kalıcı Kasa (`secret_store.py`):** Android Keystore (`AES/GCM/NoPadding`) ve yerel `0o600` şifreli kasa ile model ve platform oturumları yeniden başlatmalarda korunur, yedek arşivlerine girmez.
+  4. **Tablette Tam Sesli 2.5D + Flow Video (`cinecode_studio.py`, `cinecode-player.js`):** WAV sesi + ses zarfıyla (`zarf`) nefes alan amber lamba + sahne içi gerçek Flow MP4/WebM oynatma + `MediaRecorder` ile FFmpeg’siz sesli `.webm` üretimi ve saf Python MP4/WebM/MP3 süre okuma.
+  5. **Sınır:** Yalnız kişisel Meczup Atölye kodlanır; gerçek para harcama, canlı yayın ve dış mesaj gönderimi her zaman açık son kullanıcı onayına tabidir.
+
+## ADR-024 — 2026-12-01 — Yaşayan Otomasyon, Kalıcı Bağlantılar, K4 3-Katmanlı Onay ve Ev Dışından Telefon (`K1–K17`)
+- **Durum:** Kabul edilmiş mimari karar; `feature/GEL-025-yasayan-otomasyon-085` (`0.85-test.1`, sürüm kodu 88) dalında uygulandı ve otomatik doğrulamadan geçiriliyor. Fiziksel MatePad + telefon ve canlı hesap kabulü tek toplu oturuma bırakılır.
+- **Kararı veren:** Kullanıcı (Aşama 1 `K1–K17` kesinleşmiş kararları + Aşama 2 kod/otomasyon incelemesi onayı).
+- **Bağlam / sorun:**
+  1. Kullanıcı her açılışta araç, model ve platform bağlantılarını yeniden yapmak istemiyor; bir kez bağlanan her platform/model kullanıcı koparana kadar kalıcı kalmalı (`K17`).
+  2. Her iç sohbette veya rutin adımda tekrarlı onay/HMAC ekranı üretkenliği kırıyor; buna karşılık bütçe aşımı, ana eser yayını, hassas/siyasi konular ve mühürlü kitap mutlaka kullanıcının onayına bağlı kalmalı (`K4`, `K13`).
+  3. Meczup yalnızca eser yayınlamakla kalmayıp günlük yaşayan bir sanat/kültür karakteri olarak yorumlara ve gündeme eşlik etmeli (`K9`), şiir/şarkı eserlerinde Türkçe özgünlük korunurken sohbet serilerinde global dublaj yapılabilmeli (`K11`), tek kişi dahil `1..N` konuşmacı desteklenmeli (`K12`) ve ev dışındayken telefondan Atölye yönetilebilmeli (`K14`).
+- **Karar:**
+  1. **Kalıcı bağlantılar (`social_accounts.py`, `atolye.py`, `TabletActivity.java`, `BootReceiver.java`, `atolye.js`):** Varsayılan `remember=True`, 1-tık OAuth2 PKCE + `/oauth/callback`, otomatik token yenileme + Meta 60 günlük `fb_exchange_token` uzatma, çoklu sosyal hesap + oda eşlemesi (`K10`), Gemini disk katalog önbelleği, Android otomatik servis başlatma + `BootReceiver` ve telefonda HTTP yerel ağ `localStorage` kalıcılığı.
+  2. **Hibrit yönetim ve 3-katmanlı K4 otonomi (`autonomy_policy.py`, `model_usage.py`, `atelier_hierarchy.py`, `workspace_tools.py`, `meczup_dialogue.py`):** Tek odalık işler doğrudan `Oda → Sen` (`meczup_cc=True`), başka odaya devirde `escalate_to_meczup` (`K1`). Katman 1 otomatik iç işler ve yalın bağlamlı doğrudan Gemini sohbeti; Katman 2 aylık/eser bütçe sınırları `model_usage.reserve()` içinde çağrı öncesi zorlanır; Katman 3 her zaman sahip onayı + Ek A tek yayın/takvim onayı + `allow_full_text_ai` gizlilik kalkanı (prompt + oda sohbeti) + Mühürlü Kitap Kalkanı (`K4`, `K13`).
+  3. **0-Token Kademeli Model Seçimi, %99 Dönem Sıfırlama, Bağımsız JSON Denetçi, Sınırlı Danışman + Yerel Ollama (`K6`), Canlı Üst Durum Çubuğu ve Tablet Sadeleşmesi (`K5`, `K7`):** Meczup her zaman en güçlü canlı Gemini Pro (`gemini-3.1-pro-preview` → `gemini-3-pro-preview` → `gemini-2.5-pro`) ile çalışır; oda/ajan aşamalarının modeli `0 token` yerel kurallarla Pro/Flash/Flash-Lite olarak atanır; `%99` ücretsiz kota yeni gün/ay/saatte otomatik sıfırlanır; `auto_supervise_stage()` bağımsız JSON denetçi kaydı (`ONAY`/`DUZELT`) tutar ve 2 düzeltme turunda çözülemeyen işte sınırlı Danışman (`max 2/iş`, `≤120 kelime`) devreye girer. Canlı katalog adları hem `/api/orkestra-islem` hem arayüz ipuçlarında (`window.liveModelTiers`) kullanılır; üst başlıkta `Atölye` karşısında anlık çalışan oda, ajan, iş ve bekleyen onay sayısı görünür; kullanıcıya açık hiçbir ekranda dış esin kaynağı adları geçmez.
+  4. **Tasarı Aktif Radarı, 10 Odada 1/3/5 Saatlik Alan Araştırması, Konuşarak Yönetim, Tek Tık Beceri Aktivasyonu, Yeni Eserlere Taşınan Uzmanlık ve Görev Anı Canlı Web Araştırması (`character_engine.py`, `learning_loop.py`, `agent_skills.py`, `atelier_hierarchy.py`, `community_sync.py`, `dubbing_studio.py`, `kurgu_roughcut.py`, `atolye.py`, `automation-studio.js`):** `SPECIAL_DAYS` 2026–2027 Diyanet dinî bayram/kandillerini, resmî bayramları, kültürel ve toplumsal günleri tek bir güne sabitlenmeden bütünlüklü kapsar. `research_worker` içinde **Tasarı Aktif Radarı** (`tasari_radar_cycle`, varsayılan 20 dk) sürekli geniş tarama yapıp bulduklarını **Meczup**’a iletir; Meczup gürültüyü eleyip ilgilendiren 1..3 odayı anında o konu üzerine detaylı araştırmaya (`deep_research_for_room`) çıkarır ve tüm hareketler **Radar İz Defteri**’ne (`character_radar_log`) işlenir. Tüm 10 oda ayrıca seçilebilir `1/3/5 saat` periyotlarıyla kendi alanında bağımsız tarama yapar; menü açmadan Meczup’a, Odaya veya Ajana tek cümle yazarak (`handle_research_chat_command`) yönetilebilir. Özetlemede ücretsiz/yerel model (`local_openai`/Ollama) → `%99` frenli Gemini `Flash-Lite` → 0-token yerel sentez önceliği izlenir. Onaylanan beceri gelişimleri (`decide_skill_growth`) tek tıkta aktif olur ve alan araştırma dersleriyle birlikte yeni eserlere (`active_room_skills`, `list_room_lessons`) otomatik taşınır; görev anında güncel bilgi gerektiren aşamalarda `$0` canlı web araması (`live_task_research_brief`) yapılır. Yayın adayları 4 adımlı `Uzman Oda → Meczup Süzgeci → Tasarı & Kurgu → Sosyal Medya` iziyle (`pipeline_trace`) tek onay kartına (`Bugün` + `Telefon`) bırakılır (`K9`). K11 `subtitle_only` vs `dub_and_subtitle`; K12 `1..8` konuşmacı; K14 kalıcı `phone_remote_url` + `/api/telefon-ozet`, `/api/telefon-karar`, `/api/telefon-talimat`.
+- **Sınır:** Kod hedefi yalnız kişisel Meczup Atölye (`K15`); ticari kod/hesap/ödeme/SaaS eklenmedi. *Telif Takip Ajanı* (`K3`) ilerideki ayrı GEL adayı olarak yol haritasına bırakıldı.
+
+## ADR-025 — 2026-12-03/05 — Son hal (S1–S31): her şey otomatik, gerekçeli olan elle; 0.83 deneme; kurulum öncesi düzeltmeler
+**Durum:** Kabul edilmiş (kullanıcı kararları 3–5 Aralık 2026). Ayrıntı ve uygulama durumu: [SON_HAL](SON_HAL.md) 3, 6 ve 8. bölümler.
+**Kararı veren:** Sahip (sohbetlerde; her madde SON_HAL'de tarihli).
+**Karar (özet, yalnız S23–S31; S1–S22 SON_HAL 3. tabloda):**
+- **S23 Tek karar kavramı:** eski "Karar" notları aynı erişimle kapsamlı karara taşınır (sahibin "sen karar ver" yetki devriyle eklendi, 5 Aralık'ta açıklanıp S31 ile sınırlandı). **S24 Seri bağı:** kesin eşleşmede otomatik, geri alınabilir.
+- **S25 Gerçek hiyerarşi:** Meczup ilgili odaları seçer, oda ajanları seçer ve denetler, bağımsız odalar eş zamanlı, odalar arası sınırlı soru. **S26** Flow sahne isteği ve ses katmanı; müzik Suno MCP ile Atölye'de (Lyria yok). **S27** Model güncelliği kendiliğinden (canlı liste; Meczup sohbeti ücretsiz Hydrogen, iş anları 3.1 Pro).
+- **S28** Sahip dokunuşu ölçümü (içerik değil sayı; S2 onayları korunan) ve haftalık otomasyon önerileri → Sonraki tur. **S29** Kabul sihirbazı: Atölye kendini sınar, sahip yalnız bağlantı ve yargı. **S30** Dış servisler: Gmail taslak + onaylı gönderim, Drive/Docs okuma, Google Takvim, Facebook Sayfası, Threads, TCMB EVDS eklendi; dağıtım ve Flow gerekçeli elle; GitHub dal/PR izni kurulumdan sonra. **S31** 0.83 verisi deneme: eserler/dosyalar/bağlantılar korunur, eski "Karar" notları taşınmaz, karne sıfırdan.
+- **Kurulum öncesi düzeltmeler D1–D16** (SON_HAL 8c): yeni sürüm adı 0.86-test.1 / 89, her PR'da tam CI, yükseltme öncesi otomatik kopya, Termux imza betiği, pil muafiyeti, kaçan iş bildirimi, ses yedek yolu, göç testinin ilk açılış işleri, zamanlamaya duyarlı testlerin olay beklemesi, belge eskime denetimi, açık PR'ların sahibe listesi.
+**Alternatifler ve nedenleri:** Takvimde tablodaki `calendar.events` yerine daha dar `calendar.app.created` + `calendar.events.readonly` seçildi (Atölye yalnız kendi takvimine yazar). Threads 500 karakteri aşan metni kesmez (şiir bölünmesin).
+**Risk ve bedeli:** Canlı servisler (Google izin genişletme, Meta/Threads OAuth dönüş adresi, EVDS seri kodu ve adresi) ancak cihazda doğrulanır (S29 `s30-baglantilar`, S30 C).
+**Etkilenen:** PR #49 (`docs/son-hal-plani-20261203`), sürüm [0.86-test.1](surumler/0.86-test.1.md).
+**İlgili sonraki iş:** D13 → D1 → imza → kurulum → S29 + S17.
+
 ## Yeni karar şablonu
 ```md
 ## ADR-0XX — YYYY-AA-GG — Başlık

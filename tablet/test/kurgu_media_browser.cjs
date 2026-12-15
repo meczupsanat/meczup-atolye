@@ -25,15 +25,15 @@ finally:fx.doCleanups()
   const info=await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error(stderr)),15000);
    readline.createInterface({input:fixture.stdout}).once('line',line=>{clearTimeout(timer);resolve(JSON.parse(line));});
    fixture.once('exit',code=>{clearTimeout(timer);reject(new Error('Fixture '+code+': '+stderr));});});
-  browser=await chromium.launch({executablePath:'/usr/bin/chromium',headless:true,args:['--no-sandbox']});
-  const page=await browser.newPage({viewport:{width:1280,height:900},acceptDownloads:true});page.setDefaultTimeout(10000);
+  browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',headless:true,args:['--no-sandbox']});
+  const page=await browser.newPage({viewport:{width:1280,height:900},acceptDownloads:true});page.setDefaultTimeout(20000);  // S16: tam koşuda yük altında 10 sn sınırına takılıyordu (5a)
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());
   await page.addInitScript(token=>sessionStorage.setItem('meczup-code',token),info.token);
   const api=async(url,data)=>{const response=await page.request.fetch(info.url+url,{method:data?'POST':'GET',headers:{Authorization:'Bearer '+info.token},...(data?{data}:{})});
    const result=await response.json();assert.equal(response.ok(),true,JSON.stringify(result));return result;};
   await page.goto(info.url);await page.waitForFunction(()=>document.getElementById('connection').textContent==='Bağlı');
-  const open=async(work=info.data.work)=>{await page.evaluate(work=>showWork(work),work);await page.getByRole('button',{name:'Ekip akışı',exact:true}).click();await page.getByText('Ajan değerlendirmeleri',{exact:true}).click();};
+  const open=async(work=info.data.work)=>{await page.evaluate(work=>showWork(work),work);await page.locator('details[data-work-other] > summary').click();await page.getByRole('button',{name:'Ekip akışı',exact:true}).click();await page.getByText('Ajan değerlendirmeleri',{exact:true}).click();};
   await open();await page.getByText('KURGU-02 · Zamanlanmış altyazı',{exact:true}).click();
   await page.getByLabel('Altyazı için onaylı WAV',{exact:true}).selectOption(info.data.source.job);
   await page.getByLabel('Döküm TXT dosyası',{exact:true}).setInputFiles({name:'dokum.txt',mimeType:'text/plain',buffer:Buffer.from(info.data.transcript)});
@@ -79,7 +79,12 @@ finally:fx.doCleanups()
   const played=await frame.locator('audio').evaluate(async audio=>{await audio.play();if(audio.currentTime>0)return audio.currentTime;
    return await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error('Preview did not play')),5000);audio.addEventListener('timeupdate',()=>{clearTimeout(timer);resolve(audio.currentTime);},{once:true});});});
   assert.ok(played>0);
-  await frame.getByRole('button',{name:/^C ·/}).click();assert.equal(await frame.locator('canvas').getAttribute('data-speaker'),'C');
+  // D12: C kısa bir kesit; oynatma onu geçip "pause"a düşebilir. Anlık değeri yoklamak yerine her konuşmacı
+  // değişimini (data-speaker yazımını) kaydedip C'nin çizildiği olayı bekle.
+  await page.evaluate(()=>{const canvas=document.querySelector('.kurgu-preview canvas');window.__speakers=[canvas.dataset.speaker];
+   new MutationObserver(()=>window.__speakers.push(canvas.dataset.speaker)).observe(canvas,{attributes:true,attributeFilter:['data-speaker']});});
+  await frame.getByRole('button',{name:/^C ·/}).click();
+  await page.waitForFunction(()=>window.__speakers.includes('C'));
   const roughState=await api('/api/ekip?'+new URLSearchParams({work:info.rough.work}));
   const rough=roughState.evaluations.find(c=>c.title.startsWith('KURGU-03')).runs[0].media_evidence;
   assert.equal(rough.status,'Hazır');assert.equal(rough.segments.length,3);assert.equal(roughState.evaluations.length,1);

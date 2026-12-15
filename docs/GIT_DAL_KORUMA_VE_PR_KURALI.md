@@ -13,7 +13,8 @@
 5. **Her yenilik**, kişisel GEL/sürüm planına ek olarak ticari vizyonun [etki günlüğü](urun/TICARI_URUN_ETKI_GUNLUGU.md) üzerinden değerlendirilir. İlgisizse **“ticari etkisi yok”** diye kayıt açılır; kopya ticari kod üretilmez.
 
 ## GitHub Free'de şimdi uygulanacak güvenlik düzeni
-- Depo **özel kalır**; herkese açık yapılmaz, Pro satın alma şartı aranmaz.
+- Depo **özel kalır**; herkese açık yapılmaz, Pro satın alma şartı aranmaz. **Geçici istisna (sahip, 9 Aralık 19:27; SON_HAL 8f Dİ-3):** özel depo için GitHub Actions dakika kotası dolduğundan depo PR #49 bitene dek **herkese açık**; geçmiş tarandı (anahtar, parola, imza dosyası, veritabanı, eser yok). PR #49 `main`e birleşince sahip depoyu yeniden **Private** yapar.
+- **Sürüm başına bir PR** (sahip, 10 Aralık 2026): 0.87'den itibaren bir PR yalnız bir sürüm (en fazla bir GEL ya da bir SON_HAL turu) taşır; ayrıntı [protokol](SURUM_VE_DEVIR_PROTOKOLU.md) "Sürüm başına bir PR". PR #49 son istisnadır.
 - **Bütün değişiklikler ayrı dal + PR**. Kuralın gerçekten uygulanmasını insan/araç disiplini sağlar; GitHub'ın doğrudan push/force push engeli **yoktur**.
 - Her PR'ın güncel commit'inde en az **`Version / docs / secrets guard`** ve **`Python unit and regression suite`** kontrollerini incele. Android ve kullanıcı-verisi etkisi varsa ilgili ilave test/kabul olmadan merge yok.
 - `main` için geri dönüş SHA'sı ve uygun **archive/snapshot dalı** korunur. Bu da GitHub tarafından değiştirilemez biçimde kilitlenmiş sayılmaz; silme/force push davranışından bütün dal ve ref'lerde kaçınılır.
@@ -32,7 +33,7 @@ GitHub: **Repository → Settings → Rules → Rulesets → New ruleset → New
 | Require a pull request before merging | **On** |
 | Minimum required approving reviews | Tek geliştirici ve kullanıcının kendi PR'larını birleştirmesi için **0 / zorunlu onay kutusu kapalı**. İleride gerçek bağımsız inceleyici varsa yeniden değerlendir. |
 | Require status checks to pass before merging | **On** |
-| Required checks | **`Version / docs / secrets guard`** ve **`Python unit and regression suite`** (`.github/workflows/project-memory-check.yml` içindeki gerçek job isimleri) |
+| Required checks | **`Python, tarayıcı ve veri geçişleri`** ve **`İmzasız Android APK / Build current Android source without signing secrets`** (`.github/workflows/verify-atolye.yml` tek CI akışı; SON_HAL 8c D3, 5 Aralık 2026) |
 | Require branches to be up to date before merging | **On**; `main` değişirse PR testi güncel tabanda yinelenir |
 | Block force pushes | **On** |
 | Restrict deletions | **On** |

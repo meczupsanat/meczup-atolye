@@ -218,18 +218,42 @@ def task_bundle(db, data, roles, work, root):
     include = data.get('include_context', False)
     if type(include) is not bool:
         raise ValueError('Ajan bağlamı seçimini kontrol et.')
+    chosen = data.get('skill_ids', [])
+    if not isinstance(chosen, list):
+        raise ValueError('Beceri seçimini kontrol et.')
+    if chosen and (not work or not include):
+        raise ValueError('Becerili görevde eser ve onaylanacak ajan bağlamını seç.')
     if not work or not include:
         return []
-    results = []
+    personal = data.get('include_personal_context', False)
+    if type(personal) is not bool:
+        raise ValueError('Kişisel bağlam iznini kontrol et.')
     import company_ops
+    import agent_skills
+    skills_by_role = agent_skills.task_bundle(db, work, roles, chosen)
+    results = []
     for role in roles:
-        agent = 'Video Kurgucusu' if role == 'Kurgu' else role
-        if agent not in studio.ROOMS['Kurgu']:
+        agent = 'Video Kurgucusu' if role == 'Kurgu' else 'Proje Yürütücüsü' if role == 'Tasarı' else role
+        room = next((name for name, agents in studio.ROOMS.items() if agent in agents), '')
+        # Previously only Kurgu had complete method snapshots. Preserve it.
+        # Other agents may receive a task snapshot only when a skill is selected.
+        if agent not in studio.ROOMS['Kurgu'] and role not in skills_by_role and not personal:
             continue
-        context = studio.chat_context(db, {'work': work, 'room': 'Kurgu', 'agent': agent,
-            'message': studio.field(data, 'brief', 4000), 'job': studio.field(data, 'company_job', 32, False),
-            'include_memory': True, 'include_history': False}, root, company_ops.methods)
-        results.append({'agent': agent, 'role': role, **context[6]['specializations'][agent],
+        if not room:
+            raise ValueError('Seçilen ajan için oda bulunamadı.')
+        chosen_for_role = skills_by_role.get(role, [])
+        context = studio.chat_context(db, {'work': work, 'room': room, 'agent': agent,
+            'message': studio.field(data, 'brief', 4000), 'job': studio.field(data, 'company_job', 32, False)
+                if room == 'Kurgu' else '',
+            'include_memory': True, 'include_history': False,
+            'skill_ids': [item['id'] for item in chosen_for_role],
+            'include_personal_context': personal}, root, company_ops.methods)
+        spec = context[6]['specializations'].get(agent, {})
+        results.append({'agent': agent, 'role': role, 'skills': chosen_for_role,
+                        'personal_profile_version': context[6]['personal_profile_version'],
+                        'method': spec.get('method'), 'effective_rules': spec.get('effective_rules', []),
+                        'conflicts': spec.get('conflicts', []), 'job': spec.get('job',''),
+                        'inputs': spec.get('inputs', []),
                         'references': context[5], 'files': context[6]['files'], 'methods': context[6]['methods'],
                         'prompt': context[-1]})
     return results
@@ -239,7 +263,7 @@ def signature(secret, data, roles, bundle):
     # The queue preview covers exactly the work text, target, provider model map,
     # reference versions and context that the worker will use.
     payload = {key: data.get(key) for key in ('title', 'brief', 'mode', 'work', 'route', 'room',
-               'assigned_role', 'company_job', 'request_id', 'include_context', 'context_models', 'revision_of')}
+               'assigned_role', 'company_job', 'request_id', 'include_context', 'context_models', 'revision_of', 'room_review')}
     payload.update(roles=roles, bundle=bundle)
     return hmac.new(secret.encode(), json.dumps(payload, sort_keys=True, ensure_ascii=False).encode(), hashlib.sha256).hexdigest()
 

@@ -29,11 +29,18 @@ def revision(db, job, delivery):
     value = {'delivery':dict(delivery),'review':dict(review) if review else None,'criteria':rule[0] if rule else '', 'claims':claims,
              'source_lineage':delivery_lineage.delivery_clip(db,job,delivery['version']),
              'bundle':project_center.bundle(db,job,delivery['version'])}
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='media_review_results'").fetchone():
+        value['media_reviews']=studio.rows(db.execute('SELECT id,source_sha256,report_asset,report_sha256 FROM media_review_results WHERE job=? AND version=? ORDER BY id',(job,delivery['version'])))
     return hashlib.sha256(json.dumps(value,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
 
 
 def listing(db, session):
     require_session(db,session)
+    return pending(db)
+
+
+def pending(db):
+    """Onay bekleyen ekip teslimleri (S9: telefon Onay listesi ve özet sayısı aynı kaynaktan)."""
     items = []
     for row in db.execute("SELECT j.*,w.title AS work_title,w.rooms FROM company_jobs j JOIN works w ON w.id=j.work "
                           "WHERE j.state='Onay bekliyor' ORDER BY j.created DESC"):
@@ -131,6 +138,10 @@ def snapshot(db, data, root, secret, session):
         'source_lineage':delivery_lineage.delivery_clip(db,identity,current['version']),
         'bundle':package,
         'can_approve':can_approve,'blocked':blocked,'revision':revision(db,identity,current)}
+    import media_review
+    payload['media_reviews']=media_review.listing(db,root,job['work'],identity,current['version'])['items']
+    import episode_translation
+    payload['translation']=episode_translation.phone_scope(db,root,identity,current['version'])
     return {**payload,'review':token(secret,session,payload)}
 
 
@@ -155,6 +166,9 @@ def decide(db,data,root,secret,session):
     current=checked_snapshot(db,data,root,secret,session)
     result=company.delivery_action(db,{'job':current['job'],'version':current['version'],'action':data['action'],
         'note':studio.field(data,'note',3000,data['action']=='revise')},root)
+    if data['action']=='approve' and current.get('translation'):
+        import episode_translation
+        episode_translation.accept_from_phone(db,root,current['job'],current['version'],current['translation'])
     company.event(db,current['work'],current['job'],'Telefondan ekip kararı',
                   'Sürüm '+str(current['version'])+' · '+data['action'])
     response={'job':current['job'],'version':current['version'],'action':data['action'],'result':result,'replayed':False}

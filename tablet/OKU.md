@@ -3,7 +3,7 @@
 ## Toplu geliştirme adayı 0.63-test.1
 
 Paket `sanat.meczup.atolye`, versionCode **63**. Güncel kaynak ve test kanıtları
-[durum raporunda](../docs/DURUM_RAPORU.md), günlük kullanım ve taşıma adımları
+[durum raporunda](../docs/arsiv/DURUM_RAPORU.md), günlük kullanım ve taşıma adımları
 [toplu geliştirme kılavuzunda](TOPLU_KULLANIM.md). Aşağıdaki eski sürüm notları
 tarihsel kayıttır; güncel sürümü `app/build.gradle` belirler.
 

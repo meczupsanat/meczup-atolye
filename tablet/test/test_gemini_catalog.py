@@ -7,10 +7,14 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'sunucu'))
 import atolye
+import model_catalog
 import model_usage
 
 
 class GeminiCatalogTest(unittest.TestCase):
+    def setUp(self):
+        self.addCleanup(model_catalog.set_catalog, None)  # S27: canlı katalog modül düzeyinde de tutulur
+
     def test_catalog_filters_and_follows_next_page(self):
         def model(name, method='generateContent'):
             return {'name': 'models/' + name, 'supportedGenerationMethods': [method]}
@@ -42,12 +46,14 @@ class GeminiCatalogTest(unittest.TestCase):
                     atolye.refresh_gemini_catalog('old-key')
             self.assertEqual(atolye.GEMINI_CATALOG, original)
 
-    def test_unpriced_model_is_visible_but_cannot_be_used(self):
+    def test_unpriced_model_is_visible_and_priced_at_highest_known(self):
+        # S27: fiyatı bilinmeyen yeni model kullanılabilir; temkinli olarak en pahalı fiyatla sayılır.
         model = 'gemini-future-preview'
         with patch.object(atolye, 'GEMINI_CATALOG', {model}):
             self.assertEqual(atolye.gemini_model_options(), {model: model})
-            with self.assertRaisesRegex(ValueError, 'tarifesi'):
-                atolye.gemini_model({'model': model})
+            self.assertEqual(atolye.gemini_model({'model': model}), model)
+        self.assertFalse(model_usage.price_verified(model))
+        self.assertEqual(model_usage.rate_for(model), (400, 2000))
 
     def test_pro_token_threshold(self):
         model = 'gemini-3.1-pro-preview'

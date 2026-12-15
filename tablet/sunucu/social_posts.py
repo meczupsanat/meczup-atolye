@@ -171,6 +171,38 @@ def instagram_start(token, account, link, caption):
     return remote_id(result['id'], r'[0-9]{1,32}')
 
 
+class InstagramUploadUnknown(RuntimeError):
+    """The recorded container must be checked; never create another blindly."""
+
+
+def instagram_start_local(token, account, path, size, caption, *, on_created):
+    """Facebook Login resumable upload; local bytes go only to Meta's fixed host."""
+    remote_id(account,r'[0-9]{1,32}')
+    if type(size) is not int or not 0<size<=256*1024*1024:raise ValueError('Instagram yerel dosya boyutu geçersiz.')
+    with path.open('rb') as video:
+        if video.read(8)[4:]!=b'ftyp' or video.seek(0,2)!=size:raise ValueError('Instagram için onaylanan MP4 dosyası değişti.')
+        video.seek(0)
+        result=api_json(META+account+'/media',token,{'media_type':'REELS','upload_type':'resumable',
+            'caption':caption,'share_to_feed':'true'},form=True)
+        container=remote_id(result['id'],r'[0-9]{1,32}')
+        # Persist the only container ID before the first video byte leaves the device.
+        on_created(container)
+        version=urlsplit(META).path.strip('/')
+        target='https://rupload.facebook.com/ig-api-upload/'+version+'/'+container
+        try:
+            with request(target,'','POST',video,{'Authorization':'OAuth '+token,'offset':'0',
+                    'file_size':str(size),'Content-Length':str(size),'Content-Type':'application/octet-stream'},timeout=120) as response:
+                uploaded=json.load(response)
+        except HTTPError as exc:
+            if exc.code==401:raise ConnectionRequired('Instagram oturumunu yeniden bağla.') from None
+            if 400<=exc.code<500 and exc.code not in (408,409,429):raise ValueError('Instagram yerel dosyayı kabul etmedi (HTTP '+str(exc.code)+').') from None
+            raise InstagramUploadUnknown('Meta aktarım yanıtı alınamadı; mevcut kapsayıcı kontrol edilecek.') from None
+        except (OSError,ValueError,TypeError):
+            raise InstagramUploadUnknown('Meta aktarım yanıtı doğrulanamadı; mevcut kapsayıcı kontrol edilecek.') from None
+        if not isinstance(uploaded,dict) or uploaded.get('success') is not True:raise ValueError('Meta yerel dosyanın aktarımını onaylamadı.')
+    return container
+
+
 def instagram_check(token, account, container, *, before_publish):
     status = api_json(META + container + '?fields=status_code', token)['status_code']
     if status == 'IN_PROGRESS':

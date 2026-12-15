@@ -171,6 +171,27 @@ class ProjectCenterTest(unittest.TestCase):
         with phone_fixtures.fixtures.urlopen(request) as r:raw=r.read()
         self.assertTrue(raw.startswith(b'MECZUP-AESGCM-1'))
 
+    def test_unlock_returns_the_same_verified_plaintext(self):
+        from unittest.mock import patch
+        import archive_crypto
+        import backup_archive
+        import local_exports
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        password = 'example-local-password'
+        with TemporaryDirectory() as temp:
+            archive = Path(temp) / 'test.zip'
+            backup_archive.export_archive(atolye.DB.parent, archive)
+            clear = archive.read_bytes()
+        identity = self.fx.asset('sample.meczup', archive_crypto.encrypt(clear, password))
+        with patch.object(archive_crypto, 'decrypt', wraps=archive_crypto.decrypt) as decrypt:
+            result = self.fx.api('/api/arsiv-islem', {
+                'action': 'unlock', 'work': self.work, 'asset': identity, 'password': password,
+            })
+            decrypt.assert_called_once()
+        self.assertTrue(result['verification']['valid'])
+        self.assertEqual(local_exports.get(result['asset']).read_bytes(), clear)
+
     def test_same_upload_request_replays_and_changed_body_is_rejected(self):
         path='/api/eser-dosya?'+urlencode({'work':self.work,'name':'kayip-yanit.txt','request_id':'b'*32})
         first=self.fx.api(path,binary=b'fixture');self.assertEqual(first['id'],self.fx.api(path,binary=b'fixture')['id'])

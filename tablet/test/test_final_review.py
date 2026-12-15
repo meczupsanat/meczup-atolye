@@ -151,3 +151,30 @@ class FinalReviewTest(unittest.TestCase):
             model.assert_called_once()
         with atolye.database() as db:
             self.assertEqual(db.execute('SELECT COUNT(*) FROM conversation').fetchone()[0], 1)
+
+
+
+class M17C4SelfRecoveryTest(FinalReviewTest):
+    """M17-c4: diske inmiş müzik ve üretim sonucu işçi döngüsünde kendiliğinden kaydedilir; her kayıt bir kez denenir."""
+
+    def test_worker_recovers_music_and_production_once_without_new_call(self):
+        atolye.KENDILIGINDEN_DENENDI.clear()
+        data, _ = self.safety.preview()
+        with patch.object(music_generation, 'render', return_value=b'ID3-local-durable') as model:
+            with patch.object(durable_files, 'sync_parent', side_effect=OSError('Deneme dizin eşitleme hatası.')):
+                music = self.api('/api/muzik-uret', data)
+            self.assertEqual(music['state'], 'Kayıt bekliyor')
+            tried = atolye.kendiliginden_kurtar()
+            self.assertIn('muzik:' + data['request_id'], tried)
+            with atolye.database() as db:
+                self.assertEqual(db.execute('SELECT state FROM music_requests WHERE id=?', (data['request_id'],)).fetchone()[0], 'Tamamlandı')
+            self.assertEqual(atolye.kendiliginden_kurtar(), [])
+            model.assert_called_once()
+        quote = self.safety.quote()
+        with patch.object(durable_files, 'sync_parent', side_effect=OSError('Deneme dizin eşitleme hatası.')):
+            self.safety.upload(quote)
+        with atolye.database() as db:
+            self.assertEqual(db.execute('SELECT state FROM production_results WHERE quote=?', (quote,)).fetchone()[0], 'Kayıt bekliyor')
+        self.assertIn('uretim:' + quote, atolye.kendiliginden_kurtar())
+        with atolye.database() as db:
+            self.assertNotEqual(db.execute('SELECT state FROM production_results WHERE quote=?', (quote,)).fetchone()[0], 'Kayıt bekliyor')

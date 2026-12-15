@@ -2,7 +2,7 @@
 
 Bu aday PR #7'nin `1808d156e70d592c37eed2fe40b432a91ebffcdb` tabanını ve
 PR #1–#6 teslimlerini içerir. Ana plan [depoda](../docs/TOPLU_GELISTIRME_PLANI.md),
-kabul ve sınırlamalar [durum raporunda](../docs/DURUM_RAPORU.md).
+kabul ve sınırlamalar [durum raporunda](../docs/arsiv/DURUM_RAPORU.md).
 
 ## Eser merkezinde devam et
 

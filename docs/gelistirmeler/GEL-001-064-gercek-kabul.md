@@ -4,7 +4,7 @@
 **Durum:** **Planlandı — cihaz/gerçek içerik kabulü bekleniyor**  
 **Öncelik:** P0 (0.64'ü tamamlanmış saymadan önce)  
 **Kaynak:** `main` 0.64-test.1; uygulama kodu `0ceb0d018fae18cf555b9bcf6f79beab583ce8c6`  
-**Referanslar:** `docs/GUNCEL_DURUM_064.md`, `docs/CODEX_DEVIR.md`, `tablet/MATEPAD_TOPLU_KABUL.md`
+**Referanslar:** `docs/arsiv/GUNCEL_DURUM_064.md`, `docs/arsiv/CODEX_DEVIR.md`, `tablet/MATEPAD_TOPLU_KABUL.md`
 
 ## Amaç
 MatePad'de kullanıcı tarafından açılışı ve eski verileri doğrulanan 0.64'ün ilk gerçek eserlerle güvenli üretim zincirini test etmek. Yanlış sürümden onay, kopya dosya, hatalı metin biçimi, kaybolan kullanıcı verisi ve istemsiz dış eylem risklerini tespit etmek. **0.64'ü yeniden yazmak bu görevin kapsamı değildir.**
@@ -75,7 +75,7 @@ MatePad'de kullanıcı tarafından açılışı ve eski verileri doğrulanan 0.6
 2. İlgili Python veya web modülünü bul, mümkünse önce regresyon testi yaz.
 3. Ayrı `fix/` veya `gelistirme/` dalında minimal düzeltme yap; testleri çalıştır.
 4. Yeniden dağıtım gerekiyorsa **0.64 kurulu uygulamayı kaldırmadan** imzalı yeni sürüm adayı hazırla.
-5. Tamamlama ve fiziksel kabul kanıtını bu dosyaya işleyip `docs/GUNCEL_DURUM_064.md` bağlantısını güncelle.
+5. Tamamlama ve fiziksel kabul kanıtını bu dosyaya işleyip `docs/arsiv/GUNCEL_DURUM_064.md` bağlantısını güncelle.
 
 ## Bu oturumdaki son durum
 - A–F tek oturumluk tam kabul henüz yapılmadı.

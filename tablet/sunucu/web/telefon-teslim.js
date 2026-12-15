@@ -43,8 +43,9 @@ async function showPhoneTeamList() {
   const {items} = await api('/api/telefon-teslimler');
   const panel = studioSection('Bekleyen ekip teslimleri');
   phoneTeamView = {kind:'list',panel,urls:[]};
-  panel.append(element('p','Ekip teslimi, ajan görevi ve yayın onayından ayrı bir karardır.'),
-    studioButton('Listeyi yenile',showPhoneTeamList));
+  panel.append(element('p','Ekip teslimi, ajan görevi ve yayın onayından ayrı bir karardır.'));
+  // M13: "Listeyi yenile" yerine liste açıkken olayla kendisi yenilenir.
+  const live = degisinceCalistir(() => { live.durdur(); return showPhoneTeamList(); }, {dugum: panel});
   if (!items.length) panel.append(element('p','Bekleyen ekip teslimi yok.'));
   for (const item of items) {
     const card = element('article','','studio-record');
@@ -72,6 +73,7 @@ async function showPhoneTeamDelivery(job, version) {
   if (detail.source) panel.append(element('p','Devralınan teslim · ' + detail.source.title + ' · v' + detail.source.version),element('p',detail.source.note));
   if(detail.source_lineage)panel.append(sourceClipSummary(detail.source_lineage.source_clip));
   if (detail.criteria) panel.append(element('p','Kabul koşulları · ' + detail.criteria));
+  if(detail.translation)panel.append(element('p','Bu karar '+detail.translation.language+' çeviri çıktısının kabulünü de aynı dosya ve sürümle kaydeder.'));
   for (const claim of detail.delivery.claims) {
     const evidence = companyDetails(claim.kind + ' · ' + claim.claim);
     if (claim.source_url) evidence.append(studioLink('Kaynağı aç',claim.source_url));
@@ -83,6 +85,13 @@ async function showPhoneTeamDelivery(job, version) {
   for (const finding of detail.delivery.checks.findings) panel.append(element('p',finding.problem + ' · ' + finding.claim));
   const review = detail.delivery.review;
   panel.append(element('p',review ? 'Bağımsız denetim · ' + review.verdict + ' · ' + review.reviewer : 'Bağımsız denetim kaydı yok.'));
+  for(const suggestion of detail.media_reviews||[]){
+    const row=element('details');row.append(element('summary','Gerçek medya örnekleriyle uzman model önerisi'+(suggestion.stale?' · güncel değil':'')),
+      element('p',suggestion.model_findings.summary),element('small','Örneklenmiş aralık için görüş; tek başına insan kabulü değildir.'));
+    if(suggestion.coverage)row.append(element('p',suggestion.coverage.start_ms+'–'+suggestion.coverage.end_ms+' ms · '+suggestion.coverage.unseen));
+    for(const finding of suggestion.model_findings.findings)row.append(element('p',finding.at_ms+' ms · '+finding.observation+' · '+finding.suggestion));
+    panel.append(row);
+  }
   if (review) {
     panel.append(element('p',review.note));
     for (const [key,value] of Object.entries(review.criteria_checks || {})) panel.append(element('p',
@@ -122,7 +131,9 @@ async function showPhoneTeamDelivery(job, version) {
       if (file.mime.startsWith('text/') && blob.size <= 256*1024) preview.append(element('pre',await blob.text()));
       else if (file.mime.startsWith('image/')) preview.append(studioControl('img',{src:url,alt:file.name}));
       else if (file.mime.startsWith('audio/') || file.mime.startsWith('video/')) {
-        preview.append(studioControl(file.mime.startsWith('audio/') ? 'audio' : 'video',{src:url,controls:true,preload:'metadata'}));
+        const media=studioControl(file.mime.startsWith('audio/') ? 'audio' : 'video',{src:url,controls:true,preload:'metadata'});
+        media.addEventListener('error',()=>{if(phoneTeamView===view&&!view.stale)preview.append(element('p','Bu cihazın oynatıcısı dosyayı açamadı. İndirip cihazındaki uyumlu oynatıcıyla inceleyebilirsin.'));},{once:true});
+        preview.append(media);
       } else preview.append(element('p','Bu dosya türünü indirip cihazdaki uygulamayla açabilirsin.'));
       preview.append(studioButton('İndir · ' + file.name,() => downloadBlob(blob,file.name)));
     });
@@ -175,7 +186,5 @@ async function showPhoneTeamDelivery(job, version) {
   panel.append(approve.form,revise.form);
 }
 
-if (isPhone && byId('phone-team')) {
-  byId('phone-team').addEventListener('click',() => studioAction(byId('phone-team'),showPhoneTeamList));
-  byId('desk-dialog').addEventListener('close',() => clearPhoneTeamView());
-}
+// S9: ekip teslimleri telefonda Onay listesindeki kartlardan açılır (ayrı sekme yok).
+if (isPhone) byId('desk-dialog').addEventListener('close',() => clearPhoneTeamView());

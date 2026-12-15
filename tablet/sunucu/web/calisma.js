@@ -16,18 +16,18 @@ function studioField(label, control) {
 
 function studioSelect(options) {
   const select = element('select');
-  for (const [value, label] of options) select.add(new Option(label, value));
+  for (const [value, label] of options) select.add(new Option(ekranMetni(label), value));
   return select;
 }
 
 function fillGeminiPicker(select, models, pricedModels, previous) {
   const options = Object.entries(models).map(([key, model]) => {
     const priced = pricedModels.includes(model);
-    const option = new Option(priced ? model : model + ' · tarife kayıtlı değil', key);
+    const option = new Option(ekranMetni(priced ? model : model + ' · tarife kayıtlı değil'), key);
     option.disabled = !priced;
     return option;
   });
-  const selected = options.find(option => !option.disabled && option.value === previous)
+  const selected = options.find(option => !option.disabled && (option.value === previous || option.text === previous))
     || options.find(option => !option.disabled);
   const empty = new Option('Kullanılabilir tarifeli model yok', '');
   empty.disabled = true;
@@ -39,6 +39,46 @@ function studioButton(label, handler) {
   const control = button(label, () => studioAction(control, handler));
   control.className = 'quiet';
   return control;
+}
+
+// M17-c2 (sahip, 8 Aralık 2026): önizleme ve maliyet sonucun yanında kendiliğinden yazılır. Önizlemeler yerel
+// ve maliyetsizdir (dışarıya çağrı, harcama yok); seçim değişince kısa beklemeden sonra kendisi yenilenir,
+// kapalı bölümdeyse bölüm açılınca çalışır. Ücretli ya da geri alınamaz adım önizlemenin altındaki tek onaydadır.
+function kendiligindenOnizle(alan, onizle, {bekle = 500, hazir = () => true} = {}) {
+  let zaman = null, sira = 0;
+  const yenile = () => {
+    clearTimeout(zaman);
+    zaman = setTimeout(async () => {
+      if (!alan.isConnected || !hazir()) return;
+      const kapali = alan.closest('details:not([open])');
+      if (kapali) { kapali.addEventListener('toggle', yenile, {once: true}); return; }
+      const bu = ++sira;
+      try { await onizle(); }
+      catch (error) { if (bu === sira && alan.isConnected) alan.replaceChildren(element('p', error.message, 'studio-message')); }
+    }, bekle);
+  };
+  return yenile;
+}
+
+// S25-a (6k): eser çıkarılamayınca tek satır soru — "son eser · başka eser · yeni eser / araştırma".
+// done({work}) ya da done({work_choice:'last'|'new'}) ile çağrılır; sessizce bir esere bağlanmaz.
+function workChoiceLine(choice, done, className = 'chat-select-ask work-choice') {
+  const line = element('div', '', className);
+  line.setAttribute('role', 'group');
+  line.setAttribute('aria-label', 'Hangi eser için?');
+  line.append(element('span', 'Hangi eser için?'));
+  const works = (choice && choice.works) || [];
+  const last = choice && choice.last;
+  if (last) line.append(studioButton('Son eser (' + last.title + ')', () => done({work:last.id})));
+  const others = works.filter(work => !last || work.id !== last.id);
+  if (others.length) {
+    const picker = studioSelect(others.map(work => [work.id, work.title]));
+    picker.setAttribute('aria-label', 'Başka eser');
+    if (window.activeFocusWork && others.some(work => work.id === window.activeFocusWork)) picker.value = window.activeFocusWork;
+    line.append(picker, studioButton('Başka eser · Başlat', () => done({work:picker.value})));
+  }
+  line.append(studioButton('Yeni eser / araştırma', () => done({work_choice:'new'})));
+  return line;
 }
 
 async function studioAction(control, handler) {
@@ -58,12 +98,45 @@ function studioForm(label, submit) {
   return {form, action};
 }
 
+const studioPanelStack = [];
+let studioDialogCleanupBound = false;
+
 function studioSection(title, style = 'wide') {
-  byId('desk-content').querySelector('.studio-panel')?.remove();
+  if (!studioDialogCleanupBound && typeof deskDialog !== 'undefined' && deskDialog) {
+    studioDialogCleanupBound = true;
+    deskDialog.addEventListener('close', () => { studioPanelStack.length = 0; });
+  }
+  for (const railId of ['open-today', 'open-settings']) {
+    const toggle = byId(railId);
+    if (toggle && toggle.getAttribute('aria-expanded') === 'true') toggle.click();
+  }
+  const host = byId('desk-content');
+  const existing = host.querySelector('.studio-panel');
+  if (existing) {
+    const prevTitle = existing.dataset.panelTitle || '';
+    existing.remove();
+    if (prevTitle && prevTitle !== title) {
+      studioPanelStack.push({node: existing, title: prevTitle});
+      if (studioPanelStack.length > 8) studioPanelStack.shift();
+    }
+  }
   const panel = element('section', '', 'panel studio-panel');
   panel.dataset.dialogStyle = style;
+  panel.dataset.panelTitle = title;
+  if (studioPanelStack.length) {
+    const prevEntry = studioPanelStack[studioPanelStack.length - 1];
+    const backBtn = studioButton('← ' + prevEntry.title, () => {
+      const popped = studioPanelStack.pop();
+      if (!popped) return;
+      panel.remove();
+      host.append(popped.node);
+      openDesk(popped.node, popped.title);
+    });
+    backBtn.classList.add('studio-back-btn');
+    panel.append(backBtn);
+  }
   panel.append(element('h2', title));
-  byId('desk-content').append(panel);
+  host.append(panel);
   openDesk(panel, title);
   return panel;
 }
@@ -98,32 +171,92 @@ async function showWorks(edit = null) {
     });
     await showWork(id.id);
   });
+  const defaultRoomsByKind = {
+    'Şarkı': ['Müzisyen', 'Kurgu', 'Tasarı', 'social', 'marketing', 'analysis'],
+    'Video': ['Kurgu', 'Müzisyen', 'Tasarı', 'social', 'marketing', 'analysis'],
+    'Kitap': ['Redaktör', 'Tasarı', 'Kurgu', 'marketing', 'social', 'analysis'],
+    'Araştırma': ['Tasarı', 'analysis', 'finance', 'Redaktör'],
+    'Diğer': ['Tasarı', 'Redaktör', 'Kurgu', 'analysis', 'social']
+  };
   const title = studioControl('input', {required:true, maxLength:110, value:edit?.title || ''});
   const kind = studioSelect(['Kitap', 'Şarkı', 'Video', 'Araştırma', 'Diğer'].map(value => [value, value]));
   if (edit) kind.value = edit.kind;
   const fieldset = element('fieldset');
   const checks = element('div', '', 'studio-checks');
+  const initialRooms = edit ? edit.rooms : (defaultRoomsByKind[kind.value] || Object.keys(data.rooms));
+  let customRooms = Boolean(edit);
   for (const key of Object.keys(data.rooms)) {
-    const check = studioControl('input', {type:'checkbox', value:key, checked:Boolean(edit?.rooms.includes(key))});
+    const check = studioControl('input', {type:'checkbox', value:key, checked:Boolean(initialRooms.includes(key))});
+    check.addEventListener('change', () => { customRooms = true; });
     const label = element('label');
     label.append(check, document.createTextNode(roomNames[key]));
     checks.append(label);
   }
-  fieldset.append(element('legend', 'Erişecek odalar'), checks);
+  if (!edit) {
+    kind.addEventListener('change', () => {
+      if (customRooms) return;
+      const preset = defaultRoomsByKind[kind.value] || Object.keys(data.rooms);
+      for (const box of checks.querySelectorAll('input[type=checkbox]')) {
+        box.checked = preset.includes(box.value);
+      }
+    });
+  }
+  fieldset.append(element('legend', 'Erişecek odalar (türe göre otomatik seçilir)'), checks);
   form.append(studioField('Eser adı', title), studioField('Tür', kind), fieldset, action);
   create.append(form);
+  if (edit) {
+    const delBtn = studioButton('Eseri sil', async () => {
+      if (!await askInline('“' + edit.title + '” eserini silmek istiyor musun? (Tek dokunuşla Bugün’den geri alınabilir)', delBtn, 'Sil', 'Vazgeç')) return;
+      await api('/api/eser', {id: edit.id, action: 'delete'});
+      notify('“' + edit.title + '” eseri kaldırıldı; Bugün’den geri alabilirsin.');
+      await showWorks();
+    });
+    create.append(delBtn);
+  }
   panel.append(create);
   const search = studioControl('input', {type:'search', placeholder:'Eser ara'});
   search.setAttribute('aria-label','Eser ara');
   panel.append(search);
-  const list = element('div', '', 'studio-list');
-  for (const work of data.works) {
-    const item = element('article', '', 'studio-record');
-    item.append(studioButton(work.title, () => showWork(work.id)), element('p', work.kind));
-    list.append(item);
-  }
+  // S12 (f): eserler kart olarak — tür, durum, sıradaki adım, küçük görsel.
+  const list = element('div', '', 'studio-list work-cards');
+  for (const work of data.works) list.append(workCard(work, (data.cards || {})[work.id] || {}));
   panel.append(list);
   search.addEventListener('input',()=>{for(const item of list.children)item.hidden=!item.textContent.toLocaleLowerCase('tr').includes(search.value.toLocaleLowerCase('tr'));});
+}
+
+const workKindSymbols = {'Kitap':'❧', 'Şarkı':'♫', 'Video':'▶', 'Araştırma':'◎', 'Diğer':'◇'};
+const workThumbs = new Map();
+async function workThumb(asset) {
+  if (!workThumbs.has(asset)) workThumbs.set(asset, fetch(queryPath('/api/eser-indir', {id:asset}),
+    {headers:{Authorization:'Bearer ' + token}}).then(r => r.ok ? r.blob() : null)
+    .then(blob => blob ? URL.createObjectURL(blob) : null).catch(() => null));
+  return workThumbs.get(asset);
+}
+
+function workCard(work, card) {
+  const item = element('article', '', 'studio-record work-card tone-' + (card.tone || 'idle'));
+  const open = button('', () => studioAction(open, () => showWork(work.id)));
+  open.className = 'work-card-open';
+  open.setAttribute('aria-label', work.title);  // erişilebilir ad = eser adı (testler ve ekran okuyucu)
+  const cover = element('span', workKindSymbols[work.kind] || '◇', 'work-card-cover');
+  cover.setAttribute('aria-hidden', 'true');
+  if (card.thumb) workThumb(card.thumb).then(url => {
+    if (!url) return;
+    const img = element('img');
+    img.alt = ''; img.src = url; img.loading = 'lazy';
+    cover.replaceChildren(img);
+  });
+  const text = element('span', '', 'work-card-text');
+  text.append(element('strong', work.title, 'work-card-title'),
+    element('span', [work.kind, card.series].filter(Boolean).join(' · '), 'work-card-kind'),
+    element('span', card.status || 'Sakin', 'work-card-status'),
+    element('span', card.next ? 'Sıradaki: ' + card.next : '', 'work-card-next'));
+  const meta = text.querySelector('.work-card-kind');
+  meta.id = 'work-card-' + work.id;
+  open.setAttribute('aria-describedby', meta.id);
+  open.append(cover, text);
+  item.append(open);
+  return item;
 }
 
 const workUploadRequests = new WeakMap();
@@ -145,53 +278,6 @@ async function showWork(id) {
   return showProjectCenter(id);
 }
 
-async function showWorkLegacy(id) {
-  const data = await api('/api/eserler');
-  const work = data.works.find(item => item.id === id);
-  if (!work) throw new Error('Eser bulunamadı.');
-  const {assets} = await api(queryPath('/api/eser', {work:id}));
-  const music = await api(queryPath('/api/muzik-istek', {work:id}));
-  const panel = studioSection(work.title);
-  for (const request of music.items.filter(item => item.state !== 'Önizlendi')) {
-    panel.append(musicRequestCard(request, () => showWork(id)));
-  }
-  panel.append(studioButton('Tüm eserler', () => showWorks()), studioButton('Oda erişimini düzenle', () => showWorks(work)),
-    studioButton('Ekip akışı', () => showCompany(work, assets)),
-    studioButton('Kampanyalar ve çıkarımlar', () => showCampaigns({work:work.id})),
-    studioButton('Üretim teklifleri', () => showProduction(work)),
-    studioButton('Oda ve ajan dosyaları', () => showRoomFiles(work)),
-    studioButton('Performans', () => showWorkAnalysis(work.id)),
-    studioButton('Muhasebe', () => showWorkLedger(work.id)),
-    element('p', work.kind + ' · ' + work.rooms.map(room => roomNames[room]).join(', ')));
-  const files = element('div', '', 'studio-list');
-  for (const asset of assets) {
-    const item = element('article', '', 'studio-record');
-    item.append(asset.url ? studioLink(asset.name, asset.url) : element('strong', asset.name),
-      element('p', asset.url ? 'Bağlantı' : Math.max(1, Math.ceil(asset.size / 1024)) + ' KB · Yerel dosya'));
-    if (!asset.url) item.append(studioButton('İndir', () => downloadWorkAsset(asset.id, asset.name)));
-    files.append(item);
-  }
-  const file = studioControl('input', {type:'file', required:true});
-  const upload = studioForm('Dosyayı ekle', async () => {
-    const picked = file.files[0];
-    await uploadWorkAsset(id, picked);
-    await showWork(id);
-  });
-  upload.form.append(studioField('Cihazdan dosya seç', file), upload.action);
-  const name = studioControl('input', {required:true, maxLength:200});
-  const url = studioControl('input', {type:'url', required:true, maxLength:2000, placeholder:'https://…'});
-  const attach = studioForm('Bağlantıyı ekle', async () => {
-    await api('/api/eser-baglanti', {work:id, name:name.value, url:url.value});
-    await showWork(id);
-  });
-  attach.form.append(studioField('Bağlantı adı', name), studioField('HTTPS adresi', url), attach.action);
-  const actions = element('div', '', 'studio-row');
-  for (const room of work.rooms) actions.append(studioButton(roomNames[room], () => showConversation(room, '', id)));
-  panel.append(element('h3', 'Dosyalar ve bağlantılar'), files, upload.form, attach.form);
-  if (work.rooms.includes('Müzisyen')) panel.append(musicDraftControls(work));
-  panel.append(element('h3', 'Oda sohbetleri'), actions);
-}
-
 function memoryEntry(item) {
   const card = element('article', '', 'studio-record');
   card.dataset.old = String(Boolean(item.old));
@@ -206,6 +292,33 @@ function memoryEntry(item) {
 }
 
 const chatDrafts = new Map();
+const instructionSelections = new Map();
+function instructionStorageKey(key) { return 'meczup-instruction-parts-v1:' + key; }
+function loadInstructionParts(key) {
+  if (instructionSelections.has(key)) return instructionSelections.get(key);
+  let parts = [];
+  try {
+    const saved = JSON.parse(localStorage.getItem(instructionStorageKey(key)) || '[]');
+    if (Array.isArray(saved)) parts = saved.filter(item => item && typeof item.id === 'string' &&
+      typeof item.speaker === 'string' && typeof item.text === 'string' && item.text.length <= 4000).slice(0, 100);
+  } catch {}
+  instructionSelections.set(key, parts);
+  return parts;
+}
+function saveInstructionParts(key, parts) {
+  instructionSelections.set(key, parts);
+  try { localStorage.setItem(instructionStorageKey(key), JSON.stringify(parts)); }
+  catch { notify('Talimat seçimleri cihazda saklanamadı.', true); }
+}
+function selectedInstructionText(sourceNode, fallback) {
+  const selection = window.getSelection();
+  if (!selection || selection.isCollapsed) return fallback;
+  // Never capture text from a different message, reply or action menu.
+  if (!sourceNode.contains(selection.anchorNode) || !sourceNode.contains(selection.focusNode)) return fallback;
+  const text = selection.toString().trim();
+  return text && fallback.includes(text) ? text : fallback;
+}
+
 const ruleScopeNames = {task:'Bu görev',work:'Bu eser',agent:'Ajan geneli'};
 const ruleTopicNames = {subtitles:'Altyazı',opening:'Açılış',delivery:'Teslim',general:'Çalışma biçimi'};
 
@@ -292,46 +405,136 @@ async function showAgentSpecialization(work, agent = 'Video Kurgucusu', job = ''
   });
   save.form.append(studioField('Kullanıcının düzeltmesi / gerekçesi',source),studioField('Kural konusu',topic),
     studioField('Geçerli olacağı kapsam',level),studioField('Yeniden kullanılacak önerilen kural',note),save.action);
-  correction.append(save.form);panel.append(correction);
+  // GEL-026-B1: benzer düzeltmelerden kural kendiliğinden önerilir (Bugün); bu form yalnız elle yazmak için.
+  correction.append(elleSecenekler(save.form));panel.append(correction);
   for (const rule of state.rules) panel.append(element('p','Etkin · '+ruleScopeNames[rule.scope]+' · '+ruleTopicNames[rule.topic]+' · '+rule.note));
   for (const item of state.rule_proposals) panel.append(specializationApproval(item,'rule',refresh));
 }
 
-async function showConversation(room, agent = '', selectedWork = '', job = null, seed = '') {
+async function showAgentSkills(work, room, agent, job = null, draftFrom = '') {
+  const scope = {work:work.id, room, agent};
+  const data = await api(queryPath('/api/ajan-becerileri', scope));
+  const panel = studioSection('Ajan becerileri · ' + agent);
+  panel.append(studioButton('Sohbete dön', () => showConversation(room, agent, work.id, job)),
+    element('p', 'Beceriler, yalnız seçili eser ve ajana ilişkin onaylı çalışma talimatlarıdır. Yeni araç, ağ bağlantısı, ödeme veya yayın yetkisi vermez. Onaydan sonra sohbet gönderiminde ayrıca seçmen gerekir.'));
+  if (!data.skills.length) panel.append(element('p', 'Bu ajan için onaylanmış beceri henüz bulunmuyor.'));
+  for (const skill of data.skills) {
+    const details = companyDetails(skill.name + ' · v' + skill.version + (skill.enabled ? ' · izinli' : ' · izin kapalı'));
+    details.open = true;
+    details.append(element('p', skill.description),
+      element('p', 'Sadece talimat · araç çalıştırma yok · SHA-256 ' + skill.sha256),
+      element('p', 'Kapsam: ' + work.title + ' / ' + room + ' / ' + agent),
+      element('pre', skill.instructions, 'studio-preview'));
+    if (skill.stale) details.append(element('p','Beceri paketi değişti; eski izin kullanılamaz. Yeni içeriği tekrar incele.'));
+    const confirmed = studioControl('input',{type:'checkbox',required:true});
+    const changed = studioForm(skill.enabled ? 'Bu eser için izni kapat' : 'Bu eser için izin ver',async()=>{
+      await api('/api/ajan-beceri-karar', {...scope,skill_id:skill.id,
+        sha256:skill.sha256,enabled:!skill.enabled,confirmed:confirmed.checked});
+      await showAgentSkills(work,room,agent,job);
+    });
+    changed.form.append(studioField('İçeriği ve kullanım sınırını okudum',confirmed),changed.action);
+    details.append(changed.form);
+    panel.append(details);
+  }
+  const create = companyDetails('Bu ajana yeni beceri öner');
+  create.open = Boolean(draftFrom);
+  create.append(element('p', 'Yalnız çalışma yöntemi / talimat eklenir. Harici komut, kod, bağlantı veya ücretli işlem otomatik kurulmaz.'));
+  const slug = studioControl('input',{required:true, maxLength:35,
+    placeholder:'orn. kaynak-karsilastir'});
+  const skillName = studioControl('input',{required:true,maxLength:100});
+  const skillDescription = studioControl('textarea',{required:true,rows:2,maxLength:280});
+  const skillInstructions = studioControl('textarea',{required:true,rows:8,maxLength:4000,
+    value:draftFrom.slice(0,4000),
+    placeholder:'Ne zaman kullanılacak? Girdiler? Adımlar? Kontrol ve teslim koşulları? Ne yapmamalı?'});
+  const request = studioForm('Yeni beceriyi onaya sun',async()=>{
+    await api('/api/ajan-beceri-oner',{...scope,skill_id:'ozel-'+slug.value.trim(),
+      name:skillName.value,description:skillDescription.value,
+      instructions:skillInstructions.value});
+    await showAgentSkills(work,room,agent,job);
+  });
+  request.form.append(studioField('Beceri kısa kimliği · ozel- ön eki eklenir',slug),
+    studioField('Beceri adı',skillName),studioField('Kısa açıklama',skillDescription),
+    studioField('Yöntem, adımlar ve kabul koşulları',skillInstructions),request.action);
+  create.append(request.form);panel.append(create);
+  for (const draft of data.proposals || []) {
+    const section = companyDetails('Onay bekleyen beceri önerisi · ' + draft.name + ' (' + draft.skill + ')');
+    section.open = true;
+    section.append(element('p','Ajan: ' + agent + ' · Eser: ' + work.title),
+      element('p','Mevcut sürümün talimatı'),
+      element('pre',draft.current?.instructions || 'Bu yeni bir beceri.','studio-preview'),
+      element('p','Önerilen talimat'),
+      element('pre',draft.instructions,'studio-preview'));
+    if (draft.stale) section.append(element('p','Eski sürüm değişmiş. Bu taslağı onaylamak yerine yeni öneri hazırlamalısın.'));
+    else {
+      const okay = studioControl('input',{type:'checkbox',required:true});
+      const approve = studioForm('Beceriyi onayla ve bu eserde etkinleştir', async()=>{
+        await api('/api/ajan-beceri-onay',{id:draft.id,confirmed:okay.checked});
+        await showAgentSkills(work,room,agent,job);
+      });
+      approve.form.append(studioField('Önerilen metni ve izin sınırını onaylıyorum',okay),approve.action);
+      section.append(approve.form);
+    }
+    panel.append(section);
+  }
+  const history = companyDetails('Beceri kararları geçmişi');
+  for (const item of data.history) history.append(element('p',
+    studioDate(item.created) + ' · ' + item.skill + ' · ' + (item.enabled ? 'İzin verildi' : 'İzin kapatıldı') +
+    ' · SHA-256 ' + item.sha256.slice(0,16)));
+  if (!data.history.length) history.append(element('p','Henüz beceri kararı yok.'));
+  panel.append(history);
+}
+
+async function showConversation(room, agent = '', selectedWork = '', job = null, seed = '', refresh = false) {
   const data = await api('/api/eserler');
   const title = agent || roomNames[room];
   const works = data.works.filter(work => work.rooms.includes(room));
-  const panel = studioSection(title, works.length ? 'chat' : 'wide');
-  if (!works.length) {
-    panel.append(element('p', 'Bu odaya erişim verilmiş bir eser ekle.'), studioButton('Eserler', () => showWorks()));
-    return;
-  }
-  const project = studioSelect(works.map(work => [work.id, work.title]));
+  const project = studioSelect([['', 'Genel Atölye (esersiz sohbet)'], ...works.map(work => [work.id, work.title])]);
   const scopeKey = JSON.stringify([room, agent]);
-  if (works.some(work => work.id === selectedWork)) project.value = selectedWork;
+  if (selectedWork && works.some(work => work.id === selectedWork)) project.value = selectedWork;
   else {
+    let picked = '';
     try {
       const recent = localStorage.getItem('meczup-chat-work-' + scopeKey);
-      if (works.some(work => work.id === recent)) project.value = recent;
+      if (recent && works.some(work => work.id === recent)) picked = recent;
     } catch {}
+    project.value = picked || (works[0]?.id || '');
   }
   const scope = {work:project.value, room, agent};
-  if (job) scope.job = job.id;
-  const draftKey = JSON.stringify([room, agent, scope.work, job?.id || '']);
-  const [state, {assets}] = await Promise.all([
-    api(queryPath('/api/sohbet', scope)), api(queryPath('/api/eser', {work:scope.work}))
+  if (job && scope.work) scope.job = job.id;
+  const draftKey = JSON.stringify([room, agent, scope.work, scope.job || '']);
+  const windowKey = 'room:' + draftKey;
+  if (!refresh && chatWorkspace.find(windowKey, seed)) return;
+  const panel = chatWorkspace.begin(windowKey, title, false, !refresh);
+  let state, assets, skillCatalog;
+  try {
+    [state, {assets}, skillCatalog] = await Promise.all([
+    api(queryPath('/api/sohbet', scope)),
+    scope.work ? api(queryPath('/api/eser', {work:scope.work})) : Promise.resolve({assets:[]}),
+    (agent && scope.work) ? api(queryPath('/api/ajan-becerileri',scope)) : Promise.resolve({skills:[]})
   ]);
-  if (!panel.isConnected || panel.hidden || !byId('desk-dialog').open) return;
+  } catch (error) {
+    if (panel.isConnected) {
+      // M13: "Sohbeti yeniden yükle" düğmesi yerine bağlantı gelince kendiliğinden yeniden yüklenir.
+      panel.append(element('p', error.message + ' · Bağlantı gelince kendiliğinden yeniden yüklenir.', 'studio-error'));
+      const again = degisinceCalistir(() => { again.durdur(); return showConversation(room, agent, scope.work, job, seed, true); },
+        {yedek: 5000, dugum: panel});
+    }
+    return;
+  }
+  if (!panel.isConnected) return;
   try { localStorage.setItem('meczup-chat-work-' + scopeKey, scope.work); } catch {}
   project.addEventListener('change', () => studioAction(project, () => showConversation(room, agent, project.value)));
   const heading = panel.querySelector('h2');
-  const subtitle = element('p', job?.title || works.find(work => work.id === scope.work).title, 'chat-subtitle');
+  const activeWork = works.find(work => work.id === scope.work);
+  const subtitle = element('p', job?.title || activeWork?.title || 'Genel Atölye · esersiz sohbet', 'chat-subtitle');
   const settings = element('details', '', 'chat-menu');
   const settingsLabel = element('summary', '⋯');
   settingsLabel.setAttribute('aria-label', 'Sohbet ayarları ve araçları');
   const settingsBody = element('div', '', 'chat-menu-body');
-  if (room === 'Kurgu' && agent) settingsBody.append(studioButton('Ajan iş tanımı ve kurallar', () =>
-    showAgentSpecialization(works.find(work => work.id === scope.work), agent, job?.id || '')));
+  if (scope.work && room === 'Kurgu' && agent) settingsBody.append(studioButton('Ajan iş tanımı ve kurallar', () =>
+    showAgentSpecialization(activeWork, agent, job?.id || '')));
+  if (scope.work && agent) settingsBody.append(studioButton('Ajanın beceri kataloğu ve izinleri', () =>
+    showAgentSkills(activeWork, room, agent, job)));
   settings.append(settingsLabel, settingsBody);
   const header = element('header', '', 'chat-header');
   const identity = element('div');
@@ -349,8 +552,9 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   const writeMemory = (item = null, source = '', suggested = '', chosenKind = '') => {
     memory.open = true;
     memoForm.replaceChildren();
-    const kind = studioSelect(['Karar', 'Açık soru', 'Deneme', 'Kaynak', 'Yöntem', ...(agent ? ['Ajan notu'] : [])]
-      .map(value => [value, value]));
+    // S23: new decisions are scoped decisions; "Karar" stays only to show/version old notes.
+    const kind = studioSelect([...(item?.kind === 'Karar' ? ['Karar'] : []), 'Açık soru', 'Deneme', 'Kaynak', 'Yöntem',
+      ...(agent ? ['Ajan notu'] : [])].map(value => [value, value]));
     const note = studioControl('textarea', {required:true, rows:3, maxLength:3000});
     const url = studioControl('input', {type:'url', maxLength:2000});
     if (item) {
@@ -363,34 +567,144 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     const {form, action} = studioForm('Kaydı onayla', async () => {
       await api('/api/hafiza', {...scope, kind:kind.value, note:note.value, url:url.value,
         supersedes:item?.id || '', source});
-      await showConversation(room, agent, scope.work, job);
+      if (chatWorkspace.has(windowKey)) await showConversation(room, agent, scope.work, job, '', true);
     });
     form.append(studioField('Kayıt türü', kind), studioField('Not ve gerekçe', note),
       studioField('Kaynak bağlantısı', url), action);
     memoForm.append(form);
     note.focus();
   };
-  memory.append(studioButton('Yeni hafıza kaydı', () => writeMemory()));
+  const writeDecision = async (suggested = '') => {
+    memory.open = true;
+    const ctx = {work:scope.work, workTitle:currentWorkObj()?.title || '', room, note:suggested};
+    const done = async () => {
+      memoForm.replaceChildren();
+      if (chatWorkspace.has(windowKey)) await showConversation(room, agent, scope.work, job, '', true);
+    };
+    // S23: a reply is saved as a scoped decision in one tap; an empty draft needs the owner's words.
+    if (suggested.trim()) await memoryQuickDecision(memoForm, ctx, done);
+    else memoForm.replaceChildren(memoryDecisionDraft(ctx, done));
+  };
+  memory.append(studioButton('Yeni hafıza kaydı', () => writeMemory()), studioButton('Karar olarak kaydet', () => writeDecision()));
   const history = element('div', '', 'studio-list');
   for (const item of state.memory) {
     const card = memoryEntry(item);
-    if (!item.old && !item.managed_scope) card.append(studioButton('Yeni sürüm kaydet', () => writeMemory(item)));
+    if (item.moved_decision) card.append(element('p', 'Kapsamlı karara taşındı · Hafıza panelinde', 'sub memory-moved'));
+    else if (!item.old && !item.managed_scope) card.append(studioButton('Yeni sürüm kaydet', () => writeMemory(item)));
     history.append(card);
   }
   if (!state.memory.length) history.append(element('p', 'Henüz hafıza kaydı yok.'));
   memory.append(history);
 
+  const selectionKey = draftKey;
+  const selectedParts = loadInstructionParts(selectionKey);
+  // Server is authoritative after first successful load; local cache is an offline fallback.
+  const conversationKey = [room || '', agent || '', job?.id || ''].join(':').slice(0, 128) || 'meczup';
+  let snippetRevision = 0;
+  let snippetSave = Promise.resolve();
+  let snippetLoaded = false;
+  let serverVersion = null;
+  let pendingSnapshot = null;
+  let syncBlocked = false;
+  const sendSnippetSnapshot = snapshot => {
+    pendingSnapshot = snapshot;
+    snippetSave = snippetSave.then(async () => {
+      if (syncBlocked || serverVersion === null) return;
+      const latest = pendingSnapshot;
+      if (!latest) return;
+      const saved = await api('/api/talimat-parcalari', {
+        work:scope.work, conversation:conversationKey,
+        parts:latest, expected_version:serverVersion
+      });
+      serverVersion = saved.version;
+      if (pendingSnapshot === latest) pendingSnapshot = null;
+    }).catch(error => {
+      syncBlocked = true;
+      notify('Talimat seçimi sunucuyla eşitlenemedi; yerel kopya korundu. Yeniden açıp kontrol et: ' + error.message, true);
+    });
+  };
+  const persistSnippets = () => {
+    ++snippetRevision;
+    const snapshot = selectedParts.map(part => ({...part}));
+    pendingSnapshot = snapshot;
+    if (snippetLoaded) sendSnippetSnapshot(snapshot);
+  };
+  if (scope.work) {
+    api(queryPath('/api/talimat-parcalari', {work:scope.work, conversation:conversationKey}))
+      .then(result => {
+        serverVersion = result.version;
+        if (!snippetRevision && Array.isArray(result.parts)) {
+          selectedParts.splice(0, selectedParts.length, ...result.parts);
+          saveInstructionParts(selectionKey, selectedParts);
+          updateSelectionStatus();
+        }
+        snippetLoaded = true;
+        if (pendingSnapshot) sendSnippetSnapshot(pendingSnapshot);
+      }).catch(() => {
+        snippetLoaded = true;
+        syncBlocked = true;
+        notify('Talimat parçaları için yerel kayıt kullanılıyor; sunucuya gönderilmedi.', true);
+      });
+  } else {
+    snippetLoaded = true;
+    syncBlocked = true;
+  }
+  // Mesajdan talimata (chatTools): parçalar altınla işaretlenir ve oda sohbetinde sunucuda saklanmaya devam eder.
+  const roomConversation = state.conversation_key || '';
+  let applyingSaved = false;
+  const refreshRoom = () => showConversation(room, agent, scope.work, job, '', true);
+  const tools = chatTools.conversation({
+    convert: async (items, extra = {}) => {
+      let result;
+      try {
+        result = await api('/api/hiyerarsi-islem', {action:'chat_convert', conversation:roomConversation, items,
+          text:extra.text || '', work:extra.work || '', work_choice:extra.work_choice || '',
+          focus:window.activeFocusWork || ''});
+      } catch (error) {
+        if (error.data?.work_choice || (/hangi esere/.test(error.message) && works.length)) {
+          tools.askWork(error.data?.work_choice || works, picked => tools.convert(items, {...extra, ...picked}));
+          throw new Error('Talimatın hangi esere ait olduğunu seç.');
+        }
+        throw error;
+      }
+      notify(result.message);
+      selectedParts.length = 0;
+      saveInstructionParts(selectionKey, selectedParts);
+      persistSnippets();
+      if (chatWorkspace.has(windowKey)) await refreshRoom();
+    },
+    compile: items => api('/api/hiyerarsi-islem', {action:'chat_compile', conversation:roomConversation, items}),
+    onPartsChange: parts => {
+      if (applyingSaved) return;
+      const speakerOf = part => part.side === 'message' ? 'Sen' : (agent || roomNames[room] || 'Oda');
+      selectedParts.splice(0, selectedParts.length, ...parts.map(part => ({id:part.turn, speaker:speakerOf(part), text:part.text})));
+      saveInstructionParts(selectionKey, selectedParts);
+      persistSnippets();
+    }
+  });
+  const updateSelectionStatus = () => {
+    applyingSaved = true;
+    try {
+      tools.setParts(selectedParts.map(part => ({turn:part.id, side:part.speaker === 'Sen' ? 'message' : 'answer', text:part.text})));
+    } finally { applyingSaved = false; }
+  };
+  const currentWorkObj = () => works.find(work => work.id === scope.work) || null;
   for (const turn of state.turns) {
     const card = element('article', '', 'chat-turn');
     const question = element('p', turn.message, 'chat-question');
     question.setAttribute('aria-label', 'Sen');
-    card.append(question);
-    for (const reply of turn.replies) {
+    question.dataset.ceviri = 'yok';  // M9-c: sahibin yazdığı çeviriye gitmez
+    if (turn.message) card.append(question, tools.message(question, {turn:turn.id, side:'message', text:turn.message, speaker:'Sen'}, question));
+    turn.replies.forEach((reply, index) => {
       const answer = element('div', '', 'chat-answer');
       if (!agent) answer.append(element('strong', reply.agent));
-      answer.append(element('p', reply.text));
+      const replyText = element('p', reply.text);
+      answer.append(replyText, tools.message(replyText, {turn:turn.id, side:'answer', key:turn.id + '|a|' + index,
+        text:reply.text, speaker:reply.agent || 'Ajan'}, answer));
       card.append(answer);
-    }
+    });
+    const launch = state.launches?.[turn.id];
+    if (launch) card.append(meczupLaunchCard(turn.id, launch, works, refreshRoom));
     if (turn.references_used.length) {
       const references = element('details');
       references.append(element('summary', 'Kullanılan kayıtlar'));
@@ -400,29 +714,30 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
       card.append(references);
     }
     if (turn.contexts?.length) card.append(specializationSummary(turn.contexts));
+    if (turn.skills?.length) {
+      const used = companyDetails('Bu konuşmada kullanılan onaylı beceriler');
+      turn.skills.forEach(skill => used.append(element('p',
+        skill.name + ' · v' + skill.version + ' · SHA-256 ' + skill.sha256.slice(0,16))));
+      card.append(used);
+    }
     const menu = element('details', '', 'chat-turn-menu');
     const menuLabel = element('summary', '⋯');
     menuLabel.setAttribute('aria-label', 'Yanıt seçenekleri');
     const actions = element('div', '', 'studio-row');
-    if (room === 'Kurgu' && agent) actions.append(studioButton('Düzeltmeyi kurala dönüştür', () =>
-      showAgentSpecialization(works.find(work => work.id === scope.work), agent, job?.id || '', turn.message)));
-    actions.append(studioButton('Kararı kaydet', () => {
+    if (room === 'Kurgu' && agent && currentWorkObj()) actions.append(studioButton('Düzeltmeyi kurala dönüştür', () =>
+      showAgentSpecialization(currentWorkObj(), agent, job?.id || '', turn.message)));
+    if (agent && currentWorkObj()) actions.append(studioButton('Yanıttan beceri taslağı çıkar', () =>
+      showAgentSkills(currentWorkObj(), room, agent, job,
+        turn.replies.map(reply => reply.text).join('\n\n'))));
+    actions.append(studioButton('Karar olarak kaydet', () => {
       settings.open = true;
-      writeMemory(null, turn.id, turn.replies.map(reply => reply.text).join('\n\n'), 'Karar');
-    }),
-      studioButton('Göreve dönüştür', () => {
-        const specialist = agent || (room === 'marketing' ? 'Kampanya Stratejisti' : '');
-        setTaskTarget(activeAgents.has(specialist) ? agentTaskRole(specialist) : '', specialist);
-        byId('task-work').value = scope.work;
-        byId('title').value = works.find(work => work.id === scope.work).title.slice(0, 90);
-        byId('brief').value = (turn.message + '\n\n' + turn.replies.map(reply => reply.agent + ': ' + reply.text).join('\n\n')).slice(0, 4000);
-        showComposer(true);
-      }));
+      writeDecision(turn.replies.map(reply => reply.text).join('\n\n'));
+    }));
     if (room === 'social' || room === 'marketing') actions.append(studioButton('Yayın taslağına al', () => showPublication({
-      work:scope.work, title:works.find(work => work.id === scope.work).title, body:turn.replies.map(reply => reply.text).join('\n').slice(0, 4000)
+      work:scope.work, title:currentWorkObj()?.title || 'Genel Atölye', body:turn.replies.map(reply => reply.text).join('\n').slice(0, 4000)
     })));
     if (room === 'marketing') actions.append(studioButton('Kampanya taslağına al', () => showCampaigns({
-      work:scope.work, title:works.find(work => work.id === scope.work).title,
+      work:scope.work, title:currentWorkObj()?.title || 'Genel Atölye',
       goal:turn.message.slice(0,700), plan:turn.replies.map(reply => reply.text).join('\n').slice(0,3000)
     })));
     actions.append(studioButton('Yanıtı ajan klasörüne kaydet', async () => {
@@ -438,17 +753,17 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
       actions.replaceChildren(save.form);
       name.focus();
     }));
-    actions.append(studioButton('Üretim teklifine al', () => showProduction(works.find(work => work.id === scope.work), {
+    if (currentWorkObj()) actions.append(studioButton('Üretim teklifine al', () => showProduction(currentWorkObj(), {
       room, agent, brief:turn.replies.map(reply => reply.text).join('\n').slice(0,3000)
     })));
-    if (job) actions.append(studioButton('Yanıtı teslim için düzenle', () => {
+    if (job && currentWorkObj()) actions.append(studioButton('Yanıtı teslim için düzenle', () => {
       const note = studioControl('textarea', {required:true, maxLength:3000, rows:4,
         value:turn.replies.map(reply => reply.text).join('\n\n').slice(0, 3000)});
       const draft = studioForm('Bu metni onaya sun', async () => {
         await api('/api/ekip-teslim', {job:job.id, version:job.versions[0]?.version || 0,
           action:'deliver', note:note.value, asset:'',
           ...(turn.contexts?.some(item => item.job === job.id) ? {context_kind:'conversation',context_owner:turn.id} : {})});
-        await showCompany(works.find(work => work.id === scope.work), assets);
+        await showCompany(currentWorkObj(), assets);
       });
       draft.form.append(studioField('Teslim metni', note), draft.action);
       actions.replaceChildren(draft.form);
@@ -461,40 +776,75 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     transcript.append(card);
   }
   if (!state.turns.length) transcript.append(element('p', 'Henüz mesaj yok.', 'chat-empty'));
+  if (selectedParts.length) updateSelectionStatus();
 
   const message = studioControl('textarea', {
-    required:true, rows:2, maxLength:4000, placeholder:'Mesaj yaz…',
+    required:true, rows:2, maxLength:4000, placeholder:'Yaz ya da iş ver (“hazırla”, “yaz”…)',
     value:chatDrafts.get(draftKey)?.message ?? seed
   });
   message.setAttribute('aria-label', 'Mesaj');
-  const mode = studioSelect([['local','Yerel hafıza okuması'], ...(state.gemini ? [['gemini','Gemini ile sohbet']] : [])]);
+  message.dataset.chatInput = 'true';
+  const mode = studioSelect([...(state.gemini ? [['gemini','Gemini ile sohbet']] : []), ['local','Yerel hafıza okuması']]);
   const model = element('select');
-  if (state.gemini) mode.value = chatDrafts.get(draftKey)?.mode || 'local';
-  fillGeminiPicker(model, state.models, state.priced_models, chatDrafts.get(draftKey)?.model);
+  if (state.gemini) mode.value = chatDrafts.get(draftKey)?.mode || 'gemini';
+  // M27: seçim yoksa ücretsiz katman modeli (Hydrogen, 0 $) — ücretli model yalnız sahip seçerse.
+  fillGeminiPicker(model, state.models, state.priced_models, chatDrafts.get(draftKey)?.model || state.free_model);
+  // M17 (GEL-026-A2): tek kutu + köşede model. "Otomatik": sohbet ücretsiz katmanda, emirle verilen iş
+  // işe göre 0 token model seçimiyle; elle seçilen model (Pro dahil) hem sohbete hem işe geçer.
+  model.prepend(new Option('Otomatik', 'auto'));
+  if (!chatDrafts.get(draftKey)?.model || chatDrafts.get(draftKey)?.model === 'auto') model.value = 'auto';
   const modelField = studioField('Gemini modeli', model);
-  const refreshModels = studioButton('Gemini modellerini güncelle', async () => {
-    const catalog = await api('/api/gemini-modeller', {});
-    if (!model.isConnected) return;
-    fillGeminiPicker(model, catalog.models, catalog.priced_models, model.value);
-    model.dispatchEvent(new Event('input'));
-    notify(Object.keys(catalog.models).length + ' Gemini modeli listelendi.');
-  });
   const modeButton = studioButton('', () => { settings.open = !settings.open; });
   modeButton.classList.add('chat-mode');
   modeButton.setAttribute('aria-label', 'Çalışma biçimi ve model');
   header.insertBefore(modeButton, settings);
+  if (!state.gemini && !isPhone) {
+    const connectAi = studioButton('Gemini bağla', () => byId('open-connections')?.click());
+    connectAi.classList.add('chat-connect-ai');
+    header.insertBefore(connectAi, modeButton);
+  }
+  const agentsBar = element('div', '', 'room-agents-bar');
+  if (!agent && data.rooms[room]?.length) {
+    agentsBar.append(element('span', 'Odadaki ajanlar (ilgililer birlikte yanıtlar · Meczup denetiminde):', 'room-agents-label'));
+    for (const member of data.rooms[room]) {
+      const chip = studioButton('@' + member, () => {
+        const prefix = '@' + member + ' ';
+        if (!message.value.includes(prefix)) {
+          message.value = (message.value ? message.value.trimEnd() + ' ' : '') + prefix;
+          message.dispatchEvent(new Event('input', {bubbles:true}));
+        }
+        message.focus();
+      });
+      chip.classList.add('room-agent-chip');
+      agentsBar.append(chip);
+    }
+  } else {
+    agentsBar.hidden = true;
+  }
 
   const context = element('details', '', 'chat-context');
   context.append(element('summary', 'Gemini’ye eklenecek bağlam'));
-  const memoryCheck = studioControl('input', {type:'checkbox'});
-  const historyCheck = studioControl('input', {type:'checkbox'});
+  const memoryCheck = studioControl('input', {type:'checkbox', checked:chatDrafts.get(draftKey)?.include_memory ?? true});
+  const historyCheck = studioControl('input', {type:'checkbox', checked:chatDrafts.get(draftKey)?.include_history ?? true});
+  const personalCheck = studioControl('input', {type:'checkbox', checked:chatDrafts.get(draftKey)?.include_personal_context ?? true});
+  const previewBeforeSend = {get checked() { return ownerPref('baglam-onizle'); }};  // M3b-5: Ayarlar'dan
   const checkboxLabel = (text, control) => {
     const label = element('label', '', 'chat-checkbox');
     label.append(control, document.createTextNode(text));
     return label;
   };
   context.append(checkboxLabel('Hafıza kayıtlarını ve ajan yöntemini ekle', memoryCheck),
-    checkboxLabel('Son sohbet mesajlarını ekle', historyCheck));
+    checkboxLabel('Son sohbet mesajlarını ekle', historyCheck),
+    checkboxLabel('Meczup’un onaylı kişisel çalışma ilkelerini ekle', personalCheck));
+  const skillChecks = [];
+  for (const skill of skillCatalog.skills.filter(item => item.enabled)) {
+    const check = studioControl('input',{type:'checkbox',value:skill.id});
+    check.checked = (chatDrafts.get(draftKey)?.skill_ids || []).includes(skill.id);
+    skillChecks.push(check);
+    context.append(checkboxLabel('Beceri: ' + skill.name + ' (v' + skill.version + ')', check));
+  }
+  if (skillCatalog.skills.length && !skillChecks.length) context.append(
+    element('p','Bu ajan için izin verilmiş beceri yok. Sohbet ayarlarından beceri kataloğunu açıp içeriği inceleyerek izin verebilirsin.'));
   const textAssets = assets.filter(item => !item.url && /\.(txt|md|csv|srt|vtt)$/i.test(item.name));
   if (textAssets.length) {
     const fieldset = element('fieldset', '', 'chat-assets');
@@ -507,15 +857,23 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   }
 
   const preview = element('section', '', 'chat-review');
+  preview.dataset.card = 'baglam-onizleme';  // M4: S28 dokunuşu (önizlemede "gönder" bir onaydır)
   preview.hidden = true;
   const status = element('p', '', 'chat-status');
   status.setAttribute('role', 'status');
   const selectedAssets = () => [...context.querySelectorAll('.chat-assets input:checked')].map(control => control.value);
+  const chosenSkills = () => skillChecks.filter(control => control.checked).map(control => control.value);
   const input = () => ({...scope, message:message.value, mode:mode.value, model:model.value,
     assets:mode.value === 'gemini' ? selectedAssets() : [],
-    include_memory:mode.value === 'local' || memoryCheck.checked, include_history:historyCheck.checked,
+    skill_ids:mode.value === 'gemini' ? chosenSkills() : [],
+    include_memory:mode.value === 'local' || memoryCheck.checked || personalCheck.checked,
+    include_personal_context:mode.value === 'gemini' && personalCheck.checked,
+    include_history:historyCheck.checked,
     excluded_memory:mode.value === 'gemini' ? excludedMemory : []});
-  const rememberDraft = () => chatDrafts.set(draftKey, {message:message.value, mode:mode.value, model:model.value});
+  const rememberDraft = () => chatDrafts.set(draftKey, {message:message.value, mode:mode.value,
+    model:model.value, skill_ids:chosenSkills(),
+    include_memory:memoryCheck.checked, include_history:historyCheck.checked,
+    include_personal_context:personalCheck.checked});
   let reviewVersion = 0;
   let excludedMemory = [];
   const clearReview = () => {
@@ -533,9 +891,7 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
       if (chatDrafts.get(draftKey) === submittedDraft) {
         chatDrafts.set(draftKey, {...submittedDraft, mode:payload.mode, model:payload.model, message:''});
       }
-      if (!panel.hidden && panel.isConnected && byId('desk-dialog').open) {
-        await showConversation(room, agent, scope.work, job);
-      }
+      if (chatWorkspace.has(windowKey)) await showConversation(room, agent, scope.work, job, '', true);
     } finally {
       message.readOnly = false;
       status.textContent = '';
@@ -550,10 +906,14 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     const version = ++reviewVersion;
     const review = await api('/api/sohbet-onizle', payload);
     if (version !== reviewVersion || !panel.isConnected || panel.hidden) return;
+    if (!previewBeforeSend.checked) {
+      return post(payload, {approval:review.approval, request_id:review.request_id});
+    }
     const parts = ['1 mesaj'];
     if (review.memory_count) parts.push(review.memory_count + ' hafıza kaydı');
     if (review.history_count) parts.push(review.history_count + ' sohbet turu');
     if (review.asset_count) parts.push(review.asset_count + ' dosya kesiti');
+    if (review.skill_count) parts.push(review.skill_count + ' izinli beceri');
     const records = element('details', '', 'chat-review-records');
     records.append(element('summary', 'Hafıza kayıtlarını düzenle'));
     for (const item of review.memory_items || []) {
@@ -590,9 +950,10 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   });
   const updateMode = () => {
     const remote = mode.value === 'gemini';
-    modeButton.textContent = remote ? 'Gemini' : 'Yerel';
+    const picked = model.selectedOptions[0];
+    modeButton.textContent = !remote ? 'Yerel' : model.value === 'auto' ? 'Otomatik'
+      : String(picked?.textContent || model.value).replace(/^gemini-/i, '').split(' · ')[0];
     modelField.hidden = !remote;
-    refreshModels.hidden = !remote;
     context.hidden = !remote;
   };
   for (const control of [mode, model, message, context]) {
@@ -603,6 +964,7 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     });
   }
   mode.addEventListener('change', updateMode);
+  model.addEventListener('change', updateMode);
   message.addEventListener('keydown', event => {
     if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.isComposing && !send.action.disabled && !send.action.hidden) {
       event.preventDefault();
@@ -613,14 +975,22 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   const entry = element('div', '', 'chat-entry');
   entry.append(message, send.action);
   send.form.append(preview, status, entry);
-  settingsBody.append(studioField('Eser', project), studioField('Çalışma biçimi', mode), modelField, refreshModels, context);
+  settingsBody.append(studioField('Eser', project), studioField('Çalışma biçimi', mode), modelField, context);
   if (!agent && data.rooms[room]) {
     settingsBody.append(element('p', 'Bir ajana seslen: ' + data.rooms[room].map(name => '@' + name).join(' · '), 'studio-message'));
   }
-  settingsBody.append(memory, publicResearchTools(writeMemory, memoForm));
-  if (room === 'finance') settingsBody.append(paperPortfolioControls(scope.work), strategyTools(scope, assets, state.tests));
-  if (['finance','analysis','Tasarı'].includes(room)) settingsBody.append(researchTools(writeMemory, memoForm));
-  panel.append(header, transcript, send.form);
+  // M17-c5: sahibin kendi aramasında seçtiği künye form açmadan tek dokunuşla nota döner.
+  const saveSource = async (note, url) => {
+    await api('/api/hafiza', {...scope, kind:'Kaynak', note, url, supersedes:'', source:''});
+    notify('Kaynak notu kaydedildi.');
+    if (chatWorkspace.has(windowKey)) await showConversation(room, agent, scope.work, job, '', true);
+  };
+  settingsBody.append(memory, publicResearchTools(saveSource));
+  if (scope.work && room === 'finance') settingsBody.append(paperPortfolioControls(scope.work), strategyTools(scope, assets, state.tests));
+  if (['finance','analysis'].includes(room)) settingsBody.append(researchTools());
+  const financeHost = room === 'finance' && typeof financeDesk === 'function' ? element('details', '', 'finance-desk') : null;
+  if (financeHost) void financeDesk(financeHost);  // S10: piyasa masası sohbetin üstünde
+  panel.append(header, agentsBar, ...(financeHost ? [financeHost] : []), transcript, tools.draft, tools.strip, send.form);
   updateMode();
   transcript.scrollTop = transcript.scrollHeight;
 
@@ -645,11 +1015,20 @@ function paperPortfolioControls(work) {
   const symbol = studioControl('input', {value:'BTC-USD', required:true, maxLength:20});
   const side = studioSelect([['Alış','Alış'], ['Satış','Satış']]);
   const quantity = studioControl('input', {inputMode:'decimal', required:true, maxLength:20});
-  const quote = studioButton('Coinbase fiyatını getir', async () => {
-    const result = await api('/api/piyasa-fiyati', {symbol:symbol.value});
-    price.textContent = [result.symbol, 'Son fiyat ' + result.price, 'Alış ' + result.ask, 'Satış ' + result.bid,
-      studioDate(result.observed), result.fresh ? '' : 'Son işlem fiyatı eski'].filter(Boolean).join(' · ');
-  });
+  // M17 (kendiliğinden): fiyat elle "getir" düğmesiyle değil; bölüm açılınca ve parite değişince kendisi gelir.
+  let quoteVersion = 0;
+  const quote = async () => {
+    const version = ++quoteVersion;
+    if (!symbol.value.trim()) return;
+    try {
+      const result = await api('/api/piyasa-fiyati', {symbol:symbol.value});
+      if (version !== quoteVersion) return;
+      price.textContent = [result.symbol, 'Son fiyat ' + result.price, 'Alış ' + result.ask, 'Satış ' + result.bid,
+        studioDate(result.observed), result.fresh ? '' : 'Son işlem fiyatı eski'].filter(Boolean).join(' · ');
+    } catch (error) { if (version === quoteVersion) price.textContent = 'Fiyat alınamadı: ' + error.message; }
+  };
+  symbol.addEventListener('change', () => void quote());
+  section.addEventListener('toggle', () => { if (section.open) void quote(); });
   let id = '';
   const order = studioForm('Sanal işlemi kaydet', async () => {
     if (!id) id = Array.from(crypto.getRandomValues(new Uint8Array(16)),
@@ -660,10 +1039,11 @@ function paperPortfolioControls(work) {
     await refresh();
   });
   for (const control of [symbol, side, quantity]) control.addEventListener('input', () => { id = ''; });
-  order.form.append(studioField('USD paritesi', symbol), quote, price,
+  order.form.append(studioField('USD paritesi', symbol), price,
     studioField('İşlem', side), studioField('Adet', quantity), order.action);
   section.append(element('p', '10.000 USD sanal başlangıç bakiyesi. İşlem anındaki alış ve satış fiyatlarıyla simüle edilir.'),
-    studioButton('Portföyü yenile', refresh), book, order.form);
+    book, order.form);
+  degisinceCalistir(refresh, {dugum: section});  // M13: "Portföyü yenile" yerine olayla
   return section;
 }
 
@@ -705,7 +1085,7 @@ function strategyTools(scope, assets, tests) {
   return section;
 }
 
-function publicResearchTools(writeMemory, memoForm) {
+function publicResearchTools(saveSource) {
   const section = element('details');
   section.append(element('summary', 'Açık akademik kaynak ara'));
   const results = element('div', '', 'studio-list');
@@ -715,10 +1095,8 @@ function publicResearchTools(writeMemory, memoForm) {
     results.replaceChildren(...response.items.map(item => {
       const card = element('article', '', 'studio-record');
       const info = [item.date, item.journal].filter(Boolean).join(' · ');
-      card.append(studioLink(item.title, item.url), element('p', info), studioButton('Kaynak notu oluştur', () => {
-        writeMemory(null, '', item.title + (info ? '\n' + info : ''), 'Kaynak');
-        memoForm.querySelector('input[type=url]').value = item.url;
-      }));
+      card.append(studioLink(item.title, item.url), element('p', info), studioButton('Kaynak notu oluştur', () =>
+        saveSource(item.title + (info ? '\n' + info : ''), item.url)));
       return card;
     }));
     if (!response.items.length) results.append(element('p', 'Bu ifadeyle eşleşen künye bulunamadı.'));
@@ -728,22 +1106,21 @@ function publicResearchTools(writeMemory, memoForm) {
   return section;
 }
 
-function researchTools(writeMemory, memoForm) {
+function researchTools() {
   const section = element('details');
-  section.append(element('summary', 'Fed kaynak takibi'));
+  section.append(element('summary', 'Otomatik piyasa ve makro takibi'),
+    // M17-c5: duyuruları Meczup gündem döngüsünde kendisi okur; esere yarayan oda dersine ve Esin Atlası'na düşer.
+    element('p', 'Meczup bu duyuruları kendisi okur; esere yarayanlar oda dersine ve Esin Atlası’na kendiliğinden düşer.', 'sub'));
   const results = element('div', '', 'studio-list');
   const enabled = studioControl('input', {type:'checkbox'});
   const renderFeed = status => {
     enabled.checked = Boolean(status.enabled);
-    const cards = status.items.map(item => {
+    const cards = (status.items || []).map(item => {
       const record = element('article', '', 'studio-record');
-      record.append(studioLink(item.title, item.url), element('p', item.date), studioButton('Kaynak notu oluştur', () => {
-        writeMemory(null, '', item.title + '\n' + item.date, 'Kaynak');
-        memoForm.querySelector('input[type=url]').value = item.url;
-      }));
+      record.append(studioLink(item.title, item.url), element('p', item.date));
       return record;
     });
-    if (status.checked) cards.unshift(element('p', 'Son kontrol · ' + studioDate(status.checked)));
+    if (status.checked) cards.unshift(element('p', 'Son otomatik kontrol · ' + studioDate(status.checked)));
     if (status.error) cards.unshift(element('p', status.error, 'studio-error'));
     results.replaceChildren(...cards);
   };
@@ -753,9 +1130,14 @@ function researchTools(writeMemory, memoForm) {
   section.addEventListener('toggle', () => {
     if (section.open) studioAction(enabled, async () => renderFeed(await api('/api/kaynak-tara')));
   });
+  const note = element('p', 'TCMB, Fed ve diğer kayıtlı resmî piyasa akışları Finans ve Analiz ajan rutinleriyle otomatik izlenir.', 'studio-message');
   const label = element('label');
-  label.append(enabled, element('span', 'Atölye açıkken 30 dakikada bir kontrol et'));
-  section.append(label, studioButton('Fed duyurularını getir', async () => renderFeed(await api('/api/kaynak-tara', {}))), results);
+  label.append(enabled, element('span', 'Atölye açıkken makro piyasa akışlarını otomatik kontrol et'));
+  const controls = [note, label];
+  if (typeof showStudioRoutines === 'function') {
+    controls.push(studioButton('Tüm piyasa ve rutin kaynaklarını yönet', () => showStudioRoutines()));
+  }
+  section.append(...controls, results);
   return section;
 }
 
@@ -797,8 +1179,8 @@ function youtubeTestControls(status, works, reload) {
   block.append(element('summary', 'YouTube · Özel test yüklemesi'));
   const token = studioControl('input', {type:'password', autocomplete:'off', maxLength:2000, required:true});
   const renewal = oauthRefreshFields();
-  const remember = studioControl('input', {type:'checkbox'});
-  renewal.panel.append(studioField('YouTube bağlantısını bu cihazda hatırla (Linux / Termux)', remember));
+  const remember = studioControl('input', {type:'checkbox', checked:true});
+  renewal.panel.append(studioField('YouTube bağlantısını bu cihazda kalıcı olarak şifreli hatırla (sen koparana kadar bağlı kalır)', remember));
   const connect = studioForm('YouTube kanalını doğrula', async () => {
     await api('/api/youtube-oturum', {token:token.value, ...renewal.values(), remember:remember.checked});
     token.value = '';
@@ -877,7 +1259,7 @@ function socialConnection(mode, account, reload) {
   const token = studioControl('input', {type:'password', autocomplete:'off', maxLength:2000, required:true});
   const page = studioControl('input', {inputMode:'numeric', pattern:'[0-9]{1,32}', maxLength:32, required:true});
   const renewal = mode === 'tiktok_draft' ? oauthRefreshFields() : null;
-  const remember = studioControl('input', {type:'checkbox'});
+  const remember = studioControl('input', {type:'checkbox', checked:true});
   const connect = studioForm(platform + ' hesabını doğrula', async () => {
     const result = await api('/api/sosyal-oturum', {
       mode, token:token.value, page:page.value, ...renewal?.values(), remember:remember.checked
@@ -891,7 +1273,7 @@ function socialConnection(mode, account, reload) {
   connect.form.append(studioField(mode === 'instagram_reel' ? 'Meta Sayfa erişim belirteci' :
     'TikTok OAuth erişim belirteci', token));
   if (renewal) connect.form.append(renewal.panel);
-  connect.form.append(studioField(platform + ' bağlantısını bu cihazda hatırla (Linux / Termux)', remember));
+  connect.form.append(studioField(platform + ' bağlantısını bu cihazda kalıcı olarak şifreli hatırla (sen koparana kadar bağlı kalır)', remember));
   connect.form.append(connect.action);
   section.append(connect.form);
   if (account) section.append(studioButton('Bağlantıyı kaldır', async () => {
@@ -924,17 +1306,55 @@ async function showPublication(draft = {}, selectedId = '', connections = false)
     const settings = element('details');
     settings.append(element('summary', 'Model ve platform bağlantıları'));
     settings.open = connections || Boolean(status.x || status.youtube || Object.keys(status.social || {}).length);
-    const key = studioControl('input', {type:'password', autocomplete:'off', maxLength:250});
-    const gemini = studioForm('Gemini anahtarını oturumda kullan', async () => {
-      const result = await api('/api/gemini-oturum', {key:key.value});
+    const key = studioControl('input', {type:'password', autocomplete:'off', maxLength:250, placeholder:'AIza…'});
+    const rememberGemini = studioControl('input', {type:'checkbox', checked:true});
+    const freeTierGemini = studioControl('input', {type:'checkbox', checked:true});
+    const gemini = studioForm('Gemini anahtarını kaydet ve etkinleştir', async () => {
+      const result = await api('/api/gemini-oturum', {
+        key:key.value, remember:rememberGemini.checked, free_tier:freeTierGemini.checked
+      });
       key.value = '';
       await showPublication(draft, '', connections);
-      notify(result.catalog_error || 'Gemini oturumu güncellendi.', Boolean(result.catalog_error));
+      if (chatWorkspace.has('meczup')) showMeczupChat('', true, false).catch(() => {});
+      notify(result.catalog_error || (result.remembered ? 'Gemini anahtarı şifreli kasaya kaydedildi ve etkinleştirildi.' : 'Gemini oturumu güncellendi.'), Boolean(result.catalog_error));
     });
-    gemini.form.append(studioField('Gemini API anahtarı', key), gemini.action);
+    gemini.form.append(
+      studioField('Gemini API anahtarı (ücretsiz proje — taramalar ve günlük işler)', key),
+      studioField('Bu cihazda şifreli hatırla (Android Keystore / Yerel Kasa — uygulama kapanınca silinmez)', rememberGemini),
+      studioField('Ücretsiz kota %99 güvenlik frenini etkinleştir (manuel USD bütçesi gerektirmez)', freeTierGemini),
+      gemini.action
+    );
+    // İkinci yuva: faturalı (krediyle ödenen) proje anahtarı. Kitap metni ve Pro yalnız bununla gider.
+    const paidKey = studioControl('input', {type:'password', autocomplete:'off', maxLength:250, placeholder:'AIza…'});
+    const paidForm = studioForm('Ücretli anahtarı kaydet', async () => {
+      await api('/api/gemini-oturum', {slot:'paid', key:paidKey.value, remember:true});
+      paidKey.value = '';
+      await showPublication(draft, '', connections);
+      notify('Ücretli Gemini anahtarı şifreli kasaya kaydedildi. Kitap metni ve Pro artık bu anahtarla gider.');
+    });
+    paidForm.form.append(
+      element('p', workData.gemini_paid ? 'Ücretli anahtar bağlı.' :
+        'Ücretli anahtar yok: kitap metni taşıyan eserlerde metin modele gönderilmez (ücretsiz katman içeriği eğitimde kullanabilir).', 'sub'),
+      studioField('Ücretli (faturalı Google projesi) Gemini anahtarı — kitap metni ve Pro için', paidKey),
+      paidForm.action
+    );
+    if (workData.gemini_paid) {
+      paidForm.form.append(studioButton('Ücretli anahtarı kaldır', async () => {
+        await api('/api/gemini-oturum', {slot:'paid', key:'', remember:false});
+        await showPublication(draft, '', connections);
+        notify('Ücretli Gemini anahtarı kaldırıldı.');
+      }));
+    }
+    if (workData.gemini) {
+      gemini.form.append(studioButton('Kayıtlı Gemini anahtarını kaldır', async () => {
+        await api('/api/gemini-oturum', {key:'', remember:false});
+        await showPublication(draft, '', connections);
+        notify('Gemini anahtarı cihaz kasasından ve oturumdan kaldırıldı.');
+      }));
+    }
     const userToken = studioControl('input', {type:'password', autocomplete:'off', maxLength:2000});
     const xRenewal = oauthRefreshFields();
-    const rememberX = studioControl('input', {type:'checkbox'});
+    const rememberX = studioControl('input', {type:'checkbox', checked:true});
     const x = studioForm('X hesabını doğrula', async () => {
       await api('/api/x-oturum', {token:userToken.value, ...xRenewal.values(), remember:rememberX.checked});
       userToken.value = '';
@@ -942,15 +1362,19 @@ async function showPublication(draft = {}, selectedId = '', connections = false)
       await showPublication(draft, '', connections);
     });
     x.form.append(studioField('X OAuth kullanıcı erişim belirteci', userToken), xRenewal.panel,
-      studioField('X bağlantısını bu cihazda hatırla (Linux / Termux)', rememberX), x.action);
+      studioField('X bağlantısını bu cihazda kalıcı olarak şifreli hatırla', rememberX), x.action);
     if (status.x) x.form.append(studioButton('X bağlantısını kaldır', async () => {
       await api('/api/x-oturum', {token:''});
       await showPublication(draft, '', connections);
     }));
-    settings.append(element('p', 'Hatırlamayı seçtiğin platform bağlantıları bu cihazda saklanır. Gemini anahtarı bu oturumda geçerlidir.'),
-      element('p', status.x ? 'X · ' + status.x.label : 'X · Bağlı hesap yok'),
-      gemini.form, x.form, youtubeTestControls(status, workData.works, () => showPublication(draft, '', connections)),
+    settings.append(element('p', 'Şifreli hatırlamayı seçtiğin Gemini ve platform anahtarları Android Keystore / yerel AES-256-GCM kasada saklanır; ZIP yedeklerine asla dahil edilmez.'),
+      element('p', (workData.gemini ? 'Gemini · Aktif' : 'Gemini · Anahtar bekliyor') + (workData.gemini_paid ? ' (+ ücretli anahtar)' : '') + ' · ' + (status.x ? 'X · ' + status.x.label : 'X · Bağlı hesap yok')),
+      gemini.form, paidForm.form, x.form, youtubeTestControls(status, workData.works, () => showPublication(draft, '', connections)),
       ...Object.keys(socialModes).map(mode => socialConnection(mode, status.social?.[mode], () => showPublication(draft, '', connections))));
+    if (typeof renderMultiSocialSection === 'function') {
+      settings.append(renderMultiSocialSection(() => showPublication(draft, '', connections)));
+    }
+    if (typeof renderS30Section === 'function') settings.append(renderS30Section());  // S30
 
     if (connections) {
       panel.append(settings);
@@ -958,7 +1382,7 @@ async function showPublication(draft = {}, selectedId = '', connections = false)
     }
     const editor = element('details');
     editor.open = Boolean(draft.title);
-    editor.append(element('summary', draft.id ? 'Yayın taslağını düzelt' : 'Yeni yayın taslağı'));
+    editor.append(element('summary', draft.id ? 'Yayın taslağını düzelt' : 'Elle seçenekler · yeni yayın taslağı'));
     const platform = studioSelect(status.platforms.map(value => [value, value]));
     const mode = studioSelect(Object.entries(publicationModes));
     const account = studioControl('input', {required:true, maxLength:100, placeholder:'Kanal veya hesap adı'});
@@ -1094,13 +1518,15 @@ async function showPublication(draft = {}, selectedId = '', connections = false)
     panel.append(editor, settings);
   }
   panel.append(element('h3', 'Gönderiler'), list);
+  if (!isPhone && !connections && typeof renderLivingAutomationSection === 'function') {
+    panel.append(renderLivingAutomationSection(() => showPublication(draft, selected, connections), 'flow'));
+  }
 
+  const reconcileDrafts = new Map();  // 10 sn'lik yenileme yapıştırılan bağlantıyı silmesin
   const renderList = data => {
     const entries = isPhone ? data.entries.filter(item => ['Onay bekliyor','Bağlantı bekliyor'].includes(item.status)) : data.entries;
     const openHistories = new Set([...list.querySelectorAll('details[data-publication-history][open]')]
       .map(history => history.dataset.publicationHistory));
-    const openReconciliations = new Set([...list.querySelectorAll('details[data-publication-reconcile][open]')]
-      .map(form => form.dataset.publicationReconcile));
     const cards = entries.map(item => {
       const card = element('article', '', 'studio-record');
       const privateUpload = item.mode === 'youtube_private';
@@ -1167,29 +1593,24 @@ async function showPublication(draft = {}, selectedId = '', connections = false)
       if (['Onay bekliyor','Planlandı','Elle yayın bekliyor','Bağlantı bekliyor','Yeniden sırada'].includes(item.status) ||
           (item.mode === 'instagram_reel' && item.status === 'Platform işliyor')) actions.append(studioButton('İptal et', () => act('cancel')));
       if (!isPhone && ['Teslim durumu belirsiz', 'YouTube yüklemesi doğrulanmadı'].includes(item.status)) {
-        const reconcile = companyDetails('Platform kontrolünü kaydet');
+        // M3b-3: dört alanlı form (sonuç seçimi, bağlantı, not, onay kutusu) yerine iki dokunuş.
+        // Dokunuşun kendisi sahibin teyidi; not Atölye'nin kaydı. Bağlantı yalnız "Buldum"da (TikTok taslağında isteğe bağlı).
+        const reconcile = element('div', '', 'studio-row');
         reconcile.dataset.publicationReconcile = item.id;
-        reconcile.open = selectedId === item.id || openReconciliations.has(item.id);
-        const link = studioControl('input', {type:'url', required:item.mode !== 'tiktok_draft'});
-        const note = studioControl('textarea', {required:true, maxLength:700, rows:2});
-        const outcome = studioSelect([['', 'Kontrol sonucunu seç'], ['found', 'Gönderiyi buldum'],
-          ['not_found', 'Gönderiyi bulamadım']]);
-        outcome.required = true;
-        const confirmed = studioControl('input', {type:'checkbox', required:true});
-        outcome.addEventListener('change', () => {
-          link.disabled = outcome.value === 'not_found';
-          link.required = !link.disabled && item.mode !== 'tiktok_draft';
-          confirmed.checked = false;
-        });
-        const verify = studioForm('Kontrolü kaydet', async () => {
-          await api('/api/yayin-karar', {id:item.id, action:'reconcile', outcome:outcome.value,
-            url:link.disabled ? '' : link.value, note:note.value, confirmed:confirmed.checked});
+        const link = studioControl('input', {type:'url', placeholder:'Gönderi bağlantısı'});
+        link.setAttribute('aria-label', 'Platform bağlantısı');
+        link.value = reconcileDrafts.get(item.id) || '';
+        link.addEventListener('input', () => reconcileDrafts.set(item.id, link.value));
+        const settle = async outcome => {
+          if (outcome === 'found' && item.mode !== 'tiktok_draft' && !link.value.trim())
+            throw new Error('Bulduğun gönderinin bağlantısını yapıştır.');
+          await api('/api/yayin-karar', {id:item.id, action:'reconcile', outcome,
+            url:outcome === 'found' ? link.value.trim() : '', confirmed:true,
+            note:outcome === 'found' ? 'Sahip gönderiyi platformda buldu.' : 'Sahip gönderiyi platformda bulamadı.'});
           renderList(await api(publicationPath));
-        });
-        reconcile.append(element('p', 'Gönderiyi veya gelen kutusunu platformda kontrol et.'));
-        verify.form.append(studioField('Kontrol sonucu', outcome), studioField('Platform bağlantısı', link),
-          studioField('Kontrol notu', note), studioField('Doğru hesabı kontrol ettim.', confirmed), verify.action);
-        reconcile.append(verify.form);
+        };
+        reconcile.append(element('p', 'Platformun cevabı belirsiz; gönderiyi ' + item.platform + ' hesabında kontrol et.'),
+          link, studioButton('Buldum', () => settle('found')), studioButton('Bulamadım', () => settle('not_found')));
         actions.append(reconcile);
       }
       if (!isPhone && ['Platformda bulunamadı', 'Yayın saati geçti', 'Onay süresi doldu'].includes(item.status)) {
@@ -1205,7 +1626,8 @@ async function showPublication(draft = {}, selectedId = '', connections = false)
         const link = studioControl('input', {type:'url', required:true});
         const record = studioForm('Yayın bağlantısını kaydet', () => act('record', link.value));
         record.form.append(studioField('Yayımlanan gönderi bağlantısı', link), record.action);
-        actions.append(record.form);
+        // M21-b: bağlantıyı Meczup sohbette ve Bugün'de sorar (elle_yayin); form yalnız kapalı Elle'de.
+        actions.append(element('p', 'Meczup bağlantıyı soruyor (Bugün ve sohbette).'), elleSecenekler(record.form));
       }
       card.append(actions);
       return card;
@@ -1223,16 +1645,12 @@ async function showPublication(draft = {}, selectedId = '', connections = false)
     list.replaceChildren(...(cards.length ? cards : [element('p', isPhone ? 'Bekleyen yayın onayı yok.' : 'Henüz yayın taslağı yok.')]));
   };
   renderList(status);
-  panel.append(studioButton('Durumu yenile', async () => renderList(await api(publicationPath))));
-  clearInterval(publicationRefresh);
-  publicationRefresh = setInterval(async () => {
-    if (!panel.isConnected || panel.hidden || !deskDialog.open) {
-      clearInterval(publicationRefresh);
-      return;
-    }
+  publicationRefresh?.durdur();
+  // M13: 10 sn yoklama yerine olay (yayın durumu değişince; yedek 30 sn).
+  publicationRefresh = degisinceCalistir(async () => {
     if (list.contains(document.activeElement) || list.querySelector('input:checked, details[data-publication-reconcile][open]')) return;
     try { renderList(await api(publicationPath)); } catch {}
-  }, 10000);
+  }, {canli: () => panel.isConnected && !panel.hidden && (isPhone || deskDialog.open)});
 }
 
 async function showOpportunities() {
@@ -1251,24 +1669,45 @@ async function showOpportunities() {
   const reason = studioControl('textarea', {required:true, maxLength:700, rows:2});
   const proposed = studioControl('textarea', {required:true, maxLength:700, rows:2});
   const scope = studioControl('textarea', {required:true, maxLength:500, rows:2});
+  const priority = studioSelect([['','Öncelik belirtilmedi'],['acil','Acil'],['incelemeye_deger','İncelemeye değer'],['bekle','Bekle']]);
+  const aiPolicy = studioControl('input', {maxLength:300, placeholder:'Örn. AI kullanımı yasak / özgün katkı şartı'});
+  const fee = studioControl('input', {maxLength:120, placeholder:'Örn. Ücretsiz / 500 TL'});
+  const pubReq = studioControl('input', {maxLength:240, placeholder:'Örn. Daha önce yayımlanmamış eser'});
+  const rightsStatus = studioControl('input', {maxLength:240, placeholder:'Örn. Şartnameden teyit edilecek'});
+  const unknowns = studioControl('textarea', {maxLength:400, rows:2, placeholder:'Teyit gereken bilinmeyen koşullar'});
   const save = studioForm('Fırsatı kaydet', async () => {
     await api('/api/firsatlar', {action:'save', title:title.value, url:url.value,
       due:due.value, checked:checked.value, note:note.value, source_date:sourceDate.value,
-      work:work.value, room:room.value, reason:reason.value, proposed:proposed.value, signal_scope:scope.value});
+      work:work.value, room:room.value, reason:reason.value, proposed:proposed.value, signal_scope:scope.value,
+      priority:priority.value, ai_policy:aiPolicy.value, fee:fee.value,
+      publication_requirement:pubReq.value, rights_review_status:rightsStatus.value, eligibility_unknowns:unknowns.value});
     await showOpportunities();
   });
+  const radarExtra = companyDetails('Yarışma / çağrı koşulları (öncelik, AI, ücret, telif — isteğe bağlı)');
+  radarExtra.append(
+    studioField('Öncelik', priority), studioField('AI kullanım koşulu', aiPolicy),
+    studioField('Katılım ücreti', fee), studioField('Yayımlanmışlık koşulu', pubReq),
+    studioField('Telif / kullanım maddesi durumu', rightsStatus), studioField('Teyit gereken bilinmeyenler', unknowns)
+  );
   save.form.append(studioField('Başlık', title), studioField('Kaynak adresi', url), studioField('Son başvuru', due),
     studioField('Kaynak / olay tarihi', sourceDate), studioField('İlgili eser', work), studioField('Sorumlu oda', room),
     studioField('Meczup’a uygunluk gerekçesi', reason), studioField('Önerilen iş', proposed),
     studioField('Sinyalin kapsamı ve erişim sınırı', scope),
-    studioField('Kaynağı kontrol ettiğin tarih', checked), studioField('Başvuru koşulları ve not', note), save.action);
-  const create = companyDetails('Fırsat ekle veya güncelle');
-  create.append(save.form);
+    studioField('Kaynağı kontrol ettiğin tarih', checked), studioField('Başvuru koşulları ve not', note), radarExtra, save.action);
+  // M17-c6: radar ve oda taramaları yarışma/festival çağrılarını fırsat defterine kendisi işler (GEL-025 K9).
+  const create = companyDetails('Elle seçenekler · fırsatı kendin ekle ya da düzelt');
+  create.append(element('p', 'Radar ve oda taramaları yarışma ve çağrıları buraya kendiliğinden işler.', 'sub'), save.form);
   panel.append(create);
   if (!items.length) panel.append(element('p', 'Kayıtlı fırsat yok.'));
+  const priorityLabels = {acil:'Acil', incelemeye_deger:'İncelemeye değer', bekle:'Bekle'};
   for (const entry of items) {
     const card = element('article', '', 'studio-record');
-    card.append(studioLink(entry.title, entry.url),
+    const head = element('div');
+    head.append(studioLink(entry.title, entry.url));
+    if (entry.priority && priorityLabels[entry.priority]) {
+      head.append(element('span', priorityLabels[entry.priority], 'priority-badge is-' + entry.priority));
+    }
+    card.append(head,
       element('p', [entry.due && 'Son başvuru ' + entry.due, 'Kontrol ' + entry.checked,
         entry.archived && 'Arşivde'].filter(Boolean).join(' · ')), element('p', entry.note),
       element('p', 'Kaynak tarihi · ' + (entry.source_date || 'Belirtilmedi')),
@@ -1276,11 +1715,22 @@ async function showOpportunities() {
       element('p', 'Uygunluk · ' + (entry.reason || 'Belirtilmedi')),
       element('p', 'Öneri · ' + (entry.proposed || 'Belirtilmedi')),
       element('p', 'Sinyal kapsamı · ' + (entry.signal_scope || 'Belirtilmedi')));
+    const extraBits = [
+      entry.ai_policy && 'AI: ' + entry.ai_policy,
+      entry.fee && 'Ücret: ' + entry.fee,
+      entry.publication_requirement && 'Yayın şartı: ' + entry.publication_requirement,
+      entry.rights_review_status && 'Telif: ' + entry.rights_review_status,
+      entry.eligibility_unknowns && 'Teyit: ' + entry.eligibility_unknowns
+    ].filter(Boolean);
+    if (extraBits.length) card.append(element('p', extraBits.join(' · ')));
     const edit = studioButton('Kartı düzenle', () => {
       title.value = entry.title; url.value = entry.url; due.value = entry.due; checked.value = entry.checked;
       note.value = entry.note; sourceDate.value = entry.source_date; work.value = entry.work;
       room.value = entry.room || 'marketing'; reason.value = entry.reason; proposed.value = entry.proposed;
-      scope.value = entry.signal_scope; create.open = true; title.focus();
+      scope.value = entry.signal_scope; priority.value = entry.priority || ''; aiPolicy.value = entry.ai_policy || '';
+      fee.value = entry.fee || ''; pubReq.value = entry.publication_requirement || '';
+      rightsStatus.value = entry.rights_review_status || ''; unknowns.value = entry.eligibility_unknowns || '';
+      create.open = true; title.focus();
     });
     card.append(edit);
     if (!entry.archived) card.append(studioButton('Görev aç', async () => {
@@ -1340,16 +1790,50 @@ async function opportunityTaskControls(entry, library) {
 }
 
 async function showGoogleReports() {
+  // M21-d: raporlar bağlı Google hesabından kendiliğinden gelir (mülk/hesap API'den bulunur, günde bir yenilenir);
+  // belirteç istenmez. Belirli bir sorgu kapalı "Elle seçenekler" altında.
   const {works} = await api('/api/eserler');
   const panel = studioSection('Google raporları');
+  const agents = {gmail:'Gelen Kutusu Sorumlusu', adsense:'AdSense ve Gelir Uzmanı', search:'SEO ve GEO Uzmanı', ads:'Reklam ve Bütçe Uzmanı'};
+  const showReport = (host, selected, report) => {
+    if (!report.rows.length) host.append(element('p', 'Bu sorgu için kayıt dönmedi.'));
+    const room = selected === 'gmail' ? 'mail' : 'marketing';
+    const available = works.filter(work => work.rooms.includes(room));
+    const workSelect = studioSelect(available.map(work => [work.id, work.title]));
+    if (available.length && report.rows.length) host.append(studioField('Eser', workSelect));
+    for (const row of report.rows) {
+      const record = element('article', '', 'studio-record');
+      const detail = row.map((value,index) => report.headers[index] + ' · ' + value).join('\n');
+      for (const line of detail.split('\n')) record.append(element('p', line));
+      if (available.length) record.append(studioButton(selected === 'gmail' ? 'Yanıt taslağı hazırla' : 'Pazarlamada değerlendir',
+        () => showConversation(room, agents[selected], workSelect.value, null,
+          (selected === 'gmail' ? 'Bu ileti önizlemesinden yanıt taslağı hazırla. ' : 'Bu rapor satırını değerlendir. ') +
+          '\n' + report.period + '\n' + detail)));
+      host.append(record);
+    }
+  };
+  const auto = element('div');
+  auto.append(element('p', 'Bağlı Google hesabından getiriliyor…'));
+  panel.append(auto);
+  api('/api/google-rapor', {action:'latest'}).then(found => {
+    if (!auto.isConnected) return;
+    auto.replaceChildren();
+    for (const item of found.items) {
+      const box = companyDetails(item.label + (item.target ? ' · ' + item.target : '') + ' · ' + item.period);
+      showReport(box, item.service, item);
+      auto.append(box);
+    }
+    for (const wait of found.waiting) auto.append(element('p', wait.label + ' · ' + wait.note));
+    if (!found.items.length && !found.waiting.length) auto.append(element('p', 'Henüz rapor yok.'));
+  }).catch(error => { if (auto.isConnected) auto.replaceChildren(element('p', error.message, 'studio-error')); });
+
   const service = studioSelect([['search','Search Console'], ['ads','Google Ads'],
     ['adsense','AdSense'], ['gmail','Gmail gelen kutusu']]);
   const target = studioControl('input', {maxLength:600});
-  const token = studioControl('input', {type:'password', autocomplete:'off', required:true, maxLength:2000});
   const developer = studioControl('input', {type:'password', autocomplete:'off', maxLength:100});
   const manager = studioControl('input', {maxLength:14});
   const targetField = studioField('Mülk, hesap veya arama', target);
-  const developerField = studioField('Geliştirici belirteci', developer);
+  const developerField = studioField('Geliştirici belirteci (bir kez; saklanır)', developer);
   const managerField = studioField('Yönetici müşteri kimliği (isteğe bağlı)', manager);
   const output = element('div');
   const descriptions = {search:'Mülk adresi, örn. sc-domain:ornek.com',
@@ -1357,48 +1841,39 @@ async function showGoogleReports() {
     gmail:'Gelen kutusu araması, örn. newer_than:7d'};
   const update = () => {
     output.replaceChildren();
-    target.value = token.value = developer.value = manager.value = '';
+    target.value = developer.value = manager.value = '';
     targetField.firstElementChild.textContent = descriptions[service.value];
     target.setAttribute('aria-label', descriptions[service.value]);
-    target.required = service.value !== 'gmail';
+    target.required = service.value === 'search' || service.value === 'adsense';
     developerField.hidden = managerField.hidden = service.value !== 'ads';
-    developer.required = service.value === 'ads';
   };
   service.addEventListener('change', update);
   update();
   const form = studioForm('Veriyi getir', async () => {
     const selected = service.value;
-    const payload = {service:selected, target:target.value, token:token.value,
-      developer_token:developer.value, manager:manager.value};
-    token.value = developer.value = '';
+    const payload = {service:selected, target:target.value, developer_token:developer.value, manager:manager.value};
+    developer.value = '';
     const report = await api('/api/google-rapor', payload);
     if (!output.isConnected || selected !== service.value) return;
     output.replaceChildren(element('p', report.period));
-    if (!report.rows.length) output.append(element('p', 'Bu sorgu için kayıt dönmedi.'));
-    const room = selected === 'gmail' ? 'mail' : 'marketing';
-    const available = works.filter(work => work.rooms.includes(room));
-    const workSelect = studioSelect(available.map(work => [work.id, work.title]));
-    if (available.length && report.rows.length) output.append(studioField('Eser', workSelect));
-    for (const row of report.rows) {
-      const record = element('article', '', 'studio-record');
-      const detail = row.map((value,index) => report.headers[index] + ' · ' + value).join('\n');
-      for (const line of detail.split('\n')) record.append(element('p', line));
-      if (available.length) record.append(studioButton(selected === 'gmail' ? 'Yanıt taslağı hazırla' : 'Pazarlamada değerlendir',
-        () => showConversation(room, selected === 'gmail' ? 'Gelen Kutusu Sorumlusu' :
-          selected === 'adsense' ? 'AdSense ve Gelir Uzmanı' : selected === 'search' ? 'SEO ve GEO Uzmanı' :
-          'Reklam ve Bütçe Uzmanı', workSelect.value, null,
-          (selected === 'gmail' ? 'Bu ileti önizlemesinden yanıt taslağı hazırla. ' : 'Bu rapor satırını değerlendir. ') +
-          '\n' + report.period + '\n' + detail)));
-      output.append(record);
-    }
+    showReport(output, selected, report);
   });
-  form.form.append(studioField('Google hizmeti', service), targetField,
-    studioField('Google OAuth erişim belirteci', token), developerField, managerField, form.action);
-  panel.append(form.form, output);
+  form.form.append(studioField('Google hizmeti', service), targetField, developerField, managerField, form.action);
+  panel.append(elleSecenekler(form.form, output));
 }
 
 async function openTodayItem(item) {
+  // M15: sohbet sorusu ve plan bekleyen iş sohbette doğar; dokununca sohbet açılır (karar satırdaki düğmelerde).
+  if ((item.kind === 'chat_offer' || item.kind === 'plan_wait' || item.kind === 'owner_need') && typeof showMeczupChat === 'function') return showMeczupChat('', true);
   if (item.kind === 'publication') return showPublication({}, item.id);
+  if (item.kind === 'character_post' && typeof openTodayCharacterPost === 'function') return openTodayCharacterPost(item.id);
+  if (item.kind === 'comment' && typeof openTodayComment === 'function') return openTodayComment(item.id);
+  if (item.kind === 'specialist_suggestion' && typeof openTodaySpecialistSuggestion === 'function') return openTodaySpecialistSuggestion(item.id);
+  if (item.kind === 'research_pitch' && typeof openTodayResearchPitch === 'function') return openTodayResearchPitch(item.id);
+  if (item.kind === 'skill_growth' && typeof openTodaySkillGrowth === 'function') return openTodaySkillGrowth(item.id);
+  // M4: otomasyon önerisi açılır pencere istemez; karar satırdaki düğmelerde.
+  if (item.kind === 'owner_action') return;
+  if (item.kind === 'hierarchy' && typeof showPersonalStudio === 'function') return showPersonalStudio(item.work || '');
   if (item.kind === 'agent') {
     const task = await api(queryPath('/api/ajan-gorevi', {id:item.id}));
     const panel = studioSection('Ajan görevi');
@@ -1428,17 +1903,85 @@ const todayLanes = [
 let todayRequest = 0;
 let todaySnapshot = '';
 let todayExpanded = new Set();
+const todayOpenLanes = new Set(['approval']);
+
+// S12 (e): Bugün boşken dört "0" yerine Meczup'un günlük özeti; doluyken özet üstte, yalnız dolu bölümler.
+function todayBrief(brief, quiet) {
+  const box = element('section', '', 'today-brief');
+  box.setAttribute('aria-label', 'Meczup’un günlük özeti');
+  box.append(element('p', (brief?.greeting || 'Merhaba.') + ' Meczup’un özeti:', 'today-brief-title'));
+  const list = element('ul');
+  for (const line of brief?.lines || []) list.append(element('li', line));
+  // S27: kapanan model kendiliğinden yenisine geçti; tek dokunuşla geri alınır.
+  for (const notice of brief?.model_notices || []) {
+    const item = element('li', notice.text + ' ');
+    item.dataset.card = s28Notice(notice.kind);  // M23
+    if (notice.kind === 'price_offer') {  // D14(c): resmî fiyat — kaydetmek sahibin kararı
+      item.append(studioButton('Kaydet', async () => { await api('/api/model-bildirim', {id: notice.id, action: 'accept'}); item.remove(); }),
+        studioButton('Hayır', async () => { await api('/api/model-bildirim', {id: notice.id, action: 'seen'}); item.remove(); }));
+      list.append(item);
+      continue;
+    }
+    const action = notice.kind === 'migrated' || notice.undo ? 'undo' : 'seen';
+    item.append(studioButton(action === 'undo' ? 'Geri al' : 'Tamam', async () => {
+      const result = await api('/api/model-bildirim', {id: notice.id, action});
+      // M4: bu cihazdaki ayarı değiştiren öneri geri alınınca ayar da eski haline döner.
+      if (action === 'undo' && notice.client_pref) {
+        try { localStorage.setItem('meczup-ayar-' + notice.client_pref, notice.client_value); } catch {}
+      }
+      if (result?.text) notify(result.text);
+      item.remove();
+    }));
+    if (notice.kind === 'character') {  // M2c: karakter önerisi — Ekle / Hayır
+      item.replaceChildren(notice.text + ' ',
+        studioButton('Ekle', async () => { await api('/api/model-bildirim', {id: notice.id, action: 'add'}); item.remove(); }),
+        studioButton('Hayır', async () => { await api('/api/model-bildirim', {id: notice.id, action: 'seen'}); item.remove(); }));
+      list.append(item);
+      continue;
+    }
+    // M2c: öğrenilmiş iniş satırı (M4: uygulanan otomasyon önerisi de) — Geri al yanında Tamam (satırı kapatır).
+    if ((notice.kind === 'learning' || notice.kind === 'owner_action') && notice.undo) item.append(studioButton('Tamam', async () => {
+      await api('/api/model-bildirim', {id: notice.id, action: 'seen'});
+      item.remove();
+    }));
+    list.append(item);
+  }
+  const flowWaiting = (brief?.flow?.requests || []).length + (brief?.flow?.unmatched || []).length
+    + (brief?.flow?.sound || []).length + (brief?.flow?.offer ? 1 : 0) + (brief?.flow?.brake ? 1 : 0)
+    + (brief?.suno || []).length + (brief?.music || []).length + (brief?.finance ? 1 : 0);
+  if (quiet && !flowWaiting) list.append(element('li', 'Bekleyen onay, takılan ya da sıradaki iş yok.'));
+  box.append(list);
+  // S26: "Flow'da üret" görev kartları (istem, biçim, süre, ses) ve sahnesi sorulan klipler.
+  const flowCards = typeof flowSection === 'function' ? flowSection(brief?.flow, () => refreshToday(true), {showWork:true}) : null;
+  if (flowCards) box.append(flowCards);
+  // 6v: Suno kartları (kredi freni/onay, Suno'da elle, soru, tamam + Geri al).
+  const sunoCards = typeof sunoSection === 'function' ? sunoSection(brief?.suno, () => refreshToday(true), {showWork:true}, brief?.music) : null;
+  if (sunoCards) box.append(sunoCards);
+  // S10: günlük piyasa özeti (Finans → Meczup); Tamam / Geri al.
+  if (brief?.finance && typeof financeCard === 'function') box.append(financeCard(brief.finance, () => refreshToday(true)));
+  // S16: kabul sihirbazı (yeni sürümde Başla, yarım oturumda Sürdür).
+  if (brief?.acceptance && typeof acceptanceTodayCard === 'function') box.append(acceptanceTodayCard(brief.acceptance, () => refreshToday(true)));
+  if (quiet && !flowWaiting && brief?.hint) box.append(element('p', brief.hint, 'today-brief-hint'));
+  return box;
+}
 
 function renderToday(data) {
   const grid = byId('today-grid');
   const groups = new Map(todayLanes.map(([key]) => [key, []]));
   for (const item of data.items) groups.get(item.lane).push(item);
-  const lanes = [];
+  const quiet = data.items.length === 0;
+  const lanes = [todayBrief(data.brief, quiet)];
   for (const [key, label, empty] of todayLanes) {
     const items = groups.get(key);
-    const lane = element('section', '', 'today-lane');
-    const heading = element('div', '', 'today-lane-head');
-    heading.append(element('h2', label), element('span', String(items.length)));
+    if (!items.length) continue;
+    const lane = element('details', '', 'today-lane');
+    lane.open = todayOpenLanes.has(key) && items.length > 0;
+    lane.addEventListener('toggle', () => {
+      if (lane.open) todayOpenLanes.add(key);
+      else todayOpenLanes.delete(key);
+    });
+    const heading = element('summary', '', 'today-lane-head');
+    heading.append(element('span', label), element('span', String(items.length)));
     lane.append(heading);
     if (!items.length) lane.append(element('p', empty, 'today-empty'));
     const list = element('ul');
@@ -1446,15 +1989,43 @@ function renderToday(data) {
       const row = element('li');
       const control = studioButton('', () => openTodayItem(item));
       control.className = 'today-item';
-      const kind = {team:'Ekip', agent:'Ajan', publication:'Yayın', production:'Üretim'}[item.kind];
+      const kind = {
+        team:'Ekip', agent:'Ajan', publication:'Yayın', production:'Üretim',
+        hierarchy:'Meczup Paketi', character_post:'Otomatik Paylaşım',
+        comment:'Yorum Yanıtı', specialist_suggestion:'Uzman Önerisi',
+        research_pitch:'Bağımsız Araştırma Önerisi', skill_growth:'Beceri Gelişimi', owner_action:'Otomasyon önerisi',
+        chat_offer:'Sohbet sorusu', plan_wait:'Meczup', owner_need:'Meczup soruyor'
+      }[item.kind] || item.kind;
       const detail = item.kind === 'team' ? roomNames[item.detail] || item.detail : item.detail;
-      const due = item.due && (item.kind === 'team'
+      const key = todayItemKey(item);
+      if (key) row.dataset.key = key;
+      row.dataset.card = item.kind === 'hierarchy' && item.lane === 'blocked' ? 'duran-is'  // M4
+        : S28_CARDS[item.kind] || 'bugun-satiri';  // M23: her onay/elle iş satırı adıyla sayılır
+      const due = item.when || item.due && (item.kind === 'team'
         ? new Intl.DateTimeFormat('tr-TR', {dateStyle:'medium', timeZone:'UTC'}).format(new Date(item.due))
         : studioDate(item.due));
       control.append(element('span', [item.work_title, kind].filter(Boolean).join(' · '), 'today-context'),
         element('strong', item.title),
         element('span', [item.status, detail, due].filter(Boolean).join(' · '), 'today-meta'));
       row.append(control);
+      // Duran Meczup işi: neden satırda; tek dokunuşla yeniden dene.
+      if (item.kind === 'hierarchy' && item.lane === 'blocked') row.append(studioButton('Yeniden dene', async () => {
+        await api('/api/hiyerarsi-islem', {action: 'stopped_retry', run: item.id});
+        refreshToday(true);
+      }));
+      // M15: sohbetteki soru burada da cevaplanır; sohbet satırı kendiliğinden kapanır (aynı kayıt).
+      if (item.kind === 'chat_offer') row.append(...todayOfferActions(item, row));
+      // M18: ajanın sahipten istediği malzeme/onay ya da Meczup'un oda önerisi — sohbetteki sorunun aynısı.
+      if (item.kind === 'owner_need') row.append(...todayOwnerActions(item));
+      // M4: kod gerektirmeyen otomasyon önerisi (güven ver, onayı kaldır, Meczup yapsın) — tek dokunuş.
+      if (item.kind === 'owner_action') row.append(...todayOwnerActions(item));
+      // GEL-026-B1: düzeltmelerinden çıkan kural / beceri önerisi satırda tek dokunuş (ayrıntı satıra dokununca).
+      if (item.kind === 'skill_growth') row.append(...todayOwnerActions({...item, apply_label: 'Onayla'}));
+      if (item.kind === 'plan_wait') row.append(studioButton('Geri al', async () => {
+        const result = await api('/api/hiyerarsi-islem', {action: 'plan_wait_cancel', id: item.id});
+        if (result.message) notify(result.message);
+        refreshToday(true);
+      }));
       list.append(row);
     }
     if (items.length) lane.append(list);
@@ -1467,16 +2038,91 @@ function renderToday(data) {
     lane.dataset.todayLane = key;
     lanes.push(lane);
   }
-  if (!data.items.length && !data.works.length) {
-    const welcome = element('section', '', 'today-lane');
-    welcome.append(element('h2', 'İlk eserini aç'),
-      element('p', 'Eser eklediğinde görevlerini ve onaylarını burada takip edebilirsin.'),
-      studioButton('Eser ekle', () => showWorks()));
-    grid.replaceChildren(welcome);
-    return;
-  }
   grid.replaceChildren(...lanes);
 }
+
+// M15: Bugün satırının bildirim anahtarı (owner_waiting.decisions ile aynı önekler).
+function todayItemKey(item) {
+  if (item.kind === 'hierarchy') return (item.lane === 'blocked' ? 'durdu:' : 'paket:') + item.id;
+  if (item.kind === 'owner_action') return item.id;  // "guven:<birim>" ya da "oto:<kimlik>"
+  const prefix = {chat_offer:'soru', owner_need:'ihtiyac', character_post:'paylasim', comment:'yorum', publication:'yayin',
+    specialist_suggestion:'uzman', research_pitch:'arastirma', skill_growth:'beceri'}[item.kind];
+  return prefix ? prefix + ':' + item.id : '';
+}
+
+// M4: otomasyon önerisi — uygula (bu cihazdaki ayar istemcide değişir) · Hayır. Uygulanınca özette Geri al satırı.
+function todayOwnerActions(item, after = () => refreshToday(true)) {
+  // M18: ajanın sahipten istediği malzeme/onay (cevap kutusu) ya da Meczup'un oda önerisi — aynı iki dokunuş;
+  // "Hayır" ihtiyaçta "gerek yok, varsayımla sürdür", öneride "ekleme" demektir. Sohbette cevaplanırsa buradan kalkar.
+  // M22: Meczup'un yazdığı kampanya sonucunda kutu isteğe bağlı — boşsa Onayla, doluysa düzeltme ya da tutar.
+  const label = item.optional_answer ? 'Düzeltmen (isteğe bağlı)' : 'Cevabın';
+  const input = (item.needs_answer || item.optional_answer) ? studioControl('input', {maxLength: 1500, placeholder: label}) : null;
+  if (input) input.setAttribute('aria-label', label);
+  const decide = action => async () => {
+    if (item.kind === 'skill_growth') {
+      await api('/api/telefon-karar', {kind: 'skill_growth', id: item.id, decision: action === 'apply' ? 'approved' : 'rejected'});
+      return after();
+    }
+    if (item.kind === 'owner_need') {
+      const text = input ? input.value.trim() : '';
+      if (action === 'apply' && item.needs_answer && !text) return input.focus();
+      const result = await api('/api/hiyerarsi-islem', {action: 'need_reply', id: item.id,
+        decision: action === 'apply' ? (text ? 'answer' : 'add') : 'decline', answer: text});
+      if (result.message) notify(result.message);
+      return after();
+    }
+    if (action === 'apply' && item.client_pref) {
+      try { localStorage.setItem('meczup-ayar-' + item.client_pref, item.client_value); } catch {}
+    }
+    await api('/api/model-bildirim', {id: item.id, action});
+    await after();
+  };
+  return [...(input ? [input] : []), studioButton(item.apply_label || 'Uygula', decide('apply')),
+    studioButton('Hayır', decide('decline'))];
+}
+
+// M15: "İş olarak başlatayım mı?" / "Hangi eser için?" — Başlat (ya da eser seçimi) · Sohbet olarak kalsın.
+function todayOfferActions(item, row, after = () => refreshToday(true)) {
+  const start = async (extra = {}) => {
+    let result;
+    try {
+      result = await api('/api/hiyerarsi-islem', {action: 'chat_launch', turn: item.id, ...extra});
+    } catch (error) {
+      if (!error.data?.work_choice) throw error;
+      row.querySelector('.work-choice')?.remove();
+      row.append(workChoiceLine(error.data.work_choice, start, 'chat-select-ask work-choice'));
+      return;
+    }
+    if (result.message) notify(result.message);
+    await after();
+  };
+  const stay = studioButton('Sohbet olarak kalsın', async () => {
+    await api('/api/hiyerarsi-islem', {action: 'chat_dismiss', turn: item.id});
+    await after();
+  });
+  if (item.choice) return [workChoiceLine(item.choice, start, 'chat-select-ask work-choice'), stay];
+  return [studioButton('Başlat', () => start({work: item.work || ''})), stay];
+}
+
+// M15: Android bildirimine dokununca (TabletActivity) Bugün açılır, ilgili bölüm genişler, satıra gidilir.
+window.atolyeOpen = async function atolyeOpen(target, key = '') {
+  if (target !== 'onay') return;
+  if (isPhone) { if (typeof setPhoneTab === 'function') setPhoneTab('approvals'); return; }
+  if (typeof deskDialog !== 'undefined' && deskDialog?.open) deskDialog.close();
+  const laneKey = String(key).startsWith('durdu:') ? 'blocked' : 'approval';
+  todayOpenLanes.add(laneKey);
+  todayExpanded.add(laneKey);
+  const toggle = byId('open-today');
+  if (toggle && toggle.getAttribute('aria-expanded') !== 'true') toggle.click();
+  await refreshToday(true);
+  const row = key && [...byId('today-grid').querySelectorAll('li[data-key]')].find(node => node.dataset.key === key);
+  if (!row) return;
+  const lane = row.closest('details');
+  if (lane) lane.open = true;
+  row.classList.add('is-target');
+  row.scrollIntoView({block: 'center'});
+  row.querySelector('button')?.focus({preventScroll: true});
+};
 
 function laneFocus(key) {
   byId('today-grid').querySelector('[data-today-lane="' + key + '"] > button')?.focus({preventScroll:true});
@@ -1515,19 +2161,19 @@ async function refreshToday(force = false) {
 if (!isPhone) {
   byId('today-date').textContent = new Intl.DateTimeFormat('tr-TR', {dateStyle:'full', timeZone:'Europe/Istanbul'}).format(new Date());
   byId('today-work').addEventListener('change', () => { todayExpanded.clear(); refreshToday(true); });
-  byId('today-refresh').addEventListener('click', () => refreshToday(true));
   byId('desk-dialog').addEventListener('close', () => refreshToday(true));
-  setInterval(refreshToday, 5000);
+  degisinceCalistir(refreshToday);  // M13: 5 sn yoklama yerine olay
   byId('open-connections').addEventListener('click', () => studioAction(byId('open-connections'), () => showPublication({}, '', true)));
   byId('open-google-reports').addEventListener('click', () => studioAction(byId('open-google-reports'), showGoogleReports));
   byId('open-management').addEventListener('click', () => studioAction(byId('open-management'), showManagement));
+  byId('open-setup')?.addEventListener('click', () => studioAction(byId('open-setup'), showSetup));
   byId('open-works').addEventListener('click', () => studioAction(byId('open-works'), showWorks));
   byId('open-publication').addEventListener('click', () => studioAction(byId('open-publication'), () => showPublication()));
   byId('room-chat').addEventListener('click', () => studioAction(byId('room-chat'), () => showConversation(selectedRoom)));
   byId('room-analysis').addEventListener('click', () => studioAction(byId('room-analysis'), () => showWorkAnalysis()));
   byId('room-ledger').addEventListener('click', () => studioAction(byId('room-ledger'), () => showWorkLedger()));
   byId('agent-chat').addEventListener('click', () => studioAction(byId('agent-chat'), () => showConversation(selectedRoom, chosenAgent)));
-} else {
+} else if (byId('phone-publication')) {
   byId('phone-publication').addEventListener('click', () => studioAction(byId('phone-publication'), () => showPublication()));
 }
 
@@ -1549,10 +2195,40 @@ async function downloadWorkAsset(id, name) {
   downloadBlob(await response.blob(), name);
 }
 
+async function connectMcpPreset(preset, onDone) {
+  // S26-Suno (6v): tek dokunuşla bağlan — keşif, istemci kaydı ve izin sayfası; dönüş kendiliğinden tamamlanır.
+  const started = await api('/api/mcp-araclari', {action:'connect', preset});
+  if (started.no_auth) { notify(started.notice); if (onDone) await onDone(); return; }
+  window.open(started.authorize_url, '_blank', 'noopener');
+  notify(started.notice);
+  const until = Date.now() + 180000;
+  const tick = async () => {
+    const data = await api('/api/mcp-araclari').catch(() => null);
+    const row = (data?.items || []).find(s => s.id === started.server && s.credential_in_memory);
+    if (row) { notify((row.name || 'MCP') + ' bağlandı · ' + row.tools.length + ' araç.'); if (onDone) await onDone(row); return; }
+    if (Date.now() < until) setTimeout(tick, 3000);
+  };
+  setTimeout(tick, 3000);
+}
+
+function sunoConnectionLine(host, refresh) {
+  api('/api/mcp-araclari').then(data => {
+    const row = (data.items || []).find(s => s.preset === 'suno_official');
+    host.replaceChildren();
+    if (row && row.credential_in_memory) {
+      host.append(element('p', 'Suno bağlı · ' + row.tools.length + ' araç' + (row.skipped?.length ? ' (' + row.skipped.length + ' araç şeması desteklenmiyor)' : '')),
+        studioButton('Bağlantıyı kaldır', async () => { await api('/api/mcp-araclari', {action:'forget', server:row.id}); await refresh(); }));
+    } else {
+      host.append(studioButton(row ? 'Suno’yu yeniden bağla' : 'Suno’yu bağla', () => connectMcpPreset('suno_official', refresh)));
+    }
+  }).catch(() => {});
+}
+
 function musicDraftControls(work) {
+  // S27 (4 Aralık 2026 kararı): müzik Suno'da üretilir; Atölye müzik modeli çağırmaz.
+  // Gerekirse karşılaştırma için sahip elle üretip esere ekler. Eski Lyria kayıtları aşağıda görünmeye devam eder.
   const section = element('details');
-  section.append(element('summary', 'Müzik taslağı'));
-  const name = studioControl('input', {required:true, maxLength:150, value:work.title.slice(0, 150)});
+  section.append(element('summary', 'Müzik taslağı (Suno)'));
   const prompt = studioControl('textarea', {required:true, maxLength:3500, rows:4,
     placeholder:'Tür, tempo, enstrümanlar, bölüm yapısı ve duygu'});
   const exportPrompt = studioButton('Suno briefini indir', () => {
@@ -1563,32 +2239,11 @@ function musicDraftControls(work) {
     }
     downloadBlob(new Blob([prompt.value], {type:'text/plain;charset=utf-8'}), 'suno-briefi.txt');
   });
-  const output = element('div');
-  const invalidate = () => output.replaceChildren();
-  name.addEventListener('input', invalidate);
-  prompt.addEventListener('input', invalidate);
-  const run = studioForm('Lyria üretimini önizle', async () => {
-    const payload = {work:work.id, name:name.value, prompt:prompt.value};
-    const preview = await api('/api/muzik-onizle', payload);
-    const consent = studioControl('input', {type:'checkbox', required:true});
-    const confirm = studioForm('Bu müzik üretimini onayla ve başlat', async () => {
-      const result = await api('/api/muzik-uret', {...payload, request_id:preview.request_id,
-        approval:preview.approval, consent:consent.checked});
-      if (result.error) notify(result.error, true);
-      await showWork(work.id);
-    });
-    confirm.form.append(element('p', preview.tool + ' · ' + preview.model + ' · ' + preview.seconds + ' saniye'),
-      element('p', preview.estimate === null ? 'Maliyet bilinmiyor' :
-        'Tahmini API ücreti · ' + (preview.estimate / 1000000).toLocaleString('tr-TR') + ' USD'),
-      element('p', 'Sağlayıcı harcamasıyla otomatik mutabakat yapılmaz.'),
-      element('pre', preview.prompt), studioLink('Fiyat kaynağı · ' + preview.checked, preview.source),
-      studioField('Bu metnin Google’a gönderilmesini, aracı, modeli ve gösterilen maliyet durumunu onaylıyorum.', consent),
-      confirm.action, studioButton('Vazgeç', invalidate));
-    output.replaceChildren(confirm.form);
-  });
-  run.form.append(studioField('Dosya adı', name), studioField('Üretim briefi', prompt), exportPrompt,
-    run.action);
-  section.append(run.form, output);
+  const connection = element('div', '', 'suno-connection');
+  if (typeof sunoPanel === 'function') sunoPanel(work, connection).catch(() => sunoConnectionLine(connection, () => sunoPanel(work, connection)));
+  else sunoConnectionLine(connection, () => sunoConnectionLine(connection));
+  section.append(connection, studioField('Üretim briefi', prompt), exportPrompt,
+    element('p', 'Müzik Suno’da üretilir; çıkan dosyayı esere eklemen yeterli.'));
   return section;
 }
 
@@ -1599,15 +2254,27 @@ function musicRequestCard(request, refresh) {
   if (request.state === 'Belirsiz') card.append(element('p',
     'Yeni üretimden önce sağlayıcıdaki kullanımı kontrol et. Durum sorgulama ve yerel kurtarma yeni üretim başlatmaz.'));
   if (request.asset) card.append(studioButton('Müzik çıktısını indir', () => downloadWorkAsset(request.asset, request.name)));
-  card.append(studioButton('Üretim durumunu kontrol et', async () => {
-    await api(queryPath('/api/muzik-istek', {id:request.id}));
-    await refresh();
-  }));
-  if (request.recoverable && (request.error || !request.asset)) card.append(studioButton('Yerel müzik kaydını kurtar', async () => {
-    await api('/api/muzik-kurtar', {id:request.id});
-    await refresh();
-  }));
+  if (!request.asset && !request.error) {
+    // M13: "Üretim durumunu kontrol et" yerine kart açıkken yarım dakikada bir kendiliğinden sorulur.
+    const watch = setInterval(async () => {
+      if (!card.isConnected) { clearInterval(watch); return; }
+      if (document.hidden) return;
+      try { await api(queryPath('/api/muzik-istek', {id:request.id})); clearInterval(watch); await refresh(); } catch {}
+    }, 30000);
+  }
+  // M17-c4: diske inmiş müzik kaydı işçi döngüsünde kendiliğinden kurtarılır (yeni çağrı yok); elle düğme yok.
+  if (request.recoverable && (request.error || !request.asset)) card.append(element('p', 'Kayıt kendiliğinden tamamlanıyor; yeni çağrı yapılmaz.', 'studio-message'));
   return card;
+}
+
+// M17 (GEL-026-A3): sohbetle ya da kendiliğinden yapılabilen işlerin yedek formları ekran ortasında açık
+// durmaz; tek kapalı "Elle seçenekler" satırının altına iner (açılınca da haritayı daraltmaz).
+function elleSecenekler(...children) {
+  const details = companyDetails('Elle seçenekler');
+  details.classList.add('elle-secenekler');
+  details.dataset.elle = 'true';
+  details.append(...children);
+  return details;
 }
 
 function companyDetails(label) {
@@ -1690,6 +2357,18 @@ const workflowTemplates = [
     ['Tasarı', 'Araştırmacı', 'Kaynak dosyası', 'Sanatçı ve eseri için doğrulanabilir kaynaklar, tarih ve kaynak kesitlerini derle.', 'İddiaların kaynak ve erişim tarihi kayıtlı.'],
     ['Redaktör', 'Editör', 'Anlatım metni', 'Devralınan kaynaklarla anlatım metnini hazırla. Olgu, alıntı ve yorumu ayır.', 'Alıntılar kaynak kesitleriyle eşleşiyor.'],
     ['Kurgu', 'Video Kurgucusu', 'Görsel anlatım', 'Onaylı metin üzerinden sahne planı, ses bölümleri ve altyazı hazırla.', 'Metin sürümü ve sahne-ses eşleşmesi belli.']
+  ]},
+  {name:'Meczup Kitabı · Şiir, Redaksiyon ve Baskı Provası', steps:[
+    ['Redaktör', 'Editör', 'Bölüm ve yapı incelemesi', 'Asıl nüshayı (son hal) değiştirmeden çalışma kopyasında şiir sırasını, anlatı akışını ve bölüm geçişlerini değerlendir.', 'Asıl nüsha korundu; yapısal öneriler ayrı notta.'],
+    ['Redaktör', 'Redaktör', 'Dil ve imla kontrolü', 'Türkçe harf, dize kırımı, italik ve noktalama tutarlılığını yazarın ses ritmini bozmadan incele.', 'Yazım düzeltmeleri ile şiirsel tercihler ayrıldı.'],
+    ['Redaktör', 'Mizanpajcı', 'A5 baskı provası', 'Onaylı metin sürümünden okunabilir DOCX/A5 baskı provası ve iç kenar boşluğu kontrolünü hazırla.', 'Satır kırımları ve Türkçe karakterler doğrulandı.'],
+    ['Redaktör', 'Kitap Yayıncısı', 'Künye ve teslim listesi', 'Son prova, kapak, künye ve dağıtım hazırlığını tek kontrol listesinde topla.', 'Onaylı sürüm özeti ve teslim kalemleri tam.']
+  ]},
+  {name:'Ses ve Yankı · Tam Bölüm (Güfte → 2.5D Klip → Çok Dilli Yayın)', steps:[
+    ['Redaktör', 'Şair', 'Güfte ve ritim kilidi', 'Eserin son onaylı güftesini, dize ritmini ve çeviri için özel terim listesini sabitle.', 'Onaylı güfte sürümü ve terim sözlüğü kayıtlı.'],
+    ['Müzisyen', 'Müzisyen', 'Vokal ve ses master hazırlığı', 'Sıcak, doğal, orta bölge vokal tercihiyle düzenleme notlarını ve onaylı WAV master dosyasını bağla.', 'Onaylı WAV özeti ve süre doğrulandı.'],
+    ['Kurgu', 'Video Kurgucusu', '2.5D boyalı sahne ve altyazı', 'Mevcut boyalı kareler veya Flow klipleriyle 2 kare ön onaylı 2.5D kurguyu ve çok dilli SRT dosyalarını hazırla.', '2 kare onayı, -14 LUFS ses dengesi ve 6 soruluk jüri tamam.'],
+    ['social', 'Sosyal Medya Yayıncısı', 'Çok dilli yayın ve ölçüm', 'Mühürlü paketten YouTube (özel/publishAt + SRT + kapak), kısa kesit ve 1/3/7 gün ölçüm planını onaya sun.', 'Paket kimliği, dil izleri ve yayın kapsamı teyitli.']
   ]}
 ];
 
@@ -1709,111 +2388,10 @@ function workflowProgress(plan, openJob) {
   return section;
 }
 
-function workflowForm(work, refresh) {
-  const section = companyDetails('Yeni görev zinciri');
-  if (!work.rooms.length) return section;
-  const title = studioControl('input', {required:true, maxLength:120});
-  const stages = element('div');
-  const readers = new Map();
-  const create = studioForm('Zinciri başlat', async () => {
-    await api('/api/ekip-akisi', {work:work.id, title:title.value, stages:[...readers.values()].map(read => read())});
-    await refresh();
-  });
-  const add = studioButton('Adım ekle', () => appendStage());
-  function appendStage(template = []) {
-    if (readers.size >= 8) return;
-    const item = element('fieldset', '', 'studio-record');
-    const {room, agent} = companyTarget(work);
-    const [roomKey, agentName, stageTitle, instruction, checks] = template;
-    if (roomKey) {
-      room.value = roomKey;
-      room.dispatchEvent(new Event('change'));
-      agent.value = agentName;
-    }
-    const name = studioControl('input', {required:true, maxLength:120});
-    const brief = studioControl('textarea', {required:true, maxLength:1200, rows:2});
-    const due = studioControl('input', {type:'date'});
-    const criteria = studioControl('textarea', {maxLength:500, rows:2});
-    name.value = stageTitle || '';
-    brief.value = instruction || '';
-    criteria.value = checks || '';
-    const remove = studioButton('Adımı kaldır', () => {
-      if (readers.size <= 2) return;
-      readers.delete(item);
-      item.remove();
-    });
-    item.append(studioField('Oda', room), studioField('Ajan', agent),
-      studioField('Görev başlığı', name), studioField('Talimat', brief), studioField('Hedef tarih', due),
-      studioField('Denetim ölçütleri', criteria), remove);
-    readers.set(item, () => ({room:room.value, agent:agent.value, title:name.value,
-      brief:brief.value, due:due.value, review_criteria:criteria.value}));
-    stages.append(item);
-  }
-  appendStage();
-  appendStage();
-  const supported = workflowTemplates.filter(template => template.steps.every(([room]) => work.rooms.includes(room)));
-  if (supported.length) {
-    const preset = studioSelect([['', 'Şablon seç'], ...supported.map((item, index) => [String(index), item.name])]);
-    const apply = studioButton('Şablonu yükle', () => {
-      if (preset.value === '') return;
-      if ((title.value.trim() || [...readers.values()].some(read => read().title || read().brief)) &&
-          !window.confirm('Yazdığın adımlar bu şablonla değiştirilsin mi?')) return;
-      const template = supported[Number(preset.value)];
-      title.value = template.name;
-      stages.replaceChildren();
-      readers.clear();
-      for (const step of template.steps) appendStage(step);
-    });
-    create.form.append(studioField('İş akışı şablonu', preset), apply);
-  }
-  create.form.append(studioField('Zincir adı', title), stages, add, create.action);
-  section.append(create.form);
-  return section;
-}
-
 function operationCost(operation) {
   if (!operation.paid) return 'Ücretsiz';
   if (operation.estimate === null) return 'Maliyet bilinmiyor · ücret veya kredi gerekebilir';
   return 'Tahmini maliyet · ' + (operation.estimate / 1000).toLocaleString('tr-TR') + ' ' + operation.currency;
-}
-
-function operationForm(job, refresh) {
-  const section = companyDetails('İşlem ekle');
-  const name = studioControl('input', {required:true, maxLength:120});
-  const mode = studioSelect([['manual', 'Dış araç · elle çalıştır ve sonucu kaydet'], ['demo', 'Yerel deneme · sağlayıcıya bağlanmaz']]);
-  const tool = studioControl('input', {required:true, maxLength:120});
-  const fee = studioSelect([['paid', 'Ücretli veya maliyet bilinmiyor'], ['free', 'Ücretsiz olduğunu doğruladım']]);
-  const estimate = studioControl('input', {type:'number', min:0, step:0.001});
-  const currency = studioControl('input', {required:true, maxLength:40, value:'kredi'});
-  const demoName = studioControl('input', {maxLength:100, value:'deneme.txt'});
-  const content = studioControl('textarea', {maxLength:6000, rows:3, value:'Yerel deneme verisi. Gerçek üretim çıktısı değildir.'});
-  const manual = element('div');
-  const price = element('div');
-  price.append(studioField('Tahmini maliyet (bilinmiyorsa boş bırak)', estimate), studioField('Para veya kredi birimi', currency));
-  manual.append(studioField('Araç ve model', tool), studioField('Ücret durumu', fee), price);
-  const demo = element('div');
-  demo.append(studioField('Deneme çıktı dosyası adı', demoName), studioField('Deneme dosyasının içeriği', content));
-  const update = () => {
-    manual.hidden = mode.value !== 'manual';
-    demo.hidden = mode.value !== 'demo';
-    price.hidden = fee.value !== 'paid';
-    tool.required = mode.value === 'manual';
-    currency.required = mode.value === 'manual' && fee.value === 'paid';
-    demoName.required = content.required = mode.value === 'demo';
-  };
-  mode.addEventListener('change', update);
-  fee.addEventListener('change', update);
-  update();
-  const editor = studioForm('İşlemi kaydet', async () => {
-    await api('/api/ekip-islem', {job:job.id, name:name.value, mode:mode.value,
-      tool:tool.value, paid:mode.value === 'manual' && fee.value === 'paid', estimate:estimate.value,
-      currency:currency.value, demo_name:demoName.value, demo_content:content.value});
-    await refresh();
-  });
-  editor.form.append(element('p', 'İşlemler sırayla ilerler. Hata sonrası yalnız başarısız işlem yeniden denenir.'),
-    studioField('İşlem adı (ör. Kurgu veya Altyazı)', name), studioField('Çalışma biçimi', mode), manual, demo, editor.action);
-  section.append(editor.form);
-  return section;
 }
 
 function operationCard(operation, assets, refresh) {
@@ -1858,22 +2436,9 @@ function operationCard(operation, assets, refresh) {
     card.append(controls);
   }
   if (operation.state === 'Sonuç bekleniyor') {
-    card.append(element('p', 'Dış aracı elle çalıştır. Tamamlandığında dosyayı esere ekleyip aşağıdan seç; hata aldıysan nedenini kaydet.'));
-    const output = studioControl('textarea', {required:true, maxLength:3000, rows:2});
-    const asset = studioSelect([['', 'Yalnız metin çıktısı'], ...assets.filter(item => !item.url).map(item => [item.id, item.name])]);
-    const done = studioForm('İşlem çıktısını kaydet', async () => {
-      await api('/api/ekip-islem-sonuc', {id:operation.id, attempt:operation.attempt,
-        action:'complete', output:output.value, asset:asset.value});
-      await refresh();
-    });
-    done.form.append(studioField('Çıktı notu', output), studioField('Çıktı dosyası', asset), done.action);
-    const error = studioControl('textarea', {required:true, maxLength:2000, rows:2});
-    const failed = studioForm('İşlemi hatalı olarak kaydet', async () => {
-      await api('/api/ekip-islem-sonuc', {id:operation.id, attempt:operation.attempt, action:'fail', error:error.value});
-      await refresh();
-    });
-    failed.form.append(studioField('Hata nedeni', error), failed.action);
-    card.append(done.form, failed.form);
+    // M3b-2: elle "İşlem çıktısını kaydet / hatalı olarak kaydet" formları kalktı; yeni elle işlem açılmıyor
+    // ("İşlem ekle" de kalktı). Bu durum yalnız eski deneme verisinde görülür (0.86'ya kadar elle açılanlar).
+    card.append(element('p', 'Eski elle işlem (deneme verisi): sonucu elle girme kalktı, görev bu adımda bekler.'));
   }
   if (operation.attempts.length) {
     const history = companyDetails('İşlem denemeleri · ' + operation.attempts.length);
@@ -1894,12 +2459,23 @@ function companyJobCard(job, work, assets, refresh) {
   card.classList.add('studio-record');
   card.append(element('p', (roomNames[job.room] || job.room) + (job.agent ? ' · ' + job.agent : '') +
     (job.due ? ' · ' + job.due : '')), element('p', job.brief));
+  if (Array.isArray(job.chain) && job.chain.length) {
+    const chain = companyDetails('Görev zinciri · ' + job.chain.length + ' kayıt');
+    const entries = element('div', '', 'studio-list');
+    job.chain.forEach(entry => entries.append(element('p',
+      entry.sequence + '. ' + entry.sender + ' → ' + entry.recipient +
+      (entry.note ? ' · ' + entry.note.slice(0, 160) : ''))));
+    chain.append(entries);
+    card.append(chain);
+  }
   if(job.source_clip)card.append(sourceClipSummary(job.source_clip));
   const needsClip = job.room==='Kurgu' && !job.source_clip && job.source?.asset_name && /\.(wav|mp3|m4a|aac|ogg|flac)$/i.test(job.source.asset_name);
   if(needsClip && job.state==='Açık' && !job.versions.length){
     const clip=sourceClipFields({id:job.parent,versions:[{...job.source,version:job.parent_version}]}),bind=studioForm('Kaynak ses aralığını sabitle',async()=>{
       await api('/api/ekip-ses-araligi',{job:job.id,source_clip:clip.read()});await refresh();});
-    bind.form.append(clip.panel,bind.action);card.append(bind.form);
+    // M17-c5: aralık seçilmezse onaylı ses bütünüyle kullanılır (koruma yalnız sabit aralıkta); bir bölüm seçmek sahibin tercihi.
+    const elle=companyDetails('Elle seçenekler · sesin yalnız bir bölümünü kullan');
+    bind.form.append(clip.panel,bind.action);elle.append(element('p','Seçmezsen onaylı ses bütünüyle kullanılır.','sub'),bind.form);card.append(elle);
   }
   if (job.room === 'Kurgu' && job.agent) card.append(studioButton('Ajan iş tanımı ve kurallar', () =>
     showAgentSpecialization(work, job.agent, job.id)));
@@ -1949,7 +2525,7 @@ function companyJobCard(job, work, assets, refresh) {
     for (const operation of operations) section.append(operationCard(operation, assets, refresh));
     card.append(section);
   }
-  if (job.state === 'Açık' || job.state === 'Düzeltme istendi') card.append(operationForm(job, refresh));
+  // M3b-2: "İşlem ekle" formu kalktı; işlemleri Meczup'un zinciri ve bağlı araçlar açar.
   for (const item of job.versions) {
     if(item.bundle){const packageCard=companyDetails('Teslim v'+item.version+' · paket ve haklar');
       packageCard.append(element('p','Paket SHA-256 '+item.bundle.manifest_sha256));
@@ -2004,19 +2580,33 @@ function companyJobCard(job, work, assets, refresh) {
         ...(confirmClip ? {source_clip:job.source_clip,confirmed_source_clip:confirmClip.checked} : {})});
     });
     const confirmClip = job.room==='Kurgu' && job.source_clip ? studioControl('input',{type:'checkbox',required:true}) : null;
-    card.append(studioButton('Bu görev için ajan çalışması başlat', () => {
-      setTaskTarget(agentTaskRole(job.agent), job.agent);
-      taskCompanyJob = job.id;
-      taskRevisionOf = (job.agent_tasks || []).find(task => task.state === 'Onay bekliyor')?.id || '';
-      byId('task-work').value = work.id;
-      byId('title').value = job.title.slice(0,90);
+    // M17 (GEL-026-A2): görev formu yok — ekip işinin brifi aynen ajana gider, sonuç bu işe döner.
+    const startAgent = studioButton('Ajan çalışmasını başlat', async () => {
       const campaign = job.campaign;
       const selected = campaign?.brief ? '\nSeçilen kampanya brifi: ' + JSON.stringify(campaign.brief) : '';
       const instruction = job.brief + selected + (job.source ? '\nDevralınan teslim v' + job.parent_version + ': ' + job.source.note : '');
       if (instruction.length > 4000) throw new Error('Birleşik brif 4000 karakteri aşıyor. Kaynakları ve kampanya brifini kısaltıp yeniden başlat.');
-      byId('brief').value = instruction;
-      showComposer(true);
-    }));
+      const payload = {title:job.title.slice(0,90), brief:instruction, mode:window.geminiConnected ? 'gemini' : 'demo',
+        assigned_role:agentTaskRole(job.agent), work:work.id, route:'agent', room:'', company_job:job.id,
+        include_context:true, skill_ids:[], include_personal_context:false,
+        room_review:Boolean(window.geminiConnected && ownerPref('oda-degerlendirme')),
+        revision_of:(job.agent_tasks || []).find(task => task.state === 'Onay bekliyor')?.id || '',
+        request_id:newRequestId()};
+      const send = async extra => {
+        const review = await api('/api/gorev-onizle', {...payload, ...extra});
+        return api('/api/gorev', {...payload, ...extra, context_approval:review.approval});
+      };
+      try { await send({}); }
+      catch (error) {
+        if (!error.data?.consent_required) throw error;
+        const extra = payload.room_review ? ' Ek ücretli oda Gemini denetimi de yapılacak.' : '';
+        if (!await askInline('Bu ajan çalışması ücretli model kullanıyor.' + extra + ' Gönderilsin mi?', startAgent, 'Gönder')) return;
+        await send({consent:true});
+      }
+      notify('Ajan çalışması başladı; sonuç bu işe gelecek.');
+      await refresh();
+    });
+    card.append(startAgent);
     delivery.form.append(studioField('Teslim notu', note), studioField('Teslim dosyası', asset), delivery.action);
     if(confirmClip)delivery.form.insertBefore(studioField('Kurgu çıktısının bu ses sürümü ve aralığıyla üretildiğini doğruluyorum',confirmClip),delivery.action);
     if (sources.length) delivery.form.insertBefore(studioField('Teslimin üretildiği ajan çalışması',source),delivery.action);
@@ -2070,6 +2660,88 @@ function companyJobCard(job, work, assets, refresh) {
   return card;
 }
 
+function goalStateLabel(state) {
+  return ({planned:'Planlandı',running:'Çalışıyor',paused:'Duraklatıldı',
+    awaiting_approval:'Onay bekliyor',completed:'Tamamlandı',
+    cancelled:'İptal edildi',expired:'Süresi doldu'})[state] || state;
+}
+
+async function autonomousGoalPanel(work, refresh) {
+  // M3b-2 (sahip, 21:35): elle hedef tezgâhı (hedef sözleşmesi, adım yazma, görev bağlama, yerel taslak,
+  // metin kontrolü, önizle → gönder, tek taslak üretme, kanıt girme, ilerleme kaydı, hedefi tamamlama) kalktı.
+  // Hedefleri Meczup'un zinciri açar; adımları süreli yürütücü kendisi eşitler, yürütür ve kapatır
+  // (personal_runtime → integrated_production.sync). Burada durum ve sahibin kararları kalır.
+  const result = await api(queryPath('/api/otonom-hedef', {work:work.id}));
+  const section = companyDetails('Meczup’un yürüttüğü hedefler · ' + result.goals.length);
+  if (!result.goals.length) section.append(element('p', 'Yürüyen hedef yok.'));
+  const nextLabels = {closed:'Hedef kapandı', expired:'Süre doldu',
+    approval_required:'Ayrı işlem onayı gerekiyor', paused:'Duraklatıldı',
+    plan_required:'Meczup planı bekleniyor', ready_to_start:'Başlatılmaya hazır',
+    await_delivery_approval:'Onaylı teslim bekleniyor',
+    verify_approved_delivery:'Onaylı teslim doğrulanıyor',
+    revision_requested:'Görev için düzeltme istenmiş',
+    assignment_invalid:'Görev bağlantısı artık geçerli değil',
+    assign_existing_job:'Görev bağlanıyor',
+    ready_to_complete:'Tamamlanmak üzere'};
+  for (const item of result.goals) {
+    const card = companyDetails(item.goal.slice(0, 100) + ' · ' + goalStateLabel(item.state));
+    card.append(element('p', 'Bitiş sınırı · ' + studioDate(item.deadline)),
+      element('p', 'Kabul ölçütleri · ' + item.acceptance.join(' · ')));
+    if (item.report.length) {
+      const evidence = companyDetails('İlerleme ve kanıtlar · ' + item.report.length);
+      for (const entry of item.report) {
+        if (typeof entry === 'string') evidence.append(element('p', entry));
+        else evidence.append(element('p', (entry.at ? studioDate(entry.at) + ' · ' : '') +
+          entry.note + (entry.evidence ? ' · ' + entry.evidence : '')));
+      }
+      card.append(evidence);
+    }
+    // Adımlar bölüm açılınca yüklenir (ayrı "göster" düğmesi yok).
+    const steps = companyDetails('Hedef adımları');
+    let loaded = false;
+    steps.addEventListener('toggle', async () => {
+      if (!steps.open || loaded) return;
+      loaded = true;
+      try {
+        const detail = await api(queryPath('/api/otonom-hedef', {work:work.id, id:item.id}));
+        const report = detail.status_report, next = report.next_action;
+        steps.append(element('p', 'Doğrulanan adım: ' + report.completed_steps + '/' + report.total_steps +
+          ' · Sıradaki: ' + (nextLabels[next.kind] || next.kind)));
+        if (!detail.steps.length) steps.append(element('p', 'Adımlar Meczup’un planından gelecek.'));
+        for (const step of detail.steps) {
+          const row = element('p', (step.position + 1) + '. ' + step.title + ' · ' +
+            step.room + ' / ' + step.agent + ' · ' + step.status);
+          steps.append(row);
+          if (step.job) steps.append(studioButton('Bu ekip görevini aç', async () => {
+            const {assets} = await api(queryPath('/api/eser', {work:work.id}));
+            await showCompany(work, assets, step.job);
+          }));
+        }
+      } catch (error) {
+        loaded = false;
+        steps.append(element('p', error.message));
+      }
+    });
+    card.append(steps);
+    const actions = element('div', '', 'studio-row');
+    const available = item.state === 'planned' ? ['start','cancel'] :
+      item.state === 'running' ? ['pause','cancel'] :
+      item.state === 'paused' ? ['resume','cancel'] :
+      item.state === 'awaiting_approval' ? ['cancel'] : [];
+    const labels = {start:'Başlat',pause:'Duraklat',resume:'Sürdür',cancel:'İptal'};
+    for (const action of available) {
+      actions.append(studioButton(labels[action], async () => {
+        await api('/api/otonom-hedef', {work:work.id, id:item.id, action});
+        await refresh();
+      }));
+    }
+    if(item.state==='awaiting_approval')card.append(approvalResolution(work,item.id,refresh));
+    card.append(actions);
+    section.append(card);
+  }
+  return section;
+}
+
 async function showCompany(project, assets, selectedJob = '') {
   const [{rooms:companyRooms}, status] = await Promise.all([
     api('/api/eserler'), api(queryPath('/api/ekip', {work:project.id, job:selectedJob}))
@@ -2088,12 +2760,8 @@ async function showCompany(project, assets, selectedJob = '') {
     panel.append(studioButton('Tüm ekip akışı', () => showCompany(project, assets)), card);
     return;
   }
-  const jobs = companyDetails('Yeni ekip görevi');
-  jobs.append(companyJobForm(work, async fields => {
-    await api('/api/ekip', {work:work.id, ...fields});
-    await refresh();
-  }, false));
-  panel.append(workflowForm(work, refresh), jobs);
+  // M3b-2: "Yeni ekip görevi" ve elle zincir formu kalktı; işi Meczup kurar (M2b), özel yol Meczup'a söylenir.
+  panel.append(await autonomousGoalPanel(work, refresh));
   for (const plan of status.workflows) {
     panel.append(workflowProgress(plan, id => showCompany(project, assets, id)));
   }
@@ -2102,37 +2770,20 @@ async function showCompany(project, assets, selectedJob = '') {
   const method = companyDetails('Ajan yöntemleri');
   for (const item of status.methods) method.append(element('p', item.agent + ' · v' + item.version + ' · ' + item.note),
     element('p', item.checks));
-  const {room, agent} = companyTarget(work, true);
-  const note = studioControl('textarea', {required:true, maxLength:2400});
-  const checks = studioControl('textarea', {required:true, maxLength:1200});
-  const save = studioForm('Yöntemi kaydet', async () => {
-    await api('/api/ekip-yontem', {work:work.id, room:room.value, agent:agent.value, note:note.value, checks:checks.value});
-    await refresh();
-  });
-  save.form.append(studioField('Oda', room), studioField('Ajan', agent),
-    studioField('Çalışma yöntemi', note), studioField('Teslim kontrol ölçütleri', checks), save.action);
-  method.append(save.form);
+  // M3b-2: yöntem formu kalktı; ajan yöntemi düzeltmelerden ve onaylardan öğrenilir (M2c, ajan uzmanlaşması).
+  if (!status.methods.length) method.append(element('p', 'Kayıtlı yöntem yok.'));
 
   const money = companyDetails('Proje bütçesi');
   const format = cents => new Intl.NumberFormat('tr-TR', {style:'currency', currency:'TRY'}).format(cents / 100);
   money.append(element('p', format(status.spent) + ' gider · ' + (status.budget === null ? 'Bütçe girilmedi' : format(status.budget) + ' bütçe')));
-  const amount = studioControl('input', {type:'number', min:'0.01', max:1000000000, step:'0.01', required:true});
-  const action = studioSelect([['limit', 'Bütçe belirle'], ['cost', 'Gider kaydet']]);
-  const reason = studioControl('input', {maxLength:300});
-  const saveCost = studioForm('Kaydet', async () => {
-    await api('/api/ekip-butce', {work:work.id, action:action.value, cents:Math.round(Number(amount.value)*100), note:reason.value});
-    await refresh();
-  });
-  saveCost.form.append(studioField('İşlem', action), studioField('Tutar (TL)', amount),
-    studioField('Gider açıklaması', reason), saveCost.action);
-  money.append(saveCost.form);
+  // M3b-2: elle gider/bütçe formu kalktı; ödemeler ve gelirler eserin Muhasebe'sinde, model harcaması Ayarlar → Kurallar ve kurulum'da kendiliğinden.
   const audit = companyDetails('İşlem geçmişi');
   for (const item of status.events) audit.append(element('p', studioDate(item.created) + ' · ' + item.action + ' · ' + item.note));
   panel.append(method, evaluationControls(work, status.evaluations, status.evaluation_models, refresh, status.jobs), money,
     editorialControls(work, status, refresh), audit);
 }
 
-function modelUsageControls(data) {
+function modelUsageControls(data, reload = showSetup) {
   const panel = companyDetails('Model bütçesi ve kullanım');
   const usd = micros => micros === null ? 'Tutar belirsiz' :
     new Intl.NumberFormat('tr-TR', {style:'currency', currency:'USD', maximumFractionDigits:6}).format(micros / 1000000);
@@ -2150,13 +2801,13 @@ function modelUsageControls(data) {
   showBalance();
   const budget = studioForm('Model bütçesini kaydet', async () => {
     await api('/api/model-butce', {work:selected.value, micros:Math.round(Number(amount.value)*1000000)});
-    await showManagement();
+    await reload();
   });
   budget.form.append(studioField('Eser veya genel görev', selected), balance,
     studioField('Model bütçesi (USD)', amount), budget.action);
   const remove = studioButton('Model sınırını kaldır', async () => {
     await api('/api/model-butce', {work:selected.value, remove:true});
-    await showManagement();
+    await reload();
   });
   panel.append(budget.form, remove);
   for (const item of data.model_usage) {
@@ -2166,19 +2817,8 @@ function modelUsageControls(data) {
     if (item.input_tokens !== null) card.append(element('p',
       item.input_tokens + ' giriş / ' + item.output_tokens + ' çıkış tokenı (düşünme dahil)'));
     if (item.note) card.append(element('p', item.note));
-    if (item.state === 'Belirsiz') {
-      const details = companyDetails('Sağlayıcı kullanımını teyit et');
-      const actual = studioControl('input', {type:'number', min:0, max:20000000, step:'0.000001', required:true});
-      const note = studioControl('input', {maxLength:300, required:true});
-      const confirm = studioForm('Teyidi kaydet', async () => {
-        await api('/api/model-kullanim-teyit', {id:item.id, micros:Math.round(Number(actual.value)*1000000), note:note.value});
-        await showManagement();
-      });
-      confirm.form.append(studioField('Sağlayıcıdaki tutar (USD)', actual),
-        studioField('Teyit notu', note), confirm.action);
-      details.append(confirm.form);
-      card.append(details);
-    }
+    // M3b-3: elle "Teyidi kaydet" kalktı; belirsiz kayıt 24 saat sonra ayrılan üst sınırla kendiliğinden kapanır.
+    if (item.state === 'Belirsiz') card.append(element('p', 'Sağlayıcı kullanımı okunamadı; 24 saat içinde ayrılan üst sınırla kapanır.'));
     panel.append(card);
   }
   return panel;
@@ -2207,12 +2847,18 @@ async function showWorkAnalysis(id) {
   else {
     const url = studioControl('input', {type:'url', required:true, maxLength:2000,
       value:data.reports[0] ? 'https://www.youtube.com/watch?v=' + data.reports[0].video : ''});
-    const fetchReport = studioForm('Son 28 günü sorgula ve kaydet', async () => {
+    // M3b-5b: "sorgula ve kaydet" + ayrı "Günlük takibi aç" aynı işin iki adımıydı; artık tek adım: ilk ölçüm
+    // alınır, video her gün kendiliğinden ölçülür (tracking_cycle). İstemezsen aşağıdan "Takibi durdur".
+    const fetchReport = studioForm('Bu videoyu esere bağla ve takip et', async () => {
       await api('/api/youtube-analiz', {account:data.account.id, work:work.id, video_url:url.value});
+      await api('/api/youtube-takip', {work:work.id, account:data.account.id, video_url:url.value, enabled:true});
       await showWorkAnalysis(work.id);
     });
     fetchReport.form.append(studioField('YouTube video bağlantısı', url), fetchReport.action);
-    panel.append(element('p', 'Bağlı kanal · ' + data.account.title), fetchReport.form);
+    // M21: Atölye'den yayımlanan videolar kendiliğinden esere bağlanır ve takibe girer (work_reporting.auto_track);
+    // başka bir videoyu bağlamak sohbette de olur (d2 türü video). Form yalnız kapalı Elle'de.
+    panel.append(element('p', 'Bağlı kanal · ' + data.account.title + ' · Atölye’den yayımlanan videolar kendiliğinden esere bağlanır ve her gün ölçülür.'),
+      elleSecenekler(fetchReport.form));
   }
 
   if (data.tracking.length) {
@@ -2234,20 +2880,11 @@ async function showWorkAnalysis(id) {
   }
 
   if (!data.reports.length) panel.append(element('p', 'Bu esere ait kayıtlı YouTube ölçümü yok.'));
-  const offeredTracking = new Set(data.tracking.map(item => item.account + '/' + item.video));
   for (const report of data.reports) {
     const card = element('article', '', 'studio-record');
     const url = 'https://www.youtube.com/watch?v=' + report.video;
     const period = report.start + ' – ' + report.end;
     card.append(studioLink(report.title, url), element('p', period + ' · Son sorgu ' + studioDate(report.checked)));
-    const target = report.account + '/' + report.video;
-    if (report.account === data.account?.id && !offeredTracking.has(target)) {
-      offeredTracking.add(target);
-      card.append(studioButton('Günlük takibi aç', async () => {
-        await api('/api/youtube-takip', {work:work.id, account:report.account, video_url:url, enabled:true});
-        await showWorkAnalysis(work.id);
-      }));
-    }
     const metrics = report.metrics;
     if (!metrics) {
       card.append(element('p', 'YouTube bu dönem için veri döndürmedi.'));
@@ -2256,19 +2893,26 @@ async function showWorkAnalysis(id) {
         ' dakika izlenme · +' + metrics.subscribersGained + ' / −' + metrics.subscribersLost + ' abone';
       const source = 'YouTube Analytics · ' + report.title + ' · ' + period + '\n' + summary + '\n' + url;
       card.append(element('p', summary));
-      if (work.rooms.includes('marketing')) {
-        card.append(studioButton('Kampanya taslağına al', () => showCampaigns({
+      {
+        // M17-c6: Pazarlama erişimi yoksa iş verilince kendisi açılır (Meczup işe göre oda açtığı gibi).
+        card.append(studioButton('Kampanya taslağına al', async () => { await ensureWorkRoom(work, 'marketing'); return showCampaigns({
           work:work.id, title:(work.title + ' · YouTube tanıtımı').slice(0,120), channel:'YouTube',
           url, plan:source
-        })), studioButton('Pazarlama ajanıyla değerlendir', () => showConversation(
+        }); }), studioButton('Pazarlama ajanıyla değerlendir', async () => { await ensureWorkRoom(work, 'marketing'); return showConversation(
           'marketing', 'Kampanya Stratejisti', work.id, null,
-          'Bu ölçüme dayanarak hedef, başarı ölçütü ve bütçe üst sınırı içeren bir kampanya taslağı öner.\n' + source)));
-      } else {
-        card.append(studioButton('Esere Pazarlama erişimi ekle', () => showWorks(work)));
+          'Bu ölçüme dayanarak hedef, başarı ölçütü ve bütçe üst sınırı içeren bir kampanya taslağı öner.\n' + source); }));
       }
     }
     panel.append(card);
   }
+}
+
+// M17-c6: bir iş bir odaya gidiyorsa ve eserde o oda kapalıysa erişim kendisi açılır (yerel kayıt, harcama yok).
+async function ensureWorkRoom(work, room) {
+  if (work.rooms.includes(room)) return;
+  const rooms = [...work.rooms, room];
+  await api('/api/eser', {id:work.id, title:work.title, kind:work.kind, rooms});
+  work.rooms = rooms;
 }
 
 function ledgerAmount(amount, currency, scale) {
@@ -2449,7 +3093,7 @@ async function showManagement() {
   if (data.gemini_waiting) interrupted.append(element('p',
     data.gemini_waiting + ' görev Gemini oturumu açılınca devam edecek.'));
   interrupted.open ||= data.gemini_waiting > 0;
-  panel.append(interrupted, modelUsageControls(data));
+  panel.append(interrupted);
   const deadlines = companyDetails('Görev tarihleri');
   deadlines.open = data.deadlines.length > 0;
   if (!data.deadlines.length) deadlines.append(element('p', 'Tarih verilmiş açık görev yok.'));
@@ -2466,7 +3110,17 @@ async function showManagement() {
   if (worker.last_success) health.append(element('p', 'Son başarılı kontrol · ' + studioDate(worker.last_success)));
   if (worker.last_error_at) health.append(element('p',
     'Son işçi hatası · ' + studioDate(worker.last_error_at) + ' · ' + worker.last_error));
-  health.append(studioButton('Yönetimi yenile', () => showManagement()));
+  // M13: "Yönetimi yenile" yerine olayla (sahip bir alana yazarken beklenir).
+  const manage = degisinceCalistir(() => {
+    // Sahip bir alana yazıyor ya da bir bölümü açmışsa yeniden çizilmez (açtığı yer kapanmasın); sonra bakılır.
+    const view = publications.closest('dialog, section') || publications;
+    const active = document.activeElement;
+    if ((active && view.contains(active) && active.matches('input, textarea, select')) || view.querySelector('details[open]')) {
+      setTimeout(() => manage.simdi(), 5000); return;
+    }
+    manage.durdur();
+    return showManagement();
+  }, {dugum: health, yedek: 60000});
   publications.append(health);
   if (!data.publications.length) publications.append(element('p', 'İşlem bekleyen yayın yok.'));
   if (data.publication_attention) publications.append(element('p',
@@ -2482,21 +3136,80 @@ async function showManagement() {
   }
   publications.append(studioButton('Yayın takvimine git', () => showPublication()));
   panel.append(deadlines, publications);
-  const analytics = companyDetails('YouTube performansı');
+  const analytics = companyDetails('YouTube performansı · son 28 gün');
   if (!data.youtube) analytics.append(element('p', 'Yayın takviminde YouTube kanalını bağla.'));
   else {
+    // M3b-5b: "Son 28 günü sorgula" düğmesi yok; bölüm açılınca kanal özeti kendiliğinden okunur (salt okuma, 0 token).
     const report = element('div');
-    analytics.append(studioButton('Son 28 günü sorgula', async () => {
-      const result = await api('/api/youtube-analiz', {account:data.youtube.id});
-      const metrics = result.metrics;
-      report.replaceChildren(element('p', result.account.title + ' · ' + result.start + ' – ' + result.end));
-      report.append(element('p', metrics ?
-        metrics.views + ' görüntülenme · ' + metrics.estimatedMinutesWatched + ' dakika izlenme · ' +
-        metrics.subscribersGained + ' kazanılan, ' + metrics.subscribersLost + ' kaybedilen abone' :
-        'YouTube bu aralık için veri döndürmedi.'));
-    }), report);
+    report.append(element('p', 'Açınca kanalın son 28 günü okunur.', 'sub'));
+    let loaded = false;
+    analytics.addEventListener('toggle', () => {
+      if (!analytics.open || loaded) return;
+      loaded = true;
+      report.replaceChildren(element('p', 'YouTube okunuyor…', 'sub'));
+      api('/api/youtube-analiz', {account:data.youtube.id}).then(result => {
+        const metrics = result.metrics;
+        report.replaceChildren(element('p', result.account.title + ' · ' + result.start + ' – ' + result.end));
+        report.append(element('p', metrics ?
+          metrics.views + ' görüntülenme · ' + metrics.estimatedMinutesWatched + ' dakika izlenme · ' +
+          metrics.subscribersGained + ' kazanılan, ' + metrics.subscribersLost + ' kaybedilen abone' :
+          'YouTube bu aralık için veri döndürmedi.'));
+      }, error => { loaded = false; report.replaceChildren(element('p', error.message, 'studio-error')); });
+    });
+    analytics.append(report);
   }
   panel.append(analytics);
+  if (typeof renderMemorySection === 'function') {
+    panel.append(renderMemorySection());
+  }
+  // M3b-5b: otonomi/bütçe kuralları, güven, kalıp, eşik, model bütçesi, gece yedeği ve MP4 istasyonu
+  // bir kez kurulan şeyler: Ayarlar → Kurallar ve kurulum (showSetup). Yönetim yalnız olup biteni gösterir.
+  panel.append(element('p', 'Kurallar, bütçe, gündem kaynakları, yedek ve MP4 istasyonu: Ayarlar → Kurallar ve kurulum.', 'sub'));
+  if (typeof renderScorecardSection === 'function') panel.append(renderScorecardSection());
+  // S21 + S20: kapsam freni kutusu ve otomatik hata kaydı
+  if (typeof renderNextRoundSection === 'function') panel.append(renderNextRoundSection());
+  if (typeof renderErrorLogSection === 'function') panel.append(renderErrorLogSection());
+  // S16: kabul sihirbazı (rapor ve GitHub hata taslakları burada da)
+  if (typeof renderAcceptanceSection === 'function') panel.append(renderAcceptanceSection());
+}
+
+// M3b-5b (karar kuralı 7: bir kez kurulan → Ayarlar): kuralları, bütçeyi, gündem kaynaklarını ve takvimi,
+// cihaz kurulumlarını tek yerde toplar. Çalışma ekranlarında (Yönetim, Yayın takvimi, bölüm) kurulum formu kalmaz.
+async function showSetup() {
+  const data = await api('/api/yonetim');
+  const panel = studioSection('Kurallar ve kurulum');
+  panel.append(element('p', 'Bir kez kurulup arada değiştirilen şeyler. İşlerin kendisi Bugün’de, Yönetim’de ve eserlerde.', 'sub'));
+  if (typeof renderAutonomySettingsSection === 'function') panel.append(renderAutonomySettingsSection(() => showSetup()));
+  panel.append(modelUsageControls(data, showSetup));
+  panel.append(freeLimitControls());
+  if (typeof renderLivingAutomationSection === 'function') panel.append(renderLivingAutomationSection(() => showSetup(), 'setup'));
+  // S7: gece yedeği (kendiliğinden; burada yalnız hedef, parola, durum ve geri getirme)
+  if (typeof renderNightlyBackupSection === 'function') panel.append(renderNightlyBackupSection());
+  // S8: MP4 istasyonu (eşli bilgisayar; iş kendiliğinden sıraya girer)
+  if (typeof renderMp4StationSection === 'function') panel.append(renderMp4StationSection());
+}
+
+// M3b-5b: ücretsiz kaynak %99 freni eskiden her eserin bölüm ekranındaydı (genel bir ayar). Gemini için kendiliğinden
+// kurulur; burada yalnız başka bir ücretsiz kaynağa elle sınır eklenir.
+function freeLimitControls() {
+  const box = companyDetails('Ücretsiz kaynak %99 freni');
+  const list = element('div');
+  const res = studioControl('input', {required:true, maxLength:80});
+  const lbl = studioControl('input', {required:true, maxLength:120});
+  const cap = studioControl('input', {type:'number', min:1, value:'1000', required:true});
+  const load = async () => {
+    const data = await api('/api/orkestra');
+    list.replaceChildren(...(data.free_limits || []).map(lim => element('p',
+      lim.label + ' (' + lim.period + '): ' + lim.used_units + '/' + lim.hard_ceiling_99 + ' (üst sınır ' + lim.limit_units + ')')));
+  };
+  const form = studioForm('Ücretsiz %99 sınırını kaydet', async () => {
+    await api('/api/orkestra-islem', {action:'free_limit', resource:res.value, label:lbl.value, limit_units:Number(cap.value), used_units:0});
+    await load();
+  });
+  form.form.append(studioField('Kaynak kimliği', res), studioField('Kaynak adı', lbl), studioField('Ücretsiz toplam sınır', cap), form.action);
+  box.append(element('p', 'Gemini bağlanınca ücretsiz kota için %99 freni kendiliğinden kurulur.', 'sub'), list, form.form);
+  box.addEventListener('toggle', () => { if (box.open) load().catch(error => list.replaceChildren(element('p', error.message, 'studio-error'))); });
+  return box;
 }
 
 function deliveryReviewControls(job, version, refresh) {
@@ -2532,64 +3245,37 @@ function deliveryReviewControls(job, version, refresh) {
   });
   review.form.append(studioField('Denetçi adı', reviewer), studioField('Sonuç', verdict),
     ...Object.values(checks).map(field => studioField(field.label,field.input)), studioField('Denetim bulguları', note), review.action);
-  tools.append(save.form, review.form);
+  // M17-c5: kampanya işinde fırsat kaynağı teslimde kendisi bağlanır (delivery_review.auto_claims); başka kaynak eklemek sahibin seçimi.
+  const extra = companyDetails('Elle seçenekler · başka kaynak ekle');
+  extra.append(save.form);
+  tools.append(extra, review.form);
   return tools;
 }
 
 function editorialControls(work, status, refresh) {
+  // M3b-2 (sahip, 21:35): elle hafıza incelemesi ("İncelemeyi kaydet") ve elle ölçüm ("Ölçümü kaydet")
+  // formları kalktı. Platform ölçümleri eserin Performans bölümünde: takipteki videoların raporunu işçi
+  // kendiliğinden çeker (work_reporting.tracking_cycle). Hafıza düzeltmesi Meczup'un Hafızası'nda karardır.
+  // Eski elle ölçümler aşağıda okunur kalır.
   const section = companyDetails('Hafıza bakımı ve ölçüm');
-  const memory = companyDetails('Gözden geçirilecek hafıza kayıtları');
+  const memory = companyDetails('Gözden geçirilecek hafıza kayıtları · ' + status.memories.length);
   if (!status.memories.length) memory.append(element('p', 'İnceleme bekleyen kayıt yok.'));
   for (const item of status.memories) {
-    const card = companyDetails(item.flags.join(' · ') + ' · ' + item.kind);
-    card.append(element('p', item.note), element('p', studioDate(item.created)));
+    const card = element('article', '', 'studio-record');
+    card.append(element('strong', item.flags.join(' · ') + ' · ' + item.kind), element('p', item.note),
+      element('p', studioDate(item.created)));
     if (item.url) card.append(studioLink('Kaynağı aç', item.url));
     if (item.review_note) card.append(element('p', 'Son inceleme · ' + item.review_note));
-    const note = studioControl('input', {required:true, maxLength:1000});
-    const next = studioControl('input', {required:true, type:'date'});
-    const check = studioForm('İncelemeyi kaydet', async () => {
-      await api('/api/ekip-hafiza-bakim', {work:work.id, memory:item.id, note:note.value, review_after:next.value});
-      await refresh();
-    });
-    check.form.append(studioField('İnceleme notu', note), studioField('Sonraki kontrol tarihi', next), check.action);
-    card.append(check.form);
     memory.append(card);
   }
-  const measurements = companyDetails('Başlangıç ve yayın sonrası ölçüm');
+  const measurements = companyDetails('Başlangıç ve yayın sonrası ölçüm · ' + status.measurements.length);
+  if (!status.measurements.length) measurements.append(element('p', 'Platform ölçümleri eserin Performans bölümünde.'));
   for (const item of status.measurements) {
     const result = companyDetails(item.series + ' · ' + item.phase + ' · ' + item.observed);
     result.append(element('p', item.metric + ' · ' + item.value), element('p', item.method));
     if (item.url) result.append(studioLink('Ölçüm kaynağını aç', item.url));
     measurements.append(result);
   }
-  const series = studioControl('input', {required:true, maxLength:100});
-  const phase = studioSelect(['Başlangıç','Sonraki ölçüm','Ölçülemedi'].map(name => [name, name]));
-  const metric = studioControl('input', {required:true, maxLength:100});
-  const method = studioControl('textarea', {required:true, maxLength:800, rows:2});
-  const observed = studioControl('input', {type:'date', required:true});
-  const value = studioControl('input', {required:true, maxLength:300});
-  const url = studioControl('input', {type:'url', maxLength:2000});
-  const baseline = studioSelect([['', 'Elle gir'], ...status.measurements.filter(item => item.phase === 'Başlangıç')
-    .map(item => [item.id, item.series + ' · ' + item.metric + ' · ' + item.observed])]);
-  baseline.addEventListener('change', () => {
-    const selected = status.measurements.find(item => item.id === baseline.value);
-    if (selected) {
-      series.value = selected.series;
-      metric.value = selected.metric;
-      method.value = selected.method;
-      phase.value = 'Sonraki ölçüm';
-    }
-  });
-  const save = studioForm('Ölçümü kaydet', async () => {
-    await api('/api/ekip-olcum', {work:work.id, series:series.value, phase:phase.value, metric:metric.value,
-      method:method.value, observed:observed.value, value:value.value, url:url.value});
-    await refresh();
-  });
-  save.form.append(studioField('Başlangıç kaydından doldur', baseline), studioField('Deney veya yayın', series),
-    studioField('Aşama', phase), studioField('Ölçüt', metric), studioField('Yöntem ve kapsam', method),
-    studioField('Ölçüm tarihi', observed), studioField('Sonuç veya ölçülememe nedeni', value),
-    studioField('Kaynak bağlantısı', url), save.action);
-  measurements.append(save.form);
   section.append(memory, measurements);
   return section;
 }
@@ -2597,21 +3283,7 @@ function editorialControls(work, status, refresh) {
 function evaluationControls(work, cases, models, refresh, jobs = [], includeControls = true) {
   const section = companyDetails('Ajan değerlendirmeleri');
   if (includeControls) section.append(kurguAudioControls(work, jobs, refresh),kurguSubtitleControls(work, jobs, refresh),kurguRoughcutControls(work, jobs, refresh));
-  const {room, agent} = companyTarget(work, true);
-  const title = studioControl('input', {required:true, maxLength:120});
-  const input = studioControl('textarea', {required:true, maxLength:2500, rows:3});
-  const expected = studioControl('textarea', {required:true, maxLength:1600, rows:2});
-  const saveCase = studioForm('Örneği kaydet', async () => {
-    await api('/api/ajan-ornek', {work:work.id, room:room.value, agent:agent.value, title:title.value,
-      input:input.value, expected:expected.value});
-    await refresh();
-  });
-  saveCase.form.append(studioField('Oda', room), studioField('Ajan', agent), studioField('Örnek adı', title),
-    studioField('Aynı değerlendirmelerde kullanılacak girdi', input), studioField('Beklenen sonuç', expected),
-    saveCase.action);
-  const create = companyDetails('Yeni değerlendirme örneği');
-  create.append(saveCase.form);
-  section.append(create);
+  // M3b-2: elle "yeni değerlendirme örneği" formu kalktı; örnekler Kurgu araçlarının kendi koşularından gelir.
   for (const item of cases) {
     const card = companyDetails(item.title + ' · ' + item.agent);
     card.append(element('p', item.input), element('p', 'Beklenen · ' + item.expected));
@@ -2621,7 +3293,7 @@ function evaluationControls(work, cases, models, refresh, jobs = [], includeCont
       const duration = run.elapsed_ms == null ? '' : ' · ' + (run.elapsed_ms / 1000).toFixed(1) + ' sn';
       result.append(element('p', studioDate(run.created) + duration));
       if (!run.audio_evidence && !run.media_evidence) result.append(element('p', run.output));
-      if (run.media_evidence) result.append(kurguMediaResult(run));
+      if (run.media_evidence) result.append(kurguMediaResult(run,work));
       if (run.audio_evidence) {
         const report = run.audio_evidence;
         const proof = companyDetails('Ses okuma kanıtı ve sahne zaman çizelgesi');
@@ -2635,9 +3307,10 @@ function evaluationControls(work, cases, models, refresh, jobs = [], includeCont
         raw.style.overflowWrap = 'anywhere';
         const measurements = companyDetails('Ölçüm günlüğü ve kullanılan iş tanımı');
         measurements.append(raw);
-        proof.append(measurements);
-        proof.append(studioButton('Kanıtı JSON olarak indir', () =>
+        const devProof = companyDetails('Diğer · geliştirici kanıtı');
+        devProof.append(measurements, studioButton('Kanıtı JSON olarak indir', () =>
           downloadBlob(new Blob([JSON.stringify(report, null, 2)], {type:'application/json'}), 'KURGU-01-' + run.id + '.json')));
+        proof.append(devProof);
         result.append(proof);
       }
       if (run.verdict === 'Değerlendirme bekliyor') {
@@ -2654,7 +3327,6 @@ function evaluationControls(work, cases, models, refresh, jobs = [], includeCont
       }
       card.append(result);
     }
-    const version = studioSelect([['0', 'Temel yöntem'], ...item.versions.map(row => [String(row.version), 'v' + row.version])]);
     const versions = [['0', 'Temel yöntem'], ...item.versions.map(row => [String(row.version), 'v' + row.version])];
     if (Object.keys(models).length) card.append(evaluationRunner(item, versions, models, refresh));
     else card.append(element('p', 'Gemini ile çalıştırmak için ana cihazda Gemini bağlantısını kur.'));
@@ -2662,19 +3334,8 @@ function evaluationControls(work, cases, models, refresh, jobs = [], includeCont
       card.append(element('p', studioDate(request.started) + ' · ' + request.status +
         (request.error ? ' · ' + request.error : '')));
     }
-    const model = studioControl('input', {required:true, maxLength:120});
-    const output = studioControl('textarea', {required:true, maxLength:4500, rows:3});
-    const verdict = studioSelect(['Geçmedi', 'Kısmen geçti', 'Geçti'].map(label => [label, label]));
-    const note = studioControl('textarea', {required:true, maxLength:1500, rows:2});
-    const saveRun = studioForm('Karşılaştırma sonucunu kaydet', async () => {
-      await api('/api/ajan-degerlendir', {case_id:item.id, method_version:Number(version.value),
-        model:model.value, output:output.value, verdict:verdict.value, note:note.value});
-      await refresh();
-    });
-    saveRun.form.append(studioField('Yöntem sürümü', version), studioField('Model veya model sürümü', model),
-      studioField('Üretilen yanıt', output), studioField('Sonuç', verdict),
-      studioField('Değerlendirme gerekçesi', note), saveRun.action);
-    card.append(saveRun.form);
+    // M3b-2: başka araçta üretilen yanıtı elle yazma formu ("Karşılaştırma sonucunu kaydet") kalktı;
+    // koşular Atölye'nin kendi çalıştırmasıyla kaydedilir.
     section.append(card);
   }
   return section;
@@ -2707,7 +3368,11 @@ function kurguAudioControls(work, jobs, refresh) {
   });
   form.form.append(studioField('Onaylı ses teslimi ve sürümü', source), studioField('Kaynak giriş (saniye)', start),
     studioField('Kaynak çıkış (saniye)', end), studioField('Sahne planı brifi', brief), form.action);
-  section.append(form.form);
+  // M17-c5: üretimde sahne planı film tahtasında onaylı sesten kendisi çıkar (cinecode_studio.beat_grid, yerel);
+  // KURGU-01 yalnız ajanın değerlendirme denemesi, sahibin seçimi.
+  const elle = companyDetails('Elle seçenekler · ajan deneme okuması');
+  elle.append(form.form);
+  section.append(element('p', 'Üretimde sahne planı onaylı sesten kendiliğinden çıkar.', 'sub'), elle);
   return section;
 }
 
@@ -2732,16 +3397,15 @@ function modelPreviewRunner(title, versions, models, payload, endpoint, refresh)
   };
   method?.addEventListener('change', clear);
   model.addEventListener('change', clear);
-  const preview = studioForm('Gönderilecek içeriği önizle', async () => {
+  // M3-soru (2): ücretsiz katmanda (0 $) tek dokunuş: önizleme gösterilmeden çalışır.
+  // Ücretli modelde içerik gösterilir ve ayrı onay istenir.
+  const preview = studioForm('Çalıştır', async () => {
     clear();
     const expectedRevision = revision;
     const selection = payload(model.value, method?.value);
     const result = await api(endpoint + '-onizle', selection);
     if (revision !== expectedRevision) return;
-    const prompt = element('pre', result.prompt);
-    prompt.style.whiteSpace = 'pre-wrap';
-    prompt.style.overflowWrap = 'anywhere';
-    const run = studioButton('Onayla ve Gemini’ye gönder', async () => {
+    const execute = async () => {
       if (method) method.disabled = true;
       model.disabled = preview.action.disabled = true;
       try {
@@ -2752,8 +3416,13 @@ function modelPreviewRunner(title, versions, models, payload, endpoint, refresh)
         model.disabled = preview.action.disabled = false;
         clear();
       }
-    });
-    review.append(element('p', result.model), prompt, run);
+    };
+    if (result.free) return execute();
+    const prompt = element('pre', result.prompt);
+    prompt.style.whiteSpace = 'pre-wrap';
+    prompt.style.overflowWrap = 'anywhere';
+    const run = studioButton('Ücretli çağrıyı onayla ve Gemini’ye gönder', execute);
+    review.append(element('p', result.model + ' · ücretli'), prompt, run);
     review.hidden = false;
   });
   if (method) preview.form.append(studioField('Yöntem sürümü', method));
@@ -2792,7 +3461,8 @@ async function showRoomFiles(project) {
       await showRoomFiles(project);
     });
     move.form.append(studioField('Oda', room), studioField('Ajan', agent), studioField('Dosya türü', kind), move.action);
-    const organize = companyDetails('Klasörü değiştir');
+    // M17-c5: yüklenen dosya türüne ve eserin odalarına göre kendisi yerleşir (room_files.auto_place); değiştirmek sahibin seçimi.
+    const organize = companyDetails('Elle seçenekler · klasörü değiştir');
     organize.append(move.form);
     card.append(element('strong', file.name), studioButton('İndir', () => downloadWorkAsset(file.id, file.name)), organize);
     groups.get(path).append(card);
@@ -2918,19 +3588,39 @@ async function showProduction(project, seed = {}, selectedId = '') {
   if (gemini) {
     const model = element('select');
     fillGeminiPicker(model, data.models, data.priced_models, seed.model);
+    // M3-soru (2): ücretsiz katmanda (0 $) onay kutusu yok; sunucu ücretli model görürse kutu o zaman açılır.
     const consent = studioControl('input', {type:'checkbox'});
+    const consentField = studioField('Seçilen model ücretli (maliyeti bu ekranda bilinmiyor): briefi araç önerisi için Gemini’ye göndermeyi onaylıyorum.', consent);
+    consentField.hidden = true;
+    model.addEventListener('change', () => { consentField.hidden = true; consent.checked = false; });
     let pendingSuggestion;
     const suggest = studioButton('Ajandan araç önerisi al', async () => {
-      if (!consent.checked || !brief.value.trim()) throw new Error('Briefi yazıp Gemini’ye gönderim iznini işaretle.');
+      if (!brief.value.trim()) throw new Error('Önce üretim briefini yaz.');
+      if (!consentField.hidden && !consent.checked) throw new Error('Ücretli çağrı için gönderim iznini işaretle.');
       if (!model.value) throw new Error('Kullanılabilir bir Gemini modeli seç.');
       const draft = {title:title.value, brief:brief.value, room:room.value, agent:agent.value, kind:kind.value, model:model.value};
-      const fingerprint = JSON.stringify(draft);
+      const fingerprint = JSON.stringify(draft) + consent.checked;
       if (pendingSuggestion?.fingerprint !== fingerprint) pendingSuggestion = {fingerprint, id:newRequestId()};
-      const result = await api('/api/uretim-oneri', {work:work.id, ...draft, consent:true, request_id:pendingSuggestion.id});
+      let result;
+      try {
+        result = await api('/api/uretim-oneri', {work:work.id, ...draft, consent:consent.checked, request_id:pendingSuggestion.id});
+      } catch (error) {
+        if (error.data?.consent_required) {
+          consentField.hidden = false;
+          const elle = consentField.closest('details');
+          if (elle) elle.open = true;
+          consent.focus();
+        }
+        throw error;
+      }
       if (panel.isConnected && byId('desk-dialog').open) await showProduction(project, {...draft, options:result.options, preparedBy:result.prepared_by});
     });
-    draft.append(studioField('Gemini modeli', model), element('p', 'Araç önerisi çağrısının API maliyeti bu ekranda bilinmiyor.'),
-      studioField('Yukarıdaki briefi araç önerisi için Gemini’ye gönder; maliyet durumunu onaylıyorum.', consent), suggest);
+    draft.append(elleSecenekler(studioField('Gemini modeli', model), consentField, suggest));
+    // GEL-026-B1 (M17): brief hazır geldiyse (sohbet ya da ekip işinden) ajanın araç önerisi kendiliğinden alınır;
+    // ücretli modelde onay kutusu açılır, düğme Elle seçeneklerinde kalır.
+    if (seed.brief && !seed.options && model.value) {
+      suggest.click();
+    }
   }
   panel.append(draft);
   const {jobs} = data.quotes.some(quote => quote.state === 'Elle üretim onaylandı' || quote.result?.state !== 'Tamamlandı')
@@ -2949,17 +3639,29 @@ function productionCredits(value, currency) {
 }
 
 function productionTargetControls(jobs, quote, initial = {}) {
+  // M3b-3: sonucun bağlanacağı görev ve işlem Atölye'nin bildiğinden seçilir: odası ve ajanı tutan tek açık
+  // görev ve onda sonuç bekleyen tek işlem varsa ona bağlanır, seçim kutusu açılmaz. Birden çok aday varsa
+  // (nadir) eski seçim kutuları görünür; aday yoksa dosya yalnız esere kaydedilir.
   const section = element('div');
   const matching = jobs.filter(job => ['Açık','Düzeltme istendi'].includes(job.state) &&
     job.room === quote.room && (!quote.agent || job.agent === quote.agent));
+  const waiting = item => (item.operations || []).filter(op => op.mode === 'manual' && op.state === 'Sonuç bekleniyor');
+  const result = (selected, step) => ({job:selected?.id || '', job_version:selected?.versions[0]?.version || 0,
+    operation:step?.id || '', operation_attempt:step?.attempt ?? ''});
+  const only = matching.length === 1 ? matching[0] : null;
+  if (!matching.length || (only && waiting(only).length <= 1 && (!(only.operations || []).length || waiting(only).length))) {
+    const step = only ? waiting(only)[0] : null;
+    section.append(element('p', only ? 'Sonuç bağlanacak: ' + only.title + (step ? ' · ' + step.name : '') :
+      'Dosya esere kaydedilir.'));
+    return {section, read: () => result(only, step)};
+  }
   const job = studioSelect([['','Yalnız dosyayı sakla'], ...matching.map(item => [item.id,item.title])]);
   const operation = studioSelect([]);
   const field = studioField('Sonucun bağlanacağı işlem', operation);
   const update = () => {
     const selected = matching.find(item => item.id === job.value);
     const operations = selected?.operations || [];
-    operation.replaceChildren(new Option('İşlem seç', ''), ...operations
-      .filter(item => item.mode === 'manual' && item.state === 'Sonuç bekleniyor')
+    operation.replaceChildren(new Option('İşlem seç', ''), ...waiting(selected || {})
       .map(item => new Option(item.name + ' · deneme ' + item.attempt, item.id)));
     field.hidden = !operations.length;
     operation.required = Boolean(operations.length);
@@ -2968,14 +3670,12 @@ function productionTargetControls(jobs, quote, initial = {}) {
   job.addEventListener('change', update);
   update();
   if ([...operation.options].some(item => item.value === initial.operation)) operation.value = initial.operation;
-  section.append(studioField('Sonucun bağlanacağı ekip görevi', job), field,
-    element('p', 'İşlemli görevde yalnız seçilen işlem tamamlanır. Teslimi tüm işlemler bitince ayrıca onaya sun.'));
+  section.append(studioField('Sonucun bağlanacağı ekip görevi', job), field);
   return {section, read: () => {
     const selected = matching.find(item => item.id === job.value);
     const step = selected?.operations?.find(item => item.id === operation.value);
     if (selected?.operations?.length && !step) throw new Error('Sonuç bekleyen dış araç işlemini seç.');
-    return {job:job.value, job_version:selected?.versions[0]?.version || 0,
-      operation:step?.id || '', operation_attempt:step?.attempt ?? ''};
+    return result(selected, step);
   }};
 }
 
@@ -3021,7 +3721,9 @@ function productionCard(quote, project, jobs) {
     card.append(studioLink(option.provider + ' ekranını aç', pages[option.provider]));
     const file = studioControl('input', {type:'file', required:true,
       accept:(quote.kind === 'Video' ? 'video/*' : 'image/*') + ',.zip'});
-    const actual = studioControl('input', {type:'number', min:0, max:20000000, step:'0.001', required:true, value:option.quota ? '0' : ''});
+    // M3b-3: harcanan kredi teklifteki tahminle dolu gelir; farklıysa düzeltilir.
+    const actual = studioControl('input', {type:'number', min:0, max:20000000, step:'0.001', required:true,
+      value:option.quota ? '0' : option.total === null ? '' : String(option.total / 1000)});
     const target = productionTargetControls(jobs, quote);
     const save = studioForm('Üretim sonucunu kaydet', async () => {
       const picked = file.files[0];
@@ -3049,17 +3751,20 @@ function productionCard(quote, project, jobs) {
   }
   if (quote.result && quote.result.state !== 'Tamamlandı') {
     card.append(element('p', quote.result.state + ' · ' + quote.result.error));
-    if (quote.result.state !== 'Alınıyor' && quote.result.state !== 'Yükleme kesildi') {
+    // M17-c4: dosyası inmiş sonuç kendiliğinden kaydedilir; yalnız bir işe bağlanmamışsa (sahibin seçimi) elle kalır.
+    if (quote.result.state !== 'Alınıyor' && quote.result.state !== 'Yükleme kesildi' && !quote.result.linked) {
       const target = productionTargetControls(jobs, quote, quote.result);
-      const recover = studioForm('Yerel kaydı ve işlem bağlantısını tamamla', async () => {
+      const elle = companyDetails('Elle seçenekler · sonucu bir işe bağla');
+      const recover = studioForm('Sonucu seçilen işe bağla', async () => {
         const payload = {id:quote.id, ...(quote.result.linked ? {} : target.read())};
         const result = await api('/api/uretim-sonuc-bagla', payload);
         if (result.error) notify(result.error, true);
         await showProduction(project);
       });
-      if (!quote.result.linked) recover.form.append(target.section);
+      recover.form.append(target.section);
       recover.form.append(recover.action);
-      card.append(recover.form);
+      elle.append(recover.form);
+      card.append(elle);
     }
   }
   return card;

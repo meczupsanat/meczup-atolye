@@ -1,10 +1,123 @@
 {
   "schema_version": 1,
   "project": "Meczup Atölye",
-  "updated_at": "2026-11-17",
+  "updated_at": "2026-12-09",
   "stable_branch": "main",
   "entry_point": "docs/00_BASLA.md",
   "current": {
+    "version": "0.86-test.2",
+    "version_code": 90,
+    "application_id": "sanat.meczup.atolye",
+    "status": "unsigned_candidate",
+    "acceptance_level": "automated_python_browser_migration_ci_verified_son_hal_8_complete_device_acceptance_pending",
+    "base_source_commit": "a0365e7996c4b398c42e7bcf2ff9475e28c11aef",
+    "source_application_commit": null,
+    "branch": "docs/son-hal-plani-20261203",
+    "release_record": "docs/surumler/0.86-test.2.md",
+    "open_acceptance": "docs/SON_HAL.md",
+    "signed_package": {
+      "sha256": null,
+      "stored_in_repository": false
+    },
+    "tests": {
+      "python": "PASS 1150/1150 yerelde (615+535; tzdata dahil sıfır hata) — M10 + GEL-026-A4 (66d087e+)",
+      "browser": "PASS 50/50 gerçek Chrome + Playwright tam koşu (run_browser.py)",
+      "migration": "PASS 0.64 ve 0.83 (test.4 310dfd6, test.1 bee4ebb) → güncel; 268 tablo; D11 ilk açılış işleri (D4, S31, S6, S24, S23, 6e, S27)",
+      "android": "İmzasız APK her push’ta CI’da (android-unsigned.yml); kurulacak APK Kapanış’ta tek sürümle (K16)",
+      "source_checks": "check_project_memory (D9 eskime denetimi dahil), check_personal_coverage, node --check, ekran_envanteri (709 öğe)"
+    },
+    "user_device_acceptance": {
+      "installed_and_opened": false,
+      "full_functional_acceptance": false
+    },
+    "prior_draft_pr": 47,
+    "last_verified_source_commit": "6aad311",
+    "installed_on_device": {
+      "version": "0.83 (test numarası cihazda doğrulanacak)",
+      "reported_by": "kullanıcı",
+      "date": "2026-12-03",
+      "note": "Eski sürüm kayıtları 0.83'ü imzasız gösteriyordu; kullanıcı MatePad'de 0.83 kurulu olduğunu bildirdi."
+    }
+  },
+  "pointers": {
+    "vision": "docs/PROJE_PUSULASI.md",
+    "architecture": "docs/MIMARI_HARITASI.md",
+    "roadmap": "docs/YOL_HARITASI.md",
+    "release_protocol": "docs/SURUM_VE_DEVIR_PROTOKOLU.md",
+    "versions_index": "docs/surumler/README.md",
+    "developments_index": "docs/gelistirmeler/README.md",
+    "decisions": "docs/KARAR_GUNLUGU.md",
+    "security": "docs/GUVENLIK_VE_DOSYA_HARITASI.md",
+    "previous_handoff": "docs/arsiv/CODEX_DEVIR.md",
+    "historical_full_handoff": "docs/arsiv/Meczup_Sanat_ve_Atolye_Ayrintili_Devir_2026-11-16.md",
+    "founding_philosophy": "docs/KURULUS_FELSEFESI.md",
+    "inspiration_2026_11_17": "docs/urun/ESIN_KAYNAKLARI_2026-11-17.md",
+    "commercial_product_vision": "docs/urun/TICARI_ATOLYE_VIZYONU.md",
+    "guide_personal_next_release": "docs/gelistirmeler/GEL-002-065-rehber-oda-taslagi.md",
+    "commercial_onboarding_pilot": "docs/gelistirmeler/GEL-003-ticari-karsilama-pilotu.md",
+    "branch_protection_policy": "docs/GIT_DAL_KORUMA_VE_PR_KURALI.md",
+    "commercial_impact_log": "docs/urun/TICARI_URUN_ETKI_GUNLUGU.md",
+    "agent_skills_development": "docs/gelistirmeler/GEL-004-agent-skills.md",
+    "agent_skills_release_candidate": "docs/surumler/0.65-test.1.md",
+    "gel005_source_audit": "docs/gelistirmeler/GEL-005-ACIK_ISLER_MATRISI.md",
+    "gel005_development": "docs/gelistirmeler/GEL-005-rehber-esin-karar-066.md",
+    "gel005_release_candidate": "docs/surumler/0.66-test.1.md",
+    "gel005_original_audit_transcript": "docs/gelistirmeler/GEL-005-KULLANICI-DOKUMU-2026-11-18.md",
+    "personal_commercial_scope_decision": "docs/KARAR_GUNLUGU.md",
+    "gel006_development": "docs/gelistirmeler/GEL-006-serbest-meczup-sohbeti-hiyerarsi-067.md",
+    "gel006_release_candidate": "docs/surumler/0.67-test.1.md",
+    "gel007_development": "docs/gelistirmeler/GEL-007-gorev-yonlendirme-yeniden-deneme-068.md",
+    "gel007_release_candidate": "docs/surumler/0.68-test.1.md",
+    "gel008_development": "docs/gelistirmeler/GEL-008-oda-teslimleri-ve-kabul-069.md",
+    "gel008_release_candidate": "docs/surumler/0.69-test.1.md",
+    "gel009_development": "docs/gelistirmeler/GEL-009-esin-atlasi-kaynak-kesfi-070.md",
+    "gel009_release_candidate": "docs/surumler/0.70-test.1.md",
+    "gel010_development": "docs/gelistirmeler/GEL-010-oda-ai-denetimi-onayli-071.md",
+    "gel010_release_candidate": "docs/surumler/0.71-test.1.md",
+    "gel011_development": "docs/gelistirmeler/GEL-011-meczup-plan-onayli-oda-akisi-072.md",
+    "gel011_release_candidate": "docs/surumler/0.72-test.1.md",
+    "gel012_development": "docs/gelistirmeler/GEL-012-gemini-meczup-plan-onerisi-073.md",
+    "gel012_release_candidate": "docs/surumler/0.73-test.1.md",
+    "gel013_development": "docs/gelistirmeler/GEL-013-meczup-oda-teslim-geribildirim-074.md",
+    "gel013_release_candidate": "docs/surumler/0.74-test.1.md",
+    "gel014_development": "docs/gelistirmeler/GEL-014-meczup-sohbet-istek-kurtarma-075.md",
+    "gel014_release_candidate": "docs/surumler/0.75-test.1.md",
+    "gel015_development": "docs/gelistirmeler/GEL-015-meczup-sohbet-gercek-plan-durumu-076.md",
+    "gel015_release_candidate": "docs/surumler/0.76-test.1.md",
+    "gel016_development": "docs/gelistirmeler/GEL-016-kurgu03-yerel-webm-video-077.md",
+    "gel016_release_candidate": "docs/surumler/0.77-test.1.md",
+    "gel017_development": "docs/gelistirmeler/GEL-017-webm-eser-arsivi-kaynak-izi-078.md",
+    "gel017_release_candidate": "docs/surumler/0.78-test.1.md",
+    "gel018_development": "docs/gelistirmeler/GEL-018-webm-yerel-izleme-zaman-kodlu-yorum-079.md",
+    "gel018_release_candidate": "docs/surumler/0.79-test.1.md",
+    "gel019_development": "docs/gelistirmeler/GEL-019-kurgu07-insan-srt-gercek-webm-kare-080.md",
+    "gel019_release_candidate": "docs/surumler/0.80-test.1.md",
+    "latest_comprehensive_audit": "docs/incelemeler/2026-11-21-kapsamli-proje-incelemesi.md",
+    "audit_development": "docs/gelistirmeler/GEL-021-kapsamli-inceleme-ve-meczup-akisi.md",
+    "active_development": "docs/SON_HAL.md",
+    "personal_coverage": "docs/gelistirmeler/GEL-022-kapsam-esleme.md",
+    "publication_lifecycle_gaps": "docs/gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md",
+    "global_multilingual_publication": "docs/gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md",
+    "gel023_current_checkpoint": "docs/gelistirmeler/GEL-023-DURUM.md",
+    "gel024_living_atelier": "docs/gelistirmeler/GEL-024-yasayan-atolye-084.md",
+    "gel025_living_automation": "docs/gelistirmeler/GEL-025-yasayan-otomasyon-085.md",
+    "gel026_architecture_evolution": "docs/gelistirmeler/GEL-026-mimari-evrim-ve-esin-plani.md",
+    "final_scope": "docs/SON_HAL.md"
+  },
+  "next_action": "0.86-test.2 Kapanış: SON_HAL 8f ve GEL-026-A..D tamam (D4 a0365e7). Dış inceleme Dİ-1..Dİ-4 tamam (SON_HAL 8f; PR #49 tam CI yeşil, son koşu 48420916208 @9f9b441). Sıradaki tek iş: PR #49 CI yeşil → imzasız APK'yı CI'dan indir → MatePad'de Termux .p12 imza + kurulum (sahip) → S29 kabul sihirbazı → S17 Eşik Bölüm 2 gerçek iş (ölçüt: bölüm yayında; o güne dek yeni özellik yok, yalnız düzeltme — SON_HAL 8f Dİ-2) → main birleştirmesi; sonra depo yeniden Private; ardından Dİ-7, Dİ-8, Dİ-5; Eşik yayınından sonra onaylı Dİ-9 (Paylaş → Atölye), Dİ-10 (hak kapısı), Dİ-11 (sürüm başına elle adım ölçüsü).",
+  "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
+  "governance": {
+    "main_branch_protected": false,
+    "main_branch_protection_status": "github_free_private_unprotected_manual_PR_CI_policy_accepted",
+    "development_target": "personal_Meczup_Atolye_only",
+    "commercial_scope": "documentation_only_until_new_explicit_user_decision",
+    "merge_policy": "independent_branch_PR_tests_and_relevant_user_device_acceptance_before_merge",
+    "note": "GitHub Free: main.protected=false; do not confuse documented PR/CI workflow with enforced GitHub protection; paid plan not required for continued development.",
+    "cost_policy": "no_GitHub_Pro_purchase_now_keep_repo_private",
+    "repository_visibility": "public_temporary",
+    "repository_visibility_note": "Temporarily public since 2026-12-09 19:27 (owner decision: private-repo GitHub Actions minutes exhausted, public repos have unlimited Actions). History scanned: no keys, passwords, signing files, databases or artworks. Owner makes the repo Private again at closing, right after PR #49 is merged to main (SON_HAL 8f Dİ-3)."
+  },
+  "installed_verified_release": {
     "version": "0.64-test.1",
     "version_code": 64,
     "application_id": "sanat.meczup.atolye",
@@ -33,34 +146,375 @@
     },
     "open_acceptance": "docs/gelistirmeler/GEL-001-064-gercek-kabul.md"
   },
-  "pointers": {
-    "vision": "docs/PROJE_PUSULASI.md",
-    "architecture": "docs/MIMARI_HARITASI.md",
-    "roadmap": "docs/YOL_HARITASI.md",
-    "release_protocol": "docs/SURUM_VE_DEVIR_PROTOKOLU.md",
-    "versions_index": "docs/surumler/README.md",
-    "developments_index": "docs/gelistirmeler/README.md",
-    "decisions": "docs/KARAR_GUNLUGU.md",
-    "security": "docs/GUVENLIK_VE_DOSYA_HARITASI.md",
-    "previous_handoff": "docs/CODEX_DEVIR.md",
-    "historical_full_handoff": "docs/arsiv/Meczup_Sanat_ve_Atolye_Ayrintili_Devir_2026-11-16.md",
-    "founding_philosophy": "docs/KURULUS_FELSEFESI.md",
-    "inspiration_2026_11_17": "docs/urun/ESIN_KAYNAKLARI_2026-11-17.md",
-    "commercial_product_vision": "docs/urun/TICARI_ATOLYE_VIZYONU.md",
-    "guide_personal_next_release": "docs/gelistirmeler/GEL-002-065-rehber-oda-taslagi.md",
-    "commercial_onboarding_pilot": "docs/gelistirmeler/GEL-003-ticari-karsilama-pilotu.md",
-    "branch_protection_policy": "docs/GIT_DAL_KORUMA_VE_PR_KURALI.md",
-    "commercial_impact_log": "docs/urun/TICARI_URUN_ETKI_GUNLUGU.md"
+  "previous_candidate": {
+    "version": "0.65-test.1",
+    "source_commit": "4b06c320f4895a2663f11b2455beb26f1b320503",
+    "branch": "feature/GEL-004-agent-skills-katalog",
+    "draft_pr": 19,
+    "tests": "163 Python + JS syntax + handoff success",
+    "ci_python": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44202858633",
+    "ci_android_unsigned": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44202850326",
+    "signed": false,
+    "installed": false,
+    "real_device_acceptance": false
   },
-  "next_action": "Complete GEL-001 with safe backup and real Eşik/phone/DOCX/ZIP acceptance; do not assume all modules passed",
-  "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
-  "governance": {
-    "main_branch_protected": false,
-    "main_branch_protection_status": "github_free_private_unprotected_manual_PR_CI_policy_accepted",
-    "development_target": "personal_Meczup_Atolye_only",
-    "commercial_scope": "documentation_only_until_new_explicit_user_decision",
-    "merge_policy": "independent_branch_PR_tests_and_relevant_user_device_acceptance_before_merge",
-    "note": "GitHub Free: main.protected=false; do not confuse documented PR/CI workflow with enforced GitHub protection; paid plan not required for continued development.",
-    "cost_policy": "no_GitHub_Pro_purchase_now_keep_repo_private"
-  }
+  "previous_066_candidate": {
+    "version": "0.66-test.1",
+    "branch": "feature/GEL-005-rehber-esin-karar-066",
+    "draft_pr": 21,
+    "signed": false,
+    "installed": false,
+    "user_device_acceptance": false,
+    "source_build_commit": "fd22bdf0ae83336ff22b198cae01517675d69d51",
+    "successful_unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44304531028",
+    "tests": "176 Python + JS successful https://github.com/meczupsanat/meczup-atolye/actions/runs/44304546674"
+  },
+  "previous_067_candidate": {
+    "version": "0.67-test.1",
+    "branch": "feature/GEL-006-serbest-sohbet-gorev-hiyerarsi-067",
+    "draft_pr": 23,
+    "source_build_commit": "215d434d23d7b8602dd8ad9b1c65486f9dc43c4e",
+    "tests": {
+      "python": "187/187 succeeded https://github.com/meczupsanat/meczup-atolye/actions/runs/44311549076 source SHA 215d434d23d7b8602dd8ad9b1c65486f9dc43c4e",
+      "js_syntax": "passed on same run/SHA",
+      "android_unsigned_build": "success https://github.com/meczupsanat/meczup-atolye/actions/runs/44311535726 source SHA 215d434d23d7b8602dd8ad9b1c65486f9dc43c4e",
+      "physical_full_acceptance": "not_run"
+    },
+    "unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44311535726",
+    "signed": false,
+    "installed": false,
+    "real_device_acceptance": false
+  },
+  "previous_068_candidate": {
+    "version": "0.68-test.1",
+    "branch": "feature/GEL-007-gorev-yonlendirme-ve-yeniden-deneme-068",
+    "draft_pr": 24,
+    "source_build_commit": "499ff182450f70c3e154e3028c842ef89b6ee987",
+    "tests": {
+      "python": "196/196 succeeded https://github.com/meczupsanat/meczup-atolye/actions/runs/44352369343 source SHA 499ff182450f70c3e154e3028c842ef89b6ee987",
+      "js_syntax": "passed on same CI run/source SHA",
+      "android_unsigned_build": "success https://github.com/meczupsanat/meczup-atolye/actions/runs/44352359522 source SHA 499ff182450f70c3e154e3028c842ef89b6ee987 artifact meczup-068-task-routing-candidate-unsigned",
+      "physical_full_acceptance": "not_run"
+    },
+    "unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44352359522",
+    "signed": false,
+    "installed": false,
+    "real_device_acceptance": false
+  },
+  "previous_069_candidate": {
+    "version": "0.69-test.1",
+    "branch": "feature/GEL-008-plan-onay-ve-koordinasyon-069",
+    "draft_pr": 27,
+    "source_build_commit": "d000eb5e6de4034de02debe6c39ff1318181d65e",
+    "tests": {
+      "python": "201/201 passed at source SHA d000eb5e6de4034de02debe6c39ff1318181d65e https://github.com/meczupsanat/meczup-atolye/actions/runs/44361814455",
+      "js_syntax": "passed, same SHA and run",
+      "android_unsigned_build": "passed, same SHA, artifact meczup-069-room-receipts-candidate-unsigned https://github.com/meczupsanat/meczup-atolye/actions/runs/44361795183",
+      "physical_full_acceptance": "not_run"
+    },
+    "unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44361795183",
+    "signed": false,
+    "installed": false,
+    "real_device_acceptance": false
+  },
+  "previous_070_candidate": {
+    "version": "0.70-test.1",
+    "branch": "feature/GEL-009-esin-kaynak-kesfi-070",
+    "draft_pr": 28,
+    "source_build_commit": "c8a4054de50c5dfb6d7e14a6ec207119cc0a033a",
+    "tests": {
+      "python": "205/205 passed https://github.com/meczupsanat/meczup-atolye/actions/runs/44363271844 source SHA c8a4054de50c5dfb6d7e14a6ec207119cc0a033a",
+      "js_syntax": "passed at same source SHA",
+      "android_unsigned_build": "success https://github.com/meczupsanat/meczup-atolye/actions/runs/44363227020 same SHA, artifact meczup-070-atlas-crossref-candidate-unsigned",
+      "physical_full_acceptance": "not_run"
+    },
+    "unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44363227020",
+    "signed": false,
+    "installed": false,
+    "real_device_acceptance": false
+  },
+  "previous_071_candidate": {
+    "version": "0.71-test.1",
+    "branch": "feature/GEL-010-istege-bagli-oda-denetimi-071",
+    "draft_pr": 29,
+    "source_build_commit": "3077cb70c277aa59a3a0d9c65a61529f23524b80",
+    "tests": {
+      "python": "210/210 successful https://github.com/meczupsanat/meczup-atolye/actions/runs/44365469322 source SHA 3077cb70c277aa59a3a0d9c65a61529f23524b80",
+      "js_syntax": "passed on same source/CI",
+      "android_unsigned_build": "success same SHA https://github.com/meczupsanat/meczup-atolye/actions/runs/44365409984 artifact meczup-071-room-ai-review-candidate-unsigned",
+      "physical_full_acceptance": "not_run"
+    },
+    "unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44365409984",
+    "signed": false,
+    "installed": false,
+    "real_device_acceptance": false
+  },
+  "previous_072_candidate": {
+    "version": "0.72-test.1",
+    "branch": "feature/GEL-011-meczup-plan-onay-ve-oda-akisi-072",
+    "draft_pr": 30,
+    "source_build_commit": "3b38acbcb1e486d60a0997c2bb0f8441df414ce9",
+    "tests": {
+      "python": "217/217 passed https://github.com/meczupsanat/meczup-atolye/actions/runs/44382276400 source SHA 3b38acbcb1e486d60a0997c2bb0f8441df414ce9",
+      "js_syntax": "passed on same source SHA",
+      "android_unsigned_build": "passed same SHA https://github.com/meczupsanat/meczup-atolye/actions/runs/44382276490 artifact meczup-072-meczup-plan-candidate-unsigned",
+      "physical_full_acceptance": "not_run"
+    },
+    "unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44382276490",
+    "signed": false,
+    "installed": false,
+    "real_device_acceptance": false
+  },
+  "previous_073_candidate": {
+    "version": "0.73-test.1",
+    "branch": "feature/GEL-012-gemini-onerili-meczup-plan-073",
+    "draft_pr": 31,
+    "source_build_commit": "3ba4b7fa24eec95b9d4108118a7c44283d17edc6",
+    "tests": {
+      "python": "223/223 successful https://github.com/meczupsanat/meczup-atolye/actions/runs/44384225558 source SHA 3ba4b7fa24eec95b9d4108118a7c44283d17edc6",
+      "js_syntax": "passed on same source CI",
+      "android_unsigned_build": "success same SHA https://github.com/meczupsanat/meczup-atolye/actions/runs/44384148481 artifact meczup-073-meczup-plan-ai-candidate-unsigned",
+      "physical_full_acceptance": "not_run"
+    },
+    "unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44384148481",
+    "signed": false,
+    "installed": false,
+    "real_device_acceptance": false
+  },
+  "previous_074_candidate": {
+    "version": "0.74-test.1",
+    "branch": "feature/GEL-013-meczup-geribildirim-raporu-074",
+    "draft_pr": 32,
+    "source_build_commit": "eb88eae48befa2d76b8764bab6590915528e6dcf",
+    "tests": {
+      "python": "228/228 passed https://github.com/meczupsanat/meczup-atolye/actions/runs/44397386238 source SHA eb88eae48befa2d76b8764bab6590915528e6dcf",
+      "js_syntax": "passed same SHA CI",
+      "android_unsigned_build": "passed same SHA https://github.com/meczupsanat/meczup-atolye/actions/runs/44397329393 artifact meczup-074-meczup-room-report-candidate-unsigned",
+      "physical_full_acceptance": "not_run"
+    },
+    "unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44397329393",
+    "signed": false,
+    "installed": false,
+    "real_device_acceptance": false
+  },
+  "previous_075_candidate": {
+    "version": "0.75-test.1",
+    "branch": "feature/GEL-014-meczup-sohbet-istek-kurtarma-075",
+    "draft_pr": 33,
+    "source_build_commit": "85cd793a67f977e85efd707d29b8ea987040c59a",
+    "tests": {
+      "python": "235/235 passed https://github.com/meczupsanat/meczup-atolye/actions/runs/44400922429 source SHA 85cd793a67f977e85efd707d29b8ea987040c59a",
+      "js_syntax": "passed same source SHA",
+      "android_unsigned_build": "passed same source SHA https://github.com/meczupsanat/meczup-atolye/actions/runs/44400922451 artifact meczup-075-meczup-chat-recovery-candidate-unsigned",
+      "physical_full_acceptance": "not_run"
+    },
+    "unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44400922451",
+    "signed": false,
+    "installed": false,
+    "real_device_acceptance": false
+  },
+  "previous_076_candidate": {
+    "version": "0.76-test.1",
+    "branch": "feature/GEL-015-meczup-sohbet-plan-durumu-076",
+    "draft_pr": 34,
+    "source_build_commit": "e73dccb79fa4459e691d39c270f53204b2c527a3",
+    "tests": {
+      "python": "242/242 passed https://github.com/meczupsanat/meczup-atolye/actions/runs/44412463822 source SHA e73dccb79fa4459e691d39c270f53204b2c527a3",
+      "js_syntax": "passed same source SHA",
+      "android_unsigned_build": "passed same SHA https://github.com/meczupsanat/meczup-atolye/actions/runs/44412463531 artifact meczup-076-meczup-plan-chat-candidate-unsigned",
+      "physical_full_acceptance": "not_run"
+    },
+    "unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44412463531",
+    "signed": false,
+    "installed": false,
+    "real_device_acceptance": false
+  },
+  "previous_077_candidate": {
+    "version": "0.77-test.1",
+    "branch": "feature/GEL-016-kurgu03-yerel-webm-video-077",
+    "draft_pr": 35,
+    "source_build_commit": "4f6de3d4d5eb37c1a23be4627c883afe08453656",
+    "tests": {
+      "python": "246/246 passed https://github.com/meczupsanat/meczup-atolye/actions/runs/44417053535 SHA 4f6de3d4d5eb37c1a23be4627c883afe08453656",
+      "js_syntax": "passed same SHA",
+      "android_unsigned_build": "passed same SHA (attempt 2, first attempt Chaquopy registry issue) https://github.com/meczupsanat/meczup-atolye/actions/runs/44417053573 artifact meczup-077-kurgu04-webm-video-candidate-unsigned",
+      "chromium_real_webm": "passed real WebM+Opus encoded source and portable FFmpeg decoded frame+audible PCM same SHA https://github.com/meczupsanat/meczup-atolye/actions/runs/44417053607 artifact kurgu04-077-chromium-synthetic-real-webm-proof",
+      "physical_full_acceptance": "not_run"
+    },
+    "unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44417053573",
+    "signed": false,
+    "installed": false,
+    "real_device_acceptance": false
+  },
+  "previous_078_candidate": {
+    "version": "0.78-test.1",
+    "branch": "feature/GEL-017-kurgu-webm-eser-arsivi-078",
+    "draft_pr": 36,
+    "source_build_commit": "52e38490ebf78067fb3a6f445c50e977ec912918",
+    "tests": {
+      "python": "253/253 passed https://github.com/meczupsanat/meczup-atolye/actions/runs/44421065829 source 52e38490ebf78067fb3a6f445c50e977ec912918",
+      "js_syntax": "passed same source SHA",
+      "android_unsigned_build": "passed same SHA https://github.com/meczupsanat/meczup-atolye/actions/runs/44421065777 artifact meczup-078-kurgu05-webm-archive-candidate-unsigned",
+      "chromium_real_webm_archive": "real Chromium VP8/Opus+FFmpeg decoded video and audible PCM plus authenticated work upload, signed source bind, lost response replay and SHA-identical download PASSED https://github.com/meczupsanat/meczup-atolye/actions/runs/44421065726 artifact kurgu05-078-chromium-real-webm-archive-proof",
+      "physical_full_acceptance": "not_run"
+    },
+    "unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44421065777",
+    "signed": false,
+    "installed": false,
+    "real_device_acceptance": false
+  },
+  "previous_079_candidate": {
+    "version": "0.79-test.1",
+    "branch": "feature/GEL-018-kurgu-webm-zaman-kodlu-inceleme-079",
+    "draft_pr": 37,
+    "source_build_commit": "a3fb0420696e9a8e0b2012e5bc0fc67060bcf34b",
+    "tests": {
+      "python": "259/259 PASS https://github.com/meczupsanat/meczup-atolye/actions/runs/44515158752 source SHA a3fb0420696e9a8e0b2012e5bc0fc67060bcf34b",
+      "js_syntax": "PASS same source SHA",
+      "android_unsigned_build": "PASS 0.79 same SHA https://github.com/meczupsanat/meczup-atolye/actions/runs/44515158894 artifact meczup-079-kurgu06-webm-review-candidate-unsigned",
+      "chromium_real_webm_review": "PASS real Chromium+FFmpeg WebM/Opus full video/audio decoded, durable archive played back, true-time SHA notes, no task default, one opt-in Kurgu job after lost reply and no external/publish https://github.com/meczupsanat/meczup-atolye/actions/runs/44515158740 same source SHA artifact kurgu06-079-chromium-real-webm-review-proof",
+      "physical_full_acceptance": "not_run"
+    },
+    "unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44515158894",
+    "signed": false,
+    "installed": false,
+    "real_device_acceptance": false
+  },
+  "previous_080_candidate": {
+    "version": "0.80-test.1",
+    "version_code": 80,
+    "application_id": "sanat.meczup.atolye",
+    "status": "unsigned_candidate",
+    "acceptance_level": "unsigned_android_and_actual_ffmpeg_burned_srt_real_webm_passed_not_signed_not_installed",
+    "source_application_commit": null,
+    "base_source_commit": "10cbb84f43e10e59da3185795d505e8a5f8bef81",
+    "release_record": "docs/surumler/0.80-test.1.md",
+    "successful_unsigned_ci_run": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44520105907",
+    "signed_package": {
+      "filename": null,
+      "bytes": null,
+      "sha256": null,
+      "stored_in_repository": false,
+      "status": "not_created"
+    },
+    "user_device_acceptance": {
+      "date": null,
+      "device": "MatePad",
+      "installed_and_opened": false,
+      "prior_works_tasks_files_preserved_reported": false,
+      "full_functional_acceptance": false
+    },
+    "tests": {
+      "python": "272/272 PASS same source SHA 6c57bef2c9fc828bc80cbd9614a474afda730138 https://github.com/meczupsanat/meczup-atolye/actions/runs/44520106155",
+      "js_syntax": "PASS same source SHA",
+      "android_unsigned_build": "PASS 0.80 same SHA https://github.com/meczupsanat/meczup-atolye/actions/runs/44520105907 artifact meczup-080-kurgu07-webm-captions-candidate-unsigned",
+      "chromium_real_webm_caption_pixels": "PASS same SHA https://github.com/meczupsanat/meczup-atolye/actions/runs/44520106053 real VP8/Opus, FFmpeg decoded subtitle frame pixel differences and audible PCM, SRT source SHA-bound archive, previous real playback + one opt-in Kurgu task, artifact kurgu07-080-chromium-real-webm-captions-proof",
+      "physical_full_acceptance": "not_run"
+    },
+    "open_acceptance": "docs/gelistirmeler/GEL-019-kurgu07-insan-srt-gercek-webm-kare-080.md",
+    "ci_built_source_commit": "6c57bef2c9fc828bc80cbd9614a474afda730138"
+  },
+  "latest_audit": {
+    "date": "2026-11-21",
+    "source_commit": "165158c4ab552d276dad83272658c1f5f2ff74ac",
+    "status": "source_audit_completed_development_proposed_not_implemented",
+    "python_rerun": "391/391 passed",
+    "javascript_syntax": "14 files passed",
+    "explicit_chat_command_node": "passed",
+    "project_memory_guard": "passed",
+    "browser_rerun": "10 scenarios blocked at Chromium startup by environment socket permission",
+    "android_rebuilt": false,
+    "physical_or_creative_acceptance_performed": false,
+    "evidence": "docs/incelemeler/kanitlar/audit-probes.json"
+  },
+  "previous_081_candidate": {
+    "version": "0.81-test.1",
+    "version_code": 81,
+    "application_id": "sanat.meczup.atolye",
+    "status": "signed_candidate",
+    "acceptance_level": "signature_verified_pending_matepad_phone_and_creative_acceptance",
+    "base_source_commit": "4a8fad0be57b1c236d86edb184b0c3dd14d57f1d",
+    "source_application_commit": "23149e74fb98a99987867786512eaab4bda6a141",
+    "release_record": "docs/surumler/0.81-test.1.md",
+    "open_acceptance": "docs/gelistirmeler/GEL-020-birlesik-uretim-ve-064-gecisi.md",
+    "signed_package": {
+      "filename": "Meczup_0.81-test.1_release-signed.apk",
+      "size": 42368947,
+      "sha256": "9966a8d13518412274da370ac0190459a623b6ffb20d755cc6e7975b98b25f3d",
+      "certificate_sha256": "d21fa92de8bf719fa9337bdcd92f1fc4acc66e03d01640918256b51973dfa29d",
+      "signature_schemes_verified": [
+        "v2",
+        "v3"
+      ],
+      "signers": 1,
+      "stored_in_repository": false
+    },
+    "user_device_acceptance": {
+      "installed_and_opened": false,
+      "full_functional_acceptance": false
+    },
+    "built_source_commit": "23149e74fb98a99987867786512eaab4bda6a141",
+    "unsigned_package": {
+      "filename": "Meczup_0.81-test.1_release-unsigned.apk",
+      "size": 42349168,
+      "sha256": "edbde0c8de3245ecd674941ab955fd1679dfe4cb6facda067de5ba5632536ed4",
+      "stored_in_repository": false
+    },
+    "review_pr": "https://github.com/meczupsanat/meczup-atolye/pull/42",
+    "tests": {
+      "python": "391/391 local",
+      "chromium": "10/10 local",
+      "legacy_064_upgrade": "passed with actual old source and synthetic data",
+      "android_release": "passed unsigned",
+      "physical_and_creative": "pending",
+      "android_signing": "passed v2/v3 and expected certificate, package and version verified"
+    }
+  },
+  "previous_082_candidate": {
+    "version": "0.82-test.1",
+    "version_code": 82,
+    "application_id": "sanat.meczup.atolye",
+    "status": "signed_candidate",
+    "acceptance_level": "signed_automated_validation_passed_pending_device_and_creative_acceptance",
+    "base_source_commit": "165158c4ab552d276dad83272658c1f5f2ff74ac",
+    "source_application_commit": "354c2e9b919c77a9e056de83013d488fb00f97b7",
+    "release_record": "docs/surumler/0.82-test.1.md",
+    "open_acceptance": "docs/surumler/0.82-test.1.md",
+    "branch": "feature/GEL-022-kisisel-atolye-082",
+    "signed_package": {
+      "sha256": "d0ecf85670830c91922be5704168c49c3b6b3accecbc7eef4fa8a0693ff65a62",
+      "stored_in_repository": false,
+      "bytes": 42487532,
+      "certificate_sha256": "d21fa92de8bf719fa9337bdcd92f1fc4acc66e03d01640918256b51973dfa29d",
+      "signature_schemes": [
+        "v2",
+        "v3"
+      ]
+    },
+    "tests": {
+      "python": "435/435 local and CI",
+      "chromium": "11/11 Google Chrome including H.264/AAC",
+      "android_release": "built_aligned_signed_and_verified",
+      "physical_and_creative": "not_run",
+      "live_accounts": "not_run",
+      "js_syntax": "15 files and explicit command test passed",
+      "migration": "0.64 source with synthetic data passed",
+      "workflow": "https://github.com/meczupsanat/meczup-atolye/actions/runs/44951803858"
+    },
+    "user_device_acceptance": {
+      "installed_and_opened": false,
+      "full_functional_acceptance": false
+    },
+    "user_reported_issues": [
+      {
+        "record": "docs/gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md",
+        "item": "GEL-023-08",
+        "reported_at": "2026-11-22",
+        "issue": "Agent chat opens an empty window with item is not defined; persistent multi-chat UI requested",
+        "version_confirmed_from_screenshot": false,
+        "status": "open_reported_issue_not_fixed"
+      }
+    ]
+  },
+  "prior_draft_pr": null
 }

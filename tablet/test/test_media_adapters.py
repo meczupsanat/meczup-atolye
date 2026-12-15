@@ -19,7 +19,7 @@ class AudioAdapterTest(unittest.TestCase):
         data,_=subtitle_input(self.fx)
         source=self.fx.details(data['source']['job'])['versions'][0]['asset']
         sharing=self.fx.api('/api/proje-islem',{'action':'share','request_id':uuid.uuid4().hex,'work':self.fx.work,'purpose':'Döküm','confirmed':True,'assets':[source]})
-        self.data={'work':self.fx.work,'asset':source,'model':'gemini-2.5-flash','sharing':sharing['id'],'language':'Türkçe','request_id':uuid.uuid4().hex}
+        self.data={'work':self.fx.work,'asset':source,'model':'gemini-3.8-flash','sharing':sharing['id'],'language':'Türkçe','request_id':uuid.uuid4().hex}
         self.provider=Mock(return_value={'candidates':[{'content':{'parts':[{'text':json.dumps({'cues':[{'start_ms':0,'end_ms':500,'text':'Yalnız örnek kayıt.'}]})}]}}]})
 
     def approved(self):
@@ -85,7 +85,7 @@ class AudioAdapterTest(unittest.TestCase):
         with patch.object(atolye,'API_KEY','fake-account-key'),patch.object(atolye,'gemini_request',autospec=True,return_value=self.provider.return_value) as connector:
             result=self.fx.api('/api/dokum-calistir',data)
             self.assertEqual(connector.call_count,1)
-            self.assertEqual(connector.call_args.args[0:2],('gemini-2.5-flash','generateContent'))
+            self.assertEqual(connector.call_args.args[0:2],('gemini-3.8-flash','generateContent'))
             self.assertEqual(connector.call_args.args[3],'fake-account-key')
             self.assertIn('inlineData',connector.call_args.args[2]['contents'][0]['parts'][1])
             self.assertEqual(self.fx.api('/api/dokum-calistir',data),result)

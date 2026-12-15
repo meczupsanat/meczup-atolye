@@ -34,3 +34,8 @@ private/
 secrets/
 backups/
 release-private/
+
+# Kişisel masaüstü çalışma ortamı ve geçici uzak aktarımlar
+calisma-ortami/
+uzak-arac-gecici/
+node_modules/

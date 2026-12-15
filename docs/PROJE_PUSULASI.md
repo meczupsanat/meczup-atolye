@@ -8,6 +8,12 @@ Meczup Atölye'nin ekonomik bağımsızlık, zaman kazanma, eleştirel fikir sı
 ## Yaratıcı amaç
 Meczup Sanat, kullanıcı tarafından yazılan şiir ve güftelerin, besteleme ve ses çalışmalarının, sanatsal araştırmanın ve görsel hikâyelerin dinleyiciye ulaştığı üretim kimliğidir. Son ürünün yanında **ilk düşünceden son notaya geçen üretim kararlarını görünür kılmak** önemli bir amaçtır. Yapay zekâ veya haricî üretim aracı, eser sahibi ve yaratıcı seçimlerin yerini almış gibi sunulmaz; hangi işin kimin tarafından yapıldığı kayda bağlanır.
 
+## Global ve çok dilli yayın amacı
+
+22 Kasım 2026 kullanıcı kararıyla kanallar uluslararası izleyiciye yönelik kurgulanır. Çok dilli altyazı önceliklidir. Uygun içerik ve platformda dublaj seçeneği sunulur. Başlık, açıklama, kanal tanıtımı ve sosyal medya hazırlığı en az iki dilli yayın planına bağlanır. Özgün eser ve ses korunur; çeviri/dublaj sürümlü türevlerdir. Başlangıç planındaki Türkçe–İngilizce dil çifti değiştirilebilir varsayımdır. Hedef diller kullanıcı tarafından kesinleştirilir.
+
+[GEL-023-07](gelistirmeler/GEL-023-bolum-yayin-tanitim-denetim-dongusu.md) kanal düzenini, dil paketlerini, oda görevlerini ve gerçek kabul ölçütlerini kaydeder. Bu amaç, uygulanmış özelliklerin mevcut sürüm kanıtından ayrı izlenir.
+
 ## Birbirinden ayrı ancak ilişkili üretim hatları
 
 ### 1. Ses ve Yankı
@@ -26,8 +32,8 @@ Meczup Sanat, kullanıcı tarafından yazılan şiir ve güftelerin, besteleme v
 - Tarih, atıf, hak ve gerçek performans/kayıt özgün kaynaklarından ayrıca kontrol edilir; üçüncü taraf müziğini konuşmak ile yayıma eklemek aynı yetki değildir.
 
 ### 3. Meczup kitabı
-- **Meczup — Bir Asıldan Arta Kalan:** altı bölüm ve 60 şiirli mühürlü kitabın çalışma ve yayın hattı.
-- Mühürlü asıl nüsha **değiştirilemez**. İçe alınan şiir, metin sürümleri, redaksiyon önerileri, fark, kullanıcı kararı ve DOCX/HTML çıktı birbirinden ayrılır.
+- **Meczup — Bir Asıldan Arta Kalan:** altı bölüm ve 60 şiirli kitabın (son hali 15 Mayıs 2026) çalışma ve yayın hattı.
+- Asıl nüsha (son hal) **değiştirilemez**; kitap yayınlanana kadar şiirler kamuya yalnız kısa kesitle çıkar, kitap metni yapay zekâya yalnız ücretli/yerel kanaldan gider (SON_HAL 6e). İçe alınan şiir, metin sürümleri, redaksiyon önerileri, fark, kullanıcı kararı ve DOCX/HTML çıktı birbirinden ayrılır.
 - Dize, beyit/kıta boşluğu, yazım, Türkçe harfler, yazarın ses ritmi ve italik, yaratıcı amacın parçasıdır. Otomatik belge çıktısı basıma hazır mizanpaj demek değildir.
 - Önce gerçek bir şiir/çalışma kopyasıyla kabul edilir; bütün kitap bir anda haricî sağlayıcıya gönderilmez.
 
@@ -38,7 +44,7 @@ Meczup Sanat, kullanıcı tarafından yazılan şiir ve güftelerin, besteleme v
 ## Yeni ürünleşme olasılığı — kişiye göre şekillenen Atölye
 Meczup Atölye yalnızca kendi üretim süreçlerini yöneten bir araç değil, zamanla başka üreticilerin de kullanabileceği **ticari bir ürün** olabilir. Bu bir doğrulanmış pazar sonucu değildir. Kullanıcının tanımladığı deneyim: uygulamayı aç → adını taşıyan rehber düğmesi → kısa tanışma sohbeti → ihtiyaçların çıkarımı → oda taslağı → düzenle/sonraya bırak/onayla → kişisel Atölye. **Rehber aynı zamanda Meczup'un bütün koordinasyon görevlerini üstlenir.**
 
-**Kişisel 0.64'ü koru:** Mevcut Atölye sahibi için zorunlu tanışma değil, isteğe bağlı “Atölyemi Rehber ile gözden geçir” akışı. Önce var olan odalar ve eserlerin korunması, sonra sürümlü öneri ve açık kullanıcı onayı.
+**Kişisel Atölye sınırı, ADR-017:** Kişisel sürüm zaten kuruludur. Tanışma, ihtiyaçtan oda taslağı ve oda kurma kişisel kapsamda yer almaz. Mevcut Meczup kayıtlı eser, görev, hafıza, karar ve kullanıcının onayladığı çalışma ilkelerini kullanır. Yukarıdaki ilk tanışma/oda önerisi yalnız gelecekteki ticari ürün fikridir.
 
 [Esin kaynakları](urun/ESIN_KAYNAKLARI_2026-11-17.md) · [Ürün vizyonu](urun/TICARI_ATOLYE_VIZYONU.md) · [GEL-002 kişisel rehber](gelistirmeler/GEL-002-065-rehber-oda-taslagi.md) · [GEL-003 ticari pilot](gelistirmeler/GEL-003-ticari-karsilama-pilotu.md)
 
@@ -48,7 +54,7 @@ Meczup Atölye yalnızca kendi üretim süreçlerini yöneten bir araç değil, 
 3. Görev planı, yöntem ve çıktı **kanıta** ve doğru dosyaya bağlı olmalı. Ajanın adı yeterlilik kanıtı değildir.
 4. İnsan onayı ayrı düzeylerdedir: **görev/ücretli işlem izni**, **teslim sürümü onayı**, **gerçek yayın/onay**. Eski sürüm onayı yeniden kullanılmaz.
 5. Uygulama yerel öncelikli ve taşınabilir. Tablet ana çalışma alanıdır; telefon kısıtlı eşleştirilmiş paneldir; masaüstü ortamı aynı Python sunucu üzerinden açılabilir.
-6. Harici API/model, yayın, finans/emir veya maliyetli üretim; **yetki, fiyat/kota, geri dönüş ve kullanıcı kararı olmadan gerçekleşmez**. Suno/Flow/Gemini/YouTube vb. seçenekler varlığı doğrulanmış canlı entegrasyon gibi anlatılmaz.
+6. Harici API/model, yayın, finans/emir veya maliyetli üretim; **yetki, fiyat/kota, geri dönüş ve kullanıcı kararı olmadan gerçekleşmez**. (Suno için kullanıcı kararı 4 Aralık 2026'da verildi: aylık Suno kredisi içinde onaysız, %80'de durup sorar, aşan/ek ücretli iş onaya — `docs/SON_HAL.md` 6v.) Suno/Flow/Gemini/YouTube vb. seçenekler varlığı doğrulanmış canlı entegrasyon gibi anlatılmaz.
 7. İlerleme küçük ve ölçülebilir kabul koşullarına ayrılır. Uygun ortamda toplu otomatik test ve sonrasında **tek fiziksel cihaz kabulü** tercih edilir.
 8. Aynı işin mükerrer dosyası, parası, yayını, onayı veya tekrar çağrısı oluşmamalıdır. Kesintilerde güvenli devam edilmeli.
 9. Proje başka bir yazılım aracına taşınırken yalnız **GitHub kaynağı + genel belgeler + sürüm/kabul kaydı** ile anlaşılabilmelidir; kişisel sırlar ayrı kalır.

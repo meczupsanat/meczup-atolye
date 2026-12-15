@@ -55,15 +55,21 @@ def asset(db,root,work,identity,limit=64*1024*1024):
 
 
 def save_file(db,root,work,name,content,room='Kurgu',agent='Video Kurgucusu'):
+    import room_files
     identity=studio.identifier();path=root/identity
     root.mkdir(parents=True,exist_ok=True)
     try:
         with path.open('xb') as stream:stream.write(content);stream.flush();os.fsync(stream.fileno())
         durable_files.sync_parent(path)
         db.execute('INSERT INTO assets VALUES (?,?,?,?,?,?)',(identity,work,name,len(content),None,studio.stamp()))
+        room_files.stage_pool_asset(db,root,work,identity,name)
         allowed=json.loads(studio.work_row(db,work)['rooms'])
-        if room in allowed:db.execute('INSERT INTO room_files VALUES (?,?,?,?)',(identity,room,agent,'Taslaklar'))
+        if room in allowed:
+            db.execute('INSERT INTO room_files VALUES (?,?,?,?)',(identity,room,agent,'Taslaklar'))
+            room_files.materialize(root,identity,name,(room,agent,'Taslaklar'))
     except Exception:path.unlink(missing_ok=True);raise
+    import kutuphane
+    kutuphane.safe_tag(db,identity,name=name,room=room,agent=agent,work=work)  # GEL-026-B6: 4 eksenli etiket
     return {'asset':identity,'name':name,'sha256':hashlib.sha256(content).hexdigest(),'bytes':len(content)}
 
 
@@ -79,11 +85,11 @@ def bundle_save(db,data,root):
     current=db.execute('SELECT * FROM company_deliveries WHERE job=? ORDER BY version DESC LIMIT 1',(job['id'],)).fetchone()
     if type(version) is not int or not current or current['version']!=version or job['state']!='Onay bekliyor':raise ValueError('Yalnız güncel, henüz onaysız teslim paketi düzenlenebilir.')
     entries=data.get('files',[])
-    if not isinstance(entries,list) or not 1<=len(entries)<=12:raise ValueError('Paket 1–12 dosya içermeli.')
+    if not isinstance(entries,list) or not 1<=len(entries)<=32:raise ValueError('Paket 1–32 dosya içermeli.')
     files=[];seen=set()
     for item in entries:
         if not isinstance(item,dict):raise ValueError('Paket dosyasını kontrol et.')
-        record=asset(db,root,job['work'],item.get('asset'));role=item.get('role');rights=item.get('rights')
+        record=asset(db,root,job['work'],item.get('asset'),256*1024*1024);role=item.get('role');rights=item.get('rights')
         if record['id'] in seen or role not in ('Ana çıktı','Ek','Kaynak','Altyazı','Kapak') or rights not in RIGHTS:raise ValueError('Dosya rolü/hak durumu geçersiz veya yinelenmiş.')
         seen.add(record['id']);files.append({'asset':record['id'],'name':record['name'],'sha256':record['sha256'],'bytes':record['size'],'role':role,'rights':rights})
     main=[f for f in files if f['role']=='Ana çıktı']
@@ -98,10 +104,16 @@ def bundle_save(db,data,root):
 
 
 def verify_bundle(db,root,job,version,external=False):
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='personal_stage_deliveries'").fetchone():
+        linked=db.execute('SELECT run,position FROM personal_stage_deliveries WHERE job=? AND version=?',(job,version)).fetchone()
+        if linked:
+            require_operation_preferences(db,linked['run'],linked['position'])
+            import promotion_production
+            promotion_production.require_run(db,root,linked['run'])
     result=bundle(db,job,version)
     if not result:return None
     for item in result['files']:
-        actual=asset(db,root,result['work'],item['asset'])
+        actual=asset(db,root,result['work'],item['asset'],256*1024*1024)
         if actual['sha256']!=item['sha256']:raise ValueError('Teslim ekinin içeriği değişmiş; yeniden incele.')
         if external and item['rights']=='Kontrol gerekiyor':raise ValueError('Dış yayın/paylaşım için paket haklarını önce doğrula.')
     return result
@@ -166,6 +178,46 @@ def document(db,data,root, *, word_styles=None):
     return {'version':version+1,'files':files,'diff':diff,'source':source}
 
 
+# D14(b): taranmış PDF artık "elle metin" istemez — Atölye sayfaları Gemini'nin ücretsiz katmanıyla okur.
+# Okuma ağda ve uzun olduğu için veritabanı işleminin DIŞINDA yapılır (atolye.scanned_pdf_text); sonuç
+# (dosya özeti, sayfa aralığı) anahtarıyla buraya bırakılır, içe aktarma onu kullanır.
+PDF_CHUNK = 20                      # bir okumada en çok sayfa (çıktı sınırı için); aralık sınırsız
+PDF_TEXT_LIMIT = 600000             # 40 bölümlük taslak sığsın
+SCANNED = {}                        # (sha256, start, end) -> {'text', 'model'}
+
+
+def pdf_range(data, count):
+    start = data.get('page_start', 1)
+    end = data.get('page_end', count)
+    if type(start) is not int or type(end) is not int or not 1 <= start <= end <= count:
+        raise ValueError(f'Geçerli PDF sayfa aralığı seç (1–{count}).')
+    return start, end
+
+
+def pdf_text_layer(path, start, end, progress=lambda p: None):
+    from pypdf import PdfReader
+    reader = PdfReader(path)
+    parts = []
+    for i in range(start - 1, end):
+        progress(round((i - start + 2) / (end - start + 1) * 90))
+        parts.append(reader.pages[i].extract_text() or '')
+    return parts
+
+
+def pdf_chunks(path, start, end):
+    """Seçili aralığın 20'şer sayfalık alt PDF'leri (Gemini'ye satır içi gider)."""
+    from pypdf import PdfReader, PdfWriter
+    reader = PdfReader(path)
+    for first in range(start, end + 1, PDF_CHUNK):
+        last = min(end, first + PDF_CHUNK - 1)
+        writer = PdfWriter()
+        for i in range(first - 1, last):
+            writer.add_page(reader.pages[i])
+        buffer = io.BytesIO()
+        writer.write(buffer)
+        yield first, last, buffer.getvalue()
+
+
 def import_document(db,data,root):
     work=studio.field(data,'work',32);studio.scope(db,{'work':work,'room':'Redaktör','agent':'Editör'})
     identity=studio.field(data,'request_id',32);record=asset(db,root,work,data.get('asset'),16*1024*1024)
@@ -193,15 +245,15 @@ def import_document(db,data,root):
         elif suffix=='.pdf':
             try:from pypdf import PdfReader
             except ImportError:raise ValueError('PDF metni okuyucu bu cihazda yok; metin/DOCX olarak içe aktar.') from None
-            reader=PdfReader(path);start=data.get('page_start',1);end=data.get('page_end',min(len(reader.pages),20))
-            if type(start) is not int or type(end) is not int or not 1<=start<=end<=len(reader.pages) or end-start>=20:raise ValueError('En çok 20 geçerli PDF sayfası seç.')
-            parts=[]
-            for i in range(start-1,end):progress(round((i-start+2)/(end-start+1)*90));parts.append(reader.pages[i].extract_text() or '');pages.append(i+1)
-            text='\n'.join(parts);partial=start!=1 or end!=len(reader.pages) or len(text)>100000;text=text[:100000]
-            if not text.strip():raise ValueError('PDF metin katmanı okunamadı; taranmış belge için OCR/elle metin gerekli.')
+            count=len(PdfReader(path).pages);start,end=pdf_range(data,count);pages=list(range(start,end+1))
+            scanned=SCANNED.pop((record['sha256'],start,end),None)
+            if scanned:text,ocr=scanned['text'],{'model':scanned['model'],'pages':[start,end]}
+            else:text,ocr='\n'.join(pdf_text_layer(path,start,end,progress)),False
+            partial=start!=1 or end!=count or len(text)>PDF_TEXT_LIMIT;text=text[:PDF_TEXT_LIMIT]
+            if not text.strip():raise ValueError('PDF metin katmanı yok ve sayfalar okunamadı; Gemini anahtarını ekleyip yeniden dene.')
         else:raise ValueError('Metin, DOCX veya metin katmanlı PDF seç.')
         progress(95)
-        result=document(db,{**data,'body':text,'source':{'asset':record['id'],'sha256':record['sha256'],'read_area':pages,'partial':partial,'ocr':False}},root,word_styles=word_styles)
+        result=document(db,{**data,'body':text,'source':{'asset':record['id'],'sha256':record['sha256'],'read_area':pages,'partial':partial,'ocr':ocr if suffix=='.pdf' else False}},root,word_styles=word_styles)
         PROGRESS[identity].update(percent=100,phase='Tamamlandı');return result
     except Exception:
         PROGRESS[identity].update(phase='İptal edildi' if event.is_set() else 'Hata');raise
@@ -223,17 +275,76 @@ def profile(db,data):
     return {'ok':True}
 
 
+def creative_preferences(db,work):
+    """Existing owner-entered work preferences, with their actual profile version."""
+    studio.work_row(db,work)
+    row=db.execute('SELECT preferences FROM project_profiles WHERE work=?',(work,)).fetchone()
+    version=db.execute('SELECT MAX(version) FROM project_profile_versions WHERE work=?',(work,)).fetchone()[0] or 0
+    value={'work':work,'version':version,'preferences':row[0] if row else ''}
+    return {**value,'sha256':hashlib.sha256(json.dumps(value,ensure_ascii=False,sort_keys=True).encode()).hexdigest()}
+
+
+def require_preferences(db,work,expected):
+    # Older saved operations did not pin preferences. Do not fabricate evidence.
+    if expected is not None and expected!=creative_preferences(db,work):
+        raise ValueError('Eser tercihleri değişti. Eski plan/teslimle devam edilemez; güncel tercihlerle düzeltme veya yeni çalışma hazırla.')
+
+
+def require_operation_preferences(db,run,position=None):
+    row=db.execute('SELECT work FROM personal_runs WHERE id=?',(run,)).fetchone()
+    if not row:raise ValueError('Çalışma bulunamadı.')
+    sql='SELECT args,state FROM personal_tool_operations WHERE run=?'
+    args=[run]
+    if position is not None:sql+=' AND position=?';args.append(position)
+    for operation in db.execute(sql,args):
+        values=json.loads(operation['args'])
+        require_preferences(db,row['work'],values.get('_creative_preferences'))
+        if '_episode_plan_sha256' in values:
+            import episode_package
+            episode_package.require_plan(db,row['work'],values['_episode_plan_sha256'])
+        if operation['state']!='done' and values.get('provider')=='gemini' and values.get('tariff_fingerprint') is not None:
+            import model_usage
+            if values['tariff_fingerprint']!=model_usage.rate_fingerprint(values['model']):raise ValueError('Model tarifesi değişti. Güncel maliyeti yeniden önizle.')
+
+
 def comment(db,data,root):
-    work=studio.field(data,'work',32);studio.work_row(db,work);record=asset(db,root,work,data.get('asset'));note=studio.field(data,'note',1800)
+    work=studio.field(data,'work',32)
+    studio.work_row(db,work)
+    identity=studio.field(data,'asset',32)
+    archived=db.execute('SELECT asset FROM kurgu_webm_archive WHERE asset=? AND work=?',
+                        (identity,work)).fetchone()
+    if archived:
+        # Existing project comments had a 64 MB read limit. KURGU-04 permits
+        # 128 MB WebM. Only VERIFIED archived videos get the higher limit and
+        # require intact audio, source revisions and exact stored video digest.
+        import kurgu_webm_archive
+        verified=kurgu_webm_archive.integrity(db,root,{'work':work,'asset':identity})
+        record=asset(db,root,work,identity,128*1024*1024)
+        if record['sha256']!=verified['video']['sha256']:
+            raise ValueError('WebM dosyası yorum sırasında değişti.')
+        if type(data.get('make_task',False)) is not bool:
+            raise ValueError('Kurgu görevine dönüştürme seçimi geçersiz.')
+    else:
+        record=asset(db,root,work,identity)
+    note=studio.field(data,'note',1800)
     at=data.get('at_ms')
-    if at is not None and (type(at) is not int or not 0<=at<=86400000):raise ValueError('Yorum zaman kodu geçersiz.')
+    if at is not None and (type(at) is not int or not 0<=at<=86400000):
+        raise ValueError('Yorum zaman kodu geçersiz.')
+    if archived and (at is None or at>verified['source']['duration_ms']):
+        raise ValueError('Yorum zaman kodu videonun onaylı kaynak süresini aşıyor.')
+    if archived and data.get('make_task') is True and data.get('room')!='Kurgu':
+        raise ValueError('Kaynak videodan iş açılacaksa yalnız Kurgu odasına yönlendir.')
     identity=studio.identifier();job=None
     if data.get('make_task'):
         import company_ops
         room=studio.field(data,'room',30)
-        job=company_ops.make_job(db,{'work':work,'room':room,'route':'room','title':'Sürüme bağlı yorum','brief':note+'\nKaynak '+record['id']+' SHA-256 '+record['sha256']+' · '+str(at)+' ms'})
-    db.execute('INSERT INTO asset_comments VALUES (?,?,?,?,?,?,?,?)',(identity,work,record['id'],record['sha256'],at,note,job,studio.stamp()))
-    return {'id':identity,'job':job,'source_sha256':record['sha256']}
+        job=company_ops.make_job(db,{'work':work,'room':room,'route':'room',
+          'title':'Sürüme bağlı yorum',
+          'brief':note+'\nKaynak '+record['id']+' SHA-256 '+record['sha256']+' · '+str(at)+' ms'})
+    db.execute('INSERT INTO asset_comments VALUES (?,?,?,?,?,?,?,?)',
+      (identity,work,record['id'],record['sha256'],at,note,job,studio.stamp()))
+    return {'id':identity,'job':job,'source_sha256':record['sha256'],
+            'review_type':'WebM zaman kodlu insan gözlemi' if archived else 'Dosya yorumu'}
 
 
 def hub(db,work,root):
@@ -282,6 +393,7 @@ def package(db,data,root):
         if attached and not {f['asset'] for f in attached['files']}<=set(ids):raise ValueError('Onaylı teslim paketinin bütün eklerini seç; eksik paket yayın hazırlığına gidemez.')
         pinned={'job':job['id'],'version':version,'asset':current['asset'],'sha256':current['digest']}
     manifest={'schema':1,'kind':'project-package','work_title':project['title'],'work_kind':project['kind'],'metadata':metadata,'delivery':pinned,
+              'creative_preferences':creative_preferences(db,work),
               'files':[{'asset':f['id'],'name':f['name'],'bytes':f['size'],'sha256':f['sha256'],
                         'classification':dict(db.execute('SELECT role,rights,notes FROM file_labels WHERE asset=?',(f['id'],)).fetchone() or {})} for f in files],
               'effect':'Yerel dışa aktarım; yayın veya dış paylaşım kararı değildir.'}

@@ -5,6 +5,10 @@ from datetime import date
 import workspace_tools as studio
 
 
+PRIORITIES = ('', 'acil', 'incelemeye_deger', 'bekle')
+ALERT_DAYS = (7, 3, 1, 0)
+
+
 def initialize(db):
     db.execute("""
         CREATE TABLE IF NOT EXISTS opportunities (
@@ -14,19 +18,39 @@ def initialize(db):
         )
     """)
     columns = {row[1] for row in db.execute('PRAGMA table_info(opportunities)')}
-    for name in ('source_date', 'work', 'room', 'reason', 'proposed', 'signal_scope'):
+    for name in (
+        'source_date', 'work', 'room', 'reason', 'proposed', 'signal_scope',
+        'priority', 'ai_policy', 'fee', 'publication_requirement',
+        'rights_review_status', 'eligibility_unknowns',
+    ):
         if name not in columns:
             db.execute(f"ALTER TABLE opportunities ADD COLUMN {name} TEXT NOT NULL DEFAULT ''")
 
 
 def list_items(db):
     items = studio.rows(db.execute("""
-        SELECT * FROM opportunities ORDER BY archived, due='', due, checked DESC LIMIT 100
+        SELECT * FROM opportunities ORDER BY archived,
+          CASE priority WHEN 'acil' THEN 0 WHEN 'incelemeye_deger' THEN 1 WHEN 'bekle' THEN 2 ELSE 3 END,
+          due='', due, checked DESC LIMIT 100
     """))
     for item in items:
         item['tasks'] = studio.rows(db.execute(
             'SELECT work,job,campaign FROM opportunity_campaigns WHERE opportunity=?', (item['id'],)))
     return items
+
+
+def upcoming_alerts(db, today_iso):
+    """Return active opportunities whose deadline is exactly 7, 3, 1, or 0 days away."""
+    today = date.fromisoformat(str(today_iso)[:10])
+    alerts = []
+    for row in db.execute("SELECT * FROM opportunities WHERE archived=0 AND due!=''"):
+        try:
+            days_left = (date.fromisoformat(row['due']) - today).days
+        except ValueError:
+            continue
+        if days_left in ALERT_DAYS:
+            alerts.append({**dict(row), 'days_left': days_left})
+    return alerts
 
 
 def change(db, data):
@@ -37,6 +61,9 @@ def change(db, data):
             raise ValueError('Fırsatın kaynak adresini gir.')
         due = studio.field(data, 'due', 10, False)
         checked = date.fromisoformat(studio.field(data, 'checked', 10)).isoformat()
+        priority = studio.field(data, 'priority', 24, False)
+        if priority not in PRIORITIES:
+            raise ValueError('Fırsat önceliği acil, incelemeye_deger veya bekle olmalı.')
         try:
             db.execute('''
                 INSERT INTO opportunities(id,title,url,due,note,checked) VALUES(?,?,?,?,?,?)
@@ -55,11 +82,20 @@ def change(db, data):
         source_date = studio.field(data, 'source_date', 10, False)
         if source_date:
             source_date = date.fromisoformat(source_date).isoformat()
-        db.execute('UPDATE opportunities SET source_date=?,work=?,room=?,reason=?,proposed=?,signal_scope=? '
-                   'WHERE title=? AND url=?',
-                   (source_date, work, room, studio.field(data, 'reason', 700, False),
-                    studio.field(data, 'proposed', 700, False), studio.field(data, 'signal_scope', 500, False),
-                    studio.field(data, 'title', 160), url))
+        db.execute(
+            'UPDATE opportunities SET source_date=?,work=?,room=?,reason=?,proposed=?,signal_scope=?,'
+            'priority=?,ai_policy=?,fee=?,publication_requirement=?,rights_review_status=?,eligibility_unknowns=? '
+            'WHERE title=? AND url=?',
+            (
+                source_date, work, room, studio.field(data, 'reason', 700, False),
+                studio.field(data, 'proposed', 700, False), studio.field(data, 'signal_scope', 500, False),
+                priority, studio.field(data, 'ai_policy', 300, False),
+                studio.field(data, 'fee', 120, False), studio.field(data, 'publication_requirement', 240, False),
+                studio.field(data, 'rights_review_status', 240, False),
+                studio.field(data, 'eligibility_unknowns', 400, False),
+                studio.field(data, 'title', 160), url,
+            ),
+        )
     elif action in ('archive', 'restore'):
         if not db.execute('UPDATE opportunities SET archived=? WHERE id=?',
                           (int(action == 'archive'), studio.field(data, 'id', 32))).rowcount:
