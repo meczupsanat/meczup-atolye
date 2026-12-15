@@ -2,7 +2,7 @@
 
 ## 15 Aralık 2026 · 0.86-test.2 `main`de (kod 90) — güncel
 
-Sahibin "Uygula" kararıyla (15 Aralık) #49, depo düzeni dalı (#52) ve #50 merge commit ile `main`e alındı; `main` ucu `40f2d2a`, 1580 Python testi geçti. Eski dalların silinmesi ve `arsiv/` etiketleri henüz yapılmadı ([ADR-026](KARAR_GUNLUGU.md)). Sırada: depoyu Private yapmak ve GitHub anahtarı (sahip) → her şey bitince tek sefer kurulum ve S29 kabulü → yol haritasının kalanı ([2026-12-13 yol haritası](incelemeler/2026-12-13-yol-haritasi.md)).
+Sahibin "Uygula" kararıyla (15 Aralık) #49, depo düzeni dalı (#52) ve #50 merge commit ile `main`e alındı; `main` ucu `40f2d2a`, 1580 Python testi geçti. Eski dallar silindi: depoda `main` ve korunan 4 dal kaldı; boş taslak sürüm sayfası silindi, `v0.86-test.2` etiketi ve sürüm sayfası CI'dan açıldı ([ADR-026](KARAR_GUNLUGU.md)). Sırada: depoyu Private yapmak ve GitHub anahtarı (sahip) → her şey bitince tek sefer kurulum ve S29 kabulü → yol haritasının kalanı ([2026-12-13 yol haritası](incelemeler/2026-12-13-yol-haritasi.md)).
 
 ## 15 Aralık 2026 (birleştirme öncesi) · `main` 0.64'teydi, çalışma PR #50 dalındaydı
 
@@ -10,7 +10,7 @@ Sahibin "Uygula" kararıyla (15 Aralık) #49, depo düzeni dalı (#52) ve #50 me
 
 ## 12 Aralık 2026 · 0.86-test.2 `main`de (birleştirme sonrası planlanan durum)
 
-Aktif dal `main`. Güncel sürüm **0.86-test.2** (kod 90, imzalanmadı) — [sürüm kaydı](surumler/0.86-test.2.md). PR #49 merge commit ile, ardından depo düzeni PR'ı `main`e alındı ([ADR-026](KARAR_GUNLUGU.md)). `main` dışında kalıcı dal yok; eski geri dönüş noktaları `arsiv/` etiketlerinde. Uygulama tablete temiz kuruldu (11 Aralık); S29 kabul sihirbazı sürüyor. Yeni iş `main`den açılan ayrı `fix/` veya `feature/` dalında, sürüm başına bir PR ile. Sıradaki: depo yeniden Private (sahip) → S29 kabulüne devam → bulunan sorunlar ayrı PR'larla.
+Aktif dal `main`. Güncel sürüm **0.86-test.2** (kod 90, imzalanmadı) — [sürüm kaydı](surumler/0.86-test.2.md). PR #49 merge commit ile, ardından depo düzeni PR'ı `main`e alındı ([ADR-026](KARAR_GUNLUGU.md)). `main` dışında yalnız `main`e girmemiş commit taşıyan 4 dal korunur (GEL-008, GEL-009, GEL-010, esin taraması); eski geri dönüş noktaları (`30f0257`, `2725c96`, `9bfc67e`) `main` geçmişinde, `arsiv/` etiketi açılamadı (ADR-026). Uygulama tablete temiz kuruldu (11 Aralık); S29 kabul sihirbazı sürüyor. Yeni iş `main`den açılan ayrı `fix/` veya `feature/` dalında, sürüm başına bir PR ile. Sıradaki: depo yeniden Private (sahip) → S29 kabulüne devam → bulunan sorunlar ayrı PR'larla.
 
 ## 9 Aralık 2026 · 0.86-test.2 Kapanış adayı
 

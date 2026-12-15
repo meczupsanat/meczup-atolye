@@ -104,7 +104,7 @@
     "gel026_architecture_evolution": "docs/gelistirmeler/GEL-026-mimari-evrim-ve-esin-plani.md",
     "final_scope": "docs/SON_HAL.md"
   },
-  "next_action": "15 Aralık: #49, depo düzeni (#52) ve #50 merge commit ile main'e alındı (main 40f2d2a, 0.86-test.2 kod 90, 1580 test geçti); #51 kapatıldı. Bekleyen: 54 eski dalın ve boş taslak sürüm sayfasının silinmesi ile arsiv/ etiketleri (ADR-026; GEL-008, GEL-009, GEL-010 ve research/atolye-esin-taramasi dalları main'de olmayan commit taşıdığı için korunur). Sıradaki: depoyu Private yapmak ve GitHub anahtarı (sahip) → her şey bitince tek sefer kurulum (sahip: \"Her şey bitmeden kurulum yapmayalım\") → S29 kabul sihirbazı → yol haritasının kalanı. Eşik Bölüm 2 yayınına bağlı değil.",
+  "next_action": "15 Aralık: #49, depo düzeni (#52) ve #50 merge commit ile main'e alındı (main 40f2d2a, 0.86-test.2 kod 90, 1580 test geçti); #51 kapatıldı. Depo düzeni bitti (ADR-026): 55 eski dal ve boş taslak sürüm sayfası sahip tarafından silindi, v0.86-test.2 etiketi CI'dan açıldı; main dışında yalnız GEL-008, GEL-009, GEL-010 ve research/atolye-esin-taramasi dalları (main'de olmayan commit) kaldı; arsiv/ etiketleri oturum izniyle açılamadı, noktalar main geçmişinde. Sıradaki: depoyu Private yapmak ve GitHub anahtarı (sahip) → her şey bitince tek sefer kurulum (sahip: \"Her şey bitmeden kurulum yapmayalım\") → S29 kabul sihirbazı → yol haritasının kalanı. Eşik Bölüm 2 yayınına bağlı değil.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,
