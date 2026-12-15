@@ -2,7 +2,7 @@
 
 ## 15 Aralık 2026 · 0.86-test.2 `main`de (kod 90) — güncel
 
-Sahibin "Uygula" kararıyla (15 Aralık) #49, depo düzeni dalı (#52) ve #50 merge commit ile `main`e alındı; `main` ucu `40f2d2a`, 1580 Python testi geçti. Eski dalların silinmesi ve `arsiv/` etiketleri henüz yapılmadı ([ADR-026](KARAR_GUNLUGU.md)). Sırada: depoyu Private yapmak ve GitHub anahtarı (sahip) → her şey bitince tek sefer kurulum ve S29 kabulü → yol haritasının kalanı ([2026-12-13 yol haritası](incelemeler/2026-12-13-yol-haritasi.md)).
+Sahibin "Uygula" kararıyla (15 Aralık) #49, depo düzeni dalı (#52) ve #50 merge commit ile `main`e alındı; `main` ucu `40f2d2a`, 1580 Python testi geçti. Eski dallar silindi: depoda `main` ve korunan 4 dal kaldı; boş taslak sürüm sayfası silindi, `v0.86-test.2` etiketi ve sürüm sayfası CI'dan açıldı ([ADR-026](KARAR_GUNLUGU.md)). Sırada: depoyu Private yapmak ve GitHub anahtarı (sahip) → her şey bitince tek sefer kurulum ve S29 kabulü → yol haritasının kalanı ([2026-12-13 yol haritası](incelemeler/2026-12-13-yol-haritasi.md)).
 
 ## 13 Aralık 2026 · 0.86-test.2 tek yol haritası
 
@@ -10,7 +10,7 @@ Temiz kurulum sonrası inceleme ve önceden kayıtlı işler tek listede: [2026-
 
 ## 12 Aralık 2026 · 0.86-test.2 `main`de (kod 90)
 
-PR #49 merge commit ile `main`e alındı; depo tek `main` dalına indi, eski noktalar `arsiv/` etiketlerinde ([ADR-026](KARAR_GUNLUGU.md)). Kabul sürüyor (tablette temiz kurulum 11 Aralık, S29 sihirbazı). Sırada: depo yeniden Private (sahip) → S29 kabulüne devam → bulunan sorunlar `main`den ayrı `fix/` PR'larıyla (sürüm başına bir PR) → S17 ölçütü sahiple yeniden netleşecek → Dİ-7, Dİ-8, Dİ-5.
+PR #49 merge commit ile `main`e alındı; eski dallar silindi, `main` dışında korunan 4 dal kaldı; eski noktalar `main` geçmişinde ([ADR-026](KARAR_GUNLUGU.md)). Kabul sürüyor (tablette temiz kurulum 11 Aralık, S29 sihirbazı). Sırada: depo yeniden Private (sahip) → S29 kabulüne devam → bulunan sorunlar `main`den ayrı `fix/` PR'larıyla (sürüm başına bir PR) → S17 ölçütü sahiple yeniden netleşecek → Dİ-7, Dİ-8, Dİ-5.
 
 ## 9 Aralık 2026 · 0.86-test.2 Kapanış adayı (kod 90)
 
