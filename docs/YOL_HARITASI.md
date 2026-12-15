@@ -1,9 +1,17 @@
 # Güncel iş yönü ve sıradaki tek adım
 
-## 9 Aralık 2026 · 0.86-test.2 Kapanış adayı (kod 90) — güncel
+## 13 Aralık 2026 · 0.86-test.2 tek yol haritası — güncel
+
+Temiz kurulum sonrası inceleme ve önceden kayıtlı işler tek listede: [2026-12-13 yol haritası](incelemeler/2026-12-13-yol-haritasi.md), karar [ADR-027](KARAR_GUNLUGU.md). Sahip (13 Aralık): "hepsini yapacağız"; Eşik Bölüm 2'ye bağlanmaz. Sırada: A düzeltmeler 1–13 (ayrı dal, sahibin "evet"iyle; tasarım düzeltmesi şart, elle seçenekler küçük bir bağlantıya saklanır) → yeni APK ve S29 kabulü → `main` güncellemesi ([ADR-026](KARAR_GUNLUGU.md) planı) ve depo yeniden Private → Dİ-8, Dİ-5, Dİ-11, GitHub bağlantısı → yeni özellikler 19–29 → ileriye 30–33.
+
+## 12 Aralık 2026 · 0.86-test.2 `main`de (kod 90)
+
+PR #49 merge commit ile `main`e alındı; depo tek `main` dalına indi, eski noktalar `arsiv/` etiketlerinde ([ADR-026](KARAR_GUNLUGU.md)). Kabul sürüyor (tablette temiz kurulum 11 Aralık, S29 sihirbazı). Sırada: depo yeniden Private (sahip) → S29 kabulüne devam → bulunan sorunlar `main`den ayrı `fix/` PR'larıyla (sürüm başına bir PR) → S17 ölçütü sahiple yeniden netleşecek → Dİ-7, Dİ-8, Dİ-5.
+
+## 9 Aralık 2026 · 0.86-test.2 Kapanış adayı (kod 90)
 
 [SON_HAL](SON_HAL.md) 8f ve GEL-026 A..D tamam; [0.86-test.2 kaydı](surumler/0.86-test.2.md). Dal `docs/son-hal-plani-20261203` (PR #49). Sırada: CI → imzasız APK → imza + kurulum (sahip) → S29 → S17 (ölçüt: Eşik Bölüm 2 **yayında**) → `main`.
-- **Özellik dondurma (sahip, 10 Aralık; SON_HAL 8f Dİ-2):** kurulumdan sonra Eşik Bölüm 2 yayınlanana dek yeni özellik yok, yalnız düzeltme. M16, S30-9, K3 ve Dİ-5 (ruff + black, `main` birleştirmesinden sonra ayrı PR) bu yayından sonra.
+- **Özellik dondurma (sahip, 10 Aralık; SON_HAL 8f Dİ-2; 13 Aralık'ta bu iş için kalktı, ADR-027):** kurulumdan sonra Eşik Bölüm 2 yayınlanana dek yeni özellik yok, yalnız düzeltme. M16, S30-9, K3 ve Dİ-5 (ruff + black, `main` birleştirmesinden sonra ayrı PR) bu yayından sonra.
 
 ## 5 Aralık 2026 · 0.86-test.1 son hal (kod 89)
 

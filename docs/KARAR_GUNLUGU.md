@@ -10,7 +10,7 @@
 
 ## ADR-002 — 2026-11-17 — `main` son bilinen çalışan kaynak, geliştirme ayrı PR
 **Durum:** Kabul edilmiş.  
-**Karar:** `main` 0.64-test.1 ile eşleştirildi; eski v55 `archive/main-v055-before-v064-20261117` dalında korundu. Riskli geliştirme, sürüm yükseltme ve geçişler ayrı dal/PR'da hazırlanır.  
+**Karar:** `main` 0.64-test.1 ile eşleştirildi; eski v55 `archive/main-v055-before-v064-20261117` dalında korundu (ADR-026 ile `arsiv/main-v055` etiketine taşınır). Riskli geliştirme, sürüm yükseltme ve geçişler ayrı dal/PR'da hazırlanır.  
 **Gerekçe:** Araç değiştirince eski sürümden yanlışlıkla yeniden başlamayı önlemek; cihazda çalışan uygulamanın güvenli temelini korumak.  
 **Sonuç:** Yeni kaynak `main`e geçmeden önce kanıt, yedek, test ve kullanıcı kabul düzeyi açık yazılır.
 
@@ -191,6 +191,35 @@ Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a
 **Risk ve bedeli:** Canlı servisler (Google izin genişletme, Meta/Threads OAuth dönüş adresi, EVDS seri kodu ve adresi) ancak cihazda doğrulanır (S29 `s30-baglantilar`, S30 C).
 **Etkilenen:** PR #49 (`docs/son-hal-plani-20261203`), sürüm [0.86-test.1](surumler/0.86-test.1.md).
 **İlgili sonraki iş:** D13 → D1 → imza → kurulum → S29 + S17.
+
+## ADR-026 — 2026-12-12 — Depo düzeni: tek `main`, arşiv dalları yerine etiket
+**Durum:** Öneri — sahip onaylayınca kabul (PR #49 ve bu düzen PR'ı onayla birleşir).
+**Kararı veren:** Sahip (12 Aralık 2026: "GitHub'ı toparla, her şeyi main'de birleştir, fazlalıklardan kurtulalım").
+**Bağlam / sorun:** `main` 0.65 düzeyinde (`30f0257`) kaldı; 0.66 → 0.86-test.2 işi tek PR'da (#49, 989 commit) birikti. Depoda 57 dal (44'ü `archive/`), bir taslak sürüm sayfası ve açık PR #49 vardı. 0.86-test.2 tablete temiz kuruldu (11 Aralık) ve kabul sihirbazı sürüyor. ADR-002 ve sürüm protokolü #49'u S29 + S17 kabulünden sonra birleştirmeyi öngörüyordu.
+**Karar:**
+- PR #49 kabul bitmeden **merge commit** ile `main`e alınır (squash değil): 989 commit'in geçmişi `main`de kalır, CI'daki 0.64 / 0.83 geçiş testlerinin kullandığı eski commit'ler (`0ceb0d0`, `310dfd6`, `bee4ebb`) `main`den erişilebilir olur. Sonraki PR'lar için sürüm başına bir PR ve squash kuralı (Kapı 7) aynen sürer.
+- `main` dışında kalıcı dal tutulmaz. Geri dönüş noktaları dal yerine **`arsiv/` etiketi** olur: `arsiv/main-0.65-son` (`30f0257`), `arsiv/main-v055` (`2725c96`), `arsiv/stable-064` (`9bfc67e`). Reddedilen GEL-008, GEL-009 ve GEL-010 işleri için etiket açılmaz (sahip, 12 Aralık: "ihtiyaç değil"); GEL-008 ve GEL-009 kapalı PR #25 ve #26 sayfalarında kalır, PR'ı olmayan GEL-010'un 4 commit'i dalla birlikte silinir.
+- Commit'leri `main` geçmişinde olan `archive/…` dalları, `main`e squash ile birleşmiş eski `docs/…` ve `policy/…` dalları, `archive/` kopyası olan eski adlar ve birleşen `docs/son-hal-plani-20261203` silinir. Kapalı PR sayfaları kendi commit'lerini GitHub'da tutmaya devam eder.
+- Etiketi olmayan, içi boş taslak sürüm sayfası `v0.63-test.1-pr8` silinir.
+**Alternatifler ve nedenleri:** #49'u squash ile almak geçmişi tek commit'e indirir ve geçiş testlerinin eski commit'lerini `main`den koparır. Arşiv dallarını korumak dal listesini 57'de bırakır; etiket aynı noktayı daha sade korur.
+**Risk ve bedeli:** `main`, cihaz kabulü bitmemiş 0.86-test.2'yi tutar (kabul düzeyi sürüm kaydında açık). Dal ve etiket silme GitHub'da geri alınamaz; silmeden önce her dalın ya `main` geçmişinde ya bir `arsiv/` etiketinde ya da birleşmiş PR'da olduğu doğrulanır.
+**Etkilenen:** PR #49, `chore/depo-duzeni-20261212`, [GIT_DAL_KORUMA_VE_PR_KURALI](GIT_DAL_KORUMA_VE_PR_KURALI.md), [SURUM_VE_DEVIR_PROTOKOLU](SURUM_VE_DEVIR_PROTOKOLU.md).
+**İlgili sonraki iş:** Depo yeniden Private (sahip) → S29 kabul sihirbazına devam; bulunan sorunlar `main`den açılan ayrı `fix/` PR'larıyla.
+
+## ADR-027 — 2026-12-13 — Tek yol haritası; Eşik Bölüm 2 bağı kalktı; elle seçenekler saklanır
+**Durum:** Kabul (sahip, 13 Aralık 2026, konuşarak).
+**Kararı veren:** Sahip ("hepsini yapacağız"; "eşik bölüm 2 yı sen onu karıştırma"; elle seçenekler için "Bu daha mantıklı bence"; "kolay kurulum paketleri ihtiyaç ama onları dışarıda bırakmamak lazım").
+**Bağlam / sorun:** 0.86-test.2 tablete temiz kurulduktan sonra (11 Aralık) hata yutan genel uyarılar, boş pencereler, yarım cümleler, alakasız kartlar ve yorucu ekran düzeni görüldü. Eski kayıtlar (Dİ-2) yeni özellikleri Eşik Bölüm 2 yayınına bağlıyordu.
+**Karar:**
+- Temiz kurulum incelemesi ve depoda önceden kayıtlı işler 33 maddelik tek yol haritasında birleşir: A düzeltmeler (1–13), B kapanış ve `main` (14–18), C yeni özellikler (19–29), D ileriye (30–33). Ayrıntı [2026-12-13 yol haritası](incelemeler/2026-12-13-yol-haritasi.md).
+- Yol haritası Eşik Bölüm 2 yayınına bağlanmaz; Dİ-2'deki "Eşik yayınına kadar yeni özellik yok" dondurması bu iş için kalkar. Sahip Eşik sürecini bu iş bitince kendisi yürütüp sonucunu paylaşacak.
+- "Elle seçenekler" silinmez; tasarım düzeltmesinde her ekranda tek küçük "elle yap" bağlantısının arkasına saklanır. Haftalık otomasyon önerisi elle yapılanları saymayı sürdürür; formların tamamen kalkması bu önerilere göre zamanla olur.
+- Telefon uygulaması (M16), Telif Takip Ajanı (K3) ve tanıtım kipi sona kalır; masaüstü kolay kurulum paketleri yeni özellikler arasına girer.
+- ADR-026 depo düzeni yol haritasının 16. maddesinde, düzeltmeler ve kabulden sonra uygulanır.
+**Alternatifler ve nedenleri:** Elle formları tamamen kaldırmak, otomasyon önerisinin öğreneceği elle adımları ve elle yapılması gereken işleri ortadan kaldırırdı. Formları olduğu gibi bırakmak ekran kalabalığını sürdürürdü.
+**Risk ve bedeli:** Tek sıra uzun; her adımda yeni APK kurulumu sahibin. "Tamam" ölçütü: o ekranda hata, boş pencere ya da yarım cümle kalmaması.
+**Etkilenen:** [YOL_HARITASI](YOL_HARITASI.md), [SON_HAL](SON_HAL.md) Dİ-2, `project-state.json` `next_action`.
+**İlgili sonraki iş:** İlk düzeltmeler (1–5) ayrı dalda, sahibin "evet"iyle.
 
 ## Yeni karar şablonu
 ```md

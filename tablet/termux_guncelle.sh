@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Meczup Atölye güncellemesi — MatePad'de Termux'tan tek komut (SON_HAL 8c D5).
 #
-#   bash termux_guncelle.sh                 # gh ile #49 dalının son başarılı CI çıktısını indirir
+#   bash termux_guncelle.sh                 # gh ile main'in son başarılı CI çıktısını indirir (Dİ-7)
 #   bash termux_guncelle.sh <çıktı.zip|klasör>   # tarayıcıdan indirilen "meczup-unsigned-build" ZIP'i
 #
 # Yaptıkları: CI çıktısını indirir → SHA-256'yı denetler → (beklenen sürüm verildiyse) sürümü denetler →
@@ -16,7 +16,7 @@
 set -euo pipefail
 REPO="meczupsanat/meczup-atolye"
 ARTIFACT="meczup-unsigned-build"
-BRANCH="${MECZUP_BRANCH:-docs/son-hal-plani-20261203}"
+BRANCH="${MECZUP_BRANCH:-main}"
 export MECZUP_EXPECTED_CERT_SHA256="${MECZUP_EXPECTED_CERT_SHA256:-d21fa92de8bf719fa9337bdcd92f1fc4acc66e03d01640918256b51973dfa29d}"
 export MECZUP_KEYSTORE_PATH="${MECZUP_KEYSTORE_PATH:-$HOME/storage/shared/Meczup/meczup.p12}"
 here="$(cd "$(dirname "$0")" && pwd)"

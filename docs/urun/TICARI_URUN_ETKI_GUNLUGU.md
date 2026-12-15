@@ -335,3 +335,7 @@ Mevcut kişisel oda/iş/teslim çalıştırıcısına kaynak ve sözlük kimlikl
 - **Başka kullanıcıya genelleştirme farkı:** Korunan eser listesi (`Eşik`, `Tecrit`, `İz ve Gölge`, `Ses ve Yankı`) ve 3 günlük boş-eser eşiği bu Atölye'nin eser adlarına ve çalışma ritmine göre belirlendi; başka kullanıcılarda eser yaşam döngüsü kuralları ayrışmalıdır.
 - **Ticari kod durumu:** YAPILMADI (`K15`, `ADR-013`, `ADR-017` uyarınca sıfır ticari kod; değişiklik yalnız kişisel Atölye içindir).
 
+
+### 2026-12-12 — ADR-026 depo düzeni (tek `main`, arşiv etiketleri)
+- **Kişisel Atölye'de gerçek değişiklik:** Kod değişmedi; yalnız GitHub düzeni ve devir belgeleri (PR #49 `main`e, eski dallar `arsiv/` etiketlerine).
+- **Ticari kod durumu:** Ticari etkisi yok; ticari kod YAPILMADI.

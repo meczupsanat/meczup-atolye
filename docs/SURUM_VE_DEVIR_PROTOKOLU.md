@@ -12,10 +12,10 @@
 - **`feature/<GEL-no>-konu` / `fix/<GEL-no>-konu`:** Geliştirme ve hedefli testler.
 - **`release/<version>`:** Son kaynak adayı, toplu regresyon, imzasız derleme ve imzalı paketin harici güvenli tesliminin hazırlığı.
 - **Etiket `v<version>`:** Sonunda `main` üzerinde karşılığı belirlenmiş kaynak revizyonunun değiştirilmeyen işareti. Etiket **sadece kod ve belgelerin revizyonunu** gösterir; imzalı APK'nın nerede olduğu manifestte yazılır.
-- **`archive/` dalları:** Eski tabanı muhafaza. Daha önceki tarihsel PR'lar tekrar uygulanmaz.
+- **`arsiv/` etiketleri (ADR-026, 12 Aralık 2026):** Eski taban noktaları dal yerine etiketle saklanır; eski `archive/` dalları kaldırıldı. Daha önceki tarihsel PR'lar tekrar uygulanmaz.
 
 ## Sürüm başına bir PR (sahip kararı 10 Aralık 2026; dış inceleme Dİ-1, SON_HAL 8f)
-- **Neden:** 0.64 → 0.86-test.2 arası ~22 sürüm tek PR'da (#49, `main`den 980 commit önde) birikti; bu kadar büyük bir PR incelenemez ve sorunda geri dönüş noktası haftalarca geride kalır. PR #49 bu birikimin **son istisnasıdır**; kurulum + S29 + S17 kabulünden sonra `main`e birleştirilir.
+- **Neden:** 0.64 → 0.86-test.2 arası ~22 sürüm tek PR'da (#49, `main`den 980 commit önde) birikti; bu kadar büyük bir PR incelenemez ve sorunda geri dönüş noktası haftalarca geride kalır. PR #49 bu birikimin **son istisnasıdır**. Sahip kararıyla (ADR-026, 12 Aralık 2026) kurulumdan sonra, S29 + S17 kabulü bitmeden merge commit ile `main`e alınır; kabul `main` üzerinden sürer.
 - **Kural (0.87'den itibaren):** Bir PR = bir sürüm. Bir sürüm en fazla **bir GEL** ya da **bir SON_HAL turu** taşır. Dal o sürüm için `main`den açılır, sürüm yükseltmesi (`scripts/surum_yukselt.py`) aynı PR'da yapılır.
 - PR, o sürümün CI'ı yeşil ve **cihaz kabulü** tamamlanınca `main`e birleştirilir (Kapı 5); sonraki sürümün dalı birleşmiş `main`den açılır. Bir PR'da iki sürüm birikmez; kabul beklerken başlayan iş, yeni sürüm adıyla ayrı dalda bekler.
 - Sahibin "tek seferde kur" ilkesi değişmez: kurulum sürüm başına bir kezdir; küçük PR ara kurulum anlamına gelmez.

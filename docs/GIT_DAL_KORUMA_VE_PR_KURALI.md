@@ -17,7 +17,7 @@
 - **Sürüm başına bir PR** (sahip, 10 Aralık 2026): 0.87'den itibaren bir PR yalnız bir sürüm (en fazla bir GEL ya da bir SON_HAL turu) taşır; ayrıntı [protokol](SURUM_VE_DEVIR_PROTOKOLU.md) "Sürüm başına bir PR". PR #49 son istisnadır.
 - **Bütün değişiklikler ayrı dal + PR**. Kuralın gerçekten uygulanmasını insan/araç disiplini sağlar; GitHub'ın doğrudan push/force push engeli **yoktur**.
 - Her PR'ın güncel commit'inde en az **`Version / docs / secrets guard`** ve **`Python unit and regression suite`** kontrollerini incele. Android ve kullanıcı-verisi etkisi varsa ilgili ilave test/kabul olmadan merge yok.
-- `main` için geri dönüş SHA'sı ve uygun **archive/snapshot dalı** korunur. Bu da GitHub tarafından değiştirilemez biçimde kilitlenmiş sayılmaz; silme/force push davranışından bütün dal ve ref'lerde kaçınılır.
+- `main` için geri dönüş SHA'sı korunur. **ADR-026 (12 Aralık 2026):** `main` dışında kalıcı dal tutulmaz; geri dönüş noktaları `arsiv/` **etiketi** olarak saklanır (ör. `arsiv/main-0.65-son`). Birleşen iş dalı, PR'ı birleşince silinir. Etiketler de GitHub tarafından kilitli sayılmaz; `main`de ve etiketlerde force push ve silmeden kaçınılır.
 - Birleştirme **yalnız açıkça incelenen ve kabul koşulları tamamlanmış PR** için yapılır. CI success otomatik merge anlamına gelmez; auto-merge kapalı tutulur.
 - GitHub kontrolünden `main.protected=false` çıkarsa **her yeni görev/oturum** durumu bu şekilde raporlar. **Teknik dal koruması etkinmiş gibi gösterme.**
 - Kullanıcı ileride ücretsiz olmayan korumayı değerlendirmek isterse alttaki ayarlar **isteğe bağlı gelecek seçeneği**dir; bugün hiçbir işlem için ön koşul değildir.
@@ -50,7 +50,7 @@ GitHub: **Repository → Settings → Rules → Rulesets → New ruleset → New
 - **Kapı 4 — Veri ve geri dönüş:** Kullanıcının eser/görev/SQLite dosyaları, uygulama kimliği, imzası ve önceki sürümle güncelleme güvenliği; özel yedek/geri dönüş koşulları belgelendi.
 - **Kapı 5 — Cihaz/kabul:** Riskli değişiklik veya sürümde MatePad/telefon **gerçek kabulü** gerekiyorsa kullanıcının cihazı üzerinde toplu kabul yapılır. Ön kabul gerektiren işler onaysız `main`e alınmaz. Sırf dokümantasyon değişikliği için APK talep edilmez.
 - **Kapı 6 — Kalıcı devir:** `project-state.json`, GEL/sürüm, karar, yol haritası ve [ticari etki günlüğü](urun/TICARI_URUN_ETKI_GUNLUGU.md) gerektiği ölçüde güncel. **Ticari tarafta yalnız doküman güncelle**.
-- **Kapı 7 — Birleştirme:** Yukarıdakiler doğrulandıktan sonra kullanıcının kabul ettiği PR squash merge ile `main`e alınır. “Auto-merge” açılmaz; hız için korumadan vazgeçilmez.
+- **Kapı 7 — Birleştirme:** Yukarıdakiler doğrulandıktan sonra kullanıcının kabul ettiği PR squash merge ile `main`e alınır. Tek istisna PR #49'dur: geçmişi ve geçiş testlerinin eski commit'leri korunsun diye merge commit ile alınır (ADR-026). “Auto-merge” açılmaz; hız için korumadan vazgeçilmez.
 
 ## Koruma doğrulama kaydı (bir kez etkinleştirildiğinde doldur)
 - Tarih:
