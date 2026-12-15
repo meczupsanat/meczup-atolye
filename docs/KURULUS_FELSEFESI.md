@@ -2,7 +2,7 @@
 
 **Tarih:** 17 Kasım 2026  
 **Belge türü:** Sürümden bağımsız kurucu amaç ve ürün ilkeleri  
-**Kapsam:** Meczup Sanat, Meczup Atölye ve bunları geliştiren insan/yapay zekâ ekibinin ortak yönü
+**Kapsam:** Meczup Atölye, onun ilk iş hattı Meczup Sanat ve bunları geliştiren insan/yapay zekâ ekibinin ortak yönü
 
 > **Meczup Atölye'nin varlık nedeni bir uygulama yapmak değildir.** Üretmek isteyen bir insanın geçim kaygısı, sınırlı zaman, sınırlı kaynak ve başka insanlara bağımlı kalma zorunluluğu nedeniyle fikirlerini gerçekleştirememesi sorununu azaltmaktır. Atölye; düşünceyi kayıt altına alıp araştırmaya, prototipe, teste, esere ve gerekiyorsa sürdürülebilir gelire dönüştürmeye yardımcı olan bir çalışma ortamı olmalıdır.
 
@@ -23,11 +23,13 @@ Meczup Atölye şu ihtiyaca yanıt vermek için tasarlanır:
 
 Bu belge kişisel gelir miktarını, özel finansal durumu veya özel hayat ayrıntılarını içermez.
 
-## 2. Neden Atölye'de hem sanat hem finans var?
+## 2. Atölye neden her alanda çalışıyor?
+
+**Neden sanatla başladı?** Amaç bir sanat uygulaması yapmak değildi. Elde gerçek ve bitmeyi bekleyen işler vardı (Meczup kitabı, Ses ve Yankı, İz ve Gölge); Atölye'nin her yeteneği uydurma örneklerle değil, bu gerçek işlerle sınandı. Sanat Atölye'nin sınırı değil, ilk sınama alanıdır.
 
 **Meczup Sanat**, özgün şiir, kitap, güfte, beste, ses ve görsel anlatının üretim kimliğidir.
 
-**Meczup Atölye**, bu eserler ile diğer fikir/projelerin planlama, kaynak, deney, üretim, sürüm, hak, onay, yayın hazırlığı, maliyet ve öğrenme süreçlerini düzenlemek için geliştirilir.
+**Meczup Atölye**, bu eserler ile hayatın her alanındaki diğer fikir/projelerin planlama, kaynak, deney, üretim, sürüm, hak, onay, yayın hazırlığı, maliyet ve öğrenme süreçlerini düzenlemek için geliştirilir.
 
 İki amaç birlikte ele alınır:
 

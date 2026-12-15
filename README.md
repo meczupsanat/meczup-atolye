@@ -7,7 +7,7 @@
 1. **[docs/00_BASLA.md — Her araç için ortak başlangıç](docs/00_BASLA.md)**
 2. **[project-state.json — Güncel sürümün tek işaretçisi](project-state.json)**
 3. [Kuruluş felsefesi — Atölye neden var?](docs/KURULUS_FELSEFESI.md)
-4. [Proje pusulası / sanat ve ürün hedefleri](docs/PROJE_PUSULASI.md)
+4. [Proje pusulası / amaç ve ürün hedefleri](docs/PROJE_PUSULASI.md)
 5. [Rehberli ticari Atölye vizyonu](docs/urun/TICARI_ATOLYE_VIZYONU.md) · [Sohbetten çıkan esin kaynakları](docs/urun/ESIN_KAYNAKLARI_2026-11-17.md) · [0.65 için GEL-002](docs/gelistirmeler/GEL-002-065-rehber-oda-taslagi.md) (**planlandı; kodlanmadı**)
 4. [Mimari ve modül haritası](docs/MIMARI_HARITASI.md)
 5. [Güncel iş planı](docs/YOL_HARITASI.md) ve [bağımsız GEL kayıtları](docs/gelistirmeler/README.md)
@@ -19,7 +19,9 @@
 
 ## Bu ne tür bir uygulama?
 
-Meczup Atölye, **Meczup Sanat** için eser merkezli yerel çalışma sistemidir: şiir/kitap, güfte/şarkı, görsel kurgu, araştırma, ajana/ekibe iş devri, sürümlü dosyalar, teslim incelemesi, kaynak/hak kayıtları, yayın taslakları, bütçe/ölçüm ve kullanıcı kararları. İlk gerçek üretim hatları **Ses ve Yankı / Eşik**, **İz ve Gölge** ve **Meczup — Bir Asıldan Arta Kalan** kitabıdır.
+Hayatın her alanındaki işleri sürdürülebilir biçimde otomatikleştiren kişisel bir sistem: yazı, müzik, video, araştırma, sosyal medya, finans takibi, iş birlikleri ve gündelik işler. Sahibi işi söyler; Meczup onu anlar, ilgili odalara ve ajanlara dağıtır, sonucu getirir.
+
+**Neden sanatla başladı?** Amaç bir sanat uygulaması yapmak değildi. Elde gerçek ve bitmeyi bekleyen işler vardı: 60 şiirlik Meczup kitabı (**Meczup — Bir Asıldan Arta Kalan**), ondan doğan altı şarkı (**Ses ve Yankı / Eşik**) ve **İz ve Gölge** serisi. Atölye'nin her yeteneği (oda ve ajan düzeni, onay, üretim, yayın, ölçüm) uydurma örneklerle değil, bu gerçek işlerle sınandı. Belgelerde ve kodda sanat hatlarının öne çıkması bundandır. Bu hatlar Atölye'nin sınırı değil, ilk sınama alanıdır. Finans, sosyal medya, araştırma ve gündelik işler aynı düzenle yürür.
 
 Ana yüzey **MatePad Android uygulaması**, bağlantılı telefon sınırlı inceleme/onay panelidir. Masaüstü için Python sunucu ve web arayüzü mevcuttur. Dış model/API ve gerçek yayın, kullanıcı iznine ve gerçek erişime bağlıdır.
 
