@@ -1,6 +1,10 @@
 # Meczup Atölye — her araç için tek başlangıç noktası
 
-## 15 Aralık 2026 · Gerçek durum: `main` hâlâ 0.64, çalışma PR #50 dalında (güncel)
+## 15 Aralık 2026 · 0.86-test.2 `main`de (kod 90) — güncel
+
+Sahibin "Uygula" kararıyla (15 Aralık) #49, depo düzeni dalı (#52) ve #50 merge commit ile `main`e alındı; `main` ucu `40f2d2a`, 1580 Python testi geçti. Eski dalların silinmesi ve `arsiv/` etiketleri henüz yapılmadı ([ADR-026](KARAR_GUNLUGU.md)). Sırada: depoyu Private yapmak ve GitHub anahtarı (sahip) → her şey bitince tek sefer kurulum ve S29 kabulü → yol haritasının kalanı ([2026-12-13 yol haritası](incelemeler/2026-12-13-yol-haritasi.md)).
+
+## 15 Aralık 2026 (birleştirme öncesi) · `main` 0.64'teydi, çalışma PR #50 dalındaydı
 
 `main` henüz birleştirilmedi; orada eski **0.64-test.1** duruyor. Güncel çalışma dalı `fix/ilk-bes-duzeltme-20261213` ([taslak PR #50](https://github.com/meczupsanat/meczup-atolye/pull/50)). Bu dal 0.86-test.2'yi, depo düzeni hazırlığını, 13–15 Aralık yol haritası düzeltmelerini ve PR #51'in GEL-027 belgelerini taşır ([yol haritası](incelemeler/2026-12-13-yol-haritasi.md), [GEL-027](gelistirmeler/GEL-027-hafiza-sarayi-ve-evrensel-irade-mimarisi.md)). Tablette 11 Aralık temiz kurulumuyla 0.86-test.2 var. `main`e birleştirme ve depo düzeni sahibin "uygula" kararını bekler; sahibin kuralı: her şey bitmeden yeni kurulum yok. Aşağıdaki 12 Aralık bölümü birleştirme **sonrası** planlanan durumu anlatır, bugünkü `main` değildir.
 

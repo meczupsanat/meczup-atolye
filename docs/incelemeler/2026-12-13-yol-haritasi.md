@@ -8,7 +8,7 @@ Bu kayıt, 12–13 Aralık gecesi sahiple konuşularak verilen kararları ve üz
 
 | Konu | Karar |
 |---|---|
-| Depo düzeni | [ADR-026](../KARAR_GUNLUGU.md) planı `chore/depo-duzeni-20261212` dalında hazır: PR #49 merge commit ile `main`e, 3 `arsiv/` etiketi, diğer dallar ve boş taslak sürüm sayfası silinir. **Uygulanmadı; sahibin "uygula" demesini bekliyor.** Sahip `main` güncellemesini en sona aldı: önce inceleme ve yol haritası, düzeltmeler, ardından `main` (yol haritası 16. madde). |
+| Depo düzeni | [ADR-026](../KARAR_GUNLUGU.md) planı `chore/depo-duzeni-20261212` dalında hazır: PR #49 merge commit ile `main`e, 3 `arsiv/` etiketi, diğer dallar ve boş taslak sürüm sayfası silinir. **15 Aralık'ta sahibin "Uygula" kararıyla `main`e alındı (`40f2d2a`); dal silme ve etiketler bekliyor (ADR-026).** Sahip `main` güncellemesini en sona aldı: önce inceleme ve yol haritası, düzeltmeler, ardından `main` (yol haritası 16. madde). |
 | GEL-008, GEL-009, GEL-010 | Etiket yok. Sahip: "Bu gel 8 9 10 etiketleri ihtiyaç değil gördüğüm kadarıyla." GEL-008/009 kapalı PR #25/#26 sayfalarında kalır; GEL-010'un 4 commit'i dalıyla silinir. |
 | Belgeler | Sahip: "Eğer bunlar bizim için faydalı olacaksa düzenlemeyi dahil edelim ama şuanki halleri daha doğru ya da kullanışlı ise karışmayalım." Yalnız 11 platform sayfası [KURULUM](../KURULUM.md)'da toplandı (130 → 120 belge); Windows, macOS, Linux, Android, iPadOS, HarmonyOS ve telefon yolları korunur. |
 | Eşik Bölüm 2 bağı | Sahip: "eşik bölüm 2 yı sen onu karıştırma." Yol haritası Eşik Bölüm 2 yayınına bağlanmaz; 10 Aralık'taki "Eşik yayınına kadar yeni özellik yok" dondurması (Dİ-2) bu iş için kalktı. Yol haritası tek sırada yürür. Sahip: "işimizi bitince o süreci yürüteceğim ve sonucunu paylaşacağım." |
@@ -80,7 +80,7 @@ Sahip (14 Aralık): "5 düzeltme nedir bunlar eğer yapılmalıysa yapalım tabi
 |---|---|---|
 | 14 | A'daki düzeltmelerle yeni APK: CI yeşil, imzasız APK, Termux'ta imza ve kurulum | Kurulum sahibin |
 | 15 | Kabul sihirbazını bitir (S29, şu an 18/110) | Sahip yalnız yargı verir |
-| 16 | `main`i güncelle (ADR-026 planı), sürüm etiketi kendiliğinden, depoyu yeniden Private yap | Private yapmak sahibin |
+| 16 | `main`i güncelle (ADR-026 planı), sürüm etiketi kendiliğinden, depoyu yeniden Private yap | Private yapmak sahibin. **15 Aralık: `main` güncellendi (`40f2d2a`); dal silme ve `arsiv/` etiketleri bekliyor, Private sahibin.** |
 | 17 | Dİ-7 (yapıldı, depo düzeni dalında), Dİ-8 PR boyut uyarısı, Dİ-5 kod biçim temizliği ayrı PR, Dİ-11 sürüm başına "kaç elle adım kalktı" satırı | Kendiliğinden |
 | 18 | GitHub belirtecini bağla: hatalar ve kabul raporu tek dokunuşla GitHub'a gider (kod hazır) | Bağlantı sahibin |
 
