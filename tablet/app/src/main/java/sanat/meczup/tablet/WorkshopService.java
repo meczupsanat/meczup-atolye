@@ -65,6 +65,7 @@ public final class WorkshopService extends Service {
     private String exportState = "";
     private String startupError = "";
     private String importError = "";
+    private String exportError = "";
     private String adminUrl;
     private String adminCode;
 
@@ -89,6 +90,7 @@ public final class WorkshopService extends Service {
         values.putString("export", exportState);
         values.putString("startupError", startupError);
         values.putString("importError", importError);
+        values.putString("exportError", exportError);
         Message message = Message.obtain(null, STATE);
         message.setData(values);
         try {
@@ -288,9 +290,11 @@ public final class WorkshopService extends Service {
     private void exportBackup(Uri uri) {
         File stage = null;
         boolean saved = false;
+        String reason = "";
         try {
-            stage = File.createTempFile("atolye-yedek-", ".zip", getCacheDir());
-            Python.getInstance().getModule("backup_archive").callAttr("stage_archive",
+            stage = File.createTempFile("atolye-yedek-", ".meczup", getCacheDir());
+            // L2 (Ö52): şifresiz yedek yok; gece yedeği parolasıyla şifreli .meczup yazılır.
+            Python.getInstance().getModule("backup_archive").callAttr("stage_encrypted_archive",
                     new File(getFilesDir(), "Meczup").getAbsolutePath(), stage.getAbsolutePath());
             try (InputStream input = new FileInputStream(stage);
                  OutputStream output = getContentResolver().openOutputStream(uri, "wt")) {
@@ -299,7 +303,8 @@ public final class WorkshopService extends Service {
                 for (int count; (count = input.read(buffer)) != -1;) output.write(buffer, 0, count);
             }
             saved = true;
-        } catch (Exception | LinkageError ignored) {
+        } catch (Exception | LinkageError failure) {
+            reason = importReason(failure);
             try {
                 DocumentsContract.deleteDocument(getContentResolver(), uri);
             } catch (Exception ignoredDelete) {
@@ -309,7 +314,9 @@ public final class WorkshopService extends Service {
             if (stage != null) stage.delete();
         }
         String result = saved ? "exported" : "export_error";
+        String why = reason;
         main.post(() -> {
+            exportError = why;
             exportState = result;
             notifyState();
         });

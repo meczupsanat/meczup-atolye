@@ -463,8 +463,58 @@ def yield_to_chat(stop=None, limit=45.0):
         time.sleep(0.2)
 
 
+# L2: yerinde geri yüklemede veri dizini değişirken açık bağlantı kalmasın (WAL dosyası eski yoldan silinmesin).
+_DB_GATE = threading.Condition()
+_DB_STATE = {'active': 0, 'paused_by': None}
+
+
+@contextmanager
+def _db_turn():
+    me = threading.get_ident()
+    with _DB_GATE:
+        while _DB_STATE['paused_by'] not in (None, me):
+            _DB_GATE.wait()
+        _DB_STATE['active'] += 1
+    try:
+        yield
+    finally:
+        with _DB_GATE:
+            _DB_STATE['active'] -= 1
+            _DB_GATE.notify_all()
+
+
+@contextmanager
+def database_paused(timeout=30.0):
+    """Yeni bağlantıları bekletir, açıkları kapanana dek bekler (bu iş parçacığı bağlantı açabilir)."""
+    me = threading.get_ident()
+    deadline = time.monotonic() + timeout
+    with _DB_GATE:
+        while _DB_STATE['paused_by'] is not None:
+            if not _DB_GATE.wait(max(0.0, deadline - time.monotonic())):
+                raise ValueError('Atölye meşgul; geri yükleme birazdan yeniden denenebilir.')
+        _DB_STATE['paused_by'] = me
+        while _DB_STATE['active'] > 0:
+            if not _DB_GATE.wait(max(0.0, deadline - time.monotonic())):
+                _DB_STATE['paused_by'] = None
+                _DB_GATE.notify_all()
+                raise ValueError('Atölye meşgul; geri yükleme birazdan yeniden denenebilir.')
+    try:
+        yield
+    finally:
+        with _DB_GATE:
+            _DB_STATE['paused_by'] = None
+            _DB_GATE.notify_all()
+
+
 @contextmanager
 def database():
+    with _db_turn():
+        with _database_connection() as connection:
+            yield connection
+
+
+@contextmanager
+def _database_connection():
     connection = sqlite3.connect(DB, timeout=10)
     connection.row_factory = sqlite3.Row
     connection.execute('PRAGMA synchronous=NORMAL')
@@ -655,6 +705,7 @@ def initialize():
         for task in interrupted:
             add_event(db, task['id'], 'Meczup', 'Sen', 'Görev sunucu kapanırken kesildi.')
     upgrade_guard.write_marker(DB.parent)
+    restore_notice()
     saved_gemini = secret_store.get_secret(DB.parent, 'gemini')
     if isinstance(saved_gemini, str) and saved_gemini.strip():
         API_KEY = saved_gemini.strip()
@@ -3013,7 +3064,9 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/api/kabul':
                 return acceptance_wizard.status(db, acceptance_context())
             if path == '/api/gece-yedegi':
-                return nightly_backup.status(db, DB.parent)
+                import backup_archive
+                return {**nightly_backup.status(db, DB.parent),
+                        'fresh_install': backup_archive.untouched_install(DB.parent)}
             if path == '/api/mp4-istasyonu':
                 return mp4_station.status(db, station_addresses())
             if path == '/api/gelisim-kayitlari':
@@ -4255,6 +4308,9 @@ class Handler(BaseHTTPRequestHandler):
             with TemporaryDirectory() as temp:
                 root=Path(temp);archive=root/'backup.zip'
                 if data.get('action')=='export':
+                    # L2 (Ö52): şifresiz yedek yok; parola verilmezse gece yedeği parolası kullanılır.
+                    data={**data,'password':data.get('password') or nightly_backup.password(DB.parent)}
+                    if not data['password']:raise ValueError('Önce gece yedeği parolasını belirle; yedek o parolayla şifrelenir.')
                     backup_archive.export_archive(DB.parent,archive)
                     if archive.stat().st_size>128*1024*1024:
                         if data.get('password'):
@@ -6125,8 +6181,82 @@ def mp4_istasyonu_islem(data):
 
 def backup_cycle(force=False):
     import build_info
+    import backup_archive
     return nightly_backup.cycle(database, DB.parent, drive_token=drive_token_fn(),
-                                version=build_info.VERSION, force=force)
+                                version=build_info.VERSION, force=force, on_error=backup_error,
+                                untouched=lambda: backup_archive.untouched_install(DB.parent))
+
+
+def backup_error(message):
+    """L2: gece yedeği hatası hata kaydına düşer (sessiz kalmaz)."""
+    try:
+        with database() as db:
+            error_log.record(db, origin='server', message='Gece yedeği: ' + message, location='nightly_backup.cycle')
+    except sqlite3.Error:
+        pass
+
+
+def restore_notice():
+    """L2 (Ö50): yedekten dönüşte bir kez: neyin yerinde olduğu, neyin yeniden girileceği, neyin durduğu.
+    Kenara alınan boş ilk kurulum klasörü burada (veri açıldıktan sonra) silinir."""
+    import backup_archive
+    path = DB.parent / backup_archive.RESTORE_NOTICE
+    if not path.is_file():
+        return None
+    try:
+        notice = json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        notice = {}
+    missing = []
+    if not secret_store.get_secret(DB.parent, 'gemini'):
+        missing.append('model anahtarı')
+    with database() as db:
+        accounts = db.execute('SELECT COUNT(*) FROM social_accounts WHERE connected=1').fetchone()[0] \
+            if db.execute("SELECT 1 FROM sqlite_master WHERE name='social_accounts'").fetchone() else 0
+        if accounts:
+            missing.append('bağlı hesaplar')
+        if not nightly_backup.password(DB.parent):
+            missing.append('yedek parolası')
+        stopped = db.execute("SELECT COUNT(*) FROM personal_runs WHERE state='blocked'").fetchone()[0] \
+            if db.execute("SELECT 1 FROM sqlite_master WHERE name='personal_runs'").fetchone() else 0
+        when = nightly_backup.stamp_of(notice.get('snapshot') or '')
+        text = ('Yedekten döndüm' + (f" ({when.strftime('%d.%m.%Y')} gecesi)" if when else '')
+                + ': eserler, dosyalar, sohbetler ve hafıza yerinde.')
+        if missing:
+            text += ' Yedeğe girmeyenler: ' + ', '.join(missing) + '; bunları yeniden girmen gerekiyor.'
+        text += ' Güvenlik için dış işleri (yayın, rutin, kaynak izleme) durdurdum'
+        text += (f'; {stopped} iş Bugün\'de "Durdu" satırında, bakıp sürdürebilirsin.' if stopped else '.')
+        chain_voice.post(db, 'geri-yukleme:' + str(notice.get('at') or ''), text)
+    aside = str(notice.get('aside') or '')
+    if aside.startswith(DB.parent.name + '.ilk-kurulum-') and '/' not in aside:
+        shutil.rmtree(DB.parent.parent / aside, ignore_errors=True)
+    path.unlink(missing_ok=True)
+    return text
+
+
+def restore_here(snapshot):
+    """L2: boş kuruluma, Atölye'yi kapatmadan seçilen geceyi geri açar (Ayarlar'dan ya da Meczup'tan)."""
+    import backup_archive
+    secret = nightly_backup.password(DB.parent)
+    if not secret:
+        raise ValueError('Önce yedek parolasını gir.')
+    if not backup_archive.untouched_install(DB.parent):
+        raise ValueError('Bu Atölye’de kayıt var; yedek yalnız boş kuruluma geri açılır. İstersen geceyi şifreli '
+                         'dosya olarak indirebilirsin.')
+    store, set_id, _ = nightly_backup.available(database, DB.parent, drive_token_fn())
+    work = DB.parent.parent / '.meczup-gece-gecici'
+    work.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=work) as temp:
+        archive = Path(temp) / 'geri.zip'
+        nightly_backup.restore_archive(store, set_id, secret, snapshot, archive)
+        backup_archive.inspect_archive(archive)  # önce boş bir yere açılıp doğrulanır
+        with database_paused():
+            if not backup_archive.untouched_install(DB.parent):
+                raise ValueError('Bu Atölye’de kayıt var; yedek yalnız boş kuruluma geri açılır.')
+            backup_archive.import_archive(archive, DB.parent)
+            initialize()
+    WAKE.set()
+    return {'restored': True, 'snapshot': snapshot}
 
 
 def night_learning_cycle(force=False):
@@ -6260,27 +6390,29 @@ def gece_yedegi_islem(data):
     if action == 'target':
         result = nightly_backup.set_target(database, studio.field(data, 'target', 16))
     elif action == 'password':
+        if 'confirm' in data and data.get('confirm') != data.get('password'):
+            raise ValueError('İki parola aynı değil; yeniden yaz.')  # L2 (Ö53): iki kez yazılır
         result = nightly_backup.set_password(database, DB.parent, data.get('password'))
     elif action == 'snapshots':
-        with database() as db:
-            state = nightly_backup.settings(db)
-        store = nightly_backup.store_for(state, DB.parent, drive_token_fn())
-        store.prepare()
-        return {'snapshots': [{'id': n, 'when': nightly_backup.stamp_of(n).isoformat()}
-                              for n in nightly_backup.snapshots(store, state['set_id'])]}
+        import backup_archive
+        _, _, names = nightly_backup.available(database, DB.parent, drive_token_fn())
+        return {'snapshots': [{'id': n, 'when': nightly_backup.stamp_of(n).isoformat()} for n in names],
+                'restore_here': backup_archive.untouched_install(DB.parent)}
+    elif action == 'restore_here':
+        result = restore_here(studio.field(data, 'snapshot', 40))
     elif action == 'restore':
-        # Yalnız indirilebilir ZIP hazırlar; mevcut veriye dokunmaz. İçe aktarma ayrı, bilinçli adımdır.
+        # Seçilen gece, yedek parolasıyla şifreli dosya olarak indirilir; mevcut veriye dokunmaz (L2, Ö51/Ö52).
+        import archive_stream
         secret = nightly_backup.password(DB.parent)
         if not secret:
             raise ValueError('Yedek parolası bu cihazda kayıtlı değil.')
-        with database() as db:
-            state = nightly_backup.settings(db)
-        store = nightly_backup.store_for(state, DB.parent, drive_token_fn())
-        store.prepare()
+        store, set_id, _ = nightly_backup.available(database, DB.parent, drive_token_fn())
         with tempfile.TemporaryDirectory(prefix='meczup-gece-geri-') as temp:
             out = Path(temp) / 'geri.zip'
-            nightly_backup.restore_archive(store, state['set_id'], secret, studio.field(data, 'snapshot', 40), out)
-            return local_exports.put_file(out, 'Meczup-gece-yedegi.zip')
+            nightly_backup.restore_archive(store, set_id, secret, studio.field(data, 'snapshot', 40), out)
+            sealed = Path(temp) / 'geri.meczup'
+            archive_stream.encrypt_file(out, sealed, secret)
+            return local_exports.put_file(sealed, 'Meczup-gece-yedegi.meczup')
     else:
         raise ValueError('Yedek işlemini seç.')
     WAKE.set()

@@ -156,6 +156,9 @@ def daily_brief(db, now=None):
                 lines.append(head + f" ({wait}); koşullar uyunca Atölye kendisi alacak.")
             elif row['last_ok']:
                 lines.append(head + '; Atölye bu gece kendisi yeniden deneyecek.')
+        elif row and '"fallback": true' in (row['last_summary'] or ''):
+            # L2: Google yokken tablet içine geçici yedek alındı; asıl hedef için tek satır.
+            lines.append('Gece yedeği şimdilik tablet içinde; Drive’a gitmesi için Google hesabı bağlanmalı.')
     notices = []
     try:
         # S27: yeni modelin fiyatı doğrulanmadı / rolü belirsiz (tek satır); kapanan model taşındı (geri al).

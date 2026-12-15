@@ -14,6 +14,10 @@ eski parolayla alınmış takımlar ve klasördeki başka dosyalar hiç silinmez
 
 Parola değişince yeni takım başlar (eski takım silinmez, eski parolayla açılır). Parola cihazda kasada
 saklanır (gece çalışabilmek için); kaybedilirse yedek açılamaz — ayrıca saklanmalı.
+
+L2 (K17): yeni cihazda (ya da uygulama silinip kurulunca) aynı parola girilince takım kimliği hedefte
+aranır: parolayla açılan başlıklardan en yeni gecesi olan takım benimsenir (``discover``). Drive'da da
+var olan "Meczup Atölye Yedek" klasörü aranır. Google bağlanana kadar yedek tablet içine geçici alınır.
 """
 from datetime import datetime, timedelta, timezone
 import hashlib
@@ -222,11 +226,24 @@ class DriveStore:
                     return
             except FileNotFoundError:
                 pass
-        meta = json.dumps({'name': DRIVE_FOLDER, 'mimeType': 'application/vnd.google-apps.folder'}).encode()
-        _, _, data = self._call('POST', f'{self.API}?fields=id', meta, {'Content-Type': 'application/json'})
-        self.folder_id = json.loads(data)['id']
+        found = self.find_folder()
+        if found:
+            self.folder_id = found
+        else:
+            meta = json.dumps({'name': DRIVE_FOLDER, 'mimeType': 'application/vnd.google-apps.folder'}).encode()
+            _, _, data = self._call('POST', f'{self.API}?fields=id', meta, {'Content-Type': 'application/json'})
+            self.folder_id = json.loads(data)['id']
         if self.on_folder:
             self.on_folder(self.folder_id)
+
+    def find_folder(self):
+        """L2: yeni kurulumda var olan yedek klasörünü bul (``drive.file`` izni Atölye'nin açtığını görür).
+        Birden çoksa en eskisi (ilk açılan) seçilir; yeni klasör açılmaz."""
+        from urllib.parse import quote
+        query = quote(f"name='{DRIVE_FOLDER}' and mimeType='application/vnd.google-apps.folder' and trashed=false")
+        _, _, data = self._call('GET', f'{self.API}?q={query}&orderBy=createdTime&pageSize=10&fields=files(id)')
+        files = json.loads(data).get('files') or []
+        return files[0]['id'] if files else ''
 
     def list(self):
         from urllib.parse import quote
@@ -385,9 +402,11 @@ def set_password(database, data_dir, value):
     old = password(data_dir)
     secret_store.put_secret(data_dir, SECRET_NAMESPACE, value, key='password')
     if old != value:
-        # Yeni parola → yeni takım; eski takım silinmez (eski parolayla açılır).
-        _update(database, set_id=secrets.token_hex(4), last_ok='', last_error='', last_wait='')
-    return {'ok': True, 'new_set': old != value, 'line': PASSWORD_LINE}
+        # Yeni parola → yeni takım; eski takım silinmez (eski parolayla açılır). L2: bu cihazda parola yoksa
+        # (yeni cihaz/yeniden kurulum) takım boş bırakılır; ilk yedekten ya da listeden önce hedefte aynı
+        # parolayla açılan takım aranır (``adopt``), bulunamazsa yenisi açılır.
+        _update(database, set_id=secrets.token_hex(4) if old else '', last_ok='', last_error='', last_wait='')
+    return {'ok': True, 'new_set': bool(old) and old != value, 'line': PASSWORD_LINE}
 
 
 def set_target(database, target):
@@ -485,6 +504,47 @@ def _open_set(store, set_id, secret, temp):
         store.put(head, path)
         names[head] = path.stat().st_size
     return keys, names
+
+
+def discover(store, secret):
+    """L2 (K17): hedefte bu parolayla açılan takımları bulur; en yeni gecesi olanı döndürür (yoksa '').
+
+    Yalnız parola ve hedef yeter: başka cihazda ya da temiz kurulumda eski yedek bu yolla bulunur."""
+    names = store.list()
+    best, best_stamp = '', None
+    with TemporaryDirectory() as temp:
+        for head in sorted(n for n in names if n.endswith('.h') and SET_RE.fullmatch(n[:-2])):
+            path = Path(temp) / ('h-' + head)
+            try:
+                store.fetch(head, path)
+                keys_for_header(json.loads(path.read_text()), secret)
+            except (ValueError, OSError, KeyError):
+                continue
+            finally:
+                path.unlink(missing_ok=True)
+            set_id = head[:-2]
+            stamps = [stamp_of(n) for n in names if SNAP_RE.fullmatch(n) and n.startswith(set_id + '.')]
+            newest = max(stamps) if stamps else None
+            if not best or (newest and (best_stamp is None or newest > best_stamp)):
+                best, best_stamp = set_id, newest
+    return best
+
+
+def adopt(database, store, secret):
+    """Bu cihaz henüz yedek almadıysa hedefteki aynı parolalı takımı benimser. Döner: takım kimliği."""
+    with database() as db:
+        state = settings(db)
+    if state['last_ok'] and SET_RE.fullmatch(state['set_id'] or ''):
+        return state['set_id']
+    found = discover(store, secret)
+    if found and found != state['set_id']:
+        _update(database, set_id=found)
+        return found
+    if not SET_RE.fullmatch(state['set_id'] or ''):
+        fresh = secrets.token_hex(4)
+        _update(database, set_id=fresh)
+        return fresh
+    return state['set_id']
 
 
 def run_backup(database, data_dir, store, secret, set_id, *, now=None, version=''):
@@ -625,18 +685,32 @@ def restore_archive(store, set_id, secret, snapshot, output):
             archive.writestr('manifest.json', json.dumps({
                 'schema': 1, 'kind': 'private-backup', 'algorithm': 'SHA-256', 'members': members,
                 'restore_policy': 'External schedules pause for user review; credentials and pairing excluded.',
-                'nightly_snapshot': snapshot}, ensure_ascii=False))
+                'nightly_snapshot': snapshot, 'version': manifest.get('version', '')}, ensure_ascii=False))
     return {'snapshot': snapshot, 'files': len(manifest['files'])}
 
 
 # ---------------------------------------------------------------- durum ve döngü
 
+NO_GOOGLE = 'Drive için Google hesabı bağlı değil: Bağlantılar’dan Google hesabını bağla.'
+FALLBACK_LINE = 'Google bağlanana kadar yedek tablet içinde; bağlanınca Drive’a gider.'
+
+
 def store_for(state, data_dir, drive_token=None, on_folder=None):
     if state['target'] == 'tablet':
         return LocalStore(tablet_folder(data_dir))
     if drive_token is None:
-        raise TargetNotReady('Drive için Google hesabı bağlı değil: Bağlantılar’dan Google (YouTube) hesabını bağla.')
+        raise TargetNotReady(NO_GOOGLE)
     return DriveStore(drive_token, state['drive_folder'], on_folder=on_folder)
+
+
+def readable_store(state, data_dir, drive_token=None, on_folder=None):
+    """Geri getirme için: hedef hazır değilse (Google yok) tablet içindeki geçici yedeğe bakılır."""
+    try:
+        store = store_for(state, data_dir, drive_token, on_folder)
+        store.prepare()
+        return store
+    except TargetNotReady:
+        return LocalStore(tablet_folder(data_dir))
 
 
 def status(db, data_dir, conditions=None):
@@ -653,8 +727,12 @@ def status(db, data_dir, conditions=None):
     elif state['last_wait'] and not state['last_ok']:
         line, level = 'İlk yedek: ' + state['last_wait'] + '.', 'waiting'
     elif state['last_ok']:
-        line = f"Son yedek {state['last_ok'][:16].replace('T', ' ')} UTC · {TARGET_LABELS[state['target']]}"
-        if state['last_error']:
+        summary = json.loads(state['last_summary'] or '{}')
+        where = 'Tablet içi (geçici)' if summary.get('fallback') else TARGET_LABELS[state['target']]
+        line = f"Son yedek {state['last_ok'][:16].replace('T', ' ')} UTC · {where}"
+        if summary.get('fallback'):
+            line += ' · ' + FALLBACK_LINE
+        elif state['last_error']:
             line += ' · son deneme: ' + state['last_error']
         stale = _now() - (_parse(state['last_ok']) or _now()) > timedelta(days=3)
         retrying = bool(state['last_error']) and not needs_owner(state['last_error'])
@@ -669,13 +747,14 @@ def status(db, data_dir, conditions=None):
             'password_set': has_password, 'password_line': PASSWORD_LINE,
             'last_ok': state['last_ok'], 'last_error': state['last_error'], 'last_wait': state['last_wait'],
             'last_snapshot': state['last_snapshot'], 'summary': json.loads(state['last_summary'] or '{}'),
+            'fallback': bool(json.loads(state['last_summary'] or '{}').get('fallback')),
             'line': line, 'level': level,
             'rule': 'Her gece, yalnız Wi-Fi’de ve şarjdayken; şifreli; son 14 gün + her ayın ilk yedeği; '
                     'değişmeyen dosya bir kez yüklenir.'}
 
 
 def cycle(database, data_dir, *, drive_token=None, conditions=android_conditions, now=None, local_hour=None,
-          version='', force=False):
+          version='', force=False, on_error=None, untouched=None):
     """Zamanı geldiyse ve koşullar uygunsa bir yedek alır. Döner: {'kind': ...}."""
     if not _RUN_LOCK.acquire(blocking=False):
         return {'kind': 'busy'}
@@ -693,28 +772,52 @@ def cycle(database, data_dir, *, drive_token=None, conditions=android_conditions
         if reason:
             _update(database, last_wait=reason)
             return {'kind': 'waiting', 'reason': reason}
-        set_id = state['set_id']
-        if not SET_RE.fullmatch(set_id or ''):
-            set_id = secrets.token_hex(4)
-            _update(database, set_id=set_id)
         started = (now or _now()).isoformat()
+        fallback = ''
         try:
-            store = store_for(state, data_dir, drive_token,
-                              on_folder=lambda fid: _update(database, drive_folder=fid))
+            try:
+                store = store_for(state, data_dir, drive_token,
+                                  on_folder=lambda fid: _update(database, drive_folder=fid))
+                store.prepare()
+            except TargetNotReady as exc:
+                # L2: Google (ya da Drive izni) yokken hiç yedeksiz kalınmaz; tablet içine geçici alınır.
+                fallback = ' '.join(str(exc).split())[:200]
+                store = LocalStore(tablet_folder(data_dir))
+            set_id = adopt(database, store, secret)
+            if untouched and untouched() and snapshots(store, set_id):
+                # Boş yeni kurulum, hedefteki gerçek yedeğin üstüne "en yeni gece" olarak yazılmaz.
+                _update(database, last_wait='Önceki yedek bulundu; geri getirilmesini bekliyor')
+                return {'kind': 'restore_waiting', 'set': set_id}
             summary = run_backup(database, data_dir, store, secret, set_id, now=now, version=version)
         except Exception as exc:
             message = ' '.join(str(exc).split())[:200] or type(exc).__name__
             _update(database, last_try=started, last_error=message, last_wait='')
+            if on_error:
+                on_error(message)
             return {'kind': 'error', 'error': message}
-        _update(database, last_try=started, last_ok=started, last_error='', last_wait='',
+        if fallback:
+            summary['fallback'] = True
+        _update(database, last_try=started, last_ok=started, last_error=fallback, last_wait='',
                 last_snapshot=summary['snapshot'], last_summary=json.dumps(summary))
         with database() as db:  # S29: gece geçmişi (ilk gece / ikinci gecenin küçük yüklemesi kanıtı)
             db.execute('INSERT OR REPLACE INTO nightly_backup_runs VALUES(?,?,?,?,?,?,?,?)',
-                       (started, state['target'], summary['snapshot'], summary['files'], summary['uploaded'],
+                       (started, 'tablet' if fallback else state['target'], summary['snapshot'], summary['files'], summary['uploaded'],
                         summary['uploaded_bytes'], summary.get('seconds'), summary.get('encrypt_mb_per_s')))
         return {'kind': 'done', **summary}
     finally:
         _RUN_LOCK.release()
+
+
+def available(database, data_dir, drive_token=None):
+    """L2: geri getirilebilecek geceler (bu cihaz hiç yedek almamış olsa da). Döner: (store, set_id, adlar)."""
+    secret = password(data_dir)
+    if not secret:
+        raise ValueError('Önce yedek parolasını gir; aynı parolayla alınmış yedekleri bulurum.')
+    with database() as db:
+        state = settings(db)
+    store = readable_store(state, data_dir, drive_token, on_folder=lambda fid: _update(database, drive_folder=fid))
+    set_id = adopt(database, store, secret)
+    return store, set_id, snapshots(store, set_id)
 
 
 def restore_test(database, data_dir, *, drive_token=None, conditions=android_conditions):
@@ -735,16 +838,23 @@ def restore_test(database, data_dir, *, drive_token=None, conditions=android_con
         return None
     started = _now().isoformat()
     try:
-        store = store_for(state, data_dir, drive_token)
+        store = readable_store(state, data_dir, drive_token)
+        # L2: başka bir kurulum gibi: takım kimliği kayıttan değil, yalnız parola ve hedeften bulunur.
+        found = discover(store, secret)
+        if not found:
+            raise ValueError('Hedefte bu parolayla açılan yedek takımı bulunamadı.')
+        latest = snapshots(store, found)
+        if not latest:
+            raise ValueError('Bulunan takımda gece yedeği yok.')
         work_dir = Path(data_dir).resolve().parent / '.meczup-gece-gecici'
         work_dir.mkdir(exist_ok=True)
         with TemporaryDirectory(dir=work_dir) as temp:
             target = Path(temp) / 'geri-acma.zip'
-            out = restore_archive(store, state['set_id'], secret, state['last_snapshot'], target)
+            out = restore_archive(store, found, secret, latest[0], target)
             size = target.stat().st_size
             checked = backup_archive.inspect_archive(target)
         ok = bool(checked.get('valid'))
-        line = (f"{state['last_snapshot']} boş bir hedefe açıldı: veritabanı + {out['files']} eser dosyası, "
+        line = (f"{latest[0]} yalnız parola ve hedefle bulundu, boş bir hedefe açıldı: veritabanı + {out['files']} eser dosyası, "
                 f"{max(1, size // 1048576)} MB; özetler tuttu, mevcut veriye dokunulmadı.")
     except Exception as exc:
         ok, line = False, 'Geri açma denemesi başarısız: ' + (' '.join(str(exc).split())[:200] or type(exc).__name__)

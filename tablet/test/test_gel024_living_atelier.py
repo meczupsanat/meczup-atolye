@@ -119,7 +119,7 @@ class Gel024LivingAtelierTests(unittest.TestCase):
         vault_file = data_dir / 'gizli-kasa' / 'kasa.enc'
         self.assertTrue(vault_file.is_file())
         self.assertNotIn(b'AIzaSyTestPersistentKey084', vault_file.read_bytes())
-        exported = self.fx.api('/api/arsiv-islem', {'action': 'export', 'password': ''})
+        exported = self.fx.api('/api/arsiv-islem', {'action': 'export', 'password': 'arsiv-parolasi-uzun'})  # L2: şifresiz yedek yok
         # Verify exported archive via local_exports or disk
         self.assertNotIn('kasa.enc', json.dumps(exported))
 

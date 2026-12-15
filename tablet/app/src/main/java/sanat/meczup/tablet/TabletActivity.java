@@ -98,7 +98,7 @@ public final class TabletActivity extends ComponentActivity {
     private final ActivityResultLauncher<String[]> backupPicker = registerForActivityResult(
             new ActivityResultContracts.OpenDocument(), this::importBackup);
     private final ActivityResultLauncher<String> backupSavePicker = registerForActivityResult(
-            new ActivityResultContracts.CreateDocument("application/zip"), this::exportBackup);
+            new ActivityResultContracts.CreateDocument("application/octet-stream"), this::exportBackup);
     private final ActivityResultLauncher<Intent> savePicker = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(), result -> {
                 SaveRequest request = pendingSave;
@@ -513,9 +513,9 @@ public final class TabletActivity extends ComponentActivity {
         if (uri == null) return;
         android.widget.EditText password = new android.widget.EditText(this);
         password.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        password.setHint("Normal ZIP için boş bırak");
+        password.setHint("Yedek parolası (eski şifresiz ZIP için boş bırak)");
         new AlertDialog.Builder(this).setTitle("Özel yedeği geri yükle")
-                .setMessage("Şifreli .meczup yedeğin parolasını gir. Yalnız boş hedefe aktarılır; mevcut eserler değiştirilmez.")
+                .setMessage("Gece yedeği parolasını gir. Yalnız boş Atölye’ye aktarılır; mevcut eserler değiştirilmez. Atölye açıkken Ayarlar → Gece yedeği’nden de geri getirebilirsin.")
                 .setView(password).setNegativeButton("Vazgeç", (dialog, which) -> password.setText(""))
                 .setPositiveButton("Geri yükle", (dialog, which) -> {
                     String value = password.getText().toString();
@@ -554,12 +554,16 @@ public final class TabletActivity extends ComponentActivity {
         }
     }
 
+    private String exportReason = "";
+
     private void showExportState(String exportState) {
         exporting = "exporting".equals(exportState);
         switch (exportState) {
             case "exporting": exportMessage = "Atölye yedeği hazırlanıyor…"; break;
             case "exported": exportMessage = "Atölye yedeği kaydedildi."; break;
-            case "export_error": exportMessage = "Yedek kaydedilemedi. Boş alanı ve seçtiğin konumu kontrol edip tekrar dene."; break;
+            case "export_error": exportMessage = exportReason.isEmpty()
+                    ? "Yedek kaydedilemedi. Boş alanı ve seçtiğin konumu kontrol edip tekrar dene."
+                    : "Yedek kaydedilemedi: " + exportReason; break;
             default: exportMessage = "";
         }
         renderDeviceControls();
@@ -587,6 +591,7 @@ public final class TabletActivity extends ComponentActivity {
             start.setVisibility(View.GONE);
             requestBatteryExemptionOnce();
             deliverShares();
+            exportReason = values.getString("exportError", "");
             showExportState(values.getString("export", ""));
             importButton.setVisibility(View.GONE);
             panel.setVisibility(View.VISIBLE);
@@ -698,7 +703,7 @@ public final class TabletActivity extends ComponentActivity {
                 exportMessage = "";
                 renderDeviceControls();
                 String date = new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(new Date());
-                backupSavePicker.launch("Meczup_Atolye_" + date + ".zip");
+                backupSavePicker.launch("Meczup_Atolye_" + date + ".meczup");
             } catch (ActivityNotFoundException | IllegalStateException failure) {
                 backupPickerOpen = false;
                 exportMessage = "Dosya kaydetme ekranı açılamadı.";
