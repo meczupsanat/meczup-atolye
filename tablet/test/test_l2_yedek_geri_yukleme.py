@@ -148,3 +148,26 @@ class L2YedekTest(unittest.TestCase):
 if __name__ == '__main__':
     unittest.main()
 
+
+class L3GoogleBaglaTest(unittest.TestCase):
+    """L3 (Ö40): Google tek "Bağla"; istemci kimliği bir kez sorulur, sonra hatırlanır."""
+    def setUp(self):
+        self.data = Path(self.enterContext(tempfile.TemporaryDirectory())) / 'Meczup'
+        self.data.mkdir()
+        self.enterContext(patch.object(atolye, 'DB', self.data / 'atolye.sqlite3'))
+        atolye.initialize()
+
+    def test_connect_asks_client_once_then_one_tap(self):
+        import dis_servisler
+        with atolye.database() as db:
+            self.assertTrue(dis_servisler.status(db, self.data)['google_connect'])
+            first = dis_servisler.google_connect(db, self.data)
+            self.assertTrue(first['need_client'])
+            started = dis_servisler.google_connect(db, self.data, 'istemci-123.apps.googleusercontent.com', 'sir',
+                                                   'http://127.0.0.1:8765/oauth/callback')
+            self.assertIn('accounts.google.com', started['authorize_url'])
+            self.assertIn('drive.file', started['authorize_url'])
+            again = dis_servisler.google_connect(db, self.data)  # kimlik hatırlandı: tek dokunuş
+            self.assertIn('istemci-123', again['authorize_url'])
+            with self.assertRaises(ValueError):
+                dis_servisler.google_connect(db, self.data, 'kötü kimlik!')

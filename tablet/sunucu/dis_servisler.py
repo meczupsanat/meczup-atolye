@@ -137,8 +137,54 @@ def extend_start(db, folder, provider, redirect_uri=''):
     sec = secret_store.get_secret(folder, social_accounts.SECRET_NAMESPACE,
                                   key=social_accounts._secret_key(provider, row[0])) or {}
     if not sec.get('client_id'):
-        raise ConnectionRequired('Kayıtlı istemci kimliği yok; hesabı tek tıkla OAuth formundan yeniden bağla.')
+        raise ConnectionRequired('Kayıtlı istemci kimliği yok; Dış servisler’de “Google’ı bağla” ile bir kez yeniden bağla.')
     data = {'provider': provider, 'client_id': sec['client_id'], 'client_secret': sec.get('client_secret', ''),
+            'remember': True, 'is_primary': True}
+    if redirect_uri:
+        data['redirect_uri'] = redirect_uri
+    return social_accounts.oauth_start_platform(data)
+
+
+GOOGLE_CLIENT = 'google_oauth_client'  # L3: bir kez girilen istemci kimliği (kasada; yedeğe girmez)
+NEED_CLIENT = ('Google’ı ilk kez bağlamak için Google Cloud’daki OAuth istemci kimliği bir kez gerekiyor; '
+               'sonra “Google’ı bağla” tek dokunuş.')
+
+
+def _remembered_client(db, folder):
+    import secret_store
+    saved = secret_store.get_secret(folder, GOOGLE_CLIENT) or {}
+    if isinstance(saved, dict) and saved.get('client_id'):
+        return saved
+    for (account,) in db.execute('SELECT account_id FROM social_accounts WHERE provider=? ORDER BY updated DESC',
+                                 (GOOGLE,)):
+        sec = secret_store.get_secret(folder, social_accounts.SECRET_NAMESPACE,
+                                      key=social_accounts._secret_key(GOOGLE, account)) or {}
+        if sec.get('client_id'):
+            return {'client_id': sec['client_id'], 'client_secret': sec.get('client_secret', '')}
+    return {}
+
+
+def google_connect(db, folder, client_id='', client_secret='', redirect_uri=''):
+    """L3 (Ö40): Google için tek "Bağla". Bağlıysa izinleri genişletir; değilse hatırlanan istemciyle izin
+    ekranını açar. İstemci hiç yoksa ``{'need_client': True}`` döner (bir kez sorulur, sonra hatırlanır).
+    Tek onay ekranı: YouTube, Drive yedeği, Gmail, takvim ve okuma izinleri birlikte istenir."""
+    import secret_store
+    if db.execute('SELECT 1 FROM social_accounts WHERE provider=? AND connected=1', (GOOGLE,)).fetchone():
+        try:
+            return extend_start(db, folder, GOOGLE, redirect_uri)
+        except ConnectionRequired:
+            pass  # bağlı ama istemci kaydı yok: aşağıda hatırlanan istemciyle yeniden bağlanır
+    client_id = str(client_id or '').strip()
+    if client_id:
+        if not re.fullmatch(r'[A-Za-z0-9._-]{8,200}', client_id):
+            raise ValueError('OAuth istemci kimliği geçersiz görünüyor.')
+        client = {'client_id': client_id, 'client_secret': str(client_secret or '').strip()[:300]}
+        secret_store.put_secret(folder, GOOGLE_CLIENT, client)
+    else:
+        client = _remembered_client(db, folder)
+    if not client.get('client_id'):
+        return {'need_client': True, 'line': NEED_CLIENT}
+    data = {'provider': GOOGLE, 'client_id': client['client_id'], 'client_secret': client.get('client_secret', ''),
             'remember': True, 'is_primary': True}
     if redirect_uri:
         data['redirect_uri'] = redirect_uri
@@ -167,7 +213,7 @@ def status(db, folder=None):
         "SELECT 1 FROM sqlite_master WHERE name='finance_meta'").fetchone() else None
     calendar = {'id': _get_state(db, 'calendar_id'), 'last': _get_state(db, 'calendar_last'),
                 'error': _get_state(db, 'calendar_error'), 'brief': calendar_brief(db)}
-    return {'google': google[0] if google else '', 'google_extend': bool(google) and any(
+    return {'google': google[0] if google else '', 'google_connect': not google, 'google_extend': bool(google) and any(
         r['state'] == 'izin' for r in rows), 'services': rows, 'gmail_drafts': drafts, 'works': works,
             'calendar': calendar, 'evds': {'connected': bool(evds), 'series': (evds or {}).get('series', ''),
                                            'error': evds_error[0] if evds_error else ''},

@@ -223,7 +223,8 @@ function renderMultiSocialSection(reload) {
 
     // 1-Click OAuth Connect form
     const oauthBox = element('details');
-    oauthBox.append(element('summary', '⚡ Tek Tıkla OAuth ile Kalıcı Hesap Bağla (YouTube · Instagram · X · TikTok)'));
+    // L3: Google artık Dış servisler'deki tek "Google'ı bağla" ile; bu form elle yolu olarak kalır.
+    oauthBox.append(element('summary', 'elle yap · hesap bağlama formu (OAuth istemci kimliğiyle)'));
     const provSel = studioSelect(Object.entries(SOCIAL_PROVIDER_LABELS));
     const roomSel = studioSelect([['', 'Ana Meczup (Genel)'], ...(data.rooms || []).map(r => [r, roomNames[r] || r])]);
     const cid = studioControl('input', {placeholder: 'Uygulama Client ID', maxLength: 300, required: true});

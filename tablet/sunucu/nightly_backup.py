@@ -691,7 +691,7 @@ def restore_archive(store, set_id, secret, snapshot, output):
 
 # ---------------------------------------------------------------- durum ve döngü
 
-NO_GOOGLE = 'Drive için Google hesabı bağlı değil: Bağlantılar’dan Google hesabını bağla.'
+NO_GOOGLE = 'Drive için Google hesabı bağlı değil: Bağlantılar → Dış servisler’de “Google’ı bağla”.'
 FALLBACK_LINE = 'Google bağlanana kadar yedek tablet içinde; bağlanınca Drive’a gider.'
 
 

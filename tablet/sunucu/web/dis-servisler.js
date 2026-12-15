@@ -18,12 +18,25 @@ function renderS30Section() {
       line.dataset.s30Service = row.key;
       google.append(line);
     }
-    if (data.google_extend) {
-      google.append(studioButton('Google izinlerini genişlet (bir kez)', async () => {
-        const started = await api('/api/dis-servisler', {action: 'extend', provider: 'youtube'});
+    if (data.google_connect || data.google_extend) {
+      // L3 (Ö40): Google tek düğmeyle bağlanır (bağlıysa izinler genişler). İstemci kimliği hiç girilmediyse
+      // yalnız bir kez sorulur: alanlar düğmenin altında açılır, aynı düğme kaydedip izin ekranını açar.
+      const ask = element('div', '', 'studio-list');
+      let fields = null;
+      google.append(studioButton(data.google_connect ? 'Google’ı bağla' : 'Google izinlerini genişlet (bir kez)', async () => {
+        const extra = fields ? {client_id: fields.cid.value, client_secret: fields.secret.value} : {};
+        const started = await api('/api/dis-servisler', {action: 'google_connect', ...extra});
+        if (started.need_client) {
+          fields = {cid: studioControl('input', {maxLength: 200}), secret: studioControl('input', {type: 'password', maxLength: 300})};
+          ask.replaceChildren(element('p', started.line, 'sub'), studioField('OAuth istemci kimliği', fields.cid),
+            studioField('İstemci sırrı (varsa)', fields.secret));
+          return;
+        }
+        fields = null;
+        ask.replaceChildren();
         window.open(started.authorize_url, '_blank', 'noopener');
-        notify('Google izin ekranı açıldı; onaylayınca yeni izinler kendiliğinden kaydedilir.');
-      }));
+        notify('Google izin ekranı açıldı; onaylayınca Drive yedeği, Gmail ve takvim birlikte bağlanır.');
+      }), ask);
     }
     host.append(google);
     host.append(renderS30Gmail(data, load));

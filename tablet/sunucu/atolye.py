@@ -1847,6 +1847,10 @@ def dis_servisler_action(data):
             raise ValueError('Genişletilecek bağlantıyı seç.')
         with database() as db:
             return dis_servisler.extend_start(db, DB.parent, provider, callback)
+    if action == 'google_connect':  # L3: tek "Bağla"
+        with database() as db:
+            return dis_servisler.google_connect(db, DB.parent, data.get('client_id', ''),
+                                                data.get('client_secret', ''), callback)
     if action == 'gmail_draft':
         with database() as db:
             db.execute('BEGIN IMMEDIATE')
