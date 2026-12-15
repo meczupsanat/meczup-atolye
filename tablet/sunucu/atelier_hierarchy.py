@@ -1360,6 +1360,48 @@ def _model_op_args(db, work_id, stage, prompt, *, provider_cfg, inherits, extra_
             'inherit_previous': inherits}
 
 
+# L4 (K1): model yokken şablon teslim yazılmaz; aşama bekler, modele ulaşınca kendisi sürer.
+NO_MODEL = 'Model bağlı değil; yazamadım. Bağlanınca kendim sürdürürüm.'
+NO_BUDGET = 'Model bütçesi bu işe yetmiyor; yazamadım. Bütçe açılınca kendim sürdürürüm.'
+WAITING_REASONS = (NO_MODEL, NO_BUDGET)
+# atolye başlarken kurar: (db, work_id, goal_text, explicit_model, route) -> ctx (anahtar ve model seçici).
+STAGE_CTX = None
+# Yalnız testler açar (test/sahte_model.py): zincir mekaniğini sınayan testlerde model yerine yerel sentez.
+# Üretimde hiçbir yol bunu açmaz; model yokken aşama bekler.
+TEST_STAND_IN = False
+
+
+def resume_waiting_stage(db, root, run, position, operation, args):
+    """``model_wait`` adımı: model (ya da bütçe) şimdi varsa aşamanın gerçek işlemlerini kurar ve bekleyen adımın
+    yerine koyar. Döner: kurulduysa True; hâlâ yoksa False (aşama bekler, şablon yazılmaz)."""
+    if STAGE_CTX is None:
+        return False
+    contract = json.loads(run['contract'])
+    goal_text = args.get('goal_text') or contract.get('goal', '')
+    ctx = STAGE_CTX(db, run['work'], goal_text, contract.get('explicit_model', ''), contract.get('route', 'meczup'))
+    st = dict(args.get('_stage_meta') or {})
+    ops = stage_operations(db, root, run['work'], st, goal_text, int(args.get('idx', position)),
+                           int(args.get('total', position + 1)), ctx,
+                           revision_note=args.get('revision_note', ''), keep_text=args.get('keep_text', ''))
+    if not ops or ops[0]['tool'] == 'model_wait':
+        return False
+    generation = str(operation.get('generation') or '1')
+    db.execute('DELETE FROM personal_tool_operations WHERE run=? AND position=? AND ordinal=?',
+               (run['id'], position, operation['ordinal']))
+    for k, op in enumerate(ops):
+        db.execute('INSERT INTO personal_tool_operations VALUES(?,?,?,?,?,?,?,?,?,?)',
+                   (run['id'], position, op_ordinal(position, k), op['tool'],
+                    json.dumps(op['args'], ensure_ascii=False, sort_keys=True), 'pending', 0, '', '', generation))
+    stages = contract.get('stages') or []
+    if 0 <= position < len(stages):
+        stages[position] = st
+    contract['operations'] = [o for o in contract.get('operations', []) if o.get('position') != position] + [
+        {'position': position, 'ordinal': op_ordinal(position, k), 'tool': op['tool'], 'args': op['args']}
+        for k, op in enumerate(ops)]
+    db.execute('UPDATE personal_runs SET contract=? WHERE id=?', (json.dumps(contract, ensure_ascii=False), run['id']))
+    return True
+
+
 def stage_operations(db, root, work_id, st, goal_text, idx, total, ctx, *, revision_note='', keep_text=''):
     """S25-b: bir aşamanın işlemleri. Model varsa seçilen her ajan ayrı adım (taslak → eleştiri ve
     düzeltme) + odanın denetimi; model yoksa tek yerel sentez (ajanlar ayrı çalışmaz, kural denetimi).
@@ -1374,8 +1416,8 @@ def stage_operations(db, root, work_id, st, goal_text, idx, total, ctx, *, revis
     manual = str(ctx.get('explicit_model') or '').strip().lower() not in ('', 'auto', 'otomatik')
     stage_kind, _, stage_mech = model_learning.kind_of(st['room'], goal_text)
     planned_tier = '' if manual else str(st.get('planned_tier') or '')
-    if planned_tier == 'local' and (not stage_mech or stage_kind == model_learning.REVIEW):
-        planned_tier = 'standard'
+    if planned_tier == 'local':  # L4: yerel şablon kademesi yok; mekanik iş en ucuz modelle
+        planned_tier = 'cheap' if stage_mech and stage_kind != model_learning.REVIEW else 'standard'
     stage_explicit = 'lite' if planned_tier == 'cheap' else ctx.get('explicit_model', '')
     picked = _resolve_stage_model(
         ctx.get('model_resolver'), st['room'], st['agent'], stage_signal + ('\n' + revision_note if revision_note else ''),
@@ -1415,16 +1457,16 @@ def stage_operations(db, root, work_id, st, goal_text, idx, total, ctx, *, revis
     # sonra 0-token yerel şablona, oda denetimi kural denetimine iner; yaratıcı işler asla inmez.
     # Sahibin elle seçtiği model öğrenmeyle değişmez (ne iner ne iniş sayılır).
     learned = model_learning.stage_plan(db, st, goal_text, agents, 'manual' if manual else picked['tier'])
-    use_local_learning = (not manual) and (
-        planned_tier == 'local'
-        or (bool(agents) and all(i['local_template'] for i in learned['agents'].values()))
-    )
+    # L4 (K1): öğrenme basamağı Flash-Lite'ta durur; 0-token yerel şablon teslim yazmaz (talimatı tekrar eden
+    # şablon gerçek iş değildi). Öğrenme kayıtları silinmez.
+    use_local_learning = False
     if provider_cfg is not None and not use_local_learning:
         if provider_cfg['kind'] == 'gateway':
             st['model'] = provider_cfg['gateway']['model']
             st['model_provider'] = provider_cfg['gateway']['provider']
         smaller = None
-        if provider_cfg['kind'] == 'gemini' and any(i['smaller'] for i in learned['agents'].values()):
+        # L4: yerel şablon basamağı kalktı; o basamaktaki iş de Flash-Lite'ta kalır.
+        if provider_cfg['kind'] == 'gemini' and any(i['smaller'] or i['local_template'] for i in learned['agents'].values()):
             low = _resolve_stage_model(ctx.get('model_resolver'), st['room'], '', 'öğrenilmiş iniş',
                                        explicit_model='learned_lite', default_gemini_model=stage_gemini_model)
             if not (low.get('provider') == 'gemini' and model_usage.is_priced(low.get('model') or '')
@@ -1443,7 +1485,7 @@ def stage_operations(db, root, work_id, st, goal_text, idx, total, ctx, *, revis
             prompt = _specialist_prompt(db, work_id, st, goal_text, idx, total, revision_note=revision_note,
                                         root=root, agent_step=step, keep_text=keep_text if k == 0 else '')
             info = learned['agents'][ag]
-            stepped = bool(smaller and info['smaller'])
+            stepped = bool(smaller and (info['smaller'] or info['local_template']))
             agent_cfg = dict(provider_cfg, model=smaller) if stepped else provider_cfg
             args = _model_op_args(db, work_id, st, prompt, provider_cfg=agent_cfg, inherits=inherits,
                                   extra_input=32768 if k else 0)
@@ -1476,19 +1518,26 @@ def stage_operations(db, root, work_id, st, goal_text, idx, total, ctx, *, revis
                                '_learning': {'kind': model_learning.REVIEW, 'room': st['room'], 'tier': 'standard',
                                              'level': model_learning.level(db, st['room'], '', model_learning.REVIEW)}})
                 ops.append({'tool': 'model_draft', 'args': review})
-    if not ops:
+    if not ops and TEST_STAND_IN:
         args = {'_creative_preferences': pref, '_stage_meta': st, 'goal_text': goal_text, 'inherit_previous': inherits}
         if revision_note:
             args['revision_note'] = revision_note
-        if use_local_learning and stage_mech and stage_kind != model_learning.REVIEW:
-            args['_learning_local'] = {'room': st['room'], 'agents': agents, 'kind': stage_kind}
-            st['model'] = ''
-            st['model_tier'] = 'local'
-            st['model_reason'] = ('Öğrenilmiş yerel şablon (0 token).'
-                                  if any(i['local_template'] for i in learned['agents'].values())
-                                  else 'Meczup yerel araç seçimi (0 token).')
-        ops = [{'tool': 'specialist_synthesis', 'args': args}]
         st['agent_mode'] = 'local'
+        return [{'tool': 'specialist_synthesis', 'args': args}]
+    if not ops:
+        # L4 (K1): şablon teslim yok. Aşama bekler; modele (ya da bütçeye) ulaşınca kendisi kurulur.
+        reason = NO_BUDGET if provider_cfg is not None else NO_MODEL
+        args = {'_creative_preferences': pref, '_stage_meta': dict(st), 'goal_text': goal_text,
+                'inherit_previous': inherits, 'idx': idx, 'total': total, 'reason': reason}
+        if revision_note:
+            args['revision_note'] = revision_note
+        if keep_text:
+            args['keep_text'] = keep_text
+        st['model'] = ''
+        st['model_tier'] = 'waiting'
+        st['model_reason'] = reason
+        ops = [{'tool': 'model_wait', 'args': args}]
+        st['agent_mode'] = 'waiting'
     else:
         st['agent_mode'] = 'separate'
     return ops
@@ -2285,13 +2334,16 @@ def escalate_to_meczup(database, root, data, *, api_key='', default_gemini_model
         })
         steps.link_job(db, run['goal'], next_pos, next_job)
         pref = project_center.creative_preferences(db, work_id)
-        op_args = {'_creative_preferences': pref, '_stage_meta': new_stage, 'goal_text': reason, 'inherit_previous': True}
-        tool_name = 'specialist_synthesis'
+        # L4 (K1): model yoksa şablon yerine bekleyen adım; modele ulaşınca kendisi kurulur.
+        op_args = {'_creative_preferences': pref, '_stage_meta': dict(new_stage), 'goal_text': reason,
+                   'inherit_previous': True, 'idx': next_pos, 'total': len(stages), 'reason': NO_MODEL}
+        tool_name = 'specialist_synthesis' if TEST_STAND_IN else 'model_wait'
         stage_model = picked['model'] if picked['provider'] == 'gemini' else default_gemini_model
         if _gemini_ok_for(db, work_id, api_key) and stage_model and model_usage.is_priced(stage_model):
             prompt = _specialist_prompt(db, work_id, new_stage, reason, next_pos, len(stages), root=root)
             cap = model_usage.budget(db, work_id)
             maximum = model_usage.estimate(stage_model, len(prompt.encode()) + 65792, model_usage.OUTPUT_LIMIT)
+            op_args['reason'] = NO_BUDGET
             if cap is None or maximum <= cap:
                 tool_name = 'model_draft'
                 op_args = {

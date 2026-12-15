@@ -550,6 +550,17 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
                 return {'kind':'delivered','run':identity}
         # No long SQLite transaction is held while a native tool is working.
         args=json.loads(operation['args'])
+        if operation['tool']=='model_wait':
+            # L4 (K1): model yokken şablon teslim yok. Model şimdi varsa aşamanın gerçek adımları kurulur;
+            # yoksa aşama bekler (onaya bir şey gelmez, ajan hafızasına hata yazılmaz), Meczup kendisi sürdürür.
+            import atelier_hierarchy
+            with database() as db:
+                if atelier_hierarchy.resume_waiting_stage(db,root,run,position,operation,args):
+                    return {'kind':'model_ready','run':identity,'position':position}
+                reason=args.get('reason') or atelier_hierarchy.NO_MODEL
+                db.execute("UPDATE personal_tool_operations SET state='blocked',error=? WHERE run=? AND position=? AND ordinal=?",(reason,identity,position,operation['ordinal']))
+                db.execute("UPDATE personal_runs SET state='blocked',owner='',lease_until='',heartbeat=?,error=? WHERE id=?",(studio.stamp(),reason,identity))
+            return {'kind':'blocked','run':identity,'reason':reason}
         if operation['tool'] in MODEL_TOOLS:
             import model_gateway,model_usage,paid_requests,production_quality
             contract=json.loads(run['contract'])

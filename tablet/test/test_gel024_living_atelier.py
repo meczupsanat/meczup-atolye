@@ -21,6 +21,7 @@ from PIL import Image
 import agent_skills
 import atelier_hierarchy
 import atolye
+from sahte_model import setUpModule, tearDownModule  # noqa: F401 · L4: zincir mekaniği sahte modelle
 import backup_archive
 import cinecode_studio
 import local_studio_tools

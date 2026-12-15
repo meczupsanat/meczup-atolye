@@ -1363,6 +1363,7 @@ def _compose_research_pitch(headline, excerpt, url, route_info, *, model_call=No
     commentary = f"{agent} kendi ilgi alanında bu gündemi yakaladı: {default_title_tail}. Onaylarsan doğrudan {room_name} odasında araştırma ve taslak çalışması başlatılır."
     opt_a = default_opt_a
     opt_b = 'Şimdilik arşivde beklet; benzer ikinci bir gündem sinyali gelince yeniden değerlendir.'
+    from_model = False
 
     if callable(model_call):
         prompt = (
@@ -1381,6 +1382,8 @@ def _compose_research_pitch(headline, excerpt, url, route_info, *, model_call=No
             s, e = raw.find('{'), raw.rfind('}')
             if s != -1 and e > s:
                 parsed = json.loads(raw[s:e + 1])
+                if isinstance(parsed, dict) and parsed.get('commentary') and parsed.get('option_a'):
+                    from_model = True  # L4 (Ö22): yorum modelin kendi okuması
                 if isinstance(parsed, dict):
                     if parsed.get('title'):
                         title = f"Bağımsız öneri ({agent}): {studio.clip(str(parsed['title']).strip(), 82)}"
@@ -1399,6 +1402,7 @@ def _compose_research_pitch(headline, excerpt, url, route_info, *, model_call=No
         'option_a': opt_a[:400],
         'option_b': opt_b[:400],
         'digest': hashlib.sha256((headline + '|' + url).encode('utf-8')).hexdigest()[:24],
+        'from_model': from_model,
     }
 
 
@@ -2845,35 +2849,37 @@ def agenda_research_cycle(
                     ev['title'], ev['body'], ev['url'], route_info,
                     model_call=research_model_call,
                 )
-                enriched_commentary = (
-                    f"{pitch['commentary']}\n"
-                    f"Meczup süzgeci: {pipe['meczup_note']}\n"
-                    f"Tasarı & Kurgu fikri: {pipe['tasari_frame']} {pipe['kurgu_angle']}"
-                )[:1500]
-                pid = studio.identifier()
-                now_iso = studio.stamp()
-                valid_room = route_info['room'] if route_info['room'] in studio.ROOMS else 'analysis'
-                db.execute(
-                    'INSERT INTO trend_project_pitches VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-                    (
-                        pid, pitch_work_id, valid_room, route_info['agent'], sig_key,
-                        pitch['title'], route_info['domain'],
-                        json.dumps([ev['url']], ensure_ascii=False),
-                        pitch['source_says'], enriched_commentary,
-                        json.dumps([
-                            f"{route_info['agent']} uzmanlığında gerçek açık araştırmaya dayanır.",
-                            'Meczup süzgecinden geçip Tasarı & Kurgu çerçevesiyle hazırlandı.',
-                        ], ensure_ascii=False),
-                        json.dumps([
-                            'Dış yayın veya harcama olmadan yalnız iç araştırma/taslak üretir.',
-                        ], ensure_ascii=False),
-                        0, pitch['option_a'], pitch['option_b'], 'A',
-                        'pending', '', '', now_iso, '',
-                    ),
-                )
-                pitches_today += 1
-                result['pitches_created'] += 1
-                result['pitches'].append(dict(db.execute('SELECT * FROM trend_project_pitches WHERE id=?', (pid,)).fetchone()))
+                # L4 (Ö22): model okumadıysa şablon "uzman yorumu"yla kart açılmaz.
+                if pitch.get('from_model'):
+                    enriched_commentary = (
+                        f"{pitch['commentary']}\n"
+                        f"Meczup süzgeci: {pipe['meczup_note']}\n"
+                        f"Tasarı & Kurgu fikri: {pipe['tasari_frame']} {pipe['kurgu_angle']}"
+                    )[:1500]
+                    pid = studio.identifier()
+                    now_iso = studio.stamp()
+                    valid_room = route_info['room'] if route_info['room'] in studio.ROOMS else 'analysis'
+                    db.execute(
+                        'INSERT INTO trend_project_pitches VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                        (
+                            pid, pitch_work_id, valid_room, route_info['agent'], sig_key,
+                            pitch['title'], route_info['domain'],
+                            json.dumps([ev['url']], ensure_ascii=False),
+                            pitch['source_says'], enriched_commentary,
+                            json.dumps([
+                                f"{route_info['agent']} uzmanlığında gerçek açık araştırmaya dayanır.",
+                                'Meczup süzgecinden geçip Tasarı & Kurgu çerçevesiyle hazırlandı.',
+                            ], ensure_ascii=False),
+                            json.dumps([
+                                'Dış yayın veya harcama olmadan yalnız iç araştırma/taslak üretir.',
+                            ], ensure_ascii=False),
+                            0, pitch['option_a'], pitch['option_b'], 'A',
+                            'pending', '', '', now_iso, '',
+                        ),
+                    )
+                    pitches_today += 1
+                    result['pitches_created'] += 1
+                    result['pitches'].append(dict(db.execute('SELECT * FROM trend_project_pitches WHERE id=?', (pid,)).fetchone()))
 
             # C) Auto-capture competitions / festivals / grants into Opportunities (zero manual copy-paste!)
             if has_opps_table and route_info['domain'] == 'firsat_yarisma' and ev['url'].startswith('https://'):

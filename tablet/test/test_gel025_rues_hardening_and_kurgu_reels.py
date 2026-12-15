@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 import atelier_hierarchy
 import atolye
+from sahte_model import setUpModule, tearDownModule  # noqa: F401 · L4: zincir mekaniği sahte modelle
 import autonomy_policy
 import character_engine
 import meczup_dialogue

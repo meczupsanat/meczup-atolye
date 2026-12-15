@@ -11,6 +11,7 @@ import json,sys
 sys.path[:0]=['test','sunucu']
 import test_workflow_operations as fixtures
 import atolye,personal_runtime
+import atelier_hierarchy;atelier_hierarchy.TEST_STAND_IN=True  # L4: zincir mekaniği sahte modelle (üretimde kapalı)
 fx=fixtures.WorkflowOperationsTest('test_concurrent_retries_claim_only_one_execution');fx.setUp()
 # Cihazda Eşik seri kararı #6'da adıyla geçtiği için Ses ve Yankı'ya bağlı (S24); burada da öyle.
 with atolye.database() as db:

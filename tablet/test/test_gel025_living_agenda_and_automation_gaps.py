@@ -136,7 +136,8 @@ class Gel025LivingAgendaAndAutomationGapsTest(unittest.TestCase):
         self.assertEqual((opp_res['posts_created'], opp_res['pitches_created']), (0, 0))
         opp_res = character_engine.agenda_research_cycle(
             atolye.database,
-            model_call_by_tier=lambda tier, prompt: '{"alaka":8,"keep":true,"meczup_note":"Çağrı Meczup çizgisine uygun."}',
+            # L4 (Ö22): öneri kartı modelin kendi yorumuyla açılır (commentary + option_a).
+            model_call_by_tier=lambda tier, prompt: '{"alaka":8,"keep":true,"meczup_note":"Çağrı Meczup çizgisine uygun.","commentary":"Ödül çağrısı başvuruya uygun.","option_a":"Başvuru taslağı hazırla"}',
             now=datetime(2026, 12, 3, 10, 6, tzinfo=timezone.utc),
         )
         self.assertEqual(opp_res['pitches_created'], 1)
@@ -365,6 +366,10 @@ class Gel025LivingAgendaAndAutomationGapsTest(unittest.TestCase):
         free_prompts, tier_calls = [], []
         def fake_free(prompt):
             free_prompts.append(prompt)
+            if '"option_a"' in prompt:  # L4 (Ö22): öneri kartı yalnız modelin kendi okumasıyla
+                return _json.dumps({'title': 'Akustik etüt', 'commentary': 'Doğal oda akustiği özgün tınıyı güçlendirir.',
+                                    'option_a': 'Müzisyen odasında akustik eskiz başlat', 'option_b': 'Arşivle'},
+                                   ensure_ascii=False)
             return 'Doğal oda akustiği ve sade vokal boşlukları özgün tınıyı güçlendirir.'
 
         def fake_tier(tier, prompt):

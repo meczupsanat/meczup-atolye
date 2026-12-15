@@ -12,6 +12,7 @@ import unittest
 from unittest.mock import patch
 
 import atolye
+from sahte_model import setUpModule, tearDownModule  # noqa: F401 · L4: zincir mekaniği sahte modelle
 import meczup_final_read
 import meczup_planner
 import memory_seed

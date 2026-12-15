@@ -9,6 +9,7 @@ from unittest.mock import patch
 sys.path[:0]=['test','sunucu']
 import test_workflow_operations as fixtures
 import atolye,atelier_hierarchy,personal_runtime
+import atelier_hierarchy;atelier_hierarchy.TEST_STAND_IN=True  # L4: zincir mekaniği sahte modelle (üretimde kapalı)
 fx=fixtures.WorkflowOperationsTest('test_concurrent_retries_claim_only_one_execution');fx.setUp()
 def drive(worker):
  for _ in range(12):

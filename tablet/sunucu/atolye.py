@@ -4449,6 +4449,9 @@ class Handler(BaseHTTPRequestHandler):
                             'limit_units': 1500,
                             'window': 'daily',
                         })
+            if key:
+                with database() as db:
+                    stopped_runs.wake_model_waits(db)  # L4: modelsiz bekleyen işler hemen sürer
             WAKE.set()
             if key:
                 try:
@@ -6181,6 +6184,17 @@ def mp4_istasyonu_islem(data):
             raise ValueError('Geçerli bir istasyon işlemi seç.')
         WAKE.set()
         return mp4_station.status(db, station_addresses())
+
+
+def waiting_stage_ctx(db, work_id, goal_text, explicit_model, route):
+    """L4: bekleyen aşama yeniden kurulurken o anki anahtar ve model seçici (başlatmadaki gibi)."""
+    return atelier_hierarchy._stage_ctx(db, work_id, api_key=API_KEY,
+                                        default_gemini_model=live_default_gemini_model(prefer_pro=False) if API_KEY else '',
+                                        model_resolver=choose_zero_token_stage_model, explicit_model=explicit_model,
+                                        route=route, goal_text=goal_text)
+
+
+atelier_hierarchy.STAGE_CTX = waiting_stage_ctx
 
 
 def backup_cycle(force=False):

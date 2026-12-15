@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 import atelier_hierarchy
 import atolye
+from sahte_model import setUpModule, tearDownModule  # noqa: F401 · L4: zincir mekaniği sahte modelle
 import company_ops
 import memory_layers
 import orchestra_lifecycle

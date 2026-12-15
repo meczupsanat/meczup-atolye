@@ -14,6 +14,7 @@ from unittest.mock import patch
 
 import atelier_hierarchy
 import atolye
+from sahte_model import setUpModule, tearDownModule  # noqa: F401 · L4: zincir mekaniği sahte modelle
 import desk_overview
 import meczup_intent
 import meczup_routing
@@ -74,7 +75,8 @@ class StoppedWorkIsVisible(unittest.TestCase):
         self.assertEqual(status['stopped'], 1)
         self.assertNotIn('iş çalışıyor', desk_overview.live_label(status))
         self.assertIn('1 iş durdu', desk_overview.live_label(status))
-        self.assertTrue(line.startswith('Takıldı · Gemini HTTP 429') and line.endswith('kendim yeniden deniyorum'))
+        # L4 (Ö15): kota satırı teknik kod taşımaz, tek tutum.
+        self.assertEqual(line, meczup_intent.QUOTA_LINE)
         # Vakti gelmeden denenmez; vakti gelince iş sürer ve biter.
         self.assertEqual(self.sweep(), [])
         later = datetime.now(timezone.utc) + timedelta(minutes=11)

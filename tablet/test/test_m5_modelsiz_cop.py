@@ -30,6 +30,9 @@ GOOGLE_NEWS_RSS = """<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><c
 
 
 def _fake_model(prompt):
+    if '"option_a"' in prompt:  # L4 (Ö22): öneri kartı yalnız modelin kendi okumasıyla açılır
+        return json.dumps({'title': 'Tek plan anlatı etüdü', 'commentary': 'Tek plan anlatıda ritmi nefes belirler.',
+                           'option_a': 'Kısa bir tek plan denemesi yaz', 'option_b': 'Beklet'}, ensure_ascii=False)
     return 'Tek plan anlatıda ritmi kamera hareketi değil oyuncunun nefesi belirler.'
 
 

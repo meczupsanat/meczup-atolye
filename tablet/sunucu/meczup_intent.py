@@ -205,6 +205,9 @@ def initialize(db):
         db.execute("ALTER TABLE meczup_chat_launches ADD COLUMN conversation TEXT NOT NULL DEFAULT 'meczup'")
 
 
+QUOTA_LINE = 'Ücretsiz kota doldu; açılınca kendim sürdürürüm.'
+
+
 # intent: instruction (Meczup kendiliğinden başlattı) · ask (sordu, sahip "Başlat" dedi)
 #         confirm ("evet" yazıldı) · convert (Talimata çevir / Derle).
 STATE_LABELS = {'launched': 'Başlatıldı', 'undone': 'Geri alındı', 'offered': 'Soruldu',
@@ -364,6 +367,11 @@ def progress(db, run):
             sr = db.execute('SELECT reason,state,next_try FROM stopped_runs WHERE run=?', (run,)).fetchone()
             if sr:
                 if sr['state'] == 'waiting':  # M26: sessiz yeniden deneme; ara haber yok, satırda görünür
+                    import stopped_runs
+                    if stopped_runs.model_waiting(sr['reason']):  # L4: tek satır, iş bekler
+                        return {'phase': 'waiting_model', 'text': sr['reason'].rstrip('.') + '.'}
+                    if stopped_runs.transient(sr['reason']):  # L4 (Ö15): teknik kod yok, tek tutum
+                        return {'phase': 'waiting_model', 'text': QUOTA_LINE}
                     return {'phase': 'blocked', 'text': 'Takıldı · ' + sr['reason'] + ' · kendim yeniden deniyorum'}
                 reason = sr['reason']
         return {'phase': 'blocked', 'text': 'Durdu · ' + (reason or 'nedeni Bugün’de')}
