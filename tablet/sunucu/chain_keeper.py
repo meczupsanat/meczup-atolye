@@ -33,6 +33,7 @@ MARGIN = timedelta(hours=12)    # kalan süre bunun altına inince
 RESULT_LIMIT = 6000             # sohbete giden sonuç metni (devamı eserde)
 REPLY_DAYS = 7                  # sonuca doğal dille cevap bu kadar gün geçerli
 UNDO_DAYS = 3                   # "sil"den sonra "geri al"
+DECIDED_DELETE = timedelta(hours=24)  # L10 (K5): karara bağlanmış sonuca "sil" bu kadar süre geçerli
 
 
 def _has(db, table):
@@ -311,13 +312,14 @@ def recent_decided(db, conversation='meczup'):
     if not (_has(db, 'chain_results') and _has(db, 'hierarchy_chains')):
         return None
     since = _iso(datetime.now(timezone.utc) - timedelta(days=REPLY_DAYS))
+    recent = _iso(datetime.now(timezone.utc) - DECIDED_DELETE)
     rows = db.execute("""SELECT r.run,r.round,r.decided,c.work,c.goal,c.state FROM chain_results r
         JOIN hierarchy_chains c ON c.run=r.run WHERE r.round=c.revision_round AND r.created>=?
         ORDER BY r.created DESC LIMIT 40""", (since,)).fetchall()
     for row in rows:
         if _conversation_of(db, row['run']) != conversation:
             continue
-        if row['state'] == 'approved' and row['decided']:
+        if row['state'] == 'approved' and row['decided'] >= recent:
             return {'run': row['run'], 'round': row['round'], 'work': row['work'], 'goal': row['goal']}
         return None
     return None

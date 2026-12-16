@@ -91,6 +91,14 @@ class ResultCommandFirst(Fixture):
         self.assertIsNone(chain_keeper.command('Gece iner, yerine yıldız olsun'))  # Suno sözü
         self.assertIsNone(chain_keeper.command('teşekkürler ama girişi uzat'))  # düzeltme; soru yoksa M26 okur
 
+    def test_delete_after_a_day_does_not_reach_an_old_decision(self):
+        run = self.launch()
+        self.say('Teşekkürler')
+        with atolye.database() as db:
+            db.execute("UPDATE chain_results SET decided='2000-01-01T00:00:00+00:00' WHERE run=?", (run,))
+            self.assertIsNone(chain_keeper.recent_decided(db, 'meczup'))
+        self.assertEqual(self.state(run)[0], 'approved')
+
     def test_delete_with_nothing_to_delete_falls_through(self):
         with atolye.database() as db:
             self.assertIsNone(chain_keeper.recent_decided(db, 'meczup'))
