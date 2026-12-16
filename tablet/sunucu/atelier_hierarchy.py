@@ -2513,6 +2513,7 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
                             (pub_id,),
                         )
                     scheduled_pubs.append({'id': pub_id, 'platform': p, 'due': pub_at, 'mode': mode})
+                chain_keeper.link_publications(db, run_id, [p['id'] for p in scheduled_pubs])  # L10: "sil" geri çeker
 
             goal_info = goals.get(db, run['goal'])
             if goal_info['state'] != 'completed':

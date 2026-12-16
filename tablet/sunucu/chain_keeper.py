@@ -50,6 +50,8 @@ def initialize(db):
         PRIMARY KEY(run, round))""")
     db.execute("""CREATE TABLE IF NOT EXISTS chain_removals(
         run TEXT PRIMARY KEY, saved TEXT NOT NULL, created TEXT NOT NULL, restored TEXT NOT NULL DEFAULT '')""")
+    db.execute("""CREATE TABLE IF NOT EXISTS chain_publications(
+        run TEXT NOT NULL, publication TEXT NOT NULL, PRIMARY KEY(run, publication))""")
 
 
 # ------------------------------------------------------------------ canlı tutma
@@ -269,6 +271,59 @@ def read(message):
     return None
 
 
+# L10 (K5): açık bir soru (gönderi bağlantısı, oda ihtiyacı, Suno sözü…) beklerken de sahibin sonuca verdiği kesin
+# komut önce sonuca gider. Kesin: "sil", kısa emir kipinde "paylaş", açık teşekkür, "düzelt …" ile başlayan cümle.
+# "paylaştım" (bağlantı sorusunun cevabı), "tamam / evet" (öneri sorusunun cevabı) burada sayılmaz.
+_PAST_SHARE = re.compile(r'\b(paylaş|paylas|yayınla|yayinla|gönder|gonder)\w*(t|d)[ıi](m|k)\b')
+_STRICT_THANKS = re.compile(r'teşekkür|tesekkur|sağ ?ol|sag ?ol|eline sağlık|eline saglik|ellerine sağlık|'
+                            r'ellerine saglik|eyvallah')
+_REVISE_HEAD = re.compile(r'^(düzelt|duzelt|yeniden yaz|baştan yaz|bastan yaz)')
+
+
+def command(message):
+    """Açık sorudan önce sonuca gidecek kesin komut: ``read`` sonucu ya da None."""
+    found = read(message)
+    if not found:
+        return None
+    text = _fold(message)
+    words = len(text.split())
+    kind = found[0]
+    if kind == 'delete':
+        return found
+    if kind == 'share' and words <= 8 and not _PAST_SHARE.search(text):
+        return found
+    if kind == 'approve' and words <= 5 and _STRICT_THANKS.search(text):
+        return found
+    if kind == 'revise' and _REVISE_HEAD.match(text):
+        return found
+    return None
+
+
+def recent_decided(db, conversation='meczup'):
+    """L10 (K5): "paylaş"tan sonra "sil" — sohbetin en yeni sonucu karara bağlanmışsa (onaylı, paylaşıma verilmiş)
+    o sonuç. Sohbette ondan yeni bir sonuç varsa ya da iş zaten silindiyse None."""
+    if not (_has(db, 'chain_results') and _has(db, 'hierarchy_chains')):
+        return None
+    since = _iso(datetime.now(timezone.utc) - timedelta(days=REPLY_DAYS))
+    rows = db.execute("""SELECT r.run,r.round,r.decided,c.work,c.goal,c.state FROM chain_results r
+        JOIN hierarchy_chains c ON c.run=r.run WHERE r.round=c.revision_round AND r.created>=?
+        ORDER BY r.created DESC LIMIT 40""", (since,)).fetchall()
+    for row in rows:
+        if _conversation_of(db, row['run']) != conversation:
+            continue
+        if row['state'] == 'approved' and row['decided']:
+            return {'run': row['run'], 'round': row['round'], 'work': row['work'], 'goal': row['goal']}
+        return None
+    return None
+
+
+def link_publications(db, run_id, publications):
+    """L10: "paylaş" ile açılan gönderiler işe bağlanır; "sil" onları da iptal eder, "geri al" geri getirir."""
+    initialize(db)
+    for pub in publications:
+        db.execute('INSERT OR IGNORE INTO chain_publications(run,publication) VALUES(?,?)', (run_id, pub))
+
+
 def pending(db, conversation='meczup'):
     """Sohbete gelmiş, sahibin cevabını bekleyen son sonuç (en yeni)."""
     if not (_has(db, 'chain_results') and _has(db, 'hierarchy_chains')):
@@ -329,9 +384,30 @@ def remove(db, run_id):
     if (contract.get('work_source') or {}).get('source') == 'new' and not others:
         # Bu iş için açılan eser: iş silinince eser de kalkar (eserin kayıtları saklanır, geri alınır).
         saved['work'] = owner_actions.delete_work_reversible(db, run['work'])
+    saved['publications'], saved['published'] = _cancel_publications(db, run_id)
     db.execute('INSERT OR REPLACE INTO chain_removals VALUES(?,?,?,?)',
                (run_id, json.dumps(saved, ensure_ascii=False), now, ''))
     return saved
+
+
+CANCELLABLE = ('Onay bekliyor', 'Planlandı', 'Elle yayın bekliyor', 'Bağlantı bekliyor', 'Yeniden sırada',
+               'Kaynak bekliyor')
+
+
+def _cancel_publications(db, run_id):
+    """L10 (K5): silinen işin henüz çıkmamış gönderileri iptal (geri alınır); çıkmış olanlar yalnız sayılır."""
+    if not _has(db, 'publication'):
+        return [], []
+    rows = db.execute('SELECT p.id,p.platform,p.status FROM chain_publications l JOIN publication p '
+                      'ON p.id=l.publication WHERE l.run=?', (run_id,)).fetchall()
+    cancelled, published = [], []
+    for row in rows:
+        if row['status'] in CANCELLABLE:
+            db.execute("UPDATE publication SET status='İptal edildi' WHERE id=?", (row['id'],))
+            cancelled.append({'id': row['id'], 'status': row['status'], 'platform': row['platform']})
+        elif row['status'] != 'İptal edildi':
+            published.append({'id': row['id'], 'status': row['status'], 'platform': row['platform']})
+    return cancelled, published
 
 
 def last_removal(db, conversation='meczup'):
@@ -361,6 +437,8 @@ def restore(db, run_id):
         db.execute('UPDATE autonomous_goals SET state=? WHERE id=?', (saved['goal'], goal[0]))
     for job in saved.get('jobs') or []:
         db.execute('UPDATE company_jobs SET state=? WHERE id=?', (job['state'], job['id']))
+    for pub in saved.get('publications') or []:  # L10: iptal edilen gönderiler eski yerine döner
+        db.execute("UPDATE publication SET status=? WHERE id=? AND status='İptal edildi'", (pub['status'], pub['id']))
     db.execute('UPDATE chain_removals SET restored=? WHERE run=?', (now, run_id))
     keep_alive(db, run=run_id)
     return saved

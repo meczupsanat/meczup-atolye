@@ -1486,6 +1486,11 @@ def acceptance_context():
             'asset_root': str(asset_root())}
 
 
+def _platform_list(names):
+    names = list(dict.fromkeys(names))
+    return ', '.join(names[:-1]) + ' ve ' + names[-1] if len(names) > 1 else (names[0] if names else '')
+
+
 def need_reply(message, conversation):
     """M18: Meczup'un sorduğu ihtiyaç / oda önerisi sohbetin son turuysa sahibin doğal cevabı (0 token)."""
     try:
@@ -3539,9 +3544,25 @@ class Handler(BaseHTTPRequestHandler):
         if kind == 'undo':
             run = chain_keeper.last_removal(db, conversation)
             return {'kind': 'undo', 'run': run} if run else None
+        if not found and kind == 'delete':  # L10 (K5): "paylaş"tan sonra "sil" de sonuca gider
+            found = chain_keeper.recent_decided(db, conversation)
         if not found:
             return None
         return {'kind': kind, 'extra': extra, 'message': message, **found}
+
+    def result_command_first(self, message, conversation):
+        """L10 (K5): açık soru (gönderi bağlantısı, oda ihtiyacı, Suno sözü, zamanlı iş) beklerken sahibin sonuca
+        verdiği kesin komut ("sil", "paylaş", "teşekkürler", "düzelt …") önce sonuca gider; soru yerinde kalır."""
+        read = chain_keeper.command(message)
+        if not read:
+            return None
+        with database() as db:
+            found = chain_keeper.pending(db, conversation)
+            if not found and read[0] == 'delete':
+                found = chain_keeper.recent_decided(db, conversation)
+        if not found:
+            return None
+        return {'kind': read[0], 'extra': read[1], 'message': message, **found}
 
     def apply_result_reply(self, act):
         """M26: sahibin cevabını uygular; Meczup tek satırla söyler. Sonraki sonuç yine aynı sohbete gelir."""
@@ -3553,9 +3574,15 @@ class Handler(BaseHTTPRequestHandler):
                     if kind == 'undo':
                         chain_keeper.restore(db, run)
                         return 'Geri getirdim.'
-                    chain_keeper.remove(db, run)
+                    saved = chain_keeper.remove(db, run)
                     chain_keeper.mark_decided(db, run, act['round'], via='silindi')
-                    return 'Sildim. İstersen “geri al” de.'
+                    line = 'Sildim.'
+                    if saved.get('publications'):  # L10 (K5): henüz çıkmamış gönderiler de geri çekildi
+                        line += ' ' + _platform_list([p['platform'] for p in saved['publications']]) + ' gönderisini de iptal ettim.'
+                    if saved.get('published'):
+                        line += (' ' + _platform_list([p['platform'] for p in saved['published']])
+                                 + ' gönderisi çıkmıştı; onu platformdan kaldırmak sende.')
+                    return line + ' İstersen “geri al” de.'
             pro_model = live_default_gemini_model(prefer_pro=True) if API_KEY else ''
             data = {'action': 'decide', 'run': run, 'chain': run, 'confirmed': True}
             if kind == 'revise':
@@ -3632,17 +3659,19 @@ class Handler(BaseHTTPRequestHandler):
         if not preview and not cmd_reply:  # M17-d2: kayıt sorusuna / seçime kısa cevap (0 token)
             cmd_reply = sohbet_eylem.pending_reply(database, data.get('message', ''), chat_key, work=context[0] or '',
                                                    room=context[1] or '', agent=context[2] or '', root=asset_root())
-        if not preview and not cmd_reply:  # M18: işin bu sohbetten verildiyse ihtiyaca / öneriye cevap
+        result_key = f'room:{context[0] or ""}:{context[1] or ""}:{context[2] or ""}'
+        result_act = None
+        if not preview and not cmd_reply:  # L10 (K5): sonuç komutu açık sorudan önce
+            result_act = self.result_command_first(data.get('message', ''), result_key)
+        if not preview and not cmd_reply and not result_act:  # M18: işin bu sohbetten verildiyse ihtiyaca / öneriye cevap
             cmd_reply = need_reply(data.get('message', ''), chat_key)
-        if not preview and not cmd_reply:  # GEL-026-D1: "bülteni durdur" — zamanlı iş kapanır (0 token)
+        if not preview and not cmd_reply and not result_act:  # GEL-026-D1: "bülteni durdur" — zamanlı iş kapanır (0 token)
             with database() as db:
                 db.execute('BEGIN IMMEDIATE')
                 cmd_reply = zamanli_is.reply(db, data.get('message', ''), chat_key)
-        result_act = None
-        if not cmd_reply:  # M26: oda sohbetine gelen sonuca doğal dille cevap
+        if not cmd_reply and not result_act:  # M26: oda sohbetine gelen sonuca doğal dille cevap
             with database() as db:
-                result_act = self.result_reply_action(
-                    db, data.get('message', ''), f'room:{context[0] or ""}:{context[1] or ""}:{context[2] or ""}')
+                result_act = self.result_reply_action(db, data.get('message', ''), result_key)
         status = None
         if not cmd_reply and not result_act:  # M27: işin durumu sorulursa cevap kayıttan (0 token)
             with database() as db:
@@ -4937,19 +4966,21 @@ class Handler(BaseHTTPRequestHandler):
                         bound_work = meczup_routing.chat_binding(db)['context_work']
                     cmd_reply = sohbet_eylem.pending_reply(database, data.get('message', ''), 'meczup',
                                                            work=bound_work, root=asset_root())
-                if not cmd_reply:  # M18: Meczup'un ajan adına sorduğu ihtiyaca / oda önerisine doğal cevap (0 token)
+                result_act = None
+                if data.get('auto_intent') is True and not cmd_reply:  # L10 (K5): sonuç komutu açık sorudan önce
+                    result_act = self.result_command_first(data.get('message', ''), 'meczup')
+                if not cmd_reply and not result_act:  # M18: Meczup'un ajan adına sorduğu ihtiyaca / oda önerisine doğal cevap (0 token)
                     cmd_reply = need_reply(data.get('message', ''), 'meczup')
-                if not cmd_reply:  # L9 (Ö31): Suno'nun söz sorusuna sohbetten düz cevap (0 token)
+                if not cmd_reply and not result_act:  # L9 (Ö31): Suno'nun söz sorusuna sohbetten düz cevap (0 token)
                     cmd_reply = suno_chat_lyrics(data.get('message', ''))
-                if not cmd_reply:  # GEL-026-D1: "bülteni durdur" — zamanlı iş kapanır (0 token)
+                if not cmd_reply and not result_act:  # GEL-026-D1: "bülteni durdur" — zamanlı iş kapanır (0 token)
                     with database() as db:
                         db.execute('BEGIN IMMEDIATE')
                         cmd_reply = zamanli_is.reply(db, data.get('message', ''), 'meczup')
                 intent = None
                 offer = None
-                result_act = None
                 chat_goal = ''
-                if data.get('auto_intent') is True and not cmd_reply:
+                if data.get('auto_intent') is True and not cmd_reply and not result_act:
                     # M26: sohbete gelen sonuca doğal dille cevap (düzelt / paylaş / teşekkürler / sil / geri al).
                     with database() as db:
                         result_act = self.result_reply_action(db, data.get('message', ''), 'meczup')
