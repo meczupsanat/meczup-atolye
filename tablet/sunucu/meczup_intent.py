@@ -205,6 +205,9 @@ def initialize(db):
         db.execute("ALTER TABLE meczup_chat_launches ADD COLUMN conversation TEXT NOT NULL DEFAULT 'meczup'")
 
 
+QUOTA_LINE = 'Ücretsiz kota doldu; açılınca kendim sürdürürüm.'
+
+
 # intent: instruction (Meczup kendiliğinden başlattı) · ask (sordu, sahip "Başlat" dedi)
 #         confirm ("evet" yazıldı) · convert (Talimata çevir / Derle).
 STATE_LABELS = {'launched': 'Başlatıldı', 'undone': 'Geri alındı', 'offered': 'Soruldu',
@@ -301,9 +304,12 @@ def for_turns(db, turn_ids):
                 item['summary'] = ''
                 item['deferred'] = True
     named = meczup_routing.auto_named(db, [item['work'] for item in result.values()])
+    # L6 (K4): "Adını değiştir" yalnız eseri açıp ona ad veren işin satırında; aynı esere sonradan verilen işte değil.
+    first = {w: db.execute("SELECT turn FROM meczup_chat_launches WHERE work=? AND state!='offered' "
+                           'ORDER BY created,rowid LIMIT 1', (w,)).fetchone() for w in named}
     titles = {}
     for item in result.values():
-        if item['work'] in named:
+        if item['work'] in named and first[item['work']] and first[item['work']][0] == item['turn']:
             # Yol haritası 8: adı Atölye verdi; satırda gösterilir ve tek dokunuşla değişir.
             if item['work'] not in titles:
                 row = db.execute('SELECT title FROM works WHERE id=?', (item['work'],)).fetchone()
@@ -358,12 +364,19 @@ def progress(db, run):
         return {'phase': 'awaiting', 'text': f'Son paket hazır · {who} onayını bekliyor · kararın Bugün’de'}
     if state == 'approved':
         return {'phase': 'approved', 'text': 'Onayladın · teslimler esere işlendi'}
+    if state == 'product':  # L7 (Ö32): iç plan onay beklemez; şarkı/klip gelince kartı gelir
+        return {'phase': 'product', 'text': 'Üretimde · şarkı/klip gelince kartı Bugün’de'}
     if state == 'blocked' or pr['state'] == 'blocked':
         reason = ''
         if has('stopped_runs'):
             sr = db.execute('SELECT reason,state,next_try FROM stopped_runs WHERE run=?', (run,)).fetchone()
             if sr:
                 if sr['state'] == 'waiting':  # M26: sessiz yeniden deneme; ara haber yok, satırda görünür
+                    import stopped_runs
+                    if stopped_runs.model_waiting(sr['reason']):  # L4: tek satır, iş bekler
+                        return {'phase': 'waiting_model', 'text': sr['reason'].rstrip('.') + '.'}
+                    if stopped_runs.transient(sr['reason']):  # L4 (Ö15): teknik kod yok, tek tutum
+                        return {'phase': 'waiting_model', 'text': QUOTA_LINE}
                     return {'phase': 'blocked', 'text': 'Takıldı · ' + sr['reason'] + ' · kendim yeniden deniyorum'}
                 reason = sr['reason']
         return {'phase': 'blocked', 'text': 'Durdu · ' + (reason or 'nedeni Bugün’de')}
@@ -396,6 +409,13 @@ def named_note(work_title):
             'Adı uymadıysa bu satırdan değiştir.')
 
 
+def _offer_question(summary):
+    """L8: planın içinde sahibe soru varsa (M18-c oda önerisi: "…'yu da ekleyeyim mi?") cevapta kalır; plan ve
+    model durumu kalmaz."""
+    asks = [p.strip() for p in str(summary or '').split(' · ') if p.strip().endswith('?')]
+    return (' '.join(asks) + ' ') if asks else ''
+
+
 def launched_reply(work_title, summary, why='', waiting=False, deferred=False):
     if why == meczup_routing.NAMED_WHY:
         note = named_note(work_title)
@@ -403,15 +423,16 @@ def launched_reply(work_title, summary, why='', waiting=False, deferred=False):
             return f'Tamam, başlıyorum. {note} Sonucu buraya getireceğim.'
         if waiting:
             return f'{note} {str(summary or "").strip()}. Bekleyeni istersen “Geri al” ile iptal et.'
-        return (f'Tamam, işi başlattım. {note} {_short_summary(summary)}. Teslimleri ben denetleyip '
-                'son onay paketini sana getireceğim. Yanlış anladıysam “Geri al”a dokun.')
+        return (f'Tamam, işi başlattım. {note} {_offer_question(summary)}Sonucu buraya getireceğim. '
+                'Yanlış anladıysam “Geri al”a dokun.')
     eser = f'{work_title} ({why})' if why else work_title
     if deferred:  # M13: plan arka planda kuruluyor; M26: ara rapor yok, sonuç buraya gelir
         return f'Tamam, başlıyorum. Eser: {eser}. Sonucu buraya getireceğim.'
     if waiting:
         return (f'Eser: {eser}. {str(summary or "").strip()}. Bekleyeni istersen “Geri al” ile iptal et.')
-    return (f'Tamam, işi başlattım. Eser: {eser}. {_short_summary(summary)}. Teslimleri ben denetleyip '
-            'son onay paketini sana getireceğim. Yanlış anladıysam “Geri al”a dokun.')
+    # L8 (Ö13): sohbette plan ve model durumu yok (hangi odalar, Pro'ya ulaşılıp ulaşılamadığı iş satırında durur).
+    return (f'Tamam, işi başlattım. Eser: {eser}. {_offer_question(summary)}Sonucu buraya getireceğim. '
+            'Yanlış anladıysam “Geri al”a dokun.')
 
 
 def ask_reply():

@@ -111,12 +111,13 @@ class YoutubeExtrasAndGrowthTests(unittest.TestCase):
         with atolye.database() as db:
             model_usage.save_budget(db, {'work': self.work, 'micros': 10_000_000})
             orchestra_ops.save_free_limit(db, {'resource': 'gemini_free', 'label': 'Gemini Ücretsiz', 'limit_units': 100, 'used_units': 98})
+        # L5: fren ücretsiz katman çağrısını (üst sınır 0) sayar; ücretli çağrı ücretsiz kotaya sayılmaz.
         # 99th unit succeeds (ceiling = 99).
-        with model_usage.reserve(atolye.database, self.work, 'sub-1', 'chat', 'gemini-3.8-flash', 1000) as rid:
-            model_usage.finish(atolye.database, rid, 500, 100, 50)
+        with model_usage.reserve(atolye.database, self.work, 'sub-1', 'chat', 'gemini-3.8-flash', 0) as rid:
+            model_usage.finish(atolye.database, rid, 0, 100, 50)
         # 100th unit hits 99% hard stop before calling any provider!
         with self.assertRaises(RuntimeError) as ctx:
-            with model_usage.reserve(atolye.database, self.work, 'sub-2', 'chat', 'gemini-3.8-flash', 1000):
+            with model_usage.reserve(atolye.database, self.work, 'sub-2', 'chat', 'gemini-3.8-flash', 0):
                 self.fail('Should never enter block past 99% ceiling')
         self.assertIn('%99', str(ctx.exception))
         with atolye.database() as db:

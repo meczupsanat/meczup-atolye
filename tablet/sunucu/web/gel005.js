@@ -86,10 +86,18 @@ async function showInspirationAtlas(selected = '') {
       studioButton('Eserler',()=>showWorks()));
     return;
   }
-  const picker = studioSelect(permitted.map(w=>[w.id,w.title]));
-  picker.value = permitted.some(w=>w.id===selected) ? selected : permitted[0].id;
+  // L6 (Ö30): son eser hazır seçili gelmez; seçilen → odak → tek eser, yoksa sahip seçer.
+  const focus = window.activeFocusWork || '';
+  const initial = permitted.some(w=>w.id===selected) ? selected
+    : permitted.some(w=>w.id===focus) ? focus : permitted.length === 1 ? permitted[0].id : '';
+  const picker = studioSelect([...(initial ? [] : [['', 'Hangi eser için? Seç']]), ...permitted.map(w=>[w.id,w.title])]);
+  picker.value = initial;
   picker.addEventListener('change',()=>studioAction(picker,()=>showInspirationAtlas(picker.value)));
   const work = picker.value;
+  if (!work) {
+    panel.append(studioField('Araştırma eseri / Tasarı kapsamı',picker));
+    return;
+  }
   const data = await api(queryPath('/api/esin-atlasi',{work}));
   panel.append(studioField('Araştırma eseri / Tasarı kapsamı',picker),auditText(data.policy));
 

@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 import atelier_hierarchy
 import atolye
+from sahte_model import setUpModule, tearDownModule  # noqa: F401 · L4: zincir mekaniği sahte modelle
 import autonomy_policy
 import character_engine
 import meczup_dialogue
@@ -55,13 +56,16 @@ class Gel025RuesHardeningAndKurguReelsTest(unittest.TestCase):
             # Set back to ceiling on Day 2 and verify model_usage.reserve resets on Day 3
             db.execute("UPDATE orchestra_free_limits SET used_units=9, updated=? WHERE resource='gemini_free'", (day2,))
 
+        # L5: ücretsiz kaynak freni ücretsiz çağrıyı (üst sınır 0) sayar; ücretli çağrı frene sayılmaz.
         with self.assertRaises(RuntimeError) as rctx:
-            with model_usage.reserve(atolye.database, self.fx.work, 'test', 'test', 'gemini-3.8-flash', 1000, now_iso=day2):
+            with model_usage.reserve(atolye.database, self.fx.work, 'test', 'test', 'gemini-3.8-flash', 0, now_iso=day2):
                 pass
         self.assertIn('%99 tavanına', str(rctx.exception))
+        with model_usage.reserve(atolye.database, self.fx.work, 'test', 'test', 'gemini-3.8-flash', 1000, now_iso=day2):
+            pass
 
-        day3 = '2027-03-03T08:00:00+00:00'
-        with model_usage.reserve(atolye.database, self.fx.work, 'test', 'test', 'gemini-3.8-flash', 1000, now_iso=day3) as usage_id:
+        day3 = '2027-03-03T08:00:00+00:00'  # Pasifik gece yarısı (kota yenilenmesi)
+        with model_usage.reserve(atolye.database, self.fx.work, 'test', 'test', 'gemini-3.8-flash', 0, now_iso=day3) as usage_id:
             self.assertTrue(usage_id)
         with atolye.database() as db:
             row = db.execute("SELECT used_units FROM orchestra_free_limits WHERE resource='gemini_free'").fetchone()
@@ -202,11 +206,9 @@ class Gel025RuesHardeningAndKurguReelsTest(unittest.TestCase):
             'layer2_work_cap_micros': 200_000,     # $0.20/work
         })
         now_iso = '2027-04-10T12:00:00+00:00'
-        # Single call exceeding $0.20 per-work cap MUST fail before API execution
-        with self.assertRaises(RuntimeError) as ctx_w:
-            with model_usage.reserve(atolye.database, self.fx.work, 's1', 'test', 'gemini-3.1-pro-preview', 250_000, now_iso=now_iso):
-                pass
-        self.assertIn('eser başı ücretli model üst sınırı', str(ctx_w.exception))
+        # L5 (soru 7): eser başı tavan kalktı; $0.20'yi aşan tek çağrı aylık tavanın içindeyse geçer.
+        with model_usage.reserve(atolye.database, self.fx.work, 's1', 'test', 'gemini-3.1-pro-preview', 250_000, now_iso=now_iso):
+            pass
 
         # Spend $0.15 on work A + $0.30 on work B (total $0.45 in 2027-04) -> $0.10 on work C exceeds $0.50 monthly cap!
         work_b = self.fx.api('/api/eser', {'title': 'Eser B', 'kind': 'Şarkı', 'rooms': ['Müzisyen']})['id']

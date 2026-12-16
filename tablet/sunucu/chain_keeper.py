@@ -33,6 +33,7 @@ MARGIN = timedelta(hours=12)    # kalan süre bunun altına inince
 RESULT_LIMIT = 6000             # sohbete giden sonuç metni (devamı eserde)
 REPLY_DAYS = 7                  # sonuca doğal dille cevap bu kadar gün geçerli
 UNDO_DAYS = 3                   # "sil"den sonra "geri al"
+DECIDED_DELETE = timedelta(hours=24)  # L10 (K5): karara bağlanmış sonuca "sil" bu kadar süre geçerli
 
 
 def _has(db, table):
@@ -50,6 +51,11 @@ def initialize(db):
         PRIMARY KEY(run, round))""")
     db.execute("""CREATE TABLE IF NOT EXISTS chain_removals(
         run TEXT PRIMARY KEY, saved TEXT NOT NULL, created TEXT NOT NULL, restored TEXT NOT NULL DEFAULT '')""")
+    db.execute("""CREATE TABLE IF NOT EXISTS chain_publications(
+        run TEXT NOT NULL, publication TEXT NOT NULL, PRIMARY KEY(run, publication))""")
+    if 'content' not in {r[1] for r in db.execute('PRAGMA table_info(chain_results)')}:
+        # L10 (K12): yayına giden metin sonucun kendisi (son odanın teslimi), Meczup'un ek satırları değil.
+        db.execute("ALTER TABLE chain_results ADD COLUMN content TEXT NOT NULL DEFAULT ''")
 
 
 # ------------------------------------------------------------------ canlı tutma
@@ -107,8 +113,8 @@ def _clean(text):
         if line.lstrip().startswith(('{"', '[{', '{\'')):
             continue
         lines.append(re.sub(r'\b[0-9a-f]{24,}\b', '', line))
-    import meczup_self
-    return re.sub(r'\n{3,}', '\n\n', meczup_self.strip_labels('\n'.join(lines))).strip()
+    import meczup_self  # L8 (Ö32): SUNO →/FLOW → satırları kart açar, sonuç metnine girmez
+    return re.sub(r'\n{3,}', '\n\n', meczup_self.hide_production_lines(meczup_self.strip_labels('\n'.join(lines)))).strip()
 
 
 def _cut(text, limit):
@@ -164,7 +170,10 @@ def capture(db, root, run_id, round_no):
             name = str(out.get('name') or '')
             if name and not name.lower().endswith(('.md', '.txt', '.json')) and name not in files:
                 files.append(name)
-    if len(texts) == 1:
+    content = texts[-1][1] if texts else ''  # L10 (K12): yayına giden metin (son odanın teslimi)
+    if not texts:  # L10 (K12): yalnız dosya teslim eden iş (video, görsel) — metin yok
+        text = ''
+    elif len(texts) == 1:
         text = _cut(texts[0][1], RESULT_LIMIT)
     else:  # her odanın teslimi görünsün: pay eşit bölünür, fazlası eserde
         share = max(600, RESULT_LIMIT // len(texts))
@@ -187,11 +196,11 @@ def capture(db, root, run_id, round_no):
         clip_line = istasyon_isleri.dikey(db, root, run['work']) if _has(db, 'mp4_station_jobs') else ''
         if clip_line:
             text += ' ' + clip_line
-    db.execute('INSERT INTO chain_results(run,round,text,files,created,choices) VALUES(?,?,?,?,?,?) '
+    db.execute('INSERT INTO chain_results(run,round,text,files,created,choices,content) VALUES(?,?,?,?,?,?,?) '
                'ON CONFLICT(run,round) DO UPDATE SET text=excluded.text,files=excluded.files,created=excluded.created,'
-               'choices=excluded.choices',
+               'choices=excluded.choices,content=excluded.content',
                (run_id, int(round_no or 1), text, json.dumps(files, ensure_ascii=False), studio.stamp(),
-                json.dumps(choices, ensure_ascii=False)))
+                json.dumps(choices, ensure_ascii=False), content))
     if covers or kapak.candidates(db, run_id, round_no):
         kapak.save(db, run_id, round_no, run['work'], covers)
     return {'text': text, 'files': files, 'choices': choices}
@@ -269,6 +278,60 @@ def read(message):
     return None
 
 
+# L10 (K5): açık bir soru (gönderi bağlantısı, oda ihtiyacı, Suno sözü…) beklerken de sahibin sonuca verdiği kesin
+# komut önce sonuca gider. Kesin: "sil", kısa emir kipinde "paylaş", açık teşekkür, "düzelt …" ile başlayan cümle.
+# "paylaştım" (bağlantı sorusunun cevabı), "tamam / evet" (öneri sorusunun cevabı) burada sayılmaz.
+_PAST_SHARE = re.compile(r'\b(paylaş|paylas|yayınla|yayinla|gönder|gonder)\w*(t|d)[ıi](m|k)\b')
+_STRICT_THANKS = re.compile(r'teşekkür|tesekkur|sağ ?ol|sag ?ol|eline sağlık|eline saglik|ellerine sağlık|'
+                            r'ellerine saglik|eyvallah')
+_REVISE_HEAD = re.compile(r'^(düzelt|duzelt|yeniden yaz|baştan yaz|bastan yaz)')
+
+
+def command(message):
+    """Açık sorudan önce sonuca gidecek kesin komut: ``read`` sonucu ya da None."""
+    found = read(message)
+    if not found:
+        return None
+    text = _fold(message)
+    words = len(text.split())
+    kind = found[0]
+    if kind == 'delete':
+        return found
+    if kind == 'share' and words <= 8 and not _PAST_SHARE.search(text):
+        return found
+    if kind == 'approve' and words <= 5 and _STRICT_THANKS.search(text):
+        return found
+    if kind == 'revise' and _REVISE_HEAD.match(text):
+        return found
+    return None
+
+
+def recent_decided(db, conversation='meczup'):
+    """L10 (K5): "paylaş"tan sonra "sil" — sohbetin en yeni sonucu karara bağlanmışsa (onaylı, paylaşıma verilmiş)
+    o sonuç. Sohbette ondan yeni bir sonuç varsa ya da iş zaten silindiyse None."""
+    if not (_has(db, 'chain_results') and _has(db, 'hierarchy_chains')):
+        return None
+    since = _iso(datetime.now(timezone.utc) - timedelta(days=REPLY_DAYS))
+    recent = _iso(datetime.now(timezone.utc) - DECIDED_DELETE)
+    rows = db.execute("""SELECT r.run,r.round,r.decided,c.work,c.goal,c.state FROM chain_results r
+        JOIN hierarchy_chains c ON c.run=r.run WHERE r.round=c.revision_round AND r.created>=?
+        ORDER BY r.created DESC LIMIT 40""", (since,)).fetchall()
+    for row in rows:
+        if _conversation_of(db, row['run']) != conversation:
+            continue
+        if row['state'] == 'approved' and row['decided'] >= recent:
+            return {'run': row['run'], 'round': row['round'], 'work': row['work'], 'goal': row['goal']}
+        return None
+    return None
+
+
+def link_publications(db, run_id, publications):
+    """L10: "paylaş" ile açılan gönderiler işe bağlanır; "sil" onları da iptal eder, "geri al" geri getirir."""
+    initialize(db)
+    for pub in publications:
+        db.execute('INSERT OR IGNORE INTO chain_publications(run,publication) VALUES(?,?)', (run_id, pub))
+
+
 def pending(db, conversation='meczup'):
     """Sohbete gelmiş, sahibin cevabını bekleyen son sonuç (en yeni)."""
     if not (_has(db, 'chain_results') and _has(db, 'hierarchy_chains')):
@@ -329,9 +392,30 @@ def remove(db, run_id):
     if (contract.get('work_source') or {}).get('source') == 'new' and not others:
         # Bu iş için açılan eser: iş silinince eser de kalkar (eserin kayıtları saklanır, geri alınır).
         saved['work'] = owner_actions.delete_work_reversible(db, run['work'])
+    saved['publications'], saved['published'] = _cancel_publications(db, run_id)
     db.execute('INSERT OR REPLACE INTO chain_removals VALUES(?,?,?,?)',
                (run_id, json.dumps(saved, ensure_ascii=False), now, ''))
     return saved
+
+
+CANCELLABLE = ('Onay bekliyor', 'Planlandı', 'Elle yayın bekliyor', 'Bağlantı bekliyor', 'Yeniden sırada',
+               'Kaynak bekliyor')
+
+
+def _cancel_publications(db, run_id):
+    """L10 (K5): silinen işin henüz çıkmamış gönderileri iptal (geri alınır); çıkmış olanlar yalnız sayılır."""
+    if not _has(db, 'publication'):
+        return [], []
+    rows = db.execute('SELECT p.id,p.platform,p.status FROM chain_publications l JOIN publication p '
+                      'ON p.id=l.publication WHERE l.run=?', (run_id,)).fetchall()
+    cancelled, published = [], []
+    for row in rows:
+        if row['status'] in CANCELLABLE:
+            db.execute("UPDATE publication SET status='İptal edildi' WHERE id=?", (row['id'],))
+            cancelled.append({'id': row['id'], 'status': row['status'], 'platform': row['platform']})
+        elif row['status'] != 'İptal edildi':
+            published.append({'id': row['id'], 'status': row['status'], 'platform': row['platform']})
+    return cancelled, published
 
 
 def last_removal(db, conversation='meczup'):
@@ -361,6 +445,8 @@ def restore(db, run_id):
         db.execute('UPDATE autonomous_goals SET state=? WHERE id=?', (saved['goal'], goal[0]))
     for job in saved.get('jobs') or []:
         db.execute('UPDATE company_jobs SET state=? WHERE id=?', (job['state'], job['id']))
+    for pub in saved.get('publications') or []:  # L10: iptal edilen gönderiler eski yerine döner
+        db.execute("UPDATE publication SET status=? WHERE id=? AND status='İptal edildi'", (pub['status'], pub['id']))
     db.execute('UPDATE chain_removals SET restored=? WHERE run=?', (now, run_id))
     keep_alive(db, run=run_id)
     return saved
@@ -387,6 +473,8 @@ def delegated(db, days=14, limit=8):
         state = row['state']
         if state == 'approved':
             where = 'bitti, sahip onayladı'
+        elif state == 'product':
+            where = 'üretimde; şarkı/klip gelince kartı sahibe gelir'
         elif state == 'removed':
             where = 'sahip sildi'
         elif state == 'cancelled':
@@ -430,6 +518,8 @@ def room_status(db, work, room, message):
         goal = chain_voice._goal_text(db, row['goal'])
         if row['state'] == 'approved':
             where = 'bitti, onayladın'
+        elif row['state'] == 'product':
+            where = 'üretimde; şarkı/klip gelince kartı Bugün’de'
         elif row['state'] in ('removed', 'cancelled'):
             where = 'kaldırıldı'
         elif row['state'] in AWAITING and result(db, row['run'], row['revision_round']):

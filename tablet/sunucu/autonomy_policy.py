@@ -162,14 +162,25 @@ def budget_status(db, month=None):
     messages = {
         'off': 'Aylık harcama tavanı kapalı.',
         'ok': 'Aylık bütçe içinde.',
-        'warn': f'Aylık bütçenin %{int(ratio * 100)} kısmı kullanıldı; Meczup bu ay odalara otomatik Pro izni vermez.',
-        'over': 'Aylık tavana ulaşıldı; ücretli çağrılar durdu. Gerekirse bu ay için tek seferlik aşım onayı ver.',
+        # L5: odalar ücretli modele en çok %80'e kadar geçer; kalan pay Meczup'un. Aşımı Meczup sorar.
+        'warn': f'Aylık bütçenin %{int(ratio * 100)} kısmı kullanıldı; odalar bu ay yalnız ücretsiz kotayla '
+                'çalışır, kalan pay Meczup\'un.',
+        'over': 'Aylık bütçe doldu; ücretli çağrılar durdu. Gerekirse Meczup bu ay için aşımı sana sorar.',
     }
     return {'month': month, 'spent_micros': spent, 'cap_micros': cap,
             'base_cap_micros': int(pol['layer2_monthly_cap_micros']),
             'overage_micros': cap - int(pol['layer2_monthly_cap_micros']) if cap else 0,
             'spent_usd': round(spent / 1_000_000, 4), 'cap_usd': round(cap / 1_000_000, 4),
             'ratio': round(ratio, 4), 'level': level, 'message': messages[level]}
+
+
+def room_paid_allowed(db, estimate_micros=0, month=None):
+    """L5 (sahip, 16 Aralık 01:51): odalar ücretsiz kota bitince ücretliye geçer, aylık bütçenin en çok %80'ini
+    harcar; kalan %20 Meczup'a kalır. Tavan kapalıysa (0) sınır yok."""
+    status = budget_status(db, month)
+    if status['cap_micros'] <= 0:
+        return True
+    return status['spent_micros'] + max(0, int(estimate_micros or 0)) <= status['cap_micros'] * BUDGET_WARN_RATIO
 
 
 def grant_overage(db, extra_usd, month=None):
@@ -451,16 +462,12 @@ def classify_action(db, kind, *, work='', cost_micros=0, text='', sensitivity=''
 
     # Layer 2 — Paid usage within owner's cap
     if kind == 'paid_model_call':
+        # L5 (soru 7): eser başı tavan kalktı; yalnız aylık tavan.
         m_cap = pol['effective_monthly_cap_micros']
-        w_cap = pol['layer2_work_cap_micros']
         m_used = monthly_spend_micros(db)
-        w_used = work_spend_micros(db, work)
         if m_cap > 0 and (m_used + cost_micros) > m_cap:
             return {'tier': 3, 'decision': 'owner_required', 'sensitivity': eff_sens, 'hits': hits,
                     'reason': f'Aylık harcama tavanı (${m_cap/1e6:.2f}) aşılıyor; sahip onayı gerekir.'}
-        if work and w_cap > 0 and (w_used + cost_micros) > w_cap:
-            return {'tier': 3, 'decision': 'owner_required', 'sensitivity': eff_sens, 'hits': hits,
-                    'reason': f'Eser bütçe tavanı (${w_cap/1e6:.2f}) aşılıyor; sahip onayı gerekir.'}
         return {'tier': 2, 'decision': 'auto', 'sensitivity': eff_sens, 'hits': hits,
                 'reason': 'K4 Katman 2: Onaylı harcama tavanı içinde kendiliğinden ilerler ve Muhasebe’ye yazılır.'}
 

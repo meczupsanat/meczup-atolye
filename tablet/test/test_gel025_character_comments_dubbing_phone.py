@@ -16,6 +16,7 @@ from io import BytesIO
 from unittest.mock import patch
 
 import atolye
+from sahte_model import setUpModule, tearDownModule  # noqa: F401 · L4: zincir mekaniği sahte modelle
 import character_engine
 import community_sync
 import dubbing_studio

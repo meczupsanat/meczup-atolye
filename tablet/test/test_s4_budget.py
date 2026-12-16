@@ -26,7 +26,7 @@ class S4BudgetTests(unittest.TestCase):
         self.spend(8_000_000)
         status = autonomy_policy.budget_status(self.db)
         self.assertEqual(status['level'], 'warn')
-        self.assertIn('Pro izni vermez', status['message'])
+        self.assertIn('odalar bu ay yalnız ücretsiz kotayla', status['message'])  # L5: %80 mesajı doğruyu söyler
         self.spend(2_000_000)
         self.assertEqual(autonomy_policy.budget_status(self.db)['level'], 'over')
 

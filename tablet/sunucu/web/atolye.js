@@ -27,17 +27,17 @@ const rooms = {
     "working": true
   },
   "social": {
-    "name": "Sosyal Medya Odası",
+    "name": "Sosyal Medya",
     "description": "Sosyal medya duyurularını ve mecra bazında paylaşım hazırlığını yürütür. Roller: Sosyal Medya Yayıncısı, Sosyal Medya Koordinatörü, YouTube, Instagram, TikTok, X.",
     "working": true
   },
   "marketing": {
-    "name": "Reklam ve Pazarlama Odası",
+    "name": "Pazarlama",
     "description": "Projelerin kampanya planı, bütçesi, görünürlüğü ve tanıtım iş birlikleri. Roller: Kampanya Stratejisti, SEO ve GEO Uzmanı, ASO ve Mobil Reklam Uzmanı, Reklam ve Bütçe Uzmanı, AdSense ve Gelir Uzmanı, Tanıtım İş Birlikleri Uzmanı.",
     "working": true
   },
   "mail": {
-    "name": "İş Birlikleri ve Yazışma",
+    "name": "İş Birlikleri",
     "description": "Teklifleri ve e-postaları takibe alır, cevapları ve görüşmeleri hazırlar. Roller: Gelen Kutusu Sorumlusu, İş Birliği Sorumlusu, Sponsorluk Sorumlusu.",
     "working": true
   },
@@ -531,7 +531,7 @@ function render() {
   byId('active').textContent = activeParts.join(' · ');
   const roomPending = roomTasks.filter(task => task.state === 'Onay bekliyor').length;
   byId('pending').textContent = roomPending + ' onay bekliyor';
-  if (isPhone) window.phonePendingTasks = pending;  // S9: Onay sayısına telefon.js ekler
+  if (isPhone) window.phonePendingTasks = pending;  // S9: telefonda ajan kuyruğu yalnız iş varken görünür
   byId('open-tasks').textContent = pending ? 'İşler · ' + pending + ' onay' : 'İşler';
   if (chosenAgent) renderAgentWork(chosenAgent);
 
@@ -600,20 +600,13 @@ async function refresh() {
       }
       if (livePill) {
         const runningTasks = (data.tasks || []).filter(t => ['Kuyrukta', 'Çalışıyor'].includes(t.state)).length;
-        const approvalTasks = (data.tasks || []).filter(t => t.state === 'Onay bekliyor').length;
         const activeRooms = Number(data.activeRoomsCount || 0);
         const activeAgents = Number(data.activeAgentsCount || 0);
         const activeJobs = nextRoomJobs + nextRuns + runningTasks;
         const pendingMeczup = Number(data.pendingMeczupApprovals || 0);
-        const pendingToday =
-          Number(data.pendingCharacterPosts || 0) +
-          Number(data.pendingComments || 0) +
-          Number(data.pendingPublications || 0) +
-          Number(data.pendingResearchPitches || 0) +
-          Number(data.pendingSpecialistSuggestions || 0) +
-          Number(data.pendingSkillGrowth || 0) +
-          Number(data.pendingTrustSuggestions || 0);
-        const totalApprovals = pendingMeczup + pendingToday + approvalTasks;
+        // L7 (K3): onay sayısı sunucudan tek sayı (Bugün ve telefonla aynı); zincire bağlı ekip işi ayrıca sayılmaz.
+        const totalApprovals = Number(data.approvalsTotal || 0);
+        const pendingToday = Math.max(0, totalApprovals - pendingMeczup);
         // S12 (c): üst çubuk AKTİF ÇALIŞANLARI gösterir; boşta "Sakin · 10 oda hazır".
         const live = data.liveStatus || {};
         const base = live.label || (activeJobs
@@ -624,7 +617,7 @@ async function refresh() {
         livePill.classList.toggle('is-busy', Boolean(live.jobs || (live.active_rooms || []).length));
         livePill.title = 'Şu an çalışan odalar, ajanlar ve işler; bekleyen onaylar. Dokununca ayrıntı.';
         window.latestTopApprovals = {meczup: pendingMeczup, todayInbox: pendingToday, total: totalApprovals,
-          activeJobs: Number(live.jobs ?? activeJobs)};
+          activeJobs: Number(live.jobs ?? activeJobs), stopped: Number(live.stopped || 0)};
         const modelPill = byId('model-status');
         const model = data.modelStatus || {label: data.gemini ? 'Gemini bağlı' : 'Model bağlı değil · yerel çalışma', level: data.gemini ? 'ok' : 'off'};
         if (modelPill) {
@@ -641,7 +634,8 @@ async function refresh() {
       }
       if (firstConnection && typeof window.refreshPersonalHome === 'function') window.refreshPersonalHome();
     }
-    const next = JSON.stringify(data.tasks);
+    window.latestAgentJobs = data.agentJobs || [];  // L7 (K9): ajan kartı
+    const next = JSON.stringify([data.tasks, window.latestAgentJobs]);
     if (next !== signature || liveChanged) { tasks = data.tasks; signature = next; render(); }
   } catch (error) {
     byId('connection').textContent = 'Bağlantı yok';
@@ -856,7 +850,6 @@ let agentAnchor = null;
 const compactGraph = matchMedia("(max-width: 780px)");
 const outerRooms = ['Tasarı', 'Müzisyen', 'Kurgu', 'social', 'marketing', 'analysis', 'finance', 'ledger', 'mail', 'Redaktör'];
 roomQueue = [...outerRooms];
-const graphLabels = {social:'Sosyal Medya', marketing:'Pazarlama', mail:'İş Birlikleri'};
 const agentIcons = {
   'Şair':'❧', 'Yazar':'Aa', 'Editör':'✎', 'Redaktör':'✓', 'Mizanpajcı':'▤', 'Kitap Yayıncısı':'↥',
   'Müzisyen':'♫', 'Aranjör':'♯', 'Ses Prodüktörü':'≋', 'Müzik Yayıncısı':'♬',
@@ -1012,7 +1005,7 @@ function initializeGraph() {
     node.setAttribute('aria-label', rooms[key].name);
     node.setAttribute('aria-controls', 'graph-agents');
     node.append(element('span', roomSymbols[key], 'graph-icon'),
-      element('span', graphLabels[key] || rooms[key].name, 'graph-label'));
+      element('span', rooms[key].name, 'graph-label'));
     roomButtons.set(key, node);
     byId('graph-nodes').append(node);
   }
@@ -1062,22 +1055,33 @@ function showTasks() {
 
 const activeJobStates = new Set(['Kuyrukta', 'Çalışıyor', 'Onay bekliyor']);
 const jobDay = new Intl.DateTimeFormat('en-CA', {year:'numeric', month:'2-digit', day:'2-digit'});
-const jobTime = new Intl.DateTimeFormat('tr-TR', {dateStyle:'medium', timeStyle:'short'});
+const jobTime = new Intl.DateTimeFormat(ekranYereli(), {dateStyle:'medium', timeStyle:'short'});
 
 function jobDateKey(value) {
   const parts = Object.fromEntries(jobDay.formatToParts(new Date(value)).map(part => [part.type, part.value]));
   return parts.year + '-' + parts.month + '-' + parts.day;
 }
 
-function agentJob(task, showDate = false) {
-  const item = button('', () => {
+// L7 (K9): ajan kartındaki iş — eski ajan görevi ya da sohbetten/Meczup zincirinden verilen ekip işi
+// (``job.chat``: dokununca sonucun döndüğü sohbet açılır).
+function openAgentEntry(entry) {
+  if (!entry.agent) {
     showTasks();
-    const card = Array.from(byId('task-list').children).find(entry => entry.dataset.id === task.id);
+    const card = Array.from(byId('task-list').children).find(item => item.dataset.id === entry.id);
     if (card) {
       card.open = true;
       card.scrollIntoView({block:'nearest'});
     }
-  });
+    return;
+  }
+  const scope = entry.chat ? entry.chat.split(':') : null;
+  if (scope && scope.length === 4 && typeof showConversation === 'function') return showConversation(scope[2], scope[3], scope[1]);
+  if (typeof openTodayItem === 'function') return openTodayItem(entry.run ? {kind: 'hierarchy', id: entry.run, work: entry.work}
+    : {kind: 'team', id: entry.id, work: entry.work});
+}
+
+function agentJob(task, showDate = false) {
+  const item = button('', () => openAgentEntry(task));
   item.className = 'agent-job';
   const status = showDate ? task.state + ' · ' + jobTime.format(new Date(task.created)) : task.state;
   item.append(element('span', task.title), element('small', status));
@@ -1087,21 +1091,24 @@ function agentJob(task, showDate = false) {
 function renderAgentWork(name) {
   const canAssign = activeAgents.has(name);
   const entries = canAssign ? tasks.filter(task => task.roles.includes(agentTaskRole(name))) : [];
+  const teamJobs = (window.latestAgentJobs || []).filter(job => job.agent === name);
   const work = byId('agent-work');
-  const current = entries.filter(task => activeJobStates.has(task.state));
-  work.replaceChildren(...(current.length ? current.map(task => agentJob(task)) : [
-    element('p', canAssign ? 'Şu anda açık iş yok.' : 'Görev akışı henüz bağlı değil.')
+  const current = [...teamJobs.filter(job => job.active).map(job => agentJob(job)),
+    ...entries.filter(task => activeJobStates.has(task.state)).map(task => agentJob(task))];
+  work.replaceChildren(...(current.length ? current : [
+    element('p', canAssign || teamJobs.length ? 'Şu anda açık iş yok.' : 'Görev akışı henüz bağlı değil.')
   ]));
 
   const history = byId('agent-history');
-  history.hidden = !canAssign;
+  history.hidden = !canAssign && !teamJobs.length;
   const date = byId('agent-date').value;
   byId('agent-clear-date').hidden = !date;
-  const earlier = entries.filter(task => !activeJobStates.has(task.state) &&
-    (!date || jobDateKey(task.created) === date));
+  const onDate = created => !date || jobDateKey(created) === date;
+  const earlier = [...teamJobs.filter(job => !job.active && onDate(job.created)).map(job => agentJob(job, true)),
+    ...entries.filter(task => !activeJobStates.has(task.state) && onDate(task.created)).map(task => agentJob(task, true))];
   const list = byId('agent-history-list');
   const scroll = list.scrollTop;
-  list.replaceChildren(...(earlier.length ? earlier.map(task => agentJob(task, true)) : [
+  list.replaceChildren(...(earlier.length ? earlier : [
     element('p', date ? 'Bu tarihte kayıtlı iş yok.' : 'Henüz geçmiş iş yok.')
   ]));
   list.scrollTop = scroll;
@@ -1145,127 +1152,55 @@ window.addEventListener('resize', positionAgentBubble);
 
 // M17 (GEL-026-A2): ajana iş ajan sohbetinde verilir ("Sohbet et"); ayrı görev formu ve hedef seçimi yok.
 
-const weeklyTemplate = [
-  [
-    "Pazartesi",
-    "Kitap",
-    "Meczup için redaksiyon notlarını çıkar."
-  ],
-  [
-    "Salı",
-    "Müzik",
-    "Eşik’in ana kayıt ve künye teslimini kontrol et."
-  ],
-  [
-    "Çarşamba",
-    "YouTube",
-    "Uzun video ile Shorts’un başlık ve kapaklarını hazırla."
-  ],
-  [
-    "Çarşamba",
-    "Instagram",
-    "Reels ve hikâye taslağını gözden geçir."
-  ],
-  [
-    "Perşembe",
-    "TikTok",
-    "Dikey kesitin açılışını ve altyazısını kontrol et."
-  ],
-  [
-    "Perşembe",
-    "X",
-    "Onaylı dizeyle duyuru taslağını hazırla."
-  ],
-  [
-    "Cuma",
-    "İş birlikleri",
-    "Yanıt bekleyen sponsorluk tekliflerini sırala."
-  ],
-  [
-    "Cuma",
-    "Muhasebe",
-    "Haftalık gelir, gider ve bekleyen ödemeleri özetle."
-  ],
-  [
-    "Cuma",
-    "Performans",
-    "İzlenme ve izlenme süresini mecra bazında karşılaştır."
-  ]
-];
-const bulletinArchive = {
-  "date": "2026-11-11",
-  "entries": [
-    {
-      "title": "Salt’ta 15 Yıl: Sergi Afişleri",
-      "note": "16 Eylül–27 Aralık 2026 · Salt Beyoğlu",
-      "first": "Salt’ın seçkisinden tek afiş belirle, tasarımcı künyesini ve görsel kullanım koşullarını incele.",
-      "source": "Salt",
-      "url": "https://saltonline.org/tr/salt-ta-15-yil-sergi-afisleri-3091"
-    },
-    {
-      "title": "Sesli Karşılaşmalar: Yaşsız Zaman",
-      "note": "13 Kasım 2026 · 19.00 · Müze Gazhane",
-      "first": "Eşik’ten onaylı bir dizeyi önce yalın sesle, sonra akustik gitarla söyleyen kısa bir kesit tasarla. Kendi görüntülerini ve ses kaydını kullan.",
-      "source": "Kültür İstanbul",
-      "url": "https://kultur.istanbul/etkinlik/sesli-karsilasmalar/"
-    },
-    {
-      "title": "TBD–Halıcı Bilgisayarla Beste Yarışması",
-      "note": "14 Kasım 2026 · 17.00",
-      "first": "Altyapı ses dosyası ve kesintisiz performans videosu isteniyor. Kullanım ve yayın maddelerini, sahneye katılımı şartnamede incele.",
-      "source": "Düzenleyicinin katılım koşulları",
-      "url": "https://beste.halici.com.tr/2026/kosullar/"
-    },
-    {
-      "title": "2027 Yelkensiz Şiir Ödülü",
-      "note": "31 Ocak 2027 · Saat duyuruda belirtilmemiş",
-      "first": "Meczup kitabının tam metnini paylaşmadan, seçilecek 1–3 şiir için telif ve kitapta yeniden basım koşulunu düzenleyiciyle doğrula.",
-      "source": "Edebiyat Haber · İkincil kaynak · Düzenleyici teyidi gerekli",
-      "url": "https://www.edebiyathaber.net/2027-yelkensiz-siir-odulu-basvurulari-acildi/"
-    },
-    {
-      "title": "2027 Ceyhun Atuf Kansu Şiir Ödülü",
-      "note": "1 Ocak 2027 · Basılı 5 nüsha teslim",
-      "first": "Yayımlanmamış Meczup dosyasını buluta yüklemeden, Mizanpajcı ile 5 basılı prova kopyası hazırlık takvimini ve teslim adresini kontrol et.",
-      "source": "Edebiyat Haber · İkincil kaynak · Düzenleyici teyidi gerekli",
-      "url": "https://www.edebiyathaber.net/2027-ceyhun-atuf-kansu-siir-odulu-basvurulari-acildi/"
-    },
-    {
-      "title": "Ekolojik Öykü ve Şiir Ödülü",
-      "note": "15 Mart 2027 · E-posta ile başvuru",
-      "first": "AI katkısı olmayan, tamamen insan yazımı ve yayımlanmamış uygun temalı şiir olup olmadığını yerel arşivde kontrol et.",
-      "source": "Edebiyat Haber · İkincil kaynak · Düzenleyici teyidi gerekli",
-      "url": "https://www.edebiyathaber.net/ekolojik-oyku-ve-siir-odulu-basvurulari-acildi/"
-    },
-    {
-      "title": "MESAM 40. Yıl Beste Yarışması",
-      "note": "30 Kasım 2026 · 18.00",
-      "first": "Güfte uzunluğu, süre, rumuz, belgeler ve kullanım şartları kaynakta kontrol edilmeli.",
-      "source": "MESAM şartnamesi",
-      "url": "https://yarisma.mesam.org.tr/sartname.pdf"
-    },
-    {
-      "title": "Kemal Özer Şiir Ödülü",
-      "note": "31 Ocak 2027 · Saat duyuruda belirtilmemiş",
-      "first": "İkincil kaynak. Takvim, ücret, teslim biçimi ve yayın koşulları Artshop ile teyit edilmeli.",
-      "source": "Edebiyat Haber · Düzenleyici bülteninin aktarımı",
-      "url": "https://www.edebiyathaber.net/kemal-ozer-siir-odulu-basvurulari-devam-ediyor/"
-    }
-  ]
-};
+// L12 (K10): koddaki örnek haftalık plan ve 11 Kasım tarihli gündem arşivi kalktı; iki pencere de canlı veriden.
+// Haftalık plan: Bugün'deki tarihli işlerin önümüzdeki 7 günü. Gündem: açık fırsatlar ve Meczup'un işine yarar dediği kaynaklar.
+const RESOURCE_LIMIT = 8;
+const dayName = value => new Intl.DateTimeFormat(ekranYereli(), {weekday:'long', day:'numeric', month:'long'}).format(new Date(value));
 
-function showRoomResource(key) {
+async function weeklyEntries() {
+  const {items} = await api('/api/bugun');
+  const now = Date.now(), end = now + 7 * 86400000;
+  return items
+    .filter(item => item.due && !Number.isNaN(Date.parse(item.due)) && Date.parse(item.due) >= now - 86400000 && Date.parse(item.due) <= end)
+    .sort((a, b) => Date.parse(a.due) - Date.parse(b.due))
+    .slice(0, RESOURCE_LIMIT * 2)
+    .map(item => ({title:dayName(item.due) + (item.work_title ? ' · ' + item.work_title : ''), note:[item.title, item.status].filter(Boolean).join(' · ')}));
+}
+
+async function agendaEntries() {
+  const [{items}, sources] = await Promise.all([api('/api/firsatlar'), api('/api/rutinler')]);
+  const today = new Date().toISOString().slice(0, 10);
+  const open = items.filter(o => !o.archived && (!o.due || o.due >= today)).slice(0, RESOURCE_LIMIT)
+    .map(o => ({title:o.title, note:o.due ? 'Son gün: ' + dayName(o.due + 'T12:00:00Z') : 'Son günü belirtilmemiş',
+                first:o.reason || o.note || '', source:'Kaynağı aç', url:o.url}));
+  const useful = (sources.events || []).filter(e => e.useful && !e.opportunity).slice(0, RESOURCE_LIMIT)
+    .map(e => ({title:e.title, note:[e.publisher, e.published_label].filter(Boolean).join(' · '),
+                first:e.meczup_note || '', source:'Kaynağı aç', url:e.url}));
+  return [...open, ...useful];
+}
+
+async function showRoomResource(key) {
   if (key !== 'Tasarı' && key !== 'analysis') return;
   const list = byId('resource-items');
+  const status = byId('resource-status');
   const weekly = key === 'Tasarı';
   byId('resource-title').textContent = weekly ? 'Haftalık iş planı' : 'Gündem ve Fırsatlar';
-  byId('resource-status').textContent = weekly
-    ? 'Örnek haftalık plan'
-    : 'Arşiv · ' + new Intl.DateTimeFormat('tr-TR', {dateStyle:'long', timeZone:'UTC'}).format(new Date(bulletinArchive.date));
-  const entries = weekly ? weeklyTemplate.map(([day, area, note]) => ({title:day + ' · ' + area, note})) : bulletinArchive.entries;
+  status.textContent = 'Yükleniyor…';
+  list.replaceChildren();
+  let entries = [];
+  try {
+    entries = weekly ? await weeklyEntries() : await agendaEntries();
+  } catch (error) {
+    status.textContent = error.message;
+    return;
+  }
+  status.textContent = entries.length
+    ? (weekly ? 'Önümüzdeki 7 günün tarihli işleri' : 'Açık fırsatlar ve Meczup’un işine yarar dediği kaynaklar')
+    : (weekly ? 'Önümüzdeki 7 gün için tarihli iş yok.' : 'Şu an açık fırsat ya da Meczup’un işine yarar dediği kaynak yok.');
   list.replaceChildren(...entries.map(entry => {
     const card = element('article', '', 'resource-entry');
-    card.append(element('h3', entry.title), element('p', entry.note));
+    card.append(element('h3', entry.title));
+    if (entry.note) card.append(element('p', entry.note));
     if (entry.first) card.append(element('p', entry.first));
     if (entry.url?.startsWith('https://')) {
       const source = element('a', entry.source || 'Kaynak');

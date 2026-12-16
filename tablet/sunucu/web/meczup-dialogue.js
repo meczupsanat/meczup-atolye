@@ -371,7 +371,9 @@ function meczupWatch(version, panel, input) {
     const typing = document.activeElement === input && input.value.trim();
     // M3b-T: sahibin önünde açık önizleme ya da süren gönderim varken yeniden çizme (önizleme bellekte;
     // silinirse "Bu içeriği modele gönder" kaybolur). Gönderilince/vazgeçilince sohbet zaten yenilenir.
-    if (typing || panel.querySelector('.chat-review:not([hidden])') || panel.querySelector('.chat-status')?.textContent) {
+    // Seçili mesaj/parça (Derle · Talimata çevir) da bellekte: seçim sürerken yeniden çizilmez.
+    if (typing || panel.querySelector('.chat-review:not([hidden])') || panel.querySelector('.chat-status')?.textContent
+        || panel.querySelector('.chat-select-strip:not([hidden])')) {
       setTimeout(() => handle.simdi(), 3000);  // sahip bitirince yeniden bakılır
       return;
     }
@@ -460,7 +462,20 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
   panel.closest('.chat-frame')?.classList.toggle('is-empty', !state.turns.length && !phoneBrief);
   for (const turn of state.turns) {
     // Silsileyle haber: oda → Meczup → sen. Sahip mesajı yok; yalnız Meczup konuşur.
-    if (turn.mode === 'bildirim') { renderTurn('Meczup · bildirim', turn.answer, turn.id, 'answer').classList.add('is-notice'); continue; }
+    // L8 (Ö12): işin sonucu bildirimden ayrı: "Meczup · sonuç" (sunucu `model` sütununa 'sonuc' yazar).
+    if (turn.mode === 'bildirim' && turn.model === 'sonuc') { renderTurn('Meczup · sonuç', turn.answer, turn.id, 'answer').classList.add('is-result'); continue; }
+    if (turn.mode === 'bildirim') {
+      const notice = renderTurn('Meczup · bildirim', turn.answer, turn.id, 'answer');
+      notice.classList.add('is-notice');
+      // L9: Meczup'un gizli kutu / bağlantı isteyen sorusu (gece yedeği): cevap yeri sorunun altında.
+      const ask = state.owner_asks?.[turn.request_id];
+      if (ask && typeof todayOwnerActions === 'function') {
+        const row = element('div', '', 'flow-card-actions');
+        row.append(...todayOwnerActions({kind: 'owner_need', ...ask}, refreshChat));
+        notice.append(row);
+      }
+      continue;
+    }
     renderTurn('Sen',turn.message,turn.id,'message');
     const answer = renderTurn('Meczup'+(turn.mode==='local'&&!turn.launch?' · yerel kayıt':''),turn.answer,turn.id,'answer');
     if (turn.launch) answer.append(meczupLaunchCard(turn.id, turn.launch, library.works, refreshChat));
@@ -501,6 +516,13 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
     if(mode.value==='gateway')model.replaceChildren(...(state.gateway_models||[]).filter(m=>m.connected&&m.enabled).map(m=>new Option(m.provider+' · '+m.model,m.id)));
     else if(state.gemini){
       fillGeminiPicker(model,state.models,state.priced_models,meczupChatSettings.model || '');
+      // L5 (Ö47): ucuzdan pahalıya sıralı; ücretliler (Pro, danışman) işaretli.
+      const costs=state.chat_costs||{}, paidOnly=new Set(state.paid_only_models||[]);
+      const costOf=o=>{const m=(state.models||{})[o.value]||o.value;return typeof costs[m]==='number'?costs[m]:Infinity;};
+      const sorted=[...model.options].sort((a,b)=>costOf(a)-costOf(b));
+      for(const o of sorted){const m=(state.models||{})[o.value]||o.value;
+        if(paidOnly.has(m)&&!o.text.includes('ücretli'))o.text+=' · ücretli';}
+      const keep=model.value;model.replaceChildren(...sorted);model.value=keep;
       const auto=new Option('Otomatik · sohbet ücretsiz, iş Pro','auto');
       model.prepend(auto);
       if(!meczupChatSettings.model||meczupChatSettings.model==='auto')model.value='auto';
@@ -509,16 +531,20 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
     showModelCost();
   };
   const modelCost=element('p','','chat-model-cost');
-  const usd=micros=>(micros/1000000).toLocaleString('tr-TR',{maximumFractionDigits:2});
+  const usd=micros=>(micros/1000000).toLocaleString(ekranYereli(),{maximumFractionDigits:2});
   function showModelCost(){
     if(mode.value!=='gemini'){modelCost.textContent='';return}
-    const budget=state.budget&&state.budget.cap_usd?' · bu ay '+Number(state.budget.spent_usd||0).toLocaleString('tr-TR',{maximumFractionDigits:2})+' $ / '+state.budget.cap_usd+' $':'';
+    const budget=state.budget&&state.budget.cap_usd?' · bu ay '+Number(state.budget.spent_usd||0).toLocaleString(ekranYereli(),{maximumFractionDigits:2})+' $ / '+state.budget.cap_usd+' $':'';
     if(model.value==='auto'){
       const auto=state.auto_models||{};
       modelCost.textContent=ekranMetni('Sohbet '+(auto.chat||'Hydrogen')+' (ücretsiz katman) · iş anları '+(auto.work||'Pro')+budget);
       return;
     }
     const chosen=(state.models||{})[model.value]||model.value;
+    if((state.paid_only_models||[]).includes(chosen)&&!state.gemini_paid){
+      modelCost.textContent=ekranMetni(chosen+' ücretli anahtarla çalışır; ücretli anahtar bağlı değil, sohbet ücretsiz modelle sürer.');
+      return;
+    }
     const micros=(state.chat_costs||{})[chosen];
     modelCost.textContent=chosen+(typeof micros==='number'?' · mesaj başı ~'+usd(micros)+' $':'')+' · bu sohbetten başlayan işlerde de'+budget;
   }
@@ -537,7 +563,11 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
   const shareLabel=element('label');
   shareLabel.append(shared,document.createTextNode(' Mevcut eser, güncel karar ve görev özetimi de dahil et'));
   const settingsBody=element('div','','chat-settings-body');
-  settingsBody.append(studioField('Sohbet kipi',mode),studioField('Model',model),modelCost,shareLabel);
+  const modelField=studioField('Model',model);
+  // L14 (Ö9): bağlı model yokken boş "Model" listesi gösterilmez.
+  const syncModelField=()=>{modelField.hidden=!model.options.length;};
+  mode.addEventListener('change',syncModelField);syncModelField();
+  settingsBody.append(studioField('Sohbet kipi',mode),modelField,modelCost,shareLabel);
   consentDetails.append(settingsBody);
   const preview=element('section','', 'chat-review');
   preview.dataset.card='baglam-onizleme';  // M4: S28 dokunuşu (önizlemede "gönder" bir onaydır)
@@ -649,23 +679,28 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
     }
   });
   // S12 (b): yalnız "Dosya ekle" ve "Gönder"; niyeti Meczup anlar (meczup_intent, 0 token).
-  // M12: telefonda da dosya eklenir — sohbetin eserine (yoksa son çalışılan esere) girer, Meczup ne tanıdığını
-  // sohbete tek tur olarak yazar (0 token). Masada geniş "dosya bırak" ekranı da yerinde.
+  // M12 · L6 (K7): dosya sohbete eklenir (tablette de ayrı pencere yok). Eser elle seçilmediyse Meczup bulur:
+  // bekleyen malzeme → az önce konuşulan eser → dosya adı; bulamazsa son esere sessizce koymaz, tek satırla sorar.
+  // Yazma satırındaki not, dosya esere girince sohbete talimat olarak gider.
   const chatFile = studioControl('input', {type:'file', multiple:true});
   chatFile.hidden = true;
   chatFile.addEventListener('change', () => studioAction(attachBtn, async () => {
-    const work = state.chat_context?.work || window.activeFocusWork || '';
+    const chosen = state.chat_context?.manual && state.chat_context?.mode === 'work' ? state.chat_context.work : '';
+    const work = chosen || window.activeFocusWork || '';
+    let held = false;
     for (const file of [...chatFile.files]) {
       if (!file.size || file.size > 128 * 1024 * 1024) throw new Error('Dosya 1 bayt ile 128 MB arasında olmalı.');
       const response = await fetch(queryPath('/api/eser-dosya', {work, name:file.name, chat_attach:'1', request_id:newRequestId()}), {
         method:'POST', headers:{Authorization:'Bearer ' + token, 'Content-Type':'application/octet-stream'}, body:file});
       const result = await response.json();
       if (!response.ok) throw new Error(result.error);
+      held = held || Boolean(result.held);
     }
     chatFile.value = '';
-    await refreshChat();
+    if (!held && message.value.trim()) send.form.requestSubmit();  // not: dosyanın ardından talimat
+    else await refreshChat();
   }));
-  const attachBtn = studioButton('Dosya ekle', () => isPhone ? chatFile.click() : byId('bottom-file')?.click());
+  const attachBtn = studioButton('Dosya ekle', () => chatFile.click());
   if (isPhone) { attachBtn.textContent = '📎'; attachBtn.setAttribute('aria-label', 'Dosya ekle'); }
   attachBtn.classList.add('chat-attach');
   consentDetails.classList.add('chat-settings');

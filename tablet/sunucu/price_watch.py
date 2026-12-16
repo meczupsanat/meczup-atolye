@@ -48,8 +48,14 @@ def parse(page):
     return prices
 
 
+RETRY_FIRST, RETRY_MAX = timedelta(hours=1), DAY
+
+
 def due(db, now=None, unverified=False):
     now = now or datetime.now(timezone.utc)
+    retry = db.execute("SELECT value FROM price_watch_state WHERE key='retry_at'").fetchone()
+    if retry and now < datetime.fromisoformat(retry[0]):
+        return False  # L15: başarısız denetimden sonra aralık açılır, 5 dakikada bir yeniden denenmez
     row = db.execute("SELECT value FROM price_watch_state WHERE key='checked'").fetchone()
     if not row:
         return True
@@ -61,12 +67,27 @@ def initialize(db):
     db.execute('CREATE TABLE IF NOT EXISTS price_watch_state (key TEXT PRIMARY KEY, value TEXT NOT NULL)')
 
 
+def failed(db, now=None):
+    """L15 (Tur 5 küçüğü): sayfa okunamadı. Sonraki deneme 1 saat, sonra 2, 4… en çok 1 gün sonra.
+    Döner: (art arda başarısızlık sayısı, sonraki deneme zamanı)."""
+    now = now or datetime.now(timezone.utc)
+    row = db.execute("SELECT value FROM price_watch_state WHERE key='failures'").fetchone()
+    count = (int(row[0]) if row else 0) + 1
+    wait = min(RETRY_FIRST * (2 ** (count - 1)), RETRY_MAX)
+    retry_at = now + wait
+    for key, value in (('failures', str(count)), ('retry_at', retry_at.isoformat())):
+        db.execute('INSERT INTO price_watch_state VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',
+                   (key, value))
+    return count, retry_at
+
+
 def compare(db, prices, models, now=None):
     """Canlı listedeki (ya da Atölye'nin fiyat tablosundaki) modeller için fark varsa açık "price_offer" bildirimi.
     Aynı fiyat için daha önce "Hayır" denmişse yeniden sorulmaz."""
     now = now or datetime.now(timezone.utc)
     db.execute("INSERT INTO price_watch_state VALUES('checked',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
                (now.isoformat(),))
+    db.execute("DELETE FROM price_watch_state WHERE key IN ('failures','retry_at')")
     interesting = set(models or []) | set(model_usage.RATES) | set(model_usage.OVERRIDES)
     offers = []
     for model, (cin, cout) in sorted(prices.items()):

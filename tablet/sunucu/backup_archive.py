@@ -63,7 +63,8 @@ def stage_archive(source, output):
         manifest={'schema':1,'kind':'private-backup','algorithm':'SHA-256','members':{
             DATABASE:{'bytes':database.stat().st_size,'sha256':digest(database)},
             **{'eser-dosyalari/'+p.name:{'bytes':p.stat().st_size,'sha256':digest(p)} for p in files}},
-            'restore_policy':'External schedules pause for user review; credentials and pairing excluded.'}
+            'restore_policy':'External schedules pause for user review; credentials and pairing excluded.',
+            **_version_fields()}
         with ZipFile(stream, 'w', ZIP_DEFLATED) as archive:
             archive.writestr(MANIFEST,json.dumps(manifest,ensure_ascii=False))
             archive.write(database, DATABASE)
@@ -71,6 +72,60 @@ def stage_archive(source, output):
                 archive.write(path, 'eser-dosyalari/' + path.name)
         if stream.tell() > MAX_ARCHIVE_CONTENT:
             raise ValueError('Yedek ZIP dosyası çok büyük.')
+
+
+def _version_fields():
+    """L2 (Ö50): yedeği alan sürüm; geri açılınca sürüm işareti buna göre yazılır."""
+    try:
+        import build_info
+        return {'version': build_info.VERSION, 'version_code': build_info.VERSION_CODE}
+    except (ImportError, AttributeError):
+        return {}
+
+
+def stage_encrypted_archive(source, output):
+    """L2 (Ö52): Android "Atölye yedeği al" yolu. Gece yedeğinin parolasıyla şifreli (.meczup) yazar;
+    parola yoksa yedek alınmaz (şifresiz yedek kalmadı)."""
+    import archive_stream
+    import nightly_backup
+    source, output = Path(source).resolve(), Path(output).resolve()
+    secret = nightly_backup.password(source)
+    if not secret:
+        raise ValueError('Önce gece yedeği parolasını belirle; Atölye yedeği o parolayla şifrelenir.')
+    with TemporaryDirectory(dir=output.parent) as temp:
+        clear = Path(temp) / 'snapshot.zip'
+        clear.touch()
+        stage_archive(source, clear)
+        sealed = Path(temp) / 'snapshot.meczup'
+        archive_stream.encrypt_file(clear, sealed, secret)
+        with sealed.open('rb') as data, output.open('r+b') as stream:
+            stream.truncate(0)
+            shutil.copyfileobj(data, stream)
+
+
+RESTORE_NOTICE = 'geri-yukleme.json'
+VAULT = 'gizli-kasa'
+
+
+def _after_import(stage, target, aside):
+    """L2: geri açılan veriye sürüm işareti ve tek seferlik dönüş notu; ilk kurulumun kasası taşınır."""
+    manifest = {}
+    if (stage / MANIFEST).is_file():
+        try:
+            manifest = json.loads((stage / MANIFEST).read_text())
+        except (ValueError, UnicodeError, OSError):
+            manifest = {}
+    if manifest.get('version'):
+        marker = {'version': str(manifest['version'])[:40], 'version_code': manifest.get('version_code'),
+                  'at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), 'from_backup': True}
+        (target / 'surum.json').write_text(json.dumps(marker, ensure_ascii=False), encoding='utf-8')
+    if aside is not None and (aside / VAULT).is_dir() and not (target / VAULT).exists():
+        # Temiz kurulumda girilen anahtar ve yedek parolası kaybolmasın (kasa yedeğe girmez, buradan taşınır).
+        shutil.copytree(aside / VAULT, target / VAULT)
+        (target / VAULT).chmod(0o700)
+    notice = {'at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), 'version': manifest.get('version', ''),
+              'snapshot': manifest.get('nightly_snapshot', ''), 'aside': aside.name if aside else ''}
+    (target / RESTORE_NOTICE).write_text(json.dumps(notice, ensure_ascii=False), encoding='utf-8')
 
 
 # Temiz kurulumda Atölye ilk açılışta kendi boş veritabanını kurar (otomatik başlatma).
@@ -143,6 +198,7 @@ def import_archive(archive_path, destination):
             if aside is not None and not target.exists():
                 aside.rename(target)
             raise
+        _after_import(stage, target, aside)
 
 
 def _aside_path(target):

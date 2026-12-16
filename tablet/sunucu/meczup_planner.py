@@ -203,8 +203,7 @@ def prompt(mat):
         "Sahibin onayladığı geçmiş planlar iyi örnektir; geri aldıkları kötü örnektir, aynı hatayı yapma.",
         "Oda ve ajan için yalnız 'odalar' sözlüğündeki anahtarları ve ajan adlarını kullan. En az 1, en çok 8 oda.",
         "Oda işlerinde Pro kullanılmaz (Pro yalnız Meczup'ta kalır). İsteğe bağlı 'kademe' alanında iş ağırlığına "
-        "göre yalnız 'flash' (yaratıcı/araştırma/dengeli), 'lite' (kısa özet/başlık/etiket/mekanik) veya 'yerel' "
-        "(yalnız öğrenme_karnesi'nde basamak 2 yerel şablon olan saf mekanik işler) yazabilirsin; yaratıcı işe 'yerel' yazma.",
+        "göre yalnız 'flash' (yaratıcı/araştırma/dengeli) ya da 'lite' (kısa özet/başlık/etiket/mekanik) yazabilirsin.",
         "'bekler' yalnız bu plandaki oda anahtarlarını içerir; döngü kurma. Beklemeyen odalar aynı anda başlar.",
         "'neden' ve 'açılmayanlar' nedenleri sahibe tek satırda gösterilir: Türkçe, kısa (en çok 8 kelime), "
         "insan dili; İngilizce kelime, iç anahtar, kimlik ya da saat yazma.",
@@ -237,7 +236,8 @@ _PLANNER_TIERS = {
     'flash': 'standard', 'standard': 'standard', 'hydrogen': 'standard',
     'pro': 'standard', 'strong': 'standard',  # odalarda Pro kesinlikle yasak
     'lite': 'cheap', 'flash-lite': 'cheap', 'flash_lite': 'cheap', 'cheap': 'cheap', 'ucuz': 'cheap',
-    'yerel': 'local', 'local': 'local', '0-token': 'local',
+    # L4 (K1): yerel şablon teslim yok; eski planlardaki 'yerel' en ucuz modele iner.
+    'yerel': 'cheap', 'local': 'cheap', '0-token': 'cheap',
 }
 
 
@@ -384,6 +384,9 @@ def plan(mat, models, ask, path=None):
             result['note'] = (f"{dative(model_label(first))} ulaşılamadı ({why}) · plan {free}"
                               f"{model_label(model)} ile kuruldu")
         return result
+    if failures and all(why == 'plan okunamadı' for _, why in failures):
+        # L4 (Ö14): model cevap verdi; "modele ulaşınca" demek yanlış olur.
+        raise PlanUnavailable(UNREADABLE)
     if failures:
         raise PlanUnavailable(f'Hiçbir modele ulaşılamadı ({_failures_text(failures)})')
     raise PlanUnavailable('Gemini bağlı değil')
@@ -574,6 +577,25 @@ def due(db, now=None, limit=3):
                                         "ORDER BY created LIMIT ?", (now, limit))]
 
 
+LEASE_MINUTES = 15  # planlama süren satır bu süre başka yürütücüye görünmez; süreç düşerse süre dolunca yeniden denenir
+
+
+def claim_due(db, now=None, limit=3):
+    """L7 (K11): vakti gelen bekleyen planları tek işlemde sahiplenir. ``plan_wait_cycle`` 3 yürütücüde koşar;
+    eskiden üçü de aynı satırı okuyup aynı işi üç kez başlatıyordu (3 zincir, 3 Suno işi). Satır, okunan
+    ``next_try`` değeri hâlâ yerindeyse kira süresine ertelenir; yalnız ertelemeyi yapan yürütücü onu planlar.
+    Plan beklemeye düşerse ``hold`` yeni denemeyi yazar, başlarsa ``finish`` kapatır."""
+    rows = due(db, now, limit)
+    lease, stamp = _later(LEASE_MINUTES), studio.stamp()
+    claimed = []
+    for row in rows:
+        took = db.execute("UPDATE meczup_plan_waits SET next_try=?,updated=? WHERE id=? AND state='waiting' "
+                          'AND next_try=?', (lease, stamp, row['id'], row['next_try'])).rowcount
+        if took:
+            claimed.append(row)
+    return claimed
+
+
 def get_wait(db, wait_id):
     initialize(db)
     row = db.execute('SELECT * FROM meczup_plan_waits WHERE id=?', (wait_id,)).fetchone()
@@ -593,7 +615,12 @@ def cancel(db, *, turn='', wait_id=''):
                       (studio.stamp(), value)).rowcount
 
 
+UNREADABLE = 'Model cevap verdi ama planını okuyamadım'
+
+
 def waiting_line(note):
+    if note.startswith(UNREADABLE):
+        return f'{note} · birazdan kendim yeniden soracağım'
     return f'{note} · iş tahminle başlatılmadı; modele ulaşınca planlayıp kendim başlatacağım'
 
 

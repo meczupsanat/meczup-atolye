@@ -9,6 +9,8 @@
 # Yaptıkları: CI çıktısını indirir → SHA-256'yı denetler → (beklenen sürüm verildiyse) sürümü denetler →
 # özgün .p12 ile imzalar → sertifikayı d21fa92d… ile doğrular → Android'in kurulum ekranını açar.
 # Elle kalan tek şey Android'in "Güncelle" onayı. Anahtar ve parola cihazdan çıkmaz, dosyaya yazılmaz.
+# L13: çıktı GitHub'dan (gh) indirildiyse bu betik ve imzalayıcı çıktıdaki yeni sürümleriyle ~/meczup'ta yenilenir;
+# imza bu koşuda da yeni imzalayıcıyla yapılır. İndirilenler'deki ZIP'ten ya da elle verilen klasörden yenilenmez.
 #
 # Bir kez: pkg install gh unzip openjdk-17 (isteğe bağlı: aapt apksigner) ; termux-setup-storage ; gh auth login
 # Betik CI çıktısının içinde de gelir: gh run download <koşu> -R meczupsanat/meczup-atolye -n meczup-unsigned-build
@@ -17,6 +19,10 @@
 #   ~/storage/downloads/Meczup_Atolye_Imza_Yedegi.p12),
 #   MECZUP_KEY_ALIAS (depoda tek anahtar varsa gerekmez), MECZUP_EXPECTED_VERSION (ör. 0.86-test.1), MECZUP_BRANCH, MECZUP_RUN_ID
 set -euo pipefail
+# L13: Atölye "Güncelle"de imza parolasını cihaz kasasından verir. Yalnız imzalayıcıya geçer; gh, unzip ve öteki
+# alt süreçlerin ortamında bulunmaz. Yoksa imzalayıcı eskisi gibi Termux'ta sorar.
+signing_password="${MECZUP_KEYSTORE_PASSWORD:-}"
+unset MECZUP_KEYSTORE_PASSWORD
 REPO="meczupsanat/meczup-atolye"
 ARTIFACT="meczup-unsigned-build"
 BRANCH="${MECZUP_BRANCH:-main}"
@@ -31,6 +37,7 @@ export MECZUP_KEYSTORE_PATH
 ACTIONS_URL="https://github.com/$REPO/actions/workflows/verify-atolye.yml?query=branch%3A$BRANCH+is%3Asuccess"
 here="$(cd "$(dirname "$0")" && pwd)"
 work="$(mktemp -d "${TMPDIR:-/tmp}/meczup-guncelle.XXXXXX")"
+from_github=""  # L13: yalnız gh ile indirilen çıktıdan betik yenilenir
 trap 'rm -rf "$work"' EXIT
 
 say() { printf '· %s\n' "$*" >&2; }
@@ -59,7 +66,11 @@ if [[ -z "$src" ]]; then
             say "GitHub'a buradan ulaşılamadı; İndirilenler'deki $(basename "$zip") kullanılıyor."
             src="$zip"
         else
-            fail "GitHub'a buradan ulaşılamadı ve İndirilenler'de meczup-unsigned-build ZIP'i yok. Chrome'da $ACTIONS_URL adresinde son yeşil koşudan meczup-unsigned-build'i indir, betik onu kendisi bulur."
+            hint=""
+            if command -v gh >/dev/null 2>&1 && ! limited gh auth status >/dev/null 2>&1; then
+                hint=" (Termux'ta GitHub oturumu yok: bir kez 'gh auth login'; depo gizli olunca gerekir.)"
+            fi
+            fail "GitHub'a buradan ulaşılamadı ve İndirilenler'de meczup-unsigned-build ZIP'i yok.$hint Chrome'da $ACTIONS_URL adresinde son yeşil koşudan meczup-unsigned-build'i indir, betik onu kendisi bulur."
         fi
     fi
 fi
@@ -82,6 +93,7 @@ if [[ -z "$src" ]]; then
         src="$zip"
     else
         src="$work/ci"
+        from_github=1
     fi
 fi
 if [[ -f "$src" ]]; then
@@ -117,12 +129,21 @@ out_dir="${MECZUP_OUT_DIR:-$HOME/storage/downloads}"
 signed="$out_dir/Meczup_Atolye_${version}_imzali.apk"
 [[ ! -e "$signed" ]] || mv -f "$signed" "$signed.eski"
 # M14: imza betiği bu betiğin yanında ya da CI çıktısının içinde (betik tek başına indirildiyse) aranır.
+# L13: çıktı GitHub'dan geldiyse önce çıktıdaki (yeni) imzalayıcı kullanılır.
 signer=""
-for candidate in "$here/imzala_test_apk.sh" "$src/imzala_test_apk.sh"; do
+signers=("$here/imzala_test_apk.sh" "$src/imzala_test_apk.sh")
+[[ -z "$from_github" ]] || signers=("$src/imzala_test_apk.sh" "$here/imzala_test_apk.sh")
+for candidate in "${signers[@]}"; do
     [[ -f "$candidate" ]] && { signer="$candidate"; break; }
 done
 [[ -n "$signer" ]] || fail 'imzala_test_apk.sh bulunamadı (bu betiğin yanında ya da CI çıktısında olmalı).'
-MECZUP_EXPECTED_VERSION_CODE="$code" bash "$signer" "$src/$apk" "$signed"
+if [[ -n "$signing_password" ]]; then
+    MECZUP_KEYSTORE_PASSWORD="$signing_password" MECZUP_EXPECTED_VERSION_CODE="$code" bash "$signer" "$src/$apk" "$signed" \
+        || fail "İmza tamamlanmadı (neden yukarıda). İmza parolası değiştiyse iki saat sonra Bugün'e yeniden gelen güncelleme kartına yeni parolayı yaz."
+else
+    MECZUP_EXPECTED_VERSION_CODE="$code" bash "$signer" "$src/$apk" "$signed"
+fi
+signing_password=""
 
 # 4) Kurulum ekranı (Android'in "Güncelle" onayı sende)
 # Yol haritası 11: Huawei'de türü verilen açma bazen reddedilir; türsüz bir kez daha denenir, ikisi de olmazsa yol söylenir.
@@ -138,6 +159,8 @@ if [[ -n "$opened" ]]; then
     say "Ekran gelmediyse aynı dosya burada: $signed"
 else
     say "İmzalı APK hazır: $signed — Dosyalar uygulamasında İndirilenler'den aç ve “Güncelle”ye bas."
+    # L13: Atölye'den başlatılan pencere başarıda kendiliğinden kapanır; kurulum ekranı açılmadıysa yol okunsun.
+    if [[ -n "${MECZUP_FROM_ATOLYE:-}" && -t 0 ]]; then read -r -p 'Kapatmak için Enter.' _ || true; fi
 fi
 
 # 5) Yol haritası 24: Atölye'deki "Güncelle" dokunuşu bir dahaki sefere bu betiği Termux'ta kendisi başlatsın.
@@ -145,7 +168,22 @@ fi
 #    yoksa açılır. Komutu yalnız Termux izni verilmiş uygulama gönderebilir; Atölye bu izni ilk dokunuşta ister.
 keep="$HOME/meczup"
 mkdir -p "$keep"
+renewed=""
+if [[ -n "$from_github" ]]; then
+    # L13 (Ö56): Atölye'nin "Güncelle"si ~/meczup'taki betiği başlatır; betik ve imzalayıcı yeni CI çıktısından
+    # yenilenir ki betik düzeltmeleri cihaza bir sonraki elle çalıştırmayı beklemeden ulaşsın. Sözdizimi bozuk
+    # dosya yazılmaz; yazım geçici adla yapılıp yerine taşınır (yarım dosya kalmaz).
+    for name in termux_guncelle.sh imzala_test_apk.sh; do
+        new="$src/$name"
+        [[ -f "$new" ]] && bash -n "$new" 2>/dev/null || continue
+        if ! cmp -s "$new" "$keep/$name" 2>/dev/null; then
+            cp -f "$new" "$keep/.$name.yeni" && mv -f "$keep/.$name.yeni" "$keep/$name" && renewed="$renewed $name"
+        fi
+    done
+    [[ -z "$renewed" ]] || say "Güncelleme betikleri yenilendi:$renewed (bir dahaki “Güncelle” bunları kullanır)."
+fi
 for file in "$0" "$signer"; do
+    [[ -f "$keep/$(basename "$file")" ]] && [[ -n "$from_github" ]] && continue  # yeni sürüm yerinde
     [[ "$(cd "$(dirname "$file")" && pwd)" == "$keep" ]] || cp -f "$file" "$keep/" 2>/dev/null || true
 done
 props="$HOME/.termux/termux.properties"

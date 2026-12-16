@@ -27,13 +27,17 @@ def _has(db, table):
     return bool(db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone())
 
 
-def post(db, key, text, limit=2000):
-    """Meczup sohbetine bildirim turu (sahip mesajı yok). Aynı anahtar bir kez. M26: sonuç metni daha uzun olabilir."""
+RESULT = 'sonuc'  # L8 (Ö12): sonucun kendisi bildirimden ayrı görünür ("Meczup · sonuç"); `model` sütununda işaret
+
+
+def post(db, key, text, limit=2000, kind=''):
+    """Meczup sohbetine bildirim turu (sahip mesajı yok). Aynı anahtar bir kez. M26: sonuç metni daha uzun olabilir.
+    `kind=RESULT`: işin sonucu (ekranda "Meczup · sonuç"); modele giden geçmişe yine girmez (S9)."""
     request_id = 'bildirim:' + hashlib.sha256(key.encode()).hexdigest()[:40]
     if db.execute('SELECT 1 FROM meczup_conversation WHERE request_id=?', (request_id,)).fetchone():
         return False
     db.execute('INSERT INTO meczup_conversation VALUES(?,?,?,?,?,?,?,?,?)',
-               (studio.identifier(), request_id, '', text[:limit], 'bildirim', '', 0, '', studio.stamp()))
+               (studio.identifier(), request_id, '', text[:limit], 'bildirim', kind, 0, '', studio.stamp()))
     return True
 
 
@@ -176,9 +180,12 @@ def _packages(db, titles, since):
         text = chain_keeper.result_message(found)
         key = f"paket:{row['run']}:{row['revision_round']}"
         if text:
-            if post(db, key, text, limit=chain_keeper.RESULT_LIMIT + 1500):
+            # L7 (K9): oda/ajan sohbetinden verilen işin sonucu yalnız o sohbete döner (Meczup sohbetine ikinci kez değil).
+            if _room_scope(db, row['run']) is not None:
+                if _to_room(db, row['run'], key, text):
+                    posted += 1
+            elif post(db, key, text, limit=chain_keeper.RESULT_LIMIT + 1500, kind=RESULT):
                 posted += 1
-                _to_room(db, row['run'], key, text)
             import usta  # GEL-026-C3: sonuçtan sonra Meczup'un usta gözü (okuma bittiyse, bir kez)
             if usta.offer(db, row['run'], row['revision_round']):
                 posted += 1
@@ -192,21 +199,30 @@ def _packages(db, titles, since):
         direct = row['supervisor'] and row['supervisor'] != 'Meczup'
         room = row['supervisor'] if direct else ''
         message = f"“{goal}” hazır; eserde."
-        if post(db, key, line(room, titles.get(row['work'], ''), message, ask=False)):
+        if say(db, chain_keeper.conversation_of(db, row['run']) if _room_scope(db, row['run']) else 'meczup',
+               key, line(room, titles.get(row['work'], ''), message, ask=False), kind=RESULT):
             posted += 1
     return posted
 
 
-def _to_room(db, run, key, text):
-    """İş bir oda sohbetinden verildiyse sonuç o sohbete de düşer (bir kez)."""
+def _room_scope(db, run):
+    """İş bir oda/ajan sohbetinden verildiyse o sohbetin kapsamı, değilse None."""
     import chain_keeper
     import meczup_intent
     conversation = chain_keeper.conversation_of(db, run)
-    if conversation == 'meczup' or not _has(db, 'conversation'):
-        return False
+    if not conversation or conversation == 'meczup' or not _has(db, 'conversation'):
+        return None
     try:
         scope = meczup_intent.parse_conversation(conversation)
     except ValueError:
+        return None
+    return scope if scope.get('room') else None
+
+
+def _to_room(db, run, key, text):
+    """İş bir oda sohbetinden verildiyse sonuç o sohbete düşer (bir kez)."""
+    scope = _room_scope(db, run)
+    if scope is None:
         return False
     marker = 'bildirim:' + hashlib.sha256(key.encode()).hexdigest()[:40]
     if db.execute('SELECT 1 FROM conversation WHERE id=?', (marker[:64],)).fetchone():
@@ -218,12 +234,12 @@ def _to_room(db, run, key, text):
     return True
 
 
-def say(db, conversation, key, text):
+def say(db, conversation, key, text, kind=''):
     """M18: Meczup'un tek satırı işin verildiği sohbete (bir kez, 0 token). Döner: tur kimliği ('' yazılmadıysa)."""
     import meczup_intent
     marker = 'bildirim:' + hashlib.sha256(key.encode()).hexdigest()[:40]
     if not conversation or conversation == 'meczup':
-        return marker if _has(db, 'meczup_conversation') and post(db, key, text) else ''
+        return marker if _has(db, 'meczup_conversation') and post(db, key, text, kind=kind) else ''
     try:
         scope = meczup_intent.parse_conversation(conversation)
     except ValueError:

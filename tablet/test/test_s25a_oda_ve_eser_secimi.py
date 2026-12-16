@@ -6,6 +6,7 @@ from urllib.error import HTTPError
 
 import atelier_hierarchy
 import atolye
+from sahte_model import setUpModule, tearDownModule  # noqa: F401 · L4: zincir mekaniği sahte modelle
 import meczup_final_read
 import meczup_routing
 import personal_runtime
@@ -172,12 +173,22 @@ class ChainAndWorkChoiceTests(unittest.TestCase):
         self.assertEqual((focus['work'], focus['work_source']['source']), (self.tecrit, 'focus'))
 
     def test_answer_to_package_goes_to_that_work(self):
-        # Meczup'un son getirdiği paket Eşik'e aitse "kapağını da hazırla" Eşik'e gider.
+        # Sohbetten verilen işin paketi gelince "kapağını da hazırla" o esere gider: sohbet turu o işe bağlı.
+        # L6 (K4, K9): paketin kendisi artık bağlam değil; sohbet dışından gelen paket (ajana doğrudan verilen iş,
+        # rutin) sohbetin eserini kaydırmaz.
         first = self.launch(goal='Eşik için açıklama yaz')
         self.assertEqual(_drive('s25-pkg')['kind'], 'awaiting_owner_approval')
         with atolye.database() as db:
+            self.assertIsNone(meczup_routing.conversation_work(db))  # paket tek başına bağlam değil
+            turn, stamp = studio.identifier(), studio.stamp()
+            db.execute('INSERT INTO meczup_conversation VALUES(?,?,?,?,?,?,?,?,?)',
+                       (turn, studio.identifier(), 'Eşik için açıklama yaz', 'Tamam, işi başlattım.',
+                        'local', '', 0, '', stamp))
+            db.execute('INSERT INTO meczup_chat_launches(turn,intent,state,work,run,summary,goal,reason,created,'
+                       "updated) VALUES(?,'instruction','launched',?,?,'','','',?,?)",
+                       (turn, self.esik, first.get('run', ''), stamp, stamp))
             found = meczup_routing.conversation_work(db)
-        self.assertEqual(found, {'work': self.esik, 'why': 'son getirdiğim paketin eseri'})
+        self.assertEqual(found, {'work': self.esik, 'why': 'az önce konuştuğumuz eser'})
         follow = self.launch(goal='kapağını da hazırla')
         self.assertEqual(follow['work'], first['work'])
 

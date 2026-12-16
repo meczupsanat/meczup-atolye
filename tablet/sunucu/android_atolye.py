@@ -55,10 +55,9 @@ def _start(files_dir, port, phone_port):
 
         stop = threading.Event()
         servers = [admin, phone] if phone else [admin]
+        # L1: iş listesi tek yerde (atolye.background_workers); tablette de finans ve yürütücü sayısı aynı.
         workers = [threading.Thread(target=target, args=(stop,), daemon=True)
-                   for target in (atolye.worker, atolye.publication_worker,
-                                  atolye.research_worker, atolye.reporting_worker, atolye.personal_worker,
-                                  atolye.backup_worker)]
+                   for target in atolye.background_workers()]
         for server in servers:
             threading.Thread(target=server.serve_forever, daemon=True).start()
         for worker in workers:

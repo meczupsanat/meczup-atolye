@@ -21,7 +21,7 @@ import urllib.error
 import urllib.request
 import uuid
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer as _BaseThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qsl, quote, urlencode, urlsplit
@@ -50,12 +50,15 @@ import error_log
 import build_info
 import arayuz_turu  # Yol haritası 19: arayüz turu
 import tek_kart  # Yol haritası 20: aynı olay tek kartta
+import onay_sayisi  # L7 (K3): tek onay sayısı
+import ajan_isleri  # L7 (K9): ajan kartında ajana verilen iş
 import kart_gorunum  # Yol haritası 21: görülüp geçilen kart
 import guncelleme  # Yol haritası 24: tek dokunuşla güncelleme
 import acceptance_wizard
 import nightly_backup
 import upgrade_guard
 import dis_servisler
+import baglantilar
 import schedule_watch
 import device_power
 import owner_actions
@@ -109,6 +112,7 @@ import usta
 import kapak
 import dijital_urun
 import eposta_teslim
+import yayin_plani
 import zamanli_is
 import aykiri_basari
 import yorum_madenciligi
@@ -173,6 +177,9 @@ import secret_store
 import atelier_hierarchy
 import social_accounts
 import autonomy_policy
+import butce_asimi
+import kota_saati
+import platform_gundem
 import character_engine
 import sohbet_eylem
 import meczup_ihtiyac
@@ -252,6 +259,8 @@ STUDIO_GET.add('/api/github-taslak')
 STUDIO_POST.add('/api/ses-yazi')  # D10: tanıma ekranı olmayan tablette kaydı yazıya çevir
 STUDIO_GET.add('/api/gece-yedegi')
 STUDIO_POST.add('/api/gece-yedegi')
+STUDIO_POST.add('/api/guncelleme-islem')  # L13: APK imza parolası cihaz kasasına (yalnız tablet)
+STUDIO_POST.add('/api/paylasim-metin')  # L21 (Ö39): Android'den paylaşılan metin/bağlantı Meczup sohbetine
 STUDIO_GET.add('/api/mp4-istasyonu')
 STUDIO_POST.add('/api/mp4-istasyonu')
 STUDIO_POST.update(('/api/sonraki-tur','/api/hata-kaydi-karar','/api/kabul'))
@@ -289,11 +298,13 @@ STUDIO_GET.update(('/api/kurgu-webm-arsiv','/api/kurgu-webm-kontrol'))
 STUDIO_POST.update(('/api/kurgu-webm-onizle','/api/kurgu-webm-bagla'))
 STUDIO_GET.update(('/api/orkestra','/api/devir-ozeti','/api/trend-radar','/api/cinecode','/api/youtube-ek','/api/seri-buyume'))
 STUDIO_POST.update(('/api/orkestra-islem','/api/trend-radar-islem','/api/ogrenme-gelisim','/api/cinecode-islem','/api/youtube-ek-islem','/api/seri-buyume-islem'))
-STUDIO_POST.update(('/api/dokum-onizle','/api/dokum-calistir','/api/dokum-kurtar','/api/saglayici-kontrol'))
+STUDIO_POST.update(('/api/dokum-onizle','/api/dokum-calistir','/api/dokum-kurtar'))
 STUDIO_GET.update(('/api/hiyerarsi','/api/atolye-klasorler'))
 STUDIO_POST.update(('/api/hiyerarsi-islem','/api/cinecode-webm','/api/model-bildirim','/api/flow-istek','/api/flow-ses','/api/suno','/api/muzik-odasi'))
 STUDIO_GET.update(('/api/flow-istek','/api/suno','/api/finans-masasi'))
 STUDIO_POST.add('/api/finans-masasi')
+STUDIO_GET.add('/api/baglantilar')  # L19: bütün bağlantılar tek pencerede
+STUDIO_POST.add('/api/baglantilar')
 STUDIO_GET.update(('/api/dil','/api/dis-servisler','/api/guven','/api/oda-karnesi','/api/hafiza-katmanlari','/api/sosyal-hesaplar','/api/otonomi-kurallari','/api/karakter-akisi','/api/yorum-otomasyon','/api/dublaj','/api/telefon-uzak'))
 STUDIO_POST.update(('/api/dil','/api/ceviri','/api/dis-servisler','/api/guven','/api/hafiza-katmanlari','/api/sosyal-hesaplar','/api/otonomi-kurallari','/api/karakter-akisi','/api/yorum-otomasyon','/api/dublaj','/api/telefon-uzak'))
 PHONE_TEAM_READ = {'/api/telefon-teslimler','/api/telefon-teslim','/api/telefon-teslim-dosya'}
@@ -306,7 +317,7 @@ PHONE_CHAT_READ = {'/api/meczup-sohbet', '/api/meczup-sohbet-durum', '/api/meczu
 PHONE_CHAT_ACTIONS = {
     '/api/meczup-sohbet': None, '/api/meczup-sohbet-onizle': None, '/api/meczup-sohbet-birak': None,
     '/api/hiyerarsi-islem': {'chat_launch', 'chat_undo', 'chat_dismiss', 'chat_context', 'chat_convert', 'stopped_retry',
-                             'chat_rename',
+                             'chat_rename', 'need_reply',  # L9: Onay'daki Meczup sorusu telefondan da cevaplanır
                              'chat_compile', 'chat_ask_first', 'chat_suggestion_dismiss', 'chain_undo',
                              'plan_wait_cancel'},
     '/api/suno': {'approve', 'cancel', 'answer', 'seen', 'choose', 'undo'},
@@ -463,8 +474,58 @@ def yield_to_chat(stop=None, limit=45.0):
         time.sleep(0.2)
 
 
+# L2: yerinde geri yüklemede veri dizini değişirken açık bağlantı kalmasın (WAL dosyası eski yoldan silinmesin).
+_DB_GATE = threading.Condition()
+_DB_STATE = {'active': 0, 'paused_by': None}
+
+
+@contextmanager
+def _db_turn():
+    me = threading.get_ident()
+    with _DB_GATE:
+        while _DB_STATE['paused_by'] not in (None, me):
+            _DB_GATE.wait()
+        _DB_STATE['active'] += 1
+    try:
+        yield
+    finally:
+        with _DB_GATE:
+            _DB_STATE['active'] -= 1
+            _DB_GATE.notify_all()
+
+
+@contextmanager
+def database_paused(timeout=30.0):
+    """Yeni bağlantıları bekletir, açıkları kapanana dek bekler (bu iş parçacığı bağlantı açabilir)."""
+    me = threading.get_ident()
+    deadline = time.monotonic() + timeout
+    with _DB_GATE:
+        while _DB_STATE['paused_by'] is not None:
+            if not _DB_GATE.wait(max(0.0, deadline - time.monotonic())):
+                raise ValueError('Atölye meşgul; geri yükleme birazdan yeniden denenebilir.')
+        _DB_STATE['paused_by'] = me
+        while _DB_STATE['active'] > 0:
+            if not _DB_GATE.wait(max(0.0, deadline - time.monotonic())):
+                _DB_STATE['paused_by'] = None
+                _DB_GATE.notify_all()
+                raise ValueError('Atölye meşgul; geri yükleme birazdan yeniden denenebilir.')
+    try:
+        yield
+    finally:
+        with _DB_GATE:
+            _DB_STATE['paused_by'] = None
+            _DB_GATE.notify_all()
+
+
 @contextmanager
 def database():
+    with _db_turn():
+        with _database_connection() as connection:
+            yield connection
+
+
+@contextmanager
+def _database_connection():
     connection = sqlite3.connect(DB, timeout=10)
     connection.row_factory = sqlite3.Row
     connection.execute('PRAGMA synchronous=NORMAL')
@@ -614,6 +675,7 @@ def initialize():
         social_accounts.initialize(db)
         autonomy_policy.initialize(db)
         character_engine.initialize(db)
+        platform_gundem.initialize(db)  # L21 (soru 5)
         community_sync.initialize(db)
         dubbing_studio.initialize(db)
         upgrade_guard.initialize(db)
@@ -655,6 +717,7 @@ def initialize():
         for task in interrupted:
             add_event(db, task['id'], 'Meczup', 'Sen', 'Görev sunucu kapanırken kesildi.')
     upgrade_guard.write_marker(DB.parent)
+    restore_notice()
     saved_gemini = secret_store.get_secret(DB.parent, 'gemini')
     if isinstance(saved_gemini, str) and saved_gemini.strip():
         API_KEY = saved_gemini.strip()
@@ -674,6 +737,9 @@ def initialize():
     else:
         GEMINI_PAID_REMEMBERED = False
     autonomy_policy.set_paid_gemini(bool(API_KEY_PAID))
+    with database() as db:
+        kota_saati.initialize(db)
+        _restore_free_key_billing(db)
     model_gateway.restore(DB.parent)
     mcp_tools.restore(DB.parent)
     # Açılıştan 5 sn sonra bekleyen Suno işleri. Ad ateşlemede çözülür (testte yamalanabilir) ve veritabanı
@@ -1214,6 +1280,10 @@ def meczup_work_models(chosen=''):
     with GEMINI_CATALOG_LOCK:
         catalog = GEMINI_CATALOG
     chain = model_catalog.chain('pro', catalog) or model_catalog.chain('pro', None)
+    if model_usage.HYDROGEN in chain:
+        # L5 (Ö16): Hydrogen'in çağrı yolu kota dolunca Flash'a ve ücretli modele kendisi geçer; zincirde ardından
+        # aynı Flash'ı yeniden denemek aynı modeli iki kez çağırmak olur.
+        chain = chain[:chain.index(model_usage.HYDROGEN) + 1]
     return list(dict.fromkeys([m for m in [chosen, *chain] if m]))
 
 
@@ -1223,7 +1293,7 @@ def meczup_work_ask(purpose):
     def ask(model, prompt, work='', subject=''):
         if model_catalog.paid_only(model) and not API_KEY_PAID:
             raise RuntimeError('ücretli anahtar yok')
-        with gemini_output_limit(meczup_planner.OUTPUT_TOKENS):
+        with gemini_output_limit(meczup_planner.OUTPUT_TOKENS), paid_scope('meczup'):
             return ask_gemini(model, prompt, work=work, subject=subject, purpose=purpose)
     return ask
 
@@ -1424,6 +1494,11 @@ def acceptance_context():
             'asset_root': str(asset_root())}
 
 
+def _platform_list(names):
+    names = list(dict.fromkeys(names))
+    return ', '.join(names[:-1]) + ' ve ' + names[-1] if len(names) > 1 else (names[0] if names else '')
+
+
 def need_reply(message, conversation):
     """M18: Meczup'un sorduğu ihtiyaç / oda önerisi sohbetin son turuysa sahibin doğal cevabı (0 token)."""
     try:
@@ -1526,15 +1601,119 @@ def hydrogen_fallback_model():
     return resolve_live_gemini_tier('standard')
 
 
-def hydrogen_paid_ok():
-    """Ücretli kanalda Hydrogen: ücretli anahtar var ve Flash'ın tarifesi Hydrogen'inkinden ucuz değilse
-    (1 Ocak 2027'de 3.8 Flash'ın tanıtım fiyatı bitince ikisi eşitlenir; tarih değil fiyat bakılır)."""
-    if not API_KEY_PAID:
-        return False
-    flash = hydrogen_fallback_model()
-    a = model_usage.estimate(flash, 1_000_000, 1_000_000)
-    b = model_usage.estimate(model_usage.HYDROGEN, 1_000_000, 1_000_000)
-    return a is not None and b is not None and a >= b
+# L5 (sahip, 16 Aralık 01:51): ücretsiz anahtar + ücretli anahtar. Odalar ücretsiz; kota bitince ücretliye geçer,
+# aylık bütçenin en çok %80'ini harcar (kalan %20 Meczup'un). Meczup'un iş anları Pro'da; serbest sohbet ücretsiz,
+# kota bitince Meczup'un payından ücretliye geçer. Ücretliye geçiş yalnız bu iki kapsamda olur; taramalar, gece
+# öğrenmesi ve öteki arka plan işleri ücretsiz kotada kalır ("taramalar tamamen ücretsiz kota içinde").
+PAY_SCOPE = threading.local()
+FREE_KEY_BILLED = False  # ücretsiz anahtarın projesinde faturalama açık mı (bağlanırken denetlenir)
+
+
+@contextmanager
+def paid_scope(name):
+    """``'room'`` (oda işi, %80 payı) ya da ``'meczup'`` (Meczup'un payı, tavana kadar)."""
+    previous = getattr(PAY_SCOPE, 'name', None)
+    PAY_SCOPE.name = name
+    try:
+        yield
+    finally:
+        PAY_SCOPE.name = previous
+
+
+def paid_fallback_model(model):
+    """L5 (K14): ücretsiz kota bitince en ucuz uygun ücretli model. Flash-Lite'a inmiş iş (öğrenme basamağı,
+    mekanik iş) Flash-Lite'ta kalır; öteki ücretsiz iş Flash ile Hydrogen'in ucuzu (fiyat eşitse Hydrogen).
+    Fiyat tarihe değil tarifeye bakılarak seçilir (3.8 Flash'ın tanıtım fiyatı 1 Ocak 2027'de biter)."""
+    lite = model_catalog.role_of(model) == 'lite'
+    with GEMINI_CATALOG_LOCK:
+        catalog = GEMINI_CATALOG
+    candidates = [resolve_live_gemini_tier('lite')] if lite else [
+        resolve_live_gemini_tier('standard'),
+        model_usage.HYDROGEN if (catalog is None or model_usage.HYDROGEN in catalog) else '']
+    candidates = [m for m in dict.fromkeys(candidates) if m and model_usage.is_priced(m)]
+    if not candidates:
+        return ''
+    return min(candidates, key=lambda m: (model_usage.estimate(m, 6000, 1600), m != model_usage.HYDROGEN))
+
+
+def free_key_billing_probe(key):
+    """L5: ücretsiz anahtarın faturalamasız ayrı bir projede olduğu bağlanırken denetlenir. Pro'nun ücretsiz katmanı
+    yok: faturasız projede 429 döner, faturalı projede cevap verir (birkaç tokenlık tek çağrı). Döner: billed · free ·
+    unknown. Faturalıysa o anahtarla yapılan çağrılar gerçek tarifesiyle deftere yazılır ve Bugün'de söylenir."""
+    global FREE_KEY_BILLED
+    state = 'unknown'
+    try:
+        gemini_request(resolve_live_gemini_tier('strong'), 'generateContent',
+                       {'contents': [{'parts': [{'text': '.'}]}], 'generationConfig': {'maxOutputTokens': 16}}, key)
+        state = 'billed'
+    except GeminiHTTPError as exc:
+        state = 'free' if exc.code == 429 else 'unknown'
+    except Exception:  # ağ ya da beklenmeyen cevap: belirsiz kalır, sonra yeniden denenir
+        state = 'unknown'
+    if key != API_KEY:
+        return state
+    FREE_KEY_BILLED = state == 'billed'
+    try:
+        with database() as db:
+            _set_pref(db, 'free_key_billing', json.dumps(
+                {'state': state, 'key': hashlib.sha256(key.encode()).hexdigest()[:16], 'checked': studio.stamp()}))
+    except sqlite3.Error:
+        pass
+    return state
+
+
+def free_key_billing_tick():
+    """Arka plan döngüsünden: yeni bağlanan ücretsiz anahtar henüz denetlenmediyse bir kez denetlenir
+    (bağlantı isteğini bekletmez; anahtar değişince yeniden)."""
+    key = API_KEY
+    if not key:
+        return None
+    try:
+        with database() as db:
+            saved = json.loads(_get_pref(db, 'free_key_billing', '') or '{}')
+    except (sqlite3.Error, ValueError):
+        return None
+    if saved.get('key') == hashlib.sha256(key.encode()).hexdigest()[:16] and saved.get('state') in ('billed', 'free'):
+        return saved['state']
+    if saved.get('key') == hashlib.sha256(key.encode()).hexdigest()[:16] and saved.get('checked', '') > \
+            (datetime.now(timezone.utc) - timedelta(hours=6)).isoformat():
+        return 'unknown'  # belirsiz sonuç (ağ vb.): 6 saatte bir yeniden
+    return free_key_billing_probe(key)
+
+
+def _restore_free_key_billing(db):
+    global FREE_KEY_BILLED
+    try:
+        saved = json.loads(_get_pref(db, 'free_key_billing', '') or '{}')
+    except ValueError:
+        saved = {}
+    FREE_KEY_BILLED = bool(API_KEY) and saved.get('state') == 'billed' and \
+        saved.get('key') == hashlib.sha256(API_KEY.encode()).hexdigest()[:16]
+
+
+def ask_overage():
+    """L5 (Ö45): aylık bütçe doldu — Meczup sahibe aşımı sorar (sohbet, Bugün, telefon Onay); bu ay bir kez."""
+    try:
+        with database() as db:
+            db.execute('BEGIN IMMEDIATE')
+            butce_asimi.ask(db)
+    except (sqlite3.Error, ValueError):
+        pass
+
+
+def suno_chat_lyrics(message):
+    """L9 (Ö31): sohbete yazılan söz bekleyen Suno işine gider; iş kendiliğinden sürer. Döner: tek satır ya da None."""
+    try:
+        with database() as db:
+            db.execute('BEGIN IMMEDIATE')
+            found = suno_music.chat_lyrics(db, message)
+            if not found:
+                return None
+            suno_music._give_lyrics(db, found[0], found[1], 'sohbet')
+    except (ValueError, sqlite3.Error):
+        return None
+    kick_suno()
+    return 'Tamam, sözleri aldım; Suno’da üretiyorum. Sürümler gelince dinleyip seçmen için haber veririm.'
 
 
 def suno_attach(work, asset, name):
@@ -1630,6 +1809,9 @@ def chat_share(work, content, room='', agent=''):
     path, name, size = paylasim.held_file(root, content)
     with path.open('rb') as handle:
         result = store_asset(root, work, name, handle, size)
+    if json.loads(content).get('shared', True):  # L10 (K13): Android paylaşımı → kaynağı yayında sorulur
+        with database() as db:
+            hak_kapisi.mark_shared(db, result['id'], work)
     paylasim.release(root, content)
     title, seen, handed = chat_attach_followup(work, name, result['id'])
     return meczup_dialogue.attach_text(title, seen, handed), None
@@ -1796,6 +1978,10 @@ def dis_servisler_action(data):
             raise ValueError('Genişletilecek bağlantıyı seç.')
         with database() as db:
             return dis_servisler.extend_start(db, DB.parent, provider, callback)
+    if action == 'google_connect':  # L3: tek "Bağla"
+        with database() as db:
+            return dis_servisler.google_connect(db, DB.parent, data.get('client_id', ''),
+                                                data.get('client_secret', ''), callback)
     if action == 'gmail_draft':
         with database() as db:
             db.execute('BEGIN IMMEDIATE')
@@ -2159,28 +2345,46 @@ def ask_gemini(model, prompt, work='', subject='', purpose='Gemini', *, required
 
 def _ask_gemini_routed(model, prompt, work='', subject='', purpose='Gemini', *, required_cap=None,
                        media_parts=None, maximum_approved=None):
-    """Hydrogen yalnız ücretsiz anahtarla gider (0 $ kaydedilir); ücretsiz kota/hız sınırı (HTTP 429) ya da
-    model yokluğunda (HTTP 404) istem bir kez daha gider: Flash ucuzsa Flash, değilse ücretli Hydrogen."""
-    if model == model_usage.HYDROGEN:
-        paid_ok = hydrogen_paid_ok()
-        if API_KEY and gemini_key_for(model, work) == API_KEY:
+    """L5 (K14): ücretsiz katman modeli (Hydrogen, Flash-Lite) önce ücretsiz anahtarla gider; Hydrogen'in kotası
+    dolunca (429) ya da model yoksa (404) ücretsiz Flash denenir. O da dolunca yalnız oda ya da Meczup kapsamında
+    en ucuz uygun ücretli modele geçilir: oda aylık bütçenin %80'ine kadar, Meczup tavana kadar. Aynı model aynı
+    anahtarla iki kez denenmez; denemeden önce ayrı token sayımı yapılmaz."""
+    hydrogen = model == model_usage.HYDROGEN
+    if not (hydrogen or model_catalog.role_of(model) == 'lite'):
+        return _ask_gemini_once(model, prompt, work, subject, purpose, required_cap=required_cap,
+                                media_parts=media_parts, maximum_approved=maximum_approved)
+    kwargs = {'required_cap': required_cap, 'media_parts': media_parts, 'maximum_approved': maximum_approved}
+    scope = getattr(PAY_SCOPE, 'name', None)
+    last = None
+    if API_KEY and gemini_key_for(model, work) == API_KEY:
+        steps = [model] + ([hydrogen_fallback_model()] if hydrogen else [])
+        for index, step in enumerate(dict.fromkeys(m for m in steps if m)):
+            label = purpose if index == 0 else (purpose + ' · Flash (Hydrogen kotası doldu)')[:120]
             try:
-                return _ask_gemini_once(model, prompt, work, subject, purpose, required_cap=required_cap,
-                                        media_parts=media_parts, maximum_approved=maximum_approved, free_tier=True)
+                return _ask_gemini_once(step, prompt, work, subject, label, key=API_KEY, **kwargs)
             except GeminiHTTPError as exc:
                 if exc.code not in (404, 429):
                     raise
-                if exc.code == 429 and paid_ok:
-                    return _ask_gemini_once(model, prompt, work, subject,
-                                            (purpose + ' · Hydrogen ücretli (ücretsiz kota doldu)')[:120],
-                                            required_cap=required_cap, media_parts=media_parts,
-                                            maximum_approved=maximum_approved, key=API_KEY_PAID)
-                model = hydrogen_fallback_model()
-                purpose = (purpose + ' · Flash (Hydrogen kotası doldu)')[:120]
-        elif not paid_ok:
-            model = hydrogen_fallback_model()
-    return _ask_gemini_once(model, prompt, work, subject, purpose, required_cap=required_cap,
-                            media_parts=media_parts, maximum_approved=maximum_approved)
+                last = exc
+        if scope is None or not API_KEY_PAID:
+            raise last
+    paid = paid_fallback_model(model)
+    if not API_KEY_PAID or not paid:
+        if last:
+            raise last
+        return _ask_gemini_once(model, prompt, work, subject, purpose, **kwargs)
+    if scope != 'meczup':
+        limit = getattr(GEMINI_OUTPUT, 'limit', None) or model_usage.OUTPUT_LIMIT
+        estimate = model_usage.estimate(paid, len(str(prompt).encode()) + 512, limit) or 0
+        with database() as db:
+            allowed = autonomy_policy.room_paid_allowed(db, estimate)
+        if not allowed:
+            if last:
+                raise last
+            raise RuntimeError('Odaların ücretli payı (aylık bütçenin %80\'i) doldu; kalan pay Meczup\'un.')
+    if last:
+        purpose = (purpose + f' · ücretli {paid} (ücretsiz kota doldu)')[:120]
+    return _ask_gemini_once(paid, prompt, work, subject, purpose, key=API_KEY_PAID, **kwargs)
 
 
 GEMINI_OUTPUT = threading.local()
@@ -2210,14 +2414,20 @@ def _ask_gemini_once(model, prompt, work='', subject='', purpose='Gemini', *, re
         cap = model_usage.budget(db, work)
     if required_cap is not None and cap != required_cap:
         raise ValueError('Onaylanan model bütçesi değişti. Yeniden önizle.')
+    # L5 (Ö46): ücretsiz anahtarla (faturasız proje) yapılan çağrı 0 $ yazılır; ücretli tarifeyle bütçeye girmez.
+    free_tier = (free_tier or (key == API_KEY and key != API_KEY_PAID)) and not FREE_KEY_BILLED
+    limit = getattr(GEMINI_OUTPUT, 'limit', None) or model_usage.OUTPUT_LIMIT
     if free_tier:
         maximum = 0  # ücretsiz katman: ücret doğmaz, sayım için ayrı bir gidiş-dönüş yapılmaz
+    elif cap != 0 and model_usage.is_priced(model) and not media_parts:
+        # L5 (Ö16): metin isteminde ayrı token sayımı yok; üst sınır yerelde (bayt sayısı token sayısından az olmaz;
+        # önizlemelerle aynı hesap: bayt + 512).
+        maximum = model_usage.estimate(model, len(prompt.encode()) + 512, limit)
     elif cap != 0 and model_usage.is_priced(model):
-        try:
+        try:  # medya (görüntü, ses) tokenı yerelde bilinmez: sayım yalnız burada
             counted = gemini_request(model, 'countTokens', {'contents': contents}, key)
             if isinstance(counted, dict):
-                maximum = model_usage.estimate(model, counted.get('totalTokens'),
-                                               getattr(GEMINI_OUTPUT, 'limit', None) or model_usage.OUTPUT_LIMIT)
+                maximum = model_usage.estimate(model, counted.get('totalTokens'), limit)
         except GeminiHTTPError as exc:
             if exc.code == 404:  # S27: model yok → ask_gemini sıradaki modele geçer
                 raise
@@ -2226,17 +2436,25 @@ def _ask_gemini_once(model, prompt, work='', subject='', purpose='Gemini', *, re
             pass
     if maximum_approved is not None and (maximum is None or maximum>maximum_approved):
         raise ValueError('Gerçek medya token rezervasyonu önizlemedeki sınırı aşıyor veya doğrulanamadı.')
+    try:
+        return _generate(model, contents, key, work, subject, purpose, maximum, required_cap, free_tier, limit)
+    except model_usage.BudgetExceeded:
+        ask_overage()
+        raise
+
+
+def _generate(model, contents, key, work, subject, purpose, maximum, required_cap, free_tier, limit):
     with model_usage.reserve(database, work, subject, purpose, model, maximum, required_cap=required_cap) as identity:
         try:
             body = {'contents': contents,
-                    'generationConfig': {'maxOutputTokens': getattr(GEMINI_OUTPUT, 'limit', None) or model_usage.OUTPUT_LIMIT}}
+                    'generationConfig': {'maxOutputTokens': limit}}
             sink = getattr(GEMINI_STREAM, 'sink', None)
             data = (gemini_stream_request(model, body, key, sink) if sink
                     else gemini_request(model, 'generateContent', body, key))
         except GeminiHTTPError as exc:
             if exc.code in (404, 429):
                 # Reddedilen istek işlenmedi, ücret doğmaz; "belirsiz" bırakılırsa bütçeli eseri boşuna kilitler.
-                model_usage.finish(database, identity, 0, note=(
+                model_usage.not_processed(database, identity, (
                     'Gemini kota/hız sınırı (HTTP 429): istek işlenmedi.' if exc.code == 429 else
                     'Model yok (HTTP 404): istek işlenmedi.'))
             raise
@@ -2450,6 +2668,8 @@ def worker(stop=None):
                 process(task)
             except Exception as exc:
                 message = str(exc) if isinstance(exc, RuntimeError) else 'İş tamamlanamadı.'
+                if not isinstance(exc, RuntimeError):  # L15: asıl neden kayda (RuntimeError zaten sahibe söylenir)
+                    background_failure('Ajan görevi', exc, location='worker')
                 with database() as db:
                     db.execute("UPDATE tasks SET state='Hata', result=? WHERE id=?", (message, task['id']))
                     add_event(db, task['id'], 'Meczup', 'Sen', message)
@@ -2467,6 +2687,9 @@ def today_queue(db, work='', gemini=False):
                         WHEN EXISTS (SELECT 1 FROM workflow_operations o WHERE o.job=j.id AND o.state='Hata')
                         THEN 'blocked' ELSE 'next' END AS lane
             FROM company_jobs j WHERE state IN ('Açık','Düzeltme istendi','Onay bekliyor')
+              -- L7 (K3): zincirin aşaması zincir satırında görünür; yalnız takılan işlemi ayrıca görünür.
+              AND (NOT """ + (onay_sayisi.chain_bound('j.id') if onay_sayisi.ready(db) else '0') + """
+                   OR EXISTS (SELECT 1 FROM workflow_operations o WHERE o.job=j.id AND o.state='Hata'))
             UNION ALL
             SELECT 'agent', id, work, title, state,
                    CASE WHEN state='Kuyrukta' AND mode='gemini' AND NOT :gemini
@@ -2546,6 +2769,12 @@ def today_queue(db, work='', gemini=False):
         ORDER BY CASE lane WHEN 'approval' THEN 0 WHEN 'blocked' THEN 1 WHEN 'next' THEN 2 ELSE 3 END,
                  due IS NULL, due, created DESC, kind, id
     """, {'work':work, 'gemini':gemini, 'instant':instant}))
+    # L11 (Ö19): öneri satırında ham oda anahtarı değil oda adı ("Müzik Atölyesi (Müzisyen)"), telefondaki gibi.
+    for item in queue:
+        if item['kind'] in ('research_pitch', 'skill_growth') and item.get('detail'):
+            room, _, agent = str(item['detail']).partition(' · ')
+            label = room_files.ROOM_NAMES.get(room, room)
+            item['detail'] = f'{label} ({agent})' if agent and agent != label else label
     # M15: sohbette kalan sorular Onay'a da düşer; plan bekleyen iş "Kuyrukta ve yürüyen" altında (karar istemez).
     asked=[{'kind':'chat_offer','id':q['id'],'work':q['work'],'work_title':q['work_title'],'title':q['title'],
             'status':q['question'],'detail':q['from'],'due':None,'created':q['created'],'lane':'approval',
@@ -2555,19 +2784,40 @@ def today_queue(db, work='', gemini=False):
     needs=[{'kind':'owner_need','id':n['id'],'work':n['work'],'work_title':n['work_title'],'title':n['title'],
             'status':n['question'],'detail':n['from']+' · '+n['goal'],'due':None,'created':n['created'],'lane':'approval',
             'need_kind':n['need_kind'],'apply_label':n['apply_label'],'needs_answer':n['needs_answer'],
-            'optional_answer':n.get('optional_answer',False)}
+            'optional_answer':n.get('optional_answer',False),'tablet_only':n.get('tablet_only',False)}
            for n in meczup_ihtiyac.items(db,work)]
     waits=[{'kind':'plan_wait','id':w['id'],'work':w['work'],'work_title':w['work_title'],'title':w['title'],
             'status':'Plan bekliyor','detail':(w['note']+' · ' if w['note'] else '')+'modele ulaşınca kendim başlatacağım',
             'due':None,'created':w['created'],'lane':'running'} for w in owner_waiting.plan_waits(db,work)]
     # M4: kod gerektirmeyen otomasyon önerileri (güven ver, onayı kaldır, Meczup yapsın) tek dokunuşla.
-    actions=[{'kind':'owner_action','id':a['key'],'work':'','work_title':'','title':a['title'],'status':'Otomasyon önerisi',
+    # L13: istemcinin işi (Termux'u başlatmak, paketi açmak) için gereken alanlar da geçer; eskiden düşüyordu ve
+    # "Güncelle" yalnız kararı yazıyordu. Güncelleme satırı "Otomasyon önerisi" değil "Yeni sürüm" etiketiyle gelir.
+    actions=[{'kind':'owner_action','id':a['key'],'work':'','work_title':'','title':a['title'],
+              'status':'Yeni sürüm' if a['remedy']=='guncelleme' else 'Otomasyon önerisi',
               'detail':a['detail'],'due':None,'created':a['created'],'lane':'approval','apply_label':a['apply_label'],
-              **({'client_pref':a['client_pref'],'client_value':a['client_value']} if a.get('client_pref') else {})}
+              **({'client_pref':a['client_pref'],'client_value':a['client_value']} if a.get('client_pref') else {}),
+              **({'client_device':a['client_device'],'subject':a['subject']} if a.get('client_device') else {}),
+              **({'client_open':a['client_open']} if a.get('client_open') else {}),
+              **({'signing':guncelleme.signing_state(DB.parent),'retry':a['detail'].startswith('Önceki')}
+                 if a['remedy']=='guncelleme' else {})}
              for a in owner_actions.pending(db,'tablet')] if not work else []
     # Yol haritası 20: aynı olayın satırları tek kartta (kartın altında "aynı olay" satırları kalır).
     # Yol haritası 21: sahibin "gelmesin" dediği bilgi kartı türü düşer (karar ve duran iş kartı hiç düşmez).
     return {'items':kart_gorunum.filter_items(db,tek_kart.group(db,asked+needs+actions+queue+waits)), 'works':studio.rows(db.execute('SELECT id,title FROM works ORDER BY title'))}
+
+
+_APPROVALS_SEEN = {}
+
+
+def approvals_total(db):
+    """L7 (K3): üst çubuk ve telefon sekmesi için tek onay sayısı. Sık yoklanan uçlarda Bugün listesi her
+    istekte yeniden kurulmaz: veritabanında yazma olmadıysa (M13 sayacı) ve dakika değişmediyse aynı sayı."""
+    key = (str(DB), CHANGES, bool(API_KEY), now()[:16])
+    if _APPROVALS_SEEN.get('key') == key:
+        return _APPROVALS_SEEN['total']
+    total = onay_sayisi.total(today_queue(db, '', bool(API_KEY))['items'], onay_sayisi.room_cards(db))
+    _APPROVALS_SEEN.update(key=key, total=total)
+    return total
 
 
 def task_details(db, identity):
@@ -2612,8 +2862,12 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('X-Content-Type-Options', 'nosniff')
         # Yol haritası 19: arayüz turu masayı kendi kökeninden açılan çerçevede açar; başka site çerçeveleyemez.
         self.send_header('Content-Security-Policy', "default-src 'self'; img-src 'self' blob:; media-src 'self' blob:; base-uri 'none'; frame-ancestors 'self'; form-action 'self'")
-        self.end_headers()
-        self.wfile.write(content)
+        try:
+            self.end_headers()
+            self.wfile.write(content)
+        except error_log.CLIENT_GONE:
+            # L15 (Ö29): sayfa kapandı ya da ağ koptu; karşıda okuyan yok. Hata değil, yeniden yazılmaz.
+            self.close_connection = True
 
     def reply(self, status, data):
         self.respond(status, json.dumps(data, ensure_ascii=False).encode())
@@ -2714,6 +2968,9 @@ class Handler(BaseHTTPRequestHandler):
                 }
             if path=='/api/dis-servisler':
                 return dis_servisler.status(db, DB.parent)
+            if path=='/api/baglantilar':
+                return baglantilar.status(db, DB.parent, gemini=bool(API_KEY), gemini_paid=bool(API_KEY_PAID),
+                                          gateways=model_gateway.listing(db, DB.parent))
             if path=='/api/sosyal-hesaplar':
                 provider=studio.field(query,'provider',32,False)
                 room=studio.field(query,'room',32,False)
@@ -2760,7 +3017,9 @@ class Handler(BaseHTTPRequestHandler):
                 # M15: telefonun sekme başlığı ve gizliyken seyrek yoklama (0 token). Görünürken sahip "bakıyor" sayılır.
                 if query.get('gorunur')=='1':
                     owner_waiting.phone_present()
-                return owner_waiting.count(db)
+                # L7 (K3): sekme başlığı da üst çubuk, Bugün ve Onay listesiyle aynı sayıyı gösterir.
+                return {**owner_waiting.count(db),
+                        'count': approvals_total(db)}
             if path=='/api/dil':
                 return {'lang':ceviri.language(db),'free':free_translation_call() is not None}
             if path=='/api/telefon-uzak':
@@ -2787,10 +3046,6 @@ class Handler(BaseHTTPRequestHandler):
                 chain_voice.sync(db)
                 team_items=phone_deliveries.pending(db)['items']
                 brief=desk_overview.daily_brief(db)
-                flow=brief.get('flow') or {}
-                room_cards=(len(flow.get('requests') or [])+len(flow.get('unmatched') or [])+len(flow.get('sound') or [])
-                            +(1 if flow.get('offer') else 0)+(1 if flow.get('brake') else 0)
-                            +len(brief.get('suno') or [])+len(brief.get('music') or [])+(1 if brief.get('finance') else 0))
                 live=desk_overview.live_status(db)
                 try:gateways=model_gateway.listing(db)
                 except Exception:gateways=[]
@@ -2799,9 +3054,8 @@ class Handler(BaseHTTPRequestHandler):
                 owner_needs=meczup_ihtiyac.items(db)  # M18
                 stopped_list=owner_waiting.stopped_decisions(db)
                 owner_waiting.phone_present()  # telefon bu özeti yalnız sayfa görünürken çeker
-                approvals_total=(len(pending_chains)+len(pending_posts)+len(comments_list)+len(pubs)+len(pending_suggestions)
-                                 +len(pending_pitches)+len(pending_skills)+len(owner_action_list)+len(team_items)+room_cards
-                                 +len(owner_questions)+len(stopped_list)+len(owner_needs))
+                # L7 (K3): Bugün ve üst çubukla aynı sayı (zincire bağlı ekip işi ayrıca sayılmaz).
+                phone_approvals=onay_sayisi.total(today_queue(db,'',bool(API_KEY))['items'],onay_sayisi.room_cards(db,brief))
                 chat_last=db.execute('SELECT MAX(created) FROM meczup_conversation').fetchone()[0] \
                     if db.execute("SELECT 1 FROM sqlite_master WHERE name='meczup_conversation'").fetchone() else ''
                 return {
@@ -2830,7 +3084,7 @@ class Handler(BaseHTTPRequestHandler):
                         'gemini':bool(API_KEY),
                         'default_model':live_default_gemini_model(prefer_pro=True) if API_KEY else '',
                         'connected_accounts':len([a for a in social_items if a.get('connected')]),
-                        'pending_total':approvals_total,
+                        'pending_total':phone_approvals,
                         'active_chains':len(active_chains),
                     },
                 }
@@ -2911,7 +3165,7 @@ class Handler(BaseHTTPRequestHandler):
                 return learning_loop.listing(db,studio.field(query,'work',32),studio.field(query,'room',30),studio.field(query,'agent',100))
             if path=='/api/proje-merkez':return project_center.hub(db,studio.field(query,'work',32),asset_root())
             if path=='/api/rutinler':return studio_automation.listing(db)
-            if path=='/api/yetenekler':return {'providers':media_adapters.capabilities(db,bool(API_KEY)),'formats':{'wav':'Yerel 16-bit PCM okuma/kurgu','mp3/m4a/aac/ogg/flac':'FFmpeg varsa doğrulanan PCM WAV türevi, yoksa araç engeli','mp4/webm':'Yerel WebM kart kurgusu; FFmpeg ile sahne görselleri + ses + doğrulanmış SRT’den MP4, sanatsal kabul ayrı','srt/vtt':'UTF-8 üretim ve indirme','txt/md/docx':'Metin okuma, sürüm, DOCX/HTML çıktı','pdf':'Metin katmanı; pdftoppm + Tesseract varsa seçili 1–20 sayfa OCR'}}
+            if path=='/api/yetenekler':return {'formats':{'wav':'Yerel 16-bit PCM okuma/kurgu','mp3/m4a/aac/ogg/flac':'FFmpeg varsa doğrulanan PCM WAV türevi, yoksa araç engeli','mp4/webm':'Yerel WebM kart kurgusu; FFmpeg ile sahne görselleri + ses + doğrulanmış SRT’den MP4, sanatsal kabul ayrı','srt/vtt':'UTF-8 üretim ve indirme','txt/md/docx':'Metin okuma, sürüm, DOCX/HTML çıktı','pdf':'Metin katmanı; pdftoppm + Tesseract varsa seçili 1–20 sayfa OCR'}}
             if path=='/api/finans-denetim':return finance_audit.listing(db,studio.field(query,'work',32))
             if path in PHONE_TEAM_READ:
                 db.execute('BEGIN')
@@ -2934,8 +3188,11 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/api/bugun':
                 threading.Timer(0.1, suno_poll_due).start()
                 chain_voice.sync(db)
-                return {**today_queue(db, studio.field(query, 'work', 32, False), bool(API_KEY)),
-                        'brief': desk_overview.daily_brief(db)}
+                queued = today_queue(db, studio.field(query, 'work', 32, False), bool(API_KEY))
+                brief = desk_overview.daily_brief(db)
+                # L7 (K3): üst çubuk ve telefonla aynı sayı (eser süzgeci yokken).
+                return {**queued, 'brief': brief,
+                        'approvals': onay_sayisi.total(queued['items'], onay_sayisi.room_cards(db, brief))}
             if path == '/api/ajan-gorevi':
                 return task_details(db, studio.field(query, 'id', 32))
             if path == '/api/yonetim':
@@ -2993,7 +3250,8 @@ class Handler(BaseHTTPRequestHandler):
                 return {**meczup_dialogue.listing(db), 'version':meczup_dialogue.version(db), 'gemini':bool(API_KEY),
                         'chat_context':meczup_routing.context_state(db,studio.field(query,'focus',32,False)),
                         'gemini_remembered':GEMINI_REMEMBERED, 'free_limit_active':model_usage.free_limit_active(db),
-                        'default_model':'auto' if API_KEY else '',
+                        'default_model':'auto' if API_KEY else '', 'gemini_paid':bool(API_KEY_PAID),
+                        'paid_only_models':sorted(m for m in gemini_model_options().values() if model_catalog.paid_only(m)),
                         'auto_models':{'chat':meczup_chat_model(),'work':live_default_gemini_model(prefer_pro=True)} if API_KEY else {},
                         'chat_costs':{m:model_usage.estimate(m,6000,1600) for m in gemini_model_options().values()
                                       if model_usage.is_priced(m)} if API_KEY else {},
@@ -3013,7 +3271,9 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/api/kabul':
                 return acceptance_wizard.status(db, acceptance_context())
             if path == '/api/gece-yedegi':
-                return nightly_backup.status(db, DB.parent)
+                import backup_archive
+                return {**nightly_backup.status(db, DB.parent),
+                        'fresh_install': backup_archive.untouched_install(DB.parent)}
             if path == '/api/mp4-istasyonu':
                 return mp4_station.status(db, station_addresses())
             if path == '/api/gelisim-kayitlari':
@@ -3104,26 +3364,18 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError('Bilinmeyen çalışma isteği.')
 
     def chat_attach_target(self, query):
-        """M12: sohbetten eklenen dosyanın eseri — sohbetin eseri (son 3 saatin bağlamı), yoksa son çalışılan eser.
-        Telefondan da gelir (en çok 128 MB); teklif/iş/operasyon kimliği taşıyamaz."""
+        """M12: sohbetten eklenen dosyanın eseri. Telefondan da gelir (en çok 128 MB); teklif/iş/operasyon kimliği
+        taşıyamaz. L6 (K7): eser seçilmediyse ajanın beklediği malzeme → az önce konuşulan eser → dosya adında geçen
+        eser; hiçbiri yoksa son esere sessizce düşülmez, ``query['work']`` boş kalır ve dosya bekler, Meczup sorar."""
         if query.get('quote') or query.get('job') or query.get('operation') or query.get('flow_request'):
             raise PermissionError('Sohbet dosyası yalnız esere eklenir.')
         size = int(self.headers.get('Content-Length', '0') or 0)
         if getattr(self, 'phone_session', False) and not 0 < size <= PHONE_FLOW_CLIP_MAX:
             raise ValueError('Telefondan eklenen dosya 1 bayt ile 128 MB arasında olmalı.')
         with database() as db:
-            works = meczup_routing.works_for(db)
-            ids = {w['id'] for w in works}
-            if query.get('work') not in ids:  # M18: ajan malzeme bekliyorsa dosya o esere
-                asked = [n for n in meczup_ihtiyac.waiting(db, conversation='meczup') if n['kind'] == 'need']
-                if asked and asked[0]['work'] in ids:
-                    query['work'] = asked[0]['work']
+            ids = {w['id'] for w in meczup_routing.works_for(db)}
             if query.get('work') not in ids:
-                found = (meczup_routing.conversation_work(db, works=works) or {}).get('work')
-                chosen = found if found in ids else (meczup_routing.last_work(db, works) or {}).get('id')
-                if not chosen:
-                    raise ValueError('Önce bir eser aç; dosya bir esere eklenir.')
-                query['work'] = chosen
+                query['work'] = paylasim.choose_work(db, studio.field(query, 'name', 200))
 
     def phone_flow_clip(self, query):
         """S9: telefondan yalnız açık bir Flow isteğinin klibi gelir (doğrudan tablete; bulut yok, ücret yok)."""
@@ -3141,8 +3393,9 @@ class Handler(BaseHTTPRequestHandler):
         if not row or row['work'] != query.get('work'):
             raise PermissionError('Bu Flow isteği artık klip beklemiyor; listeyi yenile.')
 
-    def hold_share(self, query):
-        """Yol haritası 26: eseri belli olmayan paylaşım bekler; Meczup tek satırla hangi esere ekleneceğini sorar."""
+    def hold_share(self, query, shared=True):
+        """Yol haritası 26: eseri belli olmayan paylaşım (L6: sohbetten eklenen dosya da) bekler; Meczup tek satırla
+        hangi esere ekleneceğini sorar."""
         name = studio.field(query, 'name', 200)
         if name in ('.', '..') or any(ord(c) < 32 or c in '/\\' for c in name):
             raise ValueError('Dosya adını kontrol et.')
@@ -3159,7 +3412,7 @@ class Handler(BaseHTTPRequestHandler):
         with database() as db:
             db.execute('BEGIN IMMEDIATE')
             paylasim.purge(db, root)
-            chat = paylasim.hold(db, root, name, self.rfile, size)
+            chat = paylasim.hold(db, root, name, self.rfile, size, shared=shared)
         return {'held': True, 'chat': chat}
 
     def save_asset(self, query):
@@ -3309,7 +3562,7 @@ class Handler(BaseHTTPRequestHandler):
                 if line:
                     chain_voice.say(db, conversation, 'zamanli:' + run, line)
         except (sqlite3.Error, ValueError) as exc:
-            print('Zamanlı iş kaydı: ' + str(exc)[:300], file=sys.stderr)
+            background_failure('Zamanlı iş kaydı', exc, location='repeat_note')
 
     def result_reply_action(self, db, message, conversation):
         """M26: mesaj, sohbete gelmiş bir sonuca verilen cevap mı? (0 token, kuralla)"""
@@ -3324,9 +3577,25 @@ class Handler(BaseHTTPRequestHandler):
         if kind == 'undo':
             run = chain_keeper.last_removal(db, conversation)
             return {'kind': 'undo', 'run': run} if run else None
+        if not found and kind == 'delete':  # L10 (K5): "paylaş"tan sonra "sil" de sonuca gider
+            found = chain_keeper.recent_decided(db, conversation)
         if not found:
             return None
         return {'kind': kind, 'extra': extra, 'message': message, **found}
+
+    def result_command_first(self, message, conversation):
+        """L10 (K5): açık soru (gönderi bağlantısı, oda ihtiyacı, Suno sözü, zamanlı iş) beklerken sahibin sonuca
+        verdiği kesin komut ("sil", "paylaş", "teşekkürler", "düzelt …") önce sonuca gider; soru yerinde kalır."""
+        read = chain_keeper.command(message)
+        if not read:
+            return None
+        with database() as db:
+            found = chain_keeper.pending(db, conversation)
+            if not found and read[0] == 'delete':
+                found = chain_keeper.recent_decided(db, conversation)
+        if not found:
+            return None
+        return {'kind': read[0], 'extra': read[1], 'message': message, **found}
 
     def apply_result_reply(self, act):
         """M26: sahibin cevabını uygular; Meczup tek satırla söyler. Sonraki sonuç yine aynı sohbete gelir."""
@@ -3338,9 +3607,15 @@ class Handler(BaseHTTPRequestHandler):
                     if kind == 'undo':
                         chain_keeper.restore(db, run)
                         return 'Geri getirdim.'
-                    chain_keeper.remove(db, run)
+                    saved = chain_keeper.remove(db, run)
                     chain_keeper.mark_decided(db, run, act['round'], via='silindi')
-                    return 'Sildim. İstersen “geri al” de.'
+                    line = 'Sildim.'
+                    if saved.get('publications'):  # L10 (K5): henüz çıkmamış gönderiler de geri çekildi
+                        line += ' ' + _platform_list([p['platform'] for p in saved['publications']]) + ' gönderisini de iptal ettim.'
+                    if saved.get('published'):
+                        line += (' ' + _platform_list([p['platform'] for p in saved['published']])
+                                 + ' gönderisi çıkmıştı; onu platformdan kaldırmak sende.')
+                    return line + ' İstersen “geri al” de.'
             pro_model = live_default_gemini_model(prefer_pro=True) if API_KEY else ''
             data = {'action': 'decide', 'run': run, 'chain': run, 'confirmed': True}
             if kind == 'revise':
@@ -3352,9 +3627,13 @@ class Handler(BaseHTTPRequestHandler):
                 with database() as db:  # GEL-026-D1: e-posta sonucunda "gönder/paylaş" = e-posta; platform adı yoksa yayın açılmaz
                     mail_only = kind == 'share' and not act['extra'] and bool(eposta_teslim.delivery(db, run, act['round']))
                 if kind == 'share' and not mail_only:
-                    data.update(schedule_publications=True, publish_at=studio.stamp())
+                    data.update(schedule_publications=True, publish_at=studio.stamp(), share_required=True)
                     if act['extra']:
                         data['platforms'] = act['extra']
+                    with database() as db:  # L10 (K6, K12): ürün yoksa ya da hiçbir platforma uymuyorsa onaylanmaz
+                        share = yayin_plani.plan(db, asset_root(), run, act['round'], requested=act['extra'] or None)
+                    if not share['entries']:
+                        return share['refusal']
             if kind != 'revise':  # "onaylandı" haberi ayrıca gelmesin (cevap bu turda)
                 with database() as db:
                     db.execute('BEGIN IMMEDIATE')
@@ -3379,7 +3658,11 @@ class Handler(BaseHTTPRequestHandler):
             mail = eposta_teslim.send(database, DB.parent, run, act['round'])  # GEL-026-D1: S2 onayı = "paylaş/gönder"
             if mail and not plats:  # yalnız e-posta: "paylaşıma verdim" denmez, gönderimin kendisi söylenir
                 return mail.strip() + tail
-            return 'Paylaşıma verdim' + (': ' + ', '.join(plats) if plats else '') + '.' + tail + mail
+            skipped = yayin_plani.skipped_line(out.get('publish_skipped') or [])  # L10 (K6): neden atlandı, tek satır
+            held = out.get('held_publications') or []
+            if held:  # L10 (K13): kaynağı bilinmeyen dosya — gönderi bekler, Meczup sordu
+                skipped += f' {_platform_list([h["platform"] for h in held])} gönderisi bekliyor: dosyanın kaynağını sordum.'
+            return 'Paylaşıma verdim' + (': ' + ', '.join(plats) if plats else '') + '.' + skipped + tail + mail
         return ('Rica ederim.' if thanks else 'Tamam, kapattım.') + tail
 
     def conversation(self, data, preview=False):
@@ -3417,17 +3700,19 @@ class Handler(BaseHTTPRequestHandler):
         if not preview and not cmd_reply:  # M17-d2: kayıt sorusuna / seçime kısa cevap (0 token)
             cmd_reply = sohbet_eylem.pending_reply(database, data.get('message', ''), chat_key, work=context[0] or '',
                                                    room=context[1] or '', agent=context[2] or '', root=asset_root())
-        if not preview and not cmd_reply:  # M18: işin bu sohbetten verildiyse ihtiyaca / öneriye cevap
+        result_key = f'room:{context[0] or ""}:{context[1] or ""}:{context[2] or ""}'
+        result_act = None
+        if not preview and not cmd_reply:  # L10 (K5): sonuç komutu açık sorudan önce
+            result_act = self.result_command_first(data.get('message', ''), result_key)
+        if not preview and not cmd_reply and not result_act:  # M18: işin bu sohbetten verildiyse ihtiyaca / öneriye cevap
             cmd_reply = need_reply(data.get('message', ''), chat_key)
-        if not preview and not cmd_reply:  # GEL-026-D1: "bülteni durdur" — zamanlı iş kapanır (0 token)
+        if not preview and not cmd_reply and not result_act:  # GEL-026-D1: "bülteni durdur" — zamanlı iş kapanır (0 token)
             with database() as db:
                 db.execute('BEGIN IMMEDIATE')
                 cmd_reply = zamanli_is.reply(db, data.get('message', ''), chat_key)
-        result_act = None
-        if not cmd_reply:  # M26: oda sohbetine gelen sonuca doğal dille cevap
+        if not cmd_reply and not result_act:  # M26: oda sohbetine gelen sonuca doğal dille cevap
             with database() as db:
-                result_act = self.result_reply_action(
-                    db, data.get('message', ''), f'room:{context[0] or ""}:{context[1] or ""}:{context[2] or ""}')
+                result_act = self.result_reply_action(db, data.get('message', ''), result_key)
         status = None
         if not cmd_reply and not result_act:  # M27: işin durumu sorulursa cevap kayıttan (0 token)
             with database() as db:
@@ -3540,7 +3825,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def post_workspace(self, path, data):
         global API_KEY, GEMINI_REMEMBERED, GEMINI_CATALOG, X_TOKEN, X_ACCOUNT, X_GRANT, X_REMEMBERED, last_phone_seen, PHONE_REMOTE_URL
-        global API_KEY_PAID, GEMINI_PAID_REMEMBERED
+        global API_KEY_PAID, GEMINI_PAID_REMEMBERED, FREE_KEY_BILLED
         if self.headers.get('X-Meczup-Tur')=='1' and path!='/api/arayuz-turu':
             # Yol haritası 19: arayüz turu hiçbir şeyi kaydetmez, göndermez, başlatmaz.
             raise PermissionError('Arayüz turunda kayıt yapılmaz.')
@@ -3721,6 +4006,13 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError('Geçerli bir hiyerarşi işlemi seç.')
         if path=='/api/dis-servisler':
             return dis_servisler_action(data)
+        if path=='/api/baglantilar':
+            if studio.field(data,'action',24)!='connect':raise ValueError('Geçerli bir bağlantı işlemi seç.')
+            with database() as db:
+                return baglantilar.connect(db, DB.parent, studio.field(data,'provider',24),
+                                           client_id=data.get('client_id',''), client_secret=data.get('client_secret',''),
+                                           room=studio.field(data,'room',40,False),
+                                           redirect_uri=f'http://127.0.0.1:{SERVER_PORT}/oauth/callback')
         if path=='/api/sosyal-hesaplar':
             action=studio.field(data,'action',32,False) or 'save'
             if action=='oauth_start':
@@ -3846,6 +4138,13 @@ class Handler(BaseHTTPRequestHandler):
                                                 phone=bool(getattr(self,'phone_session',False)))
         if path=='/api/gece-yedegi':
             return gece_yedegi_islem(data)
+        if path=='/api/guncelleme-islem':
+            return guncelleme.signing_action(DB.parent, data)
+        if path=='/api/paylasim-metin':
+            if getattr(self,'phone_session',False):
+                raise ValueError('Paylaşım tabletten gelir.')
+            with database() as db:
+                return paylasim.share_text(db, data.get('text'), data.get('subject'))
         if path=='/api/mp4-istasyonu':
             return mp4_istasyonu_islem(data)
         if path=='/api/otonomi-kurallari':
@@ -3881,8 +4180,8 @@ class Handler(BaseHTTPRequestHandler):
                 allow_ai = data.get('use_ai', True) is not False
                 auto_tier_fn=(lambda tier,prompt:ask_gemini(resolve_live_gemini_tier(tier),prompt,purpose='Meczup Gündem Araştırması')) if (API_KEY and allow_ai) else None
                 free_fn=(lambda prompt:call_free_research_model(prompt,purpose='Oda Açık Araştırması')) if allow_ai else None
-                room_res=character_engine.scan_room_open_research(database,force=True,rooms_per_cycle=int(data.get('rooms_per_cycle') or 2)) if (data.get('fetch',True) is not False and data.get('include_rooms',True) is not False) else {'rooms_scanned':0,'events':0,'rooms':[],'errors':[]}
-                scan_res=character_engine.scan_agenda_feeds(database,force=True) if data.get('fetch',True) is not False else {'scanned':0,'events':0,'errors':[]}
+                room_res=character_engine.scan_room_open_research(database,force=True,rooms_per_cycle=int(data.get('rooms_per_cycle') or 2),free_model_call=free_fn) if (data.get('fetch',True) is not False and data.get('include_rooms',True) is not False) else {'rooms_scanned':0,'events':0,'rooms':[],'errors':[]}
+                scan_res=character_engine.scan_agenda_feeds(database,force=True,free_model_call=free_fn) if data.get('fetch',True) is not False else {'scanned':0,'events':0,'errors':[]}
                 synth_res=character_engine.agenda_research_cycle(database,model_call_by_tier=auto_tier_fn,free_model_call=free_fn,root=asset_root())
                 return {**scan_res,'rooms_scanned':room_res.get('rooms_scanned',0),'scanned_rooms':room_res.get('rooms',[]),'events':scan_res.get('events',0)+room_res.get('events',0),**synth_res}
             if action=='room_research_scan_now':
@@ -3893,7 +4192,7 @@ class Handler(BaseHTTPRequestHandler):
                 target_rooms=data.get('rooms') if isinstance(data.get('rooms'),list) else None
                 room_res=character_engine.scan_room_open_research(
                     database,force=True,room=target_room,rooms=target_rooms,
-                    rooms_per_cycle=int(data.get('rooms_per_cycle') or 10),
+                    rooms_per_cycle=int(data.get('rooms_per_cycle') or 10),free_model_call=free_fn,
                 ) if data.get('fetch',True) is not False else {'rooms_scanned':0,'events':0,'rooms':[],'errors':[]}
                 synth_res=character_engine.agenda_research_cycle(database,model_call_by_tier=auto_tier_fn,free_model_call=free_fn,root=asset_root())
                 return {**room_res,**synth_res}
@@ -4255,6 +4554,9 @@ class Handler(BaseHTTPRequestHandler):
             with TemporaryDirectory() as temp:
                 root=Path(temp);archive=root/'backup.zip'
                 if data.get('action')=='export':
+                    # L2 (Ö52): şifresiz yedek yok; parola verilmezse gece yedeği parolası kullanılır.
+                    data={**data,'password':data.get('password') or nightly_backup.password(DB.parent)}
+                    if not data['password']:raise ValueError('Önce gece yedeği parolasını belirle; yedek o parolayla şifrelenir.')
                     backup_archive.export_archive(DB.parent,archive)
                     if archive.stat().st_size>128*1024*1024:
                         if data.get('password'):
@@ -4380,6 +4682,10 @@ class Handler(BaseHTTPRequestHandler):
             elif not key or data.get('remember') is False:
                 secret_store.delete_secret(DB.parent, 'gemini')
                 GEMINI_REMEMBERED = False
+            if not key:
+                FREE_KEY_BILLED = False
+                with database() as db:
+                    _set_pref(db, 'free_key_billing', '')
             if key and data.get('free_tier') is True:
                 with database() as db:
                     if not model_usage.free_limit_active(db, 'gemini_free'):
@@ -4389,6 +4695,9 @@ class Handler(BaseHTTPRequestHandler):
                             'limit_units': 1500,
                             'window': 'daily',
                         })
+            if key:
+                with database() as db:
+                    stopped_runs.wake_model_waits(db)  # L4: modelsiz bekleyen işler hemen sürer
             WAKE.set()
             if key:
                 try:
@@ -4654,6 +4963,10 @@ class Handler(BaseHTTPRequestHandler):
             # S27: Otomatik = sohbet Hydrogen (0 $), iş anları Pro. Elle seçim sohbete ve o sohbetten
             # başlayan yeni işin Meczup adımlarına geçer.
             model=(gemini_model({'model':chosen_model}) if chosen_model else meczup_chat_model()) if mode=='gemini' else ''
+            if mode=='gemini' and model_catalog.paid_only(model) and not API_KEY_PAID:
+                # L5 (Ö47): Pro ücretsiz katmanda yok; ücretli anahtar yokken sohbet ücretsiz modelle sürer (ekranda
+                # seçim anında tek satır uyarı var), istek ücretsiz anahtarla Pro'ya gidip 429 almaz.
+                model=meczup_chat_model()
             meczup_job_model=model if (mode=='gemini' and chosen_model) else ''
             gateway=None
             if mode=='gateway':
@@ -4669,9 +4982,9 @@ class Handler(BaseHTTPRequestHandler):
                         if meczup_intent.affirmation(data.get('message',''),works) and meczup_intent.pending_offer(db):
                             result['intent']='instruction'  # "evet": sorulan iş yerelde başlar, modele gitmez
                         else:
-                            bind=meczup_routing.chat_binding(db)
-                            result['intent']=meczup_intent.classify(data.get('message',''),works,
-                                '' if bind['free'] else studio.field(data,'work',32,False),
+                            bind=meczup_routing.chat_binding(db,message=data.get('message',''),
+                                                             focus=studio.field(data,'work',32,False))
+                            result['intent']=meczup_intent.classify(data.get('message',''),works,'',
                                 ask_first=meczup_intent.settings(db)['ask_first'],
                                 context_work=bind['context_work'],auto_pick=not bind['free'],
                                 new_work=bind['new'])['kind']
@@ -4682,6 +4995,8 @@ class Handler(BaseHTTPRequestHandler):
             with database() as db:
                 db.execute('BEGIN IMMEDIATE')
                 claim=meczup_dialogue.claim(db,data,TOKEN,model,asset_root(),meczup_env())
+                if not claim['existing']:
+                    kota_saati.note(db)  # L5: kota saati sahibin kullanımını ölçer (yalnız saat sayısı)
             if claim['existing']:
                 return claim['existing']
             try:
@@ -4706,17 +5021,21 @@ class Handler(BaseHTTPRequestHandler):
                         bound_work = meczup_routing.chat_binding(db)['context_work']
                     cmd_reply = sohbet_eylem.pending_reply(database, data.get('message', ''), 'meczup',
                                                            work=bound_work, root=asset_root())
-                if not cmd_reply:  # M18: Meczup'un ajan adına sorduğu ihtiyaca / oda önerisine doğal cevap (0 token)
+                result_act = None
+                if data.get('auto_intent') is True and not cmd_reply:  # L10 (K5): sonuç komutu açık sorudan önce
+                    result_act = self.result_command_first(data.get('message', ''), 'meczup')
+                if not cmd_reply and not result_act:  # M18: Meczup'un ajan adına sorduğu ihtiyaca / oda önerisine doğal cevap (0 token)
                     cmd_reply = need_reply(data.get('message', ''), 'meczup')
-                if not cmd_reply:  # GEL-026-D1: "bülteni durdur" — zamanlı iş kapanır (0 token)
+                if not cmd_reply and not result_act:  # L9 (Ö31): Suno'nun söz sorusuna sohbetten düz cevap (0 token)
+                    cmd_reply = suno_chat_lyrics(data.get('message', ''))
+                if not cmd_reply and not result_act:  # GEL-026-D1: "bülteni durdur" — zamanlı iş kapanır (0 token)
                     with database() as db:
                         db.execute('BEGIN IMMEDIATE')
                         cmd_reply = zamanli_is.reply(db, data.get('message', ''), 'meczup')
                 intent = None
                 offer = None
-                result_act = None
                 chat_goal = ''
-                if data.get('auto_intent') is True and not cmd_reply:
+                if data.get('auto_intent') is True and not cmd_reply and not result_act:
                     # M26: sohbete gelen sonuca doğal dille cevap (düzelt / paylaş / teşekkürler / sil / geri al).
                     with database() as db:
                         result_act = self.result_reply_action(db, data.get('message', ''), 'meczup')
@@ -4730,9 +5049,10 @@ class Handler(BaseHTTPRequestHandler):
                             intent = {'kind': 'confirm', 'work': agreed['work'] or offer['work'],
                                       'reason': 'Sahip “evet” dedi.'}
                         else:
-                            bind = meczup_routing.chat_binding(db)
-                            intent = meczup_intent.classify(data.get('message', ''), works,
-                                                            '' if bind['free'] else studio.field(data, 'work', 32, False),
+                            # L6 (K4): bağlam, odak ya da tek eser ancak talimat ondan kopmuyorsa seçilir.
+                            bind = meczup_routing.chat_binding(db, message=data.get('message', ''),
+                                                               focus=studio.field(data, 'work', 32, False))
+                            intent = meczup_intent.classify(data.get('message', ''), works, '',
                                                             ask_first=meczup_intent.settings(db)['ask_first'],
                                                             context_work=bind['context_work'],
                                                             auto_pick=not bind['free'], new_work=bind['new'])
@@ -4790,7 +5110,7 @@ class Handler(BaseHTTPRequestHandler):
                         and intent['reason'].startswith('Ayar:'):
                     answer = meczup_intent.ask_first_reply()
                 elif mode=='gemini':
-                    with gemini_output_limit(MECZUP_CHAT_OUTPUT):  # düşünme + cevap; 1600'de Hydrogen cevapsız kalabiliyordu
+                    with gemini_output_limit(MECZUP_CHAT_OUTPUT), paid_scope('meczup'):  # L5: kota bitince Meczup'un payı
                         answer=ask_gemini(model,claim['context']['prompt'],subject=claim['request_id'],purpose='Meczup serbest sohbet')
                     model_answered = True
                 elif mode=='gateway':
@@ -4890,11 +5210,6 @@ class Handler(BaseHTTPRequestHandler):
             db.execute('BEGIN IMMEDIATE')
             if path=='/api/rutin-islem':return studio_automation.change(db,data)
             if path=='/api/dokum-onizle':return media_adapters.preview(db,data,asset_root(),TOKEN)
-            if path=='/api/saglayici-kontrol':
-                state=studio.field(data,'state',50)
-                if state not in ('Testte doğrulandı','Gerçek hesapta doğrulandı','Kullanıcı işlemi gerekiyor','Sağlayıcı erişimi yok'):raise ValueError('Sağlayıcı doğrulama durumunu seç.')
-                db.execute('INSERT INTO provider_checks VALUES (?,?,?,?) ON CONFLICT(provider) DO UPDATE SET state=excluded.state,note=excluded.note,checked=excluded.checked',(studio.field(data,'provider',100),state,studio.field(data,'note',1200),studio.stamp()))
-                return {'ok':True}
             if path=='/api/finans-islem':
                 saved=paid_requests.begin(db,data,'Finans araştırma kaydı')
                 if saved is not None:return saved
@@ -5231,6 +5546,10 @@ class Handler(BaseHTTPRequestHandler):
                 identity = studio.save_publication(db, data, account['id'] if account else None,
                                                    youtube['id'] if youtube else None, SOCIAL.accounts())
                 episode_package.bind_publication(db,asset_root(),identity,data.get('work'),data.get('asset'))
+                if data.get('asset') and data.get('work'):  # L10 (K13): yayın takvimi taslağında Meczup hemen sorar
+                    files = hak_kapisi.unknown(db, data['work'], [str(data['asset'])])
+                    if files:
+                        hak_kapisi.ask(db, data['work'], files, what='Gönderiyi')
                 if link:
                     db.execute('INSERT INTO company_publications VALUES (?,?,?)', (identity, *link))
                     company_ops.event(db, data['work'], identity, 'Onaylı teslimden yayın taslağı', f'Sürüm {link[1]}')
@@ -5489,6 +5808,9 @@ class Handler(BaseHTTPRequestHandler):
                 db.execute("SELECT COUNT(*) FROM trust_units WHERE state='suggested'").fetchone()[0]
                 if db.execute("SELECT 1 FROM sqlite_master WHERE name='trust_units'").fetchone() else 0
             )
+            # L7 (K3): üst çubuk Bugün ve telefonla aynı sayıyı gösterir (tek sunucu sayısı).
+            approval_count = 0 if phone else approvals_total(db)
+            agent_jobs = [] if phone else ajan_isleri.listing(db)
             live_status = {} if phone else desk_overview.live_status(db, tasks)
             if live_status:
                 live_status['label'] = desk_overview.live_label(live_status)
@@ -5530,6 +5852,8 @@ class Handler(BaseHTTPRequestHandler):
                          'pendingSpecialistSuggestions': pending_spec_suggestions,
                          'pendingSkillGrowth': pending_skill_growth,
                          'pendingTrustSuggestions': pending_trust,
+                         'approvalsTotal': approval_count,
+                         'agentJobs': agent_jobs,
                          'connectedSocialCount': connected_social,
                          'liveStatus': live_status, 'modelStatus': model_state,
                          'appVersion': build_info.VERSION})
@@ -5580,14 +5904,17 @@ class Handler(BaseHTTPRequestHandler):
                         upload_query['work'] = ''
                         with database() as db:
                             upload_query['work'] = paylasim.choose_work(db, studio.field(upload_query, 'name', 200))
-                    if shared and not upload_query['work']:
-                        result = self.hold_share(upload_query)
+                    elif chat_attach:
+                        self.chat_attach_target(upload_query)
+                    if chat_attach and not upload_query['work']:
+                        result = self.hold_share(upload_query, shared=shared)  # L6: belirsizse Meczup sorar
                     else:
-                        if chat_attach:
-                            self.chat_attach_target(upload_query)
-                        elif getattr(self, 'phone_session', False):
+                        if getattr(self, 'phone_session', False) and not chat_attach:
                             self.phone_flow_clip(upload_query)
                         result = self.save_asset(upload_query)
+                    if shared and not result.get('held'):
+                        with database() as db:  # L10 (K13): paylaşımla gelen dosya sahibin yüklemesi sayılmaz
+                            hak_kapisi.mark_shared(db, result['id'], upload_query['work'])
                     if chat_attach and not result.get('held'):
                         title, seen, handed = chat_attach_followup(upload_query['work'], upload_query['name'],
                                                                    result['id'])
@@ -5921,6 +6248,7 @@ def research_worker(stop=None):
     while not stop.is_set():
         yield_to_chat(stop)  # M13
         gemini_catalog_tick()
+        free_key_billing_tick()  # L5: ücretsiz anahtarın projesi faturasız mı
         try:
             studio_automation.cycle(database,asset_root())
             with database() as db:
@@ -5947,26 +6275,18 @@ def research_worker(stop=None):
                         root=asset_root(),
                         stop=stop,
                     )
-                except Exception:
-                    pass
-            if not stop.is_set():
-                try:
-                    character_engine.scan_room_open_research(database,rooms_per_cycle=3,stop=stop)
-                except Exception:
-                    pass
-            if not stop.is_set():
-                try:
-                    character_engine.scan_agenda_feeds(database,limit=2,stop=stop)
-                except Exception:
-                    pass
+                except Exception as exc:
+                    background_failure('Tasarı radarı', exc, location='research_worker')
+            # L21 (soru 3): tek tarama. Odalar sürekli taramaz (bir işte gerekince o iş için arar); genel gündem
+            # kaynakları Araştırmacı'nın taramasına katıldı, ayrı ve süzgeçsiz okunmaz.
             if not stop.is_set():
                 with database() as db:
                     status = read_feed_watch(db)
                 cutoff = datetime.now(timezone.utc) - timedelta(minutes=30)
                 if status['enabled'] and (not status['checked'] or datetime.fromisoformat(status['checked']) <= cutoff):
                     update_feed()
-        except sqlite3.Error:
-            pass
+        except sqlite3.Error as exc:
+            background_failure('Kaynak taraması', exc, location='research_worker')
         stop.wait(30)
 
 
@@ -5996,8 +6316,8 @@ def kendiliginden_kurtar():
         KENDILIGINDEN_DENENDI.add(key)
         try:
             run();tried.append(key)
-        except (OSError, sqlite3.Error, ValueError, KeyError):
-            pass
+        except (OSError, sqlite3.Error, ValueError, KeyError) as exc:
+            background_failure('Dış iş kurtarma · ' + key.split(':', 1)[0], exc, location='kendiliginden_kurtar')
     return tried
 
 
@@ -6008,7 +6328,7 @@ def reporting_worker(stop=None):
         try:
             social_accounts.refresh_due_accounts(database, DB.parent)
         except (sqlite3.Error, ValueError, OSError, RuntimeError) as exc:
-            print('Sosyal hesap yenileme döngüsü ertelendi: ' + type(exc).__name__, file=sys.stderr)
+            background_failure('Sosyal hesap yenileme', exc, location='reporting_worker')
         if stop.is_set():
             break
         try:
@@ -6017,6 +6337,7 @@ def reporting_worker(stop=None):
             kampanya_sonuc.cycle(database, YOUTUBE, stop)  # M22: kampanya sonucunu Meczup yazar, sahip onaylar
             once_sonra.cycle(database, YOUTUBE, stop)  # M19: kapak/başlık/açıklama değişince önce/sonra tek satır
             social_metrics.cycle(database, asset_root(), SOCIAL_METRICS, stop)  # M21-c: Instagram/X/TikTok ölçümü bağlı hesaptan
+            platform_gundem.cycle(database, DB.parent)  # L21 (soru 5): platform ajanları kendi gündemini getirir
             once_sonra.social_cycle(database, SOCIAL_METRICS, stop)  # M28: metin/kapak değişince önce/sonra tek satır
             vade.cycle(database, stop)  # M29: ödeme/tahsilat vadesi yaklaşınca/geçince tek satır
             aykiri_basari.cycle(database, YOUTUBE, stop)  # GEL-026-D2: Esin kaynaklarında kanal ortancasına göre sıçrama
@@ -6033,13 +6354,13 @@ def reporting_worker(stop=None):
             kendiliginden_kurtar()  # M17-c4
             episode_feedback.cycle(database,asset_root(),YOUTUBE,stop)
         except (sqlite3.Error,ValueError,OSError,RuntimeError) as exc:
-            print('Raporlama/dil aktarımı döngüsü ertelendi: '+type(exc).__name__, file=sys.stderr)
+            background_failure('Raporlama ve dil aktarımı', exc, location='reporting_worker')
         if stop.is_set():
             break
         try:
             episode_promotion.cycle(database,asset_root(),stop)
         except (sqlite3.Error,ValueError,OSError,RuntimeError) as exc:
-            print('Yerel organik hazırlık döngüsü ertelendi: '+type(exc).__name__, file=sys.stderr)
+            background_failure('Yerel organik hazırlık', exc, location='reporting_worker')
         if stop.is_set():
             break
         try:
@@ -6068,11 +6389,20 @@ def reporting_worker(stop=None):
                     (lambda prompt: ask_gemini(resolve_live_gemini_tier('lite'), prompt, subject='memory-digest',
                                                purpose='Haftalık hafıza özeti')) if API_KEY else None))
         except (sqlite3.Error, ValueError, OSError, RuntimeError) as exc:
-            print('Karakter/yorum otomasyon döngüsü ertelendi: ' + type(exc).__name__, file=sys.stderr)
+            background_failure('Gündem ve yorum döngüsü', exc, location='reporting_worker')
         stop.wait(60)
 
 
 PERSONAL_WORKERS = 3
+
+
+def background_workers():
+    """L1: masaüstü ve Android başlatıcısının ortak arka plan iş listesi (tek kaynak).
+
+    Her öğe ``stop`` olayıyla çağrılır. S25-b: bağımsız odalar aynı anda çalışsın diye
+    ``PERSONAL_WORKERS`` kadar yürütücü (aşama kirasıyla çakışmaz)."""
+    return [worker, publication_worker, research_worker, reporting_worker, backup_worker,
+            finance_worker] + [personal_worker] * PERSONAL_WORKERS
 
 
 def drive_token_fn():
@@ -6114,10 +6444,107 @@ def mp4_istasyonu_islem(data):
         return mp4_station.status(db, station_addresses())
 
 
+def waiting_stage_ctx(db, work_id, goal_text, explicit_model, route):
+    """L4: bekleyen aşama yeniden kurulurken o anki anahtar ve model seçici (başlatmadaki gibi)."""
+    return atelier_hierarchy._stage_ctx(db, work_id, api_key=API_KEY,
+                                        default_gemini_model=live_default_gemini_model(prefer_pro=False) if API_KEY else '',
+                                        model_resolver=choose_zero_token_stage_model, explicit_model=explicit_model,
+                                        route=route, goal_text=goal_text)
+
+
+atelier_hierarchy.STAGE_CTX = waiting_stage_ctx
+
+
 def backup_cycle(force=False):
     import build_info
+    import backup_archive
     return nightly_backup.cycle(database, DB.parent, drive_token=drive_token_fn(),
-                                version=build_info.VERSION, force=force)
+                                version=build_info.VERSION, force=force, on_error=backup_error,
+                                untouched=lambda: backup_archive.untouched_install(DB.parent))
+
+
+def backup_questions():
+    """L9 (Ö3, Ö54): gece yedeğinin eksiği (parola, Drive için Google) Ayarlar'a yönlendirilmez; Meczup sorar."""
+    import yedek_sorusu
+    try:
+        with database() as db:
+            db.execute('BEGIN IMMEDIATE')
+            return yedek_sorusu.sync(db, DB.parent, drive_token_fn() is not None)
+    except sqlite3.Error:
+        return []
+
+
+def backup_error(message):
+    """L2: gece yedeği hatası hata kaydına düşer (sessiz kalmaz)."""
+    try:
+        with database() as db:
+            error_log.record(db, origin='server', message='Gece yedeği: ' + message, location='nightly_backup.cycle')
+    except sqlite3.Error:
+        pass
+
+
+def restore_notice():
+    """L2 (Ö50): yedekten dönüşte bir kez: neyin yerinde olduğu, neyin yeniden girileceği, neyin durduğu.
+    Kenara alınan boş ilk kurulum klasörü burada (veri açıldıktan sonra) silinir."""
+    import backup_archive
+    path = DB.parent / backup_archive.RESTORE_NOTICE
+    if not path.is_file():
+        return None
+    try:
+        notice = json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        notice = {}
+    missing = []
+    if not secret_store.get_secret(DB.parent, 'gemini'):
+        missing.append('model anahtarı')
+    with database() as db:
+        accounts = db.execute('SELECT COUNT(*) FROM social_accounts WHERE connected=1').fetchone()[0] \
+            if db.execute("SELECT 1 FROM sqlite_master WHERE name='social_accounts'").fetchone() else 0
+        if accounts:
+            missing.append('bağlı hesaplar')
+        if not nightly_backup.password(DB.parent):
+            missing.append('yedek parolası')
+        stopped = db.execute("SELECT COUNT(*) FROM personal_runs WHERE state='blocked'").fetchone()[0] \
+            if db.execute("SELECT 1 FROM sqlite_master WHERE name='personal_runs'").fetchone() else 0
+        when = nightly_backup.stamp_of(notice.get('snapshot') or '')
+        text = ('Yedekten döndüm' + (f" ({when.strftime('%d.%m.%Y')} gecesi)" if when else '')
+                + ': eserler, dosyalar, sohbetler ve hafıza yerinde.')
+        if missing:
+            text += ' Yedeğe girmeyenler: ' + ', '.join(missing) + '; bunları yeniden girmen gerekiyor.'
+        text += ' Güvenlik için dış işleri (yayın, rutin, kaynak izleme) durdurdum'
+        # L8 (Ö50): duran işler Bugün'ün "İşlem gerekiyor" bölümünde (eski metin olmayan "Durdu" satırını anıyordu).
+        text += (f'; {stopped} iş Bugün\'de “İşlem gerekiyor” bölümünde, bakıp sürdürebilirsin.' if stopped else '.')
+        chain_voice.post(db, 'geri-yukleme:' + str(notice.get('at') or ''), text)
+    aside = str(notice.get('aside') or '')
+    if aside.startswith(DB.parent.name + '.ilk-kurulum-') and '/' not in aside:
+        shutil.rmtree(DB.parent.parent / aside, ignore_errors=True)
+    path.unlink(missing_ok=True)
+    return text
+
+
+def restore_here(snapshot):
+    """L2: boş kuruluma, Atölye'yi kapatmadan seçilen geceyi geri açar (Ayarlar'dan ya da Meczup'tan)."""
+    import backup_archive
+    secret = nightly_backup.password(DB.parent)
+    if not secret:
+        raise ValueError('Önce yedek parolasını gir.')
+    if not backup_archive.untouched_install(DB.parent):
+        raise ValueError('Bu Atölye’de kayıt var; yedek yalnız boş kuruluma geri açılır. İstersen geceyi şifreli '
+                         'dosya olarak indirebilirsin.')
+    store, set_id, _ = nightly_backup.available(database, DB.parent, drive_token_fn())
+    work = DB.parent.parent / '.meczup-gece-gecici'
+    work.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=work) as temp:
+        archive = Path(temp) / 'geri.zip'
+        nightly_backup.restore_archive(store, set_id, secret, snapshot, archive)
+        backup_archive.inspect_archive(archive)  # önce boş bir yere açılıp doğrulanır
+        with database_paused():
+            if not backup_archive.untouched_install(DB.parent):
+                raise ValueError('Bu Atölye’de kayıt var; yedek yalnız boş kuruluma geri açılır.')
+            backup_archive.import_archive(archive, DB.parent)
+            initialize()
+    WAKE.set()
+    return {'restored': True, 'snapshot': snapshot}
 
 
 def night_learning_cycle(force=False):
@@ -6125,8 +6552,10 @@ def night_learning_cycle(force=False):
     import gece_ogrenme
     model = free_agent_model()
     call = (lambda prompt: ask_gemini(model, prompt, subject='gece-ogrenme', purpose='Gece öğrenmesi')) if model else None
+    with database() as db:
+        hours = kota_saati.local_hours(db)  # L5: kalan kotayla, yenilenmeden önce, sahibin en az kullandığı saatlerde
     return gece_ogrenme.cycle(database, model_call=call, conditions=nightly_backup.android_conditions, force=force,
-                              root=asset_root())
+                              root=asset_root(), hours=hours)
 
 
 def finance_model_call():
@@ -6153,7 +6582,7 @@ def finance_worker(stop=None):
         try:
             finance_cycle()
         except (sqlite3.Error, OSError, ValueError, RuntimeError) as exc:
-            print('Finans masası: ' + str(exc)[:300], file=sys.stderr)
+            background_failure('Finans masası', exc, location='finance_worker')
         stop.wait(600)
 
 
@@ -6165,13 +6594,14 @@ def backup_worker(stop=None):
     while not stop.is_set():
         try:
             backup_cycle()
+            backup_questions()  # L9: parola ya da Google eksikse Meczup sorar
             nightly_backup.restore_test(database, DB.parent, drive_token=drive_token_fn())  # S29: bir kez
         except (sqlite3.Error, OSError, ValueError, RuntimeError) as exc:
-            print('Gece yedeği: ' + str(exc)[:300], file=sys.stderr)
+            background_failure('Gece yedeği', exc, location='backup_worker')
         try:
             night_learning_cycle()  # GEL-026-B4: ağır öğrenme gündüz değil gece
         except (sqlite3.Error, OSError, ValueError, RuntimeError) as exc:
-            print('Gece öğrenmesi: ' + str(exc)[:300], file=sys.stderr)
+            background_failure('Gece öğrenmesi', exc, location='backup_worker')
         schedule_tick()
         stop.wait(300)
 
@@ -6196,8 +6626,43 @@ def schedule_tick(now=None):
                            if API_KEY else None)
         return missed
     except (sqlite3.Error, OSError, ValueError, RuntimeError) as exc:
-        print('Zamanlı iş izleyicisi: ' + str(exc)[:300], file=sys.stderr)
+        background_failure('Zamanlı iş izleyicisi', exc, location='schedule_tick')
         return []
+
+
+_BACKGROUND_SEEN, _BACKGROUND_SEEN_LOCK = {}, threading.Lock()
+
+
+def _network_only(exc):
+    """Ağ yokken (tablet Wi-Fi'sız, telefon hücresel) olan bağlantı hatası Atölye'nin kusuru değil."""
+    import socket
+    if isinstance(exc, urllib.error.HTTPError):
+        return False
+    if isinstance(exc, urllib.error.URLError):
+        return True
+    return isinstance(exc, (ConnectionError, TimeoutError, socket.gaierror, socket.timeout))
+
+
+def background_failure(label, exc, *, location=''):
+    """L15 (Tur 7 yutulan hatalar): arka plan döngüsünde yakalanan hata sessiz kalmaz, hata kaydına
+    (Gelişim → Hata kaydı) "Arka plan işi" kökeniyle yazılır; aynı hata sayaç artırır. Yalnız ağın
+    olmaması kayda girmez (döngü zaten sonra yeniden dener). Kayıt hiçbir zaman döngüyü düşürmez."""
+    print(label + ': ' + (str(exc) or type(exc).__name__)[:300], file=sys.stderr)
+    if _network_only(exc):
+        return None
+    key, moment = (label, type(exc).__name__), time.monotonic()
+    with _BACKGROUND_SEEN_LOCK:  # sık dönen döngü (yayın işçisi 2 sn) kaydı her turda yazmasın
+        if moment - _BACKGROUND_SEEN.get(key, -1e9) < 300:
+            return None
+        _BACKGROUND_SEEN[key] = moment
+    try:
+        with database() as db:
+            frames = error_log.traceback.extract_tb(exc.__traceback__) if exc.__traceback__ else []
+            stack = '\n'.join(f'{f.filename.rsplit("/", 1)[-1]}:{f.lineno} {f.name}' for f in frames[-12:])
+            return error_log.record(db, origin='worker', message=f'{label}: {type(exc).__name__}: {exc}',
+                                    stack=stack, location=location or label)
+    except Exception:
+        return None
 
 
 def fetch_pricing_page():
@@ -6220,7 +6685,13 @@ def price_watch_tick(now=None, fetch=None):
             db.execute('BEGIN IMMEDIATE')
             return price_watch.compare(db, prices, catalog, now)
     except (OSError, ValueError, sqlite3.Error, urllib.error.URLError) as exc:
-        print('Fiyat denetimi: ' + str(exc)[:200], file=sys.stderr)
+        # L15: başarısızlıkta aralık açılır (1 sa, 2, 4… en çok 1 gün); ağ dışı hata kayda düşer.
+        try:
+            with database() as db:
+                price_watch.failed(db, now)
+        except sqlite3.Error:
+            pass
+        background_failure('Fiyat denetimi', exc, location='price_watch_tick')
         return []
 
 
@@ -6242,7 +6713,7 @@ def update_check_tick(now=None, fetch=None, android=None):
             db.execute('BEGIN IMMEDIATE')
             return guncelleme.record(db, result, now, error)
     except sqlite3.Error as exc:
-        print('Sürüm denetimi: ' + str(exc)[:200], file=sys.stderr)
+        background_failure('Sürüm denetimi', exc, location='update_check_tick')
         return None
 
 
@@ -6251,32 +6722,42 @@ def gece_yedegi_islem(data):
     if action == 'target':
         result = nightly_backup.set_target(database, studio.field(data, 'target', 16))
     elif action == 'password':
+        if 'confirm' in data and data.get('confirm') != data.get('password'):
+            raise ValueError('İki parola aynı değil; yeniden yaz.')  # L2 (Ö53): iki kez yazılır
         result = nightly_backup.set_password(database, DB.parent, data.get('password'))
+        backup_questions()  # L9: Meczup'un parola sorusu kapanır (sıradaki eksik varsa o sorulur)
     elif action == 'snapshots':
-        with database() as db:
-            state = nightly_backup.settings(db)
-        store = nightly_backup.store_for(state, DB.parent, drive_token_fn())
-        store.prepare()
-        return {'snapshots': [{'id': n, 'when': nightly_backup.stamp_of(n).isoformat()}
-                              for n in nightly_backup.snapshots(store, state['set_id'])]}
+        import backup_archive
+        _, _, names = nightly_backup.available(database, DB.parent, drive_token_fn())
+        return {'snapshots': [{'id': n, 'when': nightly_backup.stamp_of(n).isoformat()} for n in names],
+                'restore_here': backup_archive.untouched_install(DB.parent)}
+    elif action == 'restore_here':
+        result = restore_here(studio.field(data, 'snapshot', 40))
     elif action == 'restore':
-        # Yalnız indirilebilir ZIP hazırlar; mevcut veriye dokunmaz. İçe aktarma ayrı, bilinçli adımdır.
+        # Seçilen gece, yedek parolasıyla şifreli dosya olarak indirilir; mevcut veriye dokunmaz (L2, Ö51/Ö52).
+        import archive_stream
         secret = nightly_backup.password(DB.parent)
         if not secret:
             raise ValueError('Yedek parolası bu cihazda kayıtlı değil.')
-        with database() as db:
-            state = nightly_backup.settings(db)
-        store = nightly_backup.store_for(state, DB.parent, drive_token_fn())
-        store.prepare()
+        store, set_id, _ = nightly_backup.available(database, DB.parent, drive_token_fn())
         with tempfile.TemporaryDirectory(prefix='meczup-gece-geri-') as temp:
             out = Path(temp) / 'geri.zip'
-            nightly_backup.restore_archive(store, state['set_id'], secret, studio.field(data, 'snapshot', 40), out)
-            return local_exports.put_file(out, 'Meczup-gece-yedegi.zip')
+            nightly_backup.restore_archive(store, set_id, secret, studio.field(data, 'snapshot', 40), out)
+            sealed = Path(temp) / 'geri.meczup'
+            archive_stream.encrypt_file(out, sealed, secret)
+            return local_exports.put_file(sealed, 'Meczup-gece-yedegi.meczup')
     else:
         raise ValueError('Yedek işlemini seç.')
     WAKE.set()
     with database() as db:
         return {**result, 'status': nightly_backup.status(db, DB.parent)}
+
+
+def room_model_call(model, prompt, work, subject, cap, maximum):
+    """Oda/ajan aşaması: ücretsiz kota bitince odanın payından (aylık bütçenin %80'i) ücretliye geçebilir (L5)."""
+    with paid_scope('room'):
+        return ask_gemini(model, prompt, work=work, subject=subject, purpose='Süreli çalışma taslağı',
+                          required_cap=cap, maximum_approved=maximum)
 
 
 def personal_worker(stop=None):
@@ -6289,33 +6770,32 @@ def personal_worker(stop=None):
             yield_to_chat(stop)  # M13: sahip sohbet ederken yeni tur başlamaz
             try:
                 step=personal_runtime.cycle(database,asset_root(),worker=identity,stop=stop,
-                    model_call=lambda model,prompt,work,subject,cap,maximum:ask_gemini(model,prompt,work=work,
-                        subject=subject,purpose='Süreli çalışma taslağı',required_cap=cap,maximum_approved=maximum))
+                    model_call=room_model_call)
                 if not isinstance(step,dict) or step.get('kind') in ('idle','position_busy','waiting'):
                     break
             except (sqlite3.Error,OSError,ValueError,RuntimeError) as exc:
-                print('Kişisel çalışma döngüsü: '+str(exc)[:400],file=sys.stderr)
+                background_failure('Kişisel çalışma döngüsü', exc, location='personal_worker')
                 break
         try:
             final_read_cycle()
         except (sqlite3.Error,OSError,ValueError,RuntimeError) as exc:
-            print('Meczup son paket okuması: '+str(exc)[:400],file=sys.stderr)
+            background_failure('Meczup son paket okuması', exc, location='personal_worker')
         try:  # GEL-026-D1: vakti gelen zamanlı iş (her pazartesi bülten…) Meczup işi olarak yeniden açılır
             with database() as db:
                 db.execute('BEGIN IMMEDIATE')
                 zamanli_is.cycle(db)
         except (sqlite3.Error,OSError,ValueError,RuntimeError) as exc:
-            print('Zamanlı işler: '+str(exc)[:400],file=sys.stderr)
+            background_failure('Zamanlı işler', exc, location='personal_worker')
         try:
             plan_wait_cycle()
         except (sqlite3.Error,OSError,ValueError,RuntimeError) as exc:
-            print('Meczup bekleyen planlar: '+str(exc)[:400],file=sys.stderr)
+            background_failure('Meczup bekleyen planlar', exc, location='personal_worker')
         try:  # duran iş sessiz kalmaz: haber + işlenmemiş istekte kendiliğinden yeniden deneme
             with database() as db:
                 db.execute('BEGIN IMMEDIATE')
                 stopped_runs.cycle(db)
         except (sqlite3.Error,OSError,ValueError,RuntimeError) as exc:
-            print('Duran işler: '+str(exc)[:400],file=sys.stderr)
+            background_failure('Duran işler', exc, location='personal_worker')
         suno_tick()
         stop.wait(1)
 
@@ -6352,7 +6832,8 @@ def plan_wait_cycle():
     """M2b: modele ulaşılamadığı için bekleyen işler; vakti gelince yeniden planlanır. Plan kurulunca iş
     başlar, sohbet satırı "çalışıyor"a döner ve Meczup aynı sohbette tek satırla haber verir."""
     with database() as db:
-        rows=meczup_planner.due(db)
+        db.execute('BEGIN IMMEDIATE')
+        rows=meczup_planner.claim_due(db)  # L7 (K11): satırı yalnız bir yürütücü alır
     for row in rows:
         try:
             payload=json.loads(row['payload'])
@@ -6382,12 +6863,8 @@ def plan_wait_cycle():
             line=(result.get('room_plan') or {}).get('line') or ''
             db.execute("UPDATE meczup_chat_launches SET state='launched',run=?,work=?,summary=?,updated=? WHERE run=?",
                        (result['run'],result['work'],line[:400],studio.stamp(),meczup_intent.WAIT_PREFIX+row['id']))
-            title=db.execute('SELECT title FROM works WHERE id=?',(result['work'],)).fetchone()
-            if not row['tries']:
-                continue  # M13: plan arka planda hemen kuruldu; ayrı haber yok (iş satırı "çalışıyor"a döner)
-            chain_voice.post(db,f"plan-kuruldu:{row['id']}",chain_voice.line(
-                '',title[0] if title else '',f"Modele ulaştım; “{goal}” için planı kurup işi başlattım. "
-                +meczup_intent._short_summary(line)+'.',ask=False))
+            # L8 (Ö13): plan kurulunca sohbete ara haber yok ("Modele ulaştım; planı kurdum…"); iş satırı
+            # "Plan bekliyor"dan "İş başladı"ya döner, sonuç geldiğinde sohbete düşer.
 
 
 def x_account():
@@ -6688,6 +7165,7 @@ def reschedule_social_check(db, entry, exc):
 def publication_tick():
     with database() as db:
         db.execute('BEGIN IMMEDIATE')
+        hak_kapisi.hold_publications(db)  # L10 (K13): yayın döngüsü de hak kapısından geçer
         entry = studio.advance_publications(db)
         check = False
         if not entry:
@@ -6771,11 +7249,13 @@ def publication_worker_cycle():
         publication_tick()
         calendar_tick()
         dis_servisler.run_mirrors(database, DB.parent, asset_root())
-    except sqlite3.Error:
+    except sqlite3.Error as exc:
         error = 'Takvim veritabanı işlemi tamamlanamadı.'
+        background_failure('Yayın takvimi', exc, location='publication_worker')
     except Exception as exc:
-        # Error text from a provider can include account or request details.
+        # Error text from a provider can include account or request details (kayıt ayıklanarak yazılır).
         error = 'Beklenmeyen işçi hatası · ' + type(exc).__name__
+        background_failure('Yayın ve takvim işçisi', exc, location='publication_worker')
     else:
         with publication_health_lock:
             publication_health.update(started_at=None, last_success=studio.stamp(), consecutive_errors=0)
@@ -6859,15 +7339,9 @@ def main():
     if PHONE_REMOTE_URL:
         phone_server = ThreadingHTTPServer(('127.0.0.1', args.phone_port), PhoneHandler)
         threading.Thread(target=phone_server.serve_forever, daemon=True).start()
-    threading.Thread(target=worker, daemon=True).start()
-    threading.Thread(target=publication_worker, daemon=True).start()
-    threading.Thread(target=research_worker, daemon=True).start()
-    threading.Thread(target=reporting_worker, daemon=True).start()
-    threading.Thread(target=backup_worker, daemon=True).start()
-    threading.Thread(target=finance_worker, daemon=True).start()
-    # S25-b: bağımsız odalar aynı anda çalışsın diye birden çok yürütücü (aşama kirasıyla çakışmaz).
-    for _ in range(PERSONAL_WORKERS):
-        threading.Thread(target=personal_worker, daemon=True).start()
+    stop = threading.Event()
+    for target in background_workers():
+        threading.Thread(target=target, args=(stop,), daemon=True).start()
     print(f'Atölye   http://127.0.0.1:{args.port}', flush=True)
     if args.lan:
         print(f'Telefon  {PHONE_LAN_URL}', flush=True)

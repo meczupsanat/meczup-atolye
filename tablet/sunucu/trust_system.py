@@ -137,12 +137,32 @@ def _bare(word):
 # Eskiden üst üste binen ikililer (Dragons Team, Team Up, Up With) ad sanılıyordu. Artık büyük harfli sözcük
 # dizisi bağlaç/ilgeç ve bilinen sözcüklerde bölünür; 2–3 sözcüklük parça ad soyad sayılır, daha uzun parça
 # tek bir ad öbeği olarak bir kez yazılır (paylaşım yine sana sorulur, güvenlik gevşemez).
+# L11 (Ö21): dört ve daha uzun öbekte yalnız baştaki iki sözcük; kurum sözcüklü öbek ve satır sonu yayıncı sayılmaz.
 NAME_BREAKERS = {
     'up', 'with', 'the', 'and', 'of', 'for', 'in', 'on', 'to', 'a', 'an', 'at', 'by', 'from', 'as',
     'is', 'are', 'its', 'his', 'her', 'their', 'new', 'vs', 'feat', 'ft', 'after', 'over', 'into', 'about',
     'how', 'why', 'what', 'who', 'will', 'says', 'said', 'announces', 'releases', 'release', 'reveals',
-    'de', 'da', 'ile', 'icin', 'gibi', 'daha', 'en', 'cok',
+    'de', 'da', 'ile', 'icin', 'gibi', 'daha', 'en', 'cok', 'team', 'teams',
 }
+
+# L11 (Ö21): kurum, yayın ve yer adı belirten sözcük geçen öbek kişi değildir ("Federal Reserve Board").
+ORG_WORDS = {
+    'reserve', 'board', 'committee', 'bank', 'ministry', 'university', 'association', 'festival', 'records',
+    'council', 'agency', 'office', 'foundation', 'institute', 'museum', 'news', 'times', 'magazine', 'journal',
+    'post', 'daily', 'group', 'inc', 'ltd', 'corp', 'company', 'studios', 'media', 'network', 'tv', 'radio',
+    'haber', 'haberleri', 'gazetesi', 'dergisi', 'bakanligi', 'belediyesi', 'universitesi', 'vakfi', 'dernegi',
+    'muzesi', 'festivali', 'kurulu', 'kurumu', 'bankasi', 'meclisi', 'baskanligi', 'odasi', 'magazin', 'ajansi',
+}
+# Satır sonundaki yayıncı ("… - People", "… | Reuters") başlığın parçası değildir.
+# Ad soyad gibi duran sonek ("- Sezen Aksu") silinmez: yalnız tek sözcük ya da kurum sözcüklü sonek yayıncıdır.
+_PUBLISHER_TAIL = re.compile(r'\s+[-–—|]\s+([^-–—|\n]{2,60})$', re.M)
+
+
+def _drop_publisher(text):
+    def cut(match):
+        words = match.group(1).split()
+        return '' if len(words) == 1 or any(_bare(w) in ORG_WORDS for w in words) else match.group(0)
+    return _PUBLISHER_TAIL.sub(cut, text)
 
 
 def real_person_hits(db, text):
@@ -151,6 +171,7 @@ def real_person_hits(db, text):
     allowed = set(COMMON_CAPS) | NAME_BREAKERS
     for value in _titles(db):
         allowed.update(_bare(w) for w in re.findall(r"[^\s.,;:!?()\"“”«»·—–-]+", value))
+    text = _drop_publisher(text)
     runs, run, last_end = [], [], None
     for match in _NAME_WORD.finditer(text):
         word = _bare(match.group(0))
@@ -164,7 +185,12 @@ def real_person_hits(db, text):
         last_end = match.end()
     if len(run) >= 2:
         runs.append(run)
-    hits += [' '.join(r) for r in runs]
+    for r in runs:
+        if any(_bare(w) in ORG_WORDS for w in r):
+            continue
+        # İngilizce başlıkta ad, ardından gelen büyük harfli fiil/nesneyle tek öbek olur
+        # ("Benny Blanco Spotted Kissing"): dört ve daha uzun öbekte ad, baştaki iki sözcüktür.
+        hits.append(' '.join(r[:2] if len(r) >= 4 else r))
     return list(dict.fromkeys(hits))[:4]
 
 
@@ -465,7 +491,9 @@ def always_reasons(db, *, text='', reply_text='', work='', category='', kinds=()
         for pattern in patterns:
             match = pattern.search(folded)
             if match:
-                add(key, match.group(0).strip())
+                # L21 (Tur 5 küçüğü): gerekçede sahibin gördüğü yazım (Türkçe karakterli), katlanmış hâli değil.
+                same = len(folded) == len(blob)
+                add(key, (blob[match.start():match.end()] if same else match.group(0)).strip())
                 break
     if str(category or '').strip().lower() in GRIEF_CATEGORIES:
         add('aci_gundem', category)

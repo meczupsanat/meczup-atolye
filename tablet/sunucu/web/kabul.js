@@ -52,6 +52,49 @@ function acceptanceKeepAboveBottom(dock) {
   window.addEventListener('resize', place);
 }
 
+// L14 (K2): panel ve hapı incelenen pencerenin üstüne binmez. Panel açık kenar rayının (Bugün / Ayarlar)
+// yanına oturur; açık pencere (Başlangıç hafızası, Eserler, Bağlantılar…) panelin kapladığı şeridi boş bırakıp
+// kalan alanda açılır. Sahip pencereyi elle taşıdıysa (window-positioned) yerine dokunulmaz.
+function acceptanceReserve() {
+  const dock = document.getElementById('acceptance-dock');
+  const body = document.body;
+  const clear = () => {
+    body.classList.remove('acceptance-reserve');
+    body.style.removeProperty('--acceptance-reserve-left');
+    body.style.removeProperty('--acceptance-reserve-right');
+  };
+  if (!dock) return clear();
+  const right = dock.classList.contains('acceptance-right');
+  const rail = document.querySelector(right ? '.desk-rail.desk-rail-right' : '.desk-rail:not(.desk-rail-right)');
+  let inset = 12;
+  if (rail && rail.classList.contains('is-open')) {
+    const box = rail.getBoundingClientRect();
+    inset = Math.round((right ? window.innerWidth - box.left : box.right) + 12);
+  }
+  dock.style.setProperty(right ? '--acceptance-right' : '--acceptance-left', inset + 'px');
+  dock.style.removeProperty(right ? '--acceptance-left' : '--acceptance-right');
+  if (dock.hidden || body.classList.contains('phone')) return clear();
+  const box = dock.getBoundingClientRect();
+  if (!box.width) return clear();
+  const reserve = Math.round((right ? window.innerWidth - box.left : box.right) + 12);
+  body.style.setProperty('--acceptance-reserve-left', right ? '0px' : reserve + 'px');
+  body.style.setProperty('--acceptance-reserve-right', right ? reserve + 'px' : '0px');
+  body.classList.add('acceptance-reserve');
+}
+
+function acceptanceWatchPlace(dock) {
+  const again = () => requestAnimationFrame(acceptanceReserve);
+  if (typeof ResizeObserver === 'function') new ResizeObserver(again).observe(dock);
+  if (typeof MutationObserver === 'function') {
+    new MutationObserver(again).observe(dock, {attributes: true, attributeFilter: ['hidden', 'class']});
+    for (const rail of document.querySelectorAll('.desk-rail')) {
+      new MutationObserver(again).observe(rail, {attributes: true, attributeFilter: ['class']});
+      rail.addEventListener('transitionend', again);
+    }
+  }
+  window.addEventListener('resize', again);
+}
+
 function acceptanceDock() {
   let dock = document.getElementById('acceptance-dock');
   if (!dock) {
@@ -61,6 +104,7 @@ function acceptanceDock() {
     dock.hidden = true;
     document.body.append(dock);
     acceptanceKeepAboveBottom(dock);
+    acceptanceWatchPlace(dock);
   }
   dock.classList.toggle('acceptance-right', acceptancePref('side') === 'right');
   return dock;

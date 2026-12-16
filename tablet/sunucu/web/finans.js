@@ -116,7 +116,7 @@ async function financeDesk(host) {
       const rate = s.class === 'faiz';
       const change = v => v === null || v === undefined ? '—' : (v > 0 ? '+' : '') + v.toFixed(2).replace('.', ',') + (rate ? ' p' : '%');
       const tr = element('tr');
-      for (const cell of [s.label, s.last.toLocaleString('tr-TR', {maximumFractionDigits: s.last < 10 ? 4 : 2}),
+      for (const cell of [s.label, s.last.toLocaleString(ekranYereli(), {maximumFractionDigits: s.last < 10 ? 4 : 2}),
         change(s.d1), change(s.w1), change(s.m1), s.rsi14 ?? '—', s.trend]) tr.append(element('td', String(cell)));
       table.append(tr);
     }

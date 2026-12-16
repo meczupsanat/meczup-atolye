@@ -50,7 +50,7 @@ finally:fx.doCleanups()
  await page.getByRole('button',{name:'Olayı inceleme kutusuna al',exact:true}).click();await page.getByText('Kaydedildi.',{exact:true}).waitFor();
  // Rutin görünümü kayıttan sonra olayla yeniden çizilir; açık bölüm o an kapanabilir (CI'da aralıklı yarış).
  // Açıp tıklama hedef görünene kadar birkaç kez denenir (bekleme noktası sağlamlaştırıldı, 9 Aralık).
- const openEvent=async ready=>{for(let i=0;i<10;i++){try{const item=page.getByText('Örnek resmi olay · revizyon 1',{exact:true});if(await ready.isVisible())return;if(!await item.isVisible())await page.getByText('Diğer kaynaklar (1)',{exact:true}).click({timeout:2000});await item.click({timeout:2000});await ready.waitFor({timeout:2000});return;}catch{await page.waitForTimeout(300);}}throw new Error('Kaynak olayı açılamadı');};
+ const openEvent=async ready=>{for(let i=0;i<10;i++){try{const item=page.getByText('Örnek resmi olay',{exact:true});if(await ready.isVisible())return;if(!await item.isVisible())await page.getByText('Diğer kaynaklar (1)',{exact:true}).click({timeout:2000});await item.click({timeout:2000});await ready.waitFor({timeout:2000});return;}catch{await page.waitForTimeout(300);}}throw new Error('Kaynak olayı açılamadı');};
  await openEvent(page.getByRole('button',{name:'Fırsata bağla',exact:true}));
  await page.getByRole('button',{name:'Fırsata bağla',exact:true}).click();
  await openEvent(page.getByText('Fırsata bağlandı.',{exact:true}));
@@ -61,7 +61,11 @@ finally:fx.doCleanups()
  assert.equal(await page.getByRole('button',{name:'Bu kaynağı şimdi tara',exact:true}).count(),0);
  assert.equal(await page.getByRole('button',{name:'Güvenli yerel kuyruğu işle / görünümü yenile',exact:true}).count(),0);
  await page.getByText('Rutinler kapalı: taranmıyor',{exact:false}).waitFor();
- await page.evaluate(()=>showProviderCapabilities());await page.getByText('Gemini ses dökümü · Sağlayıcı erişimi yok',{exact:true}).waitFor();
- assert.deepEqual(errors,[]);console.log('PASS: normal two-step work navigation, KURGU-01, persistent DOCX, batch upload/long names, 390px/MatePad/200%/keyboard, manual source archive, provider status; no outside requests.');
+ // L19 (Ö58): sağlayıcı durumu elle doldurulmaz; Bağlantılar her bağlantının durumunu kendisi gösterir, Lyria yok.
+ await page.evaluate(()=>showConnections());const modelRow=page.locator('#desk-content details[data-baglanti="model"] > summary');
+ await modelRow.waitFor();assert.match(await modelRow.innerText(),/Model · Gemini · bağlı değil · anahtar bekliyor/);
+ assert.equal(await page.getByText('Hesap doğrulama kaydını güncelle',{exact:true}).count(),0);assert.equal(await page.getByText(/Lyria/).count(),0);
+ await page.evaluate(()=>showFileFormats());await page.getByRole('heading',{name:'Dosya biçimleri',exact:true}).waitFor();
+ assert.deepEqual(errors,[]);console.log('PASS: normal two-step work navigation, KURGU-01, persistent DOCX, batch upload/long names, 390px/MatePad/200%/keyboard, manual source archive, connection status; no outside requests.');
  }finally{await browser?.close();fixture.kill('SIGTERM');}
 })().catch(e=>{console.error(e);process.exitCode=1;});

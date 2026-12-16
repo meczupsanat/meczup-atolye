@@ -61,6 +61,12 @@ class SohbetTest(unittest.TestCase):
             return json.load(response)['unresolved_requests']
 
     def test_chat_attachment_goes_to_the_conversation_work_and_becomes_one_turn(self):
+        # L6 (K7): eser sohbetten gelir (az önce Eşik konuşuldu); bağlam yoksa dosya bekler ve Meczup sorar
+        # (test_l6_eser_yapismasi). Eskiden bağlamsız dosya da son esere sessizce giriyordu.
+        with atolye.database() as db:
+            db.execute('INSERT INTO meczup_conversation VALUES(?,?,?,?,?,?,?,?,?)',
+                       ('t' * 32, 'u' * 32, 'Eşik’in güftesini konuşalım', 'Olur.', 'local', '', 0, '',
+                        studio.stamp()))
         query = urlencode({'name': 'gufte.txt', 'chat_attach': '1', 'request_id': 'c' * 32})
         result = self.post('/api/eser-dosya?' + query, 'Gölgenin içinde bir ses\n'.encode(), 'application/octet-stream')
         with atolye.database() as db:

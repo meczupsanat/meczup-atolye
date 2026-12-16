@@ -120,7 +120,10 @@ class OwnerPathBinds(unittest.TestCase):
         self.assertIn('Açılmayan: Sosyal Medya (sen istemedin)', line)
         self.assertIn("Bölüm kapağı için Görsel ve Kurgu'yu da ekleyeyim mi?", line)
         self.assertTrue(contract['room_plan']['planner']['owner_path'])
-        self.assertIn('Senin yolun', reply['reply'])
+        # L8 (Ö13): sahibin yolu iş satırında görünür; cevapta yalnız sahibe soru (oda önerisi) kalır.
+        self.assertIn('Senin yolun', reply['launch']['summary'])
+        self.assertNotIn('Senin yolun', reply['reply'])
+        self.assertIn("Bölüm kapağı için Görsel ve Kurgu'yu da ekleyeyim mi?", reply['reply'])
         # Malzeme: sahibin talimatı güvenilir, yolu bağlayıcı olarak gider.
         prompt = self.calls[0][1]
         self.assertIn('"sahibin_talimatı"', prompt)

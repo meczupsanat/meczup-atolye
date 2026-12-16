@@ -198,10 +198,21 @@ def record(db, identity, work, subject, purpose, model, state, micros, note=''):
                (identity, work, subject, purpose, model, state, micros, None, None, note, studio.stamp()))
 
 
+class BudgetExceeded(RuntimeError):
+    """L5: aylık ücretli model bütçesi doldu; Meczup sahibe aşımı sorar (``butce_asimi``)."""
+
+
+NOT_PROCESSED = 'İşlenmedi'  # L5 (Ö46): 429/404 — istek işlenmedi, "Tamamlandı" sayılmaz
+
+
 @contextmanager
 def reserve(database, work, subject, purpose, model, maximum, *, required_cap=None, free_resource=None, now_iso=None):
+    """Çağrıdan önce kayıt ve bütçe kapısı. ``maximum == 0`` ücretsiz katman çağrısıdır (L5): aylık ücretli
+    tavana takılmaz, yalnız ücretsiz kaynak freni (%99) sayılır; ücretli çağrı o frene sayılmaz."""
     import math
     identity = studio.identifier()
+    paid = maximum != 0
+    over = False
     reason = ''
     now_str = now_iso or studio.stamp()
     with database() as db:
@@ -225,14 +236,14 @@ def reserve(database, work, subject, purpose, model, maximum, *, required_cap=No
             elif maximum > cap - spent:
                 reason = 'Model bütçesi bu istek için yetersiz. Ayarlar → Kurallar ve kurulum’dan sınırı kontrol et.'
         # K4 Layer 2: Enforce monthly and per-work spending caps from autonomy_settings when no explicit model_budgets cap overrides
-        if not reason and cap is None and db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='autonomy_settings'").fetchone():
+        # L5 (soru 7): eser başı tavan kalktı; yalnız aylık tavan (ücretli çağrıya) uygulanır.
+        if not reason and paid and cap is None and db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='autonomy_settings'").fetchone():
             k4 = db.execute('SELECT * FROM autonomy_settings WHERE id=1').fetchone()
             if k4:
                 k4 = dict(k4)
                 m_cap = int(k4['layer2_monthly_cap_micros'] or 0)
                 if m_cap > 0 and k4.get('overage_month') == now_str[:7]:
                     m_cap += max(0, int(k4.get('overage_extra_micros') or 0))  # S4 one-time owner overage
-                w_cap = int(k4['layer2_work_cap_micros'] or 0)
                 est = maximum if (type(maximum) is int and maximum > 0) else 0
                 if m_cap > 0:
                     month_spent = db.execute(
@@ -241,21 +252,16 @@ def reserve(database, work, subject, purpose, model, maximum, *, required_cap=No
                     ).fetchone()[0]
                     if (est > 0 and month_spent + est > m_cap) or (month_spent >= m_cap and month_spent > 0):
                         reason = f"K4 aylık ücretli model üst sınırı (${m_cap / 1_000_000:.2f}) aşılıyor; sahip onayı gerekir."
-                if not reason and work and w_cap > 0:
-                    work_spent = db.execute(
-                        "SELECT COALESCE(SUM(micros),0) FROM model_usage WHERE work=? AND state NOT IN ('Bütçe bekliyor','cancelled')",
-                        (work,),
-                    ).fetchone()[0]
-                    if (est > 0 and work_spent + est > w_cap) or (work_spent >= w_cap and work_spent > 0):
-                        reason = f"K4 eser başı ücretli model üst sınırı (${w_cap / 1_000_000:.2f}) aşılıyor; sahip onayı gerekir."
-        tracked = free_resource if free_resource is not None else ('gemini_free' if str(model or '').startswith('gemini-') else '')
+                        over = True
+        tracked = free_resource if free_resource is not None else (
+            'gemini_free' if not paid and str(model or '').startswith('gemini-') else '')
         if not reason and tracked and db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='orchestra_free_limits'").fetchone():
             lim = db.execute('SELECT label, period, limit_units, used_units, updated FROM orchestra_free_limits WHERE resource=?', (tracked,)).fetchone()
             if lim:
                 period = str(lim['period'] or 'daily').strip().lower()
                 prev_u = str(lim['updated'] or '')
                 reset = (
-                    (period == 'daily' and prev_u[:10] and prev_u[:10] != now_str[:10])
+                    (period == 'daily' and prev_u[:10] and _day_key(tracked, prev_u) != _day_key(tracked, now_str))
                     or (period == 'monthly' and prev_u[:7] and prev_u[:7] != now_str[:7])
                     or (period == 'hourly' and prev_u[:13] and prev_u[:13] != now_str[:13])
                 )
@@ -269,13 +275,32 @@ def reserve(database, work, subject, purpose, model, maximum, *, required_cap=No
         record(db, identity, work, subject, purpose, model,
                'Bütçe bekliyor' if reason else 'Çalışıyor', maximum, reason)
     if reason:
-        raise RuntimeError(reason)
+        raise (BudgetExceeded if over else RuntimeError)(reason)
     try:
         yield identity
     finally:
         with database() as db:
             db.execute("UPDATE model_usage SET state='Belirsiz', note=? WHERE id=? AND state='Çalışıyor'",
                        ('Sağlayıcı kullanım bilgisi alınamadı. Tekrar denemeden önce kontrol et.', identity))
+
+
+def _day_key(resource, stamp):
+    """Günlük sayacın günü: Gemini ücretsiz kotası Pasifik gece yarısı yenilenir (L5 kota saati)."""
+    if resource == 'gemini_free':
+        try:
+            import kota_saati
+            moment = datetime.fromisoformat(stamp)
+            return kota_saati.quota_day(moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc))
+        except ValueError:
+            pass
+    return stamp[:10]
+
+
+def not_processed(database, identity, note):
+    """L5 (Ö46): sağlayıcı isteği reddetti (429/404); ücret yok, kayıt "Tamamlandı" değil."""
+    with database() as db:
+        db.execute("UPDATE model_usage SET state=?, micros=0, note=? WHERE id=? AND state='Çalışıyor'",
+                   (NOT_PROCESSED, note, identity))
 
 
 def finish(database, identity, micros, input_tokens=None, output_tokens=None, note=''):

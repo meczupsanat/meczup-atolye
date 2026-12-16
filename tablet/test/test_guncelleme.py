@@ -114,6 +114,90 @@ class UpdateCheckTests(unittest.TestCase):
             self.assertEqual(guncelleme._token(temp), 'github_pat_' + 'y' * 30)
 
 
+class PrivateRepoTests(unittest.TestCase):
+    """L13 (Ö55): depo Private olunca sürüm denetimi susmaz; hatası Bugün'e tek satır düşer."""
+
+    def test_private_repo_errors_say_what_the_token_needs(self):
+        self.assertEqual(guncelleme.http_reason(404, False), guncelleme.NO_ACCESS)
+        self.assertEqual(guncelleme.http_reason(404, True), guncelleme.NO_PERMISSION)
+        self.assertEqual(guncelleme.http_reason(403, True), guncelleme.NO_PERMISSION)
+        self.assertEqual(guncelleme.http_reason(401, True), guncelleme.BAD_TOKEN)
+        limited = guncelleme.http_reason(403, False, {'x-ratelimit-remaining': '0'})
+        self.assertIn('okuma sınırı', limited)
+        self.assertFalse(guncelleme.needs_owner(limited))
+        self.assertTrue(all(guncelleme.needs_owner(e) for e in guncelleme.OWNER_ERRORS))
+        self.assertIn('Actions ve Contents', guncelleme.NO_ACCESS)
+
+    def test_http_error_from_github_becomes_the_owner_sentence(self):
+        import io
+        import urllib.error
+        from unittest import mock
+        error = urllib.error.HTTPError('https://api.github.com/x', 404, 'Not Found', {}, io.BytesIO(b''))
+        with mock.patch('urllib.request.urlopen', side_effect=error):
+            with self.assertRaises(ValueError) as caught:
+                guncelleme._get('https://api.github.com/x')
+            self.assertEqual(str(caught.exception), guncelleme.NO_ACCESS)
+            with self.assertRaises(ValueError) as caught:
+                guncelleme._get('https://api.github.com/x', 'github_pat_' + 'x' * 30)
+            self.assertEqual(str(caught.exception), guncelleme.NO_PERMISSION)
+
+    def test_owner_error_reaches_today_at_once_and_clears_on_success(self):
+        import desk_overview
+        db = fresh_db()
+        guncelleme.record(db, {'version': build_info.VERSION, 'code': build_info.VERSION_CODE}, NOW)
+        guncelleme.record(db, None, NOW + timedelta(hours=6), error=guncelleme.NO_ACCESS)
+        state = guncelleme.status(db, NOW + timedelta(hours=6))
+        self.assertTrue(state['attention'])
+        self.assertEqual(state['latest'], build_info.VERSION)  # son bilinen sürüm hatada silinmez
+        brief = desk_overview.daily_brief(db, NOW + timedelta(hours=6))
+        text = ' '.join(brief['lines']) if isinstance(brief, dict) else str(brief)
+        self.assertEqual(text.count('Yeni sürüm denetimi yapılamadı'), 1)
+        self.assertNotIn('Ayarlar →', text)
+        guncelleme.record(db, {'version': build_info.VERSION, 'code': build_info.VERSION_CODE}, NOW + timedelta(hours=12))
+        self.assertFalse(guncelleme.status(db, NOW + timedelta(hours=12))['attention'])
+
+    def test_network_error_stays_quiet_for_a_day(self):
+        db = fresh_db()
+        guncelleme.record(db, None, NOW, error='<urlopen error [Errno -2] Name or service not known>')
+        guncelleme.record(db, None, NOW + timedelta(hours=18), error='<urlopen error timed out>')
+        self.assertFalse(guncelleme.status(db, NOW + timedelta(hours=18))['attention'])
+        state = guncelleme.status(db, NOW + timedelta(hours=24))
+        self.assertTrue(state['attention'])
+        self.assertIn('bir gündür', state['line'])
+        self.assertIn('kendisi yeniden deniyor', state['line'])
+
+    def test_older_install_without_the_new_column_is_upgraded(self):
+        db = sqlite3.connect(':memory:')
+        db.row_factory = sqlite3.Row
+        db.execute("CREATE TABLE update_checks(id INTEGER PRIMARY KEY CHECK(id=1), checked TEXT NOT NULL, "
+                   "version TEXT NOT NULL DEFAULT '', code INTEGER NOT NULL DEFAULT 0, run_id INTEGER NOT NULL DEFAULT 0, "
+                   "error TEXT NOT NULL DEFAULT '')")
+        db.execute("INSERT INTO update_checks(id,checked,error) VALUES(1,?,?)", (NOW.isoformat(), 'eski'))
+        guncelleme.initialize(db)
+        self.assertIn('Yeni sürüm denetimi yapılamadı', guncelleme.status(db, NOW)['line'])
+
+
+class RetryTests(unittest.TestCase):
+    """L13: "Güncelle"den sonra sürüm kurulmadıysa satır bir süre sonra yeniden açılır (tek dokunuş tekrar denenir)."""
+
+    def test_unfinished_update_reopens_after_a_while(self):
+        db = fresh_db()
+        newer = {'version': '0.87-test.1', 'code': build_info.VERSION_CODE + 1}
+        key = guncelleme.record(db, newer, NOW)
+        owner_actions.decide(db, 'oto:' + key, 'apply')
+        decided = db.execute('SELECT decided FROM owner_actions WHERE id=?', (key,)).fetchone()[0]
+        when = datetime.fromisoformat(decided)
+        self.assertIsNone(guncelleme.record(db, newer, when + timedelta(hours=1)))
+        again = guncelleme.record(db, newer, when + timedelta(hours=guncelleme.RETRY_HOURS, minutes=1))
+        self.assertTrue(again)
+        item = next(i for i in owner_actions.pending(db, 'tablet') if i['remedy'] == 'guncelleme')
+        self.assertIn('Önceki “Güncelle” bu sürümü kurmadı', item['detail'])
+        self.assertFalse(owner_actions.notices(db))  # "Termux'ta başladı" bildirimi de kalkar
+        # Kurulunca hiçbir satır kalmaz.
+        guncelleme.record(db, {'version': '0.87-test.1', 'code': build_info.VERSION_CODE}, when + timedelta(hours=9))
+        self.assertFalse(owner_actions.pending(db, 'tablet'))
+
+
 class UpdateWiringTests(unittest.TestCase):
     def test_tick_runs_only_on_android_and_records_result(self):
         import atolye
@@ -123,7 +207,9 @@ class UpdateWiringTests(unittest.TestCase):
         self.assertIn('guncelleme.initialize(db)', source)
 
     def test_android_bridge_validates_version_and_starts_existing_termux_script(self):
-        java = (TABLET / 'app/src/main/java/sanat/meczup/tablet/TabletActivity.java').read_text(encoding='utf-8')
+        # L13: Termux komutu TermuxUpdate.java'ya taşındı (hizmet başlatır); iki dosya birlikte denetlenir.
+        base = TABLET / 'app/src/main/java/sanat/meczup/tablet'
+        java = (base / 'TabletActivity.java').read_text(encoding='utf-8') + (base / 'TermuxUpdate.java').read_text(encoding='utf-8')
         self.assertIn('"AtolyeUpdate"', java)
         self.assertIn('com.termux.app.RunCommandService', java)
         self.assertIn('UPDATE_VERSION.matcher(version).matches()', java)
@@ -142,6 +228,68 @@ class UpdateWiringTests(unittest.TestCase):
         self.assertLess(start, js.index("await api('/api/model-bildirim'", start))
         self.assertIn('window.AtolyeUpdate', js)
         self.assertIn('Güncelleme yalnız tabletteki Atölye uygulamasından başlar.', js)
+
+
+class SigningPasswordTests(unittest.TestCase):
+    """L13 (sahip kararı 2): imza parolası cihaz kasasında; "Güncelle" tek dokunuş."""
+
+    def test_password_goes_to_the_vault_and_never_comes_back_over_http(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as temp:
+            data = Path(temp) / 'Meczup'
+            data.mkdir()
+            self.assertEqual(guncelleme.signing_state(data), 'missing')
+            self.assertEqual(guncelleme.signing_password(temp), '')
+            with self.assertRaises(ValueError):
+                guncelleme.signing_action(data, {'action': 'signing_password', 'password': 'abc', 'confirm': 'abd'})
+            with self.assertRaises(ValueError):
+                guncelleme.signing_action(data, {'action': 'signing_password', 'password': 'a\nb', 'confirm': 'a\nb'})
+            result = guncelleme.signing_action(data, {'action': 'signing_password', 'password': "p a'r$", 'confirm': "p a'r$"})
+            self.assertEqual(result, {'signing': 'saved'})  # parola cevapta yok
+            self.assertEqual(guncelleme.signing_state(data), 'saved')
+            self.assertEqual(guncelleme.signing_password(temp), "p a'r$")  # Java köprüsü: files_dir/Meczup
+            self.assertNotIn(b"p a'r$", b''.join(f.read_bytes() for f in data.rglob('*') if f.is_file()))
+            guncelleme.signing_action(data, {'action': 'signing_forget'})
+            self.assertEqual(guncelleme.signing_state(data), 'missing')
+
+    def test_endpoint_is_tablet_only_and_today_item_carries_what_the_button_needs(self):
+        import atolye
+        self.assertIn('/api/guncelleme-islem', atolye.STUDIO_POST)
+        phone = set().union(*(v for k, v in vars(atolye).items() if k.startswith('PHONE_') and isinstance(v, (set, dict))))
+        self.assertNotIn('/api/guncelleme-islem', phone)
+        source = (TABLET / 'sunucu' / 'atolye.py').read_text(encoding='utf-8')
+        start = source.index("actions=[{'kind':'owner_action'")
+        block = source[start:source.index('for a in owner_actions.pending', start)]
+        for needed in ("'client_device'", "'subject'", "'client_open'", 'signing_state', "'Yeni sürüm'"):
+            self.assertIn(needed, block)
+        self.assertNotIn('getModule("guncelleme")', (TABLET / 'app/src/main/java/sanat/meczup/tablet/TabletActivity.java').read_text())
+
+    def test_service_reads_the_vault_and_the_page_asks_once(self):
+        base = TABLET / 'app/src/main/java/sanat/meczup/tablet'
+        service = (base / 'WorkshopService.java').read_text(encoding='utf-8')
+        self.assertIn('callAttr("signing_password"', service)
+        self.assertIn('TermuxUpdate.intent(version, password)', service)
+        termux = (base / 'TermuxUpdate.java').read_text(encoding='utf-8')
+        self.assertIn('exec bash -c', termux)  # parola süreç argümanlarından silinir
+        self.assertIn('&& exit 0', termux)  # başarıda pencere kapanır, "Enter" yalnız durunca
+        js = (TABLET / 'sunucu' / 'web' / 'calisma.js').read_text(encoding='utf-8')
+        start = js.index("item.client_device === 'update'")
+        self.assertLess(js.index("'/api/guncelleme-islem'", start), js.index('atolyeUpdate(item.subject)', start))
+
+
+class UpdateLabelTests(unittest.TestCase):
+    """L13 (Tur 6 küçüğü): güncelleme kartı "Otomasyon önerisi" etiketiyle gelmez (Bugün, Android bildirimi)."""
+
+    def test_update_is_not_labelled_as_automation_suggestion(self):
+        import owner_waiting
+        db = fresh_db()
+        guncelleme.record(db, {'version': '0.87-test.1', 'code': build_info.VERSION_CODE + 1}, NOW)
+        texts = [str(item) for item in owner_waiting.decisions(db)]
+        joined = ' '.join(texts)
+        self.assertIn('Yeni sürüm 0.87-test.1 hazır', joined)
+        self.assertNotIn('Otomasyon önerisi: Yeni sürüm', joined)
+        js = (TABLET / 'sunucu' / 'web' / 'calisma.js').read_text(encoding='utf-8')
+        self.assertIn("item.client_device === 'update' ? 'Yeni sürüm'", js)
 
 
 if __name__ == '__main__':

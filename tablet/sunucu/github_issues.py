@@ -1,6 +1,7 @@
 """D14(f) — kabul raporu ve hata taslakları GitHub'a elle gitmez: sınırlı belirteçle sahip onayında tek dokunuş.
 
-Belirteç ince ayarlı (fine-grained) olmalı ve yalnız tek depoda "Issues: Read and write" izni taşımalı; Atölye
+Belirteç ince ayarlı (fine-grained) olmalı ve yalnız tek depoda "Issues: Read and write" izni taşımalı; depo gizliyse
+(L13) yeni sürüm denetimi için "Actions: Read" ve "Contents: Read" de eklenir (``guncelleme``, salt okuma). Atölye
 başka hiçbir GitHub işlemi yapmaz (kod, dal, PR yok). Belirteç gizli kasada (``secret_store``) durur, veritabanına
 ve yedeğe girmez. "GitHub'a gönder" dokunuşu sahibin onayıdır (S2); gönderilen her taslağın adresi geri döner.
 """
@@ -21,7 +22,8 @@ LABEL = 'atolye-taslak'
 def status(data_dir):
     saved = secret_store.get_secret(data_dir, NAMESPACE) or {}
     return {'connected': bool(saved.get('token')), 'repo': saved.get('repo', ''),
-            'note': 'Sınırlı belirteç: yalnız bu depoda Issues yazma. Atölye kod, dal ya da PR’a dokunmaz.'}
+            'note': 'Sınırlı belirteç: yalnız bu depoda Issues yazma; depo gizliyse yeni sürüm denetimi için Actions '
+                    've Contents okuma da. Atölye kod, dal ya da PR’a dokunmaz.'}
 
 
 def configure(data_dir, data):
@@ -30,7 +32,8 @@ def configure(data_dir, data):
     if not REPO.fullmatch(repo):
         raise ValueError('Depoyu sahip/ad biçiminde yaz (ör. meczupsanat/meczup-atolye).')
     if not TOKEN.fullmatch(token):
-        raise ValueError('İnce ayarlı GitHub belirteci gerekli (github_pat_…); yalnız bu depoda Issues yazma izniyle.')
+        raise ValueError('İnce ayarlı GitHub belirteci gerekli (github_pat_…); yalnız bu depoda Issues yazma izniyle '
+                         '(depo gizliyse Actions ve Contents okuma da).')
     secret_store.put_secret(data_dir, NAMESPACE, {'repo': repo, 'token': token})
     return status(data_dir)
 

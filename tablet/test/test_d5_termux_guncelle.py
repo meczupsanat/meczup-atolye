@@ -200,5 +200,71 @@ esac
         self.assertNotEqual(r.returncode, 0)
         self.assertIn('https://github.com/meczupsanat/meczup-atolye/actions/workflows/verify-atolye.yml', r.stderr)
 
+    # ---- L13 (Ö56): betik ve imzalayıcı yeni CI çıktısından yenilenir
+    def _gh_download(self):
+        ci = self.ci
+        _exe(self.bin / 'gh', f"""case "$1 $2" in
+  "run list") echo 4242 ;;
+  "api repos/meczupsanat/meczup-atolye/actions/runs/4242/artifacts") echo false ;;
+  "run download") dir=""; prev=""; for a in "$@"; do [[ $prev == --dir ]] && dir=$a; prev=$a; done; mkdir -p "$dir"; cp {ci}/* "$dir"/ ;;
+esac
+""")
+
+    def test_l13_github_output_renews_script_and_signer_and_signs_with_the_new_signer(self):
+        keep = self.tmp / 'meczup'
+        keep.mkdir()
+        (keep / 'termux_guncelle.sh').write_text('# eski betik\n')
+        (keep / 'imzala_test_apk.sh').write_text('# eski imzalayıcı\n')
+        new_main = (TABLET / 'termux_guncelle.sh').read_text() + '\n# yeni sürüm işareti\n'
+        new_signer = (TABLET / 'imzala_test_apk.sh').read_text().replace(
+            "printf 'İmza doğrulandı.", "printf 'YENI-IMZALAYICI\\n'; printf 'İmza doğrulandı.")
+        (self.ci / 'termux_guncelle.sh').write_text(new_main)
+        (self.ci / 'imzala_test_apk.sh').write_text(new_signer)
+        self._gh_download()
+        r = self.run_script()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('YENI-IMZALAYICI', r.stdout)  # bu koşuda yeni imzalayıcı kullanıldı
+        self.assertEqual((keep / 'termux_guncelle.sh').read_text(), new_main)
+        self.assertEqual((keep / 'imzala_test_apk.sh').read_text(), new_signer)
+        self.assertIn('Güncelleme betikleri yenilendi', r.stderr)
+        self.assertFalse(list(keep.glob('.*.yeni')))
+
+    def test_l13_broken_script_in_output_is_not_installed(self):
+        keep = self.tmp / 'meczup'
+        keep.mkdir()
+        shutil.copy(TABLET / 'termux_guncelle.sh', keep / 'termux_guncelle.sh')
+        (self.ci / 'termux_guncelle.sh').write_text('if then fi (\n')
+        self._gh_download()
+        r = self.run_script()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual((keep / 'termux_guncelle.sh').read_text(), (TABLET / 'termux_guncelle.sh').read_text())
+
+    def test_l13_downloaded_zip_or_given_folder_does_not_replace_the_script(self):
+        (self.ci / 'termux_guncelle.sh').write_text('# İndirilenler’den gelen betik\n')
+        r = self.run_script(str(self.ci))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual((self.tmp / 'meczup' / 'termux_guncelle.sh').read_text(),
+                         (TABLET / 'termux_guncelle.sh').read_text())
+        self.assertNotIn('yenilendi', r.stderr)
+
+    def test_l13_gh_without_login_says_so(self):
+        _exe(self.bin / 'gh', 'exit 1\n')
+        r = self.run_script()
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("gh auth login", r.stderr)
+
+    def test_l13_vault_password_reaches_only_the_signer(self):
+        envlog = self.tmp / 'env.log'
+        self._gh_download()
+        gh = (self.bin / 'gh').read_text()
+        (self.bin / 'gh').write_text(gh.replace('case "$1 $2" in', f'env >> {envlog}\ncase "$1 $2" in', 1))
+        _exe(self.bin / 'termux-open', 'env >> "$OPENED.env"; echo "$@" > "$OPENED"\n')
+        r = self.run_script()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('İmza doğrulandı', r.stdout)  # imzalayıcı parolayı aldı (sormadı)
+        self.assertNotIn('parola-deneme', envlog.read_text())
+        self.assertNotIn('parola-deneme', (self.tmp / 'opened.txt.env').read_text())
+        self.assertNotIn('parola-deneme', r.stdout + r.stderr)
+
 if __name__ == '__main__':
     unittest.main()

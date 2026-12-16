@@ -201,11 +201,15 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null, selec
           const btnRow=element('div','','studio-actions-row');
           btnRow.append(
             studioButton('✅ Paketi Onayla (Meczup Mührü)',async()=>{
-              await api('/api/hiyerarsi-islem',{
+              const decided=await api('/api/hiyerarsi-islem',{
                 action:'decide',work:work.id,chain:ch.id,decision:'approve',confirmed:true,
                 ...(pubAtInput.value?{publish_at:new Date(pubAtInput.value).toISOString(),schedule_publications:true}:{})
               });
-              notify(pubAtInput.value?'Paket onaylandı ve seçilen tarihle yayın takvimine alındı.':'Meczup paketi onaylandı ve teslimler mühürlendi.');
+              // L10 (K6): platformu içerik seçer; uymayan atlanır, hiçbiri uymazsa yayın açılmaz.
+              const planned=(decided?.scheduled_publications||[]).map(p=>p.platform);
+              notify(planned.length?'Paket onaylandı; yayın takvimine alındı: '+planned.join(', ')+'.'
+                :pubAtInput.value?'Paket onaylandı; bu iş için uygun platform olmadığından yayın açılmadı.'
+                :'Meczup paketi onaylandı ve teslimler mühürlendi.');
               await draw();
             }),
             studioButton('↩ Düzeltme İste (İlgili Odaya Gönder)',async()=>{
@@ -553,8 +557,9 @@ async function showPersonalDataForm(work,kind){
   for(const row of saved.recipes)panel.append(element('p',row.title+' · v'+row.version+' · '+row.content.length+' sahne'));
 }
 
-async function showAlternateModels(){
-  const state=await api('/api/model-baglantilari');const panel=studioSection('Model bağlantıları');
+// L19: Bağlantılar → Model → elle yap içinde (ayrı pencere değil). host: doldurulacak kutu, reload: satırı tazele.
+async function alternateModelsInto(panel,reload){
+  const state=await api('/api/model-baglantilari');panel.replaceChildren();
   panel.append(element('p','Gemini Pro varsayılan bağlantın olarak sürer. İstersen Claude, OpenAI veya kendi bilgisayarındaki yerel açık kaynak modeli (Ollama · sıfır maliyet) kalıcı olarak bağlayabilirsin.'));
   const provider=studioSelect([['anthropic','Claude (Anthropic)'],['openai','OpenAI'],['local_openai','Yerel Açık Kaynak Model (Ollama / localhost · ücretsiz)']]);
   const model=studioControl('input',{required:true,maxLength:100,placeholder:'claude-sonnet-4-5 veya llama3.2'});
@@ -582,7 +587,7 @@ async function showAlternateModels(){
       remember:rememberKey.checked,
       input_rate:Math.round(Number(input.value)*1000000),output_rate:Math.round(Number(output.value)*1000000),
       max_tokens:Number(tokens.value),price_source:source.value,checked:new Date().toISOString(),confirmed:true});
-    key.value='';await showAlternateModels();
+    key.value='';await reload();
   });
   form.form.append(studioField('Sağlayıcı',provider),epField,studioField('Hesabındaki model kimliği',model),
     studioField('API anahtarı (yerel Ollama için boş bırakabilirsin)',key),
@@ -613,6 +618,8 @@ if(!isPhone){
   if(livePill){
     livePill.addEventListener('click',()=>studioAction(livePill,()=>{
       const topState=window.latestTopApprovals||{};
+      // L7 (Ö1): duran iş varken hap onu açar (Bugün → İşlem gerekiyor: neden + Yeniden dene).
+      if(topState.stopped>0&&typeof window.atolyeOpen==='function')return window.atolyeOpen('onay','durdu:');
       if(topState.todayInbox>0&&!topState.meczup&&!topState.activeJobs){
         const todayBtn=byId('open-today');
         if(todayBtn&&todayBtn.getAttribute('aria-expanded')!=='true'){todayBtn.click();return;}
@@ -621,7 +628,7 @@ if(!isPhone){
     }));
   }
   const modelPill=byId('model-status');
-  modelPill?.addEventListener('click',()=>byId('open-connections')?.click());
+  modelPill?.addEventListener('click',()=>studioAction(modelPill,()=>showConnections('model')));
   const dock=byId('desk-dock');
   const details=element('details','','secondary-tools');
   details.append(element('summary','Çalışma araçları'));
@@ -647,7 +654,7 @@ if(!isPhone){
   dock.append(details,goalGroup);
   byId('open-tasks').textContent='İşler';
   byId('personal-home').hidden=true;
-  const setting=element('details');setting.append(element('summary','Diğer model bağlantıları'),studioButton('Model bağlantılarını düzenle',showAlternateModels),elleSecenekler(studioButton('Ses dökümü tarifesini kaydet',showAudioTariff)));byId('desk-settings').append(setting);
+  // L19: diğer model bağlantıları ve ses tarifesi Bağlantılar → Model → elle yap.
   let pending=false;
   let chatStarted=false;
   const refresh=async()=>{
@@ -750,8 +757,8 @@ async function showWorkLessons(work,rooms){
     }
   };scope.addEventListener('change',()=>studioAction(scope,draw));await draw();
 }
-async function showAudioTariff(){
-  const panel=studioSection('Ses dökümü tarifesi');panel.append(element('p','Atölye ses dökümü fiyatını bildiği model fiyatından kendisi alır. Bunu yalnız resmî sayfada farklı bir ses fiyatı görürsen doldur.','sub'));const data=await api('/api/model-baglantilari');
+async function audioTariffInto(panel){
+  panel.replaceChildren();panel.append(element('p','Atölye ses dökümü fiyatını bildiği model fiyatından kendisi alır. Bunu yalnız resmî sayfada farklı bir ses fiyatı görürsen doldur.','sub'));const data=await api('/api/model-baglantilari');
   const model=studioSelect(Object.entries(data.gemini_models).map(([id,name])=>[name,name]));
   const input=studioControl('input',{type:'number',min:0,step:'0.000001',required:true});const output=studioControl('input',{type:'number',min:0,step:'0.000001',required:true});const source=studioControl('input',{type:'url',required:true});
   const form=studioForm('Kontrol ettiğim ses tarifesini kaydet',async()=>{
@@ -765,7 +772,7 @@ async function showMcpTools(work){
     const fields=[];const form=studioForm(server.name+' · '+tool.name+(server.room?' ('+roomNames[server.room]||server.room+')':''),async()=>{
       const arguments_={};for(const f of fields)if(f.control.value!==''||f.schema.type==='boolean')arguments_[f.name]=f.schema.type==='boolean'?f.control.checked:['integer','number'].includes(f.schema.type)?Number(f.control.value):f.control.value;
       const payload={request_id:newRequestId(),work:work.id,server:server.id,tool:tool.name,arguments:arguments_};const preview=await api('/api/mcp-onizle',payload);
-      const view=element('section');view.append(element('p','Gönderilecek içerik · '+JSON.stringify(preview.arguments)));
+      const view=element('section');view.append(element('p','Gönderilecek:'),...Object.entries(preview.arguments||{}).map(([k,v])=>element('p',k+': '+(typeof v==='string'?v:JSON.stringify(v)),'sub')),elleSecenekler(element('pre',JSON.stringify(preview.arguments,null,2))));
       if(preview.rights_note)view.append(element('small',preview.rights_note));
       view.append(studioButton('Bu içeriği seçili araca gönder',async()=>{
         const result=await api('/api/mcp-calistir',{...payload,mode:preview.mode,approval:preview.approval,confirmed:true});for(const out of result.outputs)view.append(studioButton(out.name,()=>downloadWorkAsset(out.asset,out.name)));
@@ -779,65 +786,60 @@ async function showMcpTools(work){
     }
     if(supported){form.form.append(form.action);panel.append(form.form);}
   }
+  // L19 (Ö42): sunucu ekleme ve bağlama Bağlantılar'da; burada yalnız izin verilmiş araçlar çağrılır.
+  panel.append(element('p','Araç sunucuları Ayarlar → Bağlantılar’da bağlanır.','sub'));
+}
+// L19: MCP sunucusu ekleme ve elle OAuth — Bağlantılar → elle yap. Asıl yol hazır kalıplarda "Bağla".
+function mcpManualForms(data,reload){
+  const rooms=Object.keys(roomNames).filter(r=>r!=='Meczup');
+  const out=[];
   const add=element('details');add.append(element('summary','Güvendiğim okuma sunucusunu ekle'));
   const name=studioControl('input',{required:true,maxLength:100});const url=studioControl('input',{type:'url',required:true});const key=studioControl('input',{type:'password',autocomplete:'off'});
   const rememberMcp=studioControl('input',{type:'checkbox',checked:true});
   const allowProd=studioControl('input',{type:'checkbox'});
-  const authMode=studioSelect([['bearer','API Anahtarı / Bearer'],['oauth','OAuth Girişi (örn. Suno MCP)']]);
-  const roomScope=studioSelect([['','Tüm odalar'],...(work.rooms||[]).map(r=>[r,roomNames[r]||r])]);
+  const authMode=studioSelect([['bearer','Anahtarla'],['oauth','İzin ekranıyla']]);
+  const roomScope=studioSelect([['','Tüm odalar'],...rooms.map(r=>[r,roomNames[r]||r])]);
   const rights=studioControl('input',{maxLength:400});
   const chosen=element('section');
-  if((data.presets||[]).length){
-    const bar=element('div');
-    for(const preset of data.presets){
-      bar.append(studioButton('Şablon: '+preset.name,async()=>{
-        name.value=preset.name;url.value=preset.endpoint||'';authMode.value=preset.auth_mode||'oauth';
-        allowProd.checked=!!preset.allow_production;if(preset.room&&[...roomScope.options].some(o=>o.value===preset.room))roomScope.value=preset.room;
-        rights.value=preset.rights_note||'';
-      }));
-      if(preset.endpoint&&typeof connectMcpPreset==='function')bar.append(studioButton('Tek dokunuşla bağlan: '+preset.name,()=>connectMcpPreset(preset.id,()=>showMcpTools(work))));
-    }
-    add.append(bar);
-  }
   const discover=studioForm('Bu sunucunun okuma araçlarını göster',async()=>{
     const args={name:name.value,endpoint:url.value,api_key:key.value,remember:rememberMcp.checked,allow_production:allowProd.checked,auth_mode:authMode.value,room:roomScope.value,rights_note:rights.value,confirmed:true};
     const result=await api('/api/mcp-araclari',{...args,action:'discover'});chosen.replaceChildren();
     chosen.append(element('small',result.notice));
     const boxes=result.tools.map(tool=>({tool,box:studioControl('input',{type:'checkbox'})}));
     for(const x of boxes)chosen.append(studioField(x.tool.name+' ('+(x.tool._mode==='production'?'üretim':'okuma')+') · '+(x.tool.description||''),x.box));
-    chosen.append(studioButton('Seçtiklerimi izin listesine kaydet',async()=>{await api('/api/mcp-araclari',{...args,tools:boxes.filter(x=>x.box.checked).map(x=>x.tool.name)});key.value='';await showMcpTools(work);}));
-  });discover.form.append(studioField('Sunucu adı',name),studioField('Açık HTTPS araç adresi',url),studioField('Kimlik doğrulama',authMode),studioField('Bağlı oda (isteğe bağlı)',roomScope),studioField('Üretim araçlarına izin ver (Suno / görsel / video)',allowProd),studioField('Hak / kredi notu',rights),studioField('API anahtarı (gerekiyorsa)',key),studioField('Bu cihazda şifreli hatırla (Android Keystore / Yerel Kasa)',rememberMcp),discover.action);add.append(discover.form,chosen);panel.append(add);
+    chosen.append(studioButton('Seçtiklerimi izin listesine kaydet',async()=>{await api('/api/mcp-araclari',{...args,tools:boxes.filter(x=>x.box.checked).map(x=>x.tool.name)});key.value='';await reload();}));
+  });discover.form.append(studioField('Sunucu adı',name),studioField('Sunucu adresi (https)',url),studioField('Kimlik doğrulama',authMode),studioField('Bağlı oda (isteğe bağlı)',roomScope),studioField('Üretim araçlarına izin ver (Suno / görsel / video)',allowProd),studioField('Hak / kredi notu',rights),studioField('API anahtarı (gerekiyorsa)',key),studioField('Bu cihazda şifreli hatırla',rememberMcp),discover.action);add.append(discover.form,chosen);out.push(add);
 
-  const oauthBox=element('details');oauthBox.append(element('summary','OAuth PKCE ile bağlan (Suno MCP / Higgsfield vb.)'));
+  const oauthBox=element('details');oauthBox.append(element('summary','Yetki adresleriyle bağlan'));
   const oauthServer=studioSelect([['','Yeni veya seçili sunucu'],...data.items.map(s=>[s.id,s.name+' ('+s.id+')'])]);
   const authUrl=studioControl('input',{type:'url',required:true,placeholder:'https://api.suno.com/oauth/authorize'});
   const tokenUrl=studioControl('input',{type:'url',required:true,placeholder:'https://api.suno.com/oauth/token'});
-  const clientId=studioControl('input',{required:true,maxLength:160,placeholder:'MCP istemci kimliği (client_id)'});
+  const clientId=studioControl('input',{required:true,maxLength:160,placeholder:'Araç sunucusunun istemci kimliği'});
   const redirectUri=studioControl('input',{required:true,maxLength:300,value:'http://127.0.0.1:8765/oauth/callback'});
   const scope=studioControl('input',{maxLength:200,value:'mcp'});
   const rememberOauth=studioControl('input',{type:'checkbox',checked:true});
   const oauthResult=element('section');
-  const oauthStart=studioForm('OAuth PKCE bağlantısı oluştur',async()=>{
+  const oauthStart=studioForm('İzin sayfasını hazırla',async()=>{
     const started=await api('/api/mcp-araclari',{action:'oauth_start',server:oauthServer.value,authorize_url:authUrl.value,token_url:tokenUrl.value,client_id:clientId.value,redirect_uri:redirectUri.value,scope:scope.value});
-    const codeInput=studioControl('input',{required:true,maxLength:512,placeholder:'Otomatik dönmediyse yetki kodunu (code) buraya yapıştırın'});
-    const finishForm=studioForm('OAuth girişini tamamla',async()=>{
+    const codeInput=studioControl('input',{required:true,maxLength:512,placeholder:'Kendiliğinden dönmediyse yetki kodunu buraya yapıştır'});
+    const finishForm=studioForm('Girişi tamamla',async()=>{
       const done=await api('/api/mcp-araclari',{action:'oauth_finish',state:started.state,code:codeInput.value,remember:rememberOauth.checked});
-      notify('MCP OAuth bağlantısı tamamlandı ('+done.server+').');
-      await showMcpTools(work);
+      notify('Araç sunucusu bağlandı ('+done.server+').');
+      await reload();
     });
-    finishForm.form.append(studioField('Dönen yetki kodu (code)',codeInput),finishForm.action);
+    finishForm.form.append(studioField('Dönen yetki kodu',codeInput),finishForm.action);
     oauthResult.replaceChildren(
-      element('p',started.notice+' /oauth/callback adresi aynı cihazda otomatik yakalar.'),
-      studioLink('Yetkilendirme sayfasını aç (PKCE)',started.authorize_url),
-      element('small','Oturum durumu (state): '+started.state),
+      element('p',started.notice),
+      studioLink('İzin sayfasını aç',started.authorize_url),
       finishForm.form
     );
   });
-  oauthStart.form.append(studioField('Bağlanacak MCP sunucusu',oauthServer),studioField('Yetkilendirme adresi (authorize_url)',authUrl),
-    studioField('Belirteç adresi (token_url)',tokenUrl),studioField('İstemci kimliği (client_id)',clientId),
-    studioField('Dönüş adresi (redirect_uri)',redirectUri),studioField('İzin kapsamı (scope)',scope),
+  oauthStart.form.append(studioField('Bağlanacak MCP sunucusu',oauthServer),studioField('Yetkilendirme adresi',authUrl),
+    studioField('Belirteç adresi',tokenUrl),studioField('İstemci kimliği',clientId),
+    studioField('Dönüş adresi',redirectUri),studioField('İzin kapsamı',scope),
     studioField('Belirteci şifreli kasada hatırla',rememberOauth),oauthStart.action);
-  oauthBox.append(oauthStart.form,oauthResult);panel.append(oauthBox);
+  oauthBox.append(oauthStart.form,oauthResult);out.push(oauthBox);
+  return out;
 }
 async function showPaperAccount(work){
   const panel=studioSection('Sanal portföy');const data=await api(queryPath('/api/sanal-broker',{work:work.id}));panel.append(element('p','Bu ekran gerçek emir göndermez. Kaynak fiyatıyla sanal bakiye ve pozisyon kaydı tutar.'));

@@ -46,11 +46,13 @@ def initialize(db):
 
 
 def listing(db):
-    turns=[dict(row) for row in db.execute("""SELECT id,message,answer,mode,model,created
+    turns=[dict(row) for row in db.execute("""SELECT id,request_id,message,answer,mode,model,created
       FROM meczup_conversation ORDER BY created DESC,id DESC LIMIT ?""",(MAX_TURNS,))]
     import meczup_self  # M9: eski kayıtlarda kaçmış iç anahtar ve kimlikler de ekrana insan diliyle gelir.
     for turn in turns:
         turn['answer'] = meczup_self.screen_text(turn['answer']) if turn['answer'] else turn['answer']
+        if turn['answer'] and turn['mode'] == 'bildirim':  # L8 (Ö32): eski kayıtlarda kalmış ham Suno/Flow satırı
+            turn['answer'] = meczup_self.hide_production_lines(turn['answer'])
     k4_direct = False
     try:
         import autonomy_policy
@@ -66,7 +68,16 @@ def listing(db):
         intent_state = meczup_intent.intent_state(db)
     else:
         intent_state = {'ask_first': False, 'suggestion': None}
+    owner_asks={}
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='run_needs'").fetchone():
+        import meczup_ihtiyac  # L9: gizli kutu / bağlantı isteyen soruların cevap yeri sohbette sorunun altında
+        notices={r['id']:r['notice'] for r in db.execute(
+            "SELECT id,notice FROM run_needs WHERE state='waiting' AND kind IN ('backup_password','backup_google')")}
+        for item in meczup_ihtiyac.items(db):
+            if item['id'] in notices and notices[item['id']]:
+                owner_asks[notices[item['id']]]={k:item[k] for k in ('id','need_kind','apply_label','tablet_only')}
     return {"intent_state":intent_state,
+            "owner_asks":owner_asks,
             "turns":list(reversed(turns)),
             "work_count":db.execute('SELECT COUNT(*) FROM works').fetchone()[0],
             "pending_tasks":db.execute("""SELECT COUNT(*) FROM tasks
@@ -375,10 +386,17 @@ def complete(db,claim,answer):
     if not isinstance(answer,str) or not answer.strip():
         raise ValueError('Meczup yanıtı boş geldi; yeni mesajla yeniden dene.')
     text=answer[:12000]
+    import finance_desk
     identity=studio.identifier()
+    finance_desk.capture(db,text,source='meczup',origin=identity,agent='Meczup')  # S10: öngörüler karneye
+    shown=finance_desk.plain(text,db)  # L8 (Ö49): ham ÖNGÖRÜ → satırı yerine "kayda geçti"; kayıt ham metinden
     ctx=claim['context']
+    import yedek_sorusu  # L9: sohbete yazılan yedek parolası sohbet kaydına düşmez
+    hidden=yedek_sorusu.redact(ctx['message'])
+    if hidden:
+        db.execute('UPDATE meczup_conversation_requests SET message=? WHERE request_id=?',(hidden,claim['request_id']))
     db.execute('INSERT INTO meczup_conversation VALUES(?,?,?,?,?,?,?,?,?)',
-               (identity,claim['request_id'],ctx['message'],text,claim['mode'],
+               (identity,claim['request_id'],hidden or ctx['message'],shown,claim['mode'],
                 claim['model'],int(ctx['shared']),ctx['digest'],studio.stamp()))
     db.execute("UPDATE meczup_conversation_requests SET state='done',turn=? WHERE request_id=?",
                (identity,claim['request_id']))
@@ -388,9 +406,7 @@ def complete(db,claim,answer):
     scope_brake.capture(db,text,source='Meczup')  # S21: özellik önerileri Sonraki tur kutusuna
     import meczup_self  # M2c: "Karakter önerisi:" satırı sahibe tek satır (Ekle / Hayır)
     meczup_self.capture_character(db,text,source='sohbet, '+meczup_self.tr_time(studio.stamp()))
-    import finance_desk
-    finance_desk.capture(db,text,source='meczup',origin=identity,agent='Meczup')  # S10: öngörüler karneye
-    return {'id':identity,'reply':text,'created_task':False}
+    return {'id':identity,'reply':shown,'created_task':False}
 
 
 def attach_text(work_title, detected, answer=None):

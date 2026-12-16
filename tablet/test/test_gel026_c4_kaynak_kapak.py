@@ -171,7 +171,11 @@ class C4Test(Fixture):
         self.launch()
         self.notices()
         reply = self.say('Paylaş')['reply']
-        self.assertIn('Kapak için seçimini bekliyorum; seçince videoya ben takarım.', reply)
+        # L10 (K6): sonuç bir yazı; YouTube'a gitmez, kapak notu da gelmez. Not, YouTube'a giden paylaşımda çıkar.
+        self.assertNotIn('Kapak için', reply)
+        with atolye.database() as db:
+            self.assertEqual(kapak.share_note(db, self.fx.work, ['YouTube']),
+                             ' Kapak için seçimini bekliyorum; seçince videoya ben takarım.')
         self.assertIsNone(kapak.pick([{'no': 1, 'label': 'plak.png', 'asset': 'x'}], 'tamam', last=False))
         self.assertEqual(self.say('kapak ilki olsun')['reply'], 'Kapak 1 oldu: plak.png.')
 

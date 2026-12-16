@@ -11,6 +11,7 @@ from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 import atolye
+from sahte_model import setUpModule, tearDownModule  # noqa: F401 · L4: zincir mekaniği sahte modelle
 import autonomy_policy
 import personal_runtime
 import test_workflow_operations as fixtures
@@ -59,8 +60,10 @@ class Gel025AutonomyAndK1Tests(unittest.TestCase):
             self.assertEqual(t2_ok['tier'], 2)
             self.assertEqual(t2_ok['decision'], 'auto')
 
-            # Tier 2 over work cap -> owner approval required!
-            t2_over = autonomy_policy.classify_action(db, 'paid_model_call', work=self.work, cost_micros=2_500_000)
+            # L5 (soru 7): eser başı tavan kalktı; yalnız aylık tavan aşılınca sahip onayı.
+            t2_work = autonomy_policy.classify_action(db, 'paid_model_call', work=self.work, cost_micros=2_500_000)
+            self.assertEqual(t2_work['tier'], 2)
+            t2_over = autonomy_policy.classify_action(db, 'paid_model_call', work=self.work, cost_micros=5_500_000)
             self.assertEqual(t2_over['tier'], 3)
             self.assertEqual(t2_over['decision'], 'owner_required')
 
@@ -103,11 +106,19 @@ class Gel025AutonomyAndK1Tests(unittest.TestCase):
             self.assertIn('Doğrudan K4 Katman 1', direct['reply'])
             self.assertEqual(calls, ['gemini-4-hydrogen'])
             # Sohbette elle seçilen model (ör. Carbon değil, kataloğdaki Pro) aynen kullanılır.
+            # L5 (Ö47): Pro ücretli anahtarla çalışır; anahtar yokken sohbet ücretsiz modelle sürer (429 yerine).
             self.fx.api('/api/meczup-sohbet', {
                 'mode': 'gemini', 'model': 'gemini-3.1-pro-preview',
                 'message': 'Bu ciddi bir konu, düşünerek yanıtla.', 'include_shared': False,
                 'k4_direct': True, 'request_id': identity(),
             })
+            self.assertEqual(calls[-1], 'gemini-4-hydrogen')
+            with patch.object(atolye, 'API_KEY_PAID', 'paid-key'):
+                self.fx.api('/api/meczup-sohbet', {
+                    'mode': 'gemini', 'model': 'gemini-3.1-pro-preview',
+                    'message': 'Bu ciddi bir konu, düşünerek yanıtla.', 'include_shared': False,
+                    'k4_direct': True, 'request_id': identity(),
+                })
             self.assertEqual(calls[-1], 'gemini-3.1-pro-preview')
 
             # 2. Legacy call WITHOUT k4_direct still rejects missing consent/HMAC!

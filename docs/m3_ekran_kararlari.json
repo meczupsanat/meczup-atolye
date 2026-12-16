@@ -68,7 +68,7 @@
   },
   {
    "dosya": "index.html",
-   "etiket": "^(Görevler|Eserler|Esin Atlası|Gelişim|Yayın takvimi|Meczup’un Hafızası|Bugün|Ayarlar|Onay \\d+|Onaylar|Meczup|Tümü|Notlar|İş Akışı|Meczup’la konuş|Ekip akışları|Google raporları|Yönetim ve bütçe|Yönetim|Kurallar ve kurulum|Haftalık plan|Gündem ve Fırsatlar|Model ve platform bağlantıları|Eser muhasebesi|Kampanyalar|Performans|← Tüm odalar|Tüm tarihler|Sohbet et|Odayla konuş)( #.*)?$",
+   "etiket": "^(Görevler|Eserler|Esin Atlası|Gelişim|Yayın takvimi|Meczup’un Hafızası|Bugün|Ayarlar|Onay \\d+|Onaylar|Meczup|Tümü|Notlar|İş Akışı|Meczup’la konuş|Ekip akışları|Google raporları|Yönetim ve bütçe|Yönetim|Kurallar ve kurulum|Haftalık plan|Gündem ve Fırsatlar|Bağlantılar|Model ve platform bağlantıları|Eser muhasebesi|Kampanyalar|Performans|← Tüm odalar|Tüm tarihler|Sohbet et|Odayla konuş)( #.*)?$",
    "karar": "gezinme",
    "gerekce": "Bölüm açma, geri dönme, sekme. İş yapmaz; kalır. (Eser içindekiler M11'de sadeleşir, pencereler M17'de sayfa içine iner.)"
   },
@@ -249,7 +249,7 @@
   },
   {
    "dosya": "*",
-   "etiket": "^Bağla$|^Bağlan$|Bağlantıyı kaldır|bağlantısını kaldır|Bağlantıyı kopar|Gemini bağla|Model bağlantı|Gemini / Model|Suno’yu|YouTube kanalını bağla|Anahtar|anahtar|Parola|parola|hesabını doğrula|kanalını doğrula|X hesabını|Bilgisayarı eşle|Eşleşmeyi|eşleştir|QR|OAuth|izinlerini genişlet|Telefon erişimini|telefon adresini|Adresi kaydet|uzak erişimi|Hesabı kalıcı|Ana hesap yap|tek tıkla bağlan|Tek dokunuşla bağlan|Sunucuyu durdur|ZIP yedeği|ZIP hazırla|Bildirimleri aç|Model ve platform|Modeli, tarifeyi ve bağlantıyı|Mevcut yetkilerle|Bu uzak erişimi",
+   "etiket": "^Bağla$|^Bağlan$|Bağlantıyı kaldır|bağlantısını kaldır|Bağlantıyı kopar|Gemini bağla|Model bağlantı|Gemini / Model|Suno’yu|YouTube kanalını bağla|Anahtar|anahtar|Parola|parola|hesabını doğrula|kanalını doğrula|X hesabını|Bilgisayarı eşle|Eşleşmeyi|eşleştir|QR|OAuth|izinlerini genişlet|Telefon erişimini|telefon adresini|Adresi kaydet|uzak erişimi|Hesabı kalıcı|Ana hesap yap|tek tıkla bağlan|Tek dokunuşla bağlan|Sunucuyu durdur|ZIP yedeği|ZIP hazırla|Bildirimleri aç|Model ve platform|Modeli, tarifeyi ve bağlantıyı|Mevcut yetkilerle|Bu uzak erişimi|YouTube’u bağla|İzin sayfasını hazırla|^Girişi tamamla$",
    "karar": "bağlantı",
    "gerekce": "Hesap, anahtar, parola, eşleştirme, cihaz: kimlik bilgisi ya da cihaz kararı sahipte. Kalır."
   },
@@ -273,7 +273,7 @@
   },
   {
    "dosya": "*",
-   "etiket": "^←|dön$|Dön$|Tüm eserler|Eserlere git|Eserler$|^Eserler|aç$|Aç$|^Aç|göster|Göster|Kapat$|^Kapat|Tüm ekip akışı|Ekip akışı|Ekip akışları|Muhasebe|Performans|Kampanyalar|Üretim teklifleri|Oda ve ajan dosyaları|Oda erişimini düzenle|Rutinler|Sağlayıcı|Finans|Yayın takvimi|Yönetim ve bütçe|Haftalık plan|Google raporları|Gündem ve Fırsatlar|Esin Atlası|Görevler$|Gelişim$|Hafızası|^Meczup$|Meczup #graph-hub|Tüm odalar|Tümü$|Onaylar$|^Onay|Notlar$|İş Akışı$|Meczup’la konuş|Ayarlar|Bugün|Sohbet et|Odayla konuş|Durum kontrol ediliyor|Model durumu|Tüm tarihler|^Yayın takvimine git|git$|Yeni görev / devir|Plan ve görev bağlantıları|Kampanya planı ve sonuçlar|Günlük takibi|Ajan iş tanımı|beceri kataloğu|Görsel kimlik|Kanıtlı öğrenme|Kaynaklı ölçümlerden|Sanal portföy|İzinli dış okuma|Model bağlantılarını düzenle|Tüm platformlar|Tüm teklifleri|Tüm piyasa|Önceki yayın kaydını|Finans ve belge|Rutinler ve|Bu adıma geç|Toplu teslim incelemesine geç|Bu esere geç|^Daha az göster|Tümünü göster|^▾$|Sohbette çalış|Meczup’la bu eseri yönet|Meczup’la Sohbette|Eser Merkezini|Eser muhasebesi|Fırsat takibini|Fırsatları göreve|Telefon eşleştirme ve QR",
+   "etiket": "^←|dön$|Dön$|Tüm eserler|Eserlere git|Eserler$|^Eserler|aç$|Aç$|^Aç|göster|Göster|Kapat$|^Kapat|Tüm ekip akışı|Ekip akışı|Ekip akışları|Muhasebe|Performans|Kampanyalar|Üretim teklifleri|Oda ve ajan dosyaları|Oda erişimini düzenle|Rutinler|Sağlayıcı|Finans|Yayın takvimi|Yönetim ve bütçe|Haftalık plan|Google raporları|Gündem ve Fırsatlar|Esin Atlası|Görevler$|Gelişim$|Hafızası|^Meczup$|Meczup #graph-hub|Tüm odalar|Tümü$|Onaylar$|^Onay|Notlar$|İş Akışı$|Meczup’la konuş|Ayarlar|Bugün|Sohbet et|Odayla konuş|Durum kontrol ediliyor|Model durumu|Tüm tarihler|^Yayın takvimine git|git$|Yeni görev / devir|Plan ve görev bağlantıları|Kampanya planı ve sonuçlar|Günlük takibi|Ajan iş tanımı|beceri kataloğu|Görsel kimlik|Kanıtlı öğrenme|Kaynaklı ölçümlerden|Sanal portföy|İzinli dış okuma|Model bağlantılarını düzenle|Tüm platformlar|Tüm teklifleri|Tüm piyasa|Önceki yayın kaydını|Finans ve belge|Rutinler ve|Bu adıma geç|Toplu teslim incelemesine geç|Bu esere geç|^Daha az göster|Tümünü göster|^▾$|Sohbette çalış|Meczup’la bu eseri yönet|Meczup’la Sohbette|Eser Merkezini|Eser muhasebesi|Fırsat takibini|Fırsatları göreve|Telefon eşleştirme ve QR|Dosya biçimleri",
    "karar": "gezinme",
    "gerekce": "Bölüm açma, geri dönme, sekme. İş yapmaz; kalır. (Eser içindekiler M11'de sadeleşir, pencereler M17'de sayfa içine iner.)"
   },
@@ -739,6 +739,41 @@
    "dosya": "telefon-teslim.js",
    "etiket": "Listeyi yenile",
    "gerekce": "M13: telefondaki ekip teslimi listesi açıkken olayla kendisi yenilenir."
+  },
+  {
+   "dosya": "automation-studio.js",
+   "etiket": "Bu ay için tek seferlik aşım onayı ver",
+   "gerekce": "L5 (Ö45): bütçe dolunca aşımı Meczup sohbette, Bugün'de ve telefon Onay'da sorar; sahip doğal dille cevaplar."
+  },
+  {
+   "dosya": "automation-studio.js",
+   "etiket": "Eser başı ücretli model üst sınırı (USD)",
+   "gerekce": "L5 (soru 7, sahip 16 Aralık): eser başı 2 $ sınırı kalktı; yalnız aylık bütçe ve %80 barajı kalır."
+  },
+  {
+   "dosya": "project-center.js",
+   "etiket": "Sağlayıcı durumları",
+   "gerekce": "L19 (Ö58): sağlayıcı durumu elle doldurulmaz; Atölye bağlantıların durumunu (bağlantı, son çağrı) Bağlantılar'da kendisi gösterir. Yerine \"Dosya biçimleri\"."
+  },
+  {
+   "dosya": "project-center.js",
+   "etiket": "Hesap doğrulama kaydını güncelle",
+   "gerekce": "L19 (Ö58): elle sağlayıcı doğrulama formu kalktı; durum kayıtlardan okunur."
+  },
+  {
+   "dosya": "automation-studio.js",
+   "etiket": "Tarayıcıda tek tıkla bağlan",
+   "gerekce": "L19 (Ö41, Ö42, Ö58): bütün bağlantılar tek pencerede (Ayarlar → Bağlantılar); tek yol \"Bağla\". İstemci kimliği \"Bağla\"nın altında bir kez sorulur; odaya hesap da aynı düğmeyle."
+  },
+  {
+   "dosya": "personal-studio.js",
+   "etiket": "Model bağlantılarını düzenle",
+   "gerekce": "L19 (Ö41, Ö42, Ö58): bütün bağlantılar tek pencerede (Ayarlar → Bağlantılar); tek yol \"Bağla\". Diğer modeller ve ses tarifesi Model satırının \"elle yap\"ında, ayrı pencere değil."
+  },
+  {
+   "dosya": "personal-studio.js",
+   "etiket": "OAuth PKCE bağlantısı oluştur",
+   "gerekce": "L19 (Ö41, Ö42, Ö58): bütün bağlantılar tek pencerede (Ayarlar → Bağlantılar); tek yol \"Bağla\". MCP sunucusu Bağlantılar'da; hazır kalıplar \"Bağla\", adresle ekleme \"elle yap\"ta."
   }
  ],
  "tavan": [
@@ -833,14 +868,22 @@
   {
    "adım": "M21-c",
    "sayı": 652
+  },
+  {
+   "adım": "L5",
+   "sayı": 651
+  },
+  {
+   "adım": "L19",
+   "sayı": 649
   }
  ],
  "butce": [
   {
    "sürüm": "0.86-test.2",
-   "pencere": 48,
-   "form": 107,
-   "not": "Yol haritası 22 başlangıcı 47 pencere (14 Aralık 2026); +1 'Bu sürümde ne değişti' (yol haritası 23)."
+   "pencere": 47,
+   "form": 106,
+   "not": "Yol haritası 22 başlangıcı 47 pencere (14 Aralık 2026); +1 'Bu sürümde ne değişti' (yol haritası 23). L5: K4 kartındaki elle aşım formu ve 'Eser başı ücretli model üst sınırı' alanı kalktı (aşımı Meczup sorar; soru 7). L19: bağlantılar tek pencerede; Bağlantılar ayrı pencereye çıktı (+1), 'Model bağlantıları' ve 'Ses dökümü tarifesi' pencereleri Bağlantılar → Model satırına indi (−2)."
   }
  ]
 }

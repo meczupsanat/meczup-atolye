@@ -89,9 +89,9 @@ STEPS = [
     # ------------------------------------------------------------------ İlk açılış bildirimleri
     {'id': 's6-serit', 'group': 'S6', 'device': 'tablet', 'source': '5a S5 (1)',
      'do': 'İlk açılışta üst çubuktaki “Başlangıç hafızası onay bekliyor · 17 karar” şeridini aç.',
-     'see': '17 karar kapsamıyla (kanal geneli / Ses ve Yankı / Eşik / kitap / İz ve Gölge) listeleniyor; seçerek yükleyebiliyorum.'},
+     'see': '17 karar kapsamıyla (kanal geneli / Ses ve Yankı / Eşik / kitap / İz ve Gölge) listeleniyor; seçerek yüklenebiliyor.'},
     {'id': 's6-yukle', 'group': 'S6', 'device': 'tablet', 'source': 'S6',
-     'do': 'Kararları gözden geçirip yükle (ya da istemediklerini reddet). Sonra Atölye’yi kapatıp aç.',
+     'do': 'Kararları gözden geçirip yükle (ya da istemediklerini reddet).',
      'see': 'Şerit bir daha çıkmıyor; yüklenen kararlar Hafıza panelinde, her biri tek dokunuşla geri alınabilir.'},
     {'id': 's23-bildirim', 'group': 'S23', 'device': 'tablet', 'source': '5a S5 (5)',
      'do': 'Açılışta “Hafıza kendiliğinden güncellendi: …” bildirimini oku; Hafıza panelinde taşınan kararlara bak.',
@@ -126,8 +126,8 @@ STEPS = [
      'do': 'Bir sosyal hesabı tek dokunuşla bağla (tarayıcıda giriş → Atölye’ye dönüş).',
      'see': 'Dönüşte hesap bağlı; ertesi gün de bağlı kalıyor.'},
     {'id': 's30-baglantilar', 'group': 'S30', 'device': 'tablet', 'source': 'S30 (8b, 8e)',
-     'do': 'Yönetim → Bağlantılar → Dış servisler: “Google izinlerini genişlet” ve “Meta izinlerini genişlet” (birer kez), '
-           'Tek tıkla OAuth’tan Threads’i bağla, EVDS anahtarını “Kaydet ve dene”.',
+     'do': 'Ayarlar → Bağlantılar: Google satırında “Google izinlerini genişlet”, Instagram satırında “Meta izinlerini '
+           'genişlet” (birer kez), Threads satırında “Bağla”, EVDS satırında anahtarı “Kaydet ve dene”.',
      'see': 'Gmail, Drive ve Takvim satırları “Hazır”; Instagram → Facebook ve X → Threads “açık”; EVDS son gün değeriyle '
             '“Bağlı”; bir hafta sonra Google bağlantısı hâlâ çalışıyor (OAuth “Test” durumu 7 günde düşürür).'},
 

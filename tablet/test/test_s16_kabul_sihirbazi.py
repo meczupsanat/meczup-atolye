@@ -162,14 +162,13 @@ class WizardTests(unittest.TestCase):
         with atolye.database() as db:
             n = db.execute("SELECT COUNT(*) FROM acceptance_answers WHERE note LIKE 'Ekran bakışıyla%'").fetchone()[0]
             self.assertEqual(n, len(kabul_kendisi.SCREENS))
-            # gerçek işte olay: Meczup odaları seçti → sahibe "iyi miydi?" + Meczup sohbetinde bir kez
+            # gerçek işte olay: Meczup odaları seçti → sahibe sihirbazda "iyi miydi?"; L8: sohbete ara rapor düşmez
             db.execute("INSERT INTO hierarchy_events VALUES('e1','run1','w','1','Meczup','Kurgu','meczup',"
                        "'room_selection','Kurgu + Müzisyen',?)", (studio.stamp(),))
             wizard.sweep_open(db, atolye.acceptance_context())
             wizard.sweep_open(db, atolye.acceptance_context())
             posts = db.execute("SELECT answer FROM meczup_conversation WHERE answer LIKE 'Kabul:%'").fetchall()
-        self.assertEqual(len(posts), 1)
-        self.assertIn('Meczup odaları seçti', posts[0][0])
+        self.assertEqual(posts, [])
         self.call(action='goto', step='s25-oda')
         view = self.fx.api('/api/kabul')['current']
         self.assertTrue(view['do'].startswith('Gerçek işte oldu: Meczup odaları seçti'))

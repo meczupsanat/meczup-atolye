@@ -1360,6 +1360,48 @@ def _model_op_args(db, work_id, stage, prompt, *, provider_cfg, inherits, extra_
             'inherit_previous': inherits}
 
 
+# L4 (K1): model yokken şablon teslim yazılmaz; aşama bekler, modele ulaşınca kendisi sürer.
+NO_MODEL = 'Model bağlı değil; yazamadım. Bağlanınca kendim sürdürürüm.'
+NO_BUDGET = 'Model bütçesi bu işe yetmiyor; yazamadım. Bütçe açılınca kendim sürdürürüm.'
+WAITING_REASONS = (NO_MODEL, NO_BUDGET)
+# atolye başlarken kurar: (db, work_id, goal_text, explicit_model, route) -> ctx (anahtar ve model seçici).
+STAGE_CTX = None
+# Yalnız testler açar (test/sahte_model.py): zincir mekaniğini sınayan testlerde model yerine yerel sentez.
+# Üretimde hiçbir yol bunu açmaz; model yokken aşama bekler.
+TEST_STAND_IN = False
+
+
+def resume_waiting_stage(db, root, run, position, operation, args):
+    """``model_wait`` adımı: model (ya da bütçe) şimdi varsa aşamanın gerçek işlemlerini kurar ve bekleyen adımın
+    yerine koyar. Döner: kurulduysa True; hâlâ yoksa False (aşama bekler, şablon yazılmaz)."""
+    if STAGE_CTX is None:
+        return False
+    contract = json.loads(run['contract'])
+    goal_text = args.get('goal_text') or contract.get('goal', '')
+    ctx = STAGE_CTX(db, run['work'], goal_text, contract.get('explicit_model', ''), contract.get('route', 'meczup'))
+    st = dict(args.get('_stage_meta') or {})
+    ops = stage_operations(db, root, run['work'], st, goal_text, int(args.get('idx', position)),
+                           int(args.get('total', position + 1)), ctx,
+                           revision_note=args.get('revision_note', ''), keep_text=args.get('keep_text', ''))
+    if not ops or ops[0]['tool'] == 'model_wait':
+        return False
+    generation = str(operation.get('generation') or '1')
+    db.execute('DELETE FROM personal_tool_operations WHERE run=? AND position=? AND ordinal=?',
+               (run['id'], position, operation['ordinal']))
+    for k, op in enumerate(ops):
+        db.execute('INSERT INTO personal_tool_operations VALUES(?,?,?,?,?,?,?,?,?,?)',
+                   (run['id'], position, op_ordinal(position, k), op['tool'],
+                    json.dumps(op['args'], ensure_ascii=False, sort_keys=True), 'pending', 0, '', '', generation))
+    stages = contract.get('stages') or []
+    if 0 <= position < len(stages):
+        stages[position] = st
+    contract['operations'] = [o for o in contract.get('operations', []) if o.get('position') != position] + [
+        {'position': position, 'ordinal': op_ordinal(position, k), 'tool': op['tool'], 'args': op['args']}
+        for k, op in enumerate(ops)]
+    db.execute('UPDATE personal_runs SET contract=? WHERE id=?', (json.dumps(contract, ensure_ascii=False), run['id']))
+    return True
+
+
 def stage_operations(db, root, work_id, st, goal_text, idx, total, ctx, *, revision_note='', keep_text=''):
     """S25-b: bir aşamanın işlemleri. Model varsa seçilen her ajan ayrı adım (taslak → eleştiri ve
     düzeltme) + odanın denetimi; model yoksa tek yerel sentez (ajanlar ayrı çalışmaz, kural denetimi).
@@ -1374,8 +1416,8 @@ def stage_operations(db, root, work_id, st, goal_text, idx, total, ctx, *, revis
     manual = str(ctx.get('explicit_model') or '').strip().lower() not in ('', 'auto', 'otomatik')
     stage_kind, _, stage_mech = model_learning.kind_of(st['room'], goal_text)
     planned_tier = '' if manual else str(st.get('planned_tier') or '')
-    if planned_tier == 'local' and (not stage_mech or stage_kind == model_learning.REVIEW):
-        planned_tier = 'standard'
+    if planned_tier == 'local':  # L4: yerel şablon kademesi yok; mekanik iş en ucuz modelle
+        planned_tier = 'cheap' if stage_mech and stage_kind != model_learning.REVIEW else 'standard'
     stage_explicit = 'lite' if planned_tier == 'cheap' else ctx.get('explicit_model', '')
     picked = _resolve_stage_model(
         ctx.get('model_resolver'), st['room'], st['agent'], stage_signal + ('\n' + revision_note if revision_note else ''),
@@ -1415,16 +1457,16 @@ def stage_operations(db, root, work_id, st, goal_text, idx, total, ctx, *, revis
     # sonra 0-token yerel şablona, oda denetimi kural denetimine iner; yaratıcı işler asla inmez.
     # Sahibin elle seçtiği model öğrenmeyle değişmez (ne iner ne iniş sayılır).
     learned = model_learning.stage_plan(db, st, goal_text, agents, 'manual' if manual else picked['tier'])
-    use_local_learning = (not manual) and (
-        planned_tier == 'local'
-        or (bool(agents) and all(i['local_template'] for i in learned['agents'].values()))
-    )
+    # L4 (K1): öğrenme basamağı Flash-Lite'ta durur; 0-token yerel şablon teslim yazmaz (talimatı tekrar eden
+    # şablon gerçek iş değildi). Öğrenme kayıtları silinmez.
+    use_local_learning = False
     if provider_cfg is not None and not use_local_learning:
         if provider_cfg['kind'] == 'gateway':
             st['model'] = provider_cfg['gateway']['model']
             st['model_provider'] = provider_cfg['gateway']['provider']
         smaller = None
-        if provider_cfg['kind'] == 'gemini' and any(i['smaller'] for i in learned['agents'].values()):
+        # L4: yerel şablon basamağı kalktı; o basamaktaki iş de Flash-Lite'ta kalır.
+        if provider_cfg['kind'] == 'gemini' and any(i['smaller'] or i['local_template'] for i in learned['agents'].values()):
             low = _resolve_stage_model(ctx.get('model_resolver'), st['room'], '', 'öğrenilmiş iniş',
                                        explicit_model='learned_lite', default_gemini_model=stage_gemini_model)
             if not (low.get('provider') == 'gemini' and model_usage.is_priced(low.get('model') or '')
@@ -1443,7 +1485,7 @@ def stage_operations(db, root, work_id, st, goal_text, idx, total, ctx, *, revis
             prompt = _specialist_prompt(db, work_id, st, goal_text, idx, total, revision_note=revision_note,
                                         root=root, agent_step=step, keep_text=keep_text if k == 0 else '')
             info = learned['agents'][ag]
-            stepped = bool(smaller and info['smaller'])
+            stepped = bool(smaller and (info['smaller'] or info['local_template']))
             agent_cfg = dict(provider_cfg, model=smaller) if stepped else provider_cfg
             args = _model_op_args(db, work_id, st, prompt, provider_cfg=agent_cfg, inherits=inherits,
                                   extra_input=32768 if k else 0)
@@ -1476,19 +1518,26 @@ def stage_operations(db, root, work_id, st, goal_text, idx, total, ctx, *, revis
                                '_learning': {'kind': model_learning.REVIEW, 'room': st['room'], 'tier': 'standard',
                                              'level': model_learning.level(db, st['room'], '', model_learning.REVIEW)}})
                 ops.append({'tool': 'model_draft', 'args': review})
-    if not ops:
+    if not ops and TEST_STAND_IN:
         args = {'_creative_preferences': pref, '_stage_meta': st, 'goal_text': goal_text, 'inherit_previous': inherits}
         if revision_note:
             args['revision_note'] = revision_note
-        if use_local_learning and stage_mech and stage_kind != model_learning.REVIEW:
-            args['_learning_local'] = {'room': st['room'], 'agents': agents, 'kind': stage_kind}
-            st['model'] = ''
-            st['model_tier'] = 'local'
-            st['model_reason'] = ('Öğrenilmiş yerel şablon (0 token).'
-                                  if any(i['local_template'] for i in learned['agents'].values())
-                                  else 'Meczup yerel araç seçimi (0 token).')
-        ops = [{'tool': 'specialist_synthesis', 'args': args}]
         st['agent_mode'] = 'local'
+        return [{'tool': 'specialist_synthesis', 'args': args}]
+    if not ops:
+        # L4 (K1): şablon teslim yok. Aşama bekler; modele (ya da bütçeye) ulaşınca kendisi kurulur.
+        reason = NO_BUDGET if provider_cfg is not None else NO_MODEL
+        args = {'_creative_preferences': pref, '_stage_meta': dict(st), 'goal_text': goal_text,
+                'inherit_previous': inherits, 'idx': idx, 'total': total, 'reason': reason}
+        if revision_note:
+            args['revision_note'] = revision_note
+        if keep_text:
+            args['keep_text'] = keep_text
+        st['model'] = ''
+        st['model_tier'] = 'waiting'
+        st['model_reason'] = reason
+        ops = [{'tool': 'model_wait', 'args': args}]
+        st['agent_mode'] = 'waiting'
     else:
         st['agent_mode'] = 'separate'
     return ops
@@ -1675,8 +1724,9 @@ def launch_chain(database, root, data, *, api_key='', default_gemini_model='', m
                 w_kind = (studio.field(data, 'create_work_kind', 40, False)
                           or meczup_routing.new_work_kind(goal_text, work_choice))
                 work_id = studio.identifier()
+                # L6 (K9): yeni esere yalnız işin odaları bağlanır (aşağıda ``needed_rooms``); 10 odanın hepsi değil.
                 db.execute('INSERT INTO works VALUES(?,?,?,?,?)',
-                           (work_id, w_title, w_kind, json.dumps(list(studio.ROOMS)), studio.stamp()))
+                           (work_id, w_title, w_kind, '[]', studio.stamp()))
                 if studio.field(data, 'create_work_title', 110, False):
                     work_source = {'source': 'new', 'why': 'yeni ' + ('araştırma' if w_kind == 'Araştırma' else 'eser')}
                 else:
@@ -1973,6 +2023,7 @@ def auto_supervise_stage(db, root, run_row, position, job_row, delivery_version,
 
     # Real tool bridges: wire Kurgu -> 2.5D scene spec and Music -> Suno MCP brief automatically
     tool_bridge_notes = []
+    product_jobs = []  # L7 (Ö32): bu teslimle açılan ürün işleri (Suno şarkısı, Flow klibi)
     if room == 'Müzisyen':
         # 6v: Müzisyen teslimindeki SUNO satırları → Atölye Suno'da kendisi üretir (onay beklemez, %80 kredi freni;
         # söz sahipten birebir, vokal 6u kuralıyla). Yürütme arka planda, veritabanı işlemi dışında.
@@ -1985,6 +2036,7 @@ def auto_supervise_stage(db, root, run_row, position, job_row, delivery_version,
             import music_room
             mix_ops, mix_suno = music_room.from_stage(db, root, work_id, job_row['id'], stage_text)
             opened = list(opened) + list(mix_suno)
+            product_jobs += ['Suno'] * len(opened)
             if opened:
                 asks = sum(1 for j in opened if j['state'] == 'soru')
                 tool_bridge_notes.append(f"Suno’da {len(opened)} müzik işi açıldı"
@@ -2000,6 +2052,7 @@ def auto_supervise_stage(db, root, run_row, position, job_row, delivery_version,
         try:
             import flow_requests
             opened = flow_requests.from_stage(db, root, work_id, job_row['id'], stage_text)
+            product_jobs += ['Flow'] * len(opened or [])
             if opened:
                 tool_bridge_notes.append(f"Flow’da üretilecek {len(opened)} sahne: istemler Bugün’de kart olarak hazır.")
         except (ValueError, sqlite3.Error) as exc:
@@ -2074,6 +2127,10 @@ def auto_supervise_stage(db, root, run_row, position, job_row, delivery_version,
         db.execute("UPDATE hierarchy_chains SET state='running',updated=? WHERE run=?", (studio.stamp(), run_id))
         return {'kind': 'stage_handed_off', 'run': run_id, 'from_room': room, 'to_room': next_step['room']}
 
+    if product_jobs:
+        return _await_product(db, root, run_row, run_id, work_id, job_row, delivery_version, position, r_label,
+                              review_note, product_jobs)
+
     # Final stage completed -> K1 hybrid return:
     # Single direct room returns directly to owner (Oda -> Sen) with Meczup CC; multi-room returns via Meczup!
     is_direct_single = bool(contract.get('meczup_cc')) and contract.get('supervisor') != 'Meczup'
@@ -2119,6 +2176,38 @@ def auto_supervise_stage(db, root, run_row, position, job_row, delivery_version,
     except sqlite3.Error:
         pass
     return {'kind': 'awaiting_owner_approval', 'run': run_id, 'direct_room_return': is_direct_single}
+
+
+def _await_product(db, root, run_row, run_id, work_id, job_row, version, position, r_label, review_note, products):
+    """L7 (Ö32): son aşama ürün işi açtıysa (Suno şarkısı, Flow klibi) iç plan sahibe onaya gelmez.
+
+    Meczup planı denetimden geçirip kapatır (ara devirlerdeki gibi); sahibin kararı ürünün kendi kartında
+    (Suno'da sürüm seçimi, Flow kartları). Sahip kararı: Suno üretimi onay beklemez. Zincir "ürün bekleniyor"
+    (``product``) durumunda kalır; sahip onayı sayılmaz, öğrenmeye "onaylı iş" diye yazılmaz."""
+    if not db.execute('SELECT 1 FROM delivery_reviews WHERE job=? AND version=?', (job_row['id'], version)).fetchone():
+        delivery_review.review(db, {'job': job_row['id'], 'version': version, 'reviewer': 'Meczup Koordinasyon Denetçisi',
+                                    'verdict': 'Geçti', 'note': f'{review_note} · iç üretim planı (ürün işi açıldı)'})
+    company_ops.delivery_action(db, {'job': job_row['id'], 'version': version, 'action': 'approve',
+                                     'note': 'İç üretim planı; ürün gelince sahibin kararı ürünün kartında.'}, root)
+    steps.complete(db, run_row['goal'], position, [f'{r_label} üretim planı ürün işine dönüştü.'])
+    goal_info = goals.get(db, run_row['goal'])
+    if goal_info['state'] != 'completed':
+        goals.transition(db, run_row['goal'], 'complete',
+                         evidence=[f'Üretim planı {i + 1}' for i in range(len(goal_info['acceptance']))])
+    kinds = sorted(set(products))
+    what = ' ve '.join({'Suno': 'şarkı', 'Flow': 'klip'}[k] for k in kinds)
+    db.execute("UPDATE personal_runs SET state='completed',owner='',lease_until='',error='',heartbeat=? WHERE id=?",
+               (studio.stamp(), run_id))
+    db.execute("UPDATE hierarchy_chains SET state='product',final_summary=?,updated=? WHERE run=?",
+               (f'Ürün bekleniyor: {what}.', studio.stamp(), run_id))
+    _log_event(db, run_id, work_id, 'Meczup', 'Meczup', 'meczup_internal', 'product_pending',
+               f'{r_label} üretim planı onay beklemez; {what} gelince kartı sahibe gelir.')
+    try:
+        import chain_voice
+        chain_voice.sync(db)
+    except sqlite3.Error:
+        pass
+    return {'kind': 'product_pending', 'run': run_id, 'products': kinds}
 
 
 def add_stage(db, root, run_id, room, reason, *, api_key='', default_gemini_model='', model_resolver=None):
@@ -2285,13 +2374,16 @@ def escalate_to_meczup(database, root, data, *, api_key='', default_gemini_model
         })
         steps.link_job(db, run['goal'], next_pos, next_job)
         pref = project_center.creative_preferences(db, work_id)
-        op_args = {'_creative_preferences': pref, '_stage_meta': new_stage, 'goal_text': reason, 'inherit_previous': True}
-        tool_name = 'specialist_synthesis'
+        # L4 (K1): model yoksa şablon yerine bekleyen adım; modele ulaşınca kendisi kurulur.
+        op_args = {'_creative_preferences': pref, '_stage_meta': dict(new_stage), 'goal_text': reason,
+                   'inherit_previous': True, 'idx': next_pos, 'total': len(stages), 'reason': NO_MODEL}
+        tool_name = 'specialist_synthesis' if TEST_STAND_IN else 'model_wait'
         stage_model = picked['model'] if picked['provider'] == 'gemini' else default_gemini_model
         if _gemini_ok_for(db, work_id, api_key) and stage_model and model_usage.is_priced(stage_model):
             prompt = _specialist_prompt(db, work_id, new_stage, reason, next_pos, len(stages), root=root)
             cap = model_usage.budget(db, work_id)
             maximum = model_usage.estimate(stage_model, len(prompt.encode()) + 65792, model_usage.OUTPUT_LIMIT)
+            op_args['reason'] = NO_BUDGET
             if cap is None or maximum <= cap:
                 tool_name = 'model_draft'
                 op_args = {
@@ -2379,31 +2471,34 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
                     steps.complete(db, run['goal'], st['position'], ['Eser sahibi son onayı verildi.'])
 
             # K4 Single Publish & Schedule Approval: if owner passed publish_at/platforms, schedule in one shot!
-            scheduled_pubs = []
+            # L10 (K6, K12): platform işin içeriğine göre (yayin_plani), yayına işin kendi çıktısı gider: sonucun
+            # metni ve bu işin ürettiği video/görsel — zincirin iç özeti ya da eserin en yeni ham MP4'ü değil.
+            scheduled_pubs, publish_skipped, held_pubs = [], [], []
             if data.get('schedule_publications') or data.get('publish_at'):
-                import autonomy_policy, social_accounts
+                import autonomy_policy, social_accounts, yayin_plani
                 pub_at = studio.field(data, 'publish_at', 40, False) or studio.stamp()
-                raw_plats = data.get('platforms') if isinstance(data.get('platforms'), list) else ['YouTube', 'X', 'Instagram']
-                plat_norm = {p.lower(): p for p in studio.PLATFORMS}
-                plats = [plat_norm[str(p).strip().lower()] for p in raw_plats if str(p).strip().lower() in plat_norm]
                 w_row = dict(studio.work_row(db, work_id))
-                pub_body = (note or chain['final_summary'] or w_row['title'])[:3800]
-                leak = autonomy_policy.check_sealed_book_leak(db, work_id, pub_body)
-                if leak['blocked']:
-                    raise ValueError(leak['reason'])
-                media_row = db.execute(
-                    "SELECT id,name FROM assets WHERE work=? AND url IS NULL ORDER BY created DESC LIMIT 12", (work_id,)
-                ).fetchall()
-                mp4_asset = next((r['id'] for r in media_row if str(r['name']).lower().endswith('.mp4')), None)
-                video_asset = mp4_asset or next((r['id'] for r in media_row if str(r['name']).lower().endswith('.webm')), None)
+                requested = data.get('platforms') if isinstance(data.get('platforms'), list) else None
+                share = yayin_plani.plan(db, root, run_id, int(chain['revision_round'] or 1), requested=requested,
+                                         title=w_row['title'])
+                if not share['entries'] and data.get('share_required'):
+                    raise yayin_plani.NothingToShare(share['refusal'])
+                publish_skipped = share['skipped']
+                yayin_plani.note_skips(db, share['skipped'], share['kind'])
                 now_iso = studio.stamp()
-                for p in plats:
+                for entry in share['entries']:
+                    p, pub_body, asset = entry['platform'], entry['body'][:3800], entry['asset']
+                    leak = autonomy_policy.check_sealed_book_leak(db, work_id, pub_body)
+                    if leak['blocked']:
+                        raise ValueError(leak['reason'])
+                    is_video = bool(asset) and yayin_plani._media_kind(
+                        (db.execute('SELECT name FROM assets WHERE id=?', (asset,)).fetchone() or [''])[0]) == 'video'
                     prov = social_accounts.PROVIDER_BY_PLATFORM.get(p, '')
                     acc = social_accounts.resolve_account_for_room(db, prov, '') if prov else None
                     pub_id = studio.identifier()
                     if p == 'X' and acc:
                         mode = 'live'
-                    elif p in ('YouTube', 'Instagram', 'TikTok') and prov and acc and mp4_asset:
+                    elif p in ('YouTube', 'Instagram', 'TikTok') and prov and acc and is_video:
                         mode = social_accounts.OAUTH_PROVIDERS[prov]['mode']
                     else:
                         mode = 'manual'
@@ -2412,7 +2507,7 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
                            created,approved,series,result,mode)
                            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
                         (pub_id, p, (acc['account_id'] if acc else f'Meczup ({p})'),
-                         w_row['title'][:110], pub_body, work_id, mp4_asset or video_asset, pub_at,
+                         w_row['title'][:110], pub_body, work_id, asset, pub_at,
                          'Planlandı', now_iso, now_iso, None, None, mode),
                     )
                     if mode == 'youtube_private':
@@ -2420,7 +2515,11 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
                             'INSERT OR IGNORE INTO publication_youtube(publication,for_children,synthetic) VALUES(?,0,1)',
                             (pub_id,),
                         )
+                    yayin_plani.record(db, pub_id, p, share['kind'], work_id)
                     scheduled_pubs.append({'id': pub_id, 'platform': p, 'due': pub_at, 'mode': mode})
+                chain_keeper.link_publications(db, run_id, [p['id'] for p in scheduled_pubs])  # L10: "sil" geri çeker
+                import hak_kapisi  # L10 (K13): sohbetteki "paylaş" da hak kapısından geçer
+                held_pubs = hak_kapisi.hold_publications(db, [p['id'] for p in scheduled_pubs])
 
             goal_info = goals.get(db, run['goal'])
             if goal_info['state'] != 'completed':
@@ -2454,7 +2553,8 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
                 goal_short = ' '.join(str(contract.get('goal') or '').split())[:60]
                 meczup_self.capture_character(db, read['text'], source='onaylı iş: ' + goal_short)
             return {'id': run_id, 'run': run_id, 'run_id': run_id, 'state': 'approved',
-                    'work': work_id, 'scheduled_publications': scheduled_pubs, 'choices_saved': choices_saved}
+                    'work': work_id, 'scheduled_publications': scheduled_pubs, 'choices_saved': choices_saved,
+                    'publish_skipped': publish_skipped, 'held_publications': held_pubs}
 
         if decision == 'revise':
             if not note.strip():

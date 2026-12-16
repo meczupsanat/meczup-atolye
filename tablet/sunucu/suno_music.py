@@ -979,6 +979,9 @@ def _song_id_for(db, asset_id):
 LYRICS_HEAD = re.compile(r'^\s*(söz|sözler|soz|sozler|güfte|gufte|lyrics?)\s*[:：]\s?(.*)$', re.IGNORECASE)
 OTHER_HEAD = re.compile(r'^\s*(tarz|stil|style|başlık|baslik|title|not|notlar|vokal|vocal|kaynak|işlem|islem|süre|sure)\s*[:：]', re.IGNORECASE)
 LYRICS_FILE = re.compile(r'(söz|soz|güfte|gufte|lyric)', re.IGNORECASE)
+# L9 (Ö31): komut kalıbı yok — söz sohbete düz yazılır ya da adı ne olursa olsun .txt dosyasıyla gelir.
+LYRICS_ASK = ('Sözleri bekliyorum: sohbete yaz ya da sözün olduğu .txt dosyasını ekle; gelince kendiliğinden '
+              'üretirim. Sözü ben yazmam.')
 AUDIO_FILE = ('.wav', '.mp3', '.m4a', '.aac', '.ogg', '.oga', '.opus', '.flac')
 GENERATED_HINT = re.compile(r'suno|tts|dublaj|flow|miks|mix|master|seslendirme|ritim', re.IGNORECASE)
 SAMPLE_HINT = re.compile(r'kayıt|kayit|vokal|ses[\s_-]*örne|ses[\s_-]*ornek|voice|sample|demo|sesim', re.IGNORECASE)
@@ -1188,8 +1191,7 @@ def from_stage(db, root, work, job, text, goal='', since=''):
         if needs_lyrics and not lyrics and state == 'bekliyor':
             state, reason = 'soru', 'soz'
             params['options'] = [{'id': 'enstrumantal', 'label': 'Enstrümantal üret'}]
-            note = ('Sözleri bekliyorum: talimata “Söz:” başlığıyla yaz ya da söz dosyası (.txt) ekle; gelince '
-                    'kendiliğinden üretirim. Sözü ben yazmam.')
+            note = LYRICS_ASK
         if kind == 'uret':  # GEL-026-B6: önce kütüphanede ara (soğuk başlangıç: yalnız kayıt)
             kutuphane.lookup(db, work, 'suno', r['style'] or r['title'] or title, 'suno:' + job)
         created.append(create(db, work=work, kind=kind, job=job, title=r['title'] or title, style=r['style'],
@@ -1222,7 +1224,7 @@ def answer(db, root, identity, choice):
         goal = ''
         lyrics, source = owner_lyrics(db, root, job['work'], goal)
         if not lyrics:
-            fields.update({'state': 'soru', 'reason': 'soz', 'note': 'Sözleri bekliyorum: talimata “Söz:” başlığıyla yaz ya da söz dosyası (.txt) ekle.'})
+            fields.update({'state': 'soru', 'reason': 'soz', 'note': LYRICS_ASK})
             params['options'] = [{'id': 'enstrumantal', 'label': 'Enstrümantal üret'}]
         else:
             import hashlib
@@ -1233,18 +1235,70 @@ def answer(db, root, identity, choice):
     return {'ok': True, 'notice': 'Tamam; Suno’da sürüyorum.' if fields['state'] == 'bekliyor' else fields['note']}
 
 
+def _asset_text(root, asset):
+    path = root / asset
+    try:
+        if not 0 < path.stat().st_size <= 64 * 1024:
+            return ''
+        raw = path.read_bytes().decode('utf-8-sig')
+    except (OSError, UnicodeDecodeError):
+        return ''
+    return _trim_blank(raw.replace('\r\n', '\n').replace('\r', '\n').split('\n'))
+
+
+def _give_lyrics(db, job_id, lyrics, source):
+    import hashlib
+    db.execute("UPDATE suno_jobs SET state='bekliyor',reason='',note='',lyrics=?,lyrics_source=?,lyrics_sha=?,params='{}',"
+               "updated=? WHERE id=?", (lyrics, source, hashlib.sha256(lyrics.encode()).hexdigest(), studio.stamp(), job_id))
+
+
+def chat_lyrics(db, message):
+    """L9 (Ö31): Meczup'un söz sorusuna sohbetten düz cevap (0 token) → (iş kimliği, söz) ya da None.
+
+    Söz bekleyen iş varsa: "Söz:" başlıklı ya da ``` bloklu mesaj her zaman sözdür; başlıksız mesaj yalnız sorunun
+    kendisi sohbetin son turuysa sözdür. Soru cümlesi, tek satırlık kısa sonuç komutu (düzelt / paylaş / sil /
+    teşekkürler / geri al) ve "enstrümantal" söz sayılmaz (bunlar kendi yoluna gider)."""
+    import chain_keeper
+    import chain_voice
+    import hashlib
+    text = str(message or '').replace('\r\n', '\n').strip()
+    if not text or len(text) > 8000:
+        return None
+    jobs = [dict(r) for r in db.execute("SELECT id FROM suno_jobs WHERE state='soru' AND reason='soz' "
+                                        "ORDER BY updated DESC")]
+    if not jobs:
+        return None
+    explicit = lyrics_from_text(text)
+    if explicit:
+        return jobs[0]['id'], explicit
+    lines = [line for line in text.split('\n') if line.strip()]
+    if text.endswith('?') or re.search(r'enstr[üu]mantal|s[öo]zs[üu]z', text, re.I):
+        return None
+    if len(lines) == 1 and (len(text.split()) < 3 or (len(text.split()) <= 8 and chain_keeper.read(text))):
+        return None
+    latest = chain_voice.latest_turn(db, 'meczup')
+    for job in jobs:
+        key = f"suno:{job['id']}:soru:soz"
+        if latest == 'bildirim:' + hashlib.sha256(key.encode()).hexdigest()[:40]:
+            return job['id'], _trim_blank(text.split('\n'))
+    return None
+
+
 def on_new_asset(db, root, work, asset, name):
     """Esere yeni dosya: söz dosyası sözü bekleyen işi sürdürür; kaynak şarkı bekleyeni bağlar; "Suno'da elle"
     işinin sonucu (adında şarkı adı ya da 'suno' geçen ses) o işe bağlanır. Belirsizse dokunmaz."""
-    import hashlib
     low = str(name).lower()
     touched = []
-    if LYRICS_FILE.search(name) and low.endswith(('.txt', '.md')):
-        lyrics, source = owner_lyrics(db, root, work, '')
+    waiting = db.execute("SELECT id FROM suno_jobs WHERE work=? AND state='soru' AND reason='soz'", (work,)).fetchall()
+    if low.endswith(('.txt', '.md')) and (LYRICS_FILE.search(name) or waiting):
+        # L9 (Ö31): söz bekleyen iş varken esere gelen metin dosyası, adında "söz" geçmese de sözdür.
+        lyrics = _asset_text(root, asset)
+        source = f'dosya: {name}'
+        if not lyrics:
+            lyrics, source = owner_lyrics(db, root, work, '')
         if lyrics:
-            for row in db.execute("SELECT id FROM suno_jobs WHERE work=? AND state='soru' AND reason='soz'", (work,)).fetchall():
-                db.execute("UPDATE suno_jobs SET state='bekliyor',reason='',note='',lyrics=?,lyrics_source=?,lyrics_sha=?,params='{}',updated=? WHERE id=?",
-                           (lyrics, source, hashlib.sha256(lyrics.encode()).hexdigest(), studio.stamp(), row['id']))
+            for row in waiting:
+                _give_lyrics(db, row['id'], lyrics, source)
                 touched.append(row['id'])
         return touched
     if not low.endswith(AUDIO_FILE):

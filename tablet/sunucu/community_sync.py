@@ -1,6 +1,6 @@
 """GEL-025 (K9 + K4 + K10) + S1/5a: Live Platform Comment Sync & Rule-Based Meczup Replies.
 
-Pulls real audience comments from connected YouTube, X, and Instagram accounts
+Pulls real audience comments from connected YouTube, X, Instagram and Threads accounts
 (multi-account aware via `social_accounts`) and classifies each comment
 (kullanıcı kararı, 3 Aralık — SON_HAL 5a):
 - `routine`: only short comments matching the routine cue list (thanks, praise, emoji,
@@ -30,7 +30,11 @@ ROUTINE_CUES = (
     'tebrik', 'bravo', 'sevdim', 'bayıldım', 'selam', 'merhaba', 'başarılar',
     'basarilar', 'yüreğine sağlık', 'kalemine sağlık', 'efsane', 'güzel olmuş', 'mükemmel',
     'beautiful', 'amazing', 'love this', 'great', 'awesome', 'thank you',
-    '👏', '❤️', '❤', '🔥', '👍', '😍', '🙏', '💯', '🌹',
+    # L21 (Ö44): yaygın Türkçe kalıplar (eskiden "diğer" sayılıp onaya düşüyordu).
+    'süper', 'super', 'allah razı olsun', 'allah razi olsun', 'maşallah', 'masallah', 'helal olsun',
+    'ellerine sağlık', 'ellerine saglik', 'sesine sağlık', 'sesine saglik', 'gönlüne sağlık', 'gonlune saglik',
+    'yüreğinize sağlık', 'harikasın', 'harikasınız', 'çok iyi', 'cok iyi', 'tebrikler', 'ne güzel', 'ne guzel',
+    '👏', '❤️', '❤', '🔥', '👍', '😍', '🙏', '💯', '🌹', '👌', '💐', '✨',
 )
 # Contains a reservation, criticism or claim -> not routine even if it also praises.
 CRITIQUE_CUES = (
@@ -47,6 +51,17 @@ BUSINESS_CUES = (
     'menajer', 'e-posta', 'eposta', 'mail', ' dm', 'dm ', 'iletişim', 'iletisim', 'fiyat', 'ücret',
     'ucret', 'konser', 'davet', 'collab', 'business',
 )
+# L10 (K16): siyasi ad ya da gerçek kişi adı geçen yorum kalıp sayılmaz (sahip: girift yorum onaylı, tartışmalı gündem
+# Meczup denetiminde). "çok güzel, Erdoğan da böyle demişti" eskiden kalıp sayılıp kanal hesabından kendiliğinden
+# teşekkür alıyordu: ``detect_sensitivity`` yalnız "siyaset / seçim" gibi kelimeleri yakalar, adları yakalamaz.
+POLITICAL_RE = re.compile(
+    r'\b(erdo[gğ]an|k[ıi]l[ıi][çc]daro[gğ]lu|[iİı]mamo[gğ]lu|bah[çc]eli|[öo]zg[üu]r [öo]zel|mansur yava[şs]|'
+    r'ak[şs]ener|demirta[şs]|davuto[gğ]lu|babacan|soylu|akp|ak parti|chp|mhp|hdp|dem parti|iyi parti|'
+    r'cumhur [iı]ttifak\w*|millet [iı]ttifak\w*|reis\w*|cumhurba[şs]kan\w*|ba[şs]bakan\w*|bakan\w*|'
+    r'milletvekil\w*|vekil\w*|belediye ba[şs]kan\w*|trump|putin|biden|netanyahu|zelensk\w*)\b')
+# L21 (Ö43): TikTok'un geliştirici API'si içerik üreticisine yorum okuma izni vermiyor (yalnız araştırma ve
+# işletme API'leri); TikTok yorumları bu yüzden Atölye'ye gelmez, Bağlantılar satırı bunu söyler.
+TIKTOK_NO_COMMENTS = 'TikTok yorumları okunamıyor: TikTok bu izni yalnız işletme hesabının API’sine veriyor'
 QUESTION_RE = re.compile(r'\?|\b(ne zaman|nasil|nerede|hangi|neden|niye|kim|kac|mi|mı|mu|mü|when|how|where|what|why|which)\b')
 ROUTINE_MAX_CHARS = 180
 
@@ -77,13 +92,38 @@ def initialize(db):
     trust_system.initialize(db)  # S1: trust_unit / owner_reason / auto_by_trust columns
 
 
-def classify_comment(body, patterns=()):
+def named_people(text, known=()):
+    """L10 (K16): yorumda gerçek kişi adı (@hesap ya da cümle ortasında büyük harfle başlayan, bilinen sözcük
+    olmayan ad) — 0 token sezgi. Cümle başındaki büyük harf ad sayılmaz; şüphede onaya gider (güvenli yön)."""
+    text = text or ''
+    hits = [m.group(0) for m in trust_system._MENTION.finditer(text)]
+    allowed = set(trust_system.COMMON_CAPS) | trust_system.NAME_BREAKERS
+    allowed |= {trust_system._bare(w) for cue in ROUTINE_CUES for w in cue.split()}
+    for value in known:
+        allowed.update(trust_system._bare(w) for w in re.findall(r"[^\s.,;:!?()\"“”«»·—–-]+", str(value)))
+    for sentence in re.split(r'[.!?…\n]+', text):
+        lead = len(sentence) - len(sentence.lstrip(' \t,;:-–—"“«'))
+        for match in trust_system._NAME_WORD.finditer(sentence):
+            if match.start() <= lead:
+                continue
+            before = sentence[match.start() - 1] if match.start() else ' '
+            if before.isalpha():  # sözcüğün ortası
+                continue
+            if trust_system._bare(match.group(0)) not in allowed and len(match.group(0)) >= 3:
+                hits.append(match.group(0))
+    return list(dict.fromkeys(hits))[:4]
+
+
+def classify_comment(body, patterns=(), known=()):
     """SON_HAL 5a: routine only for cue/pattern matches; anything unclassifiable goes to the owner."""
     text = (body or '').strip()
     sens, hits = autonomy_policy.detect_sensitivity(text)
     low = ' ' + text.lower().replace('i\u0307', 'i') + ' '
     if any(c in low for c in BUSINESS_CUES):
         return 'business', sens, hits
+    political = POLITICAL_RE.search(low)
+    if political:  # L10 (K16): siyasi ad ya da makam — Meczup denetiminde, sahibin onayıyla
+        return 'sensitive', 'sensitive', [*hits, 'siyasi: ' + political.group(0)][:5]
     if sens == 'sensitive':
         return 'sensitive', 'sensitive', hits
     if any(c in low for c in NEGATIVE_CUES):
@@ -92,6 +132,9 @@ def classify_comment(body, patterns=()):
         return 'question', 'normal', []
     if any(c in low for c in CRITIQUE_CUES):
         return 'other', 'normal', []
+    people = named_people(text, known)
+    if people:  # L10 (K16): gerçek kişi adı geçen yorum kalıp sayılmaz (öğrenilmiş kalıp da)
+        return 'other', 'normal', ['kişi adı: ' + ', '.join(people)]
     if len(text) <= ROUTINE_MAX_CHARS:
         if any(p and p.lower() in low for p in patterns):
             return 'routine', 'normal', ['kalıp']
@@ -100,12 +143,32 @@ def classify_comment(body, patterns=()):
     return 'other', 'normal', []
 
 
-def draft_meczup_reply(platform, author, body, category, *, model_call=None):
+def account_identity(db, platform, account_id):
+    """L21 (Ö44): yorumun geldiği hesabın kimliği (GEL-026-D1 `hesap_kimligi`); tanımlı değilse oda hesabının
+    odası, o da yoksa Meczup'un kendi sesi."""
+    row = db.execute('SELECT id, room FROM social_accounts WHERE platform=? AND account_id=?',
+                     (platform, account_id)).fetchone() if db.execute(
+        "SELECT 1 FROM sqlite_master WHERE name='social_accounts'").fetchone() else None
+    if not row:
+        return ''
+    import hesap_kimligi
+    hesap_kimligi.initialize(db)
+    kimlik = db.execute('SELECT kimlik FROM hesap_kimlikleri WHERE account=?', (row['id'],)).fetchone()
+    if kimlik and kimlik['kimlik'].strip():
+        return kimlik['kimlik'].strip()
+    if row['room']:
+        import room_files
+        return f"{room_files.ROOM_NAMES.get(row['room'], row['room'])} odasının hesabı"
+    return ''
+
+
+def draft_meczup_reply(platform, author, body, category, *, model_call=None, identity=''):
     if model_call is not None:
+        who = identity or "Meczup'un kendi sesi (sade, içten, düşünen bir hesap)"
         prompt = (
-            "Sen Meczup Sanat'ın samimi, sade, içten karakterisin. Bir dinleyici/izleyici yorumuna kısa, "
+            f"Bu hesaptan yazıyorsun; hesabın kimliği: {who}. Bu kimliğin sesiyle bir yoruma kısa, "
             "yapmacık olmayan, insanca ve 1–2 cümlelik bir yanıt yaz.\n"
-            f"Platform: {platform} · Yorumcu: {author or 'Dinleyici'} · Tür: {category}\n"
+            f"Platform: {platform} · Yorumcu: {author or 'Takipçi'} · Tür: {category}\n"
             f"Yorum: {body[:600]}\n"
             "Yalnız yanıt metnini döndür (tırnak ya da açıklama ekleme)."
         )
@@ -139,7 +202,7 @@ def _api_json(url, token, method='GET', body=None, form=False):
 
 
 def fetch_remote_comments(provider, account_id, token, *, http_call=None):
-    """Fetch recent comments/mentions from YouTube, X, or Instagram."""
+    """Fetch recent comments/mentions from YouTube, X, Instagram or Threads (TikTok izin vermiyor)."""
     call = http_call or _api_json
     items = []
     if provider == 'youtube':
@@ -180,6 +243,24 @@ def fetch_remote_comments(provider, account_id, token, *, http_call=None):
                         'author': str(c.get('username', ''))[:100],
                         'body': str(c.get('text', ''))[:1500],
                     })
+    elif provider == 'threads':
+        # L21 (Ö43): son paylaşımlara gelen yanıtlar (threads_read_replies izni).
+        posts = call(f'https://graph.threads.net/v1.0/{account_id}/threads?fields=id&limit=5', token)
+        for m in (posts or {}).get('data', [])[:5]:
+            mid = m.get('id')
+            if not mid:
+                continue
+            rep = call(f'https://graph.threads.net/v1.0/{mid}/replies?fields=id,text,username&limit=15', token)
+            for c in (rep or {}).get('data', []):
+                if c.get('id') and c.get('text'):
+                    items.append({
+                        'remote_comment_id': str(c['id']),
+                        'parent_post_id': str(mid),
+                        'author': str(c.get('username', ''))[:100],
+                        'body': str(c.get('text', ''))[:1500],
+                    })
+    elif provider == 'tiktok':
+        raise ValueError(TIKTOK_NO_COMMENTS)
     return items
 
 
@@ -205,6 +286,16 @@ def send_remote_reply(provider, account_id, token, remote_comment_id, reply_text
             token, method='POST', body={'message': reply_text[:1000]}, form=True,
         )
         return str((res or {}).get('id') or 'ig-sent')
+    if provider == 'threads':
+        created = call(f'https://graph.threads.net/v1.0/{account_id}/threads', token, method='POST',
+                       body={'media_type': 'TEXT', 'text': reply_text[:500], 'reply_to_id': remote_comment_id},
+                       form=True)
+        cid = str((created or {}).get('id') or '')
+        if not cid:
+            raise ValueError('Threads yanıt kaydı açılmadı.')
+        res = call(f'https://graph.threads.net/v1.0/{account_id}/threads_publish', token, method='POST',
+                   body={'creation_id': cid}, form=True)
+        return str((res or {}).get('id') or 'threads-sent')
     raise ValueError('Bu platform için yorum yanıtı desteklenmiyor.')
 
 
@@ -215,6 +306,7 @@ def ingest_comments(db, data_dir, *, platform, account_id, items, model_call=Non
     now_iso = studio.stamp()
     added, auto_replied, pending, revoked = [], [], [], []
     patterns = trust_system.comment_patterns(db)
+    known = trust_system._titles(db)  # L10 (K16): eser ve seri adları kişi adı sayılmaz
 
     for item in items:
         rcid = str(item.get('remote_comment_id') or item.get('id') or '').strip()[:120]
@@ -228,12 +320,13 @@ def ingest_comments(db, data_dir, *, platform, account_id, items, model_call=Non
             continue
         author = str(item.get('author') or '').strip()[:100]
         parent_id = str(item.get('parent_post_id') or '').strip()[:120]
-        cat, sens, cue_hits = classify_comment(body, patterns)
+        cat, sens, cue_hits = classify_comment(body, patterns, known)
         if cat == 'negative' or (cat == 'sensitive' and any(h in ('hakaret', 'küfür', 'şikayet', 'boykot') for h in cue_hits)):
             # S1: olumsuz tepki güvenle giden paylaşıma/yanıta geldiyse o birimde onay geri gelir.
             revoked += trust_system.audience_reaction(db, platform=platform, parent_post_id=parent_id,
                                                       body=body, comment_id=rcid)
-        reply_text = draft_meczup_reply(platform, author, body, cat, model_call=model_call)
+        reply_text = draft_meczup_reply(platform, author, body, cat, model_call=model_call,
+                                        identity=account_identity(db, platform, account_id))
         content_type = trust_system.comment_content_type(cat)
         decision = autonomy_policy.classify_action(
             db, 'routine_comment_reply', text=body, reply_text=reply_text, sensitivity=sens,
@@ -382,12 +475,12 @@ def undo_comment(db, cid):
 
 
 def sync_cycle(database, data_dir, *, model_call=None, http_call=None, send_live=True):
-    """Background cycle: pulls comments across all connected YouTube/X/Instagram accounts
+    """Background cycle: pulls comments across all connected YouTube/X/Instagram/Threads accounts (L21 Ö43)
     AND flushes any queued approved/meczup_approved replies that haven't been delivered yet."""
     summary = {'accounts_checked': 0, 'added': 0, 'auto_replied': 0, 'flushed_approved': 0}
     with database() as db:
         accs = [dict(r) for r in db.execute(
-            "SELECT * FROM social_accounts WHERE connected=1 AND provider IN ('youtube','x','instagram')"
+            "SELECT * FROM social_accounts WHERE connected=1 AND provider IN ('youtube','x','instagram','threads')"
         )]
     for acc in accs:
         try:

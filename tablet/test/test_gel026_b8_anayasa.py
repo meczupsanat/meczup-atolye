@@ -10,6 +10,7 @@
 import unittest
 
 import atolye
+from sahte_model import setUpModule, tearDownModule  # noqa: F401 · L4: zincir mekaniği sahte modelle
 import meczup_final_read as final
 import memory_unify
 import workspace_tools as studio
