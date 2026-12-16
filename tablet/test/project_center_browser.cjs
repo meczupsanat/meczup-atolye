@@ -61,7 +61,11 @@ finally:fx.doCleanups()
  assert.equal(await page.getByRole('button',{name:'Bu kaynağı şimdi tara',exact:true}).count(),0);
  assert.equal(await page.getByRole('button',{name:'Güvenli yerel kuyruğu işle / görünümü yenile',exact:true}).count(),0);
  await page.getByText('Rutinler kapalı: taranmıyor',{exact:false}).waitFor();
- await page.evaluate(()=>showProviderCapabilities());await page.getByText('Gemini ses dökümü · Sağlayıcı erişimi yok',{exact:true}).waitFor();
- assert.deepEqual(errors,[]);console.log('PASS: normal two-step work navigation, KURGU-01, persistent DOCX, batch upload/long names, 390px/MatePad/200%/keyboard, manual source archive, provider status; no outside requests.');
+ // L19 (Ö58): sağlayıcı durumu elle doldurulmaz; Bağlantılar her bağlantının durumunu kendisi gösterir, Lyria yok.
+ await page.evaluate(()=>showConnections());const modelRow=page.locator('#desk-content details[data-baglanti="model"] > summary');
+ await modelRow.waitFor();assert.match(await modelRow.innerText(),/Model · Gemini · bağlı değil · anahtar bekliyor/);
+ assert.equal(await page.getByText('Hesap doğrulama kaydını güncelle',{exact:true}).count(),0);assert.equal(await page.getByText(/Lyria/).count(),0);
+ await page.evaluate(()=>showFileFormats());await page.getByRole('heading',{name:'Dosya biçimleri',exact:true}).waitFor();
+ assert.deepEqual(errors,[]);console.log('PASS: normal two-step work navigation, KURGU-01, persistent DOCX, batch upload/long names, 390px/MatePad/200%/keyboard, manual source archive, connection status; no outside requests.');
  }finally{await browser?.close();fixture.kill('SIGTERM');}
 })().catch(e=>{console.error(e);process.exitCode=1;});

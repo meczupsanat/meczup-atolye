@@ -58,6 +58,7 @@ import acceptance_wizard
 import nightly_backup
 import upgrade_guard
 import dis_servisler
+import baglantilar
 import schedule_watch
 import device_power
 import owner_actions
@@ -295,11 +296,13 @@ STUDIO_GET.update(('/api/kurgu-webm-arsiv','/api/kurgu-webm-kontrol'))
 STUDIO_POST.update(('/api/kurgu-webm-onizle','/api/kurgu-webm-bagla'))
 STUDIO_GET.update(('/api/orkestra','/api/devir-ozeti','/api/trend-radar','/api/cinecode','/api/youtube-ek','/api/seri-buyume'))
 STUDIO_POST.update(('/api/orkestra-islem','/api/trend-radar-islem','/api/ogrenme-gelisim','/api/cinecode-islem','/api/youtube-ek-islem','/api/seri-buyume-islem'))
-STUDIO_POST.update(('/api/dokum-onizle','/api/dokum-calistir','/api/dokum-kurtar','/api/saglayici-kontrol'))
+STUDIO_POST.update(('/api/dokum-onizle','/api/dokum-calistir','/api/dokum-kurtar'))
 STUDIO_GET.update(('/api/hiyerarsi','/api/atolye-klasorler'))
 STUDIO_POST.update(('/api/hiyerarsi-islem','/api/cinecode-webm','/api/model-bildirim','/api/flow-istek','/api/flow-ses','/api/suno','/api/muzik-odasi'))
 STUDIO_GET.update(('/api/flow-istek','/api/suno','/api/finans-masasi'))
 STUDIO_POST.add('/api/finans-masasi')
+STUDIO_GET.add('/api/baglantilar')  # L19: bütün bağlantılar tek pencerede
+STUDIO_POST.add('/api/baglantilar')
 STUDIO_GET.update(('/api/dil','/api/dis-servisler','/api/guven','/api/oda-karnesi','/api/hafiza-katmanlari','/api/sosyal-hesaplar','/api/otonomi-kurallari','/api/karakter-akisi','/api/yorum-otomasyon','/api/dublaj','/api/telefon-uzak'))
 STUDIO_POST.update(('/api/dil','/api/ceviri','/api/dis-servisler','/api/guven','/api/hafiza-katmanlari','/api/sosyal-hesaplar','/api/otonomi-kurallari','/api/karakter-akisi','/api/yorum-otomasyon','/api/dublaj','/api/telefon-uzak'))
 PHONE_TEAM_READ = {'/api/telefon-teslimler','/api/telefon-teslim','/api/telefon-teslim-dosya'}
@@ -2962,6 +2965,9 @@ class Handler(BaseHTTPRequestHandler):
                 }
             if path=='/api/dis-servisler':
                 return dis_servisler.status(db, DB.parent)
+            if path=='/api/baglantilar':
+                return baglantilar.status(db, DB.parent, gemini=bool(API_KEY), gemini_paid=bool(API_KEY_PAID),
+                                          gateways=model_gateway.listing(db, DB.parent))
             if path=='/api/sosyal-hesaplar':
                 provider=studio.field(query,'provider',32,False)
                 room=studio.field(query,'room',32,False)
@@ -3156,7 +3162,7 @@ class Handler(BaseHTTPRequestHandler):
                 return learning_loop.listing(db,studio.field(query,'work',32),studio.field(query,'room',30),studio.field(query,'agent',100))
             if path=='/api/proje-merkez':return project_center.hub(db,studio.field(query,'work',32),asset_root())
             if path=='/api/rutinler':return studio_automation.listing(db)
-            if path=='/api/yetenekler':return {'providers':media_adapters.capabilities(db,bool(API_KEY)),'formats':{'wav':'Yerel 16-bit PCM okuma/kurgu','mp3/m4a/aac/ogg/flac':'FFmpeg varsa doğrulanan PCM WAV türevi, yoksa araç engeli','mp4/webm':'Yerel WebM kart kurgusu; FFmpeg ile sahne görselleri + ses + doğrulanmış SRT’den MP4, sanatsal kabul ayrı','srt/vtt':'UTF-8 üretim ve indirme','txt/md/docx':'Metin okuma, sürüm, DOCX/HTML çıktı','pdf':'Metin katmanı; pdftoppm + Tesseract varsa seçili 1–20 sayfa OCR'}}
+            if path=='/api/yetenekler':return {'formats':{'wav':'Yerel 16-bit PCM okuma/kurgu','mp3/m4a/aac/ogg/flac':'FFmpeg varsa doğrulanan PCM WAV türevi, yoksa araç engeli','mp4/webm':'Yerel WebM kart kurgusu; FFmpeg ile sahne görselleri + ses + doğrulanmış SRT’den MP4, sanatsal kabul ayrı','srt/vtt':'UTF-8 üretim ve indirme','txt/md/docx':'Metin okuma, sürüm, DOCX/HTML çıktı','pdf':'Metin katmanı; pdftoppm + Tesseract varsa seçili 1–20 sayfa OCR'}}
             if path=='/api/finans-denetim':return finance_audit.listing(db,studio.field(query,'work',32))
             if path in PHONE_TEAM_READ:
                 db.execute('BEGIN')
@@ -3997,6 +4003,13 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError('Geçerli bir hiyerarşi işlemi seç.')
         if path=='/api/dis-servisler':
             return dis_servisler_action(data)
+        if path=='/api/baglantilar':
+            if studio.field(data,'action',24)!='connect':raise ValueError('Geçerli bir bağlantı işlemi seç.')
+            with database() as db:
+                return baglantilar.connect(db, DB.parent, studio.field(data,'provider',24),
+                                           client_id=data.get('client_id',''), client_secret=data.get('client_secret',''),
+                                           room=studio.field(data,'room',40,False),
+                                           redirect_uri=f'http://127.0.0.1:{SERVER_PORT}/oauth/callback')
         if path=='/api/sosyal-hesaplar':
             action=studio.field(data,'action',32,False) or 'save'
             if action=='oauth_start':
@@ -5189,11 +5202,6 @@ class Handler(BaseHTTPRequestHandler):
             db.execute('BEGIN IMMEDIATE')
             if path=='/api/rutin-islem':return studio_automation.change(db,data)
             if path=='/api/dokum-onizle':return media_adapters.preview(db,data,asset_root(),TOKEN)
-            if path=='/api/saglayici-kontrol':
-                state=studio.field(data,'state',50)
-                if state not in ('Testte doğrulandı','Gerçek hesapta doğrulandı','Kullanıcı işlemi gerekiyor','Sağlayıcı erişimi yok'):raise ValueError('Sağlayıcı doğrulama durumunu seç.')
-                db.execute('INSERT INTO provider_checks VALUES (?,?,?,?) ON CONFLICT(provider) DO UPDATE SET state=excluded.state,note=excluded.note,checked=excluded.checked',(studio.field(data,'provider',100),state,studio.field(data,'note',1200),studio.stamp()))
-                return {'ok':True}
             if path=='/api/finans-islem':
                 saved=paid_requests.begin(db,data,'Finans araştırma kaydı')
                 if saved is not None:return saved

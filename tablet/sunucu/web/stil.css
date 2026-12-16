@@ -1971,7 +1971,11 @@ body:not(.phone) .chat-frame.is-docked:not(.is-minimized) > .window-titlebar > h
 }
 
 /* GEL-025: Living Automation, Multi-Account & Unified Phone Companion */
-.multi-social-panel, .work-automation-cards {
+/* L19: Bağlantılar — satır başına ad (kalın) · durum (ince); seçim kutusu düğmeyle aynı satırda. */
+.baglanti > summary .baglanti-durum { font-weight: 400; color: var(--muted); }
+.baglanti[data-state="hata"] > summary .baglanti-durum, .baglanti[data-state="izin"] > summary .baglanti-durum { color: var(--gold); }
+.baglanti .studio-actions-row > select { width: auto; flex: 1 1 12rem; max-width: 18rem; }
+.work-automation-cards {
   margin-top: .65rem;
 }
 #phone-unified-host {

@@ -143,139 +143,71 @@ async function showAutonomySettings() {
   await showSetup();
 }
 
-function renderMultiSocialSection(reload) {
-  const wrap = element('section', '', 'studio-record multi-social-panel');
-  wrap.append(
-    element('h3', 'Çoklu Hesap, Oda Eşlemesi ve Tek Tıkla Kalıcı Bağlantı'),
-    element('p',
-      'Her platformda birden fazla hesap bağlayabilirsin (ör. Ana Meczup hesabı + oda bazlı hesaplar). ' +
-      'Bir kez bağladığın hesaplar sen koparana kadar şifreli kasada kalıcı kalır ve süresi yaklaştığında arka planda yenilenir.',
-      'sub')
+// L19 (Ö41): çoklu hesap bağlantıları Bağlantılar'da platform satırının içinde. Tek yol "Bağla" (OAuth);
+// ham belirteçle hesap ekleme ve istemci kimliği formu yalnız "elle yap"ta (socialManualForms).
+function socialAccountCard(acc, rooms, reload) {
+  const card = element('div', '', 'studio-record');
+  const roomLabel = acc.room ? (roomNames[acc.room] || acc.room) : 'Ana Meczup';
+  card.append(element('strong', acc.label + (acc.handle && acc.handle !== acc.label ? ' (' + acc.handle + ')' : '')),
+    element('p', roomLabel + (acc.primary ? ' · ana hesap' : ''), 'sub'));
+  if (acc.error) card.append(element('p', acc.error, 'studio-error'));
+  const roomSel = studioSelect([['', 'Ana Meczup (Genel)'], ...rooms.map(r => [r, roomNames[r] || r])]);
+  roomSel.value = acc.room || '';
+  roomSel.setAttribute('aria-label', acc.label + ' · oda eşlemesi');
+  // M17-c6: kaydet düğmesi yok; oda seçimi değişince kendisi kaydedilir.
+  roomSel.addEventListener('change', () => studioAction(roomSel, async () => {
+    await api('/api/sosyal-hesaplar', {action: 'bind', id: acc.id, room: roomSel.value});
+    notify('Hesap oda eşlemesi güncellendi.');
+    await reload();
+  }));
+  const row = element('div', '', 'studio-actions-row');
+  row.append(roomSel);
+  if (!acc.primary) row.append(studioButton('Ana hesap yap', async () => {
+    await api('/api/sosyal-hesaplar', {action: 'bind', id: acc.id, is_primary: true});
+    notify(acc.label + ' ana hesap yapıldı.');
+    await reload();
+  }));
+  row.append(studioButton('Bağlantıyı kopar', async () => {
+    await api('/api/sosyal-hesaplar', {action: 'remove', id: acc.id});
+    notify('Hesap bağlantısı kaldırıldı.');
+    await reload();
+  }));
+  card.append(row);
+  return card;
+}
+
+// İstemci kimliğiyle bağlamanın ayrı formu yok: Bağlantılar'daki "Bağla" kimliği bir kez sorar, odaya hesap da
+// aynı düğmeyle. Burada yalnız belirteci başka yerden alınmış hesabı eklemek kalır.
+function socialManualForms(rooms, reload) {
+  const roomOptions = first => [['', first], ...rooms.map(r => [r, roomNames[r] || r])];
+  // Belirteçle hesap ekleme (ör. oda hesabı; belirteç başka yerden alınmışsa).
+  const addBox = element('details');
+  addBox.append(element('summary', 'Belirteçle hesap ekle (oda hesabı)'));
+  const mProv = studioSelect(Object.entries(SOCIAL_PROVIDER_LABELS));
+  const mRoom = studioSelect(roomOptions('Ana Meczup'));
+  const mId = studioControl('input', {required: true, maxLength: 100, placeholder: 'Kanal veya hesap kimliği'});
+  const mLabel = studioControl('input', {required: true, maxLength: 100, placeholder: 'Örn. Meczup Müzik X'});
+  const mHandle = studioControl('input', {maxLength: 100, placeholder: '@meczupmuzik'});
+  const mToken = studioControl('input', {type: 'password', maxLength: 2000, placeholder: 'Erişim belirteci'});
+  const mPrimary = studioControl('input', {type: 'checkbox', checked: false});
+  const mForm = studioForm('Hesabı kalıcı olarak ekle', async () => {
+    await api('/api/sosyal-hesaplar', {
+      action: 'save', provider: mProv.value, account_id: mId.value.trim(),
+      label: mLabel.value.trim(), handle: mHandle.value.trim(), room: mRoom.value,
+      is_primary: mPrimary.checked, access_token: mToken.value.trim(), remember: true
+    });
+    mId.value = ''; mLabel.value = ''; mHandle.value = ''; mToken.value = '';
+    notify('Hesap şifreli kasaya kalıcı olarak eklendi.');
+    await reload();
+  });
+  mForm.form.append(
+    studioField('İkincil hesap platformu', mProv), studioField('Oda', mRoom),
+    studioField('Hesap / Kanal kimliği', mId), studioField('Görünen ad', mLabel),
+    studioField('Kullanıcı adı (@)', mHandle), studioField('Erişim belirteci', mToken),
+    studioField('Bu platformda ana hesap olsun', mPrimary), mForm.action
   );
-  const listHost = element('div', '', 'studio-list');
-  const oauthHost = element('div', '', 'studio-list');
-  wrap.append(listHost, oauthHost);
-
-  const load = async () => {
-    const data = await api('/api/sosyal-hesaplar');
-    listHost.replaceChildren();
-    oauthHost.replaceChildren();
-    const items = data.items || [];
-    if (!items.length) {
-      listHost.append(element('p', 'Henüz çoklu hesap kaydı yok. Aşağıdan tek tıkla OAuth bağlayabilir veya oda hesabı ekleyebilirsin.', 'sub'));
-    } else {
-      for (const acc of items) {
-        const card = element('div', '', 'studio-record');
-        const roomLabel = acc.room ? (roomNames[acc.room] || acc.room) : 'Ana Meczup';
-        card.append(
-          element('strong', (SOCIAL_PROVIDER_LABELS[acc.provider] || acc.provider) + ' · ' + acc.label + (acc.handle ? ' (' + acc.handle + ')' : '')),
-          element('p',
-            'Kapsam: ' + roomLabel +
-            (acc.is_primary ? ' · Ana hesap' : '') +
-            (acc.remembered ? ' · Kalıcı (Şifreli Kasa)' : '') +
-            (acc.has_refresh ? ' · Otomatik yenileme açık' : ''),
-            'sub')
-        );
-        const roomSel = studioSelect([['', 'Ana Meczup (Genel)'], ...(data.rooms || []).map(r => [r, roomNames[r] || r])]);
-        roomSel.value = acc.room || '';
-        roomSel.setAttribute('aria-label', acc.label + ' · oda eşlemesi');
-        // M17-c6: kaydet düğmesi kalktı; oda seçimi değişince kendisi kaydedilir.
-        roomSel.addEventListener('change', () => studioAction(roomSel, async () => {
-          await api('/api/sosyal-hesaplar', {action: 'bind', id: acc.id, room: roomSel.value});
-          notify('Hesap oda eşlemesi güncellendi.');
-          await load();
-        }));
-        const row = element('div', '', 'studio-actions-row');
-        row.append(
-          roomSel,
-          studioButton('Ana hesap yap', async () => {
-            await api('/api/sosyal-hesaplar', {action: 'bind', id: acc.id, is_primary: true});
-            notify(acc.label + ' ana hesap yapıldı.');
-            await load();
-            if (reload) await reload();
-          }),
-          studioButton('Bağlantıyı kopar', async () => {
-            await api('/api/sosyal-hesaplar', {action: 'remove', id: acc.id});
-            notify('Hesap bağlantısı kaldırıldı.');
-            await load();
-            if (reload) await reload();
-          })
-        );
-        card.append(row);
-        listHost.append(card);
-      }
-    }
-
-    // 1-Click OAuth Connect form
-    const oauthBox = element('details');
-    // L3: Google artık Dış servisler'deki tek "Google'ı bağla" ile; bu form elle yolu olarak kalır.
-    oauthBox.append(element('summary', 'elle yap · hesap bağlama formu (OAuth istemci kimliğiyle)'));
-    const provSel = studioSelect(Object.entries(SOCIAL_PROVIDER_LABELS));
-    const roomSel = studioSelect([['', 'Ana Meczup (Genel)'], ...(data.rooms || []).map(r => [r, roomNames[r] || r])]);
-    const cid = studioControl('input', {placeholder: 'Uygulama Client ID', maxLength: 300, required: true});
-    const csec = studioControl('input', {type: 'password', placeholder: 'Client Secret (sağlayıcı istiyorsa)', maxLength: 300});
-    const oauthOut = element('div', '', 'studio-message');
-    const oauthForm = studioForm('Tarayıcıda tek tıkla bağlan', async () => {
-      const started = await api('/api/sosyal-hesaplar', {
-        action: 'oauth_start',
-        provider: provSel.value,
-        client_id: cid.value.trim(),
-        client_secret: csec.value.trim(),
-        room: roomSel.value,
-        is_primary: !roomSel.value,
-        remember: true
-      });
-      oauthOut.replaceChildren(
-        element('p', 'Geri dönüş adresi hazır (' + (data.oauth_callback_url || 'http://127.0.0.1:8765/oauth/callback') + '). Aşağıdaki bağlantıyı açıp onay verdiğinde hesap otomatik bağlanır:'),
-        studioLink((SOCIAL_PROVIDER_LABELS[provSel.value] || provSel.value) + ' izin ekranını aç', started.authorize_url)
-      );
-      window.open(started.authorize_url, '_blank', 'noopener');
-    });
-    oauthForm.form.append(
-      studioField('Hesap platformu', provSel),
-      studioField('Bağlanacak oda (veya Ana Meczup)', roomSel),
-      studioField('OAuth İstemci Kimliği (Client ID)', cid),
-      studioField('İstemci Sırrı (Client Secret · isteğe bağlı)', csec),
-      oauthForm.action,
-      oauthOut
-    );
-    oauthBox.append(oauthForm.form);
-
-    // Quick manual multi-account add (for secondary room accounts)
-    const addBox = element('details');
-    addBox.append(element('summary', '+ Oda Hesabı / İkincil Hesap Ekle'));
-    const mProv = studioSelect(Object.entries(SOCIAL_PROVIDER_LABELS));
-    const mRoom = studioSelect([['', 'Ana Meczup'], ...(data.rooms || []).map(r => [r, roomNames[r] || r])]);
-    const mId = studioControl('input', {required: true, maxLength: 100, placeholder: 'Kanal veya hesap kimliği'});
-    const mLabel = studioControl('input', {required: true, maxLength: 100, placeholder: 'Örn. Meczup Müzik X'});
-    const mHandle = studioControl('input', {maxLength: 100, placeholder: '@meczupmuzik'});
-    const mToken = studioControl('input', {type: 'password', maxLength: 2000, placeholder: 'Erişim belirteci'});
-    const mPrimary = studioControl('input', {type: 'checkbox', checked: false});
-    const mForm = studioForm('Hesabı kalıcı olarak ekle', async () => {
-      await api('/api/sosyal-hesaplar', {
-        action: 'save', provider: mProv.value, account_id: mId.value.trim(),
-        label: mLabel.value.trim(), handle: mHandle.value.trim(), room: mRoom.value,
-        is_primary: mPrimary.checked, access_token: mToken.value.trim(), remember: true
-      });
-      mId.value = ''; mLabel.value = ''; mHandle.value = ''; mToken.value = '';
-      notify('Hesap şifreli kasaya kalıcı olarak eklendi.');
-      await load();
-      if (reload) await reload();
-    });
-    mForm.form.append(
-      studioField('İkincil hesap platformu', mProv), studioField('Oda', mRoom),
-      studioField('Hesap / Kanal kimliği', mId), studioField('Görünen ad', mLabel),
-      studioField('Kullanıcı adı (@)', mHandle), studioField('Erişim belirteci', mToken),
-      studioField('Bu platformda ana hesap olsun', mPrimary), mForm.action
-    );
-    addBox.append(mForm.form);
-
-    // M3: belirteçler arka planda kendiliğinden yenilenir (raporlama işçisi); elle düğme yok.
-    const refreshBtn = element('p', 'Bağlı hesapların erişimi süresi dolmadan kendiliğinden yenilenir.', 'sub');
-    oauthHost.append(oauthBox, addBox, refreshBtn);
-  };
-  load().catch(err => listHost.replaceChildren(element('p', err.message, 'studio-error')));
-  return wrap;
+  addBox.append(mForm.form);
+  return [addBox];
 }
 
 // M3b-5b: part='setup' yalnız bir kez kurulanlar (radar, oda araştırma konuları, RSS, özel günler) → Ayarlar → Kurallar ve kurulum;

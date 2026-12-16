@@ -1,53 +1,168 @@
-// S30 — dış servis bağlantıları (Yönetim → Bağlantılar). Bir kez bağla, kalıcı; gönderim/yayın sahibin onayıyla.
+// S30 — dış servis bağlantıları (Ayarlar → Bağlantılar). Bir kez bağla, kalıcı; gönderim/yayın sahibin onayıyla.
 const S30_STATE_TEXT = {hazir: 'Hazır', izin: 'İzin bekliyor (bir kez genişlet)', bagli_degil: 'Google hesabı bağlı değil'};
 
-function renderS30Section() {
-  const wrap = element('section', '', 'studio-record s30-panel');
-  wrap.dataset.s30 = '1';
-  wrap.append(element('h3', 'Dış servisler'),
-    element('p', 'Her servis bir kez bağlanır ve kalıcı kalır. Gönderim ve yayın her zaman senin onayınla.', 'sub'));
-  const host = element('div', '', 'studio-list');
-  wrap.append(host);
+// L19 (Ö41, Ö42, Ö58): bütün bağlantılar tek pencerede. Her satır: ad · durum · son çağrı (Atölye kendisi bilir).
+// Tek yol "Bağla"; ham belirteç, istemci kimliği, MCP adresi ve JSON gibi teknik yollar en altta "elle yap"ta.
+const BAGLANTI_DURUM = {bagli: 'bağlı', bagli_degil: 'bağlı değil', izin: 'izin eksik', hata: 'sorun var'};
+
+function baglantiSonCagri(last) {
+  if (!last || !last.at) return '';
+  return ' · son çağrı ' + ekranSaat(last.at) + (last.note && last.note !== 'tamam' ? ' (' + last.note + ')' : '');
+}
+
+// Google dışındaki platformların "Bağla"sı L3'teki kalıpla: istemci kimliği hiç girilmediyse bir kez sorulur.
+function baglaDugmesi(label, provider, roomSelect) {
+  const ask = element('div', '', 'studio-list');
+  let fields = null;
+  const go = studioButton(label, async () => {
+    const extra = fields ? {client_id: fields.cid.value, client_secret: fields.secret.value} : {};
+    const started = await api('/api/baglantilar', {action: 'connect', provider, room: roomSelect ? roomSelect.value : '', ...extra});
+    if (started.need_client) {
+      fields = {cid: studioControl('input', {maxLength: 200}), secret: studioControl('input', {type: 'password', maxLength: 300})};
+      ask.replaceChildren(element('p', started.line, 'sub'), studioField('İstemci kimliği', fields.cid),
+        studioField('İstemci sırrı (varsa)', fields.secret));
+      return;
+    }
+    fields = null;
+    ask.replaceChildren();
+    window.open(started.authorize_url, '_blank', 'noopener');
+    notify(provider === 'youtube' && !roomSelect ? 'Google izin ekranı açıldı; onaylayınca Drive yedeği, Gmail ve takvim birlikte bağlanır.'
+      : (started.platform || 'Hesap') + ' izin ekranı açıldı; onaylayınca bağlantı kendiliğinden kurulur.');
+  });
+  return [go, ask];
+}
+
+function baglantiOdaHesabi(row, rooms) {
+  const box = element('div', '', 'studio-actions-row');
+  const room = studioSelect(rooms.map(r => [r, roomNames[r] || r]));
+  room.setAttribute('aria-label', row.name + ' · oda hesabı için oda');
+  box.append(room, ...baglaDugmesi('Odaya başka hesap bağla', row.provider, room));
+  return box;
+}
+
+async function showConnections(focus = '') {
+  const panel = studioSection('Bağlantılar');
+  panel.classList.add('baglantilar');
+  panel.append(element('p', 'Her bağlantı bir kez kurulur ve kalıcıdır; durumunu Atölye kendisi izler. Gönderim ve yayın her zaman senin onayınla.', 'sub'));
+  const host = element('div', '', 'studio-list baglanti-list');
+  const manual = companyDetails('Elle seçenekler');
+  manual.classList.add('baglanti-elle');
+  panel.append(host, manual);
+  const open = new Set(focus ? [focus] : []);
   const load = async () => {
-    const data = await api('/api/dis-servisler');
+    const [data, s30, pub] = await Promise.all([api('/api/baglantilar'), api('/api/dis-servisler'), api('/api/yayin')]);
+    if (!panel.isConnected) return;
+    host.querySelectorAll('details[data-baglanti]').forEach(d => { if (d.open) open.add(d.dataset.baglanti); else open.delete(d.dataset.baglanti); });
     host.replaceChildren();
-    const google = element('div', '', 'studio-record');
-    google.append(element('strong', 'Google · ' + (data.google || 'bağlı değil')));
-    for (const row of data.services || []) {
-      const line = element('p', row.label + ' · ' + (S30_STATE_TEXT[row.state] || row.state), 'sub');
-      line.dataset.s30Service = row.key;
-      google.append(line);
+    for (const row of data.items) {
+      const item = element('details', '', 'studio-record baglanti');
+      item.dataset.baglanti = row.key;
+      item.dataset.state = row.state;
+      item.open = open.has(row.key);
+      const summary = element('summary');
+      summary.append(element('strong', row.name), element('span', ' · ' + (BAGLANTI_DURUM[row.state] || row.state)
+        + (row.line ? ' · ' + row.line : '') + baglantiSonCagri(row.last), 'baglanti-durum'));
+      item.append(summary, ...baglantiIcerik(row, data, s30, load));
+      host.append(item);
     }
-    if (data.google_connect || data.google_extend) {
-      // L3 (Ö40): Google tek düğmeyle bağlanır (bağlıysa izinler genişler). İstemci kimliği hiç girilmediyse
-      // yalnız bir kez sorulur: alanlar düğmenin altında açılır, aynı düğme kaydedip izin ekranını açar.
-      const ask = element('div', '', 'studio-list');
-      let fields = null;
-      google.append(studioButton(data.google_connect ? 'Google’ı bağla' : 'Google izinlerini genişlet (bir kez)', async () => {
-        const extra = fields ? {client_id: fields.cid.value, client_secret: fields.secret.value} : {};
-        const started = await api('/api/dis-servisler', {action: 'google_connect', ...extra});
-        if (started.need_client) {
-          fields = {cid: studioControl('input', {maxLength: 200}), secret: studioControl('input', {type: 'password', maxLength: 300})};
-          ask.replaceChildren(element('p', started.line, 'sub'), studioField('OAuth istemci kimliği', fields.cid),
-            studioField('İstemci sırrı (varsa)', fields.secret));
-          return;
-        }
-        fields = null;
-        ask.replaceChildren();
-        window.open(started.authorize_url, '_blank', 'noopener');
-        notify('Google izin ekranı açıldı; onaylayınca Drive yedeği, Gmail ve takvim birlikte bağlanır.');
-      }), ask);
-    }
-    host.append(google);
-    host.append(renderS30Gmail(data, load));
-    host.append(renderS30Drive(data));
-    host.append(renderS30Calendar(data, load));
-    host.append(renderS30Mirrors(data, load));
-    host.append(renderS30Evds(data, load));
-    host.append(renderS30Distribution(data));
+    manual.replaceChildren(manual.firstElementChild, ...baglantiElle(data, s30, pub, load));
   };
-  load().catch(err => host.replaceChildren(element('p', err.message, 'studio-error')));
-  return wrap;
+  await load();
+}
+
+function baglantiIcerik(row, data, s30, reload) {
+  const rooms = data.rooms || [];
+  const accounts = (row.accounts || []).map(acc => socialAccountCard(acc, rooms, reload));
+  switch (row.key) {
+    case 'model': {
+      const options = geminiKeyOptions();
+      // Claude, OpenAI, yerel model ve ses dökümü tarifesi aynı pencerede; "elle yap" açılınca yüklenir.
+      const alternate = element('div', '', 'studio-list'), tariff = element('div', '', 'studio-list');
+      const others = elleSecenekler(...options.fields, element('h3', 'Başka model (Claude, OpenAI, yerel)'), alternate,
+        element('h3', 'Ses dökümü tarifesi'), tariff);
+      others.addEventListener('toggle', () => {
+        if (!others.open || alternate.childElementCount) return;
+        alternateModelsInto(alternate, reload).catch(err => alternate.replaceChildren(element('p', err.message, 'studio-error')));
+        audioTariffInto(tariff).catch(err => tariff.replaceChildren(element('p', err.message, 'studio-error')));
+      });
+      return [...geminiKeyForms(row, reload, options), others];
+    }
+    case 'google':
+      // Bağlı değilken yalnız "Bağla"; Gmail, Drive ve Takvim araçları bağlantıdan sonra görünür.
+      if (!s30.google) return [renderS30Google(s30, reload)];
+      return [...accounts, renderS30Google(s30, reload), renderS30Gmail(s30, reload), renderS30Drive(s30), renderS30Calendar(s30, reload),
+        baglantiOdaHesabi(row, rooms)];
+    case 'x': case 'instagram': case 'tiktok': case 'threads': {
+      const out = [...accounts];
+      if (!row.accounts?.length) out.push(...baglaDugmesi('Bağla', row.provider));
+      else out.push(baglantiOdaHesabi(row, rooms));
+      if (row.key === 'instagram' || row.key === 'threads') out.push(renderS30Mirrors(s30, reload, row.key === 'instagram' ? 'facebook' : 'threads'));
+      return out;
+    }
+    case 'suno': {
+      const line = element('div', '', 'suno-connection');
+      sunoConnectionLine(line, reload);
+      return [line];
+    }
+    case 'mcp': {
+      const out = [];
+      for (const server of row.servers || []) {
+        const r = element('div', '', 'studio-actions-row');
+        r.dataset.mcpServer = server.id;
+        r.append(element('span', server.name + ' · ' + (server.ready ? server.tools + ' araç' : 'yeniden bağlanmalı')
+          + (server.room ? ' · ' + (roomNames[server.room] || server.room) : '')),
+          studioButton('Bağlantıyı kaldır', async () => { await api('/api/mcp-araclari', {action: 'forget', server: server.id}); await reload(); }));
+        out.push(r);
+      }
+      for (const preset of (row.presets || []).filter(p => p.id !== 'suno_official')) {
+        if (preset.endpoint) out.push(studioButton('Bağla · ' + preset.name, () => connectMcpPreset(preset.id, reload)));
+      }
+      if (!out.length) out.push(element('p', 'Görsel ve video üretim araçları (ör. Higgsfield) bir MCP adresiyle bağlanır; adresi “elle yap”tan ekle.', 'sub'));
+      return out;
+    }
+    case 'elevenlabs': {
+      if (row.state === 'bagli') return [element('p', 'Bekleyen Flow efektleri kendiliğinden üretilir; aylık kredinin %80’inde Meczup sorar.', 'sub')];
+      const key = studioControl('input', {type: 'password', autocomplete: 'off', maxLength: 200});
+      const f = studioForm('Bağla', async () => {
+        const result = await api('/api/flow-ses', {action: 'eleven_connect', api_key: key.value.trim()});
+        key.value = '';
+        notify(result.notice);
+        await reload();
+      });
+      f.form.append(studioField('ElevenLabs anahtarı', key), f.action);
+      return [f.form];
+    }
+    case 'github': return [githubConnection({connected: row.state === 'bagli', repo: row.repo}, reload)];
+    case 'evds': return [renderS30Evds(s30, reload)];
+  }
+  return [];
+}
+
+function baglantiElle(data, s30, pub, reload) {
+  const tokens = element('details');
+  tokens.append(element('summary', 'Hesabı belirteçle bağla'),
+    ...socialManualForms(data.rooms || [], reload),
+    ...platformTokenForms(pub, s30.works || [], reload));
+  const mcp = element('details');
+  const mcpRow = data.items.find(r => r.key === 'mcp') || {};
+  mcp.append(element('summary', 'Dış araç sunucusu ekle (MCP adresiyle)'), ...mcpManualForms({items: mcpRow.servers || [], presets: mcpRow.presets || []}, reload));
+  return [tokens, mcp, renderS30Distribution(s30)];
+}
+
+// L3 (Ö40): Google tek düğmeyle bağlanır (bağlıysa izinler genişler). İstemci kimliği hiç girilmediyse
+// yalnız bir kez sorulur: alanlar düğmenin altında açılır, aynı düğme kaydedip izin ekranını açar.
+function renderS30Google(data) {
+  const google = element('div', '', 'studio-record s30-panel');
+  google.dataset.s30 = '1';
+  for (const row of data.google ? data.services || [] : []) {
+    const line = element('p', row.label + ' · ' + (S30_STATE_TEXT[row.state] || row.state), 'sub');
+    line.dataset.s30Service = row.key;
+    google.append(line);
+  }
+  // Tek "Bağla" Bağlantılar'ın ortak düğmesiyle: sunucuda L3'ün google_connect'ine gider (bağlıysa izinleri genişletir).
+  if (data.google_connect || data.google_extend)
+    google.append(...baglaDugmesi(data.google_connect ? 'Google’ı bağla' : 'Google izinlerini genişlet (bir kez)', 'youtube'));
+  return google;
 }
 
 function renderS30Gmail(data, reload) {
@@ -128,12 +243,13 @@ function renderS30Calendar(data, reload) {
   return box;
 }
 
-function renderS30Mirrors(data, reload) {
+function renderS30Mirrors(data, reload, only = '') {
   const box = element('div', '', 'studio-record s30-mirrors');
   box.append(element('strong', 'Aynı kararla ikinci yer'),
     element('p', 'Onayladığın paylaşım yayımlanınca bağlı ikinci yere de gider; ayrıca onay istemez. Kapatabilirsin.', 'sub'));
   const sources = {facebook: 'Instagram', threads: 'X'};
   for (const [target, m] of Object.entries(data.mirrors || {})) {
+    if (only && target !== only) continue;
     const row = element('div', '', 'studio-actions-row');
     row.dataset.mirror = target;
     row.append(element('span', sources[target] + ' → ' + m.label + ' · ' + (m.ready ? (m.on ? 'açık' : 'kapalı') : 'bağlı değil')));
@@ -143,12 +259,12 @@ function renderS30Mirrors(data, reload) {
     }));
     box.append(row);
   }
-  if (!data.mirrors?.threads?.ready) box.append(element('p', 'Threads: yukarıdaki "Tek tıkla OAuth" formundan Threads\'i seç; Threads uygulama kimliği ve sırrı bir kez girilir.', 'sub'));
-  if (data.meta_extend) box.append(studioButton('Meta izinlerini genişlet (Facebook Sayfası, bir kez)', async () => {
+  if (data.meta_extend && only !== 'threads') box.append(studioButton('Meta izinlerini genişlet (Facebook Sayfası, bir kez)', async () => {
     const started = await api('/api/dis-servisler', {action: 'extend', provider: 'instagram'});
     window.open(started.authorize_url, '_blank', 'noopener');
   }));
   for (const r of data.mirror_recent || []) {
+    if (only && r.target !== only) continue;
     box.append(element('p', (r.state === 'tamam' ? '✓ ' : r.state === 'hata' ? '⚠ ' : '… ') + (data.mirrors?.[r.target]?.label || r.target) + ' · ' + r.title + (r.result ? ' · ' + r.result : ''), r.state === 'hata' ? 'studio-error' : 'sub'));
   }
   return box;

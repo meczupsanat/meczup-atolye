@@ -188,13 +188,22 @@ finally:
     await pad.getByText(/https:\/\/matepad\.tailnet\.ts\.net\/telefon/).waitFor();
     await pad.locator('#desk-close').click();
 
-    // 1B. Multi-account & K17 remember=true default in Connections
-    await pad.evaluate(() => showPublication({}, '', true));
-    await pad.getByRole('heading', {name: /Çoklu Hesap, Oda Eşlemesi/}).waitFor();
-    const ytRemember = await pad.locator('#desk-content input[type="checkbox"]').first().isChecked();
-    assert.equal(ytRemember, true, 'K17 remember checkbox should default to true');
-    await pad.getByText('+ Oda Hesabı / İkincil Hesap Ekle', {exact: true}).click();
-    const addDetails = pad.locator('#desk-content .multi-social-panel details', {hasText: '+ Oda Hesabı / İkincil Hesap Ekle'}).last();
+    // 1B. L19: bütün bağlantılar tek pencerede (Bağlantılar). Satır başına ad · durum; tek yol "Bağla";
+    // belirteçle oda hesabı ekleme ve K17 (hatırla varsayılan açık) "elle yap"ta.
+    await pad.evaluate(() => showConnections());
+    const rows = pad.locator('#desk-content details[data-baglanti]');
+    await rows.first().waitFor();
+    assert.deepEqual(await rows.evaluateAll(list => list.map(d => d.dataset.baglanti)),
+      ['model', 'google', 'x', 'instagram', 'tiktok', 'threads', 'suno', 'mcp', 'elevenlabs', 'github', 'evds']);
+    assert.equal(await pad.getByText(/Tek Tıkla|Oda Hesabı \/ İkincil|Sağlayıcı durum|Android Keystore|AES-256/).count(), 0);
+    const manual = pad.locator('#desk-content details.baglanti-elle');
+    await manual.locator('> summary').click();
+    const tokens = manual.locator('details', {hasText: 'Hesabı belirteçle bağla'}).first();
+    await tokens.locator('> summary').click();
+    assert.equal(await tokens.locator('details', {hasText: 'X · belirteçle bağla'}).locator('input[type="checkbox"]').first().isChecked(), true,
+      'K17 remember checkbox should default to true');
+    const addDetails = tokens.locator('details', {hasText: 'Belirteçle hesap ekle (oda hesabı)'}).last();
+    await addDetails.locator('> summary').click();
     await addDetails.getByLabel('İkincil hesap platformu', {exact: true}).selectOption('x');
     await addDetails.getByLabel('Oda', {exact: true}).selectOption('Müzisyen');
     await addDetails.getByLabel('Hesap / Kanal kimliği').fill('x_music_085');
@@ -202,15 +211,21 @@ finally:
     await addDetails.getByLabel('Kullanıcı adı (@)').fill('@meczupmuzik');
     await addDetails.getByLabel('Erişim belirteci').fill('x-token-085');
     await addDetails.getByRole('button', {name: 'Hesabı kalıcı olarak ekle', exact: true}).click();
-    await pad.getByText(/Meczup Müzik X/).waitFor();
-    await pad.getByText(/Kalıcı \(Şifreli Kasa\)/).waitFor();
-    // S30: dış servisler paneli Bağlantılar'da (Google bağlı değil → izin satırları "bağlı değil").
-    await pad.getByRole('heading', {name: 'Dış servisler', exact: true}).waitFor();
-    const s30 = pad.locator('#desk-content .s30-panel');
-    for (const part of ['[data-s30-service="gmail"]', '[data-s30-service="drive"]', '[data-s30-service="calendar"]',
-      '.s30-gmail', '.s30-drive', '.s30-calendar', '[data-mirror="facebook"]', '[data-mirror="threads"]', '.s30-evds', '.s30-dist'])
-      await s30.locator(part).first().waitFor();
-    assert.match(await s30.locator('[data-s30-service="gmail"]').innerText(), /Google hesabı bağlı değil/);
+    const xRow = pad.locator('#desk-content details[data-baglanti="x"]');
+    await xRow.locator('> summary', {hasText: /X · bağlı · Meczup Müzik X/}).waitFor();
+    await xRow.locator('> summary').click();
+    assert.match(await xRow.locator('.studio-record').first().innerText(), /Meczup Müzik X[\s\S]*Müzik Atölyesi/);
+    await xRow.getByRole('button', {name: 'Ana hesap yap', exact: true}).waitFor();
+    await xRow.getByRole('button', {name: 'Odaya başka hesap bağla', exact: true}).waitFor();
+    // S30: Google'ın servisleri Google satırında; bağlı değilken yalnız tek "Google’ı bağla" (L3), araçlar bağlanınca.
+    const googleRow = pad.locator('#desk-content details[data-baglanti="google"]');
+    await googleRow.locator('> summary').click();
+    await googleRow.getByRole('button', {name: 'Google’ı bağla', exact: true}).waitFor();
+    assert.equal(await googleRow.locator('[data-s30-service], .s30-gmail, .s30-drive, .s30-calendar').count(), 0);
+    await pad.locator('#desk-content details[data-baglanti="instagram"] [data-mirror="facebook"]').waitFor({state: 'attached'});
+    await pad.locator('#desk-content details[data-baglanti="threads"] [data-mirror="threads"]').waitFor({state: 'attached'});
+    await pad.locator('#desk-content details[data-baglanti="evds"] .s30-evds').waitFor({state: 'attached'});
+    await manual.locator('.s30-dist').waitFor({state: 'attached'});
     await pad.locator('#desk-close').click();
 
     // 1C-0. M3b-5b: Yayın takviminde yalnız akış kalır; kurulum (radar, oda araştırması, RSS, özel günler) Ayarlar'da.

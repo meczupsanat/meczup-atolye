@@ -43,7 +43,7 @@
     'Meczup’a gönder':'Send to Meczup', 'Meczup’a sohbet mesajı':'Chat message to Meczup',
     'Meczup’la konuş':'Talk to Meczup', 'Meczup’la konuş… Merhaba demek görev başlatmaz.':'Talk to Meczup… Saying hello starts no task.',
     'Meczup’un Hafızası':'Meczup’s Memory', 'Model durumu…':'Model status…',
-    'Model ve platform bağlantıları':'Model and platform connections', 'Ne yapılmasını istiyorsun?':'What do you want done?',
+    'Model ve platform bağlantıları':'Model and platform connections', 'Bağlantılar':'Connections', 'Ne yapılmasını istiyorsun?':'What do you want done?',
     'Notlar':'Notes',
     'Oda değerlendirmesi her teslimde ek bir model çağrısı yapar; ücretsiz katmanda 0 $. İkisi de bu cihazda saklanır.':
       'Room review makes one extra model call per delivery; $0 on the free tier. Both are stored on this device.',

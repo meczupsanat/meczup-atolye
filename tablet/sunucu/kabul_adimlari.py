@@ -126,8 +126,8 @@ STEPS = [
      'do': 'Bir sosyal hesabı tek dokunuşla bağla (tarayıcıda giriş → Atölye’ye dönüş).',
      'see': 'Dönüşte hesap bağlı; ertesi gün de bağlı kalıyor.'},
     {'id': 's30-baglantilar', 'group': 'S30', 'device': 'tablet', 'source': 'S30 (8b, 8e)',
-     'do': 'Yönetim → Bağlantılar → Dış servisler: “Google izinlerini genişlet” ve “Meta izinlerini genişlet” (birer kez), '
-           'Tek tıkla OAuth’tan Threads’i bağla, EVDS anahtarını “Kaydet ve dene”.',
+     'do': 'Ayarlar → Bağlantılar: Google satırında “Google izinlerini genişlet”, Instagram satırında “Meta izinlerini '
+           'genişlet” (birer kez), Threads satırında “Bağla”, EVDS satırında anahtarı “Kaydet ve dene”.',
      'see': 'Gmail, Drive ve Takvim satırları “Hazır”; Instagram → Facebook ve X → Threads “açık”; EVDS son gün değeriyle '
             '“Bağlı”; bir hafta sonra Google bağlantısı hâlâ çalışıyor (OAuth “Test” durumu 7 günde düşürür).'},
 

@@ -225,7 +225,7 @@ def _connected(db, provider):
 def _services(db, folder, gemini):
     out = {}
     out['Gemini (yapay zekâ modeli)'] = ('bağlı' if gemini else
-        'bağlı değil · Yönetim → Bağlantılar\'da Gemini anahtarı girilirse sohbet ve odalar model kullanır')
+        'bağlı değil · Ayarlar → Bağlantılar\'da Gemini anahtarı girilirse sohbet ve odalar model kullanır')
     platforms = {'youtube': 'YouTube', 'instagram': 'Instagram', 'tiktok': 'TikTok', 'x': 'X', 'threads': 'Threads'}
     for provider, label in platforms.items():
         names = _safe(lambda p=provider: _connected(db, p), [])

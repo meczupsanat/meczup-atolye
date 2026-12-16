@@ -1235,9 +1235,9 @@ function oauthRefreshFields() {
     client_secret: studioControl('input', {type:'password', autocomplete:'off', maxLength:500}),
     refresh_token: studioControl('input', {type:'password', autocomplete:'off', maxLength:2000})
   };
-  panel.append(studioField('OAuth istemci kimliği veya anahtarı', fields.client_id),
+  panel.append(studioField('İstemci kimliği veya anahtarı', fields.client_id),
     studioField('İstemci sırrı (sağlayıcı istiyorsa)', fields.client_secret),
-    studioField('OAuth yenileme belirteci', fields.refresh_token));
+    studioField('Yenileme belirteci', fields.refresh_token));
   return {panel,
     values:() => Object.fromEntries(Object.entries(fields).map(([key, field]) => [key, field.value])),
     clear:() => Object.values(fields).forEach(field => { field.value = ''; })
@@ -1246,7 +1246,7 @@ function oauthRefreshFields() {
 
 function youtubeTestControls(status, works, reload) {
   const block = element('details');
-  block.append(element('summary', 'YouTube · Özel test yüklemesi'));
+  block.append(element('summary', 'YouTube · belirteçle bağla, özel test yüklemesi'));
   const token = studioControl('input', {type:'password', autocomplete:'off', maxLength:2000, required:true});
   const renewal = oauthRefreshFields();
   const remember = studioControl('input', {type:'checkbox', checked:true});
@@ -1258,7 +1258,7 @@ function youtubeTestControls(status, works, reload) {
     await reload();
     notify('YouTube kanalı doğrulandı.');
   });
-  connect.form.append(studioField('YouTube OAuth erişim belirteci', token), renewal.panel, connect.action);
+  connect.form.append(studioField('YouTube erişim belirteci', token), renewal.panel, connect.action);
   block.append(connect.form);
   const account = status.youtube;
   if (!account) return block;
@@ -1319,12 +1319,82 @@ function youtubeTestControls(status, works, reload) {
   return block;
 }
 
+// L19: model anahtarları Bağlantılar'da "Model" satırının içinde. Hatırlama ve %99 freni varsayılan açık;
+// kapatmak isteyen "elle yap"tan seçer (geminiKeyOptions).
+function geminiKeyForms(model, reload, options) {
+  const key = studioControl('input', {type:'password', autocomplete:'off', maxLength:250, placeholder:'AIza…'});
+  const gemini = studioForm(model.gemini ? 'Ücretsiz anahtarı değiştir' : 'Ücretsiz anahtarı kaydet', async () => {
+    const result = await api('/api/gemini-oturum', {
+      key:key.value, remember:options.remember.checked, free_tier:options.freeTier.checked
+    });
+    key.value = '';
+    await reload();
+    if (chatWorkspace.has('meczup')) showMeczupChat('', true, false).catch(() => {});
+    notify(result.catalog_error || (result.remembered ? 'Gemini anahtarı kaydedildi ve etkinleştirildi.' : 'Gemini oturumu güncellendi.'), Boolean(result.catalog_error));
+  });
+  gemini.form.append(studioField('Gemini anahtarı · ücretsiz proje (sohbet, odalar, taramalar)', key), gemini.action);
+  if (model.gemini) gemini.form.append(studioButton('Ücretsiz anahtarı kaldır', async () => {
+    await api('/api/gemini-oturum', {key:'', remember:false});
+    await reload();
+    notify('Gemini anahtarı kaldırıldı.');
+  }));
+  // İkinci yuva: faturalı (krediyle ödenen) proje anahtarı. Kitap metni ve Pro yalnız bununla gider.
+  const paidKey = studioControl('input', {type:'password', autocomplete:'off', maxLength:250, placeholder:'AIza…'});
+  const paidForm = studioForm(model.gemini_paid ? 'Ücretli anahtarı değiştir' : 'Ücretli anahtarı kaydet', async () => {
+    await api('/api/gemini-oturum', {slot:'paid', key:paidKey.value, remember:true});
+    paidKey.value = '';
+    await reload();
+    notify('Ücretli Gemini anahtarı kaydedildi. Kitap metni ve Pro artık bu anahtarla gider.');
+  });
+  paidForm.form.append(
+    element('p', model.gemini_paid ? 'Ücretli anahtar bağlı.' :
+      'Ücretli anahtar yok: Meczup’un Pro işleri ve kitap metni taşıyan eserler bunu bekler (ücretsiz katman içeriği eğitimde kullanabilir).', 'sub'),
+    studioField('Gemini anahtarı · ücretli (faturalı) proje', paidKey), paidForm.action);
+  if (model.gemini_paid) paidForm.form.append(studioButton('Ücretli anahtarı kaldır', async () => {
+    await api('/api/gemini-oturum', {slot:'paid', key:'', remember:false});
+    await reload();
+    notify('Ücretli Gemini anahtarı kaldırıldı.');
+  }));
+  return [gemini.form, paidForm.form];
+}
+
+function geminiKeyOptions() {
+  const remember = studioControl('input', {type:'checkbox', checked:true});
+  const freeTier = studioControl('input', {type:'checkbox', checked:true});
+  const fields = [studioField('Anahtarı bu cihazda şifreli hatırla (kapalıysa uygulama kapanınca silinir)', remember),
+    studioField('Ücretsiz kotanın %99’unda dur', freeTier)];
+  return {remember, freeTier, fields};
+}
+
+// L19: belirteçle elle bağlama (X, YouTube, Instagram, TikTok). Asıl yol Bağlantılar'daki "Bağla"; bunlar "elle yap"ta.
+function platformTokenForms(status, works, reload) {
+  const userToken = studioControl('input', {type:'password', autocomplete:'off', maxLength:2000});
+  const xRenewal = oauthRefreshFields();
+  const rememberX = studioControl('input', {type:'checkbox', checked:true});
+  const x = studioForm('X hesabını doğrula', async () => {
+    await api('/api/x-oturum', {token:userToken.value, ...xRenewal.values(), remember:rememberX.checked});
+    userToken.value = '';
+    xRenewal.clear();
+    await reload();
+  });
+  x.form.append(studioField('X erişim belirteci', userToken), xRenewal.panel,
+    studioField('X bağlantısını bu cihazda şifreli hatırla', rememberX), x.action);
+  if (status.x) x.form.append(studioButton('X bağlantısını kaldır', async () => {
+    await api('/api/x-oturum', {token:''});
+    await reload();
+  }));
+  const xBox = element('details');
+  xBox.append(element('summary', 'X · belirteçle bağla'), x.form);
+  return [xBox, youtubeTestControls(status, works, reload),
+    ...Object.keys(socialModes).map(mode => socialConnection(mode, status.social?.[mode], reload))];
+}
+
 const socialModes = {instagram_reel:'Instagram', tiktok_draft:'TikTok'};
 
 function socialConnection(mode, account, reload) {
   const platform = socialModes[mode];
   const section = element('details');
-  section.append(element('summary', platform + ' · Hesap bağlantısı'));
+  section.append(element('summary', platform + ' · belirteçle bağla'));
   if (account) section.append(element('p', 'Bağlı hesap · ' + account.label));
   const token = studioControl('input', {type:'password', autocomplete:'off', maxLength:2000, required:true});
   const page = studioControl('input', {inputMode:'numeric', pattern:'[0-9]{1,32}', maxLength:32, required:true});
@@ -1340,8 +1410,8 @@ function socialConnection(mode, account, reload) {
     notify(platform + ' hesabı doğrulandı · ' + result.account.label);
   });
   if (mode === 'instagram_reel') connect.form.append(studioField('Bağlı Facebook Sayfasının kimliği', page));
-  connect.form.append(studioField(mode === 'instagram_reel' ? 'Meta Sayfa erişim belirteci' :
-    'TikTok OAuth erişim belirteci', token));
+  connect.form.append(studioField(mode === 'instagram_reel' ? 'Facebook Sayfası erişim belirteci' :
+    'TikTok erişim belirteci', token));
   if (renewal) connect.form.append(renewal.panel);
   connect.form.append(studioField(platform + ' bağlantısını bu cihazda kalıcı olarak şifreli hatırla (sen koparana kadar bağlı kalır)', remember));
   connect.form.append(connect.action);
@@ -1359,11 +1429,11 @@ function publicationCheckLabel(item) {
   return label + ' · ' + studioDate(item.next_check);
 }
 
-async function showPublication(draft = {}, selectedId = '', connections = false) {
+async function showPublication(draft = {}, selectedId = '') {
   const publicationPath = selectedId ? queryPath('/api/yayin', {id:selectedId}) : '/api/yayin';
   const status = await api(publicationPath);
   const workData = isPhone ? {works:[]} : await api('/api/eserler');
-  const panel = studioSection(isPhone ? 'Yayın onayları' : connections ? 'Bağlantılar' : 'Yayın takvimi');
+  const panel = studioSection(isPhone ? 'Yayın onayları' : 'Yayın takvimi');
   const list = element('div', '', 'studio-list');
   const targetTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   panel.append(element('p', 'Saat dilimi · ' + targetTimeZone, 'studio-message'));
@@ -1373,83 +1443,7 @@ async function showPublication(draft = {}, selectedId = '', connections = false)
       studioButton('Yönetime dön', showManagement));
   }
   if (!isPhone && !selectedId) {
-    const settings = element('details');
-    settings.append(element('summary', 'Model ve platform bağlantıları'));
-    settings.open = connections || Boolean(status.x || status.youtube || Object.keys(status.social || {}).length);
-    const key = studioControl('input', {type:'password', autocomplete:'off', maxLength:250, placeholder:'AIza…'});
-    const rememberGemini = studioControl('input', {type:'checkbox', checked:true});
-    const freeTierGemini = studioControl('input', {type:'checkbox', checked:true});
-    const gemini = studioForm('Gemini anahtarını kaydet ve etkinleştir', async () => {
-      const result = await api('/api/gemini-oturum', {
-        key:key.value, remember:rememberGemini.checked, free_tier:freeTierGemini.checked
-      });
-      key.value = '';
-      await showPublication(draft, '', connections);
-      if (chatWorkspace.has('meczup')) showMeczupChat('', true, false).catch(() => {});
-      notify(result.catalog_error || (result.remembered ? 'Gemini anahtarı şifreli kasaya kaydedildi ve etkinleştirildi.' : 'Gemini oturumu güncellendi.'), Boolean(result.catalog_error));
-    });
-    gemini.form.append(
-      studioField('Gemini API anahtarı (ücretsiz proje — taramalar ve günlük işler)', key),
-      studioField('Bu cihazda şifreli hatırla (Android Keystore / Yerel Kasa — uygulama kapanınca silinmez)', rememberGemini),
-      studioField('Ücretsiz kota %99 güvenlik frenini etkinleştir (manuel USD bütçesi gerektirmez)', freeTierGemini),
-      gemini.action
-    );
-    // İkinci yuva: faturalı (krediyle ödenen) proje anahtarı. Kitap metni ve Pro yalnız bununla gider.
-    const paidKey = studioControl('input', {type:'password', autocomplete:'off', maxLength:250, placeholder:'AIza…'});
-    const paidForm = studioForm('Ücretli anahtarı kaydet', async () => {
-      await api('/api/gemini-oturum', {slot:'paid', key:paidKey.value, remember:true});
-      paidKey.value = '';
-      await showPublication(draft, '', connections);
-      notify('Ücretli Gemini anahtarı şifreli kasaya kaydedildi. Kitap metni ve Pro artık bu anahtarla gider.');
-    });
-    paidForm.form.append(
-      element('p', workData.gemini_paid ? 'Ücretli anahtar bağlı.' :
-        'Ücretli anahtar yok: kitap metni taşıyan eserlerde metin modele gönderilmez (ücretsiz katman içeriği eğitimde kullanabilir).', 'sub'),
-      studioField('Ücretli (faturalı Google projesi) Gemini anahtarı — kitap metni ve Pro için', paidKey),
-      paidForm.action
-    );
-    if (workData.gemini_paid) {
-      paidForm.form.append(studioButton('Ücretli anahtarı kaldır', async () => {
-        await api('/api/gemini-oturum', {slot:'paid', key:'', remember:false});
-        await showPublication(draft, '', connections);
-        notify('Ücretli Gemini anahtarı kaldırıldı.');
-      }));
-    }
-    if (workData.gemini) {
-      gemini.form.append(studioButton('Kayıtlı Gemini anahtarını kaldır', async () => {
-        await api('/api/gemini-oturum', {key:'', remember:false});
-        await showPublication(draft, '', connections);
-        notify('Gemini anahtarı cihaz kasasından ve oturumdan kaldırıldı.');
-      }));
-    }
-    const userToken = studioControl('input', {type:'password', autocomplete:'off', maxLength:2000});
-    const xRenewal = oauthRefreshFields();
-    const rememberX = studioControl('input', {type:'checkbox', checked:true});
-    const x = studioForm('X hesabını doğrula', async () => {
-      await api('/api/x-oturum', {token:userToken.value, ...xRenewal.values(), remember:rememberX.checked});
-      userToken.value = '';
-      xRenewal.clear();
-      await showPublication(draft, '', connections);
-    });
-    x.form.append(studioField('X OAuth kullanıcı erişim belirteci', userToken), xRenewal.panel,
-      studioField('X bağlantısını bu cihazda kalıcı olarak şifreli hatırla', rememberX), x.action);
-    if (status.x) x.form.append(studioButton('X bağlantısını kaldır', async () => {
-      await api('/api/x-oturum', {token:''});
-      await showPublication(draft, '', connections);
-    }));
-    settings.append(element('p', 'Şifreli hatırlamayı seçtiğin Gemini ve platform anahtarları Android Keystore / yerel AES-256-GCM kasada saklanır; ZIP yedeklerine asla dahil edilmez.'),
-      element('p', (workData.gemini ? 'Gemini · Aktif' : 'Gemini · Anahtar bekliyor') + (workData.gemini_paid ? ' (+ ücretli anahtar)' : '') + ' · ' + (status.x ? 'X · ' + status.x.label : 'X · Bağlı hesap yok')),
-      gemini.form, paidForm.form, x.form, youtubeTestControls(status, workData.works, () => showPublication(draft, '', connections)),
-      ...Object.keys(socialModes).map(mode => socialConnection(mode, status.social?.[mode], () => showPublication(draft, '', connections))));
-    if (typeof renderMultiSocialSection === 'function') {
-      settings.append(renderMultiSocialSection(() => showPublication(draft, '', connections)));
-    }
-    if (typeof renderS30Section === 'function') settings.append(renderS30Section());  // S30
-
-    if (connections) {
-      panel.append(settings);
-      return;
-    }
+    // L19: hesap ve model bağlantıları yalnız Ayarlar → Bağlantılar'da.
     const editor = element('details');
     editor.open = Boolean(draft.title);
     editor.append(element('summary', elleLabel(editor, draft.id ? 'Yayın taslağını düzelt' : 'Elle seçenekler · yeni yayın taslağı')));
@@ -1585,11 +1579,11 @@ async function showPublication(draft = {}, selectedId = '', connections = false)
       element('p', 'Rutin her tarih için ayrı taslak açar. {tarih} Türkiye tarihini, {eser} seçili eserin adını ekler.', 'studio-message'));
     edit.form.append(edit.action);
     editor.append(edit.form);
-    panel.append(editor, settings);
+    panel.append(editor);
   }
   panel.append(element('h3', 'Gönderiler'), list);
-  if (!isPhone && !connections && typeof renderLivingAutomationSection === 'function') {
-    panel.append(renderLivingAutomationSection(() => showPublication(draft, selected, connections), 'flow'));
+  if (!isPhone && typeof renderLivingAutomationSection === 'function') {
+    panel.append(renderLivingAutomationSection(() => showPublication(draft, selected), 'flow'));
   }
 
   const reconcileDrafts = new Map();  // 10 sn'lik yenileme yapıştırılan bağlantıyı silmesin
@@ -2386,7 +2380,7 @@ if (!isPhone) {
   byId('today-work').addEventListener('change', () => { todayExpanded.clear(); refreshToday(true); });
   byId('desk-dialog').addEventListener('close', () => refreshToday(true));
   degisinceCalistir(refreshToday);  // M13: 5 sn yoklama yerine olay
-  byId('open-connections').addEventListener('click', () => studioAction(byId('open-connections'), () => showPublication({}, '', true)));
+  byId('open-connections').addEventListener('click', () => studioAction(byId('open-connections'), () => showConnections()));
   byId('open-google-reports').addEventListener('click', () => studioAction(byId('open-google-reports'), showGoogleReports));
   byId('open-management').addEventListener('click', () => studioAction(byId('open-management'), showManagement));
   byId('open-setup')?.addEventListener('click', () => studioAction(byId('open-setup'), showSetup));
@@ -3075,7 +3069,7 @@ async function showWorkAnalysis(id) {
   reportWorkPicker(panel, works, work, showWorkAnalysis);
   if (!work) return;
 
-  if (!data.account) panel.append(studioButton('Yayın takviminde YouTube kanalını bağla', () => showPublication()));
+  if (!data.account) panel.append(studioButton('YouTube’u bağla', () => showConnections()));
   else {
     const url = studioControl('input', {type:'url', required:true, maxLength:2000,
       value:data.reports[0] ? 'https://www.youtube.com/watch?v=' + data.reports[0].video : ''});

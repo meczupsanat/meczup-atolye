@@ -146,7 +146,7 @@ async function showProjectCenter(id, keepOtherOpen=false) {
 
   // 4. M17 (sahip, 8 Aralık): eser tek sayfa, ayrı ekran doğuran düğme yığını yok; bir işe en çok 2 dokunuş.
   // Otomatik olanlar kendiliğinden yürür (zincirin durumu ve sonucu sohbete gelir, M26); kalan ayrıntı tek
-  // kapalı "Elle seçenekler" altında. Sağlayıcı durumları eserle ilgili değil: Ayarlar'da.
+  // kapalı "Elle seçenekler" altında. Bağlantılar ve dosya biçimleri eserle ilgili değil: Ayarlar'da.
   const recent=element('section','','work-recent');recent.dataset.workRecent='true';
   recent.append(element('h3','Son işler'));
   const jobs=[...team.jobs].sort((x,y)=>String(y.updated||y.created||'').localeCompare(String(x.updated||x.created||''))).slice(0,4);
@@ -399,10 +399,12 @@ async function showStudioRoutines(work='',savedMsg='') {
   }
 }
 
-async function showProviderCapabilities() {
-  const data=await api('/api/yetenekler');const panel=studioSection('Sağlayıcılar, hesap durumu ve biçimler');
-  for(const p of data.providers){const card=companyDetails(p.provider+' · '+p.live_state);card.append(element('p',p.technical_state+' · '+p.method),element('p',p.note),studioLink('Resmî bağlantı / kapsam',p.source));projectForm(card,'Hesap doğrulama kaydını güncelle',{state:projectLabel(studioSelect(['Testte doğrulandı','Gerçek hesapta doğrulandı','Kullanıcı işlemi gerekiyor','Sağlayıcı erişimi yok'].map(v=>[v,v])),'Kullanıcının doğruladığı durum'),note:projectLabel(projectText(),'Doğrulama tarihi, izin, kota ve kanıt')},v=>api('/api/saglayici-kontrol',{provider:p.provider,...v}));panel.append(card);}
-  panel.append(projectJson(data.formats),element('p','Android: yerel sunuculu APK. Windows/macOS/Linux: Python başlangıç betikleri. iOS ve diğer tarayıcılar: çalışan Atölye’ye eşleştirilmiş telefon paneli; yerel iOS paketi yok. HarmonyOS: bu cihazda Android APK desteği ayrıca doğrulanır.'));
+// L19 (Ö58): sağlayıcı durumları elle doldurulmaz; Atölye bağlantıların durumunu Bağlantılar'da kendisi gösterir.
+// Burada yalnız dosya biçimleri ve isteğe bağlı yerel kullanım ölçümü kaldı.
+async function showFileFormats() {
+  const data=await api('/api/yetenekler');const panel=studioSection('Dosya biçimleri');
+  for(const [kind,note] of Object.entries(data.formats))panel.append(element('p',kind+' · '+note));
+  panel.append(element('p','Android: yerel sunuculu uygulama. Windows/macOS/Linux: başlangıç betikleri. iOS ve diğer tarayıcılar: çalışan Atölye’ye eşleştirilmiş telefon ekranı.','sub'));
   const telemetry=projectInput('','checkbox');telemetry.checked=localStorage.getItem('meczup-ux-optin')==='yes';telemetry.addEventListener('change',()=>localStorage.setItem('meczup-ux-optin',telemetry.checked?'yes':'no'));
   panel.append(studioField('İsteğe bağlı yerel kullanım ölçümü (yalnız bu tarayıcıda, eser metni içermez)',telemetry),element('p',JSON.parse(localStorage.getItem('meczup-ux-events')||'[]').length+' yerel kullanım olayı kayıtlı.','sub'),studioButton('Yerel kullanım ölçümünü sil',()=>localStorage.removeItem('meczup-ux-events')));
 }
@@ -431,9 +433,9 @@ document.addEventListener('DOMContentLoaded',()=>{
   const details=document.querySelector('#desk-dock .secondary-tools');
   if(menu){
     const routinesBtn=studioButton('Rutinler ve kaynaklar',()=>{if(details)details.open=false;showStudioRoutines();});
-    const providersBtn=studioButton('Sağlayıcı durumları',()=>{if(details)details.open=false;showProviderCapabilities();});
+    const providersBtn=studioButton('Dosya biçimleri',()=>{if(details)details.open=false;showFileFormats();});
     routinesBtn.id='open-routines';
-    providersBtn.id='open-providers';
+    providersBtn.id='open-formats';
     menu.append(routinesBtn);
     // M17: sağlayıcılar ve biçimler eserle ilgili değil, Ayarlar'da (eser ekranındaki "Diğer"den taşındı).
     const settingsHome=byId('open-management');

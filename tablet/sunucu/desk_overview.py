@@ -111,7 +111,7 @@ def model_status(db, *, gemini=False, gemini_paid=False, gateways=()):
         label, level = names.get(connected[0]['provider'], connected[0]['provider']) + ' bağlı', 'ok'
     else:
         label, level = 'Model bağlı değil · yerel çalışma', 'off'
-    detail = 'Modeller Ayarlar → Model ve platform bağlantıları’ndan bağlanır.'
+    detail = 'Modeller Ayarlar → Bağlantılar’dan bağlanır.'
     try:
         import autonomy_policy
         budget = autonomy_policy.budget_status(db)
