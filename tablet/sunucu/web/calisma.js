@@ -2223,6 +2223,20 @@ function todayOwnerActions(item, after = () => refreshToday(true)) {
     again.setAttribute('aria-label', 'Yedek parolası (yeniden)');
     extra.push(pass, again);
   }
+  // L13 (sahip kararı 2): imza deposu parolası cihaz kasasında; ilk "Güncelle"de iki kez yazılır, Termux'ta yazılmaz.
+  // Önceki güncelleme kurulmadıysa parola değişmiş olabilir: kutular isteğe bağlı yeniden açılır.
+  const update = item.client_device === 'update';
+  let sign = null, signAgain = null;
+  if (update && !tabletOnly && (item.signing === 'missing' || item.retry)) {
+    const first = item.signing === 'missing';
+    sign = studioControl('input', {type: 'password', maxLength: 256, autocomplete: 'off',
+      placeholder: first ? 'İmza deposu parolası (bir kez)' : 'İmza parolası değiştiyse yeniden yaz (isteğe bağlı)'});
+    signAgain = studioControl('input', {type: 'password', maxLength: 256, autocomplete: 'off', placeholder: 'Parolayı yeniden yaz'});
+    sign.setAttribute('aria-label', 'İmza deposu parolası');
+    signAgain.setAttribute('aria-label', 'İmza deposu parolası (yeniden)');
+    if (first) extra.push(element('p', 'Parola tablet kasasında kalır; bundan sonra “Güncelle” tek dokunuş.', 'sub'));
+    extra.push(sign, signAgain);
+  }
   const holder = google && !tabletOnly ? element('div', '', 'studio-list') : null;
   if (holder) extra.push(holder);
   const decide = action => async () => {
@@ -2264,6 +2278,13 @@ function todayOwnerActions(item, after = () => refreshToday(true)) {
     }
     // Yol haritası 24: "Güncelle" Termux'u tablet uygulamasından başlatır; başlamazsa satır açık kalır.
     if (action === 'apply' && item.client_device === 'update') {
+      if (sign) {
+        if (!sign.value && item.signing === 'missing') return sign.focus();
+        if (sign.value) {
+          await api('/api/guncelleme-islem', {action: 'signing_password', password: sign.value, confirm: signAgain.value});
+          sign.value = ''; signAgain.value = '';
+        }
+      }
       const started = await atolyeUpdate(item.subject);
       if (!started.started) return notify(started.reason || 'Güncelleme başlatılamadı.', true);
     }

@@ -132,10 +132,12 @@ public final class TabletActivity extends ComponentActivity {
     private JavaScriptReplyProxy micReply;
     // Yol haritası 24: "Güncelle" dokunuşu Termux'ta mevcut güncelleme betiğini başlatır. Atölye imzalamaz;
     // betik CI çıktısını indirir, denetler, özgün anahtarla imzalar ve Android'in kurulum ekranını açar.
-    private static final String TERMUX = "com.termux";
-    private static final String TERMUX_RUN = "com.termux.permission.RUN_COMMAND";
-    private static final Pattern UPDATE_VERSION = Pattern.compile("[0-9A-Za-z][0-9A-Za-z.\\-]{0,31}");
+    // L13: komutu hizmet başlatır (imza parolası kasadan orada okunur; bu sürece girmez) — TermuxUpdate.
+    private static final String TERMUX = TermuxUpdate.TERMUX;
+    private static final String TERMUX_RUN = TermuxUpdate.TERMUX_RUN;
+    private static final Pattern UPDATE_VERSION = TermuxUpdate.UPDATE_VERSION;
     private JavaScriptReplyProxy updateReply;
+    private JavaScriptReplyProxy runningUpdate;
     private String updateVersion;
     private final ActivityResultLauncher<String> termuxPermission = registerForActivityResult(
             new ActivityResultContracts.RequestPermission(), granted -> {
@@ -570,6 +572,13 @@ public final class TabletActivity extends ComponentActivity {
     }
 
     private boolean receive(Message message) {
+        if (message.what == WorkshopService.UPDATE_RESULT) {
+            JavaScriptReplyProxy reply = runningUpdate;
+            runningUpdate = null;
+            if (reply != null) replyUpdate(reply, message.getData().getBoolean("started", false),
+                    message.getData().getString("reason", ""));
+            return true;
+        }
         if (message.what != WorkshopService.STATE) return false;
         Bundle values = message.getData();
         String state = values.getString("state", "");
@@ -819,23 +828,24 @@ public final class TabletActivity extends ComponentActivity {
     }
 
     private void runTermuxUpdate(JavaScriptReplyProxy reply, String version) {
-        // Sürüm yukarıda sıkı biçimde denetlendi; kabuğa başka hiçbir değer girmez.
-        String script = "if [ -f ~/meczup/termux_guncelle.sh ]; then MECZUP_EXPECTED_VERSION=" + version
-                + " bash ~/meczup/termux_guncelle.sh; else echo 'Güncelleme betiği yok: ~/meczup/termux_guncelle.sh'; fi;"
-                + " echo; read -r -p 'Kapatmak için Enter.' _";
-        Intent intent = new Intent("com.termux.RUN_COMMAND")
-                .setClassName(TERMUX, "com.termux.app.RunCommandService")
-                .putExtra("com.termux.RUN_COMMAND_PATH", "/data/data/com.termux/files/usr/bin/bash")
-                .putExtra("com.termux.RUN_COMMAND_ARGUMENTS", new String[]{"-lc", script})
-                .putExtra("com.termux.RUN_COMMAND_WORKDIR", "/data/data/com.termux/files/home")
-                .putExtra("com.termux.RUN_COMMAND_BACKGROUND", false)
-                .putExtra("com.termux.RUN_COMMAND_SESSION_ACTION", "0");
+        // Sürüm yukarıda sıkı biçimde denetlendi (hizmet yeniden denetler); kabuğa başka hiçbir değer girmez.
+        // L13: Termux'u hizmet başlatır; imza parolasını kasadan o okur (TermuxUpdate.intent). Cevap receive()'de.
+        if (server == null) {
+            replyUpdate(reply, false, "Atölye hizmetine ulaşılamadı.");
+            return;
+        }
+        if (runningUpdate != null) return;
+        Bundle values = new Bundle();
+        values.putString("version", version);
+        Message message = Message.obtain(null, WorkshopService.RUN_UPDATE);
+        message.setData(values);
+        message.replyTo = inbox;
+        runningUpdate = reply;
         try {
-            if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent);
-            else startService(intent);
-            replyUpdate(reply, true, "");
-        } catch (SecurityException | IllegalStateException failure) {
-            replyUpdate(reply, false, "Termux komutu kabul etmedi.");
+            server.send(message);
+        } catch (RemoteException failure) {
+            runningUpdate = null;
+            replyUpdate(reply, false, "Atölye hizmetine ulaşılamadı.");
         }
     }
 

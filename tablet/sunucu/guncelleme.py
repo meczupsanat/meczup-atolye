@@ -9,6 +9,11 @@ sürümü kurdu? O koşunun ``build_info.py`` dosyasındaki sürüm kodu bu ciha
 özgün anahtarla imzalar, sertifikayı doğrular ve Android'in kurulum ekranını açar. Atölye APK imzalamaz, anahtara
 dokunmaz; elle kalan tek şey Android'in "Güncelle" onayıdır.
 
+L13 (sahip kararı 2, 16 Aralık): imza deposunun parolası cihaz kasasında durur (``secret_store``, Android Keystore).
+İlk "Güncelle"de Bugün kartının altındaki gizli kutuya iki kez yazılır, doğrudan kasaya gider; veritabanına, yedeğe,
+sohbete ve sayfaya geri hiç girmez. "Güncelle"de tablet uygulaması parolayı kasadan kendisi okur
+(``signing_password``, yalnız Java köprüsü çağırır) ve Termux komutuna verir; terminalde parola yazılmaz.
+
 Ağ okuması salt okumadır (0 token). Depo gizliyse GitHub bağlantısındaki belirteç kullanılır; belirteç yalnız okuma
 için başlığa girer, hiçbir şey yazılmaz.
 
@@ -47,6 +52,55 @@ def initialize(db):
     columns = {r[1] for r in db.execute('PRAGMA table_info(update_checks)')}
     if 'failing_since' not in columns:  # L13: eski kurulum
         db.execute("ALTER TABLE update_checks ADD COLUMN failing_since TEXT NOT NULL DEFAULT ''")
+
+
+SIGN_NAMESPACE = 'apk_imza'
+
+
+def signing_state(data_dir):
+    """Bugün kartı için: 'saved' (kasada) ya da 'missing'. Parolanın kendisi hiçbir zaman dönmez."""
+    try:
+        import secret_store
+        saved = secret_store.get_secret(data_dir, SIGN_NAMESPACE) or {}
+    except (OSError, ValueError, ImportError):
+        return 'missing'
+    return 'saved' if saved.get('password') else 'missing'
+
+
+def save_signing_password(data_dir, password, confirm=None):
+    import secret_store
+    password = str(password or '')
+    if not password or len(password) > 256 or '\n' in password or '\x00' in password:
+        raise ValueError('İmza deposu parolasını yaz (tek satır, en çok 256 karakter).')
+    if confirm is not None and str(confirm) != password:
+        raise ValueError('İki parola aynı değil; yeniden yaz.')
+    secret_store.put_secret(data_dir, SIGN_NAMESPACE, {'password': password})
+    return {'signing': 'saved'}
+
+
+def signing_action(data_dir, data):
+    """/api/guncelleme-islem: parolayı kaydet ya da unut. Telefon bu uca ulaşmaz (yalnız tablet)."""
+    action = str((data or {}).get('action') or '')
+    if action == 'signing_password':
+        return save_signing_password(data_dir, data.get('password'), data.get('confirm'))
+    if action == 'signing_forget':
+        import secret_store
+        secret_store.remove_secret(data_dir, SIGN_NAMESPACE)
+        return {'signing': 'missing'}
+    raise ValueError('Bilinmeyen güncelleme işlemi.')
+
+
+def signing_password(files_dir):
+    """Yalnız tablet uygulamasının Java köprüsü (``TabletActivity.runTermuxUpdate``) çağırır; HTTP ucu yok.
+    ``files_dir`` Android'in uygulama dizinidir; Atölye verisi onun altındaki ``Meczup`` klasöründe
+    (``android_atolye._start``). Kasada parola yoksa boş döner; betik o zaman Termux'ta eskisi gibi sorar."""
+    from pathlib import Path
+    try:
+        import secret_store
+        saved = secret_store.get_secret(Path(files_dir) / 'Meczup', SIGN_NAMESPACE) or {}
+    except (OSError, ValueError, ImportError):
+        return ''
+    return str(saved.get('password') or '')
 
 
 def needs_owner(error):

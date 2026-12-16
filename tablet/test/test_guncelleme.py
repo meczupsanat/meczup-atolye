@@ -207,7 +207,9 @@ class UpdateWiringTests(unittest.TestCase):
         self.assertIn('guncelleme.initialize(db)', source)
 
     def test_android_bridge_validates_version_and_starts_existing_termux_script(self):
-        java = (TABLET / 'app/src/main/java/sanat/meczup/tablet/TabletActivity.java').read_text(encoding='utf-8')
+        # L13: Termux komutu TermuxUpdate.java'ya taşındı (hizmet başlatır); iki dosya birlikte denetlenir.
+        base = TABLET / 'app/src/main/java/sanat/meczup/tablet'
+        java = (base / 'TabletActivity.java').read_text(encoding='utf-8') + (base / 'TermuxUpdate.java').read_text(encoding='utf-8')
         self.assertIn('"AtolyeUpdate"', java)
         self.assertIn('com.termux.app.RunCommandService', java)
         self.assertIn('UPDATE_VERSION.matcher(version).matches()', java)
@@ -226,6 +228,53 @@ class UpdateWiringTests(unittest.TestCase):
         self.assertLess(start, js.index("await api('/api/model-bildirim'", start))
         self.assertIn('window.AtolyeUpdate', js)
         self.assertIn('Güncelleme yalnız tabletteki Atölye uygulamasından başlar.', js)
+
+
+class SigningPasswordTests(unittest.TestCase):
+    """L13 (sahip kararı 2): imza parolası cihaz kasasında; "Güncelle" tek dokunuş."""
+
+    def test_password_goes_to_the_vault_and_never_comes_back_over_http(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as temp:
+            data = Path(temp) / 'Meczup'
+            data.mkdir()
+            self.assertEqual(guncelleme.signing_state(data), 'missing')
+            self.assertEqual(guncelleme.signing_password(temp), '')
+            with self.assertRaises(ValueError):
+                guncelleme.signing_action(data, {'action': 'signing_password', 'password': 'abc', 'confirm': 'abd'})
+            with self.assertRaises(ValueError):
+                guncelleme.signing_action(data, {'action': 'signing_password', 'password': 'a\nb', 'confirm': 'a\nb'})
+            result = guncelleme.signing_action(data, {'action': 'signing_password', 'password': "p a'r$", 'confirm': "p a'r$"})
+            self.assertEqual(result, {'signing': 'saved'})  # parola cevapta yok
+            self.assertEqual(guncelleme.signing_state(data), 'saved')
+            self.assertEqual(guncelleme.signing_password(temp), "p a'r$")  # Java köprüsü: files_dir/Meczup
+            self.assertNotIn(b"p a'r$", b''.join(f.read_bytes() for f in data.rglob('*') if f.is_file()))
+            guncelleme.signing_action(data, {'action': 'signing_forget'})
+            self.assertEqual(guncelleme.signing_state(data), 'missing')
+
+    def test_endpoint_is_tablet_only_and_today_item_carries_what_the_button_needs(self):
+        import atolye
+        self.assertIn('/api/guncelleme-islem', atolye.STUDIO_POST)
+        phone = set().union(*(v for k, v in vars(atolye).items() if k.startswith('PHONE_') and isinstance(v, (set, dict))))
+        self.assertNotIn('/api/guncelleme-islem', phone)
+        source = (TABLET / 'sunucu' / 'atolye.py').read_text(encoding='utf-8')
+        start = source.index("actions=[{'kind':'owner_action'")
+        block = source[start:source.index('for a in owner_actions.pending', start)]
+        for needed in ("'client_device'", "'subject'", "'client_open'", 'signing_state', "'Yeni sürüm'"):
+            self.assertIn(needed, block)
+        self.assertNotIn('getModule("guncelleme")', (TABLET / 'app/src/main/java/sanat/meczup/tablet/TabletActivity.java').read_text())
+
+    def test_service_reads_the_vault_and_the_page_asks_once(self):
+        base = TABLET / 'app/src/main/java/sanat/meczup/tablet'
+        service = (base / 'WorkshopService.java').read_text(encoding='utf-8')
+        self.assertIn('callAttr("signing_password"', service)
+        self.assertIn('TermuxUpdate.intent(version, password)', service)
+        termux = (base / 'TermuxUpdate.java').read_text(encoding='utf-8')
+        self.assertIn('exec bash -c', termux)  # parola süreç argümanlarından silinir
+        self.assertIn('&& exit 0', termux)  # başarıda pencere kapanır, "Enter" yalnız durunca
+        js = (TABLET / 'sunucu' / 'web' / 'calisma.js').read_text(encoding='utf-8')
+        start = js.index("item.client_device === 'update'")
+        self.assertLess(js.index("'/api/guncelleme-islem'", start), js.index('atolyeUpdate(item.subject)', start))
 
 
 if __name__ == '__main__':

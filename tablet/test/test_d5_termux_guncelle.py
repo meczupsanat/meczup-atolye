@@ -253,5 +253,18 @@ esac
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("gh auth login", r.stderr)
 
+    def test_l13_vault_password_reaches_only_the_signer(self):
+        envlog = self.tmp / 'env.log'
+        self._gh_download()
+        gh = (self.bin / 'gh').read_text()
+        (self.bin / 'gh').write_text(gh.replace('case "$1 $2" in', f'env >> {envlog}\ncase "$1 $2" in', 1))
+        _exe(self.bin / 'termux-open', 'env >> "$OPENED.env"; echo "$@" > "$OPENED"\n')
+        r = self.run_script()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('İmza doğrulandı', r.stdout)  # imzalayıcı parolayı aldı (sormadı)
+        self.assertNotIn('parola-deneme', envlog.read_text())
+        self.assertNotIn('parola-deneme', (self.tmp / 'opened.txt.env').read_text())
+        self.assertNotIn('parola-deneme', r.stdout + r.stderr)
+
 if __name__ == '__main__':
     unittest.main()

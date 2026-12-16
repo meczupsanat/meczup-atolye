@@ -257,6 +257,7 @@ STUDIO_GET.add('/api/github-taslak')
 STUDIO_POST.add('/api/ses-yazi')  # D10: tanıma ekranı olmayan tablette kaydı yazıya çevir
 STUDIO_GET.add('/api/gece-yedegi')
 STUDIO_POST.add('/api/gece-yedegi')
+STUDIO_POST.add('/api/guncelleme-islem')  # L13: APK imza parolası cihaz kasasına (yalnız tablet)
 STUDIO_GET.add('/api/mp4-istasyonu')
 STUDIO_POST.add('/api/mp4-istasyonu')
 STUDIO_POST.update(('/api/sonraki-tur','/api/hata-kaydi-karar','/api/kabul'))
@@ -2781,9 +2782,16 @@ def today_queue(db, work='', gemini=False):
             'status':'Plan bekliyor','detail':(w['note']+' · ' if w['note'] else '')+'modele ulaşınca kendim başlatacağım',
             'due':None,'created':w['created'],'lane':'running'} for w in owner_waiting.plan_waits(db,work)]
     # M4: kod gerektirmeyen otomasyon önerileri (güven ver, onayı kaldır, Meczup yapsın) tek dokunuşla.
-    actions=[{'kind':'owner_action','id':a['key'],'work':'','work_title':'','title':a['title'],'status':'Otomasyon önerisi',
+    # L13: istemcinin işi (Termux'u başlatmak, paketi açmak) için gereken alanlar da geçer; eskiden düşüyordu ve
+    # "Güncelle" yalnız kararı yazıyordu. Güncelleme satırı "Otomasyon önerisi" değil "Yeni sürüm" etiketiyle gelir.
+    actions=[{'kind':'owner_action','id':a['key'],'work':'','work_title':'','title':a['title'],
+              'status':'Yeni sürüm' if a['remedy']=='guncelleme' else 'Otomasyon önerisi',
               'detail':a['detail'],'due':None,'created':a['created'],'lane':'approval','apply_label':a['apply_label'],
-              **({'client_pref':a['client_pref'],'client_value':a['client_value']} if a.get('client_pref') else {})}
+              **({'client_pref':a['client_pref'],'client_value':a['client_value']} if a.get('client_pref') else {}),
+              **({'client_device':a['client_device'],'subject':a['subject']} if a.get('client_device') else {}),
+              **({'client_open':a['client_open']} if a.get('client_open') else {}),
+              **({'signing':guncelleme.signing_state(DB.parent),'retry':a['detail'].startswith('Önceki')}
+                 if a['remedy']=='guncelleme' else {})}
              for a in owner_actions.pending(db,'tablet')] if not work else []
     # Yol haritası 20: aynı olayın satırları tek kartta (kartın altında "aynı olay" satırları kalır).
     # Yol haritası 21: sahibin "gelmesin" dediği bilgi kartı türü düşer (karar ve duran iş kartı hiç düşmez).
@@ -4108,6 +4116,8 @@ class Handler(BaseHTTPRequestHandler):
                                                 phone=bool(getattr(self,'phone_session',False)))
         if path=='/api/gece-yedegi':
             return gece_yedegi_islem(data)
+        if path=='/api/guncelleme-islem':
+            return guncelleme.signing_action(DB.parent, data)
         if path=='/api/mp4-istasyonu':
             return mp4_istasyonu_islem(data)
         if path=='/api/otonomi-kurallari':

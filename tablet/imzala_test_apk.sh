@@ -4,6 +4,7 @@
 #   araçlar sırasıyla  $ANDROID_SDK_ROOT/build-tools/35.0.0  →  PATH (Termux: pkg install aapt apksigner)
 #   →  APK'nın yanındaki apksigner.jar (CI çıktısıyla gelir; java -jar, Termux: pkg install openjdk-17)
 # Parola ortam değişkeninde yoksa (Termux) ekrana yazılmadan sorulur; dosyaya ya da geçmişe yazılmaz.
+# L13: Atölye'nin "Güncelle"si parolayı cihaz kasasından verir (termux_guncelle.sh yalnız buraya geçirir).
 set -euo pipefail
 if [[ $# != 2 ]]; then
     echo 'Kullanım: bash imzala_test_apk.sh app-release-unsigned.apk test-signed.apk' >&2

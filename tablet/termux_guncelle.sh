@@ -19,6 +19,10 @@
 #   ~/storage/downloads/Meczup_Atolye_Imza_Yedegi.p12),
 #   MECZUP_KEY_ALIAS (depoda tek anahtar varsa gerekmez), MECZUP_EXPECTED_VERSION (ör. 0.86-test.1), MECZUP_BRANCH, MECZUP_RUN_ID
 set -euo pipefail
+# L13: Atölye "Güncelle"de imza parolasını cihaz kasasından verir. Yalnız imzalayıcıya geçer; gh, unzip ve öteki
+# alt süreçlerin ortamında bulunmaz. Yoksa imzalayıcı eskisi gibi Termux'ta sorar.
+signing_password="${MECZUP_KEYSTORE_PASSWORD:-}"
+unset MECZUP_KEYSTORE_PASSWORD
 REPO="meczupsanat/meczup-atolye"
 ARTIFACT="meczup-unsigned-build"
 BRANCH="${MECZUP_BRANCH:-main}"
@@ -133,7 +137,13 @@ for candidate in "${signers[@]}"; do
     [[ -f "$candidate" ]] && { signer="$candidate"; break; }
 done
 [[ -n "$signer" ]] || fail 'imzala_test_apk.sh bulunamadı (bu betiğin yanında ya da CI çıktısında olmalı).'
-MECZUP_EXPECTED_VERSION_CODE="$code" bash "$signer" "$src/$apk" "$signed"
+if [[ -n "$signing_password" ]]; then
+    MECZUP_KEYSTORE_PASSWORD="$signing_password" MECZUP_EXPECTED_VERSION_CODE="$code" bash "$signer" "$src/$apk" "$signed" \
+        || fail "İmza tamamlanmadı (neden yukarıda). İmza parolası değiştiyse iki saat sonra Bugün'e yeniden gelen güncelleme kartına yeni parolayı yaz."
+else
+    MECZUP_EXPECTED_VERSION_CODE="$code" bash "$signer" "$src/$apk" "$signed"
+fi
+signing_password=""
 
 # 4) Kurulum ekranı (Android'in "Güncelle" onayı sende)
 # Yol haritası 11: Huawei'de türü verilen açma bazen reddedilir; türsüz bir kez daha denenir, ikisi de olmazsa yol söylenir.
@@ -149,6 +159,8 @@ if [[ -n "$opened" ]]; then
     say "Ekran gelmediyse aynı dosya burada: $signed"
 else
     say "İmzalı APK hazır: $signed — Dosyalar uygulamasında İndirilenler'den aç ve “Güncelle”ye bas."
+    # L13: Atölye'den başlatılan pencere başarıda kendiliğinden kapanır; kurulum ekranı açılmadıysa yol okunsun.
+    if [[ -n "${MECZUP_FROM_ATOLYE:-}" && -t 0 ]]; then read -r -p 'Kapatmak için Enter.' _ || true; fi
 fi
 
 # 5) Yol haritası 24: Atölye'deki "Güncelle" dokunuşu bir dahaki sefere bu betiği Termux'ta kendisi başlatsın.
