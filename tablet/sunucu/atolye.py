@@ -111,6 +111,7 @@ import usta
 import kapak
 import dijital_urun
 import eposta_teslim
+import yayin_plani
 import zamanli_is
 import aykiri_basari
 import yorum_madenciligi
@@ -3594,9 +3595,13 @@ class Handler(BaseHTTPRequestHandler):
                 with database() as db:  # GEL-026-D1: e-posta sonucunda "gönder/paylaş" = e-posta; platform adı yoksa yayın açılmaz
                     mail_only = kind == 'share' and not act['extra'] and bool(eposta_teslim.delivery(db, run, act['round']))
                 if kind == 'share' and not mail_only:
-                    data.update(schedule_publications=True, publish_at=studio.stamp())
+                    data.update(schedule_publications=True, publish_at=studio.stamp(), share_required=True)
                     if act['extra']:
                         data['platforms'] = act['extra']
+                    with database() as db:  # L10 (K6, K12): ürün yoksa ya da hiçbir platforma uymuyorsa onaylanmaz
+                        share = yayin_plani.plan(db, asset_root(), run, act['round'], requested=act['extra'] or None)
+                    if not share['entries']:
+                        return share['refusal']
             if kind != 'revise':  # "onaylandı" haberi ayrıca gelmesin (cevap bu turda)
                 with database() as db:
                     db.execute('BEGIN IMMEDIATE')
@@ -3621,7 +3626,8 @@ class Handler(BaseHTTPRequestHandler):
             mail = eposta_teslim.send(database, DB.parent, run, act['round'])  # GEL-026-D1: S2 onayı = "paylaş/gönder"
             if mail and not plats:  # yalnız e-posta: "paylaşıma verdim" denmez, gönderimin kendisi söylenir
                 return mail.strip() + tail
-            return 'Paylaşıma verdim' + (': ' + ', '.join(plats) if plats else '') + '.' + tail + mail
+            skipped = yayin_plani.skipped_line(out.get('publish_skipped') or [])  # L10 (K6): neden atlandı, tek satır
+            return 'Paylaşıma verdim' + (': ' + ', '.join(plats) if plats else '') + '.' + skipped + tail + mail
         return ('Rica ederim.' if thanks else 'Tamam, kapattım.') + tail
 
     def conversation(self, data, preview=False):

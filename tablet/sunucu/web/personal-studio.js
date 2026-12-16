@@ -201,11 +201,15 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null, selec
           const btnRow=element('div','','studio-actions-row');
           btnRow.append(
             studioButton('✅ Paketi Onayla (Meczup Mührü)',async()=>{
-              await api('/api/hiyerarsi-islem',{
+              const decided=await api('/api/hiyerarsi-islem',{
                 action:'decide',work:work.id,chain:ch.id,decision:'approve',confirmed:true,
                 ...(pubAtInput.value?{publish_at:new Date(pubAtInput.value).toISOString(),schedule_publications:true}:{})
               });
-              notify(pubAtInput.value?'Paket onaylandı ve seçilen tarihle yayın takvimine alındı.':'Meczup paketi onaylandı ve teslimler mühürlendi.');
+              // L10 (K6): platformu içerik seçer; uymayan atlanır, hiçbiri uymazsa yayın açılmaz.
+              const planned=(decided?.scheduled_publications||[]).map(p=>p.platform);
+              notify(planned.length?'Paket onaylandı; yayın takvimine alındı: '+planned.join(', ')+'.'
+                :pubAtInput.value?'Paket onaylandı; bu iş için uygun platform olmadığından yayın açılmadı.'
+                :'Meczup paketi onaylandı ve teslimler mühürlendi.');
               await draw();
             }),
             studioButton('↩ Düzeltme İste (İlgili Odaya Gönder)',async()=>{

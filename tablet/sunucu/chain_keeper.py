@@ -52,6 +52,9 @@ def initialize(db):
         run TEXT PRIMARY KEY, saved TEXT NOT NULL, created TEXT NOT NULL, restored TEXT NOT NULL DEFAULT '')""")
     db.execute("""CREATE TABLE IF NOT EXISTS chain_publications(
         run TEXT NOT NULL, publication TEXT NOT NULL, PRIMARY KEY(run, publication))""")
+    if 'content' not in {r[1] for r in db.execute('PRAGMA table_info(chain_results)')}:
+        # L10 (K12): yayına giden metin sonucun kendisi (son odanın teslimi), Meczup'un ek satırları değil.
+        db.execute("ALTER TABLE chain_results ADD COLUMN content TEXT NOT NULL DEFAULT ''")
 
 
 # ------------------------------------------------------------------ canlı tutma
@@ -166,7 +169,10 @@ def capture(db, root, run_id, round_no):
             name = str(out.get('name') or '')
             if name and not name.lower().endswith(('.md', '.txt', '.json')) and name not in files:
                 files.append(name)
-    if len(texts) == 1:
+    content = texts[-1][1] if texts else ''  # L10 (K12): yayına giden metin (son odanın teslimi)
+    if not texts:  # L10 (K12): yalnız dosya teslim eden iş (video, görsel) — metin yok
+        text = ''
+    elif len(texts) == 1:
         text = _cut(texts[0][1], RESULT_LIMIT)
     else:  # her odanın teslimi görünsün: pay eşit bölünür, fazlası eserde
         share = max(600, RESULT_LIMIT // len(texts))
@@ -189,11 +195,11 @@ def capture(db, root, run_id, round_no):
         clip_line = istasyon_isleri.dikey(db, root, run['work']) if _has(db, 'mp4_station_jobs') else ''
         if clip_line:
             text += ' ' + clip_line
-    db.execute('INSERT INTO chain_results(run,round,text,files,created,choices) VALUES(?,?,?,?,?,?) '
+    db.execute('INSERT INTO chain_results(run,round,text,files,created,choices,content) VALUES(?,?,?,?,?,?,?) '
                'ON CONFLICT(run,round) DO UPDATE SET text=excluded.text,files=excluded.files,created=excluded.created,'
-               'choices=excluded.choices',
+               'choices=excluded.choices,content=excluded.content',
                (run_id, int(round_no or 1), text, json.dumps(files, ensure_ascii=False), studio.stamp(),
-                json.dumps(choices, ensure_ascii=False)))
+                json.dumps(choices, ensure_ascii=False), content))
     if covers or kapak.candidates(db, run_id, round_no):
         kapak.save(db, run_id, round_no, run['work'], covers)
     return {'text': text, 'files': files, 'choices': choices}

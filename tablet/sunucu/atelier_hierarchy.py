@@ -2471,31 +2471,34 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
                     steps.complete(db, run['goal'], st['position'], ['Eser sahibi son onayı verildi.'])
 
             # K4 Single Publish & Schedule Approval: if owner passed publish_at/platforms, schedule in one shot!
-            scheduled_pubs = []
+            # L10 (K6, K12): platform işin içeriğine göre (yayin_plani), yayına işin kendi çıktısı gider: sonucun
+            # metni ve bu işin ürettiği video/görsel — zincirin iç özeti ya da eserin en yeni ham MP4'ü değil.
+            scheduled_pubs, publish_skipped = [], []
             if data.get('schedule_publications') or data.get('publish_at'):
-                import autonomy_policy, social_accounts
+                import autonomy_policy, social_accounts, yayin_plani
                 pub_at = studio.field(data, 'publish_at', 40, False) or studio.stamp()
-                raw_plats = data.get('platforms') if isinstance(data.get('platforms'), list) else ['YouTube', 'X', 'Instagram']
-                plat_norm = {p.lower(): p for p in studio.PLATFORMS}
-                plats = [plat_norm[str(p).strip().lower()] for p in raw_plats if str(p).strip().lower() in plat_norm]
                 w_row = dict(studio.work_row(db, work_id))
-                pub_body = (note or chain['final_summary'] or w_row['title'])[:3800]
-                leak = autonomy_policy.check_sealed_book_leak(db, work_id, pub_body)
-                if leak['blocked']:
-                    raise ValueError(leak['reason'])
-                media_row = db.execute(
-                    "SELECT id,name FROM assets WHERE work=? AND url IS NULL ORDER BY created DESC LIMIT 12", (work_id,)
-                ).fetchall()
-                mp4_asset = next((r['id'] for r in media_row if str(r['name']).lower().endswith('.mp4')), None)
-                video_asset = mp4_asset or next((r['id'] for r in media_row if str(r['name']).lower().endswith('.webm')), None)
+                requested = data.get('platforms') if isinstance(data.get('platforms'), list) else None
+                share = yayin_plani.plan(db, root, run_id, int(chain['revision_round'] or 1), requested=requested,
+                                         title=w_row['title'])
+                if not share['entries'] and data.get('share_required'):
+                    raise yayin_plani.NothingToShare(share['refusal'])
+                publish_skipped = share['skipped']
+                yayin_plani.note_skips(db, share['skipped'], share['kind'])
                 now_iso = studio.stamp()
-                for p in plats:
+                for entry in share['entries']:
+                    p, pub_body, asset = entry['platform'], entry['body'][:3800], entry['asset']
+                    leak = autonomy_policy.check_sealed_book_leak(db, work_id, pub_body)
+                    if leak['blocked']:
+                        raise ValueError(leak['reason'])
+                    is_video = bool(asset) and yayin_plani._media_kind(
+                        (db.execute('SELECT name FROM assets WHERE id=?', (asset,)).fetchone() or [''])[0]) == 'video'
                     prov = social_accounts.PROVIDER_BY_PLATFORM.get(p, '')
                     acc = social_accounts.resolve_account_for_room(db, prov, '') if prov else None
                     pub_id = studio.identifier()
                     if p == 'X' and acc:
                         mode = 'live'
-                    elif p in ('YouTube', 'Instagram', 'TikTok') and prov and acc and mp4_asset:
+                    elif p in ('YouTube', 'Instagram', 'TikTok') and prov and acc and is_video:
                         mode = social_accounts.OAUTH_PROVIDERS[prov]['mode']
                     else:
                         mode = 'manual'
@@ -2504,7 +2507,7 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
                            created,approved,series,result,mode)
                            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
                         (pub_id, p, (acc['account_id'] if acc else f'Meczup ({p})'),
-                         w_row['title'][:110], pub_body, work_id, mp4_asset or video_asset, pub_at,
+                         w_row['title'][:110], pub_body, work_id, asset, pub_at,
                          'Planlandı', now_iso, now_iso, None, None, mode),
                     )
                     if mode == 'youtube_private':
@@ -2512,6 +2515,7 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
                             'INSERT OR IGNORE INTO publication_youtube(publication,for_children,synthetic) VALUES(?,0,1)',
                             (pub_id,),
                         )
+                    yayin_plani.record(db, pub_id, p, share['kind'], work_id)
                     scheduled_pubs.append({'id': pub_id, 'platform': p, 'due': pub_at, 'mode': mode})
                 chain_keeper.link_publications(db, run_id, [p['id'] for p in scheduled_pubs])  # L10: "sil" geri çeker
 
@@ -2547,7 +2551,8 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
                 goal_short = ' '.join(str(contract.get('goal') or '').split())[:60]
                 meczup_self.capture_character(db, read['text'], source='onaylı iş: ' + goal_short)
             return {'id': run_id, 'run': run_id, 'run_id': run_id, 'state': 'approved',
-                    'work': work_id, 'scheduled_publications': scheduled_pubs, 'choices_saved': choices_saved}
+                    'work': work_id, 'scheduled_publications': scheduled_pubs, 'choices_saved': choices_saved,
+                    'publish_skipped': publish_skipped}
 
         if decision == 'revise':
             if not note.strip():
