@@ -50,6 +50,7 @@ import error_log
 import build_info
 import arayuz_turu  # Yol haritası 19: arayüz turu
 import tek_kart  # Yol haritası 20: aynı olay tek kartta
+import onay_sayisi  # L7 (K3): tek onay sayısı
 import kart_gorunum  # Yol haritası 21: görülüp geçilen kart
 import guncelleme  # Yol haritası 24: tek dokunuşla güncelleme
 import acceptance_wizard
@@ -2652,6 +2653,9 @@ def today_queue(db, work='', gemini=False):
                         WHEN EXISTS (SELECT 1 FROM workflow_operations o WHERE o.job=j.id AND o.state='Hata')
                         THEN 'blocked' ELSE 'next' END AS lane
             FROM company_jobs j WHERE state IN ('Açık','Düzeltme istendi','Onay bekliyor')
+              -- L7 (K3): zincirin aşaması zincir satırında görünür; yalnız takılan işlemi ayrıca görünür.
+              AND (NOT """ + (onay_sayisi.chain_bound('j.id') if onay_sayisi.ready(db) else '0') + """
+                   OR EXISTS (SELECT 1 FROM workflow_operations o WHERE o.job=j.id AND o.state='Hata'))
             UNION ALL
             SELECT 'agent', id, work, title, state,
                    CASE WHEN state='Kuyrukta' AND mode='gemini' AND NOT :gemini
@@ -2945,7 +2949,9 @@ class Handler(BaseHTTPRequestHandler):
                 # M15: telefonun sekme başlığı ve gizliyken seyrek yoklama (0 token). Görünürken sahip "bakıyor" sayılır.
                 if query.get('gorunur')=='1':
                     owner_waiting.phone_present()
-                return owner_waiting.count(db)
+                # L7 (K3): sekme başlığı da üst çubuk, Bugün ve Onay listesiyle aynı sayıyı gösterir.
+                return {**owner_waiting.count(db),
+                        'count': onay_sayisi.total(today_queue(db, '', bool(API_KEY))['items'], onay_sayisi.room_cards(db))}
             if path=='/api/dil':
                 return {'lang':ceviri.language(db),'free':free_translation_call() is not None}
             if path=='/api/telefon-uzak':
@@ -2972,10 +2978,6 @@ class Handler(BaseHTTPRequestHandler):
                 chain_voice.sync(db)
                 team_items=phone_deliveries.pending(db)['items']
                 brief=desk_overview.daily_brief(db)
-                flow=brief.get('flow') or {}
-                room_cards=(len(flow.get('requests') or [])+len(flow.get('unmatched') or [])+len(flow.get('sound') or [])
-                            +(1 if flow.get('offer') else 0)+(1 if flow.get('brake') else 0)
-                            +len(brief.get('suno') or [])+len(brief.get('music') or [])+(1 if brief.get('finance') else 0))
                 live=desk_overview.live_status(db)
                 try:gateways=model_gateway.listing(db)
                 except Exception:gateways=[]
@@ -2984,9 +2986,8 @@ class Handler(BaseHTTPRequestHandler):
                 owner_needs=meczup_ihtiyac.items(db)  # M18
                 stopped_list=owner_waiting.stopped_decisions(db)
                 owner_waiting.phone_present()  # telefon bu özeti yalnız sayfa görünürken çeker
-                approvals_total=(len(pending_chains)+len(pending_posts)+len(comments_list)+len(pubs)+len(pending_suggestions)
-                                 +len(pending_pitches)+len(pending_skills)+len(owner_action_list)+len(team_items)+room_cards
-                                 +len(owner_questions)+len(stopped_list)+len(owner_needs))
+                # L7 (K3): Bugün ve üst çubukla aynı sayı (zincire bağlı ekip işi ayrıca sayılmaz).
+                approvals_total=onay_sayisi.total(today_queue(db,'',bool(API_KEY))['items'],onay_sayisi.room_cards(db,brief))
                 chat_last=db.execute('SELECT MAX(created) FROM meczup_conversation').fetchone()[0] \
                     if db.execute("SELECT 1 FROM sqlite_master WHERE name='meczup_conversation'").fetchone() else ''
                 return {
@@ -3119,8 +3120,11 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/api/bugun':
                 threading.Timer(0.1, suno_poll_due).start()
                 chain_voice.sync(db)
-                return {**today_queue(db, studio.field(query, 'work', 32, False), bool(API_KEY)),
-                        'brief': desk_overview.daily_brief(db)}
+                queued = today_queue(db, studio.field(query, 'work', 32, False), bool(API_KEY))
+                brief = desk_overview.daily_brief(db)
+                # L7 (K3): üst çubuk ve telefonla aynı sayı (eser süzgeci yokken).
+                return {**queued, 'brief': brief,
+                        'approvals': onay_sayisi.total(queued['items'], onay_sayisi.room_cards(db, brief))}
             if path == '/api/ajan-gorevi':
                 return task_details(db, studio.field(query, 'id', 32))
             if path == '/api/yonetim':
@@ -5687,6 +5691,9 @@ class Handler(BaseHTTPRequestHandler):
                 db.execute("SELECT COUNT(*) FROM trust_units WHERE state='suggested'").fetchone()[0]
                 if db.execute("SELECT 1 FROM sqlite_master WHERE name='trust_units'").fetchone() else 0
             )
+            # L7 (K3): üst çubuk Bugün ve telefonla aynı sayıyı gösterir (tek sunucu sayısı).
+            approvals_total = 0 if phone else onay_sayisi.total(today_queue(db, '', bool(API_KEY))['items'],
+                                                                  onay_sayisi.room_cards(db))
             live_status = {} if phone else desk_overview.live_status(db, tasks)
             if live_status:
                 live_status['label'] = desk_overview.live_label(live_status)
@@ -5728,6 +5735,7 @@ class Handler(BaseHTTPRequestHandler):
                          'pendingSpecialistSuggestions': pending_spec_suggestions,
                          'pendingSkillGrowth': pending_skill_growth,
                          'pendingTrustSuggestions': pending_trust,
+                         'approvalsTotal': approvals_total,
                          'connectedSocialCount': connected_social,
                          'liveStatus': live_status, 'modelStatus': model_state,
                          'appVersion': build_info.VERSION})

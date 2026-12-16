@@ -531,7 +531,7 @@ function render() {
   byId('active').textContent = activeParts.join(' · ');
   const roomPending = roomTasks.filter(task => task.state === 'Onay bekliyor').length;
   byId('pending').textContent = roomPending + ' onay bekliyor';
-  if (isPhone) window.phonePendingTasks = pending;  // S9: Onay sayısına telefon.js ekler
+  if (isPhone) window.phonePendingTasks = pending;  // S9: telefonda ajan kuyruğu yalnız iş varken görünür
   byId('open-tasks').textContent = pending ? 'İşler · ' + pending + ' onay' : 'İşler';
   if (chosenAgent) renderAgentWork(chosenAgent);
 
@@ -600,20 +600,13 @@ async function refresh() {
       }
       if (livePill) {
         const runningTasks = (data.tasks || []).filter(t => ['Kuyrukta', 'Çalışıyor'].includes(t.state)).length;
-        const approvalTasks = (data.tasks || []).filter(t => t.state === 'Onay bekliyor').length;
         const activeRooms = Number(data.activeRoomsCount || 0);
         const activeAgents = Number(data.activeAgentsCount || 0);
         const activeJobs = nextRoomJobs + nextRuns + runningTasks;
         const pendingMeczup = Number(data.pendingMeczupApprovals || 0);
-        const pendingToday =
-          Number(data.pendingCharacterPosts || 0) +
-          Number(data.pendingComments || 0) +
-          Number(data.pendingPublications || 0) +
-          Number(data.pendingResearchPitches || 0) +
-          Number(data.pendingSpecialistSuggestions || 0) +
-          Number(data.pendingSkillGrowth || 0) +
-          Number(data.pendingTrustSuggestions || 0);
-        const totalApprovals = pendingMeczup + pendingToday + approvalTasks;
+        // L7 (K3): onay sayısı sunucudan tek sayı (Bugün ve telefonla aynı); zincire bağlı ekip işi ayrıca sayılmaz.
+        const totalApprovals = Number(data.approvalsTotal || 0);
+        const pendingToday = Math.max(0, totalApprovals - pendingMeczup);
         // S12 (c): üst çubuk AKTİF ÇALIŞANLARI gösterir; boşta "Sakin · 10 oda hazır".
         const live = data.liveStatus || {};
         const base = live.label || (activeJobs

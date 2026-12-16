@@ -2104,7 +2104,9 @@ function renderToday(data) {
     });
     if (lane.open && key === 'running') todayReportSeen(shown);
     const heading = element('summary', '', 'today-lane-head');
-    heading.append(element('span', label), element('span', String(items.length)));
+    // L7 (K3): "Onay bekliyor" sayısı üst çubuk ve telefonla aynı sunucu sayısı (özetteki Flow/Suno kartları dahil).
+    const shownCount = key === 'approval' && Number.isFinite(data.approvals) ? Math.max(data.approvals, items.length) : items.length;
+    heading.append(element('span', label), element('span', String(shownCount)));
     lane.append(heading);
     if (!items.length) lane.append(element('p', empty, 'today-empty'));
     const list = element('ul');

@@ -282,7 +282,7 @@ function paintPhoneStatus(data) {
     modelNode.textContent = model.label || '';
     modelNode.dataset.level = model.level || '';
   }
-  const total = Number(data.status?.pending_total || 0) + Number(window.phonePendingTasks || 0);
+  const total = Number(data.status?.pending_total || 0);  // L7 (K3): sunucunun tek sayısı (ajan işleri dahil)
   const count = byId('phone-count');
   if (count) count.textContent = String(total);
   const tab = document.querySelector('[data-phone-tab="approvals"]');
@@ -314,7 +314,7 @@ async function phoneBackgroundPoll() {
   if (!isPhone || !connected || !token || !document.hidden) return;
   try {
     const data = await api('/api/sahip-bekleyen');
-    phoneTitle(Number(data.count || 0) + Number(window.phonePendingTasks || 0));
+    phoneTitle(Number(data.count || 0));
     const fresh = (data.keys || []).filter(key => !phoneKnownKeys.has(key));
     for (const key of data.keys || []) phoneKnownKeys.add(key);
     if (!fresh.length || !phoneCanNotify() || Notification.permission !== 'granted') return;
