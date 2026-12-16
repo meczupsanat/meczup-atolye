@@ -397,49 +397,40 @@ def _table(db, name):
 
 
 def conversation_work(db, now=None, works=None):
-    """Sohbet bağlamındaki eser: az önce konuşulan eser ya da son getirilen paketin eseri.
+    """Sohbet bağlamındaki eser: son Meczup sohbet turlarında konuşulan eser.
 
-    En yeni olay karar verir: (a) son Meczup sohbet turları (o tura bağlı işin eseri, yoksa
-    metinde adı geçen tek eser), (b) Meczup'un sahibine getirdiği son onay paketi (paketin
-    sonunda sorduğu "Karar: A | B" sorusuna verilen cevap o esere aittir). Pencere 3 saat;
-    en yeni olay birden çok eser anıyorsa bağlam belirsiz sayılır. Dönüş: {'work','why'} ya da None."""
+    Son turlardan en yenisi karar verir: o tura bağlı işin eseri, yoksa metinde adı geçen tek eser. Pencere 3 saat;
+    en yeni tur birden çok eser anıyorsa bağlam belirsiz sayılır. Dönüş: {'work','why'} ya da None.
+
+    L6 (K4, K9): eskiden Meczup'un getirdiği son onay paketinin eseri de "son getirdiğim paketin eseri" olarak
+    bağlama geçiyordu. Paket sohbet dışından da gelir (ajana doğrudan verilen iş, rutin); sahip o eseri konuşmadığı
+    hâlde sonraki talimatlar ve sohbetin eser satırı ona kayıyordu. Sohbetten verilen işin eseri zaten o turun
+    bağlantısından (``meczup_chat_launches``) bulunur."""
     now = now or datetime.now(timezone.utc)
     works = works if works is not None else works_for(db)
     by_id = {w['id']: w for w in works}
-    events = []
     free = set()
     if _table(db, 'meczup_free_turns'):
         free = {r[0] for r in db.execute('SELECT turn FROM meczup_free_turns')}
-    if _table(db, 'meczup_conversation'):
-        rows = db.execute("SELECT id,message,answer,created FROM meczup_conversation WHERE mode!='bildirim' "
-                          'ORDER BY created DESC,id DESC LIMIT ?', (CONTEXT_TURNS,)).fetchall()
-        for row in rows:
-            when = _parse(row['created'])
-            if not when or now - when > CONTEXT_WINDOW or row['id'] in free:
-                continue
-            ids = []
-            if _table(db, 'meczup_chat_launches'):
-                linked = db.execute("SELECT work FROM meczup_chat_launches WHERE turn=? AND work!=''",
-                                    (row['id'],)).fetchone()
-                if linked and linked['work'] in by_id:
-                    ids = [linked['work']]
-            if not ids:
-                ids = [w['id'] for w in _named(work_context.folded(row['message'] + ' ' + row['answer']), works)]
-            if ids:
-                events.append((when, ids, 'az önce konuştuğumuz eser'))
-    if _table(db, 'hierarchy_chains'):
-        for row in db.execute("SELECT work,updated FROM hierarchy_chains WHERE state IN "
-                              "('awaiting_owner_approval','approved') ORDER BY updated DESC LIMIT 3"):
-            when = _parse(row['updated'])
-            if when and now - when <= CONTEXT_WINDOW and row['work'] in by_id:
-                events.append((when, [row['work']], 'son getirdiğim paketin eseri'))
-    if not events:
+    if not _table(db, 'meczup_conversation'):
         return None
-    events.sort(key=lambda e: e[0], reverse=True)
-    when, ids, why = events[0]
-    if len(set(ids)) != 1:
-        return None
-    return {'work': ids[0], 'why': why}
+    rows = db.execute("SELECT id,message,answer,created FROM meczup_conversation WHERE mode!='bildirim' "
+                      'ORDER BY created DESC,id DESC LIMIT ?', (CONTEXT_TURNS,)).fetchall()
+    for row in rows:
+        when = _parse(row['created'])
+        if not when or now - when > CONTEXT_WINDOW or row['id'] in free:
+            continue
+        ids = []
+        if _table(db, 'meczup_chat_launches'):
+            linked = db.execute("SELECT work FROM meczup_chat_launches WHERE turn=? AND work!=''",
+                                (row['id'],)).fetchone()
+            if linked and linked['work'] in by_id:
+                ids = [linked['work']]
+        if not ids:
+            ids = [w['id'] for w in _named(work_context.folded(row['message'] + ' ' + row['answer']), works)]
+        if ids:
+            return {'work': ids[0], 'why': 'az önce konuştuğumuz eser'} if len(set(ids)) == 1 else None
+    return None
 
 
 def last_work(db, works=None):
@@ -503,17 +494,41 @@ def choose_work(db, goal, *, focus='', context=True, now=None):
     return {'work': '', 'source': 'new', 'why': NAMED_WHY}
 
 
-# ---- Konu kopuşu (GEL-027 C-Ek 1, sahibin onayı 15 Aralık 2026) ---------------------------------
-# "Tek eser var" ya da "az önce Eşik konuşuldu" diye ilgisiz bir iş eski esere yamanmaz. Kopuş yalnız
-# açık işaretle sayılır (0 token): talimatta eserin adı yok, "bu / devam / bölüm" gibi süreklilik sözü
-# yok, talimatın türü eserin türüyle uyuşmuyor (sanat ↔ araştırma) ve talimat eserin adı, serisi,
-# son konuşma ya da son işiyle hiçbir anlamlı kelime paylaşmıyor. Kuşkuda eski davranış (esere bağla).
+# ---- Konu kopuşu (GEL-027 C-Ek 1, sahibin onayı 15 Aralık 2026; L6, 16 Aralık 2026) ------------------
+# "Tek eser var", "az önce Göç konuşuldu" ya da "odak Eşik" diye yeni bir iş eski esere yamanmaz (0 token).
+# Yeni iş eski esere yalnız şu durumlarda bağlanır:
+#   - eserin adı geçiyor (``choose_work`` bunu en başta yakalar);
+#   - süreklilik sözü var: "bu / bunu / devam / aynı / bölüm / sahne…";
+#   - talimat kendi konusunu söylemiyor, eserin bir parçasını istiyor ("kapak hazırla", "araştır",
+#     "müzik altlığını hazırla"): bağlamdaki eserin işidir;
+#   - talimatın konu kelimeleri eserin adıyla, seri/soy adlarıyla, son konuşmayla ya da eserin son işiyle anlamlı
+#     bir kelime paylaşıyor.
+# Konu kelimesi, işin biçimini ya da eylemini anlatan sözler (deneme, yazı, şarkı, kısa, üzerine, yaz…) dışında
+# kalan kelimedir: "yalnızlık üzerine kısa bir deneme yaz" ile "göç üzerine kısa bir deneme yaz" yalnız biçimde
+# ortaktır, konuları ayrıdır (K4). Tür artık karar vermez: aynı türden iki ayrı konu da ayrı eserdir.
 
 _ART_KINDS = frozenset(('Video', 'Şarkı', 'Kitap'))
 _CONTINUE = re.compile(
     r'\b(bu|bunu|bunun|buna|bunda|bundan|bunlari|su|sunu|sunun|suna|onu|onun|ona|ondan|ayni|devam|'
     r'devami|kaldigimiz|onceki|sonraki|bolum\w*|sahne\w*|eser\w*)\b')
-_BREAK_MIN_TERMS = 2
+# Bir eserin parçası: konusu olmayan talimatta bağlamdaki esere aittir ("kapağı mavi yap").
+_PART = re.compile(
+    r'\b(kapa[gk]\w*|afis\w*|altyazi\w*|altlig\w*|altlik\w*|fragman\w*|tanitim\w*|aciklama\w*|baslig\w*|'
+    r'baslik\w*|etiket\w*|kucuk resm\w*|thumbnail\w*|final\w*|giris(i|ini|te)?|sonsoz\w*|onsoz\w*|miks\w*|'
+    r'master\w*|seslendirme\w*|dublaj\w*|ceviri\w*|kurgu\w*|nakarat\w*|kita(yi|si|sini|lar\w*)?|dize(si|yi|ler\w*)?)\b')
+# Talimat kendi konusunu söylüyorsa parça sözü bağlamaz: "yalnızlık üzerine bir şarkı ve kapağı".
+_SUBJECT = re.compile(r'\b(uzerine|hakkinda|konulu|dair|ustune|ile ilgili)\b')
+# Biçim, eylem ve dolgu sözleri: konu kelimesi sayılmaz (kökün ilk harfleri; work_context.terms sonrası).
+_GENERIC = re.compile(
+    r'(uzerine|hakkinda|konulu|dair|ustune|ilgili|kisa|uzun|yeni|eski|kucuk|buyuk|guzel|daha|biraz|tane|adet|'
+    r'deneme\w*|yazi(yi|si|lar\w*|ya|da|nin)?|metin\w*|metn\w*|paragraf\w*|makale\w*|icerik\w*|post(u|lar\w*|a|ta)?|'
+    r'gonderi\w*|tweet\w*|twit\w*|hikaye\w*|oyku\w*|siir\w*|sarki\w*|beste\w*|muzik\w*|gufte\w*|'
+    r'soz(u|unu|ler\w*|leri\w*)?|vokal\w*|klip\w*|video\w*|reels?|shorts?|animasyon\w*|kitap\w*|kitab\w*|'
+    r'redaksiyon\w*|mizanpaj\w*|arastir\w*|incele\w*|tarama\w*|kaynak\w*|yarisma\w*|fikir\w*|fikr\w*|'
+    r'rapor\w*|ozet\w*|notu\w*|notlar\w*|liste\w*|plan\w*|taslak\w*|taslag\w*|calisma\w*|veri(ler\w*|yi|si)?|'
+    r'yazin\w*|hazirla\w*|uret\w*|olustur\w*|tasarla\w*|duzenle\w*|duzelt\w*|ikinci|ucuncu|cikar\w*|bestele\w*|baslat\w*|'
+    r'getir\w*|topla(yin\w*)?|cevir\w*|derle\w*|lutfen|hemen|simdi|bana|sana|bize|birkac|bircok|olan|olarak|gibi|ayrica|sonra|once)')
+_BREAK_MIN_TERMS = 1
 
 
 def goal_kind(folded_goal):
@@ -525,6 +540,25 @@ def goal_kind(folded_goal):
 
 def _stems(text):
     return {t[:5] for t in work_context.terms(text) if not t.startswith('@') and len(t) >= 4}
+
+
+def _subject_words(folded_goal):
+    """Talimatın konu kelimeleri: biçim, eylem, parça ve dolgu sözleri atılır."""
+    words = [t for t in work_context.terms(folded_goal) if not t.startswith('@') and len(t) >= 4]
+    return {t for t in words if not _GENERIC.fullmatch(t) and not _PART.fullmatch(t)}
+
+
+def _subject_stems(folded_goal):
+    return {t[:5] for t in _subject_words(folded_goal)}
+
+
+def _shares(subject, names, texts):
+    """Konu kelimeleri eserin adlarıyla ya da metinlerle anlamlı bir kelime paylaşıyor mu? Kısa ad kelimesi de
+    sayılır ("Göç" → "göçmenlerin"); metinlerde yalnız 4+ harfli kelimeler (kök)."""
+    stems = _stems(' '.join(texts + names))
+    short = {t for t in work_context.terms(' '.join(names)) if len(t) == 3 and not t.startswith('@')
+             and not _GENERIC.fullmatch(t)}
+    return any(w[:5] in stems or any(w.startswith(t) for t in short) for w in subject)
 
 
 def recent_text(db, now=None):
@@ -542,31 +576,27 @@ def recent_text(db, now=None):
 
 
 def topic_break(db, folded_goal, work, recent=''):
-    """Talimat bu eserden açıkça kopuyor mu? (sanat dışı iş sanat eserine ya da tersi; 0 token)"""
+    """Talimat bu eserden kopuyor mu? Kuralı yukarıda (0 token). Kopuyorsa iş yeni esere gider."""
     if not work or not folded_goal or _CONTINUE.search(folded_goal):
         return False
-    wanted = goal_kind(folded_goal)
-    kind = work.get('kind') or ''
-    if not wanted or kind not in _ART_KINDS | {'Araştırma'} or wanted == kind:
-        return False
-    if wanted in _ART_KINDS and kind in _ART_KINDS:
-        return False
-    goal_stems = _stems(folded_goal)
-    if len(goal_stems) < _BREAK_MIN_TERMS:
-        return False
-    context = [work.get('title') or '', recent]
+    subject = _subject_words(folded_goal)
+    if len(subject) < _BREAK_MIN_TERMS:
+        return False  # konusu yok: "araştır", "kapak hazırla" → bağlamdaki eserin işi
+    if _PART.search(folded_goal) and not _SUBJECT.search(folded_goal):
+        return False  # konusunu söylemeyen parça işi: "kapağı mavi yap"
+    names, texts = [work_context.folded(work.get('title') or '')], [recent]
     try:
         import memory_layers
-        names, _ = memory_layers.work_lineage(db, work['id'])
-        context.extend(names)
+        lineage, _ = memory_layers.work_lineage(db, work['id'])
+        names.extend(lineage)
     except Exception:
         pass
     if _table(db, 'hierarchy_chains'):
         row = db.execute('SELECT goal FROM hierarchy_chains WHERE work=? ORDER BY updated DESC LIMIT 1',
                          (work['id'],)).fetchone()
         if row:
-            context.append(row['goal'])
-    return not (goal_stems & _stems(' '.join(context)))
+            texts.append(row['goal'])
+    return not _shares(subject, names, texts)
 
 
 _KIND_HINTS = (
@@ -793,8 +823,11 @@ def daily_topic_work(db, now=None):
     return works[0] if works else None
 
 
-def chat_binding(db, now=None):
-    """Meczup sohbetindeki niyet sınıflaması için bağlam: serbest / yeni eser / bağlam eseri."""
+def chat_binding(db, now=None, message=None, focus=''):
+    """Meczup sohbetindeki niyet sınıflaması için bağlam: serbest / yeni eser / bağlam eseri.
+
+    ``message`` verilirse (L6, K4) eser ``choose_work``'ün kuralıyla seçilir: bağlamdaki, odaktaki ya da tek eser
+    ancak talimat ondan kopmuyorsa bağlam eseri olur; kopuyorsa ``new`` (Atölye yeni esere ad verir)."""
     manual = manual_context(db, now)
     if manual and manual['mode'] == 'free':
         return {'free': True, 'new': False, 'context_work': '', 'why': ''}
@@ -802,6 +835,11 @@ def chat_binding(db, now=None):
         return {'free': False, 'new': True, 'context_work': '', 'why': ''}
     if manual and manual['mode'] == 'work':
         return {'free': False, 'new': False, 'context_work': manual['work'], 'why': 'kaldığımız yer'}
+    if message is not None:
+        picked = choose_work(db, message, focus=focus, now=now)
+        if picked['source'] == 'named':
+            return {'free': False, 'new': False, 'context_work': '', 'why': ''}  # sınıflama adı kendisi bulur
+        return {'free': False, 'new': not picked['work'], 'context_work': picked['work'], 'why': picked['why']}
     found = conversation_work(db, now=now)
     return {'free': False, 'new': False, 'context_work': found['work'] if found else '',
             'why': found['why'] if found else ''}

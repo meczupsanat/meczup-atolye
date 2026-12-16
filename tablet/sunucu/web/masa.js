@@ -71,8 +71,8 @@ if (!isPhone) {
     const panel = studioSection('Meczup’a dosya bırak');
     panel.append(element('p', 'Bıraktığın dosyalar Meczup Ortak Havuzu’na alınır; Meczup dosya türünü (güfte, şarkı, boyalı kare, Flow klibi, kitap metni) tanır ve ilgili odalarla ajanları koordine eder.', 'studio-message'));
     const work = studioSelect([['__auto__', 'Otomatik yeni eser oluştur (Meczup odaları seçsin)'], ...works.map(item => [item.id, item.title])]);
+    // L6 (K7): son eser hazır seçili gelmez; odak yoksa "otomatik yeni eser" (adını Atölye verir).
     if (window.activeFocusWork && works.some(w => w.id === window.activeFocusWork)) work.value = window.activeFocusWork;
-    else if (works.length) work.value = works[0].id;
     const file = studioControl('input', {type:'file', multiple:true, required:true});
     const note = studioControl('textarea', {rows:2, maxLength:800, placeholder:'Kısaca ne yapmak istiyorsun? (örn: Güfteyi bestele, 2.5D klip planla ve yayın takvimini çıkar)'});
     const actionHost = element('div', '', 'studio-list');

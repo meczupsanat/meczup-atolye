@@ -288,6 +288,9 @@ _AFFIRM = re.compile(r'^(?:evet|evt|olur|tamam|kaydet|ekle|doğru|dogru|aynen|uy
                      r'(?:[\s,!.]+\S+){0,3}[\s.!]*$')
 _DENY = re.compile(r'^(?:hayır|hayir|yok|gerek yok|kaydetme|ekleme|vazgeç|vazgec|boşver|bosver|istemiyorum)'
                    r'(?:[\s,!.]+\S+){0,4}[\s.!]*$')
+# L6 (K7): bekleyen dosya hiçbir esere ait değilse sahip "yeni eser" (isteğe bağlı adıyla) der.
+_NEW_WORK = re.compile(r'^(?:bir\s+)?yeni\b(?:\s+bir)?(?:\s+(?:eser|çalışma|calisma|iş|is))?(?:\s+(?:aç|ac|olsun|oluştur|olustur))?'
+                       r'(?:\s*[:,\-–]\s*|\s+adı\s+|\s+adi\s+)?(?P<title>.*)$')
 _UNDO = re.compile(r'^(?:geri al|vazgeç|vazgec|kaydetme|o (?:bir )?karar değil\w*|karar değil\w*|yanlış anladın|'
                    r'yanlis anladin|onu sil|kaldır|kaldir|sil onu)(?:[\s,!.]+\S+){0,4}[\s.!]*$')
 
@@ -605,6 +608,26 @@ def _pick(message, options):
     return hits[0] if len(hits) == 1 else None
 
 
+def _new_work_for_files(db, message, rows):
+    """"yeni eser" / "yeni eser: Toplantı notları" → bekleyen dosyalar için yeni eser (oda bağlanmaz; ad verilmezse
+    dosya adından Atölye verir, tek dokunuşla değişir) → eser kimliği ya da ''."""
+    match = _NEW_WORK.match(str(message or '').strip().rstrip('.!'))
+    if not match:
+        return ''
+    import meczup_routing
+    title = ' '.join(match.group('title').strip(' “”"\'').split())[:110]
+    named = bool(title)
+    if not title:
+        first = json.loads(rows[0]['content']).get('name') or ''
+        title = re.sub(r'\.[^.]+$', '', first).replace('_', ' ').strip()[:90] or 'Yeni çalışma'
+    work = studio.identifier()
+    meczup_routing.initialize(db)
+    db.execute('INSERT INTO works VALUES(?,?,?,?,?)', (work, title, 'Diğer', '[]', studio.stamp()))
+    if not named:
+        meczup_routing.mark_auto_named(db, work)
+    return work
+
+
 def pending_reply(database, message, conversation, *, work='', room='', agent='', root=None):
     """Bir önceki turdaki kayıt sorusuna / seçimine / kaydına sahibin kısa cevabı (0 token) → tek satır ya da None.
 
@@ -686,6 +709,8 @@ def pending_reply(database, message, conversation, *, work='', room='', agent=''
     if by['needs_work']:
         with database() as db:
             target = _resolve_work(db, message, '')
+            if not target and all(r['kind'] == 'paylasim' for r in by['needs_work']):
+                target = _new_work_for_files(db, message, by['needs_work'])
         if target:
             return '\n'.join(run(row, target) for row in by['needs_work'])
     if by['asked'] and _AFFIRM.match(low):

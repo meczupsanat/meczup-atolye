@@ -102,9 +102,11 @@ finally:fx.doCleanups()
     assert.equal(await meczupDlg.getByRole('button',{name:old,exact:true}).count(),0,old);
   // S12 (c): model durumu üst çubukta, anlaşılır dille.
   assert.match(await page.locator('#model-status').textContent(),/Model bağlı değil/);
-  await meczupDlg.getByRole('button',{name:'Dosya ekle',exact:true}).click();
-  await page.getByRole('heading',{name:'Meczup’a dosya bırak',exact:true}).waitFor();
-  await page.locator('#desk-close').click();
+  // L6 (K7): sohbetteki "Dosya ekle" tablette de dosyayı sohbete ekler; ayrı "dosya bırak" penceresi açılmaz.
+  const [chooser]=await Promise.all([page.waitForEvent('filechooser'),
+    meczupDlg.getByRole('button',{name:'Dosya ekle',exact:true}).click()]);
+  assert.equal(chooser.isMultiple(),true);
+  assert.equal(await page.getByRole('heading',{name:'Meczup’a dosya bırak',exact:true}).count(),0);
   // Eski düğmelerin açtığı ekranlar masadan erişilebilir kalır.
   await page.locator('#start-personal-work').click();
   await page.getByRole('heading',{name:'Meczup · Birlikte çalışalım',exact:true}).waitFor();

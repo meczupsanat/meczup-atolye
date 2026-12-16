@@ -304,9 +304,12 @@ def for_turns(db, turn_ids):
                 item['summary'] = ''
                 item['deferred'] = True
     named = meczup_routing.auto_named(db, [item['work'] for item in result.values()])
+    # L6 (K4): "Adını değiştir" yalnız eseri açıp ona ad veren işin satırında; aynı esere sonradan verilen işte değil.
+    first = {w: db.execute("SELECT turn FROM meczup_chat_launches WHERE work=? AND state!='offered' "
+                           'ORDER BY created,rowid LIMIT 1', (w,)).fetchone() for w in named}
     titles = {}
     for item in result.values():
-        if item['work'] in named:
+        if item['work'] in named and first[item['work']] and first[item['work']][0] == item['turn']:
             # Yol haritası 8: adı Atölye verdi; satırda gösterilir ve tek dokunuşla değişir.
             if item['work'] not in titles:
                 row = db.execute('SELECT title FROM works WHERE id=?', (item['work'],)).fetchone()

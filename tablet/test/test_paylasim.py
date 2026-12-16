@@ -68,7 +68,7 @@ class PaylasimTest(unittest.TestCase):
     def test_unclear_share_waits_and_asks_one_line_instead_of_last_work(self):
         result = self.share('IMG-20261213-WA0004.jpg')
         self.assertTrue(result['held'])
-        self.assertEqual(result['chat']['reply'], 'Paylaştığın dosyayı hangi esere ekleyeyim? Adını söylemen yeter.')
+        self.assertEqual(result['chat']['reply'], 'Paylaştığın dosyayı hangi esere ekleyeyim? Adını söylemen yeter; hiçbirine ait değilse “yeni eser” de.')
         self.assertEqual(self.assets(), [], 'son çalışılan esere sessizce bağlanmaz')
         self.assertEqual(len(self.held()), 1)
         self.assertEqual(self.last_turn()['message'], '📎 IMG-20261213-WA0004.jpg')
@@ -86,7 +86,7 @@ class PaylasimTest(unittest.TestCase):
     def test_several_shares_share_one_question(self):
         self.share('a.jpg')
         second = self.share('b.jpg')
-        self.assertEqual(second['chat']['reply'], 'Paylaştığın 2 dosyayı hangi esere ekleyeyim? Adını söylemen yeter.')
+        self.assertEqual(second['chat']['reply'], 'Paylaştığın 2 dosyayı hangi esere ekleyeyim? Adını söylemen yeter; hiçbirine ait değilse “yeni eser” de.')
         self.assertEqual(self.last_turn()['message'], '📎 a.jpg, b.jpg')
         with atolye.database() as db:
             self.assertEqual(db.execute('SELECT COUNT(*) FROM meczup_conversation').fetchone()[0], 1)

@@ -61,8 +61,8 @@ def purge(db, root, now=None):
     return removed
 
 
-def hold(db, root, name, stream, size):
-    """Belirsiz paylaşım: dosyayı bekletir, Meczup sohbetine tek satırlık soruyu yazar → sohbet satırı."""
+def hold(db, root, name, stream, size, shared=True):
+    """Belirsiz paylaşım (L6: ya da sohbetten eklenen dosya): dosyayı bekletir, Meczup sohbetine tek satırlık soruyu yazar → sohbet satırı."""
     sohbet_eylem.initialize(db)
     held = studio.identifier()
     folder = _held_dir(root) / held
@@ -88,10 +88,10 @@ def hold(db, root, name, stream, size):
             "SELECT content FROM chat_actions WHERE conversation='meczup' AND turn=? AND kind='paylasim' "
             "AND state='needs_work' ORDER BY created", (turn,))] + [name]
         db.execute('UPDATE meczup_conversation SET message=? WHERE id=?', ('📎 ' + ', '.join(names)[:900], turn))
-        reply = _question(len(names))
+        reply = _question(len(names), shared)
     else:
         turn = studio.identifier()
-        reply = _question(1)
+        reply = _question(1, shared)
         db.execute('INSERT INTO meczup_conversation VALUES(?,?,?,?,?,?,?,?,?)',
                    (turn, studio.identifier(), '📎 ' + name[:900], reply, 'local', 'Yerel', 0, '', stamp))
     db.execute('INSERT INTO chat_actions VALUES (?,?,?,?,?,?,?,?,?,?,?)',
@@ -102,9 +102,9 @@ def hold(db, root, name, stream, size):
     return {'id': turn, 'reply': reply, 'held': True}
 
 
-def _question(count):
-    return ('Paylaştığın ' + (f'{count} dosyayı' if count > 1 else 'dosyayı') + ' hangi esere ekleyeyim? '
-            'Adını söylemen yeter.')
+def _question(count, shared=True):
+    return (('Paylaştığın ' if shared else 'Eklediğin ') + (f'{count} dosyayı' if count > 1 else 'dosyayı')
+            + ' hangi esere ekleyeyim? Adını söylemen yeter; hiçbirine ait değilse “yeni eser” de.')
 
 
 def _open_question(db, stamp):

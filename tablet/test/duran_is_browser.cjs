@@ -39,7 +39,8 @@ finally:fx.doCleanups()
   const launch=chat.locator('.is-blocked').first();
   await launch.waitFor();
   assert.match(await launch.textContent(),/Durdu · Gemini HTTP 403\. Anahtarın bu modele izni yok/);
-  assert.deepEqual(await launch.locator('button').evaluateAll(b=>b.map(x=>x.textContent.trim())),['Yeniden dene','Geri al']);
+  // L6 (K4): konusu tek eserle (Eşik) ortak olmayan iş yeni esere gider; adı Atölye verdiği için "Adını değiştir".
+  assert.deepEqual(await launch.locator('button').evaluateAll(b=>b.map(x=>x.textContent.trim())),['Yeniden dene','Geri al','Adını değiştir']);
   // Bugün: İşlem gerekiyor altında neden + Yeniden dene.
   await page.locator('#open-today').click();
   const lane=page.locator('#today-grid [data-today-lane="blocked"]');

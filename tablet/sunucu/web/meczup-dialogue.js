@@ -660,23 +660,28 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
     }
   });
   // S12 (b): yalnız "Dosya ekle" ve "Gönder"; niyeti Meczup anlar (meczup_intent, 0 token).
-  // M12: telefonda da dosya eklenir — sohbetin eserine (yoksa son çalışılan esere) girer, Meczup ne tanıdığını
-  // sohbete tek tur olarak yazar (0 token). Masada geniş "dosya bırak" ekranı da yerinde.
+  // M12 · L6 (K7): dosya sohbete eklenir (tablette de ayrı pencere yok). Eser elle seçilmediyse Meczup bulur:
+  // bekleyen malzeme → az önce konuşulan eser → dosya adı; bulamazsa son esere sessizce koymaz, tek satırla sorar.
+  // Yazma satırındaki not, dosya esere girince sohbete talimat olarak gider.
   const chatFile = studioControl('input', {type:'file', multiple:true});
   chatFile.hidden = true;
   chatFile.addEventListener('change', () => studioAction(attachBtn, async () => {
-    const work = state.chat_context?.work || window.activeFocusWork || '';
+    const chosen = state.chat_context?.manual && state.chat_context?.mode === 'work' ? state.chat_context.work : '';
+    const work = chosen || window.activeFocusWork || '';
+    let held = false;
     for (const file of [...chatFile.files]) {
       if (!file.size || file.size > 128 * 1024 * 1024) throw new Error('Dosya 1 bayt ile 128 MB arasında olmalı.');
       const response = await fetch(queryPath('/api/eser-dosya', {work, name:file.name, chat_attach:'1', request_id:newRequestId()}), {
         method:'POST', headers:{Authorization:'Bearer ' + token, 'Content-Type':'application/octet-stream'}, body:file});
       const result = await response.json();
       if (!response.ok) throw new Error(result.error);
+      held = held || Boolean(result.held);
     }
     chatFile.value = '';
-    await refreshChat();
+    if (!held && message.value.trim()) send.form.requestSubmit();  // not: dosyanın ardından talimat
+    else await refreshChat();
   }));
-  const attachBtn = studioButton('Dosya ekle', () => isPhone ? chatFile.click() : byId('bottom-file')?.click());
+  const attachBtn = studioButton('Dosya ekle', () => chatFile.click());
   if (isPhone) { attachBtn.textContent = '📎'; attachBtn.setAttribute('aria-label', 'Dosya ekle'); }
   attachBtn.classList.add('chat-attach');
   consentDetails.classList.add('chat-settings');

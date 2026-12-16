@@ -3292,26 +3292,18 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError('Bilinmeyen çalışma isteği.')
 
     def chat_attach_target(self, query):
-        """M12: sohbetten eklenen dosyanın eseri — sohbetin eseri (son 3 saatin bağlamı), yoksa son çalışılan eser.
-        Telefondan da gelir (en çok 128 MB); teklif/iş/operasyon kimliği taşıyamaz."""
+        """M12: sohbetten eklenen dosyanın eseri. Telefondan da gelir (en çok 128 MB); teklif/iş/operasyon kimliği
+        taşıyamaz. L6 (K7): eser seçilmediyse ajanın beklediği malzeme → az önce konuşulan eser → dosya adında geçen
+        eser; hiçbiri yoksa son esere sessizce düşülmez, ``query['work']`` boş kalır ve dosya bekler, Meczup sorar."""
         if query.get('quote') or query.get('job') or query.get('operation') or query.get('flow_request'):
             raise PermissionError('Sohbet dosyası yalnız esere eklenir.')
         size = int(self.headers.get('Content-Length', '0') or 0)
         if getattr(self, 'phone_session', False) and not 0 < size <= PHONE_FLOW_CLIP_MAX:
             raise ValueError('Telefondan eklenen dosya 1 bayt ile 128 MB arasında olmalı.')
         with database() as db:
-            works = meczup_routing.works_for(db)
-            ids = {w['id'] for w in works}
-            if query.get('work') not in ids:  # M18: ajan malzeme bekliyorsa dosya o esere
-                asked = [n for n in meczup_ihtiyac.waiting(db, conversation='meczup') if n['kind'] == 'need']
-                if asked and asked[0]['work'] in ids:
-                    query['work'] = asked[0]['work']
+            ids = {w['id'] for w in meczup_routing.works_for(db)}
             if query.get('work') not in ids:
-                found = (meczup_routing.conversation_work(db, works=works) or {}).get('work')
-                chosen = found if found in ids else (meczup_routing.last_work(db, works) or {}).get('id')
-                if not chosen:
-                    raise ValueError('Önce bir eser aç; dosya bir esere eklenir.')
-                query['work'] = chosen
+                query['work'] = paylasim.choose_work(db, studio.field(query, 'name', 200))
 
     def phone_flow_clip(self, query):
         """S9: telefondan yalnız açık bir Flow isteğinin klibi gelir (doğrudan tablete; bulut yok, ücret yok)."""
@@ -3329,8 +3321,9 @@ class Handler(BaseHTTPRequestHandler):
         if not row or row['work'] != query.get('work'):
             raise PermissionError('Bu Flow isteği artık klip beklemiyor; listeyi yenile.')
 
-    def hold_share(self, query):
-        """Yol haritası 26: eseri belli olmayan paylaşım bekler; Meczup tek satırla hangi esere ekleneceğini sorar."""
+    def hold_share(self, query, shared=True):
+        """Yol haritası 26: eseri belli olmayan paylaşım (L6: sohbetten eklenen dosya da) bekler; Meczup tek satırla
+        hangi esere ekleneceğini sorar."""
         name = studio.field(query, 'name', 200)
         if name in ('.', '..') or any(ord(c) < 32 or c in '/\\' for c in name):
             raise ValueError('Dosya adını kontrol et.')
@@ -3347,7 +3340,7 @@ class Handler(BaseHTTPRequestHandler):
         with database() as db:
             db.execute('BEGIN IMMEDIATE')
             paylasim.purge(db, root)
-            chat = paylasim.hold(db, root, name, self.rfile, size)
+            chat = paylasim.hold(db, root, name, self.rfile, size, shared=shared)
         return {'held': True, 'chat': chat}
 
     def save_asset(self, query):
@@ -4871,9 +4864,9 @@ class Handler(BaseHTTPRequestHandler):
                         if meczup_intent.affirmation(data.get('message',''),works) and meczup_intent.pending_offer(db):
                             result['intent']='instruction'  # "evet": sorulan iş yerelde başlar, modele gitmez
                         else:
-                            bind=meczup_routing.chat_binding(db)
-                            result['intent']=meczup_intent.classify(data.get('message',''),works,
-                                '' if bind['free'] else studio.field(data,'work',32,False),
+                            bind=meczup_routing.chat_binding(db,message=data.get('message',''),
+                                                             focus=studio.field(data,'work',32,False))
+                            result['intent']=meczup_intent.classify(data.get('message',''),works,'',
                                 ask_first=meczup_intent.settings(db)['ask_first'],
                                 context_work=bind['context_work'],auto_pick=not bind['free'],
                                 new_work=bind['new'])['kind']
@@ -4934,9 +4927,10 @@ class Handler(BaseHTTPRequestHandler):
                             intent = {'kind': 'confirm', 'work': agreed['work'] or offer['work'],
                                       'reason': 'Sahip “evet” dedi.'}
                         else:
-                            bind = meczup_routing.chat_binding(db)
-                            intent = meczup_intent.classify(data.get('message', ''), works,
-                                                            '' if bind['free'] else studio.field(data, 'work', 32, False),
+                            # L6 (K4): bağlam, odak ya da tek eser ancak talimat ondan kopmuyorsa seçilir.
+                            bind = meczup_routing.chat_binding(db, message=data.get('message', ''),
+                                                               focus=studio.field(data, 'work', 32, False))
+                            intent = meczup_intent.classify(data.get('message', ''), works, '',
                                                             ask_first=meczup_intent.settings(db)['ask_first'],
                                                             context_work=bind['context_work'],
                                                             auto_pick=not bind['free'], new_work=bind['new'])
@@ -5784,12 +5778,12 @@ class Handler(BaseHTTPRequestHandler):
                         upload_query['work'] = ''
                         with database() as db:
                             upload_query['work'] = paylasim.choose_work(db, studio.field(upload_query, 'name', 200))
-                    if shared and not upload_query['work']:
-                        result = self.hold_share(upload_query)
+                    elif chat_attach:
+                        self.chat_attach_target(upload_query)
+                    if chat_attach and not upload_query['work']:
+                        result = self.hold_share(upload_query, shared=shared)  # L6: belirsizse Meczup sorar
                     else:
-                        if chat_attach:
-                            self.chat_attach_target(upload_query)
-                        elif getattr(self, 'phone_session', False):
+                        if getattr(self, 'phone_session', False) and not chat_attach:
                             self.phone_flow_clip(upload_query)
                         result = self.save_asset(upload_query)
                     if chat_attach and not result.get('held'):
