@@ -169,6 +169,9 @@ def _platform(db, folder, provider):
             line += f' · +{len(accounts) - 1} oda hesabı'
     else:
         state, line = 'bagli_degil', ''
+    if accounts and provider == 'tiktok':  # L21 (Ö43)
+        import community_sync
+        line += ' · ' + community_sync.TIKTOK_NO_COMMENTS
     if accounts:  # L21 (soru 5): platform ajanının gündemi okunuyor mu, okunamıyorsa neden
         import platform_gundem
         agenda = platform_gundem.status_line(db, NAMES[provider])
