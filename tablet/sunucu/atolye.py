@@ -2760,6 +2760,12 @@ def today_queue(db, work='', gemini=False):
         ORDER BY CASE lane WHEN 'approval' THEN 0 WHEN 'blocked' THEN 1 WHEN 'next' THEN 2 ELSE 3 END,
                  due IS NULL, due, created DESC, kind, id
     """, {'work':work, 'gemini':gemini, 'instant':instant}))
+    # L11 (Ö19): öneri satırında ham oda anahtarı değil oda adı ("Müzik Atölyesi (Müzisyen)"), telefondaki gibi.
+    for item in queue:
+        if item['kind'] in ('research_pitch', 'skill_growth') and item.get('detail'):
+            room, _, agent = str(item['detail']).partition(' · ')
+            label = room_files.ROOM_NAMES.get(room, room)
+            item['detail'] = f'{label} ({agent})' if agent and agent != label else label
     # M15: sohbette kalan sorular Onay'a da düşer; plan bekleyen iş "Kuyrukta ve yürüyen" altında (karar istemez).
     asked=[{'kind':'chat_offer','id':q['id'],'work':q['work'],'work_title':q['work_title'],'title':q['title'],
             'status':q['question'],'detail':q['from'],'due':None,'created':q['created'],'lane':'approval',

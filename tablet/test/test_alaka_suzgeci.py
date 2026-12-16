@@ -69,9 +69,17 @@ class NameDetectionTests(unittest.TestCase):
         return trust_system.real_person_hits(sqlite3.connect(':memory:'), text)
 
     def test_english_title_case_gives_no_overlapping_pairs(self):
-        self.assertEqual(self.hits('Imagine Dragons Team Up With Lil Baby on New Single'), ['Imagine Dragons Team', 'Lil Baby'])
-        self.assertEqual(self.hits('Federal Reserve Board and Federal Open Market Committee release projections'),
-                         ['Federal Reserve Board', 'Federal Open Market Committee'])
+        # L11 (Ö21): "Team" başlıktaki fiilin parçası; kurum öbeği kişi değil.
+        self.assertEqual(self.hits('Imagine Dragons Team Up With Lil Baby on New Single'), ['Imagine Dragons', 'Lil Baby'])
+        self.assertEqual(self.hits('Federal Reserve Board and Federal Open Market Committee release projections'), [])
+
+    def test_publisher_and_headline_tail_are_not_people(self):
+        self.assertEqual(self.hits('Selena Gomez and Benny Blanco Spotted Kissing at LA Dinner - People'),
+                         ['Selena Gomez', 'Benny Blanco'])
+        self.assertEqual(self.hits('Ünlü şarkıcı ile oyuncu sevgili mi? - Magazin Haber'), [])
+        self.assertEqual(self.hits('Fed holds rates steady - The New York Times'), [])
+        # Ad soyad gibi duran sonek yayıncı sayılmaz (güvenli yön).
+        self.assertEqual(self.hits('Yeni şarkı - Sezen Aksu'), ['Sezen Aksu'])
 
     def test_turkish_names_still_found(self):
         self.assertEqual(self.hits('Bugün Sezen Aksu dinledik, sonra @birisi yazdı.'), ['@birisi', 'Sezen Aksu'])

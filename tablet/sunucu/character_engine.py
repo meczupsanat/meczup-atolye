@@ -1668,8 +1668,10 @@ def scan_room_open_research(database, *, rooms=None, room='', rooms_per_cycle=No
                 (now_iso, next_due, len(saved), err, now_iso, prof['room']),
             )
             if saved:
-                top_title = (items[0].get('title') if items else '') or prof['queries']
-                top_url = (items[0].get('url') if items else '') or ''
+                # L11 (K8 d): günlükte odanın gerçekten kaydettiği haber yazar (elenmiş ilk sonuç değil).
+                top = db.execute('SELECT title, url FROM source_events WHERE id=?', (saved[0],)).fetchone()
+                top_title = (top['title'] if top else '') or prof['queries']
+                top_url = (top['url'] if top else '') or ''
                 record_radar_log(
                     db,
                     source_kind='room_periodic',
@@ -1720,6 +1722,8 @@ def deep_research_for_room(database, room, topic, *, source_url='', fetcher=None
     saved_count, lessons_created, skills_proposed = 0, 0, 0
     with database() as db:
         db.execute('BEGIN IMMEDIATE')
+        # L11 (K8 b): Meczup'un radarda elediği haber derin araştırmada da kaydedilmez, ajana ders olmaz.
+        items = [it for it in items if not studio_automation.is_rejected(db, it)]
         saved = []
         if not err and items:
             saved = studio_automation.ingest(
@@ -1905,7 +1909,8 @@ def _meczup_filter_radar_batch(db, events, *, free_model_call=None):
     """Yol haritası 25: radar bulgularını tek model çağrısıyla toplu okur (eskiden her bulguya bir çağrı ve
     yalnız ilk ikisine bakılırdı). Her bulgu için {'keep','rooms','note','score'} döner; model cevap vermezse
     ya da bir bulguyu atlarsa o bulgu yerel kuralla değerlendirilir."""
-    verdicts = [dict(_meczup_filter_radar_signal(db, ev['title'], ev['body']), score=None) for ev in events]
+    verdicts = [dict(_meczup_filter_radar_signal(db, ev['title'], ev['body']), score=None, reviewed=False)
+                for ev in events]
     pending = [i for i, v in enumerate(verdicts) if v['keep']]
     if not callable(free_model_call) or not pending:
         return verdicts
@@ -1943,11 +1948,11 @@ def _meczup_filter_radar_batch(db, events, *, free_model_call=None):
         keep = bool(item.get('keep', True)) and not (score is not None and score < RELEVANCE_MIN)
         note = studio.clip(str(item.get('note') or '').strip(), 320)
         if not keep:
-            verdicts[i] = {'keep': False, 'rooms': [], 'score': score,
+            verdicts[i] = {'keep': False, 'rooms': [], 'score': score, 'reviewed': True,
                            'note': note or 'Meczup süzgeci: İlgisiz gündem elendi.'}
             continue
         rooms = [r for r in (item.get('rooms') or []) if r in studio.ROOMS]
-        verdicts[i] = {'keep': True, 'score': score, 'rooms': list(dict.fromkeys(rooms))[:3] or verdicts[i]['rooms'],
+        verdicts[i] = {'keep': True, 'score': score, 'reviewed': True, 'rooms': list(dict.fromkeys(rooms))[:3] or verdicts[i]['rooms'],
                        'note': note or verdicts[i]['note']}
     return verdicts
 
@@ -1991,24 +1996,13 @@ def tasari_radar_cycle(
     except Exception as exc:
         err = str(exc)[:300]
 
+    # L11 (K8): haber önce Meczup'un süzgecinden geçer, sonra kaydedilir. Elenen kaydedilmez; yalnız "elendi"
+    # izi kalır ki oda taramaları, derin araştırma ve gündem döngüsü onu yeniden kaydetmesin, yeniden okumasın.
     fresh_items = []
     with database() as db:
         db.execute('BEGIN IMMEDIATE')
         if not err and items:
-            saved_ids = studio_automation.ingest(
-                db,
-                {'id': 'radar:Tasarı', 'kind': 'Tasarı Aktif Radarı'},
-                items[:8],
-                work='',
-                room='Tasarı',
-                now=now_iso,
-            )
-            if saved_ids:
-                placeholders = ','.join('?' for _ in saved_ids)
-                fresh_items = [dict(r) for r in db.execute(
-                    f'SELECT * FROM source_events WHERE id IN ({placeholders}) AND seen=? ORDER BY seen DESC',
-                    (*saved_ids, now_iso),
-                ).fetchall()]
+            fresh_items = studio_automation.fresh(db, items[:8])
         db.execute(
             '''UPDATE tasari_radar_state
                SET last_scanned=?, next_due=?, last_error=?, signals_found=signals_found+?, updated=?
@@ -2023,6 +2017,21 @@ def tasari_radar_cycle(
     if batch and not (stop is not None and stop.is_set()):
         with database() as db:
             verdicts = _meczup_filter_radar_batch(db, batch, free_model_call=free_model_call)
+        # Model vardı ama bu haberi okuyamadıysa (kota, tavan, bozuk cevap) haber kaydedilmez, odaya gitmez;
+        # bir sonraki radar turunda yeniden taze sayılır. Model hiç bağlı değilse eski yerel kural geçerli.
+        if callable(free_model_call):
+            for verdict in verdicts:
+                if verdict['keep'] and not verdict.get('reviewed'):
+                    verdict.update(keep=False, wait=True)
+        with database() as db:
+            db.execute('BEGIN IMMEDIATE')
+            kept = [ev for ev, verdict in zip(batch, verdicts) if verdict['keep']]
+            for ev, verdict in zip(batch, verdicts):
+                if not verdict['keep'] and not verdict.get('wait'):
+                    studio_automation.reject(db, ev, verdict['note'], now_iso)
+            if kept:
+                studio_automation.ingest(db, {'id': 'radar:Tasarı', 'kind': 'Tasarı Aktif Radarı'}, kept,
+                                         work='', room='Tasarı', now=now_iso)
     # Toplu okumadan sonra en ilgili bulgular derin dalışa gider (puansızlar sonda); kalanlar gündem havuzunda.
     order = sorted(range(len(verdicts)), key=lambda i: (not verdicts[i]['keep'],
                                                          -(verdicts[i].get('score') or -1), i))
@@ -2032,6 +2041,8 @@ def tasari_radar_cycle(
         if stop is not None and stop.is_set():
             break
         if verdict['keep'] and routed_count >= routed_slots:
+            continue
+        if verdict.get('wait'):
             continue
         if not verdict['keep']:
             filtered_count += 1
@@ -2687,7 +2698,7 @@ def agenda_research_cycle(
             for row in db.execute(
                 'SELECT id, feed, title, url, body, published, updated FROM source_events ORDER BY updated DESC LIMIT 30'
             ).fetchall():
-                if row['title'] and row['url']:
+                if row['title'] and row['url'] and not studio_automation.is_rejected(db, dict(row)):
                     feed_name = str(row['feed'] or '')
                     candidates.append({
                         'event_key': 'ev:' + row['id'],
@@ -2882,30 +2893,51 @@ def agenda_research_cycle(
                     result['pitches'].append(dict(db.execute('SELECT * FROM trend_project_pitches WHERE id=?', (pid,)).fetchone()))
 
             # C) Auto-capture competitions / festivals / grants into Opportunities (zero manual copy-paste!)
-            if has_opps_table and route_info['domain'] == 'firsat_yarisma' and ev['url'].startswith('https://'):
+            # L11 (Ö23): yalnız Meczup'un okuyup "işine yarar" dediği haber fırsat olur (anahtar kelime yetmez).
+            meczup_kept = bool(pipe and pipe.get('reviewed') and pipe['keep'])
+            if not meczup_kept and source_event:
+                read_row = db.execute('SELECT reviewed, keep FROM source_event_reads WHERE event=?',
+                                      (source_event,)).fetchone()
+                meczup_kept = bool(read_row and read_row['reviewed'] and read_row['keep'])
+            if (has_opps_table and meczup_kept and route_info['domain'] == 'firsat_yarisma'
+                    and ev['url'].startswith('https://')):
                 if not db.execute('SELECT 1 FROM opportunities WHERE url=?', (ev['url'],)).fetchone():
                     try:
                         import opportunities as opp_mod
                         w_opt = target_work  # M5: yalnız adı geçen eser; yoksa eserden bağımsız fırsat
+                        try:
+                            source_date = datetime.fromisoformat(str(ev["published"])[:10]).date().isoformat()
+                        except ValueError:
+                            source_date = today_prefix
+                        body = ev['body'] if ev['body'] and ev['body'].strip() != ev['title'].strip() else ''
+                        db.execute('SAVEPOINT opp_capture')
                         opp_mod.change(db, {
                             'action': 'save',
                             'title': ev['title'][:155],
                             'url': ev['url'][:1950],
                             'checked': today_prefix,
-                            'source_date': ev['published'] if len(ev['published']) == 10 else today_prefix,
+                            'source_date': source_date,
                             'due': '',
-                            'note': (ev['body'][:1400] or ev['title']) + ' [Otomatik açık araştırmadan yakalandı.]',
+                            'note': body[:1400],
                             'work': w_opt['id'] if w_opt else '',
-                            'room': 'analysis',
-                            'reason': 'Fırsat Takipçisi açık gündem araştırmasında yarışma/çağrı/ödül sinyali yakaladı.',
+                            'room': route_info['room'] if route_info['room'] in studio.ROOMS else 'analysis',
+                            'reason': (pipe or {}).get('meczup_note') or 'Meczup gündemde yarışma/çağrı/ödül sinyali yakaladı.',
                             'proposed': 'Şartname, son tarih ve AI/telif koşullarını inceleyip uygun eser için başvuru brifi aç.',
                             'signal_scope': 'Otomatik açık web / gündem taraması · ikincil kaynak teyidi gerekir.',
                             'priority': 'incelemeye_deger',
                             'eligibility_unknowns': 'Son başvuru tarihi, katılım ücreti, AI ve telif şartları orijinal kaynaktan teyit edilmeli.',
                         })
+                        db.execute('RELEASE opp_capture')
                         result['opportunities_created'] += 1
-                    except Exception:
-                        pass
+                    except Exception as exc:
+                        # Yarım kayıt kalmaz; neden hata kaydına düşer (yutulmaz).
+                        db.execute('ROLLBACK TO opp_capture')
+                        db.execute('RELEASE opp_capture')
+                        try:
+                            import error_log
+                            error_log.record_exception(db, exc, origin='server', location='gündem · fırsat yakalama')
+                        except Exception:
+                            pass
     result['model_calls'], result['model_capped'] = usage['calls'], usage['capped']
     return result
 

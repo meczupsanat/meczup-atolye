@@ -56,8 +56,10 @@ class M5Base(unittest.TestCase):
 class CleanText(unittest.TestCase):
     def test_google_news_description_becomes_plain_text(self):
         items = studio_automation.parse_feed(GOOGLE_NEWS_RSS)
-        self.assertEqual(items[0]['body'], 'Kısa filmde tek plan anlatı Sinema Dergisi')
-        self.assertEqual(items[0]['title'], "Kısa filmde tek plan anlatı yeniden gündemde 'bağımsız' - Sinema Dergisi")
+        # L11 (Ö20): yayıncı başlıktan ayrılır; özetin içindeki yayıncı adı da özetten düşer.
+        self.assertEqual(items[0]['body'], 'Kısa filmde tek plan anlatı')
+        self.assertEqual(items[0]['title'], "Kısa filmde tek plan anlatı yeniden gündemde 'bağımsız'")
+        self.assertEqual(items[0]['publisher'], 'Sinema Dergisi')
         self.assertEqual(studio_automation.plain_text('<b>a</b>&nbsp;&amp; b'), 'a & b')
 
 

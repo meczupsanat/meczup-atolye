@@ -364,13 +364,16 @@ async function showStudioRoutines(work='',savedMsg='') {
   for(const feed of data.feeds){const card=element('article','','studio-record');card.append(element('strong',feed.name+' · '+feed.kind),element('p',feedState(feed)+' · son başarılı tarama: '+(feed.last_success?studioDate(feed.last_success):'yok')+' · '+(feed.error||'hata yok')),studioLink('Kaynak',feed.url));panel.append(card);}
   const workPicker=()=>{const field=projectChoice(works.works.map(w=>[w.id,w.title]));field.value=work;return field;};
   // M25: üstte Meczup'un "işine yarar" dedikleri, tek dokunuş "Fırsata bağla"; diğerleri kapalı "Diğer kaynaklar (N)" altında.
+  // L11 (Ö20): kart tek haber; başlık, yayıncı, Türkçe tarih ve bulan odalar. "Fırsata bağla" yalnız Meczup'un işine yarar dediklerinde.
   const renderEventCard=event=>{
-    const card=companyDetails(event.title+' · revizyon '+event.revision);
-    card.append(element('p',event.kind+' · kaynak tarihi '+(event.published||'belirtilmedi')+' · ilk görülme '+event.seen),studioLink('Kanıt kaynağı',event.url));
+    const card=companyDetails(event.title);
+    const meta=[event.publisher,event.published_label,(event.rooms||[]).join(', ')].filter(Boolean).join(' · ');
+    if(meta)card.append(element('p',meta,'sub'));
     if(event.meczup_note)card.append(element('p','Meczup okuması: '+event.meczup_note,'sub'));
     if(event.body)card.append(element('p',event.body));
+    card.append(studioLink('Kaynağı aç',event.url));
     if(event.opportunity)card.append(element('p','Fırsata bağlandı.','sub'));
-    else{
+    else if(event.useful){
       const picker=workPicker();
       card.append(studioField('İlgili eser',picker),studioButton('Fırsata bağla',async()=>{
         if(!picker.value)throw new Error('Önce ilgili eseri seç.');

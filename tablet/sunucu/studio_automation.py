@@ -29,7 +29,10 @@ def initialize(db):
       CREATE TABLE IF NOT EXISTS studio_jobs(id TEXT PRIMARY KEY,dedupe TEXT NOT NULL UNIQUE,kind TEXT NOT NULL,work TEXT NOT NULL,payload TEXT NOT NULL,state TEXT NOT NULL,attempt INTEGER NOT NULL,max_attempts INTEGER NOT NULL,next_run TEXT NOT NULL,owner TEXT NOT NULL,error TEXT NOT NULL,result TEXT NOT NULL,created TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS studio_notices(id TEXT PRIMARY KEY,dedupe TEXT NOT NULL UNIQUE,work TEXT NOT NULL,event TEXT NOT NULL,kind TEXT NOT NULL,title TEXT NOT NULL,body TEXT NOT NULL,created TEXT NOT NULL,snooze_until TEXT NOT NULL,read INTEGER NOT NULL,private INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS source_event_reads(event TEXT PRIMARY KEY,tried TEXT NOT NULL,reviewed INTEGER NOT NULL,keep INTEGER NOT NULL,note TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS source_rejections(key TEXT PRIMARY KEY,title TEXT NOT NULL,url TEXT NOT NULL,note TEXT NOT NULL,rejected TEXT NOT NULL);
     ''')
+    if 'publisher' not in {row[1] for row in db.execute('PRAGMA table_info(source_events)')}:
+        db.execute("ALTER TABLE source_events ADD COLUMN publisher TEXT NOT NULL DEFAULT ''")
     # M6: kaynak başına "Kaynak olayı" bildirimi artık yazılmıyor (kaynaklar tek satırda özetlenir); birikmişler kapanır.
     db.execute('UPDATE studio_notices SET read=1 WHERE kind=? AND read=0',(SOURCE_NOTICE,))
     db.execute("UPDATE studio_jobs SET state='Kuyrukta',error='Kesinti sonrası güvenli adımdan devam edilecek.' WHERE state='Çalışıyor'")
@@ -77,6 +80,34 @@ def plain_text(value):
     return canary.neutralize(' '.join(_TAG.sub(' ',text).split()))
 
 
+_PUBLISHER_TAIL=re.compile(r'\s+[-–—|]\s+([^-–—|]{2,60})$')
+
+
+def _iso_published(value):
+    """L11 (Ö23): RSS tarihi (RFC 822: "Mon, 14 Dec 2026 18:00:00 GMT") ya da Atom (ISO 8601) tek biçime
+    (YYYY-AA-GG) iner. Okunamazsa ham metin kalır; tarih bekleyen yerler önce doğrular."""
+    text=str(value or '').strip()
+    if not text:return ''
+    try:return datetime.fromisoformat(text.replace('Z','+00:00')).date().isoformat()
+    except ValueError:pass
+    try:return parsedate_to_datetime(text).date().isoformat()
+    except (TypeError,ValueError,IndexError):return text[:100]
+
+
+def split_publisher(title,body='',publisher=''):
+    """L11 (Ö20, Ö21): haber başlığının sonundaki yayıncı (" - Reuters") başlıktan ayrılır. Google Haberler
+    özeti başlık + yayıncıdan ibaretse özet boşalır; yayıncı adı başlığın ya da özetin parçası sayılmaz."""
+    title=str(title or '').strip();body=str(body or '').strip();publisher=str(publisher or '').strip()
+    tail=_PUBLISHER_TAIL.search(title)
+    if tail and (not publisher or tail.group(1).strip().lower()==publisher.lower()):
+        publisher=publisher or tail.group(1).strip();title=title[:tail.start()].strip()
+    if body and title and body.lower().startswith(title.lower()):
+        rest=body[len(title):].strip(' -–—|·')
+        if not rest or rest.lower()==publisher.lower():body=''
+    if body and publisher and body.lower().endswith(' '+publisher.lower()):body=body[:-len(publisher)-1].rstrip(' -–—|·')
+    return title,body,publisher
+
+
 def parse_feed(raw):
     if len(raw)>512000 or b'<!DOCTYPE' in raw.upper():raise ValueError('Kaynak XML boyutu/biçimi desteklenmiyor.')
     try:root=ET.fromstring(raw)
@@ -92,9 +123,12 @@ def parse_feed(raw):
         if not link:
             node=item.find(atom+'link');link=node.get('href','') if node is not None else ''
         if not link.startswith('https://'):continue
-        result.append({'key':text(item,('guid',atom+'id')) or link,'title':plain_text(text(item,('title',atom+'title')))[:160],
-                       'url':link,'published':text(item,('pubDate',atom+'published',atom+'updated'))[:100],
-                       'body':plain_text(text(item,('description',atom+'summary',atom+'content')))[:3000]})
+        title,body,publisher=split_publisher(plain_text(text(item,('title',atom+'title'))),
+                                             plain_text(text(item,('description',atom+'summary',atom+'content'))),
+                                             plain_text(text(item,('source',atom+'source'))))
+        result.append({'key':text(item,('guid',atom+'id')) or link,'title':title[:160],'url':link,
+                       'published':_iso_published(text(item,('pubDate',atom+'published',atom+'updated'))),
+                       'body':body[:3000],'publisher':publisher[:80]})
     return result
 
 
@@ -118,18 +152,68 @@ def fetch_feed(url):
     finally:connection.close()
 
 
-def ingest(db,feed,items,work='',room='analysis',now=None):
+def _title_key(title):
+    words=re.findall(r'\w+',str(title or '').lower())
+    return ' '.join(words)
+
+
+def source_keys(item):
+    """L11 (K8): bir haberin kimliği: adresi ve sade başlığı. Başka sorguyla, başka oda için gelse de aynı haber."""
+    keys=[]
+    url=str(item.get('url') or '').strip()
+    if url:keys.append('u:'+hashlib.sha256(url.encode()).hexdigest()[:32])
+    title=_title_key(split_publisher(item.get('title',''))[0])
+    if len(title)>=12:keys.append('t:'+hashlib.sha256(title.encode()).hexdigest()[:32])
+    return keys
+
+
+def is_rejected(db,item):
+    keys=source_keys(item)
+    if not keys:return False
+    return bool(db.execute(f"SELECT 1 FROM source_rejections WHERE key IN ({','.join('?'*len(keys))})",keys).fetchone())
+
+
+def reject(db,item,note='',now=None):
+    """L11 (K8): Meczup'un elediği haber kaydedilmez; yalnız 'elendi' izi kalır ki hiçbir tarama onu yeniden
+    kaydetmesin, yeniden modele götürmesin. Bugün'deki kaynak sayısı bu izi de sayar."""
+    now=instant(now)
+    for key in source_keys(item):
+        db.execute('INSERT INTO source_rejections VALUES(?,?,?,?,?) ON CONFLICT(key) DO NOTHING',
+                   (key,str(item.get('title') or '')[:160],str(item.get('url') or '')[:2000],str(note or '')[:320],now))
+
+
+def known(db,item):
+    """Bu haber (adresi ya da başlığıyla) zaten kayıtlı mı?"""
+    url=str(item.get('url') or '').strip()
+    if url and db.execute('SELECT 1 FROM source_events WHERE url=?',(url,)).fetchone():return True
+    title=split_publisher(item.get('title',''))[0]
+    return bool(title) and len(_title_key(title))>=12 and bool(db.execute(
+        'SELECT 1 FROM source_events WHERE title=? COLLATE NOCASE',(title[:160],)).fetchone())
+
+
+def fresh(db,items):
+    """Ne kayıtlı ne elenmiş haberler (radarın Meczup'a götüreceği yeniler)."""
+    return [item for item in items if not known(db,item) and not is_rejected(db,item)]
+
+
+def ingest(db,feed,items,work='',room='analysis',now=None,screen=True):
+    """screen: Meczup'un elediği ve başka kaynaktan zaten kayıtlı haber yeniden kaydedilmez (L11). Sahibin elle
+    kaydettiği olay (manual_event) eleğe takılmaz."""
     now=instant(now)
     if work:studio.scope(db,{'work':work,'room':room})
     saved=[]
     for item in items:
+        if screen and is_rejected(db,item):continue
         url=studio.https_link({'url':item['url']})
-        key=str(item['key'])[:500];title=str(item['title'])[:160];body=str(item.get('body',''))[:3000];published=str(item.get('published',''))[:100]
+        key=str(item['key'])[:500];title,body,publisher=split_publisher(item['title'],item.get('body',''),item.get('publisher',''))
+        title=title[:160];body=body[:3000];publisher=publisher[:80];published=_iso_published(item.get('published',''))[:100]
         digest=hashlib.sha256(json.dumps([title,url,body,published],ensure_ascii=False).encode()).hexdigest()
         old=db.execute('SELECT * FROM source_events WHERE feed=? AND event_key=?',(feed['id'],key)).fetchone()
+        if screen and not old and known(db,{'url':url,'title':title}):continue  # aynı haber başka odadan/sorgudan
         identity=old['id'] if old else studio.identifier();revision=old['revision']+(old['source_hash']!=digest) if old else 1
-        db.execute('INSERT INTO source_events VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(feed,event_key) DO UPDATE SET revision=excluded.revision,updated=excluded.updated,title=excluded.title,url=excluded.url,body=excluded.body,published=excluded.published,source_hash=excluded.source_hash',
-                   (identity,feed['id'],key,revision,published,old['seen'] if old else now,now,title,url,body,feed['kind'],work,room,old['opportunity'] if old else None,digest))
+        db.execute('INSERT INTO source_events(id,feed,event_key,revision,published,seen,updated,title,url,body,kind,work,room,opportunity,source_hash,publisher) '
+                   'VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(feed,event_key) DO UPDATE SET revision=excluded.revision,updated=excluded.updated,title=excluded.title,url=excluded.url,body=excluded.body,published=excluded.published,source_hash=excluded.source_hash,publisher=excluded.publisher',
+                   (identity,feed['id'],key,revision,published,old['seen'] if old else now,now,title,url,body,feed['kind'],work,room,old['opportunity'] if old else None,digest,publisher))
         saved.append(identity)  # M6: kaynak başına bildirim yok; Bugün'de tek satır (`sources_line`)
     return saved
 
@@ -196,7 +280,7 @@ def change(db,data):
         return {'events':ingest(db,{'id':identity,'kind':studio.field(data,'kind',50)},[{
             'key':studio.field(data,'url',2000),'url':studio.field(data,'url',2000),'title':studio.field(data,'title',160),
             'published':studio.field(data,'published',100,False),'body':studio.field(data,'body',3000,False)}],
-            studio.field(data,'work',32,False),studio.field(data,'room',40,False) or 'analysis')}
+            studio.field(data,'work',32,False),studio.field(data,'room',40,False) or 'analysis',screen=False)}
     if action=='settings':
         start,end=data.get('quiet_start',22),data.get('quiet_end',8)
         if type(start) is not int or type(end) is not int or not 0<=start<=23 or not 0<=end<=23:raise ValueError('Sessiz saatleri 0–23 gir.')
@@ -290,12 +374,15 @@ def number_with(n,accusative=False):
 
 
 def source_counts(db,now=None):
-    """M6: bu hafta (Türkiye saatiyle Pazartesi başlar) gelen kaynak, Meczup'un okuduğu ve işine yarar dediği."""
+    """M6: bu hafta (Türkiye saatiyle Pazartesi başlar) gelen kaynak, Meczup'un okuduğu ve işine yarar dediği.
+    L11 (K8): Meczup'un radarda elediği haberler kaydedilmez ama okunmuş sayılır (gelen ve okunan)."""
     import model_learning
     start=model_learning._week_start(datetime.fromisoformat(instant(now))).isoformat(timespec='microseconds')
     row=db.execute('SELECT COUNT(*) AS n,SUM(COALESCE(r.reviewed,0)) AS rd,SUM(COALESCE(r.keep,0)) AS k FROM source_events e '
                    'LEFT JOIN source_event_reads r ON r.event=e.id WHERE e.seen>=?',(start,)).fetchone()
-    return {'new':row['n'] or 0,'read':row['rd'] or 0,'useful':row['k'] or 0}
+    # Bir haber adres ve başlık olarak iki iz bırakır; adres izi sayılır.
+    dropped=db.execute("SELECT COUNT(*) FROM source_rejections WHERE key LIKE 'u:%' AND rejected>=?",(start,)).fetchone()[0]
+    return {'new':(row['n'] or 0)+dropped,'read':(row['rd'] or 0)+dropped,'useful':row['k'] or 0}
 
 
 def sources_line(db,now=None):
@@ -310,6 +397,43 @@ def sources_line(db,now=None):
     return f"{head} · Meczup {read} okudu, {useful}."
 
 
+_MONTHS=('Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık')
+
+
+def date_label(value):
+    """L11 (Ö20): kaynak tarihi Türkçe ("14 Aralık 2026"); okunamazsa boş."""
+    iso=_iso_published(value)
+    try:d=datetime.fromisoformat(iso).date()
+    except ValueError:return ''
+    return f"{d.day} {_MONTHS[d.month-1]} {d.year}"
+
+
+def _cards(db,events):
+    """L11 (Ö20): aynı haber tek kart (bulan odalar kartta yazar); başlık yayıncısız, yayıncı ayrı, tarih Türkçe.
+    Meczup'un elediği eski kayıtlar kart olmaz."""
+    import room_files
+    cards,by_key=[],{}
+    for ev in events:
+        ev['reviewed']=bool(ev['reviewed'])
+        ev['useful']=bool(ev['reviewed'] and ev['useful'])
+        if is_rejected(db,ev):continue
+        title,body,publisher=split_publisher(ev['title'],ev['body'],ev.get('publisher',''))
+        host=(urlsplit(ev['url']).hostname or '').removeprefix('www.')
+        ev.update(title=title,body=body,publisher=publisher or ('' if host=='news.google.com' else host),
+                  published_label=date_label(ev['published']))
+        room=room_files.ROOM_NAMES.get(ev['room'],ev['room']) if ev['room'] else ''
+        key=ev['url'] or _title_key(title)
+        same=by_key.get(key) or by_key.get(_title_key(title))
+        if same:
+            if room and room not in same['rooms']:same['rooms'].append(room)
+            same['useful']=same['useful'] or ev['useful']
+            continue
+        ev['rooms']=[room] if room else []
+        by_key[key]=by_key[_title_key(title)]=ev;cards.append(ev)
+    cards.sort(key=lambda e:not e['useful'])
+    return cards
+
+
 def listing(db,now=None):
     now=instant(now);settings=dict(db.execute('SELECT * FROM studio_settings WHERE id=1').fetchone())
     events=studio.rows(db.execute(
@@ -317,9 +441,7 @@ def listing(db,now=None):
         "COALESCE(r.note,'') AS meczup_note FROM source_events e "
         'LEFT JOIN source_event_reads r ON r.event=e.id '
         'ORDER BY COALESCE(r.keep,0) DESC, e.updated DESC LIMIT 100'))
-    for ev in events:
-        ev['reviewed']=bool(ev['reviewed'])
-        ev['useful']=bool(ev['reviewed'] and ev['useful'])
+    events=_cards(db,events)
     return {'settings':settings,'muted':muted(db,now),'service':'Yerel sunucu/Android hizmeti çalıştığı sürece; OS saat garantisi yok.',
             'sources_line':sources_line(db,now),
             'feeds':studio.rows(db.execute('SELECT * FROM source_feeds')),'events':events,

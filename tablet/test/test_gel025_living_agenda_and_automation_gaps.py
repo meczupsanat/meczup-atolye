@@ -129,9 +129,8 @@ class Gel025LivingAgendaAndAutomationGapsTest(unittest.TestCase):
         opp_res = character_engine.agenda_research_cycle(
             atolye.database, now=datetime(2026, 12, 3, 10, 5, tzinfo=timezone.utc),
         )
-        self.assertEqual(opp_res['opportunities_created'], 1)
-        opps = self.fx.api('/api/firsatlar')['items']
-        self.assertTrue(any(o['url'] == 'https://example.org/festival-odul-cagrisi-2027' for o in opps))
+        # L11 (Ö23): Meczup okumadan anahtar kelimeyle fırsat açılmaz.
+        self.assertEqual(opp_res['opportunities_created'], 0)
         # M5: model yokken Meczup süzgeci çalışmadı → kalıp paylaşım taslağı ve bağımsız öneri açılmaz.
         self.assertEqual((opp_res['posts_created'], opp_res['pitches_created']), (0, 0))
         opp_res = character_engine.agenda_research_cycle(
@@ -141,6 +140,12 @@ class Gel025LivingAgendaAndAutomationGapsTest(unittest.TestCase):
             now=datetime(2026, 12, 3, 10, 6, tzinfo=timezone.utc),
         )
         self.assertEqual(opp_res['pitches_created'], 1)
+        # Meczup "işine yarar" dedi → fırsat, okunur kaynak tarihiyle ve eksiksiz kaydedilir.
+        self.assertEqual(opp_res['opportunities_created'], 1)
+        opps = self.fx.api('/api/firsatlar')['items']
+        opp = next(o for o in opps if o['url'] == 'https://example.org/festival-odul-cagrisi-2027')
+        self.assertEqual((opp['priority'], opp['reason']), ('incelemeye_deger', 'Çağrı Meczup çizgisine uygun.'))
+        self.assertNotIn('[Otomatik', opp['note'])
 
         # Approving the research pitch from Phone auto-launches a real room chain!
         pitch_id = opp_res['pitches'][0]['id']
