@@ -143,5 +143,19 @@ class ProductBeforeApprovalTests(unittest.TestCase):
         self.assertNotIn('onaylandı', meczup)
 
 
+
+class LiveLabelTests(unittest.TestCase):
+    """L7 (Ö1): "Sakin" ile "durdu" birlikte yazılmaz."""
+
+    def test_stopped_is_not_calm(self):
+        import desk_overview
+        idle = {'jobs': 0, 'active_rooms': [], 'agents': 0, 'room_count': 10, 'stopped': 1}
+        self.assertEqual(desk_overview.live_label(idle), '1 iş durdu')
+        self.assertEqual(desk_overview.live_label(idle, approvals=2), '1 iş durdu · 2 onay')
+        busy = {'jobs': 1, 'active_rooms': ['Redaktör'], 'agents': 1, 'room_count': 10, 'stopped': 1}
+        self.assertEqual(desk_overview.live_label(busy), '1 oda · 1 ajan · 1 iş çalışıyor · 1 iş durdu')
+        self.assertEqual(desk_overview.live_label({**idle, 'stopped': 0}), 'Sakin · 10 oda hazır')
+
+
 if __name__ == '__main__':
     unittest.main()

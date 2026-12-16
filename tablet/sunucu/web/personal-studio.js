@@ -613,6 +613,8 @@ if(!isPhone){
   if(livePill){
     livePill.addEventListener('click',()=>studioAction(livePill,()=>{
       const topState=window.latestTopApprovals||{};
+      // L7 (Ö1): duran iş varken hap onu açar (Bugün → İşlem gerekiyor: neden + Yeniden dene).
+      if(topState.stopped>0&&typeof window.atolyeOpen==='function')return window.atolyeOpen('onay','durdu:');
       if(topState.todayInbox>0&&!topState.meczup&&!topState.activeJobs){
         const todayBtn=byId('open-today');
         if(todayBtn&&todayBtn.getAttribute('aria-expanded')!=='true'){todayBtn.click();return;}

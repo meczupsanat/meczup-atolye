@@ -617,7 +617,7 @@ async function refresh() {
         livePill.classList.toggle('is-busy', Boolean(live.jobs || (live.active_rooms || []).length));
         livePill.title = 'Şu an çalışan odalar, ajanlar ve işler; bekleyen onaylar. Dokununca ayrıntı.';
         window.latestTopApprovals = {meczup: pendingMeczup, todayInbox: pendingToday, total: totalApprovals,
-          activeJobs: Number(live.jobs ?? activeJobs)};
+          activeJobs: Number(live.jobs ?? activeJobs), stopped: Number(live.stopped || 0)};
         const modelPill = byId('model-status');
         const model = data.modelStatus || {label: data.gemini ? 'Gemini bağlı' : 'Model bağlı değil · yerel çalışma', level: data.gemini ? 'ok' : 'off'};
         if (modelPill) {

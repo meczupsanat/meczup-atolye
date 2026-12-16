@@ -86,14 +86,15 @@ def live_status(db, tasks=()):
 
 
 def live_label(status, approvals=0):
-    """"2 oda · 3 ajan · 1 iş çalışıyor" ya da "Sakin · 10 oda hazır"."""
+    """"2 oda · 3 ajan · 1 iş çalışıyor" ya da "Sakin · 10 oda hazır". L7 (Ö1): duran iş varken "Sakin" yazılmaz."""
+    stopped = f"{status['stopped']} iş durdu" if status.get('stopped') else ''
     if status['jobs'] or status['active_rooms']:
         text = (f"{len(status['active_rooms'])} oda · {status['agents']} ajan · "
                 f"{max(status['jobs'], 1 if status['active_rooms'] else 0)} iş çalışıyor")
+        if stopped:
+            text += ' · ' + stopped
     else:
-        text = f"Sakin · {status['room_count']} oda hazır"
-    if status.get('stopped'):
-        text += f" · {status['stopped']} iş durdu"
+        text = stopped or f"Sakin · {status['room_count']} oda hazır"
     if approvals:
         text += f' · {approvals} onay'
     return text
