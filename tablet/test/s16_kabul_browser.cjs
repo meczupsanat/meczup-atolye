@@ -35,9 +35,24 @@ finally:fx.doCleanups()
   // M7-a: panel ve hapı alttaki çalışma satırının (sohbet/not) üstüne binmez.
   const clear=async()=>{const d=await dock.boundingBox(),b=await page.locator('#desk-bottom').boundingBox();return d.y+d.height<=b.y+1;};
   assert.ok(await clear(),'kabul paneli alt satırın üstüne biniyor');
+  // L14 (K2): panel ve hapı incelenen pencerenin (Eserler) ve açık Bugün panelinin üstüne binmez.
+  const apart=()=>page.evaluate(()=>{const d=document.getElementById('acceptance-dock').getBoundingClientRect();
+   const hit=r=>r.width>0&&!(r.right<=d.left||r.left>=d.right||r.bottom<=d.top||r.top>=d.bottom);
+   const g=document.getElementById('desk-dialog'),t=document.querySelector('.desk-rail.is-open > section');
+   return {dialog:!!g.open&&hit(g.getBoundingClientRect()),today:!!t&&hit(t.getBoundingClientRect())};});
+  const settle=()=>page.waitForTimeout(450);
+  await page.locator('#open-works').click();await page.locator('#desk-dialog[open]').waitFor();await settle();
+  assert.deepEqual(await apart(),{dialog:false,today:false},'panel pencerenin üstünde');
+  await page.locator('#desk-close').click();
+  await page.locator('#open-today').click();await settle();
+  assert.deepEqual(await apart(),{dialog:false,today:false},'panel Bugün’ün üstünde');
+  await page.locator('#open-today').click();await settle();
   await dock.getByRole('button',{name:'Küçült'}).click();
   await dock.locator('.acceptance-pill').waitFor();
   assert.ok(await clear(),'kabul hapı alt satırın üstüne biniyor');
+  await page.locator('#open-works').click();await page.locator('#desk-dialog[open]').waitFor();await settle();
+  assert.deepEqual(await apart(),{dialog:false,today:false},'hap pencerenin üstünde');
+  await page.locator('#desk-close').click();
   await dock.locator('.acceptance-pill').click();
   await dock.getByText(/^Yap: /).waitFor();
   await page.locator('#open-today').click();

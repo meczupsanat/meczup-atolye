@@ -80,6 +80,10 @@ finally:f.doCleanups()
   assert.equal(await page.locator('#phone-chat-host .chat-settings').getByText('Model',{exact:true}).count(),1);
   await page.locator('#phone-chat-host .chat-settings summary').click();
   // Niyet kuralı + tek dokunuş Geri al (masadaki bileşen).
+  // L14 (Ö11): Gönder yazma kutusunun yanında (aynı satır, sağda).
+  const sameRow=await page.evaluate(()=>{const t=document.querySelector('#phone-chat-host textarea[data-chat-input]').getBoundingClientRect();
+   const g=document.querySelector('#phone-chat-host .chat-send').getBoundingClientRect();return g.left>=t.right-1&&g.top<t.bottom&&g.bottom>t.top;});
+  assert.ok(sameRow,'Gönder yazma kutusunun yanında değil');
   await page.locator('#phone-chat-host textarea[data-chat-input]').fill('Eşik için klip girişi hazırla');
   await page.getByRole('button',{name:'Gönder',exact:true}).click();
   const launch=page.locator('#phone-chat-host .chat-launch').last();
@@ -101,6 +105,10 @@ finally:f.doCleanups()
   assert.match(await pub.locator('summary').innerText(),/Yayın onayı · X · /);
   await pub.locator('summary').click();
   const approve=pub.getByRole('button',{name:'Onayla',exact:true});
+  // L14 (Ö17): açılınca karar düğmeleri ekranda (alttaki sekme çubuğunun üstünde).
+  await page.waitForTimeout(300);
+  const seen=await approve.evaluate(n=>{const r=n.getBoundingClientRect(),bar=document.querySelector('.phone-tabs').getBoundingClientRect();return r.top>=0&&r.bottom<=bar.top+1;});
+  assert.ok(seen,'Onayla düğmesi ekranda değil');
   assert.equal(await approve.isDisabled(),true);
   await pub.getByLabel('Hesabı, içeriği ve saati kontrol ettim.').check();
   assert.deepEqual(await small(),[],'Onay sekmesi 48 px');

@@ -71,6 +71,9 @@ finally:f.doCleanups()
   assert.match(await phone.locator('#phone-notice-offer').textContent(),/haber vereyim mi\? Bildirimleri aç/);
   assert.equal(await phone.evaluate(()=>window.isSecureContext),true);
   await card.locator('summary').click();
+  // L14 (Ö17): soru başlıkta yazar, açılan kartta ikinci kez yazılmaz.
+  const body=await card.locator('.phone-approval-body').innerText();
+  assert.ok(!body.includes('Eşik için kısa bir özet yazabilir misin?'),'soru iki kez: '+body);
   await card.getByRole('button',{name:'Başlat',exact:true}).click();
   await card.waitFor({state:'detached'});
   await phone.waitForFunction(()=>!/^\(\d+\) /.test(document.title));

@@ -563,7 +563,11 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
   const shareLabel=element('label');
   shareLabel.append(shared,document.createTextNode(' Mevcut eser, güncel karar ve görev özetimi de dahil et'));
   const settingsBody=element('div','','chat-settings-body');
-  settingsBody.append(studioField('Sohbet kipi',mode),studioField('Model',model),modelCost,shareLabel);
+  const modelField=studioField('Model',model);
+  // L14 (Ö9): bağlı model yokken boş "Model" listesi gösterilmez.
+  const syncModelField=()=>{modelField.hidden=!model.options.length;};
+  mode.addEventListener('change',syncModelField);syncModelField();
+  settingsBody.append(studioField('Sohbet kipi',mode),modelField,modelCost,shareLabel);
   consentDetails.append(settingsBody);
   const preview=element('section','', 'chat-review');
   preview.dataset.card='baglam-onizleme';  // M4: S28 dokunuşu (önizlemede "gönder" bir onaydır)

@@ -2367,12 +2367,17 @@ body.phone .phone-chat-host .chat-settings > summary { min-height: 48px; display
 
 /* S16 — kabul sihirbazı: engellemeyen kayan panel (Atölye'de gezinirken adım ekranda kalır). */
 .acceptance-dock {
-  position: fixed; left: 12px; bottom: var(--acceptance-bottom, 12px); z-index: 950;  /* M7-a: alt satırın üstünde */
+  position: fixed; left: var(--acceptance-left, 12px); bottom: var(--acceptance-bottom, 12px); z-index: 950;  /* M7-a: alt satırın üstünde */
   width: min(380px, calc(100% - 24px)); max-height: min(70vh, calc(100dvh - var(--acceptance-bottom, 12px) - 24px)); overflow: auto;
   color: var(--text); background: #19232e; border: 1px solid var(--gold); border-radius: 16px;
   box-shadow: 0 10px 34px #0009; padding: .7rem .8rem;
 }
-.acceptance-dock.acceptance-right { left: auto; right: 12px; }
+.acceptance-dock.acceptance-right { left: auto; right: var(--acceptance-right, 12px); }
+/* L14 (K2): açık pencere kabul panelinin şeridini boş bırakır (kabul.js acceptanceReserve). */
+body.acceptance-reserve:not(.phone) #desk-dialog[open]:not(.window-positioned) {
+  left: var(--acceptance-reserve-left, 0px); right: var(--acceptance-reserve-right, 0px);
+  max-width: calc(100% - var(--acceptance-reserve-left, 0px) - var(--acceptance-reserve-right, 0px) - 24px);
+}
 .acceptance-dock.acceptance-collapsed { width: auto; padding: 0; border-radius: 999px; overflow: visible; }
 .acceptance-pill { min-height: 48px; padding: 0 1.1rem; border-radius: 999px; border: 0; background: transparent; color: var(--gold); font-weight: 600; }
 .acceptance-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
@@ -2471,7 +2476,29 @@ details.elle[open] > summary { color: var(--text); }
 .today-item .today-also { display: block; font-size: .82em; color: var(--muted); margin-top: 2px; }
 
 /* Yol haritası 23: yeni sürümün tek satırlık bağlantısı Bugün'ün başında */
-.today-release { display: inline-block; margin: 0 0 8px; color: var(--muted); text-decoration: underline; min-height: 44px; line-height: 44px; }
+.today-release { display: inline-flex; align-items: center; margin: 0 0 8px; color: var(--muted); text-decoration: underline; min-height: 44px; line-height: 1.35; }
 #open-today.has-release .rail-icon { box-shadow: 0 0 0 3px #e2b57a77; border-radius: 50%; }
 /* L8 (Ö12): işin sonucu bildirimden ayrı görünür. */
 .chat-panel .meczup-dialogue-turn.is-result { border-left: 3px solid var(--accent, #4a7c6f); }
+
+/* L14 (Ö9): onay kutusu etiketinin yanında. Genel "input { width: 100% }" kutuyu satırın ortasına
+   itiyor, ".studio-panel label { display: grid }" etiketi alt satıra düşürüyordu. */
+input[type=checkbox], input[type=radio] { width: auto; flex: none; margin: 0; padding: 0; }
+label:has(> input[type=checkbox]), label:has(> input[type=radio]) {
+  display: flex; align-items: center; gap: .55rem; justify-content: flex-start; text-align: left;
+}
+.studio-checks label:has(> input[type=checkbox]) { display: inline-flex; }
+label:has(> input[type=checkbox]) > input[type=checkbox], label:has(> input[type=radio]) > input[type=radio] { order: -1; }
+
+/* L14 (Ö11): telefonda "Gönder" yazma kutusunun yanında; araçlar (📎, eser, 🎙, ⚙) alt satırda. */
+body.phone .chat-panel .chat-composer .chat-entry-row { flex-wrap: wrap; }
+body.phone .chat-panel .chat-entry-row > textarea { order: -2; flex: 1 1 calc(100% - 7.2rem); min-width: 0; }
+body.phone .chat-panel .chat-entry-row > .chat-send { order: -1; flex: 0 0 6rem; padding-inline: .5rem; }
+
+/* L14 (Ö17): telefonda açılan Onay kartının karar düğmeleri uzun metinde de ekranda kalır. */
+body.phone .phone-approval-body .flow-card-actions {
+  /* alttaki sabit sekme çubuğunun (72 px) üstünde durur */
+  position: sticky; bottom: calc(72px + env(safe-area-inset-bottom)); z-index: 1; padding: .5rem 0;
+  background: rgb(20, 31, 43);
+}
+body.phone .phone-approval-body .flow-card-actions > .phone-check { flex: 1 1 100%; margin: 0; min-height: 44px; }

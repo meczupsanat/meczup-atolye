@@ -74,7 +74,14 @@ function phoneApprovalCard(from, title, reason, fill, className = '', key = '') 
     filled = true;
     const body = element('div', '', 'phone-approval-body');
     fill(body);
+    // L14 (Ö17): başlıkta yazan soru gövdede ikinci kez yazılmaz.
+    const same = text => String(text || '').replace(/\s+/g, ' ').trim().toLocaleLowerCase('tr');
+    for (const p of body.querySelectorAll('.phone-approval-text'))
+      if (same(p.textContent) === same(title)) p.remove();
     card.append(body);
+    // Karar düğmeleri görünsün: açılan kart ekranın altında kaldıysa düğmelere kadar kaydırılır.
+    const actions = body.querySelector('.flow-card-actions') || body;
+    requestAnimationFrame(() => actions.scrollIntoView({block: 'nearest'}));
   });
   return card;
 }
@@ -186,8 +193,11 @@ function phoneApprovalItems(data) {
           {id: pub.id, action: 'approve', confirmed: true}, 'Yayın onaylandı.'));
         approve.disabled = true;
         check.addEventListener('change', () => { approve.disabled = !check.checked; });
-        body.append(label, phoneRow(approve,
-          studioButton('İptal et', () => phoneDecide('/api/yayin-karar', {id: pub.id, action: 'cancel'}, 'Yayın iptal edildi.'))));
+        // L14 (Ö17): kontrol kutusu karar düğmeleriyle aynı (ekranda kalan) satırda.
+        const decide = phoneRow(approve,
+          studioButton('İptal et', () => phoneDecide('/api/yayin-karar', {id: pub.id, action: 'cancel'}, 'Yayın iptal edildi.')));
+        decide.prepend(label);
+        body.append(decide);
       }, '', 'yayin:' + pub.id));
   }
 
