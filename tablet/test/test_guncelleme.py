@@ -277,5 +277,20 @@ class SigningPasswordTests(unittest.TestCase):
         self.assertLess(js.index("'/api/guncelleme-islem'", start), js.index('atolyeUpdate(item.subject)', start))
 
 
+class UpdateLabelTests(unittest.TestCase):
+    """L13 (Tur 6 küçüğü): güncelleme kartı "Otomasyon önerisi" etiketiyle gelmez (Bugün, Android bildirimi)."""
+
+    def test_update_is_not_labelled_as_automation_suggestion(self):
+        import owner_waiting
+        db = fresh_db()
+        guncelleme.record(db, {'version': '0.87-test.1', 'code': build_info.VERSION_CODE + 1}, NOW)
+        texts = [str(item) for item in owner_waiting.decisions(db)]
+        joined = ' '.join(texts)
+        self.assertIn('Yeni sürüm 0.87-test.1 hazır', joined)
+        self.assertNotIn('Otomasyon önerisi: Yeni sürüm', joined)
+        js = (TABLET / 'sunucu' / 'web' / 'calisma.js').read_text(encoding='utf-8')
+        self.assertIn("item.client_device === 'update' ? 'Yeni sürüm'", js)
+
+
 if __name__ == '__main__':
     unittest.main()

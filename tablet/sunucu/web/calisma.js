@@ -2124,7 +2124,8 @@ function renderToday(data) {
         research_pitch:'Bağımsız Araştırma Önerisi', skill_growth:'Beceri Gelişimi', owner_action:'Otomasyon önerisi',
         chat_offer:'Sohbet sorusu', plan_wait:'Meczup', owner_need:'Meczup soruyor'
       };
-      const kind = kinds[item.kind] || item.kind;
+      // L13: sürüm güncellemesi otomasyon önerisi değil.
+      const kind = item.client_device === 'update' ? 'Yeni sürüm' : kinds[item.kind] || item.kind;
       const detail = item.kind === 'team' ? roomNames[item.detail] || item.detail : item.detail;
       const key = todayItemKey(item);
       if (key) row.dataset.key = key;

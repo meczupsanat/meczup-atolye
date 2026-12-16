@@ -193,7 +193,9 @@ def decisions(db):
     try:  # M4: otomasyon önerileri (güven önerileri dahil; anahtar "guven:<birim>" ya da "oto:<kimlik>")
         import owner_actions
         for item in owner_actions.pending(db, 'tablet'):
-            add(item['key'], item['from'], 'Otomasyon önerisi: ' + item['title'])
+            # L13: sürüm güncellemesi bildirimde de otomasyon önerisi diye gelmez.
+            add(item['key'], item['from'], item['title'] if item['remedy'] == 'guncelleme'
+                else 'Otomasyon önerisi: ' + item['title'])
     except Exception:
         pass
     try:
