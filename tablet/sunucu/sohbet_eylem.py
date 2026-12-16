@@ -611,11 +611,13 @@ def _pick(message, options):
 def _new_work_for_files(db, message, rows):
     """"yeni eser" / "yeni eser: Toplantı notları" → bekleyen dosyalar için yeni eser (oda bağlanmaz; ad verilmezse
     dosya adından Atölye verir, tek dokunuşla değişir) → eser kimliği ya da ''."""
-    match = _NEW_WORK.match(str(message or '').strip().rstrip('.!'))
+    raw = str(message or '').strip().rstrip('.!')
+    # Klavye ilk harfi büyütür ("Yeni eser"): eşleşme Türkçe küçük harfte, ad özgün metinden (uzunluk aynı).
+    match = _NEW_WORK.match(tr_lower(raw))
     if not match:
         return ''
     import meczup_routing
-    title = ' '.join(match.group('title').strip(' “”"\'').split())[:110]
+    title = ' '.join(raw[match.start('title'):].strip(' “”"\'').split())[:110]
     named = bool(title)
     if not title:
         first = json.loads(rows[0]['content']).get('name') or ''

@@ -13,6 +13,11 @@ import workspace_tools as studio
 
 NEED = 'budget_overage'
 _AMOUNT = re.compile(r'(\d+(?:[.,]\d{1,2})?)')
+# Sohbette yalnız kısa tutar cevabı tutar sayılır ("5", "3 dolar", "evet 4 $ aç"); içinde sayı geçen başka bir iş
+# ("Bölüm 3 için kapak yap") bütçe cevabı değildir, sohbet olağan akar.
+_CHAT_AMOUNT = re.compile(r'^(?:(?:evet|olur|tamam|peki|aç|ac)[\s,]*)?\$?\s*\d+(?:[.,]\d{1,2})?\s*'
+                          r'(?:\$|dolar|usd)?(?:\s*(?:daha|ek|fazla))?(?:\s*(?:aç|ac|açabilirsin|acabilirsin|olsun|ekle))?'
+                          r'(?:\s*(?:lütfen|lutfen))?[\s.!]*$')
 
 
 def _money(value):
@@ -75,6 +80,8 @@ def reply(database, need_id, text, *, via='sohbet', **_):
     if low and meczup_ihtiyac._DENY.match(low):
         return decline(database, need_id, via=via)
     found = _AMOUNT.search(low or '')
+    if found and via == 'sohbet' and not _CHAT_AMOUNT.match(low or ''):
+        found = None  # sohbette sayı geçen başka bir mesaj tutar sayılmaz
     with database() as db:
         db.execute('BEGIN IMMEDIATE')
         need = _need(db, need_id)
