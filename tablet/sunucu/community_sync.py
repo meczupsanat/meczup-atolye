@@ -47,6 +47,14 @@ BUSINESS_CUES = (
     'menajer', 'e-posta', 'eposta', 'mail', ' dm', 'dm ', 'iletişim', 'iletisim', 'fiyat', 'ücret',
     'ucret', 'konser', 'davet', 'collab', 'business',
 )
+# L10 (K16): siyasi ad ya da gerçek kişi adı geçen yorum kalıp sayılmaz (sahip: girift yorum onaylı, tartışmalı gündem
+# Meczup denetiminde). "çok güzel, Erdoğan da böyle demişti" eskiden kalıp sayılıp kanal hesabından kendiliğinden
+# teşekkür alıyordu: ``detect_sensitivity`` yalnız "siyaset / seçim" gibi kelimeleri yakalar, adları yakalamaz.
+POLITICAL_RE = re.compile(
+    r'\b(erdo[gğ]an|k[ıi]l[ıi][çc]daro[gğ]lu|[iİı]mamo[gğ]lu|bah[çc]eli|[öo]zg[üu]r [öo]zel|mansur yava[şs]|'
+    r'ak[şs]ener|demirta[şs]|davuto[gğ]lu|babacan|soylu|akp|ak parti|chp|mhp|hdp|dem parti|iyi parti|'
+    r'cumhur [iı]ttifak\w*|millet [iı]ttifak\w*|reis\w*|cumhurba[şs]kan\w*|ba[şs]bakan\w*|bakan\w*|'
+    r'milletvekil\w*|vekil\w*|belediye ba[şs]kan\w*|trump|putin|biden|netanyahu|zelensk\w*)\b')
 QUESTION_RE = re.compile(r'\?|\b(ne zaman|nasil|nerede|hangi|neden|niye|kim|kac|mi|mı|mu|mü|when|how|where|what|why|which)\b')
 ROUTINE_MAX_CHARS = 180
 
@@ -77,13 +85,38 @@ def initialize(db):
     trust_system.initialize(db)  # S1: trust_unit / owner_reason / auto_by_trust columns
 
 
-def classify_comment(body, patterns=()):
+def named_people(text, known=()):
+    """L10 (K16): yorumda gerçek kişi adı (@hesap ya da cümle ortasında büyük harfle başlayan, bilinen sözcük
+    olmayan ad) — 0 token sezgi. Cümle başındaki büyük harf ad sayılmaz; şüphede onaya gider (güvenli yön)."""
+    text = text or ''
+    hits = [m.group(0) for m in trust_system._MENTION.finditer(text)]
+    allowed = set(trust_system.COMMON_CAPS) | trust_system.NAME_BREAKERS
+    allowed |= {trust_system._bare(w) for cue in ROUTINE_CUES for w in cue.split()}
+    for value in known:
+        allowed.update(trust_system._bare(w) for w in re.findall(r"[^\s.,;:!?()\"“”«»·—–-]+", str(value)))
+    for sentence in re.split(r'[.!?…\n]+', text):
+        lead = len(sentence) - len(sentence.lstrip(' \t,;:-–—"“«'))
+        for match in trust_system._NAME_WORD.finditer(sentence):
+            if match.start() <= lead:
+                continue
+            before = sentence[match.start() - 1] if match.start() else ' '
+            if before.isalpha():  # sözcüğün ortası
+                continue
+            if trust_system._bare(match.group(0)) not in allowed and len(match.group(0)) >= 3:
+                hits.append(match.group(0))
+    return list(dict.fromkeys(hits))[:4]
+
+
+def classify_comment(body, patterns=(), known=()):
     """SON_HAL 5a: routine only for cue/pattern matches; anything unclassifiable goes to the owner."""
     text = (body or '').strip()
     sens, hits = autonomy_policy.detect_sensitivity(text)
     low = ' ' + text.lower().replace('i\u0307', 'i') + ' '
     if any(c in low for c in BUSINESS_CUES):
         return 'business', sens, hits
+    political = POLITICAL_RE.search(low)
+    if political:  # L10 (K16): siyasi ad ya da makam — Meczup denetiminde, sahibin onayıyla
+        return 'sensitive', 'sensitive', [*hits, 'siyasi: ' + political.group(0)][:5]
     if sens == 'sensitive':
         return 'sensitive', 'sensitive', hits
     if any(c in low for c in NEGATIVE_CUES):
@@ -92,6 +125,9 @@ def classify_comment(body, patterns=()):
         return 'question', 'normal', []
     if any(c in low for c in CRITIQUE_CUES):
         return 'other', 'normal', []
+    people = named_people(text, known)
+    if people:  # L10 (K16): gerçek kişi adı geçen yorum kalıp sayılmaz (öğrenilmiş kalıp da)
+        return 'other', 'normal', ['kişi adı: ' + ', '.join(people)]
     if len(text) <= ROUTINE_MAX_CHARS:
         if any(p and p.lower() in low for p in patterns):
             return 'routine', 'normal', ['kalıp']
@@ -215,6 +251,7 @@ def ingest_comments(db, data_dir, *, platform, account_id, items, model_call=Non
     now_iso = studio.stamp()
     added, auto_replied, pending, revoked = [], [], [], []
     patterns = trust_system.comment_patterns(db)
+    known = trust_system._titles(db)  # L10 (K16): eser ve seri adları kişi adı sayılmaz
 
     for item in items:
         rcid = str(item.get('remote_comment_id') or item.get('id') or '').strip()[:120]
@@ -228,7 +265,7 @@ def ingest_comments(db, data_dir, *, platform, account_id, items, model_call=Non
             continue
         author = str(item.get('author') or '').strip()[:100]
         parent_id = str(item.get('parent_post_id') or '').strip()[:120]
-        cat, sens, cue_hits = classify_comment(body, patterns)
+        cat, sens, cue_hits = classify_comment(body, patterns, known)
         if cat == 'negative' or (cat == 'sensitive' and any(h in ('hakaret', 'küfür', 'şikayet', 'boykot') for h in cue_hits)):
             # S1: olumsuz tepki güvenle giden paylaşıma/yanıta geldiyse o birimde onay geri gelir.
             revoked += trust_system.audience_reaction(db, platform=platform, parent_post_id=parent_id,
