@@ -2854,8 +2854,12 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('X-Content-Type-Options', 'nosniff')
         # Yol haritası 19: arayüz turu masayı kendi kökeninden açılan çerçevede açar; başka site çerçeveleyemez.
         self.send_header('Content-Security-Policy', "default-src 'self'; img-src 'self' blob:; media-src 'self' blob:; base-uri 'none'; frame-ancestors 'self'; form-action 'self'")
-        self.end_headers()
-        self.wfile.write(content)
+        try:
+            self.end_headers()
+            self.wfile.write(content)
+        except error_log.CLIENT_GONE:
+            # L15 (Ö29): sayfa kapandı ya da ağ koptu; karşıda okuyan yok. Hata değil, yeniden yazılmaz.
+            self.close_connection = True
 
     def reply(self, status, data):
         self.respond(status, json.dumps(data, ensure_ascii=False).encode())

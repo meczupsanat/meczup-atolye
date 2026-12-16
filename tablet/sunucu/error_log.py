@@ -22,6 +22,10 @@ MAX_ROWS = 300
 ORIGINS = {'server': 'Sunucu', 'web': 'Ekran', 'phone': 'Telefon', 'worker': 'Arka plan işi',
            'android': 'Android (yerel)'}
 CRASH_FILE = 'android-crash.txt'  # TabletActivity/WorkshopService CrashLog yazar; açılışta bir kez okunur
+# L15 (Ö29): karşı taraf bağlantıyı kapattı (sayfa kapandı, ekran kapandı, telefon ağdan çıktı).
+# Atölye'nin hatası değil; kayda yazılmaz, yazılmışsa açılışta temizlenir.
+CLIENT_GONE = (BrokenPipeError, ConnectionResetError, ConnectionAbortedError)
+_CLIENT_GONE_PREFIXES = tuple(cls.__name__ + ':' for cls in CLIENT_GONE)
 STATE_LABELS = {'new': 'Yeni', 'drafted': 'Taslak hazır', 'ignored': 'Yoksayıldı'}
 
 _REDACTIONS = (
@@ -63,6 +67,8 @@ def initialize(db):
       );
       CREATE INDEX IF NOT EXISTS app_errors_seen ON app_errors(last_seen);
     ''')
+    for prefix in _CLIENT_GONE_PREFIXES:
+        db.execute("DELETE FROM app_errors WHERE origin='server' AND message LIKE ?", (prefix + '%',))
 
 
 def _ready(db):
@@ -86,6 +92,8 @@ def record(db, *, origin, message, stack='', screen='', steps=None, location='',
         if not _ready(db):
             return None
         origin = origin if origin in ORIGINS else 'web'
+        if origin == 'server' and str(message or '').startswith(_CLIENT_GONE_PREFIXES):
+            return None
         message = scrub(message, 400) or 'Bilinmeyen hata'
         stack = _clean_stack(stack)
         location = scrub(location, 200)
