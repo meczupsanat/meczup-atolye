@@ -1153,127 +1153,55 @@ window.addEventListener('resize', positionAgentBubble);
 
 // M17 (GEL-026-A2): ajana iş ajan sohbetinde verilir ("Sohbet et"); ayrı görev formu ve hedef seçimi yok.
 
-const weeklyTemplate = [
-  [
-    "Pazartesi",
-    "Kitap",
-    "Meczup için redaksiyon notlarını çıkar."
-  ],
-  [
-    "Salı",
-    "Müzik",
-    "Eşik’in ana kayıt ve künye teslimini kontrol et."
-  ],
-  [
-    "Çarşamba",
-    "YouTube",
-    "Uzun video ile Shorts’un başlık ve kapaklarını hazırla."
-  ],
-  [
-    "Çarşamba",
-    "Instagram",
-    "Reels ve hikâye taslağını gözden geçir."
-  ],
-  [
-    "Perşembe",
-    "TikTok",
-    "Dikey kesitin açılışını ve altyazısını kontrol et."
-  ],
-  [
-    "Perşembe",
-    "X",
-    "Onaylı dizeyle duyuru taslağını hazırla."
-  ],
-  [
-    "Cuma",
-    "İş birlikleri",
-    "Yanıt bekleyen sponsorluk tekliflerini sırala."
-  ],
-  [
-    "Cuma",
-    "Muhasebe",
-    "Haftalık gelir, gider ve bekleyen ödemeleri özetle."
-  ],
-  [
-    "Cuma",
-    "Performans",
-    "İzlenme ve izlenme süresini mecra bazında karşılaştır."
-  ]
-];
-const bulletinArchive = {
-  "date": "2026-11-11",
-  "entries": [
-    {
-      "title": "Salt’ta 15 Yıl: Sergi Afişleri",
-      "note": "16 Eylül–27 Aralık 2026 · Salt Beyoğlu",
-      "first": "Salt’ın seçkisinden tek afiş belirle, tasarımcı künyesini ve görsel kullanım koşullarını incele.",
-      "source": "Salt",
-      "url": "https://saltonline.org/tr/salt-ta-15-yil-sergi-afisleri-3091"
-    },
-    {
-      "title": "Sesli Karşılaşmalar: Yaşsız Zaman",
-      "note": "13 Kasım 2026 · 19.00 · Müze Gazhane",
-      "first": "Eşik’ten onaylı bir dizeyi önce yalın sesle, sonra akustik gitarla söyleyen kısa bir kesit tasarla. Kendi görüntülerini ve ses kaydını kullan.",
-      "source": "Kültür İstanbul",
-      "url": "https://kultur.istanbul/etkinlik/sesli-karsilasmalar/"
-    },
-    {
-      "title": "TBD–Halıcı Bilgisayarla Beste Yarışması",
-      "note": "14 Kasım 2026 · 17.00",
-      "first": "Altyapı ses dosyası ve kesintisiz performans videosu isteniyor. Kullanım ve yayın maddelerini, sahneye katılımı şartnamede incele.",
-      "source": "Düzenleyicinin katılım koşulları",
-      "url": "https://beste.halici.com.tr/2026/kosullar/"
-    },
-    {
-      "title": "2027 Yelkensiz Şiir Ödülü",
-      "note": "31 Ocak 2027 · Saat duyuruda belirtilmemiş",
-      "first": "Meczup kitabının tam metnini paylaşmadan, seçilecek 1–3 şiir için telif ve kitapta yeniden basım koşulunu düzenleyiciyle doğrula.",
-      "source": "Edebiyat Haber · İkincil kaynak · Düzenleyici teyidi gerekli",
-      "url": "https://www.edebiyathaber.net/2027-yelkensiz-siir-odulu-basvurulari-acildi/"
-    },
-    {
-      "title": "2027 Ceyhun Atuf Kansu Şiir Ödülü",
-      "note": "1 Ocak 2027 · Basılı 5 nüsha teslim",
-      "first": "Yayımlanmamış Meczup dosyasını buluta yüklemeden, Mizanpajcı ile 5 basılı prova kopyası hazırlık takvimini ve teslim adresini kontrol et.",
-      "source": "Edebiyat Haber · İkincil kaynak · Düzenleyici teyidi gerekli",
-      "url": "https://www.edebiyathaber.net/2027-ceyhun-atuf-kansu-siir-odulu-basvurulari-acildi/"
-    },
-    {
-      "title": "Ekolojik Öykü ve Şiir Ödülü",
-      "note": "15 Mart 2027 · E-posta ile başvuru",
-      "first": "AI katkısı olmayan, tamamen insan yazımı ve yayımlanmamış uygun temalı şiir olup olmadığını yerel arşivde kontrol et.",
-      "source": "Edebiyat Haber · İkincil kaynak · Düzenleyici teyidi gerekli",
-      "url": "https://www.edebiyathaber.net/ekolojik-oyku-ve-siir-odulu-basvurulari-acildi/"
-    },
-    {
-      "title": "MESAM 40. Yıl Beste Yarışması",
-      "note": "30 Kasım 2026 · 18.00",
-      "first": "Güfte uzunluğu, süre, rumuz, belgeler ve kullanım şartları kaynakta kontrol edilmeli.",
-      "source": "MESAM şartnamesi",
-      "url": "https://yarisma.mesam.org.tr/sartname.pdf"
-    },
-    {
-      "title": "Kemal Özer Şiir Ödülü",
-      "note": "31 Ocak 2027 · Saat duyuruda belirtilmemiş",
-      "first": "İkincil kaynak. Takvim, ücret, teslim biçimi ve yayın koşulları Artshop ile teyit edilmeli.",
-      "source": "Edebiyat Haber · Düzenleyici bülteninin aktarımı",
-      "url": "https://www.edebiyathaber.net/kemal-ozer-siir-odulu-basvurulari-devam-ediyor/"
-    }
-  ]
-};
+// L12 (K10): koddaki örnek haftalık plan ve 11 Kasım tarihli gündem arşivi kalktı; iki pencere de canlı veriden.
+// Haftalık plan: Bugün'deki tarihli işlerin önümüzdeki 7 günü. Gündem: açık fırsatlar ve Meczup'un işine yarar dediği kaynaklar.
+const RESOURCE_LIMIT = 8;
+const dayName = value => new Intl.DateTimeFormat('tr-TR', {weekday:'long', day:'numeric', month:'long'}).format(new Date(value));
 
-function showRoomResource(key) {
+async function weeklyEntries() {
+  const {items} = await api('/api/bugun');
+  const now = Date.now(), end = now + 7 * 86400000;
+  return items
+    .filter(item => item.due && !Number.isNaN(Date.parse(item.due)) && Date.parse(item.due) >= now - 86400000 && Date.parse(item.due) <= end)
+    .sort((a, b) => Date.parse(a.due) - Date.parse(b.due))
+    .slice(0, RESOURCE_LIMIT * 2)
+    .map(item => ({title:dayName(item.due) + (item.work_title ? ' · ' + item.work_title : ''), note:[item.title, item.status].filter(Boolean).join(' · ')}));
+}
+
+async function agendaEntries() {
+  const [{items}, sources] = await Promise.all([api('/api/firsatlar'), api('/api/rutinler')]);
+  const today = new Date().toISOString().slice(0, 10);
+  const open = items.filter(o => !o.archived && (!o.due || o.due >= today)).slice(0, RESOURCE_LIMIT)
+    .map(o => ({title:o.title, note:o.due ? 'Son gün: ' + dayName(o.due + 'T12:00:00Z') : 'Son günü belirtilmemiş',
+                first:o.reason || o.note || '', source:'Kaynağı aç', url:o.url}));
+  const useful = (sources.events || []).filter(e => e.useful && !e.opportunity).slice(0, RESOURCE_LIMIT)
+    .map(e => ({title:e.title, note:[e.publisher, e.published_label].filter(Boolean).join(' · '),
+                first:e.meczup_note || '', source:'Kaynağı aç', url:e.url}));
+  return [...open, ...useful];
+}
+
+async function showRoomResource(key) {
   if (key !== 'Tasarı' && key !== 'analysis') return;
   const list = byId('resource-items');
+  const status = byId('resource-status');
   const weekly = key === 'Tasarı';
   byId('resource-title').textContent = weekly ? 'Haftalık iş planı' : 'Gündem ve Fırsatlar';
-  byId('resource-status').textContent = weekly
-    ? 'Örnek haftalık plan'
-    : 'Arşiv · ' + new Intl.DateTimeFormat('tr-TR', {dateStyle:'long', timeZone:'UTC'}).format(new Date(bulletinArchive.date));
-  const entries = weekly ? weeklyTemplate.map(([day, area, note]) => ({title:day + ' · ' + area, note})) : bulletinArchive.entries;
+  status.textContent = 'Yükleniyor…';
+  list.replaceChildren();
+  let entries = [];
+  try {
+    entries = weekly ? await weeklyEntries() : await agendaEntries();
+  } catch (error) {
+    status.textContent = error.message;
+    return;
+  }
+  status.textContent = entries.length
+    ? (weekly ? 'Önümüzdeki 7 günün tarihli işleri' : 'Açık fırsatlar ve Meczup’un işine yarar dediği kaynaklar')
+    : (weekly ? 'Önümüzdeki 7 gün için tarihli iş yok.' : 'Şu an açık fırsat ya da Meczup’un işine yarar dediği kaynak yok.');
   list.replaceChildren(...entries.map(entry => {
     const card = element('article', '', 'resource-entry');
-    card.append(element('h3', entry.title), element('p', entry.note));
+    card.append(element('h3', entry.title));
+    if (entry.note) card.append(element('p', entry.note));
     if (entry.first) card.append(element('p', entry.first));
     if (entry.url?.startsWith('https://')) {
       const source = element('a', entry.source || 'Kaynak');
