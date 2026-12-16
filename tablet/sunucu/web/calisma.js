@@ -2207,7 +2207,46 @@ function todayOwnerActions(item, after = () => refreshToday(true)) {
   const label = item.optional_answer ? 'Düzeltmen (isteğe bağlı)' : 'Cevabın';
   const input = (item.needs_answer || item.optional_answer) ? studioControl('input', {maxLength: 1500, placeholder: label}) : null;
   if (input) input.setAttribute('aria-label', label);
+  // L9 (Ö3, Ö54): gece yedeğinin eksiğini Meczup sorar. Parola gizli kutuya iki kez yazılır, doğrudan kasaya gider
+  // (sohbete yazılmaz); Google izin ekranı buradan açılır. İkisi de yalnız tablette (telefon parola göndermez).
+  const secret = item.need_kind === 'backup_password';
+  const google = item.need_kind === 'backup_google';
+  const tabletOnly = Boolean(item.tablet_only) && typeof isPhone !== 'undefined' && isPhone;
+  const extra = [];
+  let pass = null, again = null, client = null;
+  if (tabletOnly) {
+    extra.push(element('p', secret ? 'Parolayı tablette gir; telefondan gönderilmez.' : 'Google’ı tablette bağla.', 'sub'));
+  } else if (secret) {
+    pass = studioControl('input', {type: 'password', maxLength: 256, autocomplete: 'new-password', placeholder: 'Yedek parolası (en az 10 karakter)'});
+    again = studioControl('input', {type: 'password', maxLength: 256, autocomplete: 'new-password', placeholder: 'Parolayı yeniden yaz'});
+    pass.setAttribute('aria-label', 'Yedek parolası');
+    again.setAttribute('aria-label', 'Yedek parolası (yeniden)');
+    extra.push(pass, again);
+  }
+  const holder = google && !tabletOnly ? element('div', '', 'studio-list') : null;
+  if (holder) extra.push(holder);
   const decide = action => async () => {
+    if ((secret || google) && action === 'apply') {
+      if (secret) {
+        if (!pass.value) return pass.focus();
+        await api('/api/gece-yedegi', {action: 'password', password: pass.value, confirm: again.value});
+        pass.value = ''; again.value = '';
+        notify('Yedek parolası cihaz kasasına kaydedildi.');
+        return after();
+      }
+      const started = await api('/api/dis-servisler', {action: 'google_connect',
+        ...(client ? {client_id: client.cid.value, client_secret: client.secret.value} : {})});
+      if (started.need_client) {  // L3: istemci kimliği bir kez sorulur
+        client = {cid: studioControl('input', {maxLength: 200}), secret: studioControl('input', {type: 'password', maxLength: 300})};
+        holder.replaceChildren(element('p', started.line, 'sub'), studioField('OAuth istemci kimliği', client.cid),
+          studioField('İstemci sırrı (varsa)', client.secret));
+        return;
+      }
+      client = null; holder.replaceChildren();
+      window.open(started.authorize_url, '_blank', 'noopener');
+      notify('Google izin ekranı açıldı; onaylayınca Drive yedeği, Gmail ve takvim birlikte bağlanır.');
+      return;
+    }
     if (item.kind === 'skill_growth') {
       await api('/api/telefon-karar', {kind: 'skill_growth', id: item.id, decision: action === 'apply' ? 'approved' : 'rejected'});
       return after();
@@ -2232,8 +2271,10 @@ function todayOwnerActions(item, after = () => refreshToday(true)) {
     await after();
     if (action === 'apply' && item.client_open === 'sonraki-tur' && typeof openNextRound === 'function') await openNextRound();
   };
-  return [...(input ? [input] : []), studioButton(item.apply_label || 'Uygula', decide('apply')),
+  const buttons = [studioButton(item.apply_label || 'Uygula', decide('apply')),
     studioButton('Hayır', decide('decline'))];
+  if (secret || google) buttons[1].textContent = 'Sonra';  // gece yedeği sorusu: üç gün sonra yeniden sorulur
+  return [...(input ? [input] : []), ...extra, ...(tabletOnly ? buttons.slice(1) : buttons)];
 }
 
 // M15: "İş olarak başlatayım mı?" / "Hangi eser için?" — Başlat (ya da eser seçimi) · Sohbet olarak kalsın.

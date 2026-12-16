@@ -46,7 +46,7 @@ def initialize(db):
 
 
 def listing(db):
-    turns=[dict(row) for row in db.execute("""SELECT id,message,answer,mode,model,created
+    turns=[dict(row) for row in db.execute("""SELECT id,request_id,message,answer,mode,model,created
       FROM meczup_conversation ORDER BY created DESC,id DESC LIMIT ?""",(MAX_TURNS,))]
     import meczup_self  # M9: eski kayıtlarda kaçmış iç anahtar ve kimlikler de ekrana insan diliyle gelir.
     for turn in turns:
@@ -68,7 +68,16 @@ def listing(db):
         intent_state = meczup_intent.intent_state(db)
     else:
         intent_state = {'ask_first': False, 'suggestion': None}
+    owner_asks={}
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='run_needs'").fetchone():
+        import meczup_ihtiyac  # L9: gizli kutu / bağlantı isteyen soruların cevap yeri sohbette sorunun altında
+        notices={r['id']:r['notice'] for r in db.execute(
+            "SELECT id,notice FROM run_needs WHERE state='waiting' AND kind IN ('backup_password','backup_google')")}
+        for item in meczup_ihtiyac.items(db):
+            if item['id'] in notices and notices[item['id']]:
+                owner_asks[notices[item['id']]]={k:item[k] for k in ('id','need_kind','apply_label','tablet_only')}
     return {"intent_state":intent_state,
+            "owner_asks":owner_asks,
             "turns":list(reversed(turns)),
             "work_count":db.execute('SELECT COUNT(*) FROM works').fetchone()[0],
             "pending_tasks":db.execute("""SELECT COUNT(*) FROM tasks
@@ -382,8 +391,12 @@ def complete(db,claim,answer):
     finance_desk.capture(db,text,source='meczup',origin=identity,agent='Meczup')  # S10: öngörüler karneye
     shown=finance_desk.plain(text,db)  # L8 (Ö49): ham ÖNGÖRÜ → satırı yerine "kayda geçti"; kayıt ham metinden
     ctx=claim['context']
+    import yedek_sorusu  # L9: sohbete yazılan yedek parolası sohbet kaydına düşmez
+    hidden=yedek_sorusu.redact(ctx['message'])
+    if hidden:
+        db.execute('UPDATE meczup_conversation_requests SET message=? WHERE request_id=?',(hidden,claim['request_id']))
     db.execute('INSERT INTO meczup_conversation VALUES(?,?,?,?,?,?,?,?,?)',
-               (identity,claim['request_id'],ctx['message'],shown,claim['mode'],
+               (identity,claim['request_id'],hidden or ctx['message'],shown,claim['mode'],
                 claim['model'],int(ctx['shared']),ctx['digest'],studio.stamp()))
     db.execute("UPDATE meczup_conversation_requests SET state='done',turn=? WHERE request_id=?",
                (identity,claim['request_id']))

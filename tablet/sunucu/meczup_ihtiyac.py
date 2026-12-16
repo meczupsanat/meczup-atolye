@@ -30,7 +30,8 @@ OTHER = {'campaign_result': 'kampanya_sonuc', 'publication_link': 'elle_yayin',
          'mail_recipients': 'eposta_teslim',  # GEL-026-D1: e-postanın alıcıları
          'inner_silence': 'istasyon_isleri',  # GEL-026-D4: kayıt içi uzun sessizlik kısaltılsın mı
          'release_rights': 'hak_kapisi',  # yol haritası 27: yayından önce dış dosyanın kaynağı ve lisansı
-         'budget_overage': 'butce_asimi'}  # L5: aylık model bütçesi doldu, aşımı Meczup sorar
+         'budget_overage': 'butce_asimi',  # L5: aylık model bütçesi doldu, aşımı Meczup sorar
+         'backup_password': 'yedek_sorusu', 'backup_google': 'yedek_sorusu'}  # L9: gece yedeğinin eksiğini Meczup sorar
 
 
 def _other(kind):
@@ -369,6 +370,13 @@ def items(db, work=''):
                         'question': 'Meczup soruyor', 'created': need['created'], 'goal': 'Model bütçesi',
                         'apply_label': f"{need['answer'] or 5} $ aç", 'needs_answer': False,
                         'optional_answer': True})
+            continue
+        if need['kind'] in ('backup_password', 'backup_google'):  # L9: gizli kutu / Google'ı bağla (yalnız tablette)
+            out.append({'kind': 'owner_need', 'id': need['id'], 'need_kind': need['kind'], 'work': '',
+                        'work_title': '', 'title': need['text'][:300], 'from': 'Meczup',
+                        'question': 'Meczup soruyor', 'created': need['created'], 'goal': 'Gece yedeği',
+                        'apply_label': 'Parolayı kaydet' if need['kind'] == 'backup_password' else 'Google’ı bağla',
+                        'needs_answer': False, 'tablet_only': True})
             continue
         if need['kind'] == 'inner_silence':  # GEL-026-D4: kaydın içine yalnız sahibin "evet"iyle dokunulur
             out.append({'kind': 'owner_need', 'id': need['id'], 'need_kind': need['kind'], 'work': need['work'],

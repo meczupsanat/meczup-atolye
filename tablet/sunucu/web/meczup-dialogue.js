@@ -464,7 +464,18 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
     // Silsileyle haber: oda → Meczup → sen. Sahip mesajı yok; yalnız Meczup konuşur.
     // L8 (Ö12): işin sonucu bildirimden ayrı: "Meczup · sonuç" (sunucu `model` sütununa 'sonuc' yazar).
     if (turn.mode === 'bildirim' && turn.model === 'sonuc') { renderTurn('Meczup · sonuç', turn.answer, turn.id, 'answer').classList.add('is-result'); continue; }
-    if (turn.mode === 'bildirim') { renderTurn('Meczup · bildirim', turn.answer, turn.id, 'answer').classList.add('is-notice'); continue; }
+    if (turn.mode === 'bildirim') {
+      const notice = renderTurn('Meczup · bildirim', turn.answer, turn.id, 'answer');
+      notice.classList.add('is-notice');
+      // L9: Meczup'un gizli kutu / bağlantı isteyen sorusu (gece yedeği): cevap yeri sorunun altında.
+      const ask = state.owner_asks?.[turn.request_id];
+      if (ask && typeof todayOwnerActions === 'function') {
+        const row = element('div', '', 'flow-card-actions');
+        row.append(...todayOwnerActions({kind: 'owner_need', ...ask}, refreshChat));
+        notice.append(row);
+      }
+      continue;
+    }
     renderTurn('Sen',turn.message,turn.id,'message');
     const answer = renderTurn('Meczup'+(turn.mode==='local'&&!turn.launch?' · yerel kayıt':''),turn.answer,turn.id,'answer');
     if (turn.launch) answer.append(meczupLaunchCard(turn.id, turn.launch, library.works, refreshChat));

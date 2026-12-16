@@ -149,7 +149,7 @@ function phoneApprovalItems(data) {
       if (n.work_title) body.append(element('p', 'Eser: ' + n.work_title, 'sub'));
       const row = element('div', '', 'flow-card-actions');
       row.append(...todayOwnerActions({kind: 'owner_need', id: n.id, apply_label: n.apply_label, needs_answer: n.needs_answer,
-        optional_answer: n.optional_answer},
+        optional_answer: n.optional_answer, need_kind: n.need_kind, tablet_only: n.tablet_only},
         async () => { await refreshUnifiedPhoneView(true); refresh(); }));
       body.append(row);
     }, 'is-question', 'ihtiyac:' + n.id));

@@ -310,7 +310,7 @@ PHONE_CHAT_READ = {'/api/meczup-sohbet', '/api/meczup-sohbet-durum', '/api/meczu
 PHONE_CHAT_ACTIONS = {
     '/api/meczup-sohbet': None, '/api/meczup-sohbet-onizle': None, '/api/meczup-sohbet-birak': None,
     '/api/hiyerarsi-islem': {'chat_launch', 'chat_undo', 'chat_dismiss', 'chat_context', 'chat_convert', 'stopped_retry',
-                             'chat_rename',
+                             'chat_rename', 'need_reply',  # L9: Onay'daki Meczup sorusu telefondan da cevaplanır
                              'chat_compile', 'chat_ask_first', 'chat_suggestion_dismiss', 'chain_undo',
                              'plan_wait_cancel'},
     '/api/suno': {'approve', 'cancel', 'answer', 'seen', 'choose', 'undo'},
@@ -1688,6 +1688,21 @@ def ask_overage():
         pass
 
 
+def suno_chat_lyrics(message):
+    """L9 (Ö31): sohbete yazılan söz bekleyen Suno işine gider; iş kendiliğinden sürer. Döner: tek satır ya da None."""
+    try:
+        with database() as db:
+            db.execute('BEGIN IMMEDIATE')
+            found = suno_music.chat_lyrics(db, message)
+            if not found:
+                return None
+            suno_music._give_lyrics(db, found[0], found[1], 'sohbet')
+    except (ValueError, sqlite3.Error):
+        return None
+    kick_suno()
+    return 'Tamam, sözleri aldım; Suno’da üretiyorum. Sürümler gelince dinleyip seçmen için haber veririm.'
+
+
 def suno_attach(work, asset, name):
     """6v: esere gelen söz dosyası / şarkı, bekleyen Suno işini sürdürür ya da elle görevin sonucuna bağlanır."""
     try:
@@ -2745,7 +2760,7 @@ def today_queue(db, work='', gemini=False):
     needs=[{'kind':'owner_need','id':n['id'],'work':n['work'],'work_title':n['work_title'],'title':n['title'],
             'status':n['question'],'detail':n['from']+' · '+n['goal'],'due':None,'created':n['created'],'lane':'approval',
             'need_kind':n['need_kind'],'apply_label':n['apply_label'],'needs_answer':n['needs_answer'],
-            'optional_answer':n.get('optional_answer',False)}
+            'optional_answer':n.get('optional_answer',False),'tablet_only':n.get('tablet_only',False)}
            for n in meczup_ihtiyac.items(db,work)]
     waits=[{'kind':'plan_wait','id':w['id'],'work':w['work'],'work_title':w['work_title'],'title':w['title'],
             'status':'Plan bekliyor','detail':(w['note']+' · ' if w['note'] else '')+'modele ulaşınca kendim başlatacağım',
@@ -4924,6 +4939,8 @@ class Handler(BaseHTTPRequestHandler):
                                                            work=bound_work, root=asset_root())
                 if not cmd_reply:  # M18: Meczup'un ajan adına sorduğu ihtiyaca / oda önerisine doğal cevap (0 token)
                     cmd_reply = need_reply(data.get('message', ''), 'meczup')
+                if not cmd_reply:  # L9 (Ö31): Suno'nun söz sorusuna sohbetten düz cevap (0 token)
+                    cmd_reply = suno_chat_lyrics(data.get('message', ''))
                 if not cmd_reply:  # GEL-026-D1: "bülteni durdur" — zamanlı iş kapanır (0 token)
                     with database() as db:
                         db.execute('BEGIN IMMEDIATE')
@@ -6365,6 +6382,17 @@ def backup_cycle(force=False):
                                 untouched=lambda: backup_archive.untouched_install(DB.parent))
 
 
+def backup_questions():
+    """L9 (Ö3, Ö54): gece yedeğinin eksiği (parola, Drive için Google) Ayarlar'a yönlendirilmez; Meczup sorar."""
+    import yedek_sorusu
+    try:
+        with database() as db:
+            db.execute('BEGIN IMMEDIATE')
+            return yedek_sorusu.sync(db, DB.parent, drive_token_fn() is not None)
+    except sqlite3.Error:
+        return []
+
+
 def backup_error(message):
     """L2: gece yedeği hatası hata kaydına düşer (sessiz kalmaz)."""
     try:
@@ -6485,6 +6513,7 @@ def backup_worker(stop=None):
     while not stop.is_set():
         try:
             backup_cycle()
+            backup_questions()  # L9: parola ya da Google eksikse Meczup sorar
             nightly_backup.restore_test(database, DB.parent, drive_token=drive_token_fn())  # S29: bir kez
         except (sqlite3.Error, OSError, ValueError, RuntimeError) as exc:
             print('Gece yedeği: ' + str(exc)[:300], file=sys.stderr)
@@ -6574,6 +6603,7 @@ def gece_yedegi_islem(data):
         if 'confirm' in data and data.get('confirm') != data.get('password'):
             raise ValueError('İki parola aynı değil; yeniden yaz.')  # L2 (Ö53): iki kez yazılır
         result = nightly_backup.set_password(database, DB.parent, data.get('password'))
+        backup_questions()  # L9: Meczup'un parola sorusu kapanır (sıradaki eksik varsa o sorulur)
     elif action == 'snapshots':
         import backup_archive
         _, _, names = nightly_backup.available(database, DB.parent, drive_token_fn())

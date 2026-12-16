@@ -210,8 +210,7 @@ class DriveStore:
         hdr = {'Authorization': 'Bearer ' + self.token_fn(), **(headers or {})}
         status, rhead, data = self.http(method, url, body, hdr, stream_to)
         if status in (401, 403):
-            raise TargetNotReady('Drive izni yok ya da süresi doldu: Google hesabını Bağlantılar’dan bir kez '
-                                 'yeniden bağla (Drive izni istenecek).')
+            raise TargetNotReady('Drive izni yok ya da süresi doldu; Meczup Google’ı yeniden bağlamayı soruyor.')
         if status == 404:
             raise FileNotFoundError(url)
         if status >= 400 and status != 308:
@@ -691,7 +690,7 @@ def restore_archive(store, set_id, secret, snapshot, output):
 
 # ---------------------------------------------------------------- durum ve döngü
 
-NO_GOOGLE = 'Drive için Google hesabı bağlı değil: Bağlantılar → Dış servisler’de “Google’ı bağla”.'
+NO_GOOGLE = 'Drive için Google hesabı bağlı değil; Meczup bağlamayı soruyor.'  # L9 (Ö54): yönlendirme yok
 FALLBACK_LINE = 'Google bağlanana kadar yedek tablet içinde; bağlanınca Drive’a gider.'
 
 

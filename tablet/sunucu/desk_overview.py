@@ -150,7 +150,8 @@ def daily_brief(db, now=None):
             error = row['last_error']
             wait = row['last_wait'] if 'last_wait' in row.keys() else ''
             if error and nightly_backup.needs_owner(error):
-                lines.append(head + f" ({error.rstrip('.')}): Ayarlar → Kurallar ve kurulum → Gece yedeği.")
+                # L9 (Ö3): Ayarlar'a yönlendirme yok; Meczup sohbette ve Onay'da soruyor (yedek_sorusu).
+                lines.append(head + f" ({error.rstrip('.')}); Meczup soruyor.")
             elif error:
                 lines.append(head + f" ({error.rstrip('.')}); Atölye saatte bir kendisi yeniden deniyor.")
             elif wait:
