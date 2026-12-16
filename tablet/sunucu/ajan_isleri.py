@@ -8,7 +8,7 @@ import sqlite3
 
 ACTIVE_JOB = ('Açık', 'Çalışıyor', 'Düzeltme istendi', 'Onay bekliyor')
 CHAIN_LABEL = {'awaiting_owner_approval': 'Onay bekliyor', 'awaiting_owner': 'Onay bekliyor',
-               'running': 'Çalışıyor'}
+               'running': 'Çalışıyor', 'product': 'Üretimde'}
 
 
 def _has(db, table):

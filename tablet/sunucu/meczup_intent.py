@@ -364,6 +364,8 @@ def progress(db, run):
         return {'phase': 'awaiting', 'text': f'Son paket hazır · {who} onayını bekliyor · kararın Bugün’de'}
     if state == 'approved':
         return {'phase': 'approved', 'text': 'Onayladın · teslimler esere işlendi'}
+    if state == 'product':  # L7 (Ö32): iç plan onay beklemez; şarkı/klip gelince kartı gelir
+        return {'phase': 'product', 'text': 'Üretimde · şarkı/klip gelince kartı Bugün’de'}
     if state == 'blocked' or pr['state'] == 'blocked':
         reason = ''
         if has('stopped_runs'):

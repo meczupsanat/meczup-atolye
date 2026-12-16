@@ -4,11 +4,14 @@ Meczup zincirinin aşaması ekip işi açar; zincir son onayı beklerken bu ekip
 sayaçta ayrı bir onay olarak görünmez (zincirin onayı onu da kapatır). Üst çubuk, Bugün, telefon özeti ve
 telefonun sekme başlığı aynı sunucu sayısını verir.
 """
+import json
 import unittest
+from unittest.mock import patch
 
 import atelier_hierarchy
 import atolye
 import personal_runtime
+import workspace_tools as studio
 from sahte_model import setUpModule, tearDownModule  # noqa: F401 · zincir sahte modelle yürür
 import test_workflow_operations as fixtures
 from test_gel025_persistent_and_multiaccount import _reset_atolye_globals
@@ -57,10 +60,6 @@ class SingleApprovalTests(unittest.TestCase):
         self.assertEqual(self.counts(), (0, 0, 0, 0))
 
 
-if __name__ == '__main__':
-    unittest.main()
-
-
 class AgentWorkTests(unittest.TestCase):
     """L7 (K9): ajana sohbetinden verilen iş ajan kartında görünür; sonucu yalnız o sohbete döner."""
 
@@ -98,3 +97,51 @@ class AgentWorkTests(unittest.TestCase):
         self.assertIn('Yazar', result)
         meczup = [t['answer'] for t in self.fx.api('/api/meczup-sohbet')['turns'] if t['mode'] == 'bildirim']
         self.assertFalse([a for a in meczup if a[:80] == result[:80]], meczup)
+
+
+PLAN = ('Müzik planı hazır.\n'
+        'SUNO → işlem: üret · başlık: Gece Şarkısı · tarz: slow acoustic guitar, soft piano · vokal: suno\n')
+
+
+class ProductBeforeApprovalTests(unittest.TestCase):
+    """L7 (Ö32): şarkı daha yokken iç plan (SUNO satırı) son onaya gelmez; Suno üretimi onay beklemez."""
+
+    def setUp(self):
+        _reset_atolye_globals()
+        self.fx = fixtures.WorkflowOperationsTest('test_concurrent_retries_claim_only_one_execution')
+        self.fx.setUp()
+        self.addCleanup(_reset_atolye_globals)
+        self.addCleanup(self.fx.doCleanups)
+        kick = patch.object(atolye, 'kick_suno', lambda: None)
+        plan = patch.object(atelier_hierarchy, 'local_specialist_synthesis', lambda *a, **k: PLAN)
+        for patcher in (kick, plan):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        with atolye.database() as db:
+            db.execute('UPDATE works SET rooms=? WHERE id=?', (json.dumps(list(studio.ROOMS)), self.fx.work))
+
+    def test_suno_plan_opens_product_job_not_owner_approval(self):
+        run = atelier_hierarchy.launch_chain(atolye.database, atolye.asset_root(),
+                                             {'goal': 'Gece Şarkısı eserinin şarkısını Suno’da üret',
+                                              'route': 'agent', 'target': 'Müzisyen', 'work': self.fx.work},
+                                             api_key='k', default_gemini_model='gemini-3.8-flash')['run']
+        for _ in range(10):
+            out = personal_runtime.cycle(atolye.database, atolye.asset_root(), worker='w',
+                                         model_call=lambda *a: PLAN)
+            if out.get('kind') in ('blocked', 'idle', 'awaiting_owner_approval', 'product_pending'):
+                break
+        self.assertEqual(out['kind'], 'product_pending', out)
+        with atolye.database() as db:
+            self.assertEqual(db.execute('SELECT state FROM hierarchy_chains WHERE run=?', (run,)).fetchone()[0], 'product')
+            self.assertTrue(db.execute('SELECT 1 FROM suno_jobs WHERE work=?', (self.fx.work,)).fetchone())
+            self.assertFalse(db.execute("SELECT 1 FROM company_jobs WHERE state='Onay bekliyor'").fetchone())
+        today = self.fx.api('/api/bugun')
+        self.assertFalse([i for i in today['items'] if i['kind'] in ('hierarchy', 'team')], today['items'])
+        self.assertEqual(len(today['brief']['suno']), 1)  # sahibin tek kartı: Suno işi
+        self.assertEqual(today['approvals'], 1)
+        meczup = ' '.join(t['answer'] for t in self.fx.api('/api/meczup-sohbet')['turns'])
+        self.assertNotIn('onaylandı', meczup)
+
+
+if __name__ == '__main__':
+    unittest.main()

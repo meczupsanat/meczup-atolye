@@ -387,6 +387,8 @@ def delegated(db, days=14, limit=8):
         state = row['state']
         if state == 'approved':
             where = 'bitti, sahip onayladı'
+        elif state == 'product':
+            where = 'üretimde; şarkı/klip gelince kartı sahibe gelir'
         elif state == 'removed':
             where = 'sahip sildi'
         elif state == 'cancelled':
@@ -430,6 +432,8 @@ def room_status(db, work, room, message):
         goal = chain_voice._goal_text(db, row['goal'])
         if row['state'] == 'approved':
             where = 'bitti, onayladın'
+        elif row['state'] == 'product':
+            where = 'üretimde; şarkı/klip gelince kartı Bugün’de'
         elif row['state'] in ('removed', 'cancelled'):
             where = 'kaldırıldı'
         elif row['state'] in AWAITING and result(db, row['run'], row['revision_round']):

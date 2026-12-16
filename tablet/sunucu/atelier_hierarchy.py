@@ -2023,6 +2023,7 @@ def auto_supervise_stage(db, root, run_row, position, job_row, delivery_version,
 
     # Real tool bridges: wire Kurgu -> 2.5D scene spec and Music -> Suno MCP brief automatically
     tool_bridge_notes = []
+    product_jobs = []  # L7 (Ö32): bu teslimle açılan ürün işleri (Suno şarkısı, Flow klibi)
     if room == 'Müzisyen':
         # 6v: Müzisyen teslimindeki SUNO satırları → Atölye Suno'da kendisi üretir (onay beklemez, %80 kredi freni;
         # söz sahipten birebir, vokal 6u kuralıyla). Yürütme arka planda, veritabanı işlemi dışında.
@@ -2035,6 +2036,7 @@ def auto_supervise_stage(db, root, run_row, position, job_row, delivery_version,
             import music_room
             mix_ops, mix_suno = music_room.from_stage(db, root, work_id, job_row['id'], stage_text)
             opened = list(opened) + list(mix_suno)
+            product_jobs += ['Suno'] * len(opened)
             if opened:
                 asks = sum(1 for j in opened if j['state'] == 'soru')
                 tool_bridge_notes.append(f"Suno’da {len(opened)} müzik işi açıldı"
@@ -2050,6 +2052,7 @@ def auto_supervise_stage(db, root, run_row, position, job_row, delivery_version,
         try:
             import flow_requests
             opened = flow_requests.from_stage(db, root, work_id, job_row['id'], stage_text)
+            product_jobs += ['Flow'] * len(opened or [])
             if opened:
                 tool_bridge_notes.append(f"Flow’da üretilecek {len(opened)} sahne: istemler Bugün’de kart olarak hazır.")
         except (ValueError, sqlite3.Error) as exc:
@@ -2124,6 +2127,10 @@ def auto_supervise_stage(db, root, run_row, position, job_row, delivery_version,
         db.execute("UPDATE hierarchy_chains SET state='running',updated=? WHERE run=?", (studio.stamp(), run_id))
         return {'kind': 'stage_handed_off', 'run': run_id, 'from_room': room, 'to_room': next_step['room']}
 
+    if product_jobs:
+        return _await_product(db, root, run_row, run_id, work_id, job_row, delivery_version, position, r_label,
+                              review_note, product_jobs)
+
     # Final stage completed -> K1 hybrid return:
     # Single direct room returns directly to owner (Oda -> Sen) with Meczup CC; multi-room returns via Meczup!
     is_direct_single = bool(contract.get('meczup_cc')) and contract.get('supervisor') != 'Meczup'
@@ -2169,6 +2176,38 @@ def auto_supervise_stage(db, root, run_row, position, job_row, delivery_version,
     except sqlite3.Error:
         pass
     return {'kind': 'awaiting_owner_approval', 'run': run_id, 'direct_room_return': is_direct_single}
+
+
+def _await_product(db, root, run_row, run_id, work_id, job_row, version, position, r_label, review_note, products):
+    """L7 (Ö32): son aşama ürün işi açtıysa (Suno şarkısı, Flow klibi) iç plan sahibe onaya gelmez.
+
+    Meczup planı denetimden geçirip kapatır (ara devirlerdeki gibi); sahibin kararı ürünün kendi kartında
+    (Suno'da sürüm seçimi, Flow kartları). Sahip kararı: Suno üretimi onay beklemez. Zincir "ürün bekleniyor"
+    (``product``) durumunda kalır; sahip onayı sayılmaz, öğrenmeye "onaylı iş" diye yazılmaz."""
+    if not db.execute('SELECT 1 FROM delivery_reviews WHERE job=? AND version=?', (job_row['id'], version)).fetchone():
+        delivery_review.review(db, {'job': job_row['id'], 'version': version, 'reviewer': 'Meczup Koordinasyon Denetçisi',
+                                    'verdict': 'Geçti', 'note': f'{review_note} · iç üretim planı (ürün işi açıldı)'})
+    company_ops.delivery_action(db, {'job': job_row['id'], 'version': version, 'action': 'approve',
+                                     'note': 'İç üretim planı; ürün gelince sahibin kararı ürünün kartında.'}, root)
+    steps.complete(db, run_row['goal'], position, [f'{r_label} üretim planı ürün işine dönüştü.'])
+    goal_info = goals.get(db, run_row['goal'])
+    if goal_info['state'] != 'completed':
+        goals.transition(db, run_row['goal'], 'complete',
+                         evidence=[f'Üretim planı {i + 1}' for i in range(len(goal_info['acceptance']))])
+    kinds = sorted(set(products))
+    what = ' ve '.join({'Suno': 'şarkı', 'Flow': 'klip'}[k] for k in kinds)
+    db.execute("UPDATE personal_runs SET state='completed',owner='',lease_until='',error='',heartbeat=? WHERE id=?",
+               (studio.stamp(), run_id))
+    db.execute("UPDATE hierarchy_chains SET state='product',final_summary=?,updated=? WHERE run=?",
+               (f'Ürün bekleniyor: {what}.', studio.stamp(), run_id))
+    _log_event(db, run_id, work_id, 'Meczup', 'Meczup', 'meczup_internal', 'product_pending',
+               f'{r_label} üretim planı onay beklemez; {what} gelince kartı sahibe gelir.')
+    try:
+        import chain_voice
+        chain_voice.sync(db)
+    except sqlite3.Error:
+        pass
+    return {'kind': 'product_pending', 'run': run_id, 'products': kinds}
 
 
 def add_stage(db, root, run_id, room, reason, *, api_key='', default_gemini_model='', model_resolver=None):
