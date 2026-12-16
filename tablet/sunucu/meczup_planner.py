@@ -577,6 +577,25 @@ def due(db, now=None, limit=3):
                                         "ORDER BY created LIMIT ?", (now, limit))]
 
 
+LEASE_MINUTES = 15  # planlama süren satır bu süre başka yürütücüye görünmez; süreç düşerse süre dolunca yeniden denenir
+
+
+def claim_due(db, now=None, limit=3):
+    """L7 (K11): vakti gelen bekleyen planları tek işlemde sahiplenir. ``plan_wait_cycle`` 3 yürütücüde koşar;
+    eskiden üçü de aynı satırı okuyup aynı işi üç kez başlatıyordu (3 zincir, 3 Suno işi). Satır, okunan
+    ``next_try`` değeri hâlâ yerindeyse kira süresine ertelenir; yalnız ertelemeyi yapan yürütücü onu planlar.
+    Plan beklemeye düşerse ``hold`` yeni denemeyi yazar, başlarsa ``finish`` kapatır."""
+    rows = due(db, now, limit)
+    lease, stamp = _later(LEASE_MINUTES), studio.stamp()
+    claimed = []
+    for row in rows:
+        took = db.execute("UPDATE meczup_plan_waits SET next_try=?,updated=? WHERE id=? AND state='waiting' "
+                          'AND next_try=?', (lease, stamp, row['id'], row['next_try'])).rowcount
+        if took:
+            claimed.append(row)
+    return claimed
+
+
 def get_wait(db, wait_id):
     initialize(db)
     row = db.execute('SELECT * FROM meczup_plan_waits WHERE id=?', (wait_id,)).fetchone()

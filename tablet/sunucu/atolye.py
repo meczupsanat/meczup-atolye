@@ -6655,7 +6655,8 @@ def plan_wait_cycle():
     """M2b: modele ulaşılamadığı için bekleyen işler; vakti gelince yeniden planlanır. Plan kurulunca iş
     başlar, sohbet satırı "çalışıyor"a döner ve Meczup aynı sohbette tek satırla haber verir."""
     with database() as db:
-        rows=meczup_planner.due(db)
+        db.execute('BEGIN IMMEDIATE')
+        rows=meczup_planner.claim_due(db)  # L7 (K11): satırı yalnız bir yürütücü alır
     for row in rows:
         try:
             payload=json.loads(row['payload'])
