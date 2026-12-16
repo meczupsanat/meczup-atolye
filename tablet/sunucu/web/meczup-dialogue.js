@@ -371,7 +371,9 @@ function meczupWatch(version, panel, input) {
     const typing = document.activeElement === input && input.value.trim();
     // M3b-T: sahibin önünde açık önizleme ya da süren gönderim varken yeniden çizme (önizleme bellekte;
     // silinirse "Bu içeriği modele gönder" kaybolur). Gönderilince/vazgeçilince sohbet zaten yenilenir.
-    if (typing || panel.querySelector('.chat-review:not([hidden])') || panel.querySelector('.chat-status')?.textContent) {
+    // Seçili mesaj/parça (Derle · Talimata çevir) da bellekte: seçim sürerken yeniden çizilmez.
+    if (typing || panel.querySelector('.chat-review:not([hidden])') || panel.querySelector('.chat-status')?.textContent
+        || panel.querySelector('.chat-select-strip:not([hidden])')) {
       setTimeout(() => handle.simdi(), 3000);  // sahip bitirince yeniden bakılır
       return;
     }

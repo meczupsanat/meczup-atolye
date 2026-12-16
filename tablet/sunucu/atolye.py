@@ -2760,6 +2760,20 @@ def today_queue(db, work='', gemini=False):
     return {'items':kart_gorunum.filter_items(db,tek_kart.group(db,asked+needs+actions+queue+waits)), 'works':studio.rows(db.execute('SELECT id,title FROM works ORDER BY title'))}
 
 
+_APPROVALS_SEEN = {}
+
+
+def approvals_total(db):
+    """L7 (K3): üst çubuk ve telefon sekmesi için tek onay sayısı. Sık yoklanan uçlarda Bugün listesi her
+    istekte yeniden kurulmaz: veritabanında yazma olmadıysa (M13 sayacı) ve dakika değişmediyse aynı sayı."""
+    key = (str(DB), CHANGES, bool(API_KEY), now()[:16])
+    if _APPROVALS_SEEN.get('key') == key:
+        return _APPROVALS_SEEN['total']
+    total = onay_sayisi.total(today_queue(db, '', bool(API_KEY))['items'], onay_sayisi.room_cards(db))
+    _APPROVALS_SEEN.update(key=key, total=total)
+    return total
+
+
 def task_details(db, identity):
     row = db.execute('SELECT * FROM tasks WHERE id=?', (identity,)).fetchone()
     if not row:
@@ -2952,7 +2966,7 @@ class Handler(BaseHTTPRequestHandler):
                     owner_waiting.phone_present()
                 # L7 (K3): sekme başlığı da üst çubuk, Bugün ve Onay listesiyle aynı sayıyı gösterir.
                 return {**owner_waiting.count(db),
-                        'count': onay_sayisi.total(today_queue(db, '', bool(API_KEY))['items'], onay_sayisi.room_cards(db))}
+                        'count': approvals_total(db)}
             if path=='/api/dil':
                 return {'lang':ceviri.language(db),'free':free_translation_call() is not None}
             if path=='/api/telefon-uzak':
@@ -2988,7 +3002,7 @@ class Handler(BaseHTTPRequestHandler):
                 stopped_list=owner_waiting.stopped_decisions(db)
                 owner_waiting.phone_present()  # telefon bu özeti yalnız sayfa görünürken çeker
                 # L7 (K3): Bugün ve üst çubukla aynı sayı (zincire bağlı ekip işi ayrıca sayılmaz).
-                approvals_total=onay_sayisi.total(today_queue(db,'',bool(API_KEY))['items'],onay_sayisi.room_cards(db,brief))
+                phone_approvals=onay_sayisi.total(today_queue(db,'',bool(API_KEY))['items'],onay_sayisi.room_cards(db,brief))
                 chat_last=db.execute('SELECT MAX(created) FROM meczup_conversation').fetchone()[0] \
                     if db.execute("SELECT 1 FROM sqlite_master WHERE name='meczup_conversation'").fetchone() else ''
                 return {
@@ -3017,7 +3031,7 @@ class Handler(BaseHTTPRequestHandler):
                         'gemini':bool(API_KEY),
                         'default_model':live_default_gemini_model(prefer_pro=True) if API_KEY else '',
                         'connected_accounts':len([a for a in social_items if a.get('connected')]),
-                        'pending_total':approvals_total,
+                        'pending_total':phone_approvals,
                         'active_chains':len(active_chains),
                     },
                 }
@@ -5693,8 +5707,7 @@ class Handler(BaseHTTPRequestHandler):
                 if db.execute("SELECT 1 FROM sqlite_master WHERE name='trust_units'").fetchone() else 0
             )
             # L7 (K3): üst çubuk Bugün ve telefonla aynı sayıyı gösterir (tek sunucu sayısı).
-            approvals_total = 0 if phone else onay_sayisi.total(today_queue(db, '', bool(API_KEY))['items'],
-                                                                  onay_sayisi.room_cards(db))
+            approval_count = 0 if phone else approvals_total(db)
             agent_jobs = [] if phone else ajan_isleri.listing(db)
             live_status = {} if phone else desk_overview.live_status(db, tasks)
             if live_status:
@@ -5737,7 +5750,7 @@ class Handler(BaseHTTPRequestHandler):
                          'pendingSpecialistSuggestions': pending_spec_suggestions,
                          'pendingSkillGrowth': pending_skill_growth,
                          'pendingTrustSuggestions': pending_trust,
-                         'approvalsTotal': approvals_total,
+                         'approvalsTotal': approval_count,
                          'agentJobs': agent_jobs,
                          'connectedSocialCount': connected_social,
                          'liveStatus': live_status, 'modelStatus': model_state,
