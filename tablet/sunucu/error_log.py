@@ -155,6 +155,14 @@ def local_reason(exc):
         return 'İstek beklenmeyen biçimde geldi.'
     if isinstance(exc, FileNotFoundError):
         return 'Gerekli bir dosya bulunamadı.'
+    try:
+        from urllib.error import HTTPError, URLError
+    except ImportError:  # pragma: no cover
+        HTTPError = URLError = ()
+    if HTTPError and isinstance(exc, HTTPError):
+        return f'Karşı sunucu HTTP {exc.code} hatası döndürdü.'
+    if URLError and isinstance(exc, URLError):
+        return plain(str(getattr(exc, 'reason', '') or exc)) if _RAW.search(str(exc)) else 'Ağa ulaşılamadı.'
     if isinstance(exc, (TimeoutError,)):
         return 'Bağlantı zaman aşımına uğradı.'
     if isinstance(exc, ConnectionError):
@@ -165,6 +173,48 @@ def local_reason(exc):
         if isinstance(exc, PermissionError):
             return 'Dosyaya erişim izni yok.'
         return 'Dosya ya da ağ işlemi tamamlanamadı.'
+    return 'Beklenmeyen bir hata oluştu.'
+
+
+# L15 (Ö59): "Türkçe seçiliyse her şey Türkçe". Sistemden gelen ham İngilizce hata metni
+# ("[Errno -2] Name or service not known", "<urlopen error …>", "URLError") ekrana böyle çıkmaz.
+_RAW = re.compile(r'\[Errno|urlopen error|HTTP Error|\b[A-Z][A-Za-z]*(?:Error|Exception)\b|timed out|'
+                  r'Name or service|nodename|getaddrinfo|Temporary failure|Connection (?:refused|reset|aborted)|'
+                  r'Broken pipe|Network is unreachable|No route to host|CERTIFICATE|SSL|No space left|'
+                  r'Permission denied|No such file', re.I)
+_PLAIN = (
+    (re.compile(r'HTTP Error (\d{3})|HTTP (\d{3})'), None),
+    (re.compile(r'Name or service|nodename|getaddrinfo|Temporary failure in name|gaierror', re.I),
+     'Adres bulunamadı (ağ yok ya da adres yanlış).'),
+    (re.compile(r'timed out|Timeout', re.I), 'Bağlantı zaman aşımına uğradı.'),
+    (re.compile(r'Connection refused|ConnectionRefused', re.I), 'Karşı sunucu bağlantıyı reddetti.'),
+    (re.compile(r'Connection reset|Connection aborted|ConnectionReset|ConnectionAborted|Broken ?pipe', re.I),
+     'Bağlantı koptu.'),
+    (re.compile(r'CERTIFICATE|SSL', re.I), 'Güvenli bağlantı kurulamadı (sertifika).'),
+    (re.compile(r'Network is unreachable|No route to host|urlopen error|URLError', re.I), 'Ağa ulaşılamadı.'),
+    (re.compile(r'No space left', re.I), 'Cihazda yer kalmadı.'),
+    (re.compile(r'Permission denied|PermissionError', re.I), 'Dosyaya erişim izni yok.'),
+    (re.compile(r'No such file|FileNotFoundError', re.I), 'Gerekli bir dosya bulunamadı.'),
+    (re.compile(r'JSONDecodeError|Expecting value|ParseError|not well-formed', re.I),
+     'Gelen cevap beklenen biçimde değildi.'),
+    (re.compile(r'\bOSError\b|\[Errno'), 'Dosya ya da ağ işlemi tamamlanamadı.'),
+)
+
+
+def plain(value):
+    """Ekrana gidecek tek satır Türkçe neden. Hata nesnesi ya da saklanmış metin alır; Atölye'nin kendi
+    Türkçe cümlesi olduğu gibi kalır, ham sistem metni Türkçe karşılığına çevrilir."""
+    if isinstance(value, BaseException):
+        return local_reason(value)
+    text = ' '.join(str(value or '').split())
+    if not text or not _RAW.search(text):
+        return text
+    for pattern, reason in _PLAIN:
+        hit = pattern.search(text)
+        if hit:
+            if reason is None:
+                return f'Karşı sunucu HTTP {hit.group(1) or hit.group(2)} hatası döndürdü.'
+            return reason
     return 'Beklenmeyen bir hata oluştu.'
 
 

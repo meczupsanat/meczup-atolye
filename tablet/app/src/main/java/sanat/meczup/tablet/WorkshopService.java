@@ -308,6 +308,7 @@ public final class WorkshopService extends Service {
             // Keep the original data. Only Atölye's own Turkish ValueError text reaches the screen;
             // other failures stay generic so file details are never exposed.
             reason = importReason(failure);
+            if (reason.isEmpty()) CrashLog.caught(new File(getFilesDir(), "Meczup"), "yedek içe aktarma", failure);
         } finally {
             if (archive != null) archive.delete();
         }
@@ -349,6 +350,8 @@ public final class WorkshopService extends Service {
             saved = true;
         } catch (Exception | LinkageError failure) {
             reason = importReason(failure);
+            // L15 (Ö52): Atölye'nin kendi Türkçe nedeni yoksa asıl hata yutulmaz, hata kaydına gider.
+            if (reason.isEmpty()) CrashLog.caught(new File(getFilesDir(), "Meczup"), "yedek dışa aktarma", failure);
             try {
                 DocumentsContract.deleteDocument(getContentResolver(), uri);
             } catch (Exception ignoredDelete) {

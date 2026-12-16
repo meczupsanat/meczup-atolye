@@ -789,10 +789,12 @@ def cycle(database, data_dir, *, drive_token=None, conditions=android_conditions
                 return {'kind': 'restore_waiting', 'set': set_id}
             summary = run_backup(database, data_dir, store, secret, set_id, now=now, version=version)
         except Exception as exc:
-            message = ' '.join(str(exc).split())[:200] or type(exc).__name__
+            import error_log  # L15 (Ö59): ekranda Türkçe neden; hata kaydına asıl metin
+            raw = ' '.join(str(exc).split())[:200] or type(exc).__name__
+            message = error_log.plain(raw if str(exc).strip() else exc)
             _update(database, last_try=started, last_error=message, last_wait='')
             if on_error:
-                on_error(message)
+                on_error(raw if raw == message else f'{type(exc).__name__}: {raw}')
             return {'kind': 'error', 'error': message}
         if fallback:
             summary['fallback'] = True

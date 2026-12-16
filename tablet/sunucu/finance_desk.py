@@ -870,6 +870,11 @@ def due(db, now=None):
     return day
 
 
+def _plain(text):
+    import error_log
+    return error_log.plain(text)
+
+
 def cycle(database, *, fetch=None, model_call=None, model_name='', now=None, force=False, evds=None):
     """Günde bir kez: veri çek → sonuçlandır → rapor yaz → öngörüleri kaydet → silsileyle haber."""
     with database() as db:
@@ -880,12 +885,14 @@ def cycle(database, *, fetch=None, model_call=None, model_name='', now=None, for
     utc_today = (now or datetime.now(timezone.utc)).date()
     data, errors = fetch_all(fetch, utc_today, evds)
     with database() as db:
-        _set_meta(db, 'evds_error', errors.get('BIST100', '') if evds else '')
+        import error_log  # L15 (Ö59): sınıf adı (URLError) değil, Türkçe neden
+        _set_meta(db, 'evds_error', error_log.plain(errors.get('BIST100', '')) if evds else '')
     with database() as db:
         db.execute('BEGIN IMMEDIATE')
         if not data:
             _set_meta(db, 'last_failure', (now or datetime.now(timezone.utc)).isoformat())
-            _set_meta(db, 'last_error', 'Veri kaynaklarına ulaşılamadı: ' + ', '.join(sorted(set(errors.values())))[:200])
+            reasons = sorted({error_log.plain(v).rstrip('.') for v in errors.values()})
+            _set_meta(db, 'last_error', ('Veri kaynaklarına ulaşılamadı: ' + ', '.join(reasons) + '.')[:200])
             return {'ok': False, 'errors': errors}
         store_series(db, data)
         settled = settle(db, utc_today)
@@ -983,7 +990,7 @@ def overview(db):
     return {'report': _report_view(latest, db) if latest else None, 'reports': reports,
             'open': open_rows, 'done': done_rows, 'karne': card, 'karne_line': karne_line(card),
             'snapshot': snapshot(db), 'sources': SOURCES, 'unavailable': UNAVAILABLE,
-            'last_error': _meta(db, 'last_error'),
+            'last_error': _plain(_meta(db, 'last_error')),
             'scope': 'Al-sat yok: öngörü ve öneriler kayıt ve öğrenme içindir; emir gönderilmez.'}
 
 

@@ -1168,8 +1168,9 @@ def proactive_cycle(database, *, model_call=None, model_call_by_tier=None, now=N
 def list_agenda_feeds(db):
     if not db.execute("SELECT 1 FROM sqlite_master WHERE name='character_agenda_feeds'").fetchone():
         return []
+    import error_log
     return [
-        {**dict(r), 'enabled': bool(r['enabled'])}
+        {**dict(r), 'enabled': bool(r['enabled']), 'last_error': error_log.plain(r['last_error'])}
         for r in db.execute('SELECT * FROM character_agenda_feeds ORDER BY enabled DESC, name ASC').fetchall()
     ]
 
@@ -1243,8 +1244,9 @@ def scan_agenda_feeds(database, *, force=False, fetcher=None, now=None, limit=3,
             items = studio_automation.parse_feed(raw)
             err = ''
         except Exception as exc:
+            import error_log
             items = []
-            err = str(exc)[:300]
+            err = error_log.plain(exc)[:300]  # L15 (Ö59): ekrana Türkçe neden, ham sistem metni değil
             errors.append({'feed': feed['id'], 'error': err})
         with database() as db:
             db.execute('BEGIN IMMEDIATE')

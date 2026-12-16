@@ -2662,6 +2662,8 @@ def worker(stop=None):
                 process(task)
             except Exception as exc:
                 message = str(exc) if isinstance(exc, RuntimeError) else 'İş tamamlanamadı.'
+                if not isinstance(exc, RuntimeError):  # L15: asıl neden kayda (RuntimeError zaten sahibe söylenir)
+                    background_failure('Ajan görevi', exc, location='worker')
                 with database() as db:
                     db.execute("UPDATE tasks SET state='Hata', result=? WHERE id=?", (message, task['id']))
                     add_event(db, task['id'], 'Meczup', 'Sen', message)
@@ -3551,7 +3553,7 @@ class Handler(BaseHTTPRequestHandler):
                 if line:
                     chain_voice.say(db, conversation, 'zamanli:' + run, line)
         except (sqlite3.Error, ValueError) as exc:
-            print('Zamanlı iş kaydı: ' + str(exc)[:300], file=sys.stderr)
+            background_failure('Zamanlı iş kaydı', exc, location='repeat_note')
 
     def result_reply_action(self, db, message, conversation):
         """M26: mesaj, sohbete gelmiş bir sonuca verilen cevap mı? (0 token, kuralla)"""
@@ -6257,26 +6259,26 @@ def research_worker(stop=None):
                         root=asset_root(),
                         stop=stop,
                     )
-                except Exception:
-                    pass
+                except Exception as exc:
+                    background_failure('Tasarı radarı', exc, location='research_worker')
             if not stop.is_set():
                 try:
                     character_engine.scan_room_open_research(database,rooms_per_cycle=3,stop=stop)
-                except Exception:
-                    pass
+                except Exception as exc:
+                    background_failure('Oda taraması', exc, location='research_worker')
             if not stop.is_set():
                 try:
                     character_engine.scan_agenda_feeds(database,limit=2,stop=stop)
-                except Exception:
-                    pass
+                except Exception as exc:
+                    background_failure('Ek RSS kaynakları', exc, location='research_worker')
             if not stop.is_set():
                 with database() as db:
                     status = read_feed_watch(db)
                 cutoff = datetime.now(timezone.utc) - timedelta(minutes=30)
                 if status['enabled'] and (not status['checked'] or datetime.fromisoformat(status['checked']) <= cutoff):
                     update_feed()
-        except sqlite3.Error:
-            pass
+        except sqlite3.Error as exc:
+            background_failure('Kaynak taraması', exc, location='research_worker')
         stop.wait(30)
 
 
@@ -6306,8 +6308,8 @@ def kendiliginden_kurtar():
         KENDILIGINDEN_DENENDI.add(key)
         try:
             run();tried.append(key)
-        except (OSError, sqlite3.Error, ValueError, KeyError):
-            pass
+        except (OSError, sqlite3.Error, ValueError, KeyError) as exc:
+            background_failure('Dış iş kurtarma · ' + key.split(':', 1)[0], exc, location='kendiliginden_kurtar')
     return tried
 
 
@@ -6318,7 +6320,7 @@ def reporting_worker(stop=None):
         try:
             social_accounts.refresh_due_accounts(database, DB.parent)
         except (sqlite3.Error, ValueError, OSError, RuntimeError) as exc:
-            print('Sosyal hesap yenileme döngüsü ertelendi: ' + type(exc).__name__, file=sys.stderr)
+            background_failure('Sosyal hesap yenileme', exc, location='reporting_worker')
         if stop.is_set():
             break
         try:
@@ -6343,13 +6345,13 @@ def reporting_worker(stop=None):
             kendiliginden_kurtar()  # M17-c4
             episode_feedback.cycle(database,asset_root(),YOUTUBE,stop)
         except (sqlite3.Error,ValueError,OSError,RuntimeError) as exc:
-            print('Raporlama/dil aktarımı döngüsü ertelendi: '+type(exc).__name__, file=sys.stderr)
+            background_failure('Raporlama ve dil aktarımı', exc, location='reporting_worker')
         if stop.is_set():
             break
         try:
             episode_promotion.cycle(database,asset_root(),stop)
         except (sqlite3.Error,ValueError,OSError,RuntimeError) as exc:
-            print('Yerel organik hazırlık döngüsü ertelendi: '+type(exc).__name__, file=sys.stderr)
+            background_failure('Yerel organik hazırlık', exc, location='reporting_worker')
         if stop.is_set():
             break
         try:
@@ -6378,7 +6380,7 @@ def reporting_worker(stop=None):
                     (lambda prompt: ask_gemini(resolve_live_gemini_tier('lite'), prompt, subject='memory-digest',
                                                purpose='Haftalık hafıza özeti')) if API_KEY else None))
         except (sqlite3.Error, ValueError, OSError, RuntimeError) as exc:
-            print('Karakter/yorum otomasyon döngüsü ertelendi: ' + type(exc).__name__, file=sys.stderr)
+            background_failure('Gündem ve yorum döngüsü', exc, location='reporting_worker')
         stop.wait(60)
 
 
@@ -6571,7 +6573,7 @@ def finance_worker(stop=None):
         try:
             finance_cycle()
         except (sqlite3.Error, OSError, ValueError, RuntimeError) as exc:
-            print('Finans masası: ' + str(exc)[:300], file=sys.stderr)
+            background_failure('Finans masası', exc, location='finance_worker')
         stop.wait(600)
 
 
@@ -6586,11 +6588,11 @@ def backup_worker(stop=None):
             backup_questions()  # L9: parola ya da Google eksikse Meczup sorar
             nightly_backup.restore_test(database, DB.parent, drive_token=drive_token_fn())  # S29: bir kez
         except (sqlite3.Error, OSError, ValueError, RuntimeError) as exc:
-            print('Gece yedeği: ' + str(exc)[:300], file=sys.stderr)
+            background_failure('Gece yedeği', exc, location='backup_worker')
         try:
             night_learning_cycle()  # GEL-026-B4: ağır öğrenme gündüz değil gece
         except (sqlite3.Error, OSError, ValueError, RuntimeError) as exc:
-            print('Gece öğrenmesi: ' + str(exc)[:300], file=sys.stderr)
+            background_failure('Gece öğrenmesi', exc, location='backup_worker')
         schedule_tick()
         stop.wait(300)
 
@@ -6615,8 +6617,43 @@ def schedule_tick(now=None):
                            if API_KEY else None)
         return missed
     except (sqlite3.Error, OSError, ValueError, RuntimeError) as exc:
-        print('Zamanlı iş izleyicisi: ' + str(exc)[:300], file=sys.stderr)
+        background_failure('Zamanlı iş izleyicisi', exc, location='schedule_tick')
         return []
+
+
+_BACKGROUND_SEEN, _BACKGROUND_SEEN_LOCK = {}, threading.Lock()
+
+
+def _network_only(exc):
+    """Ağ yokken (tablet Wi-Fi'sız, telefon hücresel) olan bağlantı hatası Atölye'nin kusuru değil."""
+    import socket
+    if isinstance(exc, urllib.error.HTTPError):
+        return False
+    if isinstance(exc, urllib.error.URLError):
+        return True
+    return isinstance(exc, (ConnectionError, TimeoutError, socket.gaierror, socket.timeout))
+
+
+def background_failure(label, exc, *, location=''):
+    """L15 (Tur 7 yutulan hatalar): arka plan döngüsünde yakalanan hata sessiz kalmaz, hata kaydına
+    (Gelişim → Hata kaydı) "Arka plan işi" kökeniyle yazılır; aynı hata sayaç artırır. Yalnız ağın
+    olmaması kayda girmez (döngü zaten sonra yeniden dener). Kayıt hiçbir zaman döngüyü düşürmez."""
+    print(label + ': ' + (str(exc) or type(exc).__name__)[:300], file=sys.stderr)
+    if _network_only(exc):
+        return None
+    key, moment = (label, type(exc).__name__), time.monotonic()
+    with _BACKGROUND_SEEN_LOCK:  # sık dönen döngü (yayın işçisi 2 sn) kaydı her turda yazmasın
+        if moment - _BACKGROUND_SEEN.get(key, -1e9) < 300:
+            return None
+        _BACKGROUND_SEEN[key] = moment
+    try:
+        with database() as db:
+            frames = error_log.traceback.extract_tb(exc.__traceback__) if exc.__traceback__ else []
+            stack = '\n'.join(f'{f.filename.rsplit("/", 1)[-1]}:{f.lineno} {f.name}' for f in frames[-12:])
+            return error_log.record(db, origin='worker', message=f'{label}: {type(exc).__name__}: {exc}',
+                                    stack=stack, location=location or label)
+    except Exception:
+        return None
 
 
 def fetch_pricing_page():
@@ -6639,7 +6676,13 @@ def price_watch_tick(now=None, fetch=None):
             db.execute('BEGIN IMMEDIATE')
             return price_watch.compare(db, prices, catalog, now)
     except (OSError, ValueError, sqlite3.Error, urllib.error.URLError) as exc:
-        print('Fiyat denetimi: ' + str(exc)[:200], file=sys.stderr)
+        # L15: başarısızlıkta aralık açılır (1 sa, 2, 4… en çok 1 gün); ağ dışı hata kayda düşer.
+        try:
+            with database() as db:
+                price_watch.failed(db, now)
+        except sqlite3.Error:
+            pass
+        background_failure('Fiyat denetimi', exc, location='price_watch_tick')
         return []
 
 
@@ -6661,7 +6704,7 @@ def update_check_tick(now=None, fetch=None, android=None):
             db.execute('BEGIN IMMEDIATE')
             return guncelleme.record(db, result, now, error)
     except sqlite3.Error as exc:
-        print('Sürüm denetimi: ' + str(exc)[:200], file=sys.stderr)
+        background_failure('Sürüm denetimi', exc, location='update_check_tick')
         return None
 
 
@@ -6722,28 +6765,28 @@ def personal_worker(stop=None):
                 if not isinstance(step,dict) or step.get('kind') in ('idle','position_busy','waiting'):
                     break
             except (sqlite3.Error,OSError,ValueError,RuntimeError) as exc:
-                print('Kişisel çalışma döngüsü: '+str(exc)[:400],file=sys.stderr)
+                background_failure('Kişisel çalışma döngüsü', exc, location='personal_worker')
                 break
         try:
             final_read_cycle()
         except (sqlite3.Error,OSError,ValueError,RuntimeError) as exc:
-            print('Meczup son paket okuması: '+str(exc)[:400],file=sys.stderr)
+            background_failure('Meczup son paket okuması', exc, location='personal_worker')
         try:  # GEL-026-D1: vakti gelen zamanlı iş (her pazartesi bülten…) Meczup işi olarak yeniden açılır
             with database() as db:
                 db.execute('BEGIN IMMEDIATE')
                 zamanli_is.cycle(db)
         except (sqlite3.Error,OSError,ValueError,RuntimeError) as exc:
-            print('Zamanlı işler: '+str(exc)[:400],file=sys.stderr)
+            background_failure('Zamanlı işler', exc, location='personal_worker')
         try:
             plan_wait_cycle()
         except (sqlite3.Error,OSError,ValueError,RuntimeError) as exc:
-            print('Meczup bekleyen planlar: '+str(exc)[:400],file=sys.stderr)
+            background_failure('Meczup bekleyen planlar', exc, location='personal_worker')
         try:  # duran iş sessiz kalmaz: haber + işlenmemiş istekte kendiliğinden yeniden deneme
             with database() as db:
                 db.execute('BEGIN IMMEDIATE')
                 stopped_runs.cycle(db)
         except (sqlite3.Error,OSError,ValueError,RuntimeError) as exc:
-            print('Duran işler: '+str(exc)[:400],file=sys.stderr)
+            background_failure('Duran işler', exc, location='personal_worker')
         suno_tick()
         stop.wait(1)
 
@@ -7197,11 +7240,13 @@ def publication_worker_cycle():
         publication_tick()
         calendar_tick()
         dis_servisler.run_mirrors(database, DB.parent, asset_root())
-    except sqlite3.Error:
+    except sqlite3.Error as exc:
         error = 'Takvim veritabanı işlemi tamamlanamadı.'
+        background_failure('Yayın takvimi', exc, location='publication_worker')
     except Exception as exc:
-        # Error text from a provider can include account or request details.
+        # Error text from a provider can include account or request details (kayıt ayıklanarak yazılır).
         error = 'Beklenmeyen işçi hatası · ' + type(exc).__name__
+        background_failure('Yayın ve takvim işçisi', exc, location='publication_worker')
     else:
         with publication_health_lock:
             publication_health.update(started_at=None, last_success=studio.stamp(), consecutive_errors=0)
