@@ -179,6 +179,7 @@ import social_accounts
 import autonomy_policy
 import butce_asimi
 import kota_saati
+import platform_gundem
 import character_engine
 import sohbet_eylem
 import meczup_ihtiyac
@@ -673,6 +674,7 @@ def initialize():
         social_accounts.initialize(db)
         autonomy_policy.initialize(db)
         character_engine.initialize(db)
+        platform_gundem.initialize(db)  # L21 (soru 5)
         community_sync.initialize(db)
         dubbing_studio.initialize(db)
         upgrade_guard.initialize(db)
@@ -4172,8 +4174,8 @@ class Handler(BaseHTTPRequestHandler):
                 allow_ai = data.get('use_ai', True) is not False
                 auto_tier_fn=(lambda tier,prompt:ask_gemini(resolve_live_gemini_tier(tier),prompt,purpose='Meczup Gündem Araştırması')) if (API_KEY and allow_ai) else None
                 free_fn=(lambda prompt:call_free_research_model(prompt,purpose='Oda Açık Araştırması')) if allow_ai else None
-                room_res=character_engine.scan_room_open_research(database,force=True,rooms_per_cycle=int(data.get('rooms_per_cycle') or 2)) if (data.get('fetch',True) is not False and data.get('include_rooms',True) is not False) else {'rooms_scanned':0,'events':0,'rooms':[],'errors':[]}
-                scan_res=character_engine.scan_agenda_feeds(database,force=True) if data.get('fetch',True) is not False else {'scanned':0,'events':0,'errors':[]}
+                room_res=character_engine.scan_room_open_research(database,force=True,rooms_per_cycle=int(data.get('rooms_per_cycle') or 2),free_model_call=free_fn) if (data.get('fetch',True) is not False and data.get('include_rooms',True) is not False) else {'rooms_scanned':0,'events':0,'rooms':[],'errors':[]}
+                scan_res=character_engine.scan_agenda_feeds(database,force=True,free_model_call=free_fn) if data.get('fetch',True) is not False else {'scanned':0,'events':0,'errors':[]}
                 synth_res=character_engine.agenda_research_cycle(database,model_call_by_tier=auto_tier_fn,free_model_call=free_fn,root=asset_root())
                 return {**scan_res,'rooms_scanned':room_res.get('rooms_scanned',0),'scanned_rooms':room_res.get('rooms',[]),'events':scan_res.get('events',0)+room_res.get('events',0),**synth_res}
             if action=='room_research_scan_now':
@@ -4184,7 +4186,7 @@ class Handler(BaseHTTPRequestHandler):
                 target_rooms=data.get('rooms') if isinstance(data.get('rooms'),list) else None
                 room_res=character_engine.scan_room_open_research(
                     database,force=True,room=target_room,rooms=target_rooms,
-                    rooms_per_cycle=int(data.get('rooms_per_cycle') or 10),
+                    rooms_per_cycle=int(data.get('rooms_per_cycle') or 10),free_model_call=free_fn,
                 ) if data.get('fetch',True) is not False else {'rooms_scanned':0,'events':0,'rooms':[],'errors':[]}
                 synth_res=character_engine.agenda_research_cycle(database,model_call_by_tier=auto_tier_fn,free_model_call=free_fn,root=asset_root())
                 return {**room_res,**synth_res}
@@ -6269,16 +6271,8 @@ def research_worker(stop=None):
                     )
                 except Exception as exc:
                     background_failure('Tasarı radarı', exc, location='research_worker')
-            if not stop.is_set():
-                try:
-                    character_engine.scan_room_open_research(database,rooms_per_cycle=3,stop=stop)
-                except Exception as exc:
-                    background_failure('Oda taraması', exc, location='research_worker')
-            if not stop.is_set():
-                try:
-                    character_engine.scan_agenda_feeds(database,limit=2,stop=stop)
-                except Exception as exc:
-                    background_failure('Ek RSS kaynakları', exc, location='research_worker')
+            # L21 (soru 3): tek tarama. Odalar sürekli taramaz (bir işte gerekince o iş için arar); genel gündem
+            # kaynakları Araştırmacı'nın taramasına katıldı, ayrı ve süzgeçsiz okunmaz.
             if not stop.is_set():
                 with database() as db:
                     status = read_feed_watch(db)
@@ -6337,6 +6331,7 @@ def reporting_worker(stop=None):
             kampanya_sonuc.cycle(database, YOUTUBE, stop)  # M22: kampanya sonucunu Meczup yazar, sahip onaylar
             once_sonra.cycle(database, YOUTUBE, stop)  # M19: kapak/başlık/açıklama değişince önce/sonra tek satır
             social_metrics.cycle(database, asset_root(), SOCIAL_METRICS, stop)  # M21-c: Instagram/X/TikTok ölçümü bağlı hesaptan
+            platform_gundem.cycle(database, DB.parent)  # L21 (soru 5): platform ajanları kendi gündemini getirir
             once_sonra.social_cycle(database, SOCIAL_METRICS, stop)  # M28: metin/kapak değişince önce/sonra tek satır
             vade.cycle(database, stop)  # M29: ödeme/tahsilat vadesi yaklaşınca/geçince tek satır
             aykiri_basari.cycle(database, YOUTUBE, stop)  # GEL-026-D2: Esin kaynaklarında kanal ortancasına göre sıçrama

@@ -147,6 +147,10 @@ def _google(db, folder):
     errors = [a['error'] for a in accounts if a['error']]
     if errors:
         state, line = 'hata', (google['google'] or 'Google') + ' · ' + errors[0]
+    if accounts:  # L21 (soru 5): YouTube ajanının getirdiği gündem
+        import platform_gundem
+        agenda = platform_gundem.status_line(db, 'YouTube')
+        line += (' · ' + agenda) if agenda else ''
     last = _last_publication(db, 'YouTube')
     cal = google.get('calendar') or {}
     if cal.get('last') and (not last or cal['last'] > last['at']):
@@ -165,6 +169,10 @@ def _platform(db, folder, provider):
             line += f' · +{len(accounts) - 1} oda hesabı'
     else:
         state, line = 'bagli_degil', ''
+    if accounts:  # L21 (soru 5): platform ajanının gündemi okunuyor mu, okunamıyorsa neden
+        import platform_gundem
+        agenda = platform_gundem.status_line(db, NAMES[provider])
+        line += (' · ' + agenda) if agenda else ''
     return _row(provider, NAMES[provider], state, line, last=_last_publication(db, NAMES[provider]),
                 provider=provider, accounts=accounts,
                 client_known=bool(remembered_client(db, folder, provider).get('client_id')))
