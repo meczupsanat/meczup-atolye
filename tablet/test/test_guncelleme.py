@@ -114,6 +114,90 @@ class UpdateCheckTests(unittest.TestCase):
             self.assertEqual(guncelleme._token(temp), 'github_pat_' + 'y' * 30)
 
 
+class PrivateRepoTests(unittest.TestCase):
+    """L13 (Ö55): depo Private olunca sürüm denetimi susmaz; hatası Bugün'e tek satır düşer."""
+
+    def test_private_repo_errors_say_what_the_token_needs(self):
+        self.assertEqual(guncelleme.http_reason(404, False), guncelleme.NO_ACCESS)
+        self.assertEqual(guncelleme.http_reason(404, True), guncelleme.NO_PERMISSION)
+        self.assertEqual(guncelleme.http_reason(403, True), guncelleme.NO_PERMISSION)
+        self.assertEqual(guncelleme.http_reason(401, True), guncelleme.BAD_TOKEN)
+        limited = guncelleme.http_reason(403, False, {'x-ratelimit-remaining': '0'})
+        self.assertIn('okuma sınırı', limited)
+        self.assertFalse(guncelleme.needs_owner(limited))
+        self.assertTrue(all(guncelleme.needs_owner(e) for e in guncelleme.OWNER_ERRORS))
+        self.assertIn('Actions ve Contents', guncelleme.NO_ACCESS)
+
+    def test_http_error_from_github_becomes_the_owner_sentence(self):
+        import io
+        import urllib.error
+        from unittest import mock
+        error = urllib.error.HTTPError('https://api.github.com/x', 404, 'Not Found', {}, io.BytesIO(b''))
+        with mock.patch('urllib.request.urlopen', side_effect=error):
+            with self.assertRaises(ValueError) as caught:
+                guncelleme._get('https://api.github.com/x')
+            self.assertEqual(str(caught.exception), guncelleme.NO_ACCESS)
+            with self.assertRaises(ValueError) as caught:
+                guncelleme._get('https://api.github.com/x', 'github_pat_' + 'x' * 30)
+            self.assertEqual(str(caught.exception), guncelleme.NO_PERMISSION)
+
+    def test_owner_error_reaches_today_at_once_and_clears_on_success(self):
+        import desk_overview
+        db = fresh_db()
+        guncelleme.record(db, {'version': build_info.VERSION, 'code': build_info.VERSION_CODE}, NOW)
+        guncelleme.record(db, None, NOW + timedelta(hours=6), error=guncelleme.NO_ACCESS)
+        state = guncelleme.status(db, NOW + timedelta(hours=6))
+        self.assertTrue(state['attention'])
+        self.assertEqual(state['latest'], build_info.VERSION)  # son bilinen sürüm hatada silinmez
+        brief = desk_overview.daily_brief(db, NOW + timedelta(hours=6))
+        text = ' '.join(brief['lines']) if isinstance(brief, dict) else str(brief)
+        self.assertEqual(text.count('Yeni sürüm denetimi yapılamadı'), 1)
+        self.assertNotIn('Ayarlar →', text)
+        guncelleme.record(db, {'version': build_info.VERSION, 'code': build_info.VERSION_CODE}, NOW + timedelta(hours=12))
+        self.assertFalse(guncelleme.status(db, NOW + timedelta(hours=12))['attention'])
+
+    def test_network_error_stays_quiet_for_a_day(self):
+        db = fresh_db()
+        guncelleme.record(db, None, NOW, error='<urlopen error [Errno -2] Name or service not known>')
+        guncelleme.record(db, None, NOW + timedelta(hours=18), error='<urlopen error timed out>')
+        self.assertFalse(guncelleme.status(db, NOW + timedelta(hours=18))['attention'])
+        state = guncelleme.status(db, NOW + timedelta(hours=24))
+        self.assertTrue(state['attention'])
+        self.assertIn('bir gündür', state['line'])
+        self.assertIn('kendisi yeniden deniyor', state['line'])
+
+    def test_older_install_without_the_new_column_is_upgraded(self):
+        db = sqlite3.connect(':memory:')
+        db.row_factory = sqlite3.Row
+        db.execute("CREATE TABLE update_checks(id INTEGER PRIMARY KEY CHECK(id=1), checked TEXT NOT NULL, "
+                   "version TEXT NOT NULL DEFAULT '', code INTEGER NOT NULL DEFAULT 0, run_id INTEGER NOT NULL DEFAULT 0, "
+                   "error TEXT NOT NULL DEFAULT '')")
+        db.execute("INSERT INTO update_checks(id,checked,error) VALUES(1,?,?)", (NOW.isoformat(), 'eski'))
+        guncelleme.initialize(db)
+        self.assertIn('Yeni sürüm denetimi yapılamadı', guncelleme.status(db, NOW)['line'])
+
+
+class RetryTests(unittest.TestCase):
+    """L13: "Güncelle"den sonra sürüm kurulmadıysa satır bir süre sonra yeniden açılır (tek dokunuş tekrar denenir)."""
+
+    def test_unfinished_update_reopens_after_a_while(self):
+        db = fresh_db()
+        newer = {'version': '0.87-test.1', 'code': build_info.VERSION_CODE + 1}
+        key = guncelleme.record(db, newer, NOW)
+        owner_actions.decide(db, 'oto:' + key, 'apply')
+        decided = db.execute('SELECT decided FROM owner_actions WHERE id=?', (key,)).fetchone()[0]
+        when = datetime.fromisoformat(decided)
+        self.assertIsNone(guncelleme.record(db, newer, when + timedelta(hours=1)))
+        again = guncelleme.record(db, newer, when + timedelta(hours=guncelleme.RETRY_HOURS, minutes=1))
+        self.assertTrue(again)
+        item = next(i for i in owner_actions.pending(db, 'tablet') if i['remedy'] == 'guncelleme')
+        self.assertIn('Önceki “Güncelle” bu sürümü kurmadı', item['detail'])
+        self.assertFalse(owner_actions.notices(db))  # "Termux'ta başladı" bildirimi de kalkar
+        # Kurulunca hiçbir satır kalmaz.
+        guncelleme.record(db, {'version': '0.87-test.1', 'code': build_info.VERSION_CODE}, when + timedelta(hours=9))
+        self.assertFalse(owner_actions.pending(db, 'tablet'))
+
+
 class UpdateWiringTests(unittest.TestCase):
     def test_tick_runs_only_on_android_and_records_result(self):
         import atolye

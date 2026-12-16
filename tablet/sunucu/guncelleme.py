@@ -11,6 +11,10 @@ dokunmaz; elle kalan tek şey Android'in "Güncelle" onayıdır.
 
 Ağ okuması salt okumadır (0 token). Depo gizliyse GitHub bağlantısındaki belirteç kullanılır; belirteç yalnız okuma
 için başlığa girer, hiçbir şey yazılmaz.
+
+L13 (Ö55): depo Private olunca kimliksiz okuma 404 alır. Bağlantıdaki ince ayarlı belirtecin Issues yazmanın yanında
+"Actions: Read" ve "Contents: Read" izni de taşıması gerekir; eksikse denetim susmaz, Bugün'e tek satır düşer
+(``attention``). Geçici hata (ağ yok) ancak bir gün boyunca sürerse satır olur.
 """
 import json
 import re
@@ -26,13 +30,27 @@ BRANCH = 'main'
 SOURCE = 'tablet/sunucu/build_info.py'
 API = 'https://api.github.com'
 CHECK_HOURS = 6
+QUIET_HOURS = 24  # L13: geçici ağ hatası bu süre dolmadan Bugün'e düşmez
+RETRY_HOURS = 2   # L13: "Güncelle"den sonra sürüm hâlâ kurulmadıysa satır bu süreden sonra yeniden açılır
+# L13: sahibin bir şey yapması gereken hatalar (Bugün'e hemen düşer); öteki hatalar geçici sayılır.
+NO_ACCESS = 'depo gizli ve GitHub bağlı değil; GitHub bağlantısının belirtecine Actions ve Contents okuma izni gerekir'
+NO_PERMISSION = 'GitHub belirtecinin bu depoda Actions ve Contents okuma izni yok'
+BAD_TOKEN = 'GitHub belirteci geçersiz ya da süresi doldu'
+OWNER_ERRORS = (NO_ACCESS, NO_PERMISSION, BAD_TOKEN)
 VERSION_RE = re.compile(r'^[0-9A-Za-z][0-9A-Za-z.\-]{0,31}$')
 
 
 def initialize(db):
     db.execute('CREATE TABLE IF NOT EXISTS update_checks(id INTEGER PRIMARY KEY CHECK(id=1), checked TEXT NOT NULL, '
                "version TEXT NOT NULL DEFAULT '', code INTEGER NOT NULL DEFAULT 0, run_id INTEGER NOT NULL DEFAULT 0, "
-               "error TEXT NOT NULL DEFAULT '')")
+               "error TEXT NOT NULL DEFAULT '', failing_since TEXT NOT NULL DEFAULT '')")
+    columns = {r[1] for r in db.execute('PRAGMA table_info(update_checks)')}
+    if 'failing_since' not in columns:  # L13: eski kurulum
+        db.execute("ALTER TABLE update_checks ADD COLUMN failing_since TEXT NOT NULL DEFAULT ''")
+
+
+def needs_owner(error):
+    return str(error or '').startswith(OWNER_ERRORS)
 
 
 def on_android():
@@ -81,10 +99,19 @@ def _get(url, token='', raw=False):
         with urllib.request.urlopen(request, timeout=20) as response:
             body = response.read(1_000_000)
     except urllib.error.HTTPError as exc:
-        reason = {401: 'GitHub belirteci geçersiz', 403: 'GitHub okuma sınırı doldu ya da izin yok',
-                  404: 'depo görünmüyor (gizliyse GitHub bağlantısı gerekir)'}.get(exc.code, f'HTTP {exc.code}')
-        raise ValueError(reason) from None
+        raise ValueError(http_reason(exc.code, bool(token), exc.headers)) from None
     return body.decode('utf-8', 'replace') if raw else json.loads(body)
+
+
+def http_reason(code, with_token, headers=None):
+    """L13: GitHub hatasını sahibin anlayacağı tek cümleye çevirir. Private depo kimliksiz okumada 404 verir."""
+    if code == 401:
+        return BAD_TOKEN
+    if code == 403 and str((headers or {}).get('x-ratelimit-remaining', '')) == '0':
+        return 'GitHub okuma sınırı doldu; Atölye sonra yeniden bakacak'
+    if code in (403, 404):
+        return NO_PERMISSION if with_token else NO_ACCESS
+    return f'GitHub HTTP {code}'
 
 
 def parse_build_info(text):
@@ -113,22 +140,44 @@ def latest(data_dir=None, fetch=None):
 
 
 def record(db, result, now=None, error=''):
-    """Denetim sonucunu yazar; yeni sürüm varsa Bugün'e öneri açar. Döner: açılan önerinin kimliği ya da None."""
+    """Denetim sonucunu yazar; yeni sürüm varsa Bugün'e öneri açar. Döner: açılan önerinin kimliği ya da None.
+    Hata olursa son bilinen sürüm korunur; hatanın ne zamandan beri sürdüğü tutulur (L13)."""
     import owner_actions
     initialize(db)
     now = now or datetime.now(timezone.utc)
     result = result or {}
-    db.execute('INSERT INTO update_checks(id,checked,version,code,run_id,error) VALUES(1,?,?,?,?,?) '
+    if error:
+        db.execute("INSERT INTO update_checks(id,checked,error,failing_since) VALUES(1,?,?,?) "
+                   'ON CONFLICT(id) DO UPDATE SET checked=excluded.checked,error=excluded.error,'
+                   "failing_since=CASE WHEN failing_since='' THEN excluded.failing_since ELSE failing_since END",
+                   (_iso(now), str(error)[:200], _iso(now)))
+        return None
+    db.execute("INSERT INTO update_checks(id,checked,version,code,run_id,error,failing_since) VALUES(1,?,?,?,?,'','') "
                'ON CONFLICT(id) DO UPDATE SET checked=excluded.checked,version=excluded.version,code=excluded.code,'
-               'run_id=excluded.run_id,error=excluded.error',
-               (_iso(now), result.get('version', ''), int(result.get('code') or 0), int(result.get('run_id') or 0),
-                str(error)[:200]))
-    if error or int(result.get('code') or 0) <= build_info.VERSION_CODE:
+               "run_id=excluded.run_id,error='',failing_since=''",
+               (_iso(now), result.get('version', ''), int(result.get('code') or 0), int(result.get('run_id') or 0)))
+    if int(result.get('code') or 0) <= build_info.VERSION_CODE:
         _close_stale(db, '')
         return None
     version = result['version']
     _close_stale(db, version)
-    return owner_actions.offer_update(db, version, now)
+    retry = _unfinished(db, version, now)
+    detail = ('Önceki “Güncelle” bu sürümü kurmadı (Termux’ta durmuş olabilir); yeniden deneyelim mi? ' if retry
+              else '') + owner_actions.UPDATE_DETAIL
+    return owner_actions.offer_update(db, version, now, detail)
+
+
+def _unfinished(db, version, now):
+    """L13: "Güncelle" dendi ama sürüm hâlâ kurulmadıysa (imza parolası yanlış, ağ koptu, Termux kapandı) uygulanmış
+    satır bir süre sonra kapanır, öneri yeniden açılır. Döner: yeniden açılıyorsa True."""
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='owner_actions'").fetchone():
+        return False
+    row = db.execute("SELECT id,decided FROM owner_actions WHERE remedy='guncelleme' AND subject=? AND state='applied' "
+                     'ORDER BY decided DESC LIMIT 1', (version,)).fetchone()
+    if not row or not row['decided'] or row['decided'][:19] > _iso(now - timedelta(hours=RETRY_HOURS))[:19]:
+        return False
+    db.execute("UPDATE owner_actions SET state='superseded' WHERE id=?", (row['id'],))
+    return True
 
 
 def _close_stale(db, keep):
@@ -138,17 +187,31 @@ def _close_stale(db, keep):
                    'AND subject<>?', (keep,))
 
 
-def status(db):
+def status(db, now=None):
+    """Son denetimin durumu. ``attention`` doğruysa ``line`` Bugün'e tek satır olarak düşer (L13)."""
     initialize(db)
+    now = now or datetime.now(timezone.utc)
     row = db.execute('SELECT * FROM update_checks WHERE id=1').fetchone()
     current = {'version': build_info.VERSION, 'code': build_info.VERSION_CODE}
     if not row:
-        return {'current': current, 'checked': '', 'line': 'Henüz yeni sürüm denetimi yapılmadı.'}
+        return {'current': current, 'checked': '', 'line': 'Henüz yeni sürüm denetimi yapılmadı.', 'attention': False}
+    attention = False
     if row['error']:
-        line = 'Son denetim yapılamadı: ' + row['error'] + '.'
+        line = 'Yeni sürüm denetimi yapılamadı: ' + row['error'].rstrip('.') + '.'
+        if needs_owner(row['error']):
+            attention = True
+        else:
+            try:
+                since = datetime.fromisoformat(row['failing_since'])
+            except ValueError:
+                since = now
+            attention = now - since >= timedelta(hours=QUIET_HOURS)
+            if attention:
+                line = 'Yeni sürüm denetimi bir gündür yapılamadı: ' + row['error'].rstrip('.') + \
+                       '; Atölye altı saatte bir kendisi yeniden deniyor.'
     elif row['code'] > build_info.VERSION_CODE:
         line = f"Yeni sürüm {row['version']} hazır."
     else:
         line = 'Atölye güncel.'
-    return {'current': current, 'checked': row['checked'], 'latest': row['version'], 'line': line}
-
+    return {'current': current, 'checked': row['checked'], 'latest': row['version'], 'line': line,
+            'attention': attention}

@@ -161,6 +161,14 @@ def daily_brief(db, now=None):
         elif row and '"fallback": true' in (row['last_summary'] or ''):
             # L2: Google yokken tablet içine geçici yedek alındı; asıl hedef için tek satır.
             lines.append('Gece yedeği şimdilik tablet içinde; Drive’a gitmesi için Google hesabı bağlanmalı.')
+    if _has(db, 'update_checks'):
+        try:  # L13 (Ö55): sürüm denetimi susmasın — sahibin yapacağı bir şey varsa ya da bir gündür yapılamıyorsa tek satır
+            import guncelleme
+            update = guncelleme.status(db, now)
+            if update['attention']:
+                lines.append(update['line'])
+        except Exception:  # noqa: BLE001 — özet satırı Bugün'ü düşürmez
+            pass
     notices = []
     try:
         # S27: yeni modelin fiyatı doğrulanmadı / rolü belirsiz (tek satır); kapanan model taşındı (geri al).

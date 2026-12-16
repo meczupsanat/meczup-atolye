@@ -193,6 +193,8 @@ def _blocked(db, remedy, subject, now):
     rows = db.execute('SELECT state,decided FROM owner_actions WHERE remedy=? AND subject=?', (remedy, subject)).fetchall()
     hold = _iso(now - timedelta(days=HOLD_DAYS))
     for r in rows:
+        if r['state'] == 'superseded':  # yerini yenisine bıraktı (karar değil); L13: kurulmayan güncelleme de
+            continue
         if r['state'] in ('open', 'applied'):
             return True
         if r['decided'] and r['decided'][:19] >= hold[:19]:
@@ -530,16 +532,18 @@ def pending(db, device='tablet'):
     return out
 
 
-def offer_update(db, version, now=None):
+UPDATE_DETAIL = ('GitHub’da doğrulamadan geçti. Termux indirir, özgün anahtarınla imzalar ve Android’in kurulum '
+                 'ekranını açar; verilerin yerinde kalır.')
+
+
+def offer_update(db, version, now=None, detail=UPDATE_DETAIL):
     """Yol haritası 24: yeni sürüm satırı. Açık ya da 30 gün içinde "Hayır" denmiş aynı sürüm yeniden açılmaz."""
     _ready(db)
     now = now or datetime.now(timezone.utc)
     if _blocked(db, 'guncelleme', version, now):
         return None
     spec = REMEDIES['guncelleme']
-    return _open(db, 'guncelleme', 1, 'GitHub’da doğrulamadan geçti. Termux indirir, özgün anahtarınla imzalar ve '
-                                      'Android’in kurulum ekranını açar; verilerin yerinde kalır.',
-                 subject=version, title=spec['title'].format(label=version))
+    return _open(db, 'guncelleme', 1, detail, subject=version, title=spec['title'].format(label=version))
 
 
 def notices(db, limit=3):
