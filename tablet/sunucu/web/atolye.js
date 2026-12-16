@@ -634,7 +634,8 @@ async function refresh() {
       }
       if (firstConnection && typeof window.refreshPersonalHome === 'function') window.refreshPersonalHome();
     }
-    const next = JSON.stringify(data.tasks);
+    window.latestAgentJobs = data.agentJobs || [];  // L7 (K9): ajan kartı
+    const next = JSON.stringify([data.tasks, window.latestAgentJobs]);
     if (next !== signature || liveChanged) { tasks = data.tasks; signature = next; render(); }
   } catch (error) {
     byId('connection').textContent = 'Bağlantı yok';
@@ -1062,15 +1063,26 @@ function jobDateKey(value) {
   return parts.year + '-' + parts.month + '-' + parts.day;
 }
 
-function agentJob(task, showDate = false) {
-  const item = button('', () => {
+// L7 (K9): ajan kartındaki iş — eski ajan görevi ya da sohbetten/Meczup zincirinden verilen ekip işi
+// (``job.chat``: dokununca sonucun döndüğü sohbet açılır).
+function openAgentEntry(entry) {
+  if (!entry.agent) {
     showTasks();
-    const card = Array.from(byId('task-list').children).find(entry => entry.dataset.id === task.id);
+    const card = Array.from(byId('task-list').children).find(item => item.dataset.id === entry.id);
     if (card) {
       card.open = true;
       card.scrollIntoView({block:'nearest'});
     }
-  });
+    return;
+  }
+  const scope = entry.chat ? entry.chat.split(':') : null;
+  if (scope && scope.length === 4 && typeof showConversation === 'function') return showConversation(scope[2], scope[3], scope[1]);
+  if (typeof openTodayItem === 'function') return openTodayItem(entry.run ? {kind: 'hierarchy', id: entry.run, work: entry.work}
+    : {kind: 'team', id: entry.id, work: entry.work});
+}
+
+function agentJob(task, showDate = false) {
+  const item = button('', () => openAgentEntry(task));
   item.className = 'agent-job';
   const status = showDate ? task.state + ' · ' + jobTime.format(new Date(task.created)) : task.state;
   item.append(element('span', task.title), element('small', status));
@@ -1080,21 +1092,24 @@ function agentJob(task, showDate = false) {
 function renderAgentWork(name) {
   const canAssign = activeAgents.has(name);
   const entries = canAssign ? tasks.filter(task => task.roles.includes(agentTaskRole(name))) : [];
+  const teamJobs = (window.latestAgentJobs || []).filter(job => job.agent === name);
   const work = byId('agent-work');
-  const current = entries.filter(task => activeJobStates.has(task.state));
-  work.replaceChildren(...(current.length ? current.map(task => agentJob(task)) : [
-    element('p', canAssign ? 'Şu anda açık iş yok.' : 'Görev akışı henüz bağlı değil.')
+  const current = [...teamJobs.filter(job => job.active).map(job => agentJob(job)),
+    ...entries.filter(task => activeJobStates.has(task.state)).map(task => agentJob(task))];
+  work.replaceChildren(...(current.length ? current : [
+    element('p', canAssign || teamJobs.length ? 'Şu anda açık iş yok.' : 'Görev akışı henüz bağlı değil.')
   ]));
 
   const history = byId('agent-history');
-  history.hidden = !canAssign;
+  history.hidden = !canAssign && !teamJobs.length;
   const date = byId('agent-date').value;
   byId('agent-clear-date').hidden = !date;
-  const earlier = entries.filter(task => !activeJobStates.has(task.state) &&
-    (!date || jobDateKey(task.created) === date));
+  const onDate = created => !date || jobDateKey(created) === date;
+  const earlier = [...teamJobs.filter(job => !job.active && onDate(job.created)).map(job => agentJob(job, true)),
+    ...entries.filter(task => !activeJobStates.has(task.state) && onDate(task.created)).map(task => agentJob(task, true))];
   const list = byId('agent-history-list');
   const scroll = list.scrollTop;
-  list.replaceChildren(...(earlier.length ? earlier.map(task => agentJob(task, true)) : [
+  list.replaceChildren(...(earlier.length ? earlier : [
     element('p', date ? 'Bu tarihte kayıtlı iş yok.' : 'Henüz geçmiş iş yok.')
   ]));
   list.scrollTop = scroll;

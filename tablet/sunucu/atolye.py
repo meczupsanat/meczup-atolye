@@ -51,6 +51,7 @@ import build_info
 import arayuz_turu  # Yol haritası 19: arayüz turu
 import tek_kart  # Yol haritası 20: aynı olay tek kartta
 import onay_sayisi  # L7 (K3): tek onay sayısı
+import ajan_isleri  # L7 (K9): ajan kartında ajana verilen iş
 import kart_gorunum  # Yol haritası 21: görülüp geçilen kart
 import guncelleme  # Yol haritası 24: tek dokunuşla güncelleme
 import acceptance_wizard
@@ -5694,6 +5695,7 @@ class Handler(BaseHTTPRequestHandler):
             # L7 (K3): üst çubuk Bugün ve telefonla aynı sayıyı gösterir (tek sunucu sayısı).
             approvals_total = 0 if phone else onay_sayisi.total(today_queue(db, '', bool(API_KEY))['items'],
                                                                   onay_sayisi.room_cards(db))
+            agent_jobs = [] if phone else ajan_isleri.listing(db)
             live_status = {} if phone else desk_overview.live_status(db, tasks)
             if live_status:
                 live_status['label'] = desk_overview.live_label(live_status)
@@ -5736,6 +5738,7 @@ class Handler(BaseHTTPRequestHandler):
                          'pendingSkillGrowth': pending_skill_growth,
                          'pendingTrustSuggestions': pending_trust,
                          'approvalsTotal': approvals_total,
+                         'agentJobs': agent_jobs,
                          'connectedSocialCount': connected_social,
                          'liveStatus': live_status, 'modelStatus': model_state,
                          'appVersion': build_info.VERSION})

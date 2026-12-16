@@ -176,9 +176,12 @@ def _packages(db, titles, since):
         text = chain_keeper.result_message(found)
         key = f"paket:{row['run']}:{row['revision_round']}"
         if text:
-            if post(db, key, text, limit=chain_keeper.RESULT_LIMIT + 1500):
+            # L7 (K9): oda/ajan sohbetinden verilen işin sonucu yalnız o sohbete döner (Meczup sohbetine ikinci kez değil).
+            if _room_scope(db, row['run']) is not None:
+                if _to_room(db, row['run'], key, text):
+                    posted += 1
+            elif post(db, key, text, limit=chain_keeper.RESULT_LIMIT + 1500):
                 posted += 1
-                _to_room(db, row['run'], key, text)
             import usta  # GEL-026-C3: sonuçtan sonra Meczup'un usta gözü (okuma bittiyse, bir kez)
             if usta.offer(db, row['run'], row['revision_round']):
                 posted += 1
@@ -192,21 +195,30 @@ def _packages(db, titles, since):
         direct = row['supervisor'] and row['supervisor'] != 'Meczup'
         room = row['supervisor'] if direct else ''
         message = f"“{goal}” hazır; eserde."
-        if post(db, key, line(room, titles.get(row['work'], ''), message, ask=False)):
+        if say(db, chain_keeper.conversation_of(db, row['run']) if _room_scope(db, row['run']) else 'meczup',
+               key, line(room, titles.get(row['work'], ''), message, ask=False)):
             posted += 1
     return posted
 
 
-def _to_room(db, run, key, text):
-    """İş bir oda sohbetinden verildiyse sonuç o sohbete de düşer (bir kez)."""
+def _room_scope(db, run):
+    """İş bir oda/ajan sohbetinden verildiyse o sohbetin kapsamı, değilse None."""
     import chain_keeper
     import meczup_intent
     conversation = chain_keeper.conversation_of(db, run)
-    if conversation == 'meczup' or not _has(db, 'conversation'):
-        return False
+    if not conversation or conversation == 'meczup' or not _has(db, 'conversation'):
+        return None
     try:
         scope = meczup_intent.parse_conversation(conversation)
     except ValueError:
+        return None
+    return scope if scope.get('room') else None
+
+
+def _to_room(db, run, key, text):
+    """İş bir oda sohbetinden verildiyse sonuç o sohbete düşer (bir kez)."""
+    scope = _room_scope(db, run)
+    if scope is None:
         return False
     marker = 'bildirim:' + hashlib.sha256(key.encode()).hexdigest()[:40]
     if db.execute('SELECT 1 FROM conversation WHERE id=?', (marker[:64],)).fetchone():

@@ -558,13 +558,16 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   const project = studioSelect([['', 'Genel Atölye (esersiz sohbet)'], ...works.map(work => [work.id, work.title])]);
   const scopeKey = JSON.stringify([room, agent]);
   if (selectedWork && works.some(work => work.id === selectedWork)) project.value = selectedWork;
+  // L7 (K9): yenilemede (gönderdikten sonra) seçili kapsam korunur; "Genel Atölye" sohbeti iş yeni bir eser
+  // açtı diye o esere kaymaz (yoksa ikinci sekme açılır ve sohbet boş görünür).
+  else if (refresh) project.value = '';
   else {
-    let picked = '';
+    let picked = null;
     try {
       const recent = localStorage.getItem('meczup-chat-work-' + scopeKey);
-      if (recent && works.some(work => work.id === recent)) picked = recent;
+      if (recent === '' || (recent && works.some(work => work.id === recent))) picked = recent;
     } catch {}
-    project.value = picked || (works[0]?.id || '');
+    project.value = picked ?? (works[0]?.id || '');
   }
   const scope = {work:project.value, room, agent};
   if (job && scope.work) scope.job = job.id;
