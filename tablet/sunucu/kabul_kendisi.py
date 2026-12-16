@@ -27,7 +27,7 @@ OK, PROBLEM, WAIT = 'ok', 'problem', 'wait'
 AUTO = ('hz-yedek', 'hz-kurulum', 'hz-eserler', 'hz-ayni-ad', 'hz-bekleyen', 's23-bildirim', 's24-bag',
         'k17-kalici', 's4-butce', 'k6-otomatik', 's18-karne', 'su-kredi', 's15-fps', 's15-yavas',
         's11-varsayilan', 's10-rapor', 's10-karne', 's20-kayit', 's21-kutu', 's16-surdur', 's7-ilk',
-        's7-ikinci', 'd7-pil', 's7-zip')
+        's7-ikinci', 'd7-pil', 's7-zip', 's6-serit', 's6-yukle')
 SCREENS = ('s24-kaldir', 'km-bildirim', 's27-bildirim', 'k7-acilis', 's12-ust', 's12-rozet', 's12-bugun',
            's12-eserler', 'ms-bos', 'ms-cip', 'ms-cip-dar', 'k9-yasayan', 'k4-katman', 'k5-sade', 'k12-konusmaci',
            'k11-dil', 's10-geri', 's9-gorunum', 's9-bildirim', 's10-telefon', 's26-geri', 's1-gerekce')
@@ -303,12 +303,48 @@ def _s7_zip(db, ctx):
     return (OK if row['ok'] else PROBLEM), row['line']
 
 
+def _s6_serit(db, ctx):
+    """L14 (Ö7): listenin kapsamları Atölye'nin kendi verisinden okunur; sahibe "gördün mü?" diye sorulmaz."""
+    import memory_seed
+    st = memory_seed.state(db)
+    if st['state'] == 'unavailable':
+        return PROBLEM, 'Başlangıç hafızası okunamadı (hafıza tabloları yok).'
+    seed = memory_seed.items()
+    scopes = {}
+    for item in seed:
+        scopes[item['scope_label']] = scopes.get(item['scope_label'], 0) + 1
+    line = f"{len(seed)} karar kapsamıyla listeleniyor (" + ' · '.join(f'{k} {v}' for k, v in scopes.items()) + ')'
+    if st['state'] == 'pending':
+        return OK, line + '; seçerek yüklenebiliyor, şerit üst çubukta.'
+    return OK, line + f"; sahip {('yükledi' if st['state'] == 'loaded' else 'reddetti')}."
+
+
+def _s6_yukle(db, ctx):
+    """L14 (Ö7): "şerit bir daha çıkmıyor" Atölye'nin kendi kaydıdır: sonuçlandı mı, kararlar etkin ve geri
+    alınabilir mi, Atölye o andan sonra yeniden açıldı mı (açılınca şerit sorulmaz)."""
+    import memory_seed
+    st = memory_seed.state(db)
+    if st['state'] == 'pending':
+        return WAIT, 'Başlangıç hafızasını yükleyince (ya da reddedince) Atölye kendisi doğrular.'
+    if st['state'] == 'unavailable':
+        return PROBLEM, 'Başlangıç hafızası okunamadı (hafıza tabloları yok).'
+    active = _one(db, "SELECT COUNT(*) FROM memory_decisions WHERE seed_no IS NOT NULL AND state='active'") or 0
+    if st['state'] == 'loaded' and not active and st['loaded']:
+        return PROBLEM, 'Yüklenen başlangıç kararları Hafıza’da etkin görünmüyor.'
+    head = (f"{active} başlangıç kararı Hafıza’da etkin, her biri tek dokunuşla geri alınabilir"
+            if st['state'] == 'loaded' else 'Başlangıç hafızası reddedildi, hiçbir karar yüklenmedi')
+    if (_meta(db, 'last_boot') or '') <= (st.get('decided') or ''):
+        return WAIT, head + '; şeridin bir daha çıkmadığı Atölye bir sonraki açılışında doğrulanır.'
+    return OK, head + '; Atölye yeniden açıldı, şerit sorulmadı.'
+
+
 CHECKS = {
     'hz-yedek': _hz_yedek, 'hz-kurulum': _hz_kurulum, 'hz-eserler': _hz_eserler, 'hz-ayni-ad': _hz_ayni_ad,
     'hz-bekleyen': _hz_bekleyen, 's23-bildirim': _s23, 's24-bag': _s24, 'k17-kalici': _k17, 's4-butce': _s4,
     'k6-otomatik': _k6, 's18-karne': _s18, 'su-kredi': _su_kredi, 's15-fps': _s15_fps, 's15-yavas': _s15_yavas,
     's11-varsayilan': _s11, 's10-rapor': _s10_rapor, 's10-karne': _s10_karne, 's20-kayit': _s20, 's21-kutu': _s21,
     's16-surdur': _s16, 's7-ilk': _s7_ilk, 's7-ikinci': _s7_ikinci, 'd7-pil': _d7, 's7-zip': _s7_zip,
+    's6-serit': _s6_serit, 's6-yukle': _s6_yukle,
 }
 assert set(CHECKS) == set(AUTO)
 

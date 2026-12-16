@@ -89,9 +89,9 @@ STEPS = [
     # ------------------------------------------------------------------ İlk açılış bildirimleri
     {'id': 's6-serit', 'group': 'S6', 'device': 'tablet', 'source': '5a S5 (1)',
      'do': 'İlk açılışta üst çubuktaki “Başlangıç hafızası onay bekliyor · 17 karar” şeridini aç.',
-     'see': '17 karar kapsamıyla (kanal geneli / Ses ve Yankı / Eşik / kitap / İz ve Gölge) listeleniyor; seçerek yükleyebiliyorum.'},
+     'see': '17 karar kapsamıyla (kanal geneli / Ses ve Yankı / Eşik / kitap / İz ve Gölge) listeleniyor; seçerek yüklenebiliyor.'},
     {'id': 's6-yukle', 'group': 'S6', 'device': 'tablet', 'source': 'S6',
-     'do': 'Kararları gözden geçirip yükle (ya da istemediklerini reddet). Sonra Atölye’yi kapatıp aç.',
+     'do': 'Kararları gözden geçirip yükle (ya da istemediklerini reddet).',
      'see': 'Şerit bir daha çıkmıyor; yüklenen kararlar Hafıza panelinde, her biri tek dokunuşla geri alınabilir.'},
     {'id': 's23-bildirim', 'group': 'S23', 'device': 'tablet', 'source': '5a S5 (5)',
      'do': 'Açılışta “Hafıza kendiliğinden güncellendi: …” bildirimini oku; Hafıza panelinde taşınan kararlara bak.',

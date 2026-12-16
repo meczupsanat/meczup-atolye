@@ -54,7 +54,7 @@ def save(db, data):
     work = field(data, 'work', 32)
     # Work-level marketing access is explicit for new and existing works.
     if 'marketing' not in json.loads(work_row(db, work)['rooms']):
-        raise ValueError('Önce esere Reklam ve Pazarlama Odası erişimi ver.')
+        raise ValueError('Önce esere Pazarlama odasının erişimini ver.')
     area = field(data, 'area', 40)
     if area not in AREAS:
         raise ValueError('Kampanya alanını seç.')

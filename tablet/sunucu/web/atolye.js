@@ -27,17 +27,17 @@ const rooms = {
     "working": true
   },
   "social": {
-    "name": "Sosyal Medya Odası",
+    "name": "Sosyal Medya",
     "description": "Sosyal medya duyurularını ve mecra bazında paylaşım hazırlığını yürütür. Roller: Sosyal Medya Yayıncısı, Sosyal Medya Koordinatörü, YouTube, Instagram, TikTok, X.",
     "working": true
   },
   "marketing": {
-    "name": "Reklam ve Pazarlama Odası",
+    "name": "Pazarlama",
     "description": "Projelerin kampanya planı, bütçesi, görünürlüğü ve tanıtım iş birlikleri. Roller: Kampanya Stratejisti, SEO ve GEO Uzmanı, ASO ve Mobil Reklam Uzmanı, Reklam ve Bütçe Uzmanı, AdSense ve Gelir Uzmanı, Tanıtım İş Birlikleri Uzmanı.",
     "working": true
   },
   "mail": {
-    "name": "İş Birlikleri ve Yazışma",
+    "name": "İş Birlikleri",
     "description": "Teklifleri ve e-postaları takibe alır, cevapları ve görüşmeleri hazırlar. Roller: Gelen Kutusu Sorumlusu, İş Birliği Sorumlusu, Sponsorluk Sorumlusu.",
     "working": true
   },
@@ -850,7 +850,6 @@ let agentAnchor = null;
 const compactGraph = matchMedia("(max-width: 780px)");
 const outerRooms = ['Tasarı', 'Müzisyen', 'Kurgu', 'social', 'marketing', 'analysis', 'finance', 'ledger', 'mail', 'Redaktör'];
 roomQueue = [...outerRooms];
-const graphLabels = {social:'Sosyal Medya', marketing:'Pazarlama', mail:'İş Birlikleri'};
 const agentIcons = {
   'Şair':'❧', 'Yazar':'Aa', 'Editör':'✎', 'Redaktör':'✓', 'Mizanpajcı':'▤', 'Kitap Yayıncısı':'↥',
   'Müzisyen':'♫', 'Aranjör':'♯', 'Ses Prodüktörü':'≋', 'Müzik Yayıncısı':'♬',
@@ -1006,7 +1005,7 @@ function initializeGraph() {
     node.setAttribute('aria-label', rooms[key].name);
     node.setAttribute('aria-controls', 'graph-agents');
     node.append(element('span', roomSymbols[key], 'graph-icon'),
-      element('span', graphLabels[key] || rooms[key].name, 'graph-label'));
+      element('span', rooms[key].name, 'graph-label'));
     roomButtons.set(key, node);
     byId('graph-nodes').append(node);
   }

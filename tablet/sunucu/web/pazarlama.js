@@ -76,7 +76,7 @@ async function showCampaigns(draft = {}) {
   const panel = studioSection('Kampanyalar');
   const works = library.works.filter(work => work.rooms.includes('marketing'));
   if (!works.length) {
-    panel.append(element('p', 'Yeni bir eser oluştur veya mevcut eserin oda erişimine Reklam ve Pazarlama Odası’nı ekle.'),
+    panel.append(element('p', 'Yeni bir eser oluştur veya mevcut eserin oda erişimine Pazarlama odasını ekle.'),
       studioButton('Eserlere git', () => showWorks()));
     return;
   }
