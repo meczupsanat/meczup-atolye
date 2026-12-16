@@ -134,3 +134,49 @@ def held_file(root, content):
 
 def release(root, content):
     shutil.rmtree(_held_dir(root) / str(json.loads(content)['held']), ignore_errors=True)
+
+
+# L21 (Ö39 kalanı): metin ve bağlantı paylaşımı. Eskiden "yalnız dosya paylaşılabilir" deniyordu; YouTube, X ya da
+# haber bağlantısı Atölye'ye gelemiyordu. Paylaşılan metin Meczup sohbetine tek tur olarak düşer (0 token): Meczup
+# neyi tanıdığını söyler ve ne yapılacağını sorar; sahip bir sonraki mesajında doğal dille söyler. Bağlantı bir
+# esere sessizce bağlanmaz.
+TEXT_MAX = 4000
+_URL = __import__('re').compile(r'https?://[^\s<>"]+')
+_SITES = (('youtube.com', 'YouTube'), ('youtu.be', 'YouTube'), ('x.com', 'X'), ('twitter.com', 'X'),
+          ('instagram.com', 'Instagram'), ('tiktok.com', 'TikTok'), ('threads.net', 'Threads'),
+          ('threads.com', 'Threads'), ('spotify.com', 'Spotify'), ('suno.com', 'Suno'))
+
+
+def text_kind(text):
+    """(tanınan tür, bağlantı) — 'YouTube bağlantısı', 'bağlantı (site)', 'metin'."""
+    from urllib.parse import urlparse
+    match = _URL.search(text or '')
+    if not match:
+        return 'metin', ''
+    url = match.group(0).rstrip('.,;:!?)»”')
+    host = (urlparse(url).hostname or '').lower().removeprefix('www.').removeprefix('m.')
+    for site, name in _SITES:
+        if host == site or host.endswith('.' + site):
+            return f'{name} bağlantısı', url
+    return f'bağlantı ({host})' if host else 'bağlantı', url
+
+
+def share_text(db, text, subject=''):
+    """Paylaşılan metin/bağlantı → Meczup sohbetinde tek tur {'id','reply'}."""
+    text = ' '.join(str(text or '').split())[:TEXT_MAX]
+    subject = ' '.join(str(subject or '').split())[:200]
+    if not text:
+        raise ValueError('Paylaşılan metin boş.')
+    kind, url = text_kind(text)
+    shown = (subject + ' — ' if subject and subject not in text else '') + text
+    if url:
+        reply = (f'Tanıdığım: {kind}. Ne yapmamı istersin? Araştırıp özetleyebilirim, bir işe ekleyebilirim '
+                 'ya da üzerine paylaşım hazırlayabilirim; bir eserle ilgiliyse adını söyle.')
+    else:
+        reply = ('Paylaştığın metni aldım. Ne yapmamı istersin? Özetleyebilirim, bir işe ekleyebilirim ya da '
+                 'üzerine paylaşım hazırlayabilirim.')
+    identity = studio.identifier()
+    db.execute('INSERT INTO meczup_conversation VALUES(?,?,?,?,?,?,?,?,?)',
+               (identity, studio.identifier(), ('🔗 ' if url else '📝 ') + shown[:TEXT_MAX], reply, 'local', 'Yerel',
+                0, '', studio.stamp()))
+    return {'id': identity, 'reply': reply, 'kind': kind, 'url': url}

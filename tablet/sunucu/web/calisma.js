@@ -1,7 +1,7 @@
 'use strict';
 
 const roomNames = Object.fromEntries(Object.entries(rooms).map(([key, room]) => [key, room.name]));
-const stampLabel = new Intl.DateTimeFormat('tr-TR', {dateStyle:'medium', timeStyle:'short'});
+const stampLabel = new Intl.DateTimeFormat(ekranYereli(), {dateStyle:'medium', timeStyle:'short'});
 
 function studioControl(tag, properties = {}) {
   return Object.assign(element(tag), properties);
@@ -1070,8 +1070,8 @@ function paperPortfolioControls(work) {
   const section = companyDetails('Sanal portföy');
   const book = element('div');
   const price = element('p');
-  const usd = new Intl.NumberFormat('tr-TR', {style:'currency', currency:'USD'});
-  const units = new Intl.NumberFormat('tr-TR', {maximumFractionDigits:8});
+  const usd = new Intl.NumberFormat(ekranYereli(), {style:'currency', currency:'USD'});
+  const units = new Intl.NumberFormat(ekranYereli(), {maximumFractionDigits:8});
   const refresh = async () => {
     const state = await api(queryPath('/api/sanal-portfoy', {work}));
     book.replaceChildren(element('p', 'Sanal nakit · ' + usd.format(state.cash / 100)));
@@ -2126,7 +2126,7 @@ function renderToday(data) {
       row.dataset.card = item.kind === 'hierarchy' && item.lane === 'blocked' ? 'duran-is'  // M4
         : S28_CARDS[item.kind] || 'bugun-satiri';  // M23: her onay/elle iş satırı adıyla sayılır
       const due = item.when || item.due && (item.kind === 'team'
-        ? new Intl.DateTimeFormat('tr-TR', {dateStyle:'medium', timeZone:'UTC'}).format(new Date(item.due))
+        ? new Intl.DateTimeFormat(ekranYereli(), {dateStyle:'medium', timeZone:'UTC'}).format(new Date(item.due))
         : studioDate(item.due));
       control.append(element('span', [item.work_title, kind].filter(Boolean).join(' · '), 'today-context'),
         element('strong', item.title),
@@ -2376,7 +2376,7 @@ async function refreshToday(force = false) {
 }
 
 if (!isPhone) {
-  byId('today-date').textContent = new Intl.DateTimeFormat('tr-TR', {dateStyle:'full', timeZone:'Europe/Istanbul'}).format(new Date());
+  byId('today-date').textContent = new Intl.DateTimeFormat(ekranYereli(), {dateStyle:'full', timeZone:'Europe/Istanbul'}).format(new Date());
   byId('today-work').addEventListener('change', () => { todayExpanded.clear(); refreshToday(true); });
   byId('desk-dialog').addEventListener('close', () => refreshToday(true));
   degisinceCalistir(refreshToday);  // M13: 5 sn yoklama yerine olay
@@ -2617,7 +2617,7 @@ function workflowProgress(plan, openJob) {
 function operationCost(operation) {
   if (!operation.paid) return 'Ücretsiz';
   if (operation.estimate === null) return 'Maliyet bilinmiyor · ücret veya kredi gerekebilir';
-  return 'Tahmini maliyet · ' + (operation.estimate / 1000).toLocaleString('tr-TR') + ' ' + operation.currency;
+  return 'Tahmini maliyet · ' + (operation.estimate / 1000).toLocaleString(ekranYereli()) + ' ' + operation.currency;
 }
 
 function operationCard(operation, assets, refresh) {
@@ -3000,7 +3000,7 @@ async function showCompany(project, assets, selectedJob = '') {
   if (!status.methods.length) method.append(element('p', 'Kayıtlı yöntem yok.'));
 
   const money = companyDetails('Proje bütçesi');
-  const format = cents => new Intl.NumberFormat('tr-TR', {style:'currency', currency:'TRY'}).format(cents / 100);
+  const format = cents => new Intl.NumberFormat(ekranYereli(), {style:'currency', currency:'TRY'}).format(cents / 100);
   money.append(element('p', format(status.spent) + ' gider · ' + (status.budget === null ? 'Bütçe girilmedi' : format(status.budget) + ' bütçe')));
   // M3b-2: elle gider/bütçe formu kalktı; ödemeler ve gelirler eserin Muhasebe'sinde, model harcaması Ayarlar → Kurallar ve kurulum'da kendiliğinden.
   const audit = companyDetails('İşlem geçmişi');
@@ -3012,7 +3012,7 @@ async function showCompany(project, assets, selectedJob = '') {
 function modelUsageControls(data, reload = showSetup) {
   const panel = companyDetails('Model bütçesi ve kullanım');
   const usd = micros => micros === null ? 'Tutar belirsiz' :
-    new Intl.NumberFormat('tr-TR', {style:'currency', currency:'USD', maximumFractionDigits:6}).format(micros / 1000000);
+    new Intl.NumberFormat(ekranYereli(), {style:'currency', currency:'USD', maximumFractionDigits:6}).format(micros / 1000000);
   panel.append(element('p', 'USD tutarları standart ücretli tarifeden hesaplanır. Genel görev bütçesi esere bağlanmayan görevler içindir.'));
   const selected = studioSelect(data.model_budgets.map(item => [item.work, item.title || 'Genel görev']));
   const amount = studioControl('input', {type:'number', min:0, max:1000000, step:'0.000001', required:true});
@@ -3147,7 +3147,7 @@ function ledgerAmount(amount, currency, scale) {
   const format = /^[A-Z]{3}$/.test(currency)
     ? {style:'currency', currency, maximumFractionDigits:digits}
     : {maximumFractionDigits:digits};
-  const value = new Intl.NumberFormat('tr-TR', format).format(amount / scale);
+  const value = new Intl.NumberFormat(ekranYereli(), format).format(amount / scale);
   return format.currency ? value : value + ' ' + currency;
 }
 
@@ -3297,7 +3297,7 @@ async function showManagement() {
   const data = await api('/api/yonetim');
   const panel = studioSection('Yönetim');
   for (const request of data.music_requests || []) panel.append(musicRequestCard(request, showManagement));
-  const money = new Intl.NumberFormat('tr-TR', {style:'currency', currency:'TRY'});
+  const money = new Intl.NumberFormat(ekranYereli(), {style:'currency', currency:'TRY'});
   if (!data.works.length) panel.append(element('p', 'Henüz eser eklenmedi.'));
   for (const work of data.works) {
     const card = element('article', '', 'studio-record');
@@ -3861,7 +3861,7 @@ async function showProduction(project, seed = {}, selectedId = '') {
 
 function productionCredits(value, currency) {
   return value === null ? 'Maliyet doğrulanamadı' :
-    new Intl.NumberFormat('tr-TR', {maximumFractionDigits:3}).format(value / 1000) + ' ' + currency;
+    new Intl.NumberFormat(ekranYereli(), {maximumFractionDigits:3}).format(value / 1000) + ' ' + currency;
 }
 
 function productionTargetControls(jobs, quote, initial = {}) {

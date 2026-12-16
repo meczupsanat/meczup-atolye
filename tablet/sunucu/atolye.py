@@ -260,6 +260,7 @@ STUDIO_POST.add('/api/ses-yazi')  # D10: tanıma ekranı olmayan tablette kaydı
 STUDIO_GET.add('/api/gece-yedegi')
 STUDIO_POST.add('/api/gece-yedegi')
 STUDIO_POST.add('/api/guncelleme-islem')  # L13: APK imza parolası cihaz kasasına (yalnız tablet)
+STUDIO_POST.add('/api/paylasim-metin')  # L21 (Ö39): Android'den paylaşılan metin/bağlantı Meczup sohbetine
 STUDIO_GET.add('/api/mp4-istasyonu')
 STUDIO_POST.add('/api/mp4-istasyonu')
 STUDIO_POST.update(('/api/sonraki-tur','/api/hata-kaydi-karar','/api/kabul'))
@@ -4139,6 +4140,11 @@ class Handler(BaseHTTPRequestHandler):
             return gece_yedegi_islem(data)
         if path=='/api/guncelleme-islem':
             return guncelleme.signing_action(DB.parent, data)
+        if path=='/api/paylasim-metin':
+            if getattr(self,'phone_session',False):
+                raise ValueError('Paylaşım tabletten gelir.')
+            with database() as db:
+                return paylasim.share_text(db, data.get('text'), data.get('subject'))
         if path=='/api/mp4-istasyonu':
             return mp4_istasyonu_islem(data)
         if path=='/api/otonomi-kurallari':

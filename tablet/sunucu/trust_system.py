@@ -491,7 +491,9 @@ def always_reasons(db, *, text='', reply_text='', work='', category='', kinds=()
         for pattern in patterns:
             match = pattern.search(folded)
             if match:
-                add(key, match.group(0).strip())
+                # L21 (Tur 5 küçüğü): gerekçede sahibin gördüğü yazım (Türkçe karakterli), katlanmış hâli değil.
+                same = len(folded) == len(blob)
+                add(key, (blob[match.start():match.end()] if same else match.group(0)).strip())
                 break
     if str(category or '').strip().lower() in GRIEF_CATEGORIES:
         add('aci_gundem', category)

@@ -531,10 +531,10 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
     showModelCost();
   };
   const modelCost=element('p','','chat-model-cost');
-  const usd=micros=>(micros/1000000).toLocaleString('tr-TR',{maximumFractionDigits:2});
+  const usd=micros=>(micros/1000000).toLocaleString(ekranYereli(),{maximumFractionDigits:2});
   function showModelCost(){
     if(mode.value!=='gemini'){modelCost.textContent='';return}
-    const budget=state.budget&&state.budget.cap_usd?' · bu ay '+Number(state.budget.spent_usd||0).toLocaleString('tr-TR',{maximumFractionDigits:2})+' $ / '+state.budget.cap_usd+' $':'';
+    const budget=state.budget&&state.budget.cap_usd?' · bu ay '+Number(state.budget.spent_usd||0).toLocaleString(ekranYereli(),{maximumFractionDigits:2})+' $ / '+state.budget.cap_usd+' $':'';
     if(model.value==='auto'){
       const auto=state.auto_models||{};
       modelCost.textContent=ekranMetni('Sohbet '+(auto.chat||'Hydrogen')+' (ücretsiz katman) · iş anları '+(auto.work||'Pro')+budget);

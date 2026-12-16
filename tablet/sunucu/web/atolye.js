@@ -1055,7 +1055,7 @@ function showTasks() {
 
 const activeJobStates = new Set(['Kuyrukta', 'Çalışıyor', 'Onay bekliyor']);
 const jobDay = new Intl.DateTimeFormat('en-CA', {year:'numeric', month:'2-digit', day:'2-digit'});
-const jobTime = new Intl.DateTimeFormat('tr-TR', {dateStyle:'medium', timeStyle:'short'});
+const jobTime = new Intl.DateTimeFormat(ekranYereli(), {dateStyle:'medium', timeStyle:'short'});
 
 function jobDateKey(value) {
   const parts = Object.fromEntries(jobDay.formatToParts(new Date(value)).map(part => [part.type, part.value]));
@@ -1155,7 +1155,7 @@ window.addEventListener('resize', positionAgentBubble);
 // L12 (K10): koddaki örnek haftalık plan ve 11 Kasım tarihli gündem arşivi kalktı; iki pencere de canlı veriden.
 // Haftalık plan: Bugün'deki tarihli işlerin önümüzdeki 7 günü. Gündem: açık fırsatlar ve Meczup'un işine yarar dediği kaynaklar.
 const RESOURCE_LIMIT = 8;
-const dayName = value => new Intl.DateTimeFormat('tr-TR', {weekday:'long', day:'numeric', month:'long'}).format(new Date(value));
+const dayName = value => new Intl.DateTimeFormat(ekranYereli(), {weekday:'long', day:'numeric', month:'long'}).format(new Date(value));
 
 async function weeklyEntries() {
   const {items} = await api('/api/bugun');

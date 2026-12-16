@@ -1,7 +1,7 @@
 'use strict';
 
 function campaignMoney(amount, currency) {
-  return new Intl.NumberFormat('tr-TR', {style:'currency', currency}).format(amount / 100);
+  return new Intl.NumberFormat(ekranYereli(), {style:'currency', currency}).format(amount / 100);
 }
 
 const campaignBriefFields = [

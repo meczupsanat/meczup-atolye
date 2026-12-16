@@ -78,6 +78,10 @@ public final class TabletActivity extends ComponentActivity {
     private String adminCode;
     /** Yol haritası 26: "Paylaş → Meczup Atölye" ile gelen dosyalar (sunucu hazır olunca Meczup sohbetine gider). */
     private final ArrayList<Uri> pendingShares = new ArrayList<>();
+    /** L21 (Ö39): paylaşılan metin ya da bağlantı (dosya değil); Meczup sohbetine tek tur olarak gider. */
+    private String pendingText = null;
+    private String pendingSubject = "";
+    private static final int SHARE_TEXT_MAX = 4000;
     private static final int SHARE_LIMIT = 20;
     private boolean openChatAfterShare;
     private static final long SHARE_MAX_BYTES = 128L * 1024 * 1024;
@@ -353,9 +357,18 @@ public final class TabletActivity extends ComponentActivity {
         if (intent == null) return;
         String action = intent.getAction();
         ArrayList<Uri> found = new ArrayList<>();
+        String sharedText = null;
+        String sharedSubject = "";
         if (Intent.ACTION_SEND.equals(action)) {
             Uri one = intent.getParcelableExtra(Intent.EXTRA_STREAM);
             if (one != null) found.add(one);
+            CharSequence text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
+            if (one == null && text != null && text.toString().trim().length() > 0) {
+                sharedText = text.toString().trim();
+                if (sharedText.length() > SHARE_TEXT_MAX) sharedText = sharedText.substring(0, SHARE_TEXT_MAX);
+                CharSequence subject = intent.getCharSequenceExtra(Intent.EXTRA_SUBJECT);
+                if (subject != null) sharedSubject = subject.toString().trim();
+            }
         } else if (Intent.ACTION_SEND_MULTIPLE.equals(action)) {
             ArrayList<Uri> many = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
             if (many != null) for (Uri uri : many) if (uri != null) found.add(uri);
@@ -364,8 +377,15 @@ public final class TabletActivity extends ComponentActivity {
         }
         intent.setAction(Intent.ACTION_MAIN);
         intent.removeExtra(Intent.EXTRA_STREAM);
+        intent.removeExtra(Intent.EXTRA_TEXT);
+        if (sharedText != null) {
+            pendingText = sharedText;
+            pendingSubject = sharedSubject;
+            if (localPage == null) Toast.makeText(this, "Atölye açılınca Meczup sohbetine gelecek.", Toast.LENGTH_SHORT).show();
+            return;
+        }
         if (found.isEmpty()) {
-            Toast.makeText(this, "Meczup Atölye'ye yalnız dosya paylaşılabilir.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Paylaşılan şey okunamadı.", Toast.LENGTH_LONG).show();
             return;
         }
         for (Uri uri : found) {
@@ -377,6 +397,7 @@ public final class TabletActivity extends ComponentActivity {
 
     /** Paylaşılan dosyalar yerel sunucuya sohbet eki olarak gider; eseri sunucu bulur ya da Meczup sorar. */
     private void deliverShares() {
+        deliverSharedText();
         if (pendingShares.isEmpty() || localPage == null || adminCode == null) return;
         ArrayList<Uri> uris = new ArrayList<>(pendingShares);
         pendingShares.clear();
@@ -401,6 +422,60 @@ public final class TabletActivity extends ComponentActivity {
                 Toast.makeText(this, text, bad == 0 ? Toast.LENGTH_SHORT : Toast.LENGTH_LONG).show();
             });
         }, "atolye-share").start();
+    }
+
+    /** L21 (Ö39): paylaşılan metin/bağlantı yerel sunucuya; Meczup ne olduğunu söyleyip ne yapılacağını sorar. */
+    private void deliverSharedText() {
+        if (pendingText == null || localPage == null || adminCode == null) return;
+        String text = pendingText;
+        String subject = pendingSubject;
+        pendingText = null;
+        pendingSubject = "";
+        Uri base = localPage;
+        String code = adminCode;
+        new Thread(() -> {
+            boolean ok = postSharedText(base, code, text, subject);
+            runOnUiThread(() -> {
+                if (ok) {
+                    openChatAfterShare = true;
+                    deliverChatOpen();
+                } else {
+                    Toast.makeText(this, "Paylaşılan metin alınamadı.", Toast.LENGTH_LONG).show();
+                }
+            });
+        }, "atolye-share-text").start();
+    }
+
+    private boolean postSharedText(Uri base, String code, String text, String subject) {
+        HttpURLConnection connection = null;
+        try {
+            byte[] random = new byte[16];
+            new SecureRandom().nextBytes(random);
+            StringBuilder request = new StringBuilder();
+            for (byte b : random) request.append(String.format(Locale.ROOT, "%02x", b));
+            JSONObject body = new JSONObject();
+            body.put("text", text);
+            body.put("subject", subject);
+            body.put("request_id", request.toString());
+            byte[] data = body.toString().getBytes(StandardCharsets.UTF_8);
+            connection = (HttpURLConnection) new URL(base + "api/paylasim-metin").openConnection();
+            connection.setInstanceFollowRedirects(false);
+            connection.setConnectTimeout(5000);
+            connection.setReadTimeout(30000);
+            connection.setDoOutput(true);
+            connection.setRequestMethod("POST");
+            connection.setFixedLengthStreamingMode(data.length);
+            connection.setRequestProperty("Authorization", "Bearer " + code);
+            connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+            try (OutputStream output = connection.getOutputStream()) {
+                output.write(data);
+            }
+            return connection.getResponseCode() == 200;
+        } catch (IOException | JSONException | SecurityException | IllegalArgumentException failure) {
+            return false;
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
     }
 
     /** Sayfa hazırsa Meczup sohbetini açar; değilse sayfa yüklenince yeniden denenir. */

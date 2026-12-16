@@ -11,6 +11,8 @@
   let lang = 'tr';
   try { lang = localStorage.getItem(KEY) === 'en' ? 'en' : 'tr'; } catch {}
   document.documentElement.lang = lang;
+  // L21 (Ö59): tarih ve sayı biçimleri seçili dilde (English kipte en-GB; Türkçe kipte tr-TR).
+  window.ekranYereli = () => (lang === 'en' ? 'en-GB' : 'tr-TR');
 
   // Modelsiz de İngilizce kalan çekirdek: index.html'deki her metin + dil seçimi.
   const CORE = {
