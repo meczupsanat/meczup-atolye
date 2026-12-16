@@ -6403,7 +6403,8 @@ def restore_notice():
         if missing:
             text += ' Yedeğe girmeyenler: ' + ', '.join(missing) + '; bunları yeniden girmen gerekiyor.'
         text += ' Güvenlik için dış işleri (yayın, rutin, kaynak izleme) durdurdum'
-        text += (f'; {stopped} iş Bugün\'de "Durdu" satırında, bakıp sürdürebilirsin.' if stopped else '.')
+        # L8 (Ö50): duran işler Bugün'ün "İşlem gerekiyor" bölümünde (eski metin olmayan "Durdu" satırını anıyordu).
+        text += (f'; {stopped} iş Bugün\'de “İşlem gerekiyor” bölümünde, bakıp sürdürebilirsin.' if stopped else '.')
         chain_voice.post(db, 'geri-yukleme:' + str(notice.get('at') or ''), text)
     aside = str(notice.get('aside') or '')
     if aside.startswith(DB.parent.name + '.ilk-kurulum-') and '/' not in aside:
@@ -6710,12 +6711,8 @@ def plan_wait_cycle():
             line=(result.get('room_plan') or {}).get('line') or ''
             db.execute("UPDATE meczup_chat_launches SET state='launched',run=?,work=?,summary=?,updated=? WHERE run=?",
                        (result['run'],result['work'],line[:400],studio.stamp(),meczup_intent.WAIT_PREFIX+row['id']))
-            title=db.execute('SELECT title FROM works WHERE id=?',(result['work'],)).fetchone()
-            if not row['tries']:
-                continue  # M13: plan arka planda hemen kuruldu; ayrı haber yok (iş satırı "çalışıyor"a döner)
-            chain_voice.post(db,f"plan-kuruldu:{row['id']}",chain_voice.line(
-                '',title[0] if title else '',f"Modele ulaştım; “{goal}” için planı kurup işi başlattım. "
-                +meczup_intent._short_summary(line)+'.',ask=False))
+            # L8 (Ö13): plan kurulunca sohbete ara haber yok ("Modele ulaştım; planı kurdum…"); iş satırı
+            # "Plan bekliyor"dan "İş başladı"ya döner, sonuç geldiğinde sohbete düşer.
 
 
 def x_account():

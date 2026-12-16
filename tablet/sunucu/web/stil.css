@@ -2473,3 +2473,5 @@ details.elle[open] > summary { color: var(--text); }
 /* Yol haritası 23: yeni sürümün tek satırlık bağlantısı Bugün'ün başında */
 .today-release { display: inline-block; margin: 0 0 8px; color: var(--muted); text-decoration: underline; min-height: 44px; line-height: 44px; }
 #open-today.has-release .rail-icon { box-shadow: 0 0 0 3px #e2b57a77; border-radius: 50%; }
+/* L8 (Ö12): işin sonucu bildirimden ayrı görünür. */
+.chat-panel .meczup-dialogue-turn.is-result { border-left: 3px solid var(--accent, #4a7c6f); }

@@ -27,13 +27,17 @@ def _has(db, table):
     return bool(db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone())
 
 
-def post(db, key, text, limit=2000):
-    """Meczup sohbetine bildirim turu (sahip mesajı yok). Aynı anahtar bir kez. M26: sonuç metni daha uzun olabilir."""
+RESULT = 'sonuc'  # L8 (Ö12): sonucun kendisi bildirimden ayrı görünür ("Meczup · sonuç"); `model` sütununda işaret
+
+
+def post(db, key, text, limit=2000, kind=''):
+    """Meczup sohbetine bildirim turu (sahip mesajı yok). Aynı anahtar bir kez. M26: sonuç metni daha uzun olabilir.
+    `kind=RESULT`: işin sonucu (ekranda "Meczup · sonuç"); modele giden geçmişe yine girmez (S9)."""
     request_id = 'bildirim:' + hashlib.sha256(key.encode()).hexdigest()[:40]
     if db.execute('SELECT 1 FROM meczup_conversation WHERE request_id=?', (request_id,)).fetchone():
         return False
     db.execute('INSERT INTO meczup_conversation VALUES(?,?,?,?,?,?,?,?,?)',
-               (studio.identifier(), request_id, '', text[:limit], 'bildirim', '', 0, '', studio.stamp()))
+               (studio.identifier(), request_id, '', text[:limit], 'bildirim', kind, 0, '', studio.stamp()))
     return True
 
 
@@ -180,7 +184,7 @@ def _packages(db, titles, since):
             if _room_scope(db, row['run']) is not None:
                 if _to_room(db, row['run'], key, text):
                     posted += 1
-            elif post(db, key, text, limit=chain_keeper.RESULT_LIMIT + 1500):
+            elif post(db, key, text, limit=chain_keeper.RESULT_LIMIT + 1500, kind=RESULT):
                 posted += 1
             import usta  # GEL-026-C3: sonuçtan sonra Meczup'un usta gözü (okuma bittiyse, bir kez)
             if usta.offer(db, row['run'], row['revision_round']):
@@ -196,7 +200,7 @@ def _packages(db, titles, since):
         room = row['supervisor'] if direct else ''
         message = f"“{goal}” hazır; eserde."
         if say(db, chain_keeper.conversation_of(db, row['run']) if _room_scope(db, row['run']) else 'meczup',
-               key, line(room, titles.get(row['work'], ''), message, ask=False)):
+               key, line(room, titles.get(row['work'], ''), message, ask=False), kind=RESULT):
             posted += 1
     return posted
 
@@ -230,12 +234,12 @@ def _to_room(db, run, key, text):
     return True
 
 
-def say(db, conversation, key, text):
+def say(db, conversation, key, text, kind=''):
     """M18: Meczup'un tek satırı işin verildiği sohbete (bir kez, 0 token). Döner: tur kimliği ('' yazılmadıysa)."""
     import meczup_intent
     marker = 'bildirim:' + hashlib.sha256(key.encode()).hexdigest()[:40]
     if not conversation or conversation == 'meczup':
-        return marker if _has(db, 'meczup_conversation') and post(db, key, text) else ''
+        return marker if _has(db, 'meczup_conversation') and post(db, key, text, kind=kind) else ''
     try:
         scope = meczup_intent.parse_conversation(conversation)
     except ValueError:

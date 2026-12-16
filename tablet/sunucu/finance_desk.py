@@ -593,6 +593,44 @@ def record_forecasts(db, items, *, source, origin, agent, limit, now=None):
     return saved
 
 
+def _recorded_today(db, item):
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='finance_forecasts'").fetchone():
+        return False
+    return bool(db.execute("SELECT 1 FROM finance_forecasts WHERE instrument=? AND horizon=? AND kind=? "
+                           "AND substr(created,1,10)=substr(?,1,10) AND state!='withdrawn'",
+                           (item['instrument'], item['horizon'], item['kind'], studio.stamp())).fetchone())
+
+
+def plain(text, db=None):
+    """L8 (Ö49): sohbette ham ÖNGÖRÜ →/ÖNERİ → satırı görünmez; yerinde sade karşılığı durur (0 token).
+
+    Kayda geçen satır "Öngörü kayda geçti: Altın yukarı, 30 gün." olur; kayda geçmeyen (alanı eksik ya da varlığın
+    kayıtlı verisi yok) satır "kayda geçmedi" der. Kayıt `capture` ile ayrıca, önce yapılır; `db` verilince bugünkü
+    kayıt aranır (verilmezse yalnız satırın okunabilirliğine bakılır)."""
+    raw = str(text or '')
+    if not raw or not any(LINE_RX.match(folded(line)) for line in raw.splitlines()):
+        return raw
+    out = []
+    for line in raw.splitlines():
+        m = LINE_RX.match(folded(line))
+        if not m:
+            out.append(line)
+            continue
+        word = 'Öneri' if m.group(1) == 'oneri' else 'Öngörü'
+        items = parse_lines(line)
+        if not items:
+            out.append(f'{word} kayda geçmedi (varlık, yön ya da ufuk eksik).')
+            continue
+        item = items[0]
+        if db is not None and not _recorded_today(db, item):
+            out.append(f'{word} kayda geçmedi ({BY_KEY[item["instrument"]][1].split(" (")[0]} için kayıtlı veri yok).')
+            continue
+        name = BY_KEY[item['instrument']][1].split(' (')[0]
+        way = ({'up': 'artır', 'down': 'azalt', 'flat': 'koru'} if item['kind'] == 'öneri' else DIRECTIONS)[item['direction']]
+        out.append(f"{word} kayda geçti: {name} {way}, {item['horizon']} gün.")
+    return '\n'.join(out)
+
+
 def capture(db, text, *, source, origin, agent):
     """Sohbet yanıtındaki öngörü/öneri satırlarını kayda geçirir (yerel, 0 token)."""
     items = parse_lines(text)

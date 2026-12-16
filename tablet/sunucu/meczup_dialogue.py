@@ -51,6 +51,8 @@ def listing(db):
     import meczup_self  # M9: eski kayıtlarda kaçmış iç anahtar ve kimlikler de ekrana insan diliyle gelir.
     for turn in turns:
         turn['answer'] = meczup_self.screen_text(turn['answer']) if turn['answer'] else turn['answer']
+        if turn['answer'] and turn['mode'] == 'bildirim':  # L8 (Ö32): eski kayıtlarda kalmış ham Suno/Flow satırı
+            turn['answer'] = meczup_self.hide_production_lines(turn['answer'])
     k4_direct = False
     try:
         import autonomy_policy
@@ -375,10 +377,13 @@ def complete(db,claim,answer):
     if not isinstance(answer,str) or not answer.strip():
         raise ValueError('Meczup yanıtı boş geldi; yeni mesajla yeniden dene.')
     text=answer[:12000]
+    import finance_desk
     identity=studio.identifier()
+    finance_desk.capture(db,text,source='meczup',origin=identity,agent='Meczup')  # S10: öngörüler karneye
+    shown=finance_desk.plain(text,db)  # L8 (Ö49): ham ÖNGÖRÜ → satırı yerine "kayda geçti"; kayıt ham metinden
     ctx=claim['context']
     db.execute('INSERT INTO meczup_conversation VALUES(?,?,?,?,?,?,?,?,?)',
-               (identity,claim['request_id'],ctx['message'],text,claim['mode'],
+               (identity,claim['request_id'],ctx['message'],shown,claim['mode'],
                 claim['model'],int(ctx['shared']),ctx['digest'],studio.stamp()))
     db.execute("UPDATE meczup_conversation_requests SET state='done',turn=? WHERE request_id=?",
                (identity,claim['request_id']))
@@ -388,9 +393,7 @@ def complete(db,claim,answer):
     scope_brake.capture(db,text,source='Meczup')  # S21: özellik önerileri Sonraki tur kutusuna
     import meczup_self  # M2c: "Karakter önerisi:" satırı sahibe tek satır (Ekle / Hayır)
     meczup_self.capture_character(db,text,source='sohbet, '+meczup_self.tr_time(studio.stamp()))
-    import finance_desk
-    finance_desk.capture(db,text,source='meczup',origin=identity,agent='Meczup')  # S10: öngörüler karneye
-    return {'id':identity,'reply':text,'created_task':False}
+    return {'id':identity,'reply':shown,'created_task':False}
 
 
 def attach_text(work_title, detected, answer=None):

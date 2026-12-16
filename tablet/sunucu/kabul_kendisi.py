@@ -350,8 +350,11 @@ def _rows(table, where, label, args=(), col='created'):
 def _parallel(db, since=''):
     if not _has(db, 'hierarchy_events'):
         return None
+    # L8 (Ö6): yalnız odaya giden devirler sayılır ve farklı oda olmalı. Eskiden "Sen → Meczup" devri de sayılıyordu;
+    # tek odalık zincir "birden çok oda" diye bildiriliyordu.
     n = _one(db, "SELECT COUNT(*) FROM (SELECT run FROM hierarchy_events WHERE kind IN ('dispatch','inter_dispatch') "
-                 'AND substr(created,1,19)>=? GROUP BY run HAVING COUNT(*)>=2)', (since[:19],))
+                 "AND layer IN ('meczup_to_room','owner_to_room') AND recipient!='Meczup' "
+                 'AND substr(created,1,19)>=? GROUP BY run HAVING COUNT(DISTINCT recipient)>=2)', (since[:19],))
     return f'Bir zincirde birden çok oda çalıştı ({n} zincir).' if n else None
 
 

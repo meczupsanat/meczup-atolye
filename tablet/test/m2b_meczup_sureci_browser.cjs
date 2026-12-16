@@ -61,11 +61,12 @@ finally:fx.doCleanups()
   await send({do:'model_back'});
   await chat.locator('.chat-launch.is-running').waitFor({timeout:20000});
   assert.match(await chat.locator('.chat-launch.is-running .chat-launch-text').textContent(),/^İş başladı · Meczup planı \(Pro\): Yazı Atölyesi \(Bölüm 2 şiir bölümü\), Görsel ve Kurgu \(gece sahneleri\)/);
-  await chat.getByText(/^Eşik: Modele ulaştım; “Eşik Bölüm 2'yi üret” için planı kurup işi başlattım\. Meczup planı \(Pro\)/).waitFor();
-  // Pro'ya ulaşılamaz, ücretsiz model kurar: sohbette söylenir.
+  // L8 (Ö13): "Modele ulaştım; planı kurdum" ara haberi sohbete düşmez.
+  assert.equal(await chat.getByText(/Modele ulaştım/).count(),0);
+  // Pro'ya ulaşılamaz, ücretsiz model kurar: iş satırında söylenir (sohbet mesajında değil).
   await send({do:'free_only'});
   await input.fill("Eşik Bölüm 3'ü üret");await input.press('Control+Enter');
-  await chat.getByText(/Pro'ya ulaşılamadı \(ücretli anahtar yok\) · plan ücretsiz Hydrogen ile kuruldu/).first().waitFor();
+  await chat.locator('.chat-launch-text').getByText(/Pro'ya ulaşılamadı \(ücretli anahtar yok\) · plan ücretsiz Hydrogen ile kuruldu/).first().waitFor();
   const text=await chat.textContent();
   assert.doesNotMatch(text,/[0-9a-f]{32}/,'ekranda ham kimlik yok');
   assert.doesNotMatch(text,/gemini-|\bsocial\b|gufte_uctan_uca/,'model kimliği ya da iç anahtar yok');

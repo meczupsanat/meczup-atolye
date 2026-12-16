@@ -237,7 +237,9 @@ class LearnedPlans(unittest.TestCase):
         line = self.contract(reply['launch']['run'])['room_plan']['line']
         self.assertTrue(line.startswith('Öğrenilmiş plan (son 3 benzer iş bu planla düzeltmesiz onaylandı; '
                                         'modele sorulmadı): Yazı Atölyesi (Bölüm 5 şiir bölümü)'), line)
-        self.assertIn('Öğrenilmiş plan', reply['reply'])
+        # L8 (Ö13): planın kaynağı iş satırında; sohbet cevabında plan durumu yok.
+        self.assertIn('Öğrenilmiş plan', reply['launch']['summary'])
+        self.assertNotIn('plan', reply['reply'])
         # Sahip geri aldı: seri bozuldu, sonraki benzer iş yine modelle planlanır.
         undone = self.fx.api('/api/hiyerarsi-islem', {'action': 'chat_undo', 'turn': reply['id']})
         self.assertEqual(undone['state'], 'undone', undone)

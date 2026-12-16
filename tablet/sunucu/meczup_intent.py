@@ -409,6 +409,13 @@ def named_note(work_title):
             'Adı uymadıysa bu satırdan değiştir.')
 
 
+def _offer_question(summary):
+    """L8: planın içinde sahibe soru varsa (M18-c oda önerisi: "…'yu da ekleyeyim mi?") cevapta kalır; plan ve
+    model durumu kalmaz."""
+    asks = [p.strip() for p in str(summary or '').split(' · ') if p.strip().endswith('?')]
+    return (' '.join(asks) + ' ') if asks else ''
+
+
 def launched_reply(work_title, summary, why='', waiting=False, deferred=False):
     if why == meczup_routing.NAMED_WHY:
         note = named_note(work_title)
@@ -416,15 +423,16 @@ def launched_reply(work_title, summary, why='', waiting=False, deferred=False):
             return f'Tamam, başlıyorum. {note} Sonucu buraya getireceğim.'
         if waiting:
             return f'{note} {str(summary or "").strip()}. Bekleyeni istersen “Geri al” ile iptal et.'
-        return (f'Tamam, işi başlattım. {note} {_short_summary(summary)}. Teslimleri ben denetleyip '
-                'son onay paketini sana getireceğim. Yanlış anladıysam “Geri al”a dokun.')
+        return (f'Tamam, işi başlattım. {note} {_offer_question(summary)}Sonucu buraya getireceğim. '
+                'Yanlış anladıysam “Geri al”a dokun.')
     eser = f'{work_title} ({why})' if why else work_title
     if deferred:  # M13: plan arka planda kuruluyor; M26: ara rapor yok, sonuç buraya gelir
         return f'Tamam, başlıyorum. Eser: {eser}. Sonucu buraya getireceğim.'
     if waiting:
         return (f'Eser: {eser}. {str(summary or "").strip()}. Bekleyeni istersen “Geri al” ile iptal et.')
-    return (f'Tamam, işi başlattım. Eser: {eser}. {_short_summary(summary)}. Teslimleri ben denetleyip '
-            'son onay paketini sana getireceğim. Yanlış anladıysam “Geri al”a dokun.')
+    # L8 (Ö13): sohbette plan ve model durumu yok (hangi odalar, Pro'ya ulaşılıp ulaşılamadığı iş satırında durur).
+    return (f'Tamam, işi başlattım. Eser: {eser}. {_offer_question(summary)}Sonucu buraya getireceğim. '
+            'Yanlış anladıysam “Geri al”a dokun.')
 
 
 def ask_reply():

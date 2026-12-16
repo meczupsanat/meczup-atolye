@@ -107,8 +107,8 @@ def _clean(text):
         if line.lstrip().startswith(('{"', '[{', '{\'')):
             continue
         lines.append(re.sub(r'\b[0-9a-f]{24,}\b', '', line))
-    import meczup_self
-    return re.sub(r'\n{3,}', '\n\n', meczup_self.strip_labels('\n'.join(lines))).strip()
+    import meczup_self  # L8 (Ö32): SUNO →/FLOW → satırları kart açar, sonuç metnine girmez
+    return re.sub(r'\n{3,}', '\n\n', meczup_self.hide_production_lines(meczup_self.strip_labels('\n'.join(lines)))).strip()
 
 
 def _cut(text, limit):

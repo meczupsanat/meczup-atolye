@@ -307,23 +307,19 @@ def _sweep(db, row, ctx=None):
 
 
 def _announce(db, row, occurred):
-    """Yaşanan olaylar Meczup sohbetine bir kez, toplu düşer: "iyi miydi?"."""
+    """Yaşanan olaylar kabul sihirbazında sorulur; sohbete yazılmaz.
+
+    L8 (Ö6, Ö13; sahip 8 Aralık: ara rapor yok): eskiden "Kabul: … İyi miydi? Kabul sihirbazında tek dokunuşla söyle"
+    satırı Meczup sohbetine düşüyordu. Olaylar sihirbazda "Gerçek işte oldu: …" olarak duruyor; burada yalnız
+    hangilerinin görüldüğü işaretlenir."""
     if not occurred:
         return
     raw = db.execute('SELECT value FROM acceptance_meta WHERE key=?', ('announced:' + row['id'],)).fetchone()
     done = set(json.loads(raw['value'])) if raw else set()
     fresh = [sid for sid in ORDER if sid in occurred and sid not in done]
-    if not fresh:
-        return
-    db.execute('INSERT OR REPLACE INTO acceptance_meta VALUES(?,?)',
-               ('announced:' + row['id'], json.dumps(sorted(done | set(fresh)))))
-    try:
-        import chain_voice
-        heads = '; '.join(occurred[sid].rstrip('.') for sid in fresh[:4]) + ('…' if len(fresh) > 4 else '')
-        chain_voice.post(db, f"kabul-olay:{row['id']}:{','.join(fresh)}",
-                         f"Kabul: {heads}. İyi miydi? Kabul sihirbazında tek dokunuşla söyle ({len(fresh)} soru).")
-    except Exception:
-        pass
+    if fresh:
+        db.execute('INSERT OR REPLACE INTO acceptance_meta VALUES(?,?)',
+                   ('announced:' + row['id'], json.dumps(sorted(done | set(fresh)))))
 
 
 def _presentable(sweep):

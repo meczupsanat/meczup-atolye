@@ -435,6 +435,21 @@ def strip_labels(text):
     return ''.join(parts)
 
 
+# L8 (Ö32): Suno/Flow istek satırları iş ve kart açar; sohbette ham hâliyle görünmez (kartı ayrıca gelir).
+_PRODUCTION = re.compile(r'^[ \t]*[-*•]?[ \t]*\**[ \t]*(?:SUNO|FLOW)[ \t]*\**[ \t]*(?:→|->)[^\n]*\n?', re.I | re.M)
+
+
+def hide_production_lines(text):
+    """`SUNO → …` / `FLOW → …` satırlarını çıkarır (kod bloğu dışında). Satır yoksa metin aynen döner."""
+    raw = str(text or '')
+    if not _PRODUCTION.search(raw):
+        return text
+    parts = re.split(r'(```.*?```)', raw, flags=re.S)
+    for i in range(0, len(parts), 2):
+        parts[i] = _PRODUCTION.sub('', parts[i])
+    return re.sub(r'\n{3,}', '\n\n', ''.join(parts)).strip()
+
+
 def screen_text(text):
     """Cevabı ekrana hazırlar: ISO saat → Türkiye saati, model kimliği → adı, iç anahtar → sözcükler, istem
     etiketi ([kural]) → yok."""
