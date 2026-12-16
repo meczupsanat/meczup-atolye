@@ -2473,7 +2473,7 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
             # K4 Single Publish & Schedule Approval: if owner passed publish_at/platforms, schedule in one shot!
             # L10 (K6, K12): platform işin içeriğine göre (yayin_plani), yayına işin kendi çıktısı gider: sonucun
             # metni ve bu işin ürettiği video/görsel — zincirin iç özeti ya da eserin en yeni ham MP4'ü değil.
-            scheduled_pubs, publish_skipped = [], []
+            scheduled_pubs, publish_skipped, held_pubs = [], [], []
             if data.get('schedule_publications') or data.get('publish_at'):
                 import autonomy_policy, social_accounts, yayin_plani
                 pub_at = studio.field(data, 'publish_at', 40, False) or studio.stamp()
@@ -2518,6 +2518,8 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
                     yayin_plani.record(db, pub_id, p, share['kind'], work_id)
                     scheduled_pubs.append({'id': pub_id, 'platform': p, 'due': pub_at, 'mode': mode})
                 chain_keeper.link_publications(db, run_id, [p['id'] for p in scheduled_pubs])  # L10: "sil" geri çeker
+                import hak_kapisi  # L10 (K13): sohbetteki "paylaş" da hak kapısından geçer
+                held_pubs = hak_kapisi.hold_publications(db, [p['id'] for p in scheduled_pubs])
 
             goal_info = goals.get(db, run['goal'])
             if goal_info['state'] != 'completed':
@@ -2552,7 +2554,7 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
                 meczup_self.capture_character(db, read['text'], source='onaylı iş: ' + goal_short)
             return {'id': run_id, 'run': run_id, 'run_id': run_id, 'state': 'approved',
                     'work': work_id, 'scheduled_publications': scheduled_pubs, 'choices_saved': choices_saved,
-                    'publish_skipped': publish_skipped}
+                    'publish_skipped': publish_skipped, 'held_publications': held_pubs}
 
         if decision == 'revise':
             if not note.strip():

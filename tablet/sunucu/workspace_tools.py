@@ -680,7 +680,8 @@ def publication_action(db, data, connected_account=None):
         return changed
     if action == 'cancel':
         return db.execute("""UPDATE publication SET status='İptal edildi' WHERE id=?
-                            AND (status IN ('Onay bekliyor','Planlandı','Elle yayın bekliyor','Bağlantı bekliyor','Yeniden sırada')
+                            AND (status IN ('Onay bekliyor','Planlandı','Elle yayın bekliyor','Bağlantı bekliyor','Yeniden sırada',
+                                            'Kaynak bekliyor')
                                  OR (mode='instagram_reel' AND status IN ('Platform işliyor','Durum sorgulanıyor')))""", (publication,)).rowcount
     if action == 'reconcile':
         entry = db.execute('SELECT platform,mode,status FROM publication WHERE id=?', (publication,)).fetchone()

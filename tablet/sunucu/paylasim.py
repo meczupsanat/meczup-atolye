@@ -96,7 +96,7 @@ def hold(db, root, name, stream, size, shared=True):
                    (turn, studio.identifier(), '📎 ' + name[:900], reply, 'local', 'Yerel', 0, '', stamp))
     db.execute('INSERT INTO chat_actions VALUES (?,?,?,?,?,?,?,?,?,?,?)',
                (studio.identifier(), 'meczup', turn, 'paylasim', '', '', '',
-                json.dumps({'held': held, 'name': name, 'size': size}, ensure_ascii=False), 'needs_work', '{}', stamp))
+                json.dumps({'held': held, 'name': name, 'size': size, 'shared': bool(shared)}, ensure_ascii=False), 'needs_work', '{}', stamp))
     if len(names) > 1:
         db.execute('UPDATE meczup_conversation SET answer=? WHERE id=?', (reply, turn))
     return {'id': turn, 'reply': reply, 'held': True}

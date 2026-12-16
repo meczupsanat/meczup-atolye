@@ -1802,6 +1802,9 @@ def chat_share(work, content, room='', agent=''):
     path, name, size = paylasim.held_file(root, content)
     with path.open('rb') as handle:
         result = store_asset(root, work, name, handle, size)
+    if json.loads(content).get('shared', True):  # L10 (K13): Android paylaşımı → kaynağı yayında sorulur
+        with database() as db:
+            hak_kapisi.mark_shared(db, result['id'], work)
     paylasim.release(root, content)
     title, seen, handed = chat_attach_followup(work, name, result['id'])
     return meczup_dialogue.attach_text(title, seen, handed), None
@@ -3627,6 +3630,9 @@ class Handler(BaseHTTPRequestHandler):
             if mail and not plats:  # yalnız e-posta: "paylaşıma verdim" denmez, gönderimin kendisi söylenir
                 return mail.strip() + tail
             skipped = yayin_plani.skipped_line(out.get('publish_skipped') or [])  # L10 (K6): neden atlandı, tek satır
+            held = out.get('held_publications') or []
+            if held:  # L10 (K13): kaynağı bilinmeyen dosya — gönderi bekler, Meczup sordu
+                skipped += f' {_platform_list([h["platform"] for h in held])} gönderisi bekliyor: dosyanın kaynağını sordum.'
             return 'Paylaşıma verdim' + (': ' + ', '.join(plats) if plats else '') + '.' + skipped + tail + mail
         return ('Rica ederim.' if thanks else 'Tamam, kapattım.') + tail
 
@@ -5502,6 +5508,10 @@ class Handler(BaseHTTPRequestHandler):
                 identity = studio.save_publication(db, data, account['id'] if account else None,
                                                    youtube['id'] if youtube else None, SOCIAL.accounts())
                 episode_package.bind_publication(db,asset_root(),identity,data.get('work'),data.get('asset'))
+                if data.get('asset') and data.get('work'):  # L10 (K13): yayın takvimi taslağında Meczup hemen sorar
+                    files = hak_kapisi.unknown(db, data['work'], [str(data['asset'])])
+                    if files:
+                        hak_kapisi.ask(db, data['work'], files, what='Gönderiyi')
                 if link:
                     db.execute('INSERT INTO company_publications VALUES (?,?,?)', (identity, *link))
                     company_ops.event(db, data['work'], identity, 'Onaylı teslimden yayın taslağı', f'Sürüm {link[1]}')
@@ -5864,6 +5874,9 @@ class Handler(BaseHTTPRequestHandler):
                         if getattr(self, 'phone_session', False) and not chat_attach:
                             self.phone_flow_clip(upload_query)
                         result = self.save_asset(upload_query)
+                    if shared and not result.get('held'):
+                        with database() as db:  # L10 (K13): paylaşımla gelen dosya sahibin yüklemesi sayılmaz
+                            hak_kapisi.mark_shared(db, result['id'], upload_query['work'])
                     if chat_attach and not result.get('held'):
                         title, seen, handed = chat_attach_followup(upload_query['work'], upload_query['name'],
                                                                    result['id'])
@@ -7080,6 +7093,7 @@ def reschedule_social_check(db, entry, exc):
 def publication_tick():
     with database() as db:
         db.execute('BEGIN IMMEDIATE')
+        hak_kapisi.hold_publications(db)  # L10 (K13): yayın döngüsü de hak kapısından geçer
         entry = studio.advance_publications(db)
         check = False
         if not entry:
