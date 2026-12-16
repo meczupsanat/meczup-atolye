@@ -226,6 +226,13 @@ def daily_brief(db, now=None):
             lines.append(f'Bu ay model harcaması {spent} $ / {cap} $.')
     except Exception:
         pass
+    try:  # L5: ücretsiz anahtar faturalı projedeyse "ücretsiz" çağrılar ücretlenir (bağlanırken denetlendi)
+        row = db.execute("SELECT value FROM atelier_prefs WHERE key='free_key_billing'").fetchone()
+        if row and row[0] and json.loads(row[0]).get('state') == 'billed':
+            lines.append('Ücretsiz Gemini anahtarının projesinde faturalama açık: o anahtarla yapılan çağrılar da '
+                         'ücretlenip bütçeye yazılıyor. Ücretsiz anahtarı faturalamasız ayrı bir projeden almak gerekir.')
+    except Exception:
+        pass
     try:
         import studio_automation  # M6: kaynak başına kart yerine tek satır (Meczup okudu, K'si işine yarar)
         line = studio_automation.sources_line(db, now.isoformat())

@@ -109,7 +109,9 @@ class MediaReviewTests(unittest.TestCase):
         shown=self.preview();methods=[]
         def request(model,method,payload,key):
             methods.append(method);return {'totalTokens':10000000}
-        with patch.object(atolye,'API_KEY','fixture-media-key'),patch.object(atolye,'gemini_request',side_effect=request):
+        # L5 (Ö46): ücretsiz anahtarla çağrı 0 $; rezervasyon kapısı ücretli (faturalı) anahtarda sınanır.
+        with patch.object(atolye,'API_KEY','fixture-media-key'),patch.object(atolye,'API_KEY_PAID','fixture-media-key'),\
+                patch.object(atolye,'gemini_request',side_effect=request):
             with self.assertRaisesRegex(ValueError,'önizlemedeki sınırı'):
                 media_review.run(atolye.database,atolye.asset_root(),self.body(shown),atolye.TOKEN,GEMINI_CALL)
         self.assertEqual(methods,['countTokens'])

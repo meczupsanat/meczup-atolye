@@ -29,15 +29,18 @@ class ModelUsageTest(unittest.TestCase):
     def test_budget_and_usage_including_thoughts(self):
         answer = {'usageMetadata': {'promptTokenCount': 100, 'candidatesTokenCount': 20, 'thoughtsTokenCount': 30},
                   'candidates': [{'content': {'parts': [{'text': 'Taslak'}]}}]}
+        # L5 (Ö46): ücretsiz anahtarla çağrı 0 $ yazılır; tarife ve düşünme payı ücretli (faturalı) anahtarla sınanır.
+        self.enterContext(patch.object(atolye, 'API_KEY_PAID', 'test'))
         self.budget(0)
         with patch.object(atolye, 'gemini_request') as request:
             with self.assertRaisesRegex(RuntimeError, 'bütçesi'):
                 atolye.ask_gemini(self.model, 'Örnek', self.work)
             request.assert_not_called()
         self.budget(10_000)
-        with patch.object(atolye, 'gemini_request', side_effect=[{'totalTokens': 100}, answer]) as request:
+        # L5 (Ö16): metin isteminde ayrı token sayımı yok; üst sınır yerelde (bayt + 512).
+        with patch.object(atolye, 'gemini_request', side_effect=[answer]) as request:
             self.assertEqual(atolye.ask_gemini(self.model, 'Örnek', self.work), 'Taslak')
-            self.assertEqual([call.args[1] for call in request.call_args_list], ['countTokens', 'generateContent'])
+            self.assertEqual([call.args[1] for call in request.call_args_list], ['generateContent'])
         with atolye.database() as db:
             row = db.execute("SELECT * FROM model_usage WHERE state='Tamamlandı'").fetchone()
             self.assertEqual((row['work'], row['micros'], row['input_tokens'], row['output_tokens']),

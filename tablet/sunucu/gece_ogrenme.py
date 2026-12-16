@@ -42,10 +42,13 @@ def _night_of(now):
     return (local - timedelta(hours=NIGHT_END)).date().isoformat()  # 01–06 arası bir önceki günün gecesi
 
 
-def due(db, now=None, local_hour=None):
+def due(db, now=None, local_hour=None, hours=None):
+    """``hours``: L5 kota saati penceresi (yerel başlangıç, bitiş); yoksa 01–06."""
     now = now or datetime.now(timezone.utc)
     hour = local_hour if local_hour is not None else now.astimezone().hour
-    if not NIGHT_START <= hour < NIGHT_END:
+    start, end = hours or (NIGHT_START, NIGHT_END)
+    inside = start <= hour < end if start < end else (hour >= start or hour < end)
+    if not inside:
         return False
     return not db.execute('SELECT 1 FROM night_learning_runs WHERE night=?', (_night_of(now),)).fetchone()
 
@@ -182,13 +185,13 @@ def restore(db, night):
 
 # ------------------------------------------------------------------ döngü
 
-def cycle(database, *, model_call=None, conditions=None, now=None, local_hour=None, force=False, root=None):
+def cycle(database, *, model_call=None, conditions=None, now=None, local_hour=None, force=False, root=None, hours=None):
     """Gece bir kez. Döner: {'kind': 'not_due'|'waiting'|'done', ...}."""
     import nightly_backup
     now = now or datetime.now(timezone.utc)
     with database() as db:
         initialize(db)
-        if not force and not due(db, now, local_hour):
+        if not force and not due(db, now, local_hour, hours):
             return {'kind': 'not_due'}
     reason = nightly_backup.wait_reason(conditions() if callable(conditions) else conditions)
     if reason:

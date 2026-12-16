@@ -501,6 +501,13 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
     if(mode.value==='gateway')model.replaceChildren(...(state.gateway_models||[]).filter(m=>m.connected&&m.enabled).map(m=>new Option(m.provider+' · '+m.model,m.id)));
     else if(state.gemini){
       fillGeminiPicker(model,state.models,state.priced_models,meczupChatSettings.model || '');
+      // L5 (Ö47): ucuzdan pahalıya sıralı; ücretliler (Pro, danışman) işaretli.
+      const costs=state.chat_costs||{}, paidOnly=new Set(state.paid_only_models||[]);
+      const costOf=o=>{const m=(state.models||{})[o.value]||o.value;return typeof costs[m]==='number'?costs[m]:Infinity;};
+      const sorted=[...model.options].sort((a,b)=>costOf(a)-costOf(b));
+      for(const o of sorted){const m=(state.models||{})[o.value]||o.value;
+        if(paidOnly.has(m)&&!o.text.includes('ücretli'))o.text+=' · ücretli';}
+      const keep=model.value;model.replaceChildren(...sorted);model.value=keep;
       const auto=new Option('Otomatik · sohbet ücretsiz, iş Pro','auto');
       model.prepend(auto);
       if(!meczupChatSettings.model||meczupChatSettings.model==='auto')model.value='auto';
@@ -519,6 +526,10 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
       return;
     }
     const chosen=(state.models||{})[model.value]||model.value;
+    if((state.paid_only_models||[]).includes(chosen)&&!state.gemini_paid){
+      modelCost.textContent=ekranMetni(chosen+' ücretli anahtarla çalışır; ücretli anahtar bağlı değil, sohbet ücretsiz modelle sürer.');
+      return;
+    }
     const micros=(state.chat_costs||{})[chosen];
     modelCost.textContent=chosen+(typeof micros==='number'?' · mesaj başı ~'+usd(micros)+' $':'')+' · bu sohbetten başlayan işlerde de'+budget;
   }

@@ -143,13 +143,14 @@ class IntegratedProductionTest(unittest.TestCase):
             payload['request_id'] = uuid.uuid4().hex
             preview = self.api('/api/otonom-hedef', {**payload,'action':'preview_model_draft'})
             self.assertIn('Değişen özel brif.', preview['prompt'])
-            provider.side_effect = [{'totalTokens':100}, {'candidates':[{'content':{'parts':[{'text':'Deneme uzman çıktısı'}]}}],
+            # L5 (Ö16, Ö46): ücretsiz anahtarla ayrı token sayımı yok, çağrı 0 $.
+            provider.side_effect = [{'candidates':[{'content':{'parts':[{'text':'Deneme uzman çıktısı'}]}}],
                                     'usageMetadata':{'promptTokenCount':100,'candidatesTokenCount':10}}]
             request = {**payload,'action':'run_model_draft','approval':preview['approval'],'confirm':True}
             result = self.api('/api/otonom-hedef', request)
             self.assertEqual(result['kind'], 'draft_reviewed')
             self.assertEqual(result, self.api('/api/otonom-hedef', request))
-            self.assertEqual([call.args[1] for call in provider.call_args_list], ['countTokens','generateContent'])
+            self.assertEqual([call.args[1] for call in provider.call_args_list], ['generateContent'])
 
     def test_room_snippets_read_and_write_use_correct_http_handler(self):
         fields = {'work':self.work,'conversation':'Kurgu:Video Kurgucusu:','expected_version':0,

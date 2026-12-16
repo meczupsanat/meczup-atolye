@@ -51,26 +51,13 @@ function renderAutonomySettingsSection(onReload) {
         element('p', budget.message || '', 'sub')
       );
       k4Card.append(meter);
-      if (budget.level === 'over' || budget.level === 'warn') {
-        const extra = studioControl('input', {type: 'number', min: 1, max: 100, step: '1', value: '2'});
-        const overage = studioForm('Bu ay için tek seferlik aşım onayı ver', async () => {
-          await api('/api/otonomi-kurallari', {action: 'grant_overage', extra_usd: Number(extra.value) || 0});
-          notify('Aşım onayı yalnız bu ay için kaydedildi.');
-          await load();
-        });
-        overage.form.append(studioField('Ek tutar (USD · ay sonunda kendiliğinden düşer)', extra), overage.action);
-        k4Card.append(overage.form);
-      }
+      // L5 (Ö45): aşım formu kalktı; bütçe dolunca Meczup sohbette, Bugün'de ve Onay'da sorar.
     }
 
     const layer1Auto = studioControl('input', {type: 'checkbox', checked: pol.layer1_auto !== false});
     const monthlyCap = studioControl('input', {
       type: 'number', min: 0, step: '0.5',
       value: String(((pol.layer2_monthly_cap_micros || 0) / 1000000).toFixed(2))
-    });
-    const workCap = studioControl('input', {
-      type: 'number', min: 0, step: '0.5',
-      value: String(((pol.layer2_work_cap_micros || 0) / 1000000).toFixed(2))
     });
     const routineComments = studioControl('input', {type: 'checkbox', checked: pol.auto_reply_routine_comments !== false});
     const routinePosts = studioControl('input', {type: 'checkbox', checked: Boolean(pol.auto_publish_routine_posts)});
@@ -82,7 +69,6 @@ function renderAutonomySettingsSection(onReload) {
         action: 'policy',
         layer1_auto: layer1Auto.checked,
         layer2_monthly_cap_micros: Math.round(Math.max(0, Number(monthlyCap.value) || 0) * 1000000),
-        layer2_work_cap_micros: Math.round(Math.max(0, Number(workCap.value) || 0) * 1000000),
         auto_reply_routine_comments: routineComments.checked,
         auto_publish_routine_posts: routinePosts.checked,
         require_owner_political_sensitive: sensitiveOwner.checked,
@@ -94,7 +80,6 @@ function renderAutonomySettingsSection(onReload) {
     k4Form.form.append(
       studioField('Katman 1: İç işler ve Meczup sohbeti her mesajda önizleme sormadan aksın', layer1Auto),
       studioField('Aylık ücretli model üst sınırı (USD · aşarsa onayın istenir)', monthlyCap),
-      studioField('Eser başı ücretli model üst sınırı (USD)', workCap),
       studioField('Rutin hayran yorumlarına Meczup onayıyla yanıt ver', routineComments),
       studioField('Rutin günlük sosyal paylaşımlar Meczup onayıyla ilerlesin', routinePosts),
       studioField('Siyasi / hassas / toplumsal içerikler her zaman benim onayıma gelsin (yasaklanmaz)', sensitiveOwner),

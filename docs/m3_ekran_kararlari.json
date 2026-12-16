@@ -739,6 +739,16 @@
    "dosya": "telefon-teslim.js",
    "etiket": "Listeyi yenile",
    "gerekce": "M13: telefondaki ekip teslimi listesi açıkken olayla kendisi yenilenir."
+  },
+  {
+   "dosya": "automation-studio.js",
+   "etiket": "Bu ay için tek seferlik aşım onayı ver",
+   "gerekce": "L5 (Ö45): bütçe dolunca aşımı Meczup sohbette, Bugün'de ve telefon Onay'da sorar; sahip doğal dille cevaplar."
+  },
+  {
+   "dosya": "automation-studio.js",
+   "etiket": "Eser başı ücretli model üst sınırı (USD)",
+   "gerekce": "L5 (soru 7, sahip 16 Aralık): eser başı 2 $ sınırı kalktı; yalnız aylık bütçe ve %80 barajı kalır."
   }
  ],
  "tavan": [
@@ -833,14 +843,18 @@
   {
    "adım": "M21-c",
    "sayı": 652
+  },
+  {
+   "adım": "L5",
+   "sayı": 651
   }
  ],
  "butce": [
   {
    "sürüm": "0.86-test.2",
    "pencere": 48,
-   "form": 107,
-   "not": "Yol haritası 22 başlangıcı 47 pencere (14 Aralık 2026); +1 'Bu sürümde ne değişti' (yol haritası 23)."
+   "form": 106,
+   "not": "Yol haritası 22 başlangıcı 47 pencere (14 Aralık 2026); +1 'Bu sürümde ne değişti' (yol haritası 23). L5: K4 kartındaki elle aşım formu ve 'Eser başı ücretli model üst sınırı' alanı kalktı (aşımı Meczup sorar; soru 7)."
   }
  ]
 }

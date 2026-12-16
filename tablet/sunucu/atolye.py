@@ -21,7 +21,7 @@ import urllib.error
 import urllib.request
 import uuid
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer as _BaseThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qsl, quote, urlencode, urlsplit
@@ -173,6 +173,8 @@ import secret_store
 import atelier_hierarchy
 import social_accounts
 import autonomy_policy
+import butce_asimi
+import kota_saati
 import character_engine
 import sohbet_eylem
 import meczup_ihtiyac
@@ -725,6 +727,9 @@ def initialize():
     else:
         GEMINI_PAID_REMEMBERED = False
     autonomy_policy.set_paid_gemini(bool(API_KEY_PAID))
+    with database() as db:
+        kota_saati.initialize(db)
+        _restore_free_key_billing(db)
     model_gateway.restore(DB.parent)
     mcp_tools.restore(DB.parent)
     # Açılıştan 5 sn sonra bekleyen Suno işleri. Ad ateşlemede çözülür (testte yamalanabilir) ve veritabanı
@@ -1265,6 +1270,10 @@ def meczup_work_models(chosen=''):
     with GEMINI_CATALOG_LOCK:
         catalog = GEMINI_CATALOG
     chain = model_catalog.chain('pro', catalog) or model_catalog.chain('pro', None)
+    if model_usage.HYDROGEN in chain:
+        # L5 (Ö16): Hydrogen'in çağrı yolu kota dolunca Flash'a ve ücretli modele kendisi geçer; zincirde ardından
+        # aynı Flash'ı yeniden denemek aynı modeli iki kez çağırmak olur.
+        chain = chain[:chain.index(model_usage.HYDROGEN) + 1]
     return list(dict.fromkeys([m for m in [chosen, *chain] if m]))
 
 
@@ -1274,7 +1283,7 @@ def meczup_work_ask(purpose):
     def ask(model, prompt, work='', subject=''):
         if model_catalog.paid_only(model) and not API_KEY_PAID:
             raise RuntimeError('ücretli anahtar yok')
-        with gemini_output_limit(meczup_planner.OUTPUT_TOKENS):
+        with gemini_output_limit(meczup_planner.OUTPUT_TOKENS), paid_scope('meczup'):
             return ask_gemini(model, prompt, work=work, subject=subject, purpose=purpose)
     return ask
 
@@ -1577,15 +1586,104 @@ def hydrogen_fallback_model():
     return resolve_live_gemini_tier('standard')
 
 
-def hydrogen_paid_ok():
-    """Ücretli kanalda Hydrogen: ücretli anahtar var ve Flash'ın tarifesi Hydrogen'inkinden ucuz değilse
-    (1 Ocak 2027'de 3.8 Flash'ın tanıtım fiyatı bitince ikisi eşitlenir; tarih değil fiyat bakılır)."""
-    if not API_KEY_PAID:
-        return False
-    flash = hydrogen_fallback_model()
-    a = model_usage.estimate(flash, 1_000_000, 1_000_000)
-    b = model_usage.estimate(model_usage.HYDROGEN, 1_000_000, 1_000_000)
-    return a is not None and b is not None and a >= b
+# L5 (sahip, 16 Aralık 01:51): ücretsiz anahtar + ücretli anahtar. Odalar ücretsiz; kota bitince ücretliye geçer,
+# aylık bütçenin en çok %80'ini harcar (kalan %20 Meczup'un). Meczup'un iş anları Pro'da; serbest sohbet ücretsiz,
+# kota bitince Meczup'un payından ücretliye geçer. Ücretliye geçiş yalnız bu iki kapsamda olur; taramalar, gece
+# öğrenmesi ve öteki arka plan işleri ücretsiz kotada kalır ("taramalar tamamen ücretsiz kota içinde").
+PAY_SCOPE = threading.local()
+FREE_KEY_BILLED = False  # ücretsiz anahtarın projesinde faturalama açık mı (bağlanırken denetlenir)
+
+
+@contextmanager
+def paid_scope(name):
+    """``'room'`` (oda işi, %80 payı) ya da ``'meczup'`` (Meczup'un payı, tavana kadar)."""
+    previous = getattr(PAY_SCOPE, 'name', None)
+    PAY_SCOPE.name = name
+    try:
+        yield
+    finally:
+        PAY_SCOPE.name = previous
+
+
+def paid_fallback_model(model):
+    """L5 (K14): ücretsiz kota bitince en ucuz uygun ücretli model. Flash-Lite'a inmiş iş (öğrenme basamağı,
+    mekanik iş) Flash-Lite'ta kalır; öteki ücretsiz iş Flash ile Hydrogen'in ucuzu (fiyat eşitse Hydrogen).
+    Fiyat tarihe değil tarifeye bakılarak seçilir (3.8 Flash'ın tanıtım fiyatı 1 Ocak 2027'de biter)."""
+    lite = model_catalog.role_of(model) == 'lite'
+    with GEMINI_CATALOG_LOCK:
+        catalog = GEMINI_CATALOG
+    candidates = [resolve_live_gemini_tier('lite')] if lite else [
+        resolve_live_gemini_tier('standard'),
+        model_usage.HYDROGEN if (catalog is None or model_usage.HYDROGEN in catalog) else '']
+    candidates = [m for m in dict.fromkeys(candidates) if m and model_usage.is_priced(m)]
+    if not candidates:
+        return ''
+    return min(candidates, key=lambda m: (model_usage.estimate(m, 6000, 1600), m != model_usage.HYDROGEN))
+
+
+def free_key_billing_probe(key):
+    """L5: ücretsiz anahtarın faturalamasız ayrı bir projede olduğu bağlanırken denetlenir. Pro'nun ücretsiz katmanı
+    yok: faturasız projede 429 döner, faturalı projede cevap verir (birkaç tokenlık tek çağrı). Döner: billed · free ·
+    unknown. Faturalıysa o anahtarla yapılan çağrılar gerçek tarifesiyle deftere yazılır ve Bugün'de söylenir."""
+    global FREE_KEY_BILLED
+    state = 'unknown'
+    try:
+        gemini_request(resolve_live_gemini_tier('strong'), 'generateContent',
+                       {'contents': [{'parts': [{'text': '.'}]}], 'generationConfig': {'maxOutputTokens': 16}}, key)
+        state = 'billed'
+    except GeminiHTTPError as exc:
+        state = 'free' if exc.code == 429 else 'unknown'
+    except Exception:  # ağ ya da beklenmeyen cevap: belirsiz kalır, sonra yeniden denenir
+        state = 'unknown'
+    if key != API_KEY:
+        return state
+    FREE_KEY_BILLED = state == 'billed'
+    try:
+        with database() as db:
+            _set_pref(db, 'free_key_billing', json.dumps(
+                {'state': state, 'key': hashlib.sha256(key.encode()).hexdigest()[:16], 'checked': studio.stamp()}))
+    except sqlite3.Error:
+        pass
+    return state
+
+
+def free_key_billing_tick():
+    """Arka plan döngüsünden: yeni bağlanan ücretsiz anahtar henüz denetlenmediyse bir kez denetlenir
+    (bağlantı isteğini bekletmez; anahtar değişince yeniden)."""
+    key = API_KEY
+    if not key:
+        return None
+    try:
+        with database() as db:
+            saved = json.loads(_get_pref(db, 'free_key_billing', '') or '{}')
+    except (sqlite3.Error, ValueError):
+        return None
+    if saved.get('key') == hashlib.sha256(key.encode()).hexdigest()[:16] and saved.get('state') in ('billed', 'free'):
+        return saved['state']
+    if saved.get('key') == hashlib.sha256(key.encode()).hexdigest()[:16] and saved.get('checked', '') > \
+            (datetime.now(timezone.utc) - timedelta(hours=6)).isoformat():
+        return 'unknown'  # belirsiz sonuç (ağ vb.): 6 saatte bir yeniden
+    return free_key_billing_probe(key)
+
+
+def _restore_free_key_billing(db):
+    global FREE_KEY_BILLED
+    try:
+        saved = json.loads(_get_pref(db, 'free_key_billing', '') or '{}')
+    except ValueError:
+        saved = {}
+    FREE_KEY_BILLED = bool(API_KEY) and saved.get('state') == 'billed' and \
+        saved.get('key') == hashlib.sha256(API_KEY.encode()).hexdigest()[:16]
+
+
+def ask_overage():
+    """L5 (Ö45): aylık bütçe doldu — Meczup sahibe aşımı sorar (sohbet, Bugün, telefon Onay); bu ay bir kez."""
+    try:
+        with database() as db:
+            db.execute('BEGIN IMMEDIATE')
+            butce_asimi.ask(db)
+    except (sqlite3.Error, ValueError):
+        pass
 
 
 def suno_attach(work, asset, name):
@@ -2214,28 +2312,46 @@ def ask_gemini(model, prompt, work='', subject='', purpose='Gemini', *, required
 
 def _ask_gemini_routed(model, prompt, work='', subject='', purpose='Gemini', *, required_cap=None,
                        media_parts=None, maximum_approved=None):
-    """Hydrogen yalnız ücretsiz anahtarla gider (0 $ kaydedilir); ücretsiz kota/hız sınırı (HTTP 429) ya da
-    model yokluğunda (HTTP 404) istem bir kez daha gider: Flash ucuzsa Flash, değilse ücretli Hydrogen."""
-    if model == model_usage.HYDROGEN:
-        paid_ok = hydrogen_paid_ok()
-        if API_KEY and gemini_key_for(model, work) == API_KEY:
+    """L5 (K14): ücretsiz katman modeli (Hydrogen, Flash-Lite) önce ücretsiz anahtarla gider; Hydrogen'in kotası
+    dolunca (429) ya da model yoksa (404) ücretsiz Flash denenir. O da dolunca yalnız oda ya da Meczup kapsamında
+    en ucuz uygun ücretli modele geçilir: oda aylık bütçenin %80'ine kadar, Meczup tavana kadar. Aynı model aynı
+    anahtarla iki kez denenmez; denemeden önce ayrı token sayımı yapılmaz."""
+    hydrogen = model == model_usage.HYDROGEN
+    if not (hydrogen or model_catalog.role_of(model) == 'lite'):
+        return _ask_gemini_once(model, prompt, work, subject, purpose, required_cap=required_cap,
+                                media_parts=media_parts, maximum_approved=maximum_approved)
+    kwargs = {'required_cap': required_cap, 'media_parts': media_parts, 'maximum_approved': maximum_approved}
+    scope = getattr(PAY_SCOPE, 'name', None)
+    last = None
+    if API_KEY and gemini_key_for(model, work) == API_KEY:
+        steps = [model] + ([hydrogen_fallback_model()] if hydrogen else [])
+        for index, step in enumerate(dict.fromkeys(m for m in steps if m)):
+            label = purpose if index == 0 else (purpose + ' · Flash (Hydrogen kotası doldu)')[:120]
             try:
-                return _ask_gemini_once(model, prompt, work, subject, purpose, required_cap=required_cap,
-                                        media_parts=media_parts, maximum_approved=maximum_approved, free_tier=True)
+                return _ask_gemini_once(step, prompt, work, subject, label, key=API_KEY, **kwargs)
             except GeminiHTTPError as exc:
                 if exc.code not in (404, 429):
                     raise
-                if exc.code == 429 and paid_ok:
-                    return _ask_gemini_once(model, prompt, work, subject,
-                                            (purpose + ' · Hydrogen ücretli (ücretsiz kota doldu)')[:120],
-                                            required_cap=required_cap, media_parts=media_parts,
-                                            maximum_approved=maximum_approved, key=API_KEY_PAID)
-                model = hydrogen_fallback_model()
-                purpose = (purpose + ' · Flash (Hydrogen kotası doldu)')[:120]
-        elif not paid_ok:
-            model = hydrogen_fallback_model()
-    return _ask_gemini_once(model, prompt, work, subject, purpose, required_cap=required_cap,
-                            media_parts=media_parts, maximum_approved=maximum_approved)
+                last = exc
+        if scope is None or not API_KEY_PAID:
+            raise last
+    paid = paid_fallback_model(model)
+    if not API_KEY_PAID or not paid:
+        if last:
+            raise last
+        return _ask_gemini_once(model, prompt, work, subject, purpose, **kwargs)
+    if scope != 'meczup':
+        limit = getattr(GEMINI_OUTPUT, 'limit', None) or model_usage.OUTPUT_LIMIT
+        estimate = model_usage.estimate(paid, len(str(prompt).encode()) + 512, limit) or 0
+        with database() as db:
+            allowed = autonomy_policy.room_paid_allowed(db, estimate)
+        if not allowed:
+            if last:
+                raise last
+            raise RuntimeError('Odaların ücretli payı (aylık bütçenin %80\'i) doldu; kalan pay Meczup\'un.')
+    if last:
+        purpose = (purpose + f' · ücretli {paid} (ücretsiz kota doldu)')[:120]
+    return _ask_gemini_once(paid, prompt, work, subject, purpose, key=API_KEY_PAID, **kwargs)
 
 
 GEMINI_OUTPUT = threading.local()
@@ -2265,14 +2381,20 @@ def _ask_gemini_once(model, prompt, work='', subject='', purpose='Gemini', *, re
         cap = model_usage.budget(db, work)
     if required_cap is not None and cap != required_cap:
         raise ValueError('Onaylanan model bütçesi değişti. Yeniden önizle.')
+    # L5 (Ö46): ücretsiz anahtarla (faturasız proje) yapılan çağrı 0 $ yazılır; ücretli tarifeyle bütçeye girmez.
+    free_tier = (free_tier or (key == API_KEY and key != API_KEY_PAID)) and not FREE_KEY_BILLED
+    limit = getattr(GEMINI_OUTPUT, 'limit', None) or model_usage.OUTPUT_LIMIT
     if free_tier:
         maximum = 0  # ücretsiz katman: ücret doğmaz, sayım için ayrı bir gidiş-dönüş yapılmaz
+    elif cap != 0 and model_usage.is_priced(model) and not media_parts:
+        # L5 (Ö16): metin isteminde ayrı token sayımı yok; üst sınır yerelde (bayt sayısı token sayısından az olmaz;
+        # önizlemelerle aynı hesap: bayt + 512).
+        maximum = model_usage.estimate(model, len(prompt.encode()) + 512, limit)
     elif cap != 0 and model_usage.is_priced(model):
-        try:
+        try:  # medya (görüntü, ses) tokenı yerelde bilinmez: sayım yalnız burada
             counted = gemini_request(model, 'countTokens', {'contents': contents}, key)
             if isinstance(counted, dict):
-                maximum = model_usage.estimate(model, counted.get('totalTokens'),
-                                               getattr(GEMINI_OUTPUT, 'limit', None) or model_usage.OUTPUT_LIMIT)
+                maximum = model_usage.estimate(model, counted.get('totalTokens'), limit)
         except GeminiHTTPError as exc:
             if exc.code == 404:  # S27: model yok → ask_gemini sıradaki modele geçer
                 raise
@@ -2281,17 +2403,25 @@ def _ask_gemini_once(model, prompt, work='', subject='', purpose='Gemini', *, re
             pass
     if maximum_approved is not None and (maximum is None or maximum>maximum_approved):
         raise ValueError('Gerçek medya token rezervasyonu önizlemedeki sınırı aşıyor veya doğrulanamadı.')
+    try:
+        return _generate(model, contents, key, work, subject, purpose, maximum, required_cap, free_tier, limit)
+    except model_usage.BudgetExceeded:
+        ask_overage()
+        raise
+
+
+def _generate(model, contents, key, work, subject, purpose, maximum, required_cap, free_tier, limit):
     with model_usage.reserve(database, work, subject, purpose, model, maximum, required_cap=required_cap) as identity:
         try:
             body = {'contents': contents,
-                    'generationConfig': {'maxOutputTokens': getattr(GEMINI_OUTPUT, 'limit', None) or model_usage.OUTPUT_LIMIT}}
+                    'generationConfig': {'maxOutputTokens': limit}}
             sink = getattr(GEMINI_STREAM, 'sink', None)
             data = (gemini_stream_request(model, body, key, sink) if sink
                     else gemini_request(model, 'generateContent', body, key))
         except GeminiHTTPError as exc:
             if exc.code in (404, 429):
                 # Reddedilen istek işlenmedi, ücret doğmaz; "belirsiz" bırakılırsa bütçeli eseri boşuna kilitler.
-                model_usage.finish(database, identity, 0, note=(
+                model_usage.not_processed(database, identity, (
                     'Gemini kota/hız sınırı (HTTP 429): istek işlenmedi.' if exc.code == 429 else
                     'Model yok (HTTP 404): istek işlenmedi.'))
             raise
@@ -3048,7 +3178,8 @@ class Handler(BaseHTTPRequestHandler):
                 return {**meczup_dialogue.listing(db), 'version':meczup_dialogue.version(db), 'gemini':bool(API_KEY),
                         'chat_context':meczup_routing.context_state(db,studio.field(query,'focus',32,False)),
                         'gemini_remembered':GEMINI_REMEMBERED, 'free_limit_active':model_usage.free_limit_active(db),
-                        'default_model':'auto' if API_KEY else '',
+                        'default_model':'auto' if API_KEY else '', 'gemini_paid':bool(API_KEY_PAID),
+                        'paid_only_models':sorted(m for m in gemini_model_options().values() if model_catalog.paid_only(m)),
                         'auto_models':{'chat':meczup_chat_model(),'work':live_default_gemini_model(prefer_pro=True)} if API_KEY else {},
                         'chat_costs':{m:model_usage.estimate(m,6000,1600) for m in gemini_model_options().values()
                                       if model_usage.is_priced(m)} if API_KEY else {},
@@ -3597,7 +3728,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def post_workspace(self, path, data):
         global API_KEY, GEMINI_REMEMBERED, GEMINI_CATALOG, X_TOKEN, X_ACCOUNT, X_GRANT, X_REMEMBERED, last_phone_seen, PHONE_REMOTE_URL
-        global API_KEY_PAID, GEMINI_PAID_REMEMBERED
+        global API_KEY_PAID, GEMINI_PAID_REMEMBERED, FREE_KEY_BILLED
         if self.headers.get('X-Meczup-Tur')=='1' and path!='/api/arayuz-turu':
             # Yol haritası 19: arayüz turu hiçbir şeyi kaydetmez, göndermez, başlatmaz.
             raise PermissionError('Arayüz turunda kayıt yapılmaz.')
@@ -4440,6 +4571,10 @@ class Handler(BaseHTTPRequestHandler):
             elif not key or data.get('remember') is False:
                 secret_store.delete_secret(DB.parent, 'gemini')
                 GEMINI_REMEMBERED = False
+            if not key:
+                FREE_KEY_BILLED = False
+                with database() as db:
+                    _set_pref(db, 'free_key_billing', '')
             if key and data.get('free_tier') is True:
                 with database() as db:
                     if not model_usage.free_limit_active(db, 'gemini_free'):
@@ -4717,6 +4852,10 @@ class Handler(BaseHTTPRequestHandler):
             # S27: Otomatik = sohbet Hydrogen (0 $), iş anları Pro. Elle seçim sohbete ve o sohbetten
             # başlayan yeni işin Meczup adımlarına geçer.
             model=(gemini_model({'model':chosen_model}) if chosen_model else meczup_chat_model()) if mode=='gemini' else ''
+            if mode=='gemini' and model_catalog.paid_only(model) and not API_KEY_PAID:
+                # L5 (Ö47): Pro ücretsiz katmanda yok; ücretli anahtar yokken sohbet ücretsiz modelle sürer (ekranda
+                # seçim anında tek satır uyarı var), istek ücretsiz anahtarla Pro'ya gidip 429 almaz.
+                model=meczup_chat_model()
             meczup_job_model=model if (mode=='gemini' and chosen_model) else ''
             gateway=None
             if mode=='gateway':
@@ -4745,6 +4884,8 @@ class Handler(BaseHTTPRequestHandler):
             with database() as db:
                 db.execute('BEGIN IMMEDIATE')
                 claim=meczup_dialogue.claim(db,data,TOKEN,model,asset_root(),meczup_env())
+                if not claim['existing']:
+                    kota_saati.note(db)  # L5: kota saati sahibin kullanımını ölçer (yalnız saat sayısı)
             if claim['existing']:
                 return claim['existing']
             try:
@@ -4853,7 +4994,7 @@ class Handler(BaseHTTPRequestHandler):
                         and intent['reason'].startswith('Ayar:'):
                     answer = meczup_intent.ask_first_reply()
                 elif mode=='gemini':
-                    with gemini_output_limit(MECZUP_CHAT_OUTPUT):  # düşünme + cevap; 1600'de Hydrogen cevapsız kalabiliyordu
+                    with gemini_output_limit(MECZUP_CHAT_OUTPUT), paid_scope('meczup'):  # L5: kota bitince Meczup'un payı
                         answer=ask_gemini(model,claim['context']['prompt'],subject=claim['request_id'],purpose='Meczup serbest sohbet')
                     model_answered = True
                 elif mode=='gateway':
@@ -5984,6 +6125,7 @@ def research_worker(stop=None):
     while not stop.is_set():
         yield_to_chat(stop)  # M13
         gemini_catalog_tick()
+        free_key_billing_tick()  # L5: ücretsiz anahtarın projesi faturasız mı
         try:
             studio_automation.cycle(database,asset_root())
             with database() as db:
@@ -6282,8 +6424,10 @@ def night_learning_cycle(force=False):
     import gece_ogrenme
     model = free_agent_model()
     call = (lambda prompt: ask_gemini(model, prompt, subject='gece-ogrenme', purpose='Gece öğrenmesi')) if model else None
+    with database() as db:
+        hours = kota_saati.local_hours(db)  # L5: kalan kotayla, yenilenmeden önce, sahibin en az kullandığı saatlerde
     return gece_ogrenme.cycle(database, model_call=call, conditions=nightly_backup.android_conditions, force=force,
-                              root=asset_root())
+                              root=asset_root(), hours=hours)
 
 
 def finance_model_call():
@@ -6438,6 +6582,13 @@ def gece_yedegi_islem(data):
         return {**result, 'status': nightly_backup.status(db, DB.parent)}
 
 
+def room_model_call(model, prompt, work, subject, cap, maximum):
+    """Oda/ajan aşaması: ücretsiz kota bitince odanın payından (aylık bütçenin %80'i) ücretliye geçebilir (L5)."""
+    with paid_scope('room'):
+        return ask_gemini(model, prompt, work=work, subject=subject, purpose='Süreli çalışma taslağı',
+                          required_cap=cap, maximum_approved=maximum)
+
+
 def personal_worker(stop=None):
     stop=stop if stop is not None else threading.Event()
     identity='personal-'+uuid.uuid4().hex
@@ -6448,8 +6599,7 @@ def personal_worker(stop=None):
             yield_to_chat(stop)  # M13: sahip sohbet ederken yeni tur başlamaz
             try:
                 step=personal_runtime.cycle(database,asset_root(),worker=identity,stop=stop,
-                    model_call=lambda model,prompt,work,subject,cap,maximum:ask_gemini(model,prompt,work=work,
-                        subject=subject,purpose='Süreli çalışma taslağı',required_cap=cap,maximum_approved=maximum))
+                    model_call=room_model_call)
                 if not isinstance(step,dict) or step.get('kind') in ('idle','position_busy','waiting'):
                     break
             except (sqlite3.Error,OSError,ValueError,RuntimeError) as exc:
