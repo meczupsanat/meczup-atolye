@@ -50,7 +50,7 @@ finally:fx.doCleanups()
  await page.getByRole('button',{name:'Olayı inceleme kutusuna al',exact:true}).click();await page.getByText('Kaydedildi.',{exact:true}).waitFor();
  // Rutin görünümü kayıttan sonra olayla yeniden çizilir; açık bölüm o an kapanabilir (CI'da aralıklı yarış).
  // Açıp tıklama hedef görünene kadar birkaç kez denenir (bekleme noktası sağlamlaştırıldı, 9 Aralık).
- const openEvent=async ready=>{for(let i=0;i<10;i++){try{const item=page.getByText('Örnek resmi olay · revizyon 1',{exact:true});if(await ready.isVisible())return;if(!await item.isVisible())await page.getByText('Diğer kaynaklar (1)',{exact:true}).click({timeout:2000});await item.click({timeout:2000});await ready.waitFor({timeout:2000});return;}catch{await page.waitForTimeout(300);}}throw new Error('Kaynak olayı açılamadı');};
+ const openEvent=async ready=>{for(let i=0;i<10;i++){try{const item=page.getByText('Örnek resmi olay',{exact:true});if(await ready.isVisible())return;if(!await item.isVisible())await page.getByText('Diğer kaynaklar (1)',{exact:true}).click({timeout:2000});await item.click({timeout:2000});await ready.waitFor({timeout:2000});return;}catch{await page.waitForTimeout(300);}}throw new Error('Kaynak olayı açılamadı');};
  await openEvent(page.getByRole('button',{name:'Fırsata bağla',exact:true}));
  await page.getByRole('button',{name:'Fırsata bağla',exact:true}).click();
  await openEvent(page.getByText('Fırsata bağlandı.',{exact:true}));

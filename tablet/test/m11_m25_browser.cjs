@@ -87,16 +87,17 @@ finally:
     assert.equal(await workOther.evaluate(d => d.open), false);
     assert.equal(await page.getByRole('button', {name: 'Ekip akışı', exact: true}).isVisible(), false);
 
+    // L11 (Ö20): kart başlığı yalnız haberin başlığı ("· revizyon 1" yok).
     // M25: Rutinler -> yararlı kaynak üstte, öteki 'Diğer kaynaklar (1)' altında, tek dokunuşla Fırsata bağla
     await workOther.locator('> summary').click();
     await page.getByRole('button', {name: 'Rutinler ve karar kutusu', exact: true}).click();
-    await page.getByText('Ödüllü Tasarım Çağrısı · revizyon 1', {exact: true}).waitFor();
+    await page.getByText('Ödüllü Tasarım Çağrısı', {exact: true}).waitFor();
     const otherSources = page.locator('details').filter({has: page.locator(':scope > summary', {hasText: 'Diğer kaynaklar (1)'})});
     assert.equal(await otherSources.evaluate(d => d.open), false);
-    await page.getByText('Ödüllü Tasarım Çağrısı · revizyon 1', {exact: true}).click();
+    await page.getByText('Ödüllü Tasarım Çağrısı', {exact: true}).click();
     await page.getByRole('button', {name: 'Fırsata bağla', exact: true}).first().click();
     await page.getByText('Kaydedildi.', {exact: true}).waitFor();
-    await page.getByText('Ödüllü Tasarım Çağrısı · revizyon 1', {exact: true}).click();
+    await page.getByText('Ödüllü Tasarım Çağrısı', {exact: true}).click();
     await page.getByText('Fırsata bağlandı.', {exact: true}).waitFor();
     await assertCleanScreen(page, 'M25 Rutinler');
 

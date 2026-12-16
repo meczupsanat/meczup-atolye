@@ -148,7 +148,7 @@ class SourceCards(L11Base):
         card = js[js.index('const renderEventCard'):js.index('const usefulEvents')]
         self.assertNotIn('revizyon', card)
         self.assertNotIn('Kanıt kaynağı', card)
-        self.assertIn('event.useful', card)
+        self.assertIn('event.useful||event.own', card)
 
 
 class TodayRoomLabel(L11Base):

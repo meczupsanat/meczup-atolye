@@ -420,7 +420,9 @@ def _cards(db,events):
         title,body,publisher=split_publisher(ev['title'],ev['body'],ev.get('publisher',''))
         host=(urlsplit(ev['url']).hostname or '').removeprefix('www.')
         ev.update(title=title,body=body,publisher=publisher or ('' if host=='news.google.com' else host),
-                  published_label=date_label(ev['published']))
+                  published_label=date_label(ev['published']),
+                  # Sahibin elle ya da kendi RSS'iyle getirdiği kaynak her zaman fırsata bağlanabilir.
+                  own=not str(ev['feed']).startswith(('radar:','room:','agenda:')))
         room=room_files.ROOM_NAMES.get(ev['room'],ev['room']) if ev['room'] else ''
         key=ev['url'] or _title_key(title)
         same=by_key.get(key) or by_key.get(_title_key(title))
