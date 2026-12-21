@@ -42,6 +42,13 @@ finally:fx.doCleanups()
   await page.getByText(/cihaz kaybına, bozulmasına/).first().waitFor();
   await page.getByLabel('Yedek parolası (en az 10 karakter)').fill('gece-parolasi-uzun');
   await page.getByLabel('Parolayı yeniden yaz').fill('gece-parolasi-uzun');  // L2 (Ö53)
+  // Hedef değişip bölüm yeniden çizilince yazılmış parola silinmez.
+  for(const id of ['drive','tablet']){
+   const drawn=page.waitForResponse(r=>r.url().endsWith('/api/gece-yedegi')&&r.request().method()==='GET');
+   await page.getByLabel('Yedek hedefi',{exact:true}).selectOption(id);await drawn;
+   await page.waitForFunction(v=>{const s=[...document.querySelectorAll('select')].find(e=>[...e.options].some(o=>o.value==='tablet'));return s&&!s.disabled&&s.value===v;},id);
+  }
+  assert.equal(await page.getByLabel('Yedek parolası (en az 10 karakter)').inputValue(),'gece-parolasi-uzun');
   await page.getByRole('button',{name:'Parolayı kaydet'}).click();
   await page.getByText('İlk gece yedeği bekleniyor.').waitFor();
   await page.getByRole('button',{name:'Parolayı değiştir'}).waitFor();

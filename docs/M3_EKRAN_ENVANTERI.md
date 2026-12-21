@@ -764,8 +764,8 @@ Ekran bütçesi, sürüm başına (yol haritası 22; önceki sürümü gerekçes
 | web/telefon.js:272 | düğme | Uygula | karar | G37 |
 | web/telefon.js:274 | düğme | Hayır | karar | G37 |
 | web/telefon.js:317 | düğme | Bildirimleri aç | bağlantı | G35 |
-| web/yedek.js:34 | form | Parolayı değiştir / Parolayı kaydet | bağlantı | G35 |
-| web/yedek.js:64 | düğme | · Buraya geri yükle / · Şifreli dosya olarak indir | çıktı | G34 |
+| web/yedek.js:37 | form | Parolayı değiştir / Parolayı kaydet | bağlantı | G35 |
+| web/yedek.js:67 | düğme | · Buraya geri yükle / · Şifreli dosya olarak indir | çıktı | G34 |
 | web/index.html:50 | düğme | Durum kontrol ediliyor… #atelier-live-status | gezinme | G9 |
 | web/index.html:51 | düğme | Model durumu… #model-status | gezinme | G9 |
 | web/index.html:59 | düğme | Bağlan | bağlantı | G35 |
