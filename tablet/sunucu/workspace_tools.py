@@ -781,42 +781,17 @@ def advance_publications(db):
     return None
 
 
-def backtest(db, data, root):
-    import csv
+def simulate_average_cross(price, *, fast, slow, cost, slippage=0, holdout=False):
+    """Hareketli ortalama denemesi (kısa > uzun → alımda). `price`: [(açılış, kapanış, gün)], artan gün.
+    Dünkü kapanışın sinyali ertesi açılışta uygulanır. CSV denemesi ve Finans masası (L18) aynı çekirdeği kullanır."""
     from collections import deque
     from math import isfinite
 
-    work, room, _ = scope(db, data)
-    if room != 'finance':
-        raise ValueError('Bu deneme Finans odasında çalışır.')
-    asset = field(data, 'asset', 32)
-    row = db.execute('SELECT * FROM assets WHERE id=? AND work=?', (asset, work)).fetchone()
-    if not row or row['url'] or not row['name'].lower().endswith('.csv') or row['size'] > 1024 * 1024:
-        raise ValueError('En fazla 1 MB boyutunda tarih,open,close sütunlu bir CSV seç.')
-    fast, slow, cost = (data.get(key) for key in ('fast', 'slow', 'cost'))
-    slippage=data.get('slippage',0)
     if type(slippage) is not int or not 0<=slippage<=1000:raise ValueError('Fiyat kayması geçersiz.')
     if any(type(value) is not int for value in (fast, slow, cost)) or not 2 <= fast < slow <= 250 or not 0 <= cost <= 1000:
         raise ValueError('Ortalama pencereleri veya maliyet geçersiz.')
-    price = []
-    previous = None
-    try:
-        with (root / asset).open(encoding='utf-8-sig', newline='') as handle:
-            reader = csv.DictReader(handle)
-            for item in reader:
-                day = datetime.strptime(item.get('tarih') or item['date'], '%Y-%m-%d')
-                opening, close = float(item['open']), float(item['close'])
-                if (previous and day <= previous) or not all(isfinite(v) and 1e-8 <= v <= 1e12 for v in (opening, close)):
-                    raise ValueError()
-                price.append((opening, close, day.date().isoformat()))
-                previous = day
-                if len(price) > 20000:
-                    raise ValueError()
-    except (ValueError, TypeError, KeyError, csv.Error, UnicodeError):
-        raise ValueError('CSV tarih,open,close sütunlarını ve artan tarih sırasını kontrol et.') from None
     if len(price) <= slow + 1:
         raise ValueError('Uzun ortalama penceresinden sonra en az iki veri satırı gerekli.')
-    holdout = data.get('holdout', False)
     if type(holdout) is not bool:
         raise ValueError('Doğrulama seçimini kontrol et.')
     start = len(price) * 7 // 10 if holdout else slow
@@ -848,9 +823,45 @@ def backtest(db, data, root):
         if not isfinite(equity):
             raise ValueError('Veri aralığı sayısal hesaplama sınırını aşıyor.')
     benchmark = (price[-1][1] / price[start][0]) * (1 - fee)**2*(1-slippage/10000)/(1+slippage/10000)
-    result = {'net': round((equity / 10000 - 1) * 100, 2), 'benchmark': round((benchmark - 1) * 100, 2),
+    return {'net': round((equity / 10000 - 1) * 100, 2), 'benchmark': round((benchmark - 1) * 100, 2),
               'drawdown': round(drawdown * 100, 2), 'trades': trades, 'bars': len(price),
               'holdout': holdout, 'evaluated_bars': len(price) - start, 'fills': list(fills),'commission_bps':cost,'slippage_bps':slippage}
+
+
+def backtest(db, data, root):
+    import csv
+    from math import isfinite
+
+    work, room, _ = scope(db, data)
+    if room != 'finance':
+        raise ValueError('Bu deneme Finans odasında çalışır.')
+    asset = field(data, 'asset', 32)
+    row = db.execute('SELECT * FROM assets WHERE id=? AND work=?', (asset, work)).fetchone()
+    if not row or row['url'] or not row['name'].lower().endswith('.csv') or row['size'] > 1024 * 1024:
+        raise ValueError('En fazla 1 MB boyutunda tarih,open,close sütunlu bir CSV seç.')
+    fast, slow, cost = (data.get(key) for key in ('fast', 'slow', 'cost'))
+    slippage=data.get('slippage',0)
+    if type(slippage) is not int or not 0<=slippage<=1000:raise ValueError('Fiyat kayması geçersiz.')
+    if any(type(value) is not int for value in (fast, slow, cost)) or not 2 <= fast < slow <= 250 or not 0 <= cost <= 1000:
+        raise ValueError('Ortalama pencereleri veya maliyet geçersiz.')
+    price = []
+    previous = None
+    try:
+        with (root / asset).open(encoding='utf-8-sig', newline='') as handle:
+            reader = csv.DictReader(handle)
+            for item in reader:
+                day = datetime.strptime(item.get('tarih') or item['date'], '%Y-%m-%d')
+                opening, close = float(item['open']), float(item['close'])
+                if (previous and day <= previous) or not all(isfinite(v) and 1e-8 <= v <= 1e12 for v in (opening, close)):
+                    raise ValueError()
+                price.append((opening, close, day.date().isoformat()))
+                previous = day
+                if len(price) > 20000:
+                    raise ValueError()
+    except (ValueError, TypeError, KeyError, csv.Error, UnicodeError):
+        raise ValueError('CSV tarih,open,close sütunlarını ve artan tarih sırasını kontrol et.') from None
+    result = simulate_average_cross(price, fast=fast, slow=slow, cost=cost, slippage=slippage,
+                                    holdout=data.get('holdout', False))
     entry = identifier()
     db.execute('INSERT INTO strategy_test VALUES (?,?,?,?,?,?,?,?)',
                (entry, work, asset, fast, slow, cost, json.dumps(result), stamp()))

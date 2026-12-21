@@ -152,7 +152,8 @@ def account_identity(db, platform, account_id):
     if not row:
         return ''
     import hesap_kimligi
-    hesap_kimligi.initialize(db)
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='hesap_kimlikleri'").fetchone():
+        hesap_kimligi.initialize(db)  # tablo varken çağrılmaz (açık işlemi kaydetmesin)
     kimlik = db.execute('SELECT kimlik FROM hesap_kimlikleri WHERE account=?', (row['id'],)).fetchone()
     if kimlik and kimlik['kimlik'].strip():
         return kimlik['kimlik'].strip()

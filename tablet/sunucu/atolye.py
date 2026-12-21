@@ -126,6 +126,7 @@ import production_results
 import room_files
 import work_reporting
 import google_reports
+import sanal_portfoy
 import paper_portfolio
 import finance_desk
 import opportunities
@@ -223,11 +224,11 @@ GEMINI_REMEMBERED = False
 YOUTUBE = PrivateTest()
 YOUTUBE_UPLOAD = threading.Lock()
 SOCIAL = social_posts.Sessions()
-STUDIO_GET = {'/api/talimat-parcalari', '/api/otonom-hedef', '/api/masa-notlari', '/api/eserler', '/api/eser', '/api/sohbet', '/api/yayin', '/api/kaynak-tara', '/api/kampanya', '/api/ekip', '/api/yonetim', '/api/uretim', '/api/oda-dosyalari', '/api/eser-muhasebe', '/api/eser-olcumleri', '/api/sanal-portfoy', '/api/firsatlar', '/api/bugun', '/api/ajan-gorevi'}
+STUDIO_GET = {'/api/talimat-parcalari', '/api/otonom-hedef', '/api/masa-notlari', '/api/eserler', '/api/eser', '/api/sohbet', '/api/yayin', '/api/kaynak-tara', '/api/kampanya', '/api/ekip', '/api/yonetim', '/api/uretim', '/api/oda-dosyalari', '/api/eser-muhasebe', '/api/eser-olcumleri', '/api/firsatlar', '/api/bugun', '/api/ajan-gorevi'}
 STUDIO_POST = {'/api/talimat-parcalari', '/api/otonom-hedef', '/api/masa-notlari', '/api/eser', '/api/eser-baglanti', '/api/eser-dosya', '/api/sohbet-onizle', '/api/sohbet',
                '/api/ekip-islem', '/api/ekip-islem-onizle', '/api/ekip-islem-calistir', '/api/ekip-islem-sonuc',
                '/api/telefon-eslestir',
-               '/api/hafiza', '/api/yayin', '/api/yayin-karar', '/api/gemini-oturum', '/api/gemini-modeller', '/api/x-oturum', '/api/youtube-oturum', '/api/youtube-ozel-test', '/api/sosyal-oturum', '/api/kaynak-tara', '/api/kaynak-izle', '/api/strateji-dene', '/api/acik-kaynak', '/api/kampanya', '/api/kampanya-karar', '/api/ekip', '/api/ekip-teslim', '/api/ekip-kaynak', '/api/ekip-denetim', '/api/ekip-denetim-onizle', '/api/ekip-denetim-calistir', '/api/ajan-ornek', '/api/ajan-degerlendir', '/api/ajan-onizle', '/api/ajan-calistir', '/api/ajan-puanla', '/api/ekip-olcum', '/api/ekip-hafiza-bakim', '/api/ekip-yontem', '/api/ekip-butce', '/api/model-butce', '/api/model-kullanim-teyit', '/api/muzik-uret', '/api/youtube-analiz', '/api/uretim', '/api/uretim-karar', '/api/uretim-oneri', '/api/oda-dosyalari', '/api/oda-yanit-kaydet', '/api/youtube-takip', '/api/eser-odeme', '/api/ekip-akisi', '/api/google-rapor', '/api/piyasa-fiyati', '/api/sanal-islem', '/api/firsatlar'}
+               '/api/hafiza', '/api/yayin', '/api/yayin-karar', '/api/gemini-oturum', '/api/gemini-modeller', '/api/x-oturum', '/api/youtube-oturum', '/api/youtube-ozel-test', '/api/sosyal-oturum', '/api/kaynak-tara', '/api/kaynak-izle', '/api/strateji-dene', '/api/acik-kaynak', '/api/kampanya', '/api/kampanya-karar', '/api/ekip', '/api/ekip-teslim', '/api/ekip-kaynak', '/api/ekip-denetim', '/api/ekip-denetim-onizle', '/api/ekip-denetim-calistir', '/api/ajan-ornek', '/api/ajan-degerlendir', '/api/ajan-onizle', '/api/ajan-calistir', '/api/ajan-puanla', '/api/ekip-olcum', '/api/ekip-hafiza-bakim', '/api/ekip-yontem', '/api/ekip-butce', '/api/model-butce', '/api/model-kullanim-teyit', '/api/muzik-uret', '/api/youtube-analiz', '/api/uretim', '/api/uretim-karar', '/api/uretim-oneri', '/api/oda-dosyalari', '/api/oda-yanit-kaydet', '/api/youtube-takip', '/api/eser-odeme', '/api/ekip-akisi', '/api/google-rapor', '/api/piyasa-fiyati', '/api/firsatlar'}
 API_KEY = os.getenv('MECZUP_GEMINI_KEY', '').strip()
 # İkinci yuva: faturalı (ücretli) Google projesinin anahtarı. Kitap metni taşıyan eserler ve
 # ücretsiz katmanı olmayan Pro modeller bununla gider; ücretsiz katman içeriği eğitimde kullanabilir.
@@ -240,8 +241,6 @@ STUDIO_GET.add('/api/model-baglantilari')
 STUDIO_POST.add('/api/model-baglantilari')
 STUDIO_GET.add('/api/mcp-araclari')
 STUDIO_POST.update(('/api/mcp-araclari','/api/mcp-onizle','/api/mcp-calistir','/api/uzak-arac-izin'))
-STUDIO_GET.add('/api/sanal-broker')
-STUDIO_POST.add('/api/sanal-broker')
 STUDIO_POST.add('/api/ses-tarifesi')
 STUDIO_POST.add('/api/ogrenme-beceri-oner')
 STUDIO_POST.update(('/api/kisisel-calisma-onizle','/api/kisisel-calisma','/api/arastirma-oku','/api/bulten-aktar','/api/gorsel-referans','/api/sahne-recetesi'))
@@ -613,6 +612,7 @@ def initialize():
         room_files.initialize(db)
         work_reporting.initialize(db)
         paper_portfolio.initialize(db)
+        sanal_portfoy.initialize(db)  # L18 (soru 6): tek sanal portföy
         opportunities.initialize(db)
         opportunity_campaigns.initialize(db)
         agent_specialization.initialize(db)
@@ -2061,16 +2061,21 @@ def chat_drive_pick(work, choice, room='', agent=''):
 
 
 def chat_trade(work, content, room='', agent=''):
-    match = re.match(r'^\s*(al|alış|sat|satış)\s+([A-Za-z0-9]{2,12}(?:-USD)?)\s+([0-9]+(?:[.,][0-9]+)?)\s*$',
+    """L18: sahibin sohbetten sanal işlemi tek sanal portföye (esere bağlı değil; gerçek emir yok)."""
+    match = re.match(r'^\s*(al|alış|sat|satış)\s+([A-Za-zÇĞİÖŞÜçğıöşü0-9&]+(?: [A-Za-zÇĞİÖŞÜçğıöşü0-9]+)?(?:-USD)?)\s+([0-9]+(?:[.,][0-9]+)?)\s*$',
                      str(content or ''), re.I)
     if not match:
-        raise ValueError('Sanal işlemin yönünü, paritesini ve adedini anlayamadım.')
-    side = 'Alış' if match.group(1).lower().startswith('al') else 'Satış'
-    symbol = match.group(2).upper()
-    symbol = symbol if symbol.endswith('-USD') else symbol + '-USD'
-    paper_portfolio.trade(database, {'work': work, 'symbol': symbol, 'side': side, 'quantity': match.group(3),
-                                     'id': studio.identifier()})
-    return f'Sanal portföye kaydettim: {match.group(3)} {symbol} {side.lower()}.', None
+        raise ValueError('Sanal işlemin yönünü, varlığını ve adedini anlayamadım.')
+    side = 'al' if match.group(1).lower().startswith('al') else 'sat'
+    with database() as db:
+        db.execute('BEGIN IMMEDIATE')
+        done = sanal_portfoy.owner_trade(db, match.group(2), side, match.group(3))
+    word = 'alış' if side == 'al' else 'satış'
+    name = finance_desk.BY_KEY[done['instrument']][1].split(' (')[0]
+    price = f"{float(done['price']):,.2f}".translate(str.maketrans(',.', '.,'))
+    cost = f"{done['cost_cents'] / 100:.2f}".replace('.', ',')
+    return (f"Sanal portföye kaydettim: {match.group(3)} {name} {word} "
+            f"(fiyat {price} $, komisyon ve kayma {cost} $).", None)
 
 
 def _chat_result_link(quote, job):
@@ -3129,10 +3134,6 @@ class Handler(BaseHTTPRequestHandler):
                 return youtube_extras.status(db,studio.field(query,'work',32))
             if path=='/api/seri-buyume':
                 return growth_studio.overview(db,asset_root(),studio.field(query,'work',32))
-            if path=='/api/sanal-broker':
-                work=studio.field(query,'work',32);studio.scope(db,{'work':work,'room':'finance'})
-                return {'accounts':[paper_broker.account(db,work,c) for c in ('TRY','USD','EUR','GBP')],
-                    'orders':[dict(r) for r in db.execute('SELECT * FROM paper_broker_orders WHERE work=? ORDER BY created DESC LIMIT 100',(work,))]}
             if path=='/api/kisisel-araclar':return {'tools':local_studio_tools.capabilities()}
             if path=='/api/model-baglantilari':return {'items':model_gateway.listing(db,DB.parent),
                 'gemini':bool(API_KEY),'gemini_remembered':GEMINI_REMEMBERED,'free_limit_active':model_usage.free_limit_active(db),
@@ -3344,9 +3345,6 @@ class Handler(BaseHTTPRequestHandler):
                         'free_model': free_agent_model() or ''}
             work = studio.field(query, 'work', 32)
             studio.work_row(db, work)
-            if path == '/api/sanal-portfoy':
-                studio.scope(db, {'work':work, 'room':'finance'})
-                return paper_portfolio.portfolio(db, work)
             if path == '/api/eser-muhasebe':
                 return {**work_reporting.ledger(db, query), 'payments': work_reporting.payments(db, work)}
             if path == '/api/eser-olcumleri':
@@ -4490,10 +4488,6 @@ class Handler(BaseHTTPRequestHandler):
             with database() as db:
                 db.execute('BEGIN IMMEDIATE')
                 return remote_tools.authorize(db,data,asset_root())
-        if path=='/api/sanal-broker':
-            with database() as db:
-                if data.get('action')=='reconcile':return paper_broker.reconcile(db,studio.field(data,'work',32),data.get('csv'))
-                return paper_broker.execute(db,data)
         if path=='/api/ses-tarifesi':
             with database() as db:return media_adapters.save_tariff(db,data)
         if path=='/api/ogrenme-beceri-oner':
@@ -4596,8 +4590,6 @@ class Handler(BaseHTTPRequestHandler):
             return workflow_operations.run(database, data, TOKEN, asset_root())
         if path == '/api/piyasa-fiyati':
             return paper_portfolio.quote(paper_portfolio.symbol_from(data))
-        if path == '/api/sanal-islem':
-            return paper_portfolio.trade(database, data)
         if path == '/api/google-rapor':
             if data.get('action') == 'latest':  # M21-d: bağlı hesaptan; bayatsa yenilenir, belirteç istenmez
                 google_reports.refresh(database, DB.parent)
@@ -4762,6 +4754,8 @@ class Handler(BaseHTTPRequestHandler):
                     return finance_desk.undo_report(db, studio.field(data, 'id', 32))
                 if action == 'withdraw':
                     return finance_desk.withdraw(db, studio.field(data, 'id', 32))
+                if action == 'strategy':  # L18: strateji denemesi Atölye'nin tuttuğu seriyle
+                    return finance_desk.strategy_test(db, data)
             raise ValueError('Geçerli bir finans masası işlemi seç.')
         if path == '/api/muzik-odasi':
             action = studio.field(data, 'action', 24)
@@ -5942,7 +5936,7 @@ class Handler(BaseHTTPRequestHandler):
                             raw_webm, room=q.get('room') or 'Kurgu', agent=q.get('agent') or 'Video Kurgucusu')
                 else:
                     size = int(self.headers.get('Content-Length', '0'))
-                    limit=1100000 if path in ('/api/bulten-aktar','/api/sahne-recetesi','/api/sanal-broker') else 250000 if path in ('/api/hiyerarsi-islem',) or path.startswith('/api/kisisel-calisma') else 50000
+                    limit=1100000 if path in ('/api/bulten-aktar','/api/sahne-recetesi') else 250000 if path in ('/api/hiyerarsi-islem',) or path.startswith('/api/kisisel-calisma') else 50000
                     if not 0 < size <= limit or self.headers.get_content_type() != 'application/json':
                         raise ValueError('Geçersiz istek.')
                     data = json.loads(self.rfile.read(size))

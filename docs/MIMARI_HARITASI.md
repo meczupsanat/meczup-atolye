@@ -35,7 +35,7 @@ Haricî platformlar / modeller
 | `tablet/sunucu/agent_specialization.py`, `agent_evaluation.py`, `workspace_tools.py` | Ajan yöntemleri ve değerlendirme, oda/iş bağlamı | Örnekler ve kullanıcı onayı |
 | `tablet/sunucu/production.py`, `production_results.py`, `paid_requests.py`, `model_usage.py`, `media_adapters.py` | Model/üretim önizlemesi, izin/kota/maliyet, sonuç kurtarma | Dış çağrı tekilleştirmesi |
 | `tablet/sunucu/opportunities.py`, `opportunity_campaigns.py`, `studio_automation.py`, `marketing.py` | Fırsat, kampanya, rutin/olay, görev çevrimi | Yerel örnek kaynak |
-| `tablet/sunucu/finance_audit.py`, `paper_portfolio.py`, `work_reporting.py` | Kaynaklı finans, sanal portföy, muhasebe ve ölçüm | Taklit sonuç / kanıt |
+| `tablet/sunucu/finance_desk.py`, `sanal_portfoy.py`, `finance_audit.py`, `work_reporting.py` | Kaynaklı finans, sanal portföy, muhasebe ve ölçüm | Taklit sonuç / kanıt |
 | `tablet/sunucu/web/index.html`, `stil.css` | Ana ekran ve stil | Tablet yatay/dar ekran |
 | `tablet/sunucu/web/atolye.js`, `calisma.js`, `project-center.js`, `kurgu.js`, `telefon-teslim.js`, `masa.js` | Arayüz, üretim/kurgu, eser, teslim, masa | Tarayıcı ve WebView |
 | `tablet/test/` | Python regresyon, medya fixtürleri, tarayıcı senaryoları | Gerçek cihaz kanıtı yerine geçmez |

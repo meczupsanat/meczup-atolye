@@ -440,8 +440,7 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null, selec
       studioButton('Görsel kimlik ve sahne reçeteleri',()=>showPersonalDataForm(work,'scenes')),
       studioButton('Kaynaklı ölçümlerden deney önerileri',()=>showMeasurementIdeas(work)),
       studioButton('Kanıtlı öğrenme ve beceri önerileri',()=>showWorkLessons(work,library.rooms)),
-      studioButton('İzinli dış okuma araçları',()=>showMcpTools(work)),
-      ...(work.rooms.includes('finance')?[studioButton('Sanal portföy ve ekstre mutabakatı',()=>showPaperAccount(work))]:[]));
+      studioButton('İzinli dış okuma araçları',()=>showMcpTools(work)));
     elle.append(advanced);
     content.append(elle);
   };
@@ -840,16 +839,4 @@ function mcpManualForms(data,reload){
     studioField('Belirteci şifreli kasada hatırla',rememberOauth),oauthStart.action);
   oauthBox.append(oauthStart.form,oauthResult);out.push(oauthBox);
   return out;
-}
-async function showPaperAccount(work){
-  const panel=studioSection('Sanal portföy');const data=await api(queryPath('/api/sanal-broker',{work:work.id}));panel.append(element('p','Bu ekran gerçek emir göndermez. Kaynak fiyatıyla sanal bakiye ve pozisyon kaydı tutar.'));
-  for(const a of data.accounts)panel.append(element('p',a.currency+' · '+(a.cash_cents/100)+' · '+Object.entries(a.positions).map(([s,q])=>s+': '+q).join(', ')));
-  const currency=studioSelect(['TRY','USD','EUR','GBP'].map(x=>[x,x]));const capital=studioControl('input',{type:'number',min:1,step:0.01,required:true});
-  const fund=studioForm('Başlangıç sanal bakiyesini belirle',async()=>{await api('/api/sanal-broker',{work:work.id,currency:currency.value,action:'fund',capital_cents:Math.round(Number(capital.value)*100),confirmed:true});await showPaperAccount(work);});fund.form.append(studioField('Para birimi',currency),studioField('Başlangıç bakiyesi',capital),fund.action);panel.append(fund.form);
-  const symbol=studioControl('input',{required:true,maxLength:30});const side=studioSelect([['buy','Sanal al'],['sell','Sanal sat']]);const quantity=studioControl('input',{required:true,type:'number',min:0.000001,step:'any'});const price=studioControl('input',{required:true,type:'number',min:0.000001,step:'any'});const fee=studioControl('input',{type:'number',min:0,step:0.01,value:'0'});const source=studioControl('input',{required:true,maxLength:1000});
-  const order=studioForm('Bu sanal işlemi kaydet',async()=>{await api('/api/sanal-broker',{work:work.id,currency:currency.value,request_id:newRequestId(),symbol:symbol.value,side:side.value,quantity:quantity.value,price:price.value,fee_cents:Math.round(Number(fee.value)*100),source:source.value,observed:new Date().toISOString(),confirmed:true});await showPaperAccount(work);});
-  order.form.append(studioField('Varlık simgesi',symbol),studioField('İşlem',side),studioField('Adet',quantity),studioField('Az önce gözlediğin kaynak fiyatı',price),studioField('Komisyon',fee),studioField('Fiyat kaynağı',source),order.action);panel.append(order.form);
-  const file=studioControl('input',{type:'file',accept:'.csv',required:true});const reconcile=studioForm('CSV ekstreyi kayıtlarla karşılaştır',async()=>{
-    if(!file.files[0]||file.files[0].size>1000000)throw new Error('En çok 1 MB CSV ekstre seç.');const result=await api('/api/sanal-broker',{work:work.id,action:'reconcile',csv:await file.files[0].text()});panel.append(element('p',result.rows+' satır · '+result.findings.length+' uyuşmazlık. Emir kayıtları değiştirilmedi.'),...result.findings.map(f=>element('p',(f.line||'')+' · '+f.kind+' · '+f.id)));
-  });reconcile.form.append(element('p','Ekstre kolonları: id, symbol, currency, side, quantity, price, fee_cents'),studioField('Ekstre dosyası',file),reconcile.action);panel.append(reconcile.form);
 }

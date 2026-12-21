@@ -159,6 +159,10 @@ def capture(db, root, run_id, round_no):
         import turev  # GEL-026-D2: X DİZİSİ / ALINTI KARTI / KESİT satırları türev kaydına gider
         body, cover_lines = kapak.split(production_quality.strip_marks(turev.strip(eposta_teslim.strip(dijital_urun.strip(
             kaynak_dunya.strip(usta.strip(keep_split.strip_diagnosis(body)[0])))))))
+        if room == 'finance':  # L18 (L8 açık notu): Finans işinin teslimindeki ÖNGÖRÜ/ÖNERİ kayda geçer, sade görünür
+            import finance_desk
+            finance_desk.capture(db, body, source='zincir', origin=run_id, agent='Makro Analist')
+            body = finance_desk.plain(body, db)
         body = _clean(body)
         covers.extend(cover_lines)
         for text in picked:

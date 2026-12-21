@@ -1056,103 +1056,13 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     if (chatWorkspace.has(windowKey)) await showConversation(room, agent, scope.work, job, '', true);
   };
   settingsBody.append(memory, publicResearchTools(saveSource));
-  if (scope.work && room === 'finance') settingsBody.append(paperPortfolioControls(scope.work), strategyTools(scope, assets, state.tests));
   if (['finance','analysis'].includes(room)) settingsBody.append(researchTools());
-  const financeHost = room === 'finance' && typeof financeDesk === 'function' ? element('details', '', 'finance-desk') : null;
-  if (financeHost) void financeDesk(financeHost);  // S10: piyasa masası sohbetin üstünde
+  // S10/L18 (Ö48): sohbetin üstünde tek satır; masanın kendisi geniş pencerede (tablo sohbet kutusunu itmez).
+  const financeHost = room === 'finance' && typeof financeDeskLine === 'function' ? financeDeskLine() : null;
   panel.append(header, agentsBar, ...(financeHost ? [financeHost] : []), transcript, tools.draft, tools.strip, send.form);
   updateMode();
   transcript.scrollTop = transcript.scrollHeight;
 
-}
-
-function paperPortfolioControls(work) {
-  const section = companyDetails('Sanal portföy');
-  const book = element('div');
-  const price = element('p');
-  const usd = new Intl.NumberFormat(ekranYereli(), {style:'currency', currency:'USD'});
-  const units = new Intl.NumberFormat(ekranYereli(), {maximumFractionDigits:8});
-  const refresh = async () => {
-    const state = await api(queryPath('/api/sanal-portfoy', {work}));
-    book.replaceChildren(element('p', 'Sanal nakit · ' + usd.format(state.cash / 100)));
-    for (const position of state.positions) book.append(element('p', position.symbol + ' · ' + units.format(position.quantity / 1e8)));
-    const trades = companyDetails('Son sanal işlemler');
-    for (const trade of state.trades) trades.append(element('p',
-      [studioDate(trade.created), trade.symbol, trade.side, units.format(trade.quantity / 1e8),
-        usd.format(trade.cents / 100)].join(' · ')));
-    if (state.trades.length) book.append(trades);
-  };
-  const symbol = studioControl('input', {value:'BTC-USD', required:true, maxLength:20});
-  const side = studioSelect([['Alış','Alış'], ['Satış','Satış']]);
-  const quantity = studioControl('input', {inputMode:'decimal', required:true, maxLength:20});
-  // M17 (kendiliğinden): fiyat elle "getir" düğmesiyle değil; bölüm açılınca ve parite değişince kendisi gelir.
-  let quoteVersion = 0;
-  const quote = async () => {
-    const version = ++quoteVersion;
-    if (!symbol.value.trim()) return;
-    try {
-      const result = await api('/api/piyasa-fiyati', {symbol:symbol.value});
-      if (version !== quoteVersion) return;
-      price.textContent = [result.symbol, 'Son fiyat ' + result.price, 'Alış ' + result.ask, 'Satış ' + result.bid,
-        studioDate(result.observed), result.fresh ? '' : 'Son işlem fiyatı eski'].filter(Boolean).join(' · ');
-    } catch (error) { if (version === quoteVersion) price.textContent = 'Fiyat alınamadı: ' + error.message; }
-  };
-  symbol.addEventListener('change', () => void quote());
-  section.addEventListener('toggle', () => { if (section.open) void quote(); });
-  let id = '';
-  const order = studioForm('Sanal işlemi kaydet', async () => {
-    if (!id) id = Array.from(crypto.getRandomValues(new Uint8Array(16)),
-      byte => byte.toString(16).padStart(2,'0')).join('');
-    await api('/api/sanal-islem', {id, work, symbol:symbol.value, side:side.value, quantity:quantity.value});
-    id = '';
-    quantity.value = '';
-    await refresh();
-  });
-  for (const control of [symbol, side, quantity]) control.addEventListener('input', () => { id = ''; });
-  order.form.append(studioField('USD paritesi', symbol), price,
-    studioField('İşlem', side), studioField('Adet', quantity), order.action);
-  section.append(element('p', '10.000 USD sanal başlangıç bakiyesi. İşlem anındaki alış ve satış fiyatlarıyla simüle edilir.'),
-    book, order.form);
-  degisinceCalistir(refresh, {dugum: section});  // M13: "Portföyü yenile" yerine olayla
-  return section;
-}
-
-function strategySummary(result) {
-  const window = result.holdout ? 'Doğrulama (' + result.evaluated_bars + ' gün) · ' : '';
-  return window + 'Net %' + result.net + ' · Al ve tut %' + result.benchmark +
-    ' · En büyük düşüş %' + result.drawdown + ' · ' + result.trades + ' işlem';
-}
-
-function strategyTools(scope, assets, tests) {
-  const section = element('details');
-  section.append(element('summary', 'Strateji denemeleri'));
-  section.append(element('p', 'Hareketli ortalama denemesi. Dünkü kapanış sinyali ertesi açılışta uygulanır. CSV sütunları tarih,open,close. Varsayımsal sonuçlar.'));
-  const select = studioSelect(assets.filter(asset => !asset.url && /\.csv$/i.test(asset.name))
-    .map(asset => [asset.id, asset.name]));
-  const fast = studioControl('input', {type:'number', min:2, max:249, value:10, required:true});
-  const slow = studioControl('input', {type:'number', min:3, max:250, value:30, required:true});
-  const cost = studioControl('input', {type:'number', min:0, max:1000, value:10, required:true});
-  const result = element('p');
-  const holdout = studioControl('input', {type:'checkbox', checked:true});
-  const ledger = companyDetails('Son simülasyon işlemleri');
-  ledger.hidden = true;
-  const run = studioForm('Geçmiş veride dene', async () => {
-    const response = await api('/api/strateji-dene', {...scope, asset:select.value,
-      fast:Number(fast.value), slow:Number(slow.value), cost:Number(cost.value), holdout:holdout.checked});
-    result.textContent = strategySummary(response);
-    ledger.querySelectorAll('p').forEach(item => item.remove());
-    ledger.hidden = false;
-    if (!response.fills.length) ledger.append(element('p', 'Bu aralıkta işlem oluşmadı.'));
-    for (const fill of response.fills) ledger.append(element('p',
-      fill.day + ' · ' + fill.side + ' · Fiyat ' + fill.price + ' · Adet ' + fill.units));
-  });
-  run.action.disabled = !select.options.length;
-  run.form.append(studioField('Fiyat dosyası', select), studioField('Kısa ortalama', fast),
-    studioField('Uzun ortalama', slow), studioField('İşlem maliyeti (baz puan)', cost),
-    studioField('Son %30’u ayrı doğrulama olarak simüle et', holdout), run.action);
-  section.append(run.form, result, ledger);
-  for (const test of tests) section.append(element('p', studioDate(test.created) + ' · ' + strategySummary(test.result)));
-  return section;
 }
 
 function publicResearchTools(saveSource) {

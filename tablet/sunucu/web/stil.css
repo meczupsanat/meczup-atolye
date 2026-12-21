@@ -2354,12 +2354,17 @@ body.phone .phone-chat-host .chat-settings > summary { min-height: 48px; display
 .finance-card-more summary { min-height: 48px; display: flex; align-items: center; cursor: pointer; }
 .finance-report-body p { margin: .25rem 0; font-size: .86rem; line-height: 1.5; }
 .finance-report-head { display: block; margin-top: .5rem; font-size: .84rem; color: var(--gold, #e8ba76); }
-.finance-desk { margin: .3rem .2rem .5rem; padding: .3rem .6rem; border: 1px solid rgba(232, 186, 118, .28); border-radius: 10px; }
-.finance-desk > summary { min-height: 48px; display: flex; align-items: center; cursor: pointer; font-size: .86rem; }
-.finance-desk-body { max-height: 52vh; overflow: auto; padding-bottom: .4rem; }
+.finance-desk-line { display: flex; align-items: center; justify-content: space-between; gap: .6rem; margin: .2rem .4rem .4rem; }
+.finance-desk-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .4rem 1.4rem; align-items: start; }
+.finance-wide { grid-column: 1 / -1; }
+.finance-compare { min-width: 0; width: 100%; }
+.finance-compare td:last-child { text-align: end; font-variant-numeric: tabular-nums; }
+.finance-desk form.finance-strategy-form { display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: .6rem; align-items: end; }
+.finance-desk form.finance-strategy-form > button { width: auto; min-height: 48px; margin: 0; }
+@media (max-width: 900px) { .finance-desk-body, .finance-desk form.finance-strategy-form { grid-template-columns: minmax(0, 1fr); } }
 .finance-headline { display: block; margin: .3rem 0; }
 .finance-table-wrap { overflow-x: auto; margin: .4rem 0; }
-.finance-table { border-collapse: collapse; font-size: .8rem; min-width: 32rem; }
+.finance-table { border-collapse: collapse; font-size: .8rem; min-width: 32rem; width: 100%; }
 .finance-table th, .finance-table td { padding: .25rem .45rem; text-align: start; border-bottom: 1px solid rgba(255, 255, 255, .08); white-space: nowrap; }
 .finance-forecasts { list-style: none; padding: 0; margin: .3rem 0; }
 .finance-forecast { display: flex; flex-wrap: wrap; gap: .25rem .4rem; align-items: center; padding: .35rem 0; border-bottom: 1px solid rgba(255, 255, 255, .06); font-size: .82rem; }

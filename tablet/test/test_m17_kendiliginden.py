@@ -73,9 +73,9 @@ class GoneButtons(unittest.TestCase):
         self.assertIn("'Devir özetini kopyala'", text)
 
     def test_price_comes_by_itself(self):
-        text = source('calisma.js')
-        self.assertIn("symbol.addEventListener('change', () => void quote());", text)
-        self.assertIn("section.addEventListener('toggle', () => { if (section.open) void quote(); });", text)
+        # L18: elle fiyat/adet formu kalktı; sanal işlem fiyatı Atölye'nin kayıtlı serisinden kendisi alır.
+        self.assertNotIn('/api/piyasa-fiyati', source('calisma.js'))
+        self.assertIn('def price_usd(', (WEB.parent / 'sanal_portfoy.py').read_text(encoding='utf-8'))
 
 
 class PreviewsComeByThemselves(unittest.TestCase):

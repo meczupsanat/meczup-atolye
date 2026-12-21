@@ -455,7 +455,7 @@ def _apply(database, kind, content, *, work, name='', room='', agent='', root=No
             HOOKS['reference_kick']()
         return reply, None, missing, None
     if kind in EXTERNAL:
-        if not work and kind not in ('result', 'report'):
+        if not work and kind not in ('result', 'report', 'trade'):  # L18: sanal portföy esere bağlı değil
             return NEEDS_WORK, None, 'work', None
         hook = HOOKS.get(kind)
         if not hook:
