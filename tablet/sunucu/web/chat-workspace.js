@@ -263,7 +263,7 @@ const chatTools = (() => {
     const draft = element('section', '', 'chat-compile');
     draft.setAttribute('aria-label', 'Derlenen talimat');
     draft.hidden = true;
-    const conv = {strip, draft, items, clear, message, convert:run, compile, askWork, addPart, setParts};
+    const conv = {strip, draft, items, clear, message, convert:run, compile, askWork, addPart, setParts, setPicked};
 
     function idOf(meta) { return meta.key || meta.turn + '|' + meta.side; }
 
@@ -288,6 +288,7 @@ const chatTools = (() => {
       stripLabel.textContent = [count ? count + ' mesaj' : '', pieces ? pieces + ' parça' : ''].filter(Boolean).join(' · ');
       for (const entry of messages) entry.container.classList.toggle('is-selecting', selecting);
       options.onPartsChange?.(parts.map(part => ({...part})));
+      options.onPickedChange?.([...picked.keys()]);
     }
 
     function toggle(entry, force) {
@@ -337,6 +338,12 @@ const chatTools = (() => {
       window.getSelection()?.removeAllRanges();
       textBar.hidden = true;
       active = conv;
+      paint();
+    }
+
+    // Sohbet yeniden çizilince (yeni haber, gönderim sonu) seçili mesajlar da parçalar gibi geri gelir.
+    function setPicked(keys) {
+      for (const entry of messages) if (keys.includes(idOf(entry))) picked.set(idOf(entry), entry);
       paint();
     }
 

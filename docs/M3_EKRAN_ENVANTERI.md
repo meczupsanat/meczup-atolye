@@ -402,15 +402,15 @@ Ekran bütçesi, sürüm başına (yol haritası 22; önceki sürümü gerekçes
 | web/chat-workspace.js:78 | düğme | «title» | istek | G33 |
 | web/chat-workspace.js:98 | pencere | frame | sonraki · M17 | G4 |
 | web/chat-workspace.js:198 | düğme | «action.label» | istek | G33 |
-| web/chat-workspace.js:391 | düğme | Çalıştır | karar | G37 |
-| web/chat-workspace.js:394 | düğme | Vazgeç | vazgeç | G38 |
-| web/chat-workspace.js:425 | düğme | Kopyala | çıktı | G34 |
-| web/chat-workspace.js:426 | düğme | Seslendir | çıktı | G34 |
-| web/chat-workspace.js:427 | düğme | Talimata çevir | istek | G33 |
-| web/chat-workspace.js:428 | düğme | Seç | istek | G33 |
-| web/chat-workspace.js:484 | düğme | Derle | istek | G33 |
-| web/chat-workspace.js:485 | düğme | Talimata çevir | istek | G33 |
-| web/chat-workspace.js:487 | düğme | Bırak | vazgeç | G38 |
+| web/chat-workspace.js:398 | düğme | Çalıştır | karar | G37 |
+| web/chat-workspace.js:401 | düğme | Vazgeç | vazgeç | G38 |
+| web/chat-workspace.js:432 | düğme | Kopyala | çıktı | G34 |
+| web/chat-workspace.js:433 | düğme | Seslendir | çıktı | G34 |
+| web/chat-workspace.js:434 | düğme | Talimata çevir | istek | G33 |
+| web/chat-workspace.js:435 | düğme | Seç | istek | G33 |
+| web/chat-workspace.js:491 | düğme | Derle | istek | G33 |
+| web/chat-workspace.js:492 | düğme | Talimata çevir | istek | G33 |
+| web/chat-workspace.js:494 | düğme | Bırak | vazgeç | G38 |
 | web/cinecode-player.js:299 | düğme | 3B’yi yine dene | karar | G37 |
 | web/cinecode-player.js:355 | düğme | ▶ Sesli Oynat / Duraklat | çıktı | G34 |
 | web/cinecode-player.js:376 | düğme | ⏮ Başa sar | çıktı | G34 |
@@ -603,23 +603,23 @@ Ekran bütçesi, sürüm başına (yol haritası 22; önceki sürümü gerekçes
 | web/masa.js:198 | düğme | Eser ekle | istek | G33 |
 | web/masa.js:199 | düğme | «work.title» | istek | G33 |
 | web/masa.js:209 | düğme | Sil | karar | G37 |
-| web/meczup-dialogue.js:116 | düğme | «label» | istek | G33 |
-| web/meczup-dialogue.js:155 | düğme | Başlat | karar | G37 |
-| web/meczup-dialogue.js:187 | düğme | 🎙 | istek | G33 |
-| web/meczup-dialogue.js:289 | düğme | ◉ «…» | istek | G33 |
-| web/meczup-dialogue.js:301 | düğme | Son eser () «…» | istek | G33 |
-| web/meczup-dialogue.js:306 | düğme | Bu esere geç | gezinme | G9 |
-| web/meczup-dialogue.js:308 | düğme | Yeni eser / araştırma | istek | G33 |
-| web/meczup-dialogue.js:309 | düğme | Serbest sohbet | vazgeç | G38 |
-| web/meczup-dialogue.js:310 | düğme | Meczup seçsin | vazgeç | G38 |
-| web/meczup-dialogue.js:348 | düğme | Aç | gezinme | G9 |
-| web/meczup-dialogue.js:353 | düğme | Şimdilik değil | vazgeç | G38 |
-| web/meczup-dialogue.js:494 | düğme | Yeniden dene | karar | G37 |
-| web/meczup-dialogue.js:497 | düğme | Bırak | vazgeç | G38 |
-| web/meczup-dialogue.js:590 | form | Meczup’a sohbet mesajı gönder | istek | G33 |
-| web/meczup-dialogue.js:641 | düğme | Bu içeriği modele gönder | sonraki · M12 | G26 |
-| web/meczup-dialogue.js:648 | düğme | Sohbete dön | gezinme | G9 |
-| web/meczup-dialogue.js:703 | düğme | Dosya ekle | istek | G33 |
+| web/meczup-dialogue.js:117 | düğme | «label» | istek | G33 |
+| web/meczup-dialogue.js:156 | düğme | Başlat | karar | G37 |
+| web/meczup-dialogue.js:188 | düğme | 🎙 | istek | G33 |
+| web/meczup-dialogue.js:290 | düğme | ◉ «…» | istek | G33 |
+| web/meczup-dialogue.js:302 | düğme | Son eser () «…» | istek | G33 |
+| web/meczup-dialogue.js:307 | düğme | Bu esere geç | gezinme | G9 |
+| web/meczup-dialogue.js:309 | düğme | Yeni eser / araştırma | istek | G33 |
+| web/meczup-dialogue.js:310 | düğme | Serbest sohbet | vazgeç | G38 |
+| web/meczup-dialogue.js:311 | düğme | Meczup seçsin | vazgeç | G38 |
+| web/meczup-dialogue.js:349 | düğme | Aç | gezinme | G9 |
+| web/meczup-dialogue.js:354 | düğme | Şimdilik değil | vazgeç | G38 |
+| web/meczup-dialogue.js:499 | düğme | Yeniden dene | karar | G37 |
+| web/meczup-dialogue.js:502 | düğme | Bırak | vazgeç | G38 |
+| web/meczup-dialogue.js:595 | form | Meczup’a sohbet mesajı gönder | istek | G33 |
+| web/meczup-dialogue.js:646 | düğme | Bu içeriği modele gönder | sonraki · M12 | G26 |
+| web/meczup-dialogue.js:653 | düğme | Sohbete dön | gezinme | G9 |
+| web/meczup-dialogue.js:708 | düğme | Dosya ekle | istek | G33 |
 | web/pazarlama.js:32 | form | Kampanya brifini kaydet | istek | G33 |
 | web/pazarlama.js:56 | form | Sonucu esere bağla | istek | G33 |
 | web/pazarlama.js:80 | düğme | Eserlere git | gezinme | G9 |

@@ -4,6 +4,7 @@
 let meczupChatDraft = '';
 const meczupChatSettings = {};
 let meczupSavedParts = [];
+let meczupSavedPicks = [];
 
 // M17: sunucu (meczup_intent.explicit_convert) aynı kalıpla son konuşmayı doğrudan işe çevirir; bu ikiz kalıbı testte korur.
 function meczupExplicitTaskCommand(value) {
@@ -437,10 +438,12 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
       }
       notify(result.message);
       meczupSavedParts = [];
+      meczupSavedPicks = [];
       await refreshChat();
     },
     compile: items => api('/api/hiyerarsi-islem', {action:'chat_compile', conversation:'meczup', items}),
-    onPartsChange: parts => { meczupSavedParts = parts.map(part => ({turn:part.turn, side:part.side, text:part.text})); }
+    onPartsChange: parts => { meczupSavedParts = parts.map(part => ({turn:part.turn, side:part.side, text:part.text})); },
+    onPickedChange: keys => { meczupSavedPicks = keys; }
   });
 
   const renderTurn = (label, content, turn, side) => {
@@ -484,7 +487,9 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
   syncAskFirst(state.intent_state);
   if (state.intent_state?.suggestion) panel.append(meczupSuggestionLine(state.intent_state.suggestion));
   panel.append(tools.draft, tools.strip);
+  const savedPicks = meczupSavedPicks;  // setParts çizince boşalır; önce alınır
   if (meczupSavedParts.length) tools.setParts(meczupSavedParts);
+  if (savedPicks.length) tools.setPicked(savedPicks);
   // M12: yarım kalan istekler tek satır — kaç tane, Yeniden dene (son mesajı yeni istekle gönderir), Bırak.
   // Durum kendiliğinden yoklanır (0 token): sonuçlanan istek satırdan düşer.
   if (state.unresolved_requests?.length) {

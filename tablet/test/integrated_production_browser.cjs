@@ -74,6 +74,9 @@ finally:fx.doCleanups()
     }
     const strip = page.getByRole('region',{name:'Seçili mesajlar'});
     await strip.getByText('2 mesaj',{exact:true}).waitFor();
+    // Sohbet yeniden çizilse de (yeni haber, gönderim sonu) seçim durur.
+    await page.evaluate(() => showMeczupChat('', true, false));
+    await strip.getByText('2 mesaj',{exact:true}).waitFor();
     await strip.getByRole('button',{name:'Derle',exact:true}).click();
     const draft = page.locator('.chat-compile textarea');
     await draft.waitFor();
