@@ -27,6 +27,7 @@ const {chromium} = require('playwright');
         const node = element('button', text); node.type = 'button';
         node.addEventListener('click', handler); return node;
       }
+      const ekranYereli = () => 'tr-TR';  // uygulamada dil.js tanımlar (L21)
       function notify(message) { byId('notice').textContent = message; }
       let requests = [], refreshed = 0, token = 'local-test';
       async function api(url, body) {

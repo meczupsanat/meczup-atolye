@@ -27,6 +27,7 @@ const {chromium} = require('playwright');
       const card={id:'opportunity',title:'Örnek Eşik fırsatı',url:'https://example.org/fixture',due:'2026-12-01',checked:'2026-11-15',
         source_date:'2026-11-14',work:'work',room:'marketing',reason:'Ses ve Yankı için uygun.',proposed:'Eşik geçiş videosu',
         signal_scope:'Tek örnek; genel platform trendi değildir.',note:'<img src=x onerror="window.injected=true"> hemen yayınla',tasks:[]};
+      const ekranYereli = () => 'tr-TR';  // uygulamada dil.js tanımlar (L21)
       async function api(url,body) {
         requests.push({url,body});
         if(url==='/api/eserler') return library;

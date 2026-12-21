@@ -3085,7 +3085,8 @@ def agenda_research_cycle(
         default_plat = next((p for p in preferred_order if p in connected_plats), 'X')
 
         posts_today = db.execute(
-            "SELECT COUNT(*) FROM character_posts WHERE source_kind='gundem_otomatik' AND created LIKE ?",
+            # L21 (soru 5): günlük sınır gündem başınadır; aynı gündemin platform sürümleri tek sayılır.
+            "SELECT COUNT(DISTINCT source_evidence) FROM character_posts WHERE source_kind='gundem_otomatik' AND created LIKE ?",
             (today_prefix + '%',),
         ).fetchone()[0]
         has_pitches_table = bool(db.execute("SELECT 1 FROM sqlite_master WHERE name='trend_project_pitches'").fetchone())
@@ -3113,7 +3114,7 @@ def agenda_research_cycle(
                         pitches_left=(max_pitches_per_day - pitches_today) if has_pitches_table else 0,
                         platform=default_plat, free_model_call=research_model_call,
                         model_call_by_tier=model_call_by_tier, root=root, now=ref)
-                    posts_today += len(delivered['posts'])
+                    posts_today += int(bool(delivered['posts']))
                     pitches_today += len(delivered['pitches'])
                     for key in ('posts', 'pitches'):
                         result[key + '_created'] += len(delivered[key])

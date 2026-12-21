@@ -51,7 +51,7 @@ rss_sample = b"""<rss><channel><item>
 </item></channel></rss>"""
 with atolye.database() as db:
     db.execute("UPDATE character_agenda_feeds SET enabled=0")
-    db.execute("UPDATE character_agenda_feeds SET enabled=1 WHERE id='agenda-muzik'")
+    db.execute("UPDATE character_agenda_feeds SET enabled=1 WHERE id='gundem-turkiye'")
 character_engine.scan_agenda_feeds(atolye.database, force=True, fetcher=lambda _u: rss_sample, now=datetime(2026, 12, 2, 9, 0, tzinfo=timezone.utc))
 # M5: modelsiz turda taslak/öneri açılmaz; Meczup süzgeci (sahte model) çalışınca açılır.
 character_engine.agenda_research_cycle(atolye.database, model_call_by_tier=lambda _t, _p: '{"alaka": 8, "keep": true, "meczup_note": "Akustik dalga Meczup çizgisine uygun.", "commentary": "Akustik dalgadan kısa bir etüt çıkar.", "option_a": "Müzisyen odasında akustik eskiz başlat"}', now=datetime(2026, 12, 2, 9, 5, tzinfo=timezone.utc), root=atolye.asset_root())
@@ -233,35 +233,33 @@ finally:
     const flowSection = pad.locator('#desk-content details.living-automation-section');
     await flowSection.locator('> summary').click();
     await flowSection.getByText(/Otomatik Paylaşım Taslakları/).first().waitFor();
-    assert.equal(await flowSection.getByText(/Tasarı Aktif Radarı|Özel Günler, Dinî/).count(), 0);
+    assert.equal(await flowSection.getByText(/Araştırmacı’nın taraması|Özel Günler, Dinî/).count(), 0);
     assert.equal(await pad.getByLabel('Platform', {exact: true}).count(), 1);
     await pad.locator('#desk-close').click();
 
-    // 1C. Full Religious/Official/Social Calendar + Tasarı Active Radar + 10-Room 1/3/5h Open Research + Radar İz Defteri
+    // 1C. Full Religious/Official/Social Calendar + Araştırmacı'nın tek taraması + tarama izi
     await pad.evaluate(() => showSetup());
     const autoSection = pad.locator('#desk-content details.living-automation-section');
     await autoSection.locator('> summary').click();
     await autoSection.getByText(/Ramazan Bayramı/).first().waitFor();
-    await autoSection.getByText(/Gündem Kaynakları ve Bağımsız Ajan Araştırmaları/).first().waitFor();
-    await autoSection.getByText(/10 oda açık araştırma/).first().waitFor();
-    await autoSection.getByText(/Tasarı Aktif Radarı/).first().waitFor();
-    await autoSection.getByText(/Radar İz Defteri/).first().waitFor();
+    // L21 (soru 3): tek tarama Araştırmacı'da; oda başına periyot/konu satırları kalktı.
+    await autoSection.getByText(/Gündem ve araştırma \(/).first().waitFor();
+    await autoSection.getByText(/Araştırmacı’nın taraması/).first().waitFor();
+    await autoSection.getByText(/Tarama izi/).first().waitFor();
     await autoSection.getByText(/Ücretsiz araştırma modeli:/).first().waitFor();
     // M3: tarama arka planda kendiliğinden; "şimdi tara" düğmeleri ve seçim kutuları kalktı.
-    await autoSection.getByText(/seçtiğin aralıkla kendiliğinden taranır/).first().waitFor();
+    await autoSection.getByText(/Odalar sürekli taramaz/).first().waitFor();
     assert.equal(await autoSection.getByRole('button', {name: /şimdi (tara|çalıştır|yenile)|^Bu odayı tara$/}).count(), 0);
-    const musicPeriodSel = autoSection.getByLabel('Müzik Atölyesi tarama periyodu');
-    await musicPeriodSel.waitFor();
-    await musicPeriodSel.selectOption('1');
+    assert.equal(await autoSection.getByLabel(/tarama periyodu$/).count(), 0);
     // M3b-5b: konular ayrı "kaydet" düğmesi olmadan, alan bırakılınca kaydedilir.
     assert.equal(await autoSection.getByRole('button', {name: /^(Konuları kaydet|Radar konularını kaydet)$/}).count(), 0);
     const [topicResp] = await Promise.all([
       pad.waitForResponse(r => r.url().includes('/api/karakter-akisi') && r.request().method() === 'POST'),
-      autoSection.getByLabel('Müzik Atölyesi araştırma konuları').fill('beste ve aranje').then(() =>
-        autoSection.getByLabel('Müzik Atölyesi araştırma konuları').press('Enter'))
+      autoSection.getByLabel('Araştırmacı’nın ek konusu').fill('beste ve aranje').then(() =>
+        autoSection.getByLabel('Araştırmacı’nın ek konusu').press('Enter'))
     ]);
     assert.equal(topicResp.status(), 200);
-    await waitForPageState(pad, async () => (await api('/api/karakter-akisi')).room_research.some(r => r.queries === 'beste ve aranje'));
+    await waitForPageState(pad, async () => JSON.stringify(await api('/api/karakter-akisi')).includes('"queries":"beste ve aranje"'));
     const autoText = await autoSection.innerText();
     assert.ok(!/\bRues\b/i.test(autoText), 'No Rues brand in automation section');
     assert.ok(!/günde 2–3 oda|nöbetleşe/i.test(autoText), 'No misleading rotation text in automation section');
