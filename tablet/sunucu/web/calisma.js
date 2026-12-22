@@ -2352,25 +2352,14 @@ function sunoConnectionLine(host, refresh) {
 }
 
 function musicDraftControls(work) {
-  // S27 (4 Aralık 2026 kararı): müzik Suno'da üretilir; Atölye müzik modeli çağırmaz.
-  // Gerekirse karşılaştırma için sahip elle üretip esere ekler. Eski Lyria kayıtları aşağıda görünmeye devam eder.
+  // L17 (Ö33): şarkıyı Atölye Suno'da kendisi üretir (iş sohbetten verilir, sahip yalnız sözü yazar). Burada yalnız
+  // bağlantı, kredi ve bu eserin Suno işleri görünür; brief yazma/indirme ve elle kredi sayısı kalktı.
   const section = element('details');
-  section.append(element('summary', 'Müzik taslağı (Suno)'));
-  const prompt = studioControl('textarea', {required:true, maxLength:3500, rows:4,
-    placeholder:'Tür, tempo, enstrümanlar, bölüm yapısı ve duygu'});
-  const exportPrompt = studioButton('Suno briefini indir', () => {
-    if (!prompt.value.trim()) throw new Error('Önce üretim briefini yaz.');
-    if (window.AtolyeFiles) {
-      window.AtolyeFiles.postMessage(JSON.stringify({text:prompt.value, name:'suno-briefi.txt'}));
-      return;
-    }
-    downloadBlob(new Blob([prompt.value], {type:'text/plain;charset=utf-8'}), 'suno-briefi.txt');
-  });
+  section.append(element('summary', 'Suno · bu eserin şarkıları'));
   const connection = element('div', '', 'suno-connection');
   if (typeof sunoPanel === 'function') sunoPanel(work, connection).catch(() => sunoConnectionLine(connection, () => sunoPanel(work, connection)));
   else sunoConnectionLine(connection, () => sunoConnectionLine(connection));
-  section.append(connection, studioField('Üretim briefi', prompt), exportPrompt,
-    element('p', 'Müzik Suno’da üretilir; çıkan dosyayı esere eklemen yeterli.'));
+  section.append(connection);
   return section;
 }
 

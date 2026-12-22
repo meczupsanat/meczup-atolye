@@ -4734,8 +4734,6 @@ class Handler(BaseHTTPRequestHandler):
                     result = suno_music.seen(db, identity)
                 elif action == 'answer':
                     result = suno_music.answer(db, asset_root(), identity, studio.field(data, 'choice', 40))
-                elif action == 'monthly':
-                    result = suno_music.set_monthly(db, data.get('value'))
                 elif action == 'dismiss_studio':
                     suno_music._set(db, 'studio_dismissed', studio.stamp())
                     result = {'ok': True}

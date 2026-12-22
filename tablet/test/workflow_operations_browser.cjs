@@ -92,10 +92,10 @@ const {chromium} = require('playwright');
       document.querySelector('main').replaceChildren(musicDraftControls({id:'work', title:'Eşik'}));
       document.querySelector('main details').open = true;
     });
-    await page.getByLabel('Üretim briefi', {exact:true}).fill('Yalnız yerel deneme metni.');
-    // S27: müzik Suno'da; Atölye Lyria çağırmaz, yalnız Suno briefi indirilir.
+    // S27: müzik Suno'da; Atölye Lyria çağırmaz. L17: brief yazma/indirme ve elle kredi sayısı yok.
     assert.equal(await page.getByRole('button', {name:'Lyria üretimini önizle', exact:true}).count(), 0);
-    await page.getByRole('button', {name:'Suno briefini indir', exact:true}).waitFor();
+    await page.getByText('Suno · bu eserin şarkıları', {exact:true}).waitFor();
+    assert.equal(await page.locator('main details textarea, main details input').count(), 0);
     // S26-Suno: panel yalnız bağlantı durumunu okur (GET); üretim isteği göndermez.
     assert.deepEqual(await page.evaluate(() => requests.filter(row => row.body !== undefined).map(row => row.url)), []);
 

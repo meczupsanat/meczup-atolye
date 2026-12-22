@@ -355,17 +355,17 @@ def local_spend(db):
 
 
 def credit_view(db):
-    """Kredi durumu: aracı varsa son okuma, yoksa yerel sayım + varsayılan aylık."""
+    """Kredi durumu: aracı varsa son okuma, yoksa yerel sayım + Pro planın aylığı (L17: elle sayı girilmez)."""
     snap = _get(db, 'credits')
     if snap and snap.get('checked', '')[:7] == _month() and snap.get('total'):
         total, remaining = snap['total'], snap['remaining']
         source = 'suno'
     elif snap and snap.get('checked', '')[:7] == _month():
-        total = int(_get(db, 'monthly', DEFAULT_MONTHLY) or DEFAULT_MONTHLY)
+        total = DEFAULT_MONTHLY
         remaining = snap['remaining']
         source = 'suno-kalan'
     else:
-        total = int(_get(db, 'monthly', DEFAULT_MONTHLY) or DEFAULT_MONTHLY)
+        total = DEFAULT_MONTHLY
         remaining = max(0, total - local_spend(db))
         source = 'yerel'
     used = max(0, total - remaining)
@@ -872,7 +872,7 @@ def _finish(database, root, srv, cmap, job, parsed, inline, *, caller, http):
 def download_view(db):
     month = _month()
     used = _get(db, 'downloads:' + month, []) or []
-    monthly = int(_get(db, 'monthly', DEFAULT_MONTHLY) or DEFAULT_MONTHLY)
+    monthly = DEFAULT_MONTHLY
     snap = _get(db, 'credits') or {}
     plan = snap.get('total') or monthly
     limit = _get(db, 'downloads_limit') or DOWNLOADS.get(plan, 60 if plan >= 10000 else 20)
@@ -1375,13 +1375,6 @@ def undo(db, root, identity):
 def seen(db, identity):
     db.execute('UPDATE suno_jobs SET seen=1 WHERE id=?', (identity,))
     return {'ok': True}
-
-
-def set_monthly(db, value):
-    if type(value) is not int or not 10 <= value <= 100000:
-        raise ValueError('Aylık Suno kredisini sayı olarak gir.')
-    _set(db, 'monthly', value)
-    return {'ok': True, 'notice': f'Aylık Suno kredisi {value} olarak sayılıyor.'}
 
 
 # ---------------------------------------------------------------- görünüm
