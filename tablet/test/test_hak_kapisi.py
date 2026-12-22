@@ -41,14 +41,44 @@ class HakKapisiTests(unittest.TestCase):
         with atolye.database() as db:
             return [dict(r) for r in db.execute("SELECT * FROM run_needs WHERE kind='release_rights' ORDER BY created")]
 
+    def show(self):
+        return self.fx.api('/api/bolum-yayin-islem', self.preview())
+
+    def approve(self, shown):
+        return self.fx.api('/api/bolum-yayin-islem', {
+            'work': self.work, 'action': 'approve', 'request_id': identity(), 'preview': shown['id'],
+            'approval': shown['approval'], 'confirmed': True})
+
+    def test_approved_release_waits_for_the_answer_then_goes_on_by_itself(self):
+        self.mark_outside()
+        saved = self.approve(self.show())
+        self.assertEqual([e['status'] for e in saved['entries']], ['Kaynak bekliyor'])
+        self.assertEqual(len(self.needs()), 1)  # önizlemede bir kez soruldu, onayda ikinci soru yok
+        reply = self.say('Pexels, ücretsiz lisans')['reply']
+        self.assertEqual(reply, 'Kaynağı ve lisansı kaydettim; bekleyen YouTube gönderisi yeniden sırada.')
+        with atolye.database() as db:
+            self.assertEqual(db.execute('SELECT status FROM publication').fetchone()[0], 'Planlandı')
+
+    def test_unknown_package_source_holds_even_if_the_published_file_is_own(self):
+        with atolye.database() as db:
+            hak_kapisi.initialize(db)
+            other = next(v['asset'] for r, v in atolye.episode_package.plan(db, self.work)['sources'].items()
+                         if v['asset'] != self.episode.master)
+            db.execute("INSERT INTO asset_rights VALUES(?,?,'dis','','','',?)", (other, self.work, '2026-12-13T00:00:00+00:00'))
+        saved = self.approve(self.show())
+        self.assertEqual(saved['entries'][0]['status'], 'Kaynak bekliyor')
+        self.say('kendi çizimim')
+        with atolye.database() as db:
+            self.assertEqual(db.execute('SELECT status FROM publication').fetchone()[0], 'Planlandı')
+
     def test_own_files_pass_without_any_question(self):
         self.assertTrue(self.fx.api('/api/bolum-yayin-islem', self.preview())['entries'])
         self.assertEqual(self.needs(), [])
 
-    def test_unknown_outside_file_stops_release_and_meczup_asks_once(self):
+    def test_unknown_outside_file_is_asked_once_at_preview(self):
         self.mark_outside()
-        self.fx.rejected('/api/bolum-yayin-islem', self.preview())
-        self.fx.rejected('/api/bolum-yayin-islem', self.preview())
+        self.assertIn('kaynağı bilinmiyor; Meczup sohbette sordu', self.show()['notice'])
+        self.show()
         [need] = self.needs()
         self.assertEqual(need['state'], 'waiting')
         self.assertIn('kaynağını bilmem gerek', need['text'])
@@ -60,7 +90,7 @@ class HakKapisiTests(unittest.TestCase):
 
     def test_owner_answer_records_source_and_license_then_release_passes(self):
         self.mark_outside()
-        self.fx.rejected('/api/bolum-yayin-islem', self.preview())
+        self.show()
         self.say('Pexels, ücretsiz lisans')
         with atolye.database() as db:
             row = db.execute('SELECT origin,source,license FROM asset_rights WHERE asset=?',
@@ -71,10 +101,10 @@ class HakKapisiTests(unittest.TestCase):
 
     def test_kendi_answer_marks_own_and_unknown_keeps_it_closed(self):
         self.mark_outside()
-        self.fx.rejected('/api/bolum-yayin-islem', self.preview())
+        self.show()
         self.say('bilmiyorum')
         self.assertEqual(self.needs()[0]['state'], 'declined')
-        self.fx.rejected('/api/bolum-yayin-islem', self.preview())
+        self.show()
         self.say('kendi çekimim')
         with atolye.database() as db:
             self.assertEqual(db.execute('SELECT origin FROM asset_rights WHERE asset=?',

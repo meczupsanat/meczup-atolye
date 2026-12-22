@@ -8,7 +8,7 @@ Bölüm yayına çıkmadan önce paketteki her dosyanın kaynağına bakılır:
   sitesini gösteren dosya (Pexels, Unsplash, Freepik…). Bunların kaynağı ve lisansı ``asset_rights``'a yazılır.
 
 Kaynağı bilinmeyen dış dosya yayını durdurur; Meczup sohbette tek satırla sorar (``meczup_ihtiyac`` ``release_rights``).
-Sahibin doğal cevabı ("Pexels, ücretsiz lisans", "kendi çekimim") kaydedilir; bir sonraki yayın önizlemesi geçer.
+Sahibin doğal cevabı ("Pexels, ücretsiz lisans", "kendi çekimim") kaydedilir; bekleyen yayın kendiliğinden sürer.
 Mevcut kaynak makbuzlarıyla (``source_research`` okuma kanıtı, ``kurgu_webm_archive`` WebM bağlama makbuzu) çakışmaz:
 onlar okuma ve kurgu kanıtıdır, lisans kaydı değildir; bu kapı yalnız yayına girecek dosyaya bakar.
 """
@@ -108,19 +108,20 @@ def ask(db, work, files, what='Bölümü'):
     return text
 
 
-def gate(database, root, data):
-    """Yayın önizlemesinden önce: kaynağı bilinmeyen dış dosya varsa Meczup sorar ve ValueError ile durur.
-    Soru ayrı bir işlemde kalıcı olur (önizleme işlemi geri sarılsa da)."""
+def notice(database, root, data):
+    """Bölüm yayın önizlemesi: kaynağı bilinmeyen dış dosya varsa Meczup hemen sorar; önizleme durmaz (L17).
+    Sahip yayını onaylarsa gönderiler "Kaynak bekliyor"da durur (``hold_release``), cevaptan sonra kendiliğinden
+    sıraya girer; bölümü yeniden önizlemek gerekmez. Döner: önizlemeye eklenecek satır ('' gerek yoksa)."""
     with database() as db:
         db.execute('BEGIN IMMEDIATE')
         work, assets = package_assets(db, root, data)
         files = unknown(db, work, assets)
         if not files:
-            return
+            return ''
         ask(db, work, files)
-    raise ValueError('Yayın durdu: ' + ', '.join(f['name'] for f in files[:4])
-                     + (' dosyasının' if len(files) == 1 else ' dosyalarının')
-                     + ' kaynağı bilinmiyor. Meczup sohbette sordu; cevabından sonra yeniden önizle.')
+    return (', '.join(f['name'] for f in files[:4]) + (' dosyasının' if len(files) == 1 else ' dosyalarının')
+            + ' kaynağı bilinmiyor; Meczup sohbette sordu. Şimdi onaylayabilirsin: gönderiler cevabını bekler, '
+              'cevabından sonra kendiliğinden sıraya girer.')
 
 
 # L10 (K13): "kendi değil, Pexels" ve "benim kendi çekimim değil, arkadaşımın" eskiden "kendi" okunuyordu.
@@ -215,7 +216,7 @@ def reply(database, need_id, text, *, via='sohbet', **_):
     head = 'Tamam, kendi dosyan olarak kaydettim' if mine == len(origins) else 'Kaynağı ve lisansı kaydettim'
     if released:  # L10 (K13): bekleyen gönderiler kendiliğinden sıraya döner
         return head + f'; bekleyen {_platforms(released)} gönderisi yeniden sırada.'
-    return head + '; bölümü yeniden önizleyince yayın sürer.'
+    return head + '; yayın sürer.'
 
 
 def decline(database, need_id, *, via='sohbet'):
@@ -252,6 +253,19 @@ def mark_shared(db, asset, work):
                (asset, work, studio.stamp()))
 
 
+def _files_of(db, row):
+    """Gönderiyle yayına çıkan dosyalar: kendi dosyası; bölüm yayınıysa paketin kaynakları ve dil dosyaları da."""
+    files = [row['asset'] or '']
+    if _has(db, 'episode_publication_bindings') and _has(db, 'episode_packages'):
+        found = db.execute('SELECT k.content FROM episode_publication_bindings b JOIN episode_packages k ON k.id=b.package '
+                           'WHERE b.publication=?', (row['id'],)).fetchone()
+        if found:
+            package = json.loads(found[0])
+            files += [str(v.get('asset') or '') for v in (package['plan'].get('sources') or {}).values()]
+            files += [str(i['content']['file'].get('asset') or '') for i in package['artifacts'] if i['content'].get('file')]
+    return files
+
+
 def hold_publications(db, ids=None, *, now=None):
     """Yayına çıkacak gönderinin dosyasının kaynağı bilinmiyorsa gönderi bekler, Meczup tek satırla sorar.
     ``ids`` verilmezse yayın saatine LEAD_HOURS kalan gönderilere bakılır (yayın döngüsü). Döner: tutulanlar."""
@@ -274,14 +288,15 @@ def hold_publications(db, ids=None, *, now=None):
         params.append(lead.isoformat(timespec='microseconds'))
     held = []
     for row in db.execute(sql + ' LIMIT 40', params).fetchall():
-        files = unknown(db, row['work'] or '', [row['asset']])
+        files = unknown(db, row['work'] or '', _files_of(db, row))
         if not files:
             continue
         db.execute('UPDATE publication SET status=?,result=? WHERE id=?',
                    (HOLD, 'Dosyanın kaynağı bilinmiyor; Meczup sordu.', row['id']))
         db.execute('INSERT OR REPLACE INTO publication_rights_holds VALUES(?,?,?)',
                    (row['id'], row['status'], studio.stamp()))
-        ask(db, row['work'] or '', files, what='Gönderiyi')
+        bound = len(_files_of(db, row)) > 1
+        ask(db, row['work'] or '', files, what='Bölümü' if bound else 'Gönderiyi')
         held.append(dict(row))
     return held
 
@@ -295,7 +310,7 @@ def release(db, work):
     for row in db.execute('SELECT p.id,p.work,p.asset,p.platform,p.due,h.previous FROM publication p JOIN '
                           'publication_rights_holds h ON h.publication=p.id WHERE p.status=? AND p.work=?',
                           (HOLD, work)).fetchall():
-        if unknown(db, row['work'] or '', [row['asset']]):
+        if unknown(db, row['work'] or '', _files_of(db, row)):
             continue
         now = studio.stamp()
         db.execute('UPDATE publication SET status=?,result=NULL,due=CASE WHEN due<? THEN ? ELSE due END WHERE id=?',

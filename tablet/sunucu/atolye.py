@@ -5199,7 +5199,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == '/api/proje-islem' and data.get('action') == 'import_document':
             scanned_pdf_text(data)  # D14(b): ağ okuması işlemin dışında
         if path == '/api/bolum-yayin-islem' and data.get('action') == 'preview':
-            hak_kapisi.gate(database, asset_root(), data)  # yol haritası 27: kaynağı bilinmeyen dış dosya yayını durdurur
+            # yol haritası 27 / L17: kaynağı bilinmeyen dış dosya hemen sorulur; onaylanan yayın cevabı bekler, sonra kendisi sürer
+            data = {**data, '_rights': hak_kapisi.notice(database, asset_root(), data)}
         with database() as db:
             db.execute('BEGIN IMMEDIATE')
             if path=='/api/rutin-islem':return studio_automation.change(db,data)
@@ -5229,10 +5230,12 @@ class Handler(BaseHTTPRequestHandler):
                 if saved is not None:return saved
                 result=episode_translation.execute(db,data,asset_root(),TOKEN);paid_requests.finish(db,data['request_id'],result);return result
             if path=='/api/bolum-yayin-islem':
+                rights=data.pop('_rights','')
                 saved=paid_requests.begin(db,data,'Bölüm yayın kararı')
                 if saved is not None:return saved
                 account=x_account();youtube=YOUTUBE.account()
                 result=episode_release.execute(db,data,asset_root(),TOKEN,{'X':account['id'] if account else None,'YouTube':youtube['id'] if youtube else None,'social':SOCIAL.accounts()})
+                if rights:result={**result,'notice':rights+' '+result.get('notice','')}
                 paid_requests.finish(db,data['request_id'],result);return result
             if path=='/api/bolum-hazirlik-islem':
                 saved=paid_requests.begin(db,data,'Çok odalı bölüm hazırlığı')

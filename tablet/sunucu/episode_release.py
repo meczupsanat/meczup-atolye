@@ -127,6 +127,8 @@ def approve(db,data,root,secret,accounts):
         db.execute('INSERT INTO episode_release_entries VALUES(?,?,?)',(key,publication,episodes.canonical(item)))
         import episode_feedback
         episode_feedback.register(db,publication,payload['package'],item)
+    import hak_kapisi  # L17: kaynağı bilinmeyen dosya varsa gönderi cevabı bekler, cevaptan sonra kendiliğinden sürer
+    hak_kapisi.hold_publications(db,[row[0] for row in db.execute('SELECT publication FROM episode_release_entries WHERE release=?',(key,))])
     company_ops.event(db,payload['work'],key,'Bölüm yayın kararı kaydedildi',str(len(payload['entries']))+' gerçek takvim kaydı; platform sonuçları ayrı izlenir.')
     return status(db,root,key)
 
