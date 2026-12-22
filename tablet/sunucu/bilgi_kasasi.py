@@ -114,6 +114,7 @@ def initialize(db):
         'CREATE INDEX IF NOT EXISTS kasa_parca_ref ON kasa_parca(ref)',
         """CREATE TABLE IF NOT EXISTS kasa_arama(
             anahtar TEXT NOT NULL, kapi TEXT NOT NULL, bulunan INTEGER NOT NULL, created TEXT NOT NULL,
+            ceviri TEXT NOT NULL DEFAULT '',
             PRIMARY KEY(anahtar, kapi))""",
         """CREATE TABLE IF NOT EXISTS kasa_kullanim(
             run TEXT NOT NULL, position INTEGER NOT NULL, ref TEXT NOT NULL, oda TEXT NOT NULL, tur TEXT NOT NULL,
@@ -498,7 +499,8 @@ def _news(database, room, agent, goal, focus, words):
                     [('', (b['baslik'] + '\n' + b['ozet']).strip())], ad=b['baslik'], url=b['kaynak_url'],
                     konu=' '.join(words), imza='1')
         if character_engine.wants_live_research(room, goal, focus):
-            db.execute('INSERT OR REPLACE INTO kasa_arama VALUES(?,?,?,?)', (key, 'haber', len(brief), studio.stamp()))
+            db.execute('INSERT OR REPLACE INTO kasa_arama(anahtar,kapi,bulunan,created) VALUES(?,?,?,?)',
+                       (key, 'haber', len(brief), studio.stamp()))
     return brief
 
 
@@ -514,6 +516,8 @@ def ise_basla(database, root, run, position, args, prompt):
         words = konu_kelimeleri(goal, title)
         dizinle(database, root, work=run['work'], limit=6)
         brief = _news(database, room, agent, goal, meta.get('focus', ''), words) if words and AG.is_set() else []
+        import acik_veri
+        acik_veri.oda_icin(database, room, run['work'], goal, words)
         with database() as db:
             hits = ara(db, words, work=run['work'], room=room, limit=HITS + 4)
             live = {b['kaynak_url'] for b in brief}
@@ -569,4 +573,7 @@ def tur(database, root, stop=None):
         _SON_TEMIZLIK[0] = time.monotonic()
         with database() as db:
             temizle(db)
+    import acik_veri
+    if stop is None or not stop.is_set():
+        acik_veri.tur(database, stop)
     return done

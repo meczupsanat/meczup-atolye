@@ -55,6 +55,7 @@ import ajan_isleri  # L7 (K9): ajan kartında ajana verilen iş
 import kart_gorunum  # Yol haritası 21: görülüp geçilen kart
 import guncelleme  # Yol haritası 24: tek dokunuşla güncelleme
 import acceptance_wizard
+import acik_veri
 import nightly_backup
 import upgrade_guard
 import dis_servisler
@@ -693,6 +694,7 @@ def initialize():
         import kutuphane
         kutuphane.initialize(db)  # GEL-026-B6: etiketli kütüphane + başarısız istem kara listesi
         bilgi_kasasi.initialize(db)  # L23: klasörlerin içeriği kalıcı, aranabilir dizinde
+        acik_veri.initialize(db)  # L23: açık veri kapılarının istek sınırları
         referans.initialize(db)  # GEL-026-B7: referanstan teknik (alınan kural olur, alınmayan not düşer)
         dis_servisler.initialize(db)
         if upgrade.get('legacy_trial'):
