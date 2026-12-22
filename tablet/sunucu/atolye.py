@@ -136,6 +136,7 @@ import opportunities
 import opportunity_campaigns
 import agent_specialization
 import agent_skills
+import oda_karti
 import guide_workspace
 import meczup_dialogue
 import meczup_self
@@ -145,6 +146,7 @@ import kurgu_webm_archive
 import meczup_plan_ai
 import meczup_planner
 import inspiration_atlas
+import esin_kaynaklari
 import development_register
 import task_coordination
 import phone_deliveries
@@ -269,6 +271,8 @@ STUDIO_GET.add('/api/mp4-istasyonu')
 STUDIO_POST.add('/api/mp4-istasyonu')
 STUDIO_POST.update(('/api/sonraki-tur','/api/hata-kaydi-karar','/api/kabul'))
 STUDIO_GET.add('/api/ajan-becerileri')
+STUDIO_GET.add('/api/oda-kart')
+STUDIO_GET.add('/api/esin-taramasi')  # L20 (Ö30): Araştırmacı'nın kendiliğinden bulduğu esinler
 STUDIO_GET.update(('/api/olaylar','/api/rehber-durum','/api/esin-atlasi','/api/gelisim-kayitlari','/api/gelisim-durumu','/api/meczup-sohbet','/api/meczup-sohbet-durum','/api/meczup-sohbet-surum','/api/meczup-sohbet-planlar','/api/meczup-planlar','/api/meczup-plan-rapor'))
 STUDIO_POST.add('/api/ajan-beceri-karar')
 STUDIO_POST.update(('/api/ajan-beceri-oner', '/api/ajan-beceri-onay'))
@@ -631,6 +635,7 @@ def initialize():
         kurgu_webm_archive.initialize(db)
         task_coordination.initialize(db)
         inspiration_atlas.initialize(db)
+        esin_kaynaklari.initialize(db)
         development_register.initialize(db)
         scope_brake.initialize(db)
         error_log.initialize(db)
@@ -3309,6 +3314,8 @@ class Handler(BaseHTTPRequestHandler):
                 return agent_specialization.listing(db, query)
             if path == '/api/ajan-becerileri':
                 return agent_skills.listing(db, query)
+            if path == '/api/oda-kart':  # L20 (Ö25)
+                return oda_karti.card(db, studio.field(query, 'room', 40), studio.field(query, 'agent', 60, False))
             if path == '/api/rehber-durum':
                 return guide_workspace.listing(db)
             if path == '/api/kurgu-webm-kontrol':
@@ -3339,6 +3346,8 @@ class Handler(BaseHTTPRequestHandler):
                         'budget':_budget_brief(db),
                         'models':gemini_model_options(), 'priced_models':priced_gemini_models(),
                         'gateway_models':model_gateway.listing(db,DB.parent)}
+            if path == '/api/esin-taramasi':
+                return esin_kaynaklari.listing(db)
             if path == '/api/esin-atlasi':
                 return inspiration_atlas.listing(db, query)
             if path == '/api/sonraki-tur':

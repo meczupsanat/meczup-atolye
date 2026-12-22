@@ -34,6 +34,7 @@ Haricî platformlar / modeller
 | `tablet/sunucu/flow_requests.py`, `flow_sound.py`, `cinecode_studio.py`, `kendi_kurgu.py`, `mp4_station.py`, `web/kendi-kurgu.js` | Flow sahneleri, klip sesi, sahne planı, kendiliğinden kurgu ve jüri, bilgisayar istasyonu | FFmpeg'li ve FFmpeg'siz (tablet) yol |
 | `tablet/sunucu/episode_translation.py`, `dubbing_studio.py`, `bolum_dublaj.py` | Bölüm çevirisi, dublaj ayarı ve sesi, onaylı çeviriden kendiliğinden dublaj | Bütçe, kota, ses kimliği |
 | `tablet/sunucu/bilgi_kasasi.py`, `acik_veri.py`, `is_siniflari.py` | Klasör içeriğinin kalıcı aranabilir dizini (oda işe başlarken bakar), açık veri kapıları ve istek sınırları, benzer işlerden belirginleşen iş sınıfı | Kapsam ve kitap koruması, gerçek ağa çıkmayan test |
+| `tablet/sunucu/esin_kaynaklari.py`, `oda_karti.py`, `rutin_listesi.py` | İzlenen açık projelerin sürümleri (Araştırmacı'nın turunda, Esin Atlası'na kendiliğinden), oda ve ajan kartının bilgisi, kendiliğinden çalışan işlerin listesi | L20 (Ö25, Ö27, Ö30) |
 | `tablet/sunucu/document_word.py` | DOCX içe aktarma / biçim koruma ve metin dışa aktarımı | Şiir dizesi, italik |
 | `tablet/sunucu/agent_specialization.py`, `agent_evaluation.py`, `workspace_tools.py` | Ajan yöntemleri ve değerlendirme, oda/iş bağlamı | Örnekler ve kullanıcı onayı |
 | `tablet/sunucu/production.py`, `production_results.py`, `paid_requests.py`, `model_usage.py`, `media_adapters.py` | Model/üretim önizlemesi, izin/kota/maliyet, sonuç kurtarma | Dış çağrı tekilleştirmesi |

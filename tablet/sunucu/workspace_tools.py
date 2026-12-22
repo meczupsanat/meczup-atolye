@@ -468,9 +468,25 @@ def local_replies(roles, memories):
     return [{'agent': roles[0], 'text': 'Kayıtlı çalışma bağlamı\n\n' + notes}]
 
 
+def _loose_replies(text, roles):
+    """L20 (Ö26): model konuşma biçimini tutturamadıysa cevabı kaybolmaz; düz metin ilk ajanın sözü sayılır."""
+    if text[:1] in '[{':  # yarım kalmış ya da bozuk JSON: okunabilen "text" alanları
+        found = []
+        for match in re.finditer(r'"text"\s*:\s*("(?:[^"\\]|\\.)*")', text):
+            try:
+                part = json.loads(match.group(1), strict=False).strip()
+            except ValueError:
+                continue
+            if part:
+                before = re.findall(r'"agent"\s*:\s*"([^"]*)"', text[:match.start()])
+                found.append({'agent': before[-1] if before and before[-1] in roles else roles[0], 'text': part[:4000]})
+        return found[:max(1, len(roles))]
+    return [{'agent': roles[0], 'text': text[:4000]}] if text else []
+
+
 def parse_replies(raw, roles):
+    text = str(raw or '').strip()
     try:
-        text = raw.strip()
         if text.startswith('```') and text.endswith('```'):
             text = text.split('\n', 1)[1].rsplit('```', 1)[0]
         values = json.loads(text)
@@ -482,8 +498,11 @@ def parse_replies(raw, roles):
         if not answers:
             raise ValueError()
         return answers[:len(roles)]
-    except (ValueError, IndexError):
-        raise RuntimeError('Ajan yanıtı beklenen konuşma biçiminde gelmedi. Yeniden deneyebilirsin.') from None
+    except (ValueError, IndexError, TypeError):
+        answers = _loose_replies(text, roles)
+        if not answers:
+            raise RuntimeError('Ajandan boş yanıt geldi. Yeniden deneyebilirsin.') from None
+        return answers
 
 
 def save_turn(db, context, answers):

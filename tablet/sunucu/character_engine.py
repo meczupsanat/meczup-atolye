@@ -2068,6 +2068,7 @@ def _meczup_filter_radar_batch(db, events, *, free_model_call=None):
     lines = '\n'.join(
         f"{n}. Başlık: {studio.clip(events[i]['title'], 160)} | Özet: {studio.clip(events[i]['body'], 280)}"
         + (f" | Platform gündemi: {events[i]['platform']}" if events[i].get('platform') else '')
+        + (f" | İzlenen açık proje; Atölye'deki karşılığı: {events[i]['esin']}" if events[i].get('esin') else '')
         for n, i in enumerate(pending, 1))
     prompt = (
         "Sen Meczup Atölye'nin baş koordinatörüsün. Tasarı Odası'ndaki Araştırmacı aşağıdaki taze gelişmeleri getirdi. "
@@ -2158,6 +2159,9 @@ def _collect_radar_items(database, cfg, fetch_fn, ref, now_iso, stop=None):
         lists.append(platform_gundem.items_for_radar(database, now=ref))
     except ImportError:
         pass
+    # L20 (soru 4): esin taraması ayrı değil, bu turun içinde (izlenen açık projelerden sırası gelenin son sürümü).
+    import esin_kaynaklari
+    lists.append(esin_kaynaklari.items_for_radar(database, fetch_fn, ref, stop=stop))
     # Kaynaklar sırayla harmanlanır: tek bir kaynak turun bütün okuma payını doldurmasın.
     items = [lst[i] for i in range(max((len(x) for x in lists), default=0)) for lst in lists if i < len(lst)]
     unique, keys = [], set()
