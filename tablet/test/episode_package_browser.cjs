@@ -71,7 +71,7 @@ finally:fx.doCleanups()
   }
   assert.equal((await page.evaluate(()=>api('/api/yayin'))).entries.length,0);
   await section.getByText('Bölümün kısa durumu ve kaynakları',{exact:true}).click();
-  await section.getByText('Eser model bütçesi belirlenmedi.',{exact:true}).waitFor();
+  assert.equal(await section.getByText(/Eser model bütçesi/).count(),0,'L20: tek bütçe aylık, eserde sınır satırı yok');
   await openEditor('diagnostics');
   const diagnosisEvent=page.waitForEvent('download');
   await section.getByText('Diğer · tanı dosyası',{exact:true}).click();

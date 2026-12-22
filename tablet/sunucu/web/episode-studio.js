@@ -5,28 +5,33 @@ function episodeStudio(work, hub, state, refresh, episodeStatus) {
   const section=companyDetails('Çok dilli bölüm · '+(state.ready?'paket hazırlanabilir':'hazırlık'));
   section.dataset.episode=work.id;
   const status=element('div');
-  status.append(element('p',state.plan ? state.plan.languages.join(' · ')+' · '+state.plan.title : 'Kaynak master ve hedef dilleri belirle.'));
+  status.append(element('p',state.plan ? state.plan.languages.join(' · ')+' · '+state.plan.title : 'Kaynak dosyayı ve dilleri belirle.'));
   for(const reason of state.blockers)status.append(element('p',reason,'studio-error'));
   status.append(element('small',state.notice));section.append(status);
   if(episodeStatus){
     const cost=episodeStatus.cost;const overview=companyDetails('Bölümün kısa durumu ve kaynakları');
     overview.append(element('p',episodeStatus.message),
       element('p','Model · gerçekleşen '+(cost.spent_micros/1000000)+' USD · ayrılmış '+(cost.held_micros/1000000)+' USD · henüz ayrılmamış üst tahmin '+(cost.planned_unreserved_micros/1000000)+' USD'),
-      element('p',cost.budget_micros===null?'Eser model bütçesi belirlenmedi.':'Eser model bütçesi '+(cost.budget_micros/1000000)+' USD'),
       element('small',cost.notice));
     if(cost.unknown_amounts)overview.append(element('p',cost.unknown_amounts+' model kaydının tutarı bilinmiyor.','studio-error'));
     section.append(overview);
   }
-  const editor=projectChoice([['plan','Kaynak ve dil planı'],['metadata','Başlık ve açıklama'],['subtitle','Altyazı dosyası'],
-    ['social','Sosyal medya metni'],['translation','Çeviri metni'],['dub','Dublaj dosyası'],['cut','Platform kesiti'],
-    ['thumbnail','Kapak'],['promotion','Tanıtım planı'],['campaign','Bölüm olaylarından organik hazırlık'],['glossary','Eser adı ve terim eşlemesi'],['translate','Uzun metin ve altyazı çevirisi'],['workflow','Odalar birlikte hazırlasın'],['review','Çıktıları incele'],['media','Gerçek kare ve sesle uzman incelemesi'],['package','Bölüm paketi'],['release','Bölümün yayın kararı'],['orchestra','Orkestra, model kademesi ve bağımsız denetim'],['trend_radar','Trend radarı ve proje önerileri'],['cinecode','Boyalı kare + 2.5D sahne ve 6 soruluk jüri'],['growth','Seri, çoklu platform ölçüm, topluluk ve reklam planı'],['diagnostics','Tanı ve geçici alan']],'Bir işlem seç');
+  // L20 (Ö37): seçenekler konu başlıklarıyla; Atölye'nin iç kayıtları (orkestra, devir özeti) sahibin listesinde değil.
+  const editor=projectChoice([],'Bir işlem seç');
+  for(const [label,items] of [
+    ['Hazırlık',[['plan','Kaynak ve diller'],['workflow','Odalar birlikte hazırlasın'],['cinecode','Boyalı kareden sahne'],['trend_radar','Proje önerileri']]],
+    ['Metin ve dil',[['metadata','Başlık ve açıklama'],['subtitle','Altyazı dosyası'],['translation','Çeviri metni'],['translate','Metni ve altyazıyı çevir'],['glossary','Ad ve terim sözlüğü'],['social','Paylaşım metni']]],
+    ['Ses ve görüntü',[['dub','Dublaj dosyası'],['cut','Platform kesiti'],['thumbnail','Kapak'],['media','Görüntü ve ses incelemesi']]],
+    ['Yayın',[['review','Çıktıları incele'],['package','Bölüm paketi'],['release','Yayın kararı'],['promotion','Tanıtım planı'],['campaign','Bölümden tanıtım hazırlığı']]],
+    ['Sonrası',[['growth','Seri, ölçüm, yorum ve reklam'],['diagnostics','Geçici dosyalar']]]
+  ]){const group=document.createElement('optgroup');group.label=label;group.append(...items.map(([value,text])=>new Option(text,value)));editor.append(group);}
   const jumpTo=target=>{editor.value=target;editor.dispatchEvent(new Event('change'));};
   let nextTitle='Kaynak ve hedef dilleri belirle',nextDesc='Bölümün ana ses/video kaynağını ve yayın dillerini tek kez kaydet.',nextTarget='plan';
   if(state.plan){
     if(state.ready&&!(state.packages||[]).length){
-      nextTitle='Bölüm paketi oluşturmaya hazır';nextDesc='Tüm zorunlu çıktılar incelemeden geçti; tek yerel paket mühürleyebilirsin.';nextTarget='package';
+      nextTitle='Bölüm paketi oluşturmaya hazır';nextDesc='Tüm zorunlu çıktılar incelemeden geçti; tek paket oluşturabilirsin.';nextTarget='package';
     }else if((state.packages||[]).length){
-      nextTitle='Yayın kararına veya YouTube eklerine geç';nextDesc='Mühürlü paket hazır; yayın takvimi, zamanlı yayın (publishAt) veya tanıtıma geçebilirsin.';nextTarget='release';
+      nextTitle='Yayın kararına veya YouTube eklerine geç';nextDesc='Paket hazır; yayın takvimine ya da tanıtıma geçebilirsin.';nextTarget='release';
     }else if((state.blockers||[]).length){
       nextTitle='Odalarla eksikleri tamamla veya incele';nextDesc=state.blockers[0];nextTarget='workflow';
     }else{
@@ -38,11 +43,7 @@ function episodeStudio(work, hub, state, refresh, episodeStatus) {
   nextInfo.append(element('small','Sıradaki tek adım','next-step-eyebrow'),element('strong',nextTitle),element('p',nextDesc));
   const nextBtn=studioButton('Bu adıma geç',()=>jumpTo(nextTarget));nextBtn.className='primary';
   nextCard.append(nextInfo,nextBtn);
-  const quickBar=element('div','','quick-pills');
-  for(const [k,lbl] of [['cinecode','2.5D Sahne'],['orchestra','Orkestra & DEVIR'],['growth','Büyüme & YouTube'],['trend_radar','Trend Radarı']]){
-    quickBar.append(studioButton(lbl,()=>jumpTo(k)));
-  }
-  section.append(nextCard,quickBar,studioField('Bölümde düzenlenecek alan',editor));
+  section.append(nextCard,studioField('Bölümde düzenlenecek alan',editor));
   const body=element('div');section.append(body);
   let mediaURLs=[];
   const clearMedia=()=>{for(const url of mediaURLs)URL.revokeObjectURL(url);mediaURLs=[];};
@@ -54,7 +55,6 @@ function episodeStudio(work, hub, state, refresh, episodeStatus) {
   const chooseLanguage=()=>studioSelect((state.plan?.languages||['tr','en']).map(tag=>[tag,tag]));
   const draw=()=>{
     clearMedia();body.replaceChildren();const kind=editor.value;const contract=state.plan;
-    if(kind==='orchestra'){orchestraPane(work,body);return;}
     if(kind==='trend_radar'){trendRadarPane(work,body);return;}
     if(kind==='cinecode'){cinecodePane(work,local,body);return;}
     if(kind==='growth'){growthPane(work,local,body);return;}
@@ -117,7 +117,7 @@ function episodeStudio(work, hub, state, refresh, episodeStatus) {
         title:projectLabel(projectInput(c.title||work.title),'Bölüm başlığı'),
         languages:projectLabel(projectInput((c.languages||['tr','en']).join(', ')),'Yayın dilleri (virgülle)'),
         source_language:projectLabel(projectInput(c.source_language||'tr'),'Kaynak dil'),
-        master:projectLabel(filePicker(c.sources?.master?.asset),'Kaynak master'),
+        master:projectLabel(filePicker(c.sources?.master?.asset),'Ana dosya'),
         transcript:projectLabel(filePicker(c.sources?.transcript?.asset),'Doğrulanmış kaynak metin (isteğe bağlı)'),
         timing:projectLabel(filePicker(c.sources?.timing?.asset),'Kaynak zamanlama SRT (isteğe bağlı)'),
         cover:projectLabel(filePicker(c.sources?.cover?.asset),'Kapak kaynağı (isteğe bağlı)'),
@@ -611,60 +611,6 @@ function episodePromotionProductionPane(work,container,options){
  }).catch(error=>{if(container.isConnected)container.append(element('p',error.message,'studio-error'));});
 }
 
-function orchestraPane(work,container){
- container.append(element('p','Orkestra her işte kendiliğinden çalışır (0 token): iş açılırken risk ve model kademesi planı, her teslimde E×R doğrulama hücresi ve bağımsız JSON denetçi, sahibe giden durakta 5 satırlık rapor, zincir son onaya geldiğinde, onaylandığında ya da durduğunda devir özeti (DEVİR). Bu panel yalnız incelemek içindir.'));
- const area=element('div');container.append(area);
- const load=async(openKey='')=>{
-  const open=new Set([...area.querySelectorAll('details[data-ork][open]')].map(n=>n.dataset.ork));
-  if(openKey)open.add(openKey);
-  const data=await api(queryPath('/api/orkestra',{work:work.id}));if(!area.isConnected)return;area.replaceChildren();
-  const tiers=companyDetails('Model kademeleri');tiers.dataset.ork='tiers';tiers.open=open.has('tiers');
-  for(const [id,spec] of Object.entries(data.tiers||{}))tiers.append(element('p',spec.label+' · '+spec.model+' — '+spec.description));
-  area.append(tiers);
-  const limits=companyDetails('Ücretsiz kaynak %99 freni');limits.dataset.ork='limits';limits.open=open.has('limits');
-  for(const lim of data.free_limits||[])limits.append(element('p',lim.label+' ('+lim.period+'): '+lim.used_units+'/'+lim.hard_ceiling_99+' (üst sınır '+lim.limit_units+')'));
-  // M3b-5b: genel ayar; elle sınır ekleme Ayarlar → Kurallar ve kurulum'a taşındı (burada yalnız durum).
-  limits.append(element('p','Gemini bağlanınca ücretsiz kota için %99 freni kendiliğinden kurulur; başka bir kaynağa sınır Ayarlar → Kurallar ve kurulum’da.','sub'));
-  area.append(limits);
-  const reviews=companyDetails('Bağımsız denetçi kararları ('+(data.reviews||[]).length+')');reviews.dataset.ork='reviews';reviews.open=open.has('reviews');
-  for(const r of data.reviews||[])reviews.append(element('p',r.karar+' · tur '+r.round+' · '+r.reviewer+' ('+r.environment+'/'+r.risk+') · engel: '+r.engeller.length+(r.escalate_to_owner?' · Sahibe iletildi':'')));
-  area.append(reviews);
-  const life=data.lifecycle||{records:[],handoff:null};
-  const kindTr={plan:'Plan',verify:'Doğrulama',brief:'Rapor',blocked:'Durma raporu'};
-  const auto=companyDetails('Otomatik orkestra kayıtları ('+life.records.length+')');auto.dataset.ork='auto';auto.open=open.has('auto');
-  if(!life.records.length)auto.append(element('p','Henüz kayıt yok; ilk iş açıldığında plan, ilk teslimde doğrulama düşer.','sub'));
-  for(const rec of life.records){
-   const p=rec.payload||{};const when=new Date(rec.created).toLocaleString();
-   if(rec.kind==='plan'&&p.stages)auto.append(element('p',kindTr.plan+' · zincir · '+p.stages.map((s,i)=>(i+1)+'. '+(s.environment||'')+'×'+(s.risk||'')).join(' · ')+' · '+when));
-   else if(p.line)auto.append(element('p',(kindTr[rec.kind]||rec.kind)+' · '+(rec.subject_kind==='job'?'iş':'zincir')+(rec.version?' v'+rec.version:'')+' · '+p.line+' · '+when));
-   else if(p.lines)auto.append(element('pre',(kindTr[rec.kind]||rec.kind)+' · '+when+'\n'+p.lines.join('\n'),'studio-preview'));
-  }
-  area.append(auto);
-  const devir=companyDetails('Kısa devir özeti (DEVİR)');devir.dataset.ork='devir';devir.open=open.has('devir');
-  const devirHost=element('div');
-  if(life.handoff)devirHost.append(element('p','Son otomatik özet: '+life.handoff.reason+' · '+new Date(life.handoff.generated_at).toLocaleString(),'sub'),element('pre',life.handoff.markdown,'studio-preview'));
-  devir.append(
-   element('p','Zincir son onaya geldiğinde, onaylandığında ya da durduğunda kendiliğinden yenilenir; aktif iş, açık engel, geçerli kararlar ve sıradaki adım yalnız yerel kayıtlardan derlenir.'),
-   devirHost
-  );
-  // M17 (kendiliğinden): elle "şimdi yenile" yok — bölüm açılınca güncel özet yerel kayıtlardan derlenir (0 token).
-  const showBrief=async()=>{
-    const brief=await api(queryPath('/api/devir-ozeti',{work:work.id}));
-    if(!devirHost.isConnected)return;
-    const pre=element('pre',brief.markdown,'studio-preview');
-    const copyBtn=studioButton('Devir özetini kopyala',async()=>{
-     if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(brief.markdown);notify('Devir özeti panoya kopyalandı.');}
-     else notify('Pano erişimi yok; metni yukarıdan seçip kopyalayabilirsin.');
-    });
-    devirHost.replaceChildren(pre,copyBtn);
-  };
-  devir.addEventListener('toggle',()=>{if(devir.open)showBrief().catch(error=>notify(error.message,true));});
-  if(devir.open)showBrief().catch(error=>notify(error.message,true));
-  area.append(devir);
- };
- load().catch(error=>{if(area.isConnected)area.append(element('p',error.message,'studio-error'));});
-}
-
 function trendRadarPane(work,container){
  container.append(element('p','Dürüst araştırmacı: "Kaynak ne diyor" ile "Benim yorumum" ayrı tutulur. Trend önerileri siz onaylamadan iş açmaz, para harcamaz.'));
  const list=element('div');
@@ -702,7 +648,7 @@ function growthStateTr(st){
 // M17-c2: aynı plan sürümü için 2.5D önizleme bir kez istenir (yeniden çizimde tekrar istenmez).
 const cinecodeOnizlemeIstendi=new Set();
 function cinecodePane(work,localFiles,container){
- container.append(element('p','Boyalı kare + 2.5D Sahne motoru: sıfır video kredisiyle mevcut karelerinizi ve Flow kliplerinizi şarkı vuruşuna ve ses zarfına (amber ışık nefesi) kilitli hareketli sahneye çevirir. Tam üretim öncesi 2 kare onayı, 6 kare ön kontrol kolajı ve 6 soruluk bağımsız görsel jüri bulunur.'));
+ container.append(element('p','Boyalı kare + 2.5D Sahne motoru: sıfır video kredisiyle mevcut karelerinizi ve Flow kliplerinizi şarkı vuruşuna ve sesin yükselişine göre hareketli sahneye çevirir. Tam üretim öncesi 2 kare onayı, 6 kare ön kontrol kolajı ve 6 soruluk bağımsız görsel jüri bulunur.'));
  const area=element('div');container.append(area);
  const load=async(openBoardId='')=>{
   const open=new Set([...area.querySelectorAll('details[data-board][open]')].map(n=>n.dataset.board));
@@ -799,7 +745,7 @@ function cinecodePane(work,localFiles,container){
     if(!board.rendered_mp4_asset&&!board.rendered_webm_asset&&!board.scenes.some(sc=>sc.source_kind==='flow_pending'))card.append(element('p','Klibi kendim kurguluyorum; bitince sohbete getiririm.','sub'));
    }
    if(board.rendered_webm_asset){
-    actionRow.append(studioButton('Üretilen Sesli WebM Videoyu İndir',()=>downloadWorkAsset(board.rendered_webm_asset,'25d-sahne.webm')));
+    actionRow.append(studioButton('Videoyu indir',()=>downloadWorkAsset(board.rendered_webm_asset,'25d-sahne.webm')));
    }
    if(board.rendered_mp4_asset){
     actionRow.append(studioButton('Üretilen MP4 dosyasını indir',()=>downloadWorkAsset(board.rendered_mp4_asset,'25d-kurgu.mp4')));
@@ -876,10 +822,10 @@ function cinecodePane(work,localFiles,container){
      })});notify('Sahneler güncellendi; yeni 2 kare onayı gerekli.');await load(board.id);
     }));
    card.append(sceneEdit);
-   const juryBox=companyDetails('6 soruluk bağımsız görsel jüri ('+(board.jury_reviews||[]).length+')');
+   const juryBox=companyDetails('Görüntü denetimi ('+(board.jury_reviews||[]).length+')');
    juryBox.append(studioButton('🤖 Otomatik 6 Soruluk Görsel Jüri Çalıştır',async()=>{
     const rev=await api('/api/cinecode-islem',{work:work.id,action:'ai_jury',storyboard:board.id,use_ai:true});
-    notify('Görsel jüri tamamlandı: '+rev.score+'/10 ('+rev.reviewer+')');await load(board.id);
+    notify('Görüntü denetimi tamamlandı: '+rev.score+'/10 ('+rev.reviewer+')');await load(board.id);
    }));
    for(const rev of board.jury_reviews||[]){
     const revCard=element('div','','studio-record');
@@ -896,9 +842,9 @@ function cinecodePane(work,localFiles,container){
       revCard.append(lbl);
       return {id:fx.id,cb};
      });
-     revCard.append(studioButton('Seçili jüri düzeltmelerini işaretle',async()=>{
+     revCard.append(studioButton('Seçili düzeltmeleri uygula',async()=>{
       await api('/api/cinecode-islem',{work:work.id,action:'select_jury_fixes',review:rev.id,fix_ids:checks.filter(x=>x.cb.checked).map(x=>x.id)});
-      notify('Uygulanacak jüri düzeltmeleri kaydedildi.');await load(board.id);
+      notify('Uygulanacak düzeltmeler kaydedildi.');await load(board.id);
      }));
     }
     juryBox.append(revCard);
@@ -912,7 +858,7 @@ function cinecodePane(work,localFiles,container){
 }
 
 function growthPane(work,localFiles,container){
- container.append(element('p','Seri öğrenmesi (yalnız SHA-doğrulanmış kanıtlar), çoklu platform ölçümleri (eksik veri sıfır sayılmaz, ülke dil değildir), onaylı topluluk yanıtları ve bütçe sınırlı reklam planı (otomatik harcama yok).'));
+ container.append(element('p','Seriden öğrenilenler, platform ölçümleri, onaylı yanıtlar ve bütçe sınırlı reklam planı (otomatik harcama yok).'));
  const area=element('div');container.append(area);
  const load=async(openKey='')=>{
   const open=new Set([...area.querySelectorAll('details[data-grw][open]')].map(n=>n.dataset.grw));
@@ -994,7 +940,7 @@ function growthPane(work,localFiles,container){
      const prev=await api('/api/seri-buyume-islem',{action:'preview_ad',request_id:newRequestId(),work:work.id,platform:aPlat.value,account:aAcc.value,
       currency:aCur.value,budget_cap:Number(aCap.value),duration_days:Number(aDays.value),stop_loss_rule:aStop.value,target_audience:aAud.value,
       creative_asset:aFile.value,rights_confirmed:aRights.checked});
-     adPreviewHost.replaceChildren(element('p',prev.notice),studioButton('Sınırlı reklam planını mühürle (harcama yapmaz)',async()=>{
+     adPreviewHost.replaceChildren(element('p',prev.notice),studioButton('Reklam planını kaydet (harcama yapmaz)',async()=>{
       await api('/api/seri-buyume-islem',{action:'approve_ad',work:work.id,preview:prev.id,approval:prev.approval,confirmed:true});
       adPreviewHost.replaceChildren();await load('ads');
      }));
@@ -1004,7 +950,7 @@ function growthPane(work,localFiles,container){
   area.append(adBox);
 
   // 5. Interactive YouTube extras (publishAt, thumbnail/playlist, SRT repair, measurement resume)
-  const ytBox=companyDetails('YouTube zamanlı yayın (publishAt), kapak/seri ve onarım kayıtları');
+  const ytBox=companyDetails('YouTube yayın saati, kapak ve seri');
   ytBox.dataset.grw='yt';ytBox.open=open.has('yt');
   ytBox.append(element('p','Zamanlı yayınlar: '+(yt.schedules||[]).length+' · Kapak/seri: '+(yt.extras||[]).length+' · Altyazı onarımı: '+(yt.caption_repairs||[]).length+' · Ölçüm sürdürme: '+(yt.feedback_resumes||[]).length));
   const pubs=yt.eligible_publications||[];
@@ -1019,7 +965,7 @@ function growthPane(work,localFiles,container){
   }else{
    // 5a. Scheduled publishAt
    if(schedPubs.length){
-    const scBox=companyDetails('Zamanlı yayın ayarla (publishAt)');
+    const scBox=companyDetails('Yayın saatini ayarla');
     const scPub=studioSelect(schedPubs.map(p=>[p.id,p.video+' · '+p.account+' ('+p.status+')']));
     const scWhen=projectInput(studioFutureLocal(60),'datetime-local');
     const scHost=element('div');
@@ -1030,7 +976,7 @@ function growthPane(work,localFiles,container){
       const prev=await api('/api/youtube-ek-islem',{action:'preview_schedule',request_id:newRequestId(),work:work.id,publication:scPub.value,publish_at:iso});
       scHost.replaceChildren(element('p',prev.notice),studioButton('Zamanlı yayını onayla ve uygula',async()=>{
        await api('/api/youtube-ek-islem',{action:'apply_schedule',work:work.id,preview:prev.id,approval:prev.approval,confirmed:true});
-       notify('YouTube zamanlı yayın (publishAt) kaydedildi.');await load('yt');
+       notify('YouTube yayın saati kaydedildi.');await load('yt');
       }));
      },{hazir:()=>!!(scPub.value&&scWhen.value)});
     for(const node of [scPub,scWhen])node.addEventListener('change',()=>{scHost.replaceChildren();scOtomatik();});scOtomatik();

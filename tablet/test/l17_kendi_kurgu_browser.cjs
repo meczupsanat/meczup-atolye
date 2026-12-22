@@ -52,6 +52,7 @@ finally:fx.doCleanups()
   const box=await page.locator('.kendi-kurgu-host').boundingBox();
   assert.ok(box.x+box.width<=0,'kayıt ekranda görünmez '+JSON.stringify(box));
   if(process.env.SHOT)await page.screenshot({path:process.env.SHOT+'-kayit.png'});
+  await page.evaluate(()=>chatWorkspace.meczupWindow(true));  // L20: sohbet haritanın üstünde açılan pencere
   const result=page.locator('.meczup-dialogue-turn.is-result');await result.first().waitFor({timeout:40000});
   assert.match(await result.first().textContent(),/klibi hazır: 3 sn, 2 sahne\./);
   await page.waitForFunction(()=>!document.querySelector('.kendi-kurgu-host'));

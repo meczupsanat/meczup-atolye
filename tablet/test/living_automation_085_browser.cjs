@@ -169,24 +169,28 @@ finally:
     // 1A. K4 + K14 kuralları ve uzak telefon adresi Ayarlar → Kurallar ve kurulum'da (M3b-5b)
     await pad.locator('#open-settings').click();
     await pad.locator('#desk-settings:not([inert]) #open-setup').click();
-    await pad.getByRole('heading', {name: /3 Katmanlı Otonomi ve Bütçe Kuralları/}).waitFor();
-    await pad.getByLabel('Aylık ücretli model üst sınırı (USD · aşarsa onayın istenir)').fill('7.50');
+    await pad.getByRole('heading', {name: 'Kurallar ve bütçe', exact: true}).waitFor();
+    await pad.getByLabel(/^Aylık model bütçesi/).fill('7.50');
     const [k4Resp] = await Promise.all([
       pad.waitForResponse(r => r.url().includes('/api/otonomi-kurallari') && r.request().method() === 'POST'),
       pad.waitForResponse(r => r.url().includes('/api/otonomi-kurallari') && r.request().method() === 'GET'),
-      pad.getByRole('button', {name: 'Otomasyon kurallarını kaydet', exact: true}).click()
+      pad.getByRole('button', {name: 'Kuralları kaydet', exact: true}).click()
     ]);
     assert.equal(k4Resp.status(), 200);
-    assert.equal(await pad.getByLabel('Aylık ücretli model üst sınırı (USD · aşarsa onayın istenir)').inputValue(), '7.50');
+    assert.equal(await pad.getByLabel(/^Aylık model bütçesi/).inputValue(), '7.50');
 
-    await pad.getByLabel('Tailscale / Özel HTTPS adresi').fill('https://matepad.tailnet.ts.net');
+    await pad.locator('#desk-close').click();
+    // L20 (Ö57): ev dışından adres tek yerde, "Telefonu eşleştir" penceresinde.
+    await pad.evaluate(() => document.getElementById('pair-phone').click());
+    await pad.locator('#phone-pairing .pairing-more > summary').click();
+    await pad.locator('#phone-remote-url').fill('https://matepad.tailnet.ts.net');
     const [remResp] = await Promise.all([
       pad.waitForResponse(r => r.url().includes('/api/telefon-uzak') && r.request().method() === 'POST'),
-      pad.getByRole('button', {name: 'Uzak telefon adresini kaydet', exact: true}).click()
+      pad.locator('#save-phone-remote').click()
     ]);
     assert.equal(remResp.status(), 200);
-    await pad.getByText(/https:\/\/matepad\.tailnet\.ts\.net\/telefon/).waitFor();
-    await pad.locator('#desk-close').click();
+    await pad.locator('#phone-pairing-status', {hasText: 'https://matepad.tailnet.ts.net/telefon'}).waitFor();
+    await pad.locator('#phone-pairing').getByRole('button', {name: 'Kapat', exact: true}).click();
 
     // 1B. L19: bütün bağlantılar tek pencerede (Bağlantılar). Satır başına ad · durum; tek yol "Bağla";
     // belirteçle oda hesabı ekleme ve K17 (hatırla varsayılan açık) "elle yap"ta.
@@ -232,8 +236,8 @@ finally:
     await pad.evaluate(() => showPublication());
     const flowSection = pad.locator('#desk-content details.living-automation-section');
     await flowSection.locator('> summary').click();
-    await flowSection.getByText(/Otomatik Paylaşım Taslakları/).first().waitFor();
-    assert.equal(await flowSection.getByText(/Araştırmacı’nın taraması|Özel Günler, Dinî/).count(), 0);
+    await flowSection.getByText(/Paylaşım taslakları/).first().waitFor();
+    assert.equal(await flowSection.getByText(/Araştırmacı’nın taraması|Özel günler/).count(), 0);
     assert.equal(await pad.getByLabel('Platform', {exact: true}).count(), 1);
     await pad.locator('#desk-close').click();
 
@@ -241,14 +245,13 @@ finally:
     await pad.evaluate(() => showSetup());
     const autoSection = pad.locator('#desk-content details.living-automation-section');
     await autoSection.locator('> summary').click();
+    // L20 (Ö57): özel günler takvim sırasıyla.
+    await autoSection.locator('summary', {hasText: /^Özel günler/}).click();
     await autoSection.getByText(/Ramazan Bayramı/).first().waitFor();
     // L21 (soru 3): tek tarama Araştırmacı'da; oda başına periyot/konu satırları kalktı.
-    await autoSection.getByText(/Gündem ve araştırma \(/).first().waitFor();
     await autoSection.getByText(/Araştırmacı’nın taraması/).first().waitFor();
     await autoSection.getByText(/Tarama izi/).first().waitFor();
-    await autoSection.getByText(/Ücretsiz araştırma modeli:/).first().waitFor();
     // M3: tarama arka planda kendiliğinden; "şimdi tara" düğmeleri ve seçim kutuları kalktı.
-    await autoSection.getByText(/Odalar sürekli taramaz/).first().waitFor();
     assert.equal(await autoSection.getByRole('button', {name: /şimdi (tara|çalıştır|yenile)|^Bu odayı tara$/}).count(), 0);
     assert.equal(await autoSection.getByLabel(/tarama periyodu$/).count(), 0);
     // M3b-5b: konular ayrı "kaydet" düğmesi olmadan, alan bırakılınca kaydedilir.
@@ -267,12 +270,9 @@ finally:
 
     // 1C-2. Direct Room/Agent Model Selector (0-token 'auto', zero external brand labels!) inside Meczup Studio
     await pad.evaluate(w => showPersonalStudio(w), info.work);
-    // M17-e: başlatma formu tek kapalı "Elle seçenekler" altında.
-    await pad.locator('.studio-panel .elle-secenekler > summary').click();
-    await pad.getByLabel('Yönetim ve devir yolu').selectOption('room');
-    const roomModelSel = pad.getByLabel('Oda / ajan modeli');
-    await roomModelSel.waitFor();
-    assert.equal(await roomModelSel.inputValue(), 'auto');
+    // L20: elle zincir başlatma formu kalktı; iş Meczup'a yazılarak başlar.
+    await pad.locator('.studio-panel').first().waitFor();
+    assert.equal(await pad.getByLabel('Yönetim ve devir yolu').count(), 0);
     const studioText = await pad.locator('#desk-content').innerText();
     assert.ok(!/\b(Rues|Cinecode|Hermes)\b/i.test(studioText), 'No external inspiration names in Meczup Studio');
     await pad.locator('#desk-close').click();
@@ -284,32 +284,40 @@ finally:
       body.ffmpeg_available = false;
       await route.fulfill({response: resp, json: body});
     });
+    // L20 (Ö37): kitap metni kartı videoda görünmez, kitapta görünür.
+    const book = await pad.evaluate(async () => (await api('/api/eser', {title: 'Örnek Kitap', kind: 'Kitap', rooms: ['Kurgu', 'Redaktör']})).id);
     await pad.evaluate(w => showProjectCenter(w), info.work);
     await pad.locator('details[data-work-other] > summary').click();
-    await pad.getByText('Kitap metni · Yapay zekâ erişimi ve yayın koruması', {exact: true}).waitFor();
-    await pad.getByText('Kitap metni · Yapay zekâ erişimi ve yayın koruması', {exact: true}).click();
+    await pad.getByText('Dil ve dublaj', {exact: true}).waitFor();
+    assert.equal(await pad.getByText('Kitap metni · kim okuyabilir, ne kadarı yayımlanır', {exact: true}).isVisible(), false);
+    await pad.evaluate(w => showProjectCenter(w), book);
+    await pad.locator('details[data-work-other] > summary').click();
+    await pad.getByText('Kitap metni · kim okuyabilir, ne kadarı yayımlanır', {exact: true}).waitFor();
+    await pad.getByText('Kitap metni · kim okuyabilir, ne kadarı yayımlanır', {exact: true}).click();
     const allowFullBox = pad.getByLabel('Tam metin yapay zekâya gönderilebilir');
     await allowFullBox.check();
     await pad.getByRole('button', {name: 'Eser ayarını elle kaydet', exact: true}).click();
+    await pad.getByText('Eser ayarı elle kaydedildi; otomatik kural bu eserde artık uygulanmaz.', {exact: true}).waitFor();
+    await pad.evaluate(w => showProjectCenter(w), info.work);
+    await pad.locator('.studio-panel:not([hidden]) details[data-work-other] > summary').click();
     await pad.waitForFunction(() => {
-      const card = [...document.querySelectorAll('details')].find(d => d.querySelector('summary')?.textContent === 'Global Dil Stratejisi ve Sesli Dublaj Stüdyosu');
+      const card = [...document.querySelectorAll('.studio-panel:not([hidden]) details')].find(d => d.querySelector('summary')?.textContent === 'Dil ve dublaj');
       if (card && !card.open) card.open = true;
       return card && /Dublaj (açık|kapalı) · /.test(card.textContent) && card.querySelector('button');
     });
-    await pad.getByRole('button', {name: /^Dublajı (aç|kapat)$/}).waitFor();
+    await pad.locator('.studio-panel:not([hidden])').getByRole('button', {name: /^Dublajı (aç|kapat)$/}).waitFor();
 
     // Verify K5 FFmpeg-free calm tablet wording & hidden FFmpeg button + zero Cinecode brand text
     // Eser ayarı kaydedilince Eser Merkezi yeniden çizilir; bölüm bölümü kapalı yeni bir düğüm olarak gelebilir.
-    // Bölüm açık tutulur, alan 2.5D Sahne değilse düğmeye bir kez basılır (yeniden çizim yarışı, ürün davranışı değil).
+    // Bölüm açık tutulur, alan 2.5D sahne değilse listeden seçilir (yeniden çizim yarışı, ürün davranışı değil).
     await pad.waitForFunction(() => {
-      const section = document.querySelector('details[data-episode]');
+      const section = document.querySelector('.studio-panel:not([hidden]) details[data-episode]');
       if (!section) return false;
       for (let node = section; node; node = node.parentElement && node.parentElement.closest('details')) if (!node.open) node.open = true;
       if (/Tablette Sesli Video kaydı/.test(section.textContent)) return true;
       const editor = [...section.querySelectorAll('select')].find(node => [...node.options].some(option => option.value === 'cinecode'));
       if (editor && editor.value !== 'cinecode') {
-        const button = [...section.querySelectorAll('button')].find(node => node.textContent === '2.5D Sahne' && !node.disabled);
-        if (button) button.click();
+        editor.value = 'cinecode'; editor.dispatchEvent(new Event('change'));
       }
       return false;
     }, null, {timeout: 25000, polling: 700});

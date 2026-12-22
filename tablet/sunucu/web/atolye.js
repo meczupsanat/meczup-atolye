@@ -355,6 +355,12 @@ function simgeli(node, name, label = node.textContent) {
   return node;
 }
 
+// L20 (Ö18): dosya seçicinin tarayıcı dilindeki yazısı yerine stil.css'teki "Dosya seç"; seçilenin adı yanında yazar.
+document.addEventListener('change', event => {
+  const input = event.target;
+  if (input.matches?.('input[type=file]')) input.dataset.secilen = [...input.files].map(file => file.name).join(', ');
+});
+
 // M8: window.confirm yerine sayfa içi onay satırı. Android kabuğu (WebView) tarayıcı onay penceresini
 // göstermiyordu; soru sorulmadan "hayır" sayılıyordu (ör. kabulde "Baştan başla" hiç çalışmadı). Satır,
 // soran düğmenin hemen altında (bağlamsızsa ekranın altında) açılır; aynı anda tek satır olur, Esc vazgeçer.
@@ -1039,6 +1045,7 @@ function selectRoom(key, moveFocus = false) {
   byId('map-title').textContent = key === 'Meczup' ? 'Çalışma odaları' : room.name;
   byId('queue-title').textContent = key === 'Meczup' ? 'Görevler' : room.name + ' görevleri';
   closeAgent();
+  renderRoomAbout(key).catch(() => {});
   paintGraph(key, roomAgents(key));
   if (moveFocus) (roomButtons.get(previous) || byId('graph-nodes').querySelector('button'))?.focus({preventScroll:true});
   // Oda açılınca "Odaya görev ver / Odayla konuş" satırı görünür alana gelsin (bölüm kaydırılmışsa gizli kalıyordu).
@@ -1065,13 +1072,8 @@ function showTasks() {
 }
 
 const activeJobStates = new Set(['Kuyrukta', 'Çalışıyor', 'Onay bekliyor']);
-const jobDay = new Intl.DateTimeFormat('en-CA', {year:'numeric', month:'2-digit', day:'2-digit'});
 const jobTime = new Intl.DateTimeFormat(ekranYereli(), {dateStyle:'medium', timeStyle:'short'});
 
-function jobDateKey(value) {
-  const parts = Object.fromEntries(jobDay.formatToParts(new Date(value)).map(part => [part.type, part.value]));
-  return parts.year + '-' + parts.month + '-' + parts.day;
-}
 
 // L7 (K9): ajan kartındaki iş — eski ajan görevi ya da sohbetten/Meczup zincirinden verilen ekip işi
 // (``job.chat``: dokununca sonucun döndüğü sohbet açılır).
@@ -1107,20 +1109,17 @@ function renderAgentWork(name) {
   const current = [...teamJobs.filter(job => job.active).map(job => agentJob(job)),
     ...entries.filter(task => activeJobStates.has(task.state)).map(task => agentJob(task))];
   work.replaceChildren(...(current.length ? current : [
-    element('p', canAssign || teamJobs.length ? 'Şu anda açık iş yok.' : 'Görev akışı henüz bağlı değil.')
+    element('p', 'Şu anda açık iş yok.')
   ]));
 
   const history = byId('agent-history');
   history.hidden = !canAssign && !teamJobs.length;
-  const date = byId('agent-date').value;
-  byId('agent-clear-date').hidden = !date;
-  const onDate = created => !date || jobDateKey(created) === date;
-  const earlier = [...teamJobs.filter(job => !job.active && onDate(job.created)).map(job => agentJob(job, true)),
-    ...entries.filter(task => !activeJobStates.has(task.state) && onDate(task.created)).map(task => agentJob(task, true))];
+  const earlier = [...teamJobs.filter(job => !job.active).map(job => agentJob(job, true)),
+    ...entries.filter(task => !activeJobStates.has(task.state)).map(task => agentJob(task, true))];
   const list = byId('agent-history-list');
   const scroll = list.scrollTop;
   list.replaceChildren(...(earlier.length ? earlier : [
-    element('p', date ? 'Bu tarihte kayıtlı iş yok.' : 'Henüz geçmiş iş yok.')
+    element('p', 'Henüz geçmiş iş yok.')
   ]));
   list.scrollTop = scroll;
   positionAgentBubble();
@@ -1133,15 +1132,22 @@ function positionAgentBubble() {
   const anchor = agentAnchor.getBoundingClientRect();
   const width = bubble.offsetWidth;
   const height = bubble.offsetHeight;
-  const above = anchor.top - graph.top - height - 8;
-  const below = anchor.bottom - graph.top + 8;
-  const preferAbove = anchor.top - graph.top < graph.height / 2;
-  const aboveFits = above >= 8;
-  const belowFits = below + height <= graph.height - 8;
-  const y = aboveFits && (preferAbove || !belowFits) ? above : below;
-  const x = anchor.left + (anchor.width - width) / 2 - graph.left;
-  bubble.style.setProperty('--agent-left', Math.max(8, Math.min(x, graph.width - width - 8)) + 'px');
-  bubble.style.setProperty('--agent-top', Math.max(8, Math.min(y, graph.height - height - 8)) + 'px');
+  // L20 (Ö25): kart ajanın dört yanından ve haritanın boş köşelerinden, düğümleri en az örten yere oturur.
+  const left = anchor.left - graph.left, top = anchor.top - graph.top;
+  const midX = left + (anchor.width - width) / 2;
+  const spots = [[midX, top + anchor.height + 8], [midX, top - height - 8], [left + anchor.width + 8, top], [left - width - 8, top],
+    [graph.width - width - 8, 8], [graph.width - width - 8, graph.height - height - 8]];
+  const nodes = [...document.querySelectorAll('#room-graph .graph-node')].map(node => node.getBoundingClientRect());
+  let best = null;
+  for (const [wantX, wantY] of spots) {
+    const x = Math.max(8, Math.min(wantX, graph.width - width - 8)), y = Math.max(8, Math.min(wantY, graph.height - height - 8));
+    const covered = nodes.reduce((sum, node) => sum +
+      Math.max(0, Math.min(x + width, node.right - graph.left) - Math.max(x, node.left - graph.left)) *
+      Math.max(0, Math.min(y + height, node.bottom - graph.top) - Math.max(y, node.top - graph.top)), 0);
+    if (!best || covered < best.covered - 1) best = {x, y, covered};
+  }
+  bubble.style.setProperty('--agent-left', best.x + 'px');
+  bubble.style.setProperty('--agent-top', best.y + 'px');
 }
 
 function selectAgent(name, selected) {
@@ -1153,11 +1159,45 @@ function selectAgent(name, selected) {
   }
   byId('agent-name').textContent = name;
   byId('agent-history').open = false;
-  byId('agent-date').value = '';
   const bubble = byId('agent-detail');
   agentWindow?.use(JSON.stringify([selectedRoom, name]), true);
   bubble.hidden = false;
+  byId('agent-about').replaceChildren();
   renderAgentWork(name);
+  // L20 (Ö25): kart önce ajanın ne yaptığını söyler; karnesi ve açık becerileri altında.
+  api(queryPath('/api/oda-kart', {room:selectedRoom, agent:name})).then(card => {
+    if (chosenAgent !== name) return;
+    const about = [element('p', card.work, 'agent-does')];
+    if (card.record) about.push(element('p', card.record));
+    if (card.skills?.length) about.push(element('p', 'Becerileri: ' + card.skills.join(', ')));
+    byId('agent-about').replaceChildren(...about);
+    positionAgentBubble();
+  }).catch(() => {});
+}
+
+// L20 (Ö25): oda ekranı odanın işini, elindeki işi ve Araştırmacı'nın odaya verdiği son bulguları söyler.
+async function renderRoomAbout(key) {
+  const box = byId('room-about');
+  box.hidden = true;
+  if (key === 'Meczup' || !connected) return;
+  const card = await api(queryPath('/api/oda-kart', {room:key}));
+  if (selectedRoom !== key) return;
+  const lines = [element('p', card.work + (card.record ? ' ' + card.record : ''), 'room-does')];
+  if (card.active.length) lines.push(element('p', 'Sürüyor: ' + card.active.map(job => job.title + ' (' + job.agent + ' · ' + job.state + ')').join(' · ')));
+  if (card.findings.length) {
+    const found = element('p', 'Son bulgular: ');
+    card.findings.forEach((item, index) => {
+      if (index) found.append(' · ');
+      const text = item.title + (item.publisher ? ' (' + item.publisher + ')' : '');
+      const link = element(item.url.startsWith('https://') ? 'a' : 'span', text);
+      if (link.tagName === 'A') { link.href = item.url; link.target = '_blank'; link.rel = 'noopener'; }
+      if (item.note) link.title = item.note;
+      found.append(link);
+    });
+    lines.push(found);
+  }
+  box.replaceChildren(...lines);
+  box.hidden = false;
 }
 window.addEventListener('resize', positionAgentBubble);
 
@@ -1320,12 +1360,6 @@ if (!isPhone) {
   }
   byId('open-tasks').addEventListener('click', showTasks);
   byId('agent-history').addEventListener('toggle', positionAgentBubble);
-  byId('agent-date').addEventListener('change', () => renderAgentWork(chosenAgent));
-  byId('agent-clear-date').addEventListener('click', () => {
-    byId('agent-date').value = '';
-    renderAgentWork(chosenAgent);
-    byId('agent-date').focus();
-  });
   document.addEventListener('click', event => {
     if (deskDialog.open || event.target.closest('#agent-detail, .agent-object')) return;
     if (chosenAgent) closeAgent();

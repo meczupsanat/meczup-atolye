@@ -405,9 +405,14 @@ function meczupWelcome(brief) {
   return card;
 }
 
+let meczupChatTicket = 0;
 async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true) {
   if (!forceRefresh && chatWorkspace.find('meczup', seed, autoFocus)) return;
-  const panel = chatWorkspace.begin('meczup', 'Meczup', true, !forceRefresh, autoFocus);
+  // L20: yenilerken eski sohbet veri gelene kadar yerinde durur (eskiden her yenilemede ekran bir an boşalıyordu);
+  // art arda gelen yenilemelerde yalnız sonuncusu çizilir.
+  const ticket = ++meczupChatTicket;
+  const current = forceRefresh ? document.querySelector('[data-conversation-key="meczup"] .chat-panel') : null;
+  let panel = current?.querySelector('.chat-composer') ? null : chatWorkspace.begin('meczup', 'Meczup', true, !forceRefresh, autoFocus);
   let state, library, brief = null;
   try {
     // S9: telefonda aynı sohbet; eser kitaplığı ana cihazda kalır (telefon yalnız sohbeti okur).
@@ -420,13 +425,18 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
     // L20: boş sohbette ekranın ortası boş kalmaz; Meczup günün özetiyle karşılar (telefondaki ilk mesajın aynısı).
     if (!isPhone && !state.turns.length) brief = (await api('/api/bugun').catch(() => ({}))).brief || null;
   } catch (error) {
-    if (panel.isConnected) {
+    if (ticket !== meczupChatTicket) return;
+    if (!panel) {
+      const again = degisinceCalistir(() => { again.durdur(); return showMeczupChat(seed, true); }, {yedek: 5000, dugum: current});
+    } else if (panel.isConnected) {
       // M13: "Sohbeti yeniden yükle" yerine bağlantı gelince kendiliğinden yeniden yüklenir.
       panel.append(element('p', error.message + ' · Bağlantı gelince kendiliğinden yeniden yüklenir.', 'studio-error'));
       const again = degisinceCalistir(() => { again.durdur(); return showMeczupChat(seed, true); }, {yedek: 5000, dugum: panel});
     }
     return;
   }
+  if (ticket !== meczupChatTicket) return;
+  panel ||= chatWorkspace.begin('meczup', 'Meczup', true, false, autoFocus);
   if (!panel.isConnected) return;
   const transcript = element('div','', 'studio-transcript chat-transcript meczup-dialogue');
   transcript.setAttribute('role','log');

@@ -114,27 +114,14 @@ finally:fx.doCleanups()
   await page.locator('#open-works').click();await page.getByRole('button',{name:'Eşik',exact:true}).click();
   await page.getByRole('button',{name:'Meczup’la bu eseri yönet',exact:true}).waitFor();
   await page.locator('details[data-work-other] > summary').click();
-  await page.getByText(/Gelişmiş \/ Manuel araçlar/).waitFor();
+  assert.equal(await page.getByText(/Gelişmiş \/ Manuel araçlar/).count(),0,'elle içinde elle yok (L20)');
   const section=page.locator('[data-episode]');await section.locator(':scope > summary').click();
 
-  // 1. Smart Next Step card + Quick-jump pill -> Orchestra 99% free-tier limit UI + one-click DEVIR handoff
+  // 1. Sıradaki adım kartı. L20 (Ö37): orkestra ve devir kayıtları Atölye'nin içinde kalır, sahibin listesinde yok.
   await section.locator('.next-step-card').waitFor();
-  await section.locator('.quick-pills').getByRole('button',{name:'Orkestra & DEVIR',exact:true}).click();
-  // M3b-5b: %99 freni genel ayar; elle sınır Ayarlar → Kurallar ve kurulum'da (m3b_kurulum_browser). Bölüm ekranında yalnız durum.
-  await page.evaluate(()=>api('/api/orkestra-islem',{action:'free_limit',resource:'gemini_free',label:'Gemini Ücretsiz',limit_units:100,used_units:0}));
-  await section.getByRole('button',{name:'Orkestra & DEVIR',exact:true}).click();
-  await section.getByText('Ücretsiz kaynak %99 freni',{exact:true}).click();
-  await section.getByText(/Gemini Ücretsiz.*0\/99/).waitFor();
-  assert.equal(await section.getByRole('button',{name:'Ücretsiz %99 sınırını kaydet',exact:true}).count(),0);
-  await section.getByText(/Kurallar ve kurulum/).first().waitFor();
-  // S14: otomatik orkestra kayıtları panelde yalnız inceleme için görünür.
-  await section.getByText(/^Otomatik orkestra kayıtları \(\d+\)$/).waitFor();
-  // M17: elle "şimdi yenile" yok; bölüm açılınca güncel özet kendiliğinden gelir.
-  const devirResp=page.waitForResponse(r=>r.url().includes('/api/devir-ozeti'));
-  await section.getByText('Kısa devir özeti (DEVİR)',{exact:true}).click();
-  assert.equal((await devirResp).status(),200);
-  assert.equal(await section.getByRole('button',{name:'Devir özetini şimdi yenile',exact:true}).count(),0);
-  await section.getByText(/DEVİR ÖZETİ · Eşik/).waitFor();
+  assert.equal(await section.locator('.quick-pills').count(),0);
+  assert.equal(await section.locator('option[value="orchestra"]').count(),0);
+  assert.match(await page.evaluate(async()=>{const w=(await api('/api/eserler')).works.find(x=>x.title==='Eşik');return (await api(queryPath('/api/devir-ozeti',{work:w.id}))).markdown;}),/DEVİR ÖZETİ · Eşik/);
 
   // 2. Trend Radar synthesize -> explicit owner approval -> real job
   await section.getByLabel('Bölümde düzenlenecek alan',{exact:true}).selectOption('trend_radar');
@@ -195,7 +182,7 @@ finally:fx.doCleanups()
   await section.getByText(/YouTube zamanlı yayın \(publishAt\), kapak\/seri/).click();
   // M17-c2: bölüm açılınca zamanlı yayın önizlemesi kendisi gelir.
   const prevSched=page.waitForResponse(r=>r.url().endsWith('/api/youtube-ek-islem')&&r.request().postDataJSON().action==='preview_schedule');
-  await section.getByText('Zamanlı yayın ayarla (publishAt)',{exact:true}).click();
+  await section.getByText('Yayın saatini ayarla',{exact:true}).click();
   assert.equal((await prevSched).status(),200);
   await section.getByText(/vidUi083Tst.*publishAt/).waitFor();
   await section.getByText('Kapak görseli (≤2 MB) ve seri oynatma listesi (PL...)',{exact:true}).click();

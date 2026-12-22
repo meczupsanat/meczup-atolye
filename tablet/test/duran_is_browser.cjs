@@ -36,6 +36,7 @@ finally:fx.doCleanups()
   assert.doesNotMatch(await page.locator('#atelier-live-status').textContent(),/iş çalışıyor/);
   // Sohbet satırı: Durdu + neden + Yeniden dene + Geri al.
   const chat=page.getByRole('dialog',{name:'Meczup sohbeti',exact:true});
+  await page.evaluate(()=>chatWorkspace.meczupWindow(true));  // L20: sohbet haritanın üstünde açılan pencere
   const launch=chat.locator('.is-blocked').first();
   await launch.waitFor();
   assert.match(await launch.textContent(),/Durdu · Gemini HTTP 403\. Anahtarın bu modele izni yok/);

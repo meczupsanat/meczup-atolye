@@ -152,7 +152,7 @@
   },
   {
    "dosya": "gel005.js",
-   "etiket": "^«label»$|Tasarı paketine çevir",
+   "etiket": "^«label»$|Tasarı paketine çevir|Tasarı Odası’na iş olarak ver",
    "karar": "karar",
    "gerekce": "Esin Atlası fikrine onay/ret kararı verme ya da Meczup onay zincirine aktarma (sahibin yargısı)."
   },
@@ -279,7 +279,7 @@
   },
   {
    "dosya": "*",
-   "etiket": "^←|^Raporu oku$|dön$|Dön$|Tüm eserler|Eserlere git|Eserler$|^Eserler|aç$|Aç$|^Aç|göster|Göster|Kapat$|^Kapat|Tüm ekip akışı|Ekip akışı|Ekip akışları|Muhasebe|Performans|Kampanyalar|Üretim teklifleri|Oda ve ajan dosyaları|Oda erişimini düzenle|Rutinler|Sağlayıcı|Finans|Yayın takvimi|Yönetim ve bütçe|Haftalık plan|Google raporları|Gündem ve Fırsatlar|Esin Atlası|Görevler$|Gelişim$|Hafızası|^Meczup$|Meczup #graph-hub|Tüm odalar|Tümü$|Onaylar$|^Onay|Notlar$|İş Akışı$|Meczup’la konuş|Ayarlar|Bugün|Sohbet et|Odayla konuş|Durum kontrol ediliyor|Model durumu|Tüm tarihler|^Yayın takvimine git|git$|Yeni görev / devir|Plan ve görev bağlantıları|Kampanya planı ve sonuçlar|Günlük takibi|Ajan iş tanımı|beceri kataloğu|Görsel kimlik|Kanıtlı öğrenme|Kaynaklı ölçümlerden|Sanal portföy|İzinli dış okuma|Model bağlantılarını düzenle|Tüm platformlar|Tüm teklifleri|Tüm piyasa|Önceki yayın kaydını|Finans ve belge|Rutinler ve|Bu adıma geç|Toplu teslim incelemesine geç|Bu esere geç|^Daha az göster|Tümünü göster|^▾$|Sohbette çalış|Meczup’la bu eseri yönet|Meczup’la Sohbette|Eser Merkezini|Eser muhasebesi|Fırsat takibini|Fırsatları göreve|Telefon eşleştirme ve QR|Dosya biçimleri",
+   "etiket": "^←|^Raporu oku$|dön$|Dön$|Tüm eserler|Eserlere git|Eserler$|^Eserler|aç$|Aç$|^Aç|göster|Göster|Kapat$|^Kapat|Tüm ekip akışı|Ekip akışı|Ekip akışları|Muhasebe|Performans|Kampanyalar|Üretim teklifleri|Oda ve ajan dosyaları|Oda erişimini düzenle|Rutinler|Sağlayıcı|Finans|Yayın takvimi|Yönetim ve bütçe|Haftalık plan|Google raporları|Gündem ve Fırsatlar|Esin Atlası|Görevler$|Gelişim$|Hafızası|^Meczup$|Meczup #graph-hub|Tüm odalar|Tümü$|Onaylar$|^Onay|Notlar$|İş Akışı$|Meczup’la konuş|Ayarlar|Bugün|Sohbet et|Odayla konuş|Durum kontrol ediliyor|Model durumu|Tüm tarihler|^Yayın takvimine git|git$|Yeni görev / devir|Plan ve görev bağlantıları|Kampanya planı ve sonuçlar|Günlük takibi|Ajan iş tanımı|beceri kataloğu|Görsel kimlik|Kanıtlı öğrenme|Kaynaklı ölçümlerden|Sanal portföy|İzinli dış okuma|Model bağlantılarını düzenle|Tüm platformlar|Tüm teklifleri|Tüm piyasa|Önceki yayın kaydını|Finans ve belge|Rutinler ve|Bu adıma geç|Toplu teslim incelemesine geç|Bu esere geç|^Daha az göster|Tümünü göster|^▾$|Sohbette çalış|Meczup’la bu eseri yönet|Meczup’la Sohbette|Eser Merkezini|Eser muhasebesi|Fırsat takibini|Fırsatları göreve|Telefon eşleştirme ve QR|Dosya biçimleri|^[‹›]$",
    "karar": "gezinme",
    "gerekce": "Bölüm açma, geri dönme, sekme. İş yapmaz; kalır. (Eser içindekiler M11'de sadeleşir, pencereler M17'de sayfa içine iner.)"
   },
@@ -908,14 +908,18 @@
   {
    "adım": "L20 ana ekran",
    "sayı": 627
+  },
+  {
+   "adım": "L20 öteki ekranlar",
+   "sayı": 610
   }
  ],
  "butce": [
   {
    "sürüm": "0.86-test.2",
    "pencere": 46,
-   "form": 98,
-   "not": "Yol haritası 22 başlangıcı 47 pencere (14 Aralık 2026); +1 'Bu sürümde ne değişti' (yol haritası 23). L5: K4 kartındaki elle aşım formu ve 'Eser başı ücretli model üst sınırı' alanı kalktı (aşımı Meczup sorar; soru 7). L19: bağlantılar tek pencerede; Bağlantılar ayrı pencereye çıktı (+1), 'Model bağlantıları' ve 'Ses dökümü tarifesi' pencereleri Bağlantılar → Model satırına indi (−2). L18: iki eski sanal portföyün 5 formu gitti, finans masasına strateji denemesi formu geldi (106 → 102). L17: elle dublaj metni formu kalktı (102 → 101). L20 ana ekran: hızlı yazma formu, dosya bırak penceresi, zincir başlatma ve yeni eser formları kalktı (form 101 → 98, pencere 47 → 46)."
+   "form": 94,
+   "not": "Yol haritası 22 başlangıcı 47 pencere (14 Aralık 2026); +1 'Bu sürümde ne değişti' (yol haritası 23). L5: K4 kartındaki elle aşım formu ve 'Eser başı ücretli model üst sınırı' alanı kalktı (aşımı Meczup sorar; soru 7). L19: bağlantılar tek pencerede; Bağlantılar ayrı pencereye çıktı (+1), 'Model bağlantıları' ve 'Ses dökümü tarifesi' pencereleri Bağlantılar → Model satırına indi (−2). L18: iki eski sanal portföyün 5 formu gitti, finans masasına strateji denemesi formu geldi (106 → 102). L17: elle dublaj metni formu kalktı (102 → 101). L20 ana ekran: hızlı yazma formu, dosya bırak penceresi, zincir başlatma ve yeni eser formları kalktı (form 101 → 98, pencere 47 → 46). L20 öteki ekranlar: rutin, %99, model bütçesi, uzak telefon ve kaynak formları kalktı ya da birleşti; iç içe elle bölümler düzleşti (form 98 → 94, pencere 46 → 46)."
   }
  ]
 }

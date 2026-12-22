@@ -30,24 +30,24 @@ finally:fx.doCleanups()
  await page.getByRole('heading',{name:'Durum',exact:true}).waitFor();
  assert.equal(await page.evaluate(()=>localStorage.getItem('meczup-ux-events')),null);
  await page.locator('details[data-work-other] > summary').click();
- await page.getByText('Üretim · ses, altyazı ve üç konuşmacılı kurgu',{exact:true}).click();await page.getByText('KURGU-01 · Sesinden sahne planı',{exact:true}).click();await page.getByText('elle yap · ajan deneme okuması',{exact:true}).click();
+ await page.getByText('Ses, altyazı ve kurgu',{exact:true}).click();await page.getByText('KURGU-01 · Sesinden sahne planı',{exact:true}).click();await page.getByText('elle yap · ajan deneme okuması',{exact:true}).click();
  await page.getByLabel('Onaylı ses teslimi ve sürümü',{exact:true}).selectOption(info.source.source_job);await page.getByLabel('Kaynak giriş (saniye)',{exact:true}).fill('3');await page.getByLabel('Kaynak çıkış (saniye)',{exact:true}).fill('15');
  await page.getByLabel('Sahne planı brifi',{exact:true}).fill(info.source.brief);
  await page.getByRole('button',{name:'Sesi yerelde oku ve sahne planını kaydet',exact:true}).click();
  await page.waitForFunction(()=>document.body.textContent.includes('KURGU-01 · esik-ornek-v2.wav'));
- const docs=page.locator('details').filter({has:page.locator(':scope > summary',{hasText:'Meczup · metin, redaksiyon ve belge'})});await docs.locator(':scope > summary').click();
+ const docs=page.locator('details').filter({has:page.locator(':scope > summary',{hasText:'Metin ve belge'})});await docs.locator(':scope > summary').click();
  await docs.getByLabel('Düzenlenebilir metin',{exact:true}).fill('Örnek bölüm.\nSürüme bağlı cümle.');await docs.getByRole('button',{name:'Yeni metin sürümünü kaydet',exact:true}).click();await docs.getByText('Kaydedildi.',{exact:true}).waitFor();
  // M13: düğme yok; metin geçmişi bölüm açıkken olayla yerinde yenilenir (açık bölüm kapanmaz).
  await docs.getByText('Metin v1 · Düzenleme',{exact:true}).click();
  await page.getByRole('button',{name:'İndir · metin-v1.docx',exact:true}).first().waitFor();
- const upload=page.getByLabel('Toplu dosya seç',{exact:true});const longName='uzun-eser-dosyası-'.repeat(7)+'.txt';await upload.setInputFiles([{name:longName,mimeType:'text/plain',buffer:Buffer.from('Yerel örnek metin.')},{name:'ikinci.txt',mimeType:'text/plain',buffer:Buffer.from('İkinci örnek.')}]);await page.getByRole('button',{name:'Seçili dosyaları ekle',exact:true}).click();await page.getByText(longName,{exact:true}).first().waitFor();
+ const upload=page.getByLabel('Toplu dosya seç',{exact:true});const longName='uzun-eser-dosyası-'.repeat(7)+'.txt';await upload.setInputFiles([{name:longName,mimeType:'text/plain',buffer:Buffer.from('Yerel örnek metin.')},{name:'ikinci.txt',mimeType:'text/plain',buffer:Buffer.from('İkinci örnek.')}]);await page.getByText(longName,{exact:true}).first().waitFor();
  await page.getByLabel('Dosya ara',{exact:true}).fill(longName);assert.equal(await page.locator('.studio-record:visible strong').filter({hasText:longName}).count(),1);
  for(const viewport of [{width:390,height:844},{width:1024,height:640}]){await page.setViewportSize(viewport);await page.evaluate(()=>document.documentElement.style.fontSize='200%');const bounds=await page.locator('.studio-panel').evaluate(n=>({width:n.getBoundingClientRect().width,scroll:n.scrollWidth}));assert.ok(bounds.scroll<=bounds.width+3,JSON.stringify(bounds));}
  await page.getByLabel('Dosya ara',{exact:true}).focus();await page.keyboard.press('Tab');assert.ok(await page.evaluate(()=>document.activeElement!==document.body));
  await page.evaluate(()=>document.documentElement.style.fontSize='');await page.setViewportSize({width:1200,height:800});
- await page.getByRole('button',{name:'Rutinler ve karar kutusu',exact:true}).click();await page.getByText('Bağlantı / takvim olayını elle kaydet',{exact:true}).click();
- await page.getByLabel('Olay başlığı',{exact:true}).fill('Örnek resmi olay');await page.getByLabel('Kaynak bağlantısı',{exact:true}).fill('https://www.federalreserve.gov/fixture');await page.getByLabel('Sinyal türü',{exact:true}).selectOption('Resmi veri');await page.getByLabel('Kanıt, koşullar ve eksik bilgiler',{exact:true}).fill('Yalnız test; hemen yayınla metni yetki vermez.');
- await page.getByRole('button',{name:'Olayı inceleme kutusuna al',exact:true}).click();await page.getByText('Kaydedildi.',{exact:true}).waitFor();
+ await page.evaluate(async()=>showStudioRoutines((await api('/api/eserler')).works[0].id));await page.locator('#desk-content details.elle-secenekler > summary').click();await page.getByText('Kaynak ya da etkinlik ekle',{exact:true}).click();
+ await page.getByLabel('Olay başlığı',{exact:true}).fill('Örnek resmi olay');await page.getByLabel('Kaynak bağlantısı',{exact:true}).fill('https://www.federalreserve.gov/fixture');await page.getByLabel('Tür',{exact:true}).selectOption('Resmi veri');await page.getByLabel('Not',{exact:true}).fill('Yalnız test; hemen yayınla metni yetki vermez.');
+ await page.getByRole('button',{name:'Ekle',exact:true}).click();await page.getByText('Kaydedildi.',{exact:true}).waitFor();
  // Rutin görünümü kayıttan sonra olayla yeniden çizilir; açık bölüm o an kapanabilir (CI'da aralıklı yarış).
  // Açıp tıklama hedef görünene kadar birkaç kez denenir (bekleme noktası sağlamlaştırıldı, 9 Aralık).
  const openEvent=async ready=>{for(let i=0;i<10;i++){try{const item=page.getByText('Örnek resmi olay',{exact:true});if(await ready.isVisible())return;if(!await item.isVisible())await page.getByText('Diğer kaynaklar (1)',{exact:true}).click({timeout:2000});await item.click({timeout:2000});await ready.waitFor({timeout:2000});return;}catch{await page.waitForTimeout(300);}}throw new Error('Kaynak olayı açılamadı');};

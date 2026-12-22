@@ -30,6 +30,7 @@ finally:fx.doCleanups()
   await page.addInitScript(token=>sessionStorage.setItem('meczup-code',token),info.token);await page.goto(info.url);
   await page.waitForFunction(()=>document.getElementById('connection').textContent==='Bağlı');
   const chat=page.getByRole('dialog',{name:'Meczup sohbeti',exact:true});
+  await page.evaluate(()=>chatWorkspace.meczupWindow(true));  // L20: sohbet haritanın üstünde açılan pencere
   const ask=chat.locator('.meczup-dialogue-turn.is-notice',{hasText:'Gece yedeği için bir parola'});
   await ask.waitFor();
   const boxes=ask.locator('input[type="password"]');

@@ -34,6 +34,7 @@ finally:f.doCleanups()
   await desk.addInitScript(token=>sessionStorage.setItem('meczup-code',token),info.token);await desk.goto(info.admin);
   await desk.waitForFunction(()=>document.getElementById('connection').textContent==='Bağlı');
   const chat=desk.getByRole('dialog',{name:'Meczup sohbeti',exact:true});
+  await desk.evaluate(()=>chatWorkspace.meczupWindow(true));  // L20: sohbet haritanın üstünde açılan pencere
   await chat.locator('.chat-launch.is-offered').nth(1).waitFor();
   // Bugün: "Onay bekliyor" altında soru satırı + Başlat / Sohbet olarak kalsın.
   await desk.locator('#open-today').click();

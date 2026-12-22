@@ -7,7 +7,9 @@ const {spawn}=require('node:child_process'),readline=require('node:readline');co
 const {scan}=require('./ekran_metni.cjs');
 const REPORT=process.env.M9_RAPOR==='1';
 // Eser ekranından açılan, yalnız gösteren görünümler (işlem başlatmaz).
-const WORK_VIEWS=['Rutinler ve karar kutusu','Ekip akışı','Kampanyalar ve çıkarımlar','Üretim teklifleri','Oda ve ajan dosyaları','Performans','Muhasebe'];  // M17: "Uçtan uca zincir" kalktı (durum ve sonuç sohbette)
+const WORK_VIEWS=['Ekip akışı','Üretim teklifleri','Oda ve ajan dosyaları'];
+// L20 (Ö37): eser merkezinden kalkan, odasından ya da Çalışma araçları'ndan açılan görünümler.
+const DIRECT_VIEWS=['Rutinler','Kampanyalar','Performans','Muhasebe'];  // M17: "Uçtan uca zincir" kalktı (durum ve sonuç sohbette)
 (async()=>{
  const fixture=spawn('python3',['-u','-c',`
 import json,signal,sys
@@ -54,7 +56,12 @@ finally:info and None
      await openWork();await collect('Eser · '+name,'#desk-dialog[open]');
      for(const view of WORK_VIEWS){await openWork();const b=desk.locator('#desk-dialog[open] button').filter({hasText:view}).first();
       if(!(await b.count()))continue;await b.evaluate(x=>x.click());await settle();await collect('Eser · '+name+' · '+view,'#desk-dialog[open]');
-      if(view.startsWith('Rutinler'))assert.match(await visibleText('#desk-dialog[open]'),/Günlük özet · Kuyrukta[\s\S]*Son başvuru hatırlatması · Kuyrukta|Son başvuru hatırlatması · Kuyrukta[\s\S]*Günlük özet · Kuyrukta/);}
+     }
+     for(const view of DIRECT_VIEWS){await closeDialog();
+      await desk.evaluate(async([title,view])=>{const id=(await api('/api/eserler')).works.find(w=>w.title===title).id;
+       await ({Rutinler:()=>showStudioRoutines(id),Kampanyalar:()=>showCampaigns({work:id}),Performans:()=>showWorkAnalysis(id),Muhasebe:()=>showWorkLedger(id)})[view]();},[name,view]);
+      await settle();await collect('Eser · '+name+' · '+view,'#desk-dialog[open]');
+      if(view==='Rutinler')assert.match(await visibleText('#desk-dialog[open]'),/Günlük özet · Kuyrukta[\s\S]*Son başvuru hatırlatması · Kuyrukta|Son başvuru hatırlatması · Kuyrukta[\s\S]*Günlük özet · Kuyrukta/);}
     }
    }
   }

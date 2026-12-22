@@ -339,29 +339,47 @@ function renderMemorySection(options = {}) {
   const host = element('div', '', 'studio-list');
   if (!options.untitled) wrap.append(element('h2', 'Hafıza · kararlar, dersler, gündem'));
   wrap.append(host);
+  let shown = '';
   const load = async () => {
     const data = await api(MEMORY_API);
     if (!wrap.isConnected) return;
     host.replaceChildren();
-    if (data.seed && data.seed.state === 'pending') host.append(memorySeedCard(data.seed, load));
     const stillWaiting = (data.seed && data.seed.state === 'pending') || (data.legacy || []).length ||
       ((data.series && data.series.suggestions) || []).length;
     if (!stillWaiting) byId('memory-seed-strip')?.remove();
-    if (data.legacy && data.legacy.length) host.append(memoryLegacyCard(data.legacy, load));
     memoryAutomaticNotice(data.automatic);
-    if (data.series && (data.series.suggestions.length || data.series.unlinked.length || data.series.linked.length))
-      host.append(memorySeriesCard(data.series, load));
+    // L20 (Ö28): önce karar bekleyen (başlangıç hafızası) tek başına; sonra bölümler sekmede, aynı anda biri açık.
+    if (data.seed && data.seed.state === 'pending') { host.append(memorySeedCard(data.seed, load)); return; }
     const decisions = element('article', '', 'studio-record');
     const active = data.decisions.filter(d => d.state === 'active').length;
     const waiting = data.decisions.filter(d => d.state === 'proposed').length;
-    decisions.append(element('h3', 'Kararlar · ' + active + ' geçerli' + (waiting ? ' · ' + waiting + ' onay bekliyor' : '')),
-      element('p', 'Kararlar yalnız senin onayınla geçerli olur ve yalnız kendi kapsamında çağrılır. ' +
-        'Her iş başlamadan ilgili kararlar yerelde aranır (0 token); çelişki varsa iş başlamadan uyarılırsın.', 'sub'));
+    decisions.append(element('h3', 'Kararlar · ' + active + ' geçerli' + (waiting ? ' · ' + waiting + ' onay bekliyor' : '')));
     const list = element('ul', '', 'memory-decisions');
     for (const item of data.decisions) list.append(memoryDecisionRow(item, load));
     if (!data.decisions.length) list.append(element('li', 'Henüz kayıtlı karar yok.', 'sub'));
-    decisions.append(list, memoryDecisionForm(data, load));
-    host.append(decisions, memoryAgendaBlock(data, load), memoryDigestBlock(data.digest));
+    decisions.append(list, elleSecenekler(memoryDecisionForm(data, load)));
+    const links = [];
+    if (data.legacy && data.legacy.length) links.push(memoryLegacyCard(data.legacy, load));
+    if (data.series && (data.series.suggestions.length || data.series.unlinked.length || data.series.linked.length))
+      links.push(memorySeriesCard(data.series, load));
+    const tabs = [['Kararlar', [decisions]], ['Gündem', [memoryAgendaBlock(data, load)]], ['Haftalık özet', [memoryDigestBlock(data.digest)]],
+      ...(links.length ? [['Bağlar', links]] : []), ...(options.extra ? [[options.extra[0], [options.extra[1]]]] : [])];
+    const bar = element('div', '', 'memory-tabs'), body = element('div');
+    bar.setAttribute('role', 'tablist');
+    const show = name => {
+      shown = name;
+      for (const tab of bar.children) tab.setAttribute('aria-selected', String(tab.textContent === name));
+      body.replaceChildren(...tabs.find(([label]) => label === name)[1]);
+    };
+    for (const [label] of tabs) {
+      const tab = element('button', label);
+      tab.type = 'button';
+      tab.setAttribute('role', 'tab');
+      tab.addEventListener('click', () => show(label));
+      bar.append(tab);
+    }
+    host.append(bar, body);
+    show(tabs.some(([label]) => label === shown) ? shown : stillWaiting && links.length ? 'Bağlar' : 'Kararlar');
   };
   load().catch(err => host.replaceChildren(element('p', err.message, 'studio-error')));
   return wrap;
@@ -384,7 +402,7 @@ async function maybeShowMemorySeed() {
     const label = seedPending ? 'Başlangıç hafızası onay bekliyor · ' + data.seed.items.length + ' karar'
       : 'Hafıza önerisi bekliyor · ' + waiting;
     strip.append(studioButton(label, async () => {
-        const panel = studioSection(seedPending ? 'Başlangıç hafızası' : 'Hafıza');
+        const panel = studioSection('Meczup’un Hafızası');
         panel.append(renderMemorySection({untitled: true}));
     }));
     const bar = byId('top-status-bar');

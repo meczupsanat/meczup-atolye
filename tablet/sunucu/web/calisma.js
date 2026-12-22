@@ -396,12 +396,12 @@ function specializationSummary(items) {
     if (item.method) section.append(element('p', 'Onaylı iş tanımı v' + item.method.version), element('p', item.method.note));
     else section.append(element('p', 'Onaylı iş tanımı eklenmedi.'));
     for (const rule of item.effective_rules || []) section.append(element('p',
-      (ruleScopeNames[rule.scope] || rule.scope) + ' · ' + (ruleTopicNames[rule.topic] || rule.topic) + ' · ' + rule.note + ' · kayıt ' + rule.id));
+      (ruleScopeNames[rule.scope] || rule.scope) + ' · ' + (ruleTopicNames[rule.topic] || rule.topic) + ' · ' + rule.note));
     for (const conflict of item.conflicts || []) section.append(element('p', 'Tercih farkı · ' + ruleTopicNames[conflict.topic] + ' · ' +
       ruleScopeNames[conflict.scope] + ' kapsamı öncelikli. ' + conflict.records.map(rule => ruleScopeNames[rule.scope] + ': ' + rule.note).join(' / ')));
-    for (const file of item.files || []) section.append(element('p', 'Dosya · ' + file.name + ' · ' + file.id + ' · SHA-256 ' + file.sha256));
+    for (const file of item.files || []) section.append(element('p', 'Dosya · ' + file.name));
     for (const input of item.inputs || []) section.append(element('p', 'Onaylı girdi · ' + input.name + ' · v' + input.version +
-      (input.start == null ? '' : ' · ' + input.start + '–' + input.end + ' saniye') + ' · ' + input.asset));
+      (input.start == null ? '' : ' · ' + input.start + '–' + input.end + ' saniye')));
     const detail = companyDetails('Bağlam kaynaklarını ve eski kayıt kimliklerini gör');
     detail.append(element('pre', JSON.stringify(item,null,2), 'studio-preview'));
     section.append(detail);
@@ -489,7 +489,7 @@ async function showAgentSkills(work, room, agent, job = null, draftFrom = '') {
     const details = companyDetails(skill.name + ' · v' + skill.version + (skill.enabled ? ' · izinli' : ' · izin kapalı'));
     details.open = true;
     details.append(element('p', skill.description),
-      element('p', 'Sadece talimat · araç çalıştırma yok · SHA-256 ' + skill.sha256),
+      element('p', 'Yalnız talimattır; araç çalıştırmaz.'),
       element('p', 'Kapsam: ' + work.title + ' / ' + room + ' / ' + agent),
       element('pre', skill.instructions, 'studio-preview'));
     if (skill.stale) details.append(element('p','Beceri paketi değişti; eski izin kullanılamaz. Yeni içeriği tekrar incele.'));
@@ -545,8 +545,7 @@ async function showAgentSkills(work, room, agent, job = null, draftFrom = '') {
   }
   const history = companyDetails('Beceri kararları geçmişi');
   for (const item of data.history) history.append(element('p',
-    studioDate(item.created) + ' · ' + item.skill + ' · ' + (item.enabled ? 'İzin verildi' : 'İzin kapatıldı') +
-    ' · SHA-256 ' + item.sha256.slice(0,16)));
+    studioDate(item.created) + ' · ' + item.skill + ' · ' + (item.enabled ? 'İzin verildi' : 'İzin kapatıldı')));
   if (!data.history.length) history.append(element('p','Henüz beceri kararı yok.'));
   panel.append(history);
 }
@@ -596,7 +595,7 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   project.addEventListener('change', () => studioAction(project, () => showConversation(room, agent, project.value)));
   const heading = panel.querySelector('h2');
   const activeWork = works.find(work => work.id === scope.work);
-  const subtitle = element('p', job?.title || activeWork?.title || 'Genel Atölye · esersiz sohbet', 'chat-subtitle');
+  const subtitle = element('p', job?.title || activeWork?.title || 'Genel sohbet', 'chat-subtitle');
   const settings = element('details', '', 'chat-menu');
   const settingsLabel = element('summary', '⋯');
   settingsLabel.setAttribute('aria-label', 'Sohbet ayarları ve araçları');
@@ -787,7 +786,7 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
     if (turn.skills?.length) {
       const used = companyDetails('Bu konuşmada kullanılan onaylı beceriler');
       turn.skills.forEach(skill => used.append(element('p',
-        skill.name + ' · v' + skill.version + ' · SHA-256 ' + skill.sha256.slice(0,16))));
+        skill.name + ' · v' + skill.version)));
       card.append(used);
     }
     const menu = element('details', '', 'chat-turn-menu');
@@ -854,7 +853,7 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   });
   message.setAttribute('aria-label', 'Mesaj');
   message.dataset.chatInput = 'true';
-  const mode = studioSelect([...(state.gemini ? [['gemini','Gemini ile sohbet']] : []), ['local','Yerel hafıza okuması']]);
+  const mode = studioSelect([...(state.gemini ? [['gemini','Gemini ile sohbet']] : []), ['local','Modelsiz · kayıtlı bilgi']]);
   const model = element('select');
   if (state.gemini) mode.value = chatDrafts.get(draftKey)?.mode || 'gemini';
   // M27: seçim yoksa ücretsiz katman modeli (Hydrogen, 0 $) — ücretli model yalnız sahip seçerse.
@@ -864,18 +863,14 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   model.prepend(new Option('Otomatik', 'auto'));
   if (!chatDrafts.get(draftKey)?.model || chatDrafts.get(draftKey)?.model === 'auto') model.value = 'auto';
   const modelField = studioField('Gemini modeli', model);
-  const modeButton = studioButton('', () => { settings.open = !settings.open; });
-  modeButton.classList.add('chat-mode');
-  modeButton.setAttribute('aria-label', 'Çalışma biçimi ve model');
-  header.insertBefore(modeButton, settings);
   if (!state.gemini && !isPhone) {
     const connectAi = studioButton('Gemini bağla', () => byId('open-connections')?.click());
     connectAi.classList.add('chat-connect-ai');
-    header.insertBefore(connectAi, modeButton);
+    header.insertBefore(connectAi, settings);
   }
   const agentsBar = element('div', '', 'room-agents-bar');
   if (!agent && data.rooms[room]?.length) {
-    agentsBar.append(element('span', 'Odadaki ajanlar (ilgililer birlikte yanıtlar · Meczup denetiminde):', 'room-agents-label'));
+    agentsBar.append(element('span', 'Ajana seslen:', 'room-agents-label'));
     for (const member of data.rooms[room]) {
       const chip = studioButton('@' + member, () => {
         const prefix = '@' + member + ' ';
@@ -1021,8 +1016,9 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   const updateMode = () => {
     const remote = mode.value === 'gemini';
     const picked = model.selectedOptions[0];
-    modeButton.textContent = !remote ? 'Yerel' : model.value === 'auto' ? 'Otomatik'
-      : String(picked?.textContent || model.value).replace(/^gemini-/i, '').split(' · ')[0];
+    // L20 (Ö26): tek ayar düğmesi; üstünde hangi modelle konuşulduğu yazar.
+    settingsLabel.textContent = !remote ? 'Modelsiz' : model.value === 'auto' ? 'Model: otomatik'
+      : 'Model: ' + String(picked?.textContent || model.value).replace(/^gemini-/i, '').split(' · ')[0];
     modelField.hidden = !remote;
     context.hidden = !remote;
   };
@@ -1046,9 +1042,6 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   entry.append(message, send.action);
   send.form.append(preview, status, entry);
   settingsBody.append(studioField('Eser', project), studioField('Çalışma biçimi', mode), modelField, context);
-  if (!agent && data.rooms[room]) {
-    settingsBody.append(element('p', 'Bir ajana seslen: ' + data.rooms[room].map(name => '@' + name).join(' · '), 'studio-message'));
-  }
   // M17-c5: sahibin kendi aramasında seçtiği künye form açmadan tek dokunuşla nota döner.
   const saveSource = async (note, url) => {
     await api('/api/hafiza', {...scope, kind:'Kaynak', note, url, supersedes:'', source:''});
@@ -1339,19 +1332,50 @@ function publicationCheckLabel(item) {
   return label + ' · ' + studioDate(item.next_check);
 }
 
+// L20 (Ö38): hafta görünümü. Gün sütununda o günün gönderileri; güne dokununca liste o güne iner.
+function publicationWeek(entries, state, pick) {
+  const box = element('section', '', 'yayin-hafta');
+  const day = value => { const d = new Date(value); d.setHours(0, 0, 0, 0); return d; };
+  const shift = (d, count) => { const next = new Date(d); next.setDate(next.getDate() + count); return next; };
+  if (!state.week) { const now = day(Date.now()); state.week = shift(now, -((now.getDay() + 6) % 7)); }
+  const last = shift(state.week, 6), short = {day:'numeric', month:'short'};
+  const go = count => () => { state.week = shift(state.week, count); state.day = null; pick(); };
+  const nav = element('div', '', 'yayin-hafta-gezinti');
+  const back = studioButton('‹', go(-7)), forth = studioButton('›', go(7));
+  back.setAttribute('aria-label', 'Önceki hafta'); forth.setAttribute('aria-label', 'Sonraki hafta');
+  nav.append(back, element('strong', state.week.toLocaleDateString(ekranYereli(), short) + ' – ' +
+    last.toLocaleDateString(ekranYereli(), {...short, year:'numeric'})), forth);
+  const grid = element('div', '', 'yayin-gunler');
+  for (let i = 0; i < 7; i++) {
+    const date = shift(state.week, i), key = date.getTime();
+    const items = entries.filter(item => day(item.due).getTime() === key);
+    const cell = element('button', '', 'yayin-gun' + (key === day(Date.now()).getTime() ? ' is-today' : ''));
+    cell.type = 'button';
+    cell.setAttribute('aria-pressed', String(state.day === key));
+    cell.append(element('span', date.toLocaleDateString(ekranYereli(), {weekday:'short', day:'numeric'}), 'yayin-gun-adi'));
+    for (const item of items.slice(0, 3)) cell.append(element('span',
+      new Date(item.due).toLocaleTimeString(ekranYereli(), {hour:'2-digit', minute:'2-digit'}) + ' ' + item.platform,
+      'yayin-gun-kaydi' + (item.status === 'Onay bekliyor' ? ' is-waiting' : '')));
+    if (items.length > 3) cell.append(element('span', '+' + (items.length - 3), 'yayin-gun-kaydi'));
+    cell.addEventListener('click', () => { state.day = state.day === key ? null : key; pick(); });
+    grid.append(cell);
+  }
+  box.append(nav, grid);
+  return box;
+}
+
 async function showPublication(draft = {}, selectedId = '') {
   const publicationPath = selectedId ? queryPath('/api/yayin', {id:selectedId}) : '/api/yayin';
   const status = await api(publicationPath);
   const workData = isPhone ? {works:[]} : await api('/api/eserler');
   const panel = studioSection(isPhone ? 'Yayın onayları' : 'Yayın takvimi');
   const list = element('div', '', 'studio-list');
-  const targetTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  panel.append(element('p', 'Saat dilimi · ' + targetTimeZone, 'studio-message'));
-  if (!isPhone) panel.append(element('p', 'Zamanlanmış işlemler için Atölye çalışıyor olmalı.', 'studio-message'));
+  const calendar = element('div'), week = {};
   if (selectedId) {
     panel.append(studioButton('Tüm yayınlara dön', () => showPublication()),
       studioButton('Yönetime dön', showManagement));
   }
+  let manualDraft = null;
   if (!isPhone && !selectedId) {
     // L19: hesap ve model bağlantıları yalnız Ayarlar → Bağlantılar'da.
     const editor = element('details');
@@ -1489,26 +1513,39 @@ async function showPublication(draft = {}, selectedId = '') {
       element('p', 'Rutin her tarih için ayrı taslak açar. {tarih} Türkiye tarihini, {eser} seçili eserin adını ekler.', 'studio-message'));
     edit.form.append(edit.action);
     editor.append(edit.form);
-    panel.append(editor);
+    manualDraft = editor;
   }
-  panel.append(element('h3', 'Gönderiler'), list);
-  if (!isPhone && typeof renderLivingAutomationSection === 'function') {
-    panel.append(renderLivingAutomationSection(() => showPublication(draft, selected), 'flow'));
+  // Taslak düzeltilirken form önde; öteki zaman takvim önde, elle taslak en altta.
+  if (manualDraft?.open) panel.append(manualDraft);
+  if (!isPhone && !selectedId) panel.append(calendar);
+  panel.append(list);
+  if (!isPhone && !selectedId && typeof renderLivingAutomationSection === 'function') {
+    panel.append(renderLivingAutomationSection(() => showPublication(), 'flow'));
   }
+  if (manualDraft && !manualDraft.open) panel.append(manualDraft);
 
   const reconcileDrafts = new Map();  // 10 sn'lik yenileme yapıştırılan bağlantıyı silmesin
   const renderList = data => {
     const entries = isPhone ? data.entries.filter(item => ['Onay bekliyor','Bağlantı bekliyor'].includes(item.status)) : data.entries;
-    const openHistories = new Set([...list.querySelectorAll('details[data-publication-history][open]')]
-      .map(history => history.dataset.publicationHistory));
-    const cards = entries.map(item => {
+    const weekly = !isPhone && !selectedId;
+    if (weekly) calendar.replaceChildren(publicationWeek(entries, week, () => renderList(data)));
+    const sameDay = item => new Date(item.due).setHours(0, 0, 0, 0) === week.day;
+    // Sahibi bekleyen her zaman üstte; kalan zaman sırasında. Aynı metin ikinci kez yazılmaz.
+    const waiting = item => !/^(Yayımlandı|İptal|Elle teyit|Gönderildi|Reddedildi)/.test(item.status);
+    const shown = !weekly ? entries : week.day ? entries.filter(sameDay) :
+      [...entries].sort((a, b) => waiting(b) - waiting(a) || (waiting(a) ? 1 : -1) * (new Date(a.due) - new Date(b.due)));
+    let previousBody = null;
+    const cards = shown.map(item => {
       const card = element('article', '', 'studio-record');
       const privateUpload = item.mode === 'youtube_private';
       const connected = privateUpload ? data.youtube : item.mode === 'live' ? data.x : data.social?.[item.mode];
       const account = connected?.id === item.account ? (connected.label || connected.handle || connected.title) : item.account;
       card.append(element('strong', item.title),
         element('p', item.platform + ' · ' + account + ' · ' + publicationModes[item.mode]),
-        element('p', studioDate(item.due) + ' · ' + item.status), element('p', item.body));
+        element('p', studioDate(item.due) + ' · ' + item.status));
+      if (item.body !== previousBody) card.append(element('p', item.body));
+      else card.append(element('p', 'Metin üsttekiyle aynı.', 'sub'));
+      previousBody = item.body;
       const nextCheck = publicationCheckLabel(item);
       if (nextCheck) card.append(element('p', nextCheck));
       if (!isPhone && item.copied_from) card.append(
@@ -1521,20 +1558,7 @@ async function showPublication(draft = {}, selectedId = '') {
         + ' · Değiştirilmiş/yapay içerik beyanı: ' + (item.synthetic ? 'Evet' : 'Hayır')));
       if (item.result) card.append(item.result.startsWith('https://') ?
         studioLink(privateUpload ? 'YouTube Studio’da aç' : 'Gönderiyi aç', item.result) : element('p', item.result));
-      if (item.history.length || item.remote_id || item.reconciliation_note) {
-        const history = companyDetails('İşlem geçmişi');
-        history.dataset.publicationHistory = item.id;
-        history.open = openHistories.has(item.id);
-        if (item.remote_id) history.append(element('p', 'Platform işlem kimliği · ' + item.remote_id));
-        if (item.reconciliation_note && item.reconciliation_note !== item.result) {
-          history.append(element('p', 'Teyit notu · ' + item.reconciliation_note));
-        }
-        for (const event of item.history) {
-          const status = event.previous_status ? event.previous_status + ' → ' + event.status : event.status;
-          history.append(element('p', studioDate(event.created) + ' · ' + status));
-        }
-        card.append(history);
-      }
+      if (item.reconciliation_note && item.reconciliation_note !== item.result) card.append(element('p', item.reconciliation_note, 'sub'));
       const actions = element('div', '', 'studio-row');
       const act = async (action, url = '', confirmed = false) => {
         await api('/api/yayin-karar', {id:item.id, action, url, confirmed});
@@ -1597,11 +1621,15 @@ async function showPublication(draft = {}, selectedId = '') {
       }
       if (!isPhone && item.status === 'Elle yayın bekliyor') {
         actions.append(studioLink(item.platform + ' ekranını aç', publicationStudios[item.platform]));
-        const link = studioControl('input', {type:'url', required:true});
-        const record = studioForm('Yayın bağlantısını kaydet', () => act('record', link.value));
-        record.form.append(studioField('Yayımlanan gönderi bağlantısı', link), record.action);
-        // M21-b: bağlantıyı Meczup sohbette ve Bugün'de sorar (elle_yayin); form yalnız kapalı Elle'de.
-        actions.append(element('p', 'Meczup bağlantıyı soruyor (Bugün ve sohbette).'), elleSecenekler(record.form));
+        // M21-b: bağlantıyı Meczup sohbette ve Bugün'de sorar (elle_yayin); burada tek satır yeter (L20).
+        const link = studioControl('input', {type:'url', placeholder:'Paylaşınca bağlantısı'});
+        link.setAttribute('aria-label', 'Yayımlanan gönderi bağlantısı');
+        link.value = reconcileDrafts.get(item.id) || '';
+        link.addEventListener('input', () => reconcileDrafts.set(item.id, link.value));
+        actions.append(link, studioButton('Kaydet', () => {
+          if (!link.value.trim()) throw new Error('Gönderinin bağlantısını yapıştır.');
+          return act('record', link.value.trim());
+        }));
       }
       card.append(actions);
       return card;
@@ -1616,13 +1644,13 @@ async function showPublication(draft = {}, selectedId = '') {
         }));
       cards.push(card);
     }
-    list.replaceChildren(...(cards.length ? cards : [element('p', isPhone ? 'Bekleyen yayın onayı yok.' : 'Henüz yayın taslağı yok.')]));
+    list.replaceChildren(...(cards.length ? cards : [element('p', isPhone ? 'Bekleyen yayın onayı yok.' : week.day ? 'Bu gün için gönderi yok.' : 'Henüz gönderi yok. Bir sonuca “paylaş” dediğinde burada görünür.')]));
   };
   renderList(status);
   publicationRefresh?.durdur();
   // M13: 10 sn yoklama yerine olay (yayın durumu değişince; yedek 30 sn).
   publicationRefresh = degisinceCalistir(async () => {
-    if (list.contains(document.activeElement) || list.querySelector('input:checked, details[data-publication-reconcile][open]')) return;
+    if (list.contains(document.activeElement) || calendar.contains(document.activeElement) || list.querySelector('input:checked')) return;
     try { renderList(await api(publicationPath)); } catch {}
   }, {canli: () => panel.isConnected && !panel.hidden && (isPhone || deskDialog.open)});
 }
@@ -2440,7 +2468,7 @@ function sourceClipFields(job) {
 }
 
 function sourceClipSummary(clip) {
-  return element('p','Sabit ses girdisi · '+clip.name+' · v'+clip.version+' · '+(clip.start_ms/1000)+'–'+(clip.end_ms/1000)+' saniye · SHA-256 '+clip.digest);
+  return element('p','Sabit ses girdisi · '+clip.name+' · v'+clip.version+' · '+(clip.start_ms/1000)+'–'+(clip.end_ms/1000)+' saniye');
 }
 
 function companyJobForm(work, submit, isHandoff, parent = null) {
@@ -2494,9 +2522,9 @@ const workflowTemplates = [
   ]},
   {name:'Ses ve Yankı · Tam Bölüm (Güfte → 2.5D Klip → Çok Dilli Yayın)', steps:[
     ['Redaktör', 'Şair', 'Güfte ve ritim kilidi', 'Eserin son onaylı güftesini, dize ritmini ve çeviri için özel terim listesini sabitle.', 'Onaylı güfte sürümü ve terim sözlüğü kayıtlı.'],
-    ['Müzisyen', 'Müzisyen', 'Vokal ve ses master hazırlığı', 'Sıcak, doğal, orta bölge vokal tercihiyle düzenleme notlarını ve onaylı WAV master dosyasını bağla.', 'Onaylı WAV özeti ve süre doğrulandı.'],
-    ['Kurgu', 'Video Kurgucusu', '2.5D boyalı sahne ve altyazı', 'Mevcut boyalı kareler veya Flow klipleriyle 2 kare ön onaylı 2.5D kurguyu ve çok dilli SRT dosyalarını hazırla.', '2 kare onayı, -14 LUFS ses dengesi ve 6 soruluk jüri tamam.'],
-    ['social', 'Sosyal Medya Yayıncısı', 'Çok dilli yayın ve ölçüm', 'Mühürlü paketten YouTube (özel/publishAt + SRT + kapak), kısa kesit ve 1/3/7 gün ölçüm planını onaya sun.', 'Paket kimliği, dil izleri ve yayın kapsamı teyitli.']
+    ['Müzisyen', 'Müzisyen', 'Vokal ve ses hazırlığı', 'Sıcak, doğal, orta bölge vokal tercihiyle düzenleme notlarını ve onaylı WAV dosyasını bağla.', 'Onaylı WAV özeti ve süre doğrulandı.'],
+    ['Kurgu', 'Video Kurgucusu', '2.5D boyalı sahne ve altyazı', 'Mevcut boyalı kareler veya Flow klipleriyle 2 kare ön onaylı 2.5D kurguyu ve çok dilli SRT dosyalarını hazırla.', 'Kareler onaylı, ses dengeli, görüntü denetimi tamam.'],
+    ['social', 'Sosyal Medya Yayıncısı', 'Çok dilli yayın ve ölçüm', 'Bölüm paketinden YouTube yayını (altyazı ve kapakla), kısa kesit ve 1/3/7 gün ölçüm planını onaya sun.', 'Paket kimliği, dil izleri ve yayın kapsamı teyitli.']
   ]}
 ];
 
@@ -2586,16 +2614,9 @@ function companyJobCard(job, work, assets, refresh) {
   card.open = Boolean(failed);
   card.classList.add('studio-record');
   card.append(element('p', (roomNames[job.room] || job.room) + (job.agent ? ' · ' + job.agent : '') +
-    (job.due ? ' · ' + job.due : '')), element('p', job.brief));
-  if (Array.isArray(job.chain) && job.chain.length) {
-    const chain = companyDetails('Görev zinciri · ' + job.chain.length + ' kayıt');
-    const entries = element('div', '', 'studio-list');
-    job.chain.forEach(entry => entries.append(element('p',
-      entry.sequence + '. ' + entry.sender + ' → ' + entry.recipient +
-      (entry.note ? ' · ' + entry.note.slice(0, 160) : ''))));
-    chain.append(entries);
-    card.append(chain);
-  }
+    (job.due ? ' · ' + job.due : '')));
+  // L20 (Ö36): Meczup'un odaya yazdığı iç istem, devir zinciri ve görev yolu sahibe gösterilmez; işin adı yeter.
+  if (job.brief && !/payına düşen işi yap/.test(job.brief)) card.append(element('p', job.brief));
   if(job.source_clip)card.append(sourceClipSummary(job.source_clip));
   const needsClip = job.room==='Kurgu' && !job.source_clip && job.source?.asset_name && /\.(wav|mp3|m4a|aac|ogg|flac)$/i.test(job.source.asset_name);
   if(needsClip && job.state==='Açık' && !job.versions.length){
@@ -2607,12 +2628,9 @@ function companyJobCard(job, work, assets, refresh) {
   }
   if (job.room === 'Kurgu' && job.agent) card.append(studioButton('Ajan iş tanımı ve kurallar', () =>
     showAgentSpecialization(work, job.agent, job.id)));
-  if (job.assignment) card.append(element('p', 'Görev yolu · ' +
-    ({meczup:'Meczup → oda → ajan',room:'Oda → ajan',agent:'Doğrudan ajan'}[job.assignment.route] || job.assignment.route) +
-    ' · ' + job.assignment.origin));
   for (const task of job.agent_tasks || []) {
     const result = companyDetails('Bağlı ajan görevi · ' + task.state);
-    result.append(element('p', task.id), element('p', task.result || 'Sonuç henüz kaydedilmedi.'));
+    result.append(element('p', task.result || 'Sonuç henüz kaydedilmedi.'));
     card.append(result);
   }
   if (job.campaign) {
@@ -2644,7 +2662,7 @@ function companyJobCard(job, work, assets, refresh) {
   }
   if (job.source?.asset) card.append(studioButton(job.source.asset_name || 'Devralınan dosya',
     () => downloadWorkAsset(job.source.asset, job.source.asset_name || 'teslim')));
-  if (job.review_criteria) card.append(element('p', 'Denetim ölçütleri · ' + job.review_criteria));
+  if (job.review_criteria && !/Meczup devir denetimi/.test(job.review_criteria)) card.append(element('p', 'Denetim ölçütleri · ' + job.review_criteria));
   if (job.source) card.append(element('p', 'Devralınan teslim · ' + job.source.title + ' · v' + job.parent_version),
     element('p', job.source.note + (job.source.asset_name ? ' · ' + job.source.asset_name : '')));
   if (operations.length) {
@@ -2656,7 +2674,6 @@ function companyJobCard(job, work, assets, refresh) {
   // M3b-2: "İşlem ekle" formu kalktı; işlemleri Meczup'un zinciri ve bağlı araçlar açar.
   for (const item of job.versions) {
     if(item.bundle){const packageCard=companyDetails('Teslim v'+item.version+' · paket ve haklar');
-      packageCard.append(element('p','Paket SHA-256 '+item.bundle.manifest_sha256));
       for(const file of item.bundle.files)packageCard.append(element('p',file.role+' · '+file.name+' · '+file.rights),studioButton('Paket dosyasını indir · '+file.name,()=>downloadWorkAsset(file.asset,file.name)));
       card.append(packageCard);}
     const revision = element('article', '', 'studio-record');
@@ -2912,38 +2929,21 @@ async function showCompany(project, assets, selectedJob = '') {
 }
 
 function modelUsageControls(data, reload = showSetup) {
-  const panel = companyDetails('Model bütçesi ve kullanım');
+  // L20 (Ö57, soru 7): tek bütçe aylık olan. Eser başı sınır girilmez; eskiden kaydedilmiş biri duruyorsa kaldırılabilir.
+  const panel = companyDetails('Model kullanımı');
   const usd = micros => micros === null ? 'Tutar belirsiz' :
-    new Intl.NumberFormat(ekranYereli(), {style:'currency', currency:'USD', maximumFractionDigits:6}).format(micros / 1000000);
-  panel.append(element('p', 'USD tutarları standart ücretli tarifeden hesaplanır. Genel görev bütçesi esere bağlanmayan görevler içindir.'));
-  const selected = studioSelect(data.model_budgets.map(item => [item.work, item.title || 'Genel görev']));
-  const amount = studioControl('input', {type:'number', min:0, max:1000000, step:'0.000001', required:true});
-  const balance = element('p');
-  const showBalance = () => {
-    const item = data.model_budgets.find(item => item.work === selected.value);
-    amount.value = item.limit_micros === null ? '' : item.limit_micros / 1000000;
-    balance.textContent = (item.limit_micros === null ? 'Sınır belirlenmedi' : usd(item.limit_micros) + ' sınır') +
-      ' · ' + usd(item.used) + ' kullanım · ' + usd(item.held) + ' ayrılan tutar';
-  };
-  selected.addEventListener('change', showBalance);
-  showBalance();
-  const budget = studioForm('Model bütçesini kaydet', async () => {
-    await api('/api/model-butce', {work:selected.value, micros:Math.round(Number(amount.value)*1000000)});
-    await reload();
-  });
-  budget.form.append(studioField('Eser veya genel görev', selected), balance,
-    studioField('Model bütçesi (USD)', amount), budget.action);
-  const remove = studioButton('Model sınırını kaldır', async () => {
-    await api('/api/model-butce', {work:selected.value, remove:true});
-    await reload();
-  });
-  panel.append(budget.form, remove);
+    new Intl.NumberFormat(ekranYereli(), {style:'currency', currency:'USD', maximumFractionDigits:4}).format(micros / 1000000);
+  for (const item of data.model_budgets.filter(item => item.limit_micros !== null)) panel.append(
+    element('p', (item.title || 'Eseri olmayan işler') + ' · eski sınır ' + usd(item.limit_micros)),
+    studioButton('Bu sınırı kaldır', async () => {
+      await api('/api/model-butce', {work:item.work, remove:true});
+      await reload();
+    }));
+  if (!data.model_usage.length) panel.append(element('p', 'Henüz model kullanımı yok.', 'sub'));
   for (const item of data.model_usage) {
     const card = element('article', '', 'studio-record');
-    card.append(element('strong', (item.task_title || item.work_title || 'Genel görev') + ' · ' + item.purpose),
+    card.append(element('strong', (item.task_title || item.work_title || item.purpose)),
       element('p', studioDate(item.created) + ' · ' + item.model + ' · ' + item.state + ' · ' + usd(item.micros)));
-    if (item.input_tokens !== null) card.append(element('p',
-      item.input_tokens + ' giriş / ' + item.output_tokens + ' çıkış tokenı (düşünme dahil)'));
     if (item.note) card.append(element('p', item.note));
     // M3b-3: elle "Teyidi kaydet" kalktı; belirsiz kayıt 24 saat sonra ayrılan üst sınırla kendiliğinden kapanır.
     if (item.state === 'Belirsiz') card.append(element('p', 'Sağlayıcı kullanımı okunamadı; 24 saat içinde ayrılan üst sınırla kapanır.'));
@@ -3209,67 +3209,63 @@ async function showManagement() {
         (work.budget === null ? '' : ' / ' + money.format(work.budget / 100))));
     panel.append(card);
   }
-  const interrupted = companyDetails('Kesintide kalan görevler');
-  interrupted.open = data.interrupted_tasks.length > 0;
-  for (const task of data.interrupted_tasks) {
-    const card = element('article', '', 'studio-record');
-    card.append(element('strong', task.title), element('p', task.result));
-    revision(task, 'retry', card, () => showManagement());
-    interrupted.append(card);
+  // L20 (Ö57): boş bölüm açılmaz; hafıza kendi penceresinde, kurulum Ayarlar'da.
+  if (data.interrupted_tasks.length || data.gemini_waiting) {
+    const interrupted = companyDetails('Yarıda kalan görevler');
+    interrupted.open = true;
+    for (const task of data.interrupted_tasks) {
+      const card = element('article', '', 'studio-record');
+      card.append(element('strong', task.title), element('p', task.result));
+      revision(task, 'retry', card, () => showManagement());
+      interrupted.append(card);
+    }
+    if (data.gemini_waiting) interrupted.append(element('p',
+      data.gemini_waiting + ' görev model bağlanınca kendiliğinden sürer.'));
+    panel.append(interrupted);
   }
-  if (!data.interrupted_tasks.length) interrupted.append(element('p', 'Kesintide kalan görev yok.'));
-  if (data.gemini_waiting) interrupted.append(element('p',
-    data.gemini_waiting + ' görev Gemini oturumu açılınca devam edecek.'));
-  interrupted.open ||= data.gemini_waiting > 0;
-  panel.append(interrupted);
-  const deadlines = companyDetails('Görev tarihleri');
-  deadlines.open = data.deadlines.length > 0;
-  if (!data.deadlines.length) deadlines.append(element('p', 'Tarih verilmiş açık görev yok.'));
-  for (const item of data.deadlines) deadlines.append(element('p',
-    item.due + ' · ' + item.work_title + ' · ' + item.title + ' · ' + item.state));
-  const publications = companyDetails('Yayın durumu');
+  if (data.deadlines.length) {
+    const deadlines = companyDetails('Tarihi yaklaşan görevler');
+    deadlines.open = true;
+    for (const item of data.deadlines) deadlines.append(element('p',
+      item.due + ' · ' + item.work_title + ' · ' + item.title + ' · ' + item.state));
+    panel.append(deadlines);
+  }
   const worker = data.publication_worker;
-  const health = companyDetails('Takvim işçisi');
-  health.open = true;
-  const state = worker.started_at ? 'Kontrol sürüyor · ' + studioDate(worker.started_at) :
-    worker.consecutive_errors ? 'Son kontrol başarısız · ' + worker.consecutive_errors + ' ardışık hata' :
-    worker.last_success ? 'Son kontrol tamamlandı' : 'İlk kontrol bekleniyor';
-  health.append(element('p', state));
-  if (worker.last_success) health.append(element('p', 'Son başarılı kontrol · ' + studioDate(worker.last_success)));
-  if (worker.last_error_at) health.append(element('p',
-    'Son işçi hatası · ' + studioDate(worker.last_error_at) + ' · ' + worker.last_error));
-  // M13: "Yönetimi yenile" yerine olayla (sahip bir alana yazarken beklenir).
+  if (data.publications.length || data.publication_attention || worker.consecutive_errors) {
+    const publications = companyDetails('Bekleyen yayınlar');
+    publications.open = true;
+    if (worker.consecutive_errors) publications.append(element('p',
+      'Yayın denetimi son ' + worker.consecutive_errors + ' denemede hata verdi · ' + worker.last_error, 'studio-error'));
+    if (data.publication_attention) publications.append(element('p',
+      data.publication_attention + ' yayının sonucunu platformda kontrol et.'));
+    for (const item of data.publications) {
+      const nextCheck = publicationCheckLabel(item);
+      const card = element('article', '', 'studio-record');
+      card.append(studioButton(item.title, () => showPublication({}, item.id)),
+        element('p', studioDate(item.due) + ' · ' + item.platform + ' · ' + item.status +
+          (nextCheck ? ' · ' + nextCheck : '')));
+      if (item.result && !item.result.startsWith('https://')) card.append(element('p', item.result));
+      publications.append(card);
+    }
+    panel.append(publications);
+  }
+  // M13: "Yönetimi yenile" yerine olayla (sahip bir alana yazarken ya da bir bölüm açıkken beklenir).
   const manage = degisinceCalistir(() => {
-    // Sahip bir alana yazıyor ya da bir bölümü açmışsa yeniden çizilmez (açtığı yer kapanmasın); sonra bakılır.
-    const view = publications.closest('dialog, section') || publications;
     const active = document.activeElement;
-    if ((active && view.contains(active) && active.matches('input, textarea, select')) || view.querySelector('details[open]')) {
+    if ((active && panel.contains(active) && active.matches('input, textarea, select')) || panel.querySelector('details[data-user-open]')) {
       setTimeout(() => manage.simdi(), 5000); return;
     }
     manage.durdur();
     return showManagement();
-  }, {dugum: health, yedek: 60000});
-  publications.append(health);
-  if (!data.publications.length) publications.append(element('p', 'İşlem bekleyen yayın yok.'));
-  if (data.publication_attention) publications.append(element('p',
-    data.publication_attention + ' yayın platformda elle teyit bekliyor.'));
-  for (const item of data.publications) {
-    const nextCheck = publicationCheckLabel(item);
-    const card = element('article', '', 'studio-record');
-    card.append(studioButton(item.title, () => showPublication({}, item.id)),
-      element('p', studioDate(item.due) + ' · ' + item.platform + ' · ' + item.status +
-        (nextCheck ? ' · ' + nextCheck : '')));
-    if (item.result && !item.result.startsWith('https://')) card.append(element('p', item.result));
-    publications.append(card);
-  }
-  publications.append(studioButton('Yayın takvimine git', () => showPublication()));
-  panel.append(deadlines, publications);
-  const analytics = companyDetails('YouTube performansı · son 28 gün');
-  if (!data.youtube) analytics.append(element('p', 'Yayın takviminde YouTube kanalını bağla.'));
-  else {
+  }, {canli: () => panel.isConnected && !panel.hidden && deskDialog.open, yedek: 60000});
+  panel.addEventListener('click', event => {
+    const box = event.target.closest('summary')?.parentElement;
+    if (box) box.toggleAttribute('data-user-open', !box.open);
+  });
+  if (data.youtube) {
     // M3b-5b: "Son 28 günü sorgula" düğmesi yok; bölüm açılınca kanal özeti kendiliğinden okunur (salt okuma, 0 token).
+    const analytics = companyDetails('YouTube performansı · son 28 gün');
     const report = element('div');
-    report.append(element('p', 'Açınca kanalın son 28 günü okunur.', 'sub'));
     let loaded = false;
     analytics.addEventListener('toggle', () => {
       if (!analytics.open || loaded) return;
@@ -3285,14 +3281,8 @@ async function showManagement() {
       }, error => { loaded = false; report.replaceChildren(element('p', error.message, 'studio-error')); });
     });
     analytics.append(report);
+    panel.append(analytics);
   }
-  panel.append(analytics);
-  if (typeof renderMemorySection === 'function') {
-    panel.append(renderMemorySection());
-  }
-  // M3b-5b: otonomi/bütçe kuralları, güven, kalıp, eşik, model bütçesi, gece yedeği ve MP4 istasyonu
-  // bir kez kurulan şeyler: Ayarlar → Kurallar ve kurulum (showSetup). Yönetim yalnız olup biteni gösterir.
-  panel.append(element('p', 'Kurallar, bütçe, gündem kaynakları, yedek ve MP4 istasyonu: Ayarlar → Kurallar ve kurulum.', 'sub'));
   if (typeof renderScorecardSection === 'function') panel.append(renderScorecardSection());
   // S21 + S20: kapsam freni kutusu ve otomatik hata kaydı
   if (typeof renderNextRoundSection === 'function') panel.append(renderNextRoundSection());
@@ -3306,40 +3296,16 @@ async function showManagement() {
 async function showSetup() {
   const data = await api('/api/yonetim');
   const panel = studioSection('Kurallar ve kurulum');
-  panel.append(element('p', 'Bir kez kurulup arada değiştirilen şeyler. İşlerin kendisi Bugün’de, Yönetim’de ve eserlerde.', 'sub'));
   if (typeof renderAutonomySettingsSection === 'function') panel.append(renderAutonomySettingsSection(() => showSetup()));
-  panel.append(modelUsageControls(data, showSetup));
-  panel.append(freeLimitControls());
-  if (typeof renderLivingAutomationSection === 'function') panel.append(renderLivingAutomationSection(() => showSetup(), 'setup'));
   // S7: gece yedeği (kendiliğinden; burada yalnız hedef, parola, durum ve geri getirme)
   if (typeof renderNightlyBackupSection === 'function') panel.append(renderNightlyBackupSection());
+  if (typeof renderLivingAutomationSection === 'function') panel.append(renderLivingAutomationSection(() => showSetup(), 'setup'));
   // S8: MP4 istasyonu (eşli bilgisayar; iş kendiliğinden sıraya girer)
   if (typeof renderMp4StationSection === 'function') panel.append(renderMp4StationSection());
+  panel.append(modelUsageControls(data, showSetup));
 }
 
-// M3b-5b: ücretsiz kaynak %99 freni eskiden her eserin bölüm ekranındaydı (genel bir ayar). Gemini için kendiliğinden
-// kurulur; burada yalnız başka bir ücretsiz kaynağa elle sınır eklenir.
-function freeLimitControls() {
-  const box = companyDetails('Ücretsiz kaynak %99 freni');
-  const list = element('div');
-  const res = studioControl('input', {required:true, maxLength:80});
-  const lbl = studioControl('input', {required:true, maxLength:120});
-  const cap = studioControl('input', {type:'number', min:1, value:'1000', required:true});
-  const load = async () => {
-    const data = await api('/api/orkestra');
-    list.replaceChildren(...(data.free_limits || []).map(lim => element('p',
-      lim.label + ' (' + lim.period + '): ' + lim.used_units + '/' + lim.hard_ceiling_99 + ' (üst sınır ' + lim.limit_units + ')')));
-  };
-  const form = studioForm('Ücretsiz %99 sınırını kaydet', async () => {
-    await api('/api/orkestra-islem', {action:'free_limit', resource:res.value, label:lbl.value, limit_units:Number(cap.value), used_units:0});
-    await load();
-  });
-  form.form.append(studioField('Kaynak kimliği', res), studioField('Kaynak adı', lbl), studioField('Ücretsiz toplam sınır', cap), form.action);
-  box.append(element('p', 'Gemini bağlanınca ücretsiz kota için %99 freni kendiliğinden kurulur.', 'sub'), list, form.form);
-  box.addEventListener('toggle', () => { if (box.open) load().catch(error => list.replaceChildren(element('p', error.message, 'studio-error'))); });
-  return box;
-}
-
+// L20 (Ö57): ücretsiz kotanın %99 freni Gemini bağlanınca kendiliğinden kurulur; elle sınır formu kalktı.
 function deliveryReviewControls(job, version, refresh) {
   const tools = companyDetails('Kaynak ve denetim kaydı');
   const kind = studioSelect(['Olgu', 'Alıntı', 'Yorum'].map(name => [name, name]));
@@ -3436,7 +3402,7 @@ function evaluationControls(work, cases, models, refresh, jobs = [], includeCont
         const measurements = companyDetails('Ölçüm günlüğü ve kullanılan iş tanımı');
         measurements.append(raw);
         const devProof = companyDetails('Diğer · geliştirici kanıtı');
-        devProof.append(measurements, studioButton('Kanıtı JSON olarak indir', () =>
+        devProof.append(measurements, studioButton('Ölçüm kaydını indir', () =>
           downloadBlob(new Blob([JSON.stringify(report, null, 2)], {type:'application/json'}), 'KURGU-01-' + run.id + '.json')));
         proof.append(devProof);
         result.append(proof);

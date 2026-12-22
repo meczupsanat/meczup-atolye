@@ -219,8 +219,6 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null, selec
     const model=studioSelect([
       ...(models.gemini?Object.entries(models.gemini_models).filter(([id,name])=>models.priced_models.includes(name)).map(([id,name])=>['gemini|'+name,'Gemini · '+name]):[]),
       ...models.items.filter(m=>m.connected&&m.enabled).map(m=>['gateway|'+m.id,m.provider+' · '+m.model])]);
-    const currentBudget=models.budgets.find(b=>b.work===work.id)?.limit_micros;
-    const budget=studioControl('input',{type:'number',min:0,step:'0.000001',placeholder:models.free_limit_active?'İsteğe bağlı (%99 ücretsiz kota freni aktif)':'örn. 0.50 (veya %99 ücretsiz kota açın)',value:currentBudget===null||currentBudget===undefined?'':String(currentBudget/1000000)});
     const language=studioSelect([['tur+eng','Türkçe + İngilizce'],['tur','Türkçe'],['eng','İngilizce']]);
     const version=studioSelect((data.documents||[]).map(d=>[String(d.version),'Metin v'+d.version+' · '+d.title]));
     const audio=studioSelect(rows.filter(a=>!a.url&&/\.(wav|mp3|m4a|flac|ogg|aac)$/i.test(a.name)).map(a=>[a.id,a.name]));
@@ -282,9 +280,9 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null, selec
           fields.append(element('p','Bu çalışma için önce Gemini veya ek model bağlantısı gerekir.','studio-message'),
             studioButton('Gemini / Model bağlantısını kur',()=>byId('open-connections')?.click()));
         }
-        fields.append(studioField('Çalışacak model',model),studioField('Bu eserin toplam model bütçesi (USD)',budget),
+        fields.append(studioField('Çalışacak model',model),
           studioField('Okunmasına izin verdiğin açık kaynak (isteğe bağlı)',urls),
-          element('p','Çalışma öncesinde modele gidecek bağlamı ve rezervasyon sınırını göreceksin. Pozitif eser bütçesi gerekir.'));
+          element('p','Göndermeden önce modele gidecek metni ve en yüksek tutarı göreceksin.'));
       }
       if(episode.plan&&['agent_plan','model_draft'].includes(kind))fields.append(studioField('Bölümün seçili kaynak metni ve zamanlama SRT dosyasını bu modele dahil et',episodeText));
       if(['audio_analysis','audio_convert','local_transcription','ocr'].includes(kind))fields.append(studioField('Kayıtlı kaynak dosya',asset));
@@ -301,9 +299,6 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null, selec
     const form=studioForm('Çalışma kapsamını gör',async()=>{
       const room=roomFor();const agents=library.rooms[room]||[];
       const agent=room==='Redaktör'?'Editör':room==='Müzisyen'?'Müzisyen':agents[0];
-      if(['agent_plan','model_draft'].includes(preset.value)&&budget.value!==''){
-        const micros=Math.round(Number(budget.value)*1000000);if(micros!==currentBudget)await api('/api/model-butce',{work:work.id,micros});
-      }
       const payload={request_id:request,work:work.id,goal:goal.value,
         duration_seconds:Number(minutes.value)*60,room,agent,operations:await readOperations()};
       if(revision)Object.assign(payload,{id:revision.id,position:revision.position});
@@ -351,7 +346,7 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null, selec
       }
     });
     existingGoal.addEventListener('change',()=>{const chosen=goals.goals.find(g=>g.id===existingGoal.value);if(chosen)goal.value=chosen.goal;preview.replaceChildren();});
-    for(const field of [existingGoal,goal,minutes,preset,asset,urls,language,version,audio,captions,captionConfirmed,model,budget])
+    for(const field of [existingGoal,goal,minutes,preset,asset,urls,language,version,audio,captions,captionConfirmed,model])
       field.addEventListener('input',()=>preview.replaceChildren());
     form.form.addEventListener('input',()=>preview.replaceChildren());
     preset.addEventListener('change',drawFields);
@@ -523,9 +518,9 @@ async function alternateModelsInto(panel,reload){
   form.form.append(studioField('Sağlayıcı',provider),epField,studioField('Hesabındaki model kimliği',model),
     studioField('API anahtarı (yerel Ollama için boş bırakabilirsin)',key),
     studioField('Bu cihazda kalıcı olarak şifreli hatırla (sen koparana kadar bağlı kalır)',rememberKey),
-    studioField('Girdi · USD / milyon token',input),
-    studioField('Çıktı · USD / milyon token',output),studioField('Kontrol ettiğin tarife bağlantısı',source),
-    studioField('En fazla çıktı tokenı',tokens),form.action);panel.append(form.form);
+    studioField('Girdi · milyon birim başına $',input),
+    studioField('Çıktı · milyon birim başına $',output),studioField('Kontrol ettiğin tarife bağlantısı',source),
+    studioField('En uzun cevap (birim)',tokens),form.action);panel.append(form.form);
   for(const item of state.items)panel.append(element('p',item.provider+' · '+item.model+' · '+(item.connected?(item.remembered?'Bağlı · Şifreli kasada kayıtlı':'Bağlantı anahtarı mevcut (oturum)'):'Anahtar bekliyor')));
 }
 
@@ -638,8 +633,8 @@ async function audioTariffInto(panel){
   const model=studioSelect(Object.entries(data.gemini_models).map(([id,name])=>[name,name]));
   const input=studioControl('input',{type:'number',min:0,step:'0.000001',required:true});const output=studioControl('input',{type:'number',min:0,step:'0.000001',required:true});const source=studioControl('input',{type:'url',required:true});
   const form=studioForm('Kontrol ettiğim ses tarifesini kaydet',async()=>{
-    await api('/api/ses-tarifesi',{model:model.value,input_rate:Math.round(Number(input.value)*1000000),output_rate:Math.round(Number(output.value)*1000000),source:source.value,checked:new Date().toISOString(),confirmed:true});notify('Tarife kaydedildi. Dökümden önce gerçek girdi tokenı sayılarak bütçe ayrılacak.');
-  });form.form.append(studioField('Ses kabul eden kayıtlı Gemini modeli',model),studioField('Girdi USD / milyon token',input),studioField('Çıktı USD / milyon token',output),studioField('Ses tarifesinin resmi kaynağı',source),form.action);panel.append(form.form);
+    await api('/api/ses-tarifesi',{model:model.value,input_rate:Math.round(Number(input.value)*1000000),output_rate:Math.round(Number(output.value)*1000000),source:source.value,checked:new Date().toISOString(),confirmed:true});notify('Tarife kaydedildi.');
+  });form.form.append(studioField('Ses kabul eden kayıtlı Gemini modeli',model),studioField('Girdi · milyon birim başına $',input),studioField('Çıktı · milyon birim başına $',output),studioField('Ses tarifesinin resmi kaynağı',source),form.action);panel.append(form.form);
 }
 async function showMcpTools(work){
   const panel=studioSection('İzinli dış okuma araçları');const data=await api('/api/mcp-araclari');

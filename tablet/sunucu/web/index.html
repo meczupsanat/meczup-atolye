@@ -110,6 +110,7 @@
     <div class="overview" id="overview">
    <section class="panel map" aria-labelledby="map-title">
     <div class="section-head"><h2 id="map-title">Çalışma odaları</h2><button id="back-to-rooms" class="quiet graph-back" type="button" hidden>← Tüm odalar</button><button id="room-chat" class="quiet" type="button" hidden>Odayla konuş</button><button id="room-marketing" class="quiet" type="button" hidden>Kampanyalar</button><button id="room-analysis" class="quiet" type="button" hidden>Performans</button><button id="room-ledger" class="quiet" type="button" hidden>Eser muhasebesi</button><span class="live-total" id="active">0 etkin görev</span></div>
+    <div id="room-about" class="room-about" hidden></div>
     <div id="room-graph" class="room-graph" aria-label="Atölye bağlantıları">
      <svg id="graph-links" viewBox="0 0 720 460" preserveAspectRatio="none" aria-hidden="true"></svg>
      <button id="graph-hub" class="graph-node graph-hub" type="button" aria-label="Meczup"><span class="graph-signature" aria-hidden="true">Meczup</span></button>
@@ -120,12 +121,10 @@
        <h3 id="agent-name"></h3>
       </div>
       <div class="agent-bubble-content">
+      <div id="agent-about"></div>
       <div id="agent-work" aria-live="polite"></div>
       <details id="agent-history">
        <summary>Geçmiş işler</summary>
-       <label for="agent-date">Görev tarihi</label>
-       <input id="agent-date" type="date">
-       <button class="quiet" id="agent-clear-date" type="button" hidden>Tüm tarihler</button>
        <div id="agent-history-list"></div>
       </details>
       <button class="quiet agent-assign" id="agent-chat" type="button">Sohbet et · iş ver</button>

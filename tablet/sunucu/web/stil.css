@@ -2422,3 +2422,53 @@ body:not(.phone) #desk-dock > button, body:not(.phone) #desk-dock .secondary-too
   body:not(.phone) .top { flex-wrap: wrap; row-gap: .2rem; }
   body:not(.phone) .top-status-bar { flex: 1 1 auto; justify-content: flex-end; }
 }
+
+/* L20 (Ö25): oda ekranının ve ajan kartının ilk sözü ne iş yaptığı. */
+.room-about { padding: 0 .75rem .35rem; font-size: .88rem; line-height: 1.5; color: #cbd5dc; }
+.room-about[hidden] { display: none; }
+.room-about p { margin: 0; }
+.room-about .room-does, .agent-bubble .agent-does { color: var(--text); font-size: .92rem; }
+.room-about a { color: var(--gold); }
+/* "Varsayılana döndür" yalnız pencere elle taşındıysa görünür. */
+.window-reset { display: none; }
+.window-positioned > .window-titlebar .window-reset { display: inline-block; }
+.room-agents-bar { border: 0; background: none; padding: 0 .1rem; }
+.chat-header .chat-menu > summary { min-height: 44px; width: auto; white-space: nowrap; display: grid; place-items: center; padding: .3rem .7rem; font-size: .84rem; color: var(--gold); }
+.chat-header .chat-menu { flex: none; width: auto; }
+.chat-header { min-width: 0; }
+.chat-panel .chat-header { display: flex; flex-wrap: wrap; }
+.chat-panel .chat-header > div:first-child { flex: 1; min-width: 0; }
+/* L20 (Ö18): dosya seçici Türkçe; İngilizce kipte İngilizce. */
+input[type=file] { font-size: 0; color: transparent; display: block; height: auto; min-height: 48px; cursor: pointer; border: 0; padding: 0; background: none; box-shadow: none; }
+input[type=file][hidden] { display: none; }
+input[type=file]::file-selector-button { display: none; }
+input[type=file]::before {
+  content: 'Dosya seç'; display: inline-block; margin-right: .7rem; font-size: .92rem; color: var(--text); border: 1px solid #4b5b65; border-radius: 10px; background: #273845; padding: .45rem .9rem;
+}
+html[lang=en] input[type=file]::before { content: 'Choose file'; }
+input[type=file]::after { content: attr(data-secilen); font-size: .9rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* L20: ekran sabit; pencere içinde kaydırınca arkadaki sayfa kaymaz, üst çubuk kaybolmaz. */
+html:has(body.desk-ready:not(.phone)), body.desk-ready:not(.phone) { height: 100dvh; overflow: clip; }
+body:not(.phone) #desk-dialog[open]:not(.window-positioned) { position: fixed; inset-block: 12px; max-height: calc(100dvh - 24px); margin-block: auto; }
+#desk-dialog { overscroll-behavior: contain; }
+#desk-content, .desk-rail > section { overscroll-behavior: contain; }
+.studio-panel > .studio-record + .studio-record { margin-top: .6rem; }
+.work-more-grid { display: flex; flex-wrap: wrap; gap: .45rem; margin-bottom: .5rem; }
+/* L20 (Ö38): yayın takvimi, hafta görünümü. */
+.yayin-hafta { margin-bottom: 1rem; }
+.yayin-hafta-gezinti { display: flex; align-items: center; justify-content: space-between; gap: .6rem; margin-bottom: .5rem; }
+.yayin-hafta-gezinti button { min-width: 48px; font-size: 1.3rem; }
+.yayin-gunler { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .35rem; }
+.yayin-gun { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: .25rem; min-height: 104px; padding: .45rem; border: 1px solid var(--line); border-radius: 12px; background: #1b2733; color: var(--text); text-align: left; }
+.yayin-gun.is-today { border-color: var(--gold); }
+.yayin-gun[aria-pressed=true] { background: #2b3b49; border-color: var(--gold); }
+.yayin-gun-adi { font-size: .82rem; color: var(--muted); }
+.yayin-gun-kaydi { font-size: .76rem; padding: .12rem .35rem; border-radius: 6px; background: #30414f; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yayin-gun-kaydi.is-waiting { background: #5b4522; }
+/* L20 (Ö27, Ö28): rutin listesi ve hafıza sekmeleri. */
+.rutin-listesi { list-style: none; padding: 0; margin: 0 0 1rem; max-width: none; }
+.rutin-listesi li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .2rem 1rem; padding: .7rem 0; border-bottom: 1px solid var(--line); }
+.memory-tabs { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .6rem; }
+.memory-tabs button { min-height: 48px; padding: 0 1rem; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--text); }
+.memory-tabs button[aria-selected=true] { border-color: var(--gold); color: var(--gold); }
+.memory-seed { border: 0; background: none; box-shadow: none; padding: 0; }
