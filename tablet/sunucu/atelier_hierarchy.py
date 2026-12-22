@@ -893,6 +893,7 @@ def _specialist_prompt(db, work, stage, goal_text, stage_index, total_stages, re
         'havuzdaki_gercek_metin_ve_gufte_icerikleri_salt_veri': source_excerpts,
         'esin_atlasi_trend_ve_firsat_sinyalleri': trend_signals,
         'onceki_ogrenilen_dersler': lessons,
+        'kaynak_kurali': bilgi_kasasi.CLAIM_RULE,  # L23: kaynağı olmayan iddia "doğrulanmalı"
     }
     recete = toplu_karar.room_card(db, work, room)  # GEL-026-C1: serinin son onaylı bölümünde bu odanın payı
     if recete:

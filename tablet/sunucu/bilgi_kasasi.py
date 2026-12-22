@@ -67,6 +67,34 @@ RULE = ("'kasa' Atölye'nin kendi bilgi kasasından bu işe uyan parçalardır (
         "işe yarayanı kullan, dayandığın kaynağı adıyla ya da bağlantısıyla an, işe uymayanı yok say. Durumu "
         "'doğrulanmalı' ya da 'yeniden doğrulanmalı' olan bilgiyi kesin hüküm gibi yazma.")
 
+# Kaynağı olmayan iddia: ajan ayrı satıra yazar, Atölye sonuçtan ayırıp altında "Doğrulanmalı" diye gösterir.
+CLAIM_RULE = ("İstemde ya da kasada kaynağı bulunmayan bir olguyu, rakamı ya da tarihi kesin bilgi gibi verme: "
+              "kullanman gerekiyorsa teslimin EN SONUNA her biri için 'DOĞRULA → <tek cümle iddia>' satırı ekle (en çok "
+              "5). Fiyat, tarife, kur, mevzuat gibi zamana bağlı bilgiyi hangi tarihe ait olduğunu yazarak ver. "
+              "Şiir, öykü, söz gibi kurmaca metinde ve böyle bir iddia yoksa satır yazma.")
+MAX_CLAIMS = 5
+_CLAIM = re.compile(r'^\s*(?:[-*•]\s*)?(?:\*\*)?\s*DO[ĞG]RULA\s*(?:\*\*)?\s*(?:→|->)\s*(?:\*\*)?\s*(.+?)\s*$', re.IGNORECASE)
+
+
+def iddia_ayir(text):
+    """Teslim → (DOĞRULA satırları çıkmış gövde, iddialar ≤ MAX_CLAIMS)."""
+    body, claims = [], []
+    for line in str(text or '').split('\n'):
+        hit = _CLAIM.match(line)
+        if hit:
+            claim = ' '.join(hit.group(1).replace('**', '').split())[:240]
+            if claim and claim not in claims:
+                claims.append(claim)
+            continue
+        body.append(line)
+    if not claims:
+        return str(text or ''), []
+    return re.sub(r'\n{3,}', '\n\n', '\n'.join(body)).strip(), claims[:MAX_CLAIMS]
+
+
+def iddia_blogu(claims):
+    return 'Doğrulanmalı (kaynağını bulamadım):\n' + '\n'.join('• ' + c for c in claims) if claims else ''
+
 
 def _has(db, table):
     return bool(db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone())

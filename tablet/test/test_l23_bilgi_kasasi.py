@@ -144,6 +144,39 @@ class IndexTests(KasaFixture):
         self.assertEqual(' '.join(' '.join(p for _, p in parts).split()), ' '.join(text.split()))
 
 
+class SourceAndShelfLifeTests(KasaFixture):
+    def test_unsourced_result_is_marked_and_a_sourced_one_is_not(self):
+        with atolye.database() as db:
+            kasa.yaz(db, 'sonuc:a', 'sonuc', [('', 'Zeytinyağı ihracat payı yüzde on.')], work=self.work, ad='A')
+            kasa.yaz(db, 'sonuc:b', 'sonuc', [('', 'Zeytinyağı ihracat payı yüzde on (https://kaynak.example/rapor).')],
+                     work=self.work, ad='B')
+        self.upload(self.work, 'benim.txt', 'Zeytinyağı ihracat payı benim hesabım.')
+        self.index()
+        states = {h['ad']: h['durum'] for h in self.search('zeytinyağı ihracat payı', work=self.work)}
+        self.assertEqual(states, {'A': 'doğrulanmalı', 'B': 'kaynaklı', 'benim.txt': 'kaynaklı'})
+
+    def test_timed_information_has_an_expiry_day(self):
+        now = datetime(2026, 12, 22, tzinfo=timezone.utc)
+        day = now.isoformat()
+        self.assertEqual(kasa.son_gecerlilik('haber', 'x', day), '2027-01-05')
+        self.assertEqual(kasa.son_gecerlilik('belge', 'Navlun tarifesi 40 dolar.', day), '2027-03-22')
+        self.assertEqual(kasa.son_gecerlilik('belge', 'Zeytin ağacı üzerine notlar.', day), '')
+        self.assertEqual(kasa.son_gecerlilik('metin', 'Bu yıl 3 kez güncel kaldı.', day), '')  # eserin metni eskimez
+        with atolye.database() as db:
+            kasa.yaz(db, 'haber:1', 'haber', [('', 'Zeytinyağı ihracat kotası haberi')], ad='Haber', created=day)
+            kasa.yaz(db, 'dosya:' + 'a' * 32, 'belge', [('', 'Zeytinyağı ihracat tarifesi 40 dolar')], work=self.work,
+                     ad='tarife.txt', created=day)
+        found = {h['ad']: h['durum'] for h in self.search('zeytinyağı ihracat', work=self.work, now=now)}
+        self.assertEqual(found, {'Haber': 'kaynaklı', 'tarife.txt': 'kaynaklı'})
+        later = {h['ad']: h['durum'] for h in self.search('zeytinyağı ihracat', work=self.work, now=now + timedelta(days=120))}
+        self.assertEqual(later, {'tarife.txt': 'yeniden doğrulanmalı'})  # eski haber hiç gelmez
+
+    def test_claim_lines_leave_the_body(self):
+        body, claims = kasa.iddia_ayir('Metin.\n\n- **DOĞRULA →** Pay yüzde on.\nDOĞRULA → Pay yüzde on.\nDoğrula: liste maddesi')
+        self.assertEqual((body, claims), ('Metin.\n\nDoğrula: liste maddesi', ['Pay yüzde on.']))
+        self.assertEqual(kasa.iddia_ayir('  Aynen kalır.\n'), ('  Aynen kalır.\n', []))
+
+
 class BeforeWorkTests(KasaFixture):
     GOAL = 'zeytinyağı ihracat maliyetini araştır'
 
@@ -197,6 +230,20 @@ class BeforeWorkTests(KasaFixture):
             self.launch()
             self.drive()
         self.assertIn('https://haber.example/kota', self.prompts[-2])
+
+    def test_unsourced_claim_is_shown_under_the_result_but_never_published(self):
+        self.launch()
+        answer = ('Zeytinyağı ihracat maliyeti üç kalemden oluşuyor: üretim, şişe ve navlun; en büyüğü navlun.\n'
+                  'DOĞRULA → Navlun payı yüzde kırktır.')
+        self.model = lambda model, prompt, *a: 'KARAR: GEÇTİ\n- Uyumlu.' if 'son teslimini' in prompt[:400] else (
+            self.prompts.append(prompt) or answer)
+        self.assertEqual(self.drive()['kind'], 'awaiting_owner_approval')
+        self.assertIn('DOĞRULA →', self.prompts[0])  # kural istemde
+        with atolye.database() as db:
+            row = db.execute('SELECT text,content FROM chain_results').fetchone()
+        self.assertIn('Doğrulanmalı (kaynağını bulamadım):\n• Navlun payı yüzde kırktır.', row['text'])
+        self.assertNotIn('DOĞRULA', row['text'])
+        self.assertNotIn('yüzde kırk', row['content'])
 
     def test_without_running_workers_no_network_and_errors_do_not_stop_the_job(self):
         with patch.object(studio_automation, 'fetch_feed', side_effect=AssertionError('ağ kapalı')):

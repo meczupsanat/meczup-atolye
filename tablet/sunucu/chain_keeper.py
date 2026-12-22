@@ -143,13 +143,16 @@ def capture(db, root, run_id, round_no):
                                           (run['goal'],))] if _has(db, 'autonomous_goal_steps') else []
     import toplu_karar  # GEL-026-C1: ★ ara kararlar gövdeden ayrılır, sonucun altında tek liste olur
     toplu_karar.initialize(db)
-    texts, files, choices, covers, raw_texts = [], [], [], [], []
+    import bilgi_kasasi
+    texts, files, choices, covers, raw_texts, claims = [], [], [], [], [], []
     import kapak  # GEL-026-C4: KAPAK satırları sonuçtan ayrılır; Meczup adayları ayrıca sorar
     import kaynak_dunya  # GEL-026-C4: KAYNAK DÜNYA satırı sonraki odaya ve Meczup'a gider, sahibe gitmez
     for pos in positions:
         outs = personal_runtime.stage_outputs(db, run_id, pos)
         room = stages[pos]['room'] if pos < len(stages) else ''
         body, picked = toplu_karar.split(personal_runtime.deliverable_part(personal_runtime.stage_text(root, outs)))
+        body, unsourced = bilgi_kasasi.iddia_ayir(body)  # L23: sonucun altında ayrı durur, yayına ve ürüne girmez
+        claims.extend(c for c in unsourced if c not in claims)
         import keep_split  # GEL-026-C2: teşhis satırı sahibe gitmez
         import usta  # GEL-026-C3: KLİŞE/YIKIM satırları sonraki odaya ve Meczup'a gider, sahibe gitmez
         import production_quality  # GEL-026-C5: VURGU satırı ölçüm içindir, sahibe gitmez
@@ -182,6 +185,8 @@ def capture(db, root, run_id, round_no):
     else:  # her odanın teslimi görünsün: pay eşit bölünür, fazlası eserde
         share = max(600, RESULT_LIMIT // len(texts))
         text = '\n\n'.join(f'**{label}**\n\n{_cut(body, share)}' for label, body in texts)
+    if claims:
+        text = (text + '\n\n' if text else '') + bilgi_kasasi.iddia_blogu(claims[:bilgi_kasasi.MAX_CLAIMS])
     import dijital_urun  # GEL-026-D1: Yazı teslimi PDF'e, mağaza paketi ZIP'e (0 token); sonuca tek satır
     product = dijital_urun.package(db, root, run['work'], goal_text, raw_texts)
     if product:
