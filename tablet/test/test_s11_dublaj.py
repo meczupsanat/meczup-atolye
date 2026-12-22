@@ -49,6 +49,13 @@ class DubbingSettingTests(unittest.TestCase):
             self.assertEqual(data['recommended']['strategy'], strategy)
         self.assertIn('Ses ve Yankı / Eşik', self.fx.api('/api/dublaj?work=' + esik)['setting']['reason'])
 
+    def test_default_looks_at_whole_words_not_substrings(self):
+        for title, series in (('Kesik', False), ('Desiklik', False), ('Eşik Bölüm 2', True), ('Eşik’in sesi', True)):
+            reason = self.fx.api('/api/dublaj?work=' + self.work(title))['setting']['reason']
+            self.assertEqual('Ses ve Yankı / Eşik' in reason, series, title)
+        self.assertFalse(self.fx.api('/api/dublaj?work=' + self.work('Deniz ve Gölge'))['setting']['enabled'])
+        self.assertTrue(self.fx.api('/api/dublaj?work=' + self.work('Kısa · İz ve Gölge 4'))['setting']['enabled'])
+
     def test_series_profile_turns_on_default(self):
         work = self.work('Bölüm 3')
         with atolye.database() as db:

@@ -19,6 +19,7 @@ from base64 import b64decode
 import hashlib
 import io
 import json
+import re
 import urllib.error
 import urllib.request
 import wave
@@ -89,9 +90,9 @@ def _series(db, work):
 def default_for(db, work_row):
     """Varsayılan: yalnız İz ve Gölge'de açık (kullanıcı kararı). Döner: (açık mı, gerekçe)."""
     text = _folded(f"{work_row.get('title') or ''} {_series(db, work_row['id'])}")
-    if 'iz ve golge' in text:
+    if re.search(r'\biz ve golge', text):  # L17: sözcük başından; "Deniz ve Gölge", "Kesik" bu serilerden sayılmaz
         return True, 'İz ve Gölge: dublaj varsayılan olarak açık.'
-    if 'ses ve yanki' in text or 'esik' in text:
+    if re.search(r'\bses ve yanki|\besik\b', text):
         return False, 'Ses ve Yankı / Eşik: özgün Türkçe ses korunur, dublaj varsayılan olarak kapalı (TR + EN altyazı).'
     return False, 'Dublaj yalnız İz ve Gölge’de varsayılan olarak açık; bu eserde kapalı.'
 

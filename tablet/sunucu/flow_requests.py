@@ -279,8 +279,9 @@ def _orientation(w, h):
     return 'yatay' if r > 1.08 else 'dikey' if r < 0.92 else 'kare'
 
 
-def evaluate(req, clip):
-    """Biçim, süre ve ses denetimi. ``fits`` False ise yön tutmuyor (yerleşmez, sorulur)."""
+def evaluate(req, clip, *, song=True):
+    """Biçim, süre ve ses denetimi. ``fits`` False ise yön tutmuyor (yerleşmez, sorulur). ``song``: sahne planının
+    şarkısı var mı (L17: yoksa "şarkının altına" denmez; klibin sesi olduğu gibi kalır)."""
     want = {'16:9': 'yatay', '9:16': 'dikey', '1:1': 'kare'}[req['aspect']]
     got = _orientation(clip['width'], clip['height'])
     lines = []
@@ -312,7 +313,7 @@ def evaluate(req, clip):
     if req['audio']:
         if clip['has_audio']:
             mix = 'mix'
-            lines.append('Klibin sesi şarkının altına karışır.')
+            lines.append('Klibin sesi şarkının altına karışır.' if song else 'Klibin kendi sesi kullanılır.')
         else:
             lines.append('Ses istenmişti ama klipte ses izi yok; sahne sessiz kalır.')
     elif clip['has_audio']:
@@ -329,7 +330,7 @@ def attach(db, root, identity, asset_id, *, force=False):
     rec = project_center.asset(db, root, req['work'], asset_id, 128 * 1024 * 1024)
     if not str(rec['name']).lower().endswith(('.mp4', '.webm')):
         raise ValueError('Flow klibi MP4 ya da WebM olmalı.')
-    checks = evaluate(req, inspect_clip(root, rec))
+    checks = evaluate(req, inspect_clip(root, rec), song=_has_song(db, req))
     checks['asset_sha256'] = rec['sha256']
     checks['asset_name'] = rec['name']
     db.execute('DELETE FROM flow_unmatched WHERE asset=?', (asset_id,))
@@ -354,6 +355,12 @@ def attach(db, root, identity, asset_id, *, force=False):
             f"Flow klibi geldi ({req['label']}); sahne planı kurulunca kendiliğinden yerleşir.")
     return {'request': item(_row(db, identity)), 'placed': placed,
             'notice': ' '.join([head, *checks['lines']])}
+
+
+def _has_song(db, req):
+    row = db.execute('SELECT audio_asset FROM cinecode_storyboards WHERE id=?', (req['storyboard'],)).fetchone() \
+        if req['storyboard'] else None
+    return bool(row and row['audio_asset'])
 
 
 def _place(db, root, req, asset_id, checks):
