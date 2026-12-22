@@ -884,14 +884,18 @@
   {
    "adım": "L17 elle Suno briefi kalktı",
    "sayı": 644
+  },
+  {
+   "adım": "L17 elle dublaj metni formu kalktı",
+   "sayı": 643
   }
  ],
  "butce": [
   {
    "sürüm": "0.86-test.2",
    "pencere": 47,
-   "form": 102,
-   "not": "Yol haritası 22 başlangıcı 47 pencere (14 Aralık 2026); +1 'Bu sürümde ne değişti' (yol haritası 23). L5: K4 kartındaki elle aşım formu ve 'Eser başı ücretli model üst sınırı' alanı kalktı (aşımı Meczup sorar; soru 7). L19: bağlantılar tek pencerede; Bağlantılar ayrı pencereye çıktı (+1), 'Model bağlantıları' ve 'Ses dökümü tarifesi' pencereleri Bağlantılar → Model satırına indi (−2). L18: iki eski sanal portföyün 5 formu gitti, finans masasına strateji denemesi formu geldi (106 → 102)."
+   "form": 101,
+   "not": "Yol haritası 22 başlangıcı 47 pencere (14 Aralık 2026); +1 'Bu sürümde ne değişti' (yol haritası 23). L5: K4 kartındaki elle aşım formu ve 'Eser başı ücretli model üst sınırı' alanı kalktı (aşımı Meczup sorar; soru 7). L19: bağlantılar tek pencerede; Bağlantılar ayrı pencereye çıktı (+1), 'Model bağlantıları' ve 'Ses dökümü tarifesi' pencereleri Bağlantılar → Model satırına indi (−2). L18: iki eski sanal portföyün 5 formu gitti, finans masasına strateji denemesi formu geldi (106 → 102). L17: elle dublaj metni formu kalktı (102 → 101)."
   }
  ]
 }

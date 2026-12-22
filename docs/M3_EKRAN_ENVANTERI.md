@@ -2,15 +2,15 @@
 
 Bu dosya `python3 scripts/ekran_envanteri.py --md` ile üretilir; elle düzenleme. Kararlar `docs/m3_ekran_kararlari.json` içinde; `tablet/test/test_m3_ekran_envanteri.py` her öğenin sınıflandığını ve kaldırılanların geri gelmediğini denetler.
 
-Toplam **644** öğe (düğme, form, pencere, tarayıcı onay penceresi); M3'ten bu yana **98** öğe kalktı.
+Toplam **643** öğe (düğme, form, pencere, tarayıcı onay penceresi); M3'ten bu yana **98** öğe kalktı.
 
-Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35): M3 sonu (6db7f1d) **756** → M3b-2 **727** → M3b-3 **725** → M3b-4 **722** → M3b-5b **717** → M4 **714** → M6 **713** → M7 **712** → M8 **710** → M10 **709** → M11+M25 **707** → M13 **698** → M17-a **690** → M17-b **688** → M17-c1 **686** → M17-c2 **676** → M17-c3 **675** → M17-c4 **672** → M17-c5 **669** → M17-c6 **666** → M18-a **665** → M17-e1 **653** → M21-c **652** → L5 **651** → L19 **649** → L18 tek sanal portföy (eser içindeki iki portföy ekranı ve CSV strateji formu kalktı) **645** → L17 elle Suno briefi kalktı **644**.
+Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35): M3 sonu (6db7f1d) **756** → M3b-2 **727** → M3b-3 **725** → M3b-4 **722** → M3b-5b **717** → M4 **714** → M6 **713** → M7 **712** → M8 **710** → M10 **709** → M11+M25 **707** → M13 **698** → M17-a **690** → M17-b **688** → M17-c1 **686** → M17-c2 **676** → M17-c3 **675** → M17-c4 **672** → M17-c5 **669** → M17-c6 **666** → M18-a **665** → M17-e1 **653** → M21-c **652** → L5 **651** → L19 **649** → L18 tek sanal portföy (eser içindeki iki portföy ekranı ve CSV strateji formu kalktı) **645** → L17 elle Suno briefi kalktı **644** → L17 elle dublaj metni formu kalktı **643**.
 
-Ekran bütçesi, sürüm başına (yol haritası 22; önceki sürümü gerekçesiz aşamaz): 0.86-test.2 **47** pencere, **102** form.
+Ekran bütçesi, sürüm başına (yol haritası 22; önceki sürümü gerekçesiz aşamaz): 0.86-test.2 **47** pencere, **101** form.
 
 | Karar | Sayı | Anlamı |
 |---|---|---|
-| karar | 163 | Sahibin yargısı (onay, ret, düzeltme, yayın, harcama, silme, geri alınamaz iş). İ1'e göre ekranda kalır. |
+| karar | 162 | Sahibin yargısı (onay, ret, düzeltme, yayın, harcama, silme, geri alınamaz iş). İ1'e göre ekranda kalır. |
 | istek | 158 | Sahibin kendi başlattığı iş (görev, mesaj, dosya, not, yeni eser, kendi girdiği kayıt). Kalır. |
 | vazgeç | 67 | Geri al / Tamam / Şimdilik değil / İptal: İ1'in tek dokunuşla geri alma deseni. Kalır. |
 | gezinme | 119 | Bölüm açma, geri dönme, sekme. İş yapmaz; kalır. |
@@ -224,15 +224,14 @@ Ekran bütçesi, sürüm başına (yol haritası 22; önceki sürümü gerekçes
 | web/automation-studio.js:924 | düğme | Otomatik kurala dön | ayar | G36 |
 | web/automation-studio.js:940 | düğme | Dublajı kapat / Dublajı aç | ayar | G36 |
 | web/automation-studio.js:941 | düğme | Varsayılana dön | ayar | G36 |
-| web/automation-studio.js:952 | form | Global dublaj ses kaydı üret (WAV) | karar | G37 |
-| web/automation-studio.js:970 | düğme | WAV indir | çıktı | G34 |
-| web/automation-studio.js:989 | düğme | Geri al | vazgeç | G38 |
-| web/automation-studio.js:1027 | düğme | Tüm platformlarda güven | ayar | G36 |
-| web/automation-studio.js:1029 | düğme | Güveni geri çek | ayar | G36 |
-| web/automation-studio.js:1035 | düğme | Yeniden güven | ayar | G36 |
-| web/automation-studio.js:1066 | düğme | Kaldır | karar | G37 |
-| web/automation-studio.js:1073 | form | Kalıp ekle | ayar | G36 |
-| web/automation-studio.js:1083 | form | Eşiği kaydet | ayar | G36 |
+| web/automation-studio.js:971 | düğme | WAV indir | çıktı | G34 |
+| web/automation-studio.js:990 | düğme | Geri al | vazgeç | G38 |
+| web/automation-studio.js:1028 | düğme | Tüm platformlarda güven | ayar | G36 |
+| web/automation-studio.js:1030 | düğme | Güveni geri çek | ayar | G36 |
+| web/automation-studio.js:1036 | düğme | Yeniden güven | ayar | G36 |
+| web/automation-studio.js:1067 | düğme | Kaldır | karar | G37 |
+| web/automation-studio.js:1074 | form | Kalıp ekle | ayar | G36 |
+| web/automation-studio.js:1084 | form | Eşiği kaydet | ayar | G36 |
 | web/calisma.js:39 | düğme | «label» | istek | G33 |
 | web/calisma.js:72 | düğme | Son eser () «…» | istek | G33 |
 | web/calisma.js:78 | düğme | Başka eser · Başlat | karar | G37 |

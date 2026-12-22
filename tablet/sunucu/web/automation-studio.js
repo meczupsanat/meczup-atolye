@@ -946,23 +946,24 @@ function renderWorkAutomationCards(work, refresh) {
       dubControls
     );
     if (dubSetting.enabled) {
-      const langSel = studioSelect([['en', 'İngilizce (en)'], ['es', 'İspanyolca (es)'], ['de', 'Almanca (de)'], ['fr', 'Fransızca (fr)'], ['ar', 'Arapça (ar)']]);
-      const voiceSel = studioSelect([['Orus', 'Orus (Sakin / Derin)'], ['Kore', 'Kore (Dengeli)'], ['Puck', 'Puck (Canlı)'], ['Fenrir', 'Fenrir (Tok)']]);
-      const dubText = studioControl('textarea', {rows: 3, maxLength: 4000, placeholder: 'Dublajı üretilecek çevrilmiş konuşma metnini gir…', required: true});
-      const dubForm = studioForm('Global dublaj ses kaydı üret (WAV)', async () => {
-        const made = await api('/api/dublaj', {work: work.id, language: langSel.value, voice_name: voiceSel.value, text: dubText.value.trim()});
-        dubText.value = '';
-        notify(made.notice || 'Dublaj kaydı üretildi ve eser dosyalarına eklendi.');
-        if (refresh) await refresh();
-      });
-      // GEL-026-C4: dilin onaylı ses kimliği varsa o ses seçili gelir (üretimde de o korunur).
-      const kimlik = dubRes.ses_kimligi || {};
-      const syncVoice = () => { if (kimlik[langSel.value]) voiceSel.value = kimlik[langSel.value]; };
-      langSel.addEventListener('change', syncVoice);
-      syncVoice();
-      dubForm.form.append(studioField('Hedef dil', langSel), studioField('Ses karakteri', voiceSel),
-        studioField('Dublaj metni', dubText), dubForm.action);
-      dubBody.append(dubForm.form);
+      // L17 (Ö35): dublaj onaylanan bölüm çevirisinden kendiliğinden üretilir; elle metin formu yok.
+      const auto = dubRes.bolum || {};
+      if (!(auto.items || []).length) dubBody.append(element('p', 'Bölüm çevirisi onaylanınca dublajı kendim üretirim.', 'sub'));
+      const seen = new Set();
+      for (const item of auto.items || []) {
+        if (seen.has(item.language)) continue;
+        seen.add(item.language);
+        const voice = studioSelect((auto.voices || []).map(name => [name, name]));
+        voice.value = item.voice;
+        voice.addEventListener('change', async () => {
+          try {
+            const r = await api('/api/dublaj', {action: 'voice', work: work.id, language: item.language, voice_name: voice.value});
+            notify(r.notice);
+            if (refresh) await refresh();
+          } catch (error) { voice.value = item.voice; notify(error.message, true); }
+        });
+        dubBody.append(element('p', item.line), studioField('Dublajın sesi · ' + item.language, voice));
+      }
     }
     for (const d of dubRes.dubs || []) {
       const row = element('div', '', 'studio-actions-row');

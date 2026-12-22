@@ -191,6 +191,7 @@ import social_metrics
 import vade
 import community_sync
 import dubbing_studio
+import bolum_dublaj
 from youtube_test import PrivateTest, UploadOutcomeUnknown, video_id
 import social_posts
 import x_media
@@ -678,6 +679,7 @@ def initialize():
         platform_gundem.initialize(db)  # L21 (soru 5)
         community_sync.initialize(db)
         dubbing_studio.initialize(db)
+        bolum_dublaj.initialize(db)
         upgrade_guard.initialize(db)
         schedule_watch.initialize(db)
         owner_touch.initialize(db)
@@ -2270,6 +2272,38 @@ def suno_tick():
     suno_poll_due()
 
 
+DUB_LOCK = threading.Lock()
+DUB_TICK = [0.0]
+
+
+def dub_speak(text, voice, work, language):
+    return dubbing_studio.synthesize(API_KEY, text, voice, database=database, work=work,
+                                     purpose=f'Dublaj ({language})')
+
+
+def dub_cycle():
+    """L17 (Ö35): onaylanan bölüm çevirisinin dublajı kendiliğinden (yalnız dublajı açık eserde)."""
+    return bolum_dublaj.cycle(database, asset_root(), speak=dub_speak,
+                              on_error=lambda exc: background_failure('Bölüm dublajı', exc, location='dub_cycle'))
+
+
+def dub_tick():
+    """Dakikada bir bakar; ses üretimi uzun sürdüğü için kendi iş parçacığında, aynı anda tek üretim."""
+    now = time.monotonic()
+    if not API_KEY or now - DUB_TICK[0] < 60 or not DUB_LOCK.acquire(blocking=False):
+        return
+    DUB_TICK[0] = now
+
+    def run():
+        try:
+            dub_cycle()
+        except (sqlite3.Error, OSError, ValueError, RuntimeError) as exc:
+            background_failure('Bölüm dublajı', exc, location='dub_tick')
+        finally:
+            DUB_LOCK.release()
+    threading.Thread(target=run, daemon=True, name='bolum-dublaj').start()
+
+
 def mcp_connect(data):
     """Tek dokunuşla bağlan: keşif + istemci kaydı + yetki adresi (tarayıcı açar, dönüş kendiliğinden tamamlanır)."""
     started = mcp_tools.connect_start(data, redirect_uri=mcp_redirect_uri(), data_dir=DB.parent)
@@ -3017,7 +3051,7 @@ class Handler(BaseHTTPRequestHandler):
                     db,state=studio.field(query,'state',32,False),
                     platform=studio.field(query,'platform',32,False))
             if path=='/api/dublaj':
-                return dubbing_studio.listing(db,studio.field(query,'work',32))
+                return {**dubbing_studio.listing(db,studio.field(query,'work',32)),'bolum':bolum_dublaj.listing(db,query['work'])}
             if path=='/api/sahip-bekleyen':
                 # M15: telefonun sekme başlığı ve gizliyken seyrek yoklama (0 token). Görünürken sahip "bakıyor" sayılır.
                 if query.get('gorunur')=='1':
@@ -4248,6 +4282,12 @@ class Handler(BaseHTTPRequestHandler):
                 with database() as db:
                     db.execute('BEGIN IMMEDIATE')
                     return dubbing_studio.set_setting(db,studio.field(data,'work',32),data.get('enabled'))
+            if data.get('action')=='voice':  # L17: dublajın sesi değişir, yeniden üretilir
+                with database() as db:
+                    db.execute('BEGIN IMMEDIATE')
+                    result=bolum_dublaj.change_voice(db,studio.field(data,'work',32),studio.field(data,'language',12),studio.field(data,'voice_name',40))
+                DUB_TICK[0]=-60.0
+                return result
             return dubbing_studio.generate_dub_track(database,asset_root(),data,api_key=API_KEY)
         if path=='/api/dil':
             if self.phone_only:raise PermissionError('Dil ana cihazdan seçilir.')
@@ -6792,6 +6832,7 @@ def personal_worker(stop=None):
         except (sqlite3.Error,OSError,ValueError,RuntimeError) as exc:
             background_failure('Duran işler', exc, location='personal_worker')
         suno_tick()
+        dub_tick()
         stop.wait(1)
 
 
