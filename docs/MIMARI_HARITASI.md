@@ -31,6 +31,8 @@ Haricî platformlar / modeller
 | `tablet/sunucu/company_ops.py`, `delivery_review.py`, `delivery_lineage.py`, `phone_deliveries.py` | Ekip devirleri, sürümlü teslim incelemesi, telefonun kısıtlı onay yolu | Eski v1 / güncel v2 |
 | `tablet/sunucu/durable_files.py`, `backup_archive.py`, `archive_crypto.py`, `yedekle.py` | Yerel depolama, ZIP, manifest, kriptografik özel yedek | Boş hedefte restore |
 | `tablet/sunucu/kurgu_audio.py`, `kurgu_media.py`, `kurgu_subtitles.py`, `kurgu_roughcut.py` | PCM ses ölçümü, sahne/altyazı, A/B/C sesli kaba kurgu | Gerçek WAV + örnek |
+| `tablet/sunucu/flow_requests.py`, `flow_sound.py`, `cinecode_studio.py`, `kendi_kurgu.py`, `mp4_station.py`, `web/kendi-kurgu.js` | Flow sahneleri, klip sesi, sahne planı, kendiliğinden kurgu ve jüri, bilgisayar istasyonu | FFmpeg'li ve FFmpeg'siz (tablet) yol |
+| `tablet/sunucu/episode_translation.py`, `dubbing_studio.py`, `bolum_dublaj.py` | Bölüm çevirisi, dublaj ayarı ve sesi, onaylı çeviriden kendiliğinden dublaj | Bütçe, kota, ses kimliği |
 | `tablet/sunucu/document_word.py` | DOCX içe aktarma / biçim koruma ve metin dışa aktarımı | Şiir dizesi, italik |
 | `tablet/sunucu/agent_specialization.py`, `agent_evaluation.py`, `workspace_tools.py` | Ajan yöntemleri ve değerlendirme, oda/iş bağlamı | Örnekler ve kullanıcı onayı |
 | `tablet/sunucu/production.py`, `production_results.py`, `paid_requests.py`, `model_usage.py`, `media_adapters.py` | Model/üretim önizlemesi, izin/kota/maliyet, sonuç kurtarma | Dış çağrı tekilleştirmesi |
