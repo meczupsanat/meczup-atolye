@@ -59,6 +59,7 @@ import nightly_backup
 import upgrade_guard
 import dis_servisler
 import baglantilar
+import bilgi_kasasi
 import schedule_watch
 import device_power
 import owner_actions
@@ -691,6 +692,7 @@ def initialize():
         gece_ogrenme.initialize(db)  # GEL-026-B4: gece öğrenmesi
         import kutuphane
         kutuphane.initialize(db)  # GEL-026-B6: etiketli kütüphane + başarısız istem kara listesi
+        bilgi_kasasi.initialize(db)  # L23: klasörlerin içeriği kalıcı, aranabilir dizinde
         referans.initialize(db)  # GEL-026-B7: referanstan teknik (alınan kural olur, alınmayan not düşer)
         dis_servisler.initialize(db)
         if upgrade.get('legacy_trial'):
@@ -6327,8 +6329,10 @@ def research_worker(stop=None):
     from datetime import timedelta
     stop = stop if stop is not None else threading.Event()
     first_external_scan = True
+    bilgi_kasasi.AG.set()  # L23: odalar iş sırasında ağa ancak Atölye gerçekten çalışırken çıkar
     while not stop.is_set():
         yield_to_chat(stop)  # M13
+        kasa_tick(stop)
         gemini_catalog_tick()
         free_key_billing_tick()  # L5: ücretsiz anahtarın projesi faturasız mı
         try:
@@ -6370,6 +6374,16 @@ def research_worker(stop=None):
         except sqlite3.Error as exc:
             background_failure('Kaynak taraması', exc, location='research_worker')
         stop.wait(30)
+    bilgi_kasasi.AG.clear()
+
+
+def kasa_tick(stop=None):
+    """L23: yeni dosya, kayıtlı metin, onaylı sonuç ve işe yarar haber kasaya (aranabilir dizine) girer."""
+    try:
+        return bilgi_kasasi.tur(database, asset_root(), stop=stop)
+    except (sqlite3.Error, OSError, ValueError, RuntimeError) as exc:
+        background_failure('Bilgi kasası', exc, location='research_worker')
+        return 0
 
 
 KENDILIGINDEN_DENENDI = set()

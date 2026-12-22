@@ -23,6 +23,7 @@ import wave
 
 import agent_skills
 import autonomy_policy
+import bilgi_kasasi
 import autonomous_goals as goals
 import autonomous_steps as steps
 import company_ops
@@ -866,7 +867,6 @@ def _specialist_prompt(db, work, stage, goal_text, stage_index, total_stages, re
         'SELECT name,size,created FROM assets WHERE work=? AND url IS NULL ORDER BY created DESC LIMIT 20', (work,)
     )]
     import autonomy_policy
-    import character_engine
     work_perm = autonomy_policy.work_permission(db, work)
     full_text_allowed = bool(work_perm.get('allow_full_text_ai', True))
     source_excerpts = extract_pool_source_excerpts(db, root, work) if full_text_allowed else []
@@ -875,7 +875,6 @@ def _specialist_prompt(db, work, stage, goal_text, stage_index, total_stages, re
     # GEL-026-B5: eserin ve odanın ≤40 satırlık DURUM kartı (burada ne var, son karar, duran/sıradaki iş).
     durum = {k: v for k, v in room_files.refresh_status(db, root, work, room).items()} if root is not None else {
         'eser': room_files.status_text(db, work=work), 'oda': room_files.status_text(db, room=room)}
-    live_web_brief = character_engine.live_task_research_brief(db, room, agent, goal_text, stage['focus'])
     envelope = {
         'hiyerarsi': 'Kullanıcı -> Meczup -> Oda -> Ajan -> Oda -> Meczup -> Kullanıcı',
         'denetleyen_ust_akil': 'Meczup',
@@ -914,10 +913,6 @@ def _specialist_prompt(db, work, stage, goal_text, stage_index, total_stages, re
     if 'waits_for' in stage:
         envelope['bekledigi_odalar'] = ([room_files.ROOM_NAMES.get(r, r) for r in stage['waits_for']]
                                         or 'Yok: bu oda başka odanın teslimini beklemeden çalışır.')
-    if live_web_brief:  # GEL-026-D3: dış metin iç satırları tetikleyemez (CANARY)
-        import canary
-        envelope['anlik_guncel_web_arastirmasi'] = (canary.neutralize(live_web_brief) if isinstance(live_web_brief, str)
-                                                    else live_web_brief)
     if not full_text_allowed:
         envelope['tam_metin_gizlilik_kalkani'] = (
             'Tam metin koruması aktif (eser ayarı): Bu eserin tam şiir/DOCX/metin içeriği '
@@ -1488,12 +1483,12 @@ def stage_operations(db, root, work_id, st, goal_text, idx, total, ctx, *, revis
             stepped = bool(smaller and (info['smaller'] or info['local_template']))
             agent_cfg = dict(provider_cfg, model=smaller) if stepped else provider_cfg
             args = _model_op_args(db, work_id, st, prompt, provider_cfg=agent_cfg, inherits=inherits,
-                                  extra_input=32768 if k else 0)
+                                  extra_input=(32768 if k else 0) + bilgi_kasasi.RESERVE_BYTES)
             if args is None:
                 ops = []
                 break
             args.update({'_creative_preferences': pref, '_stage_meta': st, '_agent_step': step,
-                         'chain_previous': k > 0,
+                         'chain_previous': k > 0, '_kasa': True,  # L23: ajan yazmadan önce kasaya bakılır
                          '_learning': {'kind': info['kind'], 'level': info['level'], 'room': st['room'],
                                        'tier': 'cheap' if stepped else ('manual' if manual else picked['tier'])}})
             ops.append({'tool': 'model_draft', 'args': args})

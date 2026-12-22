@@ -2360,14 +2360,20 @@ _LIVE_RESEARCH_CUES = (
 )
 
 
+def wants_live_research(room, goal_text, stage_focus=''):
+    """Bu iş güncel haber ister mi: araştırma/strateji odası ya da talimatta güncellik ipucu (0 token)."""
+    low = f"{goal_text} {stage_focus}".lower().replace('i\u0307', 'i')
+    return room in _LIVE_RESEARCH_ROOMS or any(c in low for c in _LIVE_RESEARCH_CUES)
+
+
 def live_task_research_brief(db, room, agent, goal_text, stage_focus='', *, fetcher=None, now=None):
-    """On-demand $0 live web grounding during real task execution in atelier_hierarchy.
+    """On-demand $0 live web grounding during real task execution (L23: ``bilgi_kasasi.ise_basla``, odanın
+    yürütücüsünde; işi başlatan istekte ve yazma kilidinde değil).
     Triggers for research/strategy rooms or when goal asks for current/live info.
     Silently returns [] when offline or when external network is mocked/unavailable."""
     import re
     import studio_automation
-    low = f"{goal_text} {stage_focus}".lower().replace('i\u0307', 'i')
-    if room not in _LIVE_RESEARCH_ROOMS and not any(c in low for c in _LIVE_RESEARCH_CUES):
+    if not wants_live_research(room, goal_text, stage_focus):
         return []
     words = re.findall(r'[A-Za-zÇĞİÖŞÜçğıöşü0-9]{3,}', str(goal_text or ''))
     stop = {'için', 'icin', 'olan', 'gibi', 'daha', 'kadar', 'üzerine', 'uzerine', 'hakkında', 'hakkinda', 'hazırla', 'hazirla', 'yaz', 'yap', 'lütfen', 'lutfen', 'eseri', 'eser'}

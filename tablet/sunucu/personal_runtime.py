@@ -569,6 +569,15 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
                     args['effective_prompt']=inherit_previous(db,root,run['goal'],position,args['prompt_snapshot'],stage_sources(run,position))
                     db.execute('UPDATE personal_tool_operations SET args=? WHERE run=? AND position=? AND ordinal=?',(json.dumps(args,ensure_ascii=False,sort_keys=True),identity,position,operation['ordinal']))
             prompt=args.get('effective_prompt',args['prompt_snapshot'])
+            if args.get('_kasa') and args.get('_agent_step'):
+                # L23: oda işe başlarken önce kasaya bakar (dosya okuma ve ağ burada, kilit dışında). Bulunan metin
+                # adıma yazılır: yeniden denemede istem aynı kalır, ağa ikinci kez çıkılmaz.
+                if '_kasa_metni' not in args:
+                    import bilgi_kasasi
+                    args['_kasa_metni']=bilgi_kasasi.ise_basla(database,root,run,position,args,prompt)
+                    with database() as db:
+                        db.execute('UPDATE personal_tool_operations SET args=? WHERE run=? AND position=? AND ordinal=?',(json.dumps(args,ensure_ascii=False,sort_keys=True),identity,position,operation['ordinal']))
+                prompt+=args['_kasa_metni']
             if args.get('chain_previous'):
                 # S25-b: sonraki ajan (ve oda denetimi) aynı aşamadaki önceki ajanın teslimini görür.
                 with database() as db:
@@ -669,6 +678,9 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
                     else:
                         output={**output,'deliverable':True}
                     quality=production_quality.text(part)
+                    if args.get('_kasa_metni'):
+                        import bilgi_kasasi
+                        bilgi_kasasi.olc(db,identity,position,part)
                 else:
                     output=project_center.save_file(db,root,run['work'],'ajan-calisma-taslagi.txt',answer.encode(),room,agent)
                     quality=production_quality.text(answer)

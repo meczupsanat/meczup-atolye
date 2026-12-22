@@ -2,6 +2,7 @@
 from datetime import datetime, timezone
 from pathlib import Path
 import re
+import json
 import unittest
 from unittest.mock import patch
 
@@ -583,9 +584,22 @@ class Gel025LivingAgendaAndAutomationGapsTest(unittest.TestCase):
                 self.assertIn('Akustik Vokal Dengesi', prompt_text)
                 # Cross-work research_insight expertise carried automatically to brand-new work!
                 self.assertIn('Oda akustiği mikrofonda düşük gürültü', prompt_text)
-                # On-demand live task web research grounded the prompt!
-                self.assertIn('anlik_guncel_web_arastirmasi', prompt_text)
-                self.assertIn('Festival şartnamesi', prompt_text)
+                # L23 (L17 açık notu 9): haber araması istem kurulurken (işi başlatan istekte) değil, oda işe başlarken
+                # yapılır; istemi kasa tamamlar.
+                self.assertNotIn('anlik_guncel_web_arastirmasi', prompt_text)
+            import bilgi_kasasi
+            bilgi_kasasi.AG.set()
+            self.addCleanup(bilgi_kasasi.AG.clear)
+            material = bilgi_kasasi.ise_basla(
+                atolye.database, atolye.asset_root(),
+                {'id': 'l23', 'work': brand_new_work, 'contract': json.dumps(
+                    {'goal': '2027 kısa film festivali için güncel akustik beste taslağı hazırla'})}, 0,
+                {'_stage_meta': {'room': 'Müzisyen', 'focus': 'Güncel akustik düzenleme'},
+                 '_agent_step': {'agent': 'Müzisyen'}}, prompt_text)
+            bilgi_kasasi.AG.clear()
+            self.assertIn('anlik_guncel_web_arastirmasi', material)
+            self.assertIn('Festival şartnamesi', material)
+            with atolye.database() as db:
                 # And logged into Radar İz Defteri!
                 live_logs = [lg for lg in character_engine.list_radar_log(db, limit=10) if lg['source_kind'] == 'task_live_research']
                 self.assertGreaterEqual(len(live_logs), 1)
