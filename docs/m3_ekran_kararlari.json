@@ -920,6 +920,12 @@
    "pencere": 46,
    "form": 94,
    "not": "Yol haritası 22 başlangıcı 47 pencere (14 Aralık 2026); +1 'Bu sürümde ne değişti' (yol haritası 23). L5: K4 kartındaki elle aşım formu ve 'Eser başı ücretli model üst sınırı' alanı kalktı (aşımı Meczup sorar; soru 7). L19: bağlantılar tek pencerede; Bağlantılar ayrı pencereye çıktı (+1), 'Model bağlantıları' ve 'Ses dökümü tarifesi' pencereleri Bağlantılar → Model satırına indi (−2). L18: iki eski sanal portföyün 5 formu gitti, finans masasına strateji denemesi formu geldi (106 → 102). L17: elle dublaj metni formu kalktı (102 → 101). L20 ana ekran: hızlı yazma formu, dosya bırak penceresi, zincir başlatma ve yeni eser formları kalktı (form 101 → 98, pencere 47 → 46). L20 öteki ekranlar: rutin, %99, model bütçesi, uzak telefon ve kaynak formları kalktı ya da birleşti; iç içe elle bölümler düzleşti (form 98 → 94, pencere 46 → 46)."
+  },
+  {
+   "sürüm": "0.87-test.1",
+   "pencere": 46,
+   "form": 94,
+   "not": "2026-12-22 sürüm yükseltmesi; ekran değişmedi, sayılar L20 sonrasıyla aynı."
   }
  ]
 }

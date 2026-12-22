@@ -5,15 +5,15 @@
   "stable_branch": "main",
   "entry_point": "docs/00_BASLA.md",
   "current": {
-    "version": "0.86-test.2",
-    "version_code": 90,
+    "version": "0.87-test.1",
+    "version_code": 91,
     "application_id": "sanat.meczup.atolye",
     "status": "unsigned_candidate",
     "acceptance_level": "automated_python_browser_migration_ci_verified_device_acceptance_pending",
-    "base_source_commit": "a0365e7996c4b398c42e7bcf2ff9475e28c11aef",
+    "base_source_commit": "1fe81610a0ce71e974bbc4b8e700d7f298792f17",
     "source_application_commit": null,
-    "branch": "main",
-    "release_record": "docs/surumler/0.86-test.2.md",
+    "branch": "fix/kurulum-oncesi-20261216",
+    "release_record": "docs/surumler/0.87-test.1.md",
     "open_acceptance": "docs/SON_HAL.md",
     "signed_package": {
       "sha256": null,
@@ -30,21 +30,21 @@
       "python": "1844 test (CI, tzdata ile); yerelde tzdata paketi yoksa yalnız bir ortam testi düşer",
       "browser": "59/59 senaryo, gerçek Chrome + Playwright (run_browser.py)",
       "migration": "0.64 ve 0.83 (test.4 310dfd6, test.1 bee4ebb) → güncel, CI'da; temiz kurulumda 351 tablo (22 Aralık ölçümü)",
-      "android": "İmzasız APK her push'ta CI'da (android-unsigned.yml); kurulacak APK sürüm yükseltmeden sonra",
+      "android": "İmzasız APK her push'ta CI'da (android-unsigned.yml); kurulacak APK 0.87-test.1, bu dalın son yeşil koşusundaki meczup-unsigned-build",
       "source_checks": "check_project_memory (sayılar, tarih ve kurulu sürüm dahil), check_personal_coverage, node --check, ekran_envanteri"
     },
     "user_device_acceptance": {
-      "installed_and_opened": true,
+      "installed_and_opened": false,
       "full_functional_acceptance": false
     },
     "prior_draft_pr": 47,
-    "last_verified_source_commit": "ad0a51981f20905ab4e6ae4b4c93466e0b8a9264",
+    "last_verified_source_commit": "1fe81610a0ce71e974bbc4b8e700d7f298792f17",
     "installed_on_device": {
       "version": "0.86-test.2",
       "version_code": 90,
       "reported_by": "kullanıcı",
       "date": "2026-12-10",
-      "note": "MatePad; sahip kendi anahtarıyla imzaladı. 11 Aralık'ta temiz kuruldu. Kabul sihirbazı S6'da durdu. Kurulu olan main'deki 0.86-test.2 adayıdır; PR #56'nın düzeltmeleri cihazda yok."
+      "note": "MatePad; sahip kendi anahtarıyla imzaladı. 11 Aralık'ta temiz kuruldu. Kabul sihirbazı S6'da durdu. Kurulu olan main'deki 0.86-test.2 adayıdır; 0.87-test.1 (PR #56) henüz kurulmadı."
     }
   },
   "pointers": {
@@ -112,7 +112,7 @@
     "gel026_architecture_evolution": "docs/gelistirmeler/GEL-026-mimari-evrim-ve-esin-plani.md",
     "final_scope": "docs/SON_HAL.md"
   },
-  "next_action": "22 Aralık: kurulum öncesi düzeltme listesi (L1–L21, L23) fix/kurulum-oncesi-20261216 dalında, PR #56'da bitti; main'e alınmadı. Sıradaki: sürüm yükseltme (scripts/surum_yukselt.py) → imzasız APK (CI) → MatePad'de imza ve tek sefer kurulum (sahip) → S29 kabul sihirbazı. Kurulumdan sonra L22 ve S30-9.",
+  "next_action": "22 Aralık: 0.87-test.1 (kod 91) fix/kurulum-oncesi-20261216 dalında, PR #56'da; L1–L21 ve L23'ü taşır, main'e alınmadı. Sıradaki: MatePad'de Termux ile imza ve tek sefer kurulum (sahip; MECZUP_BRANCH=fix/kurulum-oncesi-20261216) → S29 kabul sihirbazı. Kurulumdan sonra L22 ve S30-9.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,

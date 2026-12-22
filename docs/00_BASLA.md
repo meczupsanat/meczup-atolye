@@ -1,8 +1,8 @@
 # Meczup Atölye — her araç için tek başlangıç noktası
 
-## 22 Aralık 2026 · kurulum öncesi düzeltmeler bitti (PR #56) — güncel
+## 22 Aralık 2026 · 0.87-test.1 kurulum adayı (PR #56) — güncel
 
-`main` 0.86-test.2 (kod 90, `bce5ef4`); tablette de 0.86-test.2 kurulu. Kurulum öncesi son incelemenin düzeltme listesi (L1–L21 ve L23) `fix/kurulum-oncesi-20261216` dalında, [PR #56](https://github.com/meczupsanat/meczup-atolye/pull/56)'da bitti; `main`e alınmadı. Test, ekran ve tablo sayıları [project-state.json](../project-state.json) `current.tests` içinde. L22 (kod sağlığı) kurulumdan sonra. Sırada: sürüm yükseltme → imzasız APK (CI) → tek sefer kurulum → kabul sihirbazı (S29). Sahibin elle yapacakları: [KURULUM](KURULUM.md#android-tablet).
+Güncel sürüm **0.87-test.1** (kod 91, imzalanmadı) — [sürüm kaydı](surumler/0.87-test.1.md). Dal `fix/kurulum-oncesi-20261216`, [PR #56](https://github.com/meczupsanat/meczup-atolye/pull/56); `main`e alınmadı. Kurulum öncesi son incelemenin düzeltme listesini (L1–L21 ve L23) taşır. `main` ve tablet 0.86-test.2'de (kod 90). Test, ekran ve tablo sayıları [project-state.json](../project-state.json) `current.tests` içinde. Sırada: MatePad'de Termux ile imza ve tek sefer kurulum (sahip; bu dal için `MECZUP_BRANCH=fix/kurulum-oncesi-20261216`) → kabul sihirbazı (S29). L22 (kod sağlığı) kurulumdan sonra. Sahibin elle yapacakları: [KURULUM](KURULUM.md#android-tablet).
 
 ## 15 Aralık 2026 · 0.86-test.2 `main`de (kod 90)
 
@@ -14,7 +14,7 @@ Sahibin "Uygula" kararıyla (15 Aralık) #49, depo düzeni dalı (#52) ve #50 me
 
 ## 12 Aralık 2026 · 0.86-test.2 `main`de (birleştirme sonrası planlanan durum)
 
-Aktif dal `main`. Güncel sürüm **0.86-test.2** (kod 90, imzalanmadı) — [sürüm kaydı](surumler/0.86-test.2.md). PR #49 merge commit ile, ardından depo düzeni PR'ı `main`e alındı ([ADR-026](KARAR_GUNLUGU.md)). `main` dışında yalnız `main`e girmemiş commit taşıyan 4 dal korunur (GEL-008, GEL-009, GEL-010, esin taraması); eski geri dönüş noktaları (`30f0257`, `2725c96`, `9bfc67e`) `main` geçmişinde, `arsiv/` etiketi açılamadı (ADR-026). Uygulama tablete temiz kuruldu (11 Aralık); S29 kabul sihirbazı sürüyor. Yeni iş `main`den açılan ayrı `fix/` veya `feature/` dalında, sürüm başına bir PR ile. Sıradaki: depo yeniden Private (sahip) → S29 kabulüne devam → bulunan sorunlar ayrı PR'larla.
+O dönemin dalı `main`, sürümü **0.86-test.2** (kod 90, imzalanmadı) — [sürüm kaydı](surumler/0.86-test.2.md). PR #49 merge commit ile, ardından depo düzeni PR'ı `main`e alındı ([ADR-026](KARAR_GUNLUGU.md)). `main` dışında yalnız `main`e girmemiş commit taşıyan 4 dal korunur (GEL-008, GEL-009, GEL-010, esin taraması); eski geri dönüş noktaları (`30f0257`, `2725c96`, `9bfc67e`) `main` geçmişinde, `arsiv/` etiketi açılamadı (ADR-026). Uygulama tablete temiz kuruldu (11 Aralık); S29 kabul sihirbazı sürüyor. Yeni iş `main`den açılan ayrı `fix/` veya `feature/` dalında, sürüm başına bir PR ile. Sıradaki: depo yeniden Private (sahip) → S29 kabulüne devam → bulunan sorunlar ayrı PR'larla.
 
 ## 9 Aralık 2026 · 0.86-test.2 Kapanış adayı
 

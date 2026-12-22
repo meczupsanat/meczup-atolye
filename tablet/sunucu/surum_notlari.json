@@ -1,6 +1,20 @@
 {
  "aciklama": "Yol haritası 23: sahibe görünen sürüm notları. Masa yeni sürümün ilk açılışında 'Bu sürümde ne değişti' penceresini bir kez gösterir. Satırlar sahibin dilinde yazılır: ne değişti, ona ne kazandırdı. Geliştirici ayrıntısı docs/surumler/<sürüm>.md içinde kalır.",
  "surumler": {
+  "0.87-test.1": [
+   "Oda haritası ekranın en geniş yeri; Meczup sohbeti haritanın üstünde açılan, taşınabilen bir pencere.",
+   "İş verdiğinde ara rapor gelmiyor; sonuç, işi verdiğin sohbete geliyor ve her işin tek onayı var.",
+   "Model bağlı değilse ya da kota dolduysa Meczup bunu tek satırla söylüyor, iş bekliyor ve sonra kendiliğinden sürüyor.",
+   "Yeni bir konu verdiğinde iş eski esere yapışmıyor; hangi esere ait olduğu belli değilse Meczup soruyor.",
+   "“Paylaş” deyince Meczup içeriğe uyan platformları seçiyor, atladığını nedeniyle söylüyor.",
+   "Taramayı tek oda yapıyor; Meczup’un elediği haber kaydedilmiyor, işe yarayan ilgili odaya gidiyor.",
+   "Odalar işe başlarken önce senin dosyalarına ve onayladığın işlere bakıyor; kaynağını bulamadığı bilgiyi ayrıca yazıyor.",
+   "Flow klipleri tamamlanınca Atölye videoyu kendisi kurguluyor; dublajı açık eserde onayladığın çeviriyi kendisi seslendiriyor.",
+   "Finans masası tablette de çalışıyor; Meczup’un önerileri sanal portföyde deneniyor, gerçek para kullanılmıyor.",
+   "Bütün hesapların ve servislerin Bağlantılar’da tek listede; her birinin tek “Bağla” düğmesi var.",
+   "Gece yedeğini yeni bir tablette aynı parolayla geri açabiliyorsun; parolayı Meczup soruyor.",
+   "Bundan sonraki sürümleri Bugün’deki “Güncelle” ile kurabiliyorsun; imza parolası yalnız ilk seferde soruluyor."
+  ],
   "0.86-test.2": [
    "Bir pencere yüklenemezse artık boş kalmıyor; nedeni pencerenin içinde tek satırla yazıyor.",
    "“Yerel işlem tamamlanamadı” yerine asıl neden yazıyor ve hata kendiliğinden Hata kaydına düşüyor.",
