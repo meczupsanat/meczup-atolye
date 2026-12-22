@@ -24,6 +24,7 @@ import wave
 import agent_skills
 import autonomy_policy
 import bilgi_kasasi
+import is_siniflari
 import autonomous_goals as goals
 import autonomous_steps as steps
 import company_ops
@@ -895,6 +896,9 @@ def _specialist_prompt(db, work, stage, goal_text, stage_index, total_stages, re
         'onceki_ogrenilen_dersler': lessons,
         'kaynak_kurali': bilgi_kasasi.CLAIM_RULE,  # L23: kaynağı olmayan iddia "doğrulanmalı"
     }
+    sinif = is_siniflari.kart(db, work, room)  # L23: aynı iş sınıfında sahibin verdiği düzeltmeler
+    if sinif:
+        envelope['is_sinifi'] = sinif
     recete = toplu_karar.room_card(db, work, room)  # GEL-026-C1: serinin son onaylı bölümünde bu odanın payı
     if recete:
         envelope['bolum_recetesi'] = recete
@@ -1730,6 +1734,7 @@ def launch_chain(database, root, data, *, api_key='', default_gemini_model='', m
                     meczup_routing.mark_auto_named(db, work_id)
                     work_source = {'source': 'new', 'why': meczup_routing.NAMED_WHY}
                 meczup_routing.adopt_new_work(db, work_id)
+                is_siniflari.yerlestir(db, work_id, goal_text)  # L23: benzer işlerin sınıfına kendiliğinden katılır
         work_row = dict(studio.work_row(db, work_id))
         chosen_tpl, stages, room_plan = build_stages(db, work_row, goal_text, route=route,
                                                      target_room=target_room, target_agent=target_agent,

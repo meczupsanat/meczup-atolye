@@ -384,7 +384,8 @@ def _related(db, work):
     if series:
         found |= {r['work'] for r in db.execute("SELECT work FROM project_profiles WHERE COALESCE(series,'')!=''")
                   if work_context.folded(agent_skills.series_of(db, r['work'])) == work_context.folded(series)}
-    return found
+    import is_siniflari
+    return found | is_siniflari.kardesler(db, work)
 
 
 def _may_leave(db, work):

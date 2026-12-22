@@ -255,7 +255,8 @@ def daily_brief(db, now=None):
         line = model_learning.weekly_line(db, now)
         if line:
             lines.append(line)
-        notices = model_learning.notices(db) + notices
+        import is_siniflari  # L23: benzer işler birikince belirginleşen iş sınıfı (Geri al)
+        notices = model_learning.notices(db) + is_siniflari.notices(db) + notices
         import owner_actions  # M4: uygulanan otomasyon önerisi (Geri al / Tamam)
         notices = owner_actions.notices(db) + notices
         import meczup_self  # M2c: karakter önerileri (Ekle / Hayır)

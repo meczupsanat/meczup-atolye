@@ -56,6 +56,7 @@ import kart_gorunum  # Yol haritası 21: görülüp geçilen kart
 import guncelleme  # Yol haritası 24: tek dokunuşla güncelleme
 import acceptance_wizard
 import acik_veri
+import is_siniflari
 import nightly_backup
 import upgrade_guard
 import dis_servisler
@@ -694,6 +695,7 @@ def initialize():
         import kutuphane
         kutuphane.initialize(db)  # GEL-026-B6: etiketli kütüphane + başarısız istem kara listesi
         bilgi_kasasi.initialize(db)  # L23: klasörlerin içeriği kalıcı, aranabilir dizinde
+        is_siniflari.initialize(db)  # L23: benzer işler birikince belirginleşen sınıflar
         acik_veri.initialize(db)  # L23: açık veri kapılarının istek sınırları
         referans.initialize(db)  # GEL-026-B7: referanstan teknik (alınan kural olur, alınmayan not düşer)
         dis_servisler.initialize(db)
@@ -4889,6 +4891,9 @@ class Handler(BaseHTTPRequestHandler):
                 if model_learning.owns(db, identity):  # M2c: öğrenilmiş iniş satırı (Geri al / Tamam)
                     db.execute('BEGIN IMMEDIATE')
                     return model_learning.decide(db, identity, 'undo' if data.get('action') == 'undo' else 'seen')
+                if is_siniflari.owns(db, identity):  # L23: belirginleşen iş sınıfı (Geri al / Tamam)
+                    db.execute('BEGIN IMMEDIATE')
+                    return is_siniflari.decide(db, identity, 'undo' if data.get('action') == 'undo' else 'seen')
                 if data.get('action') == 'undo':
                     return model_catalog.undo(db, identity, model_usage.rate_fingerprint)
                 if data.get('action') == 'accept':  # D14(c): resmî fiyatı kaydet (sahibin kararı)
@@ -6380,8 +6385,11 @@ def research_worker(stop=None):
 
 
 def kasa_tick(stop=None):
-    """L23: yeni dosya, kayıtlı metin, onaylı sonuç ve işe yarar haber kasaya (aranabilir dizine) girer."""
+    """L23: yeni dosya, kayıtlı metin, onaylı sonuç ve işe yarar haber kasaya (aranabilir dizine) girer; benzer
+    işler birikmişse iş sınıfı belirginleşir."""
     try:
+        with database() as db:
+            is_siniflari.tur(db)
         return bilgi_kasasi.tur(database, asset_root(), stop=stop)
     except (sqlite3.Error, OSError, ValueError, RuntimeError) as exc:
         background_failure('Bilgi kasası', exc, location='research_worker')

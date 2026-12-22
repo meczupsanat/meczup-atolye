@@ -458,18 +458,23 @@ def _shape(stages):
 def learned_plan(db, work_row, goal):
     """M2c (0 token): onaylı plan birikince benzer işte modele sormadan önceki plan.
 
-    "Benzer iş": bu eserde ya da aynı serinin eserlerinde, sayılar dışındaki kelimelerin en az üçte ikisi
+    "Benzer iş": bu eserde, aynı serinin ya da iş sınıfının (L23) eserlerinde, sayılar dışındaki kelimelerin en az üçte ikisi
     ortak ve sayı adedi aynı (Bölüm 3'ü üret ~ Bölüm 2'yi üret). Bu türün en son ``LEARN_AFTER`` işi aynı
     planla **düzeltmesiz** onaylanmış olmalı; arada sahibin geri aldığı ya da düzelttiği iş varsa seri
     bozulur, plan yine modelle kurulur (onay düşerse bir basamak geri). Nedenlerdeki eski sayılar yenisiyle
     değişir; Meczup'un işe özel notları taşınmaz."""
-    if not work_row or not (_has(db, 'hierarchy_chains') and _has(db, 'personal_runs')):
+    if not (_has(db, 'hierarchy_chains') and _has(db, 'personal_runs')):
+        return None
+    # L23: iş sınıfı — sınıfın eserleri aynı seri gibi sayılır; yeni eserde de (henüz açılmadan) sınıfın planı.
+    import is_siniflari
+    same = (_same_works(db, work_row) | is_siniflari.kardesler(db, work_row['id']) if work_row
+            else is_siniflari.benzer_isler(db, goal))
+    if not same:
         return None
     numbers = _NUMBER.findall(goal or '')
     words = _tokens(_NUMBER.sub(' ', goal or ''))
     if not words:
         return None
-    same = _same_works(db, work_row)
     marks = ','.join('?' * len(same))
     streak = []
     for r in db.execute(f"""SELECT c.state,c.revision_round,p.contract FROM hierarchy_chains c

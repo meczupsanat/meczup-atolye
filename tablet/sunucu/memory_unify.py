@@ -366,7 +366,8 @@ def linked_works(db):
         if (r['series'] or '').strip():
             out.append({'work': r['work'], 'title': r['title'], 'series': r['series'],
                         'automatic': r['state'] == 'auto_linked'})
-    return out
+    import is_siniflari  # L23: kendiliğinden belirginleşen iş sınıfı da aynı listede, aynı düğmeyle kaldırılır
+    return out + is_siniflari.baglar(db)
 
 
 def series_overview(db):
@@ -406,6 +407,11 @@ def unlink_series(db, data):
     studio.work_row(db, work)
     row = db.execute('SELECT series FROM project_profiles WHERE work=?', (work,)).fetchone()
     series = (row['series'] if row else '') or ''
+    if not series:
+        import is_siniflari
+        left = is_siniflari.cikar(db, work)
+        if left:
+            return {'work': work, 'series': left, 'state': 'declined'}
     if _reviews(db).get((work, _folded(series))) not in ('auto_linked', 'linked'):
         raise ValueError('Bu eserin seri bağı burada kurulmadı; eser profilinden değiştir.')
     _write_series(db, work, '')
