@@ -127,7 +127,7 @@ function renderAutonomySettingsSection(onReload) {
       element('summary', 'Cihaz Yeteneği & Bilgisayar Köprüsü (' + (hasFfmpeg ? 'Bilgisayar / FFmpeg hazır' : 'Tablet kipi · FFmpeg gerekmez') + ')'),
       element('p',
         hasFfmpeg
-          ? 'Bu cihazda FFmpeg ve masaüstü medya araçları hazır. "Videoyu hazırla" komutu yüksek kaliteli MP4 üretir.'
+          ? 'Bu cihazda FFmpeg ve masaüstü medya araçları hazır. 2.5D planların MP4’ünü Atölye kendisi kurgular.'
           : 'MatePad üzerinde FFmpeg veya masaüstü araçları aranmaz; 2.5D Canlı Sahne Stüdyosu doğrudan tablette sesli video üretir. İleride bilgisayar kullandığında aynı kod tabanında FFmpeg otomatik devreye girer.',
         'sub')
     );

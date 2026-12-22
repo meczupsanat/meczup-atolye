@@ -175,6 +175,9 @@ def _packages(db, titles, since):
         return 0
     for row in db.execute("SELECT run,work,goal,revision_round,supervisor FROM hierarchy_chains "
                           "WHERE state IN ('awaiting_owner_approval','awaiting_owner') AND updated>=?", (since,)).fetchall():
+        import kendi_kurgu
+        if kendi_kurgu.announced(db, row['run']):
+            continue  # L17: biten klip sohbete kendi satırıyla (izlenebilir) geldi
         goal = _goal_text(db, row['goal'])
         found = chain_keeper.result(db, row['run'], row['revision_round'])
         text = chain_keeper.result_message(found)

@@ -466,7 +466,13 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
   for (const turn of state.turns) {
     // Silsileyle haber: oda → Meczup → sen. Sahip mesajı yok; yalnız Meczup konuşur.
     // L8 (Ö12): işin sonucu bildirimden ayrı: "Meczup · sonuç" (sunucu `model` sütununa 'sonuc' yazar).
-    if (turn.mode === 'bildirim' && turn.model === 'sonuc') { renderTurn('Meczup · sonuç', turn.answer, turn.id, 'answer').classList.add('is-result'); continue; }
+    if (turn.mode === 'bildirim' && turn.model === 'sonuc') {
+      const result = renderTurn('Meczup · sonuç', turn.answer, turn.id, 'answer');
+      result.classList.add('is-result');
+      const film = state.videos?.[turn.request_id];  // L17: kurgulanan klip burada izlenir
+      if (film && !isPhone) result.append(resultVideo(film));
+      continue;
+    }
     if (turn.mode === 'bildirim') {
       const notice = renderTurn('Meczup · bildirim', turn.answer, turn.id, 'answer');
       notice.classList.add('is-notice');

@@ -192,6 +192,7 @@ import vade
 import community_sync
 import dubbing_studio
 import bolum_dublaj
+import kendi_kurgu
 from youtube_test import PrivateTest, UploadOutcomeUnknown, video_id
 import social_posts
 import x_media
@@ -305,7 +306,7 @@ STUDIO_GET.update(('/api/flow-istek','/api/suno','/api/finans-masasi'))
 STUDIO_POST.add('/api/finans-masasi')
 STUDIO_GET.add('/api/baglantilar')  # L19: bütün bağlantılar tek pencerede
 STUDIO_POST.add('/api/baglantilar')
-STUDIO_GET.update(('/api/dil','/api/dis-servisler','/api/guven','/api/oda-karnesi','/api/hafiza-katmanlari','/api/sosyal-hesaplar','/api/otonomi-kurallari','/api/karakter-akisi','/api/yorum-otomasyon','/api/dublaj','/api/telefon-uzak'))
+STUDIO_GET.update(('/api/kendi-kurgu','/api/dil','/api/dis-servisler','/api/guven','/api/oda-karnesi','/api/hafiza-katmanlari','/api/sosyal-hesaplar','/api/otonomi-kurallari','/api/karakter-akisi','/api/yorum-otomasyon','/api/dublaj','/api/telefon-uzak'))
 STUDIO_POST.update(('/api/dil','/api/ceviri','/api/dis-servisler','/api/guven','/api/hafiza-katmanlari','/api/sosyal-hesaplar','/api/otonomi-kurallari','/api/karakter-akisi','/api/yorum-otomasyon','/api/dublaj','/api/telefon-uzak'))
 PHONE_TEAM_READ = {'/api/telefon-teslimler','/api/telefon-teslim','/api/telefon-teslim-dosya'}
 PHONE_TEAM_POST = {'/api/telefon-teslim-karar'}
@@ -359,6 +360,7 @@ ASSETS = {
     '/personal-studio.js': ('personal-studio.js', 'text/javascript; charset=utf-8'),
     '/cinecode-player.js': ('cinecode-player.js', 'text/javascript; charset=utf-8'),
     '/flow.js': ('flow.js', 'text/javascript; charset=utf-8'),
+    '/kendi-kurgu.js': ('kendi-kurgu.js', 'text/javascript; charset=utf-8'),
     '/suno.js': ('suno.js', 'text/javascript; charset=utf-8'),
     '/finans.js': ('finans.js', 'text/javascript; charset=utf-8'),
     '/kabul.js': ('kabul.js', 'text/javascript; charset=utf-8'),
@@ -680,6 +682,7 @@ def initialize():
         community_sync.initialize(db)
         dubbing_studio.initialize(db)
         bolum_dublaj.initialize(db)
+        kendi_kurgu.initialize(db)
         upgrade_guard.initialize(db)
         schedule_watch.initialize(db)
         owner_touch.initialize(db)
@@ -2272,6 +2275,41 @@ def suno_tick():
     suno_poll_due()
 
 
+KURGU_LOCK = threading.Lock()
+KURGU_TICK = [0.0]
+
+
+def kurgu_jury(prompt, work):
+    return ask_gemini(jury_review_model(), prompt, work=work, purpose='6 Soruluk Görsel Jüri')
+
+
+def kurgu_cycle():
+    """L17 (Ö34): Flow sahneleri tamamlanan planı Atölye kendisi kurgular, jüriden geçirir, sonucu getirir."""
+    did = kendi_kurgu.cycle(database, asset_root(), listening=bool(API_KEY), jury=kurgu_jury if API_KEY else None,
+                            on_error=lambda exc: background_failure('Klip kurgusu', exc, location='kurgu_cycle'))
+    if did == 'bitir':
+        voice_sync()
+    return did
+
+
+def kurgu_tick():
+    """On saniyede bir bakar; kurgu uzun sürdüğü için kendi iş parçacığında, aynı anda tek kurgu."""
+    now = time.monotonic()
+    if now - KURGU_TICK[0] < 10 or not KURGU_LOCK.acquire(blocking=False):
+        return
+    KURGU_TICK[0] = now
+
+    def run():
+        try:
+            while kurgu_cycle():
+                pass
+        except (sqlite3.Error, OSError, ValueError, RuntimeError) as exc:
+            background_failure('Klip kurgusu', exc, location='kurgu_tick')
+        finally:
+            KURGU_LOCK.release()
+    threading.Thread(target=run, daemon=True, name='kendi-kurgu').start()
+
+
 DUB_LOCK = threading.Lock()
 DUB_TICK = [0.0]
 
@@ -3050,6 +3088,8 @@ class Handler(BaseHTTPRequestHandler):
                 return community_sync.listing(
                     db,state=studio.field(query,'state',32,False),
                     platform=studio.field(query,'platform',32,False))
+            if path=='/api/kendi-kurgu':
+                return {'record':kendi_kurgu.waiting_record(db)}
             if path=='/api/dublaj':
                 return {**dubbing_studio.listing(db,studio.field(query,'work',32)),'bolum':bolum_dublaj.listing(db,query['work'])}
             if path=='/api/sahip-bekleyen':
@@ -4461,6 +4501,12 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/api/cinecode-islem':
             action=studio.field(data,'action',32)
             with database() as db:
+                if action in ('record_take','record_drop'):  # L17: açık ekran klibi kendisi kaydeder
+                    if self.phone_only or getattr(self,'phone_session',False):raise PermissionError('Klip ana cihazda kaydedilir.')
+                    db.execute('BEGIN IMMEDIATE')
+                    work,board=studio.field(data,'work',32),studio.field(data,'storyboard',32)
+                    if action=='record_take':return kendi_kurgu.take(db,work,board)
+                    return kendi_kurgu.drop(db,asset_root(),work,board,studio.field(data,'reason',300,False) or 'bilinmeyen neden',retry=data.get('retry') is True)
                 if action=='beat_grid':
                     work=studio.field(data,'work',32);asset_id=studio.field(data,'audio_asset',32)
                     rec=project_center.asset(db,asset_root(),work,asset_id,cinecode_studio.MAX_WAV_BYTES)
@@ -5974,7 +6020,8 @@ class Handler(BaseHTTPRequestHandler):
                     with database() as db:
                         result = cinecode_studio.save_rendered_webm(
                             db, asset_root(), studio.field(q, 'work', 32), studio.field(q, 'storyboard', 32),
-                            raw_webm, room=q.get('room') or 'Kurgu', agent=q.get('agent') or 'Video Kurgucusu')
+                            raw_webm, room=q.get('room') or 'Kurgu', agent=q.get('agent') or 'Video Kurgucusu',
+                            version=int(q['version']) if str(q.get('version') or '').isdigit() else None)
                 else:
                     size = int(self.headers.get('Content-Length', '0'))
                     limit=1100000 if path in ('/api/bulten-aktar','/api/sahne-recetesi') else 250000 if path in ('/api/hiyerarsi-islem',) or path.startswith('/api/kisisel-calisma') else 50000
@@ -6833,6 +6880,7 @@ def personal_worker(stop=None):
             background_failure('Duran işler', exc, location='personal_worker')
         suno_tick()
         dub_tick()
+        kurgu_tick()
         stop.wait(1)
 
 

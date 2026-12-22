@@ -2511,3 +2511,10 @@ body.phone .phone-approval-body .flow-card-actions {
   background: rgb(20, 31, 43);
 }
 body.phone .phone-approval-body .flow-card-actions > .phone-check { flex: 1 1 100%; margin: 0; min-height: 44px; }
+
+/* L17: kendiliğinden kayıt ekran dışında çalışır; sohbetteki klip ekrana sığar. */
+.kendi-kurgu-host { position: fixed; left: -10000px; top: 0; width: 640px; pointer-events: none; }
+.result-video { margin-top: 8px; }
+.result-video-screen { position: fixed; inset: 0; z-index: 2000; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 12px; padding: 16px; background: rgba(5, 7, 13, .88); }
+.result-video-screen video { max-width: 100%; max-height: calc(100vh - 110px); border-radius: 8px; background: #05070d; }

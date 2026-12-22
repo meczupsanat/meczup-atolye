@@ -601,6 +601,7 @@ def storyboard_player_spec(db, root, work, storyboard_id):
         })
     return {
         'id': board['id'],
+        'version': board['version'],
         'work': work,
         'title': board['title'],
         'aspect': board['aspect'],
@@ -981,8 +982,9 @@ def render_mp4(db, root, work, storyboard_id, *, room='Kurgu', agent='Video Kurg
         saved = project_center.save_file(
             db, root, work, f"25d-kurgu-v{board['version']}.mp4",
             final_out.read_bytes(), room=room, agent=agent)
-    db.execute('UPDATE cinecode_storyboards SET rendered_mp4_asset=?,updated=? WHERE id=?',
-               (saved['asset'], studio.stamp(), board['id']))
+    # L17: kurgu sürerken sahne değiştiyse eski video yeni sürümün videosu sayılmaz.
+    db.execute('UPDATE cinecode_storyboards SET rendered_mp4_asset=?,updated=? WHERE id=? AND version=?',
+               (saved['asset'], studio.stamp(), board['id'], board['version']))
     return {
         'storyboard': get_storyboard(db, work, board['id']),
         'video': saved,
@@ -1018,8 +1020,9 @@ def _transcode_space(db, root, work, board, w, h, fps, loud, *, room, agent):
         probed = tools.probe(final_out)
         saved = project_center.save_file(db, root, work, f"3b-kurgu-v{board['version']}.mp4",
                                          final_out.read_bytes(), room=room, agent=agent)
-    db.execute('UPDATE cinecode_storyboards SET rendered_mp4_asset=?,updated=? WHERE id=?',
-               (saved['asset'], studio.stamp(), board['id']))
+    # L17: kurgu sürerken sahne değiştiyse eski video yeni sürümün videosu sayılmaz.
+    db.execute('UPDATE cinecode_storyboards SET rendered_mp4_asset=?,updated=? WHERE id=? AND version=?',
+               (saved['asset'], studio.stamp(), board['id'], board['version']))
     return {'storyboard': get_storyboard(db, work, board['id']), 'video': saved, 'probe': probed,
             'loudness_target': loud, 'atomic_write': True,
             'notice': f"3B mekânlı kayıt MP4’e çevrildi ({loud['label']}). Sanatsal kabul insan incelemesi bekler."}
@@ -1032,7 +1035,8 @@ def _has_audio(path):
         return False
 
 
-def save_rendered_webm(db, root, work, storyboard_id, raw_webm_bytes, *, room='Kurgu', agent='Video Kurgucusu'):
+def save_rendered_webm(db, root, work, storyboard_id, raw_webm_bytes, *, room='Kurgu', agent='Video Kurgucusu',
+                       version=None):
     """Tablette MediaRecorder ile kaydedilen 2.5D videoyu esere ve Kurgu Teslimler'e arşivler.
 
     S8: Cihaz MP4 (H.264 + AAC) kaydedebiliyorsa MP4 gelir ve doğrudan `rendered_mp4_asset` olur.
@@ -1041,6 +1045,8 @@ def save_rendered_webm(db, root, work, storyboard_id, raw_webm_bytes, *, room='K
     """
     studio.scope(db, {'work': work, 'room': room, 'agent': agent})
     board = get_storyboard(db, work, storyboard_id)
+    if version is not None and version != board['version']:
+        raise ValueError('Kayıt sürerken sahne planı değişti; video yeni planla yeniden kaydedilecek.')
     if not board['style_frames_approved']:
         raise ValueError('Video kaydı öncesi en az 2 örnek sahne karesini onaylayın.')
     import flow_requests
@@ -1183,7 +1189,7 @@ def _fmt_tc(ms):
     return f'{m:02d}:{s:04.1f}'
 
 
-def auto_ai_jury_review(db, root, data, model_call=None):
+def auto_ai_jury_review(db, root, data, model_call=None, fallback=True):
     """Run an automated 6-question visual jury evaluation (via Gemini when active, or honest local specialist critique)."""
     work = studio.field(data, 'work', 32)
     board = get_storyboard(db, work, studio.field(data, 'storyboard', 32))
@@ -1221,6 +1227,8 @@ def auto_ai_jury_review(db, root, data, model_call=None):
         except Exception:
             pass
 
+    if not fallback:  # L17: kendiliğinden kurguda modelsiz puan uydurulmaz
+        return None
     # Deterministic specialist audit when Gemini is offline
     has_audio = bool(board['audio_asset'])
     bar_aligned = any(s.get('bar_aligned') for s in scenes)

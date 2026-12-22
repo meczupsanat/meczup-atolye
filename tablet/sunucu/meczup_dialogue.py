@@ -76,7 +76,9 @@ def listing(db):
         for item in meczup_ihtiyac.items(db):
             if item['id'] in notices and notices[item['id']]:
                 owner_asks[notices[item['id']]]={k:item[k] for k in ('id','need_kind','apply_label','tablet_only')}
+    import kendi_kurgu  # L17: kurgulanan klip sonuç mesajının altında izlenir
     return {"intent_state":intent_state,
+            "videos":kendi_kurgu.videos(db,[t['request_id'] for t in turns if t.get('request_id')]),
             "owner_asks":owner_asks,
             "turns":list(reversed(turns)),
             "work_count":db.execute('SELECT COUNT(*) FROM works').fetchone()[0],

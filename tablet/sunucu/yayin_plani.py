@@ -79,6 +79,11 @@ def product(db, root, run_id, round_no):
                          (run_id, int(round_no or 1))).fetchone()
     text = (row['content'] or row['text']) if row else ''
     media, seen = [], set()
+    import kendi_kurgu  # L17: Flow işinin çıktısı kurgulanan klip (tek tek sahne klipleri değil)
+    film = kendi_kurgu.media(db, run_id)
+    if film:
+        media.append(film)
+        seen.add(film['asset'])
     positions = [r[0] for r in db.execute('SELECT position FROM autonomous_goal_steps WHERE goal=? ORDER BY position',
                                           (run['goal'],))] if _has(db, 'autonomous_goal_steps') else []
     for pos in positions:

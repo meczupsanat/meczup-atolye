@@ -795,13 +795,8 @@ function cinecodePane(work,localFiles,container){
      api('/api/cinecode-islem',{work:work.id,action:'preview_html',storyboard:board.id}).then(()=>load(board.id))
       .catch(error=>{const p=element('p',error.message,'studio-message');actionRow.append(p);});
     }
-    if(data.ffmpeg_available){
-     actionRow.append(
-      studioButton('Videoyu hazırla · Atomik MP4 (Bilgisayar FFmpeg)',async()=>{
-       const res=await api('/api/cinecode-islem',{work:work.id,action:'render_mp4',storyboard:board.id});notify(res.notice);await load(board.id);
-      })
-     );
-    }
+    // L17 (Ö34): videoyu Atölye kendisi kurgular (kendi_kurgu); ayrı "MP4 üret" düğmesi yok.
+    if(!board.rendered_mp4_asset&&!board.rendered_webm_asset&&!board.scenes.some(sc=>sc.source_kind==='flow_pending'))card.append(element('p','Klibi kendim kurguluyorum; bitince sohbete getiririm.','sub'));
    }
    if(board.rendered_webm_asset){
     actionRow.append(studioButton('Üretilen Sesli WebM Videoyu İndir',()=>downloadWorkAsset(board.rendered_webm_asset,'25d-sahne.webm')));

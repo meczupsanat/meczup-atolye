@@ -2,14 +2,17 @@
 // MatePad-native 2.5D Painted-Frame + Flow Clip Studio Player, 6-Frame Contact Sheet,
 // Audio-Envelope (Zarf) Reactive Amber Lamp, and FFmpeg-Free Offline Sound .webm Recorder.
 
-async function fetchAssetBlobUrl(assetId, expectedMime = '') {
+async function fetchAssetBlob(assetId, expectedMime = '') {
   const resp = await fetch(queryPath('/api/eser-indir', {id: assetId}), {
     headers: {Authorization: 'Bearer ' + token}
   });
   if (!resp.ok) throw new Error('Sahne medya dosyası yüklenemedi (' + assetId.slice(0, 8) + ').');
   const raw = await resp.blob();
-  const blob = expectedMime ? new Blob([raw], {type: expectedMime}) : raw;
-  return URL.createObjectURL(blob);
+  return expectedMime ? new Blob([raw], {type: expectedMime}) : raw;
+}
+
+async function fetchAssetBlobUrl(assetId, expectedMime = '') {
+  return URL.createObjectURL(await fetchAssetBlob(assetId, expectedMime));
 }
 
 // S26: Flow klibi kırparak sığdırılır (en-boy bozulmaz); bugüne kadar esnetiliyordu.
@@ -146,7 +149,8 @@ function renderCinecodeAt(ctx, canvas, spec, mediaEls, ms) {
   return env;
 }
 
-async function mountCinecodeLiveStudio(work, board, host, onUpdated) {
+// L17: `auto` verilirse oynatıcı görünmeden kurulur ve {record, close} döner (kendi-kurgu.js kendisi kaydeder).
+async function mountCinecodeLiveStudio(work, board, host, onUpdated, auto = null) {
   host.replaceChildren(element('p', '2.5D stüdyo sahnesi ve ses zarfı yükleniyor…', 'sub'));
   const blobUrls = [];
   let rafId = 0;
@@ -181,10 +185,13 @@ async function mountCinecodeLiveStudio(work, board, host, onUpdated) {
     const clipBlobs = new Map();
     const mediaEls = await Promise.all(spec.scenes.map(async (s, idx) => {
       if (s.source_kind === 'flow_pending' || !s.asset) return null;
-      const url = await fetchAssetBlobUrl(s.asset, s.mime);
+      const blob = await fetchAssetBlob(s.asset, s.mime);
+      const url = URL.createObjectURL(blob);
       blobUrls.push(url);
       if (s.source_kind === 'flow_clip') {
-        clipBlobs.set(idx, url);
+        // L17: kayıt sesi dosyanın kendisinden alınır; sayfanın güvenlik kuralı blob: adresini yeniden okutmaz (klip
+        // sesi ve ses katmanları tablet kaydına bu yüzden hiç girmiyordu).
+        clipBlobs.set(idx, blob);
         const v = document.createElement('video');
         v.src = url;
         v.muted = true;
@@ -239,11 +246,12 @@ async function mountCinecodeLiveStudio(work, board, host, onUpdated) {
 
     // S26-b: sahne ses katmanları (insan sesi / efekt) canlı oynatmada sahne başlayınca çalar.
     const layerEls = await Promise.all(spec.scenes.map(async s => Promise.all((s.layers || []).map(async layer => {
-      const url = await fetchAssetBlobUrl(layer.asset, 'audio/wav');
+      const blob = await fetchAssetBlob(layer.asset, 'audio/wav');
+      const url = URL.createObjectURL(blob);
       blobUrls.push(url);
       const a = new Audio(url);
       a.volume = Math.min(1, layer.gain || 0.6);
-      return {a, url, offset: layer.offset_ms || 0, gain: layer.gain || 0.6};
+      return {a, blob, offset: layer.offset_ms || 0, gain: layer.gain || 0.6};
     }))));
     let activeScene = -1;
     const activateScene = (i, ms, on) => {
@@ -414,7 +422,7 @@ async function mountCinecodeLiveStudio(work, board, host, onUpdated) {
     };
 
     const recStatus = element('p', '', 'sub');
-    const recBtn = studioButton('🎬 Tablette Sesli Video Üret', async () => {
+    const record = async () => {
       if (!spec.style_frames_approved) {
         throw new Error('Video kaydı öncesi en az 2 örnek sahne karesini onaylayın.');
       }
@@ -431,6 +439,9 @@ async function mountCinecodeLiveStudio(work, board, host, onUpdated) {
       recStatus.textContent = '2.5D sahne + ses gerçek zamanlı kaydediliyor…';
 
       let audioCtx = null;
+      let activeRecorder = null;
+      let wasHidden = false;
+      const noteHidden = () => { if (document.hidden) wasHidden = true; };
       try {
         const stream = canvas.captureStream(spec.fps || 24);
         // S26: şarkı + (istendiyse) Flow klibinin sesi şarkının altında + sahne ses katmanları tek karışımda.
@@ -445,8 +456,10 @@ async function mountCinecodeLiveStudio(work, board, host, onUpdated) {
           }
           const dest = audioCtx.createMediaStreamDestination();
           const t0 = audioCtx.currentTime + 0.05;
+          let scheduled = 0;
           const schedule = (buffer, at, until, gain, loop, mute = []) => {
             const src = audioCtx.createBufferSource();
+            scheduled += 1;
             src.buffer = buffer;
             src.loop = loop;
             const g = audioCtx.createGain();
@@ -463,23 +476,24 @@ async function mountCinecodeLiveStudio(work, board, host, onUpdated) {
           if (rawWavBuffer) schedule(await audioCtx.decodeAudioData(rawWavBuffer.slice(0)), 0, 0, 1, false);
           for (const [s, i] of mixClips) {
             try {
-              const raw = await (await fetch(clipBlobs.get(i))).arrayBuffer();
+              const raw = await clipBlobs.get(i).arrayBuffer();
               schedule(await audioCtx.decodeAudioData(raw), s.start_ms / 1000, s.end_ms / 1000, s.clip_gain || 1, true, s.clip_mute || []);
             } catch (_e) { /* klibin sesi çözülemezse sahne sessiz kalır */ }
           }
           for (const [i, list] of layerEls.entries()) {
             for (const x of list) {
               try {
-                const raw = await (await fetch(x.url)).arrayBuffer();
+                const raw = await x.blob.arrayBuffer();
                 schedule(await audioCtx.decodeAudioData(raw), (spec.scenes[i].start_ms + x.offset) / 1000,
                   spec.scenes[i].end_ms / 1000, x.gain, false);
               } catch (_e) {}
             }
           }
-          dest.stream.getAudioTracks().forEach(tr => stream.addTrack(tr));
+          // Hiç ses çözülemediyse boş ses izi eklenmez (kodlayıcı boş kayıt çıkarıyordu).
+          if (scheduled) dest.stream.getAudioTracks().forEach(tr => stream.addTrack(tr));
         }
         // S8: cihaz MP4 (H.264 + AAC) kaydedebiliyorsa MP4; yoksa WebM (MP4'ü eşli bilgisayar üretir).
-        const mime = cinecodeRecordingMime(withAudio);
+        const mime = cinecodeRecordingMime(stream.getAudioTracks().length > 0);
         const chunks = [];
         const recorder = new MediaRecorder(stream, mime ? {mimeType: mime, videoBitsPerSecond: 2_500_000} : {});
         recorder.ondataavailable = ev => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
@@ -489,10 +503,15 @@ async function mountCinecodeLiveStudio(work, board, host, onUpdated) {
         });
         mediaEls.forEach(m => { if (m && m.tagName === 'VIDEO') { m.currentTime = 0; m.play().catch(() => {}); } });
         recorder.start(250);
+        activeRecorder = recorder;
+        document.addEventListener('visibilitychange', noteHidden);
+        if (document.hidden) wasHidden = true;
         const startRec = performance.now();
-        await new Promise(resolve => {
+        await new Promise((resolve, reject) => {
           const stepRec = () => {
             const cur = performance.now() - startRec;
+            // Gizli sayfada kare çizilmez; donuk video yerine kayıt bırakılır, ekran dönünce baştan alınır.
+            if (auto && wasHidden) { reject(Object.assign(new Error('Ekran kapandı.'), {hidden: true})); return; }
             syncDraw(Math.min(spec.total_ms - 1, cur));
             recStatus.textContent = 'Kaydediliyor: ' + (Math.min(spec.total_ms, cur) / 1000).toFixed(1) + ' / ' + (spec.total_ms / 1000).toFixed(1) + ' sn';
             if (cur >= spec.total_ms) {
@@ -511,7 +530,7 @@ async function mountCinecodeLiveStudio(work, board, host, onUpdated) {
         if (!blob.size) throw new Error('Kayıt boş çıktı; cihaz WebView video kodlayıcısı bu çözünürlüğü desteklememiş olabilir.');
         recStatus.textContent = (blobType === 'video/mp4' ? 'MP4' : 'WebM') + ' video esere ve Kurgu Teslimler klasörüne arşivleniyor…';
         const uploadResp = await fetch(
-          queryPath('/api/cinecode-webm', {work: work.id, storyboard: board.id}),
+          queryPath('/api/cinecode-webm', {work: work.id, storyboard: board.id, ...(spec.version ? {version: spec.version} : {})}),
           {
             method: 'POST',
             headers: {
@@ -523,15 +542,18 @@ async function mountCinecodeLiveStudio(work, board, host, onUpdated) {
         );
         const saved = await uploadResp.json();
         if (!uploadResp.ok) throw new Error(saved.error || 'Video arşivlenemedi.');
-        notify(saved.notice || 'Sesli 2.5D video esere kaydedildi.');
+        if (!auto) notify(saved.notice || 'Sesli 2.5D video esere kaydedildi.');
         recStatus.textContent = 'Tamamlandı: ' + (saved.video?.name || '25d-sahne') + (saved.station ? ' · ' + saved.station : '');
         if (onUpdated) await onUpdated(board.id);
       } finally {
         recording = false;
         recBtn.disabled = false;
+        document.removeEventListener('visibilitychange', noteHidden);
+        if (activeRecorder && activeRecorder.state !== 'inactive') { try { activeRecorder.stop(); } catch (_e) {} }
         if (audioCtx) { try { await audioCtx.close(); } catch (_e) {} }
       }
-    });
+    };
+    const recBtn = studioButton('🎬 Tablette Sesli Video Üret', record);
 
     const closeBtn = studioButton('Canlı stüdyoyu kapat', () => {
       cleanup();
@@ -553,8 +575,10 @@ async function mountCinecodeLiveStudio(work, board, host, onUpdated) {
     syncDraw(0);
     try { drawContactSheet(); } catch (_e) { sheetHost.replaceChildren(); }
     rafId = requestAnimationFrame(tick);
+    return {record, close: () => { cleanup(); host.remove(); }};
   } catch (err) {
     cleanup();
+    if (auto) throw err;
     host.replaceChildren(element('p', err.message, 'studio-error'));
   }
 }

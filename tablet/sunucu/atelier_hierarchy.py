@@ -2358,7 +2358,7 @@ def escalate_to_meczup(database, root, data, *, api_key='', default_gemini_model
                 steps.complete(db, run['goal'], st['position'], ['Önceki aşama Meczup devrine aktarıldı.'])
         goal_info = goals.get(db, run['goal'])
         if goal_info['state'] != 'running':
-            db.execute("UPDATE autonomous_goals SET state='running',updated=? WHERE id=?", (studio.stamp(), run['goal']))
+            db.execute("UPDATE autonomous_goals SET state='running' WHERE id=?", (run['goal'],))
 
         # Add step & job & pending operation
         now_ts = studio.stamp()
@@ -2711,7 +2711,7 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
 
             goal_info = goals.get(db, run['goal'])
             if goal_info['state'] == 'completed':
-                db.execute("UPDATE autonomous_goals SET state='running',updated=? WHERE id=?", (studio.stamp(), run['goal']))
+                db.execute("UPDATE autonomous_goals SET state='running' WHERE id=?", (run['goal'],))
             target_step = all_steps[restart_pos]
             r_label = room_files.ROOM_NAMES.get(target_step['room'], target_step['room'])
             _log_event(db, run_id, work_id, 'Sen', 'Meczup', 'owner_to_meczup', 'revision_request', note)

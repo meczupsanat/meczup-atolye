@@ -267,6 +267,10 @@ def daily_brief(db, now=None):
         flow = flow_requests.brief(db)
         import flow_sound  # S26-b: ses yenilendi / efekt bekliyor satırları, ElevenLabs önerisi
         flow.update(flow_sound.brief(db))
+        import kendi_kurgu  # L17: tablette klibi açık ekran kaydeder
+        making = kendi_kurgu.waiting_record(db)
+        if making:
+            lines.append(f"“{making['title']}” klibini kurguluyorum ({making['seconds']} sn); bu ekran açık kaldıkça sürer, bitince sohbete getiririm.")
     except Exception:
         flow = {'requests': [], 'unmatched': [], 'sound': [], 'offer': None}
     try:
