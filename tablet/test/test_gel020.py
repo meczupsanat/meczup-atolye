@@ -132,6 +132,9 @@ class IntegratedProductionTest(unittest.TestCase):
         payload = {'work':self.work,'id':goal,'position':0,'model':key,'request_id':uuid.uuid4().hex}
         with patch.object(atolye, 'API_KEY', 'fake'), patch.object(atolye, 'ask_gemini', budgeted_gemini), \
              patch.object(atolye, 'gemini_request') as provider:
+            # L20 (soru 7): eser sınırı şart değil, aylık bütçe yeter; kayıtlı eski sınır sıfırsa çağrı yine olmaz.
+            with atolye.database() as db:
+                atolye.model_usage.save_budget(db, {'work':self.work, 'micros':0})
             self.reject('/api/otonom-hedef', {**payload,'action':'preview_model_draft'})
             with atolye.database() as db:
                 atolye.model_usage.save_budget(db, {'work':self.work, 'micros':100000})

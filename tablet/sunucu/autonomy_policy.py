@@ -456,7 +456,7 @@ def classify_action(db, kind, *, work='', cost_micros=0, text='', sensitivity=''
                 'subtitle_draft', 'translation_draft', 'local_25d_video', 'research_draft'):
         if cost_micros <= 0:
             return {'tier': 1, 'decision': 'auto', 'sensitivity': eff_sens, 'hits': hits,
-                    'reason': 'K4 Katman 1: Atölye içi iş kendiliğinden ilerler.'}
+                    'reason': 'Atölye içi iş kendiliğinden ilerler.'}
         # Paid brain call falls through to Layer 2 budget ceiling check
         kind = 'paid_model_call'
 
@@ -469,7 +469,7 @@ def classify_action(db, kind, *, work='', cost_micros=0, text='', sensitivity=''
             return {'tier': 3, 'decision': 'owner_required', 'sensitivity': eff_sens, 'hits': hits,
                     'reason': f'Aylık harcama tavanı (${m_cap/1e6:.2f}) aşılıyor; sahip onayı gerekir.'}
         return {'tier': 2, 'decision': 'auto', 'sensitivity': eff_sens, 'hits': hits,
-                'reason': 'K4 Katman 2: Onaylı harcama tavanı içinde kendiliğinden ilerler ve Muhasebe’ye yazılır.'}
+                'reason': 'Onaylı harcama tavanı içinde kendiliğinden ilerler ve Muhasebe’ye yazılır.'}
 
     # 6v (4 Aralık 2026): Suno üretimi onay beklemez (aylık Suno kredisi içinde Katman 2). %80 freni,
     # kalanı aşan ya da ek ücret çıkaran iş Katman 3. Kural tek yerde: suno_music.gate.
@@ -510,13 +510,13 @@ def classify_action(db, kind, *, work='', cost_micros=0, text='', sensitivity=''
                     'reason': 'Güven: ' + ev['label'] + ' · tek dokunuşla geri alınır.'}
         if not is_comment and pol['auto_publish_routine_posts']:
             return {'tier': 2, 'decision': 'meczup_approved', **base,
-                    'reason': 'K4 Kural Defteri: Rutin günlük paylaşım Meczup onayıyla takvime alınır.'}
+                    'reason': 'Rutin günlük paylaşım Meczup onayıyla takvime alınır.'}
         return {'tier': 3, 'decision': 'owner_required', **base,
                 'reason': trust_system.waiting_line(db, ev)}
 
     # Layer 3 — Irreversible / External actions always require owner approval
     return {'tier': 3, 'decision': 'owner_required', 'sensitivity': eff_sens, 'hits': hits,
-            'reason': 'K4 Katman 3: Dışarı çıkan veya geri alınamayan eylem sahip onayı ister.'}
+            'reason': 'Dışarı çıkan veya geri alınamayan eylem sahip onayı ister.'}
 
 
 def check_sealed_book_leak(db, work, public_text):

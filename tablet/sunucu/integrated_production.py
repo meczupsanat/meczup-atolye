@@ -121,8 +121,8 @@ def model_preview(db, data, model, secret):
     if not autonomous_goals.may_execute(db, goal, 'local_draft'):
         raise ValueError('Hedef taslak üretimine açık değil.')
     cap = model_usage.budget(db, work)
-    if not cap:
-        raise ValueError('Bu eser için pozitif Gemini USD bütçesi belirle.')
+    if not model_usage.allowance(db, work):
+        raise ValueError('Model bütçesi doldu; taslak hazırlanamadı.')
     if not model_usage.is_priced(model):
         raise ValueError('Tarifesi kayıtlı bir Gemini modeli seç.')
     candidate = next((row for row in autonomous_dispatch_queue.candidates(db, goal=goal)
@@ -142,5 +142,5 @@ def model_preview(db, data, model, secret):
                'required_phrases': data.get('required_phrases', [])}
     approval = hmac.new(secret.encode(), json.dumps(payload, sort_keys=True).encode(), hashlib.sha256).hexdigest()
     return {**payload, 'approval': approval,
-            'cost': 'Kesin tutar bilinmiyor. Eserin kayıtlı USD sınırı ve Gemini rezervasyonu uygulanır.',
+            'cost': 'Kesin tutar bilinmiyor. Aylık model bütçesi uygulanır.',
             'scope': 'Gösterilen hedef, görev, ilgili izinli hafıza, onaylı ilkeler, beceriler ve önceki teslim özeti paylaşılır. Ekli medya ve ham sohbet geçmişi gönderilmez.'}

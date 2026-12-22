@@ -437,6 +437,7 @@ def _cards(db,events):
 
 
 def listing(db,now=None):
+    import rutin_listesi
     now=instant(now);settings=dict(db.execute('SELECT * FROM studio_settings WHERE id=1').fetchone())
     events=studio.rows(db.execute(
         'SELECT e.*, COALESCE(r.reviewed,0) AS reviewed, COALESCE(r.keep,0) AS useful, '
@@ -444,7 +445,7 @@ def listing(db,now=None):
         'LEFT JOIN source_event_reads r ON r.event=e.id '
         'ORDER BY COALESCE(r.keep,0) DESC, e.updated DESC LIMIT 100'))
     events=_cards(db,events)
-    return {'settings':settings,'muted':muted(db,now),'service':'Yerel sunucu/Android hizmeti çalıştığı sürece; OS saat garantisi yok.',
+    return {'settings':settings,'muted':muted(db,now),'service':'Atölye açıkken kendiliğinden çalışır.','routines':rutin_listesi.rows(db,settings),
             'sources_line':sources_line(db,now),
             'feeds':studio.rows(db.execute('SELECT * FROM source_feeds')),'events':events,
             'jobs':studio.rows(db.execute('SELECT * FROM studio_jobs ORDER BY created DESC LIMIT 100')),

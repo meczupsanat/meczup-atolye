@@ -161,7 +161,7 @@ def call(database,identity,prompt,*,work='',subject='',expected_version=None,req
             if autonomy_policy.text_protected(db,work) and not autonomy_policy.gateway_allows_book_text(config):
                 raise ValueError(autonomy_policy.BOOK_CHANNEL_MESSAGE)
         cap=model_usage.budget(db,work)
-        if config['provider']!='local_openai' and not cap:raise ValueError('Bu model çağrısı için pozitif eser/genel USD bütçesi belirle.')
+        if config['provider']!='local_openai' and cap==0:raise ValueError('Bu eserin kayıtlı model sınırı sıfır.')
         maximum=0 if config['provider']=='local_openai' else bound(config,prompt)
         if maximum_approved is not None and maximum>maximum_approved:raise ValueError('Model rezervasyonu onaylı çalışma sınırını aşıyor.')
     if config['provider']=='local_openai':

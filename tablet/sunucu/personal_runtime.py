@@ -119,7 +119,7 @@ def model_context(db,work,room,agent,goal,kind,args,root=None):
     provider=args.get('provider','gemini');model=studio.field(args,'model',120)
     cap=model_usage.budget(db,work)
     free_ok=(provider=='gemini' and cap is None and model_usage.free_limit_active(db,'gemini_free'))
-    if not cap and not free_ok:raise ValueError('Bu eser için pozitif model bütçesi belirle.')
+    if not free_ok and not model_usage.allowance(db,work):raise ValueError('Bu ayın model bütçesi doldu.' if cap is None else 'Bu eserin kayıtlı model sınırı dolu.')
     if provider=='gateway':
         config=model_gateway.configuration(db,model)
         if not model_gateway.key(config['provider']):raise ValueError('Model hesabı bağlı değil.')
@@ -128,7 +128,7 @@ def model_context(db,work,room,agent,goal,kind,args,root=None):
         if not model_usage.is_priced(model):raise ValueError('Tarifesi kayıtlı Gemini modeli seç.')
         maximum=model_usage.estimate(model,len(prompt.encode())+512+(65792 if args.get('inherit_previous') else 0),model_usage.OUTPUT_LIMIT);version=1
     else:raise ValueError('Kayıtlı model sağlayıcısını seç.')
-    if cap is not None and maximum>cap:raise ValueError('Eser bütçesi bu model çağrısının rezervasyonuna yetmiyor.')
+    if not free_ok and maximum>model_usage.allowance(db,work):raise ValueError('Model bütçesinden kalan bu çağrıya yetmiyor.')
     return {**args,'provider':provider,'model':model,'model_version':version,
             **({'tariff_fingerprint':model_usage.rate_fingerprint(model)} if provider=='gemini' else {}),
             'prompt_snapshot':prompt,'maximum_micros':maximum,'work_budget_micros':cap}

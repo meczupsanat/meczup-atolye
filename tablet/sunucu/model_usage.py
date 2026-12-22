@@ -179,6 +179,22 @@ def budget(db, work):
     return row[0] if row else None
 
 
+NO_CEILING = 1_000_000_000_000
+
+
+def allowance(db, work):
+    """L20 (Ö57, soru 7): eser başına model sınırı yok; bir işin önünde aylık bütçeden kalan vardır.
+    Eskiden kaydedilmiş bir eser sınırı duruyorsa (Ayarlar'dan kaldırılana kadar) o geçerlidir."""
+    cap = budget(db, work)
+    if cap is not None:
+        spent = db.execute("SELECT COALESCE(SUM(micros),0) FROM model_usage WHERE work=? AND state!='Bütçe bekliyor'",
+                           (work,)).fetchone()[0]
+        return max(0, cap - spent)
+    import autonomy_policy
+    status = autonomy_policy.budget_status(db)
+    return max(0, status['cap_micros'] - status['spent_micros']) if status['cap_micros'] > 0 else NO_CEILING
+
+
 def save_budget(db, data):
     work = studio.field(data, 'work', 32, False)
     if work:
