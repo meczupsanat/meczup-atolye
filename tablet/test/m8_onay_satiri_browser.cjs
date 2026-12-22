@@ -45,6 +45,7 @@ finally:fx.doCleanups()
   await dock.locator('.acceptance-pill').waitFor();
 
   // 1) Masa notu: Sil → satır sorar; Vazgeç ve Esc notu korur; satırdaki Sil siler.
+  await page.locator('#meczup-peek').click();  // L20: Notlar sohbet penceresinde
   await page.locator('[data-desk-tab="notes"]').click();
   await page.locator('#note-text').fill('M8 deneme notu');
   await page.locator('#note-form button[type="submit"]').click();

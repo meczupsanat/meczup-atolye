@@ -611,8 +611,6 @@ body:not(.phone) .chat-header > div:first-child { touch-action: none; user-selec
   .studio-panel:not([data-dialog-style="chat"]) { padding: .7rem; }
   .studio-row { flex-wrap: wrap; }
 }
-
-#desk-dock { margin: 0 0 .9rem; }
 #desk-dock button[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); }
 #desk-close { position: absolute; left: .65rem; min-height: 44px; }
 #desk-titlebar { min-height: 46px; }
@@ -692,13 +690,11 @@ body.desk-ready main {
 .desk-ready #workspace { display: grid; grid-template-rows: minmax(0, 1fr) auto; height: 100%; }
 .desk-frame { display: flex; min-height: 0; position: relative; overflow: hidden; }
 .desk-stage { min-width: 0; min-height: 0; flex: 1; display: grid; grid-template-rows: auto auto minmax(0, 1fr); }
-#personal-home { grid-row:2; margin:0; padding:.6rem 1rem; border:0; border-radius:0; max-height:12rem; overflow:auto; }
 .desk-stage>.overview { grid-row:3; }
 .secondary-tools { position:relative; }
 .secondary-tools>summary { cursor:pointer; padding:.7rem; min-height:44px; }
 .secondary-tools[open] { z-index:8; background:#19232e; border:1px solid var(--line); border-radius:10px; padding:.3rem; }
 .secondary-tools[open]>button { display:block; width:100%; margin:.25rem 0; text-align:left; }
-#desk-dock { margin: 0; padding: .35rem .8rem; border-width: 0 0 1px; border-radius: 0; background: #111922; }
 body:not(.phone) .desk-stage .overview { min-height: 0; overflow: auto; }
 .desk-stage .map {
   display: flex; flex-direction: column; min-height: 100%; height: 100%;
@@ -768,12 +764,8 @@ body:not(.phone) .desk-stage .overview { min-height: 0; overflow: auto; }
 .desk-setting .setting-toggle { display: flex; align-items: center; gap: .6rem; min-height: 48px; margin-top: .35rem; cursor: pointer; }
 .desk-setting .setting-toggle input { width: 22px; height: 22px; margin: 0; flex: none; }
 #device-status:empty { display: none; }
-#desk-bottom { min-width: 0; max-height: 34dvh; overflow: auto; background: #17222d; border-top: 1px solid var(--line); padding: .6rem 1rem; }
-#desk-bottom nav, .bottom-row { display: flex; gap: .45rem; flex-wrap: wrap; align-items: center; }
-#desk-bottom nav { margin-bottom: .45rem; }
-#desk-bottom nav button[aria-pressed=true] { color: var(--gold); border-color: #9c835e; }
-.bottom-row > input, #bottom-flow-items { flex: 1 1 12rem; min-width: 0; }
-#bottom-flow-items { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
+ .bottom-row { display: flex; gap: .45rem; flex-wrap: wrap; align-items: center; }
+.bottom-row > input{ flex: 1 1 12rem; min-width: 0; }
 #note-list { max-height: 12rem; overflow: auto; margin: .4rem 0 0; padding-left: 1.2rem; }
 #note-list:empty { display: none; }
 #note-list li { overflow-wrap: anywhere; white-space: pre-wrap; padding: .25rem 0; }
@@ -805,32 +797,6 @@ body:not(.phone) .desk-stage .overview { min-height: 0; overflow: auto; }
 .personal-tool-result { display:flex; flex-direction:column; align-items:flex-start; gap:.6rem; margin:.5rem 0; }
 
 /* GEL-023 daily workspace. Gold marks active choices and primary actions. */
-body:not(.phone) #desk-bottom {
-  max-height: none;
-  overflow: visible;
-  padding: .35rem .85rem .65rem;
-  background: #111c25;
-}
-#desk-bottom > nav { gap: .25rem; margin-bottom: .25rem; }
-#desk-bottom > nav button {
-  padding: .4rem .8rem;
-  background: transparent;
-  border-color: transparent;
-  border-radius: 8px;
-  font-size: .9rem;
-}
-#chat-session-tabs { display: flex; flex-wrap: wrap; gap: .25rem; }
-#chat-session-tabs:empty { display: none; }
-.chat-session-tab {
-  padding: .3rem .65rem;
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  font-size: .86rem;
-}
-.chat-session-tab[aria-pressed=true] { color: var(--gold); border-bottom-color: var(--gold); }
 .chat-window-layer { display: contents; }
 .chat-frame {
   position: fixed;
@@ -884,17 +850,6 @@ body:not(.phone) #desk-bottom {
   color: #c5cdd3;
 }
 .chat-frame.is-minimized { height: auto !important; }
-.chat-frame.is-docked {
-  position: relative;
-  inset: auto;
-  width: 100%;
-  height: var(--chat-dock-height, 250px);
-  max-height: 70dvh;
-  border-radius: 12px;
-  box-shadow: none;
-  z-index: auto !important;
-}
-.chat-frame.is-docked > .window-titlebar { cursor: default; }
 .chat-window-body { flex: 1; min-height: 0; overflow: hidden; }
 .chat-panel {
   display: flex;
@@ -989,8 +944,6 @@ body:not(.phone) #desk-bottom {
 }
 .chat-selection-menu[hidden] { display: none; }
 .chat-selection-menu button { padding: .4rem .65rem; font-size: .85rem; border: 0; }
-.chat-dock-resize { height: 8px; flex-shrink: 0; cursor: ns-resize; touch-action: none; }
-.chat-dock-resize::after { content: ''; display: block; width: 44px; height: 3px; background: #66747e; margin: 2px auto; border-radius: 3px; }
 .desk-rail .today-header h1 { font-size: 1.7rem; }
 .desk-rail .today-header { padding: .75rem .8rem .2rem; }
 .desk-rail .today-actions { gap: .3rem; }
@@ -1050,9 +1003,6 @@ body:not(.phone) #desk-dock .secondary-tools[open] > button {
   background: transparent;
   border-color: transparent;
 }
-.personal-home > .section-head > h2 { font-size: 1.8rem; }
-.personal-home { padding: .8rem 1rem; }
-.personal-home .section-head > button { font-size: .9rem; padding: .4rem .75rem; }
 
 .chat-panel .chat-menu-body {
   max-height: min(48dvh, calc(var(--window-height, 580px) - 120px));
@@ -1246,21 +1196,12 @@ input:not([type=checkbox]):focus, textarea:focus, select:focus {
 .graph-hub:hover .graph-signature {
   transform: scale(1.03);
 }
-
-#desk-dock {
-  background: linear-gradient(180deg, #15202b 0%, #101821 100%);
-  box-shadow: 0 4px 16px rgba(4, 9, 16, .35);
-}
 body:not(.phone) #desk-dock > button {
   transition: background .16s ease, color .16s ease, transform .14s ease;
 }
 body:not(.phone) #desk-dock > button:hover {
   background: rgba(237, 196, 134, .10);
   color: #f8e2bd;
-}
-body:not(.phone) #desk-bottom {
-  background: linear-gradient(180deg, #14202b 0%, #0f1821 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 244, 224, .08), 0 -6px 20px rgba(4, 9, 15, .36);
 }
 .desk-rail {
   background: linear-gradient(180deg, #131d27 0%, #0e161f 100%);
@@ -1356,20 +1297,8 @@ body:not(.phone) #desk-bottom {
 .desk-stage {
   grid-template-rows: auto minmax(0, 1fr);
 }
-.desk-stage > #personal-home[hidden] {
-  display: none;
-}
 .desk-stage > .overview {
   grid-row: 2;
-}
-#desk-dock:not([hidden]) {
-  position: relative;
-  z-index: 30;
-  overflow: visible;
-  display: flex;
-  align-items: center;
-  gap: .4rem;
-  flex-wrap: wrap;
 }
 body:not(.phone) #desk-dock .secondary-tools {
   position: relative;
@@ -1443,35 +1372,6 @@ body:not(.phone) #desk-dock .secondary-tools-menu > button:hover {
   color: #f9e6c4;
   transform: none;
 }
-.dock-goal-group {
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: .55rem;
-  flex-wrap: wrap;
-}
-.dock-goal-status {
-  margin: 0;
-  font-size: .82rem;
-  color: var(--muted);
-  white-space: nowrap;
-}
-.dock-goal-status:empty {
-  display: none;
-}
-#desk-dock #start-personal-work {
-  min-height: 38px;
-  padding: .36rem .82rem;
-  font-size: .88rem;
-  border-radius: 9px;
-  border: 1px solid rgba(237, 196, 134, .34);
-  background: linear-gradient(180deg, rgba(46, 61, 76, .92) 0%, rgba(28, 40, 52, .96) 100%);
-  color: #f8e4c1;
-}
-#desk-dock #start-personal-work:hover {
-  border-color: rgba(237, 196, 134, .65);
-  background: linear-gradient(180deg, rgba(60, 77, 94, .95) 0%, rgba(36, 50, 64, .98) 100%);
-}
 
 /* Left sidebar (Bugün) clean stacked header & full-width readable controls */
 .desk-rail .today {
@@ -1544,55 +1444,6 @@ body:not(.phone) #desk-dock .secondary-tools-menu > button:hover {
 }
 
 /* Keep docked Meczup chat compact by default yet freely resizable up to 68dvh without clipping */
-body:not(.phone) #desk-bottom {
-  padding: .38rem .8rem;
-  max-height: 76dvh;
-  overflow: visible;
-}
-body:not(.phone) #desk-bottom nav {
-  margin-bottom: .28rem;
-}
-body:not(.phone) .chat-frame.is-docked {
-  height: var(--chat-dock-height, 196px);
-  max-height: 68dvh;
-  min-height: 150px;
-}
-body:not(.phone) .chat-frame.is-docked > .chat-dock-resize {
-  height: 16px;
-  display: grid;
-  place-items: center;
-}
-body:not(.phone) .chat-frame.is-docked > .chat-dock-resize::after {
-  width: 56px;
-  height: 4px;
-  margin: 0;
-  background: rgba(237, 196, 134, .42);
-}
-body:not(.phone) .chat-frame.is-docked > .window-titlebar {
-  padding: .16rem .55rem;
-  min-height: 28px;
-}
-body:not(.phone) .chat-frame.is-docked > .window-titlebar h2 {
-  font-size: .88rem;
-}
-body:not(.phone) .chat-frame.is-docked .chat-panel {
-  padding: .2rem .6rem .3rem;
-  gap: .16rem;
-}
-body:not(.phone) .chat-frame.is-docked .studio-transcript.chat-transcript {
-  min-height: 24px;
-  padding: .25rem .45rem;
-}
-body:not(.phone) .chat-frame.is-docked .chat-composer {
-  padding-top: .18rem;
-  max-height: calc(100% - 26px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-body:not(.phone) .chat-frame.is-docked .chat-composer > textarea {
-  min-height: 36px;
-  height: 40px;
-}
 .work-nav-primary {
   display: flex;
   flex-wrap: wrap;
@@ -1685,17 +1536,6 @@ body:not(.phone) .chat-frame.is-docked .chat-composer > textarea {
   justify-content: flex-end;
   min-width: 0;
 }
-.top-work-select {
-  width: auto;
-  max-width: min(14.5rem, 42vw);
-  min-height: 34px;
-  padding: .24rem .6rem;
-  border-radius: 99px;
-  font-size: .82rem;
-  background: linear-gradient(180deg, rgba(24, 36, 48, .92), rgba(15, 24, 34, .96));
-  border: 1px solid rgba(237, 196, 134, .34);
-  color: #f6e7ce;
-}
 .top-live-pill {
   display: inline-flex;
   align-items: center;
@@ -1723,7 +1563,7 @@ body:not(.phone) .chat-frame.is-docked .chat-composer > textarea {
   color: #fff0d1;
   box-shadow: 0 0 14px rgba(237, 196, 134, .24);
 }
-.phone .top-work-select, .phone .top-live-pill {
+ .phone .top-live-pill {
   display: none;
 }
 
@@ -1819,9 +1659,6 @@ body:not(.phone) main > #notice {
 }
 
 /* Distinct Meczup chat bubbles & roomy docked transcript on MatePad 1280x800 */
-body:not(.phone) .chat-frame.is-docked {
-  height: var(--chat-dock-height, 214px);
-}
 .chat-panel .meczup-dialogue-turn {
   border-radius: 12px;
   padding: .48rem .68rem;
@@ -1837,19 +1674,6 @@ body:not(.phone) .chat-frame.is-docked {
   margin-right: min(2rem, 6%);
   background: linear-gradient(160deg, rgba(48, 39, 28, .68), rgba(24, 33, 43, .92));
   border-color: rgba(237, 196, 134, .30);
-}
-body:not(.phone) .chat-frame.is-docked .meczup-action-bar {
-  gap: .22rem;
-  padding-bottom: .05rem;
-}
-body:not(.phone) .chat-frame.is-docked .meczup-action-bar > button,
-body:not(.phone) .chat-frame.is-docked .chat-connect-ai {
-  min-height: 26px;
-  padding: .12rem .5rem;
-  font-size: .75rem;
-}
-body:not(.phone) .chat-frame.is-docked .studio-transcript.chat-transcript {
-  min-height: 54px;
 }
 
 /* 2.5D Live Studio & 6-Frame Contact Sheet */
@@ -1905,9 +1729,6 @@ body:not(.phone) .chat-frame.is-docked .studio-transcript.chat-transcript {
 #active {
   display: none !important;
 }
-body:not(.phone) #desk-dock .dock-goal-status {
-  display: none !important;
-}
 .desk-stage .map.is-overview {
   padding: .32rem .42rem !important;
 }
@@ -1923,26 +1744,6 @@ body:not(.phone) #desk-dock .dock-goal-status {
 .desk-stage .map:not(.is-overview) > .section-head > h2 {
   font-size: 1.05rem;
   margin: 0 .35rem 0 0;
-}
-body:not(.phone) #chat-session-tabs:not(.has-multiple) {
-  display: none !important;
-}
-body:not(.phone) .chat-frame.is-docked {
-  position: relative;
-}
-body:not(.phone) .chat-frame.is-docked:not(.is-minimized) > .window-titlebar {
-  position: absolute;
-  top: 4px;
-  right: 8px;
-  z-index: 4;
-  padding: 0;
-  min-height: 0;
-  background: transparent;
-  border: 0;
-  box-shadow: none;
-}
-body:not(.phone) .chat-frame.is-docked:not(.is-minimized) > .window-titlebar > h2 {
-  display: none;
 }
 .phone .desk-stage .map {
   display: none !important;
@@ -2035,8 +1836,6 @@ body.phone #phone-unified-host .studio-actions-row {
 
 /* ===== S12 tasarım (3 Aralık 2026) ===== */
 /* (a) Boş sohbet yer kaplamaz: çerçeve yalnız yazma satırı kadar. */
-body:not(.phone) .chat-frame.is-docked.is-empty:not(.user-sized) { height: auto !important; min-height: 0; }
-.chat-frame.is-empty .chat-panel .chat-composer { border-top: 0; }
 /* (b) Yalnız "Dosya ekle" + yazma alanı + "Gönder". */
 .chat-panel .chat-composer .chat-entry-row {
   display: flex; align-items: flex-end; gap: .45rem; width: 100%; flex-basis: 100%;
@@ -2053,7 +1852,6 @@ body:not(.phone) .chat-frame.is-docked.is-empty:not(.user-sized) { height: auto 
 .chat-panel .chat-composer > details.chat-settings > summary {
   display: inline-flex; align-items: center; min-height: 32px; color: var(--muted); cursor: pointer;
 }
-body:not(.phone) .chat-frame.is-docked .chat-composer { max-height: none; }
 /* Meczup'un başlattığı/sorduğu iş, turun altında tek satır. */
 .chat-launch {
   display: flex; flex-wrap: wrap; align-items: center; gap: .45rem;
@@ -2074,7 +1872,7 @@ body:not(.phone) .chat-frame.is-docked .chat-composer { max-height: none; }
 }
 .top-model-pill[data-level="off"] { color: #f3dcb6; border-color: rgba(237, 196, 134, .45); background: rgba(48, 38, 24, .6); }
 .top-model-pill[data-level="warn"], .top-model-pill[data-level="over"] { color: #ffe0b0; border-color: rgba(233, 167, 90, .8); background: rgba(96, 56, 18, .7); }
-body:not(.phone) .top-live-pill, body:not(.phone) .top-work-select { min-height: 44px; font-size: .82rem; }
+body:not(.phone) .top-live-pill{ min-height: 44px; font-size: .82rem; }
 .phone .top-model-pill { display: none; }
 @keyframes s12-blink { 50% { opacity: .35; } }
 
@@ -2157,8 +1955,7 @@ body:not(.phone) .top-live-pill, body:not(.phone) .top-work-select { min-height:
 #phone-pairing button { min-height: 48px; }
 
 /* (i) Dokunma alanı ≥48 px (ana yüzey) ve küçük metinlerde okunur kontrast. */
-body:not(.phone) #desk-dock > button, body:not(.phone) #desk-dock .secondary-tools > summary,
-body:not(.phone) #desk-bottom > nav button, body:not(.phone) #start-personal-work { min-height: 48px; }
+body:not(.phone) #desk-dock > button, body:not(.phone) #desk-dock .secondary-tools > summary{ min-height: 48px; }
 .desk-rail .today-item { min-height: 48px; }
 .desk-rail .today-lane-head { min-height: 44px; display: flex; align-items: center; justify-content: space-between; }
 .rail-content > button { min-height: 48px; }
@@ -2175,7 +1972,6 @@ body:not(.phone) #desk-bottom > nav button, body:not(.phone) #start-personal-wor
   body:not(.phone) .top-live-pill { max-width: 100%; }
 }
 /* S12 düzeltmeleri: boş sohbette pencere düğmeleri "Gönder"in üstüne binmez; dar ekranda yazma alanı tam satır. */
-body:not(.phone) .chat-frame.is-docked.is-empty:not(.user-sized) > .window-titlebar { display: none !important; }
 @media (max-width: 520px) {
   .desk-stage .room-graph { min-height: 430px; }
   .chat-panel .chat-composer .chat-entry-row { flex-wrap: wrap; }
@@ -2190,8 +1986,7 @@ body:not(.phone) .chat-frame.is-docked.is-empty:not(.user-sized) > .window-title
   body:not(.phone) .top-status-bar::-webkit-scrollbar { display: none; }
 }
 /* S12 (i) kalan dokunma hedefleri */
-body:not(.phone) .top-live-pill, body:not(.phone) .top-work-select, body:not(.phone) .top-model-pill { min-height: 48px; }
-body:not(.phone) #desk-dock #start-personal-work { min-height: 48px; }
+body:not(.phone) .top-live-pill, body:not(.phone) .top-model-pill { min-height: 48px; }
 body:not(.phone) #desk-dock .secondary-tools-menu > button { min-height: 48px; }
 .desk-rail .today-actions select { min-height: 48px; }
 .chat-panel .chat-composer > details.chat-settings > summary { min-height: 44px; }
@@ -2300,6 +2095,7 @@ body.phone .phone-tabs span { font-size: .9rem; }
 .phone-chat-host[hidden], .phone-approvals[hidden] { display: none !important; }
 body.phone header.top { padding-top: .35rem; padding-bottom: .35rem; }
 body.phone .phone-chat-host .chat-frame.is-docked {
+  position: relative; inset: auto; width: 100%; box-shadow: none; z-index: auto !important;
   height: calc(100dvh - 205px - env(safe-area-inset-bottom)); max-height: none; min-height: 320px;
   border-radius: 12px;
 }
@@ -2376,7 +2172,7 @@ body.phone .phone-chat-host .chat-settings > summary { min-height: 48px; display
 
 /* S16 — kabul sihirbazı: engellemeyen kayan panel (Atölye'de gezinirken adım ekranda kalır). */
 .acceptance-dock {
-  position: fixed; left: var(--acceptance-left, 12px); bottom: var(--acceptance-bottom, 12px); z-index: 950;  /* M7-a: alt satırın üstünde */
+  position: fixed; left: var(--acceptance-left, 12px); bottom: var(--acceptance-bottom, 12px); z-index: 950;  /* yeri: kabul.js acceptanceReserve */
   width: min(380px, calc(100% - 24px)); max-height: min(70vh, calc(100dvh - var(--acceptance-bottom, 12px) - 24px)); overflow: auto;
   color: var(--text); background: #19232e; border: 1px solid var(--gold); border-radius: 16px;
   box-shadow: 0 10px 34px #0009; padding: .7rem .8rem;
@@ -2426,15 +2222,15 @@ body.acceptance-reserve:not(.phone) #desk-dialog[open]:not(.window-positioned) {
   width: min(520px, calc(100% - 24px)); box-shadow: 0 10px 34px #0009;
 }
 
-/* M12: telefonda sohbet ayarları yazma satırında ⚙; açılınca satırın üstünde katman, sohbet itilmez. */
-body.phone .chat-panel .chat-composer { position: relative; overflow: visible; }
-body.phone .chat-entry-row > details.chat-settings { flex: 0 0 auto; margin: 0; }
-body.phone .chat-entry-row > details.chat-settings > summary {
+/* M12 · L20: sohbet ayarları yazma satırında ⚙; açılınca satırın üstünde katman, sohbet itilmez. */
+.chat-panel .chat-composer { position: relative; overflow: visible; }
+.chat-entry-row > details.chat-settings { flex: 0 0 auto; margin: 0; }
+.chat-entry-row > details.chat-settings > summary {
   list-style: none; display: inline-flex; align-items: center; justify-content: center;
   min-width: 48px; min-height: 48px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer;
 }
-body.phone .chat-entry-row > details.chat-settings > summary::-webkit-details-marker { display: none; }
-body.phone .chat-entry-row > details.chat-settings[open] > .chat-settings-body {
+.chat-entry-row > details.chat-settings > summary::-webkit-details-marker { display: none; }
+.chat-entry-row > details.chat-settings[open] > .chat-settings-body {
   position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); z-index: 5; padding: .75rem;
   background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.45);
 }
@@ -2518,3 +2314,111 @@ body.phone .phone-approval-body .flow-card-actions > .phone-check { flex: 1 1 10
 .result-video-screen { position: fixed; inset: 0; z-index: 2000; display: flex; flex-direction: column; align-items: center;
   justify-content: center; gap: 12px; padding: 16px; background: rgba(5, 7, 13, .88); }
 .result-video-screen video { max-width: 100%; max-height: calc(100vh - 110px); border-radius: 8px; background: #05070d; }
+
+/* ===== L20: ana ekran =====
+   Oda haritası ekranın ana alanı. Altında tek satır: Meczup'un son sözü ve yazma alanı. Sohbet sahip açınca haritanın
+   üstünde taşınabilir pencere olur; harita yerinden oynamaz (alt satırın yeri ayrılı kalır). */
+.desk-ready { grid-template-columns: minmax(0, 1fr); }
+.desk-ready #workspace { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.desk-frame {
+  display: grid; min-height: 0; height: 100%; grid-template-rows: minmax(0, 1fr) 76px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.desk-frame > .desk-rail { grid-row: 1 / -1; }
+.desk-frame > #left-rail { grid-column: 1; }
+.desk-frame > #right-rail { grid-column: 3; }
+.desk-frame > .desk-stage { grid-area: 1 / 2; display: grid; grid-template-rows: minmax(0, 1fr); }
+.desk-stage > .overview { grid-row: 1; }
+.desk-stage .map.is-overview { padding: .5rem !important; }
+
+.desk-chat[hidden] { display: none; }
+.desk-chat:not(.is-open) {
+  grid-area: 2 / 2; display: flex; align-items: center; gap: .6rem; padding: 0 .75rem .55rem; min-width: 0;
+}
+.desk-chat:not(.is-open) :is(.window-titlebar, #bottom-notes, .chat-panel > :not(.chat-composer)),
+.desk-chat:not(.is-open) > .window-edge, .desk-chat.is-open > #meczup-peek { display: none; }
+#meczup-peek {
+  flex: 0 1 34%; min-width: 0; height: 60px; display: flex; flex-direction: column; justify-content: center; gap: .1rem;
+  padding: .3rem .9rem; border-radius: 16px; text-align: left; box-shadow: none; position: relative;
+}
+#meczup-peek > strong { color: var(--gold); font-size: .78rem; }
+#meczup-peek > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .9rem; color: #cbd5dc; }
+.desk-chat.is-new > #meczup-peek { border-color: var(--gold); }
+.desk-chat.is-new > #meczup-peek::after { content: ''; position: absolute; top: .55rem; right: .7rem; width: 9px; height: 9px; border-radius: 50%; background: var(--gold); }
+.desk-chat:not(.is-open) > #chat-dock-slot { flex: 1; min-width: 0; }
+
+.desk-chat.is-open {
+  position: fixed; right: 66px; bottom: 12px; width: min(460px, calc(100vw - 132px)); height: min(690px, calc(100dvh - 86px));
+  display: grid; grid-template-rows: auto minmax(0, 1fr); min-width: 0; min-height: 0; overflow: hidden;
+  border: 1px solid #53616c; border-radius: 16px; background: #14212b; box-shadow: 0 14px 48px #0009;
+}
+.desk-frame:has(#right-rail.is-open) .desk-chat.is-open:not(.window-positioned) { right: calc(18rem + 12px); }
+.desk-chat.is-open.window-positioned {
+  left: var(--window-left); top: var(--window-top); right: auto; bottom: auto; width: var(--window-width); height: var(--window-height);
+}
+.desk-chat > .window-titlebar { padding: .15rem .6rem; gap: .2rem; cursor: move; }
+.desk-chat > .window-titlebar button {
+  min-height: 48px; min-width: 48px; padding: .3rem .75rem; border: 0; background: none; box-shadow: none; color: var(--muted); font-size: .92rem;
+}
+.desk-chat > .window-titlebar button:hover { background: #ffffff0a; box-shadow: none; transform: none; }
+.desk-chat > .window-titlebar button[aria-pressed=true] { color: var(--gold); }
+.desk-chat > .window-titlebar .window-reset { order: 1; font-size: 1.05rem; }
+.desk-chat > .window-titlebar #meczup-close { order: 2; font-size: 1.3rem; color: var(--text); }
+.desk-chat.is-open > :is(#chat-dock-slot, #bottom-notes) { grid-row: 2; min-height: 0; min-width: 0; }
+.desk-chat > :is(#chat-dock-slot, #bottom-notes)[hidden] { display: none; }
+#bottom-notes { overflow: auto; padding: .6rem 1rem; }
+#chat-dock-slot > .chat-frame {
+  position: static; width: 100%; height: 100%; max-height: none; border: 0; border-radius: 0; box-shadow: none; background: none; overflow: visible;
+}
+#chat-dock-slot .window-titlebar { display: none; }
+#chat-dock-slot .chat-window-body { overflow: visible; }
+#chat-dock-slot .chat-panel { padding: 0; gap: .5rem; width: 100%; }
+#desk-bottom.is-open .chat-panel { padding: .3rem .8rem .8rem; }
+#chat-dock-slot .studio-transcript.chat-transcript { padding: .4rem .2rem; }
+
+/* Mesaj araçları ad satırında, simge olarak; mesaja ek satır açmaz. Dokunma alanı 48 px kalır. */
+.meczup-dialogue-turn { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.meczup-dialogue-turn > * { grid-column: 1 / -1; }
+.meczup-dialogue-turn > .meczup-dialogue-label { grid-area: 1 / 1; }
+.meczup-dialogue-turn > .chat-tools { grid-area: 1 / 2; margin: -10px -6px -8px 0; flex-wrap: nowrap; gap: 0; }
+.chat-tools button, .chat-tools button:hover { display: grid; place-items: center; padding: 0; width: 48px; border: 0; background: none; box-shadow: none; transform: none; }
+.simge svg { display: block; flex: none; pointer-events: none; }
+.brief-lines { margin: .2rem 0 .3rem; padding-left: 1.1rem; display: grid; gap: .25rem; line-height: 1.5; }
+
+/* Yazma alanı: pencerede metin üstte, araçlar ve Gönder altta; alt satırda hepsi tek sırada. */
+.chat-panel .chat-composer { border-top: 0; max-height: none; overflow: visible; }
+#chat-dock-slot .chat-entry-row {
+  flex-wrap: wrap; align-items: center; gap: .4rem; padding: .45rem; border: 1px solid rgba(116, 137, 152, .42);
+  border-radius: 16px; background: linear-gradient(180deg, #0d161f, #121e29);
+}
+#chat-dock-slot .chat-entry-row:focus-within { border-color: rgba(237, 196, 134, .7); }
+#chat-dock-slot .chat-entry-row > textarea {
+  order: -1; flex: 1 1 100%; height: 56px; min-height: 48px; border: 0; background: none; box-shadow: none; outline: 0; padding: .4rem .55rem;
+}
+#desk-bottom:not(.is-open) .chat-entry-row { flex-wrap: nowrap; height: 60px; padding: .3rem .4rem; }
+#desk-bottom:not(.is-open) .chat-entry-row > textarea { order: 0; flex: 1 1 0; min-width: 0; height: 48px; padding: .75rem .4rem; resize: none; overflow: hidden; white-space: nowrap; }
+#chat-dock-slot .chat-entry-row > button:not(.chat-send), #chat-dock-slot .chat-settings > summary {
+  background: none; border-color: transparent; box-shadow: none; color: #cbd5dc;
+}
+#chat-dock-slot .chat-entry-row > button:not(.chat-send):hover, #chat-dock-slot .chat-settings > summary:hover { background: #ffffff0d; color: #f3dcb6; }
+#chat-dock-slot .chat-entry-row > .simge { min-width: 48px; padding: 0; display: grid; place-items: center; }
+#chat-dock-slot .chat-entry-row > .chat-send { margin-left: auto; min-width: 6rem; }
+
+/* Araçlar üst çubukta; ayrı satır yok. */
+#desk-dock {
+  margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; display: flex; flex-wrap: nowrap;
+  align-items: center; gap: .15rem; position: relative; z-index: 30;
+}
+#desk-dock[hidden] { display: none; }
+body:not(.phone) .top { gap: .8rem; position: relative; z-index: 30; }
+body:not(.phone) .top-status-bar { margin-left: auto; flex-wrap: nowrap; }
+#desk-dock > *, #desk-dock summary { white-space: nowrap; }
+body:not(.phone) #desk-dock > button, body:not(.phone) #desk-dock .secondary-tools > summary { background: none; border-color: transparent; box-shadow: none; }
+.top-status-bar > * { flex: 0 1 auto; }
+.top-status-bar button { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+
+@media (max-width: 1099px) {
+  #meczup-peek { flex-basis: 26%; }
+  body:not(.phone) .top { flex-wrap: wrap; row-gap: .2rem; }
+  body:not(.phone) .top-status-bar { flex: 1 1 auto; justify-content: flex-end; }
+}

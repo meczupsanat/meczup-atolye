@@ -42,9 +42,9 @@ finally:stop.set();thread.join(2);fx.doCleanups()
  await page.getByText('Çalışma araçları',{exact:true}).click();assert.equal(await page.locator('#open-atlas').isVisible(),true);
  await page.getByText('Çalışma araçları',{exact:true}).click();
  if(process.env.MECZUP_082_ARTIFACT_DIR){fs.mkdirSync(process.env.MECZUP_082_ARTIFACT_DIR,{recursive:true});await page.screenshot({path:path.join(process.env.MECZUP_082_ARTIFACT_DIR,'personal-home.png'),fullPage:true});}
- await page.locator('#start-personal-work').click();
+ await page.evaluate(()=>showPersonalStudio());
  // M17-e: başlatma formları ekranın ortasında açık durmaz; tek kapalı "Elle seçenekler" altında.
- await page.getByRole('heading',{name:/Yaşayan Atölye/}).waitFor();
+ await page.getByRole('heading',{name:'Meczup’un yürüttükleri',exact:true}).waitFor();
  assert.equal(await page.getByLabel('Hedef',{exact:true}).isVisible(),false);
  assert.equal(await page.getByRole('button',{name:/Başla, Meczup Yönetsin/}).isVisible(),false);
  await page.locator('.studio-panel .elle-secenekler > summary').click();
@@ -69,7 +69,7 @@ finally:stop.set();thread.join(2);fx.doCleanups()
    const box=await page.locator('.studio-panel').evaluate(n=>({width:n.getBoundingClientRect().width,scroll:n.scrollWidth}));assert.ok(box.scroll<=box.width+3,JSON.stringify(box));
  }
  await page.evaluate(async()=>{deskDialog.close();await showMeczupChat();});
- await page.getByText('Sohbet ayarları',{exact:true}).click();
+ await page.locator('.chat-settings > summary[aria-label="Sohbet ayarları"]').click();
  assert.equal(await page.locator('#chat-dock-slot').getByLabel('Model',{exact:true}).isEnabled(),true);
  await page.locator('#chat-dock-slot').getByLabel('Meczup’a sohbet mesajı',{exact:true}).fill('Merhaba Meczup, sohbet edelim.');
  await page.getByRole('button',{name:'Gönder',exact:true}).click();
@@ -81,7 +81,7 @@ finally:stop.set();thread.join(2);fx.doCleanups()
  await page.waitForTimeout(4500);
  assert.equal(await page.getByRole('button',{name:'Bu içeriği modele gönder',exact:true}).count(),1);
  await page.getByRole('button',{name:'Bu içeriği modele gönder',exact:true}).click();
- await page.getByText('Ücretsiz taklit sağlayıcıyla Meczup sohbet yanıtı.',{exact:true}).waitFor();
+ await page.locator('#chat-dock-slot').getByText('Ücretsiz taklit sağlayıcıyla Meczup sohbet yanıtı.',{exact:true}).waitFor();
  assert.equal((await page.evaluate(w=>api('/api/ekip?work='+w),info.work)).jobs.length,1);
  await page.evaluate(async work=>{
    await api('/api/proje-islem',{work,action:'profile',request_id:newRequestId(),preferences:'Güncel görsel tercihi.',kind:'Video',series:'Sentetik bölüm'});

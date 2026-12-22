@@ -169,13 +169,9 @@ class MeczupDialogueTest(unittest.TestCase):
             page=response.read().decode()
         self.assertIn('src="/meczup-dialogue.js"',page)
         self.assertIn('Sohbeti aç',page)
-        self.assertIn('Yeni talimat',page)
-        with urlopen(Request(self.fx.address+'/masa.js'),timeout=5) as response:
-            source=response.read().decode()
-        block=source[source.index("byId('bottom-brief').addEventListener('submit'"):]
-        block=block[:block.index('});')+3]
-        self.assertIn('showMeczupChat(brief)',block)
-        self.assertNotIn('showComposer(true)',block)
+        # L20: ana ekranda tek yazma alanı Meczup'un kendisi; ayrı hızlı form ve talimat penceresi yok.
+        self.assertNotIn('bottom-brief',page)
+        self.assertNotIn('toggle-composer',page)
         with urlopen(Request(self.fx.address+'/meczup-dialogue.js'),timeout=5) as response:
             chat=response.read().decode()
         self.assertIn('chosenTextFrom',chat)

@@ -63,11 +63,9 @@ finally:fx.doCleanups()
   await chat.locator('.chat-context-chip').click();
   await chat.locator('.chat-context-menu').getByRole('button',{name:'Meczup seçsin',exact:true}).click();
   await page.waitForFunction(()=>!/Serbest/.test(document.querySelector('.chat-context-chip')?.textContent||''));
-  // "Bir hedef üzerinde çalış": odak yokken sessizce bir esere açılmaz; son eser = en son iş yürütülen.
-  await page.locator('#start-personal-work').click();
-  const choice=page.locator('.studio-panel .work-choice, dialog .work-choice').filter({hasText:'Hangi eser için?'}).last();
-  await choice.waitFor();
-  await choice.getByRole('button',{name:'Son eser (Eşik)',exact:true}).click();
+  // L20: "Süren işler" son iş yürütülen eserle açılır; işi başlatmaz, yalnız gösterir (hedef Meczup’a yazılır).
+  await page.evaluate(()=>showPersonalStudio());
+  await page.getByRole('heading',{name:'Süren işler',exact:true}).waitFor();
   const plan=page.locator('.room-plan').filter({hasText:'Görsel ve Kurgu, Müzik Atölyesi teslimini bekler'}).first();
   await plan.waitFor();
   assert.match(await plan.textContent(),/^Seçilen odalar: /);
@@ -79,7 +77,7 @@ finally:fx.doCleanups()
   await card.locator('.room-plan-row').getByRole('button',{name:'Geri al',exact:true}).click();
   await page.locator('.chain-package strong').filter({hasText:'Geri alındı'}).first().waitFor();
   assert.deepEqual(pageErrors,[]);
-  console.log('PASS: eser sorusu tek satır (son/başka/yeni), son eser seçimi, oda seçimi + bekleme satırı, hedef panelinde soru, kartta ajan seçimi + canlı durum + Geri al, Kaldığımız yer çipi + serbest sohbet');
+  console.log('PASS: eser sorusu tek satır (son/başka/yeni), son eser seçimi, oda seçimi + bekleme satırı, süren işler, kartta ajan seçimi + canlı durum + Geri al, Kaldığımız yer çipi + serbest sohbet');
  }finally{
   if(browser)await browser.close();
   fixture.kill('SIGTERM');

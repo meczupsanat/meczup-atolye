@@ -33,7 +33,9 @@ signal.pause()
   assert.equal(await md.locator('ol > li').count(),1);
   assert.equal(await md.locator('a').getAttribute('href'),'https://example.org/yol');
   assert.ok(!(await md.textContent()).includes('**'));
-  // Yarım kalan tek satır
+  // Yarım kalan tek satır (L20: sohbet penceresinde; kapalıyken alt satır haber verir)
+  assert.match(await page.locator('#meczup-peek').textContent(),/yarım kalan istek var/);
+  await page.locator('#meczup-peek').click();
   const line=page.locator('.chat-unresolved');
   assert.match(await line.textContent(),/Yarım kalan 1 istek · son: “Bölüm 2 için ne düşünüyorsun\?”/);
   assert.equal(await page.getByText('Bu isteğin durumunu kontrol et',{exact:true}).count(),0);

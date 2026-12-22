@@ -37,23 +37,9 @@ async function acceptanceLoad() {
 
 // ------------------------------------------------------------------ kayan panel
 
-// M7-a: panel (ve küçük hapı) alttaki çalışma satırının (sohbet, not, akış) üstüne binmesin: satırın
-// yüksekliği değiştikçe panel onun hemen üstüne oturur.
-function acceptanceKeepAboveBottom(dock) {
-  const bottom = document.getElementById('desk-bottom');
-  const place = () => {
-    const visible = bottom && !bottom.hidden && bottom.getBoundingClientRect().height > 0;
-    const covered = visible ? Math.max(0, window.innerHeight - bottom.getBoundingClientRect().top) : 0;
-    dock.style.setProperty('--acceptance-bottom', Math.round(covered + 12) + 'px');
-  };
-  place();
-  if (bottom && typeof ResizeObserver === 'function') new ResizeObserver(place).observe(bottom);
-  if (bottom && typeof MutationObserver === 'function') new MutationObserver(place).observe(bottom, {attributes: true, attributeFilter: ['hidden']});
-  window.addEventListener('resize', place);
-}
-
 // L14 (K2): panel ve hapı incelenen pencerenin üstüne binmez. Panel açık kenar rayının (Bugün / Ayarlar)
-// yanına oturur; açık pencere (Başlangıç hafızası, Eserler, Bağlantılar…) panelin kapladığı şeridi boş bırakıp
+// yanına, alttaki yazma satırının üstüne oturur (L20: Meczup’un penceresi sağda açılır, panel solda başlar). Açık
+// pencere (Başlangıç hafızası, Eserler, Bağlantılar…) panelin kapladığı şeridi boş bırakıp
 // kalan alanda açılır. Sahip pencereyi elle taşıdıysa (window-positioned) yerine dokunulmaz.
 function acceptanceReserve() {
   const dock = document.getElementById('acceptance-dock');
@@ -66,11 +52,14 @@ function acceptanceReserve() {
   if (!dock) return clear();
   const right = dock.classList.contains('acceptance-right');
   const rail = document.querySelector(right ? '.desk-rail.desk-rail-right' : '.desk-rail:not(.desk-rail-right)');
-  let inset = 12;
-  if (rail && rail.classList.contains('is-open')) {
+  const stage = document.getElementById('desk-stage')?.getBoundingClientRect();
+  let inset = 12, bottom = 12;
+  if (rail && rail.offsetWidth) {
     const box = rail.getBoundingClientRect();
     inset = Math.round((right ? window.innerWidth - box.left : box.right) + 12);
   }
+  if (stage?.height) bottom = Math.round(Math.max(0, window.innerHeight - stage.bottom) + 12);
+  dock.style.setProperty('--acceptance-bottom', bottom + 'px');
   dock.style.setProperty(right ? '--acceptance-right' : '--acceptance-left', inset + 'px');
   dock.style.removeProperty(right ? '--acceptance-left' : '--acceptance-right');
   if (dock.hidden || body.classList.contains('phone')) return clear();
@@ -84,7 +73,10 @@ function acceptanceReserve() {
 
 function acceptanceWatchPlace(dock) {
   const again = () => requestAnimationFrame(acceptanceReserve);
-  if (typeof ResizeObserver === 'function') new ResizeObserver(again).observe(dock);
+  if (typeof ResizeObserver === 'function') {
+    const sizes = new ResizeObserver(again);
+    for (const node of [dock, document.getElementById('desk-stage'), document.getElementById('desk-bottom')]) if (node) sizes.observe(node);
+  }
   if (typeof MutationObserver === 'function') {
     new MutationObserver(again).observe(dock, {attributes: true, attributeFilter: ['hidden', 'class']});
     for (const rail of document.querySelectorAll('.desk-rail')) {
@@ -103,7 +95,6 @@ function acceptanceDock() {
     dock.setAttribute('aria-label', 'Kabul sihirbazı');
     dock.hidden = true;
     document.body.append(dock);
-    acceptanceKeepAboveBottom(dock);
     acceptanceWatchPlace(dock);
   }
   dock.classList.toggle('acceptance-right', acceptancePref('side') === 'right');

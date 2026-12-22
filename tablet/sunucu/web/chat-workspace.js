@@ -14,17 +14,15 @@ const chatWorkspace = (() => {
   function focus(entry, autoFocus = true) {
     if (entry.docked && !(typeof isPhone !== 'undefined' && isPhone)) {
       byId('chat-dock-slot').hidden = false;
-      byId('bottom-brief').hidden = true;
-      byId('bottom-flow').hidden = true;
       byId('bottom-notes').hidden = true;
       for (const tab of document.querySelectorAll('[data-desk-tab]')) {
         tab.setAttribute('aria-pressed', String(tab.dataset.deskTab === 'brief'));
       }
     }
+    if (entry.docked && autoFocus && !(typeof isPhone !== 'undefined' && isPhone)) meczupWindow(true);
     entry.frame.style.zIndex = String(++zIndex);
     entry.body.hidden = false;
     entry.frame.classList.remove('is-minimized');
-    entry.tab.setAttribute('aria-pressed', 'true');
     if (autoFocus) entry.frame.querySelector('textarea[data-chat-input]')?.focus({preventScroll:true});
   }
 
@@ -57,39 +55,25 @@ const chatWorkspace = (() => {
         const minimized = !body.hidden;
         body.hidden = minimized;
         frame.classList.toggle('is-minimized', minimized);
-        tab.setAttribute('aria-pressed', String(!minimized));
       });
       minimize.setAttribute('aria-label', title + ' sohbetini küçült');
-      const syncSessionTabs = () => {
-        const tabsBar = byId('chat-session-tabs');
-        if (tabsBar) tabsBar.classList.toggle('has-multiple', entries.size > 1);
-      };
       const close = button('×', () => {
         entries.delete(key);
         frame.remove();
-        tab.remove();
-        syncSessionTabs();
-        if (docked) byId('bottom-brief').hidden = false;
       });
       close.setAttribute('aria-label', title + ' sohbetini kapat');
-      controls.append(minimize, close);
+      if (!docked) controls.append(minimize, close);  // L20: Meczup'un penceresi masa.js'te; küçülünce alt satır olur
       titlebar.append(label, controls);
       const body = element('div', '', 'chat-window-body');
-      const tab = button(title, () => focus(entry));
-      tab.className = 'chat-session-tab';
-      tab.setAttribute('aria-pressed', 'true');
-      byId('chat-session-tabs').append(tab);
-      entry = {frame, body, tab, titlebar, docked};
+      // L20 (Ö26): oda ve ajan sohbeti yalnız kendi penceresinde; ayrıca sekme açılmaz.
+      entry = {frame, body, titlebar, docked};
       entries.set(key, entry);
-      syncSessionTabs();
       frame.append(titlebar, body);
       frame.addEventListener('pointerdown', () => { frame.style.zIndex = String(++zIndex); });
       if (docked && dockSlot() !== byId('chat-dock-slot')) {
         dockSlot().append(frame);
       } else if (docked) {
         byId('chat-dock-slot').append(frame);
-        byId('bottom-brief').hidden = true;
-        installDockResize(frame);
       } else {
         layer.append(frame);
         const offset = (entries.size % 5) * 24;
@@ -111,60 +95,43 @@ const chatWorkspace = (() => {
     return panel;
   }
 
-  function installDockResize(frame) {
-    const handle = element('div', '', 'chat-dock-resize');
-    handle.tabIndex = 0;
-    handle.setAttribute('role', 'separator');
-    handle.setAttribute('aria-label', 'Meczup sohbet alanının yüksekliği');
-    handle.setAttribute('aria-orientation', 'horizontal');
-    frame.prepend(handle);
-    let gesture = null;
-    const paint = value => {
-      const height = Math.max(118, Math.min(value, window.innerHeight * 0.65));
-      frame.style.setProperty('--chat-dock-height', height + 'px');
-      handle.setAttribute('aria-valuenow', String(Math.round(height)));
-    };
-    try {
-      const saved = Number(localStorage.getItem('meczup-chat-dock-height'));
-      if (saved > 0) paint(saved);
-    } catch {}
-    const save = () => {
-      try { localStorage.setItem('meczup-chat-dock-height', String(frame.offsetHeight)); } catch {}
-    };
-    handle.addEventListener('pointerdown', event => {
-      if (event.button !== 0) return;
-      event.preventDefault();
-      gesture = {id:event.pointerId, y:event.clientY, height:frame.offsetHeight};
-      frame.classList.add('user-sized');  // S12 (a): elle boyutlandırma boş sohbet daralmasını geçersiz kılar
-      frame.classList.remove('is-minimized');
-      frame.querySelector('.chat-window-body').hidden = false;
-      handle.setPointerCapture(event.pointerId);
-    });
-    handle.addEventListener('pointermove', event => {
-      if (gesture?.id === event.pointerId) paint(gesture.height + gesture.y - event.clientY);
-    });
-    for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-      handle.addEventListener(name, () => { if (gesture) save(); gesture = null; });
+  // L20: Meczup sohbeti kapalıyken haritanın altında tek satır (son söz + yazma alanı), açılınca haritanın üstünde
+  // taşınabilir pencere. Atölye her açılışta haritayla başlar.
+  const meczupIsOpen = () => byId('desk-bottom').classList.contains('is-open');
+  function meczupWindow(open) {
+    const box = byId('desk-bottom');
+    if (box.hidden) return;
+    box.classList.toggle('is-open', open);
+    if (open) {
+      box.style.zIndex = String(++zIndex);
+      box.classList.remove('is-new');
+      const log = box.querySelector('.chat-transcript');
+      if (log) log.scrollTop = log.scrollHeight;
+      // Fare/klavyede yazmaya hazır; dokunmatikte ekran klavyesi kendiliğinden açılmaz.
+      if (!box.contains(document.activeElement)) {
+        const input = matchMedia('(any-pointer: fine)').matches && box.querySelector('textarea[data-chat-input]');
+        (input || byId('meczup-close')).focus({preventScroll:true});
+      }
+    } else {
+      box.style.zIndex = '';
+      if (byId('chat-dock-slot').hidden) document.querySelector('[data-desk-tab="brief"]').click();
     }
-    handle.addEventListener('keydown', event => {
-      if (!['ArrowUp', 'ArrowDown'].includes(event.key)) return;
-      event.preventDefault();
-      frame.classList.add('user-sized');
-      paint(frame.offsetHeight + (event.key === 'ArrowUp' ? 32 : -32));
-      save();
-    });
-    window.addEventListener('resize', () => {
-      // Boş ve elle boyutlanmamış sohbetin dar yüksekliği kaydedilmez; ilk mesajdan sonra normal boy döner.
-      const autoEmpty = frame.classList.contains('is-empty') && !frame.classList.contains('user-sized');
-      if (!frame.classList.contains('is-minimized') && !autoEmpty) paint(frame.offsetHeight);
-    });
+    byId('meczup-peek').setAttribute('aria-expanded', String(open));
   }
 
-  return {find, begin, has:key => entries.has(key), raise:node => { node.style.zIndex = String(++zIndex); }};
+  let lastSeen;
+  function meczupPeek(id, who, text) {
+    byId('meczup-peek').firstElementChild.textContent = who;
+    byId('meczup-peek-text').textContent = text;
+    if (lastSeen !== undefined && lastSeen !== id && !meczupIsOpen()) byId('desk-bottom').classList.add('is-new');
+    lastSeen = id;
+  }
+
+  return {find, begin, meczupWindow, meczupPeek, has:key => entries.has(key), raise:node => { node.style.zIndex = String(++zIndex); }};
 })();
 
 // Mesajdan talimata (S12 devamı, 3 Aralık kullanıcı kararı): fazladan kalıcı düğme yok.
-// * Her mesajın altında soluk ama hep görünür sıra: Kopyala · Seslendir · Talimata çevir · Seç ("⋯" yerine).
+// * Her mesajın ad satırında soluk ama hep görünür simgeler: Kopyala · Seslendir · Talimata çevir · Seç (L20: ayrı satır yok).
 // * Tek mesaj: "Talimata çevir" tek dokunuşla başlatır; altına "Geri al" düşer.
 // * Çok mesaj: dokunmatikte "Seç" ya da uzun basma; fare/klavyede Ctrl+tık tek tek, Shift+tık aralık; Esc bırakır.
 //   En az biri seçilince geçici şerit: "N mesaj · Derle · Talimata çevir"; seçim bitince kaybolur.
@@ -226,16 +193,16 @@ const chatTools = (() => {
     if (!('speechSynthesis' in window)) throw new Error('Bu cihazda seslendirme kullanılamıyor.');
     const wasMine = speaking === control;
     window.speechSynthesis.cancel();
-    if (speaking) speaking.textContent = 'Seslendir';
+    if (speaking) simgeli(speaking, 'seslendir', 'Seslendir');
     speaking = null;
     if (wasMine) return;
     const utterance = new SpeechSynthesisUtterance(text.slice(0, 4000));
     utterance.lang = 'tr-TR';
     utterance.onend = utterance.onerror = () => {
-      if (speaking === control) { control.textContent = 'Seslendir'; speaking = null; }
+      if (speaking === control) { simgeli(control, 'seslendir', 'Seslendir'); speaking = null; }
     };
     window.speechSynthesis.speak(utterance);
-    control.textContent = 'Durdur';
+    simgeli(control, 'durdur', 'Durdur');
     speaking = control;
   }
 
@@ -277,7 +244,7 @@ const chatTools = (() => {
         const on = picked.has(idOf(entry));
         entry.container.classList.toggle('is-picked', on);
         entry.pick.setAttribute('aria-pressed', String(on));
-        entry.pick.textContent = on ? 'Seçildi' : 'Seç';
+        simgeli(entry.pick, on ? 'secili' : 'sec', 'Seç');
       }
       const count = picked.size, pieces = parts.length;
       strip.hidden = !(count || pieces);
@@ -435,6 +402,10 @@ const chatTools = (() => {
       const pick = studioButton('Seç', () => { selecting = true; toggle(entry); });
       pick.setAttribute('aria-pressed', 'false');
       entry.pick = pick;
+      simgeli(copy, 'kopyala');
+      simgeli(say, 'seslendir');
+      simgeli(convert, 'talimat');
+      simgeli(pick, 'sec');
       row.append(copy, say, convert, pick);
       messages.push(entry);
 

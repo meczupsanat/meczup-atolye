@@ -39,10 +39,10 @@ finally:fx.doCleanups()
   await page.waitForFunction(()=>document.getElementById('connection').textContent==='Bağlı');
   const shots=process.env.MECZUP_082_ARTIFACT_DIR;
   // 1. Chain cards: plan line (0 token), owner report first, blocked report on the stopped chain.
-  await page.locator('#start-personal-work').click();
+  await page.evaluate(()=>showPersonalStudio());
   const cards=page.locator('.chain-package');await cards.first().waitFor();
   const done=cards.filter({hasText:'Son onayını bekliyor'});await done.waitFor();
-  assert.match(await done.locator('.orchestra-plan').textContent(),/Orkestra \(0 token\): Müzik.* E2×R3 · Başka eser \/ telifli malzeme/);
+  assert.match(await done.locator('.orchestra-plan').textContent(),/^Dikkat: .*Başka eser \/ telifli malzeme/);
   assert.match(await done.textContent(),/Ne oldu: 1 aşama tamamlandı; 1 aşama R3 \(yüksek risk\)\.[\s\S]*Sıradaki adım:/);
   const stopped=page.locator('.orchestra-blocked');await stopped.waitFor();
   assert.match(await stopped.textContent(),/Kurgu.* aşaması durdu: Kaynak dosya okunamadı[\s\S]*Sıradaki adım:/);

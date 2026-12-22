@@ -68,15 +68,16 @@ finally:fixture.doCleanups()
     assert.equal(await edit.getByLabel('Mesaj',{exact:true}).inputValue(),'Kurgu için ayrı taslak.');
     assert.equal(await meczup.getByLabel('Meczup’a sohbet mesajı',{exact:true}).inputValue(),'Meczup taslağı burada kalmalı.');
     await edit.getByLabel('Video Kurgucusu sohbetini küçült',{exact:true}).click();
-    await page.locator('#chat-session-tabs').getByRole('button',{name:'Müzisyen',exact:true}).click();
+    await page.evaluate(work => showConversation('Müzisyen','Müzisyen',work),info.work);
     await music.getByRole('button',{name:'Gönder',exact:true}).click();
     await music.getByText('Müzisyen için ayrı taslak.',{exact:true}).waitFor();
     assert.equal(await edit.locator('.chat-window-body').isVisible(),false);
-    await page.locator('#chat-session-tabs').getByRole('button',{name:'Video Kurgucusu',exact:true}).click();
+    // L20: ayrı sekme yok; odadan yeniden açınca aynı pencere ve taslak geri gelir.
+    await page.evaluate(work => showConversation('Kurgu','Video Kurgucusu',work),info.work);
     assert.equal(await edit.getByLabel('Mesaj',{exact:true}).inputValue(),'Kurgu için ayrı taslak.');
 
     // Exact partial text survives focus moving from selection to its action.
-    await page.locator('#chat-session-tabs').getByRole('button',{name:'Müzisyen',exact:true}).click();
+    await page.evaluate(work => showConversation('Müzisyen','Müzisyen',work),info.work);
     const source = music.locator('.chat-question').filter({hasText:'Önceki sohbet'});
     await source.evaluate(node => {
       const range = document.createRange();
@@ -133,10 +134,15 @@ finally:fixture.doCleanups()
     await page.mouse.move(box.x+box.width/2+90,box.y+40);
     await page.mouse.up();
     assert.equal(await edit.evaluate(node => node.classList.contains('window-positioned')),true);
-    const dockBefore = await meczup.evaluate(node => node.offsetHeight);
-    await page.getByRole('separator',{name:'Meczup sohbet alanının yüksekliği'}).focus();
-    await page.keyboard.press('ArrowUp');
-    assert.ok(await meczup.evaluate((node, prev) => node.offsetHeight >= prev + 24, dockBefore));
+    // L20: Meczup penceresi küçülünce haritanın altında tek satır olur; harita yerinden oynamaz.
+    const stage = () => page.locator('#desk-stage').evaluate(node => { const r=node.getBoundingClientRect(); return [r.x,r.y,r.width,r.height].join(); });
+    await page.evaluate(() => chatWorkspace.meczupWindow(true));
+    const stageOpen = await stage();
+    await page.locator('#meczup-close').click();
+    assert.equal(await stage(),stageOpen);
+    assert.ok(await page.locator('#desk-bottom').evaluate(node => node.offsetHeight) <= 80);
+    assert.equal(await meczup.getByLabel('Meczup’a sohbet mesajı',{exact:true}).isVisible(),true);
+    await page.evaluate(() => chatWorkspace.meczupWindow(true));
     await edit.getByLabel('Video Kurgucusu sohbetini kapat',{exact:true}).click();
     assert.equal(await page.locator('.chat-frame').count(),2);
     await page.evaluate(work => showConversation('Kurgu','Video Kurgucusu',work),info.work);

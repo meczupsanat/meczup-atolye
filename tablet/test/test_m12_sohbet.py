@@ -88,7 +88,7 @@ class SohbetTest(unittest.TestCase):
     def test_screen_sources(self):
         src = (WEB / 'meczup-dialogue.js').read_text(encoding='utf-8')
         for needle in ("message.value='';showEcho(typed);", 'function meczupMarkdown', "'Kimden kime: Sen → Meczup → '",
-                       "'Neden soruluyor: '", "chat_attach:'1'", "'chat-unresolved'", "setAttribute('aria-label', 'Sohbet ayarları')"):
+                       "'Neden soruluyor: '", "chat_attach:'1'", "'chat-unresolved'", "textContent = 'Sohbet ayarları'"):
             self.assertIn(needle, src)
         self.assertNotIn('innerHTML', src[src.index('function meczupInline'):src.index('function meczupLaunchCard')])
         self.assertNotIn("'Bu isteğin durumunu kontrol et'", src)

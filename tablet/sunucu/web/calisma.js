@@ -1890,7 +1890,10 @@ function todayReportSeen(items) {
 async function openTodayItem(item) {
   if (item.lane === 'running' && !isPhone) api('/api/kart-gorunum', {opened: item.kind}).catch(() => {});
   // M15: sohbet sorusu ve plan bekleyen iş sohbette doğar; dokununca sohbet açılır (karar satırdaki düğmelerde).
-  if ((item.kind === 'chat_offer' || item.kind === 'plan_wait' || item.kind === 'owner_need') && typeof showMeczupChat === 'function') return showMeczupChat('', true);
+  if ((item.kind === 'chat_offer' || item.kind === 'plan_wait' || item.kind === 'owner_need') && typeof showMeczupChat === 'function') {
+    if (!isPhone) chatWorkspace.meczupWindow(true);
+    return showMeczupChat('', true);
+  }
   if (item.kind === 'publication') return showPublication({}, item.id);
   if (item.kind === 'character_post' && typeof openTodayCharacterPost === 'function') return openTodayCharacterPost(item.id);
   if (item.kind === 'comment' && typeof openTodayComment === 'function') return openTodayComment(item.id);

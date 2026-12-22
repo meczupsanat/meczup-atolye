@@ -43,6 +43,7 @@
     'Meczup sohbeti':'Meczup chat', 'Meczup çalışma alanı':'Meczup workspace',
     'Meczup\'un onaylı kişisel çalışma ilkelerini de önizleyerek ekle':'Also add Meczup’s approved personal working principles, with a preview',
     'Meczup’a gönder':'Send to Meczup', 'Meczup’a sohbet mesajı':'Chat message to Meczup',
+    'Sohbeti küçült':'Minimise chat', 'Sohbeti aç':'Open chat', 'Meczup’la konuş veya bir iş ver…':'Talk to Meczup or give a task…',
     'Meczup’la konuş':'Talk to Meczup', 'Meczup’la konuş… Merhaba demek görev başlatmaz.':'Talk to Meczup… Saying hello starts no task.',
     'Meczup’un Hafızası':'Meczup’s Memory', 'Model durumu…':'Model status…',
     'Model ve platform bağlantıları':'Model and platform connections', 'Bağlantılar':'Connections', 'Ne yapılmasını istiyorsun?':'What do you want done?',

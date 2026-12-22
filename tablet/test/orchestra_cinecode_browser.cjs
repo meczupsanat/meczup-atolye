@@ -37,7 +37,7 @@ finally:fx.doCleanups()
   const activeTag=await page.evaluate(()=>document.activeElement?.tagName||'');
   assert.notEqual(activeTag,'TEXTAREA');
   assert.equal(await page.locator('#personal-home').isVisible(),false);
-  assert.equal(await page.locator('#desk-dock #start-personal-work').isVisible(),true);
+  assert.equal(await page.locator('#start-personal-work').count(),0,'L20: hedef Meczup’a yazılır, ayrı düğme yok');
   const beforeGraph=await page.locator('#room-graph').boundingBox();
   assert.ok(beforeGraph&&beforeGraph.height>=450,JSON.stringify(beforeGraph));
   await page.getByText('Çalışma araçları',{exact:true}).click();
@@ -58,15 +58,12 @@ finally:fx.doCleanups()
   // S12 (e): boş Bugün dört "0" yerine Meczup'un günlük özetini gösterir.
   assert.equal(todayText.includes('Meczup’un özeti'),true);
   await page.locator('#open-today').click();
-  // Verify Meczup chat dock resizes freely past 300px without #desk-bottom clipping
-  const dockHandle=page.getByRole('separator',{name:'Meczup sohbet alanının yüksekliği'});
-  await dockHandle.focus();
-  for(let i=0;i<6;i++) await page.keyboard.press('ArrowUp');
-  const resizedDock=await page.locator('.chat-frame.is-docked').boundingBox();
-  const bottomBox=await page.locator('#desk-bottom').boundingBox();
-  assert.ok(resizedDock&&resizedDock.height>=300,JSON.stringify(resizedDock));
-  assert.ok(bottomBox&&bottomBox.height>=resizedDock.height,JSON.stringify({resizedDock,bottomBox}));
-  for(let i=0;i<6;i++) await page.keyboard.press('ArrowDown');
+  // L20: sohbet penceresi açılınca konuşma tam boyda görünür (en az 300 px), küçülünce tek satıra iner.
+  await page.evaluate(()=>chatWorkspace.meczupWindow(true));
+  const openBox=await page.locator('#desk-bottom').boundingBox();
+  assert.ok(openBox.height>=500,JSON.stringify(openBox));
+  await page.locator('#meczup-close').click();
+  assert.ok((await page.locator('#desk-bottom').boundingBox()).height<=80);
 
   // Verify workless room/agent chat opens cleanly without 'Bu odaya erişim verilmiş bir eser ekle' wall.
   // M17 (GEL-026-A2): ayrı "Görev ver" yok; tek kutu + köşede model ("Otomatik").
@@ -108,8 +105,8 @@ finally:fx.doCleanups()
   assert.equal(chooser.isMultiple(),true);
   assert.equal(await page.getByRole('heading',{name:'Meczup’a dosya bırak',exact:true}).count(),0);
   // Eski düğmelerin açtığı ekranlar masadan erişilebilir kalır.
-  await page.locator('#start-personal-work').click();
-  await page.getByRole('heading',{name:'Meczup · Birlikte çalışalım',exact:true}).waitFor();
+  await page.evaluate(()=>showPersonalStudio());
+  await page.getByRole('heading',{name:'Süren işler',exact:true}).waitFor();
   await page.locator('#desk-close').click();
   // M3-soru (1): eski elle plan ekranı (Meczup Planı) kalktı; masada girişi yok.
   assert.equal(await page.locator('#open-meczup-plan').count(),0);

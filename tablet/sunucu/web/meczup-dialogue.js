@@ -187,7 +187,7 @@ function meczupVoiceButton(message) {
   if (!native && !mic && !(isPhone && Speech && window.isSecureContext)) return null;
   const control = studioButton('🎙', () => listen());
   control.classList.add('chat-voice');
-  control.setAttribute('aria-label', 'Sesle söyle');
+  simgeli(control, 'mikrofon', 'Sesle söyle');
   control.title = mic ? 'Sesle söyle (kaydedilir, yazıya çevrilip yazma satırına düşer)' : 'Sesle söyle (metin yazma satırına düşer)';
   control.setAttribute('aria-pressed', 'false');
   let recognizer = null;
@@ -395,10 +395,20 @@ function meczupWatch(version, panel, input) {
   meczupChatWatch = handle;
 }
 
+function meczupWelcome(brief) {
+  const card = element('article', '', 'meczup-dialogue-turn is-assistant is-brief');
+  card.append(element('strong', 'Meczup · Bugün', 'meczup-dialogue-label'),
+    element('p', brief.greeting || 'Merhaba.', 'meczup-dialogue-text'));
+  const list = element('ul', '', 'brief-lines');
+  for (const line of brief.lines || []) list.append(element('li', line));
+  if (list.children.length) card.append(list);
+  return card;
+}
+
 async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true) {
   if (!forceRefresh && chatWorkspace.find('meczup', seed, autoFocus)) return;
   const panel = chatWorkspace.begin('meczup', 'Meczup', true, !forceRefresh, autoFocus);
-  let state, library;
+  let state, library, brief = null;
   try {
     // S9: telefonda aynı sohbet; eser kitaplığı ana cihazda kalır (telefon yalnız sohbeti okur).
     // M3-soru (1): eski elle plan (Meczup Planı) kalktı; sohbet artık onaylı plan listesi yüklemez.
@@ -407,6 +417,8 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
       isPhone ? {works:[]} : api('/api/eserler')
     ]);
     [state, library] = loaded;
+    // L20: boş sohbette ekranın ortası boş kalmaz; Meczup günün özetiyle karşılar (telefondaki ilk mesajın aynısı).
+    if (!isPhone && !state.turns.length) brief = (await api('/api/bugun').catch(() => ({}))).brief || null;
   } catch (error) {
     if (panel.isConnected) {
       // M13: "Sohbeti yeniden yükle" yerine bağlantı gelince kendiliğinden yeniden yüklenir.
@@ -460,9 +472,8 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
   // S9 (6k): telefonda Bugün özeti sohbetin ilk mesajıdır (Meczup'un ağzından; kartlar Onay sekmesinde).
   const phoneBrief = isPhone && typeof phoneBriefTurn === 'function' ? phoneBriefTurn() : null;
   if (phoneBrief) transcript.append(phoneBrief);
-  // S12 (a): boş sohbet yer kaplamaz; çerçeve yalnız yazma satırı kadar kalır.
-  transcript.hidden = !state.turns.length && !phoneBrief;
-  panel.closest('.chat-frame')?.classList.toggle('is-empty', !state.turns.length && !phoneBrief);
+  if (brief) transcript.append(meczupWelcome(brief));
+  transcript.hidden = !state.turns.length && !phoneBrief && !brief;
   for (const turn of state.turns) {
     // Silsileyle haber: oda → Meczup → sen. Sahip mesajı yok; yalnız Meczup konuşur.
     // L8 (Ö12): işin sonucu bildirimden ayrı: "Meczup · sonuç" (sunucu `model` sütununa 'sonuc' yazar).
@@ -566,7 +577,7 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
   const shared=studioControl('input',{type:'checkbox',checked:meczupChatSettings.shared ?? true});
   const previewBeforeSend={get checked(){return ownerPref('baglam-onizle');}};  // M3b-5: Ayarlar'dan
   const message=studioControl('textarea',{rows:2,maxLength:4000,required:true,
-    value:seed || meczupChatDraft,placeholder:isPhone?'Meczup’la konuş veya bir iş ver…':'Meczup’la konuş veya bir iş ver… (Ctrl+Enter ile gönder)'});
+    value:seed || meczupChatDraft,placeholder:'Meczup’la konuş veya bir iş ver…'});
   message.setAttribute('aria-label','Meczup’a sohbet mesajı');
   message.dataset.chatInput = 'true';
   const consentDetails=element('details');
@@ -601,6 +612,7 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
   const send=studioForm('Meczup’a sohbet mesajı gönder',async()=>{
     const typed=message.value.trim();
     if(!typed)return;
+    if(!isPhone)chatWorkspace.meczupWindow(true);  // L20: alt satırdan yazınca cevap pencerede görünür
     message.value='';showEcho(typed);
     try{await sendTyped(typed);}catch(error){restore(typed);throw error;}
   });
@@ -712,24 +724,36 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
     else await refreshChat();
   }));
   const attachBtn = studioButton('Dosya ekle', () => chatFile.click());
-  if (isPhone) { attachBtn.textContent = '📎'; attachBtn.setAttribute('aria-label', 'Dosya ekle'); }
+  simgeli(attachBtn, 'dosya');
   attachBtn.classList.add('chat-attach');
   consentDetails.classList.add('chat-settings');
   consentDetails.firstElementChild.textContent = 'Sohbet ayarları';
   // M12: telefonda ayarlar yazma satırında tek ⚙ düğmesi; açılınca satırın üstünde küçük bir katman (sohbeti itmez).
-  if (isPhone) { consentDetails.firstElementChild.textContent = '⚙'; consentDetails.firstElementChild.setAttribute('aria-label', 'Sohbet ayarları'); }
+  simgeli(consentDetails.firstElementChild, 'ayar');  // L20: tablette de aynı katman
 
   send.form.classList.add('chat-composer');
   const entry = element('div', '', 'chat-entry-row');
   const chip = meczupContextChip(state.chat_context, send.form, entry, refreshChat);
   const voice = meczupVoiceButton(message);  // S19
   entry.append(attachBtn, ...(chip ? [chip] : []), message, ...(voice ? [voice] : []),
-    ...(isPhone ? [consentDetails] : []), send.action);
-  send.form.append(status, preview, entry, chatFile, ...(isPhone ? [] : [consentDetails]));
+    consentDetails, send.action);
+  send.form.append(status, preview, entry, chatFile);
   send.action.textContent = 'Gönder';
   send.action.classList.add('chat-send');
   panel.append(send.form);
   transcript.scrollTop=transcript.scrollHeight;
+  // L20: pencere açılınca ya da boyu değişince son mesaj altta kalır.
+  if (typeof ResizeObserver === 'function') {
+    let atEnd = true;
+    transcript.addEventListener('scroll', () => { atEnd = transcript.scrollHeight - transcript.scrollTop - transcript.clientHeight < 40; });
+    new ResizeObserver(() => { if (atEnd) transcript.scrollTop = transcript.scrollHeight; }).observe(transcript);
+  }
+  if (!isPhone) {
+    const last = state.turns.at(-1);
+    const said = String(last?.answer || last?.message || '').replace(/[*_`#>]/g, '').replace(/\s+/g, ' ').trim();
+    chatWorkspace.meczupPeek(last?.id || '', state.unresolved_requests?.length ? 'Meczup · yarım kalan istek var' : last?.model === 'sonuc' ? 'Meczup · sonuç' : 'Meczup',
+      said.slice(0, 160) || 'Sohbeti aç');
+  }
   if (!forceRefresh && autoFocus) message.focus();
   meczupWatch(state.version, panel, message);
 }
