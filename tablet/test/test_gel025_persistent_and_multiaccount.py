@@ -283,7 +283,9 @@ class Gel025PersistentAndMultiAccountTests(unittest.TestCase):
                 self.assertNotIn('2.5', m_val)
 
             # 5. Multi-room chain launched via /api/hiyerarsi-islem assigns per-stage models with ZERO network calls!
-            with patch.object(atolye, 'ask_gemini', side_effect=AssertionError('Model seçimi için LLM çağrısı yapılmamalı!')):
+            # Haber araması gerçek ağa çıkmasın: CI'da news.google.com yavaşlayınca 5 sn'lik istek süresi aşılıyordu.
+            with patch.object(atolye, 'ask_gemini', side_effect=AssertionError('Model seçimi için LLM çağrısı yapılmamalı!')), \
+                 patch('studio_automation.fetch_feed', side_effect=OSError('testte ağ yok')):
                 chain = self.fx.api('/api/hiyerarsi-islem', {
                     'action': 'launch',
                     'work': self.fx.work,
