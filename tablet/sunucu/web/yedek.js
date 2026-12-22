@@ -6,14 +6,16 @@ function renderNightlyBackupSection() {
   const wrap = companyDetails('Gece yedeği');
   const host = element('div', '', 'studio-list');
   wrap.append(host);
+  // Hedef değişince bölüm yeniden çizilir; parola kutuları aynı kalır ki tam o anda yazılan da kaybolmasın.
+  const secret = studioControl('input', {type: 'password', autocomplete: 'new-password', minLength: 10, maxLength: 256, required: true});
+  const again = studioControl('input', {type: 'password', autocomplete: 'new-password', minLength: 10, maxLength: 256, required: true});
   const load = async () => {
     const data = await api('/api/gece-yedegi');
     if (!wrap.isConnected) return;
     wrap.querySelector('summary').textContent = 'Gece yedeği' + (data.level === 'action' ? ' · dikkat' : '');
     const line = element('p', data.line, data.level === 'action' ? 'studio-error' : 'studio-message');
     line.dataset.backupLine = data.level;
-    // Hedef değişince bölüm yeniden çizilir; o sırada yazılmış parola silinmez (kaydedince kutular zaten boşalır).
-    const typed = [...host.querySelectorAll('input[type=password]')].map(input => input.value);
+    const focused = [secret, again].find(input => input === document.activeElement);
     host.replaceChildren(line, element('p', data.rule, 'sub'));
 
     const target = studioSelect(data.targets.map(t => [t.id, t.label]));
@@ -31,9 +33,6 @@ function renderNightlyBackupSection() {
       // L2: temiz kurulumda eski yedeğe giden yol buradan başlar.
       host.append(element('p', 'Daha önce Atölye kullandıysan aynı yedek parolasını gir; yedeğini bulup buraya geri getiririm.', 'studio-message'));
     }
-    const secret = studioControl('input', {type: 'password', autocomplete: 'new-password', minLength: 10, maxLength: 256, required: true});
-    const again = studioControl('input', {type: 'password', autocomplete: 'new-password', minLength: 10, maxLength: 256, required: true});
-    secret.value = typed[0] || ''; again.value = typed[1] || '';
     const form = studioForm(data.password_set ? 'Parolayı değiştir' : 'Parolayı kaydet', async () => {
       if (secret.value !== again.value) throw new Error('İki parola aynı değil; yeniden yaz.');
       const result = await api('/api/gece-yedegi', {action: 'password', password: secret.value, confirm: again.value});
@@ -47,6 +46,7 @@ function renderNightlyBackupSection() {
       studioField('Parolayı yeniden yaz', again),
       element('p', data.password_line, 'sub'), form.action);
     host.append(form.form);
+    focused?.focus({preventScroll: true});
 
     // L2 (K17): bu cihaz hiç yedek almamış olsa da aynı parolayla alınmış geceler bulunur.
     if (data.password_set) {
