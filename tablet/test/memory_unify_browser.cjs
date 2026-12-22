@@ -47,9 +47,13 @@ finally:fx.doCleanups()
   assert.match(await series.locator('.memory-series-linked').first().textContent(),/otomatik bağlandı/);
   const suggestion=series.locator('.memory-series-suggestion');
   assert.match(await suggestion.textContent(),/Final · “Ses ve Yankı” serisine bağlansın mı\?/);
+  // L20 (Ö28): bölümler sekmede; bağ önerisi varken önce Bağlar açılır.
+  const tab=name=>page.getByRole('tab',{name,exact:true}).click();
+  await tab('Kararlar');
   const moved=page.locator('.memory-decision.memory-active').filter({hasText:'Eşik kapanışında tek mum yanar.'});
   assert.match(await moved.locator('span.sub').first().textContent(),/Tek eser · Eşik · Geçerli · eski nottan taşındı/);
   if(shots)await page.screenshot({path:shots+'/4-otomatik-hafiza.png'});
+  await tab('Bağlar');
   // 2. One-tap undo of an automatic link: the work returns with a warning.
   await series.locator('.memory-series-linked').filter({hasText:'İç Çöküş'}).getByRole('button',{name:'Bağı kaldır'}).click();
   await page.waitForFunction(()=>[...document.querySelectorAll('.memory-series-unlinked')].some(r=>r.textContent.includes('İç Çöküş')));

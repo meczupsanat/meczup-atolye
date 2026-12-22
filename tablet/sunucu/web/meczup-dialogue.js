@@ -332,7 +332,7 @@ function syncAskFirst(intentState) {
       const next = await api('/api/hiyerarsi-islem', {action:'chat_ask_first', enabled:box.checked});
       box.checked = next.ask_first;
       notify(next.ask_first ? 'Meczup artık emir kipinde de önce soracak.' : 'Meczup açık emirleri yine kendisi başlatacak.');
-      if (chatWorkspace.has('meczup')) await showMeczupChat('', true, false);
+      if (chatWorkspace.has('meczup')) void showMeczupChat('', true, false);
     } catch (error) {
       box.checked = !box.checked;
       notify(error.message, true);
@@ -605,9 +605,10 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
   preview.dataset.card='baglam-onizleme';  // M4: S28 dokunuşu (önizlemede "gönder" bir onaydır)
   preview.hidden=true;
   const status=element('p','', 'chat-status');status.setAttribute('role','status');
-  const refresh=async submitted=>{
+  // L20: yenileme beklenmez; eski yazma satırı o sırada kilitli kalmaz, art arda yazılan mesaj kaybolmaz.
+  const refresh=submitted=>{
     if (meczupChatDraft === submitted) meczupChatDraft='';
-    if (chatWorkspace.has('meczup')) await showMeczupChat('', true, false);
+    if (chatWorkspace.has('meczup')) void showMeczupChat('', true, false);
   };
   let reviewVersion=0;
   const clearReview=()=>{reviewVersion++;preview.hidden=true;preview.replaceChildren()};
@@ -634,7 +635,7 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
       request_id:newRequestId()};
     if(payload.mode==='local'){
       status.textContent='Yerel mesaj kaydediliyor…';
-      try {await api('/api/meczup-sohbet',payload);await refresh(typed)}
+      try {await api('/api/meczup-sohbet',payload);refresh(typed)}
       finally {status.textContent=''}
       return;
     }
@@ -651,7 +652,7 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
           live.append(element('strong','Meczup','meczup-dialogue-label'),liveText);transcript.append(live);}
         soFar+=part;liveText.textContent=ekranMetni(soFar);transcript.scrollTop=transcript.scrollHeight;
       };
-      try{await apiAkis('/api/meczup-sohbet',{...payload,k4_direct:true},onDelta);status.textContent='';await refresh(typed)}
+      try{await apiAkis('/api/meczup-sohbet',{...payload,k4_direct:true},onDelta);status.textContent='';refresh(typed)}
       catch(error){live?.remove();throw error}
       finally{status.textContent=''}
       return;
@@ -664,7 +665,7 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
     if(review.intent==='instruction'){
       // İş talimatı modele gitmez; Meczup işi yerelde başlatır (geri alınabilir).
       status.textContent='Meczup işi başlatıyor…';
-      try{await api('/api/meczup-sohbet',{...payload,mode:'local',request_id:newRequestId()});await refresh(typed)}
+      try{await api('/api/meczup-sohbet',{...payload,mode:'local',request_id:newRequestId()});refresh(typed)}
       finally{status.textContent=''}
       return;
     }
@@ -674,7 +675,7 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
     const sendNow=studioButton('Bu içeriği modele gönder',async()=>{
       sendNow.disabled=true;
       status.textContent='Meczup yanıtlıyor…';
-      try{await api('/api/meczup-sohbet',{...payload,approval:review.approval,consent:true});await refresh(typed)}
+      try{await api('/api/meczup-sohbet',{...payload,approval:review.approval,consent:true});refresh(typed)}
       finally{status.textContent='';sendNow.disabled=false}
     });
     // M12: sonucu belirsiz kalan gönderim "Yarım kalan" satırına düşer (durumu kendiliğinden yoklanır).

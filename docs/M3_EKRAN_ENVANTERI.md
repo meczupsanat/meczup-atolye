@@ -601,10 +601,10 @@ Ekran bütçesi, sürüm başına (yol haritası 22; önceki sürümü gerekçes
 | web/meczup-dialogue.js:354 | düğme | Şimdilik değil | vazgeç | G39 |
 | web/meczup-dialogue.js:526 | düğme | Yeniden dene | karar | G38 |
 | web/meczup-dialogue.js:529 | düğme | Bırak | vazgeç | G39 |
-| web/meczup-dialogue.js:622 | form | Meczup’a sohbet mesajı gönder | istek | G34 |
-| web/meczup-dialogue.js:674 | düğme | Bu içeriği modele gönder | sonraki · M12 | G27 |
-| web/meczup-dialogue.js:681 | düğme | Sohbete dön | gezinme | G10 |
-| web/meczup-dialogue.js:736 | düğme | Dosya ekle | istek | G34 |
+| web/meczup-dialogue.js:623 | form | Meczup’a sohbet mesajı gönder | istek | G34 |
+| web/meczup-dialogue.js:675 | düğme | Bu içeriği modele gönder | sonraki · M12 | G27 |
+| web/meczup-dialogue.js:682 | düğme | Sohbete dön | gezinme | G10 |
+| web/meczup-dialogue.js:737 | düğme | Dosya ekle | istek | G34 |
 | web/pazarlama.js:32 | form | Kampanya brifini kaydet | istek | G34 |
 | web/pazarlama.js:56 | form | Sonucu esere bağla | istek | G34 |
 | web/pazarlama.js:80 | düğme | Eserlere git | gezinme | G10 |

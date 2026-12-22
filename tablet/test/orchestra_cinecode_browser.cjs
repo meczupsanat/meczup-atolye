@@ -179,7 +179,7 @@ finally:fx.doCleanups()
   await section.getByText(/Instagram.*840.*veri yok/).waitFor();
 
   // 4b. Interactive YouTube Extras UI (auto-populated private video -> preview publishAt & thumbnail/playlist)
-  await section.getByText(/YouTube zamanlı yayın \(publishAt\), kapak\/seri/).click();
+  await section.getByText('YouTube yayın saati, kapak ve seri',{exact:true}).click();
   // M17-c2: bölüm açılınca zamanlı yayın önizlemesi kendisi gelir.
   const prevSched=page.waitForResponse(r=>r.url().endsWith('/api/youtube-ek-islem')&&r.request().postDataJSON().action==='preview_schedule');
   await section.getByText('Yayın saatini ayarla',{exact:true}).click();
