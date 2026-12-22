@@ -362,3 +362,7 @@ Mevcut kişisel oda/iş/teslim çalıştırıcısına kaynak ve sözlük kimlikl
 - **Başka kullanıcıya genelleştirme farkı:** Çok kullanıcılı veri/hesap yalıtımı, kiracı bazlı hesaplama güvenliği, abonelik/kota faturalandırması ve kurumsal uyumluluk ayrı analiz ve açık yeni kullanıcı kararı gerektirir.
 - **Ticari kod durumu:** YAPILMADI (`K15`, `ADR-013`, `ADR-017` uyarınca sıfır ticari kod; yalnız kişisel Atölye mimari analizi ve uygulama planı belgelendi).
 
+### 2026-12-22 — L23: yaşayan hafıza (PR #56)
+- **Kişisel Atölye'de gerçek değişiklik:** klasörlerin içeriği kalıcı aranabilir dizinde, odalar işe başlarken önce buraya bakar; kaynağı olmayan iddia "doğrulanmalı", zamana bağlı bilgi son geçerlilik tarihli; açık veri kaynakları modelsiz aranır; benzer işler birikince iş sınıfı kendiliğinden belirginleşir ve tek dokunuşla dağıtılır.
+- **Ticari ürün için olası değer (yalnız fikir):** Şablonsuz başlayıp kullanıcının işlerinden kendi sınıflarını çıkaran hafıza.
+- **Ticari kod durumu:** YAPILMADI.
