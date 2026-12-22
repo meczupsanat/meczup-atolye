@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import re
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 
 import work_context
 import workspace_tools as studio
@@ -51,6 +52,7 @@ def initialize(db):
 
 # ------------------------------------------------------------------ benzerlik
 
+@lru_cache(maxsize=1024)  # arka plan her turda aynı talimatlara bakar
 def kelimeler(goal):
     """Talimatın sınıf olabilecek sözleri: {kök: sahibin yazdığı biçim}. Emir fiili ve dolgu sözleri atılır."""
     import meczup_routing

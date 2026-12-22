@@ -25,7 +25,6 @@ import json
 import re
 import sqlite3
 import threading
-import time
 from datetime import datetime, timedelta, timezone
 
 import work_context
@@ -359,11 +358,11 @@ def dizinle(database, root, *, work='', limit=4, stop=None):
 
 def temizle(db):
     """Aslı silinmiş (ya da onayı geri alınmış) içerik dizinden de çıkar."""
-    checks = [("k.tur='belge'", "SELECT 1 FROM assets a JOIN works w ON w.id=a.work WHERE 'dosya:'||a.id=k.ref"),
-              ("k.tur='metin'", "SELECT 1 FROM works w WHERE 'metin:'||w.id=k.ref")]
+    checks = [("k.tur='belge'", "SELECT 1 FROM assets a JOIN works w ON w.id=a.work WHERE a.id=substr(k.ref,7)"),
+              ("k.tur='metin'", "SELECT 1 FROM works w WHERE w.id=substr(k.ref,7)")]
     if _has(db, 'hierarchy_chains'):
         checks.append(("k.tur='sonuc'", "SELECT 1 FROM hierarchy_chains c JOIN works w ON w.id=c.work "
-                                        "WHERE 'sonuc:'||c.run=k.ref AND c.state='approved'"))
+                                        "WHERE c.run=substr(k.ref,7) AND c.state='approved'"))
     gone = [r[0] for kind, alive in checks for r in db.execute(
         f'SELECT k.ref FROM kasa_kaynak k WHERE {kind} AND NOT EXISTS({alive})')]
     # Tarihi geçmiş haber bir daha gelmez; dizinde de yer tutmaz.
@@ -399,7 +398,8 @@ _ROWS = ('SELECT p.id,p.ref,p.yer,p.metin,p.dogrula,p.gecerli,k.tur,k.ad,k.url,k
          "COALESCE(a.work,k.work) AS eser,COALESCE(f.room,'') AS klasor,{score} AS puan FROM {source} "
          'JOIN kasa_kaynak k ON k.ref=p.ref '
          "LEFT JOIN assets a ON k.tur='belge' AND a.id=substr(k.ref,7) "
-         'LEFT JOIN room_files f ON f.asset=a.id WHERE {match}({scope}) ORDER BY puan LIMIT 120')
+         "LEFT JOIN room_files f ON f.asset=a.id WHERE {match}(k.tur!='belge' OR a.id IS NOT NULL) AND ({scope}) "
+         'ORDER BY puan LIMIT 120')
 
 
 def ara(db, soru, *, work='', room='', limit=HITS, now=None):
@@ -564,16 +564,11 @@ def olc(db, run_id, position, text):
     return used
 
 
-_SON_TEMIZLIK = [0.0]
-
-
 def tur(database, root, stop=None):
-    """Arka plan turu (araştırma işçisi): bekleyen içerik dizine girer, saatte bir temizlik."""
+    """Arka plan turu (araştırma işçisi): bekleyen içerik dizine girer, aslı silinen çıkar, açık veri aranır."""
     done = dizinle(database, root, limit=4, stop=stop)
-    if time.monotonic() - _SON_TEMIZLIK[0] > 3600 or not _SON_TEMIZLIK[0]:
-        _SON_TEMIZLIK[0] = time.monotonic()
-        with database() as db:
-            temizle(db)
+    with database() as db:
+        temizle(db)
     import acik_veri
     if stop is None or not stop.is_set():
         acik_veri.tur(database, stop)

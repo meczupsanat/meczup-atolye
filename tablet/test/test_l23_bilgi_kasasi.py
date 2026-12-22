@@ -4,6 +4,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
+import acik_veri
 import atelier_hierarchy
 import atolye
 import autonomy_policy
@@ -32,6 +33,9 @@ class KasaFixture(unittest.TestCase):
         self.addCleanup(self.fx.doCleanups)
         self.addCleanup(kasa.AG.clear)
         kasa.AG.clear()
+        offline = patch.object(acik_veri, 'getir', side_effect=OSError('testte ağ yok'))
+        offline.start()
+        self.addCleanup(offline.stop)
         self.root = atolye.asset_root()
         self.work = self.new_work('Zeytinyağı işi', 'Araştırma')
 
@@ -76,6 +80,8 @@ class IndexTests(KasaFixture):
         self.index()
         with atolye.database() as db:
             db.execute('DELETE FROM assets WHERE id=?', (asset,))
+        self.assertEqual(self.search('zeytinyağı ihracat', work=self.work), [])  # temizlikten önce de gelmez
+        with atolye.database() as db:
             kasa.temizle(db)
             self.assertEqual(db.execute('SELECT COUNT(*) FROM kasa_parca WHERE ref=?', ('dosya:' + asset,)).fetchone()[0], 0)
         self.assertEqual(self.search('zeytinyağı ihracat', work=self.work), [])
@@ -164,12 +170,12 @@ class SourceAndShelfLifeTests(KasaFixture):
         self.assertEqual(kasa.son_gecerlilik('metin', 'Bu yıl 3 kez güncel kaldı.', day), '')  # eserin metni eskimez
         with atolye.database() as db:
             kasa.yaz(db, 'haber:1', 'haber', [('', 'Zeytinyağı ihracat kotası haberi')], ad='Haber', created=day)
-            kasa.yaz(db, 'dosya:' + 'a' * 32, 'belge', [('', 'Zeytinyağı ihracat tarifesi 40 dolar')], work=self.work,
-                     ad='tarife.txt', created=day)
+            kasa.yaz(db, 'sonuc:1', 'sonuc', [('', 'Zeytinyağı ihracat tarifesi 40 dolar (https://kaynak.example)')],
+                     work=self.work, ad='Tarife', created=day)
         found = {h['ad']: h['durum'] for h in self.search('zeytinyağı ihracat', work=self.work, now=now)}
-        self.assertEqual(found, {'Haber': 'kaynaklı', 'tarife.txt': 'kaynaklı'})
+        self.assertEqual(found, {'Haber': 'kaynaklı', 'Tarife': 'kaynaklı'})
         later = {h['ad']: h['durum'] for h in self.search('zeytinyağı ihracat', work=self.work, now=now + timedelta(days=120))}
-        self.assertEqual(later, {'tarife.txt': 'yeniden doğrulanmalı'})  # eski haber hiç gelmez
+        self.assertEqual(later, {'Tarife': 'yeniden doğrulanmalı'})  # eski haber hiç gelmez
 
     def test_claim_lines_leave_the_body(self):
         body, claims = kasa.iddia_ayir('Metin.\n\n- **DOĞRULA →** Pay yüzde on.\nDOĞRULA → Pay yüzde on.\nDoğrula: liste maddesi')

@@ -590,6 +590,9 @@ class Gel025LivingAgendaAndAutomationGapsTest(unittest.TestCase):
             import bilgi_kasasi
             bilgi_kasasi.AG.set()
             self.addCleanup(bilgi_kasasi.AG.clear)
+            offline = patch('acik_veri.getir', side_effect=OSError('testte ağ yok'))
+            offline.start()
+            self.addCleanup(offline.stop)
             material = bilgi_kasasi.ise_basla(
                 atolye.database, atolye.asset_root(),
                 {'id': 'l23', 'work': brand_new_work, 'contract': json.dumps(
