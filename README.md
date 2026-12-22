@@ -9,11 +9,11 @@
 3. [Kuruluş felsefesi — Atölye neden var?](docs/KURULUS_FELSEFESI.md)
 4. [Proje pusulası / amaç ve ürün hedefleri](docs/PROJE_PUSULASI.md)
 5. [Rehberli ticari Atölye vizyonu](docs/urun/TICARI_ATOLYE_VIZYONU.md) · [Sohbetten çıkan esin kaynakları](docs/urun/ESIN_KAYNAKLARI_2026-11-17.md) · [0.65 için GEL-002](docs/gelistirmeler/GEL-002-065-rehber-oda-taslagi.md) (**planlandı; kodlanmadı**)
-4. [Mimari ve modül haritası](docs/MIMARI_HARITASI.md)
-5. [Güncel iş planı](docs/YOL_HARITASI.md) ve [bağımsız GEL kayıtları](docs/gelistirmeler/README.md)
-6. [Geçmiş sürüm/kurulum kayıtları](docs/surumler/README.md)
-7. [Tarihsel ayrıntılı Meczup Sanat + Atölye devir belgesi](docs/arsiv/Meczup_Sanat_ve_Atolye_Ayrintili_Devir_2026-11-16.md) — eserler, 60 şiir, 52 haftalık plan ve üretim geçmişi
-8. [Her sürümde yapılacaklar](docs/SURUM_VE_DEVIR_PROTOKOLU.md) ve [karar günlüğü](docs/KARAR_GUNLUGU.md)
+6. [Mimari ve modül haritası](docs/MIMARI_HARITASI.md)
+7. [Güncel iş planı](docs/YOL_HARITASI.md) ve [bağımsız GEL kayıtları](docs/gelistirmeler/README.md)
+8. [Geçmiş sürüm/kurulum kayıtları](docs/surumler/README.md)
+9. [Tarihsel ayrıntılı Meczup Sanat + Atölye devir belgesi](docs/arsiv/Meczup_Sanat_ve_Atolye_Ayrintili_Devir_2026-11-16.md) — eserler, 60 şiir, 52 haftalık plan ve üretim geçmişi
+10. [Her sürümde yapılacaklar](docs/SURUM_VE_DEVIR_PROTOKOLU.md) ve [karar günlüğü](docs/KARAR_GUNLUGU.md)
 
 **Kod aracı kullanıyorsan:** [AGENTS.md](AGENTS.md), [CLAUDE.md](CLAUDE.md) ve [CONTRIBUTING.md](CONTRIBUTING.md) dosyaları aynı belgeleri gösterir. Her araçta ayrı ve çelişen proje belleği tutulmaz.
 
@@ -29,7 +29,7 @@ Ana yüzey **MatePad Android uygulaması**, bağlantılı telefon sınırlı inc
 
 Kökteki **[project-state.json](project-state.json)** dosyasının `current.version`, `current.release_record` ve `current.open_acceptance` alanlarına bak. Sabit sürüm numarasını tüm giriş belgelerine tekrar yazmıyoruz; yirmi sürüm sonra bile doğru işaretçi aynı yerde kalacak.
 
-**17 Kasım 2026 başlangıç kaydı:** 0.64-test.1 özgün sertifikayla imzalı APK olarak MatePad'e kurulmuş; kullanıcı açılışın sorunsuz ve önceki eser/görev/dosya/kayıtların yerinde olduğunu bildirmiştir. Tüm modüllerin fiziksel kabulü henüz tamamlanmamıştır. [0.64 tarihsel sürüm kaydı](docs/surumler/0.64-test.1.md).
+Tablette hangi sürümün kurulu olduğu aynı dosyanın `current.installed_on_device` alanındadır. Eski kurulumlar [sürüm kayıtlarında](docs/surumler/README.md) durur.
 
 ## Kaynak ağacı ve teknik çalışma
 
@@ -41,7 +41,7 @@ Kökteki **[project-state.json](project-state.json)** dosyasının `current.vers
 | `tablet/test/` | Python testleri ve tarayıcı senaryoları |
 | `docs/` | Mimari, ürün, kararlar, sürüm/kanıt, devir ve geliştirme dosyaları |
 | `.github/workflows/` | Proje hafızası/test denetimi ve anahtarsız imzasız Android derlemesi |
-| `scripts/check_project_memory.py` | Sürüm/Gradle/belge işaretçileri ve takip edilen hassas dosya adı denetimi |
+| `scripts/check_project_memory.py` | Sürüm/Gradle/belge işaretçileri, test ve ekran sayıları, kurulu sürüm, kayıt tarihi ve takip edilen hassas dosya adı denetimi |
 
 Güncel durum testini yerel uygun ortamda: `python3 scripts/check_project_memory.py`. Python testleri: `cd tablet && PYTHONPATH=sunucu:test python3 -m unittest discover -s test -v`. Android imzasız derleme aracı: `.github/workflows/android-unsigned.yml`.
 

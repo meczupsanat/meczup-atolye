@@ -138,7 +138,7 @@ function memoryAutomaticNotice(automatic) {
   const opened = automatic.text_opened || [];
   if (opened.length) notify('Kitap kuralları sadeleşti: ' + opened.map(o => o.title).join(', ') +
     ' için yapay zekâ artık tam metni görüyor (yalnız ücretli kanaldan; ücretsiz katmana gitmez). ' +
-    'Kamuya açık metinde dize sınırı sürüyor. Eser → Otonomi kuralları → "Eski kalkana dön" ile tek dokunuşla geri alınır.');
+    'Kamuya açık metinde dize sınırı sürüyor. Eser → elle yap → Kitap metni → "Eski kalkana dön" ile tek dokunuşla geri alınır.');
 }
 
 function memoryLegacyCard(items, reload) {

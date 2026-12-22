@@ -93,6 +93,8 @@ def bump(version: str, code: int | None = None, branch: str | None = None,
     cur['status'] = 'unsigned_candidate'
     cur['source_application_commit'] = None
     cur.setdefault('signed_package', {})['sha256'] = None
+    # L16: yeni sürüm henüz cihazda değil; kurulu sürüm installed_on_device'ta kalır (sahip kurunca güncellenir).
+    cur['user_device_acceptance'] = {'installed_and_opened': False, 'full_functional_acceptance': False}
     if branch:
         cur['branch'] = branch
     if base:

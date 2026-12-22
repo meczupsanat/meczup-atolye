@@ -1,6 +1,10 @@
 # Güncel iş yönü ve sıradaki tek adım
 
-## 15 Aralık 2026 · 0.86-test.2 `main`de (kod 90) — güncel
+## 22 Aralık 2026 · kurulum öncesi düzeltmeler bitti (PR #56) — güncel
+
+`main` 0.86-test.2 (kod 90, `bce5ef4`); tablette de 0.86-test.2 kurulu. Kurulum öncesi son incelemenin düzeltme listesi (L1–L21 ve L23) `fix/kurulum-oncesi-20261216` dalında, [PR #56](https://github.com/meczupsanat/meczup-atolye/pull/56)'da bitti; `main`e alınmadı. Test, ekran ve tablo sayıları [project-state.json](../project-state.json) `current.tests` içinde. L22 (kod sağlığı) kurulumdan sonra. Sırada: sürüm yükseltme → imzasız APK (CI) → tek sefer kurulum → kabul sihirbazı (S29). Sahibin elle yapacakları: [KURULUM](KURULUM.md#android-tablet).
+
+## 15 Aralık 2026 · 0.86-test.2 `main`de (kod 90)
 
 Sahibin "Uygula" kararıyla (15 Aralık) #49, depo düzeni dalı (#52) ve #50 merge commit ile `main`e alındı; `main` ucu `40f2d2a`, 1580 Python testi geçti. Eski dallar silindi: depoda `main` ve korunan 4 dal kaldı; boş taslak sürüm sayfası silindi, `v0.86-test.2` etiketi ve sürüm sayfası CI'dan açıldı ([ADR-026](KARAR_GUNLUGU.md)). Sırada: depoyu Private yapmak ve GitHub anahtarı (sahip) → her şey bitince tek sefer kurulum ve S29 kabulü → yol haritasının kalanı ([2026-12-13 yol haritası](incelemeler/2026-12-13-yol-haritasi.md)).
 

@@ -291,7 +291,7 @@ def generate_dub_track(database, root, data, *, api_key='', tts_requester=None):
         voice = locked
     if not state['enabled']:
         raise ValueError('Bu eserde dublaj kapalı (proje ayarı: ' + state['line'] + '). '
-                         'Açmak istersen K11 kartındaki “Dublajı aç”.')
+                         'Açmak istersen “Dil ve dublaj” bölümündeki “Dublajı aç”.')
     if not api_key and tts_requester is None:
         raise ValueError('Dublaj ses üretimi için Gemini bağlantısını etkinleştir (veya hazır dublaj WAV dosyasını yükle).')
 

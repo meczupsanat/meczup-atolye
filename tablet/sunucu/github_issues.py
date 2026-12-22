@@ -61,7 +61,7 @@ def _post(url, token, payload, requester=None):
 def send(data_dir, title, body, *, requester=None):
     saved = secret_store.get_secret(data_dir, NAMESPACE) or {}
     if not saved.get('token'):
-        raise ValueError('GitHub bağlı değil: Yönetim → Hata kaydı → GitHub bağlantısı.')
+        raise ValueError('GitHub bağlı değil: Ayarlar → Bağlantılar → GitHub.')
     title = ' '.join(str(title or '').split())[:240] or 'Atölye taslağı'
     body = str(body or '')[:60000]
     data = _post(f"{API}/repos/{saved['repo']}/issues", saved['token'],

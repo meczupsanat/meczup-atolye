@@ -1,6 +1,10 @@
 # Sürüm geçmişi — tarihsel, geri alınamaz kayıt düzeni
 
-## Aktif 0.86 adayı
+## Aktif 0.86 sürümü
+
+[0.86-test.2](0.86-test.2.md) (`main`, sürüm kodu 90; tablette kurulu). Kurulum öncesi düzeltmeler PR #56'da, yeni sürüm adını sürüm yükseltmede alacak.
+
+## Önceki 0.86 adayı
 
 [0.86-test.1 · Son hal kurulum adayı: S1–S31 ve kurulum öncesi düzeltmeler D1–D16](0.86-test.1.md) (dal `docs/son-hal-plani-20261203`, PR #49 → `main`, sürüm kodu 89). 0.85-test.1 adı 2 Aralık'ta farklı kodla derlendiği için son hal yeni adla çıkar.
 

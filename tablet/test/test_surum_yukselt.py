@@ -38,6 +38,7 @@ class SurumYukseltTest(unittest.TestCase):
         cur = json.loads((self.tmp / 'project-state.json').read_text(encoding='utf-8'))['current']
         self.assertEqual((cur['version'], cur['version_code'], cur['branch'], cur['base_source_commit']),
                          ('9.99-test.1', new_code, 'docs/x', 'a' * 40))
+        self.assertFalse(cur['user_device_acceptance']['installed_and_opened'])  # L16: yeni sürüm cihazda değil
         record = (self.tmp / cur['release_record']).read_text(encoding='utf-8')
         self.assertIn('9.99-test.1', record)
         self.assertIn(str(new_code), record)
