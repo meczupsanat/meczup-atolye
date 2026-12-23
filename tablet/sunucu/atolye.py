@@ -5194,6 +5194,9 @@ class Handler(BaseHTTPRequestHandler):
                     picked_work, result_act = result_act, None
                     chat_goal = meczup_intent.goal_from(picked_work['message'])
                     intent = {'kind': 'instruction', 'work': picked_work['work'], 'reason': 'Sahip eseri söyledi.'}
+                    with database() as db:
+                        db.execute('BEGIN IMMEDIATE')
+                        anlama.uygulandi(db, picked_work)
                 if data.get('auto_intent') is True and not cmd_reply and not result_act and not picked_work:
                     # M26: sohbete gelen sonuca doğal dille cevap (düzelt / paylaş / teşekkürler / sil / geri al).
                     with database() as db:
@@ -5224,6 +5227,12 @@ class Handler(BaseHTTPRequestHandler):
                                 if chat_goal:
                                     intent = {'kind': 'instruction', 'reason': 'Sahip konuşmayı işe çevirdi.',
                                               'work': bind['context_work'] if not bind['free'] else ''}
+                            if bind.get('unclear') and intent['kind'] == 'instruction' and not intent['work']:
+                                # A12: "kedi yazısını çevir" iki esere uyuyor → adlarıyla sorar; cevabı öğrenir.
+                                result_act = {'kind': 'sor', 'istek': 'launch', 'adaylar': bind['unclear'].works,
+                                              'soz': bind['unclear'].said, 'conversation': 'meczup',
+                                              'message': data.get('message', '')}
+                                intent = None
                 launched = None
                 model_answered = False
                 if cmd_reply:

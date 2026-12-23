@@ -188,11 +188,15 @@ def is_adi(db, run):
         return 'iş'
     name = etiket(row['title'])
     if db.execute('SELECT COUNT(*) FROM hierarchy_chains WHERE work=?', (row['work'],)).fetchone()[0] > 1:
-        own = etiket(meczup_routing.new_work_title(chain_voice._goal_text(db, row['goal'])))
-        own = re.sub(rf"^{re.escape(name)}(?:['’]\w+)?(?:\s+için)?\s+", '', own)
-        own = own if len(own) <= 40 else own[:40].rsplit(' ', 1)[0].rstrip(' ,;') + '…'
+        goal = ' '.join(chain_voice._goal_text(db, row['goal']).split()).strip(' .,;:!…')
+        title = meczup_routing.new_work_title(goal)
+        own = etiket(title) if etiket(title) != title else goal  # "Deniz feneri" ya da sahibin sözü: "kapak hazırla"
+        auto = bool(meczup_routing.auto_named(db, [row['work']]))
+        if not auto:  # "Eşik · kapak hazırla": eserin adı bir kez söylenir
+            own = re.sub(rf"^{re.escape(name)}(?:['’]\w+)?(?:\s+için)?\s+", '', own)
+        own = own if len(own) <= 50 else own[:50].rsplit(' ', 1)[0].rstrip(' ,;') + '…'
         if own != name:
-            return own if meczup_routing.auto_named(db, [row['work']]) else f'{name} · {own}'
+            return own if auto else f'{name} · {own}'
     return name
 
 
@@ -220,6 +224,26 @@ def isler(db, conversation='meczup'):
                     'bekliyor': fresh and row['state'] in chain_keeper.AWAITING and row['created'] >= since
                     and place == conversation})
     return out
+
+
+def eser(db, goal, works, now=None):
+    """A12: "sokak kedileri yazısını İngilizceye çevir" — üstünden kaç gün geçmiş olursa olsun, az çok adıyla anılan
+    eser(ler). Yalnız var olan bir şeyi anlatan söz sayılır ("yazısını"); "kediler üzerine bir yazı" yeni iştir.
+    Birden çok eser uyuyorsa az önce konuşulan, yoksa defterdeki; o da yoksa hepsi döner (Meczup sorar)."""
+    goals = {}
+    if chain_keeper._has(db, 'hierarchy_chains'):
+        for row in db.execute("SELECT work,goal FROM hierarchy_chains WHERE state!='removed' ORDER BY updated DESC LIMIT 400"):
+            goals.setdefault(row['work'], []).append(chain_voice._goal_text(db, row['goal']))
+    items = [{'work': w['id'], 'title': w['title'], 'goal': g, 'etiket': etiket(w['title'])}
+             for w in works for g in dict.fromkeys(goals.get(w['id']) or [''])]
+    found = an(goal, items)
+    if not found['bulunan'] or not found['durum']:
+        return {'eserler': [], 'soz': ''}
+    hits = list({i['work']: i for i in found['bulunan']}.values())
+    if len(hits) > 1:
+        recent = (meczup_routing.conversation_work(db, now=now, works=works) or {}).get('work')
+        hits = [i for i in hits if i['work'] == recent] or _defterden(db, found['soz'], hits) or hits
+    return {'eserler': hits, 'soz': found['soz']}
 
 
 # ------------------------------------------------------------------ defter
@@ -366,7 +390,7 @@ def cevap(db, message, conversation='meczup'):
     if _HAYIR.fullmatch(text):
         return {'kind': 'birak', 'kayit': last}
     if last['kind'] == 'launch' and re.match(r'(?:yok,? )?yeni\b', text):
-        return {'kind': 'launch', 'kayit': last, 'message': last['message'], 'work': ''}
+        return {'kind': 'launch', 'kayit': last, 'message': last['message'], 'work': '', 'conversation': conversation}
     if whole or len(options) == 1 or _HEPSI.match(text):
         if _EVET.fullmatch(text):
             chosen = options
@@ -379,7 +403,8 @@ def cevap(db, message, conversation='meczup'):
     if not chosen:
         return None
     if last['kind'] == 'launch':
-        return {'kind': 'launch', 'kayit': last, 'message': last['message'], 'work': chosen[0]['work']}
+        return {'kind': 'launch', 'kayit': last, 'message': last['message'], 'work': chosen[0]['work'],
+                'soz': last['soz'], 'conversation': conversation}
     now = {i['run']: i for i in isler(db, conversation)}
     acts = [_eylem(db, last['kind'].removeprefix('hepsi:'), last['message'], now[o['run']], conversation,
                    soz=last['soz'], kayit=last) for o in chosen if o['run'] in now]

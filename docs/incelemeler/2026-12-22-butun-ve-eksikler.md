@@ -22,7 +22,7 @@ Durum sütunu iş bitince güncellenir. "Açık" = denemesi bugün kalıyor.
 | A9 | Adında "şiir" ya da "kitap" geçen her iş sahibin kitabı sayılıyor | Açık |
 | A10 | Karar, adı söylenen esere değil başka esere yazılabiliyor | Açık |
 | A11 | Kitap koruması metne değil eserin adına bakıyor | Açık |
-| A12 | Birkaç saat sonra az çok adıyla anılan eser tanınmıyor | Açık |
+| A12 | Birkaç saat sonra az çok adıyla anılan eser tanınmıyor | Denemesi geçti, 23 Aralık (`test_a12_ertesi_gun.py`) |
 | A13 | Günlük emirlerin yarıya yakını emir sayılmıyor | Açık |
 | A14 | Birden çok iş beklerken adı söylenene değil en son gelene işlem yapılıyor | Denemesi geçti, 23 Aralık (`test_a14_hangi_is.py`) |
 | A15 | Yeni tablette yedekten dönülemiyor: Atölye kendi yazdığı satırı sahibin kaydı sayıyor | Denemesi geçti, 23 Aralık (`test_a15_yeni_tablet.py`); cihazda denenmedi |

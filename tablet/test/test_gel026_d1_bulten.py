@@ -125,7 +125,7 @@ class D1bTest(Fixture):
         notes = self.notices()
         self.assertTrue(notes[-1].endswith('E-posta hazır: “Haftalık finans bülteni” → 2 alıcı (ali@ornek.com, '
                                            'ayse@ornek.org). Onaylarsan gönderirim.'))  # yeniden sormadı
-        self.assertEqual(self.say('teşekkürler')['reply'], "Rica ederim. “Eşik · her pazartesi sabah 8'de kısa finans…” işini kapattım.")
+        self.assertEqual(self.say('teşekkürler')['reply'], "Rica ederim. “Eşik · her pazartesi sabah 8'de kısa finans bülteni…” işini kapattım.")
         self.assertEqual(len(self.gmail.calls), 4)  # teşekkür göndermez
         self.assertEqual(self.say('finans bültenini artık hazırlama')['reply'],
                          'Tamam, “Eşik için her pazartesi sabah 8\'de kısa finans bülteni hazırla, listeme gönder” '

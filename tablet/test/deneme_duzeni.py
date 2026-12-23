@@ -24,6 +24,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from datetime import datetime, timedelta
 from pathlib import Path
 
 SERVER = Path(__file__).resolve().parents[1] / 'sunucu'
@@ -197,6 +198,17 @@ class Atolye:
         db = sqlite3.connect((self.data / 'atolye.sqlite3').as_uri() + '?mode=ro', uri=True, timeout=20)
         try:
             return db.execute(sql, args).fetchall()
+        finally:
+            db.close()
+
+    def gun_gecsin(self, days=2):
+        """Ertesi gün: sohbetin saatini geri alır (yalnız saat; başka hiçbir değere dokunulmaz)."""
+        db = sqlite3.connect(self.data / 'atolye.sqlite3', timeout=20)
+        try:
+            with db:
+                for identity, created in db.execute('SELECT id,created FROM meczup_conversation').fetchall():
+                    back = (datetime.fromisoformat(created) - timedelta(days=days)).isoformat(timespec='microseconds')
+                    db.execute('UPDATE meczup_conversation SET created=? WHERE id=?', (back, identity))
         finally:
             db.close()
 

@@ -350,6 +350,14 @@ class WorkChoiceNeeded(ValueError):
         self.payload = {'work_choice': choice}
 
 
+class WorkMentioned(WorkChoiceNeeded):
+    """A12: söz birden çok esere uyuyor ("kedi yazısını" → sokak kedileri, ev kedileri); Meczup adlarıyla sorar."""
+
+    def __init__(self, choice, works, said):
+        super().__init__({**choice, 'question': 'Hangi eser için? · ' + ' · '.join(w['title'] for w in works)})
+        self.works, self.said = works, said
+
+
 def works_for(db):
     if not _table(db, 'meczup_auto_named'):
         return [dict(r) for r in db.execute('SELECT id,title,kind FROM works ORDER BY created DESC')]
@@ -456,7 +464,7 @@ def choice_payload(db, works=None):
 
 
 def choose_work(db, goal, *, focus='', context=True, now=None):
-    """Eser seçimi: ad → sohbet bağlamı → odak → tek eser → (eser yoksa yeni) → soru.
+    """Eser seçimi: ad (tam ya da bir parçası, A12) → sohbet bağlamı → odak → tek eser → (eser yoksa yeni) → soru.
 
     Dönüş {'work': id|'', 'source': named|conversation|focus|single|new, 'why': str}; belirsizse
     ``WorkChoiceNeeded``. Boş ``work`` "yeni eser aç" demektir (hiç eser yokken).
@@ -472,6 +480,12 @@ def choose_work(db, goal, *, focus='', context=True, now=None):
     if len(named) > 1:
         best = match_work(folded, named)
         return {'work': best['id'], 'source': 'named', 'why': 'talimatta adı geçiyor'}
+    import anlama
+    mentioned = anlama.eser(db, goal, works, now)  # A12: adının bir parçasıyla anılan eser (süre sınırı yok)
+    if len(mentioned['eserler']) == 1:
+        return {'work': mentioned['eserler'][0]['work'], 'source': 'mentioned', 'why': 'sözünden tanıdım'}
+    if mentioned['eserler']:
+        raise WorkMentioned(choice_payload(db, works), mentioned['eserler'], mentioned['soz'])
     manual = manual_context(db, now) if context else None
     if manual and manual['mode'] == 'work':
         return {'work': manual['work'], 'source': 'chat_context', 'why': 'kaldığımız yer'}
@@ -833,10 +847,13 @@ def chat_binding(db, now=None, message=None, focus=''):
         return {'free': True, 'new': False, 'context_work': '', 'why': ''}
     if manual and manual['mode'] == 'new':
         return {'free': False, 'new': True, 'context_work': '', 'why': ''}
-    if manual and manual['mode'] == 'work':
+    if manual and manual['mode'] == 'work' and message is None:
         return {'free': False, 'new': False, 'context_work': manual['work'], 'why': 'kaldığımız yer'}
     if message is not None:
-        picked = choose_work(db, message, focus=focus, now=now)
+        try:
+            picked = choose_work(db, message, focus=focus, now=now)
+        except WorkMentioned as unclear:  # iş emriyse Meczup sorar, sohbetse hiçbir esere bağlanmaz
+            return {'free': False, 'new': False, 'context_work': '', 'why': '', 'unclear': unclear}
         if picked['source'] == 'named':
             return {'free': False, 'new': False, 'context_work': '', 'why': ''}  # sınıflama adı kendisi bulur
         return {'free': False, 'new': not picked['work'], 'context_work': picked['work'], 'why': picked['why']}
