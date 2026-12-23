@@ -422,7 +422,8 @@ def conversation_work(db, now=None, works=None):
         free = {r[0] for r in db.execute('SELECT turn FROM meczup_free_turns')}
     if not _table(db, 'meczup_conversation'):
         return None
-    rows = db.execute("SELECT id,message,answer,created FROM meczup_conversation WHERE mode!='bildirim' "
+    import anlama
+    rows = db.execute("SELECT id,message,answer,created,model FROM meczup_conversation WHERE mode!='bildirim' "
                       'ORDER BY created DESC,id DESC LIMIT ?', (CONTEXT_TURNS,)).fetchall()
     for row in rows:
         when = _parse(row['created'])
@@ -434,7 +435,9 @@ def conversation_work(db, now=None, works=None):
                                 (row['id'],)).fetchone()
             if linked and linked['work'] in by_id:
                 ids = [linked['work']]
-        if not ids:
+        if not ids and row['model'] == 'sonuc':  # A7: "göster" denen işin eseri; gösterilen metindeki adlar değil
+            ids = [w for w in [anlama.gosterilen(db, row['created'])] if w in by_id]
+        elif not ids:
             ids = [w['id'] for w in _named(work_context.folded(row['message'] + ' ' + row['answer']), works)]
         if ids:
             return {'work': ids[0], 'why': 'az önce konuştuğumuz eser'} if len(set(ids)) == 1 else None
@@ -581,7 +584,8 @@ def recent_text(db, now=None):
         return ''
     now = now or datetime.now(timezone.utc)
     parts = []
-    for row in db.execute("SELECT message,answer,created FROM meczup_conversation WHERE mode!='bildirim' "
+    for row in db.execute("SELECT message,CASE WHEN model='sonuc' THEN '' ELSE answer END AS answer,created "
+                          "FROM meczup_conversation WHERE mode!='bildirim' "
                           'ORDER BY created DESC,id DESC LIMIT ?', (CONTEXT_TURNS,)):
         when = _parse(row['created'])
         if when and now - when <= CONTEXT_WINDOW:

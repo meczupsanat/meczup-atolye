@@ -370,3 +370,8 @@ Mevcut kişisel oda/iş/teslim çalıştırıcısına kaynak ve sözlük kimlikl
 ### 2026-12-23 — Düzeltme aşaması: kayıt (ADR-029, ADR-030), A16, A15 (PR #56)
 - **Kişisel Atölye'de gerçek değişiklik:** kararlar ve iki incelemenin özeti depoda; veritabanı kilidi tutulurken modele ve ağa çıkılmaz, model cevap vermeyince kalıp metin yazılmaz; yeni cihaz yedeği kabul eder.
 - **Ticari kod durumu:** Ticari etkisi yok; ticari kod YAPILMADI.
+
+### 2026-12-23 — Meczup hangi işten söz edildiğini anlar: A14, A12, A7 (ADR-031, PR #56)
+- **Kişisel Atölye'de gerçek değişiklik:** iş ve eser adının bir parçasıyla bulunur; belirsizse sorulur, cevabı öğrenilir; "onu demedim" geri alır; getirilen metin bilinir ve modelsiz gösterilir.
+- **Ticari ürün için olası değer (yalnız fikir):** Kullanıcının kendi söz dağarcığını sorduğu sorulardan öğrenen, modelsiz çalışan anlama katmanı.
+- **Ticari kod durumu:** YAPILMADI.

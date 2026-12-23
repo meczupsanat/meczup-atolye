@@ -219,7 +219,7 @@ def isler(db, conversation='meczup'):
         fresh = row['round'] is not None and row['round'] == row['revision_round']
         out.append({'run': row['run'], 'round': row['round'], 'work': row['work'], 'goal_id': row['goal'],
                     'goal': chain_voice._goal_text(db, row['goal']), 'title': row['title'], 'state': row['state'],
-                    'etiket': is_adi(db, row['run']),
+                    'created': row['created'] or '', 'etiket': is_adi(db, row['run']),
                     'hazir': fresh and row['state'] in (*chain_keeper.AWAITING, 'approved', 'product'),
                     'bekliyor': fresh and row['state'] in chain_keeper.AWAITING and row['created'] >= since
                     and place == conversation})
@@ -413,7 +413,7 @@ def cevap(db, message, conversation='meczup'):
 
 # ------------------------------------------------------------------ istek
 
-_GOSTER = re.compile(r'\b(?:göster|goster|getir|oku|at|yolla)(?:sene|ir misin|er misin|)\b(?:\s+\w+){0,2}[\s.!?]*$')
+_GOSTER = re.compile(r'\b(?:göster|goster|getir|oku)(?:sene|ir misin|er misin|)\b(?:\s+\w+){0,2}[\s.!?]*$')
 
 
 def goster_mi(kalan, adli):
@@ -541,3 +541,66 @@ def yanildi(db, act):
 
 def birakildi(db, act):
     db.execute("UPDATE anlama_kaydi SET state='bırakıldı' WHERE id=?", (act['kayit']['id'],))
+
+
+# ------------------------------------------------------------------ getirdiği işin metni (A7)
+
+SOHBET_KURALI = ("Getirdiğin iş: 'getirdiğim_sonuç' senin getirdiğin işin metnidir; sahip onu sorarsa ona dayanarak "
+                 'cevap ver, metni baştan yazma. Metin yoksa nedeni oradadır, içeriğini uydurma.')
+YAKIN = timedelta(hours=6)
+YAKIN_TUR = 4
+
+
+def gosterilen(db, created):
+    """O turda "göster" denen işin eseri."""
+    if not chain_keeper._has(db, 'anlama_kaydi'):
+        return ''
+    row = db.execute("SELECT c.work FROM anlama_kaydi k JOIN hierarchy_chains c ON c.run=k.run WHERE k.kind='show' "
+                     'AND k.created<=? ORDER BY k.created DESC LIMIT 1', (created,)).fetchone()
+    return row[0] if row else ''
+
+
+def _az_once(db, items):
+    """Adı söylenmeyen sözün konusu: az önce gelen sonuç ya da az önce üzerinde konuşulan iş."""
+    limit = chain_keeper._iso(datetime.now(timezone.utc) - YAKIN)
+    last = [(row['created'], row['run']) for row in db.execute(
+        "SELECT run,created FROM anlama_kaydi WHERE conversation='meczup' AND run!='' AND created>=? "
+        'ORDER BY created DESC LIMIT 1', (limit,))] if chain_keeper._has(db, 'anlama_kaydi') else []
+    newest = next((i for i in items if i['round'] and i['created'] >= limit), None)
+    if newest:
+        last.append((newest['created'], newest['run']))
+    if not last:
+        return None
+    when, run = max(last)
+    turns = db.execute("SELECT COUNT(*) FROM meczup_conversation WHERE mode!='bildirim' AND created>?", (when,)).fetchone()[0]
+    return next((i for i in items if i['run'] == run), None) if turns <= YAKIN_TUR else None
+
+
+def sohbet_metni(db, message, sinir=6000):
+    """Sohbet isteminin ``getirdiğim_sonuç`` bölümü: adıyla anılan ya da az önce getirilen işin metni. Kitap metni
+    taşıyan (korunan) eserin metni sohbet modeline verilmez; sahibe "göster" deyince kayıttan gelir."""
+    import meczup_intent
+    if meczup_intent._GREETING.match(work_context.folded(message)) and len(str(message).split()) <= 4:
+        return None  # selama metin taşınmaz
+    items = [i for i in isler(db) if i['round']]
+    if not items:
+        return None
+    found = an(message, items)
+    hits = found['bulunan'] if found['belli'] else []
+    if len({(i['work'], i['goal']) for i in hits}) > 1:
+        # Aynı eserin iki işi (yazı ve çevirisi): sözün kendisinde geçtiği iş; ayrı eserlerse defterdeki, yoksa hiçbiri.
+        own = [i for i in hits if an(message, [{'title': meczup_routing.new_work_title(i['goal'])}])['bulunan']]
+        hits = _defterden(db, found['soz'], hits)[:1] or (
+            (own or hits)[:1] if len({i['work'] for i in hits}) == 1 else [])
+    item = hits[0] if hits else _az_once(db, items)
+    result = item and chain_keeper.result(db, item['run'], item['round'])
+    if not result:
+        return None
+    out = {'iş': item['etiket'], 'talimat': item['goal']}
+    import autonomy_policy
+    if autonomy_policy.text_protected(db, item['work']):
+        return {**out, 'metin': '', 'not': 'Bu eserin metni korunuyor, sana verilmedi. Sahip görmek isterse “göster” '
+                                           'demesi yeter; Atölye kayıttan getirir.'}
+    if result['files']:
+        out['dosyalar'] = result['files'][:8]
+    return {**out, 'metin': chain_keeper._cut(result['text'], sinir)}

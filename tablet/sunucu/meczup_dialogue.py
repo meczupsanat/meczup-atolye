@@ -10,6 +10,8 @@ import hmac
 import json
 import re
 
+import anlama
+import chain_voice
 import sohbet_eylem
 import workspace_tools as studio
 
@@ -169,11 +171,13 @@ def _request(data):
 def _turns(db, limit=8, max_answer_chars=900):
     # S9 (4 Aralık kullanıcı kararı): bildirim turları ekranda kalır ama modele giden geçmişe girmez;
     # gerçek sohbetin yerini kaplamasınlar (0 token, Meczup'un hafızası sohbetin kendisi).
-    turns=[dict(row) for row in db.execute("""SELECT message,answer,created FROM meczup_conversation
+    turns=[dict(row) for row in db.execute("""SELECT message,answer,created,model FROM meczup_conversation
        WHERE mode!='bildirim' ORDER BY created DESC,id DESC LIMIT ?""",(limit,))]
     cleaned=[]
     for row in reversed(turns):
         ans=str(row.get('answer') or '')
+        if row['model']==chain_voice.RESULT:  # A7: gösterilen metin geçmişle gitmez; bilinecekse aşağıda, korumasıyla
+            ans=ans.split('\n',1)[0].rstrip(':')+' (metnini gösterdin).'
         if len(ans)>max_answer_chars:
             ans=ans[:max_answer_chars]+'…'
         cleaned.append({'message':str(row.get('message') or '')[:600],'answer':ans,'created':row['created']})
@@ -219,6 +223,7 @@ def context(db, data, root=None, env=None):
         import episode_status
         shared_data['bolum_durumlari']=[episode_status.summary(db,row['id'],root) for row in works
             if work_context.folded(row['eser']) in folded_msg][:3]
+    brought=anlama.sohbet_metni(db,message)  # A7: Meczup getirdiği işin metnini bilir
     market=None
     try:
         import finance_desk  # S10: finans konusu geçince kayıtlı piyasa verisi + öngörü satırı kuralı
@@ -257,11 +262,13 @@ def context(db, data, root=None, env=None):
       "JSON değil, doğal Türkçe yaz.\n"
       +sohbet_eylem.prompt_rule()+"\n"  # M17-d2: doğal cümleden kayıt, aynı çağrıda (ek çağrı yok)
       +(finance_desk.chat_rule()+"\n" if market else "")
+      +(anlama.SOHBET_KURALI+"\n" if brought else "")
       +json.dumps({'atölye_ve_ben':self_block,'önceki_meczup_sohbeti':history,
                    **({'izinli_ortak_çalışma_bağlamı':shared_data} if shared_data is not None else {}),
                    **({'kullanıcının_seçtiği_onaylı_planın_güncel_kayıtları':plan_data}
                       if plan_data is not None else {}),
                    **({'piyasa_masasi':market} if market else {}),
+                   **({'getirdiğim_sonuç':brought} if brought else {}),
                    'yeni_mesaj':message},ensure_ascii=False,separators=(',',':'))
     )
     return {'message':message,'shared':shared,'with_plan':with_plan,
@@ -384,14 +391,17 @@ def mark_uncertain(db,request_id,reason='',failed=False):
          +'Aynı istek otomatik yeniden gönderilmedi.',request_id))
 
 
-def complete(db,claim,answer):
+def complete(db,claim,answer,shown_result=False):
+    """``shown_result`` (A7): cevap, kayıttan gösterilen iş metnidir; Meczup'un sözü gibi taranmaz, geçmişe metniyle
+    girmez."""
     if not isinstance(answer,str) or not answer.strip():
         raise ValueError('Meczup yanıtı boş geldi; yeni mesajla yeniden dene.')
     text=answer[:12000]
     import finance_desk
     identity=studio.identifier()
-    finance_desk.capture(db,text,source='meczup',origin=identity,agent='Meczup')  # S10: öngörüler karneye
-    shown=finance_desk.plain(text,db)  # L8 (Ö49): ham ÖNGÖRÜ → satırı yerine "kayda geçti"; kayıt ham metinden
+    if not shown_result:
+        finance_desk.capture(db,text,source='meczup',origin=identity,agent='Meczup')  # S10: öngörüler karneye
+    shown=text if shown_result else finance_desk.plain(text,db)  # L8 (Ö49): ham ÖNGÖRÜ → satırı yerine "kayda geçti"; kayıt ham metinden
     ctx=claim['context']
     import yedek_sorusu  # L9: sohbete yazılan yedek parolası sohbet kaydına düşmez
     hidden=yedek_sorusu.redact(ctx['message'])
@@ -399,11 +409,13 @@ def complete(db,claim,answer):
         db.execute('UPDATE meczup_conversation_requests SET message=? WHERE request_id=?',(hidden,claim['request_id']))
     db.execute('INSERT INTO meczup_conversation VALUES(?,?,?,?,?,?,?,?,?)',
                (identity,claim['request_id'],hidden or ctx['message'],shown,claim['mode'],
-                claim['model'],int(ctx['shared']),ctx['digest'],studio.stamp()))
+                chain_voice.RESULT if shown_result else claim['model'],int(ctx['shared']),ctx['digest'],studio.stamp()))
     db.execute("UPDATE meczup_conversation_requests SET state='done',turn=? WHERE request_id=?",
                (identity,claim['request_id']))
     import meczup_routing
     meczup_routing.note_turn(db,identity)  # serbest sohbet turu eser bağlamı sayılmaz
+    if shown_result:
+        return {'id':identity,'reply':shown,'created_task':False}
     import scope_brake
     scope_brake.capture(db,text,source='Meczup')  # S21: özellik önerileri Sonraki tur kutusuna
     import meczup_self  # M2c: "Karakter önerisi:" satırı sahibe tek satır (Ekle / Hayır)

@@ -3686,6 +3686,8 @@ class Handler(BaseHTTPRequestHandler):
             waiting = '' if kind in ('undo', 'show') or act['hazir'] else (
                 f"“{act['etiket']}” üzerinde hâlâ çalışıyorum; bitince buraya getireceğim.")
             if kind == 'show':
+                db.execute('BEGIN IMMEDIATE')
+                anlama.uygulandi(db, act)
                 found = chain_keeper.result(db, act['run'], act['round'])
                 shown = chain_keeper.result_message(found)
                 busy = ' (yenisi üzerinde çalışıyorum)' if not act['hazir'] else ''
@@ -5296,7 +5298,8 @@ class Handler(BaseHTTPRequestHandler):
                                                               work=bound_work, root=asset_root())
                 with database() as db:
                     db.execute('BEGIN IMMEDIATE')
-                    done = meczup_dialogue.complete(db,claim,meczup_self.screen_text(answer))
+                    done = meczup_dialogue.complete(db,claim,meczup_self.screen_text(answer),
+                                                    shown_result=bool(result_act and result_act['kind'] == 'show'))
                     sohbet_eylem.remember(db, 'meczup', done['id'], actions)
                     if launched and offer:
                         meczup_intent.accept(db, offer['turn'])

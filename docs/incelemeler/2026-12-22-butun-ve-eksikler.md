@@ -17,7 +17,7 @@ Durum sütunu iş bitince güncellenir. "Açık" = denemesi bugün kalıyor.
 | A4 | "tara" ya da "araştır" geçen cümle on odayı taramaya çıkarıyor | Açık |
 | A5 | Yeni konu eski esere yapışıyor (25 ilgisiz emrin 13'ü) | Açık |
 | A6 | Parola sorusu açıkken uzun tek kelime parola sanılıp siliniyor | Açık |
-| A7 | Meczup getirdiği sonucun metnini görmüyor | Açık |
+| A7 | Meczup getirdiği sonucun metnini görmüyor | Denemesi geçti, 23 Aralık (`test_a7_sonucun_metni.py`) |
 | A8 | Dinî hüküm cümlesi onaya düşmüyor | Açık |
 | A9 | Adında "şiir" ya da "kitap" geçen her iş sahibin kitabı sayılıyor | Açık |
 | A10 | Karar, adı söylenen esere değil başka esere yazılabiliyor | Açık |

@@ -275,6 +275,21 @@ Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a
 **Etkilenen GEL, PR, sürüm ve test:** GEL-006, GEL-023, GEL-024, GEL-026, GEL-027; PR #56; bir sonraki aday 0.87-test.2.
 **İlgili sonraki iş:** A16 ve A15 → A14, A1–A13, C6 → B13 ve havuz → kalanlar → 0.87-test.2, kurulum, S29 kabulü.
 
+## ADR-031 — 2026-12-23 — Meczup'un anlaması: önce hangi iş, sonra ne isteniyor; emin değilse sorar ve öğrenir
+**Durum:** Kabul (sahip, 23 Aralık 2026). 1a (hangi iş, hangi eser) kodda; 1b (ne isteniyor) ve 1c (kapılar) [incelemenin](incelemeler/2026-12-22-butun-ve-eksikler.md) A1–A6, A8–A11, A13 ve C6 satırlarında açık.
+**Kararı veren:** Sahip.
+**Bağlam / sorun:** Aynı karar dört yerde, cümlede geçen kelimeye bakılarak veriliyordu; birden çok iş beklerken adı söylenene değil en son gelene işlem yapılıyordu.
+**Karar:**
+1. **Hangi iş, hangi eser?** Tek yer cevaplar (`anlama.py`, 0 token): söz, kayıtlı adlarla karşılaştırılır; adın parçası yeter, süre sınırı yok. "Yazısını" var olanı, "bir yazı" yeni işi anlatır. Ad yoksa ve birden çok iş bekliyorsa Meczup sorar.
+2. **Ne isteniyor?** Yanlış anlamanın bedeli büyüdükçe daha kesin söz gerekir: göstermek hemen; düzeltme, teşekkür ve silme söz o işe söylenmişse; dışarı çıkan yazı yalnız açık emir ve belli bir işle. Kural emin olamazsa zaten yapılan sohbet çağrısında modele sorulur; model tek başına paylaşamaz, silemez, onaylayamaz.
+3. **Şablon değil başlangıç refleksi (ADR-029, madde 4).** Sorunun cevabı ve "onu demedim" deftere yazılır, aynı söz bir daha sorulmaz; kaç kez sorduğu ve yanıldığı sayılır.
+4. **Cevapta işin adı hep geçer.**
+5. **Öğrenmenin gevşetemeyeceği yer:** dışarı çıkan yazı, dinî hüküm, kitap. Yalnız sahibin "güveniyorum"u, S2 kuralının izin verdiği kadar.
+**Alternatifler ve nedenleri:** Kelime listelerini uzatmak reddedildi: her yeni cümle yeni istisna istiyordu.
+**Risk ve bedeli:** Ad iki işe uyunca bir soru artar; defter doldukça azalmalı. Gerçek modelle ve cihazda denenmedi.
+**Etkilenen GEL, PR, sürüm ve test:** M26, L6, L10; PR #56; `test_a14_hangi_is.py`, `test_a12_ertesi_gun.py`, `test_a7_sonucun_metni.py`.
+**İlgili sonraki iş:** 1b, sonra 1c.
+
 ## Yeni karar şablonu
 ```md
 ## ADR-0XX — YYYY-AA-GG — Başlık

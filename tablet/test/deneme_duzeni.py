@@ -202,13 +202,17 @@ class Atolye:
             db.close()
 
     def gun_gecsin(self, days=2):
-        """Ertesi gün: sohbetin saatini geri alır (yalnız saat; başka hiçbir değere dokunulmaz)."""
+        """Ertesi gün: sohbetin ve sonuçların saatini geri alır (yalnız saat; başka değere dokunulmaz)."""
         db = sqlite3.connect(self.data / 'atolye.sqlite3', timeout=20)
         try:
             with db:
-                for identity, created in db.execute('SELECT id,created FROM meczup_conversation').fetchall():
-                    back = (datetime.fromisoformat(created) - timedelta(days=days)).isoformat(timespec='microseconds')
-                    db.execute('UPDATE meczup_conversation SET created=? WHERE id=?', (back, identity))
+                for table in ('meczup_conversation', 'chain_results', 'anlama_kaydi'):
+                    if not db.execute('SELECT 1 FROM sqlite_master WHERE name=?', (table,)).fetchone():
+                        continue
+                    for identity, created in db.execute(f'SELECT rowid,created FROM {table}').fetchall():
+                        back = datetime.fromisoformat(created) - timedelta(days=days)
+                        db.execute(f'UPDATE {table} SET created=? WHERE rowid=?',
+                                   (back.isoformat(timespec='microseconds'), identity))
         finally:
             db.close()
 
