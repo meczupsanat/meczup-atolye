@@ -38,15 +38,15 @@ class ResultCommandFirst(Fixture):
 
     def test_delete_after_share_is_not_swallowed_by_the_link_question(self):
         run = self.launch()
-        self.assertEqual(self.say("X'te paylaş")['reply'], 'Paylaşıma verdim: X.')
+        self.assertEqual(self.say("X'te paylaş")['reply'], '“Eşik” işini paylaşıma verdim: X.')
         self.assertEqual(self.manual_due(), 1)
         self.assertEqual(len(self.link_questions()), 1)
         reply = self.say('sil')['reply']
-        self.assertEqual(reply, 'Sildim. X gönderisini de iptal ettim. İstersen “geri al” de.')
+        self.assertEqual(reply, '“Eşik” işini sildim. X gönderisini de iptal ettim. İstersen “geri al” de.')
         self.assertEqual(self.state(run), ('removed', 'cancelled'))
         self.assertEqual(self.publications(), [('X', 'İptal edildi')])
         self.assertEqual(self.link_questions(), [])  # gönderi iptal: soru kendiliğinden kapanır
-        self.assertEqual(self.say('geri al')['reply'], 'Geri getirdim.')
+        self.assertEqual(self.say('geri al')['reply'], '“Eşik” işini geri getirdim.')
         self.assertEqual(self.state(run), ('approved', 'completed'))
         self.assertEqual(self.publications(), [('X', 'Elle yayın bekliyor')])
 
@@ -64,7 +64,7 @@ class ResultCommandFirst(Fixture):
         self.manual_due()
         self.say('https://x.com/meczup/status/2')
         reply = self.say('bunu sil')['reply']
-        self.assertEqual(reply, 'Sildim. X gönderisi çıkmıştı; onu platformdan kaldırmak sende. İstersen “geri al” de.')
+        self.assertEqual(reply, '“Eşik” işini sildim. X gönderisi çıkmıştı; onu platformdan kaldırmak sende. İstersen “geri al” de.')
         self.assertEqual(self.publications(), [('X', 'Elle yayımlandı')])
 
     def test_thanks_reaches_the_result_while_an_older_link_question_is_open(self):
@@ -75,7 +75,7 @@ class ResultCommandFirst(Fixture):
         with atolye.database() as db:
             db.execute("UPDATE meczup_conversation SET created='9999' WHERE id=(SELECT notice FROM run_needs "
                        "WHERE kind='publication_link')")  # soru sohbetin son sözü
-        self.assertEqual(self.say('Teşekkürler')['reply'], 'Rica ederim.')
+        self.assertEqual(self.say('Teşekkürler')['reply'], 'Rica ederim. “Eşik · Antropoloji” işini kapattım.')
         self.assertEqual(self.state(second)[0], 'approved')
         self.assertEqual(self.state(first)[0], 'approved')
         self.assertEqual(len(self.link_questions()), 1)  # soru yerinde

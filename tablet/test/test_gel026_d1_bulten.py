@@ -110,7 +110,7 @@ class D1bTest(Fixture):
         self.assertEqual(self.say('ali@ornek.com, Ayşe <ayse@ornek.org>')['reply'],
                          'Tamam, 2 alıcı (ali@ornek.com, ayse@ornek.org). Onaylarsan gönderirim.')
         self.assertEqual(self.gmail.calls, [])  # onaysız gönderim yok
-        self.assertEqual(self.say('gönder')['reply'], 'E-postayı gönderdim: 2 alıcı (ali@ornek.com, ayse@ornek.org).')
+        self.assertEqual(self.say('gönder')['reply'], '“Eşik”: E-postayı gönderdim: 2 alıcı (ali@ornek.com, ayse@ornek.org).')
         self.assertEqual([c[:2] for c in self.gmail.calls], [('POST', 'drafts'), ('POST', 'send')] * 2)
         with atolye.database() as db:
             drafts = db.execute('SELECT to_addr,state FROM gmail_drafts ORDER BY created').fetchall()
@@ -125,7 +125,7 @@ class D1bTest(Fixture):
         notes = self.notices()
         self.assertTrue(notes[-1].endswith('E-posta hazır: “Haftalık finans bülteni” → 2 alıcı (ali@ornek.com, '
                                            'ayse@ornek.org). Onaylarsan gönderirim.'))  # yeniden sormadı
-        self.assertEqual(self.say('teşekkürler')['reply'], 'Rica ederim.')
+        self.assertEqual(self.say('teşekkürler')['reply'], "Rica ederim. “Eşik · her pazartesi sabah 8'de kısa finans…” işini kapattım.")
         self.assertEqual(len(self.gmail.calls), 4)  # teşekkür göndermez
         self.assertEqual(self.say('finans bültenini artık hazırlama')['reply'],
                          'Tamam, “Eşik için her pazartesi sabah 8\'de kısa finans bülteni hazırla, listeme gönder” '

@@ -96,7 +96,7 @@ class C3Test(Fixture):
         run = self.launch()
         self.read()
         self.notices()
-        self.assertEqual(self.say('Evet, dene')['reply'], 'Tamam, düzeltiyorum.')
+        self.assertEqual(self.say('Evet, dene')['reply'], 'Tamam, “Eşik” işini düzeltiyorum.')
         fb = self.feedback(run)
         self.assertIn('cesur yolu dene: Yazıyı bir saha günlüğünün üç gününe bölerek anlat.', fb)
         self.assertIn('Gözden kaçan eksiği kapat', fb)
@@ -117,7 +117,7 @@ class C3Test(Fixture):
             self.assertEqual(act['room'], self.stage_room(run))
             self.assertIsNone(usta.reply(db, found, 'cesur yola gerek yok'))
             self.assertIsNone(usta.reply(db, found, 'cesur yol ne demek?'))
-        self.assertEqual(self.say('Cesur yola gerek yok, teşekkürler')['reply'], 'Rica ederim.')
+        self.assertEqual(self.say('Cesur yola gerek yok, teşekkürler')['reply'], 'Rica ederim. “Eşik” işini kapattım.')
         self.assertEqual(self.state(run)[0], 'approved')
 
     def test_accepted_series_episode_fills_the_ledger_for_the_next_episode(self):

@@ -163,7 +163,7 @@ class C4Test(Fixture):
             self.assertEqual((sec['label'], sec['state']), ('nota.jpg', 'secildi'))
             self.assertEqual(meczup_ihtiyac.waiting(db), [])
         reply = self.say('Paylaş')['reply']
-        self.assertTrue(reply.startswith('Paylaşıma verdim'))
+        self.assertTrue(reply.startswith('“Eşik” işini paylaşıma verdim'))
         self.assertNotIn('Kapak için seçimini bekliyorum', reply)
 
     def test_explicit_cover_answer_later_and_share_note_when_not_chosen(self):

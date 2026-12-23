@@ -35,7 +35,7 @@ class ShareByContent(Fixture):
         run = self.launch()
         self.add_asset('flow-sahne1.mp4')  # eserin en yeni ham MP4'ü: bu işin çıktısı değil
         reply = self.say('Paylaş')['reply']
-        self.assertEqual(reply, 'Paylaşıma verdim: X. YouTube ve TikTok’a vermedim: video gerekir; '
+        self.assertEqual(reply, '“Eşik” işini paylaşıma verdim: X. YouTube ve TikTok’a vermedim: video gerekir; '
                                 'Instagram’a vermedim: görsel ya da video gerekir.')
         self.assertEqual(self.state(run)[0], 'approved')
         [pub] = self.publications()
@@ -51,10 +51,10 @@ class ShareByContent(Fixture):
     def test_named_platform_that_does_not_fit_is_refused_and_nothing_is_approved(self):
         run = self.launch()
         reply = self.say("YouTube'da paylaş")['reply']
-        self.assertEqual(reply, 'Bunu paylaşıma vermedim: YouTube’a video gerekir; elimdeki bir yazı.')
+        self.assertEqual(reply, '“Eşik”: Bunu paylaşıma vermedim: YouTube’a video gerekir; elimdeki bir yazı.')
         self.assertEqual(self.state(run)[0], 'awaiting_owner_approval')
         self.assertEqual(self.publications(), [])
-        self.assertEqual(self.say("X'te paylaş")['reply'], 'Paylaşıma verdim: X.')
+        self.assertEqual(self.say("X'te paylaş")['reply'], '“Eşik” işini paylaşıma verdim: X.')
 
     def test_no_product_no_publication(self):
         run = self.launch()

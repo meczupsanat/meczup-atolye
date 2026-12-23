@@ -89,7 +89,7 @@ class PublicationGate(Fixture):
                 'kind': 'image'}
         with unittest.mock.patch.object(atolye.yayin_plani, 'product', return_value=made):
             reply = self.say("Instagram'da paylaş")['reply']
-        self.assertEqual(reply, 'Paylaşıma verdim: Instagram. Instagram gönderisi bekliyor: dosyanın kaynağını sordum.')
+        self.assertEqual(reply, '“Eşik” işini paylaşıma verdim: Instagram. Instagram gönderisi bekliyor: dosyanın kaynağını sordum.')
         self.assertEqual(self.state(run)[0], 'approved')
         with atolye.database() as db:
             self.assertEqual(db.execute('SELECT status FROM publication WHERE work=?', (self.fx.work,)).fetchone()[0],

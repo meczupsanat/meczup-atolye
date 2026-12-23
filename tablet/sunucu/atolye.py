@@ -110,6 +110,7 @@ import music_generation
 import model_catalog
 import model_learning
 import stopped_runs
+import anlama
 import chain_keeper
 import usta
 import kapak
@@ -667,6 +668,7 @@ def initialize():
         model_learning.initialize(db)
         stopped_runs.initialize(db)
         chain_keeper.initialize(db)
+        anlama.initialize(db)
         usta.initialize(db)
         kapak.initialize(db)
         kaynak_dunya.initialize(db)
@@ -3652,57 +3654,111 @@ class Handler(BaseHTTPRequestHandler):
             background_failure('Zamanlı iş kaydı', exc, location='repeat_note')
 
     def result_reply_action(self, db, message, conversation):
-        """M26: mesaj, sohbete gelmiş bir sonuca verilen cevap mı? (0 token, kuralla)"""
-        found = chain_keeper.pending(db, conversation)
-        bold = usta.reply(db, found, message, conversation)  # GEL-026-C3: Meczup'un önerdiği yola "dene"
-        if bold:
-            return {**bold, 'message': message, **found}
-        read = chain_keeper.read(message)
-        if not read:
-            return None
-        kind, extra = read
-        if kind == 'undo':
-            run = chain_keeper.last_removal(db, conversation)
-            return {'kind': 'undo', 'run': run} if run else None
-        if not found and kind == 'delete':  # L10 (K5): "paylaş"tan sonra "sil" de sonuca gider
-            found = chain_keeper.recent_decided(db, conversation)
-        if not found:
-            return None
-        return {'kind': kind, 'extra': extra, 'message': message, **found}
+        """M26: mesaj, sohbete gelmiş bir sonuca verilen cevap mı? Hangi sonuca? (0 token; A14: ``anlama``)"""
+        return anlama.karar(db, message, conversation)
 
     def result_command_first(self, message, conversation):
         """L10 (K5): açık soru (gönderi bağlantısı, oda ihtiyacı, Suno sözü, zamanlı iş) beklerken sahibin sonuca
-        verdiği kesin komut ("sil", "paylaş", "teşekkürler", "düzelt …") önce sonuca gider; soru yerinde kalır."""
-        read = chain_keeper.command(message)
-        if not read:
-            return None
+        verdiği kesin komut ("sil", "paylaş", "teşekkürler", "düzelt …") ya da adıyla andığı iş önce sonuca gider;
+        soru yerinde kalır. A14: Meczup'un kendi "hangisi?" sorusunun cevabı hepsinden öncedir."""
         with database() as db:
-            found = chain_keeper.pending(db, conversation)
-            if not found and read[0] == 'delete':
-                found = chain_keeper.recent_decided(db, conversation)
-        if not found:
-            return None
-        return {'kind': read[0], 'extra': read[1], 'message': message, **found}
+            return anlama.cevap(db, message, conversation) or anlama.karar(db, message, conversation, kesin=True)
 
     def apply_result_reply(self, act):
-        """M26: sahibin cevabını uygular; Meczup tek satırla söyler. Sonraki sonuç yine aynı sohbete gelir."""
-        kind, run = act['kind'], act['run']
+        """M26, A14: sahibin cevabını uygular; Meczup hangi işe ne yaptığını adıyla söyler."""
+        kind = act['kind']
+        if kind in ('sor', 'birak'):
+            with database() as db:
+                db.execute('BEGIN IMMEDIATE')
+                if kind == 'sor':
+                    return anlama.sor(db, act)
+                anlama.birakildi(db, act)
+                return 'Tamam, dokunmadım.'
+        if kind == 'toplu':
+            lines = [self.apply_result_reply(one) for one in act['isler']]
+            head = 'Rica ederim. '
+            if all(line.startswith(head) for line in lines):  # tek teşekküre tek "rica ederim"
+                lines = [lines[0], *(line[len(head):] for line in lines[1:])]
+            return ' '.join(lines)
+        if kind == 'yanlis':
+            return self.undo_misread(act)
+        with database() as db:
+            waiting = '' if kind in ('undo', 'show') or act['hazir'] else (
+                f"“{act['etiket']}” üzerinde hâlâ çalışıyorum; bitince buraya getireceğim.")
+            if kind == 'show':
+                found = chain_keeper.result(db, act['run'], act['round'])
+                shown = chain_keeper.result_message(found)
+                busy = ' (yenisi üzerinde çalışıyorum)' if not act['hazir'] else ''
+                return (f"“{act['etiket']}”, son hâli{busy}:\n\n{shown}" if shown
+                        else f"“{act['etiket']}” işinin bende kayıtlı bir sonucu yok.")
+        if waiting:
+            return waiting
+        if kind == 'approve' and act['state'] == 'approved':
+            return 'Rica ederim.'
+        answer, done = self.carry_out_reply(act)
+        if done and kind != 'undo':
+            with database() as db:
+                db.execute('BEGIN IMMEDIATE')
+                anlama.uygulandi(db, act)
+        return answer
+
+    def undo_misread(self, act):
+        """A14: "onu demedim" — geri alınabilen geri alınır, defter düzelir, doğrusu belliyse ona yapılır."""
+        last = act['kayit']
+        with database() as db:
+            db.execute('BEGIN IMMEDIATE')
+            anlama.yanildi(db, act)
+            line = 'Yanlış anlamışım.'
+            if last['kind'] == 'delete':
+                chain_keeper.restore(db, last['run'])
+            name = f"“{anlama.is_adi(db, last['run'])}”"
+            if last['kind'] == 'delete':
+                line += f' {name} işini geri getirdim.'
+            elif last['kind'] == 'share':
+                cancelled, published = chain_keeper._cancel_publications(db, last['run'])
+                if cancelled:
+                    line += f' {name} işinin {_platform_list([p["platform"] for p in cancelled])} gönderisini iptal ettim.'
+                if published:
+                    line += (f' {name} işinin {_platform_list([p["platform"] for p in published])} gönderisi çıkmıştı; '
+                             'onu platformdan kaldırmak sende.')
+            elif last['kind'] == 'revise':
+                line += f' {name} düzeltmesi başlamıştı; yenisini istemezsen gelince söyle.'
+        if act['dogru']:
+            with database() as db:
+                right = anlama._eylem(db, last['kind'], last['message'], act['dogru'], act['conversation'],
+                                      soz=last['soz'])
+            answer = self.apply_result_reply(right)
+            with database() as db:
+                db.execute('BEGIN IMMEDIATE')
+                anlama._ogren(db, last['soz'], act['dogru']['work'], act['dogru']['goal'])
+            return line + ' ' + answer
+        if not act['adaylar']:
+            return line
+        with database() as db:
+            db.execute('BEGIN IMMEDIATE')
+            return line + ' ' + anlama.sor(db, {'istek': last['kind'], 'message': last['message'], 'soz': last['soz'],
+                                                'conversation': act['conversation'], 'adaylar': act['adaylar']})
+
+    def carry_out_reply(self, act):
+        """Tek işe tek karar → (cevap, yapıldı mı)."""
+        kind, run, name = act['kind'], act.get('run'), f"“{act.get('etiket', '')}”"
         try:
             if kind in ('undo', 'delete'):
                 with database() as db:
                     db.execute('BEGIN IMMEDIATE')
                     if kind == 'undo':
+                        run = chain_keeper.last_removal(db, act.get('conversation', 'meczup'))
                         chain_keeper.restore(db, run)
-                        return 'Geri getirdim.'
+                        return f'“{anlama.is_adi(db, run)}” işini geri getirdim.', True
                     saved = chain_keeper.remove(db, run)
                     chain_keeper.mark_decided(db, run, act['round'], via='silindi')
-                    line = 'Sildim.'
+                    line = f'{name} işini sildim.'
                     if saved.get('publications'):  # L10 (K5): henüz çıkmamış gönderiler de geri çekildi
                         line += ' ' + _platform_list([p['platform'] for p in saved['publications']]) + ' gönderisini de iptal ettim.'
                     if saved.get('published'):
                         line += (' ' + _platform_list([p['platform'] for p in saved['published']])
                                  + ' gönderisi çıkmıştı; onu platformdan kaldırmak sende.')
-                    return line + ' İstersen “geri al” de.'
+                    return line + ' İstersen “geri al” de.', True
             pro_model = live_default_gemini_model(prefer_pro=True) if API_KEY else ''
             data = {'action': 'decide', 'run': run, 'chain': run, 'confirmed': True}
             if kind == 'revise':
@@ -3720,7 +3776,7 @@ class Handler(BaseHTTPRequestHandler):
                     with database() as db:  # L10 (K6, K12): ürün yoksa ya da hiçbir platforma uymuyorsa onaylanmaz
                         share = yayin_plani.plan(db, asset_root(), run, act['round'], requested=act['extra'] or None)
                     if not share['entries']:
-                        return share['refusal']
+                        return f'{name}: ' + share['refusal'], False
             if kind != 'revise':  # "onaylandı" haberi ayrıca gelmesin (cevap bu turda)
                 with database() as db:
                     db.execute('BEGIN IMMEDIATE')
@@ -3730,9 +3786,12 @@ class Handler(BaseHTTPRequestHandler):
                 database, asset_root(), data, api_key=API_KEY, default_gemini_model=pro_model,
                 model_resolver=choose_zero_token_stage_model, advisor_call=adv_fn, advisor_model=adv_model, wake_event=WAKE)
         except (ValueError, OSError, RuntimeError) as exc:
-            return 'Olmadı: ' + str(exc)[:300]
+            return (f'{name}: olmadı. ' if act.get('etiket') else 'Olmadı: ') + str(exc)[:300], False
         if kind == 'revise':
-            return 'Tamam, düzeltiyorum.'
+            with database() as db:  # kapanmış iş yeniden açıldıysa hedefinin süresi de tazelenir (M26)
+                db.execute('BEGIN IMMEDIATE')
+                chain_keeper.keep_alive(db, run=run)
+            return f'Tamam, {name} işini düzeltiyorum.', True
         plats = [p['platform'] for p in out.get('scheduled_publications') or []]
         thanks = re.search(r'teşekkür|tesekkur|sağ ?ol|sag ?ol|eline|ellerine|eyvallah', str(act['message']).casefold())
         saved = int(out.get('choices_saved') or 0)  # GEL-026-C1: yolda seçilenler eserin kararı oldu
@@ -3743,13 +3802,13 @@ class Handler(BaseHTTPRequestHandler):
                 tail += dijital_urun.share_note(db, out.get('work') or '')  # GEL-026-D1: yükleme sahipte
             mail = eposta_teslim.send(database, DB.parent, run, act['round'])  # GEL-026-D1: S2 onayı = "paylaş/gönder"
             if mail and not plats:  # yalnız e-posta: "paylaşıma verdim" denmez, gönderimin kendisi söylenir
-                return mail.strip() + tail
+                return f'{name}: ' + mail.strip() + tail, True
             skipped = yayin_plani.skipped_line(out.get('publish_skipped') or [])  # L10 (K6): neden atlandı, tek satır
             held = out.get('held_publications') or []
             if held:  # L10 (K13): kaynağı bilinmeyen dosya — gönderi bekler, Meczup sordu
                 skipped += f' {_platform_list([h["platform"] for h in held])} gönderisi bekliyor: dosyanın kaynağını sordum.'
-            return 'Paylaşıma verdim' + (': ' + ', '.join(plats) if plats else '') + '.' + skipped + tail + mail
-        return ('Rica ederim.' if thanks else 'Tamam, kapattım.') + tail
+            return f'{name} işini paylaşıma verdim' + (': ' + ', '.join(plats) if plats else '') + '.' + skipped + tail + mail, True
+        return (f'Rica ederim. {name} işini kapattım.' if thanks else f'Tamam, {name} işini kapattım.') + tail, True
 
     def conversation(self, data, preview=False):
         with database() as db:
@@ -5130,11 +5189,16 @@ class Handler(BaseHTTPRequestHandler):
                 intent = None
                 offer = None
                 chat_goal = ''
-                if data.get('auto_intent') is True and not cmd_reply and not result_act:
+                picked_work = None
+                if result_act and result_act['kind'] == 'launch':  # A12: "hangi eser?" sorusunun cevabı → iş başlar
+                    picked_work, result_act = result_act, None
+                    chat_goal = meczup_intent.goal_from(picked_work['message'])
+                    intent = {'kind': 'instruction', 'work': picked_work['work'], 'reason': 'Sahip eseri söyledi.'}
+                if data.get('auto_intent') is True and not cmd_reply and not result_act and not picked_work:
                     # M26: sohbete gelen sonuca doğal dille cevap (düzelt / paylaş / teşekkürler / sil / geri al).
                     with database() as db:
                         result_act = self.result_reply_action(db, data.get('message', ''), 'meczup')
-                if data.get('auto_intent') is True and not cmd_reply and not result_act:
+                if data.get('auto_intent') is True and not cmd_reply and not result_act and not picked_work:
                     with database() as db:
                         works = meczup_intent.works_for(db)
                         agreed = meczup_intent.affirmation(data.get('message', ''), works)

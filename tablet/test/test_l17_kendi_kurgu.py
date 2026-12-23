@@ -99,7 +99,7 @@ class KendiKurguTests(Fixture):
         for request in self.requests():
             self.bring(request)
         self.cycles()
-        self.assertIn('Paylaşıma verdim', self.say('Paylaş')['reply'])
+        self.assertIn('“Eşik” işini paylaşıma verdim', self.say('Paylaş')['reply'])
         self.assertEqual(self.state(run)[0], 'approved')
         film = self.board()['rendered_mp4_asset']
         with atolye.database() as db:
