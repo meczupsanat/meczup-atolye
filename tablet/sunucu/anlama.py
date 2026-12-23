@@ -22,6 +22,8 @@ import work_context
 import workspace_tools as studio
 
 SORU_SAATI = timedelta(hours=12)
+MODEL_NEDENI = 'Model iş istediğini düşündü.'
+BELIRSIZ = 'belirsiz'  # sorunun nedeni: hangi iş değil, ne istendiği belli değildi
 COK = 5  # soruda en çok bu kadar ad sayılır
 
 
@@ -270,6 +272,9 @@ def initialize(db):
         id TEXT PRIMARY KEY, conversation TEXT NOT NULL, kind TEXT NOT NULL, message TEXT NOT NULL,
         soz TEXT NOT NULL DEFAULT '', adaylar TEXT NOT NULL DEFAULT '[]', run TEXT NOT NULL DEFAULT '',
         state TEXT NOT NULL, created TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS anlama_istek(
+        tur TEXT NOT NULL, soz TEXT NOT NULL, istek TEXT NOT NULL, kez INTEGER NOT NULL DEFAULT 1,
+        created TEXT NOT NULL, updated TEXT NOT NULL, PRIMARY KEY(tur,soz));
     ''')
 
 
@@ -306,11 +311,12 @@ def _kayit(db, conversation, kind, message, *, soz='', adaylar=(), run='', state
 def sayim(db):
     """Öğreniyor mu? Kaç kez sordu, kaç kez yanıldı, kaç sözü defterinde."""
     if not chain_keeper._has(db, 'anlama_kaydi'):
-        return {'sordu': 0, 'yanıldı': 0, 'defter': 0}
+        return {'sordu': 0, 'yanıldı': 0, 'defter': 0, 'istek': 0}
     one = lambda sql: db.execute(sql).fetchone()[0]
     return {'sordu': one("SELECT COUNT(*) FROM anlama_kaydi WHERE adaylar!='[]'"),
             'yanıldı': one("SELECT COUNT(*) FROM anlama_kaydi WHERE state='yanlış'"),
-            'defter': one('SELECT COUNT(*) FROM anlama_defteri')}
+            'defter': one('SELECT COUNT(*) FROM anlama_defteri'),
+            'istek': one('SELECT COUNT(*) FROM anlama_istek') if chain_keeper._has(db, 'anlama_istek') else 0}
 
 
 def _son_kayit(db, conversation):
@@ -351,23 +357,27 @@ def sor(db, act):
     """Meczup'un sorusu (0 token); cevabı ``cevap`` okur."""
     options = act['adaylar'][:COK]
     _kayit(db, act['conversation'], act['istek'], act['message'], soz=act.get('soz', ''), state='soruldu',
+           run=BELIRSIZ if act.get('belirsiz') or act.get('yeni') else '',
            adaylar=[{k: o.get(k, '') for k in ('run', 'work', 'title', 'goal', 'etiket')} for o in options])
     verb = _FIIL.get(act['istek'].removeprefix('hepsi:'), 'yapayım')
     head = f"Elimde “{act['bilinmeyen']}” diye bir iş bulamadım. " if act.get('bilinmeyen') else ''
     if act.get('hepsi'):
         return f"{_adlar(options)}: {len(options)} işin hepsini {verb} mı?"
+    fresh = ', yoksa yeni bir iş mi?' if act.get('yeni') else '?'
+    if len(options) == 1 and act['istek'] == 'launch':
+        return f"Bu {_adlar(options)} için mi, yoksa yeni bir iş mi?"
     if len(options) == 1:
-        return f"{head}{_adlar(options)} işini mi {verb}?"
+        return f"{head}{_adlar(options)} işini mi {verb}{fresh}"
     names = [f"“{o['etiket']}”" for o in options]
     listed = ', '.join(f"{n} {_mi(n)}" for n in names)
     if act['istek'] == 'launch':
         return f'Hangi eserden söz ediyorsun: {listed}, yoksa yeni bir iş mi?'
-    return f'{head}Hangisini {verb}: {listed}?'
+    return f'{head}Hangisini {verb}: {listed}{fresh}'
 
 
 _EVET = re.compile(r'(?:evet|olur|tamam|aynen|hepsi\w*|hepsini \w+)(?:[\s,!.]+\w+){0,2}[\s!.]*')
 _HAYIR = re.compile(r'(?:hayır|hayir|yok|vazgeç\w*|vazgec\w*|hiçbiri\w*|boşver|gerek yok|kalsın|istemiyorum)(?:[\s,!.]+\w+){0,3}[\s!.]*')
-_YANLIS = re.compile(r'^(?:yok|hayır|hayir)?[\s,]*(?:(?:onu|bunu|o işi|o yazıyı)\s+(?:demedim|söylemedim|kastetmedim|demiyorum)'
+_YANLIS = re.compile(r'^(?:yok|hayır|hayir)?[\s,]*(?:(?:onu|bunu|o işi|o yazıyı)\s+(?:demedim|söylemedim|kastetmedim|demiyorum|istemedim)'
                      r'|yanlış (?:iş|yazı|eser)\w*|o değil)\b')
 
 
@@ -384,12 +394,26 @@ def _sec(message, options):
     return found[0] if len(found) == 1 else None
 
 
+def _son_is(db, text):
+    """Az önce sohbetten başlayan işe "onu demedim", sorulan işe "hayır"."""
+    if not chain_keeper._has(db, 'meczup_chat_launches'):
+        return None
+    row = db.execute("SELECT l.turn,l.state,l.goal,l.reason FROM meczup_chat_launches l JOIN (SELECT id FROM meczup_conversation "
+                     "WHERE mode!='bildirim' ORDER BY created DESC,id DESC LIMIT 1) t ON t.id=l.turn").fetchone()
+    if row and row['state'] in ('launched', 'waiting') and _YANLIS.match(text):
+        return {'kind': 'yanlis_is', 'turn': row['turn'], 'message': row['goal'], 'conversation': 'meczup'}
+    if row and row['state'] == 'offered' and _HAYIR.fullmatch(text):
+        return {'kind': 'birak_is', 'turn': row['turn'], 'message': row['goal'], 'neden': row['reason'],
+                'conversation': 'meczup'}
+    return None
+
+
 def cevap(db, message, conversation='meczup'):
     """Bir önceki turda Meczup sorduysa cevabı; yanlış anladıysa düzeltmesi. Değilse None."""
     last = _son_kayit(db, conversation)
-    if not last:
-        return None
     text = kucuk(message).strip()
+    if not last:
+        return _son_is(db, text) if conversation == 'meczup' else None
     if last['state'] == 'yapıldı' and last['run'] and _YANLIS.match(text):
         rest = _YANLIS.sub('', text)
         others = [i for i in isler(db, conversation) if i['run'] != last['run'] and i['hazir']]
@@ -400,9 +424,9 @@ def cevap(db, message, conversation='meczup'):
         return None
     options = json.loads(last['adaylar'])
     whole = last['kind'].startswith('hepsi:')
-    if _HAYIR.fullmatch(text):
+    if _HAYIR.fullmatch(text) or _YANLIS.fullmatch(text.rstrip(' .!')):
         return {'kind': 'birak', 'kayit': last}
-    if last['kind'] == 'launch' and re.match(r'(?:yok,? )?yeni\b', text):
+    if (last['kind'] == 'launch' or last['run'] == BELIRSIZ) and re.match(r'(?:(?:yok|hayır),? )?yeni\b', text):
         return {'kind': 'launch', 'kayit': last, 'message': last['message'], 'work': '', 'conversation': conversation}
     if whole or len(options) == 1 or _HEPSI.match(text):
         if _EVET.fullmatch(text):
@@ -422,6 +446,453 @@ def cevap(db, message, conversation='meczup'):
     acts = [_eylem(db, last['kind'].removeprefix('hepsi:'), last['message'], now[o['run']], conversation,
                    soz=last['soz'], kayit=last) for o in chosen if o['run'] in now]
     return acts[0] if len(acts) == 1 else {'kind': 'toplu', 'isler': acts} if acts else None
+
+
+# ------------------------------------------------------------------ ne isteniyor (1b: A1–A3, A13)
+#
+# İçinde hangi kelimenin geçtiğine değil, cümlenin kurulmasına bakılır: yüklemin kipi (emir mi, haber mi?) ve
+# neye söylendiği (elindeki işe mi, başka bir şeye mi?). Kural üç cevap verir: evet · hayır · emin değilim.
+
+# Yüklemden sonra gelebilen, anlamı değiştirmeyen sözler.
+_DOLGU = frozenset('lütfen lutfen hemen artık artik bakalım bakalim şimdi simdi bugün bugun ya da de hadi haydi bence '
+                   'bana bize mümkünse gitsin sana zahmet'.split())
+# Sözün neye söylendiğini değiştirmeyen belirteçler (kapalı küme: zaman, derece, ünlem, bağ).
+_BELIRTEC = frozenset(
+    'bir biraz daha çok az en gayet pek bayağı baya gerçekten cidden aynen böyle öyle şöyle hâliyle haliyle olduğu gibi '
+    'tamam peki evet olur oldu olmuş olsun hiç tekrar yeniden baştan kez kere defa şimdilik sonra önce ama fakat '
+    'ancak ve veya ile de da ki ya hadi haydi bence artık lütfen hemen şimdi işte yani hâlâ bile sadece yalnız '
+    'ayrıca meczup ederim ederiz ediyorum çoktan nihayet '
+    'mi mı mu mü ben sen biz siz güzel iyi tam bana bize sana senin benim bizim'.split())
+_ZAMAN = frozenset('bugün yarın akşam akşama sabah sabaha gece öğlen haftaya saat gün hafta günü'.split())
+_BELIRTEC, _ZAMAN = (_k | {work_context.folded(w) for w in _k} for _k in (_BELIRTEC, _ZAMAN))  # harfsiz yazılan da
+_ISARET = re.compile(r'(?:bu|şu|o)(?:n[ıiua]\w*|nlar\w*)?|hep\w{1,3}|hepsi\w*|aynı\w*|kendisi\w*|şura\w*|bura\w*')
+_PLATFORM = re.compile(r'x|(?:twitter|youtube|[ıi]nsta|tiktok|threads|facebook|story|platform|hesab)\w*')
+_SONEKLI_ILGEC = frozenset('kadar göre gibi diye rağmen doğru dek beri'.split())
+# Bir metnin / klibin / şarkının parçaları: elindeki işin içinden söz eder.
+_PARCALAR = ('paragraf', 'cümle', 'kelime', 'satır', 'madde', 'bölüm', 'sahne', 'kısım', 'kısmı', 'başlık', 'giriş',
+             'sonuç', 'final', 'son', 'baş', 'orta', 'ara', 'yer', 'ton', 'dil', 'üslup', 'renk', 'kapak', 'görsel', 'müzik',
+             'anlatım', 'örnek', 'soru', 'yüz', 'kare', 'arka', 'ilk', 'ikinci', 'üçüncü')
+_GENEL = ('yazı', 'metin', 'iş', 'eser', 'sonuç', 'içerik', 'hal', 'teslim', 'gönderi', 'paylaşım', 'çalışma', 'taslak')
+
+_KISI2 = r'(?:y?[ıiuü]n(?:[ıiuü]z)?|s[ae]n[ae]|(?:y?[ıiuü])?ver(?:in)?)?'
+_IZIN = r'y?[ae]bil[ıi]rs[ıi]n(?:[ıi]z)?'
+_DILEK = r'(?:y?[ae]l[ıi]m|s[ıiuü]n(?:l[ae]r)?|s[ae][kmn](?:[ıi]z)?)'
+_YAYIN = re.compile(r'(?:paylaş|paylas|yayınla|yayinla|gönder|gonder)(?P<ek>\w*)')
+_DEGISIM = re.compile(r'(?:düzelt|duzelt|değiştir|degistir|kısalt|kisalt|uzat|sadeleştir|sadelestir|ekle|çıkar|cikar|yaz)'
+                      r'(?P<ek>\w*)')
+_HAL = re.compile(r'\bdaha \w+|\bolsun\b|\byerine\b|\bbe[ğg]enmedim\b|\bolmam[ıi][şs]\b|\b(?:[şs]u|bu)ray[ıi]\b')
+_BASTAN = re.compile(r'(?:yeniden|baştan|bastan|tekrar|bir daha)\s+yaz')
+
+# Bildiren (haber) kipler ve ad çekimleri; aksansız kelimenin sonunda aranır.
+_HABER = re.compile(r'(?:[dt][iu](?:m|n|k|niz|nuz|lar|ler)?|m[iu]s(?:im|sin|iz|siniz|lar|ler|t[iu]\w*)?|[iu]yor\w*|'
+                    r'(?:[ae]ca|ece)[kg]\w*|m[ae]l[iu]\w*|r(?:[iu]m|[iu]z|d[iu]\w*|s[ae]\w*)|(?<=\w\w)s[ae](?:m|n|k|niz|lar)?|'
+                    r'[iu]m|ken|m[ae]k)$')
+_OLUMSUZ = re.compile(r'\w{2,}m[ae](?:y[iu]n(?:[iu]z)?|s[iu]n\w*|y[ae]l[iu]m)?$')
+_AD_CEKIMI = re.compile(r'\w{3,}(?:[dt][ae]n?|n[iu]n|l[ae]r|l[iu]k|s[iu]z|l[iu]|c[iu]|[aeiou]yl[ae])$')
+# Eylem türeten ekler: -la, -lat, -laş, -laştır (listele, hesapla, hatırlat, karşılaştır…).
+_TUREV = re.compile(r'\w{2,}l[ae](?:s|t|st[iu]r|nd[iu]r)?(?:y?[iu]n(?:[iu]z)?|s[ae]n[ae])?$')
+_TUREV_DEGIL = frozenset('hala asla fazla mesela ile boyle soyle oyle bile aile kale mahalle'.split())
+_ET = re.compile(r'(?:et|edin|ediniz|etsene)$')
+_BELIRTME = re.compile(r'\w{2,}[ıiuü]$')  # belirtme ya da iyelik eki: "raporunu", "metni", "firmalarını"
+_KESIN_BELIRTME = re.compile(r'\w{3,}[aeıioöuü]y[ıiuü]|\w+[aeıioöuü]s[ıiuü]n[ıiuü]|\w+l[ae]r[ıi]n[ıi]')
+_KESIN_YONELME = re.compile(r'\w{2,}[aeıioöuü]y[ae]|\w+s[ıiuü]n[ae]|\w+l[ae]r(?:[ıi]n)?[ae]|\w{3,}[ıiuü]m[ae]')
+_KIBAR = re.compile(r'\w{2,}(?:[ae]bil[iu]r|[aeiu]r)\s+m[iu]s[iu]n(?:[iu]z)?\s*[?.!]*$')
+_MEVSIM = re.compile(r'(?:bu|geçen|gelecek|önümüzdeki|her|mevsim\w*|kış|bahar|ve)')
+_KESIN_TESEKKUR = re.compile(r'te[şs]ekk[üu]r\w*|sa[ğg] ?ol(?:un|as[ıi]n)?(?!\w)|el(?:ler)?ine sa[ğg]l[ıi]k|eyvallah')
+
+
+def _parcala(text):
+    """Söz → cümlecikler: noktalama her zaman, "ve / ama / sonra" yalnız bir yüklemden sonra böler."""
+    low, out, current, at = kucuk(text), [], [], 0
+    for word in kelimeler(text):
+        gap = low[at:word[2]]
+        previous = current[-1][0] if current else ''
+        if current and (re.search(r'[.,;:!?…\n]', gap)
+                        or word[0] in ('ama', 'fakat', 'ancak')
+                        or word[0] in ('ve', 'sonra', 'ardından') and (
+                            yuklem_mi(previous) or _KESIN_TESEKKUR.fullmatch(previous))):
+            out.append(current)
+            current = []
+        if not (not current and out and word[0] in ('ve', 'sonra', 'ardından', 'ama', 'fakat', 'ancak')):
+            current.append(word)
+        at = word[3]
+    return out + [current] if current else out
+
+
+def _bilinen_fiil(word):
+    """Atölye'nin baştan bildiği iş fiili, 2. kişi emrinde ("hazırla", "hazırlayın")."""
+    import meczup_intent
+    return bool(re.fullmatch(meczup_intent._STEMS + meczup_intent._IMPERATIVE, work_context.folded(word)))
+
+
+def yuklem_mi(word):
+    plain = work_context.folded(word)
+    return bool(_bilinen_fiil(word) or _HABER.search(plain) or _TUREV.fullmatch(plain) and plain not in _TUREV_DEGIL
+                or _degisim(word) or _yayin(word))
+
+
+def _kip(match):
+    if not match:
+        return ''
+    ek = match.group('ek')
+    if re.fullmatch(_KISI2, ek) or re.fullmatch(_IZIN, ek):
+        return 'emir'
+    return 'dilek' if re.fullmatch(_DILEK, ek) else ''
+
+
+def _yayin(word):
+    """"paylaş", "paylaşabilirsin" → emir · "paylaşalım" → dilek · "paylaşım", "gönderdim", "yayınların" → ''."""
+    return _kip(_YAYIN.fullmatch(word))
+
+
+def _degisim(word):
+    return _kip(_DEGISIM.fullmatch(word))
+
+
+def _fiil(words):
+    """Yüklemin yeri: sondaki dolgu sözleri atlanır."""
+    i = len(words) - 1
+    while i > 0 and (words[i][0] in _DOLGU):
+        i -= 1
+    return i
+
+
+_KAYIT_FIILI = re.compile(r'(?:bagla|eslestir|kaydet|isaretle|baslat|durdur)(?:y?[iu]n(?:[iu]z)?)?')
+
+
+def _kayit_isi(before, plain):
+    """Atölye'nin kendi kaydı ("bu sonucu Kurgu işine bağla", "son kararı değiştir", "Google'ı bağla"): iş değil,
+    sohbette yapılır (M17). Hangisi olduğuna kural değil model karar verir."""
+    import sohbet_eylem
+    return bool(_KAYIT_FIILI.fullmatch(plain)) or any(
+        ayni(w[0], k) for w in before for k in sohbet_eylem.KINDS if ' ' not in k)
+
+
+def emir(words, ogrenilen=()):
+    """Cümlecik 2. kişiye bir iş emri mi? 'kesin' · 'belki' · '' (değil). ``ogrenilen``: sahibin iş dediği fiiller."""
+    if len(words) < 2:
+        return ''
+    at = _fiil(words)
+    word, plain = words[at][0], work_context.folded(words[at][0])
+    before = words[:at]
+    if not before or words[at][1]:  # kesme ekli son söz addır ("İstanbul'da")
+        return ''
+    nesne = any(_BELIRTME.fullmatch(w) or _BELIRTME.fullmatch(k or '-') or re.fullmatch(r'y?[ıiuü]|n[ıiuü]', k or '-')
+                for w, k, _, _ in before)
+    if _bilinen_fiil(word):
+        return 'belki' if plain == 'yaz' and _MEVSIM.fullmatch(before[-1][0]) else 'kesin'
+    if any(re.fullmatch(re.escape(f) + r'(?:y?[iu]n(?:[iu]z)?|s[ae]n[ae])?', plain) for f in ogrenilen):
+        return 'kesin'
+    if _kayit_isi(before, plain) and (_KAYIT_FIILI.fullmatch(plain) or _ET.fullmatch(plain) or _TUREV.fullmatch(plain)
+                                      or _degisim(word) == 'emir'):
+        return 'belki'
+    if re.search(r'l[ae]s[ıi]n(?:l[ae]r)?$', word):
+        return ''  # "başlasın", "söylesin": 3. kişi
+    if _ET.fullmatch(plain):
+        return '' if _AD_CEKIMI.fullmatch(work_context.folded(before[-1][0])) else 'kesin' if nesne else 'belki'
+    if _degisim(word) == 'emir':
+        return 'kesin' if nesne or any(re.fullmatch('[bş]unu|onu', w[0]) for w in before) else 'belki'
+    if _yayin(word) == 'emir':
+        return 'kesin' if any(_KESIN_BELIRTME.fullmatch(w[0]) for w in before) else 'belki'
+    if _HABER.search(plain) or _OLUMSUZ.fullmatch(plain):
+        return ''
+    if _TUREV.fullmatch(plain) and plain not in _TUREV_DEGIL and not re.search(r'[aeiou]yl[ae]$', plain):
+        return 'kesin' if nesne else 'belki'
+    if _AD_CEKIMI.fullmatch(plain) and word != 'söyle':
+        return ''
+    return 'belki'
+
+
+def is_emri(message, ogrenilen=()):
+    """Sözün bütünü: içinde iş emri var mı? 'kesin' · 'belki' · ''. Emirden sonra başka bir şey anlatılıyorsa
+    ("raporu güncelle, bekliyorum") emin değildir; ayrıntı ekleniyorsa ("…yaz, sade olsun") emirdir."""
+    best = ''
+    text = re.sub(r'\S+@\S+|(?:https?://|www\.)\S+', ' ', str(message or ''))  # adres söz değildir
+    for sentence in re.split(r'(?<=[.!?…])\s+|\n+', text):
+        if '?' in sentence:
+            if _KIBAR.search(work_context.folded(sentence)):
+                best = best or 'belki'
+            continue
+        if _KIBAR.search(work_context.folded(sentence)):
+            best = best or 'belki'
+            continue
+        parts = _parcala(sentence)
+        for i, part in enumerate(parts):
+            found = emir(part, ogrenilen)
+            if found == 'kesin' and i + 1 < len(parts):
+                last = parts[-1][_fiil(parts[-1])][0]
+                if _HABER.search(work_context.folded(last)) and not _degisim(last):
+                    found = 'belki'
+            if found == 'kesin':
+                return 'kesin'
+            if found and i + 1 == len(parts):
+                best = 'belki'
+    return best
+
+
+# -------- elindeki işe mi söylendi?
+
+def _kendi(db, items, parca=True, icerik=True):
+    """Bekleyen işin kendi sözleri: biçimi, ``parca``: başlığı, girişi…; ``icerik``: adı ve metninde geçen kelimeler."""
+    names, text = [], set()
+    for item in items:
+        name = _ad(item['title'], item.get('goal'))
+        names += name['bicim']
+        if not icerik:
+            continue
+        names += name['ad'] + name['hedef']
+        found = chain_keeper.result(db, item['run'], item['round']) if item.get('run') and item.get('round') else None
+        text |= {w for w, _, _, _ in kelimeler((found or {}).get('text', '')) if len(w) >= 4}
+
+    names += [*_GENEL, *(_PARCALAR if parca else ())]
+    names += [work_context.folded(n) for n in names]  # Türkçe harfsiz yazılan söz
+
+    def kendi(word):
+        if any(ayni(word, n) for n in names):
+            return True
+        return len(word) >= 4 and any(t[:3] == word[:3] and ayni(word, t) for t in text)
+    return kendi
+
+
+def _kalan_sozler(part, kendi, *, at=None, atla=(), zaman=True):
+    """Cümlecikte işe ait olmayan sözler: [(kelime, tür)]; tür: 'nesne' (belirtme eki kesin), 'yer' (yönelme eki
+    kesin), 'için', ''. ``at``: yüklemin yeri. ``atla``: sayılmayan aralıklar. ``zaman``: "yarın" yabancı sayılmaz."""
+    out = []
+    for i, (word, suffix, start, end) in enumerate(part):
+        after = part[i + 1][0] if i + 1 < len(part) else ''
+        if i == at or word in _BELIRTEC or word in _DOLGU - _ZAMAN or zaman and word in _ZAMAN or word.isdigit() \
+                or _ISARET.fullmatch(word) or _PLATFORM.fullmatch(word) or any(a <= start < b for a, b in atla) \
+                or after in _SONEKLI_ILGEC or word in _SONEKLI_ILGEC:
+            continue
+        if _ILGEC.fullmatch(word) or kendi(word) or {word, part[i - 1][0] if i else ''} & {'son', 'ilk'}:  # "son geleni"
+            continue
+        if after and _ILGEC.fullmatch(after) and after not in ('ile', 'gibi'):
+            out.append((word, 'için'))
+        elif re.fullmatch(r'y?[ıiuü]|n[ıiuü]', suffix) or _KESIN_BELIRTME.fullmatch(word):
+            out.append((word, 'nesne'))
+        elif re.fullmatch(r'[yn]?[ae]', suffix) or _KESIN_YONELME.fullmatch(word):
+            out.append((word, 'yer'))
+        else:
+            out.append((word, ''))
+    return out
+
+
+def soylendi(db, istek, message, items):
+    """Söz gerçekten bekleyen sonuca mı söylendi? True · False (günlük söz ya da başka iş) · None (emin değil)."""
+    kendi, parts = _kendi(db, items, parca=istek != 'share'), _parcala(message)
+    if istek == 'share':
+        return _paylas_mi(parts, kendi)
+    if istek == 'revise':
+        return _duzelt_mi(message, parts, kendi)
+    if istek == 'approve':
+        return _onay_mi(message, parts, kendi, _kendi(db, items, icerik=False))
+    if istek == 'undo':
+        return not [w for p in parts for w in _kalan_sozler(p, kendi)
+                    if not re.search(r'vazgeç|vazgec|geri|getir|gelsin|silme|^al$', w[0])] or None
+    return True
+
+
+def _kendinden(part, kendi, at, atla=()):
+    """Cümlecik elindeki işten söz ediyor mu? ("bunu", "yazıyı", "girişi"; "bu dönemin" değil)"""
+    return any(w[0] not in _BELIRTEC and w[0] not in _ZAMAN and w[0] not in _GOSTEREN
+               and (kendi(w[0]) or _ISARET.fullmatch(w[0])) for i, w in enumerate(part)
+               if i != at and not any(x <= w[2] < y for x, y in atla)) or any(w[0] in ('son', 'ilk') for w in part)
+
+
+def _paylas_mi(parts, kendi):
+    """Dışarı çıkan yazı: açık emir ve nesnesi bu iş. En ufak kuşkuda None (Meczup sorar)."""
+    found = False
+    for part in parts:
+        for i, (word, _, _, _) in enumerate(part):
+            mood, after = _yayin(word), [w[0] for w in part[i + 1:]]
+            if not mood and _YAYIN.match(word) and re.search(r'r$', word) and after and re.match(r'm[ıi]s[ıi]n', after[0]):
+                mood, after = 'dilek', after[1:]  # "paylaşır mısın"
+            if not mood or any(_HABER.search(work_context.folded(w)) for w in after):
+                continue  # "paylaşım", "gönderdim", "paylaş dedi"
+            rest = _kalan_sozler(part, kendi, at=i)
+            if any(kind in ('nesne', 'için') for _, kind in rest):
+                continue  # "kargoyu gönder": başka bir şey
+            near = part[i - 1][0] if i and (part[i - 1][0], '') in rest else ''
+            if i > 1 and part[i - 2][0] in ('bir', 'yeni') and kendi(part[i - 1][0]):
+                continue  # "bugün için bir gönderi paylaş"
+            if near and not _BELIRTME.fullmatch(near) and not re.search(r'(?:[yn][ae]|[dt][ae]|l[ae])$', near):
+                continue  # "fotoğraf paylaş": yeni bir şey istiyor
+            if mood == 'emir' and not rest:
+                return True
+            found = None
+    return found
+
+
+def _duzelt_mi(message, parts, kendi):
+    text = kucuk(message)
+    if chain_keeper._REVISE_HEAD.match(text):
+        return True
+    for part in parts:  # "… üzerine bir yazı yaz ve sonuna … ekle": yeni işin ayrıntısı
+        at = _fiil(part)
+        if emir(part) == 'kesin' and not _BASTAN.search(text) \
+                and any(kind == 'için' for _, kind in _kalan_sozler(part, kendi, at=at)):
+            return False
+    answers = []
+    for part in parts:
+        start, stop = part[0][2], part[-1][3]
+        verbs = [i for i, w in enumerate(part) if _degisim(w[0]) and (not w[0].startswith('yaz') or _BASTAN.search(text[start:stop]))]
+        if verbs:
+            answers.append(_degisim_mi(part, verbs[-1], kendi))
+            continue
+        spans = [(start + m.start(), start + m.end()) for m in _HAL.finditer(text[start:stop])]
+        if not spans:
+            continue
+        at = _fiil(part)
+        word = part[at][0]
+        if _HABER.search(work_context.folded(word)) and not _HAL.fullmatch(word):
+            answers.append(False)  # "bugün daha iyi hissediyorum"
+            continue
+        rest = _kalan_sozler(part, kendi, at=at, atla=spans, zaman=False)
+        own = _kendinden(part, kendi, at, spans)
+        answers.append(True if not rest or own and not any(k for _, k in rest) else
+                       False if any(k == 'nesne' for _, k in rest) else None)
+    return True if True in answers else False if not answers or None not in answers else None
+
+
+def _degisim_mi(part, at, kendi):
+    word = part[at][0]
+    rest = _kalan_sozler(part, kendi, at=at)
+    kinds = {k for _, k in rest if k}
+    own = _kendinden(part, kendi, at)
+    if 'için' in kinds:
+        return False
+    if word.startswith('ekle'):  # nereye? yeri söylenmediyse elindeki işe
+        places = [kendi(w[0]) for w in part[:at] if _KESIN_YONELME.fullmatch(w[0])]
+        return True if any(places) or not kinds else False if 'yer' in kinds else None
+    if kinds & {'nesne', 'yer'}:
+        return None if own else False
+    if not rest:
+        return True
+    if word.startswith(('çıkar', 'cikar')) and not own:
+        return False  # "altyazı çıkar", "özet çıkar": yeni bir şey üretmek
+    return True if own else None
+
+
+def _onay_mi(message, parts, icerik, bicim):
+    """Övgü ya da teşekkür bu işe mi? "yazı harika", "kediler çok güzel anlatılmış" bu işe; "kediler çok güzel" değil."""
+    text = kucuk(message)
+    clear, foreign = False, False
+    for part in parts:
+        start, stop = part[0][2], part[-1][3]
+        spans = [(start + m.start(), start + m.end()) for m in chain_keeper._THANKS.finditer(text[start:stop])]
+        spans += [(start + m.start(), start + m.end()) for m in _KESIN_TESEKKUR.finditer(text[start:stop])]
+        kendi = icerik if any(re.search(r'm[ıiuü][şs]$', w[0]) for w in part) else bicim
+        rest = [] if re.search(r'gerek yok|kalsın|kalsin', text[start:stop]) else _kalan_sozler(
+            part, kendi, atla=spans, zaman=False)  # "başka değişikliğe gerek yok, teşekkürler"
+        if _kendinden(part, kendi, None):
+            rest = [w for w in rest if not re.search(r'm[ıiuü][şs]$', w[0])]  # "kediler çok güzel anlatılmış"
+        thanks = _KESIN_TESEKKUR.search(text[start:stop])
+        if thanks and len(rest) == 1 and rest[0][0].endswith('m') and not re.match(r'et|ed', rest[0][0]):
+            rest = []  # "teşekkürler dostum"
+        if rest:
+            foreign = True
+        elif spans:
+            clear = True
+    return True if clear and not foreign else None
+
+
+# -------- öğrenilen istek
+
+def _cumle(message):
+    return ' '.join(w for w, _, _, _ in kelimeler(message)[:40])
+
+
+def bilinen_istek(db, message):
+    """Bu söz daha önce ne demekti? 'revise' · 'approve' · 'sohbet' · 'yeni' (iş, yeni eser) · 'süren' (iş, süren eser)
+    · ''. Çekimi değişen aynı söz de tanınır."""
+    if not chain_keeper._has(db, 'anlama_istek'):
+        return ''
+    said = _cumle(message).split()
+    for row in db.execute("SELECT soz,istek FROM anlama_istek WHERE tur='söz' ORDER BY updated DESC LIMIT 400"):
+        known = row['soz'].split()
+        if len(known) == len(said) and all(ayni(a, b) for a, b in zip(known, said)):
+            return row['istek']
+    return ''
+
+
+def defter(db, message):
+    """Niyet sınıflamasının (``meczup_intent.classify``) kullandığı öğrenilenler."""
+    return {'fiiller': ogrenilen_fiiller(db), 'istek': bilinen_istek(db, message)}
+
+
+def ogrenilen_fiiller(db):
+    if not chain_keeper._has(db, 'anlama_istek'):
+        return ()
+    return tuple(r[0] for r in db.execute("SELECT soz FROM anlama_istek WHERE tur='fiil' AND istek='iş'"))
+
+
+def ogren_istek(db, message, istek):
+    """Sahibin cevabından: 'iş' ise fiili ("bul"), değilse sözün kendisi deftere yazılır. Paylaşma ve silme
+    öğrenilmez; yalnız "sohbetti" diye daralır (ADR-031, madde 5). Kesin komut ("teşekkürler") anlam değiştirmez."""
+    initialize(db)
+    if istek in ('share', 'delete') or istek != 'iş' and (chain_keeper.command(message) or len(_cumle(message).split()) < 2):
+        return
+    parts = [p for p in _parcala(message) if len(p) > 1]
+    learned = []
+    if istek == 'iş':
+        db.execute("DELETE FROM anlama_istek WHERE tur='söz' AND soz=?", (_cumle(message),))
+        for part in parts:
+            if emir(part) == 'belki':
+                learned.append(('fiil', work_context.folded(part[_fiil(part)][0])))
+    else:
+        learned.append(('söz', _cumle(message)))
+    now = studio.stamp()
+    for tur, soz in learned:
+        db.execute('INSERT INTO anlama_istek(tur,soz,istek,kez,created,updated) VALUES(?,?,?,1,?,?) '
+                   'ON CONFLICT(tur,soz) DO UPDATE SET kez=CASE WHEN istek=excluded.istek THEN kez+1 ELSE 1 END,'
+                   'istek=excluded.istek,updated=excluded.updated', (tur, soz, istek, now, now))
+
+
+# -------- modele sorma (zaten yapılan sohbet çağrısında, gizli satırla)
+
+_NIYET = re.compile(r'[⟦\[]{1,2}\s*istek\s*\|\s*([^⟧\]\n]{0,40})[⟧\]]{1,2}', re.I)
+_NIYET_ADI = {'iş': 'iş', 'is': 'iş', 'düzelt': 'revise', 'duzelt': 'revise', 'paylaş': 'share', 'paylas': 'share',
+              'sil': 'delete', 'teşekkür': 'approve', 'tesekkur': 'approve'}
+
+
+def niyet_kurali(db, message, conversation='meczup'):
+    """Kural emin değilse sohbet istemine eklenen satır; eminse ya da söz açıkça sohbetse ''."""
+    import meczup_intent
+    text = str(message or '').strip()
+    if not text or len(text) > 600 or meczup_intent._GREETING.match(work_context.folded(text)) and len(text.split()) <= 4 \
+            and not _KESIN_TESEKKUR.search(kucuk(text)) or bilinen_istek(db, text) == 'sohbet':
+        return ''
+    asking = text.endswith('?') and not _KIBAR.search(work_context.folded(text))
+    pending = [] if asking else [i for i in isler(db, conversation) if i['bekliyor']]
+    order = is_emri(text, ogrenilen_fiiller(db)) == 'belki'
+    if not order and not pending:
+        return ''
+    rule = ('İstek (gizli satır): Sahibin YENİ MESAJI senden bir iş mi istiyor, yoksa sohbet mi, Atölye emin olamadı; '
+            'sen karar ver. Yeni bir iş istiyorsa (ör. “slogan bul”) yanıtın en sonuna ⟦istek|iş⟧ ekle.')
+    if pending:
+        rule += (' Getirdiğin ve cevabını beklediğin iş (' + ', '.join(f"“{i['etiket']}”" for i in pending[:COK]) + ') için '
+                 'söylüyorsa: düzeltilmesini istiyorsa ⟦istek|düzelt⟧, yayımlanmasını ⟦istek|paylaş⟧, kaldırılmasını '
+                 '⟦istek|sil⟧, işi beğenip bitirdiyse ⟦istek|teşekkür⟧.')
+    return rule + (' Günlük söz, haber, soru ya da fikirse satır ekleme. Satırı açıklama; işi yaptığını, başlattığını ya da '
+                   'başlatıp başlatmayacağını yazma: Atölye sahibe kendisi sorar.')
+
+
+def modelden(answer):
+    """Modelin yanıtı → (ekrana çıkan metin, niyet). Niyet yalnız sahibe sorulacak sorudur, eylem değildir."""
+    found = _NIYET.search(str(answer or ''))
+    if not found:
+        return answer, ''
+    text = re.sub(r'\n{3,}', '\n\n', _NIYET.sub('', answer)).strip()
+    return text or 'Anladım.', _NIYET_ADI.get(kucuk(found.group(1)).strip(), '')
+
+
+def modele_gore(db, message, istek, conversation='meczup'):
+    """Model "bu söz elindeki işe" dediyse Meczup'un soracağı soru; bekleyen iş yoksa None."""
+    pending = [i for i in isler(db, conversation) if i['bekliyor']]
+    if istek not in ('revise', 'share', 'delete', 'approve') or not pending:
+        return None
+    return {'kind': 'sor', 'istek': istek, 'message': message, 'conversation': conversation, 'soz': '',
+            'adaylar': list(reversed(pending[:COK])), 'belirsiz': True}
 
 
 # ------------------------------------------------------------------ istek
@@ -447,21 +918,27 @@ def goster_mi(kalan, adli):
     return adli or bool(_gosterilecek(text))
 
 
-def _iste(message, found, kesin):
-    """Ad çıkınca geriye kalan sözün istediği: (tür, ayrıntı) ya da None."""
+def _iste(db, message, found, kesin, pending):
+    """Ad çıkınca geriye kalan sözün istediği: (tür, ayrıntı, emin) ya da None (bu işe söylenmemiş)."""
     kalan = found['kalan']
     if goster_mi(kalan if found['bulunan'] else message, bool(found['bulunan']) and found['belli']):
-        return ('show', None)
+        return ('show', None, True)
     named = bool(found['bulunan'] or found['bilinmeyen']) and found['belli']
     read = chain_keeper.read(kalan if named else message) or chain_keeper.read(
         ' '.join(re.sub(r'(?:\ben )?\b(?:son|ilk) \w+', ' ', kucuk(message)).split()))  # "ilk yazıyı sil"
+    words = [w for w, _, _, _ in kelimeler(message)]
+    if not read and len(words) == 2 and any(ayni(words[0], g) for g in _GENEL):  # "yazıyı sil"
+        read = chain_keeper.read(words[1])
     if not read:
         return None
     if read[0] == 'share' and chain_keeper._PAST_SHARE.search(kucuk(message)):
         return None  # "paylaştım", "gönderdim": haber veriyor, istemiyor
     if kesin and not named and not chain_keeper.command(message):
         return None
-    return (read[0], str(message).strip() if read[0] == 'revise' else read[1])
+    emin = soylendi(db, read[0], kalan if named else message, found['bulunan'] if named else pending)
+    if emin is False:
+        return None
+    return (read[0], str(message).strip() if read[0] == 'revise' else read[1], bool(emin))
 
 
 def _eylem(db, istek, message, item, conversation, *, soz='', kayit=None, extra=None):
@@ -473,15 +950,31 @@ def _eylem(db, istek, message, item, conversation, *, soz='', kayit=None, extra=
             'conversation': conversation, 'soz': soz, 'kayit': kayit, 'hazir': item['hazir'], 'state': item['state']}
 
 
+def _araya_soz_girdi(db, pending, conversation):
+    """Sonuç geldikten (ya da ona dokunulduktan) sonra Meczup'la başka bir şey konuşuldu mu?"""
+    if conversation != 'meczup' or not pending:
+        return False
+    when, own = max(i['created'] for i in pending), 0
+    touched = db.execute("SELECT MAX(created) FROM anlama_kaydi WHERE conversation='meczup'").fetchone()[0] or ''
+    if touched > when:
+        when, own = touched, 1  # o kaydı bırakan turun kendisi sayılmaz
+    return db.execute("SELECT COUNT(*) FROM meczup_conversation WHERE mode='gemini' AND created>?", (when,)).fetchone()[0] > own
+
+
 def karar(db, message, conversation='meczup', *, kesin=False):
     """Söz, sohbete gelmiş bir sonuca mı? Hangisine? (0 token) ``kesin``: açık bir soru beklerken yalnız adı söylenen
-    iş ya da kesin komut (L10). Döner: uygulanacak eylem · {'kind': 'sor'} · None (sohbet)."""
+    iş ya da kesin komut (L10). Döner: uygulanacak eylem · {'kind': 'sor'} · {'kind': 'belirsiz'} (iş emri değilse modele
+    danışılır) · None (sohbet)."""
     text = str(message or '').strip()
     if not text or len(text) > 600:
         return None
+    known = bilinen_istek(db, text)
+    if known in ('sohbet', 'yeni'):
+        return None
+    known = known if known in ('revise', 'approve') else ''
     if (chain_keeper.read(text) or ('',))[0] == 'undo':
         return {'kind': 'undo', 'conversation': conversation} if (
-            not kesin and chain_keeper.last_removal(db, conversation)) else None
+            not kesin and chain_keeper.last_removal(db, conversation) and soylendi(db, 'undo', text, [])) else None
     items = isler(db, conversation)
     if not items:
         return None
@@ -502,11 +995,20 @@ def karar(db, message, conversation='meczup', *, kesin=False):
         if bold:
             return None if kesin else {**_eylem(db, 'revise', text, item, conversation, extra=bold['extra']),
                                        'room': bold.get('room', '')}
-    want = _iste(text, found, kesin)
+    want = (known, text if known == 'revise' else None, True) if known and pending else _iste(db, text, found, kesin, pending)
     if not want:
         return None
-    istek, extra = want
+    istek, extra, emin = want
     ask = {'kind': 'sor', 'istek': istek, 'message': text, 'conversation': conversation, 'soz': found['soz']}
+    if emin and istek == 'approve' and not found['bulunan'] and not known and 'hep' not in low \
+            and not any(_bicim(w) for w, _, _, _ in kelimeler(text)) and _araya_soz_girdi(db, pending, conversation):
+        emin = False  # "teşekkürler" son cevaba mı, bekleyen işe mi?
+    if not emin:
+        options = (found['bulunan'] if found['belli'] else []) or pending
+        if kesin or not options:
+            return None
+        ask = {**ask, 'adaylar': list(reversed(options[:COK])), 'belirsiz': True}
+        return {**ask, 'yeni': True} if istek == 'share' else {**ask, 'kind': BELIRSIZ}
     if any(_HEPSI.fullmatch(w) for w, _, start, _ in kelimeler(text) if limit is None or start < limit) \
             and not found['bulunan'] and len(pending) > 1 and istek != 'show':
         if istek == 'share':  # yayın geri alınamaz: adları sayıp bir kez sorar
@@ -564,6 +1066,10 @@ def uygulandi(db, act):
     if act.get('kayit'):
         db.execute("UPDATE anlama_kaydi SET state='cevaplandı' WHERE id=?", (act['kayit']['id'],))
         _ogren(db, act.get('soz', ''), act.get('work', ''), act.get('hedef', ''))
+        if act['kind'] == 'launch' and not act.get('soz'):  # "bu eser için mi, yeni bir iş mi?" sorusunun cevabı
+            ogren_istek(db, act['kayit']['message'], 'süren' if act.get('work') else 'yeni')
+        elif act['kayit']['run'] == BELIRSIZ:
+            ogren_istek(db, act['kayit']['message'], act['kind'])
     if act.get('run') and act['kind'] in _FIIL:
         _kayit(db, act.get('conversation', 'meczup'), act['kind'], act['message'], soz=act.get('soz', ''), run=act['run'])
 
@@ -573,10 +1079,25 @@ def yanildi(db, act):
     row = act['kayit']
     db.execute("UPDATE anlama_kaydi SET state='yanlış' WHERE id=?", (row['id'],))
     db.execute('DELETE FROM anlama_defteri WHERE soz=?', (row['soz'],))
+    if not act['adaylar']:  # başka iş yok: yanlış anlaşılan iş değil, istek
+        ogren_istek(db, row['message'], 'sohbet')
 
 
 def birakildi(db, act):
     db.execute("UPDATE anlama_kaydi SET state='bırakıldı' WHERE id=?", (act['kayit']['id'],))
+    if act['kayit']['run'] == BELIRSIZ:
+        ogren_istek(db, act['kayit']['message'], 'sohbet')
+
+
+def is_degildi(db, act):
+    """Başlayan ya da sorulan iş istenmemişti: aynı söz bir daha iş sayılmaz; o sözden öğrenilen fiil de düşer.
+    Açık rica ("yazabilir misin?") bir kez geri çevrilince anlamı değişmez; öğrenilen, emin olunamayan sözdür."""
+    if act['kind'] == 'birak_is' and act.get('neden') != MODEL_NEDENI:
+        return
+    ogren_istek(db, act['message'], 'sohbet')
+    for part in _parcala(act['message']):
+        if len(part) > 1:
+            db.execute("DELETE FROM anlama_istek WHERE tur='fiil' AND soz=?", (work_context.folded(part[_fiil(part)][0]),))
 
 
 # ------------------------------------------------------------------ getirdiği işin metni (A7)

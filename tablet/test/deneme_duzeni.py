@@ -79,10 +79,12 @@ def answer(prompt):
 
 
 class FakeGemini:
-    """Yerel taklit. `calls`: modele giden istemler. `delay`: (istem → saniye). `status`: (istem → HTTP kodu)."""
+    """Yerel taklit. `calls`: modele giden istemler. `delay`: (istem → saniye). `status`: (istem → HTTP kodu).
+    `niyet`: (sahibin sözü → 'iş' / 'düzelt' / … ya da ''): sohbette niyet sorulunca modelin vereceği karar."""
 
     def __init__(self):
         self.calls, self.delay, self.status, self.lock = [], None, None, threading.Lock()
+        self.niyet = None
         outer = self
 
         class Handler(http.server.BaseHTTPRequestHandler):
@@ -112,6 +114,10 @@ class FakeGemini:
                 if code != 200:
                     return self._send(code, b'{}')
                 text = answer(prompt)
+                said = outer.niyet and '⟦istek|' in prompt and re.search(r'"yeni_mesaj":(".*?(?<!\\\\)")', prompt)
+                wish = outer.niyet(json.loads(said.group(1))) if said else ''
+                if wish:
+                    text += f'\n⟦istek|{wish}⟧'
                 data = json.dumps({'candidates': [{'content': {'parts': [{'text': text}]}, 'finishReason': 'STOP'}],
                                    'usageMetadata': {'promptTokenCount': len(prompt) // 4,
                                                      'candidatesTokenCount': len(text) // 4,

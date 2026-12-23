@@ -13,7 +13,10 @@ olur" gibi öneri cümleleri.
     sonra gelen soru, ya da eseri çıkarılamayan emir. Meczup sohbete devam eder ve tek
     satırla "İş olarak başlatayım mı?" diye sorar; "evet" ya da satırdaki "Başlat"
     başlatır, cevap verilmezse hiçbir şey olmaz.
-  - **chat**: geri kalan her şey (selam, soru, fikir). Hiçbir iş açılmaz.
+  - **chat**: geri kalan her şey (selam, soru, fikir). Hiçbir iş açılmaz. ``belirsiz`` işaretliyse (A13) kural emin
+    olamadı: zaten yapılan sohbet çağrısında modele sorulur, "iş" derse Meczup sahibe sorar.
+* A13 (ADR-031): hangi cümlenin emir olduğuna ``anlama.is_emri`` cümlenin kuruluşundan karar verir; aşağıdaki fiiller
+  yalnız başlangıç bilgisidir, sahibin "evet" dediği yeni fiil deftere yazılır.
 * M3-soru (3): emirden sonra gelen **yol cümlecikleri** ("…'yi üret: önce Yazı Atölyesi, sonra Müzik
   Atölyesi; Sosyal Medya açılmasın") emri örtmez; ayıklanıp emre bakılır. Yol tek başına (emirsiz,
   "Yazı Atölyesi yazsın") yine iş başlatmaz.
@@ -93,10 +96,12 @@ def _without_path_tail(sentence):
     return ', '.join(parts)
 
 
-def classify(message, works=(), focus_work='', *, ask_first=False, context_work='', auto_pick=True, new_work=False):
+def classify(message, works=(), focus_work='', *, ask_first=False, context_work='', auto_pick=True, new_work=False,
+             defter=None):
     """Mesajın niyeti: {'kind': instruction|ask|chat, 'work': id|'', 'reason': str}.
 
-    Eser (6k): adı geçen → sohbet bağlamı (``context_work``) → odak → tek eser → yoksa yeni."""
+    Eser (6k): adı geçen → sohbet bağlamı (``context_work``) → odak → tek eser → yoksa yeni.
+    ``defter`` (``anlama.defter``): sahibin öğrettiği fiiller ve bu sözün bilinen anlamı."""
     text = str(message or '').strip()
     folded = work_context.folded(text)
     result = {'kind': 'chat', 'work': '', 'reason': ''}
@@ -105,8 +110,13 @@ def classify(message, works=(), focus_work='', *, ask_first=False, context_work=
     sentences = [work_context.folded(s) for s in _sentences(text)] or [folded]
     last = sentences[-1]
     asking = _is_question(last)
-    imperative = len(folded.split()) >= 2 and any(_END.search(_without_path_tail(s)) and not _is_question(s)
-                                                  for s in sentences)
+    defter = defter or {'fiiller': (), 'istek': ''}
+    import anlama
+    order = anlama.is_emri(text, defter['fiiller']) or anlama.is_emri(
+        ' '.join(_without_path_tail(s) for s in _sentences(text)), defter['fiiller'])
+    if defter['istek'] == 'sohbet' and order != 'kesin':
+        return result
+    imperative = order == 'kesin'
     polite = bool(_POLITE.search(folded) or _POLITE_SPLIT.search(folded))
     soft = any(_SOFT_END.search(s) and not _is_question(s) for s in sentences)
     want = bool(_WANT.search(last) and (WORK_NOUNS.search(folded) or _STEM_ANYWHERE.search(folded)))
@@ -127,7 +137,7 @@ def classify(message, works=(), focus_work='', *, ask_first=False, context_work=
         kind = 'ask'
         result['reason'] = 'İstek ya da öneri cümlesi; emir değil.'
     else:
-        return result
+        return {**result, 'belirsiz': order == 'belki'}
     works = list(works or ())
     matched = _match_work(folded, works)
     if matched:
@@ -155,6 +165,9 @@ def classify(message, works=(), focus_work='', *, ask_first=False, context_work=
         # Yol haritası 8: eser belirsiz → sorulmaz; Atölye yeni eser açıp ona kendisi ad verir.
         result['work'] = ''
         result['work_why'] = meczup_routing.NAMED_WHY
+    if kind == 'instruction' and defter['istek'] == 'sohbet':  # açık emir yutulmaz; "onu demedim" dendiyse sorulur
+        kind = 'ask'
+        result['reason'] = 'Bu sözü daha önce iş saymamı istememiştin.'
     if kind == 'instruction' and ask_first:
         kind = 'ask'
         result['reason'] = 'Ayar: emir kipinde de önce sor.'

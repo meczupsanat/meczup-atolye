@@ -74,7 +74,7 @@ class CapabilityRecordsTest(unittest.TestCase):
         asset = self.fixture.asset('deneme-ozel.txt', 'Yalnız test için özel metin.'.encode())
         scope = {'work':self.work,'room':'Müzisyen','agent':'Müzisyen'}
         self.api('/api/hafiza', {**scope,'kind':'Karar','note':'Deneme akustik tercihi.'})
-        payload = {**scope,'message':'Deneme tercihimi değerlendir.','assets':[asset], 'mode':'gemini',
+        payload = {**scope,'message':'Deneme tercihim sence nasıl olmuş?','assets':[asset], 'mode':'gemini',
                    'model':'hafif','include_memory':True,'include_history':False}
         preview = self.api('/api/sohbet-onizle', payload)
         self.assertIn('özel metin', preview['prompt'])

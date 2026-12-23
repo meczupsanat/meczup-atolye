@@ -10,10 +10,10 @@ FIRST = 'İnsan bir konuyu ele alırken'  # taklit modelin yazdığı teslimin c
 class SonucunMetni(unittest.TestCase):
     def soyle(self, a, message):
         """(cevap, bu sözle modele giden sohbet istemleri)"""
-        before = len(a.istemler("Sen Meczup'sun"))
+        before = len(a.istemler('"yeni_mesaj"'))  # son okuma da "Sen Meczup'sun" diye başlar; o sohbet değildir
         reply = a.soyle(message)
         self.assertNotIn('hata', reply, message)
-        prompts = a.istemler("Sen Meczup'sun")[before:]
+        prompts = a.istemler('"yeni_mesaj"')[before:]
         print(f'> {message}\n  < {reply["reply"][:160]!r} | sohbet çağrısı {len(prompts)}')
         return reply['reply'], prompts
 

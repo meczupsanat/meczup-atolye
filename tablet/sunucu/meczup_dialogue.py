@@ -234,9 +234,10 @@ def context(db, data, root=None, env=None):
     work_like=False
     try:
         import meczup_intent  # iş isteğine benzeyen mesajda Meczup içeriği kendisi yazmaz, odaya sorar
-        work_like=meczup_intent.classify(message,meczup_intent.works_for(db))['kind']!='chat'
+        work_like=meczup_intent.classify(message,meczup_intent.works_for(db),defter=anlama.defter(db,message))['kind']!='chat'
     except Exception:
         work_like=False
+    niyet='' if work_like else anlama.niyet_kurali(db,message)  # A1–A3, A13: kural emin değilse model söyler
     import meczup_self  # madde 1: Meczup Atölye'yi, kendini ve kendi kaydını tanır (0 token)
     self_block=meczup_self.prompt_block(db,folder=env.get('folder'),
                                         gemini=bool(env.get('gemini')) or data.get('mode')=='gemini',
@@ -263,6 +264,7 @@ def context(db, data, root=None, env=None):
       +sohbet_eylem.prompt_rule()+"\n"  # M17-d2: doğal cümleden kayıt, aynı çağrıda (ek çağrı yok)
       +(finance_desk.chat_rule()+"\n" if market else "")
       +(anlama.SOHBET_KURALI+"\n" if brought else "")
+      +(niyet+"\n" if niyet else "")
       +json.dumps({'atölye_ve_ben':self_block,'önceki_meczup_sohbeti':history,
                    **({'izinli_ortak_çalışma_bağlamı':shared_data} if shared_data is not None else {}),
                    **({'kullanıcının_seçtiği_onaylı_planın_güncel_kayıtları':plan_data}
@@ -272,7 +274,7 @@ def context(db, data, root=None, env=None):
                    'yeni_mesaj':message},ensure_ascii=False,separators=(',',':'))
     )
     return {'message':message,'shared':shared,'with_plan':with_plan,
-            'history':history,'prompt':prompt,
+            'history':history,'prompt':prompt,'niyet':bool(niyet),
             'digest':hashlib.sha256(prompt.encode()).hexdigest(),
             'plan_summary':({'eser':plan_data['eser'],
                              'plan':plan_data['plan'],'aşama':plan_data['doğrulanan_aşama'],

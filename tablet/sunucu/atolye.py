@@ -3682,6 +3682,15 @@ class Handler(BaseHTTPRequestHandler):
             return ' '.join(lines)
         if kind == 'yanlis':
             return self.undo_misread(act)
+        if kind in ('yanlis_is', 'birak_is'):  # A13: iş istenmemişti; geri alınır, aynı söz bir daha iş sayılmaz
+            with database() as db:
+                db.execute('BEGIN IMMEDIATE')
+                anlama.is_degildi(db, act)
+                if kind == 'birak_is':
+                    meczup_intent.dismiss(db, act['turn'])
+                    return 'Tamam, sohbet olarak kaldı.'
+                meczup_intent.undo(db, act['turn'])
+                return 'Yanlış anlamışım; başlattığım işi durdurdum.'
         with database() as db:
             waiting = '' if kind in ('undo', 'show') or act['hazir'] else (
                 f"“{act['etiket']}” üzerinde hâlâ çalışıyorum; bitince buraya getireceğim.")
@@ -3860,6 +3869,8 @@ class Handler(BaseHTTPRequestHandler):
         if not cmd_reply and not result_act:  # M26: oda sohbetine gelen sonuca doğal dille cevap
             with database() as db:
                 result_act = self.result_reply_action(db, data.get('message', ''), result_key)
+                if result_act and result_act['kind'] == anlama.BELIRSIZ:  # odada niyet modele sorulmaz; Meczup sorar
+                    result_act = {**result_act, 'kind': 'sor'}
         status = None
         if not cmd_reply and not result_act:  # M27: işin durumu sorulursa cevap kayıttan (0 token)
             with database() as db:
@@ -4027,7 +4038,10 @@ class Handler(BaseHTTPRequestHandler):
                 turn=studio.field(data,'turn',64)
                 with database() as db:
                     db.execute('BEGIN IMMEDIATE')
-                    return meczup_intent.dismiss(db,turn)
+                    out=meczup_intent.dismiss(db,turn)
+                    row=meczup_intent.get(db,turn)
+                    anlama.is_degildi(db,{'kind':'birak_is','message':row['goal'],'neden':row['reason']})
+                    return out
             if action=='plan_wait_cancel':  # M15: plan bekleyen iş Bugün'den iptal (sohbet turu yoksa da)
                 with database() as db:
                     db.execute('BEGIN IMMEDIATE')
@@ -4112,6 +4126,8 @@ class Handler(BaseHTTPRequestHandler):
                     meczup_intent.link(db,turn,intent=row['intent'],state='launched',work=launched['work'],
                                        run=launched['run'],summary=launched['summary'],goal=row['goal'],reason=row['reason'],
                                        conversation=row.get('conversation') or 'meczup')
+                    if row['state']=='offered':
+                        anlama.ogren_istek(db,row['goal'],'iş')
                     return {**meczup_intent.for_turns(db,[turn])[turn],
                             'message':meczup_intent.launched_reply(launched['work_title'],launched['summary'],
                                                                    launched.get('work_why',''),
@@ -5143,7 +5159,7 @@ class Handler(BaseHTTPRequestHandler):
                             result['intent']=meczup_intent.classify(data.get('message',''),works,'',
                                 ask_first=meczup_intent.settings(db)['ask_first'],
                                 context_work=bind['context_work'],auto_pick=not bind['free'],
-                                new_work=bind['new'])['kind']
+                                new_work=bind['new'],defter=anlama.defter(db,data.get('message','')))['kind']
                     if gateway:
                         result['maximum_micros']=model_gateway.bound(gateway,result['prompt'])
                         result['cost']='Kayıtlı tarifeyle rezervasyon üst sınırı '+str(result['maximum_micros']/1000000)+' USD. Sağlayıcı faturası ayrıca teyit edilir.'
@@ -5191,7 +5207,7 @@ class Handler(BaseHTTPRequestHandler):
                 intent = None
                 offer = None
                 chat_goal = ''
-                picked_work = None
+                picked_work = unsure = None
                 if result_act and result_act['kind'] == 'launch':  # A12: "hangi eser?" sorusunun cevabı → iş başlar
                     picked_work, result_act = result_act, None
                     chat_goal = meczup_intent.goal_from(picked_work['message'])
@@ -5203,6 +5219,8 @@ class Handler(BaseHTTPRequestHandler):
                     # M26: sohbete gelen sonuca doğal dille cevap (düzelt / paylaş / teşekkürler / sil / geri al).
                     with database() as db:
                         result_act = self.result_reply_action(db, data.get('message', ''), 'meczup')
+                    if result_act and result_act['kind'] == anlama.BELIRSIZ:
+                        unsure, result_act = result_act, None
                 if data.get('auto_intent') is True and not cmd_reply and not result_act and not picked_work:
                     with database() as db:
                         works = meczup_intent.works_for(db)
@@ -5219,7 +5237,8 @@ class Handler(BaseHTTPRequestHandler):
                             intent = meczup_intent.classify(data.get('message', ''), works, '',
                                                             ask_first=meczup_intent.settings(db)['ask_first'],
                                                             context_work=bind['context_work'],
-                                                            auto_pick=not bind['free'], new_work=bind['new'])
+                                                            auto_pick=not bind['free'], new_work=bind['new'],
+                                                            defter=anlama.defter(db, data.get('message', '')))
                             if bind['why'] and intent.get('work_why') == 'sohbet bağlamı':
                                 intent['work_why'] = bind['why']
                             if meczup_intent.explicit_convert(data.get('message', '')):
@@ -5229,12 +5248,15 @@ class Handler(BaseHTTPRequestHandler):
                                 if chat_goal:
                                     intent = {'kind': 'instruction', 'reason': 'Sahip konuşmayı işe çevirdi.',
                                               'work': bind['context_work'] if not bind['free'] else ''}
-                            if bind.get('unclear') and intent['kind'] == 'instruction' and not intent['work']:
+                            if bind.get('unclear') and intent['kind'] == 'instruction':
                                 # A12: "kedi yazısını çevir" iki esere uyuyor → adlarıyla sorar; cevabı öğrenir.
                                 result_act = {'kind': 'sor', 'istek': 'launch', 'adaylar': bind['unclear'].works,
                                               'soz': bind['unclear'].said, 'conversation': 'meczup',
                                               'message': data.get('message', '')}
                                 intent = None
+                            elif unsure and intent['kind'] == 'instruction':
+                                # A2: "fener yerine deniz yaz" — elindeki işe mi, yeni iş mi? Adıyla sorar (0 token).
+                                result_act, intent = {**unsure, 'kind': 'sor', 'yeni': True}, None
                 launched = None
                 model_answered = False
                 if cmd_reply:
@@ -5291,6 +5313,18 @@ class Handler(BaseHTTPRequestHandler):
                     with database() as db:
                         answer=episode_status.local_reply(db,asset_root(),data['message']) or meczup_dialogue.local_note(claim)
                 actions = []
+                if model_answered and isinstance(answer, str):  # A1–A3, A13: kural emin değildi, modele soruldu
+                    answer, wish = anlama.modelden(answer)
+                    wish = wish if claim['context']['niyet'] and data.get('auto_intent') is True else ''
+                    with database() as db:
+                        db.execute('BEGIN IMMEDIATE')
+                        asked = anlama.modele_gore(db, data.get('message', ''), wish)
+                        if asked:  # model paylaşamaz, silemez, onaylayamaz: Meczup sahibe sorar
+                            answer = answer.rstrip() + '\n\n' + anlama.sor(db, asked)
+                    if wish == 'iş' and intent and intent['kind'] == 'chat':
+                        intent = {**intent, 'kind': 'ask', 'work': bind['context_work'], 'reason': anlama.MODEL_NEDENI}
+                    if wish == 'iş' and intent and intent['kind'] == 'ask' and not answer.rstrip().endswith('?'):
+                        answer = answer.rstrip() + '\n\nBunu iş olarak başlatayım mı?'
                 if model_answered and isinstance(answer, str):  # M17-d2: doğal cümleden kayıt (aynı çağrı)
                     with database() as db:
                         bound_work = meczup_routing.chat_binding(db)['context_work']
@@ -5303,6 +5337,7 @@ class Handler(BaseHTTPRequestHandler):
                     sohbet_eylem.remember(db, 'meczup', done['id'], actions)
                     if launched and offer:
                         meczup_intent.accept(db, offer['turn'])
+                        anlama.ogren_istek(db, offer['goal'], 'iş')
                         meczup_intent.link(db, done['id'], intent='confirm', state='launched',
                                            work=launched['work'], run=launched['run'], summary=launched['summary'],
                                            goal=offer['goal'], reason=intent['reason'])
