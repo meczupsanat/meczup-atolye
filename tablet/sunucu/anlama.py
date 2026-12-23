@@ -895,6 +895,38 @@ def modele_gore(db, message, istek, conversation='meczup'):
             'adaylar': list(reversed(pending[:COK])), 'belirsiz': True}
 
 
+# ------------------------------------------------------------------ Atölye'nin taraması mı, araştırma işi mi? (A4)
+
+_TARA = re.compile(r'tara(?:s[ıi]n(?:lar)?|y[ıi]n|s[ae]na)?|tarama\w*')
+_TARASIN = re.compile(r'(?:tara|araştır|arastir|yap)s[ıi]n(?:lar)?')
+_TARAYAN = re.compile(r'oda(?:s[ıi]\w*|lar\w*)?|atölyesi\w*|atolyesi\w*|masas[ıi]\w*|araştırmac[ıi]\w*|arastirmaci\w*|radar\w*')
+_BEN = re.compile(r'(?:[dt][iu]|yoru|[aeiu]r[iu]|c[ae]g[iu]|m[iu]s[iu])m$')  # "taradım", "gideceğim"
+_GUNDEM = re.compile(r'(?:gündem|gundem|haber|gelişme|gelisme)\w*')
+
+
+def tarama_mi(message, *, oda=False, oda_adi=False):
+    """Atölye'nin kendi taramasına (Araştırmacı, odalar, radar) söylenmiş söz mü? "Şunu araştır" ve "şu şikâyetleri
+    tara" iştir, "tarafından" ve "taradım" sohbettir. ``oda_adi``: sözde bir oda anılıyor; ``oda``: oda sohbeti."""
+    parts = _parcala(message)
+    words = [w for part in parts for w, _, _, _ in part]
+    if not words or not any(_TARASIN.fullmatch(w) for w in words) and any(_HABER.search(w) and (not w.endswith('m') or _BEN.search(w)) for w in (
+            work_context.folded(part[_fiil(part)][0]) for part in parts)):
+        return False
+    rest = [(w, k) for part in parts for w, k in _kalan_sozler(part, lambda word: False) if not _TARA.fullmatch(w)
+            and not _TARAYAN.fullmatch(w) and not _GUNDEM.fullmatch(w)]
+    tarama = [w for w in words if _TARA.fullmatch(w)]
+    tarayan = any(_TARAYAN.fullmatch(w) for w in words)
+    if any(_TARASIN.fullmatch(w) for w in words):
+        return bool(tarayan or tarama and (oda_adi or oda) and not any(k == 'nesne' for _, k in rest))
+    if any(w.startswith('radar') for w in words):
+        return True
+    if any(w.startswith('tarama') for w in tarama):  # "taramaya çık", "taramasını kapat"
+        return True
+    if not tarama:
+        return False
+    return not rest or any(_GUNDEM.fullmatch(w) for w in words) or oda and tarayan
+
+
 # ------------------------------------------------------------------ yeni konu mu, süren iş mi? (A5)
 
 _YAKIN_ISARET = re.compile(r'(?:bu|şu)(?:n[ıiua]\w*|nlar\w*)')          # bunu, bunun, buna, şunları

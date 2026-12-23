@@ -2496,26 +2496,18 @@ def handle_research_chat_command(
         return None
     low = raw_msg.lower().replace('i\u0307', 'i')
 
-    # Must clearly relate to scanning/research/radar — never intercept generic chat ("merhaba", poems, etc.)
-    research_noun_verb = any(
-        w in low for w in (
-            'tara', 'tarama', 'taramaya', 'tarasın', 'tarasin', 'tarasınlar', 'tarasinlar',
-            'radar', 'radarı', 'radari', 'araştırmasını', 'arastirmasini',
-            'araştırma yap', 'arastirma yap', 'araştırsın', 'arastirsin', 'araştırsınlar', 'arastirsinlar',
-            'güncel gelişmeleri', 'guncel gelismeleri', 'kendi alanında', 'kendi alaninda',
-        )
-    )
-    if not research_noun_verb:
+    # A4 (ADR-031): yalnız Atölye'nin kendi taramasına söylenen söz; "şunu araştır" iştir, "tarafından" sohbettir.
+    import anlama
+    if not anlama.tarama_mi(raw_msg, oda=scope_room in studio.ROOMS, oda_adi=bool(_extract_rooms_from_text(raw_msg))):
         return None
 
     has_interval = bool(re.search(r'\b([1-9][0-9]?)\s*(saat|saatte|dk|dakika|dakikada)\b', low))
-    has_toggle_off = any(w in low for w in ('kapat', 'durdur', 'duraklat', 'pasif yap', 'kapalı yap'))
-    has_toggle_on = any(w in low for w in ('aç', 'ac', 'başlat', 'baslat', 'aktif yap', 'devam et')) and not has_toggle_off
+    has_toggle_off = bool(re.search(r'\b(kapat|durdur|duraklat|pasif yap|kapalı yap)', low))
+    has_toggle_on = bool(re.search(r'\b(aç|ac|açık|acik|başlat|baslat|aktif yap|devam et)\b', low)) and not has_toggle_off
     has_scan_now = any(
         w in low for w in (
-            'şimdi', 'simdi', 'hemen', 'anlık', 'anlik', 'taramaya çık', 'taramaya cik',
-            'tarasın', 'tarasin', 'tarasınlar', 'tarasinlar', 'tara', 'araştırma yap', 'arastirma yap',
-            'araştırsın', 'arastirsin', 'araştırsınlar', 'arastirsinlar', 'çalıştır', 'calistir',
+            'şimdi', 'simdi', 'hemen', 'anlık', 'anlik', 'tara', 'araştırma yap', 'arastirma yap',
+            'araştırsın', 'arastirsin', 'çalıştır', 'calistir',
         )
     )
     if not (has_interval or has_toggle_off or has_toggle_on or has_scan_now):
@@ -2558,7 +2550,11 @@ def handle_research_chat_command(
         topic_match = re.search(r'[:«"]([^»"\n]{4,180})', raw_msg)
         explicit_topic = topic_match.group(1).strip(' "\'».,') if topic_match else ''
 
-        if radar_mentioned and not explicit_topic:
+        all_rooms_asked = bool(re.search(r'\b(odalar|hepsi|hepiniz)', low))
+        scan_targets = [] if all_rooms_asked else _extract_rooms_from_text(raw_msg) or (
+            [scope_room] if scope_room in studio.ROOMS else [])
+        if not explicit_topic and (radar_mentioned or not scan_targets):
+            # 16 Aralık kararı: taramayı tek oda (Araştırmacı) yapar; oda söylenmediyse on oda taramaya çıkmaz.
             res = tasari_radar_cycle(
                 database, force=True, fetcher=fetcher,
                 free_model_call=free_model_call, model_call_by_tier=model_call_by_tier, root=root,
@@ -2607,16 +2603,6 @@ def handle_research_chat_command(
                  if callable(free_model_call) else 'Model bağlı değil; “' + explicit_topic + '” konusuna bağlanınca bakarız.')
             )
         else:
-            all_rooms_asked = any(w in low for w in ('tüm oda', 'tum oda', 'bütün oda', 'butun oda', 'hepsi'))
-            mentioned_rooms = _extract_rooms_from_text(raw_msg)
-            if all_rooms_asked:
-                scan_targets = None
-            elif mentioned_rooms:
-                scan_targets = mentioned_rooms
-            elif scope_room in studio.ROOMS:
-                scan_targets = [scope_room]
-            else:
-                scan_targets = None
             scan_res = scan_room_open_research(
                 database, rooms=scan_targets, force=True, fetcher=fetcher, free_model_call=free_model_call,
             )
