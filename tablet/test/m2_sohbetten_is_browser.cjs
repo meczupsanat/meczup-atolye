@@ -67,7 +67,7 @@ finally:fx.doCleanups()
   assert.equal(await chat.getByText(/teslimi geldi/).count(),0,'ara teslimler ayrı haber olmaz');
   // Sahip doğal dille cevap verir: "Teşekkürler" → iş kapanır (onaylı, öğrenmeye girer).
   await input.fill('Teşekkürler');await input.press('Control+Enter');
-  await chat.getByText('Rica ederim.',{exact:true}).waitFor();
+  await chat.getByText(/^Rica ederim\. “Eşik[^”]*” işini kapattım\./).waitFor();
   await chat.locator('.chat-launch.is-approved').waitFor({timeout:20000});
   assert.equal(await chat.getByText(/onaylandı; teslimler esere işlendi/).count(),0,'cevap o turda; ayrıca haber yok');
   const text=await chat.textContent();
