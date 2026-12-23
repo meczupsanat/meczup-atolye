@@ -500,11 +500,11 @@ def choose_work(db, goal, *, focus='', context=True, now=None):
     by_id = {w['id']: w for w in works}
     if context:
         found = conversation_work(db, now=now, works=works)
-        if found and not topic_break(db, folded, by_id[found['work']], recent=recent_text(db, now)):
+        if found and same_work(db, goal, by_id[found['work']], works, recent=recent_text(db, now)):
             return {'work': found['work'], 'source': 'conversation', 'why': found['why']}
-    if focus and focus in by_id and not topic_break(db, folded, by_id[focus]):
+    if focus and focus in by_id and same_work(db, goal, by_id[focus], works):
         return {'work': focus, 'source': 'focus', 'why': 'odak eser'}
-    if len(works) == 1 and not topic_break(db, folded, works[0]):
+    if len(works) == 1 and same_work(db, goal, works[0], works):
         return {'work': works[0]['id'], 'source': 'single', 'why': 'tek eser'}
     if not works:
         return {'work': '', 'source': 'new', 'why': 'henüz eser yok'}
@@ -514,27 +514,17 @@ def choose_work(db, goal, *, focus='', context=True, now=None):
 # ---- Konu kopuşu (GEL-027 C-Ek 1, sahibin onayı 15 Aralık 2026; L6, 16 Aralık 2026) ------------------
 # "Tek eser var", "az önce Göç konuşuldu" ya da "odak Eşik" diye yeni bir iş eski esere yamanmaz (0 token).
 # Yeni iş eski esere yalnız şu durumlarda bağlanır:
-#   - eserin adı geçiyor (``choose_work`` bunu en başta yakalar);
-#   - süreklilik sözü var: "bu / bunu / devam / aynı / bölüm / sahne…";
-#   - talimat kendi konusunu söylemiyor, eserin bir parçasını istiyor ("kapak hazırla", "araştır",
-#     "müzik altlığını hazırla"): bağlamdaki eserin işidir;
-#   - talimatın konu kelimeleri eserin adıyla, seri/soy adlarıyla, son konuşmayla ya da eserin son işiyle anlamlı
-#     bir kelime paylaşıyor.
-# Konu kelimesi, işin biçimini ya da eylemini anlatan sözler (deneme, yazı, şarkı, kısa, üzerine, yaz…) dışında
-# kalan kelimedir: "yalnızlık üzerine kısa bir deneme yaz" ile "göç üzerine kısa bir deneme yaz" yalnız biçimde
-# ortaktır, konuları ayrıdır (K4). Tür artık karar vermez: aynı türden iki ayrı konu da ayrı eserdir.
+#   - eserin adı geçiyor ya da adının bir parçasıyla anılıyor (``choose_work`` bunu en başta yakalar);
+#   - ``anlama.ayni_is`` "süren iş" diyor (A5, 23 Aralık 2026): söz "bunu / bu yazıyı / devam" diyor, kendi konusunu
+#     söylemiyor ("kapak hazırla", "araştır") ya da konusu eserin adında, soyunda ya da talimatında geçiyor.
+# Emin olunamazsa Meczup eserin adını söyleyip sorar. Tür karar vermez: aynı türden iki ayrı konu ayrı eserdir (K4).
 
 _ART_KINDS = frozenset(('Video', 'Şarkı', 'Kitap'))
-_CONTINUE = re.compile(
-    r'\b(bu|bunu|bunun|buna|bunda|bundan|bunlari|su|sunu|sunun|suna|onu|onun|ona|ondan|ayni|devam|'
-    r'devami|kaldigimiz|onceki|sonraki|bolum\w*|sahne\w*|eser\w*)\b')
 # Bir eserin parçası: konusu olmayan talimatta bağlamdaki esere aittir ("kapağı mavi yap").
 _PART = re.compile(
     r'\b(kapa[gk]\w*|afis\w*|altyazi\w*|altlig\w*|altlik\w*|fragman\w*|tanitim\w*|aciklama\w*|baslig\w*|'
     r'baslik\w*|etiket\w*|kucuk resm\w*|thumbnail\w*|final\w*|giris(i|ini|te)?|sonsoz\w*|onsoz\w*|miks\w*|'
     r'master\w*|seslendirme\w*|dublaj\w*|ceviri\w*|kurgu\w*|nakarat\w*|kita(yi|si|sini|lar\w*)?|dize(si|yi|ler\w*)?)\b')
-# Talimat kendi konusunu söylüyorsa parça sözü bağlamaz: "yalnızlık üzerine bir şarkı ve kapağı".
-_SUBJECT = re.compile(r'\b(uzerine|hakkinda|konulu|dair|ustune|ile ilgili)\b')
 # Biçim, eylem ve dolgu sözleri: konu kelimesi sayılmaz (kökün ilk harfleri; work_context.terms sonrası).
 _GENERIC = re.compile(
     r'(uzerine|hakkinda|konulu|dair|ustune|ilgili|kisa|uzun|yeni|eski|kucuk|buyuk|guzel|daha|biraz|tane|adet|'
@@ -545,7 +535,6 @@ _GENERIC = re.compile(
     r'rapor\w*|ozet\w*|notu\w*|notlar\w*|liste\w*|plan\w*|taslak\w*|taslag\w*|calisma\w*|veri(ler\w*|yi|si)?|'
     r'yazin\w*|hazirla\w*|uret\w*|olustur\w*|tasarla\w*|duzenle\w*|duzelt\w*|ikinci|ucuncu|cikar\w*|bestele\w*|baslat\w*|'
     r'getir\w*|topla(yin\w*)?|cevir\w*|derle\w*|lutfen|hemen|simdi|bana|sana|bize|birkac|bircok|olan|olarak|gibi|ayrica|sonra|once)')
-_BREAK_MIN_TERMS = 1
 
 
 def goal_kind(folded_goal):
@@ -555,66 +544,35 @@ def goal_kind(folded_goal):
     return ''
 
 
-def _stems(text):
-    return {t[:5] for t in work_context.terms(text) if not t.startswith('@') and len(t) >= 4}
-
-
 def _subject_words(folded_goal):
-    """Talimatın konu kelimeleri: biçim, eylem, parça ve dolgu sözleri atılır."""
+    """Talimatın konu kelimeleri: biçim, eylem, parça ve dolgu sözleri atılır (iş sınıfları kullanır)."""
     words = [t for t in work_context.terms(folded_goal) if not t.startswith('@') and len(t) >= 4]
     return {t for t in words if not _GENERIC.fullmatch(t) and not _PART.fullmatch(t)}
 
 
-def _subject_stems(folded_goal):
-    return {t[:5] for t in _subject_words(folded_goal)}
-
-
-def _shares(subject, names, texts):
-    """Konu kelimeleri eserin adlarıyla ya da metinlerle anlamlı bir kelime paylaşıyor mu? Kısa ad kelimesi de
-    sayılır ("Göç" → "göçmenlerin"); metinlerde yalnız 4+ harfli kelimeler (kök)."""
-    stems = _stems(' '.join(texts + names))
-    short = {t for t in work_context.terms(' '.join(names)) if len(t) == 3 and not t.startswith('@')
-             and not _GENERIC.fullmatch(t)}
-    return any(w[:5] in stems or any(w.startswith(t) for t in short) for w in subject)
-
-
 def recent_text(db, now=None):
-    """Bağlam penceresindeki son Meczup sohbet turları (soru + cevap), konu kopuşu sınaması için."""
+    """Bağlam penceresinde sahibin son sözleri. Meczup'un cevapları sayılmaz: hazır cümleleri ("adı uymadıysa
+    değiştir") yeni işin konusuyla karışıyordu (A5)."""
     if not _table(db, 'meczup_conversation'):
         return ''
     now = now or datetime.now(timezone.utc)
     parts = []
-    for row in db.execute("SELECT message,CASE WHEN model='sonuc' THEN '' ELSE answer END AS answer,created "
-                          "FROM meczup_conversation WHERE mode!='bildirim' "
+    for row in db.execute("SELECT message,created FROM meczup_conversation WHERE mode!='bildirim' "
                           'ORDER BY created DESC,id DESC LIMIT ?', (CONTEXT_TURNS,)):
         when = _parse(row['created'])
         if when and now - when <= CONTEXT_WINDOW:
-            parts.append(f"{row['message']} {row['answer']}")
+            parts.append(row['message'])
     return ' '.join(parts)
 
 
-def topic_break(db, folded_goal, work, recent=''):
-    """Talimat bu eserden kopuyor mu? Kuralı yukarıda (0 token). Kopuyorsa iş yeni esere gider."""
-    if not work or not folded_goal or _CONTINUE.search(folded_goal):
-        return False
-    subject = _subject_words(folded_goal)
-    if len(subject) < _BREAK_MIN_TERMS:
-        return False  # konusu yok: "araştır", "kapak hazırla" → bağlamdaki eserin işi
-    if _PART.search(folded_goal) and not _SUBJECT.search(folded_goal):
-        return False  # konusunu söylemeyen parça işi: "kapağı mavi yap"
-    names, texts = [work_context.folded(work.get('title') or '')], [recent]
-    try:
-        import memory_layers
-        lineage, _ = memory_layers.work_lineage(db, work['id'])
-        names.extend(lineage)
-    except Exception:
-        pass
-    if _table(db, 'hierarchy_chains'):
-        row = db.execute('SELECT goal FROM hierarchy_chains WHERE work=? ORDER BY updated DESC LIMIT 1',
-                         (work['id'],)).fetchone()
-        if row:
-            texts.append(row['goal'])
-    return not _shares(subject, names, texts)
+def same_work(db, goal, work, works, recent=''):
+    """Talimat süren esere mi? Emin olunamazsa ``WorkMentioned``: Meczup "o eser mi, yeni bir iş mi?" diye sorar."""
+    import anlama
+    same = anlama.ayni_is(db, goal, work, recent)
+    if same is None:
+        raise WorkMentioned(choice_payload(db, works), [{'work': work['id'], 'title': work['title'], 'goal': '',
+                                                         'etiket': anlama.etiket(work['title'])}], '')
+    return same
 
 
 _KIND_HINTS = (

@@ -895,6 +895,108 @@ def modele_gore(db, message, istek, conversation='meczup'):
             'adaylar': list(reversed(pending[:COK])), 'belirsiz': True}
 
 
+# ------------------------------------------------------------------ yeni konu mu, süren iş mi? (A5)
+
+_YAKIN_ISARET = re.compile(r'(?:bu|şu)(?:n[ıiua]\w*|nlar\w*)')          # bunu, bunun, buna, şunları
+_UZAK_ISARET = re.compile(r'o(?:nu\w*|na|nda|ndan|nlar\w*)')          # onu, onun, ona: işten çok bir insan olabilir
+_SUREN = re.compile(r'devam\w*|kaldığımız|kaldigimiz')
+_BAGLI_SOZ = re.compile(r'(?:bölüm|bolum|sahne|eser|konu|tarz|şekil|biçim|sekil|bicim)\w*')
+_PARCA_SOZU = re.compile(r'(?:bolum|sahne|paragraf|cumle)\w*')
+_SAYI = re.compile(r'(?:iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on|\d+)(?:nci|ncü|ncı|inci|üncü|ıncı|er|şer)?')
+_NASIL = re.compile(r'(?:dille|tonla|üslupla|tarzda|tarzla|şekilde|biçimde)')  # "daha resmî bir dille yaz"
+_DONEM = re.compile(r'(?:ay|yıl|dönem|hafta|mevsim|sezon|gün)(?:[ıiuü]n?|k[ıi]|l[ıi]k)?')
+_KONU_EDATI = re.compile(r'(?:üzerin|üstün|hakkın|konusun|için|dair|konulu|ilgili)\w*')
+_YAPIM = re.compile(r'(?:m[ae]n|[cç][ıiuü](?:l[ıiuü]k)?|l[ıiuü]k?|s[ıiuü]z|d[ae]ş|s[ae]l)')  # göç → göçmen, arı → arıcı
+
+
+def _ailesi(word, name):
+    """"göçmenlerin" göç'ün, "arıcılık" arının sözüdür; "zeytinyağı" zeytinin değil."""
+    if len(name) < 3 or not word.startswith(name):
+        return False
+    rest = _YAPIM.match(word[len(name):])
+    return bool(rest and _CEKIM.fullmatch(word[len(name) + rest.end():]))
+
+
+def ayni_is(db, goal, work, recent=''):
+    """Verilen iş süren eserin işi mi? True · False (yeni konu, yeni eser) · None (emin değil, Meczup sorar).
+
+    Eserin adı ya da "yazısını" gibi bir sözle anılması bundan önce ``choose_work``'te yakalanır. Burada: sözün
+    kendi konusu yoksa ("kapağını hazırla", "devam et", "İngilizceye çevir") süren iştir; konusu varsa o konu
+    eserin adında ya da talimatında geçmiyorsa yeni iştir. ``recent``: sahibin son sözleri."""
+    import memory_layers
+    words = [w for part in _parcala(goal) for w in part]
+    known = bilinen_istek(db, goal)
+    if not words or known in ('yeni', 'süren'):
+        return known != 'yeni'
+    names = [work.get('title') or '']
+    try:
+        names += list(memory_layers.work_lineage(db, work['id'])[0])
+    except Exception:
+        pass
+    if chain_keeper._has(db, 'hierarchy_chains'):
+        names += [chain_voice._goal_text(db, row['goal']) for row in db.execute(
+            "SELECT goal FROM hierarchy_chains WHERE work=? AND state!='removed' ORDER BY updated DESC LIMIT 3", (work['id'],))]
+    own = {w for name in names for w, _, _, _ in kelimeler(name) if len(w) >= 3 and not _bicim(w) and w not in _GOSTEREN}
+    forms = {w for name in names for w, _, _, _ in kelimeler(name) if _bicim(w)}
+    plain = not re.search('[çğıöşü]', kucuk(goal))
+    paylasir = lambda w, pool: any(ayni(w, n) or plain and ayni(w, work_context.folded(n)) for n in pool)
+
+    konu, parca, edat, uzak, sayili = [], None, None, False, False
+    for i, (word, suffix, _, _) in enumerate(words):
+        after = words[i + 1][0] if i + 1 < len(words) else ''
+        flat = work_context.folded(word)
+        if _YAKIN_ISARET.fullmatch(word) or _SUREN.fullmatch(word) or _NASIL.fullmatch(word):
+            return True
+        if word in ('bu', 'şu', 'aynı', 'önceki', 'sonraki') and after and (_BAGLI_SOZ.fullmatch(after) or _bicim(after)):
+            return True
+        if _UZAK_ISARET.fullmatch(word):
+            uzak = True
+            continue
+        if _KONU_EDATI.fullmatch(word):
+            before = words[i - 1][0] if i else ''
+            if konu and konu[-1][1] == i - 1 and not paylasir(before, own):
+                edat = i  # "kahve dükkânı için", "aşk üzerine": sözün kendi konusu
+            continue
+        if word in _BELIRTEC or word in _DOLGU or word in _GOSTEREN or word in _ZAMAN or _SAYI.fullmatch(word) \
+                or _PLATFORM.fullmatch(word) or _DONEM.fullmatch(word) or _ILGEC.fullmatch(word) or len(word) < 2:
+            continue
+        if _bilinen_fiil(word) or _degisim(word) or _yayin(word) or _ET.fullmatch(flat) or after and _ET.fullmatch(
+                work_context.folded(after)) or i and not after:
+            continue  # yüklem ("listele", "kontrol et")
+        if meczup_routing._PART.fullmatch(flat) or _PARCA_SOZU.fullmatch(flat):
+            parca = parca or (i, word, suffix)
+            continue
+        if _bicim(word) or any(ayni(word, g) for g in _GENEL):
+            if paylasir(word, forms) or not re.search(r'l[ae]r[ıi]', word):
+                if _BELLI.fullmatch(word) and (not konu or konu[-1][1] != i - 1):
+                    return True  # "kısa hâlini", "özetini": elindekinin
+                sayili = sayili or bool(i and _SAYI.fullmatch(words[i - 1][0]) and not paylasir(word, forms))
+                continue
+        konu.append((word, i))
+    if not konu:
+        return None if sayili else True  # "üç kitap öner"
+    mine = [n for w, n in konu if paylasir(w, own) or any(_ailesi(w, x) for x in own)]
+    if mine and not edat or len(mine) == len(konu):
+        return True
+    if mine and mine[0] < edat:
+        return None  # "kedi maması markaları üzerine": konu bir ucundan tutuyor
+    if edat:  # "çocuklar için uyarla": nesnesi söylenmemiş, elindeki iş
+        return bool(edat == len(words) - 2 and len(konu) == 1 and not uzak and not parca)
+    yersiz = not any(_KESIN_YONELME.fullmatch(w) for w, _ in konu)
+    if not uzak and (all(_KESIN_YONELME.fullmatch(w) or re.fullmatch(r'\w{3,}[dt][ae]n', w) for w, _ in konu)
+                     or words[-1][0].startswith('ekle') and yersiz):
+        return True  # "İngilizceye çevir", "gözden geçir", "bir de grafik ekle"
+    if parca and not uzak:
+        at, word, suffix = parca
+        if konu[0][1] > at or not _IYELIK.fullmatch(word) and not any(
+                _KESIN_BELIRTME.fullmatch(w) or re.search(r'l[ae]r[ıi]$|\w{3,}[ae]n$', w) for w, _ in konu):
+            return True  # "kapağı mavi yap", "mavi bir kapak yap"
+        return None if suffix or any(n == at - 1 for _, n in konu) or not _BELLI.fullmatch(word) else True
+    if any(paylasir(w, [x for x, _, _, _ in kelimeler(recent) if len(x) >= 4 and not _bicim(x)]) for w, _ in konu):
+        return None
+    return False
+
+
 # ------------------------------------------------------------------ istek
 
 _GOSTER = re.compile(r'\b(?:göster|goster|getir|oku)(?:sene|ir misin|er misin|)\b(?:\s+\w+){0,2}[\s.!?]*$')

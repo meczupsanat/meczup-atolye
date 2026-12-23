@@ -755,7 +755,8 @@ def relaunch_payload(db, turn, work='', work_choice=''):
         choice = 'new'  # serbest sohbette sahip "Başlat" dedi: eski esere bağlanmaz, Atölye ad verir
     if not target and not choice:
         works = works_for(db)
-        if len(works) == 1:
+        import anlama
+        if len(works) == 1 and anlama.ayni_is(db, row['goal'], works[0]) is not False:  # A5
             target = works[0]['id']
         else:
             choice = 'new'  # yol haritası 8: belirsizse Atölye yeni esere kendisi ad verir
