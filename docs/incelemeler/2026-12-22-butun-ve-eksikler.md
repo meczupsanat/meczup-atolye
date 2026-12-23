@@ -25,7 +25,7 @@ Durum sütunu iş bitince güncellenir. "Açık" = denemesi bugün kalıyor.
 | A12 | Birkaç saat sonra az çok adıyla anılan eser tanınmıyor | Açık |
 | A13 | Günlük emirlerin yarıya yakını emir sayılmıyor | Açık |
 | A14 | Birden çok iş beklerken adı söylenene değil en son gelene işlem yapılıyor | Açık |
-| A15 | Yeni tablette yedekten dönülemiyor: Atölye kendi yazdığı satırı sahibin kaydı sayıyor | Açık |
+| A15 | Yeni tablette yedekten dönülemiyor: Atölye kendi yazdığı satırı sahibin kaydı sayıyor | Denemesi geçti, 23 Aralık (`test_a15_yeni_tablet.py`); cihazda denenmedi |
 | A16 | Veritabanı kilidi tutulurken modele soruluyor: donma, kalıp metin, reddedilen mesaj | Denemesi geçti, 23 Aralık (`test_a16_kilit.py`). Hiç model bağlı değilken yazılan yerel taslak C11'de |
 | A17 | Güncelleme, paketin kaynağını yeterince doğrulamıyor (ayrıntı düzeltilince yazılacak) | Açık |
 

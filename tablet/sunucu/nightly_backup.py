@@ -783,10 +783,13 @@ def cycle(database, data_dir, *, drive_token=None, conditions=android_conditions
                 fallback = ' '.join(str(exc).split())[:200]
                 store = LocalStore(tablet_folder(data_dir))
             set_id = adopt(database, store, secret)
-            if untouched and untouched() and snapshots(store, set_id):
-                # Boş yeni kurulum, hedefteki gerçek yedeğin üstüne "en yeni gece" olarak yazılmaz.
-                _update(database, last_wait='Önceki yedek bulundu; geri getirilmesini bekliyor')
-                return {'kind': 'restore_waiting', 'set': set_id}
+            if untouched and untouched():
+                # Boş yeni kurulum, hedefteki gerçek yedeğin üstüne "en yeni gece" olarak yazılmaz. A15: hedefte yedek
+                # görünmüyorsa da yazılmaz; Google bağlanmadan tablete yazılan boş gece, Drive'daki takımı aratmıyordu.
+                found = bool(snapshots(store, set_id))
+                _update(database, last_wait='Önceki yedek bulundu; geri getirilmesini bekliyor' if found else
+                        'Atölye henüz boş; ilk işinle başlar')
+                return {'kind': 'restore_waiting' if found else 'empty', 'set': set_id}
             summary = run_backup(database, data_dir, store, secret, set_id, now=now, version=version)
         except Exception as exc:
             import error_log  # L15 (Ö59): ekranda Türkçe neden; hata kaydına asıl metin

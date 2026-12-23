@@ -133,6 +133,10 @@ def _after_import(stage, target, aside):
 USER_TABLES = ('works', 'tasks', 'assets', 'conversation', 'meczup_conversation', 'memory',
                'desk_notes', 'sahip_dosyalari', 'publication', 'campaigns', 'referanslar', 'owner_rules')
 USER_FOLDERS = ('eser-dosyalari', 'Meczup Havuzu')
+# A15: Atölye'nin kendi yazdıkları sahibin kaydı değildir: Meczup'un bildirimi (ör. açılışın 30. saniyesindeki parola
+# sorusu) ve sahibin dokunmadığı, eserden bağımsız paylaşım kartının görseli (ör. özel gün).
+OWN_NOTICE = "mode='bildirim'"
+OWN_CARDS = "SELECT media_asset_id FROM character_posts WHERE work='' AND state='pending_approval' AND revision_note=''"
 
 
 def untouched_install(target):
@@ -140,18 +144,28 @@ def untouched_install(target):
     target = Path(target)
     if not target.is_dir() or target.is_symlink():
         return False
+    present = set()
     for folder in USER_FOLDERS:
         path = target / folder
-        if path.exists() and (not path.is_dir() or any(path.iterdir())):
+        if path.exists() and not path.is_dir():
             return False
+        if path.is_dir():
+            present |= {folder + '/' + item.name for item in path.iterdir()}
     database = target / DATABASE
     if not database.exists():
-        return True
+        return not present
     try:
         with closing(sqlite3.connect(database.as_uri() + '?mode=ro', uri=True)) as db:
             tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            own = {'meczup_conversation': f'NOT ({OWN_NOTICE})'}
+            if 'character_posts' in tables:
+                own['assets'] = f'id NOT IN ({OWN_CARDS})'
+                present -= {'eser-dosyalari/' + row[0] for row in db.execute(OWN_CARDS)}
+            if present:
+                return False
             for table in USER_TABLES:
-                if table in tables and db.execute(f'SELECT 1 FROM "{table}" LIMIT 1').fetchone():
+                if table in tables and db.execute(
+                        f'SELECT 1 FROM "{table}" WHERE {own.get(table, "1")} LIMIT 1').fetchone():
                     return False
     except sqlite3.Error:
         return False
