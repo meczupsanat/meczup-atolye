@@ -33,8 +33,31 @@ MODELS = ('gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gem
 FREE_KEY = 'AIzaSyDENEME-UCRETSIZ-ANAHTAR-0001FREE'  # gerçek anahtar değil
 PAID_KEY = 'AIzaSyDENEME-UCRETLI-ANAHTAR-00002PAID'  # gerçek anahtar değil
 LAUNCH = ("import sys; sys.path.insert(0, sys.argv[1]); import atolye; "
+          "exec(sys.argv[5]) if sys.argv[5:] else None; "
           "atolye.GEMINI_MODELS_URL = sys.argv[2]; atolye.TOKEN = 'deneme-kodu'; "
           "sys.argv = ['atolye', '--port', sys.argv[3], '--data-dir', sys.argv[4]]; atolye.main()")
+
+
+# `ag=True`: finans masasının sayfaları ve ansiklopedi taklitten gelir (gerçek ağ kapalı). Finans saati beklenmez; veriler
+# açılıştan 45 saniye sonraki ilk turda çekilir.
+AG = ("import acik_veri, finance_desk, urllib.parse, urllib.request; finance_desk.REPORT_HOUR = 0; SAHTE = sys.argv[2]; "
+      "acik_veri.getir = finance_desk.http_get = lambda url, *_, **__: urllib.request.build_opener(urllib.request.ProxyHandler({}))"
+      ".open(SAHTE.split('/v1beta')[0] + '/sayfa?u=' + urllib.parse.quote(url), timeout=10).read()")
+FIYAT = {'PAXG-USD': 4321.5, 'BTC-USD': 98765.0}  # ons altın ve bitcoin, son gün
+ANSIKLOPEDI = {'yağmur': 'Yağmur, atmosferdeki su buharının yoğunlaşıp damlalar hâlinde yeryüzüne düşmesidir.'}
+
+
+def _sayfa(url):
+    """Coinbase günlük mumları (60 gün, son gün `FIYAT`) ve Türkçe Vikipedi araması; öteki kaynaklar yok (404)."""
+    if 'tr.wikipedia.org' in url:
+        found = next((k for k in ANSIKLOPEDI if k in urllib.parse.unquote_plus(url).lower()), None)
+        return json.dumps({'query': {'pages': [{'pageid': 1, 'index': 1, 'title': found.capitalize(), 'extract': ANSIKLOPEDI[found],
+                                                'fullurl': 'https://tr.wikipedia.org/wiki/' + found}] if found else []}}).encode()
+    last = next((v for k, v in FIYAT.items() if k in url), None)
+    if last is None:
+        return None
+    now = int(time.time()) // 86400 * 86400
+    return json.dumps([[now - i * 86400, 1, 1, 1, round(last * (1 - i * .001), 2), 1] for i in range(60)]).encode()
 
 
 def _goal(prompt):
@@ -101,6 +124,9 @@ class FakeGemini:
                 self.wfile.write(data)
 
             def do_GET(self):
+                if self.path.startswith('/sayfa?u='):
+                    data = _sayfa(urllib.parse.unquote(self.path[9:]))
+                    return self._send(200 if data else 404, data or b'')
                 self._send(200, json.dumps({'models': [
                     {'name': 'models/' + m, 'supportedGenerationMethods': ['generateContent']} for m in MODELS]}).encode())
 
@@ -152,9 +178,10 @@ def _free_port():
 
 
 class Atolye:
-    """Boş veriyle açılan gerçek Atölye süreci. `key=False`: model bağlanmaz."""
+    """Boş veriyle açılan gerçek Atölye süreci. `key=False`: model bağlanmaz. `ag=True`: finans ve ansiklopedi taklitten."""
 
-    def __init__(self, key=True, data=None):
+    def __init__(self, key=True, data=None, ag=False):
+        self.extra = [AG] if ag else []
         self.key, self.temp = key, None if data else tempfile.TemporaryDirectory()
         self.data = Path(data or Path(self.temp.name) / 'Meczup')
 
@@ -165,7 +192,7 @@ class Atolye:
                'NO_PROXY': '127.0.0.1', 'no_proxy': '127.0.0.1', 'PYTHONDONTWRITEBYTECODE': '1'}
         self.log = tempfile.TemporaryFile()
         self.process = subprocess.Popen([sys.executable, '-c', LAUNCH, str(SERVER), self.gemini.url, str(self.port),
-                                         str(self.data)], stdout=self.log, stderr=subprocess.STDOUT, env=env)
+                                         str(self.data), *self.extra], stdout=self.log, stderr=subprocess.STDOUT, env=env)
         try:
             if not self.bekle(self._ready, 60):
                 self.log.seek(0)

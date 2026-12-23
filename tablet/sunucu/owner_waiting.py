@@ -63,10 +63,11 @@ def chat_questions(db, work='', now=None):
         return []
     import meczup_intent
     import meczup_routing
+    import tekrar
     now = now or datetime.now(timezone.utc)
     since = (now - timedelta(days=OFFER_DAYS)).isoformat()
-    rows = db.execute("SELECT * FROM meczup_chat_launches WHERE state='offered' AND created>=? "
-                      "ORDER BY created DESC LIMIT 20", (since,)).fetchall()
+    rows = db.execute("SELECT * FROM meczup_chat_launches WHERE state='offered' AND created>=? AND reason!=? "  # B11: iş yapılmış, bekleyen yok
+                      "ORDER BY created DESC LIMIT 20", (since, tekrar.NEDEN)).fetchall()
     titles = {r['id']: r['title'] for r in db.execute('SELECT id,title FROM works')} if _has(db, 'works') else {}
     choice = None
     out = []

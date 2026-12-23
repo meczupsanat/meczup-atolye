@@ -395,3 +395,8 @@ Mevcut kişisel oda/iş/teslim çalıştırıcısına kaynak ve sözlük kimlikl
 - **Kişisel Atölye'de gerçek değişiklik:** her ajanın, odanın ve Meczup'un okuduğu bir defteri var; tek düzeltme başka eserlerde de uygulanır; dosyalar kopyalanmaz, bağlantıyla görünür.
 - **Ticari ürün için olası değer (yalnız fikir):** Kişiden ekibe, ekipten bütün kuruma yükselen, sahibinin söyleyerek yönettiği kurallar.
 - **Ticari kod durumu:** YAPILMADI.
+
+### 2026-12-23 — Odanın kendi verisi ve tekrar: B10, B11, B12, B8'in kuralı (ADR-033, PR #56)
+- **Kişisel Atölye'de gerçek değişiklik:** her oda işe kendi kaydıyla başlar; model yokken elindekini getirir; aynı iş ve aynı soru ikinci kez modele gitmez; öğrenilen plan devreye girer; kaydı istemekten ibaret iş modelsiz yapılır.
+- **Ticari ürün için olası değer (yalnız fikir):** Model çekilince de işe yarayan, kullanıldıkça daha az model harcayan odalar.
+- **Ticari kod durumu:** YAPILMADI.

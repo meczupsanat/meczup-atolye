@@ -71,6 +71,7 @@ ROOM_SIGNALS = (
     ('mail', (
         ('e-posta', 'e-posta'), ('eposta', 'e-posta'), ('mail', 'e-posta'), ('yazisma', 'yazışma'),
         ('sponsor', 'sponsor'), ('is birlig', 'iş birliği'), ('isbirlig', 'iş birliği'),
+        ('teklif', 'teklif'),
     )),
     ('analysis', (
         ('analiz', 'analiz'), ('olcum', 'ölçüm'), ('performans', 'performans'), ('rapor', 'rapor'),

@@ -140,6 +140,8 @@ import opportunity_campaigns
 import agent_specialization
 import agent_skills
 import oda_karti
+import oda_verisi  # B10
+import tekrar  # B11
 import guide_workspace
 import meczup_dialogue
 import meczup_self
@@ -3905,9 +3907,13 @@ class Handler(BaseHTTPRequestHandler):
                 identity = studio.field(data, 'request_id', 32)
                 if not hmac.compare_digest(approval, studio.preview_signature(TOKEN, context, model + ':' + identity)):
                     raise ValueError('Gönderilecek bağlam değişti. Yeniden önizle ve onayla.')
+            with database() as db:  # B8: odanın kendi kaydı istendiyse cevap o an, modelsiz
+                own = oda_verisi.kendi_isi(db, data.get('message', ''))
+            cmd_reply = own['metin'] if own and own['room'] == context[1] else None
             # M17 (GEL-026-A2/A3): oda/ajan sohbetinde emir kipi ya da "bunu görev olarak al" doğrudan iş olur;
             # ayrı görev formu yok. Sonuç bu sohbete gelir (M26).
-            launched, launch_goal, cmd_reply = self.room_chat_launch(data, context)
+            if not cmd_reply:
+                launched, launch_goal, cmd_reply = self.room_chat_launch(data, context)
         if cmd_reply or result_act or status:
             answers = [{'agent': speaker, 'text': cmd_reply or status or self.apply_result_reply(result_act)}]
         elif pasted:
@@ -3991,6 +3997,12 @@ class Handler(BaseHTTPRequestHandler):
                 intent = meczup_intent.classify(message, meczup_intent.works_for(db), '', context_work=work)
         if intent['kind'] != 'instruction':
             return None, '', None
+        with database() as db:  # B11: aynı iş bu odada yapıldıysa eldeki gelir
+            old = None if meczup_intent.explicit_convert(message) else tekrar.bul(
+                db, goal, intent.get('work') or work, f'room:{work}:{room}:{agent}')
+            if old:
+                db.execute('BEGIN IMMEDIATE')
+                return None, '', tekrar.isi_goster(db, old, message, f'room:{work}:{room}:{agent}')
         model = str(data.get('model') or '')
         choice = '' if model.lower() in ('', 'auto', 'otomatik') or data.get('mode') != 'gemini' else model
         try:
@@ -5231,8 +5243,12 @@ class Handler(BaseHTTPRequestHandler):
                         bound_work = meczup_routing.chat_binding(db)['context_work']
                     cmd_reply = sohbet_eylem.pending_reply(database, data.get('message', ''), 'meczup',
                                                            work=bound_work, root=asset_root(), kayit=actions)
-                result_act = None
-                if data.get('auto_intent') is True and not cmd_reply:  # L10 (K5): sonuç komutu açık sorudan önce
+                result_act = again = None
+                if data.get('auto_intent') is True and not cmd_reply:  # B11: "yenisini hazırlayayım mı?" · "işlerim ne durumda?"
+                    with database() as db:
+                        again = tekrar.cevap(db, data.get('message', ''))
+                        cmd_reply = 'Tamam, eldeki kalsın.' if again == 'hayır' else tekrar.durum(db, data.get('message', ''))
+                if data.get('auto_intent') is True and not cmd_reply and not again:  # L10 (K5): sonuç komutu açık sorudan önce
                     result_act = self.result_command_first(data.get('message', ''), 'meczup')
                 if not cmd_reply and not result_act:  # M18: Meczup'un ajan adına sorduğu ihtiyaca / oda önerisine doğal cevap (0 token)
                     cmd_reply = need_reply(data.get('message', ''), 'meczup')
@@ -5245,7 +5261,7 @@ class Handler(BaseHTTPRequestHandler):
                 intent = None
                 offer = None
                 chat_goal = ''
-                picked_work = unsure = None
+                picked_work = unsure = repeat = None
                 if result_act and result_act['kind'] == 'launch':  # A12: "hangi eser?" sorusunun cevabı → iş başlar
                     picked_work, result_act = result_act, None
                     chat_goal = meczup_intent.goal_from(picked_work['message'])
@@ -5253,16 +5269,19 @@ class Handler(BaseHTTPRequestHandler):
                     with database() as db:
                         db.execute('BEGIN IMMEDIATE')
                         anlama.uygulandi(db, picked_work)
-                if data.get('auto_intent') is True and not cmd_reply and not result_act and not picked_work:
+                if data.get('auto_intent') is True and not cmd_reply and not result_act and not picked_work and not again:
                     # M26: sohbete gelen sonuca doğal dille cevap (düzelt / paylaş / teşekkürler / sil / geri al).
                     with database() as db:
                         result_act = self.result_reply_action(db, data.get('message', ''), 'meczup')
                     if result_act and result_act['kind'] == anlama.BELIRSIZ:
                         unsure, result_act = result_act, None
+                if data.get('auto_intent') is True and not cmd_reply and not result_act and not picked_work and not again:
+                    with database() as db:  # B8: kaydı istemekten ibaret söz ("tahsilatları listele"): cevap o an, kayıttan
+                        cmd_reply = (oda_verisi.kendi_isi(db, data.get('message', '')) or {}).get('metin')
                 if data.get('auto_intent') is True and not cmd_reply and not result_act and not picked_work:
                     with database() as db:
                         works = meczup_intent.works_for(db)
-                        agreed = meczup_intent.affirmation(data.get('message', ''), works)
+                        agreed = meczup_intent.affirmation(data.get('message', ''), works) or ({'work': ''} if again else None)
                         offer = meczup_intent.pending_offer(db) if agreed else None
                         if offer:
                             # "İş olarak başlatayım mı?" sorusuna "evet": sorulan işi başlat.
@@ -5286,7 +5305,11 @@ class Handler(BaseHTTPRequestHandler):
                                 if chat_goal:
                                     intent = {'kind': 'instruction', 'reason': 'Sahip konuşmayı işe çevirdi.',
                                               'work': bind['context_work'] if not bind['free'] else ''}
-                            if bind.get('unclear') and intent['kind'] == 'instruction':
+                            if intent['kind'] == 'instruction' and not chat_goal:  # B11: aynı iş daha önce yapıldıysa eldeki gelir
+                                repeat = tekrar.bul(db, meczup_intent.goal_from(data.get('message', '')), intent['work'])
+                            if repeat:
+                                intent = {'kind': 'ask', 'work': repeat['work'], 'reason': tekrar.NEDEN}
+                            elif bind.get('unclear') and intent['kind'] == 'instruction':
                                 # A12: "kedi yazısını çevir" iki esere uyuyor → adlarıyla sorar; cevabı öğrenir.
                                 result_act = {'kind': 'sor', 'istek': 'launch', 'adaylar': bind['unclear'].works,
                                               'soz': bind['unclear'].said, 'conversation': 'meczup',
@@ -5297,10 +5320,19 @@ class Handler(BaseHTTPRequestHandler):
                                 result_act, intent = {**unsure, 'kind': 'sor', 'yeni': True}, None
                 launched = None
                 model_answered = False
+                known = ''
+                if mode in ('gemini', 'gateway') and not (cmd_reply or result_act or repeat or offer or pasted) and (
+                        not intent or intent['kind'] == 'chat'):
+                    with database() as db:
+                        known = tekrar.soru(db, data.get('message', ''))
                 if cmd_reply:
                     answer = cmd_reply
                 elif result_act:
                     answer = self.apply_result_reply(result_act)
+                elif repeat:
+                    with database() as db:
+                        db.execute('BEGIN IMMEDIATE')
+                        answer = tekrar.isi_goster(db, repeat, data.get('message', ''))
                 elif offer:
                     try:
                         with database() as db:
@@ -5341,6 +5373,9 @@ class Handler(BaseHTTPRequestHandler):
                     answer = meczup_intent.ask_first_reply()
                 elif pasted and mode in ('gemini', 'gateway') and not book_open:
                     answer = kitap_metni.sohbet_cevabi(pasted)
+                elif known:  # B11: aynı soruya verdiği cevap (0 token)
+                    answer = known
+                    claim = {**claim, 'model': tekrar.KAYITTAN}
                 elif mode=='gemini':
                     with gemini_output_limit(MECZUP_CHAT_OUTPUT), paid_scope('meczup'):  # L5: kota bitince Meczup'un payı
                         answer=ask_gemini(model,claim['context']['prompt'],subject=claim['request_id'],purpose='Meczup serbest sohbet')
@@ -5377,7 +5412,8 @@ class Handler(BaseHTTPRequestHandler):
                     if pasted == 'sorulu' and kitap_metni.SORU in answer:
                         kitap_metni.soruldu(db, 'meczup', claim['request_id'])
                     done = meczup_dialogue.complete(db,claim,meczup_self.screen_text(answer),
-                                                    shown_result=bool(result_act and result_act['kind'] == 'show'))
+                                                    shown_result=bool(result_act and result_act['kind'] == 'show'
+                                                                      or repeat and repeat['round'] is not None))
                     sohbet_eylem.remember(db, 'meczup', done['id'], actions)
                     if launched and offer:
                         meczup_intent.accept(db, offer['turn'])
@@ -7075,6 +7111,10 @@ def personal_worker(stop=None):
                 stopped_runs.cycle(db)
         except (sqlite3.Error,OSError,ValueError,RuntimeError) as exc:
             background_failure('Duran işler', exc, location='personal_worker')
+        try:  # B10: model yokken bekleyen işin odası elindeki kaydı bir kez getirir (iş beklemeyi sürdürür)
+            oda_verisi.ara_haber(database,asset_root())
+        except (sqlite3.Error,OSError,ValueError,RuntimeError) as exc:
+            background_failure('Oda kaydı', exc, location='personal_worker')
         suno_tick()
         dub_tick()
         kurgu_tick()

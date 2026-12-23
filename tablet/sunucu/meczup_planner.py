@@ -455,11 +455,68 @@ def _shape(stages):
     return [(s.get('room'), s.get('agent', ''), tuple(sorted(s.get('waits_for') or []))) for s in stages]
 
 
+def _temiz_seri(db, uyuyor):
+    """Bu türün en son işleri, yeniden eskiye: düzeltmesiz onaylananlar [(talimat, aşamalar)]. Tur 1 ilk çalışmadır; geri
+    alınan, silinen ya da düzeltilen (tur 2+) iş seriyi bozar."""
+    streak = []
+    for r in db.execute("""SELECT c.work,c.state,c.revision_round,p.contract FROM hierarchy_chains c
+            JOIN personal_runs p ON p.id=c.run WHERE c.entry_route='meczup'
+            AND c.state IN ('approved','cancelled','removed') ORDER BY c.updated DESC LIMIT 200"""):
+        try:
+            contract = json.loads(r['contract'])
+        except (TypeError, ValueError):
+            continue
+        old = contract.get('goal') or ''
+        if not uyuyor(old, r['work']):
+            continue
+        stages = [s for s in contract.get('stages') or [] if s.get('room') in studio.ROOMS]
+        if r['state'] != 'approved' or int(r['revision_round'] or 1) > 1 or not stages:
+            break
+        streak.append((old, stages))
+        if len(streak) >= LEARN_AFTER:
+            break
+    return streak
+
+
+_KONULU = re.compile(r'\b(?:uzerine|hakkinda|icin|konulu|dair|ustune)\b')
+
+
+def _tur(goal):
+    """İşin türü, konusundan ayrı: (biçim ve eylem sözleri, ilgilendirdiği odalar, uzunluğu). Konusu ayrılamayan ("satış
+    raporu hazırla", "logo tasarla") ya da türü belli olmayan ("anket hazırla") işte None: orada konu türün kendisidir."""
+    if not _KONULU.search(work_context.folded(goal or '')):
+        return None
+    import finance_desk
+    import meczup_routing
+    import oda_verisi
+    low = [w for w in re.findall(r'[a-z0-9]+', work_context.folded(goal or '')) if w not in _STOP]
+    form = {w for at, w in enumerate(low) if at == len(low) - 1 or meczup_routing._GENERIC.fullmatch(w) or meczup_routing._PART.fullmatch(w)}
+    rooms = {r for r, _ in meczup_routing.detect_rooms(goal)} | {'k:' + r for r in oda_verisi.konusu(None, goal, adlar=False)}
+    rooms |= {'finance'} if finance_desk.is_finance_message(goal) else set()
+    return (form, rooms, len(low)) if rooms or len(form) > 2 else None
+
+
+def _ayni_tur(a, b):
+    """"Kuş evleri üzerine kısa bir yazı yaz" ~ "Taş ocakları üzerine kısa bir yazı yaz". Konu başka bir odayı
+    ilgilendiriyorsa ("altın fiyatları", "kampanya giderleri") ya da talimat çok daha ayrıntılıysa aynı tür değildir."""
+    return bool(a and b) and a[1] == b[1] and len(a[0] & b[0]) * 3 >= 2 * len(a[0] | b[0]) and max(a[2], b[2]) <= 1.5 * min(a[2], b[2]) + 2
+
+
+def _seriden_bagimsiz(db, work_row, goal):
+    """Serinin ve sanat eserinin planı yalnız kendi serisinden öğrenilir (iş sınıflarıyla aynı kural)."""
+    import meczup_routing
+    kind = meczup_routing.goal_kind(work_context.folded(goal or ''))
+    if work_row:
+        kind = kind or work_row['kind'] or (db.execute('SELECT kind FROM works WHERE id=?', (work_row['id'],)).fetchone() or [''])[0]
+    return kind not in meczup_routing._ART_KINDS and not (work_row and _series(db, work_row['id']).strip())
+
+
 def learned_plan(db, work_row, goal):
     """M2c (0 token): onaylı plan birikince benzer işte modele sormadan önceki plan.
 
     "Benzer iş": bu eserde, aynı serinin ya da iş sınıfının (L23) eserlerinde, sayılar dışındaki kelimelerin en az üçte ikisi
-    ortak ve sayı adedi aynı (Bölüm 3'ü üret ~ Bölüm 2'yi üret). Bu türün en son ``LEARN_AFTER`` işi aynı
+    ortak ve sayı adedi aynı (Bölüm 3'ü üret ~ Bölüm 2'yi üret); öyle bir seri yoksa konusu ayrı, türü aynı işler
+    (``_ayni_tur``). Bu türün en son ``LEARN_AFTER`` işi aynı
     planla **düzeltmesiz** onaylanmış olmalı; arada sahibin geri aldığı ya da düzelttiği iş varsa seri
     bozulur, plan yine modelle kurulur (onay düşerse bir basamak geri). Nedenlerdeki eski sayılar yenisiyle
     değişir; Meczup'un işe özel notları taşınmaz."""
@@ -469,33 +526,21 @@ def learned_plan(db, work_row, goal):
     import is_siniflari
     same = (_same_works(db, work_row) | is_siniflari.kardesler(db, work_row['id']) if work_row
             else is_siniflari.benzer_isler(db, goal))
-    if not same:
-        return None
     numbers = _NUMBER.findall(goal or '')
     words = _tokens(_NUMBER.sub(' ', goal or ''))
     if not words:
         return None
-    marks = ','.join('?' * len(same))
-    streak = []
-    for r in db.execute(f"""SELECT c.state,c.revision_round,p.contract FROM hierarchy_chains c
-            JOIN personal_runs p ON p.id=c.run WHERE c.entry_route='meczup' AND c.work IN ({marks})
-            AND c.state IN ('approved','cancelled') ORDER BY c.updated DESC LIMIT 40""", tuple(same)):
-        try:
-            contract = json.loads(r['contract'])
-        except (TypeError, ValueError):
-            continue
-        old = contract.get('goal') or ''
+
+    def benzer(old, work):
         theirs = _tokens(_NUMBER.sub(' ', old))
-        if len(_NUMBER.findall(old)) != len(numbers) or not theirs:
-            continue
-        if len(words & theirs) * 3 < 2 * len(words | theirs):
-            continue
-        stages = [s for s in contract.get('stages') or [] if s.get('room') in studio.ROOMS]
-        if r['state'] != 'approved' or int(r['revision_round'] or 0) > 0 or not stages:
-            break  # geri alınan ya da düzeltilen iş öğrenme serisini bozar
-        streak.append((old, stages))
-        if len(streak) >= LEARN_AFTER:
-            break
+        return bool(theirs) and work in same and len(_NUMBER.findall(old)) == len(numbers) \
+            and len(words & theirs) * 3 >= 2 * len(words | theirs)
+
+    streak, topic = _temiz_seri(db, benzer), False
+    if len(streak) < LEARN_AFTER and _seriden_bagimsiz(db, work_row, goal):  # B12: konusu ayrı, türü aynı işler
+        kind = _tur(goal)
+        streak, topic = _temiz_seri(db, lambda old, work: _ayni_tur(kind, _tur(old)) and _seriden_bagimsiz(
+            db, {'id': work, 'kind': ''}, old)), True
     if len(streak) < LEARN_AFTER or any(_shape(s) != _shape(streak[0][1]) for _, s in streak):
         return None
     old, stages = streak[0]
@@ -505,7 +550,7 @@ def learned_plan(db, work_row, goal):
         return _NUMBER.sub(lambda m: swap.get(m.group(0), m.group(0)), text or '')
 
     rooms = [s['room'] for s in stages]
-    return {'rooms': rooms, 'reasons': {s['room']: renumber(s.get('why', '')) for s in stages},
+    return {'rooms': rooms, 'reasons': {s['room']: '' if topic else renumber(s.get('why', '')) for s in stages},
             'agents': {s['room']: s.get('agent', '') if s.get('agent') in studio.ROOMS[s['room']] else ''
                        for s in stages},
             'notes': {}, 'waits': {s['room']: [w for w in s.get('waits_for') or [] if w in rooms] for s in stages},

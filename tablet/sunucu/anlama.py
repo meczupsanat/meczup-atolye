@@ -1186,6 +1186,13 @@ def _araya_soz_girdi(db, pending, conversation):
     return db.execute(f"SELECT COUNT(*) FROM meczup_conversation WHERE mode='gemini' AND created>? {same}", (when,)).fetchone()[0] > own
 
 
+def _son_gosterilen(db, items, conversation):
+    """Son turda gösterilen iş ("son hâli: …"): adı söylenmeden denen "düzelt", "paylaş" ona söylenmiştir; bekleyen
+    başka bir işe gitmez."""
+    last = _son_kayit(db, conversation)
+    return [i for i in items if i['run'] == last['run']] if last and last['kind'] == 'show' and last['state'] == 'yapıldı' else []
+
+
 def karar(db, message, conversation='meczup', *, kesin=False):
     """Söz, sohbete gelmiş bir sonuca mı? Hangisine? (0 token) ``kesin``: açık bir soru beklerken yalnız adı söylenen
     iş ya da kesin komut (L10). Döner: uygulanacak eylem · {'kind': 'sor'} · {'kind': 'belirsiz'} (iş emri değilse modele
@@ -1203,7 +1210,7 @@ def karar(db, message, conversation='meczup', *, kesin=False):
     items = isler(db, conversation)
     if not items:
         return None
-    pending = [i for i in items if i['bekliyor']]
+    pending = _son_gosterilen(db, items, conversation) or [i for i in items if i['bekliyor']]
     low = kucuk(text)
     # Ad isteğin söylendiği yere kadar aranır: "düzelt, fenerin ışığını da anlat" → "fener" ad değil, düzeltmenin içi.
     head = chain_keeper._REVISE.search(low)

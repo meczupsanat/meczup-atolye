@@ -39,11 +39,11 @@ Durum sütunu iş bitince güncellenir. "Açık" = denemesi bugün kalıyor.
 | B5 | Bilgi kasası sohbette de çalışsın |
 | B6 | 17 başlangıç kararı kendiliğinden yüklensin |
 | B7 | Her platform kendi metnini alsın |
-| B8 | Önce kotasız dene |
+| B8 | Önce kotasız dene. **Kuralın denemesi geçti, 23 Aralık (`test_b8_once_kendi_araci.py`)**; görsel kısmı (açık arşiv, çizim) 6. adımda, açık |
 | B9 | Model yokken soruya cevap |
-| B10 | Oda kendi verisi ve aracıyla çalışsın |
-| B11 | Aynı bilgi için ikinci kez model harcanmasın |
-| B12 | Öğrenilen plan devreye girsin |
+| B10 | Oda kendi verisi ve aracıyla çalışsın. **Denemesi geçti, 23 Aralık (`test_b10_oda_verisi.py`)**; gerçek hesapların verisiyle denenmedi |
+| B11 | Aynı bilgi için ikinci kez model harcanmasın. **Denemesi geçti, 23 Aralık (`test_b11_tekrar.py`)** |
+| B12 | Öğrenilen plan devreye girsin. **Denemesi geçti, 23 Aralık (`test_b12_ogrenilen_plan.py`)** |
 | B13 | Öğrenme ve kayıt, ajanın yazdığı gerçek metinden beslensin. **Denemesi geçti, 23 Aralık (`test_b13_gercek_metin.py`)** |
 
 ## C · Yarım

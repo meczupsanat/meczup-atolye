@@ -413,6 +413,8 @@ def chat_context(db, data, root, load_methods=None):
         import finance_desk  # S10: kayıtlı piyasa verisi + karne + öngörü satırı kuralı (önizlemeyle aynı kalır)
         market = finance_desk.chat_context(db)
         finance_rule = finance_desk.chat_rule()
+    import oda_verisi  # B10: oda sohbette de kendi kaydını görür (finansınki yukarıda)
+    kayit = oda_verisi.istem(db, room, work, sabit=True) if room and room != 'finance' else {}
     prompt = (
         'Türkçe yanıt ver. Önerini hazırlarken yeni mesajla ilgili Karar, Yöntem ve Ajan notu '
         'kayıtlarındaki çalışma tercihlerini ve onaylı ajan yöntemlerini uygula. '
@@ -442,7 +444,8 @@ def chat_context(db, data, root, load_methods=None):
             **({'hafıza_katmanları': layered} if layered else {}),
             **({'seçilen_beceriler': selected_skills} if selected_skills else {}),
             **({'meczup_onayli_kisisel_ilkeler': personal_context} if personal_context else {}),
-            **({'piyasa_masasi': market} if market else {})
+            **({'piyasa_masasi': market} if market else {}),
+            **({'odanin_verisi': kayit} if kayit else {})
         }, ensure_ascii=False, indent=1)
     )
     counts = {'memory_count': len(relevant), 'history_count': len(history), 'asset_count': len(text_assets),

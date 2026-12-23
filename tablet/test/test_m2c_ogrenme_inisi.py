@@ -213,7 +213,7 @@ class LearnedPlans(unittest.TestCase):
         self.assertEqual(reply['launch']['state'], 'launched', reply)
         with atolye.database() as db:
             db.execute("UPDATE hierarchy_chains SET state='approved',revision_round=? WHERE run=?",
-                       (1 if revised else 0, reply['launch']['run']))
+                       (2 if revised else 1, reply['launch']['run']))  # tur 1 ilk çalışmadır (B12)
 
     def episode(self, n, **extra):
         plan = json.loads(json.dumps(m2b.EPISODE_PLAN, ensure_ascii=False).replace('Bölüm 2', f'Bölüm {n}'))

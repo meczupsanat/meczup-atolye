@@ -315,7 +315,25 @@ Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a
 **Alternatifler ve nedenleri:** Ajanın Meczup'un defterini okuması reddedildi: sahibin özel sözleri ücretsiz modele gider, ilgisiz notlar dikkati dağıtır.
 **Risk ve bedeli:** Dersin taşınıp taşınmayacağına cümlenin kuruluşuyla karar verilir; yanlış taşınan dersi ajan "bu işe uymuyor" diye bırakabilir, sahip tek sözle siler. Gerçek modelle ve cihazda denenmedi.
 **Etkilenen GEL, PR, sürüm ve test:** ADR-023, ADR-030, GEL-026-B5; PR #56; `test_c12_defterler.py`.
-**İlgili sonraki iş:** B10, B11, B12, B8'in "önce kendi aracın" kuralı.
+**İlgili sonraki iş:** ADR-033.
+
+## ADR-033 — 2026-12-23 — Oda işe kendi kaydıyla başlar; aynı iş, aynı soru ve bilinen plan için model harcanmaz
+**Durum:** Kodda (B10, B11, B12, B8'in kuralı). Yeni karar değil: ADR-030'un 1., 3. ve 4. maddelerinin kuruluşu.
+**Kararı veren:** İlke sahibin (ADR-030). Aşağıda "Atölye'nin başlangıç davranışı" denenler Claude'un seçimidir; sahip tek sözle değiştirebilir.
+**Bağlam / sorun:** Altı odada veriye işaret konup iş verildi, altısı da görmedi. Model kapalıyken on işten sonuç çıkmadı. Aynı iş iki kez verilince baştan yapılıyordu. Öğrenilen plan hiç çalışmıyordu: kod düzeltilmemiş işi tur 0 diye arıyor, işler tur 1 ile açılıyordu.
+**Karar:**
+1. **Odanın verisi (`oda_verisi.py`, 0 token).** Ajanın isteminde odasının kaydı durur; kayıt yoksa "veri yok" yazar, rakam uydurulmaz. Meczup sohbeti gider, tahsilat, izlenme gibi bir şey sorulunca o odanın kaydını, hangi odadan geldiğiyle görür; sorulmadıkça mali kayıt gitmez.
+2. **Model yokken.** İşin odaları elindekini (kendi kaydı, kütüphane, bilgi kasası ve açık kaynak, defterdeki ders) iş verilen sohbete bir kez getirir. Bu sonuç sayılmaz; iş bekler, anahtar bağlanınca kendisi biter. Ücretsiz kota doluysa ilk 10 dakika sessiz kalınır, ikinci denemede de kapalıysa getirilir.
+3. **Önce kendi aracın.** Kaydı istemekten ibaret söz ("bekleyen tahsilatları listele") modele gitmez, cevap o an kayıttan gelir. Yorum, yazı, plan isteyen ya da kaydın tanımadığı bir söz taşıyan iş modelindir.
+4. **Aynı iş.** Meczup eldeki sonucu gösterir, yenisini isteyip istemediğini sorar. Verisi değişen işte (bu ayın gideri, fiyat, gündem) eldeki yalnız aynı gün geçerlidir.
+5. **Aynı soru.** Bilgi ya da görüş sorusuna verilen cevap 30 gün saklanır ve modelsiz tekrarlanır; "yeniden düşün" denince model çağrılır. Zamana, kayda, bir esere ya da kişiye bağlı soru her seferinde yeniden cevaplanır. "Bekleyen işim var mı?" kayıttan söylenir.
+6. **Öğrenilen plan.** Konusu ayrı, türü aynı üç iş aynı planla düzeltmesiz onaylandıysa plan sorulmaz. Konu başka bir odayı ilgilendiriyorsa ya da talimat çok daha ayrıntılıysa yine Meczup planlar. Düzeltilen, silinen ya da geri alınan iş seriyi bozar. Serinin ve sanat eserinin planı yalnız kendi serisinden öğrenilir.
+**Gizlilik:** Odanın kaydı ücretsiz modele de gider. E-posta adresi yerine kurumun alan adı gider; gelen postanın içeriği gitmez (gönderenin adı, konu, tarih). Kitabın dizesi hiçbir satırda çıkmaz. Paylaşma, dinî hüküm ve kitap kapıları değişmedi.
+**Ek:** "göster" denen işe hemen ardından söylenen "düzelt" ve "paylaş" ona gider, bekleyen başka işe değil. Meczup'un açık sorusu (gönderinin bağlantısı) yeni iş emrini yutmaz.
+**Alternatifler ve nedenleri:** Bütün odaların özetini her sohbete koymak reddedildi: mali kayıt gereksiz yere modele taşınırdı.
+**Risk ve bedeli:** Kayıt sorusu kelimeden ve kayıtta geçen adlardan tanınır; tanınmazsa Meczup veriyi görmeden cevaplar. İstem birkaç kilobayt uzar. Gerçek model, gerçek hesap ve cihazda denenmedi.
+**Etkilenen GEL, PR, sürüm ve test:** M2c, GEL-027, S10; PR #56; `test_b10_oda_verisi.py`, `test_b11_tekrar.py`, `test_b12_ogrenilen_plan.py`, `test_b8_once_kendi_araci.py`.
+**İlgili sonraki iş:** 3. adım: B5, B9.
 
 ## Yeni karar şablonu
 ```md

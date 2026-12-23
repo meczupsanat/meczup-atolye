@@ -772,6 +772,12 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
             if operation['tool']=='translation_assemble':
                 import episode_translation
                 result=episode_translation.assemble(db,root,identity,room,agent)
+            elif operation['tool']=='oda_kaydi':
+                import oda_verisi  # B8: işin tamamı odanın kaydında (0 token)
+                own=oda_verisi.kendi_isi(db,args.get('goal_text',''))
+                if not own:raise ValueError('Odanın kaydı o arada değişti; işi yeniden ver.')
+                saved=project_center.save_file(db,root,run['work'],f'oda-teslimi-{position+1}.md',own['metin'].encode('utf-8'),room,agent)
+                result={'outputs':[{**saved,'deliverable':True}],'summary':own['metin'][:400]}
             elif operation['tool']=='specialist_synthesis':
                 import atelier_hierarchy
                 w_row=studio.work_row(db,run['work'])

@@ -88,6 +88,9 @@ def reply(database, need_id, text, *, via='sohbet', youtube=None):
     if not found:
         if _DENY.match(raw.lower()):
             return decline(database, need_id, via=via)
+        import anlama
+        if via == 'sohbet' and anlama.is_emri(raw) == 'kesin':
+            return None  # yeni bir iş emri bu sorunun cevabı değildir; soru yerinde kalır
         return 'Gönderinin bağlantısını göremedim; adresini yazar mısın?'
     link = found.group(0).rstrip('.,;)')
     from urllib.parse import urlsplit

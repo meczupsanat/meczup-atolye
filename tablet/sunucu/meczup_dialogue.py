@@ -231,6 +231,9 @@ def context(db, data, root=None, env=None):
             market=finance_desk.chat_context(db)
     except Exception:
         market=None
+    import oda_verisi  # B10: gider, tahsilat, izlenme… sorulunca o odanın kaydı (önizlemeli kipte değişken satır girmez)
+    before=next((t['message'] for t in reversed(history) if t['message']),'')
+    records=oda_verisi.sohbet(db,message,before,sabit=data.get('k4_direct') is not True)
     work_like=False
     try:
         import meczup_intent  # iş isteğine benzeyen mesajda Meczup içeriği kendisi yazmaz, odaya sorar
@@ -263,6 +266,7 @@ def context(db, data, root=None, env=None):
       "JSON değil, doğal Türkçe yaz.\n"
       +sohbet_eylem.prompt_rule()+"\n"  # M17-d2: doğal cümleden kayıt, aynı çağrıda (ek çağrı yok)
       +(finance_desk.chat_rule()+"\n" if market else "")
+      +(oda_verisi.SOHBET_KURALI+"\n" if records else "")
       +(anlama.SOHBET_KURALI+"\n" if brought else "")
       +(niyet+"\n" if niyet else "")
       +json.dumps({'atölye_ve_ben':self_block,'önceki_meczup_sohbeti':history,
@@ -270,6 +274,7 @@ def context(db, data, root=None, env=None):
                    **({'kullanıcının_seçtiği_onaylı_planın_güncel_kayıtları':plan_data}
                       if plan_data is not None else {}),
                    **({'piyasa_masasi':market} if market else {}),
+                   **({'oda_kayitlari':records} if records else {}),
                    **({'getirdiğim_sonuç':brought} if brought else {}),
                    'yeni_mesaj':message},ensure_ascii=False,separators=(',',':'))
     )
