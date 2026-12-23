@@ -150,7 +150,9 @@ def untouched_install(target):
         if path.exists() and not path.is_dir():
             return False
         if path.is_dir():
-            present |= {folder + '/' + item.name for item in path.iterdir()}
+            present |= {folder + '/' + item.name for item in path.iterdir()} if folder != 'Meczup Havuzu' else {
+                folder + '/' + item.name for item in path.rglob('*')  # C12: boş odalar ve Atölye'nin yazdığı defterler sahibin değildir
+                if item.name not in ('DEFTER.md', 'DURUM.md') and (item.is_symlink() or not item.is_dir() or item.parent.name == 'Eserler')}
     database = target / DATABASE
     if not database.exists():
         return not present

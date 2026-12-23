@@ -655,6 +655,9 @@ def _undo(db, undo, root=None):
         hesap_kimligi.undo(db, undo)
     elif kind == 'payment':  # M29: "geri al" kaydı siler
         db.execute('DELETE FROM work_payments WHERE id=?', (undo['id'],))
+    elif kind == 'defter':  # C4: deftere söylenen söz geri alındı
+        import defterler
+        return defterler.undo(db, undo)
     elif kind == 'payment_fields':  # B13: düzeltmeyle yenilenen vade eski hâline
         import vade
         return vade.restore_fields(db, undo['id'], undo['fields'])

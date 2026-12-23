@@ -522,7 +522,7 @@ def _compose_post_text(topic, platform, fmt, route_info, *, model_call=None):
             "Üslup: Doğal, düşündüren, abartısız, tıklama tuzağı olmayan, özgün Meczup Türkçe dili.\n"
             "X kısa fikir/tartışma ise <= 270 karakter; anket ise ilk satır soru, sonraki 2–4 satır '- seçenek'; "
             "uzun yazı ise 3–5 paragraflık derin metin yaz. Yalnız paylaşılacak metni döndür."
-        )
+        ) + route_info.get('defter', '')
         try:
             text = (model_call(prompt) or '').strip()
         except Exception as exc:
@@ -576,7 +576,7 @@ def _compose_multi_platform_posts(topic, platform_formats, route_info, *, model_
         "X kısa ise <= 270 karakter; Instagram/TikTok dikey kart/Reels anlatısı; YouTube sakin okuma açıklaması.\n"
         "ÇIKTI BİÇİMİ: Yalnızca geçerli JSON nesnesi döndür, anahtarlar platform adları olsun "
         "(ör. {\"YouTube\": \"...\", \"X\": \"...\", \"Instagram\": \"...\"})."
-    )
+    ) + route_info.get('defter', '')
     try:
         raw = str(model_call(prompt) or '').strip()
     except Exception:
@@ -808,6 +808,8 @@ def generate_post(db, data, *, model_call=None, root=None, denetci=None):
     created_posts = []
     now_iso = studio.stamp()
 
+    import defterler
+    route_info = {**route_info, 'defter': defterler.istem(db, work, route_info.get('room', ''), route_info.get('agent', ''))}
     platform_formats = [(p, _default_format(p, requested_fmt)) for p in platforms]
     # A16: önce bütün metinler (kilitsiz), sonra yazma.
     model_call = _unlocked(db, model_call)
@@ -1038,6 +1040,9 @@ def decide_post(db, data, *, model_call=None, root=None):
         learning_loop.capture(db, work=row_d.get('work', ''), room=row_d['room'], agent=row_d['agent'],
                               source='Paylaşım düzeltmesi', before=row_d['body'],
                               after=revised if rewritten else '', note=note)
+        import defterler
+        defterler.duzeltme(db, work=row_d.get('work', ''), room=row_d['room'], agent=row_d['agent'], note=note,
+                           dayanak=f'paylasim:{pid}:{now_iso}', konu=row_d['topic'])  # C4
         new_media_id = row_d.get('media_asset_id', '')
         new_media_kind = row_d.get('media_kind', '')
         if root is not None and row_d['platform'] in VIDEO_PLATFORMS:

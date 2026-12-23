@@ -104,6 +104,7 @@ import trust_system
 import model_gateway
 import workflow_operations
 import agent_evaluation
+import defterler
 import delivery_review
 import editorial_records
 import music_generation
@@ -704,6 +705,7 @@ def initialize():
         kutuphane.initialize(db)  # GEL-026-B6: etiketli kütüphane + başarısız istem kara listesi
         kitap_metni.initialize(db)  # A9, C6: "kitabından mı?" sorusunun cevapları
         bilgi_kasasi.initialize(db)  # L23: klasörlerin içeriği kalıcı, aranabilir dizinde
+        defterler.initialize(db)  # C12: ajanın, odanın ve Meczup'un defteri
         is_siniflari.initialize(db)  # L23: benzer işler birikince belirginleşen sınıflar
         acik_veri.initialize(db)  # L23: açık veri kapılarının istek sınırları
         referans.initialize(db)  # GEL-026-B7: referanstan teknik (alınan kural olur, alınmayan not düşer)
@@ -3747,6 +3749,9 @@ class Handler(BaseHTTPRequestHandler):
                              'onu platformdan kaldırmak sende.')
             elif last['kind'] == 'revise':
                 line += f' {name} düzeltmesi başlamıştı; yenisini istemezsen gelince söyle.'
+                turn = db.execute('SELECT revision_round FROM hierarchy_chains WHERE run=?', (last['run'],)).fetchone()
+                if turn:  # C4: istenmeyen düzeltmenin dersi deftere kalmaz
+                    defterler.geri(db, f"revision:{last['run']}:r{turn[0]}")
         if act['dogru']:
             with database() as db:
                 right = anlama._eylem(db, last['kind'], last['message'], act['dogru'], act['conversation'],
@@ -5202,9 +5207,12 @@ class Handler(BaseHTTPRequestHandler):
                 return claim['existing']
             try:
                 actions = []  # sohbetten yapılan ya da cevap bekleyen kayıtlar (sohbet_eylem.remember)
+                with database() as db:  # C4: "yalnız bunda", "hep böyle olsun", "Yazar'ın defterinden … sil" (0 token)
+                    db.execute('BEGIN IMMEDIATE')
+                    notebook_reply = defterler.soz(db, data.get('message', ''), kayit=actions)
                 free_fn = lambda prompt: call_free_research_model(prompt, purpose='Meczup Sohbet Araştırma Komutu')
                 tier_fn = (lambda tier, prompt: ask_gemini(resolve_live_gemini_tier(tier), prompt, purpose='Meczup Sohbet Araştırma')) if API_KEY else None
-                cmd_reply = character_engine.handle_research_chat_command(
+                cmd_reply = notebook_reply or character_engine.handle_research_chat_command(
                     database,
                     data.get('message', ''),
                     scope_room='',

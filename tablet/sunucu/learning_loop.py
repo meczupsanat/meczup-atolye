@@ -172,7 +172,8 @@ def list_room_lessons(db,work,room,limit=8):
     if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='work_lessons'").fetchone():
         return []
     work_rows=[dict(r) for r in db.execute(
-        'SELECT agent,kind,note,created FROM work_lessons WHERE work=? AND room=? ORDER BY created DESC LIMIT ?',
+        "SELECT agent,kind,note,created FROM work_lessons WHERE work=? AND room=? AND kind IN ('human_feedback','research_insight') "
+        "AND note NOT LIKE 'Kaynakları doğrulanan bu teslim%' ORDER BY created DESC LIMIT ?",  # kota hatası ve "onaylandı" ders değildir
         (work,room,limit))]
     research_rows=[dict(r) for r in db.execute(
         "SELECT agent,kind,note,created FROM work_lessons WHERE room=? AND kind='research_insight' "

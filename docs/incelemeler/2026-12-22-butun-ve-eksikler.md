@@ -52,7 +52,7 @@ Durum sütunu iş bitince güncellenir. "Açık" = denemesi bugün kalıyor.
 | C1 | Sanat kuralı sanat dışı işe sızıyor |
 | C2 | Günlük notun konusu sabit |
 | C3 | Kendi kütüphanesine bakma yalnız iki odada |
-| C4 | Tek düzeltmeden çıkan ders eserde kalıyor |
+| C4 | Tek düzeltmeden çıkan ders eserde kalıyor. **Denemesi geçti, 23 Aralık (`test_c12_defterler.py`)** |
 | C5 | Kabul sihirbazı uzun ve eski ölçüte bağlı |
 | C6 | Sohbete yapıştırılan kitap metni ücretsiz modele gidiyor. Denemesi geçti, 23 Aralık (`test_a9_kitap_korumasi.py`) |
 | C7 | Düzeltmede önceki metin gereksiz yere yeniden gidiyor |
@@ -60,7 +60,7 @@ Durum sütunu iş bitince güncellenir. "Açık" = denemesi bugün kalıyor.
 | C9 | Meczup'un karakterinin dayanağı sahibin malzemesini bekliyor |
 | C10 | Sahneler arası aynı karakter, kelime düzeyi altyazı |
 | C11 | Kota dolunca ya da model yokken kalıp paylaşım metni |
-| C12 | Ortak havuzun düzeni, dosya kopyaları |
+| C12 | Ortak havuzun düzeni, dosya kopyaları. **Denemesi geçti, 23 Aralık (`test_c12_defterler.py`)**; tablette denenmedi |
 | C13 | İş sınıfı kelimenin ilk harflerine bakıyor |
 | C14 | Seriye söyleyerek karar verilemiyor |
 | C15 | Bazı kayıtlar söyleyerek geri alınamıyor |

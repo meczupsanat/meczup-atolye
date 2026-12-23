@@ -31,6 +31,7 @@ import company_ops
 import delivery_review
 import job_chain
 import kutuphane
+import defterler
 import learning_loop
 import model_gateway
 import model_learning
@@ -881,7 +882,10 @@ def _specialist_prompt(db, work, stage, goal_text, stage_index, total_stages, re
     full_text_allowed = bool(work_perm.get('allow_full_text_ai', True))
     source_excerpts = extract_pool_source_excerpts(db, root, work) if full_text_allowed else []
     trend_signals = extract_inspiration_and_trends(db, work)
-    lessons = learning_loop.list_room_lessons(db, work, room, limit=8)
+    defter = defterler.okut(db, work, room, agent, skip=revision_note)  # C12: kendi defteri, odasınınki, Meczup'un verdiği
+    written = [d.split(' (')[0] for k, v in defter.items() if k != 'kural' for d in v]
+    lessons = [r for r in learning_loop.list_room_lessons(db, work, room, limit=8)
+               if not any(defterler.ayni(d, w) or defterler.ters(d, w) for d in defterler.dersler(r['note'].split(': ', 1)[-1]) for w in written)]
     # GEL-026-B5: eserin ve odanın ≤40 satırlık DURUM kartı (burada ne var, son karar, duran/sıradaki iş).
     durum = {k: v for k, v in room_files.refresh_status(db, root, work, room).items()} if root is not None else {
         'eser': room_files.status_text(db, work=work), 'oda': room_files.status_text(db, room=room)}
@@ -905,8 +909,13 @@ def _specialist_prompt(db, work, stage, goal_text, stage_index, total_stages, re
         'onceki_ogrenilen_dersler': lessons,
         'kaynak_kurali': bilgi_kasasi.CLAIM_RULE,  # L23: kaynağı olmayan iddia "doğrulanmalı"
     }
+    if defter:
+        envelope['defterler'] = defter
     sinif = is_siniflari.kart(db, work, room)  # L23: aynı iş sınıfında sahibin verdiği düzeltmeler
     if sinif:
+        sinif['sahibin_onceki_duzeltmeleri'] = [n for n in sinif['sahibin_onceki_duzeltmeleri'] if not any(
+            defterler.ayni(d, w) or defterler.ters(d, w) for d in defterler.dersler(n) for w in written)]
+    if sinif and sinif['sahibin_onceki_duzeltmeleri']:
         envelope['is_sinifi'] = sinif
     recete = toplu_karar.room_card(db, work, room)  # GEL-026-C1: serinin son onaylı bölümünde bu odanın payı
     if recete:
@@ -2547,7 +2556,7 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
                         note=note or 'Uçtan uca Meczup zincirinde onaylandı.',
                         evidence=f"hierarchy_approved:{run_id}",
                     )
-                    room_files.sync_agent_methods(db, root, work_id, j_row['room'], j_row['agent'])
+                    room_files.write_notebooks(db, root, j_row['room'], j_row['agent'])
                 if st['status'] != 'completed':
                     steps.complete(db, run['goal'], st['position'], ['Eser sahibi son onayı verildi.'])
 
@@ -2722,6 +2731,7 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
                                 evidence=f"revision:{run_id}:r{new_round}",
                                 job=st_row['job'], source='Meczup paketi düzeltmesi',  # GEL-026-B1
                                 before=chain_keeper.sade(db, previous.get(pos, ''), j_cur['room']),
+                                ekip=(stages[pos].get('agents') or ()) if pos < len(stages) else (),
                             )
                             # GEL-026-B3: zincirde düzeltilen aşama da ölçüm defterine "düzeltildi" yazılır (önceden
                             # yalnız oda teslimi düzeltmesi yazılıyordu; sonraki onay "ilk denemede" sanılıyordu).
@@ -2730,7 +2740,7 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
                                 full = db.execute('SELECT * FROM company_jobs WHERE id=?', (st_row['job'],)).fetchone()
                                 last = company_ops.latest_delivery(db, st_row['job'])
                                 trust_system.record_job(db, full, 'revise', last['version'] if last else 0)
-                            room_files.sync_agent_methods(db, root, work_id, j_cur['room'], j_cur['agent'])
+                            room_files.write_notebooks(db, root, j_cur['room'], j_cur['agent'])
                 db.execute("UPDATE autonomous_goal_steps SET status=? WHERE goal=? AND position=?",
                            ('assigned' if st_row.get('job') else 'pending', run['goal'], pos))
                 db.execute('DELETE FROM personal_stage_deliveries WHERE run=? AND position=?', (run_id, pos))

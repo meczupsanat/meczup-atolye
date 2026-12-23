@@ -392,6 +392,36 @@ def _named(folded, works):
     return owners or kept  # "Eşik için kapak" → Eşik; Atölye'nin verdiği "Kapak" adı araya girmez
 
 
+_FOR = re.compile(r"(.+?)\s+(?:(?:kitabı|eseri|şarkısı|videosu|klibi|bölümü|serisi)\s+)?(için|üzerine|hakkında)\s", re.I)
+_TITLE_FORM = re.compile(r'(?:tanitim|klip|klib|video|sarki|kapa|afis|yazi|metn|bolum|kitab|kitap|fragman|reklam|duyuru|bulten)\w*')
+
+
+def _for_part(goal, works):
+    """"Bir Asıldan Arta Kalan için arka kapak yaz": adı eksik söylenen eser → (adın bütün bir parçası tutanlar, yalnız
+    birkaç sözü tutanlar). İlki o eserdir, ikincisi sorulur. Yalnız sahibin ad verdiği eserler ve en az iki söz: "otel
+    için", "Meczup için" bir eseri göstermez."""
+    if re.search(r'\bkitabim(?!iz)\w*', work_context.folded(goal or '')):  # "kitabım için": tek kitabı varsa odur
+        books = [w for w in works if w['kind'] == 'Kitap' and not w.get('auto')]
+        return (books, []) if len(books) == 1 else ([], books)
+    found = _FOR.match(re.sub(r'["“”«»]', '', str(goal or '')).strip() + ' ')
+    if not found:
+        return [], []
+    words = re.findall(r'\w+', work_context.folded(found.group(1)))
+    whole, part = [], []
+    for work in works:
+        if work.get('auto'):
+            continue
+        sides = [re.findall(r'\w+', work_context.folded(side)) for side in re.split(r'\s[-–—·|]\s|[:|()]', work['title'])]
+        size = max((n for side in sides for n in range(2, len(side) + 1) if words[-n:] == side[:n]
+                    and all(_TITLE_FORM.fullmatch(w) for w in side[n:])), default=0)
+        if size:
+            whole.append((size, work))
+        elif found.group(2).lower() == 'için' and len(words) >= 2 and any(side[i:i + len(words)] == words for side in sides for i in range(len(side))):
+            part.append(work)
+    longest = max((n for n, _ in whole), default=0)
+    return [w for n, w in whole if n == longest], part
+
+
 def _parse(ts):
     try:
         value = datetime.fromisoformat(str(ts))
@@ -489,6 +519,12 @@ def choose_work(db, goal, *, focus='', context=True, now=None):
         return {'work': mentioned['eserler'][0]['work'], 'source': 'mentioned', 'why': 'sözünden tanıdım'}
     if mentioned['eserler']:
         raise WorkMentioned(choice_payload(db, works), mentioned['eserler'], mentioned['soz'])
+    whole, part = _for_part(goal, works)
+    if len(whole) == 1:
+        return {'work': whole[0]['id'], 'source': 'mentioned', 'why': 'sözünden tanıdım'}
+    if whole or part:
+        raise WorkMentioned(choice_payload(db, works), [{'work': w['id'], 'title': w['title'], 'goal': '', 'etiket': w['title']}
+                                                        for w in whole or part], '')
     manual = manual_context(db, now) if context else None
     if manual and manual['mode'] == 'work':
         return {'work': manual['work'], 'source': 'chat_context', 'why': 'kaldığımız yer'}

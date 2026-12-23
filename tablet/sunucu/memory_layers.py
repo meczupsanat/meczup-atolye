@@ -519,7 +519,8 @@ def job_checks(db, job):
 
 # ------------------------------------------------------- corrections → lessons
 
-def lesson_from_correction(db, *, work, room, agent, subject, note, evidence, job='', before='', source='Düzeltme'):
+def lesson_from_correction(db, *, work, room, agent, subject, note, evidence, job='', before='', source='Düzeltme',
+                           ekip=()):
     """Owner correction → lesson + GEL-026-B1 düzeltme farkı. Benzer 3 düzeltmede somut kural önerisi (sahip onaylar).
 
     Eski davranış (2. düzeltmede notları birleştiren soyut beceri adayı) B1 ile kalktı: öneri ancak birbirine
@@ -528,6 +529,8 @@ def lesson_from_correction(db, *, work, room, agent, subject, note, evidence, jo
     lesson = learning_loop.record(db, work=work, room=room, agent=agent, subject=subject,
                                   kind='human_feedback', note='Kullanıcı düzeltme talebi: ' + str(note)[:400],
                                   evidence=evidence)
+    import defterler
+    defterler.duzeltme(db, work=work, room=room, agent=agent, note=note, dayanak=evidence, ekip=ekip)  # C4: tek düzeltme yeter
     if job and not before:
         row = db.execute('SELECT note FROM company_deliveries WHERE job=? ORDER BY version DESC LIMIT 1',
                          (job,)).fetchone() if db.execute(

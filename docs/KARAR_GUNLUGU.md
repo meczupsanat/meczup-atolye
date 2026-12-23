@@ -265,7 +265,7 @@ Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a
 2. **Model yokken de Meczup cevap verir.** Sırasıyla kendi kayıtları, rakamlar, bilgi kasası, açık kaynak; bulamazsa "bilmiyorum" der ve kota açılınca döner.
 3. **Odayı oda yapan model değildir.** Oda ve ajan kendi verisi, aracı ve öğrendikleriyle vardır. Ölçü: modeli çekince o odadan geriye ne kalıyor?
 4. **Her ajan kendi defterini tutar.** İhtiyaçta sıra: kendi aracı ve verisi → defteri → ücretsiz yollar → ücretli yollar. "Ajanda" takvim değil, ajanın not defteridir.
-5. **Tek ortak havuz.** Havuzun içinde her odanın, odanın içinde her ajanın klasörü ve defteri. Asıl dosya tek nüsha. *(ADR-023'ün aslı; bugünkü kodda odalar havuzun yanında.)*
+5. **Tek ortak havuz.** Havuzun içinde her odanın, odanın içinde her ajanın klasörü ve defteri. Asıl dosya tek nüsha. *(ADR-023'ün aslı; 23 Aralık'ta kodlandı, ADR-032.)*
 6. **Ajan birleştirme.** İşi başkasıyla örtüşen ve kendine ait aracı olmayan altı ajan başka ajanlara katılır (36 → 30); kayıt silinmez, taşınır.
 7. **Harita ana ekran.** Oda haritası ekranda her zaman en büyük yeri kaplar; Meczup sohbeti açılıp taşınan penceredir. *(GEL-023-08'deki altta sabit sohbet alanı geçti.)*
 8. **Çelişkilerde geçerli okuma:** kabul Eşik Bölüm 2'ye bağlanmaz, küçük ve gerçek başka bir işle yapılır (S17 geçti). Yarım iş birikince yeni **öneri** durur, gündem izleme ve paylaşım sürer. İlkelerin ahlakı Meczup'a geçer, dinî söz kamuya kendiliğinden taşınmaz. Threads ve Facebook kendi metnini alır.
@@ -300,6 +300,22 @@ Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a
 **Risk ve bedeli:** Ad iki işe uyunca bir soru artar; defter doldukça azalmalı. Gerçek modelle ve cihazda denenmedi.
 **Etkilenen GEL, PR, sürüm ve test:** M26, L6, L9, L10, L21, S12; PR #56; `test_a14_hangi_is.py`, `test_a12_ertesi_gun.py`, `test_a7_sonucun_metni.py`, `test_a1_ne_isteniyor.py`, `test_a13_emir.py`, `test_a5_yeni_konu.py`, `test_a4_arastirma.py`, `test_a6_parola.py`, `test_a9_kitap_korumasi.py`, `test_a8_dini_hukum.py`, `test_a10_dogru_eser.py`.
 **İlgili sonraki iş:** 2. adım (B13 ile başlar).
+
+## ADR-032 — 2026-12-23 — Defterler: kim yazar, kim okur, ders ne zaman yükselir; dosya tek nüsha
+**Durum:** Kabul (sahip, 23 Aralık 2026); kodda (C12, C4).
+**Kararı veren:** Sahip. 2. kuralı kendisi düzeltti: işi dağıtan Meczup'tur, ajan onun defterini açmaz.
+**Bağlam / sorun:** ADR-030 her ajana defter ve tek ortak havuz istiyordu. Kodda defteri program yazıyor, kimse okumuyordu; tek düzeltmenin dersi o eserde kalıyordu; bir dosyanın yedi kopyası oluyordu.
+**Karar:**
+1. **Yazma.** Düzeltmenin dersi, o işte çalışan ajanların defterine düşer. Odanın defterini oda, ortak defteri Meczup yazar. Sahip hepsini söyleyerek görür, değiştirir, sildirir ("Yazar'ın defterinde ne var?").
+2. **Okuma.** Ajan kendi defterini, odasınınkini ve eserin dosyalarını okur. Meczup'un defterini açamaz: Meczup işle ilgili ortak kuralı işin yanına kendisi koyar. Başka odanın bilgisi de Meczup üzerinden gelir. Kitabın metni hiçbir deftere yazılmaz.
+3. **Ders.** Tek düzeltme başka eserlerdeki benzer işte de uygulanır, ayrıca sorulmaz. O eserin içeriği (ad, tutar, tarih, konu) ve "yalnız bunda" denen eserde kalır. Aynı ders aynı odada iki ayrı ajana verilirse odanın, iki ayrı odada verilirse ya da "hep böyle" denirse Meczup'un defterine geçer. Tersi söylenirse son söz geçerlidir. "Onu demedim" dersi de siler.
+4. **Dosya tek nüsha.** Asıl dosya `eser-dosyalari` içindedir; `Meczup Havuzu/Eserler` ve `Meczup Havuzu/Odalar` ona bağlantıdır. Açılışta yalnız eksik bağlantı kurulur. Eski kopyalar, asılları yerindeyse kalkar.
+**Nasıl kuruldu:** `defterler.py` (0 token); kayıt veritabanında, bu yüzden gece yedeğinde. `DEFTER.md` onun okunur hâli. "Üç benzer düzeltmeden kalıcı kural, sahibin onayıyla" yolu aynen sürer.
+**Ek (adı eksik söylenen eser):** "Bir … için" sözü, sahibin ad verdiği bir eserin adının bütün bir parçasıysa o eserdir; yalnız birkaç sözüyse Meczup sorar. "Kitabım" tek kitabı gösterir.
+**Alternatifler ve nedenleri:** Ajanın Meczup'un defterini okuması reddedildi: sahibin özel sözleri ücretsiz modele gider, ilgisiz notlar dikkati dağıtır.
+**Risk ve bedeli:** Dersin taşınıp taşınmayacağına cümlenin kuruluşuyla karar verilir; yanlış taşınan dersi ajan "bu işe uymuyor" diye bırakabilir, sahip tek sözle siler. Gerçek modelle ve cihazda denenmedi.
+**Etkilenen GEL, PR, sürüm ve test:** ADR-023, ADR-030, GEL-026-B5; PR #56; `test_c12_defterler.py`.
+**İlgili sonraki iş:** B10, B11, B12, B8'in "önce kendi aracın" kuralı.
 
 ## Yeni karar şablonu
 ```md

@@ -1181,7 +1181,9 @@ def _araya_soz_girdi(db, pending, conversation):
     touched = db.execute("SELECT MAX(created) FROM anlama_kaydi WHERE conversation='meczup'").fetchone()[0] or ''
     if touched > when:
         when, own = touched, 1  # o kaydı bırakan turun kendisi sayılmaz
-    return db.execute("SELECT COUNT(*) FROM meczup_conversation WHERE mode='gemini' AND created>?", (when,)).fetchone()[0] > own
+    # "yalnız bunda" / "hep böyle olsun" da bekleyen işe söylenmiştir (defterler.soz)
+    same = "AND id NOT IN (SELECT turn FROM chat_actions WHERE kind='defter')" if chain_keeper._has(db, 'chat_actions') else ''
+    return db.execute(f"SELECT COUNT(*) FROM meczup_conversation WHERE mode='gemini' AND created>? {same}", (when,)).fetchone()[0] > own
 
 
 def karar(db, message, conversation='meczup', *, kesin=False):

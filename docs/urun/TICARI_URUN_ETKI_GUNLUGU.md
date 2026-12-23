@@ -390,3 +390,8 @@ Mevcut kişisel oda/iş/teslim çalıştırıcısına kaynak ve sözlük kimlikl
 - **Kişisel Atölye'de gerçek değişiklik:** Meczup'un yürüttüğü işte teslim kaydına ajanın yazdığı metin geçer. Düzeltmeden çıkan kuralın örneği, ödeme vadesi, "Sonraki tur önerisi" ve durum kartı oradan beslenir.
 - **Ticari ürün için olası değer (yalnız fikir):** Kullanıcının düzeltmesinden, öncesi ve sonrasıyla birlikte kural çıkaran öğrenme.
 - **Ticari kod durumu:** YAPILMADI.
+
+### 2026-12-23 — Defterler ve tek nüsha: C12, C4 (ADR-032, PR #56)
+- **Kişisel Atölye'de gerçek değişiklik:** her ajanın, odanın ve Meczup'un okuduğu bir defteri var; tek düzeltme başka eserlerde de uygulanır; dosyalar kopyalanmaz, bağlantıyla görünür.
+- **Ticari ürün için olası değer (yalnız fikir):** Kişiden ekibe, ekipten bütün kuruma yükselen, sahibinin söyleyerek yönettiği kurallar.
+- **Ticari kod durumu:** YAPILMADI.
