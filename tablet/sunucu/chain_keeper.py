@@ -125,6 +125,47 @@ def _cut(text, limit):
     return cut[:at if at > limit // 2 else limit].rstrip() + '\n\n… (devamı eserde)'
 
 
+def _govde(body):
+    """Ajanın yazısı → (iç satırları ayrılmış gövde, KAPAK satırları). Ayrılanlar kendi kayıtlarına gider, sahibe
+    giden metne değil: teşhis (C2), KLİŞE/YIKIM (C3), KAYNAK DÜNYA ve KAPAK (C4), VURGU (C5), ürün, e-posta ve türev
+    satırları (D1, D2)."""
+    import dijital_urun, eposta_teslim, kapak, kaynak_dunya, keep_split, production_quality, turev, usta
+    return kapak.split(production_quality.strip_marks(turev.strip(eposta_teslim.strip(dijital_urun.strip(
+        kaynak_dunya.strip(usta.strip(keep_split.strip_diagnosis(body)[0])))))))
+
+
+def _kayit_satirlari(body):
+    """B13: vade ve "Sonraki tur önerisi" satırları teslim kaydında işlenir; sahibe, yayına ve e-postaya gitmez."""
+    import scope_brake
+    import vade
+    return scope_brake.ayir(vade.strip(body)[0] if vade.TAG.search(body or '') else body)[0]
+
+
+def sade(db, text, room=''):
+    """Ajan tesliminin sahibin gördüğü hâli (0 token)."""
+    import bilgi_kasasi
+    import toplu_karar
+    body = _govde(bilgi_kasasi.iddia_ayir(toplu_karar.split(_kayit_satirlari(text))[0])[0])[0]
+    if room == 'finance':
+        import finance_desk
+        body = finance_desk.plain(body, db)
+    return _clean(body)
+
+
+TESLIM_NOTU = 1500  # teslim kaydında duran kısaltılmış metin (tamamı eserdeki dosyada)
+
+
+def teslim(db, root, run_id, position, room):
+    """B13: aşamanın teslim metni: {'ham', 'yazi', 'not', 'dosya'}; ajan yazı bırakmadıysa None."""
+    import personal_runtime
+    outs = [o for o in personal_runtime.stage_outputs(db, run_id, position) if o.get('deliverable')]
+    raw = personal_runtime.deliverable_part(personal_runtime.stage_text(root, outs, limit=64000))
+    text = sade(db, raw, room)
+    if not text:
+        return None
+    return {'ham': raw, 'yazi': text, 'not': _cut(text, TESLIM_NOTU), 'dosya': outs[0]['asset']}
+
+
 def capture(db, root, run_id, round_no):
     """Son oda teslim edince sonucun kendisi: aşamaların yazı teslimleri + dosya adları (0 token)."""
     import personal_runtime
@@ -146,22 +187,15 @@ def capture(db, root, run_id, round_no):
     import bilgi_kasasi
     texts, files, choices, covers, raw_texts, claims = [], [], [], [], [], []
     import kapak  # GEL-026-C4: KAPAK satırları sonuçtan ayrılır; Meczup adayları ayrıca sorar
-    import kaynak_dunya  # GEL-026-C4: KAYNAK DÜNYA satırı sonraki odaya ve Meczup'a gider, sahibe gitmez
     for pos in positions:
         outs = personal_runtime.stage_outputs(db, run_id, pos)
         room = stages[pos]['room'] if pos < len(stages) else ''
-        body, picked = toplu_karar.split(personal_runtime.deliverable_part(personal_runtime.stage_text(root, outs)))
+        body, picked = toplu_karar.split(_kayit_satirlari(
+            personal_runtime.deliverable_part(personal_runtime.stage_text(root, outs))))
         body, unsourced = bilgi_kasasi.iddia_ayir(body)  # L23: sonucun altında ayrı durur, yayına ve ürüne girmez
         claims.extend(c for c in unsourced if c not in claims)
-        import keep_split  # GEL-026-C2: teşhis satırı sahibe gitmez
-        import usta  # GEL-026-C3: KLİŞE/YIKIM satırları sonraki odaya ve Meczup'a gider, sahibe gitmez
-        import production_quality  # GEL-026-C5: VURGU satırı ölçüm içindir, sahibe gitmez
-        import dijital_urun  # GEL-026-D1: niş / ürün adı / mağaza satırları pakete gider, sahibe giden metne değil
         raw_texts.append((room, body))
-        import eposta_teslim  # GEL-026-D1: E-POSTA satırları e-posta kaydına gider
-        import turev  # GEL-026-D2: X DİZİSİ / ALINTI KARTI / KESİT satırları türev kaydına gider
-        body, cover_lines = kapak.split(production_quality.strip_marks(turev.strip(eposta_teslim.strip(dijital_urun.strip(
-            kaynak_dunya.strip(usta.strip(keep_split.strip_diagnosis(body)[0])))))))
+        body, cover_lines = _govde(body)
         if room == 'finance':  # L18 (L8 açık notu): Finans işinin teslimindeki ÖNGÖRÜ/ÖNERİ kayda geçer, sade görünür
             import finance_desk
             finance_desk.capture(db, body, source='zincir', origin=run_id, agent='Makro Analist')
@@ -392,6 +426,8 @@ def remove(db, run_id):
     db.execute("UPDATE autonomous_goals SET state='cancelled' WHERE id=?", (run['goal'],))
     for job in jobs:
         db.execute("UPDATE company_jobs SET state='Geri alındı' WHERE id=?", (job['id'],))
+    import vade
+    saved['vade'] = vade.job_removed(db, [job['id'] for job in jobs])  # B13
     try:
         contract = json.loads(run['contract'])
     except ValueError:
@@ -456,6 +492,8 @@ def restore(db, run_id):
         db.execute('UPDATE company_jobs SET state=? WHERE id=?', (job['state'], job['id']))
     for pub in saved.get('publications') or []:  # L10: iptal edilen gönderiler eski yerine döner
         db.execute("UPDATE publication SET status=? WHERE id=? AND status='İptal edildi'", (pub['status'], pub['id']))
+    for identity in saved.get('vade') or []:  # B13: silinen işin vade kayıtları
+        db.execute('UPDATE work_payments SET cancelled=NULL WHERE id=?', (identity,))
     db.execute('UPDATE chain_removals SET restored=? WHERE run=?', (now, run_id))
     keep_alive(db, run=run_id)
     return saved

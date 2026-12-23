@@ -871,7 +871,8 @@ def _specialist_prompt(db, work, stage, goal_text, stage_index, total_stages, re
             if key in seen_skills:
                 continue
             seen_skills.add(key)
-            skills_txt.append({'ajan': ag, 'beceri': sk['name'], 'adimlar': sk['instructions'][:900]})
+            skills_txt.append({'ajan': ag, 'beceri': sk['name'], 'adimlar': sk['instructions'][
+                :1600 if learning_loop.ORNEK in sk['instructions'] else 900]})  # B13: örneğin "sonra"sı kesilmesin
     assets = [dict(r) for r in db.execute(
         'SELECT name,size,created FROM assets WHERE work=? AND url IS NULL ORDER BY created DESC LIMIT 20', (work,)
     )]
@@ -917,6 +918,11 @@ def _specialist_prompt(db, work, stage, goal_text, stage_index, total_stages, re
     envelope.update(kapak.prompt_part(db, work, room))
     envelope.update(dijital_urun.prompt_part(goal_text, room))  # GEL-026-D1: niş, ürün metni, mağaza satırları
     envelope.update(eposta_teslim.prompt_part(goal_text, room, stage_index == total_stages - 1))  # D1: e-posta teslimi
+    import scope_brake
+    import vade
+    envelope['atolye_onerisi'] = scope_brake.STAGE_RULE  # S21/B13
+    if room in vade.ROOMS:
+        envelope['vade_kaydi'] = vade.RULE  # M29/B13: ajan satırı ancak kuralı görürse yazar
     envelope.update(teklif.prompt_part(db, goal_text, room))  # GEL-026-D1: kanıtlı iş birliği teklifi
     envelope.update(hesap_kimligi.prompt_part(db, room))  # GEL-026-D1: hesap kimliği + X özgünlük kuralı
     envelope.update(turev.prompt_part(db, goal_text, room, work))  # GEL-026-D2: türevler + AEO/GEO künyesi
@@ -2715,6 +2721,7 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
                                 subject=f"{st_row['job']}:rev{new_round}", note=note,
                                 evidence=f"revision:{run_id}:r{new_round}",
                                 job=st_row['job'], source='Meczup paketi düzeltmesi',  # GEL-026-B1
+                                before=chain_keeper.sade(db, previous.get(pos, ''), j_cur['room']),
                             )
                             # GEL-026-B3: zincirde düzeltilen aşama da ölçüm defterine "düzeltildi" yazılır (önceden
                             # yalnız oda teslimi düzeltmesi yazılıyordu; sonraki onay "ilk denemede" sanılıyordu).

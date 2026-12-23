@@ -44,7 +44,7 @@ Durum sütunu iş bitince güncellenir. "Açık" = denemesi bugün kalıyor.
 | B10 | Oda kendi verisi ve aracıyla çalışsın |
 | B11 | Aynı bilgi için ikinci kez model harcanmasın |
 | B12 | Öğrenilen plan devreye girsin |
-| B13 | Öğrenme ve kayıt, ajanın yazdığı gerçek metinden beslensin |
+| B13 | Öğrenme ve kayıt, ajanın yazdığı gerçek metinden beslensin. **Denemesi geçti, 23 Aralık (`test_b13_gercek_metin.py`)** |
 
 ## C · Yarım
 | No | Konu |

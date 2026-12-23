@@ -524,10 +524,14 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
                 outputs={out['asset']:out for original,operation in zip(operations,report['operations']) if not chunked or not (json.loads(original['args']).get('_translation_part') or json.loads(original['args']).get('_promotion_input')) for out in operation.get('outputs',[])}
                 if len(outputs)>31:raise ValueError('Bir teslimde en çok 31 araç dosyası olabilir; hedefi aşamalara böl.')
                 current=company_ops.latest_delivery(db,job['id'])
+                # B13: Meczup'un yürüttüğü işte teslim kaydına ajanın yazdığı metin geçer (kural örneği, vade, sonraki
+                # tur ve durum kartı oradan beslenir); yazı yoksa (yalnız dosya) sabit cümle kalır.
+                import chain_keeper
+                written=chain_keeper.teslim(db,root,identity,position,job['room']) if json.loads(run['contract']).get('auto_handoff') else None
                 # c5 kusuru: sahip ses aralığını sabitlediyse teslimi Atölye kendisi doğrular (auto).
                 company_ops.delivery_action(db,{'job':job['id'],'version':current['version'] if current else 0,
-                    'action':'deliver','asset':result['asset'],'note':'Yerel çalışma tamamlandı. Dosyalar ve kaynak özetleri ekte, insan incelemesi bekliyor.'},root,
-                    auto=True,outputs=[a for a,o in outputs.items() if o.get('role')!='Kaynak'])
+                    'action':'deliver','asset':result['asset'],'note':(written or {}).get('not') or 'Yerel çalışma tamamlandı. Dosyalar ve kaynak özetleri ekte, insan incelemesi bekliyor.'},root,
+                    auto=True,yazi=written,outputs=[a for a,o in outputs.items() if o.get('role')!='Kaynak'])
                 delivery=company_ops.latest_delivery(db,job['id'])
                 project_center.bundle_save(db,{'job':job['id'],'version':delivery['version'],'files':[
                     {'asset':result['asset'],'role':'Ana çıktı','rights':'Kontrol gerekiyor'},

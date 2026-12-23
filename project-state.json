@@ -21,13 +21,13 @@
     },
     "tests": {
       "counts": {
-        "python": 1899,
+        "python": 1907,
         "browser": 59,
         "ekran": 610,
         "pencere": 46,
         "form": 94
       },
-      "python": "1899 test (CI, tzdata ile); yerelde tzdata paketi yoksa yalnız bir ortam testi düşer",
+      "python": "1907 test (CI, tzdata ile); yerelde tzdata paketi yoksa yalnız bir ortam testi düşer",
       "browser": "59/59 senaryo, gerçek Chrome + Playwright (run_browser.py)",
       "migration": "0.64 ve 0.83 (test.4 310dfd6, test.1 bee4ebb) → güncel, CI'da; temiz kurulumda 351 tablo (22 Aralık ölçümü)",
       "android": "İmzasız APK her push'ta CI'da (android-unsigned.yml); kurulacak APK 0.87-test.1, bu dalın son yeşil koşusundaki meczup-unsigned-build",
@@ -113,7 +113,7 @@
     "gel026_architecture_evolution": "docs/gelistirmeler/GEL-026-mimari-evrim-ve-esin-plani.md",
     "final_scope": "docs/SON_HAL.md"
   },
-  "next_action": "23 Aralık: 0.87-test.1 kurulmayacak; eksikler fix/kurulum-oncesi-20261216 dalında (PR #56) docs/incelemeler/2026-12-22-butun-ve-eksikler.md sırasıyla kapanıyor (ADR-030). A14, A12, A7 (1a), A1–A6, A13 (1b) ve A8–A11, C6 (1c) bitti (ADR-031). Sıradaki 2. adım: B13 ile başlar; önce 6d'nin yazma, okuma ve ders kuralları sahibe sorulur. Bitince 0.87-test.2, imza ve kurulum (sahip), S29 kabul.",
+  "next_action": "23 Aralık: 0.87-test.1 kurulmayacak; eksikler fix/kurulum-oncesi-20261216 dalında (PR #56) docs/incelemeler/2026-12-22-butun-ve-eksikler.md sırasıyla kapanıyor (ADR-030). A14, A12, A7 (1a), A1–A6, A13 (1b) ve A8–A11, C6 (1c) bitti (ADR-031). 2. adımda B13 bitti. Sıradaki C12: 6d'nin yazma, okuma ve ders kuralları sahibe soruldu, cevabıyla başlar; sonra C4, B10–B12, B8'in kuralı. Bitince 0.87-test.2, imza ve kurulum (sahip), S29 kabul.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,

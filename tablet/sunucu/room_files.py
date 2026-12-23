@@ -435,6 +435,12 @@ def _short(text, size=110):
     return text if len(text) <= size else text[:size - 1].rstrip() + '…'
 
 
+def _kitapsiz(db, text):
+    """B13: karta ajanın gerçek metni girer; kitabın dizesi girmez (kart ücretsiz modelin istemindedir)."""
+    import kitap_metni
+    return '(kitap metni: karta yazılmaz)' if kitap_metni.tasiyor(db, text) else text
+
+
 def _has(db, table):
     return bool(db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone())
 
@@ -474,7 +480,7 @@ def status_text(db, work=None, room=None):
                               'ON j.id=d.job WHERE j.work=? ORDER BY d.created DESC LIMIT 1', (work,)).fetchone()
             if last:
                 lines += ['', '## Son teslim', f"- {ROOM_NAMES.get(last['room'], last['room'])} · {_short(last['title'], 50)}: "
-                          + _short(last['note'], 120)]
+                          + _short(_kitapsiz(db, last['note']), 120)]
     else:
         lines += [f"# {ROOM_NAMES[room]} · DURUM", 'Ajanlar: ' + ', '.join(studio.ROOMS[room]), '', '## Açık işler']
         lines += _jobs_lines(db, 'j.room=?', (room,), False) or ['- Açık iş yok.']

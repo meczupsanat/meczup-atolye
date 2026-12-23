@@ -13,6 +13,7 @@ Türler: not (masa notu) · karar (eser ya da oda kararı, hemen geçerli) · ka
 Atlası) · bağlantı (esere) · esin (Esin Atlası; Tasarı kapalıysa açılır) · seri · gündem (N gün) · fikir (Sonraki
 tur) · hata (hata kaydı) · oda (esere oda açar) · referans (GEL-026-B7: beğenilen videodan/görselden teknik; ``referans.py``).
 """
+import itertools
 import json
 import re
 
@@ -654,6 +655,9 @@ def _undo(db, undo, root=None):
         hesap_kimligi.undo(db, undo)
     elif kind == 'payment':  # M29: "geri al" kaydı siler
         db.execute('DELETE FROM work_payments WHERE id=?', (undo['id'],))
+    elif kind == 'payment_fields':  # B13: düzeltmeyle yenilenen vade eski hâline
+        import vade
+        return vade.restore_fields(db, undo['id'], undo['fields'])
     elif kind == 'payment_settle':
         db.execute('UPDATE work_payments SET settled=NULL WHERE id=?', (undo['id'],))
     elif kind == 'work_new':
@@ -720,6 +724,12 @@ def pending_reply(database, message, conversation, *, work='', room='', agent=''
             "SELECT * FROM chat_actions WHERE conversation=? AND kind='refkarar' AND state='asked' AND turn IN "
             "(" + ','.join('?' * len(_latest_turns(db, conversation, 2))) + ") AND turn<>? ORDER BY created",
             (conversation, *_latest_turns(db, conversation, 2), latest))] if latest else []
+        # B13: ajanın açtığı vade kaydının satırından hemen sonra işin sonucu da düşer; "geri al" yine o kayda söylenmiştir
+        quiet = [r[0] for r in itertools.takewhile(lambda r: r[1] == 'bildirim', db.execute(
+            'SELECT id,mode FROM meczup_conversation ORDER BY created DESC,rowid DESC LIMIT 4'))] if conversation == 'meczup' else []
+        rows += [dict(r) for turn in quiet if turn != latest for r in db.execute(
+            "SELECT * FROM chat_actions WHERE conversation=? AND turn=? AND kind='payment' AND state='done'",
+            (conversation, turn))]
         import memory_layers
         limit = memory_layers.stamp(memory_layers.now() - memory_layers.timedelta(hours=PENDING_HOURS))
     if not rows or rows[-1]['created'] < limit:
@@ -810,7 +820,7 @@ def pending_reply(database, message, conversation, *, work='', room='', agent=''
             mark(row, 'dropped')
         return 'Tamam, kaydetmedim.'
     if by['done'] and _UNDO.match(low):
-        undone = 0
+        undone, paid = 0, []
         for row in by['done']:
             try:
                 with database() as db:
@@ -820,6 +830,9 @@ def pending_reply(database, message, conversation, *, work='', room='', agent=''
                 ok = False
             if ok:
                 undone += 1
+                if row['kind'] == 'payment' and (row['turn'] != latest or '"payment_fields"' in row['undo']):
+                    paid.append(('Kayıt eski hâline döndü: ' if '"payment_fields"' in row['undo'] else 'Kaydı sildim: ')
+                                + row['content'] + '.')
                 mark(row, 'undone', undo=json.loads(row['undo'] or '{}'))
-        return 'Tamam, geri aldım.' if undone else None
+        return ' '.join(['Tamam, geri aldım.', *paid]) if undone else None
     return None

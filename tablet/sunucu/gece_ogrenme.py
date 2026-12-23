@@ -57,7 +57,9 @@ def due(db, now=None, local_hour=None, hours=None):
 
 def _distill_prompt(rule, rows):
     notes = [r['note'] for r in rows if r['note'].strip()][:6]
-    pairs = [{'önce': r['before'][:300], 'sonra': r['after'][:300]} for r in rows if r['before'] and r['after']][:3]
+    import learning_loop
+    pairs = [dict(zip(('önce', 'sonra'), learning_loop.ornek(r['before'], r['after'], 300)))
+             for r in rows if r['before'] and r['after']][:3]
     return ('Sen bir ajan kural yazarı­sın. Aşağıda sahibin aynı ajana verdiği birbirine benzer düzeltmeler ve '
             'yerel olarak çıkarılmış kural var. Bunlardan TEK, somut, uygulanabilir bir kural yaz: en çok iki cümle, '
             'Türkçe, emir kipi; soyut tavsiye ("daha iyi yaz") değil, ajanın bir sonraki teslimde neyi farklı '

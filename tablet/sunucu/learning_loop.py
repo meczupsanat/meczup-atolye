@@ -207,10 +207,12 @@ DIFF_NEED = 3            # benzer düzeltme sayısı
 DIFF_WINDOW_DAYS = 90    # ancak bu kadar yeni düzeltmeler birlikte sayılır
 DIFF_MIN_SHARED = 2      # iki düzeltmenin ortak öz sayısı
 DIFF_MIN_OVERLAP = 0.4   # ortak öz / küçük kümenin büyüklüğü
+DIFF_LOCAL = 12          # bundan çok kelimesi değişen yazı yeniden yazılmıştır; tek tek kelimeler iz sayılmaz
+ORNEK = 'Altın örnek'    # kural metninde örneğin başlığı
 _STOP = {
     'bir', 'bu', 'su', 'şu', 'o', 've', 'ile', 'icin', 'için', 'da', 'de', 'daha', 'cok', 'çok', 'gibi', 'ama',
     'olsun', 'olarak', 'olan', 'yap', 'yaz', 'lutfen', 'lütfen', 'biraz', 'her', 'hep', 'sadece', 'yalniz', 'yalnız',
-    'kullanici', 'kullanıcı', 'duzeltme', 'düzeltme', 'talebi', 'metin', 'metni', 'burada', 'olmasin', 'olmasın',
+    'kullanici', 'kullanıcı', 'duzeltme', 'düzeltme', 'düzelt', 'bunu', 'talebi', 'metin', 'metni', 'burada', 'olmasin', 'olmasın',
     'ise', 'icinde', 'içinde', 'kadar', 'sonra', 'once', 'önce', 'tum', 'tüm', 'yeniden', 'tekrar',
 }
 
@@ -238,9 +240,9 @@ def _signals(before, after):
         out.add('~kisalt')
     elif b and a >= b * 1.25:
         out.add('~uzat')
-    bw, aw = set(_words(before)), set(_words(after))
-    out |= {'-' + _stem(w) for w in bw - aw}
-    out |= {'+' + _stem(w) for w in aw - bw}
+    bw, aw = {_stem(w) for w in _words(before)}, {_stem(w) for w in _words(after)}
+    if len(bw ^ aw) <= DIFF_LOCAL:  # B13: yazının tamamı değiştiyse giden kelimeler "yasak" değildir
+        out |= {'-' + w for w in bw - aw} | {'+' + w for w in aw - bw}
     return out
 
 
@@ -249,20 +251,36 @@ def _features(row):
 
 
 def _similar(f1, f2):
-    shared = f1 & f2
-    small = min(len(f1), len(f2))
-    return bool(small) and len(shared) >= min(DIFF_MIN_SHARED, small) and len(shared) / small >= DIFF_MIN_OVERLAP
+    def close(a, b):
+        shared, small = a & b, min(len(a), len(b))
+        return bool(small) and len(shared) >= min(DIFF_MIN_SHARED, small) and len(shared) / small >= DIFF_MIN_OVERLAP
+
+    # B13: iki düzeltmede de sahibin sözü varsa ölçü odur: yazıların konusu (değişen kelimeler) ayrı olabilir, ikisinin
+    # de kısalmış olması ise onları benzer yapmaz. Söz yoksa yalnız farkın izine bakılır.
+    said1, said2 = ({x for x in f if x[0] not in '+-~'} for f in (f1, f2))
+    if not (said1 and said2):
+        return close(f1, f2)
+    return close(said1, said2) or close(*({x for x in f if x[0] != '~'} for f in (f1, f2)))
 
 
 def _ready(db):
     return bool(db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='edit_diffs'").fetchone())
 
 
+def _kitapsiz(db, text):
+    """Kural başka eserlerin istemine de girer: kitabın dizesi örnek olarak saklanmaz."""
+    import kitap_metni
+    try:
+        return kitap_metni.gizle(db, str(text or ''))
+    except RuntimeError:
+        return ''
+
+
 def capture(db, *, work, room, agent, source, before='', after='', note='', job='', lesson=''):
     """Bir düzeltmeyi (ya da onay öncesi düzenlemeyi) kaydeder; benzerleri 3'e ulaştıysa kural önerisi açar."""
     if not _ready(db):
         return None
-    before, after, note = str(before or '')[:4000], str(after or '')[:4000], str(note or '')[:1000]
+    before, after, note = _kitapsiz(db, before)[:4000], _kitapsiz(db, after)[:4000], _kitapsiz(db, note)[:1000]
     if not room or not agent or not (note.strip() or (before.strip() and after.strip() and before.strip() != after.strip())):
         return None
     identity = studio.identifier()
@@ -278,7 +296,7 @@ def fill_after(db, job, after):
     row = db.execute("SELECT id FROM edit_diffs WHERE job=? AND after='' ORDER BY created DESC LIMIT 1", (job,)).fetchone()
     if not row:
         return None
-    db.execute('UPDATE edit_diffs SET after=? WHERE id=?', (str(after)[:4000], row['id']))
+    db.execute('UPDATE edit_diffs SET after=? WHERE id=?', (_kitapsiz(db, after)[:4000], row['id']))
     return _consider(db, row['id'])
 
 
@@ -318,6 +336,18 @@ def _shorten(text, size):
     return text if len(text) <= size else text[:size - 1].rstrip() + '…'
 
 
+def ornek(before, after, size=260):
+    """(önce, sonra): iki metnin ayrıldığı yerden kesit; başı aynı kalan uzun yazıda fark örneğin dışında kalmasın."""
+    before, after = ' '.join(str(before).split()), ' '.join(str(after).split())
+    at = next((i for i, (x, y) in enumerate(zip(before, after)) if x != y), min(len(before), len(after)))
+    start = 0
+    if at >= size // 2:
+        ends = [m.end() for m in _re.finditer(r'[.!?…] ', before[:at])]
+        start = ends[-1] if ends else before.rfind(' ', 0, at - 40) + 1
+    lead = '… ' if start else ''
+    return lead + _shorten(before[start:], size), lead + _shorten(after[start:], size)
+
+
 def rule_from(rows):
     """Benzer düzeltmelerden somut kural + altın örnek (0 token). Döner: (kısa başlık, kural metni, örnek)."""
     feats = [_features(r) for r in rows]
@@ -328,7 +358,9 @@ def rule_from(rows):
     lines = []
     head = ''
     if rep is not None:
-        head = _shorten(_re.sub(r'^Kullanıcı düzeltme talebi:\s*', '', rows[rep]['note']).strip(), 90)
+        said = [_re.sub(r'^(?:Kullanıcı düzeltme talebi:\s*)?(?:(?:bunu|şunu|yazıyı)?\s*düzelt\w*\s*[,:;.–-]+\s*)?', '',
+                        r['note'], flags=_re.I).strip() or r['note'].strip() for r in rows]
+        head = _shorten(said[rep], 90)
         lines.append('Kural: ' + head.rstrip('.') + '.')
     count = len(rows)
     short = sum('~kisalt' in f for f in feats)
@@ -354,12 +386,12 @@ def rule_from(rows):
     if added:
         lines.append('Şunları ekle: ' + ', '.join(added) + '.')
         head = head or ('Ekle: ' + ', '.join(added[:3]))
-    others = [_shorten(r['note'], 160) for i, r in enumerate(rows) if i != rep and r['note'].strip()][:3]
+    others = list(dict.fromkeys(_shorten(t, 160) for t in said if t and _fold(t) != _fold(said[rep])))[:3] if noted else []
     if others:
         lines.append('Aynı yöndeki öteki düzeltmeler: ' + ' · '.join('“' + o + '”' for o in others))
     full = [r for r in rows if r['before'].strip() and r['after'].strip()]
     gold = max(full, key=lambda r: r['created']) if full else None
-    example = ('Önce: ' + _shorten(gold['before'], 600) + '\nSonra: ' + _shorten(gold['after'], 600)) if gold else ''
+    example = 'Önce: {}\nSonra: {}'.format(*ornek(gold['before'], gold['after'])) if gold else ''
     return head or 'Düzeltme kuralı', '\n'.join(lines), example
 
 
