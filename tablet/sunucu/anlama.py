@@ -1031,6 +1031,13 @@ def _ailesi(word, name):
     return bool(rest and _CEKIM.fullmatch(word[len(name) + rest.end():]))
 
 
+def gosteriyor(message):
+    """Söz elindeki işi gösteriyor mu: "bunun için", "bu iş için", "şu klibe"."""
+    words = [w for w, _, _, _ in kelimeler(message)]
+    return any(_YAKIN_ISARET.fullmatch(w) for w in words) or any(
+        a in ('bu', 'şu') and (_BAGLI_SOZ.fullmatch(b) or _bicim(b) or re.fullmatch(r'iş\w*', b)) for a, b in zip(words, words[1:]))
+
+
 def ayni_is(db, goal, work, recent=''):
     """Verilen iş süren eserin işi mi? True · False (yeni konu, yeni eser) · None (emin değil, Meczup sorar).
 

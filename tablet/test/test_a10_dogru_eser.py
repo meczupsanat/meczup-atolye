@@ -63,6 +63,13 @@ class DogruEser(unittest.TestCase):
             self.soyle(a, 'kedi yazısına')
             self.assertEqual(a.oku('SELECT w.title FROM work_payments p JOIN works w ON w.id=p.work'),
                              [('Sokak kedileri üzerine kısa bir yazı',)])
+            # Adının bir sözcüğü karşı tarafın adında geçen eser de ilgili sayılmaz; "bu iş için" denirse sayılır.
+            self.is_ver(a, 'deniz feneri üzerine kısa bir yazı yaz')
+            self.soyle(a, 'Deniz Otel bize 5.000 TL ödeyecek, 1 Şubat’ta', tag)
+            self.assertEqual(a.oku('SELECT COUNT(*) FROM work_payments')[0][0], 1)
+            self.soyle(a, 'hayır')
+            self.soyle(a, 'Bu iş için Deniz Otel bize 7.000 TL ödeyecek', tag.replace('5000', '7000'))
+            self.assertEqual(a.oku('SELECT COUNT(*) FROM work_payments')[0][0], 2)
 
     def test_iki_esere_uyan_ad_sorulur(self):
         with Atolye() as a:

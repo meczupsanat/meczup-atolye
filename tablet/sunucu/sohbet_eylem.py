@@ -377,8 +377,9 @@ def _hangi_eser(db, name, context_work, *, message='', kind=''):
         work = context_work
         if said['belki'] and work not in {i['work'] for i in said['belki']}:
             return sor([*said['belki'], *aday(work)], said['soz'])
-    if kind == 'payment' and message and work in titles and anlama.ayni_is(db, message, titles[work]) is not True:
-        return sor(aday(work))  # "Deniz Otel bize 5.000 TL ödeyecek": konuşulan eserle ilgisi söylenmedi
+    if kind == 'payment' and message and work in titles and not anlama.gosteriyor(message):
+        # "Deniz Otel bize 5.000 TL ödeyecek": konuşulan eserle ilgisi söylenmedi (adında "deniz" geçmesi ilgi değildir)
+        return sor(aday(work))
     return bul(work)
 
 
