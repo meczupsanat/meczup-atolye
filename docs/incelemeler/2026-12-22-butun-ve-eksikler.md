@@ -11,19 +11,19 @@ Durum sütunu iş bitince güncellenir. "Açık" = denemesi bugün kalıyor.
 ## A · Yanlış davranış
 | No | Ne oluyor | Durum |
 |---|---|---|
-| A1 | Sonuç beklerken günlük söz ya da başka bir iş emri "paylaş" sanılıyor | Açık |
-| A2 | Yeni emir, önceki yazının düzeltmesi sanılıyor | Açık |
-| A3 | Günlük söz bekleyen işi onaylıyor | Açık |
-| A4 | "tara" ya da "araştır" geçen cümle on odayı taramaya çıkarıyor | Açık |
-| A5 | Yeni konu eski esere yapışıyor (25 ilgisiz emrin 13'ü) | Açık |
-| A6 | Parola sorusu açıkken uzun tek kelime parola sanılıp siliniyor | Açık |
+| A1 | Sonuç beklerken günlük söz ya da başka bir iş emri "paylaş" sanılıyor | Denemesi geçti, 23 Aralık (`test_a1_ne_isteniyor.py`) |
+| A2 | Yeni emir, önceki yazının düzeltmesi sanılıyor | Denemesi geçti, 23 Aralık (`test_a1_ne_isteniyor.py`) |
+| A3 | Günlük söz bekleyen işi onaylıyor | Denemesi geçti, 23 Aralık (`test_a1_ne_isteniyor.py`) |
+| A4 | "tara" ya da "araştır" geçen cümle on odayı taramaya çıkarıyor | Denemesi geçti, 23 Aralık (`test_a4_arastirma.py`) |
+| A5 | Yeni konu eski esere yapışıyor (25 ilgisiz emrin 13'ü) | Denemesi geçti, 23 Aralık (`test_a5_yeni_konu.py`) |
+| A6 | Parola sorusu açıkken uzun tek kelime parola sanılıp siliniyor | Denemesi geçti, 23 Aralık (`test_a6_parola.py`) |
 | A7 | Meczup getirdiği sonucun metnini görmüyor | Denemesi geçti, 23 Aralık (`test_a7_sonucun_metni.py`) |
 | A8 | Dinî hüküm cümlesi onaya düşmüyor | Açık |
 | A9 | Adında "şiir" ya da "kitap" geçen her iş sahibin kitabı sayılıyor | Açık |
 | A10 | Karar, adı söylenen esere değil başka esere yazılabiliyor | Açık |
 | A11 | Kitap koruması metne değil eserin adına bakıyor | Açık |
 | A12 | Birkaç saat sonra az çok adıyla anılan eser tanınmıyor | Denemesi geçti, 23 Aralık (`test_a12_ertesi_gun.py`) |
-| A13 | Günlük emirlerin yarıya yakını emir sayılmıyor | Açık |
+| A13 | Günlük emirlerin yarıya yakını emir sayılmıyor | Denemesi geçti, 23 Aralık (`test_a13_emir.py`) |
 | A14 | Birden çok iş beklerken adı söylenene değil en son gelene işlem yapılıyor | Denemesi geçti, 23 Aralık (`test_a14_hangi_is.py`) |
 | A15 | Yeni tablette yedekten dönülemiyor: Atölye kendi yazdığı satırı sahibin kaydı sayıyor | Denemesi geçti, 23 Aralık (`test_a15_yeni_tablet.py`); cihazda denenmedi |
 | A16 | Veritabanı kilidi tutulurken modele soruluyor: donma, kalıp metin, reddedilen mesaj | Denemesi geçti, 23 Aralık (`test_a16_kilit.py`). Hiç model bağlı değilken yazılan yerel taslak C11'de |

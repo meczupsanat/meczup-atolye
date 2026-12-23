@@ -276,7 +276,7 @@ Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a
 **İlgili sonraki iş:** A16 ve A15 → A14, A1–A13, C6 → B13 ve havuz → kalanlar → 0.87-test.2, kurulum, S29 kabulü.
 
 ## ADR-031 — 2026-12-23 — Meczup'un anlaması: önce hangi iş, sonra ne isteniyor; emin değilse sorar ve öğrenir
-**Durum:** Kabul (sahip, 23 Aralık 2026). 1a (hangi iş, hangi eser) kodda; 1b (ne isteniyor) ve 1c (kapılar) [incelemenin](incelemeler/2026-12-22-butun-ve-eksikler.md) A1–A6, A8–A11, A13 ve C6 satırlarında açık.
+**Durum:** Kabul (sahip, 23 Aralık 2026). 1a (hangi iş, hangi eser) ve 1b (ne isteniyor) kodda; 1c (kapılar) [incelemenin](incelemeler/2026-12-22-butun-ve-eksikler.md) A8–A11 ve C6 satırlarında açık.
 **Kararı veren:** Sahip.
 **Bağlam / sorun:** Aynı karar dört yerde, cümlede geçen kelimeye bakılarak veriliyordu; birden çok iş beklerken adı söylenene değil en son gelene işlem yapılıyordu.
 **Karar:**
@@ -285,10 +285,16 @@ Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a
 3. **Şablon değil başlangıç refleksi (ADR-029, madde 4).** Sorunun cevabı ve "onu demedim" deftere yazılır, aynı söz bir daha sorulmaz; kaç kez sorduğu ve yanıldığı sayılır.
 4. **Cevapta işin adı hep geçer.**
 5. **Öğrenmenin gevşetemeyeceği yer:** dışarı çıkan yazı, dinî hüküm, kitap. Yalnız sahibin "güveniyorum"u, S2 kuralının izin verdiği kadar.
+**1b nasıl kuruldu (23 Aralık 2026):**
+- Kural cümlenin kuruluşuna bakar: yüklemin kipi (emir, dilek, haber) ve sözün neye söylendiği (elindeki işe mi, başka bir şeye mi). Üç cevabı vardır: evet, hayır, emin değilim.
+- Emin değilse sohbet istemine tek kural eklenir, model gizli satırla ne istendiğini söyler. Sonucu eylem değil sorudur; Meczup sahibe sorar.
+- Atölye'nin kayıt işleri ("bu sonucu işe bağla", "son kararı değiştir") yeni iş açmaz; M17'nin yolunda kalır.
+- Öğrenilen: "evet" denen yeni fiil bir daha sorulmaz; "hayır" ya da "onu demedim" denen söz iş sayılmaz. Paylaşma ve silme öğrenilmez. Açık emir öğrenmeyle yutulmaz, sorulur.
+- Araya başka sohbet girdiyse yalın "teşekkürler" bekleyen işi kapatmaz.
 **Alternatifler ve nedenleri:** Kelime listelerini uzatmak reddedildi: her yeni cümle yeni istisna istiyordu.
 **Risk ve bedeli:** Ad iki işe uyunca bir soru artar; defter doldukça azalmalı. Gerçek modelle ve cihazda denenmedi.
-**Etkilenen GEL, PR, sürüm ve test:** M26, L6, L10; PR #56; `test_a14_hangi_is.py`, `test_a12_ertesi_gun.py`, `test_a7_sonucun_metni.py`.
-**İlgili sonraki iş:** 1b, sonra 1c.
+**Etkilenen GEL, PR, sürüm ve test:** M26, L6, L9, L10, L21, S12; PR #56; `test_a14_hangi_is.py`, `test_a12_ertesi_gun.py`, `test_a7_sonucun_metni.py`, `test_a1_ne_isteniyor.py`, `test_a13_emir.py`, `test_a5_yeni_konu.py`, `test_a4_arastirma.py`, `test_a6_parola.py`.
+**İlgili sonraki iş:** 1c.
 
 ## Yeni karar şablonu
 ```md

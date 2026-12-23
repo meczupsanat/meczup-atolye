@@ -927,6 +927,31 @@ def tarama_mi(message, *, oda=False, oda_adi=False):
     return not rest or any(_GUNDEM.fullmatch(w) for w in words) or oda and tarayan
 
 
+# ------------------------------------------------------------------ söz mü, parola mı? (A6)
+
+_SOZ_EKI = re.compile(r'(?:s[iu]n(?:[iu]z)?|[ae]l[iu]m|[iu]z|m[ae]|l[ae]|k[iu]|[cn][ae])$')
+
+
+def parola_mi(text):
+    """Tek parça uzun söz parola mı? True (rakam, simge ya da karışık büyük harf taşıyor) · False (çekimli söz, adres,
+    dosya adı, tarih) · None (düz harf ya da yalnız rakam: "mavikelebek"; emin olunamaz)."""
+    raw = str(text or '').strip()
+    if not re.fullmatch(r'\S{10,256}', raw) or re.match(r'(?i)(?:https?://|www\.)', raw) \
+            or re.fullmatch(r'[^\s@]+@[\w-]+(?:\.[\w-]+)+', raw) or re.search(r'\w\.[a-z][a-z0-9]{1,3}$', raw):
+        return False
+    core = re.sub(r'[^\w]+$', '', raw)
+    if re.fullmatch(r"\d+['’]\w+", core):  # "2026’dakiler"
+        return False
+    if not re.search(r'[^\W\d_]', core):
+        return None if re.fullmatch(r'\d{10,}', core) else False  # telefon, tarih
+    if re.search(r'\d', core) or re.search(r'[#$%&*+=@^_~|\\<>{}\[\]!?]\w', core) or len(re.findall(r'(?<=[a-zçğıöşü])[A-ZÇĞİÖŞÜ]', core)) > 1:
+        return True
+    if re.search(r'[^\w]', core):  # "ne-güzel-olmuş", "Atölye'dekiler"
+        return False
+    plain = work_context.folded(core)
+    return False if any(p.search(plain) for p in (_HABER, _OLUMSUZ, _AD_CEKIMI, _TUREV, _SOZ_EKI)) else None
+
+
 # ------------------------------------------------------------------ yeni konu mu, süren iş mi? (A5)
 
 _YAKIN_ISARET = re.compile(r'(?:bu|şu)(?:n[ıiua]\w*|nlar\w*)')          # bunu, bunun, buna, şunları

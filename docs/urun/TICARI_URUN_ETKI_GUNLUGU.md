@@ -375,3 +375,8 @@ Mevcut kişisel oda/iş/teslim çalıştırıcısına kaynak ve sözlük kimlikl
 - **Kişisel Atölye'de gerçek değişiklik:** iş ve eser adının bir parçasıyla bulunur; belirsizse sorulur, cevabı öğrenilir; "onu demedim" geri alır; getirilen metin bilinir ve modelsiz gösterilir.
 - **Ticari ürün için olası değer (yalnız fikir):** Kullanıcının kendi söz dağarcığını sorduğu sorulardan öğrenen, modelsiz çalışan anlama katmanı.
 - **Ticari kod durumu:** YAPILMADI.
+
+### 2026-12-23 — Meczup ne istendiğini anlar: A1–A6, A13 (ADR-031, PR #56)
+- **Kişisel Atölye'de gerçek değişiklik:** günlük söz bekleyen işe dokunmaz, yeni emir yeni iştir, yeni konu yeni eser açar, araştırma isteği iştir; kural emin değilse zaten yapılan sohbet çağrısında modele sorulur, karar sahibin; cevabı öğrenilir.
+- **Ticari ürün için olası değer (yalnız fikir):** Dilin yapısından karar veren, emin olmadığında soran niyet katmanı.
+- **Ticari kod durumu:** YAPILMADI.

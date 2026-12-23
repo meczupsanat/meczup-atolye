@@ -6,7 +6,8 @@ komut ya da form ezberletilmez. Gece yedeği için iki eksik olabilir:
 * **parola yok** (``backup_password``): Meczup sohbette, Bugün'de ve telefon Onay'da sorar. Parola sorunun altındaki
   gizli kutuya (iki kez) yazılır ve doğrudan cihaz kasasına gider; sohbete yazılmaz. Parola telefondan gönderilmez
   (yalnız tablette; telefonda kart bunu söyler). Sahip parolayı yine de sohbete yazarsa mesaj sohbet kaydına
-  parola olarak düşmez (``redact``) ve parola olarak da kaydedilmez: gizli kutu istenir.
+  parola olarak düşmez (``redact``) ve parola olarak da kaydedilmez: gizli kutu istenir. A6: günlük söz
+  ("teşekkürler") parola sayılmaz; emin olunamayan tek kelimede Meczup sorar.
 * **Drive için Google bağlı değil ya da izni doldu** (``backup_google``): yedek o arada tablet içine alınır (L2);
   Meczup Google'ı bağlamayı sorar, sorunun altındaki "Google’ı bağla" izin ekranını açar (yalnız tablette).
 
@@ -31,7 +32,6 @@ PASSWORD_TEXT = ('Gece yedeği için bir parola belirleyelim mi? Sorunun altınd
                  'yalnız bu parola açar.')
 GOOGLE_TEXT = ('Yedek şimdilik tablet içinde; Drive’a gitmesi için Google bağlantısı gerekiyor (bağlı değil ya da '
                'izni doldu). Bağlayalım mı? Sorunun altındaki “Google’ı bağla”ya dokun (tablette); izin ekranı açılır.')
-_PASSWORD_LIKE = re.compile(r'^\S{10,256}$')
 _REDACT: set[str] = set()
 _REDACT_LOCK = threading.Lock()
 REDACTED = '•••••• (sohbete yazılan parola silindi; kaydedilmedi)'
@@ -109,10 +109,10 @@ def live(db, need):
 
 
 def explicit(text):
-    """Parola sorusu açıkken sohbete yazılan tek parça uzun metin (bağlantı değil) parola denemesi sayılır: soru son
-    söz olmasa da yakalanır ki modele ve sohbet kaydına gitmesin."""
-    raw = str(text or '').strip()
-    return bool(_PASSWORD_LIKE.match(raw)) and not re.match(r'(?i)^(https?://|www\.)', raw)
+    """Parola sorusu açıkken sohbete yazılan ve gerçekten parola gibi olan söz (A6): soru son söz olmasa da yakalanır
+    ki modele ve sohbet kaydına gitmesin. "teşekkürler" gibi günlük söz parola sayılmaz."""
+    import anlama
+    return anlama.parola_mi(text) is True
 
 
 def _need(db, need_id):
@@ -133,9 +133,14 @@ def reply(database, need_id, text, *, via='sohbet', **_):
         return decline(database, need_id, via=via)
     if need['kind'] == PASSWORD:
         raw = str(text or '').strip()
-        if via == 'sohbet' and _PASSWORD_LIKE.match(raw) and not meczup_ihtiyac._YES.match(low):
+        import anlama
+        password = anlama.parola_mi(raw)
+        if via == 'sohbet' and password is not False and not meczup_ihtiyac._YES.match(low):
             with _REDACT_LOCK:
                 _REDACT.add(_digest(raw))
+            if password is None:  # sorunun hemen ardından gelen tek düz kelime: emin değil, sorar
+                return ('Bu parola mıydı? Öyleyse sohbete yazma; sorunun altındaki gizli kutuya iki kez yaz (tablette). '
+                        'Ne olur ne olmaz diye sohbetten sildim; parola değilse bir cümleyle yeniden söyle.')
             return ('Parolayı sohbete yazma; yazdığını sohbetten sildim ve kaydetmedim. Sorunun altındaki gizli '
                     'kutuya iki kez yaz (tablette).')
         if via == 'sohbet' and not (meczup_ihtiyac._YES.match(low) or re.search(r'parola|şifre|sifre', low)):
