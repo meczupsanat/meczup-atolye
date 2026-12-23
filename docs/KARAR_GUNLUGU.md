@@ -276,7 +276,7 @@ Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a
 **İlgili sonraki iş:** A16 ve A15 → A14, A1–A13, C6 → B13 ve havuz → kalanlar → 0.87-test.2, kurulum, S29 kabulü.
 
 ## ADR-031 — 2026-12-23 — Meczup'un anlaması: önce hangi iş, sonra ne isteniyor; emin değilse sorar ve öğrenir
-**Durum:** Kabul (sahip, 23 Aralık 2026). 1a (hangi iş, hangi eser) ve 1b (ne isteniyor) kodda; 1c (kapılar) [incelemenin](incelemeler/2026-12-22-butun-ve-eksikler.md) A8–A11 ve C6 satırlarında açık.
+**Durum:** Kabul (sahip, 23 Aralık 2026). 1a (hangi iş, hangi eser), 1b (ne isteniyor) ve 1c (kapılar) kodda; durum [incelemenin](incelemeler/2026-12-22-butun-ve-eksikler.md) satırlarında.
 **Kararı veren:** Sahip.
 **Bağlam / sorun:** Aynı karar dört yerde, cümlede geçen kelimeye bakılarak veriliyordu; birden çok iş beklerken adı söylenene değil en son gelene işlem yapılıyordu.
 **Karar:**
@@ -291,10 +291,15 @@ Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a
 - Atölye'nin kayıt işleri ("bu sonucu işe bağla", "son kararı değiştir") yeni iş açmaz; M17'nin yolunda kalır.
 - Öğrenilen: "evet" denen yeni fiil bir daha sorulmaz; "hayır" ya da "onu demedim" denen söz iş sayılmaz. Paylaşma ve silme öğrenilmez. Açık emir öğrenmeyle yutulmaz, sorulur.
 - Araya başka sohbet girdiyse yalın "teşekkürler" bekleyen işi kapatmaz.
+**1c nasıl kuruldu (23 Aralık 2026):**
+- **Kitap (`kitap_metni.py`):** tek soru, "bu yazıda kitabın metni var mı?". Kitabın kayıtlı metni ve sahibin yüklediği dosyalar dört kelimelik parçalarla aranır; eserin adı koruma sayılmaz. Aynı soru modele giden her istemde, kamuya çıkan her yazıda ve sohbete yapıştırılan şiirde sorulur. Eserin işi ücretli ya da yerel modeli bekler ve nedenini doğru söyler; sohbet sürer, yalnız dizeler istemden çıkar.
+- Metnin kitaptan olup olmadığı bilinmiyorsa Meczup sorar, cevaba kadar metin korunur. "Hayır" yalnız sorulan metni açar; kitapta bulunan metni hiçbir cevap açmaz.
+- **Dinî hüküm (`trust_system`):** iki kilit. Kural cümlenin kuruluşuna bakar (dinî konu ile hüküm kipi). Güvenle kendiliğinden gidecek yazıya ayrıca bir model bakar; açıkça "yok" demedikçe yazı sahibe gelir. Model yalnız durdurabilir.
+- **Karar ve kayıt:** eser tanıma `anlama.adiyla`'da; `sohbet_eylem` ve `paylasim` oraya sorar. Sahibin söylediği ad, modelin yazdığından önce gelir. Ad iki esere uyuyorsa, öyle bir eser yoksa ya da ödeme kaydının konuşulan eserle ilgisi belli değilse sorulur.
 **Alternatifler ve nedenleri:** Kelime listelerini uzatmak reddedildi: her yeni cümle yeni istisna istiyordu.
 **Risk ve bedeli:** Ad iki işe uyunca bir soru artar; defter doldukça azalmalı. Gerçek modelle ve cihazda denenmedi.
-**Etkilenen GEL, PR, sürüm ve test:** M26, L6, L9, L10, L21, S12; PR #56; `test_a14_hangi_is.py`, `test_a12_ertesi_gun.py`, `test_a7_sonucun_metni.py`, `test_a1_ne_isteniyor.py`, `test_a13_emir.py`, `test_a5_yeni_konu.py`, `test_a4_arastirma.py`, `test_a6_parola.py`.
-**İlgili sonraki iş:** 1c.
+**Etkilenen GEL, PR, sürüm ve test:** M26, L6, L9, L10, L21, S12; PR #56; `test_a14_hangi_is.py`, `test_a12_ertesi_gun.py`, `test_a7_sonucun_metni.py`, `test_a1_ne_isteniyor.py`, `test_a13_emir.py`, `test_a5_yeni_konu.py`, `test_a4_arastirma.py`, `test_a6_parola.py`, `test_a9_kitap_korumasi.py`, `test_a8_dini_hukum.py`, `test_a10_dogru_eser.py`.
+**İlgili sonraki iş:** 2. adım (B13 ile başlar).
 
 ## Yeni karar şablonu
 ```md

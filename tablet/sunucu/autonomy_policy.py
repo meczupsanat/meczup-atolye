@@ -29,9 +29,11 @@ halinin belge adıydı; koruma anlamı taşımaz. Kurallar ayrıldı:
      ücretli (faturalı) kanaldan ya da yerel modelden gider; ücretsiz katmana gitmez
      (Google ücretsiz katmanda içeriği ürün geliştirmede kullanabilir).
   3. Kitap yayınlanana kadar kamuya açık metinde dize sınırı (`check_sealed_book_leak`):
-     kitabın kendisinde, Ses ve Yankı serisine bağlı eserlerde (şiirleri kullanırlar)
-     ve eski ad sezgisinin yakaladığı eserlerde.
+     kitabın dizeleri hangi eserden çıkarsa çıksın sayılır (A11, 23 Aralık 2026).
   4. Ayrı "kitap eseri" onay sınıfı ve R3 yok; kitabı anan paylaşım "ana eser"dir.
+  5. Koruma eserin adına değil, sahibin kitabına ve metnine bakar (`kitap_metni`; A9, A11, C6).
+     Adında "şiir", "kitap" geçen iş ücretsiz modelle yürür; içinde sahibin metni varsa ve
+     kitaptan olup olmadığı bilinmiyorsa Meczup sorar, cevaba kadar metin korunur.
 Ayrım otomatiktir; elle yapılmış eser ayarları (`work_ai_permissions`) aynen geçerlidir.
 """
 import re
@@ -235,13 +237,14 @@ def update_policy(db, data):
 
 BOOK_TITLE_KEYS = ('asildan arta kalan',)
 BOOK_SERIES_KEYS = ('ses ve yanki',)
-# 0.85 öncesi kalkanın ad sezgisi (katlanmış). Bu eserler artık tam kalkan değil;
-# yalnız kamuya açık dize sınırı ve ücretli kanal kuralı sürer.
+# 0.85 öncesi kalkanın ad sezgisi (katlanmış). Tek başına koruma sayılmaz: yalnız içinde sahibin metni
+# bulunan eserde "kitaptan mı?" diye sormaya yarar (`kitap_metni.eser`).
 LEGACY_NAME_KEYS = ('meczup', 'kitap', 'siir', 'asildan')
 SCOPE_LABELS = {
     'book': 'Kitabın kendisi (son hal)',
     'series': 'Ses ve Yankı eseri (kitabın şiirlerini kullanır)',
-    'name': 'Adı kitapla ilgili eser',
+    'text': 'Kitabın metnini taşıyor',
+    'name': 'İçindeki metin kitaptan olabilir; Meczup sorar',
     'manual': 'Elle ayarlandı',
     'none': 'Kitap metni taşımıyor',
 }
@@ -271,7 +274,7 @@ def _legacy_is_book(title, kind):
 
 
 def text_scope(db, work):
-    """Eserin kitap metniyle ilişkisi (0 token): book / series / name / none."""
+    """Eserin kitap metniyle ilişkisi (0 token): book / series / text / name / none."""
     w = db.execute('SELECT title,kind FROM works WHERE id=?', (work,)).fetchone()
     if not w:
         return 'none'
@@ -285,9 +288,8 @@ def text_scope(db, work):
         names = set()
     if any(k in n for n in names for k in BOOK_SERIES_KEYS) or any(k in title for k in BOOK_SERIES_KEYS):
         return 'series'
-    if _legacy_is_book(w['title'], w['kind']):
-        return 'name'
-    return 'none'
+    import kitap_metni
+    return kitap_metni.eser(db, work)
 
 
 def work_permission(db, work):
@@ -445,8 +447,11 @@ def work_spend_micros(db, work):
 
 
 def classify_action(db, kind, *, work='', cost_micros=0, text='', sensitivity='', platform='',
-                    content_type='', reply_text='', room='', agent='', category='', suno_job=None):
-    """Classify any Atelier action according to the K4 3-tier policy (+ S1 trust, S2 always-approval)."""
+                    content_type='', reply_text='', room='', agent='', category='', suno_job=None, din=''):
+    """Classify any Atelier action according to the K4 3-tier policy (+ S1 trust, S2 always-approval).
+
+    ``din`` (A8): onaysız gidecek yazıda dinî hüküm var mı — ``trust_system.dini_sor``'un cevabı. 'yok' denmedikçe yazı
+    sahibe gelir; güven ve öğrenme bunu gevşetmez."""
     pol = get_policy(db)
     det_sens, hits = detect_sensitivity(text)
     eff_sens = sensitivity or det_sens
@@ -496,6 +501,11 @@ def classify_action(db, kind, *, work='', cost_micros=0, text='', sensitivity=''
         if ev['reasons']:
             return {'tier': 3, 'decision': 'owner_required', **base,
                     'reason': trust_system.reason_line(ev['reasons'])}
+        if din != 'yok' and (ev['trusted'] or (not is_comment and pol['auto_publish_routine_posts'])):
+            key = 'siyasi_dini' if din == 'var' else 'dini_bakilmadi'
+            return {'tier': 3, 'decision': 'owner_required', **base, 'din_bekler': din != 'var',
+                    'reason': trust_system.reason_line([{'key': key, 'label': trust_system.ALWAYS_LABELS.get(key) or
+                                                         trust_system.OTHER_REASON_LABELS[key]}])}
         if is_comment and ctype == 'yorum_rutin':
             if not pol['auto_reply_routine_comments']:
                 return {'tier': 3, 'decision': 'owner_required', **base,
@@ -519,65 +529,31 @@ def classify_action(db, kind, *, work='', cost_micros=0, text='', sensitivity=''
             'reason': 'Dışarı çıkan veya geri alınamayan eylem sahip onayı ister.'}
 
 
-def check_sealed_book_leak(db, work, public_text):
-    """K13 guard: until the book is published, public posts carry only short excerpts of its poems.
+def check_sealed_book_leak(db, work, public_text, kaynak=''):
+    """K13: kitap yayınlanana kadar kamuya açık yazıda kitabın şiirlerinden yalnız kısa kesit (varsayılan en çok 8 dize).
 
-    Allows selected excerpts/verses used in songs (default <= 8 poetic lines),
-    while warning/blocking full-poem publication to protect 'yayımlanmamış eser' status.
-    """
+    Kitabın dizeleri yazıda aranır; yazının hangi eserden çıktığı fark etmez (A11). Kitap metni taşıyan eserde ayrıca
+    uzun şiir bloğu da durur: o eserin kayıtlı olmayan dizeleri de kitaptan olabilir. ``kaynak``: paylaşılan işin bütün
+    metni; platform sınırına kesilince şiirin yarısının geçmesin diye dizeler orada da sayılır."""
+    import kitap_metni
     perm = work_permission(db, work) if work else {'sealed_book_shield': False, 'max_public_excerpt_lines': 8}
-    if not perm.get('sealed_book_shield'):
-        return {'blocked': False, 'lines': 0, 'reason': ''}
-    lines = [ln.strip() for ln in (public_text or '').splitlines() if ln.strip() and not ln.strip().startswith('#')]
     limit = int(perm.get('max_public_excerpt_lines') or 8)
-    # Also check overlap against stored book document revisions if present
-    doc_overlap = 0.0
-    if work:
-        try:
-            src_lines = set()
-            for body in _book_source_bodies(db, work):
-                src_lines |= {ln.strip().lower() for ln in body.splitlines() if len(ln.strip()) >= 12}
-            if src_lines:
-                pub_lines = {ln.lower() for ln in lines if len(ln) >= 12}
-                if src_lines and pub_lines:
-                    matched = len(src_lines & pub_lines)
-                    doc_overlap = matched / max(1, min(len(src_lines), 16))
-                    if matched > limit:
-                        return {
-                            'blocked': True,
-                            'lines': matched,
-                            'overlap': round(doc_overlap, 2),
-                            'reason': f'Kitap yayın koruması: Kitabın metninden {matched} dize (sınır {limit}) kamuya açık metinde bulundu. Kitap yayınlanana kadar yalnız şarkıya giren kısa kesitler paylaşılabilir.',
-                        }
-        except Exception:
-            pass
-    # Heuristic check for long verse blocks exceeding owner's configured excerpt line limit
+    matched = max(kitap_metni.dize_sayisi(db, t) for t in (public_text, kaynak))
+    if matched > limit:
+        return {
+            'blocked': True,
+            'lines': matched,
+            'reason': f'Kitap yayın koruması: Kitabın metninden {matched} dize (sınır {limit}) kamuya açık metinde bulundu. Kitap yayınlanana kadar yalnız şarkıya giren kısa kesitler paylaşılabilir.',
+        }
+    lines = [ln.strip() for ln in (public_text or '').splitlines() if ln.strip() and not ln.strip().startswith('#')]
     short_verse_lines = [ln for ln in lines if 8 <= len(ln) <= 90]
-    if len(short_verse_lines) > limit:
+    if perm.get('sealed_book_shield') and len(short_verse_lines) > limit:
         return {
             'blocked': True,
             'lines': len(short_verse_lines),
-            'overlap': round(doc_overlap, 2),
             'reason': f'Kitap yayın koruması: Kamuya açık metin {len(short_verse_lines)} dize içeriyor (sınır {limit}); kitap yayınlanana kadar tam şiir yerine kısa kesit kullan.',
         }
-    return {'blocked': False, 'lines': len(lines), 'overlap': round(doc_overlap, 2), 'reason': ''}
-
-
-def _book_source_bodies(db, work):
-    """Eserin kendi son metin sürümü + kitabın (son hal) son metin sürümü."""
-    if not _has(db, 'document_versions'):
-        return []
-    targets = [work]
-    for w in db.execute('SELECT id,title FROM works'):
-        if w['id'] != work and any(k in _fold(w['title']) for k in BOOK_TITLE_KEYS):
-            targets.append(w['id'])
-    bodies = []
-    for target in targets:
-        doc = db.execute('SELECT body FROM document_versions WHERE work=? ORDER BY version DESC LIMIT 1',
-                         (target,)).fetchone()
-        if doc and doc['body']:
-            bodies.append(doc['body'])
-    return bodies
+    return {'blocked': False, 'lines': max(matched, len(lines) if perm.get('sealed_book_shield') else 0), 'reason': ''}
 
 
 def log_decision(db, action_kind, tier, decision, *, work='', detail=''):

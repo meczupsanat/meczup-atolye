@@ -37,7 +37,7 @@ def initialize(db):
 
 
 WAIT_MINUTES = 30
-_MODEL_WAIT = re.compile(r'Model bağlı değil|Model bütçesi bu işe yetmiyor')
+_MODEL_WAIT = re.compile(r'Model bağlı değil|Model bütçesi bu işe yetmiyor|Kitap metni (?:ücretsiz modele gitmez|olabilir)')
 
 
 def model_waiting(reason):
@@ -50,7 +50,7 @@ def wake_model_waits(db, now=None):
     initialize(db)
     stamp = (now or datetime.now(timezone.utc)).isoformat(timespec='microseconds')
     return db.execute("UPDATE stopped_runs SET next_try=? WHERE state='waiting' AND "
-                      "(reason LIKE 'Model bağlı değil%' OR reason LIKE 'Model bütçesi%')", (stamp,)).rowcount
+                      "(reason LIKE 'Model bağlı değil%' OR reason LIKE 'Model bütçesi%' OR reason LIKE 'Kitap metni%')", (stamp,)).rowcount
 
 
 _PERMANENT = re.compile(r'HTTP (400|401|403|404)\b|izni yok|kullanılamıyor|kullanilamiyor|anahtar', re.IGNORECASE)
@@ -127,6 +127,7 @@ def cycle(db, now=None):
                             'waiting', reason, stamp))
                 out.append(('waiting', run))
             elif saved['next_try'] <= stamp:
+                _clear_requests(db, run)  # kitap kapısı çağrıdan önce durdurur: istek gönderilmedi
                 db.execute("UPDATE personal_tool_operations SET state='pending',error='',attempt=0 WHERE run=? AND state='blocked'",
                            (run,))
                 db.execute("UPDATE personal_runs SET state='running',error='',owner='',lease_until='' WHERE id=?", (run,))

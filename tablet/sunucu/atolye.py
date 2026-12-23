@@ -114,6 +114,7 @@ import anlama
 import chain_keeper
 import usta
 import kapak
+import kitap_metni
 import dijital_urun
 import eposta_teslim
 import yayin_plani
@@ -701,6 +702,7 @@ def initialize():
         gece_ogrenme.initialize(db)  # GEL-026-B4: gece öğrenmesi
         import kutuphane
         kutuphane.initialize(db)  # GEL-026-B6: etiketli kütüphane + başarısız istem kara listesi
+        kitap_metni.initialize(db)  # A9, C6: "kitabından mı?" sorusunun cevapları
         bilgi_kasasi.initialize(db)  # L23: klasörlerin içeriği kalıcı, aranabilir dizinde
         is_siniflari.initialize(db)  # L23: benzer işler birikince belirginleşen sınıflar
         acik_veri.initialize(db)  # L23: açık veri kapılarının istek sınırları
@@ -1490,14 +1492,15 @@ def _paid_only_model(model):
     return model_catalog.paid_only(model)
 
 
-def gemini_key_for(model, work=''):
-    """Hangi Gemini anahtarı: kitap metni taşıyan eser yalnız ücretli anahtarla; Pro önce ücretli."""
-    if work:
+def gemini_key_for(model, work='', text=''):
+    """Hangi Gemini anahtarı: kitap metni taşıyan eser ve istem yalnız ücretli anahtarla; Pro önce ücretli."""
+    if work or text:
         with database() as db:
-            protected = autonomy_policy.text_protected(db, work)
-        if protected:
+            protected = bool(work) and autonomy_policy.text_protected(db, work)
+            carries = not protected and bool(text) and kitap_metni.tasiyor(db, text)
+        if protected or carries:
             if not API_KEY_PAID:
-                raise RuntimeError(autonomy_policy.BOOK_CHANNEL_MESSAGE)
+                raise RuntimeError(kitap_metni.YOK_KANAL if carries else autonomy_policy.BOOK_CHANNEL_MESSAGE)
             return API_KEY_PAID
     if API_KEY_PAID and (_paid_only_model(model) or not API_KEY):
         return API_KEY_PAID
@@ -1941,7 +1944,7 @@ def transcribe_voice(raw, content_type):
 
 def flow_tts(text, style='', work=''):
     # S11 / 6t-a: Flow insan sesleri de model defterine (bütçe + %99 ücretsiz fren).
-    return dubbing_studio.synthesize(API_KEY, text, dubbing_studio.DEFAULT_VOICES.get('tr', 'Orus'), style,
+    return dubbing_studio.synthesize(gemini_key_for('', work, text), text, dubbing_studio.DEFAULT_VOICES.get('tr', 'Orus'), style,
                                      database=database, work=work, purpose='Flow insan sesi (TTS)')[0]
 
 
@@ -2328,7 +2331,7 @@ DUB_TICK = [0.0]
 
 
 def dub_speak(text, voice, work, language):
-    return dubbing_studio.synthesize(API_KEY, text, voice, database=database, work=work,
+    return dubbing_studio.synthesize(gemini_key_for('', work, text), text, voice, database=database, work=work,
                                      purpose=f'Dublaj ({language})')
 
 
@@ -2407,9 +2410,15 @@ def kick_flow_polish():
     threading.Thread(target=run, daemon=True, name='flow-istem').start()
 
 
-def ask_gemini(model, prompt, work='', subject='', purpose='Gemini', *, required_cap=None,media_parts=None,maximum_approved=None):
-    """Gemini çağrısı. S27: model "yok" (HTTP 404) dönerse aynı rolün sıradaki modeline kendiliğinden
+def ask_gemini(model, prompt, work='', subject='', purpose='Gemini', *, required_cap=None,media_parts=None,maximum_approved=None,
+               sohbet=False):
+    """Gemini çağrısı. C6: istemde kitabın metni varsa ücretsiz modele gitmez. Eserin işi durur (nedeni söylenir);
+    sohbet, plan, özet gibi esere bağlı olmayan çağrı sürer, yalnız kitabın dizeleri istemden çıkar (Meczup'un ya da
+    odanın ücretli payı açıksa olduğu gibi ücretli anahtarla gider). S27: model "yok" (HTTP 404) dönerse aynı rolün sıradaki modeline kendiliğinden
     geçilir (en çok 3 kez), amaç satırına ve Bugün bildirimine tek satır düşer."""
+    if (not work or sohbet) and not (API_KEY_PAID and getattr(PAY_SCOPE, 'name', None)):
+        with database() as db:
+            prompt = kitap_metni.gizle(db, prompt)
     tried = []
     while True:
         try:
@@ -2446,7 +2455,7 @@ def _ask_gemini_routed(model, prompt, work='', subject='', purpose='Gemini', *, 
     kwargs = {'required_cap': required_cap, 'media_parts': media_parts, 'maximum_approved': maximum_approved}
     scope = getattr(PAY_SCOPE, 'name', None)
     last = None
-    if API_KEY and gemini_key_for(model, work) == API_KEY:
+    if API_KEY and gemini_key_for(model, work, prompt) == API_KEY:
         steps = [model] + ([hydrogen_fallback_model()] if hydrogen else [])
         for index, step in enumerate(dict.fromkeys(m for m in steps if m)):
             label = purpose if index == 0 else (purpose + ' · Flash (Hydrogen kotası doldu)')[:120]
@@ -2495,7 +2504,11 @@ def gemini_output_limit(tokens):
 
 def _ask_gemini_once(model, prompt, work='', subject='', purpose='Gemini', *, required_cap=None, media_parts=None,
                      maximum_approved=None, free_tier=False, key=None):
-    key = key or gemini_key_for(model, work)
+    allowed = gemini_key_for(model, work, prompt)
+    if free_tier and allowed != API_KEY:
+        raise RuntimeError(kitap_metni.YOK_KANAL)  # ekran çevirisi ücretli kanala düşmez
+    if key != allowed and key != API_KEY_PAID:
+        key = allowed
     if not key or not TEXT_MODEL.fullmatch(model):
         raise RuntimeError('Gemini anahtarı veya kayıtlı model kullanılamıyor.')
     contents = [{'parts': [{'text': prompt},*(media_parts or [])]}]
@@ -3835,7 +3848,7 @@ class Handler(BaseHTTPRequestHandler):
                     'memory_items': [{'id': item['id'], 'kind': item['kind'], 'note': item['note'][:100]}
                                      for item in context[5]],
                     'approval': studio.preview_signature(TOKEN, context, model + ':' + identity)}
-        cmd_reply = None
+        cmd_reply, actions = None, []
         if not preview:
             free_fn = lambda prompt: call_free_research_model(prompt, purpose='Oda Sohbet Araştırma Komutu')
             tier_fn = (lambda tier, prompt: ask_gemini(resolve_live_gemini_tier(tier), prompt, purpose='Oda Sohbet Araştırma')) if API_KEY else None
@@ -3851,11 +3864,13 @@ class Handler(BaseHTTPRequestHandler):
         if not preview and not cmd_reply:  # M17-d: form işi sohbetten (0 token komut)
             with database() as db:
                 cmd_reply = sohbet_eylem.handle(db, data.get('message', ''), work=context[0] or '',
-                                                room=context[1] or '', agent=context[2] or '', root=asset_root())
+                                                room=context[1] or '', agent=context[2] or '', root=asset_root(),
+                                                kayit=actions)
         chat_key = meczup_intent.room_key(context[0] or '', context[1] or '', context[2] or '')
         if not preview and not cmd_reply:  # M17-d2: kayıt sorusuna / seçime kısa cevap (0 token)
             cmd_reply = sohbet_eylem.pending_reply(database, data.get('message', ''), chat_key, work=context[0] or '',
-                                                   room=context[1] or '', agent=context[2] or '', root=asset_root())
+                                                   room=context[1] or '', agent=context[2] or '', root=asset_root(),
+                                                   kayit=actions)
         result_key = f'room:{context[0] or ""}:{context[1] or ""}:{context[2] or ""}'
         result_act = None
         if not preview and not cmd_reply:  # L10 (K5): sonuç komutu açık sorudan önce
@@ -3877,6 +3892,8 @@ class Handler(BaseHTTPRequestHandler):
                 status = chain_keeper.room_status(db, context[0], context[1], data.get('message', ''))
         speaker = context[2] or (context[4][0] if context[4] else context[1] or 'Meczup')
         launched, launch_goal = None, ''
+        with database() as db:  # C6: oda sohbetine yapıştırılan kitap şiiri de ücretsiz modele gitmez
+            pasted = kitap_metni.gelen(db, data.get('message', '')) if mode in ('gemini', 'local') and API_KEY else ''
         if not cmd_reply and not result_act and not status:
             if mode == 'gemini':  # önizlenen bağlam değiştiyse iş de başlamaz (eski onay geçmez)
                 approval = studio.field(data, 'approval', 64)
@@ -3888,12 +3905,14 @@ class Handler(BaseHTTPRequestHandler):
             launched, launch_goal, cmd_reply = self.room_chat_launch(data, context)
         if cmd_reply or result_act or status:
             answers = [{'agent': speaker, 'text': cmd_reply or status or self.apply_result_reply(result_act)}]
+        elif pasted:
+            answers = [{'agent': speaker, 'text': kitap_metni.sohbet_cevabi(pasted)}]
         elif mode == 'gemini':
             approval = studio.field(data, 'approval', 64)
             identity = studio.field(data, 'request_id', 32)
             if not hmac.compare_digest(approval, studio.preview_signature(TOKEN, context, model + ':' + identity)):
                 raise ValueError('Gönderilecek bağlam değişti. Yeniden önizle ve onayla.')
-            answers = studio.parse_replies(ask_gemini(model, context[-1], context[0], purpose='Sohbet'), context[4])
+            answers = studio.parse_replies(ask_gemini(model, context[-1], context[0], purpose='Sohbet', sohbet=True), context[4])
         elif mode == 'local':
             # M27: cevap model gerektiriyorsa ve ücretsiz katman varsa (0 $, onay gerekmez) ücretsiz modele çıkılır;
             # yoksa ya da ulaşılamazsa kayıtlı bağlam (eski yerel okuma) tek satır nedenle.
@@ -3901,7 +3920,7 @@ class Handler(BaseHTTPRequestHandler):
             answers = None
             if free and free_tier_call(free, context[0]):
                 try:
-                    answers = studio.parse_replies(ask_gemini(free, context[-1], context[0], purpose='Sohbet (ücretsiz)'),
+                    answers = studio.parse_replies(ask_gemini(free, context[-1], context[0], purpose='Sohbet (ücretsiz)', sohbet=True),
                                                    context[4])
                 except (RuntimeError, OSError, ValueError) as exc:
                     answers = studio.local_replies(context[4], context[5])
@@ -3914,13 +3933,13 @@ class Handler(BaseHTTPRequestHandler):
         modelled = not (cmd_reply or result_act or status) and any(
             sohbet_eylem.TAG.search(str(a.get('text') or '')) for a in answers)
         # M27 (+M9-a): istem etiketi ([kural]), ISO saat, model kimliği ve iç anahtar ekrana çıkmaz.
-        actions = []
         if modelled:  # M17-d2: doğal cümleden kayıt; onay satırı son yanıta eklenir (aynı çağrı)
             cleaned = []
             for a in answers:
                 text, found = sohbet_eylem.from_reply(database, a['text'], conversation=chat_key,
                                                       work=context[0] or '', room=context[1] or '',
-                                                      agent=context[2] or '', root=asset_root())
+                                                      agent=context[2] or '', root=asset_root(),
+                                                      message=data.get('message', ''))
                 actions += found
                 if text:
                     cleaned.append({**a, 'text': text})
@@ -3930,6 +3949,8 @@ class Handler(BaseHTTPRequestHandler):
                 db.execute('BEGIN IMMEDIATE')
             answers = [{**a, 'text': meczup_self.screen_text(a['text'])} for a in answers]
             turn = studio.save_turn(db, context, answers)
+            if pasted == 'sorulu' and any(kitap_metni.SORU in a['text'] for a in answers):
+                kitap_metni.soruldu(db, chat_key, turn)
             sohbet_eylem.remember(db, chat_key, turn, actions, room=context[1] or '', agent=context[2] or '')
             if launched:
                 meczup_intent.link(db, turn, intent='instruction', state='launched', work=launched['work'],
@@ -4372,7 +4393,8 @@ class Handler(BaseHTTPRequestHandler):
                     topic_txt=studio.field(data,'topic',400,False)
                     picked=choose_zero_token_stage_model('social','Sosyal Medya Koordinatörü',topic_txt)
                     gen_ai=(lambda prompt:ask_gemini(picked['model'],prompt,purpose='Meczup Karakter Akışı')) if use_live_ai else None
-                    return character_engine.generate_post(db,data,model_call=gen_ai,root=asset_root())
+                    return character_engine.generate_post(db,data,model_call=gen_ai,root=asset_root(),
+                        denetci=(lambda prompt:call_free_research_model(prompt,purpose='Paylaşım denetimi')) if API_KEY else None)
                 if action=='decide':
                     rev_ai=(lambda prompt:ask_gemini(resolve_live_gemini_tier('standard'),prompt,purpose='Meczup Paylaşım Düzeltme')) if API_KEY else None
                     return character_engine.decide_post(db,data,model_call=rev_ai,root=asset_root())
@@ -4419,7 +4441,8 @@ class Handler(BaseHTTPRequestHandler):
                     result=bolum_dublaj.change_voice(db,studio.field(data,'work',32),studio.field(data,'language',12),studio.field(data,'voice_name',40))
                 DUB_TICK[0]=-60.0
                 return result
-            return dubbing_studio.generate_dub_track(database,asset_root(),data,api_key=API_KEY)
+            return dubbing_studio.generate_dub_track(database,asset_root(),data,api_key=API_KEY and gemini_key_for(
+                '',studio.field(data,'work',32),str(data.get('text') or '')))
         if path=='/api/dil':
             if self.phone_only:raise PermissionError('Dil ana cihazdan seçilir.')
             with database() as db:
@@ -4835,6 +4858,9 @@ class Handler(BaseHTTPRequestHandler):
                 secret_store.delete_secret(DB.parent, 'gemini_paid')
                 GEMINI_PAID_REMEMBERED = False
             autonomy_policy.set_paid_gemini(bool(paid))
+            if paid:
+                with database() as db:
+                    stopped_runs.wake_model_waits(db)  # A9: kitap metni için bekleyen iş hemen sürer
             WAKE.set()
             return {'paid_enabled': bool(paid), 'paid_remembered': GEMINI_PAID_REMEMBERED}
         if path == '/api/gemini-oturum':
@@ -5169,9 +5195,13 @@ class Handler(BaseHTTPRequestHandler):
                 claim=meczup_dialogue.claim(db,data,TOKEN,model,asset_root(),meczup_env())
                 if not claim['existing']:
                     kota_saati.note(db)  # L5: kota saati sahibin kullanımını ölçer (yalnız saat sayısı)
+                    # C6: yapıştırılan kitap şiiri ücretsiz modele gitmez; emin değilse Meczup sorar.
+                    pasted=kitap_metni.gelen(db,data.get('message',''))
+                    book_open=(autonomy_policy.gateway_allows_book_text(gateway) if gateway else bool(API_KEY_PAID))
             if claim['existing']:
                 return claim['existing']
             try:
+                actions = []  # sohbetten yapılan ya da cevap bekleyen kayıtlar (sohbet_eylem.remember)
                 free_fn = lambda prompt: call_free_research_model(prompt, purpose='Meczup Sohbet Araştırma Komutu')
                 tier_fn = (lambda tier, prompt: ask_gemini(resolve_live_gemini_tier(tier), prompt, purpose='Meczup Sohbet Araştırma')) if API_KEY else None
                 cmd_reply = character_engine.handle_research_chat_command(
@@ -5187,12 +5217,12 @@ class Handler(BaseHTTPRequestHandler):
                     with database() as db:
                         cmd_reply = sohbet_eylem.handle(db, data.get('message', ''),
                                                         work=meczup_routing.chat_binding(db)['context_work'],
-                                                        root=asset_root())
+                                                        root=asset_root(), kayit=actions)
                 if not cmd_reply:  # M17-d2: kayıt sorusuna "evet / hayır / eser adı / seçim / geri al" (0 token)
                     with database() as db:
                         bound_work = meczup_routing.chat_binding(db)['context_work']
                     cmd_reply = sohbet_eylem.pending_reply(database, data.get('message', ''), 'meczup',
-                                                           work=bound_work, root=asset_root())
+                                                           work=bound_work, root=asset_root(), kayit=actions)
                 result_act = None
                 if data.get('auto_intent') is True and not cmd_reply:  # L10 (K5): sonuç komutu açık sorudan önce
                     result_act = self.result_command_first(data.get('message', ''), 'meczup')
@@ -5301,6 +5331,8 @@ class Handler(BaseHTTPRequestHandler):
                 elif intent and intent['kind'] == 'ask' and mode not in ('gemini', 'gateway') \
                         and intent['reason'].startswith('Ayar:'):
                     answer = meczup_intent.ask_first_reply()
+                elif pasted and mode in ('gemini', 'gateway') and not book_open:
+                    answer = kitap_metni.sohbet_cevabi(pasted)
                 elif mode=='gemini':
                     with gemini_output_limit(MECZUP_CHAT_OUTPUT), paid_scope('meczup'):  # L5: kota bitince Meczup'un payı
                         answer=ask_gemini(model,claim['context']['prompt'],subject=claim['request_id'],purpose='Meczup serbest sohbet')
@@ -5312,7 +5344,6 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     with database() as db:
                         answer=episode_status.local_reply(db,asset_root(),data['message']) or meczup_dialogue.local_note(claim)
-                actions = []
                 if model_answered and isinstance(answer, str):  # A1–A3, A13: kural emin değildi, modele soruldu
                     answer, wish = anlama.modelden(answer)
                     wish = wish if claim['context']['niyet'] and data.get('auto_intent') is True else ''
@@ -5329,9 +5360,14 @@ class Handler(BaseHTTPRequestHandler):
                     with database() as db:
                         bound_work = meczup_routing.chat_binding(db)['context_work']
                     answer, actions = sohbet_eylem.from_reply(database, answer, conversation='meczup',
-                                                              work=bound_work, root=asset_root())
+                                                              work=bound_work, root=asset_root(),
+                                                              message=data.get('message', ''))
+                if pasted == 'sorulu' and mode in ('gemini', 'gateway') and kitap_metni.SORU not in answer:
+                    answer = answer.rstrip() + '\n\n' + kitap_metni.SORU  # iş açıldı ya da ücretli modelle konuşuldu
                 with database() as db:
                     db.execute('BEGIN IMMEDIATE')
+                    if pasted == 'sorulu' and kitap_metni.SORU in answer:
+                        kitap_metni.soruldu(db, 'meczup', claim['request_id'])
                     done = meczup_dialogue.complete(db,claim,meczup_self.screen_text(answer),
                                                     shown_result=bool(result_act and result_act['kind'] == 'show'))
                     sohbet_eylem.remember(db, 'meczup', done['id'], actions)
@@ -6509,6 +6545,8 @@ def kasa_tick(stop=None):
     try:
         with database() as db:
             is_siniflari.tur(db)
+        with database() as db:
+            kitap_metni.kitap(db)  # kitabın dosyası burada okunur; ilk model çağrısı onu beklemez
         return bilgi_kasasi.tur(database, asset_root(), stop=stop)
     except (sqlite3.Error, OSError, ValueError, RuntimeError) as exc:
         background_failure('Bilgi kasası', exc, location='research_worker')

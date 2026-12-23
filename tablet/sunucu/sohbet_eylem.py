@@ -230,15 +230,29 @@ def _run(db, kind, rest, *, work='', room='', agent=''):
     return None, None, ''
 
 
-def handle(db, message, *, work='', room='', agent='', root=None):
+def handle(db, message, *, work='', room='', agent='', root=None, kayit=None):
     """Mesaj kalıplı bir eylemse uygular ve tek satır cevap döner; değilse None (sohbet aynen sürer).
+    ``kayit``: yapılan ya da cevap bekleyen kayıt buraya eklenir (``remember`` ile sohbet turuna bağlanır).
 
     Kalıp sahibe öğretilmez; Meczup'un arka plandaki elidir (d2: doğal cümle aynı ele ``from_reply`` ile gelir)."""
     parsed = parse(message)
     if not parsed:
         return None
     kind, rest = parsed
-    reply, _undo, _missing = _run(db, kind, rest, work=work, room=room, agent=agent)
+    kayit = [] if kayit is None else kayit
+    if kind in ('decision', 'link', 'atlas'):  # A10: adı söylenen esere; emin değilse sorar
+        said = re.sub(r'https?://\S+', ' ', rest)
+        found = _hangi_eser(db, '', work, message=said, kind=kind)
+        if found['soru'] and (kind == 'decision' or found['aday']):
+            kayit.append({'kind': kind, 'work': found['work'], 'content': rest, 'state': 'needs_work',
+                          'undo': {'soz': found['soz']}})
+            return found['soru']
+        work = found['work'] or work
+    reply, undo, missing = _run(db, kind, rest, work=work, room=room, agent=agent)
+    if missing == 'work':
+        kayit.append({'kind': kind, 'work': '', 'content': rest, 'state': 'needs_work'})
+    elif reply and undo:
+        kayit.append({'kind': kind, 'work': work, 'content': rest, 'state': 'done', 'undo': undo})
     return reply
 
 
@@ -309,6 +323,7 @@ def initialize(db):
 
 
 def _resolve_work(db, name, context_work):
+    """Tam adıyla yazılmış eser ("yeni eser aç" yolunda ad benzerliği yetmez: benzer adlı eser başka eserdir)."""
     name = str(name or '').strip(' “”"\'')
     if not name:
         return context_work
@@ -317,6 +332,54 @@ def _resolve_work(db, name, context_work):
     import work_context
     hit = meczup_routing.match_work(work_context.folded(name), meczup_intent.works_for(db))
     return hit['id'] if hit else ''
+
+
+def _hangi_eser(db, name, context_work, *, message='', kind=''):
+    """A10: kaydın eseri → {'work', 'soru', 'aday': sorulan eser var mı, 'soz'}. ``soru`` doluysa kayıt yapılmaz, Meczup sorar.
+
+    Sıra: sahibin bu sözde adıyla andığı eser · modelin yazdığı ad · konuşulan eser. Eser tanıma tek yerde: ``anlama``."""
+    import anlama
+    import meczup_intent
+    works = meczup_intent.works_for(db)
+    titles = {w['id']: w for w in works}
+    name = str(name or '').strip(' “”"\'')
+    said = anlama.adiyla(db, message, works) if message else {'eserler': [], 'belki': [], 'soz': '', 'bilinmeyen': ''}
+    given = anlama.adiyla(db, name, works, ad=True)['eserler'] if name else []
+
+    def sor(adaylar, soz='', head=''):
+        labels = [f"“{a['etiket']}”" for a in list({a['work']: a for a in adaylar}.values())[:anlama.COK]]
+        if len(labels) == 1:
+            text = f'Bunu {labels[0]} için mi kaydedeyim, başka bir eser için mi?'
+        elif labels:
+            text = 'Hangi esere kaydedeyim: ' + ', '.join(f'{n} {anlama._mi(n)}' for n in labels) + '?'
+        else:
+            text = ('hangi' if head else 'Hangi') + ' esere ekleyeyim?'
+        return {'work': adaylar[0]['work'] if len(labels) == 1 else '', 'soru': head + text, 'aday': bool(labels) or bool(head),
+                'soz': soz}
+
+    def bul(work):
+        return {'work': work, 'soru': '', 'aday': False, 'soz': ''}
+    aday = lambda work: [{'work': work, 'etiket': anlama.etiket(titles[work]['title'])}] if work in titles else []
+    if said['eserler']:
+        if len(said['eserler']) == 1:
+            return bul(said['eserler'][0]['work'])
+        both = {i['work'] for i in said['eserler']}  # "kedi ve köpek yazılarında": model her biri için ayrı satır koyar
+        if len(given) == 1 and given[0]['work'] in both and name:
+            return bul(given[0]['work'])
+        return sor(said['eserler'], said['soz'])
+    if said['bilinmeyen']:
+        return sor([], head=f"“{said['bilinmeyen']}” diye bir eser bulamadım; ")
+    if name:
+        if len(given) != 1:
+            return sor(given, head='' if given else f'“{name[:60]}” adında bir eser bulamadım; ')
+        work = given[0]['work']
+    else:
+        work = context_work
+        if said['belki'] and work not in {i['work'] for i in said['belki']}:
+            return sor([*said['belki'], *aday(work)], said['soz'])
+    if kind == 'payment' and message and work in titles and anlama.ayni_is(db, message, titles[work]) is not True:
+        return sor(aday(work))  # "Deniz Otel bize 5.000 TL ödeyecek": konuşulan eserle ilgisi söylenmedi
+    return bul(work)
 
 
 def parse_tags(text):
@@ -338,6 +401,8 @@ def parse_tags(text):
     return clean, found
 
 
+# Kaydı bir esere bağlı olmayan türler (eser adı yazılsa da onu aramak kaydı durdurmaz).
+ESERSIZ = ('note', 'idea', 'error', 'account', 'trade', 'report')
 EXTERNAL = ('drive', 'trade', 'result', 'video', 'report', 'paylasim')  # dış servis ya da kendi işlemini açan işler: ``HOOKS`` ile
 HOOKS = {}  # atolye.py doldurur: drive_search(text) · drive_import(work, file) · trade(work, side, symbol, qty) ·
 #             result_link(work, room, agent, hint) → (cevap, bekleyen|None)
@@ -471,7 +536,7 @@ def _apply(database, kind, content, *, work, name='', room='', agent='', root=No
     return reply, undo, missing, None
 
 
-def from_reply(database, text, *, conversation, work='', room='', agent='', root=None):
+def from_reply(database, text, *, conversation, work='', room='', agent='', root=None, message=''):
     """Model yanıtındaki gizli kayıt satırlarını uygular → (ekrana gidecek metin, bekleyen/yapılan kayıtlar).
 
     ``kaydet`` hemen uygulanır ve onayı metnin sonuna tek satır eklenir; ``sor`` sorusu modelin cümlesinde
@@ -485,11 +550,18 @@ def from_reply(database, text, *, conversation, work='', room='', agent='', root
     for mode, kind, name, content in tags[:4]:
         with database() as db:
             initialize(db)
-            target = _resolve_work(db, name, work)
-        if name and not target and kind != 'work':
-            pending.append({'kind': kind, 'work': '', 'content': content, 'state': 'needs_work'})
-            lines.append(f'“{name[:60]}” adında bir eser bulamadım; hangi esere ekleyeyim?')
-            continue
+            if kind == 'work':
+                target = _resolve_work(db, name, work)
+            elif kind in ESERSIZ:
+                target = _resolve_work(db, name, work) or work
+            else:  # A10: sahibin sözü (``message``) önce gelir; emin değilse Meczup sorar
+                found = _hangi_eser(db, name, work, message=message, kind=kind)
+                target = found['work']
+                if found['soru']:
+                    pending.append({'kind': kind, 'work': target, 'content': content, 'state': 'needs_work',
+                                    'undo': {'soz': found['soz']}})
+                    lines.append(found['soru'])
+                    continue
         if mode == 'sor':
             pending.append({'kind': kind, 'work': target, 'content': content, 'state': 'asked', 'name': name})
             continue
@@ -630,7 +702,7 @@ def _new_work_for_files(db, message, rows):
     return work
 
 
-def pending_reply(database, message, conversation, *, work='', room='', agent='', root=None):
+def pending_reply(database, message, conversation, *, work='', room='', agent='', root=None, kayit=None):
     """Bir önceki turdaki kayıt sorusuna / seçimine / kaydına sahibin kısa cevabı (0 token) → tek satır ya da None.
 
     “evet” → bekleyen kayıt yapılır · “hayır” → yapılmaz · eser adı → eseri sorulan kayıt o esere yapılır ·
@@ -709,12 +781,27 @@ def pending_reply(database, message, conversation, *, work='', room='', agent=''
             mark(row, 'dropped')
             return 'Tamam, almadım.'
     if by['needs_work']:
+        import anlama
+        import meczup_intent
         with database() as db:
-            target = _resolve_work(db, message, '')
+            named = anlama.adiyla(db, message, meczup_intent.works_for(db), ad=True)['eserler']
+            target = named[0]['work'] if len(named) == 1 else ''
+            if not target and _AFFIRM.match(low) and len({r['work'] for r in by['needs_work']}) == 1:
+                target = by['needs_work'][0]['work']  # "“X” için mi?" → "evet"
+            soz = json.loads(by['needs_work'][0]['undo'] or '{}').get('soz')
+            if target and named and soz:  # "kedi yazısı" deyince hangisi: aynı söz bir daha sorulmaz
+                db.execute('BEGIN IMMEDIATE')
+                anlama.initialize(db)
+                anlama._ogren(db, soz, target)
             if not target and all(r['kind'] == 'paylasim' for r in by['needs_work']):
                 target = _new_work_for_files(db, message, by['needs_work'])
         if target:
             return '\n'.join(run(row, target) for row in by['needs_work'])
+        if len(named) > 1 and kayit is not None:
+            for row in by['needs_work']:
+                mark(row, 'dropped')
+                kayit.append({'kind': row['kind'], 'work': '', 'content': row['content'], 'state': 'needs_work'})
+            return 'Hangisi: ' + ', '.join(f"“{n['etiket']}” {anlama._mi(n['etiket'])}" for n in named[:anlama.COK]) + '?'
     if by['asked'] and _AFFIRM.match(low):
         return '\n'.join(run(row, row['work'] or work) for row in by['asked'])
     if (by['asked'] or by['needs_work']) and _DENY.match(low):

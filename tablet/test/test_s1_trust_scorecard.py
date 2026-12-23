@@ -1,6 +1,7 @@
 """S1 + S2 + S18: güven birimi (tür × platform), her zaman onay listesi, otomatik geri çekme,
 SON_HAL 5a yorum sınıflaması ve oda karnesi."""
 import unittest
+from unittest.mock import patch
 
 import atolye
 import community_sync
@@ -14,6 +15,10 @@ class TrustFixture(unittest.TestCase):
         self.fx = fixtures.WorkflowOperationsTest('test_concurrent_retries_claim_only_one_execution')
         self.fx.setUp()
         self.addCleanup(self.fx.doCleanups)
+        # A8: güvenle gidecek yazıya bir model bakar (test_a8_dini_hukum); burada "dinî hüküm yok" demiş sayılır.
+        look = patch.object(trust_system, 'dini_sor', return_value='yok')
+        self.looked = look.start()
+        self.addCleanup(look.stop)
 
     def post(self, body, platform='x', source_kind='ozel_gun', topic='21 Mart Dünya Şiir Günü'):
         return self.fx.api('/api/karakter-akisi', {
@@ -93,6 +98,10 @@ class TrustLifecycleTests(TrustFixture):
         with atolye.database() as db:
             pub = db.execute('SELECT status FROM publication WHERE id=?', (auto['publication_id'],)).fetchone()
             self.assertEqual(pub['status'], 'Planlandı')
+        # A8: bakan "yok" demediyse (model yok, cevap yok) güven olsa da sahibe gelir.
+        self.looked.return_value = ''
+        self.assertEqual(self.post('Dünya Şiir Günü kutlu olsun 8')['state'], 'pending_approval')
+        self.looked.return_value = 'yok'
         # Another platform is not covered.
         self.assertEqual(self.post('Şiir Günü', platform='instagram')['state'], 'pending_approval')
         # S2 still reaches the owner under trust.

@@ -90,6 +90,8 @@ class KilitTest(unittest.TestCase):
 
     def model(self, prompt):
         self.probe('model: ' + prompt[:60])
+        if 'DİNÎ HÜKÜM DENETİMİ' in prompt:  # A8: onaysız gidecek yanıta bakılır (o da kilitsiz)
+            return 'YOK'
         return f'Model metni {self.calls}.'
 
     def rows(self, sql, *args):

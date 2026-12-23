@@ -643,6 +643,10 @@ def save_publication(db, data, x_account, youtube_account=None, social_accounts=
         title, body = render_publication_template(db, work, due, title, body)
     if mode == 'live' and len(body) > 280:
         raise ValueError('Hazırlanan X gönderisi 280 karakteri aşıyor.')
+    import autonomy_policy  # A11: kitabın dizeleri hangi eserden çıkarsa çıksın sayılır
+    leak = autonomy_policy.check_sealed_book_leak(db, work or '', f'{title}\n{body}')
+    if leak['blocked']:
+        raise ValueError(leak['reason'])
     publication = insert_publication(db, platform, account, title, body, work, asset, due, series, mode)
     if copy_source:
         db.execute('INSERT INTO publication_copies VALUES (?,?)', (publication, copy_source))

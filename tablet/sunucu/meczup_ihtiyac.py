@@ -30,6 +30,7 @@ OTHER = {'campaign_result': 'kampanya_sonuc', 'publication_link': 'elle_yayin',
          'mail_recipients': 'eposta_teslim',  # GEL-026-D1: e-postanın alıcıları
          'inner_silence': 'istasyon_isleri',  # GEL-026-D4: kayıt içi uzun sessizlik kısaltılsın mı
          'release_rights': 'hak_kapisi',  # yol haritası 27: yayından önce dış dosyanın kaynağı ve lisansı
+         'book_text': 'kitap_metni',  # A9/C6: bu metin kitabından mı (cevaba kadar ücretsiz modele gitmez)
          'budget_overage': 'butce_asimi',  # L5: aylık model bütçesi doldu, aşımı Meczup sorar
          'backup_password': 'yedek_sorusu', 'backup_google': 'yedek_sorusu'}  # L9: gece yedeğinin eksiğini Meczup sorar
 
@@ -370,6 +371,12 @@ def items(db, work=''):
                         'question': 'Meczup soruyor', 'created': need['created'], 'goal': 'Model bütçesi',
                         'apply_label': f"{need['answer'] or 5} $ aç", 'needs_answer': False,
                         'optional_answer': True})
+            continue
+        if need['kind'] == 'book_text':  # A9/C6: "Hayır" yalnız sorulan metni ücretsiz modele açar
+            out.append({'kind': 'owner_need', 'id': need['id'], 'need_kind': need['kind'], 'work': need['work'],
+                        'work_title': titles.get(need['work'], ''), 'title': need['text'][:200], 'from': 'Meczup',
+                        'question': 'Meczup soruyor', 'created': need['created'], 'goal': 'Kitap koruması',
+                        'apply_label': 'Evet, kitabımdan', 'needs_answer': False})
             continue
         if need['kind'] in ('backup_password', 'backup_google'):  # L9: gizli kutu / Google'ı bağla (yalnız tablette)
             out.append({'kind': 'owner_need', 'id': need['id'], 'need_kind': need['kind'], 'work': '',

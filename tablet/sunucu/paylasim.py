@@ -6,14 +6,15 @@ sessizce son esere bağlanmaz: bir kenarda bekler ve Meczup tek satırla “Hang
 cevabı (eser adı) ``sohbet_eylem.pending_reply`` ile 0 token sonuçlanır; dosya o anda esere girer.
 """
 import json
+import re
 import shutil
 import time
 from datetime import datetime
 
+import anlama
 import meczup_ihtiyac
 import meczup_routing
 import sohbet_eylem
-import work_context
 import workspace_tools as studio
 
 FOLDER = 'paylasim-bekleyen'
@@ -29,10 +30,11 @@ def choose_work(db, name):
     if asked and asked[0]['work'] in ids:
         return asked[0]['work']
     found = (meczup_routing.conversation_work(db, works=works) or {}).get('work')
+    said = anlama.adiyla(db, re.sub(r'\.\w{2,5}$|[\W_]+', ' ', str(name or '')), works)  # A10: dosyanın adı da bir sözdür
+    named = {i['work'] for i in said['eserler'] or said['belki']}
     if found in ids:
-        return found
-    hit = meczup_routing.match_work(work_context.folded(name), works)
-    return hit['id'] if hit else ''
+        return found if not named or found in named else ''  # adı başka eseri söylüyor: Meczup sorar
+    return named.pop() if len(named) == 1 else ''
 
 
 def _held_dir(root):
@@ -141,7 +143,7 @@ def release(root, content):
 # neyi tanıdığını söyler ve ne yapılacağını sorar; sahip bir sonraki mesajında doğal dille söyler. Bağlantı bir
 # esere sessizce bağlanmaz.
 TEXT_MAX = 4000
-_URL = __import__('re').compile(r'https?://[^\s<>"]+')
+_URL = re.compile(r'https?://[^\s<>"]+')
 _SITES = (('youtube.com', 'YouTube'), ('youtu.be', 'YouTube'), ('x.com', 'X'), ('twitter.com', 'X'),
           ('instagram.com', 'Instagram'), ('tiktok.com', 'TikTok'), ('threads.net', 'Threads'),
           ('threads.com', 'Threads'), ('spotify.com', 'Spotify'), ('suno.com', 'Suno'))

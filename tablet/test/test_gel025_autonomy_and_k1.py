@@ -13,6 +13,7 @@ from unittest.mock import patch
 import atolye
 from sahte_model import setUpModule, tearDownModule  # noqa: F401 · L4: zincir mekaniği sahte modelle
 import autonomy_policy
+import workspace_tools as studio
 import personal_runtime
 import test_workflow_operations as fixtures
 from test_gel022 import identity
@@ -78,8 +79,11 @@ class Gel025AutonomyAndK1Tests(unittest.TestCase):
             self.assertEqual((suno['tier'], suno['decision']), (2, 'auto'))
 
             # K4 Ek B: Routine comment -> Meczup approves; Political/Sensitive -> NEVER banned, routed to owner!
-            routine = autonomy_policy.classify_action(db, 'routine_comment_reply', text='Çok güzel olmuş, emeğinize sağlık!')
+            routine = autonomy_policy.classify_action(db, 'routine_comment_reply', text='Çok güzel olmuş, emeğinize sağlık!', din='yok')
             self.assertEqual(routine['decision'], 'meczup_approved')
+            # A8: yanıta bakılmadıysa rutin olsa da sahibe gelir.
+            self.assertEqual(autonomy_policy.classify_action(
+                db, 'routine_comment_reply', text='Çok güzel olmuş, emeğinize sağlık!')['decision'], 'owner_required')
 
             political = autonomy_policy.classify_action(db, 'routine_social_post', text='Seçim gündemi ve meclis tartışmaları üzerine notlar.')
             self.assertEqual(political['sensitivity'], 'sensitive')
@@ -132,7 +136,13 @@ class Gel025AutonomyAndK1Tests(unittest.TestCase):
 
     def test_k4_work_poem_toggle_and_k13_sealed_book_leak_guard(self):
         # 3 Aralık kitap kuralı: adı kitapla ilgili eser tam metni görür (yalnız ücretli kanal),
-        # kamuya açık metinde dize sınırı sürer.
+        # kamuya açık metinde dize sınırı sürer. A9: koruma eserin adına değil, içindeki metne bakar.
+        info = self.fx.api('/api/otonomi-kurallari?work=' + self.work)
+        self.assertFalse(info['work_permission']['paid_channel_only'])
+        with atolye.database() as db:
+            db.execute('''INSERT INTO document_versions(work,version,title,body,source,author,state,review,files,created)
+                          VALUES (?,1,'Son hal',?,'{}','Meczup','Düzenleme','','[]',?)''',
+                       (self.work, 'Gece iner pencereme ağır ağır\nEşikte bekler eski bir gölge', studio.stamp()))
         info = self.fx.api('/api/otonomi-kurallari?work=' + self.work)
         self.assertTrue(info['work_permission']['allow_full_text_ai'])
         self.assertTrue(info['work_permission']['sealed_book_shield'])

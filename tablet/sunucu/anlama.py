@@ -149,9 +149,10 @@ def an(message, items, *, sinir=None):
         end = head if head is not None else last
         while end + 1 < len(words) and _bicim(words[end + 1][0]) and re.fullmatch(r'eser\w*|iş\w*', words[end + 1][0]):
             end += 1
+            durum = durum or bool(re.fullmatch(r'(?:eser|iş)[ıi]n\w*', words[end][0]))  # "kedi yazısı eserinde"
         if head is None and end + 1 < len(words) and re.fullmatch(r'(?:eser|iş)[ıi]n\w*', words[end + 1][0]):
             end += 1
-            belli = True
+            belli = durum = True
         full = max((work_context.folded(f['title']).strip() for f in found), key=len)
         start, stop = words[hits[0]][2], words[end][3]
         at = said.find(full) if len(full) >= 3 and len(said) == len(str(message)) else -1
@@ -241,17 +242,21 @@ def isler(db, conversation='meczup'):
     return out
 
 
+def _eserler(db, works):
+    """Eserler, içlerinde verilmiş işlerin sözleriyle (bir eser birkaç işle birkaç kez geçer)."""
+    goals = {}
+    if db is not None and chain_keeper._has(db, 'hierarchy_chains'):
+        for row in db.execute("SELECT work,goal FROM hierarchy_chains WHERE state!='removed' ORDER BY updated DESC LIMIT 400"):
+            goals.setdefault(row['work'], []).append(chain_voice._goal_text(db, row['goal']))
+    return [{'run': '', 'work': w['id'], 'title': w['title'], 'goal': g, 'etiket': etiket(w['title'])}
+            for w in works for g in dict.fromkeys(goals.get(w['id']) or [''])]
+
+
 def eser(db, goal, works, now=None):
     """A12: "sokak kedileri yazısını İngilizceye çevir" — üstünden kaç gün geçmiş olursa olsun, az çok adıyla anılan
     eser(ler). Yalnız var olan bir şeyi anlatan söz sayılır ("yazısını"); "kediler üzerine bir yazı" yeni iştir.
     Birden çok eser uyuyorsa az önce konuşulan, yoksa defterdeki; o da yoksa hepsi döner (Meczup sorar)."""
-    goals = {}
-    if chain_keeper._has(db, 'hierarchy_chains'):
-        for row in db.execute("SELECT work,goal FROM hierarchy_chains WHERE state!='removed' ORDER BY updated DESC LIMIT 400"):
-            goals.setdefault(row['work'], []).append(chain_voice._goal_text(db, row['goal']))
-    items = [{'work': w['id'], 'title': w['title'], 'goal': g, 'etiket': etiket(w['title'])}
-             for w in works for g in dict.fromkeys(goals.get(w['id']) or [''])]
-    found = an(goal, items)
+    found = an(goal, _eserler(db, works))
     if not found['bulunan'] or not found['durum']:
         return {'eserler': [], 'soz': ''}
     both = found['diger'] if found['birlikte'] else []
@@ -260,6 +265,57 @@ def eser(db, goal, works, now=None):
         recent = (meczup_routing.conversation_work(db, now=now, works=works) or {}).get('work')
         hits = [i for i in hits if i['work'] == recent] or _defterden(db, found['soz'], hits) or hits
     return {'eserler': hits, 'soz': found['soz']}
+
+
+def adiyla(db, soz, works, *, ad=False, now=None):
+    """A10: karar ya da kayıt hangi esere? → {'eserler','belki','soz','bilinmeyen'}.
+
+    ``ad=False``: sahibin cümlesi ("Sokak kedileri eserinde yazılar kısa olsun"). ``eserler``: adıyla ya da "yazısında"
+    gibi var olan bir şeyi anlatan sözle anılan; ``belki``: konusu tutan ama eser diye anılmayan. ``ad=True``: söz eserin
+    adının kendisidir (Meczup'un yazdığı ad, "hangi esere?" sorusunun cevabı); sözün konusunun **bütünü** eserde geçmeli
+    ("Deniz Otel", "Deniz feneri" değildir)."""
+    works = list(works)
+    items = _eserler(db, works)
+    empty = {'eserler': [], 'belki': [], 'soz': '', 'bilinmeyen': ''}
+
+    def tek(hits, said):
+        hits = list({i['work']: i for i in hits}.values())
+        if len(hits) > 1 and db is not None:
+            recent = (meczup_routing.conversation_work(db, now=now, works=works) or {}).get('work')
+            hits = [i for i in hits if i['work'] == recent] or _defterden(db, said, hits) or hits
+        return hits
+    exact = [w['id'] for w in meczup_routing._named(work_context.folded(soz), works) if ad or not w.get('auto') or _konu(w['title'])]
+    if exact:
+        hits = tek([i for i in items if i['work'] in exact], '')
+        joined = not ad and len(hits) == 1 and re.search(
+            r'(?:^|\W)' + re.escape(kucuk(hits[0]['title'])) + r"(?:['’]\w+)?\s*(?:,|ve\s|ile\s)(.*)", kucuk(soz))
+        if joined:  # "Eşik ve bültende": ikincisi de anılıyor; yalnız birine yazılmaz
+            other = adiyla(db, joined.group(1), [w for w in works if w['id'] != hits[0]['work']])
+            hits += other['eserler'] or other['belki']
+        return {**empty, 'eserler': hits}
+    if ad:
+        words = [w for w in _konu(soz) if w not in _DOLGU and w not in _BELIRTEC and not _DEGISIM.match(w)]
+        plain = not re.search('[çğıöşü]', kucuk(soz))
+        hits = [i for i in items if words and all(
+            any(ayni(w, n) or plain and ayni(w, work_context.folded(n)) for n in name['ad'] + name['hedef'])
+            for name in [_ad(i['title'], i['goal'])] for w in words)]
+        forms = [w for w, _, _, _ in kelimeler(soz) if _bicim(w)]
+        shaped = [i for i in hits if any(ayni(f, b) for f in forms for b in _ad(i['title'], i['goal'])['bicim'])]
+        return {**empty, 'eserler': tek(shaped or hits, ' '.join(words)), 'soz': ' '.join(words)}
+    found = an(soz, items)
+    if found['bulunan'] and found['durum']:
+        both = found['diger'] if found['birlikte'] else []
+        hits = tek(found['bulunan'], found['soz']) if not both else list({i['work']: i for i in found['bulunan'] + both}.values())
+        return {**empty, 'eserler': hits, 'soz': found['soz']}
+    nameless = {w['id'] for w in works if w.get('auto') and not _konu(w['title'])}  # Atölye'nin "Kapak" dediği iş
+    maybe = list({i['work']: i for i in found['bulunan'] if i['work'] not in nameless}.values())
+    said = [w for w, _, _, _ in kelimeler(soz)]
+    if len(maybe) == 1 and any(
+            re.search(r'[dt][ae]$', w) for w in found['soz'].split() if not _bicim(w)) and all(
+            any(ayni(w, n) for w in said) for n in _konu(maybe[0]['title'])):
+        return {**empty, 'eserler': maybe, 'soz': found['soz']}  # "Eşikte", "taş ocaklarında": adın bütünü, "-de" ile
+    return {**empty, 'belki': maybe, 'soz': found['soz'],
+            'bilinmeyen': found['bilinmeyen']}
 
 
 # ------------------------------------------------------------------ defter

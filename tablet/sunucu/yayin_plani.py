@@ -196,7 +196,7 @@ def plan(db, root, run_id, round_no, *, requested=None, title=''):
     if not entries:
         refusal = ('Bunu paylaşıma vermedim: ' + ', '.join(f'{DATIVE.get(p, p)} {why}' for p, why in skipped)
                    + f'; elimdeki {KIND_WORDS.get(kind, "bir iş")}.')
-    return {'kind': kind, 'entries': entries, 'skipped': skipped, 'refusal': refusal}
+    return {'kind': kind, 'entries': entries, 'skipped': skipped, 'refusal': refusal, 'metin': found['text']}
 
 
 def kind_word(kind):

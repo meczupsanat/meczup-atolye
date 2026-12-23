@@ -806,6 +806,14 @@ def _gemini_ok_for(db, work, api_key):
     return not autonomy_policy.text_protected(db, work) or autonomy_policy.paid_gemini_ready()
 
 
+def _no_model_reason(db, work, api_key):
+    """A9: iş durduysa nedeni doğru söylenir: model bağlı ama metin kitaptan (ya da kitaptan mı, bilinmiyor)."""
+    if (api_key or model_gateway.listing(db)) and autonomy_policy.text_protected(db, work):
+        import kitap_metni
+        return kitap_metni.bekleme_nedeni(db, work)
+    return NO_MODEL
+
+
 AGENT_ROLE_TEXT = {
     'solo': "Oda bu iş için yalnız seni seçti: somut ve uygulanabilir teslimi doğrudan yaz.",
     'draft': ("Oda bu iş için {chain} seçti; sen taslağı yazıyorsun. Kendi uzmanlığınla somut teslimi yaz; "
@@ -1384,6 +1392,8 @@ def resume_waiting_stage(db, root, run, position, operation, args):
                            int(args.get('total', position + 1)), ctx,
                            revision_note=args.get('revision_note', ''), keep_text=args.get('keep_text', ''))
     if not ops or ops[0]['tool'] == 'model_wait':
+        if ops:  # neden değişmiş olabilir (sahip "evet, kitabımdan" dedi, anahtar bağlandı ama bütçe yok)
+            args['reason'] = ops[0]['args']['reason']
         return False
     generation = str(operation.get('generation') or '1')
     db.execute('DELETE FROM personal_tool_operations WHERE run=? AND position=? AND ordinal=?',
@@ -1526,7 +1536,7 @@ def stage_operations(db, root, work_id, st, goal_text, idx, total, ctx, *, revis
         return [{'tool': 'specialist_synthesis', 'args': args}]
     if not ops:
         # L4 (K1): şablon teslim yok. Aşama bekler; modele (ya da bütçeye) ulaşınca kendisi kurulur.
-        reason = NO_BUDGET if provider_cfg is not None else NO_MODEL
+        reason = NO_BUDGET if provider_cfg is not None else _no_model_reason(db, work_id, ctx.get('api_key', ''))
         args = {'_creative_preferences': pref, '_stage_meta': dict(st), 'goal_text': goal_text,
                 'inherit_previous': inherits, 'idx': idx, 'total': total, 'reason': reason}
         if revision_note:
@@ -2377,7 +2387,7 @@ def escalate_to_meczup(database, root, data, *, api_key='', default_gemini_model
         pref = project_center.creative_preferences(db, work_id)
         # L4 (K1): model yoksa şablon yerine bekleyen adım; modele ulaşınca kendisi kurulur.
         op_args = {'_creative_preferences': pref, '_stage_meta': dict(new_stage), 'goal_text': reason,
-                   'inherit_previous': True, 'idx': next_pos, 'total': len(stages), 'reason': NO_MODEL}
+                   'inherit_previous': True, 'idx': next_pos, 'total': len(stages), 'reason': _no_model_reason(db, work_id, api_key)}
         tool_name = 'specialist_synthesis' if TEST_STAND_IN else 'model_wait'
         stage_model = picked['model'] if picked['provider'] == 'gemini' else default_gemini_model
         if _gemini_ok_for(db, work_id, api_key) and stage_model and model_usage.is_priced(stage_model):
@@ -2553,7 +2563,7 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
                 now_iso = studio.stamp()
                 for entry in share['entries']:
                     p, pub_body, asset = entry['platform'], entry['body'][:3800], entry['asset']
-                    leak = autonomy_policy.check_sealed_book_leak(db, work_id, pub_body)
+                    leak = autonomy_policy.check_sealed_book_leak(db, work_id, pub_body, kaynak=share['metin'])
                     if leak['blocked']:
                         raise ValueError(leak['reason'])
                     is_video = bool(asset) and yayin_plani._media_kind(

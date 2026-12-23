@@ -380,3 +380,8 @@ Mevcut kişisel oda/iş/teslim çalıştırıcısına kaynak ve sözlük kimlikl
 - **Kişisel Atölye'de gerçek değişiklik:** günlük söz bekleyen işe dokunmaz, yeni emir yeni iştir, yeni konu yeni eser açar, araştırma isteği iştir; kural emin değilse zaten yapılan sohbet çağrısında modele sorulur, karar sahibin; cevabı öğrenilir.
 - **Ticari ürün için olası değer (yalnız fikir):** Dilin yapısından karar veren, emin olmadığında soran niyet katmanı.
 - **Ticari kod durumu:** YAPILMADI.
+
+### 2026-12-23 — Dışarı çıkan yazının ve kitabın kapıları: A8–A11, C6 (ADR-031, PR #56)
+- **Kişisel Atölye'de gerçek değişiklik:** kitap koruması eserin adına değil metne bakar ve bütün çıkışlarda aynıdır; dinî hüküm taşıyan yazı güven olsa da sahibe gelir; karar ve kayıt adı söylenen esere yazılır.
+- **Ticari ürün için olası değer (yalnız fikir):** Yayımlanmamış metni parmak izinden tanıyıp hangi yoldan çıkarsa çıksın tutan koruma.
+- **Ticari kod durumu:** YAPILMADI.

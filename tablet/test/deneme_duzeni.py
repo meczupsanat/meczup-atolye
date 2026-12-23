@@ -23,6 +23,7 @@ import tempfile
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -30,6 +31,7 @@ from pathlib import Path
 SERVER = Path(__file__).resolve().parents[1] / 'sunucu'
 MODELS = ('gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-pro-preview')
 FREE_KEY = 'AIzaSyDENEME-UCRETSIZ-ANAHTAR-0001FREE'  # gerçek anahtar değil
+PAID_KEY = 'AIzaSyDENEME-UCRETLI-ANAHTAR-00002PAID'  # gerçek anahtar değil
 LAUNCH = ("import sys; sys.path.insert(0, sys.argv[1]); import atolye; "
           "atolye.GEMINI_MODELS_URL = sys.argv[2]; atolye.TOKEN = 'deneme-kodu'; "
           "sys.argv = ['atolye', '--port', sys.argv[3], '--data-dir', sys.argv[4]]; atolye.main()")
@@ -80,11 +82,13 @@ def answer(prompt):
 
 class FakeGemini:
     """Yerel taklit. `calls`: modele giden istemler. `delay`: (istem → saniye). `status`: (istem → HTTP kodu).
+    `metin`: (istem → ajanın yazacağı metin ya da ''): işin çıktısı belli bir metin olsun diye.
+    `sohbet`: (sahibin sözü → Meczup'un sohbet cevabı; gizli kayıt satırı burada verilir).
     `niyet`: (sahibin sözü → 'iş' / 'düzelt' / … ya da ''): sohbette niyet sorulunca modelin vereceği karar."""
 
     def __init__(self):
         self.calls, self.delay, self.status, self.lock = [], None, None, threading.Lock()
-        self.niyet = None
+        self.niyet = self.metin = self.din = self.sohbet = None
         outer = self
 
         class Handler(http.server.BaseHTTPRequestHandler):
@@ -107,13 +111,21 @@ class FakeGemini:
                 if action.startswith('countTokens'):
                     return self._send(200, json.dumps({'totalTokens': len(prompt) // 4}).encode())
                 with outer.lock:
-                    outer.calls.append({'model': model, 'prompt': prompt})
+                    outer.calls.append({'model': model, 'prompt': prompt,
+                                        'ucretsiz': self.headers.get('x-goog-api-key') == FREE_KEY})
                 if outer.delay:
                     time.sleep(outer.delay(prompt) or 0)
                 code = (outer.status(prompt) if outer.status else 200) or 200
                 if code != 200:
                     return self._send(code, b'{}')
                 text = answer(prompt)
+                if 'DİNÎ HÜKÜM DENETİMİ' in prompt:  # güvenle gidecek paylaşım: `din(istem)` → 'VAR' / 'YOK' / ''
+                    text = outer.din(prompt) if outer.din else 'YOK'
+                own = outer.metin(prompt) if outer.metin and _text(prompt) in text else ''
+                if own:
+                    text = text.replace(_text(prompt), own)
+                heard = outer.sohbet and "Sen Meczup'sun" in prompt and re.search(r'"yeni_mesaj":(".*?(?<!\\\\)")', prompt)
+                text = (outer.sohbet(json.loads(heard.group(1))) if heard else '') or text
                 said = outer.niyet and '⟦istek|' in prompt and re.search(r'"yeni_mesaj":(".*?(?<!\\\\)")', prompt)
                 wish = outer.niyet(json.loads(said.group(1))) if said else ''
                 if wish:
@@ -198,6 +210,23 @@ class Atolye:
         return self.api('/api/meczup-sohbet', {
             'mode': 'gemini' if self.key else 'local', 'message': message, 'request_id': secrets.token_hex(16),
             'include_shared': True, 'auto_intent': True, 'k4_direct': True})
+
+    def eser(self, title, kind='Diğer', rooms=('Redaktör',)):
+        """Sahibin eser açması (ekrandaki aynı işlem). Döner: eser kimliği."""
+        return self.api('/api/eser', {'title': title, 'kind': kind, 'rooms': list(rooms)})['id']
+
+    def yukle(self, work, name, text):
+        """Sahibin esere dosya yüklemesi (ekrandaki aynı işlem)."""
+        body = text if isinstance(text, bytes) else text.encode()
+        request = urllib.request.Request(
+            f'http://127.0.0.1:{self.port}/api/eser-dosya?' + urllib.parse.urlencode({'work': work, 'name': name}), data=body,
+            headers={'Authorization': 'Bearer deneme-kodu', 'Content-Type': 'application/octet-stream'})
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open(request, timeout=60) as reply:
+            return json.loads(reply.read())['id']
+
+    def ucretli_anahtar(self):
+        return self.api('/api/gemini-oturum', {'slot': 'paid', 'key': PAID_KEY, 'remember': False})
 
     def oku(self, sql, *args):
         """Yalnız okur."""

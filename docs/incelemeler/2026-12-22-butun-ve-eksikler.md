@@ -18,10 +18,10 @@ Durum sütunu iş bitince güncellenir. "Açık" = denemesi bugün kalıyor.
 | A5 | Yeni konu eski esere yapışıyor (25 ilgisiz emrin 13'ü) | Denemesi geçti, 23 Aralık (`test_a5_yeni_konu.py`) |
 | A6 | Parola sorusu açıkken uzun tek kelime parola sanılıp siliniyor | Denemesi geçti, 23 Aralık (`test_a6_parola.py`) |
 | A7 | Meczup getirdiği sonucun metnini görmüyor | Denemesi geçti, 23 Aralık (`test_a7_sonucun_metni.py`) |
-| A8 | Dinî hüküm cümlesi onaya düşmüyor | Açık |
-| A9 | Adında "şiir" ya da "kitap" geçen her iş sahibin kitabı sayılıyor | Açık |
-| A10 | Karar, adı söylenen esere değil başka esere yazılabiliyor | Açık |
-| A11 | Kitap koruması metne değil eserin adına bakıyor | Açık |
+| A8 | Dinî hüküm cümlesi onaya düşmüyor | Denemesi geçti, 23 Aralık (`test_a8_dini_hukum.py`) |
+| A9 | Adında "şiir" ya da "kitap" geçen her iş sahibin kitabı sayılıyor | Denemesi geçti, 23 Aralık (`test_a9_kitap_korumasi.py`) |
+| A10 | Karar, adı söylenen esere değil başka esere yazılabiliyor | Denemesi geçti, 23 Aralık (`test_a10_dogru_eser.py`) |
+| A11 | Kitap koruması metne değil eserin adına bakıyor | Denemesi geçti, 23 Aralık (`test_a9_kitap_korumasi.py`) |
 | A12 | Birkaç saat sonra az çok adıyla anılan eser tanınmıyor | Denemesi geçti, 23 Aralık (`test_a12_ertesi_gun.py`) |
 | A13 | Günlük emirlerin yarıya yakını emir sayılmıyor | Denemesi geçti, 23 Aralık (`test_a13_emir.py`) |
 | A14 | Birden çok iş beklerken adı söylenene değil en son gelene işlem yapılıyor | Denemesi geçti, 23 Aralık (`test_a14_hangi_is.py`) |
@@ -54,7 +54,7 @@ Durum sütunu iş bitince güncellenir. "Açık" = denemesi bugün kalıyor.
 | C3 | Kendi kütüphanesine bakma yalnız iki odada |
 | C4 | Tek düzeltmeden çıkan ders eserde kalıyor |
 | C5 | Kabul sihirbazı uzun ve eski ölçüte bağlı |
-| C6 | Sohbete yapıştırılan kitap metni ücretsiz modele gidiyor |
+| C6 | Sohbete yapıştırılan kitap metni ücretsiz modele gidiyor. Denemesi geçti, 23 Aralık (`test_a9_kitap_korumasi.py`) |
 | C7 | Düzeltmede önceki metin gereksiz yere yeniden gidiyor |
 | C8 | Sıfırdan resim çizen yol yok |
 | C9 | Meczup'un karakterinin dayanağı sahibin malzemesini bekliyor |

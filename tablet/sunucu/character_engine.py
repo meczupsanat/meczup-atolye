@@ -772,7 +772,7 @@ def render_meczup_vertical_card(db, root, title, body, *, platform, work=''):
     return {'asset_id': asset_id, 'kind': 'svg_card', 'name': name, 'size': len(svg_bytes)}
 
 
-def generate_post(db, data, *, model_call=None, root=None):
+def generate_post(db, data, *, model_call=None, root=None, denetci=None):
     """Generate proactive character/agenda posts (single LLM call across multi-platform targets + Kurgu 9:16 visual card/MP4)."""
     topic = studio.field(data, 'topic', 400)
     _PLAT_MAP = {'x': 'X', 'youtube': 'YouTube', 'instagram': 'Instagram', 'tiktok': 'TikTok'}
@@ -822,6 +822,19 @@ def generate_post(db, data, *, model_call=None, root=None):
                    or _compose_post_text(topic, platform, fmt, route_info, model_call=model_call))
         for platform, fmt in platform_formats
     }
+
+    def classify(platform, body, din=''):
+        # K4 sensitivity + approval tier classification (NEVER bans political/sensitive topics!)
+        return autonomy_policy.classify_action(
+            db, 'routine_social_post', work=work, text=f'{topic}\n{body}',
+            sensitivity=studio.field(data, 'sensitivity', 20, False),
+            platform=platform, content_type=content_type, room=route_info['room'],
+            agent=route_info['agent'], category=special_category, din=din,
+        )
+
+    # A8: güvenle kendiliğinden gidecek yazılara yayından önce bakılır (tek çağrı; yazma başlamadan, kilitsiz).
+    going = [body for platform, body in bodies.items() if classify(platform, body).get('din_bekler')]
+    din = trust_system.dini_sor(_unlocked(db, denetci) or model_call, going) if going else ''
     suggestion = _track_uncovered_domain(db, route_info, topic)
 
     for platform, fmt in platform_formats:
@@ -831,19 +844,12 @@ def generate_post(db, data, *, model_call=None, root=None):
             poll_options = [ln.lstrip('-• ').strip()[:60] for ln in body.splitlines()[1:] if ln.strip().startswith(('-', '•'))][:4]
         title = (studio.field(data, 'title', 110, False) or topic[:100]).strip()
 
-        # K13 full-poem leak guard if linked to sealed book
-        if work:
-            leak = autonomy_policy.check_sealed_book_leak(db, work, body)
-            if leak['blocked']:
-                raise ValueError(leak['reason'])
+        # K13, A11: kitabın dizeleri hangi eserden (ya da esersiz) çıkarsa çıksın sayılır
+        leak = autonomy_policy.check_sealed_book_leak(db, work, body)
+        if leak['blocked']:
+            raise ValueError(leak['reason'])
 
-        # K4 sensitivity + approval tier classification (NEVER bans political/sensitive topics!)
-        pol_decision = autonomy_policy.classify_action(
-            db, 'routine_social_post', work=work, text=f'{topic}\n{body}',
-            sensitivity=studio.field(data, 'sensitivity', 20, False),
-            platform=platform, content_type=content_type, room=route_info['room'],
-            agent=route_info['agent'], category=special_category,
-        )
+        pol_decision = classify(platform, body, din)
         trust_info = pol_decision.get('trust') or {}
         provider = social_accounts.PROVIDER_BY_PLATFORM.get(platform, '')
         acc = (
@@ -923,6 +929,9 @@ def _schedule_publication(db, platform, account_id, title, body, scheduled_for='
     Video-required platforms (YouTube/Instagram/TikTok) use automatic upload mode ONLY when a real .mp4
     asset is attached; otherwise fall back safely to 'manual' so start_social_publication never crashes.
     """
+    leak = autonomy_policy.check_sealed_book_leak(db, work, body)  # sonradan düzeltilen metin de
+    if leak['blocked']:
+        raise ValueError(leak['reason'])
     due = scheduled_for or (datetime.now(timezone.utc) + timedelta(minutes=15)).isoformat()
     mode = social_accounts.OAUTH_PROVIDERS[social_accounts.PROVIDER_BY_PLATFORM[platform]]['mode']
     if platform == 'X' and account_id:
@@ -2961,7 +2970,7 @@ def _deliver_route(db, ev, route, *, posts_left, pitches_left, platform, free_mo
                     'source_kind': 'gundem_otomatik', 'sensitivity': det_sens, 'work': route['work'],
                     'source_evidence': f"agenda_event:{ev['event_key']} · {ev['url']}"[:495],
                     'pipeline_trace': trace,
-                }, model_call=None, root=root)
+                }, model_call=None, root=root, denetci=free_model_call)
                 out['posts'].extend(res.get('posts') or [])
             yayin_plani.note_skips(db, [(p, 'tutmadı') for p, why in skipped if 'tutmadı' in why], 'gundem')
     if pitch and not pending:
@@ -3249,7 +3258,7 @@ def agenda_research_cycle(
                     'work': target_work['id'] if target_work else '',
                     'source_evidence': f"{post_marker} · {ev['url']}"[:495],
                     'pipeline_trace': pipe['pipeline_trace'],
-                }, model_call=None, root=root)
+                }, model_call=None, root=root, denetci=research_model_call)
                 if res.get('posts'):
                     posts_today += 1
                     result['posts_created'] += len(res['posts'])

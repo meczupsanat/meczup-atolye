@@ -362,11 +362,17 @@ def _answer_comments(db, data_dir, ids, *, model_call=None, send_live=False, tok
             added.append(row)
             continue
         content_type = trust_system.comment_content_type(cat)
-        decision = autonomy_policy.classify_action(
-            db, 'routine_comment_reply', text=body, reply_text=reply_text, sensitivity=row['sensitivity'],
-            platform=platform, content_type=content_type, room='social',
-            agent='Sosyal Medya Koordinatörü',
-            category='business' if cat == 'business' else ('negative' if cat == 'negative' else ''))
+        def classify(din):
+            return autonomy_policy.classify_action(
+                db, 'routine_comment_reply', text=body, reply_text=reply_text, sensitivity=row['sensitivity'],
+                platform=platform, content_type=content_type, room='social',
+                agent='Sosyal Medya Koordinatörü',
+                category='business' if cat == 'business' else ('negative' if cat == 'negative' else ''), din=din)
+        # A8: hiç model yokken yanıt Atölye'nin sabit teşekkür cümlesidir; modelin yazdığına ayrıca bakılır.
+        decision = classify('yok' if model_call is None else '')
+        if decision.get('din_bekler'):
+            db.commit()
+            decision = classify(trust_system.dini_sor(model_call, [reply_text]))
         trust_info = decision.get('trust') or {}
         if cat == 'business' and not any(r['key'] == 'yazisma' for r in trust_info.get('reasons', [])):
             decision = {**decision, 'tier': 3, 'decision': 'owner_required',
@@ -411,6 +417,9 @@ def _answer_comments(db, data_dir, ids, *, model_call=None, send_live=False, tok
 def _send_reply(db, data_dir, row, reply_text, *, send_live=True, token='', http_call=None):
     """Yanıtı kilit tutmadan gönderir. Döner: (durum, uzak kimlik, hata). Önce "yarıda kaldı" yazılır: süreç tam bu
     anda kapanırsa yanıt ikinci kez gönderilmez."""
+    leak = autonomy_policy.check_sealed_book_leak(db, '', reply_text)  # A11: yanıt da kamuya çıkar
+    if leak['blocked']:
+        return 'reply_error', '', leak['reason'][:300]
     provider = social_accounts.PROVIDER_BY_PLATFORM.get(row['platform'], row['platform'].lower())
     db.execute("UPDATE live_comments SET draft_reply=?,state='reply_error',error=?,updated=? WHERE id=?",
                (reply_text, SENDING, studio.stamp(), row['id']))
