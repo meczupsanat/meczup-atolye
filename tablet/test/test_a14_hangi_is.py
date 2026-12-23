@@ -55,6 +55,14 @@ class Ad(unittest.TestCase):
         for message in UNRELATED:
             self.assertEqual(anlama.an(message, items)['bulunan'], [], message)
 
+    def test_emrin_kendisi_isin_adi_degildir(self):
+        items = [{'title': meczup_routing.new_work_title(g), 'goal': g} for g in (
+            'sokak kedileri üzerine kısa bir yazı yaz', 'paylaşım takvimi hazırla', 'ek açıklama metni hazırla')]
+        for message, names in (('sokak kedileri yazısını paylaş', ['Sokak kedileri']), ('paylaş', []), ('bunu ekle', []),
+                               ('paylaşım takvimini paylaş', ['Paylaşım takvimi'])):
+            found = anlama.an(message, items)
+            self.assertEqual([anlama.etiket(i['title']) for i in found['bulunan'] + found['diger']], names, message)
+
 
 FENER, TAS, BALIK, KEDI = 'Fener bekçileri', 'Taş ocakları', 'Balık pazarı', 'Sokak kedileri'
 # Fener, taş ocakları, balık pazarı bekliyor; sokak kedileri onaylanmış. (söz, istek ya da 'sor:…', işler)

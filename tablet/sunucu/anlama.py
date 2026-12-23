@@ -112,6 +112,7 @@ def an(message, items, *, sinir=None):
     for item in items:
         name = _ad(item['title'], item.get('goal'))
         hits = [i for i, (w, _, _, _) in enumerate(words) if len(w) >= 3 and w not in _GOSTEREN and not _bicim(w)
+                and not _yayin(w) and not _degisim(w)  # "paylaş" emirdir, "Paylaşım takvimi"nin adı değil
                 and any(esit(w, n) for n in name['ad'] + name['hedef'])]
         full = work_context.folded(item['title']).strip()
         whole = len(full) >= 3 and re.search(r'(?<![a-z0-9])' + re.escape(full) + r'(?![a-z0-9])', said)
