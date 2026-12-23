@@ -335,42 +335,53 @@ def record_advisor_query(db, data):
     }
 
 
-def consult_advisor_if_needed(db, *, work, job_id, session_id, trigger, executing_tier,
-                              decision_summary, option_a, option_b, facts,
-                              model_call=None, live_advisor_model=''):
-    """Bounded advisor bridge: <=8-line prompt, <=120-word answer, max 2/job & 6/session."""
-    if trigger not in ADVISOR_TRIGGERS:
-        return {'consulted': False, 'reason': 'invalid_trigger'}
-    if executing_tier not in ('cheap', 'standard', 'strong'):
-        executing_tier = 'standard'
+ADVISOR_PROMPT = ("Sen sınırlı karar Danışmanısın. Dosya yazma, komut çalıştırma, "
+                  "yalnız A veya B seçeneğinden birini gerekçesiyle EN FAZLA 90 kelimede öner.\n")
+
+
+def advisor_limit(db, job_id, session_id):
+    """Danışman payı dolduysa nedeni, dolmadıysa ''."""
     per_job = db.execute('SELECT COUNT(*) FROM orchestra_advisor_queries WHERE job=?', (job_id,)).fetchone()[0]
     if per_job >= ADVISOR_MAX_PER_JOB:
-        return {'consulted': False, 'reason': 'job_limit_reached'}
+        return 'job_limit_reached'
     per_session = db.execute('SELECT COUNT(*) FROM orchestra_advisor_queries WHERE session_id=?', (session_id,)).fetchone()[0]
-    if per_session >= ADVISOR_MAX_PER_SESSION:
-        return {'consulted': False, 'reason': 'session_limit_reached'}
+    return 'session_limit_reached' if per_session >= ADVISOR_MAX_PER_SESSION else ''
 
+
+def advisor_question(decision_summary, option_a, option_b, facts):
     def _line(txt, limit=180):
         return ' '.join(str(txt or '').split())[:limit] or '-'
 
-    question = '\n'.join([
+    return '\n'.join([
         f"Karar: {_line(decision_summary, 200)}",
         f"A: {_line(option_a, 140)}",
         f"B: {_line(option_b, 140)}",
         f"Bildiklerim: {_line(facts, 220)}",
     ])
+
+
+def consult_advisor_if_needed(db, *, work, job_id, session_id, trigger, executing_tier,
+                              decision_summary, option_a, option_b, facts,
+                              model_call=None, live_advisor_model=''):
+    """Bounded advisor bridge: <=8-line prompt, <=120-word answer, max 2/job & 6/session.
+    A16: yazma işlemi sürerken modele çıkılmaz; çağıran cevabı önceden alıp ``model_call`` ile verir. Cevap yoksa
+    danışılmamış sayılır, yerine hazır cümle konmaz."""
+    if trigger not in ADVISOR_TRIGGERS:
+        return {'consulted': False, 'reason': 'invalid_trigger'}
+    if executing_tier not in ('cheap', 'standard', 'strong'):
+        executing_tier = 'standard'
+    limited = advisor_limit(db, job_id, session_id)
+    if limited:
+        return {'consulted': False, 'reason': limited}
+    question = advisor_question(decision_summary, option_a, option_b, facts)
     raw_answer = ''
     if callable(model_call):
-        prompt = (
-            "Sen sınırlı karar Danışmanısın. Dosya yazma, komut çalıştırma, "
-            "yalnız A veya B seçeneğinden birini gerekçesiyle EN FAZLA 90 kelimede öner.\n" + question
-        )
         try:
-            raw_answer = str(model_call(prompt) or '').strip()
+            raw_answer = str(model_call(ADVISOR_PROMPT + question) or '').strip()
         except Exception:
             raw_answer = ''
     if not raw_answer:
-        raw_answer = f"Öneri A: {_line(option_a, 120)} (2 düzeltme turu sonrası odak daraltma en güvenli yoldur)."
+        return {'consulted': False, 'reason': 'no_answer'}
     words = raw_answer.split()
     if len(words) > ADVISOR_MAX_ANSWER_WORDS:
         raw_answer = ' '.join(words[:ADVISOR_MAX_ANSWER_WORDS - 1]) + '…'

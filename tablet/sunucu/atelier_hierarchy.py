@@ -2415,7 +2415,70 @@ def escalate_to_meczup(database, root, data, *, api_key='', default_gemini_model
             'model': new_stage.get('model') or '', 'state': 'running'}
 
 
-def decide_owner_package(database, root, data, *, api_key='', default_gemini_model='', model_resolver=None, advisor_call=None, wake_event=None):
+def _restart_position(all_steps, target_room, note):
+    """Düzeltmenin başladığı aşama: söylenen oda, notta geçen oda/ajan ya da son aşama."""
+    restart_pos = len(all_steps) - 1
+    if target_room:
+        found = next((i for i, s in enumerate(all_steps) if s['room'] == target_room), None)
+        if found is not None:
+            restart_pos = found
+    else:
+        low_note = note.lower()
+        for i, s in enumerate(all_steps):
+            r_name = room_files.ROOM_NAMES.get(s['room'], s['room']).lower()
+            if r_name in low_note or s['agent'].lower() in low_note or (
+                s['room'] == 'Müzisyen' and any(k in low_note for k in ('vokal', 'ses', 'gitar', 'piyano', 'aranj', 'tempo', 'koro', 'müzik', 'muzik', 'nakarat'))
+            ) or (
+                s['room'] == 'Kurgu' and any(k in low_note for k in ('sahne', 'görsel', 'kare', 'ışık', 'lamba', 'altyazı', 'video'))
+            ) or (
+                s['room'] == 'Redaktör' and any(k in low_note for k in ('metin', 'dize', 'şiir', 'başlık', 'çeviri', 'yazım'))
+            ):
+                restart_pos = i
+                break
+    return restart_pos
+
+
+def _advisor_need(chain, contract, all_steps, restart_pos, note, new_round):
+    """İki düzeltme turu yetmediyse Danışman'a gidecek soru (en çok 2/iş, 6/oturum); gerekmiyorsa None."""
+    if new_round < 3 or not all_steps or not all_steps[restart_pos].get('job'):
+        return None
+    t_step, stages = all_steps[restart_pos], contract.get('stages') or []
+    exec_tier = str((stages[restart_pos] if restart_pos < len(stages) else {}).get('model_tier') or 'standard')
+    t_room_label = room_files.ROOM_NAMES.get(t_step['room'], t_step['room'])
+    return {'job_id': t_step['job'],
+            'executing_tier': exec_tier if exec_tier in ('cheap', 'standard', 'strong') else 'standard',
+            'decision_summary': f"{t_step['title']} ({new_round}. düzeltme turu): {note[:140]}",
+            'option_a': f"{t_room_label} çıktısını son kullanıcı notuna odaklayıp sadeleştirerek yeniden üret",
+            'option_b': f"{t_room_label} yaklaşımını değiştirip Meczup koordinasyonunda yeni taslak kur",
+            'facts': f"Tur={new_round}, hedef={contract.get('goal', '')[:110]}, önceki_not={(chain['last_feedback'] or '-')[:80]}"}
+
+
+def _ask_advisor_ahead(database, run_id, note, target_room, advisor_call):
+    """A16: Danışman'a, düzeltmenin yazma işlemi başlamadan sorulur (kilit tutulurken modele çıkılmaz).
+    Döner: {istem: cevap}; soru gerekmiyorsa ya da model cevap vermediyse boş."""
+    if not callable(advisor_call) or not note.strip():
+        return {}
+    with database() as db:
+        run = db.execute('SELECT goal,contract FROM personal_runs WHERE id=?', (run_id,)).fetchone()
+        chain = db.execute('SELECT * FROM hierarchy_chains WHERE run=?', (run_id,)).fetchone()
+        if not run or not chain:
+            return {}
+        note, choice_room = toplu_karar.expand(db, run_id, int(chain['revision_round'] or 1), note)
+        all_steps = steps.list_steps(db, run['goal'])
+        need = _advisor_need(chain, json.loads(run['contract']), all_steps,
+                             _restart_position(all_steps, target_room or choice_room, note), note,
+                             int(chain['revision_round']) + 1)
+        if not need or orchestra_ops.advisor_limit(db, need['job_id'], run_id):
+            return {}
+    prompt = orchestra_ops.ADVISOR_PROMPT + orchestra_ops.advisor_question(
+        need['decision_summary'], need['option_a'], need['option_b'], need['facts'])
+    try:
+        return {prompt: str(advisor_call(prompt) or '').strip()}
+    except Exception:
+        return {}
+
+
+def decide_owner_package(database, root, data, *, api_key='', default_gemini_model='', model_resolver=None, advisor_call=None, advisor_model='', wake_event=None):
     """Owner approves the unified Meczup package (with optional K4 single publish+schedule!)
     OR sends a 1-sentence revision down the hierarchy."""
     raw_run = data.get('run') or data.get('run_id') or data.get('chain') or ''
@@ -2423,6 +2486,7 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
     decision = studio.field(data, 'decision', 20)
     note = studio.field({'note': data.get('note') or data.get('feedback') or ''}, 'note', 2000, False)
     target_room = studio.field(data, 'room', 40, False)
+    advice = _ask_advisor_ahead(database, run_id, note, target_room, advisor_call) if decision == 'revise' else {}
 
     with database() as db:
         db.execute('BEGIN IMMEDIATE')
@@ -2566,24 +2630,7 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
                 target_room = choice_room
             # Determine which stage to restart from (explicit room, keyword match, or last stage)
             stages = contract.get('stages') or []
-            restart_pos = len(all_steps) - 1
-            if target_room:
-                found = next((i for i, s in enumerate(all_steps) if s['room'] == target_room), None)
-                if found is not None:
-                    restart_pos = found
-            else:
-                low_note = note.lower()
-                for i, s in enumerate(all_steps):
-                    r_name = room_files.ROOM_NAMES.get(s['room'], s['room']).lower()
-                    if r_name in low_note or s['agent'].lower() in low_note or (
-                        s['room'] == 'Müzisyen' and any(k in low_note for k in ('vokal', 'ses', 'gitar', 'piyano', 'aranj', 'tempo', 'koro', 'müzik', 'muzik', 'nakarat'))
-                    ) or (
-                        s['room'] == 'Kurgu' and any(k in low_note for k in ('sahne', 'görsel', 'kare', 'ışık', 'lamba', 'altyazı', 'video'))
-                    ) or (
-                        s['room'] == 'Redaktör' and any(k in low_note for k in ('metin', 'dize', 'şiir', 'başlık', 'çeviri', 'yazım'))
-                    ):
-                        restart_pos = i
-                        break
+            restart_pos = _restart_position(all_steps, target_room, note)
 
             new_round = int(chain['revision_round']) + 1
             pref = project_center.creative_preferences(db, work_id)
@@ -2597,33 +2644,15 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
             # Bounded Advisor bridge: consult only after 2 unresolved revision rounds (max 2/job, 6/session, <=120 words)
             advisor_result = None
             effective_note = note
-            if new_round >= 3 and all_steps:
-                t_step = all_steps[restart_pos]
-                t_job = t_step.get('job') or ''
-                if t_job:
-                    t_meta = stages[restart_pos] if restart_pos < len(stages) else {}
-                    exec_tier = str(t_meta.get('model_tier') or 'standard')
-                    if exec_tier not in ('cheap', 'standard', 'strong'):
-                        exec_tier = 'standard'
-                    t_room_label = room_files.ROOM_NAMES.get(t_step['room'], t_step['room'])
-                    advisor_result = orchestra_ops.consult_advisor_if_needed(
-                        db,
-                        work=work_id,
-                        job_id=t_job,
-                        session_id=run_id,
-                        trigger='unresolved_after_2_reviews',
-                        executing_tier=exec_tier,
-                        decision_summary=f"{t_step['title']} ({new_round}. düzeltme turu): {note[:140]}",
-                        option_a=f"{t_room_label} çıktısını son kullanıcı notuna odaklayıp sadeleştirerek yeniden üret",
-                        option_b=f"{t_room_label} yaklaşımını değiştirip Meczup koordinasyonunda yeni taslak kur",
-                        facts=f"Tur={new_round}, hedef={contract.get('goal', '')[:110]}, önceki_not={(chain['last_feedback'] or '-')[:80]}",
-                        model_call=advisor_call,
-                        live_advisor_model=default_gemini_model or '',
-                    )
-                    if advisor_result.get('consulted'):
-                        effective_note = f"{note}\n[Danışman yönlendirmesi ({advisor_result['advisor_model']}): {advisor_result['answer']}]"
-                        _log_event(db, run_id, work_id, 'Danışman', 'Meczup', 'room_to_meczup', 'advisor_consult',
-                                   f"Tur {new_round} danışman önerisi ({advisor_result['job_queries_used']}/{advisor_result['job_queries_max']}): {advisor_result['answer'][:280]}")
+            need = _advisor_need(chain, contract, all_steps, restart_pos, note, new_round)
+            if need:
+                advisor_result = orchestra_ops.consult_advisor_if_needed(
+                    db, work=work_id, session_id=run_id, trigger='unresolved_after_2_reviews',
+                    model_call=advice.get, live_advisor_model=advisor_model or default_gemini_model or '', **need)
+                if advisor_result.get('consulted'):
+                    effective_note = f"{note}\n[Danışman yönlendirmesi ({advisor_result['advisor_model']}): {advisor_result['answer']}]"
+                    _log_event(db, run_id, work_id, 'Danışman', 'Meczup', 'room_to_meczup', 'advisor_consult',
+                               f"Tur {new_round} danışman önerisi ({advisor_result['job_queries_used']}/{advisor_result['job_queries_max']}): {advisor_result['answer'][:280]}")
 
             # S25-b: yalnız düzeltilen aşama ve ona (dolaylı da olsa) bağlı aşamalar yeniden koşar;
             # bağımsız teslimler korunur. Bekleme bilgisi olmayan eski zincirde eski davranış (sonrakilerin hepsi).

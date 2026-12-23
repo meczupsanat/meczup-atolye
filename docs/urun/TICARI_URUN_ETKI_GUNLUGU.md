@@ -366,3 +366,7 @@ Mevcut kişisel oda/iş/teslim çalıştırıcısına kaynak ve sözlük kimlikl
 - **Kişisel Atölye'de gerçek değişiklik:** klasörlerin içeriği kalıcı aranabilir dizinde, odalar işe başlarken önce buraya bakar; kaynağı olmayan iddia "doğrulanmalı", zamana bağlı bilgi son geçerlilik tarihli; açık veri kaynakları modelsiz aranır; benzer işler birikince iş sınıfı kendiliğinden belirginleşir ve tek dokunuşla dağıtılır.
 - **Ticari ürün için olası değer (yalnız fikir):** Şablonsuz başlayıp kullanıcının işlerinden kendi sınıflarını çıkaran hafıza.
 - **Ticari kod durumu:** YAPILMADI.
+
+### 2026-12-23 — Düzeltme aşaması: kayıt (ADR-029, ADR-030), A16, A15 (PR #56)
+- **Kişisel Atölye'de gerçek değişiklik:** kararlar ve iki incelemenin özeti depoda; veritabanı kilidi tutulurken modele ve ağa çıkılmaz, model cevap vermeyince kalıp metin yazılmaz; yeni cihaz yedeği kabul eder.
+- **Ticari kod durumu:** Ticari etkisi yok; ticari kod YAPILMADI.

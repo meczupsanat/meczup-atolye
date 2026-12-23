@@ -11,6 +11,7 @@ Pulls real audience comments from connected YouTube, X, Instagram and Threads ac
   trust for that type × platform (S1).
 - `sensitive`, `business`, `negative`: always owner approval.
 """
+from datetime import datetime, timedelta, timezone
 import json
 import re
 from urllib.error import HTTPError
@@ -163,7 +164,13 @@ def account_identity(db, platform, account_id):
     return ''
 
 
+WAITING = 'waiting_model'  # A16: model cevap vermedi; hazır cümle yazılmaz, yanıt bekler
+WAIT_RETRY = timedelta(minutes=10)
+SENDING = 'Gönderim yarıda kaldı; yanıtın çıkıp çıkmadığını platformda kontrol et.'
+
+
 def draft_meczup_reply(platform, author, body, category, *, model_call=None, identity=''):
+    """Model bağlıysa yanıtı o yazar; cevap vermediyse '' (A16). Hazır cümle yalnız hiç model yokken."""
     if model_call is not None:
         who = identity or "Meczup'un kendi sesi (sade, içten, düşünen bir hesap)"
         prompt = (
@@ -174,11 +181,9 @@ def draft_meczup_reply(platform, author, body, category, *, model_call=None, ide
             "Yalnız yanıt metnini döndür (tırnak ya da açıklama ekleme)."
         )
         try:
-            ans = (model_call(prompt) or '').strip()
-            if ans:
-                return ans[:600]
+            return (model_call(prompt) or '').strip()[:600]
         except Exception:
-            pass
+            return ''
     who = f'{author}, ' if author and len(author) <= 32 else ''
     if category == 'routine':
         return f'{who}çok teşekkürler, kulak ve gönül verdiğin için sağ olasın.'
@@ -302,10 +307,10 @@ def send_remote_reply(provider, account_id, token, remote_comment_id, reply_text
 
 def ingest_comments(db, data_dir, *, platform, account_id, items, model_call=None,
                     send_live=False, token='', http_call=None):
-    """Store fetched comments, draft Meczup replies, and apply K4 rule-based auto-reply."""
-    provider = social_accounts.PROVIDER_BY_PLATFORM.get(platform, platform.lower())
+    """Store fetched comments, draft Meczup replies, and apply K4 rule-based auto-reply.
+    A16: yorumlar önce kaydedilir; yanıt yazılırken ve gönderilirken yazma kilidi tutulmaz."""
     now_iso = studio.stamp()
-    added, auto_replied, pending, revoked = [], [], [], []
+    fresh, revoked = [], []
     patterns = trust_system.comment_patterns(db)
     known = trust_system._titles(db)  # L10 (K16): eser ve seri adları kişi adı sayılmaz
 
@@ -314,23 +319,51 @@ def ingest_comments(db, data_dir, *, platform, account_id, items, model_call=Non
         body = str(item.get('body') or '').strip()[:1500]
         if not rcid or not body:
             continue
-        if db.execute(
-            'SELECT 1 FROM live_comments WHERE platform=? AND account_id=? AND remote_comment_id=?',
-            (platform, account_id, rcid),
-        ).fetchone():
-            continue
         author = str(item.get('author') or '').strip()[:100]
         parent_id = str(item.get('parent_post_id') or '').strip()[:120]
         cat, sens, cue_hits = classify_comment(body, patterns, known)
+        cid = studio.identifier()
+        if not db.execute(
+            '''INSERT OR IGNORE INTO live_comments(id,platform,account_id,remote_comment_id,parent_post_id,author,body,
+                 category,sensitivity,state,created,updated) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)''',
+            (cid, platform, account_id, rcid, parent_id, author, body, cat, sens, WAITING, now_iso, now_iso),
+        ).rowcount:
+            continue
         if cat == 'negative' or (cat == 'sensitive' and any(h in ('hakaret', 'küfür', 'şikayet', 'boykot') for h in cue_hits)):
             # S1: olumsuz tepki güvenle giden paylaşıma/yanıta geldiyse o birimde onay geri gelir.
             revoked += trust_system.audience_reaction(db, platform=platform, parent_post_id=parent_id,
                                                       body=body, comment_id=rcid)
-        reply_text = draft_meczup_reply(platform, author, body, cat, model_call=model_call,
-                                        identity=account_identity(db, platform, account_id))
+        fresh.append(cid)
+    return {**_answer_comments(db, data_dir, fresh, model_call=model_call, send_live=send_live, token=token,
+                               http_call=http_call), 'trust_revoked': revoked}
+
+
+def _answer_comments(db, data_dir, ids, *, model_call=None, send_live=False, token='', http_call=None):
+    """Kayıtlı yorumlara yanıt yazar, onay kuralını uygular, onaysız gidecek olanı gönderir. Model cevap vermezse o
+    yorum ve kalanlar bekler (``WAITING``)."""
+    added, auto_replied, pending, waiting = [], [], [], []
+    for cid in ids:
+        row = dict(db.execute('SELECT * FROM live_comments WHERE id=?', (cid,)).fetchone())
+        if waiting:  # model bu turda cevap vermiyor: her yorum için ayrıca beklenmez
+            db.execute('UPDATE live_comments SET updated=? WHERE id=? AND state=?', (studio.stamp(), cid, WAITING))
+            waiting.append(cid)
+            added.append(row)
+            continue
+        # Yorumu bu tur sahiplenir (aynı anda koşan başka bir tur ikinci kez yanıtlamasın).
+        if not db.execute('UPDATE live_comments SET updated=? WHERE id=? AND state=? AND updated=?',
+                          (studio.stamp(), cid, WAITING, row['updated'])).rowcount:
+            continue
+        platform, account_id, body, cat = row['platform'], row['account_id'], row['body'], row['category']
+        identity = account_identity(db, platform, account_id)
+        db.commit()
+        reply_text = draft_meczup_reply(platform, row['author'], body, cat, model_call=model_call, identity=identity)
+        if not reply_text:
+            waiting.append(cid)
+            added.append(row)
+            continue
         content_type = trust_system.comment_content_type(cat)
         decision = autonomy_policy.classify_action(
-            db, 'routine_comment_reply', text=body, reply_text=reply_text, sensitivity=sens,
+            db, 'routine_comment_reply', text=body, reply_text=reply_text, sensitivity=row['sensitivity'],
             platform=platform, content_type=content_type, room='social',
             agent='Sosyal Medya Koordinatörü',
             category='business' if cat == 'business' else ('negative' if cat == 'negative' else ''))
@@ -339,7 +372,6 @@ def ingest_comments(db, data_dir, *, platform, account_id, items, model_call=Non
             decision = {**decision, 'tier': 3, 'decision': 'owner_required',
                         'reason': 'Her zaman onay: ' + trust_system.ALWAYS_LABELS['yazisma'] + ' (iş teklifi)'}
 
-        cid = studio.identifier()
         state = 'pending_approval'
         approved_by = ''
         remote_reply_id = ''
@@ -350,33 +382,18 @@ def ingest_comments(db, data_dir, *, platform, account_id, items, model_call=Non
         if by_trust:
             approved_by = ('Meczup + Sosyal Medya Koordinatörü (denetim)' if content_type == 'yorum_rutin'
                            else 'Meczup (güven: ' + trust_info.get('label', '') + ')')
-            eff_token = token
-            if send_live and not eff_token:
-                try:
-                    eff_token, _ = social_accounts.get_valid_token(db, data_dir, provider, account_id)
-                except (ValueError, RuntimeError):
-                    eff_token = ''
-            if send_live and eff_token:
-                try:
-                    remote_reply_id = send_remote_reply(provider, account_id, eff_token, rcid, reply_text, http_call=http_call)
-                    state = 'replied'
-                    auto_replied.append(cid)
-                except Exception as exc:
-                    state = 'reply_error'
-                    err = str(exc)[:300]
-            else:
-                state = 'meczup_approved'
+            state, remote_reply_id, err = _send_reply(db, data_dir, row, reply_text, send_live=send_live, token=token,
+                                                      http_call=http_call) if send_live else ('meczup_approved', '', '')
+            if state != 'reply_error':
                 auto_replied.append(cid)
         else:
             pending.append(cid)
 
         db.execute(
-            '''INSERT INTO live_comments(id,platform,account_id,remote_comment_id,parent_post_id,author,body,
-                 category,sensitivity,draft_reply,state,approved_by,remote_reply_id,error,created,updated,
-                 trust_unit,owner_reason,auto_by_trust) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
-            (cid, platform, account_id, rcid, parent_id, author, body, cat, sens,
-             reply_text, state, approved_by, remote_reply_id, err, now_iso, now_iso,
-             trust_info.get('unit', ''), owner_reason, 1 if by_trust else 0),
+            '''UPDATE live_comments SET draft_reply=?,state=?,approved_by=?,remote_reply_id=?,error=?,updated=?,
+                 trust_unit=?,owner_reason=?,auto_by_trust=? WHERE id=?''',
+            (reply_text, state, approved_by, remote_reply_id, err, studio.stamp(),
+             trust_info.get('unit', ''), owner_reason, 1 if by_trust else 0, cid),
         )
         audit = ' · denetim: her zaman onay listesi temiz, hassasiyet normal' if by_trust else ''
         autonomy_policy.log_decision(
@@ -388,7 +405,27 @@ def ingest_comments(db, data_dir, *, platform, account_id, items, model_call=Non
                                 unit=trust_info.get('unit', ''), room='social', agent='Sosyal Medya Koordinatörü',
                                 note=decision.get('reason', ''))
         added.append(dict(db.execute('SELECT * FROM live_comments WHERE id=?', (cid,)).fetchone()))
-    return {'added': added, 'auto_replied': auto_replied, 'pending_approval': pending, 'trust_revoked': revoked}
+    return {'added': added, 'auto_replied': auto_replied, 'pending_approval': pending, 'waiting_model': waiting}
+
+
+def _send_reply(db, data_dir, row, reply_text, *, send_live=True, token='', http_call=None):
+    """Yanıtı kilit tutmadan gönderir. Döner: (durum, uzak kimlik, hata). Önce "yarıda kaldı" yazılır: süreç tam bu
+    anda kapanırsa yanıt ikinci kez gönderilmez."""
+    provider = social_accounts.PROVIDER_BY_PLATFORM.get(row['platform'], row['platform'].lower())
+    db.execute("UPDATE live_comments SET draft_reply=?,state='reply_error',error=?,updated=? WHERE id=?",
+               (reply_text, SENDING, studio.stamp(), row['id']))
+    db.commit()
+    if not token:
+        try:
+            token, _ = social_accounts.get_valid_token(db, data_dir, provider, row['account_id'])
+        except (ValueError, RuntimeError) as exc:
+            return 'meczup_approved', '', str(exc)[:300]
+        db.commit()
+    try:
+        return 'replied', send_remote_reply(provider, row['account_id'], token, row['remote_comment_id'], reply_text,
+                                            http_call=http_call), ''
+    except Exception as exc:
+        return 'reply_error', '', str(exc)[:300]
 
 
 def decide_comment(db, data_dir, data, *, send_live=False, http_call=None):
@@ -421,19 +458,14 @@ def decide_comment(db, data_dir, data, *, send_live=False, http_call=None):
         final_reply = reply_text or row['draft_reply']
         if not final_reply.strip():
             raise ValueError('Yanıt metni boş olamaz.')
+        if not db.execute("UPDATE live_comments SET state='approved' WHERE id=? AND state='pending_approval'",
+                          (cid,)).rowcount:
+            raise ValueError('Bu yorum zaten karara bağlandı.')
         _ledger('edited' if final_reply.strip() != (row['draft_reply'] or '').strip() else 'clean')
-        state = 'approved'
-        remote_id = ''
-        err = ''
-        if send_live and data_dir is not None:
-            provider = social_accounts.PROVIDER_BY_PLATFORM.get(row['platform'], row['platform'].lower())
-            try:
-                tok, _ = social_accounts.get_valid_token(db, data_dir, provider, row['account_id'])
-                remote_id = send_remote_reply(provider, row['account_id'], tok, row['remote_comment_id'], final_reply, http_call=http_call)
-                state = 'replied'
-            except Exception as exc:
-                err = str(exc)[:300]
-                state = 'approved'
+        state, remote_id, err = 'approved', '', ''
+        if send_live and data_dir is not None:  # A16: gönderirken kilit tutulmaz; gitmezse sonraki turda yeniden denenir
+            sent, remote_id, err = _send_reply(db, data_dir, row_d, final_reply, http_call=http_call)
+            state = 'replied' if sent == 'replied' else 'approved'
         db.execute(
             "UPDATE live_comments SET draft_reply=?,state=?,approved_by='Sen',remote_reply_id=?,error=?,updated=? WHERE id=?",
             (final_reply, state, remote_id, err, now_iso, cid),
@@ -475,7 +507,7 @@ def undo_comment(db, cid):
     return result
 
 
-def sync_cycle(database, data_dir, *, model_call=None, http_call=None, send_live=True):
+def sync_cycle(database, data_dir, *, model_call=None, http_call=None, send_live=True, now=None):
     """Background cycle: pulls comments across all connected YouTube/X/Instagram/Threads accounts (L21 Ö43)
     AND flushes any queued approved/meczup_approved replies that haven't been delivered yet."""
     summary = {'accounts_checked': 0, 'added': 0, 'auto_replied': 0, 'flushed_approved': 0}
@@ -526,6 +558,18 @@ def sync_cycle(database, data_dir, *, model_call=None, http_call=None, send_live
                         token=token, http_call=http_call,
                     )
                 summary['added'] += len(res['added'])
+                summary['auto_replied'] += len(res['auto_replied'])
+                if res['waiting_model']:
+                    continue
+            # 3. A16: modelin cevap vermediği yorumlar 10 dakika sonra yeniden yazılır
+            if model_call is not None:
+                cutoff = ((now or datetime.now(timezone.utc)) - WAIT_RETRY).isoformat(timespec='microseconds')
+                with database() as db:
+                    ids = [r['id'] for r in db.execute(
+                        'SELECT id FROM live_comments WHERE platform=? AND account_id=? AND state=? AND updated<=? '
+                        'ORDER BY created LIMIT 10', (acc['platform'], acc['account_id'], WAITING, cutoff))]
+                    res = _answer_comments(db, data_dir, ids, model_call=model_call, send_live=send_live, token=token,
+                                           http_call=http_call)
                 summary['auto_replied'] += len(res['auto_replied'])
         except Exception:
             continue

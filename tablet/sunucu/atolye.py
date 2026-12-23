@@ -3725,11 +3725,10 @@ class Handler(BaseHTTPRequestHandler):
                 with database() as db:
                     db.execute('BEGIN IMMEDIATE')
                     chain_keeper.mark_decided(db, run, act['round'])
-            adv_fn = (lambda prompt: ask_gemini(resolve_live_gemini_tier('strong'), prompt,
-                                                purpose='Sınırlı Danışman')) if API_KEY else None
+            adv_fn, adv_model = advisor_call()
             out = atelier_hierarchy.decide_owner_package(
                 database, asset_root(), data, api_key=API_KEY, default_gemini_model=pro_model,
-                model_resolver=choose_zero_token_stage_model, advisor_call=adv_fn, wake_event=WAKE)
+                model_resolver=choose_zero_token_stage_model, advisor_call=adv_fn, advisor_model=adv_model, wake_event=WAKE)
         except (ValueError, OSError, RuntimeError) as exc:
             return 'Olmadı: ' + str(exc)[:300]
         if kind == 'revise':
@@ -3950,11 +3949,11 @@ class Handler(BaseHTTPRequestHandler):
                     api_key=API_KEY,default_gemini_model=pro_model,
                     model_resolver=choose_zero_token_stage_model,wake_event=WAKE)
             if action=='decide':
-                adv_fn=(lambda prompt:ask_gemini(resolve_live_gemini_tier('strong'),prompt,purpose='Sınırlı Danışman')) if API_KEY else None
+                adv_fn,adv_model=advisor_call()
                 return atelier_hierarchy.decide_owner_package(
                     database,asset_root(),data,
                     api_key=API_KEY,default_gemini_model=pro_model,
-                    model_resolver=choose_zero_token_stage_model,advisor_call=adv_fn,wake_event=WAKE)
+                    model_resolver=choose_zero_token_stage_model,advisor_call=adv_fn,advisor_model=adv_model,wake_event=WAKE)
             if action=='chat_ask_first':
                 with database() as db:
                     db.execute('BEGIN IMMEDIATE')
@@ -4370,11 +4369,11 @@ class Handler(BaseHTTPRequestHandler):
             kind=studio.field(data,'kind',32)
             pro_model=(live_default_gemini_model(prefer_pro=True) if API_KEY else '')
             if kind=='hierarchy':
-                adv_fn=(lambda prompt:ask_gemini(resolve_live_gemini_tier('strong'),prompt,purpose='Sınırlı Danışman')) if API_KEY else None
+                adv_fn,adv_model=advisor_call()
                 return atelier_hierarchy.decide_owner_package(
                     database,asset_root(),data,
                     api_key=API_KEY,default_gemini_model=pro_model,
-                    model_resolver=choose_zero_token_stage_model,advisor_call=adv_fn,wake_event=WAKE)
+                    model_resolver=choose_zero_token_stage_model,advisor_call=adv_fn,advisor_model=adv_model,wake_event=WAKE)
             if kind=='research_pitch':
                 dec_val=studio.field(data,'decision',24)
                 if dec_val=='approve':dec_val='approved'
@@ -6557,6 +6556,14 @@ def mp4_istasyonu_islem(data):
             raise ValueError('Geçerli bir istasyon işlemi seç.')
         WAKE.set()
         return mp4_station.status(db, station_addresses())
+
+
+def advisor_call():
+    """A16: sınırlı Danışman'ın çağrısı ve gerçekten kullanılan model (ücretli anahtar yoksa Pro yerine ücretsizi)."""
+    if not API_KEY:
+        return None, ''
+    model = choose_zero_token_stage_model(explicit_model='pro')['model']
+    return (lambda prompt: ask_gemini(model, prompt, purpose='Sınırlı Danışman')), model
 
 
 def waiting_stage_ctx(db, work_id, goal_text, explicit_model, route):

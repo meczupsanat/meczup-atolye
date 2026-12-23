@@ -1,0 +1,227 @@
+"""Sahibin yaptığı gibi deneme (ADR-030, madde 9): gerçek sunucu ayrı süreçte açılır, Gemini'nin yerinde yerel
+bir taklit durur, iş **sohbetten** verilir. Veritabanına elle değer yazılmaz.
+
+    class Deneme(unittest.TestCase):
+        def test_x(self):
+            with Atolye() as a:
+                a.ver('Kuş evleri üzerine kısa bir yazı yaz')   # iş verir, sonucu bekler
+                a.soyle('teşekkürler')                          # yalnız konuşur
+                a.istemler('Danışman')                          # modele giden istemler
+
+Dış ağ kapalıdır (vekil adresi boşa bakar); yalnız taklit modele ulaşılır.
+"""
+import http.server
+import json
+import os
+import re
+import secrets
+import socket
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+SERVER = Path(__file__).resolve().parents[1] / 'sunucu'
+MODELS = ('gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-pro-preview')
+FREE_KEY = 'AIzaSyDENEME-UCRETSIZ-ANAHTAR-0001FREE'  # gerçek anahtar değil
+LAUNCH = ("import sys; sys.path.insert(0, sys.argv[1]); import atolye; "
+          "atolye.GEMINI_MODELS_URL = sys.argv[2]; atolye.TOKEN = 'deneme-kodu'; "
+          "sys.argv = ['atolye', '--port', sys.argv[3], '--data-dir', sys.argv[4]]; atolye.main()")
+
+
+def _goal(prompt):
+    found = re.search(r'"kullanici_ana_hedefi": ?"(.*?)"', prompt)
+    return (found.group(1) if found else 'konu')[:90]
+
+
+def _text(prompt):
+    return (f"Bu metin '{_goal(prompt)}' talimatı için yazıldı. İnsan bir konuyu ele alırken önce onun nereden "
+            'geldiğine bakar, sonra bugün neye dokunduğuna. Kısa, sade ve anlaşılır bir anlatım seçildi; okurun ilk '
+            'cümlede konuyu yakalaması amaçlandı. Son paragraf okuru kendi deneyimine çağırır ve yazıyı açık bir '
+            'soruyla kapatır.')
+
+
+ROOMS = (('gider', 'ledger'), ('performans', 'analysis'), ('kampanya', 'marketing'), ('teklif', 'mail'),
+         ('takvim', 'social'), ('altın', 'finance'), ('şarkı', 'Müzisyen'), ('klip', 'Kurgu'), ('kapak', 'Kurgu'),
+         ('afiş', 'Kurgu'), ('araştır', 'Tasarı'))
+
+
+def answer(prompt):
+    """Taklit modelin cevabı: istemin türüne göre beklenen biçim, içerik hep aynı düz metin."""
+    if 'ajanısın' in prompt[:200] and '## Düzeltilmiş teslim' not in prompt[:1500]:
+        return _text(prompt)
+    if 'ÇIKTI BİÇİMİ (JSON)' in prompt and 'açılmayanlar' in prompt:
+        found = re.search(r'"sahibin_talimatı": ?"(.*?)"', prompt)
+        said = (found.group(1) if found else prompt[-400:]).lower()
+        room = next((r for word, r in ROOMS if word in said), 'Redaktör')
+        return json.dumps({'odalar': [{'oda': room, 'ajan': '', 'kademe': 'flash', 'neden': 'iş bu odanın',
+                                       'bekler': [], 'not': ''}], 'açılmayanlar': [], 'özet': 'tek oda', 'öneri': ''},
+                          ensure_ascii=False)
+    if 'Danışmanısın' in prompt:
+        return 'DANISMAN-CEVABI: A, çünkü not kısalığa odaklanıyor.'
+    if 'kullanici_duzeltme_talimati' in prompt and 'Düzeltilmiş teslim' in prompt[:1500]:
+        return 'TEŞHİS: son paragraf uzundu.\n## Düzeltilmiş teslim\n' + _text(prompt)
+    if 'KARAR: HAZIR' in prompt:
+        return 'KARAR: HAZIR\n- Metin talimata uygun, eksik yok.'
+    if 'KARAR: GEÇTİ' in prompt[:2500]:
+        return 'KARAR: GEÇTİ\nTeslim hedefe uygun.'
+    if "Sen Meczup'sun" in prompt:
+        return 'Seni duydum; bunu birlikte düşünelim.'
+    if '## Düzeltilmiş teslim' in prompt:
+        return '## Eleştiri\n- Giriş daha net olabilir.\n\n## Düzeltilmiş teslim\n' + _text(prompt)
+    return _text(prompt)
+
+
+class FakeGemini:
+    """Yerel taklit. `calls`: modele giden istemler. `delay`: (istem → saniye). `status`: (istem → HTTP kodu)."""
+
+    def __init__(self):
+        self.calls, self.delay, self.status, self.lock = [], None, None, threading.Lock()
+        outer = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *_):
+                pass
+
+            def _send(self, code, data):
+                self.send_response(code)
+                self.end_headers()
+                self.wfile.write(data)
+
+            def do_GET(self):
+                self._send(200, json.dumps({'models': [
+                    {'name': 'models/' + m, 'supportedGenerationMethods': ['generateContent']} for m in MODELS]}).encode())
+
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers['Content-Length'])) or b'{}')
+                prompt = '\n'.join(p.get('text', '') for c in body.get('contents', []) for p in c.get('parts', []))
+                model, action = self.path.split('/')[-1].split(':', 1)
+                if action.startswith('countTokens'):
+                    return self._send(200, json.dumps({'totalTokens': len(prompt) // 4}).encode())
+                with outer.lock:
+                    outer.calls.append({'model': model, 'prompt': prompt})
+                if outer.delay:
+                    time.sleep(outer.delay(prompt) or 0)
+                code = (outer.status(prompt) if outer.status else 200) or 200
+                if code != 200:
+                    return self._send(code, b'{}')
+                text = answer(prompt)
+                data = json.dumps({'candidates': [{'content': {'parts': [{'text': text}]}, 'finishReason': 'STOP'}],
+                                   'usageMetadata': {'promptTokenCount': len(prompt) // 4,
+                                                     'candidatesTokenCount': len(text) // 4,
+                                                     'totalTokenCount': (len(prompt) + len(text)) // 4}})
+                self._send(200, (f'data: {data}\n\n' if action.startswith('stream') else data).encode())
+
+        self.server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.url = f'http://127.0.0.1:{self.server.server_port}/v1beta/models'
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+def _free_port():
+    with socket.socket() as s:
+        s.bind(('127.0.0.1', 0))
+        return s.getsockname()[1]
+
+
+class Atolye:
+    """Boş veriyle açılan gerçek Atölye süreci. `key=False`: model bağlanmaz."""
+
+    def __init__(self, key=True, data=None):
+        self.key, self.temp = key, None if data else tempfile.TemporaryDirectory()
+        self.data = Path(data or Path(self.temp.name) / 'Meczup')
+
+    def __enter__(self):
+        self.gemini, self.port = FakeGemini(), _free_port()
+        dead = 'http://127.0.0.1:9'
+        env = {**os.environ, 'HTTPS_PROXY': dead, 'https_proxy': dead, 'HTTP_PROXY': dead, 'http_proxy': dead,
+               'NO_PROXY': '127.0.0.1', 'no_proxy': '127.0.0.1', 'PYTHONDONTWRITEBYTECODE': '1'}
+        self.log = tempfile.TemporaryFile()
+        self.process = subprocess.Popen([sys.executable, '-c', LAUNCH, str(SERVER), self.gemini.url, str(self.port),
+                                         str(self.data)], stdout=self.log, stderr=subprocess.STDOUT, env=env)
+        try:
+            if not self.bekle(self._ready, 60):
+                self.log.seek(0)
+                raise RuntimeError('Atölye açılmadı: ' + self.log.read().decode()[-1500:])
+            if self.key:
+                self.api('/api/gemini-oturum', {'key': FREE_KEY})
+        except BaseException:
+            self.__exit__()
+            raise
+        return self
+
+    def __exit__(self, *_):
+        self.process.terminate()
+        try:
+            self.process.wait(15)
+        except subprocess.TimeoutExpired:
+            self.process.kill()
+            self.process.wait()
+        self.log.close()
+        self.gemini.close()
+        if self.temp:
+            self.temp.cleanup()
+
+    def _ready(self):
+        try:
+            return 'hata' not in self.api('/api/atolye')
+        except OSError:
+            return False
+
+    def api(self, path, data=None):
+        request = urllib.request.Request(
+            f'http://127.0.0.1:{self.port}{path}', data=None if data is None else json.dumps(data).encode(),
+            headers={'Authorization': 'Bearer deneme-kodu', 'Content-Type': 'application/json'})
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        try:
+            with opener.open(request, timeout=120) as reply:
+                return json.loads(reply.read() or b'{}')
+        except urllib.error.HTTPError as error:
+            return {'hata': error.code, 'neden': error.read().decode()[:400]}
+
+    def soyle(self, message):
+        return self.api('/api/meczup-sohbet', {
+            'mode': 'gemini' if self.key else 'local', 'message': message, 'request_id': secrets.token_hex(16),
+            'include_shared': True, 'auto_intent': True, 'k4_direct': True})
+
+    def oku(self, sql, *args):
+        """Yalnız okur."""
+        db = sqlite3.connect((self.data / 'atolye.sqlite3').as_uri() + '?mode=ro', uri=True, timeout=20)
+        try:
+            return db.execute(sql, args).fetchall()
+        finally:
+            db.close()
+
+    @staticmethod
+    def bekle(ready, seconds=60):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            value = ready()
+            if value:
+                return value
+            time.sleep(.3)
+        return None
+
+    def sonuc_sayisi(self):
+        if not self.oku("SELECT 1 FROM sqlite_master WHERE name='chain_results'"):
+            return 0
+        return self.oku('SELECT COALESCE(SUM(round),0)+COUNT(*) FROM chain_results')[0][0]
+
+    def ver(self, message, seconds=90):
+        """İşi (ya da düzeltmeyi) sohbetten verir, sonucu bekler. Döner: (cevap, cevap süresi, sonuç geldi mi)."""
+        before, start = self.sonuc_sayisi(), time.monotonic()
+        reply = self.soyle(message)
+        took = time.monotonic() - start
+        return reply, took, bool(self.bekle(lambda: self.sonuc_sayisi() > before, seconds))
+
+    def istemler(self, text):
+        with self.gemini.lock:
+            return [c['prompt'] for c in self.gemini.calls if text in c['prompt']]

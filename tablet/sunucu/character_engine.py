@@ -193,6 +193,7 @@ def initialize(db):
         pipeline_trace TEXT NOT NULL DEFAULT '[]'
       );
       CREATE INDEX IF NOT EXISTS character_posts_state ON character_posts(state, created DESC);
+      CREATE TABLE IF NOT EXISTS character_post_waits(marker TEXT PRIMARY KEY, tried TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS specialist_suggestions(
         id TEXT PRIMARY KEY,
         domain TEXT NOT NULL UNIQUE,
@@ -494,8 +495,24 @@ def _default_format(platform, requested=''):
     return allowed[0]
 
 
+class ModelSilent(RuntimeError):
+    """A16: model bağlı ama cevap vermedi; paylaşım kalıp metinle açılmaz, bekler."""
+
+    def __init__(self):
+        super().__init__('Modele ulaşamadım; paylaşımı yazmadım. Biraz sonra yeniden dene.')
+
+
+def _unlocked(db, call):
+    """A16: modele sorulurken yazma kilidi tutulmaz; o ana kadar yazılanlar önce kaydedilir."""
+    def run(*args):
+        db.commit()
+        return call(*args)
+    return run if callable(call) else call
+
+
 def _compose_post_text(topic, platform, fmt, route_info, *, model_call=None):
-    """Compose authentic Meczup-voice post using Gemini if connected, else clean local draft."""
+    """Compose authentic Meczup-voice post using Gemini if connected, else clean local draft.
+    Model bağlıysa ve cevap vermediyse ``ModelSilent`` (yerel taslak yalnız hiç model yokken)."""
     if model_call is not None:
         prompt = (
             "Sen Meczup Sanat'ın yaşayan karakteri adına içerik hazırlayan uzmansın.\n"
@@ -508,10 +525,11 @@ def _compose_post_text(topic, platform, fmt, route_info, *, model_call=None):
         )
         try:
             text = (model_call(prompt) or '').strip()
-            if text:
-                return text[:3800]
-        except Exception:
-            pass
+        except Exception as exc:
+            raise ModelSilent() from exc
+        if not text:
+            raise ModelSilent()
+        return text[:3800]
 
     low_topic = (topic or '').lower().replace('i\u0307', 'i')
     if any(k in low_topic for k in ('deprem', '6 şubat', 'anma', 'şehit', 'afet')):
@@ -787,23 +805,27 @@ def generate_post(db, data, *, model_call=None, root=None):
                              (evidence.split(':')[1],)).fetchone()
         if day_row:
             special_category = day_row['category']
-    suggestion = _track_uncovered_domain(db, route_info, topic)
     created_posts = []
     now_iso = studio.stamp()
 
     platform_formats = [(p, _default_format(p, requested_fmt)) for p in platforms]
+    # A16: önce bütün metinler (kilitsiz), sonra yazma.
+    model_call = _unlocked(db, model_call)
     batch_texts = (
         _compose_multi_platform_posts(topic, platform_formats, route_info, model_call=model_call)
         if (not explicit_body and len(platform_formats) > 1 and model_call is not None)
         else {}
     )
 
+    bodies = {
+        platform: (explicit_body or batch_texts.get(platform)
+                   or _compose_post_text(topic, platform, fmt, route_info, model_call=model_call))
+        for platform, fmt in platform_formats
+    }
+    suggestion = _track_uncovered_domain(db, route_info, topic)
+
     for platform, fmt in platform_formats:
-        body = (
-            explicit_body
-            or batch_texts.get(platform)
-            or _compose_post_text(topic, platform, fmt, route_info, model_call=model_call)
-        )
+        body = bodies[platform]
         poll_options = []
         if fmt == 'anket':
             poll_options = [ln.lstrip('-• ').strip()[:60] for ln in body.splitlines()[1:] if ln.strip().startswith(('-', '•'))][:4]
@@ -1163,6 +1185,20 @@ def proactive_cycle(database, *, model_call=None, model_call_by_tier=None, now=N
             return lambda prompt: model_call_by_tier(tier, prompt)
         return model_call
 
+    def _draft(db, data, call):
+        """A16: model cevap vermezse kalıp metin açılmaz; aynı paylaşım 10 dakika sonra yeniden denenir."""
+        marker = data['source_evidence']
+        row = db.execute('SELECT tried FROM character_post_waits WHERE marker=?', (marker,)).fetchone()
+        if row and datetime.fromisoformat(row['tried']) + DELIVERY_RETRY > ref:
+            return []
+        try:
+            posts = generate_post(db, data, model_call=call, root=root)['posts']
+        except ModelSilent:
+            db.execute('INSERT OR REPLACE INTO character_post_waits VALUES(?,?)', (marker, ref.isoformat()))
+            return []
+        db.execute('DELETE FROM character_post_waits WHERE marker=?', (marker,))
+        return posts
+
     with database() as db:
         connected_plats = [
             r['platform'] for r in db.execute(
@@ -1183,15 +1219,14 @@ def proactive_cycle(database, *, model_call=None, model_call_by_tier=None, now=N
                 if overlap:
                     target_plats = overlap
             tier = 'strong' if day.get('sensitivity', 'normal') != 'normal' else 'standard'
-            res = generate_post(db, {
+            created.extend(_draft(db, {
                 'topic': day['title'],
                 'platforms': target_plats,
                 'source_kind': 'ozel_gun',
                 'sensitivity': day['sensitivity'],
                 'scheduled_for': f"{event_date}T09:00:00+03:00",
                 'source_evidence': marker,
-            }, model_call=_pick_call(tier), root=root)
-            created.extend(res['posts'])
+            }, _pick_call(tier)))
 
         # 2. Daily living-character cadence (ONLY when >=1 social account is connected & not yet drafted today)
         if not created and connected_plats and not db.execute(
@@ -1215,15 +1250,14 @@ def proactive_cycle(database, *, model_call=None, model_call_by_tier=None, now=N
                 else:
                     topic = 'Günün sanat, edebiyat ve müzik atmosferi üzerine Meczup günlük notu'
                     work_id = ''
-                res = generate_post(db, {
+                created.extend(_draft(db, {
                     'topic': topic,
                     'platform': chosen_plat,
                     'work': work_id,
                     'source_kind': 'gunluk_otomatik',
                     'sensitivity': 'normal',
                     'source_evidence': f'daily_auto:{today_prefix}:{chosen_plat}',
-                }, model_call=_pick_call('standard'), root=root)
-                created.extend(res['posts'])
+                }, _pick_call('standard')))
     return created
 
 
@@ -2919,7 +2953,15 @@ def _deliver_route(db, ev, route, *, posts_left, pitches_left, platform, free_mo
                 db, headline=ev['title'], excerpt=ev['body'], url=ev['url'], route_info=route_info,
                 platform=platforms[0], free_model_call=free_model_call, model_call_by_tier=model_call_by_tier,
                 specialist_core=core, decided_note=route['note'])
-        if pipe and pipe.get('reviewed'):
+            pending = not pipe.get('reviewed')
+    # A16: öneri de model ister; paylaşım yazılmadan önce sorulur (yarım teslim ve kilit olmaz).
+    pitch, sig_key = None, 'agenda:' + hashlib.sha256((ev['event_key'] + '|' + ev['url']).encode()).hexdigest()[:24]
+    if 'is' in targets and not route['work'] and pitches_left > 0 and not pending and not db.execute(
+            'SELECT 1 FROM trend_project_pitches WHERE signal_key=?', (sig_key,)).fetchone():
+        pitch = _compose_research_pitch(ev['title'], ev['body'], ev['url'], route_info, model_call=free_model_call)
+        pending = not pitch.get('from_model')  # hiçbiri yazılmaz; yeniden denemede paylaşım iki kez açılmaz
+    if 'paylasim' in targets and posts_left > 0:
+        if pipe and pipe.get('reviewed') and not pending:
             det_sens, _ = autonomy_policy.detect_sensitivity(f"{ev['title']} {ev['body'][:600]}")
             trace = pipe['pipeline_trace']
             trace[-1]['note'] = ('Platformlar: ' + ', '.join(platforms) + '.' +
@@ -2936,25 +2978,17 @@ def _deliver_route(db, ev, route, *, posts_left, pitches_left, platform, free_mo
                 }, model_call=None, root=root)
                 out['posts'].extend(res.get('posts') or [])
             yayin_plani.note_skips(db, [(p, 'tutmadı') for p, why in skipped if 'tutmadı' in why], 'gundem')
-        elif platforms:
-            pending = True
-    if 'is' in targets and not route['work'] and pitches_left > 0 and not pending:
-        sig_key = 'agenda:' + hashlib.sha256((ev['event_key'] + '|' + ev['url']).encode()).hexdigest()[:24]
-        if not db.execute('SELECT 1 FROM trend_project_pitches WHERE signal_key=?', (sig_key,)).fetchone():
-            pitch = _compose_research_pitch(ev['title'], ev['body'], ev['url'], route_info, model_call=free_model_call)
-            if pitch.get('from_model'):
-                pid = studio.identifier()
-                commentary = (f"{pitch['commentary']}\nMeczup süzgeci: {route['note']}\n"
-                              f"Oda bakışı: {studio.clip(core, 600)}")[:1500]
-                db.execute('INSERT INTO trend_project_pitches VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', (
-                    pid, '', room, route_info['agent'], sig_key, pitch['title'], route_info['domain'],
-                    json.dumps([ev['url']], ensure_ascii=False), pitch['source_says'], commentary,
-                    json.dumps([f"{route_info['agent']} Araştırmacı'nın bulgusunu derinleştirdi."], ensure_ascii=False),
-                    json.dumps(['Dış yayın veya harcama olmadan yalnız iç araştırma/taslak üretir.'], ensure_ascii=False),
-                    0, pitch['option_a'], pitch['option_b'], 'A', 'pending', '', '', studio.stamp(), ''))
-                out['pitches'].append(dict(db.execute('SELECT * FROM trend_project_pitches WHERE id=?', (pid,)).fetchone()))
-            else:
-                pending = True
+    if pitch and not pending:
+        pid = studio.identifier()
+        commentary = (f"{pitch['commentary']}\nMeczup süzgeci: {route['note']}\n"
+                      f"Oda bakışı: {studio.clip(core, 600)}")[:1500]
+        db.execute('INSERT INTO trend_project_pitches VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', (
+            pid, '', room, route_info['agent'], sig_key, pitch['title'], route_info['domain'],
+            json.dumps([ev['url']], ensure_ascii=False), pitch['source_says'], commentary,
+            json.dumps([f"{route_info['agent']} Araştırmacı'nın bulgusunu derinleştirdi."], ensure_ascii=False),
+            json.dumps(['Dış yayın veya harcama olmadan yalnız iç araştırma/taslak üretir.'], ensure_ascii=False),
+            0, pitch['option_a'], pitch['option_b'], 'A', 'pending', '', '', studio.stamp(), ''))
+        out['pitches'].append(dict(db.execute('SELECT * FROM trend_project_pitches WHERE id=?', (pid,)).fetchone()))
     if 'gelisim' in targets:
         idea = re.sub(r'[.!?…]+\s+', '; ', f"{ev['title']} — {studio.clip(core, 300)}").strip()
         scope_brake.capture(db, f"{scope_brake.MARKER} {idea}", source='Araştırmacı', work=route['work'], room=room,
@@ -3050,6 +3084,9 @@ def agenda_research_cycle(
     import studio_automation
 
     with database() as db:
+        # A16: bulgudan bulguya geçerken yazılanlar kaydedilir; modele sorulurken kilit tutulmaz.
+        research_model_call = _unlocked(db, research_model_call)
+        tier_call = _unlocked(db, model_call_by_tier)
         candidates = []
         if db.execute("SELECT 1 FROM sqlite_master WHERE name='source_events'").fetchone():
             for row in db.execute(
@@ -3123,7 +3160,7 @@ def agenda_research_cycle(
                         db, ev, routed, posts_left=max_posts_per_day - posts_today,
                         pitches_left=(max_pitches_per_day - pitches_today) if has_pitches_table else 0,
                         platform=default_plat, free_model_call=research_model_call,
-                        model_call_by_tier=model_call_by_tier, root=root, now=ref)
+                        model_call_by_tier=tier_call, root=root, now=ref)
                     posts_today += int(bool(delivered['posts']))
                     pitches_today += len(delivered['pitches'])
                     for key in ('posts', 'pitches'):
@@ -3186,7 +3223,7 @@ def agenda_research_cycle(
                     'SELECT 1 FROM trend_project_pitches WHERE signal_key=?', (sig_key,),
                 ).fetchone()
             )
-            pipe = None
+            pipe = pitch = None
             # M6: Meczup her kaynağı bir kez okur. Süzgecin elediği kaynak önceden her turda (dakikada bir)
             # yeniden modele gidiyordu; modele ulaşılamadıysa en erken 10 dakika sonra yeniden denenir.
             source_event = ev['event_key'][3:] if ev['event_key'].startswith('ev:') else ''
@@ -3201,8 +3238,11 @@ def agenda_research_cycle(
                     route_info=route_info,
                     platform=default_plat,
                     free_model_call=research_model_call,
-                    model_call_by_tier=model_call_by_tier,
+                    model_call_by_tier=tier_call,
                 )
+                if need_pitch and pipe['keep'] and pipe.get('reviewed'):  # A16: bu bulgunun bütün soruları yazmadan önce
+                    pitch = _compose_research_pitch(ev['title'], ev['body'], ev['url'], route_info,
+                                                    model_call=research_model_call)
                 if source_event and pipe.get('attempted'):  # hiç model çağrılamadıysa deneme sayılmaz
                     studio_automation.record_read(db, source_event, pipe.get('reviewed'), pipe.get('keep'),
                                                   pipe.get('meczup_note', ''), ref.isoformat())
@@ -3230,11 +3270,7 @@ def agenda_research_cycle(
                     result['posts'].extend(res['posts'])
 
             # B) Independent specialist + Tasarı & Kurgu creative/study proposal -> trend_project_pitches -> Bugün & Phone
-            if need_pitch and pipe and pipe['keep'] and pipe.get('reviewed'):
-                pitch = _compose_research_pitch(
-                    ev['title'], ev['body'], ev['url'], route_info,
-                    model_call=research_model_call,
-                )
+            if pitch:
                 # L4 (Ö22): model okumadıysa şablon "uzman yorumu"yla kart açılmaz.
                 if pitch.get('from_model'):
                     enriched_commentary = (
