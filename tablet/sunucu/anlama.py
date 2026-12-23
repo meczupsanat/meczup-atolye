@@ -106,7 +106,7 @@ def an(message, items, *, sinir=None):
     def esit(a, b):
         return ayni(a, b) or (plain and ayni(a, work_context.folded(b)))
     said = work_context.folded(message)
-    best, found, spans = 0, [], {}
+    best, found, spans, anilan = 0, [], {}, []
     for item in items:
         name = _ad(item['title'], item.get('goal'))
         hits = [i for i, (w, _, _, _) in enumerate(words) if len(w) >= 3 and w not in _GOSTEREN and not _bicim(w)
@@ -124,6 +124,8 @@ def an(message, items, *, sinir=None):
                      and not _EMIR.search(words[i + 1][0])), None)
         if whole:
             score += 2  # tam adı
+        if own:
+            anilan.append((item, set(hits)))
         if head and any(esit(words[head][0], b) for b in name['bicim']):
             score += .25  # "fener yazısı" / "fener klibi": biçimi de tutan öne geçer
         if score > best:
@@ -133,6 +135,7 @@ def an(message, items, *, sinir=None):
             spans[id(item)] = (hits, head)
     if found:
         hits, head = spans[id(found[0])]
+        found = [f for f in found if set(spans[id(f)][0]) & set(hits)]  # başka kelimeyle anılan iş "diger"dedir
         last = hits[-1]
         word, suffix = words[last][0], words[last][1]
         belli = bool(suffix) or bool(head and (_BELLI.fullmatch(words[head][0]) or _IYELIK.fullmatch(words[head][0])))
@@ -154,10 +157,18 @@ def an(message, items, *, sinir=None):
             tail = re.match(r"(?:['’]\w+)?(?:\s+(?:eser|iş)\w*)?", kucuk(message)[stop:])
             belli = belli or bool(tail.group(0).strip())
             stop += tail.end()
-        kalan = ' '.join((str(message)[:start] + ' ' + str(message)[stop:]).split())
         soz = ' '.join(words[i][0] for i in dict.fromkeys([*hits, *([head] if head is not None else [])]))
+        # "fener ve balık yazılarını": ayrı ayrı adı söylenen işler. Yalnız biri seçilmez.
+        diger = [(item, own) for item, own in anilan if not own & set(hits)]
+        places = [i for _, own in diger for i in own] + list(hits)
+        between = kucuk(message)[words[min(places)][3]:words[max(places)][2]]
+        bagli = diger and re.search(r'(?:^|\s)(?:ve|ile)\s|,', between) and not any(
+            _EMIR.search(w) for w, _, _, _ in kelimeler(between))
+        if bagli:
+            start, stop = words[min(places)][2], max(stop, words[max(places)][3])
+        kalan = ' '.join((str(message)[:start] + ' ' + str(message)[stop:]).split())
         return {'bulunan': found, 'belli': belli, 'durum': durum, 'soz': soz, 'kalan': kalan, 'bilinmeyen': '',
-                'yer': start}
+                'diger': [item for item, _ in diger], 'birlikte': bool(bagli)}
     for i in range(1, len(words)):
         (before, _, _, end), (head, _, start, stop) = words[i - 1], words[i]
         compound = _BELLI.fullmatch(head) and not re.search(r'n[ıiuü]n$|[^aeıioöuü][ıiuü]n$', before)
@@ -168,8 +179,9 @@ def an(message, items, *, sinir=None):
             continue
         kalan = ' '.join((str(message)[:words[i - 1][2]] + ' ' + str(message)[stop:]).split())
         return {'bulunan': [], 'belli': True, 'durum': True, 'soz': f'{before} {head}', 'kalan': kalan,
-                'bilinmeyen': before, 'yer': words[i - 1][2]}
-    return {'bulunan': [], 'belli': False, 'durum': False, 'soz': '', 'kalan': str(message), 'bilinmeyen': '', 'yer': -1}
+                'bilinmeyen': before, 'diger': [], 'birlikte': False}
+    return {'bulunan': [], 'belli': False, 'durum': False, 'soz': '', 'kalan': str(message), 'bilinmeyen': '',
+            'diger': [], 'birlikte': False}
 
 
 def etiket(title, goal=''):
@@ -239,8 +251,9 @@ def eser(db, goal, works, now=None):
     found = an(goal, items)
     if not found['bulunan'] or not found['durum']:
         return {'eserler': [], 'soz': ''}
-    hits = list({i['work']: i for i in found['bulunan']}.values())
-    if len(hits) > 1:
+    both = found['diger'] if found['birlikte'] else []
+    hits = list({i['work']: i for i in found['bulunan'] + both}.values())
+    if len(hits) > 1 and not both:
         recent = (meczup_routing.conversation_work(db, now=now, works=works) or {}).get('work')
         hits = [i for i in hits if i['work'] == recent] or _defterden(db, found['soz'], hits) or hits
     return {'eserler': hits, 'soz': found['soz']}
@@ -416,23 +429,32 @@ def cevap(db, message, conversation='meczup'):
 _GOSTER = re.compile(r'\b(?:göster|goster|getir|oku)(?:sene|ir misin|er misin|)\b(?:\s+\w+){0,2}[\s.!?]*$')
 
 
+_SIRA = re.compile(r'\b(son|ilk) (\w+)')  # "en son geleni", "son yazıyı", "ilk yazıyı"
+
+
+def _gosterilecek(text):
+    """"yazıyı", "sonucu", "son hâlini": adı söylenmeden istenen şey."""
+    return [w for w, _, _, _ in kelimeler(text) if _BELLI_YALIN.fullmatch(w)
+            and (_bicim(w) or re.fullmatch(r'sonu[cç]\w*|hal\w*', w))]
+
+
 def goster_mi(kalan, adli):
     """"yazıyı buraya getir", "son hâlini göster": elindeki sonucu istiyor. Adı geçmiyorsa istenen, işin biçimiyle
     ya da "sonucu / hâlini" diye söylenmiş olmalı ("altın fiyatını göster" değil)."""
     text = kucuk(kalan)
     if chain_keeper._UNDO.search(text) or not _GOSTER.search(text):
         return False
-    return adli or any(_BELLI_YALIN.fullmatch(w) and (_bicim(w) or re.fullmatch(r'sonu[cç]\w*|h[ae]l\w*', w))
-                       for w, _, _, _ in kelimeler(text))
+    return adli or bool(_gosterilecek(text))
 
 
 def _iste(message, found, kesin):
     """Ad çıkınca geriye kalan sözün istediği: (tür, ayrıntı) ya da None."""
     kalan = found['kalan']
-    if goster_mi(kalan, bool(found['bulunan']) and found['belli']):
+    if goster_mi(kalan if found['bulunan'] else message, bool(found['bulunan']) and found['belli']):
         return ('show', None)
     named = bool(found['bulunan'] or found['bilinmeyen']) and found['belli']
-    read = chain_keeper.read(kalan if named else message)
+    read = chain_keeper.read(kalan if named else message) or chain_keeper.read(
+        ' '.join(re.sub(r'(?:\ben )?\b(?:son|ilk) \w+', ' ', kucuk(message)).split()))  # "ilk yazıyı sil"
     if not read:
         return None
     if read[0] == 'share' and chain_keeper._PAST_SHARE.search(kucuk(message)):
@@ -491,6 +513,14 @@ def karar(db, message, conversation='meczup', *, kesin=False):
             return {**ask, 'istek': 'hepsi:share', 'adaylar': pending, 'hepsi': True}
         return {'kind': 'toplu', 'isler': [_eylem(db, istek, text, i, conversation, extra=extra) for i in reversed(pending)]}
     hits = found['bulunan']
+    if found['diger'] and (found['birlikte'] or istek == 'share'):
+        together = hits + found['diger']
+        clear = found['birlikte'] and len(hits) == 1 and len({(i['work'], i['goal']) for i in together}) == len(together)
+        if not clear or istek == 'show':
+            return {**ask, 'soz': '', 'adaylar': list(reversed(together[:COK]))}
+        if istek == 'share':
+            return {**ask, 'soz': '', 'istek': 'hepsi:share', 'adaylar': together, 'hepsi': True}
+        return {'kind': 'toplu', 'isler': [_eylem(db, istek, text, i, conversation, extra=extra) for i in together]}
     if len(hits) > 1:
         hits = _defterden(db, found['soz'], hits) or hits
         if istek != 'show':
@@ -508,9 +538,15 @@ def karar(db, message, conversation='meczup', *, kesin=False):
             return _eylem(db, istek, text, known[0], conversation, soz=found['soz'], extra=extra)
         options = pending or ([i for i in items if i['hazir']] if istek in ('show', 'share') else [])
         return {**ask, 'adaylar': list(reversed(options[:COK])), 'bilinmeyen': found['bilinmeyen']} if options else None
-    if istek == 'show':
-        recent = pending or [i for i in items if i['round']]
+    if istek == 'show':  # "kitabı oku" yazıyı getirmez: istenen, işin biçimiyle tutmalı
+        asked = [w for w in _gosterilecek(text) if _bicim(w)]
+        recent = [i for i in pending or [i for i in items if i['round']] if not asked
+                  or any(ayni(w, b) for w in asked for b in _ad(i['title'], i['goal'])['bicim'] + ['metin'])]
         return _eylem(db, 'show', text, recent[0], conversation, extra='') if recent else None
+    order = _SIRA.search(low if limit is None else low[:limit])
+    if order and pending and (order.group(2).startswith('gelen') or any(
+            ayni(order.group(2), b) for i in pending for b in _ad(i['title'], i['goal'])['bicim'])):
+        return _eylem(db, istek, text, pending[-1 if order.group(1) == 'ilk' else 0], conversation, extra=extra)
     if len(pending) == 1:
         return _eylem(db, istek, text, pending[0], conversation, extra=extra)
     if pending:

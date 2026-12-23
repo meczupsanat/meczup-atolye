@@ -1,5 +1,6 @@
 """A14: birden çok iş beklerken adı söylenen işe işlem yapılır; ad yoksa Meczup sorar; cevapta işin adı geçer;
 sorup öğrendiğini bir daha sormaz. Hepsi sohbetten: gerçek sunucu, sahibin cümleleri."""
+import sqlite3
 import sys
 import unittest
 
@@ -55,7 +56,51 @@ class Ad(unittest.TestCase):
             self.assertEqual(anlama.an(message, items)['bulunan'], [], message)
 
 
+FENER, TAS, BALIK, KEDI = 'Fener bekçileri', 'Taş ocakları', 'Balık pazarı', 'Sokak kedileri'
+# Fener, taş ocakları, balık pazarı bekliyor; sokak kedileri onaylanmış. (söz, istek ya da 'sor:…', işler)
+SAYINGS = (
+    ('feneri paylaş', 'share', [FENER]),
+    ("fener yazısını Instagram ve X'te paylaş", 'share', [FENER]),
+    ('fener yazısı ile balık yazısını paylaş', 'sor:hepsi:share', [BALIK, FENER]),  # ikisi: adları sayıp bir kez sorar
+    ('fener ve balık yazılarını sil', 'delete', [BALIK, FENER]),
+    ('fener yazısını paylaş, balık kalsın', 'sor:share', [BALIK, FENER]),
+    ('sokak kedileri yazısını paylaş', 'share', [KEDI]),
+    ('en son geleni paylaş', 'share', [BALIK]),
+    ('ilk yazıyı sil', 'delete', [FENER]),
+    ('bunu paylaş', 'sor:share', [BALIK, FENER, TAS]),
+    ('taş gibi olmuş, paylaş', 'sor:share', [TAS]),  # ad değil, benzetme: dışarı çıkmadan sorulur
+    ('düzelt, fenerin ışığını da anlat', 'sor:revise', [BALIK, FENER, TAS]),  # düzeltmenin içindeki kelime ad değil
+    ('taş ocaklarını beğenmedim, yeniden yaz', 'revise', [TAS]),
+    ('hepsini kısalt', 'revise', [BALIK, FENER, TAS]),
+    ('yazıyı göster', 'show', [BALIK]),
+    ('geçen haftaki yazıyı göster', 'sor:show', [BALIK, FENER, TAS]),
+    ('kitabı oku', None, []),
+    ('altın fiyatını göster', None, []),
+    ('fener yazısını paylaştım', None, []),
+    ('bugün kargoyu gönderdim', None, []),
+    ('fener yazısını paylaşma', None, []),
+    ('fener yazısını paylaşalım mı?', None, []),
+    ('balık yemeği tarifi hazırla', None, []),
+)
+
+
 class HangiIs(unittest.TestCase):
+    def test_zor_sozler(self):
+        """Karar yalnız okunur, hiçbir şey uygulanmaz."""
+        with Atolye() as a:
+            self.ver(a, 'sokak kedileri üzerine kısa bir yazı yaz')
+            a.soyle('teşekkürler')
+            self.ver(a, *(s + ' üzerine kısa bir yazı yaz' for s in ('fener bekçileri', 'taş ocakları', 'balık pazarı')))
+            db = sqlite3.connect((a.data / 'atolye.sqlite3').as_uri() + '?mode=ro', uri=True)
+            self.addCleanup(db.close)
+            db.row_factory = sqlite3.Row
+            for message, want, names in SAYINGS:
+                act = anlama.karar(db, message)
+                kind = act and act['kind']
+                jobs = [] if not act else act['adaylar'] if kind == 'sor' else act['isler'] if kind == 'toplu' else [act]
+                kind = 'sor:' + act['istek'] if kind == 'sor' else jobs[0]['kind'] if kind == 'toplu' else kind
+                self.assertEqual((kind, sorted(j['etiket'] for j in jobs)), (want, sorted(names)), message)
+
     def ver(self, a, *subjects):
         for subject in subjects:
             self.assertTrue(a.ver(subject)[2], subject + ': sonuç gelmedi')
