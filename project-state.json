@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "project": "Meczup Atölye",
-  "updated_at": "2026-12-22",
+  "updated_at": "2026-12-23",
   "stable_branch": "main",
   "entry_point": "docs/00_BASLA.md",
   "current": {
@@ -100,7 +100,8 @@
     "gel018_release_candidate": "docs/surumler/0.79-test.1.md",
     "gel019_development": "docs/gelistirmeler/GEL-019-kurgu07-insan-srt-gercek-webm-kare-080.md",
     "gel019_release_candidate": "docs/surumler/0.80-test.1.md",
-    "latest_comprehensive_audit": "docs/incelemeler/2026-11-21-kapsamli-proje-incelemesi.md",
+    "latest_comprehensive_audit": "docs/incelemeler/2026-12-22-butun-ve-eksikler.md",
+    "previous_comprehensive_audit": "docs/incelemeler/2026-12-15-kurulum-oncesi-inceleme.md",
     "audit_development": "docs/gelistirmeler/GEL-021-kapsamli-inceleme-ve-meczup-akisi.md",
     "active_development": "docs/SON_HAL.md",
     "personal_coverage": "docs/gelistirmeler/GEL-022-kapsam-esleme.md",
@@ -112,7 +113,7 @@
     "gel026_architecture_evolution": "docs/gelistirmeler/GEL-026-mimari-evrim-ve-esin-plani.md",
     "final_scope": "docs/SON_HAL.md"
   },
-  "next_action": "22 Aralık: 0.87-test.1 (kod 91) fix/kurulum-oncesi-20261216 dalında, PR #56'da; L1–L21 ve L23'ü taşır, main'e alınmadı. Sıradaki: MatePad'de Termux ile imza ve tek sefer kurulum (sahip; MECZUP_BRANCH=fix/kurulum-oncesi-20261216) → S29 kabul sihirbazı. Kurulumdan sonra L22 ve S30-9.",
+  "next_action": "23 Aralık: 0.87-test.1 kurulmayacak; eksikler fix/kurulum-oncesi-20261216 dalında (PR #56) docs/incelemeler/2026-12-22-butun-ve-eksikler.md sırasıyla kapanıyor (ADR-030). Sıradaki: A14, sonra A1–A13 ve C6. Bitince 0.87-test.2, imza ve kurulum (sahip), S29 kabul.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,

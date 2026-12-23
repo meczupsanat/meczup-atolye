@@ -2,7 +2,7 @@
 
 ## 22 Aralık 2026 · 0.87-test.1 kurulum adayı (PR #56) — güncel
 
-Güncel sürüm **0.87-test.1** (kod 91, imzalanmadı) — [sürüm kaydı](surumler/0.87-test.1.md). Dal `fix/kurulum-oncesi-20261216`, [PR #56](https://github.com/meczupsanat/meczup-atolye/pull/56); `main`e alınmadı. Kurulum öncesi son incelemenin düzeltme listesini (L1–L21 ve L23) taşır. `main` ve tablet 0.86-test.2'de (kod 90). Test, ekran ve tablo sayıları [project-state.json](../project-state.json) `current.tests` içinde. Sırada: MatePad'de Termux ile imza ve tek sefer kurulum (sahip; bu dal için `MECZUP_BRANCH=fix/kurulum-oncesi-20261216`) → kabul sihirbazı (S29). L22 (kod sağlığı) kurulumdan sonra. Sahibin elle yapacakları: [KURULUM](KURULUM.md#android-tablet).
+Güncel sürüm **0.87-test.1** (kod 91, imzalanmadı) — [sürüm kaydı](surumler/0.87-test.1.md). Dal `fix/kurulum-oncesi-20261216`, [PR #56](https://github.com/meczupsanat/meczup-atolye/pull/56); `main`e alınmadı. Kurulum öncesi son incelemenin düzeltme listesini (L1–L21 ve L23) taşır. `main` ve tablet 0.86-test.2'de (kod 90). Test, ekran ve tablo sayıları [project-state.json](../project-state.json) `current.tests` içinde. Eksikler kapanınca: MatePad'de Termux ile imza ve tek sefer kurulum (sahip) → kabul sihirbazı (S29). L22 (kod sağlığı) kurulumdan sonra. Sahibin elle yapacakları: [KURULUM](KURULUM.md#android-tablet). **23 Aralık:** Kurulum bekletiliyor: 22–23 Aralık denemelerinde çıkan eksikler aynı dalda sırayla kapanıyor ([ADR-030](KARAR_GUNLUGU.md), [liste ve sıra](incelemeler/2026-12-22-butun-ve-eksikler.md)); sonraki aday 0.87-test.2.
 
 ## 15 Aralık 2026 · 0.86-test.2 `main`de (kod 90)
 

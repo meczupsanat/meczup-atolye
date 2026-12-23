@@ -237,6 +237,44 @@ Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a
 **Etkilenen GEL, PR, sürüm ve test:** [GEL-027](gelistirmeler/GEL-027-hafiza-sarayi-ve-evrensel-irade-mimarisi.md), [Kuruluş Felsefesi §9](KURULUS_FELSEFESI.md), [Ticari Etki Günlüğü](urun/TICARI_URUN_ETKI_GUNLUGU.md), [Taslak PR #51](https://github.com/meczupsanat/meczup-atolye/pull/51). Belgenin kendisi üretim kodunu değiştirmez; `A-Ek` kodu yol haritası 34–38 commit'lerindedir.  
 **İlgili sonraki iş:** Çoklu dil modeli incelemesi tamamlandıktan sonra sahibin onayıyla `PR #50` dalı üzerinde önce `A-Ek` (5 çalışma zamanı düzeltmesi), ardından `C-Ek` paketinin sıfır regresyonla kodlanması.
 
+## ADR-029 — 2026-12-16 — Kurulum öncesi inceleme kararları: tek tarama, şablonsuz teslim, model ve bütçe, tek sanal portföy, her platform kendi diliyle
+**Durum:** Kabul (sahip, 15–16 Aralık 2026, konuşarak). 22 Aralık'ta 0.87-test.1 olarak kodlandı; denemede kalan yerleri ADR-030 ve [22 Aralık incelemesi](incelemeler/2026-12-22-butun-ve-eksikler.md) sayar.
+**Kararı veren:** Sahip. Dayanak: [15 Aralık incelemesi](incelemeler/2026-12-15-kurulum-oncesi-inceleme.md) ve sonundaki yedi sorunun cevabı.
+**Bağlam / sorun:** 0.86-test.2 temiz kurulduktan sonraki incelemede iş akışı, tarama, bütçe ve yayın yollarında birbiriyle çelişen davranışlar görüldü. Kararlar yalnız sohbetlerde ve commit mesajlarında kalmıştı.
+**Karar:**
+1. **Her şey bitmeden kurulum yok.** Düzeltme listesi L1–L21 ve L23 kurulumdan önce; kod bakımı (L22) ve önerilerin kendiliğinden kodlatılması (S30-9) sonra.
+2. **Tek tarama.** Odalar sürekli taramaz. Taramayı Tasarı Odası · Araştırmacı üstlenir; hem açık işlere hem genel gündeme bakar. Meczup bulguyu bir kez süzer; ilgili oda bir kez derinleştirir. Bulgu işe, paylaşıma, Atölye'nin gelişimine ya da ajan becerisine gider. *(ADR-024 madde 4'teki "10 odada 1/3/5 saatlik tarama" geçti.)*
+3. **Model yokken şablon teslim yok.** İş bekler, modele ulaşınca kendisi sürer. Modelsiz kalan denetim, arama ve hesaptır; teslim yazmak değildir. *(GEL-026-A4 ve GEL-027'deki "tekrarlı iş modelsiz şablona insin" okuması geçti.)*
+4. **Şablon değil refleks.** Her yeni davranış üç parçayla kurulur: başlangıç davranışı, sonucu ölçme, ölçülen sonuçla kendini ayarlama.
+5. **Model ve bütçe.** Meczup'un iş anları Pro. Serbest sohbet ücretsiz modelde; ücretsiz kota bitince Meczup'un payından ücretliye geçer. Odalar ücretsiz; kota bitince aylık bütçenin %80'ine kadar uygun fiyatlı model. Bütçe bitince Meczup sorar. Eser başı sınır kalktı, yalnız aylık sınır var. *(ADR-024 madde 2'deki eser başı bütçe sınırı ve "Pro'ya kendiliğinden çıkma" geçti.)*
+6. **Her platform kendi diliyle.** Varsayılan bütün platformlar, her birinin kendi yapısında; uymayan ya da konunun konuşulmadığı platform atlanır. Aynı metin kopyalanmaz. *(5 Aralık'taki "X'in metni Threads'e, Instagram'ınki Facebook'a aynen gider" geçti; S30.)*
+7. **Tek sanal portföy.** Esere bağlı değil. Meczup'un önerisi kendiliğinden sanal işleme döner; getirisi "al ve tut" ile ve hiç işlem yapmamakla kıyaslanır. Gerçek para ve emir yok.
+8. **Güncelleme.** İmza parolası cihaz kasasında, "Güncelle" tek dokunuş.
+9. **Kalan ücretsiz kota** araştırmaya verilir; saatini ve sahibe ayrılan payı Atölye ölçerek ayarlar.
+**Alternatifler ve nedenleri:** Platform gündemi ayarını ve motor birleştirmesini de kurulumdan önce bitirmek, gerçek kullanım olmadan tahmine dayanacağı için reddedildi.
+**Risk ve bedeli:** Tek büyük PR (#56). Gerçek hesap, gerçek ağ ve cihaz gerektiren yollar taklitle sınandı.
+**Etkilenen GEL, PR, sürüm ve test:** GEL-025, GEL-026, GEL-027; PR #56; [0.87-test.1](surumler/0.87-test.1.md).
+**İlgili sonraki iş:** ADR-030.
+
+## ADR-030 — 2026-12-22 — Atölye'nin bütünü: önce kotasız yol, modelsiz de cevap veren Meczup, kendi defteri olan ajanlar, tek ortak havuz; "Tamam"ın şartı
+**Durum:** Kabul (sahip, 22 Aralık 2026, konuşarak). **Büyük kısmı henüz kodda yok**; eksikler ve sıra [22 Aralık incelemesinde](incelemeler/2026-12-22-butun-ve-eksikler.md). Sahip sırayı 23 Aralık'ta onayladı.
+**Kararı veren:** Sahip.
+**Bağlam / sorun:** 0.87-test.1 bitince bütün belgeler ve kod birlikte okundu, sohbetten iş verilerek denendi. Testler geçtiği hâlde sahibin tarif ettiği birçok davranışın çalışmadığı görüldü: parça kodda var, işe bağlı değil.
+**Karar:**
+1. **Önce kotasız dene.** Sanat dışı işte (gündem paylaşımı, kart, kapak) önce kendi kaydı, açık kaynak ve kendi aracı; model gerçekten gerekince. Sanat işleri kendi süreciyle yürür; açık arşiv görseli girmez.
+2. **Model yokken de Meczup cevap verir.** Sırasıyla kendi kayıtları, rakamlar, bilgi kasası, açık kaynak; bulamazsa "bilmiyorum" der ve kota açılınca döner.
+3. **Odayı oda yapan model değildir.** Oda ve ajan kendi verisi, aracı ve öğrendikleriyle vardır. Ölçü: modeli çekince o odadan geriye ne kalıyor?
+4. **Her ajan kendi defterini tutar.** İhtiyaçta sıra: kendi aracı ve verisi → defteri → ücretsiz yollar → ücretli yollar. "Ajanda" takvim değil, ajanın not defteridir.
+5. **Tek ortak havuz.** Havuzun içinde her odanın, odanın içinde her ajanın klasörü ve defteri. Asıl dosya tek nüsha. *(ADR-023'ün aslı; bugünkü kodda odalar havuzun yanında.)*
+6. **Ajan birleştirme.** İşi başkasıyla örtüşen ve kendine ait aracı olmayan altı ajan başka ajanlara katılır (36 → 30); kayıt silinmez, taşınır.
+7. **Harita ana ekran.** Oda haritası ekranda her zaman en büyük yeri kaplar; Meczup sohbeti açılıp taşınan penceredir. *(GEL-023-08'deki altta sabit sohbet alanı geçti.)*
+8. **Çelişkilerde geçerli okuma:** kabul Eşik Bölüm 2'ye bağlanmaz, küçük ve gerçek başka bir işle yapılır (S17 geçti). Yarım iş birikince yeni **öneri** durur, gündem izleme ve paylaşım sürer. İlkelerin ahlakı Meczup'a geçer, dinî söz kamuya kendiliğinden taşınmaz. Threads ve Facebook kendi metnini alır.
+9. **"Tamam"ın şartı.** Deneme sahibin yaptığı gibi, sohbetten iş vererek kurulur; önce **kaldığı**, sonra **geçtiği** görülür ve çıktısı sahibe gösterilir. Parçanın var olması ya da yalnız kendi testinin geçmesi "Tamam" sayılmaz. Açık not saklanmaz.
+**Alternatifler ve nedenleri:** Hemen kurup eksikleri sonra kapatmak reddedildi: istenmeyen yazının dışarı çıkabildiği yollar var.
+**Risk ve bedeli:** Kurulum ertelendi. SON_HAL'deki eski "Tamam" satırlarının bir kısmı geri alındı (D5).
+**Etkilenen GEL, PR, sürüm ve test:** GEL-006, GEL-023, GEL-024, GEL-026, GEL-027; PR #56; bir sonraki aday 0.87-test.2.
+**İlgili sonraki iş:** A16 ve A15 → A14, A1–A13, C6 → B13 ve havuz → kalanlar → 0.87-test.2, kurulum, S29 kabulü.
+
 ## Yeni karar şablonu
 ```md
 ## ADR-0XX — YYYY-AA-GG — Başlık

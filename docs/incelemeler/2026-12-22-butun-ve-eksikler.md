@@ -1,0 +1,91 @@
+# Atölye'nin bütünü ve eksikler (22–23 Aralık 2026) — özet
+
+Kararları: [ADR-030](../KARAR_GUNLUGU.md). Ayrıntılı kayıt ve deneme cümleleri depo dışında; burada kişisel bilgi ve eser metni yok. Taban: `799ce95` (0.87-test.1). Yöntem: bütün belgeler ve kod birlikte okundu; Atölye taklit modelle çalıştırılıp işler **sohbetten** verildi. İki ayrı yapay zekâ aracı bağımsız inceledi; bulgular tek listede birleşti, liste 23 Aralık'ta kapandı.
+
+**Sonuç:** İşi yürüten iskelet (silsile, onay, düzeltme, zamanlama) çalışıyor. Odayı oda yapan kısım (kendi verisi, defteri, modelsiz işi) parça parça var ama işe bağlı değil. Model kapalıyken on odaya verilen on işten sonuç çıkmadı.
+
+**Neden testler yakalamadı:** parçanın var olması "Tamam" sayıldı; test gerçekte oluşmayan bir değeri kendisi yazdı ya da gerçek açılışta olan bir şeyi hiç yaşamadı. Bu yüzden "Tamam"ın şartı değişti (ADR-030, madde 9).
+
+Durum sütunu iş bitince güncellenir. "Açık" = denemesi bugün kalıyor.
+
+## A · Yanlış davranış
+| No | Ne oluyor | Durum |
+|---|---|---|
+| A1 | Sonuç beklerken günlük söz ya da başka bir iş emri "paylaş" sanılıyor | Açık |
+| A2 | Yeni emir, önceki yazının düzeltmesi sanılıyor | Açık |
+| A3 | Günlük söz bekleyen işi onaylıyor | Açık |
+| A4 | "tara" ya da "araştır" geçen cümle on odayı taramaya çıkarıyor | Açık |
+| A5 | Yeni konu eski esere yapışıyor (25 ilgisiz emrin 13'ü) | Açık |
+| A6 | Parola sorusu açıkken uzun tek kelime parola sanılıp siliniyor | Açık |
+| A7 | Meczup getirdiği sonucun metnini görmüyor | Açık |
+| A8 | Dinî hüküm cümlesi onaya düşmüyor | Açık |
+| A9 | Adında "şiir" ya da "kitap" geçen her iş sahibin kitabı sayılıyor | Açık |
+| A10 | Karar, adı söylenen esere değil başka esere yazılabiliyor | Açık |
+| A11 | Kitap koruması metne değil eserin adına bakıyor | Açık |
+| A12 | Birkaç saat sonra az çok adıyla anılan eser tanınmıyor | Açık |
+| A13 | Günlük emirlerin yarıya yakını emir sayılmıyor | Açık |
+| A14 | Birden çok iş beklerken adı söylenene değil en son gelene işlem yapılıyor | Açık |
+| A15 | Yeni tablette yedekten dönülemiyor: Atölye kendi yazdığı satırı sahibin kaydı sayıyor | Açık |
+| A16 | Veritabanı kilidi tutulurken modele soruluyor: donma, kalıp metin, reddedilen mesaj | Açık |
+| A17 | Güncelleme, paketin kaynağını yeterince doğrulamıyor (ayrıntı düzeltilince yazılacak) | Açık |
+
+## B · Kararlaştırılmış, kodda yok
+| No | Karar |
+|---|---|
+| B1 | Yarım iş birikince yeni iş önerisi dursun |
+| B2 | Ücretsiz kotadan sahibin payı ayrılsın |
+| B3 | Çelişkide sahibin kararı, resmî ve akademik kaynak haberin üstünde |
+| B4 | Meczup hatayı söylesin, pohpohlamasın |
+| B5 | Bilgi kasası sohbette de çalışsın |
+| B6 | 17 başlangıç kararı kendiliğinden yüklensin |
+| B7 | Her platform kendi metnini alsın |
+| B8 | Önce kotasız dene |
+| B9 | Model yokken soruya cevap |
+| B10 | Oda kendi verisi ve aracıyla çalışsın |
+| B11 | Aynı bilgi için ikinci kez model harcanmasın |
+| B12 | Öğrenilen plan devreye girsin |
+| B13 | Öğrenme ve kayıt, ajanın yazdığı gerçek metinden beslensin |
+
+## C · Yarım
+| No | Konu |
+|---|---|
+| C1 | Sanat kuralı sanat dışı işe sızıyor |
+| C2 | Günlük notun konusu sabit |
+| C3 | Kendi kütüphanesine bakma yalnız iki odada |
+| C4 | Tek düzeltmeden çıkan ders eserde kalıyor |
+| C5 | Kabul sihirbazı uzun ve eski ölçüte bağlı |
+| C6 | Sohbete yapıştırılan kitap metni ücretsiz modele gidiyor |
+| C7 | Düzeltmede önceki metin gereksiz yere yeniden gidiyor |
+| C8 | Sıfırdan resim çizen yol yok |
+| C9 | Meczup'un karakterinin dayanağı sahibin malzemesini bekliyor |
+| C10 | Sahneler arası aynı karakter, kelime düzeyi altyazı |
+| C11 | Kota dolunca ya da model yokken kalıp paylaşım metni |
+| C12 | Ortak havuzun düzeni, dosya kopyaları |
+| C13 | İş sınıfı kelimenin ilk harflerine bakıyor |
+| C14 | Seriye söyleyerek karar verilemiyor |
+| C15 | Bazı kayıtlar söyleyerek geri alınamıyor |
+| C16 | Uygulama kapanınca iş ancak 15 dakika sonra sürüyor |
+| C17 | Telefon bağlantısının ağ sınırları (ayrıntı düzeltilince yazılacak) |
+| C18 | Sahip bakarken de bildirim geliyor |
+
+## D · Belge ve kayıt
+| No | Konu | Durum |
+|---|---|---|
+| D1 | 16 ve 22 Aralık kararları günlükte yoktu | ADR-029, ADR-030 (23 Aralık) |
+| D2 | İki incelemenin özeti depoda yoktu | Bu dosya ve [15 Aralık özeti](2026-12-15-kurulum-oncesi-inceleme.md) (23 Aralık) |
+| D3 | Geçilmiş kararların yanında "geçti" yazmıyor | Açık |
+| D4 | Eski yer ve sürüm anlatan belgeler | Açık |
+| D5 | Denemede kalan işlerde "Tamam" yazıyordu | Kaldırıldı (23 Aralık) |
+| D6 | PR #56'nın açıklaması, eski dal ve kayıtlar | Açık |
+| D7 | Aynı sürüm adıyla farklı kod | Açık; sonraki aday 0.87-test.2 |
+
+## Sıra (sahip 23 Aralık'ta onayladı)
+0. D1, D2, D5; sonra A16 ve A15.
+1. Önce A14, sonra A1–A13 ve C6: tek tasarım. Meczup önce hangi işten ve eserden söz edildiğini, sonra ne istendiğini anlar; emin değilse sorar; cevabında işin adını söyler.
+2. Önce B13, sonra C12, C4, B10–B12 ve B8'in kuralı.
+3. B5, B9.
+4. B1–B4.
+5. Ajan birleştirme, B6, B7, C1–C3, C5, C7, C13–C18, A17.
+6. B8'in görsel kısmı, C8, C11.
+7. C9, C10.
+8. Kapanış: D3, D4, D6, D7; 0.87-test.2, CI, imzasız APK, kurulum, S29 kabulü.
