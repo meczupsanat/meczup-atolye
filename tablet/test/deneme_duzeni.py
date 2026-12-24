@@ -76,6 +76,8 @@ def _sayfa(url):
         found = next((v for k, v in MAKALELER.items() if k in urllib.parse.unquote_plus(url).lower()), [])
         return json.dumps({'message': {'items': [{'title': [t], 'DOI': f'10.1234/deneme.{n}', 'published': {'date-parts': [[y]]}, 'container-title': ['Dergi']}
                                                  for n, (t, y) in enumerate(found)]}}).encode()
+    if any(x in url for x in ('api.openalex.org', 'wikidata.org', 'en.wikipedia.org')):  # bulunamadı; 404 verilse kod "ağ yok" sayıp öteki kapılara bakmaz
+        return b'{"results": [], "search": []}'
     if HABERLER and ('news.google' in url or 'rss' in url.lower() or 'feed' in url.lower()):
         return ('<rss><channel>' + ''.join(
             f'<item><guid>{abs(hash(t))}</guid><title>{t}</title><link>{link or f"https://example.org/{abs(hash(t))}"}</link>'

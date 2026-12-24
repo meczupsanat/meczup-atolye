@@ -1274,6 +1274,14 @@ def _araya_soz_girdi(db, pending, conversation):
     return db.execute(f"SELECT COUNT(*) FROM meczup_conversation WHERE mode='gemini' AND created>? {same}", (when,)).fetchone()[0] > own
 
 
+def _alinti_gosterildi(db, conversation):
+    """Meczup son sözünde haber, yayın ya da eski bir yazımızı mı gösterdi? O zaman "bunu paylaş" bekleyen iş olmayabilir."""
+    import modelsiz
+    last = db.execute("SELECT answer FROM meczup_conversation WHERE answer!='' ORDER BY created DESC,rowid DESC LIMIT 1").fetchone() \
+        if conversation == 'meczup' else None
+    return bool(last and (last[0].startswith((modelsiz.HABERLER, modelsiz.YAYIN, modelsiz.YAZIMIZ)) or re.search(r'(?m)^Kaynak: |^https?://', last[0])))
+
+
 def _son_gosterilen(db, items, conversation):
     """Son turda gösterilen iş ("son hâli: …"): adı söylenmeden denen "düzelt", "paylaş" ona söylenmiştir; bekleyen
     başka bir işe gitmez."""
@@ -1331,6 +1339,8 @@ def karar(db, message, conversation='meczup', *, kesin=False):
     if emin and istek == 'approve' and not found['bulunan'] and not known and 'hep' not in low \
             and not any(_bicim(w) for w, _, _, _ in kelimeler(text)) and _araya_soz_girdi(db, pending, conversation):
         emin = False  # "teşekkürler" son cevaba mı, bekleyen işe mi?
+    if emin and istek == 'share' and not found['bulunan'] and _alinti_gosterildi(db, conversation):
+        emin = False  # "bunu paylaş": gösterdiği haberi mi, bekleyen işi mi?
     if not emin:
         options = (found['bulunan'] if found['belli'] else []) or pending
         if kesin or not options:

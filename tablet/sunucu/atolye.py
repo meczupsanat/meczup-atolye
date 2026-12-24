@@ -5425,7 +5425,7 @@ class Handler(BaseHTTPRequestHandler):
                         unsure, result_act = result_act, None
                 if data.get('auto_intent') is True and not cmd_reply and not result_act and not picked_work and not again:
                     with database() as db:  # B8: kaydı istemekten ibaret söz ("tahsilatları listele"): cevap o an, kayıttan
-                        cmd_reply = (oda_verisi.kendi_isi(db, data.get('message', '')) or {}).get('metin')
+                        cmd_reply = modelsiz.siradaki(db, data.get('message', '')) or (oda_verisi.kendi_isi(db, data.get('message', '')) or {}).get('metin')
                 if data.get('auto_intent') is True and not cmd_reply and not result_act and not picked_work:
                     with database() as db:
                         works = meczup_intent.works_for(db)

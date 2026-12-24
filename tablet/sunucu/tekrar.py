@@ -14,6 +14,7 @@ from datetime import datetime, timedelta, timezone
 
 import anlama
 import chain_keeper
+import hatirlama
 import work_context
 import workspace_tools as studio
 
@@ -41,7 +42,7 @@ _EKLER = ('ta', 'ta', 'ta', 'da', 'ta', 'da', 'da', 'ta', 'de', 'de', 'da', 'ta'
 
 
 def _kelimeler(text):
-    low = re.sub(r"['’]\w+", '', work_context.folded(text or ''))
+    low = re.sub(r"['’]\w+", '', work_context.folded(hatirlama.su(text)))
     return [w for w in re.findall(r'[a-z0-9]+', low) if w not in _DOLGU]
 
 
@@ -141,7 +142,7 @@ _YENIDEN = _iz('yeniden tekrar düşün düşünür müsün')  # "yeniden düş�
 
 def ozel(db, message):
     """Söz kişiye, konuşmanın gidişine, Atölye'nin kaydına, bir esere ya da zamana mı bağlı? (genel bilgi sorusu değil)"""
-    low = work_context.folded(message or '')
+    low = work_context.folded(hatirlama.su(message))
     if _BAGLI.search(low) or _HALI.search(re.sub(r'\bne ise yarar\b', '', low)) or len(str(message)) > 300 \
             or any(_KISI.fullmatch(w) for w in re.findall(r'\w+', low)) or _degisen(db, message):
         return True

@@ -40,7 +40,7 @@ Durum sütunu iş bitince güncellenir. "Açık" = denemesi bugün kalıyor.
 | B6 | 17 başlangıç kararı kendiliğinden yüklensin. **Denemesi geçti, 24 Aralık (`test_b6_baslangic.py`)** |
 | B7 | Her platform kendi metnini alsın. **Denemesi geçti, 24 Aralık (`test_b7_kendi_metni.py`)** |
 | B8 | Önce kotasız dene. **Kuralın denemesi geçti, 23 Aralık (`test_b8_once_kendi_araci.py`)**; görsel kısmı (açık arşiv, çizim) 6. adımda, açık |
-| B9 | Model yokken ve kota doluyken soruya cevap. **Denemesi geçti, 24 Aralık (`test_b9_modelsiz_cevap.py`, `test_b9_soylenen_karar.py`; karşılaştırma, sahibin sınırı, eş anlam, iki kaydı birleştirme, modelin cevabından kalan ve akademik kapılar `test_b9_kalan.py`)**; gerçek Vikipedi, Crossref ve cihazda denenmedi |
+| B9 | Model yokken ve kota doluyken soruya cevap. **Denemesi geçti, 24 Aralık (`test_b9_modelsiz_cevap.py`, `test_b9_soylenen_karar.py`; karşılaştırma, sahibin sınırı, eş anlam, iki kaydı birleştirme, modelin cevabından kalan ve akademik kapılar `test_b9_kalan.py`; benzer ad, gündem, kendi yazımız ve bulunmuş yayın `test_b9_bes_eksik.py`)**; gerçek Vikipedi, Crossref ve cihazda denenmedi |
 | B10 | Oda kendi verisi ve aracıyla çalışsın. **Denemesi geçti, 23 Aralık (`test_b10_oda_verisi.py`)**; gerçek hesapların verisiyle denenmedi |
 | B11 | Aynı bilgi için ikinci kez model harcanmasın. **Denemesi geçti, 23 Aralık (`test_b11_tekrar.py`)** |
 | B12 | Öğrenilen plan devreye girsin. **Denemesi geçti, 23 Aralık (`test_b12_ogrenilen_plan.py`)** |

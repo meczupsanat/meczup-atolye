@@ -187,7 +187,8 @@ def konu_kelimeleri(goal, title=''):
 
 
 def anahtar(words):
-    return ' '.join(sorted(kokler(' '.join(words))))[:200]
+    short = [w.casefold() for w in words if len(w) < 3]  # "Dünya su günü" ile "Dünya günü" ayrı aramadır
+    return ' '.join(sorted(kokler(' '.join(words)) + short))[:200]
 
 
 def _now(now=None):

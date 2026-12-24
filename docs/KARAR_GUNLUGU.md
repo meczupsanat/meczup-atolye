@@ -515,6 +515,21 @@ Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a
 **Etkilenen GEL, PR, sürüm ve test:** A16, B9, ADR-030 madde 1; PR #56; `test_c11_kalip_metin.py`.
 **İlgili sonraki iş:** B8'in görsel kısmı, C8.
 
+## ADR-045 — 2026-12-25 — Modelsiz cevap: benzer ada kanmaz, gündemi ve kendi yazımızı bilir
+**Durum:** Kodda.
+**Kararı veren:** Sahip (25 Aralık 2026: "düzeltelim evet"). Ölçüler Atölye'nin başlangıç davranışıdır.
+**Bağlam / sorun:** Model yokken "Dünya su günü nedir?" sorusuna "Dünya Günü" maddesi geliyordu; kasada haber varken gündem, bitmiş yazı varken "nasıl yapılır?", bulunmuş yayın varken "makale var mı?" soruları "bilmiyorum" alıyordu.
+**Karar:**
+1. **Ad bütündür.** Ansiklopedi maddesi ancak adının bütünü sorulan adla aynıysa tanım verir (kişide tek ad yeter). "Su" ile "şu", "C vitamini" ile "D vitamini", "I." ile "II. Dünya Savaşı" ayrı sözdür. Emin değilse "bilmiyorum" der, aramasını doğru adla yapar.
+2. **Gündem.** "Gündemde ne var?" Araştırmacı'nın ayırdığı son beş haberle, kaynağı ve günüyle cevaplanır; konu söylenmişse yalnız onu anan haber gelir.
+3. **"Ne yaptı?"** Olan biteni en yeni haber söyler; iki söz tutmadan haber gösterilmez.
+4. **Kendi yazımız.** Başka kaynak yoksa onaylanmış yazımızın ilgili yeri "Kendi yazımızda şöyle geçiyor" diye gelir, doğrulanmış bilgi olmadığı yazılır. Şiir ve öykü bilgi vermez; kitap ve korunan metin çıkmaz.
+5. **Yayınlar.** Bulunmuş yayın kasadan gelir, yeniden aranmaz.
+6. **Sayılan habere söylenen söz** ("ikincisini anlat") yeni iş açmaz. Haber, yayın ya da eski yazı gösterildikten sonra adsız "bunu paylaş" sorulur (paylaşma kapısı sıkılaştı).
+**Risk ve bedeli:** Maddenin adı daha uzunsa ("nevruz" ~ "Nevruz Bayramı") cevap gelmeyebilir; yanlış söylemesindense susması seçildi.
+**Etkilenen GEL, PR, sürüm ve test:** ADR-034, ADR-036, ADR-038; PR #56; `test_b9_bes_eksik.py`.
+**İlgili sonraki iş:** B8'in görsel kısmı, C8.
+
 ## Yeni karar şablonu
 ```md
 ## ADR-0XX — YYYY-AA-GG — Başlık

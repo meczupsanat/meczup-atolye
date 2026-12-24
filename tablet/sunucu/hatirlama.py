@@ -46,11 +46,18 @@ _ES_ANLAM = tuple((name, re.compile(pattern)) for name, pattern in (
     ('zzes', r'(?:esim|karim|kocam|hanimim|beyim)(?:in|[eaiu]|l[ea]|d[ea]n?)?'), ('zzabi', r'abi(?:m\w*|si\w*|ler\w*)?|agabey\w*'),
     ('zzal', r'al(?:di(?!r)\w*|mis\w*|acag\w*|iyor\w*)|edin(?:di|mis)\w*'), ('zzevlen', r'evlen(?:di|mis|ecek|iyor)\w*|dugun\w*|nikah\w*'),
     ('zzkur', r'kur(?:ucu\w*|ul(?:du|mus|us)\w*|mus\w*|du|dugu)'), ('zzyaz', r'yazar(?:i\w*|lari\w*)?|yaz(?:di|dig|mis|il(?:di|mis|an))\w*'),
-    ('zzcalis', r'calis(?:iyor|ir|ti|mis|makta)\w*|gorev(?:li|de|yap)\w*'), ('zzbit', r'bit(?:ti|ecek|iyor|mis)\w*|tamamlan\w*')))
+    ('zzcalis', r'calis(?:iyor|ir|ti|mis|makta)\w*|gorev(?:li|de|yap)\w*'), ('zzsu', r'su(?:y(?:u|a|la)\w*|da|lar\w*)'), ('zzbit', r'bit(?:ti|ecek|iyor|mis)\w*|tamamlan\w*')))
 _KARSILIK = {'zzotur': ('oturuyor', 'yasiyor'), 'zzaraba': ('araba', 'otomobil'), 'zzdoktor': ('doktor', 'hekim'), 'zzhediye': ('hediye', 'armagan'),
              'zzcevap': ('cevap', 'yanit'), 'zzsehir': ('sehir', 'kent'), 'zzmisafir': ('misafir', 'konuk'), 'zzoyku': ('oyku', 'hikaye'),
              'zzkur': ('kurucu', 'kuruldu', 'kurdu'), 'zzyaz': ('yazar', 'yazdi', 'yazmis'), 'zzcalis': ('calisiyor', 'gorevli')}  # dizinde öteki yazılışı da aranır
 _YAS_GUNU = re.compile(r'\byas (?=gun)')
+_SU = re.compile(r'\b[sS]u\b(?! an(?:da|ki|l[ıi]k\w*)?\b)')
+
+
+def su(text):
+    """Harfler katlanınca "su" ile "şu" aynı söze iner, "Dünya Su Günü" de "Dünya Günü" olur. Su, ekli biçimiyle yazılır;
+    "şu" olduğu gibi kalır."""
+    return _SU.sub('suyu', str(text or ''))
 
 
 def _es(word):
@@ -62,7 +69,7 @@ _OKUNAN = {}  # tur kimliği → (sahibin sözü, cevabı, cevap soruyla mı bit
 
 def _kelimeler(text):
     import work_context
-    words = re.findall(r'[a-z0-9]+', _YAS_GUNU.sub('dogum ', re.sub(r"['’`´]\w+", ' ', work_context.folded(text or ''))))
+    words = re.findall(r'[a-z0-9]+', _YAS_GUNU.sub('dogum ', re.sub(r"['’`´]\w+", ' ', work_context.folded(su(text)))))
     return [x for w in words for x in (w.translate(_YUMUSAK), _es(w)) if x]
 
 
@@ -74,7 +81,7 @@ _OLMAK = re.compile(r'ol(?:ac\w*|m[au]\w*|ur\w*|sun\w*|du\w*|uyor\w*|an\w*)')
 def _sozler(text):
     """Konu kelimeleri, geçtiği sırayla; sondaki fiil kökünde ("görüşecektik" → görüş, "yetişir" → yetiş)."""
     import work_context
-    text = re.sub(r'\b[öÖ]l(?:d[üu]|m[üu]ş|ece|ür)\w*', ' vefat ', str(text or ''))  # harfsiz yazımda "oldu" ile karışır
+    text = re.sub(r'\b[öÖ]l(?:d[üu]|m[üu]ş|ece|ür)\w*', ' vefat ', su(text))  # harfsiz yazımda "oldu" ile karışır
     words = [w for w in re.findall(r'[a-z0-9]+', _YAS_GUNU.sub('dogum ', re.sub(r"['’`´]\w+", ' ', work_context.folded(text or ''))))
              if len(w) >= 2 and w not in SORU_SOZU and not _OLMAK.fullmatch(w)]
     root = _FIIL_EKI.sub('', words[-1]) if len(words) > 1 and not _es(words[-1]) else ''
