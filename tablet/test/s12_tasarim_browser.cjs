@@ -102,6 +102,11 @@ finally:fx.doCleanups()
   const strip=chat.getByRole('region',{name:'Seçili mesajlar'});
   await hello.getByText('Merhaba, nasılsın?',{exact:true}).click({modifiers:['Control']});
   await strip.getByText('1 mesaj',{exact:true}).waitFor();
+  // Seçim sırasında sohbet yenilenirse (iş ilerledi, bildirim düştü) Shift+tık yine ilk seçilenden başlar.
+  await hello.evaluate(node=>{node.dataset.eski='1';});
+  await page.evaluate(()=>showMeczupChat('',true,false));
+  await page.waitForFunction(()=>!document.querySelector('.meczup-dialogue-turn[data-eski]'));
+  await strip.getByText('1 mesaj',{exact:true}).waitFor();
   await userTurn('evet').getByText('evet',{exact:true}).click({modifiers:['Shift']});
   assert.match(await strip.locator('.chat-select-count').textContent(),/^[4-9] mesaj$/);
   await page.keyboard.press('Escape');

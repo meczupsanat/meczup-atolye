@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   validation:
-    name: Python, tarayıcı ve veri geçişleri
+    name: Python ve veri geçişleri
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     steps:
@@ -59,6 +59,30 @@ jobs:
             git worktree add --detach "$RUNNER_TEMP/meczup-083-$sha" "$sha"
             python3 tablet/test/migrate_083.py "$RUNNER_TEMP/meczup-083-$sha"
           done
+
+  tarayici:
+    # Python takımı tek başına 41 dakika sürüyor; aynı işte sıraya giren tarayıcı senaryoları 50 dakika
+    # sınırına takılıp yarıda kesiliyordu (24 Aralık 2026). Ayrı işte, aynı anda koşar; hiçbiri atlanmaz.
+    name: Tarayıcı senaryoları
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: tablet/requirements.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Local media and OCR dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg tesseract-ocr tesseract-ocr-eng tesseract-ocr-tur poppler-utils fonts-dejavu-core
+          python3 -m pip install -r tablet/requirements.txt Pillow==12.0.0
       - name: Install Chrome with H.264 and AAC decoding
         run: |
           npm --prefix tablet/test install --no-save playwright@1.56.1
@@ -97,7 +121,7 @@ jobs:
     # v<sürüm> etiketi + GitHub sürüm sayfası alır (APK yüklenmez; yalnız not, commit, imzasız SHA-256).
     # Etiket zaten varsa hiçbir şey yapmaz. Yazma izni yalnız bu işte ve yalnız main push'unda.
     name: Sürüm etiketi ve sayfası (main)
-    needs: [validation, android]
+    needs: [validation, tarayici, android]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10

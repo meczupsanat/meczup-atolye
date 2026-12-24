@@ -311,6 +311,8 @@ const chatTools = (() => {
     // Sohbet yeniden çizilince (yeni haber, gönderim sonu) seçili mesajlar da parçalar gibi geri gelir.
     function setPicked(keys) {
       for (const entry of messages) if (keys.includes(idOf(entry))) picked.set(idOf(entry), entry);
+      // Sohbet yeniden çizilince Shift+tık aralığı yine son seçilen mesajdan başlar.
+      anchor = messages.findIndex(entry => idOf(entry) === keys[keys.length - 1]);
       paint();
     }
 
