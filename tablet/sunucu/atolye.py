@@ -7819,9 +7819,44 @@ def lan_ip():
             return 'BILGISAYAR_IP_ADRESI'
 
 
+_SUREC = {}  # veri klasörü → açık tutulan kilit dosyası (süreç ölünce işletim sistemi bırakır)
+
+
+def surec_kilidi():
+    """Bu veri klasöründe çalışan tek Atölye süreci bu mu? Başka bir süreç yaşıyorsa (ya da anlaşılamıyorsa) False: onun
+    yürüttüğü iş elinden alınmaz, kira süresi beklenir."""
+    folder = str(DB.parent)
+    if folder in _SUREC:
+        return True
+    try:  # dosya veri klasörünün yanında durur: "buraya geri yükle" klasörün kendisini kenara alır
+        handle = open(DB.parent.with_name(f'.{DB.parent.name}-calisiyor'), 'a+b')
+    except OSError:
+        return False
+    try:
+        if os.name == 'nt':
+            import msvcrt
+            handle.seek(0)
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except (OSError, ImportError):
+        handle.close()
+        return False
+    _SUREC[folder] = handle
+    return True
+
+
 def on_launch():
     """M7: uygulama cihazda açıldığında bir kez (``main`` ve Android ``android_atolye._start``). Yeni sürümse kabul
     sihirbazı kendiliğinden başlar. Testlerin kurduğu sunucular bunu çağırmaz; açılış hiçbir zaman buradan düşmez."""
+    try:
+        if surec_kilidi():
+            with database() as db:
+                db.execute('BEGIN IMMEDIATE')
+                personal_runtime.yeniden_acildi(db)
+    except Exception as exc:
+        background_failure('Yarım kalan işleri sürdürme', exc, location='on_launch')
     try:
         with database() as db:
             return acceptance_wizard.on_launch(db)

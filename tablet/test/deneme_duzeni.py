@@ -226,6 +226,7 @@ class FakeGemini:
                 self._send(200, (f'data: {data}\n\n' if action.startswith('stream') else data).encode())
 
         self.server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        self.server.handle_error = lambda *_: None  # öldürülen Atölye'ye yarım kalan cevap
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.url = f'http://127.0.0.1:{self.server.server_port}/v1beta/models'
 
@@ -263,16 +264,19 @@ def eski_kod(commit, target):
 class Atolye:
     """Boş veriyle açılan gerçek Atölye süreci. `key=False`: model bağlanmaz. `ag=True`: finans ve ansiklopedi taklitten.
     `sosyal=True`: X, Threads, Facebook taklitten (`hesap` ile bağlanır).
+    `delay`: açılışın ilk çağrısından itibaren geçerli bekletme (sonradan ``a.gemini.delay``).
     `kod`: başka bir sürümün `sunucu` klasörü (`eski_kod`): eski veriyi o sürümün kendisi yazsın diye."""
 
-    def __init__(self, key=True, data=None, ag=False, kod=None, sosyal=False):
+    def __init__(self, key=True, data=None, ag=False, kod=None, sosyal=False, delay=None):
         self.kod = Path(kod or SERVER)
         self.extra = ['\n'.join([AG] * ag + [SOSYAL] * sosyal)] if ag or sosyal else []
+        self.delay = delay
         self.key, self.temp = key, None if data else tempfile.TemporaryDirectory()
         self.data = Path(data or Path(self.temp.name) / 'Meczup')
 
     def __enter__(self):
         self.gemini, self.port = FakeGemini(), _free_port()
+        self.gemini.delay = self.delay
         dead = 'http://127.0.0.1:9'
         env = {**os.environ, 'HTTPS_PROXY': dead, 'https_proxy': dead, 'HTTP_PROXY': dead, 'http_proxy': dead,
                'NO_PROXY': '127.0.0.1', 'no_proxy': '127.0.0.1', 'PYTHONDONTWRITEBYTECODE': '1'}

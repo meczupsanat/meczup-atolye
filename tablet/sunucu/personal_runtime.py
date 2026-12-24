@@ -334,6 +334,32 @@ def retry(db,identity):
     return status(db,identity)
 
 
+def yeniden_acildi(db):
+    """C16: önceki açılışın yürütücüleri öldü; tuttukları iş ve aşama kiraları 15 dakika beklenmeden bırakılır, yarım kalan adım
+    yeniden sıraya girer. Kapanma işin hatası değildir, deneme hakkından düşmez. Uzak aracın ("remote:") kirası onundur, dokunulmaz.
+    Yalnız başka Atölye süreci çalışmıyorken çağrılır (``atolye.surec_kilidi``)."""
+    held=[tuple(r) for r in db.execute("SELECT run,position FROM personal_position_leases UNION SELECT r.id,o.position FROM personal_runs r "
+        "JOIN personal_tool_operations o ON o.run=r.id WHERE r.owner!='' AND r.owner NOT LIKE 'remote:%'")]
+    for run,position in held:
+        # ``initialize`` yarım adımı sıraya koymuş olabilir; başlamış ve bitmemiş adım odur.
+        for op in db.execute("SELECT ordinal,generation FROM personal_tool_operations WHERE run=? AND position=? AND attempt>0 "
+                "AND state IN ('running','pending')",(run,position)).fetchall():
+            # Yarıda kalan istek ücretsiz katmandaysa (ya da hiç gönderilmediyse) yeniden sorulur; ücretli gittiyse belirsizdir, karar sahibindir.
+            request_id=hashlib.sha256((run+':'+str(op['ordinal'])+':'+op['generation']).encode()).hexdigest()[:32]
+            db.execute("DELETE FROM paid_requests WHERE id=? AND state='Belirsiz' AND error LIKE 'Sunucu istek sırasında kapandı%' "
+                "AND NOT EXISTS(SELECT 1 FROM model_usage u JOIN autonomous_goal_steps s ON s.job=u.subject JOIN personal_runs r ON r.goal=s.goal "
+                "WHERE r.id=? AND s.position=? AND u.state='Belirsiz' AND u.created>=paid_requests.created AND COALESCE(u.micros,1)!=0)",
+                (request_id,run,position))
+            db.execute("UPDATE personal_tool_operations SET state='pending',attempt=attempt-1 WHERE run=? AND position=? AND ordinal=?",(run,position,op['ordinal']))
+    db.execute("UPDATE personal_runs SET owner='',lease_until='' WHERE owner!='' AND owner NOT LIKE 'remote:%'")
+    db.execute('DELETE FROM personal_position_leases')
+    db.execute('DELETE FROM local_resource_leases')
+    db.execute("UPDATE meczup_package_reads SET note='' WHERE state='pending' AND note='okunuyor'")
+    import meczup_planner
+    meczup_planner.yeniden_acildi(db)
+    return held
+
+
 def cycle(database,root,*,worker='local',stop=None,model_call=None):
     now=studio.stamp();until=(datetime.now(timezone.utc)+timedelta(minutes=15)).isoformat()
     with database() as db:

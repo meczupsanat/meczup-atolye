@@ -648,6 +648,17 @@ def claim_due(db, now=None, limit=3):
     return claimed
 
 
+def yeniden_acildi(db):
+    """C16: planlanırken uygulama kapandıysa satır kira süresini beklemez. Modele ulaşamadığı için bekleyen (``hold``) kendi saatini bekler."""
+    from datetime import datetime, timedelta
+    initialize(db)
+    now = studio.stamp()
+    for row in db.execute("SELECT id,next_try,updated FROM meczup_plan_waits WHERE state='waiting' AND next_try>?", (now,)).fetchall():
+        held = datetime.fromisoformat(row['next_try']) - datetime.fromisoformat(row['updated'])
+        if abs(held - timedelta(minutes=LEASE_MINUTES)) < timedelta(seconds=5):
+            db.execute('UPDATE meczup_plan_waits SET next_try=? WHERE id=?', (now, row['id']))
+
+
 def get_wait(db, wait_id):
     initialize(db)
     row = db.execute('SELECT * FROM meczup_plan_waits WHERE id=?', (wait_id,)).fetchone()
