@@ -500,7 +500,20 @@ Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a
 5. **Sözleri okumada üç düzeltme (işler için de geçerli).** "Tamam kalsın", işin adında "kalsın" geçse de evet sayılmaz. Metinler gösterilmişken söylenen "bugün hava çok güzel" onlara söylenmiş sayılmaz. "Threads'i çıkar" artık metni yeniden yazdırmaz, yeri çıkarır.
 **Risk ve bedeli:** Yayın saati sohbetten değişmez, Bugün'deki karttan seçilir. Karta yeni platform eklenmez; yeri Meczup seçer.
 **Etkilenen GEL, PR, sürüm ve test:** ADR-039, ADR-041; PR #56; `test_karti_sohbetten.py`.
-**İlgili sonraki iş:** B8'in görsel kısmı, C8, C11.
+**İlgili sonraki iş:** ADR-044.
+
+## ADR-044 — 2026-12-25 — Model yokken Meczup adına kalıp metin yazılmaz
+**Durum:** Kodda (C11).
+**Kararı veren:** Sahip (22 Aralık 2026, önce kotasız yol: "kalıp cümle yorumun yerine geçmez"). Ayrıntılar Atölye'nin başlangıç davranışıdır.
+**Bağlam / sorun:** Hiç model bağlı değilken günlük not, özel gün ve elle istenen paylaşım hazır cümleyle açılıyor, içinde oda ve uzman adı dışarı çıkabiliyordu. Rutin yoruma hazır teşekkür cümlesi sorulmadan gidebiliyordu.
+**Karar:**
+1. **Söz modelindir.** Model yoksa günlük not ve gündem bekler; elle istenen paylaşım nedenini söyler, sahibin kendi yazdığı metinle açılır.
+2. **Özel gün.** Günü geldiğinde hâlâ modele ulaşılamıyorsa (bağlı değil ya da kota dolu) tek yere, yorumsuz bilgi notu hazırlanır: günün Vikipedi'deki tanımı ve kaynağı. Maddenin adı günün adının bütününü taşımalıdır. Güven verilmiş olsa da sahibin onayına düşer. Madde yoksa kart açılmaz.
+3. **Yorumlar.** Rutin yorum ve soru modeli bekler; model on dört günden sonra bağlanırsa eski yoruma kendiliğinden dönülmez. İş teklifi, hassas ve olumsuz yorum beklemez: taslaksız olarak sahibe gelir.
+4. **Eser içindeki yanıt taslağı** model cevap vermezse yazılmaz, neden söylenir.
+**Risk ve bedeli:** Model bağlı değilken Meczup kamuya neredeyse hiç konuşmaz; bu bilerek seçildi.
+**Etkilenen GEL, PR, sürüm ve test:** A16, B9, ADR-030 madde 1; PR #56; `test_c11_kalip_metin.py`.
+**İlgili sonraki iş:** B8'in görsel kısmı, C8.
 
 ## Yeni karar şablonu
 ```md

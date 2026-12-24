@@ -37,7 +37,8 @@ for _ in range(8):
     st = personal_runtime.cycle(atolye.database, atolye.asset_root(), worker='browser-085')
     if isinstance(st, dict) and st.get('kind') in ('idle', 'awaiting_owner_approval'):
         break
-character_engine.proactive_cycle(atolye.database, now=datetime(2027, 2, 5, 9, 0, tzinfo=timezone.utc), root=atolye.asset_root())
+character_engine.proactive_cycle(atolye.database, now=datetime(2027, 2, 5, 9, 0, tzinfo=timezone.utc), root=atolye.asset_root(),
+    model_call=lambda _p: '{"metinler": {"X": {"soz": "sessizligi", "metin": "O gece saatler durdu."}, "Instagram": {"soz": "bekleyen isigi", "metin": "Bir pencerede isik hala yaniyor."}}, "konu_turu": "anma"}')
 rss_sample = b"""<rss><channel><item>
   <guid>br-agenda-1</guid>
   <title>Akustik gitar ve bagimsiz beste sahnesinde yeni dalga</title>
@@ -57,7 +58,7 @@ character_engine.scan_agenda_feeds(atolye.database, force=True, fetcher=lambda _
 character_engine.agenda_research_cycle(atolye.database, model_call_by_tier=lambda _t, _p: '{"alaka": 8, "keep": true, "meczup_note": "Akustik dalga Meczup çizgisine uygun.", "commentary": "Akustik dalgadan kısa bir etüt çıkar.", "option_a": "Müzisyen odasında akustik eskiz başlat"}', now=datetime(2026, 12, 2, 9, 5, tzinfo=timezone.utc), root=atolye.asset_root())
 post = fx.api('/api/karakter-akisi', {
     'action': 'generate',
-    'topic': 'Telefon onay kutusu için örnek şiir notu',
+    'topic': 'Telefon onay kutusu için örnek şiir notu', 'body': 'Telefon onay kutusu için örnek şiir notu.',
     'platform': 'x',
 })['post']
 

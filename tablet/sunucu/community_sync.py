@@ -166,30 +166,26 @@ def account_identity(db, platform, account_id):
 
 WAITING = 'waiting_model'  # A16: model cevap vermedi; hazır cümle yazılmaz, yanıt bekler
 WAIT_RETRY = timedelta(minutes=10)
+WAIT_DAYS = timedelta(days=14)  # model geç bağlanırsa haftalar önceki yoruma birden dönülmez; o yorum listede sahibe kalır
 SENDING = 'Gönderim yarıda kaldı; yanıtın çıkıp çıkmadığını platformda kontrol et.'
 
 
 def draft_meczup_reply(platform, author, body, category, *, model_call=None, identity=''):
-    """Model bağlıysa yanıtı o yazar; cevap vermediyse '' (A16). Hazır cümle yalnız hiç model yokken."""
-    if model_call is not None:
-        who = identity or "Meczup'un kendi sesi (sade, içten, düşünen bir hesap)"
-        prompt = (
-            f"Bu hesaptan yazıyorsun; hesabın kimliği: {who}. Bu kimliğin sesiyle bir yoruma kısa, "
-            "yapmacık olmayan, insanca ve 1–2 cümlelik bir yanıt yaz.\n"
-            f"Platform: {platform} · Yorumcu: {author or 'Takipçi'} · Tür: {category}\n"
-            f"Yorum: {body[:600]}\n"
-            "Yalnız yanıt metnini döndür (tırnak ya da açıklama ekleme)."
-        )
-        try:
-            return (model_call(prompt) or '').strip()[:600]
-        except Exception:
-            return ''
-    who = f'{author}, ' if author and len(author) <= 32 else ''
-    if category == 'routine':
-        return f'{who}çok teşekkürler, kulak ve gönül verdiğin için sağ olasın.'
-    if category == 'question':
-        return f'{who}güzel soru için teşekkürler.'  # S2: taslak takipçiye söz vermez
-    return f'{who}düşünceni paylaştığın için teşekkürler, dikkatle not aldık.'
+    """Yanıtı model yazar; cevap vermediyse ya da hiç bağlı değilse '' (A16, C11): hazır cümle yazılmaz, yorum bekler."""
+    if model_call is None:
+        return ''
+    who = identity or "Meczup'un kendi sesi (sade, içten, düşünen bir hesap)"
+    prompt = (
+        f"Bu hesaptan yazıyorsun; hesabın kimliği: {who}. Bu kimliğin sesiyle bir yoruma kısa, "
+        "yapmacık olmayan, insanca ve 1–2 cümlelik bir yanıt yaz.\n"
+        f"Platform: {platform} · Yorumcu: {author or 'Takipçi'} · Tür: {category}\n"
+        f"Yorum: {body[:600]}\n"
+        "Yalnız yanıt metnini döndür (tırnak ya da açıklama ekleme)."
+    )
+    try:
+        return (model_call(prompt) or '').strip()[:600]
+    except Exception:
+        return ''
 
 
 def _api_json(url, token, method='GET', body=None, form=False):
@@ -344,7 +340,7 @@ def _answer_comments(db, data_dir, ids, *, model_call=None, send_live=False, tok
     added, auto_replied, pending, waiting = [], [], [], []
     for cid in ids:
         row = dict(db.execute('SELECT * FROM live_comments WHERE id=?', (cid,)).fetchone())
-        if waiting:  # model bu turda cevap vermiyor: her yorum için ayrıca beklenmez
+        if waiting and model_call is not None:  # model bu turda cevap vermiyor: her yorum için ayrıca beklenmez
             db.execute('UPDATE live_comments SET updated=? WHERE id=? AND state=?', (studio.stamp(), cid, WAITING))
             waiting.append(cid)
             added.append(row)
@@ -357,7 +353,10 @@ def _answer_comments(db, data_dir, ids, *, model_call=None, send_live=False, tok
         identity = account_identity(db, platform, account_id)
         db.commit()
         reply_text = draft_meczup_reply(platform, row['author'], body, cat, model_call=model_call, identity=identity)
-        if not reply_text:
+        # C11: hiç model yokken iş teklifi, hassas ve olumsuz yorum modeli beklemez; taslaksız olarak sahibe gelir.
+        bos = not reply_text and model_call is None and (cat in ('business', 'sensitive', 'negative') or bool(trust_system.evaluate(
+            db, content_type=trust_system.comment_content_type(cat), platform=platform, text=body, room='social', agent='Sosyal Medya Koordinatörü')['reasons']))
+        if not reply_text and not bos:
             waiting.append(cid)
             added.append(row)
             continue
@@ -368,15 +367,17 @@ def _answer_comments(db, data_dir, ids, *, model_call=None, send_live=False, tok
                 platform=platform, content_type=content_type, room='social',
                 agent='Sosyal Medya Koordinatörü',
                 category='business' if cat == 'business' else ('negative' if cat == 'negative' else ''), din=din)
-        # A8: hiç model yokken yanıt Atölye'nin sabit teşekkür cümlesidir; modelin yazdığına ayrıca bakılır.
-        decision = classify('yok' if model_call is None else '')
-        if decision.get('din_bekler'):
+        decision = classify('')
+        if decision.get('din_bekler') and not bos:
             db.commit()
             decision = classify(trust_system.dini_sor(model_call, [reply_text]))
         trust_info = decision.get('trust') or {}
         if cat == 'business' and not any(r['key'] == 'yazisma' for r in trust_info.get('reasons', [])):
             decision = {**decision, 'tier': 3, 'decision': 'owner_required',
                         'reason': 'Her zaman onay: ' + trust_system.ALWAYS_LABELS['yazisma'] + ' (iş teklifi)'}
+
+        if bos:
+            decision = {**decision, 'decision': 'owner_required', 'reason': 'Model bağlı değil; yanıtı sen yaz. ' + decision.get('reason', '')}
 
         state = 'pending_approval'
         approved_by = ''
@@ -572,11 +573,12 @@ def sync_cycle(database, data_dir, *, model_call=None, http_call=None, send_live
                     continue
             # 3. A16: modelin cevap vermediği yorumlar 10 dakika sonra yeniden yazılır
             if model_call is not None:
-                cutoff = ((now or datetime.now(timezone.utc)) - WAIT_RETRY).isoformat(timespec='microseconds')
+                ref = now or datetime.now(timezone.utc)
+                cutoff, oldest = ((ref - gap).isoformat(timespec='microseconds') for gap in (WAIT_RETRY, WAIT_DAYS))
                 with database() as db:
                     ids = [r['id'] for r in db.execute(
                         'SELECT id FROM live_comments WHERE platform=? AND account_id=? AND state=? AND updated<=? '
-                        'ORDER BY created LIMIT 10', (acc['platform'], acc['account_id'], WAITING, cutoff))]
+                        'AND created>=? ORDER BY created LIMIT 10', (acc['platform'], acc['account_id'], WAITING, cutoff, oldest))]
                     res = _answer_comments(db, data_dir, ids, model_call=model_call, send_live=send_live, token=token,
                                            http_call=http_call)
                 summary['auto_replied'] += len(res['auto_replied'])

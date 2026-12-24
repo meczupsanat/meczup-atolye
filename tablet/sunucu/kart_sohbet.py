@@ -326,11 +326,14 @@ def _liste(names):
 
 
 def _zaman(value):
+    """Kartın ileri bir yayın zamanı varsa: "31 Aralık 09:00"."""
     from oda_verisi import AYLAR
     try:
         when = datetime.fromisoformat(str(value)).astimezone()
     except ValueError:
         return ''
+    if when <= datetime.now().astimezone():
+        return ''  # vakti geçmiş: onaylanınca hemen çıkar
     return f'{when.day} {AYLAR[when.month - 1]} {when:%H:%M}'
 
 

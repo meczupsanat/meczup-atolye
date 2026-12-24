@@ -469,7 +469,8 @@ function renderLivingAutomationSection(onReload, part = 'all') {
       item.append(
         element('strong', (SOCIAL_PROVIDER_LABELS[c.platform] || c.platform) + ' · ' + (c.author || 'İzleyici') + ' · ' + c.category + ' · ' + c.state),
         element('p', 'Yorum: ' + c.body),
-        element('p', c.state === 'waiting_model' ? 'Modele ulaşamadım; yanıtı ulaşınca yazacağım.' : 'Meczup taslağı: ' + c.draft_reply, 'sub')
+        element('p', c.state === 'waiting_model' ? 'Modele ulaşamadım; yanıtı ulaşınca yazacağım.'
+          : c.draft_reply ? 'Meczup taslağı: ' + c.draft_reply : 'Taslak yok; yanıtı sen yaz.', 'sub')
       );
       if (c.state === 'pending_approval' && c.owner_reason) item.append(element('p', c.owner_reason, 'sub trust-reason'));
       if (c.auto_by_trust && (c.state === 'meczup_approved' || c.state === 'replied')) {

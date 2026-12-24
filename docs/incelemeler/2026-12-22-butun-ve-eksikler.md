@@ -26,7 +26,7 @@ Durum sütunu iş bitince güncellenir. "Açık" = denemesi bugün kalıyor.
 | A13 | Günlük emirlerin yarıya yakını emir sayılmıyor | Denemesi geçti, 23 Aralık (`test_a13_emir.py`); 24 Aralık eki: ajana söylenen emir (ADR-038) |
 | A14 | Birden çok iş beklerken adı söylenene değil en son gelene işlem yapılıyor | Denemesi geçti, 23 Aralık (`test_a14_hangi_is.py`); 24 Aralık eki: paylaşma sorusuna yalnız açık evet (ADR-038) |
 | A15 | Yeni tablette yedekten dönülemiyor: Atölye kendi yazdığı satırı sahibin kaydı sayıyor | Denemesi geçti, 23 Aralık (`test_a15_yeni_tablet.py`); cihazda denenmedi |
-| A16 | Veritabanı kilidi tutulurken modele soruluyor: donma, kalıp metin, reddedilen mesaj | Denemesi geçti, 23 Aralık (`test_a16_kilit.py`). Hiç model bağlı değilken yazılan yerel taslak C11'de |
+| A16 | Veritabanı kilidi tutulurken modele soruluyor: donma, kalıp metin, reddedilen mesaj | Denemesi geçti, 23 Aralık (`test_a16_kilit.py`). Hiç model bağlı değilken yazılan yerel taslak C11'de kalktı |
 | A17 | Güncelleme, paketin main'in çıktısı olduğunu doğrulamadan imza parolasını kullanmaz; emin değilse Meczup sorar | Denemesi geçti, 24 Aralık (`test_a17_paketin_kaynagi.py`) |
 
 ## B · Kararlaştırılmış, kodda yok
@@ -59,7 +59,7 @@ Durum sütunu iş bitince güncellenir. "Açık" = denemesi bugün kalıyor.
 | C8 | Sıfırdan resim çizen yol yok |
 | C9 | Meczup'un karakterinin dayanağı sahibin malzemesini bekliyor |
 | C10 | Sahneler arası aynı karakter, kelime düzeyi altyazı |
-| C11 | Kota dolunca ya da model yokken kalıp paylaşım metni |
+| C11 | Kota dolunca ya da model yokken kalıp paylaşım metni yazılmaz. **Denemesi geçti, 25 Aralık (`test_c11_kalip_metin.py`, ADR-044)** |
 | C12 | Ortak havuzun düzeni, dosya kopyaları. **Denemesi geçti, 23 Aralık (`test_c12_defterler.py`)**; tablette denenmedi |
 | C13 | İş sınıfı kelimenin ilk harflerine bakıyordu. **Denemesi geçti, 24 Aralık (`test_c13_is_siniflari.py`)** |
 | C14 | Seriye ve her yere söyleyerek karar. **Denemesi geçti, 24 Aralık (`test_c14_karar_yeri.py`)** |
@@ -86,6 +86,6 @@ Durum sütunu iş bitince güncellenir. "Açık" = denemesi bugün kalıyor.
 3. ~~B5, B9~~ (ADR-034).
 4. ~~B1–B4~~ (ADR-035).
 5. ~~B9'un kalanı, C14, C15~~ (ADR-036); ~~ajan birleştirme (36 → 30, `test_ajan_birlesimi.py`), B6, C1–C3, C7, C13~~ (ADR-037; kalan üç kontrol ve iki eski kusur ADR-038); ~~B7~~ (ADR-039), ~~C5~~ (ADR-040); ~~gündem paylaşımı~~ (ADR-041); ~~C16–C18, A17~~ (ADR-042). 5. adım bitti.
-6. B8'in görsel kısmı, C8, C11.
+6. ~~Paylaşım kartı sohbetten de yönetilir~~ (ADR-043), ~~C11~~ (ADR-044); B8'in görsel kısmı ve C8 sırada.
 7. C9, C10.
 8. Kapanış: D3, D4, D6, D7; 0.87-test.2, CI, imzasız APK, kurulum, S29 kabulü.

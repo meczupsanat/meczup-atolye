@@ -1,5 +1,6 @@
 """A15: yeni tablette yedekten dönülebilir. Atölye'nin kendi yazdıkları sahibin verisi sayılmaz; sahip bir şey yapana
 kadar boş kurulum yedeği kabul eder ve kendi boş gecesini yazmaz."""
+import json
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -41,6 +42,9 @@ class YeniTabletDeneme(unittest.TestCase):
             self.assertNotIn('hata', done)
             self.assertIn('Kuş evleri', new.oku('SELECT title FROM works')[0][0])
 
+MODEL = lambda _: json.dumps({'metinler': {'X': {'soz': 'takvimi', 'metin': 'Duvardaki takvim inceldi.'},
+                                           'Instagram': {'soz': 'ışığı', 'metin': 'Bir pencerede ışık yanıyor.'}}, 'konu_turu': 'gün'})
+
 
 class BosKurulumTest(unittest.TestCase):
     def setUp(self):
@@ -60,7 +64,7 @@ class BosKurulumTest(unittest.TestCase):
     def test_atolyenin_kendi_yazdiklari_kayit_sayilmaz(self):
         data = self.fresh()
         atolye.backup_questions()
-        character_engine.proactive_cycle(atolye.database, now=datetime(2026, 12, 31, 9, tzinfo=timezone.utc),
+        character_engine.proactive_cycle(atolye.database, now=datetime(2026, 12, 31, 9, tzinfo=timezone.utc), model_call=MODEL,
                                          root=atolye.asset_root())
         with atolye.database() as db:
             self.assertTrue(db.execute('SELECT 1 FROM assets').fetchone(), 'özel gün kartı bekleniyordu')
@@ -84,7 +88,7 @@ class BosKurulumTest(unittest.TestCase):
         for step in (says, edits_card, own_file, opens_work):
             with self.subTest(step=step.__name__):
                 data = self.fresh(step.__name__)
-                character_engine.proactive_cycle(atolye.database, now=datetime(2026, 12, 31, 9, tzinfo=timezone.utc),
+                character_engine.proactive_cycle(atolye.database, now=datetime(2026, 12, 31, 9, tzinfo=timezone.utc), model_call=MODEL,
                                                  root=atolye.asset_root())
                 self.assertTrue(backup_archive.untouched_install(data))
                 with atolye.database() as db:

@@ -302,7 +302,7 @@ class Gel025RuesHardeningAndKurguReelsTest(unittest.TestCase):
         with atolye.database() as db:
             res_mp4 = character_engine.generate_post(
                 db, {'topic': 'Gece lambası altında sakin müzik notu', 'platforms': ['Instagram', 'YouTube']},
-                root=atolye.asset_root(),
+                root=atolye.asset_root(), model_call=lambda _: '{"Instagram": "Lamba sönmeden bir nota daha.", "YouTube": "Bu videoda gece kaydı var.", "X": "Kart testi."}',
             )
             ig_post = next(p for p in res_mp4['posts'] if p['platform'] == 'Instagram')
             yt_post = next(p for p in res_mp4['posts'] if p['platform'] == 'YouTube')
@@ -330,7 +330,7 @@ class Gel025RuesHardeningAndKurguReelsTest(unittest.TestCase):
             with atolye.database() as db:
                 res_svg = character_engine.generate_post(
                     db, {'topic': 'Tablette FFmpeg yokken Meczup kart testi', 'platforms': ['Instagram', 'X']},
-                    root=atolye.asset_root(),
+                    root=atolye.asset_root(), model_call=lambda _: '{"Instagram": "Lamba sönmeden bir nota daha.", "YouTube": "Bu videoda gece kaydı var.", "X": "Kart testi."}',
                 )
                 ig_svg = next(p for p in res_svg['posts'] if p['platform'] == 'Instagram')
                 x_txt = next(p for p in res_svg['posts'] if p['platform'] == 'X')

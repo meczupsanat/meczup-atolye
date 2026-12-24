@@ -47,7 +47,7 @@ class Gel025CharacterCommentsDubbingPhoneTests(unittest.TestCase):
         # 2. Dedicated specialist routing (music -> Müzisyen; macro -> Makro Analist)
         music_post = self.fx.api('/api/karakter-akisi', {
             'action': 'generate',
-            'topic': 'Yeni şarkı beste ve gitar armonisi üzerine kısa not',
+            'topic': 'Yeni şarkı beste ve gitar armonisi üzerine kısa not', 'body': 'Kısa not.',
             'platform': 'x',
         })['post']
         self.assertEqual(music_post['room'], 'Müzisyen')
@@ -55,7 +55,7 @@ class Gel025CharacterCommentsDubbingPhoneTests(unittest.TestCase):
 
         econ_post = self.fx.api('/api/karakter-akisi', {
             'action': 'generate',
-            'topic': 'Faiz ve enflasyon verileri sonrası piyasa gözlemi',
+            'topic': 'Faiz ve enflasyon verileri sonrası piyasa gözlemi', 'body': 'Kısa not.',
             'platform': 'x',
         })['post']
         self.assertEqual(econ_post['room'], 'finance')
@@ -66,14 +66,14 @@ class Gel025CharacterCommentsDubbingPhoneTests(unittest.TestCase):
         for i in range(3):
             res = self.fx.api('/api/karakter-akisi', {
                 'action': 'generate',
-                'topic': f'Uzay teleskobu ve galaksi gözlemi #{i+1}',
+                'topic': f'Uzay teleskobu ve galaksi gözlemi #{i+1}', 'body': 'Kısa not.',
                 'platform': 'x',
             })
             self.assertEqual(res['post']['used_core_triad'], 1)
             self.assertIn('Araştırmacı', res['post']['agent'])
         self.assertEqual(self.fx.api('/api/karakter-akisi')['specialist_suggestions'], [])
         for i in range(3):
-            self.fx.api('/api/karakter-akisi', {'action': 'generate', 'topic': f'Robot ve otomasyon gözlemi #{i+1}', 'platform': 'x'})
+            self.fx.api('/api/karakter-akisi', {'action': 'generate', 'topic': f'Robot ve otomasyon gözlemi #{i+1}', 'body': 'Kısa not.', 'platform': 'x'})
 
         after = self.fx.api('/api/karakter-akisi')
         proposed = [s for s in after['specialist_suggestions'] if s['state'] == 'proposed']
@@ -93,7 +93,7 @@ class Gel025CharacterCommentsDubbingPhoneTests(unittest.TestCase):
         self.fx.api('/api/otonomi-kurallari', {'action': 'policy', 'auto_publish_routine_posts': True})
         sens = self.fx.api('/api/karakter-akisi', {
             'action': 'generate',
-            'topic': '6 Şubat depremi anması ve dayanışma çağrısı',
+            'topic': '6 Şubat depremi anması ve dayanışma çağrısı', 'body': 'Kısa not.',
             'platform': 'instagram',
         })['post']
         self.assertEqual(sens['state'], 'pending_approval')
@@ -118,7 +118,8 @@ class Gel025CharacterCommentsDubbingPhoneTests(unittest.TestCase):
             sent_live.append((provider, remote_comment_id, reply_text))
             return 'reply_remote_99'
 
-        with patch.object(community_sync, 'send_remote_reply', side_effect=fake_send):
+        with patch.object(community_sync, 'send_remote_reply', side_effect=fake_send), patch.object(
+                community_sync, 'draft_meczup_reply', return_value='Sağ ol.'), patch.object(community_sync.trust_system, 'dini_sor', return_value='yok'):
             ing = self.fx.api('/api/yorum-otomasyon', {
                 'action': 'ingest',
                 'platform': 'youtube',
@@ -251,7 +252,7 @@ class Gel025CharacterCommentsDubbingPhoneTests(unittest.TestCase):
             # Create a character post pending owner approval
             post = self.fx.api('/api/karakter-akisi', {
                 'action': 'generate',
-                'topic': 'Yeni edebiyat akşamı duyurusu',
+                'topic': 'Yeni edebiyat akşamı duyurusu', 'body': 'Kısa not.',
                 'platform': 'x',
             })['post']
 

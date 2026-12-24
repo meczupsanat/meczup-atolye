@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "project": "Meczup Atölye",
-  "updated_at": "2026-12-24",
+  "updated_at": "2026-12-25",
   "stable_branch": "main",
   "entry_point": "docs/00_BASLA.md",
   "current": {
@@ -21,13 +21,13 @@
     },
     "tests": {
       "counts": {
-        "python": 2095,
+        "python": 2101,
         "browser": 60,
         "ekran": 603,
         "pencere": 46,
         "form": 94
       },
-      "python": "2095 test (CI, tzdata ile); yerelde tzdata paketi yoksa yalnız bir ortam testi düşer",
+      "python": "2101 test (CI, tzdata ile); yerelde tzdata paketi yoksa yalnız bir ortam testi düşer",
       "browser": "60/60 senaryo, gerçek Chrome + Playwright (run_browser.py)",
       "migration": "0.64 ve 0.83 (test.4 310dfd6, test.1 bee4ebb) → güncel, CI'da; temiz kurulumda 351 tablo (22 Aralık ölçümü)",
       "android": "İmzasız APK her push'ta CI'da (android-unsigned.yml); kurulacak APK 0.87-test.1, bu dalın son yeşil koşusundaki meczup-unsigned-build",
@@ -113,7 +113,7 @@
     "gel026_architecture_evolution": "docs/gelistirmeler/GEL-026-mimari-evrim-ve-esin-plani.md",
     "final_scope": "docs/SON_HAL.md"
   },
-  "next_action": "23 Aralık: 0.87-test.1 kurulmayacak; eksikler fix/kurulum-oncesi-20261216 dalında (PR #56) docs/incelemeler/2026-12-22-butun-ve-eksikler.md sırasıyla kapanıyor (ADR-030). A14, A12, A7 (1a), A1–A6, A13 (1b) ve A8–A11, C6 (1c) bitti (ADR-031). 2. adım bitti: B13, C12, C4 (ADR-032), B10, B11, B12 ve B8'in \"önce kendi aracın\" kuralı (ADR-033; B8'in görsel kısmı 6. adımda). 3. adım bitti: B5, B9 (ADR-034). 4. adım bitti: B1–B4 ve modelsiz söylenen kararın sorulması (ADR-035). 5. adımın ilk parçası bitti: B9'un kalanı, sonradan sorulan karar Onay'da, C14, C15 (ADR-036). İkinci parçası bitti: ajan birleştirme (36 → 30), B6, C1–C3, C7, C13 (ADR-037). Üçüncü parçası bitti: B7 (ADR-039), C5 (ADR-040). Sıradaki: C16–C18, A17. Bitince 0.87-test.2, imza ve kurulum (sahip), S29 kabul.",
+  "next_action": "23 Aralık: 0.87-test.1 kurulmayacak; eksikler fix/kurulum-oncesi-20261216 dalında (PR #56) docs/incelemeler/2026-12-22-butun-ve-eksikler.md sırasıyla kapanıyor (ADR-030). A14, A12, A7 (1a), A1–A6, A13 (1b) ve A8–A11, C6 (1c) bitti (ADR-031). 2. adım bitti: B13, C12, C4 (ADR-032), B10, B11, B12 ve B8'in \"önce kendi aracın\" kuralı (ADR-033; B8'in görsel kısmı 6. adımda). 3. adım bitti: B5, B9 (ADR-034). 4. adım bitti: B1–B4 ve modelsiz söylenen kararın sorulması (ADR-035). 5. adımın ilk parçası bitti: B9'un kalanı, sonradan sorulan karar Onay'da, C14, C15 (ADR-036). İkinci parçası bitti: ajan birleştirme (36 → 30), B6, C1–C3, C7, C13 (ADR-037). Üçüncü parçası bitti: B7 (ADR-039), C5 (ADR-040). Son parçası bitti: gündem paylaşımı (ADR-041), C16–C18, A17 (ADR-042). 6. adımdan biten: paylaşım kartı sohbetten de yönetilir (ADR-043), C11 (ADR-044). Sıradaki: B8'in görsel kısmı ve C8; sonra 7. adım (C9, C10) ve kapanış. Bitince 0.87-test.2, imza ve kurulum (sahip), S29 kabul.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,

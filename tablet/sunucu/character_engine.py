@@ -507,10 +507,10 @@ def _default_format(platform, requested=''):
 
 
 class ModelSilent(RuntimeError):
-    """A16: model bağlı ama cevap vermedi; paylaşım kalıp metinle açılmaz, bekler."""
+    """A16, C11: model cevap vermedi ya da hiç bağlı değil; paylaşım kalıp metinle açılmaz, bekler."""
 
-    def __init__(self):
-        super().__init__('Modele ulaşamadım; paylaşımı yazmadım. Biraz sonra yeniden dene.')
+    def __init__(self, message='Modele ulaşamadım; paylaşımı yazmadım. Biraz sonra yeniden dene.'):
+        super().__init__(message)
 
 
 def _unlocked(db, call):
@@ -522,55 +522,26 @@ def _unlocked(db, call):
 
 
 def _compose_post_text(topic, platform, fmt, route_info, *, model_call=None):
-    """Compose authentic Meczup-voice post using Gemini if connected, else clean local draft.
-    Model bağlıysa ve cevap vermediyse ``ModelSilent`` (yerel taslak yalnız hiç model yokken)."""
-    if model_call is not None:
-        prompt = (
-            "Sen Meczup Sanat'ın yaşayan karakteri adına içerik hazırlayan uzmansın.\n"
-            f"Hazırlayan: {', '.join(route_info['collaborators'])} ({route_info['note']})\n"
-            f"Platform: {platform} · Biçim: {fmt}\n{platform_metni.satirlar([platform])}\n"
-            f"Konu / Gündem: {topic}\n"
-            "Üslup: Doğal, düşündüren, abartısız, tıklama tuzağı olmayan, özgün Meczup Türkçe dili.\n"
-            "X kısa fikir/tartışma ise <= 270 karakter; anket ise ilk satır soru, sonraki 2–4 satır '- seçenek'; "
-            "uzun yazı ise 3–5 paragraflık derin metin yaz. Yalnız paylaşılacak metni döndür."
-        ) + route_info.get('defter', '')
-        try:
-            text = (model_call(prompt) or '').strip()
-        except Exception as exc:
-            raise ModelSilent() from exc
-        if not text:
-            raise ModelSilent()
-        return text[:3800]
-
-    low_topic = (topic or '').lower().replace('i\u0307', 'i')
-    if any(k in low_topic for k in ('deprem', '6 şubat', 'anma', 'şehit', 'afet')):
-        if platform == 'Instagram':
-            return f"{topic}\n\nUnutmadık. Kömür karanlığında yanan sakin bir anı ışığı, derin saygı ve dayanışmayla anıyoruz."
-        if platform == 'YouTube':
-            return f"{topic} — Sessiz saygı, hafıza ve insanî dayanışma notu."
-        return f"{topic} — Unutmadık; derin saygı ve sessiz dayanışmayla anıyoruz."[:275]
-
-    if platform == 'X' and fmt == 'anket':
-        return (
-            f"{topic} üzerine ne düşünüyorsun?\n"
-            "- Sanat ve insan merkeze alınmalı\n"
-            "- Hız ve teknoloji yeni bir dil açıyor\n"
-            "- İkisi arasında sakin bir denge kurulmalı"
-        )
-    if platform == 'X' and fmt == 'tartisma':
-        return f"{topic}: Gürültünün içinde asıl gözden kaçan ayrıntı sence ne? Kısa değil, düşündüren bir cevap arıyorum."[:275]
-    if platform == 'X' and fmt == 'uzun_yazi':
-        return (
-            f"{topic}\n\n"
-            "Günün telaşı içinde herkes hızla hüküm veriyor; oysa bir meseleyi anlamak için önce durup dinlemek gerekiyor. "
-            f"({route_info['note']})\n\n"
-            "Meczup’un gözünden baktığımızda asıl soru şu: Bu gelişme insanın sesini çoğaltıyor mu, yoksa bastırıyor mu?"
-        )
-    if platform == 'Instagram':
-        return f"{topic}\n\nKömür karanlığının ortasında sakin bir ışık arayanlar için bugünün notu. Senin gözünden bu mesele nasıl görünüyor?"
-    if platform == 'YouTube':
-        return f"{topic} — Meczup’un bakış açısıyla sakin, kaynaklı ve derin bir okuma. Yorumlarda kendi gözlemini paylaş."
-    return f"{topic} — {route_info['note']}"[:275]
+    """Meczup'un sözünü model yazar. Model cevap vermediyse ya da hiç bağlı değilse ``ModelSilent``: onun yerine kalıp metin yazılmaz (C11)."""
+    if model_call is None:
+        raise ModelSilent('Model bağlı değil; Meczup adına kalıp metin yazmıyorum. Metni kendin yazarsan paylaşımı açarım, '
+                          'model bağlanınca da kendim yazarım.')
+    prompt = (
+        "Sen Meczup Sanat'ın yaşayan karakteri adına içerik hazırlayan uzmansın.\n"
+        f"Hazırlayan: {', '.join(route_info['collaborators'])} ({route_info['note']})\n"
+        f"Platform: {platform} · Biçim: {fmt}\n{platform_metni.satirlar([platform])}\n"
+        f"Konu / Gündem: {topic}\n"
+        "Üslup: Doğal, düşündüren, abartısız, tıklama tuzağı olmayan, özgün Meczup Türkçe dili.\n"
+        "X kısa fikir/tartışma ise <= 270 karakter; anket ise ilk satır soru, sonraki 2–4 satır '- seçenek'; "
+        "uzun yazı ise 3–5 paragraflık derin metin yaz. Yalnız paylaşılacak metni döndür."
+    ) + route_info.get('defter', '')
+    try:
+        text = (model_call(prompt) or '').strip()
+    except Exception as exc:
+        raise ModelSilent() from exc
+    if not text:
+        raise ModelSilent()
+    return text[:3800]
 
 
 def _compose_multi_platform_posts(topic, platform_formats, route_info, *, model_call=None, secim=''):
@@ -886,6 +857,8 @@ def generate_post(db, data, *, model_call=None, root=None, denetci=None):
 
         # Tek kart, tek onay: metinlerden biri sahibi bekliyorsa ötekiler yine kendi güveniyle gider (denetim her metnin kendisinedir).
         state = 'meczup_approved' if pol_decision['decision'] == 'meczup_approved' else 'pending_approval'
+        if data.get('bilgi') is True:  # Meczup'un sözü değil, kaynaktan alınmış bilgi: güven verilmiş olsa da sorulur
+            state, pol_decision = 'pending_approval', {**pol_decision, 'decision': 'owner_required', 'reason': 'Modele ulaşamadım; yorumsuz, yalnız bilgi notu.'}
         by_trust = state == 'meczup_approved' and bool(trust_info.get('trusted'))
         owner_reason = '' if state == 'meczup_approved' else pol_decision.get('reason', '')
         pid = studio.identifier()
@@ -1234,6 +1207,28 @@ def daily_topic(db, now):
                        + (' Son günlerde yazılanlara dönme: ' + ' · '.join(sorted(done)) + '.' if done else '')}
 
 
+def bilgi_notu(database, title):
+    """C11: özel gün için modelsiz, yorumsuz bilgi: günün ansiklopedideki tanımı ve kaynağı; bulunamazsa ''. Meczup adına söz söylemez.
+    Maddenin adı günün adının bütününü taşımalıdır: "Dünya Su Günü" için "Dünya Günü" maddesi alınmaz."""
+    import acik_veri
+    import anlama
+    import hatirlama
+    import modelsiz
+    words = [w for w, _, _, _ in anlama.kelimeler(title)][:6]
+    if not words:
+        return ''
+    modelsiz._ara(acik_veri, database, words)
+    with database() as db:
+        for hit in hatirlama.kasa(db, title, dosyalar=False, limit=10):
+            name = [w for w, _, _, _ in anlama.kelimeler(hit['ad'])]
+            if hit['tur'] not in acik_veri.ANSIKLOPEDI or len(name) > len(words) + 1 or not all(any(anlama.ayni(w, n, 2) for n in name) for w in words):
+                continue
+            text = ' '.join(s.rstrip('.') + '.' for s in modelsiz._cumleler(hit['metin'])[:2])
+            if text and not trust_system.dini_hukum(text):
+                return f"{studio.clip(text, 400)}\n\nKaynak: {hit['kaynak']}"
+    return ''
+
+
 def proactive_cycle(database, *, model_call=None, model_call_by_tier=None, now=None, root=None):
     """Background cycle (0-token idle guard):
     1. Special days <= 2 days ahead (e.g. 6 Şubat): drafted ONCE per event date
@@ -1244,7 +1239,7 @@ def proactive_cycle(database, *, model_call=None, model_call_by_tier=None, now=N
     """
     ref = now or datetime.now(timezone.utc)
     today_prefix = ref.date().isoformat()
-    created = []
+    created, sessiz = [], []
 
     def _pick_call(tier):
         if callable(model_call_by_tier):
@@ -1261,6 +1256,8 @@ def proactive_cycle(database, *, model_call=None, model_call_by_tier=None, now=N
             made = generate_post(db, data, model_call=call, root=root)
         except ModelSilent:
             db.execute('INSERT OR REPLACE INTO character_post_waits VALUES(?,?)', (marker, ref.isoformat()))
+            if data.get('gun_geldi'):
+                sessiz.append(data)
             return []
         posts = made['posts']
         if not posts:
@@ -1284,11 +1281,9 @@ def proactive_cycle(database, *, model_call=None, model_call_by_tier=None, now=N
                 continue
             tier = 'strong' if day.get('sensitivity', 'normal') != 'normal' else 'standard'
             call = _pick_call(tier)
-            # Yeri Meczup seçer (ADR-041): hesap bağlıysa bağlı yerlerden, hiç bağlı değilse hepsinden. Model yoksa günün kendi listesi.
+            # Yeri Meczup seçer (ADR-041): hesap bağlıysa bağlı yerlerden, hiç bağlı değilse hepsinden.
             every = yayin_plani.hepsi(db)
             target_plats = [p for p in every if p in connected_plats or p in yayin_plani.IKINCI] or every
-            if not callable(call):
-                target_plats = [p for p in day['platforms'] if p in connected_plats] or list(day['platforms'])
             created.extend(_draft(db, {
                 'topic': day['title'],
                 'platforms': target_plats,
@@ -1297,6 +1292,7 @@ def proactive_cycle(database, *, model_call=None, model_call_by_tier=None, now=N
                 'sensitivity': day['sensitivity'],
                 'scheduled_for': f"{event_date}T09:00:00+03:00",
                 'source_evidence': marker,
+                'gun_geldi': day['days_left'] == 0,
             }, call))
 
         # 2. Daily living-character cadence (ONLY when >=1 social account is connected & not yet drafted today)
@@ -1317,11 +1313,19 @@ def proactive_cycle(database, *, model_call=None, model_call_by_tier=None, now=N
             if places:
                 created.extend(_draft(db, {
                     **daily_topic(db, ref),
-                    'platforms': places if callable(call) else places[:1],  # yeri Meczup seçer; model yoksa ilk yer
+                    'platforms': places,  # yeri Meczup seçer
                     'yer_sec': True,
                     'sensitivity': 'normal',
                     'source_evidence': daily,
                 }, call))
+    for data in sessiz:  # C11: gün geldi, model hâlâ yok: tek yere, yorumsuz bilgi notu; her zaman sahibin onayına. Ağa kilitsiz çıkılır.
+        body = bilgi_notu(database, data['topic'])
+        if body:
+            place = next((p for p in ('X', 'Threads') if p in data['platforms']), data['platforms'][0])
+            with database() as db:
+                if not db.execute('SELECT 1 FROM character_posts WHERE source_evidence=?', (data['source_evidence'],)).fetchone():
+                    created.extend(generate_post(db, {**data, 'platforms': [place], 'yer_sec': False, 'body': yayin_plani.body_for(place, '', body),
+                                                      'bilgi': True}, root=root)['posts'])
     return created
 
 

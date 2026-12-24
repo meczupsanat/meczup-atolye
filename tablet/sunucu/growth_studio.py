@@ -346,10 +346,7 @@ def draft_comment_reply(db, data, *, model_call=None):
             except Exception:
                 pass
         if not reply.strip():
-            lang = (row['language'] or 'tr').lower()
-            reply = (f"Thank you for listening closely to '{w['title']}' and sharing your reflection."
-                     if lang.startswith('en')
-                     else f"'{w['title']}'in sesine ve hikâyesine kulak verip düşüncenizi paylaştığınız için teşekkür ederiz.")
+            raise ValueError('Modele ulaşamadım; yanıt taslağı yazamadım. Yanıtı kendin yazabilirsin.')  # C11: hazır cümle yok
     db.execute("UPDATE community_comments SET draft_reply=?,state='draft_ready',updated=? WHERE id=?",
                (reply, studio.stamp(), cid))
     return dict(db.execute('SELECT * FROM community_comments WHERE id=?', (cid,)).fetchone())

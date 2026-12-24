@@ -162,7 +162,7 @@ class Gel025LivingAgendaAndAutomationGapsTest(unittest.TestCase):
         for idx in range(3):
             res = self.fx.api('/api/karakter-akisi', {
                 'action': 'generate',
-                'topic': f'Yeni yapay zekâ yazılım modeli deneyi {idx}',
+                'topic': f'Yeni yapay zekâ yazılım modeli deneyi {idx}', 'body': 'Kısa not.',
                 'platform': 'x',
             })
         sug = res['specialist_suggestion']
@@ -176,7 +176,7 @@ class Gel025LivingAgendaAndAutomationGapsTest(unittest.TestCase):
         # Next topic in that domain MUST route directly to the approved specialist (NOT core triad!)
         post_after = self.fx.api('/api/karakter-akisi', {
             'action': 'generate',
-            'topic': 'Yerel yapay zekâ yazılım otomasyonu güncellemesi',
+            'topic': 'Yerel yapay zekâ yazılım otomasyonu güncellemesi', 'body': 'Kısa not.',
             'platform': 'instagram',
         })['post']
         self.assertEqual(post_after['agent'], 'Teknoloji ve Yapay Zekâ Uzmanı')
@@ -238,7 +238,7 @@ class Gel025LivingAgendaAndAutomationGapsTest(unittest.TestCase):
             res = community_sync.ingest_comments(
                 db, atolye.DB.parent, platform='X', account_id='x-flush-1',
                 items=[{'remote_comment_id': 'tw-900', 'author': 'dinleyici', 'body': 'Eline sağlık harika olmuş!'}],
-                send_live=False,
+                send_live=False, model_call=lambda p: 'YOK' if 'dinî' in p else 'Sağ ol, eksik olma.',
             )
             self.assertEqual(res['added'][0]['state'], 'meczup_approved')
             self.assertEqual(res['added'][0]['remote_reply_id'], '')

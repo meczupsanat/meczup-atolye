@@ -215,7 +215,7 @@ class CommentRuleTests(TrustFixture):
                 {'id': 'c2', 'author': 'Can', 'body': 'Kolay gelsin'},
                 {'id': 'c3', 'author': 'Ece', 'body': 'Sesin bana çocukluğumu hatırlattı ama kayıt kalitesi düşük.'},
                 {'id': 'c4', 'author': 'Fer', 'body': 'Konser için iş birliği teklifimiz var.'},
-            ])
+            ], model_call=lambda p: 'YOK' if 'dinî' in p else 'Sağ ol, eksik olma.')
             added = {r['remote_comment_id']: r for r in res['added']}
             self.assertEqual(added['c1']['approved_by'], 'Meczup + Sosyal Medya Koordinatörü (denetim)')
             self.assertEqual(added['c2']['state'], 'meczup_approved')
@@ -230,13 +230,13 @@ class CommentRuleTests(TrustFixture):
             res = community_sync.ingest_comments(db, atolye.DB.parent, platform='YouTube', account_id='yt', items=[
                 {'id': 'c5', 'parent_post_id': 'yt-reply-1', 'body': 'Bu ne saçma bir cevap, ayıp.'},
                 {'id': 'c6', 'body': 'Çok güzel, teşekkürler!'},
-            ])
+            ], model_call=lambda p: 'YOK' if 'dinî' in p else 'Sağ ol, eksik olma.')
             self.assertEqual(res['trust_revoked'][0]['label'], 'YouTube · Rutin yorum yanıtı')
             later = {r['remote_comment_id']: r for r in res['added']}
             self.assertEqual(later['c6']['state'], 'pending_approval')
             # Other platforms keep the routine rule.
             res = community_sync.ingest_comments(db, atolye.DB.parent, platform='X', account_id='x', items=[
-                {'id': 'c7', 'body': 'Çok güzel, teşekkürler!'}])
+                {'id': 'c7', 'body': 'Çok güzel, teşekkürler!'}], model_call=lambda p: 'YOK' if 'dinî' in p else 'Sağ ol, eksik olma.')
             self.assertEqual(res['added'][0]['state'], 'meczup_approved')
             # Undo of a queued (not yet sent) auto reply returns it to the owner.
             undone = community_sync.decide_comment(db, atolye.DB.parent, {'id': res['added'][0]['id'], 'decision': 'undo'})

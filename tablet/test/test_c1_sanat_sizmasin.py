@@ -83,7 +83,7 @@ class Kart(unittest.TestCase):
 
     def post(self, topic, **more):
         with atolye.database() as db:
-            made = character_engine.generate_post(db, {'topic': topic, 'platforms': ['Instagram'], **more}, root=self.root)['posts'][0]
+            made = character_engine.generate_post(db, {'topic': topic, 'platforms': ['Instagram'], 'body': 'Kısa bir metin.', **more}, root=self.root)['posts'][0]
             return (self.root / made['media_asset_id']).read_text(encoding='utf-8')
 
     def test_kartin_rengi_konusundan(self):

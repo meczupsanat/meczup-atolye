@@ -60,7 +60,8 @@ class LiveIngest(unittest.TestCase):
                                              'expires_in': 3600})
         sent = []
         with patch.object(community_sync, 'send_remote_reply',
-                          side_effect=lambda provider, account, token, rcid, text, **kw: sent.append(rcid) or 'r1'):
+                          side_effect=lambda provider, account, token, rcid, text, **kw: sent.append(rcid) or 'r1'), patch.object(
+                community_sync, 'draft_meczup_reply', return_value='Sağ ol.'), patch.object(community_sync.trust_system, 'dini_sor', return_value='yok'):
             ing = self.fx.api('/api/yorum-otomasyon', {
                 'action': 'ingest', 'platform': 'youtube', 'account_id': 'UC_L10', 'send_live': True,
                 'items': [{'id': 'c1', 'author': 'Ali', 'body': 'Harika olmuş, emeğinize sağlık!'},

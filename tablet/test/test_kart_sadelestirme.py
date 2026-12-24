@@ -47,7 +47,7 @@ class PostRevisionTests(unittest.TestCase):
         self.addCleanup(self.fx.doCleanups)
 
     def test_revision_without_model_keeps_body_and_stores_note_separately(self):
-        post = self.fx.api('/api/karakter-akisi', {'action': 'generate', 'topic': 'Regaip Kandili', 'platform': 'x'})['post']
+        post = self.fx.api('/api/karakter-akisi', {'action': 'generate', 'topic': 'Regaip Kandili', 'body': 'Kısa not.', 'platform': 'x'})['post']
         with atolye.database() as db:
             revised = character_engine.decide_post(db, {'id': post['id'], 'decision': 'revise', 'note': 'metin nerede'})
         self.assertEqual(revised['body'], post['body'])
