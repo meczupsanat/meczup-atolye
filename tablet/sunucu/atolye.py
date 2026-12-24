@@ -5470,7 +5470,12 @@ class Handler(BaseHTTPRequestHandler):
                                            goal=meczup_intent.goal_from(data.get('message')), reason=intent['reason'])
                     if intent and intent['kind'] != 'chat':
                         done['launch'] = meczup_intent.for_turns(db, [done['id']]).get(done['id'])
-                    return done
+                if model_answered and not actions and not launched:  # GEL-027 §4.2: cevabın kısa özü kasaya (0 token)
+                    try:
+                        modelsiz.ogren(database, data.get('message', ''), answer)
+                    except (sqlite3.Error, ValueError, RuntimeError) as exc:
+                        background_failure('Cevaptan öğrenme', exc, location='meczup_sohbet')
+                return done
             except Exception as exc:
                 # A network timeout or server failure is NOT proof that the
                 # provider did not charge. Never transparently repeat it.

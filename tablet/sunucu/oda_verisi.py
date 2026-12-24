@@ -167,9 +167,8 @@ _OLCU = (('views', 'izlenme'), ('likes', 'beğeni'), ('comments', 'yorum'), ('sh
          ('estimatedMinutesWatched', 'dakika izlenme süresi'), ('subscribersGained', 'yeni abone'), ('subscribersLost', 'ayrılan abone'))
 
 
-def _olcumler(db, adet=10):
-    """Video ve gönderi başına son ölçüm; bir öncekinin izlenmesi yanında."""
-    titles = dict(db.execute('SELECT id,title FROM works'))
+def _olcum_kayitlari(db):
+    """Video ve gönderi başına ölçümler, en yeni önce: {anahtar: [(damga, (platform, ad), değerler, dönem, eser)]}."""
     found = {}
 
     def add(key, stamp, head, metrics, donem, work):
@@ -184,7 +183,12 @@ def _olcumler(db, adet=10):
         for r in db.execute('SELECT * FROM platform_metrics_snapshots ORDER BY recorded DESC LIMIT 200'):
             add((r['platform'], r['post_ref']), r['recorded'], (r['platform'], named.get(r['post_ref']) or r['post_ref']),
                 json.loads(r['metrics'] or '{}'), f"{r['period_days']} günlük", r['work'])
-    out = []
+    return found
+
+
+def _olcumler(db, adet=10):
+    """Video ve gönderi başına son ölçüm; bir öncekinin izlenmesi yanında."""
+    titles, found, out = dict(db.execute('SELECT id,title FROM works')), _olcum_kayitlari(db), []
     for rows in sorted(found.values(), key=lambda rows: rows[0][0], reverse=True)[:adet]:
         stamp, head, metrics, donem, work = rows[0]
         values = [f'{_sayi(metrics[k])} {name}' for k, name in _OLCU if metrics.get(k) is not None]
@@ -449,7 +453,7 @@ def soruya(db, message, onceki=''):
     low = _kat(re.sub(r"['’]\w+", ' ', str(message)))
     rooms, soz = konusu(db, message), low
     import hatirlama
-    own = [s for s in hatirlama.aranan(message) if s not in ('kecen', 'ay', 'hafta', 'yil', 'toplam', 'pukun')]
+    own = [s for s in hatirlama.aranan(message) if s not in ('kecen', 'ay', 'hafta', 'zzyil', 'toplam', 'pukun')]
     if not rooms and onceki and len(low.split()) <= 6 and len(own) <= 1 and _SURUYOR.match(low):  # "peki geçen ay?"
         rooms, soz = konusu(db, onceki), _kat(onceki) + ' ' + low
     named = [w for _, words in _adlar(db) for w in words if any(s.startswith(w) for s in low.split())]

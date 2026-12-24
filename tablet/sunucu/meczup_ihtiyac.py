@@ -31,6 +31,7 @@ OTHER = {'campaign_result': 'kampanya_sonuc', 'publication_link': 'elle_yayin',
          'inner_silence': 'istasyon_isleri',  # GEL-026-D4: kayıt içi uzun sessizlik kısaltılsın mı
          'release_rights': 'hak_kapisi',  # yol haritası 27: yayından önce dış dosyanın kaynağı ve lisansı
          'book_text': 'kitap_metni',  # A9/C6: bu metin kitabından mı (cevaba kadar ücretsiz modele gitmez)
+         'late_decision': 'karar_sorusu',  # açık not 33: model yokken söylenip sonradan sorulan karar
          'budget_overage': 'butce_asimi',  # L5: aylık model bütçesi doldu, aşımı Meczup sorar
          'backup_password': 'yedek_sorusu', 'backup_google': 'yedek_sorusu'}  # L9: gece yedeğinin eksiğini Meczup sorar
 
@@ -340,6 +341,9 @@ def items(db, work=''):
     titles = {r['id']: r['title'] for r in db.execute('SELECT id,title FROM works')} if _has(db, 'works') else {}
     for need in waiting(db, work=work):
         label = _label(need['room'])
+        if need['kind'] == 'late_decision':
+            out.append(_other(need['kind']).satir(db, need, titles.get(need['work'], '')))
+            continue
         if need['kind'] == 'campaign_result':  # M22: Meczup'un yazdığı kampanya sonucu
             out.append({'kind': 'owner_need', 'id': need['id'], 'need_kind': need['kind'], 'work': need['work'],
                         'work_title': titles.get(need['work'], ''), 'title': need['text'][:160],

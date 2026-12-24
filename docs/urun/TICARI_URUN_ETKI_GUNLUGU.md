@@ -410,3 +410,8 @@ Mevcut kişisel oda/iş/teslim çalıştırıcısına kaynak ve sözlük kimlikl
 - **Kişisel Atölye'de gerçek değişiklik:** yarım iş birikince yeni öneri durur, bekleyen hatırlatılır; ücretsiz kotadan sahibin payı ölçülerek ayrılır; çelişkide resmî ve akademik kaynak haberin önündedir; Meczup çelişkiyi söyler; model yokken söylenen karar sonradan sorulur.
 - **Ticari ürün için olası değer (yalnız fikir):** Kullanıcının dikkatini ve kotasını koruyan, her fikri onaylamayan yardımcı.
 - **Ticari kod durumu:** YAPILMADI.
+
+### 2026-12-24 — Modelsiz hüküm, kararın yeri, geri alma (ADR-036, PR #56)
+- **Kişisel Atölye'de gerçek değişiklik:** Meczup model yokken kayıttaki iki sayıyı ve sahibin koyduğu sınırı karşılaştırır, eski sözlerden yaş, sınıf ve süre hesaplar; seriye ve her yere söyleyerek karar verilir; sonradan sorulan karar telefonda da bekler.
+- **Ticari ürün için olası değer (yalnız fikir):** Kullanıcının kendi kuralını hatırlatan ve dayanağını gösteren yardımcı.
+- **Ticari kod durumu:** YAPILMADI.

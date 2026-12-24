@@ -2,6 +2,7 @@
 olmasın") kaybolmaz. Model açılınca Meczup "karar olarak ekleyeyim mi?" diye sorar; onaysız kaydetmez, günlük sözü modele
 götürmez. Hepsi sohbetten."""
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 
 import modelsiz
 from deneme_duzeni import FREE_KEY, Atolye
@@ -85,8 +86,9 @@ class SoylenenKarar(unittest.TestCase):
             self.assertTrue(a.bekle(lambda: self.sorular(a), 40))
             print('Meczup:', self.sorular(a)[0])
             self.assertNotIn('Kıyı', self.sorular(a)[0])
-            self.assertIn('Hangi esere', self.soyle(a, 'evet'))
-            self.assertIn('Bozkır', self.soyle(a, 'Bozkır'))
+            self.assertIn('her yerde geçerli', self.sorular(a)[0])  # ADR-032'nin 3. kuralı: hangi eser diye sorulmaz (ADR-036)
+            self.assertIn('bütün işlerde', self.soyle(a, 'evet'))
+            self.assertEqual([r[0] for r in a.oku("SELECT ders FROM defter WHERE kimin='meczup' AND durum='gecerli'")], ['Her yazıda kaynak belirtilsin.'])
             a.key = False
             a.api('/api/gemini-oturum', {'key': ''})
             self.soyle(a, 'Kıyı’da kapak mavi olsun')
@@ -94,7 +96,61 @@ class SoylenenKarar(unittest.TestCase):
             a.api('/api/gemini-oturum', {'key': FREE_KEY})
             self.assertTrue(a.bekle(lambda: len(self.sorular(a)) == 2, 40))
             self.assertIn('kaydetmedim', self.soyle(a, 'boş ver'))
-            self.assertEqual(self.kararlar(a), ['Kıyı eserinde altyazı beyaz olsun', 'Her yazıda kaynak belirtilsin.'])
+            self.assertEqual(self.kararlar(a), ['Kıyı eserinde altyazı beyaz olsun'])
+
+    def bekleyen(self, a):
+        """Bugün'ün ve telefonun Onay'ındaki satırlar."""
+        today = [i for i in a.api('/api/bugun')['items'] if i['kind'] == 'owner_need']
+        phone = a.api('/api/telefon-ozet')['owner_needs']
+        self.assertEqual([i['id'] for i in today], [i['id'] for i in phone])
+        return phone
+
+    def test_soru_bugunde_ve_telefonda_da_durur(self):
+        """Açık not 33: sahip başka bir şey yazsa da soru Bugün'de ve Onay'da bekler; nereden cevaplanırsa ötekinden kalkar."""
+        with Atolye(key=False) as a:
+            a.gemini.sohbet = karar_modeli
+            a.eser('Kıyı')
+            for said in KARARLAR:
+                self.soyle(a, said)
+            a.key = True
+            a.api('/api/gemini-oturum', {'key': FREE_KEY})
+            self.assertTrue(a.bekle(lambda: self.sorular(a), 40))
+            rows = self.bekleyen(a)
+            print('Bugün:', [(r['question'], r['title'], r['apply_label']) for r in rows])
+            self.assertEqual(len(rows), 1)
+            self.assertIn('Kıyı’da dublaj olmasın', rows[0]['title'])
+            self.soyle(a, 'bugün sahilde yürüdüm')  # soruya cevap değil
+            self.assertTrue(a.bekle(lambda: len(self.sorular(a)) == 2, 60), 'öteki karar sorulmadı')
+            rows = {('dublaj' if 'dublaj' in r['title'] else 'müzik'): r for r in self.bekleyen(a)}
+            self.assertEqual(sorted(rows), ['dublaj', 'müzik'])
+            with ThreadPoolExecutor(4) as pool:  # telefon ve tablet aynı anda, çift dokunuş: karar bir kez yazılır
+                outs = list(pool.map(lambda _: a.api('/api/hiyerarsi-islem', {'action': 'need_reply', 'id': rows['dublaj']['id'], 'decision': 'add', 'answer': ''}), range(4)))
+            print('Ekle ×4 →', outs)
+            self.assertEqual(sum('Kıyı' in o.get('message', '') for o in outs), 1)
+            self.assertEqual(self.kararlar(a), ['Dublaj olmasın.'])
+            self.assertIn('geri aldım', self.soyle(a, 'geri al'))  # ekledikten sonra sohbette geri alınır
+            self.assertEqual(self.kararlar(a), [])
+            out = a.api('/api/hiyerarsi-islem', {'action': 'need_reply', 'id': rows['müzik']['id'], 'decision': 'decline', 'answer': ''})
+            self.assertIn('kaydetmedim', out['message'])
+            self.assertEqual((self.bekleyen(a), self.kararlar(a)), ([], []))
+
+    def test_eseri_belli_olmayan_soru_bugunden_adiyla_cevaplanir(self):
+        with Atolye(key=False) as a:
+            a.gemini.sohbet = lambda said: '⟦sor|karar||Kapak mavi olsun.⟧'
+            a.eser('Kıyı')
+            a.eser('Bozkır')
+            self.soyle(a, 'kapak mavi olsun')
+            a.key = True
+            a.api('/api/gemini-oturum', {'key': FREE_KEY})
+            self.assertTrue(a.bekle(lambda: self.sorular(a), 40))
+            row = self.bekleyen(a)[0]
+            self.assertTrue(row['needs_answer'])
+            wrong = a.api('/api/hiyerarsi-islem', {'action': 'need_reply', 'id': row['id'], 'decision': 'answer', 'answer': 'mavi tonda'})
+            self.assertIn('hata', wrong)
+            self.assertEqual(len(self.bekleyen(a)), 1)  # anlaşılmadı: soru durur
+            out = a.api('/api/hiyerarsi-islem', {'action': 'need_reply', 'id': row['id'], 'decision': 'answer', 'answer': 'Bozkır'})
+            self.assertIn('Bozkır', out['message'])
+            self.assertEqual((self.kararlar(a), self.bekleyen(a)), (['Kapak mavi olsun.'], []))
 
 
 class Sozler(unittest.TestCase):

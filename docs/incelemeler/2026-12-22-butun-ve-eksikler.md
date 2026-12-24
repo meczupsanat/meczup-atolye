@@ -40,7 +40,7 @@ Durum sütunu iş bitince güncellenir. "Açık" = denemesi bugün kalıyor.
 | B6 | 17 başlangıç kararı kendiliğinden yüklensin |
 | B7 | Her platform kendi metnini alsın |
 | B8 | Önce kotasız dene. **Kuralın denemesi geçti, 23 Aralık (`test_b8_once_kendi_araci.py`)**; görsel kısmı (açık arşiv, çizim) 6. adımda, açık |
-| B9 | Model yokken ve kota doluyken soruya cevap. **Denemesi geçti, 24 Aralık (`test_b9_modelsiz_cevap.py`, `test_b9_soylenen_karar.py`)**; gerçek Vikipedi ve cihazda denenmedi. Kalanı (karşılaştırma ve hesaba dayalı yorum, eş anlamlı söz, akademik kapılar) 5. adımda |
+| B9 | Model yokken ve kota doluyken soruya cevap. **Denemesi geçti, 24 Aralık (`test_b9_modelsiz_cevap.py`, `test_b9_soylenen_karar.py`; karşılaştırma, sahibin sınırı, eş anlam, iki kaydı birleştirme, modelin cevabından kalan ve akademik kapılar `test_b9_kalan.py`)**; gerçek Vikipedi, Crossref ve cihazda denenmedi |
 | B10 | Oda kendi verisi ve aracıyla çalışsın. **Denemesi geçti, 23 Aralık (`test_b10_oda_verisi.py`)**; gerçek hesapların verisiyle denenmedi |
 | B11 | Aynı bilgi için ikinci kez model harcanmasın. **Denemesi geçti, 23 Aralık (`test_b11_tekrar.py`)** |
 | B12 | Öğrenilen plan devreye girsin. **Denemesi geçti, 23 Aralık (`test_b12_ogrenilen_plan.py`)** |
@@ -62,8 +62,8 @@ Durum sütunu iş bitince güncellenir. "Açık" = denemesi bugün kalıyor.
 | C11 | Kota dolunca ya da model yokken kalıp paylaşım metni |
 | C12 | Ortak havuzun düzeni, dosya kopyaları. **Denemesi geçti, 23 Aralık (`test_c12_defterler.py`)**; tablette denenmedi |
 | C13 | İş sınıfı kelimenin ilk harflerine bakıyor |
-| C14 | Seriye söyleyerek karar verilemiyor |
-| C15 | Bazı kayıtlar söyleyerek geri alınamıyor |
+| C14 | Seriye ve her yere söyleyerek karar. **Denemesi geçti, 24 Aralık (`test_c14_karar_yeri.py`)** |
+| C15 | Esin kaynağı, hata kaydı ve referans söyleyerek geri alınır. **Denemesi geçti, 24 Aralık (`test_c15_geri_al.py`)** |
 | C16 | Uygulama kapanınca iş ancak 15 dakika sonra sürüyor |
 | C17 | Telefon bağlantısının ağ sınırları (ayrıntı düzeltilince yazılacak) |
 | C18 | Sahip bakarken de bildirim geliyor |
@@ -85,7 +85,7 @@ Durum sütunu iş bitince güncellenir. "Açık" = denemesi bugün kalıyor.
 2. Önce B13, sonra C12, C4, B10–B12 ve B8'in kuralı.
 3. ~~B5, B9~~ (ADR-034).
 4. ~~B1–B4~~ (ADR-035).
-5. B9'un kalanı, ajan birleştirme, B6, B7, C1–C3, C5, C7, C13–C18, A17.
+5. ~~B9'un kalanı, C14, C15~~ (ADR-036); ajan birleştirme, B6, B7, C1–C3, C5, C7, C13, C16–C18, A17.
 6. B8'in görsel kısmı, C8, C11.
 7. C9, C10.
 8. Kapanış: D3, D4, D6, D7; 0.87-test.2, CI, imzasız APK, kurulum, S29 kabulü.

@@ -45,6 +45,7 @@ AG = ("import acik_veri, finance_desk, studio_automation, urllib.parse, urllib.r
       ".open(SAHTE.split('/v1beta')[0] + '/sayfa?u=' + urllib.parse.quote(url), timeout=10).read()")
 HABERLER = []  # haber başlığı ya da (başlık, adres): Araştırmacı'nın baktığı her haber adresi bunları verir (boşken kaynak yok)
 FIYAT = {'PAXG-USD': 4321.5, 'BTC-USD': 98765.0}  # ons altın ve bitcoin, son gün
+MAKALELER = {}  # konu sözü → [(ad, yıl)]: Crossref'in taklidi
 ANSIKLOPEDI = {'yağmur': 'Yağmur, atmosferdeki su buharının yoğunlaşıp damlalar hâlinde yeryüzüne düşmesidir.'}
 
 
@@ -54,6 +55,10 @@ def _sayfa(url):
         found = next((k for k in ANSIKLOPEDI if k in urllib.parse.unquote_plus(url).lower()), None)
         return json.dumps({'query': {'pages': [{'pageid': 1, 'index': 1, 'title': found.capitalize(), 'extract': ANSIKLOPEDI[found],
                                                 'fullurl': 'https://tr.wikipedia.org/wiki/' + found}] if found else []}}).encode()
+    if 'api.crossref.org' in url:
+        found = next((v for k, v in MAKALELER.items() if k in urllib.parse.unquote_plus(url).lower()), [])
+        return json.dumps({'message': {'items': [{'title': [t], 'DOI': f'10.1234/deneme.{n}', 'published': {'date-parts': [[y]]}, 'container-title': ['Dergi']}
+                                                 for n, (t, y) in enumerate(found)]}}).encode()
     if HABERLER and ('news.google' in url or 'rss' in url.lower() or 'feed' in url.lower()):
         return ('<rss><channel>' + ''.join(
             f'<item><guid>{abs(hash(t))}</guid><title>{t}</title><link>{link or f"https://example.org/{abs(hash(t))}"}</link>'
@@ -281,12 +286,12 @@ class Atolye:
         finally:
             db.close()
 
-    def gun_gecsin(self, days=2):
+    def gun_gecsin(self, days=2, tablolar=('meczup_conversation', 'chain_results', 'anlama_kaydi')):
         """Ertesi gün: sohbetin ve sonuçların saatini geri alır (yalnız saat; başka değere dokunulmaz)."""
         db = sqlite3.connect(self.data / 'atolye.sqlite3', timeout=20)
         try:
             with db:
-                for table in ('meczup_conversation', 'chain_results', 'anlama_kaydi'):
+                for table in tablolar:
                     if not db.execute('SELECT 1 FROM sqlite_master WHERE name=?', (table,)).fetchone():
                         continue
                     for identity, created in db.execute(f'SELECT rowid,created FROM {table}').fetchall():

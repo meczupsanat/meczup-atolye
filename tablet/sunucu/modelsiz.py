@@ -307,11 +307,13 @@ def karar(db, message):
     import memory_layers
     low = _kat(message)
     asks = bool(re.search(memory_layers.DECISION_QUESTION, low))
-    stems = [s for s in hatirlama.aranan(message) if not re.match(r'karar|kural|kararl', s) and s not in ('almist', 'aldik', 'verdik', 'vermis', 'konus')]
+    stems = [s for s in hatirlama.aranan(message) if not re.match(r'karar|kural|kararl', s) and s not in ('zzal', 'verdik', 'vermis', 'konus')]
     rows = []
     if memory_layers._ready(db):
         rows = [(r['title'], r['note'], r['created']) for r in db.execute("SELECT title,note,created FROM memory_decisions WHERE state='active' ORDER BY created DESC")]
     rows += [('', r['note'], r['created']) for r in work_context.memories(db, '', shared=True, limit=400) if r['kind'] == 'Karar']
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='defter'").fetchone():  # "her yerde" denen ortak kural
+        rows += [('', r[0], r[1]) for r in db.execute("SELECT ders,updated FROM defter WHERE kimin='meczup' AND durum='gecerli' ORDER BY updated DESC")]
     if not stems and not asks:
         return ''
     hits = [(t, n, c) for t, n, c in rows if not stems or _hepsi(stems, f'{t} {n}')]
@@ -493,7 +495,7 @@ _SEBEP = re.compile(r'\b(?:cunku|neden(?:i|iyle|leri)|sebeb\w*|dolayi\w*|yuzunde
 _ZAMAN = re.compile(r'\b(?:\d{3,4}|\d{1,2} (?:' + '|'.join(_AY) + r')|' + '|'.join(_AY) + r'|yuzyil\w*|' + '|'.join(_kat(g) for g in GUNLER) + r'|kis(?:in)?|yaz(?:in)|bahar\w*|saat|dun|bugun|yarin|gecen (?:gun|hafta|ay|yil))\b')
 _SAYI = re.compile(r'\d|\b(?:iki|uc|dort|bes|yedi|sekiz|dokuz|yirmi|otuz|kirk|elli|altmis|yetmis|seksen|doksan|bin|milyon|milyar)(?:[dty]?[ae])?\b|'
                    r'\b(?:bir[ed]e?|on[ad]a?|altiy?[da]a?|yuzden?)\b')
-_YER = re.compile(r"[A-ZÇĞİÖŞÜ]\w+['’]?(?:[dt][ae]|n[dt][ae])(?:ki|n|dır|dir)?\b|\b(?:bulun|yer al|konumlan|otur)\w*")
+_YER = re.compile(r"[A-ZÇĞİÖŞÜ]\w+['’]?(?:[dt][ae]|n[dt][ae])(?:ki|n|dır|dir)?\b|\b(?:bulun|yer al|konumlan|otur)\w*|\b\w{3,}[dt][ae] (?:çalış|yaşı|görev|kalı)\w*")
 
 
 def _tur(low):
@@ -527,8 +529,9 @@ def _cumle_uyar(kind, sentence, low):
             'kim': lambda: bool(re.search(r'(?<!^)\b[A-ZÇĞİÖŞÜ][a-zçğıöşü]+', sentence))}.get(kind, lambda: True)()
 
 
-def kasadan(db, message, *, dosyalar=True):
-    """Kasadaki en uygun cümle ve kaynağı; emin değilse ''."""
+def kasadan(db, message, *, dosyalar=True, kendi=False):
+    """Kasadaki en uygun cümle ve kaynağı; emin değilse ''. ``kendi``: yalnız Meczup'un eskiden modelle verdiği cevaptan
+    kalan; kaynağı yoksa öyle söylenir ve ancak başka kaynak bulunamayınca bakılır."""
     import trust_system
     low = work_context.folded(message)
     kind = _tur(low)
@@ -538,14 +541,14 @@ def kasadan(db, message, *, dosyalar=True):
         stems = [s for s in stems if not any(w.startswith(s) for w in units)]
     if not kind or not stems:
         return ''
-    best = None
+    best, same = None, {}  # same: kaynak → soruya uyan cümlesi ve hangi kaynak olduğu
     for order, hit in enumerate(hatirlama.kasa(db, message, dosyalar=dosyalar, limit=10, atla=units or ())):
         public = hit['tur'] in bilgi_kasasi.OPEN_KINDS
-        if hit['tur'] in ('sonuc', 'metin') or kind == 'tanım' and hit['tur'] not in ('wikipedia', 'wikidata'):
+        if hit['tur'] in ('sonuc', 'metin') or (hit['tur'] == bilgi_kasasi.CEVAP) != kendi or kind == 'tanım' and hit['tur'] not in ('wikipedia', 'wikidata'):
             continue  # Atölye'nin kendi yazdığı metin bilgi kaynağı değildir; tanım ansiklopedinin işidir
-        name = hatirlama._kelimeler(hit['ad']) if public else []
+        name = hatirlama._kelimeler(hit['ad']) if public or kendi else []
         if kind == 'tanım':
-            own = [w for w in name if len(w) > 2]
+            own = [w for w in name if len(w) > 2 and not w.startswith('zz')]
             if not all(hatirlama.gecer(s, name) for s in stems) or len(own) > len(stems) + 1:
                 continue
             sentences = _cumleler(hit['metin'])[:2]
@@ -564,17 +567,64 @@ def kasadan(db, message, *, dosyalar=True):
                 value = (1, -bilgi_kasasi.SIRA[hit['derece']] - 2 * (hit['durum'] == 'yeniden doğrulanmalı'), len(inside), -order, -len(sentence))  # B3
                 if score is None or value > score:
                     text, score = sentence, value
-        if text and (best is None or score > best[0]) and not trust_system.dini_hukum(text):
-            best = (score, text, hit)
+        if text and not trust_system.dini_hukum(text):
+            same.setdefault(hit['ref'], (text, hit['kaynak'], hit['derece']))
+            if best is None or score > best[0]:
+                best = (score, text, hit)
     if not best:
         return ''
     _, text, hit = best
     text = _dizesiz(db, studio.clip(' '.join(text.split()), 520))
     if not text:
         return ''
+    if kendi:
+        return f"“{text.rstrip('.')}.”\n" + (f"(Bunu {hit['yer']} günü söylemiştim. Kaynak: {hit['baglanti']})" if hit['baglanti'] else
+                                             f"(Bunu {hit['yer']} günü ben söylemiştim; kaynağını yazmamıştım, doğrulanmalı.)")
     note = '' if hit['durum'] == 'kaynaklı' else f" · {hit['durum']}"
     link = f"\n{hit['baglanti']}" if hit['baglanti'] else ''
-    return f"“{text.rstrip('.')}.”\nKaynak: {hit['kaynak']}{', ' + hit['yer'] if hit['yer'] else ''}{note}{link}"
+    others = [v for ref, v in same.items() if ref != hit['ref']]
+    return f"“{text.rstrip('.')}.”\nKaynak: {hit['kaynak']}{', ' + hit['yer'] if hit['yer'] else ''}{note}{link}{_uyusma(db, kind, message, text, hit['derece'], others)}"
+
+
+def _olculer(kind, sentence, message):
+    """Cümlenin sorulan sayıları: 'zaman' sorusunda yıllar ve günler, 'sayı' sorusunda miktarlar (yanında duran yıl değil)."""
+    low, asked = work_context.folded(sentence), set(re.findall(r'\d+', str(message)))
+    if kind == 'zaman':
+        return {float(y) for y in re.findall(r'\b(?:1\d|20)\d\d\b', low) if y not in asked}
+    out = []
+    for m in re.finditer(r'\d[\d.]*(?:,\d+)?(?: (bin|milyon|milyar)\b)?', low):
+        raw = m.group().split()[0].rstrip('.')
+        if raw not in asked:
+            value = float(re.sub(r'\.(?=\d{3}(?:\D|$))', '', raw).replace(',', '.')) if raw.count('.') <= 1 or re.fullmatch(r'\d{1,3}(?:\.\d{3})+(?:,\d+)?', raw) else 0
+            out.append((value * {'bin': 1e3, 'milyon': 1e6, 'milyar': 1e9}.get(m.group(1), 1), bool(m.group(1)) or '.' in raw or not 1000 <= value <= 2100))
+    return {v for v, sure in out if v and (sure or not any(s for _, s in out))}
+
+
+def _uyusma(db, kind, message, text, rank, others):
+    """GEL-027 §4.4: sayı ve tarih sorusunda kasadaki öteki kaynaklar aynı şeyi mi söylüyor? (0 token) Dayanağı daha zayıf olanın
+    (haber) sayısı gösterilmez, yalnız başka söylediği yazılır (B3); aynı derecedekinin sözü gösterilir."""
+    mine = _olculer(kind, text, message) if kind in ('sayı', 'zaman') else set()
+    if not mine:
+        return ''
+    share = .03 if re.search(r'\b(?:yaklasik|civari\w*|kadar|asagi yukari)\b', work_context.folded(text)) else .01
+    near = (lambda a, b: a == b) if kind == 'zaman' else (lambda a, b: abs(a - b) <= share * max(a, b))
+    agree, against = 0, []
+    for said, source, level in others:
+        found = _olculer(kind, said, message)
+        if found and any(near(a, b) for a in mine for b in found):
+            agree += 1
+        elif found:
+            against.append((said, source, bilgi_kasasi.SIRA[level] > bilgi_kasasi.SIRA[rank]))
+    if not against:
+        return f'\nKasadaki {agree} kaynak daha aynısını söylüyor.' if agree else ''
+    count = f'Kasadaki {agree + len(against) + 1} kaynağın {agree + 1} tanesi bunu söylüyor, ' if agree else ''
+    equal = next((x for x in against if not x[2]), None)
+    if not equal:
+        kinds = ', '.join(dict.fromkeys(source.split(' · ')[0] for _, source, _ in against))
+        return f"\n{count or 'Kasada '}{len(against)} {'tanesi' if agree else 'kaynak'} ({kinds}) başka söylüyor; dayanağı daha zayıf olduğu için bunu öne aldım."
+    shown = _dizesiz(db, studio.clip(' '.join(equal[0].split()), 260))
+    lead = f'{count}{len(against)} tanesi başka' if agree else 'Kaynaklar çelişiyor; aynı derecede başka bir kaynak'
+    return f'\n{lead}: “{shown.rstrip(".")}.” ({equal[1]})' if shown else ''
 
 
 def _genel(db, message):
@@ -590,8 +640,8 @@ def _genel(db, message):
         return False
     # "Matbaa toplantısı ne zaman?": sahibin sözünde ya da dosyasında geçen bir konu büyük ihtimalle bizim işimizdir.
     ours = _tur(work_context.folded(message)) in ('zaman', 'kim', 'düz') and (
-        any(not soru_mu(h['tur']['message']) for h in hatirlama.bul(db, message, limit=6, kim='sahip'))
-        or any(h['tur'] not in bilgi_kasasi.PUBLIC_KINDS for h in hatirlama.kasa(db, message)))
+        any(not soru_mu(h['tur']['message']) and set(hatirlama.aranan(message)) - h['eksik'] - {'zzyil'} for h in hatirlama.bul(db, message, limit=6, kim='sahip'))
+        or any(h['tur'] not in (*bilgi_kasasi.PUBLIC_KINDS, bilgi_kasasi.CEVAP) for h in hatirlama.kasa(db, message)))
     return not ours
 
 
@@ -606,21 +656,112 @@ def acik_kaynak(database, message):
     work.join(ACIK_SANIYE + 4)
 
 
-def _ara(acik_veri, database, words):
+def _ara(acik_veri, database, words, kapilar=()):
     import sqlite3
     try:
-        acik_veri.ara(database, acik_veri.ANSIKLOPEDI, words, seconds=ACIK_SANIYE)
+        acik_veri.ara(database, kapilar or acik_veri.ANSIKLOPEDI, words, seconds=ACIK_SANIYE)
     except (OSError, ValueError, RuntimeError, sqlite3.Error):
         pass  # kaynağa ulaşılamadı: bilmiyorum denir, sonra yeniden bakılır
+
+
+_YAYIN_SOR = re.compile(r'\b(?:bilimsel|akademik)\b|\b(?:makale|literatur|yayin|arastirma|calisma|tez)(?:ler|lar)?(?:i|in|si|yi)?\b(?= (?:var|bul|ne|hangi|goster|soyle|oner))')
+_YAYIN_DOLGU = re.compile(r'\b(?:bilimsel|akademik|makale\w*|literatur\w*|yayin\w*|arastirma\w*|calisma\w*|tez\w*|hakkinda|uzerine|konusunda|ilgili|var|yok|m[iu]|bul\w*|goster\w*)\b')
+
+
+def makaleler(database, message):
+    """Ansiklopedide cevabı çıkmayan genel soruda akademik kapılar (OpenAlex, Crossref, arXiv): (yayın listesi, istenen bu muydu).
+    Yayının ne dediğini Meczup söylemez; adını, yılını ve bağlantısını verir."""
+    import acik_veri
+    import kitap_metni
+    import tekrar
+    import trust_system
+    low = work_context.folded(message)
+    if re.search(r'\b(?:farz|haram|helal|caiz|gunah|sevap|vacip|mekruh|mubah)\w*\b', low):
+        return '', False  # dinî hüküm sorusu: yayın adıyla da cevap verilmez
+    asked, topic = bool(_YAYIN_SOR.search(low)), ' '.join(_YAYIN_DOLGU.sub(' ', low).split())
+    words = [w for w in re.findall(r'\w+', re.sub(r"['’`´]\w+", ' ', str(message))) if hatirlama.soz_mu(w) and not _YAYIN_DOLGU.fullmatch(work_context.folded(w))][:4]
+    with database() as db:
+        general = not _YAKINIM.search(anlasilir(message)) and not tekrar.ozel(db, topic) and not kitap_metni.tasiyor(db, message) if asked else \
+            _tur(low) in ('sebep', 'düz') and _genel(db, message)
+    if not words or not general:
+        return '', asked
+    kapilar = ('crossref', 'arxiv', 'openalex')  # OpenAlex'in anahtarsız günlük payı küçük: en sonda
+    work = threading.Thread(target=_ara, args=(acik_veri, database, words, kapilar), daemon=True, name='akademik-soru')
+    work.start()
+    work.join(ACIK_SANIYE + 4)
+    with database() as db:
+        rows = db.execute("SELECT k.ad,k.url,p.metin FROM kasa_kaynak k JOIN kasa_parca p ON p.ref=k.ref AND p.sira=0 WHERE k.konu=? "
+                          "AND k.tur IN ('crossref','arxiv','openalex') ORDER BY k.updated DESC", (' '.join(words),)).fetchall()
+        lines, seen = [], set()
+        for r in rows:
+            mark = work_context.folded(r['ad'])
+            if mark in seen or not _dizesiz(db, r['ad']) or trust_system.dini_hukum(r['ad']):
+                continue
+            seen.add(mark)
+            year = re.search(r'\((\d{4})\)', r['metin'].splitlines()[0])
+            lines.append(f"- {studio.clip(r['ad'], 160)}{f' ({year.group(1)})' if year else ''}{' · ön baskı' if 'arxiv.org' in r['url'] else ''}\n  {r['url']}")
+    return (YAYIN + '\n' + '\n'.join(lines[:3]), asked) if lines else ('', asked)
+
+
+YAYIN = 'Bu konuda bulduğum yayınlar (ne dediklerini henüz okumadım):'
+
+
+# ------------------------------------------------------------------ modelin cevabından kalan (GEL-027 §4.2, 4. kanal)
+
+_KISISEL_SOZ = re.compile(r'\b(?:sen|sana|seni\w*|ben|bana|bence|sence|biz\w*|istersen\w*|dilersen\w*|galiba|sanir\w*|muhtemelen|belki|\w+(?:abilirim|ebilirim|ayim|eyim))\b')
+
+
+def ogren(database, message, answer):
+    """Modelin genel bilgi sorusuna verdiği cevaptan en çok üç kısa cümle kasaya girer; bağlantı yazdıysa kaynağıyla, yazmadıysa
+    "doğrulanmalı" diye. Kişiye, kayda, esere, zamana bağlı soru; görüş; dinî hüküm; kasadan alınmış cevap saklanmaz."""
+    import tekrar
+    import trust_system
+    low, text = work_context.folded(message or ''), str(answer or '')
+    if len(text) < 20 or tekrar._BILMIYOR.search(work_context.folded(text)) or _YORUM.search(re.sub(r'\b(?:neden|niye|nicin)\b', ' ', low)) or not _tur(low):
+        return 0
+    stems, link = hatirlama.aranan(message), re.search(r'https://[^\s)\]]+', text)
+    with database() as db:
+        if not stems or not _genel(db, message):
+            return 0
+        plain = work_context.folded(text)
+        if any(len(h['ad']) > 3 and h['tur'] != bilgi_kasasi.CEVAP and (work_context.folded(h['ad']) in plain and work_context.folded(h['kaynak'].split(' · ')[0]) in plain)
+               for h in hatirlama.kasa(db, message)):
+            return 0  # kaynağı zaten kasada
+        kept = []
+        for sentence in _cumleler(re.sub(r'https?://\S+', ' ', text)):
+            words = hatirlama._kelimeler(sentence)
+            if len(sentence) <= 260 and not re.match(r'(?:kaynak|bkz|bak)\b', words[0] if words else 'bak') and not soru_mu(sentence) and not _KISISEL_SOZ.search(work_context.folded(sentence)) and not trust_system.dini_hukum(sentence) \
+                    and (kept or any(hatirlama.gecer(s, words) for s in stems)) and _dizesiz(db, sentence):
+                kept.append(sentence.rstrip('.') + '.')
+            if len(kept) == 3:
+                break
+        if not kept:
+            return 0
+        names = [w for w in re.findall(r'\b[A-ZÇĞİÖŞÜ]\w+', re.sub(r"['’`´]\w+", ' ', str(message))) if hatirlama.soz_mu(w)]
+    import hashlib
+    ref = 'cevap:' + hashlib.sha256(' '.join(sorted(tekrar._iz(message))).encode()).hexdigest()[:32]
+    with database() as db:
+        db.execute('BEGIN IMMEDIATE')
+        bilgi_kasasi.yaz(db, ref, bilgi_kasasi.CEVAP, [(_gun(studio.stamp()), ' '.join(kept) + (f' {link.group().rstrip(".,;")}' if link else ''))],
+                         ad=' '.join(names), url=link.group().rstrip('.,;') if link else '', konu=' '.join(hatirlama._sozler(message)), imza='1')
+    return len(kept)
 
 
 # ------------------------------------------------------------------ cevap
 
 def _bul(database, message, onceki, dosyalar):
-    """(metin, tam mı). Sıra: kayıt → rakam → kasa → açık kaynak."""
+    """(metin, tam mı). Sıra: kayıt → rakam → kasa → açık kaynak → Meczup'un eski cevabı → akademik yayınlar."""
+    import cikarim
+    import kiyas
     import oda_verisi
     import tekrar
     with database() as db:
+        text = kiyas.donem(db, message)
+        if text:
+            return text, not _YORUM.search(work_context.folded(message))
+        text = kiyas.izlenme(db, message) or kiyas.sinir(db, message) or cikarim.birlestir(db, message)
+        if text:
+            return text, True
         text = eserler(db, message) or biten_isler(db, message) or tekrar.durum(
             db, 'süren işler neler?' if re.fullmatch(r'(?:sen )?(?:su an(?:da)? |simdi )?ne(?:ler)? yapiyorsun', _kat(message)) else message) or is_durumu(db, message) or karar(db, message)
         if text:
@@ -633,7 +774,7 @@ def _bul(database, message, onceki, dosyalar):
         text = rakam(db, message) or oda_verisi.soruya(db, message, onceki)
         if text:
             return text, not comment
-        text = konusma(db, message) or tekrar.eski_cevap(db, message)
+        text = konusma(db, message) or _esinden(db, message) or tekrar.eski_cevap(db, message)
         if text:
             return text, True
         if re.search(r'\bsence\b', work_context.folded(message)):
@@ -645,8 +786,21 @@ def _bul(database, message, onceki, dosyalar):
     if general:
         acik_kaynak(database, message)
         with database() as db:
-            return kasadan(db, message, dosyalar=dosyalar), True
-    return '', False
+            text = kasadan(db, message, dosyalar=dosyalar) or kasadan(db, message, dosyalar=dosyalar, kendi=True)
+        if text:
+            return text, True
+    text, asked = makaleler(database, message)
+    return text, asked
+
+
+def _esinden(db, message):
+    """"Deniz nerede oturuyor?" ← "yeğenim İzmir'de oturuyor" + "yeğenimin adı Deniz"."""
+    import cikarim
+    for said, why in cikarim.esleri(db, message):
+        text = konusma(db, said)
+        if text:
+            return f'{text}\n({why.rstrip(".")})'
+    return ''
 
 
 def cevap(database, message, neden, *, onceki='', dosyalar=True, yapistirilan=False, donebilir=True):
@@ -685,7 +839,8 @@ def cevap(database, message, neden, *, onceki='', dosyalar=True, yapistirilan=Fa
     if text and whole:
         return {'metin': text, 'sakla': False}
     if text:
-        return {'metin': text + (f'\n\nYorumunu düşünüp döneceğim. {when} buraya yazarım.' if donebilir else ''), 'sakla': donebilir}
+        what = 'Cevabını' if text.startswith(YAYIN) else 'Yorumunu'
+        return {'metin': text + (f'\n\n{what} düşünüp döneceğim. {when} buraya yazarım.' if donebilir else ''), 'sakla': donebilir}
     if not donebilir:
         return {'metin': f'Bunu bilmiyorum; kayıtlarımda da yok. {why}.', 'sakla': False}
     opinion = _YORUM.search(low) and not re.search(r'\b(?:neden|niye|nicin)\b', low) or re.search(r'\bdaha (?:iyi|guzel|onemli|dogru)\b|\b\w+(?:[ae]y[iu]m|s[ae][mk]|[ae]l[iu]m)\b', low)
@@ -791,6 +946,8 @@ def _karar_sor(database, row, sor):
     """Model yokken söylenen söz kararsa sahibe sorulur; onaysız kaydedilmez. Kararı veremeyen modelin yerine de sahip söyler."""
     import chain_voice
     import defterler
+    import karar_sorusu
+    import karar_yeri
     import sohbet_eylem
     text, reach = '', True
     try:
@@ -821,18 +978,20 @@ def _karar_sor(database, row, sor):
         work = row['work'] if db.execute('SELECT 1 FROM works WHERE id=?', (row['work'],)).fetchone() else ''
         if not name and defterler.kapsam(row['soru']) == 'meczup':
             work = ''  # "bundan sonra her yazıda…": o an konuşulan esere yakıştırılmaz, hangisi olduğu sorulur
-        place = sohbet_eylem._hangi_eser(db, name, work, message=row['soru'], kind='decision')
+        place = karar_yeri.bul(db, row['soru'], name) or sohbet_eylem._hangi_eser(db, name, work, message=row['soru'], kind='decision')
         quoted = studio.clip(' '.join(row['soru'].split()), 300)
         title = sohbet_eylem._work_title(db, place['work']) if place['work'] else ''
         if not place['work'] and not place['soru']:
-            place['soru'] = 'Hangi esere ekleyeceğimi de söyle.'
-        ask = f'Karar olarak ekleyeyim mi? {place["soru"]}' if place['soru'] else \
-            f'Bunu {f"“{title}” için " if title else ""}karar olarak ekleyeyim mi?'
+            place['soru'] = karar_yeri.soru(row['soru']) if defterler.kapsam(row['soru']) == 'meczup' else 'Hangi esere ekleyeceğimi de söyle.'
+        elsewhere = place['work'].startswith((karar_yeri.SERI, karar_yeri.GENEL))
+        where = karar_yeri.adi(place['work']) if elsewhere else f'“{title}” için ' if title else ''
+        ask = f'Karar olarak ekleyeyim mi? {place["soru"]}' if place['soru'] else f'Bunu {where}karar olarak ekleyeyim mi?'
         key = 'karar:' + row['id']
         chain_voice.post(db, key, f'“{quoted.rstrip(".")}” demiştin. {ask}', limit=2000, kind=hatirlama.DONUS)
         turn = db.execute('SELECT id FROM meczup_conversation ORDER BY created DESC,rowid DESC LIMIT 1').fetchone()[0]
         sohbet_eylem.remember(db, 'meczup', turn, [{'kind': 'decision', 'work': place['work'], 'content': note,
                                                     'state': 'needs_work' if place['soru'] else 'asked', 'undo': {'soz': place['soz']}}])
+        karar_sorusu.ac(db, turn, f'“{quoted.rstrip(".")}” demiştin. {ask}')  # açık not 33: Bugün'de ve telefonda da
     return True
 
 
@@ -861,6 +1020,7 @@ def don(database, sor, now=None):
                 chain_voice.say(db, 'meczup', 'donemedim:' + row['id'], f"“{studio.clip(' '.join(row['soru'].split()), 120)}” diye sormuştun; modele "
                                 f"{HATA} kez sordum, cevap alamadım ({str(exc).rstrip('.')[:120]}). İstersen yeniden sor.", kind=hatirlama.DONUS)
         raise
+    modelden = bool(text)
     if not text:  # model hâlâ kapalı: ilk soruşta ağ yoktuysa kasa ve açık kaynak yine denenir
         with database() as db:
             general = _genel(db, row['soru'])
@@ -881,4 +1041,6 @@ def don(database, sor, now=None):
             return False
         chain_voice.post(db, 'donus:' + row['id'], f'“{quoted}” diye sormuştun.\n\n{text}', limit=12_000, kind=hatirlama.DONUS)
         db.execute("UPDATE bekleyen_soru SET durum='dondu',cevap=? WHERE id=?", (text, row['id']))
+    if modelden:
+        ogren(database, row['soru'], text)
     return True

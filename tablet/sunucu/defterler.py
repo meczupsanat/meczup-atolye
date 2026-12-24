@@ -94,12 +94,14 @@ def nesne(text):
     words = [w for w in low.split() if not re.fullmatch(axes, w) and len(w) > 2]
     if words and (_eksi(low) or _EMIR.search(low)) and words[-1] == low.split()[-1]:
         words = words[:-1]
+    # "Her yazıda kaynak belirtilsin" kaynağı, "hiçbir yazıda emoji kullanılmasın" emojiyi anlatır: nerede dendiği konu değildir.
+    words = [w for w in words if not re.fullmatch(r'\w{2,}[dt][ae]', w)] or words
     return {w[:5] for w in words} - _DOLGU
 
 
 def _denk(a, b):
-    a, b = nesne(a), nesne(b)
-    return a == b or bool(a and b) and len(a & b) * 2 >= max(len(a), len(b))
+    a, b = nesne(a), nesne(b)  # yarısı tutan başka derstir: "kapak mavi olsun" ile "kapaklarda yüz olmasın" yan yana durur
+    return a == b or len(a & b) * 2 > max(len(a), len(b))
 
 
 def ayni(a, b):
@@ -340,7 +342,7 @@ def _ad(kimin, room, agent):
 def _son(db):
     """Sahibin az önce verdiği düzeltmenin dersleri."""
     from datetime import datetime, timedelta, timezone
-    row = db.execute('SELECT dayanak,created FROM defter ORDER BY created DESC,rowid DESC LIMIT 1').fetchone()
+    row = db.execute("SELECT dayanak,created FROM defter WHERE dayanak NOT LIKE 'karar:%' ORDER BY created DESC,rowid DESC LIMIT 1").fetchone()
     since = (datetime.now(timezone.utc) - timedelta(hours=SON_SOZ_SAAT)).isoformat(timespec='microseconds')
     if not row or row['created'] < since:
         return []

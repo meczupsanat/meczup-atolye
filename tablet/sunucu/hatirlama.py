@@ -36,12 +36,34 @@ SORU_SOZU = frozenset(
     'bugun bugunku yarin yarinki dun dunku biraz kendi kendim kendimi kendime kendimden kendin kendisi hissediyorum galiba belki sanki'.split())
 _ES = {'ismi': 'adi', 'isim': 'adi', 'isimi': 'adi', 'ad': 'adi', 'adim': 'adi', 'ismim': 'adi'}
 _YUMUSAK = str.maketrans('bg', 'pk')  # kitap/kitabı, köpek/köpeğim: iki yanda da aynı harfe iner
+# Aynı şeyi söyleyen günlük sözler (ADR-036): iki yanda da ortak ada iner ("nerede yaşıyor" ~ "İzmir'de oturuyor"). Yalnız başka
+# anlamı olmayan biçimler; "kara / siyah", "yanıt / tepki" gibi çok anlamlı söz girmez.
+_ES_ANLAM = tuple((name, re.compile(pattern)) for name, pattern in (
+    ('zzotur', r'otur(?:uyor\w*|ur(?:lar)?|mu[sy]\w*|du\w*)|yas(?:iyor\w*|ar(?:lar)?|amakta\w*|adi\w*|amis\w*)|ikamet'),
+    ('zzaraba', r'araba(?!l)\w*|otomobil\w*'), ('zzdoktor', r'doktor\w*|hekim\w*'), ('zzhediye', r'hediye\w*|armagan\w*'),
+    ('zzcevap', r'ceva[pb]\w*|yanit\w*'), ('zzsehir', r'sehi?r\w*|kent(?:i\w*|e|te|ten|in|ler\w*)?'), ('zzmisafir', r'misafir\w*|konu[kg]\w*'),
+    ('zzyil', r'yil(?:i\w*|lar\w*|da|dan|a)?|sene(?:si\w*|ler\w*|ye|de|den|nin)?'), ('zzoyku', r'oyku\w*|hikaye\w*'),
+    ('zzes', r'(?:esim|karim|kocam|hanimim|beyim)(?:in|[eaiu]|l[ea]|d[ea]n?)?'), ('zzabi', r'abi(?:m\w*|si\w*|ler\w*)?|agabey\w*'),
+    ('zzal', r'al(?:di(?!r)\w*|mis\w*|acag\w*|iyor\w*)|edin(?:di|mis)\w*'), ('zzevlen', r'evlen(?:di|mis|ecek|iyor)\w*|dugun\w*|nikah\w*'),
+    ('zzkur', r'kur(?:ucu\w*|ul(?:du|mus|us)\w*|mus\w*|du|dugu)'), ('zzyaz', r'yazar(?:i\w*|lari\w*)?|yaz(?:di|dig|mis|il(?:di|mis|an))\w*'),
+    ('zzcalis', r'calis(?:iyor|ir|ti|mis|makta)\w*|gorev(?:li|de|yap)\w*'), ('zzbit', r'bit(?:ti|ecek|iyor|mis)\w*|tamamlan\w*')))
+_KARSILIK = {'zzotur': ('oturuyor', 'yasiyor'), 'zzaraba': ('araba', 'otomobil'), 'zzdoktor': ('doktor', 'hekim'), 'zzhediye': ('hediye', 'armagan'),
+             'zzcevap': ('cevap', 'yanit'), 'zzsehir': ('sehir', 'kent'), 'zzmisafir': ('misafir', 'konuk'), 'zzoyku': ('oyku', 'hikaye'),
+             'zzkur': ('kurucu', 'kuruldu', 'kurdu'), 'zzyaz': ('yazar', 'yazdi', 'yazmis'), 'zzcalis': ('calisiyor', 'gorevli')}  # dizinde öteki yazılışı da aranır
+_YAS_GUNU = re.compile(r'\byas (?=gun)')
+
+
+def _es(word):
+    return word if word.startswith('zz') else next((name for name, pattern in _ES_ANLAM if pattern.fullmatch(word)), '')
+
+
 _OKUNAN = {}  # tur kimliği → (sahibin sözü, cevabı, cevap soruyla mı bitiyor): katlanmış kelimeler; tur sonradan değişmez
 
 
 def _kelimeler(text):
     import work_context
-    return [w.translate(_YUMUSAK) for w in re.findall(r'[a-z0-9]+', re.sub(r"['’`´]\w+", ' ', work_context.folded(text or '')))]
+    words = re.findall(r'[a-z0-9]+', _YAS_GUNU.sub('dogum ', re.sub(r"['’`´]\w+", ' ', work_context.folded(text or ''))))
+    return [x for w in words for x in (w.translate(_YUMUSAK), _es(w)) if x]
 
 
 _FIIL_EKI = re.compile(r'(?:(?:y?[ae]|[iu]l[ae]|n[ae])c[ae][kg]\w*|[iu]yor\w*|m[iu]s(?:t?[iu]\w*|l[ae]r)?|(?:[iu]l|[iu]?n)?[dt][iu](?:k|m|n|niz|l[ae]r)?|'
@@ -53,9 +75,9 @@ def _sozler(text):
     """Konu kelimeleri, geçtiği sırayla; sondaki fiil kökünde ("görüşecektik" → görüş, "yetişir" → yetiş)."""
     import work_context
     text = re.sub(r'\b[öÖ]l(?:d[üu]|m[üu]ş|ece|ür)\w*', ' vefat ', str(text or ''))  # harfsiz yazımda "oldu" ile karışır
-    words = [w for w in re.findall(r'[a-z0-9]+', re.sub(r"['’`´]\w+", ' ', work_context.folded(text or '')))
+    words = [w for w in re.findall(r'[a-z0-9]+', _YAS_GUNU.sub('dogum ', re.sub(r"['’`´]\w+", ' ', work_context.folded(text or ''))))
              if len(w) >= 2 and w not in SORU_SOZU and not _OLMAK.fullmatch(w)]
-    root = _FIIL_EKI.sub('', words[-1]) if len(words) > 1 else ''
+    root = _FIIL_EKI.sub('', words[-1]) if len(words) > 1 and not _es(words[-1]) else ''
     return words[:-1] + [root] if len(root) >= 3 else words
 
 
@@ -67,7 +89,7 @@ def aranan(text):
         if re.fullmatch(r'(?:ad|ism)(?:i(?:n\w*|yla)?|lari\w*|im\w*)', word):
             word = 'adi'
         stem = word[:6] if len(word) >= 8 else word[:5] if len(word) >= 6 else word
-        out.setdefault(stem.translate(_YUMUSAK), word)
+        out.setdefault(_es(word) or stem.translate(_YUMUSAK), word)
     return list(out)
 
 
@@ -213,7 +235,8 @@ def kasa(db, message, *, dosyalar=True, limit=4, atla=()):
     açık kaynaklar. Metni korunan eser hiç çıkmaz (``bilgi_kasasi.ara``). ``atla``: aranmayacak sözler (ölçü birimi)."""
     words = [w for w in _sozler(message) if len(w) >= 3 and w not in atla]
     stems = {s for w in words for s in aranan(w)}
-    found = bilgi_kasasi.ara(db, words, hepsi=dosyalar, limit=limit * 2) if words else []
+    same = [other for name in map(_es, words) if name for other in _KARSILIK.get(name, ()) if other not in words]
+    found = bilgi_kasasi.ara(db, words + same, hepsi=dosyalar, limit=limit * 2) if words else []
     # Uzun günlük sözün iki sıradan kelimesi her metinde geçer: konunun en az yarısı tutmalı.
     return [h for h in found if sum(gecer(s, _satir(_kelimeler(f"{h['ad']} {h['metin']}"))) for s in stems) * 2 >= len(stems)][:limit]
 

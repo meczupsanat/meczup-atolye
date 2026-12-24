@@ -349,7 +349,7 @@ Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a
 7. **Emin olunamayan iş** ("slogan bul", "yazar mısın") model yokken de sorulur.
 **Gizlilik ve kapılar:** Korunan eserin metni ve kitabın dizeleri aranmaz, gösterilmez, dışarı sorulmaz. Dinî hüküm kuran cümle kasadan aktarılmaz. Vikipedi'ye yalnız genel bilgi sorusunun en çok dört kelimesi gider; kişiye, kayda, esere bağlı soru gitmez. Dönüşte gelen gizli iş ve kayıt satırı uygulanmaz. Her gönderimi önizleyen sahibin sorusu kendiliğinden modele gitmez. Paylaşma değişmedi.
 **Alternatifler ve nedenleri:** Cevabı bilinmeyen soruda "en yakın" bilgiyi söylemek reddedildi: denemede yanlış kişinin adını söyledi.
-**Risk ve bedeli:** Arama kelimeyledir; eş anlamlı söz ("yaşıyor" / "oturuyor") ve akıl yürütme isteyen soru modele kalır. Sahibin yüklediği dosyadan söze uyan parça sohbette de ücretsiz modele gidebilir. İstem en çok 12 kilobayt uzar. Model yokken söylenen doğal karar ("dublaj olmasın") kayda geçmez; konuşmada durur *(24 Aralık: model açılınca sorulur, ADR-035)*. Gerçek model, gerçek Vikipedi ve cihazda denenmedi.
+**Risk ve bedeli:** Arama kelimeyledir; eş anlamlı söz ("yaşıyor" / "oturuyor") ve akıl yürütme isteyen soru modele kalır. Sahibin yüklediği dosyadan söze uyan parça sohbette de ücretsiz modele gidebilir. İstem en çok 12 kilobayt uzar. Model yokken söylenen doğal karar ("dublaj olmasın") kayda geçmez; konuşmada durur *(24 Aralık: model açılınca sorulur, ADR-035; eş anlam ve iki kaydı birleştirme, ADR-036)*. Gerçek model, gerçek Vikipedi ve cihazda denenmedi.
 **Etkilenen GEL, PR, sürüm ve test:** GEL-027, ADR-030, ADR-033; PR #56; `test_b5_hafiza_sohbette.py`, `test_b9_modelsiz_cevap.py`.
 **İlgili sonraki iş:** ADR-035.
 
@@ -367,7 +367,29 @@ Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a
 **Alternatifler ve nedenleri:** Sabit bir pay reddedildi: gece konuşan sahibin payını gündüz taraması yiyordu (ölçüldü). Benzer her kararı eskisinin yerine koymak reddedildi: denemede "vokal bağırmasın", "kadın vokal olsun"u kaldırıyordu.
 **Risk ve bedeli:** Yarım iş birikirken öneri gecikir. Çelişki yalnız tersi, ölçüsü ya da yönü değişen kararda modelsiz görülür ("beyaz olsun" / "sarı olsun" modele kalır). Ölçüm yokken ilk üç günde arka plan daha az çalışır. Gerçek modelin itiraz kuralına ne kadar uyduğu, gerçek kota sınırları ve cihaz denenmedi.
 **Etkilenen GEL, PR, sürüm ve test:** GEL-027 §5, ADR-030, ADR-034; PR #56; `test_b1_yarim_is.py`, `test_b2_sahibin_payi.py`, `test_b3_kaynak_sirasi.py`, `test_b4_hatayi_soyler.py`, `test_b9_soylenen_karar.py`.
-**İlgili sonraki iş:** 5. adım: B9'un kalanı, ajan birleştirme, B6, B7, C1–C3, C5, C7, C13–C18, A17.
+**İlgili sonraki iş:** ADR-036.
+
+## ADR-036 — 2026-12-24 — Modelsiz hüküm ve çıkarım; kararın yeri: eser, seri, her yer; sonradan sorulan karar Onay'da; söyleyerek geri alma tamam
+**Durum:** Kodda (B9'un kalanı, C14, C15; ADR-032'nin 3. kuralı sohbette). Yeni karar değil: GEL-027 §4.2 ve §4.4'ün, ADR-032'nin ve 5 Aralık'ın "cevap bekleyen her şey Onay'a da gelsin" kararının kuruluşu.
+**Kararı veren:** İlkeler sahibin. Eşikler, kelime listeleri ve cümleler Atölye'nin başlangıç davranışıdır.
+**Bağlam / sorun:** Model yokken "bu ay geçen aydan çok mu harcadık?" sorusuna yalnız bu ayın rakamı geliyordu; "yaşıyor" ile "oturuyor" ayrı sayılıyor, iki kayıtlı bilgi birleşmiyordu; modelin verdiği cevap yalnız aynı soruda işe yarıyordu. "Kıyı serisinde…" denen karar seriye, "her yazıda…" denen karar ortak deftere yazılamıyordu. Sonradan sorulan karar yalnız sohbetteydi. Esin kaynağı, hata kaydı ve referans söyleyerek geri alınamıyordu.
+**Karar:**
+1. **Karşılaştırma (`kiyas.py`, 0 token).** İki dönem (gider, gelir, paylaşım, biten iş, fiyat, izlenme): iki sayı, fark, yüzde ve "evet / hayır". Dönem bitmediyse öncekinin aynı gününe kadarki hâli de yazılır; o bakışta sonuç tersine dönüyorsa "şimdilik" denir. Bir yanın kaydı yoksa hüküm verilmez: kayıt yokluğu sıfır demek değildir. Para birimleri toplanmaz.
+2. **Sahibin sınırı.** Karardaki sınır ("%25'in altına inmesin", "ayda 1.500 liradan fazla harcamayalım") sorudaki ya da kayıttan hesaplanan sayıyla karşılaştırılır; hangi günkü söz olduğu yazılır, karar sahibe bırakılır.
+3. **Kaynakların uyuşması.** Sayı ve tarih sorusunda kasadaki öteki kaynaklar aynısını mı söylüyor, yazılır. Aynı derecede çelişen kaynağın sözü de gösterilir; dayanağı daha zayıf olanın (haber) yalnız başka söylediği yazılır, sayısı öne çıkmaz (ADR-035, 3).
+4. **Çıkarım (`cikarim.py`, 0 token).** Yaş, sınıf, geçen süre, kalan gün, yaş farkı; ad ile yakınlık ("Yeğenimin adı Deniz" + "yeğenim İzmir'de"). Dayandığı söz her zaman tırnak içinde, günüyle durur. Aynı yakınlıkta iki ad varsa birleştirilmez.
+5. **Eş anlamlı söz.** Dar bir liste; yalnız başka anlamı olmayan biçimler. Eşleşme sıkılığı (bütün konu kelimeleri aynı cümlede) değişmedi.
+6. **Modelin cevabından kalan.** Genel bilgi sorusuna verilen cevaptan en çok üç kısa cümle kasaya girer; bağlantı yazdıysa kaynağıyla, yazmadıysa "doğrulanmalı" diye. Kişisel söz, görüş, dinî hüküm saklanmaz. Kaynaklı bilgi varken gösterilmez; odaların işine gitmez.
+7. **Akademik kapılar sohbette.** Ansiklopedide çıkmayan genel soruda ya da "makale var mı?" denince Crossref, arXiv ve OpenAlex'ten yayının adı, yılı, bağlantısı gelir. Meczup yayının ne dediğini söylemez; soru sırada kalır.
+8. **Kararın yeri (`karar_yeri.py`).** "… serisinde": serinin kararı; seri yoksa bununla açılır, ad birden çok seriye uyuyorsa sorulur. "Her yerde", "her yazıda", "hiçbir videoda": Meczup'un ortak defteri; konuşulan esere yakıştırılmaz. Eser adıyla söylendiyse söz eserindir. Yalnız "hep" denip eser söylenmediyse "hangi esere, yoksa her yerde mi?" diye sorulur. Meczup sohbette kendi defterindeki kuralları bilir.
+9. **Sonradan sorulan karar (`karar_sorusu.py`).** Bugün'de ve telefonda Onay'da da durur; nereden cevaplanırsa ötekinden kalkar. Sahip sohbette başka şey konuşsa da yedi gün bekler. Oradan eklenen karar sohbete tek satır yazılır, "geri al" ona da işler.
+10. **Geri alma.** Esin kaynağı (onun için açılan odayla), hata kaydı (öteki bildirimler durur), referans (incelemesi sürse de; onaylanmamış önerileri kalkar, onaylanan kural durur ve söylenir).
+11. **Defterde benzerlik sıkılaştı.** Dersin nerede dendiği ("her yazıda") konu sayılmaz; konusunun yarısı tutan ders eskisini kaldırmaz. Denemede "hiçbir yazıda emoji olmasın", "her yazıda kaynak belirtilsin"i siliyordu.
+**Gizlilik ve kapılar:** Kitap, dinî hüküm ve paylaşma kapıları gevşemedi. Kitabın dizesi hiçbir yeni cevapta çıkmaz; dinî hüküm sorusuna yayın adıyla da cevap verilmez. Akademik kapılara Vikipedi'deki kural uygulanır: kişiye, kayda, esere bağlı soru gitmez, en çok dört kelime gider.
+**Alternatifler ve nedenleri:** Geniş eş anlam sözlüğü reddedildi: yanlış cümleyi alıntılatır. Modelin cevabını kaynaklı bilgi gibi saklamak reddedildi: Atölye'nin kendi sözü kaynak değildir (ADR-034).
+**Risk ve bedeli:** Listede olmayan eş anlam ve kalıp dışı karşılaştırma modele kalır. Defterde birbirine çok benzeyen iki ders yan yana durabilir. Cevabı bulunamayan genel soru birkaç saniye daha uzun sürebilir. Gerçek model, gerçek Crossref ve cihazda denenmedi.
+**Etkilenen GEL, PR, sürüm ve test:** GEL-027, ADR-032, ADR-034, ADR-035; PR #56; `test_b9_kalan.py`, `test_b9_soylenen_karar.py`, `test_c14_karar_yeri.py`, `test_c15_geri_al.py`.
+**İlgili sonraki iş:** 5. adımın kalanı: ajan birleştirme, B6, B7, C1–C3, C5, C7, C13, C16–C18, A17.
 
 ## Yeni karar şablonu
 ```md

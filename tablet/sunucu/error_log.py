@@ -123,6 +123,15 @@ def record(db, *, origin, message, stack='', screen='', steps=None, location='',
         return None
 
 
+def geri(db, identity):
+    """C15: sahibin sohbette bildirdiği hata kaydı geri alınır; aynı hata başka kez de görüldüyse yalnız bu bildirim düşer."""
+    if not _ready(db):
+        return False
+    if db.execute('UPDATE app_errors SET count=count-1 WHERE id=? AND count>1', (identity,)).rowcount:
+        return True
+    return bool(db.execute('DELETE FROM app_errors WHERE id=?', (identity,)).rowcount)
+
+
 def record_exception(db, exc, *, origin='server', screen='', location=''):
     frames = traceback.extract_tb(exc.__traceback__) if exc.__traceback__ else []
     stack = '\n'.join(f'{f.filename.rsplit("/", 1)[-1]}:{f.lineno} {f.name}' for f in frames[-12:])

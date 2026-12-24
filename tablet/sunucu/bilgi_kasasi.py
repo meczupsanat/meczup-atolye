@@ -42,7 +42,8 @@ NEWS_HOURS = 6            # aynı konuda haber bu süre içinde yeniden aranmaz
 
 LABELS = {'belge': 'dosya', 'metin': 'eserin kayıtlı metni', 'sonuc': 'onaylı iş sonucu', 'haber': 'haber',
           'okuma': 'okunmuş kaynak', 'wikipedia': 'Vikipedi', 'wikidata': 'Wikidata', 'openalex': 'OpenAlex',
-          'crossref': 'Crossref', 'arxiv': 'arXiv'}
+          'crossref': 'Crossref', 'arxiv': 'arXiv', 'cevap': 'Meczup’un önceki cevabı'}
+CEVAP = 'cevap'  # GEL-027 §4.2, 4. kanal: modelin genel bilgi sorusuna verdiği cevabın özü (``modelsiz.ogren``)
 # Ağ yalnız Atölye gerçekten çalışırken (araştırma işçisi ayaktayken) kullanılır; işçi kurar ve kaldırır.
 AG = threading.Event()
 
@@ -50,7 +51,7 @@ OPEN_KINDS = ('wikipedia', 'wikidata', 'openalex', 'crossref', 'arxiv')
 PUBLIC_KINDS = OPEN_KINDS + ('haber',)
 
 # Zamana bağlı bilgi: haber ve ansiklopedi türüne göre; öteki kayıtlarda içinde sayı geçen zaman sözü (fiyat, tarife…).
-SHELF_DAYS = {'haber': 14, 'wikipedia': 180, 'wikidata': 180}
+SHELF_DAYS = {'haber': 14, 'wikipedia': 180, 'wikidata': 180, 'cevap': 180}
 TIMED_DAYS = 90
 TIMED_KINDS = ('belge', 'sonuc', 'okuma')
 _TIMED = re.compile(r'\b(fiyat\w*|ucret\w*|tarife\w*|doviz\w*|faiz\w*|enflasyon\w*|vergi\w*|mevzuat\w*|yonetmelik\w*|'
@@ -64,7 +65,7 @@ _TEXT = ('.txt', '.md', '.csv', '.srt', '.vtt')
 
 # B3 (Alak): kaynaklar çelişince önce sahibin kararı, sonra resmî ve akademik kaynak, sonra haber. Derece kaynağın türünden
 # ve adresinden okunur; sahibin dosyası kendi işinde birincil kaynaktır.
-SIRA = {'resmî': 0, 'akademik': 0, 'sahibin dosyası': 0, 'ansiklopedi': 1, 'Atölye’nin onaylı işi': 1, 'web sayfası': 2, 'haber': 2}
+SIRA = {'resmî': 0, 'akademik': 0, 'sahibin dosyası': 0, 'ansiklopedi': 1, 'Atölye’nin onaylı işi': 1, 'web sayfası': 2, 'haber': 2, 'Meczup’un önceki cevabı': 3}
 _RESMI = re.compile(r'(?:^|\.)(?:gov|gov\.[a-z]{2}|gob\.[a-z]{2}|gouv\.fr|go\.jp|bund\.de|tse\.org\.tr|europa\.eu|un\.org|who\.int|'
                     r'imf\.org|worldbank\.org|oecd\.org|wto\.org|wipo\.int|unesco\.org|iso\.org)$')
 _AKADEMIK = re.compile(r'(?:^|\.)(?:edu|edu\.[a-z]{2}|ac\.[a-z]{2}|doi\.org|arxiv\.org|openalex\.org|crossref\.org|dergipark\.org\.tr|nature\.com|'
@@ -82,6 +83,8 @@ def derece(tur, url=''):
         return 'Atölye’nin onaylı işi'
     if tur in ('wikipedia', 'wikidata'):
         return 'ansiklopedi'
+    if tur == CEVAP:
+        return 'Meczup’un önceki cevabı'
     if tur in ('openalex', 'crossref', 'arxiv'):
         return 'akademik'
     try:
@@ -210,7 +213,7 @@ def son_gecerlilik(tur, text, created):
 
 def dayanaksiz(tur, text):
     """Atölye'nin kendi yazdığı, kaynak bağlantısı taşımayan bilgi: "doğrulanmalı"."""
-    return tur == 'sonuc' and not _LINK.search(text or '')
+    return tur in ('sonuc', CEVAP) and not _LINK.search(text or '')
 
 
 # ------------------------------------------------------------------ yazma
