@@ -36,7 +36,7 @@ Pil iyileştirmesi sorusuna "İzin ver" (D7). Huawei'de bir kez: Ayarlar → Pil
 "Elle yönet" (üçü açık).
 
 ## 4. Kabul — uygulama içinde
-Bugün'deki "Kabul sihirbazı" kartından başla. Atölye doğrulayabildiğini kendisi doğrular, ekran mantığı tek
-bakışa iner, gerçek işte (S17: Eşik Bölüm 2) yaşananları olunca "iyi miydi?" diye sorar. Sana bağlantılar
-(anahtarlar, hesaplar, QR, bilgisayar eşleştirmesi, ev dışı deneme; hepsi Ayarlar'da) ve yargı kalır. Rapor ve her "Hayır" için
+Üst çubuktaki "Kabul 0/3" düğmesinden başla. Sana üç adım düşer: kullanacağın hesapları bağlamak (bağladıkça
+kendiliğinden işaretlenir), Meczup'a küçük ve gerçek bir iş vermek, ekranlara bir kez bakmak. Kalanını Atölye kendisi
+denetler, yalnız sorun görürse sorar. İsteğe bağlı denemeler (ses, ev dışından telefon) listede durur. Rapor ve her "Hayır" için
 hata taslağı Yönetim → Kabul sihirbazı'nda.

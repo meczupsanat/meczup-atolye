@@ -425,3 +425,8 @@ Mevcut kişisel oda/iş/teslim çalıştırıcısına kaynak ve sözlük kimlikl
 - **Kişisel Atölye'de gerçek değişiklik:** "tamam kalsın" ya da teşekkür paylaşma onayı sayılmaz; Meczup başlayamayacağı işi baştan söyler; "Yazar yazsın" denince iş başlar; konusu örtüşen yeni yazıda sorar; altyazı kararı istenen her videoda geçerlidir.
 - **Ticari ürün için olası değer (yalnız fikir):** Geri alınamayan işlemde onayı dar okuyan sohbet.
 - **Ticari kod durumu:** YAPILMADI.
+
+### 2026-12-24 — Her platforma kendi metni, üç adımlık kabul (ADR-039, ADR-040, PR #56)
+- **Kişisel Atölye'de gerçek değişiklik:** aynı metin platformlara kesilip dağıtılmaz; Threads ve Facebook kendi metnini alır; yeni yazılan metin sahibe gösterilmeden çıkmaz. Kabulde sahibe üç adım düşer, panel haritayı örtmez.
+- **Ticari ürün için olası değer (yalnız fikir):** Kurulumda sistemin kendini denetlemesi; kullanıcıya yalnız bağlantı ve gerçek bir iş kalması.
+- **Ticari kod durumu:** YAPILMADI.

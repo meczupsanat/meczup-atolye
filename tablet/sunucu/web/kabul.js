@@ -1,11 +1,10 @@
 'use strict';
 let acceptanceGithub = null;  // D14(f)
 // S16 — uygulama içi kabul sihirbazı.
-// Kayan, engellemeyen küçük bir panel: sahip Atölye'de gezinirken adım ekranda kalır
-// ("şuna bas → bunu gördün mü? Evet / Hayır / Not"). Sürüm, cihaz, zaman ve Atölye'nin kendi
-// kanıtı sunucuda eklenir. Panel yalnız açık bir kabul oturumu varken görünür; "Duraklat" gizler,
-// Bugün kartı ya da Yönetim → Kabul sihirbazı ile kaldığı yerden sürer. Telefonda yok (tablet işi).
-// M7: yeni sürümün ilk açılışında oturumu sunucu kendisi açar (Bugün'de "Başla" yok); panel açılışta gelir.
+// C5 (ADR-040): sahibe üç adım düşer (bağlantılar, küçük ve gerçek bir iş, ekranlara bakış); kalanını Atölye kendisi denetler.
+// Kabul haritayı örtmez: üst çubukta "Kabul 0/3" düğmesi olarak durur; dokununca harita kenara çekilir, panel yanında açılır.
+// Sürüm, cihaz, zaman ve Atölye'nin kendi kanıtı sunucuda eklenir. "Duraklat" gizler, Bugün kartı ya da Yönetim → Kabul
+// sihirbazı ile kaldığı yerden sürer. Telefonda yok (tablet işi). M7: oturumu yeni sürümün ilk açılışında sunucu kendisi açar.
 
 const acceptanceUi = {state: null, checked: false, busy: false};
 
@@ -37,7 +36,8 @@ async function acceptanceLoad() {
 
 // ------------------------------------------------------------------ kayan panel
 
-// L14 (K2): panel ve hapı incelenen pencerenin üstüne binmez. Panel açık kenar rayının (Bugün / Ayarlar)
+// C5: panel açıkken harita (desk-stage) onun şeridi kadar daralır, altında kalmaz.
+// L14 (K2): panel incelenen pencerenin üstüne binmez. Panel açık kenar rayının (Bugün / Ayarlar)
 // yanına, alttaki yazma satırının üstüne oturur (L20: Meczup’un penceresi sağda açılır, panel solda başlar). Açık
 // pencere (Başlangıç hafızası, Eserler, Bağlantılar…) panelin kapladığı şeridi boş bırakıp
 // kalan alanda açılır. Sahip pencereyi elle taşıdıysa (window-positioned) yerine dokunulmaz.
@@ -45,7 +45,7 @@ function acceptanceReserve() {
   const dock = document.getElementById('acceptance-dock');
   const body = document.body;
   const clear = () => {
-    body.classList.remove('acceptance-reserve');
+    body.classList.remove('acceptance-reserve', 'acceptance-on-right');
     body.style.removeProperty('--acceptance-reserve-left');
     body.style.removeProperty('--acceptance-reserve-right');
   };
@@ -68,6 +68,8 @@ function acceptanceReserve() {
   const reserve = Math.round((right ? window.innerWidth - box.left : box.right) + 12);
   body.style.setProperty('--acceptance-reserve-left', right ? '0px' : reserve + 'px');
   body.style.setProperty('--acceptance-reserve-right', right ? reserve + 'px' : '0px');
+  body.style.setProperty('--acceptance-width', Math.round(box.width + 12) + 'px');
+  body.classList.toggle('acceptance-on-right', right);
   body.classList.add('acceptance-reserve');
 }
 
@@ -104,30 +106,34 @@ function acceptanceDock() {
 function acceptanceHide() {
   const dock = document.getElementById('acceptance-dock');
   if (dock) dock.hidden = true;
+  document.getElementById('acceptance-pill')?.remove();
+}
+
+// Üst çubuktaki düğme: kapalıyken kabulün tek izi budur.
+function acceptancePill(p, open) {
+  let pill = document.getElementById('acceptance-pill');
+  if (!pill) {
+    pill = button('', () => { acceptancePref('open', acceptancePref('open') === '1' ? null : '1'); acceptanceRender(); });
+    pill.id = 'acceptance-pill';
+    pill.className = 'quiet acceptance-pill';
+    document.getElementById('top-status-bar')?.prepend(pill);
+  }
+  pill.textContent = 'Kabul ' + p.done + '/' + p.total;
+  pill.setAttribute('aria-expanded', String(open));
+  pill.setAttribute('aria-label', 'Kabul sihirbazı: ' + p.done + ' / ' + p.total + ' adım');
 }
 
 function acceptanceRender(finished) {
   const dock = acceptanceDock();
   const data = acceptanceUi.state;
   if (finished) return acceptanceRenderEnd(dock, finished);
-  if (data && data.session && data.session.state === 'open' && !data.current && (data.watching || []).length)
-    return acceptanceRenderWatching(dock, data);
   if (!data || !data.session || data.session.state !== 'open' || !data.current) return acceptanceHide();
-  dock.hidden = false;
   const p = data.progress;
   const step = data.current;
-  const collapsed = acceptancePref('collapsed') === '1';
-  dock.classList.toggle('acceptance-collapsed', collapsed);
-  if (collapsed) {
-    const pill = button('Kabul ' + p.done + '/' + p.total + ' · ' + step.group, () => {
-      acceptancePref('collapsed', null);
-      acceptanceRender();
-    });
-    pill.className = 'acceptance-pill';
-    pill.setAttribute('aria-label', 'Kabul sihirbazını aç: ' + p.done + ' / ' + p.total + ' adım');
-    dock.replaceChildren(pill);
-    return;
-  }
+  const open = acceptancePref('open') === '1';
+  acceptancePill(p, open);
+  dock.hidden = !open;
+  if (!open) return;
   const head = element('div', '', 'acceptance-head');
   head.append(element('strong', 'Kabul · ' + step.group_title));
   const tools = element('div', '', 'acceptance-tools');
@@ -137,7 +143,7 @@ function acceptanceRender(finished) {
     control.title = label;
     return control;
   };
-  const small = icon('▾', 'Küçült', () => { acceptancePref('collapsed', '1'); acceptanceRender(); });
+  const small = icon('▾', 'Küçült', () => { acceptancePref('open', null); acceptanceRender(); });
   const side = icon('⇄', 'Paneli öbür kenara al', () => {
     acceptancePref('side', acceptancePref('side') === 'right' ? null : 'right');
     acceptanceRender();
@@ -159,9 +165,7 @@ function acceptanceRender(finished) {
   const fill = element('span');
   fill.style.width = Math.round(100 * p.done / Math.max(1, p.total)) + '%';
   bar.append(fill);
-  const meta = [p.done + '/' + p.total + ' adım', 'Nerede: ' + step.device_label];
-  if (p.counts.auto) meta.push('Atölye kendisi ' + p.counts.auto);
-  if (p.counts.watching) meta.push('izlenen ' + p.counts.watching);
+  const meta = [p.done + '/' + p.total + ' adım', 'Atölye kendisi ' + p.counts.auto + ' denetim yaptı'];
   if (p.counts.no) meta.push(p.counts.no + ' hayır');
   if (p.counts.later) meta.push(p.counts.later + ' sonraya');
   if (step.answer) meta.push('önceki cevap: ' + ({yes: 'Evet', no: 'Hayır', skip: 'Atlandı', later: 'Sonra'}[step.answer] || step.answer));
@@ -172,6 +176,11 @@ function acceptanceRender(finished) {
   const seeLine = element('p', '', 'acceptance-see');
   seeLine.append(element('b', 'Gördün mü? '), document.createTextNode(step.see));
   body.append(element('p', meta.join(' · '), 'acceptance-meta'), doLine, seeLine);
+  if (step.baglantilar) {  // C5: bağladıkça Atölye kendisi işaretler
+    const ul = element('ul', '', 'acceptance-links');
+    for (const b of step.baglantilar) ul.append(element('li', (b.ok ? '✓ ' : '· ') + b.ad + ' — ' + b.line, b.ok ? 'is-ok' : ''));
+    body.append(ul);
+  }
   if (step.screens) {  // S29: tek ekran bakışı — otomatik testlerin sınadığı ekranlar
     const list = element('details', '', 'acceptance-screens');
     list.append(element('summary', step.screens.length + ' ekran'));
@@ -234,49 +243,14 @@ function acceptanceRender(finished) {
   dock.replaceChildren(head, bar, body, actions);
 }
 
-// S29: sahibe soracak adım kalmadı; Atölye kalanları kendisi izliyor (olay olunca ya da doğrulayınca sorar).
-function acceptanceRenderWatching(dock, data) {
-  dock.hidden = false;
-  const collapsed = acceptancePref('collapsed') === '1';
-  dock.classList.toggle('acceptance-collapsed', collapsed);
-  const p = data.progress;
-  if (collapsed) {
-    const pill = button('Kabul ' + p.done + '/' + p.total + ' · Atölye izliyor', () => {
-      acceptancePref('collapsed', null);
-      acceptanceRender();
-    });
-    pill.className = 'acceptance-pill';
-    dock.replaceChildren(pill);
-    return;
-  }
-  const head = element('div', '', 'acceptance-head');
-  head.append(element('strong', 'Kabul · Atölye izliyor'));
-  head.append(button('▾', () => { acceptancePref('collapsed', '1'); acceptanceRender(); }));
-  const body = element('div', '', 'acceptance-body');
-  body.append(element('p', 'Şimdilik sana sorulacak adım yok. ' + p.counts.auto + ' adımı Atölye kendisi doğruladı; ' +
-    data.watching.length + ' adımı izliyor: gerçek işte yaşanınca ya da doğrulanınca Meczup sohbette haber verir.',
-    'acceptance-meta'));
-  const list = element('details', '', 'acceptance-watching');
-  list.append(element('summary', 'İzlenenler'));
-  const ul = element('ul');
-  for (const w of data.watching) {
-    const li = element('li', w.group + ' · ' + w.line + ' ');
-    li.append(button('Şimdi sor', async () => { await acceptanceCall({action: 'goto', step: w.id}); acceptanceRender(); }));
-    ul.append(li);
-  }
-  list.append(ul);
-  body.append(list);
-  dock.replaceChildren(head, body);
-}
-
 async function acceptanceCopy(text, host) {
   try { await navigator.clipboard.writeText(text); notify('Panoya kopyalandı.'); }
   catch { host.append(element('pre', text, 'acceptance-copy')); }
 }
 
 async function acceptanceRenderEnd(dock, session) {
+  document.getElementById('acceptance-pill')?.remove();
   dock.hidden = false;
-  dock.classList.remove('acceptance-collapsed');
   const head = element('div', '', 'acceptance-head');
   head.append(element('strong', 'Kabul tamamlandı'));
   head.append(button('Kapat', acceptanceHide));
@@ -337,7 +311,7 @@ async function acceptanceResults(host, session) {
 }
 
 async function acceptanceBegin() {
-  acceptancePref('collapsed', null);
+  acceptancePref('open', '1');
   await acceptanceCall({action: 'start'});
   acceptanceRender();
   if (typeof refreshToday === 'function') refreshToday(true);
@@ -350,8 +324,7 @@ function acceptanceTodayCard(item, refresh) {
   card.append(element('span', 'Atölye → sen', 'flow-card-from'));
   card.append(element('strong', 'Kabul sihirbazı · ' + item.version + ' · ' + item.done + '/' + item.total + ' adım · duraklatıldı', 'flow-card-head'));
   card.append(element('p', (item.ask ? item.ask + ' adım senin bakışını bekliyor.' : 'Şimdilik sana sorulacak adım yok.')
-      + (item.auto ? ' ' + item.auto + ' adımı Atölye kendisi doğruladı.' : '')
-      + (item.watching ? ' ' + item.watching + ' adımı izliyorum; gerçek işte yaşanınca sorarım.' : '')
+      + (item.auto ? ' ' + item.auto + ' denetimi Atölye kendisi yaptı.' : '')
       + (item.no ? ' ' + item.no + ' adımda sorun not edildi.' : '') + (item.later ? ' ' + item.later + ' adım sonraya bırakıldı.' : ''),
     'flow-card-note'));
   const row = element('div', '', 'flow-card-actions');
@@ -370,9 +343,9 @@ function renderAcceptanceSection() {
     const data = await acceptanceLoad();
     if (!wrap.isConnected) return;
     const s = data.session;
-    wrap.querySelector('summary').textContent = 'Kabul sihirbazı' + (s ? ' · ' + data.progress.done + '/' + data.total : '');
-    host.replaceChildren(element('p', 'Kabul listesi, ' + data.total + ' adım: Atölye doğrulayabildiğini kendisi doğrular, '
-      + 'ekran mantığı tek bakışa iner, gerçek işte yaşananlar olunca sorulur; sana bağlantılar ve yargı kalır. '
+    wrap.querySelector('summary').textContent = 'Kabul sihirbazı' + (s ? ' · ' + data.progress.done + '/' + data.progress.total : '');
+    host.replaceChildren(element('p', 'Sana üç adım düşer: bağlantılar, küçük ve gerçek bir iş, ekranlara tek bakış. '
+      + 'Kalanını Atölye kendisi denetler, gerçek işte yaşananı kendisi işaretler; yalnız sorun görürse sorar. '
       + 'Her cevaba sürüm, cihaz ve zaman kendiliğinden eklenir; yarım kalırsa kaldığı yerden sürer.', 'sub'));
     const actions = element('div', '', 'studio-actions');
     actions.append(studioButton(s ? 'Sürdür' : 'Başla', acceptanceBegin));
@@ -394,13 +367,13 @@ function renderAcceptanceSection() {
         const item = element('li');
         item.append(button(mark + ' ' + step.group + ' · ' + step.do, async () => {
           await acceptanceCall({action: 'goto', step: step.id});
-          acceptancePref('collapsed', null);
+          acceptancePref('open', '1');
           acceptanceRender();
         }));
         list.append(item);
       }
       const all = element('details');
-      all.append(element('summary', 'Bütün adımlar (dokununca o adıma gider)'), list);
+      all.append(element('summary', 'Bütün denetimler (dokununca açılır; isteğe bağlı denemeler de burada)'), list);
       host.append(all);
     }
     const target = s ? s.id : (data.last_done && data.last_done.id);

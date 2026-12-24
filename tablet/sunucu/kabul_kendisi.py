@@ -3,12 +3,14 @@
 Her kabul adımının bir kipi var (`MODES`):
   auto    Atölye kendisi doğrular; geçerse kanıtıyla kendiliğinden "Evet" olur, yalnız sorun varsa sahibe
           gelir, henüz doğrulanamıyorsa (ertesi gece, bir hafta sonra) sessizce izlenir.
+          Bağlantılar da böyledir: sahip `baglanti` adımında tek listede görür, bağladıkça kendiliğinden işaretlenir.
   screens Otomatik tarayıcı testlerinin zaten sınadığı ekran mantığı; tek "ekranlar düzgün mü?" bakışına
           (`ekran-bakis`) iner, o adımın cevabı hepsine yazılır.
-  event   Gerçek işte (S17) yaşanınca yakalanır; Meczup sohbette bir kez haber verir ve yalnız
-          "iyi miydi?" diye sorulur. Olay yaşanana kadar sahibe gelmez.
-  owner   Sahipte kalan: bir kerelik bağlantılar (anahtar, hesap, QR, bilgisayar eşleştirmesi, ev dışı
-          deneme) ve yalnız onun verebileceği yargılar.
+  event   Gerçek işte yaşanınca Atölye kanıtıyla kendisi işaretler; tek tek "iyi miydi?" diye sorulmaz (C5, ADR-040): sahip
+          yargısını zaten işe verdiği cevapla ve `s17-is` adımının notuyla söyler. Yaşanmayan "yaşanmadı" diye kalır.
+  istege  İsteğe bağlı deneme (ses, ev dışından telefon, süre karşılaştırması…): sorulmaz, listeden açılırsa cevaplanır; açılmazsa
+          raporda "denenmedi" yazar, "Evet" sayılmaz.
+  owner   Sahipte kalan üç adım: bağlantılar, küçük ve gerçek bir iş, ekranlara tek bakış.
 
 Denetimler 0 token, yalnız sayı ve durum okur; eser içeriği, anahtar ya da yazılan metin girmez.
 
@@ -28,15 +30,24 @@ AUTO = ('hz-yedek', 'hz-kurulum', 'hz-eserler', 'hz-ayni-ad', 'hz-bekleyen', 's2
         'k17-kalici', 's4-butce', 'k6-otomatik', 's18-karne', 'su-kredi', 's15-fps', 's15-yavas',
         's11-varsayilan', 's10-rapor', 's10-karne', 's20-kayit', 's21-kutu', 's16-surdur', 's7-ilk',
         's7-ikinci', 'd7-pil', 's7-zip', 's6-serit', 's6-yukle')
+# Bağlantılar: `baglanti` adımının listesi (kısa adıyla).
+CONNECT = {'s3-anahtar': 'Gemini anahtarı', 's30-baglantilar': 'Google (Gmail, Drive, Takvim)', 'k17-oauth': 'Sosyal hesaplar', 'su-bagla': 'Suno',
+           's9-qr': 'Telefon', 's7-hedef': 'Gece yedeği parolası', 's8-esles': 'Bilgisayar (MP4)'}
+AUTO += tuple(CONNECT)
 SCREENS = ('s24-kaldir', 'km-bildirim', 's27-bildirim', 'k7-acilis', 's12-ust', 's12-rozet', 's12-bugun',
            's12-eserler', 'ms-bos', 'ms-cip', 'ms-cip-dar', 'k9-yasayan', 'k4-katman', 'k5-sade', 'k12-konusmaci',
-           'k11-dil', 's10-geri', 's9-gorunum', 's9-bildirim', 's10-telefon', 's26-geri', 's1-gerekce')
+           's12-dokunma', 's9-klavye', 'k11-dil', 's10-geri', 's9-gorunum', 's9-bildirim', 's10-telefon', 's26-geri', 's1-gerekce')
 EVENT = ('ms-emir', 'ms-soru', 'ms-rica', 'ms-araclar', 'ms-derle', 's25-oda', 's25-bekleme', 's25-eszamanli',
          's25-ajan', 's25-denetim', 's25-soru', 's25-pro', 's25-duzelt', 'k1-oda', 's14-orkestra', 's14-devir',
          's5-celiski', 's1-oneri', 's1-geri', 's2-kisi', 's2-yorum', 's2-olumsuz', 's26-kart', 's26-yerles',
          's26-ses', 'su-uret', 'su-vokal', 'su-miks', 'su-elle', 's8-kayit', 's8-kuyruk', 's8-zincir', 's11-uret',
          's10-gundem', 's10-ongoru', 's9-talimat', 's9-onay')
+OPTIONAL = ('k10-hesap', 's27-secici', 'ms-kacan', 's19-tablet', 's19-gonder', 's19-telefon', 's25-eser', 's5-hatirla', 'k13-dize', 'k13-ucretli', 's8-sure', 's15-kayit',
+            's9-flow', 'k14-disari')
+OWNER = ('baglanti', 's17-is', 'ekran-bakis')
 SCREEN_STEP = 'ekran-bakis'
+WORK_STEP = 's17-is'
+CONNECT_STEP = 'baglanti'
 
 
 def mode_of(step_id):
@@ -46,7 +57,7 @@ def mode_of(step_id):
         return 'screens'
     if step_id in EVENT:
         return 'event'
-    return 'owner'
+    return 'owner' if step_id in OWNER else 'istege'  # yeni ve kipi yazılmamış adım sahibe düşmez
 
 
 def _has(db, table):
@@ -268,6 +279,9 @@ def _s7_ilk(db, ctx):
         if _has(db, 'nightly_backup') else None
     if not runs:
         if row and row['last_error']:
+            import nightly_backup
+            if not ctx.get('backup_password') or nightly_backup.needs_owner(row['last_error']):  # Meczup ayrıca soruyor; kabulde ikinci kez sorulmaz
+                return WAIT, 'Gece yedeği bekliyor: ' + row['last_error']
             return PROBLEM, acceptance_wizard._ev_backup(db, ctx)
         return WAIT, 'İlk gece yedeği bekleniyor (Wi-Fi + şarj, yerel 01–06).'
     first = runs[0]
@@ -333,7 +347,68 @@ def _s6_yukle(db, ctx):
     return OK, head + '; onay sorulmadı.'
 
 
+def _anahtar(db, ctx):
+    keys = ctx.get('keys') or {}
+    if not keys.get('free') and not keys.get('paid'):
+        return WAIT, 'bağlı değil'
+    return OK, 'ücretsiz ' + ('bağlı' if keys.get('free') else 'yok') + ' · ücretli ' + ('bağlı' if keys.get('paid') else 'yok')
+
+
+def _google(db, ctx):
+    import dis_servisler
+    st = dis_servisler.status(db)
+    if not st['google']:
+        return WAIT, 'bağlı değil'
+    waiting = [s['label'] for s in st['services'] if s['state'] == 'izin' and s['key'] in ('gmail', 'drive', 'calendar')]
+    return (WAIT, 'izin bekliyor: ' + ', '.join(waiting)) if waiting else (OK, 'bağlı')
+
+
+def _sosyal(db, ctx):
+    names = [r[0] for r in db.execute('SELECT DISTINCT platform FROM social_accounts WHERE connected=1 ORDER BY platform')] \
+        if _has(db, 'social_accounts') else []
+    return (OK, ', '.join(names)) if names else (WAIT, 'bağlı değil')
+
+
+def _suno(db, ctx):
+    import suno_music
+    srv = suno_music.server(db)
+    return (OK, 'bağlı') if srv and srv['connected'] else (WAIT, 'bağlı değil')
+
+
+def _telefon(db, ctx):
+    paired = _count(db, 'phone_session')
+    return (OK, 'eşli') if paired else (WAIT, 'eşli değil')
+
+
+def _yedek_parolasi(db, ctx):
+    return (OK, 'belirlendi') if ctx.get('backup_password') else (WAIT, 'belirlenmedi')
+
+
+def _bilgisayar(db, ctx):
+    n = _count(db, 'mp4_stations', 'revoked=0')
+    return (OK, f'{n} bilgisayar eşli') if n else (WAIT, 'eşli değil')
+
+
+def baglantilar(db, ctx=None):
+    """`baglanti` adımının listesi: [{'id','ad','ok','line'}]."""
+    out = []
+    for sid, name in CONNECT.items():
+        state, line = check(db, sid, ctx)
+        out.append({'id': sid, 'ad': name, 'ok': state == OK, 'line': line})
+    return out
+
+
+def biten_is(db, since=''):
+    """Kabul açıldıktan sonra sahibin baştan sona bitirdiği son iş (onayladığı ya da paylaştığı): adı, yoksa ''."""
+    if not _has(db, 'hierarchy_chains'):
+        return ''
+    return _one(db, "SELECT w.title FROM hierarchy_chains c JOIN works w ON w.id=c.work WHERE c.state='approved' AND substr(c.created,1,19)>=? "
+                    'ORDER BY c.updated DESC LIMIT 1', (since[:19],)) or ''
+
+
 CHECKS = {
+    's3-anahtar': _anahtar, 's30-baglantilar': _google, 'k17-oauth': _sosyal, 'su-bagla': _suno, 's9-qr': _telefon, 's7-hedef': _yedek_parolasi,
+    's8-esles': _bilgisayar,
     'hz-yedek': _hz_yedek, 'hz-kurulum': _hz_kurulum, 'hz-eserler': _hz_eserler, 'hz-ayni-ad': _hz_ayni_ad,
     'hz-bekleyen': _hz_bekleyen, 's23-bildirim': _s23, 's24-bag': _s24, 'k17-kalici': _k17, 's4-butce': _s4,
     'k6-otomatik': _k6, 's18-karne': _s18, 'su-kredi': _su_kredi, 's15-fps': _s15_fps, 's15-yavas': _s15_yavas,

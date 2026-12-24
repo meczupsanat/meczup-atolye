@@ -38,7 +38,7 @@ Durum sütunu iş bitince güncellenir. "Açık" = denemesi bugün kalıyor.
 | B4 | Meczup hatayı söylesin, pohpohlamasın. **Denemesi geçti, 24 Aralık (`test_b4_hatayi_soyler.py`)**; gerçek modelin kurala uyması denenmedi |
 | B5 | Bilgi kasası ve eski konuşmalar sohbette de çalışsın. **Denemesi geçti, 24 Aralık (`test_b5_hafiza_sohbette.py`)** |
 | B6 | 17 başlangıç kararı kendiliğinden yüklensin. **Denemesi geçti, 24 Aralık (`test_b6_baslangic.py`)** |
-| B7 | Her platform kendi metnini alsın |
+| B7 | Her platform kendi metnini alsın. **Denemesi geçti, 24 Aralık (`test_b7_kendi_metni.py`)** |
 | B8 | Önce kotasız dene. **Kuralın denemesi geçti, 23 Aralık (`test_b8_once_kendi_araci.py`)**; görsel kısmı (açık arşiv, çizim) 6. adımda, açık |
 | B9 | Model yokken ve kota doluyken soruya cevap. **Denemesi geçti, 24 Aralık (`test_b9_modelsiz_cevap.py`, `test_b9_soylenen_karar.py`; karşılaştırma, sahibin sınırı, eş anlam, iki kaydı birleştirme, modelin cevabından kalan ve akademik kapılar `test_b9_kalan.py`)**; gerçek Vikipedi, Crossref ve cihazda denenmedi |
 | B10 | Oda kendi verisi ve aracıyla çalışsın. **Denemesi geçti, 23 Aralık (`test_b10_oda_verisi.py`)**; gerçek hesapların verisiyle denenmedi |
@@ -53,7 +53,7 @@ Durum sütunu iş bitince güncellenir. "Açık" = denemesi bugün kalıyor.
 | C2 | Günlük notun konusu sabitti. **Denemesi geçti, 24 Aralık (`test_c1_sanat_sizmasin.py`)** |
 | C3 | Kendi kütüphanesine bakma yalnız iki odadaydı. **Denemesi geçti, 24 Aralık (`test_c3_kutuphane.py`)** |
 | C4 | Tek düzeltmeden çıkan ders eserde kalıyor. **Denemesi geçti, 23 Aralık (`test_c12_defterler.py`)** |
-| C5 | Kabul sihirbazı uzun ve eski ölçüte bağlı |
+| C5 | Kabul sihirbazı uzun ve eski ölçüte bağlıydı. **Denemesi geçti, 24 Aralık (`test_c5_kabul.py`)** |
 | C6 | Sohbete yapıştırılan kitap metni ücretsiz modele gidiyor. Denemesi geçti, 23 Aralık (`test_a9_kitap_korumasi.py`) |
 | C7 | Düzeltmede önceki metin gereksiz yere yeniden gidiyordu. **Denemesi geçti, 24 Aralık (`test_c7_duzeltme_istemi.py`)** |
 | C8 | Sıfırdan resim çizen yol yok |
@@ -85,7 +85,7 @@ Durum sütunu iş bitince güncellenir. "Açık" = denemesi bugün kalıyor.
 2. Önce B13, sonra C12, C4, B10–B12 ve B8'in kuralı.
 3. ~~B5, B9~~ (ADR-034).
 4. ~~B1–B4~~ (ADR-035).
-5. ~~B9'un kalanı, C14, C15~~ (ADR-036); ~~ajan birleştirme (36 → 30, `test_ajan_birlesimi.py`), B6, C1–C3, C7, C13~~ (ADR-037; kalan üç kontrol ve iki eski kusur ADR-038); B7, C5, C16–C18, A17.
+5. ~~B9'un kalanı, C14, C15~~ (ADR-036); ~~ajan birleştirme (36 → 30, `test_ajan_birlesimi.py`), B6, C1–C3, C7, C13~~ (ADR-037; kalan üç kontrol ve iki eski kusur ADR-038); ~~B7~~ (ADR-039), ~~C5~~ (ADR-040); C16–C18, A17.
 6. B8'in görsel kısmı, C8, C11.
 7. C9, C10.
 8. Kapanış: D3, D4, D6, D7; 0.87-test.2, CI, imzasız APK, kurulum, S29 kabulü.

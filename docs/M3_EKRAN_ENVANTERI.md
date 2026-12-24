@@ -2,18 +2,18 @@
 
 Bu dosya `python3 scripts/ekran_envanteri.py --md` ile üretilir; elle düzenleme. Kararlar `docs/m3_ekran_kararlari.json` içinde; `tablet/test/test_m3_ekran_envanteri.py` her öğenin sınıflandığını ve kaldırılanların geri gelmediğini denetler.
 
-Toplam **608** öğe (düğme, form, pencere, tarayıcı onay penceresi); M3'ten bu yana **100** öğe kalktı.
+Toplam **605** öğe (düğme, form, pencere, tarayıcı onay penceresi); M3'ten bu yana **100** öğe kalktı.
 
-Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35): M3 sonu (6db7f1d) **756** → M3b-2 **727** → M3b-3 **725** → M3b-4 **722** → M3b-5b **717** → M4 **714** → M6 **713** → M7 **712** → M8 **710** → M10 **709** → M11+M25 **707** → M13 **698** → M17-a **690** → M17-b **688** → M17-c1 **686** → M17-c2 **676** → M17-c3 **675** → M17-c4 **672** → M17-c5 **669** → M17-c6 **666** → M18-a **665** → M17-e1 **653** → M21-c **652** → L5 **651** → L19 **649** → L18 tek sanal portföy (eser içindeki iki portföy ekranı ve CSV strateji formu kalktı) **645** → L17 elle Suno briefi kalktı **644** → L17 elle dublaj metni formu kalktı **643** → L20 ana ekran **627** → L20 öteki ekranlar **610** → B6 başlangıç kararları onaysız **608**.
+Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35): M3 sonu (6db7f1d) **756** → M3b-2 **727** → M3b-3 **725** → M3b-4 **722** → M3b-5b **717** → M4 **714** → M6 **713** → M7 **712** → M8 **710** → M10 **709** → M11+M25 **707** → M13 **698** → M17-a **690** → M17-b **688** → M17-c1 **686** → M17-c2 **676** → M17-c3 **675** → M17-c4 **672** → M17-c5 **669** → M17-c6 **666** → M18-a **665** → M17-e1 **653** → M21-c **652** → L5 **651** → L19 **649** → L18 tek sanal portföy (eser içindeki iki portföy ekranı ve CSV strateji formu kalktı) **645** → L17 elle Suno briefi kalktı **644** → L17 elle dublaj metni formu kalktı **643** → L20 ana ekran **627** → L20 öteki ekranlar **610** → B6 başlangıç kararları onaysız **608** → C5 kabul üç adım, üst çubukta **605**.
 
 Ekran bütçesi, sürüm başına (yol haritası 22; önceki sürümü gerekçesiz aşamaz): 0.86-test.2 **46** pencere, **94** form → 0.87-test.1 **46** pencere, **94** form.
 
 | Karar | Sayı | Anlamı |
 |---|---|---|
 | karar | 159 | Sahibin yargısı (onay, ret, düzeltme, yayın, harcama, silme, geri alınamaz iş). İ1'e göre ekranda kalır. |
-| istek | 143 | Sahibin kendi başlattığı iş (görev, mesaj, dosya, not, yeni eser, kendi girdiği kayıt). Kalır. |
+| istek | 142 | Sahibin kendi başlattığı iş (görev, mesaj, dosya, not, yeni eser, kendi girdiği kayıt). Kalır. |
 | vazgeç | 66 | Geri al / Tamam / Şimdilik değil / İptal: İ1'in tek dokunuşla geri alma deseni. Kalır. |
-| gezinme | 108 | Bölüm açma, geri dönme, sekme. İş yapmaz; kalır. |
+| gezinme | 106 | Bölüm açma, geri dönme, sekme. İş yapmaz; kalır. |
 | bağlantı | 49 | Hesap, anahtar, parola, eşleştirme: kimlik bilgisi sahipte, Atölye kendisi giremez. Kalır. |
 | ayar | 17 | Sahibin kalıcı tercihi (eşik, kural, dublaj, takvim günü, tarama konusu). Kalır. |
 | çıktı | 57 | İzle, oynat, indir, kopyala: sahibin çıktıyı kendi kullanması. Kalır. |
@@ -421,11 +421,11 @@ Ekran bütçesi, sürüm başına (yol haritası 22; önceki sürümü gerekçes
 | web/dis-servisler.js:197 | form | Gmail'e taslak olarak koy | istek | G34 |
 | web/dis-servisler.js:215 | form | Drive'da ara | istek | G34 |
 | web/dis-servisler.js:222 | düğme | Esere al | istek | G34 |
-| web/dis-servisler.js:256 | düğme | Kapat / Aç | gezinme | G10 |
-| web/dis-servisler.js:262 | düğme | Meta izinlerini genişlet (Facebook Sayfası, bir kez) | bağlantı | G36 |
-| web/dis-servisler.js:281 | form | Anahtarı değiştir ve dene / Kaydet ve dene | bağlantı | G36 |
-| web/dis-servisler.js:289 | düğme | EVDS bağlantısını kaldır | bağlantı | G36 |
-| web/dis-servisler.js:302 | form | Dağıtım paketini hazırla | istek | G34 |
+| web/dis-servisler.js:255 | düğme | Kapat / Aç | gezinme | G10 |
+| web/dis-servisler.js:261 | düğme | Meta izinlerini genişlet (Facebook Sayfası, bir kez) | bağlantı | G36 |
+| web/dis-servisler.js:280 | form | Anahtarı değiştir ve dene / Kaydet ve dene | bağlantı | G36 |
+| web/dis-servisler.js:288 | düğme | EVDS bağlantısını kaldır | bağlantı | G36 |
+| web/dis-servisler.js:301 | form | Dağıtım paketini hazırla | istek | G34 |
 | web/episode-studio.js:44 | düğme | Bu adıma geç | gezinme | G10 |
 | web/episode-studio.js:100 | düğme | Bu örneklerle uzman görüşünü al | istek | G34 |
 | web/episode-studio.js:145 | düğme | Tanı dosyasını indir | çıktı | G14 |
@@ -531,26 +531,23 @@ Ekran bütçesi, sürüm başına (yol haritası 22; önceki sürümü gerekçes
 | web/istasyon.js:21 | düğme | Eşleşmeyi kaldır | bağlantı | G36 |
 | web/istasyon.js:25 | düğme | Başka bilgisayar ekle / Bilgisayarı eşle | bağlantı | G36 |
 | web/istasyon.js:45 | düğme | Geri al | vazgeç | G39 |
-| web/kabul.js:122 | düğme | Kabul / · «…» | gezinme | G21 |
-| web/kabul.js:135 | düğme | «glyph» | gezinme | G21 |
-| web/kabul.js:215 | düğme | Evet | karar | G15 |
-| web/kabul.js:217 | düğme | Hayır | karar | G15 |
-| web/kabul.js:219 | düğme | Atla | vazgeç | G17 |
-| web/kabul.js:219 | düğme | Sonra | vazgeç | G17 |
-| web/kabul.js:220 | düğme | Geri | gezinme | G21 |
-| web/kabul.js:244 | düğme | Kabul / · Atölye izliyor «…» | gezinme | G21 |
-| web/kabul.js:254 | düğme | ▾ | gezinme | G21 |
-| web/kabul.js:264 | düğme | Şimdi sor | istek | G20 |
-| web/kabul.js:282 | düğme | Kapat | vazgeç | G17 |
-| web/kabul.js:298 | düğme | Raporu kopyala | çıktı | G18 |
-| web/kabul.js:313 | düğme | Onayla ve kopyala | karar | G16 |
-| web/kabul.js:319 | düğme | Yeniden kopyala | çıktı | G18 |
-| web/kabul.js:322 | düğme | GitHub’a gönder | karar | G16 |
-| web/kabul.js:328 | düğme | Kapat | vazgeç | G17 |
-| web/kabul.js:358 | düğme | Sürdür | istek | G19 |
-| web/kabul.js:378 | düğme | Sürdür / Başla | istek | G19 |
-| web/kabul.js:380 | düğme | Baştan başla | istek | G19 |
-| web/kabul.js:395 | düğme | · «…» | gezinme | G21 |
+| web/kabul.js:116 | düğme | «boş» | gezinme | G21 |
+| web/kabul.js:141 | düğme | «glyph» | gezinme | G21 |
+| web/kabul.js:224 | düğme | Evet | karar | G15 |
+| web/kabul.js:226 | düğme | Hayır | karar | G15 |
+| web/kabul.js:228 | düğme | Atla | vazgeç | G17 |
+| web/kabul.js:228 | düğme | Sonra | vazgeç | G17 |
+| web/kabul.js:229 | düğme | Geri | gezinme | G21 |
+| web/kabul.js:256 | düğme | Kapat | vazgeç | G17 |
+| web/kabul.js:272 | düğme | Raporu kopyala | çıktı | G18 |
+| web/kabul.js:287 | düğme | Onayla ve kopyala | karar | G16 |
+| web/kabul.js:293 | düğme | Yeniden kopyala | çıktı | G18 |
+| web/kabul.js:296 | düğme | GitHub’a gönder | karar | G16 |
+| web/kabul.js:302 | düğme | Kapat | vazgeç | G17 |
+| web/kabul.js:331 | düğme | Sürdür | istek | G19 |
+| web/kabul.js:351 | düğme | Sürdür / Başla | istek | G19 |
+| web/kabul.js:353 | düğme | Baştan başla | istek | G19 |
+| web/kabul.js:368 | düğme | · «…» | gezinme | G21 |
 | web/kayitlar.js:93 | düğme | «note» | istek | G34 |
 | web/kayitlar.js:107 | form | Kutuya ekle | istek | G34 |
 | web/kayitlar.js:116 | düğme | Listeyi metin olarak kopyala | çıktı | G35 |

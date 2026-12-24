@@ -18,7 +18,8 @@ Alanlar:
 Yeni bir kabul maddesi eklemek: listeye yeni kimlikle ekle; eski kimlikleri silme ya da
 yeniden kullanma (yarım kalmış oturumdaki cevaplar kimliğe bağlıdır). Kipini (auto / screens / event /
 owner) `kabul_kendisi.py` belirler (S29): kendiliğinden denetlenebilen adım `CHECKS`e, gerçek işte
-yakalanacak adım `EVENTS`e eklenir; ikisinde de yoksa sahibe sorulur.
+yakalanacak adım `EVENTS`e, isteğe bağlı deneme `OPTIONAL`a eklenir. Sahibe yalnız `OWNER`daki üç adım düşer (ADR-040); bu
+liste uzasa da o üç adım çoğalmaz. Son iş belli bir esere bağlanmaz.
 """
 
 GROUPS = {
@@ -65,10 +66,13 @@ GROUPS = {
     'S20': 'S20 Hata kaydı',
     'S21': 'S21 Kapsam freni',
     'S16': 'S16 Kabul sihirbazı',
-    'S17': 'S17 Gerçek iş: Eşik Bölüm 2',
+    'S17': 'S17 Küçük ve gerçek bir iş',
 }
 
 STEPS = [
+    {'id': 'baglanti', 'group': 'HZ', 'device': 'tablet', 'source': 'ADR-040',
+     'do': 'Ayarlar → Bağlantılar’da kullanacağın hesapları bağla. Bağladıkça Atölye aşağıdaki listeyi kendisi işaretler.',
+     'see': 'Şimdi kullanacaklarının yanında ✓ var. Ötekiler sonra da bağlanır; gerekince Meczup sorar.'},
     # ------------------------------------------------------------------ Hazırlık
     {'id': 'hz-yedek', 'group': 'S13', 'device': 'tablet', 'source': 'S13 + D4 (8c)',
      'do': 'Elle yedek yok: yeni sürüm ilk açılışta, şema yükseltmesinden önce veritabanını kendisi kopyalar.',
@@ -127,13 +131,10 @@ STEPS = [
      'see': 'Dönüşte hesap bağlı; ertesi gün de bağlı kalıyor.'},
     {'id': 's30-baglantilar', 'group': 'S30', 'device': 'tablet', 'source': 'S30 (8b, 8e)',
      'do': 'Ayarlar → Bağlantılar: Google satırında “Google’ı bağla” (bağlıysa “Google izinlerini genişlet”), Instagram satırında “Meta izinlerini genişlet” (birer kez), Threads satırında “Bağla”, EVDS satırında anahtarı “Kaydet ve dene”.',
-     'see': 'Gmail, Drive ve Takvim satırları “Hazır”; Instagram → Facebook ve X → Threads “açık”; EVDS son gün değeriyle '
+     'see': 'Gmail, Drive ve Takvim satırları “Hazır”; Facebook Sayfası ve Threads “açık”; EVDS son gün değeriyle '
             '“Bağlı”; bir hafta sonra Google bağlantısı hâlâ çalışıyor (OAuth “Test” durumu 7 günde düşürür).'},
 
     # ------------------------------------------------------------------ Ana ekran
-    {'id': 'ekran-bakis', 'group': 'EK', 'device': 'tablet+phone', 'source': 'S29 (8b)',
-     'do': 'Aşağıdaki ekranlara birer kez göz at (sırası önemli değil); takılan, taşan, okunmayan bir şey varsa notuna yaz.',
-     'see': 'Ekranlar düzgün: yazılar okunuyor, düğmeler yerinde, telefonda taşma yok.'},
     {'id': 'k7-acilis', 'group': 'K7', 'device': 'tablet', 'source': 'K7',
      'do': 'Ana ekrana bak: ortada Meczup, çevresinde 10 oda; altta Meczup’un son sözü ve yazma satırı.',
      'see': 'Harita ekranda en çok yeri kaplıyor; sohbet açılınca haritanın üstünde taşınabilir pencere oluyor. Ayarlar sağdaki Ayarlar’da.'},
@@ -195,7 +196,7 @@ STEPS = [
 
     # ------------------------------------------------------------------ Hiyerarşi
     {'id': 's25-oda', 'group': 'S25', 'device': 'tablet', 'source': '6m (1)',
-     'do': '“Eşik Bölüm 2 için klip hazırla, açıklamasını da yaz” ver; Süren işler’de işin kartını aç.',
+     'do': '“Deniz feneri için klip hazırla, açıklamasını da yaz” gibi iki odalık bir iş ver; Süren işler’de işin kartını aç.',
      'see': 'Seçilen odalar nedenleriyle yazıyor (Müzik, Yazı, Görsel ve Kurgu); eksik ya da fazla oda yok.'},
     {'id': 's25-bekleme', 'group': 'S25', 'device': 'tablet', 'source': '6l',
      'do': 'Aynı kartta “kim kimi bekler” satırını oku.',
@@ -433,7 +434,10 @@ STEPS = [
      'see': 'Boş hedefte veri eksiksiz açıldı.'},
 
     # ------------------------------------------------------------------ Gerçek iş
-    {'id': 's17-esik', 'group': 'S17', 'device': 'tablet', 'source': 'S17',
-     'do': 'Eşik Bölüm 2 (O Tek Virane) işini Atölye’de baştan sona hazırla: müzik, klip, açıklama, yayın paketi.',
-     'see': 'İş yayına hazır pakete kadar geldi; takıldığın her yeri “Not” ile bu adıma yaz.'},
+    {'id': 's17-is', 'group': 'S17', 'device': 'tablet', 'source': 'S17 (ADR-040)',
+     'do': 'Meczup’a küçük ve gerçek bir iş ver; bugün gerçekten işine yarayacak bir şey olsun (ör. “Kargo gecikti diye müşteriye kısa bir mesaj yaz”). Sonuç gelince “düzelt”, “paylaş” ya da “teşekkürler” de.',
+     'see': 'İş baştan sona yürüdü ve sonucu işine yaradı. Yolda takılan ya da yanlış anlaşılan bir şey olduysa notuna yaz.'},
+    {'id': 'ekran-bakis', 'group': 'EK', 'device': 'tablet+phone', 'source': 'S29 (8b)',
+     'do': 'Aşağıdaki ekranlara birer kez göz at (sırası önemli değil); takılan, taşan, okunmayan bir şey varsa notuna yaz.',
+     'see': 'Ekranlar düzgün: yazılar okunuyor, düğmeler yerinde, telefonda taşma yok.'},
 ]

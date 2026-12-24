@@ -268,7 +268,7 @@ Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a
 5. **Tek ortak havuz.** Havuzun içinde her odanın, odanın içinde her ajanın klasörü ve defteri. Asıl dosya tek nüsha. *(ADR-023'ün aslı; 23 Aralık'ta kodlandı, ADR-032.)*
 6. **Ajan birleştirme.** İşi başkasıyla örtüşen ve kendine ait aracı olmayan altı ajan başka ajanlara katılır (36 → 30); kayıt silinmez, taşınır. *(24 Aralık'ta kodlandı, ADR-037.)*
 7. **Harita ana ekran.** Oda haritası ekranda her zaman en büyük yeri kaplar; Meczup sohbeti açılıp taşınan penceredir. *(GEL-023-08'deki altta sabit sohbet alanı geçti.)*
-8. **Çelişkilerde geçerli okuma:** kabul Eşik Bölüm 2'ye bağlanmaz, küçük ve gerçek başka bir işle yapılır (S17 geçti). Yarım iş birikince yeni **öneri** durur, gündem izleme ve paylaşım sürer. İlkelerin ahlakı Meczup'a geçer, dinî söz kamuya kendiliğinden taşınmaz. Threads ve Facebook kendi metnini alır.
+8. *(24 Aralık'ta kodlandı: kabul ADR-040, Threads ve Facebook ADR-039.)* **Çelişkilerde geçerli okuma:** kabul Eşik Bölüm 2'ye bağlanmaz, küçük ve gerçek başka bir işle yapılır (S17 geçti). Yarım iş birikince yeni **öneri** durur, gündem izleme ve paylaşım sürer. İlkelerin ahlakı Meczup'a geçer, dinî söz kamuya kendiliğinden taşınmaz. Threads ve Facebook kendi metnini alır.
 9. **"Tamam"ın şartı.** Deneme sahibin yaptığı gibi, sohbetten iş vererek kurulur; önce **kaldığı**, sonra **geçtiği** görülür ve çıktısı sahibe gösterilir. Parçanın var olması ya da yalnız kendi testinin geçmesi "Tamam" sayılmaz. Açık not saklanmaz.
 **Alternatifler ve nedenleri:** Hemen kurup eksikleri sonra kapatmak reddedildi: istenmeyen yazının dışarı çıkabildiği yollar var.
 **Risk ve bedeli:** Kurulum ertelendi. SON_HAL'deki eski "Tamam" satırlarının bir kısmı geri alındı (D5).
@@ -426,6 +426,37 @@ Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a
 **Risk ve bedeli:** Birkaç yeni işte bir soru fazla. "Zeytinyağı yarışmalarını araştır" gibi tek yeni sözlü emir hâlâ süren esere gider.
 **Etkilenen GEL, PR, sürüm ve test:** ADR-031, ADR-032, ADR-037; PR #56; `test_a14_hangi_is.py`, `test_a9_kitap_korumasi.py`, `test_c1_sanat_sizmasin.py`, `test_a13_emir.py`, `test_a5_yeni_konu.py`. Seriye bağlı Eşik'le elle yoklama: `MECZUP_ESIK_BAGLI=1`. Gerçek model ve cihazda denenmedi.
 **İlgili sonraki iş:** B7, C5, C16, C17, C18, A17.
+
+## ADR-039 — 2026-12-24 — Her platform kendi metnini alır; yeni yazılan metin sahibe gösterilmeden çıkmaz
+**Durum:** Kodda (ADR-029'un 6. maddesi, ADR-030'un 8. maddesi; B7). Yeni karar değil, kuruluşu.
+**Kararı veren:** "Aynı metin kopyalanmaz, uymayan atlanır, Threads ve Facebook kendi metnini alır" sahibin. Metnin önce gösterilmesi, var olan "dışarı çıkan yazı onaylıdır" kuralının (S2) uygulanışıdır.
+**Bağlam / sorun:** "Paylaş" denince işin metni her platforma sınırına göre kesilip gidiyordu. X yayımlanınca aynısı Threads'e, Instagram yayımlanınca aynısı Facebook'a kopyalanıyordu. Gündem paylaşımında tek metin dört yere dağıtılıyordu. "Threads'te paylaş" X'e, kıvrık kesme işaretiyle yazılan "X’te paylaş" ise bütün platformlara gidiyordu.
+**Karar:**
+1. **Kendi metni (`platform_metni.py`).** Bütün platformların metni tek çağrıda yazılır; her birinin bir cümlelik biçimi vardır. İşin metni bir yere olduğu gibi sığıyorsa (tek platform ya da X) aynen gider, model harcanmaz. Hiçbir yere kesilmiş metin gitmez.
+2. **Kopya sayılmaz (`yayin_plani.kopya_mi`).** Aynısı, kısaltılmışı ya da ucuna bir şey eklenmişi olan metin bir kez daha yazdırılır; yine kopyaysa o platform atlanır. Uymayan platformu model nedeniyle geri çevirir.
+3. **Threads ve Facebook ayrı platformdur.** Kendi yayın kaydı, hesabı, güveni ve geri alması vardır; kopya kuyruğu kalktı. Hesabı bağlı ve ayarı açıksa varsayılanlara girer. Eski sürümden kalan bekleyen kopya gönderilmez.
+4. **Önce gösterilir.** Yeni yazılan metin sohbette görünür, Meczup "Böyle paylaşayım mı?" diye sorar; yalnız açık evet yayına verir (ADR-038). "Yalnız X", "Threads'e gitmesin", "Threads'teki daha kısa olsun" anlaşılır; düzeltme işi baştan yaptırmaz, dersi Sosyal Medya'nın defterine düşer. O türe güven verildiyse sorulmaz, ne gittiği gösterilir.
+5. **Model yoksa** metni sığan ilk yere gider, ötekiler nedeniyle atlanır; hiçbirine sığmıyorsa iş bekler.
+6. **Meczup'un kendi paylaşımları** (özel gün, günlük not, gündem) aynı kurala bağlıdır. X'e yazılan Threads'e, Instagram'a yazılan Facebook'a da kendi metniyle ayrı kart olarak hazırlanır.
+**Gizlilik ve kapılar:** Kitap metni taşıyan iş ücretsiz modele gitmez; kitap dizesi sınırı, dinî hüküm denetimi, S2 listesi ve hak kapısı aynen durur. Teslimi belirsiz gönderi yeniden denenmez.
+**Alternatifler ve nedenleri:** Yazılan metni sormadan yayımlamak reddedildi: sahip görmediği yazıyı onaylamış olurdu. Metni iş bitince peşinen yazmak reddedildi: paylaşılmayan işte kota yakar.
+**Risk ve bedeli:** "Paylaş"tan sonra bir soru daha; aynı türden beş temiz onaydan sonra Meczup güvenmek isteyip istemediğini sorar. "Hepsini paylaş"ta önce işler, sonra metinler sorulur. Takvimden elle yazılan X ya da Instagram gönderisi artık Threads'e ya da Facebook'a kendiliğinden gitmez. Gerçek model, gerçek hesap ve cihazda denenmedi.
+**Etkilenen GEL, PR, sürüm ve test:** ADR-029, ADR-030, ADR-038, S30-4/5, L10, L21; PR #56; `test_b7_kendi_metni.py`, `test_s30_dis_servisler.py`, `test_l10_paylas.py`, `test_l21_platform_gundem.py`.
+**İlgili sonraki iş:** C16, C17, C18, A17.
+
+## ADR-040 — 2026-12-24 — Kabulde sahibe üç adım; son iş küçük ve gerçek herhangi bir iş; panel haritayı örtmez
+**Durum:** Kodda (ADR-030'un 7. ve 8. maddeleri; C5).
+**Kararı veren:** Eşik'e bağlanmaması ve haritanın en büyük kalması sahibin (22 Aralık). Üç adımın hangileri olduğu Atölye'nin başlangıç davranışıdır.
+**Bağlam / sorun:** Kabul 110 adımdı: 25'i doğrudan sahipten, 37'si "gerçek işte oldu, iyi miydi?" diye tek tek soruluyordu. Son adım Eşik Bölüm 2'ydi. Açık panel haritanın üçte birini kaplıyordu.
+**Karar:**
+1. **Sahibe üç adım (`kabul_kendisi.OWNER`):** kullanacağı hesapları bağlamak; küçük ve gerçek bir iş vermek; ekranlara tek bakış. Bağladıkları listede kendiliğinden işaretlenir. İş bitince Meczup'un kabulü işi adıyla tanır ve yalnız "işine yaradı mı?" diye sorar.
+2. **Kalanı Atölye'nindir.** Doğrulayabildiğini kendisi doğrular; gerçek işte yaşananı kanıtıyla kendisi işaretler. Yalnız sorun görürse sorar. Sahibin üç adımı bitince kabul biter; Atölye iki hafta daha arkada bakar, sorun çıkarsa yalnız onu sorar.
+3. **İsteğe bağlı denemeler** (ses, ev dışından telefon, süre karşılaştırması…) sorulmaz; listeden açılabilir. Denenmeyen raporda "denenmedi" yazar, "evet" sayılmaz.
+4. **Panel.** Kapalıyken üst çubukta "Kabul 0/3" düğmesi; açılınca harita onun şeridi kadar daralır, altında kalmaz.
+**Alternatifler ve nedenleri:** Adımları silmek reddedildi: denetimin kendisi değil, sahibe sorulması fazlaydı. Kimlikler korundu; yalnız `s17-esik` yerini `s17-is`e bıraktı.
+**Risk ve bedeli:** Gerçek işte yaşanan ama kötü olan bir şeyi Atölye "oldu" diye işaretler; sahip bunu işin notunda ya da listede "Hayır" diyerek söyler.
+**Etkilenen GEL, PR, sürüm ve test:** S16, S17, S29, M7, L14; PR #56; `test_c5_kabul.py`, `test_s16_kabul_sihirbazi.py`, `s16_kabul_browser.cjs`.
+**İlgili sonraki iş:** C16, C17, C18, A17.
 
 ## Yeni karar şablonu
 ```md

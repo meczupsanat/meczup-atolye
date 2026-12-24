@@ -39,10 +39,8 @@ finally:fx.doCleanups()
   await page.addInitScript(token=>sessionStorage.setItem('meczup-code',token),info.token);await page.goto(info.url);
   await page.waitForFunction(()=>document.getElementById('connection').textContent==='Bağlı');
 
-  // M7: kabul paneli açılışta kendisi gelir; sahip gibi küçültüp çalışılır.
-  const dock=page.locator('#acceptance-dock');
-  await dock.getByRole('button',{name:'Küçült'}).click();
-  await dock.locator('.acceptance-pill').waitFor();
+  // M7, C5: kabul açılışta üst çubukta düğme olarak gelir; kapalıyken çalışmayı engellemez.
+  await page.locator('#acceptance-pill').waitFor();
 
   // 1) Masa notu: Sil → satır sorar; Vazgeç ve Esc notu korur; satırdaki Sil siler.
   await page.locator('#meczup-peek').click();  // L20: Notlar sohbet penceresinde
