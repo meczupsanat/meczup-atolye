@@ -197,6 +197,7 @@ import autonomy_policy
 import butce_asimi
 import kota_saati
 import platform_gundem
+import telefon_kapisi
 import character_engine
 import sohbet_eylem
 import meczup_ihtiyac
@@ -3057,6 +3058,7 @@ class Handler(BaseHTTPRequestHandler):
                 if db.execute('SELECT 1 FROM phone_session WHERE digest=?', (digest,)).fetchone():
                     self.phone_session = True
                     self.phone_digest = digest
+                    telefon_kapisi.telefon_baglandi(db, digest)
                     return True
         self.reply(401, {'error': 'Atölye bağlantı kodunu gir.'})
         return False
@@ -3166,7 +3168,7 @@ class Handler(BaseHTTPRequestHandler):
             if path=='/api/dil':
                 return {'lang':ceviri.language(db),'free':free_translation_call() is not None}
             if path=='/api/telefon-uzak':
-                paired=bool(db.execute('SELECT 1 FROM phone_session LIMIT 1').fetchone())
+                paired=telefon_kapisi.telefon_esli(db)
                 return {'lan':PHONE_LAN_URL,'remote':PHONE_REMOTE_URL,'paired':paired}
             if path=='/api/telefon-ozet':
                 all_chains=atelier_hierarchy.list_chains(db,'',root=asset_root())
@@ -4836,7 +4838,9 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/api/uzak-arac-izin':
             with database() as db:
                 db.execute('BEGIN IMMEDIATE')
-                return remote_tools.authorize(db,data,asset_root())
+                izin=remote_tools.authorize(db,data,asset_root())
+            telefon_kapisi.tazele()  # C17
+            return izin
         if path=='/api/ses-tarifesi':
             with database() as db:return media_adapters.save_tariff(db,data)
         if path=='/api/ogrenme-beceri-oner':
@@ -4980,7 +4984,7 @@ class Handler(BaseHTTPRequestHandler):
             if action == 'status':
                 # S12 (h): QR'ı kendiliğinden göstermek için; eşli telefon varsa yeni kod ancak sahip isterse.
                 with database() as db:
-                    paired = bool(db.execute('SELECT 1 FROM phone_session').fetchone())
+                    paired = telefon_kapisi.telefon_esli(db)
                 return {'paired': paired, 'ready': bool(PHONE_LAN_URL or PHONE_REMOTE_URL)}
             if action not in ('pair', 'revoke'):
                 raise ValueError('Eşleştirme işlemini seç.')
@@ -4991,7 +4995,10 @@ class Handler(BaseHTTPRequestHandler):
                 db.execute('DELETE FROM phone_session')
                 if action == 'pair':
                     code = secrets.token_urlsafe(32)
-                    db.execute('INSERT INTO phone_session VALUES (?)', (hashlib.sha256(code.encode()).hexdigest(),))
+                    digest = hashlib.sha256(code.encode()).hexdigest()
+                    db.execute('INSERT INTO phone_session VALUES (?)', (digest,))
+                    telefon_kapisi.qr_gosterildi(db, digest)
+            telefon_kapisi.tazele()  # C17: QR ekrana gelmeden kapı açık; eşleşme kaldırılınca kapanır
             with phone_presence_lock:
                 last_phone_seen = None
             if action == 'revoke':
@@ -6919,6 +6926,12 @@ def station_addresses():
 
 
 def mp4_istasyonu_islem(data):
+    result = _mp4_istasyonu_islem(data)
+    telefon_kapisi.tazele()  # C17
+    return result
+
+
+def _mp4_istasyonu_islem(data):
     action = studio.field(data, 'action', 16)
     with database() as db:
         if action == 'code':

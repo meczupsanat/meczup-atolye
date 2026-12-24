@@ -24,6 +24,7 @@ import build_info
 import error_log
 import kabul_adimlari
 import kabul_kendisi
+import telefon_kapisi
 import workspace_tools as studio
 
 ANSWERS = {'yes': 'Evet', 'no': 'Hayır', 'skip': 'Atlandı', 'later': 'Sonra'}
@@ -181,7 +182,7 @@ def _ev_station(db, ctx):
 
 
 def _ev_phone(db, ctx):
-    paired = _has(db, 'phone_session') and bool(db.execute('SELECT 1 FROM phone_session LIMIT 1').fetchone())
+    paired = _has(db, 'phone_session') and telefon_kapisi.telefon_esli(db)
     return 'Eşli telefon var' if paired else 'Eşli telefon yok'
 
 

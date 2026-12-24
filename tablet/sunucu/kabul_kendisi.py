@@ -376,7 +376,8 @@ def _suno(db, ctx):
 
 
 def _telefon(db, ctx):
-    paired = _count(db, 'phone_session')
+    import telefon_kapisi
+    paired = _count(db, 'phone_session') and telefon_kapisi.telefon_esli(db)
     return (OK, 'eşli') if paired else (WAIT, 'eşli değil')
 
 
