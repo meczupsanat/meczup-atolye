@@ -69,6 +69,8 @@ finally:fx.doCleanups()
     const status = () => page.evaluate(work => api('/api/ekip?work='+work), info.work);
     assert.equal((await status()).jobs.length, 0);
     // Ctrl+tık ile iki mesaj → "2 mesaj · Derle" → düzeltilebilir taslak.
+    // Cevap gelene kadar mesajın yerinde seçilemeyen geçici kopyası durur; seçim asıl mesajda yapılır.
+    await page.waitForFunction(() => !document.querySelector('.meczup-dialogue-turn.is-pending'));
     for (const text of ['Örnek ses seçimini kaydet.', 'Görsel ekip sonraki sahne planını sonra konuşalım.']) {
       await page.locator('.meczup-dialogue-turn').getByText(text,{exact:true}).click({modifiers:['Control']});
     }
