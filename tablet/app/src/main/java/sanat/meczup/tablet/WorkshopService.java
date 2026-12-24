@@ -45,6 +45,8 @@ public final class WorkshopService extends Service {
     // kendisi başlatır. Parola arayüz sürecine, sayfaya ve iletiye hiç girmez; cevap yalnız başladı/başlamadı.
     static final int RUN_UPDATE = 4;
     static final int UPDATE_RESULT = 5;
+    // C18: uygulama öne geldi (arg1=1) / arkaya gitti (arg1=0). Hizmet ayrı süreçte; bu bilgi yalnız iletiyle gelir.
+    static final int PANEL = 6;
     static final String IMPORT = "sanat.meczup.tablet.IMPORT";
     static final String EXPORT = "sanat.meczup.tablet.EXPORT";
     private static final int NOTIFICATION = 1;
@@ -57,8 +59,8 @@ public final class WorkshopService extends Service {
     private static final int DECISION_NOTIFICATION = 2;
     private static final String DECISION_CHANNEL = "kararlar";
     private static final long NOTICE_MS = 30000;
-    /** Uygulama önde mi (TabletActivity onResume/onPause). Önde ve ekran açıkken bildirim gelmez. */
-    static volatile boolean panelVisible = false;
+    /** Uygulama önde mi (TabletActivity onResume/onPause iletisi). Önde ve ekran açıkken bildirim gelmez. */
+    private final PanelWatch panel = new PanelWatch();
     private HandlerThread noticeThread;
     private volatile Handler noticeHandler;
 
@@ -80,6 +82,9 @@ public final class WorkshopService extends Service {
             if (!sendState(message.replyTo)) observers.remove(message.replyTo);
         } else if (message.what == UNOBSERVE) {
             observers.remove(message.replyTo);
+            panelChanged(false, message.replyTo);
+        } else if (message.what == PANEL) {
+            panelChanged(message.arg1 == 1, message.replyTo);
         } else if (message.what == RUN_UPDATE) {
             String version = message.getData().getString("version", "");
             Messenger reply = message.replyTo;
@@ -88,6 +93,14 @@ public final class WorkshopService extends Service {
             return false;
         }
         return true;
+    }
+
+    /** Öne gelince duran bildirim kalkar; arkaya giderken (ekran hâlâ açıksa) o ana dek görülenler sonradan bildirilmez. */
+    private void panelChanged(boolean front, Messenger from) {
+        IBinder screen = from.getBinder();
+        if (!panel.tell(front, screen::pingBinder)) return;
+        Handler handler = noticeHandler;
+        if (handler != null) handler.post(() -> checkNotice(front || screenOn()));
     }
 
     private void runUpdate(String version, Messenger reply) {
@@ -389,9 +402,18 @@ public final class WorkshopService extends Service {
     private void pollNotice() {
         Handler handler = noticeHandler;
         if (handler == null || !"running".equals(state)) return;
+        checkNotice(panel.visible(screenOn()));
+        if (noticeHandler == handler) handler.postDelayed(this::pollNotice, NOTICE_MS);
+    }
+
+    private boolean screenOn() {
+        PowerManager power = (PowerManager) getSystemService(POWER_SERVICE);
+        return power != null && power.isInteractive();
+    }
+
+    private void checkNotice(boolean visible) {
+        if (!"running".equals(state)) return;
         try {
-            PowerManager power = (PowerManager) getSystemService(POWER_SERVICE);
-            boolean visible = panelVisible && power != null && power.isInteractive();
             String raw = Python.getInstance().getModule("android_atolye")
                     .callAttr("owner_notice", visible).toString();
             JSONObject notice = new JSONObject(raw);
@@ -406,7 +428,6 @@ public final class WorkshopService extends Service {
         } catch (Exception | LinkageError ignored) {
             // Bildirim yardımcıdır; okunamazsa bir sonraki turda yeniden denenir.
         }
-        if (noticeHandler == handler) handler.postDelayed(this::pollNotice, NOTICE_MS);
     }
 
     private Notification decisionNotification(String title, String text, String key, int count) {

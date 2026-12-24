@@ -89,6 +89,7 @@ public final class TabletActivity extends ComponentActivity {
     private ValueCallback<Uri[]> pendingFiles;
     private Messenger server;
     private boolean bound;
+    private boolean front;
     private boolean exporting;
     private boolean backupPickerOpen;
     private boolean stopRequested;
@@ -171,6 +172,7 @@ public final class TabletActivity extends ComponentActivity {
         @Override public void onServiceConnected(ComponentName name, IBinder binder) {
             server = new Messenger(binder);
             observe(WorkshopService.OBSERVE);
+            tellFront();
         }
 
         @Override public void onServiceDisconnected(ComponentName name) {
@@ -335,12 +337,14 @@ public final class TabletActivity extends ComponentActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        WorkshopService.panelVisible = true;
+        front = true;
+        tellFront();
     }
 
     @Override
     protected void onPause() {
-        WorkshopService.panelVisible = false;
+        front = false;
+        tellFront();
         super.onPause();
     }
 
@@ -563,9 +567,18 @@ public final class TabletActivity extends ComponentActivity {
         super.onStop();
     }
 
+    /** C18: hizmet ayrı süreçte; uygulamanın önde olup olmadığı ona iletiyle söylenir (bağlanınca ve her değişimde). */
+    private void tellFront() {
+        observe(WorkshopService.PANEL, front ? 1 : 0);
+    }
+
     private void observe(int action) {
+        observe(action, 0);
+    }
+
+    private void observe(int action, int value) {
         if (server == null) return;
-        Message message = Message.obtain(null, action);
+        Message message = Message.obtain(null, action, value, 0);
         message.replyTo = inbox;
         try {
             server.send(message);
