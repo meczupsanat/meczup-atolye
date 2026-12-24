@@ -2471,3 +2471,11 @@ body:not(.phone) #desk-dialog[open]:not(.window-positioned) { position: fixed; i
 .memory-tabs { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .6rem; }
 .memory-tabs button { min-height: 48px; padding: 0 1rem; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--text); }
 .memory-tabs button[aria-selected=true] { border-color: var(--gold); color: var(--gold); }
+
+/* ADR-041: haber başına tek paylaşım kartı; her platformun kendi metni. */
+.paylasim-metinleri { display: grid; gap: .9rem; margin: .6rem 0; }
+.paylasim-metni { display: grid; gap: .35rem; }
+.paylasim-metni textarea { width: 100%; box-sizing: border-box; line-height: 1.45; }
+.paylasim-yer { display: flex; align-items: center; gap: .55rem; min-height: 2.75rem; }
+.paylasim-yer input { width: 1.25rem; height: 1.25rem; flex: none; margin: 0; }
+.paylasim-metni.cikti textarea { opacity: .45; }

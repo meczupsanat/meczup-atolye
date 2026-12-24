@@ -296,7 +296,7 @@ class Gel025CharacterCommentsDubbingPhoneTests(unittest.TestCase):
 
         def fake_tier_call(tier, prompt):
             calls.append((tier, prompt))
-            return '6 Şubat’ı unutmadık; sessiz saygı ve dayanışmayla anıyoruz.'
+            return json.dumps({'metinler': {'X': {'soz': 'unutmadığımızı', 'metin': '6 Şubat’ı unutmadık; sessiz saygı ve dayanışmayla anıyoruz.'}}})
 
         feb5 = datetime(2026, 2, 5, 9, 0, tzinfo=timezone.utc)
         created = character_engine.proactive_cycle(
@@ -338,7 +338,7 @@ class Gel025CharacterCommentsDubbingPhoneTests(unittest.TestCase):
 
         def fake_tier_call(tier, prompt):
             calls.append((tier, prompt))
-            return 'Bugünün sakin sanat notu.'
+            return json.dumps({'metinler': {'X': {'soz': 'bugünü', 'metin': 'Bugünün sakin sanat notu.'}}})
 
         # 1. With ZERO connected social accounts -> 0 drafts, 0 LLM calls (zero token burn!)
         idle_res = character_engine.proactive_cycle(

@@ -150,7 +150,7 @@ finally:
     await feb6TodayItem.waitFor();
     await feb6TodayItem.click();
     await pad.getByRole('heading', {name: /Otomatik Paylaşım Onayı/}).waitFor();
-    await pad.getByRole('button', {name: /Reels MP4 indir|9:16 Meczup Kartını indir/}).waitFor();
+    await pad.getByRole('button', {name: /Reels MP4 indir|9:16 Meczup Kartını indir/}).first().waitFor();
     await pad.getByRole('button', {name: '✅ Onayla ve Takvime Al', exact: true}).click();
     await pad.waitForFunction(() => !document.getElementById('desk-dialog')?.open);
 
@@ -361,13 +361,13 @@ finally:
     await pitchPhoneCard.getByRole('button', {name: 'Onayla ve başlat', exact: true}).click();
     const postId = await phone.evaluate(async () => {
       const r = await fetch('/api/telefon-ozet', {headers: {Authorization: 'Bearer ' + localStorage.getItem('meczup-phone-code')}});
-      return (await r.json()).character_posts.find(p => p.body.includes('Telefon onay kutusu için örnek şiir notu')).id;
+      return (await r.json()).character_posts.find(c => c.posts.some(p => p.body.includes('Telefon onay kutusu için örnek şiir notu'))).id;
     });
     const postCard = phone.locator('#phone-unified-host [data-phone-card="paylasim:' + postId + '"]');
     await postCard.waitFor();
     await postCard.locator('summary').click();
-    // D12: metin hem başlıkta hem gövdede geçebilir (strict mode); gövdeyi bekle.
-    await postCard.locator('.phone-approval-text', {hasText: 'Telefon onay kutusu için örnek şiir notu'}).waitFor();
+    // ADR-041: metin kutuda durur, sahip orada düzeltebilir.
+    await phone.waitForFunction(id => [...document.querySelectorAll('[data-phone-card="paylasim:' + id + '"] textarea')].some(t => t.value.includes('Telefon onay kutusu için örnek şiir notu')), postId);
     await phone.locator('#phone-unified-host').getByText(/Doğrudan oda teslimi/).waitFor();
     await postCard.getByRole('button', {name: 'Onayla', exact: true}).click();
     await phone.waitForFunction(id => !document.querySelector('[data-phone-card="paylasim:' + id + '"]'), postId);

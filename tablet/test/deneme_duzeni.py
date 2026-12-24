@@ -54,7 +54,12 @@ def _gonder(yol, body):
     return json.loads(urllib.request.build_opener(urllib.request.ProxyHandler({})).open(istek, timeout=10).read())
 atolye.x_request = lambda path, token, body=None: _gonder('x/' + path, body)
 dis_servisler.http = lambda method, url, token='', body=None, **_: _gonder(url, body if isinstance(body, dict) else None)
+import community_sync
+_asil = community_sync._api_json
+community_sync._api_json = lambda url, token='', *a, **k: _gonder('gundem/' + url, None) if 'trends/by/woeid' in url or 'chart=mostPopular' in url \
+    else _asil(url, token, *a, **k)
 '''
+GUNDEM = {}  # `sosyal=True`: {'X': [başlık], 'YouTube': [başlık]}: platformun kendi gündemi
 HABERLER = []  # haber başlığı ya da (başlık, adres): Araştırmacı'nın baktığı her haber adresi bunları verir (boşken kaynak yok)
 FIYAT = {'PAXG-USD': 4321.5, 'BTC-USD': 98765.0}  # ons altın ve bitcoin, son gün
 MAKALELER = {}  # konu sözü → [(ad, yıl)]: Crossref'in taklidi
@@ -139,13 +144,14 @@ class FakeGemini:
     `metin`: (istem → ajanın yazacağı metin ya da ''): işin çıktısı belli bir metin olsun diye.
     `sohbet`: (sahibin sözü → Meczup'un sohbet cevabı; gizli kayıt satırı burada verilir).
     `haber`: (haber başlığı → gideceği yerler, ör. ['is', 'paylasim']; boşsa elenir): Araştırmacı'nın taraması.
-    `platform`: (platform, istem → o platformun metni ya da {'uymuyor': neden}); verilmezse her biri ayrı bir metin alır.
+    `platform`: (platform, istem → o platformun metni, {'soz': …, 'metin': …} ya da {'uymuyor': neden}); verilmezse her biri ayrı bir metin alır.
+    `yer`: (istem → {'yer_nedeni': …, 'konu_turu': …}): Meczup yerini kendi seçerken yazdığı neden ve konunun türü.
     `niyet`: (sahibin sözü → 'iş' / 'düzelt' / … ya da ''): sohbette niyet sorulunca modelin vereceği karar."""
 
     def __init__(self):
         self.calls, self.delay, self.status, self.lock = [], None, None, threading.Lock()
         self.niyet = self.metin = self.din = self.sohbet = self.haber = self.platform = None
-        self.yayinlar = []
+        self.yayinlar, self.yer = [], None
         outer = self
 
         class Handler(http.server.BaseHTTPRequestHandler):
@@ -195,8 +201,11 @@ class FakeGemini:
                                       ensure_ascii=False)
                 if 'PLATFORM METİNLERİ' in prompt:
                     own_text = {p: outer.platform(p, prompt) if outer.platform else PLATFORM_METNI[p] for p in _platformlar(prompt)}
-                    if '"social_copy"' in prompt:
-                        text = json.dumps({'metinler': own_text, 'tasari_frame': 'Kısa düşünce.', 'kurgu_angle': 'Metin.'}, ensure_ascii=False)
+                    if '"soz"' not in prompt:  # yeri sahip seçti: yalnız metin istenir
+                        own_text = {p: t['metin'] if isinstance(t, dict) and 'metin' in t else t for p, t in own_text.items()}
+                    if '"social_copy"' in prompt or '"soz"' in prompt:
+                        text = json.dumps({'metinler': own_text, 'tasari_frame': 'Kısa düşünce.', 'kurgu_angle': 'Metin.',
+                                           **(outer.yer(prompt) if outer.yer else {})}, ensure_ascii=False)
                     else:
                         text = json.dumps(own_text, ensure_ascii=False)
                 if 'DİNÎ HÜKÜM DENETİMİ' in prompt:  # güvenle gidecek paylaşım: `din(istem)` → 'VAR' / 'YOK' / ''
@@ -221,6 +230,9 @@ class FakeGemini:
         self.url = f'http://127.0.0.1:{self.server.server_port}/v1beta/models'
 
     def _sosyal(self, path, body):
+        if path.startswith('gundem/'):
+            return {'data': [{'trend_name': t} for t in GUNDEM.get('X', [])]} if 'woeid' in path else {
+                'items': [{'id': f'v{n}', 'snippet': {'title': t}} for n, t in enumerate(GUNDEM.get('YouTube', []))]}
         if path == 'x/tweets' or path.endswith(('/threads', '/feed')):
             with self.lock:
                 self.yayinlar.append(('X' if path[:2] == 'x/' else 'Threads' if path.endswith('/threads') else 'Facebook', body.get('text') or body.get('message')))

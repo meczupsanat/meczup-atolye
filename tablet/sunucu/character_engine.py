@@ -30,6 +30,7 @@ import platform_metni
 import social_accounts
 import sanat
 import yayin_plani
+import yer_secimi
 import workspace_tools as studio
 import trust_system
 
@@ -269,6 +270,10 @@ def initialize(db):
         db.execute("ALTER TABLE character_posts ADD COLUMN media_kind TEXT NOT NULL DEFAULT ''")
     if 'pipeline_trace' not in cols:
         db.execute("ALTER TABLE character_posts ADD COLUMN pipeline_trace TEXT NOT NULL DEFAULT '[]'")
+    for col in ('card', 'why', 'konu_turu'):  # ADR-041: haber başına tek kart, yerin nedeni, konunun türü
+        if col not in cols:
+            db.execute(f"ALTER TABLE character_posts ADD COLUMN {col} TEXT NOT NULL DEFAULT ''")
+    yer_secimi.initialize(db)
     rr_cols = {row[1] for row in db.execute('PRAGMA table_info(character_room_research)').fetchall()}
     if 'interval_hours' not in rr_cols:
         db.execute("ALTER TABLE character_room_research ADD COLUMN interval_hours INTEGER NOT NULL DEFAULT 3")
@@ -568,9 +573,10 @@ def _compose_post_text(topic, platform, fmt, route_info, *, model_call=None):
     return f"{topic} — {route_info['note']}"[:275]
 
 
-def _compose_multi_platform_posts(topic, platform_formats, route_info, *, model_call=None):
-    """Token-saving batch composer: draft all target platforms in ONE single LLM call (~3x fewer tokens)."""
-    if model_call is None or len(platform_formats) <= 1:
+def _compose_multi_platform_posts(topic, platform_formats, route_info, *, model_call=None, secim=''):
+    """Token-saving batch composer: draft all target platforms in ONE single LLM call (~3x fewer tokens).
+    ``secim`` (``yer_secimi.istem``): yeri de Meczup seçer; o zaman modelin ham cevabı döner."""
+    if model_call is None or len(platform_formats) <= 1 and not secim:
         return {}
     specs = ', '.join(f'"{p}" ({fmt})' for p, fmt in platform_formats)
     prompt = (
@@ -581,15 +587,17 @@ def _compose_multi_platform_posts(topic, platform_formats, route_info, *, model_
         f"Hedef platformlar ve biçimler: {specs}\n{platform_metni.satirlar(p for p, _ in platform_formats)}\n{platform_metni.KURAL}\n"
         "Üslup: Doğal, düşündüren, abartısız, tıklama tuzağı olmayan, özgün Meczup Türkçe dili. "
         "X kısa ise <= 270 karakter; Instagram/TikTok dikey kart/Reels anlatısı; YouTube sakin okuma açıklaması.\n"
-        "ÇIKTI BİÇİMİ: Yalnızca geçerli JSON nesnesi döndür, anahtarlar platform adları olsun "
-        "(ör. {\"YouTube\": \"...\", \"X\": \"...\", \"Instagram\": \"...\"})."
+        + (secim + '\nÇIKTI BİÇİMİ: Yalnızca geçerli JSON nesnesi döndür: {"metinler":{' + ','.join(f'"{p}":…' for p, _ in platform_formats)
+           + '},"yer_nedeni":"…","konu_turu":"…"}' if secim else
+           "ÇIKTI BİÇİMİ: Yalnızca geçerli JSON nesnesi döndür, anahtarlar platform adları olsun "
+           "(ör. {\"YouTube\": \"...\", \"X\": \"...\", \"Instagram\": \"...\"}).")
     ) + route_info.get('defter', '')
     try:
         raw = str(model_call(prompt) or '').strip()
     except Exception:
         return {}
-    if not raw:
-        return {}
+    if not raw or secim:
+        return raw or {}
     return platform_metni.ayikla(raw, [p for p, _ in platform_formats])[0]  # B7: düz metin ya da kopya platformlara dağıtılmaz
 
 
@@ -808,15 +816,22 @@ def generate_post(db, data, *, model_call=None, root=None, denetci=None):
     platform_formats = [(p, _default_format(p, requested_fmt)) for p in platforms]
     # A16: önce bütün metinler (kilitsiz), sonra yazma.
     model_call = _unlocked(db, model_call)
+    # ADR-041: ``yer_sec`` → platformlar yalnız adaydır, yeri Meczup seçer. ``secilen`` (gündem): yerler ve metinler zaten seçildi.
+    secilen = data.get('secilen') if isinstance(data.get('secilen'), dict) else None
+    if data.get('yer_sec') and model_call is not None:
+        raw = _compose_multi_platform_posts(topic, platform_formats, route_info, model_call=model_call, secim=yer_secimi.istem(db, platforms))
+        secilen = yer_secimi.sec(db, raw, platforms)
+        if not secilen['metinler'] and all(why == yer_secimi.CIKMADI for why in secilen['susan'].values()):
+            raise ModelSilent()  # cevap yok ya da okunamadı: sustu sayılmaz, yeniden sorulur
     batch_texts = (
         _compose_multi_platform_posts(topic, platform_formats, route_info, model_call=model_call)
-        if (not explicit_body and len(platform_formats) > 1 and model_call is not None)
+        if (not explicit_body and not secilen and len(platform_formats) > 1 and model_call is not None)
         else {}
     )
 
     # B7: iki platforma aynı metin yazılmaz. Verilmiş metin ilk platformundur; ötekiler modelden kendi metnini alır.
-    bodies = {}
-    for platform, fmt in platform_formats:
+    bodies = dict(secilen['metinler']) if secilen else {}
+    for platform, fmt in platform_formats if not secilen else ():
         if explicit_body and bodies and model_call is None:
             break
         body = (explicit_body if not bodies else '') or batch_texts.get(platform) or _compose_post_text(topic, platform, fmt, route_info, model_call=model_call)
@@ -837,6 +852,7 @@ def generate_post(db, data, *, model_call=None, root=None, denetci=None):
     going = [body for platform, body in bodies.items() if classify(platform, body).get('din_bekler')]
     din = trust_system.dini_sor(_unlocked(db, denetci) or model_call, going) if going else ''
     suggestion = _track_uncovered_domain(db, route_info, topic)
+    card = ''
 
     for platform, fmt in platform_formats:
         body = bodies[platform]
@@ -868,10 +884,12 @@ def generate_post(db, data, *, model_call=None, root=None, denetci=None):
                 media_asset_id = media_info['asset_id']
                 media_kind = media_info['kind']
 
+        # Tek kart, tek onay: metinlerden biri sahibi bekliyorsa ötekiler yine kendi güveniyle gider (denetim her metnin kendisinedir).
         state = 'meczup_approved' if pol_decision['decision'] == 'meczup_approved' else 'pending_approval'
         by_trust = state == 'meczup_approved' and bool(trust_info.get('trusted'))
         owner_reason = '' if state == 'meczup_approved' else pol_decision.get('reason', '')
         pid = studio.identifier()
+        card = card or pid
         pub_id = ''
         if state == 'meczup_approved':
             pub_id = _schedule_publication(
@@ -886,8 +904,8 @@ def generate_post(db, data, *, model_call=None, root=None, denetci=None):
                  id, platform, account_id, room, agent, used_core_triad, source_kind, format,
                  topic, title, body, poll_options, sensitivity, approval_tier, state,
                  scheduled_for, publication_id, source_evidence, revision_note, created, updated,
-                 work, media_asset_id, media_kind, pipeline_trace, trust_unit, owner_reason, auto_by_trust
-               ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
+                 work, media_asset_id, media_kind, pipeline_trace, trust_unit, owner_reason, auto_by_trust, card, why, konu_turu
+               ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
             (
                 pid, platform, acc_id, route_info['room'], route_info['agent'],
                 1 if route_info['used_core_triad'] else 0, source_kind, fmt,
@@ -899,6 +917,7 @@ def generate_post(db, data, *, model_call=None, root=None, denetci=None):
                 work or '', media_asset_id, media_kind,
                 json.dumps(trace_list, ensure_ascii=False),
                 trust_info.get('unit', ''), owner_reason, 1 if by_trust else 0,
+                card, (secilen or {}).get('neden', ''), (secilen or {}).get('tur', ''),
             ),
         )
         if state == 'meczup_approved':
@@ -919,6 +938,7 @@ def generate_post(db, data, *, model_call=None, root=None, denetci=None):
     return {
         'post': created_posts[0] if created_posts else None,
         'posts': created_posts,
+        'susan': (secilen or {}).get('susan', {}),
         'routing': route_info,
         'specialist_suggestion': suggestion if (suggestion and suggestion['state'] == 'proposed') else None,
     }
@@ -1190,7 +1210,8 @@ def daily_topic(db, now):
     gündemin kuralına bağlıdır."""
     import meczup_routing
     since = f'daily_auto:{(now - timedelta(days=7)).date().isoformat()}'
-    past = db.execute("SELECT source_kind,topic,state FROM character_posts WHERE source_evidence LIKE 'daily_auto:%' AND source_evidence>=? "
+    past = db.execute("SELECT source_kind,topic,MIN(CASE state WHEN 'rejected' THEN 'rejected' ELSE '' END) AS state FROM character_posts "
+                      "WHERE source_evidence LIKE 'daily_auto:%' AND source_evidence>=? GROUP BY source_evidence "  # bir kart bir karardır
                       'ORDER BY source_evidence DESC', (since,)).fetchall()
     done = {r['topic'] for r in past}
     turned = {k: [r['state'] == 'rejected' for r in past if r['source_kind'] == k][:2] for k in ('gunluk_otomatik', 'gundem_gunluk')}
@@ -1237,10 +1258,13 @@ def proactive_cycle(database, *, model_call=None, model_call_by_tier=None, now=N
         if row and datetime.fromisoformat(row['tried']) + DELIVERY_RETRY > ref:
             return []
         try:
-            posts = generate_post(db, data, model_call=call, root=root)['posts']
+            made = generate_post(db, data, model_call=call, root=root)
         except ModelSilent:
             db.execute('INSERT OR REPLACE INTO character_post_waits VALUES(?,?)', (marker, ref.isoformat()))
             return []
+        posts = made['posts']
+        if not posts:
+            yer_secimi.sustu(db, marker, data['topic'], made['susan'])
         db.execute('DELETE FROM character_post_waits WHERE marker=?', (marker,))
         return posts
 
@@ -1256,27 +1280,29 @@ def proactive_cycle(database, *, model_call=None, model_call_by_tier=None, now=N
         for day in days:
             event_date = day.get('date') or today_prefix
             marker = f"special_day:{day['id']}:{event_date}"
-            if db.execute('SELECT 1 FROM character_posts WHERE source_evidence=?', (marker,)).fetchone():
+            if db.execute('SELECT 1 FROM character_posts WHERE source_evidence=?', (marker,)).fetchone() or yer_secimi.susuldu(db, marker):
                 continue
-            target_plats = list(day['platforms'])
-            if connected_plats:
-                overlap = [p for p in target_plats if p in connected_plats]
-                if overlap:
-                    target_plats = overlap
-            target_plats = yayin_plani.esleriyle(db, target_plats)  # B7: Threads ve Facebook kendi metniyle
             tier = 'strong' if day.get('sensitivity', 'normal') != 'normal' else 'standard'
+            call = _pick_call(tier)
+            # Yeri Meczup seçer (ADR-041): hesap bağlıysa bağlı yerlerden, hiç bağlı değilse hepsinden. Model yoksa günün kendi listesi.
+            every = yayin_plani.hepsi(db)
+            target_plats = [p for p in every if p in connected_plats or p in yayin_plani.IKINCI] or every
+            if not callable(call):
+                target_plats = [p for p in day['platforms'] if p in connected_plats] or list(day['platforms'])
             created.extend(_draft(db, {
                 'topic': day['title'],
                 'platforms': target_plats,
+                'yer_sec': True,
                 'source_kind': 'ozel_gun',
                 'sensitivity': day['sensitivity'],
                 'scheduled_for': f"{event_date}T09:00:00+03:00",
                 'source_evidence': marker,
-            }, _pick_call(tier)))
+            }, call))
 
         # 2. Daily living-character cadence (ONLY when >=1 social account is connected & not yet drafted today)
-        if not created and connected_plats and not db.execute(
-            'SELECT 1 FROM character_posts WHERE source_evidence LIKE ?', (f'daily_auto:{today_prefix}:%',)
+        daily = f'daily_auto:{today_prefix}'
+        if not created and connected_plats and not yer_secimi.susuldu(db, daily) and not db.execute(
+            'SELECT 1 FROM character_posts WHERE source_evidence=? OR source_evidence LIKE ?', (daily, daily + ':%')
         ).fetchone():
             cadence_rows = [
                 dict(r) for r in db.execute(
@@ -1285,14 +1311,17 @@ def proactive_cycle(database, *, model_call=None, model_call_by_tier=None, now=N
             ]
             enabled_connected = [r['platform'] for r in cadence_rows if r['platform'] in connected_plats]
             preferred_order = ('X', 'Instagram', 'YouTube', 'TikTok')
-            chosen_plat = next((p for p in preferred_order if p in enabled_connected), None)
-            if chosen_plat:
+            places = [p for p in preferred_order if p in enabled_connected]
+            places += [p for p in yayin_plani.IKINCI if yayin_plani.acik(db, p)]
+            call = _pick_call('standard')
+            if places:
                 created.extend(_draft(db, {
                     **daily_topic(db, ref),
-                    'platforms': yayin_plani.esleriyle(db, [chosen_plat]),
+                    'platforms': places if callable(call) else places[:1],  # yeri Meczup seçer; model yoksa ilk yer
+                    'yer_sec': True,
                     'sensitivity': 'normal',
-                    'source_evidence': f'daily_auto:{today_prefix}:{chosen_plat}',
-                }, _pick_call('standard')))
+                    'source_evidence': daily,
+                }, call))
     return created
 
 
@@ -2343,6 +2372,8 @@ def tasari_radar_cycle(
                     verdict.update(keep=False, wait=True)
         with database() as db:
             db.execute('BEGIN IMMEDIATE')
+            import platform_gundem
+            platform_gundem.geri_ver(db, fresh_items[RADAR_BATCH_MAX:] + [ev for ev, v in zip(batch, verdicts) if v.get('wait')])
             for ev, verdict in zip(batch, verdicts):
                 if verdict.get('wait'):
                     continue
@@ -2807,7 +2838,7 @@ def _specialize_agent_from_research(
 
 def _run_meczup_creative_pipeline(
     db, *, headline, excerpt, url, route_info, platform, free_model_call=None, model_call_by_tier=None,
-    specialist_core=None, decided_note='', platforms=None,
+    specialist_core=None, decided_note='', platforms=None, geldigi='', now=None,
 ):
     """Run the authentic multi-room Atölye workflow for an agenda/open-research signal:
     1. Uzman Oda (discovering specialist, $0 free/local or Flash-Lite): extracts authentic domain core.
@@ -2867,7 +2898,7 @@ def _run_meczup_creative_pipeline(
     )[:900]
     keep = True
     relevance = None
-    metinler, uymayan = {}, {}  # B7: platformlar birden çoksa her birinin kendi metni
+    secilen = {'metinler': {}, 'susan': {}, 'neden': '', 'tur': ''}  # ADR-041: yeri Meczup seçer, her yerin kendi metni
     reviewed = False  # M5: Meczup süzgeci gerçekten (modelle) çalıştı mı
 
     synth_call = (
@@ -2881,7 +2912,7 @@ def _run_meczup_creative_pipeline(
             "Mevcut eserler/bağlam (sadece örnek ve mevcut durum, zorunlu değil): "
             f"{work_list}." + (f" İlkeler: {principles}." if principles else '') + "\n"
             f"Uzman Oda ({room_label} · {agent}) özü: {specialist_core}\n"
-            f"Kaynak başlık: {headline}\nKaynak URL: {url}\nHedef platform: {platform}\n"
+            f"Kaynak başlık: {headline}\nKaynak URL: {url}\n" + ('' if platforms else f"Hedef platform: {platform}\n") +
             "Hiçbir olgu uydurma. Türkçe, doğal, samimi, kendi sesi olan bir dil kullan.\n" + (
                 "Meczup bu bulguyu zaten seçti; alaka puanı verme, yalnız paylaşımı hazırla.\n" if decided else
                 RELEVANCE_RULE + f"Puan eşiği {RELEVANCE_MIN}; altındaysa keep=false döndür.\n") +
@@ -2889,10 +2920,9 @@ def _run_meczup_creative_pipeline(
             + ('{' if decided else '{"alaka":7,"keep":true,"meczup_note":"Meczup neden seçti (1 cümle)",') +
             '"tasari_frame":"Tasarı yayın çerçevesi (1 cümle)",'
             '"kurgu_angle":"Görsel/Kurgu anlatım fikri (1 cümle)",' + (
-                '"metinler":{' + ','.join(f'"{p}":"…"' for p in platforms) + '}}\n"metinler" içinde her platforma ayrı metin yaz '
-                '(yalnız bir metin yazarsan "social_copy" alanına koy).\nPLATFORM METİNLERİ\n' + platform_metni.satirlar(platforms) + '\n'
-                + platform_metni.KURAL + ' Konu bir platforma uymuyorsa metin yerine {"uymuyor": "kısa neden"} yaz.'
-                if platforms and len(platforms) > 1 else '"social_copy":"Hedef platforma hazır son paylaşım metni"}')
+                '"metinler":{' + ','.join(f'"{p}":…' for p in platforms) + '},"yer_nedeni":"…","konu_turu":"…"}\nPLATFORM METİNLERİ\n' + platform_metni.satirlar(platforms) + '\n'
+                + platform_metni.KURAL + '\n' + yer_secimi.istem(db, platforms, geldigi=geldigi, now=now)
+                if platforms else '"social_copy":"Hedef platforma hazır son paylaşım metni"}')
         )
         try:
             raw = str(synth_call(prompt) or '').strip()
@@ -2917,9 +2947,18 @@ def _run_meczup_creative_pipeline(
                     if parsed.get('social_copy'):
                         social_copy = str(parsed['social_copy']).strip()[:1800]
                     if platforms:
-                        metinler, uymayan, _ = platform_metni.ayikla(parsed.get('metinler'), platforms)
-                        if not metinler and not uymayan and parsed.get('social_copy'):
-                            metinler = {platforms[0]: yayin_plani.body_for(platforms[0], headline, social_copy)}
+                        secilen = yer_secimi.sec(db, {**parsed, 'metinler': parsed.get('metinler') or {}}, platforms, now)
+                        if parsed.get('social_copy') and all(why == yer_secimi.CIKMADI for why in secilen['susan'].values()) and not secilen['metinler']:
+                            secilen['metinler'] = {platforms[0]: yayin_plani.body_for(platforms[0], headline, social_copy)}
+                            secilen['susan'].pop(platforms[0])
+                        if keep and geldigi in platforms and secilen['susan'].get(geldigi) == yer_secimi.CIKMADI:
+                            # L21: konu bu platformun gündeminden geldi; orada sözü olduğu seçilmişti, metni bir kez daha istenir.
+                            own, _ = platform_metni.yaz(synth_call, [geldigi], headline, specialist_core, digerleri=secilen['metinler'], istendi=True)
+                            if own:
+                                secilen['metinler'] = {**own, **secilen['metinler']}
+                                secilen['susan'].pop(geldigi)
+                        if decided and not secilen['metinler'] and all(why == yer_secimi.CIKMADI for why in secilen['susan'].values()):
+                            reviewed = False  # seçim okunamadı: sustu sayılmaz, 10 dakika sonra yeniden sorulur
         except Exception:
             pass
 
@@ -2939,14 +2978,34 @@ def _run_meczup_creative_pipeline(
         'tasari_frame': tasari_frame,
         'kurgu_angle': kurgu_angle,
         'social_copy': social_copy,
-        'metinler': metinler,
-        'uymayan': uymayan,
+        'secilen': secilen,
         'pipeline_trace': trace,
         'domain': domain,
     }
 
 
 DELIVERY_RETRY = timedelta(minutes=10)
+
+
+def _tek_kart(db, ev, pipe, skipped, *, work='', root=None, denetci=None):
+    """Bir haberin paylaşımı: Meczup'un seçtiği yerler ve her birinin metni tek kartta. Hiçbir yerde sözü yoksa boş."""
+    secilen = pipe['secilen']
+    marker = f"agenda_event:{ev['event_key']}"
+    silent = [*skipped, *secilen['susan'].items()]
+    yayin_plani.note_skips(db, skipped, 'gundem')
+    if not secilen['metinler']:
+        yer_secimi.sustu(db, marker, ev['title'], dict(silent))
+        return []
+    platforms = list(secilen['metinler'])
+    pipe['pipeline_trace'][-1]['note'] = ('Platformlar: ' + ', '.join(platforms) + '.' + (
+        ' Atlananlar: ' + '; '.join(f'{p} ({why})' for p, why in silent) + '.' if silent else ''))
+    sensitivity, _ = autonomy_policy.detect_sensitivity(f"{ev['title']} {ev['body'][:600]}")
+    return generate_post(db, {
+        'topic': (f"{ev['title']} ({studio.clip(ev['body'], 160)})" if ev['body'] else ev['title'])[:390],
+        'title': studio.clip(ev['title'], 108), 'platforms': platforms, 'secilen': secilen,
+        'source_kind': 'gundem_otomatik', 'sensitivity': sensitivity, 'work': work,
+        'source_evidence': f"{marker} · {ev['url']}"[:495], 'pipeline_trace': pipe['pipeline_trace'],
+    }, model_call=None, root=root, denetci=denetci).get('posts') or []
 
 
 def _deliver_route(db, ev, route, *, posts_left, pitches_left, platform, free_model_call=None,
@@ -2980,21 +3039,19 @@ def _deliver_route(db, ev, route, *, posts_left, pitches_left, platform, free_mo
             return out
         targets = [t for t in targets if t != 'is']
     if 'paylasim' in targets and posts_left > 0:
-        # Soru 5: varsayılan bütün platformlar, her biri kendi yapısında; konu orada konuşulmuyorsa (platform
-        # ajanının getirdiği gündem) ya da bu tür orada tutmadıysa atlanır. Platform gündeminden gelen bulgu
-        # en azından kendi platformunda konuşuluyor.
+        # ADR-041: platformlar adaydır; Meczup sözü olan yeri seçer. Bu tür orada tutmadıysa (L10) o yer sorulmaz. Konunun
+        # geldiği platform (kendi gündemi, L21) her zaman adaydır.
         import platform_gundem
-        platforms, skipped = platform_gundem.choose(db, f"{ev['title']} {ev['body'][:300]}", ref)
         own = route.get('platform') or ''
-        if own in studio.PLATFORMS and own not in platforms:
-            platforms.insert(0, own)
-            skipped = [(p, why) for p, why in skipped if p != own]
+        platforms, skipped = platform_gundem.choose(db, own)
+        if platform in platforms and own not in platforms:  # tek metin gelirse bağlı hesabın yeri
+            platforms.insert(0, platforms.pop(platforms.index(platform)))
         pipe = None
         if platforms:
             pipe = _run_meczup_creative_pipeline(
                 db, headline=ev['title'], excerpt=ev['body'], url=ev['url'], route_info=route_info,
                 platform=platforms[0], platforms=platforms, free_model_call=free_model_call, model_call_by_tier=model_call_by_tier,
-                specialist_core=core, decided_note=route['note'])
+                specialist_core=core, decided_note=route['note'], geldigi=own if own in platforms else '', now=ref)
             pending = not pipe.get('reviewed')
     # A16: öneri de model ister; paylaşım yazılmadan önce sorulur (yarım teslim ve kilit olmaz).
     pitch, sig_key = None, 'agenda:' + hashlib.sha256((ev['event_key'] + '|' + ev['url']).encode()).hexdigest()[:24]
@@ -3004,24 +3061,7 @@ def _deliver_route(db, ev, route, *, posts_left, pitches_left, platform, free_mo
         pending = not pitch.get('from_model')  # hiçbiri yazılmaz; yeniden denemede paylaşım iki kez açılmaz
     if 'paylasim' in targets and posts_left > 0:
         if pipe and pipe.get('reviewed') and not pending:
-            det_sens, _ = autonomy_policy.detect_sensitivity(f"{ev['title']} {ev['body'][:600]}")
-            trace = pipe['pipeline_trace']
-            skipped += [(p, pipe['uymayan'].get(p, 'oraya özgü bir metin çıkmadı')) for p in platforms if p not in pipe['metinler']]
-            platforms = [p for p in platforms if p in pipe['metinler']]
-            trace[-1]['note'] = ('Platformlar: ' + ', '.join(platforms) + '.' +
-                                 (' Atlananlar: ' + '; '.join(f'{p} ({why})' for p, why in skipped) + '.'
-                                  if skipped else ''))
-            for plat in platforms:
-                res = generate_post(db, {
-                    'topic': (f"{ev['title']} ({studio.clip(ev['body'], 160)})" if ev['body'] else ev['title'])[:390],
-                    'title': studio.clip(ev['title'], 108),
-                    'body': pipe['metinler'][plat], 'platform': plat,
-                    'source_kind': 'gundem_otomatik', 'sensitivity': det_sens, 'work': route['work'],
-                    'source_evidence': f"agenda_event:{ev['event_key']} · {ev['url']}"[:495],
-                    'pipeline_trace': trace,
-                }, model_call=None, root=root, denetci=free_model_call)
-                out['posts'].extend(res.get('posts') or [])
-            yayin_plani.note_skips(db, [(p, 'tutmadı') for p, why in skipped if 'tutmadı' in why], 'gundem')
+            out['posts'].extend(_tek_kart(db, ev, pipe, skipped, work=route['work'], root=root, denetci=free_model_call))
     if pitch and not pending:
         pid = studio.identifier()
         commentary = (f"{pitch['commentary']}\nMeczup süzgeci: {route['note']}\n"
@@ -3128,6 +3168,7 @@ def agenda_research_cycle(
         return None
 
     research_model_call = free_model_call or _pick_call('cheap')
+    import platform_gundem
     import studio_automation
 
     with database() as db:
@@ -3260,6 +3301,7 @@ def agenda_research_cycle(
             need_post = (
                 posts_today < max_posts_per_day
                 and not db.execute('SELECT 1 FROM character_posts WHERE source_evidence LIKE ?', (post_marker + '%',)).fetchone()
+                and not yer_secimi.susuldu(db, post_marker)
             )
             sig_key = 'agenda:' + hashlib.sha256((ev['event_key'] + '|' + ev['url']).encode()).hexdigest()[:24]
             # M24 (sahip, 6 Aralık: seçenek b): bağımsız öneri yalnız adı geçen esere bağlanır; yoksa eserden
@@ -3279,6 +3321,9 @@ def agenda_research_cycle(
             if source_event and not studio_automation.needs_read(db, source_event, ref.isoformat()):
                 need_post = need_pitch = False
             if need_post or need_pitch:
+                platforms, skipped = platform_gundem.choose(db) if need_post else ([], [])
+                if default_plat in platforms:
+                    platforms.insert(0, platforms.pop(platforms.index(default_plat)))
                 pipe = _run_meczup_creative_pipeline(
                     db,
                     headline=ev['title'],
@@ -3286,8 +3331,10 @@ def agenda_research_cycle(
                     url=ev['url'],
                     route_info=route_info,
                     platform=default_plat,
+                    platforms=platforms,
                     free_model_call=research_model_call,
                     model_call_by_tier=tier_call,
+                    now=ref,
                 )
                 if need_pitch and pipe['keep'] and pipe.get('reviewed'):  # A16: bu bulgunun bütün soruları yazmadan önce
                     pitch = _compose_research_pitch(ev['title'], ev['body'], ev['url'], route_info,
@@ -3300,23 +3347,11 @@ def agenda_research_cycle(
             # M5: Meczup süzgeci (model) çalışmadıysa paylaşım taslağı da bağımsız öneri de açılmaz — haber
             # başlığı kalıp metinle sahibe "Meczup süzgecinden geçti" diye gelmez.
             if need_post and pipe and pipe['keep'] and pipe.get('reviewed'):
-                det_sens, _ = autonomy_policy.detect_sensitivity(text_blob)
-                topic_for_post = f"{ev['title']} ({studio.clip(ev['body'], 160)})" if ev['body'] else ev['title']
-                res = generate_post(db, {
-                    'topic': topic_for_post[:390],
-                    'title': studio.clip(ev['title'], 108),
-                    'body': pipe['social_copy'],
-                    'platform': default_plat,
-                    'source_kind': 'gundem_otomatik',
-                    'sensitivity': det_sens,
-                    'work': target_work['id'] if target_work else '',
-                    'source_evidence': f"{post_marker} · {ev['url']}"[:495],
-                    'pipeline_trace': pipe['pipeline_trace'],
-                }, model_call=None, root=root, denetci=research_model_call)
-                if res.get('posts'):
+                made = _tek_kart(db, ev, pipe, skipped, work=target_work['id'] if target_work else '', root=root, denetci=research_model_call)
+                if made:
                     posts_today += 1
-                    result['posts_created'] += len(res['posts'])
-                    result['posts'].extend(res['posts'])
+                    result['posts_created'] += len(made)
+                    result['posts'].extend(made)
 
             # B) Independent specialist + Tasarı & Kurgu creative/study proposal -> trend_project_pitches -> Bugün & Phone
             if pitch:
@@ -3410,6 +3445,7 @@ def overview(db):
             p['pipeline_trace'] = json.loads(p.get('pipeline_trace') or '[]')
         except Exception:
             p['pipeline_trace'] = []
+    cards = yer_secimi.kartlar(db)  # haber başına tek onay
     cadence = [dict(r) for r in db.execute('SELECT * FROM character_cadence ORDER BY platform')]
     for c in cadence:
         c['formats'] = json.loads(c['formats'] or '[]')
@@ -3426,7 +3462,8 @@ def overview(db):
         pending_pitches = source_research.list_all_pending_pitches(db, limit=25)
     return {
         'posts': posts,
-        'pending_count': sum(1 for p in posts if p['state'] == 'pending_approval'),
+        'cards': cards,
+        'pending_count': len(cards),
         'cadence': cadence,
         'special_days': special_days,
         'upcoming_days': upcoming_special_days(db, days_ahead=30),

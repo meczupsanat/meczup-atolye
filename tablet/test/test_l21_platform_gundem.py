@@ -1,6 +1,5 @@
-"""L21 (soru 5): platform ajanları kendi platformlarının gündemini getirir; gündem paylaşımı varsayılan olarak bütün
-platformlara, her birinin yapısında gider; konu orada konuşulmuyorsa (veri varsa) ya da bu tür orada tutmadıysa
-o platform atlanır. Erişilemeyen platformda "konuşulmuyor" denmez."""
+"""L21 (soru 5), ADR-041: platform ajanları kendi platformlarının gündemini getirir ve o konu önce orada konuşulur; nerede
+konuşulacağını Meczup seçer (gündem bilgidir, yasak değil); bu tür orada tutmadıysa o platform sorulmaz."""
 import json
 import tempfile
 import unittest
@@ -64,17 +63,16 @@ class PlatformAgenda(unittest.TestCase):
         out = platform_gundem.cycle(atolye.database, self.data, http_call=http([], x_forbidden=True), now=NOW)
         self.assertIn('genel gündemle yetiniliyor', out['X'])
         with atolye.database() as db:
-            self.assertIsNone(platform_gundem.talked_on(db, 'X', 'Deprem', NOW))  # veri yok = atlama yok
+            self.assertEqual(platform_gundem.basliklar(db, 'X', NOW), [])
+            self.assertIn('X', platform_gundem.choose(db)[0])  # veri yok = atlama yok
 
-    def test_talked_on_and_choose(self):
+    def test_agenda_is_information_not_a_ban(self):
+        """59-f: konu orada konuşulmuyor diye platform elenmez; Meczup gündemi görür, yerini kendisi seçer."""
         platform_gundem.cycle(atolye.database, self.data, http_call=http([]), now=NOW)
         with atolye.database() as db:
-            self.assertTrue(platform_gundem.talked_on(db, 'YouTube', 'Kuantum şifreleme tartışması', NOW))
-            self.assertFalse(platform_gundem.talked_on(db, 'X', 'Kuantum şifreleme tartışması', NOW))
-            self.assertIsNone(platform_gundem.talked_on(db, 'Instagram', 'Kuantum', NOW))
-            picked, skipped = platform_gundem.choose(db, 'Kuantum şifreleme tartışması', NOW)
-        self.assertEqual(picked, ['YouTube', 'Instagram', 'TikTok'])
-        self.assertEqual(skipped, [('X', 'konu orada konuşulmuyor')])
+            self.assertEqual(platform_gundem.basliklar(db, 'X', NOW), ['#Futbol', 'Deprem'])
+            self.assertEqual(platform_gundem.choose(db), (['YouTube', 'Instagram', 'TikTok', 'X'], []))
+            self.assertEqual(platform_gundem.choose(db, 'X')[0][0], 'X')  # geldiği yer başta
 
     def test_platform_agenda_reaches_the_one_scan_once(self):
         platform_gundem.cycle(atolye.database, self.data, http_call=http([]), now=NOW)
@@ -111,11 +109,11 @@ class PlatformAgenda(unittest.TestCase):
                   'url': 'https://example.org/k', 'published': ''}
             out = character_engine._deliver_route(
                 db, ev, character_engine._route_row(db, 'e1'), posts_left=2, pitches_left=0, platform='X',
-                free_model_call=lambda p: json.dumps({'metinler': texts}, ensure_ascii=False), now=NOW)
+                free_model_call=lambda p: json.dumps({'metinler': {**texts, 'X': {'uymuyor': 'sözüm uzun'}}}, ensure_ascii=False), now=NOW)
             posts = {p['platform']: p for p in out['posts']}
-            self.assertEqual(set(posts), {'YouTube', 'Instagram', 'TikTok'})  # X'te konuşulmuyor
+            self.assertEqual(set(posts), {'YouTube', 'Instagram', 'TikTok'})
             trace = posts['YouTube']['pipeline_trace']
-            self.assertIn('Atlananlar: X (konu orada konuşulmuyor)', trace[-1]['note'])
+            self.assertIn('Atlananlar: X (sözüm uzun)', trace[-1]['note'])
             self.assertLessEqual(len(posts['Instagram']['body']), yayin_plani.LIMITS['Instagram'])
             self.assertEqual(posts['TikTok']['body'], texts['TikTok'])  # B7: her biri kendi metniyle
             self.assertEqual(db.execute("SELECT state FROM research_routes WHERE event='e1'").fetchone()[0], 'teslim')

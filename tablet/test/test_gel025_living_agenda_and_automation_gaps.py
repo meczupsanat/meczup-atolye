@@ -79,7 +79,7 @@ class Gel025LivingAgendaAndAutomationGapsTest(unittest.TestCase):
         ai_calls = []
         synth = character_engine.agenda_research_cycle(
             atolye.database,
-            model_call_by_tier=lambda tier, prompt: (ai_calls.append(tier) or '{"alaka":8,"title":"Akustik Gece Etüdü","commentary":"Sade akustik dalgadan esinle 1 dakikalık etüt önerisi.","option_a":"Müzisyen odasında akustik eskiz başlat","option_b":"Arşivle"}'),
+            model_call_by_tier=lambda tier, prompt: (ai_calls.append(tier) or '{"alaka":8,"title":"Akustik Gece Etüdü","commentary":"Sade akustik dalgadan esinle 1 dakikalık etüt önerisi.","option_a":"Müzisyen odasında akustik eskiz başlat","option_b":"Arşivle","social_copy":"Tek mikrofon, tek nefes."}'),
             now=datetime(2026, 12, 2, 10, 5, tzinfo=timezone.utc),
             root=atolye.asset_root(),
         )

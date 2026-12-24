@@ -175,7 +175,7 @@ function renderLivingAutomationSection(onReload, part = 'all') {
     ]);
     if (!details.isConnected) return;
     const posts = charData.posts || [];
-    const pendingPosts = posts.filter(p => p.state === 'pending_approval');
+    const pendingPosts = charData.cards || [];
     const comments = commentData.comments || [];
     const pendingComments = commentData.pending_count || 0;
     const allDays = charData.special_days || charData.upcoming_days || [];
@@ -429,53 +429,28 @@ function renderLivingAutomationSection(onReload, part = 'all') {
     if (!posts.length) {
       postsCard.append(element('p', 'Henüz bekleyen otomatik paylaşım yok. Özel günler yaklaştığında veya gündem kaynaklarından yeni başlıklar geldiğinde taslaklar buraya ve Bugün → Onay bekliyor kutuna düşer.', 'sub'));
     }
-    for (const p of posts.slice(0, 15)) {
+    for (const card of pendingPosts) {
+      // ADR-041: haber başına tek kart; metinler ve karar tek yerde açılır (Bugün'deki kartın aynısı).
       const item = element('article', '', 'studio-record');
-      if (p.state === 'pending_approval') item.dataset.card = 'paylasim-onayi';  // M4: S28 dokunuşu → güven (S1)
-      const sensBadge = p.sensitivity !== 'normal' ? ' · Hassas (' + p.sensitivity + ')' : '';
-      const stateTr = ({pending_approval: 'Onay bekliyor', approved: 'Onaylandı', meczup_approved: 'Meczup onaylı', rejected: 'Reddedildi'})[p.state] || p.state;
+      item.dataset.card = 'paylasim-onayi';  // M4: S28 dokunuşu → güven (S1)
+      item.append(element('strong', card.platforms.join(', ') + ' · ' + card.title + ' · Onay bekliyor'));
+      if (card.why) item.append(element('p', card.why, 'sub'));
+      item.append(studioButton('Aç', () => openTodayCharacterPost(card.id)));
+      postsCard.append(item);
+    }
+    for (const p of posts.filter(row => row.state !== 'pending_approval').slice(0, 15)) {
+      const item = element('article', '', 'studio-record');
+      const stateTr = ({approved: 'Onaylandı', meczup_approved: 'Meczup onaylı', rejected: 'Reddedildi'})[p.state] || p.state;
       item.append(
         element('strong', (SOCIAL_PROVIDER_LABELS[p.platform] || p.platform) + ' · ' + p.title + ' · ' + stateTr),
-        element('p', 'Hazırlayan: ' + p.agent + sensBadge, 'sub'),
+        element('p', 'Hazırlayan: ' + p.agent + (p.sensitivity !== 'normal' ? ' · Hassas (' + p.sensitivity + ')' : ''), 'sub'),
         element('p', p.body)
       );
-      if (p.state === 'pending_approval' && p.owner_reason) item.append(element('p', p.owner_reason, 'sub trust-reason'));
       if (p.state === 'meczup_approved') {
         const autoRow = element('p', '', 'sub trust-auto-item');
         autoRow.append(element('span', (p.auto_by_trust ? 'Güvenle gitti' : 'Meczup kuralıyla gitti') + ' · '),
           trustUndoButton('character_post', p.id, load));
         item.append(autoRow);
-      }
-      if (p.state === 'pending_approval') {
-        const sched = studioControl('input', {type: 'datetime-local'});
-        if (p.media_asset_id) {
-          const isMp4 = p.media_kind === 'mp4';
-          const fname = 'meczup-' + String(p.platform || 'kart').toLowerCase() + (isMp4 ? '-reels.mp4' : '-kart.svg');
-          item.append(
-            element('p', isMp4 ? '🎬 Kurgu 9:16 Reels MP4 otomatik hazırlandı.' : '🎨 Kurgu 9:16 Meczup görsel kartı otomatik hazırlandı (elle paylaşım için indir).', 'sub'),
-            studioButton(isMp4 ? 'Reels MP4 indir' : '9:16 Kartı indir', () => downloadWorkAsset(p.media_asset_id, fname))
-          );
-        }
-        const row = element('div', '', 'studio-actions-row');
-        row.append(
-          studioField('Zamanla (isteğe bağlı)', sched),
-          studioButton('✅ Onayla ve Takvime Al', async () => {
-            await api('/api/karakter-akisi', {
-              action: 'decide', id: p.id, decision: 'approve',
-              ...(sched.value ? {scheduled_for: new Date(sched.value).toISOString()} : {})
-            });
-            notify('Paylaşım onaylandı ve yayın takvimine alındı.');
-            await load();
-            if (onReload) await onReload();
-            if (typeof refreshToday === 'function') refreshToday(true);
-          }),
-          studioButton('✕ Reddet', async () => {
-            await api('/api/karakter-akisi', {action: 'decide', id: p.id, decision: 'reject'});
-            await load();
-            if (typeof refreshToday === 'function') refreshToday(true);
-          })
-        );
-        item.append(row);
       }
       postsCard.append(item);
     }
@@ -559,11 +534,41 @@ function renderLivingAutomationSection(onReload, part = 'all') {
   return details;
 }
 
-async function openTodayCharacterPost(postId) {
+// ADR-041: bir haberin bütün metinleri tek kartta, tek onay. Her platformun kutusu düzenlenir; işareti kalkan platforma gitmez.
+function paylasimMetinleri(card) {
+  const box = element('div', '', 'paylasim-metinleri');
+  const rows = card.posts.map(post => {
+    const name = SOCIAL_PROVIDER_LABELS[post.platform] || post.platform;
+    const body = studioControl('textarea', {rows: 4, maxLength: 3800, value: studioWithoutInternalNote(post.body)});
+    body.setAttribute('aria-label', name + ' metni');
+    const row = element('div', '', 'paylasim-metni');
+    const check = studioControl('input', {type: 'checkbox', checked: true});
+    if (card.posts.length > 1) {
+      const label = element('label', '', 'paylasim-yer');
+      label.append(check, element('strong', name));
+      check.addEventListener('change', () => { body.disabled = !check.checked; row.classList.toggle('cikti', !check.checked); });
+      row.append(label);
+    } else row.append(element('strong', name));
+    row.append(body);
+    if (post.media_asset_id && !document.body.classList.contains('phone')) {
+      const isMp4 = post.media_kind === 'mp4';
+      const fname = 'meczup-' + String(post.platform || 'kart').toLowerCase() + (isMp4 ? '-reels.mp4' : '-kart.svg');
+      row.append(studioButton(isMp4 ? 'Reels MP4 indir' : '9:16 Meczup Kartını indir', () => downloadWorkAsset(post.media_asset_id, fname)));
+    }
+    box.append(row);
+    return {post, body, check};
+  });
+  return {box, karar: () => ({
+    texts: Object.fromEntries(rows.filter(r => r.check.checked).map(r => [r.post.id, r.body.value.trim()])),
+    cikar: rows.filter(r => !r.check.checked).map(r => r.post.id)
+  })};
+}
+
+async function openTodayCharacterPost(cardId) {
   const charData = await api('/api/karakter-akisi');
-  const post = (charData.posts || []).find(p => p.id === postId);
+  const post = (charData.cards || []).find(c => c.id === cardId);
   if (!post) throw new Error('Paylaşım taslağı bulunamadı veya zaten işlendi.');
-  const panel = studioSection('Otomatik Paylaşım Onayı · ' + (SOCIAL_PROVIDER_LABELS[post.platform] || post.platform));
+  const panel = studioSection('Otomatik Paylaşım Onayı · ' + post.platforms.join(', '));
   const triadNote = post.used_core_triad ? ' · Araştırmacı ve Yazar birlikte' : '';
   const sensBadge = post.sensitivity !== 'normal' ? ' · Hassas (' + post.sensitivity + ')' : '';
   const card = element('article', '', 'studio-record');
@@ -572,10 +577,13 @@ async function openTodayCharacterPost(postId) {
     element('strong', post.title),
     element('p', 'Hazırlayan: ' + post.agent + triadNote + sensBadge, 'sub')
   );
+  if (post.why) card.append(element('p', post.why, 'paylasim-neden'));
+  if (post.gone.length) card.append(element('p', 'Güvenle gitti: ' + post.gone.join(', '), 'sub'));
   if (post.owner_reason) card.append(element('p', post.owner_reason, 'sub trust-reason'));
   const evidenceUrls = studioSourceUrls(post.source_evidence);
   if (evidenceUrls.length) card.append(studioSourceLine('Kaynak', evidenceUrls));
-  if (post.revision_note) card.append(element('p', 'Düzeltme isteğin: ' + post.revision_note, 'sub'));
+  const revision = post.posts.map(p => p.revision_note).find(Boolean);
+  if (revision) card.append(element('p', 'Düzeltme isteğin: ' + revision, 'sub'));
   if (Array.isArray(post.pipeline_trace) && post.pipeline_trace.length) {
     const trail = element('details', '', 'studio-record');
     const summarySteps = post.pipeline_trace.map(st => (st.step || '') + '. ' + (st.room || '')).join(' → ');
@@ -585,17 +593,7 @@ async function openTodayCharacterPost(postId) {
     }
     card.append(trail);
   }
-  if (post.media_asset_id) {
-    const isMp4 = post.media_kind === 'mp4';
-    const fname = 'meczup-' + String(post.platform || 'kart').toLowerCase() + (isMp4 ? '-reels.mp4' : '-kart.svg');
-    card.append(
-      element('p', isMp4
-        ? '🎬 Kurgu ajanı 9:16 Reels MP4 videoyu otomatik hazırladı; onaylayınca doğrudan zamanlanabilir.'
-        : '🎨 Kurgu ajanı 9:16 Meczup görsel kartını hazırladı (cihazda FFmpeg olmadığı için elle paylaşım olarak planlanır).', 'sub'),
-      studioButton(isMp4 ? 'Reels MP4 indir' : '9:16 Meczup Kartını indir', () => downloadWorkAsset(post.media_asset_id, fname))
-    );
-  }
-  const bodyEdit = studioControl('textarea', {rows: 6, maxLength: 3800, value: studioWithoutInternalNote(post.body)});
+  const metinler = paylasimMetinleri(post);
   const sched = studioControl('input', {type: 'datetime-local'});
   if (post.scheduled_for) {
     const dt = new Date(post.scheduled_for);
@@ -609,7 +607,7 @@ async function openTodayCharacterPost(postId) {
   row.append(
     studioButton('✅ Onayla ve Takvime Al', async () => {
       await api('/api/karakter-akisi', {
-        action: 'decide', id: post.id, decision: 'approve', body: bodyEdit.value.trim(),
+        action: 'decide', id: post.id, decision: 'approve', ...metinler.karar(),
         ...(sched.value ? {scheduled_for: new Date(sched.value).toISOString()} : {})
       });
       notify('Paylaşım onaylandı ve yayın takvimine alındı.');
@@ -618,10 +616,8 @@ async function openTodayCharacterPost(postId) {
     }),
     studioButton('↩ Düzeltme İste', async () => {
       if (!revNote.value.trim()) throw new Error('Nasıl bir düzeltme istediğini yaz.');
-      const changed = bodyEdit.value.trim() !== (post.body || '').trim();
       const revised = await api('/api/karakter-akisi', {
-        action: 'decide', id: post.id, decision: 'revise', note: revNote.value.trim(),
-        ...(changed ? {body: bodyEdit.value.trim()} : {})
+        action: 'decide', id: post.id, decision: 'revise', note: revNote.value.trim(), texts: metinler.karar().texts
       });
       notify(revised && revised.rewritten === false
         ? 'Düzeltme notun kaydedildi; metin bu kez kendiliğinden yeniden yazılamadı.'
@@ -636,7 +632,7 @@ async function openTodayCharacterPost(postId) {
     })
   );
   card.append(
-    studioField('Paylaşım metni (onay öncesi düzenleyebilirsin)', bodyEdit),
+    metinler.box,
     studioField('Yayın zamanı (isteğe bağlı)', sched),
     studioField('Düzeltme / ret notu', revNote),
     row

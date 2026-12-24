@@ -120,7 +120,8 @@ class GunlukNot(unittest.TestCase):
         db.execute("INSERT INTO social_accounts(id,provider,platform,mode,account_id,label,created,updated) VALUES('h','x','X','','h1','X','','')")
 
     def gun(self, day, asked):
-        made = character_engine.proactive_cycle(atolye.database, model_call=lambda p: asked.append(p) or 'Bugünün notu.', now=day)
+        made = character_engine.proactive_cycle(atolye.database, model_call=lambda p: asked.append(p) or json.dumps(
+            {'metinler': {'X': {'soz': 'bugünü', 'metin': 'Bugünün notu.'}}}), now=day)
         return [p for p in made if p['source_kind'].startswith(('gunluk', 'gundem'))]
 
     def test_konu_her_gun_ayni_degil(self):

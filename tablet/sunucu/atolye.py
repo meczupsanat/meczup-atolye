@@ -122,6 +122,7 @@ import dijital_urun
 import eposta_teslim
 import platform_metni
 import yayin_plani
+import yer_secimi
 import zamanli_is
 import aykiri_basari
 import yorum_madenciligi
@@ -2853,11 +2854,10 @@ def today_queue(db, work='', gemini=False):
             LEFT JOIN stopped_runs sr ON sr.run=c.run
             WHERE c.state IN ('awaiting_owner_approval','awaiting_owner','running')
             UNION ALL
-            SELECT 'character_post', id, '', title,
-                   CASE WHEN sensitivity!='normal' THEN 'Hassas onay bekliyor' ELSE 'Onay bekliyor' END,
-                   platform || ' · ' || agent || CASE WHEN owner_reason!='' THEN ' · ' || owner_reason ELSE '' END,
-                   NULLIF(scheduled_for, ''), created, 'approval'
-            FROM character_posts WHERE state='pending_approval'
+            SELECT 'character_post', COALESCE(NULLIF(card,''),id), '', title,
+                   CASE WHEN MAX(sensitivity!='normal') THEN 'Hassas onay bekliyor' ELSE 'Onay bekliyor' END,
+                   agent, NULLIF(scheduled_for, ''), MIN(created), 'approval'
+            FROM character_posts WHERE state='pending_approval' GROUP BY COALESCE(NULLIF(card,''),id)
             UNION ALL
             SELECT 'comment', id, '',
                    COALESCE(NULLIF(author, ''), 'İzleyici') || ': ' || substr(body, 1, 70),
@@ -2890,6 +2890,12 @@ def today_queue(db, work='', gemini=False):
             room, _, agent = str(item['detail']).partition(' · ')
             label = room_files.ROOM_NAMES.get(room, room)
             item['detail'] = f'{label} ({agent})' if agent and agent != label else label
+    # ADR-041: haber başına tek kart; satırda bütün platformlar ve onayın nedeni.
+    cards={c['id']:c for c in yer_secimi.kartlar(db)} if any(i['kind']=='character_post' for i in queue) else {}
+    for item in queue:
+        if item['kind']=='character_post' and item['id'] in cards:
+            card=cards[item['id']]
+            item['detail']=' · '.join(x for x in (', '.join(card['platforms']),card['agent'],card['owner_reason']) if x)
     # M15: sohbette kalan sorular Onay'a da düşer; plan bekleyen iş "Kuyrukta ve yürüyen" altında (karar istemez).
     asked=[{'kind':'chat_offer','id':q['id'],'work':q['work'],'work_title':q['work_title'],'title':q['title'],
             'status':q['question'],'detail':q['from'],'due':None,'created':q['created'],'lane':'approval',
@@ -3167,7 +3173,7 @@ class Handler(BaseHTTPRequestHandler):
                 pending_chains=[c for c in all_chains if c.get('state') in ('awaiting_owner_approval','awaiting_owner')]
                 active_chains=[c for c in all_chains if c.get('state') in ('running','in_progress','queued')]
                 char_info=character_engine.overview(db)
-                pending_posts=[p for p in char_info.get('posts',[]) if p.get('state')=='pending_approval']
+                pending_posts=char_info['cards']  # ADR-041: haber başına tek kart
                 pending_suggestions=[s for s in char_info.get('specialist_suggestions',[]) if s.get('state')=='proposed']
                 pending_pitches=source_research.list_all_pending_pitches(db,limit=25)
                 pending_skills=learning_loop.list_all_pending_candidates(db,limit=20)
@@ -4540,7 +4546,7 @@ class Handler(BaseHTTPRequestHandler):
                         denetci=(lambda prompt:call_free_research_model(prompt,purpose='Paylaşım denetimi')) if API_KEY else None)
                 if action=='decide':
                     rev_ai=(lambda prompt:ask_gemini(resolve_live_gemini_tier('standard'),prompt,purpose='Meczup Paylaşım Düzeltme')) if API_KEY else None
-                    return character_engine.decide_post(db,data,model_call=rev_ai,root=asset_root())
+                    return yer_secimi.karar(db,data,decide_post=character_engine.decide_post,model_call=rev_ai,root=asset_root())
                 if action=='cadence':
                     return character_engine.update_cadence(db,data)
                 if action=='special_day':
@@ -4647,7 +4653,7 @@ class Handler(BaseHTTPRequestHandler):
             with database() as db:
                 if kind=='character_post':
                     rev_ai=(lambda prompt:ask_gemini(resolve_live_gemini_tier('standard'),prompt,purpose='Meczup Paylaşım Düzeltme')) if API_KEY else None
-                    return character_engine.decide_post(db,data,model_call=rev_ai,root=asset_root())
+                    return yer_secimi.karar(db,data,decide_post=character_engine.decide_post,model_call=rev_ai,root=asset_root())
                 if kind=='comment':
                     return community_sync.decide_comment(db,DB.parent,data,send_live=bool(data.get('send_live',True)))
                 if kind=='publication':
@@ -6226,7 +6232,7 @@ class Handler(BaseHTTPRequestHandler):
                 ).fetchone()[0] if db.execute("SELECT 1 FROM sqlite_master WHERE name='hierarchy_chains'").fetchone() else 0
             )
             pending_char_posts = (
-                db.execute("SELECT COUNT(*) FROM character_posts WHERE state='pending_approval'").fetchone()[0]
+                db.execute("SELECT COUNT(DISTINCT COALESCE(NULLIF(card,''),id)) FROM character_posts WHERE state='pending_approval'").fetchone()[0]
                 if db.execute("SELECT 1 FROM sqlite_master WHERE name='character_posts'").fetchone() else 0
             )
             pending_comments = (

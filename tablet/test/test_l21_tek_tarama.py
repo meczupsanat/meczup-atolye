@@ -60,7 +60,7 @@ def filter_model(calls, notes=None):
                 return ('Faiz sabit kaldı; kısa vadede kur sakin.\n'
                         'ÖNGÖRÜ → varlık: usdtry · yön: yatay · ufuk: 7 gün · güven: düşük · gerekçe: karar beklenendi')
             return 'Geçiş yıllar sürecek; şimdiden konuşmak anlamlı.'
-        if '"social_copy"' in prompt:
+        if 'PLATFORM METİNLERİ' in prompt:
             return json.dumps({'social_copy': 'Şifrenin de bir ömrü var.', 'tasari_frame': 'Kısa düşünce.',
                                'kurgu_angle': 'Metin.'}, ensure_ascii=False)
         if '"option_a"' in prompt:
@@ -135,7 +135,7 @@ class OneScan(L21Base):
             self.assertNotIn('ÖNGÖRÜ →', route['deep'])
             self.assertIn('kayda geçti', route['deep'])
         self.assertFalse([c for c in calls if 'Ünlü oyuncu' in c and 'Bulgular:' not in c])
-        self.assertFalse([c for c in calls if '"alaka"' in c and 'social_copy' in c])
+        self.assertFalse([c for c in calls if '"alaka"' in c and 'PLATFORM METİNLERİ' in c])
 
         # İkinci tur: hepsi biliniyor, modele hiçbir şey gitmez; gündem döngüsü teslim edileni yeniden yapmaz.
         calls.clear()
@@ -180,7 +180,7 @@ class OneScan(L21Base):
         silent = {'on': True}
 
         def flaky(prompt):
-            if silent['on'] and '"social_copy"' in prompt:
+            if silent['on'] and 'PLATFORM METİNLERİ' in prompt:
                 return ''
             return model(prompt)
         character_engine.tasari_radar_cycle(atolye.database, force=True, fetcher=self.fetch([]), free_model_call=flaky,

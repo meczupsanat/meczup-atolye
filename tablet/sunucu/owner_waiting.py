@@ -227,7 +227,7 @@ def decisions(db):
             add('paket:' + row['run'], ROOM_LABELS.get(row['supervisor'], row['supervisor']) if direct else 'Meczup',
                 'Son paket: ' + chain_voice._goal_text(db, row['goal']))
     simple = (
-        ('character_posts', "state='pending_approval'", 'paylasim', 'Sosyal Medya', "'Paylaşım: ' || title"),
+        ('character_posts', "state='pending_approval' GROUP BY COALESCE(NULLIF(card,''),id)", 'paylasim', 'Sosyal Medya', "'Paylaşım: ' || title"),
         ('live_comments', "state='pending_approval'", 'yorum', 'Sosyal Medya', "'Yorum yanıtı: ' || substr(body,1,60)"),
         ('publication', "status='Onay bekliyor'", 'yayin', 'Sosyal Medya', "'Yayın: ' || title"),
         ('specialist_suggestions', "state='proposed'", 'uzman', 'Meczup', "'Uzman önerisi: ' || suggested_agent"),
@@ -238,7 +238,7 @@ def decisions(db):
     for table, where, prefix, source, title in simple:
         if not _has(db, table):
             continue
-        key_column = 'id'
+        key_column = "COALESCE(NULLIF(card,''),id)" if table == 'character_posts' else 'id'  # ADR-041: haber başına tek kart
         try:
             for row in db.execute(f'SELECT {key_column} AS k, {title} AS t FROM {table} WHERE {where} LIMIT 30'):
                 add(f"{prefix}:{row['k']}", source, row['t'])

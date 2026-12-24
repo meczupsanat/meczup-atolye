@@ -215,10 +215,12 @@ function phoneApprovalItems(data) {
 
   for (const post of data.character_posts || []) {
     add(post.created, phoneApprovalCard('Sosyal Medya → Meczup',
-      'Paylaşım · ' + (SOCIAL_PROVIDER_LABELS[post.platform] || post.platform) + ' · ' + post.title,
+      'Paylaşım · ' + post.platforms.join(', ') + ' · ' + post.title,
       post.owner_reason || 'Paylaşım onayı', body => {
-        body.append(element('p', post.body, 'phone-approval-text'), phoneRow(
-          studioButton('Onayla', () => phoneDecide('/api/telefon-karar', {kind: 'character_post', id: post.id, decision: 'approve'}, 'Paylaşım onaylandı.')),
+        const metinler = paylasimMetinleri(post);
+        if (post.why) body.append(element('p', post.why, 'phone-approval-text'));
+        body.append(metinler.box, phoneRow(
+          studioButton('Onayla', () => phoneDecide('/api/telefon-karar', {kind: 'character_post', id: post.id, decision: 'approve', ...metinler.karar()}, 'Paylaşım onaylandı.')),
           studioButton('Reddet', () => phoneDecide('/api/telefon-karar', {kind: 'character_post', id: post.id, decision: 'reject'}))));
       }, '', 'paylasim:' + post.id));
   }

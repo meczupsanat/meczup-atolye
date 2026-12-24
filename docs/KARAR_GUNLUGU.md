@@ -458,6 +458,23 @@ Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a
 **Etkilenen GEL, PR, sürüm ve test:** S16, S17, S29, M7, L14; PR #56; `test_c5_kabul.py`, `test_s16_kabul_sihirbazi.py`, `s16_kabul_browser.cjs`.
 **İlgili sonraki iş:** C16, C17, C18, A17.
 
+## ADR-041 — 2026-12-24 — Meczup nerede konuşacağını kendisi seçer; haber başına tek onay kartı
+**Durum:** Kodda.
+**Kararı veren:** Sahip (24 Aralık 2026): "Meczup'u yaşayan bir birey gibi düşünüyoruz"; "bazen aynı içerik birden fazla platforma da gidebilir… ama paylaşım dili aynı olmaz".
+**Bağlam / sorun:** Bir gündem haberi her platform için ayrı onay kartı açıyordu (üç haber, dokuz kart). Uymayan elenene kadar her konu her yere yazılıyor, özel gün ve günlük not eş platforma kendiliğinden gidiyordu. YouTube'un uzun listesi X'in gündemini taramanın dışında bırakıyordu; kelime eşleşmesi tutmayan konu X ve YouTube'dan kesin eleniyordu.
+**Karar:**
+1. **Seçim Meczup'undur (`yer_secimi.py`).** Gündem, özel gün ve günlük notta platformlar yalnız adaydır. Meczup her biri için "burada ne söyleyeceğim?"e ayrı cevap verir; cevabı yoksa ya da aynı sözü öteki yerde söylediyse orada susar. Bir yer, birkaçı ya da hepsi çıkabilir; hiçbiri varsayılan değildir. Yer ve metin tek model çağrısıdır. Hiçbir yerde sözü yoksa kart açılmaz, konu yeniden sorulmaz.
+2. **Neyi görerek seçer.** Konunun geldiği platformu, okunabilen gündemleri, son paylaşımlarını nereye yazdığını ve sahibin karttan çıkardığı yerleri. *(ADR-029 madde 6'daki "konunun konuşulmadığı platform atlanır" ve ADR-039 madde 6'daki "X'e yazılan Threads'e, Instagram'a yazılan Facebook'a da hazırlanır" geçti.)*
+3. **Platformun kendi gündemi korunur.** Oradan gelen konu önce orada konuşulur; seçim bunun üstüne gelir. Taramaya her platformdan sırayla başlık girer. Modelin okuyamadığı başlık bir sonraki turda yeniden sorulur.
+4. **Tek kart, tek onay.** Kartta seçimin nedeni tek satırdır; her platformun metni kendi kutusundadır. Sahip bir platformu çıkarır ya da metnini düzeltir. Görülmemiş metin taşıyan kart onaylanmaz.
+5. **Sahipten öğrenir.** Çıkarılan yer konunun türüyle not edilir. Meczup bunu ilk seferden itibaren görür; aynı tür aynı yerden üç kez arka arkaya çıkarılırsa orada önerilmez. Sahip o türü orada bir kez onaylarsa ya da altmış gün geçerse sayım sıfırlanır. Ölçülen tepki (L10) sürer.
+6. **Sahibin "paylaş" dediği iş** değişmedi: uyan her yere gider (ADR-039).
+**Gizlilik ve kapılar:** S2 listesi, dinî hüküm, kitap dizesi ve güven her metnin kendisine ayrı bakar; kart birleşti, denetim birleşmedi. Güvenle giden metin gider, takılan kartta kalır.
+**Alternatifler ve nedenleri:** Platform başına konu kuralı yazmak şablon olurdu; reddedildi. Yeri ayrı, metni ayrı sormak iki kat kota yakardı.
+**Risk ve bedeli:** Üç kez, altmış gün ve son on iki paylaşım Atölye'nin başlangıç ölçüleridir. Kart sohbetten yönetilemez; ekrandan ve telefondan açılır. Gerçek modelin seçimi, gerçek hesap ve cihaz denenmedi.
+**Etkilenen GEL, PR, sürüm ve test:** ADR-029, ADR-039, L10, L21; PR #56; `test_yer_secimi.py`, `paylasim_karti_browser.cjs`, `test_l21_platform_gundem.py`.
+**İlgili sonraki iş:** C16, C17, C18, A17.
+
 ## Yeni karar şablonu
 ```md
 ## ADR-0XX — YYYY-AA-GG — Başlık

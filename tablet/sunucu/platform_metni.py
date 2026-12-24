@@ -53,12 +53,18 @@ def ayikla(data, platforms, onceki=()):
         except ValueError:
             data = None
     low = {str(k).strip().lower(): v for k, v in data.items()} if isinstance(data, dict) else {}
-    seen = list(onceki)
+    seen, said = list(onceki), []
     for p in platforms:
         value = low.get(p.lower())
         if isinstance(value, dict) and value.get('uymuyor'):
             unfit[p] = ' '.join(str(value['uymuyor']).split())[:120].rstrip(' .')
             continue
+        if isinstance(value, dict):  # yerini Meczup seçti: "burada ne söyleyeceğim?" cevapsızsa ya da öteki yerde söylendiyse susar
+            soz, value = str(value.get('soz') or '').strip(), value.get('metin')
+            if not soz or any(yayin_plani.kopya_mi(soz, other) for other in said):
+                unfit[p] = 'aynı sözü öteki yerde söyledim' if soz else 'oraya ayrı bir sözüm yok'
+                continue
+            said.append(soz)
         text = value.strip() if isinstance(value, str) else ''
         if not text or any(yayin_plani.kopya_mi(text, other) for other in seen):
             again.append(p)

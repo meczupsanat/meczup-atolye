@@ -2,6 +2,7 @@
 
 Dört yer: aynı işin 2. ve 3. düzeltmesindeki Danışman · paylaşım hazırlama ve özel gün · yorum yanıtı · gündem taraması.
 """
+import json
 import sqlite3
 import threading
 import time
@@ -92,6 +93,8 @@ class KilitTest(unittest.TestCase):
         self.probe('model: ' + prompt[:60])
         if 'DİNÎ HÜKÜM DENETİMİ' in prompt:  # A8: onaysız gidecek yanıta bakılır (o da kilitsiz)
             return 'YOK'
+        if '"soz"' in prompt:  # ADR-041: yeri ve metni birlikte ister
+            return json.dumps({'metinler': {'X': {'soz': 'tek söz', 'metin': f'Model metni {self.calls}.'}}})
         return f'Model metni {self.calls}.'
 
     def rows(self, sql, *args):

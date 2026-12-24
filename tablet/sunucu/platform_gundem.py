@@ -12,13 +12,11 @@ getirir. Refleks (şablon değil):
   "konuşulmuyor" denmez (veri yok = atlama yok).
 * **Ölçme.** Okunan gündem başlıkları 48 saat tutulur; Araştırmacı'nın taramasına "platform gündemi" olarak katılır
   (aynı tek süzgeçten geçer). Gündem paylaşımının tepkisi L10'daki gibi platform ölçümünden okunur (tür: gündem).
-* **Kendini değiştirme.** Bir gündem paylaşımı için platformun gündeminde konu sözcükleri hiç geçmiyorsa o platform
-  atlanır; aynı tür orada üç kez tutmadıysa (L10 `weak`) atlanır, her beş atlamada bir yeniden denenir.
+* **Kendini değiştirme.** Aynı tür orada üç kez tutmadıysa (L10 `weak`) atlanır, her beş atlamada bir yeniden denenir. Konunun
+  platformun gündeminde geçmemesi artık atlama nedeni değil, Meczup'un seçerken gördüğü bilgidir (ADR-041, ``yer_secimi``).
 """
 from __future__ import annotations
 
-import json
-import re
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote, urlencode
 
@@ -36,8 +34,6 @@ NO_ACCESS = {
 }
 LOCATIVE = {'YouTube': 'YouTube’da', 'X': 'X’te'}
 PROVIDER = {'YouTube': 'youtube', 'X': 'x', 'Instagram': 'instagram', 'TikTok': 'tiktok', 'Threads': 'threads'}
-STOP = {'için', 'icin', 'olan', 'gibi', 'daha', 'kadar', 'üzerine', 'hakkında', 'yeni', 'bugün', 'bugun', 'ilk',
-        'nasıl', 'neden', 'with', 'from', 'that', 'this', 'about', 'your', 'have', 'will', 'video', 'resmi'}
 
 
 def initialize(db):
@@ -135,12 +131,14 @@ def cycle(database, data_dir, *, http_call=None, now=None, force=False):
 
 
 def items_for_radar(database, now=None):
-    """Araştırmacı'nın taramasına katılan platform gündemi (henüz verilmemiş en yeni başlıklar)."""
+    """Araştırmacı'nın taramasına katılan platform gündemi: henüz verilmemiş en yeni başlıklar, platformlardan sırayla (59-e: çok
+    başlıklı platform ötekini dışarıda bırakmaz)."""
     with database() as db:
         if not db.execute("SELECT 1 FROM sqlite_master WHERE name='platform_agenda'").fetchone():
             return []
-        rows = db.execute('SELECT * FROM platform_agenda WHERE given=0 ORDER BY seen DESC LIMIT ?',
-                          (RADAR_ITEMS,)).fetchall()
+        lists = [db.execute('SELECT * FROM platform_agenda WHERE given=0 AND platform=? ORDER BY seen DESC, rowid LIMIT ?',
+                            (platform, RADAR_ITEMS)).fetchall() for platform in READABLE]
+        rows = [rows[i] for i in range(RADAR_ITEMS) for rows in lists if i < len(rows)][:RADAR_ITEMS]
         for row in rows:
             db.execute('UPDATE platform_agenda SET given=1 WHERE platform=? AND title=?', (row['platform'], row['title']))
     return [{'key': 'platform:' + r['platform'] + ':' + r['title'], 'title': r['title'], 'url': r['url'],
@@ -148,25 +146,19 @@ def items_for_radar(database, now=None):
             for r in rows]
 
 
-def _words(text):
-    import work_context
-    return {w for w in re.findall(r'[a-z0-9]{4,}', work_context.folded(text or '')) if w not in STOP}
+def geri_ver(db, items):
+    """Meczup'un okuyamadığı (kota, tur payı) platform başlığı bir sonraki turda yeniden sorulur."""
+    for item in items:
+        if item.get('platform'):
+            db.execute('UPDATE platform_agenda SET given=0 WHERE platform=? AND title=?', (item['platform'], item['title']))
 
 
-def talked_on(db, platform, text, now=None):
-    """Bu konu o platformda konuşuluyor mu? Veri yoksa None (atlama yok); varsa True/False."""
-    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='platform_agenda_state'").fetchone():
-        return None
-    state = db.execute('SELECT ok FROM platform_agenda_state WHERE platform=?', (platform,)).fetchone()
-    if not state or not state['ok']:
-        return None
-    since = (_now(now) - KEEP).isoformat(timespec='seconds')
-    titles = [r['title'] for r in db.execute('SELECT title FROM platform_agenda WHERE platform=? AND seen>=?',
-                                             (platform, since))]
-    if not titles:
-        return None
-    mine = _words(text)
-    return any(mine & _words(t) for t in titles)
+def basliklar(db, platform, now=None, limit=8):
+    """Platformun okunan gündemi (yoksa boş)."""
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='platform_agenda'").fetchone():
+        return []
+    return [r['title'] for r in db.execute('SELECT title FROM platform_agenda WHERE platform=? AND seen>=? ORDER BY seen DESC, rowid LIMIT ?',
+                                           (platform, (_now(now) - KEEP).isoformat(timespec='seconds'), limit))]
 
 
 def status_line(db, platform):
@@ -177,14 +169,14 @@ def status_line(db, platform):
     return ('Gündem: ' + row['note']) if row else ''
 
 
-def choose(db, text, now=None):
-    """Gündem paylaşımının platformları: varsayılan hepsi; konu orada konuşulmuyorsa ya da bu tür orada tutmadıysa
-    atlanır. Döner: (platformlar, [(platform, neden)])."""
+def choose(db, own=''):
+    """Gündem paylaşımında Meczup'un önüne konan adaylar (seçim ``yer_secimi``'nde): bu tür orada tutmadıysa sorulmaz; konunun
+    geldiği platform (``own``) her zaman adaydır ve başta gelir. Döner: (platformlar, [(platform, neden)])."""
     import yayin_plani
     picked, skipped = [], []
     for platform in yayin_plani.hepsi(db):
-        if talked_on(db, platform, text, now) is False:
-            skipped.append((platform, 'konu orada konuşulmuyor'))
+        if platform == own:
+            picked.insert(0, platform)
         elif yayin_plani.weak(db, platform, 'gundem'):
             skipped.append((platform, 'bu tür orada tutmadı'))
         else:

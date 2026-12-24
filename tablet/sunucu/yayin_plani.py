@@ -31,7 +31,6 @@ AUDIO = ('.mp3', '.wav', '.m4a', '.ogg', '.flac', '.aac')
 LIMITS = {'X': 280, 'Threads': 500, 'Instagram': 2200, 'TikTok': 2200, 'YouTube': 5000, 'Facebook': 3800}
 # B7: kendi hesabı bağlıysa ve ayarı açıksa platformdur; X'in ya da Instagram'ın kopyası değil.
 IKINCI = {'Threads': 'threads', 'Facebook': 'facebook'}
-ESI = {'X': 'Threads', 'Instagram': 'Facebook'}  # Meczup'un kendi paylaşımında birine yazılan ötekine de (kendi metniyle) yazılır
 NEEDS = {'YouTube': ('video',), 'TikTok': ('video',), 'Instagram': ('video', 'image'),
          'X': ('video', 'image', 'text'), 'Threads': ('text',), 'Facebook': ('video', 'image', 'text')}
 NEED_WORDS = {('video',): 'video gerekir', ('video', 'image'): 'görsel ya da video gerekir'}
@@ -151,12 +150,8 @@ def acik(db, platform):
 
 
 def hepsi(db):
-    """Varsayılan platformlar."""
+    """"Paylaş" denen işin varsayılan platformları; Meczup'un kendi paylaşımında adaylar (``yer_secimi``)."""
     return [*studio.PLATFORMS, *(p for p in IKINCI if acik(db, p))]
-
-
-def esleriyle(db, platforms):
-    return list(dict.fromkeys([*platforms, *(ESI[p] for p in platforms if p in ESI and acik(db, ESI[p]))]))
 
 
 def _engagement(metrics):
