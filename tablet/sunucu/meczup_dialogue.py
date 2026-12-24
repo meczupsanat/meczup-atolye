@@ -88,7 +88,7 @@ def listing(db):
               WHERE state IN ('Kuyrukta','Çalışıyor','Onay bekliyor')""").fetchone()[0],
             "k4_direct_enabled":k4_direct,
             "policy":"Sohbet kendiliğinden görev açmaz; yalnız 2. kişi emir kipindeki bir iş talimatını (ya da Talimata çevir) Meczup başlatır ve tek dokunuşla geri alınır; talimata benzeyen öneri ve ricalarda önce sorar. K4 Katman 1 açıkken bağlı modelle doğrudan konuşulabilir; istersen önizleme kipi her zaman açıktır.",
-            "local_only":"Yerel kip metni ve kayıtları saklar; yapay zekâ yanıtı veya bir uzman işi üretmez.",
+            "local_only":"Model yokken Meczup kendi kaydından, kasasından ve açık kaynaktan cevap verir; bulamazsa söyler.",
             "unresolved_requests":[dict(row) for row in db.execute(
               """SELECT request_id,state,created,message,error FROM meczup_conversation_requests
                  WHERE state IN ('pending','uncertain')
@@ -171,8 +171,9 @@ def _request(data):
 def _turns(db, limit=8, max_answer_chars=900):
     # S9 (4 Aralık kullanıcı kararı): bildirim turları ekranda kalır ama modele giden geçmişe girmez;
     # gerçek sohbetin yerini kaplamasınlar (0 token, Meczup'un hafızası sohbetin kendisi).
+    # B9: "bakıp döneceğim" denen sorunun sonradan gelen cevabı da konuşmadır.
     turns=[dict(row) for row in db.execute("""SELECT message,answer,created,model FROM meczup_conversation
-       WHERE mode!='bildirim' ORDER BY created DESC,id DESC LIMIT ?""",(limit,))]
+       WHERE mode!='bildirim' OR model='donus' ORDER BY created DESC,id DESC LIMIT ?""",(limit,))]
     cleaned=[]
     for row in reversed(turns):
         ans=str(row.get('answer') or '')
@@ -184,7 +185,8 @@ def _turns(db, limit=8, max_answer_chars=900):
     return cleaned
 
 
-def context(db, data, root=None, env=None):
+def context(db, data, root=None, env=None, kural=''):
+    """``kural`` (B9): "bakıp döneceğim" denen soruya dönülürken istemin sonuna eklenen kural."""
     env=env or {}
     message=studio.field(data,'message',4000)
     shared=_checked_bool(data,'include_shared',False)
@@ -234,6 +236,10 @@ def context(db, data, root=None, env=None):
     import oda_verisi  # B10: gider, tahsilat, izlenme… sorulunca o odanın kaydı (önizlemeli kipte değişken satır girmez)
     before=next((t['message'] for t in reversed(history) if t['message']),'')
     records=oda_verisi.sohbet(db,message,before,sabit=data.get('k4_direct') is not True)
+    import hatirlama  # B5: eski konuşmalar ve bilgi kasası sohbette de
+    import modelsiz
+    past=hatirlama.sohbet(db,message,len(history))
+    vault=hatirlama.kasa_blogu(db,message,dosyalar=shared)
     work_like=False
     try:
         import meczup_intent  # iş isteğine benzeyen mesajda Meczup içeriği kendisi yazmaz, odaya sorar
@@ -268,7 +274,10 @@ def context(db, data, root=None, env=None):
       +(finance_desk.chat_rule()+"\n" if market else "")
       +(oda_verisi.SOHBET_KURALI+"\n" if records else "")
       +(anlama.SOHBET_KURALI+"\n" if brought else "")
+      +(hatirlama.KURAL+"\n" if past else "")
+      +(hatirlama.KASA_KURALI+"\n" if vault else "")
       +(niyet+"\n" if niyet else "")
+      +(kural+"\n" if kural else "")
       +json.dumps({'atölye_ve_ben':self_block,'önceki_meczup_sohbeti':history,
                    **({'izinli_ortak_çalışma_bağlamı':shared_data} if shared_data is not None else {}),
                    **({'kullanıcının_seçtiği_onaylı_planın_güncel_kayıtları':plan_data}
@@ -276,6 +285,9 @@ def context(db, data, root=None, env=None):
                    **({'piyasa_masasi':market} if market else {}),
                    **({'oda_kayitlari':records} if records else {}),
                    **({'getirdiğim_sonuç':brought} if brought else {}),
+                   **({'daha_önce_konuştuklarımız':past} if past else {}),
+                   **({'kasa':vault} if vault else {}),
+                   **({'bugün':modelsiz.bugun()} if data.get('k4_direct') is True else {}),
                    'yeni_mesaj':message},ensure_ascii=False,separators=(',',':'))
     )
     return {'message':message,'shared':shared,'with_plan':with_plan,
@@ -447,11 +459,3 @@ def attach_turn(db, work_title, names, detected, answer=None):
     db.execute('INSERT INTO meczup_conversation VALUES(?,?,?,?,?,?,?,?,?)',
                (identity, studio.identifier(), message, answer[:12000], 'local', 'Yerel', 0, '', studio.stamp()))
     return {'id': identity, 'reply': answer}
-
-
-def local_note(claim):
-    ctx=claim['context']
-    return ("Mesajını Meczup sohbetine kaydettim. Bu yerel kip gerçek bir yapay zekâ "
-            "sohbeti değildir; görev açmadım veya ajan çalıştırmadım. "
-            "Doğal dilde karşılıklı konuşmak için Gemini kipini seçebilirsin. "
-            "Kayıtlı eser ve işlerime Meczup’un Hafızası ekranından bakabilirsin.")

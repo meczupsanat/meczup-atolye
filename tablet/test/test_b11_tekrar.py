@@ -51,7 +51,8 @@ class Tekrar(unittest.TestCase):
         with Atolye() as a:
             self.assertTrue(a.ver(IS)[2])
             a.soyle('paylaş')
-            self.assertTrue(a.bekle(lambda: a.oku("SELECT 1 FROM meczup_conversation WHERE answer LIKE '%bağlantısını yazarsan%'"), 60))
+            # Soru, açık ekranın yoklamasıyla düşer; ekransız denemede yoklamayı deneme yapar (yoksa finans saatine kalıyordu).
+            self.assertTrue(a.bekle(lambda: a.api('/api/bugun') and a.oku("SELECT 1 FROM meczup_conversation WHERE answer LIKE '%bağlantısını yazarsan%'"), 60))
             self.assertTrue(a.ver('Taş ocakları üzerine kısa bir yazı yaz')[2])
 
     def test_suren_is_ikinci_kez_acilmaz(self):

@@ -35,7 +35,7 @@ class MeczupDialogueTest(unittest.TestCase):
             jobs=db.execute('SELECT COUNT(*) FROM company_jobs').fetchone()[0]
         result=self.api('/api/meczup-sohbet',self.chat())
         self.assertFalse(result['created_task'])
-        self.assertIn('yerel kip',result['reply'].lower())
+        self.assertIn('Buradayım',result['reply'])  # B9: kalıp not yerine kendi cevabı
         state=self.api('/api/meczup-sohbet')
         self.assertEqual(state['turns'][0]['message'],'merhaba')
         self.assertIn('görev',state['policy'])

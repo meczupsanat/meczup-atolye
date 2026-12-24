@@ -36,11 +36,11 @@ Durum sütunu iş bitince güncellenir. "Açık" = denemesi bugün kalıyor.
 | B2 | Ücretsiz kotadan sahibin payı ayrılsın |
 | B3 | Çelişkide sahibin kararı, resmî ve akademik kaynak haberin üstünde |
 | B4 | Meczup hatayı söylesin, pohpohlamasın |
-| B5 | Bilgi kasası sohbette de çalışsın |
+| B5 | Bilgi kasası ve eski konuşmalar sohbette de çalışsın. **Denemesi geçti, 24 Aralık (`test_b5_hafiza_sohbette.py`)** |
 | B6 | 17 başlangıç kararı kendiliğinden yüklensin |
 | B7 | Her platform kendi metnini alsın |
 | B8 | Önce kotasız dene. **Kuralın denemesi geçti, 23 Aralık (`test_b8_once_kendi_araci.py`)**; görsel kısmı (açık arşiv, çizim) 6. adımda, açık |
-| B9 | Model yokken soruya cevap |
+| B9 | Model yokken ve kota doluyken soruya cevap. **Denemesi geçti, 24 Aralık (`test_b9_modelsiz_cevap.py`)**; gerçek Vikipedi ve cihazda denenmedi |
 | B10 | Oda kendi verisi ve aracıyla çalışsın. **Denemesi geçti, 23 Aralık (`test_b10_oda_verisi.py`)**; gerçek hesapların verisiyle denenmedi |
 | B11 | Aynı bilgi için ikinci kez model harcanmasın. **Denemesi geçti, 23 Aralık (`test_b11_tekrar.py`)** |
 | B12 | Öğrenilen plan devreye girsin. **Denemesi geçti, 23 Aralık (`test_b12_ogrenilen_plan.py`)** |
@@ -83,7 +83,7 @@ Durum sütunu iş bitince güncellenir. "Açık" = denemesi bugün kalıyor.
 0. D1, D2, D5; sonra A16 ve A15.
 1. Önce A14, sonra A1–A13 ve C6: tek tasarım. Meczup önce hangi işten ve eserden söz edildiğini, sonra ne istendiğini anlar; emin değilse sorar; cevabında işin adını söyler.
 2. Önce B13, sonra C12, C4, B10–B12 ve B8'in kuralı.
-3. B5, B9.
+3. ~~B5, B9~~ (ADR-034).
 4. B1–B4.
 5. Ajan birleştirme, B6, B7, C1–C3, C5, C7, C13–C18, A17.
 6. B8'in görsel kısmı, C8, C11.

@@ -402,8 +402,9 @@ _ROWS = ('SELECT p.id,p.ref,p.yer,p.metin,p.dogrula,p.gecerli,k.tur,k.ad,k.url,k
          'ORDER BY puan LIMIT 120')
 
 
-def ara(db, soru, *, work='', room='', limit=HITS, now=None):
-    """Kasada bu işe uyan parçalar (0 token). Kapsamı ve korumayı kendisi uygular."""
+def ara(db, soru, *, work='', room='', limit=HITS, now=None, hepsi=False):
+    """Kasada bu işe uyan parçalar (0 token). Kapsamı ve korumayı kendisi uygular. ``hepsi`` (B5): Meczup sohbeti; ortak
+    havuzun tamamını görür, korunan eserin metni ona da çıkmaz."""
     stems = kokler(soru if isinstance(soru, str) else ' '.join(soru))
     if not stems or not _has(db, 'kasa_parca'):
         return []
@@ -413,6 +414,8 @@ def ara(db, soru, *, work='', room='', limit=HITS, now=None):
     # Eserin kendisi ve sınıfı · odanın kendi klasörü · herkese açık kaynak.
     scope = (f"COALESCE(a.work,k.work) IN ({marks}) OR (f.room IS NOT NULL AND f.room=?) "
              f"OR k.tur IN ({','.join('?' * len(PUBLIC_KINDS))})")
+    if hepsi:
+        scope = f'1 OR {scope}'
     args = (*mine, room, *PUBLIC_KINDS)
     if _fts(db):
         rows = db.execute(_ROWS.format(score='bm25(kasa_fts)', match='kasa_fts MATCH ? AND ', scope=scope,

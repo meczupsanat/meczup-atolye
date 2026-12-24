@@ -142,6 +142,8 @@ import agent_skills
 import oda_karti
 import oda_verisi  # B10
 import tekrar  # B11
+import hatirlama  # B5
+import modelsiz  # B9
 import guide_workspace
 import meczup_dialogue
 import meczup_self
@@ -763,6 +765,7 @@ def initialize():
     autonomy_policy.set_paid_gemini(bool(API_KEY_PAID))
     with database() as db:
         kota_saati.initialize(db)
+        modelsiz.initialize(db)
         _restore_free_key_billing(db)
     model_gateway.restore(DB.parent)
     mcp_tools.restore(DB.parent)
@@ -2979,6 +2982,26 @@ class Handler(BaseHTTPRequestHandler):
     def reply(self, status, data):
         self.respond(status, json.dumps(data, ensure_ascii=False).encode())
 
+    def modelsiz_cevap(self, data, claim, neden, intent, pasted):
+        """B9: model yokken ya da kota doluyken Meczup'un cevabı → (metin, niyet, sonra dönülecek mi)."""
+        message = data.get('message', '')
+        history = claim['context']['history']
+        with database() as db:
+            status = episode_status.local_reply(db, asset_root(), message)
+            donebilir = bool(autonomy_policy.get_policy(db).get('layer1_auto', True)) and (
+                neden == 'yok' or data.get('k4_direct') is True)  # her gönderimi önizleyen sahibin sorusu kendiliğinden gitmez
+        if status:
+            return status, intent, False
+        if data.get('auto_intent') is True and not pasted and intent and (  # "yazar mısın": Meczup önce sorar (3 Aralık kararı)
+                intent['kind'] == 'ask' or intent.get('belirsiz') and not modelsiz.soru_mu(message) and modelsiz.is_gibi(message)):
+            if intent['kind'] == 'chat':  # A13: kural emin değil, soracak model de yok
+                with database() as db:
+                    intent = {**intent, 'kind': 'ask', 'work': meczup_routing.chat_binding(db)['context_work'], 'reason': anlama.MODEL_NEDENI}
+            return 'Bunu iş olarak başlatayım mı?', intent, False
+        found = modelsiz.cevap(database, message, neden, onceki=next((t['message'] for t in reversed(history) if t['message']), ''),
+                               dosyalar=claim['context']['shared'], yapistirilan=bool(pasted), donebilir=donebilir)
+        return found['metin'], intent, found['sakla']
+
     def stream_reply(self, run):
         """M13: cevap akışı. Satır satır JSON: {"delta": "..."} parçaları, sonda {"done": sonuç} ya da {"error": …}.
         Model cevabı gelirken ilk kelime ekranda görünür; kayıt ve muhasebe normal yoldakiyle aynıdır."""
@@ -4878,6 +4901,7 @@ class Handler(BaseHTTPRequestHandler):
             if paid:
                 with database() as db:
                     stopped_runs.wake_model_waits(db)  # A9: kitap metni için bekleyen iş hemen sürer
+                    modelsiz.uyandir(db)
             WAKE.set()
             return {'paid_enabled': bool(paid), 'paid_remembered': GEMINI_PAID_REMEMBERED}
         if path == '/api/gemini-oturum':
@@ -4910,6 +4934,7 @@ class Handler(BaseHTTPRequestHandler):
             if key:
                 with database() as db:
                     stopped_runs.wake_model_waits(db)  # L4: modelsiz bekleyen işler hemen sürer
+                    modelsiz.uyandir(db)  # B9: "bakıp döneceğim" denen sorular da
             WAKE.set()
             if key:
                 try:
@@ -5247,7 +5272,9 @@ class Handler(BaseHTTPRequestHandler):
                 if data.get('auto_intent') is True and not cmd_reply:  # B11: "yenisini hazırlayayım mı?" · "işlerim ne durumda?"
                     with database() as db:
                         again = tekrar.cevap(db, data.get('message', ''))
-                        cmd_reply = 'Tamam, eldeki kalsın.' if again == 'hayır' else tekrar.durum(db, data.get('message', ''))
+                        cmd_reply = 'Tamam, eldeki kalsın.' if again == 'hayır' else (
+                            tekrar.durum(db, data.get('message', '')) or modelsiz.takvim(data.get('message', ''))
+                            or modelsiz.birak(db, data.get('message', '')))
                 if data.get('auto_intent') is True and not cmd_reply and not again:  # L10 (K5): sonuç komutu açık sorudan önce
                     result_act = self.result_command_first(data.get('message', ''), 'meczup')
                 if not cmd_reply and not result_act:  # M18: Meczup'un ajan adına sorduğu ihtiyaca / oda önerisine doğal cevap (0 token)
@@ -5320,8 +5347,8 @@ class Handler(BaseHTTPRequestHandler):
                                 result_act, intent = {**unsure, 'kind': 'sor', 'yeni': True}, None
                 launched = None
                 model_answered = False
-                known = ''
-                if mode in ('gemini', 'gateway') and not (cmd_reply or result_act or repeat or offer or pasted) and (
+                known = kapali = donus = ''
+                if not (cmd_reply or result_act or repeat or offer or pasted) and (
                         not intent or intent['kind'] == 'chat'):
                     with database() as db:
                         known = tekrar.soru(db, data.get('message', ''))
@@ -5377,16 +5404,23 @@ class Handler(BaseHTTPRequestHandler):
                     answer = known
                     claim = {**claim, 'model': tekrar.KAYITTAN}
                 elif mode=='gemini':
-                    with gemini_output_limit(MECZUP_CHAT_OUTPUT), paid_scope('meczup'):  # L5: kota bitince Meczup'un payı
-                        answer=ask_gemini(model,claim['context']['prompt'],subject=claim['request_id'],purpose='Meczup serbest sohbet')
-                    model_answered = True
+                    try:
+                        with gemini_output_limit(MECZUP_CHAT_OUTPUT), paid_scope('meczup'):  # L5: kota bitince Meczup'un payı
+                            answer=ask_gemini(model,claim['context']['prompt'],subject=claim['request_id'],purpose='Meczup serbest sohbet')
+                        model_answered = True
+                    except (GeminiHTTPError, RuntimeError) as exc:  # B9: kota dolu, ağ yok…: hata yerine kendi bildiğiyle cevap
+                        kapali = modelsiz.kapali(exc)
+                        if not kapali:
+                            raise
                 elif mode=='gateway':
                     answer=model_gateway.call(database,gateway['id'],claim['context']['prompt'],
                         subject=claim['request_id'],expected_version=gateway['version'])
                     model_answered = True
                 else:
-                    with database() as db:
-                        answer=episode_status.local_reply(db,asset_root(),data['message']) or meczup_dialogue.local_note(claim)
+                    kapali = modelsiz.KIP if API_KEY or API_KEY_PAID else 'yok'
+                if kapali:
+                    answer, intent, donus = self.modelsiz_cevap(data, claim, kapali, intent, pasted)
+                    claim = {**claim, 'model': tekrar.KAYITTAN}
                 if model_answered and isinstance(answer, str):  # A1–A3, A13: kural emin değildi, modele soruldu
                     answer, wish = anlama.modelden(answer)
                     wish = wish if claim['context']['niyet'] and data.get('auto_intent') is True else ''
@@ -5415,6 +5449,10 @@ class Handler(BaseHTTPRequestHandler):
                                                     shown_result=bool(result_act and result_act['kind'] == 'show'
                                                                       or repeat and repeat['round'] is not None))
                     sohbet_eylem.remember(db, 'meczup', done['id'], actions)
+                    if donus:
+                        modelsiz.sakla(db, done['id'], data.get('message', ''), dahil=claim['context']['shared'])
+                    elif model_answered:
+                        modelsiz.cevaplandi(db, data.get('message', ''))
                     if launched and offer:
                         meczup_intent.accept(db, offer['turn'])
                         anlama.ogren_istek(db, offer['goal'], 'iş')
@@ -6591,6 +6629,8 @@ def kasa_tick(stop=None):
             is_siniflari.tur(db)
         with database() as db:
             kitap_metni.kitap(db)  # kitabın dosyası burada okunur; ilk model çağrısı onu beklemez
+        with database() as db:
+            hatirlama.hazirla(db)  # B5: eski konuşmalar da
         return bilgi_kasasi.tur(database, asset_root(), stop=stop)
     except (sqlite3.Error, OSError, ValueError, RuntimeError) as exc:
         background_failure('Bilgi kasası', exc, location='research_worker')
@@ -7115,10 +7155,41 @@ def personal_worker(stop=None):
             oda_verisi.ara_haber(database,asset_root())
         except (sqlite3.Error,OSError,ValueError,RuntimeError) as exc:
             background_failure('Oda kaydı', exc, location='personal_worker')
+        try:  # B9: "bakıp döneceğim" denen sorunun cevabı, model açılınca aynı sohbete
+            soru_tick()
+        except (sqlite3.Error,OSError,ValueError,RuntimeError) as exc:
+            background_failure('Bekleyen sorular', exc, location='personal_worker')
         suno_tick()
         dub_tick()
         kurgu_tick()
         stop.wait(1)
+
+
+def soru_tick():
+    """B9: vakti gelen bekleyen soruyu Meczup'un sohbet modeline sorar (sohbetle aynı kapılar, aynı pay). Model kapalıysa
+    soru sırada kalır."""
+    with database() as db:
+        if not modelsiz.bekliyor(db):
+            return False
+
+    def sor(soru, dahil, kural):
+        with database() as db:
+            if not (API_KEY or API_KEY_PAID) or not autonomy_policy.get_policy(db).get('layer1_auto', True):
+                return None
+            model = meczup_chat_model()
+            ctx = meczup_dialogue.context(db, {'message': soru, 'include_shared': dahil, 'mode': 'gemini', 'k4_direct': True},
+                                          asset_root(), {**meczup_env(), 'model': model}, kural)
+        try:
+            with gemini_output_limit(MECZUP_CHAT_OUTPUT), paid_scope('meczup'):
+                text = ask_gemini(model, ctx['prompt'], subject='bekleyen-soru', purpose='Meczup serbest sohbet · dönüş')
+        except (GeminiHTTPError, RuntimeError) as exc:
+            if modelsiz.kapali(exc):
+                return None
+            raise
+        text = sohbet_eylem.parse_tags(anlama.modelden(text)[0])[0]  # yalnız cevap: gizli kayıt ve iş satırı uygulanmaz
+        with database() as db:
+            return meczup_self.screen_text(finance_desk.plain(text, db))
+    return modelsiz.don(database, sor)
 
 
 def final_read_cycle():

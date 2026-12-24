@@ -139,28 +139,53 @@ def cevap(db, message):
 _YENIDEN = _iz('yeniden tekrar düşün düşünür müsün')  # "yeniden düşün, …": son söylediği geçerlidir
 
 
+def ozel(db, message):
+    """Söz kişiye, konuşmanın gidişine, Atölye'nin kaydına, bir esere ya da zamana mı bağlı? (genel bilgi sorusu değil)"""
+    low = work_context.folded(message or '')
+    if _BAGLI.search(low) or _HALI.search(re.sub(r'\bne ise yarar\b', '', low)) or len(str(message)) > 300 \
+            or any(_KISI.fullmatch(w) for w in re.findall(r'\w+', low)) or _degisen(db, message):
+        return True
+    return any(len(t) > 3 and t in low for t in (work_context.folded(r[0]) for r in db.execute('SELECT title FROM works'))) \
+        or bool(anlama.an(message, anlama.isler(db))['bulunan'])  # bir eseri ya da getirdiği işi soruyor
+
+
 def soru(db, message, now=None):
     """Meczup'un bu soruya daha önce verdiği cevap ya da ''. Kayda, zamana, konuşmanın gidişine bağlı soru her seferinde
     yeniden cevaplanır; "bilmiyorum" denen ve soruyla biten cevap da."""
     low = work_context.folded(message or '')
     mark = _iz(message)
-    if not _SORU.search(low) or _BAGLI.search(low) or _HALI.search(re.sub(r'\bne ise yarar\b', '', low)) or len(str(message)) > 300 \
-            or any(_KISI.fullmatch(w) for w in re.findall(r'\w+', low)) or len(mark) < 2 or _degisen(db, message):
+    if not _SORU.search(low) or len(mark) < 2 or ozel(db, message):
         return ''
-    if any(len(t) > 3 and t in low for t in (work_context.folded(r[0]) for r in db.execute('SELECT title FROM works'))) \
-            or anlama.an(message, anlama.isler(db))['bulunan']:
-        return ''  # bir eseri ya da getirdiği işi soruyor
+    found = _verilen(db, mark, now)
+    return f"{found[0]}\n\n(Bunu {ne_zaman(found[1], now)} de konuşmuştuk; cevabım aynı. İstersen yeniden düşünürüm.)" if found else ''
+
+
+def eski_cevap(db, message, now=None):
+    """B9: model yokken aynı soruya daha önce verdiği cevap, görüş olsa da ("en güzel ışık hangisi?"); zamana ve kayda bağlı
+    olan hariç. Gününü söyler, bugün düşünülmüş gibi sunmaz."""
+    mark = _iz(message)
+    found = _verilen(db, mark, now) if len(mark) >= 2 and not _degisen(db, message) \
+        and not anlama.gosteriyor(message) and not _HALI.search(work_context.folded(message or '')) else None
+    return f"{found[0]}\n\n(Bunu {ne_zaman(found[1], now)} de sormuştun; o zaman böyle demiştim.)" if found else ''
+
+
+def _verilen(db, mark, now=None):
+    """Aynı söze modelin verdiği son cevap ve günü; "bilmiyorum" denen, soruyla biten ya da işe dönen söz sayılmaz (None)."""
     since = ((now or datetime.now(timezone.utc)) - timedelta(days=SORU_GUN)).isoformat(timespec='microseconds')
-    for r in db.execute("SELECT id,message,answer,model,created FROM meczup_conversation WHERE mode IN ('gemini','gateway') AND created>=? "
-                        "AND model NOT IN ('sonuc',?) ORDER BY created DESC LIMIT 3000", (since, KAYITTAN)):
+    said = db.execute("SELECT id,message,answer,model,created FROM meczup_conversation WHERE mode IN ('gemini','gateway') AND created>=? "
+                      "AND model NOT IN ('sonuc',?) ORDER BY created DESC LIMIT 3000", (since, KAYITTAN)).fetchall()
+    if chain_keeper._has(db, 'bekleyen_soru'):  # B9: "bakıp döneceğim" deyip sonradan verdiği cevap
+        said = sorted([*said, *db.execute("SELECT turn AS id,soru AS message,cevap AS answer,'' AS model,created FROM bekleyen_soru WHERE durum='dondu' "
+                                          "AND cevap!='' AND created>=?", (since,))], key=lambda r: r['created'], reverse=True)
+    for r in said:
         if _iz(r['message']) - _YENIDEN != mark:
             continue
         answer = str(r['answer'] or '').strip()
         if len(answer) < 20 or answer.endswith('?') or _BILMIYOR.search(work_context.folded(answer)) or db.execute(
                 'SELECT 1 FROM meczup_chat_launches WHERE turn=?', (r['id'],)).fetchone():
-            return ''
-        return f"{answer}\n\n(Bunu {ne_zaman(r['created'], now)} de konuşmuştuk; cevabım aynı. İstersen yeniden düşünürüm.)"
-    return ''
+            return None
+        return answer, r['created']
+    return None
 
 
 KAYITTAN = 'Kayıttan'  # `model` sütunu: cevap modelden değil

@@ -413,6 +413,79 @@ def sohbet(db, message, onceki='', *, sabit=False):
     return out or None
 
 
+# ------------------------------------------------------------------ model yokken sorulan soru (B9)
+
+_SORULAN = (  # sorunun sözü → odanın hangi bölümü
+    ('ledger', r'tahsil\w*|alacag\w*|alacak(?!aran)\w*|bize (?:kim\w* )?(?:odeme|borc)\w*|kim\w* (?:bize )?borclu|(?:kim\w* |bize )+ode\w*|yatir\w*', ('Bekleyen tahsilat', 'Kapanan')),
+    ('ledger', r'borc\w*|ode(?:me|yece|nece|di|n)\w*|fatura\w*', ('Bekleyen ödeme', 'Kapanan')),
+    ('ledger', r'harca\w*|gider\w*|masraf\w*|ne (?:kadar )?ver\w*', ('Giderler, ay ay', 'Son giderler')),
+    ('ledger', r'butce\w*', ('Eser bütçeleri', 'Yapay zekâ')), ('ledger', r'kazan\w*|gelir\w*', ('Kampanya geliri', 'Kapanan')),
+    ('social', r'(?:ne|neler|hangi\w*) .*paylastik|son paylas\w*|paylasildi\w*', ('Son paylaşımlar',)),
+    ('social', r'gundem\w*|konusul\w*', ('Platformda konuşulanlar',)), ('social', r'paylas\w*|yayin\w*|takvim\w*|gonderi\w*', ('Paylaşım takvimi',)),
+    ('mail', r'gelen\w*|posta (?:var|geldi)', ('Gelen kutusu',)))
+_AY_SOZU = (('bu ay', 0), ('gecen ay', 1))
+# Başka anlamı da olan sözler ("kaça kadar", "kaç kişi", "paranın tarihi"): kayda ancak bizden söz edilince bakılır.
+_ZAYIF = re.compile(r'\b(?:kaca(?: kadar)?|kac kisi\w*|para\w*|ne (?:kadar )?ver\w*|takvim\w*|gonderi\w*|yayin\w*|gundem\w*|teklif\w*|posta\w*|reklam\w*|vade\w*|'
+                    r'fatura\w*|begeni\w*|istatisti\w*|performans\w*|abone\w*|takipci\w*|sponsor\w*|kazan\w*|gelir\w*|ode(?:me|n|r)\w*|borc\w*)\b')
+_BIZIM = re.compile(r'\b(?:\w+(?:[dt][iu]k|[iu]yoruz|[ae]c[ae]giz|[iu]m[iu]z\w*|m[iu]z|l[ae]rim\w*)|biz\w*|bekleyen\w*|bu (?:ay|hafta)\w*|gecen (?:ay|hafta)\w*|'
+                    r'yarin\w*|bugun\w*|dun\w*|son|yeni|gelen|planli|kimin|kime|video(?:lar)?\w*|kampanya\w*|kanal\w*|hesap\w*|var m[iu])\b')
+
+
+def _ay_satiri(lines, low):
+    """Ay ay giderden sorulan ay; o ayın kaydı yoksa bunu söyler."""
+    from datetime import timedelta
+    back = next((n for said, n in _AY_SOZU if re.search(r'\b' + said, low)), None)
+    if back is None:
+        return lines
+    day = _bugun() if not back else _bugun().replace(day=1) - timedelta(days=1)
+    name = _ay(day.isoformat()[:7])
+    return [x for x in lines if x.startswith(name)] or [f'{name}: kayıt yok']
+
+
+def soruya(db, message, onceki=''):
+    """Kayda bakan soru ("bu ay ne kadar harcadık?", "bekleyen tahsilat var mı?") → odanın kaydındaki satırlar, hangi odadan
+    geldiğiyle. Kaydı ilgilendirmeyen soru ''; ilgilendiriyor ama kayıt yoksa bunu söyler. Meczup yorum eklemez."""
+    import room_files
+    low = _kat(re.sub(r"['’]\w+", ' ', str(message)))
+    rooms, soz = konusu(db, message), low
+    import hatirlama
+    own = [s for s in hatirlama.aranan(message) if s not in ('kecen', 'ay', 'hafta', 'yil', 'toplam', 'pukun')]
+    if not rooms and onceki and len(low.split()) <= 6 and len(own) <= 1 and _SURUYOR.match(low):  # "peki geçen ay?"
+        rooms, soz = konusu(db, onceki), _kat(onceki) + ' ' + low
+    named = [w for _, words in _adlar(db) for w in words if any(s.startswith(w) for s in low.split())]
+    if not rooms or re.search(r'\b(?:nedir|ne demek\w*|kimdir|ne ise yarar|nasil \w+[iu]l[iu]r)\b', low) and not _BIZIM.search(low):
+        return ''  # "reklam nedir": kayıt değil bilgi sorusu
+    if named and not konusu(db, message, adlar=False):  # yalnız ad geçiyor: "haber var mı" kayda bakar, "müdürü kim" bakmaz
+        rest = [s for s in hatirlama.aranan(message) if not any(hatirlama.gecer(s, hatirlama._kelimeler(n)) for n in named)
+                and not re.match(r'hap[ei]r|durum|otel|sirket|yayine|is$|ne$', s)]
+        if rest:
+            return ''
+    if not named and not _BIZIM.search(soz) and not konusu(db, _ZAYIF.sub(' ', soz)):
+        return ''
+    out = []
+    for room in rooms[:2]:
+        found = bolumler(db, room)
+        wanted = next((parts for r, pattern, parts in _SORULAN if r == room and re.search(r'\b(?:' + pattern + r')\b', soz)), None)
+        shown = {t: rows for t, rows in found.items() if not wanted or t.startswith(wanted)}
+        if named:
+            only = {t: [x for x in rows if any(k.startswith(tuple(named)) for k in _kat(x).split())] for t, rows in found.items()}
+            shown = {t: rows for t, rows in only.items() if rows} or shown
+        blocks = []
+        asked = room == 'analysis' and next((w for w in ('abone', 'begeni', 'yorum') if re.search(r'\b' + w, low)), '')
+        if asked:  # "kaç abonemiz var": aboneyi söylemeyen ölçüm cevap değildir
+            shown = {t: [x for x in rows if asked in _kat(x)] for t, rows in shown.items()}
+            shown = {t: rows for t, rows in shown.items() if rows}
+        for title, rows in shown.items():
+            rows = _ay_satiri(rows, low) if title.startswith('Giderler, ay ay') else rows
+            if title == 'Son giderler' and re.search(r'\bgecen ay\b', low):
+                continue
+            blocks.append(f'{title}:\n' + '\n'.join('- ' + x for x in rows[:8]))
+        name = room_files.ROOM_NAMES[room]
+        what = f' ({", ".join(wanted[:1]).lower()})' if wanted else ''
+        out.append('\n'.join(blocks[:3]) + f'\n({name} kaydı · {_gun(_bugun().isoformat())})' if blocks else f'{name} kaydında bununla ilgili bir şey yok{what}.')
+    return '\n\n'.join(out)
+
+
 # ------------------------------------------------------------------ önce kendi aracın (B8'in kuralı)
 
 AJAN = {'ledger': 'Bütçe Takipçisi', 'analysis': 'Performans Analisti', 'finance': 'Makro Analist', 'social': 'Sosyal Medya Koordinatörü'}

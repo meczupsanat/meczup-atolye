@@ -400,3 +400,8 @@ Mevcut kişisel oda/iş/teslim çalıştırıcısına kaynak ve sözlük kimlikl
 - **Kişisel Atölye'de gerçek değişiklik:** her oda işe kendi kaydıyla başlar; model yokken elindekini getirir; aynı iş ve aynı soru ikinci kez modele gitmez; öğrenilen plan devreye girer; kaydı istemekten ibaret iş modelsiz yapılır.
 - **Ticari ürün için olası değer (yalnız fikir):** Model çekilince de işe yarayan, kullanıldıkça daha az model harcayan odalar.
 - **Ticari kod durumu:** YAPILMADI.
+
+### 2026-12-24 — Hafıza sohbette, modelsiz cevap: B5, B9 (ADR-034, PR #56)
+- **Kişisel Atölye'de gerçek değişiklik:** Meczup eski konuşmaları ve bilgi kasasını sohbette görür; model yokken ve kota doluyken kendi kaydından, rakamdan, kasadan ve açık kaynaktan cevap verir; bulamazsa söyler ve model açılınca döner.
+- **Ticari ürün için olası değer (yalnız fikir):** Bağlantı ya da kota kesilince susmayan, bilmediğini söyleyip sonra dönen yardımcı.
+- **Ticari kod durumu:** YAPILMADI.

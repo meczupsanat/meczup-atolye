@@ -333,7 +333,25 @@ Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a
 **Alternatifler ve nedenleri:** Bütün odaların özetini her sohbete koymak reddedildi: mali kayıt gereksiz yere modele taşınırdı.
 **Risk ve bedeli:** Kayıt sorusu kelimeden ve kayıtta geçen adlardan tanınır; tanınmazsa Meczup veriyi görmeden cevaplar. İstem birkaç kilobayt uzar. Gerçek model, gerçek hesap ve cihazda denenmedi.
 **Etkilenen GEL, PR, sürüm ve test:** M2c, GEL-027, S10; PR #56; `test_b10_oda_verisi.py`, `test_b11_tekrar.py`, `test_b12_ogrenilen_plan.py`, `test_b8_once_kendi_araci.py`.
-**İlgili sonraki iş:** 3. adım: B5, B9.
+**İlgili sonraki iş:** ADR-034.
+
+## ADR-034 — 2026-12-24 — Meczup'un hafızası sohbette; model yokken ve kota doluyken cevap, "bakıp döneceğim" ve dönüş
+**Durum:** Kodda (B5, B9). Yeni karar değil: ADR-030'un 2. maddesinin ve GEL-027 4.4'ün kuruluşu.
+**Kararı veren:** İlke sahibin (ADR-030). Süreler, sınırlar ve cümleler Atölye'nin başlangıç davranışıdır; sahip tek sözle değiştirebilir.
+**Bağlam / sorun:** Sohbete yalnız son altı tur gidiyordu; sekiz mesaj önce söylenen ad istemde yoktu. Bilgi kasasına yalnız iş başlarken bakılıyordu. Model yokken her mesaja aynı kalıp cümle geliyor, kota dolunca cevap yerine hata çıkıyordu.
+**Karar:**
+1. **Eski konuşmalar (`hatirlama.py`, 0 token).** Sohbet istemine son altı turun yanında, ondan önceki turların kısa hâli ve bu sözle ilgili eski turlar tarihiyle girer. Selama girmez.
+2. **Kasa sohbette.** Söze uyan en çok dört parça kaynağıyla girer. Sahip eserlerini sohbete dahil etmediyse yalnız herkese açık kaynaklar.
+3. **Model yokken cevap (`modelsiz.py`, 0 token).** Sıra: gün ve saat, işler, eserler, kararlar, odaların kaydı → rakam, tarihiyle → sahibin eski sözü (tırnak içinde, günüyle) ve aynı soruya önceki cevap → kasadaki cümle, kaynağıyla → Vikipedi (bulunan kasaya yazılır).
+4. **Uydurmaz.** Sorunun konu kelimelerinin hepsi aynı cümlede geçmeli; "kaç" rakam, "ne zaman" tarih, "neden" sebep bildiren cümle ister. Yarım tutan bilgi söylenmez. Atölye'nin kendi yazdığı metin kaynak sayılmaz.
+5. **"Bakıp döneceğim."** Bulunamayan soru ve istenen yorum saklanır; modele ulaşılınca Meczup aynı sohbette bir kez cevabıyla döner. 1, 5, 10, 20, 30 dakika, sonra saatte bir bakar; sahibin mesajına model cevap verince ya da anahtar bağlanınca hemen. "Boş ver" denirse bırakır. En çok on soru, yedi gün.
+6. **Kota dolunca** aynı yol. Yalnız işlenmediği kesin nedenlerde (429, 5xx, bütçe, ağ yok); zaman aşımı ve anahtar hatası eskisi gibi hatadır.
+7. **Emin olunamayan iş** ("slogan bul", "yazar mısın") model yokken de sorulur.
+**Gizlilik ve kapılar:** Korunan eserin metni ve kitabın dizeleri aranmaz, gösterilmez, dışarı sorulmaz. Dinî hüküm kuran cümle kasadan aktarılmaz. Vikipedi'ye yalnız genel bilgi sorusunun en çok dört kelimesi gider; kişiye, kayda, esere bağlı soru gitmez. Dönüşte gelen gizli iş ve kayıt satırı uygulanmaz. Her gönderimi önizleyen sahibin sorusu kendiliğinden modele gitmez. Paylaşma değişmedi.
+**Alternatifler ve nedenleri:** Cevabı bilinmeyen soruda "en yakın" bilgiyi söylemek reddedildi: denemede yanlış kişinin adını söyledi.
+**Risk ve bedeli:** Arama kelimeyledir; eş anlamlı söz ("yaşıyor" / "oturuyor") ve akıl yürütme isteyen soru modele kalır. Sahibin yüklediği dosyadan söze uyan parça sohbette de ücretsiz modele gidebilir. İstem en çok 12 kilobayt uzar. Model yokken söylenen doğal karar ("dublaj olmasın") kayda geçmez; konuşmada durur. Gerçek model, gerçek Vikipedi ve cihazda denenmedi.
+**Etkilenen GEL, PR, sürüm ve test:** GEL-027, ADR-030, ADR-033; PR #56; `test_b5_hafiza_sohbette.py`, `test_b9_modelsiz_cevap.py`.
+**İlgili sonraki iş:** 4. adım: B1–B4.
 
 ## Yeni karar şablonu
 ```md

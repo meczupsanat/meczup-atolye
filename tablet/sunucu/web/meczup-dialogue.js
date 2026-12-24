@@ -494,6 +494,10 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
       if (film && !isPhone) result.append(resultVideo(film));
       continue;
     }
+    if (turn.mode === 'bildirim' && turn.model === 'donus') {  // B9: "bakıp döneceğim" dediği sorunun cevabı
+      renderTurn('Meczup', turn.answer, turn.id, 'answer');
+      continue;
+    }
     if (turn.mode === 'bildirim') {
       const notice = renderTurn('Meczup · bildirim', turn.answer, turn.id, 'answer');
       notice.classList.add('is-notice');
@@ -507,7 +511,7 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
       continue;
     }
     renderTurn('Sen',turn.message,turn.id,'message');
-    const answer = renderTurn('Meczup'+(turn.mode==='local'&&!turn.launch?' · yerel kayıt':''),turn.answer,turn.id,'answer');
+    const answer = renderTurn('Meczup'+(turn.mode==='local'&&turn.model==='Yerel'?' · yerel kayıt':''),turn.answer,turn.id,'answer');
     if (turn.launch) answer.append(meczupLaunchCard(turn.id, turn.launch, library.works, refreshChat));
   }
   panel.append(transcript);
@@ -538,7 +542,7 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
 
   const mode=studioSelect([...(state.gemini?[['gemini','Gemini · gerçek serbest sohbet']]:[]),
     ...((state.gateway_models||[]).some(m=>m.connected)?[['gateway','Diğer bağlı model']]:[]),
-    ['local','Yerel kayıt · yapay zekâ yanıtı yok']]);
+    ['local','Modelsiz · Meczup kayıtlarından cevap verir']]);
   const model=studioSelect([]);
   const preferredPro = meczupChatSettings.model || state.default_model || '';
   if (state.gemini) fillGeminiPicker(model,state.models,state.priced_models,preferredPro);
@@ -634,7 +638,7 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
       auto_intent:true, work:window.activeFocusWork||'',
       request_id:newRequestId()};
     if(payload.mode==='local'){
-      status.textContent='Yerel mesaj kaydediliyor…';
+      status.textContent='Meczup bakıyor…';
       try {await api('/api/meczup-sohbet',payload);refresh(typed)}
       finally {status.textContent=''}
       return;
