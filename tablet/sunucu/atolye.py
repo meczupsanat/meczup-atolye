@@ -54,6 +54,7 @@ import tek_kart  # Yol haritası 20: aynı olay tek kartta
 import onay_sayisi  # L7 (K3): tek onay sayısı
 import ajan_birlesimi  # ADR-030, madde 6
 import ajan_isleri  # L7 (K9): ajan kartında ajana verilen iş
+import kart_sohbet  # ADR-043: paylaşım kartı sohbetten de yönetilir
 import kart_gorunum  # Yol haritası 21: görülüp geçilen kart
 import guncelleme  # Yol haritası 24: tek dokunuşla güncelleme
 import acceptance_wizard
@@ -3710,14 +3711,15 @@ class Handler(BaseHTTPRequestHandler):
 
     def result_reply_action(self, db, message, conversation):
         """M26: mesaj, sohbete gelmiş bir sonuca verilen cevap mı? Hangi sonuca? (0 token; A14: ``anlama``)"""
-        return anlama.karar(db, message, conversation)
+        return anlama.karar(db, message, conversation) or kart_sohbet.yalin(db, message, conversation)
 
     def result_command_first(self, message, conversation):
         """L10 (K5): açık soru (gönderi bağlantısı, oda ihtiyacı, Suno sözü, zamanlı iş) beklerken sahibin sonuca
         verdiği kesin komut ("sil", "paylaş", "teşekkürler", "düzelt …") ya da adıyla andığı iş önce sonuca gider;
         soru yerinde kalır. A14: Meczup'un kendi "hangisi?" sorusunun cevabı hepsinden öncedir."""
         with database() as db:
-            return anlama.cevap(db, message, conversation) or anlama.karar(db, message, conversation, kesin=True)
+            return kart_sohbet.oku(db, message, conversation) or anlama.cevap(db, message, conversation) or anlama.karar(
+                db, message, conversation, kesin=True)
 
     def apply_result_reply(self, act):
         """M26, A14: sahibin cevabını uygular; Meczup hangi işe ne yaptığını adıyla söyler."""
@@ -3731,6 +3733,9 @@ class Handler(BaseHTTPRequestHandler):
                 return 'Tamam, dokunmadım.'
         if kind == 'metin':
             return self.platform_text_reply(act)
+        if kind == kart_sohbet.KART:  # ADR-043: Meczup'un paylaşım kartı, Bugün'deki kararın aynısı
+            return kart_sohbet.uygula(database, act, decide_post=character_engine.decide_post, root=asset_root(), model_call=(
+                lambda prompt: ask_gemini(resolve_live_gemini_tier('standard'), prompt, purpose='Meczup Paylaşım Düzeltme')) if API_KEY else None)
         if kind == 'toplu':
             asked = []  # B7: metinleri gösterilen işler tek soruda toplanır
             lines = [self.apply_result_reply({**one, 'soruldu': asked}) for one in act['isler']]

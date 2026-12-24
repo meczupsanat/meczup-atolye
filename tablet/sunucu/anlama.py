@@ -463,7 +463,7 @@ _YANLIS = re.compile(r'^(?:yok|hayır|hayir)?[\s,]*(?:(?:onu|bunu|o işi|o yazı
 def _evet_mi(text, istek, options):
     """Meczup'un "… işini mi paylaşayım?" sorusuna açık evet mi? Yayın geri alınamaz: "tamam kalsın", "evet değil", "olur mu öyle",
     "hepsine teşekkürler" evet değildir. Evetin yanında yalnız istenen fiil, işin adı ve dolgu sözü durabilir."""
-    if not _EVET.fullmatch(text):
+    if not _EVET.fullmatch(text) or _VAZGEC.match(text):  # işin adında "kalsın" geçse de "tamam kalsın" evet değildir
         return False
     if istek == 'launch':
         return True
@@ -513,7 +513,7 @@ def cevap(db, message, conversation='meczup'):
         hit = an(rest, others)['bulunan']
         return {'kind': 'yanlis', 'kayit': last, 'conversation': conversation, 'message': last['message'],
                 'dogru': hit[0] if len(hit) == 1 else None, 'adaylar': [i for i in others if i['bekliyor']] or others}
-    if last['state'] != 'soruldu':
+    if last['state'] != 'soruldu' or last['run'] == 'kart':  # paylaşım kartının sorusunu ``kart_sohbet`` okur
         return None
     options = json.loads(last['adaylar'])
     whole = last['kind'].startswith('hepsi:')
@@ -1301,12 +1301,13 @@ def karar(db, message, conversation='meczup', *, kesin=False):
     pending = _son_gosterilen(db, items, conversation) or [i for i in items if i['bekliyor']]
     low = kucuk(text)
     # B7: "Threads'teki daha kısa olsun", o işin gösterilmiş platform metnine söylenmiştir (araya söz girse de).
-    if platform_metni.platformlar(text) and (platform_metni.cevap(text, []) or ('',))[0] == 'düzelt':
+    if platform_metni.platformlar(text):
         for item in pending:
             shown = [p for p, row in platform_metni.oku(db, item['run'], item['round']).items() if row['metin']]
-            if shown:
-                return {**_eylem(db, 'share', 'paylaş', item, conversation, extra=platform_metni.platformlar(text)), 'kind': 'metin', 'op': 'düzelt',
-                        'note': text, 'platformlar': shown}
+            said = platform_metni.cevap(text, shown) if shown else None
+            if said and (said[0] == 'düzelt' or said[0] == 'çıkar' and platform_metni.yonler(text)[1]):
+                return {**_eylem(db, 'share', 'paylaş', item, conversation, extra=platform_metni.platformlar(text) if said[0] == 'düzelt' else said[1]),
+                        'kind': 'metin', 'op': said[0], 'note': text, 'platformlar': shown}
     # Ad isteğin söylendiği yere kadar aranır: "düzelt, fenerin ışığını da anlat" → "fener" ad değil, düzeltmenin içi.
     head = chain_keeper._REVISE.search(low)
     limit = None

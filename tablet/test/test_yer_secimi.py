@@ -128,8 +128,8 @@ class Sohbetten(unittest.TestCase):
 NOW = datetime(2026, 12, 24, 9, tzinfo=timezone.utc)
 
 
-class Kart(unittest.TestCase):
-    """Zor durumlar: öğrenme, susma, tek metnin kapıya takılması, okunamayan cevap, eski sürümün kartı."""
+class KartDuzeni(unittest.TestCase):
+    """Sunucusuz düzen: haber verir, kart açar."""
 
     def setUp(self):
         self.fx = fixtures.WorkflowOperationsTest('test_concurrent_retries_claim_only_one_execution')
@@ -173,6 +173,10 @@ class Kart(unittest.TestCase):
     def iki(self, n):
         return {'X': {'soz': f'birinci söz {n}', 'metin': f'Kuşlar bugün erken döndü, saat {n}.'},
                 'Threads': {'soz': f'ikinci bir düşünce {n}', 'metin': f'Balkonda çayım soğudu; {n} kere güldüm kendime.'}}
+
+
+class Kart(KartDuzeni):
+    """Zor durumlar: öğrenme, susma, tek metnin kapıya takılması, okunamayan cevap, eski sürümün kartı."""
 
     def test_karttan_cikarilan_yer_ogrenilir(self):
         for n, tur in enumerate(('futbol', 'futbol maçı', 'Futbol')):

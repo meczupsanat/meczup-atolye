@@ -486,6 +486,20 @@ Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a
 **Alternatifler ve nedenleri:** Kira süresini kısaltmak yavaş işi iki kez yaptırabilirdi. Kapıyı yalnız Tailscale'e açmak ev Wi-Fi'sindeki telefonu koparırdı. İndirilenler'den kurulumu kaldırmak GitHub'a ulaşılamadığında güncellemeyi durdururdu; onun yerine paket özetiyle tanınır.
 **Risk ve bedeli:** C18 ve A17 cihazda denenmedi; tablete ancak bu sürüm kurulunca gelir. `main` dışındaki dalın paketi elle imzalanırken terminalde "evet" ister.
 **Etkilenen GEL, PR, sürüm ve test:** S8, S12, S25-b, M15, M26, L13, yol haritası 11 ve 24; PR #56; `test_c16_kapaninca.py`, `test_c17_telefon_kapisi.py`, `test_c18_bakarken_bildirim.py`, `test_a17_paketin_kaynagi.py`, `test_d5_termux_guncelle.py`.
+**İlgili sonraki iş:** ADR-043.
+
+## ADR-043 — 2026-12-25 — Paylaşım kartı sohbetten de yönetilir
+**Durum:** Kodda.
+**Kararı veren:** Sahip (25 Aralık 2026): "sohbetten de yönetilsin."
+**Bağlam / sorun:** "Kütüphane paylaşımından Threads'i çıkar" denince Meczup yeni iş açıyordu; kart yalnız Bugün'den ve telefondan yönetiliyordu.
+**Karar:**
+1. **Tek kayıt.** Sohbet, Bugün'deki kartın kararını kullanır (`yer_secimi.karar`); platform sözlerini B7'nin okuduğu yer okur (`platform_metni.cevap`). `kart_sohbet.py` yalnız sözün hangi karta söylendiğini bulur (0 token).
+2. **Sohbetten yapılanlar:** gösterme, yer çıkarma, metin düzeltme (Meczup'a yazdırarak ya da "X'inki şöyle olsun: …" diye kendi sözüyle), reddetme, onaylama, geri alma. Çıkarılan yer karttan hemen düşer ve öğrenmeye sayılır; "geri al" ikisini de geri getirir.
+3. **Paylaşma kapısı.** Onay yalnız az önce sohbette gösterilen son metinlere verilen açık evettir. Araya söz girdiyse ya da metin başka yerden değiştiyse yeniden gösterilir. Yalın "Instagram" hiçbir yeri çıkarmaz, sorulur.
+4. **Hangi kart.** Haberin adıyla, "paylaşım" sözüyle ya da az önce gösterilen kart. Birden çoğu uyuyorsa Meczup sorar; adı söylenen kart yoksa eldekine dokunmaz. Aynı adla bir iş varsa ve "paylaşım" denmediyse söz işedir.
+5. **Sözleri okumada üç düzeltme (işler için de geçerli).** "Tamam kalsın", işin adında "kalsın" geçse de evet sayılmaz. Metinler gösterilmişken söylenen "bugün hava çok güzel" onlara söylenmiş sayılmaz. "Threads'i çıkar" artık metni yeniden yazdırmaz, yeri çıkarır.
+**Risk ve bedeli:** Yayın saati sohbetten değişmez, Bugün'deki karttan seçilir. Karta yeni platform eklenmez; yeri Meczup seçer.
+**Etkilenen GEL, PR, sürüm ve test:** ADR-039, ADR-041; PR #56; `test_karti_sohbetten.py`.
 **İlgili sonraki iş:** B8'in görsel kısmı, C8, C11.
 
 ## Yeni karar şablonu

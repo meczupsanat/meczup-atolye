@@ -123,11 +123,15 @@ def sakla(db, run, tur, texts, unfit):
 
 _ADLAR = (('X', r'x|twitter\w*|tweet\w*'), ('Threads', r'thread\w*'), ('Instagram', r'[ıi]nsta\w*'), ('Facebook', r'facebook\w*|face'),
           ('YouTube', r'you ?tube\w*'), ('TikTok', r'tik ?tok\w*'))
-_OLUMSUZ = re.compile(r'değil|olmasın|gitmesin|çıkmasın|kalsın|dursun|hariç|dışında|atla\w{0,4}|istemiyorum|istemem|gerek|paylaşma|gönderme|yayınlama|koyma')
+_OLUMSUZ = re.compile(r'değil|olmasın|gitmesin|çıkmasın|kalsın|dursun|hariç|dışında|atla\w{0,4}|istemiyorum|istemem|gerek|paylaşma|gönderme|yayınlama|koyma'
+                      r'|(?:çıkar|kaldır|sil)(?:[ıi]n(?:[ıi]z)?|s[ae]n[ae]|[ae]l[ıi]m|[ıi]?ver)?|iptal')
 _OLUMLU = re.compile(r'gitsin|çıksın|olsun|yeter\w{0,3}')
 _YALNIZ = re.compile(r'yalnız|yalnızca|sadece|tek')
-_BAG = frozenset('ve ile de da ama fakat bir o bu ikisi yok hayır olmaz olmadı oraya gerek'.split())
+_BAG = frozenset('ve ile de da ama fakat bir o bu ikisi yok hayır olmaz olmadı oraya gerek '
+                 'et gerisi gerisini kalanı kalanını kalanları ötekini ötekileri ötekilerini diğerini diğerleri diğerlerini'.split())
 _OVGU = frozenset('çok güzel harika süper mükemmel iyi olmuş oldu teşekkürler teşekkür ederim sağol'.split())
+_OVGU_DUZ = frozenset(w.translate(str.maketrans('çğıöşü', 'cgiosu')) for w in _OVGU)
+_TESEKKUR = frozenset('eline ellerine sağlık saglik eyvallah bayıldım beğendim tamamdır onay'.split())
 _KENDI = ('yazı', 'iş', 'eser', 'klip', 'video', 'şarkı', 'şiir', 'kapak', 'hikâye', 'makale', 'film')
 
 
@@ -201,8 +205,10 @@ def cevap(text, shown):
         # "yazıyı kısalt", "ikinci paragrafı çıkar" işin kendisinedir; "daha kısa olsun" önündeki metinleredir.
         own = any(anlama._PARCA_SOZU.fullmatch(anlama.work_context.folded(w)) or any(anlama.ayni(w, k, 2) for k in _KENDI) for w in words)
         return None if own else ('düzelt', list(shown))
-    if (chain_keeper._THANKS.search(low) or all(w in _OVGU for w in words)) and len(words) <= 6:
-        return ('sor', [])
+    if (chain_keeper._THANKS.search(low) or all(w in _OVGU for w in words)) and len(words) <= 6 and (
+            any(anlama._KESIN_TESEKKUR.match(w) or w in _TESEKKUR for w in words) or all(
+                known(w) or w in _OVGU_DUZ or w in anlama._BELIRTEC or any(anlama.ayni(w, k) for k in (*anlama._GENEL, *anlama._PARCALAR)) for w in words)):
+        return ('sor', [])  # "bugün hava çok güzel" metinlere söylenmemiştir
     return None
 
 

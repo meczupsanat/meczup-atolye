@@ -194,12 +194,14 @@ def karar(db, data, *, decide_post, model_call=None, root=None):
     posts = [dict(r) for r in db.execute(f"SELECT * FROM character_posts WHERE {ANAHTAR}=? AND state='pending_approval' ORDER BY rowid",
                                          (row['kart'],))] if row else []
     texts, drop = data.get('texts'), data.get('cikar')
-    if decision == 'undo' or len(posts) < 2 and not texts and not drop:
+    if decision == 'undo' or len(posts) < 2 and not texts and not drop and decision != 'geri':
         one = {**data, 'id': posts[0]['id']} if posts and decision != 'undo' else data
         out = decide_post(db, one, model_call=model_call, root=root)
         if posts and decision == 'approve' and posts[0]['konu_turu']:
             ders(db, row['kart'], posts[0]['platform'], posts[0]['konu_turu'], posts[0]['title'], kaldi=True)
         return out
+    if decision == 'geri':
+        return _geri(db, row['kart'] if row else '', drop)
     if not posts:
         raise ValueError('Bu paylaşım zaten karara bağlandı.' if row else 'Günlük paylaşım taslağı bulunamadı.')
     note = studio.field(data, 'note', 1000, False)
@@ -207,7 +209,10 @@ def karar(db, data, *, decide_post, model_call=None, root=None):
         done = [decide_post(db, {'id': p['id'], 'decision': 'reject', 'note': note}) for p in posts]
         return {**done[0], 'posts': done}
     if decision == 'revise':
-        return _duzelt(db, posts, note, texts if isinstance(texts, dict) else {}, decide_post=decide_post, model_call=model_call, root=root)
+        return _duzelt(db, posts, note, texts if isinstance(texts, dict) else {}, decide_post=decide_post, model_call=model_call, root=root,
+                       yerler=data.get('yerler') or ())
+    if decision == 'cikar':  # sohbetten (ADR-043): yer hemen çıkar, kalanlar onay bekler
+        return {'posts': _cikar(db, row['kart'], [p for p in posts if p['id'] in {str(d) for d in drop or ()}], note, decide_post)}
     if decision != 'approve':
         raise ValueError('Geçerli karar seç (approve, revise, reject, undo).')
     texts = {str(k): str(v or '').strip() for k, v in texts.items()} if isinstance(texts, dict) else {}
@@ -219,19 +224,43 @@ def karar(db, data, *, decide_post, model_call=None, root=None):
         raise ValueError('Bütün platformları çıkardın. Hiçbir yere gitmesin istiyorsan Reddet’e bas.')
     done = [decide_post(db, {'id': p['id'], 'decision': 'approve', 'body': texts[p['id']],
                              'scheduled_for': studio.field(data, 'scheduled_for', 40, False)}) for p in keep]
-    for p in posts:
-        if p['id'] in drop:
-            decide_post(db, {'id': p['id'], 'decision': 'reject', 'note': note or 'Karttan çıkarıldı.'})
-        ders(db, row['kart'], p['platform'], p['konu_turu'], p['title'], kaldi=p['id'] not in drop)
+    _cikar(db, row['kart'], [p for p in posts if p['id'] in drop], note, decide_post)
+    for p in keep:
+        ders(db, row['kart'], p['platform'], p['konu_turu'], p['title'], kaldi=True)
     return {**done[0], 'posts': done}
 
 
-def _duzelt(db, posts, note, edited, *, decide_post, model_call, root):
+def _cikar(db, kart, posts, note, decide_post):
+    done = []
+    for p in posts:
+        done.append(decide_post(db, {'id': p['id'], 'decision': 'reject', 'note': note or 'Karttan çıkarıldı.'}))
+        ders(db, kart, p['platform'], p['konu_turu'], p['title'], kaldi=False)
+    return done
+
+
+def _geri(db, kart, ids):
+    """Sahip sohbette "geri al" dedi: çıkarılan, reddedilen ya da henüz çıkmamış gönderi yeniden onay bekler; dersi silinir. Güven dizisi
+    geri verilmez (daha çok sorar, daha az değil). Döner: {'posts': geri gelenler, 'cikmis': platformda yayımlanmış olanlar}."""
+    back, out = [], []
+    for pid in ids or ():
+        p = db.execute(f"SELECT * FROM character_posts WHERE id=? AND {ANAHTAR}=? AND state IN ('rejected','approved')", (str(pid), kart)).fetchone()
+        if not p:
+            continue
+        if p['state'] == 'approved' and not (p['publication_id'] and studio.publication_action(db, {'id': p['publication_id'], 'action': 'cancel'})):
+            out.append(p['platform'])
+            continue
+        db.execute("UPDATE character_posts SET state='pending_approval',publication_id='',updated=? WHERE id=?", (studio.stamp(), p['id']))
+        db.execute('DELETE FROM yer_dersi WHERE kart=? AND platform=?', (kart, p['platform']))
+        back.append(p['platform'])
+    return {'posts': back, 'cikmis': out}
+
+
+def _duzelt(db, posts, note, edited, *, decide_post, model_call, root, yerler=()):
     """"Threads'teki daha kısa olsun" yalnız Threads'i, adsız not hepsini yeniden yazdırır; tek çağrı, kopya çıkarsa o metin olduğu gibi kalır."""
     import platform_metni
     if not note:
         raise ValueError('Nasıl bir düzeltme istediğini kısaca yaz.')
-    named = platform_metni.platformlar(note)
+    named = yerler or platform_metni.platformlar(note)
     asked = [p for p in posts if p['platform'] in named] or posts
     now = {p['platform']: str(edited.get(p['id']) or p['body']).strip() for p in posts}
     fresh = {}
