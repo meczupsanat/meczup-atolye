@@ -176,6 +176,21 @@ class Sohbet(Deneme):
             self.soyle(a, 'hayır, kitaptan değil')
             self.assertTrue(a.bekle(lambda: a.sonuc_sayisi() > 0, 60), '"hayır" denince iş sürmedi')
 
+    def test_ucretsiz_anahtarla_baslayamayacagini_basta_soyler(self):
+        """17 karar yüklü olduğu için "Eşik" kendiliğinden seriye bağlıdır. Meczup yapamayacağı işe "başlıyorum, getireceğim" demez."""
+        with Atolye() as a:
+            a.eser('Eşik', 'Video', ('Kurgu',))
+            for soz in ('Eşik için kapak görseli tasarla', 'Eşik için tanıtım yazısı yaz'):
+                reply = self.soyle(a, soz)
+                self.assertNotIn('başlıyorum', reply, soz)
+                self.assertIn('onu ücretsiz modele göndermem', reply)
+                self.assertIn('Ücretli Gemini anahtarı ya da yerel model bağlanınca', reply)
+            self.assertFalse(a.istemler('ajanısın'))
+            self.assertTrue(self.soyle(a, 'Kuş evleri üzerine kısa bir yazı yaz').startswith('Tamam, başlıyorum.'))
+            a.ucretli_anahtar()  # söylediği gibi: kendisi sürdürür
+            self.assertTrue(a.bekle(lambda: [p for p in a.istemler('Eşik için kapak görseli tasarla') if 'ajanısın' in p[:200]], 60))
+            self.assertTrue(self.soyle(a, 'Eşik için afiş tasarla').startswith('Tamam, başlıyorum.'))
+
     def test_oda_sohbetinde_de_gitmez(self):
         with Atolye() as a:
             self.kitap(a)

@@ -25,6 +25,11 @@ AYNI_ESER = (
     'Instagram için kısa bir özet hazırla', 'bunun için üç başlık yaz',
 )
 
+ORTUSEN = ('Zeytinyağından sabun yapımını anlatan bir yazı yaz', 'Zeytinyağının tarihini anlatan belgesel metni yaz', 'Zeytinyağı sabunu tarifi veren bir yazı yaz',
+           'Zeytinyağı ihracatını inceleyen bir rapor hazırla', 'İtalya’da zeytinyağı müzelerini gezen bir ailenin öyküsünü yaz', 'cam şişe dönüşümünü anlatan bir yazı yaz')
+ETIKETIN = ('Zeytinyağı etiketini mavi yap', 'şişenin arka etiketini de tasarla', 'etikete altın yaldız ekle', 'zeytinyağı şişesine kutu tasarla',
+            'zeytinyağı etiketini anlatan bir tanıtım metni yaz', 'bu etiketi anlatan bir yazı yaz')
+
 
 class YeniKonu(unittest.TestCase):
     def ver(self, a, message):
@@ -50,6 +55,23 @@ class YeniKonu(unittest.TestCase):
             self.assertEqual(glued, [])
             self.assertLessEqual(len(asked), 2, asked)
             self.assertEqual(lost, [])
+
+    def test_konusu_ortusen_yeni_yazi_sormadan_baglanmaz(self):
+        """Eserle tek ortak sözü olan yeni yazı: Meczup "yeni bir iş mi?" diye sorar. İşin kendisine söylenen söz sorulmaz."""
+        with Atolye() as a:
+            self.ver(a, 'Zeytinyağı şişesi için etiket kapağı tasarla')
+            a.soyle('teşekkürler')
+            db = sqlite3.connect((a.data / 'atolye.sqlite3').as_uri() + '?mode=ro', uri=True)
+            self.addCleanup(db.close)
+            db.row_factory = sqlite3.Row
+            binds = {m: meczup_routing.chat_binding(db, message=m) for m in ORTUSEN + ETIKETIN}
+            self.assertEqual([m for m in ORTUSEN if binds[m]['context_work']], [])
+            self.assertEqual([m for m in ETIKETIN if not binds[m]['context_work']], [])
+            reply = a.soyle(ORTUSEN[0])['reply']
+            print(f'> {ORTUSEN[0]}\n  < {reply}')
+            self.assertIn('yeni bir iş', reply)
+            self.assertTrue(a.ver('yeni bir iş')[2])
+            self.assertEqual(a.oku('SELECT COUNT(*) FROM works')[0][0], 2)
 
     def test_ard_arda_verilen_isler_kendi_eserinde(self):
         orders = ('göç üzerine deneme yaz', 'kahve dükkânı için afiş tasarla', 'su tasarrufu üzerine yazı yaz',

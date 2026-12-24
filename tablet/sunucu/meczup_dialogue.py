@@ -87,7 +87,7 @@ def listing(db):
             "pending_tasks":db.execute("""SELECT COUNT(*) FROM tasks
               WHERE state IN ('Kuyrukta','Çalışıyor','Onay bekliyor')""").fetchone()[0],
             "k4_direct_enabled":k4_direct,
-            "policy":"Sohbet kendiliğinden görev açmaz; yalnız 2. kişi emir kipindeki bir iş talimatını (ya da Talimata çevir) Meczup başlatır ve tek dokunuşla geri alınır; talimata benzeyen öneri ve ricalarda önce sorar. K4 Katman 1 açıkken bağlı modelle doğrudan konuşulabilir; istersen önizleme kipi her zaman açıktır.",
+            "policy":"Sohbet kendiliğinden görev açmaz; yalnız 2. kişi emir kipindeki ya da bir ajanın adıyla verilen (\"Yazar yazsın\") iş talimatını (ya da Talimata çevir) Meczup başlatır ve tek dokunuşla geri alınır; talimata benzeyen öneri ve ricalarda önce sorar. K4 Katman 1 açıkken bağlı modelle doğrudan konuşulabilir; istersen önizleme kipi her zaman açıktır.",
             "local_only":"Model yokken Meczup kendi kaydından, kasasından ve açık kaynaktan cevap verir; bulamazsa söyler.",
             "unresolved_requests":[dict(row) for row in db.execute(
               """SELECT request_id,state,created,message,error FROM meczup_conversation_requests

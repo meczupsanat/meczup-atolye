@@ -3659,6 +3659,7 @@ class Handler(BaseHTTPRequestHandler):
                         payload['work_choice'] = 'new'
                 payload['work'] = work
                 wait_id = meczup_planner.defer(db, payload, work=work)
+                kitap = kitap_metni.kanal_yok(db, work)
                 row = db.execute('SELECT title FROM works WHERE id=?', (work,)).fetchone() if work else None
             WAKE.set()
             self.repeat_note(goal, work, conversation, meczup_intent.WAIT_PREFIX + wait_id)
@@ -3666,7 +3667,7 @@ class Handler(BaseHTTPRequestHandler):
                 why = meczup_routing.NAMED_WHY
             return {'run': meczup_intent.WAIT_PREFIX + wait_id, 'waiting': True, 'deferred': True, 'work': work,
                     'work_title': row[0] if row else meczup_routing.new_work_title(goal),
-                    'work_why': why, 'summary': 'Meczup işi planlıyor · birazdan başlar'}
+                    'work_why': why, 'summary': 'Meczup işi planlıyor · birazdan başlar', 'kitap': kitap}
         try:
             result = atelier_hierarchy.launch_chain(
                 database, asset_root(), payload, api_key=API_KEY, default_gemini_model=pro_model,
@@ -3679,9 +3680,10 @@ class Handler(BaseHTTPRequestHandler):
                     'work_title': row[0] if row else 'yeni eser', 'work_why': '', 'summary': wait.note}
         with database() as db:
             title = db.execute('SELECT title FROM works WHERE id=?', (result['work'],)).fetchone()[0]
+            kitap = kitap_metni.kanal_yok(db, result['work'])
         self.repeat_note(goal, result['work'], conversation, result['run'])
         source = result.get('work_source') or {}
-        return {'run': result['run'], 'work': result['work'], 'work_title': title,
+        return {'run': result['run'], 'work': result['work'], 'work_title': title, 'kitap': kitap,
                 'work_why': source.get('why', '') if source.get('source') not in ('given', None) else '',
                 'summary': (result.get('room_plan') or {}).get('line')
                            or meczup_intent.stage_summary(result['stages'], room_files.ROOM_NAMES)}
@@ -4043,7 +4045,7 @@ class Handler(BaseHTTPRequestHandler):
         except (OSError, RuntimeError) as exc:
             return None, '', 'İşi başlatamadım: ' + str(exc)[:300]
         reply = meczup_intent.launched_reply(launched['work_title'], launched['summary'], launched.get('work_why', ''),
-                                             waiting=bool(launched.get('waiting')))
+                                             waiting=bool(launched.get('waiting')), kitap=bool(launched.get('kitap')))
         return launched, goal, reply
 
     def post_workspace(self, path, data):
@@ -4196,7 +4198,8 @@ class Handler(BaseHTTPRequestHandler):
                     return {**meczup_intent.for_turns(db,[turn])[turn],
                             'message':meczup_intent.launched_reply(launched['work_title'],launched['summary'],
                                                                    launched.get('work_why',''),
-                                                                   waiting=bool(launched.get('waiting')))}
+                                                                   waiting=bool(launched.get('waiting')),
+                                                                   kitap=bool(launched.get('kitap')))}
             if action=='chat_context':
                 # "Kaldığımız yer" çipi: son/başka eser, yeni eser / araştırma, serbest sohbet, Meczup seçsin.
                 with database() as db:
@@ -5373,7 +5376,8 @@ class Handler(BaseHTTPRequestHandler):
                         answer = meczup_intent.launched_reply(launched['work_title'], launched['summary'],
                                                               launched.get('work_why', ''),
                                                               waiting=bool(launched.get('waiting')),
-                                                              deferred=bool(launched.get('deferred')))
+                                                              deferred=bool(launched.get('deferred')),
+                                                              kitap=bool(launched.get('kitap')))
                     except ValueError as exc:
                         answer = (meczup_intent.which_work_reply()
                                   if isinstance(exc, meczup_routing.WorkChoiceNeeded) or 'esere' in str(exc)
@@ -5391,7 +5395,8 @@ class Handler(BaseHTTPRequestHandler):
                         answer = meczup_intent.launched_reply(launched['work_title'], launched['summary'],
                                                               intent.get('work_why', '') or launched.get('work_why', ''),
                                                               waiting=bool(launched.get('waiting')),
-                                                              deferred=bool(launched.get('deferred')))
+                                                              deferred=bool(launched.get('deferred')),
+                                                              kitap=bool(launched.get('kitap')))
                     except (ValueError, OSError, RuntimeError) as exc:
                         answer = 'İşi başlatamadım: ' + str(exc)[:300]
                         intent = {**intent, 'kind': 'ask', 'reason': 'Başlatma hatası.'}

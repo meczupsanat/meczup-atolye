@@ -14,6 +14,7 @@ Bu soruya tek yer cevap verir; sohbet yolları buraya sorar (0 token).
 import json
 import re
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 
 import chain_keeper
 import chain_voice
@@ -433,9 +434,28 @@ def sor(db, act):
 
 
 _EVET = re.compile(r'(?:evet|olur|tamam|aynen|hepsi\w*|hepsini \w+)(?:[\s,!.]+\w+){0,2}[\s!.]*')
+_ONAY_SOZU = frozenset('evet olur tamam aynen peki hepsi hepsini ikisini onu bunu onları bunları işi işini yazıyı yap yapalım yapabilirsin olsun et edelim '
+                       'lütfen lutfen hemen hadi haydi artık artik şimdi simdi meczup'.split())
+_CEVAP_FIILI = {'share': lambda w: _yayin(w), 'revise': lambda w: _degisim(w), 'delete': lambda w: re.fullmatch(r'sil' + _KISI2 + r'|sil(?:elim|ebilirsin)', w),
+                'show': lambda w: re.fullmatch(r'(?:göster|goster|getir|oku)\w{0,4}', w), 'approve': lambda w: re.fullmatch(r'(?:kapat|onayla|bitir)' + _KISI2, w)}
+_VAZGEC = re.compile(r'(?:evet|tamam|olur|aynen|peki)[\s,!.]+(?:(?:o zaman|şimdilik|simdilik|bence|böyle)[\s,]+)*(?=(?:kals[ıi]n|dursun|vazge[çc]|de[ğg]il|istemi|gerek yok|bo[şs] ?ver))')
 _HAYIR = re.compile(r'(?:hayır|hayir|yok|vazgeç\w*|vazgec\w*|hiçbiri\w*|bo[şs] ?ver|gerek yok|kalsın|istemiyorum)(?:[\s,!.]+\w+){0,3}[\s!.]*')
 _YANLIS = re.compile(r'^(?:yok|hayır|hayir)?[\s,]*(?:(?:onu|bunu|o işi|o yazıyı)\s+(?:demedim|söylemedim|kastetmedim|demiyorum|istemedim)'
                      r'|yanlış (?:iş|yazı|eser)\w*|o değil)\b')
+
+
+def _evet_mi(text, istek, options):
+    """Meczup'un "… işini mi paylaşayım?" sorusuna açık evet mi? Yayın geri alınamaz: "tamam kalsın", "evet değil", "olur mu öyle",
+    "hepsine teşekkürler" evet değildir. Evetin yanında yalnız istenen fiil, işin adı ve dolgu sözü durabilir."""
+    if not _EVET.fullmatch(text):
+        return False
+    if istek == 'launch':
+        return True
+    words, verb = [w for w, _, _, _ in kelimeler(text)], _CEVAP_FIILI.get(istek)
+    names = [n for o in options for n, _, _, _ in kelimeler(o.get('etiket') or o.get('title') or '')]
+    first = words[0] in ('evet', 'olur', 'tamam', 'aynen')
+    return (first or words[0] in ('hepsi', 'hepsini')) and all(
+        w in _ONAY_SOZU or (verb and verb(w)) or first and _KESIN_TESEKKUR.fullmatch(w) or any(ayni(w, n) for n in names) for w in words)
 
 
 def _sec(message, options):
@@ -481,12 +501,12 @@ def cevap(db, message, conversation='meczup'):
         return None
     options = json.loads(last['adaylar'])
     whole = last['kind'].startswith('hepsi:')
-    if _HAYIR.fullmatch(text) or _YANLIS.fullmatch(text.rstrip(' .!')):
+    if _HAYIR.fullmatch(text) or _YANLIS.fullmatch(text.rstrip(' .!')) or _VAZGEC.match(text):
         return {'kind': 'birak', 'kayit': last}
     if (last['kind'] == 'launch' or last['run'] == BELIRSIZ) and re.match(r'(?:(?:yok|hayır),? )?yeni\b', text):
         return {'kind': 'launch', 'kayit': last, 'message': last['message'], 'work': '', 'conversation': conversation}
     if whole or len(options) == 1 or _HEPSI.match(text):
-        if _EVET.fullmatch(text):
+        if _evet_mi(text, last['kind'].removeprefix('hepsi:'), options):
             chosen = options
         else:
             one = _sec(message, options) if len(options) > 1 else None
@@ -625,12 +645,47 @@ def _kayit_isi(before, plain):
         ayni(w[0], k) for w in before for k in sohbet_eylem.KINDS if ' ' not in k)
 
 
+_UCUNCU = re.compile(r'(\w{2,}?)y?s[ıiuü]n(?:l[ae]r)?')
+_BASKASI = frozenset('bir hangi her o bu şu öbür başka benim bizim'.split())
+
+
+@lru_cache(maxsize=1)
+def _calisanlar():
+    """Atölye'de işi yapanların adları, kelime kelime: ajanlar (katılmış olanların eski adları da), odalar ve Meczup."""
+    import room_files
+    names = {a for agents in studio.ROOMS.values() for a in agents} | set(studio.BIRLESEN) | {'Meczup'}
+    for key in studio.ROOMS:
+        room = room_files.ROOM_NAMES[key]
+        names |= {room, room + ' odası'}
+    return sorted((tuple(w for w, _, _, _ in kelimeler(n)) for n in names), key=len, reverse=True)
+
+
+def ajana(words):
+    """"Aşure tarifini Yazar yazsın" → Meczup'a söylenmiş hâli ("aşure tarifini yaz"); işi yapacak olan Atölye'den değilse None.
+    "Kardeşim yazsın", "bir ressam boyasın", "ressam arkadaşım çizsin", "Yazar yazmasın" başkasıyla ilgilidir."""
+    at = _fiil(words)
+    verb = _UCUNCU.fullmatch(words[at][0])
+    if not verb or words[at][1] or not (_bilinen_fiil(verb.group(1)) or _degisim(verb.group(1)) == 'emir' or _yayin(verb.group(1)) == 'emir'
+                                      or verb.group(1) in ('yap', 'çiz', 'bestele', 'seslendir', 'kurgula', 'tara')):
+        return None
+    for name in _calisanlar():
+        for i in range(at - len(name) + 1):
+            after = words[i + len(name)][0]
+            if tuple(w for w, k, _, _ in words[i:i + len(name)] if not k) == name and (not i or words[i - 1][0] not in _BASKASI) \
+                    and not re.fullmatch(r'\w{3,}[ıiuü]m(?:[ıiuü]z)?', after):
+                return [*words[:i], *words[i + len(name):at], (verb.group(1), '', *words[at][2:]), *words[at + 1:]]
+    return None
+
+
 def emir(words, ogrenilen=()):
     """Cümlecik 2. kişiye bir iş emri mi? 'kesin' · 'belki' · '' (değil). ``ogrenilen``: sahibin iş dediği fiiller."""
     if len(words) < 2:
         return ''
     at = _fiil(words)
     word, plain = words[at][0], work_context.folded(words[at][0])
+    yapan = ajana(words)
+    if yapan:
+        return emir(yapan, ogrenilen)
     before = words[:at]
     if not before or words[at][1]:  # kesme ekli son söz addır ("İstanbul'da")
         return ''
@@ -1019,6 +1074,8 @@ _PARCA_SOZU = re.compile(r'(?:bolum|sahne|paragraf|cumle)\w*')
 _SAYI = re.compile(r'(?:iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on|\d+)(?:nci|ncü|ncı|inci|üncü|ıncı|er|şer)?')
 _NASIL = re.compile(r'(?:dille|tonla|üslupla|tarzda|tarzla|şekilde|biçimde)')  # "daha resmî bir dille yaz"
 _DONEM = re.compile(r'(?:ay|yıl|dönem|hafta|mevsim|sezon|gün)(?:[ıiuü]n?|k[ıi]|l[ıi]k)?')
+# "… anlatan / inceleyen / veren bir yazı": yazının konusu ondan öncekidir ("üzerine" gibi).
+_KONU_ORTACI = re.compile(r'(?:anlat|tanıt|incele|açıkla|özetle|değerlendir|karşılaştır|yorumla|eleştir|işle|irdele|araştır|sorgula|göster|öğret|ver|al|edin|öv)(?:y?[ae]n)')
 _KONU_EDATI = re.compile(r'(?:üzerin|üstün|hakkın|konusun|için|dair|konulu|ilgili)\w*')
 _YAPIM = re.compile(r'(?:m[ae]n|[cç][ıiuü](?:l[ıiuü]k)?|l[ıiuü]k?|s[ıiuü]z|d[ae]ş|s[ae]l)')  # göç → göçmen, arı → arıcı
 
@@ -1073,7 +1130,7 @@ def ayni_is(db, goal, work, recent=''):
         if _UZAK_ISARET.fullmatch(word):
             uzak = True
             continue
-        if _KONU_EDATI.fullmatch(word):
+        if _KONU_EDATI.fullmatch(word) or _KONU_ORTACI.fullmatch(word):
             before = words[i - 1][0] if i else ''
             if konu and konu[-1][1] == i - 1 and not paylasir(before, own):
                 edat = i  # "kahve dükkânı için", "aşk üzerine": sözün kendi konusu
@@ -1098,7 +1155,13 @@ def ayni_is(db, goal, work, recent=''):
         return None if sayili else True  # "üç kitap öner"
     mine = [n for w, n in konu if paylasir(w, own) or any(_ailesi(w, x) for x in own)]
     if mine and not edat or len(mine) == len(konu):
-        return True
+        # "İtalya'da zeytinyağı müzelerini gezen bir ailenin öyküsünü yaz": uzun adlı eserle tek ortak söz, gerisi başka bir iş.
+        # "etikete altın yaldız ekle", "şişenin arkasını da tasarla", "Eşik için şiir yaz" ise o işindir.
+        ad = {w for w, _, _, _ in kelimeler(work.get('title') or '') if w in own}
+        yeri = any(_KESIN_YONELME.fullmatch(w) or re.fullmatch(r'\w{3,}(?:[ae]|[dt][ae]n?)', w) for w, n in konu if n in mine)
+        baska = len(mine) == 1 and len(konu) >= 3 and len(ad) >= 2 and _bilinen_fiil(words[-1][0]) and not yeri \
+            and not any(w in ('de', 'da', 'yerine') for w, _, _, _ in words)
+        return None if baska else True
     if mine and mine[0] < edat:
         return None  # "kedi maması markaları üzerine": konu bir ucundan tutuyor
     if edat:  # "çocuklar için uyarla": nesnesi söylenmemiş, elindeki iş

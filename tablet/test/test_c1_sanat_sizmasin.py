@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 import atolye
 import character_engine
+import memory_layers
 import sanat
 import test_workflow_operations as fixtures
 import workspace_tools as studio
@@ -49,6 +50,25 @@ class Istemler(unittest.TestCase):
             asked = ' '.join(p for p in a.istemler('ajanısın') if 'Görsel ve Kurgu' in p[:200])
             for word in ('siluet', 'amber', 'K01', 'Görsel dünya', 'Meczup kimliği'):
                 self.assertTrue(word in asked, word)
+
+
+class AltyaziKarari(unittest.TestCase):
+    def test_videodan_soz_edilen_her_iste_gecerli(self):
+        """Karar her videoda geçerlidir: türü video olmayan eserde video ya da altyazı istenince de ajana gider; kanalın
+        öbür kararları yine gitmez."""
+        fx = fixtures.WorkflowOperationsTest('test_concurrent_retries_claim_only_one_execution')
+        fx.setUp()
+        self.addCleanup(fx.doCleanups)
+        work = fx.api('/api/eser', {'title': 'Kahve fuarı', 'kind': 'Diğer', 'rooms': ['Kurgu', 'Redaktör']})['id']
+
+        def giden(said):
+            with atolye.database() as db:
+                return {d['seed_no'] for d in memory_layers.recall(db, work=work, room='Kurgu', query=said, limit=16)['decisions']}
+        for said in ('altyazı çıkar', 'videoya altyazı çıkar', 'videolara İngilizce altyazı ekle', 'Fuar için klip hazırla', 'dublajı kapat',
+                     'fuar VİDEOSU hazırla', 'altyazıları düzelt'):
+            self.assertEqual(giden(said), {2}, said)
+        for said in ('Fuar için afiş tasarla', 'fuar davetini paylaş', 'görsel hazırla', 'yayın takvimi yaz', 'kapak yap'):
+            self.assertEqual(giden(said), set(), said)
 
 
 class Kart(unittest.TestCase):

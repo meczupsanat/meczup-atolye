@@ -15,16 +15,16 @@ Durum sütunu iş bitince güncellenir. "Açık" = denemesi bugün kalıyor.
 | A2 | Yeni emir, önceki yazının düzeltmesi sanılıyor | Denemesi geçti, 23 Aralık (`test_a1_ne_isteniyor.py`) |
 | A3 | Günlük söz bekleyen işi onaylıyor | Denemesi geçti, 23 Aralık (`test_a1_ne_isteniyor.py`) |
 | A4 | "tara" ya da "araştır" geçen cümle on odayı taramaya çıkarıyor | Denemesi geçti, 23 Aralık (`test_a4_arastirma.py`) |
-| A5 | Yeni konu eski esere yapışıyor (25 ilgisiz emrin 13'ü) | Denemesi geçti, 23 Aralık (`test_a5_yeni_konu.py`) |
+| A5 | Yeni konu eski esere yapışıyor (25 ilgisiz emrin 13'ü) | Denemesi geçti, 23 Aralık (`test_a5_yeni_konu.py`); 24 Aralık eki: konusu örtüşen yeni yazı sorulur (ADR-038) |
 | A6 | Parola sorusu açıkken uzun tek kelime parola sanılıp siliniyor | Denemesi geçti, 23 Aralık (`test_a6_parola.py`) |
 | A7 | Meczup getirdiği sonucun metnini görmüyor | Denemesi geçti, 23 Aralık (`test_a7_sonucun_metni.py`) |
 | A8 | Dinî hüküm cümlesi onaya düşmüyor | Denemesi geçti, 23 Aralık (`test_a8_dini_hukum.py`) |
-| A9 | Adında "şiir" ya da "kitap" geçen her iş sahibin kitabı sayılıyor | Denemesi geçti, 23 Aralık (`test_a9_kitap_korumasi.py`) |
+| A9 | Adında "şiir" ya da "kitap" geçen her iş sahibin kitabı sayılıyor | Denemesi geçti, 23 Aralık (`test_a9_kitap_korumasi.py`); 24 Aralık eki: başlayamayacağı işi baştan söyler (ADR-038) |
 | A10 | Karar, adı söylenen esere değil başka esere yazılabiliyor | Denemesi geçti, 23 Aralık (`test_a10_dogru_eser.py`) |
 | A11 | Kitap koruması metne değil eserin adına bakıyor | Denemesi geçti, 23 Aralık (`test_a9_kitap_korumasi.py`) |
 | A12 | Birkaç saat sonra az çok adıyla anılan eser tanınmıyor | Denemesi geçti, 23 Aralık (`test_a12_ertesi_gun.py`) |
-| A13 | Günlük emirlerin yarıya yakını emir sayılmıyor | Denemesi geçti, 23 Aralık (`test_a13_emir.py`) |
-| A14 | Birden çok iş beklerken adı söylenene değil en son gelene işlem yapılıyor | Denemesi geçti, 23 Aralık (`test_a14_hangi_is.py`) |
+| A13 | Günlük emirlerin yarıya yakını emir sayılmıyor | Denemesi geçti, 23 Aralık (`test_a13_emir.py`); 24 Aralık eki: ajana söylenen emir (ADR-038) |
+| A14 | Birden çok iş beklerken adı söylenene değil en son gelene işlem yapılıyor | Denemesi geçti, 23 Aralık (`test_a14_hangi_is.py`); 24 Aralık eki: paylaşma sorusuna yalnız açık evet (ADR-038) |
 | A15 | Yeni tablette yedekten dönülemiyor: Atölye kendi yazdığı satırı sahibin kaydı sayıyor | Denemesi geçti, 23 Aralık (`test_a15_yeni_tablet.py`); cihazda denenmedi |
 | A16 | Veritabanı kilidi tutulurken modele soruluyor: donma, kalıp metin, reddedilen mesaj | Denemesi geçti, 23 Aralık (`test_a16_kilit.py`). Hiç model bağlı değilken yazılan yerel taslak C11'de |
 | A17 | Güncelleme, paketin kaynağını yeterince doğrulamıyor (ayrıntı düzeltilince yazılacak) | Açık |
@@ -85,7 +85,7 @@ Durum sütunu iş bitince güncellenir. "Açık" = denemesi bugün kalıyor.
 2. Önce B13, sonra C12, C4, B10–B12 ve B8'in kuralı.
 3. ~~B5, B9~~ (ADR-034).
 4. ~~B1–B4~~ (ADR-035).
-5. ~~B9'un kalanı, C14, C15~~ (ADR-036); ~~ajan birleştirme (36 → 30, `test_ajan_birlesimi.py`), B6, C1–C3, C7, C13~~ (ADR-037); B7, C5, C16–C18, A17.
+5. ~~B9'un kalanı, C14, C15~~ (ADR-036); ~~ajan birleştirme (36 → 30, `test_ajan_birlesimi.py`), B6, C1–C3, C7, C13~~ (ADR-037; kalan üç kontrol ve iki eski kusur ADR-038); B7, C5, C16–C18, A17.
 6. B8'in görsel kısmı, C8, C11.
 7. C9, C10.
 8. Kapanış: D3, D4, D6, D7; 0.87-test.2, CI, imzasız APK, kurulum, S29 kabulü.

@@ -36,6 +36,9 @@ UNRELATED = (
     'müzik dinlemek harika geldi', 'bugün hava çok güzel', 'listeye ekmek ekle', 'paylaşım takvimi hazırla')
 
 
+ONAY_DEGIL = ('tamam kalsın', 'tamam vazgeçtim', 'evet değil', 'evet paylaşma', 'olur mu öyle', 'tamam sonra bakarız', 'tamam şimdilik dursun')
+
+
 class Ad(unittest.TestCase):
     def test_kelimenin_cekimi_ayni_yapimi_baska(self):
         for a, b in (('kedi', 'kedileri'), ('köprü', 'köprüler'), ('kapak', 'kapağını'), ('klip', 'klibine'),
@@ -180,6 +183,22 @@ class HangiIs(unittest.TestCase):
             reply = self.soyle(a, 'hepsine teşekkürler')
             self.assertTrue('Zeytin hasadı' in reply and 'Kış çayları' in reply, reply)
             self.assertEqual({s for _, s in a.oku(STATES)}, {'approved'})
+
+    def test_paylasma_sorusuna_yalniz_acik_evet(self):
+        """"Paylaşayım mı?" sorusuna "tamam kalsın", "evet değil", "hepsine teşekkürler" onay sayılmaz: hiçbir şey dışarı çıkmaz."""
+        with Atolye() as a:
+            self.ver(a, 'fener bekçileri üzerine kısa bir yazı yaz', 'taş ocakları üzerine kısa bir yazı yaz')
+            for soru, cevaplar in (('taş gibi olmuş, paylaş', ONAY_DEGIL), ('hepsini paylaş', ('tamam kalsın', 'hepsine teşekkürler'))):
+                for cevap in cevaplar:
+                    if not self.soyle(a, soru).rstrip().endswith('?'):
+                        self.fail(soru)
+                    self.soyle(a, cevap)
+                    self.assertEqual(a.oku('SELECT title FROM publication'), [], cevap)
+            self.assertEqual({s for _, s in a.oku(STATES)}, {'approved'})  # son söz ikisini de kapattı, paylaşmadı
+            self.ver(a, 'balık pazarı üzerine kısa bir yazı yaz', 'zeytin hasadı üzerine kısa bir yazı yaz')
+            self.assertTrue(self.soyle(a, 'balık gibi olmuş, paylaş').rstrip().endswith('?'))
+            self.assertIn('paylaşıma verdim', self.soyle(a, 'evet, paylaşabilirsin'))
+            self.assertEqual({t for t, in a.oku('SELECT title FROM publication')}, {'Balık pazarı üzerine kısa bir yazı'})
 
     def test_sorup_ogrendigini_bir_daha_sormaz(self):
         with Atolye() as a:

@@ -6,6 +6,7 @@ import unittest
 from deneme_duzeni import SERVER, Atolye
 
 sys.path.insert(0, str(SERVER))
+import anlama
 
 EMIRLER = (
     'sokak kedileri yazısını kısalt', 'kedi yazısını İngilizceye çevir', 'kedi yazısına bir paragraf ekle',
@@ -24,6 +25,11 @@ SOHBET = (
     'toplantıyı erteledik', 'keşke raporu bitirsem', 'filmi izlerken uyumuşum', 'yemeği annem yaptı',
     'bugün doğum günüm', 'raporu hazırlama', 'bence güzel fikir', 'akşam yemeğinde et vardı', 'kardeşim yeni bir ev aldı',
 )
+
+AJANA = ('Aşure tarifini Yazar yazsın', 'Çini afişini Ressam hazırlasın', 'Yazar bir masal yazsın', 'Editör metni düzeltsin', 'Araştırmacı kargo fiyatlarını araştırsın',
+         'Sosyal Medya Koordinatörü haftalık takvim hazırlasın', 'Şair annem için bir şiir yazsın', 'takvimi Meczup hazırlasın', 'Yazı Atölyesi bülteni hazırlasın')
+BASKASINA = ('Yazarlar ne güzel yazıyor', 'Kardeşim ödevini yazsın da gelsin', 'annem yazsın', 'yazar bunu yazmasın', 'ressam arkadaşım resmi çizsin', 'bu romanı hangi yazar yazsın',
+             'bir ressam duvarı boyasın', 'Yazar gelsin', 'çocuklar resim yapsın', 'şair ne desin')
 
 
 class Emir(unittest.TestCase):
@@ -52,6 +58,22 @@ class Emir(unittest.TestCase):
             print('modele sorulan:', ' · '.join(model))
             self.assertEqual(olmadi, [])
             self.assertGreaterEqual(len(kural), 30, model)
+
+    def test_ajana_soylenen_emir(self):
+        """"Aşure tarifini Yazar yazsın": emir Meczup'a, işi yapacak olan adıyla söylenmiş. Başka biri için söylenen söz iş değildir."""
+        for message in AJANA:
+            self.assertEqual(anlama.is_emri(message), 'kesin', message)
+        for message in BASKASINA:
+            self.assertNotEqual(anlama.is_emri(message), 'kesin', message)
+        with Atolye() as a:
+            reply, _, done = a.ver(AJANA[0])
+            print(f'> {AJANA[0]}\n  <', reply['reply'])
+            self.assertTrue(done)
+            self.assertTrue([p for p in a.istemler('Aşure') if 'Yazar ajanısın' in p[:200]])
+            self.assertIn('“Aşure tarifini” adını verdim', reply['reply'])
+            for message in BASKASINA:
+                a.soyle(message)
+            self.assertEqual(a.oku('SELECT COUNT(*) FROM works')[0][0], 1)
 
     def test_gunluk_soz_is_baslatmaz(self):
         with Atolye() as a:

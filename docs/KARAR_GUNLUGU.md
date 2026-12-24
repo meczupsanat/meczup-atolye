@@ -413,6 +413,20 @@ Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a
 **Etkilenen GEL, PR, sürüm ve test:** ADR-023, ADR-030, ADR-032, GEL-026-B6, GEL-027, S6; PR #56; `test_ajan_birlesimi.py`, `test_b6_baslangic.py`, `test_c1_sanat_sizmasin.py`, `test_c3_kutuphane.py`, `test_c7_duzeltme_istemi.py`, `test_c13_is_siniflari.py`.
 **İlgili sonraki iş:** 5. adımın kalanı: B7, C5, C16, C17, C18, A17.
 
+## ADR-038 — 2026-12-24 — Paylaşma sorusuna yalnız açık evet; başlayamayacağı işe "başlıyorum" demez; ajana söylenen emir
+**Durum:** Kodda. ADR-037'nin eksik kalan üç kontrolü (seriye bağlı Eşik, cevap verilen uzun sohbet, C1/C3/C7 söz karşılaştırması) ile çıkan kusurlar ve sahibin öne aldığı iki eski kusur.
+**Kararı veren:** Kontrolleri ve iki kusurun sırasını sahip istedi. Ayrıntılar ADR-031, ADR-032 ve ADR-037'nin uygulanışıdır; yeni özellik değildir.
+**Karar:**
+1. **"… işini mi paylaşayım?" sorusunun cevabı (`anlama._evet_mi`).** Evetin yanında yalnız istenen fiil, işin adı ve dolgu sözü durabilir. "Tamam kalsın", "evet değil", "olur mu öyle", "hepsine teşekkürler" artık onay sayılmaz; ilk ikisi soruyu kapatır. Eskiden bunlar yayına veriyordu.
+2. **Kitap metni taşıyan işte (`kitap_metni.kanal_yok`)** ücretli anahtar ya da yerel model yoksa Meczup bunu işi alırken söyler; "başlıyorum, getireceğim" demez. Kapı aynıdır, yalnız cevap doğrulandı. Anahtar gelince iş kendiliğinden sürer.
+3. **Altyazı kararı** türü video olmayan eserde de geçerlidir: istenen iş video, klip, altyazı ya da dublajsa ajana gider (`sanat.kanal_karari`). Kanalın öbür kararları yine gitmez.
+4. **Ajana söylenen emir (`anlama.ajana`).** "Aşure tarifini Yazar yazsın" Meczup'a verilmiş iştir (S12'nin "-sın sorulur" kuralının yalnız bu parçası değişti). Atölye'den olmayan kişi ("kardeşim yazsın", "bir ressam boyasın") iş başlatmaz.
+5. **Konusu örtüşen yeni yazı (`anlama.ayni_is`).** "… anlatan / inceleyen bir yazı" kendi konusunu söyler; uzun adlı eserle tek ortak sözü varsa Meczup "yeni bir iş mi?" diye sorar.
+**Alternatifler ve nedenleri:** Paylaşmada her cevabı modele sormak reddedildi: kapı modelsiz de sağlam durmalı.
+**Risk ve bedeli:** Birkaç yeni işte bir soru fazla. "Zeytinyağı yarışmalarını araştır" gibi tek yeni sözlü emir hâlâ süren esere gider.
+**Etkilenen GEL, PR, sürüm ve test:** ADR-031, ADR-032, ADR-037; PR #56; `test_a14_hangi_is.py`, `test_a9_kitap_korumasi.py`, `test_c1_sanat_sizmasin.py`, `test_a13_emir.py`, `test_a5_yeni_konu.py`. Seriye bağlı Eşik'le elle yoklama: `MECZUP_ESIK_BAGLI=1`. Gerçek model ve cihazda denenmedi.
+**İlgili sonraki iş:** B7, C5, C16, C17, C18, A17.
+
 ## Yeni karar şablonu
 ```md
 ## ADR-0XX — YYYY-AA-GG — Başlık

@@ -420,3 +420,8 @@ Mevcut kişisel oda/iş/teslim çalıştırıcısına kaynak ve sözlük kimlikl
 - **Kişisel Atölye'de gerçek değişiklik:** altı ajan işi örtüşen ajana katıldı, kayıtları taşındı; 17 başlangıç kararı kendiliğinden yüklenir ve ajana ulaşır; sanat dışı işe sanat dili gitmez; her oda önce eldeki dosyaya bakar; düzeltmede önceki teslim bir kez gider.
 - **Ticari ürün için olası değer (yalnız fikir):** Alanın kuralını ajanın mesleğinden ayıran yapı: aynı ekip farklı alanda çalışır.
 - **Ticari kod durumu:** YAPILMADI.
+
+### 2026-12-24 — Paylaşmaya yalnız açık evet, ajana söylenen emir (ADR-038, PR #56)
+- **Kişisel Atölye'de gerçek değişiklik:** "tamam kalsın" ya da teşekkür paylaşma onayı sayılmaz; Meczup başlayamayacağı işi baştan söyler; "Yazar yazsın" denince iş başlar; konusu örtüşen yeni yazıda sorar; altyazı kararı istenen her videoda geçerlidir.
+- **Ticari ürün için olası değer (yalnız fikir):** Geri alınamayan işlemde onayı dar okuyan sohbet.
+- **Ticari kod durumu:** YAPILMADI.

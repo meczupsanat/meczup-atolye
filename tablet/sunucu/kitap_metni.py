@@ -328,6 +328,13 @@ def eser(db, work):
     return 'none'
 
 
+def kanal_yok(db, work):
+    """Eser kitabın metnini taşıyor ve onu okuyabilecek model bağlı değil: verilen iş şimdi başlayamaz."""
+    import autonomy_policy
+    return bool(work) and autonomy_policy.text_protected(db, work) and not autonomy_policy.book_text_channel_ready(db) \
+        and eser(db, work) != 'name' and bekleme_nedeni(db, work) == YOK_KANAL
+
+
 def _metinler(db, work, files, versions):
     """Eserdeki sahibin sözü: verdiği talimatlar, son metin, yüklediği dosyalar."""
     if _has(db, 'autonomous_goals'):

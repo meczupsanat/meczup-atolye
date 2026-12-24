@@ -674,6 +674,14 @@ def new_work_title(goal):
     """Yeni eserin adı talimatın kendisi olmasın: "antropoloji üzerine kısa bir yazı yaz" → "Antropoloji üzerine
     kısa bir yazı" (sondaki emir fiili ve nezaket sözcükleri atılır, baş harf büyür; 0 token)."""
     line = ' '.join(((goal or '').strip().splitlines() or [''])[0].split())
+    import anlama
+    words = anlama.kelimeler(line)
+    yapan = anlama.ajana(words) if len(words) > 2 else None
+    if yapan:  # "Aşure tarifini Yazar yazsın" → "Aşure tarifini"
+        kalan = {w[2] for w in yapan if w in words}
+        for w in reversed([w for w in words if w[2] not in kalan]):
+            line = line[:w[2]] + line[w[3]:]
+        line = ' '.join(line.split())
     title = _IMPERATIVE_TAIL.sub('', line).strip(' .,:;!-') or line
     if not title:
         return 'Yeni Çalışma'

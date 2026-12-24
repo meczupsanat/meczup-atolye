@@ -24,6 +24,7 @@ SERI_BECERISI = {
     'kampanya-ve-pr': _SERILER, 'isbirligi-ve-iletisim': _SERILER,
 }
 _KANAL = re.compile(r'\b(?:kanal|meczup)\w*')
+_VIDEO = re.compile(r'\b(?:altyazi|dublaj|video|klip)\w*')
 # Paylaşım kartı: konusu sanat olmayan gönderi sade renkle çıkar.
 _KART = {True: {'ad': 'MECZUP SANAT', 'vurgu': '#e2a452', 'zemin': ('#0d1320', '#141e30', '#0a0f18')},
          False: {'ad': 'MECZUP', 'vurgu': '#8fb7c9', 'zemin': ('#15191d', '#20272d', '#101316')}}
@@ -48,10 +49,11 @@ def beceri_uyar(skill, dna):
 
 def kanal_karari(decision, dna, kinds, query):
     """Başlangıçtaki kanal kararları (Meczup'un silueti, kredi bloğu, Flow) kanalın işine aittir: seride ya da söz kanalı
-    anıyorsa geçerli. Altyazı kararı her videoda geçerlidir; sahibin kendi söylediği kanal kararına dokunulmaz."""
-    if decision.get('seed_no') is None or dna != GENEL or _KANAL.search(work_context.folded(query)):
+    anıyorsa geçerli. Altyazı kararı her videoda geçerlidir (eserin türü ya da istenen iş video); sahibin kendi söylediği kanal kararına dokunulmaz."""
+    said = work_context.folded(query)
+    if decision.get('seed_no') is None or dna != GENEL or _KANAL.search(said):
         return True
-    return 'altyazi' in decision['topics'] and bool(kinds & {'video', 'sarki'})
+    return 'altyazi' in decision['topics'] and bool(kinds & {'video', 'sarki'} or _VIDEO.search(said))
 
 
 def kart(domain='', dna=GENEL):
