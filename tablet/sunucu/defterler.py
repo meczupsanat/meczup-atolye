@@ -22,6 +22,7 @@ import workspace_tools as studio
 
 DERS_BOYU = 240
 PAY = {'ajan': 8, 'oda': 6, 'meczup': 5}  # isteme giren en çok ders
+KARAR_PAY = 20  # sahibin "her yerde" dediği kararlar öğrenilen dersten önce girer, yeni geldi diye eskisi düşmez (ADR-036)
 SON_SOZ_SAAT = 2
 
 _BICIM = 'kelime cumle paragraf satir karakter madde baslik saniye dakika sayfa dize etiket'.split()
@@ -272,7 +273,9 @@ def okut(db, work, room, agent, skip=''):
     out = {'bu_eserde': pick([r for r in _satirlar(db, own, 'ajan', room, agent, 'eser') if r['work'] == work], PAY['ajan']),
            'defterin': pick(_satirlar(db, own, 'ajan', room, agent, 'genel'), PAY['ajan']),
            'odanin_defteri': pick(_satirlar(db, "kimin='oda' AND room=?", room), PAY['oda']),
-           'meczup_bu_is_icin_verdi': pick([r for r in _satirlar(db, "kimin='meczup'") if _ilgili(r['ders'], room)], PAY['meczup'])}
+           'meczup_bu_is_icin_verdi': pick(ortak := sorted((r for r in _satirlar(db, "kimin='meczup'") if _ilgili(r['ders'], room)),
+                                                           key=lambda r: not r['dayanak'].startswith('karar:')),
+                                           max(PAY['meczup'], min(KARAR_PAY, sum(r['dayanak'].startswith('karar:') for r in ortak))))}
     out = {k: v for k, v in out.items() if v}
     if out:
         out['kural'] = ('Sahibin önceki işlerdeki düzeltmeleridir: işe başlarken uygula ki aynı düzeltmeyi yeniden vermesin. '

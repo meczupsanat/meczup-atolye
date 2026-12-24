@@ -5,6 +5,7 @@ import unittest
 
 import anlama
 import atolye
+import defterler
 import karar_yeri
 import memory_unify
 import test_workflow_operations as fixtures
@@ -111,6 +112,15 @@ class Sozler(unittest.TestCase):
             for said in ('bu serisinde müzik olmasın', 'seri üretim yapalım', 'yeni bir seri açalım', 'Kıyı’da müzik olmasın', 'serin bir gün', 'serisi güzel'):
                 self.assertIsNone(karar_yeri.seri(db, said), said)
             self.assertEqual(sorted(karar_yeri.seri(db, 'Ve serisinde olsun') or {}), [])
+
+    def test_her_yerde_denen_karar_yenileri_gelince_dusmez(self):
+        kurallar = ('emoji kullanılmasın', 'kaynak belirtilsin', 'argo olmasın', 'rakamlar yazıyla geçsin', 'tarih başta dursun', 'imza konulmasın', 'ünlem kullanılmasın')
+        with atolye.database() as db:
+            work = studio.project(db, {'title': 'Kıyı', 'kind': 'Diğer', 'rooms': ['Redaktör']})
+            for note in kurallar:
+                karar_yeri.kaydet(db, karar_yeri.GENEL, note)
+            given = defterler.okut(db, work, 'Redaktör', 'Yazar')['meczup_bu_is_icin_verdi']
+            self.assertEqual(sorted(given), sorted(kurallar))
 
     def test_her_yer_mi_eser_mi(self):
         with atolye.database() as db:

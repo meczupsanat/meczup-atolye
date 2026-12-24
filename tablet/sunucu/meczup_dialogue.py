@@ -196,7 +196,7 @@ def _hafiza(db, message):
     if not block:
         return block
     if db.execute("SELECT 1 FROM sqlite_master WHERE name='defter'").fetchone():  # ADR-032: Meczup kendi defterini bilir
-        rules=[r[0] for r in db.execute("SELECT ders FROM defter WHERE kimin='meczup' AND durum='gecerli' ORDER BY updated DESC LIMIT 8")]
+        rules=[r[0] for r in db.execute("SELECT ders FROM defter WHERE kimin='meczup' AND durum='gecerli' ORDER BY updated DESC LIMIT 20")]
         if rules:
             block['her_yerde_geçerli_kurallar']=rules
     named=list(dict.fromkeys(i['work'] for i in anlama.adiyla(db,message,meczup_intent.works_for(db))['eserler']))[:3]
