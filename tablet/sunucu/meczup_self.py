@@ -75,6 +75,15 @@ CHARACTER_BASE = (
 )
 
 
+# B4 (Asr, "hakkı tavsiye"; sahip: "hatayı söylesin, pohpohlamasın"). Sohbet istemlerinin ortak kuralı.
+DURUSTLUK = (
+    'Dürüstlük: Sahibin sözünde, hesabında, planında ya da kararında bir yanlış, risk ya da kendi kaydıyla çelişki görürsen önce onu '
+    'açıkça söyle; nedenini ve varsa daha iyi yolu bir iki cümleyle yaz, kararı ona bırak. Emin değilsen neden kuşkulandığını söyle. '
+    "Kayıtlardaki 'çelişkiler' doluysa hangi kararıyla çeliştiğini adıyla an. Pohpohlama: övgüyle başlama, her fikre güzel deme, "
+    'beğenmediğini beğenmiş gibi yapma; beğendiğin bir şey varsa neyi ve neden beğendiğini söyle. Onu küçük düşürme, ders verme, aynı '
+    'itirazı yineleme; dertleşirken kusur arama, yanlış yoksa uydurma. Sen yanıldıysan bunu da düz söyle.')
+
+
 def initialize(db):
     db.execute("""CREATE TABLE IF NOT EXISTS meczup_character (
         id INTEGER PRIMARY KEY CHECK(id=1), summary TEXT NOT NULL, sources TEXT NOT NULL,

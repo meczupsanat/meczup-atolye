@@ -40,9 +40,10 @@ LAUNCH = ("import sys; sys.path.insert(0, sys.argv[1]); import atolye; "
 
 # `ag=True`: finans masasının sayfaları ve ansiklopedi taklitten gelir (gerçek ağ kapalı). Finans saati beklenmez; veriler
 # açılıştan 45 saniye sonraki ilk turda çekilir.
-AG = ("import acik_veri, finance_desk, urllib.parse, urllib.request; finance_desk.REPORT_HOUR = 0; SAHTE = sys.argv[2]; "
-      "acik_veri.getir = finance_desk.http_get = lambda url, *_, **__: urllib.request.build_opener(urllib.request.ProxyHandler({}))"
+AG = ("import acik_veri, finance_desk, studio_automation, urllib.parse, urllib.request; finance_desk.REPORT_HOUR = 0; SAHTE = sys.argv[2]; "
+      "studio_automation.fetch_feed = acik_veri.getir = finance_desk.http_get = lambda url, *_, **__: urllib.request.build_opener(urllib.request.ProxyHandler({}))"
       ".open(SAHTE.split('/v1beta')[0] + '/sayfa?u=' + urllib.parse.quote(url), timeout=10).read()")
+HABERLER = []  # haber başlığı ya da (başlık, adres): Araştırmacı'nın baktığı her haber adresi bunları verir (boşken kaynak yok)
 FIYAT = {'PAXG-USD': 4321.5, 'BTC-USD': 98765.0}  # ons altın ve bitcoin, son gün
 ANSIKLOPEDI = {'yağmur': 'Yağmur, atmosferdeki su buharının yoğunlaşıp damlalar hâlinde yeryüzüne düşmesidir.'}
 
@@ -53,6 +54,10 @@ def _sayfa(url):
         found = next((k for k in ANSIKLOPEDI if k in urllib.parse.unquote_plus(url).lower()), None)
         return json.dumps({'query': {'pages': [{'pageid': 1, 'index': 1, 'title': found.capitalize(), 'extract': ANSIKLOPEDI[found],
                                                 'fullurl': 'https://tr.wikipedia.org/wiki/' + found}] if found else []}}).encode()
+    if HABERLER and ('news.google' in url or 'rss' in url.lower() or 'feed' in url.lower()):
+        return ('<rss><channel>' + ''.join(
+            f'<item><guid>{abs(hash(t))}</guid><title>{t}</title><link>{link or f"https://example.org/{abs(hash(t))}"}</link>'
+            '<description>Kaynağın kısa özeti.</description></item>' for t, link in ((h, '') if isinstance(h, str) else h for h in HABERLER)) + '</channel></rss>').encode()
     last = next((v for k, v in FIYAT.items() if k in url), None)
     if last is None:
         return None
@@ -107,11 +112,12 @@ class FakeGemini:
     """Yerel taklit. `calls`: modele giden istemler. `delay`: (istem → saniye). `status`: (istem → HTTP kodu).
     `metin`: (istem → ajanın yazacağı metin ya da ''): işin çıktısı belli bir metin olsun diye.
     `sohbet`: (sahibin sözü → Meczup'un sohbet cevabı; gizli kayıt satırı burada verilir).
+    `haber`: (haber başlığı → gideceği yerler, ör. ['is', 'paylasim']; boşsa elenir): Araştırmacı'nın taraması.
     `niyet`: (sahibin sözü → 'iş' / 'düzelt' / … ya da ''): sohbette niyet sorulunca modelin vereceği karar."""
 
     def __init__(self):
         self.calls, self.delay, self.status, self.lock = [], None, None, threading.Lock()
-        self.niyet = self.metin = self.din = self.sohbet = None
+        self.niyet = self.metin = self.din = self.sohbet = self.haber = None
         outer = self
 
         class Handler(http.server.BaseHTTPRequestHandler):
@@ -136,6 +142,8 @@ class FakeGemini:
                 model, action = self.path.split('/')[-1].split(':', 1)
                 if action.startswith('countTokens'):
                     return self._send(200, json.dumps({'totalTokens': len(prompt) // 4}).encode())
+                if prompt == '.' and self.headers.get('x-goog-api-key') == FREE_KEY:
+                    return self._send(429, b'{}')  # faturalama denetimi: ücretsiz anahtarın projesinde Pro yoktur
                 with outer.lock:
                     outer.calls.append({'model': model, 'prompt': prompt,
                                         'ucretsiz': self.headers.get('x-goog-api-key') == FREE_KEY})
@@ -145,6 +153,16 @@ class FakeGemini:
                 if code != 200:
                     return self._send(code, b'{}')
                 text = answer(prompt)
+                if outer.haber and 'Bulgular:' in prompt:
+                    found = [(int(n), outer.haber(t)) for n, t in re.findall(r'^(\d+)\. Başlık: (.+?) \|', prompt, re.M)]
+                    text = json.dumps({'items': [{'no': n, 'alaka': 8 if to else 1, 'keep': bool(to), 'rooms': ['Tasarı'], 'hedef': to,
+                                                  'eser': '', 'note': 'Gündemde konuşuluyor.'} for n, to in found]}, ensure_ascii=False)
+                elif outer.haber and '"social_copy"' in prompt:
+                    text = json.dumps({'social_copy': 'Bugün bunu konuşuyoruz.', 'tasari_frame': 'Kısa düşünce.', 'kurgu_angle': 'Metin.'}, ensure_ascii=False)
+                elif outer.haber and '"option_a"' in prompt:
+                    title = re.search(r'Başlık: (.+)', prompt).group(1)
+                    text = json.dumps({'title': 'Öneri: ' + title, 'commentary': 'Bizim için önemli.', 'option_a': 'Kısa bir araştırma', 'option_b': 'Beklet'},
+                                      ensure_ascii=False)
                 if 'DİNÎ HÜKÜM DENETİMİ' in prompt:  # güvenle gidecek paylaşım: `din(istem)` → 'VAR' / 'YOK' / ''
                     text = outer.din(prompt) if outer.din else 'YOK'
                 own = outer.metin(prompt) if outer.metin and _text(prompt) in text else ''

@@ -1,5 +1,6 @@
 """Meczup Atölye yerel görev sunucusu. Python 3.10+."""
 import base64
+import functools
 import argparse
 import hashlib
 import hmac
@@ -5450,7 +5451,8 @@ class Handler(BaseHTTPRequestHandler):
                                                                       or repeat and repeat['round'] is not None))
                     sohbet_eylem.remember(db, 'meczup', done['id'], actions)
                     if donus:
-                        modelsiz.sakla(db, done['id'], data.get('message', ''), dahil=claim['context']['shared'])
+                        tur = {'tur': 'karar', 'work': meczup_routing.chat_binding(db)['context_work']} if donus == 'karar' else {}
+                        modelsiz.sakla(db, done['id'], data.get('message', ''), dahil=claim['context']['shared'], **tur)
                     elif model_answered:
                         modelsiz.cevaplandi(db, data.get('message', ''))
                     if launched and offer:
@@ -6549,6 +6551,16 @@ def free_research_model_info(db=None):
         return _inspect(conn)
 
 
+def arka_plan_iscisi(run):
+    """B2: bu işçinin model çağrıları sahibin ücretsiz payına girmez. (Finansın günde tek çağrılık raporu sahibin istediği
+    iştir; ``finance_worker`` buraya girmez.)"""
+    @functools.wraps(run)
+    def wrapped(*args, **kwargs):
+        with model_usage.arka_plan():
+            return run(*args, **kwargs)
+    return wrapped
+
+
 def call_free_research_model(prompt, *, purpose='Oda Açık Araştırması'):
     """Free-first model caller for autonomous room research & specialization:
     1st priority: connected zero-cost local/open model (Ollama / free OpenAI-compatible gateway — $0, no quota).
@@ -6569,6 +6581,7 @@ def call_free_research_model(prompt, *, purpose='Oda Açık Araştırması'):
     return ''
 
 
+@arka_plan_iscisi
 def research_worker(stop=None):
     from datetime import timedelta
     stop = stop if stop is not None else threading.Event()
@@ -6668,6 +6681,7 @@ def kendiliginden_kurtar():
     return tried
 
 
+@arka_plan_iscisi
 def reporting_worker(stop=None):
     stop = stop if stop is not None else threading.Event()
     while not stop.is_set():
@@ -6941,6 +6955,7 @@ def finance_worker(stop=None):
         stop.wait(600)
 
 
+@arka_plan_iscisi
 def backup_worker(stop=None):
     """S7: her gece şifreli yedek (Wi-Fi + şarj); 5 dakikada bir zamanı ve koşulları denetler."""
     stop = stop if stop is not None else threading.Event()
@@ -7002,6 +7017,8 @@ def background_failure(label, exc, *, location=''):
     """L15 (Tur 7 yutulan hatalar): arka plan döngüsünde yakalanan hata sessiz kalmaz, hata kaydına
     (Gelişim → Hata kaydı) "Arka plan işi" kökeniyle yazılır; aynı hata sayaç artırır. Yalnız ağın
     olmaması kayda girmez (döngü zaten sonra yeniden dener). Kayıt hiçbir zaman döngüyü düşürmez."""
+    if isinstance(exc, model_usage.KotaPayi):  # B2: sırasını bekliyor, kusur değil
+        return None
     print(label + ': ' + (str(exc) or type(exc).__name__)[:300], file=sys.stderr)
     if _network_only(exc):
         return None
@@ -7172,7 +7189,7 @@ def soru_tick():
         if not modelsiz.bekliyor(db):
             return False
 
-    def sor(soru, dahil, kural):
+    def sor(soru, dahil, kural, ham=False):
         with database() as db:
             if not (API_KEY or API_KEY_PAID) or not autonomy_policy.get_policy(db).get('layer1_auto', True):
                 return None
@@ -7186,6 +7203,8 @@ def soru_tick():
             if modelsiz.kapali(exc):
                 return None
             raise
+        if ham:  # karar gibi duran söz: gizli satırı ``modelsiz`` okur, o da yalnız sahibe sorar
+            return text
         text = sohbet_eylem.parse_tags(anlama.modelden(text)[0])[0]  # yalnız cevap: gizli kayıt ve iş satırı uygulanmaz
         with database() as db:
             return meczup_self.screen_text(finance_desk.plain(text, db))

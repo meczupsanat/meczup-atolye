@@ -433,7 +433,7 @@ def sor(db, act):
 
 
 _EVET = re.compile(r'(?:evet|olur|tamam|aynen|hepsi\w*|hepsini \w+)(?:[\s,!.]+\w+){0,2}[\s!.]*')
-_HAYIR = re.compile(r'(?:hayır|hayir|yok|vazgeç\w*|vazgec\w*|hiçbiri\w*|boşver|gerek yok|kalsın|istemiyorum)(?:[\s,!.]+\w+){0,3}[\s!.]*')
+_HAYIR = re.compile(r'(?:hayır|hayir|yok|vazgeç\w*|vazgec\w*|hiçbiri\w*|bo[şs] ?ver|gerek yok|kalsın|istemiyorum)(?:[\s,!.]+\w+){0,3}[\s!.]*')
 _YANLIS = re.compile(r'^(?:yok|hayır|hayir)?[\s,]*(?:(?:onu|bunu|o işi|o yazıyı)\s+(?:demedim|söylemedim|kastetmedim|demiyorum|istemedim)'
                      r'|yanlış (?:iş|yazı|eser)\w*|o değil)\b')
 

@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 import hashlib
 import json
+import threading
 
 import workspace_tools as studio
 
@@ -209,13 +210,32 @@ def save_budget(db, data):
     return {'ok': True}
 
 
-def record(db, identity, work, subject, purpose, model, state, micros, note=''):
+def record(db, identity, work, subject, purpose, model, state, micros, note='', created=''):
     db.execute('INSERT INTO model_usage VALUES (?,?,?,?,?,?,?,?,?,?,?)',
-               (identity, work, subject, purpose, model, state, micros, None, None, note, studio.stamp()))
+               (identity, work, subject, purpose, model, state, micros, None, None, note, created or studio.stamp()))
 
 
 class BudgetExceeded(RuntimeError):
     """L5: aylık ücretli model bütçesi doldu; Meczup sahibe aşımı sorar (``butce_asimi``)."""
+
+
+class KotaPayi(RuntimeError):
+    """B2: arka plan sahibin ücretsiz payına girmez; iş sırasını bekler (hata değildir)."""
+
+
+_ARKA = threading.local()
+
+
+@contextmanager
+def arka_plan():
+    """Bu iş parçacığındaki ücretsiz çağrılar Atölye'nin kendiliğinden işidir (tarama, gündem, yorum, gece öğrenmesi). Sahibin
+    sohbeti, verdiği iş ve "bakıp döneceğim" dönüşü buraya girmez."""
+    before = getattr(_ARKA, 'on', False)
+    _ARKA.on = True
+    try:
+        yield
+    finally:
+        _ARKA.on = before
 
 
 NOT_PROCESSED = 'İşlenmedi'  # L5 (Ö46): 429/404 — istek işlenmedi, "Tamamlandı" sayılmaz
@@ -271,6 +291,9 @@ def reserve(database, work, subject, purpose, model, maximum, *, required_cap=No
                         over = True
         tracked = free_resource if free_resource is not None else (
             'gemini_free' if not paid and str(model or '').startswith('gemini-') else '')
+        free_gemini, held, used, cap_units = tracked == 'gemini_free', '', 0, 0
+        moment = datetime.fromisoformat(now_str)
+        moment = moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
         if not reason and tracked and db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='orchestra_free_limits'").fetchone():
             lim = db.execute('SELECT label, period, limit_units, used_units, updated FROM orchestra_free_limits WHERE resource=?', (tracked,)).fetchone()
             if lim:
@@ -283,13 +306,22 @@ def reserve(database, work, subject, purpose, model, maximum, *, required_cap=No
                 )
                 used = 0 if reset else int(lim['used_units'])
                 ceiling = max(1, math.floor(lim['limit_units'] * 0.99))
-                if used + 1 > ceiling:
+                cap_units = ceiling
+                if used + 1 > ceiling and not (free_gemini and getattr(_ARKA, 'on', False)):
                     reason = f"{lim['label']} ücretsiz sınırının %99 tavanına ({ceiling}/{lim['limit_units']}) ulaşıldı; ücretliye taşmadan durduruldu."
-                else:
-                    db.execute('UPDATE orchestra_free_limits SET used_units=?, updated=? WHERE resource=?',
-                               (used + 1, now_str, tracked))
-        record(db, identity, work, subject, purpose, model,
-               'Bütçe bekliyor' if reason else 'Çalışıyor', maximum, reason)
+        if free_gemini and (not reason or used + 1 > cap_units > 0):  # geri çevrilen sahip çağrısı da ihtiyaçtır, ölçüye girer
+            import kota_saati
+            if getattr(_ARKA, 'on', False):
+                held = kota_saati.arka_plan_beklesin(db, model, cap_units, used, moment)
+            else:
+                kota_saati.sahip_cagirdi(db, model, moment)
+        if not reason and not held and cap_units:
+            db.execute('UPDATE orchestra_free_limits SET used_units=?, updated=? WHERE resource=?', (used + 1, now_str, tracked))
+        if not held:
+            record(db, identity, work, subject, purpose, model,
+                   'Bütçe bekliyor' if reason else 'Çalışıyor', maximum, reason, now_str)
+    if held:  # deftere satır yazılmaz: arka plan her turda yeniden dener
+        raise KotaPayi(held)
     if reason:
         raise (BudgetExceeded if over else RuntimeError)(reason)
     try:
@@ -315,12 +347,24 @@ def _day_key(resource, stamp):
 def not_processed(database, identity, note):
     """L5 (Ö46): sağlayıcı isteği reddetti (429/404); ücret yok, kayıt "Tamamlandı" değil."""
     with database() as db:
+        if '429' in note:
+            _kota_say(db, identity, dolu=True)
         db.execute("UPDATE model_usage SET state=?, micros=0, note=? WHERE id=? AND state='Çalışıyor'",
                    (NOT_PROCESSED, note, identity))
 
 
+def _kota_say(db, identity, *, dolu=False):
+    """B2: ücretsiz Gemini çağrısının sonucu modelin günlük sayacına."""
+    import kota_saati
+    row = db.execute("SELECT model,micros,created FROM model_usage WHERE id=? AND state='Çalışıyor'", (identity,)).fetchone()
+    if row and row[1] == 0 and str(row[0]).startswith('gemini-'):
+        moment = datetime.fromisoformat(row[2])
+        kota_saati.cagri_sonucu(db, row[0], moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc), dolu=dolu)
+
+
 def finish(database, identity, micros, input_tokens=None, output_tokens=None, note=''):
     with database() as db:
+        _kota_say(db, identity)
         db.execute("""UPDATE model_usage SET state='Tamamlandı', micros=?, input_tokens=?,
                       output_tokens=?, note=? WHERE id=? AND state='Çalışıyor'""",
                    (micros, input_tokens, output_tokens, note, identity))

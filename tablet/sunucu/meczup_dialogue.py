@@ -185,6 +185,26 @@ def _turns(db, limit=8, max_answer_chars=900):
     return cleaned
 
 
+def _hafiza(db, message):
+    """Kararlar, dersler, gündem. B4: sözde adı geçen eserin kararları da girer; konuşulan eserin kararıyla çelişen söz,
+    eserin adı söylenmese de belli olur."""
+    import meczup_intent
+    import meczup_routing
+    import memory_layers
+    import work_context
+    block=work_context.layers(db,query=message)
+    if not block:
+        return block
+    named=list(dict.fromkeys(i['work'] for i in anlama.adiyla(db,message,meczup_intent.works_for(db))['eserler']))[:3]
+    bound='' if named else meczup_routing.chat_binding(db)['context_work']
+    for work in named or [bound]*bool(bound):
+        own=work_context.layers(db,work=work,query=message)
+        for key in ('kararlar','çelişkiler') if named else ('çelişkiler',):
+            have=[json.dumps(r,sort_keys=True,ensure_ascii=False) for r in block[key]]
+            block[key]=[r for r in own[key] if json.dumps(r,sort_keys=True,ensure_ascii=False) not in have]+block[key]
+    return block
+
+
 def context(db, data, root=None, env=None, kural=''):
     """``kural`` (B9): "bakıp döneceğim" denen soruya dönülürken istemin sonuna eklenen kural."""
     env=env or {}
@@ -219,7 +239,7 @@ def context(db, data, root=None, env=None, kural=''):
            ORDER BY created DESC,id DESC LIMIT ?""",(item_limit,))]
         import guide_workspace
         shared_data={'eserler':works,'güncel_kararlar':notes,
-                     'hafıza_katmanları':work_context.layers(db,query=message),
+                     'hafıza_katmanları':_hafiza(db,message),
                      'uzman_işleri':jobs,'meczup_görevleri':tasks,
                      'kullanıcı_onaylı_ilkeler':guide_workspace.profile_context(db)}
         import episode_status
@@ -262,6 +282,7 @@ def context(db, data, root=None, env=None, kural=''):
       "bölümünden bil; eserler, dosyalar ve geçmiş için yalnız sana verilen kayıtlara dayan. "
       "Eksik dosya, proje ayrıntısı ve erişmediğin konuşmalar varmış gibi davranma. "
       "Kaydedilmiş kararları önerilerden ayır. "
+      +(meczup_self.DURUSTLUK+" " if not lean else "")+  # B4
       "Atölye'nin kendisine yeni bir özellik önerirsen cümleye 'Sonraki tur önerisi:' "
       "diye başla; özelliği kendin başlatma, son hal listesi yalnız kullanıcı kararıyla değişir. "
       "Sahip sözlerinde kendi değerine, üslubuna ya da bakışına dair kalıcı bir şey söylerse ve bu senin "

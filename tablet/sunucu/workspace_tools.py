@@ -415,6 +415,7 @@ def chat_context(db, data, root, load_methods=None):
         finance_rule = finance_desk.chat_rule()
     import oda_verisi  # B10: oda sohbette de kendi kaydını görür (finansınki yukarıda)
     kayit = oda_verisi.istem(db, room, work, sabit=True) if room and room != 'finance' else {}
+    import meczup_self  # B4: itiraz kuralı oda sohbetinde de aynı
     prompt = (
         'Türkçe yanıt ver. Önerini hazırlarken yeni mesajla ilgili Karar, Yöntem ve Ajan notu '
         'kayıtlarındaki çalışma tercihlerini ve onaylı ajan yöntemlerini uygula. '
@@ -428,6 +429,7 @@ def chat_context(db, data, root, load_methods=None):
         'İlgili olan ajanlar konuşsun, kısa ve gerekçeli katkı versin. '
         'Birebir sohbette yalnızca seçili ajan konuşsun. Bir bilgiye dayandığında kayıt numarasını [1] biçiminde yaz. '
         'Çelişen kayıt veya eksik kanıt varsa belirt. Dosyayı tamamen okuduğunu varsayma. '
+        + meczup_self.DURUSTLUK + ' '
         + (finance_rule if market is not None else '')
         + _action_rule() +
         'Yanıt yalnızca [{"agent":"...","text":"..."}] biçiminde JSON olsun.\n'

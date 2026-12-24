@@ -143,9 +143,23 @@ def _run(db, kind, rest, *, work='', room='', agent=''):
         import memory_unify
         if not work and room not in studio.ROOMS:
             return NEEDS_WORK, None, 'work'
+        import memory_layers
+        import tekrar
+        before = memory_layers.gecerli(db, work=work, room='' if work else room, query=rest)
         saved = memory_unify.save_from_chat(db, {'work': work, 'room': room if not work else '', 'note': rest[:2000]})
+        warned, replaced = [], []
+        for old, whole in memory_layers.celisen(before, rest, title):  # B4: çelişki sessiz geçilmez
+            said = f'Dikkat: {tekrar.ne_zaman(old["created"])} “{studio.clip(old["note"].strip().rstrip("."), 160)}” demiştin; bununla çelişiyor.'
+            if whole and (old['scope_kind'], old['scope_key']) == (saved['scope_kind'], saved['scope_key']):
+                memory_layers.yerine(db, old['id'], saved['id'])
+                replaced.append(old['id'])
+                said += ' Son sözünü geçerli saydım, eskisi kalktı. Yanlışsa “geri al” de.'
+            else:
+                said += f' İkisi de duruyor ({memory_layers.scope_text(old)}); eskisi geçersizse söyle.'
+            warned.append(said)
         owner = title or ROOM_LABELS.get(room, '')
-        return f'{owner} kararlarına ekledim: {saved["title"]}.', _undo_row('decision', id=saved['id']), ''
+        return f'{owner} kararlarına ekledim: {saved["title"].rstrip(".")}.' + ''.join('\n' + w for w in warned[:2]), \
+            _undo_row('decision', id=saved['id'], **({'eski': replaced} if replaced else {})), ''
 
     if kind == 'source':
         url, note = _split_url(rest)
@@ -301,7 +315,7 @@ PROMPT_RULE = (
 
 _AFFIRM = re.compile(r'^(?:evet|evt|olur|tamam|kaydet|ekle|doğru|dogru|aynen|uygun|ekleyebilirsin|kaydedebilirsin)'
                      r'(?:[\s,!.]+\S+){0,3}[\s.!]*$')
-_DENY = re.compile(r'^(?:hayır|hayir|yok|gerek yok|kaydetme|ekleme|vazgeç|vazgec|boşver|bosver|istemiyorum)'
+_DENY = re.compile(r'^(?:hayır|hayir|yok|gerek yok|kaydetme|ekleme|vazgeç|vazgec|bo[şs] ?ver|istemiyorum)'
                    r'(?:[\s,!.]+\S+){0,4}[\s.!]*$')
 # L6 (K7): bekleyen dosya hiçbir esere ait değilse sahip "yeni eser" (isteğe bağlı adıyla) der.
 _NEW_WORK = re.compile(r'^(?:bir\s+)?yeni\b(?:\s+bir)?(?:\s+(?:eser|çalışma|calisma|iş|is))?(?:\s+(?:aç|ac|olsun|oluştur|olustur))?'
@@ -616,11 +630,26 @@ def _latest_turn(db, conversation):
     return turns[0] if turns else ''
 
 
+def _sessiz_turlar(db):
+    """Meczup sohbetinin sonundaki bildirim turları: sahip onlardan sonra henüz bir şey yazmadı."""
+    return [r[0] for r in itertools.takewhile(lambda r: r[1] == 'bildirim', db.execute(
+        'SELECT id,mode FROM meczup_conversation ORDER BY created DESC,rowid DESC LIMIT 20'))]
+
+
+def sorulan_karar(db):
+    """Meczup'un sonradan sorduğu ve cevabını beklediği karar (açık not 24): aynı anda bir tane."""
+    initialize(db)
+    return next((dict(r) for turn in _sessiz_turlar(db) for r in db.execute(
+        "SELECT * FROM chat_actions WHERE conversation='meczup' AND turn=? AND kind='decision' AND state IN ('asked','needs_work')", (turn,))), None)
+
+
 def _undo(db, undo, root=None):
     kind = undo.get('kind')
     if kind == 'decision':
         import memory_layers
         memory_layers.revoke(db, {'id': undo['id'], 'note': 'Sahip sohbette geri aldı.'})
+        for old in undo.get('eski') or []:  # B4: yerini aldığı karar yeniden geçerli
+            memory_layers.geri_getir(db, old)
     elif kind == 'note':
         db.execute('DELETE FROM desk_notes WHERE id=?', (undo['id'],))
     elif kind == 'agenda':
@@ -733,6 +762,9 @@ def pending_reply(database, message, conversation, *, work='', room='', agent=''
         rows += [dict(r) for turn in quiet if turn != latest for r in db.execute(
             "SELECT * FROM chat_actions WHERE conversation=? AND turn=? AND kind='payment' AND state='done'",
             (conversation, turn))]
+        held = sorulan_karar(db) if conversation == 'meczup' else None
+        if held and held['turn'] != latest:  # sorudan sonra başka bir haber düştü; "evet" yine o soruya
+            rows.append(held)
         import memory_layers
         limit = memory_layers.stamp(memory_layers.now() - memory_layers.timedelta(hours=PENDING_HOURS))
     if not rows or rows[-1]['created'] < limit:
@@ -816,6 +848,11 @@ def pending_reply(database, message, conversation, *, work='', room='', agent=''
                 mark(row, 'dropped')
                 kayit.append({'kind': row['kind'], 'work': '', 'content': row['content'], 'state': 'needs_work'})
             return 'Hangisi: ' + ', '.join(f"“{n['etiket']}” {anlama._mi(n['etiket'])}" for n in named[:anlama.COK]) + '?'
+        if _AFFIRM.match(low) and kayit is not None and all(r['kind'] == 'decision' for r in by['needs_work']):
+            for row in by['needs_work']:  # "karar olarak ekleyeyim mi, hangi esere?" → "evet": eser hâlâ belli değil
+                mark(row, 'dropped')
+                kayit.append({'kind': row['kind'], 'work': '', 'content': row['content'], 'state': 'needs_work'})
+            return NEEDS_WORK
     if by['asked'] and _AFFIRM.match(low):
         return '\n'.join(run(row, row['work'] or work) for row in by['asked'])
     if (by['asked'] or by['needs_work']) and _DENY.match(low):

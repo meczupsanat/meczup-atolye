@@ -175,7 +175,7 @@ def _verilen(db, mark, now=None):
     said = db.execute("SELECT id,message,answer,model,created FROM meczup_conversation WHERE mode IN ('gemini','gateway') AND created>=? "
                       "AND model NOT IN ('sonuc',?) ORDER BY created DESC LIMIT 3000", (since, KAYITTAN)).fetchall()
     if chain_keeper._has(db, 'bekleyen_soru'):  # B9: "bakıp döneceğim" deyip sonradan verdiği cevap
-        said = sorted([*said, *db.execute("SELECT turn AS id,soru AS message,cevap AS answer,'' AS model,created FROM bekleyen_soru WHERE durum='dondu' "
+        said = sorted([*said, *db.execute("SELECT turn AS id,soru AS message,cevap AS answer,'' AS model,created FROM bekleyen_soru WHERE durum='dondu' AND tur='soru' "
                                           "AND cevap!='' AND created>=?", (since,))], key=lambda r: r['created'], reverse=True)
     for r in said:
         if _iz(r['message']) - _YENIDEN != mark:

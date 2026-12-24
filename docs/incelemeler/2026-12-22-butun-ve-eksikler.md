@@ -32,15 +32,15 @@ Durum sütunu iş bitince güncellenir. "Açık" = denemesi bugün kalıyor.
 ## B · Kararlaştırılmış, kodda yok
 | No | Karar |
 |---|---|
-| B1 | Yarım iş birikince yeni iş önerisi dursun |
-| B2 | Ücretsiz kotadan sahibin payı ayrılsın |
-| B3 | Çelişkide sahibin kararı, resmî ve akademik kaynak haberin üstünde |
-| B4 | Meczup hatayı söylesin, pohpohlamasın |
+| B1 | Yarım iş birikince yeni iş önerisi dursun. **Denemesi geçti, 24 Aralık (`test_b1_yarim_is.py`)** |
+| B2 | Ücretsiz kotadan sahibin payı ayrılsın. **Denemesi geçti, 24 Aralık (`test_b2_sahibin_payi.py`)**; gerçek kota sınırlarıyla denenmedi |
+| B3 | Çelişkide sahibin kararı, resmî ve akademik kaynak haberin üstünde. **Denemesi geçti, 24 Aralık (`test_b3_kaynak_sirasi.py`)** |
+| B4 | Meczup hatayı söylesin, pohpohlamasın. **Denemesi geçti, 24 Aralık (`test_b4_hatayi_soyler.py`)**; gerçek modelin kurala uyması denenmedi |
 | B5 | Bilgi kasası ve eski konuşmalar sohbette de çalışsın. **Denemesi geçti, 24 Aralık (`test_b5_hafiza_sohbette.py`)** |
 | B6 | 17 başlangıç kararı kendiliğinden yüklensin |
 | B7 | Her platform kendi metnini alsın |
 | B8 | Önce kotasız dene. **Kuralın denemesi geçti, 23 Aralık (`test_b8_once_kendi_araci.py`)**; görsel kısmı (açık arşiv, çizim) 6. adımda, açık |
-| B9 | Model yokken ve kota doluyken soruya cevap. **Denemesi geçti, 24 Aralık (`test_b9_modelsiz_cevap.py`)**; gerçek Vikipedi ve cihazda denenmedi |
+| B9 | Model yokken ve kota doluyken soruya cevap. **Denemesi geçti, 24 Aralık (`test_b9_modelsiz_cevap.py`, `test_b9_soylenen_karar.py`)**; gerçek Vikipedi ve cihazda denenmedi. Kalanı (karşılaştırma ve hesaba dayalı yorum, eş anlamlı söz, akademik kapılar) 5. adımda |
 | B10 | Oda kendi verisi ve aracıyla çalışsın. **Denemesi geçti, 23 Aralık (`test_b10_oda_verisi.py`)**; gerçek hesapların verisiyle denenmedi |
 | B11 | Aynı bilgi için ikinci kez model harcanmasın. **Denemesi geçti, 23 Aralık (`test_b11_tekrar.py`)** |
 | B12 | Öğrenilen plan devreye girsin. **Denemesi geçti, 23 Aralık (`test_b12_ogrenilen_plan.py`)** |
@@ -84,8 +84,8 @@ Durum sütunu iş bitince güncellenir. "Açık" = denemesi bugün kalıyor.
 1. Önce A14, sonra A1–A13 ve C6: tek tasarım. Meczup önce hangi işten ve eserden söz edildiğini, sonra ne istendiğini anlar; emin değilse sorar; cevabında işin adını söyler.
 2. Önce B13, sonra C12, C4, B10–B12 ve B8'in kuralı.
 3. ~~B5, B9~~ (ADR-034).
-4. B1–B4.
-5. Ajan birleştirme, B6, B7, C1–C3, C5, C7, C13–C18, A17.
+4. ~~B1–B4~~ (ADR-035).
+5. B9'un kalanı, ajan birleştirme, B6, B7, C1–C3, C5, C7, C13–C18, A17.
 6. B8'in görsel kısmı, C8, C11.
 7. C9, C10.
 8. Kapanış: D3, D4, D6, D7; 0.87-test.2, CI, imzasız APK, kurulum, S29 kabulü.

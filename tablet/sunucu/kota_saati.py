@@ -55,6 +55,11 @@ def next_reset(now):
 def initialize(db):
     db.execute("""CREATE TABLE IF NOT EXISTS owner_activity(
         day TEXT NOT NULL, hour INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY(day, hour))""")
+    # B2: sahibin ücretsiz çağrıları (yenilenmeye kaç saat kala, hangi modelle) ve modelin o günkü toplamı
+    db.execute("""CREATE TABLE IF NOT EXISTS sahip_cagrisi(
+        day TEXT NOT NULL, kalan INTEGER NOT NULL, model TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY(day, kalan, model))""")
+    db.execute("""CREATE TABLE IF NOT EXISTS model_gunu(
+        day TEXT NOT NULL, model TEXT NOT NULL, n INTEGER NOT NULL, dolu TEXT NOT NULL, PRIMARY KEY(day, model))""")
 
 
 def note(db, now=None):
@@ -64,6 +69,73 @@ def note(db, now=None):
     db.execute('INSERT INTO owner_activity VALUES(?,?,1) ON CONFLICT(day,hour) DO UPDATE SET n=n+1',
                (now.date().isoformat(), now.hour))
     db.execute('DELETE FROM owner_activity WHERE day<?', ((now - timedelta(days=KEEP_DAYS)).date().isoformat(),))
+
+
+# ------------------------------------------------------------------ B2: sahibin payı (Asr; 4b: "önce sahibin payı, günden artan araştırmaya")
+#
+# Başlangıç davranışı: ölçüm yokken kotanın yarısı sahibindir; yenilenmeden önceki son saatlerde kullanmadığı araştırmaya kalır.
+# Ölçme: sahibin çağrıları (geri çevrilen de) yenilenmeye kalan saate göre sayılır. Kendini ayarlama: ayrılan pay, son dört
+# haftada günün bundan sonrasında en çok harcadığından biraz fazladır; beklenmedik yoğun gün için dörtte biri hep durur.
+
+PAY_BASLANGIC, PAY_TABAN = .5, .25
+PAY_EN_AZ, PAY_EN_COK = .05, .9
+SON_SAATLER = 3                     # kullanılmayan pay bu saatlerde araştırmaya kalır
+OLCUM_GUNU = 3
+GERI_CEKIL = timedelta(hours=1)     # sınırdan dönen modeli arka plan bu kadar bekler
+
+
+def _kalan(now):
+    return max(0, int((next_reset(now) - now).total_seconds() // 3600))
+
+
+def _eski(now):
+    return quota_day(now - timedelta(days=KEEP_DAYS))
+
+
+def sahip_cagirdi(db, model, now):
+    initialize(db)
+    db.execute('INSERT INTO sahip_cagrisi VALUES(?,?,?,1) ON CONFLICT(day,kalan,model) DO UPDATE SET n=n+1',
+               (quota_day(now), _kalan(now), str(model or '')))
+    db.execute('DELETE FROM sahip_cagrisi WHERE day<?', (_eski(now),))
+
+
+def cagri_sonucu(db, model, now, *, dolu=False):
+    """Modelin bugünkü ücretsiz çağrısı: işlendi ya da sınırdan döndü (429). Gerçek sınır böyle öğrenilir."""
+    initialize(db)
+    db.execute('INSERT INTO model_gunu VALUES(?,?,?,?) ON CONFLICT(day,model) DO UPDATE SET n=n+excluded.n,dolu=excluded.dolu',
+               (quota_day(now), str(model or ''), int(not dolu), now.isoformat() if dolu else ''))
+    db.execute('DELETE FROM model_gunu WHERE day<?', (_eski(now),))
+
+
+def sahibin_payi(db, sinir, now, model=''):
+    """Günün kalanı için sahibe ayrılan çağrı sayısı (``model``: yalnız o modeldeki payı)."""
+    today, left, days, spent, busy = quota_day(now), _kalan(now), {}, 0, 0
+    for day, kalan, n in db.execute("SELECT day,kalan,n FROM sahip_cagrisi WHERE (?='' OR model=?)", (model, model)):
+        if day == today:
+            spent, busy = spent + n, busy + (n if kalan <= left + 3 else 0)
+        elif kalan <= left:
+            days[day] = days.get(day, 0) + n
+    measured = db.execute('SELECT COUNT(DISTINCT day) FROM sahip_cagrisi WHERE day<?', (today,)).fetchone()[0] >= OLCUM_GUNU
+    base = max(0, sinir * (PAY_TABAN if measured else PAY_BASLANGIC) - spent) * min(1, (left + 1) / (SON_SAATLER + 1))
+    if measured:
+        base = max(base, max(days.values(), default=0) * 1.25, busy if left else 0)  # ``busy``: bugün her zamankinden çok konuşuyor
+    return int(min(max(base, sinir * PAY_EN_AZ, 1), sinir * PAY_EN_COK))
+
+
+def arka_plan_beklesin(db, model, sinir, kullanilan, now):
+    """Arka planın ücretsiz çağrısı şimdi yapılırsa sahibin payına girer mi? Nedeni ya da ''. ``sinir`` 0: yazılı sınır yok."""
+    initialize(db)
+    if sinir and kullanilan + 1 > sinir - sahibin_payi(db, sinir, now):
+        return 'Ücretsiz kotanın kalanı sahibin payı; arka plan kota yenilenince ya da günden artınca sürer.'
+    model, today = str(model or ''), quota_day(now)
+    row = db.execute('SELECT n,dolu FROM model_gunu WHERE day=? AND model=?', (today, model)).fetchone()
+    if row and row[1] and now - datetime.fromisoformat(row[1]) < GERI_CEKIL:
+        return f'{model} ücretsiz sınırında; arka plan geri çekildi, sahibin çağrısı önce.'
+    # O gün sınırda kalıp bir daha açılmayan son gün: modelin gerçek günlük sınırı.
+    full = db.execute("SELECT n FROM model_gunu WHERE model=? AND day<? AND dolu!='' AND n>=20 ORDER BY day DESC LIMIT 1", (model, today)).fetchone()
+    if full and (row[0] if row else 0) + 1 > full[0] - sahibin_payi(db, full[0], now, model):
+        return f'{model} modelinin ücretsiz kotasından kalan sahibin payı; arka plan bekliyor.'
+    return ''
 
 
 def _weights(db, now):

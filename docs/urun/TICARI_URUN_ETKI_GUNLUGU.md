@@ -405,3 +405,8 @@ Mevcut kişisel oda/iş/teslim çalıştırıcısına kaynak ve sözlük kimlikl
 - **Kişisel Atölye'de gerçek değişiklik:** Meczup eski konuşmaları ve bilgi kasasını sohbette görür; model yokken ve kota doluyken kendi kaydından, rakamdan, kasadan ve açık kaynaktan cevap verir; bulamazsa söyler ve model açılınca döner.
 - **Ticari ürün için olası değer (yalnız fikir):** Bağlantı ya da kota kesilince susmayan, bilmediğini söyleyip sonra dönen yardımcı.
 - **Ticari kod durumu:** YAPILMADI.
+
+### 2026-12-24 — Dört ilke: B1–B4 (ADR-035, PR #56)
+- **Kişisel Atölye'de gerçek değişiklik:** yarım iş birikince yeni öneri durur, bekleyen hatırlatılır; ücretsiz kotadan sahibin payı ölçülerek ayrılır; çelişkide resmî ve akademik kaynak haberin önündedir; Meczup çelişkiyi söyler; model yokken söylenen karar sonradan sorulur.
+- **Ticari ürün için olası değer (yalnız fikir):** Kullanıcının dikkatini ve kotasını koruyan, her fikri onaylamayan yardımcı.
+- **Ticari kod durumu:** YAPILMADI.

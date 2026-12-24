@@ -37,7 +37,7 @@ class Gel025RuesHardeningAndKurguReelsTest(unittest.TestCase):
             })
             # Set updated timestamp to Day 1
             day1 = '2027-03-01T10:00:00+00:00'
-            day2 = '2027-03-02T00:05:00+00:00'
+            day2 = '2027-03-02T08:05:00+00:00'  # Pasifik gece yarısı geçti (B2: UTC'de gün dönmesi yetmez)
             db.execute("UPDATE orchestra_free_limits SET updated=? WHERE resource='gemini_free'", (day1,))
 
             # Day 1: 8 -> 9 reaches 99% ceiling (floor(10*0.99)=9)

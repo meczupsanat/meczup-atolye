@@ -242,9 +242,12 @@ def _period_key(period, iso_stamp):
 
 def _effective_used(db, row, now_iso=None):
     """Reset used_units automatically when a new daily/monthly/hourly period starts."""
+    import model_usage
     now_str = now_iso or studio.stamp()
-    cur_key = _period_key(row['period'], now_str)
-    prev_key = _period_key(row['period'], row['updated'])
+    # B2: günlük kota Pasifik gece yarısı yenilenir; ekrana bakmak sayacı UTC'de erken sıfırlamasın (``reserve`` ile aynı gün)
+    key = (lambda s: s and model_usage._day_key(row['resource'], s)) if str(row['period']).strip().lower() == 'daily' else \
+        (lambda s: _period_key(row['period'], s))
+    cur_key, prev_key = key(now_str), key(row['updated'])
     if cur_key and prev_key and cur_key != prev_key and row['used_units'] != 0:
         db.execute('UPDATE orchestra_free_limits SET used_units=0, updated=? WHERE resource=?',
                    (now_str, row['resource']))

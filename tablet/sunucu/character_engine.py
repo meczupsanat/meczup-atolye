@@ -2936,6 +2936,16 @@ def _deliver_route(db, ev, route, *, posts_left, pitches_left, platform, free_mo
     core = route['deep'] or ev['title']
     targets = route['targets']
     pending = False
+    # B1 (İnşirah): yarım iş birikmişse yeni iş önerilmez; bulgunun öteki yerleri sürer, öneri masa boşalınca gelir.
+    import owner_waiting
+    opportunity = keyword_domain == 'firsat_yarisma' and ev['url'].startswith('https://') \
+        and not db.execute('SELECT 1 FROM opportunities WHERE url=?', (ev['url'],)).fetchone()  # son tarihi olan çağrı beklemez
+    held = 'is' in targets and not route['work'] and owner_waiting.oneri_dursun(db)
+    if held:
+        owner_waiting.bekleyeni_hatirlat(db)
+        if targets == ['is'] and not opportunity:
+            return out
+        targets = [t for t in targets if t != 'is']
     if 'paylasim' in targets and posts_left > 0:
         # Soru 5: varsayılan bütün platformlar, her biri kendi yapısında; konu orada konuşulmuyorsa (platform
         # ajanının getirdiği gündem) ya da bu tür orada tutmadıysa atlanır. Platform gündeminden gelen bulgu
@@ -2993,10 +3003,13 @@ def _deliver_route(db, ev, route, *, posts_left, pitches_left, platform, free_mo
         idea = re.sub(r'[.!?…]+\s+', '; ', f"{ev['title']} — {studio.clip(core, 300)}").strip()
         scope_brake.capture(db, f"{scope_brake.MARKER} {idea}", source='Araştırmacı', work=route['work'], room=room,
                             agent=route_info['agent'])
-    if keyword_domain == 'firsat_yarisma' and ev['url'].startswith('https://') \
-            and not db.execute('SELECT 1 FROM opportunities WHERE url=?', (ev['url'],)).fetchone():
+    if opportunity:
         out['opportunities'] += _capture_opportunity(db, ev, route_info, route['note'], route['work'], ref)
-    state = 'derinlesti' if pending else 'teslim'
+    state = 'derinlesti' if pending or held else 'teslim'
+    if held and not pending:  # öteki yerlere indi; yalnız öneri bekliyor
+        db.execute("UPDATE research_routes SET targets=?, state=?, tried='', updated=? WHERE event=?",
+                   (json.dumps(['is']), state, studio.stamp(), route['event']))
+        return out
     db.execute('UPDATE research_routes SET state=?, tried=?, updated=? WHERE event=?',
                (state, ref.astimezone(timezone.utc).isoformat(timespec='microseconds'), studio.stamp(), route['event']))
     return out
@@ -3146,6 +3159,8 @@ def agenda_research_cycle(
         )
         has_opps_table = bool(db.execute("SELECT 1 FROM sqlite_master WHERE name='opportunities'").fetchone())
         lessons_this_cycle = 0
+        import owner_waiting
+        held = owner_waiting.oneri_dursun(db)  # B1
 
         for ev in candidates:
             if posts_today >= max_posts_per_day and pitches_today >= max_pitches_per_day and lessons_this_cycle >= 4:
@@ -3217,7 +3232,7 @@ def agenda_research_cycle(
             # bağımsız açılır, onaylanınca kendi araştırma eseri olur. Model yoksa hiç açılmaz (`reviewed`).
             pitch_work_id = target_work['id'] if target_work else ''
             need_pitch = (
-                has_pitches_table
+                has_pitches_table and not held
                 and pitches_today < max_pitches_per_day
                 and not db.execute(
                     'SELECT 1 FROM trend_project_pitches WHERE signal_key=?', (sig_key,),
