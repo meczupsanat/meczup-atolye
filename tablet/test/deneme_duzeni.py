@@ -45,6 +45,16 @@ LAUNCH = ("import sys; sys.path.insert(0, sys.argv[1]); import atolye; "
 AG = ("import acik_veri, finance_desk, studio_automation, urllib.parse, urllib.request; finance_desk.REPORT_HOUR = 0; SAHTE = sys.argv[2]; "
       "studio_automation.fetch_feed = acik_veri.getir = finance_desk.http_get = lambda url, *_, **__: urllib.request.build_opener(urllib.request.ProxyHandler({}))"
       ".open(SAHTE.split('/v1beta')[0] + '/sayfa?u=' + urllib.parse.quote(url), timeout=10).read()")
+# `sosyal=True`: X, Threads ve Facebook'a giden istekler taklide gider; gönderiler `gemini.yayinlar`da [(platform, metin)] birikir.
+SOSYAL = '''
+import dis_servisler, json, urllib.request
+YER = sys.argv[2].split('/v1beta')[0] + '/sosyal'
+def _gonder(yol, body):
+    istek = urllib.request.Request(YER, json.dumps({'yol': yol, 'body': body}).encode())
+    return json.loads(urllib.request.build_opener(urllib.request.ProxyHandler({})).open(istek, timeout=10).read())
+atolye.x_request = lambda path, token, body=None: _gonder('x/' + path, body)
+dis_servisler.http = lambda method, url, token='', body=None, **_: _gonder(url, body if isinstance(body, dict) else None)
+'''
 HABERLER = []  # haber başlığı ya da (başlık, adres): Araştırmacı'nın baktığı her haber adresi bunları verir (boşken kaynak yok)
 FIYAT = {'PAXG-USD': 4321.5, 'BTC-USD': 98765.0}  # ons altın ve bitcoin, son gün
 MAKALELER = {}  # konu sözü → [(ad, yıl)]: Crossref'in taklidi
@@ -89,6 +99,15 @@ ROOMS = (('gider', 'ledger'), ('performans', 'analysis'), ('kampanya', 'marketin
          ('afiş', 'Kurgu'), ('araştır', 'Tasarı'))
 
 
+PLATFORM_METNI = {'X': 'Geceyi ışıkla ölçen bir adam.', 'Threads': 'Bugün bir defter okudum, içim ısındı. Siz ne okudunuz?',
+                  'Instagram': 'Kıyıda tek başına duran o taş kule.', 'Facebook': 'Kasabanın yaşlıları bu hikâyeyi hâlâ anlatır.',
+                  'YouTube': 'Bu videoda eski bir mesleğin son günü var.', 'TikTok': 'Lamba yanarsa gemi döner.'}
+
+
+def _platformlar(prompt):
+    return re.findall(r'^- (X|Threads|Instagram|Facebook|YouTube|TikTok):', prompt, re.M)
+
+
 def answer(prompt):
     """Taklit modelin cevabı: istemin türüne göre beklenen biçim, içerik hep aynı düz metin."""
     if 'ajanısın' in prompt[:200] and '## Düzeltilmiş teslim' not in prompt[:1500]:
@@ -120,11 +139,13 @@ class FakeGemini:
     `metin`: (istem → ajanın yazacağı metin ya da ''): işin çıktısı belli bir metin olsun diye.
     `sohbet`: (sahibin sözü → Meczup'un sohbet cevabı; gizli kayıt satırı burada verilir).
     `haber`: (haber başlığı → gideceği yerler, ör. ['is', 'paylasim']; boşsa elenir): Araştırmacı'nın taraması.
+    `platform`: (platform, istem → o platformun metni ya da {'uymuyor': neden}); verilmezse her biri ayrı bir metin alır.
     `niyet`: (sahibin sözü → 'iş' / 'düzelt' / … ya da ''): sohbette niyet sorulunca modelin vereceği karar."""
 
     def __init__(self):
         self.calls, self.delay, self.status, self.lock = [], None, None, threading.Lock()
-        self.niyet = self.metin = self.din = self.sohbet = self.haber = None
+        self.niyet = self.metin = self.din = self.sohbet = self.haber = self.platform = None
+        self.yayinlar = []
         outer = self
 
         class Handler(http.server.BaseHTTPRequestHandler):
@@ -145,6 +166,8 @@ class FakeGemini:
 
             def do_POST(self):
                 body = json.loads(self.rfile.read(int(self.headers['Content-Length'])) or b'{}')
+                if self.path == '/sosyal':
+                    return self._send(200, json.dumps(outer._sosyal(body['yol'], body['body'] or {})).encode())
                 prompt = '\n'.join(p.get('text', '') for c in body.get('contents', []) for p in c.get('parts', []))
                 model, action = self.path.split('/')[-1].split(':', 1)
                 if action.startswith('countTokens'):
@@ -170,6 +193,12 @@ class FakeGemini:
                     title = re.search(r'Başlık: (.+)', prompt).group(1)
                     text = json.dumps({'title': 'Öneri: ' + title, 'commentary': 'Bizim için önemli.', 'option_a': 'Kısa bir araştırma', 'option_b': 'Beklet'},
                                       ensure_ascii=False)
+                if 'PLATFORM METİNLERİ' in prompt:
+                    own_text = {p: outer.platform(p, prompt) if outer.platform else PLATFORM_METNI[p] for p in _platformlar(prompt)}
+                    if '"social_copy"' in prompt:
+                        text = json.dumps({'metinler': own_text, 'tasari_frame': 'Kısa düşünce.', 'kurgu_angle': 'Metin.'}, ensure_ascii=False)
+                    else:
+                        text = json.dumps(own_text, ensure_ascii=False)
                 if 'DİNÎ HÜKÜM DENETİMİ' in prompt:  # güvenle gidecek paylaşım: `din(istem)` → 'VAR' / 'YOK' / ''
                     text = outer.din(prompt) if outer.din else 'YOK'
                 own = outer.metin(prompt) if outer.metin and _text(prompt) in text else ''
@@ -190,6 +219,12 @@ class FakeGemini:
         self.server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.url = f'http://127.0.0.1:{self.server.server_port}/v1beta/models'
+
+    def _sosyal(self, path, body):
+        if path == 'x/tweets' or path.endswith(('/threads', '/feed')):
+            with self.lock:
+                self.yayinlar.append(('X' if path[:2] == 'x/' else 'Threads' if path.endswith('/threads') else 'Facebook', body.get('text') or body.get('message')))
+        return {'data': {'id': '42', 'username': 'meczupsanat'}, 'id': '42', 'access_token': 'sayfa'}
 
     def close(self):
         self.server.shutdown()
@@ -215,11 +250,12 @@ def eski_kod(commit, target):
 
 class Atolye:
     """Boş veriyle açılan gerçek Atölye süreci. `key=False`: model bağlanmaz. `ag=True`: finans ve ansiklopedi taklitten.
+    `sosyal=True`: X, Threads, Facebook taklitten (`hesap` ile bağlanır).
     `kod`: başka bir sürümün `sunucu` klasörü (`eski_kod`): eski veriyi o sürümün kendisi yazsın diye."""
 
-    def __init__(self, key=True, data=None, ag=False, kod=None):
+    def __init__(self, key=True, data=None, ag=False, kod=None, sosyal=False):
         self.kod = Path(kod or SERVER)
-        self.extra = [AG] if ag else []
+        self.extra = ['\n'.join([AG] * ag + [SOSYAL] * sosyal)] if ag or sosyal else []
         self.key, self.temp = key, None if data else tempfile.TemporaryDirectory()
         self.data = Path(data or Path(self.temp.name) / 'Meczup')
 
@@ -296,6 +332,13 @@ class Atolye:
 
     def ucretli_anahtar(self):
         return self.api('/api/gemini-oturum', {'slot': 'paid', 'key': PAID_KEY, 'remember': False})
+
+    def hesap(self, *providers):
+        """Sahibin sosyal hesap bağlaması (ekrandaki aynı işlem); `sosyal=True` ile gönderiler taklide gider."""
+        for provider in providers:
+            out = self.api('/api/sosyal-hesaplar', {'action': 'save', 'provider': provider, 'account_id': '42', 'label': '@meczupsanat',
+                                                    'access_token': 'deneme', 'expires_in': 90 * 86400})
+            assert 'hata' not in out, out
 
     def oku(self, sql, *args):
         """Yalnız okur."""

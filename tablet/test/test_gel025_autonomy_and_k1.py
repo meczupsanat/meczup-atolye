@@ -230,6 +230,10 @@ class Gel025AutonomyAndK1Tests(unittest.TestCase):
                 break
 
         # 3. K4 Ek A: Single Publish + Schedule approval in one owner decision!
+        import platform_metni
+        with atolye.database() as db:  # B7: işin metni X'e sığmıyorsa oraya yazılmış metin gider, kesilmişi değil
+            platform_metni.sakla(db, direct['id'], db.execute('SELECT revision_round FROM hierarchy_chains WHERE run=?', (direct['id'],)).fetchone()[0],
+                                 {'X': 'Tek onayla zamanlı bir söz.'}, {})
         pub_time = (datetime.now(timezone.utc) + timedelta(days=2)).replace(microsecond=0).isoformat()
         approved = self.fx.api('/api/hiyerarsi-islem', {
             'action': 'decide',

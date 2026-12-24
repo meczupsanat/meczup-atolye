@@ -25,8 +25,11 @@ import textwrap
 from xml.sax.saxutils import escape as xml_escape
 
 import autonomy_policy
+import dis_servisler
+import platform_metni
 import social_accounts
 import sanat
+import yayin_plani
 import workspace_tools as studio
 import trust_system
 
@@ -490,6 +493,8 @@ def _default_format(platform, requested=''):
         'X': ('kisa_fikir', 'tartisma', 'anket', 'uzun_yazi'),
         'Instagram': ('reels', 'alinti_karti', 'hikaye'),
         'TikTok': ('dikey_kesit', 'siir_notu'),
+        'Threads': ('sohbet',),
+        'Facebook': ('sayfa_yazisi',),
     }.get(platform, ('kisa_fikir',))
     if requested in allowed:
         return requested
@@ -518,7 +523,7 @@ def _compose_post_text(topic, platform, fmt, route_info, *, model_call=None):
         prompt = (
             "Sen Meczup Sanat'ın yaşayan karakteri adına içerik hazırlayan uzmansın.\n"
             f"Hazırlayan: {', '.join(route_info['collaborators'])} ({route_info['note']})\n"
-            f"Platform: {platform} · Biçim: {fmt}\n"
+            f"Platform: {platform} · Biçim: {fmt}\n{platform_metni.satirlar([platform])}\n"
             f"Konu / Gündem: {topic}\n"
             "Üslup: Doğal, düşündüren, abartısız, tıklama tuzağı olmayan, özgün Meczup Türkçe dili.\n"
             "X kısa fikir/tartışma ise <= 270 karakter; anket ise ilk satır soru, sonraki 2–4 satır '- seçenek'; "
@@ -569,10 +574,11 @@ def _compose_multi_platform_posts(topic, platform_formats, route_info, *, model_
         return {}
     specs = ', '.join(f'"{p}" ({fmt})' for p, fmt in platform_formats)
     prompt = (
+        "PLATFORM METİNLERİ\n"
         "Sen Meczup Sanat'ın yaşayan karakteri adına içerik hazırlayan uzmansın.\n"
         f"Hazırlayan: {', '.join(route_info['collaborators'])} ({route_info['note']})\n"
         f"Konu / Gündem: {topic}\n"
-        f"Hedef platformlar ve biçimler: {specs}\n"
+        f"Hedef platformlar ve biçimler: {specs}\n{platform_metni.satirlar(p for p, _ in platform_formats)}\n{platform_metni.KURAL}\n"
         "Üslup: Doğal, düşündüren, abartısız, tıklama tuzağı olmayan, özgün Meczup Türkçe dili. "
         "X kısa ise <= 270 karakter; Instagram/TikTok dikey kart/Reels anlatısı; YouTube sakin okuma açıklaması.\n"
         "ÇIKTI BİÇİMİ: Yalnızca geçerli JSON nesnesi döndür, anahtarlar platform adları olsun "
@@ -584,28 +590,7 @@ def _compose_multi_platform_posts(topic, platform_formats, route_info, *, model_
         return {}
     if not raw:
         return {}
-    cleaned = raw
-    if cleaned.startswith('```'):
-        cleaned = cleaned.strip('`')
-        if cleaned.lower().startswith('json'):
-            cleaned = cleaned[4:].strip()
-    start, end = cleaned.find('{'), cleaned.rfind('}')
-    if start != -1 and end > start:
-        cleaned = cleaned[start:end + 1]
-    try:
-        parsed = json.loads(cleaned)
-    except Exception:
-        # Plain text fallback: reuse the single model output safely across platforms without extra API calls!
-        return {p: raw[:275 if p == 'X' else 3800] for p, _ in platform_formats}
-    if not isinstance(parsed, dict):
-        return {}
-    low_map = {str(k).strip().lower(): str(v).strip() for k, v in parsed.items() if isinstance(v, str) and v.strip()}
-    out = {}
-    for p, _ in platform_formats:
-        val = parsed.get(p) if isinstance(parsed.get(p), str) else low_map.get(p.lower(), '')
-        if val and val.strip():
-            out[p] = val.strip()[:3800]
-    return out
+    return platform_metni.ayikla(raw, [p for p, _ in platform_formats])[0]  # B7: düz metin ya da kopya platformlara dağıtılmaz
 
 
 # GEL-026-C5: 9:16 kartın alt satırı platform yazılarının (alttan %20) üstünde kalır.
@@ -788,7 +773,7 @@ def generate_post(db, data, *, model_call=None, root=None, denetci=None):
     _PLAT_MAP = {'x': 'X', 'youtube': 'YouTube', 'instagram': 'Instagram', 'tiktok': 'TikTok'}
     def _norm_plat(p):
         s = str(p or '').strip()
-        return s if s in studio.PLATFORMS else _PLAT_MAP.get(s.lower(), '')
+        return s if s in studio.PLATFORMS or s in yayin_plani.IKINCI else _PLAT_MAP.get(s.lower(), '')
     platforms_raw = data.get('platforms')
     if isinstance(platforms_raw, list) and platforms_raw:
         platforms = list(dict.fromkeys(_norm_plat(p) for p in platforms_raw if _norm_plat(p)))
@@ -829,11 +814,15 @@ def generate_post(db, data, *, model_call=None, root=None, denetci=None):
         else {}
     )
 
-    bodies = {
-        platform: (explicit_body or batch_texts.get(platform)
-                   or _compose_post_text(topic, platform, fmt, route_info, model_call=model_call))
-        for platform, fmt in platform_formats
-    }
+    # B7: iki platforma aynı metin yazılmaz. Verilmiş metin ilk platformundur; ötekiler modelden kendi metnini alır.
+    bodies = {}
+    for platform, fmt in platform_formats:
+        if explicit_body and bodies and model_call is None:
+            break
+        body = (explicit_body if not bodies else '') or batch_texts.get(platform) or _compose_post_text(topic, platform, fmt, route_info, model_call=model_call)
+        if not any(yayin_plani.kopya_mi(body, other) for other in bodies.values()):
+            bodies[platform] = body
+    platform_formats = [(p, fmt) for p, fmt in platform_formats if p in bodies]
 
     def classify(platform, body, din=''):
         # K4 sensitivity + approval tier classification (NEVER bans political/sensitive topics!)
@@ -945,11 +934,13 @@ def _schedule_publication(db, platform, account_id, title, body, scheduled_for='
     if leak['blocked']:
         raise ValueError(leak['reason'])
     due = scheduled_for or (datetime.now(timezone.utc) + timedelta(minutes=15)).isoformat()
-    mode = social_accounts.OAUTH_PROVIDERS[social_accounts.PROVIDER_BY_PLATFORM[platform]]['mode']
-    if platform == 'X' and account_id:
+    if platform in yayin_plani.IKINCI:
+        pub_mode, acc = dis_servisler.yayin_yolu(db, platform)
+        account_id = acc['account_id'] if acc else account_id
+    elif platform == 'X' and account_id:
         pub_mode = 'live'
     elif platform in VIDEO_PLATFORMS and account_id and media_asset_id and media_kind == 'mp4':
-        pub_mode = mode
+        pub_mode = social_accounts.OAUTH_PROVIDERS[social_accounts.PROVIDER_BY_PLATFORM[platform]]['mode']
     else:
         pub_mode = 'manual'
     pub_id = studio.identifier()
@@ -970,7 +961,6 @@ def _schedule_publication(db, platform, account_id, title, body, scheduled_for='
             (pub_id,),
         )
     if kind:  # L21 (soru 5): gündem paylaşımının tepkisi platform ölçümünden okunur (L10 refleksi)
-        import yayin_plani
         yayin_plani.record(db, pub_id, platform, kind, work)
     return pub_id
 
@@ -1273,6 +1263,7 @@ def proactive_cycle(database, *, model_call=None, model_call_by_tier=None, now=N
                 overlap = [p for p in target_plats if p in connected_plats]
                 if overlap:
                     target_plats = overlap
+            target_plats = yayin_plani.esleriyle(db, target_plats)  # B7: Threads ve Facebook kendi metniyle
             tier = 'strong' if day.get('sensitivity', 'normal') != 'normal' else 'standard'
             created.extend(_draft(db, {
                 'topic': day['title'],
@@ -1298,7 +1289,7 @@ def proactive_cycle(database, *, model_call=None, model_call_by_tier=None, now=N
             if chosen_plat:
                 created.extend(_draft(db, {
                     **daily_topic(db, ref),
-                    'platform': chosen_plat,
+                    'platforms': yayin_plani.esleriyle(db, [chosen_plat]),
                     'sensitivity': 'normal',
                     'source_evidence': f'daily_auto:{today_prefix}:{chosen_plat}',
                 }, _pick_call('standard')))
@@ -2816,7 +2807,7 @@ def _specialize_agent_from_research(
 
 def _run_meczup_creative_pipeline(
     db, *, headline, excerpt, url, route_info, platform, free_model_call=None, model_call_by_tier=None,
-    specialist_core=None, decided_note='',
+    specialist_core=None, decided_note='', platforms=None,
 ):
     """Run the authentic multi-room Atölye workflow for an agenda/open-research signal:
     1. Uzman Oda (discovering specialist, $0 free/local or Flash-Lite): extracts authentic domain core.
@@ -2876,6 +2867,7 @@ def _run_meczup_creative_pipeline(
     )[:900]
     keep = True
     relevance = None
+    metinler, uymayan = {}, {}  # B7: platformlar birden çoksa her birinin kendi metni
     reviewed = False  # M5: Meczup süzgeci gerçekten (modelle) çalıştı mı
 
     synth_call = (
@@ -2896,7 +2888,11 @@ def _run_meczup_creative_pipeline(
             "YALNIZCA geçerli JSON döndür: "
             + ('{' if decided else '{"alaka":7,"keep":true,"meczup_note":"Meczup neden seçti (1 cümle)",') +
             '"tasari_frame":"Tasarı yayın çerçevesi (1 cümle)",'
-            '"kurgu_angle":"Görsel/Kurgu anlatım fikri (1 cümle)","social_copy":"Hedef platforma hazır son paylaşım metni"}'
+            '"kurgu_angle":"Görsel/Kurgu anlatım fikri (1 cümle)",' + (
+                '"metinler":{' + ','.join(f'"{p}":"…"' for p in platforms) + '}}\n"metinler" içinde her platforma ayrı metin yaz '
+                '(yalnız bir metin yazarsan "social_copy" alanına koy).\nPLATFORM METİNLERİ\n' + platform_metni.satirlar(platforms) + '\n'
+                + platform_metni.KURAL + ' Konu bir platforma uymuyorsa metin yerine {"uymuyor": "kısa neden"} yaz.'
+                if platforms and len(platforms) > 1 else '"social_copy":"Hedef platforma hazır son paylaşım metni"}')
         )
         try:
             raw = str(synth_call(prompt) or '').strip()
@@ -2920,6 +2916,10 @@ def _run_meczup_creative_pipeline(
                         kurgu_angle = studio.clip(str(parsed['kurgu_angle']).strip(), 320)
                     if parsed.get('social_copy'):
                         social_copy = str(parsed['social_copy']).strip()[:1800]
+                    if platforms:
+                        metinler, uymayan, _ = platform_metni.ayikla(parsed.get('metinler'), platforms)
+                        if not metinler and not uymayan and parsed.get('social_copy'):
+                            metinler = {platforms[0]: yayin_plani.body_for(platforms[0], headline, social_copy)}
         except Exception:
             pass
 
@@ -2939,6 +2939,8 @@ def _run_meczup_creative_pipeline(
         'tasari_frame': tasari_frame,
         'kurgu_angle': kurgu_angle,
         'social_copy': social_copy,
+        'metinler': metinler,
+        'uymayan': uymayan,
         'pipeline_trace': trace,
         'domain': domain,
     }
@@ -2982,7 +2984,6 @@ def _deliver_route(db, ev, route, *, posts_left, pitches_left, platform, free_mo
         # ajanının getirdiği gündem) ya da bu tür orada tutmadıysa atlanır. Platform gündeminden gelen bulgu
         # en azından kendi platformunda konuşuluyor.
         import platform_gundem
-        import yayin_plani
         platforms, skipped = platform_gundem.choose(db, f"{ev['title']} {ev['body'][:300]}", ref)
         own = route.get('platform') or ''
         if own in studio.PLATFORMS and own not in platforms:
@@ -2992,7 +2993,7 @@ def _deliver_route(db, ev, route, *, posts_left, pitches_left, platform, free_mo
         if platforms:
             pipe = _run_meczup_creative_pipeline(
                 db, headline=ev['title'], excerpt=ev['body'], url=ev['url'], route_info=route_info,
-                platform=platforms[0], free_model_call=free_model_call, model_call_by_tier=model_call_by_tier,
+                platform=platforms[0], platforms=platforms, free_model_call=free_model_call, model_call_by_tier=model_call_by_tier,
                 specialist_core=core, decided_note=route['note'])
             pending = not pipe.get('reviewed')
     # A16: öneri de model ister; paylaşım yazılmadan önce sorulur (yarım teslim ve kilit olmaz).
@@ -3005,6 +3006,8 @@ def _deliver_route(db, ev, route, *, posts_left, pitches_left, platform, free_mo
         if pipe and pipe.get('reviewed') and not pending:
             det_sens, _ = autonomy_policy.detect_sensitivity(f"{ev['title']} {ev['body'][:600]}")
             trace = pipe['pipeline_trace']
+            skipped += [(p, pipe['uymayan'].get(p, 'oraya özgü bir metin çıkmadı')) for p in platforms if p not in pipe['metinler']]
+            platforms = [p for p in platforms if p in pipe['metinler']]
             trace[-1]['note'] = ('Platformlar: ' + ', '.join(platforms) + '.' +
                                  (' Atlananlar: ' + '; '.join(f'{p} ({why})' for p, why in skipped) + '.'
                                   if skipped else ''))
@@ -3012,7 +3015,7 @@ def _deliver_route(db, ev, route, *, posts_left, pitches_left, platform, free_mo
                 res = generate_post(db, {
                     'topic': (f"{ev['title']} ({studio.clip(ev['body'], 160)})" if ev['body'] else ev['title'])[:390],
                     'title': studio.clip(ev['title'], 108),
-                    'body': yayin_plani.body_for(plat, ev['title'], pipe['social_copy']), 'platform': plat,
+                    'body': pipe['metinler'][plat], 'platform': plat,
                     'source_kind': 'gundem_otomatik', 'sensitivity': det_sens, 'work': route['work'],
                     'source_evidence': f"agenda_event:{ev['event_key']} · {ev['url']}"[:495],
                     'pipeline_trace': trace,

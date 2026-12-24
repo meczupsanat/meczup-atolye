@@ -33,7 +33,7 @@ NEVER_TRUSTED = {'yorum_hassas'}
 POST_TYPES = ('ozel_gun', 'gundem', 'gunluk', 'paylasim')
 COMMENT_TYPES = ('yorum_rutin', 'yorum_soru', 'yorum_diger')
 PLATFORM_LABELS = {'*': 'Tüm platformlar', 'X': 'X', 'YouTube': 'YouTube',
-                   'Instagram': 'Instagram', 'TikTok': 'TikTok'}
+                   'Instagram': 'Instagram', 'TikTok': 'TikTok', 'Threads': 'Threads', 'Facebook': 'Facebook'}
 
 # S2: kullanıcının 3 Aralık'ta onayladığı "her zaman onay" listesi.
 ALWAYS_APPROVAL = (
@@ -364,7 +364,7 @@ def canonical_platform(platform):
     value = str(platform or '').strip()
     if not value or value == ALL_PLATFORMS:
         return ALL_PLATFORMS
-    for name in studio.PLATFORMS:
+    for name in PLATFORM_LABELS:
         if value.lower() == name.lower():
             return name
     return value[:30]

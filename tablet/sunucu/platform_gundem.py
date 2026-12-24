@@ -182,7 +182,7 @@ def choose(db, text, now=None):
     atlanır. Döner: (platformlar, [(platform, neden)])."""
     import yayin_plani
     picked, skipped = [], []
-    for platform in studio.PLATFORMS:
+    for platform in yayin_plani.hepsi(db):
         if talked_on(db, platform, text, now) is False:
             skipped.append((platform, 'konu orada konuşulmuyor'))
         elif yayin_plani.weak(db, platform, 'gundem'):

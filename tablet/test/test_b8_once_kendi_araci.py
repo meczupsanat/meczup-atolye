@@ -31,8 +31,8 @@ class OnceKendiAraci(unittest.TestCase):
                     self.assertIn(mark, reply, said)
             self.assertEqual(len(a.oku('SELECT id FROM works')), 1)  # liste istemek eser açmaz
             n = len(a.istemler('ajanısın'))
-            self.assertIn('yeni bir iş mi?', self.soyle(a, 'Bu ayın giderlerini yorumlayan kısa bir yazı yaz')[0])
-            self.assertTrue(a.ver('yeni bir iş')[2])
+            self.assertTrue(a.ver('Bu ayın giderlerini yorumlayan kısa bir yazı yaz')[2])  # kendi konusu var: sormadan yeni iş (ADR-038)
+            self.assertEqual(len(a.oku('SELECT id FROM works')), 2)
             asked = a.istemler('ajanısın')[n:]
             self.assertIn('Matbaa kapağı', asked[0])  # yorum modelin, veri odanın
 

@@ -9,6 +9,7 @@ import unittest
 from unittest.mock import patch
 
 import atolye
+import platform_metni
 import yayin_plani
 from test_m26_is_sonuc import ESSAY, Fixture
 
@@ -70,13 +71,16 @@ class ShareByContent(Fixture):
         made = {'text': long_text, 'media': [{'asset': 'klip', 'name': 'klip.mp4', 'kind': 'video'}], 'kind': 'video'}
         with atolye.database() as db, patch.object(yayin_plani, 'product', return_value=made):
             share = yayin_plani.plan(db, atolye.asset_root(), run, 1, title='Gece')
+            self.assertEqual(share['eksik'], ['YouTube', 'Instagram', 'TikTok', 'X'])  # B7: kimseye kesik ya da kopya metin yok
+            alone = yayin_plani.plan(db, atolye.asset_root(), run, 1, title='Gece', modelsiz=True)
+            platform_metni.sakla(db, run, 1, {p: f'{p} kendi metni.' for p in share['eksik']}, {})
+            share = yayin_plani.plan(db, atolye.asset_root(), run, 1, title='Gece')
         self.assertEqual([e['platform'] for e in share['entries']], ['YouTube', 'Instagram', 'TikTok', 'X'])
         self.assertTrue(all(e['asset'] == 'klip' for e in share['entries']))
         bodies = {e['platform']: e['body'] for e in share['entries']}
-        self.assertLessEqual(len(bodies['X']), 280)
-        self.assertTrue(bodies['X'].endswith('.'))  # cümle sınırında kesilir
-        self.assertEqual(bodies['YouTube'], long_text)  # YouTube açıklaması bütün metni taşır
-        self.assertEqual(share['skipped'], [])
+        self.assertEqual(bodies, {p: f'{p} kendi metni.' for p in bodies})
+        self.assertEqual({e['platform']: e['body'] for e in alone['entries'] if e['body']}, {'YouTube': long_text})  # model yok: sığan ilk yer
+        self.assertEqual((share['skipped'], share['eksik']), ([], []))
 
 
 class PlatformReflex(Fixture):

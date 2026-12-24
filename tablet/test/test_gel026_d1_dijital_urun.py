@@ -8,10 +8,12 @@
 * "Paylaş" cevabına "yükleme sende" tek cümlesi eklenir.
 """
 import io
+import json
 import struct
 import unittest
 import zipfile
 import zlib
+from unittest.mock import patch
 
 import pypdf
 
@@ -19,6 +21,7 @@ import atelier_hierarchy
 import atolye
 import dijital_urun
 import pdf_yazici
+from deneme_duzeni import PLATFORM_METNI, _platformlar
 from test_m26_is_sonuc import Fixture
 
 GOAL = 'plak bakımı üzerine satılabilir bir PDF rehber hazırla'
@@ -111,7 +114,9 @@ class D1aTest(Fixture):
         self.assertIn('Etiketler: plak, vinil, temizlik, pikap', store)
         self.assertIn('yazı kapağı', store)
         self.assertIn('Aday: plak saklama nem', niche)
-        reply = self.say('Paylaş')['reply']
+        with patch.object(atolye, 'platform_call', lambda work='': lambda prompt: json.dumps({p: PLATFORM_METNI[p] for p in _platformlar(prompt)})):  # B7: rehberin metni X'e sığmaz
+            self.assertIn(PLATFORM_METNI['X'], self.say('Paylaş')['reply'])
+        reply = self.say('evet')['reply']
         self.assertIn('Mağaza paketi eserde; mağazaya yükleme sende', reply)
 
     def test_cover_image_from_work_and_reading_traces(self):

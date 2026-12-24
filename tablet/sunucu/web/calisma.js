@@ -1120,7 +1120,7 @@ const publicationStudios = {
 };
 const publicationModes = {test:'Deneme', manual:'Elle yayın', live:'X · Onaylı yayın',
   youtube_private:'YouTube · Özel yükleme', instagram_reel:'Instagram · Reels yayını',
-  tiktok_draft:'TikTok · Gelen kutusuna taslak'};
+  tiktok_draft:'TikTok · Gelen kutusuna taslak', threads_text:'Threads · Bağlı hesap', facebook_page:'Facebook · Bağlı Sayfa'};
 let publicationRefresh;
 
 function youtubeDeclaration(value = null) {

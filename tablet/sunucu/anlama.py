@@ -18,6 +18,7 @@ from functools import lru_cache
 
 import chain_keeper
 import chain_voice
+import platform_metni
 import meczup_routing
 import work_context
 import workspace_tools as studio
@@ -433,6 +434,21 @@ def sor(db, act):
     return f'{head}Hangisini {verb}: {listed}{fresh}'
 
 
+def metin_sor(db, act, isler_):
+    """B7: platform metinleri gösterildi, "böyle paylaşayım mı?" soruldu. ``isler_``: [(eylem, gösterilen platformlar)]."""
+    _kayit(db, act['conversation'], 'share' if len(isler_) == 1 else 'hepsi:share', act['message'], soz=act.get('soz', ''), state='soruldu',
+           run=platform_metni.METIN,
+           adaylar=[{'run': a['run'], 'work': a['work'], 'title': a['etiket'], 'goal': a.get('hedef', ''), 'etiket': a['etiket'],
+                     'platformlar': plats} for a, plats in isler_])
+
+
+_HAYIR_BASI = re.compile(r'^\s*(?:hayır|hayir|yok|olmaz)[\s,.!]+', re.I)
+
+
+def yeniden_sor(db, last):
+    _kayit(db, last['conversation'], last['kind'], last['message'], soz=last['soz'], adaylar=json.loads(last['adaylar']), run=last['run'], state='soruldu')
+
+
 _EVET = re.compile(r'(?:evet|olur|tamam|aynen|hepsi\w*|hepsini \w+)(?:[\s,!.]+\w+){0,2}[\s!.]*')
 _ONAY_SOZU = frozenset('evet olur tamam aynen peki hepsi hepsini ikisini onu bunu onları bunları işi işini yazıyı yap yapalım yapabilirsin olsun et edelim '
                        'lütfen lutfen hemen hadi haydi artık artik şimdi simdi meczup'.split())
@@ -501,12 +517,21 @@ def cevap(db, message, conversation='meczup'):
         return None
     options = json.loads(last['adaylar'])
     whole = last['kind'].startswith('hepsi:')
+    paylas = last['run'] == platform_metni.METIN and platform_metni.paylas_mi(message)
+    if last['run'] == platform_metni.METIN and not paylas and not _evet_mi(text, 'share', options):
+        found = platform_metni.cevap(message, options[0]['platformlar'])
+        now = {i['run']: i for i in isler(db, conversation)}
+        if found and found[0] == 'düzelt' and not re.search(r'emoji|etiket|hashtag', text) and (options[0]['run'] not in now or soylendi(db, 'revise', _HAYIR_BASI.sub('', message), [now[options[0]['run']]]) is not True):
+            found = None  # "bugün daha iyi hissediyorum", "listeye ekmek ekle"
+        if found and options[0]['run'] in now:
+            one = _eylem(db, 'share', last['message'], now[options[0]['run']], conversation, soz=last['soz'], kayit=last, extra=found[1] or None)
+            return {**one, 'kind': 'metin', 'op': 'sor' if whole else found[0], 'note': str(message).strip(), 'platformlar': options[0]['platformlar']}
     if _HAYIR.fullmatch(text) or _YANLIS.fullmatch(text.rstrip(' .!')) or _VAZGEC.match(text):
         return {'kind': 'birak', 'kayit': last}
     if (last['kind'] == 'launch' or last['run'] == BELIRSIZ) and re.match(r'(?:(?:yok|hayır),? )?yeni\b', text):
         return {'kind': 'launch', 'kayit': last, 'message': last['message'], 'work': '', 'conversation': conversation}
     if whole or len(options) == 1 or _HEPSI.match(text):
-        if _evet_mi(text, last['kind'].removeprefix('hepsi:'), options):
+        if paylas or _evet_mi(text, last['kind'].removeprefix('hepsi:'), options):
             chosen = options
         else:
             one = _sec(message, options) if len(options) > 1 else None
@@ -1275,6 +1300,13 @@ def karar(db, message, conversation='meczup', *, kesin=False):
         return None
     pending = _son_gosterilen(db, items, conversation) or [i for i in items if i['bekliyor']]
     low = kucuk(text)
+    # B7: "Threads'teki daha kısa olsun", o işin gösterilmiş platform metnine söylenmiştir (araya söz girse de).
+    if platform_metni.platformlar(text) and (platform_metni.cevap(text, []) or ('',))[0] == 'düzelt':
+        for item in pending:
+            shown = [p for p, row in platform_metni.oku(db, item['run'], item['round']).items() if row['metin']]
+            if shown:
+                return {**_eylem(db, 'share', 'paylaş', item, conversation, extra=platform_metni.platformlar(text)), 'kind': 'metin', 'op': 'düzelt',
+                        'note': text, 'platformlar': shown}
     # Ad isteğin söylendiği yere kadar aranır: "düzelt, fenerin ışığını da anlat" → "fener" ad değil, düzeltmenin içi.
     head = chain_keeper._REVISE.search(low)
     limit = None

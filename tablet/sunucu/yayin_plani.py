@@ -28,12 +28,15 @@ import workspace_tools as studio
 VIDEO = ('.mp4', '.webm', '.mov', '.m4v')
 IMAGE = ('.jpg', '.jpeg', '.png', '.webp', '.gif')
 AUDIO = ('.mp3', '.wav', '.m4a', '.ogg', '.flac', '.aac')
-LIMITS = {'X': 280, 'Instagram': 2200, 'TikTok': 2200, 'YouTube': 5000}
+LIMITS = {'X': 280, 'Threads': 500, 'Instagram': 2200, 'TikTok': 2200, 'YouTube': 5000, 'Facebook': 3800}
+# B7: kendi hesabı bağlıysa ve ayarı açıksa platformdur; X'in ya da Instagram'ın kopyası değil.
+IKINCI = {'Threads': 'threads', 'Facebook': 'facebook'}
+ESI = {'X': 'Threads', 'Instagram': 'Facebook'}  # Meczup'un kendi paylaşımında birine yazılan ötekine de (kendi metniyle) yazılır
 NEEDS = {'YouTube': ('video',), 'TikTok': ('video',), 'Instagram': ('video', 'image'),
-         'X': ('video', 'image', 'text')}
+         'X': ('video', 'image', 'text'), 'Threads': ('text',), 'Facebook': ('video', 'image', 'text')}
 NEED_WORDS = {('video',): 'video gerekir', ('video', 'image'): 'görsel ya da video gerekir'}
 DATIVE = {'YouTube': 'YouTube’a', 'Instagram': 'Instagram’a', 'TikTok': 'TikTok’a', 'X': 'X’e',
-          'Threads': 'Threads’e'}
+          'Threads': 'Threads’e', 'Facebook': 'Facebook’a'}
 KIND_WORDS = {'video': 'bir video', 'image': 'bir görsel', 'audio': 'bir ses kaydı', 'text': 'bir yazı'}
 WEAK_WINDOW = 3          # aynı türden son kaç ölçülmüş gönderiye bakılır
 WEAK_RATIO = 1 / 3       # platformun olağan tepkisine oranla "tutmadı" eşiği
@@ -121,6 +124,41 @@ def body_for(platform, title, text):
     return cut.rsplit(' ', 1)[0].rstrip(' ,;:') + '…'
 
 
+def _sade(text):
+    """Karşılaştırmak için: etiket, noktalama ve büyük harf düşer."""
+    import anlama
+    return re.findall(r'\w+', anlama.kucuk(re.sub(r'#\w+|https?://\S+', ' ', str(text or ''))).replace('ı', 'i'))
+
+
+def kopya_mi(a, b):
+    """İki platform metni aynı yazı mı: aynısı, kısaltılmışı ya da ucuna bir şey eklenmişi."""
+    from difflib import SequenceMatcher
+    a, b = sorted((_sade(a), _sade(b)), key=len)
+    if not a:
+        return a == b
+    if a == b:
+        return True
+    if len(a) < 4:
+        return False
+    same = sum(m.size for m in SequenceMatcher(None, a, b, autojunk=False).get_matching_blocks() if m.size >= 3 or m.size == len(a))
+    return same >= .8 * len(a)
+
+
+def acik(db, platform):
+    """Threads ya da Facebook'a gidilebilir mi: hesabı bağlı, ayarı açık."""
+    import dis_servisler
+    return dis_servisler.mirror_enabled(db, IKINCI[platform]) and dis_servisler._target_ready(db, IKINCI[platform])
+
+
+def hepsi(db):
+    """Varsayılan platformlar."""
+    return [*studio.PLATFORMS, *(p for p in IKINCI if acik(db, p))]
+
+
+def esleriyle(db, platforms):
+    return list(dict.fromkeys([*platforms, *(ESI[p] for p in platforms if p in ESI and acik(db, ESI[p]))]))
+
+
 def _engagement(metrics):
     try:
         data = json.loads(metrics) if isinstance(metrics, str) else dict(metrics or {})
@@ -169,34 +207,52 @@ def _pick(media, wanted):
     return next((m['asset'] for kind in ('video', 'image') if kind in wanted for m in media if m['kind'] == kind), None)
 
 
-def plan(db, root, run_id, round_no, *, requested=None, title=''):
-    """Gönderiler: {'kind', 'entries': [{'platform','body','asset'}], 'skipped': [(platform, neden)], 'refusal'}."""
+def plan(db, root, run_id, round_no, *, requested=None, title='', modelsiz=False):
+    """Gönderiler: {'kind', 'entries': [{'platform','body','asset'}], 'eksik', 'skipped': [(platform, neden)], 'refusal'}.
+
+    B7: işin metni bir yere ancak olduğu gibi sığıyorsa ve başka yere gitmiyorsa aynen gider (tek platform; birden çoksa X). Ötekilerin
+    kendi metni ``platform_metni``'nden gelir; henüz yazılmamış olanlar ``eksik``'tir (``body`` None). ``modelsiz``: yazacak model
+    yok; metin sığdığı ilk yere gider, ötekiler atlanır."""
     initialize(db)
     found = product(db, root, run_id, round_no)
     kind = found['kind']
-    names = {p.lower(): p for p in studio.PLATFORMS}
+    names = {p.lower(): p for p in (*studio.PLATFORMS, *IKINCI)}
     asked = [names[str(p).strip().lower()] for p in requested or [] if str(p).strip().lower() in names]
-    candidates = list(dict.fromkeys(asked)) or list(studio.PLATFORMS)
+    candidates = list(dict.fromkeys(asked)) or hepsi(db)
     entries, skipped = [], []
     if not kind:
-        return {'kind': '', 'entries': [], 'skipped': [],
+        return {'kind': '', 'entries': [], 'skipped': [], 'eksik': [],
                 'refusal': 'Paylaşacak bir şey yok: bu işten yayımlanacak metin ya da dosya çıkmadı.'}
-    have = {m['kind'] for m in found['media']} | ({'text'} if found['text'].strip() else set())
+    text = found['text'].strip()
+    have = {m['kind'] for m in found['media']} | ({'text'} if text else set())
+    import platform_metni
+    own = platform_metni.oku(db, run_id, round_no)
     for platform in candidates:
         need = NEEDS[platform]
-        if not have & set(need):
+        if platform in IKINCI and not acik(db, platform):
+            skipped.append((platform, 'hesabı bağlı değil ya da Bağlantılar’da kapalı'))
+        elif not have & set(need):
             skipped.append((platform, NEED_WORDS.get(need, 'uygun biçim yok')))
-            continue
-        if not asked and weak(db, platform, kind):
+        elif not asked and weak(db, platform, kind):
             skipped.append((platform, f'son {WEAK_WINDOW} {kind_word(kind)} gönderin orada tutmadı'))
-            continue
-        entries.append({'platform': platform, 'body': body_for(platform, title, found['text']),
-                        'asset': _pick(found['media'], need)})
+        elif not asked and (own.get(platform) or {}).get('neden'):
+            skipped.append((platform, own[platform]['neden']))
+        else:
+            entries.append({'platform': platform, 'body': (own.get(platform) or {}).get('metin') or None,
+                            'asset': _pick(found['media'], need)})
+    whole = _plain(text) or str(title or '')
+    own_words = text and _sade(text) != _sade(title)  # yalnız adı olan iş (klip) metin sayılmaz
+    fits = [e for e in entries if e['body'] is None and (own_words or modelsiz) and len(whole) <= LIMITS[e['platform']]]
+    aynen = fits[:1] if len(entries) == 1 or modelsiz and not any(e['body'] for e in entries) \
+        else [e for e in fits if e['platform'] == 'X']
+    for entry in aynen:
+        entry.update(body=whole, aynen=True)
     refusal = ''
     if not entries:
         refusal = ('Bunu paylaşıma vermedim: ' + ', '.join(f'{DATIVE.get(p, p)} {why}' for p, why in skipped)
                    + f'; elimdeki {KIND_WORDS.get(kind, "bir iş")}.')
-    return {'kind': kind, 'entries': entries, 'skipped': skipped, 'refusal': refusal, 'metin': found['text']}
+    return {'kind': kind, 'entries': entries, 'skipped': skipped, 'refusal': refusal, 'metin': found['text'],
+            'eksik': [e['platform'] for e in entries if e['body'] is None]}
 
 
 def kind_word(kind):

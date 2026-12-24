@@ -6,7 +6,7 @@ Ayrıntılı tablo: ``docs/S30_DIS_SERVISLER.md``. Kurallar:
 - 1–3 mevcut Google bağlantısına ek kapsamdır; eski bağlantıda iz yoksa "Google izinlerini genişlet" bir kez.
 - Ağ çağrıları veritabanı işleminin dışında yapılır; burada yalnız saf yardımcılar ve kayıt işleri vardır.
 
-Bölümler: ortak (izin denetimi, durum) · 1 Gmail taslak + onaylı gönderim · 2 Drive/Docs okuma ve içe alma · 3 Google Takvim · 4 Facebook Sayfası (aynı kararla) · 5 Threads · 6 TCMB EVDS · 7 dağıtım paketi (yükleme elle).
+Bölümler: ortak (izin denetimi, durum) · 1 Gmail taslak + onaylı gönderim · 2 Drive/Docs okuma ve içe alma · 3 Google Takvim · 4 Facebook Sayfası · 5 Threads (B7: kendi metniyle) · 6 TCMB EVDS · 7 dağıtım paketi (yükleme elle).
 """
 import base64
 import json
@@ -41,8 +41,8 @@ CALENDAR_STATES = ('Onaylandı', 'Planlandı', 'Onay bekliyor')
 GRAPH = 'https://graph.facebook.com/v24.0/'
 GRAPH_VIDEO = 'https://graph-video.facebook.com/v24.0/'
 PUBLISHED = ('Yayımlandı', 'Reels yayımlandı')
-# Aynı kararla ikinci yer (S30-4/5): kaynak platform → hedef. Sahip kaynağı onayladığında hedef de onaylıdır.
-MIRRORS = {'Instagram': 'facebook', 'X': 'threads'}
+# B7 (ADR-039): Facebook Instagram'ın, Threads X'in kopyası değildir; kendi metni ve kendi yayın kaydı vardır.
+KIP = {'Facebook': ('facebook', 'facebook_page'), 'Threads': ('threads', 'threads_text')}
 THREADS = 'https://graph.threads.net/v1.0/'
 THREADS_LIMIT = 500
 MIRROR_LABEL = {'facebook': 'Facebook Sayfası', 'threads': 'Threads'}
@@ -77,6 +77,7 @@ def initialize(db):
         UNIQUE(publication, target));
       CREATE TABLE IF NOT EXISTS calendar_upcoming(id TEXT PRIMARY KEY, start TEXT NOT NULL, summary TEXT NOT NULL,
         all_day INTEGER NOT NULL);
+      UPDATE meta_mirror SET state='iptal', result='Kopya gönderilmiyor; artık kendi metni yazılıyor.' WHERE state='bekliyor';
     ''')
 
 
@@ -485,7 +486,7 @@ def calendar_brief(db, now=None):
     return f"Takvimde: {first['summary']} · {first['start'][:16].replace('T', ' ')}{more}."
 
 
-# ------------------------------------------------------------------ 4 · Facebook Sayfası (aynı kararla)
+# ------------------------------------------------------------------ 4 · Facebook Sayfası
 
 def mirror_enabled(db, target):
     """Varsayılan açık: bağlantıyı kurmak tercihin kendisidir; panelden kapatılabilir."""
@@ -494,7 +495,7 @@ def mirror_enabled(db, target):
 
 def set_mirror(db, target, on):
     if target not in MIRROR_LABEL:
-        raise ValueError('Aynı kararla paylaşım hedefini seç.')
+        raise ValueError('Threads ya da Facebook’u seç.')
     _set_state(db, 'mirror_' + target, '1' if on else '0')
     return {'target': target, 'on': bool(on)}
 
@@ -507,18 +508,15 @@ def _target_ready(db, target):
     return bool(db.execute("SELECT 1 FROM social_accounts WHERE provider='threads' AND connected=1").fetchone())
 
 
-def on_published(db, publication):
-    """Yayın sonuçlandığında (aynı işlemde): hedef açık ve bağlıysa ikinci yer kuyruğa girer. Ağ çağrısı yok."""
-    row = db.execute('SELECT platform,status FROM publication WHERE id=?', (publication,)).fetchone()
-    if not row or row['status'] not in PUBLISHED:
-        return None
-    target = MIRRORS.get(row['platform'])
-    if not target or not mirror_enabled(db, target) or not _target_ready(db, target):
-        return None
-    now = studio.stamp()
-    added = db.execute("INSERT OR IGNORE INTO meta_mirror VALUES(?,?,?,'bekliyor','',?,?)",
-                       (studio.identifier(), publication, target, now, now)).rowcount
-    return target if added else None
+def yayin_yolu(db, platform):
+    """Threads ya da Facebook gönderisinin kipi ve hesabı; bağlı değilse elle yayın."""
+    target, mode = KIP[platform]
+    if not mirror_enabled(db, target) or not _target_ready(db, target):
+        return 'manual', None
+    column, provider = ('page_id', 'instagram') if target == 'facebook' else ('account_id', 'threads')
+    row = db.execute(f"SELECT {column} FROM social_accounts WHERE provider=? AND connected=1 ORDER BY is_primary DESC, updated DESC LIMIT 1",
+                     (provider,)).fetchone()
+    return mode, {'account_id': row[0]}
 
 
 def _facebook_page(db, folder, call):
@@ -556,52 +554,44 @@ def facebook_post(page, page_token, message, media=None, *, call=None):
     return call('POST', GRAPH + page + '/feed', page_token, {'message': message}, form=True)
 
 
-def run_mirrors(database, folder, root, *, call=None, limit=2):
-    """Yayın işçisinden: bekleyen ikinci yer paylaşımları (ağ çağrısı işlem dışında, kayıt başına bir deneme)."""
+def yayinla(database, folder, root, entry, *, call=None):
+    """Yayın işçisinden: Threads ya da Facebook gönderisi, kendi metniyle (ağ çağrısı işlem dışında, tek deneme) → (durum, sonuç)."""
     call = call or http
-    with database() as db:
-        if not db.execute("SELECT 1 FROM sqlite_master WHERE name='meta_mirror'").fetchone():
-            return []
-        rows = [dict(r) for r in db.execute(
-            "SELECT m.id,m.target,p.title,p.body,p.asset,p.platform,p.work FROM meta_mirror m "
-            "JOIN publication p ON p.id=m.publication WHERE m.state='bekliyor' ORDER BY m.created LIMIT ?", (limit,))]
-    done = []
-    for row in rows:
-        message = (row['body'] or row['title'] or '').strip()
-        try:
-            if row['target'] == 'facebook':
-                with database() as db:
-                    page, user_token = _facebook_page(db, folder, call)
-                    media = None
-                    if row['asset']:
-                        asset = db.execute('SELECT name FROM assets WHERE id=?', (row['asset'],)).fetchone()
-                        if asset:
-                            media = (asset['name'], (root / row['asset']).read_bytes())
-                page_token = str(call('GET', GRAPH + page + '?' + urlencode({'fields': 'access_token'}),
-                                      user_token).get('access_token') or '')
-                if not page_token:
-                    raise ConnectionRequired('Facebook Sayfası belirteci alınamadı; Meta izinlerini genişlet.')
-                result = facebook_post(page, page_token, message, media, call=call)
-                state, note = 'tamam', 'Facebook gönderi kimliği · ' + str(result.get('post_id') or result.get('id') or '')[:80]
-            else:
-                with database() as db:
-                    uid, token = threads_token(db, folder)
-                result = threads_publish(uid, token, message, call=call)
-                state, note = 'tamam', 'Threads gönderi kimliği · ' + str(result.get('id') or '')[:80]
-        except (ServiceError, ConnectionRequired, ValueError, OSError) as exc:
-            state, note = 'hata', str(exc)[:300]
+    text = (entry['body'] or '').strip()
+    sending = False
+    try:
+        if entry['mode'] == 'facebook_page':
+            with database() as db:
+                page, user_token = _facebook_page(db, folder, call)
+                media = None
+                if entry['asset']:
+                    asset = db.execute('SELECT name FROM assets WHERE id=?', (entry['asset'],)).fetchone()
+                    if asset:
+                        media = (asset['name'], (root / entry['asset']).read_bytes())
+            if page != entry['account']:
+                raise ConnectionRequired('Bağlanan Sayfa onaylanan Sayfa ile eşleşmiyor.')
+            page_token = str(call('GET', GRAPH + page + '?' + urlencode({'fields': 'access_token'}), user_token).get('access_token') or '')
+            if not page_token:
+                raise ConnectionRequired('Facebook Sayfası belirteci alınamadı; Meta izinlerini genişlet.')
+            sending = True
+            result = facebook_post(page, page_token, text, media, call=call)
+            return 'Yayımlandı', 'Facebook gönderi kimliği · ' + str(result.get('post_id') or result.get('id') or '')[:80]
         with database() as db:
-            db.execute('UPDATE meta_mirror SET state=?,result=?,updated=? WHERE id=?',
-                       (state, note, studio.stamp(), row['id']))
-            if state == 'hata':
-                import chain_voice
-                chain_voice.post(db, 'mirror-hata:' + row['id'], chain_voice.line(
-                    'social', row['title'][:60], f"{MIRROR_LABEL[row['target']]} paylaşımı gitmedi: {note}", ask=False))
-        done.append({'id': row['id'], 'target': row['target'], 'state': state, 'note': note})
-    return done
+            uid, token = threads_token(db, folder)
+        if uid != entry['account']:
+            raise ConnectionRequired('Bağlanan Threads hesabı onaylanan hesapla eşleşmiyor.')
+        sending = bool(text) and len(text) <= THREADS_LIMIT
+        result = threads_publish(uid, token, text, call=call)
+        return 'Yayımlandı', 'Threads gönderi kimliği · ' + str(result.get('id') or '')[:80]
+    except ConnectionRequired as exc:
+        return 'Bağlantı bekliyor', str(exc)[:300]
+    except (ServiceError, ValueError, OSError) as exc:
+        if sending and not re.search(r'HTTP 4\d\d', str(exc)):  # gitti mi belli değil: yeniden denenmez
+            return 'Teslim durumu belirsiz', str(exc)[:240] + ' Yeniden denemeden önce hesabı kontrol et.'
+        return 'Yayın hatası', str(exc)[:300]
 
 
-# ------------------------------------------------------------------ 5 · Threads (aynı kararla, metin)
+# ------------------------------------------------------------------ 5 · Threads (metin)
 
 def threads_token(db, folder):
     row = db.execute("SELECT account_id FROM social_accounts WHERE provider='threads' AND connected=1 "
@@ -613,7 +603,7 @@ def threads_token(db, folder):
 
 
 def threads_publish(uid, token, text, *, call=None):
-    """X'e onaylanan metin Threads'e: önce kapsayıcı, sonra yayın. 500 karakteri aşan metin kesilmez, gitmez."""
+    """Threads'in kendi metni: önce kapsayıcı, sonra yayın. 500 karakteri aşan metin kesilmez, gitmez."""
     call = call or http
     text = str(text or '').strip()
     if not text:

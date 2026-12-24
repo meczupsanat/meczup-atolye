@@ -245,14 +245,13 @@ function renderS30Calendar(data, reload) {
 
 function renderS30Mirrors(data, reload, only = '') {
   const box = element('div', '', 'studio-record s30-mirrors');
-  box.append(element('strong', 'Aynı kararla ikinci yer'),
-    element('p', 'Onayladığın paylaşım yayımlanınca bağlı ikinci yere de gider; ayrıca onay istemez. Kapatabilirsin.', 'sub'));
-  const sources = {facebook: 'Instagram', threads: 'X'};
+  box.append(element('strong', 'Kendi metniyle paylaşır'),
+    element('p', 'Threads ve Facebook ayrı yerdir: X’in ya da Instagram’ın kopyası gitmez, kendi metni yazılır. Kapatabilirsin.', 'sub'));
   for (const [target, m] of Object.entries(data.mirrors || {})) {
     if (only && target !== only) continue;
     const row = element('div', '', 'studio-actions-row');
     row.dataset.mirror = target;
-    row.append(element('span', sources[target] + ' → ' + m.label + ' · ' + (m.ready ? (m.on ? 'açık' : 'kapalı') : 'bağlı değil')));
+    row.append(element('span', m.label + ' · ' + (m.ready ? (m.on ? 'açık' : 'kapalı') : 'bağlı değil')));
     if (m.ready) row.append(studioButton(m.on ? 'Kapat' : 'Aç', async () => {
       await api('/api/dis-servisler', {action: 'mirror', target, on: !m.on});
       await reload();

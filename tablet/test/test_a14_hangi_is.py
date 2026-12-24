@@ -131,7 +131,7 @@ class HangiIs(unittest.TestCase):
         with Atolye() as a:
             self.ver(a, *(s + ' üzerine kısa bir yazı yaz' for s in ('fener bekçileri', 'taş ocakları', 'balık pazarı')))
             # En eskisi adıyla paylaşılır; en son gelen (balık pazarı) yerinde kalır.
-            reply = self.soyle(a, 'fener yazısını paylaş')
+            reply = self.soyle(a, 'fener yazısını paylaş') + self.soyle(a, 'evet')  # B7: metin önce gösterilir
             self.assertIn('Fener bekçileri', reply)
             self.assertIn('aylaşıma verdim', reply)
             self.assertEqual(self.durum(a, 'fener'), 'approved')
@@ -168,6 +168,7 @@ class HangiIs(unittest.TestCase):
                 self.assertIn(name, reply)
             self.assertEqual(a.oku('SELECT COUNT(*) FROM publication')[0][0], 0)
             self.assertIn('Eski köprüler', self.soyle(a, 'ikincisi'))
+            self.soyle(a, 'evet')
             self.assertEqual({t for t, in a.oku('SELECT title FROM publication')}, {'Eski köprüler üzerine kısa bir yazı'})
             self.assertEqual(self.durum(a, 'köprü'), 'approved')
             reply, _, done = a.ver('zeytin yazısını düzelt, daha kısa olsun')
@@ -197,6 +198,8 @@ class HangiIs(unittest.TestCase):
             self.assertEqual({s for _, s in a.oku(STATES)}, {'approved'})  # son söz ikisini de kapattı, paylaşmadı
             self.ver(a, 'balık pazarı üzerine kısa bir yazı yaz', 'zeytin hasadı üzerine kısa bir yazı yaz')
             self.assertTrue(self.soyle(a, 'balık gibi olmuş, paylaş').rstrip().endswith('?'))
+            self.assertTrue(self.soyle(a, 'evet, paylaşabilirsin').rstrip().endswith('Böyle paylaşayım mı?'))  # B7: metin önce gösterilir
+            self.assertEqual(a.oku('SELECT title FROM publication'), [])
             self.assertIn('paylaşıma verdim', self.soyle(a, 'evet, paylaşabilirsin'))
             self.assertEqual({t for t, in a.oku('SELECT title FROM publication')}, {'Balık pazarı üzerine kısa bir yazı'})
 

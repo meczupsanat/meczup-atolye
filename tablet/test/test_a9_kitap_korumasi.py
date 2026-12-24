@@ -101,6 +101,9 @@ class MetneBakar(Deneme):
         self.assertTrue(a.ver('Liman işçileri üzerine kısa bir yazı yaz')[2])
         a.gemini.metin = None
         reply = self.soyle(a, 'Liman işçileri yazısını paylaş')
+        self.ucretsize_gitmedi(a)  # B7: platform metni yazılırken de
+        if reply.endswith('Böyle paylaşayım mı?'):
+            self.soyle(a, 'evet')
         return reply, a.oku('SELECT COUNT(*) FROM publication')[0][0]
 
     def test_on_iki_dize_baska_eserden_de_cikmaz(self):

@@ -16,6 +16,7 @@ import yayin_plani
 from sahte_model import setUpModule, tearDownModule  # noqa: F401 · zincir sahte modelle yürür
 from test_cinecode_and_mcp_production import synthetic_png
 from test_flow_requests import clip_bytes
+from deneme_duzeni import PLATFORM_METNI, _platformlar
 from test_m26_is_sonuc import Fixture
 
 PLAN = ('Kurgu planı hazır.\n'
@@ -99,15 +100,16 @@ class KendiKurguTests(Fixture):
         for request in self.requests():
             self.bring(request)
         self.cycles()
-        self.assertIn('“Eşik” işini paylaşıma verdim', self.say('Paylaş')['reply'])
+        with patch.object(atolye, 'platform_call', lambda work='': lambda prompt: json.dumps({p: PLATFORM_METNI[p] for p in _platformlar(prompt)})):  # B7: her platformun kendi metni
+            self.assertIn(PLATFORM_METNI['TikTok'], self.say('Paylaş')['reply'])
+        self.assertIn('“Eşik” işini paylaşıma verdim', self.say('evet')['reply'])
         self.assertEqual(self.state(run)[0], 'approved')
         film = self.board()['rendered_mp4_asset']
         with atolye.database() as db:
-            title = studio.work_row(db, self.fx.work)['title']
             rows = db.execute('SELECT platform,body,asset FROM publication').fetchall()
         self.assertEqual({r['platform'] for r in rows}, set(studio.PLATFORMS))
         self.assertEqual({r['asset'] for r in rows}, {film})
-        self.assertEqual({r['body'] for r in rows}, {title})
+        self.assertEqual({r['platform']: r['body'] for r in rows}, {p: PLATFORM_METNI[p] for p in studio.PLATFORMS})
 
     def test_changed_scene_makes_a_new_cut_and_a_new_message(self):
         run = self.video_job()

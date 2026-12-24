@@ -120,6 +120,7 @@ import kapak
 import kitap_metni
 import dijital_urun
 import eposta_teslim
+import platform_metni
 import yayin_plani
 import zamanli_is
 import aykiri_basari
@@ -1523,7 +1524,7 @@ def acceptance_context():
     with GEMINI_CATALOG_LOCK:
         catalog = GEMINI_CATALOG
     return {'keys': {'free': bool(API_KEY), 'paid': bool(API_KEY_PAID), 'catalog': catalog is not None},
-            'asset_root': str(asset_root())}
+            'asset_root': str(asset_root()), 'backup_password': bool(nightly_backup.password(DB.parent))}
 
 
 def _platform_list(names):
@@ -3720,8 +3721,16 @@ class Handler(BaseHTTPRequestHandler):
                     return anlama.sor(db, act)
                 anlama.birakildi(db, act)
                 return 'Tamam, dokunmadım.'
+        if kind == 'metin':
+            return self.platform_text_reply(act)
         if kind == 'toplu':
-            lines = [self.apply_result_reply(one) for one in act['isler']]
+            asked = []  # B7: metinleri gösterilen işler tek soruda toplanır
+            lines = [self.apply_result_reply({**one, 'soruldu': asked}) for one in act['isler']]
+            if asked:
+                with database() as db:
+                    db.execute('BEGIN IMMEDIATE')
+                    anlama.metin_sor(db, asked[0][0], asked)
+                return '\n\n'.join([*lines, 'Hepsini böyle paylaşayım mı?' if len(asked) > 1 else platform_metni.SORU])
             head = 'Rica ederim. '
             if all(line.startswith(head) for line in lines):  # tek teşekküre tek "rica ederim"
                 lines = [lines[0], *(line[len(head):] for line in lines[1:])]
@@ -3833,10 +3842,11 @@ class Handler(BaseHTTPRequestHandler):
                     data.update(schedule_publications=True, publish_at=studio.stamp(), share_required=True)
                     if act['extra']:
                         data['platforms'] = act['extra']
-                    with database() as db:  # L10 (K6, K12): ürün yoksa ya da hiçbir platforma uymuyorsa onaylanmaz
-                        share = yayin_plani.plan(db, asset_root(), run, act['round'], requested=act['extra'] or None)
-                    if not share['entries']:
-                        return f'{name}: ' + share['refusal'], False
+                    # L10 (K6, K12): ürün yoksa ya da hiçbir platforma uymuyorsa onaylanmaz. B7: her platform kendi metniyle.
+                    answer, share, shown = self.platform_texts(act)
+                    if answer:
+                        return answer, False
+                    data['share_modelsiz'] = share['modelsiz']
             if kind != 'revise':  # "onaylandı" haberi ayrıca gelmesin (cevap bu turda)
                 with database() as db:
                     db.execute('BEGIN IMMEDIATE')
@@ -3863,12 +3873,100 @@ class Handler(BaseHTTPRequestHandler):
             mail = eposta_teslim.send(database, DB.parent, run, act['round'])  # GEL-026-D1: S2 onayı = "paylaş/gönder"
             if mail and not plats:  # yalnız e-posta: "paylaşıma verdim" denmez, gönderimin kendisi söylenir
                 return f'{name}: ' + mail.strip() + tail, True
-            skipped = yayin_plani.skipped_line(out.get('publish_skipped') or [])  # L10 (K6): neden atlandı, tek satır
+            asked = (act.get('kayit') or {}).get('run') == platform_metni.METIN  # atlananlar metinlerle birlikte söylenmişti
+            skipped = '' if asked else yayin_plani.skipped_line(out.get('publish_skipped') or [])  # L10 (K6): neden atlandı, tek satır
             held = out.get('held_publications') or []
             if held:  # L10 (K13): kaynağı bilinmeyen dosya — gönderi bekler, Meczup sordu
                 skipped += f' {_platform_list([h["platform"] for h in held])} gönderisi bekliyor: dosyanın kaynağını sordum.'
-            return f'{name} işini paylaşıma verdim' + (': ' + ', '.join(plats) if plats else '') + '.' + skipped + tail + mail, True
+            with database() as db:
+                platform_metni.sonuc(db, run, act['round'], out, guvenle=bool(shown))
+            return f'{name} işini paylaşıma verdim' + (': ' + ', '.join(plats) if plats else '') + '.' + skipped + tail + mail + shown, True
         return (f'Rica ederim. {name} işini kapattım.' if thanks else f'Tamam, {name} işini kapattım.') + tail, True
+
+    def platform_texts(self, act, *, note='', only=()):
+        """B7: "paylaş" denen işin platform metinleri → (sahibe cevap ya da '', plan, güvenle gidiyorsa gösterilecek metinler).
+        Yeni yazılan metin sahibe gösterilir ve sorulur; hemen ardından gelen açık evet yayına verir. ``only``/``note``: düzeltme."""
+        name, run, turn, asked = f"“{act.get('etiket', '')}”", act['run'], act['round'], act['extra'] or None
+        with database() as db:
+            title = act.get('etiket', '')
+            share = yayin_plani.plan(db, asset_root(), run, turn, requested=asked, title=title)
+            lessons = defterler.istem(db, act['work'], platform_metni.ODA, platform_metni.AJAN)
+            leak = autonomy_policy.check_sealed_book_leak(db, act['work'], '', kaynak=share.get('metin', ''))
+        share['modelsiz'] = False
+        if not share['entries']:
+            return f'{name}: ' + share['refusal'], share, ''
+        if leak['blocked']:  # K13, A11: kitabın dizesi, platform metni yazılmadan ve sorulmadan önce durur
+            return f"{name}: olmadı. {leak['reason']}"[:400], share, ''
+        missing = [p for p in only if p in {e['platform'] for e in share['entries']}] or share['eksik']
+        if not missing:
+            seen = (act.get('kayit') or {}).get('run') == platform_metni.METIN or not any(not e.get('aynen') for e in share['entries'])
+            return ('', share, '') if seen else self.platform_ask(act, share)  # araya söz girdi: bir kez daha gösterilir
+        call = platform_call(act['work'])
+        try:
+            texts, unfit = platform_metni.yaz(
+                call, missing, title, share['metin'].strip() or act.get('hedef', ''), note=note, istendi=bool(asked or note), defter=lessons,
+                digerleri={e['platform']: e['body'] for e in share['entries'] if e['body'] and e['platform'] not in missing})
+        except (ValueError, OSError, RuntimeError):
+            with database() as db:
+                closed = kitap_metni.kanal_yok(db, act['work'])
+                share = {**yayin_plani.plan(db, asset_root(), run, turn, requested=asked, title=title, modelsiz=True), 'modelsiz': True}
+            why = ('Bu iş kitap metni taşıyor, ücretsiz modele gitmez' if closed else 'Modele ulaşamadım')
+            if note or not any(e['body'] for e in share['entries']):
+                return (f"{name}: {why}; {_platform_list(missing)} için metin yazamadım. Hiçbir yere gitmedi; "
+                        'model açılınca yeniden “paylaş” de.'), share, ''
+            return '', share, ''  # metni olduğu gibi sığan yere gider; ötekiler nedeniyle atlanır
+        going = [t for p, t in texts.items() if t]
+        religious = trust_system.dini_sor(call, going) if self.platform_trust(act, texts, 'yok') else ''
+        with database() as db:
+            db.execute('BEGIN IMMEDIATE')
+            platform_metni.sakla(db, run, turn, texts, unfit)
+            share = {**yayin_plani.plan(db, asset_root(), run, turn, requested=asked, title=title), 'modelsiz': False}
+            if not share['entries']:
+                return f'{name}: ' + share['refusal'], share, ''
+        if going and not note and self.platform_trust(act, texts, religious):
+            return '', share, '\n\n' + platform_metni.goster(name, share)
+        return self.platform_ask(act, share)
+
+    def platform_ask(self, act, share):
+        """Metinleri gösterir ve sorar; birden çok işte soru sona, bir kez."""
+        shown = platform_metni.goster(f"“{act.get('etiket', '')}”", share)
+        pair = (act, [e['platform'] for e in share['entries']])
+        if act.get('soruldu') is not None:
+            act['soruldu'].append(pair)
+            return shown, share, ''
+        with database() as db:
+            db.execute('BEGIN IMMEDIATE')
+            anlama.metin_sor(db, act, [pair])
+        return shown + '\n\n' + platform_metni.SORU, share, ''
+
+    def platform_trust(self, act, texts, religious):
+        """S1: yeni yazılan bu metinlerin hepsi sahibin güvendiği türden mi (S2 ve dinî hüküm kapısı aynen)?"""
+        with database() as db:
+            return bool(texts) and all(autonomy_policy.classify_action(
+                db, 'routine_social_post', work=act['work'], text=text, platform=p, content_type='paylasim', room=platform_metni.ODA,
+                agent=platform_metni.AJAN, din=religious)['decision'] == 'meczup_approved' for p, text in texts.items())
+
+    def platform_text_reply(self, act):
+        """B7: gösterilen metinlere sahibin sözü: seçim, düzeltme ya da açık evet olmayan bir söz."""
+        share = {**act, 'kind': 'share'}
+        if act['op'] == 'seç':
+            return self.apply_result_reply(share)
+        if act['op'] == 'düzelt':
+            with database() as db:
+                db.execute('BEGIN IMMEDIATE')
+                defterler.duzeltme(db, work=act['work'], room=platform_metni.ODA, agent=platform_metni.AJAN, note=act['note'],
+                                   dayanak=f"platform:{act['run']}:{studio.stamp()}", konu=act.get('hedef', ''))
+            return self.platform_texts({**share, 'extra': list(dict.fromkeys([*act['platformlar'], *act['extra']]))}, note=act['note'], only=act['extra'])[0]
+        left = act['extra'] if act['op'] == 'çıkar' else act['platformlar']
+        if not left:
+            return 'Tamam, dokunmadım.'
+        with database() as db:
+            db.execute('BEGIN IMMEDIATE')
+            if act['op'] == 'sor':
+                anlama.yeniden_sor(db, act['kayit'])
+                return 'Paylaşayım mı? “Evet” demen yeter; istemezsen dokunmam.'
+            anlama.metin_sor(db, {**act, 'message': ' ve '.join(yayin_plani.DATIVE[p] for p in left) + ' paylaş'}, [(act, left)])
+        return f"Tamam, yalnız {_platform_list(left)} kaldı. {platform_metni.SORU}"
 
     def conversation(self, data, preview=False):
         with database() as db:
@@ -5906,7 +6004,10 @@ class Handler(BaseHTTPRequestHandler):
                     account = (x_account() if mode == 'live' else YOUTUBE.account() if mode == 'youtube_private'
                                else SOCIAL.accounts().get(mode))
                     connected = account['id'] if account else None
-                    if not connected or connected != entry['account']:
+                    if mode in ('threads_text', 'facebook_page'):
+                        way, account = dis_servisler.yayin_yolu(db, 'Threads' if mode == 'threads_text' else 'Facebook')
+                        connected = account['account_id'] if way == mode else None
+                    elif not connected or connected != entry['account']:
                         prov = ('x' if mode == 'live' else 'youtube' if mode == 'youtube_private'
                                 else 'instagram' if mode == social_posts.INSTAGRAM else 'tiktok')
                         row_acc = db.execute(
@@ -6570,6 +6671,16 @@ def arka_plan_iscisi(run):
         with model_usage.arka_plan():
             return run(*args, **kwargs)
     return wrapped
+
+
+def platform_call(work=''):
+    """B7: platform metinlerini yazan model. Sosyal Medya odasının işi: ücretsiz, kota bitince odaların payından; kitap metni kapısı aynen."""
+    def call(prompt):
+        if not (API_KEY or API_KEY_PAID):
+            return call_free_research_model(prompt, purpose='Platform metinleri')
+        with paid_scope('room'):
+            return ask_gemini(free_agent_model() or resolve_live_gemini_tier('cheap'), prompt, work=work or '', purpose='Platform metinleri')
+    return call
 
 
 def call_free_research_model(prompt, *, purpose='Oda Açık Araştırması'):
@@ -7413,6 +7524,8 @@ SOCIAL_METRICS = social_metrics.Reader(social_metric_token)
 def send_publication(entry):
     if entry['mode'] == 'youtube_private':
         return send_youtube_publication(entry)
+    if entry['mode'] in ('threads_text', 'facebook_page'):
+        return dis_servisler.yayinla(database, DB.parent, asset_root(), entry)
     global X_TOKEN
     token = ''
     try:
@@ -7549,10 +7662,8 @@ def check_social_publication(entry):
 
 
 def finish_publication(db, identity, status, result):
-    changed = db.execute("UPDATE publication SET status=?,result=? WHERE id=? "
-                         "AND status IN ('Gönderiliyor','Durum sorgulanıyor')", (status, result, identity)).rowcount
-    if changed:
-        dis_servisler.on_published(db, identity)  # S30-4/5: aynı kararla ikinci yer (yalnız kuyruk, ağ yok)
+    db.execute("UPDATE publication SET status=?,result=? WHERE id=? "
+               "AND status IN ('Gönderiliyor','Durum sorgulanıyor')", (status, result, identity))
 
 
 def reschedule_social_check(db, entry, exc):
@@ -7670,7 +7781,6 @@ def publication_worker_cycle():
     try:
         publication_tick()
         calendar_tick()
-        dis_servisler.run_mirrors(database, DB.parent, asset_root())
     except sqlite3.Error as exc:
         error = 'Takvim veritabanı işlemi tamamlanamadı.'
         background_failure('Yayın takvimi', exc, location='publication_worker')

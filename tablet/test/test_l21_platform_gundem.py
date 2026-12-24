@@ -98,7 +98,7 @@ class PlatformAgenda(unittest.TestCase):
 
     def test_agenda_post_goes_to_every_fitting_platform_in_its_own_shape(self):
         platform_gundem.cycle(atolye.database, self.data, http_call=http([]), now=NOW)
-        long_copy = 'Şifrenin de bir ömrü var. ' * 20
+        texts = {'YouTube': 'Bu videoda anahtarların neden eskidiği var.', 'Instagram': 'Şifrenin de bir ömrü var. ' * 100, 'TikTok': 'Kilidin de yaşı olur.'}
         with atolye.database() as db:
             db.execute("INSERT INTO source_events(id,feed,event_key,revision,published,seen,updated,title,url,body,kind,"
                        "work,room,opportunity,source_hash,publisher) VALUES('e1','radar:Tasarı','k',1,'',?,?,"
@@ -111,12 +111,13 @@ class PlatformAgenda(unittest.TestCase):
                   'url': 'https://example.org/k', 'published': ''}
             out = character_engine._deliver_route(
                 db, ev, character_engine._route_row(db, 'e1'), posts_left=2, pitches_left=0, platform='X',
-                free_model_call=lambda p: json.dumps({'social_copy': long_copy}, ensure_ascii=False), now=NOW)
+                free_model_call=lambda p: json.dumps({'metinler': texts}, ensure_ascii=False), now=NOW)
             posts = {p['platform']: p for p in out['posts']}
             self.assertEqual(set(posts), {'YouTube', 'Instagram', 'TikTok'})  # X'te konuşulmuyor
             trace = posts['YouTube']['pipeline_trace']
             self.assertIn('Atlananlar: X (konu orada konuşulmuyor)', trace[-1]['note'])
             self.assertLessEqual(len(posts['Instagram']['body']), yayin_plani.LIMITS['Instagram'])
+            self.assertEqual(posts['TikTok']['body'], texts['TikTok'])  # B7: her biri kendi metniyle
             self.assertEqual(db.execute("SELECT state FROM research_routes WHERE event='e1'").fetchone()[0], 'teslim')
 
     def test_x_body_fits_and_publication_records_the_kind(self):

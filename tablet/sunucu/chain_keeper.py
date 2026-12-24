@@ -297,7 +297,7 @@ _THANKS = re.compile(r'teşekkür|tesekkur|sağ ?ol|sag ?ol|eline sağlık|eline
                      r'eyvallah|harika|mükemmel|mukemmel|çok güzel|cok guzel|güzel olmuş|guzel olmus|beğendim|begendim|'
                      r'süper|super|oldu bu|tamamdır|tamamdir|onaylıyorum|onayliyorum|^onay[.!]*$|^tamam[.!]*$|^güzel[.!]*$')
 _UNDO = re.compile(r'geri al|geri getir|geri gelsin|silme(yi)? geri|vazgeçtim|vazgectim')
-_PLATFORMS = (('youtube', 'YouTube'), ('instagram', 'Instagram'), ('tiktok', 'TikTok'), ('threads', 'Threads'),
+_PLATFORMS = (('youtube', 'YouTube'), ('instagram', 'Instagram'), ('tiktok', 'TikTok'), ('threads', 'Threads'), ('facebook', 'Facebook'),
               (' x ', 'X'), ("x'", 'X'), ('twitter', 'X'))
 
 
@@ -311,8 +311,12 @@ def read(message):
     if _DELETE.match(text):
         return ('delete', None)
     if _SHARE.search(text) and not _REVISE.search(text):
-        padded = f' {text} '
+        padded = f' {text} '.replace('’', "'")  # tabletin klavyesi kıvrık kesme yazar: "X’te paylaş"
         plats = [name for key, name in _PLATFORMS if key in padded]
+        import platform_metni  # B7: "X'te değil Threads'te paylaş", "X hariç paylaş"
+        out = platform_metni.yonler(message)[1] if plats else []
+        if out:
+            plats = [p for p in plats if p not in out] or [p for p in platform_metni.BICIM if p not in out]
         return ('share', list(dict.fromkeys(plats)))
     if _REVISE.search(text):
         return ('revise', str(message).strip())

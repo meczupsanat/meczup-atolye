@@ -2618,14 +2618,17 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
             # metni ve bu işin ürettiği video/görsel — zincirin iç özeti ya da eserin en yeni ham MP4'ü değil.
             scheduled_pubs, publish_skipped, held_pubs = [], [], []
             if data.get('schedule_publications') or data.get('publish_at'):
-                import autonomy_policy, social_accounts, yayin_plani
+                import autonomy_policy, dis_servisler, social_accounts, yayin_plani
                 pub_at = studio.field(data, 'publish_at', 40, False) or studio.stamp()
                 w_row = dict(studio.work_row(db, work_id))
                 requested = data.get('platforms') if isinstance(data.get('platforms'), list) else None
                 share = yayin_plani.plan(db, root, run_id, int(chain['revision_round'] or 1), requested=requested,
-                                         title=w_row['title'])
+                                         title=w_row['title'], modelsiz=bool(data.get('share_modelsiz')))
+                # B7: kendi metni yazılmamış platforma işin metni kesilip gönderilmez.
+                share['skipped'] += [(p, 'kendi metnini yazamadım, modele ulaşamadım') for p in share['eksik']]
+                share['entries'] = [e for e in share['entries'] if e['body']]
                 if not share['entries'] and data.get('share_required'):
-                    raise yayin_plani.NothingToShare(share['refusal'])
+                    raise yayin_plani.NothingToShare(share['refusal'] or 'Platform metinleri yazılmadı.')
                 publish_skipped = share['skipped']
                 yayin_plani.note_skips(db, share['skipped'], share['kind'])
                 now_iso = studio.stamp()
@@ -2639,7 +2642,9 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
                     prov = social_accounts.PROVIDER_BY_PLATFORM.get(p, '')
                     acc = social_accounts.resolve_account_for_room(db, prov, '') if prov else None
                     pub_id = studio.identifier()
-                    if p == 'X' and acc:
+                    if p in yayin_plani.IKINCI:
+                        mode, acc = dis_servisler.yayin_yolu(db, p)
+                    elif p == 'X' and acc:
                         mode = 'live'
                     elif p in ('YouTube', 'Instagram', 'TikTok') and prov and acc and is_video:
                         mode = social_accounts.OAUTH_PROVIDERS[prov]['mode']

@@ -750,6 +750,8 @@ def publication_action(db, data, connected_account=None):
             'Instagram': {'instagram.com', 'www.instagram.com'},
             'TikTok': {'tiktok.com', 'www.tiktok.com', 'studio.tiktok.com'},
             'X': {'x.com', 'www.x.com', 'twitter.com', 'www.twitter.com'},
+            'Threads': {'threads.net', 'www.threads.net', 'threads.com', 'www.threads.com'},
+            'Facebook': {'facebook.com', 'www.facebook.com', 'm.facebook.com', 'fb.watch'},
         }
         if link and urlsplit(link).hostname not in allowed_hosts.get(entry['platform'], set()):
             raise ValueError('Bu yayının platformuna ait bağlantıyı gir.')
@@ -787,7 +789,7 @@ def recover_publications(db):
         UPDATE publication SET status='Yayın saati geçti',
             result='Atölye yeniden açıldığında yayın saati geçmişti. Yeni bir saatle taslak oluşturup onayla.'
         WHERE status='Planlandı' AND due<=?
-        AND mode IN ('live','youtube_private','instagram_reel','tiktok_draft')
+        AND mode IN ('live','youtube_private','instagram_reel','tiktok_draft','threads_text','facebook_page')
     """, (stamp(),))
 
 
@@ -797,7 +799,7 @@ def advance_publications(db):
     missed = (current - timedelta(minutes=5)).isoformat(timespec='microseconds')
     lead = (current + timedelta(hours=24)).isoformat(timespec='microseconds')
     db.execute("UPDATE publication SET status='Onay süresi doldu' WHERE status='Onay bekliyor' AND due<=?", (instant,))
-    db.execute("UPDATE publication SET status='Yayın saati geçti' WHERE status='Planlandı' AND mode IN ('live','youtube_private','instagram_reel','tiktok_draft') AND due<?", (missed,))
+    db.execute("UPDATE publication SET status='Yayın saati geçti' WHERE status='Planlandı' AND mode IN ('live','youtube_private','instagram_reel','tiktok_draft','threads_text','facebook_page') AND due<?", (missed,))
     for rule in rows(db.execute('SELECT * FROM publication_routine WHERE active=1 AND next_due<=?', (lead,))):
         following = datetime.fromisoformat(rule['next_due'])
         step = timedelta(days=rule['cadence'])
@@ -811,10 +813,10 @@ def advance_publications(db):
             due = (following + step).isoformat(timespec='microseconds')
         db.execute('UPDATE publication_routine SET next_due=? WHERE id=?', (due, rule['id']))
     db.execute("""UPDATE publication SET status=CASE WHEN mode='test' THEN 'Test tamamlandı'
-                  ELSE 'Elle yayın bekliyor' END WHERE status='Planlandı' AND mode NOT IN ('live','youtube_private','instagram_reel','tiktok_draft') AND due<=?""", (instant,))
+                  ELSE 'Elle yayın bekliyor' END WHERE status='Planlandı' AND mode NOT IN ('live','youtube_private','instagram_reel','tiktok_draft','threads_text','facebook_page') AND due<=?""", (instant,))
     row = db.execute(
         "SELECT * FROM publication LEFT JOIN publication_youtube ON publication.id=publication_youtube.publication "
-        "WHERE status='Yeniden sırada' OR (status='Planlandı' AND mode IN ('live','youtube_private','instagram_reel','tiktok_draft') AND due<=?) ORDER BY due LIMIT 1",
+        "WHERE status='Yeniden sırada' OR (status='Planlandı' AND mode IN ('live','youtube_private','instagram_reel','tiktok_draft','threads_text','facebook_page') AND due<=?) ORDER BY due LIMIT 1",
         (instant,)
     ).fetchone()
     if row:

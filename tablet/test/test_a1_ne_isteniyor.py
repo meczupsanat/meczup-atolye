@@ -160,7 +160,8 @@ class NeIsteniyor(Taban):
                 self.assertTrue(a.bekle(lambda r=rounds: a.oku('SELECT 1 FROM chain_results WHERE round=?', r)), note)
             self.assertIn('kapattım', self.soyle(a, 'çok güzel olmuş, teşekkürler'))
             self.assertEqual(self.isler(a)[0][1], 'approved')
-            self.assertIn('paylaşıma verdim', self.soyle(a, 'sokak kedileri yazısını paylaş'))
+            self.assertIn('Böyle paylaşayım mı?', self.soyle(a, 'sokak kedileri yazısını paylaş'))  # B7: X'in metni önce gösterilir
+            self.assertIn('paylaşıma verdim', self.soyle(a, 'paylaş'))
 
 
 if __name__ == '__main__':
