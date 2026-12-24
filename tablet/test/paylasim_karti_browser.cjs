@@ -18,24 +18,23 @@ with atolye.database() as db:
     'X':f'Gece açık olan tek yer neden hep çay ocağı? {no}','Threads':f'Sınav gecesi kalorifer dibinde çalışmıştım. {no}','Instagram':f'Sokakta tek pencere yanıyor. {no}'}}})
 phone=atolye.ThreadingHTTPServer(('127.0.0.1',0),atolye.PhoneHandler)
 threading.Thread(target=phone.serve_forever,daemon=True).start()
-def report(*_):
- with atolye.database() as db:print(json.dumps([list(r) for r in db.execute('SELECT platform,body FROM publication ORDER BY rowid')]),flush=True)
-signal.signal(signal.SIGUSR1,report);signal.signal(signal.SIGTERM,lambda *_:sys.exit())
+signal.signal(signal.SIGTERM,lambda *_:sys.exit())
 try:
  print(json.dumps({'url':fx.address,'token':atolye.TOKEN,'phone':f'http://127.0.0.1:{phone.server_address[1]}','code':code}),flush=True)
- while True:signal.pause()
+ for _ in sys.stdin:  # her satırda yayına verilenler
+  with atolye.database() as db:print(json.dumps([list(r) for r in db.execute('SELECT platform,body FROM publication ORDER BY rowid')]),flush=True)
 finally:fx.doCleanups()
-`],{cwd:path.resolve(__dirname,'..'),stdio:['ignore','pipe','pipe']});
+`],{cwd:path.resolve(__dirname,'..'),stdio:['pipe','pipe','pipe']});
  let browser,stderr='';fixture.stderr.on('data',chunk=>stderr+=chunk);
  const lines=[],waiters=[];readline.createInterface({input:fixture.stdout}).on('line',line=>{const w=waiters.shift();w?w(line):lines.push(line);});
  const next=()=>new Promise((resolve,reject)=>{if(lines.length)return resolve(JSON.parse(lines.shift()));waiters.push(l=>resolve(JSON.parse(l)));fixture.once('exit',code=>reject(Error(code+' '+stderr)));});
- const published=()=>{const n=next();fixture.kill('SIGUSR1');return n;};
+ const published=()=>{const n=next();fixture.stdin.write('\n');return n;};
  const shot=async(page,name)=>{if(process.env.SHOTS)await page.screenshot({path:path.join(process.env.SHOTS,name)});};
  try{
   const info=await next();
   browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
   const errors=[];
-  const pad=await (await browser.newContext({viewport:{width:1280,height:800}})).newPage();pad.setDefaultTimeout(15000);pad.on('pageerror',e=>errors.push(e.message));
+  const pad=await browser.newPage({viewport:{width:1280,height:800}}),phone=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});pad.setDefaultTimeout(15000);pad.on('pageerror',e=>errors.push(e.message));
   await pad.route('**/*',r=>new URL(r.request().url()).origin===info.url?r.continue():r.abort());
   await pad.addInitScript(token=>sessionStorage.setItem('meczup-code',token),info.token);await pad.goto(info.url);
   await pad.waitForFunction(()=>document.getElementById('connection').textContent==='Bağlı');
@@ -53,7 +52,7 @@ finally:fx.doCleanups()
   await pad.waitForFunction(async()=>(await api('/api/bugun')).items.filter(i=>i.kind==='character_post').length===1);
   assert.deepEqual(await published(),[['X','Gece açık tek yer çay ocağı olmasın.'],['Instagram','Sokakta tek pencere yanıyor. 0']]);
 
-  await pad.close();const phone=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});phone.setDefaultTimeout(15000);phone.on('pageerror',e=>errors.push(e.message));
+  phone.setDefaultTimeout(15000);phone.on('pageerror',e=>errors.push(e.message));
   await phone.route('**/*',r=>new URL(r.request().url()).origin===info.phone?r.continue():r.abort());
   await phone.goto(info.phone+'/telefon#baglan='+info.code);
   await phone.waitForFunction(()=>document.getElementById('connection').textContent==='Bağlı');
