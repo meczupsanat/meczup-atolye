@@ -190,6 +190,8 @@ class Sozler(unittest.TestCase):
             for said, want in (('dolar kaç lira?', '48,00'), ('dolar bugün ne kadar', '23 Aralık 2026 kapanışı'), ('100 dolar kaç lira?', '4.800,00'),
                                ('4.800 lira kaç dolar?', '≈ 100,00 dolar'), ('2,5 dolar kaç TL?', '≈ 120,00 TL'), ('altın sence düşer mi?', '4.000,00')):
                 self.assertIn(want, modelsiz.rakam(db, said), said)
+            sabah = datetime(2026, 12, 23, 6, tzinfo=timezone.utc)
+            self.assertIn('23 Aralık 2026, gün içi', modelsiz.rakam(db, 'dolar kaç lira?', sabah))
             for said in ('masanın altında ne var?', 'dolar nedir?', 'kurabiye kaç dakikada pişer?', 'altın için ne kadar harcadık?', 'gümüş ne kadar?', 'dolarla aram iyi'):
                 self.assertEqual(modelsiz.rakam(db, said), '', said)
 

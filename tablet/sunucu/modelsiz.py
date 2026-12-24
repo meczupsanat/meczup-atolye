@@ -388,6 +388,11 @@ def _kapanis(db, key, day=None):
     return hit and (hit[1], hit[0])
 
 
+def _hangi_gun(day, now=None):
+    """Bugünün fiyatı kapanış değildir: gün sürüyor."""
+    return _gun(day) + (' kapanışı' if day < _simdi(now).date().isoformat() else ', gün içi')
+
+
 def rakam(db, message, now=None):
     """"Altın bugün ne kadar?", "dün dolar kaçtı?", "100 dolar kaç lira?" → kayıtlı son kapanış, tarihi ve çekildiği saatle.
     İzlenmeyen rakam için ''."""
@@ -410,7 +415,7 @@ def rakam(db, message, now=None):
         if rate:
             out = amount / rate[0] if back else amount * rate[0]
             return (f"{finance_desk.fmt(amount, 0 if amount == int(amount) else 2)} {'TL' if back else pair.group(2).replace('altin', 'altın')} ≈ {finance_desk.fmt(out)} "
-                    f"{want if back else 'TL'} ({finance_desk.BY_KEY[key][1]} {finance_desk.fmt(rate[0])}, {_gun(rate[1])} kapanışı).")
+                    f"{want if back else 'TL'} ({finance_desk.BY_KEY[key][1]} {finance_desk.fmt(rate[0])}, {_hangi_gun(rate[1], now)}).")
     keys, left = [], low
     for pattern, found in _VARLIK:
         if re.search(rf'\b(?:{pattern})\b', left):
@@ -429,7 +434,7 @@ def rakam(db, message, now=None):
         value, day = hit
         moves = [] if back else [f'{name} {finance_desk.fmt_change(key, found[k])}' for k, name in (('d1', '1 günde'), ('w1', '1 haftada')) if found[k] is not None]
         taken = db.execute('SELECT MAX(fetched) FROM finance_series WHERE instrument=?', (key,)).fetchone()[0]
-        lines.append(' · '.join([f"{found['label']}: {finance_desk.fmt(value, 4 if value < 10 and not finance_desk.is_rate(key) else 2)}", f'{_gun(day)} kapanışı', *moves]
+        lines.append(' · '.join([f"{found['label']}: {finance_desk.fmt(value, 4 if value < 10 and not finance_desk.is_rate(key) else 2)}", _hangi_gun(day, now), *moves]
                                 + ([f'{meczup_self.tr_time(taken)} çekildi'] if not back else [])))
     return '\n'.join(lines)
 
