@@ -27,7 +27,7 @@ Durum sütunu iş bitince güncellenir. "Açık" = denemesi bugün kalıyor.
 | A14 | Birden çok iş beklerken adı söylenene değil en son gelene işlem yapılıyor | Denemesi geçti, 23 Aralık (`test_a14_hangi_is.py`); 24 Aralık eki: paylaşma sorusuna yalnız açık evet (ADR-038) |
 | A15 | Yeni tablette yedekten dönülemiyor: Atölye kendi yazdığı satırı sahibin kaydı sayıyor | Denemesi geçti, 23 Aralık (`test_a15_yeni_tablet.py`); cihazda denenmedi |
 | A16 | Veritabanı kilidi tutulurken modele soruluyor: donma, kalıp metin, reddedilen mesaj | Denemesi geçti, 23 Aralık (`test_a16_kilit.py`). Hiç model bağlı değilken yazılan yerel taslak C11'de |
-| A17 | Güncelleme, paketin kaynağını yeterince doğrulamıyor (ayrıntı düzeltilince yazılacak) | Açık |
+| A17 | Güncelleme, paketin main'in çıktısı olduğunu doğrulamadan imza parolasını kullanmaz; emin değilse Meczup sorar | Denemesi geçti, 24 Aralık (`test_a17_paketin_kaynagi.py`) |
 
 ## B · Kararlaştırılmış, kodda yok
 | No | Karar |
@@ -64,9 +64,9 @@ Durum sütunu iş bitince güncellenir. "Açık" = denemesi bugün kalıyor.
 | C13 | İş sınıfı kelimenin ilk harflerine bakıyordu. **Denemesi geçti, 24 Aralık (`test_c13_is_siniflari.py`)** |
 | C14 | Seriye ve her yere söyleyerek karar. **Denemesi geçti, 24 Aralık (`test_c14_karar_yeri.py`)** |
 | C15 | Esin kaynağı, hata kaydı ve referans söyleyerek geri alınır. **Denemesi geçti, 24 Aralık (`test_c15_geri_al.py`)** |
-| C16 | Uygulama kapanınca iş ancak 15 dakika sonra sürüyor |
-| C17 | Telefon bağlantısının ağ sınırları (ayrıntı düzeltilince yazılacak) |
-| C18 | Sahip bakarken de bildirim geliyor |
+| C16 | Uygulama kapanınca iş ancak 15 dakika sonra sürüyordu. **Denemesi geçti, 24 Aralık (`test_c16_kapaninca.py`)** |
+| C17 | Telefon kapısı yalnız gerekince açılır. **Denemesi geçti, 24 Aralık (`test_c17_telefon_kapisi.py`)** |
+| C18 | Sahip bakarken de bildirim geliyordu. **Denemesi geçti, 24 Aralık (`test_c18_bakarken_bildirim.py`); cihazda denenmedi** |
 
 ## D · Belge ve kayıt
 | No | Konu | Durum |
@@ -85,7 +85,7 @@ Durum sütunu iş bitince güncellenir. "Açık" = denemesi bugün kalıyor.
 2. Önce B13, sonra C12, C4, B10–B12 ve B8'in kuralı.
 3. ~~B5, B9~~ (ADR-034).
 4. ~~B1–B4~~ (ADR-035).
-5. ~~B9'un kalanı, C14, C15~~ (ADR-036); ~~ajan birleştirme (36 → 30, `test_ajan_birlesimi.py`), B6, C1–C3, C7, C13~~ (ADR-037; kalan üç kontrol ve iki eski kusur ADR-038); ~~B7~~ (ADR-039), ~~C5~~ (ADR-040); C16–C18, A17.
+5. ~~B9'un kalanı, C14, C15~~ (ADR-036); ~~ajan birleştirme (36 → 30, `test_ajan_birlesimi.py`), B6, C1–C3, C7, C13~~ (ADR-037; kalan üç kontrol ve iki eski kusur ADR-038); ~~B7~~ (ADR-039), ~~C5~~ (ADR-040); ~~gündem paylaşımı~~ (ADR-041); ~~C16–C18, A17~~ (ADR-042). 5. adım bitti.
 6. B8'in görsel kısmı, C8, C11.
 7. C9, C10.
 8. Kapanış: D3, D4, D6, D7; 0.87-test.2, CI, imzasız APK, kurulum, S29 kabulü.

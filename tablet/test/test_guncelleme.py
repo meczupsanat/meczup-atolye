@@ -26,7 +26,10 @@ def fake_fetch(version, code, calls=None):
         if calls is not None:
             calls.append((url, token, raw))
         if '/runs?' in url:
-            return {'workflow_runs': [{'id': 777, 'head_sha': SHA}]}
+            return {'workflow_runs': [{'id': 777, 'head_sha': SHA, 'event': 'push', 'head_branch': 'main', 'conclusion': 'success',
+                                       'path': '.github/workflows/verify-atolye.yml', 'head_repository': {'full_name': guncelleme.REPO}}]}
+        if '/runs/777/artifacts' in url:
+            return {'artifacts': [{'name': 'meczup-unsigned-build', 'expired': False, 'digest': 'sha256:' + 'd' * 64}]}
         assert raw and f'ref={SHA}' in url, url
         return f"# sürüm\nVERSION='{version}'\nVERSION_CODE={code}\n"
     return fetch
@@ -35,9 +38,9 @@ def fake_fetch(version, code, calls=None):
 class UpdateCheckTests(unittest.TestCase):
     def test_latest_reads_main_success_run_and_its_build_info(self):
         calls = []
-        result = guncelleme.latest(fetch=fake_fetch('0.87-test.1', 91, calls))
-        self.assertEqual(result, {'version': '0.87-test.1', 'code': 91, 'run_id': 777})
-        self.assertIn('branch=main&status=success', calls[0][0])
+        result = guncelleme.latest(fetch=fake_fetch('0.99-test.1', 999, calls))
+        self.assertEqual(result, {'version': '0.99-test.1', 'code': 999, 'run_id': 777, 'digest': 'd' * 64})
+        self.assertIn('branch=main&event=push&status=success', calls[0][0])
         self.assertIn('verify-atolye.yml', calls[0][0])
         self.assertIn('tablet/sunucu/build_info.py', calls[1][0])
 
@@ -51,7 +54,7 @@ class UpdateCheckTests(unittest.TestCase):
 
     def test_newer_version_opens_one_today_row_with_update_bridge(self):
         db = fresh_db()
-        key = guncelleme.record(db, {'version': '0.87-test.1', 'code': build_info.VERSION_CODE + 1, 'run_id': 7}, NOW)
+        key = guncelleme.record(db, {'version': '0.87-test.1', 'code': build_info.VERSION_CODE + 1, 'run_id': 7, 'digest': 'd' * 64}, NOW)
         self.assertTrue(key)
         item = next(i for i in owner_actions.pending(db, 'tablet') if i['remedy'] == 'guncelleme')
         self.assertEqual(item['title'], 'Yeni sürüm 0.87-test.1 hazır: güncellensin mi?')
@@ -60,7 +63,7 @@ class UpdateCheckTests(unittest.TestCase):
         # Telefonda görünmez: güncelleme tablette başlar.
         self.assertFalse([i for i in owner_actions.pending(db, 'phone') if i['remedy'] == 'guncelleme'])
         # Aynı sürüm ikinci denetimde yeni satır açmaz.
-        self.assertIsNone(guncelleme.record(db, {'version': '0.87-test.1', 'code': build_info.VERSION_CODE + 1}, NOW))
+        self.assertIsNone(guncelleme.record(db, {'version': '0.87-test.1', 'code': build_info.VERSION_CODE + 1, 'run_id': 7, 'digest': 'd' * 64}, NOW))
         self.assertEqual(guncelleme.status(db)['line'], 'Yeni sürüm 0.87-test.1 hazır.')
 
     def test_same_or_older_version_and_errors_open_nothing(self):
@@ -74,8 +77,8 @@ class UpdateCheckTests(unittest.TestCase):
     def test_newer_release_replaces_older_open_row_and_installed_one_disappears(self):
         db = fresh_db()
         code = build_info.VERSION_CODE
-        guncelleme.record(db, {'version': '0.87-test.1', 'code': code + 1}, NOW)
-        guncelleme.record(db, {'version': '0.87-test.2', 'code': code + 2}, NOW + timedelta(hours=7))
+        guncelleme.record(db, {'version': '0.87-test.1', 'code': code + 1, 'run_id': 7, 'digest': 'd' * 64}, NOW)
+        guncelleme.record(db, {'version': '0.87-test.2', 'code': code + 2, 'run_id': 7, 'digest': 'd' * 64}, NOW + timedelta(hours=7))
         titles = [i['title'] for i in owner_actions.pending(db, 'tablet')]
         self.assertEqual(titles, ['Yeni sürüm 0.87-test.2 hazır: güncellensin mi?'])
         guncelleme.record(db, {'version': build_info.VERSION, 'code': code}, NOW + timedelta(hours=14))
@@ -83,14 +86,14 @@ class UpdateCheckTests(unittest.TestCase):
 
     def test_declined_version_waits_thirty_days(self):
         db = fresh_db()
-        newer = {'version': '0.87-test.1', 'code': build_info.VERSION_CODE + 1}
+        newer = {'version': '0.87-test.1', 'code': build_info.VERSION_CODE + 1, 'run_id': 7, 'digest': 'd' * 64}
         key = guncelleme.record(db, newer, NOW)
         owner_actions.decide(db, 'oto:' + key, 'decline')
         self.assertIsNone(guncelleme.record(db, newer, NOW))
 
     def test_apply_has_no_undo_and_says_termux_started(self):
         db = fresh_db()
-        key = guncelleme.record(db, {'version': '0.87-test.1', 'code': build_info.VERSION_CODE + 1}, NOW)
+        key = guncelleme.record(db, {'version': '0.87-test.1', 'code': build_info.VERSION_CODE + 1, 'run_id': 7, 'digest': 'd' * 64}, NOW)
         owner_actions.decide(db, 'oto:' + key, 'apply')
         notice = owner_actions.notices(db)[0]
         self.assertFalse(notice['undo'])
@@ -182,7 +185,7 @@ class RetryTests(unittest.TestCase):
 
     def test_unfinished_update_reopens_after_a_while(self):
         db = fresh_db()
-        newer = {'version': '0.87-test.1', 'code': build_info.VERSION_CODE + 1}
+        newer = {'version': '0.87-test.1', 'code': build_info.VERSION_CODE + 1, 'run_id': 7, 'digest': 'd' * 64}
         key = guncelleme.record(db, newer, NOW)
         owner_actions.decide(db, 'oto:' + key, 'apply')
         decided = db.execute('SELECT decided FROM owner_actions WHERE id=?', (key,)).fetchone()[0]
@@ -267,8 +270,8 @@ class SigningPasswordTests(unittest.TestCase):
     def test_service_reads_the_vault_and_the_page_asks_once(self):
         base = TABLET / 'app/src/main/java/sanat/meczup/tablet'
         service = (base / 'WorkshopService.java').read_text(encoding='utf-8')
-        self.assertIn('callAttr("signing_password"', service)
-        self.assertIn('TermuxUpdate.intent(version, password)', service)
+        self.assertIn('callAttr("paket"', service)
+        self.assertIn('TermuxUpdate.intent(version, password, run, digest)', service)
         termux = (base / 'TermuxUpdate.java').read_text(encoding='utf-8')
         self.assertIn('exec bash -c', termux)  # parola süreç argümanlarından silinir
         self.assertIn('&& exit 0', termux)  # başarıda pencere kapanır, "Enter" yalnız durunca
@@ -283,7 +286,7 @@ class UpdateLabelTests(unittest.TestCase):
     def test_update_is_not_labelled_as_automation_suggestion(self):
         import owner_waiting
         db = fresh_db()
-        guncelleme.record(db, {'version': '0.87-test.1', 'code': build_info.VERSION_CODE + 1}, NOW)
+        guncelleme.record(db, {'version': '0.87-test.1', 'code': build_info.VERSION_CODE + 1, 'run_id': 7, 'digest': 'd' * 64}, NOW)
         texts = [str(item) for item in owner_waiting.decisions(db)]
         joined = ' '.join(texts)
         self.assertIn('Yeni sürüm 0.87-test.1 hazır', joined)

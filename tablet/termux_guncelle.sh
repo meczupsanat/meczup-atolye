@@ -6,25 +6,32 @@
 #                                           # meczup-unsigned-build*.zip kullanılır (yol haritası 11)
 #   bash termux_guncelle.sh <çıktı.zip|klasör>   # tarayıcıdan indirilen "meczup-unsigned-build" ZIP'i
 #
-# Yaptıkları: CI çıktısını indirir → SHA-256'yı denetler → (beklenen sürüm verildiyse) sürümü denetler →
+# A17: imza parolası ancak paketin main'den geldiği doğrulanınca kullanılır. Ölçü paketin kendi içindeki özet değil, GitHub'ın o koşu
+# için bildirdiği özettir; koşu bu deponun main'ine yapılan push'un başarılı doğrulaması olmalıdır. Özeti Atölye verir ya da betik
+# gh ile sorar. Doğrulanamazsa Atölye'nin "Güncelle"sinde hiçbir şey imzalanmaz; terminalde sahibe sorulur (yalnız "evet" sürdürür).
+#
+# Yaptıkları: CI çıktısını indirir → kaynağını doğrular → SHA-256'yı denetler → (beklenen sürüm verildiyse) sürümü denetler →
 # özgün .p12 ile imzalar → sertifikayı d21fa92d… ile doğrular → Android'in kurulum ekranını açar.
 # Elle kalan tek şey Android'in "Güncelle" onayı. Anahtar ve parola cihazdan çıkmaz, dosyaya yazılmaz.
-# L13: çıktı GitHub'dan (gh) indirildiyse bu betik ve imzalayıcı çıktıdaki yeni sürümleriyle ~/meczup'ta yenilenir;
-# imza bu koşuda da yeni imzalayıcıyla yapılır. İndirilenler'deki ZIP'ten ya da elle verilen klasörden yenilenmez.
+# L13: paket doğrulandıysa bu betik ve imzalayıcı çıktıdaki yeni sürümleriyle ~/meczup'ta yenilenir; imza bu koşuda da yeni
+# imzalayıcıyla yapılır. Doğrulanmayan paketten hiçbir şey yenilenmez.
 #
 # Bir kez: pkg install gh unzip openjdk-17 (isteğe bağlı: aapt apksigner) ; termux-setup-storage ; gh auth login
 # Betik CI çıktısının içinde de gelir: gh run download <koşu> -R meczupsanat/meczup-atolye -n meczup-unsigned-build
-#   -D ~/meczup && bash ~/meczup/termux_guncelle.sh ~/meczup
+#   -D ~/meczup && bash ~/meczup/termux_guncelle.sh
 # Ortam (isteğe bağlı): MECZUP_KEYSTORE_PATH (varsayılan ~/storage/shared/Meczup/meczup.p12; yoksa
 #   ~/storage/downloads/Meczup_Atolye_Imza_Yedegi.p12),
-#   MECZUP_KEY_ALIAS (depoda tek anahtar varsa gerekmez), MECZUP_EXPECTED_VERSION (ör. 0.86-test.1), MECZUP_BRANCH, MECZUP_RUN_ID
+#   MECZUP_KEY_ALIAS (depoda tek anahtar varsa gerekmez), MECZUP_EXPECTED_VERSION (ör. 0.86-test.1), MECZUP_BRANCH, MECZUP_RUN_ID,
+#   MECZUP_EXPECTED_ZIP_SHA256 (Atölye'nin GitHub'dan okuduğu paket özeti)
 set -euo pipefail
 # L13: Atölye "Güncelle"de imza parolasını cihaz kasasından verir. Yalnız imzalayıcıya geçer; gh, unzip ve öteki
 # alt süreçlerin ortamında bulunmaz. Yoksa imzalayıcı eskisi gibi Termux'ta sorar.
 signing_password="${MECZUP_KEYSTORE_PASSWORD:-}"
 unset MECZUP_KEYSTORE_PASSWORD
+PAKET_DOGRULAMA=1
 REPO="meczupsanat/meczup-atolye"
 ARTIFACT="meczup-unsigned-build"
+WORKFLOW=".github/workflows/verify-atolye.yml"
 BRANCH="${MECZUP_BRANCH:-main}"
 export MECZUP_EXPECTED_CERT_SHA256="${MECZUP_EXPECTED_CERT_SHA256:-d21fa92de8bf719fa9337bdcd92f1fc4acc66e03d01640918256b51973dfa29d}"
 if [[ -z "${MECZUP_KEYSTORE_PATH:-}" ]]; then  # yol haritası 11: yedek dosyası İndirilenler'de de olur
@@ -37,19 +44,36 @@ export MECZUP_KEYSTORE_PATH
 ACTIONS_URL="https://github.com/$REPO/actions/workflows/verify-atolye.yml?query=branch%3A$BRANCH+is%3Asuccess"
 here="$(cd "$(dirname "$0")" && pwd)"
 work="$(mktemp -d "${TMPDIR:-/tmp}/meczup-guncelle.XXXXXX")"
-from_github=""  # L13: yalnız gh ile indirilen çıktıdan betik yenilenir
+verified=""  # A17: paketin özeti main'in koşusununkiyle aynı
+known="${MECZUP_EXPECTED_ZIP_SHA256:-}"
+[[ "$known" =~ ^[0-9a-f]{64}$ ]] || known=""
 trap 'rm -rf "$work"' EXIT
 
 say() { printf '· %s\n' "$*" >&2; }
 fail() { printf 'DURDU: %s\n' "$*" >&2; exit 1; }
 
-downloaded_zip() {  # İndirilenler'deki en yeni CI ZIP'i (Chrome "(1)" ekini de tanır)
-    local dir="$HOME/storage/downloads"
+sha_of() { sha256sum "$1" | awk '{print $1}'; }
+downloaded_zip() {  # İndirilenler'deki CI ZIP'i: özeti tutan; özet bilinmiyorsa en yenisi (Chrome "(1)" ekini de tanır)
+    local dir="$HOME/storage/downloads" zip newest=""
     [[ -d "$dir" ]] || return 0
-    ls -t "$dir"/meczup-unsigned-build*.zip 2>/dev/null | head -1 || true
+    while IFS= read -r zip; do
+        [[ -n "$newest" ]] || newest="$zip"
+        [[ -n "$known" && "$(sha_of "$zip")" == "$known" ]] && { printf '%s' "$zip"; return 0; }
+    done < <(ls -t "$dir"/meczup-unsigned-build*.zip 2>/dev/null)
+    printf '%s' "$newest"
 }
 limited() {  # tabletten GitHub bağlantısı kopabiliyor: gh çağrısı sonsuza dek beklemesin
     if command -v timeout >/dev/null 2>&1; then timeout "${MECZUP_GH_TIMEOUT:-90}" "$@"; else "$@"; fi
+}
+
+main_run() {  # koşu bu deponun main'ine yapılan push'un başarılı doğrulaması mı
+    [[ "$(limited gh api "repos/$REPO/actions/runs/$1" --jq \
+        '[.event,.head_branch,(.head_repository.full_name // "-"),.path,.conclusion]|join(" ")' 2>/dev/null || true)" \
+        == "push main $REPO $WORKFLOW success" ]]
+}
+package_of() {  # koşunun kurulum çıktısı: "<kimlik> <özet>"
+    limited gh api "repos/$REPO/actions/runs/$1/artifacts" \
+        --jq ".artifacts[]|select(.name==\"$ARTIFACT\" and .expired==false)|\"\(.id) \(.digest)\"" 2>/dev/null | head -1 || true
 }
 
 # 1) CI çıktısı
@@ -57,7 +81,9 @@ src="${1:-}"
 if [[ -z "$src" ]]; then
     run="${MECZUP_RUN_ID:-}"
     if command -v gh >/dev/null 2>&1 && [[ -z "$run" ]]; then
-        run="$(limited gh run list --repo "$REPO" --branch "$BRANCH" --workflow verify-atolye.yml --status success \
+        pushed=()
+        [[ "$BRANCH" != main ]] || pushed=(--event push)  # A17: başkasının aynı adlı dalından gelen istek main sayılmaz
+        run="$(limited gh run list --repo "$REPO" --branch "$BRANCH" "${pushed[@]}" --workflow verify-atolye.yml --status success \
                --limit 1 --json databaseId --jq '.[0].databaseId' 2>/dev/null || true)"
     fi
     if ! command -v gh >/dev/null 2>&1 || ! [[ "$run" =~ ^[0-9]+$ ]]; then
@@ -85,23 +111,39 @@ if [[ -z "$src" ]]; then
         gh run watch "$run" --repo "$REPO" --exit-status >/dev/null || fail "Yeniden başlatılan koşu $run başarısız bitti."
     fi
     say "CI koşusu $run indiriliyor…"
-    if ! limited gh run download "$run" --repo "$REPO" --name "$ARTIFACT" --dir "$work/ci"; then
+    read -r package digest < <(package_of "$run") || true
+    if [[ "${digest:-}" =~ ^sha256:[0-9a-f]{64}$ ]] && main_run "$run"; then
+        known="${digest#sha256:}"  # GitHub'ın şu an bildirdiği özet, Atölye'nin önceden okuduğunun yerine geçer (koşu yenilenmiş olabilir)
+    fi
+    if ! [[ "${package:-}" =~ ^[0-9]+$ ]] || ! limited gh api "repos/$REPO/actions/artifacts/$package/zip" > "$work/indirilen.zip"; then
         zip="$(downloaded_zip)"
         [[ -n "$zip" ]] || fail "Koşu $run'in kurulum çıktısı indirilemedi. Chrome'da $ACTIONS_URL adresinden meczup-unsigned-build'i indir, betik onu kendisi bulur."
         say "İndirme yarıda kaldı; İndirilenler'deki $(basename "$zip") kullanılıyor."
-        rm -rf "$work/ci"
         src="$zip"
     else
-        src="$work/ci"
-        from_github=1
+        src="$work/indirilen.zip"
     fi
 fi
 if [[ -f "$src" ]]; then
     command -v unzip >/dev/null 2>&1 || fail 'unzip yok: pkg install unzip'
-    unzip -q "$src" -d "$work/ci"
+    [[ "$src" == "$work/indirilen.zip" ]] || cp "$src" "$work/indirilen.zip"  # ortak klasördeki dosya denetimden sonra değişemesin
+    [[ -z "$known" || "$(sha_of "$work/indirilen.zip")" != "$known" ]] || verified=1
+    unzip -q "$work/indirilen.zip" -d "$work/ci" || fail 'Paket açılamadı; yarım inmiş olabilir.'
     src="$work/ci"
 fi
 [[ -d "$src" ]] || fail "CI çıktısı bulunamadı: $src"
+if [[ -n "$verified" ]]; then
+    say "Paket doğrulandı: main'in çıktısı."
+else
+    where="$ACTIONS_URL"
+    [[ -z "${run:-}" ]] || where="https://github.com/$REPO/actions/runs/$run"
+    if [[ -n "$signing_password" || ! -t 0 ]]; then
+        fail "Bu paketin main'den geldiğini doğrulayamadım; imza parolası verilmedi, hiçbir şey imzalanmadı. Asıl paket: $where (meczup-unsigned-build)."
+    fi
+    say "Bu paketin main’den geldiğini doğrulayamadım. Sen indirmediysen ya da emin değilsen dur."
+    read -r -p 'Yine de imzalansın mı? Sürmek için evet yaz, durmak için Enter: ' answer || answer=""
+    [[ "$answer" == evet ]] || fail 'Durduruldu; hiçbir şey imzalanmadı.'
+fi
 [[ -f "$MECZUP_KEYSTORE_PATH" ]] || fail "İmza deposu yok: $MECZUP_KEYSTORE_PATH (MECZUP_KEYSTORE_PATH ile ver)."
 
 # 2) SHA-256 ve kayıt
@@ -129,10 +171,10 @@ out_dir="${MECZUP_OUT_DIR:-$HOME/storage/downloads}"
 signed="$out_dir/Meczup_Atolye_${version}_imzali.apk"
 [[ ! -e "$signed" ]] || mv -f "$signed" "$signed.eski"
 # M14: imza betiği bu betiğin yanında ya da CI çıktısının içinde (betik tek başına indirildiyse) aranır.
-# L13: çıktı GitHub'dan geldiyse önce çıktıdaki (yeni) imzalayıcı kullanılır.
+# L13: paket doğrulandıysa önce çıktıdaki (yeni) imzalayıcı kullanılır.
 signer=""
 signers=("$here/imzala_test_apk.sh" "$src/imzala_test_apk.sh")
-[[ -z "$from_github" ]] || signers=("$src/imzala_test_apk.sh" "$here/imzala_test_apk.sh")
+[[ -z "$verified" ]] || signers=("$src/imzala_test_apk.sh" "$here/imzala_test_apk.sh")
 for candidate in "${signers[@]}"; do
     [[ -f "$candidate" ]] && { signer="$candidate"; break; }
 done
@@ -169,7 +211,7 @@ fi
 keep="$HOME/meczup"
 mkdir -p "$keep"
 renewed=""
-if [[ -n "$from_github" ]]; then
+if [[ -n "$verified" ]]; then
     # L13 (Ö56): Atölye'nin "Güncelle"si ~/meczup'taki betiği başlatır; betik ve imzalayıcı yeni CI çıktısından
     # yenilenir ki betik düzeltmeleri cihaza bir sonraki elle çalıştırmayı beklemeden ulaşsın. Sözdizimi bozuk
     # dosya yazılmaz; yazım geçici adla yapılıp yerine taşınır (yarım dosya kalmaz).
@@ -183,7 +225,7 @@ if [[ -n "$from_github" ]]; then
     [[ -z "$renewed" ]] || say "Güncelleme betikleri yenilendi:$renewed (bir dahaki “Güncelle” bunları kullanır)."
 fi
 for file in "$0" "$signer"; do
-    [[ -f "$keep/$(basename "$file")" ]] && [[ -n "$from_github" ]] && continue  # yeni sürüm yerinde
+    [[ -f "$keep/$(basename "$file")" ]] && [[ -n "$verified" ]] && continue  # yeni sürüm yerinde
     [[ "$(cd "$(dirname "$file")" && pwd)" == "$keep" ]] || cp -f "$file" "$keep/" 2>/dev/null || true
 done
 props="$HOME/.termux/termux.properties"

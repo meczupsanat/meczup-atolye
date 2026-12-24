@@ -248,7 +248,7 @@ def decisions(db):
         import owner_actions
         for item in owner_actions.pending(db, 'tablet'):
             # L13: sürüm güncellemesi bildirimde de otomasyon önerisi diye gelmez.
-            add(item['key'], item['from'], item['title'] if item['remedy'] == 'guncelleme'
+            add(item['key'], item['from'], item['title'] if item['remedy'] in ('guncelleme', 'guncelleme_sor')
                 else 'Otomasyon önerisi: ' + item['title'])
     except Exception:
         pass

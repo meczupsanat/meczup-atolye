@@ -247,7 +247,7 @@ Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a
 3. **Model yokken şablon teslim yok.** İş bekler, modele ulaşınca kendisi sürer. Modelsiz kalan denetim, arama ve hesaptır; teslim yazmak değildir. *(GEL-026-A4 ve GEL-027'deki "tekrarlı iş modelsiz şablona insin" okuması geçti.)*
 4. **Şablon değil refleks.** Her yeni davranış üç parçayla kurulur: başlangıç davranışı, sonucu ölçme, ölçülen sonuçla kendini ayarlama.
 5. **Model ve bütçe.** Meczup'un iş anları Pro. Serbest sohbet ücretsiz modelde; ücretsiz kota bitince Meczup'un payından ücretliye geçer. Odalar ücretsiz; kota bitince aylık bütçenin %80'ine kadar uygun fiyatlı model. Bütçe bitince Meczup sorar. Eser başı sınır kalktı, yalnız aylık sınır var. *(ADR-024 madde 2'deki eser başı bütçe sınırı ve "Pro'ya kendiliğinden çıkma" geçti.)*
-6. **Her platform kendi diliyle.** Varsayılan bütün platformlar, her birinin kendi yapısında; uymayan ya da konunun konuşulmadığı platform atlanır. Aynı metin kopyalanmaz. *(5 Aralık'taki "X'in metni Threads'e, Instagram'ınki Facebook'a aynen gider" geçti; S30.)*
+6. **Her platform kendi diliyle.** Varsayılan bütün platformlar, her birinin kendi yapısında; uymayan ya da konunun konuşulmadığı platform atlanır. Aynı metin kopyalanmaz. *(24 Aralık, ADR-041: Meczup'un kendi paylaşımında yeri Meczup seçer; bu madde sahibin "paylaş" dediği iş içindir.)* *(5 Aralık'taki "X'in metni Threads'e, Instagram'ınki Facebook'a aynen gider" geçti; S30.)*
 7. **Tek sanal portföy.** Esere bağlı değil. Meczup'un önerisi kendiliğinden sanal işleme döner; getirisi "al ve tut" ile ve hiç işlem yapmamakla kıyaslanır. Gerçek para ve emir yok.
 8. **Güncelleme.** İmza parolası cihaz kasasında, "Güncelle" tek dokunuş.
 9. **Kalan ücretsiz kota** araştırmaya verilir; saatini ve sahibe ayrılan payı Atölye ölçerek ayarlar.
@@ -474,6 +474,19 @@ Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a
 **Risk ve bedeli:** Üç kez, altmış gün ve son on iki paylaşım Atölye'nin başlangıç ölçüleridir. Kart sohbetten yönetilemez; ekrandan ve telefondan açılır. Gerçek modelin seçimi, gerçek hesap ve cihaz denenmedi.
 **Etkilenen GEL, PR, sürüm ve test:** ADR-029, ADR-039, L10, L21; PR #56; `test_yer_secimi.py`, `paylasim_karti_browser.cjs`, `test_l21_platform_gundem.py`.
 **İlgili sonraki iş:** C16, C17, C18, A17.
+
+## ADR-042 — 2026-12-24 — Kapanan uygulamanın işi hemen sürer; telefon kapısı gerekince açılır; bakarken bildirim gelmez; parola yalnız doğrulanan pakete
+**Durum:** Kodda (C16, C17, C18, A17).
+**Kararı veren:** Dört davranış sahibin (24 Aralık 2026). Kuruluşu ve süreler Atölye'nin başlangıç davranışıdır.
+**Karar:**
+1. **Kapanan uygulama (C16).** Açılışta, bu veri klasöründe başka Atölye süreci çalışmıyorsa (`atolye.surec_kilidi`) ölü yürütücünün iş, aşama, plan ve son okuma kiraları bırakılır; iş kaldığı yerden hemen sürer. Yarıda kalan ücretsiz istek yeniden sorulur; ücretli gittiyse belirsiz kalır, karar sahibindir (M26). Kapanma işin deneme hakkından düşmez. Uzak aracın işine dokunulmaz.
+2. **Telefon kapısı (C17, `telefon_kapisi.py`).** Ağa açık tek kapı yalnız eşli telefon, eşli bilgisayar istasyonu, süren eşleştirme ya da sahibin verdiği uzak araç izni varken açıktır; gerekince beklemeden açılır. Ev Wi-Fi'si yolu, port ve anahtarlar değişmedi; eşli telefon yeniden QR okutmaz. Okutulmayan QR yarım saat sonra eşleşme sayılmaz.
+3. **Bildirim (C18, `PanelWatch.java`).** Ekran önde olduğunu arka plan hizmetine iletiyle söyler; ikisi ayrı süreçtir, ortak alan paylaşamazlar. Sahip bakarken bildirim gelmez, o an görülen sonradan da bildirilmez.
+4. **Güncelleme (A17).** İmza parolası ancak paketin özeti, bu deponun `main`'ine yapılan push'un başarılı doğrulama koşusu için GitHub'ın bildirdiği özetle aynıysa kullanılır. Özeti hem Atölye (`guncelleme.paket`) hem Termux betiği denetler. Atölye özeti okuyamadıysa parola kasadan çıkmaz, Meczup sorar; betik terminalde doğrulayamazsa yalnız yazılan "evet" sürdürür. Doğrulanmayan paketten betik yenilenmez.
+**Alternatifler ve nedenleri:** Kira süresini kısaltmak yavaş işi iki kez yaptırabilirdi. Kapıyı yalnız Tailscale'e açmak ev Wi-Fi'sindeki telefonu koparırdı. İndirilenler'den kurulumu kaldırmak GitHub'a ulaşılamadığında güncellemeyi durdururdu; onun yerine paket özetiyle tanınır.
+**Risk ve bedeli:** C18 ve A17 cihazda denenmedi; tablete ancak bu sürüm kurulunca gelir. `main` dışındaki dalın paketi elle imzalanırken terminalde "evet" ister.
+**Etkilenen GEL, PR, sürüm ve test:** S8, S12, S25-b, M15, M26, L13, yol haritası 11 ve 24; PR #56; `test_c16_kapaninca.py`, `test_c17_telefon_kapisi.py`, `test_c18_bakarken_bildirim.py`, `test_a17_paketin_kaynagi.py`, `test_d5_termux_guncelle.py`.
+**İlgili sonraki iş:** B8'in görsel kısmı, C8, C11.
 
 ## Yeni karar şablonu
 ```md

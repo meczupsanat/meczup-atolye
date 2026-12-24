@@ -430,3 +430,8 @@ Mevcut kişisel oda/iş/teslim çalıştırıcısına kaynak ve sözlük kimlikl
 - **Kişisel Atölye'de gerçek değişiklik:** aynı metin platformlara kesilip dağıtılmaz; Threads ve Facebook kendi metnini alır; yeni yazılan metin sahibe gösterilmeden çıkmaz. Kabulde sahibe üç adım düşer, panel haritayı örtmez.
 - **Ticari ürün için olası değer (yalnız fikir):** Kurulumda sistemin kendini denetlemesi; kullanıcıya yalnız bağlantı ve gerçek bir iş kalması.
 - **Ticari kod durumu:** YAPILMADI.
+
+### 2026-12-24 — Yerini seçen Meczup, tek paylaşım kartı, kurulum öncesi dört güvence (ADR-041, ADR-042, PR #56)
+- **Kişisel Atölye'de gerçek değişiklik:** Meczup nerede konuşacağını kendisi seçer, haber başına tek onay kartı gelir, karttan çıkarılan yerden öğrenir. Kapanan uygulamanın işi hemen sürer; telefon kapısı gerekince açılır; bakarken bildirim gelmez; güncelleme parolası yalnız doğrulanan pakete verilir.
+- **Ticari ürün için olası değer (yalnız fikir):** Kanal seçimini kullanıcının geri çevirdiklerinden öğrenen yayın akışı.
+- **Ticari kod durumu:** YAPILMADI.

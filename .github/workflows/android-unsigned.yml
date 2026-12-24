@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  actions: read  # A17: yüklenen paketin özeti GitHub'dan geri okunur
 
 jobs:
   build:
@@ -68,6 +69,7 @@ jobs:
           printf '%s\n' "SOURCE_COMMIT=$GITHUB_SHA" "VERSION=$version" "PACKAGE_IS_UNSIGNED=true" "NO_SECRETS_IN_CI=true" > delivery/build-record.txt
           echo "Unsigned build prepared. This APK cannot update an installed signed application."
       - name: Upload unsigned APK and offline signing tool
+        id: paket
         uses: actions/upload-artifact@v4
         with:
           name: meczup-unsigned-build
@@ -76,3 +78,14 @@ jobs:
           # dolmuşsa koşuyu kendisi yeniden başlatır)
           retention-days: 30
           if-no-files-found: error
+      - name: The digest GitHub reports is the digest of the downloaded package (A17)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAKET: ${{ steps.paket.outputs.artifact-id }}
+        run: |
+          set -euo pipefail
+          reported="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" \
+            --jq '.artifacts[]|select(.name=="meczup-unsigned-build" and .expired==false)|"\(.id) \(.digest)"' | head -1)"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$PAKET/zip" > /tmp/paket.zip
+          test "$reported" = "$PAKET sha256:$(sha256sum /tmp/paket.zip | awk '{print $1}')"

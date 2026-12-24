@@ -23,7 +23,7 @@ Yalnız `main`e alınan sürüm önerilir. Depo gizliyse GitHub bağlantısını
 Tek dokunuş, aşağıdaki adımlar bir kez yapıldıktan sonra çalışır. 0.86-test.2'den sonraki ilk sürüm de bu yolla kurulur (kurulu sürümde tek dokunuş yok).
 
 1. Bir kez: `pkg install gh unzip openjdk-17`, `termux-setup-storage`, `gh auth login`.
-2. Betiği indir ve çalıştır: `gh run download -R meczupsanat/meczup-atolye -n meczup-unsigned-build -D ~/meczup`, ardından `bash ~/meczup/termux_guncelle.sh ~/meczup`. `gh` çalışmazsa tarayıcıdan indirilen `meczup-unsigned-build` ZIP'inin yolunu ver: `bash termux_guncelle.sh ~/storage/downloads/meczup-unsigned-build.zip`. GitHub'a ulaşılamazsa betik İndirilenler'deki en yeni `meczup-unsigned-build*.zip` dosyasını kendisi kullanır.
+2. Betiği indir ve çalıştır: `gh run download -R meczupsanat/meczup-atolye -n meczup-unsigned-build -D ~/meczup`, ardından `bash ~/meczup/termux_guncelle.sh`. Betik paketi GitHub'dan kendisi indirir ve `main`'in çıktısı olduğunu doğrulamadan imzalamaz; doğrulayamazsa sorar. `gh` çalışmazsa tarayıcıdan indirilen `meczup-unsigned-build` ZIP'inin yolunu ver: `bash termux_guncelle.sh ~/storage/downloads/meczup-unsigned-build.zip`. GitHub'a ulaşılamazsa betik İndirilenler'deki `meczup-unsigned-build*.zip` dosyalarına bakar, özeti tutanı kullanır.
 3. Betik imza deposu parolasını sorar, SHA-256'yı denetler, özgün `.p12` ile imzalar, sertifikayı doğrular ve Android'in kurulum ekranını açar. Kendini `~/meczup`'a koyar; sonraki sürümler Bugün'den gelir.
 
 Kurulu uygulamayı **kaldırma**; güncelleme üzerine kurulur. CI'daki imzasız APK tek başına mevcut uygulamanın üzerine kurulamaz; imzayı betik cihazdaki anahtarla atar. Anahtar ve parola cihazdan çıkmaz, GitHub'a konmaz.

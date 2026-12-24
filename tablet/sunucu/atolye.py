@@ -2915,13 +2915,13 @@ def today_queue(db, work='', gemini=False):
     # L13: istemcinin işi (Termux'u başlatmak, paketi açmak) için gereken alanlar da geçer; eskiden düşüyordu ve
     # "Güncelle" yalnız kararı yazıyordu. Güncelleme satırı "Otomasyon önerisi" değil "Yeni sürüm" etiketiyle gelir.
     actions=[{'kind':'owner_action','id':a['key'],'work':'','work_title':'','title':a['title'],
-              'status':'Yeni sürüm' if a['remedy']=='guncelleme' else 'Otomasyon önerisi',
+              'status':'Yeni sürüm' if a['remedy'] in guncelleme.KARTLAR else 'Otomasyon önerisi',
               'detail':a['detail'],'due':None,'created':a['created'],'lane':'approval','apply_label':a['apply_label'],
               **({'client_pref':a['client_pref'],'client_value':a['client_value']} if a.get('client_pref') else {}),
               **({'client_device':a['client_device'],'subject':a['subject']} if a.get('client_device') else {}),
               **({'client_open':a['client_open']} if a.get('client_open') else {}),
               **({'signing':guncelleme.signing_state(DB.parent),'retry':a['detail'].startswith('Önceki')}
-                 if a['remedy']=='guncelleme' else {})}
+                 if a['remedy']==guncelleme.HAZIR else {})}
              for a in owner_actions.pending(db,'tablet')] if not work else []
     # Yol haritası 20: aynı olayın satırları tek kartta (kartın altında "aynı olay" satırları kalır).
     # Yol haritası 21: sahibin "gelmesin" dediği bilgi kartı türü düşer (karar ve duran iş kartı hiç düşmez).

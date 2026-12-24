@@ -24,6 +24,7 @@ import com.chaquo.python.PyObject;
 import com.chaquo.python.Python;
 import com.chaquo.python.android.AndroidPlatform;
 
+import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
@@ -110,15 +111,19 @@ public final class WorkshopService extends Service {
         } else if (checkSelfPermission(TermuxUpdate.TERMUX_RUN) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             reason = "Termux’ta komut çalıştırma izni verilmedi.";
         } else {
-            String password = "";
+            // A17: parola ancak paketin main'den geldiği biliniyorsa kasadan çıkar; koşu ve özet betiğe de gider.
+            String password = "", run = "", digest = "";
             try {
                 if (!Python.isStarted()) Python.start(new AndroidPlatform(this));
-                password = Python.getInstance().getModule("guncelleme")
-                        .callAttr("signing_password", getFilesDir().getAbsolutePath()).toString();
-            } catch (RuntimeException failure) {
-                password = "";  // kasa okunamadı: betik parolayı Termux'ta sorar
+                JSONObject known = new JSONObject(Python.getInstance().getModule("guncelleme")
+                        .callAttr("paket", getFilesDir().getAbsolutePath(), version).toString());
+                password = known.optString("password");
+                run = known.optString("run");
+                digest = known.optString("digest");
+            } catch (RuntimeException | JSONException failure) {
+                password = "";  // okunamadı: betik paketi kendisi doğrular, parolayı Termux'ta sorar
             }
-            Intent intent = TermuxUpdate.intent(version, password);
+            Intent intent = TermuxUpdate.intent(version, password, run, digest);
             password = null;
             try {
                 if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent);

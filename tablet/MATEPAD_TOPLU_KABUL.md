@@ -15,13 +15,13 @@ Bir kez: `pkg install gh unzip openjdk-17` (isteğe bağlı `aapt apksigner`), `
 
 ```
 gh run download -R meczupsanat/meczup-atolye -n meczup-unsigned-build -D ~/meczup   # son başarılı CI koşusu
-bash ~/meczup/termux_guncelle.sh ~/meczup
+bash ~/meczup/termux_guncelle.sh
 ```
-Betik CI çıktısının SHA-256'sını ve paket kimliğini denetler, özgün `.p12` ile imzalar (parola ekrana yazılmadan
+Betik paketi GitHub'dan indirir, `main`'in çıktısı olduğunu GitHub'ın bildirdiği özetle doğrular (doğrulayamazsa sorar; yalnız “evet” sürdürür), SHA-256'yı ve paket kimliğini denetler, özgün `.p12` ile imzalar (parola ekrana yazılmadan
 sorulur, dosyaya yazılmaz), sertifikayı `d21fa92d…a29d` ile doğrular ve Android'in kurulum ekranını açar.
 Elle yolda sende kalan: komutu çalıştırmak, imza parolası ve Android'in "Güncelle" onayı. Uygulamayı kaldırma. İmza deposu varsayılan `~/storage/shared/Meczup/meczup.p12`;
 başka yerdeyse `MECZUP_KEYSTORE_PATH=… bash …`. Beklenen sürümü sabitlemek için `MECZUP_EXPECTED_VERSION=<sürüm>`.
-`gh` yoksa tarayıcıdan indirilen `meczup-unsigned-build` ZIP'inin yolunu ver: `bash termux_guncelle.sh ~/storage/downloads/meczup-unsigned-build.zip`. `gh` GitHub'a ulaşamazsa betik İndirilenler'deki en yeni `meczup-unsigned-build*.zip` dosyasını kendisi kullanır; yoksa Chrome'da açılacak bağlantıyı yazar. İmza anahtarı `MECZUP_KEYSTORE_PATH` verilmezse `~/storage/shared/Meczup/meczup.p12`, sonra `~/storage/downloads/Meczup_Atolye_Imza_Yedegi.p12` aranır.
+`gh` yoksa tarayıcıdan indirilen `meczup-unsigned-build` ZIP'inin yolunu ver: `bash termux_guncelle.sh ~/storage/downloads/meczup-unsigned-build.zip`. `gh` GitHub'a ulaşamazsa betik İndirilenler'deki `meczup-unsigned-build*.zip` dosyalarından özeti tutanı kullanır; yoksa Chrome'da açılacak bağlantıyı yazar. İmza anahtarı `MECZUP_KEYSTORE_PATH` verilmezse `~/storage/shared/Meczup/meczup.p12`, sonra `~/storage/downloads/Meczup_Atolye_Imza_Yedegi.p12` aranır.
 
 ## 2. Yedek
 Elle yedek yok. Yeni sürüm ilk açılışta, şema yükseltmesinden önce veritabanını kendi alanına kopyalar (D4) ve

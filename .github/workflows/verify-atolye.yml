@@ -83,6 +83,9 @@ jobs:
 
   android:
     name: İmzasız Android APK
+    permissions:
+      contents: read
+      actions: read
     uses: ./.github/workflows/android-unsigned.yml
 
   masaustu:

@@ -21,6 +21,9 @@ final class TermuxUpdate {
     /** Sunucudaki guncelleme.VERSION_RE ile aynı desen; kabuğa başka hiçbir değer girmez. */
     static final Pattern UPDATE_VERSION = Pattern.compile("[0-9A-Za-z][0-9A-Za-z.\\-]{0,31}");
 
+    private static final Pattern RUN = Pattern.compile("[0-9]{1,20}");
+    private static final Pattern DIGEST = Pattern.compile("[0-9a-f]{64}");
+
     private TermuxUpdate() {
     }
 
@@ -28,17 +31,21 @@ final class TermuxUpdate {
         return version != null && UPDATE_VERSION.matcher(version).matches();
     }
 
-    static Intent intent(String version, String password) {
+    /** A17: {@code run} ve {@code digest} main'in doğrulanmış koşusu ve paketinin özetidir. İkisi yoksa parola verilmez. */
+    static Intent intent(String version, String password, String run, String digest) {
         if (!valid(version)) throw new IllegalArgumentException("Geçersiz sürüm.");
-        String inner = "f=~/meczup/termux_guncelle.sh; if [ -f \"$f\" ]; then MECZUP_FROM_ATOLYE=1 MECZUP_EXPECTED_VERSION="
-                + version + " bash \"$f\" && exit 0; else echo \"Güncelleme betiği yok: $f\"; fi;"
+        boolean verified = run != null && RUN.matcher(run).matches() && digest != null && DIGEST.matcher(digest).matches();
+        String source = verified ? " MECZUP_RUN_ID=" + run + " MECZUP_EXPECTED_ZIP_SHA256=" + digest : "";
+        String inner = "f=~/meczup/termux_guncelle.sh; if [ ! -f \"$f\" ]; then echo \"Güncelleme betiği yok: $f\";"
+                + " elif ! grep -q ^PAKET_DOGRULAMA=1 \"$f\"; then echo \"Güncelleme betiği eski; imza parolasını vermedim.\";"
+                + " else MECZUP_FROM_ATOLYE=1 MECZUP_EXPECTED_VERSION=" + version + source + " bash \"$f\" && exit 0; fi;"
                 + " echo; read -r -p \"Kapatmak için Enter.\" _";
         String script = "[ -n \"$1\" ] && export MECZUP_KEYSTORE_PASSWORD=\"$1\"; exec bash -c '" + inner + "'";
         return new Intent("com.termux.RUN_COMMAND")
                 .setClassName(TERMUX, "com.termux.app.RunCommandService")
                 .putExtra("com.termux.RUN_COMMAND_PATH", "/data/data/com.termux/files/usr/bin/bash")
                 .putExtra("com.termux.RUN_COMMAND_ARGUMENTS",
-                        new String[]{"-lc", script, "meczup-guncelle", password == null ? "" : password})
+                        new String[]{"-lc", script, "meczup-guncelle", verified && password != null ? password : ""})
                 .putExtra("com.termux.RUN_COMMAND_WORKDIR", "/data/data/com.termux/files/home")
                 .putExtra("com.termux.RUN_COMMAND_BACKGROUND", false)
                 .putExtra("com.termux.RUN_COMMAND_SESSION_ACTION", "0");

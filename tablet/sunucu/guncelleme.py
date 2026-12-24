@@ -14,6 +14,10 @@ L13 (sahip kararı 2, 16 Aralık): imza deposunun parolası cihaz kasasında dur
 sohbete ve sayfaya geri hiç girmez. "Güncelle"de tablet uygulaması parolayı kasadan kendisi okur
 (``signing_password``, yalnız Java köprüsü çağırır) ve Termux komutuna verir; terminalde parola yazılmaz.
 
+A17: imza parolası kasadan ancak paketin main'den geldiği biliniyorsa çıkar (``paket``). Ölçü GitHub'ın o koşunun kurulum çıktısı
+için bildirdiği özettir; koşu bu deponun main'ine yapılan push'un başarılı doğrulaması olmalıdır (``_mainden``). Özet Termux
+betiğine de gider, betik indirdiği dosyayı onunla karşılaştırır. Özet okunamıyorsa Meczup sorar: parolasız sürülsün mü?
+
 Ağ okuması salt okumadır (0 token). Depo gizliyse GitHub bağlantısındaki belirteç kullanılır; belirteç yalnız okuma
 için başlığa girer, hiçbir şey yazılmaz.
 
@@ -33,6 +37,8 @@ REPO = 'meczupsanat/meczup-atolye'
 WORKFLOW = 'verify-atolye.yml'
 BRANCH = 'main'
 SOURCE = 'tablet/sunucu/build_info.py'
+ARTIFACT = 'meczup-unsigned-build'
+HAZIR, SOR = KARTLAR = ('guncelleme', 'guncelleme_sor')  # owner_actions: doğrulandı / doğrulanamadı, Meczup sorar
 API = 'https://api.github.com'
 CHECK_HOURS = 6
 QUIET_HOURS = 24  # L13: geçici ağ hatası bu süre dolmadan Bugün'e düşmez
@@ -48,10 +54,12 @@ VERSION_RE = re.compile(r'^[0-9A-Za-z][0-9A-Za-z.\-]{0,31}$')
 def initialize(db):
     db.execute('CREATE TABLE IF NOT EXISTS update_checks(id INTEGER PRIMARY KEY CHECK(id=1), checked TEXT NOT NULL, '
                "version TEXT NOT NULL DEFAULT '', code INTEGER NOT NULL DEFAULT 0, run_id INTEGER NOT NULL DEFAULT 0, "
-               "error TEXT NOT NULL DEFAULT '', failing_since TEXT NOT NULL DEFAULT '')")
+               "error TEXT NOT NULL DEFAULT '', failing_since TEXT NOT NULL DEFAULT '', digest TEXT NOT NULL DEFAULT '')")
     columns = {r[1] for r in db.execute('PRAGMA table_info(update_checks)')}
     if 'failing_since' not in columns:  # L13: eski kurulum
         db.execute("ALTER TABLE update_checks ADD COLUMN failing_since TEXT NOT NULL DEFAULT ''")
+    if 'digest' not in columns:  # A17
+        db.execute("ALTER TABLE update_checks ADD COLUMN digest TEXT NOT NULL DEFAULT ''")
 
 
 SIGN_NAMESPACE = 'apk_imza'
@@ -90,8 +98,26 @@ def signing_action(data_dir, data):
     raise ValueError('Bilinmeyen güncelleme işlemi.')
 
 
+def paket(files_dir, version):
+    """A17 · Yalnız tablet hizmetinin Java köprüsü (``WorkshopService.runUpdate``) çağırır; HTTP ucu yok. Döner: JSON
+    {'password', 'run', 'digest'}. Bu sürümün paketi main'in çıktısı diye doğrulanmadıysa parola kasadan hiç çıkmaz."""
+    import sqlite3
+    from contextlib import closing
+    from pathlib import Path
+    out = {'password': '', 'run': '', 'digest': ''}
+    try:
+        path = Path(files_dir) / 'Meczup' / 'atolye.sqlite3'
+        with closing(sqlite3.connect(path.as_uri() + '?mode=ro', uri=True, timeout=10)) as db:
+            row = db.execute('SELECT run_id,digest FROM update_checks WHERE id=1 AND version=?', (str(version),)).fetchone()
+        if row and re.fullmatch('[0-9a-f]{64}', row[1]) and int(row[0]) > 0:
+            out = {'password': signing_password(files_dir), 'run': str(int(row[0])), 'digest': row[1]}
+    except (sqlite3.Error, ValueError, TypeError):
+        pass  # okunamadı: doğrulanmamış sayılır
+    return json.dumps(out)
+
+
 def signing_password(files_dir):
-    """Yalnız tablet uygulamasının Java köprüsü (``TabletActivity.runTermuxUpdate``) çağırır; HTTP ucu yok.
+    """Yalnız ``paket`` çağırır; HTTP ucu yok.
     ``files_dir`` Android'in uygulama dizinidir; Atölye verisi onun altındaki ``Meczup`` klasöründe
     (``android_atolye._start``). Kasada parola yoksa boş döner; betik o zaman Termux'ta eskisi gibi sorar."""
     from pathlib import Path
@@ -177,12 +203,12 @@ def parse_build_info(text):
 
 
 def latest(data_dir=None, fetch=None):
-    """main'in son başarılı doğrulama koşusu: {'version', 'code', 'run_id'}."""
+    """main'in son başarılı doğrulama koşusu: {'version', 'code', 'run_id', 'digest'} (özet okunamadıysa boş)."""
     fetch = fetch or _get
     token = _token(data_dir)
-    runs = fetch(f'{API}/repos/{REPO}/actions/workflows/{WORKFLOW}/runs?branch={BRANCH}&status=success&per_page=1',
+    runs = fetch(f'{API}/repos/{REPO}/actions/workflows/{WORKFLOW}/runs?branch={BRANCH}&event=push&status=success&per_page=5',
                  token)
-    items = (runs or {}).get('workflow_runs') or []
+    items = [r for r in (runs or {}).get('workflow_runs') or [] if _mainden(r)]
     if not items:
         raise ValueError('main dalında başarılı koşu yok')
     run = items[0]
@@ -190,7 +216,29 @@ def latest(data_dir=None, fetch=None):
     if not re.fullmatch(r'[0-9a-f]{40}', sha):
         raise ValueError('koşunun işlemesi okunamadı')
     version, code = parse_build_info(fetch(f'{API}/repos/{REPO}/contents/{SOURCE}?ref={sha}', token, True))
-    return {'version': version, 'code': code, 'run_id': int(run.get('id') or 0)}
+    run_id = int(run.get('id') or 0)
+    digest = ''
+    if code > build_info.VERSION_CODE:
+        try:
+            digest = _ozet(fetch(f'{API}/repos/{REPO}/actions/runs/{run_id}/artifacts?per_page=50', token))
+        except (ValueError, OSError):
+            pass  # sürüm bilinir, paketi doğrulanamaz: Meczup sorar
+    return {'version': version, 'code': code, 'run_id': run_id, 'digest': digest}
+
+
+def _mainden(run):
+    """Koşu bu deponun main'ine yapılan push'un başarılı doğrulaması mı? Aynı adlı dal başka bir depoda da olabilir."""
+    return (run.get('event'), run.get('head_branch'), (run.get('head_repository') or {}).get('full_name'), run.get('path'),
+            run.get('conclusion')) == ('push', BRANCH, REPO, '.github/workflows/' + WORKFLOW, 'success')
+
+
+def _ozet(data):
+    """Koşunun kurulum çıktısının GitHub'daki SHA-256 özeti; süresi dolduysa ya da bildirilmediyse boş."""
+    for item in (data or {}).get('artifacts') or []:
+        found = re.fullmatch('sha256:([0-9a-f]{64})', str(item.get('digest') or ''))
+        if item.get('name') == ARTIFACT and not item.get('expired') and found:
+            return found.group(1)
+    return ''
 
 
 def record(db, result, now=None, error=''):
@@ -206,19 +254,21 @@ def record(db, result, now=None, error=''):
                    "failing_since=CASE WHEN failing_since='' THEN excluded.failing_since ELSE failing_since END",
                    (_iso(now), str(error)[:200], _iso(now)))
         return None
-    db.execute("INSERT INTO update_checks(id,checked,version,code,run_id,error,failing_since) VALUES(1,?,?,?,?,'','') "
+    digest = str(result.get('digest') or '')
+    db.execute("INSERT INTO update_checks(id,checked,version,code,run_id,digest,error,failing_since) VALUES(1,?,?,?,?,?,'','') "
                'ON CONFLICT(id) DO UPDATE SET checked=excluded.checked,version=excluded.version,code=excluded.code,'
-               "run_id=excluded.run_id,error='',failing_since=''",
-               (_iso(now), result.get('version', ''), int(result.get('code') or 0), int(result.get('run_id') or 0)))
+               "run_id=excluded.run_id,digest=excluded.digest,error='',failing_since=''",
+               (_iso(now), result.get('version', ''), int(result.get('code') or 0), int(result.get('run_id') or 0), digest))
     if int(result.get('code') or 0) <= build_info.VERSION_CODE:
         _close_stale(db, '')
         return None
     version = result['version']
-    _close_stale(db, version)
+    remedy = HAZIR if digest else SOR
+    _close_stale(db, version, remedy)
     retry = _unfinished(db, version, now)
     detail = ('Önceki “Güncelle” bu sürümü kurmadı (Termux’ta durmuş olabilir); yeniden deneyelim mi? ' if retry
-              else '') + owner_actions.UPDATE_DETAIL
-    return owner_actions.offer_update(db, version, now, detail)
+              else '') + (owner_actions.UPDATE_DETAIL if digest else owner_actions.UPDATE_ASK)
+    return owner_actions.offer_update(db, version, now, detail, remedy)
 
 
 def _unfinished(db, version, now):
@@ -226,19 +276,20 @@ def _unfinished(db, version, now):
     satır bir süre sonra kapanır, öneri yeniden açılır. Döner: yeniden açılıyorsa True."""
     if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='owner_actions'").fetchone():
         return False
-    row = db.execute("SELECT id,decided FROM owner_actions WHERE remedy='guncelleme' AND subject=? AND state='applied' "
-                     'ORDER BY decided DESC LIMIT 1', (version,)).fetchone()
+    row = db.execute("SELECT id,decided FROM owner_actions WHERE remedy IN (?,?) AND subject=? AND state='applied' "
+                     'ORDER BY decided DESC LIMIT 1', (*KARTLAR, version)).fetchone()
     if not row or not row['decided'] or row['decided'][:19] > _iso(now - timedelta(hours=RETRY_HOURS))[:19]:
         return False
     db.execute("UPDATE owner_actions SET state='superseded' WHERE id=?", (row['id'],))
     return True
 
 
-def _close_stale(db, keep):
-    """Kurulan ya da yerini yenisine bırakan sürümün açık satırı Bugün'den kalkar (karar sayılmaz)."""
+def _close_stale(db, keep, remedy=HAZIR):
+    """Kurulan ya da yerini yenisine bırakan sürümün açık satırı Bugün'den kalkar (karar sayılmaz); aynı sürümde paketin
+    doğrulanıp doğrulanmadığı değiştiyse eski satır da."""
     if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='owner_actions'").fetchone():
-        db.execute("UPDATE owner_actions SET state='superseded' WHERE remedy='guncelleme' AND state='open' "
-                   'AND subject<>?', (keep,))
+        db.execute("UPDATE owner_actions SET state='superseded' WHERE remedy IN (?,?) AND state='open' "
+                   'AND (subject<>? OR remedy<>?)', (*KARTLAR, keep, remedy))
 
 
 def status(db, now=None):
