@@ -57,6 +57,7 @@ ROOM_SIGNALS = (
         ('arastir', 'araştırma'), ('tasari', 'tasarı'), ('fikir', 'fikir'), ('konsept', 'konsept'),
         ('yarisma', 'yarışma'), ('sartname', 'şartname'), ('kaynakca', 'kaynakça'),
         ('kaynak dogrula', 'kaynak'), ('kaynaklari', 'kaynak'),
+        ('gundem', 'gündem'), ('trend', 'trend'),
     )),
     ('marketing', (
         ('tanitim', 'tanıtım'), ('pazarlama', 'pazarlama'), ('reklam', 'reklam'), ('kampanya', 'kampanya'),
@@ -75,7 +76,7 @@ ROOM_SIGNALS = (
     )),
     ('analysis', (
         ('analiz', 'analiz'), ('olcum', 'ölçüm'), ('performans', 'performans'), ('rapor', 'rapor'),
-        ('istatistik', 'istatistik'), ('izlenme', 'izlenme'), ('gundem', 'gündem'), ('trend', 'trend'),
+        ('istatistik', 'istatistik'), ('izlenme', 'izlenme'),
         ('metrik', 'metrik'),
     )),
     ('ledger', (
@@ -247,7 +248,7 @@ def dependencies(rooms, goal_text, names=(), template=''):
             if has(room):
                 _add_wait(waits, room, 'Tasarı')
         if has('analysis') and not _MEASURE.search(folded):
-            _add_wait(waits, 'Tasarı', 'analysis')  # gündem/trend taraması tasarıya girdi
+            _add_wait(waits, 'Tasarı', 'analysis')  # ölçüm ve fırsat taraması tasarıya girdi
     if has('social'):
         for room in ('Müzisyen', 'Redaktör', 'Kurgu', 'marketing'):
             if has(room):

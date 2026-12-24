@@ -127,8 +127,8 @@ def _konu(db, work):
     said = [row[0]] if row else []
     if _has(db, 'autonomous_goals'):
         said += [r[0] for r in db.execute('SELECT goal FROM autonomous_goals WHERE work=? ORDER BY rowid DESC LIMIT 5', (work,))]
-    return {stem[:5] for text in said for stem, word in is_siniflari.kelimeler(text).items()
-            if not is_siniflari._FORM.fullmatch(work_context.folded(word))} - _DOLGU
+    return {low[:5] for text in said for low in map(work_context.folded, is_siniflari.sozler(text))
+            if not is_siniflari._FORM.fullmatch(low)} - _DOLGU
 
 
 def kapsam(text, konu=()):
@@ -219,7 +219,7 @@ def duzeltme(db, *, work, room, agent, note, dayanak, ekip=(), konu=''):
     import learning_loop
     initialize(db)
     import is_siniflari
-    konu = (_konu(db, work) if work else set()) | {k[:5] for k in is_siniflari.kelimeler(konu)}
+    konu = (_konu(db, work) if work else set()) | {work_context.folded(w)[:5] for w in is_siniflari.sozler(konu)}
     out = []
     for ders in (_adsiz(d, konu) for d in dersler(note)):
         if learning_loop._kitapsiz(db, ders) != ders:
@@ -271,7 +271,8 @@ def okut(db, work, room, agent, skip=''):
 
     own = 'kimin=? AND room=? AND agent=? AND kapsam=?'
     out = {'bu_eserde': pick([r for r in _satirlar(db, own, 'ajan', room, agent, 'eser') if r['work'] == work], PAY['ajan']),
-           'defterin': pick(_satirlar(db, own, 'ajan', room, agent, 'genel'), PAY['ajan']),
+           'defterin': pick(_satirlar(db, own, 'ajan', room, agent, 'genel'),
+                             PAY['ajan'] * (1 + sum(to == agent for *_, to in studio.BIRLESEN.values()))),  # katılan ajanın dersi sessizce düşmesin
            'odanin_defteri': pick(_satirlar(db, "kimin='oda' AND room=?", room), PAY['oda']),
            'meczup_bu_is_icin_verdi': pick(ortak := sorted((r for r in _satirlar(db, "kimin='meczup'") if _ilgili(r['ders'], room)),
                                                            key=lambda r: not r['dayanak'].startswith('karar:')),
@@ -329,7 +330,8 @@ def _kimin(message):
 
     best = None
     for room, agents in studio.ROOMS.items():
-        for name, hit in [*((a, ('ajan', room, a)) for a in agents), (room_files.ROOM_NAMES[room], ('oda', room, ''))]:
+        for name, hit in [*((a, ('ajan', room, a)) for a in agents),
+                          *((old, ('ajan', room, to)) for old, (_, r, to) in studio.BIRLESEN.items() if r == room), (room_files.ROOM_NAMES[room], ('oda', room, ''))]:
             key = _kat(name)
             found = named(re.escape(key))
             if found and (not best or len(key) > len(best[0])):

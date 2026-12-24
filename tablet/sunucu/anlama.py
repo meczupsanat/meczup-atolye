@@ -56,11 +56,11 @@ def kelimeler(text):
     return [(m.group(1), m.group(2) or '', m.start(), m.end()) for m in _KELIME.finditer(kucuk(text))]
 
 
-def ayni(a, b):
-    """Aynı kelimenin iki çekimi mi? Ortak kök en az üç harf; kalan yalnız çekim eki."""
+def ayni(a, b, en_az=3):
+    """Aynı kelimenin iki çekimi mi? Ortak kök en az ``en_az`` harf; kalan yalnız çekim eki."""
     if a == b:
         return True
-    for n in range(min(len(a), len(b)), 2, -1):
+    for n in range(min(len(a), len(b)), en_az - 1, -1):
         x, y = a[:n], b[:n]
         if x == y or (x[:-1] == y[:-1] and x.translate(_YUMUSAK) == y.translate(_YUMUSAK)):
             if _CEKIM.fullmatch(a[n:]) and _CEKIM.fullmatch(b[n:]):

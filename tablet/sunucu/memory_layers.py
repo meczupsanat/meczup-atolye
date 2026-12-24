@@ -186,14 +186,13 @@ def _sayi(clause):
 
 
 def gecerli(db, *, work='', room='', query=''):
-    """Bu eserde (ya da odada) geçerli kararlar, eskiden yeniye. Sıralama yapmaz: arama dizini geçici tabloya yazdığı için ardından
-    kayıt yapılacak yerde ``recall`` çağrılmaz (araya giren yazma kilide takılır)."""
+    """Bu eserde (ya da odada) geçerli kararlar, eskiden yeniye. Söze göre sıralamaz."""
     if not _ready(db):
         return []
     names, kinds = work_lineage(db, work)
     return [d for d in (_decision_row(r, db) for r in db.execute("SELECT * FROM memory_decisions WHERE state='active' ORDER BY created").fetchall())
             if in_scope(d, work=work, room=room, names=names, kinds=kinds, query_topics=_topics_in(query),
-                        query_folded=work_context.folded(query))]
+                        query_folded=work_context.folded(query)) and _kanalin(db, d, work, kinds, query)]
 
 
 _YUKLEM = re.compile(r'(\w{2,}?)(?:m[ae])?(?:s[iu]n(?:l[ae]r)?|y?[ae]l[iu]m|y?[ae]c[ae](?:k|g\w*)|y[iu]n(?:[iu]z)?)?')
@@ -376,6 +375,14 @@ def in_scope(decision, *, work, room, names, kinds, query_topics, query_folded):
     return not work and bool(re.search(r'(?<!\w)' + re.escape(key) + r'(?!\w)', query_folded))
 
 
+def _kanalin(db, decision, work, kinds, query):
+    """C1: kanalın başlangıç kararları kanal dışı esere taşınmaz."""
+    if not work or decision['scope_kind'] != 'channel' or decision.get('seed_no') is None:
+        return True
+    import sanat
+    return sanat.kanal_karari(decision, sanat.seri(db, work), kinds, query)
+
+
 def _phrase_hit(phrase, text_words, text_folded):
     words = [w for w in re.findall(r'[a-z0-9]+', work_context.folded(phrase)) if len(w) >= 2]
     if not words:
@@ -496,7 +503,8 @@ def recall(db, *, work='', room='', agent='', query='', limit=10, at=None):
         overview_mode = not work and not room and bool(re.search(DECISION_QUESTION, query_folded))
         scoped = rows if overview_mode else [
             r for r in rows if in_scope(r, work=work, room=room, names=names, kinds=kinds,
-                                        query_topics=query_topics, query_folded=query_folded)]
+                                        query_topics=query_topics, query_folded=query_folded)
+            and _kanalin(db, r, work, kinds, query)]
         active = [r for r in scoped if r['state'] == 'active']
         # Scope is already the relevance filter for series/work/book/room
         # decisions; the query only orders them. Channel ones passed a topic gate.

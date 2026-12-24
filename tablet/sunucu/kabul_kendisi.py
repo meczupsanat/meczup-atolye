@@ -314,28 +314,23 @@ def _s6_serit(db, ctx):
     for item in seed:
         scopes[item['scope_label']] = scopes.get(item['scope_label'], 0) + 1
     line = f"{len(seed)} karar kapsamıyla listeleniyor (" + ' · '.join(f'{k} {v}' for k, v in scopes.items()) + ')'
-    if st['state'] == 'pending':
-        return OK, line + '; seçerek yüklenebiliyor, şerit üst çubukta.'
-    return OK, line + f"; sahip {('yükledi' if st['state'] == 'loaded' else 'reddetti')}."
+    return OK, line + ('; onay sorulmadan yüklendi.' if st['state'] == 'loaded' else '; sahip daha önce istememişti, yüklenmedi.')
 
 
 def _s6_yukle(db, ctx):
-    """L14 (Ö7): "şerit bir daha çıkmıyor" Atölye'nin kendi kaydıdır: sonuçlandı mı, kararlar etkin ve geri
-    alınabilir mi, Atölye o andan sonra yeniden açıldı mı (açılınca şerit sorulmaz)."""
+    """B6: kararlar kendiliğinden yüklendi mi, etkin ve geri alınabilir mi: Atölye'nin kendi kaydı."""
     import memory_seed
     st = memory_seed.state(db)
     if st['state'] == 'pending':
-        return WAIT, 'Başlangıç hafızasını yükleyince (ya da reddedince) Atölye kendisi doğrular.'
+        return PROBLEM, 'Başlangıç kararları yüklenmemiş.'
     if st['state'] == 'unavailable':
         return PROBLEM, 'Başlangıç hafızası okunamadı (hafıza tabloları yok).'
     active = _one(db, "SELECT COUNT(*) FROM memory_decisions WHERE seed_no IS NOT NULL AND state='active'") or 0
     if st['state'] == 'loaded' and not active and st['loaded']:
         return PROBLEM, 'Yüklenen başlangıç kararları Hafıza’da etkin görünmüyor.'
     head = (f"{active} başlangıç kararı Hafıza’da etkin, her biri tek dokunuşla geri alınabilir"
-            if st['state'] == 'loaded' else 'Başlangıç hafızası reddedildi, hiçbir karar yüklenmedi')
-    if (_meta(db, 'last_boot') or '') <= (st.get('decided') or ''):
-        return WAIT, head + '; şeridin bir daha çıkmadığı Atölye bir sonraki açılışında doğrulanır.'
-    return OK, head + '; Atölye yeniden açıldı, şerit sorulmadı.'
+            if st['state'] == 'loaded' else 'Başlangıç hafızasını daha önce istememiştin, hiçbir karar yüklenmedi')
+    return OK, head + '; onay sorulmadı.'
 
 
 CHECKS = {

@@ -8,7 +8,7 @@ import character_engine
 import meczup_planner
 import stopped_runs
 
-ROUTE = {'agent': 'Gündem Editörü', 'domain': 'sanat', 'room': 'analysis'}
+ROUTE = {'agent': 'Araştırmacı', 'domain': 'sanat', 'room': 'Tasarı'}
 
 
 class ModelsizTest(unittest.TestCase):

@@ -11,6 +11,7 @@ bir taklit durur, iş **sohbetten** verilir. Veritabanına elle değer yazılmaz
 Dış ağ kapalıdır (vekil adresi boşa bakar); yalnız taklit modele ulaşılır.
 """
 import http.server
+import io
 import json
 import os
 import re
@@ -19,6 +20,7 @@ import socket
 import sqlite3
 import subprocess
 import sys
+import tarfile
 import tempfile
 import threading
 import time
@@ -200,10 +202,23 @@ def _free_port():
         return s.getsockname()[1]
 
 
-class Atolye:
-    """Boş veriyle açılan gerçek Atölye süreci. `key=False`: model bağlanmaz. `ag=True`: finans ve ansiklopedi taklitten."""
+def eski_kod(commit, target):
+    """O sürümün gerçek kodu (`git archive`). Döner: `sunucu` klasörü; geçmişte yoksa None."""
+    root = SERVER.parents[1]
+    got = subprocess.run(['git', '-C', str(root), 'archive', commit, 'tablet/sunucu'], capture_output=True)
+    if got.returncode:
+        return None
+    with tarfile.open(fileobj=io.BytesIO(got.stdout)) as tar:
+        tar.extractall(target, filter='data')
+    return Path(target) / 'tablet' / 'sunucu'
 
-    def __init__(self, key=True, data=None, ag=False):
+
+class Atolye:
+    """Boş veriyle açılan gerçek Atölye süreci. `key=False`: model bağlanmaz. `ag=True`: finans ve ansiklopedi taklitten.
+    `kod`: başka bir sürümün `sunucu` klasörü (`eski_kod`): eski veriyi o sürümün kendisi yazsın diye."""
+
+    def __init__(self, key=True, data=None, ag=False, kod=None):
+        self.kod = Path(kod or SERVER)
         self.extra = [AG] if ag else []
         self.key, self.temp = key, None if data else tempfile.TemporaryDirectory()
         self.data = Path(data or Path(self.temp.name) / 'Meczup')
@@ -214,7 +229,7 @@ class Atolye:
         env = {**os.environ, 'HTTPS_PROXY': dead, 'https_proxy': dead, 'HTTP_PROXY': dead, 'http_proxy': dead,
                'NO_PROXY': '127.0.0.1', 'no_proxy': '127.0.0.1', 'PYTHONDONTWRITEBYTECODE': '1'}
         self.log = tempfile.TemporaryFile()
-        self.process = subprocess.Popen([sys.executable, '-c', LAUNCH, str(SERVER), self.gemini.url, str(self.port),
+        self.process = subprocess.Popen([sys.executable, '-c', LAUNCH, str(self.kod), self.gemini.url, str(self.port),
                                          str(self.data), *self.extra], stdout=self.log, stderr=subprocess.STDOUT, env=env)
         try:
             if not self.bekle(self._ready, 60):
@@ -260,6 +275,10 @@ class Atolye:
         return self.api('/api/meczup-sohbet', {
             'mode': 'gemini' if self.key else 'local', 'message': message, 'request_id': secrets.token_hex(16),
             'include_shared': True, 'auto_intent': True, 'k4_direct': True})
+
+    def odaya(self, work, room, agent, message):
+        """Sahibin oda ya da ajan sohbetinden verdiği söz (ekrandaki aynı işlem)."""
+        return self.api('/api/sohbet', {'work': work, 'room': room, 'agent': agent, 'mode': 'local', 'model': 'auto', 'message': message})
 
     def eser(self, title, kind='Diğer', rooms=('Redaktör',)):
         """Sahibin eser açması (ekrandaki aynı işlem). Döner: eser kimliği."""

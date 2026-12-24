@@ -2518,13 +2518,13 @@ const workflowTemplates = [
     ['Redaktör', 'Editör', 'Bölüm ve yapı incelemesi', 'Asıl nüshayı (son hal) değiştirmeden çalışma kopyasında şiir sırasını, anlatı akışını ve bölüm geçişlerini değerlendir.', 'Asıl nüsha korundu; yapısal öneriler ayrı notta.'],
     ['Redaktör', 'Redaktör', 'Dil ve imla kontrolü', 'Türkçe harf, dize kırımı, italik ve noktalama tutarlılığını yazarın ses ritmini bozmadan incele.', 'Yazım düzeltmeleri ile şiirsel tercihler ayrıldı.'],
     ['Redaktör', 'Mizanpajcı', 'A5 baskı provası', 'Onaylı metin sürümünden okunabilir DOCX/A5 baskı provası ve iç kenar boşluğu kontrolünü hazırla.', 'Satır kırımları ve Türkçe karakterler doğrulandı.'],
-    ['Redaktör', 'Kitap Yayıncısı', 'Künye ve teslim listesi', 'Son prova, kapak, künye ve dağıtım hazırlığını tek kontrol listesinde topla.', 'Onaylı sürüm özeti ve teslim kalemleri tam.']
+    ['Redaktör', 'Mizanpajcı', 'Künye ve teslim listesi', 'Son prova, kapak, künye ve dağıtım hazırlığını tek kontrol listesinde topla.', 'Onaylı sürüm özeti ve teslim kalemleri tam.']
   ]},
   {name:'Ses ve Yankı · Tam Bölüm (Güfte → 2.5D Klip → Çok Dilli Yayın)', steps:[
     ['Redaktör', 'Şair', 'Güfte ve ritim kilidi', 'Eserin son onaylı güftesini, dize ritmini ve çeviri için özel terim listesini sabitle.', 'Onaylı güfte sürümü ve terim sözlüğü kayıtlı.'],
     ['Müzisyen', 'Müzisyen', 'Vokal ve ses hazırlığı', 'Sıcak, doğal, orta bölge vokal tercihiyle düzenleme notlarını ve onaylı WAV dosyasını bağla.', 'Onaylı WAV özeti ve süre doğrulandı.'],
     ['Kurgu', 'Video Kurgucusu', '2.5D boyalı sahne ve altyazı', 'Mevcut boyalı kareler veya Flow klipleriyle 2 kare ön onaylı 2.5D kurguyu ve çok dilli SRT dosyalarını hazırla.', 'Kareler onaylı, ses dengeli, görüntü denetimi tamam.'],
-    ['social', 'Sosyal Medya Yayıncısı', 'Çok dilli yayın ve ölçüm', 'Bölüm paketinden YouTube yayını (altyazı ve kapakla), kısa kesit ve 1/3/7 gün ölçüm planını onaya sun.', 'Paket kimliği, dil izleri ve yayın kapsamı teyitli.']
+    ['social', 'Sosyal Medya Koordinatörü', 'Çok dilli yayın ve ölçüm', 'Bölüm paketinden YouTube yayını (altyazı ve kapakla), kısa kesit ve 1/3/7 gün ölçüm planını onaya sun.', 'Paket kimliği, dil izleri ve yayın kapsamı teyitli.']
   ]}
 ];
 

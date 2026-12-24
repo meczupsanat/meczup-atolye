@@ -9,7 +9,6 @@ import json
 import re
 import tempfile
 import unittest
-from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -45,29 +44,20 @@ class SeedStepsCheckThemselves(unittest.TestCase):
         self.assertTrue(line.startswith(f'{len(memory_seed.SEED)} karar kapsamıyla listeleniyor'), line)
         self.assertIn('Ses ve Yankı', line)
 
-    def test_strip_gone_is_verified_after_the_next_open(self):
-        self.assertEqual(self.check('s6-yukle')[0], kabul_kendisi.WAIT)  # sahip henüz karar vermedi
-        with atolye.database() as db:
-            memory_seed.load(db, {'confirmed': True, 'exclude': [17]})
-        state, line = self.check('s6-yukle')
-        self.assertEqual(state, kabul_kendisi.WAIT, line)
-        self.assertIn('16 başlangıç kararı', line)
-        with atolye.database() as db:
-            later = (datetime.now(timezone.utc) + timedelta(seconds=5)).isoformat(timespec='microseconds')
-            db.execute('INSERT OR REPLACE INTO acceptance_meta VALUES(?,?)', ('last_boot', later))
-            self.assertNotEqual(memory_seed.state(db)['state'], 'pending')  # şerit yalnız "pending"te çıkar
-        state, line = self.check('s6-yukle')
+    def test_loaded_without_asking(self):
+        state, line = self.check('s6-yukle')  # B6: ilk açılışta kendiliğinden yüklenir
         self.assertEqual(state, kabul_kendisi.OK, line)
-        self.assertIn('şerit sorulmadı', line)
+        self.assertIn('17 başlangıç kararı', line)
+        self.assertIn('onay sorulmadı', line)
 
     def test_declined_seed_also_passes(self):
-        with atolye.database() as db:
-            memory_seed.decline(db)
-            later = (datetime.now(timezone.utc) + timedelta(seconds=5)).isoformat(timespec='microseconds')
-            db.execute('INSERT OR REPLACE INTO acceptance_meta VALUES(?,?)', ('last_boot', later))
+        with atolye.database() as db:  # eski sürümde reddetmiş sahibin kaydı
+            db.execute('DELETE FROM memory_decisions WHERE seed_no IS NOT NULL')
+            db.execute("UPDATE memory_seed_state SET state='declined' WHERE key='start'")
+            self.assertEqual(memory_seed.load(db), 0)
         state, line = self.check('s6-yukle')
         self.assertEqual(state, kabul_kendisi.OK, line)
-        self.assertIn('reddedildi', line)
+        self.assertIn('daha önce istememiştin', line)
 
 
 class RoomNamesMatchTheMap(unittest.TestCase):

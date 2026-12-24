@@ -469,7 +469,7 @@ def _scene_ops(board_scenes, content):
             to = len(scenes) if where == 'son' else 0 if where in ('başa', 'baş') else int(where)
             scenes.insert(max(0, min(len(scenes), to)),
                           {'asset': '', 'source_kind': 'flow_pending', 'duration_ms': 4000, 'camera': 'slow_breathe',
-                           'atmosphere': 'amber_lamp', 'transition': 'crossfade', 'lyric': '', 'show_caption': False,
+                           'atmosphere': scenes[0].get('atmosphere') or 'none' if scenes else 'none', 'transition': 'crossfade', 'lyric': '', 'show_caption': False,
                            'description': match.group(2).strip()[:600], 'audio': False, 'audio_note': ''})
             continue
         raise ValueError('Sahne değişikliğini anlayamadım.')

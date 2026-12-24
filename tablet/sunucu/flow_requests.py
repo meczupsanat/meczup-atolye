@@ -533,6 +533,7 @@ def from_stage(db, root, work, job, text):
     if olds:  # GEL-026-C2: düzeltilmiş teslim — yalnız değişen sahne (Keep + Split)
         return _split(db, root, work, job, rows, olds)
     import cinecode_studio
+    import sanat  # C1
     latest = db.execute('SELECT id FROM cinecode_storyboards WHERE work=? ORDER BY updated DESC LIMIT 1', (work,)).fetchone()
     board = cinecode_studio.get_storyboard(db, work, latest['id']) if latest else None
     aspect = board['aspect'] if board else (next((r['aspect'] for r in rows if r['aspect']), '') or '16:9')
@@ -543,7 +544,7 @@ def from_stage(db, root, work, job, text):
             "SELECT id,name FROM assets WHERE work=? AND url IS NULL ORDER BY created LIMIT 40", (work,))
             if str(r['name']).lower().endswith(('.png', '.jpg', '.jpeg', '.webp'))][:6]
         scenes = [{'asset': r['id'], 'source_kind': 'painted_frame', 'duration_ms': 4000, 'camera': 'slow_breathe',
-                   'atmosphere': 'amber_lamp'} for r in images]
+                   'atmosphere': sanat.atmosfer(db, work)} for r in images]
     created = []
     import kutuphane
     for r in rows:

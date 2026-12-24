@@ -19,6 +19,8 @@ import workflow_operations as operations
 
 
 class WorkflowOperationsTest(unittest.TestCase):
+    seri_bagi = False
+
     def setUp(self):
         # Tam koşuda önceki testin arka plan iş parçacığı (Suno, müzik odası, Flow sesi/istemi; sonlarında
         # ``voice_sync``) bu testin veritabanına yazmasın: önce bitmelerini bekle. Yalnız test yalıtımı.
@@ -50,6 +52,8 @@ class WorkflowOperationsTest(unittest.TestCase):
         self.address = f'http://127.0.0.1:{server.server_port}'
         self.work = self.api('/api/eser', {'title': 'Eşik', 'kind': 'Video',
                                          'rooms': ['Müzisyen', 'Kurgu', 'social']})['id']
+        if not self.seri_bagi:  # B6: başlangıç kararları "Eşik"i seriye bağlar; bu takım seriye bağlı olmayan bir eserle dener
+            self.api('/api/hafiza-katmanlari', {'action': 'series_unlink', 'work': self.work})
 
     def api(self, path, data=None, binary=None):
         headers = {'Authorization': f'Bearer {atolye.TOKEN}'}

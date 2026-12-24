@@ -92,7 +92,7 @@ class M29VadeTest(unittest.TestCase):
 
     # ------------------------------------------------------------------ (1) ajan kendisi açar
     def test_mail_agent_delivery_opens_payment_and_strips_line(self):
-        job = self.job('mail', 'Sponsorluk Sorumlusu')
+        job = self.job('mail', 'İş Birliği Sorumlusu')
         self.deliver(job, 'Anlaşma taslağı hazır.\n⟦vade|Tahsilat|Kuzey Markası|5.000 TL|2026-12-20|Sponsorluk⟧')
         [row] = self.payments()
         self.assertEqual((row['kind'], row['counterparty'], row['title']), ('Tahsilat', 'Kuzey Markası', 'Sponsorluk'))
@@ -100,14 +100,14 @@ class M29VadeTest(unittest.TestCase):
             note = db.execute('SELECT note FROM company_deliveries WHERE job=?', (job,)).fetchone()[0]
         self.assertEqual(note, 'Anlaşma taslağı hazır.')
         [line] = self.chat()
-        self.assertIn('İş Birlikleri (Sponsorluk Sorumlusu) · Eşik: Kuzey Markası tarafından 20 Aralık 2026 vadeli', line)
+        self.assertIn('İş Birlikleri (İş Birliği Sorumlusu) · Eşik: Kuzey Markası tarafından 20 Aralık 2026 vadeli', line)
         # Sahip hemen ardından "geri al" derse silinir.
         self.assertEqual(sohbet_eylem.pending_reply(atolye.database, 'geri al', 'meczup', root=atolye.asset_root()),
                          'Tamam, geri aldım.')
         self.assertEqual(self.payments(), [])
 
     def test_marketing_revision_does_not_duplicate_and_incomplete_is_skipped(self):
-        job = self.job('marketing', 'Tanıtım İş Birlikleri Uzmanı')
+        job = self.job('marketing', 'Kampanya Stratejisti')
         tag = '⟦vade|Ödeme|Matbaa|1.200 TL|2026-12-15|Afiş baskısı⟧'
         self.deliver(job, 'Teklif.\n' + tag + '\n⟦vade|Ödeme||300 TL|2026-12-16|eksik⟧')
         with atolye.database() as db:

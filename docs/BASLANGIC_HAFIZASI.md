@@ -1,6 +1,6 @@
 # Başlangıç hafızası (S6) — kullanıcı onaylı, kapsamlı kararlar
 
-**Tarih:** 3 Aralık 2026 · **Durum:** Kullanıcı onayladı · **Kullanım:** Son halin ilk açılışında "onaylı karar" olarak yüklenir.
+**Tarih:** 3 Aralık 2026 · **Durum:** Kullanıcı onayladı · **Kullanım:** Son halin ilk açılışında "onaylı karar" olarak kendiliğinden yüklenir (24 Aralık, ADR-037).
 
 **Kural:** Her karar yalnız kendi kapsamında çağrılır. Bir eserin kararı başka esere, odaya veya projeye taşınmaz. Kanal geneli kararlar yalnız yayın, altyazı ve kredi işlerinde çağrılır; Finans/Muhasebe gibi odalar görmez. Her karar tek dokunuşla geri alınabilir; yerine yenisi gelirse eskisi silinmez, "geçersiz" işaretlenir.
 

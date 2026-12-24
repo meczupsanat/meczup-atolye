@@ -266,7 +266,7 @@ Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a
 3. **Odayı oda yapan model değildir.** Oda ve ajan kendi verisi, aracı ve öğrendikleriyle vardır. Ölçü: modeli çekince o odadan geriye ne kalıyor?
 4. **Her ajan kendi defterini tutar.** İhtiyaçta sıra: kendi aracı ve verisi → defteri → ücretsiz yollar → ücretli yollar. "Ajanda" takvim değil, ajanın not defteridir.
 5. **Tek ortak havuz.** Havuzun içinde her odanın, odanın içinde her ajanın klasörü ve defteri. Asıl dosya tek nüsha. *(ADR-023'ün aslı; 23 Aralık'ta kodlandı, ADR-032.)*
-6. **Ajan birleştirme.** İşi başkasıyla örtüşen ve kendine ait aracı olmayan altı ajan başka ajanlara katılır (36 → 30); kayıt silinmez, taşınır.
+6. **Ajan birleştirme.** İşi başkasıyla örtüşen ve kendine ait aracı olmayan altı ajan başka ajanlara katılır (36 → 30); kayıt silinmez, taşınır. *(24 Aralık'ta kodlandı, ADR-037.)*
 7. **Harita ana ekran.** Oda haritası ekranda her zaman en büyük yeri kaplar; Meczup sohbeti açılıp taşınan penceredir. *(GEL-023-08'deki altta sabit sohbet alanı geçti.)*
 8. **Çelişkilerde geçerli okuma:** kabul Eşik Bölüm 2'ye bağlanmaz, küçük ve gerçek başka bir işle yapılır (S17 geçti). Yarım iş birikince yeni **öneri** durur, gündem izleme ve paylaşım sürer. İlkelerin ahlakı Meczup'a geçer, dinî söz kamuya kendiliğinden taşınmaz. Threads ve Facebook kendi metnini alır.
 9. **"Tamam"ın şartı.** Deneme sahibin yaptığı gibi, sohbetten iş vererek kurulur; önce **kaldığı**, sonra **geçtiği** görülür ve çıktısı sahibe gösterilir. Parçanın var olması ya da yalnız kendi testinin geçmesi "Tamam" sayılmaz. Açık not saklanmaz.
@@ -390,6 +390,28 @@ Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a
 **Risk ve bedeli:** Listede olmayan eş anlam ve kalıp dışı karşılaştırma modele kalır. Defterde birbirine çok benzeyen iki ders yan yana durabilir. Cevabı bulunamayan genel soru birkaç saniye daha uzun sürebilir. Gerçek model, gerçek Crossref ve cihazda denenmedi.
 **Etkilenen GEL, PR, sürüm ve test:** GEL-027, ADR-032, ADR-034, ADR-035; PR #56; `test_b9_kalan.py`, `test_b9_soylenen_karar.py`, `test_c14_karar_yeri.py`, `test_c15_geri_al.py`.
 **İlgili sonraki iş:** 5. adımın kalanı: ajan birleştirme, B6, B7, C1–C3, C5, C7, C13, C16–C18, A17.
+
+## ADR-037 — 2026-12-24 — Otuz ajan; başlangıç kararları kendiliğinden; sanat yöntemi yalnız kendi serisinde; kütüphane on odada; düzeltmede bir nüsha
+**Durum:** Kodda (ADR-030'un 6. maddesi, 5 Aralık'ın "17 karar kendiliğinden yüklensin" kararı, C1–C3, C7, C13). Yeni karar değil, kuruluşları.
+**Kararı veren:** Birleştirme tablosu ve 17 kararın kendiliğinden yüklenmesi sahibin. Öbür ayrıntılar Atölye'nin başlangıç davranışıdır.
+**Bağlam / sorun:** Altı ajanın işi başkasıyla örtüşüyordu. On yedi karar onay şeridinde bekliyordu; yüklense de ajanın isteminde yalnız son dördünün başı vardı. Zeytinyağı kapağına siluet ve amber lamba, günlük nota "sanat/kültür atmosferi" gidiyordu. Üçüncü düzeltmede önceki teslim isteme dokuz kez giriyordu. "Gelen posta" ile "kandil geleneği" aynı iş sınıfı sayılıyordu.
+**Karar:**
+1. **Birleştirme (`workspace_tools.BIRLESEN`).** Sponsorluk ve Tanıtım İş Birlikleri → İş Birliği Sorumlusu; ASO ve Mobil Reklam → Reklam ve Bütçe; Sosyal Medya Yayıncısı → Sosyal Medya Koordinatörü; Gündem Editörü → Araştırmacı (Tasarı Odası); Kitap Yayıncısı → Mizanpajcı. İşin işaretleri ve yöntemi de yeni sahibine geçti; gündem ve trend sözü artık Tasarı Odası'nı açar.
+2. **Kayıtların taşınması (`ajan_birlesimi.py`, 0 token).** İlk açılışta bir kez: işler, süren planlar, sohbetler, defter, dersler, beceriler, dosyalar ve klasör. Silinen satır yok; aynı anahtarın iki ajanda da durduğu tek satırlık kayıt `ajan_tasinan` tablosunda saklanır. Geçmişte yazılmış cümleler değişmez. İşaret veritabanında durduğu için yedekten dönülen eski kayıt da taşınır. Eski adıyla söylenen ajan yeni sahibini bulur. Katılan ajanların dersi kadar yer defterde açılır: hiçbiri istemden sessizce düşmez.
+3. **Başlangıç kararları (`memory_seed.load`).** İlk açılışta kendiliğinden, onaylandıkları günün tarihiyle yüklenir; şerit ve form kalktı. Daha önce reddeden sahibe yüklenmez. Sahibin sonradan tersini söylediği karar geri alınmış olarak yazılır.
+4. **Geçerli kararlar ajana bütün metniyle gider** (`gecerli_kararlar`, en çok 16, işle ilgili olan önce). Kitabın dizesi yalnız kitabı görebilen modele.
+5. **Sanat yalnız kendi serisinde (`sanat.py`).** Siluet, amber lamba, asıl nüsha gibi kurallar ajanın mesleği değil, serinin kuralıdır; ölçü eserin yaratıcı anayasası. "Genel" işte ajanın genel yöntemi gider, seriye yazılmış hazır beceri gitmez. Kanalın başlangıç kararları (Meczup'un silueti, kredi bloğu) kanalın işine aittir; altyazı kararı her videoda geçerlidir. Konusu sanat olmayan paylaşımın kartı sade renkle çıkar.
+6. **Günlük not.** Konusu o gün elde olandan: üzerinde çalışılan iş, Meczup'un seçtiği haber; yoksa Meczup seçer. Bir hafta aynı konuya dönmez, sahibin üst üste geri çevirdiği tür sona kalır. Haberden çıkan not gündem sayılır, onayı gündemin kuralına bağlıdır.
+7. **Kütüphane on odada (`kutuphane.card`).** Ajan işe başlarken eserinin, serisinin ve iş sınıfının işe uyan dosyalarını görür; Atölye'nin iç kayıtları dosya sayılmaz.
+8. **Düzeltmede bir nüsha.** Önceki teslim yalnız "önceki teslim" yerinde durur. Eski tur, ara taslak ve oda denetimi malzeme değildir; sahibin dosyaları onların altında kalıp listeden düşmez.
+9. **İş sınıfı** kelimenin kendisine bakar (`anlama.ayni`): "geleneği" ile "gelenek" bir, "gelen" ile "geleneği" ayrıdır.
+**Ek:** İş durduktan hemen sonra bağlanan anahtar o işi de o an sürdürür (yarım saat beklemez).
+**Kararlar yüklenince ortaya çıkan ve düzeltilen iki kusur:** (a) Hafızada arama yapmak veritabanında işlem açık bırakıyordu; o anda başka bir iş kayıt yaparsa yorum yanıtı "veritabanı meşgul" diye düşüyordu. Arama dizini artık ayrı bellek bağlantısında (`test_a16_kilit.py`). (b) Tek bölüme verilmiş karar ("Bölüm 1 vokalsiz") serinin her şarkısında çelişki sayılıyordu; artık yalnız o bölümün işinde ölçü (`test_gel026_b8_anayasa.py`). Devir özetinde sahibin son sözü önde.
+**Gizlilik ve kapılar:** Kitap, dinî hüküm ve paylaşma kapıları gevşemedi. Başlangıç kararları yüklü olduğu için "Eşik" gibi eserler artık kendiliğinden Ses ve Yankı'ya bağlanır ve kitap korumasına girer: işleri ücretli anahtar ya da yerel model ister.
+**Alternatifler ve nedenleri:** Eski ajan adlarını gizli bırakmak reddedildi: defter ve öğrenme ikiye bölünürdü. Hazır becerileri yeniden yazmak reddedildi: serinin kuralı zaten seride doğru.
+**Risk ve bedeli:** Serisiz bir şarkıya ya da klibe hazır sanat becerisi gitmez; sahip eseri serisine bağlayınca gider. İstem, kararlar kadar uzar; düzeltmede kısalan yer bundan büyüktür. Gerçek model ve cihazda denenmedi.
+**Etkilenen GEL, PR, sürüm ve test:** ADR-023, ADR-030, ADR-032, GEL-026-B6, GEL-027, S6; PR #56; `test_ajan_birlesimi.py`, `test_b6_baslangic.py`, `test_c1_sanat_sizmasin.py`, `test_c3_kutuphane.py`, `test_c7_duzeltme_istemi.py`, `test_c13_is_siniflari.py`.
+**İlgili sonraki iş:** 5. adımın kalanı: B7, C5, C16, C17, C18, A17.
 
 ## Yeni karar şablonu
 ```md

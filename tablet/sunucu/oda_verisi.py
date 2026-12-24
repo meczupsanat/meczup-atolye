@@ -613,7 +613,7 @@ def elindeki(db, room, agent, work, goal):
     import defterler
     import kutuphane
     out = dict(bolumler(db, room, work))
-    card = kutuphane.card(db, work, room) or {}
+    card = kutuphane.card(db, work, room, goal) or {}
     if card.get('once_ara'):
         out['Kütüphanede işe uyan dosyalar'] = [_satir(x) for x in card['once_ara']]
     title = db.execute('SELECT title FROM works WHERE id=?', (work,)).fetchone()

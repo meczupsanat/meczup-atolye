@@ -35,6 +35,7 @@ _FORM = re.compile(r'(deneme|makale|hikaye|oyku|tweet|bulten|sunum|teklif|rapor|
 _DULL = re.compile(r'(karsilastir\w*|hesapla\w*|anlat\w*|acikla\w*|degerlendir\w*|guncel\w*|haftalik|aylik|gunluk|yillik|'
                    r'turkce\w*|ingilizce\w*|turkiye\w*|meczup\w*|atolye\w*|proje\w*|konu\w*|bilgi\w*|detay\w*|ornek\w*|'
                    r'onemli|genel|sadece|yalniz|bugun\w*|yarin\w*|baslik\w*|cumle\w*|sayfa\w*|kelime\w*)')
+_NITELIK = frozenset('gelen giden olan yapilan kalan bekleyen ilgili gereken istenen'.split())  # sınıfa ad olmaz
 
 
 def _has(db, table):
@@ -48,15 +49,34 @@ def initialize(db):
     db.execute("""CREATE TABLE IF NOT EXISTS is_sinifi_uyeleri(
         sinif TEXT NOT NULL, work TEXT NOT NULL, state TEXT NOT NULL, created TEXT NOT NULL,
         PRIMARY KEY(sinif, work))""")
+    for r in db.execute('SELECT id,kok,ad FROM is_siniflari').fetchall():  # C13: eski anahtar sözün ilk beş harfiydi
+        word = _anahtar(r['ad'].removesuffix(' işleri'))
+        if r['kok'] != word and not db.execute('SELECT 1 FROM is_siniflari WHERE kok=?', (word,)).fetchone():
+            db.execute('UPDATE is_siniflari SET kok=? WHERE id=?', (word, r['id']))
 
 
 # ------------------------------------------------------------------ benzerlik
 
-@lru_cache(maxsize=1024)  # arka plan her turda aynı talimatlara bakar
-def kelimeler(goal):
-    """Talimatın sınıf olabilecek sözleri: {kök: sahibin yazdığı biçim}. Emir fiili ve dolgu sözleri atılır."""
+def _anahtar(word):
+    import anlama
+    return anlama.kucuk(word)
+
+
+def _es(a, b):
+    """Aynı sözün iki çekimi mi ("geleneği" = "gelenek", ama "gelen" ≠ "geleneği")? Türkçe harfsiz yazılan da tanınır.
+    Kök en az dört harftir: "altı" ile "altın", "bakım" ile "bağla" ayrı sözdür."""
+    import anlama
+    return anlama.ayni(a, b, 4) or (a.isascii() != b.isascii() and anlama.ayni(work_context.folded(a), work_context.folded(b), 4))
+
+
+def _bul(word, keys):
+    return word if word in keys else next((k for k in keys if _es(k, word)), None)
+
+
+def sozler(goal):
+    """Talimatın konu ve biçim sözleri, sahibin yazdığı hâliyle. Emir fiili ve dolgu sözleri atılır."""
     import meczup_routing
-    out = {}
+    out = []
     text = re.sub(r"['’`´]\w+", '', str(goal or ''))
     for sentence in re.split(r'[.!?;\n]+', text):
         words = re.findall(r'\w+', sentence)
@@ -66,9 +86,24 @@ def kelimeler(goal):
             form = _FORM.fullmatch(low)
             if not form and (at == len(words) - 1 or low not in subject or low.isdigit() or _DULL.fullmatch(low)):
                 continue  # Türkçede emir cümlenin sonundadır: "… araştır"
-            stem = low[:5] if len(low) >= 6 else low
-            if stem not in out or len(word) < len(out[stem]):
-                out[stem] = word
+            out.append(word)
+    return out
+
+
+@lru_cache(maxsize=1024)  # arka plan her turda aynı talimatlara bakar
+def kelimeler(goal):
+    """Talimatın sınıf olabilecek sözleri: {söz: sahibin yazdığı en yalın biçim}; aynı sözün çekimleri birdir."""
+    return _topla({}, {_anahtar(w): w for w in sozler(goal) if work_context.folded(w) not in _NITELIK})
+
+
+def _topla(out, more):
+    for key, word in more.items():
+        same = _bul(key, out)
+        if same is None:
+            out[key] = word
+        elif len(word) < len(out[same]):  # en yalın biçim anahtar olur
+            del out[same]
+            out[_anahtar(word)] = word
     return out
 
 
@@ -108,10 +143,7 @@ def _onayli_isler(db):
         return out
     for r in db.execute("SELECT c.work,g.goal FROM hierarchy_chains c JOIN autonomous_goals g ON g.id=c.goal "
                         "JOIN works w ON w.id=c.work WHERE c.state='approved' ORDER BY c.updated DESC LIMIT ?", (SCAN,)):
-        found = out.setdefault(r['work'], {})
-        for stem, word in kelimeler(r['goal']).items():
-            if stem not in found or len(word) < len(found[stem]):
-                found[stem] = word
+        _topla(out.setdefault(r['work'], {}), kelimeler(r['goal']))
     return out
 
 
@@ -140,21 +172,22 @@ def tur(db, now=None):
         return []
     known = {r['kok']: dict(r) for r in db.execute('SELECT * FROM is_siniflari')}
     for work in list(free):
-        match = next((known[s] for s in free[work] if s in known and known[s]['state'] == 'etkin' and _alir_mi(db, known[s]['id'])), None)
+        match = next((known[k] for k in (_bul(s, known) for s in free[work]) if k and known[k]['state'] == 'etkin' and _alir_mi(db, known[k]['id'])), None)
         if match and _katil(db, match['id'], work):
             free.pop(work)
     made, need = [], esik(db, now)
     while True:
         groups = {}
         for work, words in free.items():
-            for stem in words:
-                if stem not in known:
-                    groups.setdefault(stem, []).append(work)
+            for word in words:
+                if _bul(word, known) is None:
+                    groups.setdefault(_bul(word, groups) or word, []).append(work)
         stem = max(groups, key=lambda s: (len(groups[s]), len(s), s), default='')
         if not stem or len(groups[stem]) < need:
             return made
         members = groups[stem]
-        identity, name = studio.identifier(), _ad([free[w][stem] for w in members])
+        identity, name = studio.identifier(), _ad([free[w][_bul(stem, free[w])] for w in members])
+        stem = _anahtar(name.removesuffix(' işleri'))
         db.execute("INSERT INTO is_siniflari(id,kok,ad,state,created) VALUES(?,?,?,'etkin',?)",
                    (identity, stem, name, studio.stamp()))
         for work in members:
@@ -171,7 +204,7 @@ def _uyan(db, goal):
     rows = [dict(r) for r in db.execute(
         "SELECT s.id,s.kok,s.ad,COUNT(u.work) AS n FROM is_siniflari s JOIN is_sinifi_uyeleri u ON u.sinif=s.id AND "
         "u.state='etkin' WHERE s.state='etkin' GROUP BY s.id ORDER BY n DESC,s.created")]
-    return next((r for r in rows if r['kok'] in words and _alir_mi(db, r['id'])), None)
+    return next((r for r in rows if _bul(r['kok'], words) and _alir_mi(db, r['id'])), None)
 
 
 def yerlestir(db, work, goal):

@@ -1812,12 +1812,9 @@ body.phone #phone-unified-host .studio-actions-row {
 /* S5/S6 memory */
 .memory-seed-strip{display:inline-flex;align-items:center}
 .memory-seed-strip button{min-height:48px;border:1px solid #c9a227}
-.memory-seed-list,.memory-decisions{list-style:none;padding:0;display:grid;gap:.6rem}
+.memory-decisions{list-style:none;padding:0;display:grid;gap:.6rem}
 .memory-decision.memory-superseded,.memory-decision.memory-revoked,.memory-decision.memory-rejected{opacity:.65}
 .memory-decision.memory-proposed{border-left:3px solid #c9a227;padding-left:.5rem}
-.memory-seed-list label{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;min-height:48px;cursor:pointer}
-.memory-seed-list input[type=checkbox]{width:24px;height:24px;min-width:24px;margin:0;flex:0 0 auto}
-.memory-seed-list p{margin:.1rem 0 0 2.1rem}
 /* S1 + S18: güven birimleri, gerekçe satırı, oda karnesi */
 .trust-units{list-style:none;padding:0;display:grid;gap:.5rem}
 .trust-unit{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .8rem;padding:.5rem .7rem;border-radius:10px;border:1px solid rgba(214,170,98,.18)}
@@ -2471,4 +2468,3 @@ body:not(.phone) #desk-dialog[open]:not(.window-positioned) { position: fixed; i
 .memory-tabs { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .6rem; }
 .memory-tabs button { min-height: 48px; padding: 0 1rem; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--text); }
 .memory-tabs button[aria-selected=true] { border-color: var(--gold); color: var(--gold); }
-.memory-seed { border: 0; background: none; box-shadow: none; padding: 0; }

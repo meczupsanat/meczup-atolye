@@ -10,16 +10,25 @@ from urllib.parse import urlsplit
 
 ROOMS = {
     'Müzisyen': ('Müzisyen', 'Aranjör', 'Ses Prodüktörü', 'Müzik Yayıncısı'),
-    'Redaktör': ('Şair', 'Yazar', 'Editör', 'Redaktör', 'Mizanpajcı', 'Kitap Yayıncısı'),
+    'Redaktör': ('Şair', 'Yazar', 'Editör', 'Redaktör', 'Mizanpajcı'),
     'Kurgu': ('Ressam', 'Görsel Yönetmen', 'Video Kurgucusu'),
     'Tasarı': ('Proje Yürütücüsü', 'Araştırmacı'),
-    'analysis': ('Performans Analisti', 'Gündem Editörü', 'Fırsat Takipçisi'),
+    'analysis': ('Performans Analisti', 'Fırsat Takipçisi'),
     'finance': ('Makro Analist', 'Strateji Araştırmacısı'),
-    'social': ('Sosyal Medya Yayıncısı', 'Sosyal Medya Koordinatörü', 'YouTube', 'Instagram', 'TikTok', 'X'),
-    'marketing': ('Kampanya Stratejisti', 'SEO ve GEO Uzmanı', 'ASO ve Mobil Reklam Uzmanı',
-                  'Reklam ve Bütçe Uzmanı', 'AdSense ve Gelir Uzmanı', 'Tanıtım İş Birlikleri Uzmanı'),
-    'mail': ('Gelen Kutusu Sorumlusu', 'İş Birliği Sorumlusu', 'Sponsorluk Sorumlusu'),
+    'social': ('Sosyal Medya Koordinatörü', 'YouTube', 'Instagram', 'TikTok', 'X'),
+    'marketing': ('Kampanya Stratejisti', 'SEO ve GEO Uzmanı', 'Reklam ve Bütçe Uzmanı', 'AdSense ve Gelir Uzmanı'),
+    'mail': ('Gelen Kutusu Sorumlusu', 'İş Birliği Sorumlusu'),
     'ledger': ('Bütçe Takipçisi',),
+}
+# ADR-030, madde 6: altı ajan başka ajana katıldı. Eski ajan → (eski odası, yeni odası, yeni sahibi). Kayıtların taşınması
+# ``ajan_birlesimi``; eski adıyla söylenen ya da eski bir kayıtta duran iş ``sahip`` ile yeni sahibine gider.
+BIRLESEN = {
+    'Sponsorluk Sorumlusu': ('mail', 'mail', 'İş Birliği Sorumlusu'),
+    'Tanıtım İş Birlikleri Uzmanı': ('marketing', 'mail', 'İş Birliği Sorumlusu'),
+    'ASO ve Mobil Reklam Uzmanı': ('marketing', 'marketing', 'Reklam ve Bütçe Uzmanı'),
+    'Sosyal Medya Yayıncısı': ('social', 'social', 'Sosyal Medya Koordinatörü'),
+    'Gündem Editörü': ('analysis', 'Tasarı', 'Araştırmacı'),
+    'Kitap Yayıncısı': ('Redaktör', 'Redaktör', 'Mizanpajcı'),
 }
 PLATFORMS = ('YouTube', 'Instagram', 'TikTok', 'X')
 METHODS = {
@@ -33,32 +42,29 @@ METHODS = {
     'Şair': 'İmge, ritim ve söyleyişe dair gerekçeli alternatifler sun.',
     'Yazar': 'Anlatı omurgasını, sahne duygusunu ve üretim sürecinin doğal akışını kur.',
     'Redaktör': 'Yazarın ses ritmini, dize/kıta yapısını, Türkçe karakterleri ve italikleri koruyarak denetle.',
-    'Mizanpajcı': 'Sayfa dengesi, kıta boşlukları, tipografi ve basım/DOCX/A5 prova düzenini planla.',
-    'Kitap Yayıncısı': 'Asıl nüshayı (son hal) koruyarak baskı/yayınevi şartları, yayımlanmamışlık ve künye uyumunu denetle.',
-    'Ressam': 'Yüzü açığa çıkmayan siluet, kömür siyahı/lacivert yağlı boya dokusu ve sakin amber lamba paletini koru.',
-    'Görsel Yönetmen': 'Oda/nesne sürekliliğini (D01, D02, T01, K01, C01, G01), kamera nefesini ve sahne geçişlerini denetle.',
+    'Mizanpajcı': 'Sayfa dengesini, boşlukları, tipografiyi ve basım/DOCX/A5 prova düzenini planla; künyeyi, baskı ve yayınevi şartlarını denetle.',
+    'Ressam': 'Konunun dünyasına uyan tarzı, ışığı, dokuyu ve paleti seç, nedenini yaz; kareyi üretime hazır tarif et.',
+    'Görsel Yönetmen': 'Kompozisyonu, öğelerin kareden kareye tutarlılığını, kamerayı ve sahne geçişlerini denetle.',
     'Video Kurgucusu': 'Ses ritmi (BPM/zarf), 2.5D kareler, Flow klipleri ve doğrulanmış altyazı zamanlamasını senkronla.',
     'Proje Yürütücüsü': 'Hedefi ölçülebilir oda adımlarına, süreye, kabul ölçütüne ve tek son onay paketine dönüştür.',
-    'Araştırmacı': 'Kanıt, yorum ve açık kalan soruları ayrı tut.',
+    'Araştırmacı': 'Kanıt, yorum ve açık kalan soruları ayrı tut. Gündem ve haberde tarihi ve kaynağı kontrol et, ilgili içerik fikrini gerekçelendir.',
     'Performans Analisti': 'Dönemi, veri kaynağını ve ölçütü belirt. Veri eksikse ölçüm öner. Nedensellik varsayma.',
-    'Gündem Editörü': 'Haberin tarihini ve kaynağını kontrol etmek için gereken adımları yaz. İlgili içerik fikrini gerekçelendir.',
     'Fırsat Takipçisi': 'Başvuru tarihi, uygunluk ve teslim koşulları için düzenleyicinin kaynağını iste.',
     'Bütçe Takipçisi': 'Gelir, gider, ödeme ve tahmini maliyeti ayır. Para birimlerini toplama; kayıt ve belge eksiklerini belirt.',
     'Gelen Kutusu Sorumlusu': 'Verilen yazışmaları sınıflandır, yanıta ihtiyaç duyanları işaretle ve yanıt taslağı hazırla.',
-    'İş Birliği Sorumlusu': 'Karşılıklı katkıyı, teslimi ve anlaşılması gereken koşulları yaz.',
-    'Sponsorluk Sorumlusu': 'Teklif, teslim ve ölçüm koşullarını gerekçeli bir taslakta belirt.',
-    'Sosyal Medya Koordinatörü': 'Mecraya göre yayın sırasını, içerik biçimini ve kontrol adımını planla.',
-    'Sosyal Medya Yayıncısı': 'Başlık, paylaşım metni ve yayın öncesi kontrol listesi hazırla.',
+    'İş Birliği Sorumlusu': 'Karşılıklı katkıyı, teslimi ve anlaşılması gereken koşulları yaz. Sponsorlukta teklif, teslim ve ölçüm koşullarını belirt; '
+                           'ortak tanıtımda basına ve ortağa gidecek duyuru taslağını hazırla.',
+    'Sosyal Medya Koordinatörü': 'Mecraya göre yayın sırasını, içerik biçimini ve kontrol adımını planla. Başlık, paylaşım metni ve '
+                                'yayın öncesi kontrol listesi hazırla.',
     'YouTube': 'YouTube uzun/Shorts başlığı, çok dilli SRT izleri, kapak, seri listesi ve görünürlük adımını hazırla.',
     'Instagram': 'Reels dikey kadrajı, ilk saniye görsel kancası ve açıklama ritmini hazırla.',
     'TikTok': 'Dikey kesit akışı, altyazı güvenli alanı ve gelen kutusu teslim metnini hazırla.',
     'X': '280 karakter sınırı içinde özlü anlatı, görsel/kesit eşleşmesi ve seri dizisini hazırla.',
     'Kampanya Stratejisti': 'Eserin ruhuna uygun organik tanıtım, PR ve ölçülebilir kampanya hipotezi kur.',
     'SEO ve GEO Uzmanı': 'Çok dilli arama niyeti, başlık/açıklama terimleri ve keşfedilebilirlik yapısını düzenle.',
-    'ASO ve Mobil Reklam Uzmanı': 'Mobil vitrin, hedef kitle sinyali ve kreatif varyant testlerini planla.',
-    'Reklam ve Bütçe Uzmanı': 'Otomatik harcama yapmadan bütçe tavanlı, zarar sınırlı medya/reklam planı oluştur.',
+    'Reklam ve Bütçe Uzmanı': 'Otomatik harcama yapmadan bütçe tavanlı, zarar sınırlı medya/reklam planı oluştur. Mobil uygulamada vitrini, '
+                              'hedef kitle sinyalini ve kreatif varyant testlerini planla.',
     'AdSense ve Gelir Uzmanı': 'Kanal/yayın gelir kaynaklarını, telif haklarını ve sürdürülebilirlik dengesini izle.',
-    'Tanıtım İş Birlikleri Uzmanı': 'Basın, müzik listesi, edebiyat/kültür mecraları ve ortak paylaşım PR taslaklarını hazırla.',
 }
 
 
@@ -68,6 +74,12 @@ def stamp():
 
 def identifier():
     return uuid.uuid4().hex
+
+
+def sahip(room, agent):
+    """İşin bugünkü sahibi: birleşen ajanın adı söylenirse yeni odası ve yeni ajanı, yoksa verilen çift."""
+    old = BIRLESEN.get(agent)
+    return (old[1], old[2]) if old and room in ('', None, old[0]) else (room, agent)
 
 
 def init(db):
@@ -201,7 +213,7 @@ def scope(db, data):
     work = field(data, 'work', 32)
     row = work_row(db, work)
     room = field(data, 'room', 30)
-    agent = field(data, 'agent', 64, False)
+    room, agent = sahip(room, field(data, 'agent', 64, False))
     if room not in json.loads(row['rooms']) or (agent and agent not in ROOMS[room]):
         raise ValueError('Bu eser için oda veya ajan erişimini kontrol et.')
     return work, room, agent
@@ -212,7 +224,7 @@ def chat_scope(db, data):
     if work:
         return scope(db, data)
     room = field(data, 'room', 30)
-    agent = field(data, 'agent', 64, False)
+    room, agent = sahip(room, field(data, 'agent', 64, False))
     if room not in ROOMS or (agent and agent not in ROOMS[room]):
         raise ValueError('Oda veya ajan seçimini kontrol et.')
     return '', room, agent
@@ -416,6 +428,8 @@ def chat_context(db, data, root, load_methods=None):
     import oda_verisi  # B10: oda sohbette de kendi kaydını görür (finansınki yukarıda)
     kayit = oda_verisi.istem(db, room, work, sabit=True) if room and room != 'finance' else {}
     import meczup_self  # B4: itiraz kuralı oda sohbetinde de aynı
+    import sanat  # C1
+    dna = sanat.seri(db, work)
     prompt = (
         'Türkçe yanıt ver. Önerini hazırlarken yeni mesajla ilgili Karar, Yöntem ve Ajan notu '
         'kayıtlarındaki çalışma tercihlerini ve onaylı ajan yöntemlerini uygula. '
@@ -435,7 +449,7 @@ def chat_context(db, data, root, load_methods=None):
         'Yanıt yalnızca [{"agent":"...","text":"..."}] biçiminde JSON olsun.\n'
         + json.dumps({
             'eser': work_title,
-            'ajanlar': {name: METHODS.get(name, 'Uzmanlığının ilgili olduğu konularda gerekçeli katkı ver.') for name in roles},
+            'ajanlar': {name: sanat.yontem(name, dna) or 'Uzmanlığının ilgili olduğu konularda gerekçeli katkı ver.' for name in roles},
             'onaylı_ajan_yöntemleri': methods,
             'uzmanlaşma': specializations,
             'hafıza': [{'no': index, 'tür': item['kind'], 'not': item['note'], 'tarih': item['created'], 'kaynak': item['url']}

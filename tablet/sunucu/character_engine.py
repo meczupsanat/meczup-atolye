@@ -7,7 +7,7 @@ living cultural/artistic character touching everything in life:
   days, historical events, disasters, platform trends, and politics when relevant.
 - Strict specialist discipline: each agent ONLY creates within its own specialty.
   When an important topic has no dedicated specialist, the core triad
-  (`Gündem Editörü` + `Araştırmacı` + `Yazar`) collaborates and clearly notes it;
+  (`Araştırmacı` + `Yazar`) collaborates and clearly notes it;
   after 3+ recurring items in an uncovered domain, Meczup proposes adding a new
   specialist agent to the owner.
 - Respects K4 autonomy rules (routine posts may be Meczup-approved if enabled;
@@ -26,6 +26,7 @@ from xml.sax.saxutils import escape as xml_escape
 
 import autonomy_policy
 import social_accounts
+import sanat
 import workspace_tools as studio
 import trust_system
 
@@ -133,11 +134,11 @@ DOMAIN_ROUTES = (
 )
 
 UNCOVERED_DOMAINS = (
-    ('siyaset_toplum', ('siyaset', 'siyasi', 'seçim', 'meclis', 'yasa', 'toplum', 'gündem', 'haber', 'kamuoyu'), 'analysis', 'Gündem ve Toplum Analisti'),
+    ('siyaset_toplum', ('siyaset', 'siyasi', 'seçim', 'meclis', 'yasa', 'toplum', 'gündem', 'haber', 'kamuoyu'), 'Tasarı', 'Araştırmacı'),
     ('yapay_zeka_teknoloji', ('yapay zeka', 'yapay zekâ', 'ai', 'model', 'yazılım', 'teknoloji', 'otomasyon', 'robot'), 'Tasarı', 'Teknoloji ve Yapay Zekâ Uzmanı'),
     ('telif_hukuk', ('telif', 'lisans', 'mesam', 'msg', 'hak ihlali', 'sözleşme', 'hukuk'), 'mail', 'Telif Takip Ajanı'),
     ('tarih_kultur', ('tarih', 'bayram', 'anma', 'ramazan', 'kurban', 'kandil', 'resmî gün', 'cumhuriyet', 'çanakkale'), 'Redaktör', 'Kültür ve Tarih Yazarı'),
-    ('afet_dayanisma', ('deprem', 'afet', 'sel', 'yangın', '6 şubat', 'dayanışma'), 'analysis', 'Gündem Editörü'),
+    ('afet_dayanisma', ('deprem', 'afet', 'sel', 'yangın', '6 şubat', 'dayanışma'), 'Tasarı', 'Araştırmacı'),
 )
 
 VIDEO_PLATFORMS = ('YouTube', 'Instagram', 'TikTok')
@@ -356,7 +357,7 @@ def route_topic_to_specialist(topic, db=None):
                 'note': f'{agent} kendi uzmanlık alanında hazırladı.',
             }
     # Check uncovered domains AND activate any specialist already accepted by the owner!
-    suggested_domain, suggested_room, suggested_agent = 'genel_gundem', 'analysis', 'Gündem Analisti'
+    suggested_domain, suggested_room, suggested_agent = 'genel_gundem', 'Tasarı', 'Araştırmacı'
     for dom, kws, s_room, s_agent in UNCOVERED_DOMAINS:
         if any(_kw_match(low, k) for k in kws):
             suggested_domain, suggested_room, suggested_agent = dom, s_room, s_agent
@@ -381,14 +382,14 @@ def route_topic_to_specialist(topic, db=None):
             pass
     return {
         'domain': suggested_domain,
-        'room': 'analysis',
-        'agent': 'Gündem Editörü',
+        'room': 'Tasarı',
+        'agent': 'Araştırmacı',
         'dedicated': False,
         'used_core_triad': True,
-        'collaborators': ['Gündem Editörü', 'Araştırmacı', 'Yazar'],
+        'collaborators': ['Araştırmacı', 'Yazar'],
         'suggested_room': suggested_room,
         'suggested_agent': suggested_agent,
-        'note': 'Bu alanın özel uzmanı yok; Gündem Editörü + Araştırmacı + Yazar birlikte Meczup diliyle hazırladı.',
+        'note': 'Bu alanın özel uzmanı yok; Araştırmacı ve Yazar birlikte Meczup diliyle hazırladı.',
     }
 
 
@@ -444,7 +445,7 @@ def route_topic_to_specialists(topic, db=None, max_rooms=3):
                 continue
             resolved_agent = s_agent
             if resolved_agent not in studio.ROOMS.get(s_room, ()):
-                resolved_agent = studio.ROOMS.get(s_room, ('Gündem Editörü',))[0]
+                resolved_agent = studio.ROOMS.get(s_room, ('Araştırmacı',))[0]
             scored.append((hits, {
                 'domain': dom,
                 'room': s_room,
@@ -462,8 +463,8 @@ def route_topic_to_specialists(topic, db=None, max_rooms=3):
 
 
 def _track_uncovered_domain(db, route_info, topic):
-    if route_info.get('dedicated'):
-        return None
+    if route_info.get('dedicated') or route_info.get('suggested_agent') in studio.ROOMS.get(route_info.get('suggested_room'), ()):
+        return None  # gündemin sahibi belli: Araştırmacı; yeni uzman önerilmez
     dom = route_info['domain']
     now_iso = studio.stamp()
     row = db.execute('SELECT * FROM specialist_suggestions WHERE domain=?', (dom,)).fetchone()
@@ -477,8 +478,8 @@ def _track_uncovered_domain(db, route_info, topic):
     else:
         db.execute(
             'INSERT INTO specialist_suggestions VALUES(?,?,?,?,?,?,?,?)',
-            (studio.identifier(), dom, 1, route_info.get('suggested_room', 'analysis'),
-             route_info.get('suggested_agent', 'Gündem Analisti'), 'tracking', topic[:200], now_iso),
+            (studio.identifier(), dom, 1, route_info.get('suggested_room', 'Tasarı'),
+             route_info.get('suggested_agent', 'Araştırmacı'), 'tracking', topic[:200], now_iso),
         )
     return dict(db.execute('SELECT * FROM specialist_suggestions WHERE domain=?', (dom,)).fetchone())
 
@@ -612,8 +613,10 @@ CARD_FOOT_LINE = 1440
 CARD_FOOT_TEXT = 1496
 
 
-def _build_meczup_card_svg(title, body, platform):
-    """Build a dignified 1080x1920 (9:16) Meczup charcoal-and-amber vertical SVG card (0 tokens)."""
+def _build_meczup_card_svg(title, body, platform, look=None):
+    """Build a dignified 1080x1920 (9:16) vertical SVG card (0 tokens). C1: kömür-amber yalnız sanat konusunda."""
+    look = look or sanat.kart()
+    accent, ground = look['vurgu'], look['zemin']
     title_lines = textwrap.wrap(' '.join(str(title or '').split()), width=24)[:3] or ['Meczup Sanat']
     body_clean = ' '.join(str(body or '').split())[:420]
     body_lines = textwrap.wrap(body_clean, width=34)[:10]
@@ -633,42 +636,44 @@ def _build_meczup_card_svg(title, body, platform):
         '<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920">\n'
         '  <defs>\n'
         '    <linearGradient id="bg" x1="0" y1="0" x2="0.3" y2="1">\n'
-        '      <stop offset="0%" stop-color="#0d1320"/>\n'
-        '      <stop offset="55%" stop-color="#141e30"/>\n'
-        '      <stop offset="100%" stop-color="#0a0f18"/>\n'
+        f'      <stop offset="0%" stop-color="{ground[0]}"/>\n'
+        f'      <stop offset="55%" stop-color="{ground[1]}"/>\n'
+        f'      <stop offset="100%" stop-color="{ground[2]}"/>\n'
         '    </linearGradient>\n'
         '    <radialGradient id="amberGlow" cx="0.5" cy="0.24" r="0.48">\n'
-        '      <stop offset="0%" stop-color="#e2a452" stop-opacity="0.22"/>\n'
-        '      <stop offset="100%" stop-color="#0d1320" stop-opacity="0"/>\n'
+        f'      <stop offset="0%" stop-color="{accent}" stop-opacity="0.22"/>\n'
+        f'      <stop offset="100%" stop-color="{ground[0]}" stop-opacity="0"/>\n'
         '    </radialGradient>\n'
         '  </defs>\n'
         '  <rect width="1080" height="1920" fill="url(#bg)"/>\n'
         '  <rect width="1080" height="1920" fill="url(#amberGlow)"/>\n'
-        '  <rect x="74" y="74" width="932" height="1772" rx="28" fill="none" stroke="#e2a452" stroke-opacity="0.35" stroke-width="2"/>\n'
-        '  <rect x="110" y="390" width="140" height="6" rx="3" fill="#e2a452"/>\n'
-        f'  <text x="110" y="346" fill="#e2a452" font-family="DejaVu Sans, sans-serif" font-size="28" letter-spacing="5">MECZUP SANAT · {xml_escape(str(platform).upper())}</text>\n'
+        f'  <rect x="74" y="74" width="932" height="1772" rx="28" fill="none" stroke="{accent}" stroke-opacity="0.35" stroke-width="2"/>\n'
+        f'  <rect x="110" y="390" width="140" height="6" rx="3" fill="{accent}"/>\n'
+        f'  <text x="110" y="346" fill="{accent}" font-family="DejaVu Sans, sans-serif" font-size="28" letter-spacing="5">{look['ad']} · {xml_escape(str(platform).upper())}</text>\n'
         f'  {t_svg}\n'
         f'  {b_svg}\n'
-        f'  <line x1="110" y1="{CARD_FOOT_LINE}" x2="970" y2="{CARD_FOOT_LINE}" stroke="#e2a452" stroke-opacity="0.3" stroke-width="2"/>\n'
+        f'  <line x1="110" y1="{CARD_FOOT_LINE}" x2="970" y2="{CARD_FOOT_LINE}" stroke="{accent}" stroke-opacity="0.3" stroke-width="2"/>\n'
         f'  <text x="110" y="{CARD_FOOT_TEXT}" fill="#9fb0c7" font-family="DejaVu Sans, sans-serif" font-size="28">Meczup Atölye · Kurgu 9:16 Dikey Kart</text>\n'
         '</svg>\n'
     )
 
 
-def _render_card_frame_for_ffmpeg(tmp_dir, title, body, platform):
+def _render_card_frame_for_ffmpeg(tmp_dir, title, body, platform, look=None):
     """Render a 1080x1920 PNG via Pillow (with Turkish DejaVuSans glyphs) or pure-Python PPM fallback."""
+    look = look or sanat.kart()
+    accent, (red, green, blue) = _rgb(look['vurgu']), _rgb(look['zemin'][0])
     try:
         from PIL import Image, ImageDraw, ImageFont
-        img = Image.new('RGB', (1080, 1920), (13, 19, 32))
+        img = Image.new('RGB', (1080, 1920), (red, green, blue))
         draw = ImageDraw.Draw(img)
         for y in range(0, 1920, 4):
             t = y / 1920.0
-            r = int(13 + 9 * (1.0 - abs(t - 0.45)))
-            g = int(19 + 14 * (1.0 - abs(t - 0.45)))
-            b = int(32 + 20 * (1.0 - abs(t - 0.45)))
+            r = int(red + 9 * (1.0 - abs(t - 0.45)))
+            g = int(green + 14 * (1.0 - abs(t - 0.45)))
+            b = int(blue + 20 * (1.0 - abs(t - 0.45)))
             draw.rectangle((0, y, 1080, y + 4), fill=(r, g, b))
-        draw.rounded_rectangle((74, 74, 1006, 1846), radius=28, outline=(226, 164, 82), width=3)
-        draw.rectangle((110, 390, 250, 397), fill=(226, 164, 82))
+        draw.rounded_rectangle((74, 74, 1006, 1846), radius=28, outline=accent, width=3)
+        draw.rectangle((110, 390, 250, 397), fill=accent)
         # GEL-026-C5: Türkçe harfleri kapsayan ilk yazı tipi (cihazda DejaVu yoksa Android sistem yazısı ya da
         # Atölye'nin kendi Cormorant'ı); hiçbiri yoksa varsayılan — kırık ğ/ş/ı olmasın.
         import production_quality
@@ -687,7 +692,7 @@ def _render_card_frame_for_ffmpeg(tmp_dir, title, body, platform):
             f_foot = ImageFont.truetype(font_reg, 26)
         except OSError:
             f_tag = f_title = f_body = f_foot = ImageFont.load_default()
-        draw.text((110, 325), f"MECZUP SANAT · {str(platform).upper()}", fill=(226, 164, 82), font=f_tag)
+        draw.text((110, 325), f"{look['ad']} · {str(platform).upper()}", fill=accent, font=f_tag)
         y_cur = 460
         for ln in (textwrap.wrap(' '.join(str(title or '').split()), width=24)[:3] or ['Meczup Sanat']):
             draw.text((110, y_cur), ln, fill=(243, 238, 230), font=f_title)
@@ -696,7 +701,7 @@ def _render_card_frame_for_ffmpeg(tmp_dir, title, body, platform):
         for ln in textwrap.wrap(' '.join(str(body or '').split())[:420], width=34)[:10]:
             draw.text((110, y_cur), ln, fill=(214, 220, 230), font=f_body)
             y_cur += 56
-        draw.line((110, CARD_FOOT_LINE, 970, CARD_FOOT_LINE), fill=(120, 96, 62), width=2)  # GEL-026-C5: güvenli alan
+        draw.line((110, CARD_FOOT_LINE, 970, CARD_FOOT_LINE), fill=tuple(c * 6 // 10 for c in accent), width=2)  # GEL-026-C5: güvenli alan
         draw.text((110, CARD_FOOT_TEXT - 22), 'Meczup Atölye · Kurgu 9:16 Reels', fill=(159, 176, 199), font=f_foot)
         frame_path = Path(tmp_dir) / 'frame.png'
         img.save(frame_path, format='PNG')
@@ -709,17 +714,21 @@ def _render_card_frame_for_ffmpeg(tmp_dir, title, body, platform):
             is_bar = 96 <= y <= 99
             for x in range(w):
                 if is_bar and 28 <= x <= 74:
-                    buf.extend((226, 164, 82))
+                    buf.extend(accent)
                 elif (x in (18, w - 19) and 18 <= y <= h - 19) or (y in (18, h - 19) and 18 <= x <= w - 19):
-                    buf.extend((155, 118, 66))
+                    buf.extend(tuple(c * 7 // 10 for c in accent))
                 else:
-                    buf.extend((13 + (y * 10) // h, 19 + (y * 14) // h, 32 + (y * 18) // h))
+                    buf.extend((red + (y * 10) // h, green + (y * 14) // h, blue + (y * 18) // h))
         frame_path = Path(tmp_dir) / 'frame.ppm'
         frame_path.write_bytes(bytes(buf))
         return frame_path
 
 
-def render_meczup_vertical_card(db, root, title, body, *, platform, work=''):
+def _rgb(color):
+    return tuple(int(color[i:i + 2], 16) for i in (1, 3, 5))
+
+
+def render_meczup_vertical_card(db, root, title, body, *, platform, work='', domain=''):
     """Kurgu agent 0-token visual tool: builds a 9:16 Meczup Reels MP4 (via FFmpeg if present)
     or a ready 1080x1920 SVG quote card (on tablet/environments without FFmpeg)."""
     if root is None:
@@ -730,11 +739,12 @@ def render_meczup_vertical_card(db, root, title, body, *, platform, work=''):
     asset_id = studio.identifier()
     now_iso = studio.stamp()
     ffmpeg_bin = shutil.which('ffmpeg')
+    look = sanat.kart(domain, sanat.seri(db, work))  # C1
 
     if ffmpeg_bin:
         try:
             with tempfile.TemporaryDirectory(prefix='meczup-card-') as tmp_dir:
-                frame = _render_card_frame_for_ffmpeg(tmp_dir, title, body, platform)
+                frame = _render_card_frame_for_ffmpeg(tmp_dir, title, body, platform, look)
                 out_mp4 = Path(tmp_dir) / 'reels.mp4'
                 proc = subprocess.run(
                     [
@@ -762,7 +772,7 @@ def render_meczup_vertical_card(db, root, title, body, *, platform, work=''):
         except Exception:
             pass
 
-    svg_bytes = _build_meczup_card_svg(title, body, platform).encode('utf-8')
+    svg_bytes = _build_meczup_card_svg(title, body, platform, look).encode('utf-8')
     (root_path / asset_id).write_bytes(svg_bytes)
     name = f'meczup-{plat_slug}-kart.svg'
     db.execute(
@@ -809,7 +819,7 @@ def generate_post(db, data, *, model_call=None, root=None, denetci=None):
     now_iso = studio.stamp()
 
     import defterler
-    route_info = {**route_info, 'defter': defterler.istem(db, work, route_info.get('room', ''), route_info.get('agent', ''))}
+    route_info = {**route_info, 'defter': str(data.get('konu_kurali') or '') + defterler.istem(db, work, route_info.get('room', ''), route_info.get('agent', ''))}
     platform_formats = [(p, _default_format(p, requested_fmt)) for p in platforms]
     # A16: önce bütün metinler (kilitsiz), sonra yazma.
     model_call = _unlocked(db, model_call)
@@ -864,7 +874,7 @@ def generate_post(db, data, *, model_call=None, root=None, denetci=None):
         # Kurgu agent auto-attaches a 9:16 Meczup Reels MP4 (or SVG quote card) for video platforms (0 LLM tokens!)
         media_asset_id, media_kind = '', ''
         if root is not None and platform in VIDEO_PLATFORMS:
-            media_info = render_meczup_vertical_card(db, root, title, body, platform=platform, work=work)
+            media_info = render_meczup_vertical_card(db, root, title, body, platform=platform, work=work, domain=route_info['domain'])
             if media_info:
                 media_asset_id = media_info['asset_id']
                 media_kind = media_info['kind']
@@ -878,7 +888,7 @@ def generate_post(db, data, *, model_call=None, root=None, denetci=None):
             pub_id = _schedule_publication(
                 db, platform, acc_id, title, body, scheduled_for,
                 work=work, media_asset_id=media_asset_id, media_kind=media_kind,
-                kind='gundem' if source_kind == 'gundem_otomatik' else '',
+                kind='gundem' if source_kind.startswith('gundem') else '',
             )
 
         trace_list = data.get('pipeline_trace') if isinstance(data.get('pipeline_trace'), list) else []
@@ -1006,7 +1016,7 @@ def decide_post(db, data, *, model_call=None, root=None):
             work=row_d.get('work', ''),
             media_asset_id=row_d.get('media_asset_id', ''),
             media_kind=row_d.get('media_kind', ''),
-            kind='gundem' if row_d.get('source_kind') == 'gundem_otomatik' else '',
+            kind='gundem' if str(row_d.get('source_kind')).startswith('gundem') else '',
         )
         db.execute(
             "UPDATE character_posts SET body=?,state='approved',scheduled_for=?,publication_id=?,updated=? WHERE id=?",
@@ -1048,6 +1058,7 @@ def decide_post(db, data, *, model_call=None, root=None):
         if root is not None and row_d['platform'] in VIDEO_PLATFORMS:
             media_info = render_meczup_vertical_card(
                 db, root, row_d['title'], revised, platform=row_d['platform'], work=row_d.get('work', ''),
+                domain=route_topic_to_specialist(row_d['topic'], db=db)['domain'],
             )
             if media_info:
                 new_media_id = media_info['asset_id']
@@ -1182,6 +1193,36 @@ def decide_specialist_suggestion(db, data):
     return dict(row)
 
 
+def daily_topic(db, now):
+    """C2: günlük notun konusu sabit değil. Elde ne varsa ondan: üzerinde çalışılan iş, Araştırmacı'nın son bulduğu ve
+    Meczup'un seçtiği haber; hiçbiri yoksa ya da hepsi yakında yazıldıysa konuyu Meczup seçer. Bir haftada aynı konuya
+    dönülmez; sırayla gidilir, sahibin üst üste geri çevirdiği tür sona kalır. Haberden çıkan not gündem sayılır: onayı da
+    gündemin kuralına bağlıdır."""
+    import meczup_routing
+    since = f'daily_auto:{(now - timedelta(days=7)).date().isoformat()}'
+    past = db.execute("SELECT source_kind,topic,state FROM character_posts WHERE source_evidence LIKE 'daily_auto:%' AND source_evidence>=? "
+                      'ORDER BY source_evidence DESC', (since,)).fetchall()
+    done = {r['topic'] for r in past}
+    turned = {k: [r['state'] == 'rejected' for r in past if r['source_kind'] == k][:2] for k in ('gunluk_otomatik', 'gundem_gunluk')}
+    found = []
+    work = meczup_routing.daily_topic_work(db, now)
+    if work:
+        found.append({'topic': f"{work['title']} üzerine Meczup’un günlük notu", 'work': work['id'], 'source_kind': 'gunluk_otomatik'})
+    spoken = {r[0] for r in db.execute('SELECT topic FROM character_posts WHERE created>=?', ((now - timedelta(days=30)).isoformat(),))}
+    for r in db.execute("SELECT headline FROM character_radar_log WHERE meczup_verdict='routed' AND created>=? ORDER BY created DESC LIMIT 12",
+                        ((now - timedelta(hours=36)).isoformat(),)):
+        if r['headline'] and r['headline'] not in spoken:
+            found.append({'topic': r['headline'], 'work': '', 'source_kind': 'gundem_gunluk'})
+            break
+    found = [f for f in found if f['topic'] not in done]
+    last = past[0]['source_kind'] if past else ''
+    found.sort(key=lambda f: (turned[f['source_kind']] == [True, True], f['source_kind'] == last))
+    return found[0] if found else {
+        'topic': 'Meczup’un günlük notu', 'work': '', 'source_kind': 'gunluk_otomatik',
+        'konu_kurali': '\nKonuyu sen seç: gündelik hayattan tek ve somut bir gözlem ya da düşünce; belli bir alana bağlı kalma.'
+                       + (' Son günlerde yazılanlara dönme: ' + ' · '.join(sorted(done)) + '.' if done else '')}
+
+
 def proactive_cycle(database, *, model_call=None, model_call_by_tier=None, now=None, root=None):
     """Background cycle (0-token idle guard):
     1. Special days <= 2 days ahead (e.g. 6 Şubat): drafted ONCE per event date
@@ -1255,20 +1296,9 @@ def proactive_cycle(database, *, model_call=None, model_call_by_tier=None, now=N
             preferred_order = ('X', 'Instagram', 'YouTube', 'TikTok')
             chosen_plat = next((p for p in preferred_order if p in enabled_connected), None)
             if chosen_plat:
-                # Konu: son konuşulan ya da üzerinde çalışılan eser (en son açılan değil; serbest sohbet sayılmaz).
-                import meczup_routing
-                work_row = meczup_routing.daily_topic_work(db)
-                if work_row:
-                    topic = f"{work_row['title']} ve günün sanat/kültür atmosferi üzerine Meczup günlük notu"
-                    work_id = work_row['id']
-                else:
-                    topic = 'Günün sanat, edebiyat ve müzik atmosferi üzerine Meczup günlük notu'
-                    work_id = ''
                 created.extend(_draft(db, {
-                    'topic': topic,
+                    **daily_topic(db, ref),
                     'platform': chosen_plat,
-                    'work': work_id,
-                    'source_kind': 'gunluk_otomatik',
                     'sensitivity': 'normal',
                     'source_evidence': f'daily_auto:{today_prefix}:{chosen_plat}',
                 }, _pick_call('standard')))
@@ -1405,7 +1435,7 @@ def screen_and_ingest(database, items, feed, *, room='analysis', free_model_call
 _DOMAIN_STUDY_HINTS = {
     'muzik': ('Müzik gündeminden özgün beste / akustik etüt çalışması', 'Gündemdeki müzikal temadan 1 dakikalık akustik/vokal eskiz ve söz yönü brifi hazırla.'),
     'edebiyat': ('Edebiyat gündeminden özgün okuma / deneme ve dize çalışması', 'Meczup dilinde kaynaklı bir edebiyat değerlendirmesi ve kısa sesli okuma taslağı üret.'),
-    'ekonomi_kripto': ('Makro gelişmenin bağımsız sanatçı ve piyasa etkileri araştırması', 'Veriye dayalı kısa makro etki özeti ve sanal portföy/bütçe senaryo notu çıkar.'),
+    'ekonomi_kripto': ('Makro gelişmenin piyasaya etkileri araştırması', 'Veriye dayalı kısa makro etki özeti ve sanal portföy/bütçe senaryo notu çıkar.'),
     'gorsel_sinema': ('Görsel / sinema gündeminden 2.5D sahne ve kadraj çalışması', 'Kömür-amber estetiğine uyarlanabilecek tek sahnelik 2.5D görsel dil deneyi planla.'),
     'pazarlama_pr': ('Kitle ve dağıtım stratejisi saha deneyi', 'İzleyici geri dönüşünü ölçen küçük, sıfır bütçeli bir organik paylaşım deneyi kur.'),
     'firsat_yarisma': ('Yarışma / çağrı şartname incelemesi ve başvuru hazırlık brifi', 'Katılım şartlarını, son tarihi, AI/telif maddelerini doğrula ve uygun eser taslağı çıkar.'),
@@ -1495,7 +1525,8 @@ def _compose_research_pitch(headline, excerpt, url, route_info, *, model_call=No
     source_says = f"{headline}" + (f" — {studio.clip(excerpt, 500)}" if excerpt else '')
     title = f"Bağımsız öneri ({agent}): {studio.clip(headline, 82)}"
     room_name = room_files.ROOM_NAMES.get(route_info['room'], route_info['room'])
-    commentary = f"{agent} kendi ilgi alanında bu gündemi yakaladı: {default_title_tail}. Onaylarsan doğrudan {room_name} odasında araştırma ve taslak çalışması başlatılır."
+    place = room_name + ('’nda' if room_name.endswith('Odası') else ' odasında')
+    commentary = f"{agent} kendi ilgi alanında bu gündemi yakaladı: {default_title_tail}. Onaylarsan doğrudan {place} araştırma ve taslak çalışması başlatılır."
     opt_a = default_opt_a
     opt_b = 'Şimdilik arşivde beklet; benzer ikinci bir gündem sinyali gelince yeniden değerlendir.'
     from_model = False
@@ -2834,7 +2865,7 @@ def _run_meczup_creative_pipeline(
     meczup_note = decided_note or f"{room_label} bulgusu Meczup çizgisiyle uyumlu; Tasarı ve Sosyal Medya hattına aktarıldı."
     tasari_frame = f"Tasarı çerçevesi: Konuyu sade ve düşündüren bir anlatı açısıyla sun; ilgili eser/seri bağlantısını zorlamadan kur."
     kurgu_angle = (
-        f"Kurgu görsel yönü: {platform} için 9:16 kömür-amber dikey sahne/kart hazırla."
+        f"Kurgu görsel yönü: {platform} için 9:16 {'kömür-amber ' if domain in sanat.SANAT_ALANI else ''}dikey sahne/kart hazırla."
         if platform in VIDEO_PLATFORMS
         else "Kurgu görsel notu: Metin odaklı sade paylaşım; gerekirse kapak alıntısı eklenebilir."
     )

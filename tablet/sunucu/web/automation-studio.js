@@ -564,7 +564,7 @@ async function openTodayCharacterPost(postId) {
   const post = (charData.posts || []).find(p => p.id === postId);
   if (!post) throw new Error('Paylaşım taslağı bulunamadı veya zaten işlendi.');
   const panel = studioSection('Otomatik Paylaşım Onayı · ' + (SOCIAL_PROVIDER_LABELS[post.platform] || post.platform));
-  const triadNote = post.used_core_triad ? ' · Çekirdek Üçlü (Gündem Editörü + Araştırmacı + Yazar)' : '';
+  const triadNote = post.used_core_triad ? ' · Araştırmacı ve Yazar birlikte' : '';
   const sensBadge = post.sensitivity !== 'normal' ? ' · Hassas (' + post.sensitivity + ')' : '';
   const card = element('article', '', 'studio-record');
   card.dataset.card = 'paylasim-onayi';  // M4

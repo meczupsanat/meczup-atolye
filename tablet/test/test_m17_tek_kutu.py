@@ -21,7 +21,7 @@ WEB = Path(atolye.__file__).resolve().parent / 'web'
 
 
 class RoomChatLaunches(Fixture):
-    def room(self, message, agent='Sosyal Medya Yayıncısı', model='auto', mode='local'):
+    def room(self, message, agent='Sosyal Medya Koordinatörü', model='auto', mode='local'):
         payload = {'work': self.fx.work, 'room': 'social', 'agent': agent, 'mode': mode, 'model': model,
                    'message': message}
         if mode == 'gemini':  # gerçek akış: önizleme imzası + istek kimliği
@@ -29,7 +29,7 @@ class RoomChatLaunches(Fixture):
             payload.update(approval=review['approval'], request_id=review['request_id'])
         return self.fx.api('/api/sohbet', payload)
 
-    def launches(self, agent='Sosyal Medya Yayıncısı'):
+    def launches(self, agent='Sosyal Medya Koordinatörü'):
         state = self.fx.api('/api/sohbet?' + atolye.urllib.parse.urlencode(
             {'work': self.fx.work, 'room': 'social', 'agent': agent}))
         return state, [launch for launch in state['launches'].values()]
@@ -43,7 +43,7 @@ class RoomChatLaunches(Fixture):
             return real(database, root, data, **kwargs)
         with patch.object(atelier_hierarchy, 'launch_chain', spy):
             self.room('Eşik için kısa bir tanıtım metni yaz', model='gemini-3.8-flash', mode='gemini')
-        self.assertEqual((seen['route'], seen['room'], seen['agent']), ('agent', 'social', 'Sosyal Medya Yayıncısı'))
+        self.assertEqual((seen['route'], seen['room'], seen['agent']), ('agent', 'social', 'Sosyal Medya Koordinatörü'))
         self.assertEqual(seen['model_choice'], 'gemini-3.8-flash')
         state, launches = self.launches()
         self.assertEqual(len(launches), 1)

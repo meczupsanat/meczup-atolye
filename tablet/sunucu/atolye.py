@@ -52,6 +52,7 @@ import build_info
 import arayuz_turu  # Yol haritası 19: arayüz turu
 import tek_kart  # Yol haritası 20: aynı olay tek kartta
 import onay_sayisi  # L7 (K3): tek onay sayısı
+import ajan_birlesimi  # ADR-030, madde 6
 import ajan_isleri  # L7 (K9): ajan kartında ajana verilen iş
 import kart_gorunum  # Yol haritası 21: görülüp geçilen kart
 import guncelleme  # Yol haritası 24: tek dokunuşla güncelleme
@@ -717,6 +718,7 @@ def initialize():
         dis_servisler.initialize(db)
         if upgrade.get('legacy_trial'):
             memory_unify.mark_trial(db)  # S31: 0.83 "Karar" notları deneme, karara taşınmaz
+        memory_seed.load(db)  # B6: 17 başlangıç kararı kendiliğinden, bir kez
         memory_unify.auto_run(db)  # S23/S24: legacy decision notes + unambiguous series links
         trust_system.initialize(db)
         trust_system.backfill(db)  # S18 + S31: 0.83 geçmişi karneye yazılmaz, yalnız işaret
@@ -725,6 +727,7 @@ def initialize():
             saved_remote = _get_pref(db, 'phone_remote_url', '')
             if saved_remote:
                 PHONE_REMOTE_URL = saved_remote
+        ajan_birlesimi.tasi(db, asset_root())  # ADR-030: altı ajanın kaydı yeni sahibine
         room_files.rebuild(db, asset_root())
         studio.recover_publications(db)
         columns = {row['name'] for row in db.execute('PRAGMA table_info(tasks)')}
@@ -945,7 +948,7 @@ def task_roles(title, brief, feedback='', assigned_role=None, allowed_rooms=None
 
 
 def task_target(db, data, work):
-    assigned = clean(data, 'assigned_role', 64, False) or None
+    assigned = studio.sahip('', clean(data, 'assigned_role', 64, False))[1] or None
     if assigned and assigned not in ROLES:
         raise ValueError('Bu ajan görev alamıyor.')
     route = data.get('route') or ('agent' if assigned else 'meczup')
@@ -4320,8 +4323,6 @@ class Handler(BaseHTTPRequestHandler):
                 if action=='restore':return {'decision':memory_layers.restore(db,data)}
                 if action=='add_agenda':return {'agenda':memory_layers.add_agenda(db,data)}
                 if action=='close_agenda':return memory_layers.close_agenda(db,studio.field(data,'id',32))
-                if action=='seed_load':return {'seed':memory_seed.load(db,data)}
-                if action=='seed_decline':return {'seed':memory_seed.decline(db)}
                 if action=='legacy_move':return {'decision':memory_unify.legacy_move(db,data)}
                 if action=='legacy_keep':return memory_unify.legacy_keep(db,data)
                 if action=='chat_decision':return {'decision':memory_unify.save_from_chat(db,data)}

@@ -103,6 +103,18 @@ class KilitTest(unittest.TestCase):
             social_accounts.save_account(db, atolye.DB.parent, provider=provider, account_id=account,
                                          label='Meczup', access_token='jeton', remember=True)
 
+    def test_hafizaya_bakmak_ardindan_gelen_yazmayi_kilitlemez(self):
+        # B6'dan sonra her kurulumda 17 karar var: arama dizini `db`ye yazınca araya giren kayıt yanıtı düşürüyordu.
+        import memory_layers
+        with atolye.database() as db:
+            self.assertTrue(memory_layers.recall(db, work=self.fx.work, query='yayın ve Eşik')['decisions'])
+            self.assertFalse(db.in_transaction)
+            other = sqlite3.connect(atolye.DB, timeout=0)
+            with other:
+                other.execute("UPDATE works SET title='Başka' WHERE id=?", (self.fx.work,))
+            other.close()
+            db.execute("UPDATE works SET title='Yine' WHERE id=?", (self.fx.work,))
+
     def test_ozel_gunler_ve_gunluk_not(self):
         self.account()
         days = [datetime(2027, 1, 1, 9, tzinfo=timezone.utc), datetime(2027, 3, 21, 9, tzinfo=timezone.utc),

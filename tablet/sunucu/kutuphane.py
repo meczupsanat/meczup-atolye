@@ -25,6 +25,11 @@ KEEP_DAYS = 7          # reddedilen ağır dosyanın "Geri al" payı
 PATTERN_OK = 2         # bu kadar başarılı kullanımda istem kalıbı saklanır
 ROOM_KIND = {'Müzisyen': 'suno', 'Kurgu': 'flow'}
 KIND_ISLEV = {'suno': 'müzik', 'flow': 'sahne'}
+# C3: her oda işe başlarken bakar; işine yarayan dosya türleri (öndeki önce).
+GORSEL = ('kapak', 'tanıtım', 'görsel', 'sahne', 'video', 'müzik', 'ses', 'belge')
+ODA_ISLEV = {'Müzisyen': ('müzik', 'ses', 'seslendirme'), 'Kurgu': ('sahne', 'kapak', 'görsel', 'video', 'tanıtım', 'müzik', 'ses', 'altyazı'),
+             'social': GORSEL, 'marketing': GORSEL, 'Redaktör': ('belge', 'altyazı', 'kapak'), 'mail': ('belge', 'dosya', 'tanıtım', 'kapak')}
+DIGER_ISLEV = ('belge', 'dosya')
 
 BICIM = (('ses', ('.mp3', '.wav', '.m4a', '.ogg', '.flac', '.aac', '.opus')),
          ('video', ('.mp4', '.webm', '.mov', '.mkv')),
@@ -162,11 +167,15 @@ def _library_works(db, work):
     if series and db.execute("SELECT 1 FROM sqlite_master WHERE name='project_profiles'").fetchone():
         works += [r['work'] for r in db.execute('SELECT work FROM project_profiles WHERE work!=?', (work,))
                   if _series(db, r['work']) == series]
-    return works
+    import is_siniflari
+    return works + sorted(is_siniflari.kardesler(db, work) - set(works))  # L23: aynı iş sınıfının eserleri
 
 
-def search(db, work, *, islev='', duygu='', bicim='', text='', limit=6):
-    """Eserde ve aynı serideki eserlerde uyan dosyalar (reddedilenler hariç), puana göre."""
+def search(db, work, *, islev='', duygu='', bicim='', text='', limit=6, islevler=()):
+    """Eserde, serisinde ve iş sınıfında uyan dosyalar (reddedilenler hariç), puana göre. ``islevler``: odanın işine yarayan
+    türler (C3); verilince başka tür gelmez, işin sözü adında geçen öne çıkar."""
+    import anlama
+    import bilgi_kasasi
     if not _ready(db):
         return []
     works = _library_works(db, work)
@@ -177,7 +186,12 @@ def search(db, work, *, islev='', duygu='', bicim='', text='', limit=6):
     found = []
     for r in db.execute(f'SELECT t.*,a.name,w.title FROM asset_tags t JOIN assets a ON a.id=t.asset '
                         f'JOIN works w ON w.id=t.work WHERE t.work IN ({marks}) AND a.url IS NULL', works):
-        if r['asset'] in rejected:
+        if r['asset'] in rejected or bilgi_kasasi._INTERNAL.match(r['name']) and (r['work'] == work or not r['name'].startswith('oda-teslimi-')):
+            continue  # iç kayıt; eserin kendi teslimi zaten malzemede
+        if islevler:
+            if r['islev'] in islevler:
+                named = sum(any(anlama.ayni(w, n, 4) for w in words) for n in set(re.findall(r'\w{4,}', _fold(r['name']))))
+                found.append((2 * named + len(islevler) - islevler.index(r['islev']) + (1 if r['work'] == work else 0), r))
             continue
         score = (3 if islev and r['islev'] == islev else 0) + (2 if duygu and r['duygu'] == duygu else 0) + \
                 (1 if bicim and r['bicim'] == bicim else 0) + len(words & set(re.findall(r'\w{4,}', _fold(r['name']))))
@@ -308,23 +322,24 @@ def on_delivery(db, job_id, approved, note=''):
 
 # ------------------------------------------------------------------ istem kartı
 
-def card(db, work, room):
-    """Zincir istemine giren `kutuphane` kartı (yalnız üreten odalarda ve doluysa)."""
+def card(db, work, room, goal=''):
+    """Zincir istemine giren `kutuphane` kartı (her odada, doluysa); istem kalıpları yalnız üreten iki odada."""
     kind = ROOM_KIND.get(room)
-    if not kind or not _ready(db):
+    if not _ready(db):
         return None
     out = {
         'once_ara': [f"{h['ad']} · {h['islev']}{'/' + h['duygu'] if h['duygu'] else ''}/{h['bicim']} · {h['eser']}"
-                     for h in search(db, work, islev=KIND_ISLEV[kind], limit=6)],
-        'basarili_kaliplar': [f"{p['kalip']} ({p['basari']} kez beğenildi)" for p in patterns(db, kind, work=work)],
-        'reddedilen_istemler': blacklist(db, kind, work=work),
+                     for h in search(db, work, text=goal, limit=6, islevler=ODA_ISLEV.get(room, DIGER_ISLEV))],
+        'basarili_kaliplar': [f"{p['kalip']} ({p['basari']} kez beğenildi)" for p in (patterns(db, kind, work=work) if kind else ())],
+        'reddedilen_istemler': blacklist(db, kind, work=work) if kind else [],
     }
     out = {k: v for k, v in out.items() if v}
     if not out:
         return None
     out['kural'] = ("Üretim satırı yazmadan önce 'once_ara'ya bak: işe uyan dosya varsa yeniden üretme, teslimde adını "
                     "yaz. 'reddedilen_istemler'deki istemi aynen tekrarlama; nedenini gözeterek değiştir. "
-                    "'basarili_kaliplar' uyuyorsa ondan başla.")
+                    "'basarili_kaliplar' uyuyorsa ondan başla.") if kind else (
+        "Yenisini istemeden ya da baştan yazmadan önce 'once_ara'ya bak: işe uyan dosya varsa onu kullan, teslimde adını yaz.")
     return out
 
 

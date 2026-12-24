@@ -23,6 +23,7 @@ import wave
 
 import local_studio_tools as tools
 import project_center
+import sanat
 import workspace_tools as studio
 
 MAX_WAV_BYTES = 64 * 1024 * 1024
@@ -308,7 +309,7 @@ def _validate_scenes(db, root, work, scenes):
         transition = studio.field(raw, 'transition', 24, False) or 'crossfade'
         if transition not in TRANSITIONS:
             raise ValueError('Geçiş türü crossfade, cut veya fade_black olmalı.')
-        atmosphere = studio.field(raw, 'atmosphere', 24, False) or ('none' if source_kind in FLOW_KINDS else 'amber_lamp')
+        atmosphere = studio.field(raw, 'atmosphere', 24, False) or ('none' if source_kind in FLOW_KINDS else sanat.atmosfer(db, work))
         if atmosphere not in ATMOSPHERES:
             raise ValueError('Atmosfer katmanı geçersiz.')
         item = {

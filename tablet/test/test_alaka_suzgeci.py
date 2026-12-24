@@ -7,7 +7,7 @@ import character_engine
 import test_workflow_operations as fixtures
 from test_gel025_persistent_and_multiaccount import _reset_atolye_globals
 
-ROUTE = {'agent': 'Gündem Editörü', 'domain': 'sanat', 'room': 'analysis'}
+ROUTE = {'agent': 'Araştırmacı', 'domain': 'sanat', 'room': 'Tasarı'}
 
 
 class RelevanceScoreTests(unittest.TestCase):

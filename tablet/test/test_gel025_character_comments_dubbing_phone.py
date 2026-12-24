@@ -61,8 +61,8 @@ class Gel025CharacterCommentsDubbingPhoneTests(unittest.TestCase):
         self.assertEqual(econ_post['room'], 'finance')
         self.assertEqual(econ_post['used_core_triad'], 0)
 
-        # 3. Uncovered domain (astronomi / uzay) -> Core Triad (Gündem Editörü + Araştırmacı + Yazar)
-        #    and on 3rd recurrence Meczup proposes adding a dedicated specialist!
+        # 3. Uzmanı olmayan konu -> Araştırmacı + Yazar. Genel gündemin sahibi Araştırmacı'dır (ADR-037): yeni uzman önerilmez;
+        #    kendi uzmanı gerçekten olmayan alan üçüncü kez gelince Meczup önerir.
         for i in range(3):
             res = self.fx.api('/api/karakter-akisi', {
                 'action': 'generate',
@@ -70,7 +70,10 @@ class Gel025CharacterCommentsDubbingPhoneTests(unittest.TestCase):
                 'platform': 'x',
             })
             self.assertEqual(res['post']['used_core_triad'], 1)
-            self.assertIn('Gündem Editörü', res['post']['agent'])
+            self.assertIn('Araştırmacı', res['post']['agent'])
+        self.assertEqual(self.fx.api('/api/karakter-akisi')['specialist_suggestions'], [])
+        for i in range(3):
+            self.fx.api('/api/karakter-akisi', {'action': 'generate', 'topic': f'Robot ve otomasyon gözlemi #{i+1}', 'platform': 'x'})
 
         after = self.fx.api('/api/karakter-akisi')
         proposed = [s for s in after['specialist_suggestions'] if s['state'] == 'proposed']

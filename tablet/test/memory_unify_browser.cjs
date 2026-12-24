@@ -7,15 +7,14 @@ const {spawn}=require('node:child_process'),readline=require('node:readline');co
 import json,signal,sys
 sys.path[:0]=['test','sunucu']
 import test_workflow_operations as fixtures
-import atolye,memory_seed,workspace_tools as studio
-fx=fixtures.WorkflowOperationsTest('test_concurrent_retries_claim_only_one_execution');fx.setUp()
+import atolye,workspace_tools as studio
+fx=fixtures.WorkflowOperationsTest('test_concurrent_retries_claim_only_one_execution');fx.seri_bagi=True;fx.setUp()
 fx.api('/api/sohbet',{'work':fx.work,'room':'Kurgu','agent':'Video Kurgucusu','message':'Kapanış nasıl olsun?','mode':'local','include_memory':True,'include_history':False})
 fx.api('/api/eser',{'title':'İç Çöküş','kind':'Video','rooms':['Kurgu']})
 fx.api('/api/eser',{'title':'Final','kind':'Video','rooms':['Kurgu']})
 with atolye.database() as db:
  # A note saved as "Karar" by the 0.83 room chat (before S5).
  db.execute('INSERT INTO memory VALUES(?,?,?,?,?,?,?,?,?,?)',(studio.identifier(),fx.work,'','','Karar','Eşik kapanışında tek mum yanar. Başka ışık yok.',None,None,None,studio.stamp()))
- memory_seed.load(db,{'confirmed':True,'exclude':[]})
 signal.signal(signal.SIGTERM,lambda *_:sys.exit())
 try:
  print(json.dumps({'url':fx.address,'token':atolye.TOKEN,'work':fx.work}),flush=True)
@@ -36,7 +35,7 @@ finally:fx.doCleanups()
   await page.waitForFunction(()=>/Hafıza kendiliğinden güncellendi/.test(document.getElementById('notice').textContent));
   const notice=await page.locator('#notice').textContent();
   assert.match(notice,/1 eski karar notu kapsamlı karara taşındı/);
-  assert.match(notice,/Eşik, İç Çöküş → Ses ve Yankı serisine bağlandı/);
+  // B6: başlangıç kararları hazır olduğu için Eşik ve İç Çöküş daha açılırken bağlandı (aşağıdaki listede).
   // Only the ambiguous match ("Final") waits for the owner.
   const strip=page.locator('#memory-seed-strip button');
   await strip.waitFor();assert.match(await strip.textContent(),/Hafıza önerisi bekliyor · 1/);

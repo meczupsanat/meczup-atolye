@@ -4,41 +4,6 @@
 
 const MEMORY_API = '/api/hafiza-katmanlari';
 
-function memorySeedCard(seed, reload) {
-  const card = element('article', '', 'studio-record memory-seed');
-  card.append(element('h3', 'Başlangıç hafızası · ' + seed.items.length + ' karar'),
-              element('p', seed.notice, 'sub'));
-  const list = element('ul', '', 'memory-seed-list');
-  const boxes = [];
-  for (const item of seed.items) {
-    const row = element('li');
-    const box = studioControl('input', {type: 'checkbox', checked: true});
-    box.dataset.seed = String(item.seed_no);
-    boxes.push(box);
-    const label = element('label');
-    label.append(box, element('strong', ' ' + item.title + ' '), element('span', '· ' + item.scope_label, 'sub'));
-    row.append(label, element('p', item.note, 'sub'));
-    list.append(row);
-  }
-  const load = studioButton('Seçilenleri onaylı karar olarak yükle', async () => {
-    const exclude = boxes.filter(b => !b.checked).map(b => Number(b.dataset.seed));
-    const result = await api(MEMORY_API, {action: 'seed_load', confirmed: true, exclude});
-    notify(result.seed.loaded_now + ' karar yüklendi. Her biri tek dokunuşla geri alınabilir.');
-    byId('memory-seed-strip')?.remove();
-    reload();
-  });
-  const decline = studioButton('Yükleme, boş başla', async () => {
-    if (!await askInline('Başlangıç hafızası yüklenmesin mi? Bu seçim kalıcıdır; kararları sonra elle ekleyebilirsin.',
-      decline, 'Boş başla', 'Vazgeç')) return;  // M8: sayfa içi onay
-    await api(MEMORY_API, {action: 'seed_decline'});
-    byId('memory-seed-strip')?.remove();
-    reload();
-  });
-  card.append(list, element('div', '', 'studio-actions'));
-  card.lastChild.append(load, decline);
-  return card;
-}
-
 const MEMORY_SCOPES = [['work', 'Tek eser'], ['series', 'Seri'], ['room', 'Oda'], ['channel', 'Kanal geneli'], ['book', 'Kitap']];
 
 // S23: one scope picker for legacy moves and room-chat decisions. A single-work
@@ -344,12 +309,11 @@ function renderMemorySection(options = {}) {
     const data = await api(MEMORY_API);
     if (!wrap.isConnected) return;
     host.replaceChildren();
-    const stillWaiting = (data.seed && data.seed.state === 'pending') || (data.legacy || []).length ||
+    const stillWaiting = (data.legacy || []).length ||
       ((data.series && data.series.suggestions) || []).length;
     if (!stillWaiting) byId('memory-seed-strip')?.remove();
     memoryAutomaticNotice(data.automatic);
-    // L20 (Ö28): önce karar bekleyen (başlangıç hafızası) tek başına; sonra bölümler sekmede, aynı anda biri açık.
-    if (data.seed && data.seed.state === 'pending') { host.append(memorySeedCard(data.seed, load)); return; }
+    // L20 (Ö28): bölümler sekmede, aynı anda biri açık.
     const decisions = element('article', '', 'studio-record');
     const active = data.decisions.filter(d => d.state === 'active').length;
     const waiting = data.decisions.filter(d => d.state === 'proposed').length;
@@ -386,26 +350,21 @@ function renderMemorySection(options = {}) {
 }
 
 async function maybeShowMemorySeed() {
-  // S6: on first open a non-blocking strip invites the owner to review the
-  // starting memory. Nothing loads until the owner approves in the panel.
+  // S23/S24: a non-blocking strip for legacy decision notes and series-link suggestions.
   try {
     const data = await api(MEMORY_API);
     memoryAutomaticNotice(data.automatic);
     if (byId('memory-seed-strip')) return;
-    const seedPending = data.seed && data.seed.state === 'pending';
-    // S23/S24: legacy decision notes and series-link suggestions wait here too.
     const waiting = (data.legacy || []).length + ((data.series && data.series.suggestions) || []).length;
-    if (!seedPending && !waiting) return;
+    if (!waiting) return;
     const strip = element('div', '', 'memory-seed-strip');
     strip.id = 'memory-seed-strip';
     strip.setAttribute('role', 'status');
-    const label = seedPending ? 'Başlangıç hafızası onay bekliyor · ' + data.seed.items.length + ' karar'
-      : 'Hafıza önerisi bekliyor · ' + waiting;
-    strip.append(studioButton(label, async () => {
+    strip.append(studioButton('Hafıza önerisi bekliyor · ' + waiting, async () => {
         const panel = studioSection('Meczup’un Hafızası');
         panel.append(renderMemorySection({untitled: true}));
     }));
     const bar = byId('top-status-bar');
     if (bar) bar.append(strip);
-  } catch (error) { /* the management panel still shows the starting memory */ }
+  } catch (error) { /* the management panel still shows them */ }
 }

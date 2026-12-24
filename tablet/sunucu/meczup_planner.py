@@ -286,7 +286,7 @@ def parse(text):
             continue
         rooms.append(key)
         reasons[key] = _clean_reason(item.get('neden'))
-        agent = str(item.get('ajan') or '').strip()
+        agent = studio.sahip(key, str(item.get('ajan') or '').strip())[1]
         agents[key] = agent if agent in studio.ROOMS[key] else ''
         tier_raw = work_context.folded(str(item.get('kademe') or '')).strip()
         if tier_raw in _PLANNER_TIERS:
@@ -429,6 +429,8 @@ def similar_approved(db, work_row, goal):
         if not stages:
             continue
         rooms = [s['room'] for s in stages]
+        if len(set(rooms)) != len(rooms):
+            continue  # birleşen ajan yüzünden aynı oda iki kez: bu yol örnek alınmaz
         waits = {s['room']: [w for w in s.get('waits_for') or [] if w in rooms] for s in stages}
         return {'rooms': rooms, 'reasons': {s['room']: s.get('why', '') for s in stages},
                 'agents': {s['room']: s.get('agent', '') if s.get('agent') in studio.ROOMS[s['room']] else ''
@@ -470,7 +472,7 @@ def _temiz_seri(db, uyuyor):
         if not uyuyor(old, r['work']):
             continue
         stages = [s for s in contract.get('stages') or [] if s.get('room') in studio.ROOMS]
-        if r['state'] != 'approved' or int(r['revision_round'] or 1) > 1 or not stages:
+        if r['state'] != 'approved' or int(r['revision_round'] or 1) > 1 or not stages or len({s['room'] for s in stages}) != len(stages):
             break
         streak.append((old, stages))
         if len(streak) >= LEARN_AFTER:

@@ -51,7 +51,7 @@ finally:stop.set();thread.join(2);fx.doCleanups()
  await page.getByLabel('Hedef',{exact:true}).fill('Örnek dosyaları denetle ve tek iş devri hazırla.');
  await page.getByLabel('Çalışma',{exact:true}).selectOption('inventory');
  await page.getByRole('button',{name:'Çalışma kapsamını gör',exact:true}).click();
- await page.getByText('Eser tercihleri · sürüm 1',{exact:true}).click();
+ await page.getByText(/^Eser tercihleri · sürüm \d+$/).click();
  await page.getByText('Sakin ve anlaşılır vokal; kaynak master korunacak.',{exact:true}).waitFor();
  await page.getByText('İş öncesi kontrol · bilinen eksik yok',{exact:true}).click();
  await page.getByText('Dosya ve kaynak denetimi · Uygulama içi araç. Gerçek çıktı çalışma sırasında denetlenir.',{exact:true}).waitFor();

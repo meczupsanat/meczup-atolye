@@ -703,11 +703,11 @@ function cinecodePane(work,localFiles,container){
     studioButton('2.5D sahne planını oluştur',async()=>{
      const isVid=id=>videos.some(v=>v.id===id);
      const scenes=[];
-     if(hasFiles&&firstImg.value)scenes.push({asset:firstImg.value,source_kind:isVid(firstImg.value)?'flow_clip':'painted_frame',duration_ms:4000,camera:cam.value,atmosphere:'amber_lamp'});
-     if(hasFiles&&secondImg.value)scenes.push({asset:secondImg.value,source_kind:isVid(secondImg.value)?'flow_clip':'painted_frame',duration_ms:4000,camera:'slow_breathe',atmosphere:'amber_lamp'});
+     if(hasFiles&&firstImg.value)scenes.push({asset:firstImg.value,source_kind:isVid(firstImg.value)?'flow_clip':'painted_frame',duration_ms:4000,camera:cam.value});
+     if(hasFiles&&secondImg.value)scenes.push({asset:secondImg.value,source_kind:isVid(secondImg.value)?'flow_clip':'painted_frame',duration_ms:4000,camera:'slow_breathe'});
      for(const ex of extraScenes){
       const pending=ex.kindSel.value==='flow_pending';
-      scenes.push({asset:pending?'':ex.mediaSel.value,source_kind:ex.kindSel.value,duration_ms:Math.max(1000,Math.min(60000,Number(ex.durInp.value)||4000)),camera:ex.camSel.value,atmosphere:pending?'none':'amber_lamp',lyric:ex.lyrInp.value,show_caption:!!ex.lyrInp.value,
+      scenes.push({asset:pending?'':ex.mediaSel.value,source_kind:ex.kindSel.value,duration_ms:Math.max(1000,Math.min(60000,Number(ex.durInp.value)||4000)),camera:ex.camSel.value,lyric:ex.lyrInp.value,show_caption:!!ex.lyrInp.value,
        ...(pending?{description:ex.descInp.value,audio:ex.audioChk.checked,audio_note:ex.audioNote.value}:{}),
        ...(ex.kindSel.value==='space_3d'?{depth_layers:spaceLayerValues(ex.depthSel)}:{})});
      }
@@ -796,7 +796,7 @@ function cinecodePane(work,localFiles,container){
     const media=studioSelect([...images,...videos].map(f=>[f.id,f.name]));if(sc.asset)media.value=sc.asset;
     const dur=projectInput(String(sc.duration_ms||4000),'number');
     const cm=studioSelect(Object.entries(data.camera_moves||{}).map(([k,v])=>[k,v.label]));cm.value=sc.camera||'dolly_in';
-    const atm=studioSelect([['amber_lamp','Amber lamba'],['night_dust','Gece tozu'],['rain_window','Camda yağmur'],['none','Sade']]);atm.value=sc.atmosphere||'amber_lamp';
+    const atm=studioSelect([['amber_lamp','Amber lamba'],['night_dust','Gece tozu'],['rain_window','Camda yağmur'],['none','Sade']]);atm.value=sc.atmosphere||'none';
     const lyr=projectInput(sc.lyric||'');
     const desc=projectInput(sc.description||'');
     const aud=studioControl('input',{type:'checkbox',checked:!!sc.audio});
@@ -808,7 +808,7 @@ function cinecodePane(work,localFiles,container){
    renderSceneRows();
    sceneEdit.append(rowsHost,
     studioButton('+ Yeni sahne ekle',()=>{
-     rows.push(makeSceneRow({asset:(images[0]||videos[0])?.id||'',source_kind:images.length?'painted_frame':'flow_clip',duration_ms:4000,camera:'slow_breathe',atmosphere:'amber_lamp',lyric:''}));
+     rows.push(makeSceneRow({asset:(images[0]||videos[0])?.id||'',source_kind:images.length?'painted_frame':'flow_clip',duration_ms:4000,camera:'slow_breathe',atmosphere:board.scenes[0]?.atmosphere||'none',lyric:''}));
      renderSceneRows();
     }),
     studioButton('Sahne değişikliklerini kaydet',async()=>{

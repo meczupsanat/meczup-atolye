@@ -227,7 +227,7 @@ class Gel024LivingAtelierTests(unittest.TestCase):
             skills_list = agent_skills.listing(db, {'work': self.work, 'room': 'Müzisyen', 'agent': 'Müzisyen'})
         self.assertGreaterEqual(len(agent_skills.BUNDLED), 13)
         self.assertGreaterEqual(len(skills_list['skills']), 1)
-        self.assertGreaterEqual(len(studio.METHODS), 34)
+        self.assertGreaterEqual(len(studio.METHODS), 30)
 
         # Smart File Drop: upload lyric .txt, .docx poem, audio .wav, and seed Esin Atlası trend -> Meczup Pool staging + recognition
         lyric_id = self.fx.asset('esik-gufte.txt', (

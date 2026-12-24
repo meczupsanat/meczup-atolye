@@ -242,10 +242,18 @@ def local_conflicts(items, prompts):
     return found
 
 
+def _bolumun(item, goal):
+    """Tek bölüme verilmiş karar ("Bölüm 1 final: vokalsiz") yalnız o bölümün işinde ölçüdür."""
+    own = re.findall(r'\bbolum\s*(\d+)', _folded(item['madde']).split('.')[0])
+    return not own or bool(set(own) & set(re.findall(r'\bbolum\s*(\d+)', _folded(goal)) + re.findall(r'\b(\d+)\s*\.?\s*bolum', _folded(goal))))
+
+
 def constitution_check(db, run_row):
     items = checklist(db, run_row)
     prompts = production_prompts(db, run_row) if items else []
-    return {'items': items, 'prompts': prompts, 'local': local_conflicts(items, prompts) if prompts else []}
+    goal = json.loads(run_row['contract'] or '{}').get('goal', '')
+    own = [i for i in items if _bolumun(i, goal)]
+    return {'items': items, 'prompts': prompts, 'local': local_conflicts(own, prompts) if prompts else []}
 
 
 def parse_constitution(text, check):

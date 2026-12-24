@@ -88,11 +88,11 @@ STEPS = [
 
     # ------------------------------------------------------------------ İlk açılış bildirimleri
     {'id': 's6-serit', 'group': 'S6', 'device': 'tablet', 'source': '5a S5 (1)',
-     'do': 'İlk açılışta üst çubuktaki “Başlangıç hafızası onay bekliyor · 17 karar” şeridini aç.',
-     'see': '17 karar kapsamıyla (kanal geneli / Ses ve Yankı / Eşik / kitap / İz ve Gölge) listeleniyor; seçerek yüklenebiliyor.'},
+     'do': 'Meczup’un Hafızası’nı aç; başlangıç kararlarına bak.',
+     'see': '17 karar kapsamıyla (kanal geneli / Ses ve Yankı / Eşik / kitap / İz ve Gölge) kendiliğinden yüklenmiş; onay istenmedi.'},
     {'id': 's6-yukle', 'group': 'S6', 'device': 'tablet', 'source': 'S6',
-     'do': 'Kararları gözden geçirip yükle (ya da istemediklerini reddet).',
-     'see': 'Şerit bir daha çıkmıyor; yüklenen kararlar Meczup’un Hafızası’nda, her biri tek dokunuşla geri alınabilir.'},
+     'do': 'Uymayan bir karar varsa geri al.',
+     'see': 'Kararlar geçerli görünüyor; her biri tek dokunuşla geri alınıp yeniden açılabiliyor.'},
     {'id': 's23-bildirim', 'group': 'S23', 'device': 'tablet', 'source': '5a S5 (5)',
      'do': 'Açılışta “Hafıza kendiliğinden güncellendi: …” bildirimini oku; Meczup’un Hafızası’nda taşınan kararlara bak.',
      'see': 'Oda sohbetlerindeki eski “Karar” notları doğru esere taşınmış; sayı ve “kaçınılacak ifadeler” isabetli.'},

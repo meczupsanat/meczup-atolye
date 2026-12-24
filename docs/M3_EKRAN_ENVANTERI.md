@@ -2,17 +2,17 @@
 
 Bu dosya `python3 scripts/ekran_envanteri.py --md` ile üretilir; elle düzenleme. Kararlar `docs/m3_ekran_kararlari.json` içinde; `tablet/test/test_m3_ekran_envanteri.py` her öğenin sınıflandığını ve kaldırılanların geri gelmediğini denetler.
 
-Toplam **610** öğe (düğme, form, pencere, tarayıcı onay penceresi); M3'ten bu yana **100** öğe kalktı.
+Toplam **608** öğe (düğme, form, pencere, tarayıcı onay penceresi); M3'ten bu yana **100** öğe kalktı.
 
-Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35): M3 sonu (6db7f1d) **756** → M3b-2 **727** → M3b-3 **725** → M3b-4 **722** → M3b-5b **717** → M4 **714** → M6 **713** → M7 **712** → M8 **710** → M10 **709** → M11+M25 **707** → M13 **698** → M17-a **690** → M17-b **688** → M17-c1 **686** → M17-c2 **676** → M17-c3 **675** → M17-c4 **672** → M17-c5 **669** → M17-c6 **666** → M18-a **665** → M17-e1 **653** → M21-c **652** → L5 **651** → L19 **649** → L18 tek sanal portföy (eser içindeki iki portföy ekranı ve CSV strateji formu kalktı) **645** → L17 elle Suno briefi kalktı **644** → L17 elle dublaj metni formu kalktı **643** → L20 ana ekran **627** → L20 öteki ekranlar **610**.
+Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35): M3 sonu (6db7f1d) **756** → M3b-2 **727** → M3b-3 **725** → M3b-4 **722** → M3b-5b **717** → M4 **714** → M6 **713** → M7 **712** → M8 **710** → M10 **709** → M11+M25 **707** → M13 **698** → M17-a **690** → M17-b **688** → M17-c1 **686** → M17-c2 **676** → M17-c3 **675** → M17-c4 **672** → M17-c5 **669** → M17-c6 **666** → M18-a **665** → M17-e1 **653** → M21-c **652** → L5 **651** → L19 **649** → L18 tek sanal portföy (eser içindeki iki portföy ekranı ve CSV strateji formu kalktı) **645** → L17 elle Suno briefi kalktı **644** → L17 elle dublaj metni formu kalktı **643** → L20 ana ekran **627** → L20 öteki ekranlar **610** → B6 başlangıç kararları onaysız **608**.
 
 Ekran bütçesi, sürüm başına (yol haritası 22; önceki sürümü gerekçesiz aşamaz): 0.86-test.2 **46** pencere, **94** form → 0.87-test.1 **46** pencere, **94** form.
 
 | Karar | Sayı | Anlamı |
 |---|---|---|
-| karar | 160 | Sahibin yargısı (onay, ret, düzeltme, yayın, harcama, silme, geri alınamaz iş). İ1'e göre ekranda kalır. |
+| karar | 159 | Sahibin yargısı (onay, ret, düzeltme, yayın, harcama, silme, geri alınamaz iş). İ1'e göre ekranda kalır. |
 | istek | 143 | Sahibin kendi başlattığı iş (görev, mesaj, dosya, not, yeni eser, kendi girdiği kayıt). Kalır. |
-| vazgeç | 67 | Geri al / Tamam / Şimdilik değil / İptal: İ1'in tek dokunuşla geri alma deseni. Kalır. |
+| vazgeç | 66 | Geri al / Tamam / Şimdilik değil / İptal: İ1'in tek dokunuşla geri alma deseni. Kalır. |
 | gezinme | 108 | Bölüm açma, geri dönme, sekme. İş yapmaz; kalır. |
 | bağlantı | 49 | Hesap, anahtar, parola, eşleştirme: kimlik bilgisi sahipte, Atölye kendisi giremez. Kalır. |
 | ayar | 17 | Sahibin kalıcı tercihi (eşik, kural, dublaj, takvim günü, tarama konusu). Kalır. |
@@ -511,25 +511,23 @@ Ekran bütçesi, sürüm başına (yol haritası 22; önceki sürümü gerekçes
 | web/gel005.js:168 | form | Bağımsız esin kartını oluştur | istek | G34 |
 | web/gel005.js:204 | düğme | «label» | karar | G22 |
 | web/gel005.js:211 | düğme | Tasarı Odası’na iş olarak ver | karar | G22 |
-| web/hafiza.js:23 | düğme | Seçilenleri onaylı karar olarak yükle | karar | G38 |
-| web/hafiza.js:30 | düğme | Yükleme, boş başla | vazgeç | G39 |
-| web/hafiza.js:87 | form | Düzeltilmiş kararı kaydet / Kararı kaydet | karar | G38 |
-| web/hafiza.js:118 | düğme | Düzelt | karar | G38 |
-| web/hafiza.js:119 | düğme | Geri al | vazgeç | G39 |
-| web/hafiza.js:162 | düğme | Kapsamlı karara taşı | karar | G38 |
-| web/hafiza.js:168 | düğme | Not olarak kalsın | vazgeç | G39 |
-| web/hafiza.js:190 | düğme | Bağı kaldır | karar | G38 |
-| web/hafiza.js:205 | düğme | Bağla | bağlantı | G36 |
-| web/hafiza.js:210 | düğme | Bağlama | vazgeç | G39 |
-| web/hafiza.js:224 | düğme | Seriye bağla | istek | G34 |
-| web/hafiza.js:246 | düğme | Onayla | karar | G38 |
-| web/hafiza.js:249 | düğme | Reddet | karar | G38 |
-| web/hafiza.js:253 | düğme | Geri al | vazgeç | G39 |
-| web/hafiza.js:257 | düğme | Yeniden geçerli yap | karar | G38 |
-| web/hafiza.js:274 | form | Kararı onaylayıp kaydet | karar | G38 |
-| web/hafiza.js:298 | düğme | Kapat | gezinme | G10 |
-| web/hafiza.js:305 | form | Gündeme ekle | istek | G34 |
-| web/hafiza.js:404 | düğme | «label» | istek | G34 |
+| web/hafiza.js:52 | form | Düzeltilmiş kararı kaydet / Kararı kaydet | karar | G38 |
+| web/hafiza.js:83 | düğme | Düzelt | karar | G38 |
+| web/hafiza.js:84 | düğme | Geri al | vazgeç | G39 |
+| web/hafiza.js:127 | düğme | Kapsamlı karara taşı | karar | G38 |
+| web/hafiza.js:133 | düğme | Not olarak kalsın | vazgeç | G39 |
+| web/hafiza.js:155 | düğme | Bağı kaldır | karar | G38 |
+| web/hafiza.js:170 | düğme | Bağla | bağlantı | G36 |
+| web/hafiza.js:175 | düğme | Bağlama | vazgeç | G39 |
+| web/hafiza.js:189 | düğme | Seriye bağla | istek | G34 |
+| web/hafiza.js:211 | düğme | Onayla | karar | G38 |
+| web/hafiza.js:214 | düğme | Reddet | karar | G38 |
+| web/hafiza.js:218 | düğme | Geri al | vazgeç | G39 |
+| web/hafiza.js:222 | düğme | Yeniden geçerli yap | karar | G38 |
+| web/hafiza.js:239 | form | Kararı onaylayıp kaydet | karar | G38 |
+| web/hafiza.js:263 | düğme | Kapat | gezinme | G10 |
+| web/hafiza.js:270 | form | Gündeme ekle | istek | G34 |
+| web/hafiza.js:363 | düğme | Hafıza önerisi bekliyor · «…» | istek | G34 |
 | web/istasyon.js:21 | düğme | Eşleşmeyi kaldır | bağlantı | G36 |
 | web/istasyon.js:25 | düğme | Başka bilgisayar ekle / Bilgisayarı eşle | bağlantı | G36 |
 | web/istasyon.js:45 | düğme | Geri al | vazgeç | G39 |
@@ -599,12 +597,12 @@ Ekran bütçesi, sürüm başına (yol haritası 22; önceki sürümü gerekçes
 | web/meczup-dialogue.js:311 | düğme | Meczup seçsin | vazgeç | G39 |
 | web/meczup-dialogue.js:349 | düğme | Aç | gezinme | G10 |
 | web/meczup-dialogue.js:354 | düğme | Şimdilik değil | vazgeç | G39 |
-| web/meczup-dialogue.js:526 | düğme | Yeniden dene | karar | G38 |
-| web/meczup-dialogue.js:529 | düğme | Bırak | vazgeç | G39 |
-| web/meczup-dialogue.js:623 | form | Meczup’a sohbet mesajı gönder | istek | G34 |
-| web/meczup-dialogue.js:675 | düğme | Bu içeriği modele gönder | sonraki · M12 | G27 |
-| web/meczup-dialogue.js:682 | düğme | Sohbete dön | gezinme | G10 |
-| web/meczup-dialogue.js:737 | düğme | Dosya ekle | istek | G34 |
+| web/meczup-dialogue.js:530 | düğme | Yeniden dene | karar | G38 |
+| web/meczup-dialogue.js:533 | düğme | Bırak | vazgeç | G39 |
+| web/meczup-dialogue.js:627 | form | Meczup’a sohbet mesajı gönder | istek | G34 |
+| web/meczup-dialogue.js:679 | düğme | Bu içeriği modele gönder | sonraki · M12 | G27 |
+| web/meczup-dialogue.js:686 | düğme | Sohbete dön | gezinme | G10 |
+| web/meczup-dialogue.js:741 | düğme | Dosya ekle | istek | G34 |
 | web/pazarlama.js:32 | form | Kampanya brifini kaydet | istek | G34 |
 | web/pazarlama.js:56 | form | Sonucu esere bağla | istek | G34 |
 | web/pazarlama.js:80 | düğme | Eserlere git | gezinme | G10 |

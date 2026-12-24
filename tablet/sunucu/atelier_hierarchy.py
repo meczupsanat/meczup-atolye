@@ -42,6 +42,7 @@ import meczup_routing
 import orchestra_ops
 import project_center
 import room_files
+import sanat
 import keep_split
 import secret_store
 import toplu_karar
@@ -116,10 +117,10 @@ INTRA_ROOM_CHAINS = {
     'Redaktör': ('Şair', 'Editör', 'Redaktör', 'Mizanpajcı'),
     'Kurgu': ('Ressam', 'Görsel Yönetmen', 'Video Kurgucusu'),
     'Tasarı': ('Araştırmacı', 'Proje Yürütücüsü'),
-    'social': ('Sosyal Medya Koordinatörü', 'Sosyal Medya Yayıncısı'),
-    'marketing': ('Kampanya Stratejisti', 'Tanıtım İş Birlikleri Uzmanı', 'Reklam ve Bütçe Uzmanı'),
+    'social': ('Sosyal Medya Koordinatörü',),
+    'marketing': ('Kampanya Stratejisti', 'Reklam ve Bütçe Uzmanı'),
     'mail': ('İş Birliği Sorumlusu', 'Gelen Kutusu Sorumlusu'),
-    'analysis': ('Performans Analisti', 'Gündem Editörü'),
+    'analysis': ('Performans Analisti', 'Fırsat Takipçisi'),
     'ledger': ('Bütçe Takipçisi',),
     'finance': ('Makro Analist', 'Strateji Araştırmacısı'),
 }
@@ -153,14 +154,14 @@ PIPELINE_TEMPLATES = {
             {
                 'room': 'marketing',
                 'agent': 'Kampanya Stratejisti',
-                'intra_agents': ('Kampanya Stratejisti', 'Tanıtım İş Birlikleri Uzmanı', 'Reklam ve Bütçe Uzmanı'),
+                'intra_agents': ('Kampanya Stratejisti', 'Reklam ve Bütçe Uzmanı'),
                 'title': 'Pazarlama ve PR · Organik tanıtım açısı, basın/liste PR bülteni ve bütçe tavanlı reklam hipotezi',
                 'focus': 'Organik tanıtım kancalarını, müzik listeleri/kültür mecraları için PR bülten taslağını ve otomatik harcama yapmayan bütçe tavanlı/zarar-sınırlı reklam deney planını oluştur.',
             },
             {
                 'room': 'social',
                 'agent': 'Sosyal Medya Koordinatörü',
-                'intra_agents': ('Sosyal Medya Koordinatörü', 'Sosyal Medya Yayıncısı'),
+                'intra_agents': ('Sosyal Medya Koordinatörü',),
                 'title': 'Sosyal Medya · YouTube, Instagram Reels, TikTok ve X planlı yayın takvimi',
                 'focus': 'YouTube (gizli/publishAt + çok dilli SRT + kapak), Instagram Reels, TikTok ve X için platforma özgü paylaşım metinlerini ve yayın takvimini tek onay paketine hazırla.',
             },
@@ -180,7 +181,7 @@ PIPELINE_TEMPLATES = {
             {
                 'room': 'Redaktör',
                 'agent': 'Redaktör',
-                'intra_agents': ('Şair', 'Editör', 'Redaktör', 'Mizanpajcı', 'Kitap Yayıncısı'),
+                'intra_agents': ('Şair', 'Editör', 'Redaktör', 'Mizanpajcı'),
                 'title': 'Yazı Atölyesi · Dize/kıta/italik korumalı redaksiyon ve A5/DOCX baskı provası',
                 'focus': 'Asıl nüshayı (son hal) değiştirmeden çalışma nüshasında dize kırılmalarını, kıta boşluklarını, Türkçe karakterleri ve italikleri denetle; yazar ritmini koruyan önerileri ve baskı/mizanpaj notlarını çıkar.',
             },
@@ -221,7 +222,7 @@ PIPELINE_TEMPLATES = {
             {
                 'room': 'social',
                 'agent': 'Sosyal Medya Koordinatörü',
-                'intra_agents': ('Sosyal Medya Koordinatörü', 'Sosyal Medya Yayıncısı'),
+                'intra_agents': ('Sosyal Medya Koordinatörü',),
                 'title': 'Sosyal Medya · Bölüm başlığı, kaynakçalı açıklama ve kısa kesit takvimi',
                 'focus': 'Doğrulanmış kaynakçayı içeren YouTube bölüm açıklamasını ve dikey tanıtım kesiti paylaşım planını hazırla.',
             },
@@ -233,9 +234,9 @@ PIPELINE_TEMPLATES = {
         'stages': (
             {
                 'room': 'analysis',
-                'agent': 'Gündem Editörü',
-                'intra_agents': ('Gündem Editörü', 'Fırsat Takipçisi'),
-                'title': 'Analiz Masası · Gündem, yarışma ve trend sinyallerinin taranması',
+                'agent': 'Fırsat Takipçisi',
+                'intra_agents': ('Fırsat Takipçisi',),
+                'title': 'Analiz Masası · Yarışma ve başvuru fırsatlarının taranması',
                 'focus': 'Kayıtlı kaynaklardan, bültenlerden ve fırsat kartlarından son başvuru tarihlerini (7/3/1 gün), AI/telif şartlarını ve yükselen içerik sinyallerini ayıkla.',
             },
             {
@@ -710,7 +711,21 @@ def _read_docx_text(path, max_chars=8000):
         return ''
 
 
-def extract_pool_source_excerpts(db, root, work, max_total_chars=14000):
+def _teslim_dosyalari(db, work, haric=None):
+    """C7: eserin işlerinde bugün geçerli olan teslimler (eski tur, ara taslak ve oda denetimi değildir). ``haric``: düzeltilen
+    aşamanın sırası; onun teslimi ajana ayrıca verilir, malzemede yinelenmez."""
+    import personal_runtime
+    out = set()
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='personal_tool_operations'").fetchone():
+        return out
+    for r in db.execute('SELECT DISTINCT p.id,o.position,c.state FROM personal_runs p JOIN personal_tool_operations o ON o.run=p.id '
+                        'LEFT JOIN hierarchy_chains c ON c.run=p.id WHERE p.work=?', (work,)).fetchall():
+        if haric is None or r['position'] != haric or r['state'] == 'approved':
+            out |= {o['asset'] for o in personal_runtime.stage_outputs(db, r['id'], r['position']) if o.get('asset')}
+    return out
+
+
+def extract_pool_source_excerpts(db, root, work, max_total_chars=14000, haric=None):
     """Read actual poem/lyric/script contents from document_versions and Meczup Pool files (read-only data)."""
     excerpts = []
     used = 0
@@ -730,16 +745,18 @@ def extract_pool_source_excerpts(db, root, work, max_total_chars=14000):
             used += len(snippet)
     if root is not None and used < max_total_chars:
         rows = db.execute(
-            'SELECT id,name,size FROM assets WHERE work=? AND url IS NULL ORDER BY created DESC LIMIT 20',
+            'SELECT id,name,size FROM assets WHERE work=? AND url IS NULL ORDER BY created DESC',
             (work,)
         ).fetchall()
+        current = _teslim_dosyalari(db, work, haric)
+        done = [r for r in rows if r['id'] in current]
+        own = [r for r in rows if not bilgi_kasasi._INTERNAL.match(r['name'] or '') and r['id'] not in current]
+        rows = (done[:1] + own + done[1:])[:20]  # son teslim, sahibin dosyaları, sonra eski işlerin teslimleri
         for r in rows:
             if used >= max_total_chars:
                 break
             name = r['name'] or ''
             low = name.lower()
-            if name in ('meczup-calisma-sonucu.json', 'ajan-calisma-taslagi.txt') or low.startswith('oda-uzman-teslimi-'):
-                continue
             fpath = root / r['id']
             if not fpath.is_file():
                 continue
@@ -853,6 +870,17 @@ NO_OWNER_QUESTION = ("Sahibe soru sorma, onay ya da tercih isteme (istemde 'sahi
 ROOM_REVIEW_MAX_REVISIONS = 1
 
 
+def _gecerli_kararlar(db, work, room, agent, query, kitap_gidebilir):
+    """B6: esere, serisine ve odaya ait geçerli kararlar ajana bütün metniyle gider (durum kartında yalnız son dördünün başı
+    vardı). İşle ilgili olan önce; kitabın dizesi yalnız kitabı görebilen modele."""
+    import kitap_metni
+    import memory_layers
+    found = memory_layers.recall(db, work=work, room=room, agent=agent, query=query, limit=16)['decisions']
+    rows = [f"{d['title']}: {studio.clip(d['note'], 420)}" for d in found if kitap_gidebilir or not kitap_metni.tasiyor(db, d['note'])]
+    return {'kural': 'Sahibin kararları; hepsine uy. Bu işin talimatı açıkça başka bir şey istiyorsa talimat geçerlidir.',
+            'kararlar': rows} if rows else None
+
+
 def _specialist_prompt(db, work, stage, goal_text, stage_index, total_stages, revision_note='', root=None, agent_step=None,
                        keep_text=''):
     w = studio.work_row(db, work)
@@ -863,24 +891,24 @@ def _specialist_prompt(db, work, stage, goal_text, stage_index, total_stages, re
     if agent_step:
         # S25-b: her ajan ayrı çağrı; yalnız kendi yöntemi ve becerileri.
         intra = [agent]
-    intra_methods = {ag: studio.METHODS.get(ag, '') for ag in intra}
+    intra_methods = {ag: sanat.yontem(ag, dna['dna_id']) for ag in intra}  # C1
     skills_txt = []
     seen_skills = set()
     for ag in intra:
         for sk in agent_skills.active_room_skills(db, room, ag, prefer_work=work):
             key = (ag, sk['id'])
-            if key in seen_skills:
+            if key in seen_skills or not sanat.beceri_uyar(sk['id'], dna['dna_id']):
                 continue
             seen_skills.add(key)
             skills_txt.append({'ajan': ag, 'beceri': sk['name'], 'adimlar': sk['instructions'][
                 :1600 if learning_loop.ORNEK in sk['instructions'] else 900]})  # B13: örneğin "sonra"sı kesilmesin
     assets = [dict(r) for r in db.execute(
-        'SELECT name,size,created FROM assets WHERE work=? AND url IS NULL ORDER BY created DESC LIMIT 20', (work,)
-    )]
+        'SELECT name,size,created FROM assets WHERE work=? AND url IS NULL ORDER BY created DESC', (work,)
+    ) if not bilgi_kasasi._INTERNAL.match(r['name'] or '')][:20]
     import autonomy_policy
     work_perm = autonomy_policy.work_permission(db, work)
     full_text_allowed = bool(work_perm.get('allow_full_text_ai', True))
-    source_excerpts = extract_pool_source_excerpts(db, root, work) if full_text_allowed else []
+    source_excerpts = extract_pool_source_excerpts(db, root, work, haric=stage_index if revision_note else None) if full_text_allowed else []
     trend_signals = extract_inspiration_and_trends(db, work)
     defter = defterler.okut(db, work, room, agent, skip=revision_note)  # C12: kendi defteri, odasınınki, Meczup'un verdiği
     written = [d.split(' (')[0] for k, v in defter.items() if k != 'kural' for d in v]
@@ -889,6 +917,8 @@ def _specialist_prompt(db, work, stage, goal_text, stage_index, total_stages, re
     # GEL-026-B5: eserin ve odanın ≤40 satırlık DURUM kartı (burada ne var, son karar, duran/sıradaki iş).
     durum = {k: v for k, v in room_files.refresh_status(db, root, work, room).items()} if root is not None else {
         'eser': room_files.status_text(db, work=work), 'oda': room_files.status_text(db, room=room)}
+    if revision_note and durum.get('eser'):
+        durum['eser'] = durum['eser'].split('\n\n## Son teslim')[0]  # C7: önceki teslim aşağıda bütünüyle duruyor
     envelope = {
         'hiyerarsi': 'Kullanıcı -> Meczup -> Oda -> Ajan -> Oda -> Meczup -> Kullanıcı',
         'denetleyen_ust_akil': 'Meczup',
@@ -909,6 +939,9 @@ def _specialist_prompt(db, work, stage, goal_text, stage_index, total_stages, re
         'onceki_ogrenilen_dersler': lessons,
         'kaynak_kurali': bilgi_kasasi.CLAIM_RULE,  # L23: kaynağı olmayan iddia "doğrulanmalı"
     }
+    kararlar = _gecerli_kararlar(db, work, room, agent, f"{goal_text}\n{stage['focus']}", full_text_allowed and autonomy_policy.text_protected(db, work))
+    if kararlar:
+        envelope['gecerli_kararlar'] = kararlar
     if defter:
         envelope['defterler'] = defter
     import oda_verisi
@@ -939,7 +972,7 @@ def _specialist_prompt(db, work, stage, goal_text, stage_index, total_stages, re
     envelope.update(teklif.prompt_part(db, goal_text, room))  # GEL-026-D1: kanıtlı iş birliği teklifi
     envelope.update(hesap_kimligi.prompt_part(db, room))  # GEL-026-D1: hesap kimliği + X özgünlük kuralı
     envelope.update(turev.prompt_part(db, goal_text, room, work))  # GEL-026-D2: türevler + AEO/GEO künyesi
-    kutup = kutuphane.card(db, work, room)  # GEL-026-B6: önce kütüphanede ara; reddedilen istemi tekrarlama
+    kutup = kutuphane.card(db, work, room, goal_text)  # GEL-026-B6: önce kütüphanede ara; reddedilen istemi tekrarlama
     if kutup:
         envelope['kutuphane'] = kutup
     if 'waits_for' in stage:
@@ -1050,7 +1083,7 @@ def local_specialist_synthesis(work_title, stage, goal_text, assets, dna, previo
         ]
     lines.append("## Uzman Katkıları")
     for ag in intra:
-        method = studio.METHODS.get(ag, 'Alan uzmanlığı değerlendirmesi.')
+        method = sanat.yontem(ag, dna['dna_id']) or 'Alan uzmanlığı değerlendirmesi.'
         lines.append(f"### {ag}")
         lines.append(f"- **Uzmanlık odağı:** {method}")
         lines.append(f"- **Bu aşamadaki işlem:** {stage['focus']}")
@@ -3012,13 +3045,15 @@ def compile_work_story(db, root, work, *, model_call=None):
         "## 3. Yatay Bölüm / Belgesel Anlatı Taslağı",
         f"*{w['title']}*, yalnızca bitmiş bir çıktı olarak değil; {len(assets)} yerel kaynak dosya, "
         f"{len(docs)} metin sürümü ve {len(memories)} kayıtlı yaratıcı kararın adım adım olgunlaşmasıyla şekillendi. "
-        "Her aşamada yapay araçlar yalnızca teknik/düzenleyici eşlikçi olarak tutuldu; sözün ritmi, vokal sıcaklığı ve görsel siluet kararları eser sahibinin onayıyla mühürlendi.",
+        "Her aşamada yapay araçlar yalnızca teknik/düzenleyici eşlikçi olarak tutuldu; " + ("sözün ritmi, vokal sıcaklığı ve görsel siluet kararları eser sahibinin onayıyla mühürlendi."
+                                                                                     if dna['dna_id'] == 'ses_ve_yanki' else 'son karar hep sahibindi.'),
     ])
     if callable(model_call):
         try:
             enriched = model_call(
                 "Aşağıdaki doğrulanmış yerel üretim kronolojisini kullanarak, hiçbir olgu uydurmadan "
-                "Meczup Sanat 'Ses ve Yankı / İlk Harften Son Notaya' yatay bölümü ve YouTube hikayesi için "
+                + ("Meczup Sanat 'Ses ve Yankı / İlk Harften Son Notaya' yatay bölümü ve YouTube hikayesi için "
+                   if dna['dna_id'] == 'ses_ve_yanki' else '') +
                 "edebi, samimi ve sade Türkçe bir üretim öyküsü metni hazırla:\n\n" + base_markdown
             )
             if isinstance(enriched, str) and len(enriched.strip()) >= 120:
@@ -3046,7 +3081,7 @@ def capabilities_matrix(db, data_dir, *, gemini_connected=False, youtube_account
 
     items = [
         {'id': 'hierarchy', 'group': 'Çekirdek', 'title': 'Meczup ↔ Oda ↔ Ajan Hiyerarşisi & Klasör Havuzu', 'status': 'ready',
-         'detail': 'Meczup Havuzu, 10 oda ve 36 uzman ajan klasörü otomatik yönetiliyor.'},
+         'detail': 'Meczup Havuzu, 10 oda ve 30 uzman ajan klasörü otomatik yönetiliyor.'},
         {'id': 'vault', 'group': 'Güvenlik', 'title': 'Kalıcı Şifreli Anahtar Kasası', 'status': 'ready',
          'detail': 'Android Donanım Keystore (AES-256-GCM) etkin.' if vault_kind == 'android_keystore' else 'Yerel şifreli kasa (0o600 AES-GCM) etkin; yedeklere dahil edilmez.'},
         {'id': 'gemini', 'group': 'Yapay Zekâ', 'title': 'Canlı Gemini Düşünme & %99 Ücretsiz Fren',

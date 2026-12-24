@@ -49,6 +49,9 @@ def wake_model_waits(db, now=None):
     """Model anahtarı girilince bekleyen işler yarım saat beklemeden hemen denenir."""
     initialize(db)
     stamp = (now or datetime.now(timezone.utc)).isoformat(timespec='microseconds')
+    for row in _blocked(db):  # az önce durdu, arka plan turu daha görmedi: o da yarım saat beklemesin
+        if model_waiting(row['error']):
+            db.execute("INSERT OR IGNORE INTO stopped_runs VALUES(?,0,?,'waiting',?,?)", (row['run'], stamp, reason_text(row['error']), stamp))
     return db.execute("UPDATE stopped_runs SET next_try=? WHERE state='waiting' AND "
                       "(reason LIKE 'Model bağlı değil%' OR reason LIKE 'Model bütçesi%' OR reason LIKE 'Kitap metni%')", (stamp,)).rowcount
 

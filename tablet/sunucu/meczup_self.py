@@ -34,8 +34,8 @@ ROOM_WORK = {
     'Müzisyen': 'beste, söz, aranjman, Suno brifi ve üretimi, miks/master, dağıtım paketi',
     'Redaktör': 'şiir, metin, senaryo, açıklama ve başlık; redaksiyon, mizanpaj, çeviri, altyazı metni',
     'Kurgu': 'sahne/kare planı, Flow sahne istemleri, kurgu çizelgesi, altyazı, 2.5D video ve MP4',
-    'Tasarı': 'araştırma, kaynak doğrulama, plan ve kabul ölçütleri',
-    'analysis': 'gündem ve trend, performans ölçümü, fırsat ve yarışma takibi',
+    'Tasarı': 'gündem ve trend, araştırma, kaynak doğrulama, plan ve kabul ölçütleri',
+    'analysis': 'performans ölçümü, fırsat ve yarışma takibi',
     'finance': 'piyasa verisi, tarihli yorum ve öngörü, sanal portföy (al-sat yok)',
     'social': 'platforma özgü paylaşım metinleri, yayın takvimi, onaylı yayın',
     'marketing': 'kampanya, tanıtım kancaları, SEO, bütçe tavanlı reklam denemesi (harcama onaylı)',
@@ -57,9 +57,9 @@ ROOM_SIGNALS = (
                   'hikâye', 'hikaye', 'çeviri', 'ceviri', 'altyazı', 'altyazi', 'dize')),
     ('social', ('paylaşım', 'paylasim', 'instagram', 'tiktok', 'youtube', 'tweet', 'gönderi', 'gonderi')),
     ('marketing', ('kampanya', 'tanıtım', 'tanitim', 'reklam', 'seo')),
-    ('analysis', ('analiz', 'gündem', 'gundem', 'trend', 'fırsat', 'firsat', 'yarışma', 'yarisma')),
+    ('analysis', ('analiz', 'fırsat', 'firsat', 'yarışma', 'yarisma')),
     ('finance', ('finans', 'borsa', 'piyasa', 'altın', 'altin', 'faiz', 'kur ', 'portföy', 'portfoy')),
-    ('Tasarı', ('araştır', 'arastir', 'plan')),
+    ('Tasarı', ('araştır', 'arastir', 'gündem', 'gundem', 'trend', 'plan')),
 )
 
 # Sahibin onayladığı başlangıç kararları ve son hal kayıtlarından gelen taban (kaynağıyla).

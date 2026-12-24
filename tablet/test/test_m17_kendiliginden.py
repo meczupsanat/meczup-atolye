@@ -246,7 +246,7 @@ class RecordsAndMemoryCarryThemselves(unittest.TestCase):
     def test_automatic_paths_exist_in_code(self):
         server = WEB.parent
         self.assertIn('def auto_link(db):', (server / 'memory_unify.py').read_text(encoding='utf-8'))
-        self.assertIn("'room': 'analysis',", (server / 'character_engine.py').read_text(encoding='utf-8'))  # fırsat yakalama
+        self.assertIn("'room': 'Tasarı',", (server / 'character_engine.py').read_text(encoding='utf-8'))  # fırsat yakalama
         self.assertIn('scope_brake.capture(', (server / 'company_ops.py').read_text(encoding='utf-8'))  # S21 kutu
 
     def test_choices_save_and_rooms_open_by_themselves(self):

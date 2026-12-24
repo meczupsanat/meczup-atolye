@@ -610,19 +610,19 @@ def handoff_brief(db, work=''):
         else:
             scoped = [d for d in memory_layers.list_decisions(db, include_inactive=False) if d['state'] == 'active']
         decisions = [{'id': d['id'], 'work': work, 'room': '', 'agent': '', 'scope': d['scope_kind'],
-                      'note': d['title'] or d['note']} for d in scoped[:6]]
+                      'note': d['title'] or d['note'], 'created': d['created']} for d in scoped[:6]]
     moved = set()
     if db.execute("SELECT 1 FROM sqlite_master WHERE name='memory_legacy_reviews'").fetchone():
         moved = {r[0] for r in db.execute("SELECT memory FROM memory_legacy_reviews WHERE state='moved'")}
     legacy = [
         dict(r) for r in db.execute(
-            "SELECT m.id,m.work,m.room,m.agent,m.note FROM memory m "
+            "SELECT m.id,m.work,m.room,m.agent,m.note,m.created FROM memory m "
             "WHERE m.kind='Karar' AND NOT EXISTS (SELECT 1 FROM memory newer WHERE newer.supersedes=m.id)"
             + (' AND m.work=?' if work else '') + " ORDER BY m.created DESC LIMIT 6",
             params,
         )
     ]
-    decisions += [d for d in legacy if d['id'] not in moved][:max(0, 6 - len(decisions))]
+    decisions = sorted(decisions + [d for d in legacy if d['id'] not in moved], key=lambda d: d['created'], reverse=True)[:6]  # son söz önde
     lessons = [
         dict(r) for r in db.execute(
             "SELECT id,work,room,agent,subject,kind,note FROM work_lessons WHERE 1=1"

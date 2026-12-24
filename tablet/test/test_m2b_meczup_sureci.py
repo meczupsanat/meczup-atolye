@@ -15,7 +15,6 @@ import atolye
 from sahte_model import setUpModule, tearDownModule  # noqa: F401 · L4: zincir mekaniği sahte modelle
 import meczup_final_read
 import meczup_planner
-import memory_seed
 import personal_runtime
 import test_workflow_operations as fixtures
 from test_gel025_persistent_and_multiaccount import _reset_atolye_globals
@@ -51,10 +50,6 @@ class MeczupPlansTheProcess(unittest.TestCase):
         self.fx.setUp()
         self.addCleanup(_reset_atolye_globals)
         self.addCleanup(self.fx.doCleanups)
-        with atolye.database() as db:
-            db.execute('BEGIN IMMEDIATE')
-            if memory_seed.state(db)['state'] == 'pending':
-                memory_seed.load(db, {'confirmed': True})
         self.calls = []
         self.answers = {}  # model → metin ya da istisna
         config = patch.object(atolye, 'meczup_planner_config', lambda chosen='': {

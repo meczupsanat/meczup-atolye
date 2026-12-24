@@ -8,7 +8,7 @@ const rooms = {
   },
   "Redaktör": {
     "name": "Yazı Atölyesi",
-    "description": "Şiir ve kitap taslağından baskı provasına kadar metinle çalışır. Pilot ajanı: Redaktör. Roller: Şair, Yazar, Editör, Redaktör, Mizanpajcı, Kitap Yayıncısı.",
+    "description": "Şiir ve kitap taslağından baskı provasına kadar metinle çalışır. Pilot ajanı: Redaktör. Roller: Şair, Yazar, Editör, Redaktör, Mizanpajcı.",
     "working": true
   },
   "Müzisyen": {
@@ -28,17 +28,17 @@ const rooms = {
   },
   "social": {
     "name": "Sosyal Medya",
-    "description": "Sosyal medya duyurularını ve mecra bazında paylaşım hazırlığını yürütür. Roller: Sosyal Medya Yayıncısı, Sosyal Medya Koordinatörü, YouTube, Instagram, TikTok, X.",
+    "description": "Sosyal medya duyurularını ve mecra bazında paylaşım hazırlığını yürütür. Roller: Sosyal Medya Koordinatörü, YouTube, Instagram, TikTok, X.",
     "working": true
   },
   "marketing": {
     "name": "Pazarlama",
-    "description": "Projelerin kampanya planı, bütçesi, görünürlüğü ve tanıtım iş birlikleri. Roller: Kampanya Stratejisti, SEO ve GEO Uzmanı, ASO ve Mobil Reklam Uzmanı, Reklam ve Bütçe Uzmanı, AdSense ve Gelir Uzmanı, Tanıtım İş Birlikleri Uzmanı.",
+    "description": "Projelerin kampanya planı, bütçesi, görünürlüğü ve tanıtım iş birlikleri. Roller: Kampanya Stratejisti, SEO ve GEO Uzmanı, Reklam ve Bütçe Uzmanı, AdSense ve Gelir Uzmanı.",
     "working": true
   },
   "mail": {
     "name": "İş Birlikleri",
-    "description": "Teklifleri ve e-postaları takibe alır, cevapları ve görüşmeleri hazırlar. Roller: Gelen Kutusu Sorumlusu, İş Birliği Sorumlusu, Sponsorluk Sorumlusu.",
+    "description": "Teklifleri ve e-postaları takibe alır, cevapları ve görüşmeleri hazırlar. Roller: Gelen Kutusu Sorumlusu, İş Birliği Sorumlusu.",
     "working": true
   },
   "ledger": {
@@ -53,7 +53,7 @@ const rooms = {
   },
   "analysis": {
     "name": "Analiz Masası",
-    "description": "Kendi içeriklerimizin performansını izler ve dışarıdaki gelişmeleri içerik fırsatı açısından inceler. Roller: Performans Analisti, Gündem Editörü, Fırsat Takipçisi.",
+    "description": "Kendi içeriklerimizin performansını izler ve dışarıdaki gelişmeleri içerik fırsatı açısından inceler. Roller: Performans Analisti, Fırsat Takipçisi.",
     "working": true
   }
 };
@@ -867,16 +867,16 @@ const compactGraph = {get matches() { const width = byId('room-graph').clientWid
 const outerRooms = ['Tasarı', 'Müzisyen', 'Kurgu', 'social', 'marketing', 'analysis', 'finance', 'ledger', 'mail', 'Redaktör'];
 roomQueue = [...outerRooms];
 const agentIcons = {
-  'Şair':'❧', 'Yazar':'Aa', 'Editör':'✎', 'Redaktör':'✓', 'Mizanpajcı':'▤', 'Kitap Yayıncısı':'↥',
+  'Şair':'❧', 'Yazar':'Aa', 'Editör':'✎', 'Redaktör':'✓', 'Mizanpajcı':'▤',
   'Müzisyen':'♫', 'Aranjör':'♯', 'Ses Prodüktörü':'≋', 'Müzik Yayıncısı':'♬',
   'Ressam':'◈', 'Görsel Yönetmen':'◐', 'Video Kurgucusu':'▸',
-  'Proje Yürütücüsü':'▦', 'Araştırmacı':'⌕', 'Sosyal Medya Yayıncısı':'⇗',
+  'Proje Yürütücüsü':'▦', 'Araştırmacı':'⌕',
   'Sosyal Medya Koordinatörü':'⌘', 'YouTube':'▸', 'Instagram':'◉', 'TikTok':'♪', 'X':'𝕏',
-  'Gelen Kutusu Sorumlusu':'✉︎', 'İş Birliği Sorumlusu':'↔', 'Sponsorluk Sorumlusu':'◇',
+  'Gelen Kutusu Sorumlusu':'✉︎', 'İş Birliği Sorumlusu':'↔',
   'Bütçe Takipçisi':'₺', 'Borsa Takibi · İleride':'⌁', 'Al-Sat Botu · İleride':'↕',
-  'Kampanya Stratejisti':'✷', 'SEO ve GEO Uzmanı':'⌕', 'ASO ve Mobil Reklam Uzmanı':'▣',
-  'Reklam ve Bütçe Uzmanı':'₺', 'AdSense ve Gelir Uzmanı':'↗', 'Tanıtım İş Birlikleri Uzmanı':'↔',
-  'Makro Analist':'⌁', 'Strateji Araştırmacısı':'↕', 'Performans Analisti':'▥', 'Gündem Editörü':'▤', 'Fırsat Takipçisi':'✦'
+  'Kampanya Stratejisti':'✷', 'SEO ve GEO Uzmanı':'⌕',
+  'Reklam ve Bütçe Uzmanı':'₺', 'AdSense ve Gelir Uzmanı':'↗',
+  'Makro Analist':'⌁', 'Strateji Araştırmacısı':'↕', 'Performans Analisti':'▥', 'Fırsat Takipçisi':'✦'
 };
 const branchText = {
   Redaktör:'A · a · e · z · A · a · e', Müzisyen:'♪ · ♫ · ♩ · ♪ · ♫',

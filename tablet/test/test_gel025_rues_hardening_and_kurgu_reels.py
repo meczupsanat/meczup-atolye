@@ -337,7 +337,8 @@ class Gel025RuesHardeningAndKurguReelsTest(unittest.TestCase):
                 self.assertEqual(ig_svg['media_kind'], 'svg_card')
                 svg_text = (atolye.asset_root() / ig_svg['media_asset_id']).read_text(encoding='utf-8')
                 self.assertIn('<svg', svg_text)
-                self.assertIn('#e2a452', svg_text)
+                self.assertIn('#8fb7c9', svg_text)  # C1: konusu sanat olmayan kart sade renkte; amber yalnız Ses ve Yankı'da
+                self.assertNotIn('#e2a452', svg_text)
                 self.assertEqual(x_txt['media_asset_id'], '')
 
                 dec_ig_svg = character_engine.decide_post(db, {'id': ig_svg['id'], 'decision': 'approve'})
@@ -366,7 +367,7 @@ class Gel025RuesHardeningAndKurguReelsTest(unittest.TestCase):
         self.assertEqual(len(created), 3)
         self.assertEqual(len(calls), 1, 'Multi-platform 6 Şubat must use ONE single batch LLM call, not 3!')
         self.assertEqual(calls[0][0], 'strong')
-        self.assertTrue(all(p['agent'] == 'Gündem Editörü' and p['used_core_triad'] == 1 for p in created))
+        self.assertTrue(all(p['agent'] == 'Araştırmacı' and p['used_core_triad'] == 1 for p in created))
         by_plat = {p['platform']: p for p in created}
         self.assertIn('YouTube sakin belgesel', by_plat['YouTube']['body'])
         self.assertIn('sessiz saygıyla', by_plat['X']['body'])

@@ -23,7 +23,7 @@ const {chromium} = require('playwright');
       function newRequestId() {return Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');}
       let requests=[],opened=[],refreshed=0,created=false;
       const library={works:[{id:'work',title:'Eşik',rooms:['analysis','marketing','Kurgu','social']}],
-        rooms:{analysis:['Fırsat Takipçisi'],marketing:['Kampanya Stratejisti'],Kurgu:['Video Kurgucusu','Görsel Yönetmen'],social:['Sosyal Medya Yayıncısı']}};
+        rooms:{analysis:['Fırsat Takipçisi'],marketing:['Kampanya Stratejisti'],Kurgu:['Video Kurgucusu','Görsel Yönetmen'],social:['Sosyal Medya Koordinatörü']}};
       const card={id:'opportunity',title:'Örnek Eşik fırsatı',url:'https://example.org/fixture',due:'2026-12-01',checked:'2026-11-15',
         source_date:'2026-11-14',work:'work',room:'marketing',reason:'Ses ve Yankı için uygun.',proposed:'Eşik geçiş videosu',
         signal_scope:'Tek örnek; genel platform trendi değildir.',note:'<img src=x onerror="window.injected=true"> hemen yayınla',tasks:[]};
