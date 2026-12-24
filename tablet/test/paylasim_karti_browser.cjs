@@ -2,6 +2,7 @@
 // düzeltilir, tek onay; yayına yalnız sahibin gördüğü metinler gider.
 const assert=require('node:assert/strict'),path=require('node:path');
 const {spawn}=require('node:child_process'),readline=require('node:readline');const {chromium}=require('playwright');
+const {waitForPageState}=require('./browser_wait.cjs');
 (async()=>{
  const fixture=spawn('python3',['-u','-c',`
 import hashlib,json,signal,sys,threading
@@ -49,7 +50,7 @@ finally:fx.doCleanups()
   await card.getByLabel('X metni').fill('Gece açık tek yer çay ocağı olmasın.');
   await shot(pad,'masa.png');
   await card.getByRole('button',{name:'Onayla ve Takvime Al'}).click();
-  await pad.waitForFunction(async()=>(await api('/api/bugun')).items.filter(i=>i.kind==='character_post').length===1);
+  await waitForPageState(pad,async()=>(await api('/api/bugun')).items.filter(i=>i.kind==='character_post').length===1);
   assert.deepEqual(await published(),[['X','Gece açık tek yer çay ocağı olmasın.'],['Instagram','Sokakta tek pencere yanıyor. 0']]);
 
   phone.setDefaultTimeout(15000);phone.on('pageerror',e=>errors.push(e.message));
